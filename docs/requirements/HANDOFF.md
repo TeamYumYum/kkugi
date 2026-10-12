@@ -12,12 +12,12 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 브랜치 | `docs/requirements-user-level` (최신 `main`에서 생성) |
+| 브랜치 | `docs/S15P31E101-10-requirements-user-level`. `main`을 rebase하지 않고, 필요할 때 merge로 합친다 |
 | PR | https://github.com/TeamYumYum/kkugi/pull/9 |
-| Jira | 없음. 사용자가 키 없이 진행하라고 지시했다 |
+| Jira | S15P31E101-10 |
 | 판정 | lite (문서만 변경) |
-| 끝낸 파일 | `docs/requirements/README.md`(작성 규칙), `docs/requirements/common.md` |
-| 남은 파일 | `member.md` → `meal.md` → `workout.md` → `coaching.md` → `growth.md` → `admin-ml.md` 순서로 작성 |
+| 끝낸 파일 | `docs/requirements/README.md`(작성 규칙), `docs/requirements/common.md`, `docs/requirements/member.md`(사용자 확인 전) |
+| 남은 파일 | `meal.md` → `workout.md` → `coaching.md` → `growth.md` → `admin-ml.md` 순서로 작성 |
 
 ## 3. 진행 방식
 
@@ -35,6 +35,8 @@
 - 요구사항에서 뺀 기술 내용은 따로 옮겨 적지 않는다. 원래 내용은 git 이력(커밋 `2010c0f`)에서 확인할 수 있다.
 - 미결 목록 중 코드 구조에 관한 항목(예: 홈 화면을 둘 Android feature 모듈)은 요구사항에서 빼고 PR 본문에 적는다.
 - 용어집, ERD, 이벤트 목록, API 규약, 스키마 규칙은 지금 고치지 않는다. 요구사항 7개 파일을 모두 작성한 뒤에 함께 점검한다.
+- 내부 설계나 개발 도구에 관한 항목(예: 이전 REQ-MEMBER-03 개발용 이메일 로그인, REQ-MEMBER-11 다른 도메인용 프로필 조회)은 "삭제를 논의 중인 항목"으로 옮기지 않고 삭제한다. ID는 재사용하지 않는다.
+- 회원이 서비스를 떠나는 동작은 기획서의 "비활성화" 대신 `common.md`와 같은 "탈퇴"로 쓴다.
 - 각 파일의 머리말 표에서 담당자 칸은 지우고, "대상 사용자" 칸에 누구의 요구사항인지 적는다. 결정할 사람은 기존 문서의 A~F 표기를 그대로 쓴다.
 
 ## 5. 작성할 때 주의할 점
