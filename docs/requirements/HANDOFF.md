@@ -16,8 +16,8 @@
 | PR | https://github.com/TeamYumYum/kkugi/pull/9 |
 | Jira | S15P31E101-10 |
 | 판정 | lite (문서만 변경) |
-| 끝낸 파일 | `docs/requirements/README.md`(작성 규칙), `docs/requirements/common.md`, `docs/requirements/member.md`(사용자 확인 전) |
-| 남은 파일 | `meal.md` → `workout.md` → `coaching.md` → `growth.md` → `admin-ml.md` 순서로 작성 |
+| 끝낸 파일 | `docs/requirements/README.md`(작성 규칙), `docs/requirements/common.md`, `docs/requirements/member.md`, `docs/requirements/meal.md` |
+| 남은 파일 | `workout.md` → `coaching.md` → `growth.md` → `admin-ml.md` 순서로 작성 |
 
 ## 3. 진행 방식
 
