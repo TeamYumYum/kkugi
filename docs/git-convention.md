@@ -41,8 +41,8 @@ main  ──────●──────────●──────�
 예시:
 
 ```text
-feat/NYAM-52-meal-photo-correction
-fix/NYAM-52-login-error
+feat/S15P31E101-52-meal-photo-correction
+fix/S15P31E101-52-login-error
 ```
 
 - 작업 추적을 위해 작업 브랜치에는 Jira Issue Key를 반드시 포함한다.
