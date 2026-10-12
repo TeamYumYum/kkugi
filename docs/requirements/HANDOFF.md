@@ -16,8 +16,8 @@
 | PR | https://github.com/TeamYumYum/kkugi/pull/9 |
 | Jira | S15P31E101-10 |
 | 판정 | lite (문서만 변경) |
-| 끝낸 파일 | `docs/requirements/README.md`(작성 규칙), `docs/requirements/common.md`, `docs/requirements/member.md`, `docs/requirements/meal.md`, `docs/requirements/workout.md`, `docs/requirements/coaching.md` |
-| 남은 파일 | `growth.md` → `admin-ml.md` 순서로 작성 |
+| 끝낸 파일 | `docs/requirements/README.md`(작성 규칙), `docs/requirements/common.md`, `docs/requirements/member.md`, `docs/requirements/meal.md`, `docs/requirements/workout.md`, `docs/requirements/coaching.md`, `docs/requirements/growth.md` |
+| 남은 파일 | `admin-ml.md` |
 
 ## 3. 진행 방식
 
@@ -37,6 +37,7 @@
 - 용어집, ERD, 이벤트 목록, API 규약, 스키마 규칙은 지금 고치지 않는다. 요구사항 7개 파일을 모두 작성한 뒤에 함께 점검한다.
 - 내부 설계나 개발 도구에 관한 항목(예: 이전 REQ-MEMBER-03 개발용 이메일 로그인, REQ-MEMBER-11 다른 도메인용 프로필 조회)은 "삭제를 논의 중인 항목"으로 옮기지 않고 삭제한다. ID는 재사용하지 않는다.
 - 회원이 서비스를 떠나는 동작은 기획서의 "비활성화" 대신 `common.md`와 같은 "탈퇴"로 쓴다.
+- 경험치(XP), 레벨, 냠냠이 외형 변화, 일일 미션은 2026-10-12에 팀이 제외하기로 확정했다. 냠냠이 캐릭터, 연속 달성 일수, 뱃지는 남긴다. 관련 요구사항은 상태를 `폐기`로 바꾸고, 기획서·용어집·이벤트 목록·ERD의 관련 내용은 7개 파일 작성 후 함께 점검한다.
 - 각 파일의 머리말 표에서 담당자 칸은 지우고, "대상 사용자" 칸에 누구의 요구사항인지 적는다. 결정할 사람은 기존 문서의 A~F 표기를 그대로 쓴다.
 
 ## 5. 작성할 때 주의할 점
