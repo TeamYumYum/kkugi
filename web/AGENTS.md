@@ -35,7 +35,7 @@ diff나 플랜에 다음 중 하나라도 있으면 엄격 판정이다. 테스�
 2. 라우팅(`routes/router.tsx`, `routes/paths.ts`)을 변경하는 경우다.
 3. 인증 가드(로그인이 필요한 라우트 보호)를 추가, 변경, 제거하는 경우다.
 4. 새 라이브러리(의존성)를 추가하거나 `package.json`, lock 파일, `vite.config.*`, `eslint.config.*`를 변경하는 경우다.
-5. `generated/`를 손으로 수정하거나 수동 DTO를 추가하는 경우다. ADR-09에 따라 생성 타입만 쓰고, MR 마지막 커밋에서 재생성한다.
+5. `generated/`를 손으로 수정하거나 수동 DTO를 추가하는 경우다. ADR-0009에 따라 생성 타입만 쓰고, MR 마지막 커밋에서 재생성한다.
 6. `harness.json`에서 이 영역의 layers, allow, disabled_rules를 변경하는 경우다. 컨벤션 규칙을 바꾸거나 끄는 변경이기 때문이다.
 
 ## 4. 이 영역에서 특히 볼 관점

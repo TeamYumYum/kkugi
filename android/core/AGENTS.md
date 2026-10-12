@@ -19,8 +19,8 @@
 
 android 공통 트리거에 다음을 더한다.
 
-1. Room 테이블을 추가하는 경우다(ADR-03). Room에는 Workout의 세션, 세트, 업로드 상태만 둔다.
-2. OpenAPI 생성 DTO(generated)를 손으로 수정하는 경우다(ADR-09).
+1. Room 테이블을 추가하는 경우다(ADR-0003). Room에는 Workout의 세션, 세트, 업로드 상태만 둔다.
+2. OpenAPI 생성 DTO(generated)를 손으로 수정하는 경우다(ADR-0009).
 
 ## 4. 이 영역에서 특히 볼 관점
 

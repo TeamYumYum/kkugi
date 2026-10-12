@@ -33,9 +33,9 @@ diff나 플랜에 다음 중 하나라도 있으면 엄격 판정이다. 테스�
 3. `@Transactional` 경계를 신설하거나 변경하는 경우, 또는 한 유스케이스에서 둘 이상의 Repository에 쓰는 경우다.
 4. 인증과 인가 코드, 토큰과 쿠키 처리를 변경하는 경우다.
 5. 메시지(Kafka 등)를 발행하거나 소비하는 경우, 캐시(Redis 등)의 키나 TTL을 변경하는 경우다.
-6. 도메인 이벤트를 추가하거나 변경하는 경우다(ADR-08). 발행은 service에서만 하고, 핸들러는 멱등해야 하며 `@TransactionalEventListener(AFTER_COMMIT)`을 사용하고, `docs/renewal/events.md`를 갱신한다.
-7. 다른 도메인의 repository나 entity를 직접 쓰는 경우다(ADR-08). 조회는 그 도메인의 public service가 돌려주는 읽기 전용 DTO로 한다.
-8. `contracts/openapi.json`에 반영되는 API 계약을 변경하는 경우다(ADR-09). 웹 F와 폰 A가 리뷰한다.
+6. 도메인 이벤트를 추가하거나 변경하는 경우다(ADR-0008). 발행은 service에서만 하고, 핸들러는 멱등해야 하며 `@TransactionalEventListener(AFTER_COMMIT)`을 사용하고, `docs/renewal/events.md`를 갱신한다.
+7. 다른 도메인의 repository나 entity를 직접 쓰는 경우다(ADR-0008). 조회는 그 도메인의 public service가 돌려주는 읽기 전용 DTO로 한다.
+8. `contracts/openapi.json`에 반영되는 API 계약을 변경하는 경우다(ADR-0009). 웹 F와 폰 A가 리뷰한다.
 9. `harness.json`에서 이 영역의 layers, allow, disabled_rules를 변경하는 경우다. 컨벤션 규칙을 바꾸거나 끄는 변경이기 때문이다.
 
 ## 4. 이 영역에서 특히 볼 관점

@@ -10,6 +10,8 @@
 [feature](android/feature/AGENTS.md), [konsist-test](android/konsist-test/AGENTS.md))에 있다. 각 영역의 `CLAUDE.md`가
 같은 디렉터리의 `AGENTS.md`를 가져오므로, Claude Code는 그 영역의 파일을 읽을 때 영역 규칙을 함께 불러온다.
 `infra/`, `contracts/`, `ml/`, `docs/`에는 영역 파일이 없으므로 5장의 "영역 밖 변경" 규칙을 따른다.
+규칙 문서에 나오는 A~F는 표면별 홈 담당(그 표면의 MR을 리뷰하는 사람)을 가리키며, 누가 어느 표면을 맡는지는
+[ADR-0012 결정 표](docs/adr/0012-vertical-ownership.md)에 있다.
 
 아래 문서는 필요한 시점에 읽는다.
 
@@ -100,7 +102,7 @@ AI가 손으로 고치지 않는 파일은 다음과 같다. 변경이 필요하
 영역별 트리거는 영역 `AGENTS.md` 3장에 있고, 영역 밖 변경(`harness.json`의 `judge`)은 다음 경우에 엄격이다.
 
 1. `harness.json`의 프로필 영역 설정(layers, allow, disabled_rules)을 변경하는 경우다. 컨벤션 규칙을 바꾸거나 끄는 변경이기 때문이다.
-2. `infra/`(docker compose, nginx, CI)를 변경하거나, `ai/`와 `ml/`의 계약인 `ai/app/schemas/`를 변경하는 경우다(ADR-09·11에 따라 E가 리뷰한다).
+2. `infra/`(docker compose, nginx, CI)를 변경하거나, `ai/`와 `ml/`의 계약인 `ai/app/schemas/`를 변경하는 경우다(ADR-0009·0011에 따라 E가 리뷰한다).
 3. lock 파일, CI 정의, DB 마이그레이션, `contracts/`, `android/gradle/libs.versions.toml`, `settings.gradle.kts`, `build.gradle.kts`, Gradle wrapper를 변경하는 경우다.
 
 트리거를 바꾸면 `harness.json`의 해당 영역 `triggers`(영역 밖 변경은 `judge.triggers`)와 영역 `AGENTS.md` 3장(영역 밖 변경은
