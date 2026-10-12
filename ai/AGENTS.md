@@ -33,7 +33,7 @@ diff나 플랜에 다음 중 하나라도 있으면 엄격 판정이다. 테스�
 
 ## 4. 이 영역에서 특히 볼 관점
 
-공통 관점(루트 5장)에 다음을 덧붙인다. `schemas`와 Spring `infrastructure/ai` 클라이언트가 서로 대응하는지, Claude 오류와
+[리뷰 템플릿](../docs/templates/review.md) 3장의 공통 관점에 다음을 덧붙인다. `schemas`와 Spring `infrastructure/ai` 클라이언트가 서로 대응하는지, Claude 오류와
 FastAPI 오류 본문을 그대로 밖으로 내보내지 않는지, 테스트가 실제 Claude 호출 없이 mock 모드로 실행되는지 확인한다. [사람]
 
 ## 5. 영역 규칙

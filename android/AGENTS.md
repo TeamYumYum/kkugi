@@ -38,7 +38,7 @@ diff나 플랜에 다음 중 하나라도 있으면 엄격 판정이다. 테스�
 
 ## 4. 이 영역에서 특히 볼 관점
 
-공통 관점(루트 5장)에 다음을 덧붙인다. 생명주기와 구성 변경에서 상태가 보존되는지(ViewModel, SavedStateHandle),
+[리뷰 템플릿](../docs/templates/review.md) 3장의 공통 관점에 다음을 덧붙인다. 생명주기와 구성 변경에서 상태가 보존되는지(ViewModel, SavedStateHandle),
 메인 스레드를 차단하지 않는지와 코루틴 범위가 적절한지, 접근성(contentDescription, 터치 영역, 글자 크기)을 지키는지 확인한다. [사람]
 
 ## 5. 영역 규칙
