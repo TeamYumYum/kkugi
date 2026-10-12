@@ -1,6 +1,6 @@
 ## 관련 업무
 
-- Closes NYAM-52
+- Closes S15P31E101-52
 
 ## 판정
 
