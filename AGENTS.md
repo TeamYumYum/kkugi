@@ -103,6 +103,11 @@ AI가 손으로 고치지 않는 파일은 다음과 같다. 변경이 필요하
 2. `infra/`(docker compose, nginx, CI)를 변경하거나, `ai/`와 `ml/`의 계약인 `ai/app/schemas/`를 변경하는 경우다(ADR-09·11에 따라 E가 리뷰한다).
 3. lock 파일, CI 정의, DB 마이그레이션, `contracts/`, `android/gradle/libs.versions.toml`, `settings.gradle.kts`, `build.gradle.kts`, Gradle wrapper를 변경하는 경우다.
 
+트리거를 바꾸면 `harness.json`의 해당 영역 `triggers`(영역 밖 변경은 `judge.triggers`)와 영역 `AGENTS.md` 3장(영역 밖 변경은
+이 절)을 같은 커밋에서 함께 고친다. 영역 파일은 키트로 다시 생성하지 않으므로 한쪽만 고치면 둘이 어긋난다.
+android 공통 트리거는 `android/AGENTS.md`에 한 번 적혀 있지만 `harness.json`에는 android 모듈 영역마다 반복되어 있으므로,
+모듈 영역을 모두 고친다. [사람]
+
 - 판정과 그 근거는 표준과 엄격이면 플랜 첫 줄에 적고, 경량이면 시작 보고와 MR 본문에 적는다. [ci]
 
 ### 절차
