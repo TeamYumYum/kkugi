@@ -14,6 +14,8 @@
 
 ## 이벤트
 
+스트릭의 현행 조건은 [Growth 요구사항](../requirements/growth.md)의 REQ-GROWTH-06·13을 따른다. 식단은 하루 세 끼 기록, 운동은 주간 목표 횟수를 달성한 주의 마감으로 판정한다. 아래 표의 단일 Streak과 `DailyGoalAchieved`에 의한 즉시 증가 설명은 이전 초안이며 현행 구현 기준으로 사용하지 않는다. 새 조건에 필요한 이벤트와 집계 경로는 별도 설계에서 정한다. 이번 요구사항 변경으로 이벤트 이름·페이로드·구독 주체를 확정하지 않는다.
+
 | 이벤트 | 발행 도메인 · 시점 | 페이로드(초안) | 구독 도메인 → 처리 | 상태 |
 |---|---|---|---|---|
 | `MemberOnboarded` | Member · 온보딩 완료 저장 후 | memberId, healthGoal | Coaching → Program 생성(FastAPI `/ai/plan` 호출) · Growth → 초기 꾸기 | 미구현 |
