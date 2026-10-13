@@ -35,7 +35,7 @@
 3. 백그라운드 작업(WorkManager·Service·알람·포그라운드 서비스)의 신설·변경
 4. 폰↔워치 데이터 동기화(Wearable Data Layer API)와 메시지 형식
 5. 계약(서버 API·DTO·직렬화 형식) 변경, 또는 계약과 다른 구현
-6. Room 테이블 추가(ADR-03: Workout 세션·세트·업로드 상태만)
+6. Room 테이블 추가([ADR-0014](../../docs/adr/0014-offline-meal-and-current-product-scope.md): 기존 Workout 저장 구조 유지. 오프라인 식단 촬영 기록의 저장 기술·구조는 구현 플랜에서 결정)
 7. OpenAPI 생성 DTO(generated) 손 수정(ADR-09)
 8. harness.json 이 영역 설정의 layers·allow·disabled_rules 변경(컨벤션 규칙을 바꾸거나 끈다)
 
