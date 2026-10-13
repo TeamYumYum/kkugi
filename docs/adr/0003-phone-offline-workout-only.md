@@ -2,10 +2,10 @@
 
 | 항목 | 값 |
 |---|---|
-| 상태 | 채택 |
+| 상태 | 대체 |
 | 결정일 | 2026-10-03 |
 | 결정자 | 리뉴얼 기획 단계 팀 결정 (E 주도) |
-| 관련 | [기획서](../renewal/plan.md) |
+| 관련 | [기획서](../renewal/plan.md), 대체한 [ADR-0014](./0014-offline-meal-and-current-product-scope.md) |
 
 ## 맥락
 

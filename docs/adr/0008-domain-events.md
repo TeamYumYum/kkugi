@@ -5,7 +5,7 @@
 | 상태 | 채택 |
 | 결정일 | 2026-10-03 |
 | 결정자 | 리뉴얼 기획 단계 팀 결정 (E 주도) |
-| 관련 | [기획서](../renewal/plan.md), ADR-0007 |
+| 관련 | [기획서](../renewal/plan.md), ADR-0007, XP 등 기능 예시의 현행 적용 범위는 [ADR-0014](./0014-offline-meal-and-current-product-scope.md). 도메인 통신 방식은 유지 |
 
 ## 맥락
 

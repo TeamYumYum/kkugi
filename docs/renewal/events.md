@@ -16,10 +16,10 @@
 
 | 이벤트 | 발행 도메인 · 시점 | 페이로드(초안) | 구독 도메인 → 처리 | 상태 |
 |---|---|---|---|---|
-| `MemberOnboarded` | Member · 온보딩 완료 저장 후 | memberId, healthGoal | Coaching → Program 생성(FastAPI `/ai/plan` 호출) · Growth → 초기 Nyam·XP 0 | 미구현 |
-| `MealRecorded` | Meal · 식사 저장 후 | memberId, mealId, recordedAt, kcal | Coaching → 오늘 칼로리 갱신, 마지막 끼니 추천 조건 평가 · Growth → XP, Streak | 미구현 |
+| `MemberOnboarded` | Member · 온보딩 완료 저장 후 | memberId, healthGoal | Coaching → Program 생성(FastAPI `/ai/plan` 호출) · Growth → 초기 꾸기 | 미구현 |
+| `MealRecorded` | Meal · 식사 저장 후 | memberId, mealId, recordedAt, kcal | Coaching → 오늘 칼로리 갱신, 마지막 끼니 추천 조건 평가 · Growth → Streak | 미구현 |
 | `MealCorrected` | Meal · 사용자가 인식 결과를 수정 저장 후 | memberId, mealId, predictionId | Admin/ML → 예측 vs 수정 쌍 적재(검수 대기) | 미구현 |
-| `WorkoutSessionCompleted` | Workout · 세션 업로드 완료 후(폰이 올린 시점) | memberId, sessionId, totalVolumeKg, burnedKcal, prs[] | Coaching → 루틴 조정(FastAPI `/ai/routine/adjust`), 칼로리 밸런스 · Growth → XP, Streak, PR 뱃지 | 미구현 |
+| `WorkoutSessionCompleted` | Workout · 세션 업로드 완료 후(폰이 올린 시점) | memberId, sessionId, totalVolumeKg, burnedKcal, prs[] | Coaching → 루틴 조정(FastAPI `/ai/routine/adjust`), 칼로리 밸런스 · Growth → Streak, PR 뱃지 | 미구현 |
 | `WeightRecorded` | Coaching · 체중 저장 후(Health Connect 자동 입력 포함) | memberId, weightKg, recordedAt | Coaching 내부 → 추세 재계산, 필요 시 칼로리 재조정(`/ai/plan/weekly-adjust`) | 미구현 |
 | `DailyGoalAchieved` | Coaching · DailyGoal 달성 판정 시(배치 또는 기록 직후) | memberId, date | Growth → Streak +1, 마일스톤(3·7·30·100) 뱃지 | 미구현 |
 

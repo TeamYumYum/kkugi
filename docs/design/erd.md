@@ -16,6 +16,7 @@
 - 도메인 경계를 넘는 참조는 **ID 값만** 둔다(`member_id`처럼). JPA 연관관계를 걸지 않고, DB 외래 키도 선언하지 않는다 (가정, 스키마 규칙 5장).
 - 다른 도메인의 상세가 필요하면 그 도메인의 공개 조회 서비스를 부른다. 조인하지 않는다.
 - 이벤트로 넘어온 ID(`mealId`, `sessionId`)는 멱등 키로 저장한다(`xp_log.source_id` 등).
+- 위 문장의 `xp_log`는 이전 초안의 예시다. XP 기능은 폐기했으므로 신규 구현에 사용하지 않는다. 현행 기능의 멱등 키는 해당 기능의 설계에서 정한다.
 
 ```mermaid
 erDiagram
@@ -306,7 +307,11 @@ erDiagram
 
 ## 6. Growth
 
-소유 C. 상태 1행 + 적립 로그 + 뱃지.
+소유 C. 현행 범위는 [Growth 요구사항](../requirements/growth.md)의 꾸기, 연속 달성, 뱃지다.
+
+### 이전 초안 (구현 기준으로 사용하지 않음)
+
+아래 도식은 2026-10-12 기능 제외 결정 전의 설계 이력을 보존한다. `xp_log`, `daily_mission`과 `growth_status`의 `xp`, `level`, `nyam_stage`는 폐기된 기능에 속하므로 신규 구현에 사용하지 않는다. 현행 모델은 연속 달성과 뱃지에 필요한 항목만 대상으로 담당자가 확정한다. 이번 문서 정리는 DB migration이나 실제 테이블 변경을 수행하지 않는다.
 
 ```mermaid
 erDiagram
@@ -356,9 +361,9 @@ erDiagram
     }
 ```
 
-- `xp_log(source_type, source_id)` 유일. 이벤트 중복 수신을 걸러내는 멱등 키(REQ-NF-12).
+- 이전 초안의 `xp_log(source_type, source_id)` 유일 제약은 폐기된 XP 기능에 속한다.
 - `member_badge(member_id, badge_id)` 유일.
-- 레벨 경계·외형 단계 매핑은 테이블이 아니라 설정에 둔다 (가정, REQ-GROWTH-04·05).
+- 레벨 경계·외형 단계 매핑은 폐기된 기능이며 현재 설계 대상이 아니다.
 
 ## 7. Admin · ML
 
@@ -380,6 +385,8 @@ erDiagram
 - `ml/datasets`는 `APPROVED`인 correction만 읽어 데이터셋을 만든다.
 
 ## 8. 이벤트와 테이블의 대응
+
+이 표의 `xp_log`는 이전 초안의 쓰기 대상으로, 현행 구현에서는 제외한다. `MealCorrected`의 구독 처리에 대한 이벤트 목록과의 차이는 보류 중이다. 이 표의 처리 경로나 구독 주체는 이번 문서 정리에서 변경하지 않는다.
 
 | 이벤트 | 발행 측 쓰기 | 구독 측 쓰기 |
 |---|---|---|
@@ -409,6 +416,6 @@ erDiagram
 
 ## 11. 폰·워치 Room (범위만)
 
-- Room은 `:core`의 Workout 테이블만 가진다(ADR-0003). 세션·세트·업로드 상태(`pending_upload`)를 두고 `client_uuid`를 서버와 공유한다.
+- Workout의 기존 Room은 세션·세트·업로드 상태(`pending_upload`)를 두고 `client_uuid`를 서버와 공유한다. 운동만 오프라인 기록을 지원한다는 ADR-0003의 제한은 [ADR-0014](../adr/0014-offline-meal-and-current-product-scope.md)로 대체했다. 식단 촬영 기록의 저장 기술과 데이터 구조는 구현 플랜에서 정한다.
 - 워치 Room은 세션·세트를 로컬에 먼저 쓰고 폰 연결 시 Data Layer로 넘긴다(ADR-0002).
 - 스키마 내보내기와 마이그레이션 테스트 방식은 첫 Workout 테이블 확정 때 B가 정한다(android/README "결정 필요").
