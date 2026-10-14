@@ -27,4 +27,4 @@ android 공통 관점에 더하여, 각 feature가 자기 Repository를 `di/` �
 - UseCase는 ViewModel 2곳 이상이 공유할 때만 `domain/`에 둔다(ADR-0004). feature에 첫 `domain/` 패키지가 생기면
   [konsist-test의 트리거 2](../konsist-test/AGENTS.md)를 따른다.
 - feature마다 `ui/`와 `data/` 파일을 하나 이상 남긴다. 파일이 없으면 Konsist 규칙이 검사할 대상이 없어 거짓으로 통과하기 때문이다.
-- 오프라인 처리는 운동 세션에만 한다(ADR-0003). 다른 기능은 네트워크 오류 시 안내 메시지를 보여 준다.
+- 오프라인 처리는 운동 기록과 식단 촬영 기록에만 한다(ADR-0014). 다른 기능은 네트워크 오류 시 안내 메시지를 보여 준다.

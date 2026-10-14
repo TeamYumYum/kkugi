@@ -36,7 +36,7 @@
 |---|---|---|
 | [ADR-0001](0001-native-android-wear.md) | 모바일은 네이티브 Android(Kotlin + Compose) + Wear OS — Flutter 아님 | 채택 |
 | [ADR-0002](0002-watch-companion-offline-first.md) | 워치는 오프라인 우선 보조 앱(Companion) — 서버·인증을 모른다 | 채택 |
-| [ADR-0003](0003-phone-offline-workout-only.md) | 폰 오프라인 범위는 운동 기록만 | 채택 |
+| [ADR-0003](0003-phone-offline-workout-only.md) | 폰 오프라인 범위는 운동 기록만 | ADR-0014로 대체 |
 | [ADR-0004](0004-android-two-layers.md) | Android 계층은 ui · data 2계층 + 조건부 UseCase | 채택 |
 | [ADR-0005](0005-android-feature-modules.md) | Android 모듈은 :app · :wear · :core · :feature:{도메인}×5 | 채택 |
 | [ADR-0006](0006-di-hilt.md) | DI는 Hilt | 채택 |
@@ -47,6 +47,9 @@
 | [ADR-0011](0011-mlflow-and-ai-ml-split.md) | 추론(ai/)과 학습(ml/)을 분리하고, ML 아티팩트는 MLflow에 | 채택 |
 | [ADR-0012](0012-vertical-ownership.md) | 개인 수직 소유 4 + 횡단 2, Workout만 페어 — 리뷰어는 상대 표면 홈 담당 | 채택 |
 | [ADR-0013](0013-rest-fcm-sse.md) | 서버 통신은 REST + FCM, RAG 채팅만 SSE — WebSocket 없음 | 채택 |
+| [ADR-0014](0014-offline-meal-and-current-product-scope.md) | 오프라인 식단 촬영 지원과 현행 기능 범위 적용 | 채택 |
+
+ADR-0002의 루틴 전달·Tile 범위와 ADR-0005·0008의 과거 기능 예시는 ADR-0014를 따른다. Companion, 모듈 의존, 도메인 통신 규칙은 유지한다.
 
 ## 가드레일 규칙 파일로 옮긴 문장
 
@@ -55,7 +58,7 @@ ADR에서 기계적으로 검사할 수 있게 뽑은 문장. 괄호는 출처 A
 - ViewModel은 Repository 인터페이스만 의존한다. DataSource·Retrofit·Room DAO를 직접 import하지 않는다. (0004) → Konsist `viewmodel-repository-only`
 - UseCase는 2개 이상 ViewModel이 공유할 때만 만든다. (0004) → Konsist `usecase-shared-by-two-viewmodels`
 - `:feature:*`는 `:core`만 의존한다. feature 간 import 금지. (0005) → Gradle 의존 선언 + `:app` 조립
-- `:core`의 Room은 Workout 테이블만 가진다. feature는 Room을 쓰지 않는다. (0003) → Konsist `feature-no-room`
+- feature는 Room에 직접 접근하지 않는다. Workout의 기존 Room 구조는 유지하며, 오프라인 식단 사진의 저장 기술은 구현 플랜에서 정한다. (0014, 0004·0005) → Konsist `feature-no-room`
 - 워치는 서버·인증을 모른다. (0002) → Konsist `wear-no-network`
 - `:app`은 네비게이션·DI 루트·조립만 한다. (0005) → Konsist `app-no-data-layer`
 - `..service..`는 `..dto.response..`를 import하지 않는다. (0007) → ArchUnit 계층 규칙

@@ -44,8 +44,8 @@ worktree 예시:
 ```bash
 git switch main
 git pull --ff-only origin main
-git worktree add ../nyamnyam-NYAM-52 \
-  -b feat/NYAM-52-description main
+git worktree add ../nyamnyam-S15P31E101-52 \
+  -b feat/S15P31E101-52-description main
 ```
 
 - 이미 다른 worktree에서 사용 중인 브랜치를 중복으로 checkout하지 않는다.

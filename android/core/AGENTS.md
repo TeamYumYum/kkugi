@@ -6,7 +6,7 @@
 ## 1. 기준 문서
 
 - [contracts/README.md](../../contracts/README.md)와 [ADR-0009](../../docs/adr/0009-openapi-contract-generation.md): 생성 DTO를 설정하거나 재생성할 때 읽는다.
-- [ADR-0003](../../docs/adr/0003-phone-offline-workout-only.md): Room에 테이블이나 컬럼을 추가하기 전에 읽는다.
+- [ADR-0014](../../docs/adr/0014-offline-meal-and-current-product-scope.md): Room에 테이블이나 컬럼을 추가하기 전에 읽는다.
 - [기술 설계 폴더](../../docs/design/README.md): `datalayer/`의 경로나 형식을 바꿀 때 읽는다. 워치와 폰의 동기화 설계가 들어올 예정이다.
 
 ## 2. 검증
@@ -19,7 +19,7 @@
 
 android 공통 트리거에 다음을 더한다.
 
-1. Room 테이블을 추가하는 경우다(ADR-0003). Room에는 Workout의 세션, 세트, 업로드 상태만 둔다.
+1. Room 테이블을 추가하는 경우다(ADR-0014). 기존 Workout 저장 구조는 유지하며, 오프라인 식단 촬영 기록의 저장 기술과 구조는 구현 플랜에서 정한다.
 2. OpenAPI 생성 DTO(generated)를 손으로 수정하는 경우다(ADR-0009).
 
 ## 4. 이 영역에서 특히 볼 관점

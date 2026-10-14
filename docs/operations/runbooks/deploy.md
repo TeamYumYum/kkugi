@@ -68,7 +68,7 @@
 7. **health**. nginx 밖으로 노출되지 않은 서비스는 컨테이너 안에서 확인한다.
 
    ```bash
-   docker compose -f infra/docker-compose.yml --env-file infra/.env exec backend curl -fsS localhost:8080/actuator/health
+   docker compose -f infra/docker-compose.yml --env-file infra/.env exec backend curl -fsS localhost:8081/actuator/health   # actuator는 관리 포트 8081에만 있다
    docker compose -f infra/docker-compose.yml --env-file infra/.env exec ai curl -fsS localhost:8000/ai/health
    curl -fsS http://<호스트>/            # 웹 셸
    ```
@@ -76,7 +76,7 @@
    MLflow UI는 `127.0.0.1:5000`에서 연다(서버에서 터널링).
 
 8. **스모크**. 데모 계정으로 핵심 여정을 한 번 돈다. MVP 단계에 맞춰 늘린다.
-   - MVP-1: 로그인 → 홈 → 사진 식사 기록 1건 → 홈에 XP·칼로리 반영
+   - MVP-1: 로그인 → 홈 → 사진 식사 기록 1건 → 홈에 꾸기 반응·칼로리 반영. 오프라인 촬영 기록 보존과 네트워크 복구 후 서버 저장도 확인한다(REQ-MEAL-11).
    - MVP-2: 위 + 루틴 → 워치에 내려감 → 세션 완료 → 폰 완료 화면
    - MVP-3: 위 + 웹 대시보드 로그인 → 관리자 검수 화면 → 모델 버전 조회
 

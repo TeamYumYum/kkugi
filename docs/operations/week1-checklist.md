@@ -78,7 +78,7 @@ ADR-0012 결과: "1주차 끝에 규칙 파일이 완성돼 있어야 한다."
 | [ ] | `backend/Dockerfile`이 있어 `docker compose up --build`가 backend를 빌드한다 | D | compose 로그 | 필수 |
 | [ ] | backend가 FastAPI 주소를 읽는 변수 이름이 정해졌고 compose의 임시 `AI_BASE_URL`과 맞췄다 | D·C | infra/README 갱신 | 결정 |
 | [ ] | `backend/.env.example` 위치가 정해졌고 변수 목록이 README와 같다 | D·C | 파일 | 결정 |
-| [ ] | compose 전체(mysql·redis·mlflow·backend·ai·nginx)가 뜨고 health가 통과한다 | C | `docker compose ps`, `GET /actuator/health`, `GET /ai/health` | 필수 |
+| [ ] | compose 전체(mysql·redis·mlflow·backend·ai·nginx)가 뜨고 health가 통과한다 | C | `docker compose ps`, `GET :8081/actuator/health`(backend 관리 포트, 컨테이너 안에서), `GET /ai/health` | 필수 |
 | [ ] | nginx가 `web/dist`를 서빙하고 `/api/`를 backend로 넘긴다 | C | 브라우저에서 웹 셸 + API 호출 | 필수 |
 | [ ] | SSE 경로(`/api/chat/stream` vs `/api/v1/...`) 접두사가 정해졌다 | C·D | API 규약 9장 갱신 | 결정 |
 | [ ] | MLflow UI가 `127.0.0.1:5000`에서 열리고 `ai`가 레지스트리 없이도 기동한다(ADR-0011) | E | 브라우저, ai 로그 | 필수 |
@@ -116,7 +116,7 @@ ADR-0012 결과: "1주차 끝에 규칙 파일이 완성돼 있어야 한다."
 | [ ] | 디자인 파운데이션(색·타이포·컴포넌트) | A | `:app` 테마 또는 문서 | 결정 |
 | [ ] | 소셜 로그인 범위 | C | 요구사항 Member | 결정 |
 | [ ] | 워치 `standalone` 플래그와 단독 설치 허용 여부 | B | android/README | 결정 |
-| [ ] | XP 규칙 초안 일정(2주차)이 Jira에 있다 | C | Jira | 결정 |
+| [ ] | 현행 Growth 범위가 연속 달성·뱃지 중심으로 정리되어 있고 XP·레벨·외형 변화·일일 미션 제외 결정이 설계·운영 문서에 반영됐다 | C | 요구사항 Growth·용어집·데모 Runbook | 결정 |
 
 ## J. Android 1주차 (android/README)
 

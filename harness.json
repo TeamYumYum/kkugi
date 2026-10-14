@@ -3,7 +3,7 @@
   "project_name": "nyamnyam",
   "platform": "gitlab",
   "tracker": "jira",
-  "issue_prefix": "NYAM",
+  "issue_prefix": "S15P31E101",
   "default_branch": "main",
   "integration_branch": "main",
   "related_docs": [

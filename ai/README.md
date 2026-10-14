@@ -12,8 +12,9 @@ app/
 ├── config.py          환경 변수 읽기(Secret 기본값 없음)
 ├── model_loader.py    MLflow 레지스트리 "Production" → 로컬 캐시 폴백
 ├── routers/           health · vision · stubs(meal·routine·plan·chat, 501)
-├── services/          claude_service(Claude 단일 진입점) · vision_service
+├── services/          claude_service(Claude 단일 진입점) · vision_service · meal_photo_prompt · weekly_analysis
 └── schemas/           요청·응답 모델
+docs/                  산식 근거(nutrition-calculation.md)
 tests/                 pytest
 ```
 
@@ -28,6 +29,10 @@ tests/                 pytest
 - `claude_service.call_claude`가 Claude 호출의 유일한 입구다. `CLAUDE_MOCK`이 비었거나 `true`면
   고정 문구를 돌려준다. `false`인데 `GMS_API_KEY`·`GMS_BASE_URL`이 없으면 명확한 오류를 낸다.
   비용 로그·Vision 호출·도메인 프롬프트는 v1 `ai/app/services/claude_service.py`에서 이식 예정.
+- `meal_photo_prompt`는 v1에서 실측으로 다듬은 사진 식사 Vision 프롬프트다. 근거는
+  [`ml/evaluation/v1-photo-meal-findings.md`](../ml/evaluation/v1-photo-meal-findings.md).
+- `weekly_analysis`는 영양소 달성률·균형 점수와 주간 리포트 수치(REQ-COACH-09)를 계산하는
+  순수 함수다. 주간 리포트 `/ai` 계약이 정해지면 프롬프트 입력으로 쓴다.
 - `model_loader`는 레지스트리에 닿지 못하거나 등록된 버전이 없으면 마지막 로컬 캐시
   (`MODEL_CACHE_DIR/<모델명>/current`)로 기동하고, 캐시도 없으면 모델 없이 기동한다.
   모델 역직렬화는 Vision 베이스 모델이 정해진 뒤 붙인다(plan.md 9장).
