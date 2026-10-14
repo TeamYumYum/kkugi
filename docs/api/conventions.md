@@ -110,14 +110,14 @@
 
 - 웹·Android는 `generated/` 타입만 쓴다. 수동 DTO 금지. 생성 파일은 MR 마지막 커밋에서 재생성한다(ADR-0009).
 - 웹 `request<T>()`는 2xx가 아니면 `ApiError(status, body)`를 던진다. 호출 측은 `body.error.code`로 분기한다.
-- 오프라인 처리는 운동 세션만(요구사항 REQ-NF-01). 나머지 네트워크 오류는 안내 메시지.
+- 오프라인 운동 기록은 REQ-WORKOUT-18·19·20, 식단 촬영과 복구 후 자동 저장은 REQ-MEAL-11을 따른다. 다른 동작의 네트워크 오류는 안내 메시지로 알린다. 로컬 보관과 서버 저장의 기술 범위는 [ADR-0014](../adr/0014-offline-meal-and-current-product-scope.md)를 따른다.
 
 ## 12. Spring ↔ FastAPI 내부 호출
 
 - 경로 `/ai/**`. 계약은 FastAPI 내장 OpenAPI → `contracts/ai-openapi.json`. `ai/app/schemas` 변경은 E 리뷰 필수.
 - 호출은 `infrastructure/ai`의 서비스 인터페이스로만 한다. 도메인 코드가 HTTP 클라이언트를 직접 쓰지 않는다(ADR-0007).
 - 타임아웃 (가정): vision 10초, plan·routine·meal 30초, chat 스트림 120초. 설정값으로 둔다.
-- FastAPI의 오류 본문(`detail`)을 그대로 밖으로 내보내지 않는다. 도메인별 폴백 또는 도메인 오류 코드로 바꾼다(요구사항 Meal 3장, Coaching REQ-COACH-02).
+- FastAPI의 오류 본문(`detail`)을 그대로 밖으로 내보내지 않는다. 도메인별 폴백 또는 도메인 오류 코드로 바꾼다(요구사항 REQ-MEAL-02, REQ-COACH-02).
 - FastAPI는 업무 DB에 쓰지 않는다. 필요한 데이터는 요청 본문으로 넘긴다(ADR-0011).
 
 ## 13. springdoc 작성 규칙

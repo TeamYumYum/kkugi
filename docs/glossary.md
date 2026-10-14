@@ -1,126 +1,96 @@
 # 용어집
 
-도메인 6개와 표면 5개가 같은 단어를 쓰게 하는 기준 표다. ERD의 테이블·컬럼, API 필드, 화면 문구, 이벤트 이름은
-이 표의 식별자를 따른다. 새 용어는 코드에 쓰기 전에 이 표에 먼저 추가하고, 뜻이 바뀌면 표를 고친 뒤 링크된 문서를 확인한다.
+팀원이 같은 말을 서로 다르게 이해하기 쉬운 개념을 정리한다. 각 용어가 꾸기에서 무엇을 뜻하는지,
+어디까지를 포함하는지, 어떤 개념과 구분해야 하는지를 설명한다.
 
-| 항목 | 값 |
-|---|---|
-| 상태 | 초안. 각 도메인 소유자 검토 전 |
-| 갱신 | 현행 갱신. 용어를 추가·변경하는 MR에서 함께 고친다 |
-| 출처 | [기획서](./renewal/plan.md), [ADR](./adr/README.md), [이벤트 목록](./renewal/events.md), 영역 README |
+한 행에는 한 용어만 설명한다. 용어 칸에는 한국어 이름과 개념의 영어 이름을 함께 적는다. 번역이나 테이블·컬럼 이름의 대응만으로 의미가 충분한 항목은 넣지 않는다.
+기술 식별자는 ERD와 API 계약에서, 상세 동작과 인수 조건은 연결된 요구사항에서 확인한다.
+용어집에서 새로운 정책을 정하지 않으며, 미결 내용은 해당 문서의 질문을 따른다.
 
-`(가정)`은 팀이 아직 확정하지 않은 값이나 이름이다. 확정되면 표기를 지운다.
+## 계정과 회원 정보
 
-## 제품·프로젝트
+| 용어 | 꾸기에서의 의미 | 기준 문서 |
+| --- | --- | --- |
+| 회원(Member) | 꾸기에 프로필과 기록을 남기는 계정의 주체다. 같은 사람이 카카오와 구글로 각각 가입하면 서로 다른 회원으로 취급한다. | [Member: REQ-MEMBER-01·02, Q-MEMBER-02](./requirements/member.md) |
+| 온보딩(Onboarding) | 가입한 회원이 건강 목표와 신체 정보를 입력하여 첫 코칭 계획을 받기 위한 절차다. 로그인을 마쳤더라도 온보딩을 완료하지 않으면 홈에 들어갈 수 없다. | [Member: REQ-MEMBER-05·06·07](./requirements/member.md) |
+| 건강 목표(HealthGoal) | 회원이 코칭을 통해 지향하는 방향이다. 특정 날짜의 목표 칼로리인 하루 목표와 구분하며, 코칭 계획을 만드는 입력이다. | [Member: REQ-MEMBER-05](./requirements/member.md), [Coaching: REQ-COACH-01](./requirements/coaching.md) |
+| 프로필(Profile) | 회원의 현재 닉네임, 신체 정보, 건강 목표를 담는 정보다. 날짜별 변화를 남기는 체중 기록과 구분하며, 프로필의 몸무게를 고치는 것만으로 체중 기록이 생기지는 않는다. | [Member: REQ-MEMBER-08](./requirements/member.md) |
+| 탈퇴(Account Withdrawal) | 회원이 서비스 이용을 끝내는 동작이다. 단순 로그아웃과 구분하며, 탈퇴 자체가 식사 사진·예측·수정 데이터의 삭제를 뜻하지는 않는다. 재가입 처리는 미결이다. | [Member: REQ-MEMBER-10, Q-MEMBER-09](./requirements/member.md), [공통: REQ-NF-09](./requirements/common.md) |
 
-| 용어 | 식별자 | 뜻 | 출처 |
-|---|---|---|---|
-| 냠냠코치 | NyamNyam Coach | 제품명. 사용자가 기록하는 앱이 아니라 냠냠이가 미리 준비해 두고 사용자는 확인만 하는 AI 건강 코치 | 기획서 1장 |
-| 냠냠이 | Nyam | 사용자의 성장을 외형으로 보여주는 캐릭터. 외형 단계는 Growth가 관리한다 | 기획서 1·3장 |
-| Create → Confirm | - | UX 원칙. 앱이 먼저 제시하고 사용자는 확인하거나 살짝 고친다 | 기획서 2장 |
-| 표면 | surface | 배포·기술 경계 단위. Android 폰, Wear OS, 웹, Spring, FastAPI·ml | 기획서 5.4, ADR-0012 |
-| 홈 담당 | home owner | 표면의 공통 기반을 소유하고 그 표면의 MR을 리뷰하는 사람 | ADR-0012 |
-| 수직 소유 | vertical ownership | 도메인 하나를 폰·백엔드·마이그레이션까지 한 사람이 소유하는 방식 | ADR-0012 |
-| MVP-1·2·3 | - | 3·5·7주차 시연 단위. 범위는 기획서 3.2 | 기획서 3.2 |
-| 기능 동결 | freeze | 7주 말 이후 신규 기능 금지. `freeze` 태그 이후 `fix/`·`docs/`만 병합 | Git 컨벤션 4장 |
-| 판정 | lite · standard · strict | 영역 `AGENTS.md`가 변경 범위로 정하는 절차 단계(경량·표준·엄격) | 영역 AGENTS.md 3장 |
-| 플랜·리뷰 | plans/ | 표준·엄격 판정의 산출물. 양식은 `docs/templates/` | 영역 AGENTS.md 4장 |
+## 식사 기록
 
-## Member
+| 용어 | 꾸기에서의 의미 | 기준 문서 |
+| --- | --- | --- |
+| 식사 기록(Meal Record) | 회원이 먹은 음식과 양, 식사 구분, 식사한 시각을 남긴 결과다. 오프라인에서 사진만 보관한 상태와 구분하며, 아직 인식하지 않은 사진이 칼로리까지 계산된 식사 기록을 뜻하지는 않는다. | [Meal: REQ-MEAL-07·08·11, Q-MEAL-13·14](./requirements/meal.md) |
+| 음식 항목(Meal Item) | 한 식사 기록에 포함되는 음식 하나와 그 양이다. 식사 전체가 아니라 그 안의 구성 요소이며, 음식 이름과 양을 수정하는 대상이다. | [Meal: REQ-MEAL-03·08·09](./requirements/meal.md) |
+| 식사 구분(Meal Type) | 회원이 식사를 어느 끼니로 남길지 정하는 분류다. 식사한 시각과 별개의 값이며, 시각에 따라 미리 선택된 구분을 회원이 바꿀 수 있다. 종류와 시간대는 미결이다. | [Meal: REQ-MEAL-07, Q-MEAL-08](./requirements/meal.md) |
+| 예측(Prediction) | 모델이 사진을 보고 처음 제시한 음식과 양 등의 결과다. 회원이 최종적으로 저장한 값과 구분하며, 회원이 내용을 고쳐도 비교를 위한 원래 결과가 남는다. | [Meal: REQ-MEAL-02·04](./requirements/meal.md) |
+| 수정(Correction) | 사진 인식 결과에 대해 회원이 고쳐 저장한 값이다. 일반적인 식사 기록 편집과 구분하며, 저장 후 다시 편집한 값도 검수 대상에 넣을지는 미결이다. | [Meal: REQ-MEAL-03·04, Q-MEAL-11](./requirements/meal.md) |
+| 예측·수정 쌍(Prediction–Correction Pair) | 같은 식사 사진의 모델 예측과 회원이 고쳐 저장한 값을 함께 비교하는 검수 단위다. 회원이 고치지 않은 결과도 이 단위에 포함할지는 미결이다. | [Admin: REQ-ADMIN-04·07](./requirements/admin-ml.md), [Meal: Q-MEAL-09](./requirements/meal.md) |
+| 오프라인 촬영 기록(Offline Photo Record) | 네트워크가 없을 때 촬영하여 기기에 보관한 식단 기록이다. 앱을 다시 실행해도 남고, 연결이 복구되면 서버에 저장된다. 이후 인식·수정 절차와 칼로리 반영 시점은 별도로 정한다. | [Meal: REQ-MEAL-11, Q-MEAL-13·14](./requirements/meal.md) |
 
-| 용어 | 식별자 | 뜻 | 출처 |
-|---|---|---|---|
-| 회원 | member | 가입한 사용자. 소셜 계정으로 식별한다 | 기획서 3.1 |
-| 소셜 계정 | social_account | 카카오·구글 계정 연결 정보. (provider, provider_user_id)로 유일 (가정) | 기획서 3.1 |
-| 개발용 이메일 로그인 | EMAIL_DEV (가정) | 소셜 로그인 심사 지연에 대비한 임시 로그인. 운영에서는 끈다 | 기획서 8장 |
-| 온보딩 | onboarding | 가입 직후 HealthGoal·신체 정보를 입력해 Program 생성을 트리거하는 절차 | 기획서 3.1 |
-| 건강 목표 | HealthGoal: LOSE · MAINTAIN · GAIN (가정) | 온보딩에서 고르는 목표. Program 산식의 입력 | 기획서 3.1, 이벤트 목록 |
-| 프로필 | member_profile | 닉네임과 신체 정보(성별·생년·키·몸무게) | 기획서 3.1 |
-| 비활성화 | DEACTIVATED | 회원이 이용을 중단한 상태. 로그인을 막고 데이터는 보존한다 | 기획서 3.1 |
-| 기기 | member_device | FCM 토큰을 가진 사용자 기기 | ADR-0013 |
-| 역할 | role: USER · ADMIN (가정) | 웹 관리자 화면 접근 기준 | web/README |
+## 운동 기록
 
-## Meal
+| 용어 | 꾸기에서의 의미 | 기준 문서 |
+| --- | --- | --- |
+| 운동(Exercise) | 벤치프레스처럼 루틴에 넣는 종목 하나를 뜻한다. 여러 종목을 수행한 운동 세션 전체와 구분한다. | [Workout: REQ-WORKOUT-01·04](./requirements/workout.md) |
+| 루틴(Routine) | 앞으로 수행할 운동 목록과 종목별 목표 세트·횟수·무게·휴식 시간을 담은 계획이다. 실제로 수행한 결과인 운동 세션과 구분한다. | [Workout: REQ-WORKOUT-01·02·03](./requirements/workout.md) |
+| 운동 세션(Workout Session) | 운동을 시작한 때부터 종료한 때까지 실제로 수행한 기록의 묶음이다. 루틴의 목표값과 달리, 수행한 세트와 운동 시간·심박 요약 등의 결과를 담는다. | [Workout: REQ-WORKOUT-11·16·17·28](./requirements/workout.md) |
+| 운동 세트(Workout Set) | 한 운동 종목에서 무게와 횟수를 묶어 완료하는 기록 단위다. 세트를 완료하면 수행 기록이 남고, 이어서 휴식 타이머가 시작된다. | [Workout: REQ-WORKOUT-11·12·14](./requirements/workout.md) |
+| 세션 소유권(Session Ownership) | 진행 중인 운동의 세트를 기록하거나 고칠 수 있는 기기를 구분하는 개념이다. 한 기기에서 운동을 시작하면 다른 기기에서는 그 운동을 보기만 한다. 거의 동시에 시작한 경우의 선택 기준은 미결이다. | [Workout: REQ-WORKOUT-10, Q-WORKOUT-07](./requirements/workout.md) |
+| 볼륨(Volume) | 운동 세션의 각 세트에서 무게와 횟수를 곱한 값을 모두 더한 결과다. 세션 전체의 수행량을 나타내며, 특정 종목의 최고 기록인 PR과 구분한다. | [Workout: REQ-WORKOUT-23](./requirements/workout.md) |
+| 개인 최고 기록(PR, Personal Record) | 한 운동 종목에서 세운 개인 최고 기록이다. 세션의 볼륨이나 목표 무게와 구분하며, 최고 기록을 판정하는 기준은 미결이다. | [Workout: REQ-WORKOUT-23·31, Q-WORKOUT-18](./requirements/workout.md) |
+| 루틴 조정(Routine Adjustment) | 실제 운동 결과를 바탕으로 다음 운동일의 목표 무게나 볼륨을 바꾸는 일이다. 끝난 운동 기록을 편집하는 동작과 구분한다. | [Workout: REQ-WORKOUT-26·27](./requirements/workout.md), [Coaching: REQ-COACH-07](./requirements/coaching.md) |
+| 심박 요약(Heart Rate Summary) | 운동 세션의 평균·최대 심박을 담은 결과다. 운동 중 심박 변화 전체를 저장하거나 폰에 실시간으로 보여주는 기능과 구분한다. | [Workout: REQ-WORKOUT-16, 범위](./requirements/workout.md) |
 
-| 용어 | 식별자 | 뜻 | 출처 |
-|---|---|---|---|
-| 식사 | meal | 한 번의 식사 기록. 음식 항목 1개 이상 | 기획서 3.1 |
-| 식사 항목 | meal_item | 식사에 포함된 음식 하나와 양 (가정) | ERD |
-| 음식 | food | 영양 정보를 가진 음식 사전 항목. 검색 입력과 영양 계산의 원천 | 기획서 3.1 |
-| 인식 | recognition | 사진을 Vision 모델에 보내 음식 후보를 받는 과정 | 기획서 J1 |
-| 예측 | prediction · meal_prediction | Vision 모델 출력 원본. 사용자가 고쳐도 보존한다 | 기획서 J1, ADR-0011 |
-| 수정 | correction · meal_correction | 사용자가 확정한 값. 예측과 쌍으로 보존해 학습 원료가 된다 | 기획서 J1, ADR-0011 |
-| 검색 입력 | input_method = SEARCH | 사진 대신 음식 이름으로 찾아 기록하는 폴백 경로 | 기획서 3.1 |
-| 영양 | nutrition | kcal와 탄수화물·단백질·지방(g) | 기획서 J1 |
-| 식사 구분 | meal_type: BREAKFAST · LUNCH · DINNER · SNACK (가정) | 하루 안에서 식사의 위치 | 요구사항 Meal |
+## 코칭과 성장
 
-## Workout
+| 용어 | 꾸기에서의 의미 | 기준 문서 |
+| --- | --- | --- |
+| 코칭 계획(Program) | 회원의 건강 목표와 신체 정보에 맞춰 만든 코칭 계획이다. 목표 칼로리와 영양 비율 등의 기준을 담으며, 특정 날짜에 적용되는 하루 목표와 구분한다. | [Coaching: REQ-COACH-01·03](./requirements/coaching.md) |
+| 하루 목표(DailyGoal) | 특정 날짜에 적용되는 목표 칼로리다. Program의 기준을 따르며, 이후 Program이 조정됐을 때 지난 날짜의 목표도 바뀌는지는 미결이다. | [Coaching: REQ-COACH-03, Q-COACH-03](./requirements/coaching.md) |
+| 남은 칼로리(Remaining Calories) | 목표 칼로리에 운동 소모 칼로리를 더하고 섭취 칼로리를 뺀 값이다. 목표 칼로리 자체와 구분하며, 운동 기록이 반영되면 값이 달라질 수 있다. | [Coaching: REQ-COACH-04·06](./requirements/coaching.md) |
+| 체중 기록(Weight Record) | 측정 시점마다 남기는 몸무게 기록이다. 현재 회원 정보를 담는 프로필과 구분하며, 기록이 쌓이면 체중 추세를 계산하는 근거가 된다. | [Coaching: REQ-COACH-10](./requirements/coaching.md), [Member: REQ-MEMBER-08](./requirements/member.md) |
+| 체중 추세(Weight Trend) | 여러 체중 기록으로 파악하는 변화 방향이다. 한 번 측정한 몸무게와 구분하며, 목표 칼로리를 다시 조정할지 판단하는 근거다. 계산·조정 기준은 미결이다. | [Coaching: REQ-COACH-10·14, Q-COACH-07·08](./requirements/coaching.md) |
+| 스트릭(Streak) | 목표 달성이 연속으로 이어진 정도를 나타내는 공통 이름이다. 식단은 하루 목표를 기준으로 한 일 단위, 운동은 주간 운동 목표를 기준으로 한 주 단위의 별도 값이며 서로 합산하지 않는다. 누적 기록 횟수와 구분한다. | [Growth: REQ-GROWTH-06·07·13](./requirements/growth.md), [Coaching: REQ-COACH-11·16](./requirements/coaching.md) |
+| 식단 스트릭(Diet Streak) | 하루 목표를 달성한 날이 연속으로 이어진 일수다. 하루 목표 달성은 운동 소모 칼로리를 반영한 목표 칼로리와 영양 비율을 함께 맞추는 것이며, 끼니 수는 기준이 아니다. | [Growth: REQ-GROWTH-06·07](./requirements/growth.md), [Coaching: REQ-COACH-11](./requirements/coaching.md) |
+| 운동 스트릭(Workout Streak) | 주간 목표 운동 횟수를 달성한 주가 연속으로 이어진 주수다. 주중에 목표를 채워도 늘어나지 않고 주가 끝날 때 반영한다. 하루 운동 성공이나 총 운동 횟수와 구분한다. | [Growth: REQ-GROWTH-07·13](./requirements/growth.md), [Coaching: REQ-COACH-16](./requirements/coaching.md) |
+| 마일스톤(Milestone) | Streak이 정해진 구간에 도달한 사건이다. 그 결과로 받는 뱃지 자체와 구분한다. | [Growth: REQ-GROWTH-08](./requirements/growth.md) |
+| 뱃지(Badge) | 마일스톤이나 PR 등의 조건을 충족했을 때 받는 표식이다. 계속 변하는 Streak 수치와 달리, 조건 달성의 결과로 획득한다. | [Growth: REQ-GROWTH-08·09](./requirements/growth.md) |
 
-| 용어 | 식별자 | 뜻 | 출처 |
-|---|---|---|---|
-| 운동 | exercise | 벤치프레스처럼 종목 하나 | 기획서 J2 |
-| 루틴 | routine | 운동일 하나의 계획. 운동 목록과 세트·무게·횟수 목표. AI 추천 또는 직접 생성 | 기획서 3.1 |
-| 세션 | workout_session | 실제로 수행한 운동 1회. 시작·종료·세트·심박 요약·소모 kcal | 기획서 J2 |
-| 세트 | workout_set | 무게 × 횟수 1회 | 기획서 J2 |
-| Workout Mode | - | 워치의 세트 기록 화면. 빠르고 최소 | 기획서 2장 |
-| 휴식 타이머 | rest timer | 세트 완료 후 자동 시작하는 타이머 | 기획서 J2 |
-| 개인 기록 | PR · personal_record | 운동별 최고 무게·횟수 | 기획서 J2 |
-| 볼륨 | total_volume_kg | 세션의 무게 × 횟수 합 | 기획서 J2 |
-| 점진적 과부하 조정 | adjustment: UP · HOLD · DOWN · VOLUME_UP · DELOAD | 세션 결과로 다음 루틴의 무게·볼륨을 조정하는 결정 | 기획서 3.1 |
-| 세션 소유권 | session owner | 먼저 시작한 기기가 세션의 주인. 다른 기기는 읽기 전용 미러 | ADR-0002 |
-| 업로드 대기 | pending_upload | 폰 Room에 저장됐지만 서버에 아직 올라가지 않은 세션 상태 | ADR-0003 |
-| 클라이언트 UUID | client_uuid | 세션 업로드의 멱등 키. 세션을 시작한 기기가 만든다 | ADR-0003 |
-| 심박 요약 | HR summary | 세션의 평균·최대 심박. 실시간 미러링은 없다 | ADR-0002 |
+## 검수와 모델 운영
 
-## Coaching
+| 용어 | 꾸기에서의 의미 | 기준 문서 |
+| --- | --- | --- |
+| 검수(Review) | 관리자가 예측·수정 쌍을 확인하여 승인하거나 반려하는 과정이다. 회원이 음식 이름이나 양을 수정하는 동작과 구분한다. | [Admin: REQ-ADMIN-04·05](./requirements/admin-ml.md) |
+| 수정률(Correction Rate) | 전체 예측·수정 쌍 중 회원이 고친 쌍의 비율이다. 실제 사용 과정에서의 수정 정도를 나타내며, 평가 데이터로 측정하는 모델 정확도와 구분한다. | [Admin: REQ-ADMIN-08·18](./requirements/admin-ml.md) |
+| 데이터셋 버전(Dataset Version) | 학습·평가에 사용하는 데이터 묶음을 구분하는 이름이다. 모델 버전과 별개이며, 어떤 데이터를 사용했는지 추적하는 기준이다. | [Admin: REQ-ADMIN-09·10](./requirements/admin-ml.md) |
+| 모델 버전(Model Version) | 특정 학습 결과로 만들어진 모델을 구분하는 이름이다. 등록된 버전이 모두 회원의 사진 인식에 사용되는 것은 아니다. | [Admin: REQ-ADMIN-10·13·15·17](./requirements/admin-ml.md) |
+| 오프라인 평가(Offline Evaluation) | 학습에 사용하지 않은 데이터로 새 모델과 현재 모델의 성능을 비교하는 과정이다. 여기서 오프라인은 회원 기기의 네트워크 연결 여부를 뜻하지 않는다. | [Admin: REQ-ADMIN-11](./requirements/admin-ml.md) |
+| 품질 게이트(Quality Gate) | 평가 결과를 바탕으로 새 모델을 교체 후보로 받아들일지 판단하는 기준이다. 통과하더라도 실제 사진 인식에 적용하려면 별도의 사람 승인이 필요하다. | [Admin: REQ-ADMIN-12·13](./requirements/admin-ml.md) |
+| 교체 후보(Replacement Candidate) | 품질 게이트를 통과해 사용 승인을 받을 수 있는 모델이다. 현재 회원의 사진 인식에 사용하는 모델과 구분한다. | [Admin: REQ-ADMIN-12·13·15](./requirements/admin-ml.md) |
+| MLOps 1회전(MLOps Cycle) | 회원의 수정 데이터를 검수하고, 승인한 데이터로 학습·평가한 모델을 실제 인식에 적용하기까지의 흐름이다. 학습 한 번의 성공만으로 완료되는 것은 아니다. | [Admin: 범위, REQ-ADMIN-09·10·11·12·13·15](./requirements/admin-ml.md) |
 
-| 용어 | 식별자 | 뜻 | 출처 |
-|---|---|---|---|
-| Program | program | 온보딩 결과로 만든 코칭 계획. 목표 칼로리와 영양 비율 | 기획서 3.1 |
-| DailyGoal | daily_goal | 하루 목표. Program에서 파생되며 달성 판정의 대상 | 기획서 3.1 |
-| 칼로리 밸런스 | calorie balance | 섭취 − 목표. 운동 소모를 반영한다 | 기획서 3.1 |
-| TDEE | - | 하루 총 에너지 소비량. Health Connect 걸음 수로 보정 | 기획서 5.3 |
-| 마지막 끼니 추천 | last-meal recommendation | 17시 이후 잔여 1끼일 때 잔여 칼로리 ±20% 안의 식사 추천 | 기획서 3.1 |
-| 주간 리포트 | weekly_report | 한 주의 식사·운동·체중 요약 | 기획서 3.1 |
-| 체중 기록 | weight_record | 체중 1회 기록. 수동 입력 또는 Health Connect 자동 입력 | 이벤트 목록 |
-| 체중 추세 | weight trend | 체중 기록으로 계산한 변화 방향. 칼로리 재조정의 입력 | 기획서 3.1 |
-| RAG 영양 채팅 | - | 문서 검색 기반 영양 질문 답변. 최후순위, 응답은 SSE | ADR-0013 |
+## 협업에서 구분하는 개념
 
-## Growth
+기술과 협업 용어 중 이 프로젝트에서 담당 범위를 혼동하기 쉬운 개념만 둔다.
+라이브러리 사용법과 개발 규칙은 연결된 기준 문서에서 확인한다.
 
-| 용어 | 식별자 | 뜻 | 출처 |
-|---|---|---|---|
-| XP | xp | 경험치. 식사·운동·미션으로 적립 | 기획서 3.1 |
-| 레벨 | level | XP 누적 구간 | 기획서 3.1 |
-| 외형 단계 | nyam_stage | 레벨에 따른 냠냠이 모습. 단계 수는 미결 (가정 5) | 기획서 3.1 |
-| Streak | streak_days | DailyGoal 연속 달성 일수 | 기획서 3.1 |
-| 마일스톤 | milestone | Streak 3·7·30·100일 | 기획서 3.1 |
-| 뱃지 | badge | 조건 달성 시 주는 표식. PR·마일스톤 등 | 기획서 3.1 |
-| 일일 미션 | daily_mission | 하루 단위 과제 | 기획서 3.1 |
-| Tile | - | 워치 홈에 보이는 읽기 전용 카드. Streak·오늘 칼로리 | ADR-0002 |
+| 용어 | 이 프로젝트에서의 의미 | 기준 문서 |
+| --- | --- | --- |
+| 표면(Surface) | 폰, 워치, 웹, Spring, FastAPI·ml처럼 배포와 기술 기반을 구분하는 단위다. Member나 Meal 같은 제품 도메인과 구분한다. | [ADR-0012](./adr/0012-vertical-ownership.md) |
+| 홈 담당(Home Owner) | 한 표면의 공통 기반을 관리하고 그 표면의 변경을 리뷰하는 담당자다. 특정 기능을 처음부터 끝까지 구현하는 수직 소유자와 역할이 다르다. | [ADR-0012](./adr/0012-vertical-ownership.md) |
+| 수직 소유(Vertical Ownership) | 한 도메인의 폰·백엔드·마이그레이션 작업을 한 담당자가 맡는 방식이다. 다른 표면의 공통 기반까지 그 담당자가 독자적으로 결정한다는 뜻은 아니다. | [ADR-0012](./adr/0012-vertical-ownership.md) |
+| 보조 앱(Companion) | 워치가 폰을 통해 루틴을 받고 기록을 서버에 전달하는 앱 방식이다. 폰과 잠시 연결되지 않아도 운동할 수 있지만, 서버와 직접 통신하는 독립 앱을 뜻하지는 않는다. | [ADR-0002](./adr/0002-watch-companion-offline-first.md), [ADR-0014](./adr/0014-offline-meal-and-current-product-scope.md) |
 
-## Admin · ML
+## 이전 문서에 남아 있는 용어
 
-| 용어 | 식별자 | 뜻 | 출처 |
-|---|---|---|---|
-| 검수 | correction_review | 관리자가 예측 vs 수정 쌍을 승인·반려하는 것 | ADR-0011 |
-| 데이터셋 버전 | dataset version | 승인분으로 만든 학습 데이터 묶음. 태그로 식별하고 MLflow에 기록 | ml/README |
-| 오프라인 평가 | offline evaluation | top-1 정확도와 혼동 상위 쌍 | 기획서 J3 |
-| 품질 게이트 | quality gate | 새 모델 top-1 정확도 ≥ 현재 Production 모델 | ADR-0011 |
-| 모델 레지스트리 | MLflow Model Registry | 모델 버전·스테이지 저장소. 스테이지 대신 alias를 쓸지는 미결 | ADR-0011, 기획서 9장 |
-| MLOps 1회전 | - | 수정 적재 → 검수 → 데이터셋 → 학습 → 평가 → 등록 → 추론 교체 한 사이클 | 기획서 J3 |
+아래 용어는 과거 문서를 읽기 위한 설명이다. 현행 구현 범위에 포함되지 않는다.
 
-## 기술·아키텍처
-
-| 용어 | 식별자 | 뜻 | 출처 |
-|---|---|---|---|
-| 도메인 이벤트 | domain event | 도메인 간 상태 변경 전파 수단. `domain/{x}/event/`에 두고 커밋 후 비동기로 처리 | ADR-0008 |
-| 공개 서비스 조회 | public service | 다른 도메인이 동기 조회할 때 부르는 service 메서드. 읽기 전용 DTO를 돌려준다 | ADR-0008 |
-| 계약 | contracts/ | springdoc·FastAPI가 만든 OpenAPI 산출물. 손 편집 금지 | ADR-0009 |
-| 생성 타입 | generated/ | 계약에서 만든 웹·Android 타입. 손 편집 금지, MR 마지막 커밋에서 재생성 | ADR-0009 |
-| Companion | - | 서버·인증을 모르는 워치 앱 방식 | ADR-0002 |
-| Data Layer | DataClient · MessageClient | 워치 ↔ 폰 동기화 API. 루틴 내려받기·세션 올리기·즉시 이벤트 | ADR-0002 |
-| Health Services | - | 워치 심박 샘플링 API | 기획서 5.3 |
-| Health Connect | - | 폰의 걸음·체중 읽기 API. 쓰기는 범위 밖 | 기획서 5.3·7장 |
-| ApiResponse | - | 모든 API 응답의 공통 포장 `success` · `data` · `error{code,message}` | [API 공통 규약](./api/conventions.md) |
-| ErrorCode | - | 오류 코드 enum. 이름이 그대로 클라이언트 분기 기준이 된다 | [API 공통 규약](./api/conventions.md) |
+| 용어 | 과거에 뜻했던 개념 | 제외 근거 |
+| --- | --- | --- |
+| 경험치(XP, Experience Points) | 식사·운동·미션 등을 통해 쌓는 경험치였다. Streak이나 뱃지와는 별개의 성장 수치였으며, 현행 제품에서는 제공하지 않는다. | [Growth: 폐기한 항목](./requirements/growth.md) |
+| 레벨(Level) | 누적 XP의 구간을 표현하는 단계였다. 현행 Streak의 마일스톤과 구분하며, 현재는 제공하지 않는다. | [Growth: 폐기한 항목](./requirements/growth.md) |
+| 외형 단계(Appearance Stage) | 레벨에 따라 꾸기 캐릭터의 모습을 바꾸는 단계였다. 캐릭터 자체를 홈에 보여주는 기능은 남아 있지만 이 변화 기능은 제외했다. | [Growth: REQ-GROWTH-01, 폐기한 항목](./requirements/growth.md) |
+| 일일 미션(Daily Mission) | 매일 제시하는 과제를 완료하여 XP를 받는 기능이었다. 현행 하루 목표와 구분하며, 현재는 제공하지 않는다. | [Growth: 폐기한 항목](./requirements/growth.md) |
+| 타일(Tile) | 워치 홈에서 Streak과 칼로리를 보여주는 읽기 전용 카드였다. 워치 앱의 운동 기록 화면과 구분하며, 현행 범위에서는 제공하지 않는다. | [Growth: REQ-GROWTH-11](./requirements/growth.md) |
