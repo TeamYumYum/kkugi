@@ -52,9 +52,9 @@
 | 남은 칼로리(Remaining Calories) | 목표 칼로리에 운동 소모 칼로리를 더하고 섭취 칼로리를 뺀 값이다. 목표 칼로리 자체와 구분하며, 운동 기록이 반영되면 값이 달라질 수 있다. | [Coaching: REQ-COACH-04·06](./requirements/coaching.md) |
 | 체중 기록(Weight Record) | 측정 시점마다 남기는 몸무게 기록이다. 현재 회원 정보를 담는 프로필과 구분하며, 기록이 쌓이면 체중 추세를 계산하는 근거가 된다. | [Coaching: REQ-COACH-10](./requirements/coaching.md), [Member: REQ-MEMBER-08](./requirements/member.md) |
 | 체중 추세(Weight Trend) | 여러 체중 기록으로 파악하는 변화 방향이다. 한 번 측정한 몸무게와 구분하며, 목표 칼로리를 다시 조정할지 판단하는 근거다. 계산·조정 기준은 미결이다. | [Coaching: REQ-COACH-10·14, Q-COACH-07·08](./requirements/coaching.md) |
-| 스트릭(Streak) | 기록 목표의 달성이 연속으로 이어진 정도를 나타내는 공통 이름이다. 식단은 일 단위, 운동은 주 단위의 별도 값이며 서로 합산하지 않는다. 칼로리 목표 달성이나 누적 기록 횟수와 구분한다. | [Growth: REQ-GROWTH-06·07·13](./requirements/growth.md) |
-| 식단 스트릭(Diet Streak) | 하루 세 끼를 모두 기록한 날이 연속으로 이어진 일수다. 섭취 칼로리가 목표 범위에 들었는지와는 별개다. | [Growth: REQ-GROWTH-06·07](./requirements/growth.md) |
-| 운동 스트릭(Workout Streak) | 주간 목표 운동 횟수를 달성한 주가 연속으로 이어진 주수다. 주중에 목표를 채워도 늘어나지 않고 주가 끝날 때 반영한다. 하루 운동 성공이나 총 운동 횟수와 구분한다. | [Growth: REQ-GROWTH-07·13](./requirements/growth.md) |
+| 스트릭(Streak) | 목표 달성이 연속으로 이어진 정도를 나타내는 공통 이름이다. 식단은 하루 목표를 기준으로 한 일 단위, 운동은 주간 운동 목표를 기준으로 한 주 단위의 별도 값이며 서로 합산하지 않는다. 누적 기록 횟수와 구분한다. | [Growth: REQ-GROWTH-06·07·13](./requirements/growth.md), [Coaching: REQ-COACH-11·16](./requirements/coaching.md) |
+| 식단 스트릭(Diet Streak) | 하루 목표를 달성한 날이 연속으로 이어진 일수다. 하루 목표 달성은 운동 소모 칼로리를 반영한 목표 칼로리와 영양 비율을 함께 맞추는 것이며, 끼니 수는 기준이 아니다. | [Growth: REQ-GROWTH-06·07](./requirements/growth.md), [Coaching: REQ-COACH-11](./requirements/coaching.md) |
+| 운동 스트릭(Workout Streak) | 주간 목표 운동 횟수를 달성한 주가 연속으로 이어진 주수다. 주중에 목표를 채워도 늘어나지 않고 주가 끝날 때 반영한다. 하루 운동 성공이나 총 운동 횟수와 구분한다. | [Growth: REQ-GROWTH-07·13](./requirements/growth.md), [Coaching: REQ-COACH-16](./requirements/coaching.md) |
 | 마일스톤(Milestone) | Streak이 정해진 구간에 도달한 사건이다. 그 결과로 받는 뱃지 자체와 구분한다. | [Growth: REQ-GROWTH-08](./requirements/growth.md) |
 | 뱃지(Badge) | 마일스톤이나 PR 등의 조건을 충족했을 때 받는 표식이다. 계속 변하는 Streak 수치와 달리, 조건 달성의 결과로 획득한다. | [Growth: REQ-GROWTH-08·09](./requirements/growth.md) |
 
