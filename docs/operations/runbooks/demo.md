@@ -5,7 +5,7 @@
 | 상태 | 초안 |
 | 적용 상황 | 3주차 MVP-1, 5주차 MVP-2, 7주차 MVP-3 데모와 8주차 최종 발표 |
 | 소유 | 팀장(태그·진행), C(환경), 각 시연 담당 |
-| 관련 | [기획서 3.2·8장](../../renewal/plan.md), [Git 컨벤션 4장 태그](../../git-convention.md), [개발 흐름 7장](../../development-workflow.md), [배포](./deploy.md), [롤백](./rollback.md) |
+| 관련 | [기획서 3.2·8장](../../renewal/plan.md), [Git 컨벤션 4장 태그](../../../convention/git-convention.md), [개발 흐름 7장](../../development-workflow.md), [배포](./deploy.md), [롤백](./rollback.md) |
 
 Git 컨벤션은 "데모 범위·DB 변경·롤백 확인을 태그 전에 팀 채널에 같은 항목으로 남긴다"고 정했다. 이 Runbook이 그 항목의 목록이다.
 

@@ -11,7 +11,7 @@ MR 본문의 독자는 **이 작업을 하지 않은 리뷰어**입니다. 리�
 ## 1. 쓰기 전에 확인할 것
 
 - 템플릿: `.gitlab/merge_request_templates/Default.md`의 절 순서를 따릅니다.
-- 제목 형식: `[<KEY>] <type>(<scope>): <내용>`입니다. 규칙은 `docs/git-convention.md` 4장에 있습니다.
+- 제목 형식: `[<KEY>] <type>(<scope>): <내용>`입니다. 규칙은 `convention/git-convention.md` 4장에 있습니다.
 - 판정: 루트 `AGENTS.md` 5장의 기준으로 정합니다.
 - 실제 diff: `git diff origin/main...HEAD --stat`으로 바뀐 파일을 다시 확인합니다. 기억에 의존해 쓰지 않습니다.
 

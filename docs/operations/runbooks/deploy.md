@@ -5,7 +5,7 @@
 | 상태 | 초안 (가정: docker compose 단일 호스트). 배포 환경이 정해지면 C가 명령을 실제 환경으로 바꾼다 |
 | 적용 상황 | `main`의 검증된 커밋(보통 `demo/*`·`final` 태그)을 서버에 올릴 때 |
 | 소요 | 15~30분 (가정) |
-| 관련 | [infra/README.md](../../../infra/README.md), [개발 흐름 7장](../../development-workflow.md), [Git 컨벤션 4장](../../git-convention.md), [스키마 규칙 7장](../../design/schema-rules.md), [롤백](./rollback.md) |
+| 관련 | [infra/README.md](../../../infra/README.md), [개발 흐름 7장](../../development-workflow.md), [Git 컨벤션 4장](../../../convention/git-convention.md), [스키마 규칙 7장](../../design/schema-rules.md), [롤백](./rollback.md) |
 
 ## 사전 조건
 

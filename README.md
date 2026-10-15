@@ -5,7 +5,7 @@
 
 - 기획서: [docs/renewal/plan.md](docs/renewal/plan.md) — 기능·여정·아키텍처(5장)·팀과 일정(6장)
 - 결정 기록: [docs/adr/](docs/adr/README.md) — ADR-0001~0013
-- 협업 문서: [docs/README.md](docs/README.md) — 문서 역할, Git 컨벤션, Secret 관리, AI 작업 규칙([AGENTS.md](AGENTS.md))
+- 협업 문서: [docs/README.md](docs/README.md) — 문서 역할, Secret 관리, AI 작업 규칙([AGENTS.md](AGENTS.md)). Git·Jira 컨벤션은 [convention/](convention/README.md)
 
 ## 저장소 구조
 
@@ -21,6 +21,7 @@
 | `contracts/` | API 계약 | `openapi.json` · `ai-openapi.json` — 빌드 산출물, 손 편집 금지 (ADR-09) | — |
 | `infra/` | 실행 환경 | docker compose · nginx · (CI) | [infra/README.md](infra/README.md) |
 | `docs/` | 문서 | 기획서 · ADR · 협업 규칙 | [docs/README.md](docs/README.md) |
+| `convention/` | 협업 컨벤션 | Git 컨벤션 · Jira 컨벤션 | [convention/README.md](convention/README.md) |
 
 ## 검증 명령
 

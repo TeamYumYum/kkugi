@@ -5,7 +5,7 @@
 | 상태 | 초안 (제안). D(Spring 홈) 확정 전 |
 | 소유 | D |
 | 범위 | MySQL 8.4 업무 DB. 쓰기는 Spring만(ADR-0011). 폰·워치 Room은 B가 별도로 정한다 |
-| 관련 | [논리 ERD](./erd.md), [기획서 9장](../renewal/plan.md), [ADR-0007](../adr/0007-backend-feature-package.md), [ADR-0012](../adr/0012-vertical-ownership.md), [Git 컨벤션](../git-convention.md), `backend/src/main/resources/application.yml` |
+| 관련 | [논리 ERD](./erd.md), [기획서 9장](../renewal/plan.md), [ADR-0007](../adr/0007-backend-feature-package.md), [ADR-0012](../adr/0012-vertical-ownership.md), [Git 컨벤션](../../convention/git-convention.md), `backend/src/main/resources/application.yml` |
 
 `(가정)`은 D가 확정하기 전의 초안값이다. 식별자 타입처럼 전 테이블에 걸치는 규약은 ADR로도 남긴다(ADR README "무엇을 ADR로 남기나").
 
