@@ -51,10 +51,13 @@
 | [ADR-0015](0015-coaching-judges-goals-growth-rewards.md) | 목표 달성은 Coaching이 판정하고, Growth는 판정 결과로 스트릭과 뱃지만 쌓는다 | 채택 |
 | [ADR-0016](0016-domain-objects-enforce-business-rules.md) | 비즈니스 규칙은 도메인 객체가 지키고, 서비스는 순서를 조율한다 | 채택 |
 | [ADR-0017](0017-flyway-schema-migration.md) | 업무 DB 스키마는 Flyway 마이그레이션으로만 바꾼다 | 채택 |
+| [ADR-0018](0018-phone-designsystem-module.md) | 폰 공통 UI는 :designsystem 모듈에 두고 기능 모듈이 의존한다 | 채택 |
 
 ADR-0002의 루틴 전달·Tile 범위와 ADR-0005·0008의 과거 기능 예시는 ADR-0014를 따른다. Companion, 모듈 의존, 도메인 통신 규칙은 유지한다.
 
 ADR-0004·0007의 비즈니스 규칙 위치는 ADR-0016이 부분 대체한다. 패키지·모듈 구조 전체를 대체한 것은 아니므로 두 ADR의 상태는 유지한다.
+
+ADR-0005의 모듈 의존 규칙 가운데 기능 모듈의 허용 의존은 ADR-0018이 부분 대체한다. 워치 의존 규칙과 나머지 모듈 구조는 그대로이므로 ADR-0005의 상태는 유지한다. `:designsystem` 모듈을 만드는 MR이 병합되기 전까지 실제 의존 검사는 ADR-0005 기준이다.
 
 ## 가드레일 규칙 파일로 옮긴 문장
 
