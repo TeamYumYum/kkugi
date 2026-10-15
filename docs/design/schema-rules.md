@@ -83,7 +83,7 @@
 
 | 항목 | 규칙 |
 |---|---|
-| 도구 | 미결. 추천 **Flyway**(기획서 9장). D가 1주차에 정한다. 아래는 Flyway 기준 (가정) |
+| 도구 | **Flyway**([ADR-0017](../adr/0017-flyway-schema-migration.md)). backend 기동 시 자동 적용. 테스트(H2)에서는 끄고 entity로 스키마를 만든다 |
 | 위치 | `backend/src/main/resources/db/migration/` |
 | 파일 이름 | `V{yyyyMMddHHmm}__{domain}_{description}.sql`. 예 `V202610071030__meal_create_meal_tables.sql`. 번호 대신 시각을 쓰는 이유: 6명이 병렬 브랜치에서 마이그레이션을 만들어도 번호가 충돌하지 않는다 |
 | 한 파일 | 한 도메인, 한 목적. 여러 도메인 테이블을 한 파일에 섞지 않는다 |
@@ -107,7 +107,7 @@
 
 | 항목 | 결정자 | 기한 |
 |---|---|---|
-| 마이그레이션 도구(Flyway / Liquibase) | D | 1주차 |
+| 마이그레이션 도구(Flyway / Liquibase) | D | 1주차. Flyway로 결정([ADR-0017](../adr/0017-flyway-schema-migration.md), 2026-10-15) |
 | 식별자 타입. ADR로 기록 | D | 1주차 |
 | 시각 저장 기준(Asia/Seoul 유지 / UTC 저장) | D | 1주차 |
 | 도메인 간 외래 키 미선언 원칙 | D | 1주차 |
