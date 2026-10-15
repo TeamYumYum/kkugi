@@ -1,0 +1,138 @@
+# 인증 설계
+
+| 항목 | 값 |
+|---|---|
+| 상태 | 초안 (제안). [ADR-0019](../adr/0019-jwt-resource-server-auth.md)가 채택되면 초안 표시를 지운다 |
+| 소유 | D(Spring 홈)·C(Member). 구현이 바뀌면 현행에 맞춰 고친다 |
+| 관련 | [ADR-0019](../adr/0019-jwt-resource-server-auth.md), [API 공통 규약 2·5·6장](../api/conventions.md), [Member 요구사항](../requirements/member.md) REQ-MEMBER-01·02·04, Q-MEMBER-03, [논리 ERD 2장](../design/erd.md), [Secret 규칙](../secret-environment-variables.md), `backend/.../global/security/SecurityConfig.java` |
+
+ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻게 도는가"를 적는다. 값이 바뀌면 이 문서를 고치고, 방식이 바뀌면 새 ADR을 쓴다.
+
+## 1. 전체 흐름
+
+```text
+폰 SDK ──(provider 토큰)──▶ POST /api/v1/auth/login/{provider}
+                                │  infrastructure/oauth가 provider에 확인 → provider 사용자 ID
+                                │  Member 조회 또는 생성(social_account 유일 제약)
+                                ▼
+                     액세스 토큰(30분) + 리프레시 토큰(14일) + onboarded 여부
+                                │
+   보호 API ◀──(Authorization: Bearer <access>)──┘   리소스 서버가 검증 → @AuthenticationPrincipal
+                                │
+   액세스 만료 ──▶ POST /api/v1/auth/refresh (리프레시) ──▶ 새 쌍, 이전 리프레시 폐기(회전)
+   로그아웃 ────▶ POST /api/v1/auth/logout ──▶ 리프레시 삭제. 액세스는 만료까지 유효
+```
+
+## 2. 토큰
+
+| 항목 | 액세스 토큰 | 리프레시 토큰 |
+|---|---|---|
+| 형식 | JWT, HS256 서명 | JWT, HS256 서명 |
+| 수명 | 30분 (`AUTH_ACCESS_TTL_MINUTES`) | 14일 (`AUTH_REFRESH_TTL_DAYS`). 재발급할 때마다 새 14일 |
+| 클레임 | `sub` = memberId, `role` = USER 또는 ADMIN, `jti`, `iat`, `exp`, `typ` = `access` | `sub`, `jti`, `iat`, `exp`, `typ` = `refresh` |
+| 서버 저장 | 없음 | Redis 키 `auth:refresh:{memberId}:{jti}`, 값은 발급 시각, TTL은 남은 수명 |
+| 쓰는 곳 | 모든 보호 API | `/api/v1/auth/refresh`만 |
+| 클라이언트 저장 | 폰: S15P31E101-31에서 정한다(DataStore 또는 Keystore). 웹: F가 정한다 | 같다 |
+
+- 토큰에는 memberId와 role만 담는다. 닉네임, 신체 정보, 이메일은 넣지 않는다.
+- `typ=refresh` 토큰으로 보호 API를 부르면 리소스 서버 검증기가 거부해 401이다.
+- 서명 키 `AUTH_JWT_SECRET`은 32바이트 이상이어야 하고, 없으면 backend가 기동하지 않는다.
+- 식별자 타입은 BIGINT 자동 증가를 전제한다(D의 ADR 대기). `sub`는 그 값을 10진 문자열로 담는다.
+
+## 3. 전달 방식
+
+- 요청 헤더 `Authorization: Bearer <access token>`만 받는다. 쿠키, 쿼리 파라미터, 본문으로는 받지 않는다.
+- 폰과 웹이 같다. 웹 `client.ts`의 `credentials: 'include'`는 쿠키 전제라 F가 헤더 방식으로 정리한다.
+- 서버는 세션을 만들지 않는다(`SessionCreationPolicy.STATELESS`). CSRF 보호는 끈 상태를 유지한다.
+
+## 4. 공개 경로
+
+| 경로 | 이유 |
+|---|---|
+| `/actuator/health` | 관리 포트 상태 확인 |
+| `/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html` | 계약 생성과 문서 |
+| `POST /api/v1/auth/login/{provider}` | 로그인. provider는 `kakao`, `google` |
+| `POST /api/v1/auth/login/dev` | 개발용 이메일 로그인. 7장 설정이 켜진 환경에만 존재 |
+| `POST /api/v1/auth/refresh` | 토큰 재발급 |
+
+그 밖의 `/api/v1/**`는 인증이 필요하다. `POST /api/v1/auth/logout`은 액세스 토큰이 있어야 한다.
+
+## 5. 흐름
+
+### 5.1 소셜 로그인
+
+1. 폰이 카카오·구글 SDK로 provider 토큰을 받는다. 카카오는 액세스 토큰, 구글은 ID 토큰이다.
+2. 폰이 `POST /api/v1/auth/login/{provider}` 본문에 그 토큰을 보낸다.
+3. `infrastructure/oauth`가 provider에 확인한다. 카카오는 사용자 정보 API를 호출해 사용자 ID와 이메일(동의한 경우)을 받고, 구글은 ID 토큰 검증 엔드포인트를 호출해 `aud`가 우리 클라이언트 ID인지 확인한 뒤 `sub`와 이메일을 받는다. 실패하면 401 `AUTH_SOCIAL_TOKEN_INVALID`이고 provider의 오류 본문은 밖으로 나가지 않는다.
+4. Member가 `(provider, provider_user_id)`로 회원을 찾는다. 없으면 새 회원을 만든다. 같은 신원이 동시에 두 번 들어오면 유일 제약이 한쪽을 막고, 막힌 쪽은 다시 조회해 기존 회원을 쓴다.
+5. 액세스·리프레시 토큰을 발급하고 리프레시 `jti`를 Redis에 둔다. 응답은 두 토큰과 `onboarded`(온보딩 완료 여부)다. 폰은 이 값으로 온보딩 화면과 홈을 가른다(REQ-MEMBER-07).
+
+### 5.2 보호 API 호출
+
+1. 클라이언트가 `Authorization: Bearer <access>`를 붙인다.
+2. 리소스 서버가 서명·만료·`typ`을 검증하고 principal을 `AuthenticatedMember(memberId, role)`로 만든다. 권한은 `ROLE_USER` 또는 `ROLE_ADMIN`이다.
+3. 컨트롤러는 `@AuthenticationPrincipal AuthenticatedMember`로 memberId를 받는다. 경로·본문·쿼리에 memberId를 두지 않는다(API 규약 2장).
+4. 토큰이 없거나 잘못됐으면 401, 역할이 모자라면 403이다(6장).
+
+### 5.3 재발급
+
+1. 액세스 토큰이 만료되면 클라이언트가 `POST /api/v1/auth/refresh` 본문에 리프레시 토큰을 보낸다.
+2. 서버가 서명·만료·`typ=refresh`를 검증하고 Redis에 `jti`가 있는지 본다. 없으면 401 `AUTH_REFRESH_INVALID`다. 이미 회전된 토큰을 다시 쓰는 경우가 여기에 걸린다.
+3. 이전 `jti`를 지우고 새 액세스·리프레시 쌍을 발급한다. 새 리프레시는 다시 14일이다. 그래서 14일 안에 한 번이라도 쓰면 로그인이 이어진다(Q-MEMBER-03).
+4. 재발급도 실패하면 클라이언트는 토큰을 지우고 "로그인이 만료되었어요. 다시 로그인해 주세요"를 보여 준 뒤 로그인 화면으로 간다(REQ-MEMBER-04).
+
+클라이언트 규칙: 보호 API가 401을 돌려주면 재발급을 한 번 시도하고 원래 요청을 한 번만 다시 보낸다. 재발급 요청 자체는 동시에 하나만 보낸다.
+
+### 5.4 로그아웃
+
+1. 클라이언트가 액세스 토큰을 붙여 `POST /api/v1/auth/logout`을 부른다.
+2. 서버가 그 회원의 리프레시 `jti`를 모두 지운다. 응답은 200과 `data: null`이다.
+3. 클라이언트가 두 토큰을 지운다. 이미 발급된 액세스 토큰은 서버가 막지 않으므로 만료(최대 30분)까지 유효하다. 이것은 ADR-0019가 감수한 범위다.
+
+### 5.5 개발용 이메일 로그인
+
+1. 설정이 켜진 환경에서만 `POST /api/v1/auth/login/dev`가 존재한다. 본문은 이메일 하나다.
+2. `(EMAIL_DEV, 이메일)`로 회원을 찾거나 만들고 5.1의 5단계와 같이 토큰을 내준다.
+3. 꺼진 환경에서는 엔드포인트가 등록되지 않아 404 `NOT_FOUND`다.
+
+## 6. 오류 응답
+
+401과 403은 보안 필터 단계에서 나므로 `GlobalExceptionHandler`를 거치지 않는다. 리소스 서버의 `AuthenticationEntryPoint`와 `AccessDeniedHandler`가 같은 모양을 쓴다.
+
+```json
+{ "success": false, "data": null, "error": { "code": "UNAUTHORIZED", "message": "인증이 필요하다" } }
+{ "success": false, "data": null, "error": { "code": "FORBIDDEN", "message": "권한이 없다" } }
+```
+
+| 상황 | HTTP | `error.code` |
+|---|---|---|
+| 토큰 없음, 서명 불일치, 만료, `typ` 불일치 (보호 API) | 401 | `UNAUTHORIZED` |
+| 역할 부족 | 403 | `FORBIDDEN` |
+| provider 토큰이 유효하지 않음 (로그인 API) | 401 | `AUTH_SOCIAL_TOKEN_INVALID` |
+| 리프레시 토큰이 유효하지 않거나 회전됨, 로그아웃됨 | 401 | `AUTH_REFRESH_INVALID` |
+| 액세스 토큰 만료를 클라이언트에 구분해 알릴 때 (서비스 단계) | 401 | `AUTH_TOKEN_EXPIRED` |
+
+클라이언트는 `code`로만 분기한다. `UNAUTHORIZED`·`AUTH_TOKEN_EXPIRED`면 재발급을 시도하고, `AUTH_REFRESH_INVALID`면 로그인 화면으로 간다.
+
+## 7. 설정과 환경 변수
+
+설정 접두사는 `kkugi.auth`이고 `global/properties/AuthProperties`가 읽는다. 값은 `backend/README.md` 표와 `infra/.env.example`에 이름만 둔다.
+
+| 환경 변수 | 필수 | Secret | 기본값 | 용도 |
+|---|---|---|---|---|
+| `AUTH_JWT_SECRET` | 필수 | 예 | 없음. 없으면 기동 실패 | HS256 서명 키, 32바이트 이상 |
+| `AUTH_ACCESS_TTL_MINUTES` | 선택 | 아니오 | 30 | 액세스 토큰 수명 |
+| `AUTH_REFRESH_TTL_DAYS` | 선택 | 아니오 | 14 | 리프레시 토큰 수명 |
+| `AUTH_DEV_LOGIN_ENABLED` | 선택 | 아니오 | false | 개발용 이메일 로그인 등록 여부. 운영 compose에는 두지 않는다 |
+| `KAKAO_REST_API_KEY` | 카카오 로그인 시 필수 | 예 | 없음 | 카카오 사용자 정보 API 호출 |
+| `GOOGLE_OAUTH_CLIENT_ID` | 구글 로그인 시 필수 | 아니오 | 없음 | ID 토큰 `aud` 검증 |
+
+## 8. 미결과 후속
+
+| 항목 | 결정자 | 시점 |
+|---|---|---|
+| 식별자 타입 ADR. 바뀌면 `sub` 타입과 principal 타입이 바뀐다 | D | S15P31E101-30 전 |
+| 폰 토큰 저장 위치와 인터셉터 | A·C | S15P31E101-31 |
+| 웹 `client.ts` 헤더 방식 정리 | F | 웹 로그인 스토리 |
+| 탈퇴 시 리프레시 토큰 삭제, 탈퇴 회원의 재로그인(Q-MEMBER-09) | C | MVP3 |
+| 관리자 지정 방법(Q-MEMBER-11)과 role 변경 시 기존 토큰 처리 | C·F | MVP3 |

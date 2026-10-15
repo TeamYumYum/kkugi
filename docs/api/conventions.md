@@ -65,22 +65,26 @@
 
 - `error.code`는 `ErrorCode` enum 이름 그대로다. 클라이언트는 `code`로만 분기하고 `message`로 분기하지 않는다.
 - 공통 코드(코드에 있음): `INVALID_INPUT` 400, `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `METHOD_NOT_ALLOWED` 405, `CONFLICT` 409, `INTERNAL_ERROR` 500.
+- 인증 코드(S15P31E101-30에서 추가): `AUTH_SOCIAL_TOKEN_INVALID` 401, `AUTH_TOKEN_EXPIRED` 401, `AUTH_REFRESH_INVALID` 401. 보안 필터 단계의 실패는 공통 `UNAUTHORIZED`·`FORBIDDEN`이다. 상황별 대응은 [인증 설계 6장](../design/auth.md)에 있다.
 - 도메인 코드는 각 담당이 같은 enum에 추가한다. 도메인 전용 예외 클래스는 만들지 않고 `BusinessException(ErrorCode)`를 던진다.
 - 도메인 코드 이름은 `{도메인}_{이유}` (가정). 예 `MEMBER_ALREADY_ONBOARDED` 409, `MEMBER_NOT_ONBOARDED` 403, `MEAL_RECOGNITION_UNAVAILABLE` 503. HTTP 상태는 enum에 함께 둔다.
 - 검증 실패 메시지는 `필드명: 메시지` 한 건(첫 번째 오류)이다. 전체 필드 오류 목록이 필요해지면 `error.details` 배열을 추가하되 기존 필드는 유지한다 (가정).
 - 처리되지 않은 예외는 500과 고정 메시지. 내부 메시지는 로그에만 남는다.
 - 다른 회원의 리소스는 존재를 숨기기 위해 403이 아니라 404 (가정, 요구사항 공통 미결).
-- 401·403은 보안 필터 단계에서 나므로 `SecurityConfig`의 EntryPoint·AccessDeniedHandler가 같은 `ApiResponse` 모양을 쓴다. 인증 방식 결정 시 함께 구현한다.
+- 401·403은 보안 필터 단계에서 나므로 `SecurityConfig`의 EntryPoint·AccessDeniedHandler가 같은 `ApiResponse` 모양을 쓴다. 구현은 S15P31E101-30이다.
 
-## 6. 인증 (가정)
+## 6. 인증
 
-인증 방식은 미결(기획서 9장, D·C 1주차)이다. 아래는 기획서가 추천한 v1 방식 기준 초안이다.
+인증 방식은 [ADR-0019](../adr/0019-jwt-resource-server-auth.md)(D 리뷰 전 제안)에서 정했고, 토큰·흐름·환경 변수의 상세는 [인증 설계 문서](../design/auth.md)가 현행에 맞춰 유지한다. 이 절은 API 규약으로서의 요약이다.
 
-- `Authorization: Bearer <access token>`. access는 짧게(설정값), refresh는 길게(설정값). refresh는 Redis에 두고 로그아웃 시 블랙리스트.
-- 공개 경로: `/actuator/health`, `/v3/api-docs/**`, `/swagger-ui/**`(코드), 로그인·토큰 재발급·개발용 이메일 로그인(추가 예정). 나머지 `/api/v1/**`는 인증 필수.
-- 웹 클라이언트는 현재 `credentials: 'include'`로 쿠키를 보낼 준비만 돼 있다. 헤더와 쿠키 중 무엇으로 전달할지는 인증 설계와 함께 정한다. 결정되면 `client.ts`와 Android 네트워크 모듈을 같은 MR에서 맞춘다.
+- 전달은 `Authorization: Bearer <access token>` 헤더만이다. 쿠키는 쓰지 않는다. 폰과 웹이 같다.
+- 액세스 토큰은 JWT이고 수명 30분이다. 리프레시 토큰은 수명 14일이며 재발급할 때마다 새로 14일이 된다(Q-MEMBER-03). 리프레시 토큰은 Redis에 두고 재발급 시 이전 토큰을 폐기한다. 로그아웃은 리프레시 토큰을 지운다. 액세스 토큰 블랙리스트는 두지 않는다.
+- 공개 경로: `/actuator/health`, `/v3/api-docs/**`, `/swagger-ui/**`, `POST /api/v1/auth/login/{provider}`, `POST /api/v1/auth/refresh`. 나머지 `/api/v1/**`는 인증 필수.
 - 토큰에는 memberId와 role만 담는다. 신체 정보 같은 개인정보는 넣지 않는다.
+- 컨트롤러는 인증 principal에서 memberId를 받는다. 경로·본문·쿼리에 memberId를 두지 않는다(2장).
 - 관리자 API는 `ADMIN` 역할 검사. 실패는 403 `FORBIDDEN`.
+- 개발용 이메일 로그인 `POST /api/v1/auth/login/dev`는 설정으로 켠 환경에서만 존재한다. 운영에서는 404다.
+- 웹 `client.ts`의 `credentials: 'include'`는 헤더 방식에 맞춰 F가 정리한다. Android 네트워크 모듈의 Bearer 인터셉터는 S15P31E101-31에서 맞춘다.
 
 ## 7. 멱등과 재시도
 
@@ -141,7 +145,7 @@
 | 항목 | 결정자 | 기한 |
 |---|---|---|
 | 리소스 단수·복수형과 스캐폴드 템플릿 처리 | D | 1주차 |
-| 인증 방식과 전달 방식(헤더 / 쿠키) | D·C | 1주차 |
+| 인증 방식과 전달 방식(헤더 / 쿠키) | D·C | 1주차. JWT + Bearer 헤더로 제안([ADR-0019](../adr/0019-jwt-resource-server-auth.md), 2026-10-15). D 리뷰로 닫는다 |
 | SSE 경로 접두사와 nginx 설정 | C·D | RAG 스토리 전 |
 | 페이징 방식(offset / 날짜 범위) | D·F | 2주차 |
 | 시각 포맷(오프셋 포함 여부) | D·A | 1주차 |

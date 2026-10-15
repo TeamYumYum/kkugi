@@ -52,6 +52,7 @@
 | [ADR-0016](0016-domain-objects-enforce-business-rules.md) | 비즈니스 규칙은 도메인 객체가 지키고, 서비스는 순서를 조율한다 | 채택 |
 | [ADR-0017](0017-flyway-schema-migration.md) | 업무 DB 스키마는 Flyway 마이그레이션으로만 바꾼다 | 채택 |
 | [ADR-0018](0018-phone-designsystem-module.md) | 폰 공통 UI는 :designsystem 모듈에 두고 기능 모듈이 의존한다 | 채택 |
+| [ADR-0019](0019-jwt-resource-server-auth.md) | 인증은 Spring 리소스 서버 + 자체 발급 JWT, Bearer 헤더 전달, 리프레시 토큰은 Redis 화이트리스트 | 제안 |
 
 ADR-0002의 루틴 전달·Tile 범위와 ADR-0005·0008의 과거 기능 예시는 ADR-0014를 따른다. Companion, 모듈 의존, 도메인 통신 규칙은 유지한다.
 
