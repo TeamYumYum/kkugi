@@ -173,3 +173,5 @@ android 공통 트리거는 `android/AGENTS.md`에 한 번 적혀 있지만 `har
 - Jira 업무 항목의 생성과 수정은 사용자가 명시적으로 요청한 경우에만 수행한다.
 - 우선순위, 담당자, 상위 항목(Epic 등)은 사용자의 명시적인 지시나 확정된 계획 없이 변경하지 않는다.
 - 항목의 유형, 제목, 본문, 필드는 [Jira 컨벤션](convention/jira-convention.md)을 따르고, 만들기 전에 초안을 사용자에게 보인다(같은 문서 10장).
+- 항목은 `scripts/jira/create_issues.py`로 만든다. 미리보기 출력이 초안이며, 사용자가 확정한 뒤 `--apply`로 생성한다.
+  사용법과 계획 파일 양식은 [scripts/jira/README.md](scripts/jira/README.md)에 있다.

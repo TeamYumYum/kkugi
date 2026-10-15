@@ -45,6 +45,7 @@
 3. [Jira-GitLab 개발 흐름](./development-workflow.md)
 4. [AI 병렬 작업 및 충돌 방지 규칙](./ai-collaboration.md)
 5. [Secret 및 환경변수 관리 규칙](./secret-environment-variables.md)
+6. [Jira 업무 항목 생성 스크립트](../scripts/jira/README.md) — YAML 계획으로 항목을 미리보기·생성하는 절차와 환경 변수
 
 ## 운영 문서
 
