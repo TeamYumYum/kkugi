@@ -45,7 +45,7 @@ erDiagram
         bigint id PK
         varchar nickname
         varchar status "ACTIVE, DEACTIVATED"
-        varchar role "USER, ADMIN (가정)"
+        varchar role "USER, ADMIN"
         datetime onboarded_at "null이면 온보딩 전"
         datetime deactivated_at
         datetime created_at
@@ -54,19 +54,19 @@ erDiagram
     social_account {
         bigint id PK
         bigint member_id FK
-        varchar provider "KAKAO, GOOGLE, EMAIL_DEV (가정)"
+        varchar provider "KAKAO, GOOGLE, EMAIL_DEV(개발용)"
         varchar provider_user_id
-        varchar email "provider가 주면 저장 (가정)"
+        varchar email "provider가 주면 저장, 없으면 null"
         datetime created_at
     }
     member_profile {
         bigint member_id PK "member 1:1"
-        varchar gender "(가정)"
-        date birth_date "(가정)"
+        varchar gender "MALE, FEMALE"
+        date birth_date "온보딩 필수"
         decimal height_cm
         decimal weight_kg "온보딩 시점 값. 추세는 Coaching weight_record"
-        varchar activity_level "(가정, 미결)"
-        varchar health_goal "LOSE, MAINTAIN, GAIN (가정)"
+        varchar activity_level "SEDENTARY, LIGHT, MODERATE, ACTIVE, VERY_ACTIVE (제안)"
+        varchar health_goal "LOSE, MAINTAIN, GAIN"
         datetime updated_at
     }
     member_device {
@@ -80,6 +80,9 @@ erDiagram
 ```
 
 - `social_account(provider, provider_user_id)` 유일. 한 회원에 provider당 하나.
+- `EMAIL_DEV`는 소셜 로그인 심사가 늦어질 때 쓰는 개발용 로그인이다(기획서 8장 리스크 표). 운영 환경에서는 설정으로 끈다.
+- `member_profile`의 항목과 값은 요구사항 Q-MEMBER-04의 결정을 따른다. 성별, 생년월일, 활동량, 건강 목표는 목표 칼로리 산식(`ai/docs/nutrition-calculation.md`)의 입력과 같은 값을 쓴다. 활동량 필수 입력은 Coaching 관리자가 확인하기 전까지 제안이다.
+- `member.role`은 관리자 화면 접근(REQ-MEMBER-13, MVP3)에 쓴다. 마이그레이션을 한 번으로 끝내기 위해 첫 테이블부터 둔다. 관리자 지정 방법은 Q-MEMBER-11에서 정한다.
 - `member_device(member_id, install_id)` 유일. 같은 기기의 토큰은 덮어쓴다(REQ-MEMBER-12).
 - 인증 토큰·블랙리스트는 Redis에 둔다 (가정). 테이블 없음.
 
@@ -405,7 +408,7 @@ erDiagram
 |---|---|---|
 | 식별자 타입(BIGINT 자동 증가 vs UUID). 전 테이블 규약이라 ADR 대상 | D | 1주차 |
 | 도메인 간 DB 외래 키 선언 여부 | D | 1주차 |
-| 신체 정보 항목(활동량 포함 여부) | C·D | 2주차 |
+| 신체 정보 항목(활동량 포함 여부). Member가 활동량 필수 입력을 제안했다(요구사항 Q-MEMBER-04). Coaching 관리자 확인으로 닫는다 | C·D | 2주차 |
 | 운동 소모 kcal 저장 위치 | D·B | MVP-2 이전 |
 | `adjustment` 저장 주체와 전달 경로 | D·B | MVP-2 이전 |
 | Food DB 출처와 적재 | A·E | 2주차 |
