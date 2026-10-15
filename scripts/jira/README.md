@@ -75,7 +75,7 @@ items:
 | `story_points` | 에픽 제외 O | `1`, `2`, `3`, `5`, `8` 중 하나(6장). 에픽에는 쓰지 않는다 |
 | `assignee` | X | `me`는 인증 계정, 그 밖은 accountId 또는 이메일. 비우면 미지정으로 둔다(5장) |
 | `labels` | X | `spike`, `followup`만(8장) |
-| `blocked_by` | X | 선행 항목. 키 또는 같은 파일의 `id`. `is blocked by`로 연결한다 |
+| `blocked_by` | X | 선행 항목. 키 또는 같은 파일의 `id`. 이 항목이 `is blocked by`, 선행 항목이 `blocks`가 되도록 연결한다 |
 | `relates_to` | X | 관련 항목. `relates to`로 연결한다 |
 | `body` | O | 절 이름을 키로 하는 매핑. 유형별 필수·선택 절은 아래 표 |
 | `jira_key` | X | 생성 결과. 기존 항목을 쓰려면 직접 적는다 |

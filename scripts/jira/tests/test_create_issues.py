@@ -335,7 +335,8 @@ def test_apply_creates_in_order_and_links(tmp_path):
     assert client.created[2][1]["parent"] == {"key": keys[0]}
     assert "customfield_10031" not in client.created[0][1]
     assert client.created[1][1]["customfield_10031"] == 3
-    assert client.link_calls == [("Blocks", keys[2], keys[1]), ("Relates", keys[2], "S15P31E101-19")]
+    # 선행 항목이 inward(blocks 쪽), 현재 항목이 outward(is blocked by 쪽)
+    assert client.link_calls == [("Blocks", keys[1], keys[2]), ("Relates", "S15P31E101-19", keys[2])]
     saved = read_plan(path)
     assert [item["jira_key"] for item in saved["items"]] == keys
     assert all(ci.AUTOMATION_ID_PATTERN.fullmatch(item["automation_id"]) for item in saved["items"])
@@ -354,7 +355,7 @@ def test_apply_retry_skips_created_and_existing_links(tmp_path):
     assert client.link_calls == []
     partial = FakeClient(links={keys[2]: [{"type": {"name": "Blocks"}, "outwardIssue": {"key": keys[1]}}]})
     ci.apply_plan(path, ci.load_plan(path), partial)
-    assert partial.link_calls == [("Blocks", keys[2], keys[1]), ("Relates", keys[2], "S15P31E101-19")]
+    assert partial.link_calls == [("Blocks", keys[1], keys[2]), ("Relates", "S15P31E101-19", keys[2])]
 
 
 # T12
