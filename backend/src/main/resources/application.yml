@@ -19,6 +19,8 @@ spring:
     # 기동 시 db/migration의 V·R 파일을 순서대로 적용한다. 적용 실패는 기동 실패다(스키마 규칙 7장)
     locations: classpath:db/migration
     fail-on-missing-locations: true
+    # 파일 이름이 시각이라 늦게 병합된 브랜치의 버전이 더 이를 수 있다. 이미 적용된 버전보다 이른 파일도 적용한다(스키마 규칙 7장)
+    out-of-order: true
   data:
     redis:
       host: ${REDIS_HOST:localhost}

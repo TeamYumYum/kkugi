@@ -29,6 +29,7 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 - 테스트는 `src/test/resources/application.yml`(H2 메모리 DB, MySQL 호환 모드)이 main 설정을 가린다.
 - 기동 후 관리 포트의 `GET :8081/actuator/health`, `GET /v3/api-docs`, `/swagger-ui/index.html`로 상태와 문서를 확인한다.
 - 기동 시 Flyway가 `src/main/resources/db/migration/`을 MySQL에 적용한다(ADR-0017). 적용 여부는 기동 로그의 `Successfully applied`·`up to date` 줄과 `flyway_schema_history` 테이블로 확인한다. 테스트(H2)에서는 Flyway가 꺼져 있다.
+- Flyway 도입 전에 만든 로컬 MySQL 볼륨에 테이블이 남아 있으면 `non-empty schema without schema history table` 오류로 기동이 멈춘다. 로컬 데이터라면 `docker compose -f infra/docker-compose.yml --env-file infra/.env down -v`로 볼륨을 지우고 다시 띄운다.
 
 ## 환경 변수
 
