@@ -1,4 +1,4 @@
-package com.nyamnyam.backend.global.security;
+package com.ssafy.kkugi.global.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

@@ -79,11 +79,11 @@
       ],
       "profile": "spring-java",
       "vars": {
-        "base_package": "com.nyamnyam.backend",
+        "base_package": "com.ssafy.kkugi",
         "java_src": "src/main/java",
         "java_test": "src/test/java",
         "lombok": "true",
-        "error_package": "com.nyamnyam.backend.global.error",
+        "error_package": "com.ssafy.kkugi.global.error",
         "webmvc_test_package": "org.springframework.boot.webmvc.test.autoconfigure"
       },
       "layers": {

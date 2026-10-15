@@ -1,4 +1,4 @@
-package com.nyamnyam.backend.global.config;
+package com.ssafy.kkugi.global.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

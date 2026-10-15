@@ -1,6 +1,6 @@
-package com.nyamnyam.backend.global.error;
+package com.ssafy.kkugi.global.error;
 
-import com.nyamnyam.backend.global.response.ApiResponse;
+import com.ssafy.kkugi.global.response.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;

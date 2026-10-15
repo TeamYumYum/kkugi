@@ -1,6 +1,6 @@
-package com.nyamnyam.backend.global.response;
+package com.ssafy.kkugi.global.response;
 
-import com.nyamnyam.backend.global.error.ErrorCode;
+import com.ssafy.kkugi.global.error.ErrorCode;
 
 /**
  * 모든 API 응답의 공통 포장(ADR-07: controller는 {@code ResponseEntity<ApiResponse<T>>}로 통일).

@@ -88,7 +88,7 @@ AI가 작성하는 한국어 설명문에는 다음 문체를 적용한다. 시�
 AI가 손으로 고치지 않는 파일은 다음과 같다. 변경이 필요하면 이유를 알리고 생성 또는 재생성 절차를 따른다.
 
 - 생성 산출물: `contracts/*.json`, `web/src/generated/`, Android `:core`의 생성 DTO(예정)이다. 수동 DTO를 만들지 않는다(ADR-0009).
-- 키트(ai-dev-harness)가 관리하는 규칙 파일: `web/eslint.harness.js`, `backend/src/test/java/com/nyamnyam/backend/architecture/`,
+- 키트(ai-dev-harness)가 관리하는 규칙 파일: `web/eslint.harness.js`, `backend/src/test/java/com/ssafy/kkugi/architecture/`,
   `android/konsist-test/src/test/kotlin/`이다. 규칙을 바꾸려면 `harness.json`을 고친다.
 
 ## 5. 판정과 절차

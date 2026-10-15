@@ -20,7 +20,7 @@
 **feelm식 패키지**를 쓴다.
 
 ```
-com.nyamnyam.backend/
+com.ssafy.kkugi/
 ├── domain/{member,meal,workout,coaching,growth,admin}/
 │   ├── controller/     HTTP 수신·변환·응답 포장만
 │   ├── dto/request/    {기능}Request (record)
