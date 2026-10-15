@@ -1,2 +1,11 @@
 # 플랜·리뷰 파일은 커밋하지 않는다(AGENTS.md, MR 본문 lint가 검사한다)
 /plans/
+# 로컬 환경 변수는 커밋하지 않는다(docs/secret-environment-variables.md). 이름만 적은 .env.example은 허용한다
+.env
+.env.*
+!.env.example
+# Jira 생성 계획은 일회용 입력이다(scripts/jira/README.md)
+/.jira/tmp/
+# 루트 파이썬 도구(scripts/)의 테스트 산출물
+__pycache__/
+.pytest_cache/
