@@ -41,7 +41,7 @@
 | [ADR-0005](0005-android-feature-modules.md) | Android 모듈은 :app · :wear · :core · :feature:{도메인}×5 | 채택 |
 | [ADR-0006](0006-di-hilt.md) | DI는 Hilt | 채택 |
 | [ADR-0007](0007-backend-feature-package.md) | 백엔드 패키지는 feelm식 기능 우선 + ArchUnit 규칙 3개 | 채택 |
-| [ADR-0008](0008-domain-events.md) | 도메인 간 통신은 도메인 이벤트 — 조회만 공개 서비스 호출 ([이벤트 목록](../renewal/events.md)) | 채택 |
+| [ADR-0008](0008-domain-events.md) | 도메인 간 통신은 도메인 이벤트 — 조회만 공개 서비스 호출 | 채택 |
 | [ADR-0009](0009-openapi-contract-generation.md) | API 계약은 OpenAPI 한 벌에서 웹·Android 클라이언트 타입을 생성한다 | 채택 |
 | [ADR-0010](0010-web-react-vite.md) | 웹은 React + Vite, feelm 폴더 구조 그대로 — Next.js·Vue 아님 | 채택 |
 | [ADR-0011](0011-mlflow-and-ai-ml-split.md) | 추론(ai/)과 학습(ml/)을 분리하고, ML 아티팩트는 MLflow에 | 채택 |
@@ -49,8 +49,11 @@
 | [ADR-0013](0013-rest-fcm-sse.md) | 서버 통신은 REST + FCM, RAG 채팅만 SSE — WebSocket 없음 | 채택 |
 | [ADR-0014](0014-offline-meal-and-current-product-scope.md) | 오프라인 식단 촬영 지원과 현행 기능 범위 적용 | 채택 |
 | [ADR-0015](0015-coaching-judges-goals-growth-rewards.md) | 목표 달성은 Coaching이 판정하고, Growth는 판정 결과로 스트릭과 뱃지만 쌓는다 | 채택 |
+| [ADR-0016](0016-domain-objects-enforce-business-rules.md) | 비즈니스 규칙은 도메인 객체가 지키고, 서비스는 순서를 조율한다 | 채택 |
 
 ADR-0002의 루틴 전달·Tile 범위와 ADR-0005·0008의 과거 기능 예시는 ADR-0014를 따른다. Companion, 모듈 의존, 도메인 통신 규칙은 유지한다.
+
+ADR-0004·0007의 비즈니스 규칙 위치는 ADR-0016이 부분 대체한다. 패키지·모듈 구조 전체를 대체한 것은 아니므로 두 ADR의 상태는 유지한다.
 
 ## 가드레일 규칙 파일로 옮긴 문장
 
