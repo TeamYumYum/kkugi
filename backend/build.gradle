@@ -7,12 +7,12 @@ plugins {
     id 'com.diffplug.spotless' version '7.2.1'
 }
 
-group = 'com.nyamnyam'
+group = 'com.ssafy'
 version = '0.0.1-SNAPSHOT'
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 

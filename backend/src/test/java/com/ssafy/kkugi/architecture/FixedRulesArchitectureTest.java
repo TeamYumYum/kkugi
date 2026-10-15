@@ -1,4 +1,4 @@
-package com.nyamnyam.backend.architecture;
+package com.ssafy.kkugi.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
@@ -23,7 +23,7 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 // 규칙을 끄려면 harness.json 영역의 disabled_rules 에 "규칙 ID": "이유"를 적고 init --area --force 로
 // 다시 생성한다. 규칙 정의는 아래 메서드에 있고, 끄면 그 규칙의 필드만 빠진다.
 /** 규칙마다 {@link ArchTest} 필드 하나. */
-@AnalyzeClasses(packages = "com.nyamnyam.backend", importOptions = DoNotIncludeTests.class)
+@AnalyzeClasses(packages = "com.ssafy.kkugi", importOptions = DoNotIncludeTests.class)
 class FixedRulesArchitectureTest {
 
     private static final String CONTROLLER = "..controller..";
@@ -36,8 +36,8 @@ class FixedRulesArchitectureTest {
     private static final String INJECT = "jakarta.inject.Inject";
     private static final String ENTITY = "jakarta.persistence.Entity";
     private static final String RESPONSE_ENTITY = "org.springframework.http.ResponseEntity";
-    private static final String DOMAIN = "com.nyamnyam.backend.domain..";
-    private static final String DOMAIN_PREFIX = "com.nyamnyam.backend.domain.";
+    private static final String DOMAIN = "com.ssafy.kkugi.domain..";
+    private static final String DOMAIN_PREFIX = "com.ssafy.kkugi.domain.";
     private static final String EVENT_PUBLISHER =
             "org.springframework.context.ApplicationEventPublisher";
     // harness:rule transactional-in-service-only
@@ -137,7 +137,7 @@ class FixedRulesArchitectureTest {
     }
 
     private static ArchRule noDomainServiceCycle() {
-        return slices().matching("com.nyamnyam.backend.domain.(*).service..")
+        return slices().matching("com.ssafy.kkugi.domain.(*).service..")
                 .should()
                 .beFreeOfCycles()
                 .because("기능 사이 Service 순환은 유스케이스 경계나 이벤트로 다시 설계한다")

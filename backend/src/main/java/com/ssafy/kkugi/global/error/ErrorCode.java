@@ -1,4 +1,4 @@
-package com.nyamnyam.backend.global.error;
+package com.ssafy.kkugi.global.error;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

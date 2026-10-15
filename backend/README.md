@@ -7,14 +7,14 @@
 
 | 항목 | 버전 |
 | --- | --- |
-| Java(toolchain) | 21 |
-| Gradle(wrapper) | 8.14.3 |
+| Java(toolchain) | 25 |
+| Gradle(wrapper) | 9.1.0 |
 | Spring Boot | 4.0.8 (`io.spring.dependency-management` 1.1.7) |
 | springdoc-openapi | 3.0.3 (Boot 4.0.x 기준 라인) |
 | Spotless / google-java-format | 7.2.1 / 1.28.0 AOSP |
 | ArchUnit(archunit-junit5) | 1.4.1 |
 
-버전은 키트 spring-java 프로필 리허설에서 빌드가 검증된 값이다. 바꾸면 `build.gradle` 변경이라 엄격 판정이다.
+Java 25와 Gradle 9.1.0은 이 저장소에서 빌드와 테스트로 검증했다. 나머지 버전은 키트 spring-java 프로필 리허설에서 검증된 값이다.
 
 ## 실행과 검증
 
@@ -63,7 +63,7 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 
 ## 패키지 구조
 
-기본 패키지 `com.nyamnyam.backend`. 빈 디렉터리는 git이 추적하지 않으므로, 아직 코드가 없는 패키지는 아래 표로만 둔다.
+기본 패키지 `com.ssafy.kkugi`. 빈 디렉터리는 git이 추적하지 않으므로, 아직 코드가 없는 패키지는 아래 표로만 둔다.
 
 | 패키지 | 상태 | 내용 |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 
 ## 컨벤션 테스트
 
-`src/test/java/com/nyamnyam/backend/architecture/`의 ArchUnit 테스트 두 개는 하네스가 생성·관리한다(손으로 고치지 않는다).
+`src/test/java/com/ssafy/kkugi/architecture/`의 ArchUnit 테스트 두 개는 하네스가 생성·관리한다(손으로 고치지 않는다).
 `harness.json` backend 영역의 `layers`·`allow`가 계층 규칙이다. 특히 service는 `dto.response`를 쓰지 못하고(ADR-07 규칙 1),
 controller는 엔티티 타입을 직접 쓰지 못한다(service가 돌려준 엔티티를 `XResponse.from(...)`에 바로 넘긴다).
 
