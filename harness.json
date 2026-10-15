@@ -40,7 +40,7 @@
         "`@Transactional` 경계의 신설·변경, 한 유스케이스에서 둘 이상의 Repository 쓰기",
         "인증·인가 코드, 토큰·쿠키 처리",
         "메시지(Kafka 등) 발행·소비, 캐시(Redis 등) 키·TTL",
-        "도메인 이벤트 추가·변경(ADR-08): 발행은 service에서만, 핸들러는 멱등하고 @TransactionalEventListener(AFTER_COMMIT), docs/renewal/events.md 갱신",
+        "도메인 이벤트 추가·변경(ADR-08): 발행은 service에서만, 핸들러는 멱등하고 @TransactionalEventListener(AFTER_COMMIT)",
         "다른 도메인의 repository·entity를 직접 쓰는 변경(ADR-08: 조회는 그 도메인 public service의 읽기 전용 DTO로)",
         "contracts/openapi.json에 반영되는 API 계약 변경(ADR-09: 웹 F·폰 A 리뷰)",
         "harness.json 이 영역 설정의 layers·allow·disabled_rules 변경(컨벤션 규칙을 바꾸거나 끈다)"

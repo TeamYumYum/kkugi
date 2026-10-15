@@ -47,7 +47,7 @@ Program 전체에 대해 미리 만들었다. 중간에 다른 PR이 배치를 �
 - 홈은 Program이 준비됐는지 2초 간격, 최대 6회 폴링했다.
 
 **v2 영향.**
-- 리스너 방식은 [ADR-0008](../adr/0008-domain-events.md)과 [이벤트 목록](./events.md)이 이미 채택했다.
+- 리스너 방식은 [ADR-0008](../adr/0008-domain-events.md)이 이미 채택했다.
 - REQ-COACH-02(FastAPI 실패 시 기본 산식으로 생성)가 v1의 첫 번째 공백을 막는다. 산식은
   `ai/app/services/plan_service.py`와 [`ai/docs/nutrition-calculation.md`](../../ai/docs/nutrition-calculation.md)가
   기준이고, Spring 폴백도 같은 값을 내야 한다.

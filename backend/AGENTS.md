@@ -9,7 +9,6 @@
 - [API 공통 규약](../docs/api/conventions.md): 컨트롤러, DTO, 오류 코드를 작성할 때 2~5장과 13장을, 멱등이나 재시도를 다룰 때 7장을,
   FastAPI를 호출할 때 12장을 읽는다. `(가정)` 표시 항목은 D가 확정하기 전이다.
 - [논리 ERD](../docs/design/erd.md)와 [스키마 규칙](../docs/design/schema-rules.md): entity를 추가하거나 바꿀 때, 마이그레이션을 작성할 때 읽는다.
-- [도메인 이벤트 목록](../docs/renewal/events.md): 이벤트를 발행하거나 구독하기 전에 읽는다(ADR-0008).
 - [요구사항 명세](../docs/requirements/README.md): 기능을 구현할 때 해당 도메인 파일을 읽는다.
 - [contracts/README.md](../contracts/README.md): API 계약을 바꿀 때 읽는다(ADR-0009).
 - [backend/README.md](README.md): 로컬 실행 환경을 준비하거나 스캐폴드로 도메인을 추가할 때 읽는다.
@@ -33,7 +32,7 @@ diff나 플랜에 다음 중 하나라도 있으면 엄격 판정이다. 테스�
 3. `@Transactional` 경계를 신설하거나 변경하는 경우, 또는 한 유스케이스에서 둘 이상의 Repository에 쓰는 경우다.
 4. 인증과 인가 코드, 토큰과 쿠키 처리를 변경하는 경우다.
 5. 메시지(Kafka 등)를 발행하거나 소비하는 경우, 캐시(Redis 등)의 키나 TTL을 변경하는 경우다.
-6. 도메인 이벤트를 추가하거나 변경하는 경우다(ADR-0008). 발행은 service에서만 하고, 핸들러는 멱등해야 하며 `@TransactionalEventListener(AFTER_COMMIT)`을 사용하고, `docs/renewal/events.md`를 갱신한다.
+6. 도메인 이벤트를 추가하거나 변경하는 경우다(ADR-0008). 발행은 service에서만 하고, 핸들러는 멱등해야 하며 `@TransactionalEventListener(AFTER_COMMIT)`을 사용한다.
 7. 다른 도메인의 repository나 entity를 직접 쓰는 경우다(ADR-0008). 조회는 그 도메인의 public service가 돌려주는 읽기 전용 DTO로 한다.
 8. `contracts/openapi.json`에 반영되는 API 계약을 변경하는 경우다(ADR-0009). 웹 F와 폰 A가 리뷰한다.
 9. `harness.json`에서 이 영역의 layers, allow, disabled_rules를 변경하는 경우다. 컨벤션 규칙을 바꾸거나 끄는 변경이기 때문이다.

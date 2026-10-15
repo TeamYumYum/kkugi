@@ -4,7 +4,7 @@
 |---|---|
 | 상태 | 초안 (제안). 1주차 "ERD" 마일스톤의 출발점. D와 각 도메인 소유자 확정 전 |
 | 범위 | MySQL 업무 DB(Spring만 쓰기). 폰·워치 Room은 11장에서 범위만 적는다 |
-| 관련 | [기획서 3.1·5.2](../renewal/plan.md), [이벤트 목록](../renewal/events.md), [스키마 규칙](./schema-rules.md), [ADR-0003](../adr/0003-phone-offline-workout-only.md), [ADR-0007](../adr/0007-backend-feature-package.md), [ADR-0008](../adr/0008-domain-events.md), [ADR-0011](../adr/0011-mlflow-and-ai-ml-split.md), [ADR-0013](../adr/0013-rest-fcm-sse.md) |
+| 관련 | [기획서 3.1·5.2](../renewal/plan.md), [스키마 규칙](./schema-rules.md), [ADR-0003](../adr/0003-phone-offline-workout-only.md), [ADR-0007](../adr/0007-backend-feature-package.md), [ADR-0008](../adr/0008-domain-events.md), [ADR-0011](../adr/0011-mlflow-and-ai-ml-split.md), [ADR-0013](../adr/0013-rest-fcm-sse.md) |
 
 논리 모델이므로 타입은 뜻만 적는다. 물리 타입·길이·인덱스 이름은 [스키마 규칙](./schema-rules.md)을 따른다.
 `(가정)`은 작성자가 채운 초안이다. 테이블 이름 중 `meal_prediction`·`meal_correction`·`correction_review`(ADR-0011)와
@@ -388,7 +388,7 @@ erDiagram
 
 ## 8. 이벤트와 테이블의 대응
 
-이 표의 `xp_log`는 이전 초안의 쓰기 대상으로, 현행 구현에서는 제외한다. `MealCorrected`의 구독 처리에 대한 이벤트 목록과의 차이는 보류 중이다. 이 표의 처리 경로나 구독 주체는 이번 문서 정리에서 변경하지 않는다.
+이 표의 `xp_log`는 이전 초안의 쓰기 대상으로, 현행 구현에서는 제외한다. `MealCorrected`의 구독 처리는 미확정이다. 이 표의 처리 경로나 구독 주체는 이번 문서 정리에서 변경하지 않는다.
 
 | 이벤트 | 발행 측 쓰기 | 구독 측 쓰기 |
 |---|---|---|

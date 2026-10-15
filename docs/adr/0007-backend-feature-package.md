@@ -5,7 +5,7 @@
 | 상태 | 채택 |
 | 결정일 | 2026-10-03 |
 | 결정자 | 리뉴얼 기획 단계 팀 결정 (E 주도) |
-| 관련 | [기획서](../renewal/plan.md), ADR-0008 |
+| 관련 | [기획서](../renewal/plan.md), ADR-0008, [ADR-0016](./0016-domain-objects-enforce-business-rules.md)이 비즈니스 규칙의 위치에 관한 부분을 대체 |
 
 ## 맥락
 
