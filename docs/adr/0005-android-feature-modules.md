@@ -5,7 +5,7 @@
 | 상태 | 채택 |
 | 결정일 | 2026-10-03 |
 | 결정자 | 리뉴얼 기획 단계 팀 결정 (E 주도) |
-| 관련 | [기획서](../renewal/plan.md), 기능 예시의 현행 적용 범위는 [ADR-0014](./0014-offline-meal-and-current-product-scope.md). 모듈 의존 규칙은 유지 |
+| 관련 | [기획서](../renewal/plan.md), 기능 예시의 현행 적용 범위는 [ADR-0014](./0014-offline-meal-and-current-product-scope.md). 기능 모듈의 허용 의존은 [ADR-0018](./0018-phone-designsystem-module.md)이 부분 대체하고, 나머지 모듈 의존 규칙은 유지 |
 
 ## 맥락
 
