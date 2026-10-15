@@ -11,6 +11,9 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: create-drop
+  flyway:
+    # 테스트는 H2에 entity로 스키마를 만든다. 마이그레이션은 MySQL 문법이라 H2에서 돌리지 않는다(ADR-0017)
+    enabled: false
   data:
     redis:
       host: localhost

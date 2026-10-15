@@ -45,6 +45,6 @@ diff나 플랜에 다음 중 하나라도 있으면 엄격 판정이다. 테스�
 ## 5. 영역 규칙
 
 - 레이어와 도메인 사이의 의존 규칙은 ArchUnit 테스트가 검사한다. 규칙 목록과 출처 ADR은 [ADR README의 가드레일 표](../docs/adr/README.md)에 있다.
-- 마이그레이션 도구는 아직 결정되지 않았다. 도구를 임의로 추가하지 않으며, 파일 규칙과 하위 호환 순서는 [스키마 규칙 7장](../docs/design/schema-rules.md)을 따른다.
+- 스키마는 Flyway 마이그레이션(`src/main/resources/db/migration/`)으로만 바꾼다([ADR-0017](../docs/adr/0017-flyway-schema-migration.md)). 파일 규칙과 하위 호환 순서는 [스키마 규칙 7장](../docs/design/schema-rules.md)을 따른다. 테스트(H2)에서는 Flyway가 꺼져 있으므로 마이그레이션은 compose MySQL에서 확인한다.
 - N+1 방지 기준(fetch join, 배치 크기 등)은 `TODO(확인 필요: Spring 홈 담당 D가 정한다)`이다.
 - 로깅과 관측 기준(요청 로그 형식, 민감정보 마스킹, actuator 노출 범위)은 `TODO(확인 필요: 현재는 actuator health만 노출한다. D와 C가 정한다)`이다.
