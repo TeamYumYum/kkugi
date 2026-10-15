@@ -5,7 +5,7 @@
 | 상태 | 채택 |
 | 결정일 | 2026-10-14 |
 | 결정자 | 김균호(제안), 신재은(Coaching 관리자 리뷰) |
-| 관련 | [Coaching 요구사항](../requirements/coaching.md) REQ-COACH-11·16, [Growth 요구사항](../requirements/growth.md) REQ-GROWTH-06·07·13, [공통 요구사항](../requirements/common.md) REQ-NF-06, [ADR-0008](./0008-domain-events.md), [컨텍스트 맵](../design/context-map.md) |
+| 관련 | [Coaching 요구사항](../requirements/coaching.md) REQ-COACH-11·16, [Growth 요구사항](../requirements/growth.md) REQ-GROWTH-06·07·13, [공통 요구사항](../requirements/common.md) REQ-NF-06, [ADR-0008](./0008-domain-events.md), [컨텍스트 맵](../design/context-map.md). 달성 기준은 2026-10-15에 칼로리 기준만으로 바뀌었다(REQ-COACH-11, Q-COACH-10). 맥락의 "영양 비율을 함께"는 결정 당시 문장이다 |
 
 ## 맥락
 

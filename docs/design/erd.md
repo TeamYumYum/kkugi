@@ -263,10 +263,12 @@ erDiagram
         bigint id PK
         bigint member_id "Member ID 참조, 활성 1개"
         decimal target_kcal
-        decimal carb_ratio "(가정)"
-        decimal protein_ratio "(가정)"
-        decimal fat_ratio "(가정)"
+        decimal carb_ratio "탄·단·지 합 100"
+        decimal protein_ratio
+        decimal fat_ratio
+        json calc_input "계산 입력 시점 값: 성별·생년월일·키·몸무게·건강 목표·활동량"
         varchar source "AI, FORMULA"
+        datetime recalc_requested_at "프로필 변경 후 재계산 대기. 회원이 고르면 비운다(REQ-COACH-17)"
         date started_on
         date ended_on "재조정으로 닫히면 기록"
         datetime created_at
@@ -282,9 +284,11 @@ erDiagram
     weight_record {
         bigint id PK
         bigint member_id "Member ID 참조"
+        date recorded_on "회원·날짜 유일(Q-COACH-15)"
         decimal weight_kg
         varchar source "MANUAL, HEALTH_CONNECT"
-        datetime recorded_at
+        datetime created_at
+        datetime updated_at
     }
     weekly_report {
         bigint id PK
@@ -303,6 +307,9 @@ erDiagram
     }
 ```
 
+- `program` 행 하나는 코칭 계획의 버전 하나다. 회원당 `ended_on`이 비어 있는 행은 하나이고, 새 버전을 만들 때 이전 행을 닫는다([모델 문서](./models/coaching.md) 2.2).
+- `daily_goal.target_kcal`은 만들 때의 값을 보관하고 이후 바꾸지 않는다(Q-COACH-03).
+- `weight_record(member_id, recorded_on)` 유일. 같은 날 다시 기록하면 행을 갱신한다(Q-COACH-15).
 - `daily_goal(member_id, goal_date)` 유일. `DailyGoalAchieved`를 하루 1회만 발행하는 근거.
 - `weekly_report(member_id, week_start)` 유일.
 - 운동 소모 kcal는 저장하지 않고 조회 시점에 Workout 공개 조회 또는 이벤트 수신 값으로 계산한다 (가정, 미결).
