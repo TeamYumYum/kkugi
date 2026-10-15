@@ -17,7 +17,8 @@
 
 - [문서 역할과 우선순위](docs/README.md): 문서끼리 내용이 충돌할 때 읽는다.
 - [AI 병렬 작업 및 충돌 방지 규칙](docs/ai-collaboration.md): 여러 업무를 동시에 처리하거나 공통 파일을 바꿀 때 읽는다.
-- [Git 컨벤션](docs/git-convention.md): 브랜치를 만들거나, 커밋하거나, MR을 작성할 때 읽는다.
+- [Git 컨벤션](convention/git-convention.md): 브랜치를 만들거나, 커밋하거나, MR을 작성할 때 읽는다.
+- [Jira 컨벤션](convention/jira-convention.md): 업무 항목을 만들거나 고치거나, 유형·우선순위·포인트를 정할 때 읽는다.
 - [개발 흐름](docs/development-workflow.md): 업무 항목을 시작하거나 MR을 생성할 때 읽는다.
 - [Secret 및 환경변수 관리 규칙](docs/secret-environment-variables.md): 환경 변수나 인증 정보를 다룰 때 읽는다.
 
@@ -171,3 +172,4 @@ android 공통 트리거는 `android/AGENTS.md`에 한 번 적혀 있지만 `har
 
 - Jira 업무 항목의 생성과 수정은 사용자가 명시적으로 요청한 경우에만 수행한다.
 - 우선순위, 담당자, 상위 항목(Epic 등)은 사용자의 명시적인 지시나 확정된 계획 없이 변경하지 않는다.
+- 항목의 유형, 제목, 본문, 필드는 [Jira 컨벤션](convention/jira-convention.md)을 따르고, 만들기 전에 초안을 사용자에게 보인다(같은 문서 10장).

@@ -5,7 +5,7 @@
 | 상태 | 초안 (가정: docker compose 단일 호스트) |
 | 적용 상황 | 배포 Runbook 중단 조건에 걸렸을 때, 데모 중 핵심 여정이 끊기는 결함이 드러났을 때 |
 | 원칙 | 코드는 이전 태그로 되돌린다. DB는 **앞으로 고치는 것(forward fix)**이 우선이고 백업 복원은 마지막 수단이다([스키마 규칙 7장](../../design/schema-rules.md)) |
-| 관련 | [배포](./deploy.md), [개발 흐름 7장](../../development-workflow.md), [Git 컨벤션 4장](../../git-convention.md) |
+| 관련 | [배포](./deploy.md), [개발 흐름 7장](../../development-workflow.md), [Git 컨벤션 4장](../../../convention/git-convention.md) |
 
 ## 먼저 판단할 것
 

@@ -2,7 +2,7 @@
 
 ## 1. 운영 원칙
 
-- 브랜치는 `main` 하나와 Jira 업무 항목 단위의 짧은 작업 브랜치만 둔다. `develop`·영역별 장기 통합 브랜치는 만들지 않는다([ADR-0012](./adr/0012-vertical-ownership.md)).
+- 브랜치는 `main` 하나와 Jira 업무 항목 단위의 짧은 작업 브랜치만 둔다. `develop`·영역별 장기 통합 브랜치는 만들지 않는다([ADR-0012](../docs/adr/0012-vertical-ownership.md)).
 - `main`은 항상 빌드·검증이 통과하고 시연 가능한 상태를 유지한다. 통합 브랜치이자 기본 브랜치다.
 - `main`에는 직접 Push하지 않고 Merge Request를 통해서만 병합한다.
 - 하나의 Story는 폰·백엔드·마이그레이션을 포함해 **브랜치 하나, MR 하나**로 끝낸다(1 Story = 1 Branch = 1 MR).
@@ -45,7 +45,7 @@ feat/S15P31E101-52-meal-photo-correction
 fix/S15P31E101-52-login-error
 ```
 
-- 작업 추적을 위해 작업 브랜치에는 Jira Issue Key를 반드시 포함한다.
+- 작업 추적을 위해 작업 브랜치에는 Jira Issue Key를 반드시 포함한다. 업무 항목 유형과 브랜치 Type의 대응은 [Jira 컨벤션 2장](./jira-convention.md)에 있다.
 - 한 브랜치에는 하나의 Jira 업무 항목만 포함한다.
 - 작업 브랜치는 최신 `main`에서 생성하고 가능한 1~2일 안에 병합한다.
 - 기능 동결(7주 말, `freeze` 태그) 이후에는 `fix/`·`docs/` 브랜치만 `main`에 병합한다.

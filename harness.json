@@ -17,7 +17,11 @@
     },
     {
       "label": "Git 컨벤션(브랜치·커밋·병합 요청)",
-      "path": "docs/git-convention.md"
+      "path": "convention/git-convention.md"
+    },
+    {
+      "label": "Jira 컨벤션(업무 항목 유형·양식·필드)",
+      "path": "convention/jira-convention.md"
     },
     {
       "label": "개발 흐름(업무 항목 시작부터 병합까지)",

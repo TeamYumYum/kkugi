@@ -9,5 +9,5 @@
 | 운영 안내서 | 서비스 구성, 운영 도구, 모니터링, 권한, 담당자 | C | 배포 환경이 정해지면 작성. 그 전에는 [infra/README.md](../../infra/README.md)가 로컬 통합 실행을 안내한다 |
 
 - Runbook은 따라 하는 절차이고, 운영 안내서는 무엇이 어디에 있는지의 지도다. 같은 내용을 둘 다에 쓰지 않는다.
-- 데모·동결 시점의 태그 규칙은 [Git 컨벤션 4장](../git-convention.md), 태그 절차는 [개발 흐름 7장](../development-workflow.md)이 기준이다.
+- 데모·동결 시점의 태그 규칙은 [Git 컨벤션 4장](../../convention/git-convention.md), 태그 절차는 [개발 흐름 7장](../development-workflow.md)이 기준이다.
 - Secret 취급은 [Secret 규칙](../secret-environment-variables.md)을 따른다. 이 폴더의 문서에 실제 값을 쓰지 않는다.
