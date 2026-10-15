@@ -563,6 +563,8 @@ class JiraClient:
         raise PlanError(f"'{spec['inward']}' 연결 유형을 하나로 정하지 못했습니다.")
 
     def create_link(self, type_name: str, inward_key: str, outward_key: str) -> None:
+        """issueLink 생성. inwardIssue가 연결의 출발점이다. Blocks면 inward가 "blocks", outward가 "is blocked by" 쪽이다.
+        2026-10-15에 S15P31E101-43 → 48 연결로 실제 확인했다."""
         self.request(
             "/rest/api/3/issueLink", "POST",
             {
@@ -721,7 +723,7 @@ def link_targets(item: dict[str, Any], items_by_id: dict[str, dict[str, Any]], k
 
 
 def has_link(links: list[dict[str, Any]], type_name: str, other_key: str, kind: str) -> bool:
-    """항목의 issuelinks에 같은 연결이 이미 있는지. is blocked by는 inwardIssue 쪽만 본다."""
+    """항목의 issuelinks에 같은 연결이 이미 있는지. 조회 결과에서 inwardIssue는 "이 항목을 막는 선행 항목"이다."""
     for link in links:
         if str(link.get("type", {}).get("name", "")).casefold() != type_name.casefold():
             continue
@@ -751,7 +753,8 @@ def link_items(plan: dict[str, Any], client: Any) -> int:
             for other in targets:
                 if has_link(existing, type_name, other, kind):
                     continue
-                client.create_link(type_name, inward_key=str(key), outward_key=other)
+                # 현재 항목이 "is blocked by" 쪽이므로 선행 항목을 inward, 현재 항목을 outward로 준다
+                client.create_link(type_name, inward_key=other, outward_key=str(key))
                 linked += 1
                 print(f"연결 완료: {key} {LINK_KINDS[kind]['inward']} {other}")
     return linked
