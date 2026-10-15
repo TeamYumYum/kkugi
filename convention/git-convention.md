@@ -84,8 +84,11 @@ Scope는 담당자가 아니라 실제 변경 영역(디렉터리)을 기준으�
 제목 형식:
 
 ```text
-[<KEY>] <type>(<scope>): <내용>
+<type>(<scope>): <내용>
 ```
+
+Jira Issue Key는 작업 브랜치 이름과 MR 본문의 `Closes <KEY>`로 기록한다.
+MR 제목에는 Jira Issue Key를 붙이지 않는다.
 
 본문에는 다음 내용을 포함한다.
 
