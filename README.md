@@ -1,7 +1,8 @@
-# 냠냠코치(NyamNyam) 리뉴얼
+# 꾸기(Kkugi)
 
-> 사용자가 기록하는 앱이 아니라, **냠냠이가 미리 준비해 두고 사용자는 확인만 하는** AI 건강 코치.
+> 사용자가 기록하는 앱이 아니라, **꾸기가 미리 준비해 두고 사용자는 확인만 하는** AI 건강 코치.
 > Android 폰과 Wear OS가 주 무대이고, 웹은 대시보드·관리자다.
+> 냠냠코치(NyamNyam) v1을 리뉴얼한 프로젝트다. 기획서와 코드 패키지(`com.nyamnyam`)에는 이전 이름이 남아 있다.
 
 - 기획서: [docs/renewal/plan.md](docs/renewal/plan.md) — 기능·여정·아키텍처(5장)·팀과 일정(6장)
 - 결정 기록: [docs/adr/](docs/adr/README.md) — ADR-0001~0013
