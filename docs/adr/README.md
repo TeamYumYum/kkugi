@@ -50,6 +50,7 @@
 | [ADR-0014](0014-offline-meal-and-current-product-scope.md) | 오프라인 식단 촬영 지원과 현행 기능 범위 적용 | 채택 |
 | [ADR-0015](0015-coaching-judges-goals-growth-rewards.md) | 목표 달성은 Coaching이 판정하고, Growth는 판정 결과로 스트릭과 뱃지만 쌓는다 | 채택 |
 | [ADR-0016](0016-domain-objects-enforce-business-rules.md) | 비즈니스 규칙은 도메인 객체가 지키고, 서비스는 순서를 조율한다 | 채택 |
+| [ADR-0017](0017-flyway-schema-migration.md) | 업무 DB 스키마는 Flyway 마이그레이션으로만 바꾼다 | 채택 |
 
 ADR-0002의 루틴 전달·Tile 범위와 ADR-0005·0008의 과거 기능 예시는 ADR-0014를 따른다. Companion, 모듈 의존, 도메인 통신 규칙은 유지한다.
 
