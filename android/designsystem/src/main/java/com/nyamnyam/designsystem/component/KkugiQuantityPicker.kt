@@ -151,6 +151,7 @@ private fun StepButton(
     Box(
         modifier =
             Modifier
+                .focusRing(interactionSource, shape)
                 .pressScale(interactionSource, enabled)
                 .size(size.height)
                 .background(background, shape)

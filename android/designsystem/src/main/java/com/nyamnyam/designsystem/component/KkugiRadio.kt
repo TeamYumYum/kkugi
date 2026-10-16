@@ -94,7 +94,10 @@ fun KkugiRadio(
             size = size,
             enabled = enabled,
             pressed = pressed,
-            modifier = Modifier.pressScale(interactionSource, enabled && pressFeedback),
+            modifier =
+                Modifier
+                    .focusRing(interactionSource, CircleShape)
+                    .pressScale(interactionSource, enabled && pressFeedback),
         )
     }
 }

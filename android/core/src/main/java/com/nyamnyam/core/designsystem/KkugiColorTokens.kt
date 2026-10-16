@@ -64,6 +64,22 @@ object KkugiColorTokens {
     const val BG_NEUTRAL_WEAK_ALPHA_PRESSED: Long = 0x10000000
     const val STROKE_NEUTRAL_SUBTLE: Long = 0x0C000000
 
+    // 안내 상자·배지의 글자색과 연한 테두리. SEED 3.0.1 라이트 값
+    const val FG_WARNING: Long = 0xFF9B7821
+    const val FG_INFORMATIVE_CONTRAST: Long = 0xFF0B4596
+    const val FG_POSITIVE_CONTRAST: Long = 0xFF075445
+    const val FG_WARNING_CONTRAST: Long = 0xFF4F3E1F
+
+    // 규격의 #000000D0은 RGBA 표기다
+    const val FG_ON_WARNING_SOLID: Long = 0xD0000000
+    const val STROKE_BRAND_WEAK: Long = 0xFFFFD5C0
+    const val STROKE_INFORMATIVE_WEAK: Long = 0xFFCBDFFA
+
+    // 대화상자·바텀시트 뒤 스크림(#00000074), 스켈레톤 반짝임(#FFFFFFAB), 꾸기 말풍선 그림자(#00000014). 모두 RGBA 표기를 ARGB로 옮겼다
+    const val BG_OVERLAY: Long = 0x74000000
+    const val SKELETON_SHIMMER: Long = 0xABFFFFFF
+    const val SHADOW_BUBBLE: Long = 0x14000000
+
     // 팔레트를 직접 쓰는 두 곳: 분할 버튼 선택 칸 눌림(gray-100), 스위치 꺼짐 트랙(gray-600)
     const val PALETTE_GRAY_100: Long = 0xFFF7F8F9
     const val PALETTE_GRAY_600: Long = 0xFFB0B3BA

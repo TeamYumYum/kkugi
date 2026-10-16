@@ -130,3 +130,4 @@ t11 이상은 쓰지 않는다.
 - 화면을 만들 때: "`docs/design-system.md`의 토큰 이름과 컴포넌트 규칙을 따르고, 디자인 시스템 모듈의 공통 컴포넌트만 조합해서 <화면 이름>을 만들어 줘. 요구사항 ID <REQ-…>의 인수 조건을 만족해야 해."
 - 화면을 검토할 때: "이 화면이 DESIGN.md의 색·글자·간격 토큰만 쓰는지, brandSolid 버튼이 하나뿐인지, 약한 회색 글자로 문장을 쓰지 않았는지, 눌리는 영역이 48 이상인지 확인해 줘."
 - Android 토큰은 `:core`의 토큰 객체에, 테마와 공통 컴포넌트는 `:designsystem`([ADR-0018](docs/adr/0018-phone-designsystem-module.md))에 둔다. 웹은 SEED CSS 변수를 그대로 쓴다.
+- Android 화면은 `KkugiTheme` 안에서 `android/designsystem/.../component/`의 `Kkugi*` 부품만 조합한다. 부품 목록과 세부 값은 [디자인 규격](docs/design-system.md) 3.7·8장, 조합 예시는 `catalog/KkugiHomeSample`이다. Material 부품을 직접 쓰지 않는다.

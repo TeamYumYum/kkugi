@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     // 시스템 바 여백은 앱 루트에서 한 번만 처리한다. 화면 코드는 따로 처리하지 않는다.
                     // edge-to-edge는 API 35 이상에서 강제되고 그 아래는 enableEdgeToEdge로 켜지므로, 어느 버전에서도 화면이 시스템 바와 겹치지 않게 한다.
-                    // 공통 앱바·하단 탭 바를 만들 때 이 처리를 그쪽으로 옮길지 다시 정한다
+                    // 공통 앱바·하단 탭 바도 이 처리를 전제로 만들었다. 상태 표시줄 뒤까지 색을 채우는 화면이 생기면 다시 정한다
                     Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                         NyamNavHost()
                     }

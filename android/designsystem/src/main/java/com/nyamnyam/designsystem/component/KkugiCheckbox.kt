@@ -108,7 +108,10 @@ fun KkugiCheckbox(
             size = size,
             enabled = enabled,
             pressed = pressed,
-            modifier = Modifier.pressScale(interactionSource, enabled && pressFeedback),
+            modifier =
+                Modifier
+                    .focusRing(interactionSource, RoundedCornerShape(4.dp))
+                    .pressScale(interactionSource, enabled && pressFeedback),
         )
     }
 }

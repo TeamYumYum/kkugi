@@ -88,6 +88,7 @@ fun KkugiSwitch(
         Box(
             modifier =
                 Modifier
+                    .focusRing(interactionSource, CircleShape)
                     .pressScale(interactionSource, enabled)
                     .graphicsLayer(alpha = if (enabled) 1f else DISABLED_ALPHA)
                     .size(width = 38.dp, height = 24.dp)

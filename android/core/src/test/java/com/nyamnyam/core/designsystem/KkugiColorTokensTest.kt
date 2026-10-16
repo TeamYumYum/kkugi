@@ -131,6 +131,37 @@ class KkugiColorTokensTest {
     }
 
     @Test
+    fun guidanceAndOverlayColorsMatchSpecTable() {
+        // 규격 2.1 "안내·겹침 색" 표. 화면 설계가 쓰는 SEED 3.0.1 라이트 값
+        assertEquals(
+            listOf(
+                0xFF9B7821,
+                0xFF0B4596,
+                0xFF075445,
+                0xFF4F3E1F,
+                0xD0000000,
+                0xFFFFD5C0,
+                0xFFCBDFFA,
+                0x74000000,
+                0xABFFFFFF,
+                0x14000000,
+            ),
+            listOf(
+                KkugiColorTokens.FG_WARNING,
+                KkugiColorTokens.FG_INFORMATIVE_CONTRAST,
+                KkugiColorTokens.FG_POSITIVE_CONTRAST,
+                KkugiColorTokens.FG_WARNING_CONTRAST,
+                KkugiColorTokens.FG_ON_WARNING_SOLID,
+                KkugiColorTokens.STROKE_BRAND_WEAK,
+                KkugiColorTokens.STROKE_INFORMATIVE_WEAK,
+                KkugiColorTokens.BG_OVERLAY,
+                KkugiColorTokens.SKELETON_SHIMMER,
+                KkugiColorTokens.SHADOW_BUBBLE,
+            ),
+        )
+    }
+
+    @Test
     fun primaryButtonUsesCarrot700AndProgressUsesSeedOrange() {
         // 결정 1: 버튼 글자 대비를 위해 주 버튼만 한 단계 진하게 쓴다
         assertEquals(0xFFE14D00, KkugiColorTokens.BG_BRAND_SOLID_BUTTON)
