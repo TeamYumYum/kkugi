@@ -55,8 +55,12 @@
 | [ADR-0019](0019-jwt-resource-server-auth.md) | 인증은 Spring 리소스 서버 + 자체 발급 JWT, Bearer 헤더 전달, 리프레시 토큰은 Redis 화이트리스트 | 제안 |
 | [ADR-0020](0020-observability-and-traffic-server.md) | 관측 저장소와 인공 트래픽 발생기는 백엔드와 다른 서버에 둔다 | 제안 |
 | [ADR-0021](0021-spring-domain-model-packages.md) | Spring 컨텍스트별 영역 구조와 ArchUnit 검사 범위 | 채택 |
+| [ADR-0022](0022-notification-trigger-by-data-owner.md) | 알림을 보낼지는 판단에 쓰는 데이터를 가진 컨텍스트가 정한다 | 채택 |
+| [ADR-0023](0023-phone-offline-write-workout-only.md) | 네트워크가 없으면 식사를 기록하지 않는다 | 채택 |
 
 ADR-0002의 루틴 전달·Tile 범위와 ADR-0005·0008의 과거 기능 예시는 ADR-0014를 따른다. Companion, 모듈 의존, 도메인 통신 규칙은 유지한다.
+
+ADR-0013의 알림 트리거 판단 문장은 ADR-0022가, ADR-0014의 오프라인 식단 촬영 결정은 ADR-0023이 부분 대체한다. 두 ADR의 나머지 결정은 유지하므로 상태는 바꾸지 않는다.
 
 ADR-0004의 비즈니스 규칙 위치는 ADR-0016이 부분 대체하지만 Android 모듈 구조는 유지한다. ADR-0007의 Spring 패키지 구조와 규칙 위치는 ADR-0021이 대체한다.
 
@@ -70,7 +74,7 @@ ADR에서 기계적으로 검사할 수 있게 뽑은 문장. 괄호는 출처 A
 - UseCase는 2개 이상 ViewModel이 공유할 때만 만든다. (0004) → Konsist `usecase-shared-by-two-viewmodels`
 - `:feature:*`는 `:core`와 `:designsystem`만 의존한다. feature 간 import 금지. (0005, 0018) → Gradle 의존 선언 + `:app` 조립
 - `:wear`는 `:designsystem`을 쓰지 않는다. (0018) → Gradle 의존 선언(`:wear`에 선언하지 않음). Konsist 규칙은 키트 후속 작업
-- feature는 Room에 직접 접근하지 않는다. Workout의 기존 Room 구조는 유지하며, 오프라인 식단 사진의 저장 기술은 구현 플랜에서 정한다. (0014, 0004·0005) → Konsist `feature-no-room`
+- feature는 Room에 직접 접근하지 않는다. Workout의 기존 Room 구조는 유지하며, 식사는 기기에 보관하지 않는다. (0014, 0023, 0004·0005) → Konsist `feature-no-room`
 - 워치는 서버·인증을 모른다. (0002) → Konsist `wear-no-network`
 - `:app`은 네비게이션·DI 루트·조립만 한다. (0005) → Konsist `app-no-data-layer`
 - `application/`은 `presentation/`·HTTP 타입·공통 인프라 구현에 의존하지 않는다. `model/`은 바깥 영역과 HTTP 타입에 의존하지 않는다. (0021) → ArchUnit 계층 규칙·`CleanArchitectureRulesTest`

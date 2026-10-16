@@ -6,7 +6,7 @@
 ## 1. 기준 문서
 
 - [contracts/README.md](../../contracts/README.md)와 [ADR-0009](../../docs/adr/0009-openapi-contract-generation.md): 생성 DTO를 설정하거나 재생성할 때 읽는다.
-- [ADR-0014](../../docs/adr/0014-offline-meal-and-current-product-scope.md): Room에 테이블이나 컬럼을 추가하기 전에 읽는다.
+- [ADR-0014](../../docs/adr/0014-offline-meal-and-current-product-scope.md)와 [ADR-0023](../../docs/adr/0023-phone-offline-write-workout-only.md): Room에 테이블이나 컬럼을 추가하기 전에 읽는다.
 - [기술 설계 폴더](../../docs/design/README.md): `datalayer/`의 경로나 형식을 바꿀 때 읽는다. 워치와 폰의 동기화 설계가 들어올 예정이다.
 
 ## 2. 검증
@@ -19,7 +19,7 @@
 
 android 공통 트리거에 다음을 더한다.
 
-1. Room 테이블을 추가하는 경우다(ADR-0014). 기존 Workout 저장 구조는 유지하며, 오프라인 식단 촬영 기록의 저장 기술과 구조는 구현 플랜에서 정한다.
+1. Room 테이블을 추가하는 경우다(ADR-0014, ADR-0023).
 2. OpenAPI 생성 DTO(generated)를 손으로 수정하는 경우다(ADR-0009).
 
 ## 4. 이 영역에서 특히 볼 관점
@@ -29,5 +29,6 @@ android 공통 관점 외에 추가 관점은 없다.
 ## 5. 영역 규칙
 
 - `:core` 변경은 공통 변경이므로 홈 담당 A의 승인이 필요하다(Git 컨벤션 4장).
+- 식사 기록과 식사 사진은 Room이나 파일로 기기에 보관하지 않는다. 폰의 오프라인 쓰기는 운동 기록만이다([ADR-0023](../../docs/adr/0023-phone-offline-write-workout-only.md)).
 - Room 스키마 내보내기와 마이그레이션 테스트 방식은 `TODO(확인 필요: 첫 Workout 테이블을 확정할 때 정한다)`이다.
 - 직렬화(kotlinx-serialization)와 리플렉션 관련 주의사항은 `TODO(확인 필요: 생성 DTO와 변환기를 도입한 뒤 작성한다)`이다.
