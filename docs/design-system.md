@@ -397,14 +397,21 @@ Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 �
 | --- | --- | --- |
 | 토큰 | SEED CSS 변수를 그대로 쓴다 | 같은 값을 Kotlin으로 옮긴다 |
 | 색 | `var(--seed-color-…)` | 색 값은 `:core`의 디자인 토큰 객체에, 테마 연결은 `:designsystem` |
-| 글자 | `--seed-font-size-t5` | `16.sp`, 줄 높이 `22.sp` |
-| 간격 | `--seed-dimension-x4` | `16.dp` |
+| 글자 | `--seed-font-size-t5` | `KkugiTheme.typography.t5` (`16.sp`, 줄 높이 `22.sp`) |
+| 간격 | `--seed-dimension-x4` | `KkugiTheme.spacing.x4` (`16.dp`) |
 | 컴포넌트 | SEED React 컴포넌트를 쓸 수 있다 | 직접 만든다. 위 규격을 따른다 |
 | 다크 모드 | 범위 밖. 라이트 고정(결정 8) | 범위 밖. 라이트 고정(결정 8) |
 | 아이콘 | SEED 아이콘 패키지 | 화면 설계에 쓴 약 60개만 SVG로 뽑아 벡터 드로어블로 변환(결정 9) |
 
 레포 결정상 `:core`는 Compose에 의존하지 않고 값만 둔다. 워치 앱에 폰 UI 라이브러리가 들어가지 않게 하기 위해서다.
-공통 Compose 컴포넌트는 폰 전용 `:designsystem` 모듈에 두고 기능 모듈이 `:core`와 함께 의존한다([ADR-0018](./adr/0018-phone-designsystem-module.md), 결정 11). 모듈은 `android/designsystem`에 있고, 지금은 테마(`NyamTheme`)만 들어 있다. 토큰 값과 공통 컴포넌트는 후속 작업에서 채운다.
+공통 Compose 컴포넌트는 폰 전용 `:designsystem` 모듈에 두고 기능 모듈이 `:core`와 함께 의존한다([ADR-0018](./adr/0018-phone-designsystem-module.md), 결정 11). 모듈은 `android/designsystem`에 있다.
+
+- 토큰 값은 `:core`의 `KkugiColorTokens`, `KkugiTypeTokens`, `KkugiSpacingTokens`, `KkugiRadiusTokens`, `KkugiMotionTokens`에 있다. 이 문서 2장·5.1장의 표와 같은지 `:core` 단위 테스트가 확인한다. 표를 고치면 토큰과 테스트를 같이 고친다.
+- 화면 코드는 앱 루트의 `KkugiTheme` 안에서 `KkugiTheme.colors.fgBrand`, `KkugiTheme.typography.t9`, `KkugiTheme.spacing.globalGutter`, `KkugiTheme.radius.r3`처럼 용도 이름으로 쓴다. Material 3 컴포넌트도 꾸기 색과 Pretendard를 따른다. 다만 Material은 버튼과 진행 막대에 같은 색을 써서 진행 막대·체크·스위치가 `#FF6600`이 아니라 `#E14D00`으로 나오고, Material 버튼은 알약 모양, 칩은 8 모서리로 나온다. 규격과 같은 모양과 색은 공통 컴포넌트에서 맞춘다.
+- 영양소 색(결정 4)은 `KkugiTheme.colors.nutrientCarb`·`nutrientProtein`·`nutrientFat`과 막대 바탕 `*Track`으로 쓴다. 오류 글자는 `fgCritical`이다.
+- 시스템 바(상태 표시줄, 내비게이션 막대) 여백은 앱 루트(`MainActivity`)가 한 번 처리한다. 화면 코드에서 다시 처리하지 않는다. 공통 앱바·하단 탭 바를 만들 때 이 위치를 다시 정한다.
+- 글꼴은 Pretendard v1.3.9 Regular·Medium·Bold를 `android/designsystem/src/main/res/font/`에 번들했다. 라이선스(SIL OFL 1.1)는 `android/designsystem/third_party/pretendard/LICENSE.txt`에 있다.
+- 공통 컴포넌트는 후속 작업에서 채운다.
 
 ---
 

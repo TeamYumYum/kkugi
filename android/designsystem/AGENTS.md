@@ -24,7 +24,10 @@ android 공통 관점에 더하여, 공통 컴포넌트가 디자인 규격의 �
 ## 5. 영역 규칙
 
 - 폰 전용 모듈이다. `:wear`는 이 모듈을 의존하지 않는다(ADR-0018). `:wear/build.gradle.kts`에 의존을 선언하지 않는 것으로 막는다.
-- 색, 글자, 간격 값의 원본은 `:core`의 토큰 객체다. 이 모듈은 그 값을 Material 3 테마로 연결한다.
+- 색, 글자, 간격 값의 원본은 `:core`의 토큰 객체(`Kkugi*Tokens`)다. 이 모듈은 그 값을 `KkugiTheme`과 Material 3 테마로 연결한다.
+  화면 코드에 hex 색이나 숫자 크기를 직접 쓰지 않고 `KkugiTheme.colors`, `typography`, `spacing`, `radius`를 쓴다.
+- 글꼴 파일(`res/font/pretendard_*.otf`)은 Pretendard 원본 그대로다. SIL OFL의 예약 글꼴 이름 조항 때문에 서브셋 등으로
+  고치면 이름을 Pretendard로 둘 수 없다. 라이선스 원문은 `third_party/pretendard/LICENSE.txt`에 함께 둔다.
 - 테마와 공통 컴포넌트를 바꾼 MR은 폰 홈 담당 A를 리뷰어로 넣는다(Git 컨벤션 4장). `:core`와 달리 A의 Approve가 병합 조건은 아니다.
 - Konsist 고정 규칙(`GlobalScope` 금지, Screen이 ViewModel을 받지 않기 등)의 검사 범위는 아직 app·core·feature·wear뿐이라
   이 모듈은 검사받지 않는다. 규칙 파일은 키트가 관리하므로 키트로 범위를 넓힐 때까지 리뷰에서 사람이 확인한다.
