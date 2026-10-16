@@ -70,7 +70,8 @@ git rebase origin/main
 - Squash commits: 활성화
 - Delete source branch: 활성화
 
-MR 제목과 본문에는 Jira Issue Key 및 `Closes <KEY>`를 포함한다.
+MR 제목은 Jira Issue Key 없이 Git 컨벤션의 제목 형식으로 작성한다.
+MR 본문에는 `Closes <KEY>`를 포함한다.
 
 화면 변경이 있으면 스크린샷을 첨부하고, 큰 MR은 리뷰 순서와 분리하지 못한 이유를 설명한다.
 
