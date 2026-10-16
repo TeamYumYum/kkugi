@@ -135,6 +135,7 @@ private fun SegmentedItem(
         modifier =
             modifier
                 .defaultMinSize(minHeight = 34.dp)
+                .focusRing(interactionSource, CircleShape)
                 .clip(CircleShape)
                 .background(background, CircleShape)
                 .border(1.dp, borderColor, CircleShape)

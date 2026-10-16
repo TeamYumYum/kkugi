@@ -188,6 +188,7 @@ private fun ChipSurface(
                 .pressScale(interactionSource, enabled)
                 .heightIn(min = height)
                 .defaultMinSize(minWidth = minWidth)
+                .focusRing(interactionSource, CircleShape)
                 .clip(CircleShape)
                 .background(background, CircleShape)
                 .then(if (colors.border != null) Modifier.border(1.dp, borderColor, CircleShape) else Modifier)

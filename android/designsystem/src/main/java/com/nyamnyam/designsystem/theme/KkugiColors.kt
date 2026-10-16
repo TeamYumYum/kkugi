@@ -62,6 +62,16 @@ data class KkugiColors(
     val strokeNeutralSubtle: Color,
     val paletteGray100: Color,
     val paletteGray600: Color,
+    val fgWarning: Color,
+    val fgInformativeContrast: Color,
+    val fgPositiveContrast: Color,
+    val fgWarningContrast: Color,
+    val fgOnWarningSolid: Color,
+    val strokeBrandWeak: Color,
+    val strokeInformativeWeak: Color,
+    val bgOverlay: Color,
+    val skeletonShimmer: Color,
+    val shadowBubble: Color,
 )
 
 internal val LightKkugiColors =
@@ -115,6 +125,16 @@ internal val LightKkugiColors =
         strokeNeutralSubtle = Color(KkugiColorTokens.STROKE_NEUTRAL_SUBTLE),
         paletteGray100 = Color(KkugiColorTokens.PALETTE_GRAY_100),
         paletteGray600 = Color(KkugiColorTokens.PALETTE_GRAY_600),
+        fgWarning = Color(KkugiColorTokens.FG_WARNING),
+        fgInformativeContrast = Color(KkugiColorTokens.FG_INFORMATIVE_CONTRAST),
+        fgPositiveContrast = Color(KkugiColorTokens.FG_POSITIVE_CONTRAST),
+        fgWarningContrast = Color(KkugiColorTokens.FG_WARNING_CONTRAST),
+        fgOnWarningSolid = Color(KkugiColorTokens.FG_ON_WARNING_SOLID),
+        strokeBrandWeak = Color(KkugiColorTokens.STROKE_BRAND_WEAK),
+        strokeInformativeWeak = Color(KkugiColorTokens.STROKE_INFORMATIVE_WEAK),
+        bgOverlay = Color(KkugiColorTokens.BG_OVERLAY),
+        skeletonShimmer = Color(KkugiColorTokens.SKELETON_SHIMMER),
+        shadowBubble = Color(KkugiColorTokens.SHADOW_BUBBLE),
     )
 
 /**

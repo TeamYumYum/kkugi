@@ -75,6 +75,18 @@ SEED는 원색 팔레트 위에 **용도 이름(semantic token)** 을 얹는다.
 | `gray-100` | 분할 버튼 선택 칸 눌림 | `#F7F8F9` |
 | `gray-600` | 스위치 꺼짐 트랙 | `#B0B3BA` |
 
+**안내·겹침 색.** 안내 상자, 배지, 사진 칸, 대화상자에서 쓰는 SEED 3.0.1 기본값이다.
+
+| 토큰 | 용도 | 라이트 |
+| --- | --- | --- |
+| `fg-warning` | 주의 아이콘(새 뱃지 트로피) | `#9B7821` |
+| `fg-informative-contrast` / `fg-positive-contrast` / `fg-warning-contrast` | 연한 면 위 안내 상자·배지 글자 | `#0B4596` / `#075445` / `#4F3E1F` |
+| `fg-on-warning-solid` | 노란 배지 위 글자 | `#000000D0` |
+| `stroke-brand-weak` / `stroke-informative-weak` | 주황 틴트 카드 테두리, 저장 대기·인식 끝남 사진 칸 점선 | `#FFD5C0` / `#CBDFFA` |
+| `bg-overlay` | 대화상자·바텀시트 뒤 스크림 | `#00000074` |
+| 스켈레톤 반짝임 | 로딩 스켈레톤 위를 지나가는 띠 | `#FFFFFFAB` |
+| 말풍선 그림자 | 홈 꾸기 말풍선 | `#00000014` |
+
 **영양소 색(결정 4).** 차트와 탄단지 막대는 팔레트를 직접 쓴다. 탄수화물 `carrot-500`, 단백질 `green-500`, 지방 `blue-500`. 막대 바탕은 같은 계열 200.
 
 **브랜드 색(결정 1).** 포인트 색은 SEED 주황 `#FF6600`을 유지한다. 주 버튼 배경과 흰 배경 위 주황 글자만 한 단계 진한 `carrot-700` `#E14D00`을 쓴다. 당근과 살짝 달라지고 버튼 글자 대비가 3.99:1로 큰 글자·UI 요소 기준을 넘는다. 본문 기준 4.5:1까지 맞추려면 `#CC4400`이 필요하며, 사용자 테스트에서 문제가 나오면 그때 내린다.
@@ -257,6 +269,24 @@ SEED에 없는 요소다. 꾸기 팀이 직접 만든다.
 | 라디오 | 24, 가운데 점 10 | | 원형, 테두리 1 `stroke-neutral-weak` | 선택 `bg-brand-solid` 채움 |
 | 스위치 | 트랙 38 × 24, 손잡이 20 | | 원형 | 켜짐 `bg-brand-solid`, 꺼짐 `gray-600`, 손잡이 150ms, 비활성 투명도 0.38 |
 | 수량 선택 | medium 40 / large 52, −·+ 버튼 정사각 | 값 `t5`·`t6` Medium, 고정폭 숫자 | `r2`·`r3`, 테두리 1 `stroke-neutral-weak` | 오류 테두리 2 `fg-critical` |
+| 카드 | 안쪽 16(화면마다 다름) | | `r4`. Line: 흰 면 + 테두리 1 `stroke-neutral-muted`, BrandTint: `bg-brand-weak` + `stroke-brand-weak`, Weak: `bg-neutral-weak` | 누를 수 있으면 `bg-transparent-pressed` |
+| 목록 줄 | 위아래 12, 좌우 16. 높이 46(설명 포함 66) | 제목 `t5`, 설명 `t3` `fg-neutral-muted`(결정 2), 오른쪽 값 `t5` | 앞 아이콘 22(간격 12), 셰브런 18 | 눌림 면은 좌우 6 안쪽, 반경 10. 구분선 없음. 스위치·체크·라디오 줄은 `checked`로 상태를 알린다 |
+| 목록 머리 | 위아래 8, 좌우 16 | `t4` Bold | | |
+| 음식 사진 칸 | 56(검색 48) | | 반경 12, 빈 칸은 1.5 점선 `stroke-neutral-weak` | 저장 대기 `bg-brand-weak`·시계, 인식 끝남 `bg-informative-weak`·돋보기 |
+| 배지 | medium 20 / large 24, 좌우 6·8 | `t1`·`t2`. weak Medium, solid·outline Bold | 반경 4·6 | tone 5(neutral, brand, positive, informative, warning) × weak·solid·outline |
+| 안내 상자 | 최소 50, 안쪽 14, 간격 12 | 제목 `t4` Bold와 설명 `t4`를 한 문단으로 | 반경 10, 아이콘 16 | tone 4: neutral, informative, warning, positive |
+| 페이지 배너 | 최소 40, 좌우 16·위아래 10 | 제목 `t4` Bold + 설명 `t4` Medium | 모서리 없음, `bg-neutral-weak` | |
+| 진행 막대 | 높이 6·8, 누적 막대 10(조각 간격 2) | | 원형 끝 | 채움 `bg-brand-solid`, 바탕 `bg-neutral-weak`. 100%에서 멈춤 |
+| 링 | 128 / 두께 14 | 가운데 글자는 쓰는 쪽에서 | 둥근 끝, 12시에서 시계 방향 | |
+| 스켈레톤 | 쓰는 쪽에서 크기 지정 | | 기본 반경 8 | `bg-neutral-weak` 위로 반짝임 띠가 1.5초마다 지나감 |
+| 앱바 | 56, 좌우 16, 아이콘 버튼 44(아이콘 24) | 제목 `t6` Bold 왼쪽 정렬, 부제가 있으면 `t5` Bold + `t2` | 구분선 없음 | 투명 앱바는 흰 아이콘·글자 |
+| 하단 탭 바 | 54, 5칸 | `t1`. 선택 Bold `fg-neutral` + 채운 아이콘 | 위 테두리 1 `stroke-neutral-muted`, 아이콘 24 | |
+| 하단 고정 버튼 | 위 12, 좌우 16, 아래 8 | | Line은 위 테두리, Fade는 위 28 그라데이션 | 버튼 두 개면 간격 8 |
+| 섹션 머리 | 위 20, 좌우 16, 아래 8 | 제목 `t6` Bold, 링크 `t4` `fg-neutral-subtle` | 구분선(`KkugiDivider`) 8 `bg-neutral-weak` | |
+| 온보딩 진행 막대 | 칸 4개, 높이 4, 간격 4 | | 반경 4 | 지난 칸과 현재 칸 `bg-brand-solid`, 남은 칸 `bg-neutral-weak` |
+| 스낵바 | 최소 44, 안쪽 10, 반경 8 | 메시지 `t4` 흰색, 액션 `t4` Bold `#FF6600` | `bg-neutral-solid` | 0.8배에서 커지며 150ms 등장. 액션이 없으면 4초, 액션이 있으면 누를 때까지 남는다(Compose 기본) |
+| 대화상자 | 최대 너비 272, 안쪽 20 | 제목 `t7` Bold, 설명 `t5` | 반경 20, 스크림 `bg-overlay` | 버튼은 세로로 쌓고 위험 버튼이 위(6.4). 등장(1.3배에서 줄며 200ms)만 맞췄고 사라질 때는 바로 닫힌다 |
+| 바텀시트 | 손잡이 36 × 4(위 16), 닫기 28 원 | 제목 `t8` Bold 가운데, 설명 `t5` `fg-neutral-muted` | 위쪽 반경 24, 스크림 `bg-overlay` | 펼침과 닫힘 두 상태. 움직임은 Material 기본값이다. 제목 위 그림은 `header`로 넣는다 |
 
 ---
 
@@ -342,7 +372,7 @@ SEED에 없는 요소다. 꾸기 팀이 직접 만든다.
 
 위에서부터 다음 순서를 지킨다.
 
-1. **앱바**: 왼쪽 뒤로가기, 가운데 제목, 오른쪽 텍스트 버튼이나 아이콘 하나.
+1. **앱바**: 왼쪽 뒤로가기, 그 오른쪽에 왼쪽 정렬 제목, 오른쪽 끝에 텍스트 버튼이나 아이콘 하나. 높이 56, 구분선 없음(2026-10-16 화면 설계에 맞춰 정함).
 2. **제목 영역**: 단계 표시 `t4` `fg-brand`, 제목 `t9` Bold, 설명 `t5` `fg-neutral-muted`. 제목과 설명 사이 6.
 3. **본문**: 좌우 16 여백. 섹션 사이 24.
 4. **하단 고정 버튼**: 주 행동 하나. 스크롤과 상관없이 바닥에 고정.
@@ -370,7 +400,7 @@ SEED에 없는 요소다. 꾸기 팀이 직접 만든다.
 | --- | --- |
 | 입력 규칙 위반 | 입력 아래 즉시 |
 | 서버 실패 | 스낵바와 다시 시도 |
-| 되돌릴 수 없는 행동 | 대화상자. 잃는 것을 먼저 보여주고 위험 버튼은 오른쪽 |
+| 되돌릴 수 없는 행동 | 대화상자. 잃는 것을 먼저 보여주고 버튼은 세로로 쌓는다. 위험 버튼이 위, 취소가 아래(2026-10-16 화면 설계에 맞춰 정함) |
 | AI 실패 | 기록은 저장하고, AI 결과 자리에만 안내 |
 
 ---
@@ -407,7 +437,7 @@ Android는 누를 수 있는 영역을 48dp 이상으로 권장한다.
 | 칩 small, 버튼 xsmall | 32 | 같음 |
 | 스위치 | 24 | 목록 줄 전체를 누르게 한다 |
 
-Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 준다. 꾸기 컴포넌트는 버튼과 칩의 레이아웃 크기를 규격대로 두고 이 확장에 맡긴다. 아이콘 버튼, 체크, 라디오, 스위치는 레이아웃 자리도 48dp로 잡는다. 웹은 패딩으로 직접 맞춘다. 보이는 크기는 표대로 두고 눌리는 영역만 넓힌다(결정 3).
+Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 준다. 꾸기 컴포넌트는 버튼과 칩의 레이아웃 크기를 규격대로 두고 이 확장에 맡긴다. 체크, 라디오, 스위치는 레이아웃 자리도 48dp로 잡는다. 앱바 아이콘 버튼은 44 자리에 두고 나머지는 확장에 맡긴다. 웹은 패딩으로 직접 맞춘다. 보이는 크기는 표대로 두고 눌리는 영역만 넓힌다(결정 3).
 
 ### 7.3 글자 크기 확대
 
@@ -445,9 +475,11 @@ Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 �
 - 토큰 값은 `:core`의 `KkugiColorTokens`, `KkugiTypeTokens`, `KkugiSpacingTokens`, `KkugiRadiusTokens`, `KkugiMotionTokens`에 있다. 이 문서 2장·5.1장의 표와 같은지 `:core` 단위 테스트가 확인한다. 표를 고치면 토큰과 테스트를 같이 고친다.
 - 화면 코드는 앱 루트의 `KkugiTheme` 안에서 `KkugiTheme.colors.fgBrand`, `KkugiTheme.typography.t9`, `KkugiTheme.spacing.globalGutter`, `KkugiTheme.radius.r3`처럼 용도 이름으로 쓴다. Material 3 컴포넌트도 꾸기 색과 Pretendard를 따른다. 다만 Material은 버튼과 진행 막대에 같은 색을 써서 진행 막대·체크·스위치가 `#FF6600`이 아니라 `#E14D00`으로 나오고, Material 버튼은 알약 모양, 칩은 8 모서리로 나온다. 규격과 같은 모양과 색은 공통 컴포넌트에서 맞춘다.
 - 영양소 색(결정 4)은 `KkugiTheme.colors.nutrientCarb`·`nutrientProtein`·`nutrientFat`과 막대 바탕 `*Track`으로 쓴다. 오류 글자는 `fgCritical`이다.
-- 시스템 바(상태 표시줄, 내비게이션 막대) 여백은 앱 루트(`MainActivity`)가 한 번 처리한다. 화면 코드에서 다시 처리하지 않는다. 공통 앱바·하단 탭 바를 만들 때 이 위치를 다시 정한다.
+- 시스템 바(상태 표시줄, 내비게이션 막대) 여백은 앱 루트(`MainActivity`)가 한 번 처리한다. 화면 코드에서 다시 처리하지 않는다. 앱바와 하단 탭 바도 이 처리를 전제로 만들었다. 상태 표시줄 뒤까지 색을 채우는 화면이 생기면 그때 위치를 다시 정한다.
 - 글꼴은 Pretendard v1.3.9 Regular·Medium·Bold를 `android/designsystem/src/main/res/font/`에 번들했다. 라이선스(SIL OFL 1.1)는 `android/designsystem/third_party/pretendard/LICENSE.txt`에 있다.
-- 공통 컴포넌트는 `android/designsystem/src/main/java/com/nyamnyam/designsystem/component/`에 있다. 지금 있는 것은 `KkugiButton`·`KkugiIconButton`(3.1), `KkugiTextField`(3.2), `KkugiChip`·`KkugiChipTabs`·`KkugiSegmentedButton`·`KkugiSelectBox`·`KkugiSelectCard`·`KkugiCheckbox`·`KkugiCheckboxMark`·`KkugiRadio`·`KkugiRadioMark`·`KkugiSwitch`·`KkugiQuantityPicker`(3.3)다. 카드·안내·화면 틀은 후속 작업에서 채운다.
+- 공통 컴포넌트는 `android/designsystem/src/main/java/com/nyamnyam/designsystem/component/`에 있다. 지금 있는 것은 `KkugiButton`·`KkugiIconButton`(3.1), `KkugiTextField`(3.2), `KkugiChip`·`KkugiChipTabs`·`KkugiSegmentedButton`·`KkugiSelectBox`·`KkugiSelectCard`·`KkugiCheckbox`·`KkugiCheckboxMark`·`KkugiRadio`·`KkugiRadioMark`·`KkugiSwitch`·`KkugiQuantityPicker`(3.3), `KkugiCard`·`KkugiListItem`·`KkugiListHeader`·`KkugiFoodPhoto`(3.4), `KkugiCallout`·`KkugiPageBanner`·`KkugiBadge`·`KkugiSnackbar`·`KkugiSnackbarHost`·`KkugiAlertDialog`·`KkugiBottomSheet`(3.5), `KkugiAppBar`·`KkugiBottomTabBar`·`KkugiBottomCta`·`KkugiSectionHeader`·`KkugiSectionLabel`·`KkugiDivider`·`KkugiOnboardingProgress`·`KkugiProgressBar`·`KkugiStackedBar`·`KkugiProgressRing`(3.6), `KkugiSkeleton`(4장)이다. 차트와 꾸기 캐릭터는 아직 없다.
+- 부품을 조합한 홈 화면 예시는 `catalog/KkugiHomeSample`이다. 앱의 임시 홈에서 `home-sample`로 연다. 새 화면을 만들 때 본보기로 쓴다.
+- 키보드 포커스가 오면 누를 수 있는 부품에 2dp `stroke-focus-ring` 링이 보인다. 기본은 바깥 링이고, 앱바 아이콘 버튼·목록 줄·스낵바 액션·바텀시트 닫기는 안쪽 링이다(규격 18).
 - 아이콘은 `KkugiIcons.chevronLeft`처럼 이름으로 고르고 `KkugiIcon`으로 그린다. 화면 설계에서 쓴 SEED 아이콘 67개가 들어 있다(결정 9). 라이선스는 `android/designsystem/third_party/seed-icon/`에 있다.
 - 부품 모양은 앱의 임시 홈에서 `design-catalog`를 눌러 한 화면에서 확인한다(`KkugiCatalog`).
 

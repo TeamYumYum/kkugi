@@ -14,6 +14,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.nyamnyam.designsystem.catalog.KkugiCatalog
+import com.nyamnyam.designsystem.catalog.KkugiHomeSample
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
 import com.nyamnyam.feature.growth.ui.growthhome.GrowthHomeRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
@@ -51,6 +52,9 @@ fun NyamNavHost() {
         composable(route = "design-catalog") {
             KkugiCatalog()
         }
+        composable(route = "home-sample") {
+            KkugiHomeSample()
+        }
         // nyamnyam:destinations
     }
 }
@@ -63,7 +67,7 @@ private fun ShellHome(
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val routes = listOf("member-home", "meal-home", "workout-home", "coaching-home", "growth-home", "design-catalog")
+    val routes = listOf("member-home", "meal-home", "workout-home", "coaching-home", "growth-home", "design-catalog", "home-sample")
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

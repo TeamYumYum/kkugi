@@ -77,6 +77,7 @@ fun KkugiSelectBox(
         modifier =
             modifier
                 .fillMaxWidth()
+                .focusRing(interactionSource, shape)
                 .clip(shape)
                 .background(background, shape)
                 .border(outline.width, outline.color, shape)
@@ -153,6 +154,7 @@ fun KkugiSelectCard(
         modifier =
             modifier
                 .fillMaxWidth()
+                .focusRing(interactionSource, shape)
                 .clip(shape)
                 .background(colors.bgLayerDefault, shape)
                 .background(pressedOverlay, shape)

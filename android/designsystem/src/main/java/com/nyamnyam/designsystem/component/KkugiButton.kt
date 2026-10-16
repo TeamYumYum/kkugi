@@ -197,6 +197,7 @@ private fun ButtonContainer(
                 .pressScale(interactionSource, enabled && !loading)
                 .heightIn(min = size.height)
                 .defaultMinSize(minWidth = minWidth)
+                .focusRing(interactionSource, shape)
                 .clip(shape)
                 .background(background, shape)
                 .then(if (colors.border != null) Modifier.border(1.dp, colors.border, shape) else Modifier)

@@ -38,6 +38,7 @@ fun KkugiCatalog(modifier: Modifier = Modifier) {
         Section("버튼 변형") { ButtonVariants() }
         Section("아이콘 버튼") { IconButtons() }
         InputSections()
+        DisplaySections()
         Section("아이콘 ${ALL_ICONS.size}개") { IconGrid() }
     }
 }
