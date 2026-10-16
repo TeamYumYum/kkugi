@@ -114,7 +114,7 @@
 
 - 웹·Android는 `generated/` 타입만 쓴다. 수동 DTO 금지. 생성 파일은 MR 마지막 커밋에서 재생성한다(ADR-0009).
 - 웹 `request<T>()`는 2xx가 아니면 `ApiError(status, body)`를 던진다. 호출 측은 `body.error.code`로 분기한다.
-- 오프라인 운동 기록은 REQ-WORKOUT-18·19·20, 식단 촬영과 복구 후 자동 저장은 REQ-MEAL-11을 따른다. 다른 동작의 네트워크 오류는 안내 메시지로 알린다. 로컬 보관과 서버 저장의 기술 범위는 [ADR-0014](../adr/0014-offline-meal-and-current-product-scope.md)를 따른다.
+- 오프라인 운동 기록은 REQ-WORKOUT-18·19·20을 따른다. 네트워크가 없으면 식사는 기록하지 않는다(REQ-MEAL-13). 다른 동작의 네트워크 오류는 안내 메시지로 알린다. 로컬 보관과 서버 저장의 기술 범위는 [ADR-0014](../adr/0014-offline-meal-and-current-product-scope.md)와 [ADR-0023](../adr/0023-phone-offline-write-workout-only.md)을 따른다.
 
 ## 12. Spring ↔ FastAPI 내부 호출
 

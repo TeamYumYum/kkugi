@@ -294,7 +294,7 @@
         "백그라운드 작업(WorkManager·Service·알람·포그라운드 서비스)의 신설·변경",
         "폰↔워치 데이터 동기화(Wearable Data Layer API)와 메시지 형식",
         "계약(서버 API·DTO·직렬화 형식) 변경, 또는 계약과 다른 구현",
-        "Room 테이블 추가(ADR-03: Workout 세션·세트·업로드 상태만)",
+        "Room 테이블 추가(ADR-0014·0023: Workout 세션·세트·업로드 상태만. 식사는 기기에 보관하지 않음)",
         "OpenAPI 생성 DTO(generated) 손 수정(ADR-09)",
         "harness.json 이 영역 설정의 layers·allow·disabled_rules 변경(컨벤션 규칙을 바꾸거나 끈다)"
       ],

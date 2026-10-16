@@ -5,7 +5,7 @@
 | 상태 | 채택 |
 | 결정일 | 2026-10-13 |
 | 결정자 | 요구사항 팀 검토 결과와 사용자 확인 |
-| 관련 | [공통 요구사항](../requirements/common.md), [Meal](../requirements/meal.md), [Workout](../requirements/workout.md), [Growth](../requirements/growth.md), [ADR-0003](./0003-phone-offline-workout-only.md), [ADR-0002](./0002-watch-companion-offline-first.md), [ADR-0005](./0005-android-feature-modules.md), [ADR-0008](./0008-domain-events.md) |
+| 관련 | [공통 요구사항](../requirements/common.md), [Meal](../requirements/meal.md), [Workout](../requirements/workout.md), [Growth](../requirements/growth.md), [ADR-0003](./0003-phone-offline-workout-only.md), [ADR-0002](./0002-watch-companion-offline-first.md), [ADR-0005](./0005-android-feature-modules.md), [ADR-0008](./0008-domain-events.md), 오프라인 식단 촬영을 바꾼 [ADR-0023](./0023-phone-offline-write-workout-only.md) |
 
 ## 맥락
 

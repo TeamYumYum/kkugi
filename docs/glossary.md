@@ -21,13 +21,12 @@
 
 | 용어 | 꾸기에서의 의미 | 기준 문서 |
 | --- | --- | --- |
-| 식사 기록(Meal Record) | 회원이 먹은 음식과 양, 식사 구분, 식사한 시각을 남긴 결과다. 오프라인에서 사진만 보관한 상태와 구분하며, 아직 인식하지 않은 사진이 칼로리까지 계산된 식사 기록을 뜻하지는 않는다. | [Meal: REQ-MEAL-07·08·11, Q-MEAL-13·14](./requirements/meal.md) |
+| 식사 기록(Meal Record) | 회원이 먹은 음식과 양, 식사 구분, 식사한 시각을 남긴 결과다. 네트워크가 연결된 상태에서만 만들어지며, 지난 날짜의 식사 기록은 새로 만들거나 고칠 수 없다. | [Meal: REQ-MEAL-07·08·09·13](./requirements/meal.md) |
 | 음식 항목(Meal Item) | 한 식사 기록에 포함되는 음식 하나와 그 양이다. 식사 전체가 아니라 그 안의 구성 요소이며, 음식 이름과 양을 수정하는 대상이다. | [Meal: REQ-MEAL-03·08·09](./requirements/meal.md) |
 | 식사 구분(Meal Type) | 회원이 식사를 어느 끼니로 남길지 정하는 분류다. 식사한 시각과 별개의 값이며, 시각에 따라 미리 선택된 구분을 회원이 바꿀 수 있다. 종류와 시간대는 미결이다. | [Meal: REQ-MEAL-07, Q-MEAL-08](./requirements/meal.md) |
 | 예측(Prediction) | 모델이 사진을 보고 처음 제시한 음식과 양 등의 결과다. 회원이 최종적으로 저장한 값과 구분하며, 회원이 내용을 고쳐도 비교를 위한 원래 결과가 남는다. | [Meal: REQ-MEAL-02·04](./requirements/meal.md) |
 | 수정(Correction) | 사진 인식 결과에 대해 회원이 고쳐 저장한 값이다. 일반적인 식사 기록 편집과 구분하며, 저장 후 다시 편집한 값도 검수 대상에 넣을지는 미결이다. | [Meal: REQ-MEAL-03·04, Q-MEAL-11](./requirements/meal.md) |
 | 예측·수정 쌍(Prediction–Correction Pair) | 같은 식사 사진의 모델 예측과 회원이 고쳐 저장한 값을 함께 비교하는 검수 단위다. 회원이 고치지 않은 결과도 이 단위에 포함할지는 미결이다. | [Admin: REQ-ADMIN-04·07](./requirements/admin-ml.md), [Meal: Q-MEAL-09](./requirements/meal.md) |
-| 오프라인 촬영 기록(Offline Photo Record) | 네트워크가 없을 때 촬영하여 기기에 보관한 식단 기록이다. 앱을 다시 실행해도 남고, 연결이 복구되면 서버에 저장된다. 이후 인식·수정 절차와 칼로리 반영 시점은 별도로 정한다. | [Meal: REQ-MEAL-11, Q-MEAL-13·14](./requirements/meal.md) |
 
 ## 운동 기록
 

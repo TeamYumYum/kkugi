@@ -5,7 +5,7 @@
 | 상태 | 채택 |
 | 결정일 | 2026-10-03 |
 | 결정자 | 리뉴얼 기획 단계 팀 결정 (E 주도) |
-| 관련 | [기획서](../renewal/plan.md), ADR-0009 |
+| 관련 | [기획서](../renewal/plan.md), ADR-0009, 알림 판단 주체를 바꾼 [ADR-0022](./0022-notification-trigger-by-data-owner.md) |
 
 ## 맥락
 
