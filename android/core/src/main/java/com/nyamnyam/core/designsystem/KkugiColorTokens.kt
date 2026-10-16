@@ -1,0 +1,53 @@
+package com.nyamnyam.core.designsystem
+
+/**
+ * 꾸기 색 토큰(ARGB). 값은 docs/design-system.md 2.1의 라이트 값이다. 다크 모드는 범위 밖이다(결정 8).
+ * Compose 의존 없이 값만 둔다. 폰 테마 연결은 :designsystem이 한다(ADR-0018).
+ * 화면 코드는 이 값을 직접 쓰지 않고 :designsystem의 KkugiTheme.colors로 꺼내 쓴다.
+ */
+object KkugiColorTokens {
+    const val FG_NEUTRAL: Long = 0xFF1A1C20
+    const val FG_NEUTRAL_MUTED: Long = 0xFF555D6D
+    const val FG_NEUTRAL_SUBTLE: Long = 0xFF868B94
+    const val FG_PLACEHOLDER: Long = 0xFFB0B3BA
+    const val FG_DISABLED: Long = 0xFFD1D3D8
+
+    // 흰 배경 위 주황 글자는 carrot-700(결정 1)
+    const val FG_BRAND: Long = 0xFFE14D00
+    const val FG_BRAND_CONTRAST: Long = 0xFFE14D00
+    const val FG_POSITIVE: Long = 0xFF079171
+    const val FG_INFORMATIVE: Long = 0xFF217CF9
+    const val FG_CRITICAL: Long = 0xFFFA342C
+
+    const val BG_LAYER_DEFAULT: Long = 0xFFFFFFFF
+    const val BG_LAYER_FLOATING: Long = 0xFFFFFFFF
+    const val BG_LAYER_BASEMENT: Long = 0xFFF3F4F5
+    const val BG_NEUTRAL_WEAK: Long = 0xFFF3F4F5
+
+    // 진행 막대·선택 표시는 SEED 주황, 주 버튼 배경만 carrot-700(결정 1)
+    const val BG_BRAND_SOLID: Long = 0xFFFF6600
+    const val BG_BRAND_SOLID_BUTTON: Long = 0xFFE14D00
+    const val BG_BRAND_WEAK: Long = 0xFFFFF2EC
+    const val BG_POSITIVE_SOLID: Long = 0xFF079171
+    const val BG_POSITIVE_WEAK: Long = 0xFFEDFAF6
+    const val BG_INFORMATIVE_SOLID: Long = 0xFF217CF9
+    const val BG_INFORMATIVE_WEAK: Long = 0xFFEFF6FF
+    const val BG_WARNING_SOLID: Long = 0xFFFBDC65
+    const val BG_WARNING_WEAK: Long = 0xFFFFF7DE
+    const val BG_CRITICAL_SOLID: Long = 0xFFFA342C
+
+    // 규격의 #00000010은 RGBA 표기다. ARGB로 옮기면 알파 0x10이 앞으로 온다
+    const val STROKE_NEUTRAL_MUTED: Long = 0x10000000
+    const val STROKE_NEUTRAL_WEAK: Long = 0xFFDCDEE3
+    const val STROKE_BRAND_SOLID: Long = 0xFFE14D00
+
+    const val STATIC_WHITE: Long = 0xFFFFFFFF
+
+    // 영양소 색(결정 4). 차트와 탄단지 막대만 팔레트를 직접 쓴다. 막대 바탕은 같은 계열 200. 값은 DESIGN.md
+    const val NUTRIENT_CARB: Long = 0xFFFF9364
+    const val NUTRIENT_PROTEIN: Long = 0xFF42C593
+    const val NUTRIENT_FAT: Long = 0xFF85B8FD
+    const val NUTRIENT_CARB_TRACK: Long = 0xFFFFE8DB
+    const val NUTRIENT_PROTEIN_TRACK: Long = 0xFFD9F6E9
+    const val NUTRIENT_FAT_TRACK: Long = 0xFFE2EDFC
+}
