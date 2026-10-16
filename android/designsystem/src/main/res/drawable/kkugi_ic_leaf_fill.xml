@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon LeafFill. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M22 9.2C22 10.78 21.84 12.59 21.36 14.33C20.88 16.07 20.07 17.74 18.74 19.08C15.39 22.43 10.4 23 6.45 20.24L4.54 22.15C4.07 22.62 3.31 22.62 2.84 22.15C2.37 21.68 2.37 20.92 2.84 20.45C5.65854 17.6315 8.49036 14.8196 11.31 12C11.7 11.61 11.7 10.97 11.31 10.58C10.92 10.19 10.29 10.19 9.9 10.58L3.44 17.05C2.47 15.48 2 13.78 2 12.09C2 9.61 3.01 7.17 4.92 5.26C7.59 2.6 11.63 2.01 14.8 2C16.41 2 17.87 2.15 18.91 2.3C19.4479 2.3812 20.2243 2.50058 20.63 2.6L20.64 2.61C21.01 2.7 21.3 2.99 21.39 3.36C21.5265 3.9211 21.6088 4.55187 21.69 5.09C21.84 6.13 21.99 7.59 21.99 9.2H22Z" />
+</vector>

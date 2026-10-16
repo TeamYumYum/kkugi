@@ -47,6 +47,21 @@ data class KkugiColors(
     val nutrientCarbTrack: Color,
     val nutrientProteinTrack: Color,
     val nutrientFatTrack: Color,
+    val bgBrandSolidButtonPressed: Color,
+    val bgNeutralSolid: Color,
+    val bgNeutralSolidPressed: Color,
+    val bgNeutralWeakPressed: Color,
+    val bgCriticalSolidPressed: Color,
+    val bgTransparentPressed: Color,
+    val bgDisabled: Color,
+    val strokeNeutralContrast: Color,
+    val strokeFocusRing: Color,
+    val bgBrandSolidPressed: Color,
+    val bgNeutralWeakAlpha: Color,
+    val bgNeutralWeakAlphaPressed: Color,
+    val strokeNeutralSubtle: Color,
+    val paletteGray100: Color,
+    val paletteGray600: Color,
 )
 
 internal val LightKkugiColors =
@@ -85,6 +100,21 @@ internal val LightKkugiColors =
         nutrientCarbTrack = Color(KkugiColorTokens.NUTRIENT_CARB_TRACK),
         nutrientProteinTrack = Color(KkugiColorTokens.NUTRIENT_PROTEIN_TRACK),
         nutrientFatTrack = Color(KkugiColorTokens.NUTRIENT_FAT_TRACK),
+        bgBrandSolidButtonPressed = Color(KkugiColorTokens.BG_BRAND_SOLID_BUTTON_PRESSED),
+        bgNeutralSolid = Color(KkugiColorTokens.BG_NEUTRAL_SOLID),
+        bgNeutralSolidPressed = Color(KkugiColorTokens.BG_NEUTRAL_SOLID_PRESSED),
+        bgNeutralWeakPressed = Color(KkugiColorTokens.BG_NEUTRAL_WEAK_PRESSED),
+        bgCriticalSolidPressed = Color(KkugiColorTokens.BG_CRITICAL_SOLID_PRESSED),
+        bgTransparentPressed = Color(KkugiColorTokens.BG_TRANSPARENT_PRESSED),
+        bgDisabled = Color(KkugiColorTokens.BG_DISABLED),
+        strokeNeutralContrast = Color(KkugiColorTokens.STROKE_NEUTRAL_CONTRAST),
+        strokeFocusRing = Color(KkugiColorTokens.STROKE_FOCUS_RING),
+        bgBrandSolidPressed = Color(KkugiColorTokens.BG_BRAND_SOLID_PRESSED),
+        bgNeutralWeakAlpha = Color(KkugiColorTokens.BG_NEUTRAL_WEAK_ALPHA),
+        bgNeutralWeakAlphaPressed = Color(KkugiColorTokens.BG_NEUTRAL_WEAK_ALPHA_PRESSED),
+        strokeNeutralSubtle = Color(KkugiColorTokens.STROKE_NEUTRAL_SUBTLE),
+        paletteGray100 = Color(KkugiColorTokens.PALETTE_GRAY_100),
+        paletteGray600 = Color(KkugiColorTokens.PALETTE_GRAY_600),
     )
 
 /**

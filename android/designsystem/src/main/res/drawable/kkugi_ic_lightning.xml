@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon Lightning. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M12.9103 0.299366C13.3217 0.43364 13.6 0.817275 13.6 1.25001V7.54881L21.1408 8.62108C21.4885 8.67052 21.7848 8.89877 21.9214 9.22237C22.0579 9.54597 22.0147 9.91748 21.8074 10.2011L12.2074 23.34C11.9521 23.6894 11.5011 23.8349 11.0897 23.7006C10.6783 23.5664 10.4 23.1827 10.4 22.75V16.4512L2.85923 15.3789C2.5115 15.3295 2.2152 15.1012 2.07866 14.7776C1.94212 14.454 1.98536 14.0825 2.19257 13.7989L11.7926 0.66005C12.0479 0.310647 12.4989 0.165092 12.9103 0.299366ZM4.79048 13.6334L11.5408 14.5933C12.0337 14.6634 12.4 15.0854 12.4 15.5833V19.6863L19.2095 10.3666L12.4592 9.40671C11.9663 9.33662 11.6 8.91457 11.6 8.41667V4.31368L4.79048 13.6334Z" />
+</vector>

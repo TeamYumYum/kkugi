@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon BarchartSquare. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M2 4.8C2 3.2536 3.2536 2 4.8 2H19.2C20.7464 2 22 3.2536 22 4.8V19.2C22 20.7464 20.7464 22 19.2 22H4.8C3.2536 22 2 20.7464 2 19.2V4.8ZM4.8 4C4.35817 4 4 4.35817 4 4.8V19.2C4 19.6418 4.35817 20 4.8 20H19.2C19.6418 20 20 19.6418 20 19.2V4.8C20 4.35817 19.6418 4 19.2 4H4.8Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M16 7C16.5523 7 17 7.44772 17 8V16C17 16.5523 16.5523 17 16 17C15.4477 17 15 16.5523 15 16V8C15 7.44772 15.4477 7 16 7Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M8 17C7.44771 17 7 16.5523 7 16L7 10.5C7 9.94772 7.44771 9.5 8 9.5C8.55228 9.5 9 9.94772 9 10.5L9 16C9 16.5523 8.55228 17 8 17Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M11.9961 17C11.4438 17 10.9961 16.5523 10.9961 16V12.5C10.9961 11.9477 11.4438 11.5 11.9961 11.5C12.5484 11.5 12.9961 11.9477 12.9961 12.5V16C12.9961 16.5523 12.5484 17 11.9961 17Z" />
+</vector>

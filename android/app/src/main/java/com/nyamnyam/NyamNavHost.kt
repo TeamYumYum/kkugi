@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.nyamnyam.designsystem.catalog.KkugiCatalog
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
 import com.nyamnyam.feature.growth.ui.growthhome.GrowthHomeRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
@@ -46,6 +47,10 @@ fun NyamNavHost() {
         composable(route = "growth-home") {
             GrowthHomeRoute()
         }
+        // 공통 부품 확인용 카탈로그. 실제 홈이 생기면 개발 메뉴로 옮긴다
+        composable(route = "design-catalog") {
+            KkugiCatalog()
+        }
         // nyamnyam:destinations
     }
 }
@@ -58,7 +63,7 @@ private fun ShellHome(
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val routes = listOf("member-home", "meal-home", "workout-home", "coaching-home", "growth-home")
+    val routes = listOf("member-home", "meal-home", "workout-home", "coaching-home", "growth-home", "design-catalog")
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

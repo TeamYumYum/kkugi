@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon ILowercaseSerifCircle. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M13.2008 15.7798H13.0008V11.2798C13.0008 10.7298 12.5508 10.2798 12.0008 10.2798H10.8008C10.2508 10.2798 9.80078 10.7298 9.80078 11.2798C9.80078 11.8298 10.2508 12.2798 10.8008 12.2798H11.0008V15.7798H10.8008C10.2508 15.7798 9.80078 16.2298 9.80078 16.7798C9.80078 17.3298 10.2508 17.7798 10.8008 17.7798H13.2008C13.7508 17.7798 14.2008 17.3298 14.2008 16.7798C14.2008 16.2298 13.7508 15.7798 13.2008 15.7798Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M12 1C5.93 1 1 5.93 1 12C1 18.07 5.93 23 12 23C18.07 23 23 18.07 23 12C23 5.93 18.08 1 12 1ZM12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M11.9991 8.76C12.7613 8.76 13.3791 8.14215 13.3791 7.38C13.3791 6.61785 12.7613 6 11.9991 6C11.237 6 10.6191 6.61785 10.6191 7.38C10.6191 8.14215 11.237 8.76 11.9991 8.76Z" />
+</vector>

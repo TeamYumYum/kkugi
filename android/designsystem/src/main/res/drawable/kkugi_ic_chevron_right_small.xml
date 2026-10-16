@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon ChevronRightSmall. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M8.79143 18.2056C8.40171 17.8143 8.40303 17.1811 8.79436 16.7914L13.0884 12.5152L8.8256 8.20303C8.43733 7.81026 8.44097 7.17711 8.83374 6.78884C9.2265 6.40057 9.85966 6.40421 10.2479 6.79697L15.2112 11.8177C15.5984 12.2094 15.596 12.8406 15.2056 13.2293L10.2056 18.2086C9.81431 18.5983 9.18114 18.597 8.79143 18.2056Z" />
+</vector>

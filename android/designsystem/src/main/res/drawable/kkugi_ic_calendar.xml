@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon Calendar. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M6.50391 15.7646H7.50391C7.91812 15.7646 8.25391 16.1004 8.25391 16.5147V17.5147C8.25391 17.9289 7.91812 18.2647 7.50391 18.2647H6.50391C6.08969 18.2647 5.75391 17.9289 5.75391 17.5147V16.5147C5.75391 16.1004 6.08969 15.7646 6.50391 15.7646Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M7.5 1C8.05228 1 8.5 1.44772 8.5 2V3H15.5V2C15.5 1.44772 15.9477 1 16.5 1C17.0523 1 17.5 1.44772 17.5 2V3H19.6C21.2016 3 22.5 4.29837 22.5 5.9V19.6C22.5 21.2016 21.2016 22.5 19.6 22.5H4.4C2.79837 22.5 1.5 21.2016 1.5 19.6V5.9C1.5 4.29837 2.79837 3 4.4 3H6.5V2C6.5 1.44772 6.94772 1 7.5 1ZM20.5 5.9V8.50049L3.5 8.50049V5.9C3.5 5.40294 3.90294 5 4.4 5H19.6C20.0971 5 20.5 5.40294 20.5 5.9ZM20.5 10.5005L3.5 10.5005V19.6C3.5 20.0971 3.90294 20.5 4.4 20.5H19.6C20.0971 20.5 20.5 20.0971 20.5 19.6V10.5005Z" />
+</vector>

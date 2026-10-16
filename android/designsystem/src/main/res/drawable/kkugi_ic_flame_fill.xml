@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon FlameFill. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M11.58 1.11987C11.94 0.919874 12.38 0.959874 12.7 1.22987C13.02 1.48987 13.14 1.91987 13.01 2.30987C11.87 5.77987 11.84 8.76987 12.95 10.2999C13.36 10.8699 13.89 11.1499 14.53 11.1499C15.09 11.1499 15.58 10.8899 15.84 10.4499C16.18 9.87987 16.13 9.09987 15.68 8.24987C15.47 7.83987 15.56 7.34987 15.9 7.03987C16.24 6.73987 16.75 6.69987 17.12 6.94987C19.62 8.62987 21 11.2099 21 14.2199C21 19.2199 17.1 22.9999 11.92 22.9999C6.74 22.9999 3 19.3199 3 14.2399V14.2199C3.01 5.93987 11.23 1.31987 11.58 1.11987Z" />
+</vector>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon HeartFill. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M7.54515 2C3.78727 2 1.25 4.94836 1.25 8.62667C1.25 11.8754 3.12188 14.0952 5.18773 15.969C5.78072 16.5069 6.44375 17.0617 7.095 17.6066C7.54336 17.9817 7.98617 18.3522 8.39665 18.7093C9.45012 19.6257 10.4191 20.557 11.1995 21.5994C11.3886 21.8518 11.6856 22.0003 12.001 22C12.3163 21.9997 12.6131 21.8507 12.8016 21.5979C13.5785 20.5562 14.5453 19.6253 15.598 18.7091C16.0105 18.35 16.4568 17.9766 16.9089 17.5984C17.5573 17.0559 18.2176 16.5035 18.807 15.9693C20.8739 14.096 22.75 11.8761 22.75 8.62667C22.75 4.94836 20.2127 2 16.4548 2C14.6365 2 13.1002 3.05447 12 4.49063C10.8998 3.05447 9.36351 2 7.54515 2Z" />
+</vector>
