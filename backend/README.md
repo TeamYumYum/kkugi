@@ -76,8 +76,8 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 | `global/config` | 있음 | `OpenApiConfig`(springdoc 문서 정보). 관측 설정은 `observability.yml`(위 "관측" 절) |
 | `global/event` | 예정 | 도메인 이벤트 공통 인프라(ADR-08: `@Async`, 실패 로그·재시도) — D |
 | `global/properties` | 예정 | `@ConfigurationProperties` 묶음 |
-| `domain/{member,meal,workout,coaching,growth,admin}` | 예정 | 기능 우선 패키지 `controller`·`dto/request`·`dto/response`·`entity`·`event`·`repository`·`service`(ADR-07) |
-| `infrastructure/ai` | 예정 | FastAPI 클라이언트(ADR-07·09). 다른 도메인은 이 패키지의 서비스 인터페이스만 호출 |
+| `domain/{member,meal,workout,coaching,growth,admin}` | 예정 | 컨텍스트마다 `presentation`·`application`·`model`·`infrastructure`(ADR-0021). `model`이 규칙을 지키고 `application`이 유스케이스를 조율한다 |
+| `infrastructure/ai` | 예정 | FastAPI 공통 클라이언트 구현(ADR-0011). 각 컨텍스트의 `application/`은 자기 포트를 통해 사용하며 이 구현을 직접 참조하지 않는다 |
 | `infrastructure/fcm` | 예정 | FCM 발송(ADR-13) |
 | `infrastructure/oauth` | 예정 | 카카오·구글 로그인 연동 |
 | `infrastructure/mlflow` | 예정 | MLflow REST 프록시(ADR-11) |
@@ -87,16 +87,20 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 
 ## 컨벤션 테스트
 
-`src/test/java/com/ssafy/kkugi/architecture/`의 ArchUnit 테스트 두 개는 하네스가 생성·관리한다(손으로 고치지 않는다).
-`harness.json` backend 영역의 `layers`·`allow`가 계층 규칙이다. 특히 service는 `dto.response`를 쓰지 못하고(ADR-07 규칙 1),
-controller는 엔티티 타입을 직접 쓰지 못한다(service가 돌려준 엔티티를 `XResponse.from(...)`에 바로 넘긴다).
+`src/test/java/com/ssafy/kkugi/architecture/`의 기본 ArchUnit 테스트 두 개는 하네스가 생성·관리한다. 현재는 키트가 준비되지 않아 ADR-0021에 맞춰 `harness.json`과 테스트를 함께 수정했다. 키트 도입 뒤에는 설정에서 다시 생성해야 한다.
+`harness.json` backend 영역의 `layers`·`allow`는 컨텍스트 안의 `presentation → application → model`, `infrastructure → application/model` 방향을 검사한다. 모델의 JPA 매핑은 허용한다.
+옛 패키지명을 전제로 한 고정 규칙은 비활성화하고 `CleanArchitectureRulesTest`가 트랜잭션·이벤트 발행·HTTP 경계 및 공통 인프라 직접 참조를, `ContextDependencyTest`가 타 컨텍스트 내부 접근을 검사한다. 필드 주입 금지 규칙은 유지한다.
 
-## 도메인 스캐폴드
+## 도메인 스캐폴드 (사용 중지)
+
+ai-dev-harness와 현행 스캐폴드 템플릿은 ADR-0021 구조를 아직 생성하지 못한다. 아래 명령은 템플릿 교체가 끝날 때까지 실행하지 않는다.
 
 ```bash
 python <키트>/bin/harness.py scaffold backend domain MealRecord --target .
 cd backend && ./gradlew spotlessApply && ./gradlew build
 ```
+
+위 스캐폴드의 서비스·엔티티 템플릿은 ADR-0007 구조를 전제로 한다. ADR-0021에 맞는 템플릿이 준비되기 전에는 생성 결과를 구현에 사용하지 않는다.
 
 저장소의 `.harness/templates/spring-java/domain/`이 키트 기본 템플릿을 덮어쓴다.
 

@@ -44,8 +44,8 @@
         "`@Transactional` 경계의 신설·변경, 한 유스케이스에서 둘 이상의 Repository 쓰기",
         "인증·인가 코드, 토큰·쿠키 처리",
         "메시지(Kafka 등) 발행·소비, 캐시(Redis 등) 키·TTL",
-        "도메인 이벤트 추가·변경(ADR-08): 발행은 service에서만, 핸들러는 멱등하고 @TransactionalEventListener(AFTER_COMMIT)",
-        "다른 도메인의 repository·entity를 직접 쓰는 변경(ADR-08: 조회는 그 도메인 public service의 읽기 전용 DTO로)",
+        "도메인 이벤트 추가·변경(ADR-08): 발행은 application에서만, 핸들러는 멱등하고 @TransactionalEventListener(AFTER_COMMIT)",
+        "다른 도메인의 model·infrastructure·옛 entity·repository를 직접 쓰는 변경(ADR-0021: 조회는 그 도메인 public service의 읽기 전용 DTO로)",
         "contracts/openapi.json에 반영되는 API 계약 변경(ADR-09: 웹 F·폰 A 리뷰)",
         "harness.json 이 영역 설정의 layers·allow·disabled_rules 변경(컨벤션 규칙을 바꾸거나 끈다)"
       ],
@@ -54,7 +54,7 @@
         "정확성(경계 조건, 실패 경로)",
         "보안(입력 검증, Secret)",
         "테스트 실효성(플랜 목록과 실제 테스트의 대조)",
-        "트랜잭션 경계(Service 메서드 단위, 쓰기 메서드의 @Transactional)"
+        "트랜잭션 경계(Application 메서드 단위, 쓰기 메서드의 @Transactional)"
       ],
       "trigger_paths": {
         "strict": [
@@ -91,55 +91,33 @@
         "webmvc_test_package": "org.springframework.boot.webmvc.test.autoconfigure"
       },
       "layers": {
-        "controller": [
-          "..controller.."
+        "presentation": [
+          "..domain.*.presentation.."
         ],
-        "service": [
-          "..service.."
+        "application": [
+          "..domain.*.application.."
         ],
-        "repository": [
-          "..repository.."
+        "model": [
+          "..domain.*.model.."
         ],
-        "entity": [
-          "..entity.."
-        ],
-        "request": [
-          "..dto.request.."
-        ],
-        "response": [
-          "..dto.response.."
-        ],
-        "event": [
-          "..event.."
+        "infrastructure": [
+          "..domain.*.infrastructure.."
         ]
       },
       "allow": {
-        "controller": [
-          "service",
-          "request",
-          "response"
-        ],
-        "service": [
-          "repository",
-          "entity",
-          "request",
-          "event"
-        ],
-        "repository": [
-          "entity"
-        ],
-        "entity": [],
-        "request": [
-          "entity"
-        ],
-        "response": [
-          "entity"
-        ],
-        "event": [
-          "service"
-        ]
+        "presentation": ["application", "model"],
+        "application": ["model"],
+        "model": [],
+        "infrastructure": ["application", "model"]
       },
-      "disabled_rules": {}
+      "disabled_rules": {
+        "transactional-in-service-only": "ADR-0021: CleanArchitectureRulesTest가 application 트랜잭션 경계를 검사한다",
+        "controller-no-entity-return": "ADR-0021: CleanArchitectureRulesTest가 presentation 반환 타입을 검사한다",
+        "service-no-web-types": "ADR-0021: CleanArchitectureRulesTest가 application HTTP 타입 의존을 검사한다",
+        "no-service-cycle-between-domains": "ADR-0021: CleanArchitectureRulesTest가 application 순환을 검사한다",
+        "no-cross-domain-persistence": "ADR-0021: ContextDependencyTest가 새·옛 모델과 저장소 경계를 검사한다",
+        "event-publisher-in-service-only": "ADR-0021: CleanArchitectureRulesTest가 application 이벤트 발행을 검사한다"
+      }
     },
     {
       "dir": "web",
