@@ -43,9 +43,10 @@ android/
 ## 결과
 
 - **얻는 것**: 디자인 규격의 공통 값과 컴포넌트를 코드 한 벌로 둔다. 기능 모듈은 조합만 한다. 워치 분리는 유지된다.
-- **감수하는 것**: 모듈이 하나 늘고, 공통 컴포넌트 변경은 공통 변경으로 홈 담당 승인을 받는다(AGENTS.md 5장). `:designsystem`은 1주차 뼈대 담당이 먼저 세워야 다른 사람이 화면을 시작할 수 있다.
+- **감수하는 것**: 모듈이 하나 늘고, 공통 컴포넌트 변경은 폰 홈 담당의 리뷰를 받는다(Git 컨벤션 4장). 2026-10-16 모듈 생성 때 승인 필수에서 리뷰로 완화했다. `:designsystem`은 1주차 뼈대 담당이 먼저 세워야 다른 사람이 화면을 시작할 수 있다.
 - **후속 작업**:
   - `android/settings.gradle.kts`와 `designsystem/build.gradle.kts` 추가, `harness.json` android 검증 명령에 `:designsystem:check` 추가. `settings.gradle.kts` 변경은 엄격 트리거이므로 플랜 승인과 분리 리뷰를 거친다.
   - `harness.json`의 android 영역 설정에서 feature의 허용 의존에 `:designsystem`을 더하고, `:wear`가 `:designsystem`을 쓰지 못하는 규칙을 추가한다. 프로필 영역 설정 변경도 엄격 트리거다.
   - 루트 `AGENTS.md` 4장의 Android 의존 방향 문장을 모듈 생성 MR에서 함께 고친다. 모듈이 생기기 전까지는 지금 문장이 실제 검사와 맞다.
   - 디자인 규격의 토큰 값을 `:core` 토큰 객체와 `:designsystem` 테마로 옮기는 업무 항목을 만든다.
+- **진행 상황(2026-10-16, S15P31E101-59)**: 모듈 생성, `settings.gradle.kts` 등록, `:app`과 feature의 의존 추가, `harness.json` 영역 추가, `AGENTS.md` 4장 갱신을 마쳤다. 워치 차단은 `:wear`에 의존을 선언하지 않는 방식(import 시 컴파일 오류)으로 한다. 키트(ai-dev-harness)가 없어 Konsist 규칙 추가와 고정 규칙의 검사 범위에 `designsystem`을 넣는 일, 기능 모듈의 Material 3 직접 사용 금지는 아직 하지 않았다. 후자는 공통 컴포넌트가 생긴 뒤 강제한다.

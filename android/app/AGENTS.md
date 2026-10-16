@@ -24,5 +24,5 @@ android 공통 관점 외에 추가 관점은 없다.
 
 ## 5. 영역 규칙
 
-- `:app`에는 화면 조립, 내비게이션(`NyamNavHost`), DI 루트, 테마만 둔다(ADR-0005).
+- `:app`에는 화면 조립, 내비게이션(`NyamNavHost`), DI 루트만 둔다(ADR-0005). 테마는 `:designsystem`에 두고 `:app`은 적용만 한다(ADR-0018).
 - 릴리스 빌드(R8, 난독화)의 확인 방법과 서명 설정은 `TODO(확인 필요: proguard-rules.pro와 release 설정이 아직 없다. 홈 담당 A가 정한다)`이다.

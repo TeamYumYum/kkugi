@@ -336,6 +336,56 @@
       "disabled_rules": {}
     },
     {
+      "dir": "android/designsystem",
+      "verify": [
+        "android/gradlew -p android :designsystem:check"
+      ],
+      "triggers": [
+        "권한 추가·변경(AndroidManifest.xml의 uses-permission, 런타임 권한 요청)",
+        "토큰·인증 정보의 저장·전달(SharedPreferences·DataStore·Keystore·Intent)",
+        "백그라운드 작업(WorkManager·Service·알람·포그라운드 서비스)의 신설·변경",
+        "폰↔워치 데이터 동기화(Wearable Data Layer API)와 메시지 형식",
+        "계약(서버 API·DTO·직렬화 형식) 변경, 또는 계약과 다른 구현",
+        "harness.json 이 영역 설정의 layers·allow·disabled_rules 변경(컨벤션 규칙을 바꾸거나 끈다)"
+      ],
+      "review_focus": [
+        "생명주기·구성 변경에서 상태 보존(ViewModel·SavedStateHandle)",
+        "메인 스레드 차단과 코루틴 범위",
+        "Hilt 바인딩 위치(feature는 자기 Repository를 di/ 패키지의 @Binds로 제공)",
+        "접근성(contentDescription·터치 영역·글자 크기)"
+      ],
+      "trigger_paths": {
+        "strict": [
+          "**/build.gradle.kts",
+          "**/AndroidManifest.xml",
+          "**/proguard-rules.pro",
+          "*.jks",
+          "*.keystore",
+          "gradle.lockfile"
+        ],
+        "standard": []
+      },
+      "test_paths": [
+        "/src/test/",
+        "/src/androidTest/",
+        "*Test.kt",
+        "*Tests.kt"
+      ],
+      "profile": "android-kotlin",
+      "vars": {
+        "base_package": "com.nyamnyam",
+        "gradle_root": "android",
+        "module": "designsystem",
+        "gradle_tasks": ":designsystem:check",
+        "kotlin_src": "src/main/java",
+        "kotlin_test": "src/test/java",
+        "min_sdk": "26"
+      },
+      "layers": {},
+      "allow": {},
+      "disabled_rules": {}
+    },
+    {
       "dir": "android/wear",
       "verify": [
         "android/gradlew -p android :wear:check"

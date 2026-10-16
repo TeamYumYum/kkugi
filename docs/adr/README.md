@@ -60,7 +60,7 @@ ADR-0002의 루틴 전달·Tile 범위와 ADR-0005·0008의 과거 기능 예시
 
 ADR-0004의 비즈니스 규칙 위치는 ADR-0016이 부분 대체하지만 Android 모듈 구조는 유지한다. ADR-0007의 Spring 패키지 구조와 규칙 위치는 ADR-0021이 대체한다.
 
-ADR-0005의 모듈 의존 규칙 가운데 기능 모듈의 허용 의존은 ADR-0018이 부분 대체한다. 워치 의존 규칙과 나머지 모듈 구조는 그대로이므로 ADR-0005의 상태는 유지한다. `:designsystem` 모듈을 만드는 MR이 병합되기 전까지 실제 의존 검사는 ADR-0005 기준이다.
+ADR-0005의 모듈 의존 규칙 가운데 기능 모듈의 허용 의존은 ADR-0018이 부분 대체한다. 워치 의존 규칙과 나머지 모듈 구조는 그대로이므로 ADR-0005의 상태는 유지한다. `:designsystem` 모듈은 S15P31E101-59에서 만들었다. 워치가 이 모듈을 쓰지 못하게 하는 것은 지금 Gradle 의존 선언으로만 막고, Konsist 규칙 추가는 남아 있다(ADR-0018 후속 작업). Konsist 고정 규칙의 검사 범위도 아직 app·core·feature·wear뿐이라 `:designsystem`은 검사받지 않는다.
 
 ## 가드레일 규칙 파일로 옮긴 문장
 
@@ -68,7 +68,8 @@ ADR에서 기계적으로 검사할 수 있게 뽑은 문장. 괄호는 출처 A
 
 - ViewModel은 Repository 인터페이스만 의존한다. DataSource·Retrofit·Room DAO를 직접 import하지 않는다. (0004) → Konsist `viewmodel-repository-only`
 - UseCase는 2개 이상 ViewModel이 공유할 때만 만든다. (0004) → Konsist `usecase-shared-by-two-viewmodels`
-- `:feature:*`는 `:core`만 의존한다. feature 간 import 금지. (0005) → Gradle 의존 선언 + `:app` 조립
+- `:feature:*`는 `:core`와 `:designsystem`만 의존한다. feature 간 import 금지. (0005, 0018) → Gradle 의존 선언 + `:app` 조립
+- `:wear`는 `:designsystem`을 쓰지 않는다. (0018) → Gradle 의존 선언(`:wear`에 선언하지 않음). Konsist 규칙은 키트 후속 작업
 - feature는 Room에 직접 접근하지 않는다. Workout의 기존 Room 구조는 유지하며, 오프라인 식단 사진의 저장 기술은 구현 플랜에서 정한다. (0014, 0004·0005) → Konsist `feature-no-room`
 - 워치는 서버·인증을 모른다. (0002) → Konsist `wear-no-network`
 - `:app`은 네비게이션·DI 루트·조립만 한다. (0005) → Konsist `app-no-data-layer`

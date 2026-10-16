@@ -56,8 +56,10 @@ ktlint {
 }
 
 dependencies {
-    // ADR-05: feature는 :core만 의존한다(feature 간 의존 금지, 화면 이동은 :app)
+    // ADR-05: feature는 :core에 의존한다(feature 간 의존 금지, 화면 이동은 :app)
+    // ADR-0018: 폰 공통 UI는 :designsystem에서 가져온다
     implementation(project(":core"))
+    implementation(project(":designsystem"))
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(platform(libs.androidx.compose.bom))

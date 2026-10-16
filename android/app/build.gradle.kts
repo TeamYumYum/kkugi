@@ -62,8 +62,9 @@ ktlint {
 }
 
 dependencies {
-    // ADR-05: :app은 모든 feature와 :core를 조립한다
+    // ADR-05: :app은 모든 feature와 :core를 조립한다. 테마는 :designsystem에서 가져온다(ADR-0018)
     implementation(project(":core"))
+    implementation(project(":designsystem"))
     implementation(project(":feature:member"))
     implementation(project(":feature:meal"))
     implementation(project(":feature:workout"))

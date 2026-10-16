@@ -3,7 +3,7 @@ package com.nyamnyam
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.nyamnyam.ui.theme.NyamTheme
+import com.nyamnyam.designsystem.theme.NyamTheme
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint

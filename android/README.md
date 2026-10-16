@@ -7,13 +7,15 @@
 
 | 모듈 | 패키지 | 내용 |
 | --- | --- | --- |
-| `:app` | `com.nyamnyam` | 폰 진입점. `@HiltAndroidApp`(`NyamApplication`), `MainActivity`, 내비게이션 그래프(`NyamNavHost`), Material 3 테마 자리(`ui/theme`). 화면 조립·내비게이션·DI 루트만 둔다 |
+| `:app` | `com.nyamnyam` | 폰 진입점. `@HiltAndroidApp`(`NyamApplication`), `MainActivity`, 내비게이션 그래프(`NyamNavHost`). 화면 조립·내비게이션·DI 루트만 두고 테마는 `:designsystem`에서 가져와 적용한다 |
 | `:wear` | `com.nyamnyam.wear` | 워치 진입점(minSdk 30). `@HiltAndroidApp`(`NyamWearApplication`), Wear Compose `AppScaffold` + `SwipeDismissableNavHost`(`WearNavHost`). 서버·인증을 모른다(ADR-02) |
 | `:core` | `com.nyamnyam.core` | `model/`(순수 모델), `network/`(Retrofit 자리, ADR-09 생성 DTO 자리), `database/`(Room — Workout 세션만, ADR-03), `designsystem/`(색 토큰), `datalayer/`(폰↔워치 Data Layer 경로 상수), `di/`(Hilt 모듈) |
-| `:feature:{member,meal,workout,coaching,growth}` | `com.nyamnyam.feature.<이름>` | `ui/`(Screen·Route·ViewModel·UiState) + `data/`(Repository) + `di/`(`@Binds`). `:core`만 의존한다 |
+| `:designsystem` | `com.nyamnyam.designsystem` | 폰 전용 공통 UI(ADR-0018). `theme/`(Material 3 테마 `NyamTheme`). 공통 Composable과 미리보기를 이곳에 둔다. 워치는 쓰지 않는다 |
+| `:feature:{member,meal,workout,coaching,growth}` | `com.nyamnyam.feature.<이름>` | `ui/`(Screen·Route·ViewModel·UiState) + `data/`(Repository) + `di/`(`@Binds`). `:core`와 `:designsystem`만 의존한다 |
 | `:konsist-test` | `com.nyamnyam` | 아키텍처 테스트 전용 JVM 모듈. 테스트 파일은 ai-dev-harness가 관리한다(손으로 고치지 않는다) |
 
-의존 방향: `:app` → 모든 feature + `:core`, `:feature:*` → `:core`, `:wear` → `:core`. feature 사이 의존은 없다.
+의존 방향: `:app` → 모든 feature + `:designsystem` + `:core`, `:feature:*` → `:designsystem` + `:core`, `:designsystem` → `:core`,
+`:wear` → `:core`. feature 사이 의존은 없다. `:wear`는 `:designsystem`을 의존하지 않으며, 의존을 선언하지 않았으므로 import하면 컴파일 오류가 난다.
 
 폰과 워치는 **같은 applicationId(`com.nyamnyam`)** 를 쓴다. Wearable Data Layer(DataClient·MessageClient)는 두 앱의
 applicationId와 서명 인증서가 같아야 서로를 찾는다. 두 모듈의 서명 설정(debug·release 키)도 같게 맞춘다.
@@ -23,6 +25,7 @@ applicationId와 서명 인증서가 같아야 서로를 찾는다. 두 모듈�
 ```bash
 android/gradlew -p android :app:check
 android/gradlew -p android :core:check
+android/gradlew -p android :designsystem:check
 android/gradlew -p android :wear:check
 android/gradlew -p android :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check
 android/gradlew -p android :konsist-test:test
@@ -66,12 +69,12 @@ android/gradlew -p android ktlintFormat
 
 ## 1주차 할 일
 
-- [ ] **의존성 잠금(A-11, 필수)**: Android SDK가 있는 환경에서 모든 모듈(`app`·`core`·`wear`·feature 5개·`konsist-test`)의
+- [ ] **의존성 잠금(A-11, 필수)**: Android SDK가 있는 환경에서 모든 모듈(`app`·`core`·`designsystem`·`wear`·feature 5개·`konsist-test`)의
   `build.gradle.kts`에 `dependencyLocking { lockAllConfigurations() }`를 켜고 아래 명령으로 `gradle.lockfile`을 만들어
   커밋한다(의존성 감사 `trivy fs`의 전제). 의존성을 바꿀 때마다 같은 명령으로 갱신하고, `gradle.lockfile` 변경은 엄격 판정이다
 
   ```bash
-  android/gradlew -p android :app:dependencies :core:dependencies :wear:dependencies \
+  android/gradlew -p android :app:dependencies :core:dependencies :designsystem:dependencies :wear:dependencies \
     :feature:member:dependencies :feature:meal:dependencies :feature:workout:dependencies \
     :feature:coaching:dependencies :feature:growth:dependencies :konsist-test:dependencies --write-locks
   ```

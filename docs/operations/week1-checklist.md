@@ -27,7 +27,7 @@
 |---|---|---|---|---|
 | [ ] | backend | D | `cd backend && ./gradlew build` | 필수 |
 | [ ] | web | F | `npm --prefix web run lint` · `format:check` · `test:run` · `build` | 필수 |
-| [ ] | android 폰·core·wear | A·B | `android/gradlew -p android :app:check :core:check :wear:check` | 필수 |
+| [ ] | android 폰·core·designsystem·wear | A·B | `android/gradlew -p android :app:check :core:check :designsystem:check :wear:check` | 필수 |
 | [ ] | android feature 5개 | A | `android/gradlew -p android :feature:member:check ... :feature:growth:check` | 필수 |
 | [ ] | android 컨벤션 | A | `android/gradlew -p android :konsist-test:test` | 필수 |
 | [ ] | ai | E | `python -m pytest ai/tests -q` | 필수 |

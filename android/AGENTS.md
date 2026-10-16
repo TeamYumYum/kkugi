@@ -1,8 +1,8 @@
 # android AGENTS.md
 
 이 문서는 `android/` 아래의 모든 모듈에 공통으로 적용되는 기준 문서, 검증, 엄격 트리거, 리뷰 관점을 정한다.
-모듈에 고유한 내용은 [app](app/AGENTS.md), [core](core/AGENTS.md), [wear](wear/AGENTS.md), [feature](feature/AGENTS.md),
-[konsist-test](konsist-test/AGENTS.md)의 `AGENTS.md`에 있으며, 이 문서와 함께 적용한다. 판정 단계와 플랜·리뷰 절차는
+모듈에 고유한 내용은 [app](app/AGENTS.md), [core](core/AGENTS.md), [designsystem](designsystem/AGENTS.md), [wear](wear/AGENTS.md),
+[feature](feature/AGENTS.md), [konsist-test](konsist-test/AGENTS.md)의 `AGENTS.md`에 있으며, 이 문서와 함께 적용한다. 판정 단계와 플랜·리뷰 절차는
 루트 `AGENTS.md` 5장에 있다. 이 파일은 키트(ai-dev-harness)가 생성한 영역 파일의 공통 부분을 팀이 모은 것이다.
 영역 파일을 키트로 다시 생성하지 않는다.
 
