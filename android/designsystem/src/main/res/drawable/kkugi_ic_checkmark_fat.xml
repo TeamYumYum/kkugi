@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon CheckmarkFat. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M22.428 3.32154C21.7771 2.80905 20.834 2.92123 20.3215 3.57211L9.57808 17.2165L3.58286 10.9621C3.0096 10.364 2.06006 10.3439 1.46202 10.9172C0.86397 11.4905 0.843878 12.44 1.41714 13.038L8.60633 20.538C8.90681 20.8515 9.32838 21.0194 9.76209 20.9983C10.1958 20.9772 10.5991 20.7692 10.8677 20.428L22.6785 5.42801C23.191 4.77714 23.0788 3.83404 22.428 3.32154Z" />
+</vector>

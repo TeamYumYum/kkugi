@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon HouseFill. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M13.5094 2.18836C12.5851 1.6143 11.4151 1.6143 10.4908 2.18836L2.79084 6.97061C1.95051 7.49251 1.43945 8.41152 1.43945 9.40073V19.4996C1.43945 21.1899 2.80976 22.5602 4.50012 22.5602H8.17202C8.75781 22.5602 9.23268 22.0854 9.23268 21.4996V16.653C9.23268 15.1315 10.4622 13.8831 12.0045 13.868C13.5208 13.8704 14.7675 15.1123 14.7675 16.653V21.4996C14.7675 22.0854 15.2424 22.5602 15.8282 22.5602H19.5001C21.1905 22.5602 22.5608 21.1899 22.5608 19.4996V9.40073C22.5608 8.41152 22.0497 7.49252 21.2094 6.97061L13.5094 2.18836Z" />
+</vector>

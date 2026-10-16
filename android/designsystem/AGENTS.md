@@ -26,6 +26,10 @@ android 공통 관점에 더하여, 공통 컴포넌트가 디자인 규격의 �
 - 폰 전용 모듈이다. `:wear`는 이 모듈을 의존하지 않는다(ADR-0018). `:wear/build.gradle.kts`에 의존을 선언하지 않는 것으로 막는다.
 - 색, 글자, 간격 값의 원본은 `:core`의 토큰 객체(`Kkugi*Tokens`)다. 이 모듈은 그 값을 `KkugiTheme`과 Material 3 테마로 연결한다.
   화면 코드에 hex 색이나 숫자 크기를 직접 쓰지 않고 `KkugiTheme.colors`, `typography`, `spacing`, `radius`를 쓴다.
+- 아이콘(`res/drawable/kkugi_ic_*.xml`, `icon/KkugiIcons.kt`)은 화면 설계 HTML의 SEED 아이콘 path를 스크립트로 옮긴 것이다. 아이콘을 추가할 때도
+  같은 형식(24 × 24, 검은 채움, 쓰는 쪽에서 색 입힘)을 따르고 `KkugiIcons.all`에 넣는다. 라이선스(Apache-2.0)와 NOTICE는 `third_party/seed-icon/`에 있으며,
+  NOTICE에 따라 당근 로고·캐릭터 같은 브랜드 리소스는 쓰지 않는다.
+- 새 부품을 만들면 `catalog/`의 `KkugiCatalog`에 절을 하나 추가한다.
 - 글꼴 파일(`res/font/pretendard_*.otf`)은 Pretendard 원본 그대로다. SIL OFL의 예약 글꼴 이름 조항 때문에 서브셋 등으로
   고치면 이름을 Pretendard로 둘 수 없다. 라이선스 원문은 `third_party/pretendard/LICENSE.txt`에 함께 둔다.
 - 테마와 공통 컴포넌트를 바꾼 MR은 폰 홈 담당 A를 리뷰어로 넣는다(Git 컨벤션 4장). `:core`와 달리 A의 Approve가 병합 조건은 아니다.

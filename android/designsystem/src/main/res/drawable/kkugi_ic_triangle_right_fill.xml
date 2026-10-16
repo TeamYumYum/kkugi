@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon TriangleRightFill. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M8.27137 2.34504C6.40595 1.19288 4 2.53473 4 4.72728V19.2724C4 21.465 6.40598 22.8068 8.27139 21.6547L20.046 14.382C21.8175 13.2879 21.8175 10.7117 20.046 9.61756L8.27137 2.34504Z" />
+</vector>

@@ -43,6 +43,31 @@ object KkugiColorTokens {
 
     const val STATIC_WHITE: Long = 0xFFFFFFFF
 
+    // 컴포넌트 상태 색. 규격 2.1 "상태 색" 표. 화면 설계가 쓰는 SEED 3.0.1 라이트 값
+    const val BG_BRAND_SOLID_BUTTON_PRESSED: Long = 0xFFB93901
+    const val BG_NEUTRAL_SOLID: Long = 0xFF2A3038
+    const val BG_NEUTRAL_SOLID_PRESSED: Long = 0xFF555D6D
+    const val BG_NEUTRAL_WEAK_PRESSED: Long = 0xFFEEEFF1
+    const val BG_CRITICAL_SOLID_PRESSED: Long = 0xFFCA1D13
+
+    // 규격의 #00000007은 RGBA 표기다
+    const val BG_TRANSPARENT_PRESSED: Long = 0x07000000
+    const val BG_DISABLED: Long = 0xFFF3F4F5
+    const val STROKE_NEUTRAL_CONTRAST: Long = 0xFF1A1C20
+    const val STROKE_FOCUS_RING: Long = 0xFF5E98FE
+
+    // 체크·라디오·스위치·진행 막대의 채움은 SEED 주황(#FF6600)이고 눌림은 한 단계 진한 carrot-700이다
+    const val BG_BRAND_SOLID_PRESSED: Long = 0xFFE14D00
+
+    // 칩·분할 버튼 바탕과 옅은 테두리. 규격의 #0000000C·#00000010은 RGBA 표기다
+    const val BG_NEUTRAL_WEAK_ALPHA: Long = 0x0C000000
+    const val BG_NEUTRAL_WEAK_ALPHA_PRESSED: Long = 0x10000000
+    const val STROKE_NEUTRAL_SUBTLE: Long = 0x0C000000
+
+    // 팔레트를 직접 쓰는 두 곳: 분할 버튼 선택 칸 눌림(gray-100), 스위치 꺼짐 트랙(gray-600)
+    const val PALETTE_GRAY_100: Long = 0xFFF7F8F9
+    const val PALETTE_GRAY_600: Long = 0xFFB0B3BA
+
     // 영양소 색(결정 4). 차트와 탄단지 막대만 팔레트를 직접 쓴다. 막대 바탕은 같은 계열 200. 값은 DESIGN.md
     const val NUTRIENT_CARB: Long = 0xFFFF9364
     const val NUTRIENT_PROTEIN: Long = 0xFF42C593

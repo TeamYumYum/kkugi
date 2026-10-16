@@ -10,7 +10,7 @@
 | `:app` | `com.nyamnyam` | 폰 진입점. `@HiltAndroidApp`(`NyamApplication`), `MainActivity`, 내비게이션 그래프(`NyamNavHost`). 화면 조립·내비게이션·DI 루트만 두고 테마는 `:designsystem`에서 가져와 적용한다 |
 | `:wear` | `com.nyamnyam.wear` | 워치 진입점(minSdk 30). `@HiltAndroidApp`(`NyamWearApplication`), Wear Compose `AppScaffold` + `SwipeDismissableNavHost`(`WearNavHost`). 서버·인증을 모른다(ADR-02) |
 | `:core` | `com.nyamnyam.core` | `model/`(순수 모델), `network/`(Retrofit 자리, ADR-09 생성 DTO 자리), `database/`(Room — Workout 세션만, ADR-03), `designsystem/`(디자인 토큰 값 `KkugiColorTokens`·`KkugiTypeTokens`·`KkugiSpacingTokens`·`KkugiRadiusTokens`·`KkugiMotionTokens`), `datalayer/`(폰↔워치 Data Layer 경로 상수), `di/`(Hilt 모듈) |
-| `:designsystem` | `com.nyamnyam.designsystem` | 폰 전용 공통 UI(ADR-0018). `theme/`(`KkugiTheme`과 `KkugiTheme.colors`·`typography`·`spacing`·`radius`·`motion`, Pretendard 글꼴). 공통 Composable과 미리보기를 이곳에 둔다. 워치는 쓰지 않는다 |
+| `:designsystem` | `com.nyamnyam.designsystem` | 폰 전용 공통 UI(ADR-0018). `theme/`(`KkugiTheme`과 `KkugiTheme.colors`·`typography`·`spacing`·`radius`·`motion`, Pretendard 글꼴), `icon/`(`KkugiIcons`, `KkugiIcon`), `component/`(공통 Composable), `catalog/`(부품 확인 화면). 워치는 쓰지 않는다 |
 | `:feature:{member,meal,workout,coaching,growth}` | `com.nyamnyam.feature.<이름>` | `ui/`(Screen·Route·ViewModel·UiState) + `data/`(Repository) + `di/`(`@Binds`). `:core`와 `:designsystem`만 의존한다 |
 | `:konsist-test` | `com.nyamnyam` | 아키텍처 테스트 전용 JVM 모듈. 테스트 파일은 ai-dev-harness가 관리한다(손으로 고치지 않는다) |
 

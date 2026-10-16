@@ -57,6 +57,24 @@ SEED는 원색 팔레트 위에 **용도 이름(semantic token)** 을 얹는다.
 | `stroke-neutral-weak` | 입력창·선택 카드 테두리 | `#DCDEE3` | `#393D46` | 8 |
 | `stroke-brand-solid` | 선택된 카드 테두리 | `#E14D00` | `#FF6600` | 2 |
 
+**상태 색.** 눌림·비활성·진한 면 색은 화면 설계가 쓰는 SEED 3.0.1 기본값이다. 컴포넌트 안에서만 쓰고 화면 코드에서는 직접 쓰지 않는다.
+
+| 토큰 | 용도 | 라이트 |
+| --- | --- | --- |
+| `bg-brand-solid` (버튼) 눌림 | 주 버튼 눌림. SEED에 없어 한 단계 진한 carrot-800으로 정함(2026-10-16) | `#B93901` |
+| `bg-brand-solid-pressed` | 체크·라디오 채움 눌림 | `#E14D00` |
+| `bg-neutral-solid` / 눌림 | 진한 버튼, 선택된 칩 | `#2A3038` / `#555D6D` |
+| `bg-neutral-weak-pressed` | 회색 버튼 눌림 | `#EEEFF1` |
+| `bg-critical-solid-pressed` | 위험 버튼 눌림 | `#CA1D13` |
+| `bg-transparent-pressed` | 테두리·투명 버튼, 칩, 선택 상자 눌림 | `#00000007` |
+| `bg-disabled` | 비활성 면 | `#F3F4F5` |
+| `bg-neutral-weak-alpha` / 눌림 | 분할 버튼 바탕, 칩 탭 | `#0000000C` / `#00000010` |
+| `stroke-neutral-subtle` | 옅은 구분선 | `#0000000C` |
+| `stroke-neutral-contrast` | 포커스·선택된 입력창과 선택 상자 테두리 | `#1A1C20` |
+| `stroke-focus-ring` | 키보드 포커스 표시 | `#5E98FE` |
+| `gray-100` | 분할 버튼 선택 칸 눌림 | `#F7F8F9` |
+| `gray-600` | 스위치 꺼짐 트랙 | `#B0B3BA` |
+
 **영양소 색(결정 4).** 차트와 탄단지 막대는 팔레트를 직접 쓴다. 탄수화물 `carrot-500`, 단백질 `green-500`, 지방 `blue-500`. 막대 바탕은 같은 계열 200.
 
 **브랜드 색(결정 1).** 포인트 색은 SEED 주황 `#FF6600`을 유지한다. 주 버튼 배경과 흰 배경 위 주황 글자만 한 단계 진한 `carrot-700` `#E14D00`을 쓴다. 당근과 살짝 달라지고 버튼 글자 대비가 3.99:1로 큰 글자·UI 요소 기준을 넘는다. 본문 기준 4.5:1까지 맞추려면 `#CC4400`이 필요하며, 사용자 테스트에서 문제가 나오면 그때 내린다.
@@ -77,9 +95,9 @@ SEED는 원색 팔레트 위에 **용도 이름(semantic token)** 을 얹는다.
 | `t1` | 11 | 15 | 하단 탭 이름 |
 | `t2` | 12 | 16 | 약관, 아주 작은 캡션 |
 | `t3` | 13 | 18 | 캡션, 보조 설명, 단위 |
-| `t4` | 14 | 19 | 라벨, 단계 표시, 칩 |
-| `t5` | 16 | 22 | 본문, 목록 제목, 버튼 |
-| `t6` | 18 | 24 | 카드 제목 |
+| `t4` | 14 | 19 | 라벨, 단계 표시, 칩, 중간·작은 버튼 |
+| `t5` | 16 | 22 | 본문, 목록 제목, 입력값 |
+| `t6` | 18 | 24 | 카드 제목, 큰 버튼 |
 | `t7` | 20 | 27 | 섹션 숫자 |
 | `t8` | 22 | 30 | 앱바 큰 제목 |
 | `t9` | 24 | 32 | 화면 제목(온보딩 질문, 홈 남은 칼로리) |
@@ -175,7 +193,7 @@ SEED는 원색 팔레트 위에 **용도 이름(semantic token)** 을 얹는다.
 | 컴포넌트 | 높이 | 쓰는 곳 |
 | --- | --- | --- |
 | 칩 (22) | small 32, medium 36, large 40 | 여러 개 고르기(알레르기, 장소), 필터 |
-| 분할 버튼 (8) | 칩과 같은 높이, `full` | 3~4개 중 하나(성별, 운동 횟수) |
+| 분할 버튼 (8) | 42(칸 34와 위아래 4), `full` | 2~4개 중 하나(성별, 운동 횟수) |
 | 선택 상자 (4) | 내용에 맞춤 | 설명이 붙은 하나 고르기(건강 목표) |
 | 라디오 (2) | | 목록 안 하나 고르기 |
 | 체크 (8) | | 목록 안 여러 개 고르기 |
@@ -222,6 +240,24 @@ SEED에 없는 요소다. 꾸기 팀이 직접 만든다.
 | 차트 | 선 차트(체중 추이 등) 4곳, 막대 차트(주간) 4곳 |
 | 꾸기 캐릭터 | 4.2절 |
 
+### 3.7 컴포넌트 세부 값
+
+화면 설계가 쓰는 SEED 3.0.1 값을 옮겼다. Android 구현(`KkugiButton` 등)이 이 값을 따른다. 화면 설계에서 쓰지 않은 크기와 변형은 만들지 않았다.
+
+| 컴포넌트 | 크기 | 글자 | 모양 | 상태 |
+| --- | --- | --- | --- | --- |
+| 버튼 | large 52 / medium 40 / small 36 / xsmall 32. 좌우 여백 20·16·14·14, 아이콘과 글자 사이 8·6·4·4, 아이콘 22·16·14·14 | large `t6`, medium·small `t4`, xsmall `t3`. 모두 Bold | `r3`·`r2`·`r2`·`full` | 눌림은 한 단계 진한 색(2.1 상태 색), 비활성 `bg-disabled`·`fg-disabled` |
+| 입력창 | large 52 / medium 40, 좌우 16·14, 값과 단위 사이 10·8 | 값 `t5`·`t4` Regular, 라벨 `t5`, 설명·오류 `t4` | `r3`·`r2`, 테두리 1 `stroke-neutral-weak` | 포커스 2 `stroke-neutral-contrast`, 오류 2 `fg-critical`, 비활성 `bg-disabled` |
+| 칩 | small 32 / medium 36, 좌우 12·14, 최소 너비 44·48 | `t4` Medium | `full`, 테두리 1 `stroke-neutral-muted` | 선택 `bg-neutral-solid`에 흰 글자, 비활성 투명도 0.5 |
+| 칩 탭 | 36, 좌우 14, 줄 좌우 16·간격 8 | `t4` Medium | `full`, 바탕 `bg-neutral-weak-alpha` | 선택 `bg-neutral-solid`에 흰 글자 |
+| 분할 버튼 | 42(칸 34), 바깥 여백 4 | `t5` Bold, 미선택 `fg-neutral-subtle` | `full`, 바탕 `bg-neutral-weak-alpha` | 선택 칸은 흰 표시기가 200ms로 이동 |
+| 선택 상자 | 여백 16, 간격 14, 아이콘 원 44 | 제목 `t5` Medium, 설명 `t3` `fg-neutral-muted` | `r3`, 테두리 1 `stroke-neutral-weak` | 선택 테두리 2 `stroke-neutral-contrast`, 아이콘 원 `bg-brand-weak` |
+| 선택 카드 | 위 16·아래 14·좌우 8, 아이콘 원 44 | `t4` Bold | `r3`, 테두리 1 `stroke-neutral-weak` | 선택 테두리 2 `stroke-brand-solid`, 오른쪽 위 체크 16 |
+| 체크 | 20, 체크 표시 12 | | `r1`, 테두리 1 `stroke-neutral-weak` | 체크 `bg-brand-solid` 채움 |
+| 라디오 | 24, 가운데 점 10 | | 원형, 테두리 1 `stroke-neutral-weak` | 선택 `bg-brand-solid` 채움 |
+| 스위치 | 트랙 38 × 24, 손잡이 20 | | 원형 | 켜짐 `bg-brand-solid`, 꺼짐 `gray-600`, 손잡이 150ms, 비활성 투명도 0.38 |
+| 수량 선택 | medium 40 / large 52, −·+ 버튼 정사각 | 값 `t5`·`t6` Medium, 고정폭 숫자 | `r2`·`r3`, 테두리 1 `stroke-neutral-weak` | 오류 테두리 2 `fg-critical` |
+
 ---
 
 ## 4. 상태 표현
@@ -249,8 +285,8 @@ SEED에 없는 요소다. 꾸기 팀이 직접 만든다.
 | --- | --- | --- |
 | `d1` | 50ms | |
 | `d2` | 100ms | |
-| `d3` | 150ms | 터치 눌림, 색 전환 |
-| `d4` | 200ms | 칩·스위치 상태 변경 |
+| `d3` | 150ms | 터치 눌림, 색 전환, 칩·스위치 상태 변경 |
+| `d4` | 200ms | 분할 버튼 표시기 이동 |
 | `d5` | 250ms | 바텀시트·대화상자 등장 |
 | `d6` | 300ms | 화면 전환 |
 
@@ -371,7 +407,7 @@ Android는 누를 수 있는 영역을 48dp 이상으로 권장한다.
 | 칩 small, 버튼 xsmall | 32 | 같음 |
 | 스위치 | 24 | 목록 줄 전체를 누르게 한다 |
 
-Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 준다. 웹은 패딩으로 직접 맞춘다. 보이는 크기는 표대로 두고 눌리는 영역만 넓힌다(결정 3).
+Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 준다. 꾸기 컴포넌트는 버튼과 칩의 레이아웃 크기를 규격대로 두고 이 확장에 맡긴다. 아이콘 버튼, 체크, 라디오, 스위치는 레이아웃 자리도 48dp로 잡는다. 웹은 패딩으로 직접 맞춘다. 보이는 크기는 표대로 두고 눌리는 영역만 넓힌다(결정 3).
 
 ### 7.3 글자 크기 확대
 
@@ -411,7 +447,9 @@ Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 �
 - 영양소 색(결정 4)은 `KkugiTheme.colors.nutrientCarb`·`nutrientProtein`·`nutrientFat`과 막대 바탕 `*Track`으로 쓴다. 오류 글자는 `fgCritical`이다.
 - 시스템 바(상태 표시줄, 내비게이션 막대) 여백은 앱 루트(`MainActivity`)가 한 번 처리한다. 화면 코드에서 다시 처리하지 않는다. 공통 앱바·하단 탭 바를 만들 때 이 위치를 다시 정한다.
 - 글꼴은 Pretendard v1.3.9 Regular·Medium·Bold를 `android/designsystem/src/main/res/font/`에 번들했다. 라이선스(SIL OFL 1.1)는 `android/designsystem/third_party/pretendard/LICENSE.txt`에 있다.
-- 공통 컴포넌트는 후속 작업에서 채운다.
+- 공통 컴포넌트는 `android/designsystem/src/main/java/com/nyamnyam/designsystem/component/`에 있다. 지금 있는 것은 `KkugiButton`·`KkugiIconButton`(3.1), `KkugiTextField`(3.2), `KkugiChip`·`KkugiChipTabs`·`KkugiSegmentedButton`·`KkugiSelectBox`·`KkugiSelectCard`·`KkugiCheckbox`·`KkugiCheckboxMark`·`KkugiRadio`·`KkugiRadioMark`·`KkugiSwitch`·`KkugiQuantityPicker`(3.3)다. 카드·안내·화면 틀은 후속 작업에서 채운다.
+- 아이콘은 `KkugiIcons.chevronLeft`처럼 이름으로 고르고 `KkugiIcon`으로 그린다. 화면 설계에서 쓴 SEED 아이콘 67개가 들어 있다(결정 9). 라이선스는 `android/designsystem/third_party/seed-icon/`에 있다.
+- 부품 모양은 앱의 임시 홈에서 `design-catalog`를 눌러 한 화면에서 확인한다(`KkugiCatalog`).
 
 ---
 

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon ExclamationmarkCircle. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12 15.0576C12.756 15.0576 13.375 15.67 13.375 16.4326C13.3747 17.195 12.7559 17.8076 12 17.8076C11.2441 17.8076 10.6253 17.195 10.625 16.4326C10.625 15.67 11.244 15.0576 12 15.0576Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12 5.92969C12.5523 5.92969 13 6.3774 13 6.92969V12.4297C13 12.982 12.5523 13.4297 12 13.4297C11.4477 13.4297 11 12.982 11 12.4297V6.92969C11 6.3774 11.4477 5.92969 12 5.92969Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M12 1C18.0745 1 23 5.92549 23 12C22.9997 18.0743 18.0743 23 12 23C5.92566 23 1.00026 18.0743 1 12C1 5.92549 5.92549 1 12 1ZM12 3C7.03006 3 3 7.03006 3 12C3.00026 16.9697 7.03023 21 12 21C16.9698 21 20.9997 16.9697 21 12C21 7.03006 16.9699 3 12 3Z" />
+</vector>

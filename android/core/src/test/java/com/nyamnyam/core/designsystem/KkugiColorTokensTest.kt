@@ -90,6 +90,47 @@ class KkugiColorTokensTest {
     }
 
     @Test
+    fun stateColorsMatchSpecTable() {
+        // 규격 2.1 "상태 색" 표. 화면 설계가 쓰는 SEED 3.0.1 라이트 값과 결정 1의 주 버튼 눌림 색
+        assertEquals(
+            listOf(
+                0xFFB93901,
+                0xFFE14D00,
+                0xFF2A3038,
+                0xFF555D6D,
+                0xFFEEEFF1,
+                0xFFCA1D13,
+                0x07000000,
+                0xFFF3F4F5,
+                0x0C000000,
+                0x10000000,
+                0x0C000000,
+                0xFF1A1C20,
+                0xFF5E98FE,
+                0xFFF7F8F9,
+                0xFFB0B3BA,
+            ),
+            listOf(
+                KkugiColorTokens.BG_BRAND_SOLID_BUTTON_PRESSED,
+                KkugiColorTokens.BG_BRAND_SOLID_PRESSED,
+                KkugiColorTokens.BG_NEUTRAL_SOLID,
+                KkugiColorTokens.BG_NEUTRAL_SOLID_PRESSED,
+                KkugiColorTokens.BG_NEUTRAL_WEAK_PRESSED,
+                KkugiColorTokens.BG_CRITICAL_SOLID_PRESSED,
+                KkugiColorTokens.BG_TRANSPARENT_PRESSED,
+                KkugiColorTokens.BG_DISABLED,
+                KkugiColorTokens.BG_NEUTRAL_WEAK_ALPHA,
+                KkugiColorTokens.BG_NEUTRAL_WEAK_ALPHA_PRESSED,
+                KkugiColorTokens.STROKE_NEUTRAL_SUBTLE,
+                KkugiColorTokens.STROKE_NEUTRAL_CONTRAST,
+                KkugiColorTokens.STROKE_FOCUS_RING,
+                KkugiColorTokens.PALETTE_GRAY_100,
+                KkugiColorTokens.PALETTE_GRAY_600,
+            ),
+        )
+    }
+
+    @Test
     fun primaryButtonUsesCarrot700AndProgressUsesSeedOrange() {
         // 결정 1: 버튼 글자 대비를 위해 주 버튼만 한 단계 진하게 쓴다
         assertEquals(0xFFE14D00, KkugiColorTokens.BG_BRAND_SOLID_BUTTON)

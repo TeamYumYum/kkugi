@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon PersonFill. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M6.84766 6.49984C6.84766 3.6601 9.15718 1.35059 11.9969 1.35059C14.8367 1.35059 17.1462 3.6601 17.1462 6.49984C17.1462 9.33958 14.8367 11.6491 11.9969 11.6491C9.15717 11.6491 6.84766 9.33958 6.84766 6.49984Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12.0008 14.25C7.61308 14.25 3.81663 16.8118 2.62962 19.9774C2.34819 20.7279 2.54895 21.4562 3.00137 21.9668C3.43886 22.4605 4.10239 22.75 4.80091 22.75H19.2008C19.8993 22.75 20.5628 22.4605 21.0003 21.9668C21.4527 21.4562 21.6535 20.7279 21.3721 19.9774C20.1851 16.8118 16.3886 14.25 12.0008 14.25Z" />
+</vector>

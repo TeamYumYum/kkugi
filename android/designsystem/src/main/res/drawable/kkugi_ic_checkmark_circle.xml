@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon CheckmarkCircle. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M1 12C1 5.92549 5.92549 1 12 1C18.0745 1 23 5.92549 23 12C23 18.0745 18.0745 23 12 23C5.92549 23 1 18.0745 1 12ZM12 3C7.03006 3 3 7.03006 3 12C3 16.9699 7.03006 21 12 21C16.9699 21 21 16.9699 21 12C21 7.03006 16.9699 3 12 3Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M16.6186 8.21432C17.0526 8.55598 17.1273 9.18472 16.7857 9.61863L11.8127 15.9344C11.6336 16.1619 11.3648 16.3005 11.0756 16.3146C10.7865 16.3287 10.5054 16.2168 10.3051 16.0078L7.27809 12.8499C6.89592 12.4512 6.90931 11.8182 7.30801 11.436C7.70671 11.0538 8.33973 11.0672 8.72191 11.4659L10.953 13.7934L15.2143 8.38137C15.556 7.94745 16.1847 7.87266 16.6186 8.21432Z" />
+</vector>
