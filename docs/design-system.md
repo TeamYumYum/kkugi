@@ -396,7 +396,7 @@ Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 �
 | 항목 | 웹(React) | Android(Compose) |
 | --- | --- | --- |
 | 토큰 | SEED CSS 변수를 그대로 쓴다 | 같은 값을 Kotlin으로 옮긴다 |
-| 색 | `var(--seed-color-…)` | 색 값은 `:core`의 디자인 토큰 객체에, 테마 연결은 `:app` |
+| 색 | `var(--seed-color-…)` | 색 값은 `:core`의 디자인 토큰 객체에, 테마 연결은 `:designsystem` |
 | 글자 | `--seed-font-size-t5` | `16.sp`, 줄 높이 `22.sp` |
 | 간격 | `--seed-dimension-x4` | `16.dp` |
 | 컴포넌트 | SEED React 컴포넌트를 쓸 수 있다 | 직접 만든다. 위 규격을 따른다 |
@@ -404,7 +404,7 @@ Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 �
 | 아이콘 | SEED 아이콘 패키지 | 화면 설계에 쓴 약 60개만 SVG로 뽑아 벡터 드로어블로 변환(결정 9) |
 
 레포 결정상 `:core`는 Compose에 의존하지 않고 값만 둔다. 워치 앱에 폰 UI 라이브러리가 들어가지 않게 하기 위해서다.
-공통 Compose 컴포넌트는 폰 전용 `:designsystem` 모듈에 두고 기능 모듈이 `:core`와 함께 의존한다([ADR-0018](./adr/0018-phone-designsystem-module.md), 결정 11). 모듈 생성은 별도 작업이다.
+공통 Compose 컴포넌트는 폰 전용 `:designsystem` 모듈에 두고 기능 모듈이 `:core`와 함께 의존한다([ADR-0018](./adr/0018-phone-designsystem-module.md), 결정 11). 모듈은 `android/designsystem`에 있고, 지금은 테마(`NyamTheme`)만 들어 있다. 토큰 값과 공통 컴포넌트는 후속 작업에서 채운다.
 
 ---
 

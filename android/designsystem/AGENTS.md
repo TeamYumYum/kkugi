@@ -1,0 +1,30 @@
+# android/designsystem AGENTS.md
+
+이 문서는 `android/designsystem/`(폰 전용 공통 UI 모듈)에만 해당하는 내용을 정한다. android 공통 규칙은
+[android/AGENTS.md](../AGENTS.md)에 있으며, 이 문서보다 먼저 읽는다.
+
+## 1. 기준 문서
+
+- [ADR-0018](../../docs/adr/0018-phone-designsystem-module.md): 이 모듈에 무엇을 두고 누가 의존하는지 확인할 때 읽는다.
+- [디자인 규격](../../docs/design-system.md)과 루트 [DESIGN.md](../../DESIGN.md): 테마 값이나 공통 컴포넌트를 만들거나 바꿀 때 읽는다.
+
+## 2. 검증
+
+- 작업 중 빠른 확인과 작업 완료 전 필수(`harness.json`의 `verify`): `android/gradlew -p android :designsystem:check`를 실행한다.
+  이 모듈은 `:app`과 feature가 함께 쓰므로 `:app`과 feature의 검증도 함께 실행한다.
+
+## 3. 엄격 트리거
+
+android 공통 트리거 외에 추가 트리거는 없다.
+
+## 4. 이 영역에서 특히 볼 관점
+
+android 공통 관점에 더하여, 공통 컴포넌트가 디자인 규격의 값(색, 글자, 간격, 터치 영역 48dp)을 그대로 쓰는지 확인한다. [사람]
+
+## 5. 영역 규칙
+
+- 폰 전용 모듈이다. `:wear`는 이 모듈을 의존하지 않는다(ADR-0018). `:wear/build.gradle.kts`에 의존을 선언하지 않는 것으로 막는다.
+- 색, 글자, 간격 값의 원본은 `:core`의 토큰 객체다. 이 모듈은 그 값을 Material 3 테마로 연결한다.
+- 테마와 공통 컴포넌트를 바꾼 MR은 폰 홈 담당 A를 리뷰어로 넣는다(Git 컨벤션 4장). `:core`와 달리 A의 Approve가 병합 조건은 아니다.
+- Konsist 고정 규칙(`GlobalScope` 금지, Screen이 ViewModel을 받지 않기 등)의 검사 범위는 아직 app·core·feature·wear뿐이라
+  이 모듈은 검사받지 않는다. 규칙 파일은 키트가 관리하므로 키트로 범위를 넓힐 때까지 리뷰에서 사람이 확인한다.

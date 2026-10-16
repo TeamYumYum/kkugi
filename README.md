@@ -14,7 +14,7 @@
 
 | 디렉터리 | 표면 | 내용 | 안내 |
 |---|---|---|---|
-| `android/` | Android 폰 + Wear OS | `:app` `:wear` `:core` `:feature:{member,meal,workout,coaching,growth}` (ADR-01·05) | [android/README.md](android/README.md) |
+| `android/` | Android 폰 + Wear OS | `:app` `:wear` `:core` `:designsystem` `:feature:{member,meal,workout,coaching,growth}` (ADR-01·05·18) | [android/README.md](android/README.md) |
 | `backend/` | Spring Boot | `domain/{…}/{presentation,application,model,infrastructure}` · `global/` · 공통 `infrastructure/` (ADR-0021·0008) | [backend/README.md](backend/README.md) |
 | `web/` | React + Vite | 대시보드·관리자, `generated/` API 타입 (ADR-10) | [web/README.md](web/README.md) |
 | `ai/` | FastAPI | 추론 전용 — Vision · Claude 코칭, Spring만 호출 (ADR-11) | [ai/README.md](ai/README.md) |
@@ -33,7 +33,7 @@
 |---|---|
 | backend | `cd backend && ./gradlew build` |
 | web | `npm --prefix web run lint` · `npm --prefix web run format:check` · `npm --prefix web run test:run` · `npm --prefix web run build` |
-| android | `android/gradlew -p android :app:check :core:check :wear:check` |
+| android | `android/gradlew -p android :app:check :core:check :designsystem:check :wear:check` |
 | android feature | `android/gradlew -p android :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check` |
 | android 컨벤션 | `android/gradlew -p android :konsist-test:test` |
 | ai | `python -m pytest ai/tests -q` (harness.json 영역 아님, [ai/README.md](ai/README.md)) |

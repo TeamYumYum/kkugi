@@ -13,7 +13,7 @@
 
 - 작업 중 빠른 확인: `android/gradlew -p android :core:check`를 실행한다.
 - 작업 완료 전 필수(`harness.json`의 `verify`): `android/gradlew -p android :core:check`를 실행한다. `:core`는 모든 모듈이
-  쓰므로 `:app`, `:wear`, feature의 검증도 함께 실행한다.
+  쓰므로 `:app`, `:designsystem`, `:wear`, feature의 검증도 함께 실행한다.
 
 ## 3. 엄격 트리거
 
