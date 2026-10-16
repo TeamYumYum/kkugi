@@ -40,7 +40,7 @@
 | [ADR-0004](0004-android-two-layers.md) | Android 계층은 ui · data 2계층 + 조건부 UseCase | 채택 |
 | [ADR-0005](0005-android-feature-modules.md) | Android 모듈은 :app · :wear · :core · :feature:{도메인}×5 | 채택 |
 | [ADR-0006](0006-di-hilt.md) | DI는 Hilt | 채택 |
-| [ADR-0007](0007-backend-feature-package.md) | 백엔드 패키지는 feelm식 기능 우선 + ArchUnit 규칙 3개 | 채택 |
+| [ADR-0007](0007-backend-feature-package.md) | 백엔드 패키지는 feelm식 기능 우선 + ArchUnit 규칙 3개 | ADR-0021으로 대체 |
 | [ADR-0008](0008-domain-events.md) | 도메인 간 통신은 도메인 이벤트 — 조회만 공개 서비스 호출 | 채택 |
 | [ADR-0009](0009-openapi-contract-generation.md) | API 계약은 OpenAPI 한 벌에서 웹·Android 클라이언트 타입을 생성한다 | 채택 |
 | [ADR-0010](0010-web-react-vite.md) | 웹은 React + Vite, feelm 폴더 구조 그대로 — Next.js·Vue 아님 | 채택 |
@@ -54,10 +54,11 @@
 | [ADR-0018](0018-phone-designsystem-module.md) | 폰 공통 UI는 :designsystem 모듈에 두고 기능 모듈이 의존한다 | 채택 |
 | [ADR-0019](0019-jwt-resource-server-auth.md) | 인증은 Spring 리소스 서버 + 자체 발급 JWT, Bearer 헤더 전달, 리프레시 토큰은 Redis 화이트리스트 | 제안 |
 | [ADR-0020](0020-observability-and-traffic-server.md) | 관측 저장소와 인공 트래픽 발생기는 백엔드와 다른 서버에 둔다 | 제안 |
+| [ADR-0021](0021-spring-domain-model-packages.md) | Spring 컨텍스트별 영역 구조와 ArchUnit 검사 범위 | 채택 |
 
 ADR-0002의 루틴 전달·Tile 범위와 ADR-0005·0008의 과거 기능 예시는 ADR-0014를 따른다. Companion, 모듈 의존, 도메인 통신 규칙은 유지한다.
 
-ADR-0004·0007의 비즈니스 규칙 위치는 ADR-0016이 부분 대체한다. 패키지·모듈 구조 전체를 대체한 것은 아니므로 두 ADR의 상태는 유지한다.
+ADR-0004의 비즈니스 규칙 위치는 ADR-0016이 부분 대체하지만 Android 모듈 구조는 유지한다. ADR-0007의 Spring 패키지 구조와 규칙 위치는 ADR-0021이 대체한다.
 
 ADR-0005의 모듈 의존 규칙 가운데 기능 모듈의 허용 의존은 ADR-0018이 부분 대체한다. 워치 의존 규칙과 나머지 모듈 구조는 그대로이므로 ADR-0005의 상태는 유지한다. `:designsystem` 모듈을 만드는 MR이 병합되기 전까지 실제 의존 검사는 ADR-0005 기준이다.
 
@@ -71,9 +72,9 @@ ADR에서 기계적으로 검사할 수 있게 뽑은 문장. 괄호는 출처 A
 - feature는 Room에 직접 접근하지 않는다. Workout의 기존 Room 구조는 유지하며, 오프라인 식단 사진의 저장 기술은 구현 플랜에서 정한다. (0014, 0004·0005) → Konsist `feature-no-room`
 - 워치는 서버·인증을 모른다. (0002) → Konsist `wear-no-network`
 - `:app`은 네비게이션·DI 루트·조립만 한다. (0005) → Konsist `app-no-data-layer`
-- `..service..`는 `..dto.response..`를 import하지 않는다. (0007) → ArchUnit 계층 규칙
-- 타 도메인 `..repository..`·`..entity..`에 의존하지 않는다. (0007, 0008) → ArchUnit `no-cross-domain-persistence`
-- `ApplicationEventPublisher`는 `..service..`에서만 사용한다. (0007, 0008) → ArchUnit `event-publisher-in-service-only`
+- `application/`은 `presentation/`·HTTP 타입·공통 인프라 구현에 의존하지 않는다. `model/`은 바깥 영역과 HTTP 타입에 의존하지 않는다. (0021) → ArchUnit 계층 규칙·`CleanArchitectureRulesTest`
+- 타 도메인 `model/`·`infrastructure/`·옛 `entity/`·`repository/`에 의존하지 않는다. (0021, 0008) → ArchUnit `ContextDependencyTest`
+- `ApplicationEventPublisher`와 `@Transactional`은 컨텍스트의 `application/`에서만 사용한다. (0021, 0008) → ArchUnit `CleanArchitectureRulesTest`
 - 이벤트 핸들러는 멱등하며 `@TransactionalEventListener(AFTER_COMMIT)`를 쓴다. (0008) → backend 트리거 6 (사람)
 - 웹·Android는 `generated/` 타입만 쓴다. 수동 DTO 금지. 생성 파일은 PR 마지막 커밋에서 재생성. (0009) → web·core 트리거 (사람)
 - 모든 Claude 호출은 `claude_service.py` 경유. (0011, v1 계승) → ai/README (사람)

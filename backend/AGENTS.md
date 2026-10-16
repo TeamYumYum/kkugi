@@ -32,19 +32,19 @@ diff나 플랜에 다음 중 하나라도 있으면 엄격 판정이다. 테스�
 3. `@Transactional` 경계를 신설하거나 변경하는 경우, 또는 한 유스케이스에서 둘 이상의 Repository에 쓰는 경우다.
 4. 인증과 인가 코드, 토큰과 쿠키 처리를 변경하는 경우다.
 5. 메시지(Kafka 등)를 발행하거나 소비하는 경우, 캐시(Redis 등)의 키나 TTL을 변경하는 경우다.
-6. 도메인 이벤트를 추가하거나 변경하는 경우다(ADR-0008). 발행은 service에서만 하고, 핸들러는 멱등해야 하며 `@TransactionalEventListener(AFTER_COMMIT)`을 사용한다.
-7. 다른 도메인의 repository나 entity를 직접 쓰는 경우다(ADR-0008). 조회는 그 도메인의 public service가 돌려주는 읽기 전용 DTO로 한다.
+6. 도메인 이벤트를 추가하거나 변경하는 경우다(ADR-0008). 발행은 application에서만 하고, 핸들러는 멱등해야 하며 `@TransactionalEventListener(AFTER_COMMIT)`을 사용한다.
+7. 다른 도메인의 model·infrastructure·옛 entity·repository를 직접 쓰는 경우다(ADR-0021). 조회는 그 도메인의 public application service가 돌려주는 읽기 전용 DTO로 한다.
 8. `contracts/openapi.json`에 반영되는 API 계약을 변경하는 경우다(ADR-0009). 웹 F와 폰 A가 리뷰한다.
 9. `harness.json`에서 이 영역의 layers, allow, disabled_rules를 변경하는 경우다. 컨벤션 규칙을 바꾸거나 끄는 변경이기 때문이다.
 
 ## 4. 이 영역에서 특히 볼 관점
 
-[리뷰 템플릿](../docs/templates/review.md) 3장의 공통 관점에 다음을 덧붙인다. 트랜잭션 경계가 Service 메서드 단위인지, 쓰기 메서드에 `@Transactional`이 있는지
+[리뷰 템플릿](../docs/templates/review.md) 3장의 공통 관점에 다음을 덧붙인다. 트랜잭션 경계가 application 유스케이스 메서드 단위인지, 쓰기 메서드에 `@Transactional`이 있는지
 확인한다. [사람]
 
 ## 5. 영역 규칙
 
-- 레이어와 도메인 사이의 의존 규칙은 ArchUnit 테스트가 검사한다. 규칙 목록과 출처 ADR은 [ADR README의 가드레일 표](../docs/adr/README.md)에 있다.
+- 계층과 도메인 사이의 의존 규칙은 ArchUnit이 검사한다. `model/`이 비즈니스 규칙을 지키고 `application/`은 유스케이스를 조율한다(ADR-0021). 규칙 목록과 출처 ADR은 [ADR README의 가드레일 표](../docs/adr/README.md)에 있다.
 - 스키마는 Flyway 마이그레이션(`src/main/resources/db/migration/`)으로만 바꾼다([ADR-0017](../docs/adr/0017-flyway-schema-migration.md)). 파일 규칙과 하위 호환 순서는 [스키마 규칙 7장](../docs/design/schema-rules.md)을 따른다. 테스트(H2)에서는 Flyway가 꺼져 있으므로 마이그레이션은 compose MySQL에서 확인한다.
 - N+1 방지 기준(fetch join, 배치 크기 등)은 `TODO(확인 필요: Spring 홈 담당 D가 정한다)`이다.
 - 로깅과 관측 기준(요청 로그 형식, 민감정보 마스킹, actuator 노출 범위)은 `TODO(확인 필요: 현재는 actuator health만 노출한다. D와 C가 정한다)`이다.

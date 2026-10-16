@@ -42,12 +42,8 @@ class FixedRulesArchitectureTest {
             "org.springframework.context.ApplicationEventPublisher";
     // harness:rule transactional-in-service-only
 
-    @ArchTest static final ArchRule TRANSACTIONAL_IN_SERVICE_ONLY = transactionalInServiceOnly();
-
     // harness:end
     // harness:rule controller-no-entity-return
-
-    @ArchTest static final ArchRule CONTROLLER_NO_ENTITY_RETURN = controllerNoEntityReturn();
 
     // harness:end
     // harness:rule no-field-injection
@@ -57,22 +53,14 @@ class FixedRulesArchitectureTest {
     // harness:end
     // harness:rule service-no-web-types
 
-    @ArchTest static final ArchRule SERVICE_NO_WEB_TYPES = serviceNoWebTypes();
-
     // harness:end
     // harness:rule no-service-cycle-between-domains
-
-    @ArchTest static final ArchRule NO_DOMAIN_SERVICE_CYCLE = noDomainServiceCycle();
 
     // harness:end
     // harness:rule no-cross-domain-persistence
 
-    @ArchTest static final ArchRule NO_CROSS_DOMAIN_PERSISTENCE = noCrossDomainPersistence();
-
     // harness:end
     // harness:rule event-publisher-in-service-only
-
-    @ArchTest static final ArchRule EVENT_PUBLISHER_IN_SERVICE_ONLY = eventPublisherInServiceOnly();
 
     // harness:end
 

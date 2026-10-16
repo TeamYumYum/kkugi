@@ -12,7 +12,7 @@
 
 ## 1. 도메인 간 참조 규칙
 
-- 테이블은 소유 도메인의 패키지 `domain/{x}/entity/`에만 매핑한다. 다른 도메인의 entity·repository를 쓰지 않는다(ADR-0007·0008).
+- 테이블은 소유 도메인의 `domain/{x}/model/` 객체에 매핑한다. 다른 도메인의 model·infrastructure·옛 entity·repository를 쓰지 않는다(ADR-0021·0008).
 - 도메인 경계를 넘는 참조는 **ID 값만** 둔다(`member_id`처럼). JPA 연관관계를 걸지 않고, DB 외래 키도 선언하지 않는다 (가정, 스키마 규칙 5장).
 - 다른 도메인의 상세가 필요하면 그 도메인의 공개 조회 서비스를 부른다. 조인하지 않는다.
 - 이벤트로 넘어온 ID(`mealId`, `sessionId`)는 멱등 키로 저장한다(`xp_log.source_id` 등).
