@@ -70,6 +70,8 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
 
 - backend가 FastAPI 주소를 읽을 변수 이름 — compose는 임시로 `AI_BASE_URL=http://ai:8000`을 넘긴다(결정 필요).
 - 배포 환경(서버·도메인·TLS)과 운영 Secret 저장소 — 배포 방식이 정해지면 합의한다.
+- 관측 서버와 인공 트래픽 발생기 — 관측 저장소와 발생기를 backend와 다른 서버에 두는 안이 [ADR-0020](../docs/adr/0020-observability-and-traffic-server.md)에 제안되어 있다.
+  트래픽의 목적과 조건은 [인공 트래픽 운영 기준](../docs/operations/synthetic-traffic.md)를 따른다.
 
 ## CI(결정 필요)
 
