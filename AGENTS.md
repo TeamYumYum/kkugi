@@ -10,8 +10,8 @@
 [wear](android/wear/AGENTS.md), [feature](android/feature/AGENTS.md), [konsist-test](android/konsist-test/AGENTS.md))에 있다. 각 영역의 `CLAUDE.md`가
 같은 디렉터리의 `AGENTS.md`를 가져오므로, Claude Code는 그 영역의 파일을 읽을 때 영역 규칙을 함께 불러온다.
 `infra/`, `contracts/`, `ml/`, `docs/`에는 영역 파일이 없으므로 5장의 "영역 밖 변경" 규칙을 따른다.
-규칙 문서에 나오는 A~F는 표면별 홈 담당(그 표면의 MR을 리뷰하는 사람)을 가리키며, 누가 어느 표면을 맡는지는
-[ADR-0012 결정 표](docs/adr/0012-vertical-ownership.md)에 있다.
+규칙 문서에 나오는 "Meal 관리자", "백엔드 공통 담당" 같은 역할 이름과 그 역할을 맡은 사람은
+[역할 분배](docs/roles.md)에 있다. ADR 0001~0019 본문의 A~F는 대체된 ADR-0012의 표기다.
 
 아래 문서는 필요한 시점에 읽는다.
 
@@ -113,7 +113,7 @@ AI가 손으로 고치지 않는 파일은 다음과 같다. 변경이 필요하
 영역별 트리거는 영역 `AGENTS.md` 3장에 있고, 영역 밖 변경(`harness.json`의 `judge`)은 다음 경우에 엄격이다.
 
 1. `harness.json`의 프로필 영역 설정(layers, allow, disabled_rules)을 변경하는 경우다. 컨벤션 규칙을 바꾸거나 끄는 변경이기 때문이다.
-2. `infra/`(docker compose, nginx, CI)를 변경하거나, `ai/`와 `ml/`의 계약인 `ai/app/schemas/`를 변경하는 경우다(ADR-0009·0011에 따라 E가 리뷰한다).
+2. `infra/`(docker compose, nginx, CI)를 변경하거나, `ai/`와 `ml/`의 계약인 `ai/app/schemas/`를 변경하는 경우다(ADR-0009·0011).
 3. lock 파일, CI 정의, DB 마이그레이션, `contracts/`, `android/gradle/libs.versions.toml`, `settings.gradle.kts`, `build.gradle.kts`, Gradle wrapper를 변경하는 경우다.
 
 트리거를 바꾸면 `harness.json`의 해당 영역 `triggers`(영역 밖 변경은 `judge.triggers`)와 영역 `AGENTS.md` 3장(영역 밖 변경은
@@ -135,14 +135,14 @@ android 공통 트리거는 `android/AGENTS.md`에 한 번 적혀 있지만 `har
 - **리뷰**는 `plans/<Jira Issue Key>-review.md`에 작성한다. 리뷰를 시작하기 전에 [리뷰 템플릿](docs/templates/review.md)을
   읽고, 그 3장의 관점과 발견 사항 기준, 6장의 측정 칸을 따른다. 영역별 관점은 영역 `AGENTS.md` 4장을 덧붙인다. [사람]
 - 표준 단계에서는 리뷰어 한 명이 한 세션에서 리뷰한다(W1). 엄격 단계에서는 구현과 다른 두 세션이 플랜, diff,
-  기준 문서만 보고 독립적으로 리뷰한다(W2). A와 B는 `-review-A.md`와 `-review-B.md`에 따로 쓰고 서로의 파일을
+  기준 문서만 보고 독립적으로 리뷰한다(W2). 두 세션 R1과 R2는 `-review-R1.md`와 `-review-R2.md`에 따로 쓰고 서로의 파일을
   읽지 않으며, 반영하기 전에 AI가 합집합 대조표를 `-review.md`에 만들어 채택, 기각, 후속을 표시한다. 사람은
   의견이 갈리는 항목만 판단한다. [사람]
 
 ### 기록
 
 - 플랜과 리뷰 파일은 저장소 루트의 `plans/`에 두고 커밋하지 않는다. worktree에서 만든 파일은 worktree를 정리하기 전에 기본 체크아웃의 `plans/`로 옮긴다. [사람]
-- MR 본문에 판정, 플랜 요약, 플랜 대비 변경점, 리뷰 결과, 인수 테스트 목록과 측정 칸을 옮겨 적는다. [ci]
+- MR 본문에 판정을 적는다. 엄격 판정이면 플랜 요약, 플랜 대비 변경점, 리뷰 결과, 인수 테스트 목록과 측정 칸도 옮겨 적는다. 절의 양식은 [MR 템플릿](.gitlab/merge_request_templates/Default.md)을 따른다. [ci]
 - 계약, 스키마, 규칙의 변경은 플랜이나 MR에만 두지 않고 기준 문서에 반영한다. 프로젝트 수준의 결정은 `docs/adr/`에 올린다. [사람]
 - 검토 후보: 엄격 MR 5건이 연속으로 사후 누락 0건이면 분리 리뷰의 완화를 검토하고, 표준 MR에서 사후 누락이 나오면 트리거 확대를 검토한다. 사후 누락은 병합 후 리뷰 측정 칸에 기입한다. [사람]
 

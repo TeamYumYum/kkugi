@@ -1,6 +1,6 @@
 # infra — 로컬 통합 실행(docker compose · nginx)
 
-홈 담당은 C. `infra/` 변경은 엄격 검토 대상이다(harness.json judge 트리거).
+인프라 담당이 맡는다([역할 분배](../docs/roles.md)). `infra/` 변경은 엄격 검토 대상이다(harness.json judge 트리거).
 
 ## 구성
 
@@ -75,6 +75,6 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
 
 ## CI(결정 필요)
 
-`.gitlab-ci.yml`은 아직 만들지 않았다. SSAFY GitLab 저장소가 생기면 C가 ai-dev-harness CI 템플릿 include와
+`.gitlab-ci.yml`은 아직 만들지 않았다. SSAFY GitLab 저장소가 생기면 인프라 담당이 ai-dev-harness CI 템플릿 include와
 영역별 검증(harness.json의 `verify` 명령), `ai/` pytest, `contracts/*.json` 생성 단계(ADR-09)를 함께 정한다.
 CI 정의는 엄격 트리거이고 GitLab 주소에 의존하므로 별도 이슈로 진행한다.

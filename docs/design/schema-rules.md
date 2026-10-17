@@ -2,12 +2,12 @@
 
 | 항목 | 값 |
 |---|---|
-| 상태 | 초안 (제안). D(Spring 홈) 확정 전 |
-| 소유 | D |
-| 범위 | MySQL 8.4 업무 DB. 쓰기는 Spring만(ADR-0011). 폰·워치 Room은 B가 별도로 정한다 |
-| 관련 | [논리 ERD](./erd.md), [기획서 9장](../renewal/plan.md), [ADR-0007](../adr/0007-backend-feature-package.md), [ADR-0012](../adr/0012-vertical-ownership.md), [Git 컨벤션](../../convention/git-convention.md), `backend/src/main/resources/application.yml` |
+| 상태 | 초안 (제안). 백엔드 공통 담당 확정 전 |
+| 소유 | 백엔드 공통 담당 |
+| 범위 | MySQL 8.4 업무 DB. 쓰기는 Spring만(ADR-0011). 폰·워치 Room은 Android 공통 담당이 별도로 정한다 |
+| 관련 | [논리 ERD](./erd.md), [기획서 9장](../renewal/plan.md), [ADR-0007](../adr/0007-backend-feature-package.md), [역할 분배](../roles.md), [Git 컨벤션](../../convention/git-convention.md), `backend/src/main/resources/application.yml` |
 
-`(가정)`은 D가 확정하기 전의 초안값이다. 식별자 타입처럼 전 테이블에 걸치는 규약은 ADR로도 남긴다(ADR README "무엇을 ADR로 남기나").
+`(가정)`은 백엔드 공통 담당이 확정하기 전의 초안값이다. 식별자 타입처럼 전 테이블에 걸치는 규약은 ADR로도 남긴다(ADR README "무엇을 ADR로 남기나").
 
 ## 1. 명명
 
@@ -30,7 +30,7 @@
 
 | 뜻 | 물리 타입 (가정) | 비고 |
 |---|---|---|
-| 식별자 | `BIGINT UNSIGNED AUTO_INCREMENT` | 미결. UUID와 비교해 D가 1주차에 정하고 ADR로 남긴다 |
+| 식별자 | `BIGINT UNSIGNED AUTO_INCREMENT` | 미결. UUID와 비교해 백엔드 공통 담당이 1주차에 정하고 ADR로 남긴다 |
 | 클라이언트 생성 키 | `CHAR(36)` | `workout_session.client_uuid`만. 서버 PK와 별도 |
 | 시각 | `DATETIME(6)` | JVM·MySQL 세션·`serverTimezone` 모두 Asia/Seoul(`application.yml`). UTC 저장으로 바꿀지 미결 |
 | 날짜 | `DATE` | Asia/Seoul 기준 날짜 |
@@ -74,7 +74,7 @@
 ## 6. JPA
 
 - `spring.jpa.hibernate.ddl-auto=none`(`application.yml`). Hibernate가 스키마를 만들거나 고치지 않는다.
-- CI에 `validate` 단계를 둬 entity와 마이그레이션 결과가 어긋나면 빌드가 실패하게 한다 (가정, C·D).
+- CI에 `validate` 단계를 둬 entity와 마이그레이션 결과가 어긋나면 빌드가 실패하게 한다 (가정, 인프라 담당·백엔드 공통 담당).
 - entity는 테이블 하나에 하나. 도메인 밖 ID는 `Long memberId`처럼 값으로만 둔다(ERD 1장).
 - `@Enumerated(EnumType.STRING)`만 쓴다. ORDINAL 금지.
 - 테스트는 H2 MySQL 호환 모드(`src/test/resources/application.yml`)에서 돈다. MySQL 전용 문법(`JSON` 함수 등)은 쿼리에 쓰지 않거나 테스트에서 분리한다.
@@ -94,23 +94,23 @@
 | 롤백 | Undo 마이그레이션을 쓰지 않는다. 앞으로 고치는 마이그레이션(forward fix)이 원칙이고, DB 백업 복원은 마지막 수단이다([롤백 Runbook](../operations/runbooks/rollback.md)) |
 | 데이터 이관 | 스키마 변경과 데이터 변경(UPDATE)을 같은 파일에 섞지 않는다. 데이터 변경은 `R__` 또는 별도 `V` 파일로 두고 멱등하게 쓴다 |
 | 초기 데이터 | `exercise`, `food`, `badge` 같은 기준 데이터는 마이그레이션이 아니라 별도 적재 스크립트로 넣는다 (가정, 위치 미결) |
-| 브랜치 | 1 Story = 1 Branch에 폰·백엔드·마이그레이션을 함께 둔다(ADR-0012). 마이그레이션만 따로 선행하지 않는다. 단, 여러 스토리가 동시에 기다리는 테이블은 선행 작업으로 분리할 수 있다(루트 `AGENTS.md` 3장) |
-| 리뷰 | 마이그레이션 파일이 있는 MR은 backend 엄격 판정이고 D 승인이 필요하다. ERD가 같은 MR에서 갱신돼야 한다 |
+| 브랜치 | 업무 항목 하나의 브랜치에 폰·백엔드·마이그레이션을 함께 둔다(Git 컨벤션 1장, ADR-0024). 마이그레이션만 따로 선행하지 않는다. 단, 여러 스토리가 동시에 기다리는 테이블은 선행 작업으로 분리할 수 있다(루트 `AGENTS.md` 3장) |
+| 리뷰 | 마이그레이션 파일이 있는 MR은 backend 엄격 판정이고 백엔드 공통 담당 승인이 필요하다. ERD가 같은 MR에서 갱신돼야 한다 |
 
 ## 8. 변경 절차
 
 1. [ERD](./erd.md) 해당 절을 고친다. 도메인 밖 ID나 이벤트 페이로드가 바뀌면 상대 도메인 소유자를 리뷰어로 넣는다.
 2. 마이그레이션 파일을 만들고 로컬 MySQL(compose)에서 깨끗한 DB와 기존 DB 양쪽에 적용해 본다.
 3. entity를 맞춘다. 테스트(H2)와 `./gradlew build`가 통과해야 한다.
-4. MR 본문에 "DB 변경" 영향과 롤백 방법(하위 호환 여부)을 적는다(Git 컨벤션 4장).
+4. MR 본문에 "DB 변경" 영향과 롤백 방법(하위 호환 여부)을 적는다([MR 템플릿](../../.gitlab/merge_request_templates/Default.md) `영향 범위`).
 
 ## 9. 미결
 
 | 항목 | 결정자 | 기한 |
 |---|---|---|
-| 마이그레이션 도구(Flyway / Liquibase) | D | 1주차. Flyway로 결정([ADR-0017](../adr/0017-flyway-schema-migration.md), 2026-10-15) |
-| 식별자 타입. ADR로 기록 | D | 1주차 |
-| 시각 저장 기준(Asia/Seoul 유지 / UTC 저장) | D | 1주차 |
-| 도메인 간 외래 키 미선언 원칙 | D | 1주차 |
-| CI `validate` 단계 | C·D | CI 구성 시 |
-| 기준 데이터(운동·음식·뱃지) 적재 방식 | A·B·C | 2주차 |
+| 마이그레이션 도구(Flyway / Liquibase) | 백엔드 공통 | 1주차. Flyway로 결정([ADR-0017](../adr/0017-flyway-schema-migration.md), 2026-10-15) |
+| 식별자 타입. ADR로 기록 | 백엔드 공통 | 1주차 |
+| 시각 저장 기준(Asia/Seoul 유지 / UTC 저장) | 백엔드 공통 | 1주차 |
+| 도메인 간 외래 키 미선언 원칙 | 백엔드 공통 | 1주차 |
+| CI `validate` 단계 | 인프라·백엔드 공통 | CI 구성 시 |
+| 기준 데이터(운동·음식·뱃지) 적재 방식 | Meal·Workout·Growth 관리자 | 2주차 |

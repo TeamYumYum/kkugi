@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 상태 | 초안 (제안). 1주차 "ERD" 마일스톤의 출발점. D와 각 도메인 소유자 확정 전 |
+| 상태 | 초안 (제안). 1주차 "ERD" 마일스톤의 출발점. 백엔드 공통 담당과 각 컨텍스트 관리자 확정 전 |
 | 범위 | MySQL 업무 DB(Spring만 쓰기). 폰·워치 Room은 11장에서 범위만 적는다 |
 | 관련 | [기획서 3.1·5.2](../renewal/plan.md), [스키마 규칙](./schema-rules.md), [ADR-0003](../adr/0003-phone-offline-workout-only.md), [ADR-0007](../adr/0007-backend-feature-package.md), [ADR-0008](../adr/0008-domain-events.md), [ADR-0011](../adr/0011-mlflow-and-ai-ml-split.md), [ADR-0013](../adr/0013-rest-fcm-sse.md) |
 
@@ -379,7 +379,7 @@ erDiagram
 
 ## 7. Admin · ML
 
-소유 E(검수 데이터)·F(관리자 UI). Spring 테이블은 검수 하나다. 데이터셋 버전·모델 버전·지표는 MLflow에 있다(ADR-0011).
+소유: Admin 관리자(검수 데이터)·Web 트랙 담당(관리자 UI). Spring 테이블은 검수 하나다. 데이터셋 버전·모델 버전·지표는 MLflow에 있다(ADR-0011).
 
 ```mermaid
 erDiagram
@@ -413,21 +413,21 @@ erDiagram
 
 | 항목 | 결정자 | 기한 |
 |---|---|---|
-| 식별자 타입(BIGINT 자동 증가 vs UUID). 전 테이블 규약이라 ADR 대상 | D | 1주차 |
-| 도메인 간 DB 외래 키 선언 여부 | D | 1주차 |
-| 신체 정보 항목(활동량 포함 여부). Member가 활동량 필수 입력을 제안했다(요구사항 Q-MEMBER-04). Coaching 관리자 확인으로 닫는다 | C·D | 2주차 |
-| 운동 소모 kcal 저장 위치 | D·B | MVP-2 이전 |
-| `adjustment` 저장 주체와 전달 경로 | D·B | MVP-2 이전 |
-| Food DB 출처와 적재 | A·E | 2주차 |
+| 식별자 타입(BIGINT 자동 증가 vs UUID). 전 테이블 규약이라 ADR 대상 | 백엔드 공통 | 1주차 |
+| 도메인 간 DB 외래 키 선언 여부 | 백엔드 공통 | 1주차 |
+| 신체 정보 항목(활동량 포함 여부). Member가 활동량 필수 입력을 제안했다(요구사항 Q-MEMBER-04). Coaching 관리자 확인으로 닫는다 | Member·Coaching 관리자 | 2주차 |
+| 운동 소모 kcal 저장 위치 | Coaching·Workout 관리자 | MVP-2 이전 |
+| `adjustment` 저장 주체와 전달 경로 | Coaching·Workout 관리자 | MVP-2 이전 |
+| Food DB 출처와 적재 | Meal 관리자·AI·ML 트랙 | 2주차 |
 
 ## 10. 변경 절차
 
-1. 이 문서를 먼저 고친다(해당 도메인 절). 다른 도메인이 참조하는 ID·이벤트가 바뀌면 상대 소유자를 리뷰어로 넣는다.
+1. 이 문서를 먼저 고친다(해당 도메인 절). 다른 컨텍스트가 참조하는 ID·이벤트가 바뀌면 그 컨텍스트 관리자를 리뷰어로 넣는다.
 2. 같은 MR에서 마이그레이션 파일과 entity를 바꾼다([스키마 규칙 7장](./schema-rules.md)).
-3. backend 영역 엄격 판정(트리거 1)이다. D 승인 후 병합한다.
+3. backend 영역 엄격 판정(트리거 1)이다. 마이그레이션 파일이 있으므로 백엔드 공통 담당 승인 후 병합한다.
 
 ## 11. 폰·워치 Room (범위만)
 
 - Workout의 기존 Room은 세션·세트·업로드 상태(`pending_upload`)를 두고 `client_uuid`를 서버와 공유한다. 운동만 오프라인 기록을 지원한다는 ADR-0003의 제한은 [ADR-0014](../adr/0014-offline-meal-and-current-product-scope.md)로 대체했다. 식단 촬영 기록의 저장 기술과 데이터 구조는 구현 플랜에서 정한다.
 - 워치 Room은 세션·세트를 로컬에 먼저 쓰고 폰 연결 시 Data Layer로 넘긴다(ADR-0002).
-- 스키마 내보내기와 마이그레이션 테스트 방식은 첫 Workout 테이블 확정 때 B가 정한다(android/README "결정 필요").
+- 스키마 내보내기와 마이그레이션 테스트 방식은 첫 Workout 테이블 확정 때 Android 공통 담당이 정한다(android/README "결정 필요").

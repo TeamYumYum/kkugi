@@ -46,7 +46,7 @@
         "메시지(Kafka 등) 발행·소비, 캐시(Redis 등) 키·TTL",
         "도메인 이벤트 추가·변경(ADR-08): 발행은 application에서만, 핸들러는 멱등하고 @TransactionalEventListener(AFTER_COMMIT)",
         "다른 도메인의 model·infrastructure·옛 entity·repository를 직접 쓰는 변경(ADR-0021: 조회는 그 도메인 public service의 읽기 전용 DTO로)",
-        "contracts/openapi.json에 반영되는 API 계약 변경(ADR-09: 웹 F·폰 A 리뷰)",
+        "contracts/openapi.json에 반영되는 API 계약 변경(ADR-09)",
         "harness.json 이 영역 설정의 layers·allow·disabled_rules 변경(컨벤션 규칙을 바꾸거나 끈다)"
       ],
       "review_focus": [
@@ -128,11 +128,9 @@
         "npm --prefix web run build"
       ],
       "triggers": [
-        "공용 컴포넌트(`src/components/`)의 생성·변경(여러 화면이 함께 쓴다)",
-        "라우팅(`routes/router.tsx`·`routes/paths.ts`) 변경",
         "인증 가드(로그인이 필요한 라우트 보호)의 추가·변경·제거",
         "새 라이브러리(의존성) 추가, `package.json`·lock·`vite.config.*`·`eslint.config.*` 변경",
-        "generated/ 손 수정이나 수동 DTO 추가(ADR-09: 생성 타입만, PR 마지막 커밋에서 재생성)",
+        "generated/ 손 수정이나 수동 DTO 추가(ADR-09: 생성 타입만, MR 마지막 커밋에서 재생성)",
         "harness.json 이 영역 설정의 layers·allow·disabled_rules 변경(컨벤션 규칙을 바꾸거나 끈다)"
       ],
       "review_focus": [
@@ -542,7 +540,8 @@
   "judge": {
     "triggers": [
       "harness.json 의 프로필 영역 설정(layers·allow·disabled_rules) 변경이면 엄격(컨벤션 규칙을 바꾸거나 끈다)",
-      "infra/(docker compose·nginx·CI) 변경, ai/·ml/ 계약(ai/schemas) 변경(ADR-09·11: E 리뷰)"
+      "infra/(docker compose·nginx·CI) 변경, ai/·ml/ 계약(ai/schemas) 변경(ADR-09·11)",
+      "lock 파일·CI 정의·DB 마이그레이션·contracts/·android Gradle 빌드 설정(libs.versions.toml·settings.gradle.kts·build.gradle.kts·wrapper) 변경"
     ],
     "trigger_paths": {
       "strict": [
@@ -571,7 +570,9 @@
         "/android/settings.gradle.kts",
         "/android/build.gradle.kts",
         "/android/gradle/wrapper/",
-        "/contracts/"
+        "/contracts/",
+        "/infra/",
+        "/ai/app/schemas/"
       ],
       "standard": []
     }

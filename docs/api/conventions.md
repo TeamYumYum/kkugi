@@ -2,8 +2,8 @@
 
 | 항목 | 값 |
 |---|---|
-| 상태 | 초안 (제안). D(Spring 홈) 확정 전. `ApiResponse`·`ErrorCode`·`GlobalExceptionHandler`·`SecurityConfig`의 "초안" 표시와 함께 확정한다 |
-| 소유 | D |
+| 상태 | 초안 (제안). 백엔드 공통 담당 확정 전. `ApiResponse`·`ErrorCode`·`GlobalExceptionHandler`·`SecurityConfig`의 "초안" 표시와 함께 확정한다 |
+| 소유 | 백엔드 공통 담당 |
 | 적용 | Spring `/api/v1/**`. Spring ↔ FastAPI 내부 호출은 12장 |
 | 관련 | [ADR-0007](../adr/0007-backend-feature-package.md), [ADR-0009](../adr/0009-openapi-contract-generation.md), [ADR-0013](../adr/0013-rest-fcm-sse.md), [contracts/README.md](../../contracts/README.md), `backend/.../global/`, `web/src/api/client.ts`, `.harness/templates/spring-java/domain/Controller.java` |
 
@@ -75,7 +75,7 @@
 
 ## 6. 인증
 
-인증 방식은 [ADR-0019](../adr/0019-jwt-resource-server-auth.md)(D 리뷰 전 제안)에서 정했고, 토큰·흐름·환경 변수의 상세는 [인증 설계 문서](../design/auth.md)가 현행에 맞춰 유지한다. 이 절은 API 규약으로서의 요약이다.
+인증 방식은 [ADR-0019](../adr/0019-jwt-resource-server-auth.md)(백엔드 공통 담당 리뷰 전 제안)에서 정했고, 토큰·흐름·환경 변수의 상세는 [인증 설계 문서](../design/auth.md)가 현행에 맞춰 유지한다. 이 절은 API 규약으로서의 요약이다.
 
 - 전달은 `Authorization: Bearer <access token>` 헤더만이다. 쿠키는 쓰지 않는다. 폰과 웹이 같다.
 - 액세스 토큰은 JWT이고 수명 30분이다. 리프레시 토큰은 수명 14일이며 재발급할 때마다 새로 14일이 된다(Q-MEMBER-03). 리프레시 토큰은 Redis에 두고 재발급 시 이전 토큰을 폐기한다. 로그아웃은 리프레시 토큰을 지운다. 액세스 토큰 블랙리스트는 두지 않는다.
@@ -84,7 +84,7 @@
 - 컨트롤러는 인증 principal에서 memberId를 받는다. 경로·본문·쿼리에 memberId를 두지 않는다(2장).
 - 관리자 API는 `ADMIN` 역할 검사. 실패는 403 `FORBIDDEN`.
 - 개발용 이메일 로그인 `POST /api/v1/auth/login/dev`는 설정으로 켠 환경에서만 존재한다. 운영에서는 404다.
-- 웹 `client.ts`의 `credentials: 'include'`는 헤더 방식에 맞춰 F가 정리한다. Android 네트워크 모듈의 Bearer 인터셉터는 S15P31E101-31에서 맞춘다.
+- 웹 `client.ts`의 `credentials: 'include'`는 헤더 방식에 맞춰 Web 트랙 담당이 정리한다. Android 네트워크 모듈의 Bearer 인터셉터는 S15P31E101-31에서 맞춘다.
 
 ## 7. 멱등과 재시도
 
@@ -97,13 +97,13 @@
 
 - `/api/v1` 하나만 둔다. 8주 안에 `v2`를 만들지 않는다 (가정).
 - 호환을 깨는 변경은 계약 변경 MR로 서버와 소비 표면을 함께 고친다. 생성 타입이 컴파일 에러로 알려 준다(ADR-0009).
-- 필드 추가는 호환 변경이다. 필드 삭제·이름 변경·타입 변경·필수화는 비호환 변경이고 소비 표면 담당 리뷰가 필수다.
+- 필드 추가는 호환 변경이다. 필드 삭제·이름 변경·타입 변경·필수화는 비호환 변경이고 그 API를 쓰는 쪽(Web 트랙 담당, 다른 컨텍스트 관리자)의 리뷰가 필수다(Git 컨벤션 4장).
 
 ## 9. SSE (RAG 채팅만)
 
 - `Content-Type: text/event-stream`. Spring이 FastAPI 스트림을 그대로 중계한다(ADR-0013). 코드는 RAG 스토리 안에서만 작성한다.
 - 이벤트 이름 (가정): `token`(본문 조각), `done`(완료, 메시지 ID), `error`(코드). 각 `data`는 JSON.
-- 경로: nginx는 `/api/chat/stream`에 `proxy_buffering off`를 걸어 두었다(infra/README). `/api/v1` 접두사와 어긋나므로 실제 경로를 `/api/v1/chat/stream`으로 통일하고 nginx 설정을 맞출지 C·D가 정한다. **확인 필요.**
+- 경로: nginx는 `/api/chat/stream`에 `proxy_buffering off`를 걸어 두었다(infra/README). `/api/v1` 접두사와 어긋나므로 실제 경로를 `/api/v1/chat/stream`으로 통일하고 nginx 설정을 맞출지 인프라 담당과 백엔드 공통 담당이 정한다. **확인 필요.**
 
 ## 10. FCM 페이로드
 
@@ -118,7 +118,7 @@
 
 ## 12. Spring ↔ FastAPI 내부 호출
 
-- 경로 `/ai/**`. 계약은 FastAPI 내장 OpenAPI → `contracts/ai-openapi.json`. `ai/app/schemas` 변경은 E 리뷰 필수.
+- 경로 `/ai/**`. 계약은 FastAPI 내장 OpenAPI → `contracts/ai-openapi.json`. `ai/app/schemas` 변경은 AI·ML 트랙 담당과 그 기능을 쓰는 컨텍스트 관리자의 리뷰 필수.
 - 호출은 `infrastructure/ai`의 서비스 인터페이스로만 한다. 도메인 코드가 HTTP 클라이언트를 직접 쓰지 않는다(ADR-0007).
 - 타임아웃 (가정): vision 10초, plan·routine·meal 30초, chat 스트림 120초. 설정값으로 둔다.
 - FastAPI의 오류 본문(`detail`)을 그대로 밖으로 내보내지 않는다. 도메인별 폴백 또는 도메인 오류 코드로 바꾼다(요구사항 REQ-MEAL-02, REQ-COACH-02).
@@ -136,18 +136,18 @@
 
 ## 14. 변경 절차
 
-1. 이 문서를 고친다. 코드에 있는 항목이면 `global/`도 같은 MR에서 고친다(공통 코드, D 승인).
-2. backend 엄격 판정(트리거 1·8). 소비 표면 담당(웹 F, 폰 A)을 리뷰어에 넣는다.
+1. 이 문서를 고친다. 코드에 있는 항목이면 `global/`도 같은 MR에서 고친다(공통 경로, 백엔드 공통 담당 승인).
+2. backend 엄격 판정(트리거 1·8). 공통 규약은 웹과 모든 컨텍스트가 따르므로 Web 트랙 담당과 영향받는 컨텍스트 관리자를 리뷰어에 넣는다(Git 컨벤션 4장).
 3. 생성 타입을 MR 마지막 커밋에서 재생성한다.
 
 ## 15. 미결
 
 | 항목 | 결정자 | 기한 |
 |---|---|---|
-| 리소스 단수·복수형과 스캐폴드 템플릿 처리 | D | 1주차 |
-| 인증 방식과 전달 방식(헤더 / 쿠키) | D·C | 1주차. JWT + Bearer 헤더로 제안([ADR-0019](../adr/0019-jwt-resource-server-auth.md), 2026-10-15). D 리뷰로 닫는다 |
-| SSE 경로 접두사와 nginx 설정 | C·D | RAG 스토리 전 |
-| 페이징 방식(offset / 날짜 범위) | D·F | 2주차 |
-| 시각 포맷(오프셋 포함 여부) | D·A | 1주차 |
-| 타인 리소스 404 vs 403 | D | 1주차 |
-| 멀티파트 파트 이름과 크기 상한 | D·A | 2주차 |
+| 리소스 단수·복수형과 스캐폴드 템플릿 처리 | 백엔드 공통 | 1주차 |
+| 인증 방식과 전달 방식(헤더 / 쿠키) | 백엔드 공통·Member 관리자 | 1주차. JWT + Bearer 헤더로 제안([ADR-0019](../adr/0019-jwt-resource-server-auth.md), 2026-10-15). 백엔드 공통 담당 리뷰로 닫는다 |
+| SSE 경로 접두사와 nginx 설정 | 인프라·백엔드 공통 | RAG 스토리 전 |
+| 페이징 방식(offset / 날짜 범위) | 백엔드 공통·Web 트랙 | 2주차 |
+| 시각 포맷(오프셋 포함 여부) | 백엔드 공통·Android 공통 | 1주차 |
+| 타인 리소스 404 vs 403 | 백엔드 공통 | 1주차 |
+| 멀티파트 파트 이름과 크기 상한 | 백엔드 공통·Android 공통 | 2주차 |

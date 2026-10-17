@@ -3,7 +3,7 @@
 | 항목 | 값 |
 |---|---|
 | 상태 | 초안 |
-| 관리자 | 컨텍스트 맵 3장을 따른다 |
+| 관리자 | [역할 분배](../../roles.md)를 따른다 |
 | 관련 | [Coaching 요구사항](../../requirements/coaching.md), [MVP1 Coaching](../../requirements/mvp/MVP1/coaching.md), [컨텍스트 맵](../context-map.md), [ADR-0015](../../adr/0015-coaching-judges-goals-growth-rewards.md), [ADR-0016](../../adr/0016-domain-objects-enforce-business-rules.md) |
 
 범위는 MVP1(REQ-COACH-02·03·04·05·10·15)이다. AI 코칭 계획, 달성 판정, 소모 칼로리, 체중 추세, 리포트, 알림은 그 스토리에서 이어서 설계한다.

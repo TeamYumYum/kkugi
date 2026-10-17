@@ -74,7 +74,7 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 | `global/error` | 있음(초안) | `ErrorCode`(공통 코드), `BusinessException`, `GlobalExceptionHandler` |
 | `global/security` | 있음(초안) | `SecurityConfig` — stateless, CSRF·폼 로그인 끔. **1주차는 모든 요청 허용**(TODO: 인증 방식 확정 후 `authenticated()`) |
 | `global/config` | 있음 | `OpenApiConfig`(springdoc 문서 정보). 관측 설정은 `observability.yml`(위 "관측" 절) |
-| `global/event` | 예정 | 도메인 이벤트 공통 인프라(ADR-08: `@Async`, 실패 로그·재시도) — D |
+| `global/event` | 예정 | 도메인 이벤트 공통 인프라(ADR-08: `@Async`, 실패 로그·재시도) — 백엔드 공통 담당 |
 | `global/properties` | 예정 | `@ConfigurationProperties` 묶음 |
 | `domain/{member,meal,workout,coaching,growth,admin}` | 예정 | 컨텍스트마다 `presentation`·`application`·`model`·`infrastructure`(ADR-0021). `model`이 규칙을 지키고 `application`이 유스케이스를 조율한다 |
 | `infrastructure/ai` | 예정 | FastAPI 공통 클라이언트 구현(ADR-0011). 각 컨텍스트의 `application/`은 자기 포트를 통해 사용하며 이 구현을 직접 참조하지 않는다 |
@@ -82,8 +82,8 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 | `infrastructure/oauth` | 예정 | 카카오·구글 로그인 연동 |
 | `infrastructure/mlflow` | 예정 | MLflow REST 프록시(ADR-11) |
 
-`global/`·`infrastructure/`·`SecurityConfig` 변경은 공통 코드 변경(엄격, D 승인)이다.
-초안 표시가 있는 공통 계약(`ApiResponse`·`ErrorCode`·`GlobalExceptionHandler`·`SecurityConfig`)은 D가 확정한다.
+`global/`·`infrastructure/`·`SecurityConfig` 변경은 공통 경로 변경(엄격, 백엔드 공통 담당 승인)이다.
+초안 표시가 있는 공통 계약(`ApiResponse`·`ErrorCode`·`GlobalExceptionHandler`·`SecurityConfig`)은 백엔드 공통 담당이 확정한다.
 
 ## 컨벤션 테스트
 
