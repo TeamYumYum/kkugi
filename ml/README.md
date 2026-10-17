@@ -24,8 +24,8 @@
 - 업무 테이블(`meal_prediction`·`meal_correction`·`correction_review`)은 **읽기만** 한다. 쓰기는 Spring만.
 - 모델·지표·실험은 MLflow에 남긴다(compose의 `mlflow` 서비스, `infra/README.md`).
 - 데이터셋 원본·모델 파일은 git에 커밋하지 않는다.
-- 1주차에는 코드가 없다. Vision 베이스 모델(자체 fine-tune vs 외부 API + 분류기)이 정해진 뒤 채운다(plan.md 9장).
+- 베이스 모델은 사전학습 분류기 fine-tune으로 정했다(S15P31E101-84). `datasets/`에 AI Hub 74번 빌드 스크립트가 있고, 학습·평가·등록은 S15P31E101-86~88에서 채운다.
 
 ## 의존성
 
-[`requirements.txt`](requirements.txt)는 자리만 잡아 둔 초안이다. 학습 프레임워크(PyTorch 등)는 베이스 모델 결정 후 고정한다.
+[`requirements.txt`](requirements.txt)에는 MLflow와 데이터셋 빌드 의존성(pillow·openpyxl)이 고정되어 있다. 학습 프레임워크(torch·timm·onnx)는 S15P31E101-86에서 추가한다.
