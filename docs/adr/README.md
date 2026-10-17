@@ -45,7 +45,7 @@
 | [ADR-0009](0009-openapi-contract-generation.md) | API 계약은 OpenAPI 한 벌에서 웹·Android 클라이언트 타입을 생성한다 | 채택 |
 | [ADR-0010](0010-web-react-vite.md) | 웹은 React + Vite, feelm 폴더 구조 그대로 — Next.js·Vue 아님 | 채택 |
 | [ADR-0011](0011-mlflow-and-ai-ml-split.md) | 추론(ai/)과 학습(ml/)을 분리하고, ML 아티팩트는 MLflow에 | 채택 |
-| [ADR-0012](0012-vertical-ownership.md) | 개인 수직 소유 4 + 횡단 2, Workout만 페어 — 리뷰어는 상대 표면 홈 담당 | 채택 |
+| [ADR-0012](0012-vertical-ownership.md) | 개인 수직 소유 4 + 횡단 2, Workout만 페어 — 리뷰어는 상대 표면 홈 담당 | ADR-0024로 대체 |
 | [ADR-0013](0013-rest-fcm-sse.md) | 서버 통신은 REST + FCM, RAG 채팅만 SSE — WebSocket 없음 | 채택 |
 | [ADR-0014](0014-offline-meal-and-current-product-scope.md) | 오프라인 식단 촬영 지원과 현행 기능 범위 적용 | 채택 |
 | [ADR-0015](0015-coaching-judges-goals-growth-rewards.md) | 목표 달성은 Coaching이 판정하고, Growth는 판정 결과로 스트릭과 뱃지만 쌓는다 | 채택 |
@@ -57,6 +57,7 @@
 | [ADR-0021](0021-spring-domain-model-packages.md) | Spring 컨텍스트별 영역 구조와 ArchUnit 검사 범위 | 채택 |
 | [ADR-0022](0022-notification-trigger-by-data-owner.md) | 알림을 보낼지는 판단에 쓰는 데이터를 가진 컨텍스트가 정한다 | 채택 |
 | [ADR-0023](0023-phone-offline-write-workout-only.md) | 네트워크가 없으면 식사를 기록하지 않는다 | 채택 |
+| [ADR-0024](0024-context-manager-ownership.md) | 컨텍스트 관리자가 자기 컨텍스트를 개발하고, 다른 컨텍스트에 영향을 줄 때만 그 관리자가 리뷰한다 | 채택 |
 
 ADR-0002의 루틴 전달·Tile 범위와 ADR-0005·0008의 과거 기능 예시는 ADR-0014를 따른다. Companion, 모듈 의존, 도메인 통신 규칙은 유지한다.
 
@@ -81,8 +82,8 @@ ADR에서 기계적으로 검사할 수 있게 뽑은 문장. 괄호는 출처 A
 - 타 도메인 `model/`·`infrastructure/`·옛 `entity/`·`repository/`에 의존하지 않는다. (0021, 0008) → ArchUnit `ContextDependencyTest`
 - `ApplicationEventPublisher`와 `@Transactional`은 컨텍스트의 `application/`에서만 사용한다. (0021, 0008) → ArchUnit `CleanArchitectureRulesTest`
 - 이벤트 핸들러는 멱등하며 `@TransactionalEventListener(AFTER_COMMIT)`를 쓴다. (0008) → backend 트리거 6 (사람)
-- 웹·Android는 `generated/` 타입만 쓴다. 수동 DTO 금지. 생성 파일은 PR 마지막 커밋에서 재생성. (0009) → web·core 트리거 (사람)
+- 웹·Android는 `generated/` 타입만 쓴다. 수동 DTO 금지. 생성 파일은 MR 마지막 커밋에서 재생성. (0009) → web·core 트리거 (사람)
 - 모든 Claude 호출은 `claude_service.py` 경유. (0011, v1 계승) → ai/README (사람)
-- 1 Story = 1 Branch = 1 PR. `develop` 없음. (0012) → Git 컨벤션
-- PR 리뷰어 = 상대 표면 홈 담당. 공통·계약 변경은 해당 홈 담당 승인. (0012) → Git 컨벤션 4장
+- 업무 항목 1개 = 브랜치 1개 = MR 1개. `develop` 없음. (0012, ADR-0024 이후 Git 컨벤션이 이어받음) → Git 컨벤션
+- 리뷰어는 영향받는 컨텍스트 관리자와 공통 경로 담당이다. (0024) → Git 컨벤션 4장, [역할 분배](../roles.md)
 - SSE 중계 코드는 RAG 스토리 안에서만 작성한다. (0013) → 사람

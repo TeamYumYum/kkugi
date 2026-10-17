@@ -44,7 +44,7 @@ worktree 예시:
 ```bash
 git switch main
 git pull --ff-only origin main
-git worktree add ../nyamnyam-S15P31E101-52 \
+git worktree add ../kkugi-S15P31E101-52 \
   -b feat/S15P31E101-52-description main
 ```
 

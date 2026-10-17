@@ -47,9 +47,10 @@
 4. [AI 병렬 작업 및 충돌 방지 규칙](./ai-collaboration.md)
 5. [Secret 및 환경변수 관리 규칙](./secret-environment-variables.md)
 6. [Jira 업무 항목 생성 스크립트](../scripts/jira/README.md) — YAML 계획으로 항목을 미리보기·생성하는 절차와 환경 변수
+7. [역할 분배](./roles.md) — 컨텍스트 관리자, 공통 경로 담당, 트랙 담당과 계약 소유
 
 ## 운영 문서
 
-1. [1주차 기반 체크리스트](./operations/week1-checklist.md) — 1주차 금요일 판정 목록
+1. [1주차 기반 체크리스트](./operations/week1-checklist.md) — 1주차 금요일 판정 목록(보관)
 2. [Runbook](./operations/runbooks/README.md) — 배포, 롤백, 데모
 3. [인공 트래픽 운영 기준](./operations/synthetic-traffic.md) — 관측용 인공 트래픽의 목적, 조건, 규모 산정, 자원 점검 기준

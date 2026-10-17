@@ -77,9 +77,10 @@
 
 | 용어 | 이 프로젝트에서의 의미 | 기준 문서 |
 | --- | --- | --- |
-| 표면(Surface) | 폰, 워치, 웹, Spring, FastAPI·ml처럼 배포와 기술 기반을 구분하는 단위다. Member나 Meal 같은 제품 도메인과 구분한다. | [ADR-0012](./adr/0012-vertical-ownership.md) |
-| 홈 담당(Home Owner) | 한 표면의 공통 기반을 관리하고 그 표면의 변경을 리뷰하는 담당자다. 특정 기능을 처음부터 끝까지 구현하는 수직 소유자와 역할이 다르다. | [ADR-0012](./adr/0012-vertical-ownership.md) |
-| 수직 소유(Vertical Ownership) | 한 도메인의 폰·백엔드·마이그레이션 작업을 한 담당자가 맡는 방식이다. 다른 표면의 공통 기반까지 그 담당자가 독자적으로 결정한다는 뜻은 아니다. | [ADR-0012](./adr/0012-vertical-ownership.md) |
+| 표면(Surface) | 폰, 워치, 웹, Spring, FastAPI·ml처럼 배포와 기술 기반을 구분하는 단위다. Member나 Meal 같은 제품 도메인과 구분한다. | [ADR-0024](./adr/0024-context-manager-ownership.md) |
+| 컨텍스트 관리자(Context Manager) | 한 컨텍스트의 기능을 폰·백엔드·마이그레이션까지 개발하고, 그 컨텍스트의 개념과 공개 이벤트·조회·API를 지키는 팀원이다. 다른 컨텍스트의 변경이 자기 컨텍스트에 영향을 줄 때 리뷰한다. 제품의 관리자(Admin 사용자)와 다르다. | [역할 분배](./roles.md), [ADR-0024](./adr/0024-context-manager-ownership.md) |
+| 공통 경로 담당(Shared Path Owner) | `:core`, `global/`, `infra/`처럼 어느 컨텍스트에도 속하지 않는 공용 경로를 관리하고, 그 경로를 바꾸는 MR을 리뷰하는 팀원이다. | [역할 분배](./roles.md) |
+| 트랙 담당(Track Owner) | Web, AI·ML처럼 컨텍스트가 아닌 표면이나 능력을 만드는 팀원이다. 각 컨텍스트의 기능을 붙일 때 그 컨텍스트 관리자의 리뷰를 받는다. | [역할 분배](./roles.md) |
 | 보조 앱(Companion) | 워치가 폰을 통해 루틴을 받고 기록을 서버에 전달하는 앱 방식이다. 폰과 잠시 연결되지 않아도 운동할 수 있지만, 서버와 직접 통신하는 독립 앱을 뜻하지는 않는다. | [ADR-0002](./adr/0002-watch-companion-offline-first.md), [ADR-0014](./adr/0014-offline-meal-and-current-product-scope.md) |
 
 ## 이전 문서에 남아 있는 용어
@@ -92,4 +93,6 @@
 | 레벨(Level) | 누적 XP의 구간을 표현하는 단계였다. 현행 Streak의 마일스톤과 구분하며, 현재는 제공하지 않는다. | [Growth: 폐기한 항목](./requirements/growth.md) |
 | 외형 단계(Appearance Stage) | 레벨에 따라 꾸기 캐릭터의 모습을 바꾸는 단계였다. 캐릭터 자체를 홈에 보여주는 기능은 남아 있지만 이 변화 기능은 제외했다. | [Growth: REQ-GROWTH-01, 폐기한 항목](./requirements/growth.md) |
 | 일일 미션(Daily Mission) | 매일 제시하는 과제를 완료하여 XP를 받는 기능이었다. 현행 하루 목표와 구분하며, 현재는 제공하지 않는다. | [Growth: 폐기한 항목](./requirements/growth.md) |
+| 홈 담당(Home Owner) | 한 표면의 공통 기반을 관리하고 그 표면의 모든 변경을 리뷰하던 담당자였다. 지금은 컨텍스트 관리자와 공통 경로 담당이 이 역할을 나누어 맡는다. | [ADR-0024](./adr/0024-context-manager-ownership.md) |
+| 수직 소유(Vertical Ownership) | ADR-0012에서 A~F 한 사람이 도메인 하나의 폰·백엔드·마이그레이션을 맡던 방식이었다. 지금은 컨텍스트 관리자가 같은 범위를 맡는다. | [ADR-0024](./adr/0024-context-manager-ownership.md) |
 | 타일(Tile) | 워치 홈에서 Streak과 칼로리를 보여주는 읽기 전용 카드였다. 워치 앱의 운동 기록 화면과 구분하며, 현행 범위에서는 제공하지 않는다. | [Growth: REQ-GROWTH-11](./requirements/growth.md) |

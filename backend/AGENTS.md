@@ -7,7 +7,7 @@
 ## 1. 기준 문서
 
 - [API 공통 규약](../docs/api/conventions.md): 컨트롤러, DTO, 오류 코드를 작성할 때 2~5장과 13장을, 멱등이나 재시도를 다룰 때 7장을,
-  FastAPI를 호출할 때 12장을 읽는다. `(가정)` 표시 항목은 D가 확정하기 전이다.
+  FastAPI를 호출할 때 12장을 읽는다. `(가정)` 표시 항목은 백엔드 공통 담당이 확정하기 전이다.
 - [논리 ERD](../docs/design/erd.md)와 [스키마 규칙](../docs/design/schema-rules.md): entity를 추가하거나 바꿀 때, 마이그레이션을 작성할 때 읽는다.
 - [요구사항 명세](../docs/requirements/README.md): 기능을 구현할 때 해당 도메인 파일을 읽는다.
 - [contracts/README.md](../contracts/README.md): API 계약을 바꿀 때 읽는다(ADR-0009).
@@ -34,7 +34,7 @@ diff나 플랜에 다음 중 하나라도 있으면 엄격 판정이다. 테스�
 5. 메시지(Kafka 등)를 발행하거나 소비하는 경우, 캐시(Redis 등)의 키나 TTL을 변경하는 경우다.
 6. 도메인 이벤트를 추가하거나 변경하는 경우다(ADR-0008). 발행은 application에서만 하고, 핸들러는 멱등해야 하며 `@TransactionalEventListener(AFTER_COMMIT)`을 사용한다.
 7. 다른 도메인의 model·infrastructure·옛 entity·repository를 직접 쓰는 경우다(ADR-0021). 조회는 그 도메인의 public application service가 돌려주는 읽기 전용 DTO로 한다.
-8. `contracts/openapi.json`에 반영되는 API 계약을 변경하는 경우다(ADR-0009). 웹 F와 폰 A가 리뷰한다.
+8. `contracts/openapi.json`에 반영되는 API 계약을 변경하는 경우다(ADR-0009). 그 API를 쓰는 쪽(Web 트랙 담당, 다른 컨텍스트 관리자)이 리뷰한다(Git 컨벤션 4장).
 9. `harness.json`에서 이 영역의 layers, allow, disabled_rules를 변경하는 경우다. 컨벤션 규칙을 바꾸거나 끄는 변경이기 때문이다.
 
 ## 4. 이 영역에서 특히 볼 관점
@@ -46,5 +46,5 @@ diff나 플랜에 다음 중 하나라도 있으면 엄격 판정이다. 테스�
 
 - 계층과 도메인 사이의 의존 규칙은 ArchUnit이 검사한다. `model/`이 비즈니스 규칙을 지키고 `application/`은 유스케이스를 조율한다(ADR-0021). 규칙 목록과 출처 ADR은 [ADR README의 가드레일 표](../docs/adr/README.md)에 있다.
 - 스키마는 Flyway 마이그레이션(`src/main/resources/db/migration/`)으로만 바꾼다([ADR-0017](../docs/adr/0017-flyway-schema-migration.md)). 파일 규칙과 하위 호환 순서는 [스키마 규칙 7장](../docs/design/schema-rules.md)을 따른다. 테스트(H2)에서는 Flyway가 꺼져 있으므로 마이그레이션은 compose MySQL에서 확인한다.
-- N+1 방지 기준(fetch join, 배치 크기 등)은 `TODO(확인 필요: Spring 홈 담당 D가 정한다)`이다.
-- 로깅과 관측 기준(요청 로그 형식, 민감정보 마스킹, actuator 노출 범위)은 `TODO(확인 필요: 현재는 actuator health만 노출한다. D와 C가 정한다)`이다.
+- N+1 방지 기준(fetch join, 배치 크기 등)은 `TODO(확인 필요: 백엔드 공통 담당이 정한다)`이다.
+- 로깅과 관측 기준(요청 로그 형식, 민감정보 마스킹, actuator 노출 범위)은 `TODO(확인 필요: 현재는 actuator health만 노출한다. 백엔드 공통 담당과 인프라 담당이 정한다)`이다.

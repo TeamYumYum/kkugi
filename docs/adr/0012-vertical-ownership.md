@@ -2,10 +2,10 @@
 
 | 항목 | 값 |
 |---|---|
-| 상태 | 채택 |
+| 상태 | 대체 ([ADR-0024](0024-context-manager-ownership.md)) |
 | 결정일 | 2026-10-03 |
 | 결정자 | 리뉴얼 기획 단계 팀 결정 (E 주도) |
-| 관련 | [기획서](../renewal/plan.md) |
+| 관련 | [기획서](../renewal/plan.md), [ADR-0024](0024-context-manager-ownership.md)이 대체 |
 
 ## 맥락
 

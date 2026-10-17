@@ -3,7 +3,7 @@
 | 항목 | 값 |
 |---|---|
 | 상태 | 초안 (제안). [ADR-0019](../adr/0019-jwt-resource-server-auth.md)가 채택되면 초안 표시를 지운다 |
-| 소유 | D(Spring 홈)·C(Member). 구현이 바뀌면 현행에 맞춰 고친다 |
+| 소유 | 백엔드 공통 담당·Member 관리자([역할 분배](../roles.md)). 구현이 바뀌면 현행에 맞춰 고친다 |
 | 관련 | [ADR-0019](../adr/0019-jwt-resource-server-auth.md), [API 공통 규약 2·5·6장](../api/conventions.md), [Member 요구사항](../requirements/member.md) REQ-MEMBER-01·02·04, Q-MEMBER-03, [논리 ERD 2장](../design/erd.md), [Secret 규칙](../secret-environment-variables.md), `backend/.../global/security/SecurityConfig.java` |
 
 ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻게 도는가"를 적는다. 값이 바뀌면 이 문서를 고치고, 방식이 바뀌면 새 ADR을 쓴다.
@@ -32,17 +32,17 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 | 클레임 | `sub` = memberId, `role` = USER 또는 ADMIN, `jti`, `iat`, `exp`, `typ` = `access` | `sub`, `jti`, `iat`, `exp`, `typ` = `refresh` |
 | 서버 저장 | 없음 | Redis 키 `auth:refresh:{memberId}:{jti}`, 값은 발급 시각, TTL은 남은 수명 |
 | 쓰는 곳 | 모든 보호 API | `/api/v1/auth/refresh`만 |
-| 클라이언트 저장 | 폰: S15P31E101-31에서 정한다(DataStore 또는 Keystore). 웹: F가 정한다 | 같다 |
+| 클라이언트 저장 | 폰: S15P31E101-31에서 정한다(DataStore 또는 Keystore). 웹: Web 트랙 담당이 정한다 | 같다 |
 
 - 토큰에는 memberId와 role만 담는다. 닉네임, 신체 정보, 이메일은 넣지 않는다.
 - `typ=refresh` 토큰으로 보호 API를 부르면 리소스 서버 검증기가 거부해 401이다.
 - 서명 키 `AUTH_JWT_SECRET`은 32바이트 이상이어야 하고, 없으면 backend가 기동하지 않는다.
-- 식별자 타입은 BIGINT 자동 증가를 전제한다(D의 ADR 대기). `sub`는 그 값을 10진 문자열로 담는다.
+- 식별자 타입은 BIGINT 자동 증가를 전제한다(백엔드 공통 담당의 ADR 대기). `sub`는 그 값을 10진 문자열로 담는다.
 
 ## 3. 전달 방식
 
 - 요청 헤더 `Authorization: Bearer <access token>`만 받는다. 쿠키, 쿼리 파라미터, 본문으로는 받지 않는다.
-- 폰과 웹이 같다. 웹 `client.ts`의 `credentials: 'include'`는 쿠키 전제라 F가 헤더 방식으로 정리한다.
+- 폰과 웹이 같다. 웹 `client.ts`의 `credentials: 'include'`는 쿠키 전제라 Web 트랙 담당이 헤더 방식으로 정리한다.
 - 서버는 세션을 만들지 않는다(`SessionCreationPolicy.STATELESS`). CSRF 보호는 끈 상태를 유지한다.
 
 ## 4. 공개 경로
@@ -131,8 +131,8 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 
 | 항목 | 결정자 | 시점 |
 |---|---|---|
-| 식별자 타입 ADR. 바뀌면 `sub` 타입과 principal 타입이 바뀐다 | D | S15P31E101-30 전 |
-| 폰 토큰 저장 위치와 인터셉터 | A·C | S15P31E101-31 |
-| 웹 `client.ts` 헤더 방식 정리 | F | 웹 로그인 스토리 |
-| 탈퇴 시 리프레시 토큰 삭제, 탈퇴 회원의 재로그인(Q-MEMBER-09) | C | MVP3 |
-| 관리자 지정 방법(Q-MEMBER-11)과 role 변경 시 기존 토큰 처리 | C·F | MVP3 |
+| 식별자 타입 ADR. 바뀌면 `sub` 타입과 principal 타입이 바뀐다 | 백엔드 공통 | S15P31E101-30 전 |
+| 폰 토큰 저장 위치와 인터셉터 | Android 공통·Member 관리자 | S15P31E101-31 |
+| 웹 `client.ts` 헤더 방식 정리 | Web 트랙 | 웹 로그인 스토리 |
+| 탈퇴 시 리프레시 토큰 삭제, 탈퇴 회원의 재로그인(Q-MEMBER-09) | Member 관리자 | MVP3 |
+| 관리자 지정 방법(Q-MEMBER-11)과 role 변경 시 기존 토큰 처리 | Member 관리자·Web 트랙 | MVP3 |
