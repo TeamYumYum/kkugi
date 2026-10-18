@@ -1,0 +1,7 @@
+# 재현성 확인용: convnext_t_384와 같은 설정, 이름만 다르다(완료 조건: 두 번의 val top-1 차이 ≤ 1%p)
+name: convnext_t_384_repeat
+dataset_dir: C:/aihub/datasets/aihub74-val-v1
+model: convnext_tiny.fb_in22k_ft_in1k
+img_size: 384
+epochs: 12
+batch_size: 32

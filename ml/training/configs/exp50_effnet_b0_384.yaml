@@ -1,0 +1,10 @@
+# 첫 실험: 50 클래스 부분집합으로 모델·해상도 비교 (plans/vision-training-plan.md D2-1)
+dataset_dir: C:/aihub/datasets/aihub74-val-v1
+model: efficientnet_b0.ra_in1k
+img_size: 384
+epochs: 5
+batch_size: 64
+subset_classes: 50
+subset_seed: 0
+head_warmup_epochs: 1
+warmup_epochs: 1
