@@ -28,4 +28,4 @@
 
 ## 의존성
 
-[`requirements.txt`](requirements.txt)에는 MLflow와 데이터셋 빌드 의존성(pillow·openpyxl)이 고정되어 있다. 학습 프레임워크(torch·timm·onnx)는 S15P31E101-86에서 추가한다.
+[`requirements.txt`](requirements.txt)에 MLflow, 데이터셋 빌드(pillow·openpyxl), 학습(torch·torchvision·timm·pyyaml·onnx·onnxruntime) 의존성이 고정되어 있다. torch는 CUDA 12.8 빌드를 PyTorch 인덱스에서 받는다.

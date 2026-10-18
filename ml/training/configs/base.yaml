@@ -1,0 +1,15 @@
+# 공통 기본값. 다른 설정은 이 값을 바꾼 것만 적는다(train_classifier.py DEFAULTS와 같다).
+dataset_dir: C:/aihub/datasets/aihub74-val-v1
+model: convnext_tiny.fb_in22k_ft_in1k
+img_size: 384
+epochs: 12
+batch_size: 32
+lr: 3.0e-4
+weight_decay: 0.05
+label_smoothing: 0.1
+warmup_epochs: 1
+head_warmup_epochs: 1
+crop_margin: 0.10
+num_workers: 12
+amp: true
+seed: 42

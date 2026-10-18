@@ -1,0 +1,6 @@
+# 본 학습 기본안: 400 클래스, ConvNeXt-Tiny, 384px (plans/vision-training-plan.md D4)
+dataset_dir: C:/aihub/datasets/aihub74-val-v1
+model: convnext_tiny.fb_in22k_ft_in1k
+img_size: 384
+epochs: 12
+batch_size: 32
