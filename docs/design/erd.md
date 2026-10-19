@@ -180,9 +180,14 @@ erDiagram
 
     exercise {
         bigint id PK
-        varchar name
-        varchar muscle_group "(가정)"
-        varchar equipment "(가정)"
+        varchar source_id "원본 ID, 유일"
+        varchar name_ko
+        varchar name_en
+        varchar body_part "LOWER_BODY, BACK, CHEST, SHOULDER, ARM, CORE"
+        varchar equipment "BARBELL, DUMBBELL, CABLE, MACHINE, SMITH_MACHINE, PLATE, BODYWEIGHT"
+        tinyint is_active "제공 여부"
+        datetime created_at
+        datetime updated_at
     }
     routine {
         bigint id PK
@@ -247,6 +252,7 @@ erDiagram
     }
 ```
 
+- `exercise`는 [Workout 모델](./models/workout.md)의 운동이다. 행은 Flyway `R__workout_exercise_seed.sql`이 넣고 고치며 앱은 읽기만 한다. `source_id` 유일(`uk_exercise_source_id`), 지우지 않고 `is_active`로 제공을 멈춘다(REQ-WORKOUT-28).
 - `workout_session.client_uuid` 유일. 같은 UUID가 다시 오면 새로 만들지 않고 기존 세션을 돌려준다(ADR-0023).
 - 세션은 항상 폰이 업로드한다. 워치 전용 테이블은 없다(ADR-0002).
 - `adjustment`는 Coaching이 FastAPI에서 받은 결정을 Workout이 저장한 것이다. 전달 경로는 미결(요구사항 Coaching REQ-COACH-07).

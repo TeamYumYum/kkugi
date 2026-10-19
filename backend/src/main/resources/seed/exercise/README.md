@@ -4,10 +4,11 @@
 |---|---|
 | 상태 | 초안. 칸 값과 한국어 이름은 검토 전이다 |
 | 소유 | Workout |
-| 관련 | [요구사항 REQ-WORKOUT-04](../../../../../../docs/requirements/workout.md), [ERD 4장](../../../../../../docs/design/erd.md), [스키마 규칙 7·9장](../../../../../../docs/design/schema-rules.md) |
+| 관련 | [요구사항 REQ-WORKOUT-04](../../../../../../docs/requirements/workout.md), [Workout 모델 4장](../../../../../../docs/design/models/workout.md), [ERD 4장](../../../../../../docs/design/erd.md), [스키마 규칙 7장](../../../../../../docs/design/schema-rules.md) |
 
-운동 검색(REQ-WORKOUT-04)과 루틴에 담을 운동의 원본 데이터다. `exercise` 테이블에 넣을 원본으로 둔다.
-DB에 넣는 방식은 아직 정하지 않았다(스키마 규칙 9장 "기준 데이터 적재 방식"). 정해지기 전까지 코드에서 이 파일을 읽지 않는다.
+운동 검색(REQ-WORKOUT-04)과 루틴에 담을 운동을 고른 원본 기록이다. 289개 전체와 고르는 데 쓴 칸(헬스장 여부, 중복)이 들어 있다.
+DB에는 이 파일이 아니라 Flyway 반복 마이그레이션 [`R__workout_exercise_seed.sql`](../../db/migration/R__workout_exercise_seed.sql)이 넣는다(스키마 규칙 7장 "초기 데이터").
+그 SQL이 운동 목록의 원본이고, 이 CSV는 처음 변환에 쓴 기록으로 남긴다. 코드는 이 파일을 읽지 않는다.
 
 ## 출처와 라이선스
 
@@ -44,8 +45,30 @@ DB에 넣는 방식은 아직 정하지 않았다(스키마 규칙 9장 "기준 
 - **중복 2건**: 0095(→0093), 0302(→0081).
 - **그림 없음 19개**: 0003 0006 0007 0010 0011 0012 0040 0047 0073 0084 0088 0089 0097 0200 0230 0271 0283 0298 0302.
 - **헬스장 장비가 아닌 운동 16개**(`gym=N`): 밴드, 짐볼, 밸런스 보드를 쓰는 운동이다.
+- **`gym=Y`인데 짐볼·보수볼을 쓰는 운동 9개**: 0098 0208 0255 0258 0260 0263 0269 0295 0296. 이름에 "짐볼"이나 "보수볼"이 있고, `equipment_raw`에는 공이 빠진 행도 있다. 제공하지 않는다(Q-WORKOUT-03, 2026-10-16).
 - **없는 운동**: 힙 쓰러스트처럼 자주 하는 운동 중 원본에 없는 것이 있다.
+
+## SQL로 바꾼 방법
+
+S15P31E101-53에서 한 번 변환했다. 헬스장 장비 운동(`gym=Y`)이면서 중복이 아니고(`duplicate_of`가 빈) 이름에 "짐볼"·"보수볼"이 없는 262행을 골라 부위·장비를 코드로 바꾸고 작은따옴표를 이스케이프했다.
+저장소 루트에서 PowerShell로 실행하면 `VALUES` 아래에 들어갈 행 목록이 나온다. 헤더 주석과 `INSERT … AS new ON DUPLICATE KEY UPDATE` 틀은 SQL 파일에 있는 그대로 둔다.
+
+```powershell
+$bodyPart = @{ '하체'='LOWER_BODY'; '등'='BACK'; '가슴'='CHEST'; '어깨'='SHOULDER'; '팔'='ARM'; '코어'='CORE' }
+$equipment = @{ '바벨'='BARBELL'; '덤벨'='DUMBBELL'; '케이블'='CABLE'; '머신'='MACHINE'; '스미스머신'='SMITH_MACHINE'; '원판'='PLATE'; '맨몸'='BODYWEIGHT' }
+function q([string]$s) { "'" + $s.Replace("'", "''") + "'" }
+(Import-Csv -Encoding UTF8 backend/src/main/resources/seed/exercise/exercises.csv |
+    Where-Object { $_.gym -eq 'Y' -and $_.duplicate_of -eq '' -and $_.name_ko -notmatch '짐볼|보수볼' } |
+    ForEach-Object { "    ($(q $_.source_id), $(q $_.name_ko), $(q $_.name_en), '$($bodyPart[$_.body_part])', '$($equipment[$_.equipment])', TRUE)" }) -join ",`n"
+```
 
 ## 고치는 법
 
-값을 고치면 이 파일을 직접 고치고 MR에 무엇을 왜 바꿨는지 적는다. `source_id`는 바꾸지 않는다. 새 운동을 추가할 때 쓸 ID 규칙은 아직 정하지 않았다.
+운동 목록을 고칠 때는 `R__workout_exercise_seed.sql`을 직접 고치고 MR에 무엇을 왜 바꿨는지 적는다. 이 CSV는 다시 고치지 않는다.
+
+- `source_id`는 바꾸지 않는다. 같은 운동을 찾는 키이고, 루틴과 기록이 그 운동을 가리킨다.
+- 운동을 빼면 지워지지 않고 제공 중단이 된다. 다시 넣으면 다시 제공된다.
+- 새 운동을 추가할 때 쓸 ID 규칙은 아직 정하지 않았다.
+- 적용이 실패하면(예: 빈 이름이 `ck_exercise_name_not_blank`에 걸림) 운동 목록은 바뀌지 않고 백엔드 기동이 멈춘다. 파일을 고쳐도 Flyway가
+  `flyway_schema_history`의 실패 기록 때문에 다시 멈추므로, 그 DB에서 `DELETE FROM flyway_schema_history WHERE success = 0;`(또는 `flyway repair`)를
+  실행한 뒤 다시 띄운다. 2026-10-15 검증용 MySQL 8.4에서 이 순서로 복구되는 것을 확인했다.
