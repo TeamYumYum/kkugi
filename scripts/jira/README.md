@@ -44,10 +44,10 @@ python scripts/jira/create_issues.py --check
 items:
   - id: jira-script                  # 이 파일 안의 고유 식별자
     type: 작업                        # 에픽 | 스토리 | 작업 | 버그
-    summary: "Jira 업무 생성 스크립트 도입 (REST API, YAML 계획)"
+    summary: "[tools] Jira 업무 생성 스크립트 도입: REST API, YAML 계획"
     parent: S15P31E101-2              # 스토리·작업 필수. 에픽 키 또는 이 파일의 에픽 id
     priority: Medium                  # 필수. Highest | High | Medium | Low
-    story_points: 3                   # 에픽 제외 필수. 1 | 2 | 3 | 5 | 8
+    story_points: 3                   # 작업·버그 필수, 에픽·스토리 금지. 1 | 2 | 3 | 5 | 8
     assignee: me                      # 선택. me | accountId | 이메일
     labels: []                        # 선택. spike | followup
     blocked_by: [S15P31E101-43]       # 선택. is blocked by 로 연결
@@ -69,10 +69,10 @@ items:
 | --- | --- | --- |
 | `id` | O | 파일 안에서 고유한 식별자. `parent`, `blocked_by`, `relates_to`가 이 값으로 같은 파일의 항목을 가리킬 수 있다 |
 | `type` | O | `에픽`, `스토리`, `작업`, `버그`. 영어 이름(`Epic`, `Story`, `Task`, `Bug`)도 받는다. 하위 작업은 쓰지 않는다 |
-| `summary` | O | [컨벤션 3장](../../convention/jira-convention.md) 형식. 끝에 마침표를 붙이지 않는다 |
+| `summary` | O | [컨벤션 3장](../../convention/jira-convention.md) 형식. 끝에 마침표를 붙이지 않는다. 작업·버그는 표면 라벨(`[backend] `, `[android·backend] ` 등)로 시작하고, 에픽·스토리는 라벨을 붙이지 않는다 |
 | `parent` | 스토리·작업 O | 에픽 키, 또는 같은 파일에서 먼저 선언한 에픽의 `id`. 에픽에는 쓰지 않는다. 버그는 선택 |
 | `priority` | O | `Highest`, `High`, `Medium`, `Low`. `Lowest`와 누락은 거부한다(7장) |
-| `story_points` | 에픽 제외 O | `1`, `2`, `3`, `5`, `8` 중 하나(6장). 에픽에는 쓰지 않는다 |
+| `story_points` | 작업·버그 O | `1`, `2`, `3`, `5`, `8` 중 하나(6장). 에픽과 스토리에는 쓰지 않는다 |
 | `assignee` | X | `me`는 인증 계정, 그 밖은 accountId 또는 이메일. 비우면 미지정으로 둔다(5장) |
 | `labels` | X | `spike`, `followup`만(8장) |
 | `blocked_by` | X | 선행 항목. 키 또는 같은 파일의 `id`. 이 항목이 `is blocked by`, 선행 항목이 `blocks`가 되도록 연결한다 |
@@ -86,7 +86,7 @@ items:
 | 유형 | 필수 | 선택 |
 | --- | --- | --- |
 | 에픽 | 목적, 범위, 범위 밖, 완료 조건, 리뷰 | 배경, 관련 |
-| 스토리 | 배경, 목적, 범위, 범위 밖, 완료 조건, 판정 예상 | 선행 조건, 관련 |
+| 스토리 | 배경, 목적, 범위, 범위 밖, 완료 조건 | 선행 조건, 관련 |
 | 작업 | 배경, 목적, 범위, 완료 조건, 판정 예상 | 범위 밖, 선행 조건, 관련 |
 | 버그 | 재현 절차, 기대 결과, 실제 결과, 환경, 완료 조건 | 범위 밖, 판정 예상, 관련 |
 

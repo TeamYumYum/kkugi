@@ -5,7 +5,7 @@
 - 브랜치는 `main` 하나와 Jira 업무 항목 단위의 짧은 작업 브랜치만 둔다. `develop`·영역별 장기 통합 브랜치는 만들지 않는다.
 - `main`은 항상 빌드·검증이 통과하고 시연 가능한 상태를 유지한다. 통합 브랜치이자 기본 브랜치다.
 - `main`에는 직접 Push하지 않고 Merge Request를 통해서만 병합한다.
-- 하나의 Story는 폰·백엔드·마이그레이션을 포함해 **브랜치 하나, MR 하나**로 끝낸다(1 Story = 1 Branch = 1 MR).
+- 브랜치와 MR은 작업과 버그 단위로 만든다. **작업 하나는 브랜치 하나, MR 하나**로 끝낸다. 사용자 기능은 표면별 작업으로 나누고, 그 작업들을 묶는 스토리에는 브랜치를 만들지 않는다([ADR-0025](../docs/adr/0025-surface-task-unit.md), [Jira 컨벤션 2장](./jira-convention.md#2-이슈-유형과-계층)).
 - 데모·동결 시점은 `main`의 커밋에 태그로 표시한다(4장).
 
 ```text
@@ -70,9 +70,11 @@ Scope는 담당자가 아니라 실제 변경 영역(디렉터리)을 기준으�
 | `ml` | `ml/` 학습·평가·레지스트리 |
 | `contracts` | `contracts/` OpenAPI 산출물(재생성 커밋) |
 | `infra` | `infra/` compose·nginx·CI |
-| `docs` | `docs/` 문서, 루트 README·AGENTS |
+| `docs` | `docs/` 문서, `convention/` 컨벤션, 루트 README·AGENTS |
+| `tools` | `scripts/` 저장소 공통 도구, `.harness/` 검사 도구, `.claude/`·`.codex/` AI 스킬 |
 
-- 한 Story가 여러 영역을 바꾸면 커밋을 영역별로 나누되 브랜치는 하나로 둔다. 예: `feat(backend): …` → `feat(android): …` → `chore(contracts): …`.
+- 한 작업이 여러 영역을 바꾸면 커밋을 영역별로 나누되 브랜치는 하나로 둔다. 예: `feat(backend): …` → `chore(contracts): …`.
+- Jira 제목의 표면 라벨([Jira 컨벤션 3장](./jira-convention.md#3-제목))은 이 표의 단어를 쓴다. `contracts`는 라벨에 쓰지 않는다.
 - 여러 영역을 포괄하거나 Scope가 불필요하면 생략할 수 있다.
 - 커밋 메시지에는 Jira Issue Key를 필수로 넣지 않는다.
 - 제목은 변경 결과가 드러나는 명령형 표현으로 간결하게 작성한다.
