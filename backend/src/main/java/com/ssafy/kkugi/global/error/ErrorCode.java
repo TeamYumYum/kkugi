@@ -24,7 +24,11 @@ public enum ErrorCode {
     // 인증(docs/design/auth.md 6장). 보안 필터 단계의 실패는 위의 UNAUTHORIZED·FORBIDDEN을 쓴다
     AUTH_SOCIAL_TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "소셜 로그인 토큰이 유효하지 않다"),
     AUTH_TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "로그인이 만료되었다"),
-    AUTH_REFRESH_INVALID(HttpStatus.UNAUTHORIZED, "다시 로그인해야 한다");
+    AUTH_REFRESH_INVALID(HttpStatus.UNAUTHORIZED, "다시 로그인해야 한다"),
+
+    // Coaching 체중 기록(docs/requirements/coaching.md Q-COACH-15)
+    WEIGHT_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "체중은 20kg 이상 300kg 이하여야 한다"),
+    WEIGHT_DATE_IN_FUTURE(HttpStatus.BAD_REQUEST, "체중 기록 날짜는 미래일 수 없다");
 
     private final HttpStatus status;
     private final String message;

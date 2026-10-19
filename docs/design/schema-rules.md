@@ -47,7 +47,7 @@
 
 - 모든 테이블에 `created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)`. 갱신되는 테이블에 `updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)`. 마이그레이션으로 넣는 행(기준 데이터 등)은 이 기본값으로 채워진다.
 - JPA로 저장하는 entity는 같은 칸을 `@CreationTimestamp`(`@Column(updatable = false)`)와 `@UpdateTimestamp`로 채운다. 타입은 `LocalDateTime`이다. 앱이 읽기만 하는 entity는 이 칸을 매핑하지 않아도 된다. 공통 상위 클래스(`BaseEntity`)는 두지 않는다(팀 합의, 2026-10-15).
-- 로그·이력 테이블(`xp_log`, `weight_record`, `meal_prediction`)은 `updated_at`을 두지 않는다.
+- 로그·이력 테이블(`xp_log`, `meal_prediction`)은 `updated_at`을 두지 않는다. `weight_record`는 회원이 그날 체중을 고칠 수 있어(Q-COACH-15) `updated_at`을 둔다.
 - soft delete가 필요한 테이블에만 `deleted_at DATETIME(6) NULL`. 요구사항이 요구하지 않으면 두지 않는다. 현재 대상은 `meal`뿐이다.
 
 ## 4. 제약과 인덱스
@@ -58,12 +58,13 @@
   - `uk_member_device_member_id_install_id`
   - `uk_workout_session_client_uuid`
   - `uk_daily_goal_member_id_goal_date`
+  - `uk_weight_record_member_id_recorded_on`
   - `uk_weekly_report_member_id_week_start`
   - `uk_xp_log_source_type_source_id`
   - `uk_member_badge_member_id_badge_id`
   - `uk_meal_correction_prediction_id`
   - `uk_correction_review_correction_id`
-- 조회 패턴에 맞는 인덱스를 함께 만든다. 최소: `(member_id, eaten_at)`, `(member_id, started_at)`, `(member_id, recorded_at)`, `(member_id, goal_date)`.
+- 조회 패턴에 맞는 인덱스를 함께 만든다. 최소: `(member_id, eaten_at)`, `(member_id, started_at)`, `(member_id, goal_date)`. 체중 기록의 회원별 조회는 유일 키 `(member_id, recorded_on)`이 맡는다.
 - 외래 키는 5장 규칙을 따른다.
 
 ## 5. 도메인 경계와 외래 키 (가정)
