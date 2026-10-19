@@ -40,6 +40,7 @@ WORK_LONG_SIDE = 1024
 JPEG_QUALITY = 90
 SPLIT_BOUNDS = (80, 90)  # 0~79 train, 80~89 val, 90~99 test (세트 id 해시 % 100)
 MIN_TEST_PER_CLASS = 15
+MIN_BOX_PX = 8  # 작업본 좌표에서 너비·높이가 이보다 작은 상자는 라벨 오류로 보고 비운다(학습 `crop_box`와 같은 값)
 
 CODE_RE = re.compile(r"^\d{8}$")
 # xlsx 열 순서(헤더: 음식명, 중량(g), 에너지(kcal), 탄수화물(g), 당류(g), 지방(g), 단백질(g), 칼슘(mg), 인(mg),
@@ -173,6 +174,13 @@ class Box:
     def scaled(self, ratio: float, w: int, h: int) -> "Box":
         clamp = lambda v, hi: min(max(int(round(v * ratio)), 0), hi)  # noqa: E731
         return Box(clamp(self.xmin, w), clamp(self.ymin, h), clamp(self.xmax, w), clamp(self.ymax, h))
+
+
+def clean_box(box: Box | None) -> Box | None:
+    """퇴화한 상자(0크기 등 `MIN_BOX_PX` 미만)는 None으로 바꾼다. 학습은 상자가 없으면 dish, 그것도 없으면 전체 사진을 쓴다."""
+    if box is None or box.xmax - box.xmin < MIN_BOX_PX or box.ymax - box.ymin < MIN_BOX_PX:
+        return None
+    return box
 
 
 @dataclass
@@ -386,6 +394,7 @@ def build(image_zips: list[Path], label_zip: Path, xlsx: Path, out_root: Path, *
             sets_by_class[labels[stem].code].add(set_id_of(stem))
     split_map = assign_splits(sets_by_class)
     per_class: dict[str, Counter] = defaultdict(Counter)
+    degenerate: Counter = Counter()
     rows = []
     for src, dst in jobs:
         stem = Path(src).stem
@@ -399,6 +408,10 @@ def build(image_zips: list[Path], label_zip: Path, xlsx: Path, out_root: Path, *
         per_class[lb.code][split] += 1
         dish = lb.dish.scaled(ratio, work_w, work_h) if lb.dish else None
         food = lb.food.scaled(ratio, work_w, work_h) if lb.food else None
+        for kind, box in (("dish", dish), ("food", food)):
+            if box is not None and clean_box(box) is None:
+                degenerate[kind] += 1
+        dish, food = clean_box(dish), clean_box(food)
         rows.append({
             "stem": stem, "set_id": sid, "code": lb.code, "split": split,
             "raw_path": os.path.relpath(src, out), "work_path": os.path.relpath(dst, out),
@@ -423,6 +436,7 @@ def build(image_zips: list[Path], label_zip: Path, xlsx: Path, out_root: Path, *
         "classes_with_test_below_min": low_test,
         "no_food_box": sum(1 for r in rows if r["food_xmin"] == ""),
         "multi_food": sum(r["multi_food"] for r in rows),
+        "degenerate_boxes": {"food": degenerate["food"], "dish": degenerate["dish"]},
         "xlsx_name_mismatches": name_mismatches,
         "elapsed_sec": round(time.time() - t0),
     }
@@ -431,7 +445,7 @@ def build(image_zips: list[Path], label_zip: Path, xlsx: Path, out_root: Path, *
         log.warning("평가 분할이 %d장 미만인 클래스 %d개: %s", MIN_TEST_PER_CLASS, len(low_test), low_test[:10])
     if mlflow_uri:
         try:
-            _log_to_mlflow(mlflow_uri, out, stats)
+            _log_to_mlflow(mlflow_uri, out, stats, source="aihub-74 validation")
         except Exception as e:  # noqa: BLE001 - 서버가 죽어 있어도 빌드 결과는 유효하다
             log.warning("MLflow 기록 실패(%s): %s", mlflow_uri, e)
     else:
@@ -439,13 +453,14 @@ def build(image_zips: list[Path], label_zip: Path, xlsx: Path, out_root: Path, *
     return stats
 
 
-def _log_to_mlflow(uri: str, out: Path, stats: dict) -> None:
+def _log_to_mlflow(uri: str, out: Path, stats: dict, *, source: str) -> None:
     import mlflow
 
+    version = stats["dataset_version"]
     mlflow.set_tracking_uri(uri)
     mlflow.set_experiment("datasets")
-    with mlflow.start_run(run_name=DATASET_VERSION):
-        mlflow.set_tags({"dataset_version": DATASET_VERSION, "source": "aihub-74 validation"})
+    with mlflow.start_run(run_name=version):
+        mlflow.set_tags({"dataset_version": version, "source": source})
         mlflow.log_params({"long_side": WORK_LONG_SIDE, "split": "80/10/10 by set id", "classes": stats["classes"],
                            "images": stats["images"]})
         for name in ("stats.json", "classes.json", "split.json"):

@@ -1,0 +1,7 @@
+# v2 데이터셋(같은 음식 4쌍 병합, 396 클래스)으로 본 학습과 같은 설정 재학습 (S15P31E101-92)
+name: convnext_t_384_v2
+dataset_dir: C:/aihub/datasets/aihub74-val-v2
+model: convnext_tiny.fb_in22k_ft_in1k
+img_size: 384
+epochs: 12
+batch_size: 32

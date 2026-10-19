@@ -27,15 +27,33 @@ python ml/datasets/aihub74_build.py \
 | `labels.csv` | 사진 1장당 한 줄: `stem, set_id, code, split, 원본·작업본 크기, dish 상자, food 상자(작업본 좌표), multi_food` |
 | `split.json` | 세트 id → `train`/`val`/`test`(클래스별 80/10/10 층화). `_0`·`_1`(같은 음식의 정위·측위)은 항상 같은 분할 |
 | `classes.json` | 코드 → 이름, 1인분 중량(g), 영양 14항목. 영양DB xlsx는 코드 열이 없어 **행 순서 = 코드 오름차순**으로 짝짓는다 |
-| `stats.json` | 클래스별 분할 수, 평가 15장 미만 클래스, xlsx·xml 이름 불일치, 리사이즈 오류 |
+| `stats.json` | 클래스별 분할 수, 평가 15장 미만 클래스, xlsx·xml 이름 불일치, 리사이즈 오류, 퇴화 상자 수 |
 
 - 라벨 좌표가 원본 픽셀 기준이라 EXIF 회전을 적용하지 않는다. 학습 쪽도 같은 규칙을 써야 한다.
 - 음식 상자는 xml의 `dish`가 아닌 객체 중 가장 큰 것이고, 클래스는 폴더 코드다.
+- 작업본 좌표에서 너비나 높이가 8px(`MIN_BOX_PX`, 학습 `crop_box`와 같은 값) 미만인 상자는 라벨 오류로 보고 비운다.
+  학습은 음식 상자가 없으면 dish 상자, 그것도 없으면 전체 사진을 쓴다.
 - `MLFLOW_TRACKING_URI`가 있으면 experiment `datasets`에 run을 만들어 태그 `dataset_version`과 `stats.json`·`classes.json`·`split.json`을 올린다. 없으면 건너뛴다.
 - 재실행하면 완료 표시(`raw/.extracted_<zip>`)가 있는 zip과 손상되지 않은 작업본은 건너뛴다. 내부 zip을 푸는 도중 멈췄으면
   `_inner/`에 남은 zip부터 이어서 푼다. 원본 zip은 `--delete-zips`를 줄 때만 지운다.
 - 분할은 같은 입력에서 항상 같다. 다만 클래스 안 순위로 자르므로 세트가 늘거나 줄면 경계 세트의 분할이 바뀔 수 있다.
   **다음 데이터셋 버전은 이전 `split.json`을 이어받고 새 세트만 배정**해야 버전 간 평가 비교가 유지된다(S15P31E101-86·89에서 설계).
+
+## 다음 버전 파생 (`aihub74_derive.py`)
+
+이미 빌드한 버전에서 같은 음식 클래스를 합친 다음 버전을 만든다. zip을 다시 풀거나 작업본을 다시 만들지 않는다.
+
+```bash
+python ml/datasets/aihub74_derive.py --base C:/aihub/datasets/aihub74-val-v1 --version aihub74-val-v2
+```
+
+- 병합표 [`aihub74_merges.csv`](aihub74_merges.csv)(`code,into,reason`)의 `code` 사진을 `into` 클래스로 옮긴다. 이름만 다른 같은 음식만
+  넣고, 영양이 다른 비슷한 음식(순대국밥·순대국 등)은 합치지 않는다. 합친 클래스의 이름·1인분 중량·영양은 `into` 값을 쓰고
+  `classes.json`에 `merged_from`을 남긴다. 연쇄(대표 코드가 다시 합쳐짐), 자기 자신, 중복은 거부한다.
+- 분할은 base의 `split.json`을 그대로 이어받는다. 그래서 base와 test 사진이 같아 버전 사이 비교가 된다.
+- `labels.csv`의 `raw_path`·`work_path`는 새 디렉터리 기준 상대 경로로 base의 파일을 가리킨다. base 디렉터리를 지우거나 옮기지 않는다.
+- 퇴화 상자 규칙을 다시 적용하고, `stats.json`에 `base_version`, `merges`(코드별 옮긴 사진 수), `degenerate_boxes`를 남긴다.
+- v2(`aihub74-val-v2`, S15P31E101-92): 4쌍 병합으로 396 클래스, 사진 79,990장, 퇴화 상자 food 1·dish 2.
 
 검증: `python -m pytest ml/datasets/tests -q` (실제 데이터 없이 합성 입력으로 돈다).
 

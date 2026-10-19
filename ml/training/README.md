@@ -19,6 +19,7 @@ python ml/training/train_classifier.py --config ml/training/configs/exp50_convne
 | `configs/base.yaml` | 기본값 전체를 보여 주는 참고 파일. 실행에는 쓰지 않으며, 실제 기본값의 출처는 `train_classifier.py`의 `DEFAULTS`다. 다른 파일은 바꾼 값만 적는다 |
 | `configs/exp50_*.yaml` | 첫 실험: 50 클래스 부분집합, 모델 2종 × 해상도 224·384, 5 epoch |
 | `configs/convnext_t_384.yaml`, `convnext_t_384_repeat.yaml` | 400 클래스 본 학습과 재현성 확인용 재학습 |
+| `configs/convnext_t_384_v2.yaml` | v2 데이터셋(같은 음식 4쌍 병합, 396 클래스)으로 본 학습과 같은 설정 재학습 |
 
 | 산출물(`<out>/<name>/`) | 내용 |
 | --- | --- |
