@@ -9,3 +9,6 @@
 # 루트 파이썬 도구(scripts/)의 테스트 산출물
 __pycache__/
 .pytest_cache/
+# IntelliJ IDEA 설정과 모듈 파일은 개인 환경이다(android/.gitignore와 같다)
+.idea/
+*.iml
