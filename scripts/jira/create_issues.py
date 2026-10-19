@@ -37,6 +37,10 @@ ISSUE_TYPES: dict[str, dict[str, Any]] = {
 }
 PRIORITIES = ("Highest", "High", "Medium", "Low")  # 7장. Lowest는 쓰지 않고 기본값 Low를 방치하지 않는다
 STORY_POINTS = (1, 2, 3, 5, 8)  # 6장
+POINTED_TYPES = ("작업", "버그")  # 6장. 에픽과 스토리는 포인트 없이 연결된 작업의 합으로 본다
+# 3장. Git 컨벤션 3장 Scope 표의 순서(contracts 제외)이고, chore는 저장소를 바꾸지 않는 항목에 쓰는 Jira 전용 라벨이다
+SURFACE_LABELS = ("android", "wear", "backend", "web", "ai", "ml", "infra", "docs", "tools", "chore")
+SURFACE_LABEL_PATTERN = re.compile(r"^\[([^\]]*)\] \S")
 LABELS = ("spike", "followup")  # 8장
 STORY_POINTS_FIELD = "customfield_10031"  # 5장
 STORY_POINTS_FIELD_NAMES = ("story points", "스토리 포인트", "story point estimate")
@@ -49,7 +53,7 @@ SECTION_ORDER = (
 )
 SECTION_RULES: dict[str, dict[str, tuple[str, ...]]] = {
     "에픽": {"required": ("목적", "범위", "범위 밖", "완료 조건", "리뷰"), "optional": ("배경", "관련")},
-    "스토리": {"required": ("배경", "목적", "범위", "범위 밖", "완료 조건", "판정 예상"),
+    "스토리": {"required": ("배경", "목적", "범위", "범위 밖", "완료 조건"),
              "optional": ("선행 조건", "관련")},
     "작업": {"required": ("배경", "목적", "범위", "완료 조건", "판정 예상"),
            "optional": ("범위 밖", "선행 조건", "관련")},
@@ -191,6 +195,7 @@ def validate_items(items: list[Any]) -> None:
         item["summary"] = summary.strip()
         if item["summary"].endswith("."):
             raise PlanError(f"{label}.summary 끝에 마침표를 붙이지 않습니다(컨벤션 3장).")
+        validate_surface_label(label, type_name, item["summary"])
 
         parent = item.get("parent")
         if type_name == "에픽":
@@ -218,9 +223,9 @@ def validate_items(items: list[Any]) -> None:
         item["priority"] = priority
 
         story_points = item.get("story_points")
-        if type_name == "에픽":
+        if type_name not in POINTED_TYPES:
             if story_points is not None:
-                raise PlanError(f"{label}: 에픽에는 story_points를 넣지 않습니다(컨벤션 6장).")
+                raise PlanError(f"{label}: {type_name}에는 story_points를 넣지 않습니다(컨벤션 6장).")
         elif isinstance(story_points, bool) or story_points not in STORY_POINTS:
             raise PlanError(
                 f"{label}.story_points는 {', '.join(map(str, STORY_POINTS))} 중 하나여야 합니다(컨벤션 6장)."
@@ -268,6 +273,26 @@ def validate_items(items: list[Any]) -> None:
     duplicated = sorted({summary for summary in summaries if summaries.count(summary) > 1})
     if duplicated:
         raise PlanError(f"계획 안에서 제목이 중복됩니다: {', '.join(duplicated)}")
+
+
+def validate_surface_label(label: str, type_name: str, summary: str) -> None:
+    """작업·버그 제목은 MR이 바꾸는 표면 라벨로 시작하고, MR이 없는 에픽·스토리 제목에는 라벨이 없다."""
+    if type_name not in POINTED_TYPES:
+        if summary.startswith("["):
+            raise PlanError(f"{label}.summary: {type_name}에는 표면 라벨을 붙이지 않습니다(컨벤션 3장).")
+        return
+    match = SURFACE_LABEL_PATTERN.match(summary)
+    if not match:
+        raise PlanError(f"{label}.summary는 '[<표면 라벨>] '로 시작해야 합니다(컨벤션 3장): {summary}")
+    words = match.group(1).split("·")
+    unknown = [word for word in words if word not in SURFACE_LABELS]
+    if unknown:
+        raise PlanError(
+            f"{label}.summary의 표면 라벨은 {', '.join(SURFACE_LABELS)}만 쓸 수 있습니다(컨벤션 3장): {', '.join(unknown)}"
+        )
+    order = [SURFACE_LABELS.index(word) for word in words]
+    if order != sorted(set(order)):
+        raise PlanError(f"{label}.summary의 표면 라벨은 중복 없이 {'·'.join(SURFACE_LABELS)} 순서로 씁니다(컨벤션 3장).")
 
 
 def validate_body(label: str, type_name: str, body: Any) -> None:
@@ -400,7 +425,7 @@ def issue_fields(
     parent_key = resolve_parent(item.get("parent"), items_by_id)
     if parent_key:
         fields["parent"] = {"key": parent_key}
-    if item["type"] != "에픽":
+    if item["type"] in POINTED_TYPES:
         fields[story_points_field] = item["story_points"]
     if item.get("labels"):
         fields["labels"] = list(item["labels"])
@@ -631,7 +656,7 @@ def render_draft(items: list[dict[str, Any]], items_by_id: dict[str, dict[str, A
             ("상위 항목", describe_parent(item, items_by_id)),
             ("담당자", assignee_text),
             ("우선순위", item["priority"]),
-            ("포인트", "(에픽은 없음)" if item["type"] == "에픽" else str(item["story_points"])),
+            ("포인트", str(item["story_points"]) if item["type"] in POINTED_TYPES else "(에픽·스토리는 없음)"),
             ("레이블", ", ".join(item.get("labels") or []) or "(없음)"),
             ("선행·관련 연결", describe_links(item)),
             ("자동화 ID", str(item.get("automation_id") or "(미리보기에서 발급)")),

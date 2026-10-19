@@ -1,4 +1,4 @@
-"""create_issues.py의 네트워크 없는 검증. 플랜 S15P31E101-48 3장의 T1~T15에 대응한다."""
+"""create_issues.py의 네트워크 없는 검증. 플랜 S15P31E101-48 3장의 T1~T15와 S15P31E101-105 3장의 T18~T23에 대응한다."""
 
 from __future__ import annotations
 
@@ -39,14 +39,12 @@ def story_item(**overrides):
         "summary": "온보딩: 폰 온보딩 화면 (REQ-MEMBER-05)",
         "parent": "S15P31E101-28",
         "priority": "High",
-        "story_points": 5,
         "body": {
             "배경": "온보딩이 없다",
             "목적": "회원은 온보딩을 마칠 수 있다",
-            "범위": ["member_profile", "온보딩 API", "폰 화면"],
+            "범위": ["S15P31E101-201 저장 기반", "S15P31E101-202 온보딩 API", "S15P31E101-203 폰 화면"],
             "범위 밖": "프로필 수정",
-            "완료 조건": ["REQ-MEMBER-05 인수 조건 시연"],
-            "판정 예상": "엄격. 마이그레이션 포함",
+            "완료 조건": ["연결된 작업이 모두 완료된다", "REQ-MEMBER-05 인수 조건 시연"],
         },
     }
     item.update(overrides)
@@ -57,7 +55,7 @@ def task_item(**overrides):
     item = {
         "id": "task-1",
         "type": "작업",
-        "summary": "Jira 업무 생성 스크립트 도입",
+        "summary": "[tools] Jira 업무 생성 스크립트 도입",
         "parent": "S15P31E101-2",
         "priority": "Medium",
         "story_points": 3,
@@ -77,7 +75,7 @@ def bug_item(**overrides):
     item = {
         "id": "bug-1",
         "type": "버그",
-        "summary": "온보딩 중 앱을 종료하고 다시 실행하면 홈으로 들어간다",
+        "summary": "[android] 온보딩 중 앱을 종료하고 다시 실행하면 홈으로 들어간다",
         "priority": "Highest",
         "story_points": 2,
         "body": {
@@ -225,7 +223,7 @@ def test_story_points_priority_labels_sets():
     with pytest.raises(ci.PlanError, match="쓰지 않는 절"):
         validate(not_allowed)
     with pytest.raises(ci.PlanError, match="마침표"):
-        validate(task_item(summary="문장으로 끝난다."))
+        validate(task_item(summary="[tools] 문장으로 끝난다."))
     with pytest.raises(ci.PlanError, match="제목이 중복"):
         validate(task_item(), task_item(id="task-2"))
     normalized = [task_item(type="Task", priority="medium")]
@@ -249,7 +247,7 @@ def test_issue_fields_for_task():
     fields = ci.issue_fields(item, config, {"task-1": item}, "10002", "customfield_10031", None)
     assert fields["project"] == {"key": "S15P31E101"}
     assert fields["issuetype"] == {"id": "10002"}
-    assert fields["summary"] == "Jira 업무 생성 스크립트 도입"
+    assert fields["summary"] == "[tools] Jira 업무 생성 스크립트 도입"
     assert fields["parent"] == {"key": "S15P31E101-2"}
     assert fields["priority"] == {"name": "Medium"}
     assert fields["customfield_10031"] == 3
@@ -306,7 +304,7 @@ def test_apply_stops_on_duplicate_automation_id(tmp_path):
 def test_apply_blocks_same_summary_unless_allowed(tmp_path):
     path = write_plan(tmp_path, task_item())
     plan = ci.load_plan(path)
-    client = FakeClient(summaries={"Jira 업무 생성 스크립트 도입": [{"key": "S15P31E101-5"}]})
+    client = FakeClient(summaries={"[tools] Jira 업무 생성 스크립트 도입": [{"key": "S15P31E101-5"}]})
     with pytest.raises(ci.PlanError, match="같은 제목"):
         ci.apply_plan(path, plan, client)
     assert client.created == []
@@ -316,7 +314,7 @@ def test_apply_blocks_same_summary_unless_allowed(tmp_path):
 
 def create_epic_and_two_tasks(tmp_path: Path) -> tuple[Path, FakeClient, list[str]]:
     second = task_item(
-        id="task-2", parent="epic-1", summary="두 번째 작업",
+        id="task-2", parent="epic-1", summary="[tools] 두 번째 작업",
         blocked_by=["task-1"], relates_to=["S15P31E101-19"],
     )
     path = write_plan(tmp_path, epic_item(), task_item(parent="epic-1"), second)
@@ -330,7 +328,7 @@ def create_epic_and_two_tasks(tmp_path: Path) -> tuple[Path, FakeClient, list[st
 def test_apply_creates_in_order_and_links(tmp_path):
     path, client, keys = create_epic_and_two_tasks(tmp_path)
     summaries = [fields["summary"] for _, fields in client.created]
-    assert summaries == ["프로젝트 기반 정비", "Jira 업무 생성 스크립트 도입", "두 번째 작업"]
+    assert summaries == ["프로젝트 기반 정비", "[tools] Jira 업무 생성 스크립트 도입", "[tools] 두 번째 작업"]
     assert client.created[1][1]["parent"] == {"key": keys[0]}
     assert client.created[2][1]["parent"] == {"key": keys[0]}
     assert "customfield_10031" not in client.created[0][1]
@@ -421,7 +419,7 @@ def test_preview_renders_draft_table():
     out = ci.render_draft([item], {"task-1": item})
     for row in (
         "| 유형 | 작업 |",
-        "| 제목 | Jira 업무 생성 스크립트 도입 |",
+        "| 제목 | [tools] Jira 업무 생성 스크립트 도입 |",
         "| 상위 항목 | S15P31E101-2 |",
         "| 담당자 | (미지정) |",
         "| 우선순위 | Medium |",
@@ -436,7 +434,7 @@ def test_preview_renders_draft_table():
     assert "**범위**:\n- 스크립트\n- 테스트" in out
     assert ci.render_draft([], {}).startswith("생성할 Jira 업무 항목이 없습니다")
     existing = task_item(
-        id="task-2", summary="기존 항목", jira_key="S15P31E101-50", relates_to=["S15P31E101-9", "task-1"]
+        id="task-2", summary="[tools] 기존 항목", jira_key="S15P31E101-50", relates_to=["S15P31E101-9", "task-1"]
     )
     links = ci.render_links([item, existing], {"task-1": item, "task-2": existing})
     assert links.startswith("연결 예정")
@@ -467,7 +465,7 @@ def test_real_client_search_filters_and_verify(tmp_path):
     path = write_plan(
         tmp_path,
         task_item(jira_key="S15P31E101-1"),
-        task_item(id="task-2", summary="둘째", jira_key="S15P31E101-2"),
+        task_item(id="task-2", summary="[tools] 둘째", jira_key="S15P31E101-2"),
     )
     plan = ci.load_plan(path)
     client = StubClient({
@@ -485,3 +483,70 @@ def test_broken_yaml_is_plan_error(tmp_path):
     path.write_text("items:\n  - id: [unclosed\n", encoding="utf-8")
     with pytest.raises(ci.PlanError, match="YAML"):
         ci.load_plan(path)
+
+
+# T18
+def test_story_has_no_points():
+    validate(story_item())
+    with pytest.raises(ci.PlanError, match="story_points"):
+        validate(story_item(story_points=5))
+    with pytest.raises(ci.PlanError, match="story_points"):
+        validate(task_item(story_points=None))
+    with pytest.raises(ci.PlanError, match="story_points"):
+        validate(bug_item(story_points=None))
+
+
+# T19
+def test_story_fields_omit_points():
+    story = story_item(automation_id=AID)
+    config = FakeClient().config
+    fields = ci.issue_fields(story, config, {"story-1": story}, "10001")
+    assert "customfield_10031" not in fields
+    assert "| 포인트 | (에픽·스토리는 없음) |" in ci.render_draft([story], {"story-1": story})
+    task = task_item(automation_id=AID)
+    assert ci.issue_fields(task, config, {"task-1": task}, "10002")["customfield_10031"] == 3
+
+
+# T20
+def test_story_body_has_no_judgement():
+    assert "판정 예상" not in ci.SECTION_RULES["스토리"]["required"]
+    judged = story_item()
+    judged["body"]["판정 예상"] = "표준"
+    with pytest.raises(ci.PlanError, match="쓰지 않는 절"):
+        validate(judged)
+
+
+# T21
+def test_surface_label_required():
+    with pytest.raises(ci.PlanError, match="표면 라벨"):
+        validate(task_item(summary="Jira 업무 생성 스크립트 도입"))
+    with pytest.raises(ci.PlanError, match="표면 라벨"):
+        validate(bug_item(summary="온보딩 중 앱을 종료하고 다시 실행하면 홈으로 들어간다"))
+    with pytest.raises(ci.PlanError, match="표면 라벨"):
+        validate(task_item(summary="[tools]Jira 업무 생성 스크립트 도입"))
+
+
+# T22
+@pytest.mark.parametrize("summary", [
+    "[frontend] 화면", "[backend·android] 화면", "[backend·backend] API", "[contracts] 재생성", "[] 빈 라벨",
+    "[Backend] 대문자",
+])
+def test_surface_label_vocabulary_and_order_rejected(summary):
+    with pytest.raises(ci.PlanError, match="표면 라벨"):
+        validate(task_item(summary=summary))
+
+
+@pytest.mark.parametrize("summary", [
+    "[android·backend] 당일 식사 수정·삭제 (REQ-MEAL-09)", "[chore] 기획 발표 자료 준비", "[docs·tools] 컨벤션과 스크립트",
+    "[ai·ml] 분류기 서빙: MLflow 등록 스크립트, onnxruntime 로더",
+])
+def test_surface_label_vocabulary_and_order_accepted(summary):
+    validate(task_item(summary=summary))
+
+
+# T23
+def test_epic_and_story_have_no_label():
+    with pytest.raises(ci.PlanError, match="표면 라벨"):
+        validate(epic_item(summary="[docs] 프로젝트 기반 정비"))
+    with pytest.raises(ci.PlanError, match="표면 라벨"):
+        validate(story_item(summary="[android·backend] 온보딩 (REQ-MEMBER-05)"))
