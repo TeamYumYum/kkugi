@@ -128,3 +128,20 @@ def test_score_cli(tmp_path, capsys):
     assert result["metrics"]["name"]["f1"] == 1.0
     assert "F1 1.0" in capsys.readouterr().out
     assert score(labels, preds)["metrics"] == result["metrics"]
+
+
+def test_grams_optional(tmp_path):
+    """실사용 사진 라벨은 음식명만 있어도 된다. 그램 지표는 정답 그램이 있는 항목만 센다(S15P31E101-87)."""
+    from photo_meal.dataset import load_dataset
+    from photo_meal.scoring import score_sample
+
+    img = tmp_path / "a.jpg"
+    img.write_bytes(b"")
+    (tmp_path / "labels.jsonl").write_text(
+        '{"id": "1", "image": "a.jpg", "meal_type": "LUNCH", "items": [{"name": "제육덮밥"}, {"name": "쌀밥", "grams": 210}]}\n',
+        encoding="utf-8",
+    )
+    samples = load_dataset(tmp_path / "labels.jsonl", check_images=False)
+    assert samples[0].items[0].grams is None and samples[0].items[1].grams == 210
+    r = score_sample(samples[0], [{"name": "제육덮밥", "estimated_grams": 400}, {"name": "쌀밥", "estimated_grams": 189}])
+    assert r["tp"] == 2 and len(r["grams_apes"]) == 1 and r["grams_apes"][0] == 10.0

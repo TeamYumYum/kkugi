@@ -131,7 +131,7 @@ def score_sample(sample: Sample, preds: list[dict]) -> dict[str, Any]:
         pred_grams = _num(pred.get("estimated_grams"))
         pred_kcal = _num(pred.get("kcal"))
 
-        g_ape = ape(pred_grams, gt.grams)
+        g_ape = ape(pred_grams, gt.grams) if gt.grams is not None else None
         k_ape = ape(pred_kcal, gt.kcal) if gt.kcal is not None else None
         # 밀도(kcal/g) 오차 = 그램 오차를 소거한 순수 계수 오차.
         # kcal 오차는 그램 오차와 계수 오차의 합이라 부호가 반대면 상쇄된다.

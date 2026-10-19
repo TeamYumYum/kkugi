@@ -26,7 +26,7 @@ class DatasetError(ValueError):
 @dataclass
 class GtItem:
     name: str
-    grams: float
+    grams: float | None = None  # 실사용 사진은 이름만 적어도 된다(S15P31E101-87). 없으면 그램 지표에서 빠진다
     kcal: float | None = None
     kcal_source: str | None = None
     aliases: list[str] = field(default_factory=list)
@@ -106,7 +106,7 @@ def load_dataset(path: Path, *, check_images: bool = True) -> list[Sample]:
             items.append(
                 GtItem(
                     name=i["name"],
-                    grams=float(i["grams"]),
+                    grams=_optional_float(i.get("grams")),
                     kcal=_optional_float(i.get("kcal")),
                     kcal_source=src,
                     aliases=list(i.get("aliases", [])),
