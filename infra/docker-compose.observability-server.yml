@@ -1,0 +1,80 @@
+# 관측 서버 전용 compose(ADR-0020). 관측 저장소와 Grafana만 띄우고, backend와 Alloy는 backend 서버에 남는다.
+# 설정 파일은 로컬 overlay(docker-compose.observability.yml)와 같은 observability/ 아래 파일을 쓴다. 저장소 루트에서:
+#   docker compose -f infra/docker-compose.observability-server.yml --env-file infra/.env up -d
+# 데이터는 backend 서버의 Alloy가 보내기만 한다: 지표 → 9090(remote write), 로그 → 3100, 추적 → 4317(OTLP gRPC).
+# 수신 포트(9090·3100·4317)는 인증이 없으므로 Lightsail 방화벽에서 backend 서버의 공인 IP(/32)만 허용한다.
+# Grafana는 127.0.0.1에만 열고 SSH 터널로 접속한다. 이미지 버전은 로컬 overlay와 같게 고정한다.
+
+name: kkugi-observability
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  loki:
+    <<: *defaults
+    image: grafana/loki:3.7.8
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./observability/loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    ports:
+      - "3100:3100"
+
+  tempo:
+    <<: *defaults
+    image: grafana/tempo:3.1.0
+    command: ["-target=all", "-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    ports:
+      # Alloy가 보내는 OTLP gRPC. 조회 포트 3200은 Grafana만 쓰므로 열지 않는다
+      - "4317:4317"
+
+  prometheus:
+    <<: *defaults
+    image: prom/prometheus:v3.15.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=14d
+      # 직접 수집하지 않고 Alloy가 보내는 지표를 /api/v1/write로 받는다
+      - --web.enable-remote-write-receiver
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+
+  grafana:
+    <<: *defaults
+    image: grafana/grafana:13.2.3
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?infra/.env에 GRAFANA_ADMIN_USER를 넣으세요}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?infra/.env에 GRAFANA_ADMIN_PASSWORD를 넣으세요}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+    ports:
+      - "127.0.0.1:${GRAFANA_HOST_PORT:-3000}:3000"
+
+volumes:
+  loki-data:
+  tempo-data:
+  prometheus-data:
+  grafana-data:
