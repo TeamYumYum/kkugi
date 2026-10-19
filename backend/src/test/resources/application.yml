@@ -19,6 +19,17 @@ spring:
       host: localhost
       port: 6379
 
+kkugi:
+  auth:
+    # 테스트 전용 서명 키. 실제 키가 아니며 운영에 쓰지 않는다
+    jwt-secret: test-only-jwt-secret-not-for-production-0123456789
+  oauth:
+    kakao:
+      user-info-uri: https://kapi.kakao.com/v2/user/me
+    google:
+      token-info-uri: https://oauth2.googleapis.com/tokeninfo
+      client-id: test-google-client-id
+
 management:
   health:
     # 테스트 환경에는 Redis가 없다. 연결은 처음 쓸 때 맺으므로 컨텍스트 기동은 막지 않는다

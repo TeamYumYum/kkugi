@@ -1,30 +1,50 @@
 package com.ssafy.kkugi.global.security;
 
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
- * 보안 필터 체인의 최소 골격.
+ * 보안 필터 체인(ADR-0019, docs/design/auth.md).
  *
- * <p><b>D(Spring 홈) 확정 전 초안.</b> 세션 없는(stateless) REST API만 전제로 한다. 인증 방식(JWT·OAuth 카카오/구글, 토큰 저장
- * 위치)은 아직 정하지 않았다.
- *
- * <p>TODO(1주차 이후, D·C): 인증 방식이 정해지면 {@code anyRequest().permitAll()}을 {@code authenticated()}로 바꾸고
- * 인증 필터와 401·403 응답(ApiResponse 모양)을 붙인다. 지금은 모든 요청을 허용한다.
+ * <p>세션 없는 REST API다. 공개 경로를 뺀 모든 요청은 {@code Authorization: Bearer} 액세스 토큰이 있어야 한다. 검증은 Spring
+ * Security 리소스 서버가 {@link JwtDecoder}로 하고, 토큰이 없거나 틀리면 401, 역할이 모자라면 403을 {@code ApiResponse} 모양으로
+ * 쓴다. 관리자 API는 {@code @PreAuthorize("hasRole('ADMIN')")}로 건다.
  */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
+@RequiredArgsConstructor
 public class SecurityConfig {
 
-    /** 인증 없이 열어 두는 경로. 인증 도입 뒤에도 유지된다. */
+    /**
+     * 인증 없이 열어 두는 경로. actuator는 관리 포트(8081)에만 있고 nginx가 프록시하지 않아 compose 내부망에서만 닿는다. 노출 범위는 {@code
+     * observability.yml}의 endpoint 설정이 정한다.
+     */
     static final String[] PUBLIC_PATHS = {
-        "/actuator/health", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"
+        "/actuator/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"
     };
+
+    /** 토큰을 얻는 경로. POST만 연다(docs/design/auth.md 4장). */
+    static final String[] PUBLIC_AUTH_PATHS = {"/api/v1/auth/login/**", "/api/v1/auth/refresh"};
+
+    private final JwtDecoder jwtDecoder;
+    private final MemberJwtAuthenticationConverter jwtAuthenticationConverter;
+    private final ApiResponseSecurityErrorHandler securityErrorHandler;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -38,9 +58,43 @@ public class SecurityConfig {
                         auth ->
                                 auth.requestMatchers(PUBLIC_PATHS)
                                         .permitAll()
-                                        // TODO: 인증 방식 확정 후 authenticated()로 바꾼다(1주차 임시 전체 허용)
+                                        .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_PATHS)
+                                        .permitAll()
                                         .anyRequest()
-                                        .permitAll());
+                                        .authenticated())
+                .oauth2ResourceServer(
+                        oauth2 ->
+                                oauth2.bearerTokenResolver(publicAuthPathAwareResolver())
+                                        .jwt(
+                                                jwt ->
+                                                        jwt.decoder(jwtDecoder)
+                                                                .jwtAuthenticationConverter(
+                                                                        jwtAuthenticationConverter))
+                                        .authenticationEntryPoint(securityErrorHandler)
+                                        .accessDeniedHandler(securityErrorHandler))
+                .exceptionHandling(
+                        handling ->
+                                handling.authenticationEntryPoint(securityErrorHandler)
+                                        .accessDeniedHandler(securityErrorHandler));
         return http.build();
+    }
+
+    /**
+     * 토큰을 얻는 공개 경로에서는 {@code Authorization} 헤더를 보지 않는다. 폰이 모든 요청에 헤더를 붙이면 만료된 액세스 토큰이 재발급 요청에도
+     * 실리는데, 리소스 서버는 permitAll보다 먼저 토큰을 검증해 401을 내기 때문이다(docs/design/auth.md 5.3절).
+     */
+    static BearerTokenResolver publicAuthPathAwareResolver() {
+        PathPatternRequestMatcher.Builder matchers = PathPatternRequestMatcher.withDefaults();
+        RequestMatcher publicAuth =
+                new OrRequestMatcher(
+                        java.util.Arrays.stream(PUBLIC_AUTH_PATHS)
+                                .map(
+                                        pattern ->
+                                                (RequestMatcher)
+                                                        matchers.matcher(HttpMethod.POST, pattern))
+                                .toList());
+        DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
+        return (HttpServletRequest request) ->
+                publicAuth.matches(request) ? null : delegate.resolve(request);
     }
 }

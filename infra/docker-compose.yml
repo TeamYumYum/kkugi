@@ -76,6 +76,12 @@ services:
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       SERVER_PORT: "8080"
+      # 인증(docs/design/auth.md 7장). 서명 키는 필수 Secret이라 기본값을 두지 않는다
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET}
+      AUTH_DEV_LOGIN_ENABLED: ${AUTH_DEV_LOGIN_ENABLED:-false}
+      AUTH_ACCESS_TTL_MINUTES: ${AUTH_ACCESS_TTL_MINUTES:-30}
+      AUTH_REFRESH_TTL_DAYS: ${AUTH_REFRESH_TTL_DAYS:-14}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
       # 결정 필요: backend가 FastAPI 주소를 읽을 변수 이름(infrastructure/ai 담당과 합의)
       AI_BASE_URL: http://ai:8000
       TZ: Asia/Seoul
