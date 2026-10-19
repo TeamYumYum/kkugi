@@ -1,12 +1,13 @@
 # 최소 관측 환경 overlay(지표·로그·추적). 기존 compose에 -f로 겹칠 때만 켜진다. 저장소 루트에서:
 #   sh infra/observability/otel/download-agent.sh
 #   docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability.yml --env-file infra/.env up -d --build
-# 경로: 지표 backend:8081 ← Prometheus scrape / 로그 Docker → Alloy → Loki / 추적 agent → Alloy → Tempo
+# 경로: 지표 backend:8081 → Alloy → Prometheus(remote write) / 로그 Docker → Alloy → Loki / 추적 agent → Alloy → Tempo
+# 모든 관측 데이터는 Alloy에서 저장소 쪽으로만 흐른다. 저장소는 backend에 요청하지 않는다(ADR-0020).
 # 관측 포트는 모두 127.0.0.1에만 연다. 이미지 버전은 고정한다. 보관: Prometheus 14일, Loki·Tempo 7일.
 
 services:
   # backend에 OTel Java Agent를 붙인다. 이 overlay를 빼면 agent 없이 뜬다.
-  # agent는 추적만 보낸다(지표는 Prometheus scrape, 로그는 Docker 로그 → Alloy).
+  # agent는 추적만 보낸다(지표는 Alloy가 관리 포트에서 수집, 로그는 Docker 로그 → Alloy).
   backend:
     environment:
       APP_ENV: ${APP_ENV:-local}
@@ -50,6 +51,7 @@ services:
     depends_on:
       - loki
       - tempo
+      - prometheus
     ports:
       - "127.0.0.1:${ALLOY_HOST_PORT:-12345}:12345"
 
@@ -77,6 +79,8 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=14d
+      # 직접 수집하지 않고 Alloy가 보내는 지표를 /api/v1/write로 받는다
+      - --web.enable-remote-write-receiver
     volumes:
       - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
