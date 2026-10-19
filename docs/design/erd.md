@@ -167,13 +167,19 @@ erDiagram
 
 소유 B. 폰 운동 기록은 MVP1, 워치 기록과 소모 칼로리·PR은 MVP2다. 서버 테이블이며 Room 스키마는 11장.
 
+`exercise`는 구현되어 있다. 나머지는 2026-10-19 Workout 결정에 맞춰 보완한 논리 설계 후보이며 아직 DB에 적용하지 않았다. 물리 컬럼·외래 키·삭제 방식·트랜잭션 경계·API 형식은 후속 구현 플랜에서 검토한다. 특히 기존의 날짜가 있는 `routine`과 목표값 하나를 공유하는 `routine_exercise`를 그대로 구현하지 않는다. 규칙은 [Workout 모델](./models/workout.md), 범위는 [구현 범위 검토](./workout-scope.md)를 따른다.
+
 ```mermaid
 erDiagram
     routine ||--|{ routine_exercise : "has"
     exercise ||--o{ routine_exercise : "exercise_id"
-    routine ||--o{ workout_session : "routine_id nullable"
-    workout_session ||--|{ workout_set : "has"
-    exercise ||--o{ workout_set : "exercise_id"
+    routine_exercise ||--|{ routine_set_target : "per-set targets"
+    routine ||--o{ routine_schedule : "scheduled separately"
+    routine |o--o{ workout_session : "origin nullable, preserve snapshot"
+    routine_schedule |o--o| workout_session : "at most one completed session"
+    workout_session ||--|{ workout_session_exercise : "planned and performed"
+    exercise ||--o{ workout_session_exercise : "exercise_id"
+    workout_session_exercise ||--o{ workout_set : "targets and results"
     exercise ||--o{ personal_record : "exercise_id"
     workout_session ||--o{ personal_record : "achieved in"
     workout_session ||--o{ adjustment : "from_session_id"
@@ -193,27 +199,41 @@ erDiagram
         bigint id PK
         bigint member_id "Member ID 참조"
         varchar name "예: Push Day"
-        date scheduled_date "워치에 내려줄 날짜"
         varchar source "AI, MANUAL"
-        varchar status "PLANNED, DONE, SKIPPED (가정)"
         datetime created_at
         datetime updated_at
+    }
+    routine_schedule {
+        bigint id PK
+        bigint member_id "Member ID 참조"
+        bigint routine_id FK
+        date scheduled_date "같은 날짜에 여러 일정 허용"
+        varchar status "미수행 등 상세 상태는 후속 설계"
     }
     routine_exercise {
         bigint id PK
         bigint routine_id FK
         bigint exercise_id FK
         int sort_order
-        int target_sets
+        int rest_seconds "기본 90초. 허용 범위 D27"
+    }
+    routine_set_target {
+        bigint id PK
+        bigint routine_exercise_id FK
+        int set_no
+        varchar record_type "카탈로그 고정 방식. 262개 매핑 검토 필요"
         int target_reps
         decimal target_weight_kg
-        int rest_seconds "(가정)"
+        int target_duration_seconds
     }
     workout_session {
         bigint id PK
         uuid client_uuid "기기 생성, 유일. 업로드 멱등 키"
         bigint member_id "Member ID 참조"
-        bigint routine_id FK "자유 운동이면 null"
+        bigint routine_id "출처 참조 nullable. 삭제 후 보존 방식 미결"
+        bigint schedule_id "예약 없는 운동이면 null. 삭제 후 보존 방식 미결"
+        date scheduled_date_snapshot "늦게 수행해도 원래 예정일 보존"
+        varchar routine_name_snapshot "시작 당시 구성 보존"
         varchar owner_device "WATCH, PHONE"
         datetime started_at
         datetime ended_at
@@ -223,13 +243,24 @@ erDiagram
         decimal total_volume_kg
         datetime uploaded_at "서버 수신 시각"
     }
-    workout_set {
+    workout_session_exercise {
         bigint id PK
         bigint session_id FK
         bigint exercise_id FK
+        int sort_order
+        varchar record_type "시작 또는 추가 당시 기록 방식"
+        varchar status "수행, 부분 수행, 건너뜀"
+    }
+    workout_set {
+        bigint id PK
+        bigint session_exercise_id FK
         int set_no
+        decimal target_weight_kg "시작 또는 추가 당시 목표"
+        int target_reps
+        int target_duration_seconds
         decimal weight_kg
         int reps
+        int duration_seconds
         datetime completed_at
     }
     personal_record {
@@ -253,9 +284,15 @@ erDiagram
 ```
 
 - `exercise`는 [Workout 모델](./models/workout.md)의 운동이다. 행은 Flyway `R__workout_exercise_seed.sql`이 넣고 고치며 앱은 읽기만 한다. `source_id` 유일(`uk_exercise_source_id`), 지우지 않고 `is_active`로 제공을 멈춘다(REQ-WORKOUT-28).
-- `workout_session.client_uuid` 유일. 같은 UUID가 다시 오면 새로 만들지 않고 기존 세션을 돌려준다(ADR-0023).
+- 루틴은 재사용 구성이고 `routine_schedule`이 날짜를 가진다. 미수행 일정의 자동 이동이나 날짜당 유일 제약을 두지 않는다. 일정당 완료 세션은 최대 하나다. 취소 후에는 다시 시작할 수 있고 진행 중이면 기존 세션으로 복귀한다. 반복 수행은 새 일정이나 루틴 바로 시작을 사용한다(D48). 새 일정은 오늘 이후로 생성한다(D49).
+- 종목별 세트 목표는 서로 다를 수 있다. `target_sets` 하나와 공통 목표값만으로 저장하지 않으며, 목표와 실제 수행값을 구분한다. 기록 방식에 따라 필요 없는 값의 null 처리와 정확한 수치 타입은 후속 계약에서 정한다.
+- 시작 구성·목표·예정일은 루틴과 일정의 이후 수정·삭제에도 남아야 한다. 원본을 물리 삭제할지, 참조를 비울지, 별도 보존할지는 아직 정하지 않았다. 완료 기록이 원본 삭제에 연쇄 삭제되는 구조로 구현하지 않는다.
+- `workout_session_exercise`는 완료 세트가 없는 건너뛴 종목도 표현한다. 일부 수행 후 건너뛰면 완료 세트는 보존하고 남은 세트만 건너뛰며 완료 세트만 수행량에 포함한다(D40). 서버에 저장할 정상 완료 세션에는 완료 세트가 하나 이상 있어야 한다.
+- `workout_session.client_uuid` 유일. 같은 UUID·같은 내용은 중복 저장하지 않으며 다른 내용은 기존 기록을 유지하고 충돌을 반환한다(D45). 삭제 ID는 최소 삭제 표식으로 재전송에 의한 재생성을 막는다(D47). 삭제 표식의 물리 구조와 개인정보 보존 기간은 이 도식으로 확정하지 않는다.
+- 카탈로그에는 종목별 기록 방식과 일반·추가·보조 중량 의미가 필요하다(D24~D26). 위 `exercise`의 현재 구현 필드와 구분하며 정확한 저장·응답 형식은 후속 작업에서 검토한다. 수치 범위는 요구사항 D27을 따른다.
 - 세션은 항상 폰이 업로드한다. 워치 전용 테이블은 없다(ADR-0002).
 - `adjustment`는 Coaching이 FastAPI에서 받은 결정을 Workout이 저장한 것이다. 전달 경로는 미결(요구사항 Coaching REQ-COACH-07).
+- `personal_record`·`adjustment`·심박·칼로리·볼륨 칸은 기존 MVP2 초안이다. 세 가지 기록 방식에 맞는 PR·볼륨과 조정 계약을 이번 도식으로 확정하지 않는다(Q-WORKOUT-12·18·20·25). 실제 운동일의 집계 기준도 Q-WORKOUT-24에서 정한다.
 
 ## 5. Coaching
 
@@ -435,5 +472,8 @@ erDiagram
 ## 11. 폰·워치 Room (범위만)
 
 - Workout의 기존 Room은 세션·세트·업로드 상태(`pending_upload`)를 두고 `client_uuid`를 서버와 공유한다. 오프라인 기록은 운동만 지원한다. ADR-0003의 제한을 [ADR-0014](../adr/0014-offline-meal-and-current-product-scope.md)가 한때 식단 촬영까지 넓혔지만 [ADR-0023](../adr/0023-phone-offline-write-workout-only.md)이 다시 운동으로 한정했고, 식사는 기기에 보관하지 않는다.
+- 위 문장의 세션·세트·업로드 상태는 구현할 범위다. 현재 폰의 세션 엔티티는 식별자·시작 시각·업로드 상태만 있는 자리표시이며 세트 보존은 아직 구현되지 않았다.
+- 2026-10-19 결정으로 폰에 전체 카탈로그의 이름·부위·장비, 전체 루틴과 앞으로의 일정도 읽기 사본으로 보관한다. 루틴·일정 쓰기는 온라인에서만 하고 오프라인에서는 세션의 수행 내용을 바꾼다. 다른 도메인의 오프라인 쓰기를 넓히는 결정은 아니다.
+- 진행 중 세션의 시작 구성·세트별 목표·실제 수행값·건너뜀·진행 위치·휴식 종료 시각을 기기 재시작 뒤에도 복구해야 한다. 저장할 객체·테이블·트랜잭션과 스키마 버전은 Android 공통 담당과 후속 구현에서 정한다. 위 서버 도식이 Room의 물리 스키마는 아니다.
 - 워치 Room은 세션·세트를 로컬에 먼저 쓰고 폰 연결 시 Data Layer로 넘긴다(ADR-0002).
 - 스키마 내보내기와 마이그레이션 테스트 방식은 첫 Workout 테이블 확정 때 Android 공통 담당이 정한다(android/README "결정 필요").
