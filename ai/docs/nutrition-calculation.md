@@ -5,8 +5,7 @@ v1(`ai/docs/nutrition-calculation.md`)에서 옮겼고, 구현은 `app/services/
 REQ-COACH-02에 따라 FastAPI가 실패하면 Spring도 같은 산식으로 Program을 만들어야 하므로 두 구현은
 이 문서와 아래 예시 값을 기준으로 맞춘다.
 
-> 목표 값(`LOSE`·`MAINTAIN`·`GAIN`)은 용어집·ERD의 가정값이고, 활동량 입력 여부는 member.md에서
-> 미결이다. 확정되면 이 문서를 먼저 고친다.
+> 목표 값(`LOSE`·`MAINTAIN`·`GAIN`)은 용어집·ERD의 가정값이다. 활동량은 온보딩 필수 입력으로 확정됐다(Q-MEMBER-04, 2026-10-19).
 
 ## 전체 흐름
 

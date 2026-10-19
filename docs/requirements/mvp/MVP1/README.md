@@ -17,7 +17,7 @@
 
 ## 2. 포함하지 않는 것
 
-- AI가 만드는 코칭 계획과 루틴 추천, 운동 소모 칼로리, 루틴 조정, PR 판정, 체중 추세, 하루 목표 달성 판정 → [MVP2](../MVP2/README.md)
+- AI가 만드는 코칭 계획과 루틴 추천, 운동 소모 칼로리, 루틴 조정, PR 판정, 체중 추세 → [MVP2](../MVP2/README.md)
 - 워치 Workout Mode와 워치→폰 전송 → [MVP2](../MVP2/README.md)
 - 알림, 주간 리포트, 뱃지, 웹 대시보드, 채팅, 탈퇴 → [MVP3](../MVP3/README.md)
 - 관리자 검수와 모델 학습 → [별도 트랙](../README.md#4-별도-트랙-admin--ml)
@@ -31,7 +31,7 @@
 | [Meal](./meal.md) | 10 | 사진·검색 식사 기록, 당일 수정·삭제, 날짜별 조회, 네트워크가 없을 때 기록 불가 안내, 사진 보관 |
 | [Workout](./workout.md) | 15 | 직접 루틴, 폰 Workout Mode, 오프라인 보존, 기록 조회·삭제 |
 | [Growth](./growth.md) | 5 | 꾸기, 식단 스트릭, 운동 스트릭, 홈 표시 |
-| [Coaching](./coaching.md) | 6 | 기본 공식 목표 칼로리, 오늘 칼로리 요약, 체중 기록, AI 실패해도 저장 |
+| [Coaching](./coaching.md) | 7 | 기본 공식 목표 칼로리, 오늘 칼로리 요약, 하루 목표 달성 판정, 체중 기록, AI 실패해도 저장 |
 
 ## 4. 이 단계 전에 정해야 하는 사항
 
@@ -42,19 +42,12 @@
 | --- | --- | --- |
 | Q-NF-02 | 다른 회원의 기록 존재 여부를 숨기는가 | REQ-NF-02 |
 | Q-MEMBER-02 | 카카오·구글이 서로 다른 회원이 된다는 안내 | REQ-MEMBER-01·02 |
-| Q-MEMBER-03 | 로그인 유지 기간 | REQ-MEMBER-04 |
-| Q-MEMBER-04 | 온보딩 필수 항목, 활동량 여부 | REQ-MEMBER-05, REQ-COACH-02 |
-| Q-MEMBER-05·06·07 | 닉네임 규칙, 중복 허용, 초기값 | REQ-MEMBER-05·08·09 |
-| Q-MEMBER-08 | 프로필 수정 시 목표 칼로리 재계산 여부 | REQ-MEMBER-08, REQ-COACH-02 |
 | Q-WORKOUT-01·02 | 같은 날 루틴 개수, 지난 루틴 표시 | REQ-WORKOUT-03 |
-| Q-WORKOUT-03 | 초기 운동 목록, 직접 추가 허용 | REQ-WORKOUT-04 |
 | Q-WORKOUT-08·09·10·11 | 무게·횟수 단위, 첫 운동 표시, 휴식 기본값, 건너뛴 운동 | REQ-WORKOUT-12·13·14·15 |
 | Q-WORKOUT-13·14 | 세트 없는 운동 저장, 자동 종료 | REQ-WORKOUT-17 |
 | Q-WORKOUT-15·16·17 | 미전송 기록 표시, 저장 실패 안내, 과거 기록 허용 기간 | REQ-WORKOUT-20·22 |
 | Q-WORKOUT-19 | 미전송 상태의 완료 화면 스트릭 표시 | REQ-WORKOUT-25 |
 | Q-WORKOUT-21 | 기록 삭제 시 반영 | REQ-WORKOUT-30 |
 | Q-GROWTH-05·06 | 최장 스트릭 표시, 유예 | REQ-GROWTH-06·07·13 |
-| Q-GROWTH-09·10·11 | 주 경계, 주간 목표 설정, 운동 횟수 집계 | REQ-GROWTH-13 |
-| Q-GROWTH-12·13 | 세 끼 판정, 지연 저장·수정 시 재계산 | REQ-GROWTH-06·07·13 |
-| Q-COACH-01·02 | 기본 공식, 기본값임을 알릴지 | REQ-COACH-02 |
-| Q-COACH-03 | 목표 재조정 시 지난 하루 목표 | REQ-COACH-03 |
+| Q-GROWTH-10·11 | 주간 목표 설정, 운동 횟수 집계 | REQ-GROWTH-13 |
+| Q-GROWTH-13 | 지연 저장·수정 시 스트릭 재계산 | REQ-GROWTH-06·07·13 |

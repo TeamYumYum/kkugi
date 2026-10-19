@@ -1,6 +1,6 @@
 # web
 
-냠냠코치 웹(사용자 대시보드 · 관리자). React 19 + Vite + react-router, feelm 폴더 구조(ADR-10).
+꾸기(Kkugi) 웹(사용자 대시보드 · 관리자). React 19 + Vite + react-router, feelm 폴더 구조(ADR-10).
 1주차 셸이다. 화면·도메인 API는 2주차 이후 Web 트랙 담당([역할 분배](../docs/roles.md))이 채운다.
 
 ## 실행

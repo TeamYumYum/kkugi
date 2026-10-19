@@ -2,9 +2,9 @@
 
 | 항목 | 값 |
 |---|---|
-| 상태 | 초안 (제안). 1주차 "ERD" 마일스톤의 출발점. 백엔드 공통 담당과 각 컨텍스트 관리자 확정 전 |
+| 상태 | 초안 (제안). 백엔드 공통 담당과 각 컨텍스트 관리자 확정 전 |
 | 범위 | MySQL 업무 DB(Spring만 쓰기). 폰·워치 Room은 11장에서 범위만 적는다 |
-| 관련 | [기획서 3.1·5.2](../renewal/plan.md), [스키마 규칙](./schema-rules.md), [ADR-0003](../adr/0003-phone-offline-workout-only.md), [ADR-0007](../adr/0007-backend-feature-package.md), [ADR-0008](../adr/0008-domain-events.md), [ADR-0011](../adr/0011-mlflow-and-ai-ml-split.md), [ADR-0013](../adr/0013-rest-fcm-sse.md) |
+| 관련 | [기획서 3.1·5.2](../renewal/plan.md), [스키마 규칙](./schema-rules.md), [ADR-0003](../adr/0003-phone-offline-workout-only.md)(ADR-0014·0023으로 대체), [ADR-0023](../adr/0023-phone-offline-write-workout-only.md), [ADR-0007](../adr/0007-backend-feature-package.md), [ADR-0008](../adr/0008-domain-events.md), [ADR-0011](../adr/0011-mlflow-and-ai-ml-split.md), [ADR-0013](../adr/0013-rest-fcm-sse.md) |
 
 논리 모델이므로 타입은 뜻만 적는다. 물리 타입·길이·인덱스 이름은 [스키마 규칙](./schema-rules.md)을 따른다.
 `(가정)`은 작성자가 채운 초안이다. 테이블 이름 중 `meal_prediction`·`meal_correction`·`correction_review`(ADR-0011)와
@@ -65,7 +65,7 @@ erDiagram
         date birth_date "온보딩 필수"
         decimal height_cm
         decimal weight_kg "온보딩 시점 값. 추세는 Coaching weight_record"
-        varchar activity_level "SEDENTARY, LIGHT, MODERATE, ACTIVE, VERY_ACTIVE (제안)"
+        varchar activity_level "SEDENTARY, LIGHT, MODERATE, ACTIVE, VERY_ACTIVE. 온보딩 필수(Q-MEMBER-04)"
         varchar health_goal "LOSE, MAINTAIN, GAIN"
         datetime updated_at
     }
@@ -165,7 +165,7 @@ erDiagram
 
 ## 4. Workout
 
-소유 B. MVP-2이지만 1주차 ERD에 포함한다. 서버 테이블이며 Room 스키마는 11장.
+소유 B. 폰 운동 기록은 MVP1, 워치 기록과 소모 칼로리·PR은 MVP2다. 서버 테이블이며 Room 스키마는 11장.
 
 ```mermaid
 erDiagram
@@ -247,7 +247,7 @@ erDiagram
     }
 ```
 
-- `workout_session.client_uuid` 유일. 같은 UUID가 다시 오면 새로 만들지 않고 기존 세션을 돌려준다(ADR-0003).
+- `workout_session.client_uuid` 유일. 같은 UUID가 다시 오면 새로 만들지 않고 기존 세션을 돌려준다(ADR-0023).
 - 세션은 항상 폰이 업로드한다. 워치 전용 테이블은 없다(ADR-0002).
 - `adjustment`는 Coaching이 FastAPI에서 받은 결정을 Workout이 저장한 것이다. 전달 경로는 미결(요구사항 Coaching REQ-COACH-07).
 
@@ -413,11 +413,11 @@ erDiagram
 
 | 항목 | 결정자 | 기한 |
 |---|---|---|
-| 식별자 타입(BIGINT 자동 증가 vs UUID). 전 테이블 규약이라 ADR 대상 | 백엔드 공통 | 1주차 |
-| 도메인 간 DB 외래 키 선언 여부 | 백엔드 공통 | 1주차 |
-| 신체 정보 항목(활동량 포함 여부). Member가 활동량 필수 입력을 제안했다(요구사항 Q-MEMBER-04). Coaching 관리자 확인으로 닫는다 | Member·Coaching 관리자 | 2주차 |
-| 운동 소모 kcal 저장 위치 | Coaching·Workout 관리자 | MVP-2 이전 |
-| `adjustment` 저장 주체와 전달 경로 | Coaching·Workout 관리자 | MVP-2 이전 |
+| 식별자 타입(BIGINT 자동 증가 vs UUID). 전 테이블 규약이라 ADR 대상 | 백엔드 공통 | 기한 지남(1주차). 재지정 필요 |
+| 도메인 간 DB 외래 키 선언 여부 | 백엔드 공통 | 기한 지남(1주차). 재지정 필요 |
+| 신체 정보 항목(활동량 포함 여부) | Member·Coaching 관리자 | 결정: 활동량 5단계를 온보딩 필수 항목으로 받는다(Q-MEMBER-04, 2026-10-19) |
+| 운동 소모 kcal 저장 위치 | Coaching·Workout 관리자 | MVP2 이전 |
+| `adjustment` 저장 주체와 전달 경로 | Coaching·Workout 관리자 | MVP2 이전 |
 | Food DB 출처와 적재 | Meal 관리자·AI·ML 트랙 | 2주차 |
 
 ## 10. 변경 절차
@@ -428,6 +428,6 @@ erDiagram
 
 ## 11. 폰·워치 Room (범위만)
 
-- Workout의 기존 Room은 세션·세트·업로드 상태(`pending_upload`)를 두고 `client_uuid`를 서버와 공유한다. 운동만 오프라인 기록을 지원한다는 ADR-0003의 제한은 [ADR-0014](../adr/0014-offline-meal-and-current-product-scope.md)로 대체했다. 식단 촬영 기록의 저장 기술과 데이터 구조는 구현 플랜에서 정한다.
+- Workout의 기존 Room은 세션·세트·업로드 상태(`pending_upload`)를 두고 `client_uuid`를 서버와 공유한다. 오프라인 기록은 운동만 지원한다. ADR-0003의 제한을 [ADR-0014](../adr/0014-offline-meal-and-current-product-scope.md)가 한때 식단 촬영까지 넓혔지만 [ADR-0023](../adr/0023-phone-offline-write-workout-only.md)이 다시 운동으로 한정했고, 식사는 기기에 보관하지 않는다.
 - 워치 Room은 세션·세트를 로컬에 먼저 쓰고 폰 연결 시 Data Layer로 넘긴다(ADR-0002).
 - 스키마 내보내기와 마이그레이션 테스트 방식은 첫 Workout 테이블 확정 때 Android 공통 담당이 정한다(android/README "결정 필요").

@@ -30,7 +30,7 @@
 
 | 뜻 | 물리 타입 (가정) | 비고 |
 |---|---|---|
-| 식별자 | `BIGINT UNSIGNED AUTO_INCREMENT` | 미결. UUID와 비교해 백엔드 공통 담당이 1주차에 정하고 ADR로 남긴다 |
+| 식별자 | `BIGINT UNSIGNED AUTO_INCREMENT` | 미결. UUID와 비교해 백엔드 공통 담당이 정하고 ADR로 남긴다(1주차 기한 지남) |
 | 클라이언트 생성 키 | `CHAR(36)` | `workout_session.client_uuid`만. 서버 PK와 별도 |
 | 시각 | `DATETIME(6)` | JVM·MySQL 세션·`serverTimezone` 모두 Asia/Seoul(`application.yml`). UTC 저장으로 바꿀지 미결 |
 | 날짜 | `DATE` | Asia/Seoul 기준 날짜 |
@@ -108,9 +108,9 @@
 
 | 항목 | 결정자 | 기한 |
 |---|---|---|
-| 마이그레이션 도구(Flyway / Liquibase) | 백엔드 공통 | 1주차. Flyway로 결정([ADR-0017](../adr/0017-flyway-schema-migration.md), 2026-10-15) |
-| 식별자 타입. ADR로 기록 | 백엔드 공통 | 1주차 |
-| 시각 저장 기준(Asia/Seoul 유지 / UTC 저장) | 백엔드 공통 | 1주차 |
+| 마이그레이션 도구(Flyway / Liquibase) | 백엔드 공통 | 결정: Flyway([ADR-0017](../adr/0017-flyway-schema-migration.md), 2026-10-15) |
+| 식별자 타입. ADR로 기록 | 백엔드 공통 | 기한 지남(1주차). 재지정 필요 |
+| 시각 저장 기준(Asia/Seoul 유지 / UTC 저장) | 백엔드 공통 | 기한 지남(1주차). 재지정 필요 |
 | 도메인 간 외래 키 미선언 원칙 | 백엔드 공통 | 1주차 |
 | CI `validate` 단계 | 인프라·백엔드 공통 | CI 구성 시 |
 | 기준 데이터(운동·음식·뱃지) 적재 방식 | Meal·Workout·Growth 관리자 | 2주차 |

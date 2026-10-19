@@ -36,8 +36,7 @@
 | Q-GROWTH-07 | PR 뱃지 종류 | REQ-GROWTH-09 |
 | Q-GROWTH-14 | 운동 스트릭 마일스톤, 식단·운동 뱃지 구분 | REQ-GROWTH-08 |
 | Q-COACH-04·05 | 남은 끼니 판단, 하루 추천 횟수 | REQ-COACH-08 |
-| Q-COACH-06 | 리포트 생성·알림 시각 | REQ-COACH-09 |
-| Q-COACH-08·09 | 목표 재조정 조건과 폭, 알림 여부 | REQ-COACH-14 |
+| Q-COACH-08·09 | 목표 재조정 조건과 폭(시점은 결정됨), 알림 여부 | REQ-COACH-14 |
 | Q-COACH-12·13 | 스트릭 리마인드 조건, 알림 끄기 | REQ-COACH-12 |
 | Q-MEAL-15 | 기록 리마인드 끄기 | REQ-MEAL-14 |
 | Q-COACH-14 | AI 문장의 숫자와 화면 숫자의 일치 | REQ-COACH-08·09 |

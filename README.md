@@ -5,7 +5,7 @@
 > 냠냠코치(NyamNyam) v1을 리뉴얼한 프로젝트다. 기획서와 코드 패키지(`com.nyamnyam`)에는 이전 이름이 남아 있다.
 
 - 기획서: [docs/renewal/plan.md](docs/renewal/plan.md) — 기능·여정·아키텍처(5장)·팀과 일정(6장)
-- 결정 기록: [docs/adr/](docs/adr/README.md) — ADR-0001~0013
+- 결정 기록: [docs/adr/](docs/adr/README.md) — 결정 1건당 문서 1개. 목록과 상태는 그 README의 표
 - 협업 문서: [docs/README.md](docs/README.md) — 문서 역할, Secret 관리, AI 작업 규칙([AGENTS.md](AGENTS.md)). Git·Jira 컨벤션은 [convention/](convention/README.md)
 
 ## 저장소 구조
