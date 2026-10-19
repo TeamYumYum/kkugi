@@ -45,7 +45,8 @@
 
 ## 3. 공통 컬럼
 
-- 모든 테이블에 `created_at DATETIME(6) NOT NULL`. 갱신되는 테이블에 `updated_at DATETIME(6) NOT NULL`. JPA Auditing의 `BaseEntity`로 채운다 (가정: `global/entity/BaseEntity`).
+- 모든 테이블에 `created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)`. 갱신되는 테이블에 `updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)`. 마이그레이션으로 넣는 행(기준 데이터 등)은 이 기본값으로 채워진다.
+- JPA로 저장하는 entity는 같은 칸을 `@CreationTimestamp`(`@Column(updatable = false)`)와 `@UpdateTimestamp`로 채운다. 타입은 `LocalDateTime`이다. 앱이 읽기만 하는 entity는 이 칸을 매핑하지 않아도 된다. 공통 상위 클래스(`BaseEntity`)는 두지 않는다(팀 합의, 2026-10-15).
 - 로그·이력 테이블(`xp_log`, `weight_record`, `meal_prediction`)은 `updated_at`을 두지 않는다.
 - soft delete가 필요한 테이블에만 `deleted_at DATETIME(6) NULL`. 요구사항이 요구하지 않으면 두지 않는다. 현재 대상은 `meal`뿐이다.
 
@@ -93,7 +94,7 @@
 | 하위 호환 | 데모 사이에 롤백할 수 있도록 **확장 → 전환 → 수축** 순서로 나눈다. 컬럼 삭제·이름 변경·NOT NULL 추가는 코드가 새 컬럼으로 옮겨간 다음 MR에서 한다 |
 | 롤백 | Undo 마이그레이션을 쓰지 않는다. 앞으로 고치는 마이그레이션(forward fix)이 원칙이고, DB 백업 복원은 마지막 수단이다([롤백 Runbook](../operations/runbooks/rollback.md)) |
 | 데이터 이관 | 스키마 변경과 데이터 변경(UPDATE)을 같은 파일에 섞지 않는다. 데이터 변경은 `R__` 또는 별도 `V` 파일로 두고 멱등하게 쓴다 |
-| 초기 데이터 | `exercise`, `food`, `badge` 같은 기준 데이터는 마이그레이션이 아니라 별도 적재 스크립트로 넣는다 (가정, 위치 미결) |
+| 초기 데이터 | `exercise`, `food`, `badge` 같은 기준 데이터도 Flyway 마이그레이션으로 넣는다(팀 합의, 2026-10-15). 데이터를 고쳐 가며 쓰는 기준 데이터는 `R__{domain}_{description}.sql` 반복 마이그레이션 하나에 두고, 원본 키 기준 `INSERT … ON DUPLICATE KEY UPDATE`로 멱등하게 쓴다. 테이블을 만드는 `V` 파일과 섞지 않는다. 예: `R__workout_exercise_seed.sql` |
 | 브랜치 | 업무 항목 하나의 브랜치에 폰·백엔드·마이그레이션을 함께 둔다(Git 컨벤션 1장, ADR-0024). 마이그레이션만 따로 선행하지 않는다. 단, 여러 스토리가 동시에 기다리는 테이블은 선행 작업으로 분리할 수 있다(루트 `AGENTS.md` 3장) |
 | 리뷰 | 마이그레이션 파일이 있는 MR은 backend 엄격 판정이고 백엔드 공통 담당 승인이 필요하다. ERD가 같은 MR에서 갱신돼야 한다 |
 
@@ -113,4 +114,4 @@
 | 시각 저장 기준(Asia/Seoul 유지 / UTC 저장) | 백엔드 공통 | 기한 지남(1주차). 재지정 필요 |
 | 도메인 간 외래 키 미선언 원칙 | 백엔드 공통 | 1주차 |
 | CI `validate` 단계 | 인프라·백엔드 공통 | CI 구성 시 |
-| 기준 데이터(운동·음식·뱃지) 적재 방식 | Meal·Workout·Growth 관리자 | 2주차 |
+| 기준 데이터(운동·음식·뱃지) 적재 방식 | Meal·Workout·Growth 관리자 | 2주차. Flyway 마이그레이션으로 결정(7장 "초기 데이터", 팀 합의 2026-10-15) |
