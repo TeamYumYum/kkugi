@@ -29,7 +29,7 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 |---|---|---|
 | 형식 | JWT, HS256 서명 | JWT, HS256 서명 |
 | 수명 | 30분 (`AUTH_ACCESS_TTL_MINUTES`) | 14일 (`AUTH_REFRESH_TTL_DAYS`). 재발급할 때마다 새 14일 |
-| 클레임 | `sub` = memberId, `role` = USER 또는 ADMIN, `jti`, `iat`, `exp`, `typ` = `access` | `sub`, `jti`, `iat`, `exp`, `typ` = `refresh` |
+| 클레임 | `sub` = memberId, `role` = USER 또는 ADMIN, `jti`, `iat`, `exp`, `typ` = `access` | `sub`, `role`, `jti`, `iat`, `exp`, `typ` = `refresh`. 재발급 시 새 액세스 토큰의 role은 이 값을 따른다 |
 | 서버 저장 | 없음 | Redis 키 `auth:refresh:{memberId}:{jti}`, 값은 발급 시각, TTL은 남은 수명 |
 | 쓰는 곳 | 모든 보호 API | `/api/v1/auth/refresh`만 |
 | 클라이언트 저장 | 폰: S15P31E101-31에서 정한다(DataStore 또는 Keystore). 웹: Web 트랙 담당이 정한다 | 같다 |
@@ -49,7 +49,7 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 
 | 경로 | 이유 |
 |---|---|
-| `/actuator/health` | 관리 포트 상태 확인 |
+| `/actuator/**` | 관리 포트(8081) 전용이며 nginx가 프록시하지 않아 compose 내부망에서만 닿는다. 노출 범위는 `observability.yml`이 정한다(health·prometheus) |
 | `/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html` | 계약 생성과 문서 |
 | `POST /api/v1/auth/login/{provider}` | 로그인. provider는 `kakao`, `google` |
 | `POST /api/v1/auth/login/dev` | 개발용 이메일 로그인. 7장 설정이 켜진 환경에만 존재 |
@@ -81,7 +81,9 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 3. 이전 `jti`를 지우고 새 액세스·리프레시 쌍을 발급한다. 새 리프레시는 다시 14일이다. 그래서 14일 안에 한 번이라도 쓰면 로그인이 이어진다(Q-MEMBER-03).
 4. 재발급도 실패하면 클라이언트는 토큰을 지우고 "로그인이 만료되었어요. 다시 로그인해 주세요"를 보여 준 뒤 로그인 화면으로 간다(REQ-MEMBER-04).
 
-클라이언트 규칙: 보호 API가 401을 돌려주면 재발급을 한 번 시도하고 원래 요청을 한 번만 다시 보낸다. 재발급 요청 자체는 동시에 하나만 보낸다.
+클라이언트 규칙: 보호 API가 401을 돌려주면 재발급을 한 번 시도하고 원래 요청을 한 번만 다시 보낸다. 재발급 요청 자체는 동시에 하나만 보낸다. 서버는 토큰을 얻는 공개 경로(4장)에서 `Authorization` 헤더를 보지 않으므로, 만료된 액세스 토큰이 재발급 요청에 실려도 거부되지 않는다.
+
+같은 리프레시 토큰으로 재발급이 동시에 두 번 오면 화이트리스트에서 먼저 지운 쪽만 새 쌍을 받고 나머지는 401 `AUTH_REFRESH_INVALID`다.
 
 ### 5.4 로그아웃
 
@@ -97,7 +99,7 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 
 ## 6. 오류 응답
 
-401과 403은 보안 필터 단계에서 나므로 `GlobalExceptionHandler`를 거치지 않는다. 리소스 서버의 `AuthenticationEntryPoint`와 `AccessDeniedHandler`가 같은 모양을 쓴다.
+토큰이 없거나 틀린 401과 경로 인가의 403은 보안 필터 단계에서 나므로 `GlobalExceptionHandler`를 거치지 않는다. 리소스 서버의 `AuthenticationEntryPoint`와 `AccessDeniedHandler`가 같은 모양을 쓴다. 메서드 보안(`@PreAuthorize`)의 403만 컨트롤러 안에서 던져져 `GlobalExceptionHandler`가 같은 모양으로 낸다.
 
 ```json
 { "success": false, "data": null, "error": { "code": "UNAUTHORIZED", "message": "인증이 필요하다" } }
@@ -124,8 +126,9 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 | `AUTH_ACCESS_TTL_MINUTES` | 선택 | 아니오 | 30 | 액세스 토큰 수명 |
 | `AUTH_REFRESH_TTL_DAYS` | 선택 | 아니오 | 14 | 리프레시 토큰 수명 |
 | `AUTH_DEV_LOGIN_ENABLED` | 선택 | 아니오 | false | 개발용 이메일 로그인 등록 여부. 운영 compose에는 두지 않는다 |
-| `KAKAO_REST_API_KEY` | 카카오 로그인 시 필수 | 예 | 없음 | 카카오 사용자 정보 API 호출 |
 | `GOOGLE_OAUTH_CLIENT_ID` | 구글 로그인 시 필수 | 아니오 | 없음 | ID 토큰 `aud` 검증 |
+
+카카오는 서버 쪽 키가 필요 없다. 사용자 정보 API는 폰 SDK가 받은 사용자의 액세스 토큰만으로 호출한다. 카카오 앱 키는 폰 SDK 설정에만 들어간다(S15P31E101-31).
 
 ## 8. 미결과 후속
 

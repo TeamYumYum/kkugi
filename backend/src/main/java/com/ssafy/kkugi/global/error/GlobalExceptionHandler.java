@@ -4,6 +4,7 @@ import com.ssafy.kkugi.global.response.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -16,8 +17,9 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 /**
  * 예외를 {@code ResponseEntity<ApiResponse<Void>>}로 바꾼다.
  *
- * <p><b>D(Spring 홈) 확정 전 초안.</b> 인증·인가 실패(401·403)는 보안 필터 단계에서 처리되므로 인증 방식이 정해질 때 {@code
- * SecurityConfig}의 EntryPoint·AccessDeniedHandler에서 같은 모양으로 맞춘다.
+ * <p><b>D(Spring 홈) 확정 전 초안.</b> 토큰이 없거나 틀린 401과 경로 인가의 403은 보안 필터 단계에서 {@code SecurityConfig}의
+ * EntryPoint·AccessDeniedHandler가 같은 모양으로 낸다. 메서드 보안({@code @PreAuthorize})의 403만 컨트롤러 안에서 던져져 이
+ * 클래스가 처리한다.
  */
 @Slf4j
 @RestControllerAdvice
@@ -50,6 +52,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleNoResource(NoResourceFoundException e) {
         return respond(ErrorCode.NOT_FOUND, ErrorCode.NOT_FOUND.getMessage());
+    }
+
+    /**
+     * 메서드 보안({@code @PreAuthorize})의 거부는 컨트롤러 안에서 던져져 필터의 AccessDeniedHandler까지 가지 않는다. 같은 403 모양으로
+     * 맞춘다(docs/design/auth.md 6장).
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException e) {
+        return respond(ErrorCode.FORBIDDEN, ErrorCode.FORBIDDEN.getMessage());
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

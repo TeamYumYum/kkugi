@@ -27,6 +27,22 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
 
+kkugi:
+  auth:
+    # HS256 서명 키. Secret이며 32바이트 이상이어야 한다. 없으면 기동이 실패한다(docs/design/auth.md 7장)
+    jwt-secret: ${AUTH_JWT_SECRET:}
+    access-ttl-minutes: ${AUTH_ACCESS_TTL_MINUTES:30}
+    refresh-ttl-days: ${AUTH_REFRESH_TTL_DAYS:14}
+    # 개발용 이메일 로그인(EMAIL_DEV). 운영 compose에는 이 변수를 두지 않는다
+    dev-login-enabled: ${AUTH_DEV_LOGIN_ENABLED:false}
+  oauth:
+    kakao:
+      user-info-uri: https://kapi.kakao.com/v2/user/me
+    google:
+      token-info-uri: https://oauth2.googleapis.com/tokeninfo
+      # ID 토큰의 aud가 이 값과 같아야 한다. 비어 있으면 구글 로그인을 거부한다
+      client-id: ${GOOGLE_OAUTH_CLIENT_ID:}
+
 server:
   port: ${SERVER_PORT:8080}
 

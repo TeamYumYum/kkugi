@@ -49,8 +49,13 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 | `SERVER_PORT` | 선택 | 아니오 | `8080` | HTTP 포트 |
 | `APP_ENV` | 선택 | 아니오 | `local` | 지표 태그·로그 필드 `env` |
 | `APP_VERSION` | 선택 | 아니오 | `dev` | 지표 태그·로그 필드 `version` |
+| `AUTH_JWT_SECRET` | 필수 | 예 | (없음, 없으면 기동 실패) | 액세스·리프레시 토큰 HS256 서명 키. 32바이트 이상 |
+| `AUTH_ACCESS_TTL_MINUTES` | 선택 | 아니오 | `30` | 액세스 토큰 수명(분) |
+| `AUTH_REFRESH_TTL_DAYS` | 선택 | 아니오 | `14` | 리프레시 토큰 수명(일). 재발급마다 새로 시작 |
+| `AUTH_DEV_LOGIN_ENABLED` | 선택 | 아니오 | `false` | 개발용 이메일 로그인 등록 여부. 운영에서는 두지 않는다 |
+| `GOOGLE_OAUTH_CLIENT_ID` | 구글 로그인 시 필수 | 아니오 | (없음) | 구글 ID 토큰 `aud` 검증. 비우면 구글 로그인 거부 |
 
-인증(JWT·OAuth 키), FastAPI 주소, FCM, MLflow 주소는 해당 기능을 붙이는 작업에서 추가한다.
+인증 흐름과 토큰 규칙은 [인증 설계](../docs/design/auth.md)에 있다. FastAPI 주소, FCM, MLflow 주소는 해당 기능을 붙이는 작업에서 추가한다.
 
 ## 관측
 
@@ -72,14 +77,15 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 | `NyamnyamApplication` | 있음 | 진입점 |
 | `global/response` | 있음(초안) | `ApiResponse<T>` — `success`·`data`·`error{code,message}`, `ok(T)`·`error(ErrorCode)` |
 | `global/error` | 있음(초안) | `ErrorCode`(공통 코드), `BusinessException`, `GlobalExceptionHandler` |
-| `global/security` | 있음(초안) | `SecurityConfig` — stateless, CSRF·폼 로그인 끔. **1주차는 모든 요청 허용**(TODO: 인증 방식 확정 후 `authenticated()`) |
+| `global/security` | 있음 | `SecurityConfig` — stateless, 공개 경로 외 `authenticated()`, 리소스 서버로 Bearer JWT 검증(ADR-0019). 401·403을 `ApiResponse` 모양으로 쓰는 `ApiResponseSecurityErrorHandler`(EntryPoint·AccessDeniedHandler 겸용), principal `AuthenticatedMember`, `MemberRole`. `jwt/`에 발급·검증(`JwtTokenService`), 회전·폐기(`AuthTokenService`), 리프레시 화이트리스트(`RefreshTokenStore`, Redis 구현). 설계는 [인증 설계](../docs/design/auth.md) |
 | `global/config` | 있음 | `OpenApiConfig`(springdoc 문서 정보). 관측 설정은 `observability.yml`(위 "관측" 절) |
 | `global/event` | 예정 | 도메인 이벤트 공통 인프라(ADR-08: `@Async`, 실패 로그·재시도) — 백엔드 공통 담당 |
-| `global/properties` | 예정 | `@ConfigurationProperties` 묶음 |
-| `domain/{member,meal,workout,coaching,growth,admin}` | 예정 | 컨텍스트마다 `presentation`·`application`·`model`·`infrastructure`(ADR-0021). `model`이 규칙을 지키고 `application`이 유스케이스를 조율한다 |
+| `global/properties` | 있음 | `AuthProperties`(`kkugi.auth.*`), `OAuthProperties`(`kkugi.oauth.*`) |
+| `domain/member` | 있음 | 소셜·개발용 로그인, 재발급, 로그아웃. `presentation`(`AuthController`, `DevLoginController`, `dto/request`·`dto/response`), `application`(`MemberAuthService`, 가입 트랜잭션 `MemberRegistrar`, 소셜 검증 포트 `SocialIdentityVerifier`), `model`(`Member`·`SocialAccount`와 리포지터리). 첫 마이그레이션 `V202610151800__member_create_member_tables.sql`. 온보딩·프로필은 뒤 스토리 |
+| `domain/{meal,workout,coaching,growth,admin}` | 예정 | 컨텍스트마다 `presentation`·`application`·`model`·`infrastructure`(ADR-0021). `model`이 규칙을 지키고 `application`이 유스케이스를 조율한다. DTO는 `presentation/dto/request`·`presentation/dto/response`에 둔다 |
 | `infrastructure/ai` | 예정 | FastAPI 공통 클라이언트 구현(ADR-0011). 각 컨텍스트의 `application/`은 자기 포트를 통해 사용하며 이 구현을 직접 참조하지 않는다 |
 | `infrastructure/fcm` | 예정 | FCM 발송(ADR-13) |
-| `infrastructure/oauth` | 예정 | 카카오·구글 로그인 연동 |
+| `infrastructure/oauth` | 있음 | 카카오·구글 토큰 확인. `domain/member/application`의 포트 `SocialIdentityVerifier`를 provider별로 구현한다 |
 | `infrastructure/mlflow` | 예정 | MLflow REST 프록시(ADR-11) |
 
 `global/`·`infrastructure/`·`SecurityConfig` 변경은 공통 경로 변경(엄격, 백엔드 공통 담당 승인)이다.
