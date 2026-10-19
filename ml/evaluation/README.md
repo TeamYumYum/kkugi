@@ -2,29 +2,65 @@
 
 ## 지표
 
-- **top-1 정확도**(게이트 기준)
-- 혼동 행렬과 혼동 상위 쌍(관리자 웹·발표용)
+- **top-1 정확도**(게이트 기준), top-5
+- 혼동 상위 쌍과 정확도가 낮은 클래스(관리자 웹·발표용)
+- 실사용 사진의 음식명 P/R/F1(아래 `photo_meal` 채점기), 클래스 안/밖 분리, 확신도 임계값 곡선
 
-평가는 `datasets/`의 고정된 평가 분할로 한다. 결과는 해당 MLflow run의 지표로 남긴다.
+평가는 `datasets/`의 고정된 평가 분할로 한다. 결과는 `--out` 폴더의 JSON에 남기고, `MLFLOW_TRACKING_URI`가 있으면 run 지표로도 남긴다.
 
-## 품질 게이트(ADR-11)
+## 분류기 평가 (`eval_classifier.py`, S15P31E101-87)
+
+모델 폴더(`model.onnx` + `classes.json` + `preprocess.json`, `ml/training` 산출물)를 `classifier_runtime.py`로 연다.
+전처리는 `preprocess.json`만 따르므로 학습 코드 없이 돈다. -88 서빙도 같은 런타임을 쓴다.
+
+```bash
+# 1) 고정 분할(test) 평가. 라벨 상자 크롭(학습 조건)과 전체 사진(서빙 조건)을 둘 다 잰다
+python ml/evaluation/eval_classifier.py split --model <run 폴더> --dataset C:/aihub/datasets/aihub74-val-v1 --out C:/aihub/evals/split
+python ml/evaluation/eval_classifier.py split --model <run 폴더> --dataset ... --out ... --no-box
+
+# 2) 실사용 사진(photo_meal 라벨)을 전체 사진으로 추론해 preds.jsonl을 만들고 채점한다
+python ml/evaluation/eval_classifier.py photos --model <run 폴더> --labels ml/evaluation/photo_meal/data/phone/labels.jsonl --out C:/aihub/evals/phone
+cd ml/evaluation && python -m photo_meal.score --dataset photo_meal/data/phone/labels.jsonl --predictions C:/aihub/evals/phone/preds.jsonl
+```
+
+`photos`는 정답 음식명을 모델 클래스 이름과 대조해 **클래스 안(정확 일치 / 부분 일치) · 밖**으로 나눠 음식명 F1을 따로 내고,
+확신도 임계값 0.0-0.9의 P/R/F1 곡선과 "클래스 밖인데 확신도 0.5 이상"인 사진 목록을 `photos_result.json`에 남긴다.
+분류기는 그램을 내지 않으므로 그램·kcal 지표는 보지 않는다(`--with-serving-kcal`을 주면 1인분 kcal을 넣어 참고용 합계만 본다).
+
+## 품질 게이트 (`gate.py`, ADR-11, REQ-ADMIN-11·12)
 
 ```
-새 모델 top-1 ≥ 현재 Production 모델 top-1  →  통과
+새 모델 test top-1 ≥ 현재 Production 모델 test top-1  →  통과(종료 코드 0)
+평가 데이터(dataset_version)가 다르다                  →  실패(비교 불가)
+현재 Production이 없다(첫 등록)                        →  통과
 ```
 
-- 같은 평가 분할에서 두 모델을 잰다. Production 모델이 없으면(첫 등록) 통과로 본다.
-- 통과하면 `registry/`가 `Staging`으로 등록한다. `Production` 승격은 사람이 승인한다.
-- 실패하면 등록하지 않고 지표만 남긴다.
+```bash
+python ml/evaluation/gate.py --new C:/aihub/runs/convnext_t_384/result.json [--production <result.json>] [--out gate.json]
+```
 
-할 일(별도 트랙, MVP3 데모 전): 평가 스크립트, 게이트 판정 스크립트(종료 코드로 통과·실패).
+- 현재 Production은 `--production` 파일, 또는 `MLFLOW_TRACKING_URI`가 있으면 레지스트리 `nyamnyam-vision`의 Production 버전 run에서 읽는다.
+- 통과하면 `registry/`가 `Staging`으로 등록한다. `Production` 승격은 사람이 승인한다. 실패하면 등록하지 않고 지표만 남긴다.
+- 종료 코드: 0 통과, 1 실패, 2 입력 오류.
+
+## 실사용 사진 평가셋 (`photo_meal/data/phone/`, git 제외)
+
+팀이 폰으로 찍은 끼니 사진 30-50장을 `photo_meal/data/phone/images/`에 두고 `labels.jsonl`을 아래 형식으로 적는다.
+**음식명만 있어도 된다.** 포장에 kcal·그램이 보이면 함께 적고 `kcal_source: package`로 둔다. 상품 사진이나 인터넷 사진은 넣지 않는다.
+
+```json
+{"id": "p001", "image": "images/p001.jpg", "meal_type": "LUNCH", "items": [{"name": "제육덮밥"}]}
+{"id": "p002", "image": "images/p002.jpg", "meal_type": "LUNCH", "items": [{"name": "참치마요삼각김밥", "grams": 100, "kcal": 190, "kcal_source": "package"}]}
+```
+
+v1 평가셋 31장(`yumyum/ai/eval/dataset`)은 상품 사진이 섞여 있어 저장소에 넣지 않고 "v1 Claude 기준선과의 비교"에만 로컬로 쓴다.
 
 ## 사진 식사 정확도 채점 (`photo_meal/`)
 
 v1 `ai/eval/eval_photo_meal.py`의 채점부를 이식했다. 모델을 호출하지 않고
 **정답 라벨 + 예측 JSONL**만으로 음식명·그램·kcal 정확도를 잰다. 그래서 Vision 베이스
 모델이 무엇이 되든(Claude Vision, fine-tune 분류기 + 영양 조회 등) 같은 잣대로 비교할 수 있다.
-예측을 만드는 실행기와 top-1 게이트 연결은 Vision 베이스 모델이 정해진 뒤 붙인다.
+예측을 만드는 실행기는 `eval_classifier.py photos`, 게이트는 `gate.py`다.
 
 v1에서 옮기지 않은 것: v1 ADR-1(식약처 DB 조회 vs Vision 직접 추정) 비교 arm,
 v1 프롬프트 변주 실행, Claude 비용 집계. v1 라우터·식약처 서비스에 묶여 있었다.
@@ -50,7 +86,7 @@ v1 평가셋(사진 31장)은 v1 저장소 `ai/eval/dataset/`에 있다. 상품 
 | `meal_type` | O | `BREAKFAST` / `LUNCH` / `DINNER` / `SNACK` |
 | `kind` | - | `single` 단품 / `multi` 여러 접시 / `composite` 복합 한식. 기본 `single` |
 | `items[].name` | O | 정답 음식명 |
-| `items[].grams` | O | 실제 무게. 저울 실측 또는 포장 표기 |
+| `items[].grams` | - | 실제 무게. 저울 실측 또는 포장 표기. 없으면 그램 지표에서 빠진다(이름만 있는 실사용 라벨 허용) |
 | `items[].kcal` | - | 있으면 kcal·밀도 오차도 잰다 |
 | `items[].kcal_source` | kcal 있으면 O | `package` / `scale+db` / `mfds`. DB에서 베낀 정답을 갈라 보려고 적는다 |
 | `items[].aliases` | - | 모델이 다르게 부를 수 있는 이름 |
