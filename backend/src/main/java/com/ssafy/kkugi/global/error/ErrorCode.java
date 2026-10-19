@@ -28,7 +28,13 @@ public enum ErrorCode {
 
     // Coaching 체중 기록(docs/requirements/coaching.md Q-COACH-15)
     WEIGHT_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "체중은 20kg 이상 300kg 이하여야 한다"),
-    WEIGHT_DATE_IN_FUTURE(HttpStatus.BAD_REQUEST, "체중 기록 날짜는 미래일 수 없다");
+    WEIGHT_DATE_IN_FUTURE(HttpStatus.BAD_REQUEST, "체중 기록 날짜는 미래일 수 없다"),
+
+    // Meal
+    MEAL_EATEN_AT_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "식사한 시각은 오늘 0시부터 지금까지만 정할 수 있다"),
+    MEAL_ITEM_REQUIRED(HttpStatus.BAD_REQUEST, "식사에는 음식이 하나 이상 있어야 한다"),
+    MEAL_PAST_DAY_LOCKED(HttpStatus.CONFLICT, "지난 날짜의 식사는 고치거나 지울 수 없다"),
+    MEAL_ALREADY_DELETED(HttpStatus.CONFLICT, "이미 지운 식사다");
 
     private final HttpStatus status;
     private final String message;
