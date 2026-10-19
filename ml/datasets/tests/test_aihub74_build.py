@@ -169,6 +169,7 @@ def test_build_small_fixture_end_to_end(tmp_path: Path):
     assert classes["01011001"]["name"] == "쌀밥" and classes["01012002"]["name"] == "콩밥"
     assert images[0].exists() and images[1].exists()  # 기본은 zip 보존
     assert stats["raw_images"] == 4
+    assert stats["degenerate_boxes"] == {"food": 0, "dish": 0}
 
     # 재실행: 압축 해제·작업본을 건너뛰고 같은 결과를 낸다. raw_images도 전체 수를 유지한다
     stats2 = b.build(images, labels, xlsx, tmp_path / "out", workers=1, delete_zips=False, mlflow_uri=None)
@@ -220,6 +221,12 @@ def test_expand_image_args_globs(tmp_path: Path):
     assert b.expand_image_args([str(tmp_path / "a.zip")]) == [tmp_path / "a.zip"]
     with pytest.raises(b.BuildError):
         b.expand_image_args([str(tmp_path / "none-*.zip")])
+
+
+def test_clean_box_threshold():
+    assert b.clean_box(b.Box(0, 0, 7, 100)) is None and b.clean_box(b.Box(0, 0, 100, 7)) is None
+    assert b.clean_box(b.Box(0, 0, 8, 8)) == b.Box(0, 0, 8, 8)
+    assert b.clean_box(None) is None
 
 
 def test_parse_xml_skips_object_with_missing_box_values():
