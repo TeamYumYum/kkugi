@@ -36,7 +36,7 @@
 4. [물리 스키마 규칙과 마이그레이션 정책](./design/schema-rules.md) — 명명·타입·제약·공통 컬럼, 마이그레이션 파일 규칙과 변경 절차
 5. [기술 결정 기록(ADR)](./adr/README.md) — 아키텍처와 핵심 기술 선택을 결정 1건당 문서 1개로 기록
 6. [용어집](./glossary.md) — 제품 개념의 의미·범위와 혼동하기 쉬운 개념의 차이
-7. [기술 설계 폴더](./design/README.md) — 여러 스토리에 걸치는 설계. 워치 ↔ 폰 동기화, 인증은 예정
+7. [기술 설계 폴더](./design/README.md) — 여러 스토리에 걸치는 설계. 논리 ERD, 스키마 규칙, 컨텍스트 맵, 모델 문서, 인증 설계. 워치 ↔ 폰 동기화는 예정
 8. [디자인 규격](./design-system.md) — 색·글자·간격 토큰, 공통 컴포넌트 규칙, 상태·모션·접근성 기준. AI 도구용 요약은 루트 [DESIGN.md](../DESIGN.md)
 
 ## 협업 문서
@@ -51,6 +51,7 @@
 
 ## 운영 문서
 
-1. [1주차 기반 체크리스트](./operations/week1-checklist.md) — 1주차 금요일 판정 목록(보관)
-2. [Runbook](./operations/runbooks/README.md) — 배포, 롤백, 데모
-3. [인공 트래픽 운영 기준](./operations/synthetic-traffic.md) — 관측용 인공 트래픽의 목적, 조건, 규모 산정, 자원 점검 기준
+1. [운영 문서 안내](./operations/README.md) — 운영 문서의 목록, 소유, 상태
+2. [1주차 기반 체크리스트](./operations/week1-checklist.md) — 1주차 금요일 판정 목록(보관)
+3. [Runbook](./operations/runbooks/README.md) — 배포, 롤백, 데모
+4. [인공 트래픽 운영 기준](./operations/synthetic-traffic.md) — 관측용 인공 트래픽의 목적, 조건, 규모 산정, 자원 점검 기준

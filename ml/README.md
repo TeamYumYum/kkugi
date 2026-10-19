@@ -1,6 +1,6 @@
 # ml — 학습·평가·모델 등록
 
-음식 Vision 모델의 MLOps 1회전(plan.md J3, MVP-3)을 담는다. 추론 서버(`ai/`) 이미지에 포함되지 않는다
+음식 Vision 모델의 MLOps 1회전(기획서 J3. MVP 단계와는 [별도 트랙](../docs/requirements/mvp/README.md)이며 7주차 MVP3 데모에 함께 시연)을 담는다. 추론 서버(`ai/`) 이미지에 포함되지 않는다
 ([ADR-11](../docs/adr/0011-mlflow-and-ai-ml-split.md)). AI·ML 트랙 담당이 맡는다([역할 분배](../docs/roles.md)).
 
 ```

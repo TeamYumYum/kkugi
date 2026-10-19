@@ -2,7 +2,7 @@
 
 v1(yumyum)에서 사진 식사 기록의 정확도를 실측한 결과를 옮긴다. 원본은 v1
 `docs/adr/2026-06-23-vision-ai-photo-meal.md`의 「ADR-1 근거 정정」과 `ai/eval/README.md`다.
-v2 Vision 베이스 모델 결정(plan.md 9장)과 품질 게이트 기준을 정할 때 비교 기준으로 쓴다.
+v2 Vision 베이스 모델 결정(사전학습 분류기 fine-tune, S15P31E101-84)의 근거였고, 품질 게이트 기준을 정할 때 비교 기준으로 쓴다.
 채점 방식은 [README](README.md)의 사진 식사 채점기(S15P31E101-8)와 같다.
 
 ## 무엇을 비교했나

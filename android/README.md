@@ -1,6 +1,6 @@
 # android
 
-냠냠코치 Android 폰 앱과 Wear OS 앱의 Gradle 프로젝트다(ADR-01). 1주차 셸: 모듈 뼈대, Hilt 배선, 내비게이션 자리, 컨벤션
+꾸기(Kkugi) Android 폰 앱과 Wear OS 앱의 Gradle 프로젝트다(ADR-01). 1주차 셸: 모듈 뼈대, Hilt 배선, 내비게이션 자리, 컨벤션
 테스트(Konsist)까지 둔다. 도메인 기능은 각 feature 담당이 채운다.
 
 ## 모듈 (ADR-05)
@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | `:app` | `com.nyamnyam` | 폰 진입점. `@HiltAndroidApp`(`NyamApplication`), `MainActivity`, 내비게이션 그래프(`NyamNavHost`). 화면 조립·내비게이션·DI 루트만 두고 테마는 `:designsystem`에서 가져와 적용한다 |
 | `:wear` | `com.nyamnyam.wear` | 워치 진입점(minSdk 30). `@HiltAndroidApp`(`NyamWearApplication`), Wear Compose `AppScaffold` + `SwipeDismissableNavHost`(`WearNavHost`). 서버·인증을 모른다(ADR-02) |
-| `:core` | `com.nyamnyam.core` | `model/`(순수 모델), `network/`(Retrofit 자리, ADR-09 생성 DTO 자리), `database/`(Room — Workout 세션만, ADR-03), `designsystem/`(디자인 토큰 값 `KkugiColorTokens`·`KkugiTypeTokens`·`KkugiSpacingTokens`·`KkugiRadiusTokens`·`KkugiMotionTokens`), `datalayer/`(폰↔워치 Data Layer 경로 상수), `di/`(Hilt 모듈) |
+| `:core` | `com.nyamnyam.core` | `model/`(순수 모델), `network/`(Retrofit 자리, ADR-09 생성 DTO 자리), `database/`(Room — Workout 세션만, ADR-0014·0023), `designsystem/`(디자인 토큰 값 `KkugiColorTokens`·`KkugiTypeTokens`·`KkugiSpacingTokens`·`KkugiRadiusTokens`·`KkugiMotionTokens`), `datalayer/`(폰↔워치 Data Layer 경로 상수), `di/`(Hilt 모듈) |
 | `:designsystem` | `com.nyamnyam.designsystem` | 폰 전용 공통 UI(ADR-0018). `theme/`(`KkugiTheme`과 `KkugiTheme.colors`·`typography`·`spacing`·`radius`·`motion`, Pretendard 글꼴), `icon/`(`KkugiIcons`, `KkugiIcon`), `component/`(공통 Composable), `catalog/`(부품 확인 화면). 워치는 쓰지 않는다 |
 | `:feature:{member,meal,workout,coaching,growth}` | `com.nyamnyam.feature.<이름>` | `ui/`(Screen·Route·ViewModel·UiState) + `data/`(Repository) + `di/`(`@Binds`). `:core`와 `:designsystem`만 의존한다 |
 | `:konsist-test` | `com.nyamnyam` | 아키텍처 테스트 전용 JVM 모듈. 테스트 파일은 ai-dev-harness가 관리한다(손으로 고치지 않는다) |
@@ -61,13 +61,13 @@ android/gradlew -p android ktlintFormat
 ## 컨벤션 (ai-dev-harness android-konsist 고정 규칙)
 
 - ViewModel은 Repository만 받는다. Retrofit·Room·DataSource·DAO를 import하지 않는다(ADR-04)
-- feature는 Room을 쓰지 않는다. Room은 `:core`의 Workout 테이블만(ADR-03)
+- feature는 Room을 쓰지 않는다. Room은 `:core`의 Workout 테이블만(ADR-0014·0023)
 - 워치는 Retrofit·OkHttp·Ktor를 import하지 않는다(ADR-02)
 - `:app`에 `*Repository`·`*DataSource`·`*Dao`·`*UseCase`를 두지 않는다(ADR-05)
 - `*Screen` Composable은 ViewModel을 받지 않는다. `GlobalScope` 금지. UseCase는 ViewModel 2곳 이상이 공유할 때만 `domain/`에
 - feature 계층: `ui` → `data`만 허용, `data`는 `ui`에 의존하지 않는다
 
-## 1주차 할 일
+## 남은 할 일 (1주차 체크리스트에서 이월)
 
 - [ ] **의존성 잠금(A-11, 필수)**: Android SDK가 있는 환경에서 모든 모듈(`app`·`core`·`designsystem`·`wear`·feature 5개·`konsist-test`)의
   `build.gradle.kts`에 `dependencyLocking { lockAllConfigurations() }`를 켜고 아래 명령으로 `gradle.lockfile`을 만들어
