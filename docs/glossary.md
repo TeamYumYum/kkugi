@@ -33,11 +33,14 @@
 | 용어 | 꾸기에서의 의미 | 기준 문서 |
 | --- | --- | --- |
 | 운동(Exercise) | 벤치프레스처럼 루틴에 넣는 종목 하나를 뜻한다. 여러 종목을 수행한 운동 세션 전체와 구분한다. | [Workout: REQ-WORKOUT-01·04](./requirements/workout.md) |
-| 루틴(Routine) | 앞으로 수행할 운동 목록과 종목별 목표 세트·횟수·무게·휴식 시간을 담은 계획이다. 실제로 수행한 결과인 운동 세션과 구분한다. | [Workout: REQ-WORKOUT-01·02·03](./requirements/workout.md) |
-| 운동 세션(Workout Session) | 운동을 시작한 때부터 종료한 때까지 실제로 수행한 기록의 묶음이다. 루틴의 목표값과 달리, 수행한 세트와 운동 시간·심박 요약 등의 결과를 담는다. | [Workout: REQ-WORKOUT-11·16·17·28](./requirements/workout.md) |
-| 운동 세트(Workout Set) | 한 운동 종목에서 무게와 횟수를 묶어 완료하는 기록 단위다. 세트를 완료하면 수행 기록이 남고, 이어서 휴식 타이머가 시작된다. | [Workout: REQ-WORKOUT-11·12·14](./requirements/workout.md) |
+| 루틴(Routine) | 여러 번 재사용하는 운동 구성이다. 순서 있는 종목과 세트별 목표·휴식 시간을 담으며 날짜별 수행 상태는 운동 일정이 가진다. | [Workout: REQ-WORKOUT-01·02·03](./requirements/workout.md) |
+| 운동 일정(Workout Schedule) | 특정 날짜에 어떤 루틴을 수행할지 정한 예약이다. 같은 날짜에 여러 일정을 둘 수 있고, 예정일과 실제 운동 시각은 다를 수 있다. | [Workout: REQ-WORKOUT-03](./requirements/workout.md) |
+| 자유 운동(Free Workout) | 루틴과 일정 없이 빈 세션을 시작해 카탈로그에서 종목을 추가하며 기록하는 방식이다. 회원이 카탈로그에 새 운동 종목을 만드는 기능은 아니다. | [Workout: REQ-WORKOUT-04·09·15](./requirements/workout.md) |
+| 운동 세션(Workout Session) | 운동 시작부터 종료까지의 수행 기록 묶음이다. 시작 당시 구성과 세트별 목표, 실제 수행값·건너뜀·시각·결과를 담는다. 시작 후 루틴을 수정·삭제해도 구성은 보존한다. | [Workout: REQ-WORKOUT-09·15·17·28](./requirements/workout.md) |
+| 운동 세트(Workout Set) | 종목의 기록 방식에 따라 무게·횟수, 횟수만, 시간만을 묶는 단위다. 목표와 실제 수행값을 구분하고, 종료 전에는 완료를 취소하거나 수정할 수 있다. | [Workout: REQ-WORKOUT-02·12·15](./requirements/workout.md) |
+| 운동 시간(Workout Duration) | 시작부터 종료까지의 경과 시간으로 휴식과 앱을 닫아 둔 시간을 포함한다. 일시정지는 없으며 종료 확정 전에 종료 시각을 보정할 수 있다. | [Workout: REQ-WORKOUT-17](./requirements/workout.md) |
 | 세션 소유권(Session Ownership) | 진행 중인 운동의 세트를 기록하거나 고칠 수 있는 기기를 구분하는 개념이다. 한 기기에서 운동을 시작하면 다른 기기에서는 그 운동을 보기만 한다. 거의 동시에 시작한 경우의 선택 기준은 미결이다. | [Workout: REQ-WORKOUT-10, Q-WORKOUT-07](./requirements/workout.md) |
-| 볼륨(Volume) | 운동 세션의 각 세트에서 무게와 횟수를 곱한 값을 모두 더한 결과다. 세션 전체의 수행량을 나타내며, 특정 종목의 최고 기록인 PR과 구분한다. | [Workout: REQ-WORKOUT-23](./requirements/workout.md) |
+| 볼륨(Volume) | 중량·횟수 세트의 무게와 횟수의 곱을 합산하는 수행량 지표다. 미수행 세트는 제외하며 부분 수행 후 건너뛴 종목의 완료 세트는 포함한다. 덤벨·편측·맨몸·보조 중량·시간 기록의 환산·제외 기준은 아직 정하지 않았다. | [Workout: REQ-WORKOUT-23, Q-WORKOUT-25](./requirements/workout.md) |
 | 개인 최고 기록(PR, Personal Record) | 한 운동 종목에서 세운 개인 최고 기록이다. 세션의 볼륨이나 목표 무게와 구분하며, 최고 기록을 판정하는 기준은 미결이다. | [Workout: REQ-WORKOUT-23·31, Q-WORKOUT-18](./requirements/workout.md) |
 | 루틴 조정(Routine Adjustment) | 실제 운동 결과를 바탕으로 다음 운동일의 목표 무게나 볼륨을 바꾸는 일이다. 끝난 운동 기록을 편집하는 동작과 구분한다. | [Workout: REQ-WORKOUT-26·27](./requirements/workout.md), [Coaching: REQ-COACH-07](./requirements/coaching.md) |
 | 심박 요약(Heart Rate Summary) | 운동 세션의 평균·최대 심박을 담은 결과다. 운동 중 심박 변화 전체를 저장하거나 폰에 실시간으로 보여주는 기능과 구분한다. | [Workout: REQ-WORKOUT-16, 범위](./requirements/workout.md) |
