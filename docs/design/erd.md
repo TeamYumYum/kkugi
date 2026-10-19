@@ -360,39 +360,55 @@ erDiagram
 
 ## 6. Growth
 
-소유 C. 현행 범위는 [Growth 요구사항](../requirements/growth.md)의 꾸기, 연속 달성, 뱃지다.
-
-현행 스트릭은 식단의 연속 달성 일수와 운동의 연속 달성 주수를 따로 센다(REQ-GROWTH-06·13). 아래 초안의 단일 `streak_days`나 `DailyGoalAchieved`만으로는 이 조건을 표현할 수 없으므로 그대로 구현하지 않는다. 주간 목표·집계와 두 스트릭에 필요한 데이터 모델은 담당자 간 합의 후 확정한다.
-
-### 이전 초안 (구현 기준으로 사용하지 않음)
-
-아래 도식은 2026-10-12 기능 제외 결정 전의 설계 이력을 보존한다. `xp_log`, `daily_mission`과 `growth_status`의 `xp`, `level`, `nyam_stage`는 폐기된 기능에 속하므로 신규 구현에 사용하지 않는다. 현행 모델은 연속 달성과 뱃지에 필요한 항목만 대상으로 담당자가 확정한다. 이번 문서 정리는 DB migration이나 실제 테이블 변경을 수행하지 않는다.
+소유: Growth 관리자([역할 분배](../roles.md)). 현행 범위는 [Growth 요구사항](../requirements/growth.md)의 꾸기, 식단 스트릭(일), 운동 스트릭(주)이다. 규칙과 근거는 [Growth 모델 문서](./models/growth.md)에 있다. 꾸기 캐릭터는 저장할 상태가 없어 테이블을 두지 않는다. 성장 기록이 있다는 것이 꾸기를 받았다는 뜻이다(REQ-GROWTH-01).
 
 ```mermaid
 erDiagram
-    growth_status ||--o{ xp_log : "member_id"
-    badge ||--o{ member_badge : "badge_id"
-    growth_status ||--o{ member_badge : "member_id"
-    growth_status ||--o{ daily_mission : "member_id"
-
-    growth_status {
-        bigint member_id PK "Member ID, 1:1"
-        int xp
-        int level
-        int nyam_stage
-        int streak_days
-        int longest_streak
-        date last_achieved_date
+    growth_record {
+        bigint id PK
+        bigint member_id "Member ID 참조, 회원당 하나"
+        date started_on
+        int diet_streak_days "현재 식단 스트릭"
+        int diet_longest_days "최장 식단 스트릭(Q-GROWTH-05)"
+        date diet_last_judged_on "가장 늦은 하루 판정 날짜"
+        int workout_streak_weeks "현재 운동 스트릭"
+        int workout_longest_weeks
+        date workout_last_week_start_date "가장 늦은 주간 판정 주 시작일"
+        int version "동시 갱신 감지(낙관적 락)"
+        datetime created_at
         datetime updated_at
     }
-    xp_log {
+    growth_daily_judgment {
         bigint id PK
-        bigint member_id
-        varchar source_type "MEAL, WORKOUT, MISSION, PR"
-        bigint source_id "mealId, sessionId 등"
-        int amount
-        datetime created_at
+        bigint member_id "Member ID 참조"
+        date goal_date "회원·날짜 유일"
+        boolean is_achieved "Coaching 판정 결과(REQ-COACH-11)"
+        datetime created_at "반영한 시각"
     }
+    growth_weekly_judgment {
+        bigint id PK
+        bigint member_id "Member ID 참조"
+        date week_start_date "월요일, 회원·주 유일"
+        boolean is_achieved "Coaching 판정 결과(REQ-COACH-16)"
+        datetime created_at "반영한 시각"
+    }
+```
+
+- `growth_record(member_id)`, `growth_daily_judgment(member_id, goal_date)`, `growth_weekly_judgment(member_id, week_start_date)` 유일. 같은 날짜·주의 판정 결과를 한 번만 반영하는 근거다.
+- 세 테이블은 `member_id`로만 이어지며 서로 외래 키를 걸지 않는다. 성장 기록이 판정 기록을 객체로 들지 않기 때문이다(모델 문서 2.2).
+- 스트릭 값은 그 회원의 판정 기록 전체로 다시 센 결과를 저장해 둔 것이다. 늦게 도착한 판정도 기록하고 다시 센다(모델 문서 규칙 5).
+- 성장 기록이 아직 없는 회원의 판정 결과도 판정 기록으로 보관한다. 성장을 시작할 때 이 기록으로 스트릭을 센다(모델 문서 규칙 13).
+- 판정 기록은 만든 뒤 바뀌지 않으므로 `updated_at`을 두지 않는다.
+- 판정 기록 테이블에 `growth_` 접두사를 붙였다. Coaching의 하루 목표 달성 판정(`daily_goal.achieved`)과 이름이 헷갈리지 않게 하려는 것이다(스키마 규칙 1장 "충돌할 때만 접두사").
+
+### MVP3 예정 (아직 만들지 않음)
+
+스트릭 마일스톤 뱃지와 PR 뱃지(REQ-GROWTH-08·09)는 MVP3에서 설계한다. 아래는 이전 초안의 형태이며 그 스토리에서 확정한다.
+
+```mermaid
+erDiagram
+    badge ||--o{ member_badge : "badge_id"
+
     badge {
         bigint id PK
         varchar code "STREAK_7, FIRST_PR 등"
@@ -405,20 +421,10 @@ erDiagram
         bigint badge_id FK
         datetime earned_at
     }
-    daily_mission {
-        bigint id PK
-        bigint member_id
-        date mission_date
-        varchar type "(가정)"
-        int target
-        int progress
-        datetime completed_at
-    }
 ```
 
-- 이전 초안의 `xp_log(source_type, source_id)` 유일 제약은 폐기된 XP 기능에 속한다.
 - `member_badge(member_id, badge_id)` 유일.
-- 레벨 경계·외형 단계 매핑은 폐기된 기능이며 현재 설계 대상이 아니다.
+- 이전 초안의 `growth_status`, `xp_log`, `daily_mission`과 경험치·레벨·외형 단계는 2026-10-12 결정으로 폐기했다(Growth 요구사항 2.1절).
 
 ## 7. Admin · ML
 
