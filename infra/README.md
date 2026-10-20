@@ -42,12 +42,13 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
 
 | 서비스 | 이미지 | 역할 | 호스트 포트 | 보관 |
 |---|---|---|---|---|
-| `prometheus` | `prom/prometheus:v3.15.0` | backend 관리 포트 `backend:8081/actuator/prometheus`를 15초마다 수집 | `127.0.0.1:9090` | 14일 |
-| `alloy` | `grafana/alloy:v1.20.1` | backend Docker 로그 → Loki, agent 추적(OTLP) → `url.query` 제거 → Tempo | `127.0.0.1:12345` | 없음 |
+| `prometheus` | `prom/prometheus:v3.15.0` | 지표 저장. 직접 수집하지 않고 Alloy가 보내는 지표를 remote write(`/api/v1/write`)로 받는다 | `127.0.0.1:9090` | 14일 |
+| `alloy` | `grafana/alloy:v1.20.1` | backend 관리 포트 `backend:8081/actuator/prometheus`를 15초마다 수집 → Prometheus, backend Docker 로그 → Loki, agent 추적(OTLP) → `url.query` 제거 → Tempo | `127.0.0.1:12345` | 없음 |
 | `loki` | `grafana/loki:3.7.8` | 로그. 라벨은 `service`·`env`·`version`·`level`, `trace_id`·`span_id`는 structured metadata | `127.0.0.1:3100` | 7일 |
 | `tempo` | `grafana/tempo:3.1.0` | 추적(HTTP·JDBC span) | `127.0.0.1:3200` | 7일 |
 | `grafana` | `grafana/grafana:13.2.3` | 데이터 소스·대시보드 파일 프로비저닝, 로그 ↔ 추적 이동 | `127.0.0.1:3000` | 볼륨 |
 
+- 지표, 로그, 추적은 모두 Alloy에서 저장소 쪽으로만 흐른다. 저장소는 backend에 요청하지 않으므로, 관측 저장소를 다른 서버로 옮겨도 backend 서버에 관측용 인바운드 포트를 열 필요가 없다([ADR-0020](../docs/adr/0020-observability-and-traffic-server.md)).
 - 설정 파일은 `observability/` 아래에 있다. Grafana에서 고친 데이터 소스·대시보드는 재기동하면 파일 내용으로 돌아간다.
 - 대시보드는 두 개다. `JVM (Micrometer)`는 grafana.com 커뮤니티 대시보드 4701 revision 10을 그대로 들여온 것으로, JVM 메모리·GC·스레드를 본다. 앱은 metric의 `application` 태그로 고른다.
   `꾸기 backend`는 직접 만든 것으로, 경로별 요청량, p95·p99 응답 시간, 5xx 비율, HikariCP 연결과 backend 로그(trace_id → Tempo 이동)를 본다.
@@ -62,8 +63,19 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
     exec grafana sh -c 'grafana cli admin reset-admin-password "$GF_SECURITY_ADMIN_PASSWORD"'
   ```
 - overlay를 빼고 띄우면 backend는 agent 없이 뜬다. 지표·JSON 로그는 backend 설정이라 그대로 나온다.
-- Alloy가 멈춰도 API는 영향을 받지 않는다. 그동안의 로그는 Docker 로그에서 다시 읽고, 추적은 agent 재시도로 버티지 못한 만큼 버려진다.
+- Alloy가 멈춰도 API는 영향을 받지 않는다. 그동안의 로그는 Docker 로그에서 다시 읽고, 추적은 agent 재시도로 버티지 못한 만큼 버려진다. 지표는 그동안 수집되지 않아 빈다.
 - Alloy는 로그 수집을 위해 Docker 소켓을 마운트한다. `:ro`를 붙여도 Docker API 권한은 줄지 않아 호스트 권한에 준하므로, 로컬에서만 쓴다(서버 배포 때 다시 정한다).
+- 관측 서버([ADR-0020](../docs/adr/0020-observability-and-traffic-server.md))에서는 `docker-compose.observability-server.yml`로 저장소와 Grafana만 띄운다.
+  설정 파일은 위 `observability/` 파일을 그대로 쓴다. 서버에는 `infra/docker-compose.observability-server.yml`과 `infra/observability/`의
+  `loki`·`tempo`·`prometheus`·`grafana`만 있으면 된다.
+
+  ```bash
+  docker compose -f infra/docker-compose.observability-server.yml --env-file infra/.env up -d
+  ```
+
+  수신 포트 9090(지표 remote write), 3100(로그), 4317(추적 OTLP gRPC)은 인증이 없으므로 Lightsail 방화벽에서 backend 서버의 공인 IP(`/32`)만 허용한다.
+  IPv4와 IPv6 규칙을 둘 다 맞춘다. Grafana는 `127.0.0.1:3000`에만 열려 있어 SSH 터널(`ssh -L 13000:localhost:3000 …`)로 접속한다.
+  backend 서버의 Alloy가 이 서버로 보내게 하는 설정(전송 주소)은 아직 없다.
 - 요청당 JDBC 실행 횟수는 Grafana Explore의 Tempo에서 TraceQL로 센다. 예: `{ span.http.route = "/api/meals" } >> { span.db.system = "mysql" } | count() > 10`
 
 ## 아직 없는 것

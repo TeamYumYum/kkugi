@@ -1,9 +1,27 @@
-// Alloy 로컬 설정. 두 경로를 맡는다.
-// 1) 로그: Docker 로그(backend 컨테이너) → JSON 파싱 → Loki. 라벨은 service·env·version·level만 쓰고
+// Alloy 로컬 설정. 세 경로를 맡는다. 모든 관측 데이터는 Alloy에서 저장소 쪽으로만 흐르고,
+// 저장소는 backend에 요청하지 않는다(ADR-0020).
+// 1) 지표: backend 관리 포트 /actuator/prometheus를 15초마다 수집 → Prometheus remote write.
+//    job·instance 라벨은 Prometheus가 직접 수집하던 때와 같게 둔다(backend, backend:8081).
+// 2) 로그: Docker 로그(backend 컨테이너) → JSON 파싱 → Loki. 라벨은 service·env·version·level만 쓰고
 //    trace_id·span_id는 structured metadata로 보낸다(플랜 결정6, 카디널리티 제한).
-// 2) 추적: backend OTel Java Agent(OTLP HTTP) → actuator span 버림 → url.query 제거·url.full의 쿼리 제거 → Tempo.
+// 3) 추적: backend OTel Java Agent(OTLP HTTP) → actuator span 버림 → url.query 제거·url.full의 쿼리 제거 → Tempo.
 //    쿼리 문자열 값이 추적 저장소에 남지 않게 한다(플랜 V5, 7장 2026-10-10 이탈 기록).
-//    Prometheus scrape(관리 포트 /actuator/*)는 15초마다 trace를 만들어 검색을 가리므로 저장하지 않는다.
+//    지표 수집(관리 포트 /actuator/*)은 15초마다 trace를 만들어 검색을 가리므로 저장하지 않는다.
+
+// ---------- 지표 ----------
+prometheus.scrape "backend" {
+  targets         = [{ "__address__" = "backend:8081" }]
+  job_name        = "backend"
+  metrics_path    = "/actuator/prometheus"
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.local.receiver]
+}
+
+prometheus.remote_write "local" {
+  endpoint {
+    url = "http://prometheus:9090/api/v1/write"
+  }
+}
 
 // ---------- 로그 ----------
 discovery.docker "backend" {
