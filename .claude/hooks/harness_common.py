@@ -5,13 +5,16 @@
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import json
 import locale
 import os
 import re
+import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 CONFIG_NAME = "harness.json"
@@ -28,6 +31,8 @@ ALWAYS_PROTECTED = [
     {"pattern": "/.claude/settings.local.json", "mode": "block", "reason": "hooks 설정(자기 보호)"},
     {"pattern": "/.claude/hooks/", "mode": "block", "reason": "hooks 스크립트(자기 보호)"},
     {"pattern": "/harness.json", "mode": "ask", "reason": "키트 설정(보호 규칙·종료 검증)"},
+    # CI 검사 코드(MR lint·변경 영역 검증·측정). 고치면 MR 단계의 보호 경로 확인을 끌 수 있다(#100 리뷰 A F1)
+    {"pattern": "/.harness/", "mode": "ask", "reason": "키트 CI 검사 코드"},
 ]
 
 # 프로젝트 밖이지만 hooks를 끌 수 있는 사용자 설정. 전역 설정을 맡기는 정상 작업이 있어 확인만 받는다.
@@ -411,6 +416,64 @@ def changed_files(project: Path, base: str) -> tuple[str, list[str]]:
 
 
 # ---------------------------------------------------------------------------
+# 보호 경로 규칙 (protect-paths hook과 MR lint가 같이 쓴다, #100)
+# ---------------------------------------------------------------------------
+
+
+def rules_for(config: dict | None) -> list[dict]:
+    if config is None:
+        return list(ALWAYS_PROTECTED)
+    hooks = config.get("hooks") or {}
+    rules = hooks.get("protected_paths")
+    if rules is None:
+        rules = DEFAULT_PROTECTED
+    docs = [
+        {"pattern": "/" + doc_path(doc), "mode": "ask", "reason": "계약 문서"}
+        for area in config.get("areas", []) for doc in area.get("docs", [])
+    ]
+    return [*ALWAYS_PROTECTED, *rules, *docs]
+
+
+def doc_path(doc: str) -> str:
+    """영역 기준 문서 경로를 루트 기준 패턴 본문으로. `./`·앞 `/`를 떼어 낸다."""
+    path = doc.strip().replace("\\", "/")
+    while path.startswith("./") or path.startswith("/"):
+        path = path[2:] if path.startswith("./") else path[1:]
+    return path
+
+
+def decide(rel: str, rules: list[dict]) -> dict | None:
+    """일치하는 규칙 중 가장 강한 것. 같은 강도면 먼저 나온 규칙."""
+    best = None
+    for rule in rules:
+        if not compile_glob(rule["pattern"]).fullmatch(rel):
+            continue
+        if best is None or MODES.index(rule["mode"]) > MODES.index(best["mode"]):
+            best = rule
+    return best
+
+
+def commands_for(config: dict, files: list[str]) -> list[str]:
+    """변경 파일이 속한 영역의 `verify`(설정 순서), 영역 밖 변경이면 `hooks.stop_verify`. 중복 명령은 한 번."""
+    areas = sorted(config.get("areas", []), key=lambda a: len(a["dir"]), reverse=True)
+    touched, root_touched = set(), False
+    for path in files:
+        owner = next((a["dir"] for a in areas if path == a["dir"] or path.startswith(a["dir"] + "/")), None)
+        if owner is None:
+            root_touched = True
+        else:
+            touched.add(owner)
+    commands: list[str] = []
+    for area in config.get("areas", []):  # 설정 순서대로 실행한다
+        if area["dir"] in touched:
+            commands.extend(c for c in area["verify"] if c not in commands)
+    if root_touched:
+        stop_verify = (config.get("hooks") or {}).get("stop_verify", [])
+        commands.extend(c for c in stop_verify if c not in commands)
+    return commands
+
+
+# ---------------------------------------------------------------------------
 # git과 기록
 # ---------------------------------------------------------------------------
 
@@ -431,6 +494,52 @@ def git(project: Path, *args: str) -> str | None:
     return git_result(project, *args)[0]
 
 
+NO_BASH_HINT = ("Windows에서 bash를 찾지 못해 cmd로 실행했다. 검증 명령은 bash 문법(`./gradlew`, `&&`, `/` 경로)으로 쓰므로 "
+                "Git for Windows를 설치하거나 환경 변수 CLAUDE_CODE_GIT_BASH_PATH에 bash.exe 경로를 정한다")
+
+
+def verify_shell(os_name: str | None = None, env=None, which=shutil.which) -> str | None:
+    """검증 명령을 실행할 bash 경로(Windows만). POSIX면 None으로 기본 셸(/bin/sh)을 쓴다(#115).
+
+    Claude Code는 Windows에서 hook을 Git Bash로 실행하고, 팀의 검증 명령(`cd backend && ./gradlew build`)도 bash 문법이다.
+    cmd.exe(`shell=True`)로는 실행되지 않는다. 찾는 순서: `CLAUDE_CODE_GIT_BASH_PATH`(Claude Code와 같은 변수),
+    git 설치 위치의 `bin/bash.exe`, PATH의 bash. `System32\\bash.exe`는 WSL 실행기라 프로젝트 경로가 달라 쓰지 않는다.
+    찾지 못하면 None(cmd로 실행하고 실패 출력에 NO_BASH_HINT를 붙인다).
+    """
+    if (os_name or os.name) != "nt":
+        return None
+    env = os.environ if env is None else env
+    candidates = []
+    if env.get("CLAUDE_CODE_GIT_BASH_PATH"):
+        candidates.append(Path(env["CLAUDE_CODE_GIT_BASH_PATH"]))
+    git_exe = which("git")
+    if git_exe:  # ...\Git\cmd\git.exe 또는 ...\Git\mingw64\bin\git.exe → ...\Git\bin\bash.exe
+        parents = Path(git_exe).resolve().parents
+        candidates += [parents[level] / "bin" / "bash.exe" for level in (1, 2) if len(parents) > level]
+    bash = which("bash")
+    if bash:
+        candidates.append(Path(bash))
+    for candidate in candidates:
+        parts = {part.lower() for part in candidate.parts}
+        # 이름이 bash.exe인 파일만(cmd.exe 등을 잘못 주면 모든 검증이 통과로 보인다), WSL 실행기(System32·WindowsApps)는
+        # 프로젝트를 /mnt/c 아래에서 리눅스로 실행하므로 쓰지 않는다(#115 리뷰 A F1·B F3)
+        if candidate.name.lower() == "bash.exe" and not parts & {"system32", "windowsapps"} and candidate.is_file():
+            return str(candidate)
+    return None
+
+
+VERIFY_CMD_ENV = "HARNESS_VERIFY_CMD"
+
+
+def shell_command(cmd: str, bash: str | None) -> tuple[list[str] | str, bool, dict | None]:
+    """(Popen 인자, shell 여부, 환경). bash가 있으면 명령을 환경 변수로 넘겨 `bash -c 'eval ...'`로 실행한다.
+    명령줄 인자로 넘기면 Windows 인자 따옴표 규칙과 MSYS 해석이 겹쳐 `\\\\`가 `\\`로 바뀐다(#115 리뷰 B F2).
+    bash가 없으면 기본 셸(shell=True)."""
+    if not bash:
+        return cmd, True, None
+    return [bash, "-c", f'eval "${VERIFY_CMD_ENV}"'], False, {**os.environ, VERIFY_CMD_ENV: cmd}
+
+
 def git_state_path(project: Path, name: str) -> Path | None:
     """worktree마다 따로 두는 git 내부 경로(`.git/harness/<name>`). git 저장소가 아니면 None."""
     out = git(project, "rev-parse", "--git-path", f"harness/{name}")
@@ -440,17 +549,226 @@ def git_state_path(project: Path, name: str) -> Path | None:
     return path if path.is_absolute() else project / path
 
 
-def log_event(project: Path, record: dict) -> None:
-    """판정 기록 한 줄. 실패해도 판정에 영향을 주지 않는다."""
+def current_branch(project: Path) -> str | None:
+    """현재 브랜치 이름. detached HEAD나 git 오류면 None.
+
+    첫 커밋 전(unborn HEAD)에도 이름을 내도록 `rev-parse --abbrev-ref` 대신 `symbolic-ref`를 쓴다.
+    """
+    out = git(project, "symbolic-ref", "-q", "--short", "HEAD")
+    name = out.strip() if out else ""
+    return name or None
+
+
+APPEND_LOCK_WAIT_SEC = 5
+
+
+@contextlib.contextmanager
+def _file_lock(path: Path):
+    """프로세스 간 배타 잠금(`<path>.lock`의 첫 바이트). Windows의 append는 끝으로 옮긴 뒤 쓰는 두 단계라
+    동시에 쓰면 줄이 덮여 사라진다(#96). 시간 안에 잠그지 못하면 OSError."""
+    with open(f"{path}.lock", "a+b") as handle:
+        deadline = time.monotonic() + APPEND_LOCK_WAIT_SEC
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.01)
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def append_jsonl(project: Path, name: str, record: dict) -> None:
+    """`.git/harness/<name>`에 시각·브랜치를 붙인 한 줄을 추가한다. 실패해도 hook 동작에 영향을 주지 않는다.
+
+    여러 hook·세션이 같은 파일에 동시에 쓸 수 있어 잠금 안에서 한 번의 `write`로 쓴다.
+    """
     try:
-        path = git_state_path(project, "events.jsonl")
+        path = git_state_path(project, name)
         if path is None:
             return
         path.parent.mkdir(parents=True, exist_ok=True)
         stamp = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-        with path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps({"ts": stamp, **record}, ensure_ascii=False) + "\n")
+        line = {"ts": stamp, "branch": current_branch(project), **record}
+        data = (json.dumps(line, ensure_ascii=False) + "\n").encode("utf-8")
+        with _file_lock(path), path.open("ab") as handle:
+            handle.write(data)
     except Exception:  # noqa: BLE001 - 기록은 최선 노력
+        pass
+
+
+def log_event(project: Path, record: dict) -> None:
+    """판정 기록 한 줄(`events.jsonl`).
+
+    `branch`는 `harness events summary`가 MR 본문용 요약을 브랜치별로 고르는 데 쓴다.
+    """
+    append_jsonl(project, "events.jsonl", record)
+
+
+SESSION_LOG = "sessions.jsonl"  # 세션 사건 기록. 기준선 SESSIONS_FILE(sessions.json)과 다른 파일이다
+SESSION_TOOL = "claude-code"
+
+
+USAGE_FIELDS = ("input", "output", "cache_write_5m", "cache_write_1h", "cache_read")
+TRANSCRIPT_MAX_BYTES = 200_000_000
+
+
+def _tokens(value) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+
+def _message_usage(usage: dict) -> dict:
+    """API usage 객체 → 다섯 토큰 수. 캐시 쓰기는 5분·1시간으로 나누고, 나눔이 없으면 5분으로 본다."""
+    split = usage.get("cache_creation") if isinstance(usage.get("cache_creation"), dict) else {}
+    write_5m, write_1h = _tokens(split.get("ephemeral_5m_input_tokens")), _tokens(split.get("ephemeral_1h_input_tokens"))
+    if not write_5m and not write_1h:
+        write_5m = _tokens(usage.get("cache_creation_input_tokens"))
+    return {"input": _tokens(usage.get("input_tokens")), "output": _tokens(usage.get("output_tokens")),
+            "cache_write_5m": write_5m, "cache_write_1h": write_1h,
+            "cache_read": _tokens(usage.get("cache_read_input_tokens"))}
+
+
+def transcript_usage(transcript) -> tuple[dict | None, str | None]:
+    """세션 transcript(와 서브에이전트 transcript)의 모델별 누적 토큰(#97). (usage, 오류 사유).
+
+    스트리밍 블록마다 같은 `message.id`의 usage가 반복되므로 id별 마지막 값만 센다. 서브에이전트는
+    `<transcript에서 .jsonl을 뺀 경로>/subagents/*.jsonl`이다. 읽기만 하고, 형식이 바뀌어 읽지 못해도 예외를 내지 않는다.
+    메인을 읽지 못하면 usage가 None이고, 서브에이전트 파일만 못 읽으면 나머지 합과 함께 사유(`*_subagent`)를 낸다.
+    """
+    if not isinstance(transcript, str) or not transcript:
+        return None, "no_transcript"
+    main = Path(transcript)
+    if main.suffix != ".jsonl" or not main.is_file():
+        return None, "not_found"
+    files = [main]
+    subagents = main.with_suffix("") / "subagents"
+    if subagents.is_dir():
+        files += sorted(subagents.glob("*.jsonl"))
+    messages: dict[str, tuple[str, dict]] = {}
+    skipped = None
+    for path in files:
+        try:
+            if path.stat().st_size > TRANSCRIPT_MAX_BYTES:
+                if path == main:
+                    return None, "too_large"
+                skipped = "too_large_subagent"  # 그 파일만 빼고 센다. 요약이 일부만 셌다고 알린다(#97 리뷰 B F1)
+                continue
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    if '"usage"' not in line:
+                        continue
+                    try:
+                        record = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(record, dict) or record.get("type") != "assistant":
+                        continue
+                    message = record.get("message")
+                    if not isinstance(message, dict) or not isinstance(message.get("usage"), dict):
+                        continue
+                    key = message.get("id") or record.get("uuid")
+                    model = message.get("model") if isinstance(message.get("model"), str) else "unknown"
+                    if isinstance(key, str) and key:
+                        messages[key] = (model, message["usage"])
+        except OSError:
+            if path == main:
+                return None, "unreadable"
+            skipped = "unreadable_subagent"
+    totals: dict[str, dict] = {}
+    for model, usage in messages.values():
+        counts = _message_usage(usage)
+        bucket = totals.setdefault(model, {field: 0 for field in USAGE_FIELDS})
+        for field in USAGE_FIELDS:
+            bucket[field] += counts[field]
+    return totals, skipped
+
+
+def log_session_usage(project: Path, event: str, payload: dict, **fields) -> None:
+    """세션 사건 한 줄에 transcript 누적 토큰(`usage`)이나 읽지 못한 사유(`usage_error`)를 붙인다(#97)."""
+    try:
+        usage, error = transcript_usage(payload.get("transcript_path"))
+    except Exception:  # noqa: BLE001 - 계산 실패가 hook 결과를 바꾸지 않는다
+        usage, error = None, "error"
+    log_session(project, event, payload.get("session_id"), usage=usage, usage_error=error, **fields)
+
+
+def log_session(project: Path, event: str, session, **fields) -> None:
+    """세션 사건 한 줄(`start`·`stop`·`end`). 프롬프트·코드 내용은 쓰지 않는다(#96)."""
+    try:
+        record = {"event": event, "session": session if isinstance(session, str) else None, "tool": SESSION_TOOL}
+        head = git(project, "rev-parse", "--verify", "-q", "HEAD")
+        record["head"] = head.strip() if head else None
+        record.update({key: value for key, value in fields.items() if value is not None})
+        append_jsonl(project, SESSION_LOG, record)
+    except Exception:  # noqa: BLE001 - 기록은 최선 노력
+        pass
+
+
+SESSIONS_FILE = "sessions.json"
+BASELINE_MAX_AGE_DAYS = 30
+BASELINE_MAX_ENTRIES = 200
+
+
+def read_baselines(project: Path) -> dict:
+    """세션별 시작 기준선(`.git/harness/sessions.json`). 없거나 읽을 수 없으면 빈 객체."""
+    try:
+        path = git_state_path(project, SESSIONS_FILE)
+        data = json.loads(path.read_text(encoding="utf-8")) if path and path.is_file() else {}
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _baseline_time(entry: dict) -> datetime.datetime:
+    try:
+        stamp = datetime.datetime.fromisoformat(entry["ts"])
+        return stamp if stamp.tzinfo else stamp.replace(tzinfo=datetime.timezone.utc)
+    except (KeyError, TypeError, ValueError):
+        return datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
+
+
+def record_baseline(project: Path, session: str, now: datetime.datetime | None = None) -> None:
+    """세션 시작 `HEAD`를 기준선으로 남긴다. 같은 세션이 이미 있으면 덮지 않는다(resume·compact).
+
+    커밋이 없는 저장소면 `head`는 null이다. 오래된 항목과 상한을 넘는 항목은 지운다.
+    실패해도 세션에 영향을 주지 않는다. 동시에 쓰면 한쪽 기록이 빠질 수 있고, 그 세션은 기준선 없이 동작한다.
+    """
+    try:
+        path = git_state_path(project, SESSIONS_FILE)
+        if path is None:
+            return
+        data = read_baselines(project)
+        if isinstance(data.get(session), dict):
+            return
+        now = now or datetime.datetime.now(datetime.timezone.utc)
+        head = git(project, "rev-parse", "--verify", "-q", "HEAD")
+        data[session] = {"head": head.strip() if head else None, "ts": now.isoformat(timespec="seconds")}
+        cutoff = now - datetime.timedelta(days=BASELINE_MAX_AGE_DAYS)
+        kept = sorted(((key, entry) for key, entry in data.items()
+                       if isinstance(entry, dict) and _baseline_time(entry) >= cutoff),
+                      key=lambda item: _baseline_time(item[1]), reverse=True)[:BASELINE_MAX_ENTRIES]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+        try:
+            temp.write_text(json.dumps(dict(kept), ensure_ascii=False), encoding="utf-8")
+            os.replace(temp, path)  # Windows에서는 다른 프로세스가 읽는 중이면 실패한다
+        finally:
+            temp.unlink(missing_ok=True)  # 교체에 실패한 임시 파일이 쌓이지 않게
+    except Exception:  # noqa: BLE001 - 기준선은 최선 노력
         pass
 
 

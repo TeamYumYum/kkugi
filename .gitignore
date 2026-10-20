@@ -12,3 +12,5 @@ __pycache__/
 # IntelliJ IDEA 설정과 모듈 파일은 개인 환경이다(android/.gitignore와 같다)
 .idea/
 *.iml
+# 개인 Claude Code 설정은 커밋하지 않는다(권한·hooks 끄기 등)
+/.claude/settings.local.json
