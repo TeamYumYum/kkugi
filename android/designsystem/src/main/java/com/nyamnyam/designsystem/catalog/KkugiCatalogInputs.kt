@@ -155,9 +155,12 @@ private fun ChipTabsSample() {
 private fun SegmentedSample() {
     var gender by remember { mutableIntStateOf(0) }
     var times by remember { mutableIntStateOf(1) }
+    var unanswered by remember { mutableStateOf<Int?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x3)) {
         KkugiSegmentedButton(options = listOf("남성", "여성"), selectedIndex = gender, onSelect = { gender = it })
         KkugiSegmentedButton(options = listOf("1~2회", "3~4회", "5회 이상"), selectedIndex = times, onSelect = { times = it })
+        // 선택 없음. 누르면 표시기가 그 칸에 바로 나타난다
+        KkugiSegmentedButton(options = listOf("남성", "여성"), selectedIndex = unanswered, onSelect = { unanswered = it })
     }
 }
 

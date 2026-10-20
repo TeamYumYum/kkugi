@@ -31,10 +31,10 @@ import com.nyamnyam.designsystem.component.KkugiBadgeSize
 import com.nyamnyam.designsystem.component.KkugiBadgeTone
 import com.nyamnyam.designsystem.component.KkugiCallout
 import com.nyamnyam.designsystem.component.KkugiCalloutTone
-import com.nyamnyam.designsystem.component.KkugiChip
 import com.nyamnyam.designsystem.component.KkugiListHeader
 import com.nyamnyam.designsystem.component.KkugiListItem
 import com.nyamnyam.designsystem.component.KkugiRadioMark
+import com.nyamnyam.designsystem.component.KkugiSegmentedButton
 import com.nyamnyam.designsystem.component.KkugiSelectBox
 import com.nyamnyam.designsystem.component.KkugiTextField
 import com.nyamnyam.designsystem.icon.KkugiIcon
@@ -103,8 +103,7 @@ private fun healthGoalIcon(goal: HealthGoal): Int =
 
 /**
  * 2/3 신체 정보(ob-body). 성별, 생년월일, 키, 몸무게는 모두 필수다. 목표 체중은 회원 모델에 없어 두지 않는다(플랜 7장 Q3).
- * 성별은 화면 설계의 분할 버튼 대신 하나만 고르는 칩 두 개로 둔다. 분할 버튼은 늘 하나가 골라져 있어 "아직 고르지 않음"을
- * 나타낼 수 없기 때문이다(플랜 7장).
+ * 성별은 화면 설계대로 분할 버튼이다. 아직 고르지 않았으면 선택 없음(null)으로 둔다.
  */
 @Composable
 internal fun BodyStep(
@@ -120,19 +119,11 @@ internal fun BodyStep(
     )
     Column(modifier = Gutter) {
         FieldLabel(text = "성별")
-        Row(
-            modifier = Modifier.selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.betweenChips),
-        ) {
-            Gender.entries.forEach { gender ->
-                KkugiChip(
-                    text = OnboardingTexts.genderLabel(gender),
-                    selected = uiState.gender == gender,
-                    onClick = { actions.onGenderSelect(gender) },
-                    role = Role.RadioButton,
-                )
-            }
-        }
+        KkugiSegmentedButton(
+            options = Gender.entries.map(OnboardingTexts::genderLabel),
+            selectedIndex = uiState.gender?.ordinal,
+            onSelect = { actions.onGenderSelect(Gender.entries[it]) },
+        )
         if (errors.genderMissing) {
             ChoiceError(text = OnboardingTexts.GENDER_MISSING, modifier = Modifier)
         }
