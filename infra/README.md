@@ -88,10 +88,47 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
   structured metadata의 `member`로 붙는다. Loki 레이블은 OTLP의 `service_name`과 키트 기록의 `session_id`만 더한다(세션마다 스트림을 나눠 늦게 보낸 기록이 버려지지 않게). 띄우기·토큰 발급·회수·팀원 설정은 [AgentOps Runbook](../docs/operations/runbooks/agentops.md).
 - 요청당 JDBC 실행 횟수는 Grafana Explore의 Tempo에서 TraceQL로 센다. 예: `{ span.http.route = "/api/meals" } >> { span.db.system = "mysql" } | count() > 10`
 
+## HTTPS(서버 전용)
+
+도메인이 서버를 가리키는 환경에서만 `docker-compose.https.yml`을 기본 compose에 겹친다. 로컬 개발은 겹치지 않는다(80만).
+nginx가 TLS를 종료하고 backend에는 평문으로 넘기므로 backend 설정은 바뀌지 않는다. 인증서는 Let's Encrypt(90일)이고 `certbot` 컨테이너가 12시간마다 갱신을 확인한다.
+
+| 구성 | 내용 |
+|---|---|
+| `nginx/default.conf` | HTTP 전용 템플릿. 기본 compose가 `/etc/nginx/templates/default.conf.template`에 둔다 |
+| `nginx/templates/https.conf.template` | HTTPS 템플릿. overlay가 같은 자리를 덮어쓴다. `${APP_DOMAIN}`만 기동 때 치환된다(`NGINX_ENVSUBST_FILTER=^APP_`) |
+| `nginx/locations.conf` | 두 템플릿이 함께 include하는 프록시 규칙(`/api/`, SSE, SPA). 규칙은 여기만 고친다 |
+| `nginx/reload-loop.sh` | overlay가 `/docker-entrypoint.d/`에 둔다. 6시간마다 `nginx -s reload`로 갱신된 인증서를 읽는다. 실행 권한이 있어야 이미지가 실행한다 |
+| 볼륨 `letsencrypt` | 인증서. nginx는 읽기 전용 |
+| 볼륨 `certbot-webroot` | 갱신 확인 파일. nginx가 80의 `/.well-known/acme-challenge/`로 내준다 |
+
+첫 발급(한 번만). Let's Encrypt는 같은 이름으로 주 5회까지만 발급하므로 `--dry-run`(스테이징)으로 먼저 확인한다. 발급 중 nginx가 잠깐 멈춘다.
+
+```bash
+# 0. infra/.env에 APP_DOMAIN(소문자)을 넣고, 도메인이 이 서버의 공인 IP를 가리키는지, 방화벽에 80·443이 열렸는지 확인한다
+APP_DOMAIN=$(grep -E '^APP_DOMAIN=' infra/.env | cut -d= -f2-)   # .env 전체를 source하지 않는다(Secret이 셸로 새고 값이 다시 해석된다)
+B="-f infra/docker-compose.yml"; H="-f infra/docker-compose.https.yml"; E="--env-file infra/.env"
+docker compose $B $H $E create certbot          # 인증서 볼륨(nyamnyam_letsencrypt)을 compose가 만들게 한다
+docker compose $B $E stop nginx                 # certbot이 80을 직접 받는다. 여기부터 up까지 서비스가 멈춘다
+CB="docker run --rm -p 80:80 -v nyamnyam_letsencrypt:/etc/letsencrypt certbot/certbot:v5.8.0 \
+  certonly --standalone -d $APP_DOMAIN --register-unsafely-without-email --agree-tos --non-interactive"
+$CB --dry-run && $CB                            # 연습이 성공했을 때만 실제 발급
+docker compose $B $H $E up -d
+```
+
+- 확인: `curl -sI https://$APP_DOMAIN/`가 200, `curl -sI http://$APP_DOMAIN/api/v1/members/me`가 301로 `https://`를 가리킨다. 갱신 경로는 `docker compose $B $H $E run --rm --entrypoint "certbot renew --webroot -w /var/www/certbot --dry-run" certbot`.
+  갱신 반영 경로는 `docker compose $B $H $E logs nginx | grep 90-reload-loop`에 `Launching`이 있고 `docker compose $B $H $E exec nginx ps | grep -c 'sleep 6h'`가 1이면 된다. 둘 중 하나라도 아니면 `reload-loop.sh`의 실행 비트가 빠진 것이다.
+- 이후 배포는 항상 `$B $H $E`로 `up -d`한다. 서버에는 `git pull`로 올린다. scp로 복사하면 실행 비트가 빠질 수 있다.
+- nginx가 `cannot load certificate`로 바로 꺼지면(80까지 함께 내려간다) 인증서가 없거나 `APP_DOMAIN`이 인증서 폴더 이름과 다른 것이다(certbot은 소문자로 저장한다). overlay 없이 `up -d`로 HTTP를 먼저 되살린 뒤 발급을 다시 한다.
+- 도메인을 바꿀 때: `.env`의 `APP_DOMAIN`을 바꾸고 위 발급을 새 이름으로 다시 한 뒤 `up -d`. 옛 인증서는 `docker compose $B $H $E run --rm --entrypoint "certbot delete --cert-name <옛 도메인>" certbot`으로 지워야 갱신 루프가 실패를 반복하지 않는다.
+- 되돌리기: overlay 없이 `docker compose -f infra/docker-compose.yml --env-file infra/.env up -d`로 띄우면 HTTP 전용으로 돌아간다(인증서 볼륨은 남는다).
+- 재부팅 뒤 자동 기동은 compose에 `restart` 정책이 없어 아직 안 된다(S15P31E101-146에서 넣는다). 그 전에는 재부팅 뒤 `up -d`를 손으로 한다.
+- HSTS는 넣지 않았다. 도메인이 확정되면 추가한다.
+
 ## 아직 없는 것
 
 - backend가 FastAPI 주소를 읽을 변수 이름 — compose는 임시로 `AI_BASE_URL=http://ai:8000`을 넘긴다(결정 필요).
-- 배포 환경(서버·도메인·TLS)과 운영 Secret 저장소 — 배포 방식이 정해지면 합의한다.
+- 배포 서버의 compose 분리(S15P31E101-146)와 운영 Secret 저장소. 앱 서버 HTTPS는 위 절로 켠다.
 - 관측 서버와 인공 트래픽 발생기 — 관측 저장소와 발생기를 backend와 다른 서버에 두는 안이 [ADR-0020](../docs/adr/0020-observability-and-traffic-server.md)에 제안되어 있다.
   트래픽의 목적과 조건은 [인공 트래픽 운영 기준](../docs/operations/synthetic-traffic.md)를 따른다.
 

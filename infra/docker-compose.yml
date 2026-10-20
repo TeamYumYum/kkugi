@@ -115,8 +115,13 @@ services:
     depends_on:
       - backend
     volumes:
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      # 템플릿 자리에 둔다. 이미지가 기동 때 ${APP_…}만 치환해 conf.d/default.conf를 만든다(변수가 없으면 그대로).
+      # docker-compose.https.yml이 같은 자리를 HTTPS 템플릿으로 덮어쓴다.
+      - ./nginx/default.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/locations.conf:/etc/nginx/snippets/locations.conf:ro
       - ../web/dist:/usr/share/nginx/html:ro
+    environment:
+      NGINX_ENVSUBST_FILTER: ^APP_
     ports:
       - "${NGINX_HOST_PORT:-80}:80"
 
