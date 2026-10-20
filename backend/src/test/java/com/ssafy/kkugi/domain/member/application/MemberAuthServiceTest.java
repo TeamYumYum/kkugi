@@ -8,8 +8,7 @@ import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
 
 import com.ssafy.kkugi.domain.member.model.Member;
-import com.ssafy.kkugi.domain.member.model.SocialAccount;
-import com.ssafy.kkugi.domain.member.model.SocialAccountRepository;
+import com.ssafy.kkugi.domain.member.model.MemberRepository;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
@@ -34,7 +33,7 @@ class MemberAuthServiceTest {
             new SocialIdentity(SocialProvider.KAKAO, "12345", "a@b.c");
     private static final TokenPair TOKENS = new TokenPair("access", "refresh");
 
-    @Mock private SocialAccountRepository socialAccountRepository;
+    @Mock private MemberRepository memberRepository;
     @Mock private MemberRegistrar memberRegistrar;
     @Mock private SocialIdentityVerifierRegistry verifiers;
     @Mock private AuthTokenService authTokenService;
@@ -46,9 +45,7 @@ class MemberAuthServiceTest {
     void firstSocialLoginCreatesMember() {
         given(verifiers.get(SocialProvider.KAKAO)).willReturn(kakaoVerifier);
         given(kakaoVerifier.verify("kakao-token")).willReturn(KAKAO_IDENTITY);
-        given(
-                        socialAccountRepository.findByProviderAndProviderUserId(
-                                SocialProvider.KAKAO, "12345"))
+        given(memberRepository.findBySocialIdentity(SocialProvider.KAKAO, "12345"))
                 .willReturn(Optional.empty());
         given(memberRegistrar.register(KAKAO_IDENTITY)).willReturn(savedMember(1L));
         given(authTokenService.issue(new AuthenticatedMember(1L, MemberRole.USER)))
@@ -67,10 +64,8 @@ class MemberAuthServiceTest {
         given(verifiers.get(SocialProvider.KAKAO)).willReturn(kakaoVerifier);
         given(kakaoVerifier.verify("kakao-token")).willReturn(KAKAO_IDENTITY);
         Member existing = savedMember(1L);
-        given(
-                        socialAccountRepository.findByProviderAndProviderUserId(
-                                SocialProvider.KAKAO, "12345"))
-                .willReturn(Optional.of(linked(existing)));
+        given(memberRepository.findBySocialIdentity(SocialProvider.KAKAO, "12345"))
+                .willReturn(Optional.of(existing));
         given(authTokenService.issue(any())).willReturn(TOKENS);
 
         LoginResult result = service.loginWithSocial("kakao", "kakao-token");
@@ -84,10 +79,8 @@ class MemberAuthServiceTest {
         given(verifiers.get(SocialProvider.KAKAO)).willReturn(kakaoVerifier);
         given(kakaoVerifier.verify("kakao-token")).willReturn(KAKAO_IDENTITY);
         Member winner = savedMember(1L);
-        given(
-                        socialAccountRepository.findByProviderAndProviderUserId(
-                                SocialProvider.KAKAO, "12345"))
-                .willReturn(Optional.empty(), Optional.of(linked(winner)));
+        given(memberRepository.findBySocialIdentity(SocialProvider.KAKAO, "12345"))
+                .willReturn(Optional.empty(), Optional.of(winner));
         given(memberRegistrar.register(KAKAO_IDENTITY))
                 .willThrow(new DataIntegrityViolationException("uk_social_account"));
         given(authTokenService.issue(any())).willReturn(TOKENS);
@@ -110,9 +103,7 @@ class MemberAuthServiceTest {
     void devEmailLoginUsesEmailAsProviderUserId() {
         SocialIdentity devIdentity =
                 new SocialIdentity(SocialProvider.EMAIL_DEV, "dev@kkugi.test", "dev@kkugi.test");
-        given(
-                        socialAccountRepository.findByProviderAndProviderUserId(
-                                SocialProvider.EMAIL_DEV, "dev@kkugi.test"))
+        given(memberRepository.findBySocialIdentity(SocialProvider.EMAIL_DEV, "dev@kkugi.test"))
                 .willReturn(Optional.empty());
         given(memberRegistrar.register(devIdentity)).willReturn(savedMember(3L));
         given(authTokenService.issue(any())).willReturn(TOKENS);
@@ -125,12 +116,8 @@ class MemberAuthServiceTest {
 
     // 엔티티 id는 DB가 채운다. 저장된 상태를 흉내 내려고 직접 넣는다
     private static Member savedMember(Long id) {
-        Member member = Member.register();
+        Member member = Member.register(SocialProvider.KAKAO, "12345", "a@b.c");
         ReflectionTestUtils.setField(member, "id", id);
         return member;
-    }
-
-    private static SocialAccount linked(Member member) {
-        return SocialAccount.link(member, SocialProvider.KAKAO, "12345", "a@b.c");
     }
 }

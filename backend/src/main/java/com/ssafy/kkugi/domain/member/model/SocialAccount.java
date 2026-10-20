@@ -21,7 +21,8 @@ import org.hibernate.annotations.CreationTimestamp;
 
 /**
  * 소셜 계정(ERD 2장 {@code social_account}). {@code (provider, provider_user_id)}가 유일하므로 같은 소셜 계정으로는 회원이
- * 하나만 만들어진다(REQ-MEMBER-01). 회원과 같은 도메인이라 외래 키를 선언한다(스키마 규칙 5장).
+ * 하나만 만들어진다(REQ-MEMBER-01). 회원 애그리거트 안의 요소라 {@link Member}가 가입할 때 함께 만들고 저장한다(모델 문서 2.2). 회원과 같은
+ * 도메인이라 외래 키를 선언한다(스키마 규칙 5장).
  */
 @Entity
 @Table(
@@ -59,7 +60,7 @@ public class SocialAccount {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    public static SocialAccount link(
+    static SocialAccount link(
             Member member, SocialProvider provider, String providerUserId, String email) {
         SocialAccount account = new SocialAccount();
         account.member = member;
