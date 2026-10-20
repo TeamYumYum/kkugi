@@ -3,7 +3,7 @@
 | 항목 | 값 |
 | --- | --- |
 | 상태 | 초안 2차 (2026-10-15). 결정 목록의 추천안을 반영. 이의 없으면 확정 |
-| 기준 파일 | 화면 설계 HTML(화면 55개, 2026-10-15 요구사항 반영본). 레포 밖 공유 자료 |
+| 기준 파일 | [화면 설계 HTML](./ui/꾸기-화면-설계.html)(화면 55개, 2026-10-15 요구사항 반영본) |
 | 디자인 시스템 | 당근 디자인 시스템 SEED 3.0.1, 아이콘 SEED monochrome icon 1.29.0 |
 | 적용 대상 | Android 폰(Compose), Wear OS, 웹(React) |
 | 관련 | [DESIGN.md](../DESIGN.md), [요구사항 명세](./requirements/README.md), [MVP 분류](./requirements/mvp/README.md), [ADR-0018](./adr/0018-phone-designsystem-module.md). 결정 목록(27개 항목)은 팀 공유 문서에 있다 |
