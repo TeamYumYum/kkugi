@@ -1,7 +1,10 @@
 package com.nyamnyam.feature.member.data
 
+import com.nyamnyam.feature.member.data.model.LoginResult
 import com.nyamnyam.feature.member.data.model.OnboardingProfile
 import com.nyamnyam.feature.member.data.model.OnboardingResult
+import com.nyamnyam.feature.member.data.model.SocialProvider
+import com.nyamnyam.feature.member.data.model.StartDestination
 
 /**
  * ViewModel이 의존하는 유일한 데이터 창구(ADR-04, 규칙 viewmodel-repository-only).
@@ -19,4 +22,23 @@ interface MemberRepository {
 
     /** 온보딩을 마친다(REQ-MEMBER-05·06). 네트워크나 서버 실패는 예외 대신 [OnboardingResult.Failure]로 돌려준다. */
     suspend fun completeOnboarding(profile: OnboardingProfile): OnboardingResult
+
+    /**
+     * 소셜 SDK가 준 토큰으로 서버에 로그인한다(REQ-MEMBER-01·02). 성공하면 토큰과 온보딩 여부, 제공자, 표시 이름을 저장한다.
+     * 실패는 예외 대신 [LoginResult.Failure]로 돌려준다.
+     *
+     * @param providerToken 카카오는 액세스 토큰, 구글은 ID 토큰(docs/design/auth.md 5.1)
+     * @param socialName 소셜 계정의 표시 이름. 온보딩 닉네임 기본값으로만 쓰고 서버에는 보내지 않는다
+     */
+    suspend fun login(
+        provider: SocialProvider,
+        providerToken: String,
+        socialName: String?,
+    ): LoginResult
+
+    /** 마지막으로 로그인한 제공자. 로그인 화면의 "최근 로그인" 표시에 쓴다 */
+    suspend fun lastLoginProvider(): SocialProvider?
+
+    /** 저장된 토큰과 온보딩 여부로 앱의 첫 화면을 고른다(REQ-MEMBER-07) */
+    suspend fun startDestination(): StartDestination
 }

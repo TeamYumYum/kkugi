@@ -1,5 +1,6 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.library)
@@ -10,12 +11,25 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
+// 소셜 로그인 키(S15P31E101-133). 커밋하지 않는 android/local.properties에서 읽는다. 비어 있으면 debug는 버튼을 누를 때 안내한다
+val localProperties =
+    Properties().apply {
+        val file = rootProject.file("local.properties")
+        if (file.exists()) file.inputStream().use(::load)
+    }
+val googleWebClientId: String = localProperties.getProperty("GOOGLE_WEB_CLIENT_ID", "")
+val kakaoConfigured: Boolean = localProperties.getProperty("KAKAO_NATIVE_APP_KEY", "").isNotBlank()
+
 android {
     namespace = "com.nyamnyam.feature.member"
     compileSdk = 36
 
     defaultConfig {
         minSdk = 26
+        // 구글 ID 토큰의 aud가 되는 웹 클라이언트 ID. 서버의 GOOGLE_OAUTH_CLIENT_ID와 같은 값이다(docs/design/auth.md 7장)
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
+        // 카카오 SDK는 :app이 네이티브 앱 키로 초기화한다. 여기서는 키가 있는지만 안다
+        buildConfigField("boolean", "KAKAO_CONFIGURED", "$kakaoConfigured")
     }
 
     compileOptions {
@@ -25,6 +39,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     lint {
@@ -71,6 +86,12 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // 소셜 로그인 SDK(S15P31E101-133)
+    implementation(libs.kakao.sdk.user)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
 }

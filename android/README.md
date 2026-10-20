@@ -53,10 +53,23 @@ JDK 25로 실행하면 Gradle 8.14.3에 든 Kotlin이 JDK 버전 문자열을 �
 | --- | --- | --- |
 | `sdk.dir` | `ANDROID_HOME`이 없으면 | Android SDK 경로 |
 | `API_BASE_URL` | release 필수, debug 선택 | 서버 주소. debug에서 비우면 `http://10.0.2.2/`(에뮬레이터에서 본 로컬 compose nginx)다 |
+| `KAKAO_NATIVE_APP_KEY` | release 필수, debug 선택 | 카카오 개발자 콘솔의 네이티브 앱 키. 비우면 카카오 버튼이 "로그인 키가 없다"고 안내한다 |
+| `GOOGLE_WEB_CLIENT_ID` | release 필수, debug 선택 | Google Cloud의 "웹 애플리케이션" OAuth 클라이언트 ID. 서버 `GOOGLE_OAUTH_CLIENT_ID`와 같은 값이어야 ID 토큰 검증이 통과한다 |
 
 debug 빌드만 `10.0.2.2`와 `localhost`의 평문 HTTP를 허용한다(`core/src/debug/res/xml/network_security_config.xml`).
-실기기에서 로컬 서버를 쓰려면 USB로 연결하고 `adb reverse tcp:80 tcp:80`을 실행한 뒤 `API_BASE_URL=http://localhost/`로 둔다.
+실기기에서 로컬 서버를 쓰려면 USB로 연결하고 `adb reverse tcp:8080 tcp:80`을 실행한 뒤 `API_BASE_URL=http://localhost:8080/`로 둔다.
+폰은 1024보다 작은 포트를 열 수 없어 `adb reverse tcp:80 tcp:80`은 거부된다. 케이블을 다시 꽂으면 `adb reverse`를 다시 실행한다.
 개발 PC의 사설 IP는 평문 허용 목록에 없어 연결이 막힌다.
+
+소셜 로그인을 시험하려면 콘솔에 앱을 등록한다(S15P31E101-133). 개발자마다 debug 키스토어가 다르므로 각자 등록한다.
+
+- 카카오 개발자 콘솔: 플랫폼 Android에 패키지 `com.nyamnyam`과 debug 키 해시를 등록하고, 카카오 로그인과 `profile_nickname` 동의 항목을 켠다.
+- Google Cloud 콘솔: Android OAuth 클라이언트에 패키지 `com.nyamnyam`과 debug SHA-1을 등록한다. `GOOGLE_WEB_CLIENT_ID`에는 같은 프로젝트의 웹 클라이언트 ID를 넣는다.
+- SHA-1과 키 해시는 아래로 구한다. 키 해시는 SHA-1 바이트를 Base64로 바꾼 값이다.
+
+  ```bash
+  keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep SHA1
+  ```
 
 ## 서버 호출 (S15P31E101-150)
 

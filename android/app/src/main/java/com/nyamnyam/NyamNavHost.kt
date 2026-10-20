@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -18,19 +19,42 @@ import com.nyamnyam.designsystem.catalog.KkugiHomeSample
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
 import com.nyamnyam.feature.growth.ui.growthhome.GrowthHomeRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
+import com.nyamnyam.feature.member.data.model.StartDestination
+import com.nyamnyam.feature.member.ui.login.LoginRoute
 import com.nyamnyam.feature.member.ui.memberhome.MemberHomeRoute
 import com.nyamnyam.feature.member.ui.onboarding.OnboardingRoute
+import com.nyamnyam.feature.member.ui.start.StartRoute
 import com.nyamnyam.feature.workout.ui.workouthome.WorkoutHomeRoute
 
 /**
  * 폰 내비게이션 그래프. ADR-05: 화면 간 이동은 :app이 맡고, feature 사이에는 의존이 없다.
  * 새 화면은 `harness scaffold android/feature screen <Name> --var feature=<feature>`가 출력하는 조각을
- * 아래 `nyamnyam:destinations` 표식 위에 붙인다. 시작 화면(home)은 1주차 셸 확인용 자리표시다.
+ * 아래 `nyamnyam:destinations` 표식 위에 붙인다.
+ *
+ * 앱은 `start`에서 시작해 로그인 여부와 온보딩 여부로 로그인·온보딩·홈 중 하나로 간다(REQ-MEMBER-07, S15P31E101-133).
+ * 그 사이 화면(시작, 로그인, 온보딩)은 넘어갈 때 백스택에서 모두 지워, 홈에서 뒤로 가도 돌아오지 않는다. 홈(home)은 아직 1주차 셸 자리표시다.
  */
 @Composable
 fun NyamNavHost() {
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = "home") {
+    NavHost(navController = navController, startDestination = "start") {
+        composable(route = "start") {
+            StartRoute(
+                onDestination = { destination ->
+                    val route =
+                        when (destination) {
+                            StartDestination.LOGIN -> "login"
+                            StartDestination.ONBOARDING -> "onboarding"
+                            StartDestination.HOME -> "home"
+                        }
+                    navController.navigateClearingBackStack(route)
+                },
+            )
+        }
+        // 로그인(REQ-MEMBER-01·02). 처음 가입했거나 온보딩 전이면 온보딩, 마친 회원이면 홈으로 간다
+        composable(route = "login") {
+            LoginRoute(onLoggedIn = { onboarded -> navController.navigateClearingBackStack(if (onboarded) "home" else "onboarding") })
+        }
         composable(route = "home") {
             ShellHome(onNavigate = { route -> navController.navigate(route) })
         }
@@ -56,14 +80,10 @@ fun NyamNavHost() {
         composable(route = "home-sample") {
             KkugiHomeSample()
         }
-        // 온보딩(REQ-MEMBER-05·07). 마치면 온보딩을 백스택에서 지우고 홈으로 간다. 로그인 결과로 시작 화면을 가르는 일은 S15P31E101-133이 한다
+        // 온보딩(REQ-MEMBER-05·07). 마치면 온보딩을 백스택에서 지우고 홈으로 간다
         composable(route = "onboarding") {
             OnboardingRoute(
-                onFinished = {
-                    navController.navigate("home") {
-                        popUpTo("home") { inclusive = true }
-                    }
-                },
+                onFinished = { navController.navigateClearingBackStack("home") },
             )
         }
         // nyamnyam:destinations
@@ -79,7 +99,17 @@ private fun ShellHome(
     modifier: Modifier = Modifier,
 ) {
     val routes =
-        listOf("member-home", "meal-home", "workout-home", "coaching-home", "growth-home", "design-catalog", "home-sample", "onboarding")
+        listOf(
+            "member-home",
+            "meal-home",
+            "workout-home",
+            "coaching-home",
+            "growth-home",
+            "design-catalog",
+            "home-sample",
+            "onboarding",
+            "login",
+        )
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -90,5 +120,12 @@ private fun ShellHome(
                 Text(text = route)
             }
         }
+    }
+}
+
+/** [route]로 가면서 백스택을 모두 지운다. 시작·로그인·온보딩처럼 다시 돌아오면 안 되는 화면을 넘어갈 때 쓴다. */
+private fun NavController.navigateClearingBackStack(route: String) {
+    navigate(route) {
+        popUpTo(graph.id) { inclusive = true }
     }
 }

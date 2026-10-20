@@ -1,7 +1,10 @@
 package com.nyamnyam.feature.member.data
 
+import com.nyamnyam.feature.member.data.model.LoginResult
 import com.nyamnyam.feature.member.data.model.OnboardingProfile
 import com.nyamnyam.feature.member.data.model.OnboardingResult
+import com.nyamnyam.feature.member.data.model.SocialProvider
+import com.nyamnyam.feature.member.data.model.StartDestination
 import kotlinx.coroutines.CompletableDeferred
 
 /**
@@ -10,13 +13,22 @@ import kotlinx.coroutines.CompletableDeferred
  * @property suggestedNickname [suggestedNickname]이 돌려줄 값
  * @property onboardingResults [completeOnboarding]이 차례로 돌려줄 결과. 마지막 값은 그 뒤에도 계속 돌려준다
  * @property gate null이 아니면 [completeOnboarding]이 이 값이 완료될 때까지 기다린다. 제출 중 상태를 확인할 때 쓴다
+ * @property loginResult [login]이 돌려줄 결과
+ * @property lastLoginProvider [lastLoginProvider]가 돌려줄 값
+ * @property startDestination [startDestination]이 돌려줄 값
  */
 class FakeMemberRepository(
     var items: List<String> = emptyList(),
     var suggestedNickname: String? = null,
     var onboardingResults: List<OnboardingResult> = listOf(OnboardingResult.Completed),
     var gate: CompletableDeferred<Unit>? = null,
+    var loginResult: LoginResult = LoginResult.Success(onboarded = false),
+    var lastLoginProvider: SocialProvider? = null,
+    var startDestination: StartDestination = StartDestination.LOGIN,
 ) : MemberRepository {
+    /** [login]에 넘어온 (제공자, 토큰, 표시 이름). 부른 순서대로 쌓인다 */
+    val logins = mutableListOf<Triple<SocialProvider, String, String?>>()
+
     /** [completeOnboarding]에 넘어온 값. 부른 순서대로 쌓인다 */
     val submittedProfiles = mutableListOf<OnboardingProfile>()
 
@@ -29,4 +41,17 @@ class FakeMemberRepository(
         gate?.await()
         return onboardingResults[minOf(submittedProfiles.lastIndex, onboardingResults.lastIndex)]
     }
+
+    override suspend fun login(
+        provider: SocialProvider,
+        providerToken: String,
+        socialName: String?,
+    ): LoginResult {
+        logins += Triple(provider, providerToken, socialName)
+        return loginResult
+    }
+
+    override suspend fun lastLoginProvider(): SocialProvider? = lastLoginProvider
+
+    override suspend fun startDestination(): StartDestination = startDestination
 }

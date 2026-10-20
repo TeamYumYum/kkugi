@@ -13,6 +13,9 @@ import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonUnquotedLiteral
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.modules.SerializersModule
+import okhttp3.MediaType.Companion.toMediaType
+import retrofit2.Converter
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.math.BigDecimal
 
 /**
@@ -26,6 +29,9 @@ val NetworkJson: Json =
         explicitNulls = false
         serializersModule = SerializersModule { contextual(BigDecimal::class, BigDecimalAsNumberSerializer) }
     }
+
+/** [NetworkJson]으로 생성 DTO를 읽고 쓰는 Retrofit 변환기. 기능 모듈의 Repository 테스트도 이것으로 서비스를 만든다. */
+fun networkConverterFactory(): Converter.Factory = NetworkJson.asConverterFactory("application/json".toMediaType())
 
 /** BigDecimal을 JSON 숫자로 주고받는다. 문자열로 바꾸지 않아 키 175.5가 `175.5`로 나간다. */
 @OptIn(ExperimentalSerializationApi::class)

@@ -1,0 +1,40 @@
+package com.nyamnyam.feature.member.ui.login
+
+import com.nyamnyam.feature.member.data.model.SocialProvider
+
+/**
+ * [LoginScreen]이 그리는 상태.
+ *
+ * @property recentProvider 마지막으로 로그인한 제공자. 그 버튼에 "최근 로그인"을 붙인다
+ * @property signingIn 로그인 중인 제공자. 그동안 두 버튼을 모두 막는다
+ */
+data class LoginUiState(
+    val recentProvider: SocialProvider? = null,
+    val signingIn: SocialProvider? = null,
+) {
+    val isBusy: Boolean get() = signingIn != null
+}
+
+/** 화면이 한 번만 처리하는 일. */
+sealed interface LoginEvent {
+    /** 로그인했다. [onboarded]가 거짓이면 온보딩으로, 참이면 홈으로 간다(REQ-MEMBER-01·07) */
+    data class LoggedIn(
+        val onboarded: Boolean,
+    ) : LoginEvent
+
+    data class ShowMessage(
+        val message: LoginMessage,
+    ) : LoginEvent
+}
+
+/** 로그인하지 못했을 때 보여 줄 안내. */
+enum class LoginMessage {
+    /** 소셜 SDK나 서버가 로그인을 받아들이지 않았다 */
+    RETRY,
+
+    /** 서버에 닿지 못했다 */
+    NETWORK,
+
+    /** 이 빌드에 로그인 키가 없다. debug에서만 생긴다 */
+    NOT_CONFIGURED,
+}
