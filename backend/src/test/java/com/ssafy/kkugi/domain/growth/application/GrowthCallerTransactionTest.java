@@ -15,8 +15,8 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// 리뷰 C1. 호출자에게 트랜잭션이 있어도 재시도, 중복 무시, 저장이 그대로 동작하는지 확인한다. 이벤트 핸들러는
-// 아직 없으므로(ADR-0008, 플랜 U16) 바깥 트랜잭션과 커밋 뒤 콜백을 직접 만들어 부른다.
+// 리뷰 C1. 호출자에게 트랜잭션이 있어도 재시도, 중복 무시, 저장이 그대로 동작하는지 확인한다. 판정 결과 핸들러는
+// 아직 없으므로(ADR-0008, 플랜 U16) 바깥 트랜잭션과 커밋 뒤 콜백을 직접 만들어 부른다. 온보딩 핸들러는 MemberOnboardedHandlerTest가 본다.
 class GrowthCallerTransactionTest extends GrowthIntegrationTestSupport {
 
     @Autowired private PlatformTransactionManager transactionManager;

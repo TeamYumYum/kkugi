@@ -8,8 +8,10 @@ import com.ssafy.kkugi.domain.growth.model.DailyJudgmentRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
 import com.ssafy.kkugi.domain.growth.model.StreakEntry;
+import com.ssafy.kkugi.domain.growth.model.WeeklyJudgmentRepository;
 import java.time.LocalDate;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,7 +26,19 @@ class GrowthQueryServiceTest {
     @Autowired private GrowthQueryService service;
     @Autowired private GrowthRecordRepository growthRecordRepository;
     @Autowired private DailyJudgmentRepository dailyJudgmentRepository;
+    @Autowired private WeeklyJudgmentRepository weeklyJudgmentRepository;
     @MockitoBean private GrowthToday today;
+
+    /**
+     * 다른 테스트가 커밋해 남긴 성장 기록을 이 테스트 트랜잭션 안에서 비운다. 테스트가 끝나면 함께 롤백된다. 온보딩 테스트가 커밋하면 핸들러가 성장 기록을 만들고, 모든
+     * 테스트가 같은 H2 메모리 DB를 쓰기 때문이다(리뷰 C2).
+     */
+    @BeforeEach
+    void cleanGrowthTables() {
+        dailyJudgmentRepository.deleteAllInBatch();
+        weeklyJudgmentRepository.deleteAllInBatch();
+        growthRecordRepository.deleteAllInBatch();
+    }
 
     private static LocalDate d(int month, int day) {
         return LocalDate.of(2026, month, day);
