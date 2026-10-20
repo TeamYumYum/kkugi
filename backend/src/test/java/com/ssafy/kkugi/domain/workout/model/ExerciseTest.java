@@ -22,7 +22,9 @@ class ExerciseTest {
                         "Bench Press: Barbell",
                         BodyPart.CHEST,
                         Equipment.BARBELL,
-                        true);
+                        true,
+                        new ExerciseRecordingPolicy(
+                                ExerciseRecordType.WEIGHT_REPS, ExerciseWeightType.EXTERNAL));
 
         assertThat(exercise.getSourceId()).isEqualTo("0042");
         assertThat(exercise.getNameKo()).isEqualTo("바벨 벤치프레스");
@@ -44,7 +46,10 @@ class ExerciseTest {
                                 "Bench Press: Barbell",
                                 BodyPart.CHEST,
                                 Equipment.BARBELL,
-                                true));
+                                true,
+                                new ExerciseRecordingPolicy(
+                                        ExerciseRecordType.WEIGHT_REPS,
+                                        ExerciseWeightType.EXTERNAL)));
     }
 
     @ParameterizedTest
@@ -58,7 +63,10 @@ class ExerciseTest {
                                 nameEn,
                                 BodyPart.CHEST,
                                 Equipment.BARBELL,
-                                true));
+                                true,
+                                new ExerciseRecordingPolicy(
+                                        ExerciseRecordType.WEIGHT_REPS,
+                                        ExerciseWeightType.EXTERNAL)));
     }
 
     @Test
@@ -71,7 +79,10 @@ class ExerciseTest {
                                 "Bench Press: Barbell",
                                 null,
                                 Equipment.BARBELL,
-                                true));
+                                true,
+                                new ExerciseRecordingPolicy(
+                                        ExerciseRecordType.WEIGHT_REPS,
+                                        ExerciseWeightType.EXTERNAL)));
         assertInvalid(
                 () ->
                         new Exercise(
@@ -80,7 +91,24 @@ class ExerciseTest {
                                 "Bench Press: Barbell",
                                 BodyPart.CHEST,
                                 null,
-                                true));
+                                true,
+                                new ExerciseRecordingPolicy(
+                                        ExerciseRecordType.WEIGHT_REPS,
+                                        ExerciseWeightType.EXTERNAL)));
+    }
+
+    @Test
+    void 종목_기록_기준이_없으면_만들어지지_않는다() {
+        assertInvalid(
+                () ->
+                        new Exercise(
+                                "0042",
+                                "바벨 벤치프레스",
+                                "Bench Press: Barbell",
+                                BodyPart.CHEST,
+                                Equipment.BARBELL,
+                                true,
+                                null));
     }
 
     private static void assertInvalid(Runnable creation) {

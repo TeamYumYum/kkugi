@@ -3,6 +3,7 @@ package com.ssafy.kkugi.domain.workout.model;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -49,6 +50,8 @@ public class Exercise {
     @Column(name = "is_active", nullable = false)
     private boolean active;
 
+    @Embedded private ExerciseRecordingPolicy recordingPolicy;
+
     /** 이름·부위·장비가 하나라도 비면 만들 수 없다(docs/design/models/workout.md 1.1). */
     public Exercise(
             String sourceId,
@@ -56,13 +59,16 @@ public class Exercise {
             String nameEn,
             BodyPart bodyPart,
             Equipment equipment,
-            boolean active) {
+            boolean active,
+            ExerciseRecordingPolicy recordingPolicy) {
         if (isBlank(sourceId)
                 || isBlank(nameKo)
                 || isBlank(nameEn)
                 || bodyPart == null
-                || equipment == null) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "운동에는 원본 ID, 이름, 부위, 장비가 있어야 한다");
+                || equipment == null
+                || recordingPolicy == null) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "운동에는 원본 ID, 이름, 부위, 장비와 기록 기준이 있어야 한다");
         }
         this.sourceId = sourceId;
         this.nameKo = nameKo;
@@ -70,6 +76,7 @@ public class Exercise {
         this.bodyPart = bodyPart;
         this.equipment = equipment;
         this.active = active;
+        this.recordingPolicy = recordingPolicy;
     }
 
     private static boolean isBlank(String value) {

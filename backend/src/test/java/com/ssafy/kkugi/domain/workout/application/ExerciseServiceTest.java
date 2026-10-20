@@ -5,7 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ssafy.kkugi.domain.workout.model.BodyPart;
 import com.ssafy.kkugi.domain.workout.model.Equipment;
 import com.ssafy.kkugi.domain.workout.model.Exercise;
+import com.ssafy.kkugi.domain.workout.model.ExerciseRecordType;
+import com.ssafy.kkugi.domain.workout.model.ExerciseRecordingPolicy;
 import com.ssafy.kkugi.domain.workout.model.ExerciseRepository;
+import com.ssafy.kkugi.domain.workout.model.ExerciseWeightType;
+import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest
 @Transactional
 class ExerciseServiceTest {
+
+    @Autowired private EntityManager entityManager;
 
     @Autowired private ExerciseService exerciseService;
     @Autowired private ExerciseRepository exerciseRepository;
@@ -62,7 +68,9 @@ class ExerciseServiceTest {
                         "Bench Press: Dumbbell",
                         BodyPart.CHEST,
                         Equipment.DUMBBELL,
-                        false));
+                        false,
+                        new ExerciseRecordingPolicy(
+                                ExerciseRecordType.WEIGHT_REPS, ExerciseWeightType.EXTERNAL)));
 
         assertThat(namesOf(search(null, null))).containsExactly("바벨 벤치프레스");
     }
@@ -95,6 +103,39 @@ class ExerciseServiceTest {
         assertThat(search("_", null)).isEmpty();
     }
 
+    @Test
+    void 기록_기준이_저장과_재조회_뒤에도_보존된다() {
+        List<ExerciseRecordingPolicy> policies =
+                List.of(
+                        new ExerciseRecordingPolicy(
+                                ExerciseRecordType.WEIGHT_REPS, ExerciseWeightType.EXTERNAL),
+                        new ExerciseRecordingPolicy(
+                                ExerciseRecordType.WEIGHT_REPS, ExerciseWeightType.ADDITIONAL),
+                        new ExerciseRecordingPolicy(
+                                ExerciseRecordType.WEIGHT_REPS, ExerciseWeightType.ASSISTANCE),
+                        new ExerciseRecordingPolicy(
+                                ExerciseRecordType.REPS, ExerciseWeightType.NONE),
+                        new ExerciseRecordingPolicy(
+                                ExerciseRecordType.DURATION, ExerciseWeightType.NONE));
+        for (int i = 0; i < policies.size(); i++) {
+            Exercise saved =
+                    exerciseRepository.saveAndFlush(
+                            new Exercise(
+                                    "policy" + i,
+                                    "정책" + i,
+                                    "Policy" + i,
+                                    BodyPart.CORE,
+                                    Equipment.BODYWEIGHT,
+                                    true,
+                                    policies.get(i)));
+            Long id = saved.getId();
+            entityManager.clear();
+            assertThat(exerciseRepository.findById(id).orElseThrow().getRecordingPolicy())
+                    .isEqualTo(policies.get(i));
+        }
+        assertThat(search(null, null)).hasSize(5);
+    }
+
     private void saveChestAndShoulder() {
         save("0042", "바벨 벤치프레스", "Bench Press: Barbell", BodyPart.CHEST, Equipment.BARBELL);
         save(
@@ -108,7 +149,16 @@ class ExerciseServiceTest {
 
     private void save(
             String sourceId, String nameKo, String nameEn, BodyPart bodyPart, Equipment equipment) {
-        exerciseRepository.save(new Exercise(sourceId, nameKo, nameEn, bodyPart, equipment, true));
+        exerciseRepository.save(
+                new Exercise(
+                        sourceId,
+                        nameKo,
+                        nameEn,
+                        bodyPart,
+                        equipment,
+                        true,
+                        new ExerciseRecordingPolicy(
+                                ExerciseRecordType.WEIGHT_REPS, ExerciseWeightType.EXTERNAL)));
     }
 
     private List<Exercise> search(String keyword, BodyPart bodyPart) {
