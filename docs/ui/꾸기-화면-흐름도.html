@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>꾸기 화면 흐름도</title>
+<style>
+  :root { --fg:#1a1c20; --muted:#555d6d; --subtle:#868b94; --line:#dcdee3; --bg:#faf9f5; --card:#fff; --brand:#ff6600; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard Variable",Pretendard,"Segoe UI",Roboto,"Noto Sans KR",sans-serif; }
+  .wrap { max-width:1240px; margin:0 auto; padding:32px 24px 80px; }
+  h1 { font-size:26px; line-height:1.3; margin:0 0 6px; letter-spacing:-.02em; }
+  h2 { font-size:19px; margin:0 0 4px; letter-spacing:-.01em; }
+  .lead { color:var(--muted); margin:0 0 20px; }
+  .meta { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--subtle); margin-bottom:28px; }
+  .legend { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; font-size:12px; color:var(--muted); margin:0 0 28px; padding:12px 14px; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+  .legend i { display:inline-block; width:14px; height:14px; border-radius:4px; border:1.5px solid; vertical-align:-2px; margin-right:5px; }
+  .legend .stub i { border-style:dashed; background:#fafafa; border-color:#868b94; }
+  .legend .dash { border-bottom:0; }
+  .legend .dash::before { content:""; display:inline-block; width:24px; border-top:1.5px dashed #555d6d; vertical-align:middle; margin-right:5px; }
+  section.flow { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px 20px 16px; margin-bottom:22px; }
+  section.flow p.desc { margin:0 0 10px; color:var(--muted); }
+  .svgbox { overflow-x:auto; }
+  svg { display:block; }
+  .flags { margin:10px 0 0; padding:10px 14px; background:#fff7de; border:1px solid #fbdc65; border-radius:10px; font-size:13px; color:#633806; }
+  .flags b { font-weight:700; }
+  .flags ul { margin:4px 0 0; padding-left:18px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; background:var(--card); }
+  th, td { border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:#f3f4f5; font-weight:700; white-space:nowrap; }
+  td.dom { white-space:nowrap; }
+  .pill { display:inline-block; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:700; border:1px solid; margin-right:4px; }
+  .ps { color:var(--subtle); font-size:12px; margin-top:6px; }
+  @media print { body { background:#fff; } section.flow { break-inside:avoid; border:0; padding:0; } .svgbox { overflow:visible; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>꾸기 화면 흐름도</h1>
+  <p class="lead">화면 설계(2026-10-15 정리본, 59개 화면)를 기준으로 화면 사이의 이동, 도메인 담당, MVP 단계를 표면별로 그렸습니다. 화살표는 사용자가 누르거나 시스템이 띄워서 넘어가는 경로입니다. 탭 사이 이동은 자유라 화살표로 그리지 않았습니다.</p>
+  <div class="meta"><span>2026-10-15 저녁 갱신: 새 화면 4개 반영 · 기준: 꾸기-화면-설계.html · docs/requirements · docs/requirements/mvp(2026-10-14 초안) · 기획서 6.1 담당표</span><span>작성: 2026-10-15</span></div>
+  <div class="legend" id="legend"></div>
+  <div id="sections"></div>
+  <section class="flow">
+    <h2>화면별 진입과 이동 표</h2>
+    <p class="desc">위 그림을 표로 옮긴 것입니다. 들어오는 곳과 나가는 곳은 화살표 기준이고, 탭 이동은 뺐습니다.</p>
+    <div id="table"></div>
+    <p class="ps">담당 기호는 기획서 6.1의 개인 수직 소유를 따릅니다. A 식사, B 운동·워치, C 회원·성장, D 코칭, E AI/ML, F 웹. 홈은 폰 홈 담당(A)이 조립하고 데이터는 C·D·A가 냅니다.</p>
+  </section>
+</div>
+<script>
+// ---------- domains ----------
+const DOM = {
+  common: { l: '공통 · 홈', fill: '#ffffff', stroke: '#1a1c20', text: '#1a1c20', sub: '#555d6d' },
+  A: { l: 'A · 식사(Meal)', fill: '#fff2ec', stroke: '#e14d00', text: '#5a2200', sub: '#9a4a1a' },
+  B: { l: 'B · 운동·워치(Workout)', fill: '#eff6ff', stroke: '#217cf9', text: '#0c447c', sub: '#2f6bb0' },
+  C: { l: 'C · 회원·성장(Member, Growth)', fill: '#edfaf6', stroke: '#079171', text: '#085041', sub: '#2a7a63' },
+  D: { l: 'D · 코칭(Coaching)', fill: '#f1eefe', stroke: '#6e4fe0', text: '#3c3489', sub: '#5b50a8' },
+  E: { l: 'E · AI/ML(관리자 데이터)', fill: '#fff7de', stroke: '#ba7517', text: '#633806', sub: '#8a5a1c' },
+  F: { l: 'F · 웹', fill: '#f3f4f5', stroke: '#555d6d', text: '#2c2c2a', sub: '#555d6d' },
+  stub: { l: '다른 절·외부 진입(화면 아님)', fill: '#fafafa', stroke: '#868b94', text: '#555d6d', sub: '#868b94' },
+};
+
+// ---------- sections ----------
+// node: { id, c, r, t, s, d, mvp, kind:'stub'|'list', lines, h }
+// edge: { f, t, l, dash, via:[[c|null, r|null],...], sa, ta }
+const SECTIONS = [
+  {
+    id: 'overview', title: '0. 전체 지도', desc: '폰은 하단 탭 5개가 뼈대이고, 코칭 화면은 탭이 없어 홈·성장 탭의 카드와 알림으로 들어갑니다. 워치와 웹은 폰이 만든 데이터를 쓰는 보조 표면입니다.',
+    cellH: 112, cols: 5,
+    nodes: [
+      { id: 'o-start', c: 0, r: 0, t: '로그인 · 온보딩', s: '1절 · MVP1 · C', d: 'C' },
+      { id: 'o-home', c: 0, r: 1, t: '홈', s: '탭 1 · 공통', d: 'common' },
+      { id: 'o-meal', c: 1, r: 1, t: '식사', s: '탭 2 · A', d: 'A' },
+      { id: 'o-wo', c: 2, r: 1, t: '운동', s: '탭 3 · B', d: 'B' },
+      { id: 'o-gr', c: 3, r: 1, t: '성장', s: '탭 4 · C', d: 'C' },
+      { id: 'o-my', c: 4, r: 1, t: '마이', s: '탭 5 · C', d: 'C' },
+      { id: 'o-home-l', c: 0, r: 2, kind: 'list', h: 84, d: 'common', lines: ['촬영 → 저장(2절)', '칼로리·저녁 추천 카드(5절)', '오늘 운동 시작(3절)'] },
+      { id: 'o-meal-l', c: 1, r: 2, kind: 'list', h: 84, d: 'A', lines: ['날짜별 기록 · 상세', '수정 · 삭제', '오프라인 저장 대기'] },
+      { id: 'o-wo-l', c: 2, r: 2, kind: 'list', h: 84, d: 'B', lines: ['루틴 편집 · 카탈로그', '세트 ↔ 휴식 → 완료', '기록 · 추이'] },
+      { id: 'o-gr-l', c: 3, r: 2, kind: 'list', h: 84, d: 'C', lines: ['스트릭 상세(식단 · 운동)', '뱃지 모음 · 획득 시트(MVP3)', '목표·리포트 카드(5절)'] },
+      { id: 'o-my-l', c: 4, r: 2, kind: 'list', h: 84, d: 'C', lines: ['프로필 수정', '알림 설정 · 탈퇴(MVP3)', '체중 기록(5절)'] },
+      { id: 'o-push', c: 0, r: 3, t: '알림(푸시)', s: 'MVP3 · 탭 없는 화면의 입구', d: 'stub', kind: 'stub' },
+      { id: 'o-coach', c: 1, r: 3, kind: 'list', h: 84, d: 'D', lines: ['저녁 추천(MVP3)', '오늘 목표 달성(MVP2)', '주간 리포트(MVP3)'] },
+      { id: 'o-watch', c: 2, r: 3, t: '워치', s: 'MVP2 · B · 4절', d: 'B', kind: 'stub' },
+      { id: 'o-wodone', c: 3, r: 3, t: '운동 완료(폰)', s: '워치 세션 도착 시', d: 'B' },
+      { id: 'o-web', c: 4, r: 3, kind: 'list', h: 84, d: 'F', lines: ['대시보드 4화면(MVP3)', '관리자 3화면(별도 트랙)', '7절'] },
+    ],
+    edges: [
+      { f: 'o-start', t: 'o-home', l: '첫 만남 뒤' },
+      { f: 'o-home', t: 'o-home-l' }, { f: 'o-meal', t: 'o-meal-l' }, { f: 'o-wo', t: 'o-wo-l' }, { f: 'o-gr', t: 'o-gr-l' }, { f: 'o-my', t: 'o-my-l' },
+      { f: 'o-push', t: 'o-coach', l: '알림 탭' },
+      { f: 'o-watch', t: 'o-wodone', l: '세션 전송', dash: true },
+    ],
+    bracket: { r: 1, c0: 0, c1: 4, l: '하단 탭 5개 · 탭 사이 이동은 자유' },
+  },
+  {
+    id: 'start', title: '1. 시작하기 (C · 회원)', desc: '처음 로그인하면 온보딩 4단계와 닉네임을 지나 꾸기 첫 만남 뒤 홈으로 갑니다. 식습관만 건너뛸 수 있고 나머지는 필수입니다(Member 결정 2026-10-15, 활동량은 제안). 온보딩을 마친 회원은 로그인 유지로 바로 홈입니다.',
+    cols: 6,
+    nodes: [
+      { id: 'login', c: 0, r: 0, t: '로그인', s: 'MVP1 · C · 카카오/구글', d: 'C' },
+      { id: 'ob-goal', c: 1, r: 0, t: '온보딩 1/4 목표', s: 'MVP1 · 필수', d: 'C' },
+      { id: 'ob-body', c: 2, r: 0, t: '2/4 신체 정보', s: 'MVP1 · 필수 · 성별·생년월일·키·체중', d: 'C' },
+      { id: 'ob-activity', c: 3, r: 0, t: '3/4 활동량·운동 습관', s: 'MVP1 · 활동량 필수(제안), 습관 선택', d: 'C' },
+      { id: 'ob-diet', c: 4, r: 0, t: '4/4 식습관', s: 'MVP1 · 건너뛰기 가능', d: 'C' },
+      { id: 'ob-nick', c: 5, r: 0, t: '닉네임', s: 'MVP1 · 필수 · 소셜 이름 기본값', d: 'C' },
+      { id: 'ob-meet', c: 5, r: 1, t: '꾸기 첫 만남', s: 'MVP1 · C+D · 하루 목표 공개', d: 'C' },
+      { id: 's-home', c: 5, r: 2, t: '홈', s: '2절', d: 'common', kind: 'stub' },
+    ],
+    edges: [
+      { f: 'login', t: 'ob-goal', l: '처음 로그인' },
+      { f: 'ob-goal', t: 'ob-body' }, { f: 'ob-body', t: 'ob-activity' }, { f: 'ob-activity', t: 'ob-diet' }, { f: 'ob-diet', t: 'ob-nick' },
+      { f: 'ob-nick', t: 'ob-meet' }, { f: 'ob-meet', t: 's-home', l: '첫 식사 찍으러 가기', ls: -1 },
+      { f: 'login', t: 's-home', l: '온보딩을 마친 회원 · 로그인 유지', dash: true, via: [[null, 2]] },
+    ],
+    flags: ['온보딩 도중 앱을 끄면 다음 실행 때 다시 온보딩이 나옵니다(REQ-MEMBER-07). 어느 단계부터 이어 갈지는 정해지지 않았습니다.', '닉네임은 필수이고 소셜 계정 이름을 기본값으로 채웁니다(Q-MEMBER-07 확정). 활동량 5단계 필수는 Q-MEMBER-04 제안이라 Coaching 관리자 확인 뒤 확정됩니다.'],
+  },
+  {
+    id: 'meal', title: '2. 홈과 식사 기록 (A · 식사)', desc: '홈 촬영 버튼 1탭으로 카메라가 열리고, 인식 결과를 확인해 저장하면 홈이 갱신됩니다. 기본 경로는 촬영·확인·저장 3탭입니다. 식사 탭에서는 날짜별로 다시 보고 고치거나 지웁니다.',
+    cols: 6,
+    nodes: [
+      { id: 'home', c: 0, r: 1, t: '홈', s: 'MVP1 · 공통 · 직후·오프라인 변형', d: 'common' },
+      { id: 'meal-camera', c: 1, r: 1, t: '촬영', s: 'MVP1 · A · 오프라인도 가능', d: 'A' },
+      { id: 'meal-recognizing', c: 2, r: 1, t: '인식 중', s: 'MVP1 · A+E', d: 'A' },
+      { id: 'meal-confirm', c: 3, r: 1, t: '인식 결과 확인·수정', s: 'MVP1 · A', d: 'A' },
+      { id: 'meal-saved', c: 4, r: 1, t: '저장 완료', s: 'MVP1 · A · 꾸기 반응, 스트릭 진행', d: 'A' },
+      { id: 'm-home', c: 5, r: 1, t: '홈 갱신', s: '남은 칼로리 반영', d: 'common', kind: 'stub' },
+      { id: 'meal-search', c: 2, r: 0, t: '검색으로 기록', s: 'MVP1 · A', d: 'A' },
+      { id: 'meal-list', c: 0, r: 3, t: '식사 탭 · 날짜별 기록', s: 'MVP1 · A · 오프라인 = 저장 대기', d: 'A' },
+      { id: 'meal-detail', c: 1, r: 3, t: '식사 상세', s: 'MVP1 · A · 인식값과 확정값', d: 'A' },
+      { id: 'meal-delete', c: 2, r: 3, t: '삭제 확인', s: 'MVP1 · 대화상자', d: 'A' },
+      { id: 'meal-list-pending', c: 0, r: 4, t: '식사 탭 · 저장 대기 줄', s: 'MVP1 · A · 오프라인 촬영분', d: 'A' },
+    ],
+    edges: [
+      { f: 'home', t: 'meal-camera', l: '촬영 1탭' },
+      { f: 'meal-camera', t: 'meal-recognizing', l: '찍으면 바로' },
+      { f: 'meal-recognizing', t: 'meal-confirm' },
+      { f: 'meal-confirm', t: 'meal-saved', l: '저장' },
+      { f: 'meal-saved', t: 'm-home', l: '확인' },
+      { f: 'meal-camera', t: 'meal-search', l: '사진 없을 때', dash: true, via: [[null, 0]] },
+      { f: 'meal-search', t: 'meal-saved', l: '양 입력 후 저장', via: [[4, null]] },
+      { f: 'meal-confirm', t: 'meal-search', l: '음식 바꾸기', dash: true, via: [[null, 0.5], [2, null]] },
+      { f: 'home', t: 'meal-list', l: '식사 탭', dash: true },
+      { f: 'meal-list', t: 'meal-camera', l: '기록 버튼', sa: 44, via: [[null, 2.38], [1, null]] },
+      { f: 'meal-list', t: 'meal-detail', l: '식사 선택' },
+      { f: 'meal-detail', t: 'meal-delete', l: '삭제', lb: true },
+      { f: 'meal-detail', t: 'meal-confirm', l: '수정하기 · 확인 화면 재사용', via: [[null, 2.62], [3, null]] },
+      { f: 'meal-list', t: 'meal-list-pending', l: '오프라인에서 찍으면', dash: true },
+      { f: 'meal-list-pending', t: 'meal-confirm', l: '인식 뒤 확인', ta: 30, li: 1 },
+    ],
+    flags: ['오프라인에서 찍은 사진은 식사 탭에 "저장 대기" 줄로 보이고, 연결되면 자동으로 올라가 인식됩니다. 인식이 끝나면 "확인"을 눌러 확인 화면으로 갑니다(추천안 26). 칼로리를 언제 더할지는 미결입니다(Q-MEAL-13·14).', '식사를 지우거나 고쳤을 때 스트릭과 하루 합계를 다시 계산하는 규칙은 미결입니다(Q-MEAL-10, Q-GROWTH-13).'],
+  },
+  {
+    id: 'workout', title: '3. 운동 · 폰 (B · 운동)', desc: '운동 탭에서 오늘 루틴을 시작하면 세트와 휴식을 오가다 완료 화면으로 끝납니다. 루틴은 직접 만들거나(MVP1) AI 추천을 받아(MVP2) 편집합니다. 워치에서 끝낸 운동도 폰 완료 화면으로 들어옵니다.',
+    cols: 5,
+    nodes: [
+      { id: 'wo-home', c: 0, r: 1, t: '운동 탭', s: 'MVP1 · B · 오늘 루틴', d: 'B' },
+      { id: 'wo-ai', c: 1, r: 0, t: 'AI 루틴 추천', s: 'MVP2 · B+E', d: 'B' },
+      { id: 'wo-edit', c: 2, r: 0, t: '루틴 편집', s: 'MVP1 · B · 저장하면 운동 탭', d: 'B' },
+      { id: 'wo-catalog', c: 3, r: 0, t: '운동 카탈로그', s: 'MVP1 · B', d: 'B' },
+      { id: 'wo-set', c: 1, r: 1, t: '세트', s: 'MVP1 · B · 완료 1탭', d: 'B' },
+      { id: 'wo-rest', c: 2, r: 1, t: '휴식', s: 'MVP1 · B · 자동 시작', d: 'B' },
+      { id: 'wo-done', c: 3, r: 1, t: '운동 완료', s: 'MVP1 · 볼륨·PR·심박 2 · 미전송 변형', d: 'B' },
+      { id: 'w-back', c: 4, r: 1, t: '홈 · 운동 탭', s: '확인 뒤 복귀', d: 'common', kind: 'stub' },
+      { id: 'wo-history', c: 1, r: 2, t: '운동 기록', s: 'MVP1 · B · 달력, 세션 상세', d: 'B' },
+      { id: 'wo-trend', c: 2, r: 2, t: '운동별 추이', s: 'MVP3 · B', d: 'B' },
+      { id: 'w-watch', c: 3, r: 2, t: '워치 세션 도착', s: 'MVP2 · 4절', d: 'B', kind: 'stub' },
+    ],
+    edges: [
+      { f: 'wo-home', t: 'wo-ai', l: 'AI 추천', sa: 30, li: 1, via: [[null, 0]] },
+      { f: 'wo-home', t: 'wo-edit', l: '직접 만들기', sa: -30, via: [[null, -0.6], [2, null]] },
+      { f: 'wo-ai', t: 'wo-edit', l: '미리 보고 저장' },
+      { f: 'wo-edit', t: 'wo-catalog', l: '운동 추가', sa: -12, ta: -12 },
+      { f: 'wo-catalog', t: 'wo-edit', l: '골라 담기', dash: true, sa: 12, ta: 12 },
+      { f: 'wo-home', t: 'wo-set', l: '시작 · 2탭' },
+      { f: 'wo-set', t: 'wo-rest', l: '세트 완료 1탭', sa: -12, ta: -12 },
+      { f: 'wo-rest', t: 'wo-set', l: '타이머 끝 · 다음 세트', dash: true, sa: 12, ta: 12 },
+      { f: 'wo-set', t: 'wo-done', l: '운동 끝내기', via: [[null, 0.5], [3, null]] },
+      { f: 'wo-done', t: 'w-back', l: '확인' },
+      { f: 'w-watch', t: 'wo-done', l: '폰이 받으면 완료 화면', dash: true },
+      { f: 'wo-home', t: 'wo-history', l: '운동 기록', via: [[null, 2]] },
+      { f: 'wo-history', t: 'wo-trend', l: '운동 하나 선택' },
+    ],
+    flags: ['홈의 "오늘 운동 › 시작"도 세트 화면으로 바로 들어갑니다(2절 홈 참고).', '운동 완료 화면의 운동 스트릭은 주가 끝날 때 반영되므로 "이번 주 2/3회"로 진행만 보여줍니다. 기록이 아직 서버에 안 올라갔을 때의 표시는 미결입니다(Q-WORKOUT-19).'],
+  },
+  {
+    id: 'watch', title: '4. 워치 (B · 운동, MVP2)', desc: '워치는 서버를 모르고 폰이 내려준 일주일 루틴만 가집니다. 손목에서 세트를 완료하고, 끝낸 세션은 폰이 가까워지면 넘어가 폰 완료 화면이 됩니다.',
+    cols: 4,
+    nodes: [
+      { id: 'wa-phone', c: 0, r: 0, t: '폰 › 루틴 내려받기', s: '앱 실행 시 · 매일 저녁', d: 'B', kind: 'stub' },
+      { id: 'wa-start', c: 1, r: 0, t: '시작 · 일주일 루틴', s: 'MVP2 · B · 오늘 루틴 맨 위', d: 'B' },
+      { id: 'wa-set', c: 2, r: 0, t: '세트', s: 'MVP2 · B · 완료 1탭', d: 'B' },
+      { id: 'wa-rest', c: 3, r: 0, t: '휴식', s: 'MVP2 · B · 진동 후 자동', d: 'B' },
+      { id: 'wa-adjust', c: 2, r: 1, t: '무게 조정', s: 'MVP2 · B · ±2.5kg, 2탭', d: 'B' },
+      { id: 'wa-end', c: 3, r: 1, t: '운동 종료', s: 'MVP2 · B · 워치에 먼저 저장', d: 'B' },
+      { id: 'wa-done', c: 3, r: 2, t: '폰 운동 완료 화면', s: '3절', d: 'B', kind: 'stub' },
+    ],
+    edges: [
+      { f: 'wa-phone', t: 'wa-start', l: 'Data Layer', dash: true },
+      { f: 'wa-start', t: 'wa-set', l: '루틴 선택 · 1탭' },
+      { f: 'wa-set', t: 'wa-rest', l: '세트 완료', sa: -12, ta: -12 },
+      { f: 'wa-rest', t: 'wa-set', l: '타이머 끝', dash: true, sa: 12, ta: 12 },
+      { f: 'wa-set', t: 'wa-adjust', l: '무게 탭 ↔ 확정', both: true, ls: -1 },
+      { f: 'wa-set', t: 'wa-end', l: '종료', sa: 46, li: 3, via: [[null, 0.5], [3, null]] },
+      { f: 'wa-end', t: 'wa-done', l: '폰 근처면 전송 · 없으면 보관', dash: true, ls: -1 },
+    ],
+    flags: ['워치 타일은 제공하지 않습니다(REQ-GROWTH-11). 워치에 오늘 루틴이 없을 때 어떻게 시작할지는 미결입니다(Q-WORKOUT-06).', '처음 하는 운동이라 지난 기록이 없을 때 세트 화면에 무엇을 보여줄지는 미결입니다(Q-WORKOUT-09).'],
+  },
+  {
+    id: 'coach', title: '5. 코칭 화면 진입 (D · 코칭)', cellH: 112, desc: '코칭 화면에는 탭이 없습니다. 칼로리 밸런스는 홈에서, 저녁 추천은 홈 카드와 알림에서, 오늘 목표 달성과 주간 리포트는 성장 탭 카드와 알림에서 들어갑니다. 체중 기록은 마이에서 들어가고, 영양 질문 입구는 후순위라 제안으로 남겼습니다.',
+    cols: 5,
+    nodes: [
+      { id: 'c-home', c: 0, r: 0, t: '홈 › 오늘 칼로리 자세히', s: '2절', d: 'common', kind: 'stub' },
+      { id: 'coach-balance', c: 1, r: 0, t: '오늘 칼로리 밸런스', s: 'MVP2 · D · 운동 소모 반영', d: 'D' },
+      { id: 'home-evening', c: 0, r: 1, t: '홈 · 저녁 추천 카드', s: 'MVP3 · 17시 이후 홈 상단', d: 'common' },
+      { id: 'coach-lastmeal', c: 1, r: 1, t: '저녁 추천', s: 'MVP3 · D+E · 하루 1회', d: 'D' },
+      { id: 'c-record', c: 2, r: 1, t: '검색으로 기록', s: '2절 · 추천 메뉴 담기', d: 'A', kind: 'stub' },
+      { id: 'c-push', c: 0, r: 2, t: '알림(푸시)', s: 'MVP3 · 스트릭 리마인드 포함', d: 'stub', kind: 'stub' },
+      { id: 'growth-tab-cards', c: 0, r: 3, t: '성장 탭 · 다시 여는 카드', s: 'MVP3 · C · 새 결과만', d: 'C' },
+      { id: 'coach-goal', c: 1, r: 3, t: '오늘 목표 달성', s: 'MVP2 · D · 칼로리 기준', d: 'D' },
+      { id: 'coach-weekly', c: 2, r: 3, t: '주간 리포트', s: 'MVP3 · D+E · 월 0시~일 24시', d: 'D' },
+      { id: 'c-my', c: 3, r: 0, t: '마이 › 체중 기록 줄', s: '6절 · 추천안 12', d: 'C', kind: 'stub' },
+      { id: 'coach-weight', c: 4, r: 0, t: '체중 기록', s: 'MVP1 · D · 추세는 MVP2', d: 'D' },
+      { id: 'c-bubble', c: 3, r: 1, t: '홈 꾸기 말풍선 (제안)', s: '추천안 13 · 화면 미정', d: 'common', kind: 'stub' },
+      { id: 'coach-chat', c: 4, r: 1, t: '영양 질문', s: 'MVP3 후순위 · D+E', d: 'D' },
+    ],
+    edges: [
+      { f: 'c-home', t: 'coach-balance', l: '자세히' },
+      { f: 'home-evening', t: 'coach-lastmeal', l: '카드 탭' },
+      { f: 'coach-lastmeal', t: 'c-record', l: '이걸로 기록' },
+      { f: 'c-push', t: 'coach-lastmeal', l: '추천 알림', dash: true, sa: -12, ta: -24 },
+      { f: 'c-push', t: 'coach-goal', l: '판정 알림', dash: true, sa: 12, ta: 24, li: 2 },
+      { f: 'c-push', t: 'coach-weekly', l: '리포트 알림', dash: true, ta: 0, li: 1 },
+      { f: 'growth-tab-cards', t: 'coach-goal', l: '카드 탭' },
+      { f: 'coach-goal', t: 'coach-weekly', l: '주간 리포트 보기' },
+      { f: 'growth-tab-cards', t: 'coach-weekly', l: '리포트 카드 탭', sa: 0, via: [[null, 3.45], [2, null]] },
+      { f: 'c-my', t: 'coach-weight', l: '체중 기록' },
+      { f: 'c-bubble', t: 'coach-chat', l: '제안', dash: true },
+    ],
+    flags: ['알림을 놓쳐도 저녁 추천은 홈 카드로, 오늘 목표 달성과 주간 리포트는 성장 탭 카드로 다시 들어갑니다(추천안 14). 카드는 새 결과가 있을 때만 보이고 열어 보면 사라집니다.', '오늘 목표 달성은 칼로리 기준으로 판정합니다(결정 22). 허용 범위 숫자와 알림 조건은 Coaching 담당이 개발할 때 정합니다(Q-COACH-10·12).', '주간 리포트를 만드는 시각과 알림 시각은 미결입니다(Q-COACH-06).', '영양 질문은 후순위라 입구인 꾸기 말풍선은 화면 없이 제안으로 둡니다(추천안 13).'],
+  },
+  {
+    id: 'growth', title: '6. 성장과 마이 (C · 회원·성장)', desc: '성장 탭은 꾸기와 두 스트릭, 뱃지를 보여주고 스트릭 상세로 이어집니다. 마이는 프로필, 알림 설정, 계정 화면의 입구입니다.',
+    cols: 5,
+    nodes: [
+      { id: 'growth-tab', c: 0, r: 0, t: '성장 탭', s: 'MVP1 · C · 식단·운동 스트릭', d: 'C' },
+      { id: 'growth-streak', c: 1, r: 0, t: '스트릭 상세', s: 'MVP1 · C · 식단(일)·운동(주) 탭', d: 'C' },
+      { id: 'growth-badges', c: 1, r: 1, t: '뱃지 모음', s: 'MVP3 · C', d: 'C' },
+      { id: 'g-event', c: 0, r: 2, t: '뱃지 획득 뒤 앱 열 때', s: 'MVP3 · 이벤트', d: 'stub', kind: 'stub' },
+      { id: 'growth-badge-sheet', c: 1, r: 2, t: '뱃지 획득 바텀시트', s: 'MVP3 · C · 하나씩', d: 'C' },
+      { id: 'my', c: 3, r: 0, t: '마이', s: 'MVP1 · C', d: 'C' },
+      { id: 'my-profile', c: 4, r: 0, t: '프로필 · 신체 정보 수정', s: 'MVP1 · C', d: 'C' },
+      { id: 'my-noti', c: 4, r: 1, t: '알림 설정', s: 'MVP3 · C+D', d: 'C' },
+      { id: 'my-leave', c: 4, r: 2, t: '계정 · 탈퇴 확인', s: 'MVP3 · C · 대화상자', d: 'C' },
+      { id: 'g-login', c: 3, r: 3, t: '로그인 화면', s: '1절', d: 'C', kind: 'stub' },
+    ],
+    edges: [
+      { f: 'growth-tab', t: 'growth-streak', l: '자세히' },
+      { f: 'growth-tab', t: 'growth-badges', l: '전체 보기', via: [[null, 1]] },
+      { f: 'g-event', t: 'growth-badge-sheet', l: '한 번 띄움' },
+      { f: 'growth-badge-sheet', t: 'growth-badges', l: '뱃지 모음 보기' },
+      { f: 'my', t: 'my-profile', l: '프로필 수정' },
+      { f: 'my', t: 'my-noti', l: '알림', sa: 24, via: [[null, 1]] },
+      { f: 'my', t: 'my-leave', l: '설정 › 계정', via: [[null, 2]] },
+      { f: 'my', t: 'g-login', l: '로그아웃', dash: true, sa: -24, ta: -24 },
+    ],
+    flags: ['뱃지의 운동 스트릭 마일스톤(주 단위)과 식단·운동 뱃지 구분은 미결입니다(Q-GROWTH-14).', '탈퇴한 회원이 같은 계정으로 다시 로그인했을 때의 처리는 미결입니다(Q-MEMBER-09).'],
+  },
+  {
+    id: 'web', title: '7. 웹 (F · 웹, MVP3 · 관리자는 별도 트랙)', desc: '웹은 로그인 뒤 읽고 조금 쓰는 대시보드입니다. 옆 메뉴로 네 화면을 오가고, 관리자 역할만 검수 화면에 들어갑니다.',
+    cols: 4,
+    nodes: [
+      { id: 'web-login', c: 0, r: 1, t: '웹 로그인', s: 'MVP3 · F · 폰과 같은 소셜 로그인', d: 'F' },
+      { id: 'web-dash', c: 1, r: 1, t: '대시보드', s: 'MVP3 · F · 폰 홈과 같은 데이터', d: 'F' },
+      { id: 'web-meals', c: 2, r: 0, t: '식사 기록', s: 'MVP3 · F · 검색으로 추가', d: 'F' },
+      { id: 'web-workouts', c: 2, r: 1, t: '운동 기록', s: 'MVP3 · F · 세션·추이', d: 'F' },
+      { id: 'web-report', c: 2, r: 2, t: '주간 리포트', s: 'MVP3 · F', d: 'F' },
+      { id: 'web-admin', c: 0, r: 3, t: 'ADMIN 역할만', s: '역할 가드 · 미결(Q-MEMBER-11)', d: 'E', kind: 'stub' },
+      { id: 'web-admin-review', c: 1, r: 3, t: '관리자 · 검수 목록', s: '별도 트랙 · F+E', d: 'E' },
+      { id: 'web-admin-detail', c: 2, r: 3, t: '관리자 · 검수 상세', s: '별도 트랙 · 승인/반려', d: 'E' },
+      { id: 'web-admin-models', c: 2, r: 4, t: '관리자 · 모델 버전·지표', s: '별도 트랙 · F+E', d: 'E' },
+    ],
+    edges: [
+      { f: 'web-login', t: 'web-dash', l: '로그인 뒤' },
+      { f: 'web-login', t: 'web-admin', l: '관리자 역할이면', dash: true },
+      { f: 'web-dash', t: 'web-meals', l: '옆 메뉴', sa: -18, via: [[1.5, null], [null, 0]] },
+      { f: 'web-dash', t: 'web-workouts' },
+      { f: 'web-dash', t: 'web-report', l: '옆 메뉴', sa: 18, via: [[1.5, null], [null, 2]] },
+      { f: 'web-admin', t: 'web-admin-review', l: '/admin/review' },
+      { f: 'web-admin-review', t: 'web-admin-detail', l: '쌍 하나 열기', sa: -12, ta: -12 },
+      { f: 'web-admin-detail', t: 'web-admin-review', l: '승인·반려 뒤', dash: true, sa: 12, ta: 12 },
+      { f: 'web-admin', t: 'web-admin-models', l: '/admin/models', via: [[null, 4]] },
+    ],
+    flags: ['웹 로그인은 폰과 같은 카카오·구글 로그인입니다(추천안 15). 관리자는 같은 계정에 역할만 지정하고, 누가 어떻게 지정할지는 미결입니다(Q-MEMBER-11).', '관리자 화면은 MVP1~3이 아니라 별도 트랙입니다(MVP 분류 4장).'],
+  },
+];
+
+// ---------- renderer ----------
+const CW = 200, NW = 166, NH = 56, OX = 16, OY = 40;
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function render(sec) {
+  const CH = sec.cellH || 96;
+  const px = c => OX + c * CW + CW / 2;
+  const py = r => OY + r * CH + CH / 2;
+  const byId = Object.fromEntries(sec.nodes.map(n => [n.id, n]));
+  const rows = Math.max(...sec.nodes.map(n => n.r)) + 1;
+  const W = OX * 2 + sec.cols * CW, H = OY + rows * CH + 8;
+  const nh = n => n.h || NH;
+  let out = '';
+  // bracket (overview tabs)
+  if (sec.bracket) {
+    const b = sec.bracket, x0 = px(b.c0) - NW / 2 - 10, x1 = px(b.c1) + NW / 2 + 10, y = py(b.r) - NH / 2 - 12;
+    out += `<path d="M${x0} ${y + 8}V${y}H${x1}V${y + 8}" fill="none" stroke="#868b94" stroke-width="1"/><text x="${(x0 + x1) / 2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="#868b94">${esc(b.l)}</text>`;
+  }
+  // edges first (under nodes)
+  for (const e of sec.edges) {
+    const a = byId[e.f], b = byId[e.t];
+    if (!a || !b) throw new Error('edge node missing ' + e.f + '>' + e.t);
+    const ac = { x: px(a.c), y: py(a.r) }, bc = { x: px(b.c), y: py(b.r) };
+    const pts = [];
+    const sa = e.sa || 0, ta = e.ta || 0;
+    if (e.via && e.via.length) {
+      const wps = e.via.map(([c, r]) => ({ x: c == null ? null : px(c), y: r == null ? null : py(r) }));
+      const w0 = wps[0];
+      let p0;
+      if (w0.x == null) { // vertical first
+        const down = w0.y > ac.y;
+        p0 = { x: ac.x + sa, y: ac.y + (down ? nh(a) / 2 : -nh(a) / 2) };
+      } else { // horizontal first
+        const right = w0.x > ac.x;
+        p0 = { x: ac.x + (right ? NW / 2 : -NW / 2), y: ac.y + sa };
+      }
+      pts.push(p0);
+      let cur = p0;
+      for (const w of wps) { cur = { x: w.x == null ? cur.x : w.x, y: w.y == null ? cur.y : w.y }; pts.push(cur); }
+      const last = pts[pts.length - 1];
+      const dx = bc.x - last.x, dy = bc.y - last.y;
+      let end;
+      if (Math.abs(dx) > Math.abs(dy)) end = { x: bc.x + (dx > 0 ? -NW / 2 : NW / 2), y: last.y };
+      else end = { x: last.x, y: bc.y + (dy > 0 ? -nh(b) / 2 : nh(b) / 2) };
+      pts.push(end);
+    } else {
+      const dx = bc.x - ac.x, dy = bc.y - ac.y;
+      if (Math.abs(dy) < 1) { // same row
+        const y = ac.y + sa;
+        pts.push({ x: ac.x + (dx > 0 ? NW / 2 : -NW / 2), y }, { x: bc.x + (dx > 0 ? -NW / 2 : NW / 2), y: bc.y + ta });
+      } else if (Math.abs(dx) < 1) { // same column
+        const x = ac.x + sa;
+        pts.push({ x, y: ac.y + (dy > 0 ? nh(a) / 2 : -nh(a) / 2) }, { x: bc.x + ta, y: bc.y + (dy > 0 ? -nh(b) / 2 : nh(b) / 2) });
+      } else { // elbow: horizontal then vertical
+        const p0 = { x: ac.x + (dx > 0 ? NW / 2 : -NW / 2), y: ac.y + sa };
+        pts.push(p0, { x: bc.x + ta, y: p0.y }, { x: bc.x + ta, y: bc.y + (dy > 0 ? -nh(b) / 2 : nh(b) / 2) });
+      }
+    }
+    const d = pts.map((p, i) => (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join('');
+    out += `<path d="${d}" fill="none" stroke="#555d6d" stroke-width="1.5" marker-end="url(#arr)"${e.both ? ' marker-start="url(#arr)"' : ''}${e.dash ? ' stroke-dasharray="5 4"' : ''}/>`;
+    if (e.l) {
+      // label goes on segment e.li (1-based) if given, otherwise on the longest segment
+      let best = 0, bi = 0;
+      for (let i = 1; i < pts.length; i++) { const L = Math.abs(pts[i].x - pts[i - 1].x) + Math.abs(pts[i].y - pts[i - 1].y); if (L > best) { best = L; bi = i; } }
+      if (e.li) bi = e.li;
+      const p = pts[bi - 1], q = pts[bi];
+      const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+      const vertical = Math.abs(q.x - p.x) < 1;
+      const w = e.l.length * 10.5 + 10;
+      const side = e.ls || (sa < 0 ? -1 : 1); // -1 = left/above, 1 = right/below
+      let lx, ly;
+      if (vertical) {
+        lx = mx + side * (6 + w / 2); ly = my;
+      } else if (Math.abs(q.x - p.x) >= w + 12 || Math.abs(ac.y - bc.y) > 1) {
+        lx = mx; ly = my - 9; // fits on the line, or an elbow segment with free space around it
+      } else {
+        // short gap between neighbours: lift the label above both nodes, or drop it below
+        const top = Math.min(ac.y - nh(a) / 2, bc.y - nh(b) / 2), bottom = Math.max(ac.y + nh(a) / 2, bc.y + nh(b) / 2);
+        lx = mx; ly = (e.lb || sa > 0) ? bottom + 12 : top - 10;
+      }
+      out += `<rect x="${lx - w / 2}" y="${ly - 8}" width="${w}" height="16" rx="4" fill="#fff" fill-opacity=".92"/><text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="11" fill="#555d6d">${esc(e.l)}</text>`;
+    }
+  }
+  for (const n of sec.nodes) {
+    const D = DOM[n.d] || DOM.stub, h = nh(n), x = px(n.c) - NW / 2, y = py(n.r) - h / 2;
+    const dash = n.kind === 'stub' ? ' stroke-dasharray="4 3"' : '';
+    out += `<g><rect x="${x}" y="${y}" width="${NW}" height="${h}" rx="${n.kind === 'stub' ? 28 : 10}" fill="${D.fill}" stroke="${D.stroke}" stroke-width="1.2"${dash}/>`;
+    if (n.kind === 'list') {
+      n.lines.forEach((l, i) => { out += `<text x="${x + 12}" y="${y + 20 + i * 18}" font-size="11.5" fill="${D.text}">${esc(l)}</text>`; });
+    } else {
+      out += `<text x="${px(n.c)}" y="${y + (n.s ? 24 : h / 2 + 4)}" text-anchor="middle" font-size="13" font-weight="700" fill="${D.text}">${esc(n.t)}</text>`;
+      if (n.s) out += `<text x="${px(n.c)}" y="${y + 41}" text-anchor="middle" font-size="10.5" fill="${D.sub}">${esc(n.s)}</text>`;
+    }
+    out += '</g>';
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(sec.title)}"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="#555d6d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>${out}</svg>`;
+}
+
+// ---------- mount ----------
+document.getElementById('legend').innerHTML = Object.entries(DOM).map(([k, d]) => `<span class="${k === 'stub' ? 'stub' : ''}"><i style="background:${d.fill};border-color:${d.stroke}"></i>${d.l}</span>`).join('') + `<span class="dash">점선 = 조건부 · 되돌아감 · 제안</span><span>MVP는 2026-10-14 분류 초안</span>`;
+document.getElementById('sections').innerHTML = SECTIONS.map(sec => `<section class="flow" id="${sec.id}"><h2>${esc(sec.title)}</h2><p class="desc">${esc(sec.desc)}</p><div class="svgbox">${render(sec)}</div>${sec.flags ? `<div class="flags"><b>정해야 할 것</b><ul>${sec.flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}</section>`).join('');
+
+// ---------- table ----------
+const rows = [];
+for (const sec of SECTIONS) {
+  if (sec.id === 'overview') continue;
+  const byId = Object.fromEntries(sec.nodes.map(n => [n.id, n]));
+  for (const n of sec.nodes) {
+    if (n.kind) continue;
+    const inn = sec.edges.filter(e => e.t === n.id).map(e => byId[e.f].t + (e.l ? ` (${e.l})` : ''));
+    const outn = sec.edges.filter(e => e.f === n.id).map(e => byId[e.t].t + (e.l ? ` (${e.l})` : ''));
+    rows.push({ sec: sec.title.replace(/ \(.*$/, ''), n, inn, outn });
+  }
+}
+const pill = d => { const D = DOM[d]; return `<span class="pill" style="background:${D.fill};border-color:${D.stroke};color:${D.text}">${D.l.split(' ·')[0]}</span>`; };
+document.getElementById('table').innerHTML = `<table><thead><tr><th>절</th><th>화면</th><th>담당 · MVP</th><th>들어오는 곳</th><th>나가는 곳</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.sec)}</td><td><b>${esc(r.n.t)}</b></td><td class="dom">${pill(r.n.d)}${esc((r.n.s || '').split(' · ')[0])}</td><td>${esc(r.inn.join(' / ') || '—')}</td><td>${esc(r.outn.join(' / ') || '—')}</td></tr>`).join('')}</tbody></table>`;
+</script>
+</body>
+</html>
