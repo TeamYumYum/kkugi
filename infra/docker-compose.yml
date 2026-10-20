@@ -119,9 +119,13 @@ services:
       # docker-compose.https.yml이 같은 자리를 HTTPS 템플릿으로 덮어쓴다.
       - ./nginx/default.conf:/etc/nginx/templates/default.conf.template:ro
       - ./nginx/locations.conf:/etc/nginx/snippets/locations.conf:ro
+      # Swagger 경로의 Basic 인증 파일을 기동 때 만든다(실행 권한 필요). 값이 없으면 Swagger 경로만 막힌다
+      - ./nginx/swagger-auth.sh:/docker-entrypoint.d/40-swagger-auth.sh:ro
       - ../web/dist:/usr/share/nginx/html:ro
     environment:
       NGINX_ENVSUBST_FILTER: ^APP_
+      SWAGGER_BASIC_AUTH_USER: ${SWAGGER_BASIC_AUTH_USER:-}
+      SWAGGER_BASIC_AUTH_PASSWORD: ${SWAGGER_BASIC_AUTH_PASSWORD:-}
     ports:
       - "${NGINX_HOST_PORT:-80}:80"
 

@@ -81,7 +81,7 @@
 
 - 전달은 `Authorization: Bearer <access token>` 헤더만이다. 쿠키는 쓰지 않는다. 폰과 웹이 같다.
 - 액세스 토큰과 리프레시 토큰은 JWT다. 수명은 [인증 설계 문서](../design/auth.md)의 값이 기준이며, 리프레시 토큰은 재발급할 때마다 수명이 새로 시작한다(Q-MEMBER-03). 리프레시 토큰은 Redis에 두고 재발급 시 이전 토큰을 폐기한다. 로그아웃은 리프레시 토큰을 지운다. 액세스 토큰 블랙리스트는 두지 않는다.
-- 공개 경로: `/actuator/**`(관리 포트 전용, 외부에 닿지 않음), `/v3/api-docs/**`, `/swagger-ui/**`, `POST /api/v1/auth/login/{provider}`, `POST /api/v1/auth/refresh`. 나머지 `/api/v1/**`는 인증 필수.
+- 공개 경로: `/actuator/**`(관리 포트 전용, 외부에 닿지 않음), `/v3/api-docs/**`, `/swagger-ui/**`(nginx를 거치면 Basic 인증), `POST /api/v1/auth/login/{provider}`, `POST /api/v1/auth/refresh`. 나머지 `/api/v1/**`는 인증 필수.
 - 토큰에는 memberId와 role만 담는다. 신체 정보 같은 개인정보는 넣지 않는다.
 - 컨트롤러는 인증 principal에서 memberId를 받는다. 경로·본문·쿼리에 memberId를 두지 않는다(2장).
 - 관리자 API는 `ADMIN` 역할 검사. 실패는 403 `FORBIDDEN`.

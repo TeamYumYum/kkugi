@@ -48,5 +48,5 @@ server:
 
 management:
   server:
-    # actuator는 관리 포트에만 둔다. nginx는 8080의 /api/만 프록시하므로 8081은 compose 내부망에서만 닿는다
+    # actuator는 관리 포트에만 둔다. nginx는 8080의 /api/와 Swagger 경로만 프록시하므로 8081은 compose 내부망에서만 닿는다
     port: 8081
