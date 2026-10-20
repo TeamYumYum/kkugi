@@ -41,4 +41,29 @@ describe('router', () => {
     expect(screen.queryByRole('heading', { name: '관리자 홈' })).toBeNull();
     expect(screen.queryByRole('navigation', { name: '관리자 메뉴' })).toBeNull();
   });
+
+  it('없는 경로는 메뉴 없이 404 화면과 홈 링크를 보여 준다', () => {
+    renderAt('/no-such-page');
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Error 404' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: '꾸기' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '홈' }).getAttribute('href')).toBe('/');
+    expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeNull();
+  });
+
+  it('화면을 그리다 오류가 나면 500 화면과 다시 시도 버튼을 보여 주고 오류 내용은 보이지 않는다', () => {
+    // 라우터가 잡은 오류를 React와 react-router가 콘솔에 남기므로 테스트 출력에서만 감춘다
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(useCurrentRole).mockImplementation(() => {
+      throw new Error('역할 조회 실패: 내부 정보');
+    });
+
+    renderAt('/admin');
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Error 500' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '홈' }).getAttribute('href')).toBe('/');
+    expect(screen.queryByText(/내부 정보/)).toBeNull();
+    consoleError.mockRestore();
+  });
 });
