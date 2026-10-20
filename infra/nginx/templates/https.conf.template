@@ -1,0 +1,33 @@
+# 공개 진입점(HTTPS). docker-compose.https.yml이 기본 default.conf 대신 이 템플릿을 쓴다.
+# nginx 이미지가 기동 때 ${APP_DOMAIN}만 치환한다(NGINX_ENVSUBST_FILTER=^APP_). $host 같은 nginx 변수는 그대로 남는다.
+# 인증서는 certbot이 /etc/letsencrypt/live/<도메인>/에 둔다(infra/README.md HTTPS 절).
+
+# 80: 인증서 발급·갱신 확인 경로만 내주고 나머지는 HTTPS로 넘긴다. $host가 아니라 도메인으로 보내 IP 접속도 인증서가 맞는 주소로 간다.
+server {
+    listen 80;
+    server_name _;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://${APP_DOMAIN}$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${APP_DOMAIN};
+
+    ssl_certificate     /etc/letsencrypt/live/${APP_DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${APP_DOMAIN}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    include /etc/nginx/snippets/locations.conf;
+}
