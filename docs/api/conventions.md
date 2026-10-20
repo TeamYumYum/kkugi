@@ -66,6 +66,7 @@
 - `error.code`는 `ErrorCode` enum 이름 그대로다. 클라이언트는 `code`로만 분기하고 `message`로 분기하지 않는다.
 - 공통 코드(코드에 있음): `INVALID_INPUT` 400, `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `METHOD_NOT_ALLOWED` 405, `CONFLICT` 409, `INTERNAL_ERROR` 500.
 - 인증 코드(S15P31E101-30에서 추가): `AUTH_SOCIAL_TOKEN_INVALID` 401, `AUTH_TOKEN_EXPIRED` 401, `AUTH_REFRESH_INVALID` 401. 보안 필터 단계의 실패는 공통 `UNAUTHORIZED`·`FORBIDDEN`이다. 상황별 대응은 [인증 설계 6장](../design/auth.md)에 있다.
+- Member 코드(S15P31E101-132에서 추가): `MEMBER_NICKNAME_LENGTH` 400, `MEMBER_NICKNAME_CHARACTER` 400, `MEMBER_HEIGHT_OUT_OF_RANGE` 400, `MEMBER_WEIGHT_OUT_OF_RANGE` 400, `MEMBER_BIRTH_DATE_IN_FUTURE` 400, `MEMBER_UNDER_MIN_AGE` 400, `MEMBER_ALREADY_ONBOARDED` 409, `MEMBER_NOT_ONBOARDED` 403. 규칙과 예시는 [Member 모델 문서 1.1](../design/models/member.md)에 있다.
 - Meal 코드(S15P31E101-76에서 추가): `MEAL_EATEN_AT_OUT_OF_RANGE` 400, `MEAL_ITEM_REQUIRED` 400, `MEAL_PAST_DAY_LOCKED` 409, `MEAL_ALREADY_DELETED` 409. 규칙과 예시는 [Meal 모델 문서 1.1](../design/models/meal.md)에 있다.
 - 도메인 코드는 각 담당이 같은 enum에 추가한다. 도메인 전용 예외 클래스는 만들지 않고 `BusinessException(ErrorCode)`를 던진다.
 - 도메인 코드 이름은 `{도메인}_{이유}` (가정). 예 `MEMBER_ALREADY_ONBOARDED` 409, `MEMBER_NOT_ONBOARDED` 403, `MEAL_RECOGNITION_UNAVAILABLE` 503. HTTP 상태는 enum에 함께 둔다.
@@ -84,6 +85,7 @@
 - 토큰에는 memberId와 role만 담는다. 신체 정보 같은 개인정보는 넣지 않는다.
 - 컨트롤러는 인증 principal에서 memberId를 받는다. 경로·본문·쿼리에 memberId를 두지 않는다(2장).
 - 관리자 API는 `ADMIN` 역할 검사. 실패는 403 `FORBIDDEN`.
+- 온보딩을 마치지 않은 회원은 인증 경로와 온보딩 API 말고는 부를 수 없다. 실패는 403 `MEMBER_NOT_ONBOARDED`다. 예외 경로와 동작은 [인증 설계 4장](../design/auth.md)에 있다.
 - 개발용 이메일 로그인 `POST /api/v1/auth/login/dev`는 설정으로 켠 환경에서만 존재한다. 운영에서는 404다.
 - 웹 `client.ts`의 `credentials: 'include'`는 헤더 방식에 맞춰 Web 트랙 담당이 정리한다. Android 네트워크 모듈의 Bearer 인터셉터는 S15P31E101-31에서 맞춘다.
 

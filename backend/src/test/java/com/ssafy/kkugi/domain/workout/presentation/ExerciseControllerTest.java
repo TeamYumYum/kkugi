@@ -1,10 +1,13 @@
 package com.ssafy.kkugi.domain.workout.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.domain.workout.model.BodyPart;
 import com.ssafy.kkugi.domain.workout.model.Equipment;
 import com.ssafy.kkugi.domain.workout.model.Exercise;
@@ -18,6 +21,7 @@ import com.ssafy.kkugi.global.security.jwt.JwtTokenService;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -25,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +46,13 @@ class ExerciseControllerTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ExerciseRepository exerciseRepository;
     @Autowired private JwtTokenService jwtTokenService;
+    @MockitoBean private MemberOnboardingStatus onboardingStatus;
+
+    // 보호 API는 온보딩을 마친 회원만 부를 수 있다(REQ-MEMBER-07). 이 테스트의 회원은 DB에 없으므로 온보딩 완료로 둔다
+    @BeforeEach
+    void onboardedMember() {
+        given(onboardingStatus.isOnboarded(anyLong())).willReturn(true);
+    }
 
     @Test
     void 목록을_규약_형식으로_돌려준다() throws Exception {

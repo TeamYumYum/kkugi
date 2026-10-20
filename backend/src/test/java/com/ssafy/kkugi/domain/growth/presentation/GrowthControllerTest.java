@@ -1,6 +1,7 @@
 package com.ssafy.kkugi.domain.growth.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -16,6 +17,7 @@ import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
 import com.ssafy.kkugi.domain.growth.model.StreakEntry;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgment;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgmentRepository;
+import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import com.ssafy.kkugi.global.security.MemberRole;
 import com.ssafy.kkugi.global.security.jwt.JwtTokenService;
@@ -47,10 +49,13 @@ class GrowthControllerTest {
     @Autowired private DailyJudgmentRepository dailyJudgmentRepository;
     @Autowired private WeeklyJudgmentRepository weeklyJudgmentRepository;
     @MockitoBean private GrowthToday today;
+    @MockitoBean private MemberOnboardingStatus onboardingStatus;
 
     @BeforeEach
     void fixToday() {
         given(today.get()).willReturn(d(10, 21));
+        // 보호 API는 온보딩을 마친 회원만 부를 수 있다(REQ-MEMBER-07). 이 테스트의 회원은 DB에 없으므로 온보딩 완료로 둔다
+        given(onboardingStatus.isOnboarded(anyLong())).willReturn(true);
     }
 
     private static LocalDate d(int month, int day) {

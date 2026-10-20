@@ -37,6 +37,16 @@ class BirthDateTest {
         assertThat(BirthDate.of(leapDay, LocalDate.of(2026, 3, 1)).getValue()).isEqualTo(leapDay);
     }
 
+    // 1900-01-01이 하한이다
+    @Test
+    void rejectsBefore1900() {
+        assertThat(BirthDate.of(LocalDate.of(1900, 1, 1), TODAY).getValue())
+                .isEqualTo(LocalDate.of(1900, 1, 1));
+        assertRejected(LocalDate.of(1899, 12, 31), TODAY, ErrorCode.INVALID_INPUT);
+        assertRejected(LocalDate.of(0, 1, 1), TODAY, ErrorCode.INVALID_INPUT);
+        assertRejected(LocalDate.MIN, TODAY, ErrorCode.INVALID_INPUT);
+    }
+
     @Test
     void rejectsNull() {
         assertRejected(null, TODAY, ErrorCode.INVALID_INPUT);
