@@ -41,6 +41,8 @@ POINTED_TYPES = ("작업", "버그")  # 6장. 에픽과 스토리는 포인트 �
 # 3장. Git 컨벤션 3장 Scope 표의 순서(contracts 제외)이고, chore는 저장소를 바꾸지 않는 항목에 쓰는 Jira 전용 라벨이다
 SURFACE_LABELS = ("android", "wear", "backend", "web", "ai", "ml", "infra", "docs", "tools", "chore")
 SURFACE_LABEL_PATTERN = re.compile(r"^\[([^\]]*)\] \S")
+# 3장. 스토리는 요구사항 ID의 도메인(REQ-<도메인>-)을 대문자로 쓴 라벨 하나로 시작한다. HOME은 공통 요구사항의 홈 화면이다
+DOMAIN_LABELS = ("MEMBER", "MEAL", "WORKOUT", "COACH", "GROWTH", "ADMIN", "HOME")
 LABELS = ("spike", "followup")  # 8장
 STORY_POINTS_FIELD = "customfield_10031"  # 5장
 STORY_POINTS_FIELD_NAMES = ("story points", "스토리 포인트", "story point estimate")
@@ -276,12 +278,19 @@ def validate_items(items: list[Any]) -> None:
 
 
 def validate_surface_label(label: str, type_name: str, summary: str) -> None:
-    """작업·버그 제목은 MR이 바꾸는 표면 라벨로 시작하고, MR이 없는 에픽·스토리 제목에는 라벨이 없다."""
-    if type_name not in POINTED_TYPES:
+    """작업·버그 제목은 MR이 바꾸는 표면 라벨로, 스토리 제목은 도메인 라벨 하나로 시작하고, 에픽 제목에는 라벨이 없다."""
+    if type_name == "에픽":
         if summary.startswith("["):
-            raise PlanError(f"{label}.summary: {type_name}에는 표면 라벨을 붙이지 않습니다(컨벤션 3장).")
+            raise PlanError(f"{label}.summary: 에픽에는 표면 라벨이나 도메인 라벨을 붙이지 않습니다(컨벤션 3장).")
         return
     match = SURFACE_LABEL_PATTERN.match(summary)
+    if type_name == "스토리":
+        if not match or match.group(1) not in DOMAIN_LABELS:
+            raise PlanError(
+                f"{label}.summary는 '[<도메인 라벨>] '로 시작해야 합니다. 도메인 라벨은 {', '.join(DOMAIN_LABELS)} 중 "
+                f"하나입니다(컨벤션 3장): {summary}"
+            )
+        return
     if not match:
         raise PlanError(f"{label}.summary는 '[<표면 라벨>] '로 시작해야 합니다(컨벤션 3장): {summary}")
     words = match.group(1).split("·")

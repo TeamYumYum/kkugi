@@ -1,4 +1,4 @@
-"""create_issues.py의 네트워크 없는 검증. 플랜 S15P31E101-48 3장의 T1~T15와 S15P31E101-105 3장의 T18~T23에 대응한다."""
+"""create_issues.py의 네트워크 없는 검증. 플랜 S15P31E101-48 3장의 T1~T15와 S15P31E101-105 3장의 T18~T23, S15P31E101-153 3장의 T24~T28에 대응한다."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def story_item(**overrides):
     item = {
         "id": "story-1",
         "type": "스토리",
-        "summary": "온보딩: 폰 온보딩 화면 (REQ-MEMBER-05)",
+        "summary": "[MEMBER] 온보딩: 폰 온보딩 화면 (REQ-MEMBER-05)",
         "parent": "S15P31E101-28",
         "priority": "High",
         "body": {
@@ -544,9 +544,39 @@ def test_surface_label_vocabulary_and_order_accepted(summary):
     validate(task_item(summary=summary))
 
 
-# T23
-def test_epic_and_story_have_no_label():
+# T23, T28
+@pytest.mark.parametrize("summary", ["[docs] 프로젝트 기반 정비", "[MEMBER] Member MVP1: 소셜 로그인"])
+def test_epic_has_no_label(summary):
+    with pytest.raises(ci.PlanError, match="라벨"):
+        validate(epic_item(summary=summary))
+
+
+# T24
+def test_story_domain_label_required():
+    with pytest.raises(ci.PlanError, match="도메인 라벨"):
+        validate(story_item(summary="온보딩: 폰 온보딩 화면 (REQ-MEMBER-05)"))
+
+
+# T25
+@pytest.mark.parametrize("summary", [
+    "[Meal] 당일 식사 수정·삭제", "[meal] 당일 식사 수정·삭제", "[android·backend] 온보딩 (REQ-MEMBER-05)",
+    "[MEAL·COACH] 하루 합계", "[NF] 응답 시간", "[] 빈 라벨", "[MEAL]당일 식사 수정·삭제",
+])
+def test_story_domain_label_rejected(summary):
+    with pytest.raises(ci.PlanError, match="도메인 라벨"):
+        validate(story_item(summary=summary))
+
+
+# T26
+@pytest.mark.parametrize("summary", [
+    "[MEAL] 당일 식사 수정·삭제 (REQ-MEAL-09)", "[COACH] 체중 기록: 오늘 체중 입력·수정, 기간별 목록 (REQ-COACH-10)",
+    "[HOME] 홈 화면 오늘 요약",
+])
+def test_story_domain_label_accepted(summary):
+    validate(story_item(summary=summary))
+
+
+# T27
+def test_task_rejects_domain_label():
     with pytest.raises(ci.PlanError, match="표면 라벨"):
-        validate(epic_item(summary="[docs] 프로젝트 기반 정비"))
-    with pytest.raises(ci.PlanError, match="표면 라벨"):
-        validate(story_item(summary="[android·backend] 온보딩 (REQ-MEMBER-05)"))
+        validate(task_item(summary="[MEAL] 당일 식사 수정·삭제 API"))
