@@ -39,6 +39,19 @@ class WeightRecordTest {
     }
 
     @Test
+    void rejectsDateBefore1900() {
+        assertThat(WeightRecord.record(1L, LocalDate.of(1900, 1, 1), kg("65.5"), TODAY))
+                .isNotNull();
+        assertThatThrownBy(
+                        () ->
+                                WeightRecord.record(
+                                        1L, LocalDate.of(1899, 12, 31), kg("65.5"), TODAY))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+    }
+
+    @Test
     void changeWeightKeepsDate() {
         WeightRecord record = WeightRecord.record(1L, TODAY, kg("65.0"), TODAY);
 
