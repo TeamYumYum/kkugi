@@ -1,6 +1,5 @@
 package com.nyamnyam
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,7 +64,6 @@ fun NyamNavHost() {
                         popUpTo("home") { inclusive = true }
                     }
                 },
-                backHandler = { enabled, onBack -> BackHandler(enabled = enabled, onBack = onBack) },
             )
         }
         // nyamnyam:destinations

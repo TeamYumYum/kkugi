@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.member.ui.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -20,14 +21,11 @@ import kotlinx.coroutines.launch
  * ViewModel은 Hilt가 만든다(hiltViewModel, ADR-06). :app의 내비게이션 그래프가 이 Route를 등록한다(ADR-05).
  *
  * @param onFinished 온보딩을 마쳤거나 이미 마친 회원일 때. :app이 온보딩을 백스택에서 지우고 홈으로 간다
- * @param backHandler 시스템 뒤로 가기를 받는 자리. 이 모듈에는 `BackHandler`가 든 activity-compose가 없어 :app이 넘긴다.
- * `enabled`가 거짓이면 뒤로 가기를 받지 않고 시스템에 맡긴다
  */
 @Composable
 fun OnboardingRoute(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
-    backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> },
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -55,7 +53,8 @@ fun OnboardingRoute(
         }
     }
 
-    backHandler(uiState.handlesBack, viewModel::onBack)
+    // 첫 단계에서는 뒤로 가기를 받지 않고 시스템(이전 화면 복귀)에 맡긴다
+    BackHandler(enabled = uiState.handlesBack, onBack = viewModel::onBack)
 
     OnboardingScreen(
         uiState = uiState,
