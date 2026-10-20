@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 상태 | 초안 (가정: docker compose 단일 호스트) |
+| 상태 | 적용 중(앱 서버). 명령은 [배포 Runbook](./deploy.md) 서버 표와 같다(서버 `.env`의 `COMPOSE_FILE`, `-f`를 붙이지 않는다) |
 | 적용 상황 | 배포 Runbook 중단 조건에 걸렸을 때, 데모 중 핵심 여정이 끊기는 결함이 드러났을 때 |
 | 원칙 | 코드는 이전 태그로 되돌린다. DB는 **앞으로 고치는 것(forward fix)**이 우선이고 백업 복원은 마지막 수단이다([스키마 규칙 7장](../../design/schema-rules.md)) |
 | 관련 | [배포](./deploy.md), [개발 흐름 7장](../../development-workflow.md), [Git 컨벤션 4장](../../../convention/git-convention.md) |
@@ -31,11 +31,11 @@
    git rev-parse HEAD
    ```
 
-2. 웹을 다시 빌드하고 compose를 다시 올린다.
+2. 웹을 다시 빌드하고(web이 바뀐 배포였을 때만, 배포 Runbook 3단계) compose를 다시 올린다. `-f`를 붙이면 서버 `.env`의 `COMPOSE_FILE`이 무시되어 HTTPS·Alloy·`restart`가 빠진 구성이 올라가므로 붙이지 않는다.
 
    ```bash
-   npm --prefix web ci && npm --prefix web run build
-   docker compose -f infra/docker-compose.yml --env-file infra/.env up -d --build
+   docker run --rm -u "$(id -u):$(id -g)" -e npm_config_cache=/tmp/.npm \n     -v "$PWD/web":/app -w /app node:22-alpine sh -c "npm ci && npm run build"
+   docker compose --env-file infra/.env up -d --build
    ```
 
 3. 배포 Runbook 7·8단계(health·스모크)를 그대로 수행한다.
@@ -43,21 +43,21 @@
 
 ## 절차 B — DB 백업 복원 + 코드 되돌리기
 
-배포 후 쓰기가 없었을 때만. 배포 직전 백업 파일(배포 Runbook 2단계)이 있어야 한다.
+배포 후 쓰기가 없었을 때만. 배포 직전 백업 파일(배포 Runbook 2단계, `~/backup/`)이 있어야 한다. 데이터 서비스가 있는 서버에서 한다(과도기는 앱 서버).
 
 1. 쓰기를 막는다. backend를 내린다.
 
    ```bash
-   docker compose -f infra/docker-compose.yml --env-file infra/.env stop backend
+   docker compose --env-file infra/.env stop backend
    ```
 
 2. 백업을 복원한다. 스키마를 비우고 넣는다(마이그레이션 이력 테이블도 백업 시점으로 돌아간다).
 
    ```bash
-   docker compose -f infra/docker-compose.yml --env-file infra/.env exec -T mysql \
+   docker compose --env-file infra/.env exec -T mysql \
      sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "DROP DATABASE \`$MYSQL_DATABASE\`; CREATE DATABASE \`$MYSQL_DATABASE\` CHARACTER SET utf8mb4;"'
-   docker compose -f infra/docker-compose.yml --env-file infra/.env exec -T mysql \
-     sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < backup/<백업 파일>.sql
+   docker compose --env-file infra/.env exec -T mysql \
+     sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < ~/backup/<백업 파일>.sql
    ```
 
 3. 절차 A 1~3단계를 수행한다.

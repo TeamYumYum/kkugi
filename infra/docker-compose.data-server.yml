@@ -1,0 +1,66 @@
+# 데이터·CI 서버 overlay(S15P31E101-146, ADR-0027). 16GB 데이터·CI 서버에서만 기본 compose에 겹친다. 서버 infra/.env의 COMPOSE_FILE이 겹치므로 저장소 루트에서:
+#   docker compose --env-file infra/.env up -d
+# 바꾸는 것:
+# - backend·ai·nginx는 앱 서버 몫이라 `app` profile로 비활성.
+# - mysql·redis·mlflow의 호스트 포트를 127.0.0.1이 아니라 모든 주소에 연다. 앱 서버가 공인 IP로 붙기 때문이다(계정이 달라 프라이빗 통신이 없다).
+#   MySQL·Redis는 비밀번호뿐이고 MLflow 5000은 인증이 없으므로 Lightsail 방화벽에서 3306·6379·5000은 앱 서버 공인 IP(/32)만 허용한다(IPv4·IPv6 둘 다). Docker는 ufw를 우회하므로 ufw로 막았다고 믿지 않는다.
+#   MLflow 인증·Redis TLS는 16GB로 옮기기 전에 정한다(ADR-0027 후속).
+# - MLflow는 Host 헤더를 검사하므로 앱 서버가 부르는 이름(DATA_HOST, 이 서버의 공인 IP 또는 도메인)을 허용 목록에 넣는다.
+# - Jenkins(CI). 웹 UI는 127.0.0.1:8080에만 열고 SSH 터널로 본다(ssh -L 18080:127.0.0.1:8080 <데이터 서버>). GitLab 웹훅 수신 범위는 파이프라인 항목에서 정한다.
+# - 모든 서비스에 restart: unless-stopped(재부팅 자동 복구)와 로그 회전.
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
+
+services:
+  backend:
+    profiles: ["app"]
+
+  ai:
+    profiles: ["app"]
+
+  nginx:
+    profiles: ["app"]
+
+  mysql:
+    <<: *defaults
+    # 기본 compose의 127.0.0.1 바인딩을 바꾼다. overlay에 같은 포트를 그냥 적으면 추가되므로 !override로 통째로 바꾼다
+    ports: !override
+      - "${MYSQL_HOST_PORT:-3306}:3306"
+
+  redis:
+    <<: *defaults
+    ports: !override
+      - "${REDIS_HOST_PORT:-6379}:6379"
+
+  mlflow:
+    <<: *defaults
+    # command는 overlay가 통째로 바꾼다. 기본 compose와 같은 값에 DATA_HOST만 더한다
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --backend-store-uri=sqlite:////mlflow/mlflow.db
+      - --artifacts-destination=/mlflow/artifacts
+      - --serve-artifacts
+      - --allowed-hosts=mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1,127.0.0.1:5000,${DATA_HOST:?infra/.env에 DATA_HOST(이 서버의 공인 IP 또는 도메인)를 넣으세요},${DATA_HOST}:5000
+    ports: !override
+      - "${MLFLOW_HOST_PORT:-5000}:5000"
+
+  jenkins:
+    <<: *defaults
+    # LTS. 올릴 때 태그를 바꾼다(https://hub.docker.com/r/jenkins/jenkins/tags)
+    image: jenkins/jenkins:2.580.1-lts-jdk21
+    volumes:
+      - jenkins-home:/var/jenkins_home
+    ports:
+      - "127.0.0.1:${JENKINS_HOST_PORT:-8080}:8080"
+
+volumes:
+  jenkins-home:

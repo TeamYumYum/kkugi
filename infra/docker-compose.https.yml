@@ -5,6 +5,8 @@
 
 services:
   nginx:
+    # 재부팅 뒤 자동으로 다시 뜬다(S15P31E101-146). 서버 전용 파일이라 로컬에는 영향이 없다
+    restart: unless-stopped
     # 기본 compose의 같은 자리(HTTP 템플릿)를 HTTPS 템플릿으로 덮어쓴다. compose는 컨테이너 경로가 같은 마운트를 뒤 파일로 바꾼다.
     volumes:
       - ./nginx/templates/https.conf.template:/etc/nginx/templates/default.conf.template:ro
@@ -19,6 +21,12 @@ services:
 
   # 12시간마다 갱신이 필요한지 확인한다(webroot 방식: nginx가 80의 /.well-known/acme-challenge/를 내준다). 첫 발급은 README의 standalone 절차.
   certbot:
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
     image: certbot/certbot:v5.8.0
     volumes:
       - letsencrypt:/etc/letsencrypt

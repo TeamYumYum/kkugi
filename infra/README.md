@@ -1,4 +1,4 @@
-# infra — 로컬 통합 실행(docker compose · nginx)
+# infra — 통합 실행(docker compose · nginx)
 
 인프라 담당이 맡는다([역할 분배](../docs/roles.md)). `infra/` 변경은 엄격 검토 대상이다(harness.json judge 트리거).
 
@@ -29,7 +29,43 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env ps
 
 - 필수 변수(`MYSQL_ROOT_PASSWORD`·`DB_NAME`·`DB_USERNAME`·`DB_PASSWORD`·`REDIS_PASSWORD`)가 비어 있으면 compose가 바로 멈춘다.
 - 설정 검사만: `docker compose -f infra/docker-compose.yml --env-file infra/.env config --quiet`
+- 셸에 `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI` 같은 이름의 변수가 export돼 있으면 compose는 `.env`보다 그 값을 먼저 쓴다(컨테이너 안에서는 `localhost`에 MySQL이 없다). `ml/` 스크립트나 `bootRun`용으로 export한 셸에서는 `env -u MLFLOW_TRACKING_URI -u DB_HOST -u REDIS_HOST docker compose …`로 띄우거나 다른 터미널을 쓴다.
 - MLflow UI: `http://127.0.0.1:5000`. `ml/` 스크립트는 `MLFLOW_TRACKING_URI=http://127.0.0.1:5000`으로 붙는다.
+
+## 서버 배치([ADR-0027](../docs/adr/0027-server-layout.md))
+
+서버는 세 대다. 기본 compose는 로컬 전체 실행용으로 그대로 두고, 서버마다 overlay를 겹친다. 어떤 overlay를 겹칠지는 서버의 `infra/.env`에 `COMPOSE_FILE`로 적어 두므로
+서버 명령은 저장소 루트에서 `docker compose --env-file infra/.env …` 하나다(`-f`를 붙이지 않는다. 경로가 저장소 루트 기준이라 다른 디렉터리에서는 실행하지 않는다).
+
+| 서버 | overlay | 서비스 | `.env` 서버 전용 값 |
+|---|---|---|---|
+| 앱 8GB | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend, ai, certbot, alloy (+ 과도기: mysql, redis, mlflow) | `COMPOSE_FILE`, `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, 과도기 `COMPOSE_PROFILES=data` |
+| 데이터·CI 16GB(도착 전) | `docker-compose.data-server.yml` | mysql, redis, mlflow, jenkins | `COMPOSE_FILE`, `DATA_HOST`(앱 서버가 부를 이 서버의 공인 IP 또는 도메인) |
+| 관측 4GB | `docker-compose.observability-server.yml`(단독) | prometheus, loki, tempo, grafana, caddy, agentops-collector | `AGENTOPS_DOMAIN`, Grafana 계정(관측 스택 절) |
+
+- 앱 서버 overlay가 하는 일: mysql·redis·mlflow를 `data` profile로 비활성, backend·ai의 `depends_on` 제거(비활성 profile을 가리키면 compose가 오류를 낸다),
+  모든 서비스에 `restart: unless-stopped`와 로그 회전, backend에 OTel agent, Alloy가 `OBS_HOST`로 지표·로그·추적 전송.
+  로컬 관측 overlay(`docker-compose.observability.yml`)와는 alloy 정의가 겹치므로 함께 겹치지 않는다.
+- 데이터 서버 overlay가 하는 일: backend·ai·nginx를 `app` profile로 비활성, mysql·redis·mlflow 호스트 포트를 모든 주소에 바인딩(`ports: !override`),
+  MLflow 허용 Host에 `DATA_HOST` 추가, Jenkins(`127.0.0.1:8080`, SSH 터널로 본다), `restart`와 로그 회전.
+- 서버 사이 통신: 앱 → 관측은 프라이빗 IP(같은 계정·리전). 앱 → 데이터는 공인 IP(계정이 달라 프라이빗 네트워크가 없다).
+  관측 서버는 9090·3100·4317을 앱 서버 프라이빗 IP에만, 데이터 서버는 3306·6379·5000을 앱 서버 공인 IP(`/32`, IPv4·IPv6)에만 Lightsail 방화벽으로 연다.
+  Docker는 ufw를 우회하므로 Lightsail 방화벽만 믿는다. 관측·데이터 서버는 앱 서버에 요청하지 않는다.
+- 과도기(16GB 도착 전): 앱 서버 `.env`에 `COMPOSE_PROFILES=data`를 두어 mysql·redis·mlflow도 앱 서버에서 뜬다. `depends_on`이 없어 콜드 부팅 때 backend가
+  MySQL보다 먼저 떠 몇 번 재시작할 수 있고 `restart`가 1분 안에 복구한다. 16GB로 옮기는 절차는 [배포 Runbook](../docs/operations/runbooks/deploy.md).
+- 앱 서버 명령(저장소 루트):
+
+  ```bash
+  sh infra/observability/otel/download-agent.sh        # OTel Java Agent. 없으면 compose가 멈춘다(처음 한 번, 버전을 올릴 때)
+  docker compose --env-file infra/.env config --quiet   # 설정 검사
+  docker compose --env-file infra/.env up -d --build
+  docker compose --env-file infra/.env ps
+  ```
+
+- 다른 서버 몫의 설정을 검사하려면 `-f`를 명시한다. `-f`가 `.env`의 `COMPOSE_FILE`보다 우선한다:
+  `docker compose -f infra/docker-compose.yml -f infra/docker-compose.data-server.yml --env-file <env> config --quiet`
+- 재부팅: 서버의 모든 서비스가 `restart: unless-stopped`라 Docker가 뜨면 함께 뜬다. 손으로 `stop`·`down`한 것은 다시 뜨지 않는다.
+- Grafana는 관측 서버 `127.0.0.1:3000`에만 있다. `ssh -L 3000:127.0.0.1:3000 <관측 서버>`를 켜 두고 브라우저에서 `http://localhost:3000`.
 
 ## 관측 스택(지표·로그·추적)
 
@@ -68,7 +104,7 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
   ```
 - overlay를 빼고 띄우면 backend는 agent 없이 뜬다. 지표·JSON 로그는 backend 설정이라 그대로 나온다.
 - Alloy가 멈춰도 API는 영향을 받지 않는다. 그동안의 로그는 Docker 로그에서 다시 읽고, 추적은 agent 재시도로 버티지 못한 만큼 버려진다. 지표는 그동안 수집되지 않아 빈다.
-- Alloy는 로그 수집을 위해 Docker 소켓을 마운트한다. `:ro`를 붙여도 Docker API 권한은 줄지 않아 호스트 권한에 준하므로, 로컬에서만 쓴다(서버 배포 때 다시 정한다).
+- Alloy는 로그 수집을 위해 Docker 소켓을 마운트한다. `:ro`를 붙여도 Docker API 권한은 줄지 않아 호스트 권한에 준한다. 앱 서버에서도 같은 방식으로 읽기 전용 마운트한다([ADR-0027](../docs/adr/0027-server-layout.md)). 이미지 버전을 고정하고 관리 포트는 `127.0.0.1`에만 연다.
 - 관측 서버([ADR-0020](../docs/adr/0020-observability-and-traffic-server.md))에서는 `docker-compose.observability-server.yml`로 저장소와 Grafana, AgentOps 수신 지점을 띄운다.
   설정 파일은 위 `observability/` 파일을 그대로 쓴다. 서버에는 `infra/docker-compose.observability-server.yml`과 `infra/observability/`의
   `loki`·`tempo`·`prometheus`·`grafana`·`agentops`가 있어야 하고, `infra/.env`의 `AGENTOPS_DOMAIN`과 서버에만 두는
@@ -78,9 +114,9 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
   docker compose -f infra/docker-compose.observability-server.yml --env-file infra/.env up -d
   ```
 
-  수신 포트 9090(지표 remote write), 3100(로그), 4317(추적 OTLP gRPC)은 인증이 없으므로 Lightsail 방화벽에서 backend 서버의 공인 IP(`/32`)만 허용한다.
-  IPv4와 IPv6 규칙을 둘 다 맞춘다. Grafana는 `127.0.0.1:3000`에만 열려 있어 SSH 터널(`ssh -L 13000:localhost:3000 …`)로 접속한다.
-  backend 서버의 Alloy가 이 서버로 보내게 하는 설정(전송 주소)은 아직 없다.
+  수신 포트 9090(지표 remote write), 3100(로그), 4317(추적 OTLP gRPC)은 인증이 없으므로 Lightsail 방화벽에서 앱 서버의 프라이빗 IP만 허용한다(같은 계정·리전이라 프라이빗 네트워크로 닿는다, ADR-0020).
+  공인 IP로는 닫아 둔다. Grafana는 `127.0.0.1:3000`에만 열려 있어 SSH 터널(`ssh -L 3000:127.0.0.1:3000 …`)로 접속한다.
+  앱 서버의 Alloy는 앱 서버 overlay가 `OBS_HOST`(관측 서버 프라이빗 IP)로 만든 전송 주소로 보낸다(서버 배치 절).
 - 관측 서버는 AI 에이전트 텔레메트리(Claude Code·키트 기록)도 받는다([ADR-0026](../docs/adr/0026-agent-telemetry-ingest.md)).
   `caddy`가 80·443을 열어 TLS와 팀원 토큰을 검사하고, 포트를 열지 않는 `agentops-collector`(OTel Collector)가 지표는 Prometheus
   remote write, 로그·이벤트는 Loki OTLP(`/otlp`)로 넣는다. 설정은 `observability/agentops/`(`Caddyfile`, `collector.yaml`)에 있고,
@@ -108,22 +144,22 @@ nginx가 TLS를 종료하고 backend에는 평문으로 넘기므로 backend 설
 ```bash
 # 0. infra/.env에 APP_DOMAIN(소문자)을 넣고, 도메인이 이 서버의 공인 IP를 가리키는지, 방화벽에 80·443이 열렸는지 확인한다
 APP_DOMAIN=$(grep -E '^APP_DOMAIN=' infra/.env | cut -d= -f2-)   # .env 전체를 source하지 않는다(Secret이 셸로 새고 값이 다시 해석된다)
-B="-f infra/docker-compose.yml"; H="-f infra/docker-compose.https.yml"; E="--env-file infra/.env"
-docker compose $B $H $E create certbot          # 인증서 볼륨(nyamnyam_letsencrypt)을 compose가 만들게 한다
-docker compose $B $E stop nginx                 # certbot이 80을 직접 받는다. 여기부터 up까지 서비스가 멈춘다
+E="--env-file infra/.env"                       # 서버 .env의 COMPOSE_FILE이 기본·app-server·https를 겹친다. -f를 붙이면 그 설정이 무시된다(서버 배치 절)
+docker compose $E create certbot                # 인증서 볼륨(nyamnyam_letsencrypt)을 compose가 만들게 한다
+docker compose $E stop nginx                    # certbot이 80을 직접 받는다. 여기부터 up까지 서비스가 멈춘다
 CB="docker run --rm -p 80:80 -v nyamnyam_letsencrypt:/etc/letsencrypt certbot/certbot:v5.8.0 \
   certonly --standalone -d $APP_DOMAIN --register-unsafely-without-email --agree-tos --non-interactive"
 $CB --dry-run && $CB                            # 연습이 성공했을 때만 실제 발급
-docker compose $B $H $E up -d
+docker compose $E up -d
 ```
 
-- 확인: `curl -sI https://$APP_DOMAIN/`가 200, `curl -sI http://$APP_DOMAIN/api/v1/members/me`가 301로 `https://`를 가리킨다. 갱신 경로는 `docker compose $B $H $E run --rm --entrypoint "certbot renew --webroot -w /var/www/certbot --dry-run" certbot`.
-  갱신 반영 경로는 `docker compose $B $H $E logs nginx | grep 90-reload-loop`에 `Launching`이 있고 `docker compose $B $H $E exec nginx ps | grep -c 'sleep 6h'`가 1이면 된다. 둘 중 하나라도 아니면 `reload-loop.sh`의 실행 비트가 빠진 것이다.
-- 이후 배포는 항상 `$B $H $E`로 `up -d`한다. 서버에는 `git pull`로 올린다. scp로 복사하면 실행 비트가 빠질 수 있다.
-- nginx가 `cannot load certificate`로 바로 꺼지면(80까지 함께 내려간다) 인증서가 없거나 `APP_DOMAIN`이 인증서 폴더 이름과 다른 것이다(certbot은 소문자로 저장한다). overlay 없이 `up -d`로 HTTP를 먼저 되살린 뒤 발급을 다시 한다.
-- 도메인을 바꿀 때: `.env`의 `APP_DOMAIN`을 바꾸고 위 발급을 새 이름으로 다시 한 뒤 `up -d`. 옛 인증서는 `docker compose $B $H $E run --rm --entrypoint "certbot delete --cert-name <옛 도메인>" certbot`으로 지워야 갱신 루프가 실패를 반복하지 않는다.
-- 되돌리기: overlay 없이 `docker compose -f infra/docker-compose.yml --env-file infra/.env up -d`로 띄우면 HTTP 전용으로 돌아간다(인증서 볼륨은 남는다).
-- 재부팅 뒤 자동 기동은 compose에 `restart` 정책이 없어 아직 안 된다(S15P31E101-146에서 넣는다). 그 전에는 재부팅 뒤 `up -d`를 손으로 한다.
+- 확인: `curl -sI https://$APP_DOMAIN/`가 200, `curl -sI http://$APP_DOMAIN/api/v1/members/me`가 301로 `https://`를 가리킨다. 갱신 경로는 `docker compose $E run --rm --entrypoint "certbot renew --webroot -w /var/www/certbot --dry-run" certbot`.
+  갱신 반영 경로는 `docker compose $E logs nginx | grep 90-reload-loop`에 `Launching`이 있고 `docker compose $E exec nginx ps | grep -c 'sleep 6h'`가 1이면 된다. 둘 중 하나라도 아니면 `reload-loop.sh`의 실행 비트가 빠진 것이다.
+- 이후 배포는 서버 `.env`의 `COMPOSE_FILE`이 이 overlay를 포함하므로 `docker compose --env-file infra/.env up -d`로 한다(서버 배치 절). 서버에는 `git pull`로 올린다. scp로 복사하면 실행 비트가 빠질 수 있다.
+- nginx가 `cannot load certificate`로 바로 꺼지면(80까지 함께 내려간다) 인증서가 없거나 `APP_DOMAIN`이 인증서 폴더 이름과 다른 것이다(certbot은 소문자로 저장한다). 아래 "되돌리기" 명령으로 HTTP를 먼저 되살린 뒤 발급을 다시 한다.
+- 도메인을 바꿀 때: `.env`의 `APP_DOMAIN`을 바꾸고 위 발급을 새 이름으로 다시 한 뒤 `up -d`. 옛 인증서는 `docker compose $E run --rm --entrypoint "certbot delete --cert-name <옛 도메인>" certbot`으로 지워야 갱신 루프가 실패를 반복하지 않는다.
+- 되돌리기(HTTP 전용): HTTPS overlay만 빼고 앱 서버 overlay는 유지한다. `docker compose -f infra/docker-compose.yml -f infra/docker-compose.app-server.yml --env-file infra/.env up -d --remove-orphans`(인증서 볼륨은 남는다). 기본 compose만으로 띄우면 Alloy·`restart`도 빠진다.
+- nginx와 certbot은 `restart: unless-stopped`라 재부팅 뒤 스스로 뜬다(S15P31E101-146).
 - HSTS는 넣지 않았다. 도메인이 확정되면 추가한다.
 
 ## Swagger UI 접근
@@ -137,8 +173,9 @@ API 구조를 외부인에게 보이지 않게 하려는 것이다. Swagger에�
 - 계정을 넣거나 바꾼 뒤에는 nginx를 다시 만든다. `nginx -s reload`로는 인증 파일이 다시 만들어지지 않는다.
 
 ```bash
-docker compose -f infra/docker-compose.yml -f infra/docker-compose.https.yml --env-file infra/.env up -d --force-recreate nginx
-docker compose -f infra/docker-compose.yml -f infra/docker-compose.https.yml --env-file infra/.env logs nginx | grep swagger-auth
+# 서버(.env의 COMPOSE_FILE). 로컬은 -f infra/docker-compose.yml을 붙인다
+docker compose --env-file infra/.env up -d --force-recreate nginx
+docker compose --env-file infra/.env logs nginx | grep swagger-auth
 ```
 
 마지막 줄에 `Basic 인증을 켰다`가 보이면 된다. 확인: `curl -sI https://$APP_DOMAIN/swagger-ui.html`이 401, 계정을 붙인 `curl -sI -u <아이디>:<비밀번호> …`가 302다.
@@ -146,12 +183,13 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.https.yml --e
 ## 아직 없는 것
 
 - backend가 FastAPI 주소를 읽을 변수 이름 — compose는 임시로 `AI_BASE_URL=http://ai:8000`을 넘긴다(결정 필요).
-- 배포 서버의 compose 분리(S15P31E101-146)와 운영 Secret 저장소. 앱 서버 HTTPS는 위 절로 켠다.
-- 관측 서버와 인공 트래픽 발생기 — 관측 저장소와 발생기를 backend와 다른 서버에 두는 안이 [ADR-0020](../docs/adr/0020-observability-and-traffic-server.md)에 제안되어 있다.
+- 운영 Secret 저장소. 서버 `.env`는 각 서버에만 있다.
+- 데이터·CI 서버(16GB) — 도착 전이다. overlay와 이전 절차만 있다(서버 배치 절, 배포 Runbook).
+- 인공 트래픽 발생기 — 관측 서버에 두기로 한 안([ADR-0020](../docs/adr/0020-observability-and-traffic-server.md))은 있으나 아직 없다.
   트래픽의 목적과 조건은 [인공 트래픽 운영 기준](../docs/operations/synthetic-traffic.md)를 따른다.
 
-## CI(결정 필요)
+## CI
 
-`.gitlab-ci.yml`은 아직 만들지 않았다. SSAFY GitLab 저장소가 생기면 인프라 담당이 ai-dev-harness CI 템플릿 include와
-영역별 검증(harness.json의 `verify` 명령), `ai/` pytest, `contracts/*.json` 생성 단계(ADR-09)를 함께 정한다.
-CI 정의는 엄격 트리거이고 GitLab 주소에 의존하므로 별도 이슈로 진행한다.
+Jenkins를 데이터·CI 서버(16GB)에 둔다([ADR-0027](../docs/adr/0027-server-layout.md), `docker-compose.data-server.yml`). 파이프라인(Jenkinsfile, 이미지 레지스트리,
+GitLab 웹훅 수신 범위)은 별도 항목에서 정하고, 그때까지 Jenkins UI는 `127.0.0.1:8080`에만 열어 SSH 터널로 본다. 파이프라인에는 영역별 검증(harness.json의 `verify` 명령),
+`ai/` pytest, `contracts/*.json` 생성 단계(ADR-09)를 넣는다. CI 정의는 엄격 트리거다.
