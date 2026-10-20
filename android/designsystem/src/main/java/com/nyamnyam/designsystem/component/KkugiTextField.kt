@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -72,6 +73,8 @@ enum class KkugiTextFieldSize(
  * @param readOnly true면 [enabled]가 꺼진 것과 같은 모양이 된다. 값은 그대로 읽히고 복사할 수 있다
  * @param prefixIcon 값 앞 아이콘(돋보기 등). 장식이라 읽어 주지 않는다
  * @param suffix 단위 뒤, 오른쪽 끝에 놓는 내용(지우기 버튼 등). 크기와 색은 호출하는 쪽이 정한다
+ * @param visualTransformation 값은 그대로 두고 보이는 글자만 바꾼다(생년월일 숫자에 점 넣기 등). [value]에 꾸밈 글자를
+ * 직접 넣으면 커서가 꾸밈 글자만큼 뒤처지므로 이것을 쓴다
  */
 @Composable
 fun KkugiTextField(
@@ -91,6 +94,7 @@ fun KkugiTextField(
     suffix: (@Composable () -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val colors = KkugiTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
@@ -125,6 +129,7 @@ fun KkugiTextField(
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         singleLine = true,
+        visualTransformation = visualTransformation,
         interactionSource = interactionSource,
         cursorBrush = SolidColor(colors.fgNeutral),
     ) { innerTextField ->
