@@ -13,8 +13,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Growth가 받는 사실을 처리하는 유스케이스(플랜 설계 결정 4). 이벤트 핸들러는 Member·Coaching이 이벤트를 정의한 뒤 붙이고, 지금은 이 메서드를 직접
- * 부른다(ADR-0008).
+ * Growth가 받는 사실을 처리하는 유스케이스(플랜 설계 결정 4). 온보딩 완료는 {@code MemberOnboardedHandler}가 {@link #start}를
+ * 부른다(S15P31E101-154). 판정 결과 핸들러는 Coaching이 판정 이벤트를 정의한 뒤 붙인다(ADR-0008).
  *
  * <p>이 클래스는 트랜잭션을 열지 않는다. 쓰기는 {@link GrowthRecorder}의 한 번짜리 트랜잭션에서 일어나고, 그 트랜잭션이 롤백된 뒤에 여기서 재시도하거나
  * 경합 결과를 판단한다. 재조회가 새 트랜잭션이라 상대가 커밋한 행이 보인다.
