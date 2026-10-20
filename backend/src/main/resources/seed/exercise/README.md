@@ -72,3 +72,22 @@ function q([string]$s) { "'" + $s.Replace("'", "''") + "'" }
 - 적용이 실패하면(예: 빈 이름이 `ck_exercise_name_not_blank`에 걸림) 운동 목록은 바뀌지 않고 백엔드 기동이 멈춘다. 파일을 고쳐도 Flyway가
   `flyway_schema_history`의 실패 기록 때문에 다시 멈추므로, 그 DB에서 `DELETE FROM flyway_schema_history WHERE success = 0;`(또는 `flyway repair`)를
   실행한 뒤 다시 띄운다. 2026-10-15 검증용 MySQL 8.4에서 이 순서로 복구되는 것을 확인했다.
+
+
+## 종목 기록 기준 (S15P31E101-110)
+
+Workout 관리자가 승인한 종목별 기록 기준을 R__ SQL의 각 행에 명시한다. 기존 262개의 source_id·이름·부위·장비와 앞선 원본 CSV는 보존한다. 원본 CSV의 type이나 equipment에서 실행 시 기록 방식을 추정하지 않는다.
+
+| 기록 방식 record_type | 중량 의미 weight_type | 제공 수 |
+| --- | --- | --- |
+| WEIGHT_REPS | EXTERNAL: 일반 외부 중량 | 227 |
+| WEIGHT_REPS | ADDITIONAL: 체중을 합산하지 않는 추가 중량, 0kg 허용 | 10 |
+| WEIGHT_REPS | ASSISTANCE: 양수 보조 중량, 클수록 보조 증가 | 0 |
+| REPS | NONE: 중량 없이 횟수만 | 21 |
+| DURATION | NONE: 중량 없이 시간만 | 4 |
+
+예: 0042 바벨 벤치프레스는 WEIGHT_REPS/EXTERNAL, 0087 풀업은 WEIGHT_REPS/ADDITIONAL, 0113 사이드 플랭크는 DURATION/NONE, 0285·0286 바벨 롤아웃은 REPS/NONE이다. 0171 머신 딥스는 원본의 앉아서 손잡이를 미는 설명을 확인해 EXTERNAL로 지정했다.
+
+새 V 마이그레이션은 nullable 문자열 두 칸과 조합 CHECK만 추가한다. 변경된 R__가 값을 채우며 source_id 기준 upsert에 두 값도 포함한다. 이후 종목이 제공 중단되더라도 물리 삭제하지 않고 이미 저장된 기준은 유지한다. 제공 중인 종목에는 누락·불허 조합이 없어야 한다. 신규 매핑은 테스트의 승인 기대값과 비교하며, 기대값을 수정한 SQL에서 자동 추출해 덮어쓰지 않는다.
+
+소모 칼로리·볼륨·PR 공식은 이 기준에 포함되지 않는다. 공개 후 기록 의미를 정정할 때 과거 수행·오프라인 업로드를 어떻게 검증할지는 후속 Workout 설계에서 다룬다.

@@ -1,0 +1,123 @@
+package com.ssafy.kkugi.domain.workout.model;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+
+class ExerciseCatalogSeedTest {
+    private static final Path SEED =
+            Path.of("src/main/resources/db/migration/R__workout_exercise_seed.sql");
+
+    @Test
+    void 제공_종목_ID와_기존_메타데이터를_보존한다() throws IOException {
+        Map<String, List<String>> actual = seedRows();
+        Map<String, List<String>> baseline = csv("exercise-catalog-baseline.csv");
+        assertThat(actual).hasSize(262).containsOnlyKeys(baseline.keySet());
+        baseline.forEach(
+                (id, values) -> assertThat(actual.get(id).subList(0, 5)).as(id).isEqualTo(values));
+    }
+
+    @Test
+    void 모든_제공_종목에_유효한_매핑이_있다() throws IOException {
+        Map<String, List<String>> actual = seedRows();
+        Map<String, List<String>> expected = csv("exercise-recording-metadata-expected.csv");
+        assertThat(actual).hasSize(262).containsOnlyKeys(expected.keySet());
+        actual.forEach(
+                (id, row) -> {
+                    assertThat(row).as(id).hasSize(8);
+                    assertThat(row.get(5)).isEqualTo("TRUE");
+                    assertThat(row.subList(6, 8)).as(id).isEqualTo(expected.get(id).subList(1, 3));
+                    new ExerciseRecordingPolicy(
+                            ExerciseRecordType.valueOf(row.get(6)),
+                            ExerciseWeightType.valueOf(row.get(7)));
+                });
+    }
+
+    @Test
+    void 장비만으로_기록방식을_추정하지_않는다() throws IOException {
+        Map<String, List<String>> rows = seedRows();
+        assertPolicy(rows, "0042", "WEIGHT_REPS", "EXTERNAL");
+        assertPolicy(rows, "0055", "WEIGHT_REPS", "EXTERNAL");
+        assertPolicy(rows, "0087", "WEIGHT_REPS", "ADDITIONAL");
+        assertPolicy(rows, "0113", "DURATION", "NONE");
+        assertPolicy(rows, "0285", "REPS", "NONE");
+        assertPolicy(rows, "0286", "REPS", "NONE");
+        assertPolicy(rows, "0171", "WEIGHT_REPS", "EXTERNAL");
+    }
+
+    @Test
+    void 원본CSV와_라이선스_정보를_보존한다() throws Exception {
+        byte[] original =
+                Files.readAllBytes(Path.of("src/main/resources/seed/exercise/exercises.csv"));
+        String digest =
+                java.util.HexFormat.of()
+                        .formatHex(
+                                java.security.MessageDigest.getInstance("SHA-256")
+                                        .digest(original));
+        assertThat(digest)
+                .isEqualTo(
+                        Files.readString(
+                                        Path.of(
+                                                "src/test/resources/workout/exercise-source.sha256"))
+                                .strip());
+        String readme = Files.readString(Path.of("src/main/resources/seed/exercise/README.md"));
+        assertThat(readme).contains("everkinetic/data", "CC BY-SA 4.0");
+        assertThat(Files.readString(SEED)).contains("이 파일이 원본", "seed/exercise/exercises.csv");
+    }
+
+    private static void assertPolicy(
+            Map<String, List<String>> rows, String id, String recordType, String weightType) {
+        assertThat(rows.get(id)).hasSize(8);
+        assertThat(rows.get(id).subList(6, 8)).isEqualTo(List.of(recordType, weightType));
+    }
+
+    private static Map<String, List<String>> seedRows() throws IOException {
+        Map<String, List<String>> rows = new LinkedHashMap<>();
+        Pattern token = Pattern.compile("'((?:''|[^'])*)'|\\b(TRUE|FALSE)\\b");
+        for (String line : Files.readAllLines(SEED)) {
+            if (!line.stripLeading().startsWith("('")) continue;
+            Matcher matcher = token.matcher(line);
+            List<String> values = new ArrayList<>();
+            while (matcher.find())
+                values.add(
+                        matcher.group(1) == null
+                                ? matcher.group(2)
+                                : matcher.group(1).replace("''", "'"));
+            assertThat(rows.put(values.getFirst(), values)).as("duplicate source_id").isNull();
+        }
+        return rows;
+    }
+
+    private static Map<String, List<String>> csv(String name) throws IOException {
+        Map<String, List<String>> rows = new LinkedHashMap<>();
+        List<String> lines =
+                Files.readAllLines(
+                        Path.of("src/test/resources/workout", name), StandardCharsets.UTF_8);
+        for (String line : lines.subList(1, lines.size())) {
+            List<String> values =
+                    Arrays.stream(line.split(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)", -1))
+                            .map(
+                                    s ->
+                                            s.startsWith("\"")
+                                                    ? s.substring(1, s.length() - 1)
+                                                            .replace("\"\"", "\"")
+                                                    : s)
+                            .toList();
+            assertThat(rows.put(values.getFirst(), values))
+                    .as("duplicate expected source_id")
+                    .isNull();
+        }
+        return rows;
+    }
+}
