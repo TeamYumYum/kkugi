@@ -129,11 +129,9 @@ public class Meal {
         return List.copyOf(items);
     }
 
-    /** 이 식사의 영양 합. 영양이 없는 항목(음식 목록에 없는 음식)은 더하지 않는다. */
+    /** 이 식사의 영양 합. 반올림한 항목 값을 더하며, 음식 목록에 없는 음식은 0이라 합을 늘리지 않는다(Q-MEAL-19). */
     public Nutrition totalNutrition() {
-        return items.stream()
-                .flatMap(item -> item.nutrition().stream())
-                .reduce(Nutrition.ZERO, Nutrition::plus);
+        return items.stream().map(MealItem::nutrition).reduce(Nutrition.ZERO, Nutrition::plus);
     }
 
     private void apply(

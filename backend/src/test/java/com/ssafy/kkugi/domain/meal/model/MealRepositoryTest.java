@@ -12,6 +12,7 @@ import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PersistenceException;
 import jakarta.persistence.RollbackException;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.function.Consumer;
@@ -35,8 +36,7 @@ class MealRepositoryTest {
     @Test
     void 저장하고_식사_ID로_다시_읽는다() {
         LocalDateTime now = at(16, 12, 30);
-        List<MealItem> items =
-                List.of(rice(210), MealItem.unlisted("할머니 손만두", new FoodAmount(200)));
+        List<MealItem> items = List.of(rice(210), MealItem.unlisted("할머니 손만두"));
         mealRepository.save(Meal.record(CLIENT_UUID, MEMBER_ID, now, MealType.LUNCH, items, now));
         entityManager.flush();
         entityManager.clear();
@@ -47,7 +47,8 @@ class MealRepositoryTest {
         assertThat(found.getEatenAt()).isEqualTo(now);
         assertThat(found.getMealType()).isEqualTo(MealType.LUNCH);
         assertThat(found.getItems()).containsExactlyElementsOf(items);
-        assertThat(found.getItems().get(1).getNutritionPer100g()).isNull();
+        assertThat(found.getItems().get(1).getAmount()).isEqualTo(FoodAmount.ZERO);
+        assertThat(found.getItems().get(1).getNutritionPer100g()).isEqualTo(NutritionPer100g.ZERO);
         assertThat(found.getCreatedAt()).isEqualTo(now);
     }
 
@@ -89,12 +90,9 @@ class MealRepositoryTest {
                         // 2개 -> 1개
                         List.of(rice(150)),
                         // 1개 -> 3개
-                        List.of(rice(150), rice(80), MealItem.unlisted("김치", new FoodAmount(40))),
+                        List.of(rice(150), rice(80), MealItem.unlisted("김치")),
                         // 목록에 있는 음식 -> 목록에 없는 음식
-                        List.of(
-                                MealItem.unlisted("할머니 손만두", new FoodAmount(200)),
-                                rice(80),
-                                MealItem.unlisted("김치", new FoodAmount(40))));
+                        List.of(MealItem.unlisted("할머니 손만두"), rice(80), MealItem.unlisted("김치")));
 
         for (List<MealItem> items : changes) {
             mealRepository
@@ -107,8 +105,8 @@ class MealRepositoryTest {
             assertThat(found.getItems()).containsExactlyElementsOf(items);
         }
         Meal last = mealRepository.findByClientUuid(CLIENT_UUID).orElseThrow();
-        assertThat(last.getItems().get(0).getNutritionPer100g()).isNull();
-        assertThat(last.totalNutrition().kcal()).isEqualByComparingTo("104.00");
+        assertThat(last.getItems().get(0).getNutritionPer100g()).isEqualTo(NutritionPer100g.ZERO);
+        assertThat(last.totalNutrition().kcal()).isEqualTo(new BigDecimal("104"));
     }
 
     // T28

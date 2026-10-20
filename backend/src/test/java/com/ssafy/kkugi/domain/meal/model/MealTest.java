@@ -1,11 +1,13 @@
 package com.ssafy.kkugi.domain.meal.model;
 
 import static com.ssafy.kkugi.domain.meal.model.MealItemTest.rice;
+import static com.ssafy.kkugi.domain.meal.model.NutritionPer100gTest.per100g;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -68,8 +70,7 @@ class MealTest {
     @Test
     void 오늘_식사는_고칠_수_있다() {
         Meal meal = record(at(16, 12, 0), at(16, 12, 0));
-        List<MealItem> items =
-                List.of(rice(150), MealItem.unlisted("할머니 손만두", new FoodAmount(200)));
+        List<MealItem> items = List.of(rice(150), MealItem.unlisted("할머니 손만두"));
 
         meal.change(at(16, 18, 30), MealType.DINNER, items, at(16, 20, 0));
 
@@ -149,7 +150,7 @@ class MealTest {
 
     // T21
     @Test
-    void 합계는_영양이_있는_항목만_더한다() {
+    void 목록에_없는_음식은_합계를_늘리지_않는다() {
         LocalDateTime now = at(16, 14, 0);
         Meal meal =
                 Meal.record(
@@ -157,10 +158,23 @@ class MealTest {
                         MEMBER_ID,
                         now,
                         MealType.LUNCH,
-                        List.of(rice(210), MealItem.unlisted("할머니 손만두", new FoodAmount(200))),
+                        List.of(rice(210), MealItem.unlisted("할머니 손만두")),
                         now);
 
-        assertThat(meal.totalNutrition().kcal()).isEqualByComparingTo("273.00");
+        assertThat(meal.totalNutrition().kcal()).isEqualTo(new BigDecimal("273"));
+    }
+
+    // T31
+    @Test
+    void 합계는_반올림한_항목_값을_더한다() {
+        LocalDateTime now = at(16, 14, 0);
+        MealItem item =
+                MealItem.ofFood(9L, "닭가슴살", per100g("125.5", "0", "0", "0"), new FoodAmount(80));
+        Meal meal =
+                Meal.record(CLIENT_UUID, MEMBER_ID, now, MealType.LUNCH, List.of(item, item), now);
+
+        assertThat(item.nutrition().kcal()).isEqualTo(new BigDecimal("100"));
+        assertThat(meal.totalNutrition().kcal()).isEqualTo(new BigDecimal("200"));
     }
 
     // T25

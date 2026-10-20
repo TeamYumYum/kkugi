@@ -23,10 +23,12 @@ class NutritionTest {
     @Test
     void 더하면_네_값이_각각_더해진다() {
         Nutrition sum =
-                nutrition("400.00", "50", "20", "10").plus(nutrition("650.00", "80", "30", "20"));
+                nutrition("400", "50.0", "20.0", "10.0")
+                        .plus(nutrition("650", "80.0", "30.0", "20.0"));
 
-        assertThat(sum).isEqualTo(nutrition("1050.00", "130", "50", "30"));
-        assertThat(sum.kcal()).isEqualByComparingTo("1050.00");
+        assertThat(sum).isEqualTo(nutrition("1050", "130.0", "50.0", "30.0"));
+        assertThat(sum.kcal().scale()).isEqualTo(0);
+        assertThat(sum.proteinG().scale()).isEqualTo(1);
     }
 
     static Nutrition nutrition(String kcal, String carbohydrate, String protein, String fat) {
