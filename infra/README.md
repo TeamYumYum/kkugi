@@ -6,7 +6,7 @@
 
 | 서비스 | 이미지·빌드 | 역할 | 호스트 포트 |
 |---|---|---|---|
-| `nginx` | `nginx:1.28-alpine` | `web/dist` 정적 서빙, `/api/` → backend, `/api/chat/stream` SSE(`proxy_buffering off`, ADR-13) | `80`(공개) |
+| `nginx` | `nginx:1.28-alpine` | `web/dist` 정적 서빙, `/api/` → backend, `/api/chat/stream` SSE(`proxy_buffering off`, ADR-13), Swagger UI·`/v3/api-docs` → backend(Basic 인증) | `80`(공개) |
 | `backend` | `../backend` 빌드 | Spring Boot | 없음(nginx 경유) |
 | `ai` | `../ai` 빌드 | FastAPI 추론, backend만 호출 | 없음 |
 | `mlflow` | `ghcr.io/mlflow/mlflow:v3.16.1` | 실험 추적·모델 레지스트리(SQLite + 아티팩트 볼륨, ADR-11) | `127.0.0.1:5000` |
@@ -97,7 +97,8 @@ nginx가 TLS를 종료하고 backend에는 평문으로 넘기므로 backend 설
 |---|---|
 | `nginx/default.conf` | HTTP 전용 템플릿. 기본 compose가 `/etc/nginx/templates/default.conf.template`에 둔다 |
 | `nginx/templates/https.conf.template` | HTTPS 템플릿. overlay가 같은 자리를 덮어쓴다. `${APP_DOMAIN}`만 기동 때 치환된다(`NGINX_ENVSUBST_FILTER=^APP_`) |
-| `nginx/locations.conf` | 두 템플릿이 함께 include하는 프록시 규칙(`/api/`, SSE, SPA). 규칙은 여기만 고친다 |
+| `nginx/locations.conf` | 두 템플릿이 함께 include하는 프록시 규칙(`/api/`, SSE, Swagger, SPA). 규칙은 여기만 고친다 |
+| `nginx/swagger-auth.sh` | 기본 compose가 `/docker-entrypoint.d/`에 둔다. 기동 때 `.env`의 Swagger 계정으로 컨테이너 안에만 Basic 인증 파일을 만든다. 실행 권한이 있어야 이미지가 실행한다 |
 | `nginx/reload-loop.sh` | overlay가 `/docker-entrypoint.d/`에 둔다. 6시간마다 `nginx -s reload`로 갱신된 인증서를 읽는다. 실행 권한이 있어야 이미지가 실행한다 |
 | 볼륨 `letsencrypt` | 인증서. nginx는 읽기 전용 |
 | 볼륨 `certbot-webroot` | 갱신 확인 파일. nginx가 80의 `/.well-known/acme-challenge/`로 내준다 |
@@ -124,6 +125,23 @@ docker compose $B $H $E up -d
 - 되돌리기: overlay 없이 `docker compose -f infra/docker-compose.yml --env-file infra/.env up -d`로 띄우면 HTTP 전용으로 돌아간다(인증서 볼륨은 남는다).
 - 재부팅 뒤 자동 기동은 compose에 `restart` 정책이 없어 아직 안 된다(S15P31E101-146에서 넣는다). 그 전에는 재부팅 뒤 `up -d`를 손으로 한다.
 - HSTS는 넣지 않았다. 도메인이 확정되면 추가한다.
+
+## Swagger UI 접근
+
+`/swagger-ui.html`, `/swagger-ui/`, `/v3/api-docs`는 nginx가 backend로 넘기고 Basic 인증(아이디·비밀번호)을 건다(S15P31E101-178).
+API 구조를 외부인에게 보이지 않게 하려는 것이다. Swagger에서 보호된 API를 부를 때는 Authorize에 액세스 토큰을 따로 넣는다.
+
+- 계정은 `infra/.env`의 `SWAGGER_BASIC_AUTH_USER`·`SWAGGER_BASIC_AUTH_PASSWORD`다. 팀 공용 Secret이므로 공유 채널이나 문서에 적지 않는다.
+- 아이디와 비밀번호에 콜론(`:`)과 `$`를 쓰지 않는다. nginx가 콜론에서 비밀번호를 자르고, compose가 `$`를 변수로 읽는다.
+- 값이 비었거나 콜론이 있으면 Swagger 경로만 401·403으로 막히고 나머지 서비스는 그대로다. 로컬 compose의 nginx에도 같은 규칙이 걸리므로 로컬에서 nginx로 Swagger를 보려면 개인 `infra/.env`에도 계정을 넣는다. compose의 backend는 호스트 포트를 열지 않는다. `bootRun`으로 띄운 backend는 `http://localhost:8080/swagger-ui.html`로 인증 없이 열린다.
+- 계정을 넣거나 바꾼 뒤에는 nginx를 다시 만든다. `nginx -s reload`로는 인증 파일이 다시 만들어지지 않는다.
+
+```bash
+docker compose -f infra/docker-compose.yml -f infra/docker-compose.https.yml --env-file infra/.env up -d --force-recreate nginx
+docker compose -f infra/docker-compose.yml -f infra/docker-compose.https.yml --env-file infra/.env logs nginx | grep swagger-auth
+```
+
+마지막 줄에 `Basic 인증을 켰다`가 보이면 된다. 확인: `curl -sI https://$APP_DOMAIN/swagger-ui.html`이 401, 계정을 붙인 `curl -sI -u <아이디>:<비밀번호> …`가 302다.
 
 ## 아직 없는 것
 

@@ -50,7 +50,7 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 | 경로 | 이유 |
 |---|---|
 | `/actuator/**` | 관리 포트(8081) 전용이며 nginx가 프록시하지 않아 compose 내부망에서만 닿는다. 노출 범위는 `observability.yml`이 정한다(health·prometheus) |
-| `/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html` | 계약 생성과 문서 |
+| `/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html` | 계약 생성과 문서. backend는 인증 없이 연다. nginx를 거치는 요청(서버 도메인, 로컬 compose)에는 nginx가 이 경로에 Basic 인증(팀 공용 계정)을 건다(S15P31E101-178, `infra/README.md` Swagger UI 접근 절). Swagger UI의 Authorize에 액세스 토큰을 넣어 보호된 API를 호출한다 |
 | `POST /api/v1/auth/login/{provider}` | 로그인. provider는 `kakao`, `google` |
 | `POST /api/v1/auth/login/dev` | 개발용 이메일 로그인. 7장 설정이 켜진 환경에만 존재 |
 | `POST /api/v1/auth/refresh` | 토큰 재발급 |
