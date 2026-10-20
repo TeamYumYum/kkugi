@@ -1,0 +1,38 @@
+package com.ssafy.kkugi.domain.growth.presentation;
+
+import com.ssafy.kkugi.domain.growth.application.GrowthQueryService;
+import com.ssafy.kkugi.domain.growth.presentation.dto.response.GrowthSummaryResponse;
+import com.ssafy.kkugi.global.response.ApiResponse;
+import com.ssafy.kkugi.global.security.AuthenticatedMember;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** 성장 조회. HTTP 경계만 맡고 변환만 한다(ADR-0021). 회원은 토큰에서만 얻는다(API 규약 2·6장). */
+@Tag(name = "Growth", description = "꾸기와 식단·운동 스트릭. 상세는 docs/design/models/growth.md")
+@RestController
+@RequestMapping("/api/v1/growth")
+@RequiredArgsConstructor
+public class GrowthController {
+
+    private final GrowthQueryService growthQueryService;
+
+    @Operation(
+            summary = "내 성장 결과 조회",
+            description =
+                    "꾸기를 받았는지, 식단·운동 스트릭, 이번 주(한국 시간 월요일부터 오늘까지) 하루 판정 결과를 돌려준다."
+                            + " 꾸기를 받기 전이면 started=false와 0을 돌려준다. 오류: UNAUTHORIZED 401(토큰 없음·무효)")
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<GrowthSummaryResponse>> me(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
+        GrowthSummaryResponse response =
+                GrowthSummaryResponse.from(growthQueryService.summary(member.memberId()));
+        return ResponseEntity.ok(ApiResponse.ok(response));
+    }
+}
