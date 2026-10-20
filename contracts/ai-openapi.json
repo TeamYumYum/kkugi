@@ -1,0 +1,472 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "냠냠코치 AI Server",
+    "description": "Spring Boot → FastAPI 내부 추론 API (계약: contracts/ai-openapi.json, ADR-09)",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/ai/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Health",
+        "operationId": "health_ai_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/vision": {
+      "post": {
+        "tags": [
+          "AI Vision"
+        ],
+        "summary": "음식 사진 인식: 서로 다른 음식 후보 1~3개",
+        "description": "사진 한 장을 받아 음식 후보를 확률 내림차순으로 돌려준다(REQ-MEAL-02). 모델이 없으면 입력과 무관하게 503.",
+        "operationId": "recognize_ai_vision_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_recognize_ai_vision_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/meal": {
+      "post": {
+        "tags": [
+          "AI Meal"
+        ],
+        "summary": "Not Implemented",
+        "operationId": "meal_not_implemented",
+        "responses": {
+          "501": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/routine": {
+      "post": {
+        "tags": [
+          "AI Routine"
+        ],
+        "summary": "Not Implemented",
+        "operationId": "routine_not_implemented",
+        "responses": {
+          "501": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/plan": {
+      "post": {
+        "tags": [
+          "AI Plan"
+        ],
+        "summary": "Not Implemented",
+        "operationId": "plan_not_implemented",
+        "responses": {
+          "501": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/chat": {
+      "post": {
+        "tags": [
+          "AI Chat"
+        ],
+        "summary": "Not Implemented",
+        "operationId": "chat_not_implemented",
+        "responses": {
+          "501": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_recognize_ai_vision_post": {
+        "properties": {
+          "image": {
+            "anyOf": [
+              {
+                "type": "string",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image",
+            "description": "jpeg·png·webp 사진. 최대 10MB, 짧은 변 32px 이상, 비율 8:1 이하. 필수"
+          },
+          "top_k": {
+            "type": "integer",
+            "title": "Top K",
+            "description": "후보 수 1~3",
+            "default": 3
+          }
+        },
+        "type": "object",
+        "title": "Body_recognize_ai_vision_post"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "claude_mode": {
+            "type": "string",
+            "enum": [
+              "mock",
+              "live"
+            ],
+            "title": "Claude Mode"
+          },
+          "vision_model": {
+            "$ref": "#/components/schemas/VisionModelStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "service",
+          "claude_mode",
+          "vision_model"
+        ],
+        "title": "HealthResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VisionCandidate": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Rank",
+            "description": "확률 순위. 1이 가장 높다"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "모델의 음식 분류 코드(AI Hub 74번 8자리). Meal은 쓰지 않고, 재학습 라벨을 모델 분류에 대응시킬 때 쓴다"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "음식 이름. 한 응답 안에서 반복되지 않는다. Meal은 이 이름으로 음식 목록을 찾는다"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "description": "softmax 확률. 회원에게 표시하지 않는다"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rank",
+          "code",
+          "name",
+          "confidence"
+        ],
+        "title": "VisionCandidate"
+      },
+      "VisionModelInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "등록 모델 이름(예: nyamnyam-vision)"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "레지스트리 버전"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage",
+            "description": "레지스트리 stage(Production 등)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "VisionModelInfo"
+      },
+      "VisionModelStatus": {
+        "properties": {
+          "loaded": {
+            "type": "boolean",
+            "title": "Loaded",
+            "description": "레지스트리나 캐시에서 모델 버전을 찾았다"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready",
+            "description": "모델 파일을 열어 /ai/vision이 추론할 수 있다. loaded가 true여도 파일이 불완전하면 false"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "registry",
+                  "cache"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loaded",
+          "ready"
+        ],
+        "title": "VisionModelStatus"
+      },
+      "VisionResponse": {
+        "properties": {
+          "model": {
+            "$ref": "#/components/schemas/VisionModelInfo"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/VisionCandidate"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Candidates",
+            "description": "확률 내림차순. 사진 속 서로 다른 음식이며 같은 음식이 반복되지 않는다"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "candidates"
+        ],
+        "title": "VisionResponse"
+      }
+    }
+  }
+}

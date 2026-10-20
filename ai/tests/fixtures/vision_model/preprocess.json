@@ -1,0 +1,28 @@
+{
+ "input_size": 64,
+ "resize_short": 73,
+ "center_crop": 64,
+ "interpolation": "bicubic",
+ "mean": [
+  0.485,
+  0.456,
+  0.406
+ ],
+ "std": [
+  0.229,
+  0.224,
+  0.225
+ ],
+ "exif_transpose": false,
+ "color": "RGB",
+ "layout": "NCHW",
+ "output": "logits",
+ "training_crop": {
+  "box_source": [
+   "food",
+   "dish",
+   "full"
+  ],
+  "margin": 0.1
+ }
+}

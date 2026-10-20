@@ -74,7 +74,7 @@ flowchart LR
 | Workout → Growth | PR 달성 | 이벤트 | 순응자 | REQ-GROWTH-09 | 초안 |
 | Coaching → Workout | 다음 루틴의 점진적 과부하 조정 결정 | 미결 | 미결 | REQ-COACH-07, REQ-WORKOUT-26 | 미결 |
 | Meal → Admin | 검수할 예측·수정 쌍 | 미결 | 미결 | REQ-ADMIN-03·04·05 | 미결 |
-| infrastructure/ai → Meal, Workout, Coaching | 음식 인식, 루틴 추천, 코칭 계획, 루틴 조정, 추천과 리포트 문장 | FastAPI의 응답을 Spring 쪽 모델로 바꾸는 번역 계층(부패 방지 계층)을 거친다. 다른 도메인은 FastAPI를 모른다 | 부패 방지 계층 | ADR-0007, ADR-0011 | 제안 |
+| infrastructure/ai → Meal, Workout, Coaching | 음식 인식, 루틴 추천, 코칭 계획, 루틴 조정, 추천과 리포트 문장 | FastAPI의 응답을 Spring 쪽 모델로 바꾸는 번역 계층(부패 방지 계층)을 거친다. 다른 도메인은 FastAPI를 모른다. 음식 인식은 후보 음식의 이름과 신뢰도만 주고 영양과 양은 주지 않는다. 영양과 양은 Meal이 음식 목록에서 가져온다(Q-MEAL-05) | 부패 방지 계층 | ADR-0007, ADR-0011 | 제안 |
 
 ## 5. 공통 규칙
 

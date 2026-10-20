@@ -13,6 +13,7 @@ def test_health_reports_ok_with_mock_claude_and_no_model():
     assert body["claude_mode"] == "mock"
     assert body["vision_model"] == {
         "loaded": False,
+        "ready": False,
         "name": None,
         "version": None,
         "stage": None,
