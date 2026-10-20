@@ -62,7 +62,7 @@ Unable to download toolchain matching the requirements ({languageVersion=21, ven
 | 키 | 필수 | 용도 |
 | --- | --- | --- |
 | `sdk.dir` | `ANDROID_HOME`이 없으면 | Android SDK 경로 |
-| `API_BASE_URL` | release 필수, debug 선택 | 서버 주소. debug에서 비우면 `http://10.0.2.2/`(에뮬레이터에서 본 로컬 compose nginx)다 |
+| `API_BASE_URL` | release 필수, debug 선택 | 서버 주소. 공용 앱 서버는 `https://kkugi.duckdns.org/`이다. debug에서 비우면 `http://10.0.2.2/`(에뮬레이터에서 본 로컬 compose nginx)다 |
 | `KAKAO_NATIVE_APP_KEY` | release 필수, debug 선택 | 카카오 개발자 콘솔의 네이티브 앱 키. 비우면 카카오 버튼이 "로그인 키가 없다"고 안내한다 |
 | `GOOGLE_WEB_CLIENT_ID` | release 필수, debug 선택 | Google Cloud의 "웹 애플리케이션" OAuth 클라이언트 ID. 서버 `GOOGLE_OAUTH_CLIENT_ID`와 같은 값이어야 ID 토큰 검증이 통과한다 |
 
