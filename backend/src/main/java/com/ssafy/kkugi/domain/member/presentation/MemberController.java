@@ -1,7 +1,9 @@
 package com.ssafy.kkugi.domain.member.presentation;
 
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingService;
+import com.ssafy.kkugi.domain.member.application.MemberProfileService;
 import com.ssafy.kkugi.domain.member.presentation.dto.request.OnboardingRequest;
+import com.ssafy.kkugi.domain.member.presentation.dto.request.ProfileUpdateRequest;
 import com.ssafy.kkugi.domain.member.presentation.dto.response.MemberProfileResponse;
 import com.ssafy.kkugi.global.response.ApiResponse;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
@@ -12,12 +14,14 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 회원 온보딩. HTTP 경계만 맡고 변환만 한다(ADR-0021). 회원은 토큰에서만 얻는다(API 규약 2·6장). */
+/** 회원 온보딩과 프로필. HTTP 경계만 맡고 변환만 한다(ADR-0021). 회원은 토큰에서만 얻는다(API 규약 2·6장). */
 @Tag(name = "Member", description = "온보딩과 프로필. 상세는 docs/design/models/member.md")
 @RestController
 @RequestMapping("/api/v1/members")
@@ -25,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MemberController {
 
     private final MemberOnboardingService memberOnboardingService;
+    private final MemberProfileService memberProfileService;
 
     @Operation(
             summary = "온보딩 완료",
@@ -42,6 +47,37 @@ public class MemberController {
                 MemberProfileResponse.from(
                         memberOnboardingService.completeOnboarding(
                                 member.memberId(), request.toCommand()));
+        return ResponseEntity.ok(ApiResponse.ok(response));
+    }
+
+    @Operation(
+            summary = "내 프로필 조회",
+            description =
+                    "닉네임, 건강 목표, 신체 정보, 온보딩 시각을 돌려준다."
+                            + " 오류: MEMBER_NOT_ONBOARDED 403(온보딩 전 회원이거나 토큰의 회원이 없음), UNAUTHORIZED 401")
+    @GetMapping("/me/profile")
+    public ResponseEntity<ApiResponse<MemberProfileResponse>> getProfile(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
+        MemberProfileResponse response =
+                MemberProfileResponse.from(memberProfileService.getProfile(member.memberId()));
+        return ResponseEntity.ok(ApiResponse.ok(response));
+    }
+
+    @Operation(
+            summary = "내 프로필 수정",
+            description =
+                    "일곱 항목을 받아 프로필을 통째로 바꾸고 바뀐 프로필을 돌려준다. 몸무게를 바꿔도 체중 기록은 생기지 않는다."
+                            + " 오류: INVALID_INPUT 400(빠진 항목·모르는 값·1900-01-01보다 이른 생년월일),"
+                            + " MEMBER_NICKNAME_LENGTH·MEMBER_NICKNAME_CHARACTER·MEMBER_HEIGHT_OUT_OF_RANGE·"
+                            + "MEMBER_WEIGHT_OUT_OF_RANGE·MEMBER_BIRTH_DATE_IN_FUTURE·MEMBER_UNDER_MIN_AGE 400,"
+                            + " MEMBER_NOT_ONBOARDED 403(온보딩 전 회원이거나 토큰의 회원이 없음), UNAUTHORIZED 401")
+    @PutMapping("/me/profile")
+    public ResponseEntity<ApiResponse<MemberProfileResponse>> updateProfile(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member,
+            @Valid @RequestBody ProfileUpdateRequest request) {
+        MemberProfileResponse response =
+                MemberProfileResponse.from(
+                        memberProfileService.updateProfile(member.memberId(), request.toCommand()));
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
 }
