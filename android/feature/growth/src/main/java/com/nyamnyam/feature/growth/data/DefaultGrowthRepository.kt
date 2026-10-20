@@ -1,19 +1,65 @@
 package com.nyamnyam.feature.growth.data
 
-import com.nyamnyam.feature.growth.data.model.GrowthSamples
+import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.core.network.apiCall
+import com.nyamnyam.core.network.generated.model.GrowthSummaryResponse
+import com.nyamnyam.core.network.service.GrowthService
+import com.nyamnyam.feature.growth.data.model.DayResult
+import com.nyamnyam.feature.growth.data.model.DietStreak
 import com.nyamnyam.feature.growth.data.model.GrowthSummary
+import com.nyamnyam.feature.growth.data.model.WorkoutStreak
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeParseException
 import javax.inject.Inject
 
 /**
- * [GrowthRepository] 구현. 데이터 소스는 생성자로 받는다(Hilt). feature 모듈은 Room을 쓰지 않는다
- * (규칙 feature-no-room, ADR-03: 로컬 저장은 :core의 Workout 테이블만).
+ * [GrowthRepository] 구현. 성장 조회 API(`GET /api/v1/growth/me`)를 불러 그 응답을 [GrowthSummary]로 바꾼다.
+ * feature 모듈은 Room을 쓰지 않는다(규칙 feature-no-room, ADR-03: 로컬 저장은 :core의 Workout 테이블만).
  *
- * 성장 조회 API(`GET /api/v1/growth/me`)는 있지만 :core의 생성 DTO가 아직 없어 목데이터([GrowthSamples.ongoing])를 돌려준다(ADR-0009).
- * 생성 DTO가 생기면 :core의 Retrofit 서비스를 생성자로 받아 그 응답을 [GrowthSummary]로 바꾸고, [GrowthSummary.today]는
- * 한국 시간 기기 시계로 채운다.
+ * 실패는 모두 [ApiException]으로 던진다. 로그인 전(401)과 온보딩 전(403)도 오류다. 오늘은 서버가 주지 않으므로
+ * 기기 시계의 현재 시각을 한국 시간 날짜로 바꿔 정한다. 기기의 시간대 설정과 상관없이 한국 시간이다(REQ-NF-06).
+ *
+ * @param clock 현재 시각. 테스트가 고정한다
  */
-class DefaultGrowthRepository
+class DefaultGrowthRepository internal constructor(
+    private val service: GrowthService,
+    private val clock: Clock,
+) : GrowthRepository {
     @Inject
-    constructor() : GrowthRepository {
-        override suspend fun loadSummary(): GrowthSummary = GrowthSamples.ongoing
+    constructor(service: GrowthService) : this(service, Clock.systemUTC())
+
+    override suspend fun loadSummary(): GrowthSummary {
+        val response = apiCall({ service.me() }) { it.data }
+        return response.toSummary(today = clock.instant().atZone(KOREA).toLocalDate())
+    }
+
+    private companion object {
+        val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
+    }
+}
+
+private fun GrowthSummaryResponse.toSummary(today: LocalDate): GrowthSummary =
+    GrowthSummary(
+        started = started,
+        today = today,
+        dietStreak =
+            DietStreak(
+                days = diet.currentDays,
+                longestDays = diet.longestDays,
+                thisWeek =
+                    diet.thisWeek.associate { day ->
+                        day.date.toLocalDate() to if (day.achieved) DayResult.ACHIEVED else DayResult.MISSED
+                    },
+            ),
+        workoutStreak = WorkoutStreak(weeks = workout.currentWeeks, longestWeeks = workout.longestWeeks),
+    )
+
+/** 계약의 `format: date`는 생성 DTO에서 문자열이다. 읽지 못하면 `apiCall`처럼 [ApiException.UNKNOWN]으로 바꾼다. */
+private fun String.toLocalDate(): LocalDate =
+    try {
+        LocalDate.parse(this)
+    } catch (e: DateTimeParseException) {
+        throw ApiException(status = null, code = ApiException.UNKNOWN, message = "응답을 읽지 못했다", cause = e)
     }

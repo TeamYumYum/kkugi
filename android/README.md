@@ -75,6 +75,10 @@ debug 빌드만 `10.0.2.2`와 `localhost`의 평문 HTTP를 허용한다(`core/s
 
 - 요청·응답 타입은 `:core` 빌드가 `contracts/openapi.json`에서 만든다(`com.nyamnyam.core.network.generated.model`, 커밋하지 않음). 손으로 DTO를 쓰지 않는다.
 - Retrofit 서비스는 각 기능 작업이 `:core`의 `network/service`에 손으로 쓰고, Repository 구현에서 `apiCall({ service.xxx() }) { it.data }`로 부른다. 실패는 `ApiException`이며 `code`로만 분기한다.
+- 서비스 이름은 계약의 태그에 `Service`를 붙이고, 메서드 이름은 operationId를 그대로 써서 계약과 1:1로 맞춘다. 경로는 앞에 `/`를 붙이지 않는다.
+  예: 태그 `Growth`, operationId `me` → `GrowthService.me()`, `@GET("api/v1/growth/me")`. 앞에 `/`를 붙이면 Retrofit이 서버 주소의 경로 부분을 버린다.
+- 서비스 객체는 그 서비스를 주로 쓰는 feature 하나가 자기 `di/` 모듈에서 `retrofit.create()`로 만든다(S15P31E101-176). 같은 서비스를 두 feature가
+  각각 만들면 Hilt 중복 바인딩 오류가 나므로, 두 번째 feature가 쓰게 되면 그 서비스의 제공을 `:core`의 `NetworkModule`로 올린다.
 - 토큰은 `AuthTokenStore`가 암호문으로 저장하고, 보호 API 요청에는 우리 서버 호스트일 때만 Bearer 헤더가 붙는다.
   앱이 시작 화면 없이 복원되어도 첫 요청 때 저장소에서 토큰을 읽는다.
 

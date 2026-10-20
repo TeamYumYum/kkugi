@@ -4,8 +4,7 @@ import java.time.LocalDate
 
 /**
  * 성장 탭이 보여 주는 꾸기와 두 스트릭의 현재 값(REQ-GROWTH-01·11). 성장 조회 API(`GET /api/v1/growth/me`,
- * `contracts/openapi.json`의 `GrowthSummaryResponse`)와 같은 값만 담는다. 지금은 목데이터이고, `:core` 생성 DTO가 생기면
- * Repository가 그 응답을 이 모양으로 바꾼다.
+ * `contracts/openapi.json`의 `GrowthSummaryResponse`)와 같은 값만 담는다. `DefaultGrowthRepository`가 서버 응답을 이 모양으로 바꾼다.
  *
  * 닉네임, 이번 주 운동한 요일, 운동 횟수, 주간 목표는 서버가 주지 않으므로 담지 않는다(Q-GROWTH-10·11).
  *
