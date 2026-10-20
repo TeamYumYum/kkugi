@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- debug에서만 로컬 개발 서버(http)를 허용한다. release는 기본 정책대로 평문 HTTP를 막는다 -->
+    <application android:networkSecurityConfig="@xml/network_security_config" />
+
+</manifest>

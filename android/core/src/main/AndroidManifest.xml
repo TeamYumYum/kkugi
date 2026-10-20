@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 서버 호출(S15P31E101-150). 워치는 서버를 부르지 않으므로 :wear 매니페스트에서 뺀다(ADR-0002) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+</manifest>

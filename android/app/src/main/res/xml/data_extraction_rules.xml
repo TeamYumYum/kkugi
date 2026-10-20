@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12 이상의 백업·기기 이전 규칙. allowBackup="false"는 기기 간 이전을 막지 못하므로 토큰 파일을 따로 뺀다.
+  토큰 암호문(DataStore auth_tokens)과 Tink 키셋은 기기 밖으로 나가지 않게 한다. Keystore를 쓸 수 있는 기기에서는 키셋이 Keystore로
+  감싸져 있어 옮겨도 풀 수 없다(S15P31E101-150).
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/auth_tokens.preferences_pb" />
+        <exclude domain="sharedpref" path="kkugi_auth_keyset.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/auth_tokens.preferences_pb" />
+        <exclude domain="sharedpref" path="kkugi_auth_keyset.xml" />
+    </device-transfer>
+</data-extraction-rules>

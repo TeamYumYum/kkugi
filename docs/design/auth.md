@@ -32,7 +32,7 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 | 클레임 | `sub` = memberId, `role` = USER 또는 ADMIN, `jti`, `iat`, `exp`, `typ` = `access` | `sub`, `role`, `jti`, `iat`, `exp`, `typ` = `refresh`. 재발급 시 새 액세스 토큰의 role은 이 값을 따른다 |
 | 서버 저장 | 없음 | Redis 키 `auth:refresh:{memberId}:{jti}`, 값은 발급 시각, TTL은 남은 수명 |
 | 쓰는 곳 | 모든 보호 API | `/api/v1/auth/refresh`만 |
-| 클라이언트 저장 | 폰: S15P31E101-31에서 정한다(DataStore 또는 Keystore). 웹: Web 트랙 담당이 정한다 | 같다 |
+| 클라이언트 저장 | 폰: DataStore에 Tink AEAD 암호문으로 둔다. 키셋은 Keystore를 쓸 수 있는 기기에서 Android Keystore 마스터 키로 감싸고, 백업·기기 이전에서 뺀다. 키를 열 수 없으면 키와 토큰을 지우고 다시 로그인한다(S15P31E101-150, `:core`의 `DataStoreAuthTokenStore`). 웹: Web 트랙 담당이 정한다 | 같다 |
 
 - 토큰에는 memberId와 role만 담는다. 닉네임, 신체 정보, 이메일은 넣지 않는다.
 - `typ=refresh` 토큰으로 보호 API를 부르면 리소스 서버 검증기가 거부해 401이다.
@@ -137,7 +137,7 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 | 항목 | 결정자 | 시점 |
 |---|---|---|
 | 식별자 타입 ADR. 바뀌면 `sub` 타입과 principal 타입이 바뀐다 | 백엔드 공통 | S15P31E101-30 전 |
-| 폰 토큰 저장 위치와 인터셉터 | Android 공통·Member 관리자 | S15P31E101-31 |
+| 폰 토큰 저장 위치와 인터셉터 | 결정: 저장은 2장 표, 보호 API의 Bearer 헤더는 `:core`의 `BearerInterceptor`. 401 재발급은 S15P31E101-134 | S15P31E101-150 |
 | 웹 `client.ts` 헤더 방식 정리 | Web 트랙 | 웹 로그인 스토리 |
 | 탈퇴 시 리프레시 토큰 삭제, 탈퇴 회원의 재로그인(Q-MEMBER-09) | Member 관리자 | MVP3 |
 | 관리자 지정 방법(Q-MEMBER-11)과 role 변경 시 기존 토큰 처리 | Member 관리자·Web 트랙 | MVP3 |

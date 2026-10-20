@@ -45,6 +45,26 @@ JDK 25로 실행하면 Gradle 8.14.3에 든 Kotlin이 JDK 버전 문자열을 �
 저장소 루트가 아니라 **`android/` 디렉터리**를 연다(File → Open → `android`). Gradle 동기화 뒤 실행 구성에서 `app`(폰 에뮬레이터)
 또는 `wear`(Wear OS 에뮬레이터)를 고른다. Gradle JDK는 Settings → Build Tools → Gradle에서 17 또는 21로 둔다. 25는 위 이유로 쓰지 않는다.
 
+## 로컬 설정 (`android/local.properties`)
+
+개인 값은 커밋하지 않는 `android/local.properties`에 둔다(Secret 규칙). worktree마다 따로 만든다.
+
+| 키 | 필수 | 용도 |
+| --- | --- | --- |
+| `sdk.dir` | `ANDROID_HOME`이 없으면 | Android SDK 경로 |
+| `API_BASE_URL` | release 필수, debug 선택 | 서버 주소. debug에서 비우면 `http://10.0.2.2/`(에뮬레이터에서 본 로컬 compose nginx)다 |
+
+debug 빌드만 `10.0.2.2`와 `localhost`의 평문 HTTP를 허용한다(`core/src/debug/res/xml/network_security_config.xml`).
+실기기에서 로컬 서버를 쓰려면 USB로 연결하고 `adb reverse tcp:80 tcp:80`을 실행한 뒤 `API_BASE_URL=http://localhost/`로 둔다.
+개발 PC의 사설 IP는 평문 허용 목록에 없어 연결이 막힌다.
+
+## 서버 호출 (S15P31E101-150)
+
+- 요청·응답 타입은 `:core` 빌드가 `contracts/openapi.json`에서 만든다(`com.nyamnyam.core.network.generated.model`, 커밋하지 않음). 손으로 DTO를 쓰지 않는다.
+- Retrofit 서비스는 각 기능 작업이 `:core`의 `network/service`에 손으로 쓰고, Repository 구현에서 `apiCall({ service.xxx() }) { it.data }`로 부른다. 실패는 `ApiException`이며 `code`로만 분기한다.
+- 토큰은 `AuthTokenStore`가 암호문으로 저장하고, 보호 API 요청에는 우리 서버 호스트일 때만 Bearer 헤더가 붙는다.
+  앱이 시작 화면 없이 복원되어도 첫 요청 때 저장소에서 토큰을 읽는다.
+
 ## 화면·Repository 추가 (ai-dev-harness 스캐폴드)
 
 ```bash
@@ -82,8 +102,7 @@ android/gradlew -p android ktlintFormat
     :feature:coaching:dependencies :feature:growth:dependencies :konsist-test:dependencies --write-locks
   ```
 
-- [ ] OpenAPI 생성 DTO(ADR-09): `contracts/openapi.json`이 생기면 `:core`의 `network/generated/`에 openapi-generator(kotlin)로
-  DTO를 생성하는 설정, 직렬화 변환기(kotlinx-serialization), 서버 주소(`NetworkConfig.BASE_URL` 자리표시)
+- [x] OpenAPI 생성 DTO(ADR-09), 직렬화 변환기, 서버 주소: S15P31E101-150에서 마쳤다(위 "서버 호출")
 - [ ] 앱 아이콘, 서명 설정(폰·워치 같은 키), 실제 Material 3 테마·Wear 테마 토큰
 - [ ] Data Layer 경로·형식 확정(`DataLayerPaths`), 2주차 말 실기기 스파이크(ADR-02)
 

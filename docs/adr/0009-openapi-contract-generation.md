@@ -49,3 +49,4 @@ FastAPI (내장 OpenAPI)
 - springdoc 어노테이션(`@Schema`, `@Operation`)이 컨트롤러·DTO에 들어간다. nullable·enum을 정확히 표기해야 생성 타입이 쓸 만하다(규칙 파일).
 - 생성된 Kotlin 클라이언트의 모양이 마음에 안 들 수 있다 → `:core`에서 **DTO만 생성**하고 Retrofit 인터페이스는 손으로 쓰는 절충 허용. 1주차 A가 결정.
 - `contracts/` 변경이 많은 PR은 충돌하기 쉽다 → 생성 파일은 **PR 마지막 커밋에서 재생성**하는 습관(규칙 파일).
+- **진행 상황(2026-10-20, S15P31E101-150)**: Android는 DTO만 생성하고 Retrofit 인터페이스는 손으로 쓰는 절충을 택했다. 위 그림의 `android/core/.../generated/`와 달리 생성물은 커밋하지 않고, `:core` 빌드가 `contracts/openapi.json`을 읽어 `android/core/build/generated/openapi`에 만든다. 계약 파일이 하나뿐인 원본이라 손 수정과 재생성 누락이 생기지 않는다. 직렬화는 kotlinx-serialization이고, 계약의 `number`는 `BigDecimal`이다.
