@@ -6,3 +6,6 @@
 # 관측: download-agent.sh로 내려받는 OTel Java Agent(버전·체크섬은 스크립트에 고정)
 observability/otel/*.jar
 observability/otel/*.jar.tmp
+
+# 관측 서버의 AI 에이전트 텔레메트리 팀원 토큰(ADR-0026). members.caddy.example만 커밋한다
+observability/agentops/members.caddy
