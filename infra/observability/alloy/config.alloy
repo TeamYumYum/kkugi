@@ -1,4 +1,4 @@
-// Alloy 로컬 설정. 세 경로를 맡는다. 모든 관측 데이터는 Alloy에서 저장소 쪽으로만 흐르고,
+// Alloy 설정. 로컬 overlay와 앱 서버 overlay가 같은 파일을 쓴다. 세 경로를 맡는다. 모든 관측 데이터는 Alloy에서 저장소 쪽으로만 흐르고,
 // 저장소는 backend에 요청하지 않는다(ADR-0020).
 // 1) 지표: backend 관리 포트 /actuator/prometheus를 15초마다 수집 → Prometheus remote write.
 //    job·instance 라벨은 Prometheus가 직접 수집하던 때와 같게 둔다(backend, backend:8081).
@@ -7,6 +7,8 @@
 // 3) 추적: backend OTel Java Agent(OTLP HTTP) → actuator span 버림 → url.query 제거·url.full의 쿼리 제거 → Tempo.
 //    쿼리 문자열 값이 추적 저장소에 남지 않게 한다(플랜 V5, 7장 2026-10-10 이탈 기록).
 //    지표 수집(관리 포트 /actuator/*)은 15초마다 trace를 만들어 검색을 가리므로 저장하지 않는다.
+// 전송 주소 세 개는 환경 변수가 있으면 그 값, 없으면 같은 compose 안의 저장소다(S15P31E101-146).
+// 앱 서버 overlay(docker-compose.app-server.yml)가 OBS_HOST로 세 변수를 만들어 관측 서버로 보낸다. 로컬은 변수가 없어 기본값.
 
 // ---------- 지표 ----------
 prometheus.scrape "backend" {
@@ -19,7 +21,7 @@ prometheus.scrape "backend" {
 
 prometheus.remote_write "local" {
   endpoint {
-    url = "http://prometheus:9090/api/v1/write"
+    url = coalesce(sys.env("ALLOY_PROMETHEUS_URL"), "http://prometheus:9090/api/v1/write")
   }
 }
 
@@ -66,7 +68,7 @@ loki.process "backend" {
 
 loki.write "local" {
   endpoint {
-    url = "http://loki:3100/loki/api/v1/push"
+    url = coalesce(sys.env("ALLOY_LOKI_URL"), "http://loki:3100/loki/api/v1/push")
   }
 }
 
@@ -118,7 +120,7 @@ otelcol.processor.batch "default" {
 
 otelcol.exporter.otlp "tempo" {
   client {
-    endpoint = "tempo:4317"
+    endpoint = coalesce(sys.env("ALLOY_TEMPO_ENDPOINT"), "tempo:4317")
     tls {
       insecure = true
     }
