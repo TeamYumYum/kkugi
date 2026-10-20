@@ -130,31 +130,29 @@ private fun GrowthHomeBody(
                 modifier = Modifier.padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
             )
         }
-        KkugiHero(nickname = content.nickname)
+        KkugiHero()
         KkugiDivider()
         StreakSection(
             icon = KkugiIcons.flameFill,
             iconTint = KkugiTheme.colors.fgBrand,
             title = GrowthHomeTexts.dietStreakTitle(content.dietStreakDays),
-            week = content.dietWeek,
-            todayIcon = KkugiIcons.flame,
-            doneDescription = "목표 달성",
             caption = GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
+            week = {
+                WeekRow(
+                    week = content.dietWeek,
+                    todayIcon = KkugiIcons.flame,
+                    doneDescription = "목표 달성",
+                    modifier = Modifier.padding(horizontal = spacing.globalGutter),
+                )
+            },
         )
         KkugiDivider()
+        // 운동한 요일과 횟수는 서버가 주지 않아 이번 주 칸 없이 그린다(플랜 S15P31E101-148 D2)
         StreakSection(
             icon = KkugiIcons.dumbbell,
             iconTint = KkugiTheme.colors.fgInformative,
             title = GrowthHomeTexts.workoutStreakTitle(content.workoutStreakWeeks),
-            week = content.workoutWeek,
-            todayIcon = KkugiIcons.dumbbell,
-            doneDescription = "운동한 날",
-            caption =
-                GrowthHomeTexts.workoutStreakCaption(
-                    weeks = content.workoutStreakWeeks,
-                    goal = content.workoutGoal,
-                    done = content.workoutDoneThisWeek,
-                ),
+            caption = GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks),
         )
         KkugiDivider()
         HowStreaksGrowSection()
@@ -163,14 +161,12 @@ private fun GrowthHomeBody(
 }
 
 /**
- * 꾸기 영역(`.gr-hero`). 연한 민트에서 흰색으로 내려가는 바탕 위에 받침과 꾸기, 그 아래 "{닉네임} 님의 꾸기"와 한 줄 설명을 둔다.
+ * 꾸기 영역(`.gr-hero`). 연한 민트에서 흰색으로 내려가는 바탕 위에 받침과 꾸기, 그 아래 "나의 꾸기"와 한 줄 설명을 둔다.
+ * 화면 설계의 "{닉네임} 님의 꾸기"는 닉네임을 가져올 방법이 생기면 되돌린다(플랜 S15P31E101-148 D1).
  * 그림은 공식 캐릭터 시트의 기본 포즈 `front`다(규격 5.3). 움직임은 다음 작업에서 넣는다.
  */
 @Composable
-private fun KkugiHero(
-    nickname: String,
-    modifier: Modifier = Modifier,
-) {
+private fun KkugiHero(modifier: Modifier = Modifier) {
     val colors = KkugiTheme.colors
     val spacing = KkugiTheme.spacing
     val typography = KkugiTheme.typography
@@ -199,7 +195,7 @@ private fun KkugiHero(
             )
         }
         Text(
-            text = "$nickname 님의 꾸기",
+            text = GrowthHomeTexts.kkugiTitle(),
             modifier = Modifier.semantics { heading() },
             color = colors.fgNeutral,
             style = typography.t9.copy(fontWeight = FontWeight.Bold),
@@ -236,33 +232,31 @@ private fun Podium(modifier: Modifier = Modifier) {
 private const val PODIUM_SHADE_ALPHA = 0.45f
 
 /**
- * 스트릭 한 절. 아이콘이 붙은 섹션 제목, 월요일부터 일요일까지 7칸, 한 줄 캡션으로 이루어진다.
+ * 스트릭 한 절. 아이콘이 붙은 섹션 제목, 이번 주 칸(있으면), 한 줄 캡션으로 이루어진다.
  *
- * @param todayIcon 진행 중인 오늘 칸 안에 그릴 아이콘. 식단은 불꽃, 운동은 덤벨이다
- * @param doneDescription 채운 칸을 읽어 줄 말. 식단은 "목표 달성", 운동은 "운동한 날"이다
+ * @param week 제목과 캡션 사이에 그릴 이번 주 칸. 식단만 있고, 운동은 null이다(플랜 S15P31E101-148 D2)
  */
 @Composable
 private fun StreakSection(
     @DrawableRes icon: Int,
     iconTint: Color,
     title: String,
-    week: List<WeekDayCell>,
-    @DrawableRes todayIcon: Int,
-    doneDescription: String,
     caption: String,
+    week: (@Composable () -> Unit)? = null,
 ) {
     val spacing = KkugiTheme.spacing
     StreakSectionHeader(icon = icon, iconTint = iconTint, title = title)
-    WeekRow(
-        week = week,
-        todayIcon = todayIcon,
-        doneDescription = doneDescription,
-        modifier = Modifier.padding(horizontal = spacing.globalGutter),
-    )
-    // 캡션은 문장이라 결정 2에 따라 fg-neutral-muted로 쓴다
+    week?.invoke()
+    // 캡션은 문장이라 결정 2에 따라 fg-neutral-muted로 쓴다. 칸이 없으면 제목 바로 아래에 붙인다
     Text(
         text = caption,
-        modifier = Modifier.padding(start = spacing.globalGutter, top = spacing.x4, end = spacing.globalGutter, bottom = spacing.x5),
+        modifier =
+            Modifier.padding(
+                start = spacing.globalGutter,
+                top = if (week != null) spacing.x4 else spacing.x1,
+                end = spacing.globalGutter,
+                bottom = spacing.x5,
+            ),
         color = KkugiTheme.colors.fgNeutralMuted,
         style = KkugiTheme.typography.t3,
     )
@@ -453,9 +447,9 @@ private fun GrowthHomeLoading(modifier: Modifier = Modifier) {
             )
         }
         KkugiDivider()
-        StreakSectionSkeleton()
+        StreakSectionSkeleton(withWeek = true)
         KkugiDivider()
-        StreakSectionSkeleton()
+        StreakSectionSkeleton(withWeek = false)
         KkugiDivider()
         Spacer(modifier = Modifier.height(spacing.x5))
         repeat(RULE_ROW_COUNT) {
@@ -476,9 +470,9 @@ private fun GrowthHomeLoading(modifier: Modifier = Modifier) {
     }
 }
 
-/** 스트릭 한 절의 스켈레톤. 제목 한 줄, 7칸, 캡션 한 줄이다. */
+/** 스트릭 한 절의 스켈레톤. 제목 한 줄, 7칸([withWeek]일 때만), 캡션 한 줄이다. */
 @Composable
-private fun StreakSectionSkeleton() {
+private fun StreakSectionSkeleton(withWeek: Boolean) {
     val spacing = KkugiTheme.spacing
     val radius = KkugiTheme.radius
     Column(modifier = Modifier.padding(horizontal = spacing.globalGutter, vertical = spacing.x5)) {
@@ -486,20 +480,25 @@ private fun StreakSectionSkeleton() {
             modifier = Modifier.fillMaxWidth(SECTION_TITLE_SKELETON_FRACTION).height(spacing.x6),
             shape = RoundedCornerShape(radius.r2),
         )
-        Spacer(modifier = Modifier.height(spacing.x3))
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.x1)) {
-            repeat(DAY_COUNT) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(spacing.betweenText),
-                ) {
-                    KkugiSkeleton(modifier = Modifier.size(DAY_CIRCLE_SIZE), shape = CircleShape)
-                    KkugiSkeleton(modifier = Modifier.size(width = spacing.x3, height = spacing.x4), shape = RoundedCornerShape(radius.r1))
+        if (withWeek) {
+            Spacer(modifier = Modifier.height(spacing.x3))
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.x1)) {
+                repeat(DAY_COUNT) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(spacing.betweenText),
+                    ) {
+                        KkugiSkeleton(modifier = Modifier.size(DAY_CIRCLE_SIZE), shape = CircleShape)
+                        KkugiSkeleton(
+                            modifier = Modifier.size(width = spacing.x3, height = spacing.x4),
+                            shape = RoundedCornerShape(radius.r1),
+                        )
+                    }
                 }
             }
         }
-        Spacer(modifier = Modifier.height(spacing.x4))
+        Spacer(modifier = Modifier.height(if (withWeek) spacing.x4 else spacing.x2))
         KkugiSkeleton(modifier = Modifier.fillMaxWidth(CAPTION_SKELETON_FRACTION).height(spacing.x4), shape = RoundedCornerShape(radius.r2))
     }
 }

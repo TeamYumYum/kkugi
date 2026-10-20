@@ -9,6 +9,12 @@ import java.time.DayOfWeek
  * 때문이다(REQ-GROWTH-06). 마일스톤 안내는 MVP3라 넣지 않는다.
  */
 internal object GrowthHomeTexts {
+    /**
+     * 꾸기 영역 제목. 닉네임은 Member의 값이라 성장 조회 API가 주지 않으므로 넣지 않는다(플랜 S15P31E101-148 D1).
+     * 닉네임을 가져오는 방법은 Member 프로필 조회가 생긴 뒤 정한다.
+     */
+    fun kkugiTitle(): String = "나의 꾸기"
+
     /** 식단 스트릭 섹션 제목. 0일이면 아직 시작 전이라 "오늘 시작"으로 쓴다. */
     fun dietStreakTitle(days: Int): String = if (days > 0) "식단 스트릭 ${days}일째" else "식단 스트릭 오늘 시작"
 
@@ -24,34 +30,12 @@ internal object GrowthHomeTexts {
     fun workoutStreakTitle(weeks: Int): String = if (weeks > 0) "운동 스트릭 ${weeks}주째" else "운동 스트릭 이번 주 시작"
 
     /**
-     * 운동 스트릭 캡션. 주간 목표가 남아 있으면 남은 횟수를, 채웠으면 주가 끝나면 늘어난다는 사실을 알려 준다(REQ-GROWTH-13).
+     * 운동 스트릭 캡션. 주가 끝날 때 늘어난다는 사실만 알려 준다(REQ-GROWTH-13). 주간 목표 횟수와 이번 주 운동 횟수는 서버가 주지 않으므로
+     * 쓰지 않는다(Q-GROWTH-10·11, 플랜 S15P31E101-148 D2).
      *
      * @param weeks 지금 이어지는 주수
-     * @param goal 주간 운동 목표 횟수
-     * @param done 이번 주에 인정된 운동 횟수
      */
-    fun workoutStreakCaption(
-        weeks: Int,
-        goal: Int,
-        done: Int,
-    ): String {
-        val remaining = goal - done
-        return if (remaining > 0) {
-            "이번 주 목표 ${goal}회 중 ${done}회 했어요. 일요일까지 ${koreanTimes(remaining)} 더 하면 ${weeks + 1}주째가 돼요."
-        } else {
-            "이번 주 목표 ${goal}회를 채웠어요. 일요일이 지나면 ${weeks + 1}주째가 돼요."
-        }
-    }
-
-    /** 횟수를 말로 센다. 1~4는 고유어("한 번"), 그 이상은 숫자("5번")로 쓴다. */
-    fun koreanTimes(count: Int): String =
-        when (count) {
-            1 -> "한 번"
-            2 -> "두 번"
-            3 -> "세 번"
-            4 -> "네 번"
-            else -> "${count}번"
-        }
+    fun workoutStreakCaption(weeks: Int): String = "이번 주 운동 목표를 채우면 일요일이 지나 ${weeks + 1}주째가 돼요."
 
     /** 이번 주 칸 아래 한 글자 요일. 오늘 칸은 요일 대신 "오늘"이다. */
     fun dayLabel(cell: WeekDayCell): String = if (cell.isToday) "오늘" else dayShortName(cell.dayOfWeek)
@@ -71,7 +55,7 @@ internal object GrowthHomeTexts {
     /**
      * 화면 읽기 도구가 읽을 이번 주 칸 설명(규격 7). 예: "월요일, 목표 달성", "오늘, 진행 중", "화요일, 못 지킨 날", "목요일".
      *
-     * @param doneDescription 채운 칸의 뜻. 식단은 "목표 달성", 운동은 "운동한 날"이다
+     * @param doneDescription 채운 칸의 뜻. 지금은 식단 칸만 있어 "목표 달성"이다. 운동 칸이 돌아오면(플랜 S15P31E101-148 U2) 그 뜻을 넘긴다
      */
     fun dayCellDescription(
         cell: WeekDayCell,
