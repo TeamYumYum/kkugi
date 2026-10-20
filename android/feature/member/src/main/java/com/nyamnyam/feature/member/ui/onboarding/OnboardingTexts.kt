@@ -70,6 +70,7 @@ internal object OnboardingTexts {
         when (error) {
             BirthDateError.REQUIRED -> "생년월일을 입력해 주세요"
             BirthDateError.INVALID_FORMAT -> "날짜를 숫자 8자리로 확인해 주세요. 예: 19980314"
+            BirthDateError.TOO_EARLY -> "1900년 1월 1일 이후 날짜를 입력해 주세요"
             BirthDateError.FUTURE -> "오늘 이후 날짜는 입력할 수 없어요"
             BirthDateError.TOO_YOUNG -> "만 14세 이상만 가입할 수 있어요"
         }
@@ -98,7 +99,7 @@ internal object OnboardingTexts {
             NicknameError.REQUIRED -> "닉네임을 입력해 주세요"
             NicknameError.TOO_SHORT -> "${Nickname.MIN_LENGTH}자 이상 입력해 주세요"
             NicknameError.TOO_LONG -> "${Nickname.MAX_LENGTH}자까지 쓸 수 있어요. 지금 ${Nickname.length(nickname)}자예요"
-            NicknameError.CONTROL_CHARACTER -> "줄바꿈이나 탭 같은 문자는 쓸 수 없어요"
+            NicknameError.INVALID_CHARACTER -> "줄바꿈이나 탭, 깨진 문자는 쓸 수 없어요"
         }
 
     fun nicknameDescription(hasSuggestedNickname: Boolean): String =
@@ -112,4 +113,6 @@ internal object OnboardingTexts {
 
     const val SUBMIT_FAILED = "저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요"
     const val RETRY = "다시 시도"
+    const val LOGIN_REQUIRED = "로그인이 만료됐어요. 다시 로그인해 주세요"
+    const val LOGIN = "로그인"
 }

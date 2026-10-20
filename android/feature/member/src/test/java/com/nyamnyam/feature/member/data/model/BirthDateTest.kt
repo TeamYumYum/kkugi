@@ -15,6 +15,13 @@ class BirthDateTest {
         assertEquals(InputCheck.Invalid(BirthDateError.FUTURE), BirthDate.check("20270101", today))
     }
 
+    /** 서버와 같이 1900-01-01부터 받는다 */
+    @Test
+    fun beforeEarliestIsTooEarly() {
+        assertEquals(InputCheck.Invalid(BirthDateError.TOO_EARLY), BirthDate.check("18991231", today))
+        assertEquals(InputCheck.Valid(LocalDate.of(1900, 1, 1)), BirthDate.check("19000101", today))
+    }
+
     @Test
     fun rejectsNonexistentDateAndShortInput() {
         assertEquals(InputCheck.Invalid(BirthDateError.INVALID_FORMAT), BirthDate.check("19980231", today))

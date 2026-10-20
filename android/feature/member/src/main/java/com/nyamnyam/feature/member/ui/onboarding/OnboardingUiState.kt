@@ -34,6 +34,8 @@ enum class OnboardingStep(
  * @property birthDate 생년월일 숫자(최대 8자리). 화면에서는 점을 넣어 보여 준다
  * @property errors "다음"을 눌렀을 때 틀린 항목. 그 항목을 고치면 지운다
  * @property isSubmitting 온보딩을 서버에 내는 중
+ * @property loginRequired 토큰이 통하지 않아 다시 로그인해야 한다. 화면이 안내한 뒤 로그인으로 간다.
+ * 화면 회전에도 남도록 이벤트가 아니라 상태로 든다
  */
 data class OnboardingUiState(
     val step: OnboardingStep = OnboardingStep.GOAL,
@@ -47,6 +49,7 @@ data class OnboardingUiState(
     val hasSuggestedNickname: Boolean = false,
     val errors: OnboardingErrors = OnboardingErrors(),
     val isSubmitting: Boolean = false,
+    val loginRequired: Boolean = false,
 ) {
     /** 시스템 뒤로 가기를 이 화면이 받을지. 첫 단계에서는 받지 않는다 */
     val handlesBack: Boolean get() = step != OnboardingStep.GOAL

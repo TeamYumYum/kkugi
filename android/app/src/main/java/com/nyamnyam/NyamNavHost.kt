@@ -80,10 +80,11 @@ fun NyamNavHost() {
         composable(route = "home-sample") {
             KkugiHomeSample()
         }
-        // 온보딩(REQ-MEMBER-05·07). 마치면 온보딩을 백스택에서 지우고 홈으로 간다
+        // 온보딩(REQ-MEMBER-05·07). 마치면 홈으로, 토큰이 통하지 않으면 로그인으로 가며 온보딩을 백스택에서 지운다
         composable(route = "onboarding") {
             OnboardingRoute(
                 onFinished = { navController.navigateClearingBackStack("home") },
+                onLoginRequired = { navController.navigateClearingBackStack("login") },
             )
         }
         // nyamnyam:destinations
@@ -107,7 +108,6 @@ private fun ShellHome(
             "growth-home",
             "design-catalog",
             "home-sample",
-            "onboarding",
             "login",
         )
     Column(

@@ -11,7 +11,8 @@ import kotlinx.coroutines.CompletableDeferred
  * ViewModel 단위 테스트에서 생성자로 넘기는 대역(Hilt 없이, ADR-06).
  *
  * @property suggestedNickname [suggestedNickname]이 돌려줄 값
- * @property onboardingResults [completeOnboarding]이 차례로 돌려줄 결과. 마지막 값은 그 뒤에도 계속 돌려준다
+ * @property onboardingResults [completeOnboarding]이 차례로 돌려줄 결과. 마지막 값은 그 뒤에도 계속 돌려준다.
+ * null이면 낸 닉네임으로 [OnboardingResult.Completed]를 돌려준다
  * @property gate null이 아니면 [completeOnboarding]이 이 값이 완료될 때까지 기다린다. 제출 중 상태를 확인할 때 쓴다
  * @property loginResult [login]이 돌려줄 결과
  * @property lastLoginProvider [lastLoginProvider]가 돌려줄 값
@@ -20,7 +21,7 @@ import kotlinx.coroutines.CompletableDeferred
 class FakeMemberRepository(
     var items: List<String> = emptyList(),
     var suggestedNickname: String? = null,
-    var onboardingResults: List<OnboardingResult> = listOf(OnboardingResult.Completed),
+    var onboardingResults: List<OnboardingResult>? = null,
     var gate: CompletableDeferred<Unit>? = null,
     var loginResult: LoginResult = LoginResult.Success(onboarded = false),
     var lastLoginProvider: SocialProvider? = null,
@@ -39,7 +40,8 @@ class FakeMemberRepository(
     override suspend fun completeOnboarding(profile: OnboardingProfile): OnboardingResult {
         submittedProfiles += profile
         gate?.await()
-        return onboardingResults[minOf(submittedProfiles.lastIndex, onboardingResults.lastIndex)]
+        val results = onboardingResults ?: return OnboardingResult.Completed(profile.nickname)
+        return results[minOf(submittedProfiles.lastIndex, results.lastIndex)]
     }
 
     override suspend fun login(

@@ -11,6 +11,9 @@ enum class BirthDateError {
     /** 숫자 8자리가 아니거나 없는 날짜다(예: 2월 31일) */
     INVALID_FORMAT,
 
+    /** 1900-01-01보다 이르다 */
+    TOO_EARLY,
+
     FUTURE,
 
     /** 오늘 기준 만 14세 미만이다 */
@@ -18,12 +21,13 @@ enum class BirthDateError {
 }
 
 /**
- * 생년월일. 화면에서는 숫자 8자리(`19980314`)로 받는다. 미래가 아니고 한국 시간 오늘 기준 만 14세 이상이다
- * (Q-MEMBER-04·12, REQ-NF-06). 만 나이는 서버와 같이 [Period]로 센다.
+ * 생년월일. 화면에서는 숫자 8자리(`19980314`)로 받는다. 1900-01-01 이후이고, 미래가 아니고, 한국 시간 오늘 기준 만 14세 이상이다
+ * (Q-MEMBER-04·12, REQ-NF-06, 서버 `BirthDate`). 만 나이는 서버와 같이 [Period]로 센다.
  */
 object BirthDate {
     const val DIGITS = 8
     const val MIN_AGE = 14
+    val EARLIEST: LocalDate = LocalDate.of(1900, 1, 1)
 
     /**
      * @param digits 숫자만 남긴 입력
@@ -36,6 +40,7 @@ object BirthDate {
         if (digits.isEmpty()) return InputCheck.Invalid(BirthDateError.REQUIRED)
         val date = parse(digits) ?: return InputCheck.Invalid(BirthDateError.INVALID_FORMAT)
         return when {
+            date.isBefore(EARLIEST) -> InputCheck.Invalid(BirthDateError.TOO_EARLY)
             date.isAfter(today) -> InputCheck.Invalid(BirthDateError.FUTURE)
             Period.between(date, today).years < MIN_AGE -> InputCheck.Invalid(BirthDateError.TOO_YOUNG)
             else -> InputCheck.Valid(date)

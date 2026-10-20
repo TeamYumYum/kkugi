@@ -25,13 +25,15 @@ class FakeAuthTokenStore(
     override fun accessTokenForRequest(): String? = tokens?.accessToken
 }
 
-/** Repository 테스트용 세션 저장소 대역 */
+/** Repository 테스트용 세션 저장소 대역. [failUpdate]면 파일 오류처럼 저장에 실패한다 */
 class FakeMemberSessionStore(
     var session: MemberSession = MemberSession(),
+    var failUpdate: Boolean = false,
 ) : MemberSessionStore {
     override suspend fun read(): MemberSession = session
 
     override suspend fun update(transform: (MemberSession) -> MemberSession) {
+        check(!failUpdate) { "파일 오류" }
         session = transform(session)
     }
 }

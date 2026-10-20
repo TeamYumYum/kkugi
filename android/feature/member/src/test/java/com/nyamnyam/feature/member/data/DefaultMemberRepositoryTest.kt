@@ -4,8 +4,14 @@ import com.nyamnyam.core.auth.AuthTokens
 import com.nyamnyam.core.auth.MemberSession
 import com.nyamnyam.core.network.networkConverterFactory
 import com.nyamnyam.core.network.service.AuthService
+import com.nyamnyam.core.network.service.MemberService
+import com.nyamnyam.feature.member.data.model.ActivityLevel
+import com.nyamnyam.feature.member.data.model.Gender
+import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.LoginFailure
 import com.nyamnyam.feature.member.data.model.LoginResult
+import com.nyamnyam.feature.member.data.model.OnboardingProfile
+import com.nyamnyam.feature.member.data.model.OnboardingRejection
 import com.nyamnyam.feature.member.data.model.OnboardingResult
 import com.nyamnyam.feature.member.data.model.SocialProvider
 import com.nyamnyam.feature.member.data.model.StartDestination
@@ -19,8 +25,12 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import retrofit2.Retrofit
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.milliseconds
 
-/** 로그인과 시작 화면 결정(REQ-MEMBER-01·02·07). 서버는 MockWebServer, 저장소는 메모리 대역이다. */
+/** 로그인, 온보딩 제출, 시작 화면 결정(REQ-MEMBER-01·02·05·06·07). 서버는 MockWebServer, 저장소는 메모리 대역이다. */
 class DefaultMemberRepositoryTest {
     private val server = MockWebServer()
     private val tokenStore = FakeAuthTokenStore()
@@ -30,20 +40,37 @@ class DefaultMemberRepositoryTest {
     @Before
     fun setUp() {
         server.start()
-        val authService =
+        val retrofit =
             Retrofit
                 .Builder()
                 .baseUrl(server.url("/"))
                 .addConverterFactory(networkConverterFactory())
                 .build()
-                .create(AuthService::class.java)
-        repository = DefaultMemberRepository(authService, tokenStore, sessionStore)
+        repository =
+            DefaultMemberRepository(
+                retrofit.create(AuthService::class.java),
+                retrofit.create(MemberService::class.java),
+                tokenStore,
+                sessionStore,
+                startCheckTimeout = START_CHECK_TIMEOUT,
+            )
     }
 
     @After
     fun tearDown() {
         server.shutdown()
     }
+
+    private fun error(
+        status: Int,
+        code: String,
+    ) = MockResponse().setResponseCode(status).setBody("""{"success":false,"data":null,"error":{"code":"$code","message":"x"}}""")
+
+    private fun profileResponse(nickname: String = "지현") =
+        MockResponse().setBody(
+            """{"success":true,"data":{"nickname":"$nickname","healthGoal":"LOSE","gender":"FEMALE","birthDate":"1998-03-14",""" +
+                """"heightCm":163.0,"weightKg":61.4,"activityLevel":"MODERATE","onboardedAt":"2026-10-20T10:00:00+09:00"},"error":null}""",
+        )
 
     private fun loginResponse(onboarded: Boolean) =
         MockResponse().setBody("""{"success":true,"data":{"accessToken":"a","refreshToken":"r","onboarded":$onboarded},"error":null}""")
@@ -106,20 +133,49 @@ class DefaultMemberRepositoryTest {
         }
 
     @Test
-    fun notOnboardedGoesToOnboarding() =
+    fun startAsksServerWhenTokenExists() =
         runTest {
             tokenStore.tokens = AuthTokens("a", "r")
+            server.enqueue(profileResponse())
 
-            assertEquals(StartDestination.ONBOARDING, repository.startDestination())
+            assertEquals(StartDestination.HOME, repository.startDestination())
+            assertEquals("/api/v1/members/me/profile", server.takeRequest().path)
+            assertEquals(true, sessionStore.session.onboarded)
         }
 
     @Test
-    fun onboardedGoesHome() =
+    fun startGoesOnboardingWhenServerSaysNotOnboarded() =
         runTest {
             tokenStore.tokens = AuthTokens("a", "r")
             sessionStore.session = MemberSession(onboarded = true)
+            server.enqueue(error(403, "MEMBER_NOT_ONBOARDED"))
 
+            assertEquals(StartDestination.ONBOARDING, repository.startDestination())
+            assertEquals(false, sessionStore.session.onboarded)
+        }
+
+    @Test
+    fun startGoesLoginWhenTokenRejected() =
+        runTest {
+            tokenStore.tokens = AuthTokens("a", "r")
+            sessionStore.session = MemberSession(onboarded = true)
+            server.enqueue(error(401, "UNAUTHORIZED"))
+
+            assertEquals(StartDestination.LOGIN, repository.startDestination())
+        }
+
+    /** 연결이 안 되거나 늦으면 폰의 온보딩 여부로 고른다 */
+    @Test
+    fun startFallsBackToSessionWhenOffline() =
+        runTest {
+            tokenStore.tokens = AuthTokens("a", "r")
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+            assertEquals(StartDestination.ONBOARDING, repository.startDestination())
+
+            sessionStore.session = MemberSession(onboarded = true)
+            server.enqueue(profileResponse().setHeadersDelay(2, TimeUnit.SECONDS))
             assertEquals(StartDestination.HOME, repository.startDestination())
+            assertEquals(true, sessionStore.session.onboarded)
         }
 
     @Test
@@ -178,26 +234,96 @@ class DefaultMemberRepositoryTest {
         }
 
     @Test
-    fun completingOnboardingMarksSessionOnboarded() =
+    fun completeOnboardingSendsProfileAndMarksSession() =
         runTest {
             sessionStore.session = MemberSession(onboarded = false, lastProvider = "kakao", socialName = "지현")
+            server.enqueue(profileResponse(nickname = "꾸기 지현"))
 
             val result = repository.completeOnboarding(SAMPLE_PROFILE)
 
-            assertEquals(OnboardingResult.Completed, result)
+            val request = server.takeRequest()
+            assertEquals("POST", request.method)
+            assertEquals("/api/v1/members/me/onboarding", request.path)
+            assertEquals(
+                """{"nickname":"지현","healthGoal":"LOSE","gender":"FEMALE","birthDate":"1998-03-14",""" +
+                    """"heightCm":175.5,"weightKg":61.40,"activityLevel":"MODERATE"}""",
+                request.body.readUtf8(),
+            )
+            assertEquals(OnboardingResult.Completed(nickname = "꾸기 지현"), result)
             assertEquals(MemberSession(onboarded = true, lastProvider = "kakao", socialName = null), sessionStore.session)
         }
 
+    @Test
+    fun alreadyOnboardedMarksSession() =
+        runTest {
+            server.enqueue(error(409, "MEMBER_ALREADY_ONBOARDED"))
+
+            assertEquals(OnboardingResult.AlreadyOnboarded, repository.completeOnboarding(SAMPLE_PROFILE))
+            assertEquals(true, sessionStore.session.onboarded)
+        }
+
+    @Test
+    fun memberRuleErrorsBecomeRejected() =
+        runTest {
+            val cases =
+                mapOf(
+                    "MEMBER_NICKNAME_LENGTH" to OnboardingRejection.NICKNAME_LENGTH,
+                    "MEMBER_NICKNAME_CHARACTER" to OnboardingRejection.NICKNAME_CHARACTER,
+                    "MEMBER_HEIGHT_OUT_OF_RANGE" to OnboardingRejection.HEIGHT_OUT_OF_RANGE,
+                    "MEMBER_WEIGHT_OUT_OF_RANGE" to OnboardingRejection.WEIGHT_OUT_OF_RANGE,
+                    "MEMBER_BIRTH_DATE_IN_FUTURE" to OnboardingRejection.BIRTH_DATE_IN_FUTURE,
+                    "MEMBER_UNDER_MIN_AGE" to OnboardingRejection.UNDER_MIN_AGE,
+                )
+            cases.forEach { (code, rejection) ->
+                server.enqueue(error(400, code))
+
+                assertEquals(OnboardingResult.Rejected(rejection), repository.completeOnboarding(SAMPLE_PROFILE))
+            }
+            assertEquals(MemberSession(), sessionStore.session)
+        }
+
+    @Test
+    fun unauthorizedOrMissingMemberNeedsLogin() =
+        runTest {
+            server.enqueue(error(401, "UNAUTHORIZED"))
+            server.enqueue(error(404, "NOT_FOUND"))
+
+            assertEquals(OnboardingResult.LoginRequired, repository.completeOnboarding(SAMPLE_PROFILE))
+            assertEquals(OnboardingResult.LoginRequired, repository.completeOnboarding(SAMPLE_PROFILE))
+        }
+
+    @Test
+    fun networkAndServerErrorsFail() =
+        runTest {
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+            server.enqueue(error(500, "INTERNAL_ERROR"))
+            server.enqueue(error(400, "INVALID_INPUT"))
+
+            repeat(3) { assertEquals(OnboardingResult.Failure, repository.completeOnboarding(SAMPLE_PROFILE)) }
+            assertEquals(MemberSession(), sessionStore.session)
+        }
+
+    @Test
+    fun sessionSaveFailureStillCompletes() =
+        runTest {
+            sessionStore.failUpdate = true
+            server.enqueue(profileResponse(nickname = "지현"))
+
+            assertEquals(OnboardingResult.Completed(nickname = "지현"), repository.completeOnboarding(SAMPLE_PROFILE))
+        }
+
     private companion object {
+        val START_CHECK_TIMEOUT = 500.milliseconds
+
         val SAMPLE_PROFILE =
-            com.nyamnyam.feature.member.data.model.OnboardingProfile(
+            OnboardingProfile(
                 nickname = "지현",
-                healthGoal = com.nyamnyam.feature.member.data.model.HealthGoal.LOSE,
-                gender = com.nyamnyam.feature.member.data.model.Gender.FEMALE,
-                birthDate = java.time.LocalDate.of(1998, 3, 14),
-                heightCm = java.math.BigDecimal("163.00"),
-                weightKg = java.math.BigDecimal("61.40"),
-                activityLevel = com.nyamnyam.feature.member.data.model.ActivityLevel.MODERATE,
+                healthGoal = HealthGoal.LOSE,
+                gender = Gender.FEMALE,
+                birthDate = LocalDate.of(1998, 3, 14),
+                heightCm = BigDecimal("175.5"),
+                weightKg = BigDecimal("61.40"),
+                activityLevel = ActivityLevel.MODERATE,
             )
     }
 }
