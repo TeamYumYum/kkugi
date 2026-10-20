@@ -61,16 +61,32 @@ public class WeightRecord {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    /** 이보다 이른 날짜는 잘못 들어온 값으로 본다. */
+    public static final LocalDate EARLIEST_DATE = LocalDate.of(1900, 1, 1);
+
     /**
-     * 회원이 직접 입력한 그날 체중. 기록 날짜가 {@code today} 이후이면 {@link ErrorCode#WEIGHT_DATE_IN_FUTURE}.
+     * 기록 날짜를 확인한다. {@code today} 이후이면 {@link ErrorCode#WEIGHT_DATE_IN_FUTURE}, {@link
+     * #EARLIEST_DATE} 이전이면 {@link ErrorCode#INVALID_INPUT}. 저장소를 조회하기 전에 부를 수 있도록 따로 둔다.
+     *
+     * @param today 한국 시간 기준 오늘(REQ-NF-06). 시계는 호출자가 읽는다
+     */
+    public static void checkRecordedOn(LocalDate recordedOn, LocalDate today) {
+        if (recordedOn.isAfter(today)) {
+            throw new BusinessException(ErrorCode.WEIGHT_DATE_IN_FUTURE);
+        }
+        if (recordedOn.isBefore(EARLIEST_DATE)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+    }
+
+    /**
+     * 회원이 직접 입력한 그날 체중. 날짜 조건은 {@link #checkRecordedOn}을 따른다.
      *
      * @param today 한국 시간 기준 오늘(REQ-NF-06). 시계는 호출자가 읽는다
      */
     public static WeightRecord record(
             Long memberId, LocalDate recordedOn, WeightKg weight, LocalDate today) {
-        if (recordedOn.isAfter(today)) {
-            throw new BusinessException(ErrorCode.WEIGHT_DATE_IN_FUTURE);
-        }
+        checkRecordedOn(recordedOn, today);
         WeightRecord record = new WeightRecord();
         record.memberId = memberId;
         record.recordedOn = recordedOn;
