@@ -15,7 +15,7 @@ export default function ErrorPage() {
         <button type="button" onClick={() => window.location.reload()}>
           다시 시도
         </button>
-        하거나 <Link to={path.home()}>홈</Link>으로 돌아가 주세요.
+        하거나 <Link to={path.landing()}>홈</Link>으로 돌아가 주세요.
       </p>
     </ErrorScreen>
   );

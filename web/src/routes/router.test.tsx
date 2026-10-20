@@ -18,8 +18,15 @@ afterEach(() => {
 });
 
 describe('router', () => {
-  it('/는 대시보드 레이아웃 안에 홈 화면을 보여 준다', () => {
+  it('/는 레이아웃 없이 랜딩을 보여 준다', () => {
     renderAt('/');
+
+    expect(screen.getByRole('heading', { level: 1, name: '뻐꾹! 꾸기예요' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeNull();
+  });
+
+  it('/dashboard는 대시보드 레이아웃 안에 홈 화면을 보여 준다', () => {
+    renderAt('/dashboard');
 
     expect(screen.getByRole('navigation', { name: '주 메뉴' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: '대시보드 홈' })).toBeTruthy();

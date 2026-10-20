@@ -1,0 +1,929 @@
+/*
+ * 랜딩 스타일. 색·글자·간격은 DESIGN.md 2·3·5장의 용도 이름으로 아래에 정의한 변수만 쓴다.
+ * 웹 공통 토큰 파일이 생기면 이 정의를 그쪽으로 옮긴다. illustration-*과 tone-*은 그림에만 쓰는 꾸기 색이다.
+ *
+ * 고정 장면(트랙)은 useScrollProgress가 쓴 진행률 `--p`(0~1)로 연출을 계산한다. 장면마다 구간 진행률을
+ * clamp()로 나눠 쓰고, 모션 감소 설정이면 `--p`가 1이라 마지막 모습만 보인다.
+ */
+.page {
+  --fg-neutral: #1a1c20;
+  --fg-neutral-muted: #555d6d;
+  --fg-neutral-subtle: #868b94;
+  --fg-disabled: #d1d3d8;
+  --fg-brand: #e14d00;
+  --fg-positive: #079171;
+  --bg-layer-default: #ffffff;
+  --bg-neutral-weak: #f3f4f5;
+  --bg-brand-solid-button: #e14d00;
+  --bg-brand-weak: #fff2ec;
+  --bg-positive-weak: #edfaf6;
+  --stroke-neutral-muted: #00000010;
+  --stroke-neutral-weak: #dcdee3;
+  --bg-brand-solid: #ff6600;
+  --shadow-s1: 0 1px 4px #00000014;
+  --shadow-s3: 0 4px 16px #0000001f;
+
+  --illustration-wood: #8a5a3c;
+  --illustration-wood-dark: #5e3b26;
+  --illustration-roof: #2e7d5b;
+  --illustration-hole: #2b1d14;
+  --illustration-face: #fffaf2;
+  --illustration-metal: #c9a227;
+
+  --tone-orange: #ff6600;
+  --tone-carrot: #ff9364;
+  --tone-green: #2e7d5b;
+  --tone-mint: #a6e3b8;
+  --tone-yellow: #fbdc65;
+  --tone-cream: #ffe8db;
+  --tone-wood: #c69c7a;
+
+  --t4: 14px;
+  --t4-line: 19px;
+  --t5: 16px;
+  --t5-line: 22px;
+  --t6: 18px;
+  --t6-line: 24px;
+  --t9: 24px;
+  --t9-line: 32px;
+
+  /*
+   * 랜딩 전용 큰 글자. DESIGN.md 3장은 t10까지만 정하고 웹 전용 패턴은 따로 적기로 했으므로(8장)
+   * 랜딩에서만 쓴다. 화면 폭에 맞춰 커진다. 웹 전용 패턴을 정할 때 DESIGN.md로 옮긴다.
+   */
+  --display-giant: clamp(56px, 12vw, 176px);
+  --display-section: clamp(28px, 4vw, 48px);
+  --display-body: clamp(16px, 1.4vw, 19px);
+  --display-body-line: 1.65;
+
+  --motion-touch: 150ms;
+  --motion-screen: 300ms;
+  --header-height: 64px;
+
+  font-family:
+    Pretendard,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Apple SD Gothic Neo',
+    'Malgun Gothic',
+    'Noto Sans KR',
+    sans-serif;
+  color: var(--fg-neutral);
+  background: var(--bg-layer-default);
+  word-break: keep-all;
+}
+
+/* 머리글 */
+
+.header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header-height);
+  padding: 0 16px;
+  background: #ffffffcc;
+  backdrop-filter: blur(12px);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t9);
+  line-height: var(--t9-line);
+  font-weight: 700;
+  color: var(--fg-brand);
+  text-decoration: none;
+}
+
+.brand img {
+  width: 32px;
+  height: auto;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: var(--t5);
+  line-height: var(--t5-line);
+  font-weight: 700;
+  color: var(--fg-neutral);
+  text-decoration: none;
+}
+
+.nav li:not(:last-child) {
+  display: none;
+}
+
+.nav .headerButton {
+  border-radius: 8px;
+  background: var(--fg-neutral);
+  color: var(--bg-layer-default);
+}
+
+/* 첫 장면: 인사말과 발자국 달력 */
+
+.stampTrack {
+  height: 320vh;
+}
+
+.stampStage {
+  --cal: clamp(0, calc((var(--p, 0) - 0.05) / 0.15), 1);
+  --end: clamp(0, calc((var(--p, 0) - 0.74) / 0.2), 1);
+  position: sticky;
+  top: 0;
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.calendar {
+  position: absolute;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: clamp(4px, 1vw, 12px);
+  width: min(92vw, calc((100vh - 150px) * 1.6), 920px);
+  margin-top: calc(var(--header-height) / 2);
+  opacity: calc(var(--cal) * (1 - var(--end) * 0.85));
+  transform: translateY(calc((1 - var(--cal)) * 40px)) scale(calc(1 - var(--end) * 0.08));
+}
+
+.weekday {
+  padding-bottom: 4px;
+  font-size: clamp(11px, 1.2vw, 15px);
+  font-weight: 700;
+  text-align: center;
+  color: var(--fg-neutral-subtle);
+}
+
+.day {
+  --stamped: clamp(0, calc((var(--p, 0) - var(--start)) / 0.03), 1);
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px solid var(--stroke-neutral-weak);
+  border-radius: clamp(8px, 1.4vw, 16px);
+  background: var(--bg-layer-default);
+}
+
+.dayNumber {
+  position: absolute;
+  top: 8%;
+  left: 10%;
+  font-size: clamp(9px, 1vw, 13px);
+  font-weight: 700;
+  color: var(--fg-neutral-subtle);
+}
+
+.stamp {
+  width: 58%;
+  height: 58%;
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: var(--stamped);
+  transform: rotate(var(--angle)) scale(calc(1.8 - var(--stamped) * 0.8));
+}
+
+.stamp-orange {
+  stroke: var(--tone-orange);
+}
+
+.stamp-green {
+  stroke: var(--tone-green);
+}
+
+.stamp-carrot {
+  stroke: var(--tone-carrot);
+}
+
+.giantTitle {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 0 16px;
+  font-size: var(--display-giant);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  text-align: center;
+  opacity: calc((1 - var(--cal) * 0.9) * (1 - var(--end)));
+  transform: scale(calc(1 - var(--cal) * 0.1));
+  pointer-events: none;
+}
+
+.stampEnd {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: calc(var(--header-height) / 2);
+  opacity: var(--end);
+  transform: translateY(calc((1 - var(--end)) * 40px)) scale(calc(0.6 + var(--end) * 0.4));
+}
+
+.stampKkugi {
+  width: clamp(150px, min(19vw, 32vh), 260px);
+  height: auto;
+}
+
+.wordmark {
+  margin: 0;
+  font-size: clamp(40px, 6vw, 80px);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: var(--fg-brand);
+}
+
+.stampCaption {
+  margin: 0;
+  font-size: var(--display-body);
+  line-height: var(--display-body-line);
+  font-weight: 700;
+  color: var(--fg-neutral-muted);
+}
+
+.scrollHint {
+  position: absolute;
+  bottom: 32px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--t5);
+  line-height: var(--t5-line);
+  font-weight: 700;
+  color: var(--fg-neutral-subtle);
+  opacity: calc(1 - var(--cal) * 2);
+}
+
+.chevron {
+  width: 16px;
+  height: 16px;
+  border-right: 3px solid currentColor;
+  border-bottom: 3px solid currentColor;
+  transform: rotate(45deg);
+  animation: hint-bounce 1.2s ease-in-out infinite;
+}
+
+@keyframes hint-bounce {
+  50% {
+    transform: translateY(6px) rotate(45deg);
+  }
+}
+
+/* 소개 문장 */
+
+.about {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 120px 16px;
+  text-align: center;
+}
+
+.aboutTitle {
+  margin: 0;
+  font-size: var(--display-section);
+  line-height: 1.35;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  font-size: var(--t6);
+  line-height: var(--t6-line);
+  font-weight: 700;
+  color: var(--fg-brand);
+}
+
+.sceneTitle {
+  margin: 0 0 16px;
+  font-size: var(--display-section);
+  line-height: 1.3;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.sceneDescription {
+  margin: 0;
+  font-size: var(--display-body);
+  line-height: var(--display-body-line);
+  color: var(--fg-neutral-muted);
+}
+
+/* 뻐꾸기 시계 장면 */
+
+.clockTrack {
+  height: 240vh;
+  background: var(--bg-brand-weak);
+}
+
+.clockStage {
+  --door: clamp(0, calc((var(--p, 0) - 0.1) / 0.25), 1);
+  --pop: clamp(0, calc((var(--p, 0) - 0.35) / 0.25), 1);
+  --cry: clamp(0, calc((var(--p, 0) - 0.6) / 0.15), 1);
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  height: 100vh;
+  height: 100svh;
+  padding: var(--header-height) 16px 24px;
+  overflow: hidden;
+  text-align: center;
+}
+
+.clockCopy {
+  max-width: 520px;
+}
+
+.clock {
+  position: relative;
+  width: min(220px, 34vh);
+}
+
+.clockArt {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.clockBody {
+  fill: var(--illustration-wood);
+}
+
+.clockRoof {
+  fill: var(--illustration-roof);
+}
+
+.clockRoofDot {
+  fill: var(--illustration-metal);
+}
+
+.doorHole {
+  fill: var(--illustration-hole);
+}
+
+.doorLeft,
+.doorRight {
+  fill: var(--illustration-wood-dark);
+  transform-box: fill-box;
+  transform: scaleX(calc(1 - var(--door) * 0.88));
+}
+
+.doorLeft {
+  transform-origin: left center;
+}
+
+.doorRight {
+  transform-origin: right center;
+}
+
+.perch {
+  fill: var(--illustration-wood-dark);
+}
+
+.clockFace {
+  fill: var(--illustration-face);
+  stroke: var(--illustration-wood-dark);
+  stroke-width: 4;
+}
+
+.clockTicks line {
+  stroke: var(--fg-neutral-subtle);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.clockHands line {
+  stroke: var(--fg-neutral);
+  stroke-linecap: round;
+}
+
+.clockHands circle {
+  fill: var(--fg-neutral);
+}
+
+.pendulum {
+  transform-box: view-box;
+  transform-origin: 100px 240px;
+  animation: pendulum-swing 2s ease-in-out infinite alternate;
+}
+
+.pendulum line,
+.weights line {
+  stroke: var(--illustration-metal);
+}
+
+.pendulum circle,
+.weights ellipse {
+  fill: var(--illustration-metal);
+}
+
+.clockKkugi {
+  position: absolute;
+  left: 50%;
+  bottom: 56%;
+  width: 48%;
+  height: auto;
+  opacity: var(--pop);
+  transform: translateX(-50%) translateY(calc((1 - var(--pop)) * 30%))
+    scale(calc(0.2 + var(--pop) * 0.8));
+  transform-origin: 50% 100%;
+}
+
+.bubble {
+  position: absolute;
+  top: 14%;
+  right: -10%;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--bg-layer-default);
+  box-shadow: var(--shadow-s1);
+  font-size: var(--t5);
+  line-height: var(--t5-line);
+  font-weight: 700;
+  color: var(--fg-brand);
+  opacity: var(--cry);
+  transform: translateY(calc((1 - var(--cry)) * 8px)) scale(calc(0.8 + var(--cry) * 0.2));
+}
+
+@keyframes pendulum-swing {
+  from {
+    transform: rotate(-10deg);
+  }
+  to {
+    transform: rotate(10deg);
+  }
+}
+
+/* 기능 장면: data-step(0~3)에 맞는 화면·설명·포즈만 보인다 */
+
+.featureTrack {
+  height: 440vh;
+}
+
+.featureStage {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  height: 100vh;
+  height: 100svh;
+  padding: var(--header-height) 16px 16px;
+  overflow: hidden;
+}
+
+.phoneWrap {
+  position: relative;
+}
+
+.phone {
+  position: relative;
+  width: min(210px, 25vh);
+  padding: 8px;
+  border-radius: 34px;
+  background: var(--fg-neutral);
+  box-shadow: var(--shadow-s3);
+}
+
+.phoneViewport {
+  position: relative;
+  aspect-ratio: 642 / 1398;
+  border-radius: 27px;
+  background: var(--bg-layer-default);
+  overflow: hidden;
+}
+
+.phoneScreen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity var(--motion-screen) ease-out,
+    transform var(--motion-screen) ease-out;
+}
+
+.featurePose {
+  position: absolute;
+  right: -34%;
+  bottom: -4%;
+  width: 56%;
+  height: auto;
+  opacity: 0;
+  transform: scale(0.6) rotate(-8deg);
+  transform-origin: 50% 100%;
+  transition:
+    opacity var(--motion-screen) ease-out,
+    transform var(--motion-screen) cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.featureCopies {
+  position: relative;
+  display: grid;
+  width: min(520px, 100%);
+  text-align: center;
+}
+
+.featureCopy {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity var(--motion-screen) ease-out,
+    transform var(--motion-screen) ease-out;
+}
+
+.featureCopy .sceneTitle {
+  font-size: clamp(22px, 3.2vw, 40px);
+}
+
+.featureTrack[data-step='0'] .phoneScreen:nth-child(1),
+.featureTrack[data-step='1'] .phoneScreen:nth-child(2),
+.featureTrack[data-step='2'] .phoneScreen:nth-child(3),
+.featureTrack[data-step='3'] .phoneScreen:nth-child(4),
+.featureTrack[data-step='0'] .featureCopy:nth-child(1),
+.featureTrack[data-step='1'] .featureCopy:nth-child(2),
+.featureTrack[data-step='2'] .featureCopy:nth-child(3),
+.featureTrack[data-step='3'] .featureCopy:nth-child(4) {
+  opacity: 1;
+  transform: none;
+}
+
+.featureTrack[data-step='0'] .featurePose[data-index='0'],
+.featureTrack[data-step='1'] .featurePose[data-index='1'],
+.featureTrack[data-step='2'] .featurePose[data-index='2'],
+.featureTrack[data-step='3'] .featurePose[data-index='3'] {
+  opacity: 1;
+  transform: none;
+}
+
+.stepDots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepDots li {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--fg-disabled);
+  transition:
+    width var(--motion-screen) ease-out,
+    background var(--motion-screen) ease-out;
+}
+
+.featureTrack[data-step='0'] .stepDots li:nth-child(1),
+.featureTrack[data-step='1'] .stepDots li:nth-child(2),
+.featureTrack[data-step='2'] .stepDots li:nth-child(3),
+.featureTrack[data-step='3'] .stepDots li:nth-child(4) {
+  width: 24px;
+  background: var(--tone-orange);
+}
+
+/* 내려받기 띠: 발자국이 꾸기에게 이어진다 */
+
+.download {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  margin: 96px 16px 0;
+  padding: 56px 24px 0;
+  border-radius: 32px;
+  background: var(--bg-brand-solid);
+  overflow: hidden;
+  text-align: center;
+}
+
+.trail {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.trailStep {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  fill: none;
+  stroke: var(--bg-layer-default);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.35;
+}
+
+.trailStep:nth-child(1) {
+  left: 4%;
+  bottom: 5%;
+  transform: rotate(62deg);
+}
+
+.trailStep:nth-child(2) {
+  left: 13%;
+  bottom: 12%;
+  transform: rotate(76deg);
+}
+
+.trailStep:nth-child(3) {
+  left: 22%;
+  bottom: 5%;
+  transform: rotate(62deg);
+}
+
+.trailStep:nth-child(4) {
+  left: 31%;
+  bottom: 12%;
+  transform: rotate(76deg);
+}
+
+.trailStep:nth-child(5) {
+  left: 40%;
+  bottom: 5%;
+  transform: rotate(62deg);
+}
+
+.trailStep:nth-child(6) {
+  left: 49%;
+  bottom: 12%;
+  transform: rotate(76deg);
+}
+
+.trailStep:nth-child(7) {
+  left: 58%;
+  bottom: 5%;
+  transform: rotate(62deg);
+}
+
+.downloadCopy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.downloadTitle {
+  margin: 0;
+  font-size: var(--display-section);
+  line-height: 1.3;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--bg-layer-default);
+}
+
+.downloadDescription {
+  margin: 0;
+  font-size: var(--display-body);
+  line-height: var(--display-body-line);
+  color: var(--bg-brand-weak);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.downloadKkugi {
+  position: relative;
+  width: 200px;
+  height: auto;
+  margin-bottom: -8px;
+}
+
+/* 주황 띠 위의 버튼: 주 버튼은 흰 바탕에 주황 글자, 보조 버튼은 흰 테두리 */
+
+.primaryButton,
+.secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 160px;
+  height: 52px;
+  padding: 0 24px;
+  border: 2px solid var(--bg-layer-default);
+  border-radius: 999px;
+  font: inherit;
+  font-size: var(--t5);
+  line-height: var(--t5-line);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--motion-touch) ease-out;
+}
+
+.primaryButton {
+  background: var(--bg-layer-default);
+  color: var(--fg-brand);
+}
+
+.secondaryButton {
+  background: transparent;
+  color: var(--bg-layer-default);
+}
+
+.primaryButton:active,
+.secondaryButton:active {
+  transform: scale(0.97);
+}
+
+.primaryButton:disabled {
+  border-color: var(--bg-brand-weak);
+  background: var(--bg-brand-weak);
+  color: var(--fg-brand);
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.primaryButton:focus-visible,
+.secondaryButton:focus-visible,
+.nav a:focus-visible,
+.brand:focus-visible {
+  outline: 2px solid var(--fg-brand);
+  outline-offset: 2px;
+}
+
+.download .primaryButton:focus-visible,
+.download .secondaryButton:focus-visible {
+  outline-color: var(--bg-layer-default);
+}
+
+.footer {
+  padding: 24px 16px 56px;
+  text-align: center;
+  font-size: var(--t4);
+  line-height: var(--t4-line);
+  color: var(--fg-neutral-muted);
+}
+
+.footer p {
+  margin: 0;
+}
+
+/* 넓은 화면 */
+
+@media (min-width: 768px) {
+  .header {
+    padding: 0 max(40px, calc((100vw - 1120px) / 2));
+  }
+
+  .nav li:not(:last-child) {
+    display: list-item;
+  }
+
+  .stampTrack {
+    height: 400vh;
+  }
+
+  .download {
+    flex-direction: row;
+    justify-content: space-between;
+    max-width: 1080px;
+    margin: 120px auto 0;
+    padding: 64px 64px 0;
+    text-align: left;
+  }
+
+  .downloadCopy {
+    align-items: flex-start;
+    padding-bottom: 64px;
+  }
+
+  .actions {
+    justify-content: flex-start;
+  }
+
+  .downloadKkugi {
+    width: 280px;
+    align-self: flex-end;
+  }
+
+  .clockStage {
+    flex-direction: row;
+    gap: 96px;
+    text-align: left;
+  }
+
+  .clock {
+    width: min(340px, 52vh);
+  }
+
+  .featureTrack {
+    height: 520vh;
+  }
+
+  .featureStage {
+    flex-direction: row;
+    gap: 160px;
+  }
+
+  .phone {
+    width: min(300px, 38vh);
+  }
+
+  .featurePose {
+    right: -60%;
+    width: 82%;
+  }
+
+  .featureCopies {
+    text-align: left;
+  }
+
+  .stepDots {
+    justify-content: flex-start;
+  }
+
+  .about {
+    padding: 200px 40px;
+  }
+}
+
+/* 모션 감소: 고정을 풀고 마지막 모습을 차례로 보인다. 기능은 네 가지 설명을 모두 펼친다 */
+
+@media (prefers-reduced-motion: reduce) {
+  .stampTrack,
+  .clockTrack,
+  .featureTrack {
+    height: auto;
+  }
+
+  .stampStage,
+  .clockStage,
+  .featureStage {
+    position: relative;
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .pendulum,
+  .chevron {
+    animation: none;
+  }
+
+  .featureStage {
+    flex-direction: column;
+  }
+
+  .phoneScreen,
+  .featurePose,
+  .featureCopy,
+  .stepDots li,
+  .primaryButton,
+  .secondaryButton {
+    transition: none;
+  }
+
+  .featureCopy {
+    grid-area: auto;
+    margin-bottom: 32px;
+    opacity: 1;
+    transform: none;
+  }
+}

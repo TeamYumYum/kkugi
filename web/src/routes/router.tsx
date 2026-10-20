@@ -5,15 +5,17 @@ import AdminHomePage from '../pages/admin/AdminHomePage';
 import HomePage from '../pages/dashboard/HomePage';
 import ErrorPage from '../pages/error/ErrorPage';
 import NotFoundPage from '../pages/error/NotFoundPage';
+import LandingPage from '../pages/landing/LandingPage';
 import { ROUTE_PATTERN } from './paths';
 import RequireRole from './RequireRole';
 
 /*
- * 사용자 대시보드는 AppLayout 아래, 관리자 화면은 `/admin/*` + 역할 가드 + AdminLayout 아래에 둔다(ADR-10).
- * 로그인 가드는 인증 방식이 정해지면 두 묶음 바깥에 더한다(1주차에는 없다).
+ * 공개 랜딩은 레이아웃 없이 `/`에 둔다. 사용자 대시보드는 AppLayout 아래, 관리자 화면은 `/admin/*` + 역할 가드 +
+ * AdminLayout 아래에 둔다(ADR-10). 로그인 가드는 인증 방식이 정해지면 랜딩을 뺀 두 묶음 바깥에 더한다(1주차에는 없다).
  * 오류 화면은 레이아웃 없이 단독으로 보인다. 없는 경로는 `*`가, 그리다 난 오류는 각 묶음의 errorElement가 받는다.
  */
 export const routes: RouteObject[] = [
+  { path: ROUTE_PATTERN.landing, element: <LandingPage /> },
   {
     element: <AppLayout />,
     errorElement: <ErrorPage />,
