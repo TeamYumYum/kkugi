@@ -67,4 +67,7 @@ npm run gen:api   # ../contracts/openapi.json → src/generated/api.ts
 | --- | --- |
 | `VITE_API_BASE_URL` | API 서버 출처. 비우면 같은 출처의 `/api/v1`로 요청한다 |
 
+공용 앱 서버(`https://kkugi.duckdns.org`)에 올리는 빌드는 nginx가 웹과 `/api/`를 같은 출처로 내보내므로 값을 비운다.
+backend에 CORS 설정이 없어서, 로컬 dev 서버(`localhost:5173`)에서 이 값을 공용 서버로 두면 브라우저가 요청을 막는다.
+
 `VITE_` 변수는 빌드 결과에 그대로 들어가므로 Secret을 넣지 않는다. `.env`는 커밋하지 않는다.
