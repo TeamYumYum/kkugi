@@ -1,0 +1,131 @@
+/*
+ * 웹에는 아직 색 토큰 변수가 없어 디자인 규격 2.1절 토큰 이름으로 여기서 선언한다.
+ * 웹 공통 토큰을 만들면 그쪽 변수로 바꾼다.
+ */
+.screen {
+  --fg-neutral: #1a1c20;
+  --fg-neutral-muted: #555d6d;
+  --fg-neutral-subtle: #868b94;
+  --bg-layer-default: #ffffff;
+  --bg-neutral-weak: #f3f4f5;
+  --stroke-focus-ring: #5e98fe;
+
+  /* body 기본 여백과 상관없이 화면 전체를 덮는다. 내용이 길면 이 안에서 스크롤된다 */
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+  box-sizing: border-box;
+  padding: 48px 24px;
+  word-break: keep-all;
+  background: var(--bg-layer-default);
+  color: var(--fg-neutral-muted);
+}
+
+.figure {
+  position: relative;
+  flex: none;
+  width: 240px;
+}
+
+/* 꾸기가 바닥에 서 있는 느낌을 주는 그림자 */
+.figure::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  width: 70%;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--bg-neutral-weak);
+  transform: translateX(-50%);
+  z-index: 0;
+}
+
+.image {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 440px;
+}
+
+.title {
+  margin: 0;
+  font-size: 2.25rem;
+  font-weight: 400;
+  color: var(--fg-neutral-muted);
+}
+
+.code {
+  font-weight: 800;
+  color: var(--fg-neutral);
+}
+
+.message {
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.message p {
+  margin: 0;
+}
+
+.message a,
+.message button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--fg-neutral-muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.message a:hover,
+.message button:hover {
+  color: var(--fg-neutral);
+  text-decoration: underline;
+}
+
+.message a:focus-visible,
+.message button:focus-visible {
+  outline: 2px solid var(--stroke-focus-ring);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.wordmark {
+  margin: 4px 0 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--fg-neutral-subtle);
+}
+
+@media (max-width: 640px) {
+  .screen {
+    flex-direction: column;
+    gap: 32px;
+    text-align: center;
+  }
+
+  .figure {
+    width: 180px;
+  }
+
+  .title {
+    font-size: 1.75rem;
+  }
+}
