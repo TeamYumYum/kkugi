@@ -69,7 +69,7 @@ items:
 | --- | --- | --- |
 | `id` | O | 파일 안에서 고유한 식별자. `parent`, `blocked_by`, `relates_to`가 이 값으로 같은 파일의 항목을 가리킬 수 있다 |
 | `type` | O | `에픽`, `스토리`, `작업`, `버그`. 영어 이름(`Epic`, `Story`, `Task`, `Bug`)도 받는다. 하위 작업은 쓰지 않는다 |
-| `summary` | O | [컨벤션 3장](../../convention/jira-convention.md) 형식. 끝에 마침표를 붙이지 않는다. 작업·버그는 표면 라벨(`[backend] `, `[android·backend] ` 등)로 시작하고, 에픽·스토리는 라벨을 붙이지 않는다 |
+| `summary` | O | [컨벤션 3장](../../convention/jira-convention.md) 형식. 끝에 마침표를 붙이지 않는다. 작업·버그는 표면 라벨(`[backend] `, `[android·backend] ` 등)로, 스토리는 도메인 라벨 하나(`[MEAL] `, `[COACH] ` 등)로 시작하고, 에픽은 라벨을 붙이지 않는다 |
 | `parent` | 스토리·작업 O | 에픽 키, 또는 같은 파일에서 먼저 선언한 에픽의 `id`. 에픽에는 쓰지 않는다. 버그는 선택 |
 | `priority` | O | `Highest`, `High`, `Medium`, `Low`. `Lowest`와 누락은 거부한다(7장) |
 | `story_points` | 작업·버그 O | `1`, `2`, `3`, `5`, `8` 중 하나(6장). 에픽과 스토리에는 쓰지 않는다 |

@@ -74,7 +74,7 @@ Scope는 담당자가 아니라 실제 변경 영역(디렉터리)을 기준으�
 | `tools` | `scripts/` 저장소 공통 도구, `.harness/` 검사 도구, `.claude/`·`.codex/` AI 스킬 |
 
 - 한 작업이 여러 영역을 바꾸면 커밋을 영역별로 나누되 브랜치는 하나로 둔다. 예: `feat(backend): …` → `chore(contracts): …`.
-- Jira 제목의 표면 라벨([Jira 컨벤션 3장](./jira-convention.md#3-제목))은 이 표의 단어를 쓴다. `contracts`는 라벨에 쓰지 않는다.
+- Jira 제목의 표면 라벨([Jira 컨벤션 3장](./jira-convention.md#3-제목))은 이 표의 단어를 쓴다. `contracts`는 라벨에 쓰지 않는다. 스토리 제목의 대문자 도메인 라벨(`[MEAL]` 등)은 이 표와 관계없다.
 - 여러 영역을 포괄하거나 Scope가 불필요하면 생략할 수 있다.
 - 커밋 메시지에는 Jira Issue Key를 필수로 넣지 않는다.
 - 제목은 변경 결과가 드러나는 명령형 표현으로 간결하게 작성한다.
