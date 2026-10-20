@@ -22,8 +22,8 @@ tests/                 pytest
 
 | 경로 | 동작 |
 |---|---|
-| `GET /ai/health` | 상태, Claude 모드(mock/live), Vision 모델 로드 여부 |
-| `POST /ai/vision` | 모델이 없으면 503, 있으면 501(추론은 2주차) |
+| `GET /ai/health` | 상태, Claude 모드(mock/live), Vision 모델 버전을 찾았는지(`loaded`)와 추론할 수 있는지(`ready`) |
+| `POST /ai/vision` | multipart `image`(+`top_k` 1~3)를 받아 서로 다른 음식 후보 1~3개(이름, 분류 코드, 확률)를 돌려준다. 영양과 양은 보내지 않는다. 모델이 없거나 산출물이 불완전하면 503 |
 | `POST /ai/meal`·`/ai/routine`·`/ai/plan`·`/ai/chat` | 501 — 각 도메인 스토리에서 구현 |
 
 - `claude_service.call_claude`가 Claude 호출의 유일한 입구다. `CLAUDE_MOCK`이 비었거나 `true`면
@@ -36,7 +36,11 @@ tests/                 pytest
 - `model_loader`는 레지스트리에 닿지 못하거나 등록된 버전이 없으면 마지막 로컬 캐시
   (`MODEL_CACHE_DIR/<모델명>/current`)로 기동하고, 캐시도 없으면 모델 없이 기동한다.
   Vision 베이스 모델은 사전학습 분류기 fine-tune으로 정했다(S15P31E101-84, [ml/README.md](../ml/README.md)).
-  모델 역직렬화는 학습·평가·등록(S15P31E101-86~88) 뒤에 붙인다.
+- `vision_service`는 받은 폴더(또는 그 한 단계 아래 `model/`)에서 `model.onnx`·`classes.json`·`preprocess.json`을 찾아
+  onnxruntime 세션을 연다. 전처리는 `vision_preprocess`가 학습 때의 torchvision 규칙과 같은 픽셀로 맞춘다.
+  `classes.json`에서는 분류 코드와 이름만 읽고, 이름이 겹치면 서빙하지 않는다. 영양과 추정한 양은 Meal이
+  음식 목록에서 가져온다([요구사항 Q-MEAL-05](../docs/requirements/meal.md)). 모델 산출물은
+  `ml/training/train_classifier.py`가 만들고 `ml/registry/register.py`가 등록한다.
 
 ## 실행·검증
 
@@ -50,4 +54,8 @@ cd ai && uvicorn app.main:app --reload --port 8000
 ```
 
 compose로 함께 띄우는 방법은 [`infra/README.md`](../infra/README.md).
-OpenAPI는 `GET /openapi.json`이며 `contracts/ai-openapi.json`으로 내보내는 CI 단계는 아직 없다(ADR-09).
+OpenAPI는 `GET /openapi.json`이다. `contracts/ai-openapi.json`은 다음 명령으로 다시 만들며 손으로 고치지 않는다(ADR-09). CI 단계는 아직 없다.
+
+```bash
+cd ai && python -c "import json; from app.main import app; json.dump(app.openapi(), open('../contracts/ai-openapi.json', 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, indent=2)"
+```

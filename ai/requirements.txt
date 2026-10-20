@@ -6,6 +6,11 @@ pydantic==2.13.5
 httpx==0.28.1
 # MLflow 레지스트리 조회·아티팩트 다운로드만 쓴다(서버·UI 의존성이 없는 skinny)
 mlflow-skinny==3.16.1
+# Vision 추론(S15P31E101-88): ONNX 실행, 이미지 디코딩·전처리, multipart 업로드 파싱
+onnxruntime==1.31.0
+pillow==12.3.0
+numpy==2.5.4
+python-multipart==0.0.32
 
 # 테스트
 pytest==9.1.1

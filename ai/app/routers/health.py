@@ -13,5 +13,5 @@ def health() -> HealthResponse:
         status="ok",
         service="nyamnyam-ai",
         claude_mode="mock" if claude_service.is_mock() else "live",
-        vision_model=VisionModelStatus(**describe(vision_service.current_model())),
+        vision_model=VisionModelStatus(**describe(vision_service.current_model()), ready=vision_service.is_ready()),
     )

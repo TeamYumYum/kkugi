@@ -1,0 +1,50 @@
+[
+ {
+  "index": 0,
+  "code": "01011001",
+  "name": "쌀밥",
+  "serving_g": 210,
+  "nutrition": {
+   "kcal": 334.8,
+   "carb_g": 73.71,
+   "protein_g": 5.76,
+   "fat_g": 0.45
+  }
+ },
+ {
+  "index": 1,
+  "code": "04019001",
+  "name": "돼지고기김치찌개",
+  "serving_g": 400,
+  "nutrition": {
+   "kcal": 246.3,
+   "carb_g": 10.2,
+   "protein_g": 17.9,
+   "fat_g": 14.1
+  }
+ },
+ {
+  "index": 2,
+  "code": "01016020",
+  "name": "일반김밥",
+  "serving_g": 230,
+  "nutrition": {
+   "kcal": 485.0,
+   "carb_g": 70.0,
+   "protein_g": 14.0,
+   "fat_g": 16.0
+  }
+ },
+ {
+  "index": 3,
+  "code": "14011004",
+  "name": "광어회",
+  "serving_g": null,
+  "nutrition": {
+   "kcal": 116.2,
+   "carb_g": 0.0,
+   "protein_g": 25.0,
+   "fat_g": 1.5
+  }
+ }
+]
