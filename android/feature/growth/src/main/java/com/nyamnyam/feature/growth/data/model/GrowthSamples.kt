@@ -3,8 +3,8 @@ package com.nyamnyam.feature.growth.data.model
 import java.time.LocalDate
 
 /**
- * Growth 서버 연결 전까지 쓰는 목데이터. 값은 화면 설계(2026-10-15)의 성장 탭 예시를 따르고, 모양은 성장 조회 API와 같다.
- * 미리보기와 테스트도 같은 값을 쓴다. 날짜는 2026년 10월이고 10/19가 월요일이다.
+ * 미리보기와 테스트가 쓰는 목데이터. 값은 화면 설계(2026-10-15)의 성장 탭 예시를 따르고, 모양은 성장 조회 API와 같다.
+ * 날짜는 2026년 10월이고 10/19가 월요일이다.
  */
 object GrowthSamples {
     private val MONDAY = LocalDate.of(2026, 10, 19)
