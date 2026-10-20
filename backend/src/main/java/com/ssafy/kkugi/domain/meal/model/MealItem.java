@@ -6,7 +6,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Embedded;
 import java.util.Objects;
-import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -14,8 +13,8 @@ import lombok.NoArgsConstructor;
 /**
  * 한 식사에 담긴 음식 하나와 그 양. 식별자가 없는 값 객체이며, 식사를 고치면 항목 목록 전체를 새 값으로 바꾼다.
  *
- * <p>음식 목록에 있는 음식은 음식 ID와 저장할 때의 이름·100그램당 영양을 보관한다. 목록에 없는 음식은 회원이 입력한 이름과 양만 있고 영양이
- * 없다(Q-MEAL-07).
+ * <p>음식 목록에 있는 음식은 음식 ID와 저장할 때의 이름·100그램당 영양을 보관한다. 목록에 없는 음식은 회원이 입력한 이름만 받고, 양과 100그램당 영양은
+ * 0이다(Q-MEAL-07). 화면의 "영양 정보 없음" 표시는 값이 아니라 {@link #isListed()}로 구분한다.
  */
 @Embeddable
 @Getter
@@ -38,13 +37,16 @@ public class MealItem {
             Long foodId, String foodName, FoodAmount amount, NutritionPer100g nutritionPer100g) {
         this.foodId = foodId;
         this.foodName = normalizeName(foodName);
-        this.amount = Objects.requireNonNull(amount, "amount");
+        this.amount = amount;
         this.nutritionPer100g = nutritionPer100g;
     }
 
-    /** 음식 목록에 있는 음식. 이름과 100그램당 영양은 저장할 때의 값이다. */
+    /** 음식 목록에 있는 음식. 이름과 100그램당 영양은 저장할 때의 값이고, 양은 1g 이상이다(Q-MEAL-03). */
     public static MealItem ofFood(
             long foodId, String foodName, NutritionPer100g nutritionPer100g, FoodAmount amount) {
+        if (Objects.requireNonNull(amount, "amount").isZero()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, FoodAmount.RANGE_MESSAGE);
+        }
         return new MealItem(
                 foodId,
                 foodName,
@@ -52,14 +54,19 @@ public class MealItem {
                 Objects.requireNonNull(nutritionPer100g, "nutritionPer100g"));
     }
 
-    /** 음식 목록에 없는 음식. 이름과 양만 있다. */
-    public static MealItem unlisted(String foodName, FoodAmount amount) {
-        return new MealItem(null, foodName, amount, null);
+    /** 음식 목록에 없는 음식. 이름만 받고 양과 100그램당 영양은 0이다(Q-MEAL-07). */
+    public static MealItem unlisted(String foodName) {
+        return new MealItem(null, foodName, FoodAmount.ZERO, NutritionPer100g.ZERO);
     }
 
-    /** 이 항목의 영양. 음식 목록에 없는 음식이면 비어 있다. */
-    public Optional<Nutrition> nutrition() {
-        return Optional.ofNullable(nutritionPer100g).map(per100g -> per100g.amountFor(amount));
+    /** 이 항목의 영양. 음식 목록에 없는 음식은 0이다. */
+    public Nutrition nutrition() {
+        return nutritionPer100g.amountFor(amount);
+    }
+
+    /** 음식 목록에 있는 음식인지. 아니면 화면에 "영양 정보 없음" 표시가 붙는다. */
+    public boolean isListed() {
+        return foodId != null;
     }
 
     private static String normalizeName(String name) {

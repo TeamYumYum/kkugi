@@ -12,9 +12,9 @@ class FoodAmountTest {
     // T1
     @Test
     void 범위_안의_정수만_만들어진다() {
-        assertThat(new FoodAmount(1).grams()).isEqualTo(1);
+        assertThat(new FoodAmount(0).grams()).isEqualTo(0);
         assertThat(new FoodAmount(5000).grams()).isEqualTo(5000);
-        for (int invalid : new int[] {0, 5001}) {
+        for (int invalid : new int[] {-1, 5001}) {
             assertThatThrownBy(() -> new FoodAmount(invalid))
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
