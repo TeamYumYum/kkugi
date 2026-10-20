@@ -11,6 +11,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // 카카오 로그인 SDK(S15P31E101-133). 이 저장소에서는 카카오 SDK만 받는다
+        maven {
+            url = uri("https://devrepo.kakao.com/nexus/content/groups/public/")
+            content { includeGroup("com.kakao.sdk") }
+        }
     }
 }
 

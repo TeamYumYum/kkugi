@@ -11,6 +11,14 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
+// 개인 로컬 값(커밋하지 않음). 서버 주소는 :core가, 카카오 앱 키는 여기서 읽는다(S15P31E101-150·133)
+val localProperties =
+    Properties().apply {
+        val file = rootProject.file("local.properties")
+        if (file.exists()) file.inputStream().use(::load)
+    }
+val kakaoNativeAppKey: String = localProperties.getProperty("KAKAO_NATIVE_APP_KEY", "")
+
 android {
     namespace = "com.nyamnyam"
     compileSdk = 36
@@ -22,6 +30,9 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        // 카카오 SDK 초기화 키와 카카오계정 로그인 리다이렉트 scheme(kakao{네이티브 앱 키})(S15P31E101-133)
+        buildConfigField("String", "KAKAO_NATIVE_APP_KEY", "\"$kakaoNativeAppKey\"")
+        manifestPlaceholders["kakaoScheme"] = "kakao$kakaoNativeAppKey"
     }
 
     compileOptions {
@@ -31,6 +42,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     lint {
@@ -55,18 +67,12 @@ kotlin {
     }
 }
 
-// release APK·AAB를 만들 때만 서버 주소(android/local.properties의 API_BASE_URL)를 요구한다.
-// check는 release 단위 테스트도 컴파일하므로 컴파일 단계에서는 막지 않는다. 값은 :core가 읽는다(S15P31E101-150)
-val apiBaseUrlConfigured =
-    Properties()
-        .apply {
-            val file = rootProject.file("local.properties")
-            if (file.exists()) file.inputStream().use(::load)
-        }.getProperty("API_BASE_URL", "")
-        .isNotBlank()
+// release APK·AAB를 만들 때만 서버 주소와 로그인 키를 요구한다. check는 release 단위 테스트도 컴파일하므로 컴파일 단계에서는 막지 않는다
+val releaseRequiredKeys = listOf("API_BASE_URL", "KAKAO_NATIVE_APP_KEY", "GOOGLE_WEB_CLIENT_ID")
 tasks.matching { it.name == "packageRelease" || it.name == "bundleRelease" }.configureEach {
     doFirst {
-        check(apiBaseUrlConfigured) { "release 빌드에는 android/local.properties의 API_BASE_URL이 필요하다" }
+        val missing = releaseRequiredKeys.filter { localProperties.getProperty(it, "").isBlank() }
+        check(missing.isEmpty()) { "release 빌드에는 android/local.properties의 ${missing.joinToString()} 값이 필요하다" }
     }
 }
 
@@ -93,6 +99,8 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.navigation.compose)
+    // 카카오 SDK 초기화(KakaoSdk.init)와 카카오계정 로그인 리다이렉트 Activity(S15P31E101-133)
+    implementation(libs.kakao.sdk.user)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
 }
