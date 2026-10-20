@@ -26,6 +26,16 @@ public enum ErrorCode {
     AUTH_TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "로그인이 만료되었다"),
     AUTH_REFRESH_INVALID(HttpStatus.UNAUTHORIZED, "다시 로그인해야 한다"),
 
+    // Member 온보딩·프로필(docs/design/models/member.md 1.1, Q-MEMBER-04·05·12)
+    MEMBER_NICKNAME_LENGTH(HttpStatus.BAD_REQUEST, "닉네임은 2자 이상 12자 이하여야 한다"),
+    MEMBER_NICKNAME_CHARACTER(HttpStatus.BAD_REQUEST, "닉네임에 쓸 수 없는 문자가 있다"),
+    MEMBER_HEIGHT_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "키는 100cm 이상 250cm 이하여야 한다"),
+    MEMBER_WEIGHT_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "몸무게는 20kg 이상 300kg 이하여야 한다"),
+    MEMBER_BIRTH_DATE_IN_FUTURE(HttpStatus.BAD_REQUEST, "생년월일은 미래일 수 없다"),
+    MEMBER_UNDER_MIN_AGE(HttpStatus.BAD_REQUEST, "만 14세 이상만 가입할 수 있다"),
+    MEMBER_ALREADY_ONBOARDED(HttpStatus.CONFLICT, "이미 온보딩을 마쳤다"),
+    MEMBER_NOT_ONBOARDED(HttpStatus.FORBIDDEN, "온보딩을 먼저 마쳐야 한다"),
+
     // Coaching 체중 기록(docs/requirements/coaching.md Q-COACH-15)
     WEIGHT_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "체중은 20kg 이상 300kg 이하여야 한다"),
     WEIGHT_DATE_IN_FUTURE(HttpStatus.BAD_REQUEST, "체중 기록 날짜는 미래일 수 없다"),

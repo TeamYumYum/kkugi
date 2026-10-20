@@ -1,8 +1,7 @@
 package com.ssafy.kkugi.domain.member.application;
 
 import com.ssafy.kkugi.domain.member.model.Member;
-import com.ssafy.kkugi.domain.member.model.SocialAccount;
-import com.ssafy.kkugi.domain.member.model.SocialAccountRepository;
+import com.ssafy.kkugi.domain.member.model.MemberRepository;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
@@ -28,7 +27,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class MemberAuthService {
 
-    private final SocialAccountRepository socialAccountRepository;
+    private final MemberRepository memberRepository;
     private final MemberRegistrar memberRegistrar;
     private final SocialIdentityVerifierRegistry verifiers;
     private final AuthTokenService authTokenService;
@@ -89,8 +88,7 @@ public class MemberAuthService {
     }
 
     private Optional<Member> findMember(SocialIdentity identity) {
-        return socialAccountRepository
-                .findByProviderAndProviderUserId(identity.provider(), identity.providerUserId())
-                .map(SocialAccount::getMember);
+        return memberRepository.findBySocialIdentity(
+                identity.provider(), identity.providerUserId());
     }
 }

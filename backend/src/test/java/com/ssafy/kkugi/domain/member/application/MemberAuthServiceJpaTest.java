@@ -8,7 +8,6 @@ import static org.mockito.BDDMockito.willAnswer;
 
 import com.ssafy.kkugi.domain.member.model.Member;
 import com.ssafy.kkugi.domain.member.model.MemberRepository;
-import com.ssafy.kkugi.domain.member.model.SocialAccountRepository;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import com.ssafy.kkugi.global.security.jwt.AuthTokenService;
 import com.ssafy.kkugi.global.security.jwt.TokenPair;
@@ -32,7 +31,6 @@ class MemberAuthServiceJpaTest {
 
     @Autowired private MemberAuthService service;
     @Autowired private MemberRepository memberRepository;
-    @Autowired private SocialAccountRepository socialAccountRepository;
     @MockitoSpyBean private MemberRegistrar memberRegistrar;
     @MockitoBean private SocialIdentityVerifierRegistry verifiers;
     @MockitoBean private AuthTokenService authTokenService;
@@ -47,7 +45,7 @@ class MemberAuthServiceJpaTest {
         kakaoVerifier = Mockito.mock(SocialIdentityVerifier.class);
         given(verifiers.get(SocialProvider.KAKAO)).willReturn(kakaoVerifier);
         given(authTokenService.issue(any())).willReturn(TOKENS);
-        otherRequestRegistrar = new MemberRegistrar(memberRepository, socialAccountRepository);
+        otherRequestRegistrar = new MemberRegistrar(memberRepository);
     }
 
     @Test
@@ -64,9 +62,9 @@ class MemberAuthServiceJpaTest {
         assertThat(first.onboarded()).isFalse();
         assertThat(memberRepository.count()).isEqualTo(membersBefore + 1);
         assertThat(
-                        socialAccountRepository
-                                .findByProviderAndProviderUserId(SocialProvider.KAKAO, "jpa-1")
-                                .map(account -> account.getMember().getId()))
+                        memberRepository
+                                .findBySocialIdentity(SocialProvider.KAKAO, "jpa-1")
+                                .map(Member::getId))
                 .contains(first.memberId());
     }
 
@@ -79,7 +77,7 @@ class MemberAuthServiceJpaTest {
         assertThatThrownBy(() -> memberRegistrar.register(identity))
                 .isInstanceOf(DataIntegrityViolationException.class);
 
-        // 소셜 계정 저장에 실패하면 같은 트랜잭션의 회원 저장도 롤백된다
+        // 회원과 함께 저장되는 소셜 계정이 유일 제약에 걸리면 같은 트랜잭션의 회원 저장도 롤백된다
         assertThat(memberRepository.count()).isEqualTo(membersBefore);
     }
 
