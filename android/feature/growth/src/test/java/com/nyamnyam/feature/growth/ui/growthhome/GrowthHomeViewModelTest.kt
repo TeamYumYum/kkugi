@@ -19,7 +19,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
-import java.time.DayOfWeek
 import java.time.DayOfWeek.FRIDAY
 import java.time.DayOfWeek.MONDAY
 import java.time.DayOfWeek.SATURDAY
@@ -56,11 +55,8 @@ class GrowthHomeViewModelTest {
             assertFalse(state.isLoading)
             assertFalse(state.hasError)
             val content = checkNotNull(state.content)
-            assertEquals("지현", content.nickname)
             assertEquals(7, content.dietStreakDays)
             assertEquals(2, content.workoutStreakWeeks)
-            assertEquals(3, content.workoutGoal)
-            assertEquals(2, content.workoutDoneThisWeek)
         }
     }
 
@@ -153,9 +149,7 @@ class GrowthHomeViewModelTest {
             val content = checkNotNull(viewModel.uiState.value.content)
             val days = listOf(MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY)
             assertEquals(days, content.dietWeek.map { it.dayOfWeek })
-            assertEquals(days, content.workoutWeek.map { it.dayOfWeek })
             assertEquals(listOf(WEDNESDAY), content.dietWeek.filter { it.isToday }.map { it.dayOfWeek })
-            assertEquals(listOf(WEDNESDAY), content.workoutWeek.filter { it.isToday }.map { it.dayOfWeek })
         }
     }
 
@@ -171,34 +165,6 @@ class GrowthHomeViewModelTest {
                 listOf(DayMark.DONE, DayMark.MISSED, DayMark.DONE, DayMark.IN_PROGRESS, DayMark.EMPTY, DayMark.EMPTY, DayMark.EMPTY),
                 dietWeek.map { it.mark },
             )
-        }
-    }
-
-    @Test
-    fun workoutWeekShowsWorkoutDaysAndRestDaysAsEmpty() {
-        runTest {
-            // 월·수(오늘) 운동, 화는 쉰 날
-            val viewModel = GrowthHomeViewModel(FakeGrowthRepository(summary = GrowthSamples.ongoing))
-            advanceUntilIdle()
-
-            val workoutWeek = checkNotNull(viewModel.uiState.value.content).workoutWeek
-            assertEquals(
-                listOf(DayMark.DONE, DayMark.EMPTY, DayMark.DONE, DayMark.EMPTY, DayMark.EMPTY, DayMark.EMPTY, DayMark.EMPTY),
-                workoutWeek.map { it.mark },
-            )
-        }
-    }
-
-    @Test
-    fun workoutTodayIsInProgressBeforeWorkingOut() {
-        runTest {
-            // 오늘 목요일, 이번 주에는 화요일만 운동
-            val viewModel = GrowthHomeViewModel(FakeGrowthRepository(summary = GrowthSamples.afterMiss))
-            advanceUntilIdle()
-
-            val today = checkNotNull(viewModel.uiState.value.content).workoutWeek.single { it.isToday }
-            assertEquals(DayOfWeek.THURSDAY, today.dayOfWeek)
-            assertEquals(DayMark.IN_PROGRESS, today.mark)
         }
     }
 }

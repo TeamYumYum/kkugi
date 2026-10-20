@@ -25,41 +25,16 @@ class GrowthHomeTextsTest {
     }
 
     @Test
-    fun workoutCaptionCountsRemainingInKorean() {
-        assertEquals(
-            "이번 주 목표 3회 중 2회 했어요. 일요일까지 한 번 더 하면 3주째가 돼요.",
-            GrowthHomeTexts.workoutStreakCaption(weeks = 2, goal = 3, done = 2),
-        )
-        assertEquals(
-            "이번 주 목표 3회 중 1회 했어요. 일요일까지 두 번 더 하면 1주째가 돼요.",
-            GrowthHomeTexts.workoutStreakCaption(weeks = 0, goal = 3, done = 1),
-        )
-        assertEquals(
-            "이번 주 목표 7회 중 2회 했어요. 일요일까지 5번 더 하면 1주째가 돼요.",
-            GrowthHomeTexts.workoutStreakCaption(weeks = 0, goal = 7, done = 2),
-        )
+    fun kkugiTitleHasNoNickname() {
+        // 플랜 S15P31E101-148 D1. 닉네임은 성장 조회 API가 주지 않는다
+        assertEquals("나의 꾸기", GrowthHomeTexts.kkugiTitle())
     }
 
     @Test
-    fun workoutCaptionWhenGoalIsMet() {
-        assertEquals(
-            "이번 주 목표 3회를 채웠어요. 일요일이 지나면 3주째가 돼요.",
-            GrowthHomeTexts.workoutStreakCaption(weeks = 2, goal = 3, done = 3),
-        )
-        // 목표보다 더 했어도 같은 문장이다
-        assertEquals(
-            "이번 주 목표 3회를 채웠어요. 일요일이 지나면 1주째가 돼요.",
-            GrowthHomeTexts.workoutStreakCaption(weeks = 0, goal = 3, done = 4),
-        )
-    }
-
-    @Test
-    fun koreanTimesUsesNativeWordsUpToFour() {
-        assertEquals("한 번", GrowthHomeTexts.koreanTimes(1))
-        assertEquals("두 번", GrowthHomeTexts.koreanTimes(2))
-        assertEquals("세 번", GrowthHomeTexts.koreanTimes(3))
-        assertEquals("네 번", GrowthHomeTexts.koreanTimes(4))
-        assertEquals("5번", GrowthHomeTexts.koreanTimes(5))
+    fun workoutCaptionTellsNextWeekWithoutCounts() {
+        // 플랜 S15P31E101-148 D2. 목표 횟수와 이번 주 운동 횟수는 서버가 주지 않아 문구에 넣지 않는다
+        assertEquals("이번 주 운동 목표를 채우면 일요일이 지나 3주째가 돼요.", GrowthHomeTexts.workoutStreakCaption(weeks = 2))
+        assertEquals("이번 주 운동 목표를 채우면 일요일이 지나 1주째가 돼요.", GrowthHomeTexts.workoutStreakCaption(weeks = 0))
     }
 
     @Test
@@ -76,10 +51,7 @@ class GrowthHomeTextsTest {
         assertEquals("화요일, 못 지킨 날", GrowthHomeTexts.dayCellDescription(missed, doneDescription = "목표 달성"))
         assertEquals("오늘, 진행 중", GrowthHomeTexts.dayCellDescription(today, doneDescription = "목표 달성"))
         assertEquals("목요일", GrowthHomeTexts.dayCellDescription(empty, doneDescription = "목표 달성"))
-        // 운동 칸은 채운 뜻이 다르다
-        assertEquals(
-            "오늘, 운동한 날",
-            GrowthHomeTexts.dayCellDescription(WeekDayCell(WEDNESDAY, isToday = true, mark = DayMark.DONE), doneDescription = "운동한 날"),
-        )
+        // 채운 칸의 뜻은 넘겨받은 말을 그대로 쓴다
+        assertEquals("월요일, 기록한 날", GrowthHomeTexts.dayCellDescription(done, doneDescription = "기록한 날"))
     }
 }

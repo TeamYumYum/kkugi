@@ -1,18 +1,20 @@
 package com.nyamnyam.feature.growth.data.model
 
-import java.time.DayOfWeek
+import java.time.LocalDate
 
 /**
- * 성장 탭이 보여 주는 꾸기와 두 스트릭의 현재 값(REQ-GROWTH-01·06·07·11·13).
- * 지금은 목데이터이고, Growth 서버 API가 생기면 그 응답을 이 모양으로 바꾼다.
- * 한 주는 한국 시간 월요일 0시부터 일요일 24시까지다(Q-GROWTH-09).
+ * 성장 탭이 보여 주는 꾸기와 두 스트릭의 현재 값(REQ-GROWTH-01·11). 성장 조회 API(`GET /api/v1/growth/me`,
+ * `contracts/openapi.json`의 `GrowthSummaryResponse`)와 같은 값만 담는다. 지금은 목데이터이고, `:core` 생성 DTO가 생기면
+ * Repository가 그 응답을 이 모양으로 바꾼다.
  *
- * @property nickname 꾸기 이름 앞에 붙는 회원 닉네임
- * @property today 한국 시간 기준 오늘의 요일. 이번 주 칸에서 "오늘"을 표시할 때 쓴다
+ * 닉네임, 이번 주 운동한 요일, 운동 횟수, 주간 목표는 서버가 주지 않으므로 담지 않는다(Q-GROWTH-10·11).
+ *
+ * @property started 꾸기를 받았는지. 온보딩 전 회원은 false이고 두 스트릭이 0이다
+ * @property today 한국 시간 기준 오늘(REQ-NF-06). 서버가 아니라 Repository가 기기 시계로 정한다. 이번 주 칸과 "오늘" 표시에 쓴다
  */
 data class GrowthSummary(
-    val nickname: String,
-    val today: DayOfWeek,
+    val started: Boolean,
+    val today: LocalDate,
     val dietStreak: DietStreak,
     val workoutStreak: WorkoutStreak,
 )
@@ -22,11 +24,13 @@ data class GrowthSummary(
  * 달성 판정은 Coaching이 그날 자정에 한 번 하므로(ADR-0015), 오늘은 아직 판정 결과가 없다.
  *
  * @property days 지금 이어지고 있는 일수. 온보딩 직후는 0이다
- * @property thisWeek 이번 주에 판정이 끝난 날의 결과. 판정 전인 날(오늘, 앞으로 올 날, 가입 전)은 넣지 않는다
+ * @property longestDays 가장 길었던 일수. 화면에는 아직 보여 주지 않는다(Q-GROWTH-05)
+ * @property thisWeek 이번 주(한국 시간 월요일부터 오늘까지) 판정이 끝난 날의 결과. 판정이 없는 날은 넣지 않는다
  */
 data class DietStreak(
     val days: Int,
-    val thisWeek: Map<DayOfWeek, DayResult>,
+    val longestDays: Int,
+    val thisWeek: Map<LocalDate, DayResult>,
 )
 
 /** 하루 목표 판정 결과. */
@@ -40,13 +44,9 @@ enum class DayResult {
  * 주중에 목표를 채워도 주가 끝날 때 반영된다.
  *
  * @property weeks 지금 이어지고 있는 주수. 온보딩 직후는 0이다
- * @property workoutDays 이번 주에 운동한 요일
- * @property weeklyGoal 주간 운동 목표 횟수. 정하는 방법은 미결이다(Q-GROWTH-10)
- * @property doneThisWeek 이번 주에 목표 횟수로 인정된 운동 횟수. 세는 기준은 미결이다(Q-GROWTH-11)
+ * @property longestWeeks 가장 길었던 주수. 화면에는 아직 보여 주지 않는다(Q-GROWTH-05)
  */
 data class WorkoutStreak(
     val weeks: Int,
-    val workoutDays: Set<DayOfWeek>,
-    val weeklyGoal: Int,
-    val doneThisWeek: Int,
+    val longestWeeks: Int,
 )
