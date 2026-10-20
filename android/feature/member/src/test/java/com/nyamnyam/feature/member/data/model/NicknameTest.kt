@@ -32,8 +32,16 @@ class NicknameTest {
 
     @Test
     fun rejectsControlCharacters() {
-        assertEquals(InputCheck.Invalid(NicknameError.CONTROL_CHARACTER), Nickname.check("꾸기\t왕"))
-        assertEquals(InputCheck.Invalid(NicknameError.CONTROL_CHARACTER), Nickname.check("꾸기\n왕"))
+        assertEquals(InputCheck.Invalid(NicknameError.INVALID_CHARACTER), Nickname.check("꾸기\t왕"))
+        assertEquals(InputCheck.Invalid(NicknameError.INVALID_CHARACTER), Nickname.check("꾸기\n왕"))
+    }
+
+    /** 짝 없는 서로게이트는 서버도 거절한다. 짝이 맞는 이모지는 한 글자다 */
+    @Test
+    fun unpairedSurrogateIsInvalidCharacter() {
+        assertEquals(InputCheck.Invalid(NicknameError.INVALID_CHARACTER), Nickname.check("꾸기\uD800"))
+        assertEquals(InputCheck.Invalid(NicknameError.INVALID_CHARACTER), Nickname.check("\uDC00꾸기"))
+        assertEquals(InputCheck.Valid("꾸기\uD83D\uDE00"), Nickname.check("꾸기\uD83D\uDE00"))
     }
 
     @Test

@@ -7,6 +7,8 @@ import com.nyamnyam.feature.member.data.model.BirthDateError
 import com.nyamnyam.feature.member.data.model.Gender
 import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.MeasureError
+import com.nyamnyam.feature.member.data.model.NicknameError
+import com.nyamnyam.feature.member.data.model.OnboardingRejection
 import com.nyamnyam.feature.member.data.model.OnboardingResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -220,7 +222,7 @@ class OnboardingViewModelTest {
     fun failureStaysAndRetrySucceeds() =
         runTest {
             val repository =
-                FakeMemberRepository(onboardingResults = listOf(OnboardingResult.Failure, OnboardingResult.Completed))
+                FakeMemberRepository(onboardingResults = listOf(OnboardingResult.Failure, OnboardingResult.Completed("지현")))
             val viewModel = viewModel(repository)
             val events = collectEvents(viewModel)
             viewModel.fillUntilNickname()
@@ -238,6 +240,72 @@ class OnboardingViewModelTest {
 
             assertEquals(2, repository.submittedProfiles.size)
             assertEquals(OnboardingStep.MEET, viewModel.uiState.value.step)
+        }
+
+    @Test
+    fun rejectedNicknameShowsOnNicknameStep() =
+        runTest {
+            val repository =
+                FakeMemberRepository(onboardingResults = listOf(OnboardingResult.Rejected(OnboardingRejection.NICKNAME_CHARACTER)))
+            val viewModel = viewModel(repository)
+            val events = collectEvents(viewModel)
+            viewModel.fillUntilNickname()
+            viewModel.onNicknameChange("지현")
+
+            viewModel.onNext()
+            advanceUntilIdle()
+
+            assertEquals(OnboardingStep.NICKNAME, viewModel.uiState.value.step)
+            assertEquals(NicknameError.INVALID_CHARACTER, viewModel.uiState.value.errors.nickname)
+            assertFalse(viewModel.uiState.value.isSubmitting)
+            assertTrue(events.isEmpty())
+        }
+
+    @Test
+    fun rejectedBodyFieldGoesBackToBodyStep() =
+        runTest {
+            val repository =
+                FakeMemberRepository(onboardingResults = listOf(OnboardingResult.Rejected(OnboardingRejection.HEIGHT_OUT_OF_RANGE)))
+            val viewModel = viewModel(repository)
+            viewModel.fillUntilNickname()
+            viewModel.onNicknameChange("지현")
+
+            viewModel.onNext()
+            advanceUntilIdle()
+
+            assertEquals(OnboardingStep.BODY, viewModel.uiState.value.step)
+            assertEquals(MeasureError.OUT_OF_RANGE, viewModel.uiState.value.errors.height)
+            assertEquals("163", viewModel.uiState.value.height)
+        }
+
+    @Test
+    fun loginRequiredIsHeldAsState() =
+        runTest {
+            val viewModel = viewModel(FakeMemberRepository(onboardingResults = listOf(OnboardingResult.LoginRequired)))
+            val events = collectEvents(viewModel)
+            viewModel.fillUntilNickname()
+            viewModel.onNicknameChange("지현")
+
+            viewModel.onNext()
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.loginRequired)
+            assertFalse(viewModel.uiState.value.isSubmitting)
+            assertTrue(events.isEmpty())
+        }
+
+    @Test
+    fun completedShowsServerNickname() =
+        runTest {
+            val viewModel = viewModel(FakeMemberRepository(onboardingResults = listOf(OnboardingResult.Completed("꾸기 친구"))))
+            viewModel.fillUntilNickname()
+            viewModel.onNicknameChange("지현")
+
+            viewModel.onNext()
+            advanceUntilIdle()
+
+            assertEquals(OnboardingStep.MEET, viewModel.uiState.value.step)
+            assertEquals("꾸기 친구", viewModel.uiState.value.nickname)
         }
 
     @Test

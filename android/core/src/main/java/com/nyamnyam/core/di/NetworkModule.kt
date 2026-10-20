@@ -15,6 +15,7 @@ import com.nyamnyam.core.network.BearerInterceptor
 import com.nyamnyam.core.network.NetworkConfig
 import com.nyamnyam.core.network.networkConverterFactory
 import com.nyamnyam.core.network.service.AuthService
+import com.nyamnyam.core.network.service.MemberService
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -80,6 +81,10 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideAuthService(retrofit: Retrofit): AuthService = retrofit.create(AuthService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideMemberService(retrofit: Retrofit): MemberService = retrofit.create(MemberService::class.java)
 
     @Provides
     @Singleton

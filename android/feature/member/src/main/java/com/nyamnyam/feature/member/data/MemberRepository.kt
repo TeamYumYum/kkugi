@@ -20,7 +20,11 @@ interface MemberRepository {
      */
     suspend fun suggestedNickname(): String?
 
-    /** 온보딩을 마친다(REQ-MEMBER-05·06). 네트워크나 서버 실패는 예외 대신 [OnboardingResult.Failure]로 돌려준다. */
+    /**
+     * 서버에 온보딩을 낸다(REQ-MEMBER-05·06). 실패는 예외 대신 결과로 돌려준다.
+     * 이미 마친 회원은 [OnboardingResult.AlreadyOnboarded], 서버가 입력을 거절하면 [OnboardingResult.Rejected],
+     * 토큰이 통하지 않으면 [OnboardingResult.LoginRequired], 그 밖의 실패는 [OnboardingResult.Failure]다.
+     */
     suspend fun completeOnboarding(profile: OnboardingProfile): OnboardingResult
 
     /**
@@ -39,6 +43,6 @@ interface MemberRepository {
     /** 마지막으로 로그인한 제공자. 로그인 화면의 "최근 로그인" 표시에 쓴다 */
     suspend fun lastLoginProvider(): SocialProvider?
 
-    /** 저장된 토큰과 온보딩 여부로 앱의 첫 화면을 고른다(REQ-MEMBER-07) */
+    /** 저장된 토큰과 서버의 온보딩 여부로 앱의 첫 화면을 고른다(REQ-MEMBER-07). 서버에 닿지 않으면 폰에 남은 온보딩 여부로 고른다 */
     suspend fun startDestination(): StartDestination
 }

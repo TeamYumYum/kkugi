@@ -6,11 +6,15 @@ import androidx.lifecycle.viewModelScope
 import com.nyamnyam.feature.member.data.MemberRepository
 import com.nyamnyam.feature.member.data.model.ActivityLevel
 import com.nyamnyam.feature.member.data.model.BirthDate
+import com.nyamnyam.feature.member.data.model.BirthDateError
 import com.nyamnyam.feature.member.data.model.Gender
 import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.HeightCm
+import com.nyamnyam.feature.member.data.model.MeasureError
 import com.nyamnyam.feature.member.data.model.Nickname
+import com.nyamnyam.feature.member.data.model.NicknameError
 import com.nyamnyam.feature.member.data.model.OnboardingProfile
+import com.nyamnyam.feature.member.data.model.OnboardingRejection
 import com.nyamnyam.feature.member.data.model.OnboardingResult
 import com.nyamnyam.feature.member.data.model.WeightKg
 import com.nyamnyam.feature.member.data.model.errorOrNull
@@ -168,17 +172,38 @@ class OnboardingViewModel internal constructor(
                     OnboardingResult.Failure
                 }
             when (result) {
-                OnboardingResult.Completed ->
-                    update { it.copy(step = OnboardingStep.MEET, nickname = nicknameValue, isSubmitting = false) }
+                is OnboardingResult.Completed ->
+                    update { it.copy(step = OnboardingStep.MEET, nickname = result.nickname, isSubmitting = false) }
                 OnboardingResult.AlreadyOnboarded -> {
                     update { it.copy(isSubmitting = false) }
                     finish()
                 }
+                is OnboardingResult.Rejected -> update { showRejection(it.copy(isSubmitting = false), result.reason) }
+                OnboardingResult.LoginRequired -> update { it.copy(isSubmitting = false, loginRequired = true) }
                 OnboardingResult.Failure -> {
                     update { it.copy(isSubmitting = false) }
                     _events.send(OnboardingEvent.SubmitFailed)
                 }
             }
+        }
+    }
+
+    /** 서버가 거절한 항목을 그 단계에 표시한다. 닉네임은 지금 단계에 머물고, 신체 정보는 그 단계로 돌아간다 */
+    private fun showRejection(
+        state: OnboardingUiState,
+        reason: OnboardingRejection,
+    ): OnboardingUiState {
+        val nicknameLength =
+            if (Nickname.length(state.nickname) < Nickname.MIN_LENGTH) NicknameError.TOO_SHORT else NicknameError.TOO_LONG
+        val body = state.copy(step = OnboardingStep.BODY)
+        return when (reason) {
+            OnboardingRejection.NICKNAME_LENGTH -> state.copy(errors = OnboardingErrors(nickname = nicknameLength))
+            OnboardingRejection.NICKNAME_CHARACTER ->
+                state.copy(errors = OnboardingErrors(nickname = NicknameError.INVALID_CHARACTER))
+            OnboardingRejection.HEIGHT_OUT_OF_RANGE -> body.copy(errors = OnboardingErrors(height = MeasureError.OUT_OF_RANGE))
+            OnboardingRejection.WEIGHT_OUT_OF_RANGE -> body.copy(errors = OnboardingErrors(weight = MeasureError.OUT_OF_RANGE))
+            OnboardingRejection.BIRTH_DATE_IN_FUTURE -> body.copy(errors = OnboardingErrors(birthDate = BirthDateError.FUTURE))
+            OnboardingRejection.UNDER_MIN_AGE -> body.copy(errors = OnboardingErrors(birthDate = BirthDateError.TOO_YOUNG))
         }
     }
 
