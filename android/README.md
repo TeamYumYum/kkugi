@@ -34,13 +34,16 @@ android/gradlew -p android :konsist-test:test
 `check`는 ktlint(`ktlintCheck`), Android Lint(`abortOnError`, 접근성 검사 오류), 단위 테스트를 함께 돈다. 형식은
 `android/gradlew -p android ktlintFormat`으로 맞춘다(`ktlint_official`, `.editorconfig`).
 
-JDK 17 이상(권장 21)과 Android SDK(compileSdk 36)가 필요하다. SDK 경로는 `ANDROID_HOME` 또는 `android/local.properties`의
+JDK 17 또는 21(권장 21)과 Android SDK(compileSdk 36)가 필요하다. SDK 경로는 `ANDROID_HOME` 또는 `android/local.properties`의
 `sdk.dir`로 준다(`local.properties`는 커밋하지 않는다).
+
+JDK 25로 실행하면 Gradle 8.14.3에 든 Kotlin이 JDK 버전 문자열을 읽지 못해 `What went wrong: 25.0.4.1`처럼 버전 번호 한 줄만
+남기고 실패한다. Android Studio에 들어 있는 JDK(jbr)도 25일 수 있으므로 터미널의 `JAVA_HOME`과 Studio의 Gradle JDK를 함께 확인한다.
 
 ## Android Studio에서 열기
 
 저장소 루트가 아니라 **`android/` 디렉터리**를 연다(File → Open → `android`). Gradle 동기화 뒤 실행 구성에서 `app`(폰 에뮬레이터)
-또는 `wear`(Wear OS 에뮬레이터)를 고른다. Gradle JDK는 Settings → Build Tools → Gradle에서 17 이상으로 둔다.
+또는 `wear`(Wear OS 에뮬레이터)를 고른다. Gradle JDK는 Settings → Build Tools → Gradle에서 17 또는 21로 둔다. 25는 위 이유로 쓰지 않는다.
 
 ## 화면·Repository 추가 (ai-dev-harness 스캐폴드)
 
