@@ -12,6 +12,12 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.openapi.generator)
+    alias(libs.plugins.room)
+}
+
+// Room 스키마 이력. 버전마다 JSON을 core/schemas/에 남기고 커밋한다. 다음 버전의 마이그레이션 검증이 이 파일을 읽는다(S15P31E101-164)
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 // 개인 로컬 값(커밋하지 않음). 서버 주소 API_BASE_URL을 읽는다. 없으면 debug는 NetworkConfig의 기본값을 쓴다

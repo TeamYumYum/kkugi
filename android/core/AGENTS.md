@@ -30,7 +30,18 @@ android 공통 관점 외에 추가 관점은 없다.
 
 - `:core` 변경은 공통 경로 변경이므로 Android 공통 담당의 승인이 필요하다(Git 컨벤션 4장, [역할 분배](../../docs/roles.md)).
 - 식사 기록과 식사 사진은 Room이나 파일로 기기에 보관하지 않는다. 폰의 오프라인 쓰기는 운동 기록만이다([ADR-0023](../../docs/adr/0023-phone-offline-write-workout-only.md)).
-- Room 스키마 내보내기와 마이그레이션 테스트 방식은 `TODO(확인 필요: 첫 Workout 테이블을 확정할 때 정한다)`이다.
+- Room 스키마는 Room Gradle 플러그인으로 `android/core/schemas/`에 버전별 JSON으로 내보내고 커밋한다. 이 JSON은 손으로 고치지 않는다.
+  테이블이나 컬럼을 바꾸면 출시 전후와 관계없이 `NyamDatabase`의 `version`을 올리고, 새 버전 JSON을 함께 커밋한다. 이미 커밋한 버전의 JSON은 바꾸지 않는다.
+- debug 빌드만 마이그레이션이 없는 버전 상승과 버전 하강에서 로컬 DB를 지우고 새로 만든다(`DatabaseModule`). 팀원 기기에서 스키마 변경 뒤 앱이 종료되지 않게 하려는 것이며,
+  지워지는 것은 개발 기기의 로컬 기록뿐이다. release 빌드에는 이 설정을 두지 않는다. 아직 서버로 보내지 않은 운동 기록이 사라지기 때문이다.
+- 버전이 같은데 테이블 구조가 다르면 debug에서도 앱이 DB를 열 때 종료된다. Room이 구조 지문을 비교해 거부하기 때문이다. 버전을 올리지 않고
+  엔티티만 바꾸면 이렇게 되므로 리뷰에서 기존 버전 JSON의 수정을 거부한다. 테이블을 바꾸는 두 브랜치가 같은 버전 번호를 쓰면 나중에 병합하는
+  쪽이 버전을 하나 더 올린다. 개발 기기에서 이 종료를 만나면 `adb shell pm clear com.nyamnyam`으로 앱 데이터를 지운다.
+- `demo/mvp1` 태그를 붙이기 전에 debug의 자동 삭제를 데모 전 버전에서만 동작하도록(`fallbackToDestructiveMigrationFrom`) 좁힌다. 그러지 않으면 데모 이후
+  빠뜨린 마이그레이션을 debug가 가리고, debug 빌드를 깐 데모 기기의 미업로드 운동 기록이 지워진다.
+- 첫 데모 태그(`demo/mvp1`) 이후의 스키마 변경은 마이그레이션을 반드시 둔다. 단순한 변경은 `@AutoMigration`을 먼저 쓰고, 안 되는 변경만 `Migration`을 직접 쓴다.
+  그 첫 MR이 `androidx.room:room-testing`의 `MigrationTestHelper` 테스트를 `android/core/src/androidTest/`에 더한다. 이 테스트는 기기나 에뮬레이터가 필요해
+  `android-verify`에 포함되지 않으므로, `android/gradlew -p android :core:connectedDebugAndroidTest`로 실행한 결과를 MR 검증 절에 적는다.
 - 서버 DTO는 빌드 때 `contracts/openapi.json`에서 `build/generated/openapi`에 생성되고 커밋하지 않는다(ADR-0009). 직렬화는 `NetworkJson`
   하나로 하며 모르는 필드는 무시한다. 계약의 `number`는 `BigDecimal`이다. 계약에 없는 enum 값처럼 읽을 수 없는 응답은 `apiCall`이
   `ApiException(code = "UNKNOWN")`으로 바꾸므로, 기능 코드는 `ApiException`만 잡는다. 생성 DTO는 리플렉션 없이 직렬화되므로 R8 규칙은
