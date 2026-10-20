@@ -48,6 +48,5 @@
 | Q-WORKOUT-15·16·17 | 미전송 기록 표시, 저장 실패 안내, 과거 기록 허용 기간 | REQ-WORKOUT-20·22 |
 | Q-WORKOUT-19 | 미전송 상태의 완료 화면 스트릭 표시 | REQ-WORKOUT-25 |
 | Q-WORKOUT-21 | 기록 삭제 시 반영 | REQ-WORKOUT-30 |
-| Q-GROWTH-05·06 | 최장 스트릭 표시, 유예 | REQ-GROWTH-06·07·13 |
 | Q-GROWTH-10·11 | 주간 목표 설정, 운동 횟수 집계 | REQ-GROWTH-13 |
-| Q-GROWTH-13 | 지연 저장·수정 시 스트릭 재계산 | REQ-GROWTH-06·07·13 |
+| Q-GROWTH-13 | 운동 기록의 늦은 업로드·삭제 시 운동 스트릭 재계산(식단은 2026-10-20 결정) | REQ-GROWTH-07·13 |
