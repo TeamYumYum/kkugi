@@ -1,13 +1,9 @@
 package com.ssafy.kkugi.domain.member.application;
 
 import com.ssafy.kkugi.domain.member.event.MemberOnboarded;
-import com.ssafy.kkugi.domain.member.model.BirthDate;
 import com.ssafy.kkugi.domain.member.model.BodyInfo;
-import com.ssafy.kkugi.domain.member.model.HeightCm;
 import com.ssafy.kkugi.domain.member.model.Member;
 import com.ssafy.kkugi.domain.member.model.MemberRepository;
-import com.ssafy.kkugi.domain.member.model.MemberWeightKg;
-import com.ssafy.kkugi.domain.member.model.Nickname;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -28,21 +24,16 @@ public class MemberOnboardingService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
-    public Member completeOnboarding(Long memberId, OnboardingCommand command) {
+    public Member completeOnboarding(Long memberId, ProfileCommand command) {
         Member member =
                 memberRepository
                         .findByIdForUpdate(memberId)
                         .orElseThrow(
                                 () -> new BusinessException(ErrorCode.NOT_FOUND, "회원을 찾을 수 없다"));
-        BodyInfo bodyInfo =
-                BodyInfo.of(
-                        command.gender(),
-                        BirthDate.of(command.birthDate(), clock.today()),
-                        HeightCm.of(command.heightCm()),
-                        MemberWeightKg.of(command.weightKg()),
-                        command.activityLevel());
+        // 신체 정보를 닉네임보다 먼저 확인한다. 둘 다 틀리면 신체 정보 오류가 나간다(-33과 같은 순서)
+        BodyInfo bodyInfo = command.toBodyInfo(clock.today());
         member.completeOnboarding(
-                Nickname.of(command.nickname()), bodyInfo, command.healthGoal(), clock.now());
+                command.toNickname(), bodyInfo, command.healthGoal(), clock.now());
         eventPublisher.publishEvent(new MemberOnboarded(member.getId()));
         return member;
     }

@@ -127,8 +127,8 @@ class MemberOnboardingServiceTest {
                 .getId();
     }
 
-    private static OnboardingCommand command(String nickname) {
-        return new OnboardingCommand(
+    private static ProfileCommand command(String nickname) {
+        return new ProfileCommand(
                 nickname,
                 HealthGoal.LOSE,
                 Gender.FEMALE,

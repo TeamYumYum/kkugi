@@ -1,6 +1,6 @@
 package com.ssafy.kkugi.domain.member.presentation.dto.request;
 
-import com.ssafy.kkugi.domain.member.application.OnboardingCommand;
+import com.ssafy.kkugi.domain.member.application.ProfileCommand;
 import com.ssafy.kkugi.domain.member.model.ActivityLevel;
 import com.ssafy.kkugi.domain.member.model.Gender;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
@@ -42,8 +42,8 @@ public record OnboardingRequest(
         @Schema(description = "활동량 다섯 단계", requiredMode = Schema.RequiredMode.REQUIRED) @NotNull
                 ActivityLevel activityLevel) {
 
-    public OnboardingCommand toCommand() {
-        return new OnboardingCommand(
+    public ProfileCommand toCommand() {
+        return new ProfileCommand(
                 nickname, healthGoal, gender, birthDate, heightCm, weightKg, activityLevel);
     }
 }
