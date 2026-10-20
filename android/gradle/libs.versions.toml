@@ -81,3 +81,5 @@ hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-gradle" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 openapi-generator = { id = "org.openapi.generator", version.ref = "openapi-generator" }
+# Room 스키마 JSON 내보내기(S15P31E101-164). 버전은 Room 라이브러리와 같다
+room = { id = "androidx.room", version.ref = "room" }

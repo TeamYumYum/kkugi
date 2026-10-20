@@ -127,4 +127,3 @@ android/gradlew -p android ktlintFormat
 
 - 워치 `com.google.android.wearable.standalone`: Companion(ADR-02)이라 `false`로 두었다. 워치 단독 설치를 허용할지 배포 정책과 함께 정한다
 - `:core`가 Retrofit을 `api`로 노출하므로 `:wear` 클래스패스에도 Retrofit·OkHttp가 들어간다. import는 컨벤션 테스트가 막지만 모듈 분리(`:core` 쪼개기) 여부는 필요해질 때 정한다
-- Room 스키마 내보내기(`exportSchema`)와 마이그레이션 테스트 방식: 첫 Workout 테이블 확정 때 정한다
