@@ -59,6 +59,7 @@
 | [ADR-0023](0023-phone-offline-write-workout-only.md) | 네트워크가 없으면 식사를 기록하지 않는다 | 채택 |
 | [ADR-0024](0024-context-manager-ownership.md) | 컨텍스트 관리자가 자기 컨텍스트를 개발하고, 다른 컨텍스트에 영향을 줄 때만 그 관리자가 리뷰한다 | 채택 |
 | [ADR-0025](0025-surface-task-unit.md) | 사용자 기능은 포인트 없는 스토리로 묶고, 브랜치와 MR은 표면별 작업 단위로 낸다 | 제안 |
+| [ADR-0026](0026-agent-telemetry-ingest.md) | AI 에이전트 텔레메트리는 관측 서버의 인증 수신 지점(TLS·팀원 토큰)으로 받는다 | 제안 |
 
 ADR-0002의 루틴 전달·Tile 범위와 ADR-0005·0008의 과거 기능 예시는 ADR-0014를 따른다. Companion, 모듈 의존, 도메인 통신 규칙은 유지한다.
 

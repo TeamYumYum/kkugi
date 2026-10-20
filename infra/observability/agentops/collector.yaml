@@ -1,0 +1,42 @@
+# AI 에이전트 텔레메트리 수집기(ADR-0026). caddy를 거친 Claude Code 텔레메트리와 `.harness/telemetry.py push` 기록을 받는다.
+# 지표 → Prometheus remote write, 로그·이벤트 → Loki OTLP. caddy가 넣은 X-Harness-Member를 리소스 속성 member로 붙인다.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        include_metadata: true   # 요청 헤더(X-Harness-Member)를 아래 resource/member가 읽는다
+
+processors:
+  memory_limiter:
+    check_interval: 5s
+    limit_percentage: 75
+    spike_limit_percentage: 20
+  resource/member:   # batch보다 앞에 둔다(batch를 지나면 요청 헤더가 사라진다)
+    attributes:
+      - key: member
+        from_context: metadata.x-harness-member
+        action: upsert
+  deltatocumulative:   # Claude Code 지표 기본 temporality는 delta. Prometheus에는 누적으로 넣는다
+    max_stale: 24h
+  batch: {}
+
+exporters:
+  prometheusremotewrite:
+    endpoint: http://prometheus:9090/api/v1/write
+    resource_to_telemetry_conversion:
+      enabled: true   # member·service.name 같은 리소스 속성을 레이블로(사람·도구별로 나눠 본다)
+  otlphttp/loki:
+    # Loki 레이블은 기본 승격 속성(service.name 등)만 쓰고 member·session.id는 structured metadata로 둔다(Loki 라벨 정책)
+    endpoint: http://loki:3100/otlp
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/member, deltatocumulative, batch]
+      exporters: [prometheusremotewrite]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/member, batch]
+      exporters: [otlphttp/loki]

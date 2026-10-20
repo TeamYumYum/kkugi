@@ -1,9 +1,12 @@
-# 관측 서버 전용 compose(ADR-0020). 관측 저장소와 Grafana만 띄우고, backend와 Alloy는 backend 서버에 남는다.
+# 관측 서버 전용 compose(ADR-0020). 관측 저장소와 Grafana, AI 에이전트 텔레메트리 수신 지점(ADR-0026)을 띄우고, backend와 Alloy는 backend 서버에 남는다.
 # 설정 파일은 로컬 overlay(docker-compose.observability.yml)와 같은 observability/ 아래 파일을 쓴다. 저장소 루트에서:
 #   docker compose -f infra/docker-compose.observability-server.yml --env-file infra/.env up -d
 # 데이터는 backend 서버의 Alloy가 보내기만 한다: 지표 → 9090(remote write), 로그 → 3100, 추적 → 4317(OTLP gRPC).
 # 수신 포트(9090·3100·4317)는 인증이 없으므로 Lightsail 방화벽에서 backend 서버의 공인 IP(/32)만 허용한다.
 # Grafana는 127.0.0.1에만 열고 SSH 터널로 접속한다. 이미지 버전은 로컬 overlay와 같게 고정한다.
+# AI 에이전트 텔레메트리(ADR-0026): 팀원 PC → caddy(443, TLS·팀원 토큰) → agentops-collector → Prometheus·Loki.
+# caddy만 80·443을 연다(80은 인증서 발급·https 이동). 토큰과 팀원 이름은 서버의 infra/observability/agentops/members.caddy에만 둔다.
+# AGENTOPS_DOMAIN(.env)과 members.caddy가 없으면 이 compose의 어떤 서비스도 띄울 수 없다(Runbook 1절).
 
 name: kkugi-observability
 
@@ -73,8 +76,44 @@ services:
     ports:
       - "127.0.0.1:${GRAFANA_HOST_PORT:-3000}:3000"
 
+  agentops-collector:
+    <<: *defaults
+    # ai-dev-harness core/observability와 같은 버전·digest
+    image: otel/opentelemetry-collector-contrib:0.162.0@sha256:39923a8e431bd1f57be82411999d389fcfe40857492e4365456d97a4c1f74be6
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./observability/agentops/collector.yaml:/etc/otelcol/config.yaml:ro
+    # 포트를 열지 않는다. 인증은 caddy가 하므로 caddy를 거쳐서만 받는다
+    depends_on:
+      - prometheus
+      - loki
+
+  caddy:
+    <<: *defaults
+    image: caddy:2.10.2-alpine
+    environment:
+      AGENTOPS_DOMAIN: ${AGENTOPS_DOMAIN:?infra/.env에 AGENTOPS_DOMAIN을 넣으세요}
+    volumes:
+      - ./observability/agentops/Caddyfile:/etc/caddy/Caddyfile:ro
+      # 파일이 없으면 Docker가 그 자리에 빈 디렉터리를 만들고 caddy가 재시작을 반복한다. 없으면 compose가 바로 멈추게 한다
+      - type: bind
+        source: ./observability/agentops/members.caddy
+        target: /etc/caddy/members.caddy
+        read_only: true
+        bind:
+          create_host_path: false
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - agentops-collector
+    ports:
+      - "80:80"
+      - "443:443"
+
 volumes:
   loki-data:
   tempo-data:
   prometheus-data:
   grafana-data:
+  caddy-data:
+  caddy-config:
