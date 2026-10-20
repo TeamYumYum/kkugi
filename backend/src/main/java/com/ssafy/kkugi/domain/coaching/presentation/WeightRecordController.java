@@ -38,7 +38,8 @@ public class WeightRecordController {
             description =
                     "그날 기록이 없으면 만들고 있으면 체중을 바꾼다. 만들면 201, 바꾸면 200이다. 날짜는 한국 시간 기준이다."
                             + " 오류: WEIGHT_OUT_OF_RANGE(400) 체중이 20-300kg 밖, WEIGHT_DATE_IN_FUTURE(400) 오늘보다 뒤 날짜,"
-                            + " INVALID_INPUT(400) 체중이 없거나 날짜 형식이 틀리거나 1900-01-01보다 이른 날짜")
+                            + " INVALID_INPUT(400) 체중이 없거나 날짜 형식이 틀리거나 1900-01-01보다 이른 날짜,"
+                            + " MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "200",
             description = "있던 기록의 체중을 바꿨다")
@@ -69,7 +70,8 @@ public class WeightRecordController {
             summary = "체중 기록 목록",
             description =
                     "기간 안의 자기 기록을 날짜 오름차순으로 돌려준다. 양 끝 날짜를 포함하고 기록이 없는 날은 빠진다."
-                            + " 오류: INVALID_INPUT(400) from·to가 없거나, from이 to보다 늦거나, 기간이 366일을 넘음")
+                            + " 오류: INVALID_INPUT(400) from·to가 없거나, from이 to보다 늦거나, 기간이 366일을 넘음,"
+                            + " MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원")
     @GetMapping
     public ResponseEntity<ApiResponse<WeightRecordListResponse>> list(
             @Valid @ParameterObject @ModelAttribute WeightRecordListRequest request,

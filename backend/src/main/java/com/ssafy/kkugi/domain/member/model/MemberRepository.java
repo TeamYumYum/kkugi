@@ -1,7 +1,9 @@
 package com.ssafy.kkugi.domain.member.model;
 
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,4 +16,11 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     Optional<Member> findBySocialIdentity(
             @Param("provider") SocialProvider provider,
             @Param("providerUserId") String providerUserId);
+
+    boolean existsByIdAndOnboardedAtIsNotNull(Long id);
+
+    /** 쓰기 잠금으로 읽는다. 같은 회원의 온보딩이 겹치면 뒤쪽은 앞쪽이 커밋할 때까지 기다린 뒤 온보딩 완료 상태를 읽는다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Member m where m.id = :id")
+    Optional<Member> findByIdForUpdate(@Param("id") Long id);
 }

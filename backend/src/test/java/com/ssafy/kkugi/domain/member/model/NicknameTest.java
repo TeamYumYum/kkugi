@@ -59,6 +59,13 @@ class NicknameTest {
         assertRejected(raw, ErrorCode.MEMBER_NICKNAME_CHARACTER);
     }
 
+    // 짝 없는 서로게이트는 utf8mb4에 저장하면 ?로 바뀐다
+    @ParameterizedTest
+    @ValueSource(strings = {"a\uD800", "\uDC00가"})
+    void rejectsUnpairedSurrogates(String raw) {
+        assertRejected(raw, ErrorCode.MEMBER_NICKNAME_CHARACTER);
+    }
+
     // T7
     @Test
     void rejectsNull() {

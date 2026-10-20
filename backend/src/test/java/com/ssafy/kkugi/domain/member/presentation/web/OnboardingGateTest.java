@@ -1,0 +1,137 @@
+package com.ssafy.kkugi.domain.member.presentation.web;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.ssafy.kkugi.domain.member.model.ActivityLevel;
+import com.ssafy.kkugi.domain.member.model.BirthDate;
+import com.ssafy.kkugi.domain.member.model.BodyInfo;
+import com.ssafy.kkugi.domain.member.model.Gender;
+import com.ssafy.kkugi.domain.member.model.HealthGoal;
+import com.ssafy.kkugi.domain.member.model.HeightCm;
+import com.ssafy.kkugi.domain.member.model.Member;
+import com.ssafy.kkugi.domain.member.model.MemberRepository;
+import com.ssafy.kkugi.domain.member.model.MemberWeightKg;
+import com.ssafy.kkugi.domain.member.model.Nickname;
+import com.ssafy.kkugi.domain.member.model.SocialProvider;
+import com.ssafy.kkugi.global.response.ApiResponse;
+import com.ssafy.kkugi.global.security.AuthenticatedMember;
+import com.ssafy.kkugi.global.security.MemberRole;
+import com.ssafy.kkugi.global.security.jwt.JwtTokenService;
+import com.ssafy.kkugi.global.security.jwt.RefreshTokenStore;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+// 온보딩 전 회원 차단(REQ-MEMBER-07). 실제 보안 필터와 인터셉터를 태우고, 다른 도메인 API 대신 시험용 보호 경로를 부른다.
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+@Import(OnboardingGateTest.ProbeController.class)
+class OnboardingGateTest {
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private JwtTokenService jwtTokenService;
+    @Autowired private MemberRepository memberRepository;
+
+    // 로그아웃이 리프레시 토큰 저장소(Redis)를 부르지 않게 한다
+    @MockitoBean private RefreshTokenStore refreshTokenStore;
+
+    @Test
+    void 온보딩_전_회원은_403이다() throws Exception {
+        Long memberId = save(registered());
+
+        mockMvc.perform(as(get("/api/v1/gate-probe"), memberId))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("MEMBER_NOT_ONBOARDED"));
+    }
+
+    @Test
+    void 온보딩을_마친_회원은_통과한다() throws Exception {
+        Long memberId = save(onboarded());
+
+        mockMvc.perform(as(get("/api/v1/gate-probe"), memberId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value("ok"));
+    }
+
+    @Test
+    void 온보딩_전_회원도_로그아웃은_할_수_있다() throws Exception {
+        Long memberId = save(registered());
+
+        mockMvc.perform(as(post("/api/v1/auth/logout"), memberId)).andExpect(status().isOk());
+    }
+
+    @Test
+    void 토큰이_없으면_403이_아니라_401이다() throws Exception {
+        mockMvc.perform(get("/api/v1/gate-probe"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    void 회원_행이_없으면_403이다() throws Exception {
+        mockMvc.perform(as(get("/api/v1/gate-probe"), Long.MAX_VALUE))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("MEMBER_NOT_ONBOARDED"));
+    }
+
+    private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, Long memberId) {
+        String token =
+                jwtTokenService.createAccessToken(
+                        new AuthenticatedMember(memberId, MemberRole.USER),
+                        UUID.randomUUID().toString());
+        return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+    }
+
+    private Long save(Member member) {
+        return memberRepository.saveAndFlush(member).getId();
+    }
+
+    private static Member registered() {
+        return Member.register(SocialProvider.KAKAO, UUID.randomUUID().toString(), null);
+    }
+
+    private static Member onboarded() {
+        Member member = registered();
+        member.completeOnboarding(
+                Nickname.of("꾸기"),
+                BodyInfo.of(
+                        Gender.MALE,
+                        BirthDate.of(LocalDate.of(1995, 5, 5), LocalDate.of(2026, 10, 20)),
+                        HeightCm.of(new BigDecimal("175")),
+                        MemberWeightKg.of(new BigDecimal("70")),
+                        ActivityLevel.MODERATE),
+                HealthGoal.MAINTAIN,
+                LocalDateTime.of(2026, 10, 20, 9, 0));
+        return member;
+    }
+
+    @TestConfiguration
+    @RestController
+    static class ProbeController {
+
+        @GetMapping("/api/v1/gate-probe")
+        ResponseEntity<ApiResponse<String>> probe() {
+            return ResponseEntity.ok(ApiResponse.ok("ok"));
+        }
+    }
+}

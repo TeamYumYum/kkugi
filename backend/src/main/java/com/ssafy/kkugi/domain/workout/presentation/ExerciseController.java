@@ -26,7 +26,8 @@ public class ExerciseController {
             summary = "운동 목록 검색",
             description =
                     "제공 중인 운동을 한국어 이름순으로 돌려준다. 검색어는 한국어·영어 이름의 일부이고, 부위와 함께 주면 둘 다 맞는 운동만 나온다."
-                            + " 오류: INVALID_INPUT(400) 모르는 bodyPart, page가 0-10000 밖, size가 1-100 밖")
+                            + " 오류: INVALID_INPUT(400) 모르는 bodyPart, page가 0-10000 밖, size가 1-100 밖,"
+                            + " MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원")
     @GetMapping
     public ResponseEntity<ApiResponse<ExercisePageResponse>> search(
             @Valid @ParameterObject @ModelAttribute ExerciseSearchRequest request) {
