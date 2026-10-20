@@ -1,5 +1,6 @@
 package com.nyamnyam
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,7 @@ import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
 import com.nyamnyam.feature.growth.ui.growthhome.GrowthHomeRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
 import com.nyamnyam.feature.member.ui.memberhome.MemberHomeRoute
+import com.nyamnyam.feature.member.ui.onboarding.OnboardingRoute
 import com.nyamnyam.feature.workout.ui.workouthome.WorkoutHomeRoute
 
 /**
@@ -55,6 +57,17 @@ fun NyamNavHost() {
         composable(route = "home-sample") {
             KkugiHomeSample()
         }
+        // 온보딩(REQ-MEMBER-05·07). 마치면 온보딩을 백스택에서 지우고 홈으로 간다. 로그인 결과로 시작 화면을 가르는 일은 S15P31E101-133이 한다
+        composable(route = "onboarding") {
+            OnboardingRoute(
+                onFinished = {
+                    navController.navigate("home") {
+                        popUpTo("home") { inclusive = true }
+                    }
+                },
+                backHandler = { enabled, onBack -> BackHandler(enabled = enabled, onBack = onBack) },
+            )
+        }
         // nyamnyam:destinations
     }
 }
@@ -67,7 +80,8 @@ private fun ShellHome(
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val routes = listOf("member-home", "meal-home", "workout-home", "coaching-home", "growth-home", "design-catalog", "home-sample")
+    val routes =
+        listOf("member-home", "meal-home", "workout-home", "coaching-home", "growth-home", "design-catalog", "home-sample", "onboarding")
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
