@@ -11,7 +11,7 @@ export default function NotFoundPage() {
     <ErrorScreen code="404" image="kkugi/error-404.png">
       <p>꾸기가 구석구석 찾아봤지만 이 페이지는 없어요.</p>
       <p>
-        주소가 바뀌었거나 사라진 페이지예요. <Link to={path.home()}>홈</Link>으로 돌아가 보세요.
+        주소가 바뀌었거나 사라진 페이지예요. <Link to={path.landing()}>홈</Link>으로 돌아가 보세요.
       </p>
     </ErrorScreen>
   );
