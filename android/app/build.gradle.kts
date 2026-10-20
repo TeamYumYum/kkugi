@@ -1,5 +1,6 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -51,6 +52,21 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+// release APK·AAB를 만들 때만 서버 주소(android/local.properties의 API_BASE_URL)를 요구한다.
+// check는 release 단위 테스트도 컴파일하므로 컴파일 단계에서는 막지 않는다. 값은 :core가 읽는다(S15P31E101-150)
+val apiBaseUrlConfigured =
+    Properties()
+        .apply {
+            val file = rootProject.file("local.properties")
+            if (file.exists()) file.inputStream().use(::load)
+        }.getProperty("API_BASE_URL", "")
+        .isNotBlank()
+tasks.matching { it.name == "packageRelease" || it.name == "bundleRelease" }.configureEach {
+    doFirst {
+        check(apiBaseUrlConfigured) { "release 빌드에는 android/local.properties의 API_BASE_URL이 필요하다" }
     }
 }
 
