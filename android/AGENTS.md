@@ -16,8 +16,11 @@
 
 ## 2. 검증
 
-저장소 루트에서 실행한다. 전제 조건은 JDK 17 또는 21과 Android SDK(compileSdk 36)이며, SDK 경로는 `ANDROID_HOME` 또는
-`android/local.properties`로 지정한다. JDK 25는 Gradle 8.14.3에서 빌드 스크립트 단계에 실패하므로 쓰지 않는다. 모듈별 명령은 각 모듈 파일의 2장에 있다.
+저장소 루트에서 실행한다. 전제 조건은 JDK 21과 Android SDK(compileSdk 36)이며, SDK 경로는 `ANDROID_HOME` 또는
+`android/local.properties`로 지정한다. Gradle 데몬의 JDK는 `android/gradle/gradle-daemon-jvm.properties`로 21에 고정되어 있으므로,
+`JAVA_HOME`이 JDK 25여도 Gradle이 설치된 JDK 21을 찾아 쓴다. JDK 17만 있는 환경은 지원하지 않는다. JDK 21이 없으면
+`Unable to download toolchain matching the requirements ({languageVersion=21, ...}) from 'null'`로 실패하며, JDK 21을 설치하면 해결된다.
+모듈별 명령은 각 모듈 파일의 2장에 있다.
 
 - 어느 모듈을 바꾸든 `android/gradlew -p android :konsist-test:test`를 함께 실행한다. 모듈 간 계층 규칙을 이 테스트가 검사한다.
 - 형식은 완료 검증 전에 `android/gradlew -p android ktlintFormat`으로 맞춘다.

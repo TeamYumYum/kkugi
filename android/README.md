@@ -34,16 +34,26 @@ android/gradlew -p android :konsist-test:test
 `check`는 ktlint(`ktlintCheck`), Android Lint(`abortOnError`, 접근성 검사 오류), 단위 테스트를 함께 돈다. 형식은
 `android/gradlew -p android ktlintFormat`으로 맞춘다(`ktlint_official`, `.editorconfig`).
 
-JDK 17 또는 21(권장 21)과 Android SDK(compileSdk 36)가 필요하다. SDK 경로는 `ANDROID_HOME` 또는 `android/local.properties`의
+JDK 21과 Android SDK(compileSdk 36)가 필요하다. SDK 경로는 `ANDROID_HOME` 또는 `android/local.properties`의
 `sdk.dir`로 준다(`local.properties`는 커밋하지 않는다).
 
-JDK 25로 실행하면 Gradle 8.14.3에 든 Kotlin이 JDK 버전 문자열을 읽지 못해 `What went wrong: 25.0.4.1`처럼 버전 번호 한 줄만
-남기고 실패한다. Android Studio에 들어 있는 JDK(jbr)도 25일 수 있으므로 터미널의 `JAVA_HOME`과 Studio의 Gradle JDK를 함께 확인한다.
+Gradle 데몬의 JDK는 `android/gradle/gradle-daemon-jvm.properties`(`toolchainVersion=21`)로 21에 고정되어 있다. 데몬이 JDK 25로 뜨면
+Gradle 8.14.3에 든 Kotlin이 JDK 버전 문자열을 읽지 못해 `What went wrong: 25.0.4.1`로 실패하기 때문이다. 이 파일은 `JAVA_HOME`과
+`org.gradle.java.home`보다 우선하므로, `JAVA_HOME`이 JDK 25여도 Gradle이 이 PC에 설치된 JDK 21을 찾아 데몬을 띄운다. 벤더는 묻지
+않으므로 Microsoft, Temurin 등 어느 21이든 쓸 수 있다. Android Studio에 들어 있는 JDK(JBR)는 Studio 버전에 따라 21이 아닐 수 있으므로
+(2026-10 기준 최신 Studio의 JBR은 25), JDK 21을 따로 설치해 두는 것을 기본으로 한다. JDK 17만 설치된 환경은 지원하지 않는다.
+
+JDK 21을 찾지 못하면 Gradle은 내려받기를 시도하지만 내려받을 주소가 설정되어 있지 않아 다음 메시지로 실패한다. JDK 21을 설치하면 해결된다. 표준 위치가 아닌 곳에 설치했다면
+사용자 홈의 개인 설정 파일 `.gradle/gradle.properties`에 `org.gradle.java.installations.paths=<설치 경로>`를 적는다.
+
+```text
+Unable to download toolchain matching the requirements ({languageVersion=21, vendor=any vendor, implementation=vendor-specific, nativeImageCapable=false}) from 'null', due to: No defined toolchain download url for WINDOWS on x86_64 architecture.
+```
 
 ## Android Studio에서 열기
 
 저장소 루트가 아니라 **`android/` 디렉터리**를 연다(File → Open → `android`). Gradle 동기화 뒤 실행 구성에서 `app`(폰 에뮬레이터)
-또는 `wear`(Wear OS 에뮬레이터)를 고른다. Gradle JDK는 Settings → Build Tools → Gradle에서 17 또는 21로 둔다. 25는 위 이유로 쓰지 않는다.
+또는 `wear`(Wear OS 에뮬레이터)를 고른다. Gradle JDK는 Settings → Build Tools → Gradle에서 JDK 21로 둔다.
 
 ## 로컬 설정 (`android/local.properties`)
 
