@@ -5,6 +5,30 @@
  * 고정 장면(트랙)은 useScrollProgress가 쓴 진행률 `--p`(0~1)로 연출을 계산한다. 장면마다 구간 진행률을
  * clamp()로 나눠 쓰고, 모션 감소 설정이면 `--p`가 1이라 마지막 모습만 보인다.
  */
+@font-face {
+  font-family: Pretendard;
+  src: url('/fonts/Pretendard-Regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Pretendard;
+  src: url('/fonts/Pretendard-Medium.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Pretendard;
+  src: url('/fonts/Pretendard-Bold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 .page {
   --fg-neutral: #1a1c20;
   --fg-neutral-muted: #555d6d;
