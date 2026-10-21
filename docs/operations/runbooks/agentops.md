@@ -70,14 +70,25 @@ Claude Code 텔레메트리. 저장소가 아니라 사용자 설정(`~/.claude/
 - 프롬프트·응답·도구 내용을 보내는 변수(`OTEL_LOG_USER_PROMPTS`·`OTEL_LOG_ASSISTANT_RESPONSES`·`OTEL_LOG_TOOL_DETAILS`·`OTEL_LOG_RAW_API_BODIES`)는 켜지 않는다.
 - 설정 후 Claude Code를 다시 시작한다.
 
-키트 기록(hooks 개입, 세션 기록, Codex 세션)은 작업한 worktree에서 보낸다(ai-dev-harness 0.3.3 이상의 `.harness/telemetry.py`). 엔드포인트와 토큰은 위와 같은 변수를 셸에 두고 실행한다.
+키트 0.3.6부터 hook 프로세스에 위 OTLP/HTTP 엔드포인트가 설정돼 있으면 Claude Code 세션 종료(SessionEnd) 때
+`.harness/telemetry.py push`를 백그라운드로 실행한다. 종료 기록을 먼저 남기고 전송을 기다리지 않으며, 실패한 기록은
+다음 세션 종료 때 이어서 보낸다. 이 PC의 `CODEX_HOME`에서 이 저장소 worktree에 해당하는 Codex 기록도 함께 보낸다.
+팀원 PC마다 0.3.6 키트가 적용된 브랜치를 받아야 자동 전송이 활성화된다.
+
+Codex만 쓰는 PC나 종료하지 않은 긴 Claude Code 세션은 수동 push 또는 작업 스케줄러를 쓴다. 수동 실행할 때는
+엔드포인트와 토큰을 위와 같은 변수로 셸에 둔다. 다른 PC의 기록은 보내지 않는다.
 
 ```bash
 python .harness/telemetry.py push --dry-run   # 보낼 내용만 본다
 python .harness/telemetry.py push
 ```
 
-- 지난번 이후 새 기록만 보낸다. 작업을 마칠 때마다 보낸다. 세션마다 Loki 스트림이 나뉘므로 다른 팀원의 기록 때문에 버려지지는 않지만, 한 세션 안에서 1시간 넘게 늦은 기록은 버려질 수 있으므로 긴 세션은 중간에도 보낸다.
+- 지난번 이후 새 기록만 보낸다. 같은 저장소의 모든 worktree가 전송 잠금과 성공한 위치를 공유한다.
+  수집기의 부분 거절은 기존 push 정책대로 재전송하지 않는다. 실패 원인을 확인하려면 수동 push 결과를 본다.
+- 자동 전송을 끄려면 hook 환경의 `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`와 `OTEL_EXPORTER_OTLP_ENDPOINT`를 모두 제거하거나 비운다.
+  `CLAUDE_CODE_ENABLE_TELEMETRY`만 지우면 키트 전송은 꺼지지 않는다. 사용자 설정의 실제 토큰은 로그·MR·문서에 쓰지 않는다.
+- Codex 비용·토큰 패널은 누적 기록을 단순 합산하지 않는다. 사람·저장소·세션별 최댓값에서 기간 시작 전 기준값을 뺀다.
+  Loki 보관 기간(7일) 밖의 기준값이나 늦은 전송 때문에 기간 귀속은 근사값이 될 수 있다. 비용은 키트 단가의 추정이며 청구액과 다르다.
 
 ## 중단 조건
 
