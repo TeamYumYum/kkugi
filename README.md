@@ -23,7 +23,7 @@
 | `infra/` | 실행 환경 | docker compose · nginx · (CI) | [infra/README.md](infra/README.md) |
 | `docs/` | 문서 | 기획서 · ADR · 협업 규칙 | [docs/README.md](docs/README.md) |
 | `convention/` | 협업 컨벤션 | Git 컨벤션 · Jira 컨벤션 | [convention/README.md](convention/README.md) |
-| `scripts/` | 저장소 공통 도구 | `jira/` Jira 업무 항목 생성 스크립트 | [scripts/jira/README.md](scripts/jira/README.md) |
+| `scripts/` | 저장소 공통 도구 | `jira/` Jira 업무 생성, `agent_records/` 작업별 세션 연결·MR 기록 hook | [Jira](scripts/jira/README.md) · [에이전트 기록](scripts/agent_records/README.md) |
 
 ## 검증 명령
 
@@ -39,6 +39,7 @@
 | ai | `python -m pytest ai/tests -q` (harness.json 영역 아님, [ai/README.md](ai/README.md)) |
 | infra | `docker compose -f infra/docker-compose.yml --env-file infra/.env config --quiet` |
 | scripts/jira | `python -m pytest scripts/jira/tests -q` |
+| scripts/agent_records | `python -m pytest scripts/agent_records/tests -q` |
 
 로컬 통합 실행(MySQL·Redis·MLflow·backend·ai·nginx)은 [infra/README.md](infra/README.md)를 본다.
 Secret은 커밋하지 않고 각 디렉터리의 `.env.example`에 이름만 둔다([Secret 관리 규칙](docs/secret-environment-variables.md)).

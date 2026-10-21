@@ -1,0 +1,52 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"import os,runpy,subprocess,sys; r=subprocess.run(['git','rev-parse','--show-toplevel'],capture_output=True,text=True,check=True); sys.argv=['records.py','hook','--tool','codex']; runpy.run_path(os.path.join(r.stdout.strip(),'scripts','agent_records','records.py'),run_name='__main__')\"",
+            "commandWindows": "python -c \"import os,runpy,subprocess,sys; r=subprocess.run(['git','rev-parse','--show-toplevel'],capture_output=True,text=True,check=True); sys.argv=['records.py','hook','--tool','codex']; runpy.run_path(os.path.join(r.stdout.strip(),'scripts','agent_records','records.py'),run_name='__main__')\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"import os,runpy,subprocess,sys; r=subprocess.run(['git','rev-parse','--show-toplevel'],capture_output=True,text=True,check=True); sys.argv=['records.py','hook','--tool','codex']; runpy.run_path(os.path.join(r.stdout.strip(),'scripts','agent_records','records.py'),run_name='__main__')\"",
+            "commandWindows": "python -c \"import os,runpy,subprocess,sys; r=subprocess.run(['git','rev-parse','--show-toplevel'],capture_output=True,text=True,check=True); sys.argv=['records.py','hook','--tool','codex']; runpy.run_path(os.path.join(r.stdout.strip(),'scripts','agent_records','records.py'),run_name='__main__')\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"import os,runpy,subprocess,sys; r=subprocess.run(['git','rev-parse','--show-toplevel'],capture_output=True,text=True,check=True); sys.argv=['records.py','hook','--tool','codex']; runpy.run_path(os.path.join(r.stdout.strip(),'scripts','agent_records','records.py'),run_name='__main__')\"",
+            "commandWindows": "python -c \"import os,runpy,subprocess,sys; r=subprocess.run(['git','rev-parse','--show-toplevel'],capture_output=True,text=True,check=True); sys.argv=['records.py','hook','--tool','codex']; runpy.run_path(os.path.join(r.stdout.strip(),'scripts','agent_records','records.py'),run_name='__main__')\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"import os,runpy,subprocess,sys; r=subprocess.run(['git','rev-parse','--show-toplevel'],capture_output=True,text=True,check=True); sys.argv=['records.py','hook','--tool','codex']; runpy.run_path(os.path.join(r.stdout.strip(),'scripts','agent_records','records.py'),run_name='__main__')\"",
+            "commandWindows": "python -c \"import os,runpy,subprocess,sys; r=subprocess.run(['git','rev-parse','--show-toplevel'],capture_output=True,text=True,check=True); sys.argv=['records.py','hook','--tool','codex']; runpy.run_path(os.path.join(r.stdout.strip(),'scripts','agent_records','records.py'),run_name='__main__')\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}
