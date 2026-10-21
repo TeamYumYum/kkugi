@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.nyamnyam.core.BuildConfig
+import com.nyamnyam.core.auth.AuthSession
 import com.nyamnyam.core.auth.AuthTokenStore
 import com.nyamnyam.core.auth.DataStoreAuthTokenStore
 import com.nyamnyam.core.auth.DataStoreMemberSessionStore
@@ -13,6 +14,7 @@ import com.nyamnyam.core.auth.MemberSessionStore
 import com.nyamnyam.core.auth.TinkTokenCipher
 import com.nyamnyam.core.network.BearerInterceptor
 import com.nyamnyam.core.network.NetworkConfig
+import com.nyamnyam.core.network.TokenAuthenticator
 import com.nyamnyam.core.network.networkConverterFactory
 import com.nyamnyam.core.network.service.AuthService
 import com.nyamnyam.core.network.service.MemberService
@@ -32,6 +34,7 @@ import javax.inject.Singleton
  * (규칙 viewmodel-repository-only). 워치(:wear)는 이 바인딩을 쓰지 않는다(ADR-02, 규칙 wear-no-network).
  *
  * 응답은 생성 DTO(ADR-09)를 `NetworkJson`으로 읽고, 보호 API에는 [BearerInterceptor]가 토큰을 싣는다.
+ * 보호 API의 401은 [TokenAuthenticator]가 한 번 재발급해 다시 보내고, 로그인 상태는 [AuthSession]이 낸다(S15P31E101-134).
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -52,31 +55,52 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(tokenStore: AuthTokenStore): OkHttpClient =
-        OkHttpClient
-            .Builder()
-            .addInterceptor(BearerInterceptor(NetworkConfig.baseUrl.toHttpUrl().host) { tokenStore.accessTokenForRequest() })
-            .apply {
-                if (BuildConfig.DEBUG) {
-                    // 본문은 남기지 않고, 토큰은 헤더 이름만 남긴다(Secret 규칙 2장)
-                    addInterceptor(
-                        HttpLoggingInterceptor().apply {
-                            level = HttpLoggingInterceptor.Level.HEADERS
-                            redactHeader(BearerInterceptor.AUTHORIZATION)
-                        },
-                    )
-                }
-            }.build()
+    fun provideAuthSession(
+        tokenStore: AuthTokenStore,
+        sessionStore: MemberSessionStore,
+    ): AuthSession = AuthSession(tokenStore, sessionStore)
 
     @Provides
     @Singleton
-    fun provideRetrofit(client: OkHttpClient): Retrofit =
+    fun provideOkHttpClient(
+        tokenStore: AuthTokenStore,
+        authSession: AuthSession,
+    ): OkHttpClient {
+        val apiHost = NetworkConfig.baseUrl.toHttpUrl().host
+        // 재발급 전용 클라이언트. 인증기와 Bearer 헤더 없이 따로 만들어 재발급의 401이 인증기로 돌아오지 않고, 디스패처도 나눠 쓰지 않는다
+        val refreshService = retrofit(OkHttpClient.Builder().addDebugLogging().build()).create(AuthService::class.java)
+        return OkHttpClient
+            .Builder()
+            .addInterceptor(BearerInterceptor(apiHost) { tokenStore.accessTokenForRequest() })
+            .addDebugLogging()
+            .authenticator(TokenAuthenticator(apiHost, tokenStore, authSession, refreshService))
+            .build()
+    }
+
+    @Provides
+    @Singleton
+    fun provideRetrofit(client: OkHttpClient): Retrofit = retrofit(client)
+
+    private fun retrofit(client: OkHttpClient): Retrofit =
         Retrofit
             .Builder()
             .baseUrl(NetworkConfig.baseUrl)
             .client(client)
             .addConverterFactory(networkConverterFactory())
             .build()
+
+    /** debug에서만 요청 줄과 헤더를 남긴다. 본문은 남기지 않고(재발급 본문의 리프레시 토큰 포함), 토큰은 헤더 이름만 남긴다(Secret 규칙 2장) */
+    private fun OkHttpClient.Builder.addDebugLogging(): OkHttpClient.Builder =
+        apply {
+            if (BuildConfig.DEBUG) {
+                addInterceptor(
+                    HttpLoggingInterceptor().apply {
+                        level = HttpLoggingInterceptor.Level.HEADERS
+                        redactHeader(BearerInterceptor.AUTHORIZATION)
+                    },
+                )
+            }
+        }
 
     @Provides
     @Singleton

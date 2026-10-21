@@ -148,6 +148,33 @@ class LoginViewModelTest {
             assertEquals(1, repository.logins.size)
         }
 
+    /** 로그인이 만료돼 들어오면 안내를 한 번 보이고, 다시 들어와도 또 보이지 않는다(Q-MEMBER-03, S15P31E101-134 설계 결정 8) */
+    @Test
+    fun expiredSessionShowsNoticeOnce() =
+        runTest {
+            val repository = FakeMemberRepository(expiredNotice = true)
+            val first = collectEvents(LoginViewModel(repository))
+            advanceUntilIdle()
+
+            assertEquals(listOf(LoginEvent.ShowMessage(LoginMessage.EXPIRED)), first)
+            assertFalse(repository.expiredNotice)
+
+            val again = collectEvents(LoginViewModel(repository))
+            advanceUntilIdle()
+
+            assertTrue(again.isEmpty())
+        }
+
+    /** 직접 로그아웃했거나 처음 들어온 경우에는 안내하지 않는다 */
+    @Test
+    fun logoutShowsNoNotice() =
+        runTest {
+            val events = collectEvents(LoginViewModel(FakeMemberRepository(expiredNotice = false)))
+            advanceUntilIdle()
+
+            assertTrue(events.isEmpty())
+        }
+
     @Test
     fun marksRecentProvider() =
         runTest {

@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.member.data
 
+import com.nyamnyam.core.auth.AuthSession
 import com.nyamnyam.core.auth.MemberSession
 import com.nyamnyam.core.network.networkConverterFactory
 import com.nyamnyam.core.network.service.AuthService
@@ -47,6 +48,9 @@ class DefaultMemberRepositoryProfileTest {
                 tokenStore,
                 sessionStore,
                 startCheckTimeout = 500.milliseconds,
+                authSession = AuthSession(tokenStore, sessionStore),
+                kakaoSignOut = FakeKakaoSignOut(),
+                logoutTimeout = 500.milliseconds,
             )
     }
 

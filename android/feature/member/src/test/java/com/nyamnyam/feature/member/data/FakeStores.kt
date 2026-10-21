@@ -5,9 +5,12 @@ import com.nyamnyam.core.auth.AuthTokens
 import com.nyamnyam.core.auth.MemberSession
 import com.nyamnyam.core.auth.MemberSessionStore
 
-/** Repository 테스트용 토큰 저장소 대역. 메모리에만 둔다. [unreadable]이면 복호화에 실패한 것처럼 null을 돌려준다 */
+/**
+ * Repository 테스트용 토큰 저장소 대역. 메모리에만 둔다. [unreadable]이면 복호화에 실패한 것처럼 null을 돌려준다.
+ * 401 인증기를 단 클라이언트로 테스트하면 OkHttp 스레드에서도 불리므로 [tokens]를 바로 보이게 둔다
+ */
 class FakeAuthTokenStore(
-    var tokens: AuthTokens? = null,
+    @Volatile var tokens: AuthTokens? = null,
     var unreadable: Boolean = false,
     var failSave: Boolean = false,
 ) : AuthTokenStore {
@@ -22,6 +25,16 @@ class FakeAuthTokenStore(
         tokens = null
     }
 
+    override suspend fun replaceIfRefreshMatches(
+        expectedRefreshToken: String,
+        tokens: AuthTokens,
+    ): Boolean =
+        synchronized(this) {
+            if (this.tokens?.refreshToken != expectedRefreshToken) return false
+            this.tokens = tokens
+            true
+        }
+
     override fun accessTokenForRequest(): String? = tokens?.accessToken
 }
 
@@ -35,5 +48,17 @@ class FakeMemberSessionStore(
     override suspend fun update(transform: (MemberSession) -> MemberSession) {
         check(!failUpdate) { "파일 오류" }
         session = transform(session)
+    }
+}
+
+/** 카카오 SDK 로그아웃 대역. 부른 횟수를 세고, [failure]가 있으면 SDK 오류처럼 던진다. 결과를 알리지 않으므로 응답 없는 SDK와 같다 */
+class FakeKakaoSignOut(
+    var failure: Exception? = null,
+) : KakaoSignOut {
+    var calls = 0
+
+    override fun signOut() {
+        calls++
+        failure?.let { throw it }
     }
 }

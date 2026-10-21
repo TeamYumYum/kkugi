@@ -57,4 +57,13 @@ interface MemberRepository {
      * 토큰이 통하지 않으면 [ProfileUpdateResult.LoginRequired], 그 밖의 실패는 [ProfileUpdateResult.Failure]다.
      */
     suspend fun updateProfile(profile: MemberProfile): ProfileUpdateResult
+
+    /**
+     * 이 폰에서 로그아웃한다(REQ-MEMBER-04). 서버에 로그아웃을 알리고, 결과와 관계없이 토큰과 세션을 지운다. 실패를 던지지 않는다.
+     * 끝나면 로그인 상태가 로그아웃이 되어 :app이 로그인 화면으로 보낸다
+     */
+    suspend fun logout()
+
+    /** 로그인이 만료돼 로그아웃됐으면 참을 돌려주고 그 이유를 지운다. 로그인 화면이 만료 안내를 한 번만 보이는 데 쓴다(Q-MEMBER-03) */
+    suspend fun takeExpiredNotice(): Boolean
 }

@@ -1,6 +1,8 @@
 package com.nyamnyam.feature.member.di
 
 import com.nyamnyam.feature.member.data.DefaultMemberRepository
+import com.nyamnyam.feature.member.data.KakaoSdkSignOut
+import com.nyamnyam.feature.member.data.KakaoSignOut
 import com.nyamnyam.feature.member.data.MemberRepository
 import dagger.Binds
 import dagger.Module
@@ -15,4 +17,7 @@ import dagger.hilt.components.SingletonComponent
 abstract class MemberRepositoryModule {
     @Binds
     abstract fun bindMemberRepository(repository: DefaultMemberRepository): MemberRepository
+
+    @Binds
+    abstract fun bindKakaoSignOut(signOut: KakaoSdkSignOut): KakaoSignOut
 }

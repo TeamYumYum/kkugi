@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 fun MemberHomeScreen(
     uiState: MemberHomeUiState,
     onRefresh: () -> Unit,
+    onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -33,6 +34,10 @@ fun MemberHomeScreen(
         Button(onClick = onRefresh, enabled = !uiState.isLoading) {
             Text(text = "새로고침")
         }
+        // 마이 탭이 생기기 전까지의 로그아웃 자리(S15P31E101-134 4장 Q1). 누르는 동안 다시 누를 수 없다
+        Button(onClick = onLogout, enabled = !uiState.isLoggingOut && !uiState.loggedOut) {
+            Text(text = if (uiState.isLoggingOut) "로그아웃하는 중" else "로그아웃")
+        }
     }
 }
 
@@ -42,5 +47,6 @@ private fun MemberHomeScreenPreview() {
     MemberHomeScreen(
         uiState = MemberHomeUiState(),
         onRefresh = {},
+        onLogout = {},
     )
 }

@@ -1,11 +1,14 @@
 package com.nyamnyam.feature.member.data
 
+import com.nyamnyam.core.auth.AuthSession
 import com.nyamnyam.core.auth.AuthTokenStore
 import com.nyamnyam.core.auth.AuthTokens
 import com.nyamnyam.core.auth.MemberSession
 import com.nyamnyam.core.auth.MemberSessionStore
+import com.nyamnyam.core.auth.SignOutReason
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.apiCall
+import com.nyamnyam.core.network.apiCallUnit
 import com.nyamnyam.core.network.generated.model.MemberProfileResponse
 import com.nyamnyam.core.network.generated.model.OnboardingRequest
 import com.nyamnyam.core.network.generated.model.ProfileUpdateRequest
@@ -27,6 +30,7 @@ import com.nyamnyam.feature.member.data.model.SocialProvider
 import com.nyamnyam.feature.member.data.model.StartDestination
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
@@ -43,7 +47,11 @@ import kotlin.time.Duration.Companion.seconds
  * 세션의 온보딩 여부는 서버 상태의 사본이다. 온보딩 응답과 앱 시작 때의 프로필 조회로 서버에 맞춘다(모델 문서 4장).
  * 프로필 화면의 조회·저장이 서버에서 온보딩 전 회원(403)으로 판정되어도 세션을 같은 기준으로 맞춘다(S15P31E101-136).
  *
+ * 토큰 저장과 로컬 로그아웃은 [authSession]을 거쳐 로그인 상태가 함께 바뀌게 한다(S15P31E101-134). 보호 API의 401은 :core의 인증기가
+ * 먼저 재발급하므로, 여기까지 오는 401은 재발급도 실패해 토큰이 정리된 뒤다.
+ *
  * @param startCheckTimeout 앱 시작 때 서버에 온보딩 여부를 묻고 기다리는 최대 시간. 넘으면 세션 값으로 고른다
+ * @param logoutTimeout 로그아웃 때 서버 응답을 기다리는 최대 시간. 넘으면 기다리지 않고 로컬에서 로그아웃한다(4장 Q2)
  */
 class DefaultMemberRepository
     internal constructor(
@@ -52,6 +60,9 @@ class DefaultMemberRepository
         private val tokenStore: AuthTokenStore,
         private val sessionStore: MemberSessionStore,
         private val startCheckTimeout: Duration,
+        private val authSession: AuthSession,
+        private val kakaoSignOut: KakaoSignOut,
+        private val logoutTimeout: Duration,
     ) : MemberRepository {
         @Inject
         constructor(
@@ -59,7 +70,9 @@ class DefaultMemberRepository
             memberService: MemberService,
             tokenStore: AuthTokenStore,
             sessionStore: MemberSessionStore,
-        ) : this(authService, memberService, tokenStore, sessionStore, START_CHECK_TIMEOUT)
+            authSession: AuthSession,
+            kakaoSignOut: KakaoSignOut,
+        ) : this(authService, memberService, tokenStore, sessionStore, START_CHECK_TIMEOUT, authSession, kakaoSignOut, LOGOUT_TIMEOUT)
 
         override suspend fun load(): List<String> = emptyList()
 
@@ -94,7 +107,7 @@ class DefaultMemberRepository
                     return LoginResult.Failure(e.toLoginFailure())
                 }
             try {
-                tokenStore.save(AuthTokens(accessToken = response.accessToken, refreshToken = response.refreshToken))
+                authSession.signIn(AuthTokens(accessToken = response.accessToken, refreshToken = response.refreshToken))
                 sessionStore.update {
                     it.copy(
                         onboarded = response.onboarded,
@@ -184,6 +197,40 @@ class DefaultMemberRepository
 
         private enum class ProfileFailure { LOGIN, ONBOARDING }
 
+        /**
+         * 서버 로그아웃은 [logoutTimeout]까지만 기다리고 실패해도 넘어간다(4장 Q2). 액세스 토큰이 만료됐으면 인증기가 먼저 재발급한다.
+         * 로컬 로그아웃은 화면을 떠나 호출이 취소돼도 끝까지 한다. 전체를 [AuthSession.loggingOut] 안에서 해, 그 사이 재발급이 거절돼도
+         * 상태가 만료가 되지 않고 이유는 "로그아웃"으로 남아 안내가 나오지 않는다.
+         * 마지막 제공자가 카카오이면 카카오 SDK 로그아웃도 부른다(4장 Q4-B). 결과를 기다리지 않고 실패는 무시한다. 구글은 부르지 않는다.
+         */
+        override suspend fun logout() {
+            val lastProvider = ignoringFailure { sessionStore.read().lastProvider }
+            authSession.loggingOut {
+                try {
+                    withContext(Dispatchers.IO) {
+                        withTimeoutOrNull(logoutTimeout) { ignoringFailure { apiCallUnit { authService.logout() } } }
+                    }
+                } finally {
+                    withContext(NonCancellable) {
+                        if (lastProvider == SocialProvider.KAKAO.path) ignoringFailure { kakaoSignOut.signOut() }
+                        authSession.signOut(SignOutReason.LOGGED_OUT)
+                    }
+                }
+            }
+        }
+
+        override suspend fun takeExpiredNotice(): Boolean = authSession.consumeExpiredNotice()
+
+        /** 실패해도 로그아웃을 막지 않는 작업. 취소는 그대로 전한다 */
+        private inline fun <T> ignoringFailure(block: () -> T): T? =
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+
         private suspend fun markOnboarded() {
             saveSession { it.copy(onboarded = true, socialName = null) }
         }
@@ -215,11 +262,12 @@ class DefaultMemberRepository
 
         private companion object {
             val START_CHECK_TIMEOUT = 3.seconds
+            val LOGOUT_TIMEOUT = 3.seconds
 
             /** docs/design/auth.md 6장 */
             const val AUTH_SOCIAL_TOKEN_INVALID = "AUTH_SOCIAL_TOKEN_INVALID"
 
-            /** 토큰이 통하지 않는 401(auth.md 6장). 재발급은 S15P31E101-134가 붙이고, 그 전까지는 다시 로그인한다 */
+            /** 토큰이 통하지 않는 401(auth.md 6장). 인증기의 재발급도 실패한 뒤라 토큰이 정리됐으므로 다시 로그인한다 */
             val TOKEN_REJECTED = setOf("UNAUTHORIZED", "AUTH_TOKEN_EXPIRED")
 
             /** 토큰의 회원이 없다. 온보딩 API의 404다 */

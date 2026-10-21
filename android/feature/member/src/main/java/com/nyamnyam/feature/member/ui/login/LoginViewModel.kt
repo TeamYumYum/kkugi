@@ -20,6 +20,7 @@ import javax.inject.Inject
 /**
  * 로그인 화면(REQ-MEMBER-01·02). 소셜 SDK 호출은 Activity가 필요해 [LoginRoute]가 하고, 이 ViewModel은 SDK 결과로 서버 로그인을 한다
  * (규칙 viewmodel-no-android-context, 플랜 설계 결정 1). 의존성은 Repository 인터페이스만 받는다.
+ * 로그인이 만료돼 이 화면에 왔으면 만료 안내를 한 번 보인다. 직접 로그아웃했으면 안내하지 않는다(S15P31E101-134 설계 결정 8).
  */
 @HiltViewModel
 class LoginViewModel
@@ -37,6 +38,7 @@ class LoginViewModel
             viewModelScope.launch {
                 val recent = repository.lastLoginProvider()
                 _uiState.update { it.copy(recentProvider = recent) }
+                if (repository.takeExpiredNotice()) _events.send(LoginEvent.ShowMessage(LoginMessage.EXPIRED))
             }
         }
 

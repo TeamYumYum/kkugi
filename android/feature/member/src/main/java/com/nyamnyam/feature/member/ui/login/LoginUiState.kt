@@ -37,4 +37,7 @@ enum class LoginMessage {
 
     /** 이 빌드에 로그인 키가 없다. debug에서만 생긴다 */
     NOT_CONFIGURED,
+
+    /** 재발급이 거절돼 로그아웃됐다. 로그인 화면에 들어올 때 한 번 보인다(Q-MEMBER-03, S15P31E101-134) */
+    EXPIRED,
 }

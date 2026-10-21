@@ -87,7 +87,7 @@
 - 관리자 API는 `ADMIN` 역할 검사. 실패는 403 `FORBIDDEN`.
 - 온보딩을 마치지 않은 회원은 인증 경로와 온보딩 API 말고는 부를 수 없다. 실패는 403 `MEMBER_NOT_ONBOARDED`다. 예외 경로와 동작은 [인증 설계 4장](../design/auth.md)에 있다.
 - 개발용 이메일 로그인 `POST /api/v1/auth/login/dev`는 설정으로 켠 환경에서만 존재한다. 운영에서는 404다.
-- 웹 `client.ts`의 `credentials: 'include'`는 헤더 방식에 맞춰 Web 트랙 담당이 정리한다. Android는 `:core`의 `BearerInterceptor`가 서버 주소 호스트의 요청 가운데 로그인·재발급 경로를 뺀 요청에 헤더를 붙인다(S15P31E101-150).
+- 웹 `client.ts`의 `credentials: 'include'`는 헤더 방식에 맞춰 Web 트랙 담당이 정리한다. Android는 `:core`의 `BearerInterceptor`가 서버 주소 호스트의 요청 가운데 로그인·재발급 경로를 뺀 요청에 헤더를 붙인다(S15P31E101-150). 그 요청이 401 `UNAUTHORIZED`·`AUTH_TOKEN_EXPIRED`를 받으면 `TokenAuthenticator`가 재발급을 한 번 하고 원래 요청을 한 번 다시 보낸다. 재발급이 거절되면 토큰을 지우고 로그인 화면으로 보낸다(S15P31E101-134, [인증 설계 8장](../design/auth.md)).
 
 ## 7. 멱등과 재시도
 

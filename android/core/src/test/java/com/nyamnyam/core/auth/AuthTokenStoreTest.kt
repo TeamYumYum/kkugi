@@ -147,6 +147,32 @@ class AuthTokenStoreTest {
         assertEquals(readsBefore + 1, dataStore.reads)
     }
 
+    /** 재발급 결과는 저장된 리프레시 토큰이 보낸 값과 같을 때만 저장한다(S15P31E101-134 설계 결정 4) */
+    @Test
+    fun replaceOnlyWhenRefreshMatches() =
+        runTest {
+            val renewed = AuthTokens(accessToken = "access-2", refreshToken = "refresh-2")
+
+            store.save(tokens)
+            assertTrue(store.replaceIfRefreshMatches("refresh-1", renewed))
+            assertEquals(renewed, store.read())
+            assertEquals("access-2", store.accessTokenForRequest())
+
+            store.save(tokens)
+            assertFalse(store.replaceIfRefreshMatches("refresh-0", renewed))
+            assertEquals(tokens, store.read())
+
+            store.clear()
+            assertFalse(store.replaceIfRefreshMatches("refresh-1", renewed))
+            assertNull(store.read())
+
+            // 디스크에서 아직 읽지 않은 저장소도 디스크 값과 비교한다
+            store.save(tokens)
+            val restored = DataStoreAuthTokenStore(dataStore, cipher, Dispatchers.Unconfined)
+            assertTrue(restored.replaceIfRefreshMatches("refresh-1", renewed))
+            assertEquals(renewed, restored.read())
+        }
+
     @Test
     fun overlappingSavesKeepMemoryAndDiskTogether() =
         runTest {
