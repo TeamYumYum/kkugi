@@ -3,6 +3,7 @@ package com.nyamnyam
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -14,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -21,6 +23,8 @@ import androidx.navigation.compose.rememberNavController
 import com.nyamnyam.core.auth.AuthState
 import com.nyamnyam.designsystem.catalog.KkugiCatalog
 import com.nyamnyam.designsystem.catalog.KkugiHomeSample
+import com.nyamnyam.designsystem.component.KkugiBottomTabBar
+import com.nyamnyam.designsystem.component.KkugiTab
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
 import com.nyamnyam.feature.growth.ui.growthhome.GrowthHomeRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
@@ -40,7 +44,11 @@ import com.nyamnyam.feature.workout.ui.workouthome.WorkoutHomeRoute
  * 아래 `nyamnyam:destinations` 표식 위에 붙인다.
  *
  * 앱은 `start`에서 시작해 로그인 여부와 온보딩 여부로 로그인·온보딩·홈 중 하나로 간다(REQ-MEMBER-07, S15P31E101-133).
- * 그 사이 화면(시작, 로그인, 온보딩)은 넘어갈 때 백스택에서 모두 지워, 홈에서 뒤로 가도 돌아오지 않는다. 홈(home)은 아직 1주차 셸 자리표시다.
+ * 그 사이 화면(시작, 로그인, 온보딩)은 넘어갈 때 백스택에서 모두 지워, 홈에서 뒤로 가도 돌아오지 않는다.
+ *
+ * 탭 루트 화면 5개(홈, 식사, 운동, 성장, 마이, [MainTabs])에만 아래에 하단 탭 바를 그린다(S15P31E101-190). 그 밖의 화면은 등록만 하면 탭 바가 숨는다.
+ * 탭 이동은 홈까지 꺼내며 탭마다 백스택을 저장·복원하므로, 탭 아래 화면에서 뒤로 가면 그 탭 루트로, 홈이 아닌 탭 루트에서는 홈으로, 홈에서는 앱을 닫는다.
+ * 홈 탭(home)은 실제 홈(S15P31E101-194)이 생길 때까지 개발용 경로 목록을 보여 주는 셸 자리표시다.
  *
  * [authState]가 로그아웃이면 시작·로그인 밖의 화면에서 백스택을 지우고 로그인으로 간다(REQ-NF-02, S15P31E101-134). 로그아웃, 재발급 실패,
  * 프로세스 재생성 뒤 토큰이 없는 경우가 모두 이 판단([AuthRouteGuard])을 거친다.
@@ -57,7 +65,23 @@ fun NyamNavHost(authState: AuthState) {
     LaunchedEffect(authState, currentRoute) {
         if (AuthRouteGuard.redirectsToLogin(authState, currentRoute)) navController.navigateClearingBackStack("login")
     }
-    NavHost(navController = navController, startDestination = "start") {
+    val selectedTab = MainTabs.tabOf(currentRoute)
+    // 시스템 바 여백은 MainActivity가 이미 처리하므로, 그 여백을 다시 넣는 Scaffold 대신 Column으로 탭 바를 화면 아래에 붙인다
+    Column(modifier = Modifier.fillMaxSize()) {
+        NyamNavGraph(navController = navController, modifier = Modifier.fillMaxWidth().weight(1f))
+        if (selectedTab != null) {
+            KkugiBottomTabBar(selected = selectedTab, onSelect = navController::navigateToTab)
+        }
+    }
+}
+
+/** 화면 등록. 새 화면은 아래 `nyamnyam:destinations` 표식 위에 붙인다 */
+@Composable
+private fun NyamNavGraph(
+    navController: NavHostController,
+    modifier: Modifier = Modifier,
+) {
+    NavHost(navController = navController, startDestination = "start", modifier = modifier) {
         composable(route = "start") {
             StartRoute(
                 onDestination = { destination ->
@@ -138,7 +162,8 @@ fun NyamNavHost(authState: AuthState) {
 }
 
 /**
- * 1주차 셸 확인용 시작 화면. 실제 홈(여러 feature의 공개 Composable 조립, ADR-05)으로 바꾼다.
+ * 홈 탭 자리표시. 탭이 아닌 개발용 화면으로 가는 목록을 둔다.
+ * 실제 홈(여러 feature의 공개 Composable 조립, ADR-05, S15P31E101-194)으로 바꾼다.
  */
 @Composable
 private fun ShellHome(
@@ -147,11 +172,7 @@ private fun ShellHome(
 ) {
     val routes =
         listOf(
-            "my",
-            "meal-home",
-            "workout-home",
             "coaching-home",
-            "growth-home",
             "design-catalog",
             "home-sample",
         )
@@ -168,10 +189,28 @@ private fun ShellHome(
     }
 }
 
-/** [route]로 가면서 백스택을 모두 지운다. 시작·로그인·온보딩처럼 다시 돌아오면 안 되는 화면을 넘어갈 때 쓴다. */
+/**
+ * [route]로 가면서 백스택을 모두 지운다. 시작·로그인·온보딩처럼 다시 돌아오면 안 되는 화면을 넘어갈 때 쓴다.
+ * 탭 이동으로 저장해 둔 다른 탭의 백스택도 지워, 로그아웃 뒤 다시 로그인했을 때 이전 회원의 탭 상태가 살아나지 않게 한다.
+ */
 private fun NavController.navigateClearingBackStack(route: String) {
     navigate(route) {
         popUpTo(graph.id) { inclusive = true }
+    }
+    // 그래프에 없는 경로로 clearBackStack을 부르면 앱이 종료된다. 탭 루트 이름이 바뀌어 MainTabs와 어긋나도 시작이 막히지 않게 거른다(리뷰 F1)
+    MainTabs.routes.filter { tabRoute -> graph.findNode(tabRoute) != null }.forEach { tabRoute -> clearBackStack(tabRoute) }
+}
+
+/**
+ * [tab]의 탭 루트로 간다. 홈까지 꺼내면서 떠나는 탭의 백스택을 저장하고, 가는 탭의 저장된 백스택을 되살린다.
+ * 같은 탭을 다시 누르거나 연타해도 `launchSingleTop`으로 같은 화면이 두 번 쌓이지 않는다.
+ * 시작 경로(start)는 로그인 뒤 백스택에 없으므로 그래프 시작 대신 홈 탭까지 꺼낸다.
+ */
+private fun NavController.navigateToTab(tab: KkugiTab) {
+    navigate(MainTabs.routeOf(tab)) {
+        popUpTo(MainTabs.HOME_ROUTE) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }
 
