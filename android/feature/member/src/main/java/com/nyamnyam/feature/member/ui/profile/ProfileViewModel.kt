@@ -1,0 +1,277 @@
+package com.nyamnyam.feature.member.ui.profile
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.nyamnyam.feature.member.data.MemberRepository
+import com.nyamnyam.feature.member.data.model.ActivityLevel
+import com.nyamnyam.feature.member.data.model.BirthDate
+import com.nyamnyam.feature.member.data.model.BirthDateError
+import com.nyamnyam.feature.member.data.model.Gender
+import com.nyamnyam.feature.member.data.model.HealthGoal
+import com.nyamnyam.feature.member.data.model.HeightCm
+import com.nyamnyam.feature.member.data.model.MeasureError
+import com.nyamnyam.feature.member.data.model.MemberProfile
+import com.nyamnyam.feature.member.data.model.Nickname
+import com.nyamnyam.feature.member.data.model.NicknameError
+import com.nyamnyam.feature.member.data.model.OnboardingRejection
+import com.nyamnyam.feature.member.data.model.ProfileLoadResult
+import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
+import com.nyamnyam.feature.member.data.model.WeightKg
+import com.nyamnyam.feature.member.data.model.errorOrNull
+import com.nyamnyam.feature.member.data.model.valueOrNull
+import com.nyamnyam.feature.member.ui.onboarding.birthDateInput
+import com.nyamnyam.feature.member.ui.onboarding.decimalInput
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneId
+import javax.inject.Inject
+
+/**
+ * 프로필을 서버에서 읽어 입력란에 채우고, "저장하기"를 누르면 온보딩과 같은 규칙으로 확인한 뒤 통째로 저장한다(REQ-MEMBER-08·09).
+ * 의존성은 Repository 인터페이스만 받는다(규칙 viewmodel-repository-only).
+ *
+ * 고치던 입력은 [SavedStateHandle]에 남겨 화면 회전과 프로세스 복원 뒤에도 이어 쓴다. 복원했으면 서버를 다시 부르지 않는다.
+ * 화면을 다시 열면 새 ViewModel이 서버에서 다시 읽으므로 저장한 값이 보인다.
+ */
+@HiltViewModel
+class ProfileViewModel internal constructor(
+    private val repository: MemberRepository,
+    private val savedStateHandle: SavedStateHandle,
+    private val today: () -> LocalDate,
+) : ViewModel() {
+    @Inject
+    constructor(
+        repository: MemberRepository,
+        savedStateHandle: SavedStateHandle,
+    ) : this(repository, savedStateHandle, { LocalDate.now(KOREA) })
+
+    private val _uiState = MutableStateFlow(restore())
+    val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
+
+    private val _events = Channel<ProfileEvent>(Channel.BUFFERED)
+    val events: Flow<ProfileEvent> = _events.receiveAsFlow()
+
+    init {
+        if (_uiState.value.form == null) load()
+    }
+
+    /** 불러오기에 실패한 뒤의 "다시 시도". */
+    fun onRetryLoad() {
+        if (_uiState.value.status == ProfileStatus.LOAD_FAILED) load()
+    }
+
+    fun onNicknameChange(text: String) {
+        updateForm({ it.copy(nickname = text) }) { it.copy(nickname = null) }
+    }
+
+    fun onHealthGoalSelect(goal: HealthGoal) {
+        updateForm({ it.copy(healthGoal = goal) }) { it }
+    }
+
+    fun onGenderSelect(gender: Gender) {
+        updateForm({ it.copy(gender = gender) }) { it }
+    }
+
+    fun onBirthDateChange(text: String) {
+        updateForm({ it.copy(birthDate = birthDateInput(text)) }) { it.copy(birthDate = null) }
+    }
+
+    fun onHeightChange(text: String) {
+        updateForm({ it.copy(height = decimalInput(text)) }) { it.copy(height = null) }
+    }
+
+    fun onWeightChange(text: String) {
+        updateForm({ it.copy(weight = decimalInput(text)) }) { it.copy(weight = null) }
+    }
+
+    fun onActivityLevelSelect(level: ActivityLevel) {
+        updateForm({ it.copy(activityLevel = level) }) { it }
+    }
+
+    /** 입력을 규칙으로 확인하고, 모두 맞으면 저장한다. 틀리면 그 항목을 표시하고 저장하지 않는다. 저장 중에는 무시한다. */
+    fun onSave() {
+        val state = _uiState.value
+        val form = state.form ?: return
+        if (state.isSaving) return
+        val nickname = Nickname.check(form.nickname)
+        val birthDate = BirthDate.check(form.birthDate, today())
+        val height = HeightCm.check(form.height)
+        val weight = WeightKg.check(form.weight)
+        val errors =
+            ProfileErrors(
+                nickname = nickname.errorOrNull(),
+                birthDate = birthDate.errorOrNull(),
+                height = height.errorOrNull(),
+                weight = weight.errorOrNull(),
+            )
+        if (errors != ProfileErrors()) {
+            update { it.copy(errors = errors) }
+            return
+        }
+        val profile =
+            MemberProfile(
+                nickname = nickname.valueOrNull()!!,
+                healthGoal = form.healthGoal,
+                gender = form.gender,
+                birthDate = birthDate.valueOrNull()!!,
+                heightCm = height.valueOrNull()!!,
+                weightKg = weight.valueOrNull()!!,
+                activityLevel = form.activityLevel,
+            )
+        update { it.copy(isSaving = true, errors = ProfileErrors()) }
+        viewModelScope.launch {
+            val result =
+                try {
+                    repository.updateProfile(profile)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    ProfileUpdateResult.Failure
+                }
+            when (result) {
+                is ProfileUpdateResult.Updated -> {
+                    update { it.copy(form = formOf(result.profile), isSaving = false) }
+                    _events.send(ProfileEvent.Saved)
+                }
+                is ProfileUpdateResult.Rejected ->
+                    update { it.copy(isSaving = false, errors = rejectionErrors(form, result.reason)) }
+                ProfileUpdateResult.LoginRequired -> update { it.copy(isSaving = false, exit = ProfileExit.LOGIN) }
+                ProfileUpdateResult.OnboardingRequired -> update { it.copy(isSaving = false, exit = ProfileExit.ONBOARDING) }
+                ProfileUpdateResult.Failure -> {
+                    update { it.copy(isSaving = false) }
+                    _events.send(ProfileEvent.SaveFailed)
+                }
+            }
+        }
+    }
+
+    /** 저장에 실패한 뒤 스낵바의 "다시 시도". */
+    fun onRetrySave() {
+        onSave()
+    }
+
+    private fun load() {
+        update { it.copy(status = ProfileStatus.LOADING) }
+        viewModelScope.launch {
+            val result =
+                try {
+                    repository.loadProfile()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    ProfileLoadResult.Failure
+                }
+            when (result) {
+                is ProfileLoadResult.Loaded ->
+                    update { it.copy(status = ProfileStatus.READY, form = formOf(result.profile), errors = ProfileErrors()) }
+                ProfileLoadResult.LoginRequired -> update { it.copy(exit = ProfileExit.LOGIN) }
+                ProfileLoadResult.OnboardingRequired -> update { it.copy(exit = ProfileExit.ONBOARDING) }
+                ProfileLoadResult.Failure -> update { it.copy(status = ProfileStatus.LOAD_FAILED) }
+            }
+        }
+    }
+
+    /** 서버가 거절한 항목을 그 입력란에 표시한다. 닉네임 길이는 지금 길이로 짧은지 긴지 가른다. */
+    private fun rejectionErrors(
+        form: ProfileForm,
+        reason: OnboardingRejection,
+    ): ProfileErrors =
+        when (reason) {
+            OnboardingRejection.NICKNAME_LENGTH ->
+                ProfileErrors(
+                    nickname =
+                        if (Nickname.length(form.nickname) < Nickname.MIN_LENGTH) NicknameError.TOO_SHORT else NicknameError.TOO_LONG,
+                )
+            OnboardingRejection.NICKNAME_CHARACTER -> ProfileErrors(nickname = NicknameError.INVALID_CHARACTER)
+            OnboardingRejection.HEIGHT_OUT_OF_RANGE -> ProfileErrors(height = MeasureError.OUT_OF_RANGE)
+            OnboardingRejection.WEIGHT_OUT_OF_RANGE -> ProfileErrors(weight = MeasureError.OUT_OF_RANGE)
+            OnboardingRejection.BIRTH_DATE_IN_FUTURE -> ProfileErrors(birthDate = BirthDateError.FUTURE)
+            OnboardingRejection.UNDER_MIN_AGE -> ProfileErrors(birthDate = BirthDateError.TOO_YOUNG)
+        }
+
+    /** 입력 하나를 바꾸고 그 항목의 오류를 지운다. 읽기 전이나 저장 중에는 바꾸지 않는다. */
+    private fun updateForm(
+        transform: (ProfileForm) -> ProfileForm,
+        clearError: (ProfileErrors) -> ProfileErrors,
+    ) {
+        update { state ->
+            val form = state.form
+            if (form == null || state.isSaving) state else state.copy(form = transform(form), errors = clearError(state.errors))
+        }
+    }
+
+    private fun update(transform: (ProfileUiState) -> ProfileUiState) {
+        _uiState.update(transform)
+        save(_uiState.value.form)
+    }
+
+    private fun save(form: ProfileForm?) {
+        if (form == null) return
+        savedStateHandle[KEY_NICKNAME] = form.nickname
+        savedStateHandle[KEY_HEALTH_GOAL] = form.healthGoal.name
+        savedStateHandle[KEY_GENDER] = form.gender.name
+        savedStateHandle[KEY_BIRTH_DATE] = form.birthDate
+        savedStateHandle[KEY_HEIGHT] = form.height
+        savedStateHandle[KEY_WEIGHT] = form.weight
+        savedStateHandle[KEY_ACTIVITY_LEVEL] = form.activityLevel.name
+    }
+
+    /** 남긴 입력이 모두 있으면 읽은 상태로 되살린다. 하나라도 없으면 서버에서 다시 읽는다. */
+    private fun restore(): ProfileUiState {
+        val nickname = savedStateHandle.get<String>(KEY_NICKNAME)
+        val healthGoal = savedStateHandle.get<String>(KEY_HEALTH_GOAL)?.let(HealthGoal::valueOf)
+        val gender = savedStateHandle.get<String>(KEY_GENDER)?.let(Gender::valueOf)
+        val birthDate = savedStateHandle.get<String>(KEY_BIRTH_DATE)
+        val height = savedStateHandle.get<String>(KEY_HEIGHT)
+        val weight = savedStateHandle.get<String>(KEY_WEIGHT)
+        val activityLevel = savedStateHandle.get<String>(KEY_ACTIVITY_LEVEL)?.let(ActivityLevel::valueOf)
+        if (nickname == null ||
+            healthGoal == null ||
+            gender == null ||
+            birthDate == null ||
+            height == null ||
+            weight == null ||
+            activityLevel == null
+        ) {
+            return ProfileUiState()
+        }
+        return ProfileUiState(
+            status = ProfileStatus.READY,
+            form = ProfileForm(nickname, healthGoal, gender, birthDate, height, weight, activityLevel),
+        )
+    }
+
+    private companion object {
+        val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
+
+        const val KEY_NICKNAME = "profile.nickname"
+        const val KEY_HEALTH_GOAL = "profile.healthGoal"
+        const val KEY_GENDER = "profile.gender"
+        const val KEY_BIRTH_DATE = "profile.birthDate"
+        const val KEY_HEIGHT = "profile.height"
+        const val KEY_WEIGHT = "profile.weight"
+        const val KEY_ACTIVITY_LEVEL = "profile.activityLevel"
+
+        /** 서버 값을 입력란 글자로 바꾼다. 키·몸무게는 끝의 0을 지우고(`163.00` -> `163`), 생년월일은 숫자 8자리로 둔다 */
+        fun formOf(profile: MemberProfile): ProfileForm =
+            ProfileForm(
+                nickname = profile.nickname,
+                healthGoal = profile.healthGoal,
+                gender = profile.gender,
+                birthDate = birthDateInput(profile.birthDate.toString()),
+                height = profile.heightCm.stripTrailingZeros().toPlainString(),
+                weight = profile.weightKg.stripTrailingZeros().toPlainString(),
+                activityLevel = profile.activityLevel,
+            )
+    }
+}

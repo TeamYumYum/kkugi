@@ -43,7 +43,7 @@ sealed interface OnboardingResult {
     data object Failure : OnboardingResult
 }
 
-/** 서버가 온보딩을 거절한 입력 규칙. 서버 오류 코드 `MEMBER_*`(400)와 하나씩 대응한다 */
+/** 서버가 온보딩이나 프로필 수정을 거절한 입력 규칙. 서버 오류 코드 `MEMBER_*`(400)와 하나씩 대응한다 */
 enum class OnboardingRejection {
     NICKNAME_LENGTH,
     NICKNAME_CHARACTER,

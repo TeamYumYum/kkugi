@@ -1,8 +1,11 @@
 package com.nyamnyam.feature.member.data
 
 import com.nyamnyam.feature.member.data.model.LoginResult
+import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.OnboardingProfile
 import com.nyamnyam.feature.member.data.model.OnboardingResult
+import com.nyamnyam.feature.member.data.model.ProfileLoadResult
+import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
 import com.nyamnyam.feature.member.data.model.SocialProvider
 import com.nyamnyam.feature.member.data.model.StartDestination
 import kotlinx.coroutines.CompletableDeferred
@@ -17,6 +20,9 @@ import kotlinx.coroutines.CompletableDeferred
  * @property loginResult [login]이 돌려줄 결과
  * @property lastLoginProvider [lastLoginProvider]가 돌려줄 값
  * @property startDestination [startDestination]이 돌려줄 값
+ * @property profileLoadResults [loadProfile]이 차례로 돌려줄 결과. 마지막 값은 그 뒤에도 계속 돌려준다
+ * @property profileUpdateResults [updateProfile]이 차례로 돌려줄 결과. null이면 받은 값으로 [ProfileUpdateResult.Updated]를 돌려준다
+ * @property updateGate null이 아니면 [updateProfile]이 이 값이 완료될 때까지 기다린다. 저장 중 상태를 확인할 때 쓴다
  */
 class FakeMemberRepository(
     var items: List<String> = emptyList(),
@@ -26,12 +32,22 @@ class FakeMemberRepository(
     var loginResult: LoginResult = LoginResult.Success(onboarded = false),
     var lastLoginProvider: SocialProvider? = null,
     var startDestination: StartDestination = StartDestination.LOGIN,
+    var profileLoadResults: List<ProfileLoadResult> = listOf(ProfileLoadResult.Failure),
+    var profileUpdateResults: List<ProfileUpdateResult>? = null,
+    var updateGate: CompletableDeferred<Unit>? = null,
 ) : MemberRepository {
     /** [login]에 넘어온 (제공자, 토큰, 표시 이름). 부른 순서대로 쌓인다 */
     val logins = mutableListOf<Triple<SocialProvider, String, String?>>()
 
     /** [completeOnboarding]에 넘어온 값. 부른 순서대로 쌓인다 */
     val submittedProfiles = mutableListOf<OnboardingProfile>()
+
+    /** [loadProfile]을 부른 횟수 */
+    var profileLoads = 0
+        private set
+
+    /** [updateProfile]에 넘어온 값. 부른 순서대로 쌓인다 */
+    val updatedProfiles = mutableListOf<MemberProfile>()
 
     override suspend fun load(): List<String> = items
 
@@ -56,4 +72,16 @@ class FakeMemberRepository(
     override suspend fun lastLoginProvider(): SocialProvider? = lastLoginProvider
 
     override suspend fun startDestination(): StartDestination = startDestination
+
+    override suspend fun loadProfile(): ProfileLoadResult {
+        profileLoads += 1
+        return profileLoadResults[minOf(profileLoads - 1, profileLoadResults.lastIndex)]
+    }
+
+    override suspend fun updateProfile(profile: MemberProfile): ProfileUpdateResult {
+        updatedProfiles += profile
+        updateGate?.await()
+        val results = profileUpdateResults ?: return ProfileUpdateResult.Updated(profile)
+        return results[minOf(updatedProfiles.lastIndex, results.lastIndex)]
+    }
 }
