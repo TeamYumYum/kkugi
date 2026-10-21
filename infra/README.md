@@ -92,6 +92,9 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
   hooks 개입을 사람(`member`)별로 본다. 관측 서버의 AgentOps 수신 지점([ADR-0026](../docs/adr/0026-agent-telemetry-ingest.md))으로 들어온
   데이터만 보이므로 로컬 overlay에서는 비어 있다. 데이터 소스는 변수(`DS_PROMETHEUS`·`DS_LOKI`)이고 기본값만 이 저장소의 uid(`prometheus`·`loki`)로,
   사람 키 기본값만 `member`로 바꿨다. 키트를 올릴 때 키트 JSON을 다시 들여와 이 세 기본값을 같게 맞춘다.
+  현재 대시보드는 키트 0.3.6이다. Codex 추정 비용(USD)·종류별 토큰과 Claude Code + Codex 비용 합계를 보여 준다.
+  Codex 기록은 세션별 누적 최댓값에서 기간 전 기준값을 빼 중복을 제거한다. Loki 보관은 이 저장소의 7일 정책 그대로이므로
+  보관 밖 기준값이 없으면 기간 귀속은 근사값이다. 비용 합계에는 USD Codex 기록만 더하고, 단가 미등록 모델은 토큰만 센다.
 - 커뮤니티 대시보드를 새로 들여오거나 갱신할 때는 JSON의 `${DS_PROMETHEUS}`를 데이터 소스 이름 `Prometheus`로 바꾸고, `__inputs`·`__requires`를 지우고, `uid`를 고정한다.
 - Grafana는 `GRAFANA_ADMIN_USER`·`GRAFANA_ADMIN_PASSWORD`(`.env`)로 로그인한다. 익명 접근은 꺼져 있다.
   이 값은 `grafana-data` 볼륨을 처음 만들 때만 반영된다. 비밀번호를 바꾸거나 폐기하려면 `.env`를 고치고 grafana를 다시 만든 뒤,
