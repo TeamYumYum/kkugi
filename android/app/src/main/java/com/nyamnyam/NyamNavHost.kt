@@ -11,6 +11,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -26,6 +28,7 @@ import com.nyamnyam.feature.member.data.model.StartDestination
 import com.nyamnyam.feature.member.ui.login.LoginRoute
 import com.nyamnyam.feature.member.ui.memberhome.MemberHomeRoute
 import com.nyamnyam.feature.member.ui.onboarding.OnboardingRoute
+import com.nyamnyam.feature.member.ui.profile.ProfileRoute
 import com.nyamnyam.feature.member.ui.start.StartRoute
 import com.nyamnyam.feature.workout.ui.workouthome.WorkoutHomeRoute
 
@@ -102,6 +105,14 @@ fun NyamNavHost(authState: AuthState) {
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
             )
         }
+        // 프로필 조회·수정(REQ-MEMBER-08·09). 마이 화면이 생기기 전까지 셸 홈에서 들어간다(S15P31E101-136 플랜 4장 Q1)
+        composable(route = "profile") { entry ->
+            ProfileRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onLoginRequired = { navController.navigateClearingBackStack("login") },
+                onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
+            )
+        }
         // nyamnyam:destinations
     }
 }
@@ -117,6 +128,7 @@ private fun ShellHome(
     val routes =
         listOf(
             "member-home",
+            "profile",
             "meal-home",
             "workout-home",
             "coaching-home",
@@ -142,4 +154,9 @@ private fun NavController.navigateClearingBackStack(route: String) {
     navigate(route) {
         popUpTo(graph.id) { inclusive = true }
     }
+}
+
+/** [entry]가 맨 위에서 RESUMED일 때만 꺼낸다. 전환 중에 뒤로를 연타해 아래 화면(셸 홈)까지 꺼내 빈 화면이 되는 것을 막는다. */
+private fun NavController.popBackStackFrom(entry: NavBackStackEntry) {
+    if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) popBackStack()
 }

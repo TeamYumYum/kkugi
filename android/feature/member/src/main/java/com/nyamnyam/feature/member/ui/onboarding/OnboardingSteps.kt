@@ -273,9 +273,9 @@ internal fun MeetStep(nickname: String) {
     )
 }
 
-/** 선택지 묶음의 이름. 입력창 라벨과 같은 모양이다. */
+/** 선택지 묶음의 이름. 입력창 라벨과 같은 모양이다. 프로필 화면도 쓴다. */
 @Composable
-private fun FieldLabel(text: String) {
+internal fun FieldLabel(text: String) {
     Text(
         text = text,
         modifier = Modifier.padding(start = 2.dp, end = 2.dp, bottom = KkugiTheme.spacing.x2),
