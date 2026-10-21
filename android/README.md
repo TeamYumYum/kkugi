@@ -119,9 +119,15 @@ android/gradlew -p android ktlintFormat
 
 ## 남은 할 일 (1주차 체크리스트에서 이월)
 
-- [ ] **의존성 잠금(A-11, 필수)**: Android SDK가 있는 환경에서 모든 모듈(`app`·`core`·`designsystem`·`wear`·feature 5개·`konsist-test`)의
-  `build.gradle.kts`에 `dependencyLocking { lockAllConfigurations() }`를 켜고 아래 명령으로 `gradle.lockfile`을 만들어
-  커밋한다(의존성 감사 `trivy fs`의 전제). 의존성을 바꿀 때마다 같은 명령으로 갱신하고, `gradle.lockfile` 변경은 엄격 판정이다
+- [x] **의존성 잠금(A-11)**: 모든 모듈(`app`·`core`·`designsystem`·`wear`·feature 5개·`konsist-test`)이
+  `dependencyLocking { lockAllConfigurations() }`로 버전을 모듈의 `gradle.lockfile`에 고정한다(S15P31E101-165, 의존성 감사 `trivy fs`의 전제).
+  lock에 없는 의존성을 추가하거나 lock보다 높은 버전을 요구하면 빌드가 실패하고, 낮은 버전을 요구하면 lock의 버전이 그대로
+  쓰인다. 의존성이나 `gradle/libs.versions.toml`을 바꾸는 MR은 아래 명령으로 lock을
+  다시 만들어 함께 커밋한다. lock 파일은 손으로 고치지 않으며, `gradle.lockfile` 변경은 엄격 판정이다. 다른 MR이 먼저 의존성을
+  바꿔 병합되면 최신 `origin/main`으로 맞춘 뒤 다시 만든다. 모듈을 새로 추가하면 그 `build.gradle.kts`에 같은
+  `dependencyLocking` 블록을 넣고 아래 명령에 그 모듈의 `:dependencies`를 더한다. lock 파일이 없는 모듈은 오류 없이 잠기지 않은 채
+  빌드된다. 명령이 함께 만드는 `android/settings-gradle.lockfile`은
+  비어 있으므로 커밋하지 않는다
 
   ```bash
   android/gradlew -p android :app:dependencies :core:dependencies :designsystem:dependencies :wear:dependencies \
