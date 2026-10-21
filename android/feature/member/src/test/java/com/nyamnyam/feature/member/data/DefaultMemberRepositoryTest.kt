@@ -1,7 +1,12 @@
 package com.nyamnyam.feature.member.data
 
+import com.nyamnyam.core.auth.AuthSession
+import com.nyamnyam.core.auth.AuthState
 import com.nyamnyam.core.auth.AuthTokens
 import com.nyamnyam.core.auth.MemberSession
+import com.nyamnyam.core.auth.SignOutReason
+import com.nyamnyam.core.network.BearerInterceptor
+import com.nyamnyam.core.network.TokenAuthenticator
 import com.nyamnyam.core.network.networkConverterFactory
 import com.nyamnyam.core.network.service.AuthService
 import com.nyamnyam.core.network.service.MemberService
@@ -15,45 +20,84 @@ import com.nyamnyam.feature.member.data.model.OnboardingRejection
 import com.nyamnyam.feature.member.data.model.OnboardingResult
 import com.nyamnyam.feature.member.data.model.SocialProvider
 import com.nyamnyam.feature.member.data.model.StartDestination
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import retrofit2.Retrofit
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.util.Collections
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.nanoseconds
 
-/** 로그인, 온보딩 제출, 시작 화면 결정(REQ-MEMBER-01·02·05·06·07). 서버는 MockWebServer, 저장소는 메모리 대역이다. */
+/**
+ * 로그인, 온보딩 제출, 시작 화면 결정, 로그아웃(REQ-MEMBER-01·02·04·05·06·07). 서버는 MockWebServer, 저장소는 메모리 대역이다.
+ * [repository]는 인증기 없는 클라이언트를 쓰고, 로그인 유지와 로그아웃은 운영과 같이 401 인증기를 단 [authenticatedRepository]로 본다.
+ */
 class DefaultMemberRepositoryTest {
     private val server = MockWebServer()
     private val tokenStore = FakeAuthTokenStore()
     private val sessionStore = FakeMemberSessionStore()
+    private val authSession = AuthSession(tokenStore, sessionStore)
+    private val kakaoSignOut = FakeKakaoSignOut()
     private lateinit var repository: DefaultMemberRepository
 
     @Before
     fun setUp() {
         server.start()
+        repository = repositoryWith(OkHttpClient())
+    }
+
+    private fun repositoryWith(client: OkHttpClient): DefaultMemberRepository {
         val retrofit =
+            Retrofit
+                .Builder()
+                .baseUrl(server.url("/"))
+                .client(client)
+                .addConverterFactory(networkConverterFactory())
+                .build()
+        return DefaultMemberRepository(
+            retrofit.create(AuthService::class.java),
+            retrofit.create(MemberService::class.java),
+            tokenStore,
+            sessionStore,
+            startCheckTimeout = START_CHECK_TIMEOUT,
+            authSession = authSession,
+            kakaoSignOut = kakaoSignOut,
+            logoutTimeout = LOGOUT_TIMEOUT,
+        )
+    }
+
+    /** 운영과 같이 Bearer 헤더와 401 인증기를 단 클라이언트의 Repository. 재발급은 인증기가 없는 별도 클라이언트로 부른다 */
+    private fun authenticatedRepository(): DefaultMemberRepository {
+        val refreshService =
             Retrofit
                 .Builder()
                 .baseUrl(server.url("/"))
                 .addConverterFactory(networkConverterFactory())
                 .build()
-        repository =
-            DefaultMemberRepository(
-                retrofit.create(AuthService::class.java),
-                retrofit.create(MemberService::class.java),
-                tokenStore,
-                sessionStore,
-                startCheckTimeout = START_CHECK_TIMEOUT,
-            )
+                .create(AuthService::class.java)
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor(BearerInterceptor(server.hostName) { tokenStore.accessTokenForRequest() })
+                .authenticator(TokenAuthenticator(server.hostName, tokenStore, authSession, refreshService))
+                .build()
+        return repositoryWith(client)
     }
 
     @After
@@ -71,6 +115,13 @@ class DefaultMemberRepositoryTest {
             """{"success":true,"data":{"nickname":"$nickname","healthGoal":"LOSE","gender":"FEMALE","birthDate":"1998-03-14",""" +
                 """"heightCm":163.0,"weightKg":61.4,"activityLevel":"MODERATE","onboardedAt":"2026-10-20T10:00:00+09:00"},"error":null}""",
         )
+
+    private fun renewed() = MockResponse().setBody("""{"success":true,"data":{"accessToken":"a2","refreshToken":"r2"},"error":null}""")
+
+    private fun ok() = MockResponse().setBody("""{"success":true,"data":null}""")
+
+    /** 받은 요청을 모두 꺼낸다 */
+    private fun takeAll(): List<RecordedRequest> = List(server.requestCount) { server.takeRequest(1, TimeUnit.SECONDS)!! }
 
     private fun loginResponse(onboarded: Boolean) =
         MockResponse().setBody("""{"success":true,"data":{"accessToken":"a","refreshToken":"r","onboarded":$onboarded},"error":null}""")
@@ -312,8 +363,163 @@ class DefaultMemberRepositoryTest {
             assertEquals(OnboardingResult.Completed(nickname = "지현"), repository.completeOnboarding(SAMPLE_PROFILE))
         }
 
+    @Test
+    fun logoutCallsServerThenClears() =
+        runTest {
+            tokenStore.tokens = AuthTokens("a1", "r1")
+            sessionStore.session = MemberSession(onboarded = true, lastProvider = "google", socialName = null)
+            server.enqueue(ok())
+
+            authenticatedRepository().logout()
+
+            val request = server.takeRequest()
+            assertEquals("POST", request.method)
+            assertEquals("/api/v1/auth/logout", request.path)
+            assertEquals("Bearer a1", request.getHeader("Authorization"))
+            assertNull(tokenStore.tokens)
+            assertEquals(MemberSession(onboarded = false, lastProvider = "google", socialName = null), sessionStore.session)
+            assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), authSession.state.value)
+        }
+
+    /**
+     * 서버 로그아웃이 실패하거나 늦어도 이 폰에서는 로그아웃한다(4장 Q2-A). 응답이 오지 않으면 OkHttp 기본 읽기 제한(10초)이 아니라
+     * 주입한 로그아웃 제한 시간 근처에서 끝나야 한다. 제한 시간이 빠지면 10초를 기다리므로 이 테스트가 실패한다
+     */
+    @Test
+    fun logoutClearsLocallyWhenServerFails() =
+        runTest {
+            val repository = authenticatedRepository()
+            val failures =
+                listOf(
+                    MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START),
+                    error(500, "INTERNAL_ERROR"),
+                    MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE),
+                )
+            failures.forEach { failure ->
+                authSession.signIn(AuthTokens("a1", "r1"))
+                server.enqueue(failure)
+
+                val started = System.nanoTime()
+                repository.logout()
+                val elapsed = (System.nanoTime() - started).nanoseconds
+
+                assertTrue("로그아웃이 ${elapsed}만에 끝났다", elapsed < LOGOUT_TIMEOUT * 3)
+                assertNull(tokenStore.tokens)
+                assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), authSession.state.value)
+            }
+        }
+
+    /**
+     * 로그아웃 요청에서 재발급까지 거절돼도 이유는 만료가 아니라 로그아웃이라 만료 안내가 나오지 않는다. 최종 상태뿐 아니라 도중에도
+     * 상태가 한 번도 만료가 되지 않아야 한다. 가드가 그 사이 로그인 화면을 열어 만료 안내를 소비할 수 있기 때문이다
+     */
+    @Test
+    fun logoutAfterRefreshFailureIsNotExpired() =
+        runTest {
+            tokenStore.tokens = AuthTokens("a1", "r1")
+            authSession.load()
+            server.enqueue(error(401, "UNAUTHORIZED"))
+            server.enqueue(error(401, "AUTH_REFRESH_INVALID"))
+            // 인증기가 OkHttp 스레드에서 상태를 바꾸므로 그 스레드에서 바로 기록한다
+            val history = Collections.synchronizedList(mutableListOf<AuthState>())
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { authSession.state.toList(history) }
+
+            authenticatedRepository().logout()
+
+            assertEquals(listOf("/api/v1/auth/logout", "/api/v1/auth/refresh"), takeAll().map { it.path })
+            assertNull(tokenStore.tokens)
+            assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), authSession.state.value)
+            assertEquals(listOf(AuthState.SignedIn, AuthState.SignedOut(SignOutReason.LOGGED_OUT)), history.distinct())
+            assertFalse(AuthState.SignedOut(SignOutReason.EXPIRED) in history)
+            assertEquals(false, repository.takeExpiredNotice())
+        }
+
+    /** 액세스 토큰이 만료돼도 재발급해 로그인 화면 없이 홈으로 간다(REQ-MEMBER-04 첫 문장) */
+    @Test
+    fun startRefreshesExpiredAccessAndGoesHome() =
+        runTest {
+            tokenStore.tokens = AuthTokens("a1", "r1")
+            server.enqueue(error(401, "UNAUTHORIZED"))
+            server.enqueue(renewed())
+            server.enqueue(profileResponse())
+
+            assertEquals(StartDestination.HOME, authenticatedRepository().startDestination())
+            assertEquals(AuthTokens("a2", "r2"), tokenStore.tokens)
+            assertEquals("Bearer a2", takeAll().last().getHeader("Authorization"))
+        }
+
+    @Test
+    fun startGoesLoginWhenRefreshRejected() =
+        runTest {
+            tokenStore.tokens = AuthTokens("a1", "r1")
+            sessionStore.session = MemberSession(onboarded = true)
+            server.enqueue(error(401, "UNAUTHORIZED"))
+            server.enqueue(error(401, "AUTH_REFRESH_INVALID"))
+
+            val repository = authenticatedRepository()
+
+            assertEquals(StartDestination.LOGIN, repository.startDestination())
+            assertNull(tokenStore.tokens)
+            assertEquals(AuthState.SignedOut(SignOutReason.EXPIRED), authSession.state.value)
+            assertEquals(true, repository.takeExpiredNotice())
+        }
+
+    /** 재발급 서버에 닿지 않으면 로그아웃하지 않고 폰의 온보딩 여부로 고른다 */
+    @Test
+    fun startFallsBackWhenRefreshUnreachable() =
+        runTest {
+            tokenStore.tokens = AuthTokens("a1", "r1")
+            sessionStore.session = MemberSession(onboarded = true)
+            server.enqueue(error(401, "UNAUTHORIZED"))
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+
+            assertEquals(StartDestination.HOME, authenticatedRepository().startDestination())
+            assertEquals(AuthTokens("a1", "r1"), tokenStore.tokens)
+        }
+
+    /** 마지막 제공자가 카카오일 때만 카카오 SDK 로그아웃을 부른다(4장 Q4-B) */
+    @Test
+    fun logoutSignsOutOfKakaoOnlyForKakao() =
+        runTest {
+            val repository = authenticatedRepository()
+            listOf("kakao" to 1, "google" to 0).forEach { (provider, expectedCalls) ->
+                kakaoSignOut.calls = 0
+                authSession.signIn(AuthTokens("a1", "r1"))
+                sessionStore.session = MemberSession(onboarded = true, lastProvider = provider)
+                server.enqueue(ok())
+
+                repository.logout()
+
+                assertEquals(expectedCalls, kakaoSignOut.calls)
+                assertNull(tokenStore.tokens)
+                assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), authSession.state.value)
+            }
+        }
+
+    @Test
+    fun kakaoSignOutFailureDoesNotBlockLogout() =
+        runTest {
+            val repository = authenticatedRepository()
+            // SDK 오류, 그리고 결과를 알리지 않는 SDK(대역은 결과를 알리지 않고, Repository도 기다리지 않는다)
+            listOf(IllegalStateException("KakaoSdk가 초기화되지 않음"), null).forEach { failure ->
+                kakaoSignOut.failure = failure
+                kakaoSignOut.calls = 0
+                authSession.signIn(AuthTokens("a1", "r1"))
+                sessionStore.session = MemberSession(onboarded = true, lastProvider = "kakao")
+                server.enqueue(ok())
+
+                repository.logout()
+
+                assertEquals(1, kakaoSignOut.calls)
+                assertNull(tokenStore.tokens)
+                assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), authSession.state.value)
+            }
+            assertEquals(listOf("/api/v1/auth/logout", "/api/v1/auth/logout"), takeAll().map { it.path })
+        }
+
     private companion object {
         val START_CHECK_TIMEOUT = 500.milliseconds
+        val LOGOUT_TIMEOUT = 500.milliseconds
 
         val SAMPLE_PROFILE =
             OnboardingProfile(

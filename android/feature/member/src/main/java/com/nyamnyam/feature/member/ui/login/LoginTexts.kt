@@ -18,5 +18,6 @@ internal object LoginTexts {
             LoginMessage.RETRY -> "로그인하지 못했어요. 다시 시도해 주세요"
             LoginMessage.NETWORK -> "인터넷 연결을 확인하고 다시 시도해 주세요"
             LoginMessage.NOT_CONFIGURED -> "이 빌드에는 로그인 키가 없어요. android/local.properties를 확인해 주세요"
+            LoginMessage.EXPIRED -> "로그인이 만료됐어요. 다시 로그인해 주세요"
         }
 }

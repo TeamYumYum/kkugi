@@ -23,6 +23,8 @@ import kotlinx.coroutines.CompletableDeferred
  * @property profileLoadResults [loadProfile]이 차례로 돌려줄 결과. 마지막 값은 그 뒤에도 계속 돌려준다
  * @property profileUpdateResults [updateProfile]이 차례로 돌려줄 결과. null이면 받은 값으로 [ProfileUpdateResult.Updated]를 돌려준다
  * @property updateGate null이 아니면 [updateProfile]이 이 값이 완료될 때까지 기다린다. 저장 중 상태를 확인할 때 쓴다
+ * @property expiredNotice [takeExpiredNotice]가 돌려줄 값. 한 번 읽으면 거짓이 된다
+ * @property logoutGate null이 아니면 [logout]이 이 값이 완료될 때까지 기다린다. 로그아웃 중 상태를 확인할 때 쓴다
  */
 class FakeMemberRepository(
     var items: List<String> = emptyList(),
@@ -35,7 +37,12 @@ class FakeMemberRepository(
     var profileLoadResults: List<ProfileLoadResult> = listOf(ProfileLoadResult.Failure),
     var profileUpdateResults: List<ProfileUpdateResult>? = null,
     var updateGate: CompletableDeferred<Unit>? = null,
+    var expiredNotice: Boolean = false,
+    var logoutGate: CompletableDeferred<Unit>? = null,
 ) : MemberRepository {
+    /** [logout]을 부른 횟수 */
+    var logoutCalls = 0
+
     /** [login]에 넘어온 (제공자, 토큰, 표시 이름). 부른 순서대로 쌓인다 */
     val logins = mutableListOf<Triple<SocialProvider, String, String?>>()
 
@@ -84,4 +91,11 @@ class FakeMemberRepository(
         val results = profileUpdateResults ?: return ProfileUpdateResult.Updated(profile)
         return results[minOf(updatedProfiles.lastIndex, results.lastIndex)]
     }
+
+    override suspend fun logout() {
+        logoutCalls++
+        logoutGate?.await()
+    }
+
+    override suspend fun takeExpiredNotice(): Boolean = expiredNotice.also { expiredNotice = false }
 }

@@ -7,13 +7,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.nyamnyam.core.auth.AuthState
 import com.nyamnyam.designsystem.catalog.KkugiCatalog
 import com.nyamnyam.designsystem.catalog.KkugiHomeSample
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
@@ -33,10 +36,22 @@ import com.nyamnyam.feature.workout.ui.workouthome.WorkoutHomeRoute
  *
  * 앱은 `start`에서 시작해 로그인 여부와 온보딩 여부로 로그인·온보딩·홈 중 하나로 간다(REQ-MEMBER-07, S15P31E101-133).
  * 그 사이 화면(시작, 로그인, 온보딩)은 넘어갈 때 백스택에서 모두 지워, 홈에서 뒤로 가도 돌아오지 않는다. 홈(home)은 아직 1주차 셸 자리표시다.
+ *
+ * [authState]가 로그아웃이면 시작·로그인 밖의 화면에서 백스택을 지우고 로그인으로 간다(REQ-NF-02, S15P31E101-134). 로그아웃, 재발급 실패,
+ * 프로세스 재생성 뒤 토큰이 없는 경우가 모두 이 판단([AuthRouteGuard])을 거친다.
  */
 @Composable
-fun NyamNavHost() {
+fun NyamNavHost(authState: AuthState) {
     val navController = rememberNavController()
+    val currentRoute =
+        navController
+            .currentBackStackEntryAsState()
+            .value
+            ?.destination
+            ?.route
+    LaunchedEffect(authState, currentRoute) {
+        if (AuthRouteGuard.redirectsToLogin(authState, currentRoute)) navController.navigateClearingBackStack("login")
+    }
     NavHost(navController = navController, startDestination = "start") {
         composable(route = "start") {
             StartRoute(
@@ -108,7 +123,6 @@ private fun ShellHome(
             "growth-home",
             "design-catalog",
             "home-sample",
-            "login",
         )
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),

@@ -19,6 +19,15 @@ interface AuthTokenStore {
     suspend fun clear()
 
     /**
+     * 저장된 리프레시 토큰이 [expectedRefreshToken]과 같을 때만 [tokens]로 바꾸고 참을 돌려준다. 비교와 저장은 한 번에 한다.
+     * 재발급 결과를 저장할 때 쓴다(S15P31E101-134). 그 사이 로그아웃으로 지워졌거나 다른 토큰으로 바뀌었으면 저장하지 않고 거짓이다
+     */
+    suspend fun replaceIfRefreshMatches(
+        expectedRefreshToken: String,
+        tokens: AuthTokens,
+    ): Boolean
+
+    /**
      * 보호 API 요청에 실을 액세스 토큰. 메모리에 아직 없으면 한 번 디스크에서 읽는다. 앱이 시작 화면 없이 복원되어도(프로세스 재생성)
      * 첫 요청에 토큰이 실린다. 디스크를 읽을 수 있으므로 OkHttp 스레드에서만 부르고 메인 스레드에서 부르지 않는다
      */
