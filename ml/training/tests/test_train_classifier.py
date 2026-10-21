@@ -124,3 +124,23 @@ def test_subset_training_uses_only_selected_classes(tmp_path: Path):
                                         "warmup_epochs": 0}), encoding="utf-8")
     result = tc.train(tc.load_config(cfg_path, []), tmp_path / "runs")
     assert result["classes"] == 2 and result["test_n"] == 8
+
+
+@pytest.mark.parametrize("value", [False, "true"])
+def test_train_rejects_wrong_orientation_policy(tmp_path, value):
+    ds = _make_dataset(tmp_path)
+    (ds / "stats.json").write_text(json.dumps({"dataset_version":"v3", "preprocessing":{"exif_transpose":True}}))
+    cfg = dict(tc.DEFAULTS, name="bad-policy", dataset_dir=str(ds), exif_transpose=value)
+    with pytest.raises(tc.ConfigError, match="exif_transpose"):
+        tc.train(cfg, tmp_path / "runs")
+
+
+def test_v3_config_exports_orientation(tmp_path):
+    ds = _make_dataset(tmp_path, n_classes=2)
+    (ds / "stats.json").write_text(json.dumps({"dataset_version":"v3", "preprocessing":{"exif_transpose":True}}))
+    cfg = dict(tc.DEFAULTS, name="v3", dataset_dir=str(ds), exif_transpose=True, model="resnet18",
+               pretrained=False, img_size=64, epochs=1, batch_size=4, num_workers=0,
+               amp=False, head_warmup_epochs=0, warmup_epochs=0)
+    tc.train(cfg, tmp_path / "runs")
+    pre = json.loads((tmp_path / "runs/v3/preprocess.json").read_text())
+    assert pre["exif_transpose"] is True

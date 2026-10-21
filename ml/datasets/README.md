@@ -29,7 +29,7 @@ python ml/datasets/aihub74_build.py \
 | `classes.json` | 코드 → 이름, 1인분 중량(g), 영양 14항목. 영양DB xlsx는 코드 열이 없어 **행 순서 = 코드 오름차순**으로 짝짓는다 |
 | `stats.json` | 클래스별 분할 수, 평가 15장 미만 클래스, xlsx·xml 이름 불일치, 리사이즈 오류, 퇴화 상자 수 |
 
-- 라벨 좌표가 원본 픽셀 기준이라 EXIF 회전을 적용하지 않는다. 학습 쪽도 같은 규칙을 써야 한다.
+- v1/v2는 EXIF 미적용 레거시 데이터다. 회전 사진에서 XML 좌표가 어긋나므로 신규 학습에는 아래 v3 교정 절차를 사용한다.
 - 음식 상자는 xml의 `dish`가 아닌 객체 중 가장 큰 것이고, 클래스는 폴더 코드다.
 - 작업본 좌표에서 너비나 높이가 8px(`MIN_BOX_PX`, 학습 `crop_box`와 같은 값) 미만인 상자는 라벨 오류로 보고 비운다.
   학습은 음식 상자가 없으면 dish 상자, 그것도 없으면 전체 사진을 쓴다.
@@ -58,3 +58,14 @@ python ml/datasets/aihub74_derive.py --base C:/aihub/datasets/aihub74-val-v1 --v
 검증: `python -m pytest ml/datasets/tests -q` (실제 데이터 없이 합성 입력으로 돈다).
 
 할 일: 승인 수정 데이터 빌드(DB 읽기), 71564번 실중량 전처리(S15P31E101-89).
+
+## EXIF 방향 교정 v3 (S15P31E101-184)
+
+```bash
+python ml/datasets/aihub74_orient.py --base C:/aihub/datasets/aihub74-val-v2 --labels "<원본 XML zip>" --out C:/aihub/datasets/aihub74-val-v3 --workers 4
+```
+
+원본에 EXIF 방향을 먼저 반영하고 원본 XML에서 상자를 다시 계산한다. 기존 CSV의 잘린 상자는 재사용하지 않는다.
+클래스와 분할 파일은 바이트 단위로 복사하며 원본 파일은 공유한다. XML 크기가 없으면 정방향 이미지 크기를 사용하고 건수를 기록한다.
+XML 크기가 정방향 이미지와 다르면 중단한다. 기존 출력 디렉터리는 거부한다. 중단된 출력은 `BUILDING` 표시가 남는다.
+검증: `python -m pytest ml/datasets/tests -q`.

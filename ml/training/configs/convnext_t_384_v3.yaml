@@ -1,0 +1,9 @@
+# EXIF 방향·XML 좌표 교정 v3, 기존과 같은 396종·12 epoch (S15P31E101-184)
+name: convnext_t_384_v3
+dataset_dir: C:/aihub/datasets/aihub74-val-v3
+model: convnext_tiny.fb_in22k_ft_in1k
+img_size: 384
+epochs: 12
+batch_size: 32
+
+exif_transpose: true
