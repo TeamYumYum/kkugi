@@ -74,7 +74,7 @@ class OnboardingViewModel internal constructor(
 
     /** 숫자만 남기고 8자리까지 받는다. 점은 화면이 넣어 보여 준다. */
     fun onBirthDateChange(text: String) {
-        val digits = text.filter(Char::isDigit).take(BirthDate.DIGITS)
+        val digits = birthDateInput(text)
         update { it.copy(birthDate = digits, errors = it.errors.copy(birthDate = null)) }
     }
 
@@ -296,9 +296,6 @@ class OnboardingViewModel internal constructor(
     private companion object {
         val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
 
-        /** 키·몸무게 입력의 최대 글자 수. `250.555`처럼 정수 세 자리와 소수 셋째 자리까지 받고, 저장할 때 둘째 자리로 반올림한다 */
-        const val DECIMAL_INPUT_MAX = 7
-
         const val KEY_STEP = "onboarding.step"
         const val KEY_HEALTH_GOAL = "onboarding.healthGoal"
         const val KEY_GENDER = "onboarding.gender"
@@ -308,21 +305,5 @@ class OnboardingViewModel internal constructor(
         const val KEY_ACTIVITY_LEVEL = "onboarding.activityLevel"
         const val KEY_NICKNAME = "onboarding.nickname"
         const val KEY_HAS_SUGGESTED_NICKNAME = "onboarding.hasSuggestedNickname"
-
-        /** 숫자와 첫 번째 소수점만 남긴다. 범위 확인은 "다음"을 누를 때 한다. */
-        fun decimalInput(text: String): String {
-            val builder = StringBuilder()
-            var hasDot = false
-            for (char in text) {
-                when {
-                    char.isDigit() -> builder.append(char)
-                    char == '.' && !hasDot -> {
-                        builder.append(char)
-                        hasDot = true
-                    }
-                }
-            }
-            return builder.take(DECIMAL_INPUT_MAX).toString()
-        }
     }
 }

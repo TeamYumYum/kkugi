@@ -6,7 +6,9 @@ import com.nyamnyam.core.auth.MemberSession
 import com.nyamnyam.core.auth.MemberSessionStore
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.apiCall
+import com.nyamnyam.core.network.generated.model.MemberProfileResponse
 import com.nyamnyam.core.network.generated.model.OnboardingRequest
+import com.nyamnyam.core.network.generated.model.ProfileUpdateRequest
 import com.nyamnyam.core.network.generated.model.SocialLoginRequest
 import com.nyamnyam.core.network.service.AuthService
 import com.nyamnyam.core.network.service.MemberService
@@ -15,15 +17,20 @@ import com.nyamnyam.feature.member.data.model.Gender
 import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.LoginFailure
 import com.nyamnyam.feature.member.data.model.LoginResult
+import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.OnboardingProfile
 import com.nyamnyam.feature.member.data.model.OnboardingRejection
 import com.nyamnyam.feature.member.data.model.OnboardingResult
+import com.nyamnyam.feature.member.data.model.ProfileLoadResult
+import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
 import com.nyamnyam.feature.member.data.model.SocialProvider
 import com.nyamnyam.feature.member.data.model.StartDestination
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -34,6 +41,7 @@ import kotlin.time.Duration.Companion.seconds
  *
  * 로그인은 서버를 부르고 토큰을 [tokenStore]에, 온보딩 여부·제공자·표시 이름을 [sessionStore]에 둔다(S15P31E101-133).
  * 세션의 온보딩 여부는 서버 상태의 사본이다. 온보딩 응답과 앱 시작 때의 프로필 조회로 서버에 맞춘다(모델 문서 4장).
+ * 프로필 화면의 조회·저장이 서버에서 온보딩 전 회원(403)으로 판정되어도 세션을 같은 기준으로 맞춘다(S15P31E101-136).
  *
  * @param startCheckTimeout 앱 시작 때 서버에 온보딩 여부를 묻고 기다리는 최대 시간. 넘으면 세션 값으로 고른다
  */
@@ -132,6 +140,50 @@ class DefaultMemberRepository
             return if (onboarded) StartDestination.HOME else StartDestination.ONBOARDING
         }
 
+        override suspend fun loadProfile(): ProfileLoadResult {
+            val response =
+                try {
+                    apiCall({ memberService.getProfile() }) { it.data }
+                } catch (e: ApiException) {
+                    return when (profileFailureOf(e)) {
+                        ProfileFailure.LOGIN -> ProfileLoadResult.LoginRequired
+                        ProfileFailure.ONBOARDING -> ProfileLoadResult.OnboardingRequired
+                        else -> ProfileLoadResult.Failure
+                    }
+                }
+            val profile = response.toProfile() ?: return ProfileLoadResult.Failure
+            return ProfileLoadResult.Loaded(profile)
+        }
+
+        override suspend fun updateProfile(profile: MemberProfile): ProfileUpdateResult {
+            val response =
+                try {
+                    apiCall({ memberService.updateProfile(profile.toRequest()) }) { it.data }
+                } catch (e: ApiException) {
+                    REJECTIONS[e.code]?.let { return ProfileUpdateResult.Rejected(it) }
+                    return when (profileFailureOf(e)) {
+                        ProfileFailure.LOGIN -> ProfileUpdateResult.LoginRequired
+                        ProfileFailure.ONBOARDING -> ProfileUpdateResult.OnboardingRequired
+                        else -> ProfileUpdateResult.Failure
+                    }
+                }
+            // 저장은 끝났으므로 응답을 읽지 못해도 보낸 값으로 보여 준다. 다시 열면 서버 값을 읽는다
+            return ProfileUpdateResult.Updated(response.toProfile() ?: profile)
+        }
+
+        /** 프로필 API 실패를 다시 로그인·온보딩·그 밖으로 가른다. 온보딩 전이면 시작 화면 판단과 같게 세션도 맞춘다 */
+        private suspend fun profileFailureOf(e: ApiException): ProfileFailure? =
+            when (e.code) {
+                in TOKEN_REJECTED -> ProfileFailure.LOGIN
+                MEMBER_NOT_ONBOARDED -> {
+                    saveSession { it.copy(onboarded = false) }
+                    ProfileFailure.ONBOARDING
+                }
+                else -> null
+            }
+
+        private enum class ProfileFailure { LOGIN, ONBOARDING }
+
         private suspend fun markOnboarded() {
             saveSession { it.copy(onboarded = true, socialName = null) }
         }
@@ -173,7 +225,7 @@ class DefaultMemberRepository
             /** 토큰의 회원이 없다. 온보딩 API의 404다 */
             const val NOT_FOUND = "NOT_FOUND"
 
-            /** 서버 ErrorCode. 온보딩 API와 프로필 조회의 오류다 */
+            /** 서버 ErrorCode. 온보딩 API와 프로필 조회·수정의 오류다 */
             const val MEMBER_ALREADY_ONBOARDED = "MEMBER_ALREADY_ONBOARDED"
             const val MEMBER_NOT_ONBOARDED = "MEMBER_NOT_ONBOARDED"
             val REJECTIONS =
@@ -184,6 +236,68 @@ class DefaultMemberRepository
                     "MEMBER_WEIGHT_OUT_OF_RANGE" to OnboardingRejection.WEIGHT_OUT_OF_RANGE,
                     "MEMBER_BIRTH_DATE_IN_FUTURE" to OnboardingRejection.BIRTH_DATE_IN_FUTURE,
                     "MEMBER_UNDER_MIN_AGE" to OnboardingRejection.UNDER_MIN_AGE,
+                )
+
+            /** 생년월일을 읽지 못하면 null이다. 계약의 `date` 형식(`1998-03-14`)이 아니면 생긴다 */
+            fun MemberProfileResponse.toProfile(): MemberProfile? {
+                val birthDate =
+                    try {
+                        LocalDate.parse(birthDate)
+                    } catch (e: DateTimeParseException) {
+                        return null
+                    }
+                return MemberProfile(
+                    nickname = nickname,
+                    healthGoal =
+                        when (healthGoal) {
+                            MemberProfileResponse.HealthGoal.LOSE -> HealthGoal.LOSE
+                            MemberProfileResponse.HealthGoal.MAINTAIN -> HealthGoal.MAINTAIN
+                            MemberProfileResponse.HealthGoal.GAIN -> HealthGoal.GAIN
+                        },
+                    gender =
+                        when (gender) {
+                            MemberProfileResponse.Gender.MALE -> Gender.MALE
+                            MemberProfileResponse.Gender.FEMALE -> Gender.FEMALE
+                        },
+                    birthDate = birthDate,
+                    heightCm = heightCm,
+                    weightKg = weightKg,
+                    activityLevel =
+                        when (activityLevel) {
+                            MemberProfileResponse.ActivityLevel.SEDENTARY -> ActivityLevel.SEDENTARY
+                            MemberProfileResponse.ActivityLevel.LIGHT -> ActivityLevel.LIGHT
+                            MemberProfileResponse.ActivityLevel.MODERATE -> ActivityLevel.MODERATE
+                            MemberProfileResponse.ActivityLevel.ACTIVE -> ActivityLevel.ACTIVE
+                            MemberProfileResponse.ActivityLevel.VERY_ACTIVE -> ActivityLevel.VERY_ACTIVE
+                        },
+                )
+            }
+
+            fun MemberProfile.toRequest(): ProfileUpdateRequest =
+                ProfileUpdateRequest(
+                    nickname = nickname,
+                    healthGoal =
+                        when (healthGoal) {
+                            HealthGoal.LOSE -> ProfileUpdateRequest.HealthGoal.LOSE
+                            HealthGoal.MAINTAIN -> ProfileUpdateRequest.HealthGoal.MAINTAIN
+                            HealthGoal.GAIN -> ProfileUpdateRequest.HealthGoal.GAIN
+                        },
+                    gender =
+                        when (gender) {
+                            Gender.MALE -> ProfileUpdateRequest.Gender.MALE
+                            Gender.FEMALE -> ProfileUpdateRequest.Gender.FEMALE
+                        },
+                    birthDate = birthDate.toString(),
+                    heightCm = heightCm,
+                    weightKg = weightKg,
+                    activityLevel =
+                        when (activityLevel) {
+                            ActivityLevel.SEDENTARY -> ProfileUpdateRequest.ActivityLevel.SEDENTARY
+                            ActivityLevel.LIGHT -> ProfileUpdateRequest.ActivityLevel.LIGHT
+                            ActivityLevel.MODERATE -> ProfileUpdateRequest.ActivityLevel.MODERATE
+                            ActivityLevel.ACTIVE -> ProfileUpdateRequest.ActivityLevel.ACTIVE
+                            ActivityLevel.VERY_ACTIVE -> ProfileUpdateRequest.ActivityLevel.VERY_ACTIVE
+                        },
                 )
 
             fun OnboardingProfile.toRequest(): OnboardingRequest =

@@ -1,8 +1,11 @@
 package com.nyamnyam.feature.member.data
 
 import com.nyamnyam.feature.member.data.model.LoginResult
+import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.OnboardingProfile
 import com.nyamnyam.feature.member.data.model.OnboardingResult
+import com.nyamnyam.feature.member.data.model.ProfileLoadResult
+import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
 import com.nyamnyam.feature.member.data.model.SocialProvider
 import com.nyamnyam.feature.member.data.model.StartDestination
 
@@ -45,4 +48,13 @@ interface MemberRepository {
 
     /** 저장된 토큰과 서버의 온보딩 여부로 앱의 첫 화면을 고른다(REQ-MEMBER-07). 서버에 닿지 않으면 폰에 남은 온보딩 여부로 고른다 */
     suspend fun startDestination(): StartDestination
+
+    /** 서버에서 내 프로필을 읽는다(REQ-MEMBER-08). 실패는 예외 대신 [ProfileLoadResult]로 돌려준다 */
+    suspend fun loadProfile(): ProfileLoadResult
+
+    /**
+     * 프로필을 통째로 저장한다(REQ-MEMBER-08·09). 서버가 입력을 거절하면 [ProfileUpdateResult.Rejected],
+     * 토큰이 통하지 않으면 [ProfileUpdateResult.LoginRequired], 그 밖의 실패는 [ProfileUpdateResult.Failure]다.
+     */
+    suspend fun updateProfile(profile: MemberProfile): ProfileUpdateResult
 }
