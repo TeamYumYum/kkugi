@@ -21,6 +21,15 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/scripts/agent_records/records.py\" hook --tool claude",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SessionEnd": [
@@ -32,6 +41,15 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/scripts/agent_records/records.py\" hook --tool claude",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "Stop": [
@@ -41,6 +59,26 @@
             "type": "command",
             "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-verify.py\"",
             "timeout": 900
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/scripts/agent_records/records.py\" hook --tool claude",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/scripts/agent_records/records.py\" hook --tool claude",
+            "timeout": 10
           }
         ]
       }
