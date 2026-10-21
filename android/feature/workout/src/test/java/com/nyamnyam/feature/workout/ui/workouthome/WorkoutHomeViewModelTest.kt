@@ -1,5 +1,7 @@
 package com.nyamnyam.feature.workout.ui.workouthome
 
+import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.feature.workout.data.FakeExerciseCatalogRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -8,6 +10,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
@@ -33,7 +36,7 @@ class WorkoutHomeViewModelTest {
     @Test
     fun initialStateIsNotLoading() {
         runTest {
-            val viewModel = WorkoutHomeViewModel()
+            val viewModel = WorkoutHomeViewModel(FakeExerciseCatalogRepository())
 
             assertFalse(viewModel.uiState.value.isLoading)
         }
@@ -44,12 +47,29 @@ class WorkoutHomeViewModelTest {
         // 자리표시 테스트: 지금 ViewModel은 중단 지점 없이 로딩을 켜고 끄므로 끝 상태만 본다.
         // Repository 호출을 넣으면 Fake를 지연시켜 isLoading이 true였다가 false가 되는 전이를 단언하도록 바꾼다
         runTest {
-            val viewModel = WorkoutHomeViewModel()
+            val viewModel = WorkoutHomeViewModel(FakeExerciseCatalogRepository())
 
             viewModel.onRefresh()
             advanceUntilIdle()
 
             assertFalse(viewModel.uiState.value.isLoading)
+        }
+    }
+
+    @Test
+    fun entryRefreshesCatalogOnceAndIgnoresFailure() {
+        // D31: 운동 홈 진입 때 한 번 조용히 갱신한다. 오프라인이거나 저장에 실패해도 화면은 그대로다
+        runTest {
+            val failures = listOf(ApiException(status = null, code = ApiException.NETWORK), IllegalStateException("저장 공간 부족"))
+            for (failure in failures) {
+                val catalog = FakeExerciseCatalogRepository(refreshError = failure)
+
+                val viewModel = WorkoutHomeViewModel(catalog)
+                advanceUntilIdle()
+
+                assertEquals(1, catalog.refreshCount)
+                assertFalse(viewModel.uiState.value.isLoading)
+            }
         }
     }
 }
