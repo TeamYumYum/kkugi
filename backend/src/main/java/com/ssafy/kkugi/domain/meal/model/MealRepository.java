@@ -1,7 +1,12 @@
 package com.ssafy.kkugi.domain.meal.model;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
 /** 식사 기록 저장소. 쓰는 메서드만 연다. */
 public interface MealRepository extends Repository<Meal, Long> {
@@ -12,4 +17,27 @@ public interface MealRepository extends Repository<Meal, Long> {
     Meal saveAndFlush(Meal meal);
 
     Optional<Meal> findByClientUuid(String clientUuid);
+
+    /** 그 회원의 지우지 않은 식사. 다른 회원의 식사와 지운 식사는 없는 것과 같다(REQ-NF-02). 항목을 함께 읽는다. */
+    @EntityGraph(attributePaths = "items")
+    @Query(
+            "select m from Meal m"
+                    + " where m.id = :id and m.memberId = :memberId and m.deletedAt is null")
+    Optional<Meal> findActiveByIdAndMemberId(
+            @Param("id") long id, @Param("memberId") long memberId);
+
+    /**
+     * 식사한 시각이 {@code from} 이상 {@code to} 미만인 그 회원의 지우지 않은 식사. 시각 오름차순, 같으면 ID 오름차순이다. 항목을 함께 읽어 식사
+     * 수만큼 항목 쿼리를 내지 않는다.
+     */
+    @EntityGraph(attributePaths = "items")
+    @Query(
+            "select m from Meal m"
+                    + " where m.memberId = :memberId and m.eatenAt >= :from and m.eatenAt < :to"
+                    + " and m.deletedAt is null"
+                    + " order by m.eatenAt, m.id")
+    List<Meal> findActiveByMemberIdAndEatenAtRange(
+            @Param("memberId") long memberId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
 }
