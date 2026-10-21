@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -71,8 +72,8 @@ class MyActions(
  * 상태와 콜백만 받는 무상태 화면. ViewModel은 받지 않는다(규칙 screen-no-viewmodel-param).
  * 상태 수집과 일회성 이벤트 처리는 [MyRoute]가 맡는다.
  *
- * 화면 설계 my에서 Member 자료로 그릴 수 있는 부분만 둔다(플랜 2장 7). 앱바 "마이", 닉네임과 "프로필 수정", 목표·키·몸무게 요약,
- * "내 정보" 목록, 로그아웃, 버전이다. 탭 루트 화면이라 앱바에 뒤로가 없다(규격 6.2). 프로필 사진은 얼굴 포즈 그림이 아직 없어 두지 않는다(플랜 2장 8).
+ * 화면 설계 my에서 Member 자료로 그릴 수 있는 부분만 둔다. 설정·알림·워치 연결·고객센터·약관은 MVP1에서 뺀다. 앱바 "마이", 닉네임과 "프로필 수정", 목표·하루 목표·몸무게 요약(하루 목표는 값 없이 자리만),
+ * "내 정보" 목록, 로그아웃, 버전이다. 탭 루트 화면이라 앱바에 뒤로가 없다(규격 6.2). 프로필 사진은 얼굴 포즈 그림이 아직 없어 MVP1 임시로 두지 않는다(Q-MEMBER-14).
  * 프로필을 불러오지 못해도 로그아웃과 버전은 보인다.
  *
  * @param versionName 아래에 보여 줄 앱 버전. :app이 넘긴다
@@ -153,7 +154,13 @@ private fun ProfileSummary(
         Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             SummaryCell(label = MyTexts.GOAL, value = goal, modifier = Modifier.weight(1f))
             SummaryDivider()
-            SummaryCell(label = MyTexts.HEIGHT, value = MyTexts.heightCm(profile.heightCm), modifier = Modifier.weight(1f))
+            // 하루 목표 칼로리는 Coaching 값이라 아직 조회가 없다. 화면 설계의 자리만 두고 값은 비운다(MVP1 임시, Q-MEMBER-13). 조회가 생기면 채운다
+            SummaryCell(
+                label = MyTexts.DAILY_TARGET,
+                value = MyTexts.NOT_READY_VALUE,
+                spokenValue = MyTexts.NOT_READY_SPOKEN,
+                modifier = Modifier.weight(1f),
+            )
             SummaryDivider()
             SummaryCell(label = MyTexts.WEIGHT, value = MyTexts.weightKg(profile.weightKg), modifier = Modifier.weight(1f))
         }
@@ -176,15 +183,25 @@ private fun ProfileSummary(
     )
 }
 
-/** 요약 상자 한 칸. 스크린 리더는 "목표, 체중 감량"처럼 이름과 값을 한 번에 읽는다. */
+/**
+ * 요약 상자 한 칸. 스크린 리더는 "목표, 체중 감량"처럼 이름과 값을 한 번에 읽는다.
+ * [spokenValue]가 있으면 화면의 값 대신 그 말로 읽는다. 값이 아직 없는 칸의 "—"를 읽지 않게 할 때 쓴다.
+ */
 @Composable
 private fun SummaryCell(
     label: String,
     value: String,
     modifier: Modifier,
+    spokenValue: String? = null,
 ) {
+    val semanticsModifier =
+        if (spokenValue == null) {
+            Modifier.semantics(mergeDescendants = true) {}
+        } else {
+            Modifier.clearAndSetSemantics { contentDescription = "$label, $spokenValue" }
+        }
     Column(
-        modifier = modifier.semantics(mergeDescendants = true) {},
+        modifier = modifier.then(semanticsModifier),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {

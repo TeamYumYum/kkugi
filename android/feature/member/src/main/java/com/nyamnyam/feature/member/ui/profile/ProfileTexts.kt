@@ -14,7 +14,7 @@ internal object ProfileTexts {
     const val GENDER = "성별"
     const val ACTIVITY_LEVEL = "하루 활동량"
 
-    /** 설계의 "목표 칼로리는 내일부터 바뀌어요"는 확정된 Q-COACH-16과 달라 쓰지 않는다(플랜 4장 Q3). REQ-MEMBER-08을 안내한다 */
+    /** 몸무게를 고쳐도 체중 기록이 생기지 않음을 안내한다(REQ-MEMBER-08). 목표 칼로리를 다시 계산할지는 Coaching이 홈에서 묻는다(Q-COACH-16) */
     const val WEIGHT_NOTE = "몸무게를 바꿔도 체중 기록은 남지 않아요"
 
     /** 활동량 칩의 짧은 이름(화면 설계 my-profile). 자세한 설명은 온보딩에서 봤다 */
