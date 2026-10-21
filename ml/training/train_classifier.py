@@ -10,7 +10,7 @@ fine-tune하고, 추론 서버가 바로 쓰는 아티팩트 세 개(`model.onnx
 규칙의 근거는 `plans/vision-training-plan.md` D4·D2-1·S2와 `plans/S15P31E101-86.md`다.
 
 - 크롭·리사이즈는 학습 시점에 한다. 음식 상자 + 여백(기본 10%). 상자가 없으면 dish 상자, 그것도 없으면 전체.
-- EXIF 회전은 적용하지 않는다(라벨 좌표가 원본 픽셀 기준. 데이터셋 빌드와 같은 규칙).
+- v3 작업본은 빌드 시 EXIF 방향을 교정한다. exif_transpose 설정은 서빙 아티팩트에 전달한다.
 - 정규화는 ImageNet 평균·표준편차. 사전학습 가중치가 그 분포로 학습되었기 때문이다.
 - MLflow는 `MLFLOW_TRACKING_URI`가 있을 때만 기록하고, 없거나 서버가 죽어 있어도 학습은 끝까지 간다.
 """
@@ -57,6 +57,7 @@ DEFAULTS: dict = {
     "label_smoothing": 0.1,
     "warmup_epochs": 1,            # lr 워밍업
     "head_warmup_epochs": 1,       # 백본 동결, 분류 헤드만 학습
+    "exif_transpose": False,        # 서빙 원본의 EXIF 방향. v3 작업본은 이미 정방향이다
     "crop_margin": 0.10,
     "subset_classes": None,        # 정수면 그 수만큼 클래스를 결정적으로 골라 작은 실험을 한다
     "subset_seed": 0,
@@ -255,7 +256,13 @@ def train(cfg: dict, out_root: Path) -> dict:
 
     rows = read_labels(dataset_dir)
     all_classes = json.loads((dataset_dir / "classes.json").read_text(encoding="utf-8"))
-    dataset_version = json.loads((dataset_dir / "stats.json").read_text(encoding="utf-8")).get("dataset_version")
+    stats = json.loads((dataset_dir / "stats.json").read_text(encoding="utf-8"))
+    if (dataset_dir / "BUILDING").exists():
+        raise ConfigError("데이터셋 생성이 완료되지 않았다")
+    expected_exif = stats.get("preprocessing", {}).get("exif_transpose", False)
+    if not isinstance(cfg["exif_transpose"], bool) or cfg["exif_transpose"] != expected_exif:
+        raise ConfigError("exif_transpose가 데이터셋 전처리 정책과 다르다")
+    dataset_version = stats.get("dataset_version")
     missing = sorted({r.code for r in rows} - set(all_classes))
     if missing:  # 학습이 끝난 뒤가 아니라 시작할 때 실패해야 한다
         raise ConfigError(f"labels.csv에 있는데 classes.json에 없는 코드 {len(missing)}개: {missing[:5]}")
@@ -325,7 +332,7 @@ def train(cfg: dict, out_root: Path) -> dict:
                                                  ensure_ascii=False, indent=1), encoding="utf-8")
     (out / "preprocess.json").write_text(json.dumps({
         "input_size": cfg["img_size"], "resize_short": int(round(cfg["img_size"] * 1.14)), "center_crop": cfg["img_size"],
-        "interpolation": "bicubic", "mean": IMAGENET_MEAN, "std": IMAGENET_STD, "exif_transpose": False,
+        "interpolation": "bicubic", "mean": IMAGENET_MEAN, "std": IMAGENET_STD, "exif_transpose": cfg["exif_transpose"],
         "color": "RGB", "layout": "NCHW", "output": "logits",
         # 학습·평가는 라벨 상자(food, 없으면 dish, 없으면 전체)에 여백을 더해 크롭한 사진을 썼다. 서빙 입력에는 상자가
         # 없으므로 이 값은 적용 대상이 아니라 "학습 조건"의 기록이다. 서빙은 전체 사진(또는 외부가 준 영역)을 넣는다.

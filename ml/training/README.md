@@ -26,10 +26,10 @@ python ml/training/train_classifier.py --config ml/training/configs/exp50_convne
 | `best.pt` | val top-1 최고 시점의 가중치 |
 | `model.onnx` | opset 17, 배치 가변, fp32. 추론 서버는 onnxruntime으로 이것만 읽는다 |
 | `classes.json` | 출력 인덱스 → 코드·이름·1인분 중량·영양 |
-| `preprocess.json` | 서빙이 따를 값(입력 크기, 리사이즈 1.14배·중앙 크롭, bicubic, 정규화 상수, EXIF 미적용)과 학습 조건의 기록(`training_crop`) |
+| `preprocess.json` | 서빙이 따를 값(입력 크기, 리사이즈 1.14배·중앙 크롭, bicubic, 정규화 상수, EXIF 정책)과 학습 조건의 기록(`training_crop`) |
 | `result.json`, `history.json`, `config.yaml`, `train.log` | val/test top-1·top-5, 혼동 상위 20쌍, ONNX 최대 오차, epoch 기록 |
 
-- 크롭(음식 상자 + 여백 10%, 상자가 없으면 dish, 그것도 없으면 전체)·증강·정규화는 학습 시점에 한다. EXIF 회전은 적용하지 않는다(데이터셋 빌드와 같은 규칙).
+- 크롭(음식 상자 + 여백 10%, 상자가 없으면 dish, 그것도 없으면 전체)·증강·정규화는 학습 시점에 한다. v3 작업본은 빌드 단계에서 EXIF 방향을 반영한다. `exif_transpose`는 서빙 원본의 회전 정책이며 데이터셋 메타데이터와 다르면 중단한다.
 - **test top-1은 라벨 상자로 크롭한 사진 기준**이다. 서빙 입력(사용자 폰 사진)에는 상자가 없어 전체 사진을 넣으므로 실제 정확도는 이보다 낮을 수 있다. 전체 사진 기준 평가는 S15P31E101-87에서 한다. `preprocess.json`의 `training_crop`은 서빙이 적용하는 값이 아니라 학습 조건의 기록이다.
 - 설정 파일과 `--set`의 키는 `DEFAULTS`에 있는 것만 받는다. 오타(`epoch: 5`)는 오류로 멈춘다.
 - bf16 자동 혼합 정밀도, channels_last, AdamW + 워밍업 + 코사인, 라벨 스무딩 0.1, 첫 epoch는 분류 헤드만 학습.
@@ -39,3 +39,6 @@ python ml/training/train_classifier.py --config ml/training/configs/exp50_convne
 검증: `python -m pytest ml/training/tests -q` (GPU·사전학습 가중치 없이 합성 데이터와 작은 모델로 돈다).
 
 할 일: 이전 `split.json` 이어받기(데이터셋 v2), 평가·게이트 연결(S15P31E101-87), 등록(S15P31E101-88).
+
+교정된 396종 재학습: `python ml/training/train_classifier.py --config ml/training/configs/convnext_t_384_v3.yaml --out C:/aihub/runs`.
+기존 v2와 같은 12 epoch 설정이며, v3는 추론 아티팩트의 `exif_transpose`가 true다.
