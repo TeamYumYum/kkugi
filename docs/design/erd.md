@@ -113,6 +113,8 @@ erDiagram
     }
     meal {
         bigint id PK
+        char client_uuid "폰이 만든 식사 ID, 유일"
+        int client_revision "마지막으로 적용한 저장 순번, 기본 1"
         bigint member_id "Member ID 참조"
         varchar meal_type "BREAKFAST, LUNCH, DINNER, SNACK (가정)"
         datetime eaten_at

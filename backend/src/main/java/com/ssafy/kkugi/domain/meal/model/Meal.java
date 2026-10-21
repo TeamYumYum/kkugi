@@ -17,6 +17,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -54,6 +55,10 @@ public class Meal {
     @Column(name = "client_uuid", nullable = false, length = 36)
     private String clientUuid;
 
+    /** 같은 UUID로 온 저장 가운데 마지막으로 적용한 저장 순번. 1 이상이며 줄지 않는다(docs/design/models/meal.md 1.1). */
+    @Column(name = "client_revision", nullable = false)
+    private int clientRevision;
+
     @Column(name = "member_id", nullable = false)
     private Long memberId;
 
@@ -84,23 +89,58 @@ public class Meal {
     @Column(name = "version", nullable = false)
     private Long version;
 
-    private Meal(String clientUuid, long memberId, LocalDateTime now) {
+    private Meal(String clientUuid, long memberId, int clientRevision, LocalDateTime now) {
         this.clientUuid = validateClientUuid(clientUuid);
         this.memberId = memberId;
+        this.clientRevision = validateClientRevision(clientRevision);
         this.createdAt = now;
     }
 
-    /** 오늘 먹은 식사를 기록한다. 식사한 시각은 오늘 0시부터 지금까지여야 한다(REQ-MEAL-07). */
+    /**
+     * 오늘 먹은 식사를 기록한다. 식사한 시각은 오늘 0시부터 지금까지여야 한다(REQ-MEAL-07). 뒤 요청이 앞 요청을 앞질러 도착할 수 있어 첫 저장의 순번이
+     * 1보다 클 수 있다.
+     */
     public static Meal record(
             String clientUuid,
             long memberId,
+            int clientRevision,
             LocalDateTime eatenAt,
             MealType mealType,
             List<MealItem> items,
             LocalDateTime now) {
-        Meal meal = new Meal(clientUuid, memberId, Objects.requireNonNull(now, "now"));
+        Meal meal =
+                new Meal(clientUuid, memberId, clientRevision, Objects.requireNonNull(now, "now"));
         meal.apply(eatenAt, mealType, items, now);
         return meal;
+    }
+
+    /**
+     * 같은 UUID로 다시 온 저장을 저장 순번으로 처리한다(docs/design/models/meal.md 1.1). 다른 회원의 식사면 거절한다. 낮은 순번은 적용하지
+     * 않고, 같은 순번은 내용이 같을 때만 그대로 두며, 높은 순번은 {@link #change}로 고친 뒤 순번을 올린다. 적용하지 않는 요청에는 시각 규칙을 보지
+     * 않는다.
+     */
+    public void resubmit(
+            long memberId,
+            int clientRevision,
+            LocalDateTime eatenAt,
+            MealType mealType,
+            List<MealItem> items,
+            LocalDateTime now) {
+        if (this.memberId != memberId) {
+            throw new MealException.ClientUuidConflict();
+        }
+        validateClientRevision(clientRevision);
+        if (clientRevision < this.clientRevision) {
+            return;
+        }
+        if (clientRevision == this.clientRevision) {
+            if (!hasSameContent(eatenAt, mealType, items)) {
+                throw new MealException.ClientRevisionConflict();
+            }
+            return;
+        }
+        change(eatenAt, mealType, items, now);
+        this.clientRevision = clientRevision;
     }
 
     /** 오늘 식사의 음식, 양, 식사 구분, 시각을 고친다. 지난 날짜의 식사와 지운 식사는 고칠 수 없다(REQ-MEAL-09). */
@@ -139,28 +179,46 @@ public class Meal {
         Objects.requireNonNull(eatenAt, "eatenAt");
         Objects.requireNonNull(mealType, "mealType");
         if (eatenAt.isAfter(now) || !eatenAt.toLocalDate().equals(now.toLocalDate())) {
-            throw new BusinessException(ErrorCode.MEAL_EATEN_AT_OUT_OF_RANGE);
+            throw new MealException.EatenAtOutOfRange();
         }
         if (items == null || items.isEmpty()) {
-            throw new BusinessException(ErrorCode.MEAL_ITEM_REQUIRED);
+            throw new MealException.ItemRequired();
         }
-        this.eatenAt = eatenAt;
+        this.eatenAt = stored(eatenAt);
         this.mealType = mealType;
         this.items.clear();
         this.items.addAll(items);
         this.updatedAt = now;
     }
 
+    private boolean hasSameContent(LocalDateTime eatenAt, MealType mealType, List<MealItem> items) {
+        return this.eatenAt.equals(stored(Objects.requireNonNull(eatenAt, "eatenAt")))
+                && this.mealType == mealType
+                && this.items.equals(items);
+    }
+
+    /** DB 열이 DATETIME(6)이라 마이크로초까지만 보관한다. 첫 응답, 재시도 응답, 같은 순번의 내용 비교가 같은 값을 보게 한다. */
+    private static LocalDateTime stored(LocalDateTime eatenAt) {
+        return eatenAt.truncatedTo(ChronoUnit.MICROS);
+    }
+
     private void requireNotDeleted() {
         if (isDeleted()) {
-            throw new BusinessException(ErrorCode.MEAL_ALREADY_DELETED);
+            throw new MealException.AlreadyDeleted();
         }
     }
 
     private void requireToday(LocalDateTime now) {
         if (!eatenAt.toLocalDate().equals(now.toLocalDate())) {
-            throw new BusinessException(ErrorCode.MEAL_PAST_DAY_LOCKED);
+            throw new MealException.PastDayLocked();
         }
+    }
+
+    private static int validateClientRevision(int clientRevision) {
+        if (clientRevision < 1) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "저장 순번은 1 이상이어야 한다");
+        }
+        return clientRevision;
     }
 
     private static String validateClientUuid(String clientUuid) {

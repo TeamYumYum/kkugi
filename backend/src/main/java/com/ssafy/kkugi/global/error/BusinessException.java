@@ -3,7 +3,7 @@ package com.ssafy.kkugi.global.error;
 import lombok.Getter;
 
 /**
- * 공통 비즈니스 예외. 도메인 전용 예외 클래스는 만들지 않고 {@link ErrorCode}를 늘린다.
+ * {@link ErrorCode}를 담는 공통 비즈니스 예외. Meal 업무 실패는 Meal model의 구체 예외 타입으로 구별한다.
  *
  * <p><b>D(Spring 홈) 확정 전 초안.</b>
  */

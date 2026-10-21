@@ -36,14 +36,14 @@ class MealTest {
     @Test
     void 미래_시각은_기록되지_않는다() {
         assertError(
-                () -> record(at(16, 15, 0), at(16, 14, 0)), ErrorCode.MEAL_EATEN_AT_OUT_OF_RANGE);
+                () -> record(at(16, 15, 0), at(16, 14, 0)), MealException.EatenAtOutOfRange.class);
     }
 
     // T11
     @Test
     void 어제_시각은_기록되지_않는다() {
         assertError(
-                () -> record(at(15, 23, 50), at(16, 0, 10)), ErrorCode.MEAL_EATEN_AT_OUT_OF_RANGE);
+                () -> record(at(15, 23, 50), at(16, 0, 10)), MealException.EatenAtOutOfRange.class);
     }
 
     // T12
@@ -52,8 +52,8 @@ class MealTest {
         LocalDateTime now = at(16, 14, 0);
 
         assertError(
-                () -> Meal.record(CLIENT_UUID, MEMBER_ID, now, MealType.LUNCH, List.of(), now),
-                ErrorCode.MEAL_ITEM_REQUIRED);
+                () -> Meal.record(CLIENT_UUID, MEMBER_ID, 1, now, MealType.LUNCH, List.of(), now),
+                MealException.ItemRequired.class);
     }
 
     // T13
@@ -62,7 +62,9 @@ class MealTest {
         LocalDateTime now = at(16, 14, 0);
 
         assertError(
-                () -> Meal.record("abc", MEMBER_ID, now, MealType.LUNCH, List.of(rice(210)), now),
+                () ->
+                        Meal.record(
+                                "abc", MEMBER_ID, 1, now, MealType.LUNCH, List.of(rice(210)), now),
                 ErrorCode.INVALID_INPUT);
     }
 
@@ -88,7 +90,7 @@ class MealTest {
 
         assertError(
                 () -> meal.change(at(16, 0, 1), MealType.SNACK, List.of(rice(100)), at(16, 0, 1)),
-                ErrorCode.MEAL_PAST_DAY_LOCKED);
+                MealException.PastDayLocked.class);
         assertThat(meal.getEatenAt()).isEqualTo(at(15, 12, 0));
         assertThat(meal.getMealType()).isEqualTo(MealType.LUNCH);
         assertThat(meal.getItems()).containsExactly(rice(210));
@@ -103,7 +105,7 @@ class MealTest {
                 () ->
                         meal.change(
                                 at(15, 21, 0), MealType.DINNER, List.of(rice(210)), at(16, 20, 0)),
-                ErrorCode.MEAL_EATEN_AT_OUT_OF_RANGE);
+                MealException.EatenAtOutOfRange.class);
     }
 
     // T17
@@ -114,7 +116,7 @@ class MealTest {
 
         assertError(
                 () -> meal.change(at(16, 12, 0), MealType.LUNCH, List.of(rice(100)), at(16, 14, 0)),
-                ErrorCode.MEAL_ALREADY_DELETED);
+                MealException.AlreadyDeleted.class);
     }
 
     // T18
@@ -144,7 +146,7 @@ class MealTest {
     void 지난_날짜_식사는_지울_수_없다() {
         Meal meal = record(at(15, 12, 0), at(15, 12, 0));
 
-        assertError(() -> meal.delete(at(16, 0, 1)), ErrorCode.MEAL_PAST_DAY_LOCKED);
+        assertError(() -> meal.delete(at(16, 0, 1)), MealException.PastDayLocked.class);
         assertThat(meal.isDeleted()).isFalse();
     }
 
@@ -156,6 +158,7 @@ class MealTest {
                 Meal.record(
                         CLIENT_UUID,
                         MEMBER_ID,
+                        1,
                         now,
                         MealType.LUNCH,
                         List.of(rice(210), MealItem.unlisted("할머니 손만두")),
@@ -171,7 +174,8 @@ class MealTest {
         MealItem item =
                 MealItem.ofFood(9L, "닭가슴살", per100g("125.5", "0", "0", "0"), new FoodAmount(80));
         Meal meal =
-                Meal.record(CLIENT_UUID, MEMBER_ID, now, MealType.LUNCH, List.of(item, item), now);
+                Meal.record(
+                        CLIENT_UUID, MEMBER_ID, 1, now, MealType.LUNCH, List.of(item, item), now);
 
         assertThat(item.nutrition().kcal()).isEqualTo(new BigDecimal("100"));
         assertThat(meal.totalNutrition().kcal()).isEqualTo(new BigDecimal("200"));
@@ -196,16 +200,129 @@ class MealTest {
 
         assertError(
                 () -> meal.change(at(16, 0, 0), MealType.SNACK, List.of(rice(100)), at(16, 0, 1)),
-                ErrorCode.MEAL_ALREADY_DELETED);
+                MealException.AlreadyDeleted.class);
+    }
+
+    // 플랜 S15P31E101-151 T16. 같은 UUID의 저장은 저장 순번으로 처리하고, 예외가 나면 내용과 순번이 그대로다
+    @Test
+    void 같은_UUID의_저장을_순번으로_처리한다() {
+        LocalDateTime now = at(16, 13, 0);
+        LocalDateTime noon = at(16, 12, 0);
+        List<MealItem> dumpling = List.of(MealItem.unlisted("만두"));
+        List<MealItem> gimbap = List.of(MealItem.unlisted("김밥"));
+
+        // (a) 다른 회원
+        Meal a = revision2(dumpling, now);
+        assertError(
+                () -> a.resubmit(2L, 2, noon, MealType.LUNCH, dumpling, now),
+                MealException.ClientUuidConflict.class);
+        assertUnchanged(a, 2, dumpling);
+
+        // (b) 낮은 순번은 내용이 달라도 적용하지 않는다
+        Meal b = revision2(dumpling, now);
+        b.resubmit(MEMBER_ID, 1, at(16, 12, 30), MealType.DINNER, gimbap, now);
+        assertUnchanged(b, 2, dumpling);
+
+        // (c) 같은 순번, 이름 공백과 나노초만 다른 같은 내용
+        Meal c = revision2(dumpling, now);
+        c.resubmit(
+                MEMBER_ID,
+                2,
+                noon.plusNanos(999),
+                MealType.LUNCH,
+                List.of(MealItem.unlisted(" 만두 ")),
+                now);
+        assertUnchanged(c, 2, dumpling);
+
+        // (d) 같은 순번, 다른 이름
+        Meal d = revision2(dumpling, now);
+        assertError(
+                () -> d.resubmit(MEMBER_ID, 2, noon, MealType.LUNCH, gimbap, now),
+                MealException.ClientRevisionConflict.class);
+        assertUnchanged(d, 2, dumpling);
+
+        // (e) 높은 순번은 고치고 순번을 올린다
+        Meal e = revision2(dumpling, now);
+        e.resubmit(MEMBER_ID, 3, at(16, 12, 30), MealType.DINNER, gimbap, at(16, 13, 5));
+        assertThat(e.getClientRevision()).isEqualTo(3);
+        assertThat(e.getItems()).containsExactlyElementsOf(gimbap);
+        assertThat(e.getMealType()).isEqualTo(MealType.DINNER);
+        assertThat(e.getEatenAt()).isEqualTo(at(16, 12, 30));
+
+        // (f) 높은 순번이어도 지난 날짜의 식사는 고치지 않는다
+        Meal f = revision2(dumpling, now);
+        assertError(
+                () -> f.resubmit(MEMBER_ID, 3, at(17, 0, 1), MealType.SNACK, gimbap, at(17, 0, 5)),
+                MealException.PastDayLocked.class);
+        assertUnchanged(f, 2, dumpling);
+
+        // (g) 높은 순번의 미래 시각
+        Meal g = revision2(dumpling, now);
+        assertError(
+                () -> g.resubmit(MEMBER_ID, 3, at(16, 13, 1), MealType.LUNCH, gimbap, now),
+                MealException.EatenAtOutOfRange.class);
+        assertUnchanged(g, 2, dumpling);
+    }
+
+    // 플랜 S15P31E101-151 T17
+    @Test
+    void 순번은_1_이상이고_시각은_마이크로초까지_보관한다() {
+        LocalDateTime now = at(16, 13, 0);
+        List<MealItem> dumpling = List.of(MealItem.unlisted("만두"));
+
+        assertError(
+                () ->
+                        Meal.record(
+                                CLIENT_UUID,
+                                MEMBER_ID,
+                                0,
+                                at(16, 12, 0),
+                                MealType.LUNCH,
+                                dumpling,
+                                now),
+                ErrorCode.INVALID_INPUT);
+
+        Meal meal =
+                Meal.record(
+                        CLIENT_UUID,
+                        MEMBER_ID,
+                        1,
+                        at(16, 12, 30).plusNanos(123_456_700),
+                        MealType.LUNCH,
+                        dumpling,
+                        now);
+        assertThat(meal.getEatenAt()).isEqualTo(at(16, 12, 30).plusNanos(123_456_000));
+        assertThat(meal.getClientRevision()).isEqualTo(1);
+
+        assertError(
+                () -> meal.resubmit(MEMBER_ID, 0, at(16, 12, 0), MealType.LUNCH, dumpling, now),
+                ErrorCode.INVALID_INPUT);
+        assertThat(meal.getClientRevision()).isEqualTo(1);
+    }
+
+    private static Meal revision2(List<MealItem> items, LocalDateTime now) {
+        return Meal.record(CLIENT_UUID, MEMBER_ID, 2, at(16, 12, 0), MealType.LUNCH, items, now);
+    }
+
+    private static void assertUnchanged(Meal meal, int revision, List<MealItem> items) {
+        assertThat(meal.getClientRevision()).isEqualTo(revision);
+        assertThat(meal.getItems()).containsExactlyElementsOf(items);
+        assertThat(meal.getMealType()).isEqualTo(MealType.LUNCH);
+        assertThat(meal.getEatenAt()).isEqualTo(at(16, 12, 0));
+        assertThat(meal.getMemberId()).isEqualTo(MEMBER_ID);
     }
 
     static Meal record(LocalDateTime eatenAt, LocalDateTime now) {
         return Meal.record(
-                CLIENT_UUID, MEMBER_ID, eatenAt, MealType.LUNCH, List.of(rice(210)), now);
+                CLIENT_UUID, MEMBER_ID, 1, eatenAt, MealType.LUNCH, List.of(rice(210)), now);
     }
 
     static LocalDateTime at(int day, int hour, int minute) {
         return LocalDateTime.of(2026, 10, day, hour, minute);
+    }
+
+    static void assertError(ThrowingCallable call, Class<? extends MealException> expected) {
+        assertThatThrownBy(call).isExactlyInstanceOf(expected);
     }
 
     private static void assertError(ThrowingCallable call, ErrorCode expected) {
