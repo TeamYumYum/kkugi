@@ -1,5 +1,7 @@
 package com.ssafy.kkugi.global.error;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,6 +12,8 @@ import com.ssafy.kkugi.domain.meal.model.MealException;
 import com.ssafy.kkugi.global.response.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -17,10 +21,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -63,6 +69,16 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.error.message").value(startsWith("name")));
     }
 
+    // 형식 변환 실패의 기본 메시지는 Java 타입·어노테이션 이름을 담으므로 고정 문구로 바꾼다(REQ-NF-04)
+    @Test
+    void bindingFailureHidesJavaTypeNames() throws Exception {
+        mockMvc.perform(get("/probe/query").param("date", "2026-02-30"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.error.message").value("date: 형식이 올바르지 않다"))
+                .andExpect(jsonPath("$.error.message").value(not(containsString("java"))));
+    }
+
     @Test
     void malformedBodyIsInvalidInput() throws Exception {
         mockMvc.perform(
@@ -103,6 +119,8 @@ class GlobalExceptionHandlerTest {
 
     record ProbeRequest(@NotBlank String name) {}
 
+    record ProbeQuery(@NotNull @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate date) {}
+
     @RestController
     static class ProbeController {
 
@@ -119,6 +137,11 @@ class GlobalExceptionHandlerTest {
         @PostMapping("/probe/validate")
         ResponseEntity<ApiResponse<String>> validate(@Valid @RequestBody ProbeRequest request) {
             return ResponseEntity.ok(ApiResponse.ok(request.name()));
+        }
+
+        @GetMapping("/probe/query")
+        ResponseEntity<ApiResponse<String>> query(@Valid @ModelAttribute ProbeQuery query) {
+            return ResponseEntity.ok(ApiResponse.ok(query.date().toString()));
         }
 
         @GetMapping("/probe/meal/EATEN_AT_OUT_OF_RANGE")

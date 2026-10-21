@@ -27,6 +27,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    static final String BINDING_FAILURE_MESSAGE = "형식이 올바르지 않다";
+
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException e) {
         return respond(e.getErrorCode(), e.getMessage());
@@ -58,13 +60,20 @@ public class GlobalExceptionHandler {
         };
     }
 
+    /**
+     * 형식 변환 실패(바인딩 실패)의 기본 메시지는 Java 타입과 어노테이션 이름을 담은 프레임워크 문장이라 응답에 싣지 않고 고정 문구로 바꾼다(REQ-NF-04).
+     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleInvalidBody(MethodArgumentNotValidException e) {
         FieldError fieldError = e.getBindingResult().getFieldError();
-        String message =
-                fieldError == null
-                        ? ErrorCode.INVALID_INPUT.getMessage()
-                        : fieldError.getField() + ": " + fieldError.getDefaultMessage();
+        String message;
+        if (fieldError == null) {
+            message = ErrorCode.INVALID_INPUT.getMessage();
+        } else if (fieldError.isBindingFailure()) {
+            message = fieldError.getField() + ": " + BINDING_FAILURE_MESSAGE;
+        } else {
+            message = fieldError.getField() + ": " + fieldError.getDefaultMessage();
+        }
         return respond(ErrorCode.INVALID_INPUT, message);
     }
 

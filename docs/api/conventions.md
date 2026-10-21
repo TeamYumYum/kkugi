@@ -73,6 +73,7 @@
 - 도메인 코드 이름은 `{도메인}_{이유}` (가정). 예 `MEMBER_ALREADY_ONBOARDED` 409, `MEMBER_NOT_ONBOARDED` 403, `MEAL_RECOGNITION_UNAVAILABLE` 503.
 - Workout 루틴 코드(S15P31E101-113): `WORKOUT_ROUTINE_NOT_FOUND` 404(타인 루틴도 동일), `WORKOUT_ROUTINE_INVALID` 400(이름·구성·목표·휴식·하위 항목 참조), `WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE` 400(신규 선택 불가 종목)이다. 루틴의 소유자 검증과 입력 정책은 2026-10-21 승인 플랜을 따른다.
 - 검증 실패 메시지는 `필드명: 메시지` 한 건(첫 번째 오류)이다. 전체 필드 오류 목록이 필요해지면 `error.details` 배열을 추가하되 기존 필드는 유지한다 (가정).
+- 값을 필드 타입으로 바꾸지 못한 실패(날짜 형식 오류 등)는 `필드명: 형식이 올바르지 않다`라는 고정 문구다. 프레임워크의 기본 문장에는 Java 타입과 어노테이션 이름이 들어 있어 응답에 싣지 않는다(REQ-NF-04).
 - 처리되지 않은 예외는 500과 고정 메시지. 내부 메시지는 로그에만 남는다.
 - 다른 회원의 리소스는 존재를 숨기기 위해 403이 아니라 404 (가정, 요구사항 공통 미결).
 - 401·403은 보안 필터 단계에서 나므로 `SecurityConfig`의 EntryPoint·AccessDeniedHandler가 같은 `ApiResponse` 모양을 쓴다. 구현은 S15P31E101-30이다.

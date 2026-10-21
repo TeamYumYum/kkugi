@@ -1,0 +1,75 @@
+package com.ssafy.kkugi.domain.meal.application;
+
+import com.ssafy.kkugi.domain.meal.model.MealRepository;
+import com.ssafy.kkugi.global.error.BusinessException;
+import com.ssafy.kkugi.global.error.ErrorCode;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 식사 조회(REQ-MEAL-08). 회원은 자기 식사만 본다(REQ-NF-02). 지운 식사는 목록, 합계, 상세에서 빠진다. */
+@Service
+public class MealQueryService {
+
+    /** 제품의 하루는 한국 시간이다(REQ-NF-06). 앱의 인증용 Clock 빈은 UTC라 쓰지 않는다. */
+    static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+
+    /** 조회할 수 있는 날짜. MySQL DATETIME이 담는 범위이고, 상한은 다음 날 0시가 그 안에 들도록 하루 당겼다. */
+    static final LocalDate QUERYABLE_FROM = LocalDate.of(1000, 1, 1);
+
+    static final LocalDate QUERYABLE_TO = LocalDate.of(9999, 12, 30);
+
+    private final MealRepository mealRepository;
+    private final Clock clock;
+
+    @Autowired
+    public MealQueryService(MealRepository mealRepository) {
+        this(mealRepository, Clock.system(SEOUL));
+    }
+
+    MealQueryService(MealRepository mealRepository, Clock clock) {
+        this.mealRepository = mealRepository;
+        this.clock = clock;
+    }
+
+    /** 자기의 지우지 않은 식사 하나. 다른 회원의 식사, 지운 식사, 없는 식사는 존재를 드러내지 않고 모두 404다(API 규약 5장). */
+    @Transactional(readOnly = true)
+    public MealDetailView getMeal(long memberId, long mealId) {
+        return mealRepository
+                .findActiveByIdAndMemberId(mealId, memberId)
+                .map(MealDetailView::from)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+    }
+
+    /** Coaching용 공개 조회. 식사한 한국 날짜의 섭취 칼로리를 반환하며 기록이 없으면 0이다. 모델 타입을 노출하지 않고 목록과 같은 합계 규칙을 사용한다. */
+    @Transactional(readOnly = true)
+    public int dailyIntakeKcal(long memberId, LocalDate date) {
+        return getDailyMeals(memberId, date).totalNutrition().kcal().intValueExact();
+    }
+
+    /**
+     * 식사한 시각의 한국 날짜가 {@code date}인 자기 식사와 하루 합계. 기록이 없으면 빈 목록과 0 합계다. 조회할 수 있는 범위 밖의 날짜는 400
+     * INVALID_INPUT이다. 기준 시각은 읽기 직전의 서버 한국 시각이라, 폰은 시계와 관계없이 "언제 기준인지"를 보여 줄 수 있다(모델 6장).
+     */
+    @Transactional(readOnly = true)
+    public DailyMealsView getDailyMeals(long memberId, LocalDate date) {
+        if (date.isBefore(QUERYABLE_FROM) || date.isAfter(QUERYABLE_TO)) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "date: 1000-01-01부터 9999-12-30까지 조회할 수 있다");
+        }
+        OffsetDateTime asOf = OffsetDateTime.now(clock);
+        List<MealDetailView> meals =
+                mealRepository
+                        .findActiveByMemberIdAndEatenAtRange(
+                                memberId, date.atStartOfDay(), date.plusDays(1).atStartOfDay())
+                        .stream()
+                        .map(MealDetailView::from)
+                        .toList();
+        return DailyMealsView.of(date, meals, asOf);
+    }
+}

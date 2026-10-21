@@ -1,0 +1,197 @@
+package com.ssafy.kkugi.domain.meal.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.ssafy.kkugi.domain.meal.model.FoodAmount;
+import com.ssafy.kkugi.domain.meal.model.Meal;
+import com.ssafy.kkugi.domain.meal.model.MealItem;
+import com.ssafy.kkugi.domain.meal.model.MealRepository;
+import com.ssafy.kkugi.domain.meal.model.MealType;
+import com.ssafy.kkugi.domain.meal.model.Nutrition;
+import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
+import com.ssafy.kkugi.global.error.BusinessException;
+import com.ssafy.kkugi.global.error.ErrorCode;
+import jakarta.persistence.EntityManager;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+// 서비스를 트랜잭션 밖에서 불러, 돌려받은 읽기 값이 지연 로딩 없이 쓰이는지 함께 본다(open-in-view가 꺼져 있다).
+@SpringBootTest
+class MealQueryServiceTest {
+
+    private static final long MEMBER_ID = 9101L;
+    private static final LocalDate DAY = LocalDate.of(2026, 10, 16);
+
+    @Autowired private MealQueryService service;
+    @Autowired private MealRepository mealRepository;
+    @Autowired private EntityManager entityManager;
+    @Autowired private PlatformTransactionManager transactionManager;
+
+    @AfterEach
+    void cleanUp() {
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(
+                        status -> {
+                            entityManager
+                                    .createNativeQuery(
+                                            "delete from meal_item where meal_id in"
+                                                    + " (select id from meal where member_id = ?1)")
+                                    .setParameter(1, MEMBER_ID)
+                                    .executeUpdate();
+                            entityManager
+                                    .createNativeQuery("delete from meal where member_id = ?1")
+                                    .setParameter(1, MEMBER_ID)
+                                    .executeUpdate();
+                        });
+    }
+
+    // T11
+    @Test
+    void 하루_합계는_반올림한_항목_값을_더하고_목록에_없는_음식은_0이다() {
+        // 100g당 100.40kcal 음식 100g -> 항목은 100kcal. 두 식사의 정확한 합 200.80이 아니라 200이다
+        save(at(8, 0), food("100.40", "5.30"));
+        save(at(12, 30), food("100.40", "0.80"), MealItem.unlisted("할머니 손만두"));
+
+        DailyMealsView daily = service.getDailyMeals(MEMBER_ID, DAY);
+
+        assertThat(daily.date()).isEqualTo(DAY);
+        assertThat(daily.meals()).hasSize(2);
+        assertThat(daily.totalNutrition())
+                .isEqualTo(
+                        new Nutrition(
+                                new BigDecimal("200"),
+                                BigDecimal.ZERO,
+                                new BigDecimal("6.1"),
+                                BigDecimal.ZERO));
+    }
+
+    // T12
+    @Test
+    void 트랜잭션_밖에서도_항목을_읽을_수_있다() {
+        Meal saved = save(at(12, 30), food("130", "2.5"), MealItem.unlisted("할머니 손만두"));
+
+        MealDetailView detail = service.getMeal(MEMBER_ID, saved.getId());
+        DailyMealsView daily = service.getDailyMeals(MEMBER_ID, DAY);
+
+        assertThat(detail.items())
+                .extracting(MealItem::getFoodName)
+                .containsExactly("음식", "할머니 손만두");
+        assertThat(daily.meals().getFirst().items()).hasSize(2);
+    }
+
+    @Test
+    void 하루_목록의_기준_시각은_서버의_한국_시각이다() {
+        Clock clock = Clock.fixed(Instant.parse("2026-10-16T12:05:13Z"), MealQueryService.SEOUL);
+        MealQueryService fixedClockService = new MealQueryService(mealRepository, clock);
+
+        DailyMealsView daily =
+                new TransactionTemplate(transactionManager)
+                        .execute(status -> fixedClockService.getDailyMeals(MEMBER_ID, DAY));
+
+        assertThat(daily.asOf()).isEqualTo(OffsetDateTime.parse("2026-10-16T21:05:13+09:00"));
+    }
+
+    @Test
+    void 다른_회원의_식사는_찾지_못한다() {
+        Meal saved = save(at(12, 30), food("130", "2.5"));
+
+        assertThatThrownBy(() -> service.getMeal(MEMBER_ID + 1, saved.getId()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.NOT_FOUND);
+    }
+
+    @Test
+    void 공개_섭취_칼로리는_반올림한_항목의_하루_합계와_같다() {
+        save(at(8, 0), food("100.40", "0"), food("100.40", "0"));
+        save(at(12, 30), food("100.50", "0"), MealItem.unlisted("이름만 기록"));
+
+        int intake = service.dailyIntakeKcal(MEMBER_ID, DAY);
+
+        assertThat(intake).isEqualTo(301);
+        assertThat(service.getDailyMeals(MEMBER_ID, DAY).totalNutrition().kcal())
+                .isEqualByComparingTo(BigDecimal.valueOf(intake));
+    }
+
+    @Test
+    void 공개_섭취_칼로리는_한국_날짜와_회원과_삭제_조건을_지킨다() {
+        save(DAY.minusDays(1).atTime(23, 59, 59, 999999000), food("900", "0"));
+        save(DAY.atStartOfDay(), food("100", "0"));
+        save(DAY.atTime(23, 59, 59, 999999000), food("200", "0"));
+        save(DAY.plusDays(1).atStartOfDay(), food("800", "0"));
+        Meal deleted = save(at(12, 0), food("700", "0"));
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(
+                        status ->
+                                entityManager
+                                        .createNativeQuery(
+                                                "update meal set deleted_at = ?1 where id = ?2")
+                                        .setParameter(1, at(13, 0))
+                                        .setParameter(2, deleted.getId())
+                                        .executeUpdate());
+
+        assertThat(service.dailyIntakeKcal(MEMBER_ID, DAY)).isEqualTo(300);
+        assertThat(service.dailyIntakeKcal(MEMBER_ID + 1, DAY)).isZero();
+    }
+
+    @Test
+    void 공개_섭취_칼로리는_기록이_없으면_0이다() {
+        assertThat(service.dailyIntakeKcal(MEMBER_ID, DAY)).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0999-12-31", "9999-12-31"})
+    void 공개_섭취_칼로리도_조회_날짜_범위를_검사한다(String date) {
+        assertThatThrownBy(() -> service.dailyIntakeKcal(MEMBER_ID, LocalDate.parse(date)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+    }
+
+    // 조회용 식사는 첫 저장 순번 1로 만든다.
+    private Meal save(LocalDateTime eatenAt, MealItem... items) {
+        return new TransactionTemplate(transactionManager)
+                .execute(
+                        status ->
+                                mealRepository.save(
+                                        Meal.record(
+                                                UUID.randomUUID().toString(),
+                                                MEMBER_ID,
+                                                1,
+                                                eatenAt,
+                                                MealType.SNACK,
+                                                List.of(items),
+                                                eatenAt)));
+    }
+
+    private static MealItem food(String kcalPer100g, String proteinPer100g) {
+        return MealItem.ofFood(
+                1L,
+                "음식",
+                new NutritionPer100g(
+                        new BigDecimal(kcalPer100g),
+                        BigDecimal.ZERO,
+                        new BigDecimal(proteinPer100g),
+                        BigDecimal.ZERO),
+                new FoodAmount(100));
+    }
+
+    private static LocalDateTime at(int hour, int minute) {
+        return DAY.atTime(hour, minute);
+    }
+}
