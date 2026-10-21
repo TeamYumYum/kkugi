@@ -1,5 +1,5 @@
 {
-  "harness_version": "0.3.2",
+  "harness_version": "0.3.4",
   "project_name": "nyamnyam",
   "platform": "gitlab",
   "tracker": "jira",
