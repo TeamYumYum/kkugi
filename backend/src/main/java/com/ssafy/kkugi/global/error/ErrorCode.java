@@ -44,7 +44,12 @@ public enum ErrorCode {
     MEAL_EATEN_AT_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "식사한 시각은 오늘 0시부터 지금까지만 정할 수 있다"),
     MEAL_ITEM_REQUIRED(HttpStatus.BAD_REQUEST, "식사에는 음식이 하나 이상 있어야 한다"),
     MEAL_PAST_DAY_LOCKED(HttpStatus.CONFLICT, "지난 날짜의 식사는 고치거나 지울 수 없다"),
-    MEAL_ALREADY_DELETED(HttpStatus.CONFLICT, "이미 지운 식사다");
+    MEAL_ALREADY_DELETED(HttpStatus.CONFLICT, "이미 지운 식사다"),
+
+    // Workout 루틴(S15P31E101-113). 타인 리소스도 존재하지 않는 것처럼 처리한다
+    WORKOUT_ROUTINE_NOT_FOUND(HttpStatus.NOT_FOUND, "루틴을 찾을 수 없다"),
+    WORKOUT_ROUTINE_INVALID(HttpStatus.BAD_REQUEST, "루틴 구성이 올바르지 않다"),
+    WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE(HttpStatus.BAD_REQUEST, "추가할 수 없는 운동 종목이다");
 
     private final HttpStatus status;
     private final String message;
