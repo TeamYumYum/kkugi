@@ -100,14 +100,16 @@ erDiagram
 
     food {
         bigint id PK
-        varchar name
-        varchar serving_unit "g 기본 (가정)"
+        varchar source_id "원본 식품코드, 유일"
+        varchar name "제공 중인 음식끼리 겹치지 않음"
         decimal kcal_per_100g
-        decimal carb_g_per_100g
+        decimal carbohydrate_g_per_100g
         decimal protein_g_per_100g
         decimal fat_g_per_100g
-        varchar source "출처 (미결)"
+        int serving_grams "기준 중량 1-5000"
+        boolean is_active "지우지 않고 제공 중단"
         datetime created_at
+        datetime updated_at
     }
     meal {
         bigint id PK
@@ -163,6 +165,7 @@ erDiagram
 - `meal_prediction`·`meal_correction`은 식사가 삭제돼도 남는다(REQ-NF-09). 삭제는 `meal.deleted_at`.
 - `meal_correction.prediction_id` 유일. 예측 하나에 확정값 하나.
 - `ml/datasets`는 이 세 테이블을 읽기만 한다(ADR-0011). 검수 결과는 Admin의 `correction_review`.
+- `food`는 음식 목록 테이블이다. S15P31E101-77에서는 스키마만 만들고 운영 음식 데이터 적재는 보류한다. 검색 테스트는 테스트 전용 데이터를 사용한다.
 
 ## 4. Workout
 
@@ -474,7 +477,7 @@ erDiagram
 | 신체 정보 항목(활동량 포함 여부) | Member·Coaching 관리자 | 결정: 활동량 5단계를 온보딩 필수 항목으로 받는다(Q-MEMBER-04, 2026-10-19) |
 | 운동 소모 kcal 저장 위치 | Coaching·Workout 관리자 | MVP2 이전 |
 | `adjustment` 저장 주체와 전달 경로 | Coaching·Workout 관리자 | MVP2 이전 |
-| Food DB 출처와 적재 | Meal 관리자·AI·ML 트랙 | 2주차 |
+| Food DB 출처와 적재 | Meal 관리자·AI·ML 트랙 | 출처는 Q-MEAL-05, 적재는 Flyway 반복 마이그레이션으로 구현(S15P31E101-77). 적재 범위는 함께 검토 |
 
 ## 10. 변경 절차
 
