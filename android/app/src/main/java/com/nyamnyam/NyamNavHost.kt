@@ -30,6 +30,8 @@ import com.nyamnyam.feature.member.ui.memberhome.MemberHomeRoute
 import com.nyamnyam.feature.member.ui.onboarding.OnboardingRoute
 import com.nyamnyam.feature.member.ui.profile.ProfileRoute
 import com.nyamnyam.feature.member.ui.start.StartRoute
+import com.nyamnyam.feature.workout.ui.exercisesearch.ExerciseSearchNavigation
+import com.nyamnyam.feature.workout.ui.exercisesearch.ExerciseSearchRoute
 import com.nyamnyam.feature.workout.ui.workouthome.WorkoutHomeRoute
 
 /**
@@ -82,8 +84,20 @@ fun NyamNavHost(authState: AuthState) {
         composable(route = "meal-home") {
             MealHomeRoute()
         }
-        composable(route = "workout-home") {
-            WorkoutHomeRoute()
+        composable(route = "workout-home") { entry ->
+            WorkoutHomeRoute(
+                onSearchExercises = { navController.navigate(ExerciseSearchNavigation.ROUTE) { launchSingleTop = true } },
+                consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
+            )
+        }
+        composable(route = ExerciseSearchNavigation.ROUTE) {
+            ExerciseSearchRoute(
+                onBack = { navController.popBackStack() },
+                onExerciseSelected = { id ->
+                    navController.previousBackStackEntry?.savedStateHandle?.set(ExerciseSearchNavigation.RESULT_KEY, id)
+                    navController.popBackStack()
+                },
+            )
         }
         composable(route = "coaching-home") {
             CoachingHomeRoute()

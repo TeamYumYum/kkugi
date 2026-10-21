@@ -10,18 +10,31 @@ import com.nyamnyam.feature.workout.data.model.Exercise
  */
 class FakeExerciseCatalogRepository(
     var refreshError: Exception? = null,
+    var exercises: List<Exercise> = emptyList(),
 ) : ExerciseCatalogRepository {
     var refreshCount = 0
+    var refreshedExercises: List<Exercise>? = null
+    var beforeRefresh: suspend () -> Unit = {}
+    var beforeSearch: suspend (String, BodyPart?) -> Unit = { _, _ -> }
 
     override suspend fun refreshCatalog() {
         refreshCount++
+        beforeRefresh()
         refreshError?.let { throw it }
+        refreshedExercises?.let { exercises = it }
     }
 
-    override suspend fun hasCatalog(): Boolean = false
+    override suspend fun hasCatalog(): Boolean = exercises.isNotEmpty()
 
     override suspend fun searchExercises(
         keyword: String,
         bodyPart: BodyPart?,
-    ): List<Exercise> = emptyList()
+    ): List<Exercise> {
+        val snapshot = exercises
+        beforeSearch(keyword, bodyPart)
+        return snapshot.filter {
+            (bodyPart == null || it.bodyPart == bodyPart) &&
+                (it.nameKo.contains(keyword.trim(), ignoreCase = true) || it.nameEn.contains(keyword.trim(), ignoreCase = true))
+        }
+    }
 }

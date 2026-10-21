@@ -47,4 +47,18 @@ class WorkoutHomeViewModel
                 _uiState.update { it.copy(isLoading = false) }
             }
         }
+
+        fun onExerciseSelected(id: Long) {
+            viewModelScope.launch {
+                val exercise =
+                    try {
+                        catalogRepository.searchExercises("", null).find { it.id == id }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                _uiState.update { it.copy(lastSelectedExerciseId = id, selectedExercise = exercise) }
+            }
+        }
     }

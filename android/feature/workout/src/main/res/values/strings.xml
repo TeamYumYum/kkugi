@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="exercise_search_title">운동 종목 선택</string>
+    <string name="exercise_search_open">운동 종목 찾기</string>
+    <string name="exercise_search_label">운동 이름 검색</string>
+    <string name="exercise_search_placeholder">한국어 또는 영어 이름</string>
+    <string name="exercise_refresh">새로고침</string>
+    <string name="exercise_retry">다시 시도</string>
+    <string name="exercise_refreshing">운동 목록을 새로 받고 있어요.</string>
+    <string name="exercise_loading">운동 목록을 불러오고 있어요.</string>
+    <string name="exercise_first_connection">처음에는 인터넷에 연결해 운동 목록을 받아 주세요.</string>
+    <string name="exercise_connection_failed">연결을 확인할 수 없어 저장된 운동 목록을 보여 드려요.</string>
+    <string name="exercise_refresh_failed">목록을 불러오지 못했어요. 저장된 목록을 사용하거나 다시 시도해 주세요.</string>
+    <string name="exercise_no_results">조건에 맞는 운동이 없어요.</string>
+    <string name="exercise_sort_order">한국어 이름 가나다순</string>
+    <string name="exercise_detail">%1$s\n%2$s · %3$s</string>
+    <string name="exercise_attribution">운동 데이터: Everkinetic (CC BY-SA 4.0), 한국어 이름·분류 수정</string>
+    <string name="exercise_selected">선택한 종목: %1$s (ID: %2$d)</string>
+    <string name="exercise_selection_missing">선택한 종목(ID: %1$d)을 저장된 목록에서 찾을 수 없어요.</string>
+    <string name="exercise_body_all">전체</string>
+    <string name="exercise_body_lower">하체</string>
+    <string name="exercise_body_back">등</string>
+    <string name="exercise_body_chest">가슴</string>
+    <string name="exercise_body_shoulder">어깨</string>
+    <string name="exercise_body_arm">팔</string>
+    <string name="exercise_body_core">코어</string>
+    <string name="exercise_equipment_barbell">바벨</string>
+    <string name="exercise_equipment_dumbbell">덤벨</string>
+    <string name="exercise_equipment_cable">케이블</string>
+    <string name="exercise_equipment_machine">머신</string>
+    <string name="exercise_equipment_smith">스미스머신</string>
+    <string name="exercise_equipment_plate">원판</string>
+    <string name="exercise_equipment_bodyweight">맨몸</string>
+</resources>

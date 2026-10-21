@@ -2,6 +2,11 @@ package com.nyamnyam.feature.workout.ui.workouthome
 
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.workout.data.FakeExerciseCatalogRepository
+import com.nyamnyam.feature.workout.data.model.BodyPart
+import com.nyamnyam.feature.workout.data.model.Equipment
+import com.nyamnyam.feature.workout.data.model.Exercise
+import com.nyamnyam.feature.workout.data.model.RecordType
+import com.nyamnyam.feature.workout.data.model.WeightType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -72,4 +77,31 @@ class WorkoutHomeViewModelTest {
             }
         }
     }
+
+    @Test
+    fun selectedExerciseUpdatesTemporaryHomeState() =
+        runTest {
+            val exercise =
+                Exercise(
+                    42,
+                    "바벨 벤치프레스",
+                    "Barbell Bench Press",
+                    BodyPart.CHEST,
+                    Equipment.BARBELL,
+                    RecordType.WEIGHT_REPS,
+                    WeightType.EXTERNAL,
+                )
+            val viewModel = WorkoutHomeViewModel(FakeExerciseCatalogRepository(exercises = listOf(exercise)))
+            advanceUntilIdle()
+
+            viewModel.onExerciseSelected(42)
+            advanceUntilIdle()
+
+            assertEquals(42L, viewModel.uiState.value.lastSelectedExerciseId)
+            assertEquals(
+                "바벨 벤치프레스",
+                viewModel.uiState.value.selectedExercise
+                    ?.nameKo,
+            )
+        }
 }
