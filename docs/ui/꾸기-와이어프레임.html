@@ -8377,7 +8377,7 @@ screen({
 
 screen({
   id: 'ob-goal', group: 'start', title: '온보딩 1/4 · 목표', req: ['REQ-MEMBER-05'],
-  note: 'HealthGoal 하나를 고른다. 고른 목표로 하루 칼로리와 루틴이 정해진다. 필수 단계라 건너뛰기가 없다.',
+  note: 'HealthGoal 하나를 고른다. 고를 수 있는 목표는 체중 감량·지금 체중 유지·근력 키우기 셋이다(계약의 LOSE·MAINTAIN·GAIN). 고른 목표로 하루 칼로리와 루틴이 정해진다. 필수 단계라 건너뛰기가 없다.',
   pb: 100,
   body: `${stBar(1)}
     <div class="st-head"><span class="step">1/4</span><h2>어떤 몸을 만들고 싶어요?</h2><p>목표에 맞춰 꾸기가 하루 칼로리를 정해요.</p></div>
@@ -8385,7 +8385,6 @@ screen({
       ${stSelect('NeedleScale', '체중 감량', '천천히, 일주일에 0.5kg씩', true)}
       ${stSelect('Heart', '지금 체중 유지', '먹은 만큼 움직이기')}
       ${stSelect('Dumbbell', '근력 키우기', '단백질을 넉넉히, 루틴은 점진적으로')}
-      ${stSelect('Leaf', '건강하게 먹기', '숫자보다 균형 잡힌 식단')}
     </div>`,
   bottom: cta(btn('다음')),
 });
@@ -9841,7 +9840,7 @@ const myMenu = items => `<div class="my-list">${items.map(([ic, t, suf, chev = t
 
 screen({
   id: 'my', group: 'my', title: '마이', req: ['REQ-MEMBER-08', 'REQ-MEMBER-12'],
-  note: '프로필과 목표·신체 정보 요약. 체중 기록 입구는 신체 정보 아래 한 줄(추천안 12). 내 목표에서 주간 운동 횟수도 바꾼다(추천안 21, 다음 주부터 적용).',
+  note: '프로필과 목표·신체 정보 요약. 체중 기록 입구는 신체 정보 아래 한 줄(추천안 12). 내 목표에서 주간 운동 횟수도 바꾼다(추천안 21, 다음 주부터 적용). MVP1 제외: 설정(톱니), 알림, 워치 연결, 고객센터, 약관 및 정책. MVP1 요구사항이 없어서 빼고, 알림 설정 화면은 MVP3(my-noti)다. MVP1 임시: 하루 목표 칸은 Coaching의 목표 칼로리 조회가 생기기 전까지 값 대신 “—”를 보인다(Q-MEMBER-13). 프로필 사진(꾸기 얼굴)은 그림이 :designsystem에 들어오기 전까지 뺀다(Q-MEMBER-14).',
   pb: 84,
   body: `${appBar({ title: '마이', left: '', right: abIcon('Gear', '설정') })}
     <div class="my-prof">${nyamFace(64, 4)}<div class="tx"><b>지현</b><span class="row g1">${badge('식단 7일', { tone: 'brand' })}${badge('운동 2주', { tone: 'informative' })}</span><span class="t3 fg-subtle row g1">${icon('Document', 14)}식사 기록 128개</span></div>${btn('프로필 수정', { variant: 'neutralWeak', size: 'small' })}</div>
@@ -9864,17 +9863,17 @@ screen({
 
 screen({
   id: 'my-profile', group: 'my', title: '프로필·신체 정보 수정', req: ['REQ-MEMBER-08', 'REQ-MEMBER-09'],
-  note: '바꾼 몸무게·목표·활동량은 다음 날 목표 칼로리부터 반영한다(가정, Q-MEMBER-08은 Coaching이 판단). 닉네임 규칙은 온보딩과 같다.',
+  note: '목표 칼로리를 다시 계산할지는 Coaching이 홈에서 회원에게 묻는다(Q-MEMBER-08·Q-COACH-16 확정, REQ-COACH-17). 그래서 이 화면은 칼로리 안내 대신 몸무게를 바꿔도 체중 기록이 남지 않는다고 알린다(REQ-MEMBER-08). 목표는 체중 감량·지금 체중 유지·근력 키우기 셋이다. 닉네임 규칙은 온보딩과 같다. MVP1 임시: 프로필 사진(꾸기 얼굴)은 그림이 :designsystem에 들어오기 전까지 뺀다(Q-MEMBER-14).',
   pb: 100,
   body: `${appBar({ title: '프로필 수정', left: 'back' })}
     <div class="my-form">
       <div class="my-avatar">${nyamFace(88, 4)}<span class="cam">${icon('CameraFill', 16)}</span></div>
       ${field({ label: '닉네임', value: '지현', id: 'my-nick', desc: '2~12자' })}
-      <div><span class="my-label">목표</span><div class="row wrap g2" data-chipgroup>${['체중 감량', '체중 유지', '근력 키우기', '건강하게 먹기'].map((t, i) => chip(t, { on: i === 0, attrs: 'data-toggle="single"' })).join('')}</div></div>
+      <div><span class="my-label">목표</span><div class="row wrap g2" data-chipgroup>${['체중 감량', '지금 체중 유지', '근력 키우기'].map((t, i) => chip(t, { on: i === 0, attrs: 'data-toggle="single"' })).join('')}</div></div>
       <div class="pair">${field({ label: '키', value: '163', suffix: 'cm', id: 'my-h' })}${field({ label: '몸무게', value: '61.4', suffix: 'kg', id: 'my-w' })}</div>
       <div class="pair">${field({ label: '생년월일', value: '1998.03.14', id: 'my-birth' })}<div><span class="my-label">성별</span>${segmented(['남성', '여성'], 1)}</div></div>
       <div><span class="my-label">하루 활동량</span><div class="row wrap g2" data-chipgroup>${['거의 앉아서', '가볍게', '보통', '활동적', '매우 활동적'].map((t, i) => chip(t, { on: i === 2, size: 'small', attrs: 'data-toggle="single"' })).join('')}</div></div>
-      ${callout('목표 칼로리는 내일부터 바뀌어요. 오늘 기록은 그대로예요.', { tone: 'informative', ic: 'ILowercaseSerifCircle' })}
+      ${callout('몸무게를 바꿔도 체중 기록은 남지 않아요', { tone: 'informative', ic: 'ILowercaseSerifCircle' })}
     </div>`,
   bottom: cta(btn('저장하기')),
 });
@@ -10275,7 +10274,7 @@ const MVP_OF = {
   'wa-start': 'MVP2', 'wa-set': 'MVP2', 'wa-adjust': 'MVP2', 'wa-rest': 'MVP2', 'wa-end': 'MVP2',
   'coach-balance': 'MVP2', 'coach-lastmeal': 'MVP3', 'coach-weekly': 'MVP3', 'coach-weight': 'MVP1', 'coach-chat': 'MVP3 · 후순위', 'coach-goal': 'MVP2',
   'growth-tab': 'MVP1', 'growth-tab-cards': 'MVP3', 'growth-streak': 'MVP1', 'growth-badges': 'MVP3', 'growth-badge-sheet': 'MVP3',
-  my: 'MVP1', 'my-profile': 'MVP1', 'my-noti': 'MVP3', 'my-leave': 'MVP3',
+  my: 'MVP1 · 메뉴 일부 제외', 'my-profile': 'MVP1', 'my-noti': 'MVP3', 'my-leave': 'MVP3',
   'web-login': 'MVP3', 'web-dash': 'MVP3', 'web-meals': 'MVP3', 'web-workouts': 'MVP3', 'web-report': 'MVP3', 'web-admin-review': '별도 트랙', 'web-admin-detail': '별도 트랙', 'web-admin-models': '별도 트랙',
 };
 const GROUPS = [

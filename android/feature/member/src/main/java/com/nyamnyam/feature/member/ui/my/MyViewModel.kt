@@ -23,7 +23,7 @@ import javax.inject.Inject
  * 의존성은 Repository 인터페이스만 생성자로 받는다(규칙 viewmodel-repository-only). 안드로이드 UI 타입은 참조하지 않는다.
  *
  * 프로필은 서버 값이라 [androidx.lifecycle.SavedStateHandle]에 남기지 않는다. 화면 회전에는 이 ViewModel이 살아 있어 다시 읽지 않고,
- * 프로세스가 다시 만들어지면 새 ViewModel이 다시 읽는다. 프로필 수정에 다녀오면 한 번 다시 읽어 고친 값을 보여 준다(플랜 2장 3).
+ * 프로세스가 다시 만들어지면 새 ViewModel이 다시 읽는다. 프로필 수정에 다녀오면 한 번 다시 읽어 고친 값을 보여 준다.
  * 로그아웃을 마치면 화면을 옮기지 않는다. :app이 로그인 상태를 보고 로그인 화면으로 보낸다(S15P31E101-134 설계 결정 7).
  */
 @HiltViewModel

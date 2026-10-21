@@ -10,8 +10,12 @@ internal object MyTexts {
     const val TITLE = "마이"
     const val EDIT_PROFILE = "프로필 수정"
     const val GOAL = "목표"
-    const val HEIGHT = "키"
+    const val DAILY_TARGET = "하루 목표"
     const val WEIGHT = "몸무게"
+
+    /** 아직 값이 없는 요약 칸. 화면에는 줄표를, 스크린 리더에는 문장을 보인다 */
+    const val NOT_READY_VALUE = "—"
+    const val NOT_READY_SPOKEN = "아직 준비 중이에요"
     const val MY_INFO = "내 정보"
     const val EDIT_GOAL = "내 목표 수정"
     const val BODY_INFO = "신체 정보"
