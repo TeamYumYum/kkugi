@@ -179,11 +179,12 @@ erDiagram
     exercise ||--o{ routine_exercise : "exercise_id"
     routine_exercise ||--|{ routine_set_target : "per-set targets"
     routine ||--o{ routine_schedule : "scheduled separately"
-    routine |o--o{ workout_session : "origin nullable, preserve snapshot"
-    routine_schedule |o--o| workout_session : "at most one completed session"
-    workout_session ||--|{ workout_session_exercise : "planned and performed"
-    exercise ||--o{ workout_session_exercise : "exercise_id"
-    workout_session_exercise ||--o{ workout_set : "targets and results"
+    %% 완료 기록의 routine_id·schedule_id는 출처 값이며 원본에 FK를 두지 않는다.
+    %% 일정당 완료 연결은 후속 일정 업무에서 보장한다.
+    workout_session ||--o| workout_record : "payload removed on deletion"
+    workout_record ||--|{ workout_record_exercise : "START and PERFORMED"
+    exercise ||--o{ workout_record_exercise : "exercise_id"
+    workout_record_exercise ||--o{ workout_record_set : "targets and results"
     exercise ||--o{ personal_record : "exercise_id"
     workout_session ||--o{ personal_record : "achieved in"
     workout_session ||--o{ adjustment : "from_session_id"
@@ -238,40 +239,51 @@ erDiagram
     }
     workout_session {
         bigint id PK
-        uuid client_uuid "기기 생성, 유일. 업로드 멱등 키"
-        bigint member_id "Member ID 참조"
-        bigint routine_id "출처 참조 nullable. 삭제 후 보존 방식 미결"
-        bigint schedule_id "예약 없는 운동이면 null. 삭제 후 보존 방식 미결"
-        date scheduled_date_snapshot "늦게 수행해도 원래 예정일 보존"
-        varchar routine_name_snapshot "시작 당시 구성 보존"
-        varchar owner_device "WATCH, PHONE"
-        datetime started_at
-        datetime ended_at
-        int avg_heart_rate
-        int max_heart_rate
-        decimal burned_kcal
-        decimal total_volume_kg
-        datetime uploaded_at "서버 수신 시각"
+        char client_uuid UK "기기 생성 UUID, 전역 유일"
+        bigint member_id "회원 소유, Member FK 없음"
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at "상세 삭제 뒤 남는 최소 표식"
     }
-    workout_session_exercise {
+    workout_record {
         bigint id PK
-        bigint session_id FK
+        bigint session_id FK, UK
+        bigint routine_id "nullable 출처 ID, FK 없음"
+        bigint schedule_id "nullable 출처 ID, FK 없음"
+        date scheduled_date_snapshot "원래 예정일, 귀속일 아님"
+        varchar routine_name_snapshot "시작 당시 이름"
+        datetime started_at "Asia/Seoul DATETIME(6)"
+        datetime ended_at "Asia/Seoul DATETIME(6)"
+        datetime created_at
+    }
+    workout_record_exercise {
+        bigint id PK
+        bigint record_id FK
+        varchar composition "START 또는 PERFORMED"
+        int sort_order "구성별 종목 순번, 부모와 함께 유일"
+        int origin_start_order "추가 종목이면 null"
         bigint exercise_id FK
-        int sort_order
-        varchar record_type "시작 또는 추가 당시 기록 방식"
-        varchar status "수행, 부분 수행, 건너뜀"
+        varchar exercise_name "당시 이름"
+        varchar record_type "WEIGHT_REPS, REPS, DURATION"
+        varchar weight_type "EXTERNAL, ADDITIONAL, ASSISTANCE, NONE"
+        int rest_seconds "0-3600"
+        tinyint is_skipped "부분 수행의 완료 세트도 보존"
+        datetime created_at
     }
-    workout_set {
+    workout_record_set {
         bigint id PK
-        bigint session_exercise_id FK
-        int set_no
-        decimal target_weight_kg "시작 또는 추가 당시 목표"
+        bigint record_exercise_id FK
+        int set_no "부모와 함께 유일"
+        int origin_start_set_no "추가 세트이면 null"
+        decimal target_weight_kg
         int target_reps
         int target_duration_seconds
         decimal weight_kg
         int reps
         int duration_seconds
+        varchar status "PENDING, COMPLETED, SKIPPED"
         datetime completed_at
+        datetime created_at
     }
     personal_record {
         bigint id PK
@@ -298,10 +310,11 @@ erDiagram
 - 종목별 세트 목표는 서로 다를 수 있다. `target_sets` 하나와 공통 목표값만으로 저장하지 않으며, 목표와 실제 수행값을 구분한다. 무게·횟수 방식은 목표 중량과 횟수, 횟수 방식은 횟수, 시간 방식은 수행 시간 목표만 사용하며 나머지 필드는 null이다. 중량은 DECIMAL(8,2), 횟수·초는 INT이고 D27 범위를 검증한다.
 - 루틴 저장은 S15P31E101-113 플랜에서 승인했다(2026-10-21). `routine`·`routine_exercise`·`routine_set_target`을 한 묶음으로 저장한다. 날짜와 source는 넣지 않으며 종목과 세트는 각각 1개 이상이다. 같은 이름·같은 종목의 중복 배치를 허용한다. 순번은 1부터 연속이고 중량은 DECIMAL(8,2), 목표의 불필요한 필드는 null이다. 기록 방식·중량 의미는 종목 항목에 보관하고 세트마다 다른 목표값을 둔다(D15·D24-D27).
 - 루틴 자식과 종목 카탈로그에는 FK를 두고 Member는 ID로만 참조한다. 루틴 삭제는 목표·종목·루틴 순서의 hard delete이며 연쇄 삭제는 쓰지 않는다. 일정 연동은 -118에서 완성하고 시작한 세션 보존은 원본 생존에 의존하지 않는다. 순서·필수 목표 조합·최소 구성은 루트가, 개별 수치 범위·정책 조합·FK는 DB도 검증한다. 인덱스는 소유자·루틴별 종목 순서·종목 ID·항목별 세트 순서 조회를 지원한다.
-- 시작 구성·목표·예정일은 루틴과 일정의 이후 수정·삭제에도 남아야 한다. 원본을 물리 삭제할지, 참조를 비울지, 별도 보존할지는 아직 정하지 않았다. 완료 기록이 원본 삭제에 연쇄 삭제되는 구조로 구현하지 않는다.
-- `workout_session_exercise`는 완료 세트가 없는 건너뛴 종목도 표현한다. 일부 수행 후 건너뛰면 완료 세트는 보존하고 남은 세트만 건너뛰며 완료 세트만 수행량에 포함한다(D40). 서버에 저장할 정상 완료 세션에는 완료 세트가 하나 이상 있어야 한다.
-- `workout_session.client_uuid` 유일. 같은 UUID·같은 내용은 중복 저장하지 않으며 다른 내용은 기존 기록을 유지하고 충돌을 반환한다(D45). 삭제 ID는 최소 삭제 표식으로 재전송에 의한 재생성을 막는다(D47). 삭제 표식의 물리 구조와 개인정보 보존 기간은 이 도식으로 확정하지 않는다.
+- 시작 구성·목표·예정일은 루틴과 일정의 이후 수정·삭제에도 남아야 한다. 완료 기록은 원본 루틴·일정에 FK를 두지 않고 출처 ID와 사본을 보존한다(정상훈, 2026-10-21 승인). 완료 기록이 원본 삭제에 연쇄 삭제되는 구조로 구현하지 않는다.
+- `workout_record_exercise`는 완료 세트가 없는 건너뛴 종목도 표현한다. 일부 수행 후 건너뛰면 완료 세트는 보존하고 남은 세트만 건너뛰며 완료 세트만 수행량에 포함한다(D40). 서버에 저장할 정상 완료 세션에는 완료 세트가 하나 이상 있어야 한다.
+- `workout_session.client_uuid` 유일. 같은 UUID·같은 내용은 중복 저장하지 않으며 다른 내용은 기존 기록을 유지하고 충돌을 반환한다(D45). 삭제 ID는 최소 삭제 표식으로 재전송에 의한 재생성을 막는다(D47). 삭제하면 workout_record와 종목·세트 상세를 지우고 workout_session의 UUID·소유·감사 정보·deleted_at만 유지한다. 삭제된 UUID는 재생성하지 않는다. 개인정보 보존 기간은 별도 정책이다.
 - 카탈로그에는 종목별 기록 방식과 일반·추가·보조 중량 의미가 필요하다(D24~D26). 위 `exercise`의 현재 구현 필드와 구분하며 정확한 저장·응답 형식은 후속 작업에서 검토한다. 수치 범위는 요구사항 D27을 따른다.
+- 완료 저장 네 테이블은 S15P31E101-115의 승인 설계를 반영한다. START와 PERFORMED로 원래 구성과 종료 당시 구성을 분리한다. 상태·수치 범위는 CHECK로 보조하고 완료 세트 최소 하나·종료 시각·내용 비교는 도메인 객체가 검증한다. 귀속일은 저장하지 않는다. 시각은 공통 Asia/Seoul·LocalDateTime·DATETIME(6)을 따른다.
 - 세션은 항상 폰이 업로드한다. 워치 전용 테이블은 없다(ADR-0002).
 - `adjustment`는 Coaching이 FastAPI에서 받은 결정을 Workout이 저장한 것이다. 전달 경로는 미결(요구사항 Coaching REQ-COACH-07).
 - `personal_record`·`adjustment`·심박·칼로리·볼륨 칸은 기존 MVP2 초안이다. 세 가지 기록 방식에 맞는 PR·볼륨과 조정 계약을 이번 도식으로 확정하지 않는다(Q-WORKOUT-12·18·20·25). 실제 운동일의 집계 기준도 Q-WORKOUT-24에서 정한다.
