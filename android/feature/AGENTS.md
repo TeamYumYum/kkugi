@@ -1,18 +1,18 @@
 # android/feature AGENTS.md
 
-이 문서는 `android/feature/`(도메인별 기능 모듈 5개)에만 해당하는 내용을 정한다. android 공통 규칙은
+이 문서는 `android/feature/`(도메인별 기능 모듈 5개와 홈 모듈)에만 해당하는 내용을 정한다. android 공통 규칙은
 [android/AGENTS.md](../AGENTS.md)에 있으며, 이 문서보다 먼저 읽는다.
 
 ## 1. 기준 문서
 
 - 요구사항 명세: 기능을 구현할 때 해당 도메인 파일을 읽는다. [member](../../docs/requirements/member.md),
   [meal](../../docs/requirements/meal.md), [workout](../../docs/requirements/workout.md), [coaching](../../docs/requirements/coaching.md),
-  [growth](../../docs/requirements/growth.md)가 있다.
+  [growth](../../docs/requirements/growth.md)가 있다. 홈(`:feature:home`, ADR-0028)의 요구사항은 [공통](../../docs/requirements/common.md)의 REQ-HOME에 있다.
 
 ## 2. 검증
 
 - 작업 중 빠른 확인: 바꾼 모듈에만 실행한다. 예를 들어 `android/gradlew -p android :feature:meal:check`이다.
-- 작업 완료 전 필수(`harness.json`의 `verify`): `android/gradlew -p android :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check`를 실행한다.
+- 작업 완료 전 필수(`harness.json`의 `verify`): `android/gradlew -p android :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check`를 실행한다.
 
 ## 3. 엄격 트리거
 

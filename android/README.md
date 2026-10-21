@@ -12,6 +12,7 @@
 | `:core` | `com.nyamnyam.core` | `model/`(순수 모델), `network/`(Retrofit 자리, ADR-09 생성 DTO 자리), `database/`(Room — Workout 세션만, ADR-0014·0023), `designsystem/`(디자인 토큰 값 `KkugiColorTokens`·`KkugiTypeTokens`·`KkugiSpacingTokens`·`KkugiRadiusTokens`·`KkugiMotionTokens`), `datalayer/`(폰↔워치 Data Layer 경로 상수), `di/`(Hilt 모듈) |
 | `:designsystem` | `com.nyamnyam.designsystem` | 폰 전용 공통 UI(ADR-0018). `theme/`(`KkugiTheme`과 `KkugiTheme.colors`·`typography`·`spacing`·`radius`·`motion`, Pretendard 글꼴), `icon/`(`KkugiIcons`, `KkugiIcon`), `component/`(공통 Composable), `catalog/`(부품 확인 화면). 워치는 쓰지 않는다 |
 | `:feature:{member,meal,workout,coaching,growth}` | `com.nyamnyam.feature.<이름>` | `ui/`(Screen·Route·ViewModel·UiState) + `data/`(Repository) + `di/`(`@Binds`). `:core`와 `:designsystem`만 의존한다 |
+| `:feature:home` | `com.nyamnyam.feature.home` | 홈 화면(ADR-0028). 여러 컨텍스트의 공개 조회 API를 `:core` 서비스로 읽기만 하고, 홈이 쓰는 최소 읽기 모델만 `data/`에 둔다. 구조와 의존은 도메인 feature와 같으며, 다른 feature는 이 모듈에 의존하지 않는다 |
 | `:konsist-test` | `com.nyamnyam` | 아키텍처 테스트 전용 JVM 모듈. 테스트 파일은 ai-dev-harness가 관리한다(손으로 고치지 않는다) |
 
 의존 방향: `:app` → 모든 feature + `:designsystem` + `:core`, `:feature:*` → `:designsystem` + `:core`, `:designsystem` → `:core`,
@@ -27,7 +28,7 @@ android/gradlew -p android :app:check
 android/gradlew -p android :core:check
 android/gradlew -p android :designsystem:check
 android/gradlew -p android :wear:check
-android/gradlew -p android :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check
+android/gradlew -p android :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check
 android/gradlew -p android :konsist-test:test
 ```
 
@@ -119,7 +120,7 @@ android/gradlew -p android ktlintFormat
 
 ## 남은 할 일 (1주차 체크리스트에서 이월)
 
-- [x] **의존성 잠금(A-11)**: 모든 모듈(`app`·`core`·`designsystem`·`wear`·feature 5개·`konsist-test`)이
+- [x] **의존성 잠금(A-11)**: 모든 모듈(`app`·`core`·`designsystem`·`wear`·feature 6개·`konsist-test`)이
   `dependencyLocking { lockAllConfigurations() }`로 버전을 모듈의 `gradle.lockfile`에 고정한다(S15P31E101-165, 의존성 감사 `trivy fs`의 전제).
   lock에 없는 의존성을 추가하거나 lock보다 높은 버전을 요구하면 빌드가 실패하고, 낮은 버전을 요구하면 lock의 버전이 그대로
   쓰인다. 의존성이나 `gradle/libs.versions.toml`을 바꾸는 MR은 아래 명령으로 lock을
@@ -132,7 +133,7 @@ android/gradlew -p android ktlintFormat
   ```bash
   android/gradlew -p android :app:dependencies :core:dependencies :designsystem:dependencies :wear:dependencies \
     :feature:member:dependencies :feature:meal:dependencies :feature:workout:dependencies \
-    :feature:coaching:dependencies :feature:growth:dependencies :konsist-test:dependencies --write-locks
+    :feature:coaching:dependencies :feature:growth:dependencies :feature:home:dependencies :konsist-test:dependencies --write-locks
   ```
 
 - [x] OpenAPI 생성 DTO(ADR-09), 직렬화 변환기, 서버 주소: S15P31E101-150에서 마쳤다(위 "서버 호출")

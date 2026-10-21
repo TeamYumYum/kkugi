@@ -437,7 +437,7 @@
     {
       "dir": "android/feature",
       "verify": [
-        "android/gradlew -p android :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check"
+        "android/gradlew -p android :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check"
       ],
       "triggers": [
         "권한 추가·변경(AndroidManifest.xml의 uses-permission, 런타임 권한 요청)",
@@ -475,7 +475,7 @@
         "base_package": "com.nyamnyam",
         "gradle_root": "android",
         "module": "feature",
-        "gradle_tasks": ":feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check",
+        "gradle_tasks": ":feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check",
         "kotlin_src": "src/main/java",
         "kotlin_test": "src/test/java",
         "min_sdk": "26"

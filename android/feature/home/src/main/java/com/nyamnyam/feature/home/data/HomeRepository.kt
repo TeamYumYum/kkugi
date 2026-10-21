@@ -1,0 +1,12 @@
+package com.nyamnyam.feature.home.data
+
+import com.nyamnyam.feature.home.data.model.HomeStreaks
+
+/**
+ * ViewModel이 의존하는 유일한 데이터 창구(ADR-04, 규칙 viewmodel-repository-only).
+ * 홈은 다른 컨텍스트의 공개 조회 API를 읽기만 한다. 서버 쓰기와 기기 저장은 두지 않는다(ADR-0028).
+ */
+interface HomeRepository {
+    /** 식단·운동 스트릭의 현재 값을 가져온다. 실패하면 `ApiException`을 던진다. 연결 실패는 `ApiException.NETWORK`다 */
+    suspend fun loadStreaks(): HomeStreaks
+}

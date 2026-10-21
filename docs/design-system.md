@@ -480,10 +480,10 @@ Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 �
 - 시스템 바(상태 표시줄, 내비게이션 막대) 여백은 앱 루트(`MainActivity`)가 한 번 처리한다. 화면 코드에서 다시 처리하지 않는다. 앱바와 하단 탭 바도 이 처리를 전제로 만들었다. 상태 표시줄 뒤까지 색을 채우는 화면이 생기면 그때 위치를 다시 정한다.
 - 글꼴은 Pretendard v1.3.9 Regular·Medium·Bold를 `android/designsystem/src/main/res/font/`에 번들했다. 라이선스(SIL OFL 1.1)는 `android/designsystem/third_party/pretendard/LICENSE.txt`에 있다.
 - 공통 컴포넌트는 `android/designsystem/src/main/java/com/nyamnyam/designsystem/component/`에 있다. 지금 있는 것은 `KkugiButton`·`KkugiIconButton`(3.1), `KkugiTextField`(3.2), `KkugiChip`·`KkugiChipTabs`·`KkugiSegmentedButton`·`KkugiSelectBox`·`KkugiSelectCard`·`KkugiCheckbox`·`KkugiCheckboxMark`·`KkugiRadio`·`KkugiRadioMark`·`KkugiSwitch`·`KkugiQuantityPicker`(3.3), `KkugiCard`·`KkugiListItem`·`KkugiListHeader`·`KkugiFoodPhoto`(3.4), `KkugiCallout`·`KkugiPageBanner`·`KkugiBadge`·`KkugiSnackbar`·`KkugiSnackbarHost`·`KkugiAlertDialog`·`KkugiBottomSheet`(3.5), `KkugiAppBar`·`KkugiBottomTabBar`·`KkugiBottomCta`·`KkugiSectionHeader`·`KkugiSectionLabel`·`KkugiDivider`·`KkugiOnboardingProgress`·`KkugiProgressBar`·`KkugiStackedBar`·`KkugiProgressRing`(3.6), `KkugiSkeleton`(4장)이다. 차트와 꾸기 캐릭터는 아직 없다.
-- 부품을 조합한 홈 화면 예시는 `catalog/KkugiHomeSample`이다. 앱의 임시 홈에서 `home-sample`로 연다. 새 화면을 만들 때 본보기로 쓴다.
+- 부품을 조합한 홈 화면 예시는 `catalog/KkugiHomeSample`이다. 디버그 빌드에서 홈 로고를 길게 눌러 여는 개발 메뉴에서 `home-sample`로 연다. 새 화면을 만들 때 본보기로 쓴다.
 - 키보드 포커스가 오면 누를 수 있는 부품에 2dp `stroke-focus-ring` 링이 보인다. 기본은 바깥 링이고, 앱바 아이콘 버튼·목록 줄·스낵바 액션·바텀시트 닫기는 안쪽 링이다(규격 18).
 - 아이콘은 `KkugiIcons.chevronLeft`처럼 이름으로 고르고 `KkugiIcon`으로 그린다. 화면 설계에서 쓴 SEED 아이콘 67개가 들어 있다(결정 9). 라이선스는 `android/designsystem/third_party/seed-icon/`에 있다.
-- 부품 모양은 앱의 임시 홈에서 `design-catalog`를 눌러 한 화면에서 확인한다(`KkugiCatalog`).
+- 부품 모양은 디버그 빌드에서 홈 로고를 길게 눌러 여는 개발 메뉴에서 `design-catalog`를 눌러 한 화면에서 확인한다(`KkugiCatalog`).
 
 ---
 
