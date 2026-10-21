@@ -22,6 +22,7 @@ import kotlinx.coroutines.CompletableDeferred
  * @property startDestination [startDestination]이 돌려줄 값
  * @property profileLoadResults [loadProfile]이 차례로 돌려줄 결과. 마지막 값은 그 뒤에도 계속 돌려준다
  * @property profileUpdateResults [updateProfile]이 차례로 돌려줄 결과. null이면 받은 값으로 [ProfileUpdateResult.Updated]를 돌려준다
+ * @property loadGate null이 아니면 [loadProfile]이 결과를 정한 뒤 이 값이 완료될 때까지 기다린다. 불러오는 중 상태를 확인할 때 쓴다
  * @property updateGate null이 아니면 [updateProfile]이 이 값이 완료될 때까지 기다린다. 저장 중 상태를 확인할 때 쓴다
  * @property expiredNotice [takeExpiredNotice]가 돌려줄 값. 한 번 읽으면 거짓이 된다
  * @property logoutGate null이 아니면 [logout]이 이 값이 완료될 때까지 기다린다. 로그아웃 중 상태를 확인할 때 쓴다
@@ -36,6 +37,7 @@ class FakeMemberRepository(
     var startDestination: StartDestination = StartDestination.LOGIN,
     var profileLoadResults: List<ProfileLoadResult> = listOf(ProfileLoadResult.Failure),
     var profileUpdateResults: List<ProfileUpdateResult>? = null,
+    var loadGate: CompletableDeferred<Unit>? = null,
     var updateGate: CompletableDeferred<Unit>? = null,
     var expiredNotice: Boolean = false,
     var logoutGate: CompletableDeferred<Unit>? = null,
@@ -82,7 +84,9 @@ class FakeMemberRepository(
 
     override suspend fun loadProfile(): ProfileLoadResult {
         profileLoads += 1
-        return profileLoadResults[minOf(profileLoads - 1, profileLoadResults.lastIndex)]
+        val result = profileLoadResults[minOf(profileLoads - 1, profileLoadResults.lastIndex)]
+        loadGate?.await()
+        return result
     }
 
     override suspend fun updateProfile(profile: MemberProfile): ProfileUpdateResult {

@@ -10,7 +10,7 @@ import org.junit.Test
 class AuthRouteGuardTest {
     @Test
     fun redirectsProtectedRoutesWhenSignedOut() {
-        val protectedRoutes = listOf("home", "meal-home", "workout-home", "onboarding", "member-home")
+        val protectedRoutes = listOf("home", "meal-home", "workout-home", "onboarding", "my")
         SignOutReason.entries.map { AuthState.SignedOut(it) }.forEach { signedOut ->
             protectedRoutes.forEach { route -> assertTrue("$signedOut $route", AuthRouteGuard.redirectsToLogin(signedOut, route)) }
             listOf("start", "login", null).forEach { route ->
