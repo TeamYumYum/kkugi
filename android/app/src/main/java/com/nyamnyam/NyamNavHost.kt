@@ -27,6 +27,7 @@ import com.nyamnyam.designsystem.component.KkugiBottomTabBar
 import com.nyamnyam.designsystem.component.KkugiTab
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
 import com.nyamnyam.feature.growth.ui.growthhome.GrowthHomeRoute
+import com.nyamnyam.feature.home.ui.home.HomeRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
 import com.nyamnyam.feature.member.data.model.StartDestination
 import com.nyamnyam.feature.member.ui.login.LoginRoute
@@ -48,7 +49,8 @@ import com.nyamnyam.feature.workout.ui.workouthome.WorkoutHomeRoute
  *
  * 탭 루트 화면 5개(홈, 식사, 운동, 성장, 마이, [MainTabs])에만 아래에 하단 탭 바를 그린다(S15P31E101-190). 그 밖의 화면은 등록만 하면 탭 바가 숨는다.
  * 탭 이동은 홈까지 꺼내며 탭마다 백스택을 저장·복원하므로, 탭 아래 화면에서 뒤로 가면 그 탭 루트로, 홈이 아닌 탭 루트에서는 홈으로, 홈에서는 앱을 닫는다.
- * 홈 탭(home)은 실제 홈(S15P31E101-194)이 생길 때까지 개발용 경로 목록을 보여 주는 셸 자리표시다.
+ * 홈 탭(home)은 :feature:home의 홈 화면이다(ADR-0028, S15P31E101-194). 개발용 경로 목록은 개발 메뉴(dev-menu)로 옮겼고,
+ * 디버그 빌드에서 홈 로고를 길게 눌러 연다. 개발 메뉴는 탭 루트가 아니므로 탭 바가 숨는다.
  *
  * [authState]가 로그아웃이면 시작·로그인 밖의 화면에서 백스택을 지우고 로그인으로 간다(REQ-NF-02, S15P31E101-134). 로그아웃, 재발급 실패,
  * 프로세스 재생성 뒤 토큰이 없는 경우가 모두 이 판단([AuthRouteGuard])을 거친다.
@@ -99,8 +101,21 @@ private fun NyamNavGraph(
         composable(route = "login") {
             LoginRoute(onLoggedIn = { onboarded -> navController.navigateClearingBackStack(if (onboarded) "home" else "onboarding") })
         }
-        composable(route = "home") {
-            ShellHome(onNavigate = { route -> navController.navigate(route) })
+        // 홈(REQ-HOME-01·02·05·06). 촬영 버튼은 카메라 화면이 생길 때까지 식사 탭으로 보낸다(S15P31E101-209가 목적지를 바꾼다)
+        composable(route = "home") { entry ->
+            HomeRoute(
+                onCapture = { navController.navigateToTab(KkugiTab.Meal) },
+                onOpenDevMenu =
+                    if (BuildConfig.DEBUG) {
+                        { navController.navigateFrom(entry, DEV_MENU_ROUTE) }
+                    } else {
+                        null
+                    },
+            )
+        }
+        // 개발 메뉴. 탭이 아닌 개발용 화면으로 가는 목록이다. 디버그 빌드에서 홈 로고를 길게 눌러 연다
+        composable(route = DEV_MENU_ROUTE) {
+            DevMenu(onNavigate = { route -> navController.navigate(route) })
         }
         // 마이(REQ-MEMBER-04·08). 프로필 요약, 프로필 수정 입구, 로그아웃. 로그아웃하면 [AuthRouteGuard]가 로그인으로 보낸다(S15P31E101-189)
         composable(route = "my") { entry ->
@@ -135,7 +150,7 @@ private fun NyamNavGraph(
         composable(route = "growth-home") {
             GrowthHomeRoute()
         }
-        // 공통 부품 확인용 카탈로그. 실제 홈이 생기면 개발 메뉴로 옮긴다
+        // 공통 부품 확인용 카탈로그. 개발 메뉴에서 연다
         composable(route = "design-catalog") {
             KkugiCatalog()
         }
@@ -161,12 +176,12 @@ private fun NyamNavGraph(
     }
 }
 
-/**
- * 홈 탭 자리표시. 탭이 아닌 개발용 화면으로 가는 목록을 둔다.
- * 실제 홈(여러 feature의 공개 Composable 조립, ADR-05, S15P31E101-194)으로 바꾼다.
- */
+/** 개발 메뉴 경로. 탭 루트가 아니므로 탭 바가 숨는다([MainTabs]) */
+internal const val DEV_MENU_ROUTE = "dev-menu"
+
+/** 개발 메뉴. 탭이 아닌 개발용 화면으로 가는 목록을 둔다. 디버그 빌드에서 홈 로고를 길게 눌러 연다(S15P31E101-194). */
 @Composable
-private fun ShellHome(
+private fun DevMenu(
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -222,7 +237,7 @@ private fun NavController.navigateFrom(
     if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) navigate(route)
 }
 
-/** [entry]가 맨 위에서 RESUMED일 때만 꺼낸다. 전환 중에 뒤로를 연타해 아래 화면(셸 홈)까지 꺼내 빈 화면이 되는 것을 막는다. */
+/** [entry]가 맨 위에서 RESUMED일 때만 꺼낸다. 전환 중에 뒤로를 연타해 아래 화면까지 꺼내 빈 화면이 되는 것을 막는다. */
 private fun NavController.popBackStackFrom(entry: NavBackStackEntry) {
     if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) popBackStack()
 }

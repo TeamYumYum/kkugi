@@ -1,0 +1,285 @@
+package com.nyamnyam.feature.home.ui.home
+
+import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.feature.home.data.FakeHomeRepository
+import com.nyamnyam.feature.home.data.FakeHomeRepository.Companion.streaksAt
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.IOException
+import java.time.Instant
+
+/**
+ * 플랜 S15P31E101-194 T3~T11, T18~T20. ViewModel은 Hilt 없이 생성자로 만든다(ADR-06). Repository는 테스트 소스의 Fake 구현을 넘긴다.
+ * 연결 실패는 `apiCall`이 IOException을 바꾼 `ApiException.NETWORK`로 흉내 낸다.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class HomeViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+
+    private val networkError = ApiException(status = null, code = ApiException.NETWORK, cause = IOException("연결 끊김"))
+    private val serverError = ApiException(status = 500, code = ApiException.UNKNOWN)
+
+    private val at1205 = Instant.parse("2026-10-21T03:05:00Z")
+    private val at1240 = Instant.parse("2026-10-21T03:40:00Z")
+
+    @Before
+    fun setUp() {
+        // viewModelScope는 Dispatchers.Main을 쓴다. 단위 테스트에서는 테스트 디스패처로 바꾼다
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun loadsStreaksOnStart() =
+        runTest {
+            val viewModel = HomeViewModel(FakeHomeRepository(streaks = streaksAt(7, 2, "2026-10-21T03:05:00Z")))
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(7, state.streaks?.dietDays)
+            assertEquals(2, state.streaks?.workoutWeeks)
+            assertFalse(state.isOffline)
+            assertFalse(state.hasError)
+            assertFalse(state.isLoading)
+        }
+
+    @Test
+    fun keepsLastValueWhenOffline() =
+        runTest {
+            val repository = FakeHomeRepository(streaks = streaksAt(7, 2, "2026-10-21T03:05:00Z"))
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+
+            repository.error = networkError
+            viewModel.onRefresh()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(7, state.streaks?.dietDays)
+            assertEquals(2, state.streaks?.workoutWeeks)
+            assertTrue(state.isOffline)
+            assertEquals(at1205, state.offlineSince)
+            assertTrue(state.isCaptureUnavailable)
+        }
+
+    @Test
+    fun offlineOnFirstLoad() =
+        runTest {
+            val viewModel = HomeViewModel(FakeHomeRepository(error = networkError))
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertNull(state.streaks)
+            assertTrue(state.isOffline)
+            assertNull(state.offlineSince)
+            assertTrue(state.isCaptureUnavailable)
+            assertFalse(state.isLoading)
+        }
+
+    @Test
+    fun serverErrorIsNotOffline() =
+        runTest {
+            val repository = FakeHomeRepository()
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+
+            repository.error = serverError
+            viewModel.onRefresh()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(7, state.streaks?.dietDays)
+            assertTrue(state.hasError)
+            assertFalse(state.isOffline)
+            assertFalse(state.isCaptureUnavailable)
+        }
+
+    @Test
+    fun recoversWhenOnlineAgain() =
+        runTest {
+            val repository = FakeHomeRepository(error = networkError)
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.isOffline)
+
+            repository.error = null
+            repository.streaks = streaksAt(8, 2, "2026-10-21T03:40:00Z")
+            viewModel.onRefresh()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertFalse(state.isOffline)
+            assertEquals(8, state.streaks?.dietDays)
+            assertEquals(at1240, state.streaks?.loadedAt)
+            assertNull(state.offlineSince)
+            assertFalse(state.isCaptureUnavailable)
+        }
+
+    @Test
+    fun resumeReloadsOnce() =
+        runTest {
+            val repository = FakeHomeRepository()
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+
+            // 만들어진 직후의 첫 RESUME은 첫 불러오기와 겹치므로 다시 부르지 않는다
+            viewModel.onResumed()
+            advanceUntilIdle()
+            assertEquals(1, repository.calls)
+
+            // 다른 탭이나 화면에서 돌아온 RESUME
+            viewModel.onResumed()
+            advanceUntilIdle()
+            assertEquals(2, repository.calls)
+        }
+
+    @Test
+    fun pullRefreshEndsOnSuccessAndFailure() =
+        runTest {
+            val repository = FakeHomeRepository()
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+
+            val success = CompletableDeferred<Unit>()
+            repository.gate = success
+            viewModel.onRefresh()
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.isRefreshing)
+            assertEquals(
+                7,
+                viewModel.uiState.value.streaks
+                    ?.dietDays,
+            )
+            success.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isRefreshing)
+
+            val failure = CompletableDeferred<Unit>()
+            repository.gate = failure
+            repository.error = networkError
+            viewModel.onRefresh()
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.isRefreshing)
+            failure.complete(Unit)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertFalse(state.isRefreshing)
+            assertEquals(7, state.streaks?.dietDays)
+        }
+
+    @Test
+    fun refreshJoinsInFlightLoad() =
+        runTest {
+            // 첫 불러오기를 붙잡아 둔 채 당긴다(돌아왔을 때의 불러오기 도중 당기는 경우와 같은 분기)
+            val gate = CompletableDeferred<Unit>()
+            val repository = FakeHomeRepository(gate = gate)
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isRefreshing)
+
+            viewModel.onRefresh()
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.isRefreshing)
+            assertEquals(1, repository.calls)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertFalse(state.isRefreshing)
+            assertEquals(1, repository.calls)
+            assertEquals(7, state.streaks?.dietDays)
+        }
+
+    @Test
+    fun firstLoadErrorThenRetrySucceeds() =
+        runTest {
+            val repository = FakeHomeRepository(error = serverError)
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+
+            val failed = viewModel.uiState.value
+            assertNull(failed.streaks)
+            assertTrue(failed.hasError)
+            assertFalse(failed.isOffline)
+            assertFalse(failed.isLoading)
+            assertFalse(failed.isCaptureUnavailable)
+
+            repository.error = null
+            viewModel.onRetry()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(2, repository.calls)
+            assertEquals(7, state.streaks?.dietDays)
+            assertFalse(state.hasError)
+            assertFalse(state.isLoading)
+        }
+
+    @Test
+    fun nonApiExceptionIsErrorNotOffline() =
+        runTest {
+            val viewModel = HomeViewModel(FakeHomeRepository(error = IllegalStateException("응답 해석 실패")))
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertNull(state.streaks)
+            assertTrue(state.hasError)
+            assertFalse(state.isOffline)
+            assertFalse(state.isLoading)
+            assertFalse(state.isCaptureUnavailable)
+        }
+
+    @Test
+    fun captureOnlineNavigates() =
+        runTest {
+            val viewModel = HomeViewModel(FakeHomeRepository())
+            advanceUntilIdle()
+            val events = collectEvents(viewModel)
+
+            viewModel.onCaptureClicked()
+            advanceUntilIdle()
+
+            assertEquals(listOf<HomeEvent>(HomeEvent.NavigateToCapture), events)
+        }
+
+    @Test
+    fun captureOfflineShowsReason() =
+        runTest {
+            val viewModel = HomeViewModel(FakeHomeRepository(error = networkError))
+            advanceUntilIdle()
+            val events = collectEvents(viewModel)
+
+            viewModel.onCaptureClicked()
+            advanceUntilIdle()
+
+            assertEquals(listOf<HomeEvent>(HomeEvent.ShowMessage("인터넷에 연결되면 기록할 수 있어요")), events)
+        }
+
+    private fun TestScope.collectEvents(viewModel: HomeViewModel): List<HomeEvent> {
+        val events = mutableListOf<HomeEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+        return events
+    }
+}

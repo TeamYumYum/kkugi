@@ -92,6 +92,8 @@ dependencies {
     implementation(project(":feature:workout"))
     implementation(project(":feature:coaching"))
     implementation(project(":feature:growth"))
+    // ADR-0028: 홈 화면. :app은 홈 탭 경로에 등록하고 촬영·개발 메뉴 이동만 넘긴다
+    implementation(project(":feature:home"))
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(platform(libs.androidx.compose.bom))

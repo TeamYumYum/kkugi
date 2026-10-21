@@ -61,6 +61,7 @@
 | [ADR-0025](0025-surface-task-unit.md) | 사용자 기능은 포인트 없는 스토리로 묶고, 브랜치와 MR은 표면별 작업 단위로 낸다 | 제안 |
 | [ADR-0026](0026-agent-telemetry-ingest.md) | AI 에이전트 텔레메트리는 관측 서버의 인증 수신 지점(TLS·팀원 토큰)으로 받는다 | 제안 |
 | [ADR-0027](0027-server-layout.md) | 서버는 앱·데이터·CI·관측 세 대로 나누고, 계정이 다른 서버 사이는 공인 IP와 방화벽으로 잇는다 | 제안 |
+| [ADR-0028](0028-feature-home-read-only-aggregation.md) | 홈 화면은 여러 컨텍스트를 모아 읽기만 하는 :feature:home 모듈에 둔다 | 채택 |
 
 ADR-0002의 루틴 전달·Tile 범위와 ADR-0005·0008의 과거 기능 예시는 ADR-0014를 따른다. Companion, 모듈 의존, 도메인 통신 규칙은 유지한다.
 
@@ -74,13 +75,15 @@ ADR-0004의 비즈니스 규칙 위치는 ADR-0016이 부분 대체하지만 And
 
 ADR-0005의 모듈 의존 규칙 가운데 기능 모듈의 허용 의존은 ADR-0018이 부분 대체한다. 워치 의존 규칙과 나머지 모듈 구조는 그대로이므로 ADR-0005의 상태는 유지한다. `:designsystem` 모듈은 S15P31E101-59에서 만들었다. 워치가 이 모듈을 쓰지 못하게 하는 것은 지금 Gradle 의존 선언으로만 막고, Konsist 규칙 추가는 남아 있다(ADR-0018 후속 작업). Konsist 고정 규칙의 검사 범위도 아직 app·core·feature·wear뿐이라 `:designsystem`은 검사받지 않는다.
 
+ADR-0005의 결정 절 중 홈 조립 문장("`:app`(또는 `:feature:home`)에서 각 feature의 공개 Composable을 조립"), 결과 절("`:app`이 조립"), 고려한 대안 절(화면 단위 feature 기각)은 홈에 한해 ADR-0028이 부분 대체한다. 홈은 `:feature:home`이 여러 컨텍스트를 읽기만 하는 모듈로 두고, 다른 화면과 도메인 단위 feature 구조는 그대로이므로 ADR-0005의 상태는 유지한다.
+
 ## 가드레일 규칙 파일로 옮긴 문장
 
 ADR에서 기계적으로 검사할 수 있게 뽑은 문장. 괄호는 출처 ADR, 화살표는 현재 강제 위치.
 
 - ViewModel은 Repository 인터페이스만 의존한다. DataSource·Retrofit·Room DAO를 직접 import하지 않는다. (0004) → Konsist `viewmodel-repository-only`
 - UseCase는 2개 이상 ViewModel이 공유할 때만 만든다. (0004) → Konsist `usecase-shared-by-two-viewmodels`
-- `:feature:*`는 `:core`와 `:designsystem`만 의존한다. feature 간 import 금지. (0005, 0018) → Gradle 의존 선언 + `:app` 조립
+- `:feature:*`는 `:core`와 `:designsystem`만 의존한다. feature 간 import 금지. 홈(`:feature:home`)도 같고, 다른 feature는 홈에 의존하지 않는다. (0005, 0018, 0028) → Gradle 의존 선언 + `:app` 조립
 - `:wear`는 `:designsystem`을 쓰지 않는다. (0018) → Gradle 의존 선언(`:wear`에 선언하지 않음). Konsist 규칙은 키트 후속 작업
 - feature는 Room에 직접 접근하지 않는다. Workout의 기존 Room 구조는 유지하며, 식사는 기기에 보관하지 않는다. (0014, 0023, 0004·0005) → Konsist `feature-no-room`
 - 워치는 서버·인증을 모른다. (0002) → Konsist `wear-no-network`

@@ -42,6 +42,14 @@ class MainTabsTest {
     }
 
     @Test
+    fun devMenuHidesTabBar() {
+        // 개발 메뉴는 탭 루트가 아니므로 탭 바를 숨기고, 홈은 여전히 홈 탭이다(S15P31E101-194 T15)
+        assertNull(MainTabs.tabOf(DEV_MENU_ROUTE))
+        assertNull(MainTabs.tabOf("dev-menu"))
+        assertEquals(KkugiTab.Home, MainTabs.tabOf("home"))
+    }
+
+    @Test
     fun everyTabHasOneDistinctRoute() {
         val routes = KkugiTab.entries.map(MainTabs::routeOf)
         assertEquals(KkugiTab.entries.size, routes.toSet().size)

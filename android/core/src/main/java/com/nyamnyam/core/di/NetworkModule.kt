@@ -17,6 +17,7 @@ import com.nyamnyam.core.network.NetworkConfig
 import com.nyamnyam.core.network.TokenAuthenticator
 import com.nyamnyam.core.network.networkConverterFactory
 import com.nyamnyam.core.network.service.AuthService
+import com.nyamnyam.core.network.service.GrowthService
 import com.nyamnyam.core.network.service.MemberService
 import dagger.Module
 import dagger.Provides
@@ -109,6 +110,11 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideMemberService(retrofit: Retrofit): MemberService = retrofit.create(MemberService::class.java)
+
+    /** 성장 탭(:feature:growth)과 홈(:feature:home)이 함께 쓴다. 두 feature가 각각 만들면 중복 바인딩이 되므로 여기서 만든다(S15P31E101-194) */
+    @Provides
+    @Singleton
+    fun provideGrowthService(retrofit: Retrofit): GrowthService = retrofit.create(GrowthService::class.java)
 
     @Provides
     @Singleton
