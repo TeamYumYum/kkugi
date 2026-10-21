@@ -204,8 +204,7 @@ erDiagram
     routine {
         bigint id PK
         bigint member_id "Member ID 참조"
-        varchar name "예: Push Day"
-        varchar source "AI, MANUAL"
+        varchar name "1-50자, 같은 이름 허용"
         datetime created_at
         datetime updated_at
     }
@@ -222,15 +221,20 @@ erDiagram
         bigint exercise_id FK
         int sort_order
         int rest_seconds "기본 90초. 허용 범위 D27"
+        varchar record_type "선택 당시 WEIGHT_REPS, REPS, DURATION"
+        varchar weight_type "선택 당시 EXTERNAL, ADDITIONAL, ASSISTANCE, NONE"
+        datetime created_at
+        datetime updated_at
     }
     routine_set_target {
         bigint id PK
         bigint routine_exercise_id FK
         int set_no
-        varchar record_type "카탈로그 고정 방식. 262개 매핑 검토 필요"
         int target_reps
         decimal target_weight_kg
         int target_duration_seconds
+        datetime created_at
+        datetime updated_at
     }
     workout_session {
         bigint id PK
@@ -291,7 +295,9 @@ erDiagram
 
 - `exercise`는 [Workout 모델](./models/workout.md)의 운동이다. 행은 Flyway `R__workout_exercise_seed.sql`이 넣고 고치며 앱은 읽기만 한다. `source_id` 유일(`uk_exercise_source_id`), 지우지 않고 `is_active`로 제공을 멈춘다(REQ-WORKOUT-28).
 - 루틴은 재사용 구성이고 `routine_schedule`이 날짜를 가진다. 미수행 일정의 자동 이동이나 날짜당 유일 제약을 두지 않는다. 일정당 완료 세션은 최대 하나다. 취소 후에는 다시 시작할 수 있고 진행 중이면 기존 세션으로 복귀한다. 반복 수행은 새 일정이나 루틴 바로 시작을 사용한다(D48). 새 일정은 오늘 이후로 생성한다(D49).
-- 종목별 세트 목표는 서로 다를 수 있다. `target_sets` 하나와 공통 목표값만으로 저장하지 않으며, 목표와 실제 수행값을 구분한다. 기록 방식에 따라 필요 없는 값의 null 처리와 정확한 수치 타입은 후속 계약에서 정한다.
+- 종목별 세트 목표는 서로 다를 수 있다. `target_sets` 하나와 공통 목표값만으로 저장하지 않으며, 목표와 실제 수행값을 구분한다. 무게·횟수 방식은 목표 중량과 횟수, 횟수 방식은 횟수, 시간 방식은 수행 시간 목표만 사용하며 나머지 필드는 null이다. 중량은 DECIMAL(8,2), 횟수·초는 INT이고 D27 범위를 검증한다.
+- 루틴 저장은 S15P31E101-113 플랜에서 승인했다(2026-10-21). `routine`·`routine_exercise`·`routine_set_target`을 한 묶음으로 저장한다. 날짜와 source는 넣지 않으며 종목과 세트는 각각 1개 이상이다. 같은 이름·같은 종목의 중복 배치를 허용한다. 순번은 1부터 연속이고 중량은 DECIMAL(8,2), 목표의 불필요한 필드는 null이다. 기록 방식·중량 의미는 종목 항목에 보관하고 세트마다 다른 목표값을 둔다(D15·D24-D27).
+- 루틴 자식과 종목 카탈로그에는 FK를 두고 Member는 ID로만 참조한다. 루틴 삭제는 목표·종목·루틴 순서의 hard delete이며 연쇄 삭제는 쓰지 않는다. 일정 연동은 -118에서 완성하고 시작한 세션 보존은 원본 생존에 의존하지 않는다. 순서·필수 목표 조합·최소 구성은 루트가, 개별 수치 범위·정책 조합·FK는 DB도 검증한다. 인덱스는 소유자·루틴별 종목 순서·종목 ID·항목별 세트 순서 조회를 지원한다.
 - 시작 구성·목표·예정일은 루틴과 일정의 이후 수정·삭제에도 남아야 한다. 원본을 물리 삭제할지, 참조를 비울지, 별도 보존할지는 아직 정하지 않았다. 완료 기록이 원본 삭제에 연쇄 삭제되는 구조로 구현하지 않는다.
 - `workout_session_exercise`는 완료 세트가 없는 건너뛴 종목도 표현한다. 일부 수행 후 건너뛰면 완료 세트는 보존하고 남은 세트만 건너뛰며 완료 세트만 수행량에 포함한다(D40). 서버에 저장할 정상 완료 세션에는 완료 세트가 하나 이상 있어야 한다.
 - `workout_session.client_uuid` 유일. 같은 UUID·같은 내용은 중복 저장하지 않으며 다른 내용은 기존 기록을 유지하고 충돌을 반환한다(D45). 삭제 ID는 최소 삭제 표식으로 재전송에 의한 재생성을 막는다(D47). 삭제 표식의 물리 구조와 개인정보 보존 기간은 이 도식으로 확정하지 않는다.
