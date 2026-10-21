@@ -329,6 +329,7 @@ erDiagram
         decimal target_kcal
         boolean achieved
         datetime achieved_at
+        datetime created_at
     }
     weight_record {
         bigint id PK
@@ -356,7 +357,7 @@ erDiagram
     }
 ```
 
-- `program` 행 하나는 코칭 계획의 버전 하나다. 회원당 `ended_on`이 비어 있는 행은 하나이고, 새 버전을 만들 때 이전 행을 닫는다([모델 문서](./models/coaching.md) 2.2).
+- `program` 행 하나는 코칭 계획의 버전 하나다. 회원당 `ended_on`이 비어 있는 행은 하나이고, 새 버전을 만들 때 이전 행을 닫는다([모델 문서](./models/coaching.md) 2.2). 물리 스키마는 생성 열 `open_member_id`(`ended_on`이 비면 `member_id`)에 유일 키를 두어 이 규칙을 DB가 막는다. `calc_input`의 생년월일은 `yyyy-MM-dd` 문자열이고, 읽을 때 모르는 속성은 무시한다. 목표 칼로리와 영양 비율은 계산식이 소수 첫째 자리로 반올림하므로 `DECIMAL(7,1)`과 `DECIMAL(4,1)`이다(스키마 규칙 2장의 `DECIMAL(8,2)` 가정의 예외). `recalc_requested_at`은 REQ-COACH-17 작업에서, `daily_goal.achieved`·`achieved_at`은 달성 판정 작업(S15P31E101-167)에서 추가한다.
 - `daily_goal.target_kcal`은 만들 때의 값을 보관하고 이후 바꾸지 않는다(Q-COACH-03).
 - `weight_record(member_id, recorded_on)` 유일. 같은 날 다시 기록하면 행을 갱신한다(Q-COACH-15).
 - `daily_goal(member_id, goal_date)` 유일. `DailyGoalAchieved`를 하루 1회만 발행하는 근거.
@@ -457,7 +458,7 @@ erDiagram
 
 | 이벤트 | 발행 측 쓰기 | 구독 측 쓰기 |
 |---|---|---|
-| `MemberOnboarded` | `member.onboarded_at`, `member_profile` | `program`, `daily_goal` / `growth_status` |
+| `MemberOnboarded` | `member.onboarded_at`, `member_profile` | `program` / `growth_status`. `daily_goal`은 이벤트가 아니라 그 날짜를 처음 조회할 때 만든다 |
 | `MealRecorded` | `meal`, `meal_item`, (`meal_prediction`, `meal_correction`) | `daily_goal.achieved` 평가 / `xp_log`, `growth_status` |
 | `MealCorrected` | 위와 같음 | 없음(검수는 관리자가 `correction_review`에) |
 | `WorkoutSessionCompleted` | `workout_session`, `workout_set`, `personal_record` | `adjustment`(경로 미결) / `xp_log`, `member_badge` |
