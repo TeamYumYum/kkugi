@@ -75,8 +75,8 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 | 패키지 | 상태 | 내용 |
 | --- | --- | --- |
 | `NyamnyamApplication` | 있음 | 진입점 |
-| `global/response` | 있음(초안) | `ApiResponse<T>` — `success`·`data`·`error{code,message}`, `ok(T)`·`error(ErrorCode)` |
-| `global/error` | 있음(초안) | `ErrorCode`(공통 코드), `BusinessException`, `GlobalExceptionHandler` |
+| `global/response` | 있음(초안) | `ApiResponse<T>` — `success`·`data`·`error{code,message}`, `ok(T)`·`error(ErrorCode)`·`error(String, String)` |
+| `global/error` | 있음(초안) | `ErrorCode`(공통 코드), `BusinessException`, `GlobalExceptionHandler`. Meal model의 구체 `MealException` 타입은 HTTP 경계에서 기존 공개 코드·메시지·상태로 변환한다 |
 | `global/security` | 있음 | `SecurityConfig` — stateless, 공개 경로 외 `authenticated()`, 리소스 서버로 Bearer JWT 검증(ADR-0019). 401·403을 `ApiResponse` 모양으로 쓰는 `ApiResponseSecurityErrorHandler`(EntryPoint·AccessDeniedHandler 겸용), principal `AuthenticatedMember`, `MemberRole`. `jwt/`에 발급·검증(`JwtTokenService`), 회전·폐기(`AuthTokenService`), 리프레시 화이트리스트(`RefreshTokenStore`, Redis 구현). 설계는 [인증 설계](../docs/design/auth.md) |
 | `global/config` | 있음 | `OpenApiConfig`(springdoc 문서 정보). 관측 설정은 `observability.yml`(위 "관측" 절) |
 | `global/event` | 예정 | 도메인 이벤트 공통 인프라(ADR-08: `@Async`, 실패 로그·재시도) — 백엔드 공통 담당 |

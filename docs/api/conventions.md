@@ -51,10 +51,10 @@
 | 상황 | HTTP | 본문 | 상태 |
 |---|---|---|---|
 | 조회·수정 성공 | 200 | `data`에 리소스 | 코드 |
-| 생성 성공 | 201 + `Location` | `data`에 생성된 리소스 | 템플릿 |
+| 생성 성공 | 201 + `Location` | `data`에 생성된 리소스. `Location`은 생성된 리소스의 경로이며 상대 경로도 된다([RFC 9110 §15.3.2·§10.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.2)) | 코드 |
 | 삭제·본문 없는 성공 | 200, `data: null` | 204를 쓰지 않는다. 포장을 유지해 생성 타입이 단순해진다 | (가정) |
 | 목록 | 200 | `data: { "items": [...], "page": 0, "size": 20, "totalElements": 57 }` | (가정) |
-| 실패 | `ErrorCode`의 상태 | `error.code`·`error.message` | 코드 |
+| 실패 | 오류 코드의 상태(5장) | `error.code`·`error.message` | 코드 |
 
 - `null` 필드는 생략하지 않고 `null`로 보낸다. 생성 타입에서 optional과 nullable이 구분되도록 `@Schema(nullable = true)`를 적는다 (가정).
 - 페이징은 offset 방식. `page` 0부터, `size` 기본 20·최대 100, `sort=field,desc` (가정). 무한 스크롤이 필요한 목록(식사 기록 등)은 날짜 범위 조회로 대신한다.
@@ -63,14 +63,15 @@
 
 ## 5. 오류
 
-- `error.code`는 `ErrorCode` enum 이름 그대로다. 클라이언트는 `code`로만 분기하고 `message`로 분기하지 않는다.
+- `error.code`는 공통 코드면 `ErrorCode` enum 이름, Meal 업무 오류면 HTTP 경계에서 정한 공개 문자열이다. 클라이언트는 `code`로만 분기하고 `message`로 분기하지 않는다.
 - 공통 코드(코드에 있음): `INVALID_INPUT` 400, `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `METHOD_NOT_ALLOWED` 405, `CONFLICT` 409, `INTERNAL_ERROR` 500.
 - 인증 코드(S15P31E101-30에서 추가): `AUTH_SOCIAL_TOKEN_INVALID` 401, `AUTH_TOKEN_EXPIRED` 401, `AUTH_REFRESH_INVALID` 401. 보안 필터 단계의 실패는 공통 `UNAUTHORIZED`·`FORBIDDEN`이다. 상황별 대응은 [인증 설계 6장](../design/auth.md)에 있다.
 - Member 코드(S15P31E101-132에서 추가): `MEMBER_NICKNAME_LENGTH` 400, `MEMBER_NICKNAME_CHARACTER` 400, `MEMBER_HEIGHT_OUT_OF_RANGE` 400, `MEMBER_WEIGHT_OUT_OF_RANGE` 400, `MEMBER_BIRTH_DATE_IN_FUTURE` 400, `MEMBER_UNDER_MIN_AGE` 400, `MEMBER_ALREADY_ONBOARDED` 409, `MEMBER_NOT_ONBOARDED` 403. 규칙과 예시는 [Member 모델 문서 1.1](../design/models/member.md)에 있다.
-- Meal 코드(S15P31E101-76에서 추가): `MEAL_EATEN_AT_OUT_OF_RANGE` 400, `MEAL_ITEM_REQUIRED` 400, `MEAL_PAST_DAY_LOCKED` 409, `MEAL_ALREADY_DELETED` 409. 규칙과 예시는 [Meal 모델 문서 1.1](../design/models/meal.md)에 있다.
-- 도메인 코드는 각 담당이 같은 enum에 추가한다. 도메인 전용 예외 클래스는 만들지 않고 `BusinessException(ErrorCode)`를 던진다.
+- Meal 코드: `MEAL_EATEN_AT_OUT_OF_RANGE` 400, `MEAL_ITEM_REQUIRED` 400, `MEAL_PAST_DAY_LOCKED` 409, `MEAL_ALREADY_DELETED` 409(S15P31E101-76), `MEAL_CLIENT_UUID_CONFLICT` 409, `MEAL_CLIENT_REVISION_CONFLICT` 409(S15P31E101-151). 규칙과 예시는 [Meal 모델 문서 1.1](../design/models/meal.md)에 있다.
+- Meal model은 업무 실패를 `MealException`의 구체 예외 타입 여섯 개로 구별한다. 예외는 업무 의미와 메시지를 가지며 HTTP 상태나 공개 코드, 공통 오류 메타데이터 인터페이스·enum을 가지지 않는다. `GlobalExceptionHandler`가 HTTP 경계에서 각 타입을 위 공개 코드와 상태로 매핑하고 기존 메시지를 응답에 담는다. 응용 계층은 실제로 복구할 수 있는 경우에만 예외를 잡으며, 나머지 업무 예외는 그대로 전파한다(S15P31E101-151).
+- 공통 단계의 실패(요청 해석, Bean Validation, 인증)와 아직 옮기지 않은 컨텍스트 코드는 `ErrorCode` enum과 `BusinessException(ErrorCode)`를 그대로 쓴다. 코드를 옮길 때는 공개 코드 문자열과 HTTP 상태를 바꾸지 않는다.
+- 도메인 코드 이름은 `{도메인}_{이유}` (가정). 예 `MEMBER_ALREADY_ONBOARDED` 409, `MEMBER_NOT_ONBOARDED` 403, `MEAL_RECOGNITION_UNAVAILABLE` 503.
 - Workout 루틴 코드(S15P31E101-113): `WORKOUT_ROUTINE_NOT_FOUND` 404(타인 루틴도 동일), `WORKOUT_ROUTINE_INVALID` 400(이름·구성·목표·휴식·하위 항목 참조), `WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE` 400(신규 선택 불가 종목)이다. 루틴의 소유자 검증과 입력 정책은 2026-10-21 승인 플랜을 따른다.
-- 도메인 코드 이름은 `{도메인}_{이유}` (가정). 예 `MEMBER_ALREADY_ONBOARDED` 409, `MEMBER_NOT_ONBOARDED` 403, `MEAL_RECOGNITION_UNAVAILABLE` 503. HTTP 상태는 enum에 함께 둔다.
 - 검증 실패 메시지는 `필드명: 메시지` 한 건(첫 번째 오류)이다. 전체 필드 오류 목록이 필요해지면 `error.details` 배열을 추가하되 기존 필드는 유지한다 (가정).
 - 처리되지 않은 예외는 500과 고정 메시지. 내부 메시지는 로그에만 남는다.
 - 다른 회원의 리소스는 존재를 숨기기 위해 403이 아니라 404 (가정, 요구사항 공통 미결).
@@ -93,6 +94,7 @@
 ## 7. 멱등과 재시도
 
 - 워치·폰 세션 업로드는 기기가 만든 `clientUuid`를 본문에 담는다. 서버는 같은 UUID가 오면 새로 만들지 않고 **기존 리소스를 200으로** 돌려준다(ADR-0003). 409를 쓰지 않는다 (가정).
+- 식사 저장(`POST /api/v1/meals`)은 같은 화면에서 입력이 바뀔 수 있어 `clientUuid`와 함께 저장 순번 `clientRevision`을 받는다. 같은 회원이 보낸 같은 UUID는 한 식사이고, 높은 순번은 오늘 식사를 고치며, 같은 순번·같은 내용과 늦게 온 낮은 순번은 현재 식사를 200으로 돌려준다. 재전송으로 볼 수 없는 두 경우, 곧 다른 회원이 쓴 UUID와 같은 순번의 다른 내용은 409(`MEAL_CLIENT_UUID_CONFLICT`, `MEAL_CLIENT_REVISION_CONFLICT`)다. 규칙은 [Meal 모델 문서 2.2](../design/models/meal.md)에 있다.
 - 온보딩 완료처럼 "한 번만" 하는 요청은 두 번째부터 409 `CONFLICT` 계열 코드.
 - 클라이언트 재시도는 GET과 멱등이 보장된 POST에만, 지수 백오프(가정: 1·2·4초, 최대 3회). 그 밖의 POST는 자동 재시도하지 않는다.
 - 이벤트 핸들러의 멱등은 API가 아니라 유일 제약으로 지킨다([스키마 규칙 4장](../design/schema-rules.md)).

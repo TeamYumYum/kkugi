@@ -1,0 +1,218 @@
+package com.ssafy.kkugi.domain.meal.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
+import com.ssafy.kkugi.domain.meal.model.Meal;
+import com.ssafy.kkugi.domain.meal.model.MealException;
+import com.ssafy.kkugi.domain.meal.model.MealRepository;
+import com.ssafy.kkugi.domain.meal.model.MealType;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.Mockito;
+import org.mockito.stubbing.Answer;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+
+/**
+ * 플랜 S15P31E101-151 T19~T22. 저장을 실제 커밋·롤백으로 확인하므로 테스트 메서드를 트랜잭션으로 감싸지 않고 앞뒤로 Meal 테이블을 비운다. 동시 도착은
+ * 두 스레드가 모두 UUID를 조회한 지점에서 멈췄다가 한쪽씩 커밋하게 해 재현한다(Growth의 {@code interleave}와 같은 방식). MySQL에서의 동작은
+ * compose MySQL 대체 검증으로 본다.
+ */
+@SpringBootTest
+class MealCommandServiceTest {
+
+    private static final String UUID = "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f";
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 20, 13, 0);
+
+    @Autowired private MealCommandService service;
+    @Autowired private JdbcTemplate jdbcTemplate;
+    @MockitoSpyBean private MealRepository mealRepository;
+    @MockitoBean private MealClock mealClock;
+
+    @BeforeEach
+    @AfterEach
+    void cleanMealTables() {
+        jdbcTemplate.update("delete from meal_item");
+        jdbcTemplate.update("delete from meal");
+    }
+
+    @BeforeEach
+    void fixNow() {
+        given(mealClock.now()).willReturn(NOW);
+    }
+
+    // T19
+    @ParameterizedTest
+    @CsvSource({"1, 2", "2, 1"})
+    void 같은_UUID를_동시에_새로_만들면_높은_순번이_남는다(int firstRevision, int secondRevision) throws Exception {
+        Map<Integer, MealSaveResult> results = new ConcurrentHashMap<>();
+
+        interleave(
+                () -> results.put(firstRevision, service.saveUnlisted(command(1L, firstRevision))),
+                () ->
+                        results.put(
+                                secondRevision, service.saveUnlisted(command(1L, secondRevision))));
+
+        assertThat(results.get(firstRevision).created()).isTrue();
+        assertThat(results.get(secondRevision).created()).isFalse();
+        assertThat(results.get(secondRevision).meal().clientRevision()).isEqualTo(2);
+        assertOnlyMeal(1L, 2);
+    }
+
+    // T20
+    @ParameterizedTest
+    @CsvSource({"2, 3", "3, 2"})
+    void 있는_식사를_동시에_고치면_높은_순번이_남는다(int firstRevision, int secondRevision) throws Exception {
+        service.saveUnlisted(command(1L, 1));
+
+        interleave(
+                () -> service.saveUnlisted(command(1L, firstRevision)),
+                () -> service.saveUnlisted(command(1L, secondRevision)));
+
+        assertOnlyMeal(1L, 3);
+    }
+
+    // T21
+    @Test
+    void 다른_회원과_동시에_같은_UUID를_만들면_늦은_쪽은_409다() throws Exception {
+        AtomicReference<Throwable> secondFailure = new AtomicReference<>();
+
+        interleave(
+                () -> service.saveUnlisted(command(2L, 1)),
+                () -> {
+                    try {
+                        service.saveUnlisted(command(1L, 1));
+                    } catch (RuntimeException e) {
+                        secondFailure.set(e);
+                    }
+                });
+
+        assertThat(secondFailure.get()).isExactlyInstanceOf(MealException.ClientUuidConflict.class);
+        assertOnlyMeal(2L, 1);
+    }
+
+    // T22. 경합이 아닌 무결성 위반을 UUID 충돌로 바꾸거나 삼키지 않는다
+    @Test
+    void 중복이_아닌_무결성_위반은_그대로_올린다() {
+        DataIntegrityViolationException violation = new DataIntegrityViolationException("다른 제약 위반");
+        doThrow(violation).when(mealRepository).saveAndFlush(any(Meal.class));
+
+        assertThatThrownBy(() -> service.saveUnlisted(command(1L, 1))).isSameAs(violation);
+
+        verify(mealRepository, times(MealCommandService.MAX_ATTEMPTS))
+                .saveAndFlush(any(Meal.class));
+        assertThat(mealCount()).isZero();
+    }
+
+    /** 순번마다 내용이 다르다. 순번 N은 "음식N"을 12시 N분에 먹은 점심이다. */
+    private static MealSaveCommand command(long memberId, int revision) {
+        return new MealSaveCommand(
+                memberId,
+                UUID,
+                revision,
+                OffsetDateTime.of(2026, 10, 20, 12, revision, 0, 0, ZoneOffset.ofHours(9)),
+                MealType.LUNCH,
+                List.of("음식" + revision));
+    }
+
+    private void assertOnlyMeal(long memberId, int revision) {
+        assertThat(mealCount()).isEqualTo(1);
+        Meal meal = mealRepository.findByClientUuid(UUID).orElseThrow();
+        assertThat(meal.getMemberId()).isEqualTo(memberId);
+        assertThat(meal.getClientRevision()).isEqualTo(revision);
+        assertThat(meal.getEatenAt()).isEqualTo(LocalDateTime.of(2026, 10, 20, 12, revision));
+        assertThat(
+                        jdbcTemplate.queryForList(
+                                "select food_name from meal_item order by item_order",
+                                String.class))
+                .containsExactly("음식" + revision);
+    }
+
+    private int mealCount() {
+        return jdbcTemplate.queryForObject("select count(*) from meal", Integer.class);
+    }
+
+    /**
+     * 두 저장이 모두 UUID 조회를 마친 지점에서 멈춘 뒤 {@code first}가 끝까지 커밋하고, 그다음 {@code second}가 이어서 진행한다. 각 스레드의
+     * 첫 조회만 멈추므로 다시 쓰기는 그대로 지나간다.
+     */
+    private void interleave(Runnable first, Runnable second) throws Exception {
+        CyclicBarrier bothRead = new CyclicBarrier(2);
+        CountDownLatch firstDone = new CountDownLatch(1);
+        Set<Thread> paused = ConcurrentHashMap.newKeySet();
+        AtomicReference<Thread> secondThread = new AtomicReference<>();
+        Answer<Object> pauseAfterRead =
+                invocation -> {
+                    Object result =
+                            Mockito.mockingDetails(invocation.getMock())
+                                    .getMockCreationSettings()
+                                    .getDefaultAnswer()
+                                    .answer(invocation);
+                    Thread current = Thread.currentThread();
+                    if (paused.add(current)) {
+                        bothRead.await(10, TimeUnit.SECONDS);
+                        if (current == secondThread.get()) {
+                            firstDone.await(10, TimeUnit.SECONDS);
+                        }
+                    }
+                    return result;
+                };
+        doAnswer(pauseAfterRead).when(mealRepository).findByClientUuid(anyString());
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch secondKnown = new CountDownLatch(1);
+            Future<?> b =
+                    pool.submit(
+                            () -> {
+                                secondThread.set(Thread.currentThread());
+                                secondKnown.countDown();
+                                second.run();
+                            });
+            secondKnown.await(10, TimeUnit.SECONDS);
+            Future<?> a =
+                    pool.submit(
+                            () -> {
+                                try {
+                                    first.run();
+                                } finally {
+                                    firstDone.countDown();
+                                }
+                            });
+            a.get(30, TimeUnit.SECONDS);
+            b.get(30, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+            Mockito.reset(mealRepository);
+        }
+        assertThat(paused).as("두 저장이 모두 엇갈리는 지점을 지났다").hasSize(2);
+    }
+}

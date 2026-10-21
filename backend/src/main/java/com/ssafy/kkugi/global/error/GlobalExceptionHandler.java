@@ -1,7 +1,9 @@
 package com.ssafy.kkugi.global.error;
 
+import com.ssafy.kkugi.domain.meal.model.MealException;
 import com.ssafy.kkugi.global.response.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -28,6 +30,32 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException e) {
         return respond(e.getErrorCode(), e.getMessage());
+    }
+
+    @ExceptionHandler(MealException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMeal(MealException e) {
+        return switch (e) {
+            case MealException.EatenAtOutOfRange ignored ->
+                    ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                            .body(ApiResponse.error("MEAL_EATEN_AT_OUT_OF_RANGE", e.getMessage()));
+            case MealException.ItemRequired ignored ->
+                    ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                            .body(ApiResponse.error("MEAL_ITEM_REQUIRED", e.getMessage()));
+            case MealException.PastDayLocked ignored ->
+                    ResponseEntity.status(HttpStatus.CONFLICT)
+                            .body(ApiResponse.error("MEAL_PAST_DAY_LOCKED", e.getMessage()));
+            case MealException.AlreadyDeleted ignored ->
+                    ResponseEntity.status(HttpStatus.CONFLICT)
+                            .body(ApiResponse.error("MEAL_ALREADY_DELETED", e.getMessage()));
+            case MealException.ClientUuidConflict ignored ->
+                    ResponseEntity.status(HttpStatus.CONFLICT)
+                            .body(ApiResponse.error("MEAL_CLIENT_UUID_CONFLICT", e.getMessage()));
+            case MealException.ClientRevisionConflict ignored ->
+                    ResponseEntity.status(HttpStatus.CONFLICT)
+                            .body(
+                                    ApiResponse.error(
+                                            "MEAL_CLIENT_REVISION_CONFLICT", e.getMessage()));
+        };
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

@@ -37,7 +37,8 @@ class MealRepositoryTest {
     void 저장하고_식사_ID로_다시_읽는다() {
         LocalDateTime now = at(16, 12, 30);
         List<MealItem> items = List.of(rice(210), MealItem.unlisted("할머니 손만두"));
-        mealRepository.save(Meal.record(CLIENT_UUID, MEMBER_ID, now, MealType.LUNCH, items, now));
+        mealRepository.save(
+                Meal.record(CLIENT_UUID, MEMBER_ID, 1, now, MealType.LUNCH, items, now));
         entityManager.flush();
         entityManager.clear();
 
@@ -57,11 +58,13 @@ class MealRepositoryTest {
     void 같은_식사_ID는_두_번_저장되지_않는다() {
         LocalDateTime now = at(16, 12, 30);
         mealRepository.save(
-                Meal.record(CLIENT_UUID, MEMBER_ID, now, MealType.LUNCH, List.of(rice(210)), now));
+                Meal.record(
+                        CLIENT_UUID, MEMBER_ID, 1, now, MealType.LUNCH, List.of(rice(210)), now));
         entityManager.flush();
 
         Meal duplicate =
-                Meal.record(CLIENT_UUID, MEMBER_ID, now, MealType.LUNCH, List.of(rice(100)), now);
+                Meal.record(
+                        CLIENT_UUID, MEMBER_ID, 1, now, MealType.LUNCH, List.of(rice(100)), now);
 
         // IDENTITY 키라 save가 바로 INSERT한다. 저장소 프록시를 거친 예외는 Spring 예외로 바뀐다
         assertThatThrownBy(
@@ -80,6 +83,7 @@ class MealRepositoryTest {
                 Meal.record(
                         CLIENT_UUID,
                         MEMBER_ID,
+                        1,
                         now,
                         MealType.LUNCH,
                         List.of(rice(210), rice(100)),
@@ -121,6 +125,7 @@ class MealRepositoryTest {
                                 Meal.record(
                                         uuid,
                                         MEMBER_ID,
+                                        1,
                                         now,
                                         MealType.LUNCH,
                                         List.of(rice(210)),

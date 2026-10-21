@@ -7,8 +7,8 @@ import org.springframework.http.HttpStatus;
 /**
  * 공통 오류 코드.
  *
- * <p><b>D(Spring 홈) 확정 전 초안.</b> 도메인별 코드는 각 담당이 이 enum에 추가한다(도메인 전용 예외 클래스는 만들지 않는다). 이름은 {@code
- * ApiResponse.ErrorDetail.code}로 클라이언트에 그대로 나간다.
+ * <p><b>D(Spring 홈) 확정 전 초안.</b> 공통 단계와 기존 컨텍스트의 코드를 둔다. 이름은 {@code ApiResponse.ErrorDetail.code}로
+ * 클라이언트에 그대로 나간다. Meal 업무 예외의 공개 코드와 상태는 HTTP 경계에서 정한다.
  */
 @Getter
 @RequiredArgsConstructor
@@ -39,12 +39,6 @@ public enum ErrorCode {
     // Coaching 체중 기록(docs/requirements/coaching.md Q-COACH-15)
     WEIGHT_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "체중은 20kg 이상 300kg 이하여야 한다"),
     WEIGHT_DATE_IN_FUTURE(HttpStatus.BAD_REQUEST, "체중 기록 날짜는 미래일 수 없다"),
-
-    // Meal
-    MEAL_EATEN_AT_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "식사한 시각은 오늘 0시부터 지금까지만 정할 수 있다"),
-    MEAL_ITEM_REQUIRED(HttpStatus.BAD_REQUEST, "식사에는 음식이 하나 이상 있어야 한다"),
-    MEAL_PAST_DAY_LOCKED(HttpStatus.CONFLICT, "지난 날짜의 식사는 고치거나 지울 수 없다"),
-    MEAL_ALREADY_DELETED(HttpStatus.CONFLICT, "이미 지운 식사다"),
 
     // Workout 루틴(S15P31E101-113). 타인 리소스도 존재하지 않는 것처럼 처리한다
     WORKOUT_ROUTINE_NOT_FOUND(HttpStatus.NOT_FOUND, "루틴을 찾을 수 없다"),

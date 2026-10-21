@@ -25,13 +25,18 @@ public record ApiResponse<T>(boolean success, T data, ErrorDetail error) {
 
     /** 기본 메시지 대신 구체적인 메시지(예: 검증 실패 필드)를 줄 때 쓴다. */
     public static ApiResponse<Void> error(ErrorCode errorCode, String message) {
-        return new ApiResponse<>(false, null, new ErrorDetail(errorCode.name(), message));
+        return error(errorCode.name(), message);
+    }
+
+    /** 컨텍스트가 소유한 오류처럼 {@link ErrorCode} 밖의 코드 문자열로 응답할 때 쓴다. */
+    public static ApiResponse<Void> error(String code, String message) {
+        return new ApiResponse<>(false, null, new ErrorDetail(code, message));
     }
 
     /**
      * 오류 본문(D 확정 전 초안).
      *
-     * @param code {@link ErrorCode} 이름. 클라이언트 분기 기준
+     * @param code {@link ErrorCode} 이름 또는 컨텍스트 오류의 코드. 클라이언트 분기 기준
      * @param message 사람이 읽는 설명. 클라이언트 분기에 쓰지 않는다
      */
     public record ErrorDetail(String code, String message) {}
