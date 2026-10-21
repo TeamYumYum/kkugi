@@ -3,6 +3,7 @@ package com.nyamnyam.core.di
 import android.content.Context
 import androidx.room.Room
 import com.nyamnyam.core.BuildConfig
+import com.nyamnyam.core.database.ExerciseCatalogDao
 import com.nyamnyam.core.database.NyamDatabase
 import com.nyamnyam.core.database.WorkoutSessionDao
 import dagger.Module
@@ -34,4 +35,7 @@ object DatabaseModule {
 
     @Provides
     fun provideWorkoutSessionDao(database: NyamDatabase): WorkoutSessionDao = database.workoutSessionDao()
+
+    @Provides
+    fun provideExerciseCatalogDao(database: NyamDatabase): ExerciseCatalogDao = database.exerciseCatalogDao()
 }

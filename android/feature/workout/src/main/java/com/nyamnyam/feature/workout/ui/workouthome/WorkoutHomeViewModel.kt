@@ -2,7 +2,9 @@ package com.nyamnyam.feature.workout.ui.workouthome
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,9 +21,24 @@ import javax.inject.Inject
 @HiltViewModel
 class WorkoutHomeViewModel
     @Inject
-    constructor() : ViewModel() {
+    constructor(
+        private val catalogRepository: ExerciseCatalogRepository,
+    ) : ViewModel() {
         private val _uiState = MutableStateFlow(WorkoutHomeUiState())
         val uiState: StateFlow<WorkoutHomeUiState> = _uiState.asStateFlow()
+
+        init {
+            // 운동 홈에 들어올 때 카탈로그를 조용히 갱신한다(D31). 실패하면 기존 사본을 그대로 쓴다. 수동 새로고침은 검색 화면(-95)이 맡는다.
+            // 서버 오류뿐 아니라 저장 실패(저장 공간 부족 등)도 무시한다. 갱신 실패로 운동 홈이 종료되면 안 되기 때문이다
+            viewModelScope.launch {
+                try {
+                    catalogRepository.refreshCatalog()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            }
+        }
 
         fun onRefresh() {
             viewModelScope.launch {
