@@ -26,7 +26,7 @@ import com.nyamnyam.feature.growth.ui.growthhome.GrowthHomeRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
 import com.nyamnyam.feature.member.data.model.StartDestination
 import com.nyamnyam.feature.member.ui.login.LoginRoute
-import com.nyamnyam.feature.member.ui.memberhome.MemberHomeRoute
+import com.nyamnyam.feature.member.ui.my.MyRoute
 import com.nyamnyam.feature.member.ui.onboarding.OnboardingRoute
 import com.nyamnyam.feature.member.ui.profile.ProfileRoute
 import com.nyamnyam.feature.member.ui.start.StartRoute
@@ -76,8 +76,14 @@ fun NyamNavHost(authState: AuthState) {
         composable(route = "home") {
             ShellHome(onNavigate = { route -> navController.navigate(route) })
         }
-        composable(route = "member-home") {
-            MemberHomeRoute()
+        // 마이(REQ-MEMBER-04·08). 프로필 요약, 프로필 수정 입구, 로그아웃. 로그아웃하면 [AuthRouteGuard]가 로그인으로 보낸다(S15P31E101-189)
+        composable(route = "my") { entry ->
+            MyRoute(
+                versionName = BuildConfig.VERSION_NAME,
+                onEditProfile = { navController.navigateFrom(entry, "profile") },
+                onLoginRequired = { navController.navigateClearingBackStack("login") },
+                onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
+            )
         }
         composable(route = "meal-home") {
             MealHomeRoute()
@@ -105,7 +111,7 @@ fun NyamNavHost(authState: AuthState) {
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
             )
         }
-        // 프로필 조회·수정(REQ-MEMBER-08·09). 마이 화면이 생기기 전까지 셸 홈에서 들어간다(S15P31E101-136 플랜 4장 Q1)
+        // 프로필 조회·수정(REQ-MEMBER-08·09). 마이 화면의 "프로필 수정"에서 들어온다(S15P31E101-189)
         composable(route = "profile") { entry ->
             ProfileRoute(
                 onBack = { navController.popBackStackFrom(entry) },
@@ -127,8 +133,7 @@ private fun ShellHome(
 ) {
     val routes =
         listOf(
-            "member-home",
-            "profile",
+            "my",
             "meal-home",
             "workout-home",
             "coaching-home",
@@ -154,6 +159,14 @@ private fun NavController.navigateClearingBackStack(route: String) {
     navigate(route) {
         popUpTo(graph.id) { inclusive = true }
     }
+}
+
+/** [entry]가 맨 위에서 RESUMED일 때만 [route]로 간다. 버튼을 연타해 같은 화면이 두 번 쌓이는 것을 막는다. */
+private fun NavController.navigateFrom(
+    entry: NavBackStackEntry,
+    route: String,
+) {
+    if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) navigate(route)
 }
 
 /** [entry]가 맨 위에서 RESUMED일 때만 꺼낸다. 전환 중에 뒤로를 연타해 아래 화면(셸 홈)까지 꺼내 빈 화면이 되는 것을 막는다. */

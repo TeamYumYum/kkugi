@@ -1,0 +1,36 @@
+package com.nyamnyam.feature.member.ui.my
+
+import java.math.BigDecimal
+
+/**
+ * 마이 화면 문구. 화면 설계 my를 따르고, 모든 문구는 해요체다. 목표 이름은 온보딩과 같아 `OnboardingTexts`를 쓰고,
+ * 프로필 불러오기 안내는 프로필 화면과 같아 `ProfileTexts`를 쓴다.
+ */
+internal object MyTexts {
+    const val TITLE = "마이"
+    const val EDIT_PROFILE = "프로필 수정"
+    const val GOAL = "목표"
+    const val HEIGHT = "키"
+    const val WEIGHT = "몸무게"
+    const val MY_INFO = "내 정보"
+    const val EDIT_GOAL = "내 목표 수정"
+    const val BODY_INFO = "신체 정보"
+    const val LOGOUT = "로그아웃"
+    const val LOGGING_OUT = "로그아웃하는 중"
+    const val REFRESH_FAILED = "바뀐 프로필을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요"
+
+    fun version(name: String): String = "버전 $name"
+
+    /** 서버 값 `163.00`을 `163cm`로 보여 준다. 프로필 입력란과 같이 끝의 0을 지운다 */
+    fun heightCm(value: BigDecimal): String = "${plain(value)}cm"
+
+    fun weightKg(value: BigDecimal): String = "${plain(value)}kg"
+
+    /** 신체 정보 줄의 설명. 예: `163cm · 61.4kg` */
+    fun bodySummary(
+        height: BigDecimal,
+        weight: BigDecimal,
+    ): String = "${heightCm(height)} · ${weightKg(weight)}"
+
+    private fun plain(value: BigDecimal): String = value.stripTrailingZeros().toPlainString()
+}
