@@ -55,6 +55,7 @@ import com.nyamnyam.feature.member.data.model.Gender
 import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.MeasureError
 import com.nyamnyam.feature.member.data.model.NicknameError
+import com.nyamnyam.feature.member.ui.my.KkugiAvatar
 import com.nyamnyam.feature.member.ui.onboarding.BirthDateVisualTransformation
 import com.nyamnyam.feature.member.ui.onboarding.FieldLabel
 import com.nyamnyam.feature.member.ui.onboarding.OnboardingTexts
@@ -64,6 +65,9 @@ private val SNACKBAR_BOTTOM_OFFSET = 76.dp
 
 /** 스낵바 좌우 여백 */
 private val SNACKBAR_SIDE_PADDING = 8.dp
+
+/** 입력 본문 위 꾸기 그림 지름(화면 설계 my-profile) */
+private val AVATAR_SIZE = 88.dp
 
 /** 프로필 화면이 받는 사용자 동작. */
 class ProfileActions(
@@ -83,8 +87,8 @@ class ProfileActions(
  * 상태와 콜백만 받는 무상태 화면. ViewModel은 받지 않는다(규칙 screen-no-viewmodel-param).
  * 상태 수집과 일회성 이벤트 처리는 [ProfileRoute]가 맡는다.
  *
- * 화면 설계 my-profile을 따른다. 앱바, 입력 본문(닉네임, 목표, 키·몸무게, 생년월일, 성별, 하루 활동량), 하단 고정 "저장하기"다.
- * 목표는 계약의 세 가지(체중 감량, 지금 체중 유지, 근력 키우기)다. 프로필 사진은 얼굴 포즈 그림이 아직 없어 MVP1 임시로 두지 않는다(Q-MEMBER-14).
+ * 화면 설계 my-profile을 따른다. 앱바, 입력 본문(꾸기 그림, 닉네임, 목표, 키·몸무게, 생년월일, 성별, 하루 활동량), 하단 고정 "저장하기"다.
+ * 목표는 계약의 세 가지(체중 감량, 지금 체중 유지, 근력 키우기)다. 프로필 사진 자리에는 고정 꾸기 그림을 두며, 회원이 바꾸는 기능이 없어 카메라 표시는 두지 않는다(Q-MEMBER-14).
  */
 @Composable
 fun ProfileScreen(
@@ -186,6 +190,8 @@ private fun ProfileFields(
                 .verticalScroll(rememberScrollState())
                 .padding(start = spacing.globalGutter, top = spacing.navToTitle, end = spacing.globalGutter, bottom = spacing.x6),
     ) {
+        KkugiAvatar(size = AVATAR_SIZE, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Spacer(modifier = Modifier.height(spacing.x6))
         KkugiTextField(
             value = form.nickname,
             onValueChange = actions.onNicknameChange,

@@ -13,6 +13,9 @@ internal object MyTexts {
     const val DAILY_TARGET = "하루 목표"
     const val WEIGHT = "몸무게"
 
+    /** 꾸기 그림의 대체 텍스트(규격 7.5) */
+    const val KKUGI_DESCRIPTION = "꾸기"
+
     /** 아직 값이 없는 요약 칸. 화면에는 줄표를, 스크린 리더에는 문장을 보인다 */
     const val NOT_READY_VALUE = "—"
     const val NOT_READY_SPOKEN = "아직 준비 중이에요"
