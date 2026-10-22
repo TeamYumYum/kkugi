@@ -8417,7 +8417,7 @@ css(`
 
 screen({
   id: 'ob-activity', group: 'start', title: '온보딩 3/4 · 활동량과 운동 습관', req: ['REQ-MEMBER-05', 'REQ-COACH-02', 'REQ-COACH-16', 'REQ-WORKOUT-01'],
-  note: '활동량 5단계는 필수(Q-MEMBER-04 확정). 목표 칼로리 공식의 활동 계수 입력이라 기본값으로 대신하지 않는다. 아래 운동 습관은 선택이고, 일주일 횟수를 주간 운동 목표 초기값으로 쓴다(가정, Q-GROWTH-10). 운동 습관을 비우면 처음·주 3회·45분·헬스장·워치 없음으로 둔다. MVP1: 운동 습관과 워치 입력은 두지 않고 활동량만 받는다(요구사항 없음, Q-MEMBER-04).',
+  note: '활동량 5단계는 필수(Q-MEMBER-04 확정). 목표 칼로리 공식의 활동 계수 입력이라 기본값으로 대신하지 않는다. 아래 운동 습관은 선택이며 주간 목표 초기값으로 사용하지 않는다. 주간 운동 목표는 최초 루틴 설정 시 1~7회를 직접 선택한다(Q-GROWTH-10, 2026-10-22). 운동 습관을 비우면 처음·주 3회·45분·헬스장·워치 없음으로 둔다. MVP1: 운동 습관과 워치 입력은 두지 않고 활동량만 받는다(요구사항 없음, Q-MEMBER-04).',
   pb: 100,
   body: `${stBar(3)}
     <div class="st-head st-head-row">
@@ -9251,7 +9251,7 @@ const woDoneBody = online => `${appBar({ title: '', left: 'close', bg: 'var(--se
       <div>${icon('CheckmarkCalendar', 20, 'fg-info')}<div class="col"><span class="t2 fg-subtle">이번 주 운동</span><b class="t5 num">2/3회</b></div></div>
       <div>${icon('Dumbbell', 20, 'fg-brand')}<div class="col"><span class="t2 fg-subtle">운동 스트릭</span><b class="t5 num">2주째</b></div></div>
     </div>
-    <p class="t3 fg-subtle px" style="margin-top:6px">이번 주 3회를 채우면 일요일 밤에 3주째가 돼요</p>` : `<div class="px" style="margin-top:12px">${callout('이번 주 횟수와 스트릭, 뱃지는 서버에 올린 뒤 반영돼요. 기록은 폰에 안전하게 보관했어요.', { tone: 'warning', ic: 'ArrowClockwiseCircular', title: '동기화 후 반영' })}</div>`}
+    <p class="t3 fg-subtle px" style="margin-top:6px">이번 주 3회를 채우면 바로 3주째가 돼요</p>` : `<div class="px" style="margin-top:12px">${callout('이번 주 횟수와 스트릭, 뱃지는 서버에 올린 뒤 반영돼요. 기록은 폰에 안전하게 보관했어요.', { tone: 'warning', ic: 'ArrowClockwiseCircular', title: '동기화 후 반영' })}</div>`}
     <div class="wo-coach">
       <div class="row g2">${nyamFace(36, 4)}<div class="col grow"><b class="t4">꾸기 코치</b><span class="t3 fg-subtle">${online ? '다음 Push Day를 조정했어요' : '연결되면 다음 루틴을 조정할게요'}</span></div>${online ? badge('UP', { tone: 'positive', variant: 'solid' }) : badge('대기 중')}</div>
       ${online ? `<div class="arrow"><s class="num">82.5kg × 8</s>${icon('ArrowRight', 18, 'fg-subtle')}<span class="num">85kg × 8</span></div>
@@ -9259,14 +9259,14 @@ const woDoneBody = online => `${appBar({ title: '', left: 'close', bg: 'var(--se
     </div>`;
 screen({
   id: 'wo-done', group: 'workout', title: '운동 완료', req: ['REQ-WORKOUT-25', 'REQ-WORKOUT-27', 'REQ-GROWTH-13', 'REQ-GROWTH-09'],
-  note: '운동 중엔 조용히, 끝나면 보상. 운동 스트릭은 주가 끝날 때 반영되므로 "이번 주 2/3회"로 진행만 보여준다. 볼륨·PR·심박·루틴 조정은 MVP2, MVP1은 운동 시간과 세트 수만.',
+  note: '운동 중엔 조용히, 끝나면 보상. 운동 스트릭은 서버에서 주간 목표 달성을 확인하면 즉시 반영한다. 목표 도달 전에는 "이번 주 2/3회"로 진행을 보여준다. 볼륨·PR·심박·루틴 조정은 MVP2, MVP1은 운동 시간과 세트 수만.',
   bg: 'var(--seed-color-bg-layer-default)', pb: 92,
   body: woDoneBody(true),
   bottom: cta(btn('확인'), { fade: true }),
 });
 screen({
   id: 'wo-done-offline', group: 'workout', title: '운동 완료 · 동기화 전', req: ['REQ-WORKOUT-20', 'REQ-WORKOUT-25'],
-  note: '업로드 전이면 이번 주 횟수와 스트릭 자리에 "동기화 후 반영"(가정, Q-WORKOUT-19). 세션은 폰에 남는다.',
+  note: '업로드·판정 반영 전에는 마지막 서버 스트릭과 "동기화 후 반영" 안내를 보여준다(Q-WORKOUT-19, 2026-10-22 확정). 세션은 폰에 남는다.',
   pb: 92,
   body: `<div style="padding:4px 16px 0">${pageBanner('연결되면 자동으로 올려요', { tone: 'neutral', ic: 'LightningSlash', title: '오프라인이에요' })}</div>${woDoneBody(false)}`,
   bottom: cta(btn('확인'), { fade: true }),
@@ -9275,7 +9275,7 @@ screen({
 // 9) 운동 기록 목록
 screen({
   id: 'wo-history', group: 'workout', title: '운동 기록', req: ['REQ-WORKOUT-28', 'REQ-WORKOUT-30'],
-  note: '달력에서 운동한 날을 한눈에. 세션을 누르면 세트 상세, 길게 눌러 삭제.',
+  note: '달력에서 운동한 날을 한눈에. 세션을 누르면 세트 상세를 본다. 종료한 기록의 수정·삭제는 당분간 제공하지 않는다(REQ-WORKOUT-30, 2026-10-22).',
   body: `${appBar({ title: '운동 기록' })}
     <div class="row between px" style="padding-block:4px 8px">${iconBtn('ChevronLeft', { size: 'small', label: '이전 달' })}<b class="t6">2026년 10월</b>${iconBtn('ChevronRight', { size: 'small', label: '다음 달' })}</div>
     <div class="wo-month">${['월', '화', '수', '목', '금', '토', '일'].map(d => `<span class="h">${d}</span>`).join('')}${[0, 0, 0].map(() => '<span></span>').join('')}${Array.from({ length: 31 }, (_, i) => i + 1).map(d => `<span class="${[1, 3, 4, 5].includes(d) ? 'on' : d === 7 ? 'today' : ''}">${d}</span>`).join('')}</div>
@@ -9704,7 +9704,7 @@ function grTabBody() {
     <div class="gr-medals">${GR_BADGES.slice(1, 5).map(([ic, c, n]) => `<div>${grMedal(ic, c, 60)}<span>${n}</span></div>`).join('')}</div>
     <div class="divider"></div>
     <div class="sec-h"><h3>스트릭이 쌓이는 법</h3>${badge('가정값', { tone: 'neutral', variant: 'outline' })}</div>
-    ${[['ForkSpoon', '식단 스트릭', '하루를 채운 날마다 +1일. 놓친 날이 지나면 0일부터'], ['Dumbbell', '운동 스트릭', '주간 목표 횟수를 채운 주마다 +1주. 일요일 밤에 반영'], ['Flame', '마일스톤', '식단 3·7·30·100일에 뱃지. 운동은 미결']].map(([ic, t, d]) => listItem({ prefix: `<span class="fg-muted">${icon(ic, 22)}</span>`, title: t, detail: `<span class="t3 fg-subtle">${d}</span>` })).join('')}
+    ${[['ForkSpoon', '식단 스트릭', '하루를 채운 날마다 +1일. 놓친 날이 지나면 0일부터'], ['Dumbbell', '운동 스트릭', '주간 목표 달성 즉시 +1주. 주당 한 번 반영'], ['Flame', '마일스톤', '식단 3·7·30·100일에 뱃지. 운동은 미결']].map(([ic, t, d]) => listItem({ prefix: `<span class="fg-muted">${icon(ic, 22)}</span>`, title: t, detail: `<span class="t3 fg-subtle">${d}</span>` })).join('')}
     <div style="height:16px"></div>`;
 }
 
@@ -9755,7 +9755,7 @@ screen({
     <div class="row between px" style="padding-bottom:8px">${iconBtn('ChevronLeft', { size: 'small', label: '이전 달' })}<b class="t6">2026년 10월</b>${iconBtn('ChevronRight', { size: 'small', label: '다음 달' })}</div>
     ${grCal()}
     <div class="px row g4 t2 fg-subtle" style="padding-bottom:16px"><span class="row g1"><i style="width:10px;height:10px;border-radius:50%;background:var(--seed-color-bg-brand-solid);display:inline-block"></i>목표 달성</span><span class="row g1"><i style="width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--seed-color-bg-brand-solid);display:inline-block"></i>오늘</span><span class="row g1"><i style="width:5px;height:5px;border-radius:50%;background:var(--seed-color-palette-gray-500);display:inline-block"></i>못 지킨 날</span></div>
-    <div class="px" style="padding-bottom:20px">${callout('하루를 채우면 그날이 채워져요. 못 채운 날이 지나면 0일부터 다시 시작해요. 운동 스트릭은 주간 목표를 채운 주가 끝날 때 1주씩 쌓여요.', { tone: 'warning', ic: 'ExclamationmarkCircle', title: '이렇게 쌓이고 끊겨요' })}</div>
+    <div class="px" style="padding-bottom:20px">${callout('하루를 채우면 그날이 채워져요. 못 채운 날이 지나면 0일부터 다시 시작해요. 운동 스트릭은 주간 목표를 채우면 바로 1주가 쌓여요. 같은 주에는 한 번만 늘고 첫 주는 인정 운동 한 번이면 성공이에요.', { tone: 'warning', ic: 'ExclamationmarkCircle', title: '이렇게 쌓이고 끊겨요' })}</div>
     <div class="divider"></div>
     <div class="sec-h"><h3>마일스톤</h3></div>
     ${grMilestone(3, 'done', '9월 26일에 받았어요', ['#ffcf6b', '#ff8a1f'])}

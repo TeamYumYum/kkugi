@@ -6,7 +6,7 @@
 | 관리자 | [역할 분배](../../roles.md)를 따른다 |
 | 관련 | [Coaching 요구사항](../../requirements/coaching.md), [MVP1 Coaching](../../requirements/mvp/MVP1/coaching.md), [컨텍스트 맵](../context-map.md), [ADR-0015](../../adr/0015-coaching-judges-goals-growth-rewards.md), [ADR-0016](../../adr/0016-domain-objects-enforce-business-rules.md) |
 
-범위는 MVP1(REQ-COACH-02·03·04·05·10·11·15)이다. AI 코칭 계획, 소모 칼로리, 체중 추세, 리포트, 알림은 그 스토리에서 이어서 설계한다.
+범위는 MVP1(REQ-COACH-02·03·04·05·10·11·15·16)이다. AI 코칭 계획, 소모 칼로리, 체중 추세, 리포트, 알림은 그 스토리에서 이어서 설계한다.
 Member·Meal에서 받는 값은 컨텍스트 맵의 관계가 `제안`·`초안`이라 `가정`으로 표시한다.
 
 ## 1. 규칙과 값 객체
@@ -118,4 +118,4 @@ Member·Meal에서 받는 값은 컨텍스트 맵의 관계가 `제안`·`초안
 
 ## 7. 결정이 필요한 것
 
-- 주간 운동 목표 횟수는 코칭 계획에 들어가지만 Q-GROWTH-10이 미결이라 MVP1 모델에서 비워 둔다. MVP2에서 값 객체와 규칙을 추가한다.
+- 주간 목표 정책은 2026-10-22에 확정했다. Coaching이 주별 목표·진행·달성·주 마감·문의 복구를 소유한다. 이번 주 목표와 다음 주 예약 변경을 칼로리 계획 버전 변경과 구분해 보존한다. 운동의 집계 근거는 Workout 공개 조회로 받고 판정 결과는 Growth에 이벤트로 전달한다. 값 객체·저장 경계·공개 계약의 구체 형태는 구현 플랜에서 정한다. 규칙과 검증 예시는 [주간 운동 판정 구현 기준](../weekly-workout-judgment.md) 1~4장을 따른다. 폰 주간 판정은 MVP1이며 워치 확대만 MVP2다.
