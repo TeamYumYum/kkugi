@@ -58,6 +58,9 @@ import java.time.LocalDate
 /** 목록 앞 아이콘 크기(규격 3.7 목록 줄) */
 private val LIST_ICON_SIZE = 22.dp
 
+/** 닉네임 앞 꾸기 그림 지름(화면 설계 my) */
+private val AVATAR_SIZE = 64.dp
+
 /** 스낵바 좌우·아래 여백 */
 private val SNACKBAR_PADDING = 8.dp
 
@@ -73,7 +76,7 @@ class MyActions(
  * 상태 수집과 일회성 이벤트 처리는 [MyRoute]가 맡는다.
  *
  * 화면 설계 my에서 Member 자료로 그릴 수 있는 부분만 둔다. 설정·알림·워치 연결·고객센터·약관은 MVP1에서 뺀다. 앱바 "마이", 닉네임과 "프로필 수정", 목표·하루 목표·몸무게 요약(하루 목표는 값 없이 자리만),
- * "내 정보" 목록, 로그아웃, 버전이다. 탭 루트 화면이라 앱바에 뒤로가 없다(규격 6.2). 프로필 사진은 얼굴 포즈 그림이 아직 없어 MVP1 임시로 두지 않는다(Q-MEMBER-14).
+ * "내 정보" 목록, 로그아웃, 버전이다. 탭 루트 화면이라 앱바에 뒤로가 없다(규격 6.2). 프로필 사진 자리에는 고정 꾸기 그림을 둔다(Q-MEMBER-14).
  * 프로필을 불러오지 못해도 로그아웃과 버전은 보인다.
  *
  * @param versionName 아래에 보여 줄 앱 버전. :app이 넘긴다
@@ -118,7 +121,7 @@ fun MyScreen(
     }
 }
 
-/** 닉네임과 "프로필 수정", 요약 상자, "내 정보" 목록. 체중 기록 줄은 S15P31E101-71이 "신체 정보" 아래에 더한다. */
+/** 꾸기 그림과 닉네임, "프로필 수정", 요약 상자, "내 정보" 목록. 체중 기록 줄은 S15P31E101-71이 "신체 정보" 아래에 더한다. */
 @Composable
 private fun ProfileSummary(
     profile: MemberProfile,
@@ -131,6 +134,7 @@ private fun ProfileSummary(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        KkugiAvatar(size = AVATAR_SIZE)
         Text(
             text = profile.nickname,
             modifier = Modifier.weight(1f),
