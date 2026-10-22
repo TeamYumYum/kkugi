@@ -13,12 +13,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun GrowthHomeRoute(
     modifier: Modifier = Modifier,
+    onOpenDietStreak: () -> Unit = {},
+    onOpenWorkoutStreak: () -> Unit = {},
     viewModel: GrowthHomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     GrowthHomeScreen(
         uiState = uiState,
         onRefresh = viewModel::onRefresh,
+        onOpenDietStreak = onOpenDietStreak,
+        onOpenWorkoutStreak = onOpenWorkoutStreak,
         modifier = modifier,
     )
 }

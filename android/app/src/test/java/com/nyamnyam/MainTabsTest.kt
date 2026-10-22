@@ -32,6 +32,8 @@ class MainTabsTest {
                 "onboarding",
                 "profile",
                 "exercise-search",
+                "growth-streak-diet",
+                "growth-streak-workout",
                 "coaching-home",
                 "design-catalog",
                 "home-sample",
