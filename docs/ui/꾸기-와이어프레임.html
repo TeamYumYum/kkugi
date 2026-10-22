@@ -8641,19 +8641,19 @@ screen({
 });
 
 screen({
-  id: 'home-offline', group: 'home', title: '홈 · 오프라인', req: ['REQ-HOME-06', 'REQ-MEAL-11', 'REQ-NF-01'],
-  note: '마지막 값과 기준 시각을 보여준다. 촬영은 오프라인에서도 되고, 찍은 사진은 보관했다가 연결되면 자동으로 저장한다. 운동 기록도 마찬가지. 인식 결과를 언제 보여줄지는 미결(Q-MEAL-13).',
+  id: 'home-offline', group: 'home', title: '홈 · 오프라인', req: ['REQ-HOME-06', 'REQ-MEAL-13', 'REQ-NF-01'],
+  note: '마지막 값과 기준 시각을 보여준다. 식사는 연결되어야 기록할 수 있어 촬영 버튼은 비활성으로 보이고, 누르면 "인터넷에 연결되면 기록할 수 있어요" 스낵바로 이유를 알린다. 폰은 식사 사진을 보관하지 않는다(ADR-0023, REQ-MEAL-13). 운동은 오프라인에서도 기록한다(REQ-NF-01).',
   pb: 84,
   body: `${homeTop()}
-    <div style="padding:0 16px 8px">${pageBanner('12:05 기준 정보예요. 지금 찍은 사진은 보관했다가 연결되면 자동으로 저장해요.', { tone: 'neutral', ic: 'LightningSlash', title: '인터넷 연결이 없어요' })}</div>
+    <div style="padding:0 16px 8px">${pageBanner('12:05 기준 정보예요. 식사 기록은 연결된 뒤에 할 수 있어요.', { tone: 'neutral', ic: 'LightningSlash', title: '인터넷 연결이 없어요' })}</div>
     <section class="hm-hero" style="background:var(--seed-color-bg-neutral-weak)">
       <p class="eyebrow fg-subtle" style="color:var(--seed-color-fg-neutral-subtle)">12:05 기준</p>
       <p class="big">오늘 <em class="num" style="color:var(--seed-color-fg-neutral)">820kcal</em><br>더 먹을 수 있어요</p>
       <p class="sub num">목표 2,100kcal 중 1,280kcal 먹었어요</p>
       ${nyam('front', 92, 4)}
-      ${btn('점심 사진 찍기', { icon: 'CameraFill' })}
+      ${btn('점심 사진 찍기', { icon: 'CameraFill', disabled: true })}
     </section>
-    <p class="t3 fg-subtle px" style="padding-top:10px">식사도 운동도 연결 없이 기록하고, 연결되면 자동으로 올려요.</p>
+    <p class="t3 fg-subtle px" style="padding-top:10px">운동은 연결 없이도 기록하고, 연결되면 자동으로 올려요.</p>
     ${growthRow()}
     <div class="divider"></div>
     <div class="offline-dim">${kcalBlock({ stamp: '12:05 기준' })}</div>
