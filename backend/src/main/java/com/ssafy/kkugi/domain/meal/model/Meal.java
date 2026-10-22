@@ -146,9 +146,14 @@ public class Meal {
     /** 오늘 식사의 음식, 양, 식사 구분, 시각을 고친다. 지난 날짜의 식사와 지운 식사는 고칠 수 없다(REQ-MEAL-09). */
     public void change(
             LocalDateTime eatenAt, MealType mealType, List<MealItem> items, LocalDateTime now) {
+        requireChangeAllowed(now);
+        apply(eatenAt, mealType, items, now);
+    }
+
+    /** 음식 목록을 조회하기 전에 수정 가능한 식사인지 확인한다. */
+    public void requireChangeAllowed(LocalDateTime now) {
         requireNotDeleted();
         requireToday(now);
-        apply(eatenAt, mealType, items, now);
     }
 
     /** 오늘 식사를 지운다. 이미 지운 식사를 다시 지우면 그대로 둔다(REQ-MEAL-09). */
