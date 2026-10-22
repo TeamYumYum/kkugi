@@ -291,9 +291,10 @@ private fun KkugiHero(
 
 /**
  * 촬영 버튼. 기록할 수 있으면 보통 버튼이다. 오프라인이면 비활성 모양으로 그리되 누름은 받아 이유를 알린다(D8).
- * 공통 버튼은 비활성일 때 누름과 포커스를 받지 않으므로, 바깥 면 하나가 누름, 키보드 포커스, Enter 키를 받는다(규격 18, 리뷰 U2).
- * 안쪽 공통 버튼은 모양만 그리고 의미 속성을 지운다. 화면 낭독기에는 "식사 사진 찍기, 사용할 수 없음, 인터넷 연결 필요"로 읽히고
- * 두 번 누르면 이유가 나온다. 포커스 링은 공통 버튼의 포커스 링과 같은 굵기, 간격, 색으로 그린다.
+ * 공통 버튼은 비활성일 때 누름과 포커스를 받지 않고, 비활성이어도 터치를 소비해 부모로 넘기지 않는다. 그래서 안쪽 공통 버튼은
+ * 모양만 그리고, 그 위에 덮은 투명한 면 하나가 누름, 키보드 포커스, Enter 키를 받는다(규격 18, 리뷰 U2, S15P31E101-212).
+ * 화면 낭독기에는 "식사 사진 찍기, 사용할 수 없음, 인터넷 연결 필요"로 읽히고 두 번 누르면 이유가 나온다.
+ * 포커스 링은 공통 버튼의 포커스 링과 같은 굵기, 간격, 색으로 그린다.
  */
 @Composable
 private fun CaptureButton(
@@ -323,15 +324,7 @@ private fun CaptureButton(
                             drawOutline(outline = outline, color = ringColor, style = Stroke(width = stroke))
                         }
                     }
-                }.semantics {
-                    contentDescription = HomeTexts.CAPTURE
-                    stateDescription = HomeTexts.CAPTURE_UNAVAILABLE_STATE
-                }.clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    role = Role.Button,
-                    onClick = { currentOnClick() },
-                ),
+                },
     ) {
         KkugiButton(
             text = HomeTexts.CAPTURE,
@@ -339,6 +332,21 @@ private fun CaptureButton(
             modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
             enabled = false,
             prefixIcon = KkugiIcons.cameraFill,
+        )
+        // 안쪽 버튼보다 나중에 그려 위에 놓인다. 터치는 위에 놓인 이 면만 받고 안쪽 버튼에는 닿지 않는다
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .semantics {
+                        contentDescription = HomeTexts.CAPTURE
+                        stateDescription = HomeTexts.CAPTURE_UNAVAILABLE_STATE
+                    }.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { currentOnClick() },
+                    ),
         )
     }
 }
