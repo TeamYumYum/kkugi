@@ -21,7 +21,7 @@ import com.nyamnyam.designsystem.icon.KkugiIcons
 import com.nyamnyam.designsystem.theme.KkugiTheme
 
 /**
- * 공통 부품을 한 화면에 모아 보는 카탈로그. 개발 중 확인용이며 앱의 임시 홈에서 연다.
+ * 공통 부품을 한 화면에 모아 보는 카탈로그. 개발 중 확인용이며, 디버그 빌드에서 홈 로고를 길게 눌러 여는 개발 메뉴에서 연다.
  * 새 부품을 만들면 여기에 절을 하나 추가한다.
  */
 @Composable
