@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +30,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -94,21 +97,30 @@ private val SECTION_ICON_SIZE = 22.dp
  * 상태 수집은 [GrowthHomeRoute]가 맡는다. 다른 feature나 :app이 조립할 공개 Composable이다(ADR-05).
  *
  * 화면 설계의 성장 탭(MVP1) 순서를 따른다. 앱바, 꾸기, 식단 스트릭(일), 운동 스트릭(주), 스트릭이 쌓이는 법이다.
- * 뱃지 절과 상단 "다시 여는 카드"는 MVP3라 넣지 않았다. 앱바의 도움말 아이콘과 각 스트릭의 "자세히" 링크는
- * 갈 화면(스트릭 상세, 안내)이 아직 없어 뺐다. 하단 탭 바는 앱 셸이 둔다.
+ * 뱃지 절과 상단 "다시 여는 카드"는 MVP3라 넣지 않았다. 각 스트릭의 "자세히"는 상세 화면을 연다.
+ * 하단 탭 바는 앱 셸이 둔다.
  */
 @Composable
 fun GrowthHomeScreen(
     uiState: GrowthHomeUiState,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenDietStreak: () -> Unit = {},
+    onOpenWorkoutStreak: () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize().background(KkugiTheme.colors.bgLayerDefault)) {
         KkugiAppBar(title = "성장")
         val content = uiState.content
         val bodyModifier = Modifier.fillMaxWidth().weight(1f)
         when {
-            content != null -> GrowthHomeBody(content = content, hasError = uiState.hasError, modifier = bodyModifier)
+            content != null ->
+                GrowthHomeBody(
+                    content = content,
+                    hasError = uiState.hasError,
+                    onOpenDietStreak = onOpenDietStreak,
+                    onOpenWorkoutStreak = onOpenWorkoutStreak,
+                    modifier = bodyModifier,
+                )
             uiState.hasError -> GrowthHomeError(onRetry = onRefresh, modifier = bodyModifier)
             else -> GrowthHomeLoading(modifier = bodyModifier)
         }
@@ -120,6 +132,8 @@ fun GrowthHomeScreen(
 private fun GrowthHomeBody(
     content: GrowthHomeContent,
     hasError: Boolean,
+    onOpenDietStreak: () -> Unit,
+    onOpenWorkoutStreak: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = KkugiTheme.spacing
@@ -137,6 +151,8 @@ private fun GrowthHomeBody(
             iconTint = KkugiTheme.colors.fgBrand,
             title = GrowthHomeTexts.dietStreakTitle(content.dietStreakDays),
             caption = GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
+            onOpenDetail = onOpenDietStreak,
+            detailDescription = "식단 스트릭 자세히",
             week = {
                 WeekRow(
                     week = content.dietWeek,
@@ -153,6 +169,8 @@ private fun GrowthHomeBody(
             iconTint = KkugiTheme.colors.fgInformative,
             title = GrowthHomeTexts.workoutStreakTitle(content.workoutStreakWeeks),
             caption = GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks),
+            onOpenDetail = onOpenWorkoutStreak,
+            detailDescription = "운동 스트릭 자세히",
         )
         KkugiDivider()
         HowStreaksGrowSection()
@@ -242,10 +260,12 @@ private fun StreakSection(
     iconTint: Color,
     title: String,
     caption: String,
+    onOpenDetail: () -> Unit,
+    detailDescription: String,
     week: (@Composable () -> Unit)? = null,
 ) {
     val spacing = KkugiTheme.spacing
-    StreakSectionHeader(icon = icon, iconTint = iconTint, title = title)
+    StreakSectionHeader(icon = icon, iconTint = iconTint, title = title, onOpenDetail = onOpenDetail, detailDescription = detailDescription)
     week?.invoke()
     // 캡션은 문장이라 결정 2에 따라 fg-neutral-muted로 쓴다. 칸이 없으면 제목 바로 아래에 붙인다
     Text(
@@ -264,13 +284,15 @@ private fun StreakSection(
 
 /**
  * 아이콘이 앞에 붙은 섹션 제목. 여백(위 20 · 좌우 16 · 아래 8)과 글자(t6 Bold)는 [KkugiSectionHeader]와 같고,
- * 공통 부품에 앞 아이콘 자리가 없어 여기서 같은 규격으로 그린다. 오른쪽 "자세히" 링크는 스트릭 상세 화면이 생기면 붙인다.
+ * 공통 부품에 앞 아이콘 자리가 없어 여기서 같은 규격으로 그린다. 오른쪽 "자세히"는 각 스트릭 상세를 연다.
  */
 @Composable
 private fun StreakSectionHeader(
     @DrawableRes icon: Int,
     iconTint: Color,
     title: String,
+    onOpenDetail: () -> Unit,
+    detailDescription: String,
     modifier: Modifier = Modifier,
 ) {
     val spacing = KkugiTheme.spacing
@@ -278,17 +300,28 @@ private fun StreakSectionHeader(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(start = spacing.globalGutter, top = spacing.x5, end = spacing.globalGutter, bottom = spacing.x2)
-                .semantics(mergeDescendants = true) { heading() },
+                .padding(start = spacing.globalGutter, top = spacing.x5, end = spacing.globalGutter, bottom = spacing.x2),
         horizontalArrangement = Arrangement.spacedBy(spacing.x1),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         KkugiIcon(icon = icon, contentDescription = null, size = SECTION_ICON_SIZE, tint = iconTint)
         Text(
             text = title,
+            modifier = Modifier.weight(1f).semantics { heading() },
             color = KkugiTheme.colors.fgNeutral,
             style = KkugiTheme.typography.t6.copy(fontWeight = FontWeight.Bold),
         )
+        Box(
+            modifier =
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = onOpenDetail)
+                    .semantics { contentDescription = detailDescription }
+                    .padding(horizontal = spacing.x2),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = "자세히", color = KkugiTheme.colors.fgNeutral, style = KkugiTheme.typography.t3)
+        }
     }
 }
 

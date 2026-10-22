@@ -23,7 +23,7 @@ data class GrowthSummary(
  * 달성 판정은 Coaching이 그날 자정에 한 번 하므로(ADR-0015), 오늘은 아직 판정 결과가 없다.
  *
  * @property days 지금 이어지고 있는 일수. 온보딩 직후는 0이다
- * @property longestDays 가장 길었던 일수. 화면에는 아직 보여 주지 않는다(Q-GROWTH-05)
+ * @property longestDays 가장 길었던 일수. 스트릭 상세에서 최고 기록으로 보여 준다(Q-GROWTH-05)
  * @property thisWeek 이번 주(한국 시간 월요일부터 오늘까지) 판정이 끝난 날의 결과. 판정이 없는 날은 넣지 않는다
  */
 data class DietStreak(
@@ -43,7 +43,7 @@ enum class DayResult {
  * 주중에 목표를 채워도 주가 끝날 때 반영된다.
  *
  * @property weeks 지금 이어지고 있는 주수. 온보딩 직후는 0이다
- * @property longestWeeks 가장 길었던 주수. 화면에는 아직 보여 주지 않는다(Q-GROWTH-05)
+ * @property longestWeeks 가장 길었던 주수. 스트릭 상세에서 최고 기록으로 보여 준다(Q-GROWTH-05)
  */
 data class WorkoutStreak(
     val weeks: Int,

@@ -27,6 +27,9 @@ import com.nyamnyam.designsystem.component.KkugiBottomTabBar
 import com.nyamnyam.designsystem.component.KkugiTab
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
 import com.nyamnyam.feature.growth.ui.growthhome.GrowthHomeRoute
+import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailNavigation
+import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailRoute
+import com.nyamnyam.feature.growth.ui.streakdetail.StreakType
 import com.nyamnyam.feature.home.ui.home.HomeRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
 import com.nyamnyam.feature.member.data.model.StartDestination
@@ -147,8 +150,17 @@ private fun NyamNavGraph(
         composable(route = "coaching-home") {
             CoachingHomeRoute()
         }
-        composable(route = "growth-home") {
-            GrowthHomeRoute()
+        composable(route = "growth-home") { entry ->
+            GrowthHomeRoute(
+                onOpenDietStreak = { navController.navigateFrom(entry, StreakDetailNavigation.DIET_ROUTE) },
+                onOpenWorkoutStreak = { navController.navigateFrom(entry, StreakDetailNavigation.WORKOUT_ROUTE) },
+            )
+        }
+        composable(route = StreakDetailNavigation.DIET_ROUTE) { entry ->
+            StreakDetailRoute(initialType = StreakType.DIET, onBack = { navController.popBackStackFrom(entry) })
+        }
+        composable(route = StreakDetailNavigation.WORKOUT_ROUTE) { entry ->
+            StreakDetailRoute(initialType = StreakType.WORKOUT, onBack = { navController.popBackStackFrom(entry) })
         }
         // 공통 부품 확인용 카탈로그. 개발 메뉴에서 연다
         composable(route = "design-catalog") {
