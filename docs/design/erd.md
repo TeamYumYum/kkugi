@@ -95,8 +95,9 @@ erDiagram
 erDiagram
     meal ||--|{ meal_item : "has"
     food ||--o{ meal_item : "food_id"
-    meal ||--o| meal_prediction : "photo only"
-    meal_prediction ||--o| meal_correction : "pair"
+    meal_photo_recognition ||--|| meal_photo : "photo_id"
+    meal_photo_recognition ||--o{ meal_photo_recognition_candidate : "RECOGNIZED only"
+    food ||--o{ meal_photo_recognition_candidate : "food_id"
 
     food {
         bigint id PK
@@ -141,16 +142,36 @@ erDiagram
         decimal fat_g
         int sort_order
     }
-    meal_prediction {
+    meal_photo {
         bigint id PK
-        bigint meal_id FK
-        varchar model_name
-        varchar model_version "MLflow 버전 또는 외부 API 식별자"
-        json raw_output "모델 출력 원본"
-        varchar top1_food_name
-        decimal top1_quantity
-        decimal confidence
-        int latency_ms
+        varchar format "JPEG, PNG, WEBP"
+        int size_bytes "1-10485760"
+        mediumblob content "사진 바이트(S15P31E101-174 D1, 가정)"
+        datetime created_at
+    }
+    meal_photo_recognition {
+        bigint id PK
+        bigint member_id "Member ID 참조"
+        bigint photo_id FK "유일"
+        varchar status "RECOGNIZED, FAILED"
+        varchar failure_reason "FAILED만: TIMEOUT, UNAVAILABLE, REJECTED, ERROR, INVALID_RESPONSE"
+        varchar model_name "RECOGNIZED만"
+        varchar model_version "RECOGNIZED만"
+        varchar model_stage "없을 수 있음"
+        datetime created_at "인식 시각"
+    }
+    meal_photo_recognition_candidate {
+        bigint recognition_id PK
+        int candidate_rank PK "1-3"
+        varchar model_food_code "모델 분류 코드"
+        decimal confidence "0-1, 회원에게 보내지 않음"
+        bigint food_id FK "이름이 같은 음식이 목록에 없으면 null"
+        varchar food_name
+        int grams "기준 중량, 목록에 없으면 0"
+        decimal kcal_per_100g "시점 값, 목록에 없으면 0"
+        decimal carbohydrate_g_per_100g
+        decimal protein_g_per_100g
+        decimal fat_g_per_100g
         datetime created_at
     }
     meal_correction {
@@ -164,7 +185,8 @@ erDiagram
     }
 ```
 
-- `meal_prediction`·`meal_correction`은 식사가 삭제돼도 남는다(REQ-NF-09). 삭제는 `meal.deleted_at`.
+- 사진 인식(`meal_photo_recognition`·`meal_photo_recognition_candidate`·`meal_photo`)은 식사보다 먼저 생기고 만든 뒤 바뀌지 않으며 지우지 않는다. 인식에 실패한 사진도 남는다(모델 문서 2.2, REQ-NF-09, Q-MEAL-18, S15P31E101-174). 예전 초안의 `meal_prediction`(식사에 매달린 예측)을 대신한다. 식사가 사진 인식을 가리키는 칸과 `meal_correction`의 모양은 S15P31E101-175에서 정한다.
+- `meal_correction`은 식사가 삭제돼도 남는다(REQ-NF-09). 삭제는 `meal.deleted_at`.
 - `meal_correction.prediction_id` 유일. 예측 하나에 확정값 하나.
 - `ml/datasets`는 이 세 테이블을 읽기만 한다(ADR-0011). 검수 결과는 Admin의 `correction_review`.
 - `food`는 음식 목록 테이블이다. S15P31E101-77에서는 스키마만 만들고 운영 음식 데이터 적재는 보류한다. 검색 테스트는 테스트 전용 데이터를 사용한다.

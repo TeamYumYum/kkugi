@@ -4,6 +4,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -29,7 +30,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartFile;
 
 // 공통 응답 모양(ApiResponse)과 예외 → 상태 코드 변환을 테스트 전용 컨트롤러로 확인한다.
 @WebMvcTest(GlobalExceptionHandlerTest.ProbeController.class)
@@ -98,6 +102,27 @@ class GlobalExceptionHandlerTest {
                         jsonPath("$.error.message").value(ErrorCode.INTERNAL_ERROR.getMessage()));
     }
 
+    @Test
+    void uploadOverLimitIsContentTooLarge() throws Exception {
+        mockMvc.perform(get("/probe/too-large"))
+                .andExpect(status().isContentTooLarge())
+                .andExpect(jsonPath("$.error.code").value("CONTENT_TOO_LARGE"));
+    }
+
+    @Test
+    void unsupportedContentTypeIsUnsupportedMediaType() throws Exception {
+        mockMvc.perform(post("/probe/upload").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.error.code").value("UNSUPPORTED_MEDIA_TYPE"));
+    }
+
+    @Test
+    void missingPartIsInvalidInput() throws Exception {
+        mockMvc.perform(multipart("/probe/upload").param("other", "1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+    }
+
     @ParameterizedTest
     @CsvSource({
         "EATEN_AT_OUT_OF_RANGE, 400, MEAL_EATEN_AT_OUT_OF_RANGE, 식사한 시각은 오늘 0시부터 지금까지만 정할 수 있다",
@@ -137,6 +162,16 @@ class GlobalExceptionHandlerTest {
         @PostMapping("/probe/validate")
         ResponseEntity<ApiResponse<String>> validate(@Valid @RequestBody ProbeRequest request) {
             return ResponseEntity.ok(ApiResponse.ok(request.name()));
+        }
+
+        @GetMapping("/probe/too-large")
+        ResponseEntity<ApiResponse<String>> tooLarge() {
+            throw new MaxUploadSizeExceededException(10L * 1024 * 1024);
+        }
+
+        @PostMapping(value = "/probe/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+        ResponseEntity<ApiResponse<String>> upload(@RequestPart("image") MultipartFile image) {
+            return ResponseEntity.ok(ApiResponse.ok(image.getOriginalFilename()));
         }
 
         @GetMapping("/probe/query")

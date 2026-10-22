@@ -21,6 +21,11 @@ spring:
     fail-on-missing-locations: true
     # 파일 이름이 시각이라 늦게 병합된 브랜치의 버전이 더 이를 수 있다. 이미 적용된 버전보다 이른 파일도 적용한다(스키마 규칙 7장)
     out-of-order: true
+  servlet:
+    multipart:
+      # 식사 사진 업로드(S15P31E101-174). 파일 10MB는 FastAPI 인식 상한과 같고, 요청 전체에는 multipart 경계·헤더 몫을 더한다. 넘으면 413
+      max-file-size: 10MB
+      max-request-size: 11MB
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -42,6 +47,9 @@ kkugi:
       token-info-uri: https://oauth2.googleapis.com/tokeninfo
       # ID 토큰의 aud가 이 값과 같아야 한다. 비어 있으면 구글 로그인을 거부한다
       client-id: ${GOOGLE_OAUTH_CLIENT_ID:}
+  ai:
+    # FastAPI 주소. compose가 AI_BASE_URL로 넘긴다. 타임아웃은 kkugi.ai.connect-timeout·vision-read-timeout(기본 2s·10s)
+    base-url: ${AI_BASE_URL:http://localhost:8000}
 
 server:
   port: ${SERVER_PORT:8080}

@@ -54,6 +54,7 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 | `AUTH_REFRESH_TTL_DAYS` | 선택 | 아니오 | `14` | 리프레시 토큰 수명(일). 재발급마다 새로 시작 |
 | `AUTH_DEV_LOGIN_ENABLED` | 선택 | 아니오 | `false` | 개발용 이메일 로그인 등록 여부. 운영에서는 두지 않는다 |
 | `GOOGLE_OAUTH_CLIENT_ID` | 구글 로그인 시 필수 | 아니오 | (없음) | 구글 ID 토큰 `aud` 검증. 비우면 구글 로그인 거부 |
+| `AI_BASE_URL` | 선택 | 아니오 | `http://localhost:8000` | FastAPI 주소(`kkugi.ai.base-url`). 사진 인식 타임아웃은 `kkugi.ai.connect-timeout`·`vision-read-timeout`(기본 2s·10s) |
 
 인증 흐름과 토큰 규칙은 [인증 설계](../docs/design/auth.md)에 있다. FastAPI 주소, FCM, MLflow 주소는 해당 기능을 붙이는 작업에서 추가한다.
 
@@ -80,10 +81,10 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 | `global/security` | 있음 | `SecurityConfig` — stateless, 공개 경로 외 `authenticated()`, 리소스 서버로 Bearer JWT 검증(ADR-0019). 401·403을 `ApiResponse` 모양으로 쓰는 `ApiResponseSecurityErrorHandler`(EntryPoint·AccessDeniedHandler 겸용), principal `AuthenticatedMember`, `MemberRole`. `jwt/`에 발급·검증(`JwtTokenService`), 회전·폐기(`AuthTokenService`), 리프레시 화이트리스트(`RefreshTokenStore`, Redis 구현). 설계는 [인증 설계](../docs/design/auth.md) |
 | `global/config` | 있음 | `OpenApiConfig`(springdoc 문서 정보). 관측 설정은 `observability.yml`(위 "관측" 절) |
 | `global/event` | 예정 | 도메인 이벤트 공통 인프라(ADR-08: `@Async`, 실패 로그·재시도) — 백엔드 공통 담당 |
-| `global/properties` | 있음 | `AuthProperties`(`kkugi.auth.*`), `OAuthProperties`(`kkugi.oauth.*`) |
+| `global/properties` | 있음 | `AuthProperties`(`kkugi.auth.*`), `OAuthProperties`(`kkugi.oauth.*`), `AiProperties`(`kkugi.ai.*`) |
 | `domain/member` | 있음 | 소셜·개발용 로그인, 재발급, 로그아웃. `presentation`(`AuthController`, `DevLoginController`, `dto/request`·`dto/response`), `application`(`MemberAuthService`, 가입 트랜잭션 `MemberRegistrar`, 소셜 검증 포트 `SocialIdentityVerifier`), `model`(`Member`·`SocialAccount`와 리포지터리). 첫 마이그레이션 `V202610151800__member_create_member_tables.sql`. 온보딩·프로필은 뒤 스토리 |
 | `domain/{meal,workout,coaching,growth,admin}` | 예정 | 컨텍스트마다 `presentation`·`application`·`model`·`infrastructure`(ADR-0021). `model`이 규칙을 지키고 `application`이 유스케이스를 조율한다. DTO는 `presentation/dto/request`·`presentation/dto/response`에 둔다 |
-| `infrastructure/ai` | 예정 | FastAPI 공통 클라이언트 구현(ADR-0011). 각 컨텍스트의 `application/`은 자기 포트를 통해 사용하며 이 구현을 직접 참조하지 않는다 |
+| `infrastructure/ai` | 있음 | FastAPI 공통 클라이언트 구현(ADR-0011). 각 컨텍스트의 `application/`은 자기 포트를 통해 사용하며 이 구현을 직접 참조하지 않는다. 지금은 Meal 사진 인식 포트 `FoodPhotoRecognizer`의 구현 `VisionFoodPhotoRecognizer`(`POST /ai/vision`)만 있다(S15P31E101-174) |
 | `infrastructure/fcm` | 예정 | FCM 발송(ADR-13) |
 | `infrastructure/oauth` | 있음 | 카카오·구글 토큰 확인. `domain/member/application`의 포트 `SocialIdentityVerifier`를 provider별로 구현한다 |
 | `infrastructure/mlflow` | 예정 | MLflow REST 프록시(ADR-11) |
