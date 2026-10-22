@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.coaching.application;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import org.springframework.stereotype.Component;
 
@@ -27,5 +28,10 @@ public class CoachingToday {
 
     public LocalDate get() {
         return LocalDate.now(clock);
+    }
+
+    /** 지금 한국 시각(+09:00). 폰이 "언제 기준인지"를 보여 줄 때 쓴다(REQ-HOME-06). */
+    public OffsetDateTime now() {
+        return OffsetDateTime.now(clock);
     }
 }
