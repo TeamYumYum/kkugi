@@ -7,13 +7,21 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.ssafy.kkugi.domain.meal.model.Food;
+import com.ssafy.kkugi.domain.meal.model.FoodRepository;
 import com.ssafy.kkugi.domain.meal.model.Meal;
 import com.ssafy.kkugi.domain.meal.model.MealException;
+import com.ssafy.kkugi.domain.meal.model.MealItem;
 import com.ssafy.kkugi.domain.meal.model.MealRepository;
 import com.ssafy.kkugi.domain.meal.model.MealType;
+import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
+import com.ssafy.kkugi.global.error.BusinessException;
+import com.ssafy.kkugi.global.error.ErrorCode;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -52,10 +60,17 @@ class MealCommandServiceTest {
 
     private static final String UUID = "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f";
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 20, 13, 0);
+    private static final NutritionPer100g RICE_PER_100G =
+            new NutritionPer100g(
+                    new BigDecimal("130"),
+                    new BigDecimal("28.1"),
+                    new BigDecimal("2.5"),
+                    new BigDecimal("0.3"));
 
     @Autowired private MealCommandService service;
     @Autowired private JdbcTemplate jdbcTemplate;
     @MockitoSpyBean private MealRepository mealRepository;
+    @MockitoSpyBean private FoodRepository foodRepository;
     @MockitoBean private MealClock mealClock;
 
     @BeforeEach
@@ -63,6 +78,7 @@ class MealCommandServiceTest {
     void cleanMealTables() {
         jdbcTemplate.update("delete from meal_item");
         jdbcTemplate.update("delete from meal");
+        jdbcTemplate.update("delete from food");
     }
 
     @BeforeEach
@@ -77,10 +93,8 @@ class MealCommandServiceTest {
         Map<Integer, MealSaveResult> results = new ConcurrentHashMap<>();
 
         interleave(
-                () -> results.put(firstRevision, service.saveUnlisted(command(1L, firstRevision))),
-                () ->
-                        results.put(
-                                secondRevision, service.saveUnlisted(command(1L, secondRevision))));
+                () -> results.put(firstRevision, service.save(command(1L, firstRevision))),
+                () -> results.put(secondRevision, service.save(command(1L, secondRevision))));
 
         assertThat(results.get(firstRevision).created()).isTrue();
         assertThat(results.get(secondRevision).created()).isFalse();
@@ -92,11 +106,11 @@ class MealCommandServiceTest {
     @ParameterizedTest
     @CsvSource({"2, 3", "3, 2"})
     void 있는_식사를_동시에_고치면_높은_순번이_남는다(int firstRevision, int secondRevision) throws Exception {
-        service.saveUnlisted(command(1L, 1));
+        service.save(command(1L, 1));
 
         interleave(
-                () -> service.saveUnlisted(command(1L, firstRevision)),
-                () -> service.saveUnlisted(command(1L, secondRevision)));
+                () -> service.save(command(1L, firstRevision)),
+                () -> service.save(command(1L, secondRevision)));
 
         assertOnlyMeal(1L, 3);
     }
@@ -107,10 +121,10 @@ class MealCommandServiceTest {
         AtomicReference<Throwable> secondFailure = new AtomicReference<>();
 
         interleave(
-                () -> service.saveUnlisted(command(2L, 1)),
+                () -> service.save(command(2L, 1)),
                 () -> {
                     try {
-                        service.saveUnlisted(command(1L, 1));
+                        service.save(command(1L, 1));
                     } catch (RuntimeException e) {
                         secondFailure.set(e);
                     }
@@ -126,22 +140,101 @@ class MealCommandServiceTest {
         DataIntegrityViolationException violation = new DataIntegrityViolationException("다른 제약 위반");
         doThrow(violation).when(mealRepository).saveAndFlush(any(Meal.class));
 
-        assertThatThrownBy(() -> service.saveUnlisted(command(1L, 1))).isSameAs(violation);
+        assertThatThrownBy(() -> service.save(command(1L, 1))).isSameAs(violation);
 
         verify(mealRepository, times(MealCommandService.MAX_ATTEMPTS))
                 .saveAndFlush(any(Meal.class));
         assertThat(mealCount()).isZero();
     }
 
-    /** 순번마다 내용이 다르다. 순번 N은 "음식N"을 12시 N분에 먹은 점심이다. */
-    private static MealSaveCommand command(long memberId, int revision) {
+    // S15P31E101-179 C11
+    @Test
+    void 목록_음식은_음식_목록의_이름과_영양을_보관한다() {
+        long rice = rice();
+
+        MealSaveResult result =
+                service.save(
+                        command(
+                                1L,
+                                1,
+                                List.of(
+                                        new MealItemCommand(rice, 210, null),
+                                        new MealItemCommand(null, null, "할머니 손만두"),
+                                        new MealItemCommand(rice, 100, null))));
+
+        List<MealItem> items = result.meal().items();
+        assertThat(items).extracting(MealItem::getFoodId).containsExactly(rice, null, rice);
+        assertThat(items).extracting(MealItem::getFoodName).containsExactly("쌀밥", "할머니 손만두", "쌀밥");
+        assertThat(items.get(0).getNutritionPer100g()).isEqualTo(RICE_PER_100G);
+        assertThat(items.get(0).nutrition().kcal()).isEqualByComparingTo("273");
+        assertThat(items.get(2).nutrition().kcal()).isEqualByComparingTo("130");
+        assertThat(result.meal().totalNutrition().kcal()).isEqualByComparingTo("403");
+        verify(foodRepository).findByIdInAndActiveTrue(Set.of(rice));
+    }
+
+    // S15P31E101-179 C12. 151 T19의 엇갈린 커밋을 목록 음식으로 재현한다
+    @ParameterizedTest
+    @CsvSource({"1, 2", "2, 1"})
+    void 목록_음식이_든_같은_UUID를_동시에_만들면_높은_순번이_남는다(int firstRevision, int secondRevision)
+            throws Exception {
+        long rice = rice();
+
+        interleave(
+                () -> service.save(riceCommand(firstRevision, rice)),
+                () -> service.save(riceCommand(secondRevision, rice)));
+
+        assertThat(mealCount()).isEqualTo(1);
+        assertThat(mealRepository.findByClientUuid(UUID).orElseThrow().getClientRevision())
+                .isEqualTo(2);
+        Map<String, Object> item =
+                jdbcTemplate.queryForMap("select food_id, food_name, grams from meal_item");
+        assertThat(((Number) item.get("food_id")).longValue()).isEqualTo(rice);
+        assertThat(item.get("food_name")).isEqualTo("쌀밥");
+        assertThat(((Number) item.get("grams")).intValue()).isEqualTo(200);
+    }
+
+    // S15P31E101-179 C13
+    @Test
+    void 제공되지_않는_음식은_식사를_쓰지_않는다() {
+        assertThatThrownBy(
+                        () ->
+                                service.save(
+                                        command(
+                                                1L,
+                                                1,
+                                                List.of(new MealItemCommand(999999L, 100, null)))))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+
+        verify(mealRepository, never()).saveAndFlush(any(Meal.class));
+        assertThat(mealCount()).isZero();
+    }
+
+    private long rice() {
+        return foodRepository.save(new Food("TEST-RICE", "쌀밥", RICE_PER_100G, 210, true)).getId();
+    }
+
+    /** 순번 N은 쌀밥 N×100g을 12시 N분에 먹은 점심이다. */
+    private static MealSaveCommand riceCommand(int revision, long rice) {
+        return command(1L, revision, List.of(new MealItemCommand(rice, revision * 100, null)));
+    }
+
+    private static MealSaveCommand command(
+            long memberId, int revision, List<MealItemCommand> items) {
         return new MealSaveCommand(
                 memberId,
                 UUID,
                 revision,
                 OffsetDateTime.of(2026, 10, 20, 12, revision, 0, 0, ZoneOffset.ofHours(9)),
                 MealType.LUNCH,
-                List.of("음식" + revision));
+                items);
+    }
+
+    /** 순번마다 내용이 다르다. 순번 N은 "음식N"을 12시 N분에 먹은 점심이다. */
+    private static MealSaveCommand command(long memberId, int revision) {
+        return command(
+                memberId, revision, List.of(new MealItemCommand(null, null, "음식" + revision)));
     }
 
     private void assertOnlyMeal(long memberId, int revision) {

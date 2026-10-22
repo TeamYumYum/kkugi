@@ -13,6 +13,9 @@ public interface FoodRepository extends Repository<Food, Long> {
 
     Food save(Food food);
 
+    /** 식사 항목이 고른 음식 가운데 제공 중인 것. 없거나 제공을 멈춘 ID는 결과에 없다. */
+    List<Food> findByIdInAndActiveTrue(Collection<Long> ids);
+
     /** 사진 인식 후보의 이름과 글자가 같은 제공 중인 음식. */
     List<Food> findByActiveTrueAndNameIn(Collection<String> names);
 

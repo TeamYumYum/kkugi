@@ -1,11 +1,13 @@
 package com.ssafy.kkugi.domain.meal.application;
 
 import com.ssafy.kkugi.domain.meal.model.Meal;
+import com.ssafy.kkugi.domain.meal.model.MealException;
 import com.ssafy.kkugi.domain.meal.model.MealItem;
 import com.ssafy.kkugi.domain.meal.model.MealRepository;
 import com.ssafy.kkugi.domain.meal.model.MealType;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MealWriter {
 
     private final MealRepository repository;
+    private final MealItemResolver itemResolver;
 
     /** 없으면 만들고, 있으면 저장 순번으로 처리한다. 규칙은 모델이 확인한다(ADR-0016). */
     @Transactional
@@ -28,30 +31,68 @@ public class MealWriter {
             int clientRevision,
             LocalDateTime eatenAt,
             MealType mealType,
-            List<MealItem> items,
+            List<MealItemCommand> commands,
             LocalDateTime now) {
-        return repository
-                .findByClientUuid(clientUuid)
-                .map(
-                        existing -> {
-                            existing.resubmit(
-                                    memberId, clientRevision, eatenAt, mealType, items, now);
-                            return new MealSaveResult(
-                                    MealView.from(repository.saveAndFlush(existing)), false);
-                        })
-                .orElseGet(
-                        () ->
-                                new MealSaveResult(
-                                        MealView.from(
-                                                repository.saveAndFlush(
-                                                        Meal.record(
-                                                                clientUuid,
-                                                                memberId,
-                                                                clientRevision,
-                                                                eatenAt,
-                                                                mealType,
-                                                                items,
-                                                                now))),
-                                        true));
+        Meal existing = repository.findByClientUuid(clientUuid).orElse(null);
+        if (existing != null) {
+            if (existing.getMemberId() != memberId) {
+                throw new MealException.ClientUuidConflict();
+            }
+            if (clientRevision <= existing.getClientRevision()) {
+                // Catalog data may have changed since the original save. Compare the request
+                // fields,
+                // then return the stored snapshot without resolving the catalog again.
+                if (clientRevision == existing.getClientRevision()
+                        && !sameItems(existing.getItems(), commands)) {
+                    throw new MealException.ClientRevisionConflict();
+                }
+                existing.resubmit(
+                        memberId, clientRevision, eatenAt, mealType, existing.getItems(), now);
+            } else {
+                existing.resubmit(
+                        memberId,
+                        clientRevision,
+                        eatenAt,
+                        mealType,
+                        itemResolver.resolve(commands),
+                        now);
+            }
+            return new MealSaveResult(MealView.from(repository.saveAndFlush(existing)), false);
+        }
+        List<MealItem> items = itemResolver.resolve(commands);
+        return new MealSaveResult(
+                MealView.from(
+                        repository.saveAndFlush(
+                                Meal.record(
+                                        clientUuid,
+                                        memberId,
+                                        clientRevision,
+                                        eatenAt,
+                                        mealType,
+                                        items,
+                                        now))),
+                true);
+    }
+
+    private static boolean sameItems(List<MealItem> stored, List<MealItemCommand> commands) {
+        if (stored.size() != commands.size()) {
+            return false;
+        }
+        for (int index = 0; index < stored.size(); index++) {
+            MealItem item = stored.get(index);
+            MealItemCommand command = commands.get(index);
+            if (command.foodId() == null) {
+                if (item.isListed()
+                        || !item.getFoodName()
+                                .equals(MealItem.unlisted(command.foodName()).getFoodName())) {
+                    return false;
+                }
+            } else if (!item.isListed()
+                    || !Objects.equals(item.getFoodId(), command.foodId())
+                    || item.getAmount().grams() != command.grams()) {
+                return false;
+            }
+        }
+        return true;
     }
 }

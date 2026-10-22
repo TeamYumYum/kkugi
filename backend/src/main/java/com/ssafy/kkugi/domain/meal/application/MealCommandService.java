@@ -1,9 +1,7 @@
 package com.ssafy.kkugi.domain.meal.application;
 
 import com.ssafy.kkugi.domain.meal.model.MealException;
-import com.ssafy.kkugi.domain.meal.model.MealItem;
 import java.time.LocalDateTime;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.ConcurrencyFailureException;
@@ -23,13 +21,13 @@ public class MealCommandService {
     private final MealClock clock;
 
     /**
-     * 목록에 없는 음식으로 식사를 저장한다. 이름 형식은 저장소를 보기 전에 확인한다. 트랜잭션은 {@link MealWriter}에만 있고, 동시 요청과 경합해 유일
-     * 제약이나 낙관적 잠금에 걸리면 그 트랜잭션이 롤백된 뒤 새 트랜잭션으로 다시 쓴다. 바깥 트랜잭션 안에서 부르면 다시 쓰기가 같은 트랜잭션에 묶여 실패하므로 트랜잭션
-     * 밖에서만 부른다. 그래도 실패하면 원래 예외를 그대로 올린다.
+     * 요청 DTO에서 형식을 검증한 음식 항목으로 식사를 저장한다. 음식 제공 여부와 영양은 새 기록이나 높은 순번을 실제 적용할 때 확인한다. 같은 본문을 재시도할 때는
+     * 저장 당시의 값을 그대로 돌려준다. 트랜잭션은 {@link MealWriter}에만 있고, 동시 요청과 경합해 유일 제약이나 낙관적 잠금에 걸리면 그 트랜잭션이 롤백된
+     * 뒤 새 트랜잭션으로 다시 쓴다. 바깥 트랜잭션 안에서 부르면 다시 쓰기가 같은 트랜잭션에 묶여 실패하므로 트랜잭션 밖에서만 부른다. 그래도 실패하면 원래 예외를 그대로
+     * 올린다.
      */
-    public MealSaveResult saveUnlisted(MealSaveCommand command) {
-        List<MealItem> items = command.foodNames().stream().map(MealItem::unlisted).toList();
-        if (items.isEmpty()) {
+    public MealSaveResult save(MealSaveCommand command) {
+        if (command.items().isEmpty()) {
             throw new MealException.ItemRequired();
         }
         LocalDateTime eatenAt = MealClock.toSeoul(command.eatenAt());
@@ -42,7 +40,7 @@ public class MealCommandService {
                         command.clientRevision(),
                         eatenAt,
                         command.mealType(),
-                        items,
+                        command.items(),
                         now);
             } catch (DataIntegrityViolationException | ConcurrencyFailureException e) {
                 if (attempt >= MAX_ATTEMPTS) {
