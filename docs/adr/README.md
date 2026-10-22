@@ -62,6 +62,9 @@
 | [ADR-0026](0026-agent-telemetry-ingest.md) | AI 에이전트 텔레메트리는 관측 서버의 인증 수신 지점(TLS·팀원 토큰)으로 받는다 | 제안 |
 | [ADR-0027](0027-server-layout.md) | 서버는 앱·데이터·CI·관측 세 대로 나누고, 계정이 다른 서버 사이는 공인 IP와 방화벽으로 잇는다 | 제안 |
 | [ADR-0028](0028-feature-home-read-only-aggregation.md) | 홈 화면은 여러 컨텍스트를 모아 읽기만 하는 :feature:home 모듈에 둔다 | 채택 |
+| [ADR-0029](0029-weekly-goal-early-judgment.md) | 주간 목표는 Coaching이 즉시 달성·주 마감을 판정하고 Growth는 주별 결과와 문의 복구 정정을 반영한다 | 채택 |
+
+ADR-0015의 주 마감 후 운동 스트릭 증가와 주간 재판정 미결은 ADR-0029가 부분 대체한다. Coaching의 목표 판정·Growth의 보상 계산 책임은 유지하므로 ADR-0015의 상태는 바꾸지 않는다.
 
 ADR-0002의 루틴 전달·Tile 범위와 ADR-0005·0008의 과거 기능 예시는 ADR-0014를 따른다. Companion, 모듈 의존, 도메인 통신 규칙은 유지한다.
 
