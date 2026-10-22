@@ -1,12 +1,13 @@
 package com.nyamnyam.feature.home.ui.home
 
+import com.nyamnyam.feature.home.data.FakeHomeRepository.Companion.calorieOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.time.Instant
 import java.util.TimeZone
 
-/** 플랜 S15P31E101-194 T12~T14, T21. 홈 문구가 값에 따라 바르게 바뀌는지 확인한다(REQ-HOME-02·06, REQ-GROWTH-01). */
+/** 플랜 S15P31E101-194 T12~T14, T21, 플랜 S15P31E101-208 T11~T13. 홈 문구가 값에 따라 바르게 바뀌는지 확인한다(REQ-HOME-02·03·06, REQ-GROWTH-01). */
 class HomeTextsTest {
     @Test
     fun streakLabels() {
@@ -35,10 +36,50 @@ class HomeTextsTest {
     }
 
     @Test
-    fun caloriePlaceholder() {
-        assertEquals("—", HomeTexts.CALORIE_PLACEHOLDER)
-        assertEquals("오늘 칼로리 요약은 준비 중이에요", HomeTexts.CALORIE_PLACEHOLDER_DESCRIPTION)
+    fun heroTitleByCalorie() {
+        assertEquals("오늘 820kcal\n더 먹을 수 있어요", HomeTexts.heroTitle(calorieOf(intakeKcal = 1280)))
+        assertEquals("오늘 0kcal\n더 먹을 수 있어요", HomeTexts.heroTitle(calorieOf(intakeKcal = 2100)))
+        assertEquals("오늘 200kcal\n더 먹었어요", HomeTexts.heroTitle(calorieOf(intakeKcal = 2300)))
+        assertEquals(HomeTexts.HERO_TITLE, HomeTexts.heroTitle(notReady))
+        assertEquals(HomeTexts.HERO_TITLE, HomeTexts.heroTitle(null))
+        assertEquals("오늘 820킬로칼로리 더 먹을 수 있어요", HomeTexts.spoken(HomeTexts.heroTitle(calorieOf(intakeKcal = 1280))))
     }
+
+    @Test
+    fun heroSubtitleAndNumbers() {
+        assertEquals("목표 2,100kcal 중 1,280kcal 먹었어요", HomeTexts.heroSubtitle(calorieOf(intakeKcal = 1280)))
+        assertEquals("꾸기가 하루 목표를 계산하고 있어요", HomeTexts.heroSubtitle(notReady))
+        assertEquals(HomeTexts.HERO_SUBTITLE, HomeTexts.heroSubtitle(null))
+        assertEquals("12,345", HomeTexts.kcal(12345))
+        assertEquals("남았어요", HomeTexts.remainingLabel(820))
+        assertEquals("820", HomeTexts.remainingValue(820))
+        assertEquals("더 먹었어요", HomeTexts.remainingLabel(-200))
+        assertEquals("200", HomeTexts.remainingValue(-200))
+        assertEquals("—", HomeTexts.remainingValue(null))
+        assertEquals("목표 2,100kcal", HomeTexts.goalLabel(2100))
+        assertEquals("목표 계산 중", HomeTexts.goalLabel(null))
+    }
+
+    @Test
+    fun calorieProgressAndDescription() {
+        assertEquals(0f, HomeTexts.calorieProgress(calorieOf(intakeKcal = 0)), 0f)
+        assertEquals(1280f / 2100f, HomeTexts.calorieProgress(calorieOf(intakeKcal = 1280)), 0.0001f)
+        assertEquals(1f, HomeTexts.calorieProgress(calorieOf(intakeKcal = 2500)), 0f)
+        assertEquals(0f, HomeTexts.calorieProgress(notReady), 0f)
+
+        assertEquals(
+            "오늘 칼로리, 1,280킬로칼로리 먹었고 820킬로칼로리 남았어요. 목표 2,100킬로칼로리",
+            HomeTexts.calorieDescription(calorieOf(intakeKcal = 1280)),
+        )
+        assertEquals(
+            "오늘 칼로리, 2,300킬로칼로리 먹었고 목표보다 200킬로칼로리 더 먹었어요. 목표 2,100킬로칼로리",
+            HomeTexts.calorieDescription(calorieOf(intakeKcal = 2300)),
+        )
+        assertEquals("오늘 칼로리, 300킬로칼로리 먹었어요. 하루 목표를 계산하고 있어요", HomeTexts.calorieDescription(notReady))
+    }
+
+    /** 온보딩 직후 목표가 아직 없는 날(D5) */
+    private val notReady = calorieOf(intakeKcal = 300).copy(goalReady = false, targetKcal = null, remainingKcal = null)
 
     @Test
     fun refreshActionLabel() {

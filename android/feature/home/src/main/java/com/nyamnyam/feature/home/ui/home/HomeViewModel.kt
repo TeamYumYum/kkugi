@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.home.data.HomeRepository
+import com.nyamnyam.feature.home.data.model.TodayCalorie
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +23,7 @@ import javax.inject.Inject
  * 홈 화면 상태를 [StateFlow]로 노출한다(ADR-04 ui 계층). 의존성은 Repository 인터페이스만 받는다(규칙 viewmodel-repository-only).
  *
  * 만들어질 때 한 번 불러오고, 화면이 다시 보일 때([onResumed])와 당겨서 새로고침([onRefresh])에 다시 불러온다(D6).
+ * 스트릭과 오늘 칼로리는 함께 부르되 따로 성공·실패한다(플랜 S15P31E101-208 D3).
  * 마지막 성공 값은 이 ViewModel 메모리에만 두며, 다시 불러오는 동안과 실패한 뒤에도 지우지 않는다(D5).
  * 연결 실패(`ApiException.NETWORK`)는 오프라인으로, 그 밖의 실패는 오류로 본다. 오류일 때는 촬영 버튼을 막지 않는다.
  */
@@ -47,7 +50,7 @@ class HomeViewModel
             load(userRefresh = false)
         }
 
-        /** 화면이 다시 보인다(RESUMED). 다른 탭이나 화면에서 돌아오면 다시 불러온다(REQ-HOME-05의 스트릭 몫) */
+        /** 화면이 다시 보인다(RESUMED). 다른 탭이나 화면에서 돌아오면 다시 불러온다. 식사를 저장하고 돌아오면 섭취가 반영된다(REQ-HOME-05) */
         fun onResumed() {
             if (!resumedOnce) {
                 resumedOnce = true
@@ -78,29 +81,67 @@ class HomeViewModel
         }
 
         /**
-         * 스트릭을 불러온다. 이미 불러오는 중이면 새로 보내지 않고 그 결과를 기다린다. 이때 [userRefresh]이면 새로고침 표시만 켠다.
+         * 스트릭과 오늘 칼로리를 함께 불러온다. 이미 불러오는 중이면 새로 보내지 않고 그 결과를 기다린다. 이때 [userRefresh]이면 새로고침 표시만 켠다.
          * 보여 줄 값이 없을 때만 불러오는 중([HomeUiState.isLoading])을 켜고, 값이 있으면 그대로 둔 채 뒤에서 불러온다.
+         * 실패한 쪽은 마지막 값을 지우지 않는다. 연결 실패가 하나라도 있으면 오프라인이다(D3).
          */
         private fun load(userRefresh: Boolean) {
             if (loadJob?.isActive == true) {
                 if (userRefresh) _uiState.update { it.copy(isRefreshing = true) }
                 return
             }
-            _uiState.update { it.copy(isLoading = it.streaks == null, isRefreshing = userRefresh) }
+            _uiState.update { it.copy(isLoading = it.streaks == null && it.calorie == null, isRefreshing = userRefresh) }
             loadJob =
                 viewModelScope.launch {
-                    try {
-                        val streaks = repository.loadStreaks()
-                        _uiState.update { it.copy(streaks = streaks, isOffline = false, hasError = false) }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: ApiException) {
-                        val offline = e.code == ApiException.NETWORK
-                        _uiState.update { it.copy(isOffline = offline, hasError = !offline) }
-                    } catch (e: Exception) {
-                        _uiState.update { it.copy(isOffline = false, hasError = true) }
+                    val streaks = async { fetch { repository.loadStreaks() } }
+                    val calorie = async { fetch { repository.loadTodayCalorie() } }
+                    val streakResult = streaks.await()
+                    val calorieResult = calorie.await()
+                    _uiState.update { state ->
+                        val newCalorie = (calorieResult as? Fetch.Loaded)?.value
+                        state.copy(
+                            streaks = (streakResult as? Fetch.Loaded)?.value ?: state.streaks,
+                            calorie = newCalorie ?: state.calorie,
+                            isOffline = streakResult.isOffline || calorieResult.isOffline,
+                            hasError = streakResult.isError,
+                            calorieError = calorieResult.isError,
+                            kkugiCheer = if (ateMore(state.calorie, newCalorie)) state.kkugiCheer + 1 else state.kkugiCheer,
+                            isLoading = false,
+                            isRefreshing = false,
+                        )
                     }
-                    _uiState.update { it.copy(isLoading = false, isRefreshing = false) }
                 }
+        }
+
+        /** 조회 하나를 부르고 결과를 [Fetch]로 돌려준다. 연결 실패(`ApiException.NETWORK`)만 오프라인으로 본다 */
+        private suspend fun <T> fetch(block: suspend () -> T): Fetch<T> =
+            try {
+                Fetch.Loaded(block())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                if (e.code == ApiException.NETWORK) Fetch.Offline else Fetch.Failed
+            } catch (e: Exception) {
+                Fetch.Failed
+            }
+
+        /** 같은 날 섭취 칼로리가 늘었는지. 처음 불러오기와 날짜가 바뀐 경우는 늘지 않은 것으로 본다(D4) */
+        private fun ateMore(
+            before: TodayCalorie?,
+            after: TodayCalorie?,
+        ): Boolean = before != null && after != null && before.date == after.date && after.intakeKcal > before.intakeKcal
+
+        /** 조회 하나의 결과 */
+        private sealed interface Fetch<out T> {
+            data class Loaded<T>(
+                val value: T,
+            ) : Fetch<T>
+
+            data object Offline : Fetch<Nothing>
+
+            data object Failed : Fetch<Nothing>
+
+            val isOffline: Boolean get() = this == Offline
+            val isError: Boolean get() = this == Failed
         }
     }

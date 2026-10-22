@@ -2,6 +2,7 @@ package com.nyamnyam.feature.home.ui.home
 
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.home.data.FakeHomeRepository
+import com.nyamnyam.feature.home.data.FakeHomeRepository.Companion.calorieOf
 import com.nyamnyam.feature.home.data.FakeHomeRepository.Companion.streaksAt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,7 @@ import java.io.IOException
 import java.time.Instant
 
 /**
- * 플랜 S15P31E101-194 T3~T11, T18~T20. ViewModel은 Hilt 없이 생성자로 만든다(ADR-06). Repository는 테스트 소스의 Fake 구현을 넘긴다.
+ * 플랜 S15P31E101-194 T3~T11, T18~T20, 플랜 S15P31E101-208 T4~T10. ViewModel은 Hilt 없이 생성자로 만든다(ADR-06). Repository는 테스트 소스의 Fake 구현을 넘긴다.
  * 연결 실패는 `apiCall`이 IOException을 바꾼 `ApiException.NETWORK`로 흉내 낸다.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -275,6 +276,165 @@ class HomeViewModelTest {
             advanceUntilIdle()
 
             assertEquals(listOf<HomeEvent>(HomeEvent.ShowMessage("인터넷에 연결되면 기록할 수 있어요")), events)
+        }
+
+    @Test
+    fun loadsStreaksAndCalorieOnStart() =
+        runTest {
+            val viewModel = HomeViewModel(FakeHomeRepository(calorie = calorieOf(intakeKcal = 1280)))
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(7, state.streaks?.dietDays)
+            assertEquals(1280, state.calorie?.intakeKcal)
+            assertEquals(820, state.calorie?.remainingKcal)
+            assertFalse(state.hasError)
+            assertFalse(state.calorieError)
+            assertFalse(state.isOffline)
+            assertEquals(0, state.kkugiCheer)
+        }
+
+    @Test
+    fun calorieFailureKeepsStreaks() =
+        runTest {
+            val viewModel = HomeViewModel(FakeHomeRepository(calorieError = serverError))
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(7, state.streaks?.dietDays)
+            assertNull(state.calorie)
+            assertTrue(state.calorieError)
+            assertFalse(state.hasError)
+            assertFalse(state.isOffline)
+            assertFalse(state.isLoading)
+        }
+
+    @Test
+    fun streakFailureKeepsCalorie() =
+        runTest {
+            val viewModel = HomeViewModel(FakeHomeRepository(streakError = serverError))
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertNull(state.streaks)
+            assertEquals(1280, state.calorie?.intakeKcal)
+            assertTrue(state.hasError)
+            assertFalse(state.calorieError)
+            assertFalse(state.isOffline)
+        }
+
+    @Test
+    fun offlineKeepsLastCalorie() =
+        runTest {
+            val repository = FakeHomeRepository()
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+
+            repository.error = networkError
+            viewModel.onRefresh()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(1280, state.calorie?.intakeKcal)
+            assertTrue(state.isOffline)
+            assertFalse(state.calorieError)
+            assertEquals(at1205, state.offlineSince)
+        }
+
+    @Test
+    fun oneSideOfflineUsesOlderStamp() =
+        runTest {
+            val repository = FakeHomeRepository()
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+
+            // 칼로리만 연결 실패. 스트릭은 12:40 값으로 새로 받지만 화면의 칼로리는 12:05 값이다
+            repository.streaks = streaksAt(7, 2, "2026-10-21T03:40:00Z")
+            repository.calorieError = networkError
+            viewModel.onRefresh()
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.isOffline)
+            assertEquals(at1205, viewModel.uiState.value.offlineSince)
+
+            // 스트릭만 연결 실패. 칼로리는 12:40 값으로 새로 받지만 화면의 스트릭은 12:40 값이라 칼로리와 같다
+            repository.calorieError = null
+            repository.calorie = calorieOf(intakeKcal = 1280, loadedAt = "2026-10-21T03:40:00Z")
+            repository.streakError = networkError
+            viewModel.onRefresh()
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.isOffline)
+            assertEquals(at1240, viewModel.uiState.value.offlineSince)
+        }
+
+    @Test
+    fun intakeIncreaseCheersOnce() =
+        runTest {
+            val repository = FakeHomeRepository(calorie = calorieOf(intakeKcal = 650))
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+            // 처음 불러오기는 늘어난 것으로 보지 않는다
+            assertEquals(0, viewModel.uiState.value.kkugiCheer)
+
+            repository.calorie = calorieOf(intakeKcal = 1280)
+            viewModel.onRefresh()
+            advanceUntilIdle()
+
+            assertEquals(1, viewModel.uiState.value.kkugiCheer)
+            assertEquals(
+                1280,
+                viewModel.uiState.value.calorie
+                    ?.intakeKcal,
+            )
+        }
+
+    @Test
+    fun noCheerWithoutIncrease() =
+        runTest {
+            val repository = FakeHomeRepository(calorie = calorieOf(intakeKcal = 1280))
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+
+            // 같은 값
+            viewModel.onRefresh()
+            advanceUntilIdle()
+            // 줄어든 값(식사를 지움)
+            repository.calorie = calorieOf(intakeKcal = 900)
+            viewModel.onRefresh()
+            advanceUntilIdle()
+            // 날짜가 바뀌어 섭취가 다시 쌓임. 어제보다 많아도 같은 날이 아니다
+            repository.calorie = calorieOf(intakeKcal = 1500, date = "2026-10-22")
+            viewModel.onRefresh()
+            advanceUntilIdle()
+            // 칼로리 불러오기 실패. 지난 값은 그대로이고 뛰지 않는다
+            repository.calorieError = serverError
+            viewModel.onRefresh()
+            advanceUntilIdle()
+
+            assertEquals(0, viewModel.uiState.value.kkugiCheer)
+            assertEquals(
+                1500,
+                viewModel.uiState.value.calorie
+                    ?.intakeKcal,
+            )
+        }
+
+    @Test
+    fun retryReloadsCalorie() =
+        runTest {
+            val repository = FakeHomeRepository(calorieError = serverError)
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.calorieError)
+
+            repository.calorieError = null
+            viewModel.onRetry()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(2, repository.calorieCalls)
+            assertEquals(2, repository.calls)
+            assertEquals(1280, state.calorie?.intakeKcal)
+            assertFalse(state.calorieError)
         }
 
     private fun TestScope.collectEvents(viewModel: HomeViewModel): List<HomeEvent> {

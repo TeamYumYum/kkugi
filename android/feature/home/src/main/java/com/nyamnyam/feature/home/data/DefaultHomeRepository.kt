@@ -1,26 +1,34 @@
 package com.nyamnyam.feature.home.data
 
 import com.nyamnyam.core.network.apiCall
+import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
 import com.nyamnyam.feature.home.data.model.HomeStreaks
+import com.nyamnyam.feature.home.data.model.TodayCalorie
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 
 /**
- * [HomeRepository] 구현. 성장 조회 API(`GET /api/v1/growth/me`)를 불러 홈이 쓰는 스트릭 값만 [HomeStreaks]로 옮긴다.
+ * [HomeRepository] 구현. 성장 조회 API(`GET /api/v1/growth/me`)를 불러 홈이 쓰는 스트릭 값만 [HomeStreaks]로 옮기고,
+ * 칼로리 요약 API(`GET /api/v1/daily-summaries/{date}`)를 불러 [TodayCalorie]로 옮긴다(S15P31E101-208).
  * 같은 응답을 성장 탭(`DefaultGrowthRepository`)도 따로 매핑한다. 계약이 바뀌면 두 곳을 함께 고친다(ADR-0028 결과).
  * feature 모듈은 Room을 쓰지 않으며, 마지막 값은 ViewModel 메모리에만 둔다(ADR-0023, 플랜 S15P31E101-194 D5).
  *
  * 실패는 모두 `ApiException`으로 던진다. 연결 실패는 `apiCall`이 `ApiException.NETWORK`로 바꾼다.
  *
- * @param clock 받은 시각([HomeStreaks.loadedAt])을 정한다. 테스트가 고정한다
+ * @param clock 받은 시각([HomeStreaks.loadedAt], [TodayCalorie.loadedAt])과 칼로리 요약의 한국 시간 오늘을 정한다. 테스트가 고정한다
  */
 class DefaultHomeRepository internal constructor(
     private val service: GrowthService,
+    private val coachingService: CoachingService,
     private val clock: Clock,
 ) : HomeRepository {
     @Inject
-    constructor(service: GrowthService) : this(service, Clock.systemUTC())
+    constructor(service: GrowthService, coachingService: CoachingService) : this(service, coachingService, Clock.systemUTC())
 
     override suspend fun loadStreaks(): HomeStreaks {
         val response = apiCall({ service.me() }) { it.data }
@@ -30,5 +38,30 @@ class DefaultHomeRepository internal constructor(
             workoutWeeks = response.workout.currentWeeks,
             loadedAt = clock.instant(),
         )
+    }
+
+    /**
+     * 날짜는 불러올 때마다 한국 시간 오늘로 정한다(REQ-NF-06). 자정을 넘겨 다시 불러오면 새 날짜를 읽는다.
+     * 남은 칼로리는 서버 값을 따로 반올림하지 않고 반올림한 목표에서 섭취를 뺀다. 화면의 목표·섭취·남은 칼로리가 1kcal도 어긋나지 않게 한다(리뷰 F2)
+     */
+    override suspend fun loadTodayCalorie(): TodayCalorie {
+        val today = LocalDate.now(clock.withZone(KOREA))
+        val response = apiCall({ coachingService.dailySummary(today.toString()) }) { it.data }
+        val target = response.targetKcal?.toKcal()
+        return TodayCalorie(
+            date = LocalDate.parse(response.date),
+            goalReady = response.goalReady,
+            targetKcal = target,
+            intakeKcal = response.intakeKcal,
+            remainingKcal = if (target != null && response.remainingKcal != null) target - response.intakeKcal else null,
+            loadedAt = clock.instant(),
+        )
+    }
+
+    private companion object {
+        val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
+
+        /** 소수 첫째 자리까지 오는 kcal를 반올림해 정수로 보인다(D6) */
+        fun BigDecimal.toKcal(): Int = setScale(0, RoundingMode.HALF_UP).intValueExact()
     }
 }
