@@ -19,7 +19,7 @@ import org.hibernate.annotations.CreationTimestamp;
 
 /**
  * 하루 목표(ERD 5장 {@code daily_goal}, 모델 문서 2.2). 회원·날짜당 하나이고, 만들 때 그날 열린 계획의 목표 칼로리를 복사해 이후 바꾸지 않는다
- * (Q-COACH-03). 달성 판정은 S15P31E101-167에서 더한다.
+ * (Q-COACH-03). 그날이 끝나면 한 번 판정하고 그 결과를 뒤집지 않는다(REQ-COACH-11, Q-COACH-11).
  */
 @Entity
 @Table(
@@ -31,6 +31,9 @@ import org.hibernate.annotations.CreationTimestamp;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class DailyGoal {
+
+    private static final BigDecimal LOWER_RATIO = new BigDecimal("0.9");
+    private static final BigDecimal UPPER_RATIO = new BigDecimal("1.1");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -49,6 +52,18 @@ public class DailyGoal {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    /** 판정 결과. null이면 아직 판정 전이다. */
+    @Column(name = "is_achieved")
+    private Boolean achieved;
+
+    /** 판정한 한국 시각. 미달성도 기록한다. */
+    @Column(name = "judged_at")
+    private LocalDateTime judgedAt;
+
+    /** 판정할 때 읽은 그날 섭취 칼로리. 자정 뒤 늦게 들어온 식사로 합계가 바뀌어도 판정 근거가 남는다. */
+    @Column(name = "intake_kcal")
+    private Integer intakeKcal;
 
     /**
      * 하루 목표 날짜를 확인한다. 오늘보다 뒤면 {@link ErrorCode#INVALID_INPUT}. 미리 만들면 그 사이 계획이 바뀌어도 옛 값이 굳는다. 저장소를
@@ -76,5 +91,28 @@ public class DailyGoal {
         goal.goalDate = goalDate;
         goal.targetKcal = plan.getTargetKcal();
         return goal;
+    }
+
+    /**
+     * 그날 섭취로 달성 여부를 판정한다. 섭취가 목표의 90% 이상 110% 이하이면 달성이다(Q-COACH-10, 양 끝 포함). MVP1은 운동 소모를 더하지 않는다.
+     * 이미 판정된 목표는 바꾸지 않는다(Q-COACH-11).
+     *
+     * @return 이번에 판정했으면 true, 이미 판정되어 있었으면 false
+     */
+    public boolean judge(int intakeKcal, LocalDateTime judgedAt) {
+        if (isJudged()) {
+            return false;
+        }
+        BigDecimal intake = BigDecimal.valueOf(intakeKcal);
+        this.achieved =
+                intake.compareTo(targetKcal.multiply(LOWER_RATIO)) >= 0
+                        && intake.compareTo(targetKcal.multiply(UPPER_RATIO)) <= 0;
+        this.intakeKcal = intakeKcal;
+        this.judgedAt = judgedAt;
+        return true;
+    }
+
+    public boolean isJudged() {
+        return achieved != null;
     }
 }

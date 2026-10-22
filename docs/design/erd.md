@@ -373,8 +373,9 @@ erDiagram
         bigint member_id "Member ID 참조"
         date goal_date
         decimal target_kcal
-        boolean achieved
-        datetime achieved_at
+        boolean is_achieved "NULL이면 판정 전"
+        datetime judged_at
+        int intake_kcal "판정할 때 읽은 섭취"
         datetime created_at
     }
     weight_record {
@@ -403,10 +404,11 @@ erDiagram
     }
 ```
 
-- `program` 행 하나는 코칭 계획의 버전 하나다. 회원당 `ended_on`이 비어 있는 행은 하나이고, 새 버전을 만들 때 이전 행을 닫는다([모델 문서](./models/coaching.md) 2.2). 물리 스키마는 생성 열 `open_member_id`(`ended_on`이 비면 `member_id`)에 유일 키를 두어 이 규칙을 DB가 막는다. `calc_input`의 생년월일은 `yyyy-MM-dd` 문자열이고, 읽을 때 모르는 속성은 무시한다. 목표 칼로리와 영양 비율은 계산식이 소수 첫째 자리로 반올림하므로 `DECIMAL(7,1)`과 `DECIMAL(4,1)`이다(스키마 규칙 2장의 `DECIMAL(8,2)` 가정의 예외). `recalc_requested_at`은 REQ-COACH-17 작업에서, `daily_goal.achieved`·`achieved_at`은 달성 판정 작업(S15P31E101-167)에서 추가한다.
+- `program` 행 하나는 코칭 계획의 버전 하나다. 회원당 `ended_on`이 비어 있는 행은 하나이고, 새 버전을 만들 때 이전 행을 닫는다([모델 문서](./models/coaching.md) 2.2). 물리 스키마는 생성 열 `open_member_id`(`ended_on`이 비면 `member_id`)에 유일 키를 두어 이 규칙을 DB가 막는다. `calc_input`의 생년월일은 `yyyy-MM-dd` 문자열이고, 읽을 때 모르는 속성은 무시한다. 목표 칼로리와 영양 비율은 계산식이 소수 첫째 자리로 반올림하므로 `DECIMAL(7,1)`과 `DECIMAL(4,1)`이다(스키마 규칙 2장의 `DECIMAL(8,2)` 가정의 예외). `recalc_requested_at`은 REQ-COACH-17 작업에서 추가한다.
 - `daily_goal.target_kcal`은 만들 때의 값을 보관하고 이후 바꾸지 않는다(Q-COACH-03).
 - `weight_record(member_id, recorded_on)` 유일. 같은 날 다시 기록하면 행을 갱신한다(Q-COACH-15).
-- `daily_goal(member_id, goal_date)` 유일. `DailyGoalAchieved`를 하루 1회만 발행하는 근거.
+- `daily_goal(member_id, goal_date)` 유일. 판정 결과 `DailyGoalJudged`를 날짜마다 한 번만 발행하는 근거.
+- `daily_goal`의 판정 칸(S15P31E101-167): `is_achieved`가 NULL이면 판정 전이고, 판정한 뒤에는 바꾸지 않는다(Q-COACH-11). 미달성도 판정 시각이 있으므로 `achieved_at`이 아니라 `judged_at`이다. `intake_kcal`은 판정할 때 읽은 Meal 섭취이고, 자정 뒤 늦게 들어온 식사로 합계가 바뀌어도 판정 근거가 남는다. Meal 공개 조회가 정수를 주므로 `INT`다(스키마 규칙 2장 kcal `DECIMAL(8,2)`의 예외).
 - `weekly_report(member_id, week_start)` 유일.
 - 운동 소모 kcal는 저장하지 않고 조회 시점에 Workout 공개 조회 또는 이벤트 수신 값으로 계산한다 (가정, 미결).
 - RAG 채팅 이력 테이블은 RAG 스토리에서 결정한다.
@@ -452,7 +454,7 @@ erDiagram
 - 스트릭 값은 그 회원의 판정 기록 전체로 다시 센 결과를 저장해 둔 것이다. 늦게 도착한 판정도 기록하고 다시 센다(모델 문서 규칙 5).
 - 성장 기록이 아직 없는 회원의 판정 결과도 판정 기록으로 보관한다. 성장을 시작할 때 이 기록으로 스트릭을 센다(모델 문서 규칙 13).
 - 판정 기록은 만든 뒤 바뀌지 않으므로 `updated_at`을 두지 않는다.
-- 판정 기록 테이블에 `growth_` 접두사를 붙였다. Coaching의 하루 목표 달성 판정(`daily_goal.achieved`)과 이름이 헷갈리지 않게 하려는 것이다(스키마 규칙 1장 "충돌할 때만 접두사").
+- 판정 기록 테이블에 `growth_` 접두사를 붙였다. Coaching의 하루 목표 달성 판정(`daily_goal.is_achieved`)과 이름이 헷갈리지 않게 하려는 것이다(스키마 규칙 1장 "충돌할 때만 접두사").
 
 ### MVP3 예정 (아직 만들지 않음)
 
@@ -505,11 +507,11 @@ erDiagram
 | 이벤트 | 발행 측 쓰기 | 구독 측 쓰기 |
 |---|---|---|
 | `MemberOnboarded` | `member.onboarded_at`, `member_profile` | `program` / `growth_status`. `daily_goal`은 이벤트가 아니라 그 날짜를 처음 조회할 때 만든다 |
-| `MealRecorded` | `meal`, `meal_item`, (`meal_prediction`, `meal_correction`) | `daily_goal.achieved` 평가 / `xp_log`, `growth_status` |
+| `MealRecorded` | `meal`, `meal_item`, (`meal_prediction`, `meal_correction`) | 없음(Coaching은 자정 판정과 오늘 요약에서 Meal 합계를 조회한다) / `xp_log`, `growth_status` |
 | `MealCorrected` | 위와 같음 | 없음(검수는 관리자가 `correction_review`에) |
 | `WorkoutSessionCompleted` | `workout_session`, `workout_set`, `personal_record` | `adjustment`(경로 미결) / `xp_log`, `member_badge` |
 | `WeightRecorded` | `weight_record` | `program`(재조정 시 새 행) |
-| `DailyGoalAchieved` | `daily_goal.achieved_at` | `growth_status.streak_days`, `member_badge` |
+| `DailyGoalJudged` | `daily_goal.is_achieved`·`judged_at`·`intake_kcal` | `growth_daily_judgment`, `growth_record` 식단 스트릭 |
 
 ## 9. 미결
 
