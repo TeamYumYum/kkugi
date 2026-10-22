@@ -31,7 +31,7 @@ MVP 이벤트 목록(초안):
 | `MealCorrected` | Meal | Admin/ML(수정 데이터 적재) |
 | `WorkoutSessionCompleted` | Workout | Coaching(adjust 호출·칼로리 밸런스), Growth(XP·Streak·PR 뱃지) |
 | `WeightRecorded` | Coaching | Coaching 내부(추세 재조정) |
-| `DailyGoalAchieved` | Coaching | Growth(Streak) |
+| `DailyGoalJudged` | Coaching | Growth(Streak). 달성하지 못한 날도 발행한다. 초안 이름 `DailyGoalAchieved`에서 바꿨다(S15P31E101-167) |
 
 ## 근거
 
