@@ -106,4 +106,3 @@ Coaching·Growth로 나가는 사실과 조회는 컨텍스트 맵의 관계가 
 ## 6. 결정이 필요한 것
 
 - Member → Coaching(`제안`), Member → Growth(`초안`) 관계가 `결정`이 되면 2.2의 `가정` 표시를 지운다. 참여: Member, Coaching, Growth.
-- Q-MEMBER-12의 몸무게 범위는 Coaching의 체중과 같게 맞췄다. Coaching 관리자가 확인하면 요구사항의 제안 표시를 지운다. 참여: Member, Coaching.
