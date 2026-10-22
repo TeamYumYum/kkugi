@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 상태 | 초안 (제안). [ADR-0019](../adr/0019-jwt-resource-server-auth.md)가 채택되면 초안 표시를 지운다 |
+| 상태 | 현행. [ADR-0019](../adr/0019-jwt-resource-server-auth.md) 채택(2026-10-22) |
 | 소유 | 백엔드 공통 담당·Member 관리자([역할 분배](../roles.md)). 구현이 바뀌면 현행에 맞춰 고친다 |
 | 관련 | [ADR-0019](../adr/0019-jwt-resource-server-auth.md), [API 공통 규약 2·5·6장](../api/conventions.md), [Member 요구사항](../requirements/member.md) REQ-MEMBER-01·02·04, Q-MEMBER-03, [논리 ERD 2장](../design/erd.md), [Secret 규칙](../secret-environment-variables.md), `backend/.../global/security/SecurityConfig.java` |
 
