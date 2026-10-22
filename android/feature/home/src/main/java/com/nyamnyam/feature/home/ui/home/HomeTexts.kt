@@ -1,12 +1,16 @@
 package com.nyamnyam.feature.home.ui.home
 
+import com.nyamnyam.feature.home.data.model.TodayCalorie
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * 홈 문구. 값에 따라 달라지는 문장과 화면 낭독 문구를 한곳에 모아 단위 테스트한다. 모든 문구는 해요체다.
  * 스트릭 값은 화면 설계 `home`·`home-new`의 스트릭 타일을 따른다(0은 "오늘 시작", "이번 주 시작", REQ-GROWTH-01).
+ * 칼로리 문구는 화면 설계 `home`의 `hm-hero`·`kcalBlock`과 `home-new`를 따른다(REQ-HOME-03, 플랜 S15P31E101-208).
  */
 internal object HomeTexts {
     /** 앱바 로고 */
@@ -15,7 +19,7 @@ internal object HomeTexts {
     /** 꾸기 그림의 대체 텍스트(규격 7.5) */
     const val KKUGI_DESCRIPTION = "꾸기"
 
-    /** 꾸기 영역 제목. 오늘 칼로리 요약(-208)이 들어오면 남은 칼로리 문장으로 바뀐다 */
+    /** 꾸기 영역 제목. 오늘 칼로리가 없거나 목표가 준비되지 않았을 때 쓴다([heroTitle]) */
     const val HERO_TITLE = "오늘 먹은 식사를\n찍어 볼까요?"
 
     /** 꾸기 영역 설명 */
@@ -34,16 +38,38 @@ internal object HomeTexts {
 
     const val CALORIE_TITLE = "오늘 칼로리"
 
-    /** 오늘 칼로리 값 자리표시. 오늘 칼로리 요약(-208)이 실제 값으로 바꾼다(D7) */
-    const val CALORIE_PLACEHOLDER = "—"
+    const val CALORIE_EATEN = "먹었어요"
+    const val CALORIE_REMAINING = "남았어요"
 
-    /** 칼로리 자리표시의 낭독 문구. 온보딩 직후의 "목표 계산 중"과 헷갈리지 않게 다르게 쓴다(D7) */
-    const val CALORIE_PLACEHOLDER_DESCRIPTION = "오늘 칼로리 요약은 준비 중이에요"
+    /** 목표보다 더 먹었을 때 남은 칼로리 자리의 이름. 음수 대신 넘은 만큼을 보인다(D2) */
+    const val CALORIE_OVER = "더 먹었어요"
+
+    /** 목표가 아직 준비되지 않았을 때의 배지(D5, 화면 설계 `home-new`) */
+    const val CALORIE_CALCULATING = "계산 중"
+
+    /** 목표가 아직 없을 때 값 자리 */
+    const val CALORIE_NO_VALUE = "—"
+
+    const val GOAL_CALCULATING = "목표 계산 중"
+
+    /** 목표가 아직 없을 때의 안내. 당겨서 새로고침으로 다시 읽는다(D5) */
+    const val CALORIE_PREPARING_NOTICE = "입력한 목표와 신체 정보로 하루 목표를 만들고 있어요. 화면을 당기면 다시 확인해요."
+
+    /** 꾸기 영역 설명(목표 준비 전). 화면 설계 `home-new` */
+    const val HERO_SUBTITLE_PREPARING = "꾸기가 하루 목표를 계산하고 있어요"
+
+    /** 처음 칼로리 불러오기가 오류(오프라인 아님)로 끝났을 때 */
+    const val CALORIE_LOAD_FAILED = "오늘 칼로리를 불러오지 못했어요"
+
+    /** 처음부터 연결이 없어 오늘 칼로리가 없을 때 */
+    const val CALORIE_NO_CONNECTION = "연결되면 오늘 칼로리를 불러올게요"
+
+    const val CALORIE_LOADING_DESCRIPTION = "오늘 칼로리를 불러오는 중이에요"
 
     const val OFFLINE_TITLE = "인터넷 연결이 없어요"
 
     /** 처음부터 연결이 없어 보여 줄 값이 없을 때의 배너 설명 */
-    const val NO_CONNECTION = "연결되면 스트릭을 불러올게요. 식사 기록도 연결된 뒤에 할 수 있어요."
+    const val NO_CONNECTION = "연결되면 스트릭과 칼로리를 불러올게요. 식사 기록도 연결된 뒤에 할 수 있어요."
 
     /** 다시 불러오다 오류(오프라인 아님)가 났을 때 */
     const val REFRESH_FAILED = "최신 기록을 불러오지 못해 이전 값을 보여 드려요."
@@ -86,6 +112,65 @@ internal object HomeTexts {
         } else {
             NO_CONNECTION
         }
+
+    /** 천 단위 쉼표를 넣은 kcal 숫자. 예: 2100 -> "2,100"(D6) */
+    fun kcal(value: Int): String = NUMBER.format(value)
+
+    /**
+     * 꾸기 영역 제목. 목표가 준비되었으면 남은 칼로리 문장이고(화면 설계 `hm-hero`), 목표보다 더 먹었으면 넘은 만큼을 보인다(D2).
+     * 오늘 칼로리가 없거나 목표가 준비되지 않았으면 기본 제목이다.
+     */
+    fun heroTitle(calorie: TodayCalorie?): String {
+        val remaining = calorie?.remainingKcal
+        return when {
+            calorie == null || !calorie.goalReady || remaining == null -> HERO_TITLE
+            remaining >= 0 -> "오늘 ${kcal(remaining)}kcal\n더 먹을 수 있어요"
+            else -> "오늘 ${kcal(-remaining)}kcal\n더 먹었어요"
+        }
+    }
+
+    /** 꾸기 영역 설명. 목표가 준비되었으면 "목표 2,100kcal 중 1,280kcal 먹었어요"다 */
+    fun heroSubtitle(calorie: TodayCalorie?): String {
+        val target = calorie?.targetKcal
+        return when {
+            calorie == null -> HERO_SUBTITLE
+            !calorie.goalReady || target == null -> HERO_SUBTITLE_PREPARING
+            else -> "목표 ${kcal(target)}kcal 중 ${kcal(calorie.intakeKcal)}kcal 먹었어요"
+        }
+    }
+
+    /** 화면 문장의 낭독 문구. 화면 낭독기가 "kcal"를 단위로 읽게 바꾸고 줄바꿈을 띄어쓰기로 바꾼다 */
+    fun spoken(text: String): String = text.replace("kcal", "킬로칼로리").replace("\n", " ")
+
+    /** 남은 칼로리 자리의 이름. 목표보다 더 먹었으면 [CALORIE_OVER]다(D2) */
+    fun remainingLabel(remainingKcal: Int?): String = if (remainingKcal != null && remainingKcal < 0) CALORIE_OVER else CALORIE_REMAINING
+
+    /** 남은 칼로리 자리의 값. 목표가 없으면 [CALORIE_NO_VALUE], 음수면 넘은 만큼의 절댓값이다(D2) */
+    fun remainingValue(remainingKcal: Int?): String = if (remainingKcal == null) CALORIE_NO_VALUE else kcal(kotlin.math.abs(remainingKcal))
+
+    /** 진행 막대 아래 오른쪽 문구. 예: "목표 2,100kcal" */
+    fun goalLabel(targetKcal: Int?): String = if (targetKcal == null) GOAL_CALCULATING else "목표 ${kcal(targetKcal)}kcal"
+
+    /** 진행 막대 비율. 섭취 ÷ 목표를 0~1로 자른다. 목표가 없거나 0 이하이면 0이다 */
+    fun calorieProgress(calorie: TodayCalorie): Float {
+        val target = calorie.targetKcal ?: return 0f
+        if (target <= 0) return 0f
+        return (calorie.intakeKcal.toFloat() / target).coerceIn(0f, 1f)
+    }
+
+    /** 칼로리 구역 전체의 낭독 문구. 숫자 칸과 막대를 따로 읽지 않고 한 문장으로 읽는다 */
+    fun calorieDescription(calorie: TodayCalorie): String {
+        val eaten = "${kcal(calorie.intakeKcal)}킬로칼로리"
+        val target = calorie.targetKcal
+        val remaining = calorie.remainingKcal
+        return when {
+            !calorie.goalReady || target == null || remaining == null -> "$CALORIE_TITLE, $eaten 먹었어요. 하루 목표를 계산하고 있어요"
+            remaining >= 0 -> "$CALORIE_TITLE, $eaten 먹었고 ${kcal(remaining)}킬로칼로리 남았어요. 목표 ${kcal(target)}킬로칼로리"
+            else -> "$CALORIE_TITLE, $eaten 먹었고 목표보다 ${kcal(-remaining)}킬로칼로리 더 먹었어요. 목표 ${kcal(target)}킬로칼로리"
+        }
+    }
+
+    private val NUMBER: NumberFormat = NumberFormat.getIntegerInstance(Locale.KOREA)
 
     private val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
     private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")

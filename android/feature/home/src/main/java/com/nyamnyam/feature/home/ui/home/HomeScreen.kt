@@ -1,6 +1,10 @@
 package com.nyamnyam.feature.home.ui.home
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,9 +32,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,7 +48,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -55,13 +65,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import com.nyamnyam.designsystem.component.KkugiBadge
+import com.nyamnyam.designsystem.component.KkugiBadgeTone
 import com.nyamnyam.designsystem.component.KkugiButton
 import com.nyamnyam.designsystem.component.KkugiButtonSize
 import com.nyamnyam.designsystem.component.KkugiCallout
+import com.nyamnyam.designsystem.component.KkugiCalloutTone
 import com.nyamnyam.designsystem.component.KkugiCard
 import com.nyamnyam.designsystem.component.KkugiCardStyle
 import com.nyamnyam.designsystem.component.KkugiDivider
 import com.nyamnyam.designsystem.component.KkugiPageBanner
+import com.nyamnyam.designsystem.component.KkugiProgressBar
 import com.nyamnyam.designsystem.component.KkugiSectionHeader
 import com.nyamnyam.designsystem.component.KkugiSkeleton
 import com.nyamnyam.designsystem.component.KkugiSnackbarHost
@@ -70,7 +84,9 @@ import com.nyamnyam.designsystem.icon.KkugiIcons
 import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.designsystem.theme.tabularNumbers
 import com.nyamnyam.feature.home.data.model.HomeStreaks
+import com.nyamnyam.feature.home.data.model.TodayCalorie
 import java.time.Instant
+import java.time.LocalDate
 import com.nyamnyam.designsystem.R as DesignR
 
 // 아래 크기는 화면 설계(screens/home.js)의 홈 값이다. 규격 토큰에 없는 구성 요소 크기만 이름을 붙여 둔다.
@@ -94,6 +110,16 @@ private val STREAK_TILE_PADDING = 12.dp
 private val STREAK_VALUE_SKELETON_WIDTH = 56.dp
 private val STREAK_VALUE_SKELETON_HEIGHT = 22.dp
 
+/** 칼로리 숫자 스켈레톤 크기 */
+private val CALORIE_VALUE_SKELETON_WIDTH = 64.dp
+private val CALORIE_VALUE_SKELETON_HEIGHT = 22.dp
+
+/** 섭취가 늘었을 때 꾸기가 뛰어오르는 높이(D4) */
+private val CHEER_JUMP = 12.dp
+
+/** 꾸기가 뛰어오르는 시간(ms). 짧게 한 번만 움직인다(D4) */
+private const val CHEER_RISE_MILLIS = 160
+
 /** 오프라인 촬영 버튼의 포커스 링. 공통 버튼의 SEED 포커스 링과 같은 굵기 2dp, 요소에서 2dp 간격이다(규격 18) */
 private val FOCUS_RING_WIDTH = 2.dp
 private val FOCUS_RING_GAP = 2.dp
@@ -113,8 +139,9 @@ data class HomeActions(
 /**
  * 상태와 콜백만 받는 무상태 홈 화면. ViewModel은 받지 않는다(규칙 screen-no-viewmodel-param). 상태 수집은 [HomeRoute]가 맡는다.
  *
- * 화면 설계 `home`의 MVP1 뼈대다. 상단 줄(로고), 꾸기와 촬영 버튼, 식단 스트릭(일)·운동 스트릭(주) 타일, 오늘 칼로리 자리표시 순서다.
- * 남은 칼로리 문장과 오늘 칼로리 값(-208), 카메라 연결(-209), 새 뱃지·말풍선(MVP3), 오늘 먹은 것은 아직 없다.
+ * 화면 설계 `home`의 MVP1 뼈대다. 상단 줄(로고), 꾸기와 촬영 버튼, 식단 스트릭(일)·운동 스트릭(주) 타일, 오늘 칼로리 순서다.
+ * 꾸기 영역 제목은 남은 칼로리 문장이고, 같은 날 섭취가 늘면 꾸기가 한 번 뛴다(S15P31E101-208 D4).
+ * 카메라 연결(-209), 새 뱃지·말풍선(MVP3), 운동 소모·영양소·오늘 먹은 것(MVP1 제외, S15P31E101-208 D1)은 없다.
  * 오프라인이면 맨 위에 배너를 두고 마지막 값을 그대로 보이며 촬영 버튼을 비활성 모양으로 그린다(REQ-HOME-06). 하단 탭 바는 앱 셸이 둔다.
  * 당겨서 새로고침을 쓰기 어려운 화면 낭독기 사용자를 위해 꾸기 영역 제목과 상단 안내에 "새로고침" 접근성 동작을 단다(리뷰 U4).
  */
@@ -138,13 +165,15 @@ fun HomeScreen(
                 Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     StatusNotice(uiState = uiState, onRefresh = actions.onRefresh)
                     KkugiHero(
+                        calorie = uiState.calorie,
+                        kkugiCheer = uiState.kkugiCheer,
                         captureUnavailable = uiState.isCaptureUnavailable,
                         onCapture = actions.onCapture,
                         onRefresh = actions.onRefresh,
                     )
                     StreakArea(uiState = uiState, onRetry = actions.onRetry)
                     KkugiDivider()
-                    CaloriePlaceholder()
+                    CalorieSection(uiState = uiState, onRetry = actions.onRetry)
                     Spacer(modifier = Modifier.height(spacing.x4))
                 }
             }
@@ -210,7 +239,7 @@ private fun HomeTopBar(onOpenDevMenu: (() -> Unit)?) {
 
 /**
  * 본문 맨 위 안내. 오프라인이면 페이지 배너(마지막 값이 있으면 기준 시각, 없으면 연결 없음 안내)를,
- * 값이 있는데 다시 불러오다 오류가 나면 한 줄 안내를 둔다. 처음부터 오류면 스트릭 자리에서 다시 시도를 보인다.
+ * 값이 있는데 다시 불러오다 오류가 나면 한 줄 안내를 둔다. 처음부터 오류면 스트릭이나 칼로리 자리에서 다시 시도를 보인다.
  */
 @Composable
 private fun StatusNotice(
@@ -228,7 +257,7 @@ private fun StatusNotice(
                 modifier = noticeModifier.refreshAction(onRefresh),
             )
         // 안내는 하위를 합치지 않으므로 합쳐서 글자와 새로고침 동작을 한 노드에 둔다
-        uiState.hasError && uiState.streaks != null ->
+        (uiState.hasError && uiState.streaks != null) || (uiState.calorieError && uiState.calorie != null) ->
             KkugiCallout(
                 text = HomeTexts.REFRESH_FAILED,
                 modifier = noticeModifier.semantics(mergeDescendants = true) {}.refreshAction(onRefresh),
@@ -238,10 +267,13 @@ private fun StatusNotice(
 
 /**
  * 꾸기 영역(`.hm-hero`). 연한 주황 카드 안에 제목과 꾸기, 촬영 버튼을 둔다. 오프라인이면 화면 설계 `home-offline`처럼 회색 카드다.
- * 남은 칼로리 문장은 오늘 칼로리 요약(-208)이 채운다.
+ * 제목은 남은 칼로리 문장이다(목표 준비 전과 값이 없을 때는 기본 문장, [HomeTexts.heroTitle]).
+ * [kkugiCheer]가 바뀔 때마다 꾸기가 한 번 짧게 뛰어오른다(S15P31E101-208 D4, REQ-HOME-05).
  */
 @Composable
 private fun KkugiHero(
+    calorie: TodayCalorie?,
+    kkugiCheer: Int,
     captureUnavailable: Boolean,
     onCapture: () -> Unit,
     onRefresh: () -> Unit,
@@ -249,6 +281,18 @@ private fun KkugiHero(
     val colors = KkugiTheme.colors
     val spacing = KkugiTheme.spacing
     val typography = KkugiTheme.typography
+    val title = HomeTexts.heroTitle(calorie)
+    val subtitle = HomeTexts.heroSubtitle(calorie)
+    val jumpPx = with(LocalDensity.current) { CHEER_JUMP.toPx() }
+    val jump = remember { Animatable(0f) }
+    // 이미 뛴 값. 탭을 오가거나 화면을 돌려 다시 그려도 같은 값으로는 다시 뛰지 않는다(리뷰 F1)
+    var handledCheer by rememberSaveable { mutableIntStateOf(kkugiCheer) }
+    LaunchedEffect(kkugiCheer) {
+        if (kkugiCheer == handledCheer) return@LaunchedEffect
+        handledCheer = kkugiCheer
+        jump.animateTo(-jumpPx, tween(CHEER_RISE_MILLIS))
+        jump.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+    }
     Column(
         modifier =
             Modifier
@@ -261,15 +305,23 @@ private fun KkugiHero(
         Row(verticalAlignment = Alignment.Bottom) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = HomeTexts.HERO_TITLE,
-                    // 모든 상태에서 보이는 제목이므로 새로고침 동작을 여기에 둔다(리뷰 U4)
-                    modifier = Modifier.semantics { heading() }.refreshAction(onRefresh),
+                    text = title,
+                    // 모든 상태에서 보이는 제목이므로 새로고침 동작을 여기에 둔다(리뷰 U4). "kcal"는 단위로 읽게 바꾼다
+                    modifier =
+                        Modifier
+                            .semantics {
+                                heading()
+                                contentDescription = HomeTexts.spoken(title)
+                            }.refreshAction(onRefresh),
                     style = typography.t8.copy(fontWeight = FontWeight.Bold),
                     color = colors.fgNeutral,
                 )
                 Text(
-                    text = HomeTexts.HERO_SUBTITLE,
-                    modifier = Modifier.padding(top = spacing.x1),
+                    text = subtitle,
+                    modifier =
+                        Modifier
+                            .padding(top = spacing.x1)
+                            .semantics { contentDescription = HomeTexts.spoken(subtitle) },
                     style = typography.t4,
                     color = colors.fgNeutralMuted,
                 )
@@ -278,7 +330,12 @@ private fun KkugiHero(
                 painter = painterResource(DesignR.drawable.kkugi_character_front),
                 // 꾸기 그림의 대체 텍스트(규격 7.5)
                 contentDescription = HomeTexts.KKUGI_DESCRIPTION,
-                modifier = Modifier.padding(start = spacing.x2).width(CHARACTER_WIDTH).aspectRatio(CHARACTER_ASPECT_RATIO),
+                modifier =
+                    Modifier
+                        .padding(start = spacing.x2)
+                        .width(CHARACTER_WIDTH)
+                        .aspectRatio(CHARACTER_ASPECT_RATIO)
+                        .graphicsLayer { translationY = jump.value },
             )
         }
         CaptureButton(
@@ -459,46 +516,193 @@ private fun StreakLoadFailed(onRetry: () -> Unit) {
 }
 
 /**
- * 오늘 칼로리 자리표시(D7). 카드를 숨기지 않고 값 자리에 "—"를 둔다. 화면 낭독기에는 "오늘 칼로리 요약은 준비 중이에요"로 읽힌다.
- * 오늘 칼로리 요약(-208)이 이 자리를 실제 값으로 바꾼다.
+ * 오늘 칼로리(`kcalBlock`, REQ-HOME-03). 먹었어요·남았어요 숫자, 섭취 진행 막대, 목표를 둔다. 화면 낭독기에는 한 문장으로 읽힌다.
+ * 목표가 아직 없으면 "계산 중" 배지와 안내를 보이고 오류로 보이지 않는다(S15P31E101-208 D5). 목표보다 더 먹으면 넘은 만큼을 보인다(D2).
+ * 처음 불러오는 동안은 스켈레톤을, 처음부터 실패하면 안내를 둔다. 오류면 다시 시도 버튼도 둔다(D3).
  */
 @Composable
-private fun CaloriePlaceholder() {
+private fun CalorieSection(
+    uiState: HomeUiState,
+    onRetry: () -> Unit,
+) {
+    val calorie = uiState.calorie
+    val calculating = calorie != null && !calorie.goalReady
+    KkugiSectionHeader(
+        title = HomeTexts.CALORIE_TITLE,
+        trailing =
+            if (calculating) {
+                { KkugiBadge(text = HomeTexts.CALORIE_CALCULATING, tone = KkugiBadgeTone.Informative) }
+            } else {
+                null
+            },
+    )
+    when {
+        calorie != null -> CalorieValues(calorie = calorie)
+        uiState.isLoading -> CalorieValues(calorie = null)
+        uiState.calorieError -> CalorieLoadFailed(onRetry = onRetry)
+        else -> CalorieNotice(text = HomeTexts.CALORIE_NO_CONNECTION)
+    }
+}
+
+/** 숫자 두 칸과 진행 막대. [calorie]가 null이면 숫자 자리에 스켈레톤을 둔다 */
+@Composable
+private fun CalorieValues(calorie: TodayCalorie?) {
     val spacing = KkugiTheme.spacing
-    KkugiSectionHeader(title = HomeTexts.CALORIE_TITLE)
+    val colors = KkugiTheme.colors
+    val semanticsModifier =
+        if (calorie != null) {
+            Modifier.clearAndSetSemantics { contentDescription = HomeTexts.calorieDescription(calorie) }
+        } else {
+            Modifier.semantics { contentDescription = HomeTexts.CALORIE_LOADING_DESCRIPTION }
+        }
+    Column(modifier = semanticsModifier.fillMaxWidth().padding(horizontal = spacing.globalGutter)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.x4)) {
+            CalorieNumber(
+                label = HomeTexts.CALORIE_EATEN,
+                value = calorie?.let { HomeTexts.kcal(it.intakeKcal) },
+                valueColor = colors.fgNeutral,
+                modifier = Modifier.weight(1f),
+            )
+            CalorieNumber(
+                label = HomeTexts.remainingLabel(calorie?.remainingKcal),
+                value = calorie?.let { HomeTexts.remainingValue(it.remainingKcal) },
+                valueColor = if (calorie?.remainingKcal != null) colors.fgBrand else colors.fgNeutralSubtle,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        KkugiProgressBar(
+            progress = calorie?.let { HomeTexts.calorieProgress(it) } ?: 0f,
+            modifier = Modifier.padding(top = spacing.x3).fillMaxWidth(),
+        )
+        Row(modifier = Modifier.fillMaxWidth().padding(top = spacing.x1), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(text = "0", style = KkugiTheme.typography.t2.tabularNumbers(), color = colors.fgNeutralSubtle)
+            Text(
+                text = calorie?.let { HomeTexts.goalLabel(it.targetKcal) }.orEmpty(),
+                style = KkugiTheme.typography.t2.tabularNumbers(),
+                color = colors.fgNeutralSubtle,
+            )
+        }
+    }
+    if (calorie != null && !calorie.goalReady) {
+        KkugiCallout(
+            text = HomeTexts.CALORIE_PREPARING_NOTICE,
+            modifier = Modifier.padding(start = spacing.globalGutter, top = spacing.x3, end = spacing.globalGutter),
+            tone = KkugiCalloutTone.Informative,
+        )
+    }
+}
+
+/** 숫자 한 칸. 이름 아래 큰 숫자다. [value]가 null이면 스켈레톤이다 */
+@Composable
+private fun CalorieNumber(
+    label: String,
+    value: String?,
+    valueColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Text(text = label, style = KkugiTheme.typography.t2, color = KkugiTheme.colors.fgNeutralSubtle)
+        if (value != null) {
+            Text(
+                text = value,
+                style =
+                    KkugiTheme.typography.t7
+                        .copy(fontWeight = FontWeight.Bold)
+                        .tabularNumbers(),
+                color = valueColor,
+            )
+        } else {
+            KkugiSkeleton(
+                modifier =
+                    Modifier
+                        .padding(top = KkugiTheme.spacing.betweenText)
+                        .width(CALORIE_VALUE_SKELETON_WIDTH)
+                        .height(CALORIE_VALUE_SKELETON_HEIGHT),
+            )
+        }
+    }
+}
+
+/** 처음 칼로리 불러오기가 오류(오프라인 아님)로 끝났을 때. 한 줄 안내와 다시 시도 버튼을 둔다(규격 6.4, D3) */
+@Composable
+private fun CalorieLoadFailed(onRetry: () -> Unit) {
+    val spacing = KkugiTheme.spacing
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.globalGutter),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(text = HomeTexts.CALORIE_LOAD_FAILED, color = KkugiTheme.colors.fgNeutralMuted, style = KkugiTheme.typography.t5)
+        KkugiButton(
+            text = HomeTexts.RETRY,
+            onClick = onRetry,
+            modifier = Modifier.padding(top = spacing.x3),
+            size = KkugiButtonSize.Medium,
+        )
+    }
+}
+
+/** 칼로리 자리의 한 줄 안내. 처음부터 연결이 없어 값이 없을 때 쓴다 */
+@Composable
+private fun CalorieNotice(text: String) {
     Text(
-        text = HomeTexts.CALORIE_PLACEHOLDER,
-        modifier =
-            Modifier
-                .padding(horizontal = spacing.globalGutter)
-                .heightIn(min = spacing.x10)
-                .clearAndSetSemantics { contentDescription = HomeTexts.CALORIE_PLACEHOLDER_DESCRIPTION },
-        style = KkugiTheme.typography.t7.copy(fontWeight = FontWeight.Bold),
-        color = KkugiTheme.colors.fgNeutralSubtle,
+        text = text,
+        modifier = Modifier.padding(horizontal = KkugiTheme.spacing.globalGutter).heightIn(min = KkugiTheme.spacing.x10),
+        style = KkugiTheme.typography.t4,
+        color = KkugiTheme.colors.fgNeutralMuted,
     )
 }
 
 private val PreviewStreaks =
     HomeStreaks(started = true, dietDays = 7, workoutWeeks = 2, loadedAt = Instant.parse("2026-10-21T03:05:00Z"))
 
+private val PreviewCalorie =
+    TodayCalorie(
+        date = LocalDate.parse("2026-10-21"),
+        goalReady = true,
+        targetKcal = 2100,
+        intakeKcal = 1280,
+        remainingKcal = 820,
+        loadedAt = Instant.parse("2026-10-21T03:05:00Z"),
+    )
+
 @Preview(name = "홈", showBackground = true, widthDp = 360, heightDp = 780)
 @Composable
 private fun HomeScreenPreview() {
-    KkugiTheme { HomeScreen(uiState = HomeUiState(streaks = PreviewStreaks), actions = HomeActions()) }
+    KkugiTheme { HomeScreen(uiState = HomeUiState(streaks = PreviewStreaks, calorie = PreviewCalorie), actions = HomeActions()) }
+}
+
+@Preview(name = "목표보다 더 먹음", showBackground = true, widthDp = 360, heightDp = 780)
+@Composable
+private fun HomeScreenOverPreview() {
+    KkugiTheme {
+        HomeScreen(
+            uiState = HomeUiState(streaks = PreviewStreaks, calorie = PreviewCalorie.copy(intakeKcal = 2300, remainingKcal = -200)),
+            actions = HomeActions(),
+        )
+    }
 }
 
 @Preview(name = "온보딩 직후", showBackground = true, widthDp = 360, heightDp = 780)
 @Composable
 private fun HomeScreenJustStartedPreview() {
     KkugiTheme {
-        HomeScreen(uiState = HomeUiState(streaks = PreviewStreaks.copy(dietDays = 0, workoutWeeks = 0)), actions = HomeActions())
+        HomeScreen(
+            uiState =
+                HomeUiState(
+                    streaks = PreviewStreaks.copy(dietDays = 0, workoutWeeks = 0),
+                    calorie = PreviewCalorie.copy(goalReady = false, targetKcal = null, intakeKcal = 0, remainingKcal = null),
+                ),
+            actions = HomeActions(),
+        )
     }
 }
 
 @Preview(name = "오프라인 · 마지막 값", showBackground = true, widthDp = 360, heightDp = 780)
 @Composable
 private fun HomeScreenOfflinePreview() {
-    KkugiTheme { HomeScreen(uiState = HomeUiState(streaks = PreviewStreaks, isOffline = true), actions = HomeActions()) }
+    KkugiTheme {
+        HomeScreen(uiState = HomeUiState(streaks = PreviewStreaks, calorie = PreviewCalorie, isOffline = true), actions = HomeActions())
+    }
 }
 
 @Preview(name = "오프라인 · 값 없음", showBackground = true, widthDp = 360, heightDp = 780)
@@ -516,5 +720,5 @@ private fun HomeScreenLoadingPreview() {
 @Preview(name = "오류", showBackground = true, widthDp = 360, heightDp = 780)
 @Composable
 private fun HomeScreenErrorPreview() {
-    KkugiTheme { HomeScreen(uiState = HomeUiState(hasError = true), actions = HomeActions()) }
+    KkugiTheme { HomeScreen(uiState = HomeUiState(hasError = true, calorieError = true), actions = HomeActions()) }
 }

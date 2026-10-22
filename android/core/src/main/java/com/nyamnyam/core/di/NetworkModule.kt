@@ -17,6 +17,7 @@ import com.nyamnyam.core.network.NetworkConfig
 import com.nyamnyam.core.network.TokenAuthenticator
 import com.nyamnyam.core.network.networkConverterFactory
 import com.nyamnyam.core.network.service.AuthService
+import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
 import com.nyamnyam.core.network.service.MemberService
 import dagger.Module
@@ -115,6 +116,11 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideGrowthService(retrofit: Retrofit): GrowthService = retrofit.create(GrowthService::class.java)
+
+    /** 홈(:feature:home)이 오늘 칼로리 요약을 읽는다. Coaching 화면도 같은 서비스를 쓰도록 여기서 만든다(S15P31E101-208) */
+    @Provides
+    @Singleton
+    fun provideCoachingService(retrofit: Retrofit): CoachingService = retrofit.create(CoachingService::class.java)
 
     @Provides
     @Singleton

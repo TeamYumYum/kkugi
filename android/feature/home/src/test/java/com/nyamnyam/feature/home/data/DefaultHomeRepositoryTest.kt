@@ -2,9 +2,12 @@ package com.nyamnyam.feature.home.data
 
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
+import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseGrowthSummaryResponse
+import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
 import com.nyamnyam.feature.home.data.model.HomeStreaks
+import com.nyamnyam.feature.home.data.model.TodayCalorie
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -16,10 +19,11 @@ import retrofit2.Response
 import java.io.IOException
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 
 /**
- * 플랜 S15P31E101-194 T1·T2. 성장 조회 API 응답에서 홈이 쓰는 스트릭 값만 옮기고, 받은 시각을 주입한 시계로 채우는지,
+ * 플랜 S15P31E101-194 T1·T2, 플랜 S15P31E101-208 T1~T3. 성장 조회 API 응답에서 홈이 쓰는 스트릭 값만 옮기고, 받은 시각을 주입한 시계로 채우는지,
  * 실패를 [ApiException]으로 그대로 던지는지 본다. 응답은 서버가 보내는 JSON 문자열을 [NetworkJson]으로 읽어 만든다.
  */
 class DefaultHomeRepositoryTest {
@@ -38,7 +42,7 @@ class DefaultHomeRepositoryTest {
     fun mapsStreaksAndLoadedAt() =
         runTest {
             val response = NetworkJson.decodeFromString<ApiResponseGrowthSummaryResponse>(ongoingBody)
-            val repository = DefaultHomeRepository(FakeGrowthService { Response.success(response) }, lunchTime)
+            val repository = DefaultHomeRepository(FakeGrowthService { Response.success(response) }, unusedCoaching, lunchTime)
 
             val streaks = repository.loadStreaks()
 
@@ -51,7 +55,7 @@ class DefaultHomeRepositoryTest {
     @Test
     fun propagatesApiExceptionCode() =
         runTest {
-            val offline = DefaultHomeRepository(FakeGrowthService { throw IOException("연결 끊김") }, lunchTime)
+            val offline = DefaultHomeRepository(FakeGrowthService { throw IOException("연결 끊김") }, unusedCoaching, lunchTime)
             val networkError = expectApiException { offline.loadStreaks() }
             assertNull(networkError.status)
             assertEquals(ApiException.NETWORK, networkError.code)
@@ -60,12 +64,115 @@ class DefaultHomeRepositoryTest {
             val serverDown =
                 DefaultHomeRepository(
                     FakeGrowthService { Response.error(500, body.toResponseBody("application/json".toMediaType())) },
+                    unusedCoaching,
                     lunchTime,
                 )
             val serverError = expectApiException { serverDown.loadStreaks() }
             assertEquals(500, serverError.status)
             assertEquals("INTERNAL_ERROR", serverError.code)
         }
+
+    @Test
+    fun mapsTodayCalorieForKoreanToday() =
+        runTest {
+            // 2026-10-21T15:30Z는 한국 시간 2026-10-22 00:30이다. 기기 시간대가 아니라 한국 시간으로 날짜를 정해야 한다
+            val afterMidnight = Clock.fixed(Instant.parse("2026-10-21T15:30:00Z"), ZoneOffset.UTC)
+            val body =
+                """
+                {"success":true,"data":{"date":"2026-10-22","goalReady":true,"targetKcal":2100.4,"intakeKcal":1280,
+                "remainingKcal":820.4,"asOf":"2026-10-22T00:30:00+09:00"},"error":null}
+                """.trimIndent()
+            val coaching = FakeCoachingService { Response.success(NetworkJson.decodeFromString<ApiResponseDailySummaryResponse>(body)) }
+            val repository = DefaultHomeRepository(FakeGrowthService { error("부르지 않는다") }, coaching, afterMidnight)
+
+            val calorie = repository.loadTodayCalorie()
+
+            assertEquals(listOf("2026-10-22"), coaching.dates)
+            assertEquals(
+                TodayCalorie(
+                    date = LocalDate.parse("2026-10-22"),
+                    goalReady = true,
+                    targetKcal = 2100,
+                    intakeKcal = 1280,
+                    remainingKcal = 820,
+                    loadedAt = Instant.parse("2026-10-21T15:30:00Z"),
+                ),
+                calorie,
+            )
+        }
+
+    @Test
+    fun remainingFollowsRoundedTarget() =
+        runTest {
+            // 목표와 남은 칼로리를 따로 반올림하면 "목표 2,100kcal인데 201kcal 더 먹었어요"처럼 어긋난다(리뷰 F2)
+            val over =
+                """
+                {"success":true,"data":{"date":"2026-10-21","goalReady":true,"targetKcal":2099.5,"intakeKcal":2300,
+                "remainingKcal":-200.5,"asOf":"2026-10-21T12:05:00+09:00"},"error":null}
+                """.trimIndent()
+            val exact =
+                """
+                {"success":true,"data":{"date":"2026-10-21","goalReady":true,"targetKcal":2100.5,"intakeKcal":2101,
+                "remainingKcal":-0.5,"asOf":"2026-10-21T12:05:00+09:00"},"error":null}
+                """.trimIndent()
+            val bodies = ArrayDeque(listOf(over, exact))
+            val coaching =
+                FakeCoachingService {
+                    Response.success(
+                        NetworkJson.decodeFromString<ApiResponseDailySummaryResponse>(bodies.removeFirst()),
+                    )
+                }
+            val repository = DefaultHomeRepository(FakeGrowthService { error("부르지 않는다") }, coaching, lunchTime)
+
+            val first = repository.loadTodayCalorie()
+            assertEquals(2100, first.targetKcal)
+            assertEquals(-200, first.remainingKcal)
+
+            val second = repository.loadTodayCalorie()
+            assertEquals(2101, second.targetKcal)
+            assertEquals(0, second.remainingKcal)
+        }
+
+    @Test
+    fun goalNotReadyKeepsIntake() =
+        runTest {
+            val body =
+                """
+                {"success":true,"data":{"date":"2026-10-21","goalReady":false,"targetKcal":null,"intakeKcal":300,
+                "remainingKcal":null,"asOf":"2026-10-21T12:05:00+09:00"},"error":null}
+                """.trimIndent()
+            val coaching = FakeCoachingService { Response.success(NetworkJson.decodeFromString<ApiResponseDailySummaryResponse>(body)) }
+            val repository = DefaultHomeRepository(FakeGrowthService { error("부르지 않는다") }, coaching, lunchTime)
+
+            val calorie = repository.loadTodayCalorie()
+
+            assertEquals(false, calorie.goalReady)
+            assertNull(calorie.targetKcal)
+            assertNull(calorie.remainingKcal)
+            assertEquals(300, calorie.intakeKcal)
+        }
+
+    @Test
+    fun calorieErrorsPropagate() =
+        runTest {
+            val offline =
+                DefaultHomeRepository(FakeGrowthService { error("부르지 않는다") }, FakeCoachingService { throw IOException("연결 끊김") }, lunchTime)
+            assertEquals(ApiException.NETWORK, expectApiException { offline.loadTodayCalorie() }.code)
+
+            val body = """{"success":false,"data":null,"error":{"code":"INTERNAL_ERROR","message":"서버 오류"}}"""
+            val serverDown =
+                DefaultHomeRepository(
+                    FakeGrowthService { error("부르지 않는다") },
+                    FakeCoachingService { Response.error(500, body.toResponseBody("application/json".toMediaType())) },
+                    lunchTime,
+                )
+            val serverError = expectApiException { serverDown.loadTodayCalorie() }
+            assertEquals(500, serverError.status)
+            assertEquals("INTERNAL_ERROR", serverError.code)
+        }
+
+    /** 스트릭 테스트는 칼로리 요약을 부르지 않는다 */
+    private val unusedCoaching = FakeCoachingService { error("부르지 않는다") }
 
     private suspend fun expectApiException(block: suspend () -> Unit): ApiException {
         try {
@@ -81,5 +188,17 @@ class DefaultHomeRepositoryTest {
         private val respond: suspend () -> Response<ApiResponseGrowthSummaryResponse>,
     ) : GrowthService {
         override suspend fun me(): Response<ApiResponseGrowthSummaryResponse> = respond()
+    }
+
+    /** 부른 날짜를 [dates]에 남긴다 */
+    private class FakeCoachingService(
+        private val respond: suspend () -> Response<ApiResponseDailySummaryResponse>,
+    ) : CoachingService {
+        val dates = mutableListOf<String>()
+
+        override suspend fun dailySummary(date: String): Response<ApiResponseDailySummaryResponse> {
+            dates += date
+            return respond()
+        }
     }
 }
