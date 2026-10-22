@@ -1,0 +1,160 @@
+package com.ssafy.kkugi.infrastructure.ai;
+
+import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer;
+import com.ssafy.kkugi.domain.meal.model.PhotoFormat;
+import com.ssafy.kkugi.domain.meal.model.RecognitionFailure;
+import com.ssafy.kkugi.global.properties.AiProperties;
+import java.math.BigDecimal;
+import java.net.SocketTimeoutException;
+import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
+import java.net.http.HttpTimeoutException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.BufferingClientHttpRequestFactory;
+import org.springframework.http.client.ClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.http.client.MultipartBodyBuilder;
+import org.springframework.stereotype.Component;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+/**
+ * FastAPI {@code POST /ai/vision}(계약 {@code ai/app/schemas/vision.py})으로 사진을 인식한다.
+ *
+ * <p>시간 초과, 연결 실패, FastAPI의 오류 응답, 해석할 수 없는 응답은 모두 실패 결과로 바꾼다. FastAPI의 오류 본문({@code detail})은 밖으로
+ * 내보내지 않는다(API 규약 12장). 응답 타임아웃이 지나면 응답을 읽지 않으므로 늦게 온 결과는 반영되지 않는다(Q-MEAL-18).
+ */
+@Slf4j
+@Component
+public class VisionFoodPhotoRecognizer implements FoodPhotoRecognizer {
+
+    static final String PATH = "/ai/vision";
+
+    /** 한 번에 받는 후보 수. 사진에서 찾은 서로 다른 음식 최대 3개다(Q-MEAL-01). */
+    static final int MAX_CANDIDATES = 3;
+
+    private final RestClient client;
+
+    @Autowired
+    public VisionFoodPhotoRecognizer(AiProperties properties) {
+        this(RestClient.builder().requestFactory(requestFactory(properties)), properties);
+    }
+
+    /** 테스트가 {@code MockRestServiceServer}를 묶은 빌더를 넣는다. */
+    VisionFoodPhotoRecognizer(RestClient.Builder builder, AiProperties properties) {
+        this.client = builder.baseUrl(properties.baseUrl()).build();
+    }
+
+    @Override
+    public Result recognize(byte[] photo, PhotoFormat format) {
+        VisionResponse response;
+        try {
+            response =
+                    client.post()
+                            .uri(PATH)
+                            .contentType(MediaType.MULTIPART_FORM_DATA)
+                            .body(multipart(photo, format))
+                            .retrieve()
+                            .body(VisionResponse.class);
+        } catch (HttpStatusCodeException e) {
+            return failed(failureOf(e.getStatusCode().value()), "HTTP " + e.getStatusCode());
+        } catch (ResourceAccessException e) {
+            boolean timeout = isReadTimeout(e);
+            return failed(
+                    timeout ? RecognitionFailure.TIMEOUT : RecognitionFailure.UNAVAILABLE,
+                    e.getClass().getSimpleName());
+        } catch (RestClientException e) {
+            return failed(RecognitionFailure.INVALID_RESPONSE, e.getClass().getSimpleName());
+        }
+        return toResult(response);
+    }
+
+    private static MultiValueMap<String, HttpEntity<?>> multipart(
+            byte[] photo, PhotoFormat format) {
+        MultipartBodyBuilder builder = new MultipartBodyBuilder();
+        builder.part("image", new ByteArrayResource(photo))
+                .filename("meal." + format.name().toLowerCase(Locale.ROOT))
+                .contentType(MediaType.parseMediaType(format.getMediaType()));
+        builder.part("top_k", String.valueOf(MAX_CANDIDATES));
+        return builder.build();
+    }
+
+    private static Result toResult(VisionResponse response) {
+        if (response == null || response.model() == null || response.candidates() == null) {
+            return failed(RecognitionFailure.INVALID_RESPONSE, "빈 응답");
+        }
+        List<RecognizedFood> foods = new ArrayList<>();
+        for (VisionCandidate candidate : response.candidates()) {
+            if (candidate == null || candidate.rank() == null) {
+                return failed(RecognitionFailure.INVALID_RESPONSE, "순위 없는 후보");
+            }
+            foods.add(
+                    new RecognizedFood(
+                            candidate.rank(),
+                            candidate.code(),
+                            candidate.name(),
+                            candidate.confidence()));
+        }
+        VisionModel model = response.model();
+        return new Recognized(model.name(), model.version(), model.stage(), foods);
+    }
+
+    private static RecognitionFailure failureOf(int status) {
+        if (status == HttpStatus.SERVICE_UNAVAILABLE.value()) {
+            return RecognitionFailure.UNAVAILABLE;
+        }
+        return status >= 400 && status < 500
+                ? RecognitionFailure.REJECTED
+                : RecognitionFailure.ERROR;
+    }
+
+    /** 응답을 기다리다 시간이 지났는지. 연결 단계의 시간 초과는 인식 서버에 닿지 않은 것으로 본다. */
+    private static boolean isReadTimeout(Throwable e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof HttpConnectTimeoutException) {
+                return false;
+            }
+            if (cause instanceof HttpTimeoutException || cause instanceof SocketTimeoutException) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Failed failed(RecognitionFailure reason, String detail) {
+        // 사진과 FastAPI 오류 본문은 남기지 않는다. 원인을 나눌 수 있을 만큼만 남긴다
+        log.warn("사진 인식 실패: {} ({})", reason, detail);
+        return new Failed(reason);
+    }
+
+    private static ClientHttpRequestFactory requestFactory(AiProperties properties) {
+        // FastAPI(uvicorn)는 HTTP/1.1로 부른다. 기본값 HTTP/2는 평문에서 업그레이드 헤더를 보낸다
+        HttpClient httpClient =
+                HttpClient.newBuilder()
+                        .version(HttpClient.Version.HTTP_1_1)
+                        .connectTimeout(properties.connectTimeout())
+                        .build();
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
+        factory.setReadTimeout(properties.visionReadTimeout());
+        // multipart 본문을 그대로 흘려보내면 Content-Length 없이 chunked로 나간다. 사진이 10MiB 이하라 버퍼링해 길이를 붙인다
+        return new BufferingClientHttpRequestFactory(factory);
+    }
+
+    /** FastAPI {@code VisionResponse}. 모르는 필드는 무시한다. */
+    record VisionResponse(VisionModel model, List<VisionCandidate> candidates) {}
+
+    record VisionModel(String name, String version, String stage) {}
+
+    record VisionCandidate(Integer rank, String code, String name, BigDecimal confidence) {}
+}

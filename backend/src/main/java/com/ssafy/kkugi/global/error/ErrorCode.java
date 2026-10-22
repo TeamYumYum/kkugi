@@ -21,6 +21,10 @@ public enum ErrorCode {
     CONFLICT(HttpStatus.CONFLICT, "현재 상태와 충돌한다"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했다"),
 
+    // 요청 본문의 크기와 형식(RFC 9110 15.5.14·15.5.16). 식사 사진 업로드에서 쓰기 시작했다(S15P31E101-174)
+    CONTENT_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "요청 본문이 너무 크다"),
+    UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 형식이다"),
+
     // 인증(docs/design/auth.md 6장). 보안 필터 단계의 실패는 위의 UNAUTHORIZED·FORBIDDEN을 쓴다
     AUTH_SOCIAL_TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "소셜 로그인 토큰이 유효하지 않다"),
     AUTH_TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "로그인이 만료되었다"),

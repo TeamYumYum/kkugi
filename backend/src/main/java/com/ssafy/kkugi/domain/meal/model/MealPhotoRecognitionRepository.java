@@ -1,0 +1,23 @@
+package com.ssafy.kkugi.domain.meal.model;
+
+import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+
+/** 사진 인식 저장소. 조회는 모두 회원 ID를 조건으로 넣어 다른 회원의 사진 인식이 읽히지 않게 한다(REQ-NF-02). */
+public interface MealPhotoRecognitionRepository extends Repository<MealPhotoRecognition, Long> {
+
+    /** 사진도 함께 저장한다. */
+    MealPhotoRecognition save(MealPhotoRecognition recognition);
+
+    /** 그 회원의 사진 인식을 후보와 함께 읽는다. 사진 바이트는 싣지 않는다. */
+    @EntityGraph(attributePaths = "candidates")
+    Optional<MealPhotoRecognition> findByIdAndMemberId(Long id, Long memberId);
+
+    /** 그 회원의 사진 인식에 붙은 사진을 읽는다. */
+    @Query("select r.photo from MealPhotoRecognition r where r.id = :id and r.memberId = :memberId")
+    Optional<MealPhoto> findPhotoByIdAndMemberId(
+            @Param("id") Long id, @Param("memberId") Long memberId);
+}

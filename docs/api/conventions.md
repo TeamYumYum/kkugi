@@ -37,6 +37,7 @@
 - 날짜는 `yyyy-MM-dd`, 시각은 오프셋이 있는 ISO-8601(`2026-10-04T18:30:00+09:00`) (가정). 서버는 Asia/Seoul로 해석한다.
 - 열거 값은 대문자 SNAKE_CASE 문자열. 모르는 값은 400.
 - 파일 업로드(식사 사진)는 `multipart/form-data`, 파일 파트 이름은 `image`, 나머지 필드는 `request` JSON 파트 (가정). 최대 크기는 설정값.
+- 음식 인식 `POST /api/v1/food-recognitions`는 추가 요청값이 없어 `image` 파트 하나만 받는다. 파일 자체는 10MiB 이하이며, 앞 바이트로 JPEG·PNG·WebP를 판별한다(S15P31E101-174).
 - 멱등 키가 필요한 요청은 본문 필드로 받는다(`clientUuid`). 별도 헤더 규약은 두지 않는다 (가정, 7장).
 
 ## 4. 응답
@@ -56,6 +57,8 @@
 | 목록 | 200 | `data: { "items": [...], "page": 0, "size": 20, "totalElements": 57 }` | (가정) |
 | 실패 | 오류 코드의 상태(5장) | `error.code`·`error.message` | 코드 |
 
+- 음식 인식 사진 조회 `GET /api/v1/food-recognitions/{recognitionId}/photo`는 이미지 바이트를 그대로 반환한다. `Content-Type`은 판별한 이미지 형식이고, `Cache-Control: private, no-store` 및 `X-Content-Type-Options: nosniff`가 붙는다. 본인 소유 사진만 조회할 수 있으며 다른 회원의 것은 404다. 오류 응답은 `ApiResponse` JSON이다(S15P31E101-174).
+
 - `null` 필드는 생략하지 않고 `null`로 보낸다. 생성 타입에서 optional과 nullable이 구분되도록 `@Schema(nullable = true)`를 적는다 (가정).
 - 페이징은 offset 방식. `page` 0부터, `size` 기본 20·최대 100, `sort=field,desc` (가정). 무한 스크롤이 필요한 목록(식사 기록 등)은 날짜 범위 조회로 대신한다.
 - 시각은 요청과 같은 ISO-8601 오프셋 형식으로 돌려준다.
@@ -65,12 +68,14 @@
 
 - `error.code`는 공통 코드면 `ErrorCode` enum 이름, Meal 업무 오류면 HTTP 경계에서 정한 공개 문자열이다. 클라이언트는 `code`로만 분기하고 `message`로 분기하지 않는다.
 - 공통 코드(코드에 있음): `INVALID_INPUT` 400, `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `METHOD_NOT_ALLOWED` 405, `CONFLICT` 409, `INTERNAL_ERROR` 500.
+- 음식 사진 입력에는 `CONTENT_TOO_LARGE` 413(파일·multipart 상한 초과), `UNSUPPORTED_MEDIA_TYPE` 415(요청 또는 파일 형식 오류)를 사용한다. 파트 누락은 `INVALID_INPUT` 400이다(S15P31E101-174).
 - 인증 코드(S15P31E101-30에서 추가): `AUTH_SOCIAL_TOKEN_INVALID` 401, `AUTH_TOKEN_EXPIRED` 401, `AUTH_REFRESH_INVALID` 401. 보안 필터 단계의 실패는 공통 `UNAUTHORIZED`·`FORBIDDEN`이다. 상황별 대응은 [인증 설계 6장](../design/auth.md)에 있다.
 - Member 코드(S15P31E101-132에서 추가): `MEMBER_NICKNAME_LENGTH` 400, `MEMBER_NICKNAME_CHARACTER` 400, `MEMBER_HEIGHT_OUT_OF_RANGE` 400, `MEMBER_WEIGHT_OUT_OF_RANGE` 400, `MEMBER_BIRTH_DATE_IN_FUTURE` 400, `MEMBER_UNDER_MIN_AGE` 400, `MEMBER_ALREADY_ONBOARDED` 409, `MEMBER_NOT_ONBOARDED` 403. 규칙과 예시는 [Member 모델 문서 1.1](../design/models/member.md)에 있다.
 - Meal 코드: `MEAL_EATEN_AT_OUT_OF_RANGE` 400, `MEAL_ITEM_REQUIRED` 400, `MEAL_PAST_DAY_LOCKED` 409, `MEAL_ALREADY_DELETED` 409(S15P31E101-76), `MEAL_CLIENT_UUID_CONFLICT` 409, `MEAL_CLIENT_REVISION_CONFLICT` 409(S15P31E101-151). 규칙과 예시는 [Meal 모델 문서 1.1](../design/models/meal.md)에 있다.
 - Meal model은 업무 실패를 `MealException`의 구체 예외 타입 여섯 개로 구별한다. 예외는 업무 의미와 메시지를 가지며 HTTP 상태나 공개 코드, 공통 오류 메타데이터 인터페이스·enum을 가지지 않는다. `GlobalExceptionHandler`가 HTTP 경계에서 각 타입을 위 공개 코드와 상태로 매핑하고 기존 메시지를 응답에 담는다. 응용 계층은 실제로 복구할 수 있는 경우에만 예외를 잡으며, 나머지 업무 예외는 그대로 전파한다(S15P31E101-151).
 - 공통 단계의 실패(요청 해석, Bean Validation, 인증)와 아직 옮기지 않은 컨텍스트 코드는 `ErrorCode` enum과 `BusinessException(ErrorCode)`를 그대로 쓴다. 코드를 옮길 때는 공개 코드 문자열과 HTTP 상태를 바꾸지 않는다.
 - 도메인 코드 이름은 `{도메인}_{이유}` (가정). 예 `MEMBER_ALREADY_ONBOARDED` 409, `MEMBER_NOT_ONBOARDED` 403, `MEAL_RECOGNITION_UNAVAILABLE` 503.
+- 음식 인식 서버가 실패하거나 시간이 지나도 사진과 `status=FAILED` 기록을 만들고 201을 반환한다. 실패한 사진도 후속 식사 기록에 연결할 수 있어야 하기 때문이다(S15P31E101-174).
 - Workout 루틴 코드(S15P31E101-113): `WORKOUT_ROUTINE_NOT_FOUND` 404(타인 루틴도 동일), `WORKOUT_ROUTINE_INVALID` 400(이름·구성·목표·휴식·하위 항목 참조), `WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE` 400(신규 선택 불가 종목)이다. 루틴의 소유자 검증과 입력 정책은 2026-10-21 승인 플랜을 따른다.
 - 검증 실패 메시지는 `필드명: 메시지` 한 건(첫 번째 오류)이다. 전체 필드 오류 목록이 필요해지면 `error.details` 배열을 추가하되 기존 필드는 유지한다 (가정).
 - 값을 필드 타입으로 바꾸지 못한 실패(날짜 형식 오류 등)는 `필드명: 형식이 올바르지 않다`라는 고정 문구다. 프레임워크의 기본 문장에는 Java 타입과 어노테이션 이름이 들어 있어 응답에 싣지 않는다(REQ-NF-04).
@@ -129,7 +134,7 @@
 
 - 경로 `/ai/**`. 계약은 FastAPI 내장 OpenAPI → `contracts/ai-openapi.json`. `ai/app/schemas` 변경은 AI·ML 트랙 담당과 그 기능을 쓰는 컨텍스트 관리자의 리뷰 필수.
 - 호출은 `infrastructure/ai`의 서비스 인터페이스로만 한다. 도메인 코드가 HTTP 클라이언트를 직접 쓰지 않는다(ADR-0007).
-- 타임아웃 (가정): vision 10초, plan·routine·meal 30초, chat 스트림 120초. 설정값으로 둔다.
+- 타임아웃 (가정): vision 10초, plan·routine·meal 30초, chat 스트림 120초. 설정값으로 둔다. 음식 사진 인식은 `kkugi.ai.connect-timeout` 기본 2초와 `kkugi.ai.vision-read-timeout` 기본 10초를 사용하고, 주소는 `AI_BASE_URL`로 받는다(S15P31E101-174).
 - FastAPI의 오류 본문(`detail`)을 그대로 밖으로 내보내지 않는다. 도메인별 폴백 또는 도메인 오류 코드로 바꾼다(요구사항 REQ-MEAL-02, REQ-COACH-02).
 - FastAPI는 업무 DB에 쓰지 않는다. 필요한 데이터는 요청 본문으로 넘긴다(ADR-0011).
 

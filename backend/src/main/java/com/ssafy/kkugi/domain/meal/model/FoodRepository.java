@@ -1,5 +1,7 @@
 package com.ssafy.kkugi.domain.meal.model;
 
+import java.util.Collection;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
@@ -10,6 +12,9 @@ import org.springframework.data.repository.query.Param;
 public interface FoodRepository extends Repository<Food, Long> {
 
     Food save(Food food);
+
+    /** 사진 인식 후보의 이름과 글자가 같은 제공 중인 음식. */
+    List<Food> findByActiveTrueAndNameIn(Collection<String> names);
 
     /**
      * 이름에 검색어가 들어 있는 제공 중인 음식을 이름순, ID순으로 찾는다. 이름순은 DB의 정렬 규칙을 따른다(운영 MySQL은 {@code food.name}의
