@@ -1,16 +1,18 @@
 package com.ssafy.kkugi.domain.meal.presentation.dto.request;
 
+import com.ssafy.kkugi.domain.meal.application.MealItemCommand;
 import com.ssafy.kkugi.domain.meal.application.MealSaveCommand;
 import com.ssafy.kkugi.domain.meal.model.MealType;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * 식사 저장 요청(REQ-MEAL-06·07·13). 정의하지 않은 필드는 무시한다(Spring Boot의 Jackson 기본 동작). 시각·항목 규칙과 이름 형식은 서버가
- * 다시 확인한다(docs/design/models/meal.md 1.1).
+ * 식사 저장 요청(REQ-MEAL-06·07·13). 정의하지 않은 필드는 무시한다(Spring Boot의 Jackson 기본 동작). 시각·항목 규칙, 이름 형식, 음식 제공
+ * 여부는 서버가 다시 확인한다(docs/design/models/meal.md 1.1).
  */
 public record MealSaveRequest(
         @Schema(
@@ -36,23 +38,15 @@ public record MealSaveRequest(
         @Schema(description = "식사 구분", requiredMode = Schema.RequiredMode.REQUIRED) @NotNull
                 MealType mealType,
         @Schema(
-                        description = "음식 목록에 없는 음식. 하나 이상이며 양과 영양은 0으로 저장한다",
+                        description = "음식 항목. 하나 이상이며 보낸 순서대로 저장한다. 음식 목록의 음식과 목록에 없는 음식을 섞을 수 있다",
                         requiredMode = Schema.RequiredMode.REQUIRED)
-                List<@NotNull MealItemRequest> items) {
+                List<@NotNull @Valid MealItemRequest> items) {
 
     /** {@code items}가 없으면 빈 목록으로 넘겨 {@code MEAL_ITEM_REQUIRED}가 나게 한다. */
     public MealSaveCommand toCommand(long memberId) {
-        List<String> foodNames =
-                items == null ? List.of() : items.stream().map(MealItemRequest::foodName).toList();
+        List<MealItemCommand> itemCommands =
+                items == null ? List.of() : items.stream().map(MealItemRequest::toCommand).toList();
         return new MealSaveCommand(
-                memberId, clientUuid, clientRevision, eatenAt, mealType, foodNames);
+                memberId, clientUuid, clientRevision, eatenAt, mealType, itemCommands);
     }
-
-    /** 음식 목록에 없는 음식 하나. */
-    public record MealItemRequest(
-            @Schema(
-                            description = "음식 이름. 앞뒤 공백을 지운 뒤 1자 이상 50자 이하",
-                            example = "할머니 손만두",
-                            requiredMode = Schema.RequiredMode.REQUIRED)
-                    String foodName) {}
 }

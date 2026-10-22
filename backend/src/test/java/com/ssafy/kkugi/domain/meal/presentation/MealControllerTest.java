@@ -12,6 +12,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.kkugi.domain.meal.application.MealClock;
+import com.ssafy.kkugi.domain.meal.model.Food;
+import com.ssafy.kkugi.domain.meal.model.FoodRepository;
+import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import com.ssafy.kkugi.global.security.MemberRole;
@@ -30,6 +33,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -60,6 +64,7 @@ class MealControllerTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtTokenService jwtTokenService;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private FoodRepository foodRepository;
     @MockitoBean private MealClock mealClock;
     @MockitoBean private MemberOnboardingStatus onboardingStatus;
 
@@ -77,6 +82,7 @@ class MealControllerTest {
     void cleanMealTables() {
         jdbcTemplate.update("delete from meal_item");
         jdbcTemplate.update("delete from meal");
+        jdbcTemplate.update("delete from food");
     }
 
     // T1
@@ -385,14 +391,38 @@ class MealControllerTest {
         assertThat(mealCount(U1)).isZero();
     }
 
-    // T13
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "[{\"foodName\":\"만두\",\"foodId\":1,\"grams\":300}]",
-                "[{\"foodName\":\"만두\",\"nutrition\":{\"kcal\":500}}]",
-                "TOP"
+                "[{\"foodId\":7,\"grams\":0}]",
+                "[{\"foodName\":\"   \"}]",
+                "[{\"foodId\":7,\"grams\":150.5}]",
+                "[{\"foodId\":7,\"grams\":100,\"foodName\":\"밥\"}]",
+                "[null]"
             })
+    void 낮거나_같은_순번도_잘못된_항목은_거절한다(String items) throws Exception {
+        createdId(save(MEMBER, body(U1, 2, "2026-10-20T12:30:00+09:00", "LUNCH", "만두")));
+
+        for (int revision : List.of(1, 2)) {
+            assertError(save(MEMBER, withItems(U1, revision, items)), 400, "INVALID_INPUT");
+        }
+
+        assertThat(revision(U1)).isEqualTo(2);
+        assertThat(mealCount(U1)).isEqualTo(1);
+    }
+
+    @Test
+    void 이름의_앞뒤_공백을_제거한_뒤_길이를_검증한다() throws Exception {
+        String name = "가".repeat(50);
+
+        save(MEMBER, withItems(U1, "[{\"foodName\":\"  " + name + "  \"}]"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.items[0].foodName").value(name));
+    }
+
+    // T13
+    @ParameterizedTest
+    @ValueSource(strings = {"[{\"foodName\":\"만두\",\"nutrition\":{\"kcal\":500}}]", "TOP"})
     void 정의하지_않은_필드는_무시한다(String items) throws Exception {
         String body =
                 items.equals("TOP")
@@ -440,6 +470,259 @@ class MealControllerTest {
 
         assertThat(jdbcTemplate.queryForObject("select count(*) from meal", Integer.class))
                 .isZero();
+    }
+
+    // S15P31E101-179 C1
+    @Test
+    void 목록_음식과_직접_입력을_섞어_저장한다() throws Exception {
+        long rice = rice();
+        long kimbap = food("TEST-KIMBAP", "김밥", "140", "19.98", "4.84", "4.55", true);
+        String items =
+                "[{\"foodId\":%d,\"grams\":210},{\"foodName\":\"할머니 손만두\"},{\"foodId\":%d,\"grams\":230}]"
+                        .formatted(rice, kimbap);
+
+        MvcResult created =
+                save(MEMBER, withItems(U1, 1, items))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.data.items.length()").value(3))
+                        .andExpect(jsonPath("$.data.items[0].foodId").value(rice))
+                        .andExpect(jsonPath("$.data.items[0].foodName").value("쌀밥"))
+                        .andExpect(jsonPath("$.data.items[0].grams").value(210))
+                        .andExpect(jsonPath("$.data.items[0].listed").value(true))
+                        .andExpect(jsonPath("$.data.items[0].nutrition.kcal").value(number("273")))
+                        .andExpect(
+                                jsonPath("$.data.items[0].nutrition.carbohydrateG")
+                                        .value(number("59.0")))
+                        .andExpect(
+                                jsonPath("$.data.items[0].nutrition.proteinG").value(number("5.3")))
+                        .andExpect(jsonPath("$.data.items[0].nutrition.fatG").value(number("0.6")))
+                        .andExpect(jsonPath("$.data.items[1].foodId").isEmpty())
+                        .andExpect(jsonPath("$.data.items[1].listed").value(false))
+                        .andExpect(jsonPath("$.data.items[1].nutrition.kcal").value(zero()))
+                        .andExpect(jsonPath("$.data.items[2].foodName").value("김밥"))
+                        .andExpect(jsonPath("$.data.items[2].nutrition.kcal").value(number("322")))
+                        .andExpect(
+                                jsonPath("$.data.items[2].nutrition.carbohydrateG")
+                                        .value(number("46.0")))
+                        .andExpect(
+                                jsonPath("$.data.items[2].nutrition.proteinG")
+                                        .value(number("11.1")))
+                        .andExpect(jsonPath("$.data.items[2].nutrition.fatG").value(number("10.5")))
+                        .andExpect(jsonPath("$.data.totalNutrition.kcal").value(number("595")))
+                        .andExpect(
+                                jsonPath("$.data.totalNutrition.carbohydrateG")
+                                        .value(number("105.0")))
+                        .andExpect(jsonPath("$.data.totalNutrition.proteinG").value(number("16.4")))
+                        .andExpect(jsonPath("$.data.totalNutrition.fatG").value(number("11.1")))
+                        .andReturn();
+        long id =
+                new ObjectMapper()
+                        .readTree(created.getResponse().getContentAsString())
+                        .path("data")
+                        .path("id")
+                        .asLong();
+        assertThat(created.getResponse().getHeader(HttpHeaders.LOCATION))
+                .isEqualTo("/api/v1/meals/" + id);
+
+        List<Map<String, Object>> rows =
+                jdbcTemplate.queryForList(
+                        "select food_id, food_name, grams, kcal_per_100g, carbohydrate_g_per_100g,"
+                                + " protein_g_per_100g, fat_g_per_100g from meal_item order by"
+                                + " item_order");
+        assertThat(rows).hasSize(3);
+        assertThat(((Number) rows.get(0).get("food_id")).longValue()).isEqualTo(rice);
+        assertThat(rows.get(0).get("food_name")).isEqualTo("쌀밥");
+        assertThat(((Number) rows.get(0).get("grams")).intValue()).isEqualTo(210);
+        assertThat(new BigDecimal(rows.get(0).get("kcal_per_100g").toString()))
+                .isEqualByComparingTo("130");
+        assertThat(new BigDecimal(rows.get(0).get("carbohydrate_g_per_100g").toString()))
+                .isEqualByComparingTo("28.1");
+        assertThat(rows.get(1).get("food_id")).isNull();
+        assertThat(((Number) rows.get(2).get("food_id")).longValue()).isEqualTo(kimbap);
+        assertThat(new BigDecimal(rows.get(2).get("fat_g_per_100g").toString()))
+                .isEqualByComparingTo("4.55");
+    }
+
+    // S15P31E101-179 C2
+    @Test
+    void 합계는_화면에_보이는_항목_값의_합이다() throws Exception {
+        long tiny = food("TEST-TINY", "작은 음식", "1.65", "0", "2.55", "0", true);
+        String items =
+                "[{\"foodId\":%1$d,\"grams\":30},{\"foodId\":%1$d,\"grams\":30},{\"foodId\":%1$d,\"grams\":33}]"
+                        .formatted(tiny);
+
+        String content =
+                save(MEMBER, withItems(U1, 1, items))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.data.items[0].nutrition.kcal").value(zero()))
+                        .andExpect(
+                                jsonPath("$.data.items[0].nutrition.proteinG").value(number("0.8")))
+                        .andExpect(jsonPath("$.data.items[2].nutrition.kcal").value(number("1")))
+                        .andExpect(
+                                jsonPath("$.data.items[2].nutrition.proteinG").value(number("0.8")))
+                        // 정확한 합 1.5345kcal, 2.3715g을 반올림한 2kcal, 2.4g이 아니라 항목 표시값의 합이다
+                        .andExpect(jsonPath("$.data.totalNutrition.kcal").value(number("1")))
+                        .andExpect(jsonPath("$.data.totalNutrition.proteinG").value(number("2.4")))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+
+        JsonNode data = new ObjectMapper().readTree(content).path("data");
+        for (String nutrient : List.of("kcal", "carbohydrateG", "proteinG", "fatG")) {
+            BigDecimal sum = BigDecimal.ZERO;
+            for (JsonNode item : data.path("items")) {
+                sum = sum.add(item.path("nutrition").path(nutrient).decimalValue());
+            }
+            assertThat(data.path("totalNutrition").path(nutrient).decimalValue())
+                    .as(nutrient)
+                    .isEqualByComparingTo(sum);
+        }
+    }
+
+    // S15P31E101-179 C3
+    @ParameterizedTest
+    @CsvSource({"1, 1", "5000, 5000", "150.0, 150"})
+    void 양은_1g_이상_5000g_이하의_정수다(String grams, int stored) throws Exception {
+        long rice = rice();
+
+        save(MEMBER, withItems(U1, 1, "[{\"foodId\":%d,\"grams\":%s}]".formatted(rice, grams)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.items[0].grams").value(stored));
+    }
+
+    // S15P31E101-179 C3
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "5001", "-1", "150.5", "null", "3000000000", "MISSING"})
+    void 범위_밖이거나_정수가_아닌_양은_400이다(String grams) throws Exception {
+        long rice = rice();
+        String item =
+                grams.equals("MISSING")
+                        ? "[{\"foodId\":%d}]".formatted(rice)
+                        : "[{\"foodId\":%d,\"grams\":%s}]".formatted(rice, grams);
+
+        assertError(save(MEMBER, withItems(U1, 1, item)), 400, "INVALID_INPUT");
+
+        assertThat(mealCount(U1)).isZero();
+    }
+
+    // S15P31E101-179 C4
+    @ParameterizedTest
+    @ValueSource(strings = {"ABSENT", "INACTIVE", "0", "1.5", "MIXED"})
+    void 제공되지_않는_음식_ID는_400이다(String foodId) throws Exception {
+        long rice = rice();
+        long inactive = food("TEST-OLD", "옛 음식", "100", "10", "10", "1", false);
+        long absent = Math.max(rice, inactive) + 1000;
+        String items =
+                switch (foodId) {
+                    case "ABSENT" -> "[{\"foodId\":%d,\"grams\":100}]".formatted(absent);
+                    case "INACTIVE" -> "[{\"foodId\":%d,\"grams\":100}]".formatted(inactive);
+                    case "MIXED" ->
+                            "[{\"foodId\":%d,\"grams\":100},{\"foodId\":%d,\"grams\":100}]"
+                                    .formatted(rice, absent);
+                    default -> "[{\"foodId\":%s,\"grams\":100}]".formatted(foodId);
+                };
+
+        assertError(save(MEMBER, withItems(U1, 1, items)), 400, "INVALID_INPUT");
+
+        assertThat(mealCount(U1)).isZero();
+    }
+
+    // S15P31E101-179 C5
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "[{\"foodId\":RICE,\"grams\":100,\"foodName\":\"쌀밥\"}]",
+                "[{\"foodName\":\"만두\",\"grams\":100}]",
+                "[{\"foodName\":\"만두\",\"grams\":0}]",
+                "[{\"grams\":100}]",
+                "[{}]"
+            })
+    void 항목_필드_조합이_틀리면_400이다(String items) throws Exception {
+        long rice = rice();
+
+        assertError(
+                save(MEMBER, withItems(U1, 1, items.replace("RICE", String.valueOf(rice)))),
+                400,
+                "INVALID_INPUT");
+
+        assertThat(mealCount(U1)).isZero();
+    }
+
+    // S15P31E101-179 C6
+    @Test
+    void 목록_음식의_같은_순번_재시도는_200이다() throws Exception {
+        String body = withItems(U1, 1, "[{\"foodId\":%d,\"grams\":210}]".formatted(rice()));
+        long id = createdId(save(MEMBER, body));
+
+        save(MEMBER, body)
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist(HttpHeaders.LOCATION))
+                .andExpect(jsonPath("$.data.id").value(id))
+                .andExpect(jsonPath("$.data.items[0].nutrition.kcal").value(number("273")));
+
+        assertThat(mealCount(U1)).isEqualTo(1);
+    }
+
+    // S15P31E101-179 C7
+    @Test
+    void 높은_순번으로_직접_입력을_목록_음식으로_바꾼다() throws Exception {
+        long rice = rice();
+        long id = createdId(save(MEMBER, withItems(U1, 1, "[{\"foodName\":\"만두\"}]")));
+
+        save(MEMBER, withItems(U1, 2, "[{\"foodId\":%d,\"grams\":210}]".formatted(rice)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(id))
+                .andExpect(jsonPath("$.data.clientRevision").value(2))
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].listed").value(true))
+                .andExpect(jsonPath("$.data.totalNutrition.kcal").value(number("273")));
+
+        assertThat(jdbcTemplate.queryForObject("select food_id from meal_item", Long.class))
+                .isEqualTo(rice);
+    }
+
+    // S15P31E101-179 C8. 같은 본문의 재시도는 현재 음식 목록과 관계없이 저장된 값을 돌려준다.
+    @Test
+    void 저장한_항목은_음식_목록이_바뀌어도_그대로다() throws Exception {
+        long rice = rice();
+        String items = "[{\"foodId\":%d,\"grams\":210}]".formatted(rice);
+        createdId(save(MEMBER, withItems(U1, 2, items)));
+
+        jdbcTemplate.update("update food set name = '현미밥', kcal_per_100g = 999 where id = ?", rice);
+
+        save(MEMBER, withItems(U1, 1, items))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.clientRevision").value(2))
+                .andExpect(jsonPath("$.data.items[0].foodName").value("쌀밥"))
+                .andExpect(jsonPath("$.data.items[0].nutrition.kcal").value(number("273")));
+        save(MEMBER, withItems(U1, 2, items))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].foodName").value("쌀밥"))
+                .andExpect(jsonPath("$.data.items[0].nutrition.kcal").value(number("273")));
+
+        jdbcTemplate.update("update food set is_active = false where id = ?", rice);
+        save(MEMBER, withItems(U1, 2, items))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].foodName").value("쌀밥"))
+                .andExpect(jsonPath("$.data.items[0].nutrition.kcal").value(number("273")));
+        assertError(save(MEMBER, withItems(U1, 3, items)), 400, "INVALID_INPUT");
+
+        Map<String, Object> row =
+                jdbcTemplate.queryForMap("select food_name, kcal_per_100g from meal_item");
+        assertThat(row.get("food_name")).isEqualTo("쌀밥");
+        assertThat(new BigDecimal(row.get("kcal_per_100g").toString())).isEqualByComparingTo("130");
+    }
+
+    // S15P31E101-179 C9
+    @Test
+    void 폰이_보낸_영양은_무시하고_서버가_계산한다() throws Exception {
+        String items =
+                "[{\"foodId\":%d,\"grams\":210,\"nutrition\":{\"kcal\":9999}}]".formatted(rice());
+
+        save(MEMBER, withItems(U1, 1, items))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.items[0].nutrition.kcal").value(number("273")))
+                .andExpect(jsonPath("$.data.totalNutrition.kcal").value(number("273")));
     }
 
     // T15
@@ -497,8 +780,18 @@ class MealControllerTest {
         assertThat(texts(request.path("properties").path("mealType").path("enum")))
                 .containsExactly("BREAKFAST", "LUNCH", "DINNER", "SNACK");
         JsonNode item = schemas.path("MealItemRequest");
-        assertThat(names(item.path("properties"))).containsExactly("foodName");
-        assertThat(texts(item.path("required"))).containsExactly("foodName");
+        JsonNode itemProperties = item.path("properties");
+        assertThat(names(itemProperties)).containsExactlyInAnyOrder("foodId", "grams", "foodName");
+        assertThat(item.has("required")).isFalse();
+        assertThat(texts(itemProperties.path("foodId").path("type"))).contains("integer");
+        assertThat(itemProperties.path("foodId").path("format").asText()).isEqualTo("int64");
+        assertThat(texts(itemProperties.path("grams").path("type"))).contains("integer");
+        assertThat(itemProperties.path("grams").path("format").asText()).isEqualTo("int32");
+        assertThat(itemProperties.path("grams").path("minimum").asInt()).isEqualTo(1);
+        assertThat(itemProperties.path("grams").path("maximum").asInt()).isEqualTo(5000);
+        assertThat(operation.path("description").asText())
+                .contains("foodId와 grams만", "foodName만")
+                .doesNotContain("지원 전");
         assertThat(request.has("additionalProperties")).isFalse();
         assertThat(item.has("additionalProperties")).isFalse();
 
@@ -557,8 +850,34 @@ class MealControllerTest {
     }
 
     private static String withItems(String uuid, String items) {
-        return "{\"clientUuid\":\"%s\",\"clientRevision\":1,\"eatenAt\":\"2026-10-20T12:30:00+09:00\",\"mealType\":\"LUNCH\",\"items\":%s}"
-                .formatted(uuid, items);
+        return withItems(uuid, 1, items);
+    }
+
+    private static String withItems(String uuid, int revision, String items) {
+        return "{\"clientUuid\":\"%s\",\"clientRevision\":%d,\"eatenAt\":\"2026-10-20T12:30:00+09:00\",\"mealType\":\"LUNCH\",\"items\":%s}"
+                .formatted(uuid, revision, items);
+    }
+
+    /** 쌀밥. 100그램당 130kcal, 탄수화물 28.1, 단백질 2.5, 지방 0.3(모델 1.1의 예시). */
+    private long rice() {
+        return food("TEST-RICE", "쌀밥", "130", "28.1", "2.5", "0.3", true);
+    }
+
+    private long food(
+            String sourceId,
+            String name,
+            String kcal,
+            String carbohydrate,
+            String protein,
+            String fat,
+            boolean active) {
+        NutritionPer100g per100g =
+                new NutritionPer100g(
+                        new BigDecimal(kcal),
+                        new BigDecimal(carbohydrate),
+                        new BigDecimal(protein),
+                        new BigDecimal(fat));
+        return foodRepository.save(new Food(sourceId, name, per100g, 100, active)).getId();
     }
 
     private static void assertError(ResultActions result, int status, String code)
@@ -606,6 +925,16 @@ class MealControllerTest {
         };
     }
 
+    private static Matcher<Object> number(String expected) {
+        return new CustomMatcher<>("숫자 " + expected) {
+            @Override
+            public boolean matches(Object item) {
+                return item instanceof Number n
+                        && new BigDecimal(n.toString()).compareTo(new BigDecimal(expected)) == 0;
+            }
+        };
+    }
+
     private static List<String> names(JsonNode object) {
         List<String> names = new ArrayList<>();
         object.fieldNames().forEachRemaining(names::add);
@@ -614,6 +943,9 @@ class MealControllerTest {
 
     private static List<String> texts(JsonNode array) {
         List<String> texts = new ArrayList<>();
+        if (array.isValueNode()) {
+            texts.add(array.asText());
+        }
         array.forEach(node -> texts.add(node.asText()));
         return texts;
     }
