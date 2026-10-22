@@ -2,9 +2,9 @@
 
 | 항목 | 값 |
 |---|---|
-| 상태 | 제안 |
-| 결정일 | - |
-| 결정자 | - (제안: 설문혁, 리뷰: 신재은) |
+| 상태 | 채택 |
+| 결정일 | 2026-10-22 |
+| 결정자 | 팀 합의 (제안: 설문혁, 리뷰: 신재은) |
 | 관련 | [인증 설계 문서](../design/auth.md), [API 공통 규약 5·6장](../api/conventions.md), [Member 요구사항](../requirements/member.md) REQ-MEMBER-01·02·04, Q-MEMBER-03, [공통 요구사항](../requirements/common.md) REQ-NF-02·04, [논리 ERD 2장](../design/erd.md), [ADR-0002](./0002-watch-companion-offline-first.md), [ADR-0013](./0013-rest-fcm-sse.md), [ADR-0016](./0016-domain-objects-enforce-business-rules.md), [기획서 9장](../renewal/plan.md) |
 
 ## 맥락

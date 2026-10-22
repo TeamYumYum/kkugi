@@ -52,7 +52,7 @@
 | [ADR-0016](0016-domain-objects-enforce-business-rules.md) | 비즈니스 규칙은 도메인 객체가 지키고, 서비스는 순서를 조율한다 | 채택 |
 | [ADR-0017](0017-flyway-schema-migration.md) | 업무 DB 스키마는 Flyway 마이그레이션으로만 바꾼다 | 채택 |
 | [ADR-0018](0018-phone-designsystem-module.md) | 폰 공통 UI는 :designsystem 모듈에 두고 기능 모듈이 의존한다 | 채택 |
-| [ADR-0019](0019-jwt-resource-server-auth.md) | 인증은 Spring 리소스 서버 + 자체 발급 JWT, Bearer 헤더 전달, 리프레시 토큰은 Redis 화이트리스트 | 제안 |
+| [ADR-0019](0019-jwt-resource-server-auth.md) | 인증은 Spring 리소스 서버 + 자체 발급 JWT, Bearer 헤더 전달, 리프레시 토큰은 Redis 화이트리스트 | 채택 |
 | [ADR-0020](0020-observability-and-traffic-server.md) | 관측 저장소와 인공 트래픽 발생기는 백엔드와 다른 서버에 둔다 | 제안 |
 | [ADR-0021](0021-spring-domain-model-packages.md) | Spring 컨텍스트별 영역 구조와 ArchUnit 검사 범위 | 채택 |
 | [ADR-0022](0022-notification-trigger-by-data-owner.md) | 알림을 보낼지는 판단에 쓰는 데이터를 가진 컨텍스트가 정한다 | 채택 |
