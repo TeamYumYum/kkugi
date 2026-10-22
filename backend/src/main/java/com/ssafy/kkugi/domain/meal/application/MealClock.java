@@ -1,6 +1,9 @@
 package com.ssafy.kkugi.domain.meal.application;
 
+import com.ssafy.kkugi.global.error.BusinessException;
+import com.ssafy.kkugi.global.error.ErrorCode;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -14,6 +17,8 @@ import org.springframework.stereotype.Component;
 public class MealClock {
 
     static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    static final LocalDate ACCEPTED_FROM = LocalDate.of(1000, 1, 1);
+    static final LocalDate ACCEPTED_TO = LocalDate.of(9999, 12, 30);
 
     private final Clock clock;
 
@@ -32,6 +37,22 @@ public class MealClock {
 
     /** 오프셋이 있는 시각을 같은 순간의 한국 시간으로 바꾼다. */
     static LocalDateTime toSeoul(OffsetDateTime at) {
-        return at.atZoneSameInstant(SEOUL).toLocalDateTime();
+        if (!isAccepted(at.toLocalDate())) {
+            throw outOfRange();
+        }
+        LocalDateTime seoul = at.atZoneSameInstant(SEOUL).toLocalDateTime();
+        if (!isAccepted(seoul.toLocalDate())) {
+            throw outOfRange();
+        }
+        return seoul;
+    }
+
+    private static boolean isAccepted(LocalDate date) {
+        return !date.isBefore(ACCEPTED_FROM) && !date.isAfter(ACCEPTED_TO);
+    }
+
+    private static BusinessException outOfRange() {
+        return new BusinessException(
+                ErrorCode.INVALID_INPUT, "eatenAt: 1000-01-01부터 9999-12-30까지의 시각이어야 한다");
     }
 }
