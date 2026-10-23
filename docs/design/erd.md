@@ -438,15 +438,24 @@ erDiagram
         bigint member_id "Member ID 참조"
         date week_start_date "월요일, 회원·주 유일"
         boolean is_achieved "Coaching 판정 결과(REQ-COACH-16)"
-        datetime created_at "반영한 시각"
+        varchar result_kind "INITIAL 일반 판정, RECOVERY 문의 복구(ADR-0029)"
+        datetime created_at "처음 반영한 시각"
+        datetime updated_at "마지막으로 바뀐 시각"
+    }
+    growth_member_lock {
+        bigint id PK
+        bigint member_id "Member ID 참조, 회원당 하나"
+        datetime created_at
     }
 ```
 
-- `growth_record(member_id)`, `growth_daily_judgment(member_id, goal_date)`, `growth_weekly_judgment(member_id, week_start_date)` 유일. 같은 날짜·주의 판정 결과를 한 번만 반영하는 근거다.
-- 세 테이블은 `member_id`로만 이어지며 서로 외래 키를 걸지 않는다. 성장 기록이 판정 기록을 객체로 들지 않기 때문이다(모델 문서 2.2).
+- `growth_record(member_id)`, `growth_daily_judgment(member_id, goal_date)`, `growth_weekly_judgment(member_id, week_start_date)`, `growth_member_lock(member_id)` 유일. 같은 날짜·주의 판정 결과를 한 번만 반영하는 근거다.
+- 네 테이블은 `member_id`로만 이어지며 서로 외래 키를 걸지 않는다. 성장 기록이 판정 기록을 객체로 들지 않기 때문이다(모델 문서 2.2).
 - 스트릭 값은 그 회원의 판정 기록 전체로 다시 센 결과를 저장해 둔 것이다. 늦게 도착한 판정도 기록하고 다시 센다(모델 문서 규칙 5).
 - 성장 기록이 아직 없는 회원의 판정 결과도 판정 기록으로 보관한다. 성장을 시작할 때 이 기록으로 스트릭을 센다(모델 문서 규칙 13).
-- 판정 기록은 만든 뒤 바뀌지 않으므로 `updated_at`을 두지 않는다.
+- 하루 판정 기록은 만든 뒤 바뀌지 않으므로 `updated_at`을 두지 않는다. 식단은 같은 날짜의 최초 판정만 쓰고 재판정이 없다(Q-GROWTH-13 식단 항목).
+- 주간 판정 기록은 운영이 확인한 문의 복구에 한해 **미달성에서 달성으로만** 바뀐다(ADR-0029, W15). 그래서 `updated_at`을 둔다. 달성을 취소하는 길은 없고, 이 방향 제한이 최고 기록이 줄지 않는 근거다(Q-GROWTH-05, W11). 복구는 같은 주의 행을 갱신하며 행을 더 쌓지 않는다. 뒤늦게 도착한 일반 결과가 복구를 덮지 못하는 것은 일반 경로가 그 주의 행이 이미 있으면 아무것도 바꾸지 않기 때문이다(W17). `result_kind`는 그 주의 달성이 일반 판정에서 왔는지 운영 복구에서 왔는지를 기록하는 칸이며, 이미 달성인 주에 복구가 오면 바꿀 것이 없어 `INITIAL`로 남는다.
+- `growth_member_lock`은 업무 상태를 담지 않는 회원별 처리 잠금 행이다. 성장 시작과 하루·주간 판정 반영이 같은 회원에게 겹칠 때 이 행을 먼저 잠가 순서를 맞춘다. `growth_record`의 낙관적 잠금은 성장 기록이 아직 없는 순간을 보호하지 못하기 때문이다(모델 문서 3장·4장).
 - 판정 기록 테이블에 `growth_` 접두사를 붙였다. Coaching의 하루 목표 달성 판정(`daily_goal.is_achieved`)과 이름이 헷갈리지 않게 하려는 것이다(스키마 규칙 1장 "충돌할 때만 접두사").
 
 ### MVP3 예정 (아직 만들지 않음)

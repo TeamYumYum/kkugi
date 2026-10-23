@@ -3,9 +3,7 @@ package com.ssafy.kkugi.domain.growth.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -13,13 +11,16 @@ import static org.mockito.Mockito.verify;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgment;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgment;
-import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 // 플랜 T1·T2·T7·T8·T12~T14·T16·T17·T23~T29·T33. 날짜는 2026년 한국 시간 기준이다.
+// 2026-10-23 S15P31E101-225: 이름에 "동시에"라고 적힌 테스트들의 엇갈림 지점은 회원별 잠금을 잡기 전으로 옮겨졌다.
+// 회원별 잠금이 같은 회원의 처리를 직렬화하므로 업무 트랜잭션 안에서 두 스레드를 교차시킬 수 없기 때문이다.
+// 그래서 이 테스트들이 고정하는 것은 "거의 동시에 출발한 두 반영이 도착 순서와 무관하게 모두 정확히 반영된다"이다.
+// 잠금이 실제로 직렬화하는지는 GrowthMemberLockTest가 따로 확인한다(리뷰 R1 F1·R2 F1·F2).
 class GrowthServiceTest extends GrowthIntegrationTestSupport {
 
     @Test
@@ -91,14 +92,15 @@ class GrowthServiceTest extends GrowthIntegrationTestSupport {
         assertThat(growth(1L).getWorkoutStreak().getCurrent()).isEqualTo(3);
         assertThat(growth(1L).getWorkoutStreak().getLastJudgedOn()).isEqualTo(d(10, 12));
 
-        // 월요일이 아닌 값(10/14 수)도 월요일로 다시 맞추지 않고 받은 그대로 쓴다(리뷰 C5)
+        // 월요일이 아닌 값(10/14 수)은 저장하지 않고 거부한다(S15P31E101-225 설계 3, T2).
+        // 리뷰 C5는 "월요일로 다시 맞추지 않는다"는 전제에서 받은 그대로 저장했다. 날짜를 변환하지 않는다는 부분은
+        // 그대로 두고, 계약 위반을 받아들이던 부분만 거부로 바꾼다(플랜 6장 2026-10-23 기록).
         service.start(2L, d(9, 28));
-        service.applyWeeklyResult(2L, d(10, 14), true);
 
-        assertThat(weeklyJudgmentRepository.findAllByMemberIdOrderByWeekStartDateAsc(2L))
-                .extracting(WeeklyJudgment::getWeekStartDate)
-                .containsExactly(d(10, 14));
-        assertThat(growth(2L).getWorkoutStreak().getLastJudgedOn()).isEqualTo(d(10, 14));
+        assertThatThrownBy(() -> service.applyWeeklyResult(2L, d(10, 14), true))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(weeklyJudgmentRepository.findAllByMemberIdOrderByWeekStartDateAsc(2L)).isEmpty();
+        assertThat(growth(2L).getWorkoutStreak().getLastJudgedOn()).isNull();
     }
 
     @Test
@@ -173,12 +175,12 @@ class GrowthServiceTest extends GrowthIntegrationTestSupport {
         interleave(
                 () -> service.applyDailyResult(1L, d(10, 19), true),
                 () -> service.applyDailyResult(1L, d(10, 20), true),
-                this::pauseAtGrowthSave);
+                this::pauseBeforeMemberLock);
         // 10/20이 먼저 저장되는 순서
         interleave(
                 () -> service.applyDailyResult(2L, d(10, 20), true),
                 () -> service.applyDailyResult(2L, d(10, 19), true),
-                this::pauseAtGrowthSave);
+                this::pauseBeforeMemberLock);
 
         for (long memberId : new long[] {1L, 2L}) {
             assertThat(dietDays(memberId)).isEqualTo(5);
@@ -202,11 +204,11 @@ class GrowthServiceTest extends GrowthIntegrationTestSupport {
         interleave(
                 () -> service.applyDailyResult(1L, d(10, 18), true),
                 () -> service.applyWeeklyResult(1L, d(10, 12), true),
-                this::pauseAtGrowthSave);
+                this::pauseBeforeMemberLock);
         interleave(
                 () -> service.applyWeeklyResult(2L, d(10, 12), true),
                 () -> service.applyDailyResult(2L, d(10, 18), true),
-                this::pauseAtGrowthSave);
+                this::pauseBeforeMemberLock);
 
         for (long memberId : new long[] {1L, 2L}) {
             assertThat(dietDays(memberId)).isEqualTo(4);
@@ -276,11 +278,11 @@ class GrowthServiceTest extends GrowthIntegrationTestSupport {
         interleave(
                 () -> service.applyDailyResult(1L, d(10, 5), true),
                 () -> service.applyDailyResult(1L, d(10, 7), true),
-                this::pauseAtGrowthSave);
+                this::pauseBeforeMemberLock);
         interleave(
                 () -> service.applyDailyResult(2L, d(10, 7), true),
                 () -> service.applyDailyResult(2L, d(10, 5), true),
-                this::pauseAtGrowthSave);
+                this::pauseBeforeMemberLock);
 
         for (long memberId : new long[] {1L, 2L}) {
             assertThat(dietDays(memberId)).isEqualTo(4);
@@ -306,10 +308,7 @@ class GrowthServiceTest extends GrowthIntegrationTestSupport {
         interleave(
                 () -> service.applyDailyResult(1L, d(10, 19), true),
                 () -> service.applyDailyResult(1L, d(10, 19), true),
-                answer ->
-                        doAnswer(answer)
-                                .when(dailyJudgmentRepository)
-                                .existsByMemberIdAndGoalDate(anyLong(), any(LocalDate.class)));
+                this::pauseBeforeMemberLock);
 
         assertThat(dailyJudgmentRepository.findAllByMemberIdOrderByGoalDateAsc(1L))
                 .filteredOn(j -> j.getGoalDate().equals(d(10, 19)))
@@ -323,8 +322,7 @@ class GrowthServiceTest extends GrowthIntegrationTestSupport {
         interleave(
                 () -> service.start(1L, d(10, 19)),
                 () -> service.start(1L, d(10, 20)),
-                answer ->
-                        doAnswer(answer).when(growthRecordRepository).existsByMemberId(anyLong()));
+                this::pauseBeforeMemberLock);
 
         assertThat(growthRecordRepository.count()).isEqualTo(1);
         assertThat(growth(1L).getStartedOn()).isEqualTo(d(10, 19));
@@ -356,10 +354,7 @@ class GrowthServiceTest extends GrowthIntegrationTestSupport {
         interleave(
                 () -> service.applyWeeklyResult(1L, d(10, 12), true),
                 () -> service.applyWeeklyResult(1L, d(10, 12), true),
-                answer ->
-                        doAnswer(answer)
-                                .when(weeklyJudgmentRepository)
-                                .existsByMemberIdAndWeekStartDate(anyLong(), any(LocalDate.class)));
+                this::pauseBeforeMemberLock);
 
         assertThat(weeklyJudgmentRepository.findAllByMemberIdOrderByWeekStartDateAsc(1L))
                 .filteredOn(j -> j.getWeekStartDate().equals(d(10, 12)))
@@ -380,10 +375,5 @@ class GrowthServiceTest extends GrowthIntegrationTestSupport {
 
         assertThat(dailyJudgmentRepository.existsByMemberIdAndGoalDate(1L, d(10, 19))).isFalse();
         assertThat(dietDays(1L)).isEqualTo(3);
-    }
-
-    /** 두 반영이 각자 상대의 판정 기록 없이 스트릭을 센 뒤, 커밋하기 전 지점에서 엇갈리게 한다. */
-    private void pauseAtGrowthSave(org.mockito.stubbing.Answer<Object> answer) {
-        doAnswer(answer).when(growthRecordRepository).save(any(GrowthRecord.class));
     }
 }

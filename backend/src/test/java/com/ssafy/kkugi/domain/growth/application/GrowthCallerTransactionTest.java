@@ -1,12 +1,7 @@
 package com.ssafy.kkugi.domain.growth.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.doAnswer;
 
-import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
-import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -17,6 +12,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 // 리뷰 C1. 호출자에게 트랜잭션이 있어도 재시도, 중복 무시, 저장이 그대로 동작하는지 확인한다. 판정 결과 핸들러는
 // 아직 없으므로(ADR-0008, 플랜 U16) 바깥 트랜잭션과 커밋 뒤 콜백을 직접 만들어 부른다. 온보딩 핸들러는 MemberOnboardedHandlerTest가 본다.
+// 2026-10-23 S15P31E101-225: 이름에 "동시에"라고 적힌 테스트들의 엇갈림 지점은 회원별 잠금을 잡기 전으로 옮겨졌다.
+// 회원별 잠금이 같은 회원의 처리를 직렬화하므로 업무 트랜잭션 안에서 두 스레드를 교차시킬 수 없기 때문이다.
+// 그래서 이 테스트들이 고정하는 것은 "거의 동시에 출발한 두 반영이 도착 순서와 무관하게 모두 정확히 반영된다"이다.
+// 잠금이 실제로 직렬화하는지는 GrowthMemberLockTest가 따로 확인한다(리뷰 R1 F1·R2 F1·F2).
 class GrowthCallerTransactionTest extends GrowthIntegrationTestSupport {
 
     @Autowired private PlatformTransactionManager transactionManager;
@@ -34,10 +33,7 @@ class GrowthCallerTransactionTest extends GrowthIntegrationTestSupport {
         interleave(
                 inOuterTransaction(() -> service.applyDailyResult(1L, d(10, 19), true)),
                 inOuterTransaction(() -> service.applyDailyResult(1L, d(10, 20), true)),
-                answer ->
-                        doAnswer(answer)
-                                .when(growthRecordRepository)
-                                .save(any(GrowthRecord.class)));
+                this::pauseBeforeMemberLock);
 
         assertThat(dietDays(1L)).isEqualTo(5);
         assertThat(dailyJudgmentRepository.existsByMemberIdAndGoalDate(1L, d(10, 19))).isTrue();
@@ -51,10 +47,7 @@ class GrowthCallerTransactionTest extends GrowthIntegrationTestSupport {
         interleave(
                 inOuterTransaction(() -> service.applyDailyResult(1L, d(10, 19), true)),
                 inOuterTransaction(() -> service.applyDailyResult(1L, d(10, 19), true)),
-                answer ->
-                        doAnswer(answer)
-                                .when(dailyJudgmentRepository)
-                                .existsByMemberIdAndGoalDate(anyLong(), any(LocalDate.class)));
+                this::pauseBeforeMemberLock);
 
         assertThat(dailyJudgmentRepository.findAllByMemberIdOrderByGoalDateAsc(1L))
                 .filteredOn(j -> j.getGoalDate().equals(d(10, 19)))
