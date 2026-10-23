@@ -3,6 +3,7 @@ package com.ssafy.kkugi.domain.growth.application;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ssafy.kkugi.domain.growth.model.DailyJudgmentRepository;
+import com.ssafy.kkugi.domain.growth.model.GrowthMemberLockRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgmentRepository;
@@ -19,6 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 import org.mockito.invocation.InvocationOnMock;
 import org.mockito.stubbing.Answer;
@@ -37,6 +39,7 @@ abstract class GrowthIntegrationTestSupport {
     @MockitoSpyBean protected GrowthRecordRepository growthRecordRepository;
     @MockitoSpyBean protected DailyJudgmentRepository dailyJudgmentRepository;
     @MockitoSpyBean protected WeeklyJudgmentRepository weeklyJudgmentRepository;
+    @MockitoSpyBean protected GrowthMemberLockRepository memberLockRepository;
 
     /** 이 테스트들은 커밋하므로 앞뒤로 Growth 테이블을 비운다. 같은 H2 메모리 DB를 쓰는 다른 테스트에 행을 남기지 않기 위해서다. */
     @BeforeEach
@@ -45,6 +48,19 @@ abstract class GrowthIntegrationTestSupport {
         dailyJudgmentRepository.deleteAllInBatch();
         weeklyJudgmentRepository.deleteAllInBatch();
         growthRecordRepository.deleteAllInBatch();
+        memberLockRepository.deleteAllInBatch();
+    }
+
+    /**
+     * 회원별 잠금을 잡기 <b>전</b>에 멈춘다(S15P31E101-225 설계 9, 플랜 6장 2026-10-23 기록).
+     *
+     * <p>잠금을 쥔 채 멈추면 상대가 {@code lockMember}에서 막혀 엇갈리는 지점까지 오지 못한다. 같은 회원의 처리를 순서대로 돌리는 것이 잠금의
+     * 목적이므로, 두 쪽이 만나는 자리를 잠금 준비 단계로 옮긴다. 확인하는 것은 바뀌지 않는다. 거의 동시에 출발한 두 반영이 유실·중복 없이 모두 반영되는지를 본다.
+     */
+    protected void pauseBeforeMemberLock(Answer<Object> answer) {
+        Mockito.doAnswer(answer)
+                .when(memberLockRepository)
+                .existsByMemberId(ArgumentMatchers.anyLong());
     }
 
     protected static LocalDate d(int month, int day) {
@@ -128,7 +144,10 @@ abstract class GrowthIntegrationTestSupport {
         } finally {
             pool.shutdownNow();
             Mockito.reset(
-                    growthRecordRepository, dailyJudgmentRepository, weeklyJudgmentRepository);
+                    growthRecordRepository,
+                    dailyJudgmentRepository,
+                    weeklyJudgmentRepository,
+                    memberLockRepository);
         }
         assertThat(paused).as("두 반영이 모두 엇갈리는 지점을 지났다").hasSize(2);
     }

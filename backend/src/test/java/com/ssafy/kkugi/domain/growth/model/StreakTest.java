@@ -1,6 +1,7 @@
 package com.ssafy.kkugi.domain.growth.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -119,5 +120,15 @@ class StreakTest {
         assertThat(streak.getCurrent()).isEqualTo(1);
         assertThat(streak.getLongest()).isEqualTo(2);
         assertThat(streak.getLastJudgedOn()).isEqualTo(d(10, 19));
+    }
+
+    @Test
+    void 같은_단위의_판정이_둘이면_거부한다() {
+        // S15P31E101-225 플랜 6장 2026-10-23 제안, 2.2절 14번.
+        // 복구를 행 갱신이 아니라 행 추가로 설계하면 같은 주가 두 번 들어와 여기서 터진다. 그 가드를 고정한다
+        assertThatThrownBy(() -> Streak.count(StreakUnit.WEEK, List.of(hit(10, 5), hit(10, 5))))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Streak.count(StreakUnit.DAY, List.of(hit(10, 5), miss(10, 5))))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }
