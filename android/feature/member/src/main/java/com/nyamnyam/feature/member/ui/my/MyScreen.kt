@@ -67,6 +67,7 @@ private val SNACKBAR_PADDING = 8.dp
 /** 마이 화면이 받는 사용자 동작. */
 class MyActions(
     val onEditProfile: () -> Unit = {},
+    val onOpenWeightRecords: () -> Unit = {},
     val onRetryLoad: () -> Unit = {},
     val onLogout: () -> Unit = {},
 )
@@ -95,7 +96,12 @@ fun MyScreen(
             Column(modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
                 val profile = uiState.profile
                 when {
-                    profile != null -> ProfileSummary(profile = profile, onEditProfile = actions.onEditProfile)
+                    profile != null ->
+                        ProfileSummary(
+                            profile = profile,
+                            onEditProfile = actions.onEditProfile,
+                            onOpenWeightRecords = actions.onOpenWeightRecords,
+                        )
                     uiState.status == MyStatus.LOAD_FAILED -> LoadFailed(onRetry = actions.onRetryLoad)
                     else -> Loading()
                 }
@@ -121,11 +127,15 @@ fun MyScreen(
     }
 }
 
-/** 꾸기 그림과 닉네임, "프로필 수정", 요약 상자, "내 정보" 목록. 체중 기록 줄은 S15P31E101-71이 "신체 정보" 아래에 더한다. */
+/**
+ * 꾸기 그림과 닉네임, "프로필 수정", 요약 상자, "내 정보" 목록. "신체 정보" 아래의 "체중 기록" 줄은 Coaching의 체중 화면으로 가는 입구다(화면 설계 추천안 12,
+ * S15P31E101-71). 그 줄의 부제는 프로필 몸무게다. 서버가 체중 기록으로 프로필 몸무게를 맞추므로 최근 체중과 같다.
+ */
 @Composable
 private fun ProfileSummary(
     profile: MemberProfile,
     onEditProfile: () -> Unit,
+    onOpenWeightRecords: () -> Unit,
 ) {
     val spacing = KkugiTheme.spacing
     val goal = OnboardingTexts.healthGoalTitle(profile.healthGoal)
@@ -184,6 +194,13 @@ private fun ProfileSummary(
         prefix = { KkugiIcon(KkugiIcons.person, contentDescription = null, size = LIST_ICON_SIZE) },
         showChevron = true,
         onClick = onEditProfile,
+    )
+    KkugiListItem(
+        title = MyTexts.WEIGHT_RECORDS,
+        detail = MyTexts.weightKg(profile.weightKg),
+        prefix = { KkugiIcon(KkugiIcons.needleScale, contentDescription = null, size = LIST_ICON_SIZE) },
+        showChevron = true,
+        onClick = onOpenWeightRecords,
     )
 }
 

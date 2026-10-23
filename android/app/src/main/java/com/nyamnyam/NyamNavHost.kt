@@ -26,6 +26,7 @@ import com.nyamnyam.designsystem.catalog.KkugiHomeSample
 import com.nyamnyam.designsystem.component.KkugiBottomTabBar
 import com.nyamnyam.designsystem.component.KkugiTab
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
+import com.nyamnyam.feature.coaching.ui.weightrecord.WeightRecordRoute
 import com.nyamnyam.feature.growth.ui.growthhome.GrowthHomeRoute
 import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailNavigation
 import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailRoute
@@ -125,6 +126,7 @@ private fun NyamNavGraph(
             MyRoute(
                 versionName = BuildConfig.VERSION_NAME,
                 onEditProfile = { navController.navigateFrom(entry, "profile") },
+                onOpenWeightRecords = { navController.navigateFrom(entry, WEIGHT_RECORDS_ROUTE) },
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
                 onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
             )
@@ -184,12 +186,23 @@ private fun NyamNavGraph(
                 onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
             )
         }
+        // 체중 기록(REQ-COACH-10). 마이 화면의 "체중 기록" 줄에서 들어온다(S15P31E101-71). 탭 루트가 아니라 탭 바가 숨는다
+        composable(route = WEIGHT_RECORDS_ROUTE) { entry ->
+            WeightRecordRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onLoginRequired = { navController.navigateClearingBackStack("login") },
+                onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
+            )
+        }
         // nyamnyam:destinations
     }
 }
 
 /** 개발 메뉴 경로. 탭 루트가 아니므로 탭 바가 숨는다([MainTabs]) */
 internal const val DEV_MENU_ROUTE = "dev-menu"
+
+/** 체중 기록 화면 경로(S15P31E101-71) */
+internal const val WEIGHT_RECORDS_ROUTE = "weight-records"
 
 /** 개발 메뉴. 탭이 아닌 개발용 화면으로 가는 목록을 둔다. 디버그 빌드에서 홈 로고를 길게 눌러 연다(S15P31E101-194). */
 @Composable
@@ -200,6 +213,7 @@ private fun DevMenu(
     val routes =
         listOf(
             "coaching-home",
+            WEIGHT_RECORDS_ROUTE,
             "design-catalog",
             "home-sample",
         )

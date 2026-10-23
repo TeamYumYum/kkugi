@@ -72,6 +72,23 @@ class MyViewModelTest {
             assertEquals(1, repository.profileLoads)
         }
 
+    /** S15P31E101-71: 체중 화면에서 돌아오면 프로필을 다시 읽어 바뀐 몸무게를 보여 준다 */
+    @Test
+    fun reloadsProfileAfterWeightRecords() =
+        runTest {
+            val updated = PROFILE_A.copy(weightKg = BigDecimal("60.5"))
+            val repository = repository(ProfileLoadResult.Loaded(PROFILE_A), ProfileLoadResult.Loaded(updated))
+            val viewModel = MyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onOpenWeightRecords()
+            viewModel.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(updated, viewModel.uiState.value.profile)
+            assertEquals(2, repository.profileLoads)
+        }
+
     /** T2 */
     @Test
     fun loadFailureShowsRetry() =

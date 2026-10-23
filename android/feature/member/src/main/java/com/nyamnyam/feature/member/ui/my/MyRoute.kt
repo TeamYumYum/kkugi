@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
  *
  * @param versionName 화면 아래에 보여 줄 앱 버전. :app이 자기 버전을 넘긴다
  * @param onEditProfile "프로필 수정"을 눌렀을 때. :app이 프로필 화면으로 간다
+ * @param onOpenWeightRecords "체중 기록" 줄을 눌렀을 때. :app이 Coaching의 체중 화면으로 간다(S15P31E101-71)
  * @param onLoginRequired 토큰이 통하지 않을 때. :app이 백스택을 지우고 로그인으로 간다
  * @param onOnboardingRequired 서버가 온보딩 전 회원으로 볼 때. :app이 백스택을 지우고 온보딩으로 간다
  */
@@ -37,6 +38,7 @@ import kotlinx.coroutines.launch
 fun MyRoute(
     versionName: String,
     onEditProfile: () -> Unit,
+    onOpenWeightRecords: () -> Unit,
     onLoginRequired: () -> Unit,
     onOnboardingRequired: () -> Unit,
     modifier: Modifier = Modifier,
@@ -100,6 +102,12 @@ fun MyRoute(
                     if (!leaving) {
                         viewModel.onEditProfile()
                         onEditProfile()
+                    }
+                },
+                onOpenWeightRecords = {
+                    if (!leaving) {
+                        viewModel.onOpenWeightRecords()
+                        onOpenWeightRecords()
                     }
                 },
                 onRetryLoad = viewModel::onRetryLoad,
