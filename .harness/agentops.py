@@ -838,8 +838,39 @@ def otlp(store, rows):
               for session, records in groups.items()]}
 
 
+def kit_telemetry(store):
+    """Kit 0.4.0 routing (S15P31E101-227): harness.json telemetry block and the user credentials file.
+
+    `telemetry setup` removes plaintext OTLP headers from Claude Code settings, so this is the fallback
+    when the environment (or --env-file) carries no endpoint or headers. Returns (common, endpoint) or None.
+    """
+    path = store.root / ".claude" / "hooks" / "harness_common.py"
+    if not path.is_file():
+        return None
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("harness_agentops_common", path)
+    common = importlib.util.module_from_spec(spec)
+    written = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True  # never leave __pycache__ in .claude/hooks (kit check reports it)
+    try:
+        spec.loader.exec_module(common)
+    finally:
+        sys.dont_write_bytecode = written
+    if not hasattr(common, "telemetry_settings"):
+        return None  # hooks older than kit 0.4.0
+    try:
+        settings = common.telemetry_settings(common.load_config(store.root))
+    except common.ConfigError:
+        raise EvidenceError("invalid harness.json telemetry block") from None
+    if not settings or not settings["harness_events"]:
+        return None
+    return common, settings["endpoint"]
+
+
 def push(store, endpoint=None, dry_run=False, event_ids=None):
     base = endpoint or os.environ.get("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT") or os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT")
+    kit = kit_telemetry(store)
+    base = base or (kit[1] if kit else None)
     if not base:
         raise EvidenceError("OTLP endpoint unavailable")
     url = base if base.rstrip("/").endswith("/v1/logs") else base.rstrip("/") + "/v1/logs"
@@ -855,6 +886,12 @@ def push(store, endpoint=None, dry_run=False, event_ids=None):
             if not sep:
                 raise EvidenceError("invalid OTLP headers; values suppressed")
             headers[urllib.parse.unquote(key.strip())] = urllib.parse.unquote(val.strip())
+    if len(headers) == 1 and kit:  # no auth from the environment: use the kit credentials for this collector
+        root_url = url[:-len("/v1/logs")]
+        try:
+            headers.update(kit[0].telemetry_headers(root_url))
+        except kit[0].ConfigError:
+            raise EvidenceError("invalid harness credentials file; values suppressed") from None
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, hdrs, newurl):
             # Never forward authentication or evidence to a redirected host.
