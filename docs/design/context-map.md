@@ -40,7 +40,7 @@ flowchart LR
     Coaching -- "하루·주간 목표 판정 결과" --> Growth
     Workout -- "PR 달성" --> Growth
     Coaching -. "루틴 조정 결정 (미결)" .-> Workout
-    Meal -. "예측·수정 쌍 (미결)" .-> Admin
+    Meal -- "예측·수정 쌍 조회" --> Admin
     AI --> Meal
     AI --> Workout
     AI --> Coaching
@@ -73,7 +73,7 @@ flowchart LR
 | Coaching → Growth | 하루 목표 판정 결과, 주간 운동 목표 판정 결과. 달성하지 못한 경우도 알린다 | 이벤트 | 순응자, 공표된 언어 | REQ-COACH-11·16, REQ-GROWTH-06·07·13, ADR-0015 | 결정 |
 | Workout → Growth | PR 달성 | 이벤트 | 순응자 | REQ-GROWTH-09 | 초안 |
 | Coaching → Workout | 다음 루틴의 점진적 과부하 조정 결정 | 미결 | 미결 | REQ-COACH-07, REQ-WORKOUT-26 | 미결 |
-| Meal → Admin | 검수할 예측·수정 쌍 | 미결 | 미결 | REQ-ADMIN-03·04·05 | 미결 |
+| Meal → Admin | 검수할 예측·수정 쌍(사진 인식, 모델의 예측, 회원의 최종값, 수정 여부)과 사진 | 조회. Admin이 Meal의 공개 조회를 부르고 Meal 테이블을 직접 읽지 않는다. 쌍은 Meal이 조회할 때 조립하며, 검수 결과는 Admin이 사진 인식 ID로 저장한다. 회원 ID는 넘기지 않는다(Q-ADMIN-02). Admin이 이미 검수한 사진 인식 ID를 넘기면 Meal이 빼고 돌려준다([Meal 모델](./models/meal.md) 6장) | 고객-공급자 | REQ-ADMIN-03·04·05, Q-ADMIN-15, ADR-0008, S15P31E101-201 | 제안 |
 | infrastructure/ai → Meal, Workout, Coaching | 음식 인식, 루틴 추천, 코칭 계획, 루틴 조정, 추천과 리포트 문장 | FastAPI의 응답을 Spring 쪽 모델로 바꾸는 번역 계층(부패 방지 계층)을 거친다. 다른 도메인은 FastAPI를 모른다. 음식 인식은 후보 음식의 이름과 신뢰도만 주고 영양과 양은 주지 않는다. 영양과 양은 Meal이 음식 목록에서 가져온다(Q-MEAL-05) | 부패 방지 계층 | ADR-0007, ADR-0011 | 제안 |
 
 ## 5. 공통 규칙

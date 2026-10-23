@@ -62,15 +62,14 @@
   - `uk_weekly_report_member_id_week_start`
   - `uk_xp_log_source_type_source_id`
   - `uk_member_badge_member_id_badge_id`
-  - `uk_meal_correction_prediction_id`
-  - `uk_correction_review_correction_id`
+  - `uk_correction_review_photo_recognition_id`
 - 조회 패턴에 맞는 인덱스를 함께 만든다. 최소: `(member_id, eaten_at)`, `(member_id, started_at)`, `(member_id, goal_date)`. 체중 기록의 회원별 조회는 유일 키 `(member_id, recorded_on)`이 맡는다.
 - 외래 키는 5장 규칙을 따른다.
 
 ## 5. 도메인 경계와 외래 키 (가정)
 
 - **도메인 안** 관계는 DB 외래 키를 선언한다(`meal_item → meal`, `workout_set → workout_session`).
-- **도메인 밖** 참조(`member_id`, `correction_id`)는 외래 키를 선언하지 않고 ID 값만 둔다. 이유: 도메인별 마이그레이션이 서로를 기다리지 않고, 테이블 소유가 패키지 소유와 일치하며, 타 도메인 테이블을 알지 않아도 된다. 무결성은 애플리케이션과 이벤트 멱등 처리로 지킨다.
+- **도메인 밖** 참조(`member_id`, `photo_recognition_id`)는 외래 키를 선언하지 않고 ID 값만 둔다. 이유: 도메인별 마이그레이션이 서로를 기다리지 않고, 테이블 소유가 패키지 소유와 일치하며, 타 도메인 테이블을 알지 않아도 된다. 무결성은 애플리케이션과 이벤트 멱등 처리로 지킨다.
 - `ON DELETE CASCADE`는 쓰지 않는다. 삭제는 소프트 또는 서비스가 순서대로 한다.
 
 ## 6. JPA

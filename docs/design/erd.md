@@ -7,8 +7,8 @@
 | 관련 | [기획서 3.1·5.2](../renewal/plan.md), [스키마 규칙](./schema-rules.md), [ADR-0003](../adr/0003-phone-offline-workout-only.md)(ADR-0014·0023으로 대체), [ADR-0023](../adr/0023-phone-offline-write-workout-only.md), [ADR-0007](../adr/0007-backend-feature-package.md), [ADR-0008](../adr/0008-domain-events.md), [ADR-0011](../adr/0011-mlflow-and-ai-ml-split.md), [ADR-0013](../adr/0013-rest-fcm-sse.md) |
 
 논리 모델이므로 타입은 뜻만 적는다. 물리 타입·길이·인덱스 이름은 [스키마 규칙](./schema-rules.md)을 따른다.
-`(가정)`은 작성자가 채운 초안이다. 테이블 이름 중 `meal_prediction`·`meal_correction`·`correction_review`(ADR-0011)와
-`member_device`(ADR-0013)는 이미 ADR에 적힌 이름이다.
+`(가정)`은 작성자가 채운 초안이다. 테이블 이름 중 `correction_review`(ADR-0011)와 `member_device`(ADR-0013)는 이미 ADR에 적힌 이름이다.
+ADR-0011의 `meal_prediction`·`meal_correction`은 S15P31E101-174·175에서 사진 인식 테이블과 계산으로 대신해 두지 않는다(3장).
 
 ## 1. 도메인 간 참조 규칙
 
@@ -24,9 +24,8 @@ erDiagram
     MEMBER ||--o{ WORKOUT_SESSION : "member_id"
     MEMBER ||--o| PROGRAM : "member_id"
     MEMBER ||--o| GROWTH_STATUS : "member_id"
-    MEAL ||--o| MEAL_PREDICTION : "owns"
-    MEAL_PREDICTION ||--o| MEAL_CORRECTION : "pair"
-    MEAL_CORRECTION ||--o| CORRECTION_REVIEW : "correction_id"
+    MEMBER ||--o{ CORRECTION_REVIEW : "reviewer_id"
+    MEAL_PHOTO_RECOGNITION ||--o| CORRECTION_REVIEW : "photo_recognition_id"
 ```
 
 위 그림은 도메인 사이의 ID 참조만 보여준다. 도메인 안의 관계는 아래 절에 있다.
@@ -177,7 +176,7 @@ erDiagram
 
 - 사진 인식(`meal_photo_recognition`·`meal_photo_recognition_candidate`·`meal_photo`)은 식사보다 먼저 생기고 만든 뒤 바뀌지 않으며 지우지 않는다. 인식에 실패한 사진도 남는다(모델 문서 2.2, REQ-NF-09, Q-MEAL-18, S15P31E101-174).
 - 식사 하나는 사진 인식 하나를 선택적으로 가리킨다. 사진 인식 하나로는 식사 하나만 만들 수 있고, 식사가 지워져도 연결과 원본 후보는 남는다. 후보 순번은 `meal_item.candidate_rank`에 남긴다. 수정 여부는 항목과 원본 후보를 비교해 계산하므로 별도의 `meal_correction` 테이블이 없다(S15P31E101-175).
-- `ml/datasets`는 이 테이블을 읽기만 한다(ADR-0011). 검수 결과는 Admin의 `correction_review`.
+- `ml/datasets`는 이 테이블을 읽기만 한다(ADR-0011). 검수 결과는 Admin의 `correction_review`가 사진 인식 ID로 가리킨다(7장).
 - `food`는 음식 목록 테이블이다. S15P31E101-77에서는 스키마만 만들고 운영 음식 데이터 적재는 보류한다. 검색 테스트는 테스트 전용 데이터를 사용한다.
 
 ## 4. Workout
@@ -477,22 +476,25 @@ erDiagram
 
 ## 7. Admin · ML
 
-소유: Admin 관리자(검수 데이터)·Web 트랙 담당(관리자 UI). Spring 테이블은 검수 하나다. 데이터셋 버전·모델 버전·지표는 MLflow에 있다(ADR-0011).
+소유: Admin 관리자(검수 데이터)·Web 트랙 담당(관리자 UI). Spring 테이블은 검수 하나다. 데이터셋 버전·모델 버전·지표는 MLflow에 있다(ADR-0011). 규칙과 근거는 [Admin 모델 문서](./models/admin.md)에 있다.
 
 ```mermaid
 erDiagram
     correction_review {
         bigint id PK
-        bigint correction_id "Meal meal_correction ID 참조, 유일"
+        bigint photo_recognition_id "Meal meal_photo_recognition ID 참조, 유일"
         bigint reviewer_id "Member ID 참조, ADMIN"
         varchar decision "APPROVED, REJECTED"
-        varchar reason
-        datetime reviewed_at
+        varchar reject_reason "REJECTED만. PHOTO_UNUSABLE, WRONG_VALUE, NOT_FOOD, OTHER"
+        datetime created_at "검수 시각"
     }
 ```
 
-- `correction_review.correction_id` 유일. 수정 하나에 검수 결과 하나. 재검수는 행을 갱신한다 (가정).
-- `ml/datasets`는 `APPROVED`인 correction만 읽어 데이터셋을 만든다.
+- 검수 대상인 예측·수정 쌍은 따로 저장하지 않는다. Meal이 사진 인식과 그것을 가리키는 식사로 조회할 때 조립한다(3장, [Meal 모델](./models/meal.md) 3장). 그래서 검수 결과는 바뀌지 않는 사진 인식의 ID를 가리킨다(S15P31E101-201).
+- `photo_recognition_id` 유일. 쌍 하나에 검수 결과 하나다. 동시에 두 검수가 들어와도 한 건만 저장된다. 도메인 밖 참조라 외래 키를 두지 않는다(스키마 규칙 5장). 칸 이름은 참조 테이블 이름(`meal_photo_recognition_id`) 대신 Meal의 `meal.photo_recognition_id`와 같은 이름을 쓴다.
+- 검수 결과는 만든 뒤 바꾸거나 지우지 않는다. 다시 검수하지 않는다(Q-ADMIN-05). 그래서 `updated_at`을 두지 않고, `created_at`이 검수 시각이다(스키마 규칙 3장).
+- `decision`이 `APPROVED`면 `reject_reason`이 비어 있고, `REJECTED`면 반드시 있다(Q-ADMIN-04).
+- `ml/datasets`는 `APPROVED`인 행의 사진 인식만 읽어 데이터셋을 만든다.
 
 ## 8. 이벤트와 테이블의 대응
 
