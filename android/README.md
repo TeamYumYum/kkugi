@@ -109,6 +109,42 @@ android/gradlew -p android ktlintFormat
 생성 뒤 `ktlintFormat`을 돌린다. 이름이 `D`보다 앞서는 Repository(예: `Coaching`)는 `di/` 모듈의 import 순서가 어긋나게
 생성된다.
 
+## 화면 테스트 (Compose UI, Robolectric, S15P31E101-197)
+
+`:feature:*` 6개 모듈은 화면을 JVM에서 그리고, 누르고, 낭독 의미를 검사하는 단위 테스트를 쓸 수 있다. Robolectric은
+안드로이드 프레임워크를 JVM에서 흉내 내는 테스트 실행기이며, 테스트는 `src/test`에 두고 `check`가 함께 돈다. 에뮬레이터는
+필요 없다. 예시는 `feature/home/src/test/.../ui/home/HomeScreenTest.kt`에 있다.
+
+- 대상은 ViewModel 없이 상태와 콜백만 인자로 받는 `*Screen` 함수다. 콜백을 묶음(예: 홈의 `HomeActions`)으로 받든 하나씩 받든
+  같다. `KkugiTheme`으로 감싸 `createComposeRule().setContent`로 그린다. ViewModel·Hilt를 쓰는 Route와 내비게이션은 아직
+  테스트할 수 없다(`:app`·`:wear`는 설정하지 않았다).
+- 클래스에 `@RunWith(RobolectricTestRunner::class)`를 붙인다. 노드는 화면이 쓰는 문구와 같은 값으로 찾고, 테스트 전용 `testTag`를
+  생산 코드에 더하지 않는다. 문구가 상수 객체(예: `HomeTexts`)에 있으면 그 상수를, 문자열 리소스(`stringResource(R.string.x)`)면
+  `RuntimeEnvironment.getApplication().getString(R.string.x)`로 얻은 값을, 코드에 직접 쓴 문자열이면 같은 문자열을 쓴다.
+- 누름은 `performClick()`으로 노드 중심에 터치를 주입한다. 콜백이 불렸는지 횟수로 확인하면 겹친 요소가 터치를 가로채는 결함도 잡는다.
+- 하위 글자를 한 문장으로 합쳐 읽히게 한 영역(`clearAndSetSemantics`)은 합친 문장이 있는지와 함께, 하위 글자가 따로 드러나지
+  않는지(`onAllNodesWithText(...).assertCountEquals(0)`)도 확인한다.
+- 화면 밖에 있을 수 있는 노드는 `performScrollTo()` 뒤에 검사한다.
+
+모듈 설정은 모듈마다 같다. 새 모듈에 넣을 때는 아래를 그대로 옮기고 아래 "남은 할 일"의 "의존성 잠금(A-11)" 항목에 있는 명령으로 lock을 다시 만든다.
+
+- `build.gradle.kts`: `testOptions`에 `unitTests.isIncludeAndroidResources = true`, 의존성에
+  `testImplementation(platform(libs.androidx.compose.bom))`, `libs.androidx.compose.ui.test.junit4`,
+  `libs.androidx.compose.ui.test.manifest`, `libs.robolectric`
+- `src/test/resources/robolectric.properties`: `sdk=36`. 라이브러리 모듈에는 targetSdk가 없어, 지정하지 않으면 minSdk(API 26)로 돈다
+
+주의할 점:
+
+- 처음 실행하면 Robolectric이 API 36 런타임(`android-all-instrumented`, 약 200MB)을 Maven Central에서 사용자 홈의 `.m2`
+  폴더로 내려받아 1분 정도 더 걸린다. 이 jar는 Gradle을 거치지 않아 `gradle.lockfile`과 의존성 감사에 잡히지 않고,
+  외부 망이 막힌 환경에서는 테스트가 실패한다.
+- API 35 이상 런타임은 테스트 JVM이 Java 21이어야 한다. `gradle-daemon-jvm.properties`가 데몬을 21로 고정해 충족한다.
+- `isIncludeAndroidResources`는 테스트가 없어도 단위 테스트용 리소스 병합·처리 태스크를 debug·release마다 더한다. clean 빌드나
+  리소스를 바꾼 뒤의 `check`가 모듈마다 몇 초씩 늘고(feature 5개 모듈 합계로 약 20-30초), 코드만 바꿨을 때는 이 태스크가
+  `UP-TO-DATE`로 건너뛰어진다.
+- 테스트 클래스의 첫 테스트는 Robolectric 기동으로 10-20초 걸리고, 그다음부터는 하나에 1초 안팎이다. `check`는 debug와
+  release 단위 테스트를 모두 돌리므로 Robolectric 테스트가 있는 모듈은 기동 비용을 두 번 낸다.
+
 ## 컨벤션 (ai-dev-harness android-konsist 고정 규칙)
 
 - ViewModel은 Repository만 받는다. Retrofit·Room·DataSource·DAO를 import하지 않는다(ADR-04)
