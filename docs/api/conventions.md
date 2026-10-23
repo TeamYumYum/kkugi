@@ -77,7 +77,7 @@
 - 도메인 코드 이름은 `{도메인}_{이유}` (가정). 예 `MEMBER_ALREADY_ONBOARDED` 409, `MEMBER_NOT_ONBOARDED` 403, `MEAL_RECOGNITION_UNAVAILABLE` 503.
 - 음식 인식 서버가 실패하거나 시간이 지나도 사진과 `status=FAILED` 기록을 만들고 201을 반환한다. 실패한 사진도 후속 식사 기록에 연결할 수 있어야 하기 때문이다(S15P31E101-174).
 - Workout 루틴 코드(S15P31E101-113): `WORKOUT_ROUTINE_NOT_FOUND` 404(타인 루틴도 동일), `WORKOUT_ROUTINE_INVALID` 400(이름·구성·목표·휴식·하위 항목 참조), `WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE` 400(신규 선택 불가 종목)이다. 루틴의 소유자 검증과 입력 정책은 2026-10-21 승인 플랜을 따른다.
-- Workout 일정 코드(S15P31E101-118): `WORKOUT_SCHEDULE_INVALID` 400(식별자·날짜·루트 상태 입력), `WORKOUT_SCHEDULE_NOT_FOUND` 404(일정 조회·이동의 타인 리소스도 동일), `WORKOUT_SCHEDULE_ALREADY_COMPLETED` 409(완료된 소유 일정에 다른 완료 연결 또는 날짜 이동)다. 업로드에서 없거나 타인인 일정 출처는 오류로 거절하지 않고 기록만 저장한다.
+- Workout 일정 코드(S15P31E101-118): `WORKOUT_SCHEDULE_INVALID` 400(식별자·날짜·루트 상태 입력), `WORKOUT_SCHEDULE_NOT_FOUND` 404(일정 조회·이동의 타인 리소스도 동일), `WORKOUT_SCHEDULE_ALREADY_COMPLETED` 409(완료된 소유 일정에 다른 완료 연결, 날짜 이동 또는 삭제)다. 업로드에서 없거나 타인인 일정 출처는 오류로 거절하지 않고 기록만 저장한다. 일정 API(S15P31E101-97)는 기간 조회가 366일을 넘으면 `WORKOUT_SCHEDULE_INVALID` 400, 예약 시 없거나 타인인 루틴은 `WORKOUT_ROUTINE_NOT_FOUND` 404로 응답한다.
 - 검증 실패 메시지는 `필드명: 메시지` 한 건(첫 번째 오류)이다. 전체 필드 오류 목록이 필요해지면 `error.details` 배열을 추가하되 기존 필드는 유지한다 (가정).
 - 값을 필드 타입으로 바꾸지 못한 실패(날짜 형식 오류 등)는 `필드명: 형식이 올바르지 않다`라는 고정 문구다. 프레임워크의 기본 문장에는 Java 타입과 어노테이션 이름이 들어 있어 응답에 싣지 않는다(REQ-NF-04).
 - 처리되지 않은 예외는 500과 고정 메시지. 내부 메시지는 로그에만 남는다.
