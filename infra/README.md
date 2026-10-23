@@ -39,20 +39,33 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env ps
 
 | 서버 | overlay | 서비스 | `.env` 서버 전용 값 |
 |---|---|---|---|
-| 앱 8GB | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend, ai, certbot, alloy (+ 과도기: mysql, redis, mlflow) | `COMPOSE_FILE`, `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, 과도기 `COMPOSE_PROFILES=data` |
-| 데이터·CI 16GB(도착 전) | `docker-compose.data-server.yml` | mysql, redis, mlflow, jenkins | `COMPOSE_FILE`, `DATA_HOST`(앱 서버가 부를 이 서버의 공인 IP 또는 도메인) |
-| 관측 4GB | `docker-compose.observability-server.yml`(단독) | prometheus, loki, tempo, grafana, caddy, agentops-collector | `AGENTOPS_DOMAIN`, Grafana 계정(관측 스택 절) |
+| 앱 8GB (Lightsail) | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend, ai, certbot, alloy, data-tunnel (과도기에는 data-tunnel 대신 mysql, redis, mlflow) | `COMPOSE_FILE`, `COMPOSE_PROFILES`(`tunnel`, 과도기 `data`), `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, `DATA_TUNNEL_*`, `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI` |
+| 데이터 16GB (SSAFY EC2) | `docker-compose.data-server.yml` | mysql, redis, mlflow (+ GitLab Runner, S15P31E101-229) | `COMPOSE_FILE`, MySQL·Redis 값(앱 서버와 같은 값) |
+| 관측 4GB (Lightsail) | `docker-compose.observability-server.yml`(단독) | prometheus, loki, tempo, grafana, caddy, agentops-collector | `AGENTOPS_DOMAIN`, Grafana 계정(관측 스택 절) |
 
-- 앱 서버 overlay가 하는 일: mysql·redis·mlflow를 `data` profile로 비활성, backend·ai의 `depends_on` 제거(비활성 profile을 가리키면 compose가 오류를 낸다),
+- 앱 서버 overlay가 하는 일: mysql·redis·mlflow를 `data` profile로, 데이터 서버로 가는 SSH 터널 `data-tunnel`을 `tunnel` profile로 둔다. backend·ai의 `depends_on` 제거(비활성 profile을 가리키면 compose가 오류를 낸다),
   모든 서비스에 `restart: unless-stopped`와 로그 회전, backend에 OTel agent, Alloy가 `OBS_HOST`로 지표·로그·추적 전송.
   로컬 관측 overlay(`docker-compose.observability.yml`)와는 alloy 정의가 겹치므로 함께 겹치지 않는다.
-- 데이터 서버 overlay가 하는 일: backend·ai·nginx를 `app` profile로 비활성, mysql·redis·mlflow 호스트 포트를 모든 주소에 바인딩(`ports: !override`),
-  MLflow 허용 Host에 `DATA_HOST` 추가, Jenkins(`127.0.0.1:8080`, SSH 터널로 본다), `restart`와 로그 회전.
-- 서버 사이 통신: 앱 → 관측은 프라이빗 IP(같은 계정·리전). 앱 → 데이터는 공인 IP(계정이 달라 프라이빗 네트워크가 없다).
-  관측 서버는 9090·3100·4317을 앱 서버 프라이빗 IP에만, 데이터 서버는 3306·6379·5000을 앱 서버 공인 IP(`/32`, IPv4·IPv6)에만 Lightsail 방화벽으로 연다.
-  Docker는 ufw를 우회하므로 Lightsail 방화벽만 믿는다. 관측·데이터 서버는 앱 서버에 요청하지 않는다.
-- 과도기(16GB 도착 전): 앱 서버 `.env`에 `COMPOSE_PROFILES=data`를 두어 mysql·redis·mlflow도 앱 서버에서 뜬다. `depends_on`이 없어 콜드 부팅 때 backend가
-  MySQL보다 먼저 떠 몇 번 재시작할 수 있고 `restart`가 1분 안에 복구한다. 16GB로 옮기는 절차는 [배포 Runbook](../docs/operations/runbooks/deploy.md).
+- 데이터 서버 overlay가 하는 일: backend·ai·nginx를 `app` profile로 비활성, MLflow 허용 Host에 `data-tunnel` 추가, `restart`와 로그 회전. **포트는 기본 compose 그대로 `127.0.0.1`에만** 묶는다.
+  `config`에 `AUTH_JWT_SECRET` 미설정 경고가 나오는 것은 backend가 비활성이라 정상이다.
+- 서버 사이 통신: 앱 → 관측은 프라이빗 IP(같은 계정·리전). 관측 서버는 9090·3100·4317을 앱 서버 프라이빗 IP에만 Lightsail 방화벽으로 연다.
+  앱 → 데이터는 **SSH 터널**이다. 데이터 서버는 SSAFY EC2라 보안 그룹에 접근할 수 없고 ufw만 쓸 수 있는데, Docker가 publish한 포트는 ufw를 우회하고 iptables 직접 조작은 금지라
+  포트를 열어서는 막을 수단이 없다. 그래서 데이터 서버는 22 외에 아무 포트도 열지 않고, 앱 서버의 `data-tunnel` 컨테이너가 ssh로 들어가 `127.0.0.1:3306·6379·5000`을
+  compose 네트워크의 `data-tunnel:3306·6379·5000`으로 가져온다. SSH가 암호화하므로 MySQL SSL·Redis TLS·MLflow 인증을 따로 두지 않는다.
+  Docker 설치 때 Docker 데몬이 스스로 만드는 iptables 규칙은 공지가 금지한 "직접 `sudo iptables` 조작"이 아니고, 포트를 `127.0.0.1`에만 묶으므로 그 규칙으로 밖에 열리는 것은 없다.
+  관측·데이터 서버는 앱 서버에 요청하지 않는다.
+- 터널 키(앱 서버에서 한 번, **app-server overlay를 쓰기 전에**. overlay는 profile과 관계없이 `DATA_TUNNEL_*`을 먼저 검사한다): `ssh-keygen -t ed25519 -N "" -f ~/.ssh/kkugi-data-tunnel`,
+  `ssh-keyscan -t ed25519 <데이터 서버> > ~/.ssh/kkugi-data-tunnel.known_hosts`(지문을 콘솔 접속 때 받은 것과 대조한다. `.env`의 `DATA_TUNNEL_HOST`는 keyscan에 쓴 것과 **같은 문자열**이어야 한다).
+  데이터 서버에는 셸 없는 사용자 `kkugi-tunnel`(`useradd -r -m -s /usr/sbin/nologin`)을 두고 `~/.ssh/authorized_keys`에 공개키를
+  `restrict,port-forwarding,permitopen="127.0.0.1:3306",permitopen="127.0.0.1:6379",permitopen="127.0.0.1:5000",command="/bin/false"` 옵션으로 넣는다.
+  `authorized_keys`의 `permitopen`은 로컬 포워딩(`-L`)만 제한하므로, 원격 포워딩(`-R`)·셸·에이전트는 `/etc/ssh/sshd_config.d/60-kkugi-tunnel.conf`의 `Match User kkugi-tunnel`
+  (`AllowTcpForwarding local`, `PermitListen none`, `PermitOpen` 세 포트, `PermitTTY no`)로 막는다(`sudo sshd -t`로 검사한 뒤 `systemctl reload ssh`). 이 키로는 세 포트 로컬 포워딩만 된다.
+  개인키는 앱 서버에만 있고 저장소·문서·채널에 올리지 않는다. 터널이 끊기면 ssh가 끝나고 `restart`가 다시 띄운다. `ps`의 `healthy`는 터널을 지나 데이터 서버 Redis까지 왕복이 통한다는 뜻이다(MySQL·MLflow는 배포 Runbook의 명령으로 본다).
+  터널이 `Host key verification failed`로 재시작을 반복하면 데이터 서버 host key가 바뀌었거나 `DATA_TUNNEL_HOST`와 keyscan 문자열이 다른 것이다. 지문을 다시 대조하고 keyscan을 다시 뜬다.
+- 팀원 PC에서 데이터 서버 MLflow에 붙을 때는 팀이 공유하는 SSAFY pem으로 `ubuntu`에 터널을 연다. 서버에 미리 등록할 것은 없다. pem이 없는 사람에게는 본인 공개키를 `kkugi-tunnel`의 `authorized_keys`에 `restrict,port-forwarding,permitopen="127.0.0.1:5000",command="/bin/false"`로 추가해 준다(인프라 담당). 그 키로는 5000 포워딩만 된다.
+- 과도기(16GB로 옮기기 전): 앱 서버 `.env`에 `COMPOSE_PROFILES=data`를 두어 mysql·redis·mlflow도 앱 서버에서 뜬다. 옮긴 뒤에는 `COMPOSE_PROFILES=tunnel`과 주소 세 줄(`DB_HOST`·`REDIS_HOST=data-tunnel`, `MLFLOW_TRACKING_URI=http://data-tunnel:5000`).
+  `depends_on`이 없어 콜드 부팅 때 backend가 MySQL(또는 터널)보다 먼저 떠 몇 번 재시작할 수 있고 `restart`가 1분 안에 복구한다. 옮기는 절차는 [배포 Runbook](../docs/operations/runbooks/deploy.md).
+- 팀원 PC의 `ml/` 스크립트가 서버 MLflow에 기록하려면 `ssh -N -L 5000:127.0.0.1:5000 -i <pem> ubuntu@<데이터 서버>`를 켜 두고 `MLFLOW_TRACKING_URI=http://127.0.0.1:5000`으로 실행한다. MLflow UI도 같은 터널로 `http://localhost:5000`. `~/.ssh/config`에 `Host` 별칭을 두면 명령이 짧아진다.
 - 앱 서버 명령(저장소 루트):
 
   ```bash
@@ -195,12 +208,12 @@ docker compose --env-file infra/.env logs nginx | grep swagger-auth
 
 - backend가 FastAPI 주소를 읽을 변수 이름 — compose는 임시로 `AI_BASE_URL=http://ai:8000`을 넘긴다(결정 필요).
 - 운영 Secret 저장소. 서버 `.env`는 각 서버에만 있다.
-- 데이터·CI 서버(16GB) — 도착 전이다. overlay와 이전 절차만 있다(서버 배치 절, 배포 Runbook).
+- GitLab Runner(S15P31E101-229)와 CI 파이프라인(별도 항목). 데이터 서버는 받았고 데이터 서비스가 떠 있다(서버 배치 절).
 - 인공 트래픽 발생기 — 관측 서버에 두기로 한 안([ADR-0020](../docs/adr/0020-observability-and-traffic-server.md))은 있으나 아직 없다.
   트래픽의 목적과 조건은 [인공 트래픽 운영 기준](../docs/operations/synthetic-traffic.md)를 따른다.
 
 ## CI
 
-Jenkins를 데이터·CI 서버(16GB)에 둔다([ADR-0027](../docs/adr/0027-server-layout.md), `docker-compose.data-server.yml`). 파이프라인(Jenkinsfile, 이미지 레지스트리,
-GitLab 웹훅 수신 범위)은 별도 항목에서 정하고, 그때까지 Jenkins UI는 `127.0.0.1:8080`에만 열어 SSH 터널로 본다. 파이프라인에는 영역별 검증(harness.json의 `verify` 명령),
-`ai/` pytest, `contracts/*.json` 생성 단계(ADR-09)를 넣는다. CI 정의는 엄격 트리거다.
+GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy.com에는 이 프로젝트가 쓸 공용 Runner가 없어(S15P31E101-226) 프로젝트 전용 Runner를
+데이터 서버(16GB)에 둔다(S15P31E101-229). 파이프라인(`.gitlab-ci.yml`, 프로젝트 Container Registry로 이미지 배포)은 별도 항목에서 정한다. 파이프라인에는
+영역별 검증(harness.json의 `verify` 명령), `ai/` pytest, `contracts/*.json` 생성 단계(ADR-09)를 넣는다. CI 정의는 엄격 트리거다.

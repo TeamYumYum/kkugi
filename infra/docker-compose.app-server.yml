@@ -2,8 +2,11 @@
 #   sh infra/observability/otel/download-agent.sh     # backend에 붙일 OTel Java Agent. 없으면 compose가 바로 멈춘다
 #   docker compose --env-file infra/.env up -d --build
 # 바꾸는 것:
-# - mysql·redis·mlflow는 데이터·CI 서버(docker-compose.data-server.yml) 몫이라 `data` profile로 비활성. 16GB가 오기 전까지는
-#   .env에 COMPOSE_PROFILES=data를 두어 같은 서버에서 띄운다(과도기). 16GB로 옮기면 그 줄을 지우고 DB_HOST·REDIS_HOST·MLFLOW_TRACKING_URI를 데이터 서버 주소로 바꾼다.
+# - mysql·redis·mlflow는 데이터 서버(docker-compose.data-server.yml) 몫이라 `data` profile로 비활성. 16GB가 오기 전까지는
+#   .env에 COMPOSE_PROFILES=data를 두어 같은 서버에서 띄운다(과도기).
+# - 데이터 서버로는 SSH 터널(data-tunnel, `tunnel` profile)로 붙는다(S15P31E101-228). 데이터 서버는 포트를 열지 않고 이 서버의 ssh 클라이언트가
+#   이미 열린 22로 들어가 127.0.0.1:3306·6379·5000을 가져온다. 옮긴 뒤에는 .env에 COMPOSE_PROFILES=tunnel, DB_HOST·REDIS_HOST=data-tunnel,
+#   MLFLOW_TRACKING_URI=http://data-tunnel:5000. 터널 키는 서버에만 있고(infra/README.md 서버 배치 절) 데이터 서버 쪽은 세 포트 포워딩만 허용한다.
 # - backend·ai의 depends_on을 지운다. 비활성 profile 서비스를 가리키면 compose가 오류를 낸다. 콜드 부팅 때 backend가 MySQL보다 먼저 떠서
 #   몇 번 재시작할 수 있는데 restart 정책이 1분 안에 복구한다.
 # - 모든 서비스에 restart: unless-stopped(재부팅 자동 복구)와 로그 회전.
@@ -63,6 +66,38 @@ services:
 
   nginx:
     <<: *defaults
+
+  # 데이터 서버로 가는 SSH 터널. 끊기면 ssh가 끝나고 restart가 다시 띄운다. 포트는 호스트에 publish하지 않는다(compose 네트워크 안에서만).
+  # backend·ai가 이 서비스에 depends_on을 걸지 않는 이유: 과도기(data profile)에는 비활성이라 compose가 오류를 낸다. 대신 restart가 복구한다.
+  data-tunnel:
+    <<: *defaults
+    profiles: ["tunnel"]
+    build: ./tunnel
+    environment:
+      DATA_TUNNEL_HOST: ${DATA_TUNNEL_HOST:?infra/.env에 DATA_TUNNEL_HOST(데이터 서버 도메인 또는 공인 IP)를 넣으세요}
+      DATA_TUNNEL_USER: ${DATA_TUNNEL_USER:-kkugi-tunnel}
+    volumes:
+      # 파일이 없으면 Docker가 그 자리에 root 소유 디렉터리를 만들어 터널이 재시작을 반복한다. 없으면 compose가 바로 멈추게 한다(OTel jar와 같은 방식)
+      - type: bind
+        source: ${DATA_TUNNEL_KEY:?infra/.env에 DATA_TUNNEL_KEY(앱 서버의 터널 개인키 절대 경로)를 넣으세요}
+        target: /ssh/id_ed25519
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DATA_TUNNEL_KNOWN_HOSTS:?infra/.env에 DATA_TUNNEL_KNOWN_HOSTS(데이터 서버 host key 파일 절대 경로)를 넣으세요}
+        target: /ssh/known_hosts
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      # 터널을 지나 데이터 서버 Redis까지 왕복한다. 비밀번호 없이 PING을 보내면 -NOAUTH가 오므로 끝까지 통하는지만 본다.
+      # MySQL 포트로 검사하지 않는 이유: 핸드셰이크 없이 끊는 접속을 MySQL이 오류로 세어(max_connect_errors) 출발지를 차단할 수 있다.
+      test: ["CMD-SHELL", "printf 'PING\\r\\n' | nc -w 2 127.0.0.1 6379 | grep -q NOAUTH"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
   alloy:
     <<: *defaults

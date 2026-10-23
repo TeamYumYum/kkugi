@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 상태 | 적용 중(앱 서버). 데이터·CI 서버는 16GB 도착 전이라 이전 절차만 있다 |
+| 상태 | 적용 중(앱 서버·데이터 서버). 데이터 서비스를 16GB로 옮기는 절차는 아래 "옮기기" 절 |
 | 적용 상황 | `main`의 검증된 커밋(보통 `demo/*`·`final` 태그)을 서버에 올릴 때 |
 | 소요 | 15~30분 |
 | 관련 | [infra/README.md 서버 배치](../../../infra/README.md), [ADR-0027](../../adr/0027-server-layout.md), [개발 흐름 7장](../../development-workflow.md), [Git 컨벤션 4장](../../../convention/git-convention.md), [스키마 규칙 7장](../../design/schema-rules.md), [롤백](./rollback.md) |
@@ -11,11 +11,12 @@
 
 | 서버 | 저장소 | compose 명령(저장소 루트에서) |
 |---|---|---|
-| 앱 8GB | `~/kkugi` | `docker compose --env-file infra/.env …` (`.env`의 `COMPOSE_FILE`이 기본 + app-server + https) |
-| 데이터·CI 16GB(도착 전) | `~/kkugi` | `docker compose --env-file infra/.env …` (`COMPOSE_FILE`이 기본 + data-server) |
-| 관측 4GB | 관측 담당 | 이 Runbook 범위 밖([AgentOps Runbook](./agentops.md)) |
+| 앱 8GB (Lightsail) | `~/kkugi` | `docker compose --env-file infra/.env …` (`.env`의 `COMPOSE_FILE`이 기본 + app-server + https) |
+| 데이터 16GB (SSAFY EC2) | `~/kkugi` | `docker compose --env-file infra/.env …` (`COMPOSE_FILE`이 기본 + data-server) |
+| 관측 4GB (Lightsail) | 관측 담당 | 이 Runbook 범위 밖([AgentOps Runbook](./agentops.md)) |
 
-접속 정보(IP, 키)는 저장소에 두지 않는다. 팀 채널의 인프라 메모를 본다. 과도기(16GB 도착 전)에는 MySQL·Redis·MLflow가 앱 서버에서 함께 뜬다.
+접속 정보(IP, 키)는 저장소에 두지 않는다. 팀 채널의 인프라 메모를 본다. 앱 서버는 데이터 서버에 SSH 터널(`data-tunnel` 컨테이너)로 붙는다(infra/README.md 서버 배치 절).
+과도기(옮기기 전)에는 MySQL·Redis·MLflow가 앱 서버에서 함께 뜬다(`COMPOSE_PROFILES=data`).
 
 ## 사전 조건
 
@@ -23,7 +24,8 @@
 - 서버에 Docker와 docker compose v2가 있고 저장소가 `~/kkugi`에 clone돼 있다. Node는 깔지 않는다(web은 컨테이너로 빌드한다).
 - `infra/.env`가 채워져 있다(권한 600). 서버 전용 값은 infra/README.md 서버 배치 절의 표. 필수 변수가 비면 compose가 바로 멈춘다. 값은 Secret 규칙 3장의 보관 위치에서 가져온다.
 - 앱 서버: 관측 서버 방화벽이 앱 서버 프라이빗 IP에 9090·3100·4317을 열어 두었다. OTel agent jar는 1단계에서 받는다.
-- 데이터 서버: Lightsail 방화벽이 앱 서버 공인 IP(`/32`, IPv4·IPv6)에만 3306·6379·5000을 연다.
+- 데이터 서버: ufw는 22만 허용하고(`sudo ufw status`), MySQL·Redis·MLflow는 `127.0.0.1`에만 떠 있다(`ss -ltn`). 포트를 열지 않는다. 터널 사용자 `kkugi-tunnel`의 `authorized_keys`에 앱 서버 터널 공개키가 포트 포워딩 제한 옵션으로 들어 있다.
+- 앱 서버(터널): `.env`에 `DATA_TUNNEL_HOST`·`DATA_TUNNEL_KEY`·`DATA_TUNNEL_KNOWN_HOSTS`가 있고 키 파일이 그 경로에 있다(권한 600). **app-server overlay는 profile과 관계없이 이 세 값을 먼저 검사하므로**, 과도기 서버에 이 compose를 올리기 전에 키부터 만든다(infra/README.md). `sudo iptables`는 어느 서버에서도 직접 쓰지 않는다(SSAFY 공지).
 - 이번 배포에 마이그레이션이 있으면 **하위 호환 여부**를 MR 본문에서 확인했다. 비호환이면 롤백 Runbook B 절차를 먼저 읽는다.
 - 팀 채널에 배포 예고를 올렸다. 데모 직전이면 [데모 Runbook](./demo.md)의 D-1 항목을 먼저 끝낸다.
 
@@ -68,7 +70,7 @@
    docker compose --env-file infra/.env config --quiet
    ```
 
-5. **기동**. 이미지를 다시 빌드해 올린다.
+5. **기동**. 이미지를 다시 빌드해 올린다. backend 컨테이너가 다시 만들어지면(이미지·환경 변수 변경) 기동 뒤 `docker compose --env-file infra/.env exec nginx nginx -s reload`를 한다. nginx가 기동 때 찾아 둔 backend IP가 바뀌어 `/api`가 502가 날 수 있다.
 
    ```bash
    docker compose --env-file infra/.env up -d --build
@@ -102,38 +104,55 @@
 
 9. **기록**. 팀 채널에 커밋·태그, 시각, 실행자, DB 변경 유무, 스모크 결과를 남긴다.
 
-## 절차 — 데이터·CI 서버(16GB 도착 후)
+## 절차 — 데이터 서버(16GB)
 
-배포할 것은 compose 정의와 이미지 버전뿐이다(애플리케이션 코드는 앱 서버에서 빌드한다). 1단계(커밋 확정, jar는 받지 않는다) → 2단계(DB 백업) → 4단계(설정 검사) → `docker compose --env-file infra/.env up -d` → `ps`에서 mysql·redis·mlflow·jenkins가 `running`.
-MySQL·Redis 설정을 바꾼 배포면 앱 서버 backend health(7단계)도 다시 본다.
+배포할 것은 compose 정의와 이미지 버전뿐이다(애플리케이션 코드는 앱 서버에서 빌드한다). 1단계(커밋 확정, jar는 받지 않는다) → 2단계(DB 백업, 이 서버에서) → 4단계(설정 검사) → `docker compose --env-file infra/.env up -d` → `ps`에서 mysql·redis·mlflow가 `running`.
+MySQL·Redis를 다시 만든 배포면 앱 서버의 터널과 backend health(7단계)도 다시 본다. 앱 서버에서 터널 상태는 `docker compose --env-file infra/.env ps data-tunnel`이 `healthy`.
 
 ## 데이터 서비스를 16GB로 옮기기(한 번)
 
-전제: 데이터 서버에 저장소와 `infra/.env`(`COMPOSE_FILE`은 data-server, `DATA_HOST`, MySQL·Redis 비밀번호는 앱 서버와 같은 값), 방화벽(사전 조건)이 준비됐다. 서비스가 멈추는 작업이므로 팀 채널에 예고한다.
+전제: 데이터 서버에 저장소와 `infra/.env`(`COMPOSE_FILE`은 data-server, MySQL·Redis·DB 값은 앱 서버와 같은 값)가 있고 데이터 서비스가 `127.0.0.1`에 떠 있다. 앱 서버에 터널 키와 `.env`의 `DATA_TUNNEL_*`이 있고, 터널을 미리 띄워 세 포트가 통하는 것을 확인했다(`docker compose --env-file infra/.env --profile tunnel up -d --build data-tunnel` → `healthy`는 Redis 왕복이 통한다는 뜻이다. MySQL·MLflow는 아래 명령으로 따로 본다).
+
+```bash
+docker compose --env-file infra/.env exec -T mysql sh -c 'mysqladmin ping -h data-tunnel -u root -p"$MYSQL_ROOT_PASSWORD"'   # mysqld is alive
+docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request;print(urllib.request.urlopen("http://data-tunnel:5000/health",timeout=5).read())'   # OK
+```
+
+서비스가 몇 분 멈추고 **모든 사용자가 다시 로그인해야 하므로**(Redis를 옮기지 않는다) 팀 채널에 예고한다.
 
 1. 앱 서버에서 쓰기를 멈춘다. `docker compose --env-file infra/.env stop backend ai`
-2. 앱 서버에서 MySQL을 덤프하고(2단계 명령) mlflow를 멈춘 뒤 MLflow 볼륨을 tar로 뜬다(SQLite 파일을 쓰는 중에 복사하지 않는다). Redis는 옮기지 않는다(리프레시 토큰뿐이라 재로그인으로 끝난다).
+2. 앱 서버에서 행 수를 적고 MySQL을 덤프한다. 이진 열(`meal_photo.content`)이 있어 `--hex-blob`을 쓴다. 그다음 mlflow를 멈춘 뒤 MLflow 볼륨을 tar로 뜬다(SQLite 파일을 쓰는 중에 복사하지 않는다).
 
    ```bash
+   mkdir -p ~/backup
+   # 모든 테이블의 정확한 행 수. 아래 4단계에서 같은 명령으로 비교한다
+   COUNT_ALL='export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; for t in $(mysql -N -uroot "$MYSQL_DATABASE" -e "SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() ORDER BY table_name"); do echo "$t $(mysql -N -uroot "$MYSQL_DATABASE" -e "SELECT COUNT(*) FROM \`$t\`")"; done'
+   docker compose --env-file infra/.env exec -T mysql sh -c "$COUNT_ALL" | tee ~/backup/counts-before.txt
+   F=~/backup/kkugi-$(git rev-parse --short HEAD)-$(date +%Y%m%d%H%M).sql
+   docker compose --env-file infra/.env exec -T mysql sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --hex-blob --default-character-set=utf8mb4 "$MYSQL_DATABASE"' > "$F"
+   test -s "$F" && tail -c 60 "$F"      # 비어 있지 않고 "Dump completed"로 끝나야 한다
    docker compose --env-file infra/.env stop mlflow
    docker run --rm -v nyamnyam_mlflow-data:/src -v ~/backup:/dst alpine tar -czf /dst/mlflow-data.tgz -C /src .
    ```
 
 3. PC를 거쳐 데이터 서버로 복사한다(계정이 달라 서버 사이 직접 전송이 없다). `scp <앱>:~/backup/<파일> . && scp <파일> <데이터>:~/backup/`
-4. 데이터 서버에서 띄우고 복원한다. 빈 볼륨의 MySQL은 첫 기동에서 초기화에 수십 초가 걸리므로 `--wait`로 healthy까지 기다린 뒤 넣는다.
+4. 데이터 서버에서 복원한다. 빈 볼륨의 MySQL은 첫 기동에서 초기화에 수십 초가 걸리므로 `--wait`로 healthy까지 기다린 뒤 넣는다. 사진 행이 커서 클라이언트 패킷 상한을 올린다. 복원 뒤 행 수가 2단계와 같아야 하고, `flyway_schema_history`가 있어야 backend가 마이그레이션을 다시 돌리지 않는다.
 
    ```bash
    docker compose --env-file infra/.env up -d --wait
-   docker compose --env-file infra/.env exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < ~/backup/<덤프>.sql
+   docker compose --env-file infra/.env exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" --max-allowed-packet=64M "$MYSQL_DATABASE"' < ~/backup/<덤프>.sql
+   docker compose --env-file infra/.env exec -T mysql sh -c "$COUNT_ALL" | diff - ~/backup/counts-before.txt && echo "행 수 같음"   # COUNT_ALL은 2단계와 같은 문자열
    docker compose --env-file infra/.env stop mlflow
    docker run --rm -v nyamnyam_mlflow-data:/dst -v ~/backup:/src alpine sh -c "tar -xzf /src/mlflow-data.tgz -C /dst"
    docker compose --env-file infra/.env start mlflow
    ```
 
-5. 앱 서버 `infra/.env`를 고친다. `DB_HOST`·`REDIS_HOST`는 데이터 서버 공인 IP(또는 도메인), `DB_PORT=3306`, `REDIS_PORT=6379`, `MLFLOW_TRACKING_URI=http://<데이터 서버>:5000`, `COMPOSE_PROFILES` 줄은 지운다.
+5. 앱 서버 `infra/.env`를 고친다. `COMPOSE_PROFILES=tunnel`, `DB_HOST=data-tunnel`, `REDIS_HOST=data-tunnel`, `MLFLOW_TRACKING_URI=http://data-tunnel:5000`(`DB_PORT`·`REDIS_PORT`는 비워 기본값).
 6. 앱 서버의 옛 데이터 컨테이너를 내린다(볼륨은 남는다). `docker compose --env-file infra/.env --profile data rm -s -f mysql redis mlflow`
-7. 앱 서버를 다시 띄우고 7단계 health와 8단계 스모크를 돈다. `docker compose --env-file infra/.env up -d`
-8. 일주일쯤 문제가 없으면 앱 서버의 옛 볼륨을 지운다. `docker volume rm nyamnyam_mysql-data nyamnyam_redis-data nyamnyam_mlflow-data`
+7. 앱 서버를 다시 띄우고 7단계 health와 8단계 스모크를 돈다. `docker compose --env-file infra/.env up -d` → `ps`에서 data-tunnel `healthy`, backend 기동 로그에 마이그레이션 "No migration necessary"(새 마이그레이션이 없을 때). MLflow 실험·모델 목록이 이전 전과 같은지 터널로 본다.
+   **backend 컨테이너를 다시 만들었으므로 `docker compose --env-file infra/.env exec nginx nginx -s reload`를 한 번 한다.** nginx는 기동 때 `backend`의 IP를 한 번만 찾아 두므로, backend가 새 IP를 받으면 reload 전까지 `/api`가 502다(2026-10-23 이전 때 겪음).
+8. 되돌리기(문제가 있을 때): **이전 뒤에 들어온 쓰기는 사라진다.** 되돌리기 전에 데이터 서버에서 2단계와 같이 덤프를 하나 더 떠 두고, 팀에 다시 로그인이 한 번 더 필요하다고 알린다. 앱 서버 `.env`를 `COMPOSE_PROFILES=data`와 주소 세 줄 비움으로 원복하고 `docker compose --env-file infra/.env --profile tunnel rm -s -f data-tunnel && docker compose --env-file infra/.env up -d`. 옛 볼륨이 남아 있어 이전 직전 상태로 돌아간다. 이전 뒤 쓰기를 살려야 하면 [롤백 Runbook](./rollback.md) 절차 C를 따른다.
+9. 일주일쯤 문제가 없으면 앱 서버의 옛 볼륨을 지운다. `docker volume rm nyamnyam_mysql-data nyamnyam_redis-data nyamnyam_mlflow-data`
 
 ## 중단 조건
 
@@ -148,7 +167,8 @@ MySQL·Redis 설정을 바꾼 배포면 앱 서버 backend health(7단계)도 �
 
 | 항목 | 기대 |
 |---|---|
-| 앱 서버 `docker compose ps` | backend, ai, nginx, alloy, certbot 모두 `running`(과도기에는 mysql, redis, mlflow도) |
+| 앱 서버 `docker compose ps` | backend, ai, nginx, alloy, certbot 모두 `running`. 옮긴 뒤에는 data-tunnel `healthy`(과도기에는 대신 mysql, redis, mlflow) |
+| 데이터 서버 `docker compose ps` | mysql, redis `healthy`, mlflow `running`. `ss -ltn`에 세 포트가 `127.0.0.1`에만 |
 | backend health | `{"status":"UP"}` |
 | ai health | 상태와 Claude 모드, Vision 모델 로드 여부가 보인다. 모델이 없어도 기동은 정상 |
 | 웹 | `https://<APP_DOMAIN>/` 200, `/api/v1/members/me` 401 |
@@ -160,7 +180,6 @@ MySQL·Redis 설정을 바꾼 배포면 앱 서버 backend health(7단계)도 �
 
 | 항목 | 결정자 |
 |---|---|
-| CI가 이미지를 빌드해 배포할지, 서버에서 `--build`할지(Jenkins 파이프라인 항목) | 인프라 |
+| CI가 이미지를 빌드해 배포할지, 서버에서 `--build`할지(GitLab CI 파이프라인 항목) | 인프라 |
 | `web/dist`를 서버에서 빌드할지 CI 산출물로 받을지 | 인프라·Web 트랙 |
-| 백업 보관 위치와 보존 기간(지금은 서버 `~/backup`, 수동) | 인프라 |
-| 16GB 도착 시점과 `DATA_HOST`(공인 IP인지 도메인인지) | 인프라 |
+| 백업 보관 위치와 보존 기간(지금은 서버 `~/backup`, 수동). SSAFY 서버는 PJT 종료 7일 안에 삭제되므로 종료 전 DB·MLflow를 밖으로 백업하는 절차 | 인프라 |
