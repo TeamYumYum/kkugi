@@ -1,6 +1,8 @@
 package com.ssafy.kkugi.domain.meal.application;
 
+import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodAmount;
+import com.ssafy.kkugi.domain.meal.model.FoodRepository;
 import com.ssafy.kkugi.domain.meal.model.Meal;
 import com.ssafy.kkugi.domain.meal.model.MealItem;
 import com.ssafy.kkugi.domain.meal.model.MealRepository;
@@ -8,11 +10,13 @@ import com.ssafy.kkugi.domain.meal.model.MealType;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class MealMutationWriter {
 
     private final MealRepository repository;
-    private final MealItemResolver itemResolver;
+    private final FoodRepository foodRepository;
+    private final MealPhotoLookup photoLookup;
 
     @Transactional
     public ChangedMeal change(
@@ -39,10 +44,10 @@ public class MealMutationWriter {
         Meal meal = findOwn(memberId, mealId);
         meal.requireChangeAllowed(now);
         meal.change(eatenAt, mealType, resolveItems(meal.getItems(), items), now);
-        return ChangedMeal.from(meal);
+        return ChangedMeal.from(meal, photoLookup.photoOf(meal));
     }
 
-    /** 기존 음식 ID는 기록 당시의 이름과 영양을 유지하고, 새 음식 ID만 현재 목록에서 조회한다. */
+    /** 기존 음식 ID는 저장 당시의 이름과 영양을 유지하고, 새 ID만 현재 목록에서 읽는다. */
     private List<MealItem> resolveItems(List<MealItem> previous, List<MealItemCommand> commands) {
         Map<Long, MealItem> snapshots = new LinkedHashMap<>();
         for (MealItem item : previous) {
@@ -50,29 +55,47 @@ public class MealMutationWriter {
                 snapshots.putIfAbsent(item.getFoodId(), item);
             }
         }
-        List<MealItemCommand> newItems =
+        Set<Long> newIds =
                 commands.stream()
-                        .filter(command -> command.foodId() != null)
-                        .filter(command -> !snapshots.containsKey(command.foodId()))
-                        .toList();
-        Iterator<MealItem> resolved = itemResolver.resolve(newItems).iterator();
-        List<MealItem> result = new ArrayList<>(commands.size());
-        for (MealItemCommand command : commands) {
-            if (command.foodId() == null) {
-                result.add(MealItem.unlisted(command.foodName()));
-                continue;
-            }
-            MealItem snapshot = snapshots.get(command.foodId());
-            result.add(
-                    snapshot == null
-                            ? resolved.next()
-                            : MealItem.ofFood(
-                                    snapshot.getFoodId(),
-                                    snapshot.getFoodName(),
-                                    snapshot.getNutritionPer100g(),
-                                    new FoodAmount(command.grams())));
+                        .map(MealItemCommand::foodId)
+                        .filter(Objects::nonNull)
+                        .filter(id -> !snapshots.containsKey(id))
+                        .collect(Collectors.toSet());
+        Map<Long, Food> foods =
+                newIds.isEmpty()
+                        ? Map.of()
+                        : foodRepository.findByIdInAndActiveTrue(newIds).stream()
+                                .collect(Collectors.toMap(Food::getId, Function.identity()));
+        if (foods.size() != newIds.size()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "음식 목록에서 제공하지 않는 음식 ID다");
         }
-        return result;
+        return commands.stream()
+                .map(
+                        command -> {
+                            MealItem item;
+                            if (command.foodId() == null) {
+                                item = MealItem.unlisted(command.foodName());
+                            } else {
+                                MealItem snapshot = snapshots.get(command.foodId());
+                                item =
+                                        snapshot != null
+                                                ? MealItem.ofFood(
+                                                        snapshot.getFoodId(),
+                                                        snapshot.getFoodName(),
+                                                        snapshot.getNutritionPer100g(),
+                                                        new FoodAmount(command.grams()))
+                                                : MealItem.ofFood(
+                                                        command.foodId(),
+                                                        foods.get(command.foodId()).getName(),
+                                                        foods.get(command.foodId())
+                                                                .getNutritionPer100g(),
+                                                        new FoodAmount(command.grams()));
+                            }
+                            return command.candidateRank() == null
+                                    ? item
+                                    : item.fromCandidate(command.candidateRank());
+                        })
+                .toList();
     }
 
     @Transactional

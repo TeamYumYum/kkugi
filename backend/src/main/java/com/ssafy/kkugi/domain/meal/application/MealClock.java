@@ -17,7 +17,13 @@ import org.springframework.stereotype.Component;
 public class MealClock {
 
     static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+
+    /**
+     * 받을 수 있는 식사 시각의 한국 날짜. MySQL DATETIME이 담는 범위이며, 식사 조회(S15P31E101-171)의 날짜 범위와 같다. 이 밖의 값은 시간대
+     * 변환이 넘치거나 저장할 수 없어 당일 규칙을 보기 전에 형식 오류로 거절한다.
+     */
     static final LocalDate ACCEPTED_FROM = LocalDate.of(1000, 1, 1);
+
     static final LocalDate ACCEPTED_TO = LocalDate.of(9999, 12, 30);
 
     private final Clock clock;
@@ -35,7 +41,10 @@ public class MealClock {
         return LocalDateTime.now(clock);
     }
 
-    /** 오프셋이 있는 시각을 같은 순간의 한국 시간으로 바꾼다. */
+    /**
+     * 오프셋이 있는 시각을 같은 순간의 한국 시간으로 바꾼다. 받을 수 있는 날짜 밖이면 400 INVALID_INPUT이다. 변환 전에 보낸 날짜를 먼저 확인해 극단
+     * 연도에서 변환이 넘치지 않게 한다.
+     */
     static LocalDateTime toSeoul(OffsetDateTime at) {
         if (!isAccepted(at.toLocalDate())) {
             throw outOfRange();

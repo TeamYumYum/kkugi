@@ -12,6 +12,7 @@ import java.util.List;
  *
  * @param eatenAt 한국 시간
  * @param totalNutrition 반올림한 항목 값의 합(Q-MEAL-19)
+ * @param photo 사진과 원본 인식. 사진 없는 식사면 없다
  */
 public record MealDetailView(
         long id,
@@ -19,15 +20,17 @@ public record MealDetailView(
         LocalDateTime eatenAt,
         MealType mealType,
         List<MealItem> items,
-        Nutrition totalNutrition) {
+        Nutrition totalNutrition,
+        MealPhotoView photo) {
 
-    static MealDetailView from(Meal meal) {
+    static MealDetailView from(Meal meal, MealPhotoView photo) {
         return new MealDetailView(
                 meal.getId(),
                 meal.getClientUuid(),
                 meal.getEatenAt(),
                 meal.getMealType(),
                 meal.getItems(),
-                meal.totalNutrition());
+                meal.totalNutrition(),
+                photo);
     }
 }

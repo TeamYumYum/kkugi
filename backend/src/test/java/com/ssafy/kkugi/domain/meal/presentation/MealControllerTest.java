@@ -771,7 +771,12 @@ class MealControllerTest {
         JsonNode request = schemas.path("MealSaveRequest");
         assertThat(names(request.path("properties")))
                 .containsExactlyInAnyOrder(
-                        "clientUuid", "clientRevision", "eatenAt", "mealType", "items");
+                        "clientUuid",
+                        "clientRevision",
+                        "eatenAt",
+                        "mealType",
+                        "photoRecognitionId",
+                        "items");
         assertThat(texts(request.path("required")))
                 .containsExactlyInAnyOrder(
                         "clientUuid", "clientRevision", "eatenAt", "mealType", "items");
@@ -781,7 +786,8 @@ class MealControllerTest {
                 .containsExactly("BREAKFAST", "LUNCH", "DINNER", "SNACK");
         JsonNode item = schemas.path("MealItemRequest");
         JsonNode itemProperties = item.path("properties");
-        assertThat(names(itemProperties)).containsExactlyInAnyOrder("foodId", "grams", "foodName");
+        assertThat(names(itemProperties))
+                .containsExactlyInAnyOrder("candidateRank", "foodId", "grams", "foodName");
         assertThat(item.has("required")).isFalse();
         assertThat(texts(itemProperties.path("foodId").path("type"))).contains("integer");
         assertThat(itemProperties.path("foodId").path("format").asText()).isEqualTo("int64");
@@ -790,20 +796,27 @@ class MealControllerTest {
         assertThat(itemProperties.path("grams").path("minimum").asInt()).isEqualTo(1);
         assertThat(itemProperties.path("grams").path("maximum").asInt()).isEqualTo(5000);
         assertThat(operation.path("description").asText())
-                .contains("foodId와 grams만", "foodName만")
+                .contains("foodId와 grams", "foodName")
                 .doesNotContain("지원 전");
         assertThat(request.has("additionalProperties")).isFalse();
         assertThat(item.has("additionalProperties")).isFalse();
 
-        assertAllRequired(schemas.path("MealResponse"));
+        assertThat(texts(schemas.path("MealResponse").path("required")))
+                .containsExactlyInAnyOrderElementsOf(
+                        names(schemas.path("MealResponse").path("properties")).stream()
+                                .filter(name -> !name.equals("photo"))
+                                .toList());
         assertAllRequired(schemas.path("MealItemResponse"));
         assertAllRequired(schemas.path("MealNutritionResponse"));
         for (String schema : List.of("MealResponse", "MealItemResponse", "MealNutritionResponse")) {
             JsonNode properties = schemas.path(schema).path("properties");
             for (String property : names(properties)) {
+                if (property.equals("photo")) {
+                    continue;
+                }
                 assertThat(nullable(properties.path(property)))
                         .as(schema + "." + property)
-                        .isEqualTo(property.equals("foodId"));
+                        .isEqualTo(property.equals("foodId") || property.equals("candidateRank"));
             }
         }
     }

@@ -19,8 +19,10 @@ import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -36,8 +38,12 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(
         name = "meal",
-        uniqueConstraints =
-                @UniqueConstraint(name = "uk_meal_client_uuid", columnNames = "client_uuid"))
+        uniqueConstraints = {
+            @UniqueConstraint(name = "uk_meal_client_uuid", columnNames = "client_uuid"),
+            @UniqueConstraint(
+                    name = "uk_meal_photo_recognition_id",
+                    columnNames = "photo_recognition_id")
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Meal {
@@ -69,6 +75,17 @@ public class Meal {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "meal_type", nullable = false, length = 30)
     private MealType mealType;
+
+    /** 사진으로 기록한 식사가 가리키는 사진 인식. 만들 때 정하고 바꾸지 않는다. 사진 인식 하나는 식사 하나만 가리킨다(모델 1.1). */
+    @Column(name = "photo_recognition_id")
+    private Long photoRecognitionId;
+
+    /**
+     * 가리키는 사진 인식의 후보 수. 사진 인식은 바뀌지 않으므로 시점 값이 어긋나지 않는다. 사진 인식을 다시 읽지 않고도 항목의 후보 순번을 확인하게 둔다. 사진이
+     * 없거나 인식에 실패한 식사는 0이다.
+     */
+    @Column(name = "photo_candidate_count", nullable = false)
+    private int photoCandidateCount;
 
     @ElementCollection
     @CollectionTable(name = "meal_item", joinColumns = @JoinColumn(name = "meal_id"))
@@ -108,8 +125,31 @@ public class Meal {
             MealType mealType,
             List<MealItem> items,
             LocalDateTime now) {
+        return record(clientUuid, memberId, clientRevision, eatenAt, mealType, items, null, now);
+    }
+
+    /**
+     * 사진으로 기록한 식사. 사진 인식은 그 회원의 것이어야 하고, 항목의 후보 순번은 그 사진 인식에 있는 후보여야 한다(모델 1.1). {@code photo}가 없으면
+     * 사진 없는 식사다. 사진 인식이 다른 식사에 이미 쓰였는지는 조율하는 쪽과 DB 유일 제약이 막는다.
+     */
+    public static Meal record(
+            String clientUuid,
+            long memberId,
+            int clientRevision,
+            LocalDateTime eatenAt,
+            MealType mealType,
+            List<MealItem> items,
+            MealPhotoReference photo,
+            LocalDateTime now) {
         Meal meal =
                 new Meal(clientUuid, memberId, clientRevision, Objects.requireNonNull(now, "now"));
+        if (photo != null) {
+            if (photo.memberId() != memberId) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT, "자기 사진 인식만 식사에 쓸 수 있다");
+            }
+            meal.photoRecognitionId = photo.recognitionId();
+            meal.photoCandidateCount = photo.candidateCount();
+        }
         meal.apply(eatenAt, mealType, items, now);
         return meal;
     }
@@ -126,8 +166,26 @@ public class Meal {
             MealType mealType,
             List<MealItem> items,
             LocalDateTime now) {
+        resubmit(memberId, clientRevision, eatenAt, mealType, items, null, now);
+    }
+
+    /**
+     * 사진 인식 ID와 함께 다시 온 저장. UUID가 회원에 묶이듯 사진 인식에도 묶이므로, 만들 때와 다른 사진 인식(또는 사진 유무가 다름)이면 순번과 관계없이
+     * 거절한다. 나머지는 {@link #resubmit(long, int, LocalDateTime, MealType, List, LocalDateTime)}과 같다.
+     */
+    public void resubmit(
+            long memberId,
+            int clientRevision,
+            LocalDateTime eatenAt,
+            MealType mealType,
+            List<MealItem> items,
+            Long photoRecognitionId,
+            LocalDateTime now) {
         if (this.memberId != memberId) {
             throw new MealException.ClientUuidConflict();
+        }
+        if (!Objects.equals(this.photoRecognitionId, photoRecognitionId)) {
+            throw new MealException.PhotoRecognitionConflict();
         }
         validateClientRevision(clientRevision);
         if (clientRevision < this.clientRevision) {
@@ -150,7 +208,7 @@ public class Meal {
         apply(eatenAt, mealType, items, now);
     }
 
-    /** 음식 목록을 조회하기 전에 수정 가능한 식사인지 확인한다. */
+    /** 외부 음식 정보를 조회하기 전에 수정 가능한 식사인지 확인한다. */
     public void requireChangeAllowed(LocalDateTime now) {
         requireNotDeleted();
         requireToday(now);
@@ -164,6 +222,10 @@ public class Meal {
         requireToday(now);
         this.deletedAt = now;
         this.updatedAt = now;
+    }
+
+    public boolean hasPhoto() {
+        return photoRecognitionId != null;
     }
 
     public boolean isDeleted() {
@@ -189,6 +251,7 @@ public class Meal {
         if (items == null || items.isEmpty()) {
             throw new MealException.ItemRequired();
         }
+        requireCandidateRanks(items);
         this.eatenAt = stored(eatenAt);
         this.mealType = mealType;
         this.items.clear();
@@ -205,6 +268,23 @@ public class Meal {
     /** DB 열이 DATETIME(6)이라 마이크로초까지만 보관한다. 첫 응답, 재시도 응답, 같은 순번의 내용 비교가 같은 값을 보게 한다. */
     private static LocalDateTime stored(LocalDateTime eatenAt) {
         return eatenAt.truncatedTo(ChronoUnit.MICROS);
+    }
+
+    /** 후보 순번은 이 식사의 사진 인식에 있는 후보이고, 후보 하나에서는 항목을 하나만 만든다(모델 1.1). 사진이 없거나 인식에 실패했으면 순번을 받지 않는다. */
+    private void requireCandidateRanks(List<MealItem> items) {
+        Set<Integer> ranks = new HashSet<>();
+        for (MealItem item : items) {
+            Integer rank = Objects.requireNonNull(item, "item").getCandidateRank();
+            if (rank == null) {
+                continue;
+            }
+            if (rank < 1 || rank > photoCandidateCount) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT, "사진 인식에 없는 후보 순번이다");
+            }
+            if (!ranks.add(rank)) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT, "인식 후보 하나에서는 음식을 하나만 기록한다");
+            }
+        }
     }
 
     private void requireNotDeleted() {

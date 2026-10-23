@@ -30,22 +30,23 @@ public class MealController {
 
     @Operation(
             operationId = "saveMeal",
-            summary = "식사 저장(음식 목록의 음식, 목록에 없는 음식)",
+            summary = "식사 저장(사진, 음식 목록, 직접 입력)",
             description =
-                    "오늘 먹은 식사를 저장한다. 항목마다 음식 목록의 음식은 foodId와 grams만, 목록에 없는 음식은"
-                            + " foodName만 보내며 한 식사에 섞을 수 있다. 목록 음식의 이름과 100그램당 영양은 저장할 때의"
-                            + " 음식 목록 값을 항목에 보관하고, 항목 영양은 서버가 계산해 칼로리는 정수, 나머지는 소수 첫째"
-                            + " 자리로 반올림한다. 합계는 반올림한 항목 값의 합이다. 목록에 없는 음식은 양과 영양이 0이다."
-                            + " 새 clientUuid면 만들고 201이다. 같은 회원의 같은 clientUuid면 clientRevision으로 처리하고"
-                            + " 200이다. 높은 순번은 오늘 식사를 그 내용으로 고치고, 같은 순번의 같은 내용과 늦게 온 낮은 순번은"
-                            + " 현재 식사를 그대로 돌려준다. 정의하지 않은 필드(폰이 계산한 영양 등)는 무시한다."
-                            + " 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가"
-                            + " 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류,"
-                            + " 순번이 1 미만, 이름이 공백 제거 뒤 1-50자가 아님, 항목 필드 조합이 틀림, 양이 1-5000의 정수가"
-                            + " 아님, 음식 목록에 없거나 제공하지 않는 foodId, MEAL_PAST_DAY_LOCKED(409) 높은 순번으로 지난"
-                            + " 날짜의 식사를 고침, MEAL_CLIENT_UUID_CONFLICT(409) 다른 회원이 쓴 clientUuid,"
-                            + " MEAL_CLIENT_REVISION_CONFLICT(409) 같은 순번에 다른 내용, MEMBER_NOT_ONBOARDED(403) 온보딩 전"
-                            + " 회원")
+                    "오늘 먹은 식사를 저장한다. 항목은 음식 목록의 음식(foodId와 grams)이나 목록에 없는 음식(foodName, 양과"
+                            + " 영양 0)이고, 영양은 서버가 음식 목록으로 계산한다. 사진으로 기록하면 photoRecognitionId와 항목의"
+                            + " candidateRank를 보낸다. 인식 후보의 음식을 바꾸거나 빼거나 후보에 없는 음식을 더할 수 있고, 응답의"
+                            + " photo.corrected가 그 결과다(양만 바꾸면 false). 원본 인식 결과는 바뀌지 않는다. 새 clientUuid면"
+                            + " 만들고 201이다. 같은 회원의 같은 clientUuid면 clientRevision으로 처리하고 200이다. 높은 순번은"
+                            + " 오늘 식사를 그 내용으로 고치고, 같은 순번의 같은 내용과 늦게 온 낮은 순번은 현재 식사를 그대로"
+                            + " 돌려준다. clientUuid는 만들 때의 사진 인식에 묶인다. 정의하지 않은 필드는 무시한다. 오류:"
+                            + " MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400)"
+                            + " 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 순번이 1 미만, 이름이 공백 제거 뒤"
+                            + " 1-50자가 아님, 없거나 제공하지 않는 foodId, foodId에 grams가 없거나 1-5000이 아님, 회원의 사진"
+                            + " 인식이 아님, 사진 인식에 없는 candidateRank나 같은 순번 두 번, MEAL_PAST_DAY_LOCKED(409) 높은"
+                            + " 순번으로 지난 날짜의 식사를 고침, MEAL_CLIENT_UUID_CONFLICT(409) 다른 회원이 쓴 clientUuid,"
+                            + " MEAL_CLIENT_REVISION_CONFLICT(409) 같은 순번에 다른 내용, MEAL_PHOTO_RECOGNITION_CONFLICT(409)"
+                            + " 다른 식사가 이미 쓴 사진 인식이거나 같은 clientUuid에 다른 사진 인식, MEMBER_NOT_ONBOARDED(403)"
+                            + " 온보딩 전 회원")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "201",
             description = "새로 저장했다. Location 헤더에 식사 주소가 있다")

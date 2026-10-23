@@ -61,6 +61,11 @@ public class GlobalExceptionHandler {
                             .body(
                                     ApiResponse.error(
                                             "MEAL_CLIENT_REVISION_CONFLICT", e.getMessage()));
+            case MealException.PhotoRecognitionConflict ignored ->
+                    ResponseEntity.status(HttpStatus.CONFLICT)
+                            .body(
+                                    ApiResponse.error(
+                                            "MEAL_PHOTO_RECOGNITION_CONFLICT", e.getMessage()));
         };
     }
 
