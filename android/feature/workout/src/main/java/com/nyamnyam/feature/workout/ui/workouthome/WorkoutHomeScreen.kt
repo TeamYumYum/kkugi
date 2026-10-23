@@ -24,12 +24,16 @@ fun WorkoutHomeScreen(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     onSearchExercises: () -> Unit = {},
+    onOpenRoutines: () -> Unit = {},
 ) {
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(text = "WorkoutHome")
+        Button(onClick = onOpenRoutines) {
+            Text(text = stringResource(R.string.routine_list_open))
+        }
         Button(onClick = onSearchExercises) {
             Text(text = stringResource(R.string.exercise_search_open))
         }

@@ -1,11 +1,20 @@
 package com.nyamnyam.core.network.service
 
 import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseRoutineListResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseRoutineResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseVoid
+import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
 import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
 import retrofit2.http.Query
 
-/** Workout 운동 목록 API(`contracts/openapi.json`의 Workout 태그). 만들고 부르는 방법은 android/README.md "서버 호출"을 따른다. */
+/** Workout 운동 목록·루틴 API(`contracts/openapi.json`의 Workout 태그). 만들고 부르는 방법은 android/README.md "서버 호출"을 따른다. */
 interface WorkoutService {
     /**
      * 제공 중인 운동을 한국어 이름순으로 한 페이지 받는다. 폰은 전체 사본만 받으므로 검색 조건(keyword, bodyPart)은 두지 않았다.
@@ -16,4 +25,39 @@ interface WorkoutService {
         @Query("page") page: Int,
         @Query("size") size: Int,
     ): Response<ApiResponseExercisePageResponse>
+
+    /** 본인의 전체 루틴 구성을 루틴 ID 오름차순으로 받는다. 페이징이 없다(S15P31E101-96 Q2). 오류: UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403 */
+    @GET("api/v1/routines")
+    suspend fun listRoutines(): Response<ApiResponseRoutineListResponse>
+
+    /** 루틴 하나의 전체 구성. 없거나 타인 것이면 WORKOUT_ROUTINE_NOT_FOUND 404 */
+    @GET("api/v1/routines/{routineId}")
+    suspend fun getRoutine(
+        @Path("routineId") routineId: Long,
+    ): Response<ApiResponseRoutineResponse>
+
+    /**
+     * 루틴을 만든다. 201. 자동 재시도하지 않는다(API 규약 7장, 멱등 키 없음).
+     * 오류: INVALID_INPUT 400(구조), WORKOUT_ROUTINE_INVALID 400(이름·범위·방식), WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE 400(중단·없는 종목)
+     */
+    @POST("api/v1/routines")
+    suspend fun createRoutine(
+        @Body body: RoutineSaveRequest,
+    ): Response<ApiResponseRoutineResponse>
+
+    /**
+     * 전체 교체. 기존 항목은 routineExerciseId로 유지하고, null이면 새 항목, 빠지면 삭제한다(S15P31E101-96 Q3).
+     * 오류: createRoutine과 같은 400, WORKOUT_ROUTINE_NOT_FOUND 404
+     */
+    @PUT("api/v1/routines/{routineId}")
+    suspend fun replaceRoutine(
+        @Path("routineId") routineId: Long,
+        @Body body: RoutineSaveRequest,
+    ): Response<ApiResponseRoutineResponse>
+
+    /** 루틴과 미시작 일정을 함께 지운다(D06). 200, data는 null. 이미 지웠거나 타인 것이면 WORKOUT_ROUTINE_NOT_FOUND 404 */
+    @DELETE("api/v1/routines/{routineId}")
+    suspend fun deleteRoutine(
+        @Path("routineId") routineId: Long,
+    ): Response<ApiResponseVoid>
 }
