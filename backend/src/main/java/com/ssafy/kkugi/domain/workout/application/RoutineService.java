@@ -4,6 +4,7 @@ import com.ssafy.kkugi.domain.workout.model.Exercise;
 import com.ssafy.kkugi.domain.workout.model.ExerciseRepository;
 import com.ssafy.kkugi.domain.workout.model.Routine;
 import com.ssafy.kkugi.domain.workout.model.RoutineRepository;
+import com.ssafy.kkugi.domain.workout.model.WorkoutScheduleRepository;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import java.util.List;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class RoutineService {
     private final RoutineRepository repository;
     private final ExerciseRepository catalog;
+    private final WorkoutScheduleRepository schedules;
 
     @Transactional
     public Routine create(Long memberId, RoutineCommand command) {
@@ -47,7 +49,16 @@ public class RoutineService {
 
     @Transactional
     public void delete(Long memberId, Long routineId) {
-        repository.delete(ownedForUpdate(memberId, routineId));
+        Routine routine = ownedForUpdate(memberId, routineId);
+        for (var schedule : schedules.findByRoutineIdForUpdate(routineId)) {
+            if (schedule.getCompletedSessionId() == null) {
+                schedules.delete(schedule);
+            } else {
+                schedule.detachRoutine();
+            }
+        }
+        schedules.flush();
+        repository.delete(routine);
     }
 
     private Routine ownedForUpdate(Long memberId, Long routineId) {

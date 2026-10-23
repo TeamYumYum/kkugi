@@ -21,7 +21,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 class RoutineServiceTest {
     private final RoutineRepository repository = mock(RoutineRepository.class);
     private final ExerciseRepository catalog = mock(ExerciseRepository.class);
-    private final RoutineService service = new RoutineService(repository, catalog);
+    private final RoutineService service =
+            new RoutineService(repository, catalog, mock(WorkoutScheduleRepository.class));
     private final RoutineQueryService queries = new RoutineQueryService(repository);
 
     @ParameterizedTest

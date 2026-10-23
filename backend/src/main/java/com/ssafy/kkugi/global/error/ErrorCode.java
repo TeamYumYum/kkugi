@@ -47,7 +47,12 @@ public enum ErrorCode {
     // Workout 루틴(S15P31E101-113). 타인 리소스도 존재하지 않는 것처럼 처리한다
     WORKOUT_ROUTINE_NOT_FOUND(HttpStatus.NOT_FOUND, "루틴을 찾을 수 없다"),
     WORKOUT_ROUTINE_INVALID(HttpStatus.BAD_REQUEST, "루틴 구성이 올바르지 않다"),
-    WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE(HttpStatus.BAD_REQUEST, "추가할 수 없는 운동 종목이다");
+    WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE(HttpStatus.BAD_REQUEST, "추가할 수 없는 운동 종목이다"),
+
+    // Workout 일정(S15P31E101-118). 없는 원본을 가리키는 업로드 기록은 별도로 보존한다.
+    WORKOUT_SCHEDULE_INVALID(HttpStatus.BAD_REQUEST, "운동 일정 값이 올바르지 않다"),
+    WORKOUT_SCHEDULE_NOT_FOUND(HttpStatus.NOT_FOUND, "운동 일정을 찾을 수 없다"),
+    WORKOUT_SCHEDULE_ALREADY_COMPLETED(HttpStatus.CONFLICT, "이미 완료 기록이 연결된 운동 일정이다");
 
     private final HttpStatus status;
     private final String message;
