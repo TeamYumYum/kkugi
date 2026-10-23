@@ -48,6 +48,8 @@ android {
     }
 
     testOptions {
+        // Robolectric이 병합된 매니페스트와 리소스를 읽게 한다(S15P31E101-197)
+        unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.testLogging {
                 events("failed")
@@ -94,6 +96,11 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    // Compose UI 테스트를 Robolectric으로 JVM에서 돌린다(S15P31E101-197, 작성법은 android/README.md). ui-test-manifest는 테스트가 화면을 띄울 빈 액티비티를 등록한다
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.compose.ui.test.manifest)
+    testImplementation(libs.robolectric)
 }
 
 // 의존성 버전을 gradle.lockfile로 고정한다. 의존성을 바꾸면 android/README.md의 --write-locks 명령으로 다시 만든다(S15P31E101-165)
