@@ -60,7 +60,7 @@
 | [ADR-0024](0024-context-manager-ownership.md) | 컨텍스트 관리자가 자기 컨텍스트를 개발하고, 다른 컨텍스트에 영향을 줄 때만 그 관리자가 리뷰한다 | 채택 |
 | [ADR-0025](0025-surface-task-unit.md) | 사용자 기능은 포인트 없는 스토리로 묶고, 브랜치와 MR은 표면별 작업 단위로 낸다 | 제안 |
 | [ADR-0026](0026-agent-telemetry-ingest.md) | AI 에이전트 텔레메트리는 관측 서버의 인증 수신 지점(TLS·팀원 토큰)으로 받는다 | 제안 |
-| [ADR-0027](0027-server-layout.md) | 서버는 앱·데이터·CI·관측 세 대로 나누고, 계정이 다른 서버 사이는 공인 IP와 방화벽으로 잇는다 | 제안 |
+| [ADR-0027](0027-server-layout.md) | 서버는 앱·데이터·관측 세 대로 나누고, 데이터 서버에는 포트를 열지 않고 앱 서버가 SSH 터널로 붙는다 | 제안 |
 | [ADR-0028](0028-feature-home-read-only-aggregation.md) | 홈 화면은 여러 컨텍스트를 모아 읽기만 하는 :feature:home 모듈에 둔다 | 채택 |
 | [ADR-0029](0029-weekly-goal-early-judgment.md) | 주간 목표는 Coaching이 즉시 달성·주 마감을 판정하고 Growth는 주별 결과와 문의 복구 정정을 반영한다 | 채택 |
 
