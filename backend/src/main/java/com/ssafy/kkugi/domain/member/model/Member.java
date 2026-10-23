@@ -132,6 +132,17 @@ public class Member {
         return profile.update(bodyInfo, healthGoal);
     }
 
+    /**
+     * 가장 최근 체중 기록으로 프로필 몸무게를 맞춘다(S15P31E101-230). 회원이 고친 것이 아니므로 호출자는 프로필 변경을 알리지 않는다. 온보딩 전이면
+     * {@link ErrorCode#MEMBER_NOT_ONBOARDED}.
+     */
+    public void syncWeight(MemberWeightKg weight) {
+        if (!isOnboarded()) {
+            throw new BusinessException(ErrorCode.MEMBER_NOT_ONBOARDED);
+        }
+        profile.changeWeight(weight);
+    }
+
     private static void requireProfileValues(
             Nickname nickname, BodyInfo bodyInfo, HealthGoal healthGoal) {
         if (nickname == null || bodyInfo == null || healthGoal == null) {

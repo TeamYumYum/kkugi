@@ -38,6 +38,7 @@ flowchart LR
     Meal -- "섭취 칼로리, 영양소" --> Coaching
     Workout -- "소모 칼로리, 주간 운동 횟수" --> Coaching
     Coaching -- "하루·주간 목표 판정 결과" --> Growth
+    Coaching -- "체중 기록 (이벤트만)" --> Member
     Workout -- "PR 달성" --> Growth
     Coaching -. "루틴 조정 결정 (미결)" .-> Workout
     Meal -. "예측·수정 쌍 (미결)" .-> Admin
@@ -72,6 +73,7 @@ flowchart LR
 | Workout → Coaching | 하루 소모 칼로리, 한 주의 운동 횟수 | 조회 | 고객-공급자 | REQ-COACH-06·16, ADR-0015 | 제안 |
 | Coaching → Growth | 하루 목표 판정 결과, 주간 운동 목표 판정 결과. 달성하지 못한 경우도 알린다 | 이벤트 | 순응자, 공표된 언어 | REQ-COACH-11·16, REQ-GROWTH-06·07·13, ADR-0015 | 결정 |
 | Workout → Growth | PR 달성 | 이벤트 | 순응자 | REQ-GROWTH-09 | 초안 |
+| Coaching → Member | 체중을 기록했다는 사실. 가장 최근 날짜 기록이면 Member가 프로필 몸무게를 그 값으로 맞춘다 | 이벤트만. Member는 Coaching을 조회하지 않는다. 기존 Member → Coaching의 역방향이라 5장의 예외다 | 순응자 | REQ-COACH-10, REQ-MEMBER-08, S15P31E101-230 | 결정 |
 | Coaching → Workout | 다음 루틴의 점진적 과부하 조정 결정 | 미결 | 미결 | REQ-COACH-07, REQ-WORKOUT-26 | 미결 |
 | Meal → Admin | 검수할 예측·수정 쌍 | 미결 | 미결 | REQ-ADMIN-03·04·05 | 미결 |
 | infrastructure/ai → Meal, Workout, Coaching | 음식 인식, 루틴 추천, 코칭 계획, 루틴 조정, 추천과 리포트 문장 | FastAPI의 응답을 Spring 쪽 모델로 바꾸는 번역 계층(부패 방지 계층)을 거친다. 다른 도메인은 FastAPI를 모른다. 음식 인식은 후보 음식의 이름과 신뢰도만 주고 영양과 양은 주지 않는다. 영양과 양은 Meal이 음식 목록에서 가져온다(Q-MEAL-05) | 부패 방지 계층 | ADR-0007, ADR-0011 | 제안 |
@@ -79,7 +81,7 @@ flowchart LR
 ## 5. 공통 규칙
 
 - **하루와 한 주**: 모든 도메인이 같은 기준을 쓰는 공유 커널이다. 하루는 한국 시간 자정에 바뀌고, 한 주는 한국 시간 월요일 0시에 시작해 일요일 24시에 끝난다(REQ-NF-06).
-- **한 방향 의존**: 두 도메인이 서로에게 기대는 순환을 만들지 않는다. 새 관계가 기존 화살표를 거꾸로 거스르면 경계를 먼저 다시 검토한다.
+- **한 방향 의존**: 두 도메인이 서로에게 기대는 순환을 만들지 않는다. 새 관계가 기존 화살표를 거꾸로 거스르면 경계를 먼저 다시 검토한다. 예외로, 상태 변경을 이벤트 record만으로 알리는 역방향 관계는 허용한다(ADR-0008). 이때 하류는 상류의 application·model을 쓰지 않는다(6장 Member와 Coaching).
 - **같은 질문은 한 곳에서 판단한다**: 목표 달성은 Coaching이, 스트릭 증감은 Growth가 판단한다(ADR-0015). 하류는 상류의 판단 결과를 다시 계산하지 않는다.
 
 ## 6. 주의할 지점
@@ -89,6 +91,7 @@ flowchart LR
 | Coaching과 Workout 사이의 순환 | Coaching은 Workout의 소모 칼로리와 운동 횟수를 읽고, Workout은 Coaching의 루틴 조정 결정을 받는다. 두 도메인이 서로에게 기대는 구조다. 조정 결정의 전달 경로를 정할 때 이 순환을 끊는 방법을 함께 정한다 | REQ-COACH-07, REQ-WORKOUT-26 |
 | 스트릭 리마인드 | 리마인드 조건을 Growth의 스트릭 값으로 판단하면 Coaching이 Growth에 기대게 되어 의존이 거꾸로 흐른다. Coaching 자신의 목표 진행 상황으로 판단한다 | REQ-COACH-12, Q-COACH-12, ADR-0015 |
 | 판정 뒤에 바뀐 기록 | 판정이 끝난 날짜나 주의 기록이 늦게 도착하거나 고쳐지거나 삭제되면 Coaching이 다시 판정할지, 그 결과를 Growth가 어떻게 반영할지 정해야 한다. 식사는 지난 날짜의 기록을 새로 만들거나 고칠 수 없지만(REQ-MEAL-09, ADR-0023), 폰의 오프라인 운동 기록은 늦게 도착할 수 있다 | Q-COACH-11, Q-GROWTH-13, Q-MEAL-10, Q-WORKOUT-21 |
+| Member와 Coaching 사이의 역방향 | Member → Coaching(온보딩·프로필 변경 이벤트, 프로필 조회)이 있는 상태에서 Coaching → Member(체중 기록 이벤트)를 더했다. 순환을 막기 위해 Member application은 Coaching application을 부르지 않고(ArchUnit `NO_APPLICATION_CYCLE`), Member의 핸들러는 `member/event`에서 `coaching/event`의 record만 본다 | S15P31E101-230, ADR-0008 |
 | 소모 칼로리의 기준 값 | Coaching이 소모 칼로리를 조회로 읽을지, 다른 경로로 받을지 정해야 한다. 기준 값은 하나만 둔다 | REQ-COACH-06 |
 | 알림을 받을 기기 | Coaching과 Meal이 알림을 보낼 때 Member의 기기 정보를 어떤 경로로 읽는지 확인 필요. 알림을 보낼지는 데이터를 가진 컨텍스트가 정하고, 기기 정보는 Member가, 발송은 한 곳이 맡는다(ADR-0022) | REQ-COACH-12, REQ-MEAL-14, REQ-MEMBER-12 |
 

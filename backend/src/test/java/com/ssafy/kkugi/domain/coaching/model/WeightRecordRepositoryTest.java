@@ -38,6 +38,18 @@ class WeightRecordRepositoryTest {
         assertThat(repository.findByMemberIdAndRecordedOn(2L, DAY)).isEmpty();
     }
 
+    // 플랜 S15P31E101-230 T4b. 저장한 기록이 가장 최근인지 가리는 쿼리. 같은 날짜와 다른 회원의 기록은 세지 않는다
+    @Test
+    void existsLaterRecord() {
+        repository.saveAndFlush(record(1L, DAY.minusDays(3), "65.0"));
+        repository.saveAndFlush(record(1L, DAY.minusDays(1), "64.5"));
+        repository.saveAndFlush(record(2L, DAY, "80.0"));
+
+        // 회원 1의 가장 늦은 날짜. 같은 날짜는 세지 않고, 회원 2의 더 늦은 기록도 세지 않는다
+        assertThat(repository.existsByMemberIdAndRecordedOnAfter(1L, DAY.minusDays(1))).isFalse();
+        assertThat(repository.existsByMemberIdAndRecordedOnAfter(1L, DAY.minusDays(3))).isTrue();
+    }
+
     @Test
     void rejectsDuplicateDay() {
         repository.saveAndFlush(record(1L, DAY, "65.5"));

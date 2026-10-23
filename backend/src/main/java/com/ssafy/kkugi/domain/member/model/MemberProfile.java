@@ -67,4 +67,9 @@ public class MemberProfile {
         this.healthGoal = healthGoal;
         return changed;
     }
+
+    /** 몸무게만 바꾼다. 같은 값이면 JPA 변경 감지가 저장하지 않는다. */
+    void changeWeight(MemberWeightKg weight) {
+        this.bodyInfo = bodyInfo.withWeight(weight);
+    }
 }

@@ -157,6 +157,37 @@ class MemberProfileServiceTest {
         assertThat(weightRecords()).isEqualTo(before);
     }
 
+    // 플랜 S15P31E101-230 T9. 체중 기록으로 몸무게를 맞추면 바뀌고, 같은 값이 다시 와도 그대로다. 회원이 고친 것이 아니므로 프로필 변경을 알리지 않는다
+    @Test
+    void 체중_기록으로_몸무게를_맞추고_알리지_않는다() {
+        service.syncWeight(memberId, new BigDecimal("64.5"));
+        service.syncWeight(memberId, new BigDecimal("64.5"));
+
+        Member member = memberRepository.findById(memberId).orElseThrow();
+        assertThat(member.getProfile().getBodyInfo().getWeight().getValue())
+                .isEqualByComparingTo("64.50");
+        assertThat(member.getProfile().getBodyInfo().getHeight().getValue())
+                .isEqualByComparingTo("175");
+        assertThat(listener.received).isEmpty();
+    }
+
+    // 플랜 S15P31E101-230 T8. 회원이 없거나 온보딩 전이면 아무것도 바꾸지 않고 예외도 없다
+    @Test
+    void 프로필이_없으면_몸무게를_맞추지_않는다() {
+        Long notOnboarded =
+                memberRepository
+                        .saveAndFlush(
+                                Member.register(
+                                        SocialProvider.KAKAO, UUID.randomUUID().toString(), null))
+                        .getId();
+
+        service.syncWeight(notOnboarded, new BigDecimal("64.5"));
+        service.syncWeight(Long.MAX_VALUE, new BigDecimal("64.5"));
+
+        assertThat(memberRepository.findById(notOnboarded).orElseThrow().getProfile()).isNull();
+        assertThat(listener.received).isEmpty();
+    }
+
     private Integer weightRecords() {
         return jdbcTemplate.queryForObject(
                 "select count(*) from weight_record where member_id = ?", Integer.class, memberId);

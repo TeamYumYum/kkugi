@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import com.ssafy.kkugi.global.security.MemberRole;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
@@ -84,6 +85,27 @@ class MemberTest {
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.MEMBER_NOT_ONBOARDED);
         assertThat(member.getProfile()).isNull();
+    }
+
+    // 플랜 S15P31E101-230 리뷰 R1 F5. 체중 기록으로 몸무게만 맞추고, 온보딩 전이면 거절한다
+    @Test
+    void syncWeightChangesOnlyWeight() {
+        Member member = onboarded();
+
+        member.syncWeight(MemberWeightKg.of(new BigDecimal("64.5")));
+
+        assertThat(member.getProfile().getBodyInfo()).isEqualTo(body("175.5", "64.5"));
+        assertThat(member.getProfile().getHealthGoal()).isEqualTo(HealthGoal.LOSE);
+    }
+
+    @Test
+    void syncWeightBeforeOnboardingIsRejected() {
+        Member member = registered();
+
+        assertThatThrownBy(() -> member.syncWeight(MemberWeightKg.of(new BigDecimal("64.5"))))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.MEMBER_NOT_ONBOARDED);
     }
 
     // T19

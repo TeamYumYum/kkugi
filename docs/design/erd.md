@@ -64,7 +64,7 @@ erDiagram
         varchar gender "MALE, FEMALE"
         date birth_date "온보딩 필수"
         decimal height_cm
-        decimal weight_kg "온보딩 시점 값. 추세는 Coaching weight_record"
+        decimal weight_kg "온보딩·프로필 저장 값 또는 가장 최근 체중 기록 값(S15P31E101-230). 추세는 Coaching weight_record"
         varchar activity_level "SEDENTARY, LIGHT, MODERATE, ACTIVE, VERY_ACTIVE. 온보딩 필수(Q-MEMBER-04)"
         varchar health_goal "LOSE, MAINTAIN, GAIN"
         datetime created_at
@@ -504,7 +504,7 @@ erDiagram
 | `MealRecorded` | `meal`, `meal_item`, (`meal_prediction`, `meal_correction`) | 없음(Coaching은 자정 판정과 오늘 요약에서 Meal 합계를 조회한다) / `xp_log`, `growth_status` |
 | `MealCorrected` | 위와 같음 | 없음(검수는 관리자가 `correction_review`에) |
 | `WorkoutSessionCompleted` | `workout_session`, `workout_set`, `personal_record` | `adjustment`(경로 미결) / `xp_log`, `member_badge` |
-| `WeightRecorded` | `weight_record` | `program`(재조정 시 새 행) |
+| `WeightRecorded` | `weight_record` | `program`(재조정 시 새 행) / `member_profile.weight_kg`(가장 최근 날짜 기록일 때만, S15P31E101-230) |
 | `DailyGoalJudged` | `daily_goal.is_achieved`·`judged_at`·`intake_kcal` | `growth_daily_judgment`, `growth_record` 식단 스트릭 |
 
 ## 9. 미결

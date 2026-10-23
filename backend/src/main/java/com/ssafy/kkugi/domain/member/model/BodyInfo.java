@@ -65,4 +65,9 @@ public class BodyInfo {
         }
         return new BodyInfo(gender, birthDate, height, weight, activityLevel);
     }
+
+    /** 몸무게만 바꾼 사본. 체중 기록으로 몸무게를 맞출 때 쓴다(S15P31E101-230). */
+    BodyInfo withWeight(MemberWeightKg weight) {
+        return of(gender, birthDate, height, weight, activityLevel);
+    }
 }
