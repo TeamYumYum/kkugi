@@ -45,4 +45,16 @@ public class WorkoutScheduleService {
         schedule.moveTo(scheduledDate);
         return schedule;
     }
+
+    /** 미완료 일정만 물리 삭제한다. 일정만 잠그고 루틴·세션은 잠그지 않는다(-118 잠금 순서 루틴 → 일정 유지). */
+    @Transactional
+    public void delete(Long memberId, Long scheduleId) {
+        var schedule =
+                schedules
+                        .findOwnedForUpdate(scheduleId, memberId)
+                        .orElseThrow(
+                                () -> new BusinessException(ErrorCode.WORKOUT_SCHEDULE_NOT_FOUND));
+        schedule.ensureNotCompleted();
+        schedules.delete(schedule);
+    }
 }

@@ -33,4 +33,54 @@ class WorkoutScheduleServiceTest {
         assertThat(service.create(1L, 2L, LocalDate.of(2026, 10, 22)).getScheduledDate())
                 .isEqualTo(LocalDate.of(2026, 10, 22));
     }
+
+    @Test
+    void deletesOnlyUncompletedOwnedSchedule() {
+        var routines = mock(RoutineRepository.class);
+        var schedules = mock(WorkoutScheduleRepository.class);
+        var service = new WorkoutScheduleService(routines, schedules, Clock.systemUTC());
+        var open =
+                WorkoutSchedule.create(
+                        1L, 2L, LocalDate.of(2026, 10, 25), LocalDate.of(2026, 10, 21));
+        var done =
+                WorkoutSchedule.create(
+                        1L, 2L, LocalDate.of(2026, 10, 25), LocalDate.of(2026, 10, 21));
+        done.completeWith(9L);
+        when(schedules.findOwnedForUpdate(10L, 1L)).thenReturn(Optional.of(open));
+        when(schedules.findOwnedForUpdate(11L, 1L)).thenReturn(Optional.of(done));
+        when(schedules.findOwnedForUpdate(12L, 1L)).thenReturn(Optional.empty());
+
+        service.delete(1L, 10L);
+        verify(schedules).delete(open);
+
+        assertThatThrownBy(() -> service.delete(1L, 11L))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e ->
+                                assertThat(e.getErrorCode())
+                                        .isEqualTo(ErrorCode.WORKOUT_SCHEDULE_ALREADY_COMPLETED));
+        assertThatThrownBy(() -> service.delete(1L, 12L))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e ->
+                                assertThat(e.getErrorCode())
+                                        .isEqualTo(ErrorCode.WORKOUT_SCHEDULE_NOT_FOUND));
+        verify(schedules, never()).delete(done);
+    }
+
+    @Test
+    void deleteLocksScheduleOnly() {
+        var routines = mock(RoutineRepository.class);
+        var schedules = mock(WorkoutScheduleRepository.class);
+        var service = new WorkoutScheduleService(routines, schedules, Clock.systemUTC());
+        var open =
+                WorkoutSchedule.create(
+                        1L, 2L, LocalDate.of(2026, 10, 25), LocalDate.of(2026, 10, 21));
+        when(schedules.findOwnedForUpdate(10L, 1L)).thenReturn(Optional.of(open));
+
+        service.delete(1L, 10L);
+
+        verify(schedules).findOwnedForUpdate(10L, 1L);
+        verifyNoInteractions(routines);
+    }
 }
