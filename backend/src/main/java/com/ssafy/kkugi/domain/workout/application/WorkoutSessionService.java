@@ -1,6 +1,8 @@
 package com.ssafy.kkugi.domain.workout.application;
 
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecordData;
+import com.ssafy.kkugi.domain.workout.model.WorkoutSchedule;
+import com.ssafy.kkugi.domain.workout.model.WorkoutScheduleRepository;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSession;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSessionRepository;
 import com.ssafy.kkugi.global.error.BusinessException;
@@ -16,15 +18,19 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class WorkoutSessionService {
     private final WorkoutSessionRepository repository;
+    private final WorkoutScheduleRepository schedules;
     private final Clock clock;
 
     @Autowired
-    public WorkoutSessionService(WorkoutSessionRepository repository) {
-        this(repository, Clock.system(WorkoutRecordData.SEOUL));
+    public WorkoutSessionService(
+            WorkoutSessionRepository repository, WorkoutScheduleRepository schedules) {
+        this(repository, schedules, Clock.system(WorkoutRecordData.SEOUL));
     }
 
-    WorkoutSessionService(WorkoutSessionRepository repository, Clock clock) {
+    WorkoutSessionService(
+            WorkoutSessionRepository repository, WorkoutScheduleRepository schedules, Clock clock) {
         this.repository = repository;
+        this.schedules = schedules;
         this.clock = clock.withZone(WorkoutRecordData.SEOUL);
     }
 
@@ -50,8 +56,20 @@ public class WorkoutSessionService {
                             : WorkoutSessionStoreResult.Status.CONTENT_CONFLICT;
             return new WorkoutSessionStoreResult(status, session.getId(), content);
         }
-        var session =
-                repository.saveAndFlush(WorkoutSession.complete(memberId, clientUuid, data, now()));
+        var session = WorkoutSession.complete(memberId, clientUuid, data, now());
+        // 원본 없는 오프라인 기록은 저장하되 본인 소유 일정이 남아 있을 때만 연결한다(D50).
+        WorkoutSchedule schedule =
+                data.scheduleId() == null
+                        ? null
+                        : schedules.findOwnedForUpdate(data.scheduleId(), memberId).orElse(null);
+        if (schedule != null) {
+            schedule.ensureNotCompleted();
+        }
+        repository.saveAndFlush(session);
+        if (schedule != null) {
+            schedule.completeWith(session.getId());
+            schedules.flush();
+        }
         return new WorkoutSessionStoreResult(
                 WorkoutSessionStoreResult.Status.CREATED, session.getId(), session.content());
     }

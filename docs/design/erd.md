@@ -202,9 +202,9 @@ erDiagram
     routine ||--|{ routine_exercise : "has"
     exercise ||--o{ routine_exercise : "exercise_id"
     routine_exercise ||--|{ routine_set_target : "per-set targets"
-    routine ||--o{ routine_schedule : "scheduled separately"
+    routine |o--o{ routine_schedule : "nullable after completion"
     %% 완료 기록의 routine_id·schedule_id는 출처 값이며 원본에 FK를 두지 않는다.
-    %% 일정당 완료 연결은 후속 일정 업무에서 보장한다.
+    workout_session |o--o| routine_schedule : "completed_session_id unique"
     workout_session ||--o| workout_record : "payload removed on deletion"
     workout_record ||--|{ workout_record_exercise : "START and PERFORMED"
     exercise ||--o{ workout_record_exercise : "exercise_id"
@@ -236,9 +236,11 @@ erDiagram
     routine_schedule {
         bigint id PK
         bigint member_id "Member ID 참조"
-        bigint routine_id FK
+        bigint routine_id FK "완료 연결 일정은 루틴 삭제 뒤 null"
         date scheduled_date "같은 날짜에 여러 일정 허용"
-        varchar status "미수행 등 상세 상태는 후속 설계"
+        bigint completed_session_id FK, UK "nullable, 상세 삭제 뒤에도 연결 유지"
+        datetime created_at
+        datetime updated_at
     }
     routine_exercise {
         bigint id PK
@@ -331,9 +333,12 @@ erDiagram
 
 - `exercise`는 [Workout 모델](./models/workout.md)의 운동이다. 행은 Flyway `R__workout_exercise_seed.sql`이 넣고 고치며 앱은 읽기만 한다. `source_id` 유일(`uk_exercise_source_id`), 지우지 않고 `is_active`로 제공을 멈춘다(REQ-WORKOUT-28).
 - 루틴은 재사용 구성이고 `routine_schedule`이 날짜를 가진다. 미수행 일정의 자동 이동이나 날짜당 유일 제약을 두지 않는다. 일정당 완료 세션은 최대 하나다. 취소 후에는 다시 시작할 수 있고 진행 중이면 기존 세션으로 복귀한다. 반복 수행은 새 일정이나 루틴 바로 시작을 사용한다(D48). 새 일정은 오늘 이후로 생성한다(D49).
+- 일정 저장은 S15P31E101-118의 2026-10-21 승인 결정을 따른다. `routine_schedule`은 BIGINT UNSIGNED 식별자·회원·nullable 루틴/완료 세션 FK, DATE 예정일과 DATETIME(6) 생성·수정 시각을 가진다. `(member_id, scheduled_date, id)`·`(routine_id, id)` 인덱스를 두고 완료 세션 ID는 nullable 유일 키다. CHECK는 양수 회원과 `routine_id IS NOT NULL OR completed_session_id IS NOT NULL`을 검사한다. Member FK·상태·제거 표식·원본 루틴 사본 컬럼은 없다.
+- 루틴 삭제 트랜잭션에서 완료 미연결 일정은 물리 삭제하고, 완료 연결 일정은 routine_id를 null로 분리하여 남긴다. 연쇄 삭제는 쓰지 않는다. 완료 상세를 지워도 workout_session 식별 행과 completed_session_id는 남는다. 기존 미완료 일정의 과거 날짜 이동은 허용하고 완료 뒤 이동은 거절한다(D06·D48·D49).
+- 업로드는 기존 UUID 판정을 먼저 유지한다. 신규 기록에 본인 소유 일정이 존재하면 완료 미연결을 검사하고 기록·연결을 함께 저장한다. 없거나 타인 일정이면 기록만 보존하며 출처 ID·예정일 사본을 버리지 않는다. 루틴 ID나 현재 예정일 일치는 요구하지 않는다. workout_record에는 원본 FK·schedule_id 유일 제약을 추가하지 않는다(D50, 관제 Q4).
 - 종목별 세트 목표는 서로 다를 수 있다. `target_sets` 하나와 공통 목표값만으로 저장하지 않으며, 목표와 실제 수행값을 구분한다. 무게·횟수 방식은 목표 중량과 횟수, 횟수 방식은 횟수, 시간 방식은 수행 시간 목표만 사용하며 나머지 필드는 null이다. 중량은 DECIMAL(8,2), 횟수·초는 INT이고 D27 범위를 검증한다.
 - 루틴 저장은 S15P31E101-113 플랜에서 승인했다(2026-10-21). `routine`·`routine_exercise`·`routine_set_target`을 한 묶음으로 저장한다. 날짜와 source는 넣지 않으며 종목과 세트는 각각 1개 이상이다. 같은 이름·같은 종목의 중복 배치를 허용한다. 순번은 1부터 연속이고 중량은 DECIMAL(8,2), 목표의 불필요한 필드는 null이다. 기록 방식·중량 의미는 종목 항목에 보관하고 세트마다 다른 목표값을 둔다(D15·D24-D27).
-- 루틴 자식과 종목 카탈로그에는 FK를 두고 Member는 ID로만 참조한다. 루틴 삭제는 목표·종목·루틴 순서의 hard delete이며 연쇄 삭제는 쓰지 않는다. 일정 연동은 -118에서 완성하고 시작한 세션 보존은 원본 생존에 의존하지 않는다. 순서·필수 목표 조합·최소 구성은 루트가, 개별 수치 범위·정책 조합·FK는 DB도 검증한다. 인덱스는 소유자·루틴별 종목 순서·종목 ID·항목별 세트 순서 조회를 지원한다.
+- 루틴 자식과 종목 카탈로그에는 FK를 두고 Member는 ID로만 참조한다. 루틴 삭제는 일정 정리 뒤 목표·종목·루틴 순서의 hard delete이며 연쇄 삭제는 쓰지 않는다. 시작한 세션 보존은 원본 생존에 의존하지 않는다. 순서·필수 목표 조합·최소 구성은 루트가, 개별 수치 범위·정책 조합·FK는 DB도 검증한다. 인덱스는 소유자·루틴별 종목 순서·종목 ID·항목별 세트 순서 조회를 지원한다.
 - 시작 구성·목표·예정일은 루틴과 일정의 이후 수정·삭제에도 남아야 한다. 완료 기록은 원본 루틴·일정에 FK를 두지 않고 출처 ID와 사본을 보존한다(정상훈, 2026-10-21 승인). 완료 기록이 원본 삭제에 연쇄 삭제되는 구조로 구현하지 않는다.
 - `workout_record_exercise`는 완료 세트가 없는 건너뛴 종목도 표현한다. 일부 수행 후 건너뛰면 완료 세트는 보존하고 남은 세트만 건너뛰며 완료 세트만 수행량에 포함한다(D40). 서버에 저장할 정상 완료 세션에는 완료 세트가 하나 이상 있어야 한다.
 - `workout_session.client_uuid` 유일. 같은 UUID·같은 내용은 중복 저장하지 않으며 다른 내용은 기존 기록을 유지하고 충돌을 반환한다(D45). 삭제 ID는 최소 삭제 표식으로 재전송에 의한 재생성을 막는다(D47). 삭제하면 workout_record와 종목·세트 상세를 지우고 workout_session의 UUID·소유·감사 정보·deleted_at만 유지한다. 삭제된 UUID는 재생성하지 않는다. 개인정보 보존 기간은 별도 정책이다.
