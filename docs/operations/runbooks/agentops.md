@@ -51,32 +51,36 @@
 
 ### 4. 팀원 PC 설정 (팀원)
 
-Claude Code 텔레메트리. 저장소가 아니라 사용자 설정(`~/.claude/settings.json`)의 `env`에 둔다. 저장소의 `.claude/settings.json`에 넣지 않는다.
+키트 0.4.0부터 명령 하나로 설정한다(S15P31E101-227). 수집기 주소는 저장소 `harness.json`의 `telemetry` 블록에 이미 있고,
+토큰은 사용자 자격 파일(Windows `%APPDATA%\harness\credentials.json`, 그 밖은 `~/.config/harness/credentials.json`)에 둔다.
+Claude Code와 Codex는 프로젝트 설정으로는 텔레메트리를 켤 수 없어 각자 사용자 설정에서 켠다.
 
-```json
-{
-  "env": {
-    "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
-    "OTEL_METRICS_EXPORTER": "otlp",
-    "OTEL_LOGS_EXPORTER": "otlp",
-    "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
-    "OTEL_EXPORTER_OTLP_ENDPOINT": "https://kkugi-obs.duckdns.org",
-    "OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Bearer <내 토큰>",
-    "OTEL_METRIC_EXPORT_INTERVAL": "10000"
-  }
-}
+별도 터미널에서 저장소 루트로 가서 실행한다. macOS·Linux는 `python3`을 쓴다. Orca 터미널과 일반 터미널 어디서 해도 된다.
+
+```bash
+python .harness/telemetry.py setup     # 토큰 입력(가려짐) → 바꿀 파일 확인 → 예
+python .harness/telemetry.py doctor    # 마지막 줄이 "모두 정상"(글자 출력은 "실패 0건")이면 끝
 ```
 
+- 토큰은 2절에서 받은 개인 토큰이다. 예전 방식으로 설정했다면 `~/.claude/settings.json`의 `OTEL_EXPORTER_OTLP_HEADERS`
+  값에서 `Authorization=Bearer ` 뒤가 토큰이다. 토큰은 터미널 입력란에만 넣고 AI 대화·채널·Jira·MR에 쓰지 않는다.
+- `setup`이 바꾸는 것: Claude Code 사용자 설정(`env`의 텔레메트리 변수와 `otelHeadersHelper`, 평문 토큰 변수는 지운다),
+  Codex 사용자 설정(`CODEX_HOME`·`~/.codex`·Orca 계정 홈의 `config.toml`에 `[otel]` 블록, 토큰 포함), 자격 파일.
+  사용자 설정은 바꾸기 전 내용을 `.harness-backup`에 남긴다. Codex 설정에는 토큰이 들어가므로 공유하지 않는다.
+- 설정 후 실행 중인 Claude Code와 Codex를 다시 시작한다.
 - 프롬프트·응답·도구 내용을 보내는 변수(`OTEL_LOG_USER_PROMPTS`·`OTEL_LOG_ASSISTANT_RESPONSES`·`OTEL_LOG_TOOL_DETAILS`·`OTEL_LOG_RAW_API_BODIES`)는 켜지 않는다.
-- 설정 후 Claude Code를 다시 시작한다.
+- 알려진 한계(키트 0.4.0): Orca의 Claude 계정 프로필(`%APPDATA%\orca\claude-profiles\<id>\home`)은 `setup`이 맞추지 않는다.
+  기본 계정의 사용량만 보낸다. 한 번 설정한 PC에서 `setup`을 다시 실행하면 Codex가 `config.toml`을 고쳐 쓴 뒤라
+  "표시 주석 짝이 맞지 않는다"로 멈출 수 있다. 지금 설정은 그대로 동작한다.
 
-키트 0.3.6부터 hook 프로세스에 위 OTLP/HTTP 엔드포인트가 설정돼 있으면 Claude Code 세션 종료(SessionEnd) 때
-`.harness/telemetry.py push`를 백그라운드로 실행한다. 종료 기록을 먼저 남기고 전송을 기다리지 않으며, 실패한 기록은
-다음 세션 종료 때 이어서 보낸다. 이 PC의 `CODEX_HOME`에서 이 저장소 worktree에 해당하는 Codex 기록도 함께 보낸다.
-팀원 PC마다 0.3.6 키트가 적용된 브랜치를 받아야 자동 전송이 활성화된다.
+Claude Code 세션 종료(SessionEnd) 때 hook이 `.harness/telemetry.py push`를 백그라운드로 실행해 키트 기록(세션·hooks·
+이 PC의 Codex 세션)을 보낸다. 주소는 `harness.json`, 토큰은 자격 파일에서 읽는다. Claude Code는 설정 파일 `env`의
+`OTEL_*` 변수를 hook에 넘기지 않으므로 환경 변수만으로는 켜지지 않는다. 종료를 기다리지 않으며 실패한 기록은 다음 세션
+종료 때 이어서 보낸다. `setup` 전이라 토큰이 없는 PC도 세션 종료마다 인증 없이 보내고 401을 받는다. 보낸 위치가 전진하지
+않으므로 기록은 남고, `setup` 뒤 첫 전송에서 함께 간다. `.harness/agentops.py`도 환경 변수에 주소·토큰이 없으면 같은 설정을 쓴다.
 
-Codex만 쓰는 PC나 종료하지 않은 긴 Claude Code 세션은 수동 push 또는 작업 스케줄러를 쓴다. 수동 실행할 때는
-엔드포인트와 토큰을 위와 같은 변수로 셸에 둔다. 다른 PC의 기록은 보내지 않는다.
+Codex만 쓰는 PC나 종료하지 않은 긴 Claude Code 세션은 수동 push 또는 작업 스케줄러를 쓴다. 주소·토큰은 위 설정에서 읽는다.
+다른 PC의 기록은 보내지 않는다.
 
 ```bash
 python .harness/telemetry.py push --dry-run   # 보낼 내용만 본다
@@ -85,8 +89,10 @@ python .harness/telemetry.py push
 
 - 지난번 이후 새 기록만 보낸다. 같은 저장소의 모든 worktree가 전송 잠금과 성공한 위치를 공유한다.
   수집기의 부분 거절은 기존 push 정책대로 재전송하지 않는다. 실패 원인을 확인하려면 수동 push 결과를 본다.
-- 자동 전송을 끄려면 hook 환경의 `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`와 `OTEL_EXPORTER_OTLP_ENDPOINT`를 모두 제거하거나 비운다.
-  `CLAUDE_CODE_ENABLE_TELEMETRY`만 지우면 키트 전송은 꺼지지 않는다. 사용자 설정의 실제 토큰은 로그·MR·문서에 쓰지 않는다.
+- Loki는 7일보다 오래된 줄을 받지 않는다(`reject_old_samples_max_age`, 보관 7일). 오래 쌓인 기록은 수집기가 받아도
+  최근 7일분만 남는다.
+- 키트 기록의 자동 전송을 끄려면 `harness.json`의 `telemetry.harness_events`를 `false`로 둔다. Claude Code·Codex 내장
+  텔레메트리는 각 사용자 설정에서 끈다. 사용자 설정의 실제 토큰은 로그·MR·문서에 쓰지 않는다.
 - Codex 비용·토큰 패널은 누적 기록을 단순 합산하지 않는다. 사람·저장소·세션별 최댓값에서 기간 시작 전 기준값을 뺀다.
   Loki 보관 기간(7일) 밖의 기준값이나 늦은 전송 때문에 기간 귀속은 근사값이 될 수 있다. 비용은 키트 단가의 추정이며 청구액과 다르다.
 

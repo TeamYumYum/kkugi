@@ -111,6 +111,7 @@ python .harness/agentops.py push --dry-run
 ```
 
 기존 `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`/`OTEL_EXPORTER_OTLP_ENDPOINT`와 대응 HEADERS를 사용한다. 새 Secret은 필요 없다.
+환경 변수에 주소나 인증 헤더가 없으면 키트 0.4.0 설정(`harness.json` `telemetry` 블록, `telemetry setup`이 만든 사용자 자격 파일)을 쓴다(S15P31E101-227).
 원격은 HTTPS만 허용한다. `collect`는 한 번 sync하고 새 기록만 보낸 뒤 종료한다. 변화가 없으면 HTTP 전송과 heartbeat를 만들지 않는다.
 같은 worktree의 동시 수집은 하나로 제한하고 나머지는 busy를 반환한다. 실패 기록은 보존하며 다음 이벤트·수동 실행에서 재시도한다.
 PR 생성·업데이트 직전에 `collect --reason pr`를 실행한다. 아래 자동 연결을 설치하면 `summary.py agent`도 PR 요약 직전 한 번 수집한다.
@@ -127,7 +128,8 @@ python .harness/agentops.py install-codex-notify
 프로젝트 설정의 notify는 Codex가 무시하므로 사용자 설정만 고친다. Codex를 재시작해야 새 연결이 적용될 수 있다.
 알림의 cwd가 설치한 worktree에 속하는 완료 이벤트만 처리하고, 다른 저장소·worktree·중첩 저장소는 수집하지 않는다.
 알림에 포함된 질문·응답 원문은 수집 상태에 저장하지 않는다. 기존 알림에는 원래 받던 JSON을 그대로 전달한다.
-전송 인증은 Codex가 실행된 환경에서 상속해야 한다. 설치 명령은 인증·사용자 환경변수·스케줄러를 바꾸지 않는다.
+전송 인증은 Codex가 실행된 환경에서 상속하거나, 없으면 키트 자격 파일에서 읽는다. 설치 명령은 인증·사용자 환경변수·스케줄러를 바꾸지 않는다.
+`telemetry setup`은 Claude Code 사용자 설정의 평문 `OTEL_EXPORTER_OTLP_HEADERS`를 지우므로, 그 파일을 `--env-file`로 지정했어도 인증은 자격 파일에서 온다.
 기존 JSON 개인 설정의 env를 재사용하려면 명시적으로 `--env-file <개인 설정 경로>`를 명령 앞에 지정한다.
 예: `python .harness/agentops.py --env-file <개인 설정 경로> install-codex-notify`.
 이때는 OTLP 주소·인증 변수 네 개만 실행 중 읽고 원래 환경을 복원한다. 토큰을 설정이나 저장소에 복사하지 않는다.

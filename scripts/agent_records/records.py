@@ -359,7 +359,7 @@ def detach(root, key, expected_sha=None):
     args = [sys.executable, str(Path(__file__).resolve()), "--target", str(root), "refresh", "--task", key]
     if expected_sha:
         args += ["--wait-sha", expected_sha]
-    kwargs = {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    kwargs = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
     subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      close_fds=True, cwd=root, **kwargs)
 
@@ -371,7 +371,7 @@ def detach_capture(root, tool, payload):
     safe["received_at"] = now()
     args = [sys.executable, str(Path(__file__).resolve()), "--target", str(root),
             "capture", "--tool", tool, "--payload", json.dumps(safe, ensure_ascii=False)]
-    kwargs = {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    kwargs = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
     subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      close_fds=True, cwd=root, **kwargs)
 
