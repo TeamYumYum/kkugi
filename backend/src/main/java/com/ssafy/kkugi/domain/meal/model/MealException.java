@@ -41,4 +41,10 @@ public abstract sealed class MealException extends RuntimeException {
             super("같은 저장 순번으로 다른 내용을 보냈다");
         }
     }
+
+    public static final class PhotoRecognitionConflict extends MealException {
+        public PhotoRecognitionConflict() {
+            super("사진 인식은 식사 하나에만 쓰고, 식사의 사진은 바꿀 수 없다");
+        }
+    }
 }

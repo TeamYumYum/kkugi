@@ -1,5 +1,7 @@
 package com.ssafy.kkugi.domain.meal.model;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Query;
@@ -15,6 +17,10 @@ public interface MealPhotoRecognitionRepository extends Repository<MealPhotoReco
     /** 그 회원의 사진 인식을 후보와 함께 읽는다. 사진 바이트는 싣지 않는다. */
     @EntityGraph(attributePaths = "candidates")
     Optional<MealPhotoRecognition> findByIdAndMemberId(Long id, Long memberId);
+
+    /** 그 회원의 사진 인식 여럿을 후보와 함께 한 번에 읽는다. 식사 목록이 식사 수만큼 쿼리를 내지 않게 한다. */
+    @EntityGraph(attributePaths = "candidates")
+    List<MealPhotoRecognition> findByIdInAndMemberId(Collection<Long> ids, Long memberId);
 
     /** 그 회원의 사진 인식에 붙은 사진을 읽는다. */
     @Query("select r.photo from MealPhotoRecognition r where r.id = :id and r.memberId = :memberId")

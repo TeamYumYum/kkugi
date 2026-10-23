@@ -31,7 +31,7 @@ public class MealMutationService {
     private final MealMutationWriter writer;
     private final MealClock clock;
 
-    /** 오늘 식사의 시각, 구분, 항목 전체를 바꾼다. 항목 모양과 값은 요청 DTO에서 먼저 확인한다. */
+    /** 오늘 식사의 시각, 구분, 항목 전체를 바꾼다. HTTP 요청의 항목 형식은 요청 DTO의 Bean Validation이 먼저 확인한다. */
     public ChangedMeal change(MealChangeCommand command) {
         if (command.items().isEmpty()) {
             throw new MealException.ItemRequired();

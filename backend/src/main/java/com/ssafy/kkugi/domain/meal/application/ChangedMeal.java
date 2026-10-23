@@ -18,15 +18,27 @@ public record ChangedMeal(
         LocalDateTime eatenAt,
         MealType mealType,
         List<MealItem> items,
-        Nutrition totalNutrition) {
+        Nutrition totalNutrition,
+        MealPhotoView photo) {
 
-    static ChangedMeal from(Meal meal) {
+    public ChangedMeal(
+            long id,
+            String clientUuid,
+            LocalDateTime eatenAt,
+            MealType mealType,
+            List<MealItem> items,
+            Nutrition totalNutrition) {
+        this(id, clientUuid, eatenAt, mealType, items, totalNutrition, null);
+    }
+
+    static ChangedMeal from(Meal meal, MealPhotoView photo) {
         return new ChangedMeal(
                 meal.getId(),
                 meal.getClientUuid(),
                 meal.getEatenAt(),
                 meal.getMealType(),
                 meal.getItems(),
-                meal.totalNutrition());
+                meal.totalNutrition(),
+                photo);
     }
 }

@@ -28,7 +28,13 @@ public record MealDetailResponse(
         @Schema(
                         description = "항목 영양의 합. 음식 목록에 없는 음식은 0이다",
                         requiredMode = Schema.RequiredMode.REQUIRED)
-                MealNutritionValueResponse totalNutrition) {
+                MealNutritionValueResponse totalNutrition,
+        @Schema(
+                        description =
+                                "사진과 원본 인식. 사진으로 기록하지 않은 식사면 null이다. 응답에는 늘 들어 있지만, 생성 타입이 null을"
+                                        + " 받도록 필수로 표시하지 않는다(springdoc이 참조 스키마의 nullable을 표현하지 못한다)",
+                        requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+                MealPhotoResponse photo) {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
@@ -39,6 +45,7 @@ public record MealDetailResponse(
                 meal.eatenAt().atZone(SEOUL).toOffsetDateTime(),
                 meal.mealType(),
                 meal.items().stream().map(MealDetailItemResponse::from).toList(),
-                MealNutritionValueResponse.from(meal.totalNutrition()));
+                MealNutritionValueResponse.from(meal.totalNutrition()),
+                MealPhotoResponse.from(meal.photo()));
     }
 }

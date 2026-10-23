@@ -20,10 +20,8 @@ public interface MealRepository extends Repository<Meal, Long> {
 
     Optional<Meal> findByClientUuid(String clientUuid);
 
-    /** 회원 자신의 식사를 쓰기 잠금으로 읽는다. 삭제된 식사도 반복 삭제와 수정 오류 판정에 필요하다. */
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select m from Meal m where m.id = :id and m.memberId = :memberId")
-    Optional<Meal> findOwnForUpdate(@Param("id") Long id, @Param("memberId") Long memberId);
+    /** 사진 인식을 이미 쓴 식사가 있는지. 지운 식사도 센다. 사진 인식 하나로는 식사를 하나만 만든다(모델 1.1). */
+    boolean existsByPhotoRecognitionId(Long photoRecognitionId);
 
     /** 그 회원의 지우지 않은 식사. 다른 회원의 식사와 지운 식사는 없는 것과 같다(REQ-NF-02). 항목을 함께 읽는다. */
     @EntityGraph(attributePaths = "items")
@@ -47,4 +45,15 @@ public interface MealRepository extends Repository<Meal, Long> {
             @Param("memberId") long memberId,
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to);
+
+    /** 회원 자신의 식사만 찾는다. 다른 회원의 식사는 없는 식사와 같게 비어 있다(REQ-NF-02). */
+    Optional<Meal> findByIdAndMemberId(Long id, Long memberId);
+
+    /**
+     * 회원 자신의 식사를 쓰기 잠금(SELECT ... FOR UPDATE)과 함께 찾는다. 다른 회원의 식사는 없는 식사와 같게 비어 있다(REQ-NF-02). 같은
+     * 식사의 수정·삭제가 이 잠금에서 한 줄로 서고, 잠금을 기다린 쪽은 앞 쪽이 커밋한 상태를 읽는다. 잠금은 트랜잭션이 끝날 때 풀리므로 쓰기 트랜잭션 안에서만 부른다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Meal m where m.id = :id and m.memberId = :memberId")
+    Optional<Meal> findOwnForUpdate(@Param("id") Long id, @Param("memberId") Long memberId);
 }

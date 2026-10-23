@@ -36,7 +36,13 @@ public record MealResponse(
         @Schema(
                         description = "항목 영양의 합. 음식 목록에 없는 음식은 0이다",
                         requiredMode = Schema.RequiredMode.REQUIRED)
-                MealNutritionResponse totalNutrition) {
+                MealNutritionResponse totalNutrition,
+        @Schema(
+                        description =
+                                "사진과 원본 인식. 사진으로 기록하지 않은 식사면 null이다. 응답에는 늘 들어 있지만, 생성 타입이 null을"
+                                        + " 받도록 필수로 표시하지 않는다(springdoc이 참조 스키마의 nullable을 표현하지 못한다)",
+                        requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+                MealPhotoResponse photo) {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
@@ -48,7 +54,8 @@ public record MealResponse(
                 meal.eatenAt().atZone(SEOUL).toOffsetDateTime(),
                 meal.mealType(),
                 meal.items().stream().map(MealItemResponse::from).toList(),
-                MealNutritionResponse.from(meal.totalNutrition()));
+                MealNutritionResponse.from(meal.totalNutrition()),
+                MealPhotoResponse.from(meal.photo()));
     }
 
     /** 음식 항목 하나. 음식 목록에 없는 음식은 음식 ID가 없고 양과 영양이 0이다. */
@@ -73,7 +80,14 @@ public record MealResponse(
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     boolean listed,
             @Schema(description = "이 항목의 영양", requiredMode = Schema.RequiredMode.REQUIRED)
-                    MealNutritionResponse nutrition) {
+                    MealNutritionResponse nutrition,
+            @Schema(
+                            description =
+                                    "이 항목이 온 인식 후보의 순번. 사진 식사에서 후보를 고르거나 고친 항목만 있고, 더한 음식이나 사진 없는 식사는 null",
+                            nullable = true,
+                            requiredMode = Schema.RequiredMode.REQUIRED,
+                            example = "1")
+                    Integer candidateRank) {
 
         static MealItemResponse from(MealItem item) {
             return new MealItemResponse(
@@ -81,7 +95,8 @@ public record MealResponse(
                     item.getFoodName(),
                     item.getAmount().grams(),
                     item.isListed(),
-                    MealNutritionResponse.from(item.nutrition()));
+                    MealNutritionResponse.from(item.nutrition()),
+                    item.getCandidateRank());
         }
     }
 

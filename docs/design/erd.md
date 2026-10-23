@@ -98,6 +98,7 @@ erDiagram
     meal_photo_recognition ||--|| meal_photo : "photo_id"
     meal_photo_recognition ||--o{ meal_photo_recognition_candidate : "RECOGNIZED only"
     food ||--o{ meal_photo_recognition_candidate : "food_id"
+    meal_photo_recognition |o--o| meal : "photo_recognition_id, unique"
 
     food {
         bigint id PK
@@ -119,28 +120,26 @@ erDiagram
         bigint member_id "Member ID 참조"
         varchar meal_type "BREAKFAST, LUNCH, DINNER, SNACK (가정)"
         datetime eaten_at
-        varchar input_method "PHOTO, SEARCH"
-        varchar photo_path "SEARCH면 null"
-        decimal total_kcal "항목 합, 비정규화 (가정)"
-        decimal carb_g
-        decimal protein_g
-        decimal fat_g
-        datetime deleted_at "soft delete (가정)"
+        bigint photo_recognition_id FK "사진 식사만, 유일"
+        int photo_candidate_count "0-3"
+        bigint version "낙관적 잠금"
+        datetime deleted_at "soft delete"
         datetime created_at
         datetime updated_at
     }
     meal_item {
-        bigint id PK
-        bigint meal_id FK
+        bigint meal_id PK,FK
+        int item_order PK
         bigint food_id FK "Food DB에 없으면 null"
         varchar food_name "표시용 스냅샷"
-        decimal quantity
-        varchar unit
-        decimal kcal
-        decimal carb_g
-        decimal protein_g
-        decimal fat_g
-        int sort_order
+        int grams
+        decimal kcal_per_100g
+        decimal carbohydrate_g_per_100g
+        decimal protein_g_per_100g
+        decimal fat_g_per_100g
+        int candidate_rank "사진 후보에서 온 항목만"
+        datetime created_at
+        datetime updated_at
     }
     meal_photo {
         bigint id PK
@@ -174,21 +173,11 @@ erDiagram
         decimal fat_g_per_100g
         datetime created_at
     }
-    meal_correction {
-        bigint id PK
-        bigint prediction_id FK "유일"
-        bigint meal_id FK
-        varchar corrected_food_name
-        decimal corrected_quantity
-        boolean is_changed "예측과 다르면 true"
-        datetime created_at
-    }
 ```
 
-- 사진 인식(`meal_photo_recognition`·`meal_photo_recognition_candidate`·`meal_photo`)은 식사보다 먼저 생기고 만든 뒤 바뀌지 않으며 지우지 않는다. 인식에 실패한 사진도 남는다(모델 문서 2.2, REQ-NF-09, Q-MEAL-18, S15P31E101-174). 예전 초안의 `meal_prediction`(식사에 매달린 예측)을 대신한다. 식사가 사진 인식을 가리키는 칸과 `meal_correction`의 모양은 S15P31E101-175에서 정한다.
-- `meal_correction`은 식사가 삭제돼도 남는다(REQ-NF-09). 삭제는 `meal.deleted_at`.
-- `meal_correction.prediction_id` 유일. 예측 하나에 확정값 하나.
-- `ml/datasets`는 이 세 테이블을 읽기만 한다(ADR-0011). 검수 결과는 Admin의 `correction_review`.
+- 사진 인식(`meal_photo_recognition`·`meal_photo_recognition_candidate`·`meal_photo`)은 식사보다 먼저 생기고 만든 뒤 바뀌지 않으며 지우지 않는다. 인식에 실패한 사진도 남는다(모델 문서 2.2, REQ-NF-09, Q-MEAL-18, S15P31E101-174).
+- 식사 하나는 사진 인식 하나를 선택적으로 가리킨다. 사진 인식 하나로는 식사 하나만 만들 수 있고, 식사가 지워져도 연결과 원본 후보는 남는다. 후보 순번은 `meal_item.candidate_rank`에 남긴다. 수정 여부는 항목과 원본 후보를 비교해 계산하므로 별도의 `meal_correction` 테이블이 없다(S15P31E101-175).
+- `ml/datasets`는 이 테이블을 읽기만 한다(ADR-0011). 검수 결과는 Admin의 `correction_review`.
 - `food`는 음식 목록 테이블이다. S15P31E101-77에서는 스키마만 만들고 운영 음식 데이터 적재는 보류한다. 검색 테스트는 테스트 전용 데이터를 사용한다.
 
 ## 4. Workout

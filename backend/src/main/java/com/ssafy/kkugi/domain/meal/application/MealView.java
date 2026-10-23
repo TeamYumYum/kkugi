@@ -12,6 +12,7 @@ import java.util.List;
  *
  * @param eatenAt 한국 시간
  * @param clientRevision 지금 적용된 저장 순번
+ * @param photo 사진과 원본 인식. 사진 없는 식사면 없다
  */
 public record MealView(
         long id,
@@ -20,9 +21,10 @@ public record MealView(
         LocalDateTime eatenAt,
         MealType mealType,
         List<MealItem> items,
-        Nutrition totalNutrition) {
+        Nutrition totalNutrition,
+        MealPhotoView photo) {
 
-    static MealView from(Meal meal) {
+    static MealView from(Meal meal, MealPhotoView photo) {
         return new MealView(
                 meal.getId(),
                 meal.getClientUuid(),
@@ -30,6 +32,7 @@ public record MealView(
                 meal.getEatenAt(),
                 meal.getMealType(),
                 meal.getItems(),
-                meal.totalNutrition());
+                meal.totalNutrition(),
+                photo);
     }
 }

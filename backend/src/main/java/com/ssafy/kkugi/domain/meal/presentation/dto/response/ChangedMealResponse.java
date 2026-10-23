@@ -31,7 +31,11 @@ public record ChangedMealResponse(
         @Schema(
                         description = "항목 영양의 합. 음식 목록에 없는 음식은 0이다",
                         requiredMode = Schema.RequiredMode.REQUIRED)
-                ChangedMealNutritionResponse totalNutrition) {
+                ChangedMealNutritionResponse totalNutrition,
+        @Schema(
+                        description = "사진과 원본 인식. 일반 식사는 null",
+                        requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+                MealPhotoResponse photo) {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
@@ -42,7 +46,8 @@ public record ChangedMealResponse(
                 meal.eatenAt().atZone(SEOUL).toOffsetDateTime(),
                 meal.mealType(),
                 meal.items().stream().map(ChangedMealItemResponse::from).toList(),
-                ChangedMealNutritionResponse.from(meal.totalNutrition()));
+                ChangedMealNutritionResponse.from(meal.totalNutrition()),
+                MealPhotoResponse.from(meal.photo()));
     }
 
     /** 음식 항목 하나. 음식 목록에 없는 음식은 음식 ID가 없고 양과 영양이 0이다. */
@@ -67,7 +72,12 @@ public record ChangedMealResponse(
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     boolean listed,
             @Schema(description = "이 항목의 영양", requiredMode = Schema.RequiredMode.REQUIRED)
-                    ChangedMealNutritionResponse nutrition) {
+                    ChangedMealNutritionResponse nutrition,
+            @Schema(
+                            description = "인식 후보 순번. 후보에서 온 항목만 있다",
+                            nullable = true,
+                            requiredMode = Schema.RequiredMode.REQUIRED)
+                    Integer candidateRank) {
 
         static ChangedMealItemResponse from(MealItem item) {
             return new ChangedMealItemResponse(
@@ -75,7 +85,8 @@ public record ChangedMealResponse(
                     item.getFoodName(),
                     item.getAmount().grams(),
                     item.isListed(),
-                    ChangedMealNutritionResponse.from(item.nutrition()));
+                    ChangedMealNutritionResponse.from(item.nutrition()),
+                    item.getCandidateRank());
         }
     }
 

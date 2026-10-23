@@ -39,6 +39,7 @@ class MealQueryServiceTest {
 
     @Autowired private MealQueryService service;
     @Autowired private MealRepository mealRepository;
+    @Autowired private MealPhotoLookup mealPhotoLookup;
     @Autowired private EntityManager entityManager;
     @Autowired private PlatformTransactionManager transactionManager;
 
@@ -97,7 +98,8 @@ class MealQueryServiceTest {
     @Test
     void 하루_목록의_기준_시각은_서버의_한국_시각이다() {
         Clock clock = Clock.fixed(Instant.parse("2026-10-16T12:05:13Z"), MealQueryService.SEOUL);
-        MealQueryService fixedClockService = new MealQueryService(mealRepository, clock);
+        MealQueryService fixedClockService =
+                new MealQueryService(mealRepository, mealPhotoLookup, clock);
 
         DailyMealsView daily =
                 new TransactionTemplate(transactionManager)

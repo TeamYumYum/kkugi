@@ -20,15 +20,26 @@ import java.math.BigDecimal;
  */
 public record MealItemRequest(
         @Schema(
+                        description = "사진 식사에서 이 항목이 온 후보 순번. 후보에 없던 항목이면 생략한다",
+                        implementation = Integer.class,
+                        nullable = true,
+                        minimum = "1",
+                        maximum = "3",
+                        example = "1")
+                @Min(1)
+                @Max(3)
+                BigDecimal candidateRank,
+        @Schema(
                         description = "음식 목록의 음식 ID. 보내면 grams도 보내고 foodName은 보내지 않는다",
                         implementation = Long.class,
+                        nullable = true,
                         example = "7")
                 @Min(1)
-                @Max(Long.MAX_VALUE)
                 BigDecimal foodId,
         @Schema(
                         description = "양(그램). 음식 목록의 음식에만 보내며 1 이상 5000 이하의 정수",
                         implementation = Integer.class,
+                        nullable = true,
                         minimum = "1",
                         maximum = "5000",
                         example = "210")
@@ -37,6 +48,7 @@ public record MealItemRequest(
                 BigDecimal grams,
         @Schema(
                         description = "음식 목록에 없는 음식의 이름. 이때는 이것만 보낸다. 앞뒤 공백을 지운 뒤 1자 이상 50자 이하",
+                        nullable = true,
                         example = "할머니 손만두")
                 @Size(min = 1, max = 50)
                 String foodName) {
@@ -54,11 +66,11 @@ public record MealItemRequest(
                 : grams == null && foodName != null;
     }
 
-    @AssertTrue(message = "음식 ID와 양은 정수여야 한다")
+    @AssertTrue(message = "음식 ID와 양과 후보 순번은 정수여야 한다")
     @JsonIgnore
     @Schema(hidden = true)
     public boolean isIntegralValues() {
-        return isIntegral(foodId) && isIntegral(grams);
+        return isIntegral(foodId) && isIntegral(grams) && isIntegral(candidateRank);
     }
 
     private static boolean isIntegral(BigDecimal value) {
@@ -67,6 +79,7 @@ public record MealItemRequest(
 
     public MealItemCommand toCommand() {
         return new MealItemCommand(
+                candidateRank == null ? null : exactRank(candidateRank),
                 foodId == null ? null : exactLong(foodId),
                 grams == null ? null : exactInt(grams),
                 foodName);
@@ -85,6 +98,14 @@ public record MealItemRequest(
             return value.intValueExact();
         } catch (ArithmeticException e) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "양은 1g 이상 5000g 이하의 정수여야 한다");
+        }
+    }
+
+    private static int exactRank(BigDecimal value) {
+        try {
+            return value.intValueExact();
+        } catch (ArithmeticException e) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "인식 후보 순번은 정수여야 한다");
         }
     }
 }

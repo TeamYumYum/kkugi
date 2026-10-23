@@ -23,7 +23,14 @@ public record MealDetailItemResponse(
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 boolean listed,
         @Schema(description = "이 항목의 영양", requiredMode = Schema.RequiredMode.REQUIRED)
-                MealNutritionValueResponse nutrition) {
+                MealNutritionValueResponse nutrition,
+        @Schema(
+                        description =
+                                "이 항목이 온 인식 후보의 순번. 사진 식사에서 후보를 고르거나 고친 항목만 있고, 더한 음식이나 사진 없는 식사는 null",
+                        nullable = true,
+                        requiredMode = Schema.RequiredMode.REQUIRED,
+                        example = "1")
+                Integer candidateRank) {
 
     static MealDetailItemResponse from(MealItem item) {
         return new MealDetailItemResponse(
@@ -31,6 +38,7 @@ public record MealDetailItemResponse(
                 item.getFoodName(),
                 item.getAmount().grams(),
                 item.isListed(),
-                MealNutritionValueResponse.from(item.nutrition()));
+                MealNutritionValueResponse.from(item.nutrition()),
+                item.getCandidateRank());
     }
 }

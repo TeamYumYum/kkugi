@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.meal.application;
 
+import com.ssafy.kkugi.domain.meal.model.Meal;
 import com.ssafy.kkugi.domain.meal.model.MealRepository;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
@@ -8,6 +9,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.function.Function;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,15 +27,17 @@ public class MealQueryService {
     static final LocalDate QUERYABLE_TO = LocalDate.of(9999, 12, 30);
 
     private final MealRepository mealRepository;
+    private final MealPhotoLookup photoLookup;
     private final Clock clock;
 
     @Autowired
-    public MealQueryService(MealRepository mealRepository) {
-        this(mealRepository, Clock.system(SEOUL));
+    public MealQueryService(MealRepository mealRepository, MealPhotoLookup photoLookup) {
+        this(mealRepository, photoLookup, Clock.system(SEOUL));
     }
 
-    MealQueryService(MealRepository mealRepository, Clock clock) {
+    MealQueryService(MealRepository mealRepository, MealPhotoLookup photoLookup, Clock clock) {
         this.mealRepository = mealRepository;
+        this.photoLookup = photoLookup;
         this.clock = clock;
     }
 
@@ -42,11 +46,11 @@ public class MealQueryService {
     public MealDetailView getMeal(long memberId, long mealId) {
         return mealRepository
                 .findActiveByIdAndMemberId(mealId, memberId)
-                .map(MealDetailView::from)
+                .map(meal -> MealDetailView.from(meal, photoLookup.photoOf(meal)))
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
     }
 
-    /** Coaching용 공개 조회. 식사한 한국 날짜의 섭취 칼로리를 반환하며 기록이 없으면 0이다. 모델 타입을 노출하지 않고 목록과 같은 합계 규칙을 사용한다. */
+    /** Coaching용 공개 조회. 목록과 같은 합계 규칙으로 한국 날짜의 섭취 칼로리를 반환한다. */
     @Transactional(readOnly = true)
     public int dailyIntakeKcal(long memberId, LocalDate date) {
         return getDailyMeals(memberId, date).totalNutrition().kcal().intValueExact();
@@ -63,13 +67,12 @@ public class MealQueryService {
                     ErrorCode.INVALID_INPUT, "date: 1000-01-01부터 9999-12-30까지 조회할 수 있다");
         }
         OffsetDateTime asOf = OffsetDateTime.now(clock);
+        List<Meal> found =
+                mealRepository.findActiveByMemberIdAndEatenAtRange(
+                        memberId, date.atStartOfDay(), date.plusDays(1).atStartOfDay());
+        Function<Meal, MealPhotoView> photos = photoLookup.photosOf(memberId, found);
         List<MealDetailView> meals =
-                mealRepository
-                        .findActiveByMemberIdAndEatenAtRange(
-                                memberId, date.atStartOfDay(), date.plusDays(1).atStartOfDay())
-                        .stream()
-                        .map(MealDetailView::from)
-                        .toList();
+                found.stream().map(meal -> MealDetailView.from(meal, photos.apply(meal))).toList();
         return DailyMealsView.of(date, meals, asOf);
     }
 }

@@ -129,9 +129,10 @@ class MealMutationServiceTest {
     }
 
     private MealMutationService serviceAt(String instant) {
-        MealItemResolver resolver = new MealItemResolver(mock(FoodRepository.class));
         return new MealMutationService(
-                new MealMutationWriter(repository, resolver), clockAt(instant));
+                new MealMutationWriter(
+                        repository, mock(FoodRepository.class), mock(MealPhotoLookup.class)),
+                clockAt(instant));
     }
 
     private static MealClock clockAt(String instant) {
