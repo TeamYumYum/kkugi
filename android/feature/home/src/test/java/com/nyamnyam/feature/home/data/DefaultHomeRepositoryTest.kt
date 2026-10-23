@@ -4,6 +4,9 @@ import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseGrowthSummaryResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordListResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordResponse
+import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
 import com.nyamnyam.feature.home.data.model.HomeStreaks
@@ -200,5 +203,15 @@ class DefaultHomeRepositoryTest {
             dates += date
             return respond()
         }
+
+        override suspend fun putWeightRecord(
+            recordedOn: String,
+            body: WeightRecordPutRequest,
+        ): Response<ApiResponseWeightRecordResponse> = error("홈은 부르지 않는다")
+
+        override suspend fun listWeightRecords(
+            from: String,
+            to: String,
+        ): Response<ApiResponseWeightRecordListResponse> = error("홈은 부르지 않는다")
     }
 }

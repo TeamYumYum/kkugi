@@ -69,6 +69,11 @@ class MyViewModel
             load(restart = true)
         }
 
+        /** "체중 기록"을 눌렀다. 기록하면 서버가 프로필 몸무게도 바꾸므로, 돌아왔을 때 한 번 다시 읽도록 표시만 한다 */
+        fun onOpenWeightRecords() {
+            refreshOnReturn = true
+        }
+
         /** 새로고침에 실패한 뒤 스낵바의 "다시 시도". */
         fun onRetryRefresh() {
             load()

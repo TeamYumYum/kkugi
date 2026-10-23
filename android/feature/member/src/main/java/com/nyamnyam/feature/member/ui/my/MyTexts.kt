@@ -22,6 +22,9 @@ internal object MyTexts {
     const val MY_INFO = "내 정보"
     const val EDIT_GOAL = "내 목표 수정"
     const val BODY_INFO = "신체 정보"
+
+    /** 체중 기록 화면 입구. 화면 설계 my의 "신체 정보" 아래 한 줄(추천안 12, S15P31E101-71) */
+    const val WEIGHT_RECORDS = "체중 기록"
     const val LOGOUT = "로그아웃"
     const val LOGGING_OUT = "로그아웃하는 중"
     const val REFRESH_FAILED = "바뀐 프로필을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요"

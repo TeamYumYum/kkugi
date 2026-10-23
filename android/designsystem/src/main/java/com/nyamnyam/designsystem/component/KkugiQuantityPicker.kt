@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -70,6 +72,9 @@ enum class KkugiQuantityPickerSize(
  * @param isError true면 테두리가 빨갛고 굵어진다
  * @param decreaseLabel 줄이기 버튼을 TalkBack이 읽는 이름
  * @param increaseLabel 늘리기 버튼을 TalkBack이 읽는 이름
+ * @param onValueClick 가운데 값을 눌렀을 때. 체중처럼 ±로 멀리 가기 번거로운 값을 직접 입력하도록 바꿀 때 쓴다(S15P31E101-71). null이면 값은 눌리지 않는다
+ * @param valueClickLabel 값을 눌렀을 때의 동작을 TalkBack이 읽는 이름
+ * @param valueContentDescription 값을 TalkBack이 읽을 말. null이면 화면의 값 글자를 그대로 읽는다. 예: "체중, 67.6킬로그램"
  */
 @Composable
 fun KkugiQuantityPicker(
@@ -84,9 +89,18 @@ fun KkugiQuantityPicker(
     isError: Boolean = false,
     decreaseLabel: String = "줄이기",
     increaseLabel: String = "늘리기",
+    onValueClick: (() -> Unit)? = null,
+    valueClickLabel: String = "직접 입력",
+    valueContentDescription: String? = null,
 ) {
     val colors = KkugiTheme.colors
     val shape = RoundedCornerShape(size.radius)
+    val valueClick =
+        if (onValueClick != null) {
+            Modifier.clickable(enabled = enabled, onClickLabel = valueClickLabel, role = Role.Button, onClick = onValueClick)
+        } else {
+            Modifier
+        }
     Row(
         modifier =
             modifier
@@ -109,15 +123,29 @@ fun KkugiQuantityPicker(
             size = size,
             shape = shape,
         )
-        // fill = false라서 내용만큼만 차지하되, 두 버튼을 먼저 잰 뒤 남는 자리 안에서 줄어든다
-        Text(
-            text = value,
-            modifier = Modifier.weight(1f, fill = false).padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            color = if (enabled) colors.fgNeutral else colors.fgDisabled,
-            style = size.valueStyle(KkugiTheme.typography),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // fill = false라서 내용만큼만 차지하되, 두 버튼을 먼저 잰 뒤 남는 자리 안에서 줄어든다.
+        // 값을 누를 수 있을 때 누르는 영역은 글자가 아니라 부품 높이 전체다(± 버튼과 같은 높이)
+        Box(
+            modifier =
+                Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxHeight()
+                    .then(valueClick)
+                    .padding(horizontal = 8.dp)
+                    .semantics(mergeDescendants = true) {
+                        liveRegion = LiveRegionMode.Polite
+                        if (valueContentDescription != null) contentDescription = valueContentDescription
+                    },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = value,
+                color = if (enabled) colors.fgNeutral else colors.fgDisabled,
+                style = size.valueStyle(KkugiTheme.typography),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         StepButton(
             icon = KkugiIcons.plus,
             label = increaseLabel,

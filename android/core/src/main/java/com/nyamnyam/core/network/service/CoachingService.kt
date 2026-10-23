@@ -1,9 +1,15 @@
 package com.nyamnyam.core.network.service
 
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordListResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordResponse
+import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
 import retrofit2.Response
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 /** Coaching 서버 API(`contracts/openapi.json`의 Coaching 태그). 만들고 부르는 방법은 android/README.md "서버 호출"을 따른다. */
 interface CoachingService {
@@ -17,4 +23,21 @@ interface CoachingService {
     suspend fun dailySummary(
         @Path("date") date: String,
     ): Response<ApiResponseDailySummaryResponse>
+
+    /**
+     * 그날 체중을 기록한다. 없으면 만들고(201) 있으면 바꾼다(200). 날짜는 한국 시간 `yyyy-MM-dd`다.
+     * 오류: WEIGHT_OUT_OF_RANGE 400(20~300kg 밖), WEIGHT_DATE_IN_FUTURE 400, INVALID_INPUT 400, UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403
+     */
+    @PUT("api/v1/weight-records/{recordedOn}")
+    suspend fun putWeightRecord(
+        @Path("recordedOn") recordedOn: String,
+        @Body body: WeightRecordPutRequest,
+    ): Response<ApiResponseWeightRecordResponse>
+
+    /** 기간 안의 내 체중 기록을 날짜 오름차순으로. `from`·`to` 모두 `yyyy-MM-dd`이고 기간은 366일까지다. 오류: INVALID_INPUT 400, 401, 403 */
+    @GET("api/v1/weight-records")
+    suspend fun listWeightRecords(
+        @Query("from") from: String,
+        @Query("to") to: String,
+    ): Response<ApiResponseWeightRecordListResponse>
 }
