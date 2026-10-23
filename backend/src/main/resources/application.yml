@@ -6,6 +6,10 @@ spring:
   config:
     # 관측 설정(management·logging.structured). 테스트도 같은 파일을 import한다
     import: classpath:observability.yml
+  jackson:
+    deserialization:
+      # 정수 필드에 JSON 소수를 보내면 자르지 않고 입력 오류로 거절한다.
+      accept-float-as-int: false
   datasource:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:nyamnyam}?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
     username: ${DB_USERNAME:}
