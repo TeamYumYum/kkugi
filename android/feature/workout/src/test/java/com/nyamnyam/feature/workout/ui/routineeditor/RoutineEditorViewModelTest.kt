@@ -1,0 +1,386 @@
+package com.nyamnyam.feature.workout.ui.routineeditor
+
+import androidx.lifecycle.SavedStateHandle
+import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.feature.workout.data.FakeExerciseCatalogRepository
+import com.nyamnyam.feature.workout.data.FakeRoutineRepository
+import com.nyamnyam.feature.workout.data.model.BodyPart
+import com.nyamnyam.feature.workout.data.model.DraftError
+import com.nyamnyam.feature.workout.data.model.DraftField
+import com.nyamnyam.feature.workout.data.model.Equipment
+import com.nyamnyam.feature.workout.data.model.Exercise
+import com.nyamnyam.feature.workout.data.model.RecordType
+import com.nyamnyam.feature.workout.data.model.Routine
+import com.nyamnyam.feature.workout.data.model.RoutineExercise
+import com.nyamnyam.feature.workout.data.model.SetTarget
+import com.nyamnyam.feature.workout.data.model.SetTargetDraft
+import com.nyamnyam.feature.workout.data.model.WeightType
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.math.BigDecimal
+
+/** 플랜 S15P31E101-114의 T16-T21. 편집 입력·카탈로그 결합·저장·삭제·오류 안내를 본다 */
+@OptIn(ExperimentalCoroutinesApi::class)
+class RoutineEditorViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val bench =
+        Exercise(42, "바벨 벤치프레스", "Bench Press", BodyPart.CHEST, Equipment.BARBELL, RecordType.WEIGHT_REPS, WeightType.EXTERNAL)
+    private val pullUp = Exercise(43, "풀업", "Pull Up", BodyPart.BACK, Equipment.BODYWEIGHT, RecordType.REPS, WeightType.NONE)
+    private val catalog = FakeExerciseCatalogRepository(exercises = listOf(bench, pullUp))
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun editorLoadsRoutineAndResolvesCatalog() =
+        runTest {
+            val routines = FakeRoutineRepository(routines = mutableListOf(storedRoutine()))
+
+            val viewModel = viewModel(routines, routineId = 5)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertFalse(state.isNew)
+            assertFalse(state.isLoading)
+            assertEquals(5L, state.routineId)
+            assertEquals("상체 A", state.draft.name)
+            assertEquals(listOf(42L, 999L), state.draft.exercises.map { it.exerciseId })
+            assertEquals("바벨 벤치프레스", state.catalog[42]?.nameKo)
+            assertNull(state.catalog[999])
+            assertEquals(RecordType.DURATION, state.draft.exercises[1].recordType)
+            assertEquals(listOf(SetTargetDraft(durationSeconds = "45")), state.draft.exercises[1].targets)
+            assertEquals(SetTargetDraft(weightKg = "62.5", reps = "6"), state.draft.exercises[0].targets[1])
+        }
+
+    @Test
+    fun selectedExerciseAddsItemWithCatalogPolicy() =
+        runTest {
+            val viewModel = viewModel(FakeRoutineRepository(), routineId = null)
+            advanceUntilIdle()
+            assertNull(viewModel.uiState.value.routineId)
+
+            viewModel.onExerciseSelected(43)
+            advanceUntilIdle()
+            val added =
+                viewModel.uiState.value.draft.exercises
+                    .single()
+            assertNull(added.routineExerciseId)
+            assertEquals(43L, added.exerciseId)
+            assertEquals(RecordType.REPS, added.recordType)
+            assertEquals(WeightType.NONE, added.weightType)
+            assertEquals("90", added.restSeconds)
+            assertEquals(listOf(SetTargetDraft()), added.targets)
+
+            viewModel.onExerciseSelected(7)
+            advanceUntilIdle()
+            assertEquals(1, viewModel.uiState.value.draft.exercises.size)
+            assertEquals(RoutineEditorNotice.EXERCISE_MISSING, viewModel.uiState.value.notice)
+        }
+
+    @Test
+    fun saveInvalidDraftShowsFieldErrorsWithoutCall() =
+        runTest {
+            val routines = FakeRoutineRepository()
+            val viewModel = viewModel(routines, routineId = null)
+            advanceUntilIdle()
+            viewModel.onNameChanged("루틴")
+            viewModel.onExerciseSelected(42)
+            advanceUntilIdle()
+            viewModel.onTargetChanged(0, 0, DraftField.WEIGHT, "1000.01")
+            viewModel.onTargetChanged(0, 0, DraftField.REPS, "8")
+
+            viewModel.onSave()
+            advanceUntilIdle()
+
+            assertEquals(0, routines.createCount)
+            assertEquals(listOf(DraftError(DraftField.WEIGHT, 0, 0)), viewModel.uiState.value.errors)
+            assertEquals(
+                "1000.01",
+                viewModel.uiState.value.draft.exercises[0]
+                    .targets[0]
+                    .weightKg,
+            )
+            assertNull(viewModel.uiState.value.result)
+        }
+
+    @Test
+    fun saveSuccessEmitsSavedEvent() =
+        runTest {
+            val routines = FakeRoutineRepository(routines = mutableListOf(storedRoutine()))
+            val gate = CompletableDeferred<Unit>()
+            routines.beforeWrite = { gate.await() }
+            val newViewModel = viewModel(routines, routineId = null)
+            advanceUntilIdle()
+            newViewModel.onNameChanged("새 루틴")
+            newViewModel.onExerciseSelected(42)
+            advanceUntilIdle()
+            newViewModel.onTargetChanged(0, 0, DraftField.WEIGHT, "60")
+            newViewModel.onTargetChanged(0, 0, DraftField.REPS, "8")
+
+            newViewModel.onSave()
+            runCurrent()
+            assertTrue(newViewModel.uiState.value.isSaving)
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertFalse(newViewModel.uiState.value.isSaving)
+            assertEquals(RoutineEditorResult.SAVED, newViewModel.uiState.value.result)
+            assertEquals(1, routines.createCount)
+            assertEquals(2, routines.routines.size)
+
+            val editViewModel = viewModel(routines, routineId = 5)
+            advanceUntilIdle()
+            editViewModel.onNameChanged("바뀐 이름")
+            editViewModel.onSave()
+            advanceUntilIdle()
+
+            assertEquals(RoutineEditorResult.SAVED, editViewModel.uiState.value.result)
+            assertEquals(1, routines.replaceCount)
+            assertEquals("바뀐 이름", routines.getRoutine(5)?.name)
+        }
+
+    @Test
+    fun saveOfflineKeepsDraftAndShowsConnectionNotice() =
+        runTest {
+            val cases =
+                listOf(
+                    ApiException(status = null, code = ApiException.NETWORK) to RoutineEditorNotice.CONNECTION,
+                    ApiException(status = 400, code = "WORKOUT_ROUTINE_INVALID", message = "내부 메시지") to RoutineEditorNotice.REJECTED,
+                    ApiException(status = 400, code = "WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE") to RoutineEditorNotice.EXERCISE_UNAVAILABLE,
+                    // 경로가 없는 서버의 맨 404는 삭제된 루틴이 아니다(2026-10-23 관제 확인). 계약 404는 saveNotFoundLeavesToList가 본다
+                    ApiException(status = 404, code = ApiException.UNKNOWN) to RoutineEditorNotice.SAVE_FAILED,
+                    IllegalStateException("저장 실패") to RoutineEditorNotice.SAVE_FAILED,
+                )
+            for ((failure, expected) in cases) {
+                val routines = FakeRoutineRepository(routines = mutableListOf(storedRoutine()), writeError = failure)
+                val viewModel = viewModel(routines, routineId = 5)
+                advanceUntilIdle()
+                viewModel.onNameChanged("고친 이름")
+
+                viewModel.onSave()
+                advanceUntilIdle()
+
+                val state = viewModel.uiState.value
+                assertEquals(expected, state.notice)
+                assertEquals("고친 이름", state.draft.name)
+                assertNull(state.result)
+                assertFalse(state.isSaving)
+                assertFalse(state.toString().contains("내부 메시지"))
+            }
+        }
+
+    /** 리뷰 E: 계약 404(`WORKOUT_ROUTINE_NOT_FOUND`)면 승인된 흐름대로 목록으로 돌아간다(플랜 2.3장) */
+    @Test
+    fun saveNotFoundLeavesToList() =
+        runTest {
+            val routines =
+                FakeRoutineRepository(
+                    routines = mutableListOf(storedRoutine()),
+                    writeError = ApiException(404, "WORKOUT_ROUTINE_NOT_FOUND"),
+                )
+            val viewModel = viewModel(routines, routineId = 5)
+            advanceUntilIdle()
+            viewModel.onNameChanged("고친 이름")
+
+            viewModel.onSave()
+            advanceUntilIdle()
+
+            assertEquals(RoutineEditorResult.GONE, viewModel.uiState.value.result)
+            assertFalse(viewModel.uiState.value.isSaving)
+
+            // 열 때 이미 사본에 없는 루틴도 같은 결과다(D50)
+            val missing = viewModel(FakeRoutineRepository(), routineId = 5)
+            advanceUntilIdle()
+            assertEquals(RoutineEditorResult.GONE, missing.uiState.value.result)
+        }
+
+    /** 리뷰 D: 기존 루틴을 읽지 못하면 빈 초안으로 전체 교체(PUT)하지 않는다. 재시도 뒤에만 편집한다 */
+    @Test
+    fun loadFailureBlocksSaveUntilRetry() =
+        runTest {
+            val routines = FakeRoutineRepository(routines = mutableListOf(storedRoutine()), readError = IllegalStateException("읽기 실패"))
+            val viewModel = viewModel(routines, routineId = 5)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.loadFailed)
+            assertEquals(RoutineEditorNotice.LOAD_FAILED, viewModel.uiState.value.notice)
+
+            viewModel.onNameChanged("새 이름")
+            viewModel.onExerciseSelected(42)
+            advanceUntilIdle()
+            viewModel.onTargetChanged(0, 0, DraftField.WEIGHT, "60")
+            viewModel.onTargetChanged(0, 0, DraftField.REPS, "8")
+            viewModel.onSave()
+            advanceUntilIdle()
+            assertEquals(0, routines.replaceCount)
+            assertNull(viewModel.uiState.value.result)
+
+            routines.readError = null
+            viewModel.onRetryLoad()
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.loadFailed)
+            assertEquals("상체 A", viewModel.uiState.value.draft.name)
+            viewModel.onNameChanged("새 이름")
+            viewModel.onSave()
+            advanceUntilIdle()
+            assertEquals(1, routines.replaceCount)
+            assertEquals(RoutineEditorResult.SAVED, viewModel.uiState.value.result)
+        }
+
+    @Test
+    fun deleteConfirmedRemovesAndNotFoundAlsoLeaves() =
+        runTest {
+            val routines = FakeRoutineRepository(routines = mutableListOf(storedRoutine()))
+            val viewModel = viewModel(routines, routineId = 5)
+            advanceUntilIdle()
+
+            viewModel.onDeleteRequested()
+            assertTrue(viewModel.uiState.value.showDeleteDialog)
+            viewModel.onDeleteDismissed()
+            assertFalse(viewModel.uiState.value.showDeleteDialog)
+            assertEquals(0, routines.deleteCount)
+
+            viewModel.onDeleteRequested()
+            viewModel.onDeleteConfirmed()
+            advanceUntilIdle()
+            assertEquals(1, routines.deleteCount)
+            assertEquals(RoutineEditorResult.DELETED, viewModel.uiState.value.result)
+            assertTrue(routines.routines.isEmpty())
+
+            val gone =
+                FakeRoutineRepository(
+                    routines = mutableListOf(storedRoutine()),
+                    writeError = ApiException(404, "WORKOUT_ROUTINE_NOT_FOUND"),
+                )
+            val goneViewModel = viewModel(gone, routineId = 5)
+            advanceUntilIdle()
+            goneViewModel.onDeleteRequested()
+            goneViewModel.onDeleteConfirmed()
+            advanceUntilIdle()
+            assertEquals(RoutineEditorResult.DELETED, goneViewModel.uiState.value.result)
+
+            val offline =
+                FakeRoutineRepository(routines = mutableListOf(storedRoutine()), writeError = ApiException(null, ApiException.NETWORK))
+            val offlineViewModel = viewModel(offline, routineId = 5)
+            advanceUntilIdle()
+            offlineViewModel.onDeleteRequested()
+            offlineViewModel.onDeleteConfirmed()
+            advanceUntilIdle()
+            assertNull(offlineViewModel.uiState.value.result)
+            assertEquals(RoutineEditorNotice.CONNECTION, offlineViewModel.uiState.value.notice)
+        }
+
+    @Test
+    fun setActionsEditCopyAndRemove() =
+        runTest {
+            val viewModel = viewModel(FakeRoutineRepository(routines = mutableListOf(storedRoutine())), routineId = 5)
+            advanceUntilIdle()
+
+            viewModel.onCopySet(0, 0)
+            assertEquals(
+                listOf("60", "60", "62.5"),
+                viewModel.uiState.value.draft.exercises[0]
+                    .targets
+                    .map { it.weightKg },
+            )
+            viewModel.onTargetChanged(0, 1, DraftField.WEIGHT, "65")
+            assertEquals(
+                listOf("60", "65", "62.5"),
+                viewModel.uiState.value.draft.exercises[0]
+                    .targets
+                    .map { it.weightKg },
+            )
+            viewModel.onAddSet(0)
+            assertEquals(
+                4,
+                viewModel.uiState.value.draft.exercises[0]
+                    .targets.size,
+            )
+            viewModel.onRemoveSet(0, 3)
+            viewModel.onRemoveSet(0, 2)
+            assertEquals(
+                listOf("60", "65"),
+                viewModel.uiState.value.draft.exercises[0]
+                    .targets
+                    .map { it.weightKg },
+            )
+            viewModel.onRestChanged(0, "120")
+            assertEquals(
+                "120",
+                viewModel.uiState.value.draft.exercises[0]
+                    .restSeconds,
+            )
+            viewModel.onRemoveExercise(1)
+            assertEquals(
+                listOf(42L),
+                viewModel.uiState.value.draft.exercises
+                    .map { it.exerciseId },
+            )
+        }
+
+    private fun viewModel(
+        routines: FakeRoutineRepository,
+        routineId: Long?,
+    ) = RoutineEditorViewModel(
+        routineRepository = routines,
+        catalogRepository = catalog,
+        savedStateHandle =
+            SavedStateHandle(
+                if (routineId ==
+                    null
+                ) {
+                    emptyMap()
+                } else {
+                    mapOf(RoutineEditorNavigation.ARG_ROUTINE_ID to routineId)
+                },
+            ),
+    )
+
+    /** 종목 42는 카탈로그에 있고 999는 제공 중단이다 */
+    private fun storedRoutine() =
+        Routine(
+            id = 5,
+            name = "상체 A",
+            exercises =
+                listOf(
+                    RoutineExercise(
+                        routineExerciseId = 51,
+                        exerciseId = 42,
+                        sortOrder = 1,
+                        restSeconds = 90,
+                        recordType = RecordType.WEIGHT_REPS,
+                        weightType = WeightType.EXTERNAL,
+                        targets = listOf(SetTarget(1, BigDecimal("60"), 8, null), SetTarget(2, BigDecimal("62.5"), 6, null)),
+                    ),
+                    RoutineExercise(
+                        routineExerciseId = 52,
+                        exerciseId = 999,
+                        sortOrder = 2,
+                        restSeconds = 60,
+                        recordType = RecordType.DURATION,
+                        weightType = WeightType.NONE,
+                        targets = listOf(SetTarget(1, null, null, 45)),
+                    ),
+                ),
+        )
+}

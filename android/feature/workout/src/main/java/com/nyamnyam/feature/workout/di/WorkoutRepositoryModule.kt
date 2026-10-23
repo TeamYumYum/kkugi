@@ -2,8 +2,10 @@ package com.nyamnyam.feature.workout.di
 
 import com.nyamnyam.core.network.service.WorkoutService
 import com.nyamnyam.feature.workout.data.DefaultExerciseCatalogRepository
+import com.nyamnyam.feature.workout.data.DefaultRoutineRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutRepository
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
+import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.WorkoutRepository
 import dagger.Binds
 import dagger.Module
@@ -27,6 +29,11 @@ abstract class WorkoutRepositoryModule {
 
     @Binds
     abstract fun bindExerciseCatalogRepository(repository: DefaultExerciseCatalogRepository): ExerciseCatalogRepository
+
+    /** 홈·목록·편집 ViewModel이 같은 인스턴스를 써야 쓰기 세대 번호가 전체 조회를 가린다(리뷰 A) */
+    @Binds
+    @Singleton
+    abstract fun bindRoutineRepository(repository: DefaultRoutineRepository): RoutineRepository
 
     companion object {
         @Provides

@@ -16,10 +16,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.nyamnyam.core.auth.AuthState
 import com.nyamnyam.designsystem.catalog.KkugiCatalog
 import com.nyamnyam.designsystem.catalog.KkugiHomeSample
@@ -41,6 +43,11 @@ import com.nyamnyam.feature.member.ui.profile.ProfileRoute
 import com.nyamnyam.feature.member.ui.start.StartRoute
 import com.nyamnyam.feature.workout.ui.exercisesearch.ExerciseSearchNavigation
 import com.nyamnyam.feature.workout.ui.exercisesearch.ExerciseSearchRoute
+import com.nyamnyam.feature.workout.ui.routineeditor.RoutineEditorNavigation
+import com.nyamnyam.feature.workout.ui.routineeditor.RoutineEditorResult
+import com.nyamnyam.feature.workout.ui.routineeditor.RoutineEditorRoute
+import com.nyamnyam.feature.workout.ui.routinelist.RoutineListNavigation
+import com.nyamnyam.feature.workout.ui.routinelist.RoutineListRoute
 import com.nyamnyam.feature.workout.ui.workouthome.WorkoutHomeRoute
 
 /**
@@ -137,7 +144,42 @@ private fun NyamNavGraph(
         composable(route = "workout-home") { entry ->
             WorkoutHomeRoute(
                 onSearchExercises = { navController.navigate(ExerciseSearchNavigation.ROUTE) { launchSingleTop = true } },
+                onOpenRoutines = { navController.navigateFrom(entry, RoutineListNavigation.ROUTE) },
                 consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
+            )
+        }
+        // 루틴 목록과 편집(REQ-WORKOUT-02, S15P31E101-114). 편집에서 종목 추가는 검색 화면으로 가고 결과를 편집 항목에 돌려받는다
+        composable(route = RoutineListNavigation.ROUTE) { entry ->
+            RoutineListRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onOpenRoutine = { id -> navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(id)) },
+                onCreateRoutine = { navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(null)) },
+                consumeRoutineGone = { entry.savedStateHandle.remove<Boolean>(RoutineListNavigation.GONE_KEY) == true },
+            )
+        }
+        composable(
+            route = RoutineEditorNavigation.ROUTE,
+            arguments =
+                listOf(
+                    navArgument(RoutineEditorNavigation.ARG_ROUTINE_ID) {
+                        type = NavType.LongType
+                        defaultValue = RoutineEditorNavigation.NEW_ROUTINE_ID
+                    },
+                ),
+        ) { entry ->
+            RoutineEditorRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onFinished = { result ->
+                    // 서버가 없다고 답한 루틴이면 목록이 안내하도록 표시를 남기고 돌아간다(D50)
+                    if (result == RoutineEditorResult.GONE) {
+                        navController.previousBackStackEntry?.savedStateHandle?.set(RoutineListNavigation.GONE_KEY, true)
+                    }
+                    navController.popBackStackFrom(entry)
+                },
+                onAddExercise = { navController.navigateFrom(entry, ExerciseSearchNavigation.ROUTE) },
+                consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
+                // "이 루틴으로 시작"은 운동 시작 화면(S15P31E101-98)이 생기면 그 경로로 연결한다. 그 전에는 버튼을 숨긴다
+                onStartRoutine = null,
             )
         }
         composable(route = ExerciseSearchNavigation.ROUTE) {

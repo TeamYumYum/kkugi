@@ -1,0 +1,203 @@
+package com.nyamnyam.feature.workout.data.model
+
+import com.nyamnyam.core.network.generated.model.RoutineExerciseRequest
+import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
+import com.nyamnyam.core.network.generated.model.RoutineTargetRequest
+import java.math.BigDecimal
+
+/**
+ * 루틴 편집 화면의 입력(REQ-WORKOUT-02). 저장되지 않는 값이며 서버에 보내는 전체 교체 요청의 재료다.
+ * 숫자는 화면에 적은 문자열 그대로 두고 [validate]가 서버와 같은 규칙(D27, -113 승인 Q4)으로 확인한다.
+ */
+data class RoutineDraft(
+    val name: String = "",
+    val exercises: List<RoutineExerciseDraft> = emptyList(),
+) {
+    /** [setIndex] 세트와 같은 값을 바로 뒤에 새 세트로 넣는다(D15 목표 복사). 원본 세트는 그대로다 */
+    fun copySet(
+        exerciseIndex: Int,
+        setIndex: Int,
+    ): RoutineDraft =
+        updateExercise(exerciseIndex) { exercise ->
+            val targets = exercise.targets.toMutableList()
+            targets.add(setIndex + 1, targets[setIndex])
+            exercise.copy(targets = targets)
+        }
+
+    fun updateTarget(
+        exerciseIndex: Int,
+        setIndex: Int,
+        transform: (SetTargetDraft) -> SetTargetDraft,
+    ): RoutineDraft =
+        updateExercise(exerciseIndex) { exercise ->
+            exercise.copy(targets = exercise.targets.mapIndexed { index, target -> if (index == setIndex) transform(target) else target })
+        }
+
+    fun updateExercise(
+        exerciseIndex: Int,
+        transform: (RoutineExerciseDraft) -> RoutineExerciseDraft,
+    ): RoutineDraft =
+        copy(
+            exercises =
+                exercises.mapIndexed { index, exercise ->
+                    if (index ==
+                        exerciseIndex
+                    ) {
+                        transform(exercise)
+                    } else {
+                        exercise
+                    }
+                },
+        )
+
+    fun removeSet(
+        exerciseIndex: Int,
+        setIndex: Int,
+    ): RoutineDraft = updateExercise(exerciseIndex) { it.copy(targets = it.targets.filterIndexed { index, _ -> index != setIndex }) }
+
+    fun removeExercise(exerciseIndex: Int): RoutineDraft = copy(exercises = exercises.filterIndexed { index, _ -> index != exerciseIndex })
+}
+
+/**
+ * 종목 항목 입력. [routineExerciseId]가 있으면 기존 항목을 유지하고, null이면 새 항목이다(-96 Q3).
+ * [recordType]·[weightType]은 기존 항목은 루틴의 보존 값, 새 항목은 선택 당시 카탈로그 값이다(D24~D26·D33).
+ */
+data class RoutineExerciseDraft(
+    val routineExerciseId: Long?,
+    val exerciseId: Long,
+    val recordType: RecordType,
+    val weightType: WeightType,
+    val restSeconds: String = DEFAULT_REST_SECONDS.toString(),
+    val targets: List<SetTargetDraft> = listOf(SetTargetDraft()),
+) {
+    companion object {
+        /** 휴식 기본값(D37). 비워 보내면 서버도 90초로 둔다 */
+        const val DEFAULT_REST_SECONDS = 90
+    }
+}
+
+/** 세트 목표 입력. 기록 방식에 맞는 칸만 쓰고 나머지는 비워 둔다 */
+data class SetTargetDraft(
+    val weightKg: String = "",
+    val reps: String = "",
+    val durationSeconds: String = "",
+)
+
+/** 검증에 실패한 칸. [exerciseIndex]·[setIndex]는 해당하지 않으면 -1이다 */
+data class DraftError(
+    val field: DraftField,
+    val exerciseIndex: Int = -1,
+    val setIndex: Int = -1,
+)
+
+enum class DraftField { NAME, EXERCISES, REST, TARGETS, WEIGHT, REPS, DURATION }
+
+/**
+ * 서버와 같은 예시로 즉시 검증한다(ADR-0016의 최종 기준은 서버다).
+ * 이름 1-50 코드 포인트·공백만 금지, 종목·세트 1개 이상, 중량 0-1,000kg 소수 둘째 자리, 횟수 1-999, 시간 1-86,400초, 휴식 0-3,600초(빈 값 허용).
+ * 기록 방식에 맞지 않는 칸에 값이 있으면 그 칸의 오류다.
+ */
+fun RoutineDraft.validate(): List<DraftError> {
+    val errors = mutableListOf<DraftError>()
+    if (name.isBlank() || name.codePointCount(0, name.length) > NAME_MAX_CODE_POINTS) errors += DraftError(DraftField.NAME)
+    if (exercises.isEmpty()) errors += DraftError(DraftField.EXERCISES)
+    exercises.forEachIndexed { i, exercise ->
+        if (exercise.restSeconds.isNotBlank() && exercise.restSeconds.toIntOrNull() !in REST_RANGE) errors += DraftError(DraftField.REST, i)
+        if (exercise.targets.isEmpty()) errors += DraftError(DraftField.TARGETS, i)
+        exercise.targets.forEachIndexed { j, target ->
+            val usesWeight = exercise.recordType == RecordType.WEIGHT_REPS
+            val usesReps = exercise.recordType != RecordType.DURATION
+            val usesDuration = exercise.recordType == RecordType.DURATION
+            if (!validWeight(target.weightKg, required = usesWeight)) errors += DraftError(DraftField.WEIGHT, i, j)
+            if (!validInt(target.reps, REPS_RANGE, required = usesReps)) errors += DraftError(DraftField.REPS, i, j)
+            if (!validInt(target.durationSeconds, DURATION_RANGE, required = usesDuration)) errors += DraftError(DraftField.DURATION, i, j)
+        }
+    }
+    return errors
+}
+
+/** [validate]를 통과한 입력을 계약 요청으로 바꾼다. 방식에 맞지 않는 칸은 보내지 않는다 */
+fun RoutineDraft.toRequest(): RoutineSaveRequest =
+    RoutineSaveRequest(
+        name = name,
+        exercises =
+            exercises.map { exercise ->
+                RoutineExerciseRequest(
+                    exerciseId = exercise.exerciseId,
+                    routineExerciseId = exercise.routineExerciseId,
+                    restSeconds = exercise.restSeconds.toIntOrNull(),
+                    targets =
+                        exercise.targets.map { target ->
+                            RoutineTargetRequest(
+                                targetWeightKg =
+                                    if (exercise.recordType ==
+                                        RecordType.WEIGHT_REPS
+                                    ) {
+                                        target.weightKg.toBigDecimalOrNull()
+                                    } else {
+                                        null
+                                    },
+                                targetReps = if (exercise.recordType != RecordType.DURATION) target.reps.toIntOrNull() else null,
+                                targetDurationSeconds =
+                                    if (exercise.recordType ==
+                                        RecordType.DURATION
+                                    ) {
+                                        target.durationSeconds.toIntOrNull()
+                                    } else {
+                                        null
+                                    },
+                            )
+                        },
+                )
+            },
+    )
+
+/** 사본의 루틴을 편집 입력으로 바꾼다. 중량은 지수 표기 없이 적는다 */
+fun Routine.toDraft(): RoutineDraft =
+    RoutineDraft(
+        name = name,
+        exercises =
+            exercises.map { exercise ->
+                RoutineExerciseDraft(
+                    routineExerciseId = exercise.routineExerciseId,
+                    exerciseId = exercise.exerciseId,
+                    recordType = exercise.recordType,
+                    weightType = exercise.weightType,
+                    restSeconds = exercise.restSeconds.toString(),
+                    targets =
+                        exercise.targets.map { target ->
+                            SetTargetDraft(
+                                weightKg = target.weightKg?.toPlainString().orEmpty(),
+                                reps = target.reps?.toString().orEmpty(),
+                                durationSeconds = target.durationSeconds?.toString().orEmpty(),
+                            )
+                        },
+                )
+            },
+    )
+
+private const val NAME_MAX_CODE_POINTS = 50
+private val REST_RANGE = 0..3600
+private val REPS_RANGE = 1..999
+private val DURATION_RANGE = 1..86400
+private val WEIGHT_MAX = BigDecimal(1000)
+
+private fun validWeight(
+    text: String,
+    required: Boolean,
+): Boolean {
+    if (text.isBlank()) return !required
+    if (!required) return false
+    val value = text.toBigDecimalOrNull() ?: return false
+    return value.signum() >= 0 && value <= WEIGHT_MAX && value.stripTrailingZeros().scale() <= 2
+}
+
+private fun validInt(
+    text: String,
+    range: IntRange,
+    required: Boolean,
+): Boolean {
+    if (text.isBlank()) return !required
+    if (!required) return false
+    return text.toIntOrNull() in range
+}

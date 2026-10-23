@@ -3,6 +3,7 @@ package com.nyamnyam.feature.workout.ui.workouthome
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
+import com.nyamnyam.feature.workout.data.RoutineRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,20 +24,18 @@ class WorkoutHomeViewModel
     @Inject
     constructor(
         private val catalogRepository: ExerciseCatalogRepository,
+        private val routineRepository: RoutineRepository,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(WorkoutHomeUiState())
         val uiState: StateFlow<WorkoutHomeUiState> = _uiState.asStateFlow()
 
         init {
-            // 운동 홈에 들어올 때 카탈로그를 조용히 갱신한다(D31). 실패하면 기존 사본을 그대로 쓴다. 수동 새로고침은 검색 화면(-95)이 맡는다.
-            // 서버 오류뿐 아니라 저장 실패(저장 공간 부족 등)도 무시한다. 갱신 실패로 운동 홈이 종료되면 안 되기 때문이다
+            // 운동 홈에 들어올 때 카탈로그와 루틴 사본을 순서대로 조용히 갱신한다(D31·D32). 실패하면 기존 사본을 그대로 쓴다.
+            // 서버 오류뿐 아니라 저장 실패(저장 공간 부족 등)도 무시한다. 갱신 실패로 운동 홈이 종료되면 안 되기 때문이다.
+            // 수동 새로고침은 검색 화면(-95)과 루틴 목록(-114)이 맡는다
             viewModelScope.launch {
-                try {
-                    catalogRepository.refreshCatalog()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                }
+                ignoringFailure { catalogRepository.refreshCatalog() }
+                ignoringFailure { routineRepository.refreshRoutines() }
             }
         }
 
@@ -59,6 +58,15 @@ class WorkoutHomeViewModel
                         null
                     }
                 _uiState.update { it.copy(lastSelectedExerciseId = id, selectedExercise = exercise) }
+            }
+        }
+
+        private suspend fun ignoringFailure(block: suspend () -> Unit) {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
             }
         }
     }

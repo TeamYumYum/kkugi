@@ -5,6 +5,7 @@ import com.nyamnyam.core.database.ExerciseCatalogEntity
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
+import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
 import com.nyamnyam.core.network.service.WorkoutService
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import kotlinx.coroutines.test.runTest
@@ -237,6 +238,20 @@ class DefaultExerciseCatalogRepositoryTest {
             requests += page to size
             return pages[page]()
         }
+
+        // 루틴 API(S15P31E101-114)는 이 테스트의 대상이 아니다. 부르면 테스트가 실패한다
+        override suspend fun listRoutines() = error("카탈로그 테스트는 루틴 API를 부르지 않는다")
+
+        override suspend fun getRoutine(routineId: Long) = error("카탈로그 테스트는 루틴 API를 부르지 않는다")
+
+        override suspend fun createRoutine(body: RoutineSaveRequest) = error("카탈로그 테스트는 루틴 API를 부르지 않는다")
+
+        override suspend fun replaceRoutine(
+            routineId: Long,
+            body: RoutineSaveRequest,
+        ) = error("카탈로그 테스트는 루틴 API를 부르지 않는다")
+
+        override suspend fun deleteRoutine(routineId: Long) = error("카탈로그 테스트는 루틴 API를 부르지 않는다")
     }
 
     private class FakeExerciseCatalogDao : ExerciseCatalogDao {

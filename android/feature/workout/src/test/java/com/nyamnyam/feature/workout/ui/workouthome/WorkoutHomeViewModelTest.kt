@@ -2,6 +2,7 @@ package com.nyamnyam.feature.workout.ui.workouthome
 
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.workout.data.FakeExerciseCatalogRepository
+import com.nyamnyam.feature.workout.data.FakeRoutineRepository
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.Equipment
 import com.nyamnyam.feature.workout.data.model.Exercise
@@ -41,7 +42,7 @@ class WorkoutHomeViewModelTest {
     @Test
     fun initialStateIsNotLoading() {
         runTest {
-            val viewModel = WorkoutHomeViewModel(FakeExerciseCatalogRepository())
+            val viewModel = WorkoutHomeViewModel(FakeExerciseCatalogRepository(), FakeRoutineRepository())
 
             assertFalse(viewModel.uiState.value.isLoading)
         }
@@ -52,7 +53,7 @@ class WorkoutHomeViewModelTest {
         // 자리표시 테스트: 지금 ViewModel은 중단 지점 없이 로딩을 켜고 끄므로 끝 상태만 본다.
         // Repository 호출을 넣으면 Fake를 지연시켜 isLoading이 true였다가 false가 되는 전이를 단언하도록 바꾼다
         runTest {
-            val viewModel = WorkoutHomeViewModel(FakeExerciseCatalogRepository())
+            val viewModel = WorkoutHomeViewModel(FakeExerciseCatalogRepository(), FakeRoutineRepository())
 
             viewModel.onRefresh()
             advanceUntilIdle()
@@ -69,7 +70,7 @@ class WorkoutHomeViewModelTest {
             for (failure in failures) {
                 val catalog = FakeExerciseCatalogRepository(refreshError = failure)
 
-                val viewModel = WorkoutHomeViewModel(catalog)
+                val viewModel = WorkoutHomeViewModel(catalog, FakeRoutineRepository())
                 advanceUntilIdle()
 
                 assertEquals(1, catalog.refreshCount)
@@ -91,7 +92,7 @@ class WorkoutHomeViewModelTest {
                     RecordType.WEIGHT_REPS,
                     WeightType.EXTERNAL,
                 )
-            val viewModel = WorkoutHomeViewModel(FakeExerciseCatalogRepository(exercises = listOf(exercise)))
+            val viewModel = WorkoutHomeViewModel(FakeExerciseCatalogRepository(exercises = listOf(exercise)), FakeRoutineRepository())
             advanceUntilIdle()
 
             viewModel.onExerciseSelected(42)
@@ -104,4 +105,23 @@ class WorkoutHomeViewModelTest {
                     ?.nameKo,
             )
         }
+
+    @Test
+    fun homeEntryRefreshesRoutinesOnceAndIgnoresFailure() {
+        // D32: 운동 홈 진입 때 카탈로그 뒤에 루틴 사본도 한 번 조용히 갱신한다. 실패해도 화면은 그대로다
+        runTest {
+            val failures = listOf(ApiException(status = null, code = ApiException.NETWORK), IllegalStateException("저장 공간 부족"))
+            for (failure in failures) {
+                val catalog = FakeExerciseCatalogRepository()
+                val routines = FakeRoutineRepository(refreshError = failure)
+
+                val viewModel = WorkoutHomeViewModel(catalog, routines)
+                advanceUntilIdle()
+
+                assertEquals(1, catalog.refreshCount)
+                assertEquals(1, routines.refreshCount)
+                assertFalse(viewModel.uiState.value.isLoading)
+            }
+        }
+    }
 }

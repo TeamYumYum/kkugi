@@ -1,0 +1,125 @@
+package com.nyamnyam.feature.workout.ui.routinelist
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.nyamnyam.designsystem.component.KkugiAppBar
+import com.nyamnyam.designsystem.component.KkugiAppBarTextAction
+import com.nyamnyam.designsystem.component.KkugiBottomCta
+import com.nyamnyam.designsystem.component.KkugiButton
+import com.nyamnyam.designsystem.component.KkugiCallout
+import com.nyamnyam.designsystem.component.KkugiListItem
+import com.nyamnyam.designsystem.theme.KkugiTheme
+import com.nyamnyam.feature.workout.R
+import com.nyamnyam.feature.workout.data.model.Routine
+
+/** 상태와 콜백만 받는 무상태 목록 화면(규칙 screen-no-viewmodel-param). 목록은 폰 사본이며 오프라인에서도 보인다(D07) */
+@Composable
+fun RoutineListScreen(
+    uiState: RoutineListUiState,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit,
+    onOpenRoutine: (Long) -> Unit,
+    onCreateRoutine: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = KkugiTheme.spacing
+    Column(modifier = modifier.fillMaxSize()) {
+        KkugiAppBar(
+            title = stringResource(R.string.routine_list_title),
+            onBack = onBack,
+            actions = {
+                if (!uiState.isRefreshing) KkugiAppBarTextAction(text = stringResource(R.string.exercise_refresh), onClick = onRefresh)
+            },
+        )
+        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (uiState.isRefreshing) {
+                item { Hint(stringResource(R.string.routine_list_refreshing)) }
+            }
+            uiState.notice?.let { notice ->
+                item {
+                    KkugiCallout(
+                        text =
+                            stringResource(
+                                when (notice) {
+                                    RoutineListNotice.CONNECTION -> R.string.routine_list_connection_failed
+                                    RoutineListNotice.REFRESH_FAILED -> R.string.routine_list_refresh_failed
+                                    RoutineListNotice.GONE -> R.string.routine_list_gone
+                                },
+                            ),
+                        modifier = Modifier.padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
+                    )
+                }
+            }
+            when {
+                uiState.isLoading -> item { Hint(stringResource(R.string.routine_list_loading)) }
+                uiState.routines.isEmpty() -> item { Hint(stringResource(R.string.routine_list_empty)) }
+                else ->
+                    items(uiState.routines, key = { it.id }) { routine ->
+                        KkugiListItem(
+                            title = routine.name,
+                            detail =
+                                stringResource(
+                                    R.string.routine_list_summary,
+                                    routine.exercises.size,
+                                    routine.exercises.sumOf { it.targets.size },
+                                ),
+                            showChevron = true,
+                            onClick = { onOpenRoutine(routine.id) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
+            }
+        }
+        KkugiBottomCta {
+            KkugiButton(text = stringResource(R.string.routine_create), onClick = onCreateRoutine, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(
+        text = text,
+        style = KkugiTheme.typography.t5,
+        color = KkugiTheme.colors.fgNeutralMuted,
+        modifier = Modifier.padding(KkugiTheme.spacing.globalGutter),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun RoutineListPreview() {
+    KkugiTheme {
+        RoutineListScreen(
+            uiState =
+                RoutineListUiState(
+                    routines = listOf(Routine(1, "상체 A", emptyList()), Routine(2, "하체", emptyList())),
+                    isLoading = false,
+                    notice = RoutineListNotice.CONNECTION,
+                ),
+            onBack = {},
+            onRefresh = {},
+            onOpenRoutine = {},
+            onCreateRoutine = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun RoutineListEmptyPreview() {
+    KkugiTheme {
+        RoutineListScreen(RoutineListUiState(isLoading = false), onBack = {}, onRefresh = {}, onOpenRoutine = {}, onCreateRoutine = {})
+    }
+}

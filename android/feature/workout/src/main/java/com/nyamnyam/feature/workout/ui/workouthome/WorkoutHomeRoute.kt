@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun WorkoutHomeRoute(
     modifier: Modifier = Modifier,
     onSearchExercises: () -> Unit = {},
+    onOpenRoutines: () -> Unit = {},
     consumeSelectedExerciseId: () -> Long? = { null },
     viewModel: WorkoutHomeViewModel = hiltViewModel(),
 ) {
@@ -27,6 +28,7 @@ fun WorkoutHomeRoute(
         uiState = uiState,
         onRefresh = viewModel::onRefresh,
         onSearchExercises = onSearchExercises,
+        onOpenRoutines = onOpenRoutines,
         modifier = modifier,
     )
 }
