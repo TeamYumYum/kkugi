@@ -8,7 +8,8 @@
 #   SSH가 암호화하므로 MySQL SSL·Redis TLS·MLflow 인증을 따로 두지 않는다.
 # - MLflow는 Host 헤더를 검사하므로 터널을 거친 요청의 이름(data-tunnel)을 허용 목록에 넣는다. 팀원 PC의 ml/ 스크립트는 ssh -L 5000:127.0.0.1:5000으로 붙는다(127.0.0.1은 이미 허용).
 # - 모든 서비스에 restart: unless-stopped(재부팅 자동 복구)와 로그 회전.
-# - CI는 GitLab CI/CD다. Runner는 S15P31E101-229에서 이 서버에 더한다.
+# - CI는 GitLab CI/CD다. 프로젝트 전용 GitLab Runner(Docker 실행기)를 둔다(S15P31E101-229). 등록·운영은 infra/README.md CI 절.
+#   Runner 컨테이너에만 Docker 소켓을 준다. 작업 컨테이너는 소켓 없이, privileged 없이, 기본 bridge 네트워크에서 돈다(127.0.0.1의 DB에 닿지 않는다).
 
 x-defaults: &defaults
   restart: unless-stopped
@@ -46,3 +47,16 @@ services:
       - --artifacts-destination=/mlflow/artifacts
       - --serve-artifacts
       - --allowed-hosts=mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1,127.0.0.1:5000,data-tunnel,data-tunnel:5000
+
+  # 프로젝트 전용 GitLab Runner. lab.ssafy.com에는 공용 Runner가 없다(S15P31E101-226). GitLab 18.11에 맞춰 버전을 고정한다.
+  # 설정(config.toml, 인증 토큰 포함)은 볼륨에만 있다. 작업 자원 상한(동시 1, build 4g·CPU 1.5, 서비스 1개·2g·CPU 0.5)은 등록 명령과 이어지는 sed로 config.toml에 들어간다.
+  gitlab-runner:
+    <<: *defaults
+    image: gitlab/gitlab-runner:v18.11.4
+    volumes:
+      - gitlab-runner-config:/etc/gitlab-runner
+      # 작업 컨테이너를 만들기 위한 것. 작업 컨테이너에는 넘기지 않는다
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  gitlab-runner-config:

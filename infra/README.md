@@ -40,7 +40,7 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env ps
 | 서버 | overlay | 서비스 | `.env` 서버 전용 값 |
 |---|---|---|---|
 | 앱 8GB (Lightsail) | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend, ai, certbot, alloy, data-tunnel (과도기에는 data-tunnel 대신 mysql, redis, mlflow) | `COMPOSE_FILE`, `COMPOSE_PROFILES`(`tunnel`, 과도기 `data`), `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, `DATA_TUNNEL_*`, `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI` |
-| 데이터 16GB (SSAFY EC2) | `docker-compose.data-server.yml` | mysql, redis, mlflow (+ GitLab Runner, S15P31E101-229) | `COMPOSE_FILE`, MySQL·Redis 값(앱 서버와 같은 값) |
+| 데이터 16GB (SSAFY EC2) | `docker-compose.data-server.yml` | mysql, redis, mlflow, gitlab-runner | `COMPOSE_FILE`, MySQL·Redis 값(앱 서버와 같은 값). Runner 토큰은 `.env`가 아니라 Runner 볼륨에 있다 |
 | 관측 4GB (Lightsail) | `docker-compose.observability-server.yml`(단독) | prometheus, loki, tempo, grafana, caddy, agentops-collector | `AGENTOPS_DOMAIN`, Grafana 계정(관측 스택 절) |
 
 - 앱 서버 overlay가 하는 일: mysql·redis·mlflow를 `data` profile로, 데이터 서버로 가는 SSH 터널 `data-tunnel`을 `tunnel` profile로 둔다. backend·ai의 `depends_on` 제거(비활성 profile을 가리키면 compose가 오류를 낸다),
@@ -208,7 +208,7 @@ docker compose --env-file infra/.env logs nginx | grep swagger-auth
 
 - backend가 FastAPI 주소를 읽을 변수 이름 — compose는 임시로 `AI_BASE_URL=http://ai:8000`을 넘긴다(결정 필요).
 - 운영 Secret 저장소. 서버 `.env`는 각 서버에만 있다.
-- GitLab Runner(S15P31E101-229)와 CI 파이프라인(별도 항목). 데이터 서버는 받았고 데이터 서비스가 떠 있다(서버 배치 절).
+- CI 파이프라인(별도 항목). Runner는 데이터 서버에 있다(CI 절).
 - 인공 트래픽 발생기 — 관측 서버에 두기로 한 안([ADR-0020](../docs/adr/0020-observability-and-traffic-server.md))은 있으나 아직 없다.
   트래픽의 목적과 조건은 [인공 트래픽 운영 기준](../docs/operations/synthetic-traffic.md)를 따른다.
 
@@ -217,3 +217,45 @@ docker compose --env-file infra/.env logs nginx | grep swagger-auth
 GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy.com에는 이 프로젝트가 쓸 공용 Runner가 없어(S15P31E101-226) 프로젝트 전용 Runner를
 데이터 서버(16GB)에 둔다(S15P31E101-229). 파이프라인(`.gitlab-ci.yml`, 프로젝트 Container Registry로 이미지 배포)은 별도 항목에서 정한다. 파이프라인에는
 영역별 검증(harness.json의 `verify` 명령), `ai/` pytest, `contracts/*.json` 생성 단계(ADR-09)를 넣는다. CI 정의는 엄격 트리거다.
+
+### Runner
+
+| 항목 | 값 |
+|---|---|
+| 위치 | 데이터 서버 `gitlab-runner` 서비스(`gitlab/gitlab-runner:v18.11.4`, lab.ssafy.com GitLab 18.11에 맞춤) |
+| 종류 | 프로젝트 Runner `kkugi-data-16gb`, 이 프로젝트에 잠금(locked), 태그 `kkugi`·`docker`, 태그 없는 작업도 받음. **보호되지 않음**: 모든 브랜치·MR의 작업을 실행한다. 배포처럼 Secret을 쓰는 작업은 protected 변수와 보호 Runner(또는 별도 Runner)를 쓴다(파이프라인 항목) |
+| 실행기 | Docker. 기본 이미지 `alpine:3.24`. 작업마다 새 컨테이너 |
+| 자원 상한 | 동시 작업 1개. build 컨테이너 메모리 4GB(스왑 포함)·CPU 1.5개, `services:` 컨테이너는 작업당 1개까지(`services_limit`), 메모리 2GB(스왑 포함)·CPU 0.5개. 작업 합계가 CPU 2개·메모리 6GB라 vCPU 4개·15GB 중 DB 몫이 남는다. 서비스가 더 필요하면 파이프라인 항목에서 실측 뒤 올린다 |
+| 격리 | Docker 소켓은 Runner 컨테이너에만 있고 작업 컨테이너에는 없다. 작업은 `privileged` 없이 기본 bridge 네트워크에서 돌아 데이터 서버의 MySQL·Redis·MLflow(`127.0.0.1`, compose 네트워크)에 닿지 않는다. 인스턴스 메타데이터(`169.254.169.254`)에는 닿는다. 막으려면 iptables 조작이 필요한데 SSAFY 공지가 금지하므로(서버 배치 절) 막지 않는다. 그래서 인스턴스 IAM 역할(Lightsail 기본 역할)의 임시 자격 증명을 작업이 읽을 수 있다. 이 위험을 받아들인다 |
+| 설정·토큰 | Runner 볼륨의 `/etc/gitlab-runner/config.toml`(권한 600)에만 있다. 저장소·`.env`·채널에 두지 않는다 |
+
+- 상태 보기: 프로젝트 Settings → CI/CD → Runners에서 online, 또는 데이터 서버에서
+  `docker compose --env-file infra/.env exec gitlab-runner gitlab-runner verify`.
+- 다시 등록(토큰 분실·Runner 삭제 시):
+  1. Settings → CI/CD → Runners에서 프로젝트 Runner를 만든다. 태그·잠금은 등록 명령이 아니라 이 화면에서 정한다.
+     태그 `kkugi,docker`, Run untagged jobs 켬, Lock to current projects 켬, 설명 `kkugi-data-16gb`. `glrt-` 토큰은 화면에 한 번만 보인다.
+  2. 데이터 서버에서 아래를 실행하고 토큰을 붙여 넣는다. 토큰은 화면·명령줄·셸 기록에 남지 않게 `read -s`로 숨겨 읽어 표준 입력으로 넘긴다.
+     `verify --delete`는 GitLab에서 지워진 옛 Runner 항목을 `config.toml`에서 지운다. `concurrent`는 등록 명령이 아니라 sed로 맞춘다.
+
+  ```bash
+  read -rs T && printf '%s\n' "$T" | docker compose --env-file infra/.env exec -T gitlab-runner sh -c 'read -r T; CI_SERVER_TOKEN="$T" gitlab-runner register --non-interactive \
+    --url https://lab.ssafy.com --executor docker --docker-image alpine:3.24 --docker-privileged=false \
+    --docker-memory 4g --docker-memory-swap 4g --docker-cpus 1.5 \
+    --docker-service-memory 2g --docker-service-memory-swap 2g --docker-service-cpus 0.5 --docker-services-limit 1'; unset T
+  docker compose --env-file infra/.env exec gitlab-runner gitlab-runner verify --delete
+  docker compose --env-file infra/.env exec gitlab-runner sed -i 's/^concurrent = .*/concurrent = 1/' /etc/gitlab-runner/config.toml
+  ```
+
+- 토큰이 새었을 때: GitLab Settings → CI/CD → Runners에서 그 Runner를 지우거나 토큰을 재발급해 옛 토큰을 무효로 만든 뒤, 위 절차로 다시 등록한다
+  ([Secret 규칙](../docs/secret-environment-variables.md) 9장).
+
+- 디스크 정리: 작업이 받은 이미지와 Runner 캐시 볼륨은 쌓인다. `docker system prune`은 둘 다 지우지 않는다. 데이터 서버에서 가끔 아래를 실행한다.
+  이미지 정리는 운영 서비스가 모두 실행 중일 때만 한다(멈춘 서비스의 이미지도 지워진다). 볼륨은 Runner 라벨이 붙은 것만 지운다.
+  라벨 없이 `docker volume prune -a`를 쓰면 운영 DB 볼륨이 지워질 수 있다. 자동화는 파이프라인 항목에서 정한다.
+
+  ```bash
+  docker image prune -a -f --filter until=168h
+  docker volume prune -a -f --filter label=com.gitlab.gitlab-runner.managed=true
+  ```
+
+- 이미지 빌드처럼 Docker가 필요한 작업은 지금 실행기 설정으로는 안 된다(소켓·privileged 없음). 파이프라인 항목에서 방식을 정한다.

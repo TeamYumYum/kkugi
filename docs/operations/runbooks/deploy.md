@@ -109,7 +109,7 @@
 
 ## 절차 — 데이터 서버(16GB)
 
-배포할 것은 compose 정의와 이미지 버전뿐이다(애플리케이션 코드는 앱 서버에서 빌드한다). 1단계(커밋 확정, jar는 받지 않는다) → 2단계(DB 백업, 이 서버에서) → 4단계(설정 검사) → `docker compose --env-file infra/.env up -d` → `ps`에서 mysql·redis·mlflow가 `running`.
+배포할 것은 compose 정의와 이미지 버전뿐이다(애플리케이션 코드는 앱 서버에서 빌드한다). 1단계(커밋 확정, jar는 받지 않는다) → 2단계(DB 백업, 이 서버에서) → 4단계(설정 검사) → `docker compose --env-file infra/.env up -d` → `ps`에서 mysql·redis·mlflow·gitlab-runner가 `running`. Runner는 프로젝트 Settings → CI/CD → Runners에서 online인지 본다.
 MySQL·Redis를 다시 만든 배포면 앱 서버의 터널과 backend health(7단계)도 다시 본다. 앱 서버에서 터널 상태는 `docker compose --env-file infra/.env ps data-tunnel`이 `healthy`.
 
 ## 데이터 서비스를 16GB로 옮기기(한 번)
@@ -171,7 +171,7 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 | 항목 | 기대 |
 |---|---|
 | 앱 서버 `docker compose ps` | backend, ai, nginx, alloy, certbot 모두 `running`. 옮긴 뒤에는 data-tunnel `healthy`(과도기에는 대신 mysql, redis, mlflow) |
-| 데이터 서버 `docker compose ps` | mysql, redis `healthy`, mlflow `running`. `ss -ltn`에 세 포트가 `127.0.0.1`에만 |
+| 데이터 서버 `docker compose ps` | mysql, redis `healthy`, mlflow·gitlab-runner `running`. `ss -ltn`에 세 포트가 `127.0.0.1`에만. Runner online |
 | backend health | `{"status":"UP"}` |
 | ai health | 상태와 Claude 모드, Vision 모델 로드 여부가 보인다. 모델이 없어도 기동은 정상 |
 | 웹 | `https://<APP_DOMAIN>/` 200, `/api/v1/members/me` 401 |
