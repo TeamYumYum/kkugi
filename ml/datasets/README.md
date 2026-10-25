@@ -1,6 +1,6 @@
 # datasets — 데이터셋 빌드
 
-학습용 데이터셋을 만든다. 1회전(S15P31E101-84)은 공개 데이터셋(AI Hub 74번)으로 돌리고, 2회전부터 관리자 웹에서
+학습용 데이터셋을 만든다. 1회전(S15P31E101-84)은 공개 데이터셋(AI Hub 74번, 이어서 71564번 통합)으로 돌리고, 2회전부터 관리자 웹에서
 **승인된 수정 데이터**(예측 vs 수정)를 같은 출력 형식으로 합류시킨다.
 
 - 수정 데이터 입력: Spring 업무 DB의 `meal_prediction`·`meal_correction`·`correction_review`(승인분). **읽기 전용** 계정으로 접근한다(미구현).
@@ -58,6 +58,58 @@ python ml/datasets/aihub74_derive.py --base C:/aihub/datasets/aihub74-val-v1 --v
 검증: `python -m pytest ml/datasets/tests -q` (실제 데이터 없이 합성 입력으로 돈다).
 
 할 일: 승인 수정 데이터 빌드(DB 읽기), 71564번 실중량 전처리(S15P31E101-89).
+
+## 74번 전체와 71564번 통합 빌드 (`aihub_union_build.py`, S15P31E101-234)
+
+74번 TRAIN·VAL 전체(약 72만 장)와 71564번 TRAIN·VAL(음료 제외 약 20만 장)을 한 클래스 체계(1,017종)로 합친다.
+71564 TS는 분할 zip(`TS.z01`~`TS.zip`)이라 Python으로 열 수 없으므로 먼저 `7z x TS.zip`, `7z x VS.zip`으로 푼 디렉터리를 넘긴다.
+
+```bash
+python ml/datasets/aihub_union_build.py \
+    --aihub74-images "<74>/1.Training/원천데이터/*.zip" "<74>/2.Validation/원천데이터/*.zip" \
+    --aihub74-train-labels "<74>/1.Training/라벨링데이터/음식분류/음식분류_라벨링_TRAIN_1223_add.zip" \
+    --aihub74-val-labels "<74>/2.Validation/라벨링데이터/음식분류_라벨링_VAL_1223_add.zip" \
+    --aihub74-v3 <datasets>/aihub74-val-v3 \
+    --aihub71564-dir <71564 TS·VS를 푼 디렉터리> \
+    --aihub71564-labels <71564>/TL.zip <71564>/VL.zip \
+    --out <datasets>/aihub-union-v1
+```
+
+74번 원본 ZIP에 중첩·분할 압축이 있거나 이미 추출·검증을 마쳤다면 `--aihub74-images` 대신
+`--aihub74-extracted`에 이미지 디렉터리를 여러 개 넘길 수 있다. JPG·JPEG·PNG를 모두 읽으며
+같은 파일 이름(확장자 제외)이 두 번 있으면 중단한다. 원본은 출력 디렉터리로 복사하지 않고
+`labels.csv.raw_path`가 기존 파일을 가리킨다. 따라서 빌드 후에도 입력 디렉터리를 유지한다.
+
+```bash
+python ml/datasets/aihub_union_build.py \
+    --aihub74-extracted <datasets>/aihub-union-v1/raw74 \
+        <datasets>/aihub-union-v1/raw74-supplement \
+        <datasets>/aihub-union-v1/raw74-recovered \
+        <datasets>/aihub74-val-images \
+    --aihub74-train-labels <74>/1.Training/라벨링데이터/음식분류/음식분류_라벨링_TRAIN_1223_add.zip \
+    --aihub74-val-labels <74>/2.Validation/라벨링데이터/음식분류_라벨링_VAL_1223_add.zip \
+    --aihub74-v3 <datasets>/aihub74-val-v3 \
+    --aihub71564-dir <datasets>/aihub71564-extracted \
+    --aihub71564-labels <71564>/TL.zip <71564>/VL.zip \
+    --out <datasets>/aihub-union-build-v1
+```
+
+기존 `aihub-union-v1`에는 추출본이 있으므로 출력은 새 경로를 지정한다. 검증 중 확인된 74번
+원본 이미지 9장의 디코딩 오류는 `stats.json.error_count`와 `errors`에 남고 학습 행에서 제외된다.
+
+- 대응표 [`aihub71564_mapping.csv`](aihub71564_mapping.csv)(`code,name,group,action,into,reason`)가 71564 메뉴 800개의 처리를 정한다.
+  `merge74`(76)는 74 클래스로, `merge71564`(3, 크림 계열 떡볶이)는 다른 71564 메뉴로 합치고, `own`(621)은 자기 클래스가 되며,
+  `exclude`(100, 음료)는 뺀다. 같은 음식과 사진으로 구별되지 않는 변형만 합친다(2026-10-23 결정). 라벨에 대응표에 없는 메뉴가 있으면 중단한다.
+- 74번 클래스는 v3의 `classes.json`(v2 병합 4쌍 반영 396종)을 쓰고, 원본 코드는 `aihub74_merges.csv`로 바꾼다.
+- 분할: 74 VAL 세트는 v3 `split.json`을 이어받아 v3 test가 그대로 남는다. 74 TRAIN 세트는 모두 train이고, VAL과 같은 세트 id면
+  VAL 분할을 따른다. 71564는 접시(메뉴 코드 + 묶음 번호) 단위로 TL·VL을 합쳐 클래스별 80/10/10으로 나눈다.
+- 모든 사진에 EXIF 방향을 적용한다. 두 데이터셋 모두 상자는 정방향 좌표다(71564 VS 표본 400장 중 49.5%가 EXIF 6, 그림으로 확인).
+  라벨 크기가 정방향 크기와 다르면 그 사진을 빼고 `stats.json.excluded`에 출처별로 센다. 라벨에 크기가 없으면 정방향으로 본다.
+- `classes.json`은 74 필드에 `source`(aihub74 | aihub71564)와 `merged_from`을 더한다. 71564 영양은 라벨의 메뉴별 최빈값이고
+  (e→kcal, cal→carb_g, sug→sugar_g, na→sodium_mg, total_tfa→trans_fat_g 등, -99는 비움) 1인분 기준이다. 서빙은 영양을 읽지 않는다.
+  클래스 이름이 겹치면 서빙이 거부하므로 빌드에서 중단한다.
+- `labels.csv`는 v3 열에 `source`를 더한다. `stats.json.preprocessing.exif_transpose`가 true이므로 학습 설정도 `exif_transpose: true`여야 한다.
+- 재실행: `BUILDING` 표시가 있으면 74 zip 해제와 작업본을 이어서 만든다. `stats.json`이 있는 완성 출력과 관계없는 파일이 있는 경로는 거부한다.
 
 ## EXIF 방향 교정 v3 (S15P31E101-184)
 
