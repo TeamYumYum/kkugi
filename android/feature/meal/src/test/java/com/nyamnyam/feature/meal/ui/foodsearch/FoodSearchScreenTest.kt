@@ -93,6 +93,42 @@ class FoodSearchScreenTest {
         composeRule.onAllNodesWithText(text(R.string.food_search_load_more)).assertCountEquals(0)
     }
 
+    @Test
+    fun continueToMealEntry() {
+        var continued = 0
+        var state by mutableStateOf(results(listOf(gimbap, kimchi)))
+        val actions =
+            FoodSearchActions(
+                onFoodToggled = { food -> state = state.copy(selectedFoods = state.selectedFoods + food) },
+                onContinue = { continued++ },
+            )
+        composeRule.setContent { KkugiTheme { FoodSearchScreen(uiState = state, actions = actions) } }
+
+        composeRule.onNodeWithText(text(R.string.food_search_direct_entry)).assertExists()
+        composeRule.onNodeWithText(gimbap.name).performClick()
+        composeRule.onNodeWithText(kimchi.name).performClick()
+        composeRule.onNodeWithText(text(R.string.food_search_continue)).performClick()
+
+        assertEquals(listOf(gimbap, kimchi), state.selectedFoods)
+        assertEquals(1, continued)
+    }
+
+    @Test
+    fun directEntryIsSecondary() {
+        var directEntries = 0
+        var state by mutableStateOf(results(emptyList()))
+        val actions = FoodSearchActions(onDirectEntry = { directEntries++ })
+        composeRule.setContent { KkugiTheme { FoodSearchScreen(uiState = state, actions = actions) } }
+        composeRule.onAllNodesWithText(text(R.string.food_search_continue)).assertCountEquals(0)
+        composeRule.onNodeWithText(text(R.string.food_search_direct_entry)).performClick()
+        assertEquals(1, directEntries)
+
+        state = FoodSearchUiState(failure = FoodSearchFailure(FoodSearchFailureReason.NETWORK, page = 0))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(text(R.string.food_search_direct_entry)).performClick()
+        assertEquals(2, directEntries)
+    }
+
     private fun setScreen(
         state: FoodSearchUiState,
         actions: FoodSearchActions = FoodSearchActions(),

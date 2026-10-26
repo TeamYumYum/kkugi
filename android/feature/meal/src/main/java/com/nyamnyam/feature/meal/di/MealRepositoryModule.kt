@@ -3,8 +3,10 @@ package com.nyamnyam.feature.meal.di
 import com.nyamnyam.core.network.service.MealService
 import com.nyamnyam.feature.meal.data.DefaultFoodSearchRepository
 import com.nyamnyam.feature.meal.data.DefaultMealRepository
+import com.nyamnyam.feature.meal.data.DefaultMealSaveRepository
 import com.nyamnyam.feature.meal.data.FoodSearchRepository
 import com.nyamnyam.feature.meal.data.MealRepository
+import com.nyamnyam.feature.meal.data.MealSaveRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -27,6 +29,9 @@ abstract class MealRepositoryModule {
 
     @Binds
     abstract fun bindFoodSearchRepository(repository: DefaultFoodSearchRepository): FoodSearchRepository
+
+    @Binds
+    abstract fun bindMealSaveRepository(repository: DefaultMealSaveRepository): MealSaveRepository
 
     companion object {
         @Provides

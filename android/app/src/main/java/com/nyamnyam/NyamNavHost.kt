@@ -9,6 +9,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,8 @@ import com.nyamnyam.feature.growth.ui.streakdetail.StreakType
 import com.nyamnyam.feature.home.ui.home.HomeRoute
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchNavigation
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchRoute
+import com.nyamnyam.feature.meal.ui.mealentry.MealEntryNavigation
+import com.nyamnyam.feature.meal.ui.mealentry.MealEntryRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
 import com.nyamnyam.feature.member.data.model.StartDestination
 import com.nyamnyam.feature.member.ui.login.LoginRoute
@@ -145,7 +148,19 @@ private fun NyamNavGraph(
         }
         // 음식 검색·선택(REQ-MEAL-06). 식사 탭에서 들어온다(S15P31E101-236). 탭 루트가 아니라 탭 바가 숨는다
         composable(route = FoodSearchNavigation.ROUTE) { entry ->
-            FoodSearchRoute(onBack = { navController.popBackStackFrom(entry) })
+            FoodSearchRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onContinue = { navController.navigateFrom(entry, MealEntryNavigation.ROUTE) },
+                onDirectEntry = { navController.navigateFrom(entry, MealEntryNavigation.ROUTE) },
+            )
+        }
+        composable(route = MealEntryNavigation.ROUTE) { entry ->
+            val searchEntry = remember(entry) { navController.getBackStackEntry(FoodSearchNavigation.ROUTE) }
+            MealEntryRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onDone = { navController.navigateClearingBackStack("home") },
+                viewModelStoreOwner = searchEntry,
+            )
         }
         composable(route = "workout-home") { entry ->
             WorkoutHomeRoute(

@@ -15,4 +15,6 @@
     <string name="food_search_load_more">더 보기</string>
     <string name="food_search_loading_more">더 불러오는 중</string>
     <string name="food_search_selected_count">담은 음식 %1$d개</string>
+    <string name="food_search_continue">다음</string>
+    <string name="food_search_direct_entry">찾는 음식이 없나요? 직접 입력하기</string>
 </resources>
