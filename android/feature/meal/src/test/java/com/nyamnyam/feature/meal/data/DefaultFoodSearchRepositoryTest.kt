@@ -55,6 +55,9 @@ class DefaultFoodSearchRepositoryTest {
     ) : MealService {
         val requests = mutableListOf<Triple<String, Int, Int>>()
 
+        override suspend fun saveMeal(request: com.nyamnyam.core.network.generated.model.MealSaveRequest) =
+            throw UnsupportedOperationException("검색 테스트에서는 저장을 호출하지 않는다")
+
         override suspend fun searchFoods(
             keyword: String,
             page: Int,

@@ -1,0 +1,164 @@
+package com.nyamnyam.feature.meal.ui.mealentry
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.feature.meal.data.MealSaveInput
+import com.nyamnyam.feature.meal.data.MealSaveItem
+import com.nyamnyam.feature.meal.data.MealSaveRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.UUID
+import javax.inject.Inject
+
+/** 식사 편집 초안은 서버 저장 전까지 이 화면 범위에서만 유지한다(ADR-0023). */
+@HiltViewModel
+class MealEntryViewModel
+    @Inject
+    constructor(
+        private val saveRepository: MealSaveRepository,
+    ) : ViewModel() {
+        private val clock = Clock.system(ZoneId.of("Asia/Seoul"))
+        private val initialTime = currentMealTime(clock)
+        private val _uiState =
+            MutableStateFlow(
+                MealEntryUiState(
+                    foods = emptyList(),
+                    directNameInput = "",
+                    mealType = defaultMealType(initialTime.toLocalTime()),
+                    mealDate = initialTime.toLocalDate(),
+                    timeInput = formatMealTime(initialTime.toLocalTime()),
+                ),
+            )
+        val uiState: StateFlow<MealEntryUiState> = _uiState.asStateFlow()
+        private var nextDirectId = 0
+        private val clientUuid = UUID.randomUUID().toString()
+        private var clientRevision = 0
+        private var lastSubmittedDraft: MealEntryDraft? = null
+
+        /** 검색 화면으로 돌아와 선택을 고쳐도 기존 양과 직접 입력 항목을 보존한다. */
+        fun setCatalogFoods(foods: List<MealEntryFood>) {
+            _uiState.update { state ->
+                val existingById = state.foods.filter { it.catalogId != null }.associateBy { it.catalogId }
+                val selected =
+                    foods.distinctBy { it.catalogId }.map { selectedFood ->
+                        require(selectedFood.catalogId != null)
+                        existingById[selectedFood.catalogId]?.copy(
+                            name = selectedFood.name,
+                            nutritionPer100g = selectedFood.nutritionPer100g,
+                        ) ?: selectedFood.copy(gramsInput = "100")
+                    }
+                state.copy(foods = selected + state.foods.filter { it.catalogId == null })
+            }
+        }
+
+        fun onGramsChanged(
+            key: String,
+            input: String,
+        ) {
+            _uiState.update { state ->
+                state.copy(foods = state.foods.map { if (it.key == key && it.catalogId != null) it.copy(gramsInput = input) else it })
+            }
+        }
+
+        fun onDirectNameChanged(name: String) {
+            _uiState.update { it.copy(directNameInput = name.take(50)) }
+        }
+
+        fun onDirectFoodAdded() {
+            _uiState.update { state ->
+                val name = state.directNameInput.trim()
+                if (name.isEmpty()) {
+                    state
+                } else {
+                    state.copy(
+                        foods = state.foods + MealEntryFood(key = "direct:${++nextDirectId}", catalogId = null, name = name),
+                        directNameInput = "",
+                    )
+                }
+            }
+        }
+
+        fun onFoodRemoved(key: String) {
+            _uiState.update { state -> state.copy(foods = state.foods.filterNot { it.key == key }) }
+        }
+
+        fun onMealTypeChanged(mealType: MealType) {
+            _uiState.update { it.copy(mealType = mealType) }
+        }
+
+        fun onTimeChanged(time: String) {
+            _uiState.update { it.copy(timeInput = time) }
+        }
+
+        /** 다음 단계가 생기면 이 검증을 통과한 초안만 넘긴다. */
+        fun readyDraft(): MealEntryDraft? {
+            _uiState.update { it.copy(showErrors = true) }
+            return draftOf(_uiState.value)
+        }
+
+        private fun draftOf(state: MealEntryUiState): MealEntryDraft? {
+            val time = parseMealTime(state.timeInput) ?: return null
+            val eatenAt = LocalDateTime.of(state.mealDate, time)
+            if (state.foods.isEmpty() || state.hasInvalidGrams || !validMealDateTime(eatenAt, clock)) return null
+            return MealEntryDraft(state.foods, state.mealType, eatenAt)
+        }
+
+        /** 실패한 같은 입력은 같은 UUID·revision으로 재시도한다. 입력을 고치면 revision을 올린다. */
+        fun save() {
+            if (_uiState.value.isSaving || _uiState.value.savedMeal != null) return
+            if (_uiState.value.directNameInput.isNotBlank()) onDirectFoodAdded()
+            val draft = readyDraft() ?: return
+            if (draft != lastSubmittedDraft) {
+                clientRevision++
+                lastSubmittedDraft = draft
+            }
+            val input =
+                MealSaveInput(
+                    clientUuid = clientUuid,
+                    clientRevision = clientRevision,
+                    eatenAt = draft.eatenAt.atOffset(ZoneOffset.ofHours(9)).toString(),
+                    mealType = draft.mealType.name,
+                    items =
+                        draft.foods.map { food ->
+                            if (food.catalogId == null) {
+                                MealSaveItem(foodName = food.name)
+                            } else {
+                                MealSaveItem(foodId = food.catalogId, grams = validGrams(food.gramsInput.orEmpty()))
+                            }
+                        },
+                )
+            _uiState.update { it.copy(isSaving = true, saveError = null) }
+            viewModelScope.launch {
+                try {
+                    val saved = saveRepository.save(input)
+                    _uiState.update { state ->
+                        if (draftOf(state) == draft) state.copy(isSaving = false, savedMeal = saved) else state.copy(isSaving = false)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ApiException) {
+                    _uiState.update { it.copy(isSaving = false, saveError = e.toSaveMessage()) }
+                } catch (_: Exception) {
+                    _uiState.update { it.copy(isSaving = false, saveError = "식사를 저장하지 못했어요. 다시 시도해 주세요.") }
+                }
+            }
+        }
+    }
+
+private fun ApiException.toSaveMessage(): String =
+    when (code) {
+        ApiException.NETWORK -> "인터넷 연결을 확인한 뒤 다시 시도해 주세요."
+        "MEAL_EATEN_AT_OUT_OF_RANGE", "MEAL_PAST_DAY_LOCKED" -> "식사 시각을 오늘의 현재 시각 이전으로 다시 정해 주세요."
+        "MEAL_CLIENT_UUID_CONFLICT", "MEAL_CLIENT_REVISION_CONFLICT" -> "저장 요청이 충돌했어요. 화면을 다시 열어 주세요."
+        else -> "식사를 저장하지 못했어요. 입력을 확인하고 다시 시도해 주세요."
+    }

@@ -47,6 +47,8 @@ data class FoodSearchActions(
     val onFoodToggled: (Food) -> Unit = {},
     val onLoadMore: () -> Unit = {},
     val onRetry: () -> Unit = {},
+    val onContinue: () -> Unit = {},
+    val onDirectEntry: () -> Unit = {},
 )
 
 /**
@@ -79,6 +81,14 @@ fun FoodSearchScreen(
                 uiState.foods.isEmpty() -> item { Guide(stringResource(R.string.food_search_no_results, uiState.searchedKeyword)) }
                 else -> results(uiState, actions)
             }
+            item {
+                KkugiButton(
+                    text = stringResource(R.string.food_search_direct_entry),
+                    onClick = actions.onDirectEntry,
+                    variant = KkugiButtonVariant.NeutralWeak,
+                    modifier = Modifier.fillMaxWidth().padding(spacing.globalGutter),
+                )
+            }
         }
         if (uiState.selectedFoods.isNotEmpty()) {
             KkugiBottomCta(style = KkugiBottomCtaStyle.Line) {
@@ -94,6 +104,11 @@ fun FoodSearchScreen(
                         color = KkugiTheme.colors.fgNeutralMuted,
                     )
                 }
+                KkugiButton(
+                    text = stringResource(R.string.food_search_continue),
+                    onClick = actions.onContinue,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
