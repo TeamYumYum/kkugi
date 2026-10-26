@@ -1,6 +1,8 @@
 package com.nyamnyam.feature.growth.data
 
+import com.nyamnyam.feature.growth.data.model.EntranceMemory
 import com.nyamnyam.feature.growth.data.model.GrowthSummary
+import java.time.LocalDate
 
 /**
  * ViewModel이 의존하는 유일한 데이터 창구(ADR-04, 규칙 viewmodel-repository-only).
@@ -9,4 +11,13 @@ import com.nyamnyam.feature.growth.data.model.GrowthSummary
 interface GrowthRepository {
     /** 성장 탭에 보여 줄 꾸기와 두 스트릭의 현재 값을 가져온다. 실패하면 예외를 던진다. */
     suspend fun loadSummary(): GrowthSummary
+
+    /** 성장 탭에 들어올 때의 연출을 정하려고 기기에 기억해 둔 값(플랜 S15P31E101-253 설계 결정 15~17). */
+    suspend fun entranceMemory(): EntranceMemory
+
+    /** 연출을 시작할 때 본 날과, 축하 컷신을 띄웠으면 그 주를 기억한다. [celebratedWeek]가 null이면 이전 축하 기록을 그대로 둔다. */
+    suspend fun rememberEntrance(
+        seenOn: LocalDate,
+        celebratedWeek: LocalDate?,
+    )
 }

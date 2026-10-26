@@ -1,7 +1,9 @@
 package com.nyamnyam.feature.growth.di
 
 import com.nyamnyam.feature.growth.data.DefaultGrowthRepository
+import com.nyamnyam.feature.growth.data.GrowthEntranceStore
 import com.nyamnyam.feature.growth.data.GrowthRepository
+import com.nyamnyam.feature.growth.data.SharedPreferencesGrowthEntranceStore
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -16,4 +18,7 @@ import dagger.hilt.components.SingletonComponent
 abstract class GrowthRepositoryModule {
     @Binds
     abstract fun bindGrowthRepository(repository: DefaultGrowthRepository): GrowthRepository
+
+    @Binds
+    abstract fun bindGrowthEntranceStore(store: SharedPreferencesGrowthEntranceStore): GrowthEntranceStore
 }

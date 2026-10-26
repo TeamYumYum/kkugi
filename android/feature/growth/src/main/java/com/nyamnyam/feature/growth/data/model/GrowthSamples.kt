@@ -7,6 +7,7 @@ import java.time.LocalDate
  * 날짜는 2026년 10월이고 10/19가 월요일이다.
  */
 object GrowthSamples {
+    private val SEPTEMBER_28 = LocalDate.of(2026, 9, 28)
     private val LAST_MONDAY = LocalDate.of(2026, 10, 12)
     private val MONDAY = LocalDate.of(2026, 10, 19)
     private val TUESDAY = LocalDate.of(2026, 10, 20)
@@ -17,6 +18,7 @@ object GrowthSamples {
     val ongoing =
         GrowthSummary(
             started = true,
+            startedOn = SEPTEMBER_28,
             today = WEDNESDAY,
             dietStreak =
                 DietStreak(
@@ -31,6 +33,7 @@ object GrowthSamples {
     val justStarted =
         GrowthSummary(
             started = true,
+            startedOn = WEDNESDAY,
             today = WEDNESDAY,
             dietStreak = DietStreak(days = 0, longestDays = 0, thisWeek = emptyMap()),
             workoutStreak = WorkoutStreak(weeks = 0, longestWeeks = 0, lastJudgedWeekStart = null),
@@ -40,6 +43,7 @@ object GrowthSamples {
     val afterMiss =
         GrowthSummary(
             started = true,
+            startedOn = SEPTEMBER_28,
             today = THURSDAY,
             dietStreak =
                 DietStreak(
@@ -73,6 +77,7 @@ object GrowthSamples {
     val notStarted =
         GrowthSummary(
             started = false,
+            startedOn = null,
             today = WEDNESDAY,
             dietStreak = DietStreak(days = 0, longestDays = 0, thisWeek = emptyMap()),
             workoutStreak = WorkoutStreak(weeks = 0, longestWeeks = 0, lastJudgedWeekStart = null),

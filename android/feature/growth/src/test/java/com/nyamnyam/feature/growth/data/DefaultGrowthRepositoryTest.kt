@@ -54,6 +54,7 @@ class DefaultGrowthRepositoryTest {
             assertEquals(
                 GrowthSummary(
                     started = true,
+                    startedOn = LocalDate.of(2026, 9, 28),
                     today = LocalDate.of(2026, 10, 21),
                     dietStreak =
                         DietStreak(
@@ -77,6 +78,7 @@ class DefaultGrowthRepositoryTest {
             val summary = repository(body = notStartedBody).loadSummary()
 
             assertEquals(false, summary.started)
+            assertEquals(null, summary.startedOn)
             assertEquals(DietStreak(days = 0, longestDays = 0, thisWeek = emptyMap()), summary.dietStreak)
             assertEquals(WorkoutStreak(weeks = 0, longestWeeks = 0, lastJudgedWeekStart = null), summary.workoutStreak)
         }
@@ -107,7 +109,8 @@ class DefaultGrowthRepositoryTest {
                     Response.error(403, body.toResponseBody("application/json".toMediaType()))
                 }
 
-            val error = expectApiException { DefaultGrowthRepository(service, wednesdayMorning).loadSummary() }
+            val error =
+                expectApiException { DefaultGrowthRepository(service, InMemoryGrowthEntranceStore(), wednesdayMorning).loadSummary() }
 
             assertEquals(403, error.status)
             assertEquals("MEMBER_NOT_ONBOARDED", error.code)
@@ -118,7 +121,8 @@ class DefaultGrowthRepositoryTest {
         runTest {
             val service = FakeGrowthService { throw IOException("연결 끊김") }
 
-            val error = expectApiException { DefaultGrowthRepository(service, wednesdayMorning).loadSummary() }
+            val error =
+                expectApiException { DefaultGrowthRepository(service, InMemoryGrowthEntranceStore(), wednesdayMorning).loadSummary() }
 
             assertNull(error.status)
             assertEquals(ApiException.NETWORK, error.code)
@@ -139,7 +143,7 @@ class DefaultGrowthRepositoryTest {
         clock: Clock = wednesdayMorning,
     ): DefaultGrowthRepository {
         val response = NetworkJson.decodeFromString<ApiResponseGrowthSummaryResponse>(body)
-        return DefaultGrowthRepository(FakeGrowthService { Response.success(response) }, clock)
+        return DefaultGrowthRepository(FakeGrowthService { Response.success(response) }, InMemoryGrowthEntranceStore(), clock)
     }
 
     private suspend fun expectApiException(block: suspend () -> Unit): ApiException {
