@@ -7,6 +7,7 @@ import java.time.LocalDate
  * 날짜는 2026년 10월이고 10/19가 월요일이다.
  */
 object GrowthSamples {
+    private val LAST_MONDAY = LocalDate.of(2026, 10, 12)
     private val MONDAY = LocalDate.of(2026, 10, 19)
     private val TUESDAY = LocalDate.of(2026, 10, 20)
     private val WEDNESDAY = LocalDate.of(2026, 10, 21)
@@ -23,7 +24,7 @@ object GrowthSamples {
                     longestDays = 7,
                     thisWeek = mapOf(MONDAY to DayResult.ACHIEVED, TUESDAY to DayResult.ACHIEVED),
                 ),
-            workoutStreak = WorkoutStreak(weeks = 2, longestWeeks = 2),
+            workoutStreak = WorkoutStreak(weeks = 2, longestWeeks = 2, lastJudgedWeekStart = LAST_MONDAY),
         )
 
     /** 온보딩 직후. 식단 스트릭 0일, 운동 스트릭 0주로 시작한다(REQ-GROWTH-01). */
@@ -32,7 +33,7 @@ object GrowthSamples {
             started = true,
             today = WEDNESDAY,
             dietStreak = DietStreak(days = 0, longestDays = 0, thisWeek = emptyMap()),
-            workoutStreak = WorkoutStreak(weeks = 0, longestWeeks = 0),
+            workoutStreak = WorkoutStreak(weeks = 0, longestWeeks = 0, lastJudgedWeekStart = null),
         )
 
     /** 화요일에 하루 목표를 놓쳐 식단 스트릭이 다시 시작된 주. 오늘은 목요일이다(REQ-GROWTH-07). */
@@ -51,7 +52,21 @@ object GrowthSamples {
                             WEDNESDAY to DayResult.ACHIEVED,
                         ),
                 ),
-            workoutStreak = WorkoutStreak(weeks = 0, longestWeeks = 2),
+            workoutStreak = WorkoutStreak(weeks = 0, longestWeeks = 2, lastJudgedWeekStart = LAST_MONDAY),
+        )
+
+    /** 수요일에 이번 주 운동 목표를 채워 운동 스트릭이 바로 3주째가 된 주. 오늘은 목요일이다(REQ-GROWTH-13). */
+    val workoutAchievedThisWeek =
+        ongoing.copy(
+            today = THURSDAY,
+            dietStreak =
+                ongoing.dietStreak.copy(
+                    days = 8,
+                    longestDays = 8,
+                    thisWeek =
+                        ongoing.dietStreak.thisWeek + (WEDNESDAY to DayResult.ACHIEVED),
+                ),
+            workoutStreak = WorkoutStreak(weeks = 3, longestWeeks = 3, lastJudgedWeekStart = MONDAY),
         )
 
     /** 꾸기를 받기 전(서버 `started: false`). 화면은 [justStarted]와 같게 그린다(플랜 S15P31E101-148 D3). */
@@ -60,6 +75,6 @@ object GrowthSamples {
             started = false,
             today = WEDNESDAY,
             dietStreak = DietStreak(days = 0, longestDays = 0, thisWeek = emptyMap()),
-            workoutStreak = WorkoutStreak(weeks = 0, longestWeeks = 0),
+            workoutStreak = WorkoutStreak(weeks = 0, longestWeeks = 0, lastJudgedWeekStart = null),
         )
 }

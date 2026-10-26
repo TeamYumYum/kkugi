@@ -40,12 +40,15 @@ enum class DayResult {
 
 /**
  * 운동 스트릭. 주간 운동 목표 횟수를 채운 주가 이어진 주수다(REQ-GROWTH-13).
- * 주중에 목표를 채워도 주가 끝날 때 반영된다.
+ * 주중에 목표를 채우면 주가 끝나기를 기다리지 않고 그 즉시 1주가 늘어난다. 목표를 채우지 못한 주는 끝난 뒤에 0주가 된다.
  *
  * @property weeks 지금 이어지고 있는 주수. 온보딩 직후는 0이다
  * @property longestWeeks 가장 길었던 주수. 스트릭 상세에서 최고 기록으로 보여 준다(Q-GROWTH-05)
+ * @property lastJudgedWeekStart 가장 늦게 판정된 주의 시작 월요일. 판정이 없으면 null이다. 미달성 판정은 주가 끝난 뒤에만 나오므로
+ * 이 값이 이번 주 월요일이면 이번 주 목표를 채운 것이다
  */
 data class WorkoutStreak(
     val weeks: Int,
     val longestWeeks: Int,
+    val lastJudgedWeekStart: LocalDate?,
 )

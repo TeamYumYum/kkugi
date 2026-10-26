@@ -30,12 +30,21 @@ internal object GrowthHomeTexts {
     fun workoutStreakTitle(weeks: Int): String = if (weeks > 0) "운동 스트릭 ${weeks}주째" else "운동 스트릭 이번 주 시작"
 
     /**
-     * 운동 스트릭 캡션. 주가 끝날 때 늘어난다는 사실만 알려 준다(REQ-GROWTH-13). 주간 목표 횟수와 이번 주 운동 횟수는 서버가 주지 않으므로
-     * 쓰지 않는다(Q-GROWTH-10·11, 플랜 S15P31E101-148 D2).
+     * 운동 스트릭 캡션. 이번 주 목표를 채우면 그 즉시 1주가 늘어난다는 사실을 알려 준다(REQ-GROWTH-13). 주간 목표 횟수와 이번 주 운동 횟수는
+     * 서버가 주지 않으므로 쓰지 않는다(Q-GROWTH-10·11, 플랜 S15P31E101-148 D2).
      *
-     * @param weeks 지금 이어지는 주수
+     * @param weeks 지금 이어지는 주수. 이번 주를 채웠으면 이번 주가 이미 들어 있다
+     * @param achievedThisWeek 이번 주 운동 목표를 이미 채웠는지
      */
-    fun workoutStreakCaption(weeks: Int): String = "이번 주 운동 목표를 채우면 일요일이 지나 ${weeks + 1}주째가 돼요."
+    fun workoutStreakCaption(
+        weeks: Int,
+        achievedThisWeek: Boolean,
+    ): String =
+        if (achievedThisWeek) {
+            "이번 주 운동 목표를 채웠어요. 다음 주에도 채우면 ${weeks + 1}주째가 돼요."
+        } else {
+            "이번 주 운동 목표를 채우면 바로 ${weeks + 1}주째가 돼요."
+        }
 
     /** 이번 주 칸 아래 한 글자 요일. 오늘 칸은 요일 대신 "오늘"이다. */
     fun dayLabel(cell: WeekDayCell): String = if (cell.isToday) "오늘" else dayShortName(cell.dayOfWeek)

@@ -65,7 +65,7 @@ class DefaultGrowthRepositoryTest {
                                     LocalDate.of(2026, 10, 20) to DayResult.MISSED,
                                 ),
                         ),
-                    workoutStreak = WorkoutStreak(weeks = 2, longestWeeks = 3),
+                    workoutStreak = WorkoutStreak(weeks = 2, longestWeeks = 3, lastJudgedWeekStart = LocalDate.of(2026, 10, 12)),
                 ),
                 summary,
             )
@@ -78,7 +78,7 @@ class DefaultGrowthRepositoryTest {
 
             assertEquals(false, summary.started)
             assertEquals(DietStreak(days = 0, longestDays = 0, thisWeek = emptyMap()), summary.dietStreak)
-            assertEquals(WorkoutStreak(weeks = 0, longestWeeks = 0), summary.workoutStreak)
+            assertEquals(WorkoutStreak(weeks = 0, longestWeeks = 0, lastJudgedWeekStart = null), summary.workoutStreak)
         }
 
     @Test
