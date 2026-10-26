@@ -64,7 +64,7 @@ class StreakDetailContentTest {
                 .copy(
                     today = LocalDate.of(2027, 1, 1),
                     dietStreak = DietStreak(0, 0, emptyMap()),
-                    workoutStreak = WorkoutStreak(0, 0),
+                    workoutStreak = WorkoutStreak(0, 0, null),
                 ).toDetailContent()
 
         assertEquals(LocalDate.of(2026, 12, 28), content.week.first().date)

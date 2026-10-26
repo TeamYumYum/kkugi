@@ -35,7 +35,7 @@ class StreakDetailViewModelTest {
     @Test
     fun loadsCurrentAndBestRecords() =
         runTest {
-            val summary = GrowthSamples.ongoing.copy(dietStreak = DietStreak(0, 12, emptyMap()), workoutStreak = WorkoutStreak(2, 4))
+            val summary = GrowthSamples.ongoing.copy(dietStreak = DietStreak(0, 12, emptyMap()), workoutStreak = WorkoutStreak(2, 4, null))
             val viewModel = StreakDetailViewModel(FakeGrowthRepository(summary = summary))
             advanceUntilIdle()
 

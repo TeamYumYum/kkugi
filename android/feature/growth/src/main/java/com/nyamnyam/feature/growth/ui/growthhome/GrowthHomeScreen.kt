@@ -168,7 +168,7 @@ private fun GrowthHomeBody(
             icon = KkugiIcons.dumbbell,
             iconTint = KkugiTheme.colors.fgInformative,
             title = GrowthHomeTexts.workoutStreakTitle(content.workoutStreakWeeks),
-            caption = GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks),
+            caption = GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
             onOpenDetail = onOpenWorkoutStreak,
             detailDescription = "운동 스트릭 자세히",
         )
@@ -421,7 +421,7 @@ private fun HowStreaksGrowSection() {
         trailing = { KkugiBadge(text = "가정값", tone = KkugiBadgeTone.Neutral, variant = KkugiBadgeVariant.Outline) },
     )
     RuleRow(icon = KkugiIcons.forkSpoon, title = "식단 스트릭", detail = "하루 목표를 지킨 날마다 +1일. 놓친 날이 지나면 0일부터")
-    RuleRow(icon = KkugiIcons.dumbbell, title = "운동 스트릭", detail = "주간 목표 횟수를 채운 주마다 +1주. 일요일 밤에 반영")
+    RuleRow(icon = KkugiIcons.dumbbell, title = "운동 스트릭", detail = "주간 목표 횟수를 채우면 바로 +1주. 못 채운 주가 지나면 0주부터")
     RuleRow(icon = KkugiIcons.flame, title = "마일스톤", detail = "식단 3·7·30·100일에 뱃지. 운동은 미결")
 }
 
@@ -590,6 +590,17 @@ private fun GrowthHomeScreenOngoingPreview() {
     KkugiTheme {
         GrowthHomeScreen(
             uiState = GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()),
+            onRefresh = {},
+        )
+    }
+}
+
+@Preview(name = "이번 주 운동 달성", showBackground = true, widthDp = 360, heightDp = 1180)
+@Composable
+private fun GrowthHomeScreenWorkoutAchievedPreview() {
+    KkugiTheme {
+        GrowthHomeScreen(
+            uiState = GrowthHomeUiState(content = GrowthSamples.workoutAchievedThisWeek.toContent()),
             onRefresh = {},
         )
     }

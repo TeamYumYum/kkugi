@@ -87,7 +87,7 @@ fun StreakDetailScreen(
                             if (selectedType == StreakType.DIET) {
                                 "하루 목표를 달성하면 다음 날 1일이 쌓여요. 달성하지 못한 날이 지나면 0일부터 다시 시작해요. 최고 기록은 그대로 남아요."
                             } else {
-                                "주간 운동 목표를 채운 주가 끝나면 1주가 쌓여요. 목표를 채우지 못한 주가 끝나면 0주가 돼요. 최고 기록은 그대로 남아요."
+                                "주간 운동 목표를 채우면 그 주에 바로 1주가 쌓여요. 목표를 채우지 못한 주가 끝나면 0주가 돼요. 최고 기록은 그대로 남아요."
                             },
                         tone = KkugiCalloutTone.Warning,
                         modifier = Modifier.padding(horizontal = spacing.globalGutter, vertical = spacing.x4),

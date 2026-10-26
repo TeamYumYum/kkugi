@@ -31,10 +31,26 @@ class GrowthHomeTextsTest {
     }
 
     @Test
-    fun workoutCaptionTellsNextWeekWithoutCounts() {
-        // 플랜 S15P31E101-148 D2. 목표 횟수와 이번 주 운동 횟수는 서버가 주지 않아 문구에 넣지 않는다
-        assertEquals("이번 주 운동 목표를 채우면 일요일이 지나 3주째가 돼요.", GrowthHomeTexts.workoutStreakCaption(weeks = 2))
-        assertEquals("이번 주 운동 목표를 채우면 일요일이 지나 1주째가 돼요.", GrowthHomeTexts.workoutStreakCaption(weeks = 0))
+    fun workoutCaptionBeforeAchievingTellsNextWeeks() {
+        // 플랜 S15P31E101-245 T8. 목표를 채우면 주가 끝나기를 기다리지 않고 바로 늘어난다(REQ-GROWTH-13).
+        // 목표 횟수와 이번 주 운동 횟수는 서버가 주지 않아 문구에 넣지 않는다(플랜 S15P31E101-148 D2)
+        assertEquals(
+            "이번 주 운동 목표를 채우면 바로 3주째가 돼요.",
+            GrowthHomeTexts.workoutStreakCaption(weeks = 2, achievedThisWeek = false),
+        )
+        assertEquals(
+            "이번 주 운동 목표를 채우면 바로 1주째가 돼요.",
+            GrowthHomeTexts.workoutStreakCaption(weeks = 0, achievedThisWeek = false),
+        )
+    }
+
+    @Test
+    fun workoutCaptionAfterAchieving() {
+        // 플랜 S15P31E101-245 T9. 채운 주는 이미 주수에 들어 있으므로 다음 주에 채웠을 때의 주수를 알려 준다
+        assertEquals(
+            "이번 주 운동 목표를 채웠어요. 다음 주에도 채우면 4주째가 돼요.",
+            GrowthHomeTexts.workoutStreakCaption(weeks = 3, achievedThisWeek = true),
+        )
     }
 
     @Test

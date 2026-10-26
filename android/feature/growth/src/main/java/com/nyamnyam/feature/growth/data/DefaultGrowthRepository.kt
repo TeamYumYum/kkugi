@@ -53,7 +53,12 @@ private fun GrowthSummaryResponse.toSummary(today: LocalDate): GrowthSummary =
                         day.date.toLocalDate() to if (day.achieved) DayResult.ACHIEVED else DayResult.MISSED
                     },
             ),
-        workoutStreak = WorkoutStreak(weeks = workout.currentWeeks, longestWeeks = workout.longestWeeks),
+        workoutStreak =
+            WorkoutStreak(
+                weeks = workout.currentWeeks,
+                longestWeeks = workout.longestWeeks,
+                lastJudgedWeekStart = workout.lastWeekStartDate?.toLocalDate(),
+            ),
     )
 
 /** 계약의 `format: date`는 생성 DTO에서 문자열이다. 읽지 못하면 `apiCall`처럼 [ApiException.UNKNOWN]으로 바꾼다. */
