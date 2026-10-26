@@ -44,7 +44,7 @@ python scripts/jira/create_issues.py --check
 items:
   - id: jira-script                  # 이 파일 안의 고유 식별자
     type: 작업                        # 에픽 | 스토리 | 작업 | 버그
-    summary: "[tools] Jira 업무 생성 스크립트 도입: REST API, YAML 계획"
+    summary: "[tools] Jira 업무 항목 생성 스크립트 도입"
     parent: S15P31E101-2              # 스토리·작업 필수. 에픽 키 또는 이 파일의 에픽 id
     priority: Medium                  # 필수. Highest | High | Medium | Low
     story_points: 3                   # 작업·버그 필수, 에픽·스토리 금지. 1 | 2 | 3 | 5 | 8
