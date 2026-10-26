@@ -14,8 +14,10 @@ internal object ProfileTexts {
     const val GENDER = "성별"
     const val ACTIVITY_LEVEL = "하루 활동량"
 
-    /** 몸무게를 고쳐도 체중 기록이 생기지 않음을 안내한다(REQ-MEMBER-08). 목표 칼로리를 다시 계산할지는 Coaching이 홈에서 묻는다(Q-COACH-16) */
-    const val WEIGHT_NOTE = "몸무게를 바꿔도 체중 기록은 남지 않아요"
+    /** 프로필의 몸무게는 온보딩 시작 체중이라 고칠 수 없다(S15P31E101-237). 현재 몸무게는 체중 기록에서 바꾼다 */
+    const val START_WEIGHT = "시작 체중"
+    const val CHANGE_WEIGHT = "체중 변경"
+    const val WEIGHT_NOTE = "시작 체중은 처음에 입력한 몸무게예요. 지금 몸무게는 체중 기록에서 바꿀 수 있어요"
 
     /** 활동량 칩의 짧은 이름(화면 설계 my-profile). 자세한 설명은 온보딩에서 봤다 */
     fun activityChip(level: ActivityLevel): String =

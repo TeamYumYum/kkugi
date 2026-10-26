@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.component.KkugiAppBar
 import com.nyamnyam.designsystem.component.KkugiBottomCta
 import com.nyamnyam.designsystem.component.KkugiButton
+import com.nyamnyam.designsystem.component.KkugiButtonSize
 import com.nyamnyam.designsystem.component.KkugiButtonVariant
 import com.nyamnyam.designsystem.component.KkugiCallout
 import com.nyamnyam.designsystem.component.KkugiCalloutTone
@@ -76,7 +77,7 @@ class ProfileActions(
     val onGenderSelect: (Gender) -> Unit = {},
     val onBirthDateChange: (String) -> Unit = {},
     val onHeightChange: (String) -> Unit = {},
-    val onWeightChange: (String) -> Unit = {},
+    val onChangeWeight: () -> Unit = {},
     val onActivityLevelSelect: (ActivityLevel) -> Unit = {},
     val onSave: () -> Unit = {},
     val onRetryLoad: () -> Unit = {},
@@ -162,7 +163,6 @@ private fun ProfileFields(
     val spacing = KkugiTheme.spacing
     val nickname = remember { FieldTarget() }
     val height = remember { FieldTarget() }
-    val weight = remember { FieldTarget() }
     val birthDate = remember { FieldTarget() }
     LaunchedEffect(focusFirstError) {
         if (!focusFirstError) return@LaunchedEffect
@@ -170,7 +170,6 @@ private fun ProfileFields(
             when {
                 errors.nickname != null -> nickname
                 errors.height != null -> height
-                errors.weight != null -> weight
                 errors.birthDate != null -> birthDate
                 else -> null
             }
@@ -229,15 +228,22 @@ private fun ProfileFields(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
             )
             KkugiTextField(
-                value = form.weight,
-                onValueChange = actions.onWeightChange,
-                modifier = Modifier.weight(1f).errorTarget(weight),
-                label = "몸무게",
+                value = form.startWeight,
+                onValueChange = {},
+                modifier = Modifier.weight(1f),
+                label = ProfileTexts.START_WEIGHT,
                 unit = "kg",
-                errorMessage = errors.weight?.let(OnboardingTexts::weightError),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                readOnly = true,
             )
         }
+        Spacer(modifier = Modifier.height(spacing.x2))
+        KkugiButton(
+            text = ProfileTexts.CHANGE_WEIGHT,
+            onClick = actions.onChangeWeight,
+            modifier = Modifier.align(Alignment.End),
+            size = KkugiButtonSize.Small,
+            variant = KkugiButtonVariant.NeutralOutline,
+        )
         Spacer(modifier = Modifier.height(spacing.x6))
         KkugiTextField(
             value = form.birthDate,
@@ -327,7 +333,7 @@ private val PreviewForm =
         gender = Gender.FEMALE,
         birthDate = "19980314",
         height = "163",
-        weight = "61.4",
+        startWeight = "61.4",
         activityLevel = ActivityLevel.MODERATE,
     )
 

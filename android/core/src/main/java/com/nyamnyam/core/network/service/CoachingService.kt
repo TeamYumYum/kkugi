@@ -1,6 +1,7 @@
 package com.nyamnyam.core.network.service
 
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordResponse
 import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
@@ -33,6 +34,13 @@ interface CoachingService {
         @Path("recordedOn") recordedOn: String,
         @Body body: WeightRecordPutRequest,
     ): Response<ApiResponseWeightRecordResponse>
+
+    /**
+     * 현재 몸무게. 가장 최근 날짜의 체중 기록이고, 기록이 없으면 온보딩 시작 체중과 `recordedOn=null`이다(S15P31E101-230).
+     * 오류: UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403
+     */
+    @GET("api/v1/weight-records/latest")
+    suspend fun getLatestWeightRecord(): Response<ApiResponseLatestWeightResponse>
 
     /** 기간 안의 내 체중 기록을 날짜 오름차순으로. `from`·`to` 모두 `yyyy-MM-dd`이고 기간은 366일까지다. 오류: INVALID_INPUT 400, 401, 403 */
     @GET("api/v1/weight-records")

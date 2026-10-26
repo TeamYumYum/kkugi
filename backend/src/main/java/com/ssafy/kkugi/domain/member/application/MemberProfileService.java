@@ -13,7 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 프로필 조회·수정 유스케이스(REQ-MEMBER-08). 수정은 회원을 쓰기 잠금으로 읽으므로, 겹치면 뒤쪽이 앞쪽의 커밋을 기다린 뒤 프로필 전체를 덮어써 나중에 저장한
- * 쪽이 이긴다(모델 문서 2.2). 잠금 없이 읽으면 두 요청의 바뀐 칸만 각각 저장되어 값이 섞인다. 프로필 몸무게를 고쳐도 Coaching의 체중 기록은 만들지 않는다.
+ * 쪽이 이긴다(모델 문서 2.2). 잠금 없이 읽으면 두 요청의 바뀐 칸만 각각 저장되어 값이 섞인다. 몸무게는 고치지 않는다. 프로필의 몸무게는 온보딩 시작 체중이고, 현재
+ * 몸무게는 Coaching 체중 기록이 갖는다(S15P31E101-237).
  */
 @Service
 @RequiredArgsConstructor
@@ -33,15 +34,22 @@ public class MemberProfileService {
         return member;
     }
 
-    /** 건강 목표나 신체 정보가 실제로 바뀌었을 때만 {@link MemberProfileChanged}를 발행한다(Q-MEMBER-08). */
+    /**
+     * 건강 목표나 신체 정보가 실제로 바뀌었을 때만 {@link MemberProfileChanged}를 발행한다(Q-MEMBER-08). 저장된 시작 체중을 그대로
+     * 넣으므로 몸무게는 바뀌지 않고, 변경 판정에도 들어가지 않는다. 온보딩 전이면 {@link ErrorCode#MEMBER_NOT_ONBOARDED}.
+     */
     @Transactional
-    public Member updateProfile(Long memberId, ProfileCommand command) {
+    public Member updateProfile(Long memberId, ProfileUpdateCommand command) {
         Member member =
                 memberRepository
                         .findByIdForUpdate(memberId)
                         .orElseThrow(
                                 () -> new BusinessException(ErrorCode.NOT_FOUND, "회원을 찾을 수 없다"));
-        BodyInfo bodyInfo = command.toBodyInfo(clock.today());
+        if (!member.isOnboarded()) {
+            throw new BusinessException(ErrorCode.MEMBER_NOT_ONBOARDED);
+        }
+        BodyInfo bodyInfo =
+                command.toBodyInfo(clock.today(), member.getProfile().getBodyInfo().getWeight());
         boolean changed =
                 member.updateProfile(command.toNickname(), bodyInfo, command.healthGoal());
         if (changed) {

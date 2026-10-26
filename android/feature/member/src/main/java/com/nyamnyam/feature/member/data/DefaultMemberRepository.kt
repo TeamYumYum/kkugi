@@ -14,10 +14,12 @@ import com.nyamnyam.core.network.generated.model.OnboardingRequest
 import com.nyamnyam.core.network.generated.model.ProfileUpdateRequest
 import com.nyamnyam.core.network.generated.model.SocialLoginRequest
 import com.nyamnyam.core.network.service.AuthService
+import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.MemberService
 import com.nyamnyam.feature.member.data.model.ActivityLevel
 import com.nyamnyam.feature.member.data.model.Gender
 import com.nyamnyam.feature.member.data.model.HealthGoal
+import com.nyamnyam.feature.member.data.model.LatestWeightResult
 import com.nyamnyam.feature.member.data.model.LoginFailure
 import com.nyamnyam.feature.member.data.model.LoginResult
 import com.nyamnyam.feature.member.data.model.MemberProfile
@@ -57,6 +59,7 @@ class DefaultMemberRepository
     internal constructor(
         private val authService: AuthService,
         private val memberService: MemberService,
+        private val coachingService: CoachingService,
         private val tokenStore: AuthTokenStore,
         private val sessionStore: MemberSessionStore,
         private val startCheckTimeout: Duration,
@@ -68,11 +71,22 @@ class DefaultMemberRepository
         constructor(
             authService: AuthService,
             memberService: MemberService,
+            coachingService: CoachingService,
             tokenStore: AuthTokenStore,
             sessionStore: MemberSessionStore,
             authSession: AuthSession,
             kakaoSignOut: KakaoSignOut,
-        ) : this(authService, memberService, tokenStore, sessionStore, START_CHECK_TIMEOUT, authSession, kakaoSignOut, LOGOUT_TIMEOUT)
+        ) : this(
+            authService,
+            memberService,
+            coachingService,
+            tokenStore,
+            sessionStore,
+            START_CHECK_TIMEOUT,
+            authSession,
+            kakaoSignOut,
+            LOGOUT_TIMEOUT,
+        )
 
         override suspend fun load(): List<String> = emptyList()
 
@@ -166,6 +180,17 @@ class DefaultMemberRepository
                 }
             val profile = response.toProfile() ?: return ProfileLoadResult.Failure
             return ProfileLoadResult.Loaded(profile)
+        }
+
+        /** 현재 몸무게는 Coaching 체중 기록에서 읽는다(S15P31E101-230). 마이 화면만 쓰므로 온보딩 전 판정은 프로필 조회에 맡긴다 */
+        override suspend fun loadLatestWeight(): LatestWeightResult {
+            val response =
+                try {
+                    apiCall({ coachingService.getLatestWeightRecord() }) { it.data }
+                } catch (e: ApiException) {
+                    return if (e.code in TOKEN_REJECTED) LatestWeightResult.LoginRequired else LatestWeightResult.Failure
+                }
+            return LatestWeightResult.Loaded(response.weightKg)
         }
 
         override suspend fun updateProfile(profile: MemberProfile): ProfileUpdateResult {
@@ -309,7 +334,7 @@ class DefaultMemberRepository
                         },
                     birthDate = birthDate,
                     heightCm = heightCm,
-                    weightKg = weightKg,
+                    startWeightKg = startWeightKg,
                     activityLevel =
                         when (activityLevel) {
                             MemberProfileResponse.ActivityLevel.SEDENTARY -> ActivityLevel.SEDENTARY
@@ -337,7 +362,6 @@ class DefaultMemberRepository
                         },
                     birthDate = birthDate.toString(),
                     heightCm = heightCm,
-                    weightKg = weightKg,
                     activityLevel =
                         when (activityLevel) {
                             ActivityLevel.SEDENTARY -> ProfileUpdateRequest.ActivityLevel.SEDENTARY

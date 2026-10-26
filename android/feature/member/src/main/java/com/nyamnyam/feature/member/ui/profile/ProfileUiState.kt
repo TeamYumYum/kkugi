@@ -32,6 +32,7 @@ enum class ProfileExit {
  *
  * @property birthDate 생년월일 숫자(최대 8자리). 화면에서는 점을 넣어 보여 준다
  * @property height 키 글자. 서버 값 `163.00`은 `163`으로 보여 준다
+ * @property startWeight 시작 체중 글자. 읽기만 하고 고치지 않는다. 현재 몸무게는 체중 기록 화면에서 바꾼다(S15P31E101-237)
  */
 data class ProfileForm(
     val nickname: String,
@@ -39,7 +40,7 @@ data class ProfileForm(
     val gender: Gender,
     val birthDate: String,
     val height: String,
-    val weight: String,
+    val startWeight: String,
     val activityLevel: ActivityLevel,
 )
 
@@ -48,7 +49,6 @@ data class ProfileErrors(
     val nickname: NicknameError? = null,
     val birthDate: BirthDateError? = null,
     val height: MeasureError? = null,
-    val weight: MeasureError? = null,
 )
 
 /**

@@ -4,10 +4,12 @@ import com.nyamnyam.core.auth.AuthSession
 import com.nyamnyam.core.auth.MemberSession
 import com.nyamnyam.core.network.networkConverterFactory
 import com.nyamnyam.core.network.service.AuthService
+import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.MemberService
 import com.nyamnyam.feature.member.data.model.ActivityLevel
 import com.nyamnyam.feature.member.data.model.Gender
 import com.nyamnyam.feature.member.data.model.HealthGoal
+import com.nyamnyam.feature.member.data.model.LatestWeightResult
 import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.OnboardingRejection
 import com.nyamnyam.feature.member.data.model.ProfileLoadResult
@@ -45,6 +47,7 @@ class DefaultMemberRepositoryProfileTest {
             DefaultMemberRepository(
                 retrofit.create(AuthService::class.java),
                 retrofit.create(MemberService::class.java),
+                retrofit.create(CoachingService::class.java),
                 tokenStore,
                 sessionStore,
                 startCheckTimeout = 500.milliseconds,
@@ -69,7 +72,7 @@ class DefaultMemberRepositoryProfileTest {
         birthDate: String = "1998-03-14",
     ) = MockResponse().setBody(
         """{"success":true,"data":{"nickname":"$nickname","healthGoal":"LOSE","gender":"FEMALE","birthDate":"$birthDate",""" +
-            """"heightCm":163.0,"weightKg":61.4,"activityLevel":"MODERATE","onboardedAt":"2026-10-20T10:00:00+09:00"},"error":null}""",
+            """"heightCm":163.0,"startWeightKg":61.4,"activityLevel":"MODERATE","onboardedAt":"2026-10-20T10:00:00+09:00"},"error":null}""",
     )
 
     @Test
@@ -90,7 +93,7 @@ class DefaultMemberRepositoryProfileTest {
                         gender = Gender.FEMALE,
                         birthDate = LocalDate.of(1998, 3, 14),
                         heightCm = BigDecimal("163.0"),
-                        weightKg = BigDecimal("61.4"),
+                        startWeightKg = BigDecimal("61.4"),
                         activityLevel = ActivityLevel.MODERATE,
                     ),
                 ),
@@ -98,6 +101,7 @@ class DefaultMemberRepositoryProfileTest {
             )
         }
 
+    /** S15P31E101-237 플랜 T8. 수정 요청에 몸무게를 보내지 않는다. 시작 체중은 서버가 그대로 둔다 */
     @Test
     fun updateProfileSendsWholeProfile() =
         runTest {
@@ -110,12 +114,48 @@ class DefaultMemberRepositoryProfileTest {
             assertEquals("/api/v1/members/me/profile", request.path)
             assertEquals(
                 """{"nickname":"꾸기 왕","healthGoal":"GAIN","gender":"MALE","birthDate":"1990-01-02",""" +
-                    """"heightCm":175.56,"weightKg":68.00,"activityLevel":"VERY_ACTIVE"}""",
+                    """"heightCm":175.56,"activityLevel":"VERY_ACTIVE"}""",
                 request.body.readUtf8(),
             )
             val updated = (result as ProfileUpdateResult.Updated).profile
             assertEquals("꾸기 왕", updated.nickname)
             assertEquals(LocalDate.of(1998, 3, 14), updated.birthDate)
+        }
+
+    /** S15P31E101-237 플랜 T9. 현재 몸무게는 Coaching 최신 체중 API에서 읽는다 */
+    @Test
+    fun loadLatestWeightReadsLatestRecord() =
+        runTest {
+            server.enqueue(
+                MockResponse().setBody("""{"success":true,"data":{"weightKg":64.5,"recordedOn":"2026-10-22"},"error":null}"""),
+            )
+
+            val result = repository.loadLatestWeight()
+
+            val request = server.takeRequest()
+            assertEquals("GET", request.method)
+            assertEquals("/api/v1/weight-records/latest", request.path)
+            assertEquals(LatestWeightResult.Loaded(BigDecimal("64.5")), result)
+        }
+
+    /** S15P31E101-237 플랜 T9. 기록이 없어 날짜가 null이어도 시작 체중을 읽는다 */
+    @Test
+    fun loadLatestWeightReadsStartWeightWithoutDate() =
+        runTest {
+            server.enqueue(MockResponse().setBody("""{"success":true,"data":{"weightKg":70.0,"recordedOn":null},"error":null}"""))
+
+            assertEquals(LatestWeightResult.Loaded(BigDecimal("70.0")), repository.loadLatestWeight())
+        }
+
+    /** S15P31E101-237 플랜 T9. 401은 다시 로그인, 그 밖의 실패는 실패다 */
+    @Test
+    fun loadLatestWeightMapsFailures() =
+        runTest {
+            server.enqueue(error(401, "UNAUTHORIZED"))
+            assertEquals(LatestWeightResult.LoginRequired, repository.loadLatestWeight())
+
+            server.enqueue(error(500, "INTERNAL_ERROR"))
+            assertEquals(LatestWeightResult.Failure, repository.loadLatestWeight())
         }
 
     /** 조회 응답의 생년월일을 읽지 못하면 보여 줄 프로필이 없으므로 실패다 */
@@ -207,7 +247,7 @@ class DefaultMemberRepositoryProfileTest {
                 gender = Gender.MALE,
                 birthDate = LocalDate.of(1990, 1, 2),
                 heightCm = BigDecimal("175.56"),
-                weightKg = BigDecimal("68.00"),
+                startWeightKg = BigDecimal("68.00"),
                 activityLevel = ActivityLevel.VERY_ACTIVE,
             )
     }

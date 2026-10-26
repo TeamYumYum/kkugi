@@ -2,6 +2,7 @@ package com.nyamnyam.feature.coaching.data
 
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseMemberProfileResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordResponse
@@ -45,7 +46,7 @@ class DefaultWeightRecordRepositoryTest {
     private val profileBody =
         """
         {"success":true,"data":{"nickname":"지현","healthGoal":"LOSE","gender":"FEMALE","birthDate":"1998-03-14","heightCm":163.00,
-        "weightKg":61.40,"activityLevel":"MODERATE","onboardedAt":"2026-10-20T10:00:00+09:00"},"error":null}
+        "startWeightKg":61.40,"activityLevel":"MODERATE","onboardedAt":"2026-10-20T10:00:00+09:00"},"error":null}
         """.trimIndent()
 
     private fun putBody(kg: String) = """{"success":true,"data":{"recordedOn":"2026-10-22","weightKg":$kg},"error":null}"""
@@ -198,6 +199,8 @@ class DefaultWeightRecordRepositoryTest {
         var lastPutBody: WeightRecordPutRequest? = null
 
         override suspend fun dailySummary(date: String): Response<ApiResponseDailySummaryResponse> = error("not used")
+
+        override suspend fun getLatestWeightRecord(): Response<ApiResponseLatestWeightResponse> = error("not used")
 
         override suspend fun putWeightRecord(
             recordedOn: String,

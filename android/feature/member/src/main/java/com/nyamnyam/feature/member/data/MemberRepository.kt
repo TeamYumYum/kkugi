@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.member.data
 
+import com.nyamnyam.feature.member.data.model.LatestWeightResult
 import com.nyamnyam.feature.member.data.model.LoginResult
 import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.OnboardingProfile
@@ -53,7 +54,13 @@ interface MemberRepository {
     suspend fun loadProfile(): ProfileLoadResult
 
     /**
-     * 프로필을 통째로 저장한다(REQ-MEMBER-08·09). 서버가 입력을 거절하면 [ProfileUpdateResult.Rejected],
+     * 현재 몸무게를 읽는다. 가장 최근 체중 기록이고, 기록이 없으면 시작 체중이다(S15P31E101-237). 실패는 예외 대신 [LatestWeightResult]로
+     * 돌려준다. 토큰이 통하지 않으면 [LatestWeightResult.LoginRequired], 그 밖의 실패는 [LatestWeightResult.Failure]다
+     */
+    suspend fun loadLatestWeight(): LatestWeightResult
+
+    /**
+     * 프로필을 통째로 저장한다(REQ-MEMBER-08·09). 몸무게는 보내지 않으며 시작 체중은 바뀌지 않는다. 서버가 입력을 거절하면 [ProfileUpdateResult.Rejected],
      * 토큰이 통하지 않으면 [ProfileUpdateResult.LoginRequired], 그 밖의 실패는 [ProfileUpdateResult.Failure]다.
      */
     suspend fun updateProfile(profile: MemberProfile): ProfileUpdateResult

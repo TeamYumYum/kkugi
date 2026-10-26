@@ -17,7 +17,6 @@ import com.nyamnyam.feature.member.data.model.NicknameError
 import com.nyamnyam.feature.member.data.model.OnboardingRejection
 import com.nyamnyam.feature.member.data.model.ProfileLoadResult
 import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
-import com.nyamnyam.feature.member.data.model.WeightKg
 import com.nyamnyam.feature.member.data.model.errorOrNull
 import com.nyamnyam.feature.member.data.model.valueOrNull
 import com.nyamnyam.feature.member.ui.onboarding.birthDateInput
@@ -32,12 +31,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 
 /**
  * 프로필을 서버에서 읽어 입력란에 채우고, "저장하기"를 누르면 온보딩과 같은 규칙으로 확인한 뒤 통째로 저장한다(REQ-MEMBER-08·09).
+ * 몸무게는 온보딩 시작 체중이라 보여 주기만 하고 고치거나 보내지 않는다. 현재 몸무게는 체중 기록 화면에서 바꾼다(S15P31E101-237).
  * 의존성은 Repository 인터페이스만 받는다(규칙 viewmodel-repository-only).
  *
  * 고치던 입력은 [SavedStateHandle]에 남겨 화면 회전과 프로세스 복원 뒤에도 이어 쓴다. 복원했으면 서버를 다시 부르지 않는다.
@@ -90,10 +91,6 @@ class ProfileViewModel internal constructor(
         updateForm({ it.copy(height = decimalInput(text)) }) { it.copy(height = null) }
     }
 
-    fun onWeightChange(text: String) {
-        updateForm({ it.copy(weight = decimalInput(text)) }) { it.copy(weight = null) }
-    }
-
     fun onActivityLevelSelect(level: ActivityLevel) {
         updateForm({ it.copy(activityLevel = level) }) { it }
     }
@@ -106,13 +103,11 @@ class ProfileViewModel internal constructor(
         val nickname = Nickname.check(form.nickname)
         val birthDate = BirthDate.check(form.birthDate, today())
         val height = HeightCm.check(form.height)
-        val weight = WeightKg.check(form.weight)
         val errors =
             ProfileErrors(
                 nickname = nickname.errorOrNull(),
                 birthDate = birthDate.errorOrNull(),
                 height = height.errorOrNull(),
-                weight = weight.errorOrNull(),
             )
         if (errors != ProfileErrors()) {
             update { it.copy(errors = errors) }
@@ -125,7 +120,7 @@ class ProfileViewModel internal constructor(
                 gender = form.gender,
                 birthDate = birthDate.valueOrNull()!!,
                 heightCm = height.valueOrNull()!!,
-                weightKg = weight.valueOrNull()!!,
+                startWeightKg = BigDecimal(form.startWeight),
                 activityLevel = form.activityLevel,
             )
         update { it.copy(isSaving = true, errors = ProfileErrors()) }
@@ -194,7 +189,8 @@ class ProfileViewModel internal constructor(
                 )
             OnboardingRejection.NICKNAME_CHARACTER -> ProfileErrors(nickname = NicknameError.INVALID_CHARACTER)
             OnboardingRejection.HEIGHT_OUT_OF_RANGE -> ProfileErrors(height = MeasureError.OUT_OF_RANGE)
-            OnboardingRejection.WEIGHT_OUT_OF_RANGE -> ProfileErrors(weight = MeasureError.OUT_OF_RANGE)
+            // 수정 요청에는 몸무게가 없어 서버가 이 이유로 거절하지 않는다. 표시할 입력란도 없다
+            OnboardingRejection.WEIGHT_OUT_OF_RANGE -> ProfileErrors()
             OnboardingRejection.BIRTH_DATE_IN_FUTURE -> ProfileErrors(birthDate = BirthDateError.FUTURE)
             OnboardingRejection.UNDER_MIN_AGE -> ProfileErrors(birthDate = BirthDateError.TOO_YOUNG)
         }
@@ -222,7 +218,7 @@ class ProfileViewModel internal constructor(
         savedStateHandle[KEY_GENDER] = form.gender.name
         savedStateHandle[KEY_BIRTH_DATE] = form.birthDate
         savedStateHandle[KEY_HEIGHT] = form.height
-        savedStateHandle[KEY_WEIGHT] = form.weight
+        savedStateHandle[KEY_START_WEIGHT] = form.startWeight
         savedStateHandle[KEY_ACTIVITY_LEVEL] = form.activityLevel.name
     }
 
@@ -233,21 +229,21 @@ class ProfileViewModel internal constructor(
         val gender = savedStateHandle.get<String>(KEY_GENDER)?.let(Gender::valueOf)
         val birthDate = savedStateHandle.get<String>(KEY_BIRTH_DATE)
         val height = savedStateHandle.get<String>(KEY_HEIGHT)
-        val weight = savedStateHandle.get<String>(KEY_WEIGHT)
+        val startWeight = savedStateHandle.get<String>(KEY_START_WEIGHT)
         val activityLevel = savedStateHandle.get<String>(KEY_ACTIVITY_LEVEL)?.let(ActivityLevel::valueOf)
         if (nickname == null ||
             healthGoal == null ||
             gender == null ||
             birthDate == null ||
             height == null ||
-            weight == null ||
+            startWeight == null ||
             activityLevel == null
         ) {
             return ProfileUiState()
         }
         return ProfileUiState(
             status = ProfileStatus.READY,
-            form = ProfileForm(nickname, healthGoal, gender, birthDate, height, weight, activityLevel),
+            form = ProfileForm(nickname, healthGoal, gender, birthDate, height, startWeight, activityLevel),
         )
     }
 
@@ -259,10 +255,10 @@ class ProfileViewModel internal constructor(
         const val KEY_GENDER = "profile.gender"
         const val KEY_BIRTH_DATE = "profile.birthDate"
         const val KEY_HEIGHT = "profile.height"
-        const val KEY_WEIGHT = "profile.weight"
+        const val KEY_START_WEIGHT = "profile.startWeight"
         const val KEY_ACTIVITY_LEVEL = "profile.activityLevel"
 
-        /** 서버 값을 입력란 글자로 바꾼다. 키·몸무게는 끝의 0을 지우고(`163.00` -> `163`), 생년월일은 숫자 8자리로 둔다 */
+        /** 서버 값을 입력란 글자로 바꾼다. 키·시작 체중은 끝의 0을 지우고(`163.00` -> `163`), 생년월일은 숫자 8자리로 둔다 */
         fun formOf(profile: MemberProfile): ProfileForm =
             ProfileForm(
                 nickname = profile.nickname,
@@ -270,7 +266,7 @@ class ProfileViewModel internal constructor(
                 gender = profile.gender,
                 birthDate = birthDateInput(profile.birthDate.toString()),
                 height = profile.heightCm.stripTrailingZeros().toPlainString(),
-                weight = profile.weightKg.stripTrailingZeros().toPlainString(),
+                startWeight = profile.startWeightKg.stripTrailingZeros().toPlainString(),
                 activityLevel = profile.activityLevel,
             )
     }

@@ -53,7 +53,8 @@ public class MemberController {
     @Operation(
             summary = "내 프로필 조회",
             description =
-                    "닉네임, 건강 목표, 신체 정보, 온보딩 시각을 돌려준다."
+                    "닉네임, 건강 목표, 신체 정보, 온보딩 시각을 돌려준다. startWeightKg는 온보딩 때 입력한 시작 체중이고,"
+                            + " 현재 몸무게는 GET /api/v1/weight-records/latest로 읽는다."
                             + " 오류: MEMBER_NOT_ONBOARDED 403(온보딩 전 회원이거나 토큰의 회원이 없음), UNAUTHORIZED 401")
     @GetMapping("/me/profile")
     public ResponseEntity<ApiResponse<MemberProfileResponse>> getProfile(
@@ -66,10 +67,11 @@ public class MemberController {
     @Operation(
             summary = "내 프로필 수정",
             description =
-                    "일곱 항목을 받아 프로필을 통째로 바꾸고 바뀐 프로필을 돌려준다. 몸무게를 바꿔도 체중 기록은 생기지 않는다."
+                    "여섯 항목을 받아 프로필을 통째로 바꾸고 바뀐 프로필을 돌려준다. 몸무게는 받지 않고 시작 체중은 그대로다."
+                            + " 몸무게를 바꾸려면 PUT /api/v1/weight-records/{recordedOn}으로 체중을 기록한다."
                             + " 오류: INVALID_INPUT 400(빠진 항목·모르는 값·1900-01-01보다 이른 생년월일),"
                             + " MEMBER_NICKNAME_LENGTH·MEMBER_NICKNAME_CHARACTER·MEMBER_HEIGHT_OUT_OF_RANGE·"
-                            + "MEMBER_WEIGHT_OUT_OF_RANGE·MEMBER_BIRTH_DATE_IN_FUTURE·MEMBER_UNDER_MIN_AGE 400,"
+                            + "MEMBER_BIRTH_DATE_IN_FUTURE·MEMBER_UNDER_MIN_AGE 400,"
                             + " MEMBER_NOT_ONBOARDED 403(온보딩 전 회원이거나 토큰의 회원이 없음), UNAUTHORIZED 401")
     @PutMapping("/me/profile")
     public ResponseEntity<ApiResponse<MemberProfileResponse>> updateProfile(

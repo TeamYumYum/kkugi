@@ -25,7 +25,7 @@ public class LatestWeightService {
     public Optional<LatestWeight> latest(long memberId) {
         return memberProfiles
                 .findProfile(memberId)
-                .map(MemberProfileSnapshot::weightKg)
+                .map(MemberProfileSnapshot::startWeightKg)
                 .map(startWeightKg -> resolve(memberId, startWeightKg));
     }
 

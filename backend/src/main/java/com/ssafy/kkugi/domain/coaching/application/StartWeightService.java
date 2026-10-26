@@ -28,7 +28,7 @@ public class StartWeightService {
     public boolean recordStartWeight(long memberId) {
         return memberProfiles
                 .findProfile(memberId)
-                .map(profile -> recordIfAbsent(memberId, WeightKg.of(profile.weightKg())))
+                .map(profile -> recordIfAbsent(memberId, WeightKg.of(profile.startWeightKg())))
                 .orElse(false);
     }
 
