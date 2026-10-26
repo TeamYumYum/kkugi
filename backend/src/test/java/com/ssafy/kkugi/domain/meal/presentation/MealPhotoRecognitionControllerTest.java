@@ -20,6 +20,7 @@ import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.Failed;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.Recognized;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.RecognizedFood;
+import com.ssafy.kkugi.domain.meal.model.ExifFixtures;
 import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
 import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
@@ -228,6 +229,18 @@ class MealPhotoRecognitionControllerTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("private")))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(content().bytes(photo));
+    }
+
+    // S15P31E101-202 플랜 T26. 위치 정보는 관리자 사진 조회만 지운다. 회원 본인의 사진은 올린 그대로다
+    @Test
+    void 회원_본인의_사진은_위치_정보도_그대로_돌려준다() throws Exception {
+        given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
+        byte[] photo = ExifFixtures.jpegWithGps();
+        long id = recognitionId(mockMvc.perform(upload(MEMBER, image(photo))).andReturn());
+
+        mockMvc.perform(authorized(get(PATH + "/" + id + "/photo"), MEMBER))
+                .andExpect(status().isOk())
                 .andExpect(content().bytes(photo));
     }
 

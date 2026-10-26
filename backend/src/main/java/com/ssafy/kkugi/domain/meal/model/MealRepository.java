@@ -46,6 +46,22 @@ public interface MealRepository extends Repository<Meal, Long> {
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to);
 
+    /**
+     * Admin 공개 조회 전용(docs/design/models/meal.md 6장). 식사한 시각이 {@code from} 이상 {@code to} 미만인 모든 회원의
+     * 사진 식사이며 지운 식사도 넣는다. 검수 화면은 회원을 구분하지 않으므로 회원 조건이 없다. 항목을 함께 읽는다.
+     */
+    @EntityGraph(attributePaths = "items")
+    @Query(
+            "select m from Meal m"
+                    + " where m.photoRecognitionId is not null"
+                    + " and m.eatenAt >= :from and m.eatenAt < :to")
+    List<Meal> findPhotoMealsByEatenAtRange(
+            @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /** Admin 공개 조회 전용. 사진 인식을 가리키는 식사이며 지운 식사도 찾는다. 회원 조건이 없다. 항목을 함께 읽는다. */
+    @EntityGraph(attributePaths = "items")
+    Optional<Meal> findByPhotoRecognitionId(Long photoRecognitionId);
+
     /** 회원 자신의 식사만 찾는다. 다른 회원의 식사는 없는 식사와 같게 비어 있다(REQ-NF-02). */
     Optional<Meal> findByIdAndMemberId(Long id, Long memberId);
 

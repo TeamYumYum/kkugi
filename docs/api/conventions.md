@@ -58,6 +58,7 @@
 | 실패 | 오류 코드의 상태(5장) | `error.code`·`error.message` | 코드 |
 
 - 음식 인식 사진 조회 `GET /api/v1/food-recognitions/{recognitionId}/photo`는 이미지 바이트를 그대로 반환한다. `Content-Type`은 판별한 이미지 형식이고, `Cache-Control: private, no-store` 및 `X-Content-Type-Options: nosniff`가 붙는다. 본인 소유 사진만 조회할 수 있으며 다른 회원의 것은 404다. 오류 응답은 `ApiResponse` JSON이다(S15P31E101-174).
+- 관리자 검수 사진 조회 `GET /api/v1/admin/correction-pairs/{photoRecognitionId}/photo`도 이미지 바이트를 그대로 반환하며 헤더는 위와 같다. ADMIN만 부를 수 있고, 위치 정보(GPS)를 지운 사진을 준다. 검수 대상이 아니면 404, 위치 정보를 지웠는지 확인할 수 없는 사진이면 500 `INTERNAL_ERROR`다(S15P31E101-202, [Meal 모델](../design/models/meal.md) 6장).
 
 - `null` 필드는 생략하지 않고 `null`로 보낸다. 생성 타입에서 optional과 nullable이 구분되도록 `@Schema(nullable = true)`를 적는다 (가정).
 - 페이징은 offset 방식. `page` 0부터, `size` 기본 20·최대 100, `sort=field,desc` (가정). 무한 스크롤이 필요한 목록(식사 기록 등)은 날짜 범위 조회로 대신한다.
