@@ -4,6 +4,7 @@ import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseGrowthSummaryResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordResponse
 import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
@@ -213,5 +214,7 @@ class DefaultHomeRepositoryTest {
             from: String,
             to: String,
         ): Response<ApiResponseWeightRecordListResponse> = error("홈은 부르지 않는다")
+
+        override suspend fun getLatestWeightRecord(): Response<ApiResponseLatestWeightResponse> = error("홈은 부르지 않는다")
     }
 }

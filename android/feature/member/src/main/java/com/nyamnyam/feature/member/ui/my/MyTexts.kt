@@ -19,6 +19,9 @@ internal object MyTexts {
     /** 아직 값이 없는 요약 칸. 화면에는 줄표를, 스크린 리더에는 문장을 보인다 */
     const val NOT_READY_VALUE = "—"
     const val NOT_READY_SPOKEN = "아직 준비 중이에요"
+
+    /** 현재 몸무게를 읽지 못해 "—"인 칸을 스크린 리더가 읽는 말(S15P31E101-237 리뷰 3) */
+    const val WEIGHT_UNAVAILABLE_SPOKEN = "몸무게를 불러오지 못했어요"
     const val MY_INFO = "내 정보"
     const val EDIT_GOAL = "내 목표 수정"
     const val BODY_INFO = "신체 정보"
@@ -34,12 +37,13 @@ internal object MyTexts {
     /** 서버 값 `163.00`을 `163cm`로 보여 준다. 프로필 입력란과 같이 끝의 0을 지운다 */
     fun heightCm(value: BigDecimal): String = "${plain(value)}cm"
 
-    fun weightKg(value: BigDecimal): String = "${plain(value)}kg"
+    /** 현재 몸무게. 읽지 못했으면 [NOT_READY_VALUE]다 */
+    fun weightKg(value: BigDecimal?): String = value?.let { "${plain(it)}kg" } ?: NOT_READY_VALUE
 
     /** 신체 정보 줄의 설명. 예: `163cm · 61.4kg` */
     fun bodySummary(
         height: BigDecimal,
-        weight: BigDecimal,
+        weight: BigDecimal?,
     ): String = "${heightCm(height)} · ${weightKg(weight)}"
 
     private fun plain(value: BigDecimal): String = value.stripTrailingZeros().toPlainString()

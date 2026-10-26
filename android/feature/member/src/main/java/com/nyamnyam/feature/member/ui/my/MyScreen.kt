@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -99,6 +100,7 @@ fun MyScreen(
                     profile != null ->
                         ProfileSummary(
                             profile = profile,
+                            latestWeightKg = uiState.latestWeightKg,
                             onEditProfile = actions.onEditProfile,
                             onOpenWeightRecords = actions.onOpenWeightRecords,
                         )
@@ -129,11 +131,13 @@ fun MyScreen(
 
 /**
  * 꾸기 그림과 닉네임, "프로필 수정", 요약 상자, "내 정보" 목록. "신체 정보" 아래의 "체중 기록" 줄은 Coaching의 체중 화면으로 가는 입구다(화면 설계 추천안 12,
- * S15P31E101-71). 그 줄의 부제는 프로필 몸무게다. 서버가 체중 기록으로 프로필 몸무게를 맞추므로 최근 체중과 같다.
+ * S15P31E101-71). 요약 상자의 몸무게, 신체 정보, 그 줄의 부제는 모두 현재 몸무게([latestWeightKg])다. 프로필의 시작 체중은 쓰지 않는다
+ * (S15P31E101-237). 현재 몸무게를 읽지 못했으면 세 곳 모두 "—"다.
  */
 @Composable
 private fun ProfileSummary(
     profile: MemberProfile,
+    latestWeightKg: BigDecimal?,
     onEditProfile: () -> Unit,
     onOpenWeightRecords: () -> Unit,
 ) {
@@ -176,7 +180,12 @@ private fun ProfileSummary(
                 modifier = Modifier.weight(1f),
             )
             SummaryDivider()
-            SummaryCell(label = MyTexts.WEIGHT, value = MyTexts.weightKg(profile.weightKg), modifier = Modifier.weight(1f))
+            SummaryCell(
+                label = MyTexts.WEIGHT,
+                value = MyTexts.weightKg(latestWeightKg),
+                spokenValue = if (latestWeightKg == null) MyTexts.WEIGHT_UNAVAILABLE_SPOKEN else null,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
     KkugiDivider()
@@ -190,19 +199,25 @@ private fun ProfileSummary(
     )
     KkugiListItem(
         title = MyTexts.BODY_INFO,
-        detail = MyTexts.bodySummary(profile.heightCm, profile.weightKg),
+        detail = MyTexts.bodySummary(profile.heightCm, latestWeightKg),
+        modifier = Modifier.weightUnavailableSemantics(latestWeightKg),
         prefix = { KkugiIcon(KkugiIcons.person, contentDescription = null, size = LIST_ICON_SIZE) },
         showChevron = true,
         onClick = onEditProfile,
     )
     KkugiListItem(
         title = MyTexts.WEIGHT_RECORDS,
-        detail = MyTexts.weightKg(profile.weightKg),
+        detail = MyTexts.weightKg(latestWeightKg),
+        modifier = Modifier.weightUnavailableSemantics(latestWeightKg),
         prefix = { KkugiIcon(KkugiIcons.needleScale, contentDescription = null, size = LIST_ICON_SIZE) },
         showChevron = true,
         onClick = onOpenWeightRecords,
     )
 }
+
+/** 현재 몸무게를 읽지 못해 "—"를 보일 때, 스크린 리더가 그 뜻을 함께 읽게 한다. 줄의 누르기 동작은 그대로 둔다 */
+private fun Modifier.weightUnavailableSemantics(latestWeightKg: BigDecimal?): Modifier =
+    if (latestWeightKg == null) semantics { stateDescription = MyTexts.WEIGHT_UNAVAILABLE_SPOKEN } else this
 
 /**
  * 요약 상자 한 칸. 스크린 리더는 "목표, 체중 감량"처럼 이름과 값을 한 번에 읽는다.
@@ -286,7 +301,7 @@ private val PreviewProfile =
         gender = Gender.FEMALE,
         birthDate = LocalDate.of(1998, 3, 14),
         heightCm = BigDecimal("163.00"),
-        weightKg = BigDecimal("61.40"),
+        startWeightKg = BigDecimal("63.00"),
         activityLevel = ActivityLevel.MODERATE,
     )
 
@@ -294,7 +309,11 @@ private val PreviewProfile =
 @Composable
 private fun MyScreenPreview() {
     KkugiTheme {
-        MyScreen(uiState = MyUiState(status = MyStatus.READY, profile = PreviewProfile), versionName = "0.1.0", actions = MyActions())
+        MyScreen(
+            uiState = MyUiState(status = MyStatus.READY, profile = PreviewProfile, latestWeightKg = BigDecimal("61.40")),
+            versionName = "0.1.0",
+            actions = MyActions(),
+        )
     }
 }
 

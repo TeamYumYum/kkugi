@@ -4,6 +4,7 @@ import com.nyamnyam.feature.member.data.FakeMemberRepository
 import com.nyamnyam.feature.member.data.model.ActivityLevel
 import com.nyamnyam.feature.member.data.model.Gender
 import com.nyamnyam.feature.member.data.model.HealthGoal
+import com.nyamnyam.feature.member.data.model.LatestWeightResult
 import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.ProfileLoadResult
 import com.nyamnyam.feature.member.ui.profile.ProfileExit
@@ -72,12 +73,13 @@ class MyViewModelTest {
             assertEquals(1, repository.profileLoads)
         }
 
-    /** S15P31E101-71: 체중 화면에서 돌아오면 프로필을 다시 읽어 바뀐 몸무게를 보여 준다 */
+    /** S15P31E101-71·237: 체중 화면에서 돌아오면 다시 읽어 바뀐 현재 몸무게를 보여 준다 */
     @Test
-    fun reloadsProfileAfterWeightRecords() =
+    fun reloadsLatestWeightAfterWeightRecords() =
         runTest {
-            val updated = PROFILE_A.copy(weightKg = BigDecimal("60.5"))
-            val repository = repository(ProfileLoadResult.Loaded(PROFILE_A), ProfileLoadResult.Loaded(updated))
+            val repository = repository(ProfileLoadResult.Loaded(PROFILE_A))
+            repository.latestWeightResults =
+                listOf(LatestWeightResult.Loaded(BigDecimal("61.4")), LatestWeightResult.Loaded(BigDecimal("60.5")))
             val viewModel = MyViewModel(repository)
             advanceUntilIdle()
 
@@ -85,8 +87,72 @@ class MyViewModelTest {
             viewModel.onResumed()
             advanceUntilIdle()
 
-            assertEquals(updated, viewModel.uiState.value.profile)
-            assertEquals(2, repository.profileLoads)
+            assertEquals(BigDecimal("60.5"), viewModel.uiState.value.latestWeightKg)
+            assertEquals(2, repository.latestWeightLoads)
+        }
+
+    /** S15P31E101-237 플랜 T12. 마이 화면의 몸무게는 프로필의 시작 체중이 아니라 현재 몸무게다 */
+    @Test
+    fun showsLatestWeightInsteadOfStartWeight() =
+        runTest {
+            val repository = repository(ProfileLoadResult.Loaded(PROFILE_A.copy(startWeightKg = BigDecimal("70.00"))))
+            repository.latestWeightResults = listOf(LatestWeightResult.Loaded(BigDecimal("64.5")))
+            val viewModel = MyViewModel(repository)
+            advanceUntilIdle()
+
+            assertEquals(BigDecimal("64.5"), viewModel.uiState.value.latestWeightKg)
+        }
+
+    /** S15P31E101-237 플랜 T13. 현재 몸무게만 읽지 못하면 프로필은 보여 주고 몸무게 칸만 비운다 */
+    @Test
+    fun latestWeightFailureLeavesOnlyWeightEmpty() =
+        runTest {
+            val repository = repository(ProfileLoadResult.Loaded(PROFILE_A))
+            repository.latestWeightResults = listOf(LatestWeightResult.Failure, LatestWeightResult.Loaded(BigDecimal("64.5")))
+            val viewModel = MyViewModel(repository)
+            val events = collectEvents(viewModel)
+            advanceUntilIdle()
+
+            assertEquals(MyStatus.READY, viewModel.uiState.value.status)
+            assertEquals(PROFILE_A, viewModel.uiState.value.profile)
+            assertNull(viewModel.uiState.value.latestWeightKg)
+            // 리뷰 2: 비어 있는 몸무게도 안내의 "다시 시도"로 다시 읽는다
+            assertEquals(listOf(MyEvent.RefreshFailed), events)
+
+            viewModel.onRetryRefresh()
+            advanceUntilIdle()
+
+            assertEquals(BigDecimal("64.5"), viewModel.uiState.value.latestWeightKg)
+        }
+
+    /** S15P31E101-237 리뷰 2. 다시 읽을 때 현재 몸무게만 실패하면 보이던 값을 두고 다시 시도를 안내한다 */
+    @Test
+    fun latestWeightRefreshFailureKeepsValueAndNotifies() =
+        runTest {
+            val repository = repository(ProfileLoadResult.Loaded(PROFILE_A))
+            repository.latestWeightResults = listOf(LatestWeightResult.Loaded(BigDecimal("61.4")), LatestWeightResult.Failure)
+            val viewModel = MyViewModel(repository)
+            val events = collectEvents(viewModel)
+            advanceUntilIdle()
+
+            viewModel.onOpenWeightRecords()
+            viewModel.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(BigDecimal("61.4"), viewModel.uiState.value.latestWeightKg)
+            assertEquals(listOf(MyEvent.RefreshFailed), events)
+        }
+
+    /** 현재 몸무게 조회가 토큰을 거절하면 다시 로그인한다 */
+    @Test
+    fun latestWeightLoginRequiredExitsToLogin() =
+        runTest {
+            val repository = repository(ProfileLoadResult.Loaded(PROFILE_A))
+            repository.latestWeightResults = listOf(LatestWeightResult.LoginRequired)
+            val viewModel = MyViewModel(repository)
+            advanceUntilIdle()
+
+            assertEquals(ProfileExit.LOGIN, viewModel.uiState.value.exit)
         }
 
     /** T2 */
@@ -284,10 +350,10 @@ class MyViewModelTest {
                 gender = Gender.FEMALE,
                 birthDate = LocalDate.of(1998, 3, 14),
                 heightCm = BigDecimal("163.00"),
-                weightKg = BigDecimal("61.40"),
+                startWeightKg = BigDecimal("61.40"),
                 activityLevel = ActivityLevel.MODERATE,
             )
-        val PROFILE_B = PROFILE_A.copy(weightKg = BigDecimal("60.20"), healthGoal = HealthGoal.MAINTAIN)
-        val PROFILE_C = PROFILE_A.copy(weightKg = BigDecimal("59.80"), healthGoal = HealthGoal.GAIN)
+        val PROFILE_B = PROFILE_A.copy(heightCm = BigDecimal("164.00"), healthGoal = HealthGoal.MAINTAIN)
+        val PROFILE_C = PROFILE_A.copy(heightCm = BigDecimal("165.00"), healthGoal = HealthGoal.GAIN)
     }
 }

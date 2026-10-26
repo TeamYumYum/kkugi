@@ -14,7 +14,7 @@
 | 회원(Member) | 꾸기에 프로필과 기록을 남기는 계정의 주체다. 같은 사람이 카카오와 구글로 각각 가입하면 서로 다른 회원으로 취급한다. | [Member: REQ-MEMBER-01·02, Q-MEMBER-02](./requirements/member.md) |
 | 온보딩(Onboarding) | 가입한 회원이 건강 목표와 신체 정보를 입력하여 첫 코칭 계획을 받기 위한 절차다. 로그인을 마쳤더라도 온보딩을 완료하지 않으면 홈에 들어갈 수 없다. | [Member: REQ-MEMBER-05·06·07](./requirements/member.md) |
 | 건강 목표(HealthGoal) | 회원이 코칭을 통해 지향하는 방향이다. 특정 날짜의 목표 칼로리인 하루 목표와 구분하며, 코칭 계획을 만드는 입력이다. | [Member: REQ-MEMBER-05](./requirements/member.md), [Coaching: REQ-COACH-01](./requirements/coaching.md) |
-| 프로필(Profile) | 회원의 현재 닉네임, 신체 정보, 건강 목표를 담는 정보다. 날짜별 변화를 남기는 체중 기록과 구분하며, 프로필의 몸무게를 고치는 것만으로 체중 기록이 생기지는 않는다. | [Member: REQ-MEMBER-08](./requirements/member.md) |
+| 프로필(Profile) | 회원의 현재 닉네임, 신체 정보, 건강 목표를 담는 정보다. 날짜별 변화를 남기는 체중 기록과 구분한다. 프로필의 몸무게는 온보딩 때 입력한 시작 체중이고 고치지 않으며, 현재 몸무게는 체중 기록이 갖는다(S15P31E101-237). | [Member: REQ-MEMBER-08](./requirements/member.md) |
 | 탈퇴(Account Withdrawal) | 회원이 서비스 이용을 끝내는 동작이다. 단순 로그아웃과 구분하며, 탈퇴 자체가 식사 사진·예측·수정 데이터의 삭제를 뜻하지는 않는다. 재가입 처리는 미결이다. | [Member: REQ-MEMBER-10, Q-MEMBER-09](./requirements/member.md), [공통: REQ-NF-09](./requirements/common.md) |
 
 ## 식사 기록

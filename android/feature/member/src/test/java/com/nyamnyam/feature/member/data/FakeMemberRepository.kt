@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.member.data
 
+import com.nyamnyam.feature.member.data.model.LatestWeightResult
 import com.nyamnyam.feature.member.data.model.LoginResult
 import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.OnboardingProfile
@@ -9,6 +10,7 @@ import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
 import com.nyamnyam.feature.member.data.model.SocialProvider
 import com.nyamnyam.feature.member.data.model.StartDestination
 import kotlinx.coroutines.CompletableDeferred
+import java.math.BigDecimal
 
 /**
  * ViewModel 단위 테스트에서 생성자로 넘기는 대역(Hilt 없이, ADR-06).
@@ -37,6 +39,7 @@ class FakeMemberRepository(
     var startDestination: StartDestination = StartDestination.LOGIN,
     var profileLoadResults: List<ProfileLoadResult> = listOf(ProfileLoadResult.Failure),
     var profileUpdateResults: List<ProfileUpdateResult>? = null,
+    var latestWeightResults: List<LatestWeightResult> = listOf(LatestWeightResult.Loaded(BigDecimal("61.4"))),
     var loadGate: CompletableDeferred<Unit>? = null,
     var updateGate: CompletableDeferred<Unit>? = null,
     var expiredNotice: Boolean = false,
@@ -87,6 +90,15 @@ class FakeMemberRepository(
         val result = profileLoadResults[minOf(profileLoads - 1, profileLoadResults.lastIndex)]
         loadGate?.await()
         return result
+    }
+
+    /** 현재 몸무게를 읽은 횟수 */
+    var latestWeightLoads = 0
+        private set
+
+    override suspend fun loadLatestWeight(): LatestWeightResult {
+        latestWeightLoads += 1
+        return latestWeightResults[minOf(latestWeightLoads - 1, latestWeightResults.lastIndex)]
     }
 
     override suspend fun updateProfile(profile: MemberProfile): ProfileUpdateResult {

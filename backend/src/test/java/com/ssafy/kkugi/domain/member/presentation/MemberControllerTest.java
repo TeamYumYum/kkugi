@@ -78,7 +78,9 @@ class MemberControllerTest {
                 .andExpect(jsonPath("$.data.gender").value("MALE"))
                 .andExpect(jsonPath("$.data.birthDate").value("1995-05-05"))
                 .andExpect(jsonPath("$.data.heightCm").value(175.56))
-                .andExpect(jsonPath("$.data.weightKg").value(70.0))
+                // S15P31E101-237 플랜 T6. 온보딩 몸무게는 시작 체중으로 돌려준다
+                .andExpect(jsonPath("$.data.startWeightKg").value(70.0))
+                .andExpect(jsonPath("$.data.weightKg").doesNotExist())
                 .andExpect(jsonPath("$.data.activityLevel").value("MODERATE"))
                 .andExpect(jsonPath("$.data.onboardedAt").value("2026-10-20T09:00:00+09:00"));
 
@@ -192,7 +194,7 @@ class MemberControllerTest {
                         "gender",
                         "birthDate",
                         "heightCm",
-                        "weightKg",
+                        "startWeightKg",
                         "activityLevel",
                         "onboardedAt");
         assertThat(

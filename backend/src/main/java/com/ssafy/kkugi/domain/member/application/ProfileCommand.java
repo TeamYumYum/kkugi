@@ -11,7 +11,10 @@ import com.ssafy.kkugi.domain.member.model.Nickname;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** 온보딩과 프로필 수정의 입력(REQ-MEMBER-05·08, Q-MEMBER-04). 값의 규칙은 값 객체가 확인한다. */
+/**
+ * 온보딩의 입력(REQ-MEMBER-05, Q-MEMBER-04). 몸무게는 시작 체중이다. 프로필 수정은 몸무게 없는 {@link ProfileUpdateCommand}를
+ * 쓴다. 값의 규칙은 값 객체가 확인한다.
+ */
 public record ProfileCommand(
         String nickname,
         HealthGoal healthGoal,

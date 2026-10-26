@@ -9,6 +9,7 @@ import com.nyamnyam.core.network.BearerInterceptor
 import com.nyamnyam.core.network.TokenAuthenticator
 import com.nyamnyam.core.network.networkConverterFactory
 import com.nyamnyam.core.network.service.AuthService
+import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.MemberService
 import com.nyamnyam.feature.member.data.model.ActivityLevel
 import com.nyamnyam.feature.member.data.model.Gender
@@ -73,6 +74,7 @@ class DefaultMemberRepositoryTest {
         return DefaultMemberRepository(
             retrofit.create(AuthService::class.java),
             retrofit.create(MemberService::class.java),
+            retrofit.create(CoachingService::class.java),
             tokenStore,
             sessionStore,
             startCheckTimeout = START_CHECK_TIMEOUT,
@@ -113,7 +115,7 @@ class DefaultMemberRepositoryTest {
     private fun profileResponse(nickname: String = "지현") =
         MockResponse().setBody(
             """{"success":true,"data":{"nickname":"$nickname","healthGoal":"LOSE","gender":"FEMALE","birthDate":"1998-03-14",""" +
-                """"heightCm":163.0,"weightKg":61.4,"activityLevel":"MODERATE","onboardedAt":"2026-10-20T10:00:00+09:00"},"error":null}""",
+                """"heightCm":163.0,"startWeightKg":61.4,"activityLevel":"MODERATE","onboardedAt":"2026-10-20T10:00:00+09:00"},"error":null}""",
         )
 
     private fun renewed() = MockResponse().setBody("""{"success":true,"data":{"accessToken":"a2","refreshToken":"r2"},"error":null}""")

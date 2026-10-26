@@ -1,6 +1,6 @@
 package com.ssafy.kkugi.domain.member.presentation.dto.request;
 
-import com.ssafy.kkugi.domain.member.application.ProfileCommand;
+import com.ssafy.kkugi.domain.member.application.ProfileUpdateCommand;
 import com.ssafy.kkugi.domain.member.model.ActivityLevel;
 import com.ssafy.kkugi.domain.member.model.Gender;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
@@ -9,7 +9,10 @@ import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** 프로필 수정 요청(REQ-MEMBER-08). 일곱 항목을 모두 받아 통째로 바꾼다. 값의 규칙은 서버가 다시 확인한다(모델 문서 1.1). */
+/**
+ * 프로필 수정 요청(REQ-MEMBER-08). 여섯 항목을 모두 받아 통째로 바꾼다. 몸무게는 받지 않는다. 시작 체중은 온보딩 뒤 바뀌지 않고, 현재 몸무게는 체중 기록
+ * API로 남긴다(S15P31E101-237). 이전 앱이 {@code weightKg}를 보내도 무시한다. 값의 규칙은 서버가 다시 확인한다(모델 문서 1.1).
+ */
 public record ProfileUpdateRequest(
         @Schema(
                         description = "닉네임. 앞뒤 공백을 지우고 이어진 공백을 한 칸으로 줄인 뒤 2-12자, 제어 문자 불가",
@@ -33,17 +36,11 @@ public record ProfileUpdateRequest(
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 @NotNull
                 BigDecimal heightCm,
-        @Schema(
-                        description = "몸무게(kg). 20 이상 300 이하, 소수 둘째 자리로 반올림해 저장",
-                        example = "70",
-                        requiredMode = Schema.RequiredMode.REQUIRED)
-                @NotNull
-                BigDecimal weightKg,
         @Schema(description = "활동량 다섯 단계", requiredMode = Schema.RequiredMode.REQUIRED) @NotNull
                 ActivityLevel activityLevel) {
 
-    public ProfileCommand toCommand() {
-        return new ProfileCommand(
-                nickname, healthGoal, gender, birthDate, heightCm, weightKg, activityLevel);
+    public ProfileUpdateCommand toCommand() {
+        return new ProfileUpdateCommand(
+                nickname, healthGoal, gender, birthDate, heightCm, activityLevel);
     }
 }

@@ -86,7 +86,8 @@ class ProfileViewModelTest {
                     gender = Gender.FEMALE,
                     birthDate = "19980314",
                     height = "163",
-                    weight = "61.4",
+                    // S15P31E101-237 플랜 T11. 시작 체중을 보여 준다
+                    startWeight = "61.4",
                     activityLevel = ActivityLevel.MODERATE,
                 ),
                 viewModel.form,
@@ -114,7 +115,7 @@ class ProfileViewModelTest {
     fun saveSendsCheckedValuesAndShowsServerValues() =
         runTest {
             val repository = repository()
-            val saved = SERVER_PROFILE.copy(nickname = "꾸기 왕", heightCm = BigDecimal("175.56"), weightKg = BigDecimal("68.00"))
+            val saved = SERVER_PROFILE.copy(nickname = "꾸기 왕", heightCm = BigDecimal("175.56"))
             repository.profileUpdateResults = listOf(ProfileUpdateResult.Updated(saved))
             val viewModel = viewModel(repository)
             val events = collectEvents(viewModel)
@@ -125,7 +126,6 @@ class ProfileViewModelTest {
             viewModel.onGenderSelect(Gender.MALE)
             viewModel.onBirthDateChange("1990.01.02")
             viewModel.onHeightChange("175.555")
-            viewModel.onWeightChange("68")
             viewModel.onActivityLevelSelect(ActivityLevel.VERY_ACTIVE)
             viewModel.onSave()
             assertTrue(viewModel.uiState.value.isSaving)
@@ -139,7 +139,7 @@ class ProfileViewModelTest {
                         gender = Gender.MALE,
                         birthDate = LocalDate.of(1990, 1, 2),
                         heightCm = BigDecimal("175.56"),
-                        weightKg = BigDecimal("68.00"),
+                        startWeightKg = BigDecimal("61.4"),
                         activityLevel = ActivityLevel.VERY_ACTIVE,
                     ),
                 ),
@@ -148,7 +148,7 @@ class ProfileViewModelTest {
             assertFalse(viewModel.uiState.value.isSaving)
             assertEquals("꾸기 왕", viewModel.form.nickname)
             assertEquals("175.56", viewModel.form.height)
-            assertEquals("68", viewModel.form.weight)
+            assertEquals("61.4", viewModel.form.startWeight)
             assertEquals(listOf(ProfileEvent.Saved), events)
         }
 
@@ -176,6 +176,23 @@ class ProfileViewModelTest {
             assertTrue(repository.updatedProfiles.isEmpty())
         }
 
+    /** S15P31E101-237 플랜 T10. 몸무게는 입력 검사와 저장에서 빠지고, 시작 체중은 그대로 둔다 */
+    @Test
+    fun startWeightIsNotCheckedOrChanged() =
+        runTest {
+            val repository = repository()
+            val viewModel = viewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onHeightChange("170")
+            viewModel.onSave()
+            advanceUntilIdle()
+
+            assertEquals(ProfileErrors(), viewModel.uiState.value.errors)
+            assertEquals(BigDecimal("61.4"), repository.updatedProfiles.single().startWeightKg)
+            assertEquals("61.4", viewModel.form.startWeight)
+        }
+
     @Test
     fun bodyRuleViolationBlocksSave() =
         runTest {
@@ -184,13 +201,12 @@ class ProfileViewModelTest {
             advanceUntilIdle()
 
             viewModel.onHeightChange("99.9")
-            viewModel.onWeightChange("300.01")
             viewModel.onBirthDateChange("20261021")
             viewModel.onSave()
             advanceUntilIdle()
 
             assertEquals(
-                ProfileErrors(height = MeasureError.OUT_OF_RANGE, weight = MeasureError.OUT_OF_RANGE, birthDate = BirthDateError.FUTURE),
+                ProfileErrors(height = MeasureError.OUT_OF_RANGE, birthDate = BirthDateError.FUTURE),
                 viewModel.uiState.value.errors,
             )
 
@@ -230,7 +246,8 @@ class ProfileViewModelTest {
                     OnboardingRejection.NICKNAME_LENGTH to ProfileErrors(nickname = NicknameError.TOO_LONG),
                     OnboardingRejection.NICKNAME_CHARACTER to ProfileErrors(nickname = NicknameError.INVALID_CHARACTER),
                     OnboardingRejection.HEIGHT_OUT_OF_RANGE to ProfileErrors(height = MeasureError.OUT_OF_RANGE),
-                    OnboardingRejection.WEIGHT_OUT_OF_RANGE to ProfileErrors(weight = MeasureError.OUT_OF_RANGE),
+                    // 수정 요청에는 몸무게가 없어 오지 않는다. 와도 표시할 입력란이 없다
+                    OnboardingRejection.WEIGHT_OUT_OF_RANGE to ProfileErrors(),
                     OnboardingRejection.BIRTH_DATE_IN_FUTURE to ProfileErrors(birthDate = BirthDateError.FUTURE),
                     OnboardingRejection.UNDER_MIN_AGE to ProfileErrors(birthDate = BirthDateError.TOO_YOUNG),
                 )
@@ -256,13 +273,13 @@ class ProfileViewModelTest {
             val viewModel = viewModel(repository)
             val events = collectEvents(viewModel)
             advanceUntilIdle()
-            viewModel.onWeightChange("60")
+            viewModel.onHeightChange("170")
 
             viewModel.onSave()
             advanceUntilIdle()
 
             assertEquals(listOf(ProfileEvent.SaveFailed), events)
-            assertEquals("60", viewModel.form.weight)
+            assertEquals("170", viewModel.form.height)
             assertFalse(viewModel.uiState.value.isSaving)
 
             viewModel.onRetrySave()
@@ -350,7 +367,7 @@ class ProfileViewModelTest {
                 gender = Gender.FEMALE,
                 birthDate = LocalDate.of(1998, 3, 14),
                 heightCm = BigDecimal("163.00"),
-                weightKg = BigDecimal("61.40"),
+                startWeightKg = BigDecimal("61.40"),
                 activityLevel = ActivityLevel.MODERATE,
             )
     }

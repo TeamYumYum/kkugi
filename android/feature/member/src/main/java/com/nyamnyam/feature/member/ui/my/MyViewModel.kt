@@ -3,11 +3,13 @@ package com.nyamnyam.feature.member.ui.my
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.feature.member.data.MemberRepository
+import com.nyamnyam.feature.member.data.model.LatestWeightResult
 import com.nyamnyam.feature.member.data.model.ProfileLoadResult
 import com.nyamnyam.feature.member.ui.profile.ProfileExit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +21,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * 마이 화면(REQ-MEMBER-04·08). 서버에서 프로필을 읽어 요약을 보여 주고, 이 폰에서 로그아웃한다.
+ * 마이 화면(REQ-MEMBER-04·08). 서버에서 프로필과 현재 몸무게를 읽어 요약을 보여 주고, 이 폰에서 로그아웃한다.
+ * 현재 몸무게는 Coaching 체중 기록에서 따로 읽는다. 프로필의 몸무게는 시작 체중이라 보여 주지 않는다(S15P31E101-237).
  * 의존성은 Repository 인터페이스만 생성자로 받는다(규칙 viewmodel-repository-only). 안드로이드 UI 타입은 참조하지 않는다.
  *
  * 프로필은 서버 값이라 [androidx.lifecycle.SavedStateHandle]에 남기지 않는다. 화면 회전에는 이 ViewModel이 살아 있어 다시 읽지 않고,
@@ -69,7 +72,7 @@ class MyViewModel
             load(restart = true)
         }
 
-        /** "체중 기록"을 눌렀다. 기록하면 서버가 프로필 몸무게도 바꾸므로, 돌아왔을 때 한 번 다시 읽도록 표시만 한다 */
+        /** "체중 기록"을 눌렀다. 기록하면 현재 몸무게가 바뀌므로, 돌아왔을 때 한 번 다시 읽도록 표시만 한다 */
         fun onOpenWeightRecords() {
             refreshOnReturn = true
         }
@@ -97,8 +100,10 @@ class MyViewModel
         }
 
         /**
-         * 프로필을 읽는다. 아직 읽은 값이 없으면 불러오는 중을 보여 주고, 있으면 그 값을 둔 채 뒤에서 읽는다.
-         * 읽은 값이 있을 때 실패하면 값을 그대로 두고 [MyEvent.RefreshFailed]를 보낸다.
+         * 프로필과 현재 몸무게를 함께 읽는다. 아직 읽은 값이 없으면 불러오는 중을 보여 주고, 있으면 그 값을 둔 채 뒤에서 읽는다.
+         * 프로필을 읽은 값이 있을 때 실패하면 값을 그대로 두고 [MyEvent.RefreshFailed]를 보낸다.
+         * 현재 몸무게만 실패하면 프로필은 보여 주고 이전에 읽은 몸무게를 둔 채 [MyEvent.RefreshFailed]를 보낸다. 처음이면 몸무게 칸이 비어 있고,
+         * 안내의 "다시 시도"로 다시 읽는다(S15P31E101-237 리뷰 2).
          *
          * @param restart 참이면 진행 중인 불러오기를 취소하고 새로 읽는다. 거짓이면 진행 중일 때 부르지 않는다
          */
@@ -110,6 +115,7 @@ class MyViewModel
             if (_uiState.value.profile == null) _uiState.update { it.copy(status = MyStatus.LOADING) }
             loadJob =
                 viewModelScope.launch {
+                    val latest = async { loadLatestWeight() }
                     val result =
                         try {
                             repository.loadProfile()
@@ -118,8 +124,22 @@ class MyViewModel
                         } catch (e: Exception) {
                             ProfileLoadResult.Failure
                         }
+                    val latestWeight = latest.await()
+                    if (latestWeight == LatestWeightResult.LoginRequired) {
+                        _uiState.update { it.copy(exit = ProfileExit.LOGIN) }
+                        return@launch
+                    }
                     when (result) {
-                        is ProfileLoadResult.Loaded -> _uiState.update { it.copy(status = MyStatus.READY, profile = result.profile) }
+                        is ProfileLoadResult.Loaded -> {
+                            _uiState.update {
+                                it.copy(
+                                    status = MyStatus.READY,
+                                    profile = result.profile,
+                                    latestWeightKg = (latestWeight as? LatestWeightResult.Loaded)?.weightKg ?: it.latestWeightKg,
+                                )
+                            }
+                            if (latestWeight == LatestWeightResult.Failure) _events.send(MyEvent.RefreshFailed)
+                        }
                         ProfileLoadResult.LoginRequired -> _uiState.update { it.copy(exit = ProfileExit.LOGIN) }
                         ProfileLoadResult.OnboardingRequired -> _uiState.update { it.copy(exit = ProfileExit.ONBOARDING) }
                         ProfileLoadResult.Failure ->
@@ -131,4 +151,13 @@ class MyViewModel
                     }
                 }
         }
+
+        private suspend fun loadLatestWeight(): LatestWeightResult =
+            try {
+                repository.loadLatestWeight()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LatestWeightResult.Failure
+            }
     }

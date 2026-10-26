@@ -11,7 +11,10 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
-/** 회원 프로필. 온보딩 응답이고 프로필 조회(S15P31E101-34)도 같은 모양을 쓴다. 온보딩을 마친 회원만 만든다. */
+/**
+ * 회원 프로필. 온보딩 응답이고 프로필 조회(S15P31E101-34)와 수정도 같은 모양을 쓴다. 온보딩을 마친 회원만 만든다. 몸무게는 시작 체중이다
+ * (S15P31E101-237).
+ */
 public record MemberProfileResponse(
         @Schema(description = "정리된 닉네임", requiredMode = Schema.RequiredMode.REQUIRED)
                 String nickname,
@@ -22,8 +25,11 @@ public record MemberProfileResponse(
                 LocalDate birthDate,
         @Schema(description = "키(cm), 소수 둘째 자리", requiredMode = Schema.RequiredMode.REQUIRED)
                 BigDecimal heightCm,
-        @Schema(description = "몸무게(kg), 소수 둘째 자리", requiredMode = Schema.RequiredMode.REQUIRED)
-                BigDecimal weightKg,
+        @Schema(
+                        description =
+                                "시작 체중(kg), 소수 둘째 자리. 온보딩 때 입력한 값이고 바뀌지 않는다. 현재 몸무게는 GET /api/v1/weight-records/latest",
+                        requiredMode = Schema.RequiredMode.REQUIRED)
+                BigDecimal startWeightKg,
         @Schema(description = "활동량", requiredMode = Schema.RequiredMode.REQUIRED)
                 ActivityLevel activityLevel,
         @Schema(description = "온보딩을 마친 시각(한국 시간 오프셋)", requiredMode = Schema.RequiredMode.REQUIRED)

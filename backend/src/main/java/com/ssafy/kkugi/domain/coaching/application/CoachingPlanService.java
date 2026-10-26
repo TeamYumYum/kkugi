@@ -57,7 +57,7 @@ public class CoachingPlanService {
                 Gender.valueOf(profile.gender()),
                 profile.birthDate(),
                 profile.heightCm(),
-                latestWeights.resolve(memberId, profile.weightKg()).weightKg(),
+                latestWeights.resolve(memberId, profile.startWeightKg()).weightKg(),
                 HealthGoal.valueOf(profile.healthGoal()),
                 ActivityLevel.valueOf(profile.activityLevel()));
     }

@@ -51,7 +51,7 @@ class DefaultWeightRecordRepository internal constructor(
                     else -> WeightRecordsLoad.Failure
                 }
             }
-        // 기록이 하나도 없는 첫 사용자만 온보딩 때 넣은 몸무게를 시작값으로 쓴다. 프로필을 읽지 못해도 화면은 열린다
+        // 기록이 하나도 없는 첫 사용자만 온보딩 때 넣은 몸무게(프로필의 시작 체중)를 시작값으로 쓴다. 프로필을 읽지 못해도 화면은 열린다
         val fallback = if (records.isEmpty()) profileWeightOrNull() else null
         return WeightRecordsLoad.Loaded(today = today, records = records, fallbackWeightKg = fallback)
     }
@@ -81,7 +81,7 @@ class DefaultWeightRecordRepository internal constructor(
 
     private suspend fun profileWeightOrNull(): BigDecimal? =
         try {
-            apiCall({ memberService.getProfile() }) { it.data }.weightKg
+            apiCall({ memberService.getProfile() }) { it.data }.startWeightKg
         } catch (e: ApiException) {
             null
         }

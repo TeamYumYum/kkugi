@@ -74,6 +74,50 @@ class MemberProfileControllerTest {
                 .andExpect(jsonPath("$.data.onboardedAt").value("2026-10-20T09:00:00+09:00"));
     }
 
+    // S15P31E101-237 플랜 T5. 프로필의 몸무게는 시작 체중이라는 이름으로 나간다
+    @Test
+    void 프로필_응답에_시작_체중이_있다() throws Exception {
+        Long memberId = onboarded();
+
+        mockMvc.perform(as(get("/api/v1/members/me/profile"), memberId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.startWeightKg").value(70.0))
+                .andExpect(jsonPath("$.data.weightKg").doesNotExist());
+    }
+
+    // S15P31E101-237 플랜 T4. 수정 요청에 몸무게가 없어도 저장되고 시작 체중은 그대로다
+    @Test
+    void 수정_요청에_몸무게가_없어도_저장된다() throws Exception {
+        Long memberId = onboarded();
+
+        update(memberId, updateBody("새꾸기", "175.5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.nickname").value("새꾸기"))
+                .andExpect(jsonPath("$.data.startWeightKg").value(70.0));
+    }
+
+    // S15P31E101-237 플랜 T4a. 이전 앱이 몸무게를 보내도 시작 체중은 바뀌지 않는다
+    @Test
+    void 이전_앱이_보낸_몸무게는_무시한다() throws Exception {
+        Long memberId = onboarded();
+
+        update(memberId, body("꾸기", "LOSE", "MALE", "1995-05-05", "175.5", "60", "MODERATE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.startWeightKg").value(70.0));
+
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(
+                        memberRepository
+                                .findById(memberId)
+                                .orElseThrow()
+                                .getProfile()
+                                .getBodyInfo()
+                                .getWeight()
+                                .getValue())
+                .isEqualByComparingTo("70");
+    }
+
     @Test
     void 온보딩_전_회원은_403이다() throws Exception {
         Long memberId = registered();
@@ -138,7 +182,7 @@ class MemberProfileControllerTest {
         String withoutActivityLevel =
                 """
                 {"nickname":"꾸기","healthGoal":"LOSE","gender":"MALE","birthDate":"1995-05-05",\
-                "heightCm":175.5,"weightKg":70}""";
+                "heightCm":175.5}""";
 
         update(memberId, withoutActivityLevel)
                 .andExpect(status().isBadRequest())
@@ -187,7 +231,6 @@ class MemberProfileControllerTest {
                         "gender",
                         "birthDate",
                         "heightCm",
-                        "weightKg",
                         "activityLevel");
     }
 
@@ -207,6 +250,13 @@ class MemberProfileControllerTest {
                                 .content(MemberControllerTest.valid()))
                 .andExpect(status().isOk());
         return memberId;
+    }
+
+    /** 몸무게 없는 수정 요청. 건강 목표 감량, 남성, 1995-05-05생, 보통 활동량. */
+    private static String updateBody(String nickname, String heightCm) {
+        return """
+                {"nickname":"%s","healthGoal":"LOSE","gender":"MALE","birthDate":"1995-05-05",                "heightCm":%s,"activityLevel":"MODERATE"}"""
+                .formatted(nickname, heightCm);
     }
 
     private ResultActions update(Long memberId, String json) throws Exception {

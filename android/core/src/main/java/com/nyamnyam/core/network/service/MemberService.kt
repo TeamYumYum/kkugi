@@ -25,7 +25,7 @@ interface MemberService {
 
     /**
      * 프로필을 통째로 바꾸고 바뀐 프로필을 돌려준다. 입력 규칙 위반은 400 `MEMBER_*`, 온보딩 전 회원이면 403 `MEMBER_NOT_ONBOARDED`다.
-     * 몸무게를 바꿔도 체중 기록은 생기지 않는다(REQ-MEMBER-08)
+     * 몸무게는 받지 않는다. 시작 체중은 그대로이고 현재 몸무게는 체중 기록으로 바꾼다(S15P31E101-237)
      */
     @PUT("api/v1/members/me/profile")
     suspend fun updateProfile(
