@@ -9,8 +9,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.nyamnyam.feature.meal.R
 
 /**
  * 상태와 콜백만 받는 무상태 화면. ViewModel은 받지 않는다(규칙 screen-no-viewmodel-param).
@@ -20,6 +22,7 @@ import androidx.compose.ui.unit.dp
 fun MealHomeScreen(
     uiState: MealHomeUiState,
     onRefresh: () -> Unit,
+    onSearchFoods: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -33,6 +36,10 @@ fun MealHomeScreen(
         Button(onClick = onRefresh, enabled = !uiState.isLoading) {
             Text(text = "새로고침")
         }
+        // 음식 검색 화면 입구(S15P31E101-236). 식사 탭 화면을 채우는 작업이 자리를 다시 정한다
+        Button(onClick = onSearchFoods) {
+            Text(text = stringResource(R.string.meal_home_search_entry))
+        }
     }
 }
 
@@ -42,5 +49,6 @@ private fun MealHomeScreenPreview() {
     MealHomeScreen(
         uiState = MealHomeUiState(),
         onRefresh = {},
+        onSearchFoods = {},
     )
 }

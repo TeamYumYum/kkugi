@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  */
 @Composable
 fun MealHomeRoute(
+    onSearchFoods: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MealHomeViewModel = hiltViewModel(),
 ) {
@@ -19,6 +20,7 @@ fun MealHomeRoute(
     MealHomeScreen(
         uiState = uiState,
         onRefresh = viewModel::onRefresh,
+        onSearchFoods = onSearchFoods,
         modifier = modifier,
     )
 }
