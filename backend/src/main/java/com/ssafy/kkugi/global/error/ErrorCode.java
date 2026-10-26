@@ -57,7 +57,11 @@ public enum ErrorCode {
     // Workout 기록 업로드(S15P31E101-116). 같은 clientUuid를 재전송으로 볼 수 없는 경우다(D45·D47)
     WORKOUT_SESSION_CONTENT_CONFLICT(HttpStatus.CONFLICT, "같은 세션 ID로 다른 내용이 이미 저장되어 있다"),
     WORKOUT_SESSION_DELETED(HttpStatus.CONFLICT, "삭제된 운동 기록의 세션 ID다"),
-    WORKOUT_SESSION_CLIENT_UUID_CONFLICT(HttpStatus.CONFLICT, "다른 회원이 사용한 세션 ID다");
+    WORKOUT_SESSION_CLIENT_UUID_CONFLICT(HttpStatus.CONFLICT, "다른 회원이 사용한 세션 ID다"),
+
+    // Workout 기록 조회(S15P31E101-101). 타인·삭제 표식 기록도 없는 기록처럼 처리한다
+    WORKOUT_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "운동 기록을 찾을 수 없다"),
+    WORKOUT_SESSION_RANGE_INVALID(HttpStatus.BAD_REQUEST, "운동 기록 조회 기간이 올바르지 않다");
 
     private final HttpStatus status;
     private final String message;
