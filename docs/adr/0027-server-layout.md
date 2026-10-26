@@ -27,7 +27,7 @@ S15P31E101-146 시점에는 16GB가 없어서 Lightsail이라고 가정하고 "�
 
 | 서버 | 서비스 | 통신 |
 |---|---|---|
-| 앱 8GB (Lightsail) | nginx, backend, ai, certbot, Alloy, **data-tunnel** | 공개 80·443. 관측 서버로는 프라이빗 IP. 데이터 서버로는 **SSH 터널**(22) |
+| 앱 8GB (Lightsail) | nginx, backend, ai, certbot, Alloy, **data-tunnel**, 배포 전용 GitLab Runner(S15P31E101-244, 호스트) | 공개 80·443. 관측 서버로는 프라이빗 IP. 데이터 서버로는 **SSH 터널**(22). 배포 Runner는 GitLab으로 나가는 연결만 쓴다 |
 | 데이터 16GB (SSAFY EC2) | MySQL, Redis, MLflow, GitLab Runner(S15P31E101-229) | **포트를 열지 않는다.** ufw는 22만. 세 서비스는 `127.0.0.1`에만 바인딩. 터널 전용 사용자 `kkugi-tunnel`의 키로 `127.0.0.1:3306·6379·5000` 포워딩만 허용 |
 | 관측 4GB (Lightsail) | Prometheus, Loki, Tempo, Grafana, AgentOps 수신 지점(ADR-0026), 인공 트래픽 발생기(ADR-0020, 미구현) | 9090·3100·4317은 앱 서버 프라이빗 IP만 허용. Grafana는 `127.0.0.1` + SSH 터널. Caddy로 Grafana를 공개하지 않는다 |
 
@@ -36,7 +36,7 @@ S15P31E101-146 시점에는 16GB가 없어서 Lightsail이라고 가정하고 "�
 - 터널 키는 앱 서버에서 만들고 앱 서버에만 둔다. 데이터 서버 쪽은 `authorized_keys` 옵션(`restrict,port-forwarding,permitopen=…,command="/bin/false"`)과 sshd `Match User`(`AllowTcpForwarding local`, `PermitListen none`, `PermitOpen` 세 포트)로 셸·원격 포워딩·다른 포트를 막는다. 앱 서버가 털려도 이 키로는 세 포트 로컬 포워딩만 된다. 팀원 PC의 MLflow 접속은 팀이 공유하는 pem으로 `ubuntu`에 터널을 연다. pem이 없는 사람은 같은 사용자에 5000만 허용한 키로 한다.
 - 터널 컨테이너의 `healthy`는 Redis까지 왕복(`PING` → `-NOAUTH`)이 통한다는 뜻이다. MySQL 포트로 검사하면 핸드셰이크 없는 접속이 `max_connect_errors`에 쌓여 출발지가 차단될 수 있어 쓰지 않는다.
 - Docker 설치 때 Docker 데몬이 스스로 만드는 iptables 규칙은 공지가 금지한 "직접 조작"이 아니다. 포트를 `127.0.0.1`에만 묶으므로 그 규칙으로 밖에 열리는 것은 없다. 어느 서버에서도 `sudo iptables`를 직접 쓰지 않는다.
-- CI는 GitLab CI/CD다. 프로젝트 전용 Runner를 데이터 서버에 둔다(S15P31E101-229). 파이프라인과 이미지 배포 방식(프로젝트 Container Registry)은 별도 항목.
+- CI는 GitLab CI/CD다. 검증 Runner는 데이터 서버에(S15P31E101-229), 배포 전용 보호 Runner는 앱 서버에 둔다(S15P31E101-244). 배포는 앱 서버가 서버에서 직접 빌드한다. Container Registry 이미지 배포는 후속 작업 절.
 - 관측 서버와 데이터 서버는 앱 서버에 요청하지 않는다. 앱 서버에는 80·443 외의 인바운드 포트를 열지 않는다.
 - compose는 기본 파일 한 벌(`infra/docker-compose.yml`, 로컬 전체 실행)에 서버별 overlay(`docker-compose.app-server.yml`, `docker-compose.data-server.yml`)를 겹친다. 서버의 `infra/.env`에 `COMPOSE_FILE`을 두어 서버 명령은 `docker compose --env-file infra/.env …` 하나다. 서비스 주소는 `.env`로 바꾸고 기본값은 로컬과 같다.
 - 앱 서버 overlay의 profile: 옮기기 전 `data`(데이터 서비스를 앱 서버에서 함께 띄움), 옮긴 뒤 `tunnel`(터널을 띄움). 옮길 때는 `.env`의 profile 한 줄과 주소 세 줄을 바꾼다. 절차는 배포 Runbook. Redis는 옮기지 않는다(리프레시 토큰뿐).
@@ -58,7 +58,7 @@ S15P31E101-146 시점에는 16GB가 없어서 Lightsail이라고 가정하고 "�
 - **얻는 것**: 데이터 서버가 인터넷에 열리지 않는다. 앱 서버 ↔ 데이터 서버 구간이 암호화된다. TLS·인증 추가 작업이 없다. 재부팅 뒤 자동 복구. 관측 서버 Grafana에서 backend 지표·로그·추적을 본다. 로컬 compose는 그대로다. 앱 서버 메모리에서 MLflow(약 2GB)와 MySQL이 빠진다.
 - **감수하는 것**: 터널이 끊기면 다시 붙을 때까지(수십 초) DB 호출이 실패한다. 앱 서버에 데이터 서버로 가는 키가 있다(포워딩 전용). Redis를 옮기지 않아 이전 때 모든 사용자가 다시 로그인한다. 콜드 부팅 때 backend가 몇 번 재시작한다. Alloy가 Docker API를 읽을 수 있다. Grafana·MLflow UI를 보려면 서버 SSH 키가 필요하다. 팀원 PC의 `ml/` 스크립트도 SSH 터널(`ssh -L 5000:127.0.0.1:5000`)로 MLflow에 붙는다.
 - **후속 작업**:
-  - GitLab Runner 설치·등록(S15P31E101-229), 파이프라인과 Container Registry 배포(별도 항목). Runner가 데이터 서버에 있으면 앱 서버로의 배포 경로(앱 서버가 pull할지, Runner가 ssh로 push할지)가 "앱 서버 인바운드는 80·443뿐"과 맞아야 한다. 파이프라인 항목에서 정한다.
+  - ~~GitLab Runner 설치·등록(S15P31E101-229), 파이프라인과 배포 경로(S15P31E101-244)~~ 끝. 배포는 앱 서버의 보호 Runner가 서버에서 직접 빌드한다(지금 Runbook과 같다). 데이터 서버가 앱 서버에 요청하지 않는다는 원칙을 지킨다. Container Registry 이미지 배포는 배포 중 앱 서버 부하나 롤백 속도가 문제될 때 별도 항목으로 정한다.
   - SSAFY 서버 삭제(PJT 종료 7일 안) 전 DB·MLflow 백업 절차.
   - MLflow 메모리(workers 기본 4개, 약 2GB)를 줄일지 정한다.
   - 인공 트래픽 발생기(ADR-0020)는 아직 없다.

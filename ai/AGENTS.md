@@ -18,7 +18,7 @@
 
 - 작업 중 빠른 확인과 작업 완료 전 필수: `python -m pytest ai/tests -q`를 실행한다. compose 설정을 바꿨으면
   `docker compose -f infra/docker-compose.yml --env-file infra/.env config --quiet`도 실행한다.
-- CI 전용: 없다. CI가 아직 없고, `contracts/ai-openapi.json`을 내보내는 단계도 아직 없다.
+- CI 전용: 없다. MR 파이프라인이 `ai/` 변경에 pytest를 돌린다(`.gitlab-ci.yml`). `contracts/ai-openapi.json`을 내보내는 단계는 아직 없다.
 
 ## 3. 엄격 트리거
 
