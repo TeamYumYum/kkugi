@@ -81,5 +81,7 @@ class DefaultMealSaveRepositoryTest {
             page: Int,
             size: Int,
         ): Response<ApiResponseFoodSearchResponse> = throw UnsupportedOperationException()
+
+        override suspend fun listMealsByDate(date: String) = throw UnsupportedOperationException("저장 테스트에서는 날짜별 목록을 호출하지 않는다")
     }
 }

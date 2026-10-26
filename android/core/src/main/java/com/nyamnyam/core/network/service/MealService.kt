@@ -1,5 +1,6 @@
 package com.nyamnyam.core.network.service
 
+import com.nyamnyam.core.network.generated.model.ApiResponseDailyMealsResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseFoodSearchResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseMealResponse
 import com.nyamnyam.core.network.generated.model.MealSaveRequest
@@ -27,4 +28,13 @@ interface MealService {
         @Query("page") page: Int,
         @Query("size") size: Int,
     ): Response<ApiResponseFoodSearchResponse>
+
+    /**
+     * 식사한 시각의 한국 날짜가 [date](yyyy-MM-dd)인 자기 식사를 시각 오름차순으로, 하루 합계와 함께 받는다(REQ-MEAL-08).
+     * 기록이 없는 날은 빈 목록과 0 합계다. 오류: INVALID_INPUT 400(형식·범위 밖), MEMBER_NOT_ONBOARDED 403
+     */
+    @GET("api/v1/meals")
+    suspend fun listMealsByDate(
+        @Query("date") date: String,
+    ): Response<ApiResponseDailyMealsResponse>
 }

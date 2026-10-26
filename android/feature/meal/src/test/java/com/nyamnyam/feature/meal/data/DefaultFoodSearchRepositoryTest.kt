@@ -66,5 +66,7 @@ class DefaultFoodSearchRepositoryTest {
             requests += Triple(keyword, page, size)
             return respond()
         }
+
+        override suspend fun listMealsByDate(date: String) = throw UnsupportedOperationException("검색 테스트에서는 날짜별 목록을 호출하지 않는다")
     }
 }
