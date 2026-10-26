@@ -34,6 +34,8 @@ import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailNavigation
 import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailRoute
 import com.nyamnyam.feature.growth.ui.streakdetail.StreakType
 import com.nyamnyam.feature.home.ui.home.HomeRoute
+import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchNavigation
+import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
 import com.nyamnyam.feature.member.data.model.StartDestination
 import com.nyamnyam.feature.member.ui.login.LoginRoute
@@ -138,8 +140,12 @@ private fun NyamNavGraph(
                 onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
             )
         }
-        composable(route = "meal-home") {
-            MealHomeRoute()
+        composable(route = "meal-home") { entry ->
+            MealHomeRoute(onSearchFoods = { navController.navigateFrom(entry, FoodSearchNavigation.ROUTE) })
+        }
+        // 음식 검색·선택(REQ-MEAL-06). 식사 탭에서 들어온다(S15P31E101-236). 탭 루트가 아니라 탭 바가 숨는다
+        composable(route = FoodSearchNavigation.ROUTE) { entry ->
+            FoodSearchRoute(onBack = { navController.popBackStackFrom(entry) })
         }
         composable(route = "workout-home") { entry ->
             WorkoutHomeRoute(
