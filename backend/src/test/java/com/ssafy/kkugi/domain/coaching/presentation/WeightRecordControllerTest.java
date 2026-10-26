@@ -1,6 +1,8 @@
 package com.ssafy.kkugi.domain.coaching.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,12 +15,15 @@ import com.ssafy.kkugi.domain.coaching.model.WeightKg;
 import com.ssafy.kkugi.domain.coaching.model.WeightRecord;
 import com.ssafy.kkugi.domain.coaching.model.WeightRecordRepository;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
+import com.ssafy.kkugi.domain.member.application.MemberProfileQueryService;
+import com.ssafy.kkugi.domain.member.application.MemberProfileSnapshot;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import com.ssafy.kkugi.global.security.MemberRole;
 import com.ssafy.kkugi.global.security.jwt.JwtTokenService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,14 +45,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class WeightRecordControllerTest {
 
-    private static final long MEMBER_A = 1L;
-    private static final long MEMBER_B = 2L;
+    // 다른 테스트에서 실제로 온보딩한 회원(작은 ID)은 오늘 시작 체중 기록이 있으므로 겹치지 않는 ID를 쓴다(S15P31E101-230)
+    private static final long MEMBER_A = 900_001L;
+    private static final long MEMBER_B = 900_002L;
     private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Asia/Seoul"));
 
     @Autowired private MockMvc mockMvc;
     @Autowired private WeightRecordRepository repository;
     @Autowired private JwtTokenService jwtTokenService;
     @MockitoBean private MemberOnboardingStatus onboardingStatus;
+    // 최신 체중의 시작 체중 대체값을 읽는다. 이 테스트의 회원은 DB에 없으므로 대역으로 둔다
+    @MockitoBean private MemberProfileQueryService memberProfiles;
 
     // 보호 API는 온보딩을 마친 회원만 부를 수 있다(REQ-MEMBER-07). 이 테스트의 회원은 DB에 없으므로 온보딩 완료로 둔다
     @BeforeEach
@@ -78,7 +86,7 @@ class WeightRecordControllerTest {
                 .get()
                 .extracting(r -> r.getWeight().getValue())
                 .isEqualTo(new BigDecimal("65.80"));
-        assertThat(repository.count()).isEqualTo(1);
+        assertThat(countOf(MEMBER_A)).isEqualTo(1);
     }
 
     @ParameterizedTest
@@ -89,7 +97,7 @@ class WeightRecordControllerTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("WEIGHT_OUT_OF_RANGE"));
 
-        assertThat(repository.count()).isZero();
+        assertThat(countOf(MEMBER_A)).isZero();
     }
 
     @Test
@@ -112,7 +120,7 @@ class WeightRecordControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
 
-        assertThat(repository.count()).isZero();
+        assertThat(countOf(MEMBER_A)).isZero();
     }
 
     @Test
@@ -203,6 +211,55 @@ class WeightRecordControllerTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    // S15P31E101-230 플랜 T9. 현재 몸무게는 가장 최근 날짜의 기록이다
+    @Test
+    void latestReturnsMostRecentRecord() throws Exception {
+        givenStartWeight(MEMBER_A, "70.0");
+        save(MEMBER_A, LocalDate.of(2026, 10, 20), "65.0");
+        save(MEMBER_A, LocalDate.of(2026, 10, 22), "64.5");
+
+        mockMvc.perform(authorized(get("/api/v1/weight-records/latest"), MEMBER_A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.weightKg").value(64.5))
+                .andExpect(jsonPath("$.data.recordedOn").value("2026-10-22"));
+    }
+
+    // S15P31E101-230 플랜 T10. 기록이 없으면 시작 체중과 빈 날짜다
+    @Test
+    void latestFallsBackToStartWeight() throws Exception {
+        givenStartWeight(MEMBER_A, "70.0");
+
+        mockMvc.perform(authorized(get("/api/v1/weight-records/latest"), MEMBER_A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.weightKg").value(70.0))
+                // 계약상 칸은 늘 있고 값만 null이다
+                .andExpect(jsonPath("$.data", hasKey("recordedOn")))
+                .andExpect(jsonPath("$.data.recordedOn", nullValue()));
+    }
+
+    // S15P31E101-230 플랜 T11. 로그인과 온보딩이 필요하다
+    @Test
+    void latestRequiresLoginAndOnboarding() throws Exception {
+        mockMvc.perform(get("/api/v1/weight-records/latest")).andExpect(status().isUnauthorized());
+
+        given(onboardingStatus.isOnboarded(MEMBER_A)).willReturn(false);
+        mockMvc.perform(authorized(get("/api/v1/weight-records/latest"), MEMBER_A))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("MEMBER_NOT_ONBOARDED"));
+    }
+
+    // S15P31E101-230 플랜 T12. 다른 회원의 기록은 보이지 않는다(REQ-NF-02)
+    @Test
+    void latestIgnoresOtherMembersRecords() throws Exception {
+        givenStartWeight(MEMBER_A, "70.0");
+        save(MEMBER_B, LocalDate.of(2026, 10, 22), "64.5");
+
+        mockMvc.perform(authorized(get("/api/v1/weight-records/latest"), MEMBER_A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.weightKg").value(70.0));
+    }
+
     @Test
     void apiDocsDescribeBothPutResponsesWithBody() throws Exception {
         String put = "$.paths['/api/v1/weight-records/{recordedOn}'].put";
@@ -231,6 +288,26 @@ class WeightRecordControllerTest {
                         new AuthenticatedMember(memberId, MemberRole.USER),
                         UUID.randomUUID().toString());
         return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+    }
+
+    private void givenStartWeight(long memberId, String kg) {
+        given(memberProfiles.findProfile(memberId))
+                .willReturn(
+                        Optional.of(
+                                new MemberProfileSnapshot(
+                                        "FEMALE",
+                                        LocalDate.of(1996, 3, 1),
+                                        new BigDecimal("160.0"),
+                                        new BigDecimal(kg),
+                                        "LOSE",
+                                        "MODERATE")));
+    }
+
+    private long countOf(long memberId) {
+        return repository
+                .findByMemberIdAndRecordedOnBetweenOrderByRecordedOnAsc(
+                        memberId, WeightRecord.EARLIEST_DATE, TODAY.plusDays(2))
+                .size();
     }
 
     private void save(long memberId, LocalDate date, String kg) {

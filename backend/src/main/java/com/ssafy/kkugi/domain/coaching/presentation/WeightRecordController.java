@@ -1,7 +1,10 @@
 package com.ssafy.kkugi.domain.coaching.presentation;
 
+import com.ssafy.kkugi.domain.coaching.application.LatestWeightService;
 import com.ssafy.kkugi.domain.coaching.application.WeightRecordResult;
 import com.ssafy.kkugi.domain.coaching.application.WeightRecordService;
+import com.ssafy.kkugi.global.error.BusinessException;
+import com.ssafy.kkugi.global.error.ErrorCode;
 import com.ssafy.kkugi.global.response.ApiResponse;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class WeightRecordController {
 
     private final WeightRecordService weightRecordService;
+    private final LatestWeightService latestWeightService;
 
     @Operation(
             operationId = "putWeightRecord",
@@ -79,6 +83,23 @@ public class WeightRecordController {
         WeightRecordListResponse response =
                 WeightRecordListResponse.from(
                         weightRecordService.list(member.memberId(), request.from(), request.to()));
+        return ResponseEntity.ok(ApiResponse.ok(response));
+    }
+
+    @Operation(
+            operationId = "getLatestWeightRecord",
+            summary = "현재 몸무게",
+            description =
+                    "가장 최근 날짜의 체중 기록을 돌려준다. 체중 기록이 하나도 없으면 온보딩 때 입력한 시작 체중과 recordedOn null을 돌려준다."
+                            + " 오류: MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원")
+    @GetMapping("/latest")
+    public ResponseEntity<ApiResponse<LatestWeightResponse>> latest(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
+        LatestWeightResponse response =
+                latestWeightService
+                        .latest(member.memberId())
+                        .map(LatestWeightResponse::from)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_ONBOARDED));
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
 }
