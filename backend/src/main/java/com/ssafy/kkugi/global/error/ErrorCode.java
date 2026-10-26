@@ -52,7 +52,12 @@ public enum ErrorCode {
     // Workout 일정(S15P31E101-118). 없는 원본을 가리키는 업로드 기록은 별도로 보존한다.
     WORKOUT_SCHEDULE_INVALID(HttpStatus.BAD_REQUEST, "운동 일정 값이 올바르지 않다"),
     WORKOUT_SCHEDULE_NOT_FOUND(HttpStatus.NOT_FOUND, "운동 일정을 찾을 수 없다"),
-    WORKOUT_SCHEDULE_ALREADY_COMPLETED(HttpStatus.CONFLICT, "이미 완료 기록이 연결된 운동 일정이다");
+    WORKOUT_SCHEDULE_ALREADY_COMPLETED(HttpStatus.CONFLICT, "이미 완료 기록이 연결된 운동 일정이다"),
+
+    // Workout 기록 업로드(S15P31E101-116). 같은 clientUuid를 재전송으로 볼 수 없는 경우다(D45·D47)
+    WORKOUT_SESSION_CONTENT_CONFLICT(HttpStatus.CONFLICT, "같은 세션 ID로 다른 내용이 이미 저장되어 있다"),
+    WORKOUT_SESSION_DELETED(HttpStatus.CONFLICT, "삭제된 운동 기록의 세션 ID다"),
+    WORKOUT_SESSION_CLIENT_UUID_CONFLICT(HttpStatus.CONFLICT, "다른 회원이 사용한 세션 ID다");
 
     private final HttpStatus status;
     private final String message;

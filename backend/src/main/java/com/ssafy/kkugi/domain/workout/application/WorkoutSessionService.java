@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.workout.application;
 
+import com.ssafy.kkugi.domain.workout.model.ExerciseRepository;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecordData;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSchedule;
 import com.ssafy.kkugi.domain.workout.model.WorkoutScheduleRepository;
@@ -11,6 +12,8 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,18 +22,25 @@ import org.springframework.transaction.annotation.Transactional;
 public class WorkoutSessionService {
     private final WorkoutSessionRepository repository;
     private final WorkoutScheduleRepository schedules;
+    private final ExerciseRepository exercises;
     private final Clock clock;
 
     @Autowired
     public WorkoutSessionService(
-            WorkoutSessionRepository repository, WorkoutScheduleRepository schedules) {
-        this(repository, schedules, Clock.system(WorkoutRecordData.SEOUL));
+            WorkoutSessionRepository repository,
+            WorkoutScheduleRepository schedules,
+            ExerciseRepository exercises) {
+        this(repository, schedules, exercises, Clock.system(WorkoutRecordData.SEOUL));
     }
 
     WorkoutSessionService(
-            WorkoutSessionRepository repository, WorkoutScheduleRepository schedules, Clock clock) {
+            WorkoutSessionRepository repository,
+            WorkoutScheduleRepository schedules,
+            ExerciseRepository exercises,
+            Clock clock) {
         this.repository = repository;
         this.schedules = schedules;
+        this.exercises = exercises;
         this.clock = clock.withZone(WorkoutRecordData.SEOUL);
     }
 
@@ -57,6 +67,7 @@ public class WorkoutSessionService {
             return new WorkoutSessionStoreResult(status, session.getId(), content);
         }
         var session = WorkoutSession.complete(memberId, clientUuid, data, now());
+        checkCatalog(data);
         // 원본 없는 오프라인 기록은 저장하되 본인 소유 일정이 남아 있을 때만 연결한다(D50).
         WorkoutSchedule schedule =
                 data.scheduleId() == null
@@ -92,6 +103,19 @@ public class WorkoutSessionService {
         session.delete(now());
         repository.flush();
         return new WorkoutSessionDeleteResult(WorkoutSessionDeleteResult.Status.DELETED);
+    }
+
+    /** 종목은 지우지 않으므로 존재만 본다. 제공 중단·기록 기준 변경은 거절하지 않는다(D33·D50). */
+    private void checkCatalog(WorkoutRecordData data) {
+        var ids =
+                Stream.concat(
+                                data.startComposition().stream(),
+                                data.performedComposition().stream())
+                        .map(WorkoutRecordData.ExerciseData::exerciseId)
+                        .collect(Collectors.toSet());
+        if (exercises.findAllById(ids).size() != ids.size()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "운동 종목을 찾을 수 없다");
+        }
     }
 
     private LocalDateTime now() {

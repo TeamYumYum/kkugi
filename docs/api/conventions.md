@@ -78,6 +78,7 @@
 - 음식 인식 서버가 실패하거나 시간이 지나도 사진과 `status=FAILED` 기록을 만들고 201을 반환한다. 실패한 사진도 후속 식사 기록에 연결할 수 있어야 하기 때문이다(S15P31E101-174).
 - Workout 루틴 코드(S15P31E101-113): `WORKOUT_ROUTINE_NOT_FOUND` 404(타인 루틴도 동일), `WORKOUT_ROUTINE_INVALID` 400(이름·구성·목표·휴식·하위 항목 참조), `WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE` 400(신규 선택 불가 종목)이다. 루틴의 소유자 검증과 입력 정책은 2026-10-21 승인 플랜을 따른다.
 - Workout 일정 코드(S15P31E101-118): `WORKOUT_SCHEDULE_INVALID` 400(식별자·날짜·루트 상태 입력), `WORKOUT_SCHEDULE_NOT_FOUND` 404(일정 조회·이동의 타인 리소스도 동일), `WORKOUT_SCHEDULE_ALREADY_COMPLETED` 409(완료된 소유 일정에 다른 완료 연결, 날짜 이동 또는 삭제)다. 업로드에서 없거나 타인인 일정 출처는 오류로 거절하지 않고 기록만 저장한다. 일정 API(S15P31E101-97)는 기간 조회가 366일을 넘으면 `WORKOUT_SCHEDULE_INVALID` 400, 예약 시 없거나 타인인 루틴은 `WORKOUT_ROUTINE_NOT_FOUND` 404로 응답한다.
+- Workout 기록 업로드 코드(S15P31E101-116): `WORKOUT_SESSION_CONTENT_CONFLICT` 409(같은 UUID의 다른 내용), `WORKOUT_SESSION_DELETED` 409(삭제 표식이 있는 UUID), `WORKOUT_SESSION_CLIENT_UUID_CONFLICT` 409(다른 회원이 쓴 UUID)다. 본문 구조, 수치·시각·완료 세트 검증과 카탈로그에 없는 종목은 `INVALID_INPUT` 400이다. 제공 중단 종목과 기록 기준이 바뀐 종목은 거절하지 않는다.
 - 검증 실패 메시지는 `필드명: 메시지` 한 건(첫 번째 오류)이다. 전체 필드 오류 목록이 필요해지면 `error.details` 배열을 추가하되 기존 필드는 유지한다 (가정).
 - 값을 필드 타입으로 바꾸지 못한 실패(날짜 형식 오류 등)는 `필드명: 형식이 올바르지 않다`라는 고정 문구다. 프레임워크의 기본 문장에는 Java 타입과 어노테이션 이름이 들어 있어 응답에 싣지 않는다(REQ-NF-04).
 - 처리되지 않은 예외는 500과 고정 메시지. 내부 메시지는 로그에만 남는다.
@@ -100,7 +101,7 @@
 
 ## 7. 멱등과 재시도
 
-- 워치·폰 세션 업로드는 기기가 만든 `clientUuid`를 본문에 담는다. 서버는 같은 UUID가 오면 새로 만들지 않고 **기존 리소스를 200으로** 돌려준다(ADR-0003). 409를 쓰지 않는다 (가정).
+- 운동 기록 업로드(`POST /api/v1/workout-sessions`)는 폰이 만든 `clientUuid`를 본문에 담는다. 새 기록은 201이고, 같은 회원이 같은 UUID로 같은 내용을 다시 보내면 새로 만들지 않고 같은 본문을 200으로 돌려준다. 시각의 오프셋 표기나 중량의 소수 자리처럼 표기만 다르면 같은 내용이다. 재전송으로 볼 수 없는 세 경우, 곧 같은 UUID의 다른 내용(`WORKOUT_SESSION_CONTENT_CONFLICT`), 삭제 표식이 있는 UUID(`WORKOUT_SESSION_DELETED`), 다른 회원이 쓴 UUID(`WORKOUT_SESSION_CLIENT_UUID_CONFLICT`)는 기존 기록을 그대로 두고 409다. 폰은 2xx를 서버 저장 완료로, 400과 409를 재시도하지 않는 확인 필요로, 아래의 재시도 대상 실패를 다시 보낼 실패로 처리한다. 같은 UUID의 최초 저장이 동시에 와서 한쪽이 유일 제약에 걸리면 500이며, 다시 보내면 200으로 판정된다. 규칙은 [Workout 모델 문서 2.2](../design/models/workout.md)에 있다(S15P31E101-116, 요구사항 Workout D43-D47).
 - 식사 저장(`POST /api/v1/meals`)은 같은 화면에서 입력이 바뀔 수 있어 `clientUuid`와 함께 저장 순번 `clientRevision`을 받는다. 같은 회원이 보낸 같은 UUID는 한 식사이고, 높은 순번은 오늘 식사를 고치며, 같은 순번·같은 내용과 늦게 온 낮은 순번은 현재 식사를 200으로 돌려준다. 재전송으로 볼 수 없는 두 경우, 곧 다른 회원이 쓴 UUID와 같은 순번의 다른 내용은 409(`MEAL_CLIENT_UUID_CONFLICT`, `MEAL_CLIENT_REVISION_CONFLICT`)다. 규칙은 [Meal 모델 문서 2.2](../design/models/meal.md)에 있다.
 - 온보딩 완료처럼 "한 번만" 하는 요청은 두 번째부터 409 `CONFLICT` 계열 코드.
 - 클라이언트 재시도는 GET과 멱등이 보장된 POST에만 한다. 그 밖의 POST는 자동 재시도하지 않는다.

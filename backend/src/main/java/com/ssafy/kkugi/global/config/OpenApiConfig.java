@@ -2,11 +2,15 @@ package com.ssafy.kkugi.global.config;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.SpecVersion;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import java.util.List;
+import java.util.Set;
+import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -38,5 +42,46 @@ public class OpenApiConfig {
                                                 .scheme("bearer")
                                                 .bearerFormat("JWT")))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER_AUTH));
+    }
+
+    /**
+     * {@code @Schema(nullable = true)}인 참조 필드를 "참조 객체 또는 null"로 내보낸다. springdoc은 이런 필드를 {@code
+     * {"type":"null","$ref":...}}로 만드는데, OpenAPI 3.1에서는 {@code $ref} 옆의 type도 함께 적용되어 객체도 null도 받지
+     * 못하는 계약이 된다(S15P31E101-116). nullable로 표시하지 않은 참조 필드는 바꾸지 않는다.
+     */
+    @Bean
+    public OpenApiCustomizer nullableReferenceProperties() {
+        return openApi -> {
+            if (openApi.getComponents() == null || openApi.getComponents().getSchemas() == null) {
+                return;
+            }
+            for (Schema<?> schema : openApi.getComponents().getSchemas().values()) {
+                if (schema.getProperties() != null) {
+                    schema.getProperties()
+                            .replaceAll((name, property) -> nullableReference(property));
+                }
+            }
+        };
+    }
+
+    private static Schema<?> nullableReference(Schema<?> property) {
+        if (property.get$ref() == null || !isNullable(property)) {
+            return property;
+        }
+        return new Schema<>()
+                .specVersion(SpecVersion.V31)
+                .anyOf(
+                        List.of(
+                                new Schema<>()
+                                        .specVersion(SpecVersion.V31)
+                                        .$ref(property.get$ref()),
+                                new Schema<>().specVersion(SpecVersion.V31).types(Set.of("null"))))
+                .description(property.getDescription());
+    }
+
+    private static boolean isNullable(Schema<?> property) {
+        return "null".equals(property.getType())
+                || (property.getTypes() != null && property.getTypes().contains("null"))
+                || Boolean.TRUE.equals(property.getNullable());
     }
 }
