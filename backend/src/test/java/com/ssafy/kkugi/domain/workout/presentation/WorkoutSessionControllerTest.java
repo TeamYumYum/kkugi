@@ -543,7 +543,9 @@ class WorkoutSessionControllerTest {
 
     private static void assertUploadOperation(JsonNode root) {
         JsonNode path = root.path("paths").path(BASE);
-        assertThat(path.size()).isEqualTo(1);
+        // 같은 경로에 기록 목록 GET(S15P31E101-101)이 있으므로 업로드 POST만 있고 다른 쓰기 메서드가 없는지 본다.
+        assertThat(path.has("post")).isTrue();
+        assertThat(path.has("put") || path.has("patch") || path.has("delete")).isFalse();
         assertThat(path.path("post").path("operationId").asText())
                 .isEqualTo("uploadWorkoutSession");
         assertThat(StreamSupport.stream(path.path("post").path("parameters").spliterator(), false))
