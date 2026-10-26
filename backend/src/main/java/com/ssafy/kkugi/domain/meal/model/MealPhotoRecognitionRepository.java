@@ -8,7 +8,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
-/** 사진 인식 저장소. 조회는 모두 회원 ID를 조건으로 넣어 다른 회원의 사진 인식이 읽히지 않게 한다(REQ-NF-02). */
+/**
+ * 사진 인식 저장소. 회원이 쓰는 조회는 모두 회원 ID를 조건으로 넣어 다른 회원의 사진 인식이 읽히지 않게 한다(REQ-NF-02). 이름이 {@code
+ * Recognized}로 시작하는 조회만 예외로 회원 조건이 없으며, Admin 공개 조회(docs/design/models/meal.md 6장)만 쓴다.
+ */
 public interface MealPhotoRecognitionRepository extends Repository<MealPhotoRecognition, Long> {
 
     /** 사진도 함께 저장한다. */
@@ -26,4 +29,28 @@ public interface MealPhotoRecognitionRepository extends Repository<MealPhotoReco
     @Query("select r.photo from MealPhotoRecognition r where r.id = :id and r.memberId = :memberId")
     Optional<MealPhoto> findPhotoByIdAndMemberId(
             @Param("id") Long id, @Param("memberId") Long memberId);
+
+    /** Admin 공개 조회 전용. 인식에 성공한 사진 인식 여럿을 후보와 함께 읽는다. 모델 버전이 있으면 그 버전만 읽는다. 회원 조건이 없다. */
+    @EntityGraph(attributePaths = "candidates")
+    @Query(
+            "select r from MealPhotoRecognition r"
+                    + " where r.id in :ids and r.status = :status"
+                    + " and (:modelVersion is null or r.model.version = :modelVersion)")
+    List<MealPhotoRecognition> findRecognizedByIdIn(
+            @Param("ids") Collection<Long> ids,
+            @Param("modelVersion") String modelVersion,
+            @Param("status") RecognitionStatus status);
+
+    /** Admin 공개 조회 전용. 사진 인식 하나를 후보와 함께 읽는다. 회원 조건이 없다. */
+    @EntityGraph(attributePaths = "candidates")
+    @Query("select r from MealPhotoRecognition r where r.id = :id and r.status = :status")
+    Optional<MealPhotoRecognition> findRecognizedById(
+            @Param("id") Long id, @Param("status") RecognitionStatus status);
+
+    /** Admin 공개 조회 전용. 인식에 성공한 사진 인식의 사진을 읽는다. 회원 조건이 없다. */
+    @Query(
+            "select r.photo from MealPhotoRecognition r"
+                    + " where r.id = :id and r.status = :status")
+    Optional<MealPhoto> findRecognizedPhotoById(
+            @Param("id") Long id, @Param("status") RecognitionStatus status);
 }

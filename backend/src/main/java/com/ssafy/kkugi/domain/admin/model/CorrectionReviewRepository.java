@@ -1,6 +1,8 @@
 package com.ssafy.kkugi.domain.admin.model;
 
+import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
 /**
@@ -13,4 +15,8 @@ public interface CorrectionReviewRepository extends Repository<CorrectionReview,
 
     /** 쌍 하나의 검수 결과. 유일 키가 photo_recognition_id라 인덱스를 탄다. */
     Optional<CorrectionReview> findByPhotoRecognitionId(Long photoRecognitionId);
+
+    /** 검수한 쌍의 사진 인식 ID 전체. 검수 목록에서 이미 검수한 쌍을 빼는 데 쓴다(docs/design/models/admin.md 3장). */
+    @Query("select r.photoRecognitionId from CorrectionReview r")
+    List<Long> findAllPhotoRecognitionIds();
 }
