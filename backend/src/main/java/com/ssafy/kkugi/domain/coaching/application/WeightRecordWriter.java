@@ -6,6 +6,7 @@ import com.ssafy.kkugi.domain.coaching.model.WeightRecordRepository;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -36,5 +37,20 @@ public class WeightRecordWriter {
                                                 WeightRecord.record(
                                                         memberId, recordedOn, weight, today)),
                                         true));
+    }
+
+    /**
+     * 그날 기록이 없을 때만 시작 체중을 기록한다. 있으면 회원이 이미 입력한 값이므로 그대로 둔다. 온보딩이 커밋된 뒤 이벤트에서 부르므로 {@link
+     * CoachingPlanWriter}와 같이 항상 새 트랜잭션을 연다.
+     *
+     * @return 새로 기록했으면 true
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean recordStartIfAbsent(long memberId, WeightKg weight, LocalDate today) {
+        if (repository.findByMemberIdAndRecordedOn(memberId, today).isPresent()) {
+            return false;
+        }
+        repository.saveAndFlush(WeightRecord.startWeight(memberId, weight, today));
+        return true;
     }
 }

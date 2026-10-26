@@ -18,6 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 class WeightRecordRepositoryTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 10, 16);
+    // 다른 테스트에서 실제로 온보딩한 회원(작은 ID)은 오늘 시작 체중 기록이 있으므로 겹치지 않는 ID를 쓴다(S15P31E101-230)
+    private static final long MEMBER = 900_011L;
+    private static final long OTHER = 900_012L;
 
     @Autowired private WeightRecordRepository repository;
     @Autowired private EntityManager entityManager;
@@ -36,6 +39,23 @@ class WeightRecordRepositoryTest {
                 .isEqualTo(saved.getId());
         assertThat(repository.findByMemberIdAndRecordedOn(1L, DAY.minusDays(1))).isEmpty();
         assertThat(repository.findByMemberIdAndRecordedOn(2L, DAY)).isEmpty();
+    }
+
+    // S15P31E101-230 플랜 T2. 현재 몸무게는 저장 순서가 아니라 기록 날짜가 가장 늦은 기록이다
+    @Test
+    void latestIsMostRecentRecordedDate() {
+        repository.saveAndFlush(record(MEMBER, DAY, "64.5"));
+        repository.saveAndFlush(record(MEMBER, DAY.minusDays(2), "65.0"));
+        repository.saveAndFlush(record(OTHER, DAY, "80.0"));
+
+        assertThat(repository.findFirstByMemberIdOrderByRecordedOnDesc(MEMBER))
+                .get()
+                .satisfies(
+                        latest -> {
+                            assertThat(latest.getRecordedOn()).isEqualTo(DAY);
+                            assertThat(latest.getWeight().getValue()).isEqualByComparingTo("64.5");
+                        });
+        assertThat(repository.findFirstByMemberIdOrderByRecordedOnDesc(OTHER + 1)).isEmpty();
     }
 
     @Test

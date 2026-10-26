@@ -30,6 +30,28 @@ class WeightRecordTest {
         assertThat(yesterday.getRecordedOn()).isEqualTo(TODAY.minusDays(1));
     }
 
+    // S15P31E101-230 플랜 T1. 온보딩 시작 체중 기록은 회원이 입력한 기록과 출처로 구분한다
+    @Test
+    void startWeightIsRecordedTodayAsOnboarding() {
+        WeightRecord start = WeightRecord.startWeight(1L, kg("70"), TODAY);
+
+        assertThat(start.getMemberId()).isEqualTo(1L);
+        assertThat(start.getRecordedOn()).isEqualTo(TODAY);
+        assertThat(start.getWeight()).isEqualTo(kg("70.00"));
+        assertThat(start.getSource()).isEqualTo(WeightSource.ONBOARDING);
+    }
+
+    // S15P31E101-230 플랜 T16. 회원이 시작 체중 기록을 고치면 그 값을 정한 것은 회원이다
+    @Test
+    void changingStartWeightMarksManual() {
+        WeightRecord start = WeightRecord.startWeight(1L, kg("70"), TODAY);
+
+        start.changeWeight(kg("69.5"));
+
+        assertThat(start.getWeight()).isEqualTo(kg("69.5"));
+        assertThat(start.getSource()).isEqualTo(WeightSource.MANUAL);
+    }
+
     @Test
     void rejectsFutureDate() {
         assertThatThrownBy(() -> WeightRecord.record(1L, TODAY.plusDays(1), kg("65.5"), TODAY))

@@ -60,6 +60,8 @@ class CoachingPlanOnboardingTest {
     @AfterEach
     void removePlans() {
         planRepository.findByMemberIdAndEndedOnIsNull(memberId).ifPresent(planRepository::delete);
+        // 온보딩이 남기는 시작 체중 기록도 지워 다른 테스트에 섞이지 않게 한다(S15P31E101-230)
+        jdbcTemplate.update("delete from weight_record where member_id = ?", memberId);
     }
 
     @Test

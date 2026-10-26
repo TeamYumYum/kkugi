@@ -95,8 +95,24 @@ public class WeightRecord {
         return record;
     }
 
-    /** 체중만 바꾼다. 범위는 {@link WeightKg}가 이미 확인했다. */
+    /**
+     * 온보딩 때 입력한 시작 체중으로 만드는 첫 기록(S15P31E101-230). 회원의 현재 몸무게는 Coaching 체중 기록이 갖고, Member는 시작 체중만
+     * 갖는다.
+     *
+     * @param today 한국 시간 기준 오늘(REQ-NF-06). 시계는 호출자가 읽는다
+     */
+    public static WeightRecord startWeight(Long memberId, WeightKg weight, LocalDate today) {
+        WeightRecord record = record(memberId, today, weight, today);
+        record.source = WeightSource.ONBOARDING;
+        return record;
+    }
+
+    /**
+     * 회원이 그날 체중을 다시 기록하거나 고친다. 범위는 {@link WeightKg}가 이미 확인했다. 값을 정한 것이 회원이므로 출처는 {@link
+     * WeightSource#MANUAL}이 된다. 온보딩 시작 체중 기록을 그날 회원이 고친 경우도 같다(S15P31E101-230 리뷰 1).
+     */
     public void changeWeight(WeightKg weight) {
         this.weight = weight;
+        this.source = WeightSource.MANUAL;
     }
 }
