@@ -23,6 +23,8 @@ fun GrowthHomeRoute(
         onRefresh = viewModel::onRefresh,
         onOpenDietStreak = onOpenDietStreak,
         onOpenWorkoutStreak = onOpenWorkoutStreak,
+        onWalkFinished = viewModel::onWalkFinished,
+        onCelebrationDismissed = viewModel::onCelebrationDismissed,
         modifier = modifier,
     )
 }

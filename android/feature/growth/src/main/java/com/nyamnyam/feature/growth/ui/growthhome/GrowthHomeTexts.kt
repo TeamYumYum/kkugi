@@ -9,14 +9,17 @@ import java.time.DayOfWeek
  * 때문이다(REQ-GROWTH-06). 마일스톤 안내는 MVP3라 넣지 않는다.
  */
 internal object GrowthHomeTexts {
-    /**
-     * 꾸기 영역 제목. 닉네임은 Member의 값이라 성장 조회 API가 주지 않으므로 넣지 않는다(플랜 S15P31E101-148 D1).
-     * 닉네임을 가져오는 방법은 Member 프로필 조회가 생긴 뒤 정한다.
-     */
-    fun kkugiTitle(): String = "나의 꾸기"
+    /** 주간 운동 축하 컷신 제목(플랜 S15P31E101-253 설계 결정 16) */
+    const val CELEBRATION_TITLE = "이번 주 운동 목표 달성!"
 
-    /** 식단 스트릭 섹션 제목. 0일이면 아직 시작 전이라 "오늘 시작"으로 쓴다. */
-    fun dietStreakTitle(days: Int): String = if (days > 0) "식단 스트릭 ${days}일째" else "식단 스트릭 오늘 시작"
+    /** 주간 운동 축하 컷신 부제. 채운 즉시 늘어난 운동 스트릭 주수를 알려 준다. */
+    fun celebrationSubtitle(weeks: Int): String = "운동 스트릭 ${weeks}주째가 됐어요"
+
+    /** 식단 숫자 카드의 값. 0일이면 아직 시작 전이라 "오늘 시작"으로 쓴다(플랜 S15P31E101-253 설계 결정 11). */
+    fun dietStreakValue(days: Int): String = if (days > 0) "${days}일째" else "오늘 시작"
+
+    /** 운동 숫자 카드의 값. 0주이면 아직 시작 전이라 "이번 주 시작"으로 쓴다. */
+    fun workoutStreakValue(weeks: Int): String = if (weeks > 0) "${weeks}주째" else "이번 주 시작"
 
     /** 식단 스트릭 캡션. 오늘 목표를 지켰을 때 내일 보게 될 일수를 알려 준다. */
     fun dietStreakCaption(days: Int): String =
@@ -25,9 +28,6 @@ internal object GrowthHomeTexts {
         } else {
             "오늘 목표를 지키면 식단 스트릭이 시작돼요."
         }
-
-    /** 운동 스트릭 섹션 제목. 0주이면 아직 시작 전이라 "이번 주 시작"으로 쓴다. */
-    fun workoutStreakTitle(weeks: Int): String = if (weeks > 0) "운동 스트릭 ${weeks}주째" else "운동 스트릭 이번 주 시작"
 
     /**
      * 운동 스트릭 캡션. 이번 주 목표를 채우면 그 즉시 1주가 늘어난다는 사실을 알려 준다(REQ-GROWTH-13). 주간 목표 횟수와 이번 주 운동 횟수는
@@ -46,10 +46,14 @@ internal object GrowthHomeTexts {
             "이번 주 운동 목표를 채우면 바로 ${weeks + 1}주째가 돼요."
         }
 
-    /** 이번 주 칸 아래 한 글자 요일. 오늘 칸은 요일 대신 "오늘"이다. */
-    fun dayLabel(cell: WeekDayCell): String = if (cell.isToday) "오늘" else dayShortName(cell.dayOfWeek)
+    /** 블럭 아래 날짜. 오늘은 "오늘", 다른 날은 "10/21"처럼 쓴다. */
+    fun blockLabel(block: PathBlock): String =
+        when (block.kind) {
+            BlockKind.TODAY -> "오늘"
+            else -> "${block.date.monthValue}/${block.date.dayOfMonth}"
+        }
 
-    /** 요일 한 글자(월·화·수·목·금·토·일). */
+    /** 요일 한 글자(월·화·수·목·금·토·일). 스트릭 상세의 이번 주 칸이 쓴다. */
     fun dayShortName(day: DayOfWeek): String =
         when (day) {
             DayOfWeek.MONDAY -> "월"
@@ -62,22 +66,19 @@ internal object GrowthHomeTexts {
         }
 
     /**
-     * 화면 읽기 도구가 읽을 이번 주 칸 설명(규격 7). 예: "월요일, 목표 달성", "오늘, 진행 중", "화요일, 못 지킨 날", "목요일".
-     *
-     * @param doneDescription 채운 칸의 뜻. 지금은 식단 칸만 있어 "목표 달성"이다. 운동 칸이 돌아오면(플랜 S15P31E101-148 U2) 그 뜻을 넘긴다
+     * 화면 읽기 도구가 블럭 길 전체를 읽는 한 문장(설계 결정 13). 블럭은 하나씩 읽히지 않는다.
+     * 예: "최근 기록 블럭 길. 식단 스트릭 7일째. 이번 주 운동 목표 달성".
      */
-    fun dayCellDescription(
-        cell: WeekDayCell,
-        doneDescription: String,
-    ): String {
-        val dayName = if (cell.isToday) "오늘" else "${dayShortName(cell.dayOfWeek)}요일"
-        val state =
-            when (cell.mark) {
-                DayMark.DONE -> doneDescription
-                DayMark.IN_PROGRESS -> "진행 중"
-                DayMark.MISSED -> "못 지킨 날"
-                DayMark.EMPTY -> null
-            }
-        return listOfNotNull(dayName, state).joinToString(", ")
-    }
+    fun pathDescription(content: GrowthHomeContent): String =
+        listOfNotNull(
+            "최근 기록 블럭 길",
+            "식단 스트릭 ${dietStreakValue(content.dietStreakDays)}",
+            "이번 주 운동 목표 달성".takeIf { content.workoutAchievedThisWeek },
+        ).joinToString(". ")
+
+    /** 숫자 카드를 눌렀을 때 열리는 상세를 함께 알려 주는 설명. 예: "식단 스트릭 7일째, 자세히 보기". */
+    fun cardDescription(
+        title: String,
+        value: String,
+    ): String = "$title $value, 자세히 보기"
 }

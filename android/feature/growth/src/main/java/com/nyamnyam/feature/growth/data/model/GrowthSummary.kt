@@ -9,10 +9,12 @@ import java.time.LocalDate
  * 닉네임, 이번 주 운동한 요일, 운동 횟수, 주간 목표는 서버가 주지 않으므로 담지 않는다(Q-GROWTH-10·11).
  *
  * @property started 꾸기를 받았는지. 온보딩 전 회원은 false이고 두 스트릭이 0이다
- * @property today 한국 시간 기준 오늘(REQ-NF-06). 서버가 아니라 Repository가 기기 시계로 정한다. 이번 주 칸과 "오늘" 표시에 쓴다
+ * @property startedOn 성장 시작일(한국 시간). 꾸기를 받기 전이면 null이다. 블럭 길이 이 날보다 앞으로 가지 않는다(플랜 S15P31E101-253 설계 결정 8)
+ * @property today 한국 시간 기준 오늘(REQ-NF-06). 서버가 아니라 Repository가 기기 시계로 정한다. 블럭 길과 "오늘" 표시에 쓴다
  */
 data class GrowthSummary(
     val started: Boolean,
+    val startedOn: LocalDate?,
     val today: LocalDate,
     val dietStreak: DietStreak,
     val workoutStreak: WorkoutStreak,
