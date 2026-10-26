@@ -39,7 +39,7 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env ps
 
 | 서버 | overlay | 서비스 | `.env` 서버 전용 값 |
 |---|---|---|---|
-| 앱 8GB (Lightsail) | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend, ai, certbot, alloy, data-tunnel (과도기에는 data-tunnel 대신 mysql, redis, mlflow) | `COMPOSE_FILE`, `COMPOSE_PROFILES`(`tunnel`, 과도기 `data`), `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, `DATA_TUNNEL_*`, `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI` |
+| 앱 8GB (Lightsail) | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend, ai, certbot, alloy, data-tunnel (과도기에는 data-tunnel 대신 mysql, redis, mlflow). 호스트에 배포 전용 GitLab Runner(CI 절) | `COMPOSE_FILE`, `COMPOSE_PROFILES`(`tunnel`, 과도기 `data`), `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, `DATA_TUNNEL_*`, `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI` |
 | 데이터 16GB (SSAFY EC2) | `docker-compose.data-server.yml` | mysql, redis, mlflow, gitlab-runner | `COMPOSE_FILE`, MySQL·Redis 값(앱 서버와 같은 값). Runner 토큰은 `.env`가 아니라 Runner 볼륨에 있다 |
 | 관측 4GB (Lightsail) | `docker-compose.observability-server.yml`(단독) | prometheus, loki, tempo, grafana, caddy, agentops-collector | `AGENTOPS_DOMAIN`, Grafana 계정(관측 스택 절) |
 
@@ -208,24 +208,68 @@ docker compose --env-file infra/.env logs nginx | grep swagger-auth
 
 - backend가 FastAPI 주소를 읽을 변수 이름 — compose는 임시로 `AI_BASE_URL=http://ai:8000`을 넘긴다(결정 필요).
 - 운영 Secret 저장소. 서버 `.env`는 각 서버에만 있다.
-- CI 파이프라인(별도 항목). Runner는 데이터 서버에 있다(CI 절).
+- CI의 android 검증 작업, `contracts/*.json` 생성 단계(ADR-0009)의 CI 연결, harness 검사의 CI 연결(S15P31E101-15).
 - 인공 트래픽 발생기 — 관측 서버에 두기로 한 안([ADR-0020](../docs/adr/0020-observability-and-traffic-server.md))은 있으나 아직 없다.
   트래픽의 목적과 조건은 [인공 트래픽 운영 기준](../docs/operations/synthetic-traffic.md)를 따른다.
 
 ## CI
 
-GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy.com에는 이 프로젝트가 쓸 공용 Runner가 없어(S15P31E101-226) 프로젝트 전용 Runner를
-데이터 서버(16GB)에 둔다(S15P31E101-229). 파이프라인(`.gitlab-ci.yml`, 프로젝트 Container Registry로 이미지 배포)은 별도 항목에서 정한다. 파이프라인에는
-영역별 검증(harness.json의 `verify` 명령), `ai/` pytest, `contracts/*.json` 생성 단계(ADR-09)를 넣는다. CI 정의는 엄격 트리거다.
+GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy.com에는 이 프로젝트가 쓸 공용 Runner가 없어(S15P31E101-226) Runner를 직접 둔다.
+검증은 데이터 서버(16GB)의 Runner(S15P31E101-229), 배포는 앱 서버의 배포 전용 Runner(S15P31E101-244)가 맡는다. CI 정의(`.gitlab-ci.yml`)는 엄격 트리거다.
 
-### Runner
+### 파이프라인 (`.gitlab-ci.yml`)
+
+| 단계 | 작업 | 언제 | 어디서 |
+|---|---|---|---|
+| verify | `verify-backend`(`./gradlew build`), `verify-web`(lint·format:check·test:run·build), `verify-ai`(pytest), `verify-scripts`(pytest 2개), `verify-infra`(compose `config` 더미 값, `deploy.sh` 문법) | MR 파이프라인과 `main` 푸시. **바뀐 영역만**(`rules: changes`). 명령은 루트 README 검증 표와 같다 | 데이터 서버 Runner(태그 `kkugi`) |
+| deploy | `deploy`(`infra/deploy.sh`) | `main` 파이프라인에만 생기고 verify가 끝나면 **자동으로 돈다**. 즉 `main`에 병합하면 배포된다. 앱 코드가 바뀐 배포는 `/api`가 약 36초 끊기므로 **데모 직전에는 병합하지 않는다**. 실패하면 `main` 파이프라인이 빨갛게 된다 | 앱 서버 배포 Runner(태그 `deploy`) |
+
+- 브랜치 푸시만으로는 파이프라인이 생기지 않는다(MR을 만들어야 돈다). MR 파이프라인에는 `mr-pipeline` 작업이 항상 생긴다. 병합 조건 "Pipelines must succeed"는 파이프라인이 없는 MR을 막기 때문이다(건너뛴 파이프라인 허용 옵션은 파이프라인이 없을 때는 효과가 없다. 2026-10-26 확인).
+- 파이프라인 녹색은 **바뀐 영역만** 통과했다는 뜻이다. 태그 커밋의 전체 검증(android 포함)은 Runbook 사전 조건대로 사람이 한다.
+- android 검증은 아직 없다. 데이터 서버 Runner 상한(build 4g·CPU 1.5)에서 실측한 뒤 넣는다. harness 검사(MR lint·Secret 탐지)의 CI 연결은 S15P31E101-15.
+- CI 변수에 Secret을 두지 않는다. 배포에 필요한 값은 앱 서버 `infra/.env`에 있다([Secret 규칙](../docs/secret-environment-variables.md) 7장).
+- 데이터 서버 Runner는 보호되지 않아 모든 브랜치의 작업을 돌리고, 작업이 인스턴스 자격 증명을 읽을 수 있다(아래 Runner 표). 그래서 Secret이 필요한 작업(배포)은 보호 Runner에서만 돈다.
+
+### 배포 Runner (앱 서버)
+
+| 항목 | 값 |
+|---|---|
+| 위치 | 앱 서버 호스트 패키지 `gitlab-runner` 18.11.4(데이터 서버 Runner와 같은 계열, `apt-mark hold`). 컨테이너가 아니다 |
+| 종류 | 프로젝트 Runner `kkugi-app-deploy`, 태그 `deploy`, 태그 없는 작업 안 받음, 이 프로젝트에 잠금, **보호 Runner**(`main` 같은 보호 브랜치의 작업만 받는다) |
+| 실행기 | shell, `ubuntu` 사용자(체크아웃 `~/kkugi`·`infra/.env`·`~/backup`의 소유자). 작업은 clone 없이(`GIT_STRATEGY: none`) `~/kkugi`에서 `infra/deploy.sh`를 돌린다 |
+| 통신 | GitLab으로 나가는 연결만 쓴다. 인바운드 포트를 열지 않는다 |
+| 배포 시점 | `main` 병합마다 자동. 배포를 멈춰야 하면 Settings → CI/CD → Runners에서 이 Runner를 일시 정지(pause)한다. 그러면 `deploy` 작업이 대기 상태로 남고 Runner를 다시 켜면 이어서 돈다 |
+| 받아들인 위험 | `main` 파이프라인을 바꿀 수 있는 Maintainer는 이 Runner로 앱 서버 전체를 바꿀 수 있다(무비밀번호 `sudo`, 데이터 서버 터널 개인키 포함). `docker` 그룹이 root 상당이라 전용 사용자를 만들어도 줄지 않는다 |
+| 옛 파이프라인 | GitLab "Prevent outdated deployment jobs"가 켜져 있다. 더 새 커밋이 배포된 뒤에는 옛 `main` 파이프라인의 `deploy`를 누를 수 없다. 이전 커밋으로 돌리려면 Deployments → production의 Rollback(환경 페이지)이나 서버에서 `sh infra/deploy.sh <태그>`([롤백 Runbook](../docs/operations/runbooks/rollback.md)) |
+
+- 상태 보기: Settings → CI/CD → Runners에서 online, 또는 앱 서버에서 `systemctl status gitlab-runner`·`sudo gitlab-runner verify`.
+- 설치(서버를 새로 만들 때):
+
+  ```bash
+  curl -fsSL https://packages.gitlab.com/install/repositories/runner/gitlab-runner/script.deb.sh -o /tmp/gr.sh && sudo bash /tmp/gr.sh && rm /tmp/gr.sh
+  sudo apt-get install -y gitlab-runner=18.11.4-1 gitlab-runner-helper-images=18.11.4-1 && sudo apt-mark hold gitlab-runner gitlab-runner-helper-images
+  sudo gitlab-runner uninstall; sudo gitlab-runner install --user ubuntu --working-directory /home/ubuntu
+  sudo systemctl daemon-reload && sudo systemctl enable --now gitlab-runner
+  ```
+
+- 다시 등록(토큰 분실·Runner 삭제 시): Settings → CI/CD → Runners에서 프로젝트 Runner를 만든다(태그 `deploy`, Run untagged jobs **끔**, Lock to current projects 켬,
+  **Protected 켬**, 설명 `kkugi-app-deploy`). 토큰은 화면에 한 번만 보인다. 앱 서버에서 아래를 실행하고 토큰을 붙여 넣는다. 토큰을 `sudo` 명령줄에 올리면 `auth.log`에 남으므로 표준 입력으로만 넘긴다.
+
+  ```bash
+  read -rs T && printf '%s\n' "$T" | sudo sh -c 'read -r T; CI_SERVER_TOKEN="$T" gitlab-runner register --non-interactive --url https://lab.ssafy.com --executor shell --name kkugi-app-deploy'; unset T
+  sudo gitlab-runner verify --delete   # GitLab에서 지워진 옛 항목을 config.toml에서 뺀다
+  ```
+
+- 토큰이 새었을 때는 데이터 서버 Runner와 같다(아래 Runner 절).
+
+### Runner (데이터 서버)
 
 | 항목 | 값 |
 |---|---|
 | 위치 | 데이터 서버 `gitlab-runner` 서비스(`gitlab/gitlab-runner:v18.11.4`, lab.ssafy.com GitLab 18.11에 맞춤) |
-| 종류 | 프로젝트 Runner `kkugi-data-16gb`, 이 프로젝트에 잠금(locked), 태그 `kkugi`·`docker`, 태그 없는 작업도 받음. **보호되지 않음**: 모든 브랜치·MR의 작업을 실행한다. 배포처럼 Secret을 쓰는 작업은 protected 변수와 보호 Runner(또는 별도 Runner)를 쓴다(파이프라인 항목) |
+| 종류 | 프로젝트 Runner `kkugi-data-16gb`, 이 프로젝트에 잠금(locked), 태그 `kkugi`·`docker`, 태그 없는 작업도 받음. **보호되지 않음**: 모든 브랜치·MR의 작업을 실행한다. 배포처럼 Secret을 쓰는 작업은 보호 Runner에서만 돈다(S15P31E101-244, 위 배포 Runner 절) |
 | 실행기 | Docker. 기본 이미지 `alpine:3.24`. 작업마다 새 컨테이너 |
-| 자원 상한 | 동시 작업 1개. build 컨테이너 메모리 4GB(스왑 포함)·CPU 1.5개, `services:` 컨테이너는 작업당 1개까지(`services_limit`), 메모리 2GB(스왑 포함)·CPU 0.5개. 작업 합계가 CPU 2개·메모리 6GB라 vCPU 4개·15GB 중 DB 몫이 남는다. 서비스가 더 필요하면 파이프라인 항목에서 실측 뒤 올린다 |
+| 자원 상한 | 동시 작업 1개. build 컨테이너 메모리 4GB(스왑 포함)·CPU 1.5개, `services:` 컨테이너는 작업당 1개까지(`services_limit`), 메모리 2GB(스왑 포함)·CPU 0.5개. 작업 합계가 CPU 2개·메모리 6GB라 vCPU 4개·15GB 중 DB 몫이 남는다. 서비스가 더 필요하면 후속 항목에서 실측 뒤 올린다 |
 | 격리 | Docker 소켓은 Runner 컨테이너에만 있고 작업 컨테이너에는 없다. 작업은 `privileged` 없이 기본 bridge 네트워크에서 돌아 데이터 서버의 MySQL·Redis·MLflow(`127.0.0.1`, compose 네트워크)에 닿지 않는다. 인스턴스 메타데이터(`169.254.169.254`)에는 닿는다. 막으려면 iptables 조작이 필요한데 SSAFY 공지가 금지하므로(서버 배치 절) 막지 않는다. 그래서 인스턴스 IAM 역할(Lightsail 기본 역할)의 임시 자격 증명을 작업이 읽을 수 있다. 이 위험을 받아들인다 |
 | 설정·토큰 | Runner 볼륨의 `/etc/gitlab-runner/config.toml`(권한 600)에만 있다. 저장소·`.env`·채널에 두지 않는다 |
 
@@ -251,11 +295,11 @@ GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy
 
 - 디스크 정리: 작업이 받은 이미지와 Runner 캐시 볼륨은 쌓인다. `docker system prune`은 둘 다 지우지 않는다. 데이터 서버에서 가끔 아래를 실행한다.
   이미지 정리는 운영 서비스가 모두 실행 중일 때만 한다(멈춘 서비스의 이미지도 지워진다). 볼륨은 Runner 라벨이 붙은 것만 지운다.
-  라벨 없이 `docker volume prune -a`를 쓰면 운영 DB 볼륨이 지워질 수 있다. 자동화는 파이프라인 항목에서 정한다.
+  라벨 없이 `docker volume prune -a`를 쓰면 운영 DB 볼륨이 지워질 수 있다. 자동화는 후속 항목(별도)에서 정한다.
 
   ```bash
   docker image prune -a -f --filter until=168h
   docker volume prune -a -f --filter label=com.gitlab.gitlab-runner.managed=true
   ```
 
-- 이미지 빌드처럼 Docker가 필요한 작업은 지금 실행기 설정으로는 안 된다(소켓·privileged 없음). 파이프라인 항목에서 방식을 정한다.
+- 이미지 빌드처럼 Docker가 필요한 작업은 지금 실행기 설정으로는 안 된다(소켓·privileged 없음). 배포는 앱 서버가 직접 빌드하므로(배포 Runner 절) 지금은 필요 없다. Registry 이미지 배포로 바꿀 때 방식을 정한다(ADR-0027 후속).

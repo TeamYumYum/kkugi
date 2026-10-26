@@ -23,6 +23,8 @@
 
 ## 절차 A — 코드만 되돌린다
 
+파이프라인으로 하려면 GitLab Deployments → production에서 이전 배포의 Rollback을 누른다(옛 `main` 파이프라인의 `deploy`를 다시 돌리는 것은 "Prevent outdated deployment jobs" 설정 때문에 막힌다). 되돌리는 커밋을 `main`에 병합(revert MR)해도 자동으로 배포된다. 서버에서 직접 하려면 `sh infra/deploy.sh <이전 태그>`가 아래 1~3단계를 대신한다. 아래는 손으로 할 때다.
+
 1. 이전 태그(직전 `demo/*` 또는 마지막 정상 커밋)로 이동한다.
 
    ```bash
@@ -43,7 +45,7 @@
 
 ## 절차 B — DB 백업 복원 + 코드 되돌리기
 
-배포 후 쓰기가 없었을 때만. 배포 직전 백업 파일(배포 Runbook 2단계, `~/backup/`)이 있어야 한다. 데이터 서비스가 있는 서버에서 한다(과도기는 앱 서버).
+배포 후 쓰기가 없었을 때만. 배포 직전 백업 파일(배포 Runbook 2단계, **앱 서버** `~/backup/`)이 있어야 한다. 백업은 앱 서버에서 터널을 거쳐 떴으므로 복원도 앱 서버에서 같은 방식으로 한다. 0바이트이거나 끝줄에 `Dump completed`가 없는 파일은 쓰지 않는다.
 
 1. 쓰기를 막는다. backend를 내린다.
 
@@ -54,10 +56,9 @@
 2. 백업을 복원한다. 스키마를 비우고 넣는다(마이그레이션 이력 테이블도 백업 시점으로 돌아간다).
 
    ```bash
-   docker compose --env-file infra/.env exec -T mysql \
-     sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "DROP DATABASE \`$MYSQL_DATABASE\`; CREATE DATABASE \`$MYSQL_DATABASE\` CHARACTER SET utf8mb4;"'
-   docker compose --env-file infra/.env exec -T mysql \
-     sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < ~/backup/<백업 파일>.sql
+   M() { MYSQL_PWD="$(grep '^MYSQL_ROOT_PASSWORD=' infra/.env | cut -d= -f2-)" docker run --rm -i -e MYSQL_PWD --network nyamnyam_default mysql:8.4 mysql -h data-tunnel -uroot "$@"; }
+   M -e 'DROP DATABASE `kkugi`; CREATE DATABASE `kkugi` CHARACTER SET utf8mb4;'
+   M --max-allowed-packet=64M kkugi < ~/backup/<백업 파일>.sql
    ```
 
 3. 절차 A 1~3단계를 수행한다.

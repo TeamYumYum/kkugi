@@ -27,14 +27,24 @@
 - 데이터 서버: ufw는 22만 허용하고(`sudo ufw status`), MySQL·Redis·MLflow는 `127.0.0.1`에만 떠 있다(`ss -ltn`). 포트를 열지 않는다. 터널 사용자 `kkugi-tunnel`의 `authorized_keys`에 앱 서버 터널 공개키가 포트 포워딩 제한 옵션으로 들어 있다.
 - 앱 서버(터널): `.env`에 `DATA_TUNNEL_HOST`·`DATA_TUNNEL_KEY`·`DATA_TUNNEL_KNOWN_HOSTS`가 있고 키 파일이 그 경로에 있다(권한 600). **app-server overlay는 profile과 관계없이 이 세 값을 먼저 검사하므로**, 과도기 서버에 이 compose를 올리기 전에 키부터 만든다(infra/README.md). `sudo iptables`는 어느 서버에서도 직접 쓰지 않는다(SSAFY 공지).
 - 이번 배포에 마이그레이션이 있으면 **하위 호환 여부**를 MR 본문에서 확인했다. 비호환이면 롤백 Runbook B 절차를 먼저 읽는다.
-- 팀 채널에 배포 예고를 올렸다. 데모 직전이면 [데모 Runbook](./demo.md)의 D-1 항목을 먼저 끝낸다.
+- 팀 채널에 배포 예고를 올렸다(파이프라인 경로에서는 `main` 병합 예고가 배포 예고다). 데모 직전이면 [데모 Runbook](./demo.md)의 D-1 항목을 먼저 끝낸다.
 
 ## 권한
 
+- 파이프라인 배포(기본 경로): `main`에 병합하는 사람(Maintainer). 병합이 곧 배포이므로 병합 전에 채널에 예고하고, 데모 직전에는 병합하지 않는다.
 - 서버 SSH(인프라 담당). `infra/.env` 읽기(인프라 담당, 필요 시 백엔드 공통 담당). 담당은 [역할 분배](../../roles.md).
 - 태그 Push는 팀장(Git 컨벤션 4장).
 
 ## 절차 — 앱 서버
+
+기본 경로는 **파이프라인**이다. `main`에 병합되면 `main` 파이프라인의 `deploy` 작업이 자동으로 돌아 앱 서버의 배포 Runner가 `infra/deploy.sh`로 아래 1~7단계를 그대로 실행한다
+(infra/README.md CI 절). 8단계 스모크는 사람이 한다. 파이프라인을 쓸 수 없을 때는 앱 서버에서 직접 같은 스크립트를 돌린다.
+
+```bash
+cd ~/kkugi && sh infra/deploy.sh <태그 또는 커밋>
+```
+
+아래는 스크립트가 하는 일이다. 단계를 손으로 하나씩 돌릴 때도 같은 명령을 쓴다.
 
 1. **커밋 확정**. 서버에서 저장소를 최신화하고 배포할 커밋을 적어 둔다. 서버에는 git으로만 올린다(scp는 실행 비트가 빠진다).
 
@@ -46,18 +56,19 @@
    sh infra/observability/otel/download-agent.sh    # 이미 있으면 "이미 있음"
    ```
 
-2. **DB 백업**. 롤백의 전제다. 데이터 서비스가 있는 서버에서 한다(과도기는 앱 서버, 이후는 데이터 서버). 파일명에 커밋과 시각을 넣는다.
+2. **DB 백업**. 롤백의 전제다. DB는 데이터 서버에 있지만 앱 서버에서 터널(`data-tunnel`)을 거쳐 뜬다. 파일명에 커밋과 시각을 넣고,
+   이진 열(`meal_photo.content`)이 있어 `--hex-blob`을 쓴다. 스크립트는 끝줄 `Dump completed`가 없으면 파일을 지우고 멈춘다.
 
    ```bash
    mkdir -p ~/backup
-   docker compose --env-file infra/.env exec -T mysql \
-     sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction "$MYSQL_DATABASE"' \
-     > ~/backup/nyamnyam-$(git rev-parse --short HEAD)-$(date +%Y%m%d%H%M).sql
+   MYSQL_PWD="$(grep '^MYSQL_ROOT_PASSWORD=' infra/.env | cut -d= -f2-)" docker run --rm -e MYSQL_PWD --network nyamnyam_default mysql:8.4 \
+     mysqldump -h data-tunnel -uroot --single-transaction --hex-blob --default-character-set=utf8mb4 kkugi \
+     > ~/backup/nyamnyam-$(git rev-parse --short HEAD)-$(date +%Y%m%d%H%M%S).sql
    ```
 
-   `~/backup`은 저장소 밖이다. 백업 파일은 커밋하지 않는다.
+   `~/backup`은 앱 서버의 저장소 밖이다. 백업 파일은 커밋하지 않는다. 복원도 앱 서버에서 같은 방식으로 한다([롤백 Runbook](./rollback.md) B).
 
-3. **웹 빌드**(web이 바뀐 배포만). nginx가 서빙할 `web/dist`를 컨테이너로 만든다.
+3. **웹 빌드**(항상). nginx가 서빙할 `web/dist`를 컨테이너로 만든다. 스크립트는 `web/dist.new`에 빌드한 뒤 성공했을 때만 `web/dist` 내용을 바꾼다(실패해도 웹이 비지 않는다).
 
    ```bash
    docker run --rm -u "$(id -u):$(id -g)" -e npm_config_cache=/tmp/.npm \
@@ -70,7 +81,7 @@
    docker compose --env-file infra/.env config --quiet
    ```
 
-5. **기동**. 이미지를 다시 빌드해 올린다. backend 컨테이너가 다시 만들어지면(이미지·환경 변수 변경) 기동 뒤 `docker compose --env-file infra/.env exec nginx nginx -s reload`를 한다. nginx가 기동 때 찾아 둔 backend IP가 바뀌어 `/api`가 502가 날 수 있다.
+5. **기동**. 이미지를 다시 빌드해 올린다. 기동 뒤 항상 `docker compose --env-file infra/.env exec nginx nginx -s reload`를 한다. backend 컨테이너가 다시 만들어지면(이미지·환경 변수 변경) nginx가 기동 때 찾아 둔 backend IP가 바뀌어 `/api`가 502가 나기 때문이다.
 
    ```bash
    docker compose --env-file infra/.env up -d --build
@@ -183,6 +194,5 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 
 | 항목 | 결정자 |
 |---|---|
-| CI가 이미지를 빌드해 배포할지, 서버에서 `--build`할지(GitLab CI 파이프라인 항목) | 인프라 |
-| `web/dist`를 서버에서 빌드할지 CI 산출물로 받을지 | 인프라·Web 트랙 |
+| ~~CI가 이미지를 빌드해 배포할지, 서버에서 `--build`할지~~, ~~`web/dist`를 서버에서 빌드할지 CI 산출물로 받을지~~ | S15P31E101-244에서 둘 다 서버 빌드로 정함. Registry 이미지 배포는 ADR-0027 후속 |
 | 백업 보관 위치와 보존 기간(지금은 서버 `~/backup`, 수동). SSAFY 서버는 PJT 종료 7일 안에 삭제되므로 종료 전 DB·MLflow를 밖으로 백업하는 절차 | 인프라 |
