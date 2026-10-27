@@ -23,10 +23,12 @@ import kotlinx.coroutines.launch
  * ViewModel은 Hilt가 만든다(hiltViewModel, ADR-06). :app의 내비게이션 그래프가 이 Route를 식사 탭 경로에 등록한다(ADR-05).
  *
  * @param onSearchFoods "기록하기"를 눌렀을 때. :app이 음식 검색으로 보낸다(S15P31E101-236)
+ * @param onOpenMeal 식사 줄을 눌렀을 때. :app이 그 식사의 상세로 보낸다(S15P31E101-255)
  */
 @Composable
 fun MealHomeRoute(
     onSearchFoods: () -> Unit,
+    onOpenMeal: (Long) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MealHomeViewModel = hiltViewModel(),
 ) {
@@ -66,6 +68,7 @@ fun MealHomeRoute(
                 onToday = viewModel::onToday,
                 onRetry = viewModel::onRetry,
                 onRecord = onSearchFoods,
+                onOpenMeal = onOpenMeal,
             ),
         modifier = modifier,
         snackbarHostState = snackbarHostState,

@@ -37,6 +37,8 @@ import com.nyamnyam.feature.growth.ui.streakdetail.StreakType
 import com.nyamnyam.feature.home.ui.home.HomeRoute
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchNavigation
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchRoute
+import com.nyamnyam.feature.meal.ui.mealdetail.MealDetailNavigation
+import com.nyamnyam.feature.meal.ui.mealdetail.MealDetailRoute
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryNavigation
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
@@ -144,7 +146,21 @@ private fun NyamNavGraph(
             )
         }
         composable(route = "meal-home") { entry ->
-            MealHomeRoute(onSearchFoods = { navController.navigateFrom(entry, FoodSearchNavigation.ROUTE) })
+            MealHomeRoute(
+                onSearchFoods = { navController.navigateFrom(entry, FoodSearchNavigation.ROUTE) },
+                onOpenMeal = { mealId -> navController.navigateFrom(entry, MealDetailNavigation.route(mealId)) },
+            )
+        }
+        // 식사 상세(REQ-MEAL-08·12). 식사 탭 목록에서 들어온다(S15P31E101-255). 탭 루트가 아니라 탭 바가 숨는다.
+        // 수정·삭제는 S15P31E101-256이 onEdit·onDelete를 연결하기 전까지 넘기지 않아 버튼이 없다
+        composable(
+            route = MealDetailNavigation.ROUTE,
+            arguments = listOf(navArgument(MealDetailNavigation.ARG_MEAL_ID) { type = NavType.LongType }),
+        ) { entry ->
+            MealDetailRoute(
+                mealId = requireNotNull(entry.arguments).getLong(MealDetailNavigation.ARG_MEAL_ID),
+                onBack = { navController.popBackStackFrom(entry) },
+            )
         }
         // 음식 검색·선택(REQ-MEAL-06). 식사 탭에서 들어온다(S15P31E101-236). 탭 루트가 아니라 탭 바가 숨는다
         composable(route = FoodSearchNavigation.ROUTE) { entry ->

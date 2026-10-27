@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 식사 상세(S15P31E101-255). 다른 식사 작업과 strings.xml을 함께 고치지 않게 파일을 나눈다 -->
+<resources>
+    <string name="meal_detail_title">식사 기록</string>
+    <string name="meal_detail_eaten_at">%1$d월 %2$d일 (%3$s) %4$s</string>
+    <string name="meal_detail_kcal">%1$skcal</string>
+    <string name="meal_detail_grams">%1$sg</string>
+    <string name="meal_detail_carbohydrate">탄수화물 %1$sg</string>
+    <string name="meal_detail_protein">단백질 %1$sg</string>
+    <string name="meal_detail_fat">지방 %1$sg</string>
+    <string name="meal_detail_item_nutrition">%1$sg · %2$skcal</string>
+    <string name="meal_detail_item_macros">탄 %1$sg · 단 %2$sg · 지 %3$sg</string>
+    <string name="meal_detail_no_nutrition">영양 정보 없음</string>
+    <string name="meal_detail_items_header">먹은 음식</string>
+    <string name="meal_detail_photo_description">식사 사진</string>
+    <string name="meal_detail_photo_loading">사진을 불러오는 중</string>
+    <string name="meal_detail_photo_failed">사진을 불러오지 못했어요</string>
+    <string name="meal_detail_photo_unreadable">사진을 열 수 없어요</string>
+    <string name="meal_detail_no_photo">사진 없이 기록한 식사예요</string>
+    <string name="meal_detail_recognition_header">꾸기 인식 결과</string>
+    <string name="meal_detail_recognition_corrected">내가 고침</string>
+    <string name="meal_detail_recognition_kept">인식 그대로</string>
+    <string name="meal_detail_recognition_failed">사진에서 음식을 알아보지 못해 직접 고른 음식으로 기록했어요</string>
+    <string name="meal_detail_candidate_kept">내 기록: %1$s</string>
+    <string name="meal_detail_candidate_removed">기록에서 뺌</string>
+    <string name="meal_detail_recognition_note">고치기 전 인식 값과 내가 저장한 값을 함께 남겨요</string>
+    <string name="meal_detail_past_readonly">지난 날짜 기록은 볼 수만 있어요</string>
+    <string name="meal_detail_edit">수정하기</string>
+    <string name="meal_detail_delete">삭제</string>
+    <string name="meal_detail_loading">식사 기록을 불러오는 중</string>
+    <string name="meal_detail_network_failed">인터넷 연결을 확인해 주세요</string>
+    <string name="meal_detail_failed">식사 기록을 불러오지 못했어요</string>
+    <string name="meal_detail_refresh_failed">최신 식사 기록을 불러오지 못했어요</string>
+    <string name="meal_detail_retry">다시 시도</string>
+    <string name="meal_detail_gone_title">이 식사 기록을 찾을 수 없어요</string>
+    <string name="meal_detail_gone_body">이미 지웠거나 볼 수 없는 기록이에요</string>
+    <string name="meal_detail_back_to_list">목록으로</string>
+</resources>

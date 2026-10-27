@@ -1,6 +1,7 @@
 package com.nyamnyam.feature.meal.ui.mealhome
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,12 +98,13 @@ data class MealHomeActions(
     val onToday: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onRecord: () -> Unit = {},
+    val onOpenMeal: (Long) -> Unit = {},
 )
 
 /**
  * 상태와 콜백만 받는 무상태 식단 탭 화면. ViewModel은 받지 않는다(규칙 screen-no-viewmodel-param). 상태 수집은 [MealHomeRoute]가 맡는다.
  * 위에서부터 앱바, 주간 날짜 띠, 하루 합계, 끼니별 식사 목록이다(와이어프레임 meal-list). "기록하기"는 오늘을 볼 때만 떠 있다(D7).
- * 식사 줄은 누를 수 없다. 상세 화면이 생기면 그때 연결한다.
+ * 식사 줄을 누르면 그 식사의 상세로 간다(S15P31E101-255).
  */
 @Composable
 fun MealHomeScreen(
@@ -128,7 +130,7 @@ fun MealHomeScreen(
                 item(key = "week") { WeekStrip(uiState = uiState, actions = actions) }
                 val day = uiState.day
                 when {
-                    day != null -> dayContent(uiState = uiState, day = day)
+                    day != null -> dayContent(uiState = uiState, day = day, actions = actions)
                     uiState.failure != null -> item(key = "failure") { FailureBlock(failure = uiState.failure, onRetry = actions.onRetry) }
                     else -> item(key = "loading") { LoadingBlock() }
                 }
@@ -154,6 +156,7 @@ fun MealHomeScreen(
 private fun LazyListScope.dayContent(
     uiState: MealHomeUiState,
     day: DailyMeals,
+    actions: MealHomeActions,
 ) {
     item(key = "total") { DayTotal(date = uiState.selectedDate, isToday = uiState.isToday, total = day.total) }
     val groups = uiState.groups
@@ -175,7 +178,7 @@ private fun LazyListScope.dayContent(
                 },
             )
         }
-        items(group.meals, key = { "meal-${it.id}" }) { meal -> MealRow(meal = meal) }
+        items(group.meals, key = { "meal-${it.id}" }) { meal -> MealRow(meal = meal, onClick = { actions.onOpenMeal(meal.id) }) }
     }
 }
 
@@ -334,13 +337,20 @@ private fun NutrientText(
     }
 }
 
-/** 식사 한 줄(`.ml-item`). 사진 표시는 이번 범위 밖이라 빈 음식 사진 칸을 둔다(D9) */
+/** 식사 한 줄(`.ml-item`). 누르면 상세로 간다. 사진 표시는 이번 범위 밖이라 빈 음식 사진 칸을 둔다(D9) */
 @Composable
-private fun MealRow(meal: MealSummary) {
+private fun MealRow(
+    meal: MealSummary,
+    onClick: () -> Unit,
+) {
     val spacing = KkugiTheme.spacing
     val colors = KkugiTheme.colors
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
         horizontalArrangement = Arrangement.spacedBy(spacing.x3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
