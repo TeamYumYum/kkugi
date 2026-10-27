@@ -143,7 +143,7 @@ class ExerciseControllerTest {
     }
 
     @Test
-    void 그림_경로를_응답하고_그림이_없으면_null이다() throws Exception {
+    void 그림_URL을_응답하고_그림이_없으면_null이다() throws Exception {
         exerciseRepository.save(
                 new Exercise(
                         "0042",
@@ -167,15 +167,25 @@ class ExerciseControllerTest {
                 .andExpect(status().isOk())
                 // 한국어 이름순이라 머신 숄더 프레스가 먼저다
                 .andExpect(jsonPath("$.data.items[0].nameKo").value("머신 숄더 프레스"))
-                .andExpect(jsonPath("$.data.items[0].startImagePath").value(nullValue()))
-                .andExpect(jsonPath("$.data.items[0].endImagePath").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[0].startImageUrl").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[0].endImageUrl").value(nullValue()))
                 .andExpect(jsonPath("$.data.items[1].nameKo").value("바벨 벤치프레스"))
                 .andExpect(
-                        jsonPath("$.data.items[1].startImagePath")
-                                .value("/api/v1/exercise-images/0042-relaxation.png"))
+                        jsonPath("$.data.items[1].startImageUrl")
+                                .value(
+                                        "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/exercise-images/0042-relaxation.png"))
                 .andExpect(
-                        jsonPath("$.data.items[1].endImagePath")
-                                .value("/api/v1/exercise-images/0042-tension.png"));
+                        jsonPath("$.data.items[1].endImageUrl")
+                                .value(
+                                        "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/exercise-images/0042-tension.png"));
+    }
+
+    // 그림은 S3에서 바로 받는다(S15P31E101-280). 서버의 옛 그림 경로는 남아 있지 않다
+    @Test
+    void 옛_그림_경로는_더_이상_제공하지_않는다() throws Exception {
+        mockMvc.perform(authorized(get("/api/v1/exercise-images/0042-relaxation.png")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
     }
 
     @Test
@@ -209,8 +219,9 @@ class ExerciseControllerTest {
                         "nameEn",
                         "bodyPart",
                         "equipment",
-                        "startImagePath",
-                        "endImagePath");
+                        "startImageUrl",
+                        "endImageUrl")
+                .doesNotContain("startImagePath", "endImagePath");
         JsonNode record = resolve(root, schema.path("properties").path("recordType"));
         JsonNode weight = resolve(root, schema.path("properties").path("weightType"));
         assertThat(strings(record.path("enum")))

@@ -3,9 +3,9 @@
 -- 반복 마이그레이션이라 내용이 바뀌면 다시 적용된다. 파일 하나가 트랜잭션 하나이므로 한 행이라도 실패하면 전체가 반영되지 않는다.
 -- 1) 모두 제공 중단으로 둔 뒤 2) 이 파일에 있는 운동만 원본 ID 기준으로 만들거나 고치고 다시 제공한다.
 --    이 파일에서 빠진 운동은 지우지 않고 제공 중단으로 남는다(REQ-WORKOUT-28).
--- start_image·end_image는 classpath exercise-images/의 시작·끝 자세 PNG 파일 이름이고, 원본에 그림이 없으면 NULL이다.
+-- start_image·end_image는 S3 kkugi-storage 버킷 exercise-images/의 시작·끝 자세 PNG 파일 이름이고, 원본에 그림이 없으면 NULL이다.
 -- 그림을 바꿀 때는 캐시된 옛 그림이 보이지 않도록 파일 이름도 바꾼다(seed/exercise/README.md).
--- 제공을 멈춘 운동의 그림 파일은 넣지 않으므로 1)에서 그림 칸도 비워 없는 파일을 가리키지 않게 한다.
+-- 제공 중인 운동의 그림만 버킷에 두므로 1)에서 그림 칸도 비워 없는 파일을 가리키지 않게 한다.
 UPDATE exercise SET is_active = FALSE, start_image = NULL, end_image = NULL;
 
 INSERT INTO exercise (source_id, name_ko, name_en, body_part, equipment, is_active, record_type, weight_type, start_image, end_image)

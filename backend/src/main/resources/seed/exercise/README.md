@@ -92,10 +92,45 @@ Workout 관리자가 승인한 종목별 기록 기준을 R__ SQL의 각 행에 
 
 소모 칼로리·볼륨·PR 공식은 이 기준에 포함되지 않는다. 공개 후 기록 의미를 정정할 때 과거 수행·오프라인 업로드를 어떻게 검증할지는 후속 Workout 설계에서 다룬다.
 
-## 운동 그림 (S15P31E101-264)
+## 운동 그림 (S15P31E101-264, S15P31E101-280)
 
-- 위치: [`exercise-images/`](../../exercise-images/). 원본 everkinetic/data의 PNG를 고치지 않고 옮겼다. 제공 중인 운동의 그림만 넣었다.
+- 위치: S3 버킷 `kkugi-storage`의 `exercise-images/`. 폰은 `https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/exercise-images/{파일 이름}`에서 인증 없이 받는다. 버킷 정책이 이 경로만 공개 읽기로 열고, 버킷 목록과 다른 경로는 비공개다.
+- 원본 everkinetic/data의 PNG를 고치지 않고 올렸다. 제공 중인 운동의 그림만 둔다. 각 파일에 `Content-Type: image/png`와 `Cache-Control: public, max-age=2592000`(30일)을 붙였다.
 - 운동마다 시작 자세 `{source_id}-relaxation.png`와 끝 자세 `{source_id}-tension.png` 두 장이다. 원본에 PNG가 없는 18개(0003 0006 0007 0010 0011 0012 0040 0047 0073 0084 0088 0089 0097 0200 0230 0283 0298 0300)는 그림이 없다. 0244는 SVG만 없고 PNG는 있다.
-- 파일 이름은 `R__workout_exercise_seed.sql`의 `start_image`·`end_image`에 적고, 서버는 `/api/v1/exercise-images/{파일 이름}`으로 제공한다. 응답은 30일 캐시된다.
-- 그림을 바꾸거나 더할 때는 파일과 SQL을 함께 고친다. 이미 받은 폰이 캐시된 옛 그림을 보여 주지 않도록 바꾼 그림에는 새 파일 이름을 쓴다. `ExerciseCatalogSeedTest`가 SQL이 가리키는 파일과 폴더의 파일이 같은지 확인한다.
-- 운동을 SQL에서 빼 제공을 멈추면 R__가 그 운동의 그림 칸을 비운다. 그 운동의 그림 파일도 함께 지운다.
+- 파일 이름은 `R__workout_exercise_seed.sql`의 `start_image`·`end_image`에 적고, 운동 목록 응답은 위 주소에 파일 이름을 붙인 `startImageUrl`·`endImageUrl`을 준다.
+- 원본 보관: 진짜 원본은 Everkinetic 저장소다. 우리가 고른 488장은 Git 이력 커밋 `02f3dfd`에 남아 있어 `git archive 02f3dfd backend/src/main/resources/exercise-images | tar -x`로 되살릴 수 있다. 버킷은 버전 관리를 켜 두어 덮어쓰기와 삭제를 되돌릴 수 있다.
+
+### 버킷 설정 (2026-10-27 적용)
+
+- 계정 `372098792606`의 버킷 `kkugi-storage`(ap-northeast-2). 버전 관리를 켰다.
+- 퍼블릭 액세스 차단: 버킷 정책 관련 두 항목만 껐고 ACL 관련 두 항목은 켜 두었다. 그래서 AWS가 너무 넓은 공개 정책을 막아 주지 않는다.
+- 버킷 정책은 아래 한 항목이다. 이 버킷에 회원 사진처럼 공개하면 안 되는 파일을 둘 때도 공개 항목의 `Resource`는 `exercise-images/*`로만 둔다. `kkugi-storage/*`처럼 넓히지 않는다.
+
+```json
+{
+  "Sid": "PublicReadExerciseImages",
+  "Effect": "Allow",
+  "Principal": "*",
+  "Action": "s3:GetObject",
+  "Resource": "arn:aws:s3:::kkugi-storage/exercise-images/*"
+}
+```
+
+- 출처 표기 파일 `exercise-images/LICENSE.txt`를 함께 두었다.
+
+### 그림을 바꾸거나 더할 때
+
+1. 새 그림은 새 파일 이름으로 올린다. 폰과 브라우저가 옛 그림을 30일까지 캐시하기 때문이다. 같은 이름으로 덮어쓰지 않는다.
+2. 올리는 방법은 둘 중 하나다. 두 헤더를 반드시 붙인다.
+   - 콘솔: `kkugi-member`로 로그인해 `exercise-images/`에 올리고, 업로드 화면의 속성 → 메타데이터에서 `Content-Type: image/png`와 `Cache-Control: public, max-age=2592000`을 더한다.
+   - CLI: `exercise-images/*` 읽기·쓰기만 허용된 IAM 사용자 `kkugi-backend-s3`의 접근 키로 올린다. 키는 Workout 관리자가 사용자 환경 변수에 보관한다.
+     ```bash
+     aws s3 cp 0042-relaxation-v2.png s3://kkugi-storage/exercise-images/0042-relaxation-v2.png --content-type image/png --cache-control "public, max-age=2592000"
+     ```
+3. `R__workout_exercise_seed.sql`의 파일 이름을 고친다.
+4. 배포하기 전에 R__가 가리키는 그림이 모두 공개로 받아지는지 확인한다. CI는 버킷을 보지 않는다. 버킷 목록이 비공개라 없는 파일도 404가 아니라 403으로 나온다. 저장소 루트에서 실행하고, 아무것도 출력되지 않아야 한다.
+   ```bash
+   grep -oE "'[0-9]{4}-(relaxation|tension)[^']*\.png'" backend/src/main/resources/db/migration/R__workout_exercise_seed.sql | tr -d "'" |
+     while read -r f; do c=$(curl -s -o /dev/null -w '%{http_code}' "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/exercise-images/$f"); [ "$c" = 200 ] || echo "$c $f"; done
+   ```
+5. 운동을 SQL에서 빼 제공을 멈추면 R__가 그 운동의 그림 칸을 비운다. 옛 카탈로그를 가진 폰이 아직 그 주소를 쓰므로 그림 파일은 버킷에서 지우지 않는다. 버전 관리 때문에 지워도 저장 비용은 줄지 않는다.
