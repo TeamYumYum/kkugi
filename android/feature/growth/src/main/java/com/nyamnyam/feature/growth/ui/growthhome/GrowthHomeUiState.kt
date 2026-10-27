@@ -13,6 +13,7 @@ import java.time.temporal.TemporalAdjusters
  * @property hasError 마지막 불러오기가 실패했으면 true
  * @property walkFrom 꾸기가 걷기 시작할 블럭 위치. 걷는 중이 아니면 null이다(플랜 S15P31E101-253 설계 결정 15)
  * @property celebrating 주간 운동 축하 컷신을 띄울 차례인지. 걷기가 끝난 뒤([walkFrom]이 null일 때) 보여 준다(설계 결정 16)
+ * @property news 스트릭 카드 아래에 띄울 새 소식. null이면 그 자리가 아예 없다(플랜 S15P31E101-260 설계 결정 4·6)
  */
 data class GrowthHomeUiState(
     val isLoading: Boolean = false,
@@ -20,6 +21,7 @@ data class GrowthHomeUiState(
     val hasError: Boolean = false,
     val walkFrom: Int? = null,
     val celebrating: Boolean = false,
+    val news: GrowthNews? = null,
 )
 
 /**
@@ -28,6 +30,7 @@ data class GrowthHomeUiState(
  * @property path 블럭 길. 왼쪽(오래된 날)부터 오른쪽(오늘)까지이고, 마지막 칸은 항상 오늘이다
  * @property pathStartsAtBeginning 길이 성장 시작일에서 시작하는지. 그러면 맨 앞에 "시작" 깃발을 둔다(설계 결정 9)
  * @property workoutAchievedThisWeek 이번 주 운동 목표를 이미 채웠는지. 채운 즉시 [workoutStreakWeeks]에 이번 주가 들어 있다(REQ-GROWTH-13)
+ * @property dietLongestDays 식단 최고 기록 일수. 화면에 숫자로 쓰지 않는다. 새 소식 판단과 뱃지 계산에만 쓴다(Q-GROWTH-05, 플랜 S15P31E101-260 설계 결정 5·7)
  */
 data class GrowthHomeContent(
     val dietStreakDays: Int,
@@ -35,6 +38,7 @@ data class GrowthHomeContent(
     val pathStartsAtBeginning: Boolean,
     val workoutStreakWeeks: Int,
     val workoutAchievedThisWeek: Boolean,
+    val dietLongestDays: Int,
 )
 
 /** 블럭 길의 블럭 하나. 하루가 블럭 하나다. */
@@ -81,6 +85,7 @@ internal fun GrowthSummary.toContent(): GrowthHomeContent {
             pathStartsAtBeginning = true,
             workoutStreakWeeks = workoutStreak.weeks,
             workoutAchievedThisWeek = false,
+            dietLongestDays = dietStreak.longestDays,
         )
     }
     val run = dietStreak.days
@@ -103,6 +108,7 @@ internal fun GrowthSummary.toContent(): GrowthHomeContent {
         pathStartsAtBeginning = startedOn != null && first == startedOn,
         workoutStreakWeeks = workoutStreak.weeks,
         workoutAchievedThisWeek = workoutAchieved,
+        dietLongestDays = dietStreak.longestDays,
     )
 }
 

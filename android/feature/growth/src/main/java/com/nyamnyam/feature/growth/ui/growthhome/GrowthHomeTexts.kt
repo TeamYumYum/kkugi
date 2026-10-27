@@ -81,4 +81,28 @@ internal object GrowthHomeTexts {
         title: String,
         value: String,
     ): String = "$title $value, 자세히 보기"
+
+    /** 새 소식 자리의 제목과, 한 번 열면 사라진다는 안내(플랜 S15P31E101-260 설계 결정 6) */
+    const val NEWS_SECTION_TITLE = "새 소식"
+    const val NEWS_SECTION_HINT = "열면 사라져요"
+
+    /** 새 소식 카드의 제목 */
+    fun newsTitle(news: GrowthNews): String =
+        when (news) {
+            is GrowthNews.DietStreakBroken -> "어제는 목표를 못 지켰어요"
+            GrowthNews.DietNewRecord -> "식단 최고 기록을 새로 썼어요"
+        }
+
+    /**
+     * 새 소식 카드의 본문. 최고 기록을 숫자로 쓰지 않는다. 최고 기록은 스트릭 상세에만 두기 때문이다
+     * (Q-GROWTH-05, 플랜 S15P31E101-260 설계 결정 5).
+     */
+    fun newsBody(news: GrowthNews): String =
+        when (news) {
+            is GrowthNews.DietStreakBroken -> "${news.previousDays}일 동안 이어 왔어요. 오늘 지키면 다시 1일부터 쌓여요."
+            GrowthNews.DietNewRecord -> "지금이 가장 긴 기록이에요. 스트릭 상세에서 볼 수 있어요."
+        }
+
+    /** 새 소식 카드를 한 문장으로 읽히는 설명. 눌렀을 때 가는 곳까지 알려 준다. */
+    fun newsDescription(news: GrowthNews): String = "$NEWS_SECTION_TITLE. ${newsTitle(news)}. ${newsBody(news)} 식단 스트릭 자세히 보기"
 }

@@ -15,9 +15,14 @@ interface GrowthRepository {
     /** 성장 탭에 들어올 때의 연출을 정하려고 기기에 기억해 둔 값(플랜 S15P31E101-253 설계 결정 15~17). */
     suspend fun entranceMemory(): EntranceMemory
 
-    /** 연출을 시작할 때 본 날과, 축하 컷신을 띄웠으면 그 주를 기억한다. [celebratedWeek]가 null이면 이전 축하 기록을 그대로 둔다. */
+    /**
+     * 연출을 시작할 때 본 날과, 축하 컷신을 띄웠으면 그 주를 기억한다. [celebratedWeek]가 null이면 이전 축하 기록을 그대로 둔다.
+     * 이번에 보여 준 식단 스트릭 일수와 최고 기록도 함께 기억한다. 다음에 들어올 때 새 소식을 띄울지 정하는 데 쓴다(플랜 S15P31E101-260 설계 결정 4).
+     */
     suspend fun rememberEntrance(
         seenOn: LocalDate,
         celebratedWeek: LocalDate?,
+        dietDays: Int,
+        dietLongestDays: Int,
     )
 }

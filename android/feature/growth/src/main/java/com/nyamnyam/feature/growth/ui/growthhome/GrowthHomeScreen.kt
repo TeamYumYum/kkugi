@@ -7,6 +7,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -31,7 +32,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +43,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -56,18 +62,22 @@ import com.nyamnyam.designsystem.component.KkugiAppBar
 import com.nyamnyam.designsystem.component.KkugiButton
 import com.nyamnyam.designsystem.component.KkugiButtonSize
 import com.nyamnyam.designsystem.component.KkugiCallout
+import com.nyamnyam.designsystem.component.KkugiSectionHeader
 import com.nyamnyam.designsystem.component.KkugiSkeleton
 import com.nyamnyam.designsystem.icon.KkugiIcon
 import com.nyamnyam.designsystem.icon.KkugiIcons
 import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.growth.data.model.GrowthSamples
+import com.nyamnyam.feature.growth.ui.badges.BadgeRow
+import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
+import com.nyamnyam.feature.growth.ui.badges.dietBadges
+import com.nyamnyam.feature.growth.ui.badges.earnedCount
 import java.time.LocalDate
 import kotlin.math.sin
 
 // 아래 크기는 블럭 길 시안(플랜 S15P31E101-253 2단계)의 값이다. 규격 토큰에 없는 구성 요소 크기만 이름을 붙여 둔다.
 
-/** 블럭 길 영역의 높이. 가장 높은 블럭 위에 선 꾸기와 가장 낮은 블럭의 날짜까지 들어간다 */
-private val PATH_HEIGHT = 250.dp
+// 블럭 길 높이와 꾸기 크기는 화면에 남은 높이에 따라 달라져서 GrowthHomeLayout.kt가 계산한다(플랜 S15P31E101-260 설계 결정 1~3)
 
 /** 블럭 사이 간격(블럭 왼쪽 끝에서 다음 블럭 왼쪽 끝까지) */
 private val BLOCK_STEP = 72.dp
@@ -80,8 +90,7 @@ private val BLOCK_SIDE = 8.dp
 /** 블럭 윗면 가운데 아이콘 크기 */
 private val BLOCK_ICON_SIZE = 20.dp
 
-/** 물결의 가운데 높이와 진폭. 블럭 윗면 위쪽 끝의 y 좌표다 */
-private val WAVE_BASE = 138.dp
+/** 물결의 진폭. 가운데 높이는 블럭 길 높이에 따라 정한다([waveBase]) */
 private val WAVE_AMPLITUDE = 20.dp
 
 /** 날짜 하나당 물결 위상. 같은 날짜는 언제나 같은 높이에 있다(설계 결정 7) */
@@ -90,10 +99,6 @@ private const val WAVE_PHASE_PER_DAY = 0.85
 /** 블럭 길 양 끝 여백. 오른쪽은 오늘 블럭이 화면 가로의 이 비율쯤에 오도록 더 둔다 */
 private val PATH_SIDE_PADDING = 20.dp
 private const val TODAY_VIEWPORT_FRACTION = 0.62f
-
-/** 오늘 블럭 위에 선 꾸기의 크기. 움직이는 꾸기(247 × 270) 비율이다 */
-private val KKUGI_WIDTH = 84.dp
-private val KKUGI_HEIGHT = 92.dp
 
 /** 꾸기 발이 블럭 윗면에 살짝 들어가 서 있어 보이도록 겹치는 깊이 */
 private val KKUGI_FOOT_INSET = 14.dp
@@ -104,6 +109,13 @@ private val WORKOUT_FLAG_SIZE = 20.dp
 
 /** 숫자 카드 앞 아이콘 크기 */
 private val CARD_ICON_SIZE = 16.dp
+
+/** 새 소식 카드의 아이콘 바탕 크기와 그 안의 아이콘 크기, 테두리 두께, 안 읽음 점 크기 */
+private val NEWS_ICON_BOX = 38.dp
+private val NEWS_ICON_SIZE = 20.dp
+private val NEWS_BORDER = 1.dp
+private val NEWS_DOT_SIZE = 7.dp
+private val NEWS_CHEVRON_SIZE = 16.dp
 
 /**
  * 상태와 콜백만 받는 무상태 화면. ViewModel은 받지 않는다(규칙 screen-no-viewmodel-param).
@@ -127,6 +139,8 @@ fun GrowthHomeScreen(
     onOpenWorkoutStreak: () -> Unit = {},
     onWalkFinished: () -> Unit = {},
     onCelebrationDismissed: () -> Unit = {},
+    onNewsDismissed: () -> Unit = {},
+    onOpenBadges: () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize().background(KkugiTheme.colors.bgLayerDefault)) {
         KkugiAppBar(title = "성장")
@@ -140,9 +154,12 @@ fun GrowthHomeScreen(
                         content = content,
                         hasError = uiState.hasError,
                         walkFrom = uiState.walkFrom,
+                        news = uiState.news,
                         onOpenDietStreak = onOpenDietStreak,
                         onOpenWorkoutStreak = onOpenWorkoutStreak,
                         onWalkFinished = onWalkFinished,
+                        onNewsDismissed = onNewsDismissed,
+                        onOpenBadges = onOpenBadges,
                         // 컷신이 떠 있는 동안 화면 읽기 도구가 뒤에 깔린 본문을 읽지 않게 한다(리뷰 F1)
                         modifier = Modifier.fillMaxSize().then(if (showCelebration) Modifier.clearAndSetSemantics { } else Modifier),
                     )
@@ -156,71 +173,116 @@ fun GrowthHomeScreen(
     }
 }
 
-/** 불러온 값을 그리는 본문. 세로로 스크롤한다. 다시 불러오다 실패하면([hasError]) 이전 값을 그대로 두고 위에 한 줄 안내만 붙인다. */
+/**
+ * 불러온 값을 그리는 본문. 세로로 스크롤한다. 다시 불러오다 실패하면([hasError]) 이전 값을 그대로 두고 위에 한 줄 안내만 붙인다.
+ *
+ * 블럭 길은 남은 높이를 모두 쓴다(플랜 S15P31E101-260 설계 결정 1). 스크롤 안에서는 `weight`를 쓸 수 없어서,
+ * 본문 높이를 [BoxWithConstraints]로 받고 블럭 길 말고 다른 요소의 높이를 재어 [blockPathHeight]로 계산한다.
+ * 재기 전 첫 프레임은 [MIN_PATH_HEIGHT]로 그린다.
+ */
 @Composable
 private fun GrowthHomeBody(
     content: GrowthHomeContent,
     hasError: Boolean,
     walkFrom: Int?,
+    news: GrowthNews?,
     onOpenDietStreak: () -> Unit,
     onOpenWorkoutStreak: () -> Unit,
     onWalkFinished: () -> Unit,
+    onNewsDismissed: () -> Unit,
+    onOpenBadges: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = KkugiTheme.spacing
     val colors = KkugiTheme.colors
-    Column(modifier = modifier.verticalScroll(rememberScrollState())) {
-        if (hasError) {
-            KkugiCallout(
-                text = "최신 기록을 불러오지 못해 이전 값을 보여 드려요.",
-                modifier = Modifier.padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
-            )
-        }
-        BlockPath(content = content, walkFrom = walkFrom, onWalkFinished = onWalkFinished)
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = spacing.globalGutter, top = spacing.x4, end = spacing.globalGutter),
-            horizontalArrangement = Arrangement.spacedBy(spacing.x2),
-        ) {
-            StreakCard(
-                icon = KkugiIcons.flameFill,
-                iconTint = colors.fgBrand,
-                background = colors.bgBrandWeak,
-                title = "식단 스트릭",
-                value = GrowthHomeTexts.dietStreakValue(content.dietStreakDays),
-                onClick = onOpenDietStreak,
-                modifier = Modifier.weight(1f),
-            )
-            StreakCard(
-                icon = KkugiIcons.flag,
-                iconTint = colors.fgInformative,
-                background = colors.bgInformativeWeak,
-                title = "운동 스트릭",
-                value = GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks),
-                onClick = onOpenWorkoutStreak,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        // 캡션은 문장이라 결정 2에 따라 fg-neutral-muted로 쓴다
-        Column(
-            modifier = Modifier.padding(start = spacing.globalGutter, top = spacing.x3, end = spacing.globalGutter, bottom = spacing.x5),
-            verticalArrangement = Arrangement.spacedBy(spacing.x1),
-        ) {
-            Text(
-                text = GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
-                color = colors.fgNeutralMuted,
-                style = KkugiTheme.typography.t3,
-            )
-            Text(
-                text = GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
-                color = colors.fgNeutralMuted,
-                style = KkugiTheme.typography.t3,
-            )
+    val density = LocalDensity.current
+    var calloutHeight by remember { mutableStateOf(0.dp) }
+    var belowHeight by remember { mutableStateOf<Dp?>(null) }
+    // 안내가 사라지면 그 높이를 빼지 않는다. 남겨 두면 복구한 뒤에도 그만큼 화면 아래가 빈다(리뷰 F2)
+    val othersHeight = belowHeight?.plus(if (hasError) calloutHeight else 0.dp)
+    BoxWithConstraints(modifier = modifier) {
+        val pathHeight = blockPathHeight(viewport = maxHeight, others = othersHeight)
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            if (hasError) {
+                // 바깥 여백까지 포함한 높이를 재야 한다. padding 안쪽에서 재면 위아래 여백이 빠진다(리뷰 F2)
+                Box(modifier = Modifier.onSizeChanged { calloutHeight = with(density) { it.height.toDp() } }) {
+                    KkugiCallout(
+                        text = "최신 기록을 불러오지 못해 이전 값을 보여 드려요.",
+                        modifier = Modifier.padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
+                    )
+                }
+            }
+            BlockPath(content = content, walkFrom = walkFrom, onWalkFinished = onWalkFinished, height = pathHeight)
+            Column(modifier = Modifier.onSizeChanged { belowHeight = with(density) { it.height.toDp() } }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = spacing.globalGutter, top = spacing.x4, end = spacing.globalGutter),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.x2),
+                ) {
+                    StreakCard(
+                        icon = KkugiIcons.flameFill,
+                        iconTint = colors.fgBrand,
+                        background = colors.bgBrandWeak,
+                        title = "식단 스트릭",
+                        value = GrowthHomeTexts.dietStreakValue(content.dietStreakDays),
+                        onClick = onOpenDietStreak,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StreakCard(
+                        icon = KkugiIcons.flag,
+                        iconTint = colors.fgInformative,
+                        background = colors.bgInformativeWeak,
+                        title = "운동 스트릭",
+                        value = GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks),
+                        onClick = onOpenWorkoutStreak,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                // 캡션은 문장이라 결정 2에 따라 fg-neutral-muted로 쓴다
+                Column(
+                    modifier =
+                        Modifier.padding(
+                            start = spacing.globalGutter,
+                            top = spacing.x3,
+                            end = spacing.globalGutter,
+                            bottom = spacing.x5,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(spacing.x1),
+                ) {
+                    Text(
+                        text = GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
+                        color = colors.fgNeutralMuted,
+                        style = KkugiTheme.typography.t3,
+                    )
+                    Text(
+                        text = GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
+                        color = colors.fgNeutralMuted,
+                        style = KkugiTheme.typography.t3,
+                    )
+                }
+                if (news != null) {
+                    NewsSection(
+                        news = news,
+                        onOpen = {
+                            onNewsDismissed()
+                            onOpenDietStreak()
+                        },
+                    )
+                }
+                BadgeSection(
+                    days = content.dietStreakDays,
+                    longestDays = content.dietLongestDays,
+                    onOpenBadges = onOpenBadges,
+                )
+            }
         }
     }
 }
 
-/** 날짜로 정한 블럭 윗면의 y 좌표(설계 결정 7) */
-private fun blockTop(date: LocalDate): Dp = WAVE_BASE + WAVE_AMPLITUDE * sin(date.toEpochDay() * WAVE_PHASE_PER_DAY).toFloat()
+/** 날짜로 정한 블럭 윗면의 y 좌표(설계 결정 7). 물결의 가운데 높이 [base]는 블럭 길 높이에 따라 달라진다 */
+private fun blockTop(
+    date: LocalDate,
+    base: Dp,
+): Dp = base + WAVE_AMPLITUDE * sin(date.toEpochDay() * WAVE_PHASE_PER_DAY).toFloat()
 
 /**
  * 블럭 길. 가로로 스크롤되고, 처음에는 오늘 블럭이 화면 가로의 [TODAY_VIEWPORT_FRACTION]쯤에 오도록 끝까지 밀려 있다.
@@ -235,6 +297,7 @@ private fun BlockPath(
     content: GrowthHomeContent,
     walkFrom: Int?,
     onWalkFinished: () -> Unit,
+    height: Dp,
     modifier: Modifier = Modifier,
 ) {
     val playback = rememberKkugiPlayback()
@@ -245,10 +308,13 @@ private fun BlockPath(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(PATH_HEIGHT)
+                .height(height)
                 .background(KkugiTheme.colors.bgPositiveWeak)
                 .semantics { contentDescription = description },
     ) {
+        val base = waveBase(height)
+        val kkugiWidth = kkugiWidth(height)
+        val kkugiHeight = kkugiHeight(kkugiWidth)
         val path = content.path
         val startSlot = if (content.pathStartsAtBeginning) BLOCK_STEP else 0.dp
         // 블럭이 적어 화면을 다 채우지 못해도 오늘 블럭이 같은 자리에 오도록 왼쪽 여백을 늘린다
@@ -260,23 +326,25 @@ private fun BlockPath(
         LaunchedEffect(path.size, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
         Box(modifier = Modifier.horizontalScroll(scroll).width(trackWidth).fillMaxHeight()) {
             if (content.pathStartsAtBeginning) {
-                StartFlag(modifier = Modifier.offset(x = leftPadding - BLOCK_STEP, y = blockTop(path.first().date) - START_FLAG_SIZE / 2))
+                StartFlag(
+                    modifier = Modifier.offset(x = leftPadding - BLOCK_STEP, y = blockTop(path.first().date, base) - START_FLAG_SIZE / 2),
+                )
             }
             path.forEachIndexed { index, block ->
                 PathBlockItem(
                     block = block,
                     showWorkoutFlag = block.kind == BlockKind.TODAY && content.workoutAchievedThisWeek,
-                    modifier = Modifier.offset(x = leftPadding + BLOCK_STEP * index, y = blockTop(block.date)),
+                    modifier = Modifier.offset(x = leftPadding + BLOCK_STEP * index, y = blockTop(block.date, base)),
                 )
             }
-            val kkugiX: (Int) -> Dp = { index -> leftPadding + BLOCK_STEP * index + (BLOCK_WIDTH - KKUGI_WIDTH) / 2 }
-            val kkugiY: (Int) -> Dp = { index -> blockTop(path[index].date) + KKUGI_FOOT_INSET - KKUGI_HEIGHT }
+            val kkugiX: (Int) -> Dp = { index -> leftPadding + BLOCK_STEP * index + (BLOCK_WIDTH - kkugiWidth) / 2 }
+            val kkugiY: (Int) -> Dp = { index -> blockTop(path[index].date, base) + KKUGI_FOOT_INSET - kkugiHeight }
             if (walkStart == null) {
                 AnimatedKkugi(
                     modifier =
                         Modifier
                             .offset(x = kkugiX(path.lastIndex), y = kkugiY(path.lastIndex))
-                            .size(width = KKUGI_WIDTH, height = KKUGI_HEIGHT),
+                            .size(width = kkugiWidth, height = kkugiHeight),
                 )
             } else {
                 val progress = remember(walkStart) { Animatable(0f) }
@@ -293,7 +361,7 @@ private fun BlockPath(
                                 val x = lerp(kkugiX(walkStart), kkugiX(path.lastIndex), progress.value)
                                 val y = lerp(kkugiY(walkStart), kkugiY(path.lastIndex), progress.value)
                                 IntOffset(x.roundToPx(), y.roundToPx())
-                            }.size(width = KKUGI_WIDTH, height = KKUGI_HEIGHT),
+                            }.size(width = kkugiWidth, height = kkugiHeight),
                 )
             }
         }
@@ -336,20 +404,31 @@ private fun WeeklyCelebration(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(spacing.globalGutter)) {
             CheeringKkugi(modifier = Modifier.size(CELEBRATION_KKUGI_SIZE))
-            Text(
-                text = GrowthHomeTexts.CELEBRATION_TITLE,
-                modifier = Modifier.padding(top = spacing.x2).semantics { heading() },
-                color = colors.staticWhite,
-                style = KkugiTheme.typography.t8.copy(fontWeight = FontWeight.Bold),
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = GrowthHomeTexts.celebrationSubtitle(weeks),
-                modifier = Modifier.padding(top = spacing.betweenText),
-                color = colors.staticWhite,
-                style = KkugiTheme.typography.t4,
-                textAlign = TextAlign.Center,
-            )
+            // 글자 뒤에 덮개를 한 겹 더 깐다. 블럭 길이 길어지면서 이 자리에 숫자 카드가 와, 덮개 한 겹만으로는 글자가 읽히지 않는다
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier =
+                    Modifier
+                        .padding(top = spacing.x2)
+                        .clip(RoundedCornerShape(KkugiTheme.radius.r4))
+                        .background(colors.bgOverlay)
+                        .padding(horizontal = spacing.x4, vertical = spacing.x3),
+            ) {
+                Text(
+                    text = GrowthHomeTexts.CELEBRATION_TITLE,
+                    modifier = Modifier.semantics { heading() },
+                    color = colors.staticWhite,
+                    style = KkugiTheme.typography.t8.copy(fontWeight = FontWeight.Bold),
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = GrowthHomeTexts.celebrationSubtitle(weeks),
+                    modifier = Modifier.padding(top = spacing.betweenText),
+                    color = colors.staticWhite,
+                    style = KkugiTheme.typography.t4,
+                    textAlign = TextAlign.Center,
+                )
+            }
             KkugiButton(
                 text = "좋아요",
                 onClick = onDismiss,
@@ -454,6 +533,115 @@ private fun StartFlag(modifier: Modifier = Modifier) {
 }
 
 /**
+ * 식단 연속 뱃지 줄(플랜 S15P31E101-260 설계 결정 7·9·12). 받은 뱃지와 잠긴 뱃지를 함께 보여 준다.
+ * 메달이든 "전체 보기"든 누르면 뱃지 모음으로 간다. 뱃지 상세 화면은 없다.
+ * 받았는지는 최고 기록으로 정하므로 성장 탭에 최고 기록 숫자가 드러나지 않는다(Q-GROWTH-05).
+ */
+@Composable
+private fun BadgeSection(
+    days: Int,
+    longestDays: Int,
+    onOpenBadges: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val badges = dietBadges(days = days, longestDays = longestDays)
+    Column(modifier = modifier) {
+        KkugiSectionHeader(
+            title = BadgeTexts.sectionTitle(earnedCount(badges)),
+            linkText = BadgeTexts.SECTION_LINK,
+            onLinkClick = onOpenBadges,
+        )
+        BadgeRow(badges = badges, onClickBadge = onOpenBadges)
+    }
+}
+
+/**
+ * 새 소식 자리(플랜 S15P31E101-260 설계 결정 4~6). 알릴 일이 있을 때만 스트릭 카드 아래에 뜨고, 한 번 열면 사라진다.
+ * 알릴 일이 없으면 이 Composable 자체를 부르지 않아 자리째 없다.
+ *
+ * 누르면 식단 스트릭 상세로 간다. 화면 읽기 도구에는 제목·본문·가는 곳이 한 문장으로 읽힌다(설계 결정 13).
+ * 최고 기록 숫자는 쓰지 않는다(Q-GROWTH-05, 설계 결정 5).
+ */
+@Composable
+private fun NewsSection(
+    news: GrowthNews,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = KkugiTheme.spacing
+    val colors = KkugiTheme.colors
+    val description = GrowthHomeTexts.newsDescription(news)
+    val icon =
+        when (news) {
+            is GrowthNews.DietStreakBroken -> KkugiIcons.leafFill
+            GrowthNews.DietNewRecord -> KkugiIcons.trophyFill
+        }
+    val iconTint =
+        when (news) {
+            is GrowthNews.DietStreakBroken -> colors.fgPositive
+            GrowthNews.DietNewRecord -> colors.fgWarning
+        }
+    val iconBackground =
+        when (news) {
+            is GrowthNews.DietStreakBroken -> colors.bgPositiveWeak
+            GrowthNews.DietNewRecord -> colors.bgWarningWeak
+        }
+    Column(modifier = modifier) {
+        KkugiSectionHeader(
+            title = GrowthHomeTexts.NEWS_SECTION_TITLE,
+            trailing = {
+                Text(
+                    text = GrowthHomeTexts.NEWS_SECTION_HINT,
+                    color = colors.fgNeutralMuted,
+                    style = KkugiTheme.typography.t3,
+                )
+            },
+        )
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.globalGutter)
+                    .clip(RoundedCornerShape(KkugiTheme.radius.r4))
+                    .background(colors.bgLayerFloating)
+                    .border(NEWS_BORDER, colors.strokeNeutralWeak, RoundedCornerShape(KkugiTheme.radius.r4))
+                    .clickable(role = Role.Button, onClick = onOpen)
+                    .clearAndSetSemantics { contentDescription = description }
+                    .padding(horizontal = spacing.x4, vertical = spacing.x3),
+            horizontalArrangement = Arrangement.spacedBy(spacing.x3),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.size(NEWS_ICON_BOX).clip(RoundedCornerShape(KkugiTheme.radius.r3)).background(iconBackground),
+                contentAlignment = Alignment.Center,
+            ) {
+                KkugiIcon(icon = icon, contentDescription = null, size = NEWS_ICON_SIZE, tint = iconTint)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = GrowthHomeTexts.newsTitle(news),
+                    color = colors.fgNeutral,
+                    style = KkugiTheme.typography.t4.copy(fontWeight = FontWeight.Bold),
+                )
+                Text(
+                    text = GrowthHomeTexts.newsBody(news),
+                    modifier = Modifier.padding(top = spacing.betweenText),
+                    color = colors.fgNeutralMuted,
+                    style = KkugiTheme.typography.t3,
+                )
+            }
+            Box(modifier = Modifier.size(NEWS_DOT_SIZE).clip(CircleShape).background(colors.bgBrandSolid))
+            KkugiIcon(
+                icon = KkugiIcons.chevronRightSmall,
+                contentDescription = null,
+                size = NEWS_CHEVRON_SIZE,
+                tint = colors.fgNeutralSubtle,
+            )
+        }
+    }
+}
+
+/**
  * 식단·운동 숫자 카드. 누르면 해당 스트릭 상세를 연다. 최고 기록은 상세에만 두므로 여기에는 없다(Q-GROWTH-05, 설계 결정 11).
  * 화면 읽기 도구에는 "식단 스트릭 7일째, 자세히 보기"처럼 한 번에 읽힌다.
  */
@@ -506,7 +694,7 @@ private fun GrowthHomeLoading(modifier: Modifier = Modifier) {
                 .semantics { contentDescription = "성장 기록을 불러오는 중이에요" },
     ) {
         Box(
-            modifier = Modifier.fillMaxWidth().height(PATH_HEIGHT).background(KkugiTheme.colors.bgPositiveWeak),
+            modifier = Modifier.fillMaxWidth().height(MIN_PATH_HEIGHT).background(KkugiTheme.colors.bgPositiveWeak),
             contentAlignment = Alignment.Center,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(BLOCK_STEP - BLOCK_WIDTH)) {
@@ -595,6 +783,48 @@ private fun GrowthHomeScreenWorkoutAchievedPreview() {
             uiState = GrowthHomeUiState(content = GrowthSamples.workoutAchievedThisWeek.toContent()),
             onRefresh = {},
         )
+    }
+}
+
+@Preview(name = "새 소식 · 끊긴 날 (큰 폰)", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun GrowthHomeScreenNewsBrokenPreview() {
+    KkugiTheme {
+        GrowthHomeScreen(
+            uiState =
+                GrowthHomeUiState(
+                    content = GrowthSamples.afterMiss.toContent(),
+                    news = GrowthNews.DietStreakBroken(previousDays = 9),
+                ),
+            onRefresh = {},
+        )
+    }
+}
+
+@Preview(name = "새 소식 · 새 최고 기록 (큰 폰)", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun GrowthHomeScreenNewsRecordPreview() {
+    KkugiTheme {
+        GrowthHomeScreen(
+            uiState = GrowthHomeUiState(content = GrowthSamples.ongoing.toContent(), news = GrowthNews.DietNewRecord),
+            onRefresh = {},
+        )
+    }
+}
+
+@Preview(name = "평소 · 큰 폰", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun GrowthHomeScreenLargePhonePreview() {
+    KkugiTheme {
+        GrowthHomeScreen(uiState = GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()), onRefresh = {})
+    }
+}
+
+@Preview(name = "평소 · 큰 글자", showBackground = true, widthDp = 360, heightDp = 800, fontScale = 1.5f)
+@Composable
+private fun GrowthHomeScreenLargeFontPreview() {
+    KkugiTheme {
+        GrowthHomeScreen(uiState = GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()), onRefresh = {})
     }
 }
 

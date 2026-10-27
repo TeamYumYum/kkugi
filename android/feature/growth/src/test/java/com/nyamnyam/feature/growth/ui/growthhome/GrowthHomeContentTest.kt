@@ -146,4 +146,14 @@ class GrowthHomeContentTest {
             summary(today = d(21), started = false, startedOn = null, lastJudgedWeekStart = d(19)).toContent().workoutAchievedThisWeek,
         )
     }
+
+    // 플랜 S15P31E101-260 T20. 최고 기록을 화면 값에 실어 보낸다. 새 소식 판단과 뱃지 계산이 쓴다(설계 결정 5·7)
+    @Test
+    fun contentCarriesDietLongestDays() {
+        assertEquals(7, GrowthSamples.ongoing.toContent().dietLongestDays)
+        // 스트릭이 끊겨 1일이어도 최고 기록은 줄지 않는다(모델 문서 규칙 4)
+        assertEquals(5, GrowthSamples.afterMiss.toContent().dietLongestDays)
+        // 꾸기를 받기 전에도 값이 빠지지 않는다
+        assertEquals(0, GrowthSamples.notStarted.toContent().dietLongestDays)
+    }
 }

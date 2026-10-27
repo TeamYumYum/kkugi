@@ -1,6 +1,7 @@
 package com.nyamnyam.feature.growth.ui.growthhome
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.time.LocalDate
 
@@ -57,6 +58,7 @@ class GrowthHomeTextsTest {
                 pathStartsAtBeginning = false,
                 workoutStreakWeeks = 3,
                 workoutAchievedThisWeek = true,
+                dietLongestDays = 7,
             )
         assertEquals("최근 기록 블럭 길. 식단 스트릭 7일째. 이번 주 운동 목표 달성", GrowthHomeTexts.pathDescription(content))
         assertEquals(
@@ -64,5 +66,22 @@ class GrowthHomeTextsTest {
             GrowthHomeTexts.pathDescription(content.copy(dietStreakDays = 0, workoutAchievedThisWeek = false)),
         )
         assertEquals("식단 스트릭 7일째, 자세히 보기", GrowthHomeTexts.cardDescription("식단 스트릭", "7일째"))
+    }
+
+    // 플랜 S15P31E101-260 T18. 새 최고 기록 소식에는 최고 기록 숫자를 쓰지 않는다. 최고 기록은 스트릭 상세에만 둔다(Q-GROWTH-05, 설계 결정 5)
+    @Test
+    fun recordNewsHasNoBestRecordNumber() {
+        val news = GrowthNews.DietNewRecord
+        assertEquals("식단 최고 기록을 새로 썼어요", GrowthHomeTexts.newsTitle(news))
+        assertFalse(GrowthHomeTexts.newsTitle(news).any { it.isDigit() })
+        assertFalse(GrowthHomeTexts.newsBody(news).any { it.isDigit() })
+    }
+
+    // 플랜 S15P31E101-260 T18. 끊긴 날 위로는 이어 온 일수만 쓴다. 이 숫자는 스트릭 카드가 더는 보여 주지 않는 값이다
+    @Test
+    fun comfortNewsKeepsPreviousStreakDays() {
+        val news = GrowthNews.DietStreakBroken(previousDays = 9)
+        assertEquals("어제는 목표를 못 지켰어요", GrowthHomeTexts.newsTitle(news))
+        assertEquals("9일 동안 이어 왔어요. 오늘 지키면 다시 1일부터 쌓여요.", GrowthHomeTexts.newsBody(news))
     }
 }
