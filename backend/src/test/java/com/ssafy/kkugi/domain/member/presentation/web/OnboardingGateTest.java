@@ -94,11 +94,45 @@ class OnboardingGateTest {
                 .andExpect(jsonPath("$.error.code").value("MEMBER_NOT_ONBOARDED"));
     }
 
+    // 플랜 S15P31E101-266 T1. 관리자는 신체 정보를 넣는 온보딩 없이 관리자 API를 부른다
+    @Test
+    void 온보딩_전_관리자도_관리자_API는_부른다() throws Exception {
+        Long adminId = save(registered());
+
+        mockMvc.perform(as(get("/api/v1/admin/gate-probe"), adminId, MemberRole.ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value("admin-ok"));
+    }
+
+    // 플랜 S15P31E101-266 T2. 면제는 관리자 API에만 있고, USER는 온보딩 확인 전에 역할에서 막힌다
+    @Test
+    void 관리자_API_밖과_USER는_그대로_막힌다() throws Exception {
+        Long adminId = save(registered());
+        Long userId = save(registered());
+        Long onboardedUserId = save(onboarded());
+
+        mockMvc.perform(as(get("/api/v1/gate-probe"), adminId, MemberRole.ADMIN))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("MEMBER_NOT_ONBOARDED"));
+        mockMvc.perform(as(get("/api/v1/gate-probe"), userId))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("MEMBER_NOT_ONBOARDED"));
+        for (Long id : new Long[] {userId, onboardedUserId}) {
+            mockMvc.perform(as(get("/api/v1/admin/gate-probe"), id))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+        }
+    }
+
     private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, Long memberId) {
+        return as(request, memberId, MemberRole.USER);
+    }
+
+    private MockHttpServletRequestBuilder as(
+            MockHttpServletRequestBuilder request, Long memberId, MemberRole role) {
         String token =
                 jwtTokenService.createAccessToken(
-                        new AuthenticatedMember(memberId, MemberRole.USER),
-                        UUID.randomUUID().toString());
+                        new AuthenticatedMember(memberId, role), UUID.randomUUID().toString());
         return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
     }
 
@@ -132,6 +166,11 @@ class OnboardingGateTest {
         @GetMapping("/api/v1/gate-probe")
         ResponseEntity<ApiResponse<String>> probe() {
             return ResponseEntity.ok(ApiResponse.ok("ok"));
+        }
+
+        @GetMapping("/api/v1/admin/gate-probe")
+        ResponseEntity<ApiResponse<String>> adminProbe() {
+            return ResponseEntity.ok(ApiResponse.ok("admin-ok"));
         }
     }
 }

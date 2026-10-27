@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.willAnswer;
 import com.ssafy.kkugi.domain.member.model.Member;
 import com.ssafy.kkugi.domain.member.model.MemberRepository;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
+import com.ssafy.kkugi.global.security.MemberRole;
 import com.ssafy.kkugi.global.security.jwt.AuthTokenService;
 import com.ssafy.kkugi.global.security.jwt.TokenPair;
 import java.util.concurrent.ExecutorService;
@@ -27,7 +28,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 @SpringBootTest
 class MemberAuthServiceJpaTest {
 
-    private static final TokenPair TOKENS = new TokenPair("access", "refresh");
+    private static final TokenPair TOKENS = new TokenPair("access", "refresh", MemberRole.USER);
 
     @Autowired private MemberAuthService service;
     @Autowired private MemberRepository memberRepository;

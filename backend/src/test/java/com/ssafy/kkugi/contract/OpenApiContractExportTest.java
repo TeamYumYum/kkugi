@@ -1,0 +1,37 @@
+package com.ssafy.kkugi.contract;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+
+// API 계약 생성(contracts/README.md). scripts/contracts/generate_openapi.py가 환경 변수를 켜고 이 테스트만 실행한다.
+// 환경 변수가 없으면 건너뛰므로 평소 빌드는 계약 파일을 바꾸지 않는다.
+// 개발용 로그인을 켠 문맥에서 만든다. 운영에서는 꺼져 있지만 웹이 그 요청을 생성 타입으로 쓰기 때문이다(S15P31E101-266).
+@SpringBootTest(properties = "kkugi.auth.dev-login-enabled=true")
+@AutoConfigureMockMvc
+@EnabledIfEnvironmentVariable(named = "KKUGI_EXPORT_OPENAPI", matches = "true")
+class OpenApiContractExportTest {
+
+    static final Path CONTRACT = Path.of("../contracts/openapi.json");
+
+    @Autowired private MockMvc mockMvc;
+
+    @Test
+    void 계약_파일을_쓴다() throws Exception {
+        byte[] body =
+                mockMvc.perform(get("/v3/api-docs"))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsByteArray();
+        Files.write(CONTRACT, body);
+    }
+}

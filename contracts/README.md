@@ -1,7 +1,7 @@
 # contracts
 
 서버 API 계약 산출물을 두는 곳이다([ADR-09](../docs/adr/0009-openapi-contract-generation.md)).
-여기의 JSON은 **빌드 산출물**이라 손으로 편집하지 않는다. `ai-openapi.json`은 있고(재생성 명령은 [`ai/README.md`](../ai/README.md)), `openapi.json`은 아직 없다.
+여기의 JSON은 **빌드 산출물**이라 손으로 편집하지 않는다. `ai-openapi.json`의 재생성 명령은 [`ai/README.md`](../ai/README.md)에, `openapi.json`의 재생성 명령은 아래 생성 흐름에 있다.
 
 ## 파일
 
@@ -18,10 +18,13 @@ backend (springdoc) ──▶ contracts/openapi.json ──┬─▶ web: openap
 ```
 
 1. 백엔드가 컨트롤러·DTO에 springdoc 어노테이션(`@Schema`·`@Operation`)으로 nullable·enum을 정확히 적는다.
-2. CI가 백엔드를 띄워 `/v3/api-docs`를 받아 `contracts/openapi.json`으로 저장하고 MR에 포함한다(재생성).
-   로컬에서는 `cd backend && ./gradlew bootRun` 뒤 `GET http://localhost:8080/v3/api-docs`로 같은 내용을 확인할 수 있다.
+2. 저장소 루트에서 `python scripts/contracts/generate_openapi.py`로 `contracts/openapi.json`을 다시 만들고 MR에 포함한다.
+   - 이 스크립트는 backend의 내보내기 테스트(`OpenApiContractExportTest`) 하나만 실행한다. 그 테스트가 `/v3/api-docs`를 받아 계약 파일에 쓴다.
+   - 개발용 로그인(`POST /api/v1/auth/login/dev`)을 켠 문맥에서 만든다. 운영에서는 꺼져 있지만 웹이 그 요청을 생성 타입으로 쓰기 때문이다. 이 설정은 테스트에 고정되어 있어 누가 만들어도 결과가 같다(S15P31E101-266).
+   - 평소 `./gradlew build`는 이 테스트를 건너뛰므로 계약 파일을 바꾸지 않는다.
+   - `GET /v3/api-docs`를 직접 받아 계약 파일을 덮어쓰지 않는다. 개발용 로그인이 빠진 계약이 된다.
 3. 웹·Android는 생성된 타입·클라이언트만 쓴다. 수동 DTO를 만들지 않는다.
 
 - 생성 파일은 충돌을 줄이려고 **MR 마지막 커밋에서 재생성**한다.
 - `contracts/` 변경은 계약 변경이다. API 내용은 각 컨텍스트 관리자가 소유하고, 그 API를 쓰는 쪽(Web 트랙 담당, 다른 컨텍스트 관리자)이 리뷰한다. `ai-openapi.json` 변경은 AI·ML 트랙 담당과 그 기능을 쓰는 컨텍스트 관리자가 리뷰한다([역할 분배 4장](../docs/roles.md#4-계약)).
-- 생성 도구(springdoc Gradle 플러그인 또는 CI 스크립트)와 CI 작업 위치는 아직 정하지 않았다(백엔드 공통 담당과 인프라 담당이 정한다).
+- CI에서 계약을 다시 만들지와 그 작업 위치는 아직 정하지 않았다(백엔드 공통 담당과 인프라 담당이 정한다). 정하면 위 스크립트를 쓴다.

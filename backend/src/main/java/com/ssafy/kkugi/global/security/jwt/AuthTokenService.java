@@ -26,7 +26,7 @@ public class AuthTokenService {
         refreshTokenStore.save(member.memberId(), refreshJti, properties.refreshTtl());
         String accessToken =
                 jwtTokenService.createAccessToken(member, UUID.randomUUID().toString());
-        return new TokenPair(accessToken, refreshToken);
+        return new TokenPair(accessToken, refreshToken, member.role());
     }
 
     public TokenPair refresh(String refreshToken) {

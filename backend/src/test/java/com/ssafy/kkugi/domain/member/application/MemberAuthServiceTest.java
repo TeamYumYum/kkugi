@@ -31,7 +31,7 @@ class MemberAuthServiceTest {
 
     private static final SocialIdentity KAKAO_IDENTITY =
             new SocialIdentity(SocialProvider.KAKAO, "12345", "a@b.c");
-    private static final TokenPair TOKENS = new TokenPair("access", "refresh");
+    private static final TokenPair TOKENS = new TokenPair("access", "refresh", MemberRole.USER);
 
     @Mock private MemberRepository memberRepository;
     @Mock private MemberRegistrar memberRegistrar;

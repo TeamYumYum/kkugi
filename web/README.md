@@ -37,9 +37,10 @@ src/
 └── main.tsx
 ```
 
-- 라우트: `/` 대시보드 홈(AppLayout), `/admin/*` 관리자(역할 가드 `routes/RequireRole` + AdminLayout)
+- 라우트: `/` 랜딩, `/dashboard` 대시보드 홈(AppLayout), `/login` 로그인, `/admin/*` 관리자(역할 가드 `routes/RequireRole` + AdminLayout)
 - 화면 상한: 대시보드 6, 관리자 3(ADR-10)
-- 역할 가드는 **1주차 스텁**이다. `hooks/useCurrentRole`이 항상 `ADMIN`을 돌려준다. 인증이 정해지면 그 훅을 바꾼다
+- 로그인은 개발용 이메일 로그인이다. 서버에 `AUTH_DEV_LOGIN_ENABLED`가 켜져 있어야 한다. 토큰과 역할은 `api/session.ts`가 `sessionStorage`에 두고, `api/client.ts`가 Bearer 헤더와 401 재발급을 맡는다([인증 설계](../docs/design/auth.md) 2·3·5.3절)
+- 역할 가드는 로그인 전이면 `/login?next=<원래 경로>`로 보내고, 역할이 맞지 않으면 거부 화면을 보여 준다. 관리자 계정은 DB에서 `member.role`을 `ADMIN`으로 바꿔 지정한다(인증 설계 5.5절)
 - 계층 경계·접근성 규칙은 키트가 생성한 `eslint.harness.js`가 검사한다(손으로 고치지 않는다, `web/AGENTS.md`)
 
 ## 스캐폴드
@@ -59,15 +60,17 @@ python <ai-dev-harness>/bin/harness.py scaffold web api meals --target .
 npm run gen:api   # ../contracts/openapi.json → src/generated/api.ts
 ```
 
-`contracts/openapi.json`은 백엔드 springdoc 설정과 API 계약 v1이 들어온 뒤 생긴다. 그 전에는 실패한다.
+계약이 바뀌면 다시 생성한다. 계약은 저장소 루트의 `python scripts/contracts/generate_openapi.py`로 만든다(`contracts/README.md`).
 
 ## 환경 변수
 
 | 이름 | 쓰임 |
 | --- | --- |
 | `VITE_API_BASE_URL` | API 서버 출처. 비우면 같은 출처의 `/api/v1`로 요청한다 |
+| `DEV_PROXY_TARGET` | 개발 서버가 `/api`를 넘길 backend 주소. 비우면 `http://localhost:8080`이다. 빌드 결과에는 들어가지 않는다 |
 
 공용 앱 서버(`https://kkugi.duckdns.org`)에 올리는 빌드는 nginx가 웹과 `/api/`를 같은 출처로 내보내므로 값을 비운다.
 backend에 CORS 설정이 없어서, 로컬 dev 서버(`localhost:5173`)에서 이 값을 공용 서버로 두면 브라우저가 요청을 막는다.
+로컬에서 로그인하려면 `VITE_API_BASE_URL`을 비우고, `AUTH_DEV_LOGIN_ENABLED=true`로 띄운 backend를 `DEV_PROXY_TARGET`으로 가리킨다. 개발 서버가 `/api`를 같은 출처로 넘긴다.
 
 `VITE_` 변수는 빌드 결과에 그대로 들어가므로 Secret을 넣지 않는다. `.env`는 커밋하지 않는다.

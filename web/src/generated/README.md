@@ -7,8 +7,7 @@ openapi-typescript 출력 자리다(ADR-09). **손으로 만들거나 고치지 
 - 생성: `web/`에서 `npm run gen:api`
   (`openapi-typescript ../contracts/openapi.json -o src/generated/api.ts`)
 
-1주차 현재 `contracts/openapi.json`이 아직 없어 `gen:api`는 실패한다. API 계약 v1과 백엔드 springdoc 설정이
-들어오면 처음 생성해 커밋한다. 그때까지 웹은 생성 타입 없이 셸만 둔다(수동 DTO 금지).
+`api.ts`는 S15P31E101-266에서 처음 생성해 커밋했다. 계약(`contracts/openapi.json`)이 바뀌면 다시 생성한다(수동 DTO 금지).
 
 - 화면·`src/api/`는 `import type { paths, components } from '../generated/api'`처럼 타입만 가져다 쓴다
 - 이 디렉터리는 ESLint·Prettier 대상에서 뺐다(`eslint.config.js`, `.prettierignore`)
