@@ -8,16 +8,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class ExerciseCatalogSeedTest {
@@ -86,7 +82,6 @@ class ExerciseCatalogSeedTest {
             Set.of(
                     "0003", "0006", "0007", "0010", "0011", "0012", "0040", "0047", "0073", "0084",
                     "0088", "0089", "0097", "0200", "0230", "0283", "0298", "0300");
-    private static final Path IMAGES = Path.of("src/main/resources/exercise-images");
 
     @Test
     void 그림이_있는_운동만_시작_끝_자세_파일_이름을_가진다() throws IOException {
@@ -108,23 +103,6 @@ class ExerciseCatalogSeedTest {
                                         .endsWith(".png");
                             }
                         });
-    }
-
-    @Test
-    void 시드가_가리키는_그림과_넣은_그림_파일이_일치한다() throws IOException {
-        Set<String> referenced = new HashSet<>();
-        seedRows()
-                .values()
-                .forEach(
-                        row ->
-                                row.subList(8, 10).stream()
-                                        .filter(Objects::nonNull)
-                                        .forEach(referenced::add));
-        Set<String> files;
-        try (Stream<Path> list = Files.list(IMAGES)) {
-            files = list.map(p -> p.getFileName().toString()).collect(Collectors.toSet());
-        }
-        assertThat(files).isEqualTo(referenced);
     }
 
     private static void assertPolicy(

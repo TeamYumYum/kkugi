@@ -41,18 +41,23 @@ public record ExerciseResponse(
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 ExerciseWeightType weightType,
         @Schema(
-                        description =
-                                "시작 자세 그림의 서버 기준 경로. API base URL에 붙여 같은 인증으로 받는다. 그림이 없으면 null",
+                        description = "시작 자세 그림의 공개 URL. 인증 없이 받는다. 그림이 없으면 null",
                         nullable = true,
                         requiredMode = Schema.RequiredMode.REQUIRED,
-                        example = "/api/v1/exercise-images/0042-relaxation.png")
-                String startImagePath,
+                        example = IMAGE_BASE_URL + "0042-relaxation.png")
+                String startImageUrl,
         @Schema(
-                        description = "끝 자세 그림의 서버 기준 경로. 그림이 없으면 null",
+                        description = "끝 자세 그림의 공개 URL. 인증 없이 받는다. 그림이 없으면 null",
                         nullable = true,
                         requiredMode = Schema.RequiredMode.REQUIRED,
-                        example = "/api/v1/exercise-images/0042-tension.png")
-                String endImagePath) {
+                        example = IMAGE_BASE_URL + "0042-tension.png")
+                String endImageUrl) {
+
+    /**
+     * 운동 그림을 두는 S3 공개 경로(S15P31E101-280). 버킷 정책이 이 경로만 공개 읽기로 연다. 비밀값이 아니고 환경마다 같으므로 설정으로 빼지 않는다.
+     */
+    static final String IMAGE_BASE_URL =
+            "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/exercise-images/";
 
     public static ExerciseResponse from(Exercise exercise) {
         return new ExerciseResponse(
@@ -63,11 +68,11 @@ public record ExerciseResponse(
                 exercise.getEquipment(),
                 exercise.getRecordingPolicy().getRecordType(),
                 exercise.getRecordingPolicy().getWeightType(),
-                imagePath(exercise.getStartImage()),
-                imagePath(exercise.getEndImage()));
+                imageUrl(exercise.getStartImage()),
+                imageUrl(exercise.getEndImage()));
     }
 
-    private static String imagePath(String fileName) {
-        return fileName == null ? null : ExerciseImageConfig.PATH_PREFIX + fileName;
+    private static String imageUrl(String fileName) {
+        return fileName == null ? null : IMAGE_BASE_URL + fileName;
     }
 }

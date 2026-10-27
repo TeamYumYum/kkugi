@@ -183,7 +183,7 @@ export interface paths {
         put?: never;
         /**
          * 온보딩 완료
-         * @description 닉네임, 건강 목표, 신체 정보를 받아 온보딩을 마치고 프로필을 돌려준다. 한 번만 할 수 있다. 오류: MEMBER_ALREADY_ONBOARDED 409(이미 마침), INVALID_INPUT 400(빠진 항목·모르는 값), MEMBER_NICKNAME_LENGTH·MEMBER_NICKNAME_CHARACTER·MEMBER_HEIGHT_OUT_OF_RANGE·MEMBER_WEIGHT_OUT_OF_RANGE·MEMBER_BIRTH_DATE_IN_FUTURE·MEMBER_UNDER_MIN_AGE 400, UNAUTHORIZED 401, NOT_FOUND 404(토큰의 회원이 없음)
+         * @description 닉네임, 건강 목표, 신체 정보를 받아 온보딩을 마치고 프로필을 돌려준다. 한 번만 할 수 있다. 오류: MEMBER_ALREADY_ONBOARDED 409(이미 마침), INVALID_INPUT 400(빠진 항목·모르는 값), MEMBER_NICKNAME_LENGTH·MEMBER_NICKNAME_CHARACTER·MEMBER_HEIGHT_OUT_OF_RANGE·MEMBER_WEIGHT_OUT_OF_RANGE·MEMBER_BIRTH_DATE_IN_FUTURE·MEMBER_UNDER_MIN_AGE 400, UNAUTHORIZED 401, MEMBER_WITHDRAWN 401(탈퇴한 회원), NOT_FOUND 404(토큰의 회원이 없음)
          */
         post: operations["completeOnboarding"];
         delete?: never;
@@ -643,6 +643,26 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 탈퇴
+         * @description 회원을 탈퇴시키고 그 회원의 리프레시 토큰을 모두 폐기한다. 개인 데이터는 지워지고, 같은 소셜 계정으로 다시 로그인하면 새 회원이 된다. 온보딩 전 회원도 부를 수 있고, 이미 탈퇴했어도 성공한다. 이미 발급한 액세스 토큰으로 다른 API를 부르면 MEMBER_WITHDRAWN 401이다. 오류: UNAUTHORIZED 401, NOT_FOUND 404(토큰의 회원 행이 없음)
+         */
+        delete: operations["withdraw"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2072,15 +2092,15 @@ export interface components {
              */
             weightType: "EXTERNAL" | "ADDITIONAL" | "ASSISTANCE" | "NONE";
             /**
-             * @description 시작 자세 그림의 서버 기준 경로. API base URL에 붙여 같은 인증으로 받는다. 그림이 없으면 null
-             * @example /api/v1/exercise-images/0042-relaxation.png
+             * @description 시작 자세 그림의 공개 URL. 인증 없이 받는다. 그림이 없으면 null
+             * @example https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/exercise-images/0042-relaxation.png
              */
-            startImagePath: string | null;
+            startImageUrl: string | null;
             /**
-             * @description 끝 자세 그림의 서버 기준 경로. 그림이 없으면 null
-             * @example /api/v1/exercise-images/0042-tension.png
+             * @description 끝 자세 그림의 공개 URL. 인증 없이 받는다. 그림이 없으면 null
+             * @example https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/exercise-images/0042-tension.png
              */
-            endImagePath: string | null;
+            endImageUrl: string | null;
         };
         ApiResponseDailySummaryResponse: {
             success?: boolean;
@@ -3765,6 +3785,26 @@ export interface operations {
                     "image/jpeg": string;
                     "image/png": string;
                     "image/webp": string;
+                };
+            };
+        };
+    };
+    withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
                 };
             };
         };
