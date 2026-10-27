@@ -159,6 +159,61 @@ class GrowthHomeViewModelTest {
         }
     }
 
+    // 플랜 S15P31E101-260 T11. 새 소식을 띄울 때 이번에 보여 준 식단 값을 한 번만 기억한다(설계 결정 6)
+    @Test
+    fun remembersSeenDietValuesOnce() {
+        runTest {
+            // 지난번에 7일 전인 6일째까지 봤고, 오늘 7일째가 되어 최고 기록을 새로 쓴 회원
+            val repository =
+                FakeGrowthRepository(
+                    summary = GrowthSamples.ongoing,
+                    memory =
+                        EntranceMemory(
+                            lastSeenOn = LocalDate.of(2026, 10, 20),
+                            celebratedWeek = null,
+                            lastSeenDietDays = 6,
+                            lastSeenDietLongestDays = 6,
+                        ),
+                )
+            val viewModel = GrowthHomeViewModel(repository)
+            advanceUntilIdle()
+
+            assertEquals(GrowthNews.DietNewRecord, viewModel.uiState.value.news)
+            assertEquals(7, repository.memory.lastSeenDietDays)
+            assertEquals(7, repository.memory.lastSeenDietLongestDays)
+
+            viewModel.onRefresh()
+            advanceUntilIdle()
+
+            assertEquals(1, repository.rememberCount)
+        }
+    }
+
+    // 플랜 S15P31E101-260 T12. 새 소식을 열면 화면에서 사라진다. 본 값은 띄울 때 이미 기억했다
+    @Test
+    fun dismissingNewsHidesIt() {
+        runTest {
+            val repository =
+                FakeGrowthRepository(
+                    summary = GrowthSamples.ongoing,
+                    memory =
+                        EntranceMemory(
+                            lastSeenOn = LocalDate.of(2026, 10, 20),
+                            celebratedWeek = null,
+                            lastSeenDietDays = 6,
+                            lastSeenDietLongestDays = 6,
+                        ),
+                )
+            val viewModel = GrowthHomeViewModel(repository)
+            advanceUntilIdle()
+            assertNotNull(viewModel.uiState.value.news)
+
+            viewModel.onNewsDismissed()
+
+            assertNull(viewModel.uiState.value.news)
+        }
+    }
+
     /** 플랜 S15P31E101-253 T20. 연출은 처음 불러올 때 한 번만 정하고, 정하자마자 본 날과 축하한 주를 기억한다(설계 결정 17·20) */
     @Test
     fun entranceIsDecidedOnceAndRemembered() {
@@ -175,8 +230,14 @@ class GrowthHomeViewModelTest {
             val state = viewModel.uiState.value
             assertEquals(checkNotNull(state.content).path.lastIndex - 1, state.walkFrom)
             assertTrue(state.celebrating)
+            // 플랜 S15P31E101-260 설계 결정 4. 이번에 보여 준 식단 일수와 최고 기록도 함께 기억한다
             assertEquals(
-                EntranceMemory(lastSeenOn = LocalDate.of(2026, 10, 22), celebratedWeek = LocalDate.of(2026, 10, 19)),
+                EntranceMemory(
+                    lastSeenOn = LocalDate.of(2026, 10, 22),
+                    celebratedWeek = LocalDate.of(2026, 10, 19),
+                    lastSeenDietDays = 8,
+                    lastSeenDietLongestDays = 8,
+                ),
                 repository.memory,
             )
 

@@ -34,6 +34,8 @@ import com.nyamnyam.designsystem.component.KkugiBottomTabBar
 import com.nyamnyam.designsystem.component.KkugiTab
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
 import com.nyamnyam.feature.coaching.ui.weightrecord.WeightRecordRoute
+import com.nyamnyam.feature.growth.ui.badges.BadgeCollectionNavigation
+import com.nyamnyam.feature.growth.ui.badges.BadgeCollectionRoute
 import com.nyamnyam.feature.growth.ui.growthhome.GrowthHomeRoute
 import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailNavigation
 import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailRoute
@@ -273,7 +275,11 @@ private fun NyamNavGraph(
             GrowthHomeRoute(
                 onOpenDietStreak = { navController.navigateFrom(entry, StreakDetailNavigation.DIET_ROUTE) },
                 onOpenWorkoutStreak = { navController.navigateFrom(entry, StreakDetailNavigation.WORKOUT_ROUTE) },
+                onOpenBadges = { navController.navigateFrom(entry, BadgeCollectionNavigation.ROUTE) },
             )
+        }
+        composable(route = BadgeCollectionNavigation.ROUTE) { entry ->
+            BadgeCollectionRoute(onBack = { navController.popBackStackFrom(entry) })
         }
         composable(route = StreakDetailNavigation.DIET_ROUTE) { entry ->
             StreakDetailRoute(initialType = StreakType.DIET, onBack = { navController.popBackStackFrom(entry) })

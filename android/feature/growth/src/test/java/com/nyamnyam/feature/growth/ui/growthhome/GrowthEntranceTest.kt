@@ -20,6 +20,20 @@ class GrowthEntranceTest {
 
     private fun seenOn(date: LocalDate?) = EntranceMemory(lastSeenOn = date, celebratedWeek = null)
 
+    /** 식단 스트릭 일수와 최고 기록만 바꾼 진행 중 목데이터 */
+    private fun diet(
+        days: Int,
+        longest: Int,
+    ) = GrowthSamples.ongoing
+        .copy(dietStreak = GrowthSamples.ongoing.dietStreak.copy(days = days, longestDays = longest))
+        .toContent()
+
+    /** 기기에 기억해 둔 "마지막으로 본 식단 값". null이면 아직 본 적이 없다 */
+    private fun seenDiet(
+        days: Int?,
+        longest: Int?,
+    ) = EntranceMemory(lastSeenOn = null, celebratedWeek = null, lastSeenDietDays = days, lastSeenDietLongestDays = longest)
+
     @Test
     fun firstVisitDoesNotWalk() {
         assertNull(entranceOf(ongoing, seenOn(null)).walkFrom)
@@ -45,6 +59,36 @@ class GrowthEntranceTest {
     fun longAbsenceWalksFromYesterday() {
         // 사흘 넘게 비웠으면 어제 블럭에서 한 칸만 걷는다(R2)
         assertEquals(ongoing.path.lastIndex - 1, entranceOf(ongoing, seenOn(d(14))).walkFrom)
+    }
+
+    // 플랜 S15P31E101-260 T6. 이어 오던 스트릭이 끊긴 날에는 위로 소식을 띄우고, 이어 온 일수를 그대로 알려 준다(설계 결정 4)
+    @Test
+    fun showsComfortNewsWhenStreakBroke() {
+        assertEquals(GrowthNews.DietStreakBroken(previousDays = 9), entranceOf(diet(days = 0, longest = 12), seenDiet(9, 12)).news)
+    }
+
+    // 플랜 S15P31E101-260 T7. 처음 보는 회원에게는 띄우지 않는다. 지난번과 견줄 값이 없어 알릴 일이 생겼는지 알 수 없다
+    @Test
+    fun noComfortNewsOnFirstVisit() {
+        assertNull(entranceOf(diet(days = 0, longest = 0), seenDiet(null, null)).news)
+    }
+
+    // 플랜 S15P31E101-260 T8. 최고 기록이 지난번에 본 값보다 커지면 축하 소식을 띄운다
+    @Test
+    fun showsRecordNewsWhenLongestGrew() {
+        assertEquals(GrowthNews.DietNewRecord, entranceOf(diet(days = 13, longest = 13), seenDiet(12, 12)).news)
+    }
+
+    // 플랜 S15P31E101-260 T9. 최고 기록이 그대로면 띄우지 않는다. 같은 소식을 날마다 다시 보여 주지 않기 위해서다
+    @Test
+    fun noRecordNewsWhenLongestUnchanged() {
+        assertNull(entranceOf(diet(days = 13, longest = 13), seenDiet(13, 13)).news)
+    }
+
+    // 플랜 S15P31E101-260 T10. 지금 스트릭이 최고 기록보다 짧으면 이번에 기록을 쓴 것이 아니다
+    @Test
+    fun noRecordNewsWhenCurrentShorterThanLongest() {
+        assertNull(entranceOf(diet(days = 5, longest = 13), seenDiet(5, 10)).news)
     }
 
     @Test

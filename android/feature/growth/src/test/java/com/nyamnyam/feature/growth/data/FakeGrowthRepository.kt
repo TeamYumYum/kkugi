@@ -35,8 +35,16 @@ class FakeGrowthRepository(
     override suspend fun rememberEntrance(
         seenOn: LocalDate,
         celebratedWeek: LocalDate?,
+        dietDays: Int,
+        dietLongestDays: Int,
     ) {
         rememberCount++
-        memory = EntranceMemory(lastSeenOn = seenOn, celebratedWeek = celebratedWeek ?: memory.celebratedWeek)
+        memory =
+            EntranceMemory(
+                lastSeenOn = seenOn,
+                celebratedWeek = celebratedWeek ?: memory.celebratedWeek,
+                lastSeenDietDays = dietDays,
+                lastSeenDietLongestDays = dietLongestDays,
+            )
     }
 }

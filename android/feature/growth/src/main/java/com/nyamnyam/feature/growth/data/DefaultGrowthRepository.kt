@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.growth.data
 
+import com.nyamnyam.core.auth.CurrentMemberProvider
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.apiCall
 import com.nyamnyam.core.network.generated.model.GrowthSummaryResponse
@@ -22,29 +23,37 @@ import javax.inject.Inject
  * 실패는 모두 [ApiException]으로 던진다. 로그인 전(401)과 온보딩 전(403)도 오류다. 오늘은 서버가 주지 않으므로
  * 기기 시계의 현재 시각을 한국 시간 날짜로 바꿔 정한다. 기기의 시간대 설정과 상관없이 한국 시간이다(REQ-NF-06).
  *
- * 성장 탭에 들어올 때의 연출에 쓰는 본 날·축하한 주는 기기에만 둔다([GrowthEntranceStore], 플랜 S15P31E101-253 설계 결정 19).
+ * 성장 탭에 들어올 때의 연출에 쓰는 본 날·축하한 주·본 식단 값은 기기에만 둔다([GrowthEntranceStore], 플랜 S15P31E101-253 설계 결정 19).
+ * 그 값은 회원별로 가른다. 같은 기기에서 계정을 바꿔도 앞 회원의 기록이 뒤 회원에게 보이지 않아야 하기 때문이다(리뷰 F1).
  *
  * @param clock 현재 시각. 테스트가 고정한다
  */
 class DefaultGrowthRepository internal constructor(
     private val service: GrowthService,
     private val entranceStore: GrowthEntranceStore,
+    private val currentMember: CurrentMemberProvider,
     private val clock: Clock,
 ) : GrowthRepository {
     @Inject
-    constructor(service: GrowthService, entranceStore: GrowthEntranceStore) : this(service, entranceStore, Clock.systemUTC())
+    constructor(
+        service: GrowthService,
+        entranceStore: GrowthEntranceStore,
+        currentMember: CurrentMemberProvider,
+    ) : this(service, entranceStore, currentMember, Clock.systemUTC())
 
     override suspend fun loadSummary(): GrowthSummary {
         val response = apiCall({ service.me() }) { it.data }
         return response.toSummary(today = clock.instant().atZone(KOREA).toLocalDate())
     }
 
-    override suspend fun entranceMemory(): EntranceMemory = entranceStore.read()
+    override suspend fun entranceMemory(): EntranceMemory = entranceStore.read(currentMember.currentMemberId())
 
     override suspend fun rememberEntrance(
         seenOn: LocalDate,
         celebratedWeek: LocalDate?,
-    ) = entranceStore.remember(seenOn, celebratedWeek)
+        dietDays: Int,
+        dietLongestDays: Int,
+    ) = entranceStore.remember(currentMember.currentMemberId(), seenOn, celebratedWeek, dietDays, dietLongestDays)
 
     private companion object {
         val KOREA: ZoneId = ZoneId.of("Asia/Seoul")

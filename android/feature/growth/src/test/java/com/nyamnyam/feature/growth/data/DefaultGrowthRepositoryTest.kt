@@ -110,7 +110,14 @@ class DefaultGrowthRepositoryTest {
                 }
 
             val error =
-                expectApiException { DefaultGrowthRepository(service, InMemoryGrowthEntranceStore(), wednesdayMorning).loadSummary() }
+                expectApiException {
+                    DefaultGrowthRepository(
+                        service,
+                        InMemoryGrowthEntranceStore(),
+                        FakeCurrentMember(),
+                        wednesdayMorning,
+                    ).loadSummary()
+                }
 
             assertEquals(403, error.status)
             assertEquals("MEMBER_NOT_ONBOARDED", error.code)
@@ -122,7 +129,14 @@ class DefaultGrowthRepositoryTest {
             val service = FakeGrowthService { throw IOException("연결 끊김") }
 
             val error =
-                expectApiException { DefaultGrowthRepository(service, InMemoryGrowthEntranceStore(), wednesdayMorning).loadSummary() }
+                expectApiException {
+                    DefaultGrowthRepository(
+                        service,
+                        InMemoryGrowthEntranceStore(),
+                        FakeCurrentMember(),
+                        wednesdayMorning,
+                    ).loadSummary()
+                }
 
             assertNull(error.status)
             assertEquals(ApiException.NETWORK, error.code)
@@ -143,7 +157,12 @@ class DefaultGrowthRepositoryTest {
         clock: Clock = wednesdayMorning,
     ): DefaultGrowthRepository {
         val response = NetworkJson.decodeFromString<ApiResponseGrowthSummaryResponse>(body)
-        return DefaultGrowthRepository(FakeGrowthService { Response.success(response) }, InMemoryGrowthEntranceStore(), clock)
+        return DefaultGrowthRepository(
+            FakeGrowthService { Response.success(response) },
+            InMemoryGrowthEntranceStore(),
+            FakeCurrentMember(),
+            clock,
+        )
     }
 
     private suspend fun expectApiException(block: suspend () -> Unit): ApiException {

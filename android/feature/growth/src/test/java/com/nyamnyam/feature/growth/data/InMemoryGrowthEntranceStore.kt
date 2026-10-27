@@ -7,12 +7,22 @@ import java.time.LocalDate
 class InMemoryGrowthEntranceStore(
     var memory: EntranceMemory = EntranceMemory(lastSeenOn = null, celebratedWeek = null),
 ) : GrowthEntranceStore {
-    override suspend fun read(): EntranceMemory = memory
+    /** 회원을 가르는 동작은 [SharedPreferencesGrowthEntranceStore]가 하므로 대역은 받은 값을 그대로 돌려준다 */
+    override suspend fun read(memberId: Long?): EntranceMemory = memory
 
     override suspend fun remember(
+        memberId: Long?,
         seenOn: LocalDate,
         celebratedWeek: LocalDate?,
+        dietDays: Int,
+        dietLongestDays: Int,
     ) {
-        memory = EntranceMemory(lastSeenOn = seenOn, celebratedWeek = celebratedWeek ?: memory.celebratedWeek)
+        memory =
+            EntranceMemory(
+                lastSeenOn = seenOn,
+                celebratedWeek = celebratedWeek ?: memory.celebratedWeek,
+                lastSeenDietDays = dietDays,
+                lastSeenDietLongestDays = dietLongestDays,
+            )
     }
 }

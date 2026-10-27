@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.growth.data.model.GrowthSamples
+import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -70,6 +71,94 @@ class GrowthHomeScreenTest {
 
         composeRule.onAllNodesWithText("최고", substring = true).assertCountEquals(0)
         composeRule.onAllNodesWithText("스트릭이 쌓이는 법").assertCountEquals(0)
+    }
+
+    // 플랜 S15P31E101-260 T22. 알릴 일이 없으면 새 소식 자리가 아예 없다(설계 결정 4)
+    @Test
+    fun noNewsSectionWhenNewsIsNull() {
+        composeRule.setContent {
+            KkugiTheme {
+                GrowthHomeScreen(uiState = GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()), onRefresh = {})
+            }
+        }
+
+        composeRule.onAllNodesWithText(GrowthHomeTexts.NEWS_SECTION_TITLE).assertCountEquals(0)
+    }
+
+    // 플랜 S15P31E101-260 T23. 새 소식을 누르면 식단 스트릭 상세로 가고, 그 소식은 사라진다(설계 결정 6)
+    @Test
+    fun newsCardOpensDietStreakDetail() {
+        val news = GrowthNews.DietStreakBroken(previousDays = 9)
+        var diet = 0
+        var dismissed = 0
+        composeRule.setContent {
+            KkugiTheme {
+                GrowthHomeScreen(
+                    uiState = GrowthHomeUiState(content = GrowthSamples.ongoing.toContent(), news = news),
+                    onRefresh = {},
+                    onOpenDietStreak = { diet++ },
+                    onNewsDismissed = { dismissed++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(GrowthHomeTexts.newsDescription(news)).performScrollTo().performClick()
+
+        assertEquals(1, diet)
+        assertEquals(1, dismissed)
+    }
+
+    // 플랜 S15P31E101-260 T20(리뷰 F3). 현재 일수와 최고 기록이 뱃지 줄과 새 소식에 각각 제대로 이어진다.
+    // 현재 9일·최고 12일이면 받은 뱃지는 최고 기록 기준 2개이고, 남은 일수는 현재 스트릭 기준이다.
+    @Test
+    fun badgesAndNewsUseCurrentAndLongestSeparately() {
+        val summary =
+            GrowthSamples.ongoing.copy(
+                dietStreak = GrowthSamples.ongoing.dietStreak.copy(days = 9, longestDays = 12),
+            )
+        composeRule.setContent {
+            KkugiTheme {
+                GrowthHomeScreen(
+                    uiState =
+                        GrowthHomeUiState(
+                            content = summary.toContent(),
+                            news = GrowthNews.DietStreakBroken(previousDays = 9),
+                        ),
+                    onRefresh = {},
+                )
+            }
+        }
+
+        composeRule.onAllNodesWithText("뱃지 2개 받았어요").assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription("7일 연속 뱃지, 받았어요").assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription("30일 연속 뱃지, 21일 남았어요").assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription("100일 연속 뱃지, 91일 남았어요").assertCountEquals(1)
+        // 스트릭 카드는 현재 일수를 쓴다
+        composeRule.onAllNodesWithContentDescription("식단 스트릭 9일째, 자세히 보기").assertCountEquals(1)
+        // 최고 기록 숫자는 성장 탭 어디에도 나오지 않는다(Q-GROWTH-05)
+        composeRule.onAllNodesWithText("12", substring = true).assertCountEquals(0)
+    }
+
+    // 플랜 S15P31E101-260 T21. 메달이든 "전체 보기"든 누르면 뱃지 모음으로 간다(설계 결정 8)
+    @Test
+    fun badgeRowOpensBadgeCollection() {
+        var badges = 0
+        composeRule.setContent {
+            KkugiTheme {
+                GrowthHomeScreen(
+                    uiState = GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()),
+                    onRefresh = {},
+                    onOpenBadges = { badges++ },
+                )
+            }
+        }
+
+        // 진행 중 목데이터는 최고 기록 7일이라 3일·7일을 받았고 30일은 잠겨 있다
+        composeRule.onNodeWithContentDescription("7일 연속 뱃지, 받았어요").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("30일 연속 뱃지, 23일 남았어요").performScrollTo().performClick()
+        composeRule.onNodeWithText(BadgeTexts.SECTION_LINK).performScrollTo().performClick()
+
+        assertEquals(3, badges)
     }
 
     /** 플랜 S15P31E101-253 T22. 축하 컷신이 보이고 "좋아요"로 닫힌다(설계 결정 16) */

@@ -15,6 +15,7 @@ fun GrowthHomeRoute(
     modifier: Modifier = Modifier,
     onOpenDietStreak: () -> Unit = {},
     onOpenWorkoutStreak: () -> Unit = {},
+    onOpenBadges: () -> Unit = {},
     viewModel: GrowthHomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -23,8 +24,10 @@ fun GrowthHomeRoute(
         onRefresh = viewModel::onRefresh,
         onOpenDietStreak = onOpenDietStreak,
         onOpenWorkoutStreak = onOpenWorkoutStreak,
+        onOpenBadges = onOpenBadges,
         onWalkFinished = viewModel::onWalkFinished,
         onCelebrationDismissed = viewModel::onCelebrationDismissed,
+        onNewsDismissed = viewModel::onNewsDismissed,
         modifier = modifier,
     )
 }
