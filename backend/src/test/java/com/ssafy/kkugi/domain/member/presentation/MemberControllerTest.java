@@ -2,12 +2,15 @@ package com.ssafy.kkugi.domain.member.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ssafy.kkugi.domain.member.application.MemberClock;
+import com.ssafy.kkugi.domain.member.application.MemberWithdrawalService;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
 import com.ssafy.kkugi.domain.member.model.Member;
 import com.ssafy.kkugi.domain.member.model.MemberRepository;
@@ -50,6 +53,7 @@ class MemberControllerTest {
     @Autowired private MemberRepository memberRepository;
     @Autowired private EntityManager entityManager;
     @MockitoBean private MemberClock clock;
+    @MockitoBean private MemberWithdrawalService withdrawalService;
 
     @BeforeEach
     void fixClock() {
@@ -204,6 +208,32 @@ class MemberControllerTest {
                                 .path("enum")
                                 .toString())
                 .contains("MALE", "FEMALE");
+    }
+
+    // S15P31E101-282 플랜 T12. 회원은 토큰에서만 얻는다(API 규약 6장)
+    @Test
+    void 탈퇴_성공() throws Exception {
+        Long memberId = registered();
+        String token =
+                jwtTokenService.createAccessToken(
+                        new AuthenticatedMember(memberId, MemberRole.USER),
+                        UUID.randomUUID().toString());
+
+        mockMvc.perform(
+                        delete("/api/v1/members/me")
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data").doesNotExist());
+        verify(withdrawalService).withdraw(memberId);
+    }
+
+    // 플랜 T13
+    @Test
+    void 탈퇴_토큰없음() throws Exception {
+        mockMvc.perform(delete("/api/v1/members/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
     }
 
     private Long registered() {

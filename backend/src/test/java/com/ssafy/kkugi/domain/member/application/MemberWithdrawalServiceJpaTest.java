@@ -1,0 +1,201 @@
+package com.ssafy.kkugi.domain.member.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.ssafy.kkugi.domain.member.event.MemberWithdrawn;
+import com.ssafy.kkugi.domain.member.model.ActivityLevel;
+import com.ssafy.kkugi.domain.member.model.BirthDate;
+import com.ssafy.kkugi.domain.member.model.BodyInfo;
+import com.ssafy.kkugi.domain.member.model.Gender;
+import com.ssafy.kkugi.domain.member.model.HealthGoal;
+import com.ssafy.kkugi.domain.member.model.HeightCm;
+import com.ssafy.kkugi.domain.member.model.Member;
+import com.ssafy.kkugi.domain.member.model.MemberRepository;
+import com.ssafy.kkugi.domain.member.model.MemberStatus;
+import com.ssafy.kkugi.domain.member.model.MemberWeightKg;
+import com.ssafy.kkugi.domain.member.model.Nickname;
+import com.ssafy.kkugi.domain.member.model.SocialProvider;
+import com.ssafy.kkugi.global.error.BusinessException;
+import com.ssafy.kkugi.global.error.ErrorCode;
+import com.ssafy.kkugi.global.security.AuthenticatedMember;
+import com.ssafy.kkugi.global.security.MemberRole;
+import com.ssafy.kkugi.global.security.jwt.AuthTokenService;
+import com.ssafy.kkugi.global.security.jwt.InMemoryRefreshTokenStore;
+import com.ssafy.kkugi.global.security.jwt.RefreshTokenStore;
+import com.ssafy.kkugi.global.security.jwt.TokenPair;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+// S15P31E101-282 플랜 T5~T8. 테스트 메서드에 트랜잭션을 걸지 않아 탈퇴가 실제로 커밋되고, 커밋 뒤 구독자와 리프레시 토큰 삭제가 그대로 동작한다.
+// 리프레시 토큰 저장소는 Redis 대신 메모리 대역을 쓴다.
+@SpringBootTest
+@Import(MemberWithdrawalServiceJpaTest.Config.class)
+class MemberWithdrawalServiceJpaTest {
+
+    @Autowired private MemberWithdrawalService service;
+    @Autowired private MemberWithdrawer withdrawer;
+    @Autowired private MemberAuthService memberAuthService;
+    @Autowired private MemberRepository memberRepository;
+    @Autowired private AuthTokenService authTokenService;
+    @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private WithdrawnRecorder recorder;
+
+    @BeforeEach
+    void clearRecorder() {
+        recorder.events.clear();
+    }
+
+    @Test
+    void 탈퇴하면_프로필과_소셜계정_행이_지워진다() {
+        Long memberId = saveOnboarded();
+
+        service.withdraw(memberId);
+
+        assertThat(count("member_profile", memberId)).isZero();
+        assertThat(count("social_account", memberId)).isZero();
+        assertThat(memberRepository.findById(memberId))
+                .get()
+                .extracting(Member::getStatus)
+                .isEqualTo(MemberStatus.DEACTIVATED);
+    }
+
+    @Test
+    void 탈퇴가_커밋된_뒤_이벤트가_한번_전달된다() {
+        Long memberId = saveOnboarded();
+
+        service.withdraw(memberId);
+
+        assertThat(recorder.events).containsExactly(new MemberWithdrawn(memberId));
+    }
+
+    @Test
+    void 두번_탈퇴해도_이벤트는_한번() {
+        Long memberId = saveOnboarded();
+
+        service.withdraw(memberId);
+        service.withdraw(memberId);
+
+        assertThat(recorder.events).containsExactly(new MemberWithdrawn(memberId));
+    }
+
+    @Test
+    void 탈퇴_뒤_리프레시_토큰으로_재발급할_수_없다() {
+        Long memberId = saveOnboarded();
+        TokenPair tokens =
+                authTokenService.issue(new AuthenticatedMember(memberId, MemberRole.USER));
+
+        service.withdraw(memberId);
+
+        assertThatThrownBy(() -> authTokenService.refresh(tokens.refreshToken()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.AUTH_REFRESH_INVALID);
+    }
+
+    // 리뷰 U5(플랜 T19). 동시에 두 번 와도 쓰기 잠금 때문에 하나만 탈퇴시키고 이벤트는 한 번이다
+    @Test
+    void 동시에_두번_탈퇴해도_이벤트는_한번() throws Exception {
+        Long memberId = saveOnboarded();
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> first = pool.submit(() -> withdrawAfter(start, memberId));
+            Future<Boolean> second = pool.submit(() -> withdrawAfter(start, memberId));
+            start.countDown();
+
+            assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(true, false);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(recorder.events).containsExactly(new MemberWithdrawn(memberId));
+    }
+
+    // 리뷰 U2(플랜 T20). 탈퇴 뒤 토큰 삭제가 실패해 리프레시 토큰이 남아도 재발급은 거절되고 남은 토큰이 지워진다
+    @Test
+    void 탈퇴_뒤_남은_리프레시_토큰도_거절된다() {
+        Long memberId = saveOnboarded();
+        TokenPair tokens =
+                authTokenService.issue(new AuthenticatedMember(memberId, MemberRole.USER));
+        withdrawer.withdraw(memberId);
+
+        assertThatThrownBy(() -> memberAuthService.refresh(tokens.refreshToken()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.AUTH_REFRESH_INVALID);
+        assertThatThrownBy(() -> authTokenService.refresh(tokens.refreshToken()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.AUTH_REFRESH_INVALID);
+    }
+
+    private boolean withdrawAfter(CountDownLatch start, Long memberId) throws InterruptedException {
+        start.await();
+        return withdrawer.withdraw(memberId);
+    }
+
+    private Long saveOnboarded() {
+        Member member =
+                Member.register(SocialProvider.KAKAO, UUID.randomUUID().toString(), "a@b.c");
+        member.completeOnboarding(
+                Nickname.of("꾸기"),
+                BodyInfo.of(
+                        Gender.MALE,
+                        BirthDate.of(LocalDate.of(1995, 5, 5), LocalDate.of(2026, 10, 20)),
+                        HeightCm.of(new BigDecimal("175")),
+                        MemberWeightKg.of(new BigDecimal("70")),
+                        ActivityLevel.MODERATE),
+                HealthGoal.LOSE,
+                LocalDateTime.of(2026, 10, 20, 9, 0));
+        return memberRepository.saveAndFlush(member).getId();
+    }
+
+    private int count(String table, Long memberId) {
+        return jdbcTemplate.queryForObject(
+                "select count(*) from " + table + " where member_id = ?", Integer.class, memberId);
+    }
+
+    @TestConfiguration
+    static class Config {
+
+        @Bean
+        @Primary
+        RefreshTokenStore inMemoryRefreshTokenStore() {
+            return new InMemoryRefreshTokenStore();
+        }
+
+        @Bean
+        WithdrawnRecorder withdrawnRecorder() {
+            return new WithdrawnRecorder();
+        }
+    }
+
+    static class WithdrawnRecorder {
+
+        final List<MemberWithdrawn> events = new CopyOnWriteArrayList<>();
+
+        @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+        void on(MemberWithdrawn event) {
+            events.add(event);
+        }
+    }
+}

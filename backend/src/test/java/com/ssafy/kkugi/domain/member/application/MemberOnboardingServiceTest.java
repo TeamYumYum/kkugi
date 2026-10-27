@@ -120,6 +120,20 @@ class MemberOnboardingServiceTest {
         assertThat(listener.received).isEmpty();
     }
 
+    // S15P31E101-282 플랜 T18. 온보딩 API는 게이트 밖이라 탈퇴 회원의 남은 토큰을 서비스가 막는다
+    @Test
+    void 탈퇴한_회원의_온보딩은_거절() {
+        Member member = Member.register(SocialProvider.KAKAO, UUID.randomUUID().toString(), null);
+        member.withdraw(NOW);
+        Long memberId = memberRepository.saveAndFlush(member).getId();
+
+        assertThatThrownBy(() -> service.completeOnboarding(memberId, command("꾸기")))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.MEMBER_WITHDRAWN);
+        assertThat(listener.received).isEmpty();
+    }
+
     private Long registered() {
         return memberRepository
                 .saveAndFlush(

@@ -73,7 +73,7 @@
 - 공통 코드(코드에 있음): `INVALID_INPUT` 400, `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `METHOD_NOT_ALLOWED` 405, `CONFLICT` 409, `INTERNAL_ERROR` 500.
 - 음식 사진 입력에는 `CONTENT_TOO_LARGE` 413(파일·multipart 상한 초과), `UNSUPPORTED_MEDIA_TYPE` 415(요청 또는 파일 형식 오류)를 사용한다. 파트 누락은 `INVALID_INPUT` 400이다(S15P31E101-174).
 - 인증 코드(S15P31E101-30에서 추가): `AUTH_SOCIAL_TOKEN_INVALID` 401, `AUTH_TOKEN_EXPIRED` 401, `AUTH_REFRESH_INVALID` 401. 보안 필터 단계의 실패는 공통 `UNAUTHORIZED`·`FORBIDDEN`이다. 상황별 대응은 [인증 설계 6장](../design/auth.md)에 있다.
-- Member 코드(S15P31E101-132에서 추가): `MEMBER_NICKNAME_LENGTH` 400, `MEMBER_NICKNAME_CHARACTER` 400, `MEMBER_HEIGHT_OUT_OF_RANGE` 400, `MEMBER_WEIGHT_OUT_OF_RANGE` 400, `MEMBER_BIRTH_DATE_IN_FUTURE` 400, `MEMBER_UNDER_MIN_AGE` 400, `MEMBER_ALREADY_ONBOARDED` 409, `MEMBER_NOT_ONBOARDED` 403. 규칙과 예시는 [Member 모델 문서 1.1](../design/models/member.md)에 있다.
+- Member 코드(S15P31E101-132에서 추가): `MEMBER_NICKNAME_LENGTH` 400, `MEMBER_NICKNAME_CHARACTER` 400, `MEMBER_HEIGHT_OUT_OF_RANGE` 400, `MEMBER_WEIGHT_OUT_OF_RANGE` 400, `MEMBER_BIRTH_DATE_IN_FUTURE` 400, `MEMBER_UNDER_MIN_AGE` 400, `MEMBER_ALREADY_ONBOARDED` 409, `MEMBER_NOT_ONBOARDED` 403, `MEMBER_WITHDRAWN` 401(S15P31E101-282, 탈퇴한 회원의 남은 액세스 토큰). 규칙과 예시는 [Member 모델 문서 1.1](../design/models/member.md)에 있다.
 - Meal 코드: `MEAL_EATEN_AT_OUT_OF_RANGE` 400, `MEAL_ITEM_REQUIRED` 400, `MEAL_PAST_DAY_LOCKED` 409, `MEAL_ALREADY_DELETED` 409(S15P31E101-76), `MEAL_CLIENT_UUID_CONFLICT` 409, `MEAL_CLIENT_REVISION_CONFLICT` 409(S15P31E101-151), `MEAL_PHOTO_RECOGNITION_CONFLICT` 409(S15P31E101-175). 규칙과 예시는 [Meal 모델 문서 1.1](../design/models/meal.md)에 있다.
 - Meal model은 업무 실패를 `MealException`의 구체 예외 타입 여섯 개로 구별한다. 예외는 업무 의미와 메시지를 가지며 HTTP 상태나 공개 코드, 공통 오류 메타데이터 인터페이스·enum을 가지지 않는다. `GlobalExceptionHandler`가 HTTP 경계에서 각 타입을 위 공개 코드와 상태로 매핑하고 기존 메시지를 응답에 담는다. 응용 계층은 실제로 복구할 수 있는 경우에만 예외를 잡으며, 나머지 업무 예외는 그대로 전파한다(S15P31E101-151).
 - 공통 단계의 실패(요청 해석, Bean Validation, 인증)와 아직 옮기지 않은 컨텍스트 코드는 `ErrorCode` enum과 `BusinessException(ErrorCode)`를 그대로 쓴다. 코드를 옮길 때는 공개 코드 문자열과 HTTP 상태를 바꾸지 않는다.
@@ -101,7 +101,7 @@
 - 토큰에는 memberId와 role만 담는다. 신체 정보 같은 개인정보는 넣지 않는다.
 - 컨트롤러는 인증 principal에서 memberId를 받는다. 경로·본문·쿼리에 memberId를 두지 않는다(2장).
 - 관리자 API는 `ADMIN` 역할 검사. 실패는 403 `FORBIDDEN`. `/api/v1/admin/**`는 보안 필터가 요청 본문과 쿼리를 읽기 전에 역할을 확인하므로, USER가 형식이 틀린 요청을 보내도 400이 아니라 403이다. 컨트롤러의 `@PreAuthorize`도 그대로 둔다(S15P31E101-204).
-- 온보딩을 마치지 않은 회원은 인증 경로, 온보딩 API, 관리자 API 말고는 부를 수 없다. 관리자 API는 ADMIN만 부르므로 관리자만 면제된다(S15P31E101-266). 실패는 403 `MEMBER_NOT_ONBOARDED`다. 예외 경로와 동작은 [인증 설계 4장](../design/auth.md)에 있다.
+- 온보딩을 마치지 않은 회원은 인증 경로, 온보딩 API, 탈퇴 API, 관리자 API 말고는 부를 수 없다. 관리자 API는 ADMIN만 부르므로 관리자만 면제된다(S15P31E101-266). 실패는 403 `MEMBER_NOT_ONBOARDED`다. 탈퇴한 회원은 관리자 API를 포함해 401 `MEMBER_WITHDRAWN`이다(S15P31E101-282). 예외 경로와 동작은 [인증 설계 4장](../design/auth.md)에 있다.
 - 개발용 이메일 로그인 `POST /api/v1/auth/login/dev`는 설정으로 켠 환경에서만 존재한다. 운영에서는 404다.
 - 웹은 공통 클라이언트 `web/src/api/client.ts`가 로그인·재발급 요청을 뺀 요청에 헤더를 붙이고 쿠키를 보내지 않는다. 401이면 재발급을 한 번 하고 원래 요청을 한 번 다시 보내며, 재발급이 거절되면 세션을 지우고 로그인 화면으로 보낸다(S15P31E101-266). Android는 `:core`의 `BearerInterceptor`가 서버 주소 호스트의 요청 가운데 로그인·재발급 경로를 뺀 요청에 헤더를 붙인다(S15P31E101-150). 그 요청이 401 `UNAUTHORIZED`·`AUTH_TOKEN_EXPIRED`를 받으면 `TokenAuthenticator`가 재발급을 한 번 하고 원래 요청을 한 번 다시 보낸다. 재발급이 거절되면 토큰을 지우고 로그인 화면으로 보낸다(S15P31E101-134, [인증 설계 8장](../design/auth.md)).
 

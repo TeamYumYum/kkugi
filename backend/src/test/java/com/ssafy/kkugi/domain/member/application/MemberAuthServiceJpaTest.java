@@ -32,6 +32,7 @@ class MemberAuthServiceJpaTest {
 
     @Autowired private MemberAuthService service;
     @Autowired private MemberRepository memberRepository;
+    @Autowired private MemberWithdrawer memberWithdrawer;
     @MockitoSpyBean private MemberRegistrar memberRegistrar;
     @MockitoBean private SocialIdentityVerifierRegistry verifiers;
     @MockitoBean private AuthTokenService authTokenService;
@@ -113,5 +114,19 @@ class MemberAuthServiceJpaTest {
         LoginResult result = service.loginWithSocial("kakao", "token-race");
 
         assertThat(result.memberId()).isEqualTo(winnerId[0]);
+    }
+
+    // S15P31E101-282 플랜 T11. 탈퇴가 소셜 계정을 지우므로 같은 소셜 계정의 로그인은 새 회원을 만든다(Q-MEMBER-09)
+    @Test
+    void 탈퇴한_소셜계정으로_다시_로그인하면_새_회원() {
+        SocialIdentity identity = new SocialIdentity(SocialProvider.KAKAO, "jpa-withdrawn", null);
+        given(kakaoVerifier.verify("token-withdrawn")).willReturn(identity);
+        LoginResult before = service.loginWithSocial("kakao", "token-withdrawn");
+        memberWithdrawer.withdraw(before.memberId());
+
+        LoginResult after = service.loginWithSocial("kakao", "token-withdrawn");
+
+        assertThat(after.memberId()).isNotEqualTo(before.memberId());
+        assertThat(after.onboarded()).isFalse();
     }
 }

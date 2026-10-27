@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.member.presentation.web;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -122,6 +123,39 @@ class OnboardingGateTest {
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
         }
+    }
+
+    // S15P31E101-282 플랜 T14. 탈퇴 뒤 다른 기기에 남은 액세스 토큰이 데이터를 새로 쓰지 못한다
+    @Test
+    void 탈퇴한_회원의_토큰은_게이트에서_막힌다() throws Exception {
+        Member member = onboarded();
+        member.withdraw(LocalDateTime.of(2026, 10, 27, 9, 0));
+        Long memberId = save(member);
+
+        mockMvc.perform(as(get("/api/v1/gate-probe"), memberId))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("MEMBER_WITHDRAWN"));
+    }
+
+    // 플랜 T15. 온보딩 전 회원도 탈퇴할 수 있다(REQ-MEMBER-10)
+    @Test
+    void 온보딩_전_회원도_탈퇴_경로는_통과한다() throws Exception {
+        Long memberId = save(registered());
+
+        mockMvc.perform(as(delete("/api/v1/members/me"), memberId)).andExpect(status().isOk());
+    }
+
+    // S15P31E101-282 리뷰 U3(플랜 T21). 관리자 API는 온보딩 검사에서 빠지지만 탈퇴한 관리자의 남은 토큰은 막는다
+    @Test
+    void 탈퇴한_관리자의_토큰은_관리자_API에서_막힌다() throws Exception {
+        Member admin = registered();
+        admin.withdraw(LocalDateTime.of(2026, 10, 27, 9, 0));
+        Long adminId = save(admin);
+
+        mockMvc.perform(as(get("/api/v1/admin/gate-probe"), adminId, MemberRole.ADMIN))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("MEMBER_WITHDRAWN"));
     }
 
     private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, Long memberId) {

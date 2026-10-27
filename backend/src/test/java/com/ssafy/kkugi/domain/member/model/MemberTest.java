@@ -11,7 +11,8 @@ import java.time.LocalDateTime;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
-// S15P31E101-30 플랜 T28(가입)과 S15P31E101-132 플랜 T16~T21(온보딩·프로필 수정). 규칙은 엔티티가 지킨다(ADR-0016).
+// S15P31E101-30 플랜 T28(가입), S15P31E101-132 플랜 T16~T21(온보딩·프로필 수정), S15P31E101-282 플랜 T1~T4(탈퇴). 규칙은
+// 엔티티가 지킨다(ADR-0016).
 class MemberTest {
 
     static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 19, 9, 0);
@@ -166,6 +167,64 @@ class MemberTest {
         assertInvalidInput(() -> member.updateProfile(Nickname.of("새꾸기"), body("176", "70"), null));
         assertThat(member.getNickname()).isEqualTo(Nickname.of("꾸기"));
         assertThat(member.getProfile().getBodyInfo()).isEqualTo(body("175.5", "70"));
+    }
+
+    // S15P31E101-282 플랜 T1. 회원 행에는 개인정보가 남지 않는다(Q-NF-04)
+    @Test
+    void withdraw_온보딩한_회원() {
+        Member member = onboarded();
+
+        boolean withdrawn = member.withdraw(NOW.plusDays(1));
+
+        assertThat(withdrawn).isTrue();
+        assertThat(member.getStatus()).isEqualTo(MemberStatus.DEACTIVATED);
+        assertThat(member.isWithdrawn()).isTrue();
+        assertThat(member.getDeactivatedAt()).isEqualTo(NOW.plusDays(1));
+        assertThat(member.getNickname()).isNull();
+        assertThat(member.getProfile()).isNull();
+        assertThat(member.getOnboardedAt()).isNull();
+        assertThat(member.isOnboarded()).isFalse();
+        assertThat(member.socialAccountCount()).isZero();
+    }
+
+    // 플랜 T2
+    @Test
+    void withdraw_온보딩_전_회원() {
+        Member member = registered();
+
+        assertThat(member.withdraw(NOW)).isTrue();
+        assertThat(member.getStatus()).isEqualTo(MemberStatus.DEACTIVATED);
+        assertThat(member.socialAccountCount()).isZero();
+    }
+
+    // 플랜 T3. 폰이 응답을 못 받고 다시 불러도 상태와 시각이 그대로다
+    @Test
+    void withdraw_두번째_호출은_변화없음() {
+        Member member = onboarded();
+        member.withdraw(NOW);
+
+        assertThat(member.withdraw(NOW.plusDays(1))).isFalse();
+        assertThat(member.getDeactivatedAt()).isEqualTo(NOW);
+    }
+
+    // 플랜 T4
+    @Test
+    void completeOnboarding_탈퇴한_회원은_거절() {
+        Member member = registered();
+        member.withdraw(NOW);
+
+        assertThatThrownBy(
+                        () ->
+                                member.completeOnboarding(
+                                        Nickname.of("꾸기"),
+                                        body("175.5", "70"),
+                                        HealthGoal.LOSE,
+                                        NOW.plusDays(1)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.MEMBER_WITHDRAWN);
+        assertThat(member.getProfile()).isNull();
+        assertThat(member.isOnboarded()).isFalse();
     }
 
     private static void assertInvalidInput(ThrowingCallable call) {

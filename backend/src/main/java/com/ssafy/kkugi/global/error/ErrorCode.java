@@ -39,6 +39,9 @@ public enum ErrorCode {
     MEMBER_UNDER_MIN_AGE(HttpStatus.BAD_REQUEST, "만 14세 이상만 가입할 수 있다"),
     MEMBER_ALREADY_ONBOARDED(HttpStatus.CONFLICT, "이미 온보딩을 마쳤다"),
     MEMBER_NOT_ONBOARDED(HttpStatus.FORBIDDEN, "온보딩을 먼저 마쳐야 한다"),
+    // 탈퇴(REQ-MEMBER-10). 다른 기기에 남은 액세스 토큰이 받는다. 클라이언트는 재발급하지 않고 토큰을 지운 뒤 로그인으로
+    // 간다(docs/design/auth.md 5.6)
+    MEMBER_WITHDRAWN(HttpStatus.UNAUTHORIZED, "탈퇴한 회원이다"),
 
     // Coaching 체중 기록(docs/requirements/coaching.md Q-COACH-15)
     WEIGHT_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "체중은 20kg 이상 300kg 이하여야 한다"),
