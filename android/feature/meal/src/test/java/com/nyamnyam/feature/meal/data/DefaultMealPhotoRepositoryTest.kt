@@ -1,0 +1,166 @@
+package com.nyamnyam.feature.meal.data
+
+import android.graphics.Bitmap
+import android.net.Uri
+import kotlinx.coroutines.test.runTest
+import okio.Buffer
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.math.BigDecimal
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DefaultMealPhotoRepositoryTest {
+    private val context = RuntimeEnvironment.getApplication()
+    private val captureDir = File(context.cacheDir, DefaultMealPhotoRepository.CAPTURE_DIR)
+
+    @Test
+    fun loadsSupportedPhotoWithPreview() =
+        runTest {
+            val png = encodedPng(width = 3200, height = 2400)
+            val photo = repository().load(fileUri(png))
+
+            assertEquals(MealPhotoFormat.PNG, photo.mimeType)
+            assertArrayEquals("원본 바이트를 그대로 보낸다", png, photo.bytes)
+            assertEquals(1600, photo.preview.width)
+            assertEquals(1200, photo.preview.height)
+        }
+
+    @Test
+    fun rejectsUnsupportedLargeAndBrokenPhotos() =
+        runTest {
+            val repository = repository()
+            assertProblem(MealPhotoProblem.UNSUPPORTED_TYPE) { repository.load(fileUri("GIF89a-not-allowed".toByteArray())) }
+            val tooLarge = encodedPng(16, 16) + ByteArray(MealPhotoFormat.MAX_BYTES)
+            assertProblem(MealPhotoProblem.TOO_LARGE) { repository.load(fileUri(tooLarge)) }
+            val brokenJpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()) + ByteArray(64) { 7 }
+            assertProblem(MealPhotoProblem.UNREADABLE) { repository.load(fileUri(brokenJpeg)) }
+            assertProblem(MealPhotoProblem.UNREADABLE) { repository.load(Uri.fromFile(File(context.cacheDir, "missing.jpg")).toString()) }
+        }
+
+    @Test
+    fun recognizeSendsImagePartAndMapsResult() =
+        runTest {
+            val service =
+                FakeMealPhotoService(
+                    """
+                    {"success": true, "data": {"recognitionId": 42, "status": "RECOGNIZED", "photoUrl": "/api/v1/food-recognitions/42/photo",
+                      "candidates": [
+                        {"rank": 2, "foodId": null, "foodName": "집 반찬", "grams": 0,
+                         "nutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0},
+                         "nutritionPer100g": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0}},
+                        {"rank": 1, "foodId": 1203, "foodName": "쌀밥", "grams": 210,
+                         "nutrition": {"kcal": 273, "carbohydrateG": 59.0, "proteinG": 5.3, "fatG": 0.6},
+                         "nutritionPer100g": {"kcal": 130, "carbohydrateG": 28.1, "proteinG": 2.5, "fatG": 0.3}}
+                      ]}}
+                    """.trimIndent(),
+                )
+            val photo = repository(service).load(fileUri(encodedPng(32, 32)))
+
+            val result = repository(service).recognize(photo)
+
+            val part = service.parts.single()
+            val disposition = part.headers!!["Content-Disposition"]!!
+            assertTrue(disposition, disposition.contains("name=\"image\""))
+            assertTrue(disposition, disposition.contains("filename=\"meal.png\""))
+            assertEquals("image/png", part.body.contentType().toString())
+            assertArrayEquals(photo.bytes, Buffer().also(part.body::writeTo).readByteArray())
+
+            assertTrue(result.recognized)
+            assertEquals(42L, result.recognitionId)
+            assertEquals(listOf("쌀밥", "집 반찬"), result.foods.map { it.name })
+            val rice = result.foods.first()
+            assertTrue(rice.listed)
+            assertEquals(210, rice.grams)
+            assertEquals(BigDecimal("273"), rice.kcal)
+            assertEquals(BigDecimal("5.3"), rice.proteinG)
+            assertFalse(result.foods.last().listed)
+        }
+
+    @Test
+    fun failedStatusIsNotRecognized() =
+        runTest {
+            val failed =
+                FakeMealPhotoService(
+                    """{"success": true, "data": {"recognitionId": 7, "status": "FAILED", "candidates": [], "photoUrl": "/p"}}""",
+                )
+            val emptyRecognized =
+                FakeMealPhotoService(
+                    """{"success": true, "data": {"recognitionId": 8, "status": "RECOGNIZED", "candidates": [], "photoUrl": "/p"}}""",
+                )
+            val photo = repository().load(fileUri(encodedPng(8, 8)))
+
+            assertFalse(repository(failed).recognize(photo).recognized)
+            val second = repository(emptyRecognized).recognize(photo)
+            assertFalse(second.recognized)
+            assertTrue(second.foods.isEmpty())
+        }
+
+    /**
+     * content URI 변환(`FileProvider.getUriForFile`)은 루트 비교에 `/`를 고정해 써서 Windows 호스트의 Robolectric에서는 실패한다.
+     * 여기서는 파일 이름과 정리를 확인하고, URI 변환과 카메라 저장은 에뮬레이터에서 확인한다(플랜 3장 대체 검증).
+     */
+    @Test
+    fun captureFilesAreCreatedAndRemoved() {
+        val repository = repository()
+        repository.clearCaptures()
+
+        val first = repository.newCaptureFile()
+        val second = repository.newCaptureFile()
+        assertEquals(captureDir.canonicalPath, first.parentFile!!.canonicalPath)
+        assertFalse("촬영마다 새 파일", first.name == second.name)
+        // 카메라 앱이 쓴 것처럼 파일을 만든다
+        first.writeBytes(byteArrayOf(1))
+        second.writeBytes(byteArrayOf(2))
+        val outside = File(context.cacheDir, "keep.txt").apply { writeBytes(byteArrayOf(3)) }
+
+        repository.discardCapture(captureUri(first.name))
+        assertEquals(listOf(second.name), captureDir.list()!!.toList())
+        // 폴더 밖을 가리키는 이름이어도 폴더 안의 같은 이름만 지운다
+        repository.discardCapture(captureUri("..%2Fkeep.txt"))
+        assertTrue(outside.exists())
+
+        repository.clearCaptures()
+        assertEquals(0, captureDir.list()!!.size)
+        assertTrue(outside.exists())
+    }
+
+    private fun captureUri(name: String) = "content://${context.packageName}${DefaultMealPhotoRepository.AUTHORITY_SUFFIX}/meal_photo/$name"
+
+    private fun repository(service: FakeMealPhotoService = FakeMealPhotoService("{}")) = DefaultMealPhotoRepository(context, service)
+
+    private fun fileUri(bytes: ByteArray): String {
+        val file = File.createTempFile("photo", ".bin", context.cacheDir).apply { writeBytes(bytes) }
+        return Uri.fromFile(file).toString()
+    }
+
+    private fun encodedPng(
+        width: Int,
+        height: Int,
+    ): ByteArray {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF336699.toInt()) }
+        return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
+
+    private suspend fun assertProblem(
+        expected: MealPhotoProblem,
+        block: suspend () -> Unit,
+    ) {
+        try {
+            block()
+            fail("$expected 를 기대했다")
+        } catch (e: MealPhotoException) {
+            assertEquals(expected, e.problem)
+        }
+    }
+}

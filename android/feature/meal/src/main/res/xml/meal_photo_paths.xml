@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 촬영 사진의 일시 파일 위치. DefaultMealPhotoRepository.CAPTURE_DIR와 같아야 한다(S15P31E101-252) -->
+<paths>
+    <cache-path
+        name="meal_photo"
+        path="meal-photo/" />
+</paths>

@@ -49,6 +49,8 @@ import com.nyamnyam.feature.meal.ui.mealedit.MealEditRoute
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryNavigation
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
+import com.nyamnyam.feature.meal.ui.mealphoto.MealPhotoNavigation
+import com.nyamnyam.feature.meal.ui.mealphoto.MealPhotoRoute
 import com.nyamnyam.feature.member.data.model.StartDestination
 import com.nyamnyam.feature.member.ui.login.LoginRoute
 import com.nyamnyam.feature.member.ui.my.MyRoute
@@ -210,6 +212,10 @@ private fun NyamNavGraph(
                 viewModelStoreOwner = searchEntry,
             )
         }
+        // 사진 촬영·선택·업로드(REQ-MEAL-01·02·13, S15P31E101-252). 지금은 개발 메뉴에서 열고, 홈 촬영 버튼은 S15P31E101-209가 이 경로로 연결한다
+        composable(route = MealPhotoNavigation.ROUTE) { entry ->
+            MealPhotoRoute(onBack = { navController.popBackStackFrom(entry) })
+        }
         composable(route = "workout-home") { entry ->
             WorkoutHomeRoute(
                 onSearchExercises = { navController.navigate(ExerciseSearchNavigation.ROUTE) { launchSingleTop = true } },
@@ -327,6 +333,7 @@ private fun DevMenu(
         listOf(
             "coaching-home",
             WEIGHT_RECORDS_ROUTE,
+            MealPhotoNavigation.ROUTE,
             "design-catalog",
             "home-sample",
         )

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 사진 촬영·선택·업로드 화면(S15P31E101-252). 날짜별 목록 작업(S15P31E101-249)과 strings.xml을 함께 고치지 않으려고 나눴다 -->
+<resources>
+    <string name="meal_photo_title">식사 사진</string>
+    <string name="meal_photo_empty_title">식사 사진을 찍거나 골라 주세요</string>
+    <string name="meal_photo_empty_hint">JPEG·PNG·WebP 사진, 10MB 이하</string>
+    <string name="meal_photo_take">카메라로 찍기</string>
+    <string name="meal_photo_pick">앨범에서 고르기</string>
+    <string name="meal_photo_retake">다시 찍기</string>
+    <string name="meal_photo_repick">다른 사진 고르기</string>
+    <string name="meal_photo_send">사진 보내기</string>
+    <string name="meal_photo_resend">다시 보내기</string>
+    <string name="meal_photo_reading">사진을 확인하고 있어요</string>
+    <string name="meal_photo_uploading">사진에서 음식을 알아보는 중이에요</string>
+    <string name="meal_photo_preview_description">고른 식사 사진</string>
+    <string name="meal_photo_recognized_title">사진에서 찾은 음식 %1$d개</string>
+    <string name="meal_photo_not_saved">인식 결과만 받았어요. 아직 식사로 저장되지 않았어요.</string>
+    <string name="meal_photo_food_amount">약 %1$dg · %2$skcal</string>
+    <string name="meal_photo_food_macros">탄수화물 %1$sg · 단백질 %2$sg · 지방 %3$sg</string>
+    <string name="meal_photo_food_unlisted">음식 목록에 없어 영양 정보가 없어요</string>
+    <string name="meal_photo_not_recognized">사진에서 음식을 알아보지 못했어요. 다른 사진으로 다시 시도해 주세요.</string>
+    <string name="meal_photo_camera_unavailable">카메라를 열 수 없어요. 앨범에서 사진을 골라 주세요.</string>
+    <string name="meal_photo_unsupported_type">JPEG·PNG·WebP 사진만 보낼 수 있어요. 다른 사진을 골라 주세요.</string>
+    <string name="meal_photo_too_large">10MB 이하의 사진만 보낼 수 있어요. 다른 사진을 골라 주세요.</string>
+    <string name="meal_photo_unreadable">사진을 읽지 못했어요. 다른 사진을 골라 주세요.</string>
+    <string name="meal_photo_rejected">서버가 이 사진을 받지 않았어요. 다른 사진을 골라 주세요.</string>
+    <string name="meal_photo_not_onboarded">기본 정보 입력을 마친 뒤에 사진을 보낼 수 있어요.</string>
+    <string name="meal_photo_network">인터넷에 연결되지 않아 사진을 보내지 못했어요. 연결을 확인하고 다시 보내 주세요.</string>
+    <string name="meal_photo_upload_failed">사진을 보내지 못했어요. 잠시 뒤 다시 보내 주세요.</string>
+</resources>

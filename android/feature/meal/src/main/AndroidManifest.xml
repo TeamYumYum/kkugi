@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- 시스템 카메라가 촬영 사진을 앱 캐시에 쓰게 한다(S15P31E101-252). 권한을 선언하지 않으며, 외부에 열지 않고 촬영 한 번마다 파일 하나만 허가한다 -->
+        <provider
+            android:name=".data.MealPhotoFileProvider"
+            android:authorities="${applicationId}.mealphoto"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/meal_photo_paths" />
+        </provider>
+    </application>
+
+</manifest>
