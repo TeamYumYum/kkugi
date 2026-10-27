@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { request } from '../api/client';
 import { useCurrentRole } from '../hooks/useCurrentRole';
 import { routes } from './router';
 
@@ -15,6 +16,7 @@ function renderAt(url: string) {
 
 afterEach(() => {
   cleanup();
+  vi.mocked(request).mockClear();
   vi.mocked(useCurrentRole).mockReturnValue('ADMIN');
 });
 
@@ -24,6 +26,20 @@ describe('router', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: '뻐꾹! 꾸기예요' })).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeNull();
+  });
+
+  // 플랜 S15P31E101-287 T1
+  it('/account-deletion은 로그인하지 않아도 메뉴 없이 계정 삭제 안내를 보여 준다', () => {
+    vi.mocked(useCurrentRole).mockReturnValue(null);
+
+    const router = renderAt('/account-deletion');
+
+    expect(screen.getByRole('heading', { level: 1, name: '꾸기 계정 삭제 안내' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/account-deletion');
+    expect(screen.queryByRole('heading', { name: '로그인' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: '관리자 메뉴' })).toBeNull();
+    expect(request).not.toHaveBeenCalled();
   });
 
   it('/dashboard는 대시보드 레이아웃 안에 홈 화면을 보여 준다', () => {
