@@ -11,8 +11,10 @@ fine-tune하고, 추론 서버가 바로 쓰는 아티팩트 세 개(`model.onnx
 
 - 크롭·리사이즈는 학습 시점에 한다. 음식 상자 + 여백(기본 10%). 상자가 없으면 dish 상자, 그것도 없으면 전체.
 - v3 작업본은 빌드 시 EXIF 방향을 교정한다. exif_transpose 설정은 서빙 아티팩트에 전달한다.
-- 정규화는 ImageNet 평균·표준편차. 사전학습 가중치가 그 분포로 학습되었기 때문이다.
+- 정규화는 사전학습 모델의 평균·표준편차(timm `pretrained_cfg`)를 쓴다. CLIP 계열은 ImageNet 값과 다르다.
 - MLflow는 `MLFLOW_TRACKING_URI`가 있을 때만 기록하고, 없거나 서버가 죽어 있어도 학습은 끝까지 간다.
+- `torchrun --nproc_per_node N`으로 띄우면 GPU N장 분산 학습(DDP)이다(S15P31E101-235). `batch_size`는 GPU 1장 기준이고,
+  평가·저장·ONNX·MLflow는 rank 0만 한다.
 """
 
 from __future__ import annotations
@@ -27,16 +29,18 @@ import os
 import random
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 
 import numpy as np
 import torch
+import torch.distributed as dist
 import yaml
 from PIL import Image
 from torch import nn
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Dataset, DistributedSampler, Sampler
 from torchvision import transforms as T
 
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
@@ -67,6 +71,7 @@ DEFAULTS: dict = {
     "randaugment": False,
     "eval_every": 1,
     "max_train_batches": None,     # 테스트·속도 점검용
+    "class_balance_power": 0.0,    # 표본 가중치 1 / 클래스 장수^power. 0은 자연 분포, 1은 클래스 균등
 }
 
 
@@ -99,6 +104,8 @@ def load_config(path: Path, overrides: list[str]) -> dict:
         cfg[k] = _coerce(k, yaml.safe_load(v), DEFAULTS[k])
     if not cfg["dataset_dir"]:
         raise ConfigError("dataset_dir가 필요하다")
+    if not 0.0 <= float(cfg["class_balance_power"]) <= 1.0:
+        raise ConfigError(f"class_balance_power는 0과 1 사이여야 한다: {cfg['class_balance_power']}")
     cfg["name"] = cfg["name"] or path.stem
     return cfg
 
@@ -151,8 +158,41 @@ def crop_box(box: tuple[int, int, int, int] | None, size: tuple[int, int], margi
     return cx0, cy0, cx1, cy1
 
 
-def build_transforms(img_size: int, train: bool, randaugment: bool) -> T.Compose:
-    norm = T.Normalize(IMAGENET_MEAN, IMAGENET_STD)
+def balance_weights(codes: list[str], power: float) -> list[float]:
+    """표본마다 `1 / 클래스 장수^power`. 클래스 c가 뽑힐 기대 비율은 장수^(1-power)에 비례한다."""
+    counts = Counter(codes)
+    return [counts[c] ** -power for c in codes]
+
+
+class BalancedDistributedSampler(Sampler[int]):
+    """가중치대로 복원 추출한 epoch 순서를 rank별로 나눈다. 같은 (seed, epoch)면 모든 rank가 같은 순서에서 겹치지 않게 가져간다."""
+
+    def __init__(self, weights: list[float], rank: int = 0, world_size: int = 1, seed: int = 0):
+        self.weights = torch.as_tensor(weights, dtype=torch.double)
+        self.rank, self.world_size, self.seed, self.epoch = rank, world_size, seed, 0
+        self.num_samples = len(weights) // world_size  # rank마다 같은 수여야 DDP 단계 수가 맞는다
+
+    def set_epoch(self, epoch: int) -> None:
+        self.epoch = epoch
+
+    def __iter__(self):
+        g = torch.Generator().manual_seed(self.seed + self.epoch)
+        idx = torch.multinomial(self.weights, self.num_samples * self.world_size, replacement=True, generator=g)
+        return iter(idx[self.rank::self.world_size].tolist())
+
+    def __len__(self) -> int:
+        return self.num_samples
+
+
+def model_normalization(model: nn.Module) -> tuple[tuple[float, ...], tuple[float, ...]]:
+    """사전학습 설정의 평균·표준편차. 설정이 없는 모델은 ImageNet 값이다."""
+    cfg = getattr(model, "pretrained_cfg", None) or {}
+    return tuple(cfg.get("mean", IMAGENET_MEAN)), tuple(cfg.get("std", IMAGENET_STD))
+
+
+def build_transforms(img_size: int, train: bool, randaugment: bool,
+                     mean: tuple[float, ...] = IMAGENET_MEAN, std: tuple[float, ...] = IMAGENET_STD) -> T.Compose:
+    norm = T.Normalize(mean, std)
     if train:
         ops: list = [T.RandomResizedCrop(img_size, scale=(0.6, 1.0), interpolation=T.InterpolationMode.BICUBIC),
                      T.RandomHorizontalFlip(), T.ColorJitter(0.2, 0.2, 0.2)]
@@ -243,16 +283,62 @@ def verify_onnx(model: nn.Module, onnx_path: Path, img_size: int) -> float:
     return float(np.abs(out - ref).max())
 
 
-def train(cfg: dict, out_root: Path) -> dict:
-    import timm
+@dataclass
+class Dist:
+    rank: int = 0
+    world_size: int = 1
+    local_rank: int = 0
 
-    set_seed(cfg["seed"])
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    @property
+    def enabled(self) -> bool:
+        return self.world_size > 1
+
+    @property
+    def main(self) -> bool:
+        return self.rank == 0
+
+    def barrier(self) -> None:
+        if self.enabled:
+            dist.barrier()
+
+
+def init_distributed() -> tuple[Dist, torch.device]:
+    """torchrun이 준 환경 변수로 프로세스 그룹을 연다. 없으면 단일 프로세스다."""
+    d = Dist(int(os.environ.get("RANK", 0)), int(os.environ.get("WORLD_SIZE", 1)), int(os.environ.get("LOCAL_RANK", 0)))
+    if not d.enabled:
+        return d, torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    cuda = torch.cuda.is_available()
+    # rank 0이 epoch마다 혼자 평가하는 동안 다른 rank가 barrier에서 기다리므로 기본 제한 시간보다 길게 둔다
+    dist.init_process_group("nccl" if cuda else "gloo", timeout=timedelta(hours=2))
+    if cuda:
+        torch.cuda.set_device(d.local_rank)
+        return d, torch.device("cuda", d.local_rank)
+    return d, torch.device("cpu")
+
+
+def train(cfg: dict, out_root: Path) -> dict | None:
+    """학습하고 rank 0에서 결과를 돌려준다. 분산 학습의 다른 rank는 None을 돌려준다."""
+    d, device = init_distributed()
+    try:
+        return _train(cfg, out_root, d, device)
+    finally:
+        if d.enabled:
+            dist.destroy_process_group()
+
+
+def _train(cfg: dict, out_root: Path, d: Dist, device: torch.device) -> dict | None:
+    import timm
+    from torch.nn.parallel import DistributedDataParallel as DDP
+
+    set_seed(cfg["seed"] + d.rank)  # 모델 초기값은 DDP가 rank 0 값으로 맞추고, 증강 난수만 rank마다 다르다
     dataset_dir = Path(cfg["dataset_dir"])
     out = out_root / cfg["name"]
     out.mkdir(parents=True, exist_ok=True)
-    logging.getLogger().addHandler(logging.FileHandler(out / "train.log", encoding="utf-8"))
-    (out / "config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    if d.main:
+        logging.getLogger().addHandler(logging.FileHandler(out / "train.log", encoding="utf-8"))
+        (out / "config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    else:
+        log.setLevel(logging.WARNING)
 
     rows = read_labels(dataset_dir)
     all_classes = json.loads((dataset_dir / "classes.json").read_text(encoding="utf-8"))
@@ -270,16 +356,36 @@ def train(cfg: dict, out_root: Path) -> dict:
     code_to_idx = {c: i for i, c in enumerate(codes)}
     rows = [r for r in rows if r.code in code_to_idx]
     by_split = {s: [r for r in rows if r.split == s] for s in ("train", "val", "test")}
-    log.info("장치 %s | 클래스 %d | train %d / val %d / test %d", device, len(codes), *(len(by_split[s]) for s in ("train", "val", "test")))
-
-    mk = lambda split, train_mode: DataLoader(  # noqa: E731
-        FoodDataset(by_split[split], dataset_dir, code_to_idx, build_transforms(cfg["img_size"], train_mode, cfg["randaugment"]), cfg["crop_margin"]),
-        batch_size=cfg["batch_size"], shuffle=train_mode, num_workers=cfg["num_workers"], pin_memory=device.type == "cuda",
-        drop_last=train_mode, persistent_workers=cfg["num_workers"] > 0)
-    train_loader, val_loader, test_loader = mk("train", True), mk("val", False), mk("test", False)
+    log.info("장치 %s | rank %d/%d | 클래스 %d | train %d / val %d / test %d", device, d.rank, d.world_size, len(codes),
+             *(len(by_split[s]) for s in ("train", "val", "test")))
 
     model = timm.create_model(cfg["model"], pretrained=cfg.get("pretrained", True), num_classes=len(codes))
     model = model.to(device).to(memory_format=torch.channels_last)
+    mean, std = model_normalization(model)
+
+    power = float(cfg["class_balance_power"])
+    if power > 0:
+        train_sampler: Sampler | None = BalancedDistributedSampler(
+            balance_weights([r.code for r in by_split["train"]], power), d.rank, d.world_size, cfg["seed"])
+    elif d.enabled:
+        train_sampler = DistributedSampler(by_split["train"], d.world_size, d.rank, shuffle=True, seed=cfg["seed"], drop_last=True)
+    else:
+        train_sampler = None  # 지금까지와 같은 shuffle=True
+
+    mk = lambda split, train_mode, sampler=None: DataLoader(  # noqa: E731
+        FoodDataset(by_split[split], dataset_dir, code_to_idx,
+                    build_transforms(cfg["img_size"], train_mode, cfg["randaugment"], mean, std), cfg["crop_margin"]),
+        batch_size=cfg["batch_size"], shuffle=train_mode and sampler is None, sampler=sampler, num_workers=cfg["num_workers"],
+        pin_memory=device.type == "cuda", drop_last=train_mode, persistent_workers=cfg["num_workers"] > 0)
+    train_loader = mk("train", True, train_sampler)
+    val_loader, test_loader = (mk("val", False), mk("test", False)) if d.main else (None, None)
+
+    def wrap() -> nn.Module:
+        # 백본 동결 여부가 바뀌면 DDP가 동기화할 파라미터도 바뀌므로 그때마다 다시 감싼다
+        if not d.enabled:
+            return model
+        return DDP(model, device_ids=[d.local_rank] if device.type == "cuda" else None)
+
     criterion = nn.CrossEntropyLoss(label_smoothing=cfg["label_smoothing"])
     optimizer = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"])
     steps_per_epoch = len(train_loader) if cfg["max_train_batches"] is None else min(len(train_loader), cfg["max_train_batches"])
@@ -289,9 +395,15 @@ def train(cfg: dict, out_root: Path) -> dict:
 
     history, best = [], {"top1": -1.0, "epoch": -1}
     t_start = time.time()
+    trainable, net = None, model
     for epoch in range(cfg["epochs"]):
-        set_backbone_trainable(model, epoch >= cfg["head_warmup_epochs"])
-        model.train()
+        if trainable != (epoch >= cfg["head_warmup_epochs"]):
+            trainable = epoch >= cfg["head_warmup_epochs"]
+            set_backbone_trainable(model, trainable)
+            net = wrap()
+        if train_sampler is not None and hasattr(train_sampler, "set_epoch"):
+            train_sampler.set_epoch(epoch)
+        net.train()
         loss_sum = seen = 0
         t0 = time.time()
         for i, (x, y) in enumerate(train_loader):
@@ -299,7 +411,7 @@ def train(cfg: dict, out_root: Path) -> dict:
                 break
             x, y = x.to(device, non_blocking=True).to(memory_format=torch.channels_last), y.to(device, non_blocking=True)
             with torch.autocast(device.type, dtype=torch.bfloat16, enabled=amp):
-                loss = criterion(model(x), y)
+                loss = criterion(net(x), y)
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
@@ -310,16 +422,21 @@ def train(cfg: dict, out_root: Path) -> dict:
             if i % 100 == 0:
                 log.info("  epoch %d step %d/%d loss %.4f lr %.2e", epoch, i, steps_per_epoch, loss.item(), scheduler.get_last_lr()[0])
         rec = {"epoch": epoch, "train_loss": loss_sum / max(1, seen), "epoch_sec": round(time.time() - t0)}
-        if (epoch + 1) % cfg["eval_every"] == 0 or epoch == cfg["epochs"] - 1:
+        if d.main and ((epoch + 1) % cfg["eval_every"] == 0 or epoch == cfg["epochs"] - 1):
             ev = evaluate(model, val_loader, device, amp)
             rec.update({"val_top1": ev["top1"], "val_top5": ev["top5"]})
             if ev["top1"] > best["top1"]:
                 best = {"top1": ev["top1"], "epoch": epoch}
                 torch.save(model.state_dict(), out / "best.pt")
+        d.barrier()
+        if not d.main:
+            continue
         history.append(rec)
         log.info("epoch %d: %s", epoch, {k: (round(v, 4) if isinstance(v, float) else v) for k, v in rec.items()})
         (out / "history.json").write_text(json.dumps(history, indent=1), encoding="utf-8")
 
+    if not d.main:
+        return None
     model.load_state_dict(torch.load(out / "best.pt", map_location=device))
     test = evaluate(model, test_loader, device, amp)
     idx_to_code = {i: c for c, i in code_to_idx.items()}
@@ -332,7 +449,7 @@ def train(cfg: dict, out_root: Path) -> dict:
                                                  ensure_ascii=False, indent=1), encoding="utf-8")
     (out / "preprocess.json").write_text(json.dumps({
         "input_size": cfg["img_size"], "resize_short": int(round(cfg["img_size"] * 1.14)), "center_crop": cfg["img_size"],
-        "interpolation": "bicubic", "mean": IMAGENET_MEAN, "std": IMAGENET_STD, "exif_transpose": cfg["exif_transpose"],
+        "interpolation": "bicubic", "mean": mean, "std": std, "exif_transpose": cfg["exif_transpose"],
         "color": "RGB", "layout": "NCHW", "output": "logits",
         # 학습·평가는 라벨 상자(food, 없으면 dish, 없으면 전체)에 여백을 더해 크롭한 사진을 썼다. 서빙 입력에는 상자가
         # 없으므로 이 값은 적용 대상이 아니라 "학습 조건"의 기록이다. 서빙은 전체 사진(또는 외부가 준 영역)을 넣는다.
@@ -342,7 +459,8 @@ def train(cfg: dict, out_root: Path) -> dict:
     result = {"name": cfg["name"], "model": cfg["model"], "img_size": cfg["img_size"], "classes": len(codes),
               "best_val_top1": best["top1"], "best_epoch": best["epoch"], "test_top1": test["top1"], "test_top5": test["top5"],
               "test_n": test["n"], "test_input": "label-box crop + margin", "onnx_max_abs_diff": onnx_diff,
-              "elapsed_min": round((time.time() - t_start) / 60, 1), "confusion_top20": confusion, "dataset_version": dataset_version}
+              "elapsed_min": round((time.time() - t_start) / 60, 1), "confusion_top20": confusion, "dataset_version": dataset_version,
+              "world_size": d.world_size, "global_batch_size": cfg["batch_size"] * d.world_size}
     (out / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     log.info("완료: val top1 %.4f (epoch %d) | test top1 %.4f top5 %.4f | onnx diff %.2e | %.1f분",
              best["top1"], best["epoch"], test["top1"], test["top5"], onnx_diff, result["elapsed_min"])

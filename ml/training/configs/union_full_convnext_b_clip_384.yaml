@@ -1,0 +1,12 @@
+# 통합 데이터셋 전체 1,017클래스: ConvNeXt-B CLIP 384, 균형 0.5. 정확도 기준선이자 증류 교사 후보 (S15P31E101-235)
+# 앱 서버 CPU p95: fp32 1.39초로 1초 예산 초과, MatMul 동적 int8 0.96초로 예산 안(여유 적음). ml/training/README.md 결과 절 참고
+name: union_full_convnext_b_clip_384
+dataset_dir: /home/j-k15e101/datasets/aihub-union-build-v1
+model: convnext_base.clip_laion2b_augreg_ft_in12k_in1k_384
+img_size: 384
+epochs: 6
+batch_size: 64
+lr: 1.0e-4
+exif_transpose: true
+num_workers: 48
+class_balance_power: 0.5

@@ -1,0 +1,13 @@
+# 통합 데이터셋 200클래스 부분집합 비교: ConvNeXt-B CLIP(LAION-2B → in12k → in1k, 384), 균형 없음(자연 분포) (S15P31E101-235)
+# 큰 사전학습 모델이라 lr을 낮춘다. 정규화는 모델 설정(CLIP 평균·표준편차)을 따른다
+name: union_s200_convnext_b_clip_384_nobalance
+dataset_dir: /home/j-k15e101/datasets/aihub-union-build-v1
+model: convnext_base.clip_laion2b_augreg_ft_in12k_in1k_384
+img_size: 384
+epochs: 6
+batch_size: 64
+lr: 1.0e-4
+exif_transpose: true
+subset_classes: 200
+num_workers: 32
+class_balance_power: 0.0

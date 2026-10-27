@@ -27,6 +27,35 @@ cd ml/evaluation && python -m photo_meal.score --dataset photo_meal/data/phone/l
 확신도 임계값 0.0-0.9의 P/R/F1 곡선과 "클래스 밖인데 확신도 0.5 이상"인 사진 목록을 `photos_result.json`에 남긴다.
 분류기는 그램을 내지 않으므로 그램·kcal 지표는 보지 않는다(`--with-serving-kcal`을 주면 1인분 kcal을 넣어 참고용 합계만 본다).
 
+## CPU 추론 지연 (`latency.py`, S15P31E101-235)
+
+서빙은 앱 서버(2 vCPU, GPU 없음)의 onnxruntime CPU다. 기준은 사진 한 장 모델 추론 p95 1초 이하다(2026-10-23 확정).
+
+```bash
+# 학습 환경: 동적 int8 모델 폴더를 만든다. 짝 파일도 복사하므로 eval_classifier.py로 int8 정확도를 그대로 잴 수 있다
+python ml/evaluation/latency.py quantize --model <run 폴더> --out <run 폴더>/int8
+
+# 측정 환경: numpy와 onnxruntime만 쓴다. 배포된 서빙 이미지에는 onnxruntime이 없으므로
+# 앱 서버에서는 임시 컨테이너에 설치해 잰다. 끝나면 이미지와 /tmp/latency를 지운다
+docker run --rm --cpus 2 -v /tmp/latency:/w python:3.12-slim sh -c \
+    "pip install -q onnxruntime numpy && python /w/latency.py measure --model /w/fp32 --model /w/int8 --threads 2 --out /w/latency.json"
+```
+
+- 입력은 `preprocess.json` 크기의 난수 텐서이고 전처리 시간은 넣지 않는다. 결과는 p50·p95·평균과 `within_budget`이다.
+- 동적 양자화는 MatMul 가중치만 int8로 바꾼다. ConvNeXt의 pointwise 층이 여기에 해당한다.
+  onnxruntime 기본 연산자 목록을 그대로 쓰면 depthwise Conv까지 ConvInteger로 바뀌어 이 CPU에서 fp32보다 2-3배 느려진다.
+
+앱 서버 측정 결과(2026-10-25·26, Xeon Platinum 8259CL, `--cpus 2`, 스레드 2, 50회, 384px):
+
+| 모델 | 크기 | p50 | p95 | 1초 예산 |
+| --- | --- | --- | --- | --- |
+| 통합 ConvNeXt-T fp32 | 109MB | 0.31초 | 0.37초 | 통과 |
+| 통합 ConvNeXt-T 동적 int8 | 33MB | 0.25초 | 0.31초 | 통과 |
+| ConvNeXt-B CLIP fp32 | 335MB | 1.07초 | 1.39초 | 초과 |
+| ConvNeXt-B CLIP 동적 int8 | 96MB | 0.74초 | 0.96초 | 통과 |
+
+int8 정확도 손실은 통합 test 전체 사진 기준 0.2%p 안팎이다(`ml/training/README.md` 통합 데이터셋 학습 결과 절).
+
 ## 품질 게이트 (`gate.py`, ADR-11, REQ-ADMIN-11·12)
 
 ```

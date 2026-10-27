@@ -20,6 +20,7 @@ python ml/training/train_classifier.py --config ml/training/configs/exp50_convne
 | `configs/exp50_*.yaml` | 첫 실험: 50 클래스 부분집합, 모델 2종 × 해상도 224·384, 5 epoch |
 | `configs/convnext_t_384.yaml`, `convnext_t_384_repeat.yaml` | 400 클래스 본 학습과 재현성 확인용 재학습 |
 | `configs/convnext_t_384_v2.yaml` | v2 데이터셋(같은 음식 4쌍 병합, 396 클래스)으로 본 학습과 같은 설정 재학습 |
+| `configs/union_s200_*.yaml` | 통합 데이터셋 200클래스 부분집합 비교: ConvNeXt-T, ConvNeXt-B CLIP, 균형 샘플링 유무(S15P31E101-235) |
 
 | 산출물(`<out>/<name>/`) | 내용 |
 | --- | --- |
@@ -34,7 +35,70 @@ python ml/training/train_classifier.py --config ml/training/configs/exp50_convne
 - 설정 파일과 `--set`의 키는 `DEFAULTS`에 있는 것만 받는다. 오타(`epoch: 5`)는 오류로 멈춘다.
 - bf16 자동 혼합 정밀도, channels_last, AdamW + 워밍업 + 코사인, 라벨 스무딩 0.1, 첫 epoch는 분류 헤드만 학습.
 - 8GB GPU에서 ConvNeXt-T 384px 배치 32가 돈다. 메모리가 모자라면 `--set batch_size=16`.
+- 정규화 평균·표준편차는 모델의 timm `pretrained_cfg` 값을 쓰고 `preprocess.json`에 남긴다. ConvNeXt-T in22k는 ImageNet 값이고,
+  CLIP 계열(`*.clip_*`)은 CLIP 값이다. 서빙과 평가는 `preprocess.json`만 따르므로 고칠 것이 없다.
+
+### GPU 서버 사용 규칙
+
+**GPU 서버에서는 0번 GPU만 쓴다.** 1번은 우리 팀 몫이 아니다. 학습·평가·지연 측정 등 GPU를 쓰는 모든 명령 앞에
+`CUDA_VISIBLE_DEVICES=0`을 붙이고, `torchrun --nproc_per_node 2`처럼 여러 GPU를 잡는 실행을 하지 않는다.
+실행 후 `nvidia-smi`로 1번 메모리 사용량이 0인지 확인한다.
+
+```bash
+CUDA_VISIBLE_DEVICES=0 python ml/training/train_classifier.py --config ml/training/configs/union_full_convnext_b_clip_384.yaml --out ~/runs/S15P31E101-235/full --set batch_size=128
+```
+
+2 GPU 기준으로 맞춘 설정(`batch_size: 64`)을 1장에서 같은 전체 배치로 돌리려면 위처럼 `batch_size`를 두 배로 덮어쓴다.
+
+### 여러 GPU 분산 학습과 클래스 균형 (S15P31E101-235)
+
+- 분산 학습 코드는 GPU를 여러 장 쓸 수 있는 환경을 위해 남겨 둔다. 지금 GPU 서버에서는 위 규칙대로 쓰지 않는다.
+- `torchrun`이 `WORLD_SIZE`를 주면 DDP로 돈다. 없으면 지금까지와 같은 단일 프로세스다.
+- `batch_size`는 GPU 1장 기준이다. 전체 배치는 `batch_size × GPU 수`이고 `result.json`의 `global_batch_size`에 남는다.
+- 평가·`best.pt` 저장·ONNX·MLflow는 rank 0만 한다. 다른 rank는 그동안 barrier에서 기다린다.
+- `class_balance_power`(0-1)는 표본 가중치 `1 / 클래스 장수^power`로 복원 추출한다. 0은 자연 분포(기본값, 기존과 같음),
+  1은 클래스 균등이다. 통합 데이터셋은 74 클래스가 약 1,750장, 71564 클래스가 약 260장이라 0.5로 차이를 줄인다.
+  epoch마다 `seed + epoch`로 같은 순서를 만들고 rank끼리 나눠 가지므로 재실행해도 같다.
 - CPU 전용 환경은 `ml/requirements.txt`의 `--extra-index-url` 줄 없이 설치하면 CPU 빌드 torch가 설치된다.
+
+### 통합 데이터셋 학습 결과 (S15P31E101-235, 2026-10-26)
+
+데이터셋은 `aihub-union-build-v1`(1,017클래스, train 852,345 / val 34,546 / test 33,682장)이고, 모두 384px·6 epoch·클래스 균형 0.5·전체 배치 128이다.
+
+**200클래스 부분집합 비교**(6 epoch, test top-1, 74 2,751장 · 71564 3,930장)로 전체 학습 조합을 골랐다.
+
+| 모델 | 상자 크롭 합계 | 전체 사진 74 | 전체 사진 71564 | 전체 사진 합계 | 학습 |
+| --- | --- | --- | --- | --- | --- |
+| ConvNeXt-T in22k, 균형 0.5 | 0.9243 | 0.9527 | 0.8476 | 0.8909 | 12.8분 |
+| ConvNeXt-B CLIP, 균형 0.5 | 0.9292 | 0.9349 | 0.8768 | 0.9008 | 20.0분 |
+| ConvNeXt-B CLIP, 균형 없음 | 0.9244 | 0.9437 | 0.8697 | 0.9002 | 20.0분 |
+
+균형 0.5는 합계를 유지하면서 71564를 올려 전체 학습에 쓴다. B는 T보다 정확하지만 앱 서버 지연 예산을 넘어(아래) 둘 다 학습했다.
+
+**전체 1,017클래스 학습**(설정 `union_full_convnext_t_384.yaml`, `union_full_convnext_b_clip_384.yaml`)
+
+| 모델 | val top-1 | test top-1 (상자) | test top-5 (상자) | 학습 |
+| --- | --- | --- | --- | --- |
+| ConvNeXt-T 384 | 0.8406 | 0.8436 | 0.9629 | 51분 (GPU 2장) |
+| ConvNeXt-B CLIP 384 | 0.8486 | 0.8566 | 0.9649 | 172분 (GPU 0번 1장, `batch_size=128`) |
+
+**기존 모델과 비교**(통합 test, top-1). 통합 test의 74 출처 13,972장은 v3 test와 같은 사진이다(통합 빌드가 v3 `split.json`을 이어받음).
+v2·v3는 자기 396클래스에 속하는 행만 채점하고, 통합 모델은 1,017클래스 중에서 고른다.
+
+| 모델 | v3 test 상자 | v3 test 전체 사진 | 71564 전체 사진 | 통합 test 전체 사진 | 앱 서버 p95 |
+| --- | --- | --- | --- | --- | --- |
+| v2 (396종) | 0.8679 | 0.8419 | 0.3144 (2,080장) | — | — |
+| v3 (396종, 현재 기준) | 0.8711 | 0.8425 | 0.3207 (2,080장) | — | — |
+| 통합 T fp32 | 0.9197 | 0.8644 | 0.7394 | 0.7912 | 0.37초 |
+| 통합 T int8 | 0.9195 | 0.8634 | 0.7369 | 0.7894 | 0.31초 |
+| 통합 B CLIP fp32 | 0.9251 | 0.8691 | 0.7702 | 0.8112 | 1.39초 |
+| 통합 B CLIP int8 | 0.9249 | 0.8654 | 0.7685 | 0.8087 | 0.96초 |
+
+- int8은 MatMul만 양자화한 동적 int8이다. 전체 사진 기준 정확도 손실은 T 0.18%p, B 0.25%p다.
+- 통합 T는 fp32·int8 모두 v3 test 전체 사진에서 v3보다 2%p 넘게 높고 지연 예산(p95 1초)에 여유가 있다.
+- 통합 B int8은 통합 test 전체 사진에서 T보다 약 2%p 높고 예산 안이지만, p95 0.96초로 여유가 거의 없다.
+  운영 부하가 겹치면 넘을 수 있으므로 서빙 모델 선택은 이 차이를 보고 정한다.
+- MLflow 기록과 Production 승격은 하지 않았다. 아티팩트는 GPU 서버 `~/runs/S15P31E101-235/full/`에 있다.
 
 검증: `python -m pytest ml/training/tests -q` (GPU·사전학습 가중치 없이 합성 데이터와 작은 모델로 돈다).
 

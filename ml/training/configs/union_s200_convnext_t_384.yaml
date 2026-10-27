@@ -1,0 +1,13 @@
+# 통합 데이터셋 200클래스 부분집합 비교: 현재 기준 모델(ConvNeXt-T in22k), 균형 0.5 (S15P31E101-235)
+# GPU 서버에서는 0번 GPU만 쓴다(ml/training/README.md GPU 서버 사용 규칙). batch_size는 GPU 1장 기준이라 1장으로 같은 전체 배치를 맞추려면 --set batch_size=128
+name: union_s200_convnext_t_384
+dataset_dir: /home/j-k15e101/datasets/aihub-union-build-v1
+model: convnext_tiny.fb_in22k_ft_in1k
+img_size: 384
+epochs: 6
+batch_size: 64
+lr: 3.0e-4
+exif_transpose: true
+subset_classes: 200
+num_workers: 32
+class_balance_power: 0.5
