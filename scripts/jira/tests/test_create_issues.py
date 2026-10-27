@@ -1,4 +1,4 @@
-"""create_issues.py의 네트워크 없는 검증. 플랜 S15P31E101-48 3장의 T1~T15와 S15P31E101-105 3장의 T18~T23, S15P31E101-153 3장의 T24~T28에 대응한다."""
+"""create_issues.py의 네트워크 없는 검증. 플랜 S15P31E101-48 3장의 T1~T15와 S15P31E101-105 3장의 T18~T23, S15P31E101-153 3장의 T24~T28, S15P31E101-263 3장의 T29~T35에 대응한다."""
 
 from __future__ import annotations
 
@@ -111,7 +111,7 @@ def read_plan(path: Path) -> dict:
 class FakeClient:
     """apply_plan이 쓰는 메서드만 가진 가짜 클라이언트. 호출을 기록한다."""
 
-    def __init__(self, automation=None, summaries=None, links=None):
+    def __init__(self, automation=None, summaries=None, links=None, sprint=None):
         self.config = ci.JiraConfig("https://example.atlassian.net", "S15P31E101", "user@example.com", "token")
         self.automation = automation or {}
         self.summaries = summaries or {}
@@ -119,6 +119,8 @@ class FakeClient:
         self.created: list[tuple[str, dict]] = []
         self.link_calls: list[tuple[str, str, str]] = []
         self._next = 100
+        self.sprint = {"id": 59163, "name": "스프린트 3"} if sprint is None else sprint
+        self.sprint_lookups = 0
 
     def get_current_account_id(self):
         return "712020:me"
@@ -131,6 +133,12 @@ class FakeClient:
 
     def resolve_assignee(self, value):
         return "712020:me" if value == "me" else value
+
+    def get_active_sprint(self):
+        self.sprint_lookups += 1
+        if isinstance(self.sprint, Exception):
+            raise self.sprint
+        return self.sprint or None
 
     def search_automation_id(self, automation_id):
         return self.automation.get(automation_id, [])
@@ -253,7 +261,7 @@ def test_issue_fields_for_task():
     assert fields["customfield_10031"] == 3
     assert fields["labels"] == ["spike"]
     assert "assignee" not in fields
-    assert "customfield_10020" not in fields  # 스프린트는 생성 시 넣지 않는다
+    assert "customfield_10020" not in fields  # 스프린트는 호출자가 넘길 때만 넣는다
     with_assignee = ci.issue_fields(item, config, {"task-1": item}, "10002", assignee_id="712020:me")
     assert with_assignee["assignee"] == {"accountId": "712020:me"}
     epic = epic_item(automation_id=AID)
@@ -422,6 +430,7 @@ def test_preview_renders_draft_table():
         "| 제목 | [tools] Jira 업무 생성 스크립트 도입 |",
         "| 상위 항목 | S15P31E101-2 |",
         "| 담당자 | (미지정) |",
+        "| 스프린트 | (백로그: 담당자 없음) |",
         "| 우선순위 | Medium |",
         "| 포인트 | 3 |",
         "| 레이블 | spike |",
@@ -442,6 +451,11 @@ def test_preview_renders_draft_table():
     assert "- S15P31E101-50 relates to S15P31E101-9" in links
     assert "- S15P31E101-50 relates to (생성 예정) task-1" in links
     assert ci.render_links([task_item()], {"task-1": task_item()}) == ""
+    # T35
+    assigned = task_item(assignee="me")
+    assert "| 스프린트 | 진행 중인 스프린트 |" in ci.render_draft([assigned], {"task-1": assigned})
+    epic = epic_item(assignee="me")
+    assert "| 스프린트 | (백로그: 에픽) |" in ci.render_draft([epic], {"epic-1": epic})
 
 
 # T16 (리뷰 F2 반영)
@@ -580,3 +594,69 @@ def test_story_domain_label_accepted(summary):
 def test_task_rejects_domain_label():
     with pytest.raises(ci.PlanError, match="표면 라벨"):
         validate(task_item(summary="[MEAL] 당일 식사 수정·삭제 API"))
+
+
+# T29
+def test_issue_fields_sprint():
+    item = task_item(automation_id=AID)
+    config = FakeClient().config
+    fields = ci.issue_fields(item, config, {"task-1": item}, "10002", sprint_id=59163)
+    assert fields[ci.SPRINT_FIELD] == 59163
+
+
+# T30
+def test_apply_puts_assigned_items_in_active_sprint(tmp_path, capsys):
+    path = write_plan(
+        tmp_path,
+        epic_item(assignee="me"),
+        task_item(parent="epic-1", assignee="me"),
+        task_item(id="task-2", parent="epic-1", summary="[tools] 담당자 없는 작업"),
+    )
+    client = FakeClient()
+    assert ci.apply_plan(path, ci.load_plan(path), client) == 3
+    assert [ci.SPRINT_FIELD in fields for _, fields in client.created] == [False, True, False]
+    assert client.created[1][1][ci.SPRINT_FIELD] == 59163
+    assert client.sprint_lookups == 1
+    assert "(스프린트: 스프린트 3)" in capsys.readouterr().out
+
+
+# T31
+def test_apply_without_active_sprint_keeps_backlog(tmp_path, capsys):
+    path = write_plan(tmp_path, task_item(assignee="me"))
+    client = FakeClient(sprint={})
+    assert ci.apply_plan(path, ci.load_plan(path), client) == 1
+    assert ci.SPRINT_FIELD not in client.created[0][1]
+    assert "진행 중인 스프린트가 없어" in capsys.readouterr().out
+
+
+# T32
+def test_apply_stops_on_multiple_active_sprints(tmp_path):
+    path = write_plan(tmp_path, task_item(assignee="me"))
+    client = FakeClient(sprint=ci.PlanError("진행 중인 스프린트가 여러 개"))
+    with pytest.raises(ci.PlanError, match="여러 개"):
+        ci.apply_plan(path, ci.load_plan(path), client)
+    assert client.created == []
+
+
+# T33
+def test_apply_skips_sprint_lookup_without_assigned_items(tmp_path):
+    path = write_plan(tmp_path, epic_item(assignee="me"), task_item(parent="epic-1"))
+    client = FakeClient()
+    ci.apply_plan(path, ci.load_plan(path), client)
+    assert client.sprint_lookups == 0
+
+
+# T34
+def test_real_client_active_sprint():
+    board = {"/rest/agile/1.0/board?": {"values": [{"id": 16662}]}}
+    active = {"id": 59163, "name": "스프린트 3", "state": "active"}
+    client = StubClient({**board, "/rest/agile/1.0/board/16662/sprint?state=active": {"values": [active]}})
+    assert client.get_active_sprint() == active
+    assert client.calls[0] == "/rest/agile/1.0/board?projectKeyOrId=S15P31E101&type=scrum"
+    client = StubClient({**board, "/rest/agile/1.0/board/16662/sprint?state=active": {"values": []}})
+    assert client.get_active_sprint() is None
+    client = StubClient({**board, "/rest/agile/1.0/board/16662/sprint?state=active": {"values": [active, active]}})
+    with pytest.raises(ci.PlanError, match="여러 개"):
+        client.get_active_sprint()
+    with pytest.raises(ci.PlanError, match="scrum 보드"):
+        StubClient({"/rest/agile/1.0/board?": {"values": []}}).get_active_sprint()
