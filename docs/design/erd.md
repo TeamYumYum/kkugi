@@ -103,12 +103,15 @@ erDiagram
     food {
         bigint id PK
         varchar source_id "원본 식품코드, 유일"
-        varchar name "제공 중인 음식끼리 겹치지 않음"
+        varchar name "원본 이름, 업체별 동명 상품 허용"
+        varchar brand_name "업체 없는 일반 음식은 null"
+        varchar catalog_source "적재 출처, MFDS_FOOD"
+        json source_metadata "원본 중량과 단위, 기원과 날짜"
         decimal kcal_per_100g
         decimal carbohydrate_g_per_100g
         decimal protein_g_per_100g
         decimal fat_g_per_100g
-        int serving_grams "기준 중량 1-5000"
+        int serving_grams "검증된 제공량 1-5000, 미상은 null"
         boolean is_active "지우지 않고 제공 중단"
         datetime created_at
         datetime updated_at
@@ -178,7 +181,7 @@ erDiagram
 - 사진 인식(`meal_photo_recognition`·`meal_photo_recognition_candidate`·`meal_photo`)은 식사보다 먼저 생기고 만든 뒤 바뀌지 않으며 지우지 않는다. 인식에 실패한 사진도 남는다(모델 문서 2.2, REQ-NF-09, Q-MEAL-18, S15P31E101-174).
 - 식사 하나는 사진 인식 하나를 선택적으로 가리킨다. 사진 인식 하나로는 식사 하나만 만들 수 있고, 식사가 지워져도 연결과 원본 후보는 남는다. 후보 순번은 `meal_item.candidate_rank`에 남긴다. 수정 여부는 항목과 원본 후보를 비교해 계산하므로 별도의 `meal_correction` 테이블이 없다(S15P31E101-175).
 - `ml/datasets`는 이 테이블을 읽기만 한다(ADR-0011). 검수 결과는 Admin의 `correction_review`가 사진 인식 ID로 가리킨다(7장).
-- `food`는 음식 목록 테이블이다. S15P31E101-77에서는 스키마만 만들고 운영 음식 데이터 적재는 보류한다. 검색 테스트는 테스트 전용 데이터를 사용한다.
+- `food`는 음식 목록 테이블이다. S15P31E101-246부터 공식 CSV를 전처리한 외부 SQL을 Spring Flyway로 적용한다. 원본·정규화 데이터·생성 SQL은 저장소에 넣지 않는다. `source_id` upsert로 ID를 유지하고 해당 `catalog_source`에서 사라진 음식은 비활성화한다. 출처와 원본 중량은 `source_metadata`에 보존하며, 이를 검증된 1인분으로 간주하지 않는다. 실행 절차는 [음식 적재](../../scripts/food_catalog/README.md)에 있다.
 
 ## 4. Workout
 

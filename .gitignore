@@ -1,5 +1,7 @@
 # 플랜·리뷰 파일은 커밋하지 않는다(AGENTS.md, MR 본문 lint가 검사한다)
 /plans/
+# Food source files and generated snapshots stay outside version control.
+/.food-catalog/
 # 로컬 환경 변수는 커밋하지 않는다(docs/secret-environment-variables.md). 이름만 적은 .env.example은 허용한다
 .env
 .env.*

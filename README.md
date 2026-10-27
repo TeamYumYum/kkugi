@@ -39,6 +39,7 @@
 | ai | `python -m pytest ai/tests -q` (harness.json 영역 아님, [ai/README.md](ai/README.md)) |
 | infra | `docker compose -f infra/docker-compose.yml --env-file infra/.env config --quiet` |
 | scripts/jira | `python -m pytest scripts/jira/tests -q` |
+| scripts/food_catalog | `python -m unittest scripts.food_catalog.test_preprocess -v` ([전처리·적재 절차](scripts/food_catalog/README.md)) |
 | scripts/agent_records | `python -m pytest scripts/agent_records/tests -q` |
 
 로컬 통합 실행(MySQL·Redis·MLflow·backend·ai·nginx)은 [infra/README.md](infra/README.md)를 본다.

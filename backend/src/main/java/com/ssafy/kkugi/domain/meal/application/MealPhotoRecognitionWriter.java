@@ -67,7 +67,7 @@ public class MealPhotoRecognitionWriter {
         }
     }
 
-    /** 인식된 이름과 글자가 정확히 같은 제공 중인 음식(모델 1.1). 제공 중인 음식끼리는 이름이 겹치지 않지만, 겹치면 ID가 작은 쪽을 쓴다. */
+    /** 인식된 이름과 글자가 정확히 같은 제공 중인 음식(모델 1.1). 업체 없는 대표 음식을 우선하고, 남은 동률은 ID가 작은 쪽을 쓴다. */
     private Map<String, Food> catalog(List<RecognizedFood> foods) {
         List<String> names =
                 foods.stream().map(RecognizedFood::name).filter(Objects::nonNull).toList();
@@ -79,7 +79,15 @@ public class MealPhotoRecognitionWriter {
                         Collectors.toMap(
                                 Food::getName,
                                 Function.identity(),
-                                (a, b) -> a.getId() < b.getId() ? a : b));
+                                MealPhotoRecognitionWriter::preferredFood));
+    }
+
+    /** 일반 이름은 브랜드가 없는 대표 음식을 우선한다. 그 밖의 동률은 기존 ID순을 유지한다. */
+    private static Food preferredFood(Food a, Food b) {
+        if ((a.getBrandName() == null) != (b.getBrandName() == null)) {
+            return a.getBrandName() == null ? a : b;
+        }
+        return a.getId() < b.getId() ? a : b;
     }
 
     private static RecognitionCandidate candidate(RecognizedFood food, Food listed) {

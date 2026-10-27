@@ -14,8 +14,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 음식 목록의 음식 하나(docs/design/models/meal.md 2장 음식). 운영 데이터 적재는 보류했고 앱은 읽기만 한다. 그래서 고치는 메서드가 없고, 생성자는
- * 테스트 데이터용이다. 같은 규칙을 DB의 NOT NULL·CHECK 제약도 지킨다.
+ * 음식 목록의 음식 하나. 외부 원본을 검증한 SQL은 Spring Flyway로 적재하며 앱은 읽기만 한다.
  *
  * <p>created_at·updated_at은 DB 기본값으로 채우므로 매핑하지 않는다.
  */
@@ -43,9 +42,12 @@ public class Food {
 
     @Embedded private NutritionPer100g nutritionPer100g;
 
-    /** 기준 중량. 1회 제공량(그램)이며 사진 인식 후보의 추정한 양으로 쓴다(모델 1.2). */
-    @Column(name = "serving_grams", nullable = false)
-    private int servingGrams;
+    /** 검증된 1회 제공량. 모르면 null이며 원본 식품중량을 임의로 대입하지 않는다. */
+    @Column(name = "serving_grams")
+    private Integer servingGrams;
+
+    @Column(name = "brand_name", length = 100)
+    private String brandName;
 
     /** 제공 여부. 음식은 지우지 않고 제공을 멈춘다. 식사 항목이 가리키는 행이 남아야 하기 때문이다. */
     @Column(name = "is_active", nullable = false)
@@ -56,7 +58,7 @@ public class Food {
             String sourceId,
             String name,
             NutritionPer100g nutritionPer100g,
-            int servingGrams,
+            Integer servingGrams,
             boolean active) {
         if (isBlank(sourceId) || isBlank(name) || nutritionPer100g == null) {
             throw new BusinessException(
@@ -66,7 +68,7 @@ public class Food {
             throw new BusinessException(
                     ErrorCode.INVALID_INPUT, "음식 이름은 " + NAME_MAX_LENGTH + "자 이하여야 한다");
         }
-        if (servingGrams < 1 || servingGrams > SERVING_GRAMS_MAX) {
+        if (servingGrams != null && (servingGrams < 1 || servingGrams > SERVING_GRAMS_MAX)) {
             throw new BusinessException(
                     ErrorCode.INVALID_INPUT, "기준 중량은 1g 이상 " + SERVING_GRAMS_MAX + "g 이하여야 한다");
         }
@@ -75,6 +77,30 @@ public class Food {
         this.nutritionPer100g = nutritionPer100g;
         this.servingGrams = servingGrams;
         this.active = active;
+    }
+
+    public Food(
+            String sourceId,
+            String name,
+            NutritionPer100g nutritionPer100g,
+            Integer servingGrams,
+            boolean active,
+            String brandName) {
+        this(sourceId, name, nutritionPer100g, servingGrams, active);
+        if (brandName != null && (brandName.isBlank() || brandName.length() > 100)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "업체명은 1자 이상 100자 이하여야 한다");
+        }
+        this.brandName = brandName;
+    }
+
+    /** 검색에서 업체별 동명 상품을 구별한다. 원본 음식 이름과 지난 식사 이름은 바꾸지 않는다. */
+    public String searchName() {
+        return brandName == null ? name : name + " [" + brandName + "]";
+    }
+
+    /** 양을 추정하지 않는다. 검증된 제공량이 없으면 영양 계산 기준인 100g을 입력 기본값으로 쓴다. */
+    public int initialAmountGrams() {
+        return servingGrams == null ? 100 : servingGrams;
     }
 
     private static boolean isBlank(String value) {
