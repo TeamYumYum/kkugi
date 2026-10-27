@@ -1,12 +1,15 @@
 package com.nyamnyam.feature.workout.di
 
 import com.nyamnyam.core.network.service.WorkoutService
+import com.nyamnyam.feature.workout.data.CurrentMemberIdProvider
 import com.nyamnyam.feature.workout.data.DefaultExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.DefaultRoutineRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutRepository
+import com.nyamnyam.feature.workout.data.DefaultWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.WorkoutRepository
+import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -35,7 +38,17 @@ abstract class WorkoutRepositoryModule {
     @Singleton
     abstract fun bindRoutineRepository(repository: DefaultRoutineRepository): RoutineRepository
 
+    @Binds
+    abstract fun bindWorkoutSessionRepository(repository: DefaultWorkoutSessionRepository): WorkoutSessionRepository
+
     companion object {
+        /**
+         * 현재 회원 ID 자리표시. S15P31E101-250이 `:core/auth`에 현재 회원 ID 조회를 더하면 그것으로 바꾼다(플랜 S15P31E101-112 Q4).
+         * 그 전까지는 로그아웃 상태와 같아 운동 세션이 보이지 않고 시작되지 않는다
+         */
+        @Provides
+        fun provideCurrentMemberIdProvider(): CurrentMemberIdProvider = CurrentMemberIdProvider { null }
+
         @Provides
         @Singleton
         fun provideWorkoutService(retrofit: Retrofit): WorkoutService = retrofit.create()

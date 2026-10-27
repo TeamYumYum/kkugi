@@ -1,0 +1,178 @@
+package com.nyamnyam.core.database
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+
+/** 운동 세션 테이블을 실제 Room(파일 DB)으로 검사한다. 플랜 S15P31E101-112 T1-T5 */
+@RunWith(RobolectricTestRunner::class)
+class WorkoutSessionDaoTest {
+    private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
+    private lateinit var database: NyamDatabase
+
+    @Before
+    fun setUp() {
+        context.deleteDatabase(DB_NAME)
+        database = open()
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+        context.deleteDatabase(DB_NAME)
+    }
+
+    private fun open(): NyamDatabase = Room.databaseBuilder(context, NyamDatabase::class.java, DB_NAME).build()
+
+    private val dao get() = database.workoutSessionDao()
+
+    @Test
+    fun sessionSurvivesReopen() =
+        runBlocking {
+            dao.insertIfNoneInProgress(session("a", memberId = 1))
+            dao.updateProgress(
+                memberId = 1,
+                clientId = "a",
+                performedExercises = COMPLETED_JSON,
+                currentExerciseOrder = 1,
+                currentSetNo = 2,
+                restEndsAtEpochMillis = 1_000_090_000,
+                restExerciseOrder = 1,
+                restSetNo = 1,
+            )
+            database.close()
+            database = open()
+
+            val restored = dao.getInProgress(1)!!
+            assertEquals(COMPLETED_JSON, restored.performedExercises)
+            assertEquals("[]", restored.startExercises)
+            assertEquals(1, restored.currentExerciseOrder)
+            assertEquals(2, restored.currentSetNo)
+            assertEquals(1_000_090_000L, restored.restEndsAtEpochMillis)
+            assertEquals(1, restored.restExerciseOrder)
+            assertEquals(1, restored.restSetNo)
+        }
+
+    @Test
+    fun otherMemberSeesNothing() =
+        runBlocking {
+            dao.insertIfNoneInProgress(session("a", memberId = 1))
+            dao.insert(session("b", memberId = 1, state = "PENDING_UPLOAD"))
+
+            assertNull(dao.getInProgress(2))
+            assertNull(dao.get(2, "a"))
+            assertTrue(dao.getUnsent(2).isEmpty())
+            assertEquals(0, dao.countUnsent(2))
+            // 다른 회원 이름으로는 바꾸거나 지우지 못한다
+            assertEquals(0, dao.updateProgress(2, "a", "[]", null, null, null, null, null))
+            assertEquals(0, dao.finish(2, "a", "2026-10-26T11:00:00+09:00"))
+            dao.deleteInProgress(2, "a")
+            dao.updateUploadState(2, "b", "SAVED")
+            assertEquals("IN_PROGRESS", dao.get(1, "a")!!.state)
+            assertEquals("PENDING_UPLOAD", dao.get(1, "b")!!.state)
+        }
+
+    @Test
+    fun oneInProgressPerMember() =
+        runBlocking {
+            assertTrue(dao.insertIfNoneInProgress(session("a", memberId = 1)))
+            assertFalse(dao.insertIfNoneInProgress(session("b", memberId = 1)))
+            assertTrue(dao.insertIfNoneInProgress(session("c", memberId = 2)))
+
+            assertNull(dao.get(1, "b"))
+            assertEquals("a", dao.getInProgress(1)!!.clientId)
+            assertEquals("c", dao.getInProgress(2)!!.clientId)
+        }
+
+    @Test
+    fun countUnsentPerMember() =
+        runBlocking {
+            dao.insert(session("a", memberId = 1))
+            dao.insert(session("b", memberId = 1, state = "PENDING_UPLOAD"))
+            dao.insert(session("c", memberId = 1, state = "NEEDS_ATTENTION"))
+            dao.insert(session("d", memberId = 1, state = "SAVED"))
+            dao.insert(session("e", memberId = 2, state = "PENDING_UPLOAD"))
+
+            assertEquals(3, dao.countUnsent(1))
+            assertEquals(1, dao.countUnsent(2))
+            assertEquals(listOf("b", "c"), dao.getUnsent(1).map { it.clientId })
+        }
+
+    @Test
+    fun cancelDeletesOnlyInProgress() =
+        runBlocking {
+            dao.insert(session("a", memberId = 1))
+            dao.insert(session("b", memberId = 1, state = "PENDING_UPLOAD"))
+
+            dao.deleteInProgress(1, "a")
+            dao.deleteInProgress(1, "b")
+
+            assertNull(dao.get(1, "a"))
+            assertEquals("PENDING_UPLOAD", dao.get(1, "b")!!.state)
+        }
+
+    @Test
+    fun finishEndsOnlyInProgressAndClearsRest() =
+        runBlocking {
+            dao.insert(session("a", memberId = 1).copy(restEndsAtEpochMillis = 5, restExerciseOrder = 1, restSetNo = 1))
+
+            assertEquals(1, dao.finish(1, "a", "2026-10-26T11:00:00+09:00"))
+            assertEquals(0, dao.finish(1, "a", "2026-10-26T12:00:00+09:00"))
+            // 종료한 세션은 진행 중 갱신으로 되살아나지 않는다
+            assertEquals(0, dao.updateProgress(1, "a", "[]", null, null, null, null, null))
+
+            val ended = dao.get(1, "a")!!
+            assertEquals("PENDING_UPLOAD", ended.state)
+            assertEquals("2026-10-26T11:00:00+09:00", ended.endedAt)
+            assertNull(ended.restEndsAtEpochMillis)
+        }
+
+    /**
+     * 회원당 진행 중 하나는 조회와 삽입을 한 트랜잭션으로 묶어 지킨다. 동시 시작을 결정적으로 재현하는 테스트는 불안정하고,
+     * `@Transaction`은 CLASS 보존이라 실행 중에 읽을 수 없다. 그래서 소스에서 제거 회귀를 잡는다(리뷰 F2). 작업 디렉터리는 모듈 폴더다
+     */
+    @Test
+    fun startChecksAndInsertsInOneTransaction() {
+        val source = File("src/main/java/com/nyamnyam/core/database/WorkoutSessionDao.kt").readText()
+        assertTrue(Regex("""@Transaction\s+suspend fun insertIfNoneInProgress\(""").containsMatchIn(source))
+    }
+
+    private fun session(
+        clientId: String,
+        memberId: Long,
+        state: String = "IN_PROGRESS",
+    ) = WorkoutSessionEntity(
+        clientId = clientId,
+        memberId = memberId,
+        state = state,
+        startedAt = "2026-10-26T10:00:0${clientId.first() - 'a'}+09:00",
+        endedAt = null,
+        routineId = null,
+        scheduleId = null,
+        scheduledDate = null,
+        routineName = null,
+        startExercises = "[]",
+        performedExercises = "[]",
+        currentExerciseOrder = null,
+        currentSetNo = null,
+        restEndsAtEpochMillis = null,
+        restExerciseOrder = null,
+        restSetNo = null,
+    )
+
+    private companion object {
+        const val DB_NAME = "workout-session-test.db"
+        const val COMPLETED_JSON = """[{"sortOrder":1,"sets":[{"setNo":1,"status":"COMPLETED"}]}]"""
+    }
+}
