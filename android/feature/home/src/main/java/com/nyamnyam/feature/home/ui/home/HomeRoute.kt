@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
  * 화면이 다시 보일 때(RESUMED) ViewModel에 알려 스트릭을 다시 불러오게 한다(D6).
  * ViewModel은 Hilt가 만든다(hiltViewModel, ADR-06). :app의 내비게이션 그래프가 이 Route를 홈 탭 경로에 등록한다(ADR-0028).
  *
- * @param onCapture 촬영 버튼을 눌렀고 기록할 수 있을 때. :app이 식사 탭으로 보낸다(D8)
+ * @param onCapture 촬영 버튼을 눌렀고 기록할 수 있을 때. :app이 식사 사진 화면을 연다(D8, S15P31E101-209)
  * @param onOpenDevMenu 앱바 로고를 길게 눌렀을 때. null이면 길게 누르기를 달지 않는다. :app이 디버그 빌드에서만 넘긴다(D10)
  */
 @Composable
