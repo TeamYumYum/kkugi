@@ -8,11 +8,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class ExerciseCatalogSeedTest {
@@ -35,7 +40,7 @@ class ExerciseCatalogSeedTest {
         assertThat(actual).hasSize(262).containsOnlyKeys(expected.keySet());
         actual.forEach(
                 (id, row) -> {
-                    assertThat(row).as(id).hasSize(8);
+                    assertThat(row).as(id).hasSize(10);
                     assertThat(row.get(5)).isEqualTo("TRUE");
                     assertThat(row.subList(6, 8)).as(id).isEqualTo(expected.get(id).subList(1, 3));
                     new ExerciseRecordingPolicy(
@@ -76,15 +81,61 @@ class ExerciseCatalogSeedTest {
         assertThat(Files.readString(SEED)).contains("이 파일이 원본", "seed/exercise/exercises.csv");
     }
 
+    // 원본 PNG가 없는 제공 운동. 0244는 SVG만 없고 PNG는 있다
+    private static final Set<String> WITHOUT_IMAGE =
+            Set.of(
+                    "0003", "0006", "0007", "0010", "0011", "0012", "0040", "0047", "0073", "0084",
+                    "0088", "0089", "0097", "0200", "0230", "0283", "0298", "0300");
+    private static final Path IMAGES = Path.of("src/main/resources/exercise-images");
+
+    @Test
+    void 그림이_있는_운동만_시작_끝_자세_파일_이름을_가진다() throws IOException {
+        seedRows()
+                .forEach(
+                        (id, row) -> {
+                            List<String> images = row.subList(8, 10);
+                            if (WITHOUT_IMAGE.contains(id)) {
+                                assertThat(images).as(id).containsOnlyNulls();
+                            } else {
+                                // 그림을 바꾸면 새 파일 이름을 쓰므로(README) 원본 ID와 자세만 고정한다
+                                assertThat(images.get(0))
+                                        .as(id)
+                                        .startsWith(id + "-relaxation")
+                                        .endsWith(".png");
+                                assertThat(images.get(1))
+                                        .as(id)
+                                        .startsWith(id + "-tension")
+                                        .endsWith(".png");
+                            }
+                        });
+    }
+
+    @Test
+    void 시드가_가리키는_그림과_넣은_그림_파일이_일치한다() throws IOException {
+        Set<String> referenced = new HashSet<>();
+        seedRows()
+                .values()
+                .forEach(
+                        row ->
+                                row.subList(8, 10).stream()
+                                        .filter(Objects::nonNull)
+                                        .forEach(referenced::add));
+        Set<String> files;
+        try (Stream<Path> list = Files.list(IMAGES)) {
+            files = list.map(p -> p.getFileName().toString()).collect(Collectors.toSet());
+        }
+        assertThat(files).isEqualTo(referenced);
+    }
+
     private static void assertPolicy(
             Map<String, List<String>> rows, String id, String recordType, String weightType) {
-        assertThat(rows.get(id)).hasSize(8);
+        assertThat(rows.get(id)).hasSize(10);
         assertThat(rows.get(id).subList(6, 8)).isEqualTo(List.of(recordType, weightType));
     }
 
     private static Map<String, List<String>> seedRows() throws IOException {
         Map<String, List<String>> rows = new LinkedHashMap<>();
-        Pattern token = Pattern.compile("'((?:''|[^'])*)'|\\b(TRUE|FALSE)\\b");
+        Pattern token = Pattern.compile("'((?:''|[^'])*)'|\\b(TRUE|FALSE|NULL)\\b");
         for (String line : Files.readAllLines(SEED)) {
             if (!line.stripLeading().startsWith("('")) continue;
             Matcher matcher = token.matcher(line);
@@ -92,7 +143,7 @@ class ExerciseCatalogSeedTest {
             while (matcher.find())
                 values.add(
                         matcher.group(1) == null
-                                ? matcher.group(2)
+                                ? ("NULL".equals(matcher.group(2)) ? null : matcher.group(2))
                                 : matcher.group(1).replace("''", "'"));
             assertThat(rows.put(values.getFirst(), values)).as("duplicate source_id").isNull();
         }

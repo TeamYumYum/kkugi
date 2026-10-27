@@ -52,7 +52,14 @@ public class Exercise {
 
     @Embedded private ExerciseRecordingPolicy recordingPolicy;
 
-    /** 이름·부위·장비가 하나라도 비면 만들 수 없다(docs/design/models/workout.md 1.1). */
+    /** 시작 자세 그림 파일 이름. 원본에 그림이 없으면 null이다. */
+    @Column(length = 50)
+    private String startImage;
+
+    /** 끝 자세 그림 파일 이름. 원본에 그림이 없으면 null이다. */
+    @Column(length = 50)
+    private String endImage;
+
     public Exercise(
             String sourceId,
             String nameKo,
@@ -61,6 +68,20 @@ public class Exercise {
             Equipment equipment,
             boolean active,
             ExerciseRecordingPolicy recordingPolicy) {
+        this(sourceId, nameKo, nameEn, bodyPart, equipment, active, recordingPolicy, null, null);
+    }
+
+    /** 이름·부위·장비가 하나라도 비면 만들 수 없다(docs/design/models/workout.md 1.1). */
+    public Exercise(
+            String sourceId,
+            String nameKo,
+            String nameEn,
+            BodyPart bodyPart,
+            Equipment equipment,
+            boolean active,
+            ExerciseRecordingPolicy recordingPolicy,
+            String startImage,
+            String endImage) {
         if (isBlank(sourceId)
                 || isBlank(nameKo)
                 || isBlank(nameEn)
@@ -77,6 +98,8 @@ public class Exercise {
         this.equipment = equipment;
         this.active = active;
         this.recordingPolicy = recordingPolicy;
+        this.startImage = startImage;
+        this.endImage = endImage;
     }
 
     private static boolean isBlank(String value) {

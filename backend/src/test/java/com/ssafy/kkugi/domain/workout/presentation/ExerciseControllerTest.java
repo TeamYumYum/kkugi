@@ -1,6 +1,7 @@
 package com.ssafy.kkugi.domain.workout.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -142,6 +143,42 @@ class ExerciseControllerTest {
     }
 
     @Test
+    void 그림_경로를_응답하고_그림이_없으면_null이다() throws Exception {
+        exerciseRepository.save(
+                new Exercise(
+                        "0042",
+                        "바벨 벤치프레스",
+                        "Bench Press: Barbell",
+                        BodyPart.CHEST,
+                        Equipment.BARBELL,
+                        true,
+                        new ExerciseRecordingPolicy(
+                                ExerciseRecordType.WEIGHT_REPS, ExerciseWeightType.EXTERNAL),
+                        "0042-relaxation.png",
+                        "0042-tension.png"));
+        save(
+                "0003",
+                "머신 숄더 프레스",
+                "Seated Shoulder Press Machine",
+                BodyPart.SHOULDER,
+                Equipment.MACHINE);
+
+        mockMvc.perform(authorized(get("/api/v1/exercises")))
+                .andExpect(status().isOk())
+                // 한국어 이름순이라 머신 숄더 프레스가 먼저다
+                .andExpect(jsonPath("$.data.items[0].nameKo").value("머신 숄더 프레스"))
+                .andExpect(jsonPath("$.data.items[0].startImagePath").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[0].endImagePath").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[1].nameKo").value("바벨 벤치프레스"))
+                .andExpect(
+                        jsonPath("$.data.items[1].startImagePath")
+                                .value("/api/v1/exercise-images/0042-relaxation.png"))
+                .andExpect(
+                        jsonPath("$.data.items[1].endImagePath")
+                                .value("/api/v1/exercise-images/0042-tension.png"));
+    }
+
+    @Test
     void 새_필드를_읽지_않는_소비자의_응답은_유지된다() throws Exception {
         save("0042", "바벨 벤치프레스", "Bench Press: Barbell", BodyPart.CHEST, Equipment.BARBELL);
         mockMvc.perform(authorized(get("/api/v1/exercises")))
@@ -171,7 +208,9 @@ class ExerciseControllerTest {
                         "nameKo",
                         "nameEn",
                         "bodyPart",
-                        "equipment");
+                        "equipment",
+                        "startImagePath",
+                        "endImagePath");
         JsonNode record = resolve(root, schema.path("properties").path("recordType"));
         JsonNode weight = resolve(root, schema.path("properties").path("weightType"));
         assertThat(strings(record.path("enum")))

@@ -39,7 +39,20 @@ public record ExerciseResponse(
                         description = "중량 의미: 일반, 맨몸 추가(체중 미합산), 보조(양수), 중량 없음",
                         nullable = false,
                         requiredMode = Schema.RequiredMode.REQUIRED)
-                ExerciseWeightType weightType) {
+                ExerciseWeightType weightType,
+        @Schema(
+                        description =
+                                "시작 자세 그림의 서버 기준 경로. API base URL에 붙여 같은 인증으로 받는다. 그림이 없으면 null",
+                        nullable = true,
+                        requiredMode = Schema.RequiredMode.REQUIRED,
+                        example = "/api/v1/exercise-images/0042-relaxation.png")
+                String startImagePath,
+        @Schema(
+                        description = "끝 자세 그림의 서버 기준 경로. 그림이 없으면 null",
+                        nullable = true,
+                        requiredMode = Schema.RequiredMode.REQUIRED,
+                        example = "/api/v1/exercise-images/0042-tension.png")
+                String endImagePath) {
 
     public static ExerciseResponse from(Exercise exercise) {
         return new ExerciseResponse(
@@ -49,6 +62,12 @@ public record ExerciseResponse(
                 exercise.getBodyPart(),
                 exercise.getEquipment(),
                 exercise.getRecordingPolicy().getRecordType(),
-                exercise.getRecordingPolicy().getWeightType());
+                exercise.getRecordingPolicy().getWeightType(),
+                imagePath(exercise.getStartImage()),
+                imagePath(exercise.getEndImage()));
+    }
+
+    private static String imagePath(String fileName) {
+        return fileName == null ? null : ExerciseImageConfig.PATH_PREFIX + fileName;
     }
 }
