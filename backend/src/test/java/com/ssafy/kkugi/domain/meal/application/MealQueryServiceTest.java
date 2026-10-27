@@ -118,6 +118,67 @@ class MealQueryServiceTest {
                 .isEqualTo(ErrorCode.NOT_FOUND);
     }
 
+    // 플랜 S15P31E101-283 T12. 회원 ID가 지워진 식사는 원래 그 회원의 식사였어도 목록과 합계에 들어가지 않는다
+    @Test
+    void 회원_ID가_없는_식사는_하루_목록과_합계에_들어가지_않는다() {
+        Meal kept = save(at(8, 0), food("100", "0"));
+        Meal forgotten = save(at(12, 30), food("900", "0"));
+        try {
+            clearMemberId(forgotten);
+
+            DailyMealsView daily = service.getDailyMeals(MEMBER_ID, DAY);
+
+            assertThat(daily.meals()).extracting(MealDetailView::id).containsExactly(kept.getId());
+            assertThat(daily.totalNutrition().kcal()).isEqualByComparingTo("100");
+            assertThat(service.dailyIntakeKcal(MEMBER_ID, DAY)).isEqualTo(100);
+        } finally {
+            deleteMeal(forgotten);
+        }
+    }
+
+    // 플랜 S15P31E101-283 T13
+    @Test
+    void 회원_ID가_없는_식사는_상세로_찾을_수_없다() {
+        Meal forgotten = save(at(12, 30), food("130", "2.5"));
+        try {
+            clearMemberId(forgotten);
+
+            assertThatThrownBy(() -> service.getMeal(MEMBER_ID, forgotten.getId()))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.NOT_FOUND);
+        } finally {
+            deleteMeal(forgotten);
+        }
+    }
+
+    /** 탈퇴 처리가 회원 ID를 지운 상태를 만든다. H2에는 CHECK 제약이 없어 사진 없는 식사로도 만들 수 있다. */
+    private void clearMemberId(Meal meal) {
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(
+                        status ->
+                                entityManager
+                                        .createNativeQuery(
+                                                "update meal set member_id = null where id = ?1")
+                                        .setParameter(1, meal.getId())
+                                        .executeUpdate());
+    }
+
+    private void deleteMeal(Meal meal) {
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(
+                        status -> {
+                            entityManager
+                                    .createNativeQuery("delete from meal_item where meal_id = ?1")
+                                    .setParameter(1, meal.getId())
+                                    .executeUpdate();
+                            entityManager
+                                    .createNativeQuery("delete from meal where id = ?1")
+                                    .setParameter(1, meal.getId())
+                                    .executeUpdate();
+                        });
+    }
+
     @Test
     void 공개_섭취_칼로리는_반올림한_항목의_하루_합계와_같다() {
         save(at(8, 0), food("100.40", "0"), food("100.40", "0"));

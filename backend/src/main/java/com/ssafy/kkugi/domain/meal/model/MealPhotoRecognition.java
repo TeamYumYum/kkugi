@@ -45,7 +45,8 @@ public class MealPhotoRecognition {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "member_id", nullable = false)
+    /** 사진을 보낸 회원. 회원이 탈퇴하면 지워져 없다. 사진과 결과는 비식별화한 채 남는다(REQ-NF-09, Q-NF-04). */
+    @Column(name = "member_id")
     private Long memberId;
 
     @OneToOne(fetch = FetchType.LAZY, optional = false, cascade = CascadeType.PERSIST)

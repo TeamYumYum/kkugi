@@ -354,6 +354,76 @@ class MealCorrectionPairQueryServiceTest {
                 .isEqualTo(original);
     }
 
+    // 플랜 S15P31E101-283 T9. 탈퇴로 회원 ID를 지운 쌍도 같은 내용으로 검수 목록에 남는다(REQ-NF-09)
+    @Test
+    void 탈퇴한_회원의_쌍도_목록에_같은_내용으로_나온다() {
+        long kept = keptPair(YESTERDAY.atTime(12, 0));
+        long deleted = keptPair(YESTERDAY.atTime(13, 0));
+        deleteMeal(deleted);
+        flush();
+        CorrectionPairPage before = service.findPairs(THIS_MONTH, Set.of(), 0, 20);
+
+        forgetMember();
+
+        CorrectionPairPage after = service.findPairs(THIS_MONTH, Set.of(), 0, 20);
+        assertThat(ids(after)).containsExactly(deleted, kept);
+        assertThat(after.items()).isEqualTo(before.items());
+        assertThat(after.items().getFirst().deleted()).isTrue();
+        assertThat(after.totalElements()).isEqualTo(2);
+    }
+
+    // 플랜 S15P31E101-283 T10
+    @Test
+    void 탈퇴한_회원의_쌍도_상세와_사진을_돌려준다() {
+        byte[] original = ExifFixtures.jpegWithGps();
+        MealPhotoRecognition target =
+                recognitionRepository.save(
+                        MealPhotoRecognition.recognized(
+                                MEMBER,
+                                MealPhoto.of(original.clone()),
+                                model("3"),
+                                List.of(candidate(1, "쌀밥", "0.9"))));
+        meal(target, YESTERDAY.atTime(12, 0), MealItem.unlisted("김밥").fromCandidate(1));
+        flush();
+        CorrectionPairView before = service.findPair(target.getId()).orElseThrow();
+
+        forgetMember();
+
+        assertThat(service.findPair(target.getId())).contains(before);
+        CorrectionPairPhoto photo = service.findPairPhoto(target.getId()).orElseThrow();
+        assertThat(photo.content()).isEqualTo(PhotoGpsRemover.remove(original, PhotoFormat.JPEG));
+        assertThat(ExifFixtures.hasGpsValue(photo.content())).isFalse();
+    }
+
+    // 플랜 S15P31E101-283 T11. 이미 검수한 쌍은 사진 인식 ID로 빠지므로 비식별화한 뒤에도 검수 결과와의 연결이 유지된다
+    @Test
+    void 이미_검수한_탈퇴_회원의_쌍은_목록에서_빠진다() {
+        long reviewed = keptPair(YESTERDAY.atTime(8, 0));
+        long unreviewed = keptPair(YESTERDAY.atTime(9, 0));
+        flush();
+
+        forgetMember();
+
+        CorrectionPairPage page = service.findPairs(THIS_MONTH, Set.of(reviewed), 0, 20);
+        assertThat(ids(page)).containsExactly(unreviewed);
+        assertThat(page.totalElements()).isEqualTo(1);
+    }
+
+    /** 탈퇴 처리와 같은 문장으로 이 테스트 회원의 사진 인식과 사진 식사에서 회원 ID를 지운다. */
+    private void forgetMember() {
+        recognitionRepository.clearMemberId(MEMBER);
+        mealRepository.clearMemberIdOfPhotoMeals(MEMBER);
+        entityManager.clear();
+        assertThat(
+                        entityManager
+                                .createQuery(
+                                        "select count(m) from Meal m where m.memberId = :member",
+                                        Long.class)
+                                .setParameter("member", MEMBER)
+                                .getSingleResult())
+                .isZero();
+    }
+
     private long keptPair(LocalDateTime eatenAt) {
         MealPhotoRecognition recognition = recognition("3", candidate(1, "쌀밥", "0.9"));
         meal(recognition, eatenAt, MealItem.unlisted("쌀밥").fromCandidate(1));

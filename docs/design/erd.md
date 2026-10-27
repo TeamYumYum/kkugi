@@ -120,7 +120,7 @@ erDiagram
         bigint id PK
         char client_uuid "폰이 만든 식사 ID, 유일"
         int client_revision "마지막으로 적용한 저장 순번, 기본 1"
-        bigint member_id "Member ID 참조"
+        bigint member_id "Member ID 참조. 탈퇴하면 사진 식사만 null로 남는다"
         varchar meal_type "BREAKFAST, LUNCH, DINNER, SNACK (가정)"
         datetime eaten_at
         bigint photo_recognition_id FK "사진 식사만, 유일"
@@ -153,7 +153,7 @@ erDiagram
     }
     meal_photo_recognition {
         bigint id PK
-        bigint member_id "Member ID 참조"
+        bigint member_id "Member ID 참조. 탈퇴하면 null"
         bigint photo_id FK "유일"
         varchar status "RECOGNIZED, FAILED"
         varchar failure_reason "FAILED만: TIMEOUT, UNAVAILABLE, REJECTED, ERROR, INVALID_RESPONSE"
@@ -180,6 +180,7 @@ erDiagram
 
 - 사진 인식(`meal_photo_recognition`·`meal_photo_recognition_candidate`·`meal_photo`)은 식사보다 먼저 생기고 만든 뒤 바뀌지 않으며 지우지 않는다. 인식에 실패한 사진도 남는다(모델 문서 2.2, REQ-NF-09, Q-MEAL-18, S15P31E101-174).
 - 식사 하나는 사진 인식 하나를 선택적으로 가리킨다. 사진 인식 하나로는 식사 하나만 만들 수 있고, 식사가 지워져도 연결과 원본 후보는 남는다. 후보 순번은 `meal_item.candidate_rank`에 남긴다. 수정 여부는 항목과 원본 후보를 비교해 계산하므로 별도의 `meal_correction` 테이블이 없다(S15P31E101-175).
+- 회원이 탈퇴하면(`MemberWithdrawn`) 그 회원의 `meal_photo_recognition`과 사진 식사(`photo_recognition_id`가 있는 `meal`, 지운 식사 포함)는 `member_id`만 null로 바꿔 비식별화하고 남긴다. 사진 없는 `meal`과 그 `meal_item`은 지운다. `ck_meal_member_id_or_photo`가 사진 없는 식사의 `member_id`가 null이 되는 것을 막는다(REQ-NF-09, Q-NF-04, S15P31E101-283).
 - `ml/datasets`는 이 테이블을 읽기만 한다(ADR-0011). 검수 결과는 Admin의 `correction_review`가 사진 인식 ID로 가리킨다(7장).
 - `food`는 음식 목록 테이블이다. S15P31E101-246부터 공식 CSV를 전처리한 외부 SQL을 Spring Flyway로 적용한다. 원본·정규화 데이터·생성 SQL은 저장소에 넣지 않는다. `source_id` upsert로 ID를 유지하고 해당 `catalog_source`에서 사라진 음식은 비활성화한다. 출처와 원본 중량은 `source_metadata`에 보존하며, 이를 검증된 1인분으로 간주하지 않는다. 실행 절차는 [음식 적재](../../scripts/food_catalog/README.md)에 있다.
 
