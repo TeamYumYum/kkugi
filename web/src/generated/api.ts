@@ -2071,6 +2071,16 @@ export interface components {
              * @enum {string}
              */
             weightType: "EXTERNAL" | "ADDITIONAL" | "ASSISTANCE" | "NONE";
+            /**
+             * @description 시작 자세 그림의 서버 기준 경로. API base URL에 붙여 같은 인증으로 받는다. 그림이 없으면 null
+             * @example /api/v1/exercise-images/0042-relaxation.png
+             */
+            startImagePath: string | null;
+            /**
+             * @description 끝 자세 그림의 서버 기준 경로. 그림이 없으면 null
+             * @example /api/v1/exercise-images/0042-tension.png
+             */
+            endImagePath: string | null;
         };
         ApiResponseDailySummaryResponse: {
             success?: boolean;

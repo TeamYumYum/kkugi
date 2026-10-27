@@ -211,6 +211,8 @@ erDiagram
         varchar weight_type "nullable 확장: EXTERNAL, ADDITIONAL, ASSISTANCE, NONE"
         varchar equipment "BARBELL, DUMBBELL, CABLE, MACHINE, SMITH_MACHINE, PLATE, BODYWEIGHT"
         tinyint is_active "제공 여부"
+        varchar start_image "nullable. 시작 자세 그림 파일 이름"
+        varchar end_image "nullable. 끝 자세 그림 파일 이름"
         datetime created_at
         datetime updated_at
     }
