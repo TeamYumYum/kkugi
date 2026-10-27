@@ -9,7 +9,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -39,6 +43,9 @@ import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchNavigation
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchRoute
 import com.nyamnyam.feature.meal.ui.mealdetail.MealDetailNavigation
 import com.nyamnyam.feature.meal.ui.mealdetail.MealDetailRoute
+import com.nyamnyam.feature.meal.ui.mealedit.MealDeleteDialog
+import com.nyamnyam.feature.meal.ui.mealedit.MealEditNavigation
+import com.nyamnyam.feature.meal.ui.mealedit.MealEditRoute
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryNavigation
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
@@ -152,14 +159,39 @@ private fun NyamNavGraph(
             )
         }
         // 식사 상세(REQ-MEAL-08·12). 식사 탭 목록에서 들어온다(S15P31E101-255). 탭 루트가 아니라 탭 바가 숨는다.
-        // 수정·삭제는 S15P31E101-256이 onEdit·onDelete를 연결하기 전까지 넘기지 않아 버튼이 없다
+        // 오늘 식사의 "수정하기"는 수정 화면으로 가고, "삭제"는 상세 위에 확인 대화상자를 띄운다(S15P31E101-256, REQ-MEAL-09).
+        // 지우면 식사 목록으로 돌아가며 목록은 다시 보일 때 새로 읽는다. 대화상자를 띄운 것은 화면을 돌려도 남게 저장한다
         composable(
             route = MealDetailNavigation.ROUTE,
             arguments = listOf(navArgument(MealDetailNavigation.ARG_MEAL_ID) { type = NavType.LongType }),
         ) { entry ->
+            var deletingMealId by rememberSaveable { mutableStateOf<Long?>(null) }
             MealDetailRoute(
                 mealId = requireNotNull(entry.arguments).getLong(MealDetailNavigation.ARG_MEAL_ID),
                 onBack = { navController.popBackStackFrom(entry) },
+                onEdit = { mealId -> navController.navigateFrom(entry, MealEditNavigation.route(mealId)) },
+                onDelete = { mealId -> deletingMealId = mealId },
+            )
+            deletingMealId?.let { mealId ->
+                MealDeleteDialog(
+                    mealId = mealId,
+                    onDismiss = { deletingMealId = null },
+                    onDeleted = {
+                        deletingMealId = null
+                        navController.popBackStackFrom(entry, "meal-home")
+                    },
+                )
+            }
+        }
+        // 오늘 식사 수정(REQ-MEAL-09, S15P31E101-256). 저장하면 상세로 돌아가 상세가 다시 읽고, 없어진 기록이면 목록으로 간다
+        composable(
+            route = MealEditNavigation.ROUTE,
+            arguments = listOf(navArgument(MealEditNavigation.ARG_MEAL_ID) { type = NavType.LongType }),
+        ) { entry ->
+            MealEditRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onSaved = { navController.popBackStackFrom(entry) },
+                onGone = { navController.popBackStackFrom(entry, "meal-home") },
             )
         }
         // 음식 검색·선택(REQ-MEAL-06). 식사 탭에서 들어온다(S15P31E101-236). 탭 루트가 아니라 탭 바가 숨는다
@@ -347,4 +379,13 @@ private fun NavController.navigateFrom(
 /** [entry]가 맨 위에서 RESUMED일 때만 꺼낸다. 전환 중에 뒤로를 연타해 아래 화면까지 꺼내 빈 화면이 되는 것을 막는다. */
 private fun NavController.popBackStackFrom(entry: NavBackStackEntry) {
     if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) popBackStack()
+}
+
+/** [entry]가 맨 위에서 RESUMED일 때만 [route]까지 꺼낸다([route]는 남긴다). 수정·삭제 뒤 이미 꺼낸 화면에서 다시 불려도 아래 화면을 더 꺼내지 않는다. */
+private fun NavController.popBackStackFrom(
+    entry: NavBackStackEntry,
+    route: String,
+) {
+    // 백스택에 [route]가 없으면(다른 경로로 들어온 경우) 한 화면만 꺼낸다
+    if (entry.lifecycle.currentState == Lifecycle.State.RESUMED && !popBackStack(route, inclusive = false)) popBackStack()
 }
