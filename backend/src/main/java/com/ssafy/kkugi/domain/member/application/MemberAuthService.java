@@ -2,11 +2,13 @@ package com.ssafy.kkugi.domain.member.application;
 
 import com.ssafy.kkugi.domain.member.model.Member;
 import com.ssafy.kkugi.domain.member.model.MemberRepository;
+import com.ssafy.kkugi.domain.member.model.MemberStatus;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import com.ssafy.kkugi.global.security.jwt.AuthTokenService;
+import com.ssafy.kkugi.global.security.jwt.JwtTokenService;
 import com.ssafy.kkugi.global.security.jwt.TokenPair;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +33,7 @@ public class MemberAuthService {
     private final MemberRegistrar memberRegistrar;
     private final SocialIdentityVerifierRegistry verifiers;
     private final AuthTokenService authTokenService;
+    private final JwtTokenService jwtTokenService;
 
     /**
      * 소셜 로그인(REQ-MEMBER-01·02). 처음이면 회원을 만들고, 같은 소셜 계정이면 기존 회원을 돌려준다.
@@ -54,7 +57,16 @@ public class MemberAuthService {
         return login(new SocialIdentity(SocialProvider.EMAIL_DEV, email, email));
     }
 
+    /**
+     * 재발급(docs/design/auth.md 5.3). 탈퇴한 회원의 리프레시 토큰은 화이트리스트에 남아 있어도 거절하고 남은 토큰을 지운다. 탈퇴 뒤 토큰 삭제가
+     * 실패했거나 다른 기기의 재발급과 겹쳐 토큰이 남아도 로그인이 다시 이어지지 않게 하기 위해서다(REQ-MEMBER-10, S15P31E101-282 리뷰 U2).
+     */
     public TokenPair refresh(String refreshToken) {
+        long memberId = jwtTokenService.parseRefreshToken(refreshToken).member().memberId();
+        if (memberRepository.existsByIdAndStatus(memberId, MemberStatus.DEACTIVATED)) {
+            authTokenService.logout(memberId);
+            throw new BusinessException(ErrorCode.AUTH_REFRESH_INVALID);
+        }
         return authTokenService.refresh(refreshToken);
     }
 

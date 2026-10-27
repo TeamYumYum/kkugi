@@ -57,6 +57,18 @@ class MemberProfileQueryServiceTest {
         assertThat(onboardingStatus.isOnboarded(Long.MAX_VALUE)).isFalse();
     }
 
+    // S15P31E101-282 플랜 T16. 탈퇴하면 온보딩 시각과 프로필이 지워져 다른 컨텍스트에는 없는 회원처럼 보인다
+    @Test
+    void 탈퇴한_회원의_프로필은_비어있다() {
+        Member member = onboarded();
+        member.withdraw(LocalDateTime.of(2026, 10, 27, 9, 0));
+        Long memberId = save(member);
+
+        assertThat(queryService.findProfile(memberId)).isEmpty();
+        assertThat(onboardingStatus.isOnboarded(memberId)).isFalse();
+        assertThat(onboardingStatus.isWithdrawn(memberId)).isTrue();
+    }
+
     private Long save(Member member) {
         return memberRepository.saveAndFlush(member).getId();
     }

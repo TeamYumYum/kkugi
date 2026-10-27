@@ -27,6 +27,7 @@ MVP 이벤트 목록(초안):
 | 이벤트 | 발행 | 구독 |
 |---|---|---|
 | `MemberOnboarded` | Member | Coaching(Program 생성), Growth(초기 Nyam) |
+| `MemberWithdrawn` | Member | Meal(사진 식사의 회원 ID 삭제, 그 밖의 식사 삭제), Workout·Coaching·Growth(자기 데이터 삭제). 회원 하나에 한 번 발행한다. 구독은 S15P31E101-283·284·285에서 더한다(S15P31E101-282) |
 | `MealRecorded` | Meal | Coaching(오늘 칼로리·마지막 끼니 조건), Growth(XP·Streak) |
 | `MealCorrected` | Meal | Admin/ML(수정 데이터 적재) |
 | `WorkoutSessionCompleted` | Workout | Coaching(주간 운동 목표 판정, S15P31E101-259). 새로 저장했을 때만 발행하고 재전송·충돌에는 발행하지 않는다. 초안의 Coaching adjust 호출·칼로리 밸런스와 Growth XP·Streak·PR 뱃지 구독은 아직 없다. 운동 스트릭은 Growth가 `WeeklyWorkoutGoalJudged`로 센다(ADR-0015) |

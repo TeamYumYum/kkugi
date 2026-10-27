@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.member.presentation;
 
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingService;
 import com.ssafy.kkugi.domain.member.application.MemberProfileService;
+import com.ssafy.kkugi.domain.member.application.MemberWithdrawalService;
 import com.ssafy.kkugi.domain.member.presentation.dto.request.OnboardingRequest;
 import com.ssafy.kkugi.domain.member.presentation.dto.request.ProfileUpdateRequest;
 import com.ssafy.kkugi.domain.member.presentation.dto.response.MemberProfileResponse;
@@ -14,6 +15,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -30,6 +32,7 @@ public class MemberController {
 
     private final MemberOnboardingService memberOnboardingService;
     private final MemberProfileService memberProfileService;
+    private final MemberWithdrawalService memberWithdrawalService;
 
     @Operation(
             summary = "온보딩 완료",
@@ -38,7 +41,7 @@ public class MemberController {
                             + " 오류: MEMBER_ALREADY_ONBOARDED 409(이미 마침), INVALID_INPUT 400(빠진 항목·모르는 값),"
                             + " MEMBER_NICKNAME_LENGTH·MEMBER_NICKNAME_CHARACTER·MEMBER_HEIGHT_OUT_OF_RANGE·"
                             + "MEMBER_WEIGHT_OUT_OF_RANGE·MEMBER_BIRTH_DATE_IN_FUTURE·MEMBER_UNDER_MIN_AGE 400,"
-                            + " UNAUTHORIZED 401, NOT_FOUND 404(토큰의 회원이 없음)")
+                            + " UNAUTHORIZED 401, MEMBER_WITHDRAWN 401(탈퇴한 회원), NOT_FOUND 404(토큰의 회원이 없음)")
     @PostMapping("/me/onboarding")
     public ResponseEntity<ApiResponse<MemberProfileResponse>> completeOnboarding(
             @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member,
@@ -81,5 +84,18 @@ public class MemberController {
                 MemberProfileResponse.from(
                         memberProfileService.updateProfile(member.memberId(), request.toCommand()));
         return ResponseEntity.ok(ApiResponse.ok(response));
+    }
+
+    @Operation(
+            summary = "탈퇴",
+            description =
+                    "회원을 탈퇴시키고 그 회원의 리프레시 토큰을 모두 폐기한다. 개인 데이터는 지워지고, 같은 소셜 계정으로 다시 로그인하면 새 회원이 된다."
+                            + " 온보딩 전 회원도 부를 수 있고, 이미 탈퇴했어도 성공한다. 이미 발급한 액세스 토큰으로 다른 API를 부르면"
+                            + " MEMBER_WITHDRAWN 401이다. 오류: UNAUTHORIZED 401, NOT_FOUND 404(토큰의 회원 행이 없음)")
+    @DeleteMapping("/me")
+    public ResponseEntity<ApiResponse<Void>> withdraw(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
+        memberWithdrawalService.withdraw(member.memberId());
+        return ResponseEntity.ok(ApiResponse.ok(null));
     }
 }
