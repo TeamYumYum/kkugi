@@ -32,7 +32,7 @@
 
 | ID | 논의할 사항 | 관련 요구사항 |
 | --- | --- | --- |
-| Q-MEMBER-09·10 | 탈퇴 후 재로그인, 탈퇴 회원 기록의 통계·학습 사용 | REQ-MEMBER-10 |
+| Q-MEMBER-09 | 탈퇴 후 재로그인 | REQ-MEMBER-10 |
 | Q-GROWTH-07 | PR 뱃지 종류 | REQ-GROWTH-09 |
 | Q-GROWTH-14 | 운동 스트릭 마일스톤, 식단·운동 뱃지 구분 | REQ-GROWTH-08 |
 | Q-COACH-04·05 | 남은 끼니 판단, 하루 추천 횟수 | REQ-COACH-08 |
