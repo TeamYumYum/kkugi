@@ -24,4 +24,9 @@ public interface WorkoutScheduleRepository extends JpaRepository<WorkoutSchedule
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from WorkoutSchedule s where s.routineId = :routineId order by s.id")
     List<WorkoutSchedule> findByRoutineIdForUpdate(@Param("routineId") Long routineId);
+
+    /** 탈퇴 회원의 일정을 모두 지운다(S15P31E101-284). 루틴과 세션을 함께 참조하므로 그 둘보다 먼저 지운다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from WorkoutSchedule s where s.memberId = :memberId")
+    int deleteAllOwnedBy(@Param("memberId") Long memberId);
 }
