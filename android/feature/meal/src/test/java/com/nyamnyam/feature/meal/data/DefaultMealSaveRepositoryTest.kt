@@ -6,8 +6,15 @@ import com.nyamnyam.core.network.generated.model.ApiResponseMealResponse
 import com.nyamnyam.core.network.generated.model.MealSaveRequest
 import com.nyamnyam.core.network.service.MealService
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
 import java.math.BigDecimal
@@ -64,6 +71,74 @@ class DefaultMealSaveRepositoryTest {
             assertEquals(42L, saved.id)
             assertEquals(listOf("김밥", "집 반찬"), saved.foodNames)
             assertEquals(0, BigDecimal("210").compareTo(saved.totalKcal))
+        }
+
+    /** 사진 식사는 인식 ID와 후보 순번을 보내고, 후보에 없던 항목은 순번을 생략한다(S15P31E101-262, `saveMeal` 계약) */
+    @Test
+    fun photoMealSendsRecognitionIdAndCandidateRanks() =
+        runTest {
+            val body =
+                """
+                {"success": true, "data": {"id": 9, "clientUuid": "photo-uuid", "clientRevision": 1,
+                  "eatenAt": "2026-10-27T12:30:00+09:00", "mealType": "LUNCH", "items": [],
+                  "totalNutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0}}}
+                """.trimIndent()
+            val service = FakeMealService(Response.success(NetworkJson.decodeFromString<ApiResponseMealResponse>(body)))
+            val input =
+                MealSaveInput(
+                    clientUuid = "photo-uuid",
+                    clientRevision = 1,
+                    eatenAt = "2026-10-27T12:30+09:00",
+                    mealType = "LUNCH",
+                    items =
+                        listOf(
+                            MealSaveItem(foodId = 7, grams = 250, candidateRank = 1),
+                            MealSaveItem(foodName = "돼지고기김치찌개", candidateRank = 2),
+                            MealSaveItem(foodName = "김밥"),
+                        ),
+                    photoRecognitionId = 42,
+                )
+
+            DefaultMealSaveRepository(service).save(input)
+
+            val json =
+                NetworkJson
+                    .parseToJsonElement(
+                        NetworkJson.encodeToString(MealSaveRequest.serializer(), service.request!!),
+                    ).jsonObject
+            assertEquals(42L, json.getValue("photoRecognitionId").jsonPrimitive.long)
+            val items = json.getValue("items").jsonArray.map { it.jsonObject }
+            assertEquals(1, items[0].getValue("candidateRank").jsonPrimitive.int)
+            assertEquals(7L, items[0].getValue("foodId").jsonPrimitive.long)
+            assertEquals(2, items[1].getValue("candidateRank").jsonPrimitive.int)
+            assertEquals("돼지고기김치찌개", items[1].getValue("foodName").jsonPrimitive.content)
+            val added = items[2]
+            assertTrue("후보에 없던 항목은 순번을 보내지 않는다", added["candidateRank"] == null || added["candidateRank"] is JsonNull)
+            assertEquals("김밥", added.getValue("foodName").jsonPrimitive.content)
+        }
+
+    @Test
+    fun mealWithoutPhotoSendsNoRecognitionId() =
+        runTest {
+            val body =
+                """
+                {"success": true, "data": {"id": 9, "clientUuid": "u", "clientRevision": 1,
+                  "eatenAt": "2026-10-27T12:30:00+09:00", "mealType": "LUNCH", "items": [],
+                  "totalNutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0}}}
+                """.trimIndent()
+            val service = FakeMealService(Response.success(NetworkJson.decodeFromString<ApiResponseMealResponse>(body)))
+
+            DefaultMealSaveRepository(
+                service,
+            ).save(MealSaveInput("u", 1, "2026-10-27T12:30+09:00", "LUNCH", listOf(MealSaveItem(foodName = "김밥"))))
+
+            assertNull(service.request!!.photoRecognitionId)
+            assertNull(
+                service.request!!
+                    .items
+                    .single()
+                    .candidateRank,
+            )
         }
 
     private class FakeMealService(

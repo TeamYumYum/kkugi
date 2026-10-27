@@ -2,11 +2,13 @@ package com.nyamnyam.feature.meal.data
 
 import android.graphics.Bitmap
 import android.net.Uri
+import com.nyamnyam.feature.meal.data.model.Nutrition
 import kotlinx.coroutines.test.runTest
 import okio.Buffer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -81,10 +83,16 @@ class DefaultMealPhotoRepositoryTest {
             assertEquals(listOf("쌀밥", "집 반찬"), result.foods.map { it.name })
             val rice = result.foods.first()
             assertTrue(rice.listed)
+            assertEquals(1, rice.rank)
+            assertEquals(1203L, rice.foodId)
             assertEquals(210, rice.grams)
-            assertEquals(BigDecimal("273"), rice.kcal)
-            assertEquals(BigDecimal("5.3"), rice.proteinG)
-            assertFalse(result.foods.last().listed)
+            assertEquals(Nutrition(BigDecimal("273"), BigDecimal("59.0"), BigDecimal("5.3"), BigDecimal("0.6")), rice.nutrition)
+            // 양을 바꾸면 다시 계산하려고 100g당 영양도 잃지 않고 옮긴다(S15P31E101-262)
+            assertEquals(Nutrition(BigDecimal("130"), BigDecimal("28.1"), BigDecimal("2.5"), BigDecimal("0.3")), rice.nutritionPer100g)
+            val side = result.foods.last()
+            assertFalse(side.listed)
+            assertEquals(2, side.rank)
+            assertNull(side.foodId)
         }
 
     @Test

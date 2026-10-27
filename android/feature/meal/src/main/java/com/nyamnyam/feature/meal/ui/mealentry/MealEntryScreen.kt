@@ -1,34 +1,25 @@
 package com.nyamnyam.feature.meal.ui.mealentry
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import com.nyamnyam.designsystem.component.KkugiAppBar
 import com.nyamnyam.designsystem.component.KkugiBottomCta
 import com.nyamnyam.designsystem.component.KkugiBottomCtaStyle
 import com.nyamnyam.designsystem.component.KkugiButton
-import com.nyamnyam.designsystem.component.KkugiButtonVariant
 import com.nyamnyam.designsystem.component.KkugiCallout
 import com.nyamnyam.designsystem.component.KkugiCalloutTone
 import com.nyamnyam.designsystem.component.KkugiCard
 import com.nyamnyam.designsystem.component.KkugiCardStyle
-import com.nyamnyam.designsystem.component.KkugiChip
-import com.nyamnyam.designsystem.component.KkugiTextField
 import com.nyamnyam.designsystem.theme.KkugiTheme
 import java.math.BigDecimal
 import java.time.LocalDateTime
@@ -82,61 +73,32 @@ fun MealEntryScreen(
             }
             items(uiState.foods, key = { it.key }) { food ->
                 KkugiCard(modifier = Modifier.fillMaxWidth()) {
-                    FoodEntryRow(food, uiState.showErrors, actions)
+                    MealFoodRow(
+                        food = food,
+                        showErrors = uiState.showErrors,
+                        onGramsChanged = { actions.onGramsChanged(food.key, it) },
+                        onRemove = { actions.onFoodRemoved(food.key) },
+                    )
                 }
             }
             if (uiState.foods.isEmpty() && uiState.showErrors) {
                 item { Text("음식을 한 개 이상 담아 주세요.", color = KkugiTheme.colors.fgCritical) }
             }
             item {
-                KkugiCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(spacing.x2)) {
-                        Text("목록에 없는 음식 추가", style = KkugiTheme.typography.t6, fontWeight = FontWeight.Bold)
-                        Text("찾는 음식이 없을 때 이름만 입력해 기록할 수 있어요.", color = KkugiTheme.colors.fgNeutralMuted)
-                        KkugiTextField(
-                            value = uiState.directNameInput,
-                            onValueChange = actions.onDirectNameChanged,
-                            label = "음식 이름",
-                            placeholder = "예: 집에서 만든 반찬",
-                        )
-                        KkugiButton(
-                            text = "먹은 음식에 담기",
-                            onClick = actions.onDirectFoodAdded,
-                            enabled = uiState.directNameInput.isNotBlank(),
-                            variant = KkugiButtonVariant.NeutralWeak,
-                        )
-                    }
-                }
+                DirectFoodCard(
+                    name = uiState.directNameInput,
+                    onNameChanged = actions.onDirectNameChanged,
+                    onAdd = actions.onDirectFoodAdded,
+                )
             }
             item {
-                KkugiCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(spacing.x2)) {
-                        Text("식사 정보", style = KkugiTheme.typography.t6, fontWeight = FontWeight.Bold)
-                        Text("식사 구분", style = KkugiTheme.typography.t5, fontWeight = FontWeight.Bold)
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(spacing.x2),
-                        ) {
-                            MealType.entries.forEach { mealType ->
-                                KkugiChip(
-                                    text = mealType.label,
-                                    selected = uiState.mealType == mealType,
-                                    onClick = { actions.onMealTypeChanged(mealType) },
-                                    role = Role.RadioButton,
-                                )
-                            }
-                        }
-                        KkugiTextField(
-                            value = uiState.timeInput,
-                            onValueChange = actions.onTimeChanged,
-                            label = "식사한 시각",
-                            placeholder = "HH:mm",
-                            description = "오늘 00:00부터 현재 시각까지만 선택할 수 있어요.",
-                            errorMessage = if (uiState.showErrors && invalidTime) "오늘의 현재 시각 이전으로 입력해 주세요." else null,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                        )
-                    }
-                }
+                MealInfoCard(
+                    mealType = uiState.mealType,
+                    timeInput = uiState.timeInput,
+                    showTimeError = uiState.showErrors && invalidTime,
+                    onMealTypeChanged = actions.onMealTypeChanged,
+                    onTimeChanged = actions.onTimeChanged,
+                )
             }
         }
         uiState.saveError?.let { error ->
@@ -153,45 +115,6 @@ fun MealEntryScreen(
                 enabled = uiState.foods.isNotEmpty() || uiState.directNameInput.isNotBlank(),
                 loading = uiState.isSaving,
                 modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun FoodEntryRow(
-    food: MealEntryFood,
-    showErrors: Boolean,
-    actions: MealEntryActions,
-) {
-    val spacing = KkugiTheme.spacing
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.x2)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(food.name, style = KkugiTheme.typography.t5, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            KkugiButton(
-                text = "빼기",
-                onClick = { actions.onFoodRemoved(food.key) },
-                variant = KkugiButtonVariant.NeutralWeak,
-            )
-        }
-        if (food.catalogId == null) {
-            Text("영양 정보 없음", color = KkugiTheme.colors.fgNeutralMuted)
-        } else {
-            KkugiTextField(
-                value = food.gramsInput.orEmpty(),
-                onValueChange = { actions.onGramsChanged(food.key, it) },
-                label = "${food.name} 양",
-                unit = "g",
-                errorMessage = if (showErrors && validGrams(food.gramsInput.orEmpty()) == null) "1~5000g의 정수를 입력해 주세요." else null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
-            Text(
-                "${food.nutrition.kcal.toPlainString()}kcal · 탄수화물 ${food.nutrition.carbohydrateG.toPlainString()}g",
-                color = KkugiTheme.colors.fgNeutralMuted,
-            )
-            Text(
-                "단백질 ${food.nutrition.proteinG.toPlainString()}g · 지방 ${food.nutrition.fatG.toPlainString()}g",
-                color = KkugiTheme.colors.fgNeutralMuted,
             )
         }
     }

@@ -9,6 +9,7 @@ import com.nyamnyam.feature.meal.data.FakeMealPhotoRepository
 import com.nyamnyam.feature.meal.data.MealPhotoProblem
 import com.nyamnyam.feature.meal.data.MealPhotoRecognition
 import com.nyamnyam.feature.meal.data.RecognizedFood
+import com.nyamnyam.feature.meal.data.model.Nutrition
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,8 +37,17 @@ import java.math.BigDecimal
 class MealPhotoViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeMealPhotoRepository()
-    private val rice = RecognizedFood(1, "쌀밥", true, 210, BigDecimal("273"), BigDecimal("59.0"), BigDecimal("5.3"), BigDecimal("0.6"))
-    private val side = RecognizedFood(2, "집 반찬", false, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)
+    private val rice =
+        RecognizedFood(
+            1,
+            1203,
+            "쌀밥",
+            210,
+            Nutrition(BigDecimal("273"), BigDecimal("59.0"), BigDecimal("5.3"), BigDecimal("0.6")),
+            Nutrition(BigDecimal("130"), BigDecimal("28.1"), BigDecimal("2.5"), BigDecimal("0.3")),
+        )
+    private val zero = Nutrition(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)
+    private val side = RecognizedFood(2, null, "집 반찬", 0, zero, zero)
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -107,7 +117,7 @@ class MealPhotoViewModelTest {
             assertEquals(1, repository.recognized.size)
             val state = viewModel.uiState.value
             assertEquals(MealPhotoStatus.RECOGNIZED, state.status)
-            assertEquals(listOf(rice, side), state.foods)
+            assertEquals(MealPhotoRecognition(42, recognized = true, foods = listOf(rice, side)), state.recognition)
             assertNotNull("결과와 함께 사진을 보여 준다", state.preview)
             assertNull(state.message)
             viewModel.send()
@@ -127,7 +137,8 @@ class MealPhotoViewModelTest {
             val state = viewModel.uiState.value
             assertEquals(MealPhotoStatus.NOT_RECOGNIZED, state.status)
             assertNull(state.message)
-            assertTrue(state.foods.isEmpty())
+            // 실패한 인식도 ID를 남겨 같은 사진으로 검색·직접 입력해 저장한다(S15P31E101-262)
+            assertEquals(MealPhotoRecognition(7, recognized = false, foods = emptyList()), state.recognition)
             assertTrue("다른 사진을 고를 수 있다", state.canChoosePhoto)
         }
 

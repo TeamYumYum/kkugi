@@ -4,12 +4,14 @@ import com.nyamnyam.feature.meal.data.SavedMeal
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+/** @property candidateRank 사진 인식 후보에서 온 항목의 순번. 사진 식사 확인(S15P31E101-262)에서만 쓰며 저장 요청에 그대로 보낸다 */
 data class MealEntryFood(
     val key: String,
     val catalogId: Long?,
     val name: String,
     val nutritionPer100g: MealNutrition = MealNutrition.ZERO,
     val gramsInput: String? = if (catalogId == null) null else "100",
+    val candidateRank: Int? = null,
 ) {
     val nutrition: MealNutrition
         get() = validGrams(gramsInput.orEmpty())?.let(nutritionPer100g::forGrams) ?: MealNutrition.ZERO

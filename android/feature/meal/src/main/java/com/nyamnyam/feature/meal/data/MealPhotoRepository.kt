@@ -1,7 +1,7 @@
 package com.nyamnyam.feature.meal.data
 
 import android.graphics.Bitmap
-import java.math.BigDecimal
+import com.nyamnyam.feature.meal.data.model.Nutrition
 
 /**
  * 서버로 보낼 사진 한 장. 원본 바이트와 화면용으로 줄인 미리보기를 메모리에만 들고 있다가 화면을 떠나면 함께 사라진다(ADR-0023).
@@ -40,17 +40,24 @@ data class MealPhotoRecognition(
     val foods: List<RecognizedFood>,
 )
 
-/** 인식한 음식 하나. [listed]가 false면 음식 목록에 없어 양과 영양이 0이다. */
+/**
+ * 인식한 음식 하나(`RecognitionCandidateResponse`). 저장할 때 항목이 어느 후보에서 왔는지 [rank]로 보낸다.
+ *
+ * @property foodId 음식 목록의 음식 ID. 목록에 없는 음식이면 null이고 양과 영양이 0이다
+ * @property grams 추정한 양. 음식 목록의 기준 중량이다
+ * @property nutrition 추정한 양의 영양. 서버가 항목마다 한 번 반올림한 값이다
+ * @property nutritionPer100g 100그램당 영양. 회원이 양을 바꾸면 이 값으로 다시 계산한다(REQ-MEAL-03)
+ */
 data class RecognizedFood(
     val rank: Int,
+    val foodId: Long?,
     val name: String,
-    val listed: Boolean,
     val grams: Int,
-    val kcal: BigDecimal,
-    val carbohydrateG: BigDecimal,
-    val proteinG: BigDecimal,
-    val fatG: BigDecimal,
-)
+    val nutrition: Nutrition,
+    val nutritionPer100g: Nutrition,
+) {
+    val listed: Boolean get() = foodId != null
+}
 
 interface MealPhotoRepository {
     /**

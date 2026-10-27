@@ -1,7 +1,7 @@
 package com.nyamnyam.feature.meal.ui.mealphoto
 
 import android.graphics.Bitmap
-import com.nyamnyam.feature.meal.data.RecognizedFood
+import com.nyamnyam.feature.meal.data.MealPhotoRecognition
 
 enum class MealPhotoStatus {
     /** 고른 사진이 없다 */
@@ -16,10 +16,10 @@ enum class MealPhotoStatus {
     /** 서버에 보내고 인식 결과를 기다리는 중 */
     UPLOADING,
 
-    /** 인식 결과가 왔다. 식사 저장은 아니다 */
+    /** 인식 결과가 왔다. 확인 화면에서 고쳐 저장한다(S15P31E101-262) */
     RECOGNIZED,
 
-    /** 서버가 사진을 받았지만 음식을 알아보지 못했다(201 + FAILED) */
+    /** 서버가 사진을 받았지만 음식을 알아보지 못했다(201 + FAILED). 같은 인식 ID로 검색·직접 입력해 저장한다 */
     NOT_RECOGNIZED,
 }
 
@@ -39,10 +39,11 @@ enum class MealPhotoMessage(
     UPLOAD_FAILED(retryable = true),
 }
 
+/** @property recognition 서버 인식 응답. [MealPhotoStatus.RECOGNIZED]·[MealPhotoStatus.NOT_RECOGNIZED]에서만 있다 */
 data class MealPhotoUiState(
     val status: MealPhotoStatus = MealPhotoStatus.EMPTY,
     val preview: Bitmap? = null,
-    val foods: List<RecognizedFood> = emptyList(),
+    val recognition: MealPhotoRecognition? = null,
     val message: MealPhotoMessage? = null,
 ) {
     /** 사진을 새로 찍거나 고를 수 있는지. 읽거나 보내는 동안에는 막는다 */
