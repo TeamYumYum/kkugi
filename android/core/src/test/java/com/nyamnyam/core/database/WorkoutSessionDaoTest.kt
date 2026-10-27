@@ -148,6 +148,23 @@ class WorkoutSessionDaoTest {
         assertTrue(Regex("""@Transaction\s+suspend fun insertIfNoneInProgress\(""").containsMatchIn(source))
     }
 
+    /** 플랜 S15P31E101-286 T6. 탈퇴 정리는 그 회원의 행을 상태와 관계없이 모두 지우고 다른 회원의 행은 남긴다(설계 결정 6) */
+    @Test
+    fun deleteAllOfMemberRemovesOnlyThatMember() =
+        runBlocking {
+            dao.insertIfNoneInProgress(session("a", memberId = 1))
+            dao.insert(session("b", memberId = 1, state = "PENDING_UPLOAD"))
+            dao.insert(session("c", memberId = 1, state = "SAVED"))
+            dao.insert(session("d", memberId = 2, state = "PENDING_UPLOAD"))
+
+            dao.deleteAllOfMember(1)
+
+            assertNull(dao.getInProgress(1))
+            assertNull(dao.get(1, "c"))
+            assertEquals(0, dao.countUnsent(1))
+            assertEquals(listOf("d"), dao.getUnsent(2).map { it.clientId })
+        }
+
     private fun session(
         clientId: String,
         memberId: Long,

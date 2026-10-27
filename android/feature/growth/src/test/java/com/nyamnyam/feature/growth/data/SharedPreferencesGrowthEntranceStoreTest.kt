@@ -120,6 +120,29 @@ class SharedPreferencesGrowthEntranceStoreTest {
             assertNull(SharedPreferencesGrowthEntranceStore(context).read(MEMBER_A).lastSeenDietDays)
         }
 
+    /** 플랜 S15P31E101-286 T8. 탈퇴 정리는 그 회원의 기억을 지우고, 다른 회원으로는 지우지 않는다 */
+    @Test
+    fun clearForgetsMemory() =
+        runTest {
+            val store = SharedPreferencesGrowthEntranceStore(context)
+            store.remember(
+                memberId = MEMBER_A,
+                seenOn = LocalDate.of(2026, 10, 21),
+                celebratedWeek = LocalDate.of(2026, 10, 19),
+                dietDays = 7,
+                dietLongestDays = 7,
+            )
+
+            store.clear(memberId = MEMBER_A + 1)
+            assertEquals(LocalDate.of(2026, 10, 21), store.read(MEMBER_A).lastSeenOn)
+
+            store.clear(memberId = MEMBER_A)
+            assertEquals(
+                EntranceMemory(lastSeenOn = null, celebratedWeek = null),
+                SharedPreferencesGrowthEntranceStore(context).read(MEMBER_A),
+            )
+        }
+
     private companion object {
         const val MEMBER_A = 1L
         const val MEMBER_B = 2L

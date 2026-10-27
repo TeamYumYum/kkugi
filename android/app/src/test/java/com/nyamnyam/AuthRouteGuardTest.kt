@@ -23,4 +23,13 @@ class AuthRouteGuardTest {
             }
         }
     }
+
+    /** 플랜 S15P31E101-286 T23. 탈퇴로 로그아웃되면 마이와 탈퇴 화면에서 로그인으로 간다(설계 결정 8) */
+    @Test
+    fun redirectsToLoginAfterWithdrawal() {
+        val withdrawn = AuthState.SignedOut(SignOutReason.WITHDRAWN)
+        listOf("my", WITHDRAWAL_ROUTE).forEach { route ->
+            assertTrue(route, AuthRouteGuard.redirectsToLogin(withdrawn, route))
+        }
+    }
 }

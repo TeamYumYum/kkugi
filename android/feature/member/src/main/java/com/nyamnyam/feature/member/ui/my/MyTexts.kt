@@ -30,6 +30,9 @@ internal object MyTexts {
     const val WEIGHT_RECORDS = "체중 기록"
     const val LOGOUT = "로그아웃"
     const val LOGGING_OUT = "로그아웃하는 중"
+
+    /** 탈퇴 입구(화면 설계 my-leave의 "탈퇴하기", S15P31E101-286) */
+    const val WITHDRAW = "탈퇴하기"
     const val REFRESH_FAILED = "바뀐 프로필을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요"
 
     fun version(name: String): String = "버전 $name"

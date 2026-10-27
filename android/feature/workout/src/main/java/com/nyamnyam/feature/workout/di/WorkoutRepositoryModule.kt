@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.workout.di
 
+import com.nyamnyam.core.auth.MemberLocalDataCleaner
 import com.nyamnyam.core.network.service.WorkoutService
 import com.nyamnyam.feature.workout.data.CurrentMemberIdProvider
 import com.nyamnyam.feature.workout.data.DefaultExerciseCatalogRepository
@@ -8,6 +9,7 @@ import com.nyamnyam.feature.workout.data.DefaultWorkoutRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
+import com.nyamnyam.feature.workout.data.WorkoutLocalDataCleaner
 import com.nyamnyam.feature.workout.data.WorkoutRepository
 import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
 import dagger.Binds
@@ -15,6 +17,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import retrofit2.Retrofit
 import retrofit2.create
 import javax.inject.Singleton
@@ -40,6 +43,11 @@ abstract class WorkoutRepositoryModule {
 
     @Binds
     abstract fun bindWorkoutSessionRepository(repository: DefaultWorkoutSessionRepository): WorkoutSessionRepository
+
+    /** 탈퇴 때 이 폰의 운동 기록과 루틴 사본을 지운다(S15P31E101-286 설계 결정 5) */
+    @Binds
+    @IntoSet
+    abstract fun bindWorkoutLocalDataCleaner(cleaner: WorkoutLocalDataCleaner): MemberLocalDataCleaner
 
     companion object {
         /**

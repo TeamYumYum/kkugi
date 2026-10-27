@@ -39,6 +39,7 @@ class LoginViewModel
                 val recent = repository.lastLoginProvider()
                 _uiState.update { it.copy(recentProvider = recent) }
                 if (repository.takeExpiredNotice()) _events.send(LoginEvent.ShowMessage(LoginMessage.EXPIRED))
+                if (repository.takeWithdrawnNotice()) _events.send(LoginEvent.ShowMessage(LoginMessage.WITHDRAWN))
             }
         }
 

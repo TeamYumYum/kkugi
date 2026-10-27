@@ -1,6 +1,7 @@
 package com.nyamnyam.feature.member.data
 
 import com.nyamnyam.core.auth.AuthSession
+import com.nyamnyam.core.auth.AuthState
 import com.nyamnyam.core.auth.AuthTokenStore
 import com.nyamnyam.core.auth.AuthTokens
 import com.nyamnyam.core.auth.MemberSession
@@ -30,6 +31,7 @@ import com.nyamnyam.feature.member.data.model.ProfileLoadResult
 import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
 import com.nyamnyam.feature.member.data.model.SocialProvider
 import com.nyamnyam.feature.member.data.model.StartDestination
+import com.nyamnyam.feature.member.data.model.WithdrawalResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -255,6 +257,31 @@ class DefaultMemberRepository
 
         override suspend fun takeExpiredNotice(): Boolean = authSession.consumeExpiredNotice()
 
+        /**
+         * 서버 탈퇴가 성공한 뒤의 정리는 화면을 떠나 호출이 취소돼도 끝까지 한다. 서버는 이미 탈퇴를 확정했기 때문이다.
+         * 응답을 받지 못해 실패로 끝나도 다시 누르면 서버가 같은 결과(200)를 준다(S15P31E101-282 설계 결정 4)
+         */
+        override suspend fun withdraw(): WithdrawalResult {
+            val lastProvider = ignoringFailure { sessionStore.read().lastProvider }
+            try {
+                apiCallUnit { memberService.withdraw() }
+            } catch (e: ApiException) {
+                if (e.code !in TOKEN_REJECTED && e.code != NOT_FOUND) return WithdrawalResult.Failure
+                // 재발급 뒤 다시 보낸 요청도 401이거나 토큰의 회원이 없으면(404) 인증기가 세션을 정리하지 않는다. 로그인 상태로 남으면
+                // 탈퇴 화면에서 나갈 수 없으므로 만료로 로그아웃해 :app이 로그인 화면으로 보내게 한다(리뷰 U1·U3)
+                if (authSession.state.value == AuthState.SignedIn) authSession.signOut(SignOutReason.EXPIRED)
+                return WithdrawalResult.LoginRequired
+            }
+            withContext(NonCancellable) {
+                // 카카오가 서비스 탈퇴 때 권장하는 연결 끊기다. 실패해도 탈퇴는 진행한다(플랜 7장 U4)
+                if (lastProvider == SocialProvider.KAKAO.path) ignoringFailure { kakaoSignOut.unlink() }
+                authSession.withdrawLocally()
+            }
+            return WithdrawalResult.Withdrawn
+        }
+
+        override suspend fun takeWithdrawnNotice(): Boolean = authSession.consumeWithdrawnNotice()
+
         /** 실패해도 로그아웃을 막지 않는 작업. 취소는 그대로 전한다 */
         private inline fun <T> ignoringFailure(block: () -> T): T? =
             try {
@@ -301,10 +328,13 @@ class DefaultMemberRepository
             /** docs/design/auth.md 6장 */
             const val AUTH_SOCIAL_TOKEN_INVALID = "AUTH_SOCIAL_TOKEN_INVALID"
 
-            /** 토큰이 통하지 않는 401(auth.md 6장). 인증기의 재발급도 실패한 뒤라 토큰이 정리됐으므로 다시 로그인한다 */
-            val TOKEN_REJECTED = setOf("UNAUTHORIZED", "AUTH_TOKEN_EXPIRED")
+            /**
+             * 토큰이 통하지 않는 401(auth.md 6장). 인증기의 재발급도 실패한 뒤라 토큰이 정리됐으므로 다시 로그인한다.
+             * `MEMBER_WITHDRAWN`은 다른 기기에서 탈퇴한 회원이다. 인증기가 이미 탈퇴로 정리했다(S15P31E101-286 설계 결정 7)
+             */
+            val TOKEN_REJECTED = setOf("UNAUTHORIZED", "AUTH_TOKEN_EXPIRED", "MEMBER_WITHDRAWN")
 
-            /** 토큰의 회원이 없다. 온보딩 API의 404다 */
+            /** 토큰의 회원이 없다. 온보딩 API와 탈퇴 API의 404다 */
             const val NOT_FOUND = "NOT_FOUND"
 
             /** 서버 ErrorCode. 온보딩 API와 프로필 조회·수정의 오류다 */

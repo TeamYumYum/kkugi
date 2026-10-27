@@ -9,6 +9,7 @@ import com.nyamnyam.feature.member.data.model.ProfileLoadResult
 import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
 import com.nyamnyam.feature.member.data.model.SocialProvider
 import com.nyamnyam.feature.member.data.model.StartDestination
+import com.nyamnyam.feature.member.data.model.WithdrawalResult
 import kotlinx.coroutines.CompletableDeferred
 import java.math.BigDecimal
 
@@ -28,6 +29,9 @@ import java.math.BigDecimal
  * @property updateGate null이 아니면 [updateProfile]이 이 값이 완료될 때까지 기다린다. 저장 중 상태를 확인할 때 쓴다
  * @property expiredNotice [takeExpiredNotice]가 돌려줄 값. 한 번 읽으면 거짓이 된다
  * @property logoutGate null이 아니면 [logout]이 이 값이 완료될 때까지 기다린다. 로그아웃 중 상태를 확인할 때 쓴다
+ * @property withdrawalResults [withdraw]가 차례로 돌려줄 결과. 마지막 값은 그 뒤에도 계속 돌려준다
+ * @property withdrawGate null이 아니면 [withdraw]가 이 값이 완료될 때까지 기다린다. 탈퇴 중 상태를 확인할 때 쓴다
+ * @property withdrawnNotice [takeWithdrawnNotice]가 돌려줄 값. 한 번 읽으면 거짓이 된다
  */
 class FakeMemberRepository(
     var items: List<String> = emptyList(),
@@ -44,7 +48,13 @@ class FakeMemberRepository(
     var updateGate: CompletableDeferred<Unit>? = null,
     var expiredNotice: Boolean = false,
     var logoutGate: CompletableDeferred<Unit>? = null,
+    var withdrawalResults: List<WithdrawalResult> = listOf(WithdrawalResult.Withdrawn),
+    var withdrawGate: CompletableDeferred<Unit>? = null,
+    var withdrawnNotice: Boolean = false,
 ) : MemberRepository {
+    /** [withdraw]를 부른 횟수 */
+    var withdrawCalls = 0
+
     /** [logout]을 부른 횟수 */
     var logoutCalls = 0
 
@@ -114,4 +124,12 @@ class FakeMemberRepository(
     }
 
     override suspend fun takeExpiredNotice(): Boolean = expiredNotice.also { expiredNotice = false }
+
+    override suspend fun withdraw(): WithdrawalResult {
+        withdrawCalls++
+        withdrawGate?.await()
+        return withdrawalResults[minOf(withdrawCalls - 1, withdrawalResults.lastIndex)]
+    }
+
+    override suspend fun takeWithdrawnNotice(): Boolean = withdrawnNotice.also { withdrawnNotice = false }
 }

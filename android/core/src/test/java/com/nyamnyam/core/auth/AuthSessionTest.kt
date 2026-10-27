@@ -234,6 +234,93 @@ class AuthSessionTest {
             assertNull(restarted.currentMemberId())
         }
 
+    /** 플랜 S15P31E101-286 T1. 정리기를 회원 ID로 부르고, 토큰과 세션 전체를 지운 뒤 탈퇴로 로그아웃한다(설계 결정 4) */
+    @Test
+    fun withdrawLocallyClearsTokensSessionAndMemberData() =
+        runTest {
+            val tokenStore = MemoryAuthTokenStore(tokens)
+            val sessionStore =
+                MemoryMemberSessionStore(MemberSession(onboarded = true, lastProvider = "kakao", socialName = "지현", memberId = MEMBER_ID))
+            val first = RecordingCleaner()
+            val second = RecordingCleaner()
+            val session = AuthSession(tokenStore, sessionStore) { setOf(first, second) }
+            session.load()
+
+            session.withdrawLocally()
+
+            assertEquals(listOf(MEMBER_ID), first.cleared)
+            assertEquals(listOf(MEMBER_ID), second.cleared)
+            assertNull(tokenStore.tokens)
+            assertEquals(MemberSession(), sessionStore.session)
+            assertEquals(AuthState.SignedOut(SignOutReason.WITHDRAWN), session.state.value)
+            assertNull(session.currentMemberId())
+        }
+
+    /** 플랜 S15P31E101-286 T2. 정리기 하나가 실패해도 다른 정리기와 로그아웃은 계속한다 */
+    @Test
+    fun withdrawLocallySignsOutEvenIfCleanerFails() =
+        runTest {
+            val tokenStore = MemoryAuthTokenStore(tokens)
+            val sessionStore = MemoryMemberSessionStore(MemberSession(memberId = MEMBER_ID))
+            val failing =
+                object : MemberLocalDataCleaner {
+                    override suspend fun clear(memberId: Long): Unit = throw IllegalStateException("DB 오류")
+                }
+            val other = RecordingCleaner()
+            val session = AuthSession(tokenStore, sessionStore) { linkedSetOf(failing, other) }
+
+            session.withdrawLocally()
+
+            assertEquals(listOf(MEMBER_ID), other.cleared)
+            assertNull(tokenStore.tokens)
+            assertEquals(AuthState.SignedOut(SignOutReason.WITHDRAWN), session.state.value)
+        }
+
+    /** 플랜 S15P31E101-286 T3. 보낸 액세스 토큰이 저장된 토큰과 다르면(그 사이 다시 로그인) 아무것도 지우지 않는다(설계 결정 7) */
+    @Test
+    fun withdrawnIgnoresStaleAccessToken() =
+        runTest {
+            val tokenStore = MemoryAuthTokenStore(tokens)
+            val sessionStore = MemoryMemberSessionStore(MemberSession(memberId = MEMBER_ID))
+            val cleaner = RecordingCleaner()
+            val session = AuthSession(tokenStore, sessionStore) { setOf(cleaner) }
+            session.load()
+
+            session.withdrawn(sentAccessToken = "old-access")
+
+            assertTrue(cleaner.cleared.isEmpty())
+            assertEquals(tokens, tokenStore.tokens)
+            assertEquals(MEMBER_ID, sessionStore.session.memberId)
+            assertEquals(AuthState.SignedIn, session.state.value)
+
+            session.withdrawn(sentAccessToken = "a1")
+
+            assertEquals(listOf(MEMBER_ID), cleaner.cleared)
+            assertEquals(AuthState.SignedOut(SignOutReason.WITHDRAWN), session.state.value)
+        }
+
+    /** 플랜 S15P31E101-286 T4. 탈퇴 안내는 한 번만 나오고, 만료 안내와 섞이지 않는다(설계 결정 8) */
+    @Test
+    fun withdrawnNoticeIsConsumedOnce() =
+        runTest {
+            val session = AuthSession(MemoryAuthTokenStore(tokens), MemoryMemberSessionStore(MemberSession(memberId = MEMBER_ID)))
+
+            session.withdrawLocally()
+
+            assertFalse(session.consumeExpiredNotice())
+            assertTrue(session.consumeWithdrawnNotice())
+            assertFalse(session.consumeWithdrawnNotice())
+            assertEquals(AuthState.SignedOut(SignOutReason.NONE), session.state.value)
+        }
+
+    private class RecordingCleaner : MemberLocalDataCleaner {
+        val cleared = mutableListOf<Long>()
+
+        override suspend fun clear(memberId: Long) {
+            cleared += memberId
+        }
+    }
+
     private companion object {
         const val MEMBER_ID = 7L
         const val PREVIOUS_MEMBER_ID = 3L
