@@ -65,7 +65,11 @@ public class Meal {
     @Column(name = "client_revision", nullable = false)
     private int clientRevision;
 
-    @Column(name = "member_id", nullable = false)
+    /**
+     * 기록한 회원. 회원이 탈퇴하면 사진 식사에서는 지워져 없다(REQ-NF-09, Q-NF-04). 사진 없는 식사는 탈퇴 때 지우므로 늘 있다(DB 제약 {@code
+     * ck_meal_member_id_or_photo}).
+     */
+    @Column(name = "member_id")
     private Long memberId;
 
     @Column(name = "eaten_at", nullable = false)
@@ -181,7 +185,7 @@ public class Meal {
             List<MealItem> items,
             Long photoRecognitionId,
             LocalDateTime now) {
-        if (this.memberId != memberId) {
+        if (!isOwnedBy(memberId)) {
             throw new MealException.ClientUuidConflict();
         }
         if (!Objects.equals(this.photoRecognitionId, photoRecognitionId)) {
@@ -222,6 +226,11 @@ public class Meal {
         requireToday(now);
         this.deletedAt = now;
         this.updatedAt = now;
+    }
+
+    /** 그 회원의 식사인지. 탈퇴로 회원 ID가 지워진 식사는 누구의 것도 아니다. */
+    public boolean isOwnedBy(long memberId) {
+        return this.memberId != null && this.memberId == memberId;
     }
 
     public boolean hasPhoto() {

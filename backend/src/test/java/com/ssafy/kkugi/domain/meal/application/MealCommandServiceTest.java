@@ -147,6 +147,23 @@ class MealCommandServiceTest {
         assertThat(mealCount()).isZero();
     }
 
+    // 플랜 S15P31E101-283 T14. 탈퇴로 회원 ID가 지워진 식사는 누구의 것도 아니므로, 같은 UUID의 저장은 NPE 없이 UUID 충돌이다
+    @Test
+    void 회원_ID가_없는_식사의_UUID로_저장하면_UUID_충돌이다() {
+        service.save(command(1L, 1));
+        jdbcTemplate.update("update meal set member_id = null where client_uuid = ?", UUID);
+
+        assertThatThrownBy(() -> service.save(command(1L, 2)))
+                .isExactlyInstanceOf(MealException.ClientUuidConflict.class);
+        assertThatThrownBy(() -> service.save(command(2L, 1)))
+                .isExactlyInstanceOf(MealException.ClientUuidConflict.class);
+
+        Meal meal = mealRepository.findByClientUuid(UUID).orElseThrow();
+        assertThat(meal.getMemberId()).isNull();
+        assertThat(meal.getClientRevision()).isEqualTo(1);
+        assertThat(mealCount()).isEqualTo(1);
+    }
+
     // S15P31E101-179 C11
     @Test
     void 목록_음식은_음식_목록의_이름과_영양을_보관한다() {

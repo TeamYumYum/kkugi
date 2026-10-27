@@ -20,8 +20,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 엔티티 매핑을 H2(MySQL 호환 모드)에서 확인한다. MySQL 마이그레이션은 compose MySQL에서 따로 확인한다.
 @SpringBootTest
@@ -31,6 +33,7 @@ class MealRepositoryTest {
     @Autowired private MealRepository mealRepository;
     @Autowired private EntityManager entityManager;
     @Autowired private EntityManagerFactory entityManagerFactory;
+    @Autowired private PlatformTransactionManager transactionManager;
 
     // T22
     @Test
@@ -166,6 +169,125 @@ class MealRepositoryTest {
                                 .executeUpdate();
                     });
         }
+    }
+
+    // 플랜 S15P31E101-283 T16. 탈퇴로 회원 ID가 지워진 식사는 회원 조건 조회와 잠금 조회에 나오지 않는다
+    @Test
+    void 회원_ID가_없는_식사는_회원_조건_조회와_잠금_조회에_나오지_않는다() {
+        LocalDateTime now = at(16, 12, 30);
+        Meal meal =
+                mealRepository.save(
+                        Meal.record(
+                                CLIENT_UUID,
+                                MEMBER_ID,
+                                1,
+                                now,
+                                MealType.LUNCH,
+                                List.of(rice(210)),
+                                now));
+        entityManager.flush();
+        entityManager
+                .createNativeQuery("update meal set member_id = null where id = ?1")
+                .setParameter(1, meal.getId())
+                .executeUpdate();
+        entityManager.clear();
+
+        assertThat(mealRepository.findActiveByIdAndMemberId(meal.getId(), MEMBER_ID)).isEmpty();
+        assertThat(mealRepository.findOwnForUpdate(meal.getId(), MEMBER_ID)).isEmpty();
+        assertThat(mealRepository.findByIdAndMemberId(meal.getId(), MEMBER_ID)).isEmpty();
+        assertThat(mealRepository.findByClientUuid(CLIENT_UUID).orElseThrow().getMemberId())
+                .isNull();
+    }
+
+    // 플랜 S15P31E101-283 T17. 탈퇴 처리가 버전을 올리므로, 그 전에 식사를 읽은 저장이 늦게 써도 회원 ID를 되살리지 못한다
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void 사진_식사의_회원_ID_지우기는_버전을_올리고_늦은_저장을_실패시킨다() {
+        long member = 9_283_017L;
+        String uuid = "5b0e4c2a-283f-4d17-9a1e-0c7d3e2f1a17";
+        LocalDateTime now = at(16, 12, 0);
+        Long[] recognitionId = new Long[1];
+        inTransaction(
+                em -> {
+                    MealPhotoRecognition recognition =
+                            MealPhotoRecognition.recognized(
+                                    member,
+                                    MealPhoto.of(PhotoFixtures.jpeg()),
+                                    PhotoFixtures.model(),
+                                    List.of(PhotoFixtures.unlisted(1, "쌀밥")));
+                    em.persist(recognition);
+                    em.persist(
+                            Meal.record(
+                                    uuid,
+                                    member,
+                                    1,
+                                    now,
+                                    MealType.LUNCH,
+                                    List.of(MealItem.unlisted("쌀밥").fromCandidate(1)),
+                                    MealPhotoReference.of(recognition),
+                                    now));
+                    recognitionId[0] = recognition.getId();
+                });
+        EntityManager stale = entityManagerFactory.createEntityManager();
+        try {
+            stale.getTransaction().begin();
+            Meal readBefore = findByUuid(stale, uuid);
+            readBefore.getItems();
+            long versionBefore = readBefore.getVersion();
+
+            int changed =
+                    new TransactionTemplate(transactionManager)
+                            .execute(status -> mealRepository.clearMemberIdOfPhotoMeals(member));
+            readBefore.change(now, MealType.LUNCH, List.of(MealItem.unlisted("김밥")), at(16, 13, 0));
+
+            assertThat(changed).isEqualTo(1);
+            assertThatThrownBy(() -> stale.getTransaction().commit())
+                    .isInstanceOf(RollbackException.class)
+                    .hasCauseInstanceOf(OptimisticLockException.class);
+            inTransaction(
+                    em -> {
+                        Meal found = findByUuid(em, uuid);
+                        assertThat(found.getMemberId()).isNull();
+                        assertThat(found.getVersion()).isEqualTo(versionBefore + 1);
+                        assertThat(found.getItems())
+                                .containsExactly(MealItem.unlisted("쌀밥").fromCandidate(1));
+                    });
+        } finally {
+            stale.close();
+            inTransaction(
+                    em -> {
+                        em.createNativeQuery(
+                                        "delete from meal_item where meal_id in"
+                                                + " (select id from meal where client_uuid = ?1)")
+                                .setParameter(1, uuid)
+                                .executeUpdate();
+                        em.createNativeQuery("delete from meal where client_uuid = ?1")
+                                .setParameter(1, uuid)
+                                .executeUpdate();
+                        deleteRecognition(em, recognitionId[0]);
+                    });
+        }
+    }
+
+    /** 사진 인식과 그 후보·사진을 외래 키 순서대로 지운다. */
+    static void deleteRecognition(EntityManager em, Long recognitionId) {
+        if (recognitionId == null) {
+            return;
+        }
+        Object photoId =
+                em.createNativeQuery("select photo_id from meal_photo_recognition where id = ?1")
+                        .setParameter(1, recognitionId)
+                        .getSingleResult();
+        em.createNativeQuery(
+                        "delete from meal_photo_recognition_candidate where recognition_id = ?1")
+                .setParameter(1, recognitionId)
+                .executeUpdate();
+        em.createNativeQuery("delete from meal_photo_recognition where id = ?1")
+                .setParameter(1, recognitionId)
+                .executeUpdate();
+        em.createNativeQuery("delete from meal_photo where id = ?1")
+                .setParameter(1, photoId)
+                .executeUpdate();
     }
 
     private void flushAndClear() {

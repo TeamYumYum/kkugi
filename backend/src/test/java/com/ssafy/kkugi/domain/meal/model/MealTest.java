@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class MealTest {
 
@@ -298,6 +299,28 @@ class MealTest {
                 () -> meal.resubmit(MEMBER_ID, 0, at(16, 12, 0), MealType.LUNCH, dumpling, now),
                 ErrorCode.INVALID_INPUT);
         assertThat(meal.getClientRevision()).isEqualTo(1);
+    }
+
+    // 플랜 S15P31E101-283 T15. 탈퇴로 회원 ID가 지워진 식사는 누구의 것도 아니다. NPE 없이 UUID 충돌로 거절하고 그대로다
+    @Test
+    void resubmit_회원_ID가_없는_식사는_UUID_충돌이다() {
+        Meal meal = revision2(List.of(MealItem.unlisted("만두")), at(16, 13, 0));
+        ReflectionTestUtils.setField(meal, "memberId", null);
+
+        assertThat(meal.isOwnedBy(MEMBER_ID)).isFalse();
+        assertError(
+                () ->
+                        meal.resubmit(
+                                MEMBER_ID,
+                                3,
+                                at(16, 12, 0),
+                                MealType.LUNCH,
+                                List.of(MealItem.unlisted("김밥")),
+                                at(16, 13, 1)),
+                MealException.ClientUuidConflict.class);
+        assertThat(meal.getMemberId()).isNull();
+        assertThat(meal.getClientRevision()).isEqualTo(2);
+        assertThat(meal.getItems()).containsExactly(MealItem.unlisted("만두"));
     }
 
     private static Meal revision2(List<MealItem> items, LocalDateTime now) {

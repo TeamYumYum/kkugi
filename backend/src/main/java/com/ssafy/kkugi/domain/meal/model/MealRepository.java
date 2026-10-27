@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -72,4 +73,39 @@ public interface MealRepository extends Repository<Meal, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Meal m where m.id = :id and m.memberId = :memberId")
     Optional<Meal> findOwnForUpdate(@Param("id") Long id, @Param("memberId") Long memberId);
+
+    /**
+     * 탈퇴 처리 전용(REQ-NF-09, Q-NF-04). 그 회원의 사진 식사(지운 식사 포함)에서 회원 ID만 지운다. 항목과 삭제 표식은 그대로 둔다. 버전을 올려,
+     * 이 문장보다 먼저 식사를 읽은 저장이 늦게 쓰면서 회원 ID를 되살리지 못하게 한다(낙관적 잠금 실패). 다시 실행하면 대상이 없다.
+     *
+     * @return 바꾼 식사 수
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            "update Meal m set m.memberId = null, m.version = m.version + 1"
+                    + " where m.memberId = :memberId and m.photoRecognitionId is not null")
+    int clearMemberIdOfPhotoMeals(@Param("memberId") long memberId);
+
+    /**
+     * 탈퇴 처리 전용. 그 회원의 사진 없는 식사(지운 식사 포함)의 항목을 지운다. 외래 키 순서상 {@link #deleteMealsWithoutPhoto}보다 먼저
+     * 부른다. 항목은 식별자 없는 요소 컬렉션이라 테이블로 직접 지운다.
+     *
+     * @return 지운 항목 수
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value =
+                    "delete from meal_item where meal_id in (select m.id from meal m"
+                            + " where m.member_id = :memberId and m.photo_recognition_id is null)",
+            nativeQuery = true)
+    int deleteItemsOfMealsWithoutPhoto(@Param("memberId") long memberId);
+
+    /**
+     * 탈퇴 처리 전용. 그 회원의 사진 없는 식사(지운 식사 포함)를 지운다. 항목은 {@link #deleteItemsOfMealsWithoutPhoto}로 먼저 지운다.
+     *
+     * @return 지운 식사 수
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Meal m where m.memberId = :memberId and m.photoRecognitionId is null")
+    int deleteMealsWithoutPhoto(@Param("memberId") long memberId);
 }

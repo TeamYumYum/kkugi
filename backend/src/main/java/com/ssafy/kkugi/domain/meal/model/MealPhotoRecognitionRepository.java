@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -53,4 +54,14 @@ public interface MealPhotoRecognitionRepository extends Repository<MealPhotoReco
                     + " where r.id = :id and r.status = :status")
     Optional<MealPhoto> findRecognizedPhotoById(
             @Param("id") Long id, @Param("status") RecognitionStatus status);
+
+    /**
+     * 탈퇴 처리 전용(REQ-NF-09, Q-NF-04). 그 회원의 사진 인식에서 회원 ID만 지운다. 식사로 이어졌는지, 인식에 성공했는지와 관계없이 모두다. 사진과
+     * 후보는 그대로 남는다. 다시 실행하면 대상이 없다.
+     *
+     * @return 바꾼 사진 인식 수
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update MealPhotoRecognition r set r.memberId = null where r.memberId = :memberId")
+    int clearMemberId(@Param("memberId") long memberId);
 }

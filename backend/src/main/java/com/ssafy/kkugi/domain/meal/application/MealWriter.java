@@ -45,7 +45,7 @@ public class MealWriter {
             LocalDateTime now) {
         Meal existing = repository.findByClientUuid(clientUuid).orElse(null);
         if (existing != null) {
-            if (existing.getMemberId() != memberId) {
+            if (!existing.isOwnedBy(memberId)) {
                 throw new MealException.ClientUuidConflict();
             }
             if (!Objects.equals(existing.getPhotoRecognitionId(), photoRecognitionId)) {

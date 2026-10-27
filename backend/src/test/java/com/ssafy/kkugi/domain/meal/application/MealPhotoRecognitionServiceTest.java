@@ -15,6 +15,7 @@ import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodAmount;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognition;
+import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognitionRepository;
 import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
 import com.ssafy.kkugi.domain.meal.model.PhotoFixtures;
 import com.ssafy.kkugi.domain.meal.model.PhotoFormat;
@@ -48,6 +49,7 @@ class MealPhotoRecognitionServiceTest {
 
     @Autowired private MealPhotoRecognitionService service;
     @Autowired private FoodRepository foodRepository;
+    @Autowired private MealPhotoRecognitionRepository recognitionRepository;
     @Autowired private EntityManager entityManager;
     @MockitoBean private FoodPhotoRecognizer recognizer;
 
@@ -153,6 +155,20 @@ class MealPhotoRecognitionServiceTest {
         assertError(() -> service.get(MEMBER + 1, id), ErrorCode.NOT_FOUND);
         assertError(() -> service.photo(MEMBER + 1, id), ErrorCode.NOT_FOUND);
         assertError(() -> service.get(MEMBER, id + 1000), ErrorCode.NOT_FOUND);
+    }
+
+    // 플랜 S15P31E101-283 T18. 탈퇴로 회원 ID가 지워진 사진 인식은 누구도 회원 조회로 읽지 못한다
+    @Test
+    void 회원_ID가_없는_사진_인식은_조회와_사진_조회가_되지_않는다() {
+        given(recognizer.recognize(any(), any()))
+                .willReturn(new Failed(RecognitionFailure.UNAVAILABLE));
+        long id = service.recognize(MEMBER, PhotoFixtures.jpeg()).getId();
+        flushAndClear();
+
+        recognitionRepository.clearMemberId(MEMBER);
+
+        assertError(() -> service.get(MEMBER, id), ErrorCode.NOT_FOUND);
+        assertError(() -> service.photo(MEMBER, id), ErrorCode.NOT_FOUND);
     }
 
     // 플랜 D12. 인식을 기다리는 동안 트랜잭션(DB 연결)을 잡지 않는다. 테스트 트랜잭션을 끄고 확인한다
