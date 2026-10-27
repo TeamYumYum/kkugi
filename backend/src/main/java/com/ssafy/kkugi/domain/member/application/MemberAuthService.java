@@ -58,14 +58,18 @@ public class MemberAuthService {
     }
 
     /**
-     * 재발급(docs/design/auth.md 5.3). 탈퇴한 회원의 리프레시 토큰은 화이트리스트에 남아 있어도 거절하고 남은 토큰을 지운다. 탈퇴 뒤 토큰 삭제가
-     * 실패했거나 다른 기기의 재발급과 겹쳐 토큰이 남아도 로그인이 다시 이어지지 않게 하기 위해서다(REQ-MEMBER-10, S15P31E101-282 리뷰 U2).
+     * 재발급(docs/design/auth.md 5.3). 탈퇴한 회원의 리프레시 토큰은 남은 토큰을 지운 뒤 {@code MEMBER_WITHDRAWN}으로 거절한다.
+     * 탈퇴 뒤 토큰 삭제가 실패했거나 다른 기기의 재발급과 겹쳐 토큰이 남아도 로그인이 다시 이어지지 않게 하기 위해서다(REQ-MEMBER-10,
+     * S15P31E101-282 리뷰 U2).
+     *
+     * <p>탈퇴 확인은 화이트리스트 확인보다 먼저 한다. 정상 탈퇴는 리프레시 토큰을 이미 지웠으므로, 화이트리스트를 먼저 보면 쉬던 기기가 탈퇴 사실을 알 수
+     * 없다(S15P31E101-294). 서명·만료·종류 검증에 실패한 토큰은 탈퇴 회원의 것이어도 {@code AUTH_REFRESH_INVALID}다.
      */
     public TokenPair refresh(String refreshToken) {
         long memberId = jwtTokenService.parseRefreshToken(refreshToken).member().memberId();
         if (memberRepository.existsByIdAndStatus(memberId, MemberStatus.DEACTIVATED)) {
             authTokenService.logout(memberId);
-            throw new BusinessException(ErrorCode.AUTH_REFRESH_INVALID);
+            throw new BusinessException(ErrorCode.MEMBER_WITHDRAWN);
         }
         return authTokenService.refresh(refreshToken);
     }

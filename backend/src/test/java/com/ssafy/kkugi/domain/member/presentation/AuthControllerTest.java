@@ -136,6 +136,20 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.error.code").value("AUTH_REFRESH_INVALID"));
     }
 
+    // S15P31E101-294 플랜 T8
+    @Test
+    void refreshForWithdrawnMemberReturns401MemberWithdrawn() throws Exception {
+        given(memberAuthService.refresh("withdrawn"))
+                .willThrow(new BusinessException(ErrorCode.MEMBER_WITHDRAWN));
+
+        mockMvc.perform(
+                        post("/api/v1/auth/refresh")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"refreshToken\":\"withdrawn\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("MEMBER_WITHDRAWN"));
+    }
+
     @Test
     void logoutReturns200WithNullData() throws Exception {
         // 보안 필터를 껐으므로 인증 객체를 직접 둔다. MockMvc는 같은 스레드에서 돌아 @AuthenticationPrincipal이 이 값을 읽는다
