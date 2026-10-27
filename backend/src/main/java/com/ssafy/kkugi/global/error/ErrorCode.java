@@ -61,7 +61,10 @@ public enum ErrorCode {
 
     // Workout 기록 조회(S15P31E101-101). 타인·삭제 표식 기록도 없는 기록처럼 처리한다
     WORKOUT_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "운동 기록을 찾을 수 없다"),
-    WORKOUT_SESSION_RANGE_INVALID(HttpStatus.BAD_REQUEST, "운동 기록 조회 기간이 올바르지 않다");
+    WORKOUT_SESSION_RANGE_INVALID(HttpStatus.BAD_REQUEST, "운동 기록 조회 기간이 올바르지 않다"),
+
+    // Admin 검수(S15P31E101-204). 쌍 하나에 검수 결과 하나이고 바꾸지 않는다(Q-ADMIN-05)
+    ADMIN_ALREADY_REVIEWED(HttpStatus.CONFLICT, "이미 검수한 쌍이다");
 
     private final HttpStatus status;
     private final String message;

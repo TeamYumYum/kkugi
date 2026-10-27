@@ -53,6 +53,24 @@ class CorrectionReviewTest {
         assertInvalidInput(create);
     }
 
+    // 플랜 S15P31E101-204 T1. 관리자가 고른 판정과 사유의 조합(REQ-ADMIN-05)
+    @Test
+    void 판정으로_검수하면_승인에는_사유가_없고_반려에는_사유가_있어야_한다() {
+        CorrectionReview approved = CorrectionReview.decide(7, 3, ReviewDecision.APPROVED, null);
+        CorrectionReview rejected =
+                CorrectionReview.decide(7, 3, ReviewDecision.REJECTED, RejectReason.NOT_FOOD);
+
+        assertThat(approved.getDecision()).isEqualTo(ReviewDecision.APPROVED);
+        assertThat(approved.getRejectReason()).isNull();
+        assertThat(approved.getReviewerId()).isEqualTo(3L);
+        assertThat(rejected.getDecision()).isEqualTo(ReviewDecision.REJECTED);
+        assertThat(rejected.getRejectReason()).isEqualTo(RejectReason.NOT_FOOD);
+        assertInvalidInput(
+                () -> CorrectionReview.decide(7, 3, ReviewDecision.APPROVED, RejectReason.OTHER));
+        assertInvalidInput(() -> CorrectionReview.decide(7, 3, ReviewDecision.REJECTED, null));
+        assertInvalidInput(() -> CorrectionReview.decide(7, 3, null, null));
+    }
+
     private static void assertInvalidInput(ThrowingCallable create) {
         assertThatThrownBy(create)
                 .isInstanceOf(BusinessException.class)

@@ -78,6 +78,30 @@ public class CorrectionReview {
                 photoRecognitionId, reviewerId, ReviewDecision.REJECTED, reason);
     }
 
+    /**
+     * 관리자가 고른 판정으로 쌍을 검수한다(REQ-ADMIN-05). 승인에는 사유가 없고 반려에는 사유가 있어야 한다.
+     *
+     * @throws BusinessException 판정이 없거나, 승인에 사유가 있거나, 반려에 사유가 없으면 {@code INVALID_INPUT}
+     */
+    public static CorrectionReview decide(
+            long photoRecognitionId,
+            long reviewerId,
+            ReviewDecision decision,
+            RejectReason reason) {
+        if (decision == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "검수 판정을 골라야 한다");
+        }
+        return switch (decision) {
+            case APPROVED -> {
+                if (reason != null) {
+                    throw new BusinessException(ErrorCode.INVALID_INPUT, "승인에는 반려 사유를 붙이지 않는다");
+                }
+                yield approve(photoRecognitionId, reviewerId);
+            }
+            case REJECTED -> reject(photoRecognitionId, reviewerId, reason);
+        };
+    }
+
     private CorrectionReview(
             long photoRecognitionId,
             long reviewerId,
