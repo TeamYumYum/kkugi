@@ -144,3 +144,91 @@ def test_v3_config_exports_orientation(tmp_path):
     tc.train(cfg, tmp_path / "runs")
     pre = json.loads((tmp_path / "runs/v3/preprocess.json").read_text())
     assert pre["exif_transpose"] is True
+
+
+# ----------------------------------------------------------------------------- 클래스 균형·DDP·정규화 (S15P31E101-235)
+
+
+def _small_cfg(ds: Path, name: str, **kw) -> dict:
+    return dict(tc.DEFAULTS, name=name, dataset_dir=str(ds), model="resnet18", pretrained=False, img_size=64, epochs=1,
+                batch_size=4, num_workers=0, amp=False, head_warmup_epochs=0, warmup_epochs=0, **kw)
+
+
+def test_balance_weights_follow_power():
+    codes = ["A"] * 9 + ["B"]
+    for power, ratio in ((0.0, 9.0), (0.5, 3.0), (1.0, 1.0)):
+        w = tc.balance_weights(codes, power)
+        assert sum(w[:9]) / w[9] == pytest.approx(ratio)
+
+
+def test_balanced_sampler_is_deterministic_and_disjoint_across_ranks():
+    weights = tc.balance_weights(["A"] * 30 + ["B"] * 10, 0.5)
+    single = tc.BalancedDistributedSampler(weights, rank=0, world_size=1, seed=7)
+    r0, r1 = (tc.BalancedDistributedSampler(weights, rank=r, world_size=2, seed=7) for r in (0, 1))
+    for s in (single, r0, r1):
+        s.set_epoch(3)
+    a, b, full = list(r0), list(r1), list(single)
+    assert len(a) == len(b) == len(r0) == 20
+    assert sorted(a + b) == sorted(full)  # 두 rank가 같은 추출을 나눠 가진다(복원 추출이라 같은 표본이 두 번 나올 수는 있다)
+    interleaved = [x for pair in zip(a, b) for x in pair]
+    assert interleaved == full
+    assert list(r0) == a  # 같은 epoch면 같은 순서
+    r0.set_epoch(4)
+    assert list(r0) != a
+
+
+def test_load_config_rejects_balance_power_out_of_range(tmp_path: Path):
+    cfg_path = tmp_path / "a.yaml"
+    cfg_path.write_text("dataset_dir: d\nclass_balance_power: 1.5\n", encoding="utf-8")
+    with pytest.raises(tc.ConfigError, match="class_balance_power"):
+        tc.load_config(cfg_path, [])
+    assert tc.load_config(cfg_path, ["class_balance_power=0.5"])["class_balance_power"] == pytest.approx(0.5)
+
+
+def test_preprocess_records_model_normalization(tmp_path: Path, monkeypatch):
+    import timm
+
+    clip_mean, clip_std = (0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711)
+    real = timm.create_model
+
+    def create_with_clip_cfg(*args, **kwargs):
+        model = real(*args, **kwargs)
+        model.pretrained_cfg = {**model.pretrained_cfg, "mean": clip_mean, "std": clip_std}
+        return model
+
+    monkeypatch.setattr(timm, "create_model", create_with_clip_cfg)
+    tc.train(_small_cfg(_make_dataset(tmp_path, n_classes=2), "clip", class_balance_power=0.5), tmp_path / "runs")
+    pre = json.loads((tmp_path / "runs/clip/preprocess.json").read_text())
+    assert pre["mean"] == pytest.approx(clip_mean) and pre["std"] == pytest.approx(clip_std)
+
+
+def test_imagenet_models_keep_imagenet_normalization(tmp_path: Path):
+    tc.train(_small_cfg(_make_dataset(tmp_path, n_classes=2), "imnet"), tmp_path / "runs")
+    pre = json.loads((tmp_path / "runs/imnet/preprocess.json").read_text())
+    assert pre["mean"] == pytest.approx(tc.IMAGENET_MEAN) and pre["std"] == pytest.approx(tc.IMAGENET_STD)
+
+
+def test_ddp_two_process_cpu_writes_artifacts_once(tmp_path: Path):
+    """torchrun 2프로세스(gloo, CPU)로 실제 CLI를 돌린다. 산출물은 rank 0만 쓴다."""
+    import os
+    import subprocess
+    import sys
+
+    ds = _make_dataset(tmp_path)
+    cfg_path = tmp_path / "ddp.yaml"
+    cfg_path.write_text(yaml.safe_dump({"dataset_dir": str(ds), "model": "resnet18", "pretrained": False, "img_size": 64,
+                                        "epochs": 2, "batch_size": 2, "num_workers": 0, "amp": False, "head_warmup_epochs": 1,
+                                        "warmup_epochs": 1, "lr": 1e-3, "class_balance_power": 0.5}), encoding="utf-8")
+    env = {**os.environ, "CUDA_VISIBLE_DEVICES": "", "OMP_NUM_THREADS": "1"}
+    script = Path(tc.__file__)
+    proc = subprocess.run([sys.executable, "-m", "torch.distributed.run", "--standalone", "--nnodes", "1", "--nproc_per_node", "2",
+                           str(script), "--config", str(cfg_path), "--out", str(tmp_path / "runs")],
+                          env=env, capture_output=True, text=True, timeout=600)
+    assert proc.returncode == 0, proc.stdout[-3000:] + proc.stderr[-3000:]
+    out = tmp_path / "runs" / "ddp"
+    result = json.loads((out / "result.json").read_text(encoding="utf-8"))
+    assert result["world_size"] == 2 and result["global_batch_size"] == 4 and result["classes"] == 3
+    for name in ("best.pt", "model.onnx", "classes.json", "preprocess.json", "history.json"):
+        assert (out / name).exists(), name
+    assert len(json.loads((out / "history.json").read_text(encoding="utf-8"))) == 2
+    assert (out / "train.log").read_text(encoding="utf-8").count("완료: val top1") == 1  # rank 0만 기록한다
