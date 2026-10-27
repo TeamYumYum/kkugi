@@ -75,7 +75,7 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 1. 클라이언트가 `Authorization: Bearer <access>`를 붙인다.
 2. 리소스 서버가 서명·만료·`typ`을 검증하고 principal을 `AuthenticatedMember(memberId, role)`로 만든다. 권한은 `ROLE_USER` 또는 `ROLE_ADMIN`이다.
 3. 컨트롤러는 `@AuthenticationPrincipal AuthenticatedMember`로 memberId를 받는다. 경로·본문·쿼리에 memberId를 두지 않는다(API 규약 2장).
-4. 토큰이 없거나 잘못됐으면 401, 역할이 모자라면 403이다(6장).
+4. 토큰이 없거나 잘못됐으면 401, 역할이 모자라면 403이다(6장). `/api/v1/admin/**`는 보안 필터가 ADMIN 역할을 먼저 확인하고, 컨트롤러의 `@PreAuthorize`가 한 번 더 확인한다.
 
 ### 5.3 재발급
 

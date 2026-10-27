@@ -57,6 +57,7 @@
 | 목록 | 200 | `data: { "items": [...], "page": 0, "size": 20, "totalElements": 57 }` | (가정) |
 | 실패 | 오류 코드의 상태(5장) | `error.code`·`error.message` | 코드 |
 
+- 따로 조회하는 경로가 없는 하위 리소스를 만들면 `Location`에 상위 리소스의 경로를 둔다. 예를 들어 관리자 검수 `POST /api/v1/admin/correction-pairs/{photoRecognitionId}/review`는 검수 결과를 쌍 상세에서 보여 주므로 `Location`이 쌍 상세 경로다(S15P31E101-204).
 - 음식 인식 사진 조회 `GET /api/v1/food-recognitions/{recognitionId}/photo`는 이미지 바이트를 그대로 반환한다. `Content-Type`은 판별한 이미지 형식이고, `Cache-Control: private, no-store` 및 `X-Content-Type-Options: nosniff`가 붙는다. 본인 소유 사진만 조회할 수 있으며 다른 회원의 것은 404다. 오류 응답은 `ApiResponse` JSON이다(S15P31E101-174).
 - 관리자 검수 사진 조회 `GET /api/v1/admin/correction-pairs/{photoRecognitionId}/photo`도 이미지 바이트를 그대로 반환하며 헤더는 위와 같다. ADMIN만 부를 수 있고, 위치 정보(GPS)를 지운 사진을 준다. 검수 대상이 아니면 404, 위치 정보를 지웠는지 확인할 수 없는 사진이면 500 `INTERNAL_ERROR`다(S15P31E101-202, [Meal 모델](../design/models/meal.md) 6장).
 
@@ -81,6 +82,7 @@
 - Workout 일정 코드(S15P31E101-118): `WORKOUT_SCHEDULE_INVALID` 400(식별자·날짜·루트 상태 입력), `WORKOUT_SCHEDULE_NOT_FOUND` 404(일정 조회·이동의 타인 리소스도 동일), `WORKOUT_SCHEDULE_ALREADY_COMPLETED` 409(완료된 소유 일정에 다른 완료 연결, 날짜 이동 또는 삭제)다. 업로드에서 없거나 타인인 일정 출처는 오류로 거절하지 않고 기록만 저장한다. 일정 API(S15P31E101-97)는 기간 조회가 366일을 넘으면 `WORKOUT_SCHEDULE_INVALID` 400, 예약 시 없거나 타인인 루틴은 `WORKOUT_ROUTINE_NOT_FOUND` 404로 응답한다.
 - Workout 기록 업로드 코드(S15P31E101-116): `WORKOUT_SESSION_CONTENT_CONFLICT` 409(같은 UUID의 다른 내용), `WORKOUT_SESSION_DELETED` 409(삭제 표식이 있는 UUID), `WORKOUT_SESSION_CLIENT_UUID_CONFLICT` 409(다른 회원이 쓴 UUID)다. 본문 구조, 수치·시각·완료 세트 검증과 카탈로그에 없는 종목은 `INVALID_INPUT` 400이다. 제공 중단 종목과 기록 기준이 바뀐 종목은 거절하지 않는다.
 - Workout 기록 조회 코드(S15P31E101-101): `WORKOUT_SESSION_NOT_FOUND` 404(기록 상세의 없음·타인·삭제 표식 기록), `WORKOUT_SESSION_RANGE_INVALID` 400(기록 기간 조회가 366일을 넘음)다. 완료 기록 삭제 API는 두지 않는다(REQ-WORKOUT-30).
+- Admin 코드(S15P31E101-204): `ADMIN_ALREADY_REVIEWED` 409다. 이미 검수 결과가 있는 쌍을 다시 승인하거나 반려하면 이 코드로 응답한다. 두 관리자가 동시에 검수해 DB 유일 키에 막힌 쪽도 같은 코드다. 검수 결과는 바꾸지 않는다(Q-ADMIN-05). 규칙은 [Admin 모델 문서 1.1](../design/models/admin.md)에 있다.
 - 검증 실패 메시지는 `필드명: 메시지` 한 건(첫 번째 오류)이다. 전체 필드 오류 목록이 필요해지면 `error.details` 배열을 추가하되 기존 필드는 유지한다 (가정).
 - 값을 필드 타입으로 바꾸지 못한 실패(날짜 형식 오류 등)는 `필드명: 형식이 올바르지 않다`라는 고정 문구다. 프레임워크의 기본 문장에는 Java 타입과 어노테이션 이름이 들어 있어 응답에 싣지 않는다(REQ-NF-04).
 - 처리되지 않은 예외는 500과 고정 메시지. 내부 메시지는 로그에만 남는다.
@@ -96,7 +98,7 @@
 - 공개 경로: `/actuator/**`(관리 포트 전용, 외부에 닿지 않음), `/v3/api-docs/**`, `/swagger-ui/**`(nginx를 거치면 Basic 인증), `POST /api/v1/auth/login/{provider}`, `POST /api/v1/auth/refresh`. 나머지 `/api/v1/**`는 인증 필수.
 - 토큰에는 memberId와 role만 담는다. 신체 정보 같은 개인정보는 넣지 않는다.
 - 컨트롤러는 인증 principal에서 memberId를 받는다. 경로·본문·쿼리에 memberId를 두지 않는다(2장).
-- 관리자 API는 `ADMIN` 역할 검사. 실패는 403 `FORBIDDEN`.
+- 관리자 API는 `ADMIN` 역할 검사. 실패는 403 `FORBIDDEN`. `/api/v1/admin/**`는 보안 필터가 요청 본문과 쿼리를 읽기 전에 역할을 확인하므로, USER가 형식이 틀린 요청을 보내도 400이 아니라 403이다. 컨트롤러의 `@PreAuthorize`도 그대로 둔다(S15P31E101-204).
 - 온보딩을 마치지 않은 회원은 인증 경로와 온보딩 API 말고는 부를 수 없다. 실패는 403 `MEMBER_NOT_ONBOARDED`다. 예외 경로와 동작은 [인증 설계 4장](../design/auth.md)에 있다.
 - 개발용 이메일 로그인 `POST /api/v1/auth/login/dev`는 설정으로 켠 환경에서만 존재한다. 운영에서는 404다.
 - 웹 `client.ts`의 `credentials: 'include'`는 헤더 방식에 맞춰 Web 트랙 담당이 정리한다. Android는 `:core`의 `BearerInterceptor`가 서버 주소 호스트의 요청 가운데 로그인·재발급 경로를 뺀 요청에 헤더를 붙인다(S15P31E101-150). 그 요청이 401 `UNAUTHORIZED`·`AUTH_TOKEN_EXPIRED`를 받으면 `TokenAuthenticator`가 재발급을 한 번 하고 원래 요청을 한 번 다시 보낸다. 재발급이 거절되면 토큰을 지우고 로그인 화면으로 보낸다(S15P31E101-134, [인증 설계 8장](../design/auth.md)).

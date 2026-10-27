@@ -23,7 +23,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  *
  * <p>세션 없는 REST API다. 공개 경로를 뺀 모든 요청은 {@code Authorization: Bearer} 액세스 토큰이 있어야 한다. 검증은 Spring
  * Security 리소스 서버가 {@link JwtDecoder}로 하고, 토큰이 없거나 틀리면 401, 역할이 모자라면 403을 {@code ApiResponse} 모양으로
- * 쓴다. 관리자 API는 {@code @PreAuthorize("hasRole('ADMIN')")}로 건다.
+ * 쓴다. 관리자 API는 {@link #ADMIN_PATHS} 경로 규칙과 컨트롤러의 {@code @PreAuthorize("hasRole('ADMIN')")}로 두 번 건다.
  */
 @Configuration
 @EnableWebSecurity
@@ -41,6 +41,12 @@ public class SecurityConfig {
 
     /** 토큰을 얻는 경로. POST만 연다(docs/design/auth.md 4장). */
     static final String[] PUBLIC_AUTH_PATHS = {"/api/v1/auth/login/**", "/api/v1/auth/refresh"};
+
+    /**
+     * ADMIN만 부르는 경로. 메서드 보안은 요청 본문과 쿼리를 읽은 뒤에 돌아서, USER가 형식이 틀린 요청을 보내면 403 대신 400을 받는다. 그래서 보안
+     * 필터에서 먼저 역할을 확인한다(S15P31E101-204).
+     */
+    static final String[] ADMIN_PATHS = {"/api/v1/admin/**"};
 
     private final JwtDecoder jwtDecoder;
     private final MemberJwtAuthenticationConverter jwtAuthenticationConverter;
@@ -60,6 +66,8 @@ public class SecurityConfig {
                                         .permitAll()
                                         .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_PATHS)
                                         .permitAll()
+                                        .requestMatchers(ADMIN_PATHS)
+                                        .hasRole(MemberRole.ADMIN.name())
                                         .anyRequest()
                                         .authenticated())
                 .oauth2ResourceServer(

@@ -33,7 +33,8 @@ public record CorrectionPairDetailResponse(
                             example = "2026-10-23T14:00:00+09:00")
                     OffsetDateTime reviewedAt) {
 
-        static Review from(CorrectionReview review) {
+        /** 검수 결과의 응답. 결과가 없으면 null이다. 승인·반려 응답에도 쓴다. */
+        public static Review from(CorrectionReview review) {
             if (review == null) {
                 return null;
             }
