@@ -1,0 +1,94 @@
+package com.nyamnyam.feature.workout.data
+
+import com.nyamnyam.core.database.WorkoutSessionDao
+import com.nyamnyam.core.database.WorkoutSessionEntity
+
+/** 메모리 맵으로 동작하는 운동 세션 DAO 대역. SQL 조건은 :core의 WorkoutSessionDaoTest가 실제 Room으로 검사한다 */
+class FakeWorkoutSessionDao : WorkoutSessionDao {
+    val rows: MutableMap<String, WorkoutSessionEntity> = linkedMapOf()
+
+    private fun find(
+        memberId: Long,
+        clientId: String,
+        state: String? = null,
+    ) = rows[clientId]?.takeIf { it.memberId == memberId && (state == null || it.state == state) }
+
+    override suspend fun getInProgress(memberId: Long) = rows.values.firstOrNull { it.memberId == memberId && it.state == IN_PROGRESS }
+
+    override suspend fun get(
+        memberId: Long,
+        clientId: String,
+    ) = find(memberId, clientId)
+
+    override suspend fun insert(session: WorkoutSessionEntity) {
+        check(session.clientId !in rows)
+        rows[session.clientId] = session
+    }
+
+    override suspend fun updateProgress(
+        memberId: Long,
+        clientId: String,
+        performedExercises: String,
+        currentExerciseOrder: Int?,
+        currentSetNo: Int?,
+        restEndsAtEpochMillis: Long?,
+        restExerciseOrder: Int?,
+        restSetNo: Int?,
+    ): Int {
+        val row = find(memberId, clientId, IN_PROGRESS) ?: return 0
+        rows[clientId] =
+            row.copy(
+                performedExercises = performedExercises,
+                currentExerciseOrder = currentExerciseOrder,
+                currentSetNo = currentSetNo,
+                restEndsAtEpochMillis = restEndsAtEpochMillis,
+                restExerciseOrder = restExerciseOrder,
+                restSetNo = restSetNo,
+            )
+        return 1
+    }
+
+    override suspend fun finish(
+        memberId: Long,
+        clientId: String,
+        endedAt: String,
+    ): Int {
+        val row = find(memberId, clientId, IN_PROGRESS) ?: return 0
+        rows[clientId] =
+            row.copy(
+                state = "PENDING_UPLOAD",
+                endedAt = endedAt,
+                restEndsAtEpochMillis = null,
+                restExerciseOrder = null,
+                restSetNo = null,
+            )
+        return 1
+    }
+
+    override suspend fun getUnsent(memberId: Long) =
+        rows.values
+            .filter { it.memberId == memberId && it.state in setOf("PENDING_UPLOAD", "UPLOADING", "NEEDS_ATTENTION") }
+            .sortedBy { it.startedAt }
+
+    override suspend fun countUnsent(memberId: Long) = rows.values.count { it.memberId == memberId && it.state != "SAVED" }
+
+    override suspend fun updateUploadState(
+        memberId: Long,
+        clientId: String,
+        state: String,
+    ) {
+        val row = find(memberId, clientId)?.takeIf { it.state != IN_PROGRESS } ?: return
+        rows[clientId] = row.copy(state = state)
+    }
+
+    override suspend fun deleteInProgress(
+        memberId: Long,
+        clientId: String,
+    ) {
+        if (find(memberId, clientId, IN_PROGRESS) != null) rows.remove(clientId)
+    }
+
+    private companion object {
+        const val IN_PROGRESS = "IN_PROGRESS"
+    }
+}

@@ -27,6 +27,7 @@ object DatabaseModule {
     ): NyamDatabase =
         Room
             .databaseBuilder(context, NyamDatabase::class.java, NyamDatabase.DATABASE_NAME)
+            .addMigrations(NyamDatabase.MIGRATION_3_4)
             .apply {
                 // debug에서만: 마이그레이션이 없는 버전 상승과, 브랜치를 오가다 생기는 버전 하강에서 로컬 DB를 지우고 새로 만든다.
                 // 이 호출 하나가 하강도 덮는다. fallbackToDestructiveMigrationOnDowngrade를 뒤에 더하면 상승 쪽 허용이 꺼진다.

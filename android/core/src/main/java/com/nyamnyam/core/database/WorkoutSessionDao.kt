@@ -1,17 +1,91 @@
 package com.nyamnyam.core.database
 
 import androidx.room.Dao
+import androidx.room.Insert
 import androidx.room.Query
-import androidx.room.Upsert
+import androidx.room.Transaction
 
 /**
- * 운동 세션 DAO 자리표시. feature의 Repository 구현만 받는다(규칙 viewmodel-repository-only·feature-no-room).
+ * 운동 세션 DAO. feature의 Repository 구현만 받는다(규칙 viewmodel-repository-only·feature-no-room).
+ * 모든 쿼리가 소유 회원 ID를 받는다. 다른 회원의 행은 읽지도 바꾸지도 않는다(요구사항 2.9장).
  */
 @Dao
 interface WorkoutSessionDao {
-    @Upsert
-    suspend fun upsert(session: WorkoutSessionEntity)
+    @Query("SELECT * FROM workout_session WHERE memberId = :memberId AND state = 'IN_PROGRESS'")
+    suspend fun getInProgress(memberId: Long): WorkoutSessionEntity?
 
-    @Query("SELECT * FROM workout_session WHERE uploadState = :uploadState")
-    suspend fun findByUploadState(uploadState: String): List<WorkoutSessionEntity>
+    @Query("SELECT * FROM workout_session WHERE memberId = :memberId AND clientId = :clientId")
+    suspend fun get(
+        memberId: Long,
+        clientId: String,
+    ): WorkoutSessionEntity?
+
+    /** 그 회원의 진행 중 세션이 없을 때만 넣는다. 회원당 진행 중 하나다(REQ-WORKOUT-09, 플랜 Q2). 넣었으면 true */
+    @Transaction
+    suspend fun insertIfNoneInProgress(session: WorkoutSessionEntity): Boolean {
+        if (getInProgress(session.memberId) != null) return false
+        insert(session)
+        return true
+    }
+
+    @Insert
+    suspend fun insert(session: WorkoutSessionEntity)
+
+    /**
+     * 진행 중 세션의 종료 당시 구성·진행 위치·휴식만 바꾼다. 시작 구성과 출처는 바꾸지 않는다(D50).
+     * 상태 조건을 같은 문장에 두어 종료·취소와 겹쳐도 끝난 세션을 되살리지 않는다. 바뀐 행 수를 돌려준다
+     */
+    @Query(
+        "UPDATE workout_session SET performedExercises = :performedExercises, " +
+            "currentExerciseOrder = :currentExerciseOrder, currentSetNo = :currentSetNo, " +
+            "restEndsAtEpochMillis = :restEndsAtEpochMillis, restExerciseOrder = :restExerciseOrder, restSetNo = :restSetNo " +
+            "WHERE memberId = :memberId AND clientId = :clientId AND state = 'IN_PROGRESS'",
+    )
+    suspend fun updateProgress(
+        memberId: Long,
+        clientId: String,
+        performedExercises: String,
+        currentExerciseOrder: Int?,
+        currentSetNo: Int?,
+        restEndsAtEpochMillis: Long?,
+        restExerciseOrder: Int?,
+        restSetNo: Int?,
+    ): Int
+
+    /** 진행 중 세션을 종료해 전송 대기로 둔다. 휴식은 함께 끝낸다. 바뀐 행 수를 돌려준다 */
+    @Query(
+        "UPDATE workout_session SET state = 'PENDING_UPLOAD', endedAt = :endedAt, " +
+            "restEndsAtEpochMillis = NULL, restExerciseOrder = NULL, restSetNo = NULL " +
+            "WHERE memberId = :memberId AND clientId = :clientId AND state = 'IN_PROGRESS'",
+    )
+    suspend fun finish(
+        memberId: Long,
+        clientId: String,
+        endedAt: String,
+    ): Int
+
+    /** 종료했지만 서버 저장 완료가 아닌 기록. 시작 시각 순이다 */
+    @Query(
+        "SELECT * FROM workout_session WHERE memberId = :memberId " +
+            "AND state IN ('PENDING_UPLOAD', 'UPLOADING', 'NEEDS_ATTENTION') ORDER BY startedAt",
+    )
+    suspend fun getUnsent(memberId: Long): List<WorkoutSessionEntity>
+
+    /** 로그아웃 안내의 미전송 건수(Member). 진행 중 세션과 서버 저장 완료가 아닌 종료 기록을 센다(플랜 Q3) */
+    @Query("SELECT COUNT(*) FROM workout_session WHERE memberId = :memberId AND state != 'SAVED'")
+    suspend fun countUnsent(memberId: Long): Int
+
+    @Query("UPDATE workout_session SET state = :state WHERE memberId = :memberId AND clientId = :clientId AND state != 'IN_PROGRESS'")
+    suspend fun updateUploadState(
+        memberId: Long,
+        clientId: String,
+        state: String,
+    )
+
+    /** 진행 중 세션만 지운다(D41). 종료한 기록은 지우지 않는다(D46) */
+    @Query("DELETE FROM workout_session WHERE memberId = :memberId AND clientId = :clientId AND state = 'IN_PROGRESS'")
+    suspend fun deleteInProgress(
+        memberId: Long,
+        clientId: String,
+    )
 }

@@ -1,0 +1,304 @@
+package com.nyamnyam.feature.workout.data
+
+import com.nyamnyam.core.network.NetworkJson
+import com.nyamnyam.core.network.generated.model.WorkoutSessionExerciseRequest
+import com.nyamnyam.core.network.generated.model.WorkoutSessionSetRequest
+import com.nyamnyam.feature.workout.data.model.RecordType
+import com.nyamnyam.feature.workout.data.model.SessionExercise
+import com.nyamnyam.feature.workout.data.model.SessionPosition
+import com.nyamnyam.feature.workout.data.model.SessionRest
+import com.nyamnyam.feature.workout.data.model.SessionSet
+import com.nyamnyam.feature.workout.data.model.SessionSource
+import com.nyamnyam.feature.workout.data.model.SetStatus
+import com.nyamnyam.feature.workout.data.model.SetValues
+import com.nyamnyam.feature.workout.data.model.WeightType
+import com.nyamnyam.feature.workout.data.model.WorkoutSession
+import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
+
+/** 플랜 S15P31E101-112 T7-T10·T12 */
+class DefaultWorkoutSessionRepositoryTest {
+    private val dao = FakeWorkoutSessionDao()
+    private var memberId: Long? = 1
+    private val repository = DefaultWorkoutSessionRepository(dao) { memberId }
+
+    @Test
+    fun loggedOutSeesNothing() =
+        runTest {
+            repository.start(session())
+            repository.finish("s1", START.plusSeconds(600))
+            repository.start(session(clientId = "s2"))
+            memberId = null
+
+            assertNull(repository.getActiveSession())
+            assertTrue(repository.getUnsentSessions().isEmpty())
+            assertFalse(repository.start(session(clientId = "s3")))
+            repository.updateActive(session(clientId = "s2").copy(position = SessionPosition(2, 1)))
+            repository.cancel("s2")
+
+            assertNull(dao.rows["s3"])
+            assertNull(dao.rows.getValue("s2").currentExerciseOrder)
+            // 숨긴 기록은 지우지 않는다
+            assertEquals(setOf("s1", "s2"), dao.rows.keys)
+        }
+
+    @Test
+    fun sameMemberRelogin() =
+        runTest {
+            val saved = session().copy(position = SessionPosition(1, 2))
+            repository.start(saved)
+
+            memberId = null
+            assertNull(repository.getActiveSession())
+            memberId = 2
+            assertNull(repository.getActiveSession())
+            assertTrue(repository.start(session(clientId = "b1")))
+            memberId = 1
+
+            assertEquals(saved, repository.getActiveSession())
+        }
+
+    @Test
+    fun roundTripKeepsUploadFields() =
+        runTest {
+            val full = fullSession()
+            repository.start(full)
+            // 마지막 완료 세트와 같은 순간(소수 6자리)에 종료한다(리뷰 F1)
+            repository.finish(full.clientId, LAST_COMPLETED)
+
+            val restored = repository.getUnsentSessions().single()
+            assertEquals(full.copy(state = WorkoutSessionState.PENDING_UPLOAD, endedAt = LAST_COMPLETED, rest = null), restored)
+            assertFalse(
+                restored.endedAt!!.isBefore(
+                    restored.performedExercises
+                        .flatMap { it.sets }
+                        .mapNotNull { it.completedAt }
+                        .max(),
+                ),
+            )
+
+            // 저장된 JSON은 업로드 계약 DTO로 그대로 읽힌다
+            val row = dao.rows.getValue(full.clientId)
+            val performed = NetworkJson.decodeFromString<List<WorkoutSessionExerciseRequest>>(row.performedExercises)
+            val start = NetworkJson.decodeFromString<List<WorkoutSessionExerciseRequest>>(row.startExercises)
+            assertEquals(2, start.size)
+            assertEquals(listOf(1, 2, 3), performed.map { it.sortOrder })
+            assertEquals(listOf(1, 2, null), performed.map { it.originStartOrder })
+            assertEquals(listOf(false, true, false), performed.map { it.skipped })
+            assertEquals(WorkoutSessionExerciseRequest.WeightType.ASSISTANCE, performed[1].weightType)
+            val bench = performed[0].sets
+            assertEquals(WorkoutSessionSetRequest.Status.COMPLETED, bench[0].status)
+            assertEquals(BigDecimal("62.25"), bench[0].actual!!.weightKg)
+            assertEquals("2026-10-26T10:05:00+09:00", bench[0].completedAt)
+            assertEquals(listOf(1, null), bench.map { it.originStartSetNo })
+            assertNull(bench[1].actual)
+            assertEquals(WorkoutSessionSetRequest.Status.SKIPPED, performed[1].sets[1].status)
+            assertEquals(45, performed[2].sets[0].actual!!.durationSeconds)
+            assertEquals("2026-10-26T10:20:00.123456+09:00", performed[2].sets[0].completedAt)
+            assertEquals(performed[2].sets[0].completedAt, row.endedAt)
+            assertEquals(1L, row.routineId)
+            assertEquals("상체 A", row.routineName)
+            assertEquals(11L, row.scheduleId)
+            assertEquals("2026-10-26", row.scheduledDate)
+        }
+
+    @Test
+    fun updateKeepsStartConfig() =
+        runTest {
+            val full = fullSession()
+            repository.start(full)
+            val changed =
+                full.copy(
+                    startExercises = emptyList(),
+                    source = null,
+                    performedExercises = full.performedExercises.take(1),
+                    position = SessionPosition(1, 2),
+                    rest = null,
+                )
+            repository.updateActive(changed)
+
+            val restored = repository.getActiveSession()!!
+            assertEquals(full.startExercises, restored.startExercises)
+            assertEquals(full.source, restored.source)
+            assertEquals(changed.performedExercises, restored.performedExercises)
+            assertEquals(SessionPosition(1, 2), restored.position)
+            assertNull(restored.rest)
+        }
+
+    @Test
+    fun finishThenUnsent() =
+        runTest {
+            val completed = SessionSet(1, null, SetValues(reps = 10), SetValues(reps = 10), SetStatus.COMPLETED, LAST_COMPLETED)
+            repository.start(
+                session().copy(
+                    performedExercises = listOf(exercise(1, null, 5, "푸시업", RecordType.REPS, WeightType.NONE, listOf(completed))),
+                ),
+            )
+            repository.finish("s1", LAST_COMPLETED)
+
+            assertNull(repository.getActiveSession())
+            val ended = repository.getUnsentSessions().single()
+            assertEquals(LAST_COMPLETED, ended.endedAt)
+            assertFalse(
+                ended.endedAt!!.isBefore(
+                    ended.performedExercises
+                        .single()
+                        .sets
+                        .single()
+                        .completedAt,
+                ),
+            )
+            assertEquals(1, dao.countUnsent(1))
+
+            repository.setUploadState("s1", WorkoutSessionState.SAVED)
+            assertTrue(repository.getUnsentSessions().isEmpty())
+            // 종료 뒤에는 새 운동을 시작할 수 있다
+            assertTrue(repository.start(session(clientId = "s2")))
+            assertNotNull(repository.getActiveSession())
+        }
+
+    @Test
+    fun oneActivePerMemberAndCancel() =
+        runTest {
+            assertTrue(repository.start(session()))
+            assertFalse(repository.start(session(clientId = "s2")))
+
+            repository.cancel("s1")
+
+            assertNull(repository.getActiveSession())
+            assertTrue(dao.rows.isEmpty())
+        }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun uploadStateCannotReturnToInProgress() =
+        runTest {
+            repository.setUploadState("s1", WorkoutSessionState.IN_PROGRESS)
+        }
+
+    private fun session(clientId: String = "s1") =
+        WorkoutSession(
+            clientId = clientId,
+            startedAt = START,
+            source = null,
+            startExercises = emptyList(),
+            performedExercises = emptyList(),
+        )
+
+    /** 루틴·일정 출처, 시작 2종목, 종료 구성에 부분 건너뜀·보조 중량·추가 시간 종목이 있는 세션 */
+    private fun fullSession(): WorkoutSession {
+        val benchStart =
+            exercise(
+                1,
+                null,
+                42,
+                "바벨 벤치프레스",
+                RecordType.WEIGHT_REPS,
+                WeightType.EXTERNAL,
+                listOf(pending(1, null, SetValues(BigDecimal("60.00"), 8))),
+            )
+        val pullUpStart =
+            exercise(
+                2,
+                null,
+                77,
+                "어시스트 풀업",
+                RecordType.WEIGHT_REPS,
+                WeightType.ASSISTANCE,
+                listOf(pending(1, null, SetValues(BigDecimal("20"), 10)), pending(2, null, SetValues(BigDecimal("20"), 10))),
+            )
+        val performed =
+            listOf(
+                benchStart.copy(
+                    originStartOrder = 1,
+                    sets =
+                        listOf(
+                            SessionSet(
+                                1,
+                                1,
+                                SetValues(BigDecimal("60.00"), 8),
+                                SetValues(BigDecimal("62.25"), 7),
+                                SetStatus.COMPLETED,
+                                START.plusSeconds(300),
+                            ),
+                            pending(2, null, SetValues(BigDecimal("60.00"), 8)),
+                        ),
+                ),
+                pullUpStart.copy(
+                    originStartOrder = 2,
+                    skipped = true,
+                    sets =
+                        listOf(
+                            SessionSet(
+                                1,
+                                1,
+                                SetValues(BigDecimal("20"), 10),
+                                SetValues(BigDecimal("20"), 10),
+                                SetStatus.COMPLETED,
+                                START.plusSeconds(900),
+                            ),
+                            SessionSet(2, 2, SetValues(BigDecimal("20"), 10), null, SetStatus.SKIPPED, null),
+                        ),
+                ),
+                exercise(
+                    3,
+                    null,
+                    90,
+                    "플랭크",
+                    RecordType.DURATION,
+                    WeightType.NONE,
+                    listOf(
+                        SessionSet(
+                            1,
+                            null,
+                            SetValues(durationSeconds = 60),
+                            SetValues(durationSeconds = 45),
+                            SetStatus.COMPLETED,
+                            LAST_COMPLETED,
+                        ),
+                    ),
+                ),
+            )
+        return WorkoutSession(
+            clientId = "full",
+            startedAt = START,
+            source = SessionSource(routineId = 1, routineName = "상체 A", scheduleId = 11, scheduledDate = LocalDate.of(2026, 10, 26)),
+            startExercises = listOf(benchStart, pullUpStart),
+            performedExercises = performed,
+            position = SessionPosition(3, 1),
+            rest = SessionRest(START.plusSeconds(1290), 3, 1),
+        )
+    }
+
+    private fun exercise(
+        order: Int,
+        origin: Int?,
+        exerciseId: Long,
+        name: String,
+        recordType: RecordType,
+        weightType: WeightType,
+        sets: List<SessionSet>,
+    ) = SessionExercise(order, origin, exerciseId, name, recordType, weightType, 90, false, sets)
+
+    private fun pending(
+        setNo: Int,
+        origin: Int?,
+        target: SetValues,
+    ) = SessionSet(setNo, origin, target, null, SetStatus.PENDING, null)
+
+    private companion object {
+        /** 2026-10-26 10:00 한국 시각 */
+        val START: Instant = Instant.parse("2026-10-26T01:00:00Z")
+
+        /** 소수 6자리 완료 시각. 밀리초로 자르면 같은 순간의 종료가 완료보다 앞선다(리뷰 F1) */
+        val LAST_COMPLETED: Instant = START.plusSeconds(1200).plusNanos(123_456_000)
+    }
+}

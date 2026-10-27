@@ -84,7 +84,11 @@ android {
         abortOnError = true
     }
 
+    // Room 테스트가 Robolectric에서 스키마 JSON을 assets로 읽는다(MigrationTestHelper, S15P31E101-112)
+    sourceSets.getByName("test").assets.srcDir("$projectDir/schemas")
+
     testOptions {
+        unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.testLogging {
                 events("failed")
@@ -134,6 +138,9 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    // Room DAO·마이그레이션을 JVM에서 검사한다(S15P31E101-112)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.room.testing)
 }
 
 // 의존성 버전을 gradle.lockfile로 고정한다. 의존성을 바꾸면 android/README.md의 --write-locks 명령으로 다시 만든다(S15P31E101-165)
