@@ -71,6 +71,7 @@ class MyActions(
     val onOpenWeightRecords: () -> Unit = {},
     val onRetryLoad: () -> Unit = {},
     val onLogout: () -> Unit = {},
+    val onWithdraw: () -> Unit = {},
 )
 
 /**
@@ -78,7 +79,7 @@ class MyActions(
  * 상태 수집과 일회성 이벤트 처리는 [MyRoute]가 맡는다.
  *
  * 화면 설계 my에서 Member 자료로 그릴 수 있는 부분만 둔다. 설정·알림·워치 연결·고객센터·약관은 MVP1에서 뺀다. 앱바 "마이", 닉네임과 "프로필 수정", 목표·하루 목표·몸무게 요약(하루 목표는 값 없이 자리만),
- * "내 정보" 목록, 로그아웃, 버전이다. 탭 루트 화면이라 앱바에 뒤로가 없다(규격 6.2). 프로필 사진 자리에는 고정 꾸기 그림을 둔다(Q-MEMBER-14).
+ * "내 정보" 목록, 로그아웃, 탈퇴 입구(S15P31E101-286 설계 결정 1), 버전이다. 탭 루트 화면이라 앱바에 뒤로가 없다(규격 6.2). 프로필 사진 자리에는 고정 꾸기 그림을 둔다(Q-MEMBER-14).
  * 프로필을 불러오지 못해도 로그아웃과 버전은 보인다.
  *
  * @param versionName 아래에 보여 줄 앱 버전. :app이 넘긴다
@@ -113,6 +114,13 @@ fun MyScreen(
                     title = if (uiState.isLoggingOut) MyTexts.LOGGING_OUT else MyTexts.LOGOUT,
                     onClick = actions.onLogout,
                     enabled = !uiState.isLoggingOut && !uiState.loggedOut,
+                )
+                // 탈퇴는 안내 화면과 확인 대화상자를 거친다(S15P31E101-286 설계 결정 1). 로그아웃 중에는 들어가지 않는다
+                KkugiListItem(
+                    title = MyTexts.WITHDRAW,
+                    onClick = actions.onWithdraw,
+                    enabled = !uiState.isLoggingOut && !uiState.loggedOut,
+                    showChevron = true,
                 )
                 Text(
                     text = MyTexts.version(versionName),

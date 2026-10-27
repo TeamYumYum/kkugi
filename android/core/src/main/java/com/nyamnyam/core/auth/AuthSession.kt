@@ -30,6 +30,12 @@ enum class SignOutReason {
 
     /** 재발급이 거절됐다. 14일 넘게 쓰지 않았거나 다른 곳에서 로그아웃됐다. 로그인 화면이 만료 안내를 한 번 보인다 */
     EXPIRED,
+
+    /**
+     * 회원이 탈퇴했다. 이 폰에서 탈퇴했거나, 다른 기기에서 탈퇴해 서버가 `MEMBER_WITHDRAWN`을 돌려줬다(S15P31E101-286 설계 결정 7·8).
+     * 로그인 화면이 탈퇴 안내를 한 번 보인다
+     */
+    WITHDRAWN,
 }
 
 /**
@@ -38,10 +44,14 @@ enum class SignOutReason {
  *
  * 401 재발급 인증기([com.nyamnyam.core.network.TokenAuthenticator])가 OkHttp 스레드에서 부르므로 메서드는 어느 스레드에서 불러도 된다.
  * 로그인한 회원의 ID도 여기서 낸다([CurrentMemberProvider], S15P31E101-250).
+ *
+ * @param cleaners 탈퇴 때 부를 로컬 데이터 정리기(S15P31E101-286 설계 결정 5). 정리기가 네트워크를 쓰는 Repository에 닿을 수 있어
+ * 의존 순환을 피하려고 필요할 때 꺼낸다
  */
 class AuthSession(
     private val tokenStore: AuthTokenStore,
     private val sessionStore: MemberSessionStore,
+    private val cleaners: () -> Set<MemberLocalDataCleaner> = { emptySet() },
 ) : CurrentMemberProvider {
     private val _state = MutableStateFlow<AuthState>(AuthState.Unknown)
     val state: StateFlow<AuthState> = _state.asStateFlow()
@@ -131,6 +141,54 @@ class AuthSession(
     /** 만료 안내를 보일 차례이면 참을 돌려주고 이유를 지운다. 안내는 한 번만 나온다 */
     fun consumeExpiredNotice(): Boolean =
         _state.compareAndSet(AuthState.SignedOut(SignOutReason.EXPIRED), AuthState.SignedOut(SignOutReason.NONE))
+
+    /**
+     * 이 폰에서 탈퇴 API가 성공한 뒤 부른다(S15P31E101-286 설계 결정 4). 그 회원의 로컬 데이터를 정리기로 먼저 지우고, 토큰과 세션 전체
+     * (마지막 제공자 포함)를 지운 뒤 탈퇴로 로그아웃한다. 정리기를 먼저 부르는 것은 중간에 앱이 끝나도 토큰이 남아, 다음 요청의
+     * `MEMBER_WITHDRAWN`이 정리를 다시 하게 하려는 것이다. 정리기 하나가 실패해도 나머지와 로그아웃은 계속한다
+     */
+    suspend fun withdrawLocally() {
+        signOutLock.withLock { clearWithdrawn() }
+    }
+
+    /**
+     * 보호 API가 401 `MEMBER_WITHDRAWN`을 돌려줬을 때(설계 결정 7). 저장된 액세스 토큰이 [sentAccessToken]과 같을 때만 [withdrawLocally]와
+     * 같이 정리한다. 그 사이 로그아웃했거나 다른 회원으로 로그인했으면 아무것도 하지 않는다
+     */
+    suspend fun withdrawn(sentAccessToken: String) {
+        signOutLock.withLock {
+            val current = ignoringFailure { tokenStore.read() } ?: return
+            if (current.accessToken != sentAccessToken) return
+            clearWithdrawn()
+        }
+    }
+
+    /**
+     * 재발급 응답이 401 `MEMBER_WITHDRAWN`일 때(7장 U5). 저장된 리프레시 토큰이 [rejectedRefreshToken]과 같을 때만 [withdrawLocally]와 같이
+     * 정리한다
+     */
+    suspend fun withdrawnOnRefresh(rejectedRefreshToken: String) {
+        signOutLock.withLock {
+            val current = ignoringFailure { tokenStore.read() } ?: return
+            if (current.refreshToken != rejectedRefreshToken) return
+            clearWithdrawn()
+        }
+    }
+
+    /** 탈퇴 안내를 보일 차례이면 참을 돌려주고 이유를 지운다. 안내는 한 번만 나온다 */
+    fun consumeWithdrawnNotice(): Boolean =
+        _state.compareAndSet(AuthState.SignedOut(SignOutReason.WITHDRAWN), AuthState.SignedOut(SignOutReason.NONE))
+
+    /** [signOutLock] 안에서만 부른다. 회원 ID를 읽지 못했으면 정리기는 건너뛰고 로그아웃만 한다 */
+    private suspend fun clearWithdrawn() {
+        val memberId = ignoringFailure { sessionStore.read().memberId }
+        if (memberId != null) {
+            ignoringFailure { cleaners() }.orEmpty().forEach { cleaner -> ignoringFailure { cleaner.clear(memberId) } }
+        }
+        ignoringFailure { tokenStore.clear() }
+        ignoringFailure { sessionStore.update { MemberSession() } }
+        _state.value = AuthState.SignedOut(SignOutReason.WITHDRAWN)
+    }
 
     /** 저장소 오류가 나도 상태는 로그아웃으로 바꾼다. [signOutLock] 안에서만 부른다 */
     private suspend fun clearLocally(reason: SignOutReason) {

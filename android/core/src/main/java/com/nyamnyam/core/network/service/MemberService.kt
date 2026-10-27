@@ -1,10 +1,12 @@
 package com.nyamnyam.core.network.service
 
 import com.nyamnyam.core.network.generated.model.ApiResponseMemberProfileResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseVoid
 import com.nyamnyam.core.network.generated.model.OnboardingRequest
 import com.nyamnyam.core.network.generated.model.ProfileUpdateRequest
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -31,4 +33,11 @@ interface MemberService {
     suspend fun updateProfile(
         @Body body: ProfileUpdateRequest,
     ): Response<ApiResponseMemberProfileResponse>
+
+    /**
+     * 탈퇴한다(REQ-MEMBER-10, 계약 operationId `withdraw`). 성공은 200 `data: null`이고, 이미 탈퇴했어도 200이다.
+     * 온보딩 전 회원도 부를 수 있다. 토큰이 없거나 틀리면 401이다
+     */
+    @DELETE("api/v1/members/me")
+    suspend fun withdraw(): Response<ApiResponseVoid>
 }

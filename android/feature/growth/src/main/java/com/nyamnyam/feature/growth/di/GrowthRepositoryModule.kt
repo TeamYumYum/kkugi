@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.growth.di
 
+import com.nyamnyam.core.auth.MemberLocalDataCleaner
 import com.nyamnyam.feature.growth.data.DefaultGrowthRepository
 import com.nyamnyam.feature.growth.data.GrowthEntranceStore
 import com.nyamnyam.feature.growth.data.GrowthRepository
@@ -8,6 +9,7 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 
 /**
  * feature가 자기 Repository 바인딩을 제공한다(ADR-06). 테스트에서 바꿔치기하려면 @TestInstallIn으로 이 모듈을 대체한다.
@@ -21,4 +23,9 @@ abstract class GrowthRepositoryModule {
 
     @Binds
     abstract fun bindGrowthEntranceStore(store: SharedPreferencesGrowthEntranceStore): GrowthEntranceStore
+
+    /** 탈퇴 때 입장 연출 기억을 지운다(S15P31E101-286 설계 결정 5) */
+    @Binds
+    @IntoSet
+    abstract fun bindGrowthEntranceCleaner(store: SharedPreferencesGrowthEntranceStore): MemberLocalDataCleaner
 }

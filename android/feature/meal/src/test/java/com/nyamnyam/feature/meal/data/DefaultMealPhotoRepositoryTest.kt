@@ -135,6 +135,21 @@ class DefaultMealPhotoRepositoryTest {
         assertTrue(outside.exists())
     }
 
+    /** 플랜 S15P31E101-286 T9. 탈퇴 정리는 촬영 폴더의 임시 파일만 지운다 */
+    @Test
+    fun withdrawalCleanerDeletesCaptures() =
+        runTest {
+            val repository = repository()
+            repository.newCaptureFile().writeBytes(byteArrayOf(1))
+            repository.newCaptureFile().writeBytes(byteArrayOf(2))
+            val outside = File(context.cacheDir, "keep-on-withdrawal.txt").apply { writeBytes(byteArrayOf(3)) }
+
+            MealCaptureCleaner(context).clear(memberId = 7)
+
+            assertEquals(0, captureDir.list()!!.size)
+            assertTrue(outside.exists())
+        }
+
     private fun captureUri(name: String) = "content://${context.packageName}${DefaultMealPhotoRepository.AUTHORITY_SUFFIX}/meal_photo/$name"
 
     private fun repository(service: FakeMealPhotoService = FakeMealPhotoService("{}")) = DefaultMealPhotoRepository(context, service)

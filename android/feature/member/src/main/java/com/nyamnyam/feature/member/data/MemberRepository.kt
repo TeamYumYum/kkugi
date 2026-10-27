@@ -9,6 +9,7 @@ import com.nyamnyam.feature.member.data.model.ProfileLoadResult
 import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
 import com.nyamnyam.feature.member.data.model.SocialProvider
 import com.nyamnyam.feature.member.data.model.StartDestination
+import com.nyamnyam.feature.member.data.model.WithdrawalResult
 
 /**
  * ViewModel이 의존하는 유일한 데이터 창구(ADR-04, 규칙 viewmodel-repository-only).
@@ -73,4 +74,14 @@ interface MemberRepository {
 
     /** 로그인이 만료돼 로그아웃됐으면 참을 돌려주고 그 이유를 지운다. 로그인 화면이 만료 안내를 한 번만 보이는 데 쓴다(Q-MEMBER-03) */
     suspend fun takeExpiredNotice(): Boolean
+
+    /**
+     * 탈퇴한다(REQ-MEMBER-10, S15P31E101-286 설계 결정 3·4). 서버가 받으면 마지막 제공자가 카카오일 때 카카오 연결을 끊고(실패는 무시),
+     * 이 폰의 토큰·세션·로컬 데이터를 지운다. 서버에 닿지 못하거나 서버 오류면 아무것도 지우지 않고 [WithdrawalResult.Failure]다.
+     * 실패를 던지지 않는다
+     */
+    suspend fun withdraw(): WithdrawalResult
+
+    /** 탈퇴로 로그아웃됐으면 참을 돌려주고 그 이유를 지운다. 로그인 화면이 탈퇴 안내를 한 번만 보이는 데 쓴다(설계 결정 8) */
+    suspend fun takeWithdrawnNotice(): Boolean
 }

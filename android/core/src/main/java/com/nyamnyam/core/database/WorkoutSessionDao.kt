@@ -88,4 +88,11 @@ interface WorkoutSessionDao {
         memberId: Long,
         clientId: String,
     )
+
+    /**
+     * 그 회원의 세션을 상태와 관계없이 모두 지운다. 회원 탈퇴 때만 쓴다(S15P31E101-286 설계 결정 6). 회원이 고르는 기록 삭제가 아니므로
+     * 종료 기록 삭제 금지(D46)의 예외다. 다른 회원의 행은 지우지 않는다
+     */
+    @Query("DELETE FROM workout_session WHERE memberId = :memberId")
+    suspend fun deleteAllOfMember(memberId: Long)
 }

@@ -11,6 +11,7 @@ import com.nyamnyam.core.auth.AuthTokenStore
 import com.nyamnyam.core.auth.CurrentMemberProvider
 import com.nyamnyam.core.auth.DataStoreAuthTokenStore
 import com.nyamnyam.core.auth.DataStoreMemberSessionStore
+import com.nyamnyam.core.auth.MemberLocalDataCleaner
 import com.nyamnyam.core.auth.MemberSessionStore
 import com.nyamnyam.core.auth.TinkTokenCipher
 import com.nyamnyam.core.network.BearerInterceptor
@@ -30,6 +31,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
+import javax.inject.Provider
 import javax.inject.Singleton
 
 /**
@@ -61,7 +63,9 @@ object NetworkModule {
     fun provideAuthSession(
         tokenStore: AuthTokenStore,
         sessionStore: MemberSessionStore,
-    ): AuthSession = AuthSession(tokenStore, sessionStore)
+        // 정리기가 Retrofit 서비스를 거쳐 다시 이 바인딩에 닿을 수 있어 Provider로 받아 탈퇴할 때 꺼낸다(S15P31E101-286 설계 결정 5)
+        cleaners: Provider<Set<@JvmSuppressWildcards MemberLocalDataCleaner>>,
+    ): AuthSession = AuthSession(tokenStore, sessionStore) { cleaners.get() }
 
     /** Workout이 로컬 운동 기록의 주인을 가를 때 쓴다(S15P31E101-250) */
     @Provides

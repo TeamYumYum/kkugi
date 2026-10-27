@@ -2,6 +2,7 @@ package com.nyamnyam.feature.member.data
 
 import com.nyamnyam.core.auth.AuthTokenStore
 import com.nyamnyam.core.auth.AuthTokens
+import com.nyamnyam.core.auth.MemberLocalDataCleaner
 import com.nyamnyam.core.auth.MemberSession
 import com.nyamnyam.core.auth.MemberSessionStore
 
@@ -38,6 +39,15 @@ class FakeAuthTokenStore(
     override fun accessTokenForRequest(): String? = tokens?.accessToken
 }
 
+/** 탈퇴 정리기 대역. 지우라고 받은 회원 ID를 차례로 쌓는다 */
+class RecordingCleaner : MemberLocalDataCleaner {
+    val cleared = mutableListOf<Long>()
+
+    override suspend fun clear(memberId: Long) {
+        cleared += memberId
+    }
+}
+
 /** Repository 테스트용 세션 저장소 대역. [failUpdate]면 파일 오류처럼 저장에 실패한다 */
 class FakeMemberSessionStore(
     var session: MemberSession = MemberSession(),
@@ -51,14 +61,26 @@ class FakeMemberSessionStore(
     }
 }
 
-/** 카카오 SDK 로그아웃 대역. 부른 횟수를 세고, [failure]가 있으면 SDK 오류처럼 던진다. 결과를 알리지 않으므로 응답 없는 SDK와 같다 */
+/**
+ * 카카오 SDK 로그아웃·연결 끊기 대역. 부른 횟수를 세고, [failure]·[unlinkFailure]가 있으면 SDK 오류처럼 던진다.
+ * 결과를 알리지 않으므로 응답 없는 SDK와 같다. [onUnlink]는 연결 끊기 중에 할 일(호출 취소 등)이다
+ */
 class FakeKakaoSignOut(
     var failure: Exception? = null,
+    var unlinkFailure: Exception? = null,
+    var onUnlink: () -> Unit = {},
 ) : KakaoSignOut {
     var calls = 0
+    var unlinkCalls = 0
 
     override fun signOut() {
         calls++
         failure?.let { throw it }
+    }
+
+    override fun unlink() {
+        unlinkCalls++
+        onUnlink()
+        unlinkFailure?.let { throw it }
     }
 }

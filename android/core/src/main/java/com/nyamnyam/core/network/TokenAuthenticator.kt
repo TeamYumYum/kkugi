@@ -26,6 +26,9 @@ import java.io.IOException
  *   원래 호출이 취소돼도 재발급 호출은 따로 끝까지 가서 저장한다. 서버는 이미 이전 토큰을 폐기했기 때문이다.
  * - 재발급이 401 `AUTH_REFRESH_INVALID`나 400 `INVALID_INPUT`이면 확정 실패다. [AuthSession.expire]로 로그아웃하고 원래 401을 넘긴다.
  *   연결 실패·시간 초과·5xx·읽을 수 없는 응답은 일시 실패다. 토큰을 두고 [IOException]을 던져 호출자가 `NETWORK`로 받는다.
+ * - 401 `MEMBER_WITHDRAWN`은 회원이 탈퇴했다는 뜻이라 재발급하지 않는다(인증 설계 6장, S15P31E101-286 설계 결정 7). 보낸 토큰이 아직
+ *   저장된 토큰이면 [AuthSession.withdrawn]으로 탈퇴 정리를 하고 원래 401을 넘긴다. 재발급 응답이 401 `MEMBER_WITHDRAWN`이어도
+ *   [AuthSession.withdrawnOnRefresh]로 같은 정리를 한다(플랜 7장 U5).
  *
  * 재시도 요청은 애플리케이션 인터셉터([BearerInterceptor])를 다시 거치지 않으므로 여기서 헤더를 직접 붙인다. 토큰은 로그와 예외 메시지에 남기지 않는다.
  *
@@ -49,7 +52,12 @@ class TokenAuthenticator(
         if (request.url.host != apiHost || BearerInterceptor.isPublicPath(request.url.encodedPath)) return null
         val sentToken =
             request.header(BearerInterceptor.AUTHORIZATION)?.takeIf { it.startsWith(BEARER) }?.removePrefix(BEARER) ?: return null
-        if (errorCode(response) !in REFRESHABLE_CODES) return null
+        val code = errorCode(response)
+        if (code == MEMBER_WITHDRAWN) {
+            blocking(response) { authSession.withdrawn(sentToken) }
+            return null
+        }
+        if (code !in REFRESHABLE_CODES) return null
         synchronized(lock) {
             val current = blocking(response) { tokenStore.read() } ?: return null
             if (current.accessToken != sentToken) return request.withAccessToken(current.accessToken)
@@ -69,6 +77,10 @@ class TokenAuthenticator(
                     response,
                 ) { apiCall({ refreshService.refresh(RefreshTokenRequest(refreshToken = current.refreshToken)) }) { it.data } }
             } catch (e: ApiException) {
+                if (e.status == UNAUTHORIZED_STATUS && e.code == MEMBER_WITHDRAWN) {
+                    blocking(response) { authSession.withdrawnOnRefresh(current.refreshToken) }
+                    return null
+                }
                 if (!e.isRejection()) throw response.failure("토큰을 재발급하지 못했다: ${e.code}", e)
                 blocking(response) { authSession.expire(current.refreshToken) }
                 return null
@@ -136,5 +148,8 @@ class TokenAuthenticator(
         /** 재발급의 확정 실패. 다시 시도해도 풀리지 않으므로 로그아웃한다 */
         const val AUTH_REFRESH_INVALID = "AUTH_REFRESH_INVALID"
         const val INVALID_INPUT = "INVALID_INPUT"
+
+        /** 탈퇴한 회원의 토큰(인증 설계 6장). 재발급하지 않고 탈퇴 정리를 한다 */
+        const val MEMBER_WITHDRAWN = "MEMBER_WITHDRAWN"
     }
 }

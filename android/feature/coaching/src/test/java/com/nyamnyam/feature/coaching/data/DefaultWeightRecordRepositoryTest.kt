@@ -4,6 +4,7 @@ import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseMemberProfileResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseVoid
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordResponse
 import com.nyamnyam.core.network.generated.model.OnboardingRequest
@@ -228,5 +229,7 @@ class DefaultWeightRecordRepositoryTest {
         override suspend fun getProfile(): Response<ApiResponseMemberProfileResponse> = profile()
 
         override suspend fun updateProfile(body: ProfileUpdateRequest): Response<ApiResponseMemberProfileResponse> = error("not used")
+
+        override suspend fun withdraw(): Response<ApiResponseVoid> = error("not used")
     }
 }

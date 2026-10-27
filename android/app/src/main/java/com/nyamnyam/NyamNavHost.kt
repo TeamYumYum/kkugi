@@ -59,6 +59,7 @@ import com.nyamnyam.feature.member.ui.my.MyRoute
 import com.nyamnyam.feature.member.ui.onboarding.OnboardingRoute
 import com.nyamnyam.feature.member.ui.profile.ProfileRoute
 import com.nyamnyam.feature.member.ui.start.StartRoute
+import com.nyamnyam.feature.member.ui.withdrawal.WithdrawalRoute
 import com.nyamnyam.feature.workout.ui.exercisesearch.ExerciseSearchNavigation
 import com.nyamnyam.feature.workout.ui.exercisesearch.ExerciseSearchRoute
 import com.nyamnyam.feature.workout.ui.routineeditor.RoutineEditorNavigation
@@ -152,9 +153,15 @@ private fun NyamNavGraph(
                 versionName = BuildConfig.VERSION_NAME,
                 onEditProfile = { navController.navigateFrom(entry, "profile") },
                 onOpenWeightRecords = { navController.navigateFrom(entry, WEIGHT_RECORDS_ROUTE) },
+                onWithdraw = { navController.navigateFrom(entry, WITHDRAWAL_ROUTE) },
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
                 onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
             )
+        }
+        // 탈퇴 안내와 확인(REQ-MEMBER-10, S15P31E101-286). 마이 화면의 "탈퇴하기"에서 들어온다. 탭 루트가 아니라 탭 바가 숨는다.
+        // 탈퇴하면 로그인 상태가 탈퇴로 바뀌어 [AuthRouteGuard]가 로그인으로 보낸다
+        composable(route = WITHDRAWAL_ROUTE) { entry ->
+            WithdrawalRoute(onBack = { navController.popBackStackFrom(entry) })
         }
         composable(route = "meal-home") { entry ->
             MealHomeRoute(
@@ -328,6 +335,9 @@ internal const val DEV_MENU_ROUTE = "dev-menu"
 
 /** 체중 기록 화면 경로(S15P31E101-71) */
 internal const val WEIGHT_RECORDS_ROUTE = "weight-records"
+
+/** 탈퇴 안내 화면 경로(S15P31E101-286) */
+internal const val WITHDRAWAL_ROUTE = "withdrawal"
 
 /** 개발 메뉴. 탭이 아닌 개발용 화면으로 가는 목록을 둔다. 디버그 빌드에서 홈 로고를 길게 눌러 연다(S15P31E101-194). */
 @Composable

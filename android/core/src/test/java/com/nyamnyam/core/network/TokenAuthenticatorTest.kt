@@ -178,6 +178,45 @@ class TokenAuthenticatorTest {
             }
         }
 
+    /** 플랜 S15P31E101-286 T5. 탈퇴한 회원의 401은 재발급하지 않고 탈퇴로 정리한다(설계 결정 7) */
+    @Test
+    fun memberWithdrawnSignsOutWithoutRefresh() =
+        runTest {
+            authSession.load()
+            server.enqueue(error(401, "MEMBER_WITHDRAWN"))
+
+            val e = expectFailure { callProtected() }
+
+            assertEquals(401, e.status)
+            assertEquals("MEMBER_WITHDRAWN", e.code)
+            val requests = takeAll()
+            assertEquals(1, requests.size)
+            assertTrue(requests.refreshes().isEmpty())
+            assertNull(tokenStore.tokens)
+            assertEquals(MemberSession(), sessionStore.session)
+            assertEquals(AuthState.SignedOut(SignOutReason.WITHDRAWN), authSession.state.value)
+        }
+
+    /** 플랜 S15P31E101-286 T24. 재발급 응답이 401 `MEMBER_WITHDRAWN`이어도 탈퇴로 정리한다(7장 U5) */
+    @Test
+    fun refreshMemberWithdrawnClearsAsWithdrawn() =
+        runTest {
+            authSession.load()
+            server.enqueue(error(401, "UNAUTHORIZED"))
+            server.enqueue(error(401, "MEMBER_WITHDRAWN"))
+
+            val e = expectFailure { callProtected() }
+
+            assertEquals(401, e.status)
+            assertEquals("UNAUTHORIZED", e.code)
+            val requests = takeAll()
+            assertEquals(2, requests.size)
+            assertEquals(1, requests.refreshes().size)
+            assertNull(tokenStore.tokens)
+            assertNull(sessionStore.session.memberId)
+            assertEquals(AuthState.SignedOut(SignOutReason.WITHDRAWN), authSession.state.value)
+        }
+
     @Test
     fun refreshUnreachableKeepsTokens() =
         runTest {

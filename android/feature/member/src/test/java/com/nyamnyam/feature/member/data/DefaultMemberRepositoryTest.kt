@@ -21,6 +21,9 @@ import com.nyamnyam.feature.member.data.model.OnboardingRejection
 import com.nyamnyam.feature.member.data.model.OnboardingResult
 import com.nyamnyam.feature.member.data.model.SocialProvider
 import com.nyamnyam.feature.member.data.model.StartDestination
+import com.nyamnyam.feature.member.data.model.WithdrawalResult
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -53,7 +56,8 @@ class DefaultMemberRepositoryTest {
     private val server = MockWebServer()
     private val tokenStore = FakeAuthTokenStore()
     private val sessionStore = FakeMemberSessionStore()
-    private val authSession = AuthSession(tokenStore, sessionStore)
+    private val cleaner = RecordingCleaner()
+    private val authSession = AuthSession(tokenStore, sessionStore) { setOf(cleaner) }
     private val kakaoSignOut = FakeKakaoSignOut()
     private lateinit var repository: DefaultMemberRepository
 
@@ -559,6 +563,168 @@ class DefaultMemberRepositoryTest {
                 assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), authSession.state.value)
             }
             assertEquals(listOf("/api/v1/auth/logout", "/api/v1/auth/logout"), takeAll().map { it.path })
+        }
+
+    private suspend fun signedIn(lastProvider: String? = "google") {
+        authSession.signIn(AuthTokens("a1", "r1"), MEMBER_ID)
+        sessionStore.session = MemberSession(onboarded = true, lastProvider = lastProvider, memberId = MEMBER_ID)
+    }
+
+    /** 플랜 S15P31E101-286 T10. 서버가 받으면 토큰·세션·로컬 데이터를 지우고 탈퇴로 로그아웃한다(설계 결정 3·4) */
+    @Test
+    fun withdrawCallsDeleteThenClearsLocally() =
+        runTest {
+            val repository = authenticatedRepository()
+            signedIn()
+            server.enqueue(ok())
+
+            val result = repository.withdraw()
+
+            assertEquals(WithdrawalResult.Withdrawn, result)
+            val request = takeAll().single()
+            assertEquals("DELETE", request.method)
+            assertEquals("/api/v1/members/me", request.path)
+            assertEquals("Bearer a1", request.getHeader("Authorization"))
+            assertNull(tokenStore.tokens)
+            assertEquals(MemberSession(), sessionStore.session)
+            assertEquals(listOf(MEMBER_ID), cleaner.cleared)
+            assertEquals(AuthState.SignedOut(SignOutReason.WITHDRAWN), authSession.state.value)
+            // 마지막 제공자가 카카오가 아니면 카카오 연결을 끊지 않는다
+            assertEquals(0, kakaoSignOut.unlinkCalls)
+        }
+
+    /** 플랜 T11. 서버에 닿지 못하면 아무것도 지우지 않는다 */
+    @Test
+    fun withdrawKeepsEverythingOnNetworkFailure() =
+        runTest {
+            val repository = authenticatedRepository()
+            signedIn()
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+
+            assertEquals(WithdrawalResult.Failure, repository.withdraw())
+
+            assertEquals(AuthTokens("a1", "r1"), tokenStore.tokens)
+            assertEquals(MEMBER_ID, sessionStore.session.memberId)
+            assertTrue(cleaner.cleared.isEmpty())
+            assertEquals(AuthState.SignedIn, authSession.state.value)
+        }
+
+    /** 플랜 T12. 서버 오류면 아무것도 지우지 않는다 */
+    @Test
+    fun withdrawKeepsEverythingOnServerError() =
+        runTest {
+            val repository = authenticatedRepository()
+            signedIn()
+            server.enqueue(error(500, "INTERNAL_ERROR"))
+
+            assertEquals(WithdrawalResult.Failure, repository.withdraw())
+
+            assertEquals(AuthTokens("a1", "r1"), tokenStore.tokens)
+            assertTrue(cleaner.cleared.isEmpty())
+            assertEquals(AuthState.SignedIn, authSession.state.value)
+        }
+
+    /** 플랜 T13. 재발급까지 거절되면 만료로 로그아웃된 뒤라 로그인 필요다 */
+    @Test
+    fun withdrawReturnsLoginRequiredWhenRefreshRejected() =
+        runTest {
+            val repository = authenticatedRepository()
+            signedIn()
+            server.enqueue(error(401, "UNAUTHORIZED"))
+            server.enqueue(error(401, "AUTH_REFRESH_INVALID"))
+
+            assertEquals(WithdrawalResult.LoginRequired, repository.withdraw())
+
+            assertNull(tokenStore.tokens)
+            assertEquals(AuthState.SignedOut(SignOutReason.EXPIRED), authSession.state.value)
+        }
+
+    /** 리뷰 U1. 재발급 뒤 다시 보낸 요청도 401이면 인증기가 정리하지 않으므로, 만료로 로그아웃해 탈퇴 화면에 남지 않게 한다 */
+    @Test
+    fun withdrawSignsOutWhenRetriedRequestIsRejected() =
+        runTest {
+            val repository = authenticatedRepository()
+            signedIn()
+            server.enqueue(error(401, "UNAUTHORIZED"))
+            server.enqueue(renewed())
+            server.enqueue(error(401, "UNAUTHORIZED"))
+
+            assertEquals(WithdrawalResult.LoginRequired, repository.withdraw())
+
+            assertNull(tokenStore.tokens)
+            assertTrue(cleaner.cleared.isEmpty())
+            assertEquals(AuthState.SignedOut(SignOutReason.EXPIRED), authSession.state.value)
+        }
+
+    /** 리뷰 U3. 토큰의 회원이 없으면(404) 다시 눌러도 같으므로 로그인 필요로 보고 만료로 로그아웃한다 */
+    @Test
+    fun withdrawReturnsLoginRequiredWhenMemberNotFound() =
+        runTest {
+            val repository = authenticatedRepository()
+            signedIn()
+            server.enqueue(error(404, "NOT_FOUND"))
+
+            assertEquals(WithdrawalResult.LoginRequired, repository.withdraw())
+
+            assertNull(tokenStore.tokens)
+            assertTrue(cleaner.cleared.isEmpty())
+            assertEquals(AuthState.SignedOut(SignOutReason.EXPIRED), authSession.state.value)
+        }
+
+    /** 플랜 T14. 서버가 받은 뒤 호출이 취소돼도 로컬 정리는 끝까지 한다 */
+    @Test
+    fun withdrawFinishesCleanupWhenCancelledAfterSuccess() =
+        runTest {
+            val repository = authenticatedRepository()
+            signedIn(lastProvider = SocialProvider.KAKAO.path)
+            server.enqueue(ok())
+            lateinit var call: Job
+            // 서버 응답을 받은 뒤(연결 끊기 단계) 호출을 취소한다
+            kakaoSignOut.onUnlink = { call.cancel() }
+
+            call = async { repository.withdraw() }
+            call.join()
+
+            assertTrue(call.isCancelled)
+            assertNull(tokenStore.tokens)
+            assertEquals(listOf(MEMBER_ID), cleaner.cleared)
+            assertEquals(AuthState.SignedOut(SignOutReason.WITHDRAWN), authSession.state.value)
+        }
+
+    /** 플랜 T15. 다른 기기에서 탈퇴한 회원은 재발급 없이 로그인으로 간다(설계 결정 7) */
+    @Test
+    fun startDestinationGoesToLoginWhenMemberWithdrawn() =
+        runTest {
+            val repository = authenticatedRepository()
+            tokenStore.tokens = AuthTokens("a1", "r1")
+            sessionStore.session = MemberSession(onboarded = true, memberId = MEMBER_ID)
+            authSession.load()
+            server.enqueue(error(401, "MEMBER_WITHDRAWN"))
+
+            assertEquals(StartDestination.LOGIN, repository.startDestination())
+
+            val requests = takeAll()
+            assertEquals(1, requests.size)
+            assertTrue(requests.none { it.path == "/api/v1/auth/refresh" })
+            assertNull(tokenStore.tokens)
+            assertEquals(AuthState.SignedOut(SignOutReason.WITHDRAWN), authSession.state.value)
+        }
+
+    /** 플랜 T32. 카카오로 로그인했으면 연결을 끊고, 끊기에 실패해도 탈퇴는 끝난다(7장 U4) */
+    @Test
+    fun withdrawUnlinksKakaoEvenIfUnlinkFails() =
+        runTest {
+            val repository = authenticatedRepository()
+            signedIn(lastProvider = SocialProvider.KAKAO.path)
+            kakaoSignOut.unlinkFailure = IllegalStateException("카카오 SDK 오류")
+            server.enqueue(ok())
+
+            assertEquals(WithdrawalResult.Withdrawn, repository.withdraw())
+
+            assertEquals(1, kakaoSignOut.unlinkCalls)
+            assertEquals(0, kakaoSignOut.calls)
+            assertNull(tokenStore.tokens)
+            assertEquals(AuthState.SignedOut(SignOutReason.WITHDRAWN), authSession.state.value)
         }
 
     private companion object {

@@ -1,13 +1,16 @@
 package com.nyamnyam.feature.meal.di
 
+import com.nyamnyam.core.auth.MemberLocalDataCleaner
 import com.nyamnyam.core.network.service.MealPhotoService
 import com.nyamnyam.feature.meal.data.DefaultMealPhotoRepository
+import com.nyamnyam.feature.meal.data.MealCaptureCleaner
 import com.nyamnyam.feature.meal.data.MealPhotoRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.create
@@ -24,6 +27,11 @@ import javax.inject.Singleton
 abstract class MealPhotoModule {
     @Binds
     abstract fun bindMealPhotoRepository(repository: DefaultMealPhotoRepository): MealPhotoRepository
+
+    /** 탈퇴 때 남은 촬영 임시 파일을 지운다(S15P31E101-286 설계 결정 5) */
+    @Binds
+    @IntoSet
+    abstract fun bindMealCaptureCleaner(cleaner: MealCaptureCleaner): MemberLocalDataCleaner
 
     companion object {
         private const val UPLOAD_TIMEOUT_SECONDS = 30L

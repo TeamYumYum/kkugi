@@ -165,6 +165,23 @@ class LoginViewModelTest {
             assertTrue(again.isEmpty())
         }
 
+    /** 플랜 S15P31E101-286 T22. 탈퇴로 들어오면 탈퇴 안내를 한 번 보이고, 다시 들어와도 또 보이지 않는다(설계 결정 8) */
+    @Test
+    fun withdrawnSessionShowsNoticeOnce() =
+        runTest {
+            val repository = FakeMemberRepository(withdrawnNotice = true)
+            val first = collectEvents(LoginViewModel(repository))
+            advanceUntilIdle()
+
+            assertEquals(listOf(LoginEvent.ShowMessage(LoginMessage.WITHDRAWN)), first)
+            assertFalse(repository.withdrawnNotice)
+
+            val again = collectEvents(LoginViewModel(repository))
+            advanceUntilIdle()
+
+            assertTrue(again.isEmpty())
+        }
+
     /** 직접 로그아웃했거나 처음 들어온 경우에는 안내하지 않는다 */
     @Test
     fun logoutShowsNoNotice() =

@@ -88,6 +88,10 @@ class FakeWorkoutSessionDao : WorkoutSessionDao {
         if (find(memberId, clientId, IN_PROGRESS) != null) rows.remove(clientId)
     }
 
+    override suspend fun deleteAllOfMember(memberId: Long) {
+        rows.values.removeAll { it.memberId == memberId }
+    }
+
     private companion object {
         const val IN_PROGRESS = "IN_PROGRESS"
     }

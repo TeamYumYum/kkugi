@@ -2,6 +2,7 @@ package com.nyamnyam.feature.growth.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.nyamnyam.core.auth.MemberLocalDataCleaner
 import com.nyamnyam.feature.growth.data.model.EntranceMemory
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -41,12 +42,14 @@ interface GrowthEntranceStore {
 /**
  * OS의 `SharedPreferences`(파일 `growth_entrance`)에 날짜를 ISO 문자열로 저장한다(설계 결정 19).
  * 토큰이나 인증 정보가 아니라 화면 연출용 날짜 두 개다. 읽지 못한 값은 없는 것으로 본다.
+ * 회원이 탈퇴하면 그 회원의 값을 지운다([MemberLocalDataCleaner], S15P31E101-286 설계 결정 5).
  */
 class SharedPreferencesGrowthEntranceStore
     @Inject
     constructor(
         @ApplicationContext context: Context,
-    ) : GrowthEntranceStore {
+    ) : GrowthEntranceStore,
+        MemberLocalDataCleaner {
         private val preferences = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
 
         override suspend fun read(memberId: Long?): EntranceMemory =
@@ -82,6 +85,13 @@ class SharedPreferencesGrowthEntranceStore
                         .putInt(KEY_LAST_SEEN_DIET_LONGEST_DAYS, dietLongestDays)
                 if (celebratedWeek != null) editor.putString(KEY_CELEBRATED_WEEK, celebratedWeek.toString())
                 editor.apply()
+            }
+        }
+
+        /** 저장해 둔 주인이 [memberId]일 때만 비운다. 다른 회원의 값은 남긴다 */
+        override suspend fun clear(memberId: Long) {
+            withContext(Dispatchers.IO) {
+                if (preferences.longOrNull(KEY_MEMBER_ID) == memberId) preferences.edit().clear().commit()
             }
         }
 
