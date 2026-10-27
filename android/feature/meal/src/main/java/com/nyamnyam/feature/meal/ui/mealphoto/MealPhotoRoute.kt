@@ -45,8 +45,13 @@ fun MealPhotoRoute(
                     }
                 },
                 onPickPhoto = {
-                    if (uiState.canChoosePhoto) {
-                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    // 선택기는 화면을 덮기 전까지 누름을 더 받는다. 이미 열었으면 다시 열지 않는다
+                    if (viewModel.startPick()) {
+                        try {
+                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        } catch (_: ActivityNotFoundException) {
+                            viewModel.onPhotoPicked(null)
+                        }
                     }
                 },
                 onSend = viewModel::send,

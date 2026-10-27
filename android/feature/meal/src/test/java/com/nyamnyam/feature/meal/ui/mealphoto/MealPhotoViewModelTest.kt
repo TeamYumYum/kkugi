@@ -62,6 +62,24 @@ class MealPhotoViewModelTest {
             assertNotNull("다음 촬영을 다시 시작할 수 있다", viewModel.startCapture())
         }
 
+    /** 앨범을 연타해도 선택기를 한 번만 연다. 여러 겹 쌓여 뒤로 가도 선택기가 계속 뜨던 결함(S15P31E101-209)의 회귀를 막는다 */
+    @Test
+    fun repeatedPickOpensPickerOnce() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+
+            assertTrue(viewModel.startPick())
+            assertFalse("선택기가 열려 있으면 다시 열지 않는다", viewModel.startPick())
+            assertNull("선택기가 열려 있으면 카메라도 열지 않는다", viewModel.startCapture())
+
+            viewModel.onPhotoPicked(null)
+            assertTrue("취소하고 돌아오면 다시 열 수 있다", viewModel.startPick())
+            viewModel.onPhotoPicked(null)
+
+            viewModel.startCapture()!!
+            assertFalse("카메라가 열려 있으면 선택기를 열지 않는다", viewModel.startPick())
+        }
+
     @Test
     fun invalidPhotosShowReasonWithoutPhoto() =
         runTest(dispatcher) {

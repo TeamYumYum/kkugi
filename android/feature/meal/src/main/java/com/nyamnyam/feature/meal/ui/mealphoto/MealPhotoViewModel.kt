@@ -35,6 +35,9 @@ class MealPhotoViewModel
         private var photo: MealPhoto? = null
         private var loadJob: Job? = null
 
+        /** 사진 선택기가 열려 결과를 기다리는 중이다. 연타로 선택기가 여러 겹 쌓이지 않게 막는다 */
+        private var picking = false
+
         init {
             // 진행 중인 촬영이 없으면 앞서 앱이 종료되며 남긴 촬영 파일을 지운다. 있으면 돌아올 결과가 그 파일을 읽어야 한다
             if (savedStateHandle.get<String>(PENDING_CAPTURE_KEY) == null) repository.clearCaptures()
@@ -42,7 +45,7 @@ class MealPhotoViewModel
 
         /** 카메라에 넘길 파일 URI. 읽거나 보내는 중이거나 이미 촬영이 진행 중이면 null이라 카메라를 열지 않는다. */
         fun startCapture(): String? {
-            if (!_uiState.value.canChoosePhoto || savedStateHandle.get<String>(PENDING_CAPTURE_KEY) != null) return null
+            if (!_uiState.value.canChoosePhoto || picking || savedStateHandle.get<String>(PENDING_CAPTURE_KEY) != null) return null
             return repository.newCaptureUri().also { savedStateHandle[PENDING_CAPTURE_KEY] = it }
         }
 
@@ -58,8 +61,16 @@ class MealPhotoViewModel
             _uiState.update { it.copy(message = MealPhotoMessage.CAMERA_UNAVAILABLE) }
         }
 
+        /** 사진 선택기를 열어도 되면 true. 읽거나 보내는 중이거나 선택기나 카메라가 이미 열려 있으면 false라 선택기를 열지 않는다. */
+        fun startPick(): Boolean {
+            if (!_uiState.value.canChoosePhoto || picking || savedStateHandle.get<String>(PENDING_CAPTURE_KEY) != null) return false
+            picking = true
+            return true
+        }
+
         /** 사진 선택기 결과. 취소(null)면 지금 화면을 그대로 둔다. */
         fun onPhotoPicked(uri: String?) {
+            picking = false
             if (uri == null || !_uiState.value.canChoosePhoto) return
             load(uri, isCapture = false)
         }
