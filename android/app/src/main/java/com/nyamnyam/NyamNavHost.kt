@@ -128,10 +128,10 @@ private fun NyamNavGraph(
         composable(route = "login") {
             LoginRoute(onLoggedIn = { onboarded -> navController.navigateClearingBackStack(if (onboarded) "home" else "onboarding") })
         }
-        // 홈(REQ-HOME-01·02·05·06). 촬영 버튼은 카메라 화면이 생길 때까지 식사 탭으로 보낸다(S15P31E101-209가 목적지를 바꾼다)
+        // 홈(REQ-HOME-01·02·04·05·06). 촬영 버튼은 사진 화면을 홈 위에 연다. 뒤로 가면 홈으로 돌아오고 사진 화면에는 탭 바가 없다(S15P31E101-209)
         composable(route = "home") { entry ->
             HomeRoute(
-                onCapture = { navController.navigateToTab(KkugiTab.Meal) },
+                onCapture = { navController.navigateFrom(entry, MealPhotoNavigation.ROUTE) },
                 onOpenDevMenu =
                     if (BuildConfig.DEBUG) {
                         { navController.navigateFrom(entry, DEV_MENU_ROUTE) }

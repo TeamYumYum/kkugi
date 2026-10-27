@@ -3,6 +3,7 @@ package com.nyamnyam
 import com.nyamnyam.core.auth.AuthState
 import com.nyamnyam.core.auth.SignOutReason
 import com.nyamnyam.designsystem.component.KkugiTab
+import com.nyamnyam.feature.meal.ui.mealphoto.MealPhotoNavigation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -49,6 +50,15 @@ class MainTabsTest {
         assertNull(MainTabs.tabOf(DEV_MENU_ROUTE))
         assertNull(MainTabs.tabOf("dev-menu"))
         assertEquals(KkugiTab.Home, MainTabs.tabOf("home"))
+    }
+
+    @Test
+    fun mealPhotoHidesTabBarAndIsProtected() {
+        // 홈 촬영 버튼이 여는 사진 화면은 탭 루트가 아니라 탭 바를 숨기고, 로그아웃이면 로그인으로 보낸다(S15P31E101-209 T1)
+        assertNull(MainTabs.tabOf(MealPhotoNavigation.ROUTE))
+        SignOutReason.entries.map { AuthState.SignedOut(it) }.forEach { signedOut ->
+            assertTrue("$signedOut", AuthRouteGuard.redirectsToLogin(signedOut, MealPhotoNavigation.ROUTE))
+        }
     }
 
     @Test
