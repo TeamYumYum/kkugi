@@ -79,8 +79,19 @@ Claude Code 세션 종료(SessionEnd) 때 hook이 `.harness/telemetry.py push`�
 종료 때 이어서 보낸다. `setup` 전이라 토큰이 없는 PC도 세션 종료마다 인증 없이 보내고 401을 받는다. 보낸 위치가 전진하지
 않으므로 기록은 남고, `setup` 뒤 첫 전송에서 함께 간다. `.harness/agentops.py`도 환경 변수에 주소·토큰이 없으면 같은 설정을 쓴다.
 
-Codex만 쓰는 PC나 종료하지 않은 긴 Claude Code 세션은 수동 push 또는 작업 스케줄러를 쓴다. 주소·토큰은 위 설정에서 읽는다.
-다른 PC의 기록은 보내지 않는다.
+키트 0.4.1부터(S15P31E101-257) 같은 push가 키트 기록에 이어 공통 텔레메트리 v2(사용량·완료 응답·전송 상태)도 보낸다.
+Grafana의 팀 사용량과 진단의 수집 상태 패널은 v2만 읽으므로, 팀원 PC가 0.4.1로 한 번 push해야 그 팀원이 보인다.
+Codex는 `.codex/hooks.json`의 `Stop`과 `SessionEnd` hook이 push를 백그라운드로 띄운다. `Stop`은 그 worktree에서 Codex hook이
+마지막으로 push를 띄운 뒤 5분이 지났을 때만 띄운다(`.git/harness/codex-push.last`의 수정 시각 기준). 전송 성공 여부나 수동 push,
+Claude Code 세션 종료는 이 5분 계산에 들어가지 않는다.
+저장소를 Codex로 처음 열거나 이 hook 명령이 바뀐 뒤에는 Codex가 프로젝트 신뢰와 hook 승인을 묻는다. 두 hook을 승인해야
+Codex만 쓰는 PC도 자동으로 보낸다. 같은 파일의 작업 기록 hook(`records.py`)은 그대로이며 승인도 유지된다.
+`setup` 전이라 토큰이 없는 PC는 Claude Code 세션 종료와 Codex `Stop`(5분 간격)·`SessionEnd`마다 인증 없이 보내고 401을 받는다.
+v1은 위와 같이 남아 다음 전송에 가고, v2 단위도 대기로 남아 다음 전송에서 다시 보낸다(실패 횟수만 올라간다).
+v2 첫 전송은 이 PC에서 읽을 수 있는 최근 7일 원천만 복원한다. 0.4.1 전환 전 수치와 v2 수치는 합산하지 않는다.
+
+종료하지 않은 긴 Claude Code 세션, hook을 승인하지 않은 Codex, 프로젝트 hook이 돌지 않는 `codex exec`(비대화형)는
+수동 push 또는 작업 스케줄러를 쓴다. 주소·토큰은 위 설정에서 읽는다. 다른 PC의 기록은 보내지 않는다.
 
 ```bash
 python .harness/telemetry.py push --dry-run   # 보낼 내용만 본다
