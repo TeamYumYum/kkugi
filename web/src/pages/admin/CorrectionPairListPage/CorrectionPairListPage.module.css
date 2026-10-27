@@ -1,0 +1,67 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 16px;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.875rem;
+}
+
+.apply {
+  padding: 6px 16px;
+}
+
+.error {
+  color: #b91c1c;
+  flex-basis: 100%;
+}
+
+.summary {
+  margin: 0;
+  color: #4b5563;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 8px;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: left;
+}
+
+.caption {
+  text-align: left;
+  font-weight: 600;
+}
+
+.badge {
+  color: #92400e;
+  font-size: 0.75rem;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

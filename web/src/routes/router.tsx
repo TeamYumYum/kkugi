@@ -1,7 +1,8 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import AdminLayout from '../layouts/AdminLayout';
 import AppLayout from '../layouts/AppLayout';
-import AdminHomePage from '../pages/admin/AdminHomePage';
+import CorrectionPairDetailPage from '../pages/admin/CorrectionPairDetailPage';
+import CorrectionPairListPage from '../pages/admin/CorrectionPairListPage';
 import LoginPage from '../pages/auth/LoginPage';
 import HomePage from '../pages/dashboard/HomePage';
 import ErrorPage from '../pages/error/ErrorPage';
@@ -31,7 +32,10 @@ export const routes: RouteObject[] = [
       </RequireRole>
     ),
     errorElement: <ErrorPage />,
-    children: [{ index: true, element: <AdminHomePage /> }],
+    children: [
+      { index: true, element: <CorrectionPairListPage /> },
+      { path: ROUTE_PATTERN.correctionPair, element: <CorrectionPairDetailPage /> },
+    ],
   },
   { path: '*', element: <NotFoundPage /> },
 ];
