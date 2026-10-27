@@ -380,6 +380,15 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    weekly_workout_goal {
+        bigint id PK
+        bigint member_id "Member ID 참조"
+        date effective_week_start_date "이 주(월요일)부터 적용. 회원·주 유일"
+        int target_count "1~7"
+        boolean is_first_week "처음 정한 주의 행(목표 1)"
+        datetime created_at
+        datetime updated_at
+    }
     weekly_report {
         bigint id PK
         bigint member_id "Member ID 참조"
@@ -400,6 +409,7 @@ erDiagram
 - `program` 행 하나는 코칭 계획의 버전 하나다. 회원당 `ended_on`이 비어 있는 행은 하나이고, 새 버전을 만들 때 이전 행을 닫는다([모델 문서](./models/coaching.md) 2.2). 물리 스키마는 생성 열 `open_member_id`(`ended_on`이 비면 `member_id`)에 유일 키를 두어 이 규칙을 DB가 막는다. `calc_input`의 생년월일은 `yyyy-MM-dd` 문자열이고, 읽을 때 모르는 속성은 무시한다. 목표 칼로리와 영양 비율은 계산식이 소수 첫째 자리로 반올림하므로 `DECIMAL(7,1)`과 `DECIMAL(4,1)`이다(스키마 규칙 2장의 `DECIMAL(8,2)` 가정의 예외). `recalc_requested_at`은 REQ-COACH-17 작업에서 추가한다.
 - `daily_goal.target_kcal`은 만들 때의 값을 보관하고 이후 바꾸지 않는다(Q-COACH-03).
 - `weight_record(member_id, recorded_on)` 유일. 같은 날 다시 기록하면 행을 갱신한다(Q-COACH-15). 회원의 현재 몸무게는 가장 최근 `recorded_on`의 행이다. `source`는 지금 값을 누가 정했는지를 나타낸다. `ONBOARDING`은 온보딩 시작 체중으로 서버가 만든 행이고, 회원이 그 행을 고치면 `MANUAL`이 된다. 기존 온보딩 회원의 첫 행은 데이터 마이그레이션이 온보딩 날짜로 채웠다(S15P31E101-230). `HEALTH_CONNECT`는 MVP2에서 추가한다.
+- `weekly_workout_goal(member_id, effective_week_start_date)` 유일(S15P31E101-258). 목표를 바꿀 때만 행이 생기고, 어떤 주의 목표는 그 주 이하의 가장 늦은 행이다. 처음 정하면 이번 주 행(목표 1, `is_first_week`)과 다음 주 행이 함께 생기고, 그 뒤 변경은 다음 주 행만 만들거나 고친다. 이미 시작한 주의 행은 바꾸지 않아 지난 주의 목표가 남는다. 코칭 계획 버전과 다른 테이블이다(REQ-COACH-16).
 - `daily_goal(member_id, goal_date)` 유일. 판정 결과 `DailyGoalJudged`를 날짜마다 한 번만 발행하는 근거.
 - `daily_goal`의 판정 칸(S15P31E101-167): `is_achieved`가 NULL이면 판정 전이고, 판정한 뒤에는 바꾸지 않는다(Q-COACH-11). 미달성도 판정 시각이 있으므로 `achieved_at`이 아니라 `judged_at`이다. `intake_kcal`은 판정할 때 읽은 Meal 섭취이고, 자정 뒤 늦게 들어온 식사로 합계가 바뀌어도 판정 근거가 남는다. Meal 공개 조회가 정수를 주므로 `INT`다(스키마 규칙 2장 kcal `DECIMAL(8,2)`의 예외).
 - `weekly_report(member_id, week_start)` 유일.

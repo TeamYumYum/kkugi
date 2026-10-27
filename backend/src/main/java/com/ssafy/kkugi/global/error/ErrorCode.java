@@ -44,6 +44,9 @@ public enum ErrorCode {
     WEIGHT_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "체중은 20kg 이상 300kg 이하여야 한다"),
     WEIGHT_DATE_IN_FUTURE(HttpStatus.BAD_REQUEST, "체중 기록 날짜는 미래일 수 없다"),
 
+    // Coaching 주간 운동 목표(REQ-COACH-16, S15P31E101-258)
+    WEEKLY_WORKOUT_GOAL_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "주간 운동 목표는 1회 이상 7회 이하여야 한다"),
+
     // Workout 루틴(S15P31E101-113). 타인 리소스도 존재하지 않는 것처럼 처리한다
     WORKOUT_ROUTINE_NOT_FOUND(HttpStatus.NOT_FOUND, "루틴을 찾을 수 없다"),
     WORKOUT_ROUTINE_INVALID(HttpStatus.BAD_REQUEST, "루틴 구성이 올바르지 않다"),

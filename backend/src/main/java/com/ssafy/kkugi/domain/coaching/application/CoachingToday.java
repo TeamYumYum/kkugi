@@ -1,9 +1,11 @@
 package com.ssafy.kkugi.domain.coaching.application;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
 import org.springframework.stereotype.Component;
 
 /**
@@ -28,6 +30,11 @@ public class CoachingToday {
 
     public LocalDate get() {
         return LocalDate.now(clock);
+    }
+
+    /** 한국 시간 오늘이 속한 주의 월요일. 한 주는 월요일 00:00부터다(REQ-NF-06). */
+    public LocalDate weekStart() {
+        return get().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
     /** 지금 한국 시각(+09:00). 폰이 "언제 기준인지"를 보여 줄 때 쓴다(REQ-HOME-06). */
