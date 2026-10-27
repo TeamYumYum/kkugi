@@ -99,21 +99,28 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
 
 - 지표, 로그, 추적은 모두 Alloy에서 저장소 쪽으로만 흐른다. 저장소는 backend에 요청하지 않으므로, 관측 저장소를 다른 서버로 옮겨도 backend 서버에 관측용 인바운드 포트를 열 필요가 없다([ADR-0020](../docs/adr/0020-observability-and-traffic-server.md)).
 - 설정 파일은 `observability/` 아래에 있다. Grafana에서 고친 데이터 소스·대시보드는 재기동하면 파일 내용으로 돌아간다.
-- 대시보드는 네 개다. `JVM (Micrometer)`는 grafana.com 커뮤니티 대시보드 4701 revision 10을 그대로 들여온 것으로, JVM 메모리·GC·스레드를 본다. 앱은 metric의 `application` 태그로 고른다.
+- 대시보드는 다섯 개다. `JVM (Micrometer)`는 grafana.com 커뮤니티 대시보드 4701 revision 10을 그대로 들여온 것으로, JVM 메모리·GC·스레드를 본다. 앱은 metric의 `application` 태그로 고른다.
   `꾸기 backend`는 직접 만든 것으로, 경로별 요청량, p95·p99 응답 시간, 5xx 비율, HikariCP 연결과 backend 로그(trace_id → Tempo 이동)를 본다.
-  `harness AgentOps`는 ai-dev-harness `core/observability`의 키트 0.4.0 대시보드를 바탕으로, AI 에이전트의 사람(`member`)별 토큰,
-  hooks 개입과 검증, 추정 비용을 본다. `harness 실행 근거`(`harness-evidence.json`)는 실행 근거 기록을 보며
-  [실행 근거 Runbook](../docs/operations/runbooks/agentops-evidence.md)이 설명한다. 두 대시보드는 관측 서버의 AgentOps 수신 지점
+  `harness AgentOps`는 ai-dev-harness `core/observability`의 키트 0.4.1 수집·차단 진단 대시보드를 바탕으로, AI 에이전트의 사람(`member`)별 시간당 토큰,
+  수집 상태, hooks 개입과 검증, 추정 비용을 본다. `harness 팀 사용량`(`harness-agentops-normalized.json`)은 키트 0.4.1 대시보드를 그대로 쓰며,
+  공통 텔레메트리 v2로 두 도구의 토큰과 추정 비용을 사람·일별로 본다. `harness 실행 근거`(`harness-evidence.json`)는 실행 근거 기록을 보며
+  [실행 근거 Runbook](../docs/operations/runbooks/agentops-evidence.md)이 설명한다. 세 대시보드는 관측 서버의 AgentOps 수신 지점
   ([ADR-0026](../docs/adr/0026-agent-telemetry-ingest.md))으로 들어온 데이터만 보이므로 로컬 overlay에서는 비어 있다.
-- `harness AgentOps`는 키트 JSON을 그대로 쓰지 않는다. 키트 0.4.0과 다른 점은 다음과 같고, 키트를 올릴 때 키트 JSON을 다시 들여와 같은 편집을 적용한다.
-  - 데이터 소스 변수(`DS_PROMETHEUS`·`DS_LOKI`)의 기본값은 이 저장소의 uid(`prometheus`·`loki`), 사람 키 기본값은 `member`다.
-  - 키트 0.4.0이 보내지 않는 schema v2(키트 #140) 전용 패널(관측 끊김, 전송·읽기 오류, 사람별 수집 상태, 관측 지연, 공통 완료 응답의 검증 상태)과
-    "팀 사용량" 링크를 뺐다. 이 패널은 생존 신호 같은 v2 기록만 조회하므로 0.4.0을 쓰는 팀원이 보이지 않는다.
-  - 맨 위에 "사람별 시간당 토큰" 행 두 개를 더했다. 도구 내장 텔레메트리 행(펼침)은 Claude Code 내장 지표와 Codex 내장 텔레메트리를,
+  수집 상태 패널과 팀 사용량은 v2 기록만 읽으므로 키트 0.4.1로 한 번 push한 팀원만 보인다([AgentOps Runbook](../docs/operations/runbooks/agentops.md) 4절).
+- 키트 대시보드의 데이터 소스 변수 기본값은 이 저장소의 uid다. 진단은 `DS_PROMETHEUS`·`DS_LOKI`(`prometheus`·`loki`), 팀 사용량은 `DS_LOKI`(`loki`)만 쓴다.
+  진단의 사람 키(`person`) 기본값은 `member`다.
+  `harness AgentOps`는 키트 JSON에 다음 편집을 더한다. 키트를 올릴 때는 키트 JSON을 다시 들여와 같은 편집을 적용한다.
+  - 제목은 Runbook이 부르는 `harness AgentOps`로 둔다(키트 제목은 "harness 수집·차단 진단"). uid는 키트와 같아 팀 사용량의 링크가 그대로 이어진다.
+  - 대시보드 설명(`description`) 앞에 "사람별 시간당 토큰, "을 더한다.
+  - 맨 위에 "사람별 시간당 토큰" 행 두 개(130·140)를 더했다. 도구 내장 텔레메트리 행(펼침)은 Claude Code 내장 지표와 Codex 내장 텔레메트리를,
     키트 기록 행(접힘)은 `telemetry push`가 보낸 세션 누적 토큰을 1시간 증가분으로 보여 준다. 도구마다 캐시 포함과 캐시 읽기 제외를 나란히 둔다.
     캐시 읽기가 대부분이라 포함 그래프만으로는 새로 처리한 양이 보이지 않기 때문이다. 같은 사용량을 다른 경로로 센 값이므로 원천끼리 더하지 않는다.
-  - hooks 패널은 "Claude hooks 개입과 검증" 행으로 묶고, 키트의 "기존 원천 진단" 행은 "비용과 토큰 상세"로 이름을 바꿨다.
-    이 행에 Codex와 같은 형태의 "Claude Code 토큰(사람, 모델별)" 표를 더했다.
+    키트의 "Claude Code 내장 텔레메트리" 행에도 같은 캐시 읽기 제외 그래프(125)가 있으나 키트 편집을 줄이려고 함께 둔다(사람 필터는 꾸기 행만 받는다).
+  - 꾸기 행 아래, 키트 맨 위 묶음(카드·사람별 수집 상태·차단) 앞에 펼친 행 "수집 상태와 Claude hooks 개입"(150)을 둔다.
+    Grafana는 접힌 행 바로 뒤의 패널을 그 행에 넣으므로 이 행이 없으면 키트 묶음이 접힌 키트 기록 행 안으로 사라진다.
+  - 키트의 "Claude Code 내장 텔레메트리" 행에 Codex와 같은 형태의 "Claude Code 토큰(사람, 모델별)" 표(135)를 더했다.
+  - "수집 범위"·"값을 읽는 기준" 텍스트에 꾸기 행의 범위와 필터 설명을 한 줄씩 더했다.
+- 관측 서버 Grafana의 기본 테마는 라이트다(`GF_USERS_DEFAULT_THEME`). 프로필에서 다크로 바꿀 수 있고, 값을 바꾸면 `up -d grafana`로 컨테이너를 다시 만들어야 적용된다.
 - Codex 키트 기록은 세션별 누적 최댓값에서 기간 전 기준값을 빼 중복을 제거한다. Loki 보관은 이 저장소의 7일 정책 그대로이므로
   보관 밖 기준값이 없으면 기간 귀속은 근사값이다. 비용 합계에는 USD Codex 기록만 더하고, 단가 미등록 모델은 토큰만 센다.
 - 커뮤니티 대시보드를 새로 들여오거나 갱신할 때는 JSON의 `${DS_PROMETHEUS}`를 데이터 소스 이름 `Prometheus`로 바꾸고, `__inputs`·`__requires`를 지우고, `uid`를 고정한다.
