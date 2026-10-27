@@ -10,6 +10,23 @@ import org.junit.jupiter.api.Test;
 class RecognitionCandidateTest {
 
     @Test
+    void 제공량이_미상인_음식도_영양을_잃지_않고_100그램_입력으로_시작한다() {
+        Food food =
+                PhotoFixtures.withId(
+                        new Food(
+                                "CATALOG-1",
+                                "테스트음식",
+                                NutritionPer100gTest.per100g("120", "20", "4", "3"),
+                                null,
+                                true),
+                        100L);
+        RecognitionCandidate candidate = RecognitionCandidate.listed(1, "01", BigDecimal.ONE, food);
+        assertThat(candidate.isListed()).isTrue();
+        assertThat(candidate.getAmount()).isEqualTo(new FoodAmount(100));
+        assertThat(candidate.nutrition().kcal()).isEqualByComparingTo("120");
+    }
+
+    @Test
     void 목록에_있는_음식은_기준_중량과_그_양의_영양을_가진다() {
         RecognitionCandidate candidate =
                 RecognitionCandidate.listed(

@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
-/** 음식 목록 저장소. 운영 데이터 적재는 보류했고, save는 테스트 데이터 입력에 쓴다. */
+/** 음식 목록 저장소. 운영 데이터는 외부 스냅샷을 Spring Flyway로 적용하며 save는 테스트 데이터 입력에 쓴다. */
 public interface FoodRepository extends Repository<Food, Long> {
 
     Food save(Food food);
@@ -29,7 +29,8 @@ public interface FoodRepository extends Repository<Food, Long> {
             """
             select f from Food f
             where f.active = true
-              and lower(f.name) like :pattern escape '!'
+              and (lower(f.name) like :pattern escape '!'
+                   or lower(f.brandName) like :pattern escape '!')
             order by f.name asc, f.id asc
             """)
     Page<Food> search(@Param("pattern") String pattern, Pageable pageable);

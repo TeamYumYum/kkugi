@@ -1,0 +1,121 @@
+package com.ssafy.kkugi.domain.meal.infrastructure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.util.UUID;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.FlywayException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Only an explicitly named, isolated local MySQL schema may run this destructive experiment. */
+@EnabledIfEnvironmentVariable(
+        named = "FOOD_CATALOG_MYSQL_URL",
+        matches = "jdbc:mysql://127\\.0\\.0\\.1:13346/food_catalog_246\\?.*")
+class FoodCatalogMysqlTest {
+
+    @TempDir Path snapshot;
+
+    private Flyway flyway() {
+        return Flyway.configure()
+                .dataSource(System.getenv("FOOD_CATALOG_MYSQL_URL"), "root", "")
+                .locations("filesystem:src/main/resources/db/migration", "filesystem:" + snapshot)
+                .outOfOrder(true)
+                .load();
+    }
+
+    @Test
+    void snapshot_reapply_disappearance_and_failure_preserve_ids_and_meal_references()
+            throws Exception {
+        String original = Files.readString(Path.of(System.getenv("FOOD_CATALOG_SQL")));
+        String next = Files.readString(Path.of(System.getenv("FOOD_CATALOG_NEXT_SQL")));
+        Path repeatable = snapshot.resolve("R__meal_food_seed.sql");
+        Files.writeString(repeatable, original);
+        flyway().migrate();
+        try (Connection connection =
+                DriverManager.getConnection(System.getenv("FOOD_CATALOG_MYSQL_URL"), "root", "")) {
+            long initialCount = scalar(connection, "SELECT COUNT(*) FROM food WHERE is_active=1");
+            assertThat(initialCount).isGreaterThan(0);
+            long id =
+                    scalar(
+                            connection,
+                            "SELECT id FROM food WHERE name='김밥' AND brand_name IS NULL AND is_active=1");
+            execute(
+                    connection,
+                    "INSERT INTO meal (client_uuid,member_id,eaten_at,meal_type,version,created_at,updated_at) VALUES ('"
+                            + UUID.randomUUID()
+                            + "',1,NOW(6),'LUNCH',0,NOW(6),NOW(6))");
+            long mealId = scalar(connection, "SELECT LAST_INSERT_ID()");
+            execute(
+                    connection,
+                    "INSERT INTO meal_item (meal_id,item_order,food_id,food_name,grams,kcal_per_100g,carbohydrate_g_per_100g,protein_g_per_100g,fat_g_per_100g) SELECT "
+                            + mealId
+                            + ",0,id,name,100,kcal_per_100g,carbohydrate_g_per_100g,protein_g_per_100g,fat_g_per_100g FROM food WHERE id="
+                            + id);
+
+            Files.writeString(repeatable, original + "\n-- force repeatable validation\n");
+            flyway().migrate();
+            assertThat(
+                            scalar(
+                                    connection,
+                                    "SELECT id FROM food WHERE name='김밥' AND brand_name IS NULL AND is_active=1"))
+                    .isEqualTo(id);
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM food WHERE is_active=1"))
+                    .isEqualTo(initialCount);
+
+            Files.writeString(repeatable, next);
+            flyway().migrate();
+            assertThat(scalar(connection, "SELECT is_active FROM food WHERE id=" + id)).isZero();
+            assertThat(scalar(connection, "SELECT food_id FROM meal_item WHERE meal_id=" + mealId))
+                    .isEqualTo(id);
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM food WHERE is_active=1"))
+                    .isEqualTo(initialCount - 1);
+
+            Files.writeString(repeatable, original + "\n-- restore snapshot\n");
+            flyway().migrate();
+            long beforeFailure = scalar(connection, "SELECT SUM(is_active) FROM food");
+            String broken =
+                    original.replace(
+                            "COMMIT;",
+                            "UPDATE food SET is_active=0 WHERE id="
+                                    + id
+                                    + ";\n"
+                                    + "UPDATE food SET kcal_per_100g=-1 WHERE id="
+                                    + id
+                                    + ";\nCOMMIT;");
+            Files.writeString(repeatable, broken);
+            assertThatThrownBy(() -> flyway().migrate()).isInstanceOf(FlywayException.class);
+            assertThat(scalar(connection, "SELECT SUM(is_active) FROM food"))
+                    .isEqualTo(beforeFailure);
+            assertThat(scalar(connection, "SELECT COUNT(*) FROM food WHERE kcal_per_100g<0"))
+                    .isZero();
+            assertThat(scalar(connection, "SELECT food_id FROM meal_item WHERE meal_id=" + mealId))
+                    .isEqualTo(id);
+            Files.writeString(repeatable, original + "\n-- forward recovery\n");
+            flyway().repair();
+            flyway().migrate();
+            assertThat(scalar(connection, "SELECT SUM(is_active) FROM food"))
+                    .isEqualTo(initialCount);
+        }
+    }
+
+    private static void execute(Connection connection, String sql) throws Exception {
+        try (var statement = connection.createStatement()) {
+            statement.execute(sql);
+        }
+    }
+
+    private static long scalar(Connection connection, String sql) throws Exception {
+        try (var statement = connection.createStatement();
+                var result = statement.executeQuery(sql)) {
+            assertThat(result.next()).isTrue();
+            return result.getLong(1);
+        }
+    }
+}

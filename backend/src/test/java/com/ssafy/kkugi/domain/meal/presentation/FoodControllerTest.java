@@ -43,6 +43,26 @@ class FoodControllerTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private FoodRepository foodRepository;
+
+    @Test
+    void 동명_상품은_업체를_표시하고_업체명으로도_검색한다() throws Exception {
+        NutritionPer100g nutrition =
+                new NutritionPer100g(
+                        new BigDecimal("140"), new BigDecimal("19.98"),
+                        new BigDecimal("4.84"), new BigDecimal("4.55"));
+        foodRepository.save(new Food("BRAND-A", "테스트음식", nutrition, null, true, "업체A"));
+        foodRepository.save(new Food("BRAND-B", "테스트음식", nutrition, null, true, "업체B"));
+        mockMvc.perform(authorized(get("/api/v1/foods").param("keyword", "테스트음식")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(2))
+                .andExpect(jsonPath("$.data.items[0].name").value("테스트음식 [업체A]"))
+                .andExpect(jsonPath("$.data.items[1].name").value("테스트음식 [업체B]"));
+        mockMvc.perform(authorized(get("/api/v1/foods").param("keyword", "업체B")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].name").value("테스트음식 [업체B]"));
+    }
+
     @Autowired private JwtTokenService jwtTokenService;
     @MockitoBean private MemberOnboardingStatus onboardingStatus;
 

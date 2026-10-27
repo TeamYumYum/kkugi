@@ -52,6 +52,21 @@ class MealPhotoRecognitionServiceTest {
     @MockitoBean private FoodPhotoRecognizer recognizer;
 
     @Test
+    void 일반_음식_인식은_ID가_작은_브랜드보다_대표_음식을_우선한다() {
+        NutritionPer100g nutrition = NutritionPer100g.ZERO;
+        Food brand =
+                foodRepository.save(new Food("BRAND-FIRST", "테스트음식", nutrition, null, true, "업체A"));
+        Food general =
+                foodRepository.save(new Food("GENERAL-SECOND", "테스트음식", nutrition, null, true));
+        assertThat(brand.getId()).isLessThan(general.getId());
+        recognizes(food(1, "테스트음식"));
+        MealPhotoRecognition recognition = service.recognize(MEMBER, PhotoFixtures.jpeg());
+        assertThat(recognition.getCandidates().getFirst().getFoodId()).isEqualTo(general.getId());
+        assertThat(recognition.getCandidates().getFirst().getAmount())
+                .isEqualTo(new FoodAmount(100));
+    }
+
+    @Test
     void 인식_이름과_같은_음식은_목록의_기준_중량과_영양으로_후보가_된다() {
         Food rice = foodRepository.save(food("쌀밥", 210, true));
         recognizes(food(1, "쌀밥"), food(2, "돼지고기김치찌개"));

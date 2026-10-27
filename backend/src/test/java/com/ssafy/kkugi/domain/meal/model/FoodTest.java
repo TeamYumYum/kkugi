@@ -13,6 +13,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class FoodTest {
 
+    @Test
+    void 제공량이_없으면_100그램을_입력_기본값으로_쓰고_원본_이름을_보존한다() {
+        Food food = new Food("CATALOG-1", "테스트음식", GIMBAP, null, true, "테스트업체");
+        assertThat(food.getServingGrams()).isNull();
+        assertThat(food.initialAmountGrams()).isEqualTo(100);
+        assertThat(food.getName()).isEqualTo("테스트음식");
+        assertThat(food.searchName()).isEqualTo("테스트음식 [테스트업체]");
+    }
+
     private static final NutritionPer100g GIMBAP =
             new NutritionPer100g(
                     new BigDecimal("140"),

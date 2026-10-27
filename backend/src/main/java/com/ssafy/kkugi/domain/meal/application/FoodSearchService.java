@@ -30,7 +30,7 @@ public class FoodSearchService {
                                 food ->
                                         new FoodSearchResult.Item(
                                                 food.getId(),
-                                                food.getName(),
+                                                food.searchName(),
                                                 food.getNutritionPer100g()))
                         .toList(),
                 foods.getNumber(),
