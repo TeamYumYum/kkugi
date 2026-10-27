@@ -550,6 +550,7 @@ erDiagram
 | `WeightRecorded` | `weight_record` | `program`(재조정 시 새 행) |
 | `DailyGoalJudged` | `daily_goal.is_achieved`·`judged_at`·`intake_kcal` | `growth_daily_judgment`, `growth_record` 식단 스트릭 |
 | `WeeklyWorkoutGoalJudged` | `weekly_workout_judgment` | `growth_weekly_judgment`, `growth_record` 운동 스트릭 |
+| `MemberWithdrawn` | `member.status`·`deactivated_at`(닉네임·온보딩 시각 비움), `member_profile`·`social_account` 삭제 | Meal: `meal_photo_recognition`·사진 `meal`의 `member_id`를 null로, 사진 없는 `meal`·`meal_item` 삭제(3장). Workout: 운동 기록·루틴·일정 삭제(4장). Coaching: `program`·`daily_goal`·`weight_record`·`weekly_workout_goal`·`weekly_workout_judgment` 삭제(5장). Growth: 네 테이블 삭제(6장) |
 
 ## 9. 미결
 
