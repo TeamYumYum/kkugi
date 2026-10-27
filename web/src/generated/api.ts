@@ -247,7 +247,7 @@ export interface paths {
         put?: never;
         /**
          * 토큰 재발급
-         * @description 리프레시 토큰으로 새 토큰 쌍을 받는다. 이전 리프레시 토큰은 폐기된다. 오류: AUTH_REFRESH_INVALID 401(만료·회전됨·로그아웃됨), INVALID_INPUT 400
+         * @description 리프레시 토큰으로 새 토큰 쌍을 받는다. 이전 리프레시 토큰은 폐기된다. 오류: AUTH_REFRESH_INVALID 401(만료·회전됨·로그아웃됨), MEMBER_WITHDRAWN 401(탈퇴한 회원. 남은 리프레시 토큰도 지운다), INVALID_INPUT 400
          */
         post: operations["refresh"];
         delete?: never;

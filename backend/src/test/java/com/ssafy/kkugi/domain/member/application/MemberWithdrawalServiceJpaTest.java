@@ -34,6 +34,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -130,7 +131,8 @@ class MemberWithdrawalServiceJpaTest {
         assertThat(recorder.events).containsExactly(new MemberWithdrawn(memberId));
     }
 
-    // 리뷰 U2(플랜 T20). 탈퇴 뒤 토큰 삭제가 실패해 리프레시 토큰이 남아도 재발급은 거절되고 남은 토큰이 지워진다
+    // 리뷰 U2(282 플랜 T20, 294 플랜 T1). 탈퇴 뒤 토큰 삭제가 실패해 리프레시 토큰이 남아도 재발급은 MEMBER_WITHDRAWN으로 거절되고
+    // 남은 토큰이 지워진다
     @Test
     void 탈퇴_뒤_남은_리프레시_토큰도_거절된다() {
         Long memberId = saveOnboarded();
@@ -138,14 +140,74 @@ class MemberWithdrawalServiceJpaTest {
                 authTokenService.issue(new AuthenticatedMember(memberId, MemberRole.USER));
         withdrawer.withdraw(memberId);
 
-        assertThatThrownBy(() -> memberAuthService.refresh(tokens.refreshToken()))
+        assertErrorCode(
+                () -> memberAuthService.refresh(tokens.refreshToken()), ErrorCode.MEMBER_WITHDRAWN);
+        assertErrorCode(
+                () -> authTokenService.refresh(tokens.refreshToken()),
+                ErrorCode.AUTH_REFRESH_INVALID);
+    }
+
+    // 294 플랜 T2. 정상 탈퇴로 리프레시 토큰이 이미 지워졌어도 쉬던 기기는 재발급에서 탈퇴 사실을 안다
+    @Test
+    void 정상_탈퇴_뒤_재발급은_탈퇴_코드다() {
+        Long memberId = saveOnboarded();
+        TokenPair tokens =
+                authTokenService.issue(new AuthenticatedMember(memberId, MemberRole.USER));
+
+        service.withdraw(memberId);
+
+        assertErrorCode(
+                () -> memberAuthService.refresh(tokens.refreshToken()), ErrorCode.MEMBER_WITHDRAWN);
+    }
+
+    // 294 플랜 T3. 리프레시 토큰 검증에 실패하면 탈퇴 회원이어도 탈퇴 사실을 알리지 않는다
+    @Test
+    void 탈퇴_회원이라도_리프레시_토큰이_아니면_AUTH_REFRESH_INVALID() {
+        Long memberId = saveOnboarded();
+        TokenPair tokens =
+                authTokenService.issue(new AuthenticatedMember(memberId, MemberRole.USER));
+        service.withdraw(memberId);
+
+        assertErrorCode(
+                () -> memberAuthService.refresh(tokens.accessToken()),
+                ErrorCode.AUTH_REFRESH_INVALID);
+    }
+
+    // 294 플랜 T4. 탈퇴하지 않은 회원의 재발급과 회전은 그대로다
+    @Test
+    void 탈퇴하지_않은_회원은_재발급된다() {
+        Long memberId = saveOnboarded();
+        TokenPair tokens =
+                authTokenService.issue(new AuthenticatedMember(memberId, MemberRole.USER));
+
+        TokenPair renewed = memberAuthService.refresh(tokens.refreshToken());
+
+        assertThat(renewed.refreshToken()).isNotEqualTo(tokens.refreshToken());
+        assertErrorCode(
+                () -> memberAuthService.refresh(tokens.refreshToken()),
+                ErrorCode.AUTH_REFRESH_INVALID);
+    }
+
+    // 294 플랜 T5. 탈퇴하지 않은 회원의 거절은 그 회원의 다른 토큰을 지우지 않는다
+    @Test
+    void 탈퇴하지_않은_회원의_거절은_다른_토큰을_지우지_않는다() {
+        Long memberId = saveOnboarded();
+        AuthenticatedMember member = new AuthenticatedMember(memberId, MemberRole.USER);
+        TokenPair first = authTokenService.issue(member);
+        TokenPair second = authTokenService.issue(member);
+        memberAuthService.refresh(first.refreshToken());
+
+        assertErrorCode(
+                () -> memberAuthService.refresh(first.refreshToken()),
+                ErrorCode.AUTH_REFRESH_INVALID);
+        assertThat(memberAuthService.refresh(second.refreshToken()).accessToken()).isNotBlank();
+    }
+
+    private static void assertErrorCode(ThrowingCallable call, ErrorCode expected) {
+        assertThatThrownBy(call)
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.AUTH_REFRESH_INVALID);
-        assertThatThrownBy(() -> authTokenService.refresh(tokens.refreshToken()))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.AUTH_REFRESH_INVALID);
+                .isEqualTo(expected);
     }
 
     private boolean withdrawAfter(CountDownLatch start, Long memberId) throws InterruptedException {
