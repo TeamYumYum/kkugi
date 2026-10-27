@@ -59,6 +59,7 @@
   - `uk_workout_session_client_uuid`
   - `uk_daily_goal_member_id_goal_date`
   - `uk_weight_record_member_id_recorded_on`
+  - `uk_weekly_workout_goal_member_id_effective_week_start_date`
   - `uk_weekly_report_member_id_week_start`
   - `uk_xp_log_source_type_source_id`
   - `uk_member_badge_member_id_badge_id`

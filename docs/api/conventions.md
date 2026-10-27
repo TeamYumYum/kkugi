@@ -83,6 +83,7 @@
 - Workout 기록 업로드 코드(S15P31E101-116): `WORKOUT_SESSION_CONTENT_CONFLICT` 409(같은 UUID의 다른 내용), `WORKOUT_SESSION_DELETED` 409(삭제 표식이 있는 UUID), `WORKOUT_SESSION_CLIENT_UUID_CONFLICT` 409(다른 회원이 쓴 UUID)다. 본문 구조, 수치·시각·완료 세트 검증과 카탈로그에 없는 종목은 `INVALID_INPUT` 400이다. 제공 중단 종목과 기록 기준이 바뀐 종목은 거절하지 않는다.
 - Workout 기록 조회 코드(S15P31E101-101): `WORKOUT_SESSION_NOT_FOUND` 404(기록 상세의 없음·타인·삭제 표식 기록), `WORKOUT_SESSION_RANGE_INVALID` 400(기록 기간 조회가 366일을 넘음)다. 완료 기록 삭제 API는 두지 않는다(REQ-WORKOUT-30).
 - Admin 코드(S15P31E101-204): `ADMIN_ALREADY_REVIEWED` 409다. 이미 검수 결과가 있는 쌍을 다시 승인하거나 반려하면 이 코드로 응답한다. 두 관리자가 동시에 검수해 DB 유일 키에 막힌 쪽도 같은 코드다. 검수 결과는 바꾸지 않는다(Q-ADMIN-05). 규칙은 [Admin 모델 문서 1.1](../design/models/admin.md)에 있다.
+- Coaching 주간 운동 목표 코드(S15P31E101-258): `WEEKLY_WORKOUT_GOAL_OUT_OF_RANGE` 400(1~7 밖의 정수). 소수·빈 값·본문 없음은 요청 해석 단계에서 공통 `INVALID_INPUT` 400이다.
 - 검증 실패 메시지는 `필드명: 메시지` 한 건(첫 번째 오류)이다. 전체 필드 오류 목록이 필요해지면 `error.details` 배열을 추가하되 기존 필드는 유지한다 (가정).
 - 값을 필드 타입으로 바꾸지 못한 실패(날짜 형식 오류 등)는 `필드명: 형식이 올바르지 않다`라는 고정 문구다. 프레임워크의 기본 문장에는 Java 타입과 어노테이션 이름이 들어 있어 응답에 싣지 않는다(REQ-NF-04).
 - 처리되지 않은 예외는 500과 고정 메시지. 내부 메시지는 로그에만 남는다.
