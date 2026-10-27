@@ -5,10 +5,10 @@
     "harness",
     "agentops"
   ],
-  "description": "사람별 토큰 사용량, Claude hooks 개입과 검증, 비용과 토큰 상세.",
+  "description": "사람별 시간당 토큰, 수집 관측과 Claude hooks 문제 확인. 생존 신호는 에이전트 실행 상태가 아닙니다. 기존 원천 비용은 접힌 진단에만 남깁니다.",
   "editable": false,
   "schemaVersion": 39,
-  "version": 12,
+  "version": 13,
   "refresh": "30s",
   "time": {
     "from": "now-24h",
@@ -566,7 +566,7 @@
     {
       "id": 150,
       "type": "row",
-      "title": "Claude hooks 개입과 검증",
+      "title": "수집 상태와 Claude hooks 개입",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -577,14 +577,147 @@
       "panels": []
     },
     {
-      "id": 5,
+      "id": 101,
+      "title": "24시간 전송 없음 · 사람·저장소",
       "type": "stat",
-      "title": "보호 규칙 개입 · Claude",
-      "description": "키트 차단(block)·확인 요청(ask) 합계. 검증 실패는 오른쪽 카드로 분리한다. Codex는 동등 사건 미수집. 미수신은 기록 없음으로 표시한다.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum (max by (person_name, repo_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"exporter\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~${member:doublequote} | repo_name=~${repo:doublequote} | unwrap harness_event_unix | __error__=\"\" [7d])) < bool (${__to:date:seconds} - 86400))",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "기록 없음",
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "description": "키트 공통 텔레메트리(v2)의 사람·저장소별 마지막 전송. 최근 7일 내 수신 이력 기준. 전송은 Codex 응답 종료(최소 5분 간격)와 세션 종료 때만 하므로 24시간 전송 없음은 도구를 쓰지 않은 경우도 포함합니다. 실시간 사용 여부는 도구 내장 텔레메트리 행에서 봅니다. 미설치 PC 목록은 알 수 없습니다.",
       "gridPos": {
         "x": 0,
         "y": 19,
-        "w": 12,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 102,
+      "title": "전송·읽기 오류 · 기간 최대",
+      "type": "stat",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum (max by (person_name, repo_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"exporter\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~${member:doublequote} | repo_name=~${repo:doublequote} | unwrap harness_previous_failures | __error__=\"\" [$__range])))",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "전송 실패 이력"
+        },
+        {
+          "refId": "B",
+          "expr": "sum (max by (person_name, repo_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"exporter\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~${member:doublequote} | repo_name=~${repo:doublequote} | unwrap harness_source_errors | __error__=\"\" [$__range])))",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "읽기 오류 이력"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "기록 없음",
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "전송 실패"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "원천 읽기 오류"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "description": "선택 기간 보고된 전송 실패·원천 읽기 오류의 최대값. 장애 중 기록은 복구 후 늦게 도착할 수 있습니다.",
+      "gridPos": {
+        "x": 6,
+        "y": 19,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "보호 규칙 개입 · Claude",
+      "description": "키트 차단(block)·확인 요청(ask)의 합계와 내역. 검증 실패는 오른쪽 카드로 분리한다. Codex는 동등 사건 미수집. 미수신은 기록 없음으로 표시한다.",
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 6,
         "h": 4
       },
       "datasource": {
@@ -601,16 +734,72 @@
           },
           "queryType": "instant",
           "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(count_over_time({service_name=\"harness\"} | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}` | person_name=~${member:doublequote} | repo_name=~${repo:doublequote} | harness_kind=\"hook\" | harness_decision=\"block\" [$__range]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "queryType": "instant",
+          "editorMode": "code"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(count_over_time({service_name=\"harness\"} | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}` | person_name=~${member:doublequote} | repo_name=~${repo:doublequote} | harness_kind=\"hook\" | harness_decision=\"ask\" [$__range]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "queryType": "instant",
+          "editorMode": "code"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
           "noValue": "기록 없음",
-          "decimals": 0,
-          "displayName": "차단 · 확인"
+          "decimals": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "합계"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "차단"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "확인 요청"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "reduceOptions": {
@@ -623,18 +812,17 @@
         "colorMode": "none",
         "graphMode": "none",
         "textMode": "value_and_name",
-        "orientation": "horizontal"
-      },
-      "panels": []
+        "orientation": "auto"
+      }
     },
     {
       "id": 18,
       "title": "검증 실패 · Claude",
       "type": "stat",
       "gridPos": {
-        "x": 12,
+        "x": 18,
         "y": 19,
-        "w": 12,
+        "w": 6,
         "h": 4
       },
       "description": "키트 종료 검증 실패 사건. Codex 검증 결과는 미수집이며 전체 도구의 실패율로 해석하지 않는다. 해결 여부를 추적하는 값은 아니다.",
@@ -675,8 +863,137 @@
         "graphMode": "none",
         "textMode": "value_and_name",
         "orientation": "horizontal"
+      }
+    },
+    {
+      "id": 110,
+      "title": "사람별 수집 상태",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 7
       },
-      "panels": []
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(max by (person_name, repo_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"exporter\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~${member:doublequote} | repo_name=~${repo:doublequote} | unwrap harness_event_unix | __error__=\"\" [7d]))) * 1000",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "queryType": "instant",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (person_name, repo_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"exporter\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~${member:doublequote} | repo_name=~${repo:doublequote} | unwrap harness_event_unix | __error__=\"\" [7d])) < bool (${__to:date:seconds} - 86400)",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "queryType": "instant",
+          "editorMode": "code"
+        },
+        {
+          "refId": "C",
+          "expr": "max by (person_name, repo_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"exporter\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~${member:doublequote} | repo_name=~${repo:doublequote} | unwrap harness_previous_failures | __error__=\"\" [$__range]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "queryType": "instant",
+          "editorMode": "code"
+        },
+        {
+          "refId": "D",
+          "expr": "max by (person_name, repo_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"exporter\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~${member:doublequote} | repo_name=~${repo:doublequote} | unwrap harness_source_errors | __error__=\"\" [$__range]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ],
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "description": "키트 공통 텔레메트리(v2)의 사람·저장소별 마지막 전송. 최근 7일 내 수신 이력 기준. 전송은 Codex 응답 종료(최소 5분 간격)와 세션 종료 때만 하므로 24시간 전송 없음은 도구를 쓰지 않은 경우도 포함합니다. 실시간 사용 여부는 도구 내장 텔레메트리 행에서 봅니다. 미설치 PC 목록은 알 수 없습니다. 전송 실패·원천 읽기 오류는 선택 기간 보고값의 최대이며, 장애 중 기록은 복구 후 늦게 도착할 수 있습니다.",
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "기록 없음",
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "마지막 전송"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "전송 상태"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "24시간 내 전송",
+                        "color": "green"
+                      },
+                      "1": {
+                        "text": "24시간 전송 없음",
+                        "color": "orange"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "person_name": "사람",
+              "repo_name": "저장소",
+              "Value #A": "마지막 전송",
+              "Value #B": "전송 상태",
+              "Value #C": "전송 실패 최대",
+              "Value #D": "읽기 오류 최대"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 10,
@@ -685,7 +1002,7 @@
       "description": "키트 차단·확인 요청·검증 실패 사건. Codex 동등 사건 미수집. 원본 Claude hook 차단과 중복 합산하지 않는다.",
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 30,
         "w": 12,
         "h": 9
       },
@@ -735,6 +1052,13 @@
               {
                 "id": "displayName",
                 "value": "차단"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF4242"
+                }
               }
             ]
           },
@@ -747,6 +1071,13 @@
               {
                 "id": "displayName",
                 "value": "확인 요청"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9200"
+                }
               }
             ]
           },
@@ -759,6 +1090,13 @@
               {
                 "id": "displayName",
                 "value": "검증 실패"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#6541F2"
+                }
               }
             ]
           }
@@ -775,17 +1113,16 @@
           "sort": "desc"
         }
       },
-      "interval": "1h",
-      "panels": []
+      "interval": "1h"
     },
     {
       "id": 13,
-      "type": "logs",
+      "type": "table",
       "title": "최근 차단·검증 실패 · Claude",
-      "description": "사람 · 브랜치 · 결정 · 규칙 · 경로 순서. 원본 구조화 메타데이터는 행을 펼쳐 확인한다. 발생 기록이며 해결 여부는 추적하지 않는다.",
+      "description": "최근 키트 차단·확인 요청·검증 실패 100건. 발생 기록이며 해결 여부는 추적하지 않는다. 원본 구조화 메타데이터는 Explore의 Loki에서 확인한다.",
       "gridPos": {
         "x": 12,
-        "y": 23,
+        "y": 30,
         "w": 12,
         "h": 9
       },
@@ -800,25 +1137,231 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "{service_name=\"harness\"} | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}` | person_name=~${member:doublequote} | repo_name=~${repo:doublequote} | harness_kind=\"hook\" | harness_decision=~\"block|ask|fail\" | line_format `{{ if .$person }}{{ .$person }}{{ else }}미식별{{ end }} · {{.harness_branch}} · {{ if eq .harness_decision \"block\" }}차단{{ else if eq .harness_decision \"ask\" }}확인 요청{{ else }}검증 실패{{ end }} · {{.harness_rule}} · {{.harness_path}}`",
+          "expr": "{service_name=\"harness\"} | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}` | person_name=~${member:doublequote} | repo_name=~${repo:doublequote} | harness_kind=\"hook\" | harness_decision=~\"block|ask|fail\" | label_format who=`{{ if .$person }}{{ .$person }}{{ else }}미식별{{ end }}`",
           "queryType": "range",
           "maxLines": 100
         }
       ],
       "options": {
-        "showTime": true,
-        "wrapLogMessage": true,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "showLabels": false
+        "showHeader": true,
+        "cellHeight": "sm"
       },
       "fieldConfig": {
         "defaults": {
           "noValue": "기록 없음"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "결정"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "block": {
+                        "text": "차단",
+                        "color": "#FF4242"
+                      },
+                      "ask": {
+                        "text": "확인 요청",
+                        "color": "#FF9200"
+                      },
+                      "fail": {
+                        "text": "검증 실패",
+                        "color": "#6541F2"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "시각"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:MM-DD HH:mm:ss"
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "사람"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "규칙"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          }
+        ]
       },
-      "panels": []
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "auto",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Time",
+                "who",
+                "harness_decision",
+                "harness_rule",
+                "harness_branch",
+                "harness_path"
+              ]
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "who": 1,
+              "harness_decision": 2,
+              "harness_rule": 3,
+              "harness_branch": 4,
+              "harness_path": 5
+            },
+            "renameByName": {
+              "Time": "시각",
+              "who": "사람",
+              "harness_decision": "결정",
+              "harness_rule": "규칙",
+              "harness_branch": "브랜치",
+              "harness_path": "경로"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "title": "관측 지연 상세",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 112,
+          "title": "관측 지연 · 선택 기간 최대",
+          "type": "table",
+          "gridPos": {
+            "x": 0,
+            "y": 40,
+            "w": 24,
+            "h": 7
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~${member:doublequote} | repo_name=~${repo:doublequote} | harness_event_unix >= ${__from:date:seconds} | harness_event_unix <= ${__to:date:seconds} | unwrap harness_delay_seconds | __error__=\"\" [7d]) by (person_name, repo_name, tool_name)",
+              "datasource": {
+                "type": "loki",
+                "uid": "${DS_LOKI}"
+              },
+              "queryType": "instant",
+              "editorMode": "code"
+            }
+          ],
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "description": "사건 시각부터 전송 관측까지의 최대 초입니다. 재전송도 포함하며 완료/실행 상태를 뜻하지 않습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "기록 없음",
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm"
+          },
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "renameByName": {
+                  "person_name": "사람",
+                  "repo_name": "저장소",
+                  "tool_name": "도구",
+                  "Value": "최대 지연",
+                  "Value #A": "최대 지연"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "targets": []
     },
     {
       "id": 41,
@@ -827,7 +1370,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 40,
         "w": 24,
         "h": 1
       },
@@ -838,7 +1381,7 @@
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 33,
+            "y": 41,
             "w": 12,
             "h": 8
           },
@@ -897,8 +1440,7 @@
                 }
               }
             }
-          ],
-          "panels": []
+          ]
         },
         {
           "id": 24,
@@ -906,7 +1448,7 @@
           "type": "table",
           "gridPos": {
             "x": 12,
-            "y": 33,
+            "y": 41,
             "w": 12,
             "h": 8
           },
@@ -1005,20 +1547,114 @@
                 }
               }
             }
+          ]
+        },
+        {
+          "id": 108,
+          "title": "공통 완료 응답의 검증 상태",
+          "type": "table",
+          "gridPos": {
+            "x": 0,
+            "y": 49,
+            "w": 24,
+            "h": 7
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (tool_name, harness_verify) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"completion\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~${member:doublequote} | repo_name=~${repo:doublequote} | harness_event_unix >= ${__from:date:seconds} | harness_event_unix <= ${__to:date:seconds} | unwrap harness_completed | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day, harness_verify))",
+              "datasource": {
+                "type": "loki",
+                "uid": "${DS_LOKI}"
+              },
+              "queryType": "instant",
+              "editorMode": "code"
+            }
           ],
-          "panels": []
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "description": "Codex native 검증은 unsupported. Claude none은 not-run, 오류·누락은 unknown. 네이티브 승인은 비교하지 않습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "기록 없음",
+              "unit": "short"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "검증 상태"
+                },
+                "properties": [
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "pass": {
+                            "text": "성공"
+                          },
+                          "fail": {
+                            "text": "실패"
+                          },
+                          "cached-pass": {
+                            "text": "이전 성공 재사용"
+                          },
+                          "cached-fail": {
+                            "text": "이전 실패 재사용"
+                          },
+                          "not-run": {
+                            "text": "미실행"
+                          },
+                          "unsupported": {
+                            "text": "미지원"
+                          },
+                          "unknown": {
+                            "text": "불명"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm"
+          },
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "renameByName": {
+                  "tool_name": "도구",
+                  "harness_verify": "검증 상태",
+                  "Value": "값",
+                  "Value #A": "값"
+                }
+              }
+            }
+          ]
         }
       ],
       "targets": []
     },
     {
       "id": 40,
-      "title": "비용과 토큰 상세",
+      "title": "기존 원천 진단 · 사람·저장소 필터 미적용",
       "type": "row",
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 33,
+        "y": 41,
         "w": 24,
         "h": 1
       },
@@ -1027,10 +1663,10 @@
           "id": 2,
           "type": "stat",
           "title": "추정 비용",
-          "description": "관측된 추정 비용이며 청구액이 아니다. Claude 네이티브 추정액과 Codex 키트 단가 추정액을 합친다. 미수신 원천의 비용은 합산에서 0으로 취급하므로 일부 원천만 도착하면 부분 합계다. 두 원천 모두 비용 기록이 없으면 기록 없음. Codex 단가 미등록 모델은 비용에서 제외되며 토큰은 센다. Codex는 사람·저장소·세션별 기간 누적 최댓값에서 기간 시작 전 7일 최댓값을 뺀다. 이전 기준값이 없으면 기간 안 누적 전체가 포함된다. 지연·누락·보관 기간 경계에서는 기간 귀속이 근사값이다.",
+          "description": "관측된 추정 비용이며 청구액이 아니다. Claude 네이티브 추정액과 Codex 키트 단가 추정액을 합친다. 미수신 원천의 비용은 합산에서 0으로 취급하므로 일부 원천만 도착하면 부분 합계다. 두 원천 모두 비용 기록이 없으면 기록 없음. Codex 단가 미등록 모델은 비용에서 제외되며 토큰은 센다. Codex는 사람·저장소·세션별 기간 누적 최댓값에서 기간 시작 전 7일 최댓값을 뺀다. 이전 기준값이 없으면 기간 안 누적 전체가 포함된다. 지연·누락·보관 기간 경계에서는 기간 귀속이 근사값이다. 기존 원천 진단: 사람·저장소 필터 미적용.",
           "gridPos": {
             "x": 0,
-            "y": 34,
+            "y": 42,
             "w": 24,
             "h": 5
           },
@@ -1124,8 +1760,7 @@
             "graphMode": "none",
             "textMode": "value_and_name",
             "orientation": "horizontal"
-          },
-          "panels": []
+          }
         },
         {
           "id": 17,
@@ -1133,11 +1768,11 @@
           "type": "stat",
           "gridPos": {
             "x": 0,
-            "y": 39,
+            "y": 47,
             "w": 24,
             "h": 5
           },
-          "description": "키트 stop 사건 수. 부모가 있는 승인 검토·서브에이전트는 응답 수에 넣지 않는다. 각 PC의 push 시점까지 관측된 값이다.",
+          "description": "키트 stop 사건 수. 부모가 있는 승인 검토·서브에이전트는 응답 수에 넣지 않는다. 각 PC의 push 시점까지 관측된 값이다. 기존 원천 진단: 사람·저장소 필터 미적용.",
           "targets": [
             {
               "refId": "A",
@@ -1175,8 +1810,7 @@
             "graphMode": "none",
             "textMode": "value_and_name",
             "orientation": "horizontal"
-          },
-          "panels": []
+          }
         },
         {
           "id": 19,
@@ -1184,11 +1818,11 @@
           "type": "timeseries",
           "gridPos": {
             "x": 0,
-            "y": 44,
+            "y": 52,
             "w": 24,
             "h": 10
           },
-          "description": "각 시각 직전 1시간 비용 증가분을 5분 간격으로 표시한다. 겹치는 이동 구간이므로 점들을 합산하지 않는다. 미수신 구간은 공백으로 유지한다. Codex는 사람·저장소·세션별 기간 누적 최댓값에서 기간 시작 전 7일 최댓값을 뺀다. 이전 기준값이 없으면 기간 안 누적 전체가 포함된다. 지연·누락·보관 기간 경계에서는 기간 귀속이 근사값이다.",
+          "description": "각 시각 직전 1시간 비용 증가분을 5분 간격으로 표시한다. 겹치는 이동 구간이므로 점들을 합산하지 않는다. 미수신 구간은 공백으로 유지한다. Codex는 사람·저장소·세션별 기간 누적 최댓값에서 기간 시작 전 7일 최댓값을 뺀다. 이전 기준값이 없으면 기간 안 누적 전체가 포함된다. 지연·누락·보관 기간 경계에서는 기간 귀속이 근사값이다. 기존 원천 진단: 사람·저장소 필터 미적용.",
           "targets": [
             {
               "refId": "A",
@@ -1291,8 +1925,7 @@
             }
           },
           "interval": "5m",
-          "maxDataPoints": 720,
-          "panels": []
+          "maxDataPoints": 720
         },
         {
           "id": 20,
@@ -1300,11 +1933,11 @@
           "type": "barchart",
           "gridPos": {
             "x": 0,
-            "y": 54,
+            "y": 62,
             "w": 24,
             "h": 10
           },
-          "description": "같은 사람의 Codex·Claude Code 비용을 합산해 정렬합니다. 미수신 원천은 빈 값이며 합계는 부분 추정액입니다.",
+          "description": "같은 사람의 Codex·Claude Code 비용을 합산해 정렬합니다. 미수신 원천은 빈 값이며 합계는 부분 추정액입니다. 기존 원천 진단: 사람·저장소 필터 미적용.",
           "targets": [
             {
               "refId": "A",
@@ -1359,7 +1992,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "green"
+                      "fixedColor": "#3366FF"
                     }
                   }
                 ]
@@ -1374,7 +2007,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "purple"
+                      "fixedColor": "#FF9200"
                     }
                   }
                 ]
@@ -1481,8 +2114,7 @@
                 }
               }
             }
-          ],
-          "panels": []
+          ]
         },
         {
           "id": 21,
@@ -1490,11 +2122,11 @@
           "type": "stat",
           "gridPos": {
             "x": 0,
-            "y": 64,
+            "y": 72,
             "w": 24,
             "h": 4
           },
-          "description": "관측된 추정 비용이며 청구액이 아니다. Claude 네이티브 추정액과 Codex 키트 단가 추정액을 합친다. 미수신 원천의 비용은 합산에서 0으로 취급하므로 일부 원천만 도착하면 부분 합계다. 두 원천 모두 비용 기록이 없으면 기록 없음. Codex 단가 미등록 모델은 비용에서 제외되며 토큰은 센다.",
+          "description": "관측된 추정 비용이며 청구액이 아니다. Claude 네이티브 추정액과 Codex 키트 단가 추정액을 합친다. 미수신 원천의 비용은 합산에서 0으로 취급하므로 일부 원천만 도착하면 부분 합계다. 두 원천 모두 비용 기록이 없으면 기록 없음. Codex 단가 미등록 모델은 비용에서 제외되며 토큰은 센다. 기존 원천 진단: 사람·저장소 필터 미적용.",
           "targets": [
             {
               "refId": "A",
@@ -1532,17 +2164,16 @@
             "graphMode": "none",
             "textMode": "value_and_name",
             "orientation": "horizontal"
-          },
-          "panels": []
+          }
         },
         {
           "id": 15,
           "type": "stat",
           "title": "Codex 추정 비용 · USD · 키트 기록",
-          "description": "관측된 추정 비용이며 청구액이 아니다. Claude 네이티브 추정액과 Codex 키트 단가 추정액을 합친다. 미수신 원천의 비용은 합산에서 0으로 취급하므로 일부 원천만 도착하면 부분 합계다. 두 원천 모두 비용 기록이 없으면 기록 없음. Codex 단가 미등록 모델은 비용에서 제외되며 토큰은 센다. Codex는 사람·저장소·세션별 기간 누적 최댓값에서 기간 시작 전 7일 최댓값을 뺀다. 이전 기준값이 없으면 기간 안 누적 전체가 포함된다. 지연·누락·보관 기간 경계에서는 기간 귀속이 근사값이다.",
+          "description": "관측된 추정 비용이며 청구액이 아니다. Claude 네이티브 추정액과 Codex 키트 단가 추정액을 합친다. 미수신 원천의 비용은 합산에서 0으로 취급하므로 일부 원천만 도착하면 부분 합계다. 두 원천 모두 비용 기록이 없으면 기록 없음. Codex 단가 미등록 모델은 비용에서 제외되며 토큰은 센다. Codex는 사람·저장소·세션별 기간 누적 최댓값에서 기간 시작 전 7일 최댓값을 뺀다. 이전 기준값이 없으면 기간 안 누적 전체가 포함된다. 지연·누락·보관 기간 경계에서는 기간 귀속이 근사값이다. 기존 원천 진단: 사람·저장소 필터 미적용.",
           "gridPos": {
             "x": 0,
-            "y": 68,
+            "y": 76,
             "w": 24,
             "h": 4
           },
@@ -1583,229 +2214,16 @@
             "graphMode": "none",
             "textMode": "value_and_name",
             "orientation": "horizontal"
-          },
-          "panels": []
-        },
-        {
-          "id": 22,
-          "title": "Claude Code 토큰 · 종류별",
-          "type": "table",
-          "gridPos": {
-            "x": 0,
-            "y": 72,
-            "w": 24,
-            "h": 8
-          },
-          "description": "Claude 네이티브 type별 선택 기간 토큰. input·output·cacheRead·cacheCreation 기준이다. Codex와 캐시 쓰기 필드·집계 원천이 다르므로 종류별 표준화와 캐시 비율은 후속 #140에서 처리한다.",
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum by (type) ((increase({__name__=~\"claude_code_token_usage.*\"}[$__range]) or last_over_time({__name__=~\"claude_code_token_usage.*\"}[$__range]) * 0) + ((min_over_time({__name__=~\"claude_code_token_usage.*\"}[$__range]) unless last_over_time({__name__=~\"claude_code_token_usage.*\"}[$__range] offset $__range)) or last_over_time({__name__=~\"claude_code_token_usage.*\"}[$__range]) * 0))",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${DS_PROMETHEUS}"
-              },
-              "instant": true,
-              "range": false,
-              "format": "table"
-            }
-          ],
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "기록 없음",
-              "unit": "short",
-              "min": 0
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "종류"
-                },
-                "properties": [
-                  {
-                    "id": "mappings",
-                    "value": [
-                      {
-                        "type": "value",
-                        "options": {
-                          "input": {
-                            "text": "일반 입력"
-                          },
-                          "output": {
-                            "text": "출력"
-                          },
-                          "cacheRead": {
-                            "text": "캐시 읽기"
-                          },
-                          "cacheCreation": {
-                            "text": "캐시 쓰기"
-                          }
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          "options": {
-            "showHeader": true,
-            "cellHeight": "sm",
-            "sortBy": [
-              {
-                "displayName": "토큰",
-                "desc": true
-              }
-            ]
-          },
-          "transformations": [
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true
-                },
-                "renameByName": {
-                  "type": "종류",
-                  "Value": "토큰",
-                  "Value #A": "토큰",
-                  "Value #B": "토큰",
-                  "Value #C": "토큰",
-                  "Value #D": "토큰",
-                  "Value #E": "토큰"
-                }
-              }
-            }
-          ],
-          "panels": []
-        },
-        {
-          "id": 125,
-          "type": "table",
-          "title": "Claude Code 토큰(사람, 모델별)",
-          "description": "Claude Code 내장 지표 기준 선택 기간 토큰 합계.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${DS_PROMETHEUS}"
-              },
-              "expr": "sum by ($person, model) ((increase({__name__=~\"claude_code_token_usage.*\", type=\"input\"}[$__range]) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"input\"}[$__range]) * 0) + ((min_over_time({__name__=~\"claude_code_token_usage.*\", type=\"input\"}[$__range]) unless last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"input\"}[$__range] offset $__range)) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"input\"}[$__range]) * 0))",
-              "instant": true,
-              "range": false,
-              "format": "table"
-            },
-            {
-              "refId": "B",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${DS_PROMETHEUS}"
-              },
-              "expr": "sum by ($person, model) ((increase({__name__=~\"claude_code_token_usage.*\", type=\"output\"}[$__range]) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"output\"}[$__range]) * 0) + ((min_over_time({__name__=~\"claude_code_token_usage.*\", type=\"output\"}[$__range]) unless last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"output\"}[$__range] offset $__range)) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"output\"}[$__range]) * 0))",
-              "instant": true,
-              "range": false,
-              "format": "table"
-            },
-            {
-              "refId": "C",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${DS_PROMETHEUS}"
-              },
-              "expr": "sum by ($person, model) ((increase({__name__=~\"claude_code_token_usage.*\", type=\"cacheRead\"}[$__range]) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheRead\"}[$__range]) * 0) + ((min_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheRead\"}[$__range]) unless last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheRead\"}[$__range] offset $__range)) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheRead\"}[$__range]) * 0))",
-              "instant": true,
-              "range": false,
-              "format": "table"
-            },
-            {
-              "refId": "D",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${DS_PROMETHEUS}"
-              },
-              "expr": "sum by ($person, model) ((increase({__name__=~\"claude_code_token_usage.*\", type=\"cacheCreation\"}[$__range]) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheCreation\"}[$__range]) * 0) + ((min_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheCreation\"}[$__range]) unless last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheCreation\"}[$__range] offset $__range)) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheCreation\"}[$__range]) * 0))",
-              "instant": true,
-              "range": false,
-              "format": "table"
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "기록 없음",
-              "unit": "short",
-              "min": 0,
-              "decimals": 0
-            },
-            "overrides": []
-          },
-          "options": {
-            "showHeader": true,
-            "cellHeight": "sm",
-            "sortBy": [
-              {
-                "displayName": "합계",
-                "desc": true
-              }
-            ]
-          },
-          "transformations": [
-            {
-              "id": "merge",
-              "options": {}
-            },
-            {
-              "id": "calculateField",
-              "options": {
-                "mode": "reduceRow",
-                "reduce": {
-                  "reducer": "sum"
-                },
-                "alias": "합계"
-              }
-            },
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true
-                },
-                "renameByName": {
-                  "member": "사람",
-                  "user_email": "사람",
-                  "model": "모델",
-                  "Value #A": "일반 입력",
-                  "Value #B": "출력",
-                  "Value #C": "캐시 읽기",
-                  "Value #D": "캐시 쓰기"
-                }
-              }
-            }
-          ],
-          "gridPos": {
-            "x": 0,
-            "y": 80,
-            "w": 24,
-            "h": 8
           }
         },
         {
           "id": 16,
           "type": "bargauge",
           "title": "Codex 토큰 · 종류별 · 키트 기록",
-          "description": "선택 기간의 토큰 증가분. 일반 입력은 캐시 적중분을 제외한다. 5분 필드에는 Codex cache_write_input_tokens를 매핑하며 실제 캐시 TTL을 의미하지 않는다. 1시간 필드는 현재 수집기가 0으로 채우지만 실제 수집 지표가 아니므로 화면에서 숨긴다. Codex는 사람·저장소·세션별 기간 누적 최댓값에서 기간 시작 전 7일 최댓값을 뺀다. 이전 기준값이 없으면 기간 안 누적 전체가 포함된다. 지연·누락·보관 기간 경계에서는 기간 귀속이 근사값이다.",
+          "description": "선택 기간의 토큰 증가분. 일반 입력은 캐시 적중분을 제외한다. 5분 필드에는 Codex cache_write_input_tokens를 매핑하며 실제 캐시 TTL을 의미하지 않는다. 1시간 필드는 현재 수집기가 0으로 채우지만 실제 수집 지표가 아니므로 화면에서 숨긴다. Codex는 사람·저장소·세션별 기간 누적 최댓값에서 기간 시작 전 7일 최댓값을 뺀다. 이전 기준값이 없으면 기간 안 누적 전체가 포함된다. 지연·누락·보관 기간 경계에서는 기간 귀속이 근사값이다. 기존 원천 진단: 사람·저장소 필터 미적용.",
           "gridPos": {
             "x": 0,
-            "y": 88,
+            "y": 80,
             "w": 24,
             "h": 8
           },
@@ -1986,17 +2404,16 @@
               "titleSize": 14,
               "valueSize": 18
             }
-          },
-          "panels": []
+          }
         },
         {
           "id": 14,
           "type": "table",
           "title": "완료 응답 · 사람·도구별",
-          "description": "완료 stop 사건의 기간 합계. 보조 세션 제외. 비용 대비 응답 수는 품질·생산성 점수가 아니다.",
+          "description": "완료 stop 사건의 기간 합계. 보조 세션 제외. 비용 대비 응답 수는 품질·생산성 점수가 아니다. 기존 원천 진단: 사람·저장소 필터 미적용.",
           "gridPos": {
             "x": 0,
-            "y": 96,
+            "y": 88,
             "w": 24,
             "h": 8
           },
@@ -2056,17 +2473,16 @@
                 }
               }
             }
-          ],
-          "panels": []
+          ]
         },
         {
           "id": 11,
           "type": "timeseries",
           "title": "완료 응답 추이 · 브랜치별",
-          "description": "키트 stop 사건. 브랜치별 관측 응답 수이며 비용을 브랜치별로 중복 배분하지 않는다.",
+          "description": "키트 stop 사건. 브랜치별 관측 응답 수이며 비용을 브랜치별로 중복 배분하지 않는다. 기존 원천 진단: 사람·저장소 필터 미적용.",
           "gridPos": {
             "x": 0,
-            "y": 104,
+            "y": 96,
             "w": 24,
             "h": 8
           },
@@ -2118,18 +2534,246 @@
               "mode": "multi",
               "sort": "desc"
             }
+          }
+        },
+        {
+          "id": 9,
+          "type": "timeseries",
+          "title": "도구 허용·거부 · Claude 원본",
+          "description": "Claude tool_decision을 decision·source별로 표시한다. 키트 개입과 모집단이 다르므로 합산하지 않는다. 기존 원천 진단: 사람·저장소 필터 미적용.",
+          "gridPos": {
+            "x": 0,
+            "y": 104,
+            "w": 24,
+            "h": 8
           },
-          "panels": []
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "${DS_LOKI}"
+              },
+              "expr": "sum by (decision, source) (count_over_time({service_name=~\"claude-code.*\"} | event_name=\"tool_decision\" [$__auto]))",
+              "queryType": "range",
+              "legendFormat": "{{decision}} · {{source}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "기록 없음",
+              "unit": "short",
+              "min": 0,
+              "custom": {
+                "drawStyle": "bars",
+                "lineWidth": 0,
+                "fillOpacity": 85,
+                "pointSize": 0,
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                },
+                "axisCenteredZero": false,
+                "axisLabel": "관측 건수 / 구간",
+                "axisPlacement": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "도구 거부 비율 · Claude 원본",
+          "description": "Claude 원본 tool_decision 중 reject 비율. 분모가 없으면 기록 없음. 키트 차단율이나 전체 도구 거부율이 아니다. 기존 원천 진단: 사람·저장소 필터 미적용.",
+          "gridPos": {
+            "x": 0,
+            "y": 112,
+            "w": 24,
+            "h": 4
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "${DS_LOKI}"
+              },
+              "expr": "sum(count_over_time({service_name=~\"claude-code.*\"} | event_name=\"tool_decision\" | decision=\"reject\" [$__range])) / sum(count_over_time({service_name=~\"claude-code.*\"} | event_name=\"tool_decision\" [$__range]))",
+              "queryType": "instant"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "decimals": 1,
+              "noValue": "기록 없음"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "none",
+            "graphMode": "none",
+            "textMode": "value"
+          }
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "원본 hook 차단 · Claude Code",
+          "description": "Claude hook_execution_complete의 num_blocking 합. 키트 개입과 중복될 수 있어 합산하지 않는다. 기존 원천 진단: 사람·저장소 필터 미적용.",
+          "gridPos": {
+            "x": 0,
+            "y": 116,
+            "w": 24,
+            "h": 4
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "${DS_LOKI}"
+              },
+              "expr": "sum(sum_over_time({service_name=~\"claude-code.*\"} | event_name=\"hook_execution_complete\" | unwrap num_blocking [$__range]))",
+              "queryType": "instant"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "기록 없음"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "none",
+            "graphMode": "none",
+            "textMode": "value"
+          }
+        }
+      ],
+      "targets": []
+    },
+    {
+      "id": 45,
+      "title": "Claude Code 내장 텔레메트리 · 실시간 · 사람별 · 사람·저장소 필터 미적용",
+      "type": "row",
+      "collapsed": true,
+      "targets": [],
+      "panels": [
+        {
+          "id": 125,
+          "type": "timeseries",
+          "title": "시간당 토큰 · 사람별 · Claude Code · 캐시 읽기 제외",
+          "description": "각 시점의 직전 1시간 토큰(input·output·cacheCreation, cacheRead 제외)을 사람별로 표시한다. Claude Code 내장 텔레메트리이며 키트 기록·팀 사용량(v2)과 더하지 않는다. 미수신 구간은 선을 잇지 않는다. 범례의 합계는 1시간 간격일 때 기간 합계다. 사람·저장소 필터 미적용.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "interval": "1h",
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${DS_PROMETHEUS}"
+              },
+              "expr": "sum by ($person) ((increase({__name__=~\"claude_code_token_usage.*\", type!=\"cacheRead\"}[1h]) or last_over_time({__name__=~\"claude_code_token_usage.*\", type!=\"cacheRead\"}[1h]) * 0) + ((min_over_time({__name__=~\"claude_code_token_usage.*\", type!=\"cacheRead\"}[1h]) unless last_over_time({__name__=~\"claude_code_token_usage.*\", type!=\"cacheRead\"}[1h] offset 1h)) or last_over_time({__name__=~\"claude_code_token_usage.*\", type!=\"cacheRead\"}[1h]) * 0))",
+              "range": true,
+              "instant": false,
+              "legendFormat": "{{$person}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "기록 없음",
+              "min": 0,
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 0,
+                "pointSize": 5,
+                "showPoints": "always",
+                "spanNulls": false,
+                "axisLabel": "토큰 / 직전 1시간",
+                "axisPlacement": "auto"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "showLegend": true,
+              "calcs": [
+                "sum",
+                "max"
+              ],
+              "sortBy": "Total",
+              "sortDesc": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 43,
+            "w": 24,
+            "h": 9
+          }
         },
         {
           "id": 8,
           "type": "timeseries",
           "title": "시간당 토큰 · Claude Code",
-          "description": "Claude 네이티브 type별 직전 1시간 사용량. Codex와 표준화된 종류 비교는 후속 #140.",
+          "description": "Claude 네이티브 type별 직전 1시간 사용량. Codex와 표준화된 비교는 팀 사용량(v2)에서 본다. Claude Code 내장 텔레메트리. 사람·저장소 필터 미적용.",
           "gridPos": {
             "x": 0,
-            "y": 112,
-            "w": 24,
+            "y": 52,
+            "w": 12,
             "h": 8
           },
           "datasource": {
@@ -2182,18 +2826,17 @@
               "sort": "desc"
             }
           },
-          "interval": "1h",
-          "panels": []
+          "interval": "1h"
         },
         {
           "id": 7,
           "type": "timeseries",
           "title": "시간당 비용 · 사람별 · Claude Code",
-          "description": "Claude 네이티브 비용의 사람별 직전 1시간 증가분. Codex는 팀 요약의 별도 도구 시리즈로 확인한다.",
+          "description": "Claude 네이티브 비용의 사람별 직전 1시간 증가분. Codex는 팀 요약의 별도 도구 시리즈로 확인한다. Claude Code 내장 텔레메트리. 사람·저장소 필터 미적용.",
           "gridPos": {
-            "x": 0,
-            "y": 120,
-            "w": 24,
+            "x": 12,
+            "y": 52,
+            "w": 12,
             "h": 8
           },
           "datasource": {
@@ -2246,34 +2889,158 @@
               "sort": "desc"
             }
           },
-          "interval": "1h",
-          "panels": []
+          "interval": "1h"
         },
         {
-          "id": 9,
-          "type": "timeseries",
-          "title": "도구 허용·거부 · Claude 원본",
-          "description": "Claude tool_decision을 decision·source별로 표시한다. 키트 개입과 모집단이 다르므로 합산하지 않는다.",
+          "id": 22,
+          "title": "Claude Code 토큰 · 종류별",
+          "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 128,
+            "y": 60,
             "w": 24,
             "h": 8
           },
+          "description": "Claude 네이티브 type별 선택 기간 토큰. input·output·cacheRead·cacheCreation 기준이다. Codex와 표준화된 종류별 비교는 팀 사용량(v2)에서 본다. Claude Code 내장 텔레메트리. 사람·저장소 필터 미적용.",
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (type) ((increase({__name__=~\"claude_code_token_usage.*\"}[$__range]) or last_over_time({__name__=~\"claude_code_token_usage.*\"}[$__range]) * 0) + ((min_over_time({__name__=~\"claude_code_token_usage.*\"}[$__range]) unless last_over_time({__name__=~\"claude_code_token_usage.*\"}[$__range] offset $__range)) or last_over_time({__name__=~\"claude_code_token_usage.*\"}[$__range]) * 0))",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${DS_PROMETHEUS}"
+              },
+              "instant": true,
+              "range": false,
+              "format": "table"
+            }
+          ],
           "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "기록 없음",
+              "unit": "short",
+              "min": 0
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "종류"
+                },
+                "properties": [
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "input": {
+                            "text": "일반 입력"
+                          },
+                          "output": {
+                            "text": "출력"
+                          },
+                          "cacheRead": {
+                            "text": "캐시 읽기"
+                          },
+                          "cacheCreation": {
+                            "text": "캐시 쓰기"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "sortBy": [
+              {
+                "displayName": "토큰",
+                "desc": true
+              }
+            ]
+          },
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "renameByName": {
+                  "type": "종류",
+                  "Value": "토큰",
+                  "Value #A": "토큰",
+                  "Value #B": "토큰",
+                  "Value #C": "토큰",
+                  "Value #D": "토큰",
+                  "Value #E": "토큰"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": 135,
+          "type": "table",
+          "title": "Claude Code 토큰(사람, 모델별)",
+          "description": "Claude Code 내장 지표 기준 선택 기간 토큰 합계.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
           },
           "targets": [
             {
               "refId": "A",
               "datasource": {
-                "type": "loki",
-                "uid": "${DS_LOKI}"
+                "type": "prometheus",
+                "uid": "${DS_PROMETHEUS}"
               },
-              "expr": "sum by (decision, source) (count_over_time({service_name=~\"claude-code.*\"} | event_name=\"tool_decision\" [$__auto]))",
-              "queryType": "range",
-              "legendFormat": "{{decision}} · {{source}}"
+              "expr": "sum by ($person, model) ((increase({__name__=~\"claude_code_token_usage.*\", type=\"input\"}[$__range]) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"input\"}[$__range]) * 0) + ((min_over_time({__name__=~\"claude_code_token_usage.*\", type=\"input\"}[$__range]) unless last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"input\"}[$__range] offset $__range)) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"input\"}[$__range]) * 0))",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${DS_PROMETHEUS}"
+              },
+              "expr": "sum by ($person, model) ((increase({__name__=~\"claude_code_token_usage.*\", type=\"output\"}[$__range]) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"output\"}[$__range]) * 0) + ((min_over_time({__name__=~\"claude_code_token_usage.*\", type=\"output\"}[$__range]) unless last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"output\"}[$__range] offset $__range)) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"output\"}[$__range]) * 0))",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "C",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${DS_PROMETHEUS}"
+              },
+              "expr": "sum by ($person, model) ((increase({__name__=~\"claude_code_token_usage.*\", type=\"cacheRead\"}[$__range]) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheRead\"}[$__range]) * 0) + ((min_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheRead\"}[$__range]) unless last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheRead\"}[$__range] offset $__range)) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheRead\"}[$__range]) * 0))",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "D",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${DS_PROMETHEUS}"
+              },
+              "expr": "sum by ($person, model) ((increase({__name__=~\"claude_code_token_usage.*\", type=\"cacheCreation\"}[$__range]) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheCreation\"}[$__range]) * 0) + ((min_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheCreation\"}[$__range]) unless last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheCreation\"}[$__range] offset $__range)) or last_over_time({__name__=~\"claude_code_token_usage.*\", type=\"cacheCreation\"}[$__range]) * 0))",
+              "instant": true,
+              "range": false,
+              "format": "table"
             }
           ],
           "fieldConfig": {
@@ -2281,142 +3048,76 @@
               "noValue": "기록 없음",
               "unit": "short",
               "min": 0,
-              "custom": {
-                "drawStyle": "bars",
-                "lineWidth": 0,
-                "fillOpacity": 85,
-                "pointSize": 0,
-                "stacking": {
-                  "mode": "none",
-                  "group": "A"
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "sortBy": [
+              {
+                "displayName": "합계",
+                "desc": true
+              }
+            ]
+          },
+          "transformations": [
+            {
+              "id": "merge",
+              "options": {}
+            },
+            {
+              "id": "calculateField",
+              "options": {
+                "mode": "reduceRow",
+                "reduce": {
+                  "reducer": "sum"
                 },
-                "axisCenteredZero": false,
-                "axisLabel": "관측 건수 / 구간",
-                "axisPlacement": "auto",
-                "spanNulls": false
+                "alias": "합계"
               }
             },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "panels": []
-        },
-        {
-          "id": 3,
-          "type": "stat",
-          "title": "도구 거부 비율 · Claude 원본",
-          "description": "Claude 원본 tool_decision 중 reject 비율. 분모가 없으면 기록 없음. 키트 차단율이나 전체 도구 거부율이 아니다.",
-          "gridPos": {
-            "x": 0,
-            "y": 136,
-            "w": 24,
-            "h": 4
-          },
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          },
-          "targets": [
             {
-              "refId": "A",
-              "datasource": {
-                "type": "loki",
-                "uid": "${DS_LOKI}"
-              },
-              "expr": "sum(count_over_time({service_name=~\"claude-code.*\"} | event_name=\"tool_decision\" | decision=\"reject\" [$__range])) / sum(count_over_time({service_name=~\"claude-code.*\"} | event_name=\"tool_decision\" [$__range]))",
-              "queryType": "instant"
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "renameByName": {
+                  "member": "사람",
+                  "user_email": "사람",
+                  "model": "모델",
+                  "Value #A": "일반 입력",
+                  "Value #B": "출력",
+                  "Value #C": "캐시 읽기",
+                  "Value #D": "캐시 쓰기"
+                }
+              }
             }
           ],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "percentunit",
-              "decimals": 1,
-              "noValue": "기록 없음"
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "none",
-            "graphMode": "none",
-            "textMode": "value"
-          },
-          "panels": []
-        },
-        {
-          "id": 4,
-          "type": "stat",
-          "title": "원본 hook 차단 · Claude Code",
-          "description": "Claude hook_execution_complete의 num_blocking 합. 키트 개입과 중복될 수 있어 합산하지 않는다.",
           "gridPos": {
             "x": 0,
-            "y": 140,
+            "y": 68,
             "w": 24,
-            "h": 4
-          },
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "loki",
-                "uid": "${DS_LOKI}"
-              },
-              "expr": "sum(sum_over_time({service_name=~\"claude-code.*\"} | event_name=\"hook_execution_complete\" | unwrap num_blocking [$__range]))",
-              "queryType": "instant"
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "기록 없음"
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "none",
-            "graphMode": "none",
-            "textMode": "value"
-          },
-          "panels": []
+            "h": 8
+          }
         }
       ],
-      "targets": []
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 1
+      }
     },
     {
       "id": 44,
-      "title": "Codex 내장 텔레메트리(사람, 모델별)",
+      "title": "Codex 내장 텔레메트리 · 실시간 · 사람·모델별 · 저장소 필터 미적용",
       "type": "row",
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 43,
         "w": 24,
         "h": 1
       },
@@ -2428,15 +3129,14 @@
           "title": "Codex 내장 텔레메트리 · 읽는 기준",
           "gridPos": {
             "x": 0,
-            "y": 35,
+            "y": 44,
             "w": 24,
             "h": 6
           },
           "options": {
             "mode": "markdown",
-            "content": "| 원천 | 보는 것 | 없는 것 |\n| --- | --- | --- |\n| Codex 내장 텔레메트리(이 구간) | 사람·모델별 응답·토큰, 실시간. Codex만 쓰는 PC와 저장소 밖 사용도 포함 | 저장소·브랜치, 구독(ChatGPT 로그인) 계정의 비용 |\n| 키트 기록(`비용과 토큰 상세`의 Codex 패널) | 저장소·브랜치·세션 귀속, 키트 단가로 계산한 추정 비용 | 실시간(세션이 끝나면 보낸다), 저장소 밖 사용 |\n\n두 값은 같은 사용량을 다른 경로로 센 것이므로 **더하지 않는다**. 입력 토큰은 캐시 적중분을 포함한다(OpenAI 기준). `telemetry setup`이 각 PC의 Codex 설정에 수집기를 넣어야 이 구간에 값이 나온다(#145)."
-          },
-          "panels": []
+            "content": "| 원천 | 보는 것 | 없는 것 |\n| --- | --- | --- |\n| Codex 내장 텔레메트리(이 구간) | 사람·모델별 응답·토큰, 실시간. Codex만 쓰는 PC와 저장소 밖 사용도 포함 | 저장소·브랜치, 구독(ChatGPT 로그인) 계정의 비용 |\n| 키트 기록(`기존 원천 진단`의 Codex 패널) | 저장소·브랜치·세션 귀속, 키트 단가로 계산한 추정 비용 | 실시간(세션이 끝나면 보낸다), 저장소 밖 사용 |\n\n두 값은 같은 사용량을 다른 경로로 센 것이므로 **더하지 않는다**. 입력 토큰은 캐시 적중분을 포함한다(OpenAI 기준). `telemetry setup`이 각 PC의 Codex 설정에 수집기를 넣어야 이 구간에 값이 나온다(#145)."
+          }
         },
         {
           "id": 120,
@@ -2445,7 +3145,7 @@
           "description": "선택 기간에 끝난 Codex 응답 수. Codex 내장 텔레메트리(codex.sse_event의 response.completed, 응답마다 한 줄). 저장소·브랜치가 없어 저장소 필터를 적용하지 않는다.",
           "gridPos": {
             "x": 0,
-            "y": 41,
+            "y": 50,
             "w": 8,
             "h": 5
           },
@@ -2488,8 +3188,7 @@
             "graphMode": "none",
             "justifyMode": "auto",
             "orientation": "auto"
-          },
-          "panels": []
+          }
         },
         {
           "id": 124,
@@ -2498,7 +3197,7 @@
           "description": "선택 기간의 토큰 합계. 입력은 캐시 적중분을 포함한다. Codex 내장 텔레메트리(codex.sse_event의 response.completed, 응답마다 한 줄). 저장소·브랜치가 없어 저장소 필터를 적용하지 않는다.",
           "gridPos": {
             "x": 8,
-            "y": 41,
+            "y": 50,
             "w": 16,
             "h": 5
           },
@@ -2574,8 +3273,7 @@
             "graphMode": "none",
             "justifyMode": "auto",
             "orientation": "horizontal"
-          },
-          "panels": []
+          }
         },
         {
           "id": 121,
@@ -2584,7 +3282,7 @@
           "description": "선택 기간의 사람·모델별 토큰 합계. 사람 구분은 대시보드 위쪽 변수를 따른다(팀 화면은 member). Codex 내장 텔레메트리(codex.sse_event의 response.completed, 응답마다 한 줄). 저장소·브랜치가 없어 저장소 필터를 적용하지 않는다.",
           "gridPos": {
             "x": 0,
-            "y": 46,
+            "y": 55,
             "w": 24,
             "h": 8
           },
@@ -2679,8 +3377,7 @@
                 }
               }
             }
-          ],
-          "panels": []
+          ]
         },
         {
           "id": 122,
@@ -2689,7 +3386,7 @@
           "description": "각 시점의 직전 1시간 토큰(입력+출력) 합계. Codex 내장 텔레메트리(codex.sse_event의 response.completed, 응답마다 한 줄). 저장소·브랜치가 없어 저장소 필터를 적용하지 않는다.",
           "gridPos": {
             "x": 0,
-            "y": 54,
+            "y": 63,
             "w": 24,
             "h": 8
           },
@@ -2733,8 +3430,7 @@
             "tooltip": {
               "mode": "multi"
             }
-          },
-          "panels": []
+          }
         }
       ]
     },
@@ -2745,7 +3441,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 44,
         "w": 24,
         "h": 1
       },
@@ -2756,16 +3452,15 @@
           "title": "수집 범위 · 현재 지원",
           "gridPos": {
             "x": 0,
-            "y": 36,
+            "y": 45,
             "w": 24,
             "h": 10
           },
           "options": {
             "mode": "markdown",
-            "content": "| 원천 | 현재 범위 |\n| --- | --- |\n| 사람별 시간당 토큰 | 도구 내장 텔레메트리와 키트 기록 구분 |\n| Claude hooks | 보호 규칙 차단·확인 요청·종료 검증 |\n| Codex 내장 텔레메트리 | 사람·모델별 응답·토큰(실시간, 저장소 미귀속). 키트 기록과 더하지 않음 (#145) |\n| Codex 네이티브 검증 | 미지원. 별도 작업 검증 기록과 구분 |\n| 비용·세션 | 사람·저장소 필터 미적용 |\n| 실행 중 여부 | 추정하지 않음 |\n\n미지원·미수집·기록 없음을 관측된 0과 구분합니다."
+            "content": "| 원천 | 현재 범위 |\n| --- | --- |\n| 사람별 시간당 토큰 | 맨 위 꾸기 행. 도구 내장 텔레메트리와 키트 기록을 나눠 보고 서로 더하지 않음 |\n| 공통 v2 | 두 도구의 토큰·가격·전송 관측 (#140), 팀 사용량 화면 |\n| Claude hooks | 보호 규칙 차단·확인 요청·종료 검증 |\n| Codex 내장 텔레메트리 | 사람·모델별 응답·토큰(실시간, 저장소 미귀속). 키트 기록과 더하지 않음 (#145) |\n| Codex 네이티브 검증 | 미지원. 별도 작업 검증 기록과 구분 |\n| 기존 비용·세션 | 원천 진단용. 전역 사람·저장소 필터 미적용 |\n| 실행 중 여부 | 추정하지 않음 |\n\n미지원·미수집·기록 없음을 관측된 0과 구분합니다."
           },
-          "targets": [],
-          "panels": []
+          "targets": []
         },
         {
           "id": 25,
@@ -2773,7 +3468,7 @@
           "type": "stat",
           "gridPos": {
             "x": 0,
-            "y": 46,
+            "y": 55,
             "w": 24,
             "h": 6
           },
@@ -2875,8 +3570,7 @@
             "graphMode": "none",
             "textMode": "value_and_name",
             "orientation": "horizontal"
-          },
-          "panels": []
+          }
         },
         {
           "id": 6,
@@ -2885,7 +3579,7 @@
           "description": "Claude 네이티브 세션 수에서 키트 세션 기록이 있는 수를 뺀 기존 근사값. 기간 경계·늦은 전송·사람 범위 차이로 음수일 수도 있고 수집 장애나 hooks 꺼짐으로 단정할 수 없다.",
           "gridPos": {
             "x": 0,
-            "y": 52,
+            "y": 61,
             "w": 24,
             "h": 6
           },
@@ -2943,8 +3637,7 @@
             "colorMode": "none",
             "graphMode": "none",
             "textMode": "value"
-          },
-          "panels": []
+          }
         },
         {
           "id": 1,
@@ -2953,7 +3646,7 @@
           "description": "Claude 네이티브 세션의 기간 내 식별 수. Codex 세션과 수집 방식이 달라 팀 전체 세션 합계로 사용하지 않는다.",
           "gridPos": {
             "x": 0,
-            "y": 58,
+            "y": 67,
             "w": 24,
             "h": 4
           },
@@ -2991,8 +3684,7 @@
             "colorMode": "none",
             "graphMode": "none",
             "textMode": "value"
-          },
-          "panels": []
+          }
         },
         {
           "id": 12,
@@ -3001,7 +3693,7 @@
           "description": "Claude 네이티브 세션만 포함한다. Codex와 전체 활성 세션 수로 해석하지 않는다.",
           "gridPos": {
             "x": 0,
-            "y": 62,
+            "y": 71,
             "w": 24,
             "h": 7
           },
@@ -3053,8 +3745,7 @@
                 "desc": true
               }
             ]
-          },
-          "panels": []
+          }
         },
         {
           "id": 31,
@@ -3062,16 +3753,15 @@
           "title": "값을 읽는 기준",
           "gridPos": {
             "x": 0,
-            "y": 69,
+            "y": 78,
             "w": 24,
             "h": 9
           },
           "options": {
             "mode": "markdown",
-            "content": "- **0**: 관측된 0. **기록 없음**: 선택 범위에 해당 기록이 없음. **미지원·미수집**: 0과 구분합니다.\n- **조회 실패**: 패널 오류를 유지합니다.\n- **필터**: 사람·저장소 필터는 hooks 패널에 적용, 사람별 시간당 토큰은 사람 필터만 적용, 비용과 토큰 상세는 필터 미적용.\n- **비용**: Claude Code 내장 추정과 Codex 키트 단가 추정."
+            "content": "- **0**: 관측된 0. **기록 없음**: 선택 범위에 해당 기록이 없음. **미지원·미수집**: 0과 구분합니다.\n- **조회 실패**: 패널 오류를 유지합니다.\n- **필터**: 사람·저장소는 새 진단과 hooks에 적용합니다. 기존 원천 진단 행은 필터 미적용입니다. 맨 위 사람별 시간당 토큰은 사람 필터만 적용합니다.\n- **24시간 전송 없음**: 키트는 세션·응답이 끝날 때만 보내므로 도구를 쓰지 않은 경우도 포함합니다. 에이전트 실행 상태가 아니며 미설치 PC는 알 수 없습니다.\n- **비용**: 기존 원천의 부분 추정이며 공통 사용량과 합산하지 않습니다."
           },
-          "targets": [],
-          "panels": []
+          "targets": []
         }
       ],
       "targets": []
@@ -3165,6 +3855,14 @@
     "list": []
   },
   "links": [
+    {
+      "title": "팀 사용량",
+      "url": "/d/harness-agentops-normalized",
+      "type": "link",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false
+    },
     {
       "title": "작업 검증 기록",
       "url": "/d/harness-evidence",
