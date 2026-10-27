@@ -46,6 +46,7 @@ DOMAIN_LABELS = ("MEMBER", "MEAL", "WORKOUT", "COACH", "GROWTH", "ADMIN", "HOME"
 LABELS = ("spike", "followup")  # 8장
 STORY_POINTS_FIELD = "customfield_10031"  # 5장
 STORY_POINTS_FIELD_NAMES = ("story points", "스토리 포인트", "story point estimate")
+SPRINT_FIELD = "customfield_10020"  # 5장. 담당자가 있는 에픽 밖 항목은 만들 때 진행 중인 스프린트에 넣는다
 
 # 4장. 표의 순서대로 본문을 만들고, 유형마다 필수·선택 절만 허용한다
 SECTION_ORDER = (
@@ -422,8 +423,9 @@ def issue_fields(
     issue_type_id: str,
     story_points_field: str = STORY_POINTS_FIELD,
     assignee_id: str | None = None,
+    sprint_id: int | None = None,
 ) -> dict[str, Any]:
-    """컨벤션 5장의 생성 요청 필드. 스프린트는 생성 시 넣지 않는다."""
+    """컨벤션 5장의 생성 요청 필드. 스프린트는 needs_sprint인 항목에만 호출자가 넘긴다."""
     fields: dict[str, Any] = {
         "project": {"key": config.project_key},
         "issuetype": {"id": issue_type_id},
@@ -440,7 +442,14 @@ def issue_fields(
         fields["labels"] = list(item["labels"])
     if assignee_id:
         fields["assignee"] = {"accountId": assignee_id}
+    if sprint_id is not None:
+        fields[SPRINT_FIELD] = sprint_id
     return fields
+
+
+def needs_sprint(item: dict[str, Any]) -> bool:
+    """5장. 에픽과 담당자 없는 항목은 백로그에 둔다."""
+    return item["type"] != "에픽" and bool(item.get("assignee"))
 
 
 # ---------------------------------------------------------------------------
@@ -544,6 +553,22 @@ class JiraClient:
         if len(users) == 1:
             return str(users[0]["accountId"])
         raise PlanError(f"담당자를 하나로 정하지 못했습니다: {value} (검색 결과 {len(users)}개)")
+
+    def get_active_sprint(self) -> dict[str, Any] | None:
+        """프로젝트 scrum 보드의 진행 중인 스프린트. 없으면 None, 둘 이상이면 어느 것인지 정할 수 없어 중단한다."""
+        project = quote(self.config.project_key, safe="")
+        payload = self.request(f"/rest/agile/1.0/board?projectKeyOrId={project}&type=scrum")
+        boards = payload.get("values", []) if isinstance(payload, dict) else []
+        if not boards:
+            raise PlanError(f"{self.config.project_key} 프로젝트의 scrum 보드를 찾지 못했습니다.")
+        sprints: list[dict[str, Any]] = []
+        for board in boards:
+            payload = self.request(f"/rest/agile/1.0/board/{board['id']}/sprint?state=active")
+            sprints.extend(payload.get("values", []) if isinstance(payload, dict) else [])
+        if len(sprints) > 1:
+            names = ", ".join(f"{sprint.get('name')}({sprint.get('id')})" for sprint in sprints)
+            raise PlanError(f"진행 중인 스프린트가 여러 개라 하나로 정하지 못했습니다: {names}")
+        return sprints[0] if sprints else None
 
     def _search(self, jql: str, fields: list[str], max_results: int) -> list[dict[str, Any]]:
         payload = self.request(
@@ -664,6 +689,8 @@ def render_draft(items: list[dict[str, Any]], items_by_id: dict[str, dict[str, A
             ("제목", item["summary"]),
             ("상위 항목", describe_parent(item, items_by_id)),
             ("담당자", assignee_text),
+            ("스프린트", "진행 중인 스프린트" if needs_sprint(item) else
+             "(백로그: 에픽)" if item["type"] == "에픽" else "(백로그: 담당자 없음)"),
             ("우선순위", item["priority"]),
             ("포인트", str(item["story_points"]) if item["type"] in POINTED_TYPES else "(에픽·스토리는 없음)"),
             ("레이블", ", ".join(item.get("labels") or []) or "(없음)"),
@@ -730,16 +757,24 @@ def create_items(path: Path, plan: dict[str, Any], client: Any) -> int:
         if any(item["type"] != "에픽" for item in pending)
         else STORY_POINTS_FIELD
     )
+    # 첫 생성 전에 조회해서, 스프린트를 정하지 못하면 아무것도 만들지 않는다
+    wants_sprint = any(needs_sprint(item) for item in pending)
+    sprint = client.get_active_sprint() if wants_sprint else None
+    if wants_sprint and sprint is None:
+        print("진행 중인 스프린트가 없어 담당자가 있는 항목도 백로그에 둡니다.")
     created = 0
     for item in pending:
         type_id = client.resolve_issue_type_id(item["type"])
         assignee_id = client.resolve_assignee(str(item["assignee"])) if item.get("assignee") else None
-        fields = issue_fields(item, client.config, items_by_id, type_id, story_points_field, assignee_id)
+        sprint_id = int(sprint["id"]) if sprint and needs_sprint(item) else None
+        fields = issue_fields(
+            item, client.config, items_by_id, type_id, story_points_field, assignee_id, sprint_id
+        )
         key = client.create_issue(fields)
         item["jira_key"] = key
         save_plan(path, plan)
         created += 1
-        print(f"생성 완료: {item['id']} -> {key}")
+        print(f"생성 완료: {item['id']} -> {key}" + (f" (스프린트: {sprint['name']})" if sprint_id else ""))
     return created
 
 
@@ -844,6 +879,8 @@ def run_check(env_file: Path) -> None:
     print(f"스토리 포인트 필드: {client.resolve_story_points_field()}")
     for kind in LINK_KINDS:
         print(f"연결 유형 {LINK_KINDS[kind]['inward']}: {client.resolve_link_type(kind)}")
+    sprint = client.get_active_sprint()
+    print(f"진행 중인 스프린트: {sprint['id']} {sprint['name']}" if sprint else "진행 중인 스프린트: 없음")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
