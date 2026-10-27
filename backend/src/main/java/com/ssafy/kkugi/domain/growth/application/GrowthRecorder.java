@@ -8,6 +8,7 @@ import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
 import com.ssafy.kkugi.domain.growth.model.StreakEntry;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgment;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgmentRepository;
+import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>모든 쓰기 경로는 회원별 잠금 행을 <b>가장 먼저</b> 잡은 뒤에 판정 이력과 성장 기록을 같은 트랜잭션에서 쓴다(S15P31E101-225 설계 9·10). 잠금을
  * 먼저 잡아야 성장 기록이 아직 없는 순간에도 같은 회원의 처리가 겹치지 않는다. 잠금 뒤의 읽기·쓰기 순서는 경로마다 다르지만, 잠금이 회원별로 직렬화하므로 그 차이가 결과를
  * 바꾸지 않는다. 잠금 행은 {@link GrowthMemberLocks}가 미리 만들어 둔다.
+ *
+ * <p>잠금을 잡은 직후 그 회원이 탈퇴했는지 Member 공개 조회로 확인한다(플랜 S15P31E101-285 D8·D9). 탈퇴 회원이면 쓰지 않고 그 회원의 Growth
+ * 행을 모두 지운다. 탈퇴 삭제가 끝난 뒤 늦게 도착한 판정이 잠금 행과 판정 기록을 다시 만들지 않게 하기 위해서다. 확인이 회원별 잠금 안에서 일어나므로, 판정이 먼저
+ * 잠금을 잡으면 탈퇴 삭제가 그 판정의 행까지 지우고, 탈퇴 삭제가 먼저 잡으면 뒤의 판정은 이미 커밋된 탈퇴를 읽는다.
  */
 @Service
 @RequiredArgsConstructor
@@ -33,11 +38,14 @@ public class GrowthRecorder {
     private final DailyJudgmentRepository dailyJudgmentRepository;
     private final WeeklyJudgmentRepository weeklyJudgmentRepository;
     private final GrowthMemberLockRepository memberLockRepository;
+    private final MemberOnboardingStatus memberStatus;
 
     /** 이미 성장 기록이 있으면 아무것도 바꾸지 않는다. 먼저 보관된 판정 기록이 있으면 그 기록으로 센다(규칙 1, 13). */
     @Transactional
     public void start(Long memberId, LocalDate startedOn) {
-        lockMember(memberId);
+        if (!lockActiveMember(memberId)) {
+            return;
+        }
         if (growthRecordRepository.existsByMemberId(memberId)) {
             return;
         }
@@ -54,7 +62,9 @@ public class GrowthRecorder {
      */
     @Transactional
     public void applyDaily(Long memberId, LocalDate goalDate, boolean achieved) {
-        lockMember(memberId);
+        if (!lockActiveMember(memberId)) {
+            return;
+        }
         if (dailyJudgmentRepository.existsByMemberIdAndGoalDate(memberId, goalDate)) {
             return;
         }
@@ -70,7 +80,9 @@ public class GrowthRecorder {
     /** 주간 판정 결과를 반영한다. 규칙은 하루 판정과 같고 단위만 주다(규칙 8). 같은 주의 일반 결과가 또 오면 무시한다. */
     @Transactional
     public void applyWeekly(Long memberId, LocalDate weekStartDate, boolean achieved) {
-        lockMember(memberId);
+        if (!lockActiveMember(memberId)) {
+            return;
+        }
         if (weeklyJudgmentRepository.existsByMemberIdAndWeekStartDate(memberId, weekStartDate)) {
             return;
         }
@@ -92,7 +104,9 @@ public class GrowthRecorder {
      */
     @Transactional
     public void recoverWeekly(Long memberId, LocalDate weekStartDate) {
-        lockMember(memberId);
+        if (!lockActiveMember(memberId)) {
+            return;
+        }
         Optional<WeeklyJudgment> stored =
                 weeklyJudgmentRepository.findByMemberIdAndWeekStartDate(memberId, weekStartDate);
         if (stored.isPresent()) {
@@ -108,18 +122,44 @@ public class GrowthRecorder {
     }
 
     /**
-     * 그 회원의 Growth 처리 순서를 잡는다. 같은 회원의 다른 처리가 돌고 있으면 그쪽이 커밋할 때까지 기다린다.
+     * 탈퇴한 회원의 Growth 데이터를 지운다(REQ-MEMBER-10, Q-NF-04, 플랜 S15P31E101-285 D7). 판정 반영과 같은 순서로 잠금 행을 먼저
+     * 잡는다. 잠금을 쥔 판정이 있으면 그 커밋을 기다렸다가 판정이 쓴 행까지 지운다. 잠금 행 자신은 마지막에 지운다. 지울 행이 없어도 실패하지 않는다.
      *
-     * <p>잠금 행은 업무 트랜잭션에 들어오기 전에 {@link GrowthMemberLocks}가 만들어 둔다. 그래도 없다면 호출 순서가 어긋난 것이므로 조용히 넘기지
-     * 않는다.
+     * <p>탈퇴 이벤트가 근거이므로 여기서는 탈퇴 여부를 다시 확인하지 않는다.
      */
-    private void lockMember(Long memberId) {
-        memberLockRepository
-                .findForUpdateByMemberId(memberId)
-                .orElseThrow(
-                        () ->
-                                new IllegalStateException(
-                                        "Growth 처리 잠금 행이 없다. memberId=" + memberId));
+    @Transactional
+    public void erase(Long memberId) {
+        memberLockRepository.findForUpdateByMemberId(memberId);
+        eraseLocked(memberId);
+    }
+
+    /**
+     * 그 회원의 Growth 처리 순서를 잡고, 탈퇴하지 않은 회원이면 참을 돌려준다. 같은 회원의 다른 처리가 돌고 있으면 그쪽이 커밋할 때까지 기다린다.
+     *
+     * <p>탈퇴한 회원이면 쓰지 않고 그 회원의 Growth 행을 모두 지운 뒤 거짓을 돌려준다(S15P31E101-285 D8). 기다리는 동안 탈퇴 삭제가 잠금 행을
+     * 지웠으면 잠금 행이 비어 있다. 이때도 탈퇴 회원이므로 조용히 끝낸다(D9).
+     *
+     * <p>잠금 행은 업무 트랜잭션에 들어오기 전에 {@link GrowthMemberLocks}가 만들어 둔다. 탈퇴하지 않은 회원인데 없다면 호출 순서가 어긋난 것이므로
+     * 조용히 넘기지 않는다.
+     */
+    private boolean lockActiveMember(Long memberId) {
+        boolean locked = memberLockRepository.findForUpdateByMemberId(memberId).isPresent();
+        if (memberStatus.isWithdrawn(memberId)) {
+            eraseLocked(memberId);
+            return false;
+        }
+        if (!locked) {
+            throw new IllegalStateException("Growth 처리 잠금 행이 없다. memberId=" + memberId);
+        }
+        return true;
+    }
+
+    /** 잠금을 잡은 트랜잭션에서 판정 기록, 성장 기록, 잠금 행 순서로 지운다. */
+    private void eraseLocked(Long memberId) {
+        dailyJudgmentRepository.deleteAllOfMember(memberId);
+        weeklyJudgmentRepository.deleteAllOfMember(memberId);
+        growthRecordRepository.deleteAllOfMember(memberId);
+        memberLockRepository.deleteAllOfMember(memberId);
     }
 
     /** 성장 기록이 없으면 판정 기록만 남긴다. 이후 start가 보관된 이력 전체로 센다(규칙 13). */

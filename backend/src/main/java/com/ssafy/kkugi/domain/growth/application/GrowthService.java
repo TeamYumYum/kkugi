@@ -17,7 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Growth가 받는 사실을 처리하는 유스케이스(플랜 설계 결정 4). 온보딩 완료는 {@code MemberOnboardedHandler}가 {@link #start}를
  * 부른다(S15P31E101-154). 하루 판정 결과는 {@code DailyGoalJudgedHandler}가 {@link #applyDailyResult}를
  * 부른다(S15P31E101-167, ADR-0008). 주간 운동 목표 판정 결과는 {@code WeeklyWorkoutGoalJudgedHandler}가 {@link
- * #applyWeeklyResult}를 부른다(S15P31E101-259).
+ * #applyWeeklyResult}를 부른다(S15P31E101-259). 회원 탈퇴는 {@code GrowthWithdrawalHandler}가 {@link #erase}를
+ * 부른다 (S15P31E101-285).
  *
  * <p>이 클래스는 트랜잭션을 열지 않는다. 쓰기는 {@link GrowthRecorder}의 한 번짜리 트랜잭션에서 일어나고, 그 트랜잭션이 롤백된 뒤에 여기서 재시도하거나
  * 경합 결과를 판단한다. 재조회가 새 트랜잭션이라 상대가 커밋한 행이 보인다.
@@ -87,6 +88,15 @@ public class GrowthService {
         applyWithRetry(
                 () -> recorder.recoverWeekly(memberId, weekStartDate),
                 () -> isAchieved(memberId, weekStartDate));
+    }
+
+    /**
+     * 탈퇴한 회원의 Growth 데이터를 지운다(REQ-MEMBER-10, Q-NF-04, S15P31E101-285 D7). 판정 반영과 같은 방식으로 잠금 행을 준비하고
+     * 잡은 뒤 지운다. Growth 행이 하나도 없던 회원이면 잠금 행을 만들었다가 같은 트랜잭션에서 지운다. 같은 회원을 두 번 지워도 결과가 같다.
+     */
+    public void erase(Long memberId) {
+        prepareLock(memberId);
+        recorder.erase(memberId);
     }
 
     /**

@@ -20,7 +20,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>{@link GrowthIntegrationTestSupport#pauseBeforeMemberLock}을 쓰는 동시성 테스트는 엇갈림 지점이 잠금 획득 이전이라, 뒤
  * 스레드가 앞 스레드의 커밋을 기다린 뒤에야 이력을 읽는다. 그래서 결과는 옳게 나오지만 잠금이 없어도 같은 결과가 나온다. 이 테스트는 그 빈자리를 메운다.
- * {@code @Lock(PESSIMISTIC_WRITE)}를 지우거나 {@code GrowthRecorder.lockMember} 호출을 빼면 대기 시간이 사라져 실패한다.
+ * {@code @Lock(PESSIMISTIC_WRITE)}를 지우거나 {@code GrowthRecorder.lockActiveMember} 호출을 빼면 대기 시간이 사라져
+ * 실패한다.
  *
  * <p>방식은 {@code DailyGoalJudgeWriterConcurrencyTest}의 선례를 따른다. 앞 스레드가 잠금을 쥔 채 머무는 동안 뒤 스레드가 같은 회원의
  * 반영을 시작하고, 뒤 스레드가 실제로 기다렸는지를 잰다. 테스트를 트랜잭션으로 감싸지 않아 실제 커밋이 일어난다.
