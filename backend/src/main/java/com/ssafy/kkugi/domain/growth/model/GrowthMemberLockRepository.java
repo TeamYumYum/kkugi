@@ -4,6 +4,7 @@ import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -20,4 +21,12 @@ public interface GrowthMemberLockRepository extends JpaRepository<GrowthMemberLo
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from GrowthMemberLock l where l.memberId = :memberId")
     Optional<GrowthMemberLock> findForUpdateByMemberId(@Param("memberId") Long memberId);
+
+    /**
+     * 탈퇴한 회원의 처리 잠금 행을 지운다. 잠금을 잡은 트랜잭션의 마지막에 부른다(REQ-MEMBER-10, Q-NF-04, S15P31E101-285). 지운 행 수를
+     * 돌려준다. 다시 불러도 지울 행이 없을 뿐 실패하지 않는다.
+     */
+    @Modifying
+    @Query("delete from GrowthMemberLock e where e.memberId = :memberId")
+    int deleteAllOfMember(@Param("memberId") Long memberId);
 }

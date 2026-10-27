@@ -4,6 +4,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface WeeklyJudgmentRepository extends JpaRepository<WeeklyJudgment, Long> {
 
@@ -19,4 +22,12 @@ public interface WeeklyJudgmentRepository extends JpaRepository<WeeklyJudgment, 
 
     /** 운동 스트릭을 다시 셀 때 읽는 그 회원의 주간 판정 기록 전체. 유일 키가 member_id로 시작해 인덱스를 탄다. */
     List<WeeklyJudgment> findAllByMemberIdOrderByWeekStartDateAsc(Long memberId);
+
+    /**
+     * 탈퇴한 회원의 주간 판정 기록 전부를 지운다(REQ-MEMBER-10, Q-NF-04, S15P31E101-285). 지운 행 수를 돌려준다. 다시 불러도 지울 행이
+     * 없을 뿐 실패하지 않는다.
+     */
+    @Modifying
+    @Query("delete from WeeklyJudgment e where e.memberId = :memberId")
+    int deleteAllOfMember(@Param("memberId") Long memberId);
 }

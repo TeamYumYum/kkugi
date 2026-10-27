@@ -54,7 +54,7 @@ abstract class GrowthIntegrationTestSupport {
     /**
      * 회원별 잠금을 잡기 <b>전</b>에 멈춘다(S15P31E101-225 설계 9, 플랜 6장 2026-10-23 기록).
      *
-     * <p>잠금을 쥔 채 멈추면 상대가 {@code lockMember}에서 막혀 엇갈리는 지점까지 오지 못한다. 같은 회원의 처리를 순서대로 돌리는 것이 잠금의
+     * <p>잠금을 쥔 채 멈추면 상대가 {@code lockActiveMember}에서 막혀 엇갈리는 지점까지 오지 못한다. 같은 회원의 처리를 순서대로 돌리는 것이 잠금의
      * 목적이므로, 두 쪽이 만나는 자리를 잠금 준비 단계로 옮긴다. 확인하는 것은 바뀌지 않는다. 거의 동시에 출발한 두 반영이 유실·중복 없이 모두 반영되는지를 본다.
      */
     protected void pauseBeforeMemberLock(Answer<Object> answer) {

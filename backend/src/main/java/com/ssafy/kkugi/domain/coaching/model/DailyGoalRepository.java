@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -19,4 +20,12 @@ public interface DailyGoalRepository extends JpaRepository<DailyGoal, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select g from DailyGoal g where g.id = :id")
     Optional<DailyGoal> findForJudgmentById(@Param("id") Long id);
+
+    /**
+     * 탈퇴한 회원의 하루 목표 전부를 지운다(REQ-MEMBER-10, Q-NF-04, S15P31E101-285). 지운 행 수를 돌려준다. 다시 불러도 지울 행이 없을
+     * 뿐 실패하지 않는다.
+     */
+    @Modifying
+    @Query("delete from DailyGoal e where e.memberId = :memberId")
+    int deleteAllOfMember(@Param("memberId") Long memberId);
 }
