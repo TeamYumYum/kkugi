@@ -9,7 +9,7 @@ import java.math.BigDecimal
 
 /** contracts/openapi.json에서 생성한 DTO를 [NetworkJson]으로 읽고 쓴다(ADR-09). */
 class GeneratedDtoTest {
-    private val loginBody = """{"success":true,"data":{"accessToken":"a","refreshToken":"r","onboarded":false},"error":null}"""
+    private val loginBody = """{"success":true,"data":{"accessToken":"a","refreshToken":"r","onboarded":false,"memberId":7},"error":null}"""
 
     @Test
     fun decodesLoginResponse() {
@@ -18,6 +18,7 @@ class GeneratedDtoTest {
         assertEquals("a", response.data?.accessToken)
         assertEquals("r", response.data?.refreshToken)
         assertFalse(response.data!!.onboarded)
+        assertEquals(7L, response.data!!.memberId)
     }
 
     @Test

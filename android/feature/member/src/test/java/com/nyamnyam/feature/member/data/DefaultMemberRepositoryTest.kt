@@ -126,7 +126,9 @@ class DefaultMemberRepositoryTest {
     private fun takeAll(): List<RecordedRequest> = List(server.requestCount) { server.takeRequest(1, TimeUnit.SECONDS)!! }
 
     private fun loginResponse(onboarded: Boolean) =
-        MockResponse().setBody("""{"success":true,"data":{"accessToken":"a","refreshToken":"r","onboarded":$onboarded},"error":null}""")
+        MockResponse().setBody(
+            """{"success":true,"data":{"accessToken":"a","refreshToken":"r","onboarded":$onboarded,"memberId":$MEMBER_ID},"error":null}""",
+        )
 
     @Test
     fun loginSendsProviderTokenAndSavesResult() =
@@ -140,7 +142,11 @@ class DefaultMemberRepositoryTest {
             assertEquals("""{"providerToken":"t"}""", request.body.readUtf8())
             assertEquals(LoginResult.Success(onboarded = false), result)
             assertEquals(AuthTokens("a", "r"), tokenStore.tokens)
-            assertEquals(MemberSession(onboarded = false, lastProvider = "kakao", socialName = "지현"), sessionStore.session)
+            assertEquals(
+                MemberSession(onboarded = false, lastProvider = "kakao", socialName = "지현", memberId = MEMBER_ID),
+                sessionStore.session,
+            )
+            assertEquals(MEMBER_ID, authSession.currentMemberId())
         }
 
     @Test
@@ -150,7 +156,10 @@ class DefaultMemberRepositoryTest {
 
             repository.login(SocialProvider.GOOGLE, providerToken = "id-token", socialName = "지현")
 
-            assertEquals(MemberSession(onboarded = true, lastProvider = "google", socialName = null), sessionStore.session)
+            assertEquals(
+                MemberSession(onboarded = true, lastProvider = "google", socialName = null, memberId = MEMBER_ID),
+                sessionStore.session,
+            )
         }
 
     @Test
@@ -189,6 +198,7 @@ class DefaultMemberRepositoryTest {
     fun startAsksServerWhenTokenExists() =
         runTest {
             tokenStore.tokens = AuthTokens("a", "r")
+            sessionStore.session = MemberSession(memberId = MEMBER_ID)
             server.enqueue(profileResponse())
 
             assertEquals(StartDestination.HOME, repository.startDestination())
@@ -200,7 +210,7 @@ class DefaultMemberRepositoryTest {
     fun startGoesOnboardingWhenServerSaysNotOnboarded() =
         runTest {
             tokenStore.tokens = AuthTokens("a", "r")
-            sessionStore.session = MemberSession(onboarded = true)
+            sessionStore.session = MemberSession(onboarded = true, memberId = MEMBER_ID)
             server.enqueue(error(403, "MEMBER_NOT_ONBOARDED"))
 
             assertEquals(StartDestination.ONBOARDING, repository.startDestination())
@@ -211,7 +221,7 @@ class DefaultMemberRepositoryTest {
     fun startGoesLoginWhenTokenRejected() =
         runTest {
             tokenStore.tokens = AuthTokens("a", "r")
-            sessionStore.session = MemberSession(onboarded = true)
+            sessionStore.session = MemberSession(onboarded = true, memberId = MEMBER_ID)
             server.enqueue(error(401, "UNAUTHORIZED"))
 
             assertEquals(StartDestination.LOGIN, repository.startDestination())
@@ -222,13 +232,27 @@ class DefaultMemberRepositoryTest {
     fun startFallsBackToSessionWhenOffline() =
         runTest {
             tokenStore.tokens = AuthTokens("a", "r")
+            sessionStore.session = MemberSession(memberId = MEMBER_ID)
             server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
             assertEquals(StartDestination.ONBOARDING, repository.startDestination())
 
-            sessionStore.session = MemberSession(onboarded = true)
+            sessionStore.session = MemberSession(onboarded = true, memberId = MEMBER_ID)
             server.enqueue(profileResponse().setHeadersDelay(2, TimeUnit.SECONDS))
             assertEquals(StartDestination.HOME, repository.startDestination())
             assertEquals(true, sessionStore.session.onboarded)
+        }
+
+    /** 회원 ID를 받기 전에 로그인한 상태는 서버에 묻지 않고 로그아웃해 로그인 화면으로 간다(S15P31E101-250) */
+    @Test
+    fun startGoesLoginWhenMemberIdMissing() =
+        runTest {
+            tokenStore.tokens = AuthTokens("a", "r")
+            sessionStore.session = MemberSession(onboarded = true, lastProvider = "kakao")
+
+            assertEquals(StartDestination.LOGIN, repository.startDestination())
+            assertNull(tokenStore.tokens)
+            assertEquals(0, server.requestCount)
+            assertEquals(AuthState.SignedOut(SignOutReason.NONE), authSession.state.value)
         }
 
     @Test
@@ -284,6 +308,22 @@ class DefaultMemberRepositoryTest {
             assertEquals(LoginResult.Failure(LoginFailure.UNKNOWN), result)
             assertNull(tokenStore.tokens)
             assertEquals(MemberSession(), sessionStore.session)
+        }
+
+    /** 로그인 응답의 저장이 중간에 실패하면 로컬에서 로그아웃해 토큰과 회원 ID를 남기지 않는다(리뷰 R1 F1, R2 F2) */
+    @Test
+    fun sessionSaveFailureAtLoginSignsOut() =
+        runTest {
+            server.enqueue(loginResponse(onboarded = false))
+            sessionStore.failUpdate = true
+
+            val result = repository.login(SocialProvider.KAKAO, providerToken = "t", socialName = "지현")
+
+            assertEquals(LoginResult.Failure(LoginFailure.UNKNOWN), result)
+            assertNull(tokenStore.tokens)
+            assertNull(sessionStore.session.memberId)
+            assertEquals(AuthState.SignedOut(SignOutReason.NONE), authSession.state.value)
+            assertNull(authSession.currentMemberId())
         }
 
     @Test
@@ -398,7 +438,7 @@ class DefaultMemberRepositoryTest {
                     MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE),
                 )
             failures.forEach { failure ->
-                authSession.signIn(AuthTokens("a1", "r1"))
+                authSession.signIn(AuthTokens("a1", "r1"), MEMBER_ID)
                 server.enqueue(failure)
 
                 val started = System.nanoTime()
@@ -419,6 +459,7 @@ class DefaultMemberRepositoryTest {
     fun logoutAfterRefreshFailureIsNotExpired() =
         runTest {
             tokenStore.tokens = AuthTokens("a1", "r1")
+            sessionStore.session = MemberSession(memberId = MEMBER_ID)
             authSession.load()
             server.enqueue(error(401, "UNAUTHORIZED"))
             server.enqueue(error(401, "AUTH_REFRESH_INVALID"))
@@ -441,6 +482,7 @@ class DefaultMemberRepositoryTest {
     fun startRefreshesExpiredAccessAndGoesHome() =
         runTest {
             tokenStore.tokens = AuthTokens("a1", "r1")
+            sessionStore.session = MemberSession(memberId = MEMBER_ID)
             server.enqueue(error(401, "UNAUTHORIZED"))
             server.enqueue(renewed())
             server.enqueue(profileResponse())
@@ -454,7 +496,7 @@ class DefaultMemberRepositoryTest {
     fun startGoesLoginWhenRefreshRejected() =
         runTest {
             tokenStore.tokens = AuthTokens("a1", "r1")
-            sessionStore.session = MemberSession(onboarded = true)
+            sessionStore.session = MemberSession(onboarded = true, memberId = MEMBER_ID)
             server.enqueue(error(401, "UNAUTHORIZED"))
             server.enqueue(error(401, "AUTH_REFRESH_INVALID"))
 
@@ -471,7 +513,7 @@ class DefaultMemberRepositoryTest {
     fun startFallsBackWhenRefreshUnreachable() =
         runTest {
             tokenStore.tokens = AuthTokens("a1", "r1")
-            sessionStore.session = MemberSession(onboarded = true)
+            sessionStore.session = MemberSession(onboarded = true, memberId = MEMBER_ID)
             server.enqueue(error(401, "UNAUTHORIZED"))
             server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
 
@@ -486,7 +528,7 @@ class DefaultMemberRepositoryTest {
             val repository = authenticatedRepository()
             listOf("kakao" to 1, "google" to 0).forEach { (provider, expectedCalls) ->
                 kakaoSignOut.calls = 0
-                authSession.signIn(AuthTokens("a1", "r1"))
+                authSession.signIn(AuthTokens("a1", "r1"), MEMBER_ID)
                 sessionStore.session = MemberSession(onboarded = true, lastProvider = provider)
                 server.enqueue(ok())
 
@@ -506,7 +548,7 @@ class DefaultMemberRepositoryTest {
             listOf(IllegalStateException("KakaoSdk가 초기화되지 않음"), null).forEach { failure ->
                 kakaoSignOut.failure = failure
                 kakaoSignOut.calls = 0
-                authSession.signIn(AuthTokens("a1", "r1"))
+                authSession.signIn(AuthTokens("a1", "r1"), MEMBER_ID)
                 sessionStore.session = MemberSession(onboarded = true, lastProvider = "kakao")
                 server.enqueue(ok())
 
@@ -520,6 +562,7 @@ class DefaultMemberRepositoryTest {
         }
 
     private companion object {
+        const val MEMBER_ID = 5L
         val START_CHECK_TIMEOUT = 500.milliseconds
         val LOGOUT_TIMEOUT = 500.milliseconds
 

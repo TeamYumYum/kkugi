@@ -83,7 +83,8 @@ class DevLoginControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.accessToken").value("a"))
                     .andExpect(jsonPath("$.data.refreshToken").value("r"))
-                    .andExpect(jsonPath("$.data.onboarded").value(false));
+                    .andExpect(jsonPath("$.data.onboarded").value(false))
+                    .andExpect(jsonPath("$.data.memberId").value(3));
         }
 
         @Test

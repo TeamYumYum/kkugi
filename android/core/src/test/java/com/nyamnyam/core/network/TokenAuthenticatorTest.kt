@@ -40,7 +40,8 @@ import java.util.concurrent.atomic.AtomicInteger
 class TokenAuthenticatorTest {
     private val server = MockWebServer()
     private val tokenStore = MemoryAuthTokenStore(AuthTokens(accessToken = "a1", refreshToken = "r1"))
-    private val sessionStore = MemoryMemberSessionStore(MemberSession(onboarded = true, lastProvider = "kakao", socialName = "지현"))
+    private val sessionStore =
+        MemoryMemberSessionStore(MemberSession(onboarded = true, lastProvider = "kakao", socialName = "지현", memberId = 7))
     private val authSession = AuthSession(tokenStore, sessionStore)
     private lateinit var client: OkHttpClient
     private lateinit var service: TestService
@@ -159,7 +160,7 @@ class TokenAuthenticatorTest {
     fun refreshRejectedClearsAndSignalsExpired() =
         runTest {
             listOf(error(401, "AUTH_REFRESH_INVALID"), error(400, "INVALID_INPUT")).forEach { rejection ->
-                authSession.signIn(AuthTokens("a1", "r1"))
+                authSession.signIn(AuthTokens("a1", "r1"), memberId = 7)
                 sessionStore.session = MemberSession(onboarded = true, lastProvider = "kakao", socialName = "지현")
                 server.enqueue(error(401, "UNAUTHORIZED"))
                 server.enqueue(rejection)

@@ -37,6 +37,7 @@ public class DevLoginController {
             @Valid @RequestBody DevLoginRequest request) {
         LoginResult result = memberAuthService.loginWithDevEmail(request.email());
         return ResponseEntity.ok(
-                ApiResponse.ok(LoginResponse.of(result.tokens(), result.onboarded())));
+                ApiResponse.ok(
+                        LoginResponse.of(result.tokens(), result.onboarded(), result.memberId())));
     }
 }

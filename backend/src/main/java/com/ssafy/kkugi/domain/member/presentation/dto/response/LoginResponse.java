@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param accessToken 액세스 토큰. 보호 API에 {@code Authorization: Bearer}로 보낸다
  * @param refreshToken 리프레시 토큰. 재발급에만 쓴다
  * @param onboarded 온보딩을 마쳤는가. false면 온보딩 화면으로 간다(REQ-MEMBER-07)
+ * @param memberId 로그인한 회원. 폰이 로컬 운동 기록의 주인을 가른다(Q-WORKOUT-27)
  */
 public record LoginResponse(
         @Schema(description = "액세스 토큰(30분)", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -16,9 +17,11 @@ public record LoginResponse(
         @Schema(description = "리프레시 토큰(14일, 재발급 시 갱신)", requiredMode = Schema.RequiredMode.REQUIRED)
                 String refreshToken,
         @Schema(description = "온보딩 완료 여부", requiredMode = Schema.RequiredMode.REQUIRED)
-                boolean onboarded) {
+                boolean onboarded,
+        @Schema(description = "로그인한 회원 ID", requiredMode = Schema.RequiredMode.REQUIRED)
+                long memberId) {
 
-    public static LoginResponse of(TokenPair tokens, boolean onboarded) {
-        return new LoginResponse(tokens.accessToken(), tokens.refreshToken(), onboarded);
+    public static LoginResponse of(TokenPair tokens, boolean onboarded, long memberId) {
+        return new LoginResponse(tokens.accessToken(), tokens.refreshToken(), onboarded, memberId);
     }
 }

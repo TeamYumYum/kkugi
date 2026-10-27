@@ -41,7 +41,8 @@ public class AuthController {
             @Valid @RequestBody SocialLoginRequest request) {
         LoginResult result = memberAuthService.loginWithSocial(provider, request.providerToken());
         return ResponseEntity.ok(
-                ApiResponse.ok(LoginResponse.of(result.tokens(), result.onboarded())));
+                ApiResponse.ok(
+                        LoginResponse.of(result.tokens(), result.onboarded(), result.memberId())));
     }
 
     @Operation(
