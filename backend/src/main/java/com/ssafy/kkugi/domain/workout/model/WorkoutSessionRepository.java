@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -49,4 +50,30 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
     @Query(
             "select e from WorkoutRecordExercise e left join fetch e.sets where e.record.session.id = :sessionId")
     List<WorkoutRecordExercise> findExercisesWithSets(@Param("sessionId") Long sessionId);
+
+    /** 탈퇴 회원의 기록 세트를 지운다(S15P31E101-284). 기록 종목보다 먼저 지운다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            "delete from WorkoutRecordSet st where st.exercise.id in"
+                    + " (select e.id from WorkoutRecordExercise e where e.record.session.memberId = :memberId)")
+    int deleteRecordSetsOwnedBy(@Param("memberId") Long memberId);
+
+    /** 탈퇴 회원의 기록 종목을 지운다(S15P31E101-284). 기록보다 먼저 지운다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            "delete from WorkoutRecordExercise e where e.record.id in"
+                    + " (select r.id from WorkoutRecord r where r.session.memberId = :memberId)")
+    int deleteRecordExercisesOwnedBy(@Param("memberId") Long memberId);
+
+    /** 탈퇴 회원의 기록을 지운다(S15P31E101-284). 세션보다 먼저 지운다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            "delete from WorkoutRecord r where r.session.id in"
+                    + " (select s.id from WorkoutSession s where s.memberId = :memberId)")
+    int deleteRecordsOwnedBy(@Param("memberId") Long memberId);
+
+    /** 탈퇴 회원의 세션을 삭제 표식이 있는 것까지 모두 지운다(S15P31E101-284). 일정과 기록을 지운 뒤에 부른다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from WorkoutSession s where s.memberId = :memberId")
+    int deleteAllOwnedBy(@Param("memberId") Long memberId);
 }

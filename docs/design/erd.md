@@ -336,6 +336,7 @@ erDiagram
 - 카탈로그에는 종목별 기록 방식과 일반·추가·보조 중량 의미가 필요하다(D24~D26). 위 `exercise`의 현재 구현 필드와 구분하며 정확한 저장·응답 형식은 후속 작업에서 검토한다. 수치 범위는 요구사항 D27을 따른다.
 - 완료 저장 네 테이블은 S15P31E101-115의 승인 설계를 반영한다. START와 PERFORMED로 원래 구성과 종료 당시 구성을 분리한다. 상태·수치 범위는 CHECK로 보조하고 완료 세트 최소 하나·종료 시각·내용 비교는 도메인 객체가 검증한다. 귀속일은 저장하지 않는다. 시각은 공통 Asia/Seoul·LocalDateTime·DATETIME(6)을 따른다.
 - `workout_session.created_at`은 서버에 처음 저장한 시각이고 재전송으로 바뀌지 않는다. Coaching 주간 운동 판정은 이 값이 그 주 안(다음 월요일 00:00 전)인 기록만 자동 인정한다(정책 1장 8, S15P31E101-259). 그래서 JVM 시간대에 맡기지 않고 저장 서비스의 한국 시간 시계 값을 넣는다. 스키마 규칙 3장의 `@CreationTimestamp` 대신 entity가 직접 채우는 예외다.
+- 회원이 탈퇴하면(`MemberWithdrawn`) 그 회원의 `routine_schedule` → `workout_record_set` → `workout_record_exercise` → `workout_record` → `workout_session` → `routine_set_target` → `routine_exercise` → `routine`을 한 트랜잭션에서 물리 삭제한다. `workout_session`은 `deleted_at`이 있는 최소 표식 행까지 지우므로, 위의 "삭제된 UUID는 재생성하지 않는다"는 탈퇴 회원에게는 적용되지 않는다. `exercise`는 지우지 않는다. 연쇄 삭제는 쓰지 않는다(S15P31E101-284, Q-NF-04).
 - 세션은 항상 폰이 업로드한다. 워치 전용 테이블은 없다(ADR-0002).
 - `adjustment`는 Coaching이 FastAPI에서 받은 결정을 Workout이 저장한 것이다. 전달 경로는 미결(요구사항 Coaching REQ-COACH-07).
 - `personal_record`·`adjustment`·심박·칼로리·볼륨 칸은 기존 MVP2 초안이다. 세 가지 기록 방식에 맞는 PR·볼륨과 조정 계약을 이번 도식으로 확정하지 않는다(Q-WORKOUT-12·18·20·25). 실제 운동일의 집계 기준도 Q-WORKOUT-24에서 정한다.
