@@ -1,0 +1,65 @@
+package com.ssafy.kkugi.domain.meal.application;
+
+import com.ssafy.kkugi.domain.member.application.WithdrawnMembers;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+/**
+ * 최근에 탈퇴한 회원의 식사 데이터를 매일 다시 정리한다(REQ-MEMBER-10, Q-NF-04, S15P31E101-290). 탈퇴 커밋 전에 시작한 식사 저장이나 사진
+ * 인식이 탈퇴 처리보다 늦게 커밋되면 회원 ID가 붙은 행이 남고, 탈퇴 처리가 실패해도 다시 시도할 수단이 없어서다.
+ *
+ * <p>대상은 Member 공개 조회가 돌려주는 정리 창(최근 7일) 안의 탈퇴 회원이다. 회원마다 {@link MealWithdrawalWriter}를 부르고, 그 부품이 새
+ * 트랜잭션 하나에서 그 회원의 행을 정리한다. 부품은 회원 ID 조건의 일괄 문장이라 여러 번 불러도 결과가 같다. 한 회원이 실패해도 그 회원만 롤백되고 다음 회원을 계속
+ * 처리하며, 실패한 회원은 창 안에 있는 동안 다음 날 다시 시도된다.
+ *
+ * <p>매일 한국 시간 04:00과 서버 시작 때 돈다. 04:00은 판정 작업(00:00, 00:01)과 겹치지 않는 시각이고, 시작 때 실행은 04:00에 서버가 꺼져
+ * 있었던 날을 바로 메운다. 이렇게 해서 "탈퇴 후 최대 2일"(REQ-NF-09)을 지킨다. 앱 서버는 한 대라 작업 단위 잠금은 두지 않는다. 겹쳐 돌아도 일을 두 번 할
+ * 뿐 결과는 같다.
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class MealWithdrawalCleanupScheduler {
+
+    static final String CRON = "0 0 4 * * *";
+    static final String ZONE = "Asia/Seoul";
+
+    private final WithdrawnMembers withdrawnMembers;
+    private final MealWithdrawalWriter writer;
+
+    @Scheduled(cron = CRON, zone = ZONE)
+    public void daily() {
+        run();
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void onStartup() {
+        run();
+    }
+
+    private void run() {
+        List<Long> memberIds;
+        try {
+            memberIds = withdrawnMembers.idsInCleanupWindow();
+        } catch (RuntimeException e) {
+            // 대상 조회 같은 전체 실패다. 서버 시작을 막지 않고 다음 실행 때 다시 시도한다
+            log.error("탈퇴 회원의 식사 데이터 정리 작업이 대상을 읽지 못했다. 다음 실행 때 다시 시도한다.", e);
+            return;
+        }
+        int failed = 0;
+        for (Long memberId : memberIds) {
+            try {
+                writer.forget(memberId);
+            } catch (RuntimeException e) {
+                failed++;
+                log.error("탈퇴 회원의 식사 데이터 정리에 실패했다. 다음 실행 때 다시 시도한다. memberId={}", memberId, e);
+            }
+        }
+        log.info("탈퇴 회원의 식사 데이터 정리 작업을 마쳤다. 대상={}, 실패={}", memberIds.size(), failed);
+    }
+}

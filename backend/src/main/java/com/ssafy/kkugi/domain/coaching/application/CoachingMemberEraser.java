@@ -18,7 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
  * CoachingPlanWriter}처럼 항상 새 트랜잭션을 연다. 끝난 트랜잭션에 참여하면 삭제가 반영되지 않는다.
  *
  * <p>진행 중인 하루 목표 판정이 행을 잠그고 있으면 그 커밋을 기다렸다가 판정된 행까지 지운다. 다른 Coaching 쓰기는 한 테이블에만 쓰므로 기다림이 순환하지 않는다
- * (D5). 탈퇴 커밋 전에 시작한 쓰기가 이 삭제보다 늦게 커밋되면 그 행은 남는다. 알려진 한계이며 후속 정리 작업이 지운다(D10).
+ * (D5). 탈퇴 커밋 전에 시작한 쓰기가 이 삭제보다 늦게 커밋되면 그 행은 남는다. 알려진 한계이며 매일 도는 {@link
+ * CoachingWithdrawalCleanupScheduler}가 지운다(D10).
  */
 @Service
 @RequiredArgsConstructor
