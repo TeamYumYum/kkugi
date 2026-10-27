@@ -18,7 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>탈퇴 커밋 뒤 이벤트 핸들러가 부르므로 새 트랜잭션 하나에서 모두 지운다. 이미 끝난 트랜잭션에 참여하면 삭제가 커밋되지 않는다. 중간에 실패하면 전부 롤백된다. 다시
  * 불러도 지울 행이 없을 뿐 실패하지 않는다.
  *
- * <p>알려진 한계: 탈퇴 전에 게이트를 통과한 쓰기가 이 삭제보다 늦게 커밋되면 그 행이 남는다. 남은 행은 후속 정리 배치가 지운다(플랜 7장 결정).
+ * <p>알려진 한계: 탈퇴 전에 게이트를 통과한 쓰기가 이 삭제보다 늦게 커밋되면 그 행이 남는다. 남은 행은 매일 도는 {@link
+ * WorkoutWithdrawalCleanupScheduler}가 지운다(플랜 7장 결정, S15P31E101-290).
  */
 @Service
 @RequiredArgsConstructor

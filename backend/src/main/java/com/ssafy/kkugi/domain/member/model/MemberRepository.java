@@ -1,6 +1,8 @@
 package com.ssafy.kkugi.domain.member.model;
 
 import jakarta.persistence.LockModeType;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -20,6 +22,13 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     boolean existsByIdAndOnboardedAtIsNotNull(Long id);
 
     boolean existsByIdAndStatus(Long id, MemberStatus status);
+
+    /** 그 시각 이후(같은 시각 포함)에 탈퇴한 회원의 ID. 탈퇴 회원 데이터 정리 작업이 대상을 고를 때 쓴다(S15P31E101-290). */
+    @Query(
+            "select m.id from Member m where m.status = :status and m.deactivatedAt >= :since"
+                    + " order by m.id")
+    List<Long> findIdsByStatusSince(
+            @Param("status") MemberStatus status, @Param("since") LocalDateTime since);
 
     /** 쓰기 잠금으로 읽는다. 같은 회원의 온보딩이 겹치면 뒤쪽은 앞쪽이 커밋할 때까지 기다린 뒤 온보딩 완료 상태를 읽는다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

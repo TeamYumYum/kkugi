@@ -92,7 +92,8 @@ public class GrowthService {
 
     /**
      * 탈퇴한 회원의 Growth 데이터를 지운다(REQ-MEMBER-10, Q-NF-04, S15P31E101-285 D7). 판정 반영과 같은 방식으로 잠금 행을 준비하고
-     * 잡은 뒤 지운다. Growth 행이 하나도 없던 회원이면 잠금 행을 만들었다가 같은 트랜잭션에서 지운다. 같은 회원을 두 번 지워도 결과가 같다.
+     * 잡은 뒤 지운다. Growth 행이 하나도 없던 회원이면 잠금 행을 만들어 커밋한 뒤 삭제 트랜잭션에서 지운다. 삭제가 실패해 잠금 행이 남으면 정리 작업이 다시
+     * 지운다(S15P31E101-290). 같은 회원을 두 번 지워도 결과가 같다.
      */
     public void erase(Long memberId) {
         prepareLock(memberId);

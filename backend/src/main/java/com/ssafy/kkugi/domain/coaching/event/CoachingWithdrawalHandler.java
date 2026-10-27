@@ -14,7 +14,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *
  * <p>클래스 이름에 컨텍스트 이름을 붙인다. 다른 컨텍스트의 탈퇴 핸들러와 단순 이름이 같으면 빈 이름이 겹쳐 기동이 실패한다.
  *
- * <p>실패하면 회원 ID와 함께 오류 로그만 남기고 다시 던지지 않는다. 탈퇴는 이미 커밋되었다. 남은 행은 로그의 회원 ID로 다시 지울 수 있다.
+ * <p>실패하면 회원 ID와 함께 오류 로그만 남기고 다시 던지지 않는다. 탈퇴는 이미 커밋되었다. 남은 행은 매일 도는 정리 작업({@code
+ * CoachingWithdrawalCleanupScheduler}, S15P31E101-290)이 다시 지운다.
  */
 @Slf4j
 @Component

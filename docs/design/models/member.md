@@ -77,6 +77,7 @@ Coaching·Growth로 나가는 사실과 조회는 구현되어 있고 `구현됨
   - 온보딩을 마쳤다는 사실. Coaching은 코칭 계획을 만들고(REQ-COACH-01), Growth는 꾸기를 시작한다(REQ-GROWTH-01). 회원 ID만 싣고, 필요한 값은 조회한다(Member·Coaching 관리자 합의, 2026-10-15) `구현됨`
   - 프로필이 바뀌었다는 사실. 건강 목표나 신체 정보가 실제로 바뀐 경우에만 알린다. Coaching이 재계산 대기를 켠다(Q-MEMBER-08, REQ-COACH-17) `구현됨`
   - 프로필 조회. Coaching이 성별, 생년월일, 키, 시작 체중(`startWeightKg`), 건강 목표, 활동량을 읽는다. 닉네임은 내보내지 않는다(컨텍스트 맵 Member → Coaching) `구현됨`
+  - 최근 탈퇴한 회원 조회(`WithdrawnMembers.idsInCleanupWindow`). 최근 7일 안에 탈퇴한 회원의 ID만 돌려준다. Meal·Workout·Coaching·Growth의 정리 작업이 매일 이 조회로 대상을 읽고 자기 데이터를 다시 정리한다. 7일은 이 조회 한 곳에만 둔다(S15P31E101-290) `구현됨`
   - 탈퇴했다는 사실(`MemberWithdrawn`). 회원 하나에 한 번, 탈퇴가 커밋된 뒤에만 알린다. 회원 ID만 싣는다. Meal은 사진 식사의 회원 ID를 지우고 그 밖의 식사를 지우며(S15P31E101-283), Workout·Coaching·Growth는 자기 데이터를 지운다(S15P31E101-284·285). 구독자는 같은 알림을 두 번 받아도 결과가 같아야 한다 `구현됨(발행)`
 - 겹치는 명령:
   - 같은 소셜 신원의 첫 로그인이 동시에 두 번 오면 소셜 신원의 유일성이 한쪽을 막고, 막힌 쪽은 기존 회원을 쓴다([인증 설계](../auth.md) 5장).
