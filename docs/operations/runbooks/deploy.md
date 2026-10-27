@@ -99,6 +99,7 @@ cd ~/kkugi && sh infra/deploy.sh <태그 또는 커밋>
    ```
 
 7. **health**. nginx 밖으로 노출되지 않은 서비스는 컨테이너 안에서 확인한다.
+   스크립트는 backend와 ai를 각각 최대 200초 동안 5초마다 다시 물어 UP을 기다린다. 시간 안에 오지 않으면 그 서비스 로그 100줄을 남기고 실패한다.
 
    ```bash
    # backend·ai 이미지에는 curl이 없다. backend는 nginx 컨테이너에서 wget으로, ai는 자기 python으로 부른다

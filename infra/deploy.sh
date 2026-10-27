@@ -57,20 +57,25 @@ docker compose $E exec -T nginx nginx -s reload
 docker compose $E ps
 
 echo "## 6·7. health"
-# backend는 Spring이 뜰 때까지 기다린다(보통 40초 안). 마이그레이션 실패면 재시작을 반복하므로 시간 안에 UP이 오지 않는다.
-# 요청마다 5초 제한(-T), 전체는 경과 시간으로 200초 제한.
-START=$(date +%s)
-until docker compose $E exec -T nginx wget -qO- -T 5 http://backend:8081/actuator/health 2>/dev/null | grep -q '"UP"'; do
-  if [ $(( $(date +%s) - START )) -ge 200 ]; then
-    echo "backend health 실패(200초). 롤백은 docs/operations/runbooks/rollback.md" >&2
-    docker compose $E ps >&2
-    docker compose $E logs --tail=100 backend >&2
-    exit 1
-  fi
-  sleep 5
-done
-echo "backend UP ($(( $(date +%s) - START ))초)"
-docker compose $E exec -T ai python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/ai/health',timeout=3).read().decode())"
+# 서비스가 응답할 때까지 5초마다 다시 묻는다. 요청마다 5초 제한, 전체는 서비스마다 경과 시간으로 잰다.
+# backend는 Spring이 뜰 때까지(보통 40초 안). 마이그레이션 실패면 재시작을 반복하므로 시간 안에 UP이 오지 않는다.
+# ai는 uvicorn이 포트를 열 때까지. ai만 다시 만든 배포는 backend 대기 없이 바로 물으므로 기다려야 한다(S15P31E101-272).
+wait_up() {  # <서비스> <제한 초> <찾을 문자열> <health 명령…>
+  svc=$1; limit=$2; want=$3; shift 3
+  start=$(date +%s)
+  until out="$("$@" 2>/dev/null)" && printf '%s' "$out" | grep -q "$want"; do
+    if [ $(( $(date +%s) - start )) -ge "$limit" ]; then
+      echo "$svc health 실패(${limit}초). 롤백은 docs/operations/runbooks/rollback.md" >&2
+      docker compose $E ps >&2
+      docker compose $E logs --tail=100 "$svc" >&2
+      exit 1
+    fi
+    sleep 5
+  done
+  echo "$svc UP ($(( $(date +%s) - start ))초) $out"
+}
+wait_up backend 200 '"UP"' docker compose $E exec -T nginx wget -qO- -T 5 http://backend:8081/actuator/health
+wait_up ai 200 '"status":"ok"' docker compose $E exec -T ai python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/ai/health',timeout=5).read().decode())"
 curl -fsS -o /dev/null -w "웹 %{http_code}\n" "https://$DOMAIN/"
 CODE="$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/v1/members/me")"
 [ "$CODE" = "401" ] || { echo "/api/v1/members/me 가 401이 아니다: $CODE" >&2; exit 1; }
