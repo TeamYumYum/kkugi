@@ -30,6 +30,7 @@ public class DevLoginController {
     private final MemberAuthService memberAuthService;
 
     @Operation(
+            operationId = "loginWithDevEmail",
             summary = "개발용 이메일 로그인",
             description = "소셜 심사 지연에 대비한 개발용 로그인. 운영에서는 존재하지 않는다. 오류: INVALID_INPUT 400")
     @PostMapping

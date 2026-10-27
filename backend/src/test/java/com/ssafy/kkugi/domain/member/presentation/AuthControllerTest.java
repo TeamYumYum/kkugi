@@ -46,7 +46,8 @@ class AuthControllerTest {
     @EnableWebSecurity
     static class PrincipalResolverConfig {}
 
-    private static final TokenPair TOKENS = new TokenPair("access-token", "refresh-token");
+    private static final TokenPair TOKENS =
+            new TokenPair("access-token", "refresh-token", MemberRole.USER);
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private MemberAuthService memberAuthService;
@@ -65,7 +66,8 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.data.accessToken").value("access-token"))
                 .andExpect(jsonPath("$.data.refreshToken").value("refresh-token"))
                 .andExpect(jsonPath("$.data.onboarded").value(false))
-                .andExpect(jsonPath("$.data.memberId").value(1));
+                .andExpect(jsonPath("$.data.memberId").value(1))
+                .andExpect(jsonPath("$.data.role").value("USER"));
     }
 
     @Test
@@ -105,9 +107,11 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
     }
 
+    // 플랜 S15P31E101-266 T4. 재발급 응답도 토큰의 역할을 싣는다
     @Test
     void refreshReturnsNewPair() throws Exception {
-        given(memberAuthService.refresh("old-refresh")).willReturn(TOKENS);
+        given(memberAuthService.refresh("old-refresh"))
+                .willReturn(new TokenPair("access-token", "refresh-token", MemberRole.ADMIN));
 
         mockMvc.perform(
                         post("/api/v1/auth/refresh")
@@ -115,7 +119,8 @@ class AuthControllerTest {
                                 .content("{\"refreshToken\":\"old-refresh\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.accessToken").value("access-token"))
-                .andExpect(jsonPath("$.data.refreshToken").value("refresh-token"));
+                .andExpect(jsonPath("$.data.refreshToken").value("refresh-token"))
+                .andExpect(jsonPath("$.data.role").value("ADMIN"));
     }
 
     @Test

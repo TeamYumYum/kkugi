@@ -32,7 +32,7 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 | 클레임 | `sub` = memberId, `role` = USER 또는 ADMIN, `jti`, `iat`, `exp`, `typ` = `access` | `sub`, `role`, `jti`, `iat`, `exp`, `typ` = `refresh`. 재발급 시 새 액세스 토큰의 role은 이 값을 따른다 |
 | 서버 저장 | 없음 | Redis 키 `auth:refresh:{memberId}:{jti}`, 값은 발급 시각, TTL은 남은 수명 |
 | 쓰는 곳 | 모든 보호 API | `/api/v1/auth/refresh`만 |
-| 클라이언트 저장 | 폰: DataStore에 Tink AEAD 암호문으로 둔다. 키셋은 Keystore를 쓸 수 있는 기기에서 Android Keystore 마스터 키로 감싸고, 백업·기기 이전에서 뺀다. 키를 열 수 없으면 키와 토큰을 지우고 다시 로그인한다(S15P31E101-150, `:core`의 `DataStoreAuthTokenStore`). 웹: Web 트랙 담당이 정한다 | 같다 |
+| 클라이언트 저장 | 폰: DataStore에 Tink AEAD 암호문으로 둔다. 키셋은 Keystore를 쓸 수 있는 기기에서 Android Keystore 마스터 키로 감싸고, 백업·기기 이전에서 뺀다. 키를 열 수 없으면 키와 토큰을 지우고 다시 로그인한다(S15P31E101-150, `:core`의 `DataStoreAuthTokenStore`). 웹: `sessionStorage`에 둔다. 새로고침에는 남고 탭을 닫으면 사라진다. 저장소를 쓸 수 없으면 그 탭의 메모리에만 둔다(S15P31E101-266, `web/src/api/session.ts`). 탭을 복제하면 브라우저가 `sessionStorage`를 복사해 두 탭이 같은 리프레시 토큰을 갖는다. 한 탭이 재발급하면 그 토큰이 폐기되므로 다른 탭은 다음 재발급에서 만료 처리되어 다시 로그인한다 | 같다 |
 
 - 토큰에는 memberId와 role만 담는다. 닉네임, 신체 정보, 이메일은 넣지 않는다.
 - `typ=refresh` 토큰으로 보호 API를 부르면 리소스 서버 검증기가 거부해 401이다.
@@ -42,7 +42,7 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 ## 3. 전달 방식
 
 - 요청 헤더 `Authorization: Bearer <access token>`만 받는다. 쿠키, 쿼리 파라미터, 본문으로는 받지 않는다.
-- 폰과 웹이 같다. 웹 `client.ts`의 `credentials: 'include'`는 쿠키 전제라 Web 트랙 담당이 헤더 방식으로 정리한다.
+- 폰과 웹이 같다. 웹은 공통 클라이언트 `web/src/api/client.ts`가 헤더를 붙이고 쿠키를 보내지 않는다(S15P31E101-266).
 - 서버는 세션을 만들지 않는다(`SessionCreationPolicy.STATELESS`). CSRF 보호는 끈 상태를 유지한다.
 
 ## 4. 공개 경로
@@ -57,7 +57,7 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 
 그 밖의 `/api/v1/**`는 인증이 필요하다. `POST /api/v1/auth/logout`은 액세스 토큰이 있어야 한다.
 
-인증된 요청 가운데 `/api/v1/auth/**`와 `POST /api/v1/members/me/onboarding`을 뺀 `/api/v1/**`는 온보딩을 마친 회원만 부를 수 있다(REQ-MEMBER-07). 서버는 요청마다 회원의 온보딩 여부를 DB에서 확인하고, 온보딩 전이거나 회원 행이 없으면 403 `MEMBER_NOT_ONBOARDED`다. 토큰이 없거나 틀린 요청은 이 검사 전에 보안 필터가 401로 막는다. 검사는 Member가 맡는다(S15P31E101-33).
+인증된 요청 가운데 `/api/v1/auth/**`, `POST /api/v1/members/me/onboarding`, `/api/v1/admin/**`를 뺀 `/api/v1/**`는 온보딩을 마친 회원만 부를 수 있다(REQ-MEMBER-07). 관리자 API는 보안 필터가 ADMIN만 통과시키므로, 관리자는 신체 정보를 넣는 온보딩 없이 관리자 API를 부른다. 관리자도 다른 API는 온보딩을 마쳐야 부른다(S15P31E101-266). 서버는 요청마다 회원의 온보딩 여부를 DB에서 확인하고, 온보딩 전이거나 회원 행이 없으면 403 `MEMBER_NOT_ONBOARDED`다. 토큰이 없거나 틀린 요청은 이 검사 전에 보안 필터가 401로 막는다. 검사는 Member가 맡는다(S15P31E101-33).
 
 ## 5. 흐름
 
@@ -99,6 +99,8 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 1. 설정이 켜진 환경에서만 `POST /api/v1/auth/login/dev`가 존재한다. 본문은 이메일 하나다.
 2. `(EMAIL_DEV, 이메일)`로 회원을 찾거나 만들고 5.1의 5단계와 같이 토큰을 내준다.
 3. 꺼진 환경에서는 엔드포인트가 등록되지 않아 404 `NOT_FOUND`다.
+4. 웹이 이 요청을 생성 타입으로 쓰므로, 계약(`contracts/openapi.json`)은 이 설정을 켠 상태로 만든다. 생성 방법은 `contracts/README.md`에 있다(S15P31E101-266).
+5. 관리자 지정 방법(Q-MEMBER-11)이 정해지기 전에는 DB에서 그 회원의 `member.role`을 `ADMIN`으로 바꿔 관리자를 지정한다. 바꾼 뒤 다시 로그인해야 새 역할이 토큰과 응답의 `role`에 들어간다.
 
 ## 6. 오류 응답
 
@@ -140,6 +142,6 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 | 식별자 타입 ADR. 바뀌면 `sub` 타입과 principal 타입이 바뀐다 | 백엔드 공통 | S15P31E101-30 전 |
 | 폰 토큰 저장 위치와 인터셉터 | 결정: 저장은 2장 표, 보호 API의 Bearer 헤더는 `:core`의 `BearerInterceptor` | S15P31E101-150 |
 | 폰 401 재발급과 로그아웃 | 결정: `:core`의 OkHttp 인증기 `TokenAuthenticator`가 5.3의 클라이언트 규칙을 지킨다. 재발급은 인증기가 없는 별도 클라이언트로 부르고, 동시에 온 401은 재발급 한 번으로 모은다. 재발급이 401 `AUTH_REFRESH_INVALID`·400 `INVALID_INPUT`이면 토큰과 세션을 지우고 만료 안내와 함께 로그인으로 간다. 연결 실패와 5xx는 토큰을 두고 네트워크 오류로 알린다. 로그아웃은 서버 실패와 관계없이 이 폰의 토큰을 지운다(3초까지 기다림) | S15P31E101-134 |
-| 웹 `client.ts` 헤더 방식 정리 | Web 트랙 | 웹 로그인 스토리 |
+| 웹 토큰 보관과 401 재발급 | 결정: 보관은 2장 표. `web/src/api/client.ts`가 5.3의 클라이언트 규칙을 지킨다. 동시에 온 401은 재발급 한 번으로 모으고, 재발급이 401·400이면 세션을 지우고 만료 안내와 함께 로그인 화면으로 보낸다. 연결 실패와 5xx는 세션을 둔다. 로그인·재발급 응답의 `role`로 화면을 가른다 | S15P31E101-266 |
 | 탈퇴 시 리프레시 토큰 삭제, 탈퇴 회원의 재로그인(Q-MEMBER-09) | Member 관리자 | MVP3 |
 | 관리자 지정 방법(Q-MEMBER-11)과 role 변경 시 기존 토큰 처리 | Member 관리자·Web 트랙 | MVP3 |

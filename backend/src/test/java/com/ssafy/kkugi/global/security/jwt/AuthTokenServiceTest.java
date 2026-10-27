@@ -52,6 +52,19 @@ class AuthTokenServiceTest {
         assertThat(jwtTokenService.parseAccessToken(second.accessToken())).isEqualTo(MEMBER);
     }
 
+    // 플랜 S15P31E101-266 T3·T4. 토큰 쌍은 발급한 역할을 싣고, 재발급은 리프레시 토큰의 역할을 따른다
+    @Test
+    void pairCarriesRoleAndRefreshKeepsIt() {
+        AuthenticatedMember admin = JwtTestSupport.member(8L, MemberRole.ADMIN);
+
+        TokenPair first = service.issue(admin);
+        TokenPair second = service.refresh(first.refreshToken());
+
+        assertThat(service.issue(MEMBER).role()).isEqualTo(MemberRole.USER);
+        assertThat(first.role()).isEqualTo(MemberRole.ADMIN);
+        assertThat(second.role()).isEqualTo(MemberRole.ADMIN);
+    }
+
     @Test
     void reusedRefreshTokenIsRejected() {
         TokenPair first = service.issue(MEMBER);

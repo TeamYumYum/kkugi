@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ssafy.kkugi.domain.member.application.LoginResult;
 import com.ssafy.kkugi.domain.member.application.MemberAuthService;
+import com.ssafy.kkugi.global.security.MemberRole;
 import com.ssafy.kkugi.global.security.jwt.TokenPair;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -71,10 +72,12 @@ class DevLoginControllerTest {
             assertThat(context.getBeansOfType(DevLoginDisabledController.class)).isEmpty();
         }
 
+        // 플랜 S15P31E101-266 T3. 로그인 응답이 토큰의 역할을 싣는다
         @Test
         void enabledIssuesTokens() throws Exception {
             given(memberAuthService.loginWithDevEmail("dev@kkugi.test"))
-                    .willReturn(new LoginResult(3L, false, new TokenPair("a", "r")));
+                    .willReturn(
+                            new LoginResult(3L, false, new TokenPair("a", "r", MemberRole.ADMIN)));
 
             mockMvc.perform(
                             post(PATH)
@@ -84,7 +87,8 @@ class DevLoginControllerTest {
                     .andExpect(jsonPath("$.data.accessToken").value("a"))
                     .andExpect(jsonPath("$.data.refreshToken").value("r"))
                     .andExpect(jsonPath("$.data.onboarded").value(false))
-                    .andExpect(jsonPath("$.data.memberId").value(3));
+                    .andExpect(jsonPath("$.data.memberId").value(3))
+                    .andExpect(jsonPath("$.data.role").value("ADMIN"));
         }
 
         @Test

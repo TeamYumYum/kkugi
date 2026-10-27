@@ -1,16 +1,34 @@
 /*
  * 라우트 경로. 화면은 `harness scaffold web screen <Name> --var area=<영역>`이 출력한 조각을 여기와
  * router.tsx에 붙인다. 관리자 화면은 `/admin/*` 아래에 둔다(ADR-10).
- * `/`는 로그인 앞 공개 랜딩이고, 대시보드는 `/dashboard` 아래에 둔다.
+ * `/`는 로그인 앞 공개 랜딩이고, 대시보드는 `/dashboard` 아래에 둔다. 로그인 화면은 `/login`이다.
  */
 export const ROUTE_PATTERN = {
   landing: '/',
   home: '/dashboard',
+  login: '/login',
   adminHome: '/admin',
 };
 
 export const path = {
   landing: () => ROUTE_PATTERN.landing,
   home: () => ROUTE_PATTERN.home,
+  /** 로그인 화면. `next`는 로그인한 뒤 돌아갈 앱 안의 경로다 */
+  login: (next?: string) =>
+    next ? `${ROUTE_PATTERN.login}?next=${encodeURIComponent(next)}` : ROUTE_PATTERN.login,
   adminHome: () => ROUTE_PATTERN.adminHome,
 };
+
+/**
+ * 로그인한 뒤 갈 경로. 같은 앱 안의 경로(`/`로 시작하고 `//`나 `/\`로 시작하지 않음)만 받고, 그 밖이면 관리자 홈이다.
+ * 외부 주소로 보내는 열린 리디렉션을 막는다.
+ */
+export function safeNextPath(next: string | null): string {
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) {
+    return ROUTE_PATTERN.adminHome;
+  }
+  if (next === ROUTE_PATTERN.login || next.startsWith(`${ROUTE_PATTERN.login}?`)) {
+    return ROUTE_PATTERN.adminHome;
+  }
+  return next;
+}

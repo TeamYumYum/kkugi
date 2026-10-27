@@ -1,13 +1,17 @@
 /*
- * 현재 사용자 역할 — 1주차 스텁(STUB).
+ * 현재 사용자 역할(S15P31E101-266). 로그인 세션의 역할을 읽고, 로그인 전이면 null이다.
  *
- * 인증이 없어서 개발 편의로 항상 ADMIN을 돌려준다. 로그인·사용자 조회 API(계약 v1)가 생기면 세션의
- * 실제 역할을 읽도록 바꾼다. 역할 이름도 그때 생성 타입(src/generated/)의 값으로 맞춘다.
+ * 세션이 바뀌면(로그인, 재발급, 로그아웃, 만료) 다시 그린다. 역할은 화면을 가르는 데만 쓴다. 서버가 요청마다 역할을 다시 확인한다.
  */
-export type Role = 'USER' | 'ADMIN';
+import { useSyncExternalStore } from 'react';
+import { getSession, subscribeSession, type Role } from '../api/session';
 
-const STUB_ROLE: Role = 'ADMIN';
+export type { Role };
 
-export function useCurrentRole(): Role {
-  return STUB_ROLE;
+function currentRole(): Role | null {
+  return getSession()?.role ?? null;
+}
+
+export function useCurrentRole(): Role | null {
+  return useSyncExternalStore(subscribeSession, currentRole, currentRole);
 }

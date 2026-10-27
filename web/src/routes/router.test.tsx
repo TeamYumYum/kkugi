@@ -10,6 +10,7 @@ vi.mock('/src/hooks/useCurrentRole', () => ({ useCurrentRole: vi.fn(() => 'ADMIN
 function renderAt(url: string) {
   const router = createMemoryRouter(routes, { initialEntries: [url] });
   render(<RouterProvider router={router} />);
+  return router;
 }
 
 afterEach(() => {
@@ -37,6 +38,18 @@ describe('router', () => {
 
     expect(screen.getByRole('navigation', { name: '관리자 메뉴' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: '관리자 홈' })).toBeTruthy();
+  });
+
+  // 플랜 S15P31E101-266 T14
+  it('/admin은 로그인 전이면 돌아올 경로를 담아 로그인 화면으로 보낸다', () => {
+    vi.mocked(useCurrentRole).mockReturnValue(null);
+
+    const router = renderAt('/admin?tab=1');
+
+    expect(screen.getByRole('heading', { level: 1, name: '로그인' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(router.state.location.search).toBe('?next=%2Fadmin%3Ftab%3D1');
+    expect(screen.queryByRole('navigation', { name: '관리자 메뉴' })).toBeNull();
   });
 
   it('/admin은 관리자 역할이 아니면 거부 화면을 보여 주고 관리자 화면을 렌더하지 않는다', () => {
