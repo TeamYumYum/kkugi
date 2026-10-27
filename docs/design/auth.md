@@ -15,7 +15,7 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
                                 │  infrastructure/oauth가 provider에 확인 → provider 사용자 ID
                                 │  Member 조회 또는 생성(social_account 유일 제약)
                                 ▼
-                     액세스 토큰(30분) + 리프레시 토큰(14일) + onboarded 여부
+                     액세스 토큰(30분) + 리프레시 토큰(14일) + onboarded 여부 + memberId
                                 │
    보호 API ◀──(Authorization: Bearer <access>)──┘   리소스 서버가 검증 → @AuthenticationPrincipal
                                 │
@@ -67,7 +67,8 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 2. 폰이 `POST /api/v1/auth/login/{provider}` 본문에 그 토큰을 보낸다.
 3. `infrastructure/oauth`가 provider에 확인한다. 카카오는 사용자 정보 API를 호출해 사용자 ID와 이메일(동의한 경우)을 받고, 구글은 ID 토큰 검증 엔드포인트를 호출해 `aud`가 우리 클라이언트 ID인지 확인한 뒤 `sub`와 이메일을 받는다. 실패하면 401 `AUTH_SOCIAL_TOKEN_INVALID`이고 provider의 오류 본문은 밖으로 나가지 않는다.
 4. Member가 `(provider, provider_user_id)`로 회원을 찾는다. 없으면 새 회원을 만든다. 같은 신원이 동시에 두 번 들어오면 유일 제약이 한쪽을 막고, 막힌 쪽은 다시 조회해 기존 회원을 쓴다.
-5. 액세스·리프레시 토큰을 발급하고 리프레시 `jti`를 Redis에 둔다. 응답은 두 토큰과 `onboarded`(온보딩 완료 여부)다. 폰은 이 값으로 온보딩 화면과 홈을 가른다(REQ-MEMBER-07).
+5. 액세스·리프레시 토큰을 발급하고 리프레시 `jti`를 Redis에 둔다. 응답은 두 토큰, `onboarded`(온보딩 완료 여부), `memberId`(로그인한 회원 ID)다. 폰은 `onboarded`로 온보딩 화면과 홈을 가른다(REQ-MEMBER-07).
+   폰은 `memberId`를 저장해 로컬 운동 기록의 주인을 가르고(Q-WORKOUT-27), 로그아웃·만료 때 지운다. 폰은 토큰을 해석하지 않으므로 회원 ID는 이 응답으로만 얻는다. 토큰은 있는데 저장된 회원 ID가 없으면 폰은 로컬에서 로그아웃하고 다시 로그인하게 한다(S15P31E101-250).
 
 ### 5.2 보호 API 호출
 

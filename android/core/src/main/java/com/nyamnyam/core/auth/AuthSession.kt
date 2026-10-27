@@ -37,11 +37,12 @@ enum class SignOutReason {
  * 로컬 로그아웃(토큰 삭제, 세션 정리)은 모두 [signOut]과 [expire]가 여기서 한다. UI 타입을 쓰지 않으며, 워치(:wear)는 이 바인딩을 쓰지 않는다.
  *
  * 401 재발급 인증기([com.nyamnyam.core.network.TokenAuthenticator])가 OkHttp 스레드에서 부르므로 메서드는 어느 스레드에서 불러도 된다.
+ * 로그인한 회원의 ID도 여기서 낸다([CurrentMemberProvider], S15P31E101-250).
  */
 class AuthSession(
     private val tokenStore: AuthTokenStore,
     private val sessionStore: MemberSessionStore,
-) {
+) : CurrentMemberProvider {
     private val _state = MutableStateFlow<AuthState>(AuthState.Unknown)
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
@@ -54,22 +55,47 @@ class AuthSession(
     /**
      * 처음 한 번 저장된 토큰을 읽어 상태를 정한다. 토큰이 없으면 로그아웃(이유 없음)이다. 저장소를 읽지 못하면 예외가 호출자에게 그대로
      * 가고 상태는 확인 전으로 남는다. 그 사이 로그인·로그아웃으로 상태가 정해졌으면 덮어쓰지 않는다. 앱이 시작 화면 없이 복원돼도
-     * (프로세스 재생성) 이 값으로 보호 화면을 막는다
+     * (프로세스 재생성) 이 값으로 보호 화면을 막는다.
+     * 토큰은 있는데 회원 ID가 없으면(회원 ID를 받기 전에 로그인했거나 저장이 중간에 끊겼다) 로컬에서 로그아웃한다. 다시 로그인해 회원 ID를 받는다
      */
     suspend fun load() {
         if (_state.value != AuthState.Unknown) return
-        val loaded = if (tokenStore.read() == null) AuthState.SignedOut(SignOutReason.NONE) else AuthState.SignedIn
+        val tokens = tokenStore.read()
+        if (tokens != null && sessionStore.read().memberId == null) {
+            signOutLock.withLock { if (_state.value == AuthState.Unknown) clearLocally(SignOutReason.NONE) }
+            return
+        }
+        val loaded = if (tokens == null) AuthState.SignedOut(SignOutReason.NONE) else AuthState.SignedIn
         _state.compareAndSet(AuthState.Unknown, loaded)
     }
 
-    /** 로그인으로 받은 토큰을 저장하고 로그인 상태로 바꾼다. 이전의 만료 이유는 지워진다. 저장에 실패하면 예외를 그대로 던진다 */
-    suspend fun signIn(tokens: AuthTokens) {
+    /**
+     * 로그인으로 받은 토큰과 회원 ID를 저장하고 로그인 상태로 바꾼다. 이전의 만료 이유는 지워진다. 둘 다 저장해야 로그인 상태가 된다.
+     * 저장에 실패하면 예외를 그대로 던진다. 토큰을 저장하기 전에 이전 회원 ID를 먼저 비운다. 토큰만 저장된 채 끝나도 이전 회원 ID가
+     * 새 토큰과 짝지어지지 않고, 다음 [load]가 로그아웃시킨다
+     */
+    suspend fun signIn(
+        tokens: AuthTokens,
+        memberId: Long,
+    ) {
+        sessionStore.update { it.copy(memberId = null) }
         tokenStore.save(tokens)
+        sessionStore.update { it.copy(memberId = memberId) }
         _state.value = AuthState.SignedIn
     }
 
     /**
-     * 이 폰에서 로그아웃한다. 토큰을 지우고 세션의 온보딩 여부와 표시 이름을 비운다. 마지막 제공자는 "최근 로그인" 표시를 위해 남긴다.
+     * 로그인 상태일 때만 세션의 회원 ID를 돌려준다. 정리 중 세션 저장에 실패해 이전 값이 남아도 로그아웃 상태에서는 내보내지 않는다.
+     * 아직 로그인 상태를 읽지 않았으면 먼저 [load]한다
+     */
+    override suspend fun currentMemberId(): Long? {
+        if (_state.value == AuthState.Unknown) load()
+        if (_state.value != AuthState.SignedIn) return null
+        return sessionStore.read().memberId
+    }
+
+    /**
+     * 이 폰에서 로그아웃한다. 토큰을 지우고 세션의 온보딩 여부·표시 이름·회원 ID를 비운다. 마지막 제공자는 "최근 로그인" 표시를 위해 남긴다.
      * 저장소 오류가 나도 상태는 로그아웃으로 바꾼다. 토큰을 지우지 못했더라도 다음 시작 때 서버가 다시 판정한다
      */
     suspend fun signOut(reason: SignOutReason) {
@@ -109,7 +135,7 @@ class AuthSession(
     /** 저장소 오류가 나도 상태는 로그아웃으로 바꾼다. [signOutLock] 안에서만 부른다 */
     private suspend fun clearLocally(reason: SignOutReason) {
         ignoringFailure { tokenStore.clear() }
-        ignoringFailure { sessionStore.update { it.copy(onboarded = false, socialName = null) } }
+        ignoringFailure { sessionStore.update { it.copy(onboarded = false, socialName = null, memberId = null) } }
         _state.value = AuthState.SignedOut(reason)
     }
 

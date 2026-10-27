@@ -31,13 +31,15 @@ class MemoryAuthTokenStore(
     override fun accessTokenForRequest(): String? = tokens?.accessToken
 }
 
-/** 로그인 상태 테스트용 세션 저장소. 메모리에만 둔다 */
+/** 로그인 상태 테스트용 세션 저장소. 메모리에만 둔다. [failUpdate]면 파일 오류처럼 저장에 실패한다 */
 class MemoryMemberSessionStore(
     @Volatile var session: MemberSession = MemberSession(),
+    @Volatile var failUpdate: Boolean = false,
 ) : MemberSessionStore {
     override suspend fun read(): MemberSession = session
 
     override suspend fun update(transform: (MemberSession) -> MemberSession) {
+        check(!failUpdate) { "파일 오류" }
         synchronized(this) { session = transform(session) }
     }
 }

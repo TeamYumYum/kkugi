@@ -43,7 +43,9 @@ class ApiCallTest {
     @Test
     fun returnsDataOnSuccess() =
         runTest {
-            server.enqueue(MockResponse().setBody("""{"success":true,"data":{"accessToken":"a","refreshToken":"r","onboarded":true}}"""))
+            server.enqueue(
+                MockResponse().setBody("""{"success":true,"data":{"accessToken":"a","refreshToken":"r","onboarded":true,"memberId":1}}"""),
+            )
 
             val data = login()
 
@@ -83,7 +85,11 @@ class ApiCallTest {
     fun unreadableBodyBecomesUnknown() =
         runTest {
             // 계약과 다른 값(새 enum 값, 타입 불일치)이 와도 앱이 죽지 않고 ApiException이 된다
-            server.enqueue(MockResponse().setBody("""{"success":true,"data":{"accessToken":"a","refreshToken":"r","onboarded":"maybe"}}"""))
+            server.enqueue(
+                MockResponse().setBody(
+                    """{"success":true,"data":{"accessToken":"a","refreshToken":"r","onboarded":"maybe","memberId":1}}""",
+                ),
+            )
 
             val e = expectFailure()
 

@@ -45,7 +45,7 @@ import kotlin.time.Duration.Companion.seconds
  * [MemberRepository] 구현. 데이터 소스는 생성자로 받는다(Hilt). feature 모듈은 Room을 쓰지 않는다
  * (규칙 feature-no-room, ADR-03: 로컬 저장은 :core의 Workout 테이블만).
  *
- * 로그인은 서버를 부르고 토큰을 [tokenStore]에, 온보딩 여부·제공자·표시 이름을 [sessionStore]에 둔다(S15P31E101-133).
+ * 로그인은 서버를 부르고 토큰과 회원 ID를 [authSession]으로, 온보딩 여부·제공자·표시 이름을 [sessionStore]에 둔다(S15P31E101-133·250).
  * 세션의 온보딩 여부는 서버 상태의 사본이다. 온보딩 응답과 앱 시작 때의 프로필 조회로 서버에 맞춘다(모델 문서 4장).
  * 프로필 화면의 조회·저장이 서버에서 온보딩 전 회원(403)으로 판정되어도 세션을 같은 기준으로 맞춘다(S15P31E101-136).
  *
@@ -121,7 +121,10 @@ class DefaultMemberRepository
                     return LoginResult.Failure(e.toLoginFailure())
                 }
             try {
-                authSession.signIn(AuthTokens(accessToken = response.accessToken, refreshToken = response.refreshToken))
+                authSession.signIn(
+                    AuthTokens(accessToken = response.accessToken, refreshToken = response.refreshToken),
+                    memberId = response.memberId,
+                )
                 sessionStore.update {
                     it.copy(
                         onboarded = response.onboarded,
@@ -133,8 +136,9 @@ class DefaultMemberRepository
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // 토큰이나 세션을 저장하지 못하면(Keystore·파일 오류) 새 토큰과 이전 세션이 섞이지 않게 토큰을 지우고 실패로 알린다
-                runCatching { tokenStore.clear() }
+                // 토큰이나 세션을 저장하지 못하면(Keystore·파일 오류) 새 토큰과 이전 세션이 섞이지 않게 로컬에서 로그아웃하고 실패로 알린다.
+                // 저장된 회원 ID도 함께 지워 로그인 상태가 아닌데 회원 ID가 남지 않게 한다(S15P31E101-250)
+                authSession.signOut(SignOutReason.NONE)
                 return LoginResult.Failure(LoginFailure.UNKNOWN)
             }
             return LoginResult.Success(onboarded = response.onboarded)
@@ -146,9 +150,14 @@ class DefaultMemberRepository
          * 토큰이 있으면 서버에 프로필을 물어 온보딩 여부를 맞춘다. 200이면 홈, 403 `MEMBER_NOT_ONBOARDED`면 온보딩, 토큰이 통하지 않으면 로그인이다.
          * 토큰의 회원이 없을 때도 서버는 403을 주므로 온보딩으로 가고, 제출할 때 404를 받아 로그인으로 간다(계약 `getProfile`).
          * 연결이 안 되거나 [startCheckTimeout] 안에 답이 없으면 세션의 온보딩 여부로 고른다.
+         * 토큰은 있는데 회원 ID가 없으면(회원 ID를 받기 전의 로그인) 서버에 묻지 않고 로컬에서 로그아웃해 다시 로그인하게 한다(S15P31E101-250).
          */
         override suspend fun startDestination(): StartDestination {
             if (tokenStore.read() == null) return StartDestination.LOGIN
+            if (sessionStore.read().memberId == null) {
+                authSession.signOut(SignOutReason.NONE)
+                return StartDestination.LOGIN
+            }
             val serverOnboarded =
                 try {
                     // IO 디스패처에서 기다려 테스트의 가상 시간이 아니라 실제 시간으로 잰다

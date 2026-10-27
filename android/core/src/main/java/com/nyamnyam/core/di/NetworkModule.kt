@@ -8,6 +8,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import com.nyamnyam.core.BuildConfig
 import com.nyamnyam.core.auth.AuthSession
 import com.nyamnyam.core.auth.AuthTokenStore
+import com.nyamnyam.core.auth.CurrentMemberProvider
 import com.nyamnyam.core.auth.DataStoreAuthTokenStore
 import com.nyamnyam.core.auth.DataStoreMemberSessionStore
 import com.nyamnyam.core.auth.MemberSessionStore
@@ -61,6 +62,10 @@ object NetworkModule {
         tokenStore: AuthTokenStore,
         sessionStore: MemberSessionStore,
     ): AuthSession = AuthSession(tokenStore, sessionStore)
+
+    /** Workout이 로컬 운동 기록의 주인을 가를 때 쓴다(S15P31E101-250) */
+    @Provides
+    fun provideCurrentMemberProvider(authSession: AuthSession): CurrentMemberProvider = authSession
 
     @Provides
     @Singleton
