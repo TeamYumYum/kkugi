@@ -257,7 +257,7 @@ erDiagram
         bigint id PK
         char client_uuid UK "기기 생성 UUID, 전역 유일"
         bigint member_id "회원 소유, Member FK 없음"
-        datetime created_at
+        datetime created_at "서버 처음 저장 시각(한국 시간). 주간 판정 근거"
         datetime updated_at
         datetime deleted_at "상세 삭제 뒤 남는 최소 표식"
     }
@@ -334,6 +334,7 @@ erDiagram
 - `workout_session.client_uuid` 유일. 같은 UUID·같은 내용은 중복 저장하지 않으며 다른 내용은 기존 기록을 유지하고 충돌을 반환한다(D45). 삭제 ID는 최소 삭제 표식으로 재전송에 의한 재생성을 막는다(D47). 삭제하면 workout_record와 종목·세트 상세를 지우고 workout_session의 UUID·소유·감사 정보·deleted_at만 유지한다. 삭제된 UUID는 재생성하지 않는다. 개인정보 보존 기간은 별도 정책이다.
 - 카탈로그에는 종목별 기록 방식과 일반·추가·보조 중량 의미가 필요하다(D24~D26). 위 `exercise`의 현재 구현 필드와 구분하며 정확한 저장·응답 형식은 후속 작업에서 검토한다. 수치 범위는 요구사항 D27을 따른다.
 - 완료 저장 네 테이블은 S15P31E101-115의 승인 설계를 반영한다. START와 PERFORMED로 원래 구성과 종료 당시 구성을 분리한다. 상태·수치 범위는 CHECK로 보조하고 완료 세트 최소 하나·종료 시각·내용 비교는 도메인 객체가 검증한다. 귀속일은 저장하지 않는다. 시각은 공통 Asia/Seoul·LocalDateTime·DATETIME(6)을 따른다.
+- `workout_session.created_at`은 서버에 처음 저장한 시각이고 재전송으로 바뀌지 않는다. Coaching 주간 운동 판정은 이 값이 그 주 안(다음 월요일 00:00 전)인 기록만 자동 인정한다(정책 1장 8, S15P31E101-259). 그래서 JVM 시간대에 맡기지 않고 저장 서비스의 한국 시간 시계 값을 넣는다. 스키마 규칙 3장의 `@CreationTimestamp` 대신 entity가 직접 채우는 예외다.
 - 세션은 항상 폰이 업로드한다. 워치 전용 테이블은 없다(ADR-0002).
 - `adjustment`는 Coaching이 FastAPI에서 받은 결정을 Workout이 저장한 것이다. 전달 경로는 미결(요구사항 Coaching REQ-COACH-07).
 - `personal_record`·`adjustment`·심박·칼로리·볼륨 칸은 기존 MVP2 초안이다. 세 가지 기록 방식에 맞는 PR·볼륨과 조정 계약을 이번 도식으로 확정하지 않는다(Q-WORKOUT-12·18·20·25). 실제 운동일의 집계 기준도 Q-WORKOUT-24에서 정한다.
@@ -391,6 +392,16 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    weekly_workout_judgment {
+        bigint id PK
+        bigint member_id "Member ID 참조"
+        date week_start_date "판정한 주(월요일). 회원·주 유일"
+        boolean is_achieved
+        int counted_count "판정 때 센 인정 운동 횟수"
+        int target_count "그 주의 목표"
+        datetime judged_at
+        datetime created_at
+    }
     weekly_report {
         bigint id PK
         bigint member_id "Member ID 참조"
@@ -412,6 +423,7 @@ erDiagram
 - `daily_goal.target_kcal`은 만들 때의 값을 보관하고 이후 바꾸지 않는다(Q-COACH-03).
 - `weight_record(member_id, recorded_on)` 유일. 같은 날 다시 기록하면 행을 갱신한다(Q-COACH-15). 회원의 현재 몸무게는 가장 최근 `recorded_on`의 행이다. `source`는 지금 값을 누가 정했는지를 나타낸다. `ONBOARDING`은 온보딩 시작 체중으로 서버가 만든 행이고, 회원이 그 행을 고치면 `MANUAL`이 된다. 기존 온보딩 회원의 첫 행은 데이터 마이그레이션이 온보딩 날짜로 채웠다(S15P31E101-230). `HEALTH_CONNECT`는 MVP2에서 추가한다.
 - `weekly_workout_goal(member_id, effective_week_start_date)` 유일(S15P31E101-258). 목표를 바꿀 때만 행이 생기고, 어떤 주의 목표는 그 주 이하의 가장 늦은 행이다. 처음 정하면 이번 주 행(목표 1, `is_first_week`)과 다음 주 행이 함께 생기고, 그 뒤 변경은 다음 주 행만 만들거나 고친다. 이미 시작한 주의 행은 바꾸지 않아 지난 주의 목표가 남는다. 코칭 계획 버전과 다른 테이블이다(REQ-COACH-16).
+- `weekly_workout_judgment(member_id, week_start_date)` 유일(S15P31E101-259). 회원·주마다 한 번만 판정하고 바꾸지 않으므로 `updated_at`을 두지 않는다. 진행 중인 주는 인정 횟수가 목표에 닿았을 때만 달성 행을 만들고, 미달성 행은 주 마감 판정(매일 00:01과 서버 시작 때)만 만든다. 즉시 판정과 주 마감이 겹치면 유일 키가 한쪽만 남기고, `WeeklyWorkoutGoalJudged`는 행을 새로 만든 트랜잭션에서만 발행한다. `counted_count`와 `target_count`는 판정 근거이며, 문의 복구는 이 행을 고치지 않는다(범위 밖).
 - `daily_goal(member_id, goal_date)` 유일. 판정 결과 `DailyGoalJudged`를 날짜마다 한 번만 발행하는 근거.
 - `daily_goal`의 판정 칸(S15P31E101-167): `is_achieved`가 NULL이면 판정 전이고, 판정한 뒤에는 바꾸지 않는다(Q-COACH-11). 미달성도 판정 시각이 있으므로 `achieved_at`이 아니라 `judged_at`이다. `intake_kcal`은 판정할 때 읽은 Meal 섭취이고, 자정 뒤 늦게 들어온 식사로 합계가 바뀌어도 판정 근거가 남는다. Meal 공개 조회가 정수를 주므로 `INT`다(스키마 규칙 2장 kcal `DECIMAL(8,2)`의 예외).
 - `weekly_report(member_id, week_start)` 유일.
@@ -526,9 +538,10 @@ erDiagram
 | `MemberOnboarded` | `member.onboarded_at`, `member_profile` | `program`, `weight_record`(시작 체중) / `growth_status`. `daily_goal`은 이벤트가 아니라 그 날짜를 처음 조회할 때 만든다 |
 | `MealRecorded` | `meal`, `meal_item`, (`meal_prediction`, `meal_correction`) | 없음(Coaching은 자정 판정과 오늘 요약에서 Meal 합계를 조회한다) / `xp_log`, `growth_status` |
 | `MealCorrected` | 위와 같음 | 없음(검수는 관리자가 `correction_review`에) |
-| `WorkoutSessionCompleted` | `workout_session`, `workout_set`, `personal_record` | `adjustment`(경로 미결) / `xp_log`, `member_badge` |
+| `WorkoutSessionCompleted` | `workout_session`, `workout_record`, `workout_record_exercise`, `workout_record_set`(새로 저장했을 때만 발행) | `weekly_workout_judgment`(달성했을 때만). `adjustment`(경로 미결)와 Growth `xp_log`·`member_badge`는 아직 구독하지 않는다 |
 | `WeightRecorded` | `weight_record` | `program`(재조정 시 새 행) |
 | `DailyGoalJudged` | `daily_goal.is_achieved`·`judged_at`·`intake_kcal` | `growth_daily_judgment`, `growth_record` 식단 스트릭 |
+| `WeeklyWorkoutGoalJudged` | `weekly_workout_judgment` | `growth_weekly_judgment`, `growth_record` 운동 스트릭 |
 
 ## 9. 미결
 

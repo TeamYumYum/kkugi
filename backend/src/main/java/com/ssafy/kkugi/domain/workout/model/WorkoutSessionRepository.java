@@ -25,6 +25,21 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to);
 
+    /**
+     * 종료 시각이 [from, to)인 본인의 삭제되지 않은 기록을 종목마다 세트 수로 집계한다. 기록·종목 수와 관계없이 쿼리 한 번이다. 저장된 기록에는 완료 세트가
+     * 있는 수행 종목이 반드시 있으므로 기록이 결과에서 빠지지 않는다.
+     */
+    @Query(
+            "select new com.ssafy.kkugi.domain.workout.model.WorkoutExerciseSetTally(s.id, r.endedAt, s.createdAt, e.composition, e.sortOrder, e.originStartOrder, e.skipped,"
+                    + " count(st), sum(case when st.status = com.ssafy.kkugi.domain.workout.model.WorkoutRecordSetStatus.COMPLETED then 1L else 0L end))"
+                    + " from WorkoutRecordExercise e join e.record r join r.session s left join e.sets st"
+                    + " where s.memberId = :memberId and s.deletedAt is null and r.endedAt >= :from and r.endedAt < :to"
+                    + " group by s.id, r.endedAt, s.createdAt, e.id, e.composition, e.sortOrder, e.originStartOrder, e.skipped")
+    List<WorkoutExerciseSetTally> findOwnedSetTallies(
+            @Param("memberId") Long memberId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
     @Query(
             "select s from WorkoutSession s join fetch s.record r left join fetch r.exercises"
                     + " where s.id = :id and s.memberId = :memberId and s.deletedAt is null")

@@ -241,6 +241,13 @@ class WorkoutSessionTest {
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 
+    // 플랜 S15P31E101-259 T5b. 서버 처음 저장 시각은 JVM 시간대가 아니라 저장할 때 넘긴 한국 시간 시계 값이다
+    @Test
+    void firstSavedAtUsesGivenClock() {
+        var session = WorkoutSession.complete(1, UUID.randomUUID(), data(1), NOW);
+        assertThat(session.getCreatedAt()).isEqualTo(NOW);
+    }
+
     private static void assertInvalid(Runnable action) {
         assertThatThrownBy(action::run).isInstanceOf(BusinessException.class);
     }

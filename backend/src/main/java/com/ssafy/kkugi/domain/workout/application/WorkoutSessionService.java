@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.workout.application;
 
+import com.ssafy.kkugi.domain.workout.event.WorkoutSessionCompleted;
 import com.ssafy.kkugi.domain.workout.model.ExerciseRepository;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecordData;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSchedule;
@@ -15,6 +16,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,28 +25,35 @@ public class WorkoutSessionService {
     private final WorkoutSessionRepository repository;
     private final WorkoutScheduleRepository schedules;
     private final ExerciseRepository exercises;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     @Autowired
     public WorkoutSessionService(
             WorkoutSessionRepository repository,
             WorkoutScheduleRepository schedules,
-            ExerciseRepository exercises) {
-        this(repository, schedules, exercises, Clock.system(WorkoutRecordData.SEOUL));
+            ExerciseRepository exercises,
+            ApplicationEventPublisher events) {
+        this(repository, schedules, exercises, events, Clock.system(WorkoutRecordData.SEOUL));
     }
 
     WorkoutSessionService(
             WorkoutSessionRepository repository,
             WorkoutScheduleRepository schedules,
             ExerciseRepository exercises,
+            ApplicationEventPublisher events,
             Clock clock) {
         this.repository = repository;
         this.schedules = schedules;
         this.exercises = exercises;
+        this.events = events;
         this.clock = clock.withZone(WorkoutRecordData.SEOUL);
     }
 
-    /** 최초 UUID 저장 경합은 재판정하지 않는다. 실패한 호출은 폰의 일시 오류 재전송으로 다시 판정한다. */
+    /**
+     * 최초 UUID 저장 경합은 재판정하지 않는다. 실패한 호출은 폰의 일시 오류 재전송으로 다시 판정한다. 새로 저장했을 때만 {@link
+     * WorkoutSessionCompleted}를 발행하고, 커밋된 뒤에 전달된다(S15P31E101-259 D2). 재전송·충돌·삭제된 기록에는 발행하지 않는다.
+     */
     @Transactional
     public WorkoutSessionStoreResult store(long memberId, UUID clientUuid, WorkoutRecordData data) {
         checkIdentity(memberId, clientUuid);
@@ -81,6 +90,7 @@ public class WorkoutSessionService {
             schedule.completeWith(session.getId());
             schedules.flush();
         }
+        events.publishEvent(new WorkoutSessionCompleted(memberId, session.getId(), data.endedAt()));
         return new WorkoutSessionStoreResult(
                 WorkoutSessionStoreResult.Status.CREATED, session.getId(), session.content());
     }

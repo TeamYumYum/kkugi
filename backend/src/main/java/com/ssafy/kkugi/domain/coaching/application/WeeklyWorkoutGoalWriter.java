@@ -22,14 +22,15 @@ public class WeeklyWorkoutGoalWriter {
      * 처음이면 이번 주 행(1회, 첫 주)과 다음 주 행을 함께 만든다. 아니면 다음 주 행만 만들거나 고친다. 이번 주와 지난 행, 첫 주 행은 바꾸지 않는다.
      *
      * @param thisWeek 이번 주 월요일. 호출자가 한 번 계산해 다시 시도할 때도 같은 값을 넘긴다
+     * @return 처음 설정이라 이번 주 행을 만들었는가
      */
     @Transactional
-    public void apply(long memberId, LocalDate thisWeek, WeeklyWorkoutGoalCount targetCount) {
+    public boolean apply(long memberId, LocalDate thisWeek, WeeklyWorkoutGoalCount targetCount) {
         LocalDate nextWeek = thisWeek.plusWeeks(1);
         if (!repository.existsByMemberId(memberId)) {
             repository.save(WeeklyWorkoutGoal.firstWeek(memberId, thisWeek));
             repository.saveAndFlush(WeeklyWorkoutGoal.from(memberId, nextWeek, targetCount));
-            return;
+            return true;
         }
         repository
                 .findByMemberIdAndEffectiveWeekStartDate(memberId, nextWeek)
@@ -44,5 +45,6 @@ public class WeeklyWorkoutGoalWriter {
                         () ->
                                 repository.saveAndFlush(
                                         WeeklyWorkoutGoal.from(memberId, nextWeek, targetCount)));
+        return false;
     }
 }

@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,20 +25,42 @@ public class WeeklyWorkoutGoalService {
     private final WeeklyWorkoutGoalRepository repository;
     private final CoachingToday today;
 
+    /** 판정 서비스가 이 서비스의 {@link #targetFor}를 읽으므로, 서로 생성자로 물면 빈 순환이 된다. 처음 설정 뒤에만 꺼내 쓴다. */
+    private final ObjectProvider<WeeklyWorkoutJudgmentService> judgmentService;
+
     /**
      * 목표를 정하거나 바꾼다. 트랜잭션은 {@link WeeklyWorkoutGoalWriter}에만 있다. 첫 설정 경합으로 유일 제약에 걸리면 같은 주로 한 번 다시
      * 쓴다. 바깥 트랜잭션 안에서 부르면 다시 쓰기가 같은 트랜잭션에 묶여 실패하므로 트랜잭션 밖에서만 부른다.
+     *
+     * <p>처음 설정이면 저장이 커밋된 뒤 이번 주를 즉시 판정한다(S15P31E101-259 D5, 플랜 리뷰 F3). 목표를 정하기 전에 이번 주에 한 운동도 첫 주에
+     * 세므로(정책 1장 3), 운동을 더 올리지 않아도 바로 달성할 수 있다. 판정이 실패해도 설정 결과는 그대로 돌려주고 로그만 남긴다. 그 주는 주 마감이 다시 센다.
      */
     public WeeklyWorkoutGoalView set(long memberId, Integer targetCount) {
         WeeklyWorkoutGoalCount count = WeeklyWorkoutGoalCount.of(targetCount);
         LocalDate thisWeek = today.weekStart();
+        boolean first;
         try {
-            writer.apply(memberId, thisWeek, count);
+            first = writer.apply(memberId, thisWeek, count);
         } catch (DataIntegrityViolationException e) {
             log.info("주간 운동 목표 첫 설정 경합으로 다시 쓴다. memberId={}", memberId, e);
-            writer.apply(memberId, thisWeek, count);
+            first = writer.apply(memberId, thisWeek, count);
+        }
+        if (first) {
+            judgeFirstWeek(memberId, thisWeek);
         }
         return view(memberId, thisWeek);
+    }
+
+    private void judgeFirstWeek(long memberId, LocalDate thisWeek) {
+        try {
+            judgmentService.getObject().judgeIfAchieved(memberId, thisWeek);
+        } catch (RuntimeException e) {
+            log.error(
+                    "첫 목표 설정 뒤 주간 운동 판정에 실패했다. 주 마감 때 다시 센다. memberId={}, weekStart={}",
+                    memberId,
+                    thisWeek,
+                    e);
+        }
     }
 
     /** 이번 주·다음 주 목표. 정한 적이 없으면 {@link WeeklyWorkoutGoalView#NOT_CONFIGURED}. */

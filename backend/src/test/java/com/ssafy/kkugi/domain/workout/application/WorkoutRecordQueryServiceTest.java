@@ -1,12 +1,16 @@
 package com.ssafy.kkugi.domain.workout.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.ssafy.kkugi.domain.workout.model.*;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -17,7 +21,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** 기록·종목·세트 수가 늘어도 조회 쿼리 수가 고정이어야 한다(플랜 T16·T17). */
 @SpringBootTest
@@ -26,6 +32,10 @@ class WorkoutRecordQueryServiceTest {
     private static final LocalDate DAY = LocalDate.of(2025, 3, 21);
     @Autowired WorkoutRecordQueryService queries;
     @Autowired WorkoutSessionService sessions;
+    @Autowired WorkoutSessionRepository sessionRepository;
+    @Autowired WorkoutScheduleRepository scheduleRepository;
+    @Autowired ApplicationEventPublisher events;
+    @Autowired TransactionTemplate transactionTemplate;
     @Autowired ExerciseRepository catalog;
     @Autowired EntityManagerFactory emf;
     @Autowired JdbcTemplate jdbc;
@@ -81,6 +91,193 @@ class WorkoutRecordQueryServiceTest {
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
         assertThat(session.content()).isEqualTo(data);
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+    }
+
+    // 플랜 S15P31E101-259 T5. 판정용 조회는 그 주에 끝난 본인의 삭제되지 않은 기록만, 세트 수는 실제 수행 구성 기준으로 준다(W06·W09)
+    @Test
+    void weeklyActivities() {
+        LocalDate week = LocalDate.of(2025, 3, 17);
+        LocalDateTime tuesday = week.plusDays(1).atTime(10, 0);
+        LocalDateTime wednesday = week.plusDays(2).atTime(10, 0);
+        // A: 시작 구성 3·4세트. 수행은 첫 종목 4세트(완료 2, 건너뜀 1, 남은 미완료 1), 둘째 종목은 세트 없이 건너뜀(시작 4세트를 더함),
+        // 운동 중 추가했다가 세트 없이 건너뛴 종목(0). 시작 구성 세트는 세지 않는다. 전체 8, 완료 2
+        long a =
+                storeRaw(
+                        OWNER,
+                        tuesday,
+                        List.of(
+                                exerciseData(1, null, false, pending(3)),
+                                exerciseData(2, null, false, pending(4))),
+                        List.of(
+                                exerciseData(
+                                        1,
+                                        1,
+                                        false,
+                                        sets(
+                                                tuesday,
+                                                WorkoutRecordSetStatus.COMPLETED,
+                                                WorkoutRecordSetStatus.COMPLETED,
+                                                WorkoutRecordSetStatus.SKIPPED,
+                                                WorkoutRecordSetStatus.PENDING)),
+                                exerciseData(2, 2, true, List.of()),
+                                exerciseData(3, null, true, List.of())));
+        // B: SKIPPED 세트가 있는 건너뛴 종목(3세트 중 완료 1)과 PENDING 세트가 남은 종목(2세트 중 완료 1). 전체 5, 완료 2
+        long b =
+                storeRaw(
+                        OWNER,
+                        wednesday,
+                        List.of(),
+                        List.of(
+                                exerciseData(
+                                        1,
+                                        null,
+                                        true,
+                                        sets(
+                                                wednesday,
+                                                WorkoutRecordSetStatus.COMPLETED,
+                                                WorkoutRecordSetStatus.SKIPPED,
+                                                WorkoutRecordSetStatus.SKIPPED)),
+                                exerciseData(
+                                        2,
+                                        null,
+                                        false,
+                                        sets(
+                                                wednesday,
+                                                WorkoutRecordSetStatus.COMPLETED,
+                                                WorkoutRecordSetStatus.PENDING))));
+        // 일요일 23:50 시작, 월요일 00:10 종료는 다음 주 쪽이다(W09)
+        LocalDateTime sundayNight = week.plusDays(6).atTime(23, 50);
+        LocalDateTime mondayEnd = sundayNight.plusMinutes(20);
+        var crossing =
+                new WorkoutRecordData(
+                        null,
+                        null,
+                        null,
+                        null,
+                        sundayNight,
+                        mondayEnd,
+                        List.of(),
+                        List.of(oneCompleted(mondayEnd)));
+        assertThat(sessions.store(OWNER, UUID.randomUUID(), crossing).status())
+                .isEqualTo(WorkoutSessionStoreResult.Status.CREATED);
+        LocalDateTime lastWeek = week.minusDays(3).atTime(10, 0);
+        storeRaw(OWNER, lastWeek, List.of(), List.of(oneCompleted(lastWeek)));
+        storeRaw(OWNER + 1, tuesday, List.of(), List.of(oneCompleted(tuesday)));
+        UUID deleted = UUID.randomUUID();
+        sessions.store(
+                OWNER,
+                deleted,
+                new WorkoutRecordData(
+                        null,
+                        null,
+                        null,
+                        null,
+                        tuesday,
+                        tuesday,
+                        List.of(),
+                        List.of(oneCompleted(tuesday))));
+        sessions.delete(OWNER, deleted);
+
+        statistics.clear();
+        List<WeeklyWorkoutActivity> activities = queries.weeklyActivities(OWNER, week);
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+
+        assertThat(activities)
+                .extracting(
+                        WeeklyWorkoutActivity::sessionId,
+                        WeeklyWorkoutActivity::endedAt,
+                        WeeklyWorkoutActivity::totalSets,
+                        WeeklyWorkoutActivity::completedSets)
+                .containsExactlyInAnyOrder(tuple(a, tuesday, 8, 2), tuple(b, wednesday, 5, 2));
+        assertThat(activities).allSatisfy(x -> assertThat(x.firstSavedAt()).isNotNull());
+        assertThat(queries.weeklyActivities(OWNER, week.plusWeeks(1)))
+                .singleElement()
+                .satisfies(x -> assertThat(x.endedAt()).isEqualTo(mondayEnd));
+    }
+
+    // 리뷰 R1 F1·R2 F4. 판정용 조회의 처음 저장 시각은 서비스의 한국 시간 시계 값이 그대로 DB에 저장된 것이다(JVM 시간대와 무관, W12·W14)
+    @Test
+    void firstSavedAtIsTheServiceSeoulClockValue() {
+        LocalDate week = LocalDate.of(2025, 3, 17);
+        LocalDateTime end = week.plusDays(1).atTime(10, 0);
+        // 한국 시간 2025-03-19 10:30:00.123456 = UTC 01:30:00.123456. JVM이 UTC여도 한국 시각이 저장돼야 한다
+        Clock fixed = Clock.fixed(Instant.parse("2025-03-19T01:30:00.123456Z"), ZoneOffset.UTC);
+        var service =
+                new WorkoutSessionService(
+                        sessionRepository, scheduleRepository, catalog, events, fixed);
+        var data =
+                new WorkoutRecordData(
+                        null, null, null, null, end, end, List.of(), List.of(oneCompleted(end)));
+        // 직접 만든 서비스라 트랜잭션 프록시가 없다. 운영처럼 트랜잭션 안에서 저장한다
+        transactionTemplate.executeWithoutResult(
+                status -> service.store(OWNER, UUID.randomUUID(), data));
+
+        assertThat(queries.weeklyActivities(OWNER, week))
+                .singleElement()
+                .satisfies(
+                        x ->
+                                assertThat(x.firstSavedAt())
+                                        .isEqualTo(
+                                                LocalDateTime.of(
+                                                        2025, 3, 19, 10, 30, 0, 123_456_000)));
+    }
+
+    private long storeRaw(
+            long member,
+            LocalDateTime end,
+            List<WorkoutRecordData.ExerciseData> start,
+            List<WorkoutRecordData.ExerciseData> performed) {
+        var data = new WorkoutRecordData(null, null, null, null, end, end, start, performed);
+        var result = sessions.store(member, UUID.randomUUID(), data);
+        assertThat(result.status()).isEqualTo(WorkoutSessionStoreResult.Status.CREATED);
+        return result.sessionId();
+    }
+
+    private WorkoutRecordData.ExerciseData oneCompleted(LocalDateTime at) {
+        return exerciseData(1, null, false, sets(at, WorkoutRecordSetStatus.COMPLETED));
+    }
+
+    private WorkoutRecordData.ExerciseData exerciseData(
+            int order, Integer origin, boolean skipped, List<WorkoutRecordData.SetData> sets) {
+        return new WorkoutRecordData.ExerciseData(
+                order,
+                origin,
+                exerciseId,
+                "종목" + order,
+                ExerciseRecordType.WEIGHT_REPS,
+                ExerciseWeightType.EXTERNAL,
+                90,
+                skipped,
+                sets);
+    }
+
+    private static List<WorkoutRecordData.SetData> pending(int count) {
+        var values = new WorkoutRecordValues(new BigDecimal("40"), 10, null);
+        var sets = new ArrayList<WorkoutRecordData.SetData>();
+        for (int no = 1; no <= count; no++) {
+            sets.add(
+                    new WorkoutRecordData.SetData(
+                            no, null, values, null, WorkoutRecordSetStatus.PENDING, null));
+        }
+        return sets;
+    }
+
+    private static List<WorkoutRecordData.SetData> sets(
+            LocalDateTime completedAt, WorkoutRecordSetStatus... statuses) {
+        var values = new WorkoutRecordValues(new BigDecimal("40"), 10, null);
+        var sets = new ArrayList<WorkoutRecordData.SetData>();
+        for (int i = 0; i < statuses.length; i++) {
+            boolean done = statuses[i] == WorkoutRecordSetStatus.COMPLETED;
+            sets.add(
+                    new WorkoutRecordData.SetData(
+                            i + 1,
+                            null,
+                            values,
+                            done ? values : null,
+                            statuses[i],
+                            done ? completedAt : null));
+        }
+        return sets;
     }
 
     /** 종목 셋, 종목마다 완료 세트 둘인 기록을 시작 시각 기준으로 저장한다. */

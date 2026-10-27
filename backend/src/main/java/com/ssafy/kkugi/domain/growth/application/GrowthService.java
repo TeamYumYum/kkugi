@@ -16,7 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Growth가 받는 사실을 처리하는 유스케이스(플랜 설계 결정 4). 온보딩 완료는 {@code MemberOnboardedHandler}가 {@link #start}를
  * 부른다(S15P31E101-154). 하루 판정 결과는 {@code DailyGoalJudgedHandler}가 {@link #applyDailyResult}를
- * 부른다(S15P31E101-167, ADR-0008).
+ * 부른다(S15P31E101-167, ADR-0008). 주간 운동 목표 판정 결과는 {@code WeeklyWorkoutGoalJudgedHandler}가 {@link
+ * #applyWeeklyResult}를 부른다(S15P31E101-259).
  *
  * <p>이 클래스는 트랜잭션을 열지 않는다. 쓰기는 {@link GrowthRecorder}의 한 번짜리 트랜잭션에서 일어나고, 그 트랜잭션이 롤백된 뒤에 여기서 재시도하거나
  * 경합 결과를 판단한다. 재조회가 새 트랜잭션이라 상대가 커밋한 행이 보인다.
@@ -77,8 +78,8 @@ public class GrowthService {
      *
      * <p>복구는 미달성을 달성으로 바로잡는 일이므로 달성 여부를 인자로 받지 않는다(설계 4·6, 2.2절 15번). 같은 복구를 몇 번 보내도 결과가 같다.
      *
-     * <p>이 메서드를 부르는 것은 후속 티켓에서 붙일 주간 판정 이벤트 핸들러다. Coaching이 발행할 이벤트의 이름과 필드는 아직 확정되지 않았으며, 그 모양이
-     * 어떻게 정해지든 핸들러가 이 메서드에 맞춘다(플랜 4장 U1).
+     * <p>Coaching의 주간 판정 이벤트({@code WeeklyWorkoutGoalJudged}) 핸들러는 이 메서드가 아니라 {@link
+     * #applyWeeklyResult}를 부른다(S15P31E101-259). 이 메서드를 부르는 운영 복구 경로는 아직 없으며 문의 복구 절차 작업에서 붙인다.
      */
     public void recoverWeeklyResult(Long memberId, LocalDate weekStartDate) {
         WeeklyJudgment.requireValid(memberId, weekStartDate);

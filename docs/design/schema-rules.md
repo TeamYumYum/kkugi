@@ -46,7 +46,7 @@
 ## 3. 공통 컬럼
 
 - 모든 테이블에 `created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)`. 갱신되는 테이블에 `updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)`. 마이그레이션으로 넣는 행(기준 데이터 등)은 이 기본값으로 채워진다.
-- JPA로 저장하는 entity는 같은 칸을 `@CreationTimestamp`(`@Column(updatable = false)`)와 `@UpdateTimestamp`로 채운다. 타입은 `LocalDateTime`이다. 앱이 읽기만 하는 entity는 이 칸을 매핑하지 않아도 된다. 공통 상위 클래스(`BaseEntity`)는 두지 않는다(팀 합의, 2026-10-15).
+- JPA로 저장하는 entity는 같은 칸을 `@CreationTimestamp`(`@Column(updatable = false)`)와 `@UpdateTimestamp`로 채운다. 타입은 `LocalDateTime`이다. 앱이 읽기만 하는 entity는 이 칸을 매핑하지 않아도 된다. 공통 상위 클래스(`BaseEntity`)는 두지 않는다(팀 합의, 2026-10-15). 예외: `workout_session.created_at`은 주간 운동 판정의 근거(서버 처음 저장 시각, 한국 시간)라 JVM 시간대에 맡기지 않고 엔티티가 서비스의 한국 시간 시계 값을 직접 넣는다(S15P31E101-259).
 - 로그·이력 테이블(`xp_log`, `meal_prediction`)은 `updated_at`을 두지 않는다. `weight_record`는 회원이 그날 체중을 고칠 수 있어(Q-COACH-15) `updated_at`을 둔다.
 - soft delete가 필요한 테이블에만 `deleted_at DATETIME(6) NULL`. 요구사항이 요구하지 않으면 두지 않는다. 현재 대상은 `meal`과 `workout_session`(삭제 표식)이다. 운동 기록은 삭제 시 상세·종목·세트를 지우고 UUID·회원 식별 행을 유지하여 재전송 복구를 막는다(D47).
 
@@ -60,6 +60,7 @@
   - `uk_daily_goal_member_id_goal_date`
   - `uk_weight_record_member_id_recorded_on`
   - `uk_weekly_workout_goal_member_id_effective_week_start_date`
+  - `uk_weekly_workout_judgment_member_id_week_start_date`
   - `uk_weekly_report_member_id_week_start`
   - `uk_xp_log_source_type_source_id`
   - `uk_member_badge_member_id_badge_id`
