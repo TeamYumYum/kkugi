@@ -25,9 +25,7 @@ export default function AdminLayout() {
         <nav aria-label="관리자 메뉴">
           <ul className={styles.nav}>
             <li>
-              <NavLink to={path.adminHome()} end>
-                관리자 홈
-              </NavLink>
+              <NavLink to={path.adminHome()}>검수 목록</NavLink>
             </li>
             <li>
               <NavLink to={path.home()}>대시보드로</NavLink>

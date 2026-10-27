@@ -33,11 +33,20 @@ describe('router', () => {
     expect(screen.getByRole('heading', { level: 1, name: '대시보드 홈' })).toBeTruthy();
   });
 
-  it('/admin은 관리자 역할이면 관리자 레이아웃 안에 관리자 홈을 보여 준다', () => {
+  // 플랜 S15P31E101-205 T16
+  it('/admin은 관리자 역할이면 관리자 레이아웃 안에 검수 목록을 보여 준다', () => {
     renderAt('/admin');
 
     expect(screen.getByRole('navigation', { name: '관리자 메뉴' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1, name: '관리자 홈' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: '검수 목록' })).toBeTruthy();
+  });
+
+  // 플랜 S15P31E101-205 T16
+  it('/admin/correction-pairs/:id는 관리자 레이아웃 안에 검수 상세를 보여 준다', () => {
+    renderAt('/admin/correction-pairs/7');
+
+    expect(screen.getByRole('navigation', { name: '관리자 메뉴' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: '검수 상세' })).toBeTruthy();
   });
 
   // 플랜 S15P31E101-266 T14
@@ -58,7 +67,7 @@ describe('router', () => {
     renderAt('/admin');
 
     expect(screen.getByRole('heading', { level: 1, name: '접근 권한이 없습니다' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: '관리자 홈' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '검수 목록' })).toBeNull();
     expect(screen.queryByRole('navigation', { name: '관리자 메뉴' })).toBeNull();
   });
 

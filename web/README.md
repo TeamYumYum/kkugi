@@ -37,7 +37,7 @@ src/
 └── main.tsx
 ```
 
-- 라우트: `/` 랜딩, `/dashboard` 대시보드 홈(AppLayout), `/login` 로그인, `/admin/*` 관리자(역할 가드 `routes/RequireRole` + AdminLayout)
+- 라우트: `/` 랜딩, `/dashboard` 대시보드 홈(AppLayout), `/login` 로그인, `/admin` 검수 목록과 `/admin/correction-pairs/:id` 검수 상세(역할 가드 `routes/RequireRole` + AdminLayout)
 - 화면 상한: 대시보드 6, 관리자 3(ADR-10)
 - 로그인은 개발용 이메일 로그인이다. 서버에 `AUTH_DEV_LOGIN_ENABLED`가 켜져 있어야 한다. 토큰과 역할은 `api/session.ts`가 `sessionStorage`에 두고, `api/client.ts`가 Bearer 헤더와 401 재발급을 맡는다([인증 설계](../docs/design/auth.md) 2·3·5.3절)
 - 역할 가드는 로그인 전이면 `/login?next=<원래 경로>`로 보내고, 역할이 맞지 않으면 거부 화면을 보여 준다. 관리자 계정은 DB에서 `member.role`을 `ADMIN`으로 바꿔 지정한다(인증 설계 5.5절)

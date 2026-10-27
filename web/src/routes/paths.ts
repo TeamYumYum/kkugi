@@ -8,6 +8,7 @@ export const ROUTE_PATTERN = {
   home: '/dashboard',
   login: '/login',
   adminHome: '/admin',
+  correctionPair: '/admin/correction-pairs/:photoRecognitionId',
 };
 
 export const path = {
@@ -16,7 +17,9 @@ export const path = {
   /** 로그인 화면. `next`는 로그인한 뒤 돌아갈 앱 안의 경로다 */
   login: (next?: string) =>
     next ? `${ROUTE_PATTERN.login}?next=${encodeURIComponent(next)}` : ROUTE_PATTERN.login,
+  /** 관리자 첫 화면. 검수 목록이다(S15P31E101-205) */
   adminHome: () => ROUTE_PATTERN.adminHome,
+  correctionPair: (photoRecognitionId: number) => `/admin/correction-pairs/${photoRecognitionId}`,
 };
 
 /**

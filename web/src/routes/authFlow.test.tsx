@@ -33,7 +33,7 @@ describe('인증 흐름', () => {
   it('관리자 화면에서 세션이 만료되면 돌아올 경로를 담아 로그인 화면으로 가고 만료 안내를 보여 준다', async () => {
     saveSession({ accessToken: 'a', refreshToken: 'r', role: 'ADMIN' });
     const router = renderAt('/admin');
-    expect(screen.getByRole('heading', { level: 1, name: '관리자 홈' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: '검수 목록' })).toBeTruthy();
 
     act(() => clearSession('expired'));
 
@@ -61,7 +61,11 @@ describe('인증 흐름', () => {
 
   // 리뷰 U5: 로그아웃 중에 재발급이 실패해 만료로 표시돼도 로그아웃이면 만료 안내를 남기지 않는다
   it('로그아웃 요청 중 세션이 만료로 지워져도 로그아웃 뒤에는 만료 안내가 없다', async () => {
-    vi.mocked(request).mockImplementation(async () => {
+    // 첫 화면(검수 목록)의 조회는 빈 결과로 두고, 로그아웃 요청에서만 재발급 실패로 세션이 지워진다
+    vi.mocked(request).mockImplementation(async (path: string) => {
+      if (path !== '/auth/logout') {
+        return { success: true, data: { items: [], page: 0, size: 20, totalElements: 0 } };
+      }
       clearSession('expired');
       throw new ApiError(401, undefined);
     });

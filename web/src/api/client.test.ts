@@ -230,3 +230,54 @@ describe('request 인증', () => {
     expect(headersOf(fetchMock, 0).Authorization).toBeUndefined();
   });
 });
+
+// 플랜 S15P31E101-205 T3
+describe('requestBlob', () => {
+  it('Bearer를 붙여 바이트를 Blob으로 돌려준다', async () => {
+    signIn();
+    const fetchMock = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/jpeg' } }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const { requestBlob } = await loadClient('');
+
+    const blob = await requestBlob('/admin/correction-pairs/7/photo');
+
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+    expect(blob.type).toBe('image/jpeg');
+    expect(urlOf(fetchMock, 0)).toBe('/api/v1/admin/correction-pairs/7/photo');
+    expect(headersOf(fetchMock, 0).Authorization).toBe('Bearer old-access');
+  });
+
+  it('401이면 재발급한 토큰으로 다시 받는다', async () => {
+    signIn();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(401, {}))
+      .mockResolvedValueOnce(json(200, renewed))
+      .mockResolvedValueOnce(new Response(new Uint8Array([9])));
+    vi.stubGlobal('fetch', fetchMock);
+    const { requestBlob } = await loadClient('');
+
+    const blob = await requestBlob('/admin/correction-pairs/7/photo');
+
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(new Uint8Array([9]));
+    expect(headersOf(fetchMock, 2).Authorization).toBe('Bearer new-access');
+  });
+
+  it('실패하면 JSON 본문을 담은 ApiError를 던진다', async () => {
+    signIn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(json(404, { error: { code: 'NOT_FOUND' } }))),
+    );
+    const { requestBlob, ApiError } = await loadClient('');
+
+    const error = await requestBlob('/admin/correction-pairs/7/photo').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 404, body: { error: { code: 'NOT_FOUND' } } });
+  });
+});
