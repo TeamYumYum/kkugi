@@ -8,7 +8,6 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
@@ -35,7 +34,10 @@ public class WorkoutSession {
     @Column(nullable = false, updatable = false)
     private Long memberId;
 
-    @CreationTimestamp
+    /**
+     * 서버에 처음 저장한 시각(한국 시간). 같은 UUID 재전송으로 바뀌지 않는다. 주간 운동 판정이 "그 주 안에 저장했는가"를 이 값으로 본다(정책 1장 8). JVM
+     * 시간대에 맡기지 않고 {@link #complete}가 받은 한국 시간 시계 값을 넣는다(S15P31E101-259 D1).
+     */
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -60,6 +62,7 @@ public class WorkoutSession {
         var session = new WorkoutSession();
         session.memberId = memberId;
         session.clientUuid = clientUuid.toString();
+        session.createdAt = now;
         session.record = new WorkoutRecord(session, data);
         return session;
     }

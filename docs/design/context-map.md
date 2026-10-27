@@ -36,7 +36,7 @@ flowchart LR
     Member -- "온보딩 완료, 프로필 변경, 프로필 조회" --> Coaching
     Member -- "온보딩 완료" --> Growth
     Meal -- "섭취 칼로리, 영양소" --> Coaching
-    Workout -- "소모 칼로리, 주간 운동 횟수" --> Coaching
+    Workout -- "소모 칼로리, 운동 기록 저장 사실, 주간 판정용 기록 조회" --> Coaching
     Coaching -- "하루·주간 목표 판정 결과" --> Growth
     Workout -- "PR 달성" --> Growth
     Coaching -. "루틴 조정 결정 (미결)" .-> Workout
@@ -69,7 +69,7 @@ flowchart LR
 | Member → Coaching | 온보딩 완료, 프로필 변경, 코칭 계획에 필요한 신체 정보와 건강 목표, 시작 체중 | 온보딩 완료와 프로필 변경은 이벤트로 알리고, 프로필은 조회한다. 프로필이 바뀐 뒤 코칭 계획을 다시 계산할지는 Coaching이 판단한다. 현재 몸무게는 Coaching 체중 기록이 갖고, 프로필의 몸무게는 온보딩 시작 체중이고 고칠 수 없다(S15P31E101-230·237) | 고객-공급자 | REQ-COACH-01, REQ-MEMBER-05·08, Q-MEMBER-08 | 제안 |
 | Member → Growth | 온보딩 완료 | 이벤트 | 순응자 | REQ-GROWTH-01 | 초안 |
 | Meal → Coaching | 하루 섭취 칼로리와 영양소 | 조회 | 고객-공급자 | REQ-COACH-04·05·11, ADR-0015 | 제안 |
-| Workout → Coaching | 하루 소모 칼로리, 한 주의 운동 횟수 | 조회 | 고객-공급자 | REQ-COACH-06·16, ADR-0015 | 제안 |
+| Workout → Coaching | 하루 소모 칼로리, 운동 기록 저장 사실, 주간 판정용 운동 기록(종료 시각, 서버 처음 저장 시각, 전체·완료 세트 수) | 저장 사실은 이벤트 `WorkoutSessionCompleted`로 알리고, 주간 판정용 기록은 공개 조회 `WorkoutRecordQueryService.weeklyActivities`로 읽는다(S15P31E101-259). 인정 횟수 계산은 Coaching이 한다. 소모 칼로리는 조회(미구현) | 고객-공급자 | REQ-COACH-06·16, REQ-WORKOUT-25, ADR-0008, ADR-0015 | 제안 |
 | Coaching → Growth | 하루 목표 판정 결과, 주간 운동 목표 판정 결과. 달성하지 못한 경우도 알린다 | 이벤트 | 순응자, 공표된 언어 | REQ-COACH-11·16, REQ-GROWTH-06·07·13, ADR-0015 | 결정 |
 | Workout → Growth | PR 달성 | 이벤트 | 순응자 | REQ-GROWTH-09 | 초안 |
 | Coaching → Workout | 다음 루틴의 점진적 과부하 조정 결정 | 미결 | 미결 | REQ-COACH-07, REQ-WORKOUT-26 | 미결 |
