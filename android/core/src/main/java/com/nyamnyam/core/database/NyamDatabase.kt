@@ -1,5 +1,6 @@
 package com.nyamnyam.core.database
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
@@ -11,8 +12,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  */
 @Database(
     entities = [WorkoutSessionEntity::class, ExerciseCatalogEntity::class, RoutineCacheEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
+    // v5: 카탈로그 사본에 nullable 그림 URL 두 칸(S15P31E101-265)
+    autoMigrations = [AutoMigration(from = 4, to = 5)],
 )
 abstract class NyamDatabase : RoomDatabase() {
     abstract fun workoutSessionDao(): WorkoutSessionDao

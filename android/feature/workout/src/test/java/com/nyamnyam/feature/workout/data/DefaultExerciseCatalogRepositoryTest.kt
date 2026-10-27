@@ -158,6 +158,25 @@ class DefaultExerciseCatalogRepositoryTest {
             assertTrue(repository.searchExercises("_", null).isEmpty())
         }
 
+    /** 플랜 S15P31E101-265의 T1. 그림 URL은 받은 그대로 사본에 두고, 검색 결과에는 시작 자세만 싣는다 */
+    @Test
+    fun refreshStoresImageUrls() =
+        runTest {
+            val base = "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/exercise-images/"
+            val catalog =
+                listOf(
+                    item(id = 42, startImageUrl = base + "0042-relaxation.png", endImageUrl = base + "0042-tension.png"),
+                    item(id = 3),
+                )
+            val repository = DefaultExerciseCatalogRepository(FakeWorkoutService(pagesOf(catalog, total = 2)), dao)
+
+            repository.refreshCatalog()
+
+            assertEquals(listOf(base + "0042-relaxation.png", null), dao.rows.map { it.startImageUrl })
+            assertEquals(listOf(base + "0042-tension.png", null), dao.rows.map { it.endImageUrl })
+            assertEquals(listOf(base + "0042-relaxation.png", null), repository.searchExercises("", null).map { it.startImageUrl })
+        }
+
     @Test
     fun beforeFirstReceiveHasNoCatalog() =
         runTest {
@@ -194,8 +213,11 @@ class DefaultExerciseCatalogRepositoryTest {
         nameKo: String = "운동$id",
         nameEn: String = "Exercise $id",
         bodyPart: String = "CHEST",
+        startImageUrl: String? = null,
+        endImageUrl: String? = null,
     ) = """{"id":$id,"nameKo":"$nameKo","nameEn":"$nameEn","bodyPart":"$bodyPart",""" +
-        """"equipment":"BARBELL","recordType":"WEIGHT_REPS","weightType":"EXTERNAL"}"""
+        """"equipment":"BARBELL","recordType":"WEIGHT_REPS","weightType":"EXTERNAL",""" +
+        """"startImageUrl":${startImageUrl?.let { "\"$it\"" }},"endImageUrl":${endImageUrl?.let { "\"$it\"" }}}"""
 
     /** 서버 응답 하나. 읽기는 호출 때 하므로 계약에 없는 값은 `apiCall` 안에서 실패한다 */
     private fun page(
