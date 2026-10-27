@@ -1,0 +1,55 @@
+package com.nyamnyam.feature.meal.data
+
+import com.nyamnyam.feature.meal.data.model.MealDetail
+import com.nyamnyam.feature.meal.data.model.MealDetailItem
+import com.nyamnyam.feature.meal.data.model.MealPhoto
+import com.nyamnyam.feature.meal.data.model.Nutrition
+import com.nyamnyam.feature.meal.data.model.RecognitionStatus
+import java.math.BigDecimal
+import java.time.LocalDateTime
+
+/**
+ * 식사 상세 ViewModel 단위 테스트에서 생성자로 넘기는 대역(Hilt 없이, ADR-06).
+ * 돌려줄 식사나 던질 예외를 바꿔 가며 다시 불러오기를 확인한다.
+ */
+class FakeMealDetailRepository : MealDetailRepository {
+    var meal: MealDetail? = null
+    var mealFailure: Exception? = null
+    val photos = mutableMapOf<Long, ByteArray>()
+    var photoFailure: Exception? = null
+    val mealRequests = mutableListOf<Long>()
+    val photoRequests = mutableListOf<Long>()
+
+    override suspend fun loadMeal(mealId: Long): MealDetail {
+        mealRequests += mealId
+        mealFailure?.let { throw it }
+        return checkNotNull(meal) { "테스트가 식사를 정하지 않았다" }
+    }
+
+    override suspend fun loadPhoto(recognitionId: Long): ByteArray {
+        photoRequests += recognitionId
+        photoFailure?.let { throw it }
+        return checkNotNull(photos[recognitionId]) { "테스트가 사진을 정하지 않았다" }
+    }
+
+    companion object {
+        val NUTRITION = Nutrition(BigDecimal(560), BigDecimal(86), BigDecimal(22), BigDecimal("14.3"))
+
+        fun detail(
+            id: Long = 42,
+            eatenAt: LocalDateTime = LocalDateTime.of(2026, 10, 26, 12, 31),
+            items: List<MealDetailItem> = listOf(MealDetailItem("비빔밥", 300, NUTRITION, candidateRank = null)),
+            photo: MealPhoto? = null,
+        ) = MealDetail(id = id, mealType = "LUNCH", eatenAt = eatenAt, items = items, total = NUTRITION, photo = photo)
+
+        fun photo(
+            recognitionId: Long = 7,
+            status: RecognitionStatus = RecognitionStatus.RECOGNIZED,
+        ) = MealPhoto(
+            recognitionId = recognitionId,
+            status = status,
+            corrected = if (status == RecognitionStatus.RECOGNIZED) false else null,
+            candidates = emptyList(),
+        )
+    }
+}

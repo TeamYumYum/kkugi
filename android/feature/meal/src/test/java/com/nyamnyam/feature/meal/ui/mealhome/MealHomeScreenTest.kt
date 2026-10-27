@@ -126,4 +126,16 @@ class MealHomeScreenTest {
         composeRule.onNodeWithContentDescription("10월 26일 월요일").performClick()
         assertEquals(listOf(today), selected)
     }
+
+    /** 플랜 S15P31E101-255의 인수 테스트 T17. 식사 줄을 누르면 그 식사 ID로 상세를 연다 */
+    @Test
+    fun mealRowOpensDetail() {
+        val opened = mutableListOf<Long>()
+        val meals = listOf(meal(41, "BREAKFAST", LocalTime.of(8, 12), listOf("김밥"), kcal = 210))
+        setScreen(MealHomeUiState(today = today, day = DailyMeals(today, meals, ZERO)), MealHomeActions(onOpenMeal = { opened += it }))
+
+        composeRule.onNodeWithText("김밥").performClick()
+
+        assertEquals(listOf(41L), opened)
+    }
 }
