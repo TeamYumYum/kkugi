@@ -108,6 +108,8 @@ private fun ExerciseResponse.toEntity(sortOrder: Int) =
                 ExerciseResponse.WeightType.NONE -> WeightType.NONE
             }.name,
         sortOrder = sortOrder,
+        startImageUrl = startImageUrl,
+        endImageUrl = endImageUrl,
     )
 
 /** 사본에는 [toEntity]가 화면용 enum 이름만 넣으므로 이름은 항상 맞는다 */
@@ -120,4 +122,5 @@ private fun ExerciseCatalogEntity.toExercise() =
         equipment = Equipment.valueOf(equipment),
         recordType = RecordType.valueOf(recordType),
         weightType = WeightType.valueOf(weightType),
+        startImageUrl = startImageUrl,
     )

@@ -33,6 +33,8 @@ credentials = "1.6.0"
 # 1.2.x는 Kotlin 2.4 메타데이터라 Kotlin 2.2.21이 읽지 못한다. Kotlin을 올릴 때 함께 올린다
 googleid = "1.1.1"
 room = "2.8.3"
+# 운동 그림을 S3 공개 URL에서 받아 그린다(S15P31E101-265). 3.4부터 Kotlin 2.3·2.4 메타데이터라 Kotlin 2.2.21이 읽지 못한다. Kotlin을 올릴 때 함께 올린다
+coil = "3.3.0"
 konsist = "0.17.3"
 junit = "4.13.2"
 # Compose UI 테스트를 JVM에서 돌린다(S15P31E101-197). API 36 런타임을 지원하는 4.16 계열의 수정판이다. API 37 지원을 더한 4.17은 필요하지 않아 쓰지 않는다
@@ -76,6 +78,8 @@ junit = { module = "junit:junit", version.ref = "junit" }
 androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
