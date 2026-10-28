@@ -19,8 +19,9 @@ android {
         applicationId = "com.nyamnyam"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // 버전은 android/gradle.properties에서 :app과 함께 정한다. 워치는 2000000 + 빌드 번호라 폰과 겹치지 않는다(S15P31E101-330)
+        versionCode = 2_000_000 + providers.gradleProperty("kkugi.versionBuild").get().toInt()
+        versionName = providers.gradleProperty("kkugi.versionName").get()
     }
 
     compileOptions {
