@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlan;
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlanRepository;
+import com.ssafy.kkugi.domain.coaching.model.DailyGoal;
 import com.ssafy.kkugi.domain.coaching.model.DailyGoalRepository;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingService;
 import com.ssafy.kkugi.domain.member.application.MemberProfileService;
@@ -17,6 +18,7 @@ import com.ssafy.kkugi.domain.member.model.HealthGoal;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -36,6 +38,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class CoachingPlanRecalcTest {
 
     private static final BigDecimal START_WEIGHT = new BigDecimal("60.0");
+    private static final LocalDateTime LONG_AGO = LocalDateTime.of(2000, 1, 1, 0, 0);
 
     @Autowired private MemberRegistrar memberRegistrar;
     @Autowired private MemberOnboardingService memberOnboardingService;
@@ -47,6 +50,7 @@ class CoachingPlanRecalcTest {
     @Autowired private CoachingToday today;
     @Autowired private CoachingPlanRepository planRepository;
     @Autowired private DailyGoalRepository dailyGoalRepository;
+    @Autowired private DailyGoalJudgeWriter judgeWriter;
     @Autowired private JdbcTemplate jdbcTemplate;
 
     private Long memberId;
@@ -203,6 +207,53 @@ class CoachingPlanRecalcTest {
         CoachingPlan created = planService.current(memberId);
         assertThat(created.getCalcInput().healthGoal().name()).isEqualTo("GAIN");
         assertThat(created.isRecalcPending()).isFalse();
+    }
+
+    // 플랜 S15P31E101-321 T1~T3. 갱신 시각을 먼 과거로 돌려 둔 뒤 바뀌었는지 본다(시계 해상도와 무관하게 판정한다).
+    @Test
+    void judgeTouchesUpdatedAt() {
+        DailyGoal goal = dailyGoalService.get(memberId, today.get());
+        rewindUpdatedAt();
+
+        judgeWriter.judge(goal.getId(), 0, today.now().toLocalDateTime());
+
+        assertThat(goalUpdatedAt(today.get())).isAfter(LONG_AGO);
+    }
+
+    @Test
+    void recalculateTouchesTodayGoalUpdatedAt() {
+        LocalDate yesterday = today.get().minusDays(1);
+        jdbcTemplate.update(
+                "update program set started_on = ? where member_id = ?", yesterday, memberId);
+        dailyGoalService.get(memberId, yesterday);
+        dailyGoalService.get(memberId, today.get());
+        changeGoalTo(HealthGoal.GAIN);
+        rewindUpdatedAt();
+
+        planService.choose(memberId, true);
+
+        assertThat(goalUpdatedAt(today.get())).isAfter(LONG_AGO);
+        assertThat(goalUpdatedAt(yesterday)).isEqualTo(LONG_AGO);
+    }
+
+    @Test
+    void newGoalHasUpdatedAt() {
+        DailyGoal goal = dailyGoalService.get(memberId, today.get());
+
+        DailyGoal saved = dailyGoalRepository.findById(goal.getId()).orElseThrow();
+        assertThat(saved.getUpdatedAt()).isAfterOrEqualTo(saved.getCreatedAt());
+    }
+
+    private void rewindUpdatedAt() {
+        jdbcTemplate.update(
+                "update daily_goal set updated_at = ? where member_id = ?", LONG_AGO, memberId);
+    }
+
+    private LocalDateTime goalUpdatedAt(LocalDate date) {
+        return dailyGoalRepository
+                .findByMemberIdAndGoalDate(memberId, date)
+                .orElseThrow()
+                .getUpdatedAt();
     }
 
     private void changeGoalTo(HealthGoal healthGoal) {

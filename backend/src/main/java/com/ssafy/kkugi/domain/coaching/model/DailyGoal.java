@@ -16,6 +16,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
 
 /**
  * 하루 목표(ERD 5장 {@code daily_goal}, 모델 문서 2.2). 회원·날짜당 하나이고, 만들 때 그날 열린 계획의 목표 칼로리를
@@ -53,6 +54,11 @@ public class DailyGoal {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    /** 판정과 다시 계산으로 바뀐다(S15P31E101-321). */
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
 
     /** 판정 결과. null이면 아직 판정 전이다. */
     @Column(name = "is_achieved")
