@@ -90,10 +90,11 @@ kotlin {
 }
 
 // release APK·AAB를 만들 때만 서버 주소, 로그인 키, 업로드 키를 요구한다. check는 release 단위 테스트도 컴파일하므로 컴파일 단계에서는 막지 않는다.
-// AAB는 bundleRelease보다 먼저 도는 packageReleaseBundle이 쓰므로 거기서 막는다. bundleRelease에서 막으면 서명 안 된 AAB가 남는다(S15P31E101-330)
+// 태스크 doFirst는 UP-TO-DATE면 건너뛰어 서명 안 된 AAB가 성공으로 나올 수 있으므로, 실행 그래프가 정해질 때 아무것도 만들기 전에 막는다(S15P31E101-330)
 val releaseRequiredKeys = listOf("API_BASE_URL", "KAKAO_NATIVE_APP_KEY", "GOOGLE_WEB_CLIENT_ID") + releaseSigningKeys
-tasks.matching { it.name == "packageRelease" || it.name == "packageReleaseBundle" }.configureEach {
-    doFirst {
+val releaseOutputTasks = setOf("packageRelease", "packageReleaseBundle", "signReleaseBundle", "packageReleaseUniversalApk")
+gradle.taskGraph.whenReady {
+    if (allTasks.any { it.project == project && it.name in releaseOutputTasks }) {
         val missing = releaseRequiredKeys.filter { localProperties.getProperty(it, "").isBlank() }
         check(missing.isEmpty()) { "release 빌드에는 android/local.properties의 ${missing.joinToString()} 값이 필요하다" }
     }
