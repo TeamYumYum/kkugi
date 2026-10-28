@@ -62,6 +62,8 @@ class OnboardingViewModel internal constructor(
         if (!savedStateHandle.contains(KEY_STEP)) {
             fillSuggestedNickname()
         }
+        // 프로세스 복원으로 마지막 단계에서 다시 시작해도 하루 목표를 읽는다. 서버 값이라 저장하지 않았다
+        if (_uiState.value.step == OnboardingStep.MEET) loadDailyTarget()
     }
 
     fun onHealthGoalSelect(goal: HealthGoal) {
@@ -172,8 +174,10 @@ class OnboardingViewModel internal constructor(
                     OnboardingResult.Failure
                 }
             when (result) {
-                is OnboardingResult.Completed ->
+                is OnboardingResult.Completed -> {
                     update { it.copy(step = OnboardingStep.MEET, nickname = result.nickname, isSubmitting = false) }
+                    loadDailyTarget()
+                }
                 OnboardingResult.AlreadyOnboarded -> {
                     update { it.copy(isSubmitting = false) }
                     finish()
@@ -266,6 +270,21 @@ class OnboardingViewModel internal constructor(
     private fun update(transform: (OnboardingUiState) -> OnboardingUiState) {
         _uiState.update(transform)
         save(_uiState.value)
+    }
+
+    /** 마지막 단계의 하루 목표를 읽는다. 실패하면 "계산 중"으로 둔다(S15P31E101-333 플랜 D3) */
+    private fun loadDailyTarget() {
+        viewModelScope.launch {
+            val kcal =
+                try {
+                    repository.loadDailyTargetKcal()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+            if (kcal != null) update { it.copy(dailyTargetKcal = kcal) }
+        }
     }
 
     private fun save(state: OnboardingUiState) {

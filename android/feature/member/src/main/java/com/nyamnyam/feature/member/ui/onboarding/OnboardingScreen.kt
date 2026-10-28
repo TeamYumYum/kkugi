@@ -94,7 +94,7 @@ fun OnboardingScreen(
                     OnboardingStep.BODY -> BodyStep(uiState, actions)
                     OnboardingStep.ACTIVITY -> ActivityStep(uiState, actions)
                     OnboardingStep.NICKNAME -> NicknameStep(uiState, actions)
-                    OnboardingStep.MEET -> MeetStep(nickname = uiState.nickname)
+                    OnboardingStep.MEET -> MeetStep(nickname = uiState.nickname, dailyTargetKcal = uiState.dailyTargetKcal)
                 }
                 Spacer(modifier = Modifier.height(spacing.x6))
             }
@@ -248,6 +248,17 @@ private fun OnboardingMeetPreview() {
     KkugiTheme {
         OnboardingScreen(
             uiState = OnboardingUiState(step = OnboardingStep.MEET, nickname = "지현"),
+            actions = OnboardingActions(),
+        )
+    }
+}
+
+@Preview(name = "꾸기 첫 만남 · 하루 목표", showBackground = true, widthDp = 360, heightDp = 780)
+@Composable
+private fun OnboardingMeetTargetPreview() {
+    KkugiTheme {
+        OnboardingScreen(
+            uiState = OnboardingUiState(step = OnboardingStep.MEET, nickname = "지현", dailyTargetKcal = 1850),
             actions = OnboardingActions(),
         )
     }

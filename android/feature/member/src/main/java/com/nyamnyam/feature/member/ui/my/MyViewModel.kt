@@ -22,7 +22,7 @@ import javax.inject.Inject
 
 /**
  * 마이 화면(REQ-MEMBER-04·08). 서버에서 프로필과 현재 몸무게를 읽어 요약을 보여 주고, 이 폰에서 로그아웃한다.
- * 현재 몸무게는 Coaching 체중 기록에서 따로 읽는다. 프로필의 몸무게는 시작 체중이라 보여 주지 않는다(S15P31E101-237).
+ * 현재 몸무게는 Coaching 체중 기록에서, 하루 목표는 Coaching 계획에서 따로 읽는다(S15P31E101-333). 프로필의 몸무게는 시작 체중이라 보여 주지 않는다(S15P31E101-237).
  * 의존성은 Repository 인터페이스만 생성자로 받는다(규칙 viewmodel-repository-only). 안드로이드 UI 타입은 참조하지 않는다.
  *
  * 프로필은 서버 값이라 [androidx.lifecycle.SavedStateHandle]에 남기지 않는다. 화면 회전에는 이 ViewModel이 살아 있어 다시 읽지 않고,
@@ -61,15 +61,27 @@ class MyViewModel
             refreshOnReturn = true
         }
 
+        /** 진행 중인 하루 목표만 다시 읽기 */
+        private var dailyTargetJob: Job? = null
+
         /**
-         * 화면이 다시 보인다(RESUMED). 프로필 수정에서 돌아왔을 때만 다시 읽는다.
-         * 화면 회전이나 앱 전환으로 다시 보일 때는 부르지 않는다.
+         * 화면이 다시 보인다(RESUMED). 프로필 수정에서 돌아왔을 때만 전체를 다시 읽는다.
          * 읽는 중이었다면 그 요청은 수정 전에 보낸 것일 수 있으므로 버리고 새로 읽는다(S15P31E101-189 리뷰 F1).
+         * 그 밖에 탭 전환·앱 전환으로 다시 보일 때는 하루 목표만 다시 읽는다. 다른 화면(홈의 다시 계산 등)에서 목표가 바뀌어도
+         * 마이 탭이 최신 값을 보이게 하려는 것이다(S15P31E101-333 리뷰 F1). 실패하면 보이던 값을 둔다
          */
         fun onResumed() {
-            if (!refreshOnReturn) return
-            refreshOnReturn = false
-            load(restart = true)
+            if (refreshOnReturn) {
+                refreshOnReturn = false
+                load(restart = true)
+                return
+            }
+            if (loadJob?.isActive == true || dailyTargetJob?.isActive == true) return
+            dailyTargetJob =
+                viewModelScope.launch {
+                    val kcal = loadDailyTarget() ?: return@launch
+                    _uiState.update { it.copy(dailyTargetKcal = kcal) }
+                }
         }
 
         /** "체중 기록"을 눌렀다. 기록하면 현재 몸무게가 바뀌므로, 돌아왔을 때 한 번 다시 읽도록 표시만 한다 */
@@ -116,6 +128,7 @@ class MyViewModel
             loadJob =
                 viewModelScope.launch {
                     val latest = async { loadLatestWeight() }
+                    val dailyTarget = async { loadDailyTarget() }
                     val result =
                         try {
                             repository.loadProfile()
@@ -125,6 +138,7 @@ class MyViewModel
                             ProfileLoadResult.Failure
                         }
                     val latestWeight = latest.await()
+                    val dailyTargetKcal = dailyTarget.await()
                     if (latestWeight == LatestWeightResult.LoginRequired) {
                         _uiState.update { it.copy(exit = ProfileExit.LOGIN) }
                         return@launch
@@ -136,6 +150,8 @@ class MyViewModel
                                     status = MyStatus.READY,
                                     profile = result.profile,
                                     latestWeightKg = (latestWeight as? LatestWeightResult.Loaded)?.weightKg ?: it.latestWeightKg,
+                                    // 하루 목표만 실패하면 안내 없이 이전 값을 둔다. 처음이면 칸이 "—"다(플랜 D2)
+                                    dailyTargetKcal = dailyTargetKcal ?: it.dailyTargetKcal,
                                 )
                             }
                             if (latestWeight == LatestWeightResult.Failure) _events.send(MyEvent.RefreshFailed)
@@ -151,6 +167,15 @@ class MyViewModel
                     }
                 }
         }
+
+        private suspend fun loadDailyTarget(): Int? =
+            try {
+                repository.loadDailyTargetKcal()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
 
         private suspend fun loadLatestWeight(): LatestWeightResult =
             try {

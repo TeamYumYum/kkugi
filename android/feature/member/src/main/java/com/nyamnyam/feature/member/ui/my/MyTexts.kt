@@ -1,6 +1,8 @@
 package com.nyamnyam.feature.member.ui.my
 
 import java.math.BigDecimal
+import java.text.NumberFormat
+import java.util.Locale
 
 /**
  * 마이 화면 문구. 화면 설계 my를 따르고, 모든 문구는 해요체다. 목표 이름은 온보딩과 같아 `OnboardingTexts`를 쓰고,
@@ -42,6 +44,10 @@ internal object MyTexts {
 
     /** 현재 몸무게. 읽지 못했으면 [NOT_READY_VALUE]다 */
     fun weightKg(value: BigDecimal?): String = value?.let { "${plain(it)}kg" } ?: NOT_READY_VALUE
+
+    /** 하루 목표 칼로리. 예: `1,850kcal`. 읽지 못했으면 [NOT_READY_VALUE]다 */
+    fun dailyTargetKcal(value: Int?): String =
+        value?.let { "${NumberFormat.getIntegerInstance(Locale.KOREA).format(it)}kcal" } ?: NOT_READY_VALUE
 
     /** 신체 정보 줄의 설명. 예: `163cm · 61.4kg` */
     fun bodySummary(

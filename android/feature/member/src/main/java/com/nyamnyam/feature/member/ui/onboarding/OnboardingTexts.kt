@@ -7,6 +7,8 @@ import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.MeasureError
 import com.nyamnyam.feature.member.data.model.Nickname
 import com.nyamnyam.feature.member.data.model.NicknameError
+import java.text.NumberFormat
+import java.util.Locale
 
 /**
  * 온보딩 문구. 화면 설계의 ob-goal·ob-body·ob-activity·ob-nick·ob-meet 문구를 따르고, 모든 문구는 해요체다.
@@ -110,6 +112,9 @@ internal object OnboardingTexts {
         }
 
     fun meetTitle(nickname: String): String = "$nickname 님의 꾸기가 태어났어요"
+
+    /** 마지막 단계의 하루 목표. 예: `1,850kcal`(화면 설계 ob-meet) */
+    fun dailyTargetKcal(value: Int): String = "${NumberFormat.getIntegerInstance(Locale.KOREA).format(value)}kcal"
 
     const val SUBMIT_FAILED = "저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요"
     const val RETRY = "다시 시도"

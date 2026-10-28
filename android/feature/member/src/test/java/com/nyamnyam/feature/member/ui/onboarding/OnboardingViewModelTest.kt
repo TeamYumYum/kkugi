@@ -308,6 +308,54 @@ class OnboardingViewModelTest {
             assertEquals("꾸기 친구", viewModel.uiState.value.nickname)
         }
 
+    /** S15P31E101-333 플랜 T6. 온보딩을 마치면 마지막 단계에서 하루 목표를 읽는다 */
+    @Test
+    fun meetLoadsDailyTarget() =
+        runTest {
+            val repository = FakeMemberRepository(onboardingResults = listOf(OnboardingResult.Completed("지현")))
+            val viewModel = viewModel(repository)
+            viewModel.fillUntilNickname()
+            viewModel.onNicknameChange("지현")
+
+            viewModel.onNext()
+            advanceUntilIdle()
+
+            assertEquals(OnboardingStep.MEET, viewModel.uiState.value.step)
+            assertEquals(1850, viewModel.uiState.value.dailyTargetKcal)
+        }
+
+    /** S15P31E101-333 리뷰 F2. 하루 목표를 읽지 못하면 마지막 단계는 그대로 "계산 중"이다 */
+    @Test
+    fun meetKeepsCalculatingWhenTargetFails() =
+        runTest {
+            val repository =
+                FakeMemberRepository(
+                    onboardingResults = listOf(OnboardingResult.Completed("지현")),
+                ).apply { dailyTargetResults = listOf(null) }
+            val viewModel = viewModel(repository)
+            viewModel.fillUntilNickname()
+            viewModel.onNicknameChange("지현")
+
+            viewModel.onNext()
+            advanceUntilIdle()
+
+            assertEquals(OnboardingStep.MEET, viewModel.uiState.value.step)
+            assertEquals(1, repository.dailyTargetLoads)
+            assertNull(viewModel.uiState.value.dailyTargetKcal)
+        }
+
+    /** S15P31E101-333 플랜 T7. 프로세스 복원으로 마지막 단계에서 시작해도 하루 목표를 읽는다 */
+    @Test
+    fun restoredMeetLoadsDailyTarget() =
+        runTest {
+            val repository = FakeMemberRepository()
+            val viewModel = viewModel(repository, SavedStateHandle(mapOf("onboarding.step" to OnboardingStep.MEET.name)))
+            advanceUntilIdle()
+
+            assertEquals(1, repository.dailyTargetLoads)
+            assertEquals(1850, viewModel.uiState.value.dailyTargetKcal)
+        }
+
     @Test
     fun doesNotSubmitTwiceWhileSubmitting() =
         runTest {

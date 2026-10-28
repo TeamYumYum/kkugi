@@ -2,6 +2,7 @@ package com.nyamnyam.feature.home.data
 
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
+import com.nyamnyam.core.network.generated.model.ApiResponseCoachingPlanResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseGrowthSummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
@@ -216,5 +217,7 @@ class DefaultHomeRepositoryTest {
         ): Response<ApiResponseWeightRecordListResponse> = error("홈은 부르지 않는다")
 
         override suspend fun getLatestWeightRecord(): Response<ApiResponseLatestWeightResponse> = error("홈은 부르지 않는다")
+
+        override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> = error("홈은 부르지 않는다")
     }
 }

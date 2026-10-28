@@ -36,6 +36,7 @@ enum class OnboardingStep(
  * @property isSubmitting 온보딩을 서버에 내는 중
  * @property loginRequired 토큰이 통하지 않아 다시 로그인해야 한다. 화면이 안내한 뒤 로그인으로 간다.
  * 화면 회전에도 남도록 이벤트가 아니라 상태로 든다
+ * @property dailyTargetKcal 마지막 단계에서 읽은 하루 목표 칼로리(S15P31E101-333). 서버 값이라 저장하지 않는다. null이면 "계산 중"이다
  */
 data class OnboardingUiState(
     val step: OnboardingStep = OnboardingStep.GOAL,
@@ -50,6 +51,7 @@ data class OnboardingUiState(
     val errors: OnboardingErrors = OnboardingErrors(),
     val isSubmitting: Boolean = false,
     val loginRequired: Boolean = false,
+    val dailyTargetKcal: Int? = null,
 ) {
     /** 시스템 뒤로 가기를 이 화면이 받을지. 첫 단계에서는 받지 않는다 */
     val handlesBack: Boolean get() = step != OnboardingStep.GOAL
