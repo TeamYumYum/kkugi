@@ -19,7 +19,7 @@
 
 - 작업 중 빠른 확인: `cd backend && ./gradlew test`를 실행한다.
 - 작업 완료 전 필수(`harness.json`의 `verify`): `cd backend && ./gradlew build`를 실행한다.
-- CI 전용: 없다. MR 파이프라인이 `backend/` 변경에 `./gradlew build`를 돌린다(`.gitlab-ci.yml`). 로컬에서도 위 명령을 실행한다.
+- CI 전용: 계약 검사. MR 파이프라인이 `backend/`·`contracts/` 변경에 `./gradlew build`를 돌린 뒤, `contracts/openapi.json`을 다시 생성해 커밋된 파일과 글자까지 같은지 본다(`.gitlab-ci.yml`, S15P31E101-273). 로컬에서는 `python scripts/contracts/generate_openapi.py` 뒤 `git status`로 계약 파일이 바뀌지 않았는지 본다.
 
 형식은 완료 검증 전에 `cd backend && ./gradlew spotlessApply`로 맞춘다.
 
