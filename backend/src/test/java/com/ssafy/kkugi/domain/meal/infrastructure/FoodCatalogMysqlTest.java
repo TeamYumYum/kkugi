@@ -20,22 +20,44 @@ import org.junit.jupiter.api.io.TempDir;
         matches = "jdbc:mysql://127\\.0\\.0\\.1:13346/food_catalog_246\\?.*")
 class FoodCatalogMysqlTest {
 
+    private static final Path MIGRATIONS = Path.of("src/main/resources/db/migration");
+    private static final String SEED = "R__meal_food_seed.sql";
+
+    @TempDir Path schema;
     @TempDir Path snapshot;
 
     private Flyway flyway() {
         return Flyway.configure()
                 .dataSource(System.getenv("FOOD_CATALOG_MYSQL_URL"), "root", "")
-                .locations("filesystem:src/main/resources/db/migration", "filesystem:" + snapshot)
+                .locations("filesystem:" + schema, "filesystem:" + snapshot)
                 .outOfOrder(true)
                 .load();
+    }
+
+    /** The committed seed is replaced by the experiment's own copy so Flyway sees one food seed. */
+    private void copyMigrationsWithoutSeed() throws Exception {
+        try (var files = Files.list(MIGRATIONS)) {
+            for (Path file : files.filter(f -> !f.getFileName().toString().equals(SEED)).toList()) {
+                Files.copy(file, schema.resolve(file.getFileName()));
+            }
+        }
+    }
+
+    @Test
+    void committed_seed_is_the_default_snapshot() {
+        assertThat(MIGRATIONS.resolve(SEED)).isRegularFile();
     }
 
     @Test
     void snapshot_reapply_disappearance_and_failure_preserve_ids_and_meal_references()
             throws Exception {
-        String original = Files.readString(Path.of(System.getenv("FOOD_CATALOG_SQL")));
+        copyMigrationsWithoutSeed();
+        String sql =
+                System.getenv()
+                        .getOrDefault("FOOD_CATALOG_SQL", MIGRATIONS.resolve(SEED).toString());
+        String original = Files.readString(Path.of(sql));
         String next = Files.readString(Path.of(System.getenv("FOOD_CATALOG_NEXT_SQL")));
-        Path repeatable = snapshot.resolve("R__meal_food_seed.sql");
+        Path repeatable = snapshot.resolve(SEED);
         Files.writeString(repeatable, original);
         flyway().migrate();
         try (Connection connection =

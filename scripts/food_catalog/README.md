@@ -1,12 +1,18 @@
 # 음식 목록 전처리와 적용
 
-S15P31E101-246. Python 3.11 이상과 표준 라이브러리만 사용한다. 원본 CSV, 정규화 JSON,
-보고서, 생성 SQL은 저장소에 넣지 않는다. DB에 쓰는 실행 주체는 Spring Flyway다.
+S15P31E101-246·329. Python 3.11 이상과 표준 라이브러리만 사용한다. 원본 CSV, 정규화 JSON,
+보고서는 저장소에 넣지 않는다. 생성 SQL만 `backend/src/main/resources/db/migration/R__meal_food_seed.sql`로
+커밋한다([스키마 규칙](../../docs/design/schema-rules.md) 7장 초기 데이터). DB에 쓰는 실행 주체는 Spring Flyway다.
+
+```text
+S3 원본 CSV → preprocess.py(로컬) → R__meal_food_seed.sql 커밋 → main 병합·배포 → Spring 기동 시 Flyway 적용
+```
 
 ## 원본 보관
 
 공식 출처는 [전국통합식품영양성분정보(음식)표준데이터](https://www.data.go.kr/data/15100070/standard.do)다.
-원본의 이용 조건과 출처 표시 의무는 배포 시 확인한다. 로컬에서 확인한 스냅샷은 다음과 같다.
+생성 SQL에는 원본에서 고른 음식 이름과 영양값이 들어가므로, 원본의 이용 조건과 출처 표시 의무를 확인한다(확인 필요).
+로컬에서 확인한 스냅샷은 다음과 같다.
 
 - 기준일: 2026-09-29, 19,738행, UTF-8 BOM, 50열.
 - SHA-256: `a6b5eecca73c6d63b8ff612df37b269e3f2438b36e81d05237f66f98813c83d1`.
@@ -62,25 +68,39 @@ python scripts/food_catalog/preprocess.py --source "$catalogRoot/foods.csv" --ou
 
 ## Spring으로 적용
 
-DB 접속·JWT 등 기존 필수 환경변수를 실행 환경에서 주입한다. 아래 설정은 실행 인자이며
-새로운 필수 환경변수나 런타임 S3 접근은 도입하지 않는다.
+생성한 `R__meal_food_seed.sql`을 손대지 않고 `backend/src/main/resources/db/migration/`에 복사해 커밋한다.
+머리 주석의 원본 SHA-256이 위 원본 보관 값과 같은지 확인한다. 별도 실행 인자나 서버 파일은 필요 없다.
+`main`에 병합되면 배포가 backend를 다시 띄우고, Flyway가 반복 마이그레이션의 내용이 바뀐 것을 보고 다시 적용한다.
+내용이 같으면 다시 적용하지 않는다. 로컬 compose MySQL도 다음 기동 때 같은 데이터가 들어간다.
 
 ```powershell
-java -jar backend/build/libs/nyamnyam-backend-0.0.1-SNAPSHOT.jar "--spring.flyway.locations=classpath:db/migration,filesystem:$catalogRoot/snapshot-1"
+Copy-Item "$catalogRoot/snapshot-1/R__meal_food_seed.sql" backend/src/main/resources/db/migration/R__meal_food_seed.sql
 ```
 
-실제 jar 이름은 `backend/build/libs/`에서 확인한다. `classpath:db/migration`을 반드시 함께 지정해
-스키마 마이그레이션과 운동 등 기존 반복 마이그레이션이 누락되지 않게 한다.
-선택한 외부 위치는 이후 기동에도 유지해야 한다. 외부 SQL이 사라지면 Flyway 검증이 실패할 수 있다.
+S15P31E101-246 때 안내한 `--spring.flyway.locations=…,filesystem:<스냅샷>` 인자로 띄우던 환경은 그 인자를 뺀다.
+같은 이름의 반복 마이그레이션이 두 위치에 있으면 Flyway가 기동을 거부한다.
+
+데이터를 바꿀 때는 이 파일을 손으로 고치지 않는다. 원본이나 `preprocess.py`의 규칙을 바꾼 뒤 다시 생성해 파일 전체를 교체한다.
+값은 16진수 문자열로 들어 있어 diff로 행을 읽기 어렵다. 리뷰는 `report.json`의 건수와 경고, 아래 MySQL 실험으로 한다.
 
 SQL은 음식 목록 전용 잠금을 얻고 하나의 DML 트랜잭션으로 적용한다. 원본 식품코드가 같은 행은
 upsert하여 DB ID를 유지하고 `MFDS_FOOD` 출처에서 사라진 행만 비활성화한다.
-기존 출처 미지정 행에 같은 식품코드가 있다면 첫 적용 전에 그 귀속을 확인한다.
-다른 명시적 출처가 소유한 코드를 덮어쓰는 경우에는 실패한다.
+기존 출처 미지정(`catalog_source` NULL) 행에 같은 식품코드가 있으면 실패하지 않고 `MFDS_FOOD` 행으로 덮어쓴다.
+다른 명시적 출처가 소유한 코드를 덮어쓰는 경우에는 실패한다. 식품코드가 다르고 이름만 같은 출처 미지정 행은 활성으로 남고 ID가 작아
+사진 인식의 이름 대응에서 공식 행보다 먼저 고를 수 있다. 그래서 운영 DB에 처음 적용하기 전에 다음 두 조회로 귀속을 확인한다.
+출처 미지정 행과 두 번째 조회 결과가 모두 0건이면 그대로 병합한다. 하나라도 있으면 병합 전에 그 행의 처리(비활성화 또는 유지)를 정한다.
+
+```sql
+SELECT catalog_source, COUNT(*), COUNT(source_id) FROM food GROUP BY catalog_source;
+SELECT id, name, source_id, catalog_source FROM food WHERE source_id IS NOT NULL AND (catalog_source IS NULL OR catalog_source <> 'MFDS_FOOD');
+```
 
 ### 실패와 복구
 
 실패한 적용의 DML은 연결 종료 시 롤백된다. 배포 전 별도 MySQL에서 이를 검증해야 한다.
+운영 배포에서 seed 적용이 실패하면 Flyway 이력에 실패 기록이 남아, 같은 코드로 다시 띄우거나 seed 없는 이전 코드로 되돌려도
+backend가 기동하지 않는다. 이때는 [롤백 Runbook](../../docs/operations/runbooks/rollback.md) 절차 B로 배포 직전 백업(`infra/deploy.sh` 2단계)을
+복원하고 코드를 되돌린다. 음식 DML은 이미 롤백되어 있으므로 백업 이후 쓰기만 확인하면 된다.
 원인을 해결한 정상 SQL로 forward fix하고, Flyway에 실패 기록이 남았으면 담당자가 이력을 확인한 뒤
 `repair`한다. 검증·실패를 숨기기 위한 `repair`나 기존 버전 마이그레이션 수정은 하지 않는다.
 스키마 확장은 하위 호환되지만 신규 음식의 `serving_grams`는 NULL이므로 이전 애플리케이션 버전으로
@@ -98,7 +118,8 @@ MySQL 실험은 별도 컨테이너의 지정 DB에서만 실행한다. 기존 �
 ```powershell
 docker run --detach --name kkugi-food-catalog-246-mysql --publish 127.0.0.1:13346:3306 --env MYSQL_ALLOW_EMPTY_PASSWORD=yes --env MYSQL_DATABASE=food_catalog_246 mysql:8.4
 $env:FOOD_CATALOG_MYSQL_URL = 'jdbc:mysql://127.0.0.1:13346/food_catalog_246?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false'
-$env:FOOD_CATALOG_SQL = "$catalogRoot/snapshot-1/R__meal_food_seed.sql"
+# FOOD_CATALOG_SQL을 비우면 커밋된 db/migration/R__meal_food_seed.sql로 실험한다. 새로 생성한 파일을 커밋 전에 볼 때만 지정한다.
+# $env:FOOD_CATALOG_SQL = "$catalogRoot/<새 출력 디렉터리>/R__meal_food_seed.sql"
 # 같은 원본에서 일반 김밥 행 한 개만 뺀 실험용 SQL을 별도로 만든다.
 @'
 import json, sys
@@ -115,5 +136,6 @@ $env:FOOD_CATALOG_NEXT_SQL = "$catalogRoot/snapshot-without-gimbap.sql"
 ```
 
 실험은 빈 지정 DB에만 실행한다. 전체 적재·재적용·김밥 비활성화·식사 FK 보존·고의 제약 위반 롤백·복구를 검증한다.
+테스트는 커밋된 seed를 뺀 마이그레이션 사본에 실험용 seed 하나만 더해 Flyway를 돌린다. 같은 이름의 반복 마이그레이션이 둘이면 Flyway가 거부하기 때문이다.
 테스트 fixture에는 다운로드한 음식 데이터가 포함되지 않는다. 신규 후보의 양은 사진에서 추정하지 않으며
 검증된 제공량이 없으면 계산 기준인 100g을 수정 가능한 입력 기본값으로 사용한다.

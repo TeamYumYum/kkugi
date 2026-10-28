@@ -33,8 +33,8 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 
 ## 환경 변수
 
-음식 목록 적재는 [전처리·S3 보관·외부 Flyway 적용 절차](../scripts/food_catalog/README.md)를 따른다.
-원본·정규화 데이터·생성 SQL은 저장소에 포함하지 않는다. 검색은 적재된 DB만 읽고 S3를 호출하지 않는다.
+음식 목록 적재는 [전처리·S3 보관·Flyway 적용 절차](../scripts/food_catalog/README.md)를 따른다.
+원본·정규화 데이터는 저장소에 포함하지 않고, 생성 SQL만 `db/migration/R__meal_food_seed.sql`로 커밋한다(S15P31E101-329). 검색은 적재된 DB만 읽고 S3를 호출하지 않는다.
 별도 업체의 같은 이름 상품은 검색 응답 `name`에 업체명을 함께 표시하며 업체명으로도 검색할 수 있다.
 검증된 제공량이 없는 신규 음식은 제공량을 NULL로 보관하고, 사진 결과의 양은 100g 입력 기본값으로 시작한다.
 이 값은 사진으로 추정한 양이나 검증된 1인분이 아니다.
