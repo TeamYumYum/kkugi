@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.workout.di
 
+import com.nyamnyam.core.auth.CurrentMemberProvider
 import com.nyamnyam.core.auth.MemberLocalDataCleaner
 import com.nyamnyam.core.network.service.WorkoutService
 import com.nyamnyam.feature.workout.data.CurrentMemberIdProvider
@@ -55,12 +56,10 @@ abstract class WorkoutRepositoryModule {
     abstract fun bindWorkoutUploadScheduler(scheduler: WorkManagerUploadScheduler): WorkoutUploadScheduler
 
     companion object {
-        /**
-         * 현재 회원 ID 자리표시. S15P31E101-250이 `:core/auth`에 현재 회원 ID 조회를 더하면 그것으로 바꾼다(플랜 S15P31E101-112 Q4).
-         * 그 전까지는 로그아웃 상태와 같아 운동 세션이 보이지 않고 시작되지 않는다
-         */
+        /** 현재 회원 ID는 `:core/auth`의 로그인 상태에서 읽는다(S15P31E101-250·-325). 로그아웃·만료면 null이라 그 회원의 기록이 숨겨진다 */
         @Provides
-        fun provideCurrentMemberIdProvider(): CurrentMemberIdProvider = CurrentMemberIdProvider { null }
+        fun provideCurrentMemberIdProvider(members: CurrentMemberProvider): CurrentMemberIdProvider =
+            CurrentMemberIdProvider(members::currentMemberId)
 
         @Provides
         @Singleton

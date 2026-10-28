@@ -40,7 +40,7 @@ interface WorkoutSessionRepository {
 
 /**
  * 현재 로그인한 회원 ID. 로그인 응답의 `memberId`이며 로그아웃 상태면 null이다(요구사항 2.9장).
- * 제공은 Member의 S15P31E101-250이 `:core/auth`에 더한다. 그 전까지 `WorkoutRepositoryModule`이 null을 준다
+ * `WorkoutRepositoryModule`이 `:core/auth`의 `CurrentMemberProvider`(S15P31E101-250)에 위임한다. 저장소를 읽지 못하면 예외를 그대로 던진다
  */
 fun interface CurrentMemberIdProvider {
     suspend fun currentMemberId(): Long?
