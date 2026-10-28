@@ -13,6 +13,7 @@ import com.ssafy.kkugi.domain.member.model.ActivityLevel;
 import com.ssafy.kkugi.domain.member.model.Gender;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 // 플랜 T3~T4. Member의 실제 온보딩 유스케이스가 커밋한 뒤 Coaching이 코칭 계획을 만드는지 끝에서 끝까지 확인한다.
 // 테스트를 트랜잭션으로 감싸지 않아 커밋 뒤 핸들러가 돈다.
@@ -29,6 +31,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class CoachingPlanOnboardingTest {
 
     @Autowired private MemberRegistrar memberRegistrar;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @Autowired private MemberOnboardingService memberOnboardingService;
     @Autowired private CoachingPlanOnboardingHandler handler;
     @Autowired private CoachingPlanRepository planRepository;
@@ -55,6 +58,7 @@ class CoachingPlanOnboardingTest {
                         new BigDecimal("160.0"),
                         new BigDecimal("60.0"),
                         ActivityLevel.MODERATE));
+        EventExecutorIdle.waitFor(eventExecutor);
     }
 
     @AfterEach
@@ -90,6 +94,7 @@ class CoachingPlanOnboardingTest {
                 planRepository.findByMemberIdAndEndedOnIsNull(memberId).orElseThrow().getId();
 
         handler.on(new MemberOnboarded(memberId));
+        EventExecutorIdle.waitFor(eventExecutor);
 
         assertThat(planRepository.findAll())
                 .filteredOn(plan -> plan.getMemberId().equals(memberId))

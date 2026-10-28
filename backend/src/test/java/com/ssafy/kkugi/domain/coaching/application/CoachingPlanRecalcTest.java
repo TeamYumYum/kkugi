@@ -15,6 +15,7 @@ import com.ssafy.kkugi.domain.member.model.ActivityLevel;
 import com.ssafy.kkugi.domain.member.model.Gender;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 // 플랜 S15P31E101-313 T3~T11. Member의 실제 온보딩·프로필 수정이 커밋한 뒤 Coaching이 재계산 대기를 켜고, 회원의 선택을 반영하는지 끝에서
 // 끝까지 본다.
@@ -48,6 +50,7 @@ class CoachingPlanRecalcTest {
     @Autowired private CoachingPlanRepository planRepository;
     @Autowired private DailyGoalRepository dailyGoalRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
 
     private Long memberId;
 
@@ -70,6 +73,7 @@ class CoachingPlanRecalcTest {
                         new BigDecimal("160.0"),
                         START_WEIGHT,
                         ActivityLevel.MODERATE));
+        EventExecutorIdle.waitFor(eventExecutor);
     }
 
     @AfterEach

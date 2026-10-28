@@ -13,6 +13,7 @@ import com.ssafy.kkugi.domain.member.model.MemberRepository;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -31,6 +32,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -44,6 +46,7 @@ class MemberProfileServiceTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 20, 9, 0);
 
     @Autowired private MemberProfileService service;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @Autowired private MemberOnboardingService onboardingService;
     @Autowired private MemberRepository memberRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -63,6 +66,7 @@ class MemberProfileServiceTest {
                                         SocialProvider.KAKAO, UUID.randomUUID().toString(), null))
                         .getId();
         onboardingService.completeOnboarding(memberId, onboarding("70", "175"));
+        EventExecutorIdle.waitFor(eventExecutor);
         listener.received.clear();
     }
 

@@ -13,6 +13,7 @@ import com.ssafy.kkugi.domain.coaching.model.HealthGoal;
 import com.ssafy.kkugi.domain.coaching.model.PlanInput;
 import com.ssafy.kkugi.domain.coaching.model.TargetCalculator;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgmentRepository;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -26,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -52,6 +54,7 @@ class DailyGoalJudgeWriterConcurrencyTest {
     }
 
     @Autowired private DailyGoalJudgeWriter writer;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @Autowired private CoachingPlanRepository planRepository;
     @Autowired private DailyGoalRepository goalRepository;
     @Autowired private DailyJudgmentRepository dailyJudgmentRepository;
@@ -105,6 +108,7 @@ class DailyGoalJudgeWriterConcurrencyTest {
         // 앞쪽이 아직 커밋하지 않은 동안 섭취 0으로 다시 판정한다
         writer.judge(goal.getId(), 0, LocalDateTime.of(2026, 10, 22, 0, 1));
         first.join();
+        EventExecutorIdle.waitFor(eventExecutor);
 
         DailyGoal after = goalRepository.findById(goal.getId()).orElseThrow();
         assertThat(after.getAchieved()).isTrue();

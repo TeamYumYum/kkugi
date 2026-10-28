@@ -29,6 +29,7 @@ import com.ssafy.kkugi.domain.member.application.ProfileCommand;
 import com.ssafy.kkugi.domain.member.application.SocialIdentity;
 import com.ssafy.kkugi.domain.member.event.MemberWithdrawn;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -45,6 +46,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.support.TransactionTemplate;
 
 // S15P31E101-285 플랜 T1~T6. 탈퇴 이벤트가 커밋된 뒤 Coaching이 그 회원의 다섯 테이블을 지우는지 실제 H2와 실제 커밋으로 확인한다.
@@ -80,6 +82,7 @@ class CoachingWithdrawalTest {
     @Autowired private MemberRegistrar memberRegistrar;
     @Autowired private MemberOnboardingService memberOnboardingService;
     @Autowired private MemberWithdrawer memberWithdrawer;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
 
     private Long realMember;
 
@@ -189,6 +192,7 @@ class CoachingWithdrawalTest {
                         new BigDecimal("160.0"),
                         new BigDecimal("70.0"),
                         com.ssafy.kkugi.domain.member.model.ActivityLevel.MODERATE));
+        EventExecutorIdle.waitFor(eventExecutor);
         assertThat(planRepository.findByMemberIdAndEndedOnIsNull(realMember)).isPresent();
 
         memberWithdrawer.withdraw(realMember);

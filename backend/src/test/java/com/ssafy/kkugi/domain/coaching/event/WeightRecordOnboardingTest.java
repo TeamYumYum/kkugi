@@ -20,6 +20,7 @@ import com.ssafy.kkugi.domain.member.model.ActivityLevel;
 import com.ssafy.kkugi.domain.member.model.Gender;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 // S15P31E101-230 플랜 T5~T7, T16·T17. Member의 실제 온보딩 유스케이스가 커밋한 뒤 Coaching이 시작 체중을 첫 체중 기록으로 남기는지 끝에서
 // 끝까지
@@ -40,6 +42,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class WeightRecordOnboardingTest {
 
     @Autowired private MemberRegistrar memberRegistrar;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @Autowired private MemberOnboardingService memberOnboardingService;
     @Autowired private WeightRecordOnboardingHandler handler;
     @Autowired private StartWeightService startWeightService;
@@ -72,6 +75,7 @@ class WeightRecordOnboardingTest {
                         new BigDecimal("70.0"),
                         ActivityLevel.MODERATE));
         today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        EventExecutorIdle.waitFor(eventExecutor);
     }
 
     @AfterEach
@@ -96,6 +100,7 @@ class WeightRecordOnboardingTest {
         Long firstId = recordsOfMember().getFirst().getId();
 
         handler.on(new MemberOnboarded(memberId));
+        EventExecutorIdle.waitFor(eventExecutor);
 
         assertThat(recordsOfMember()).extracting(WeightRecord::getId).containsExactly(firstId);
         // T17. 그날 기록이 있으면 쓰기 전에 건너뛴다. 쓰기 부품을 직접 불러, 유일 키 위반 예외로 막히는 것이 아님을 확인한다
@@ -113,6 +118,7 @@ class WeightRecordOnboardingTest {
                 WeightRecord.record(memberId, today, WeightKg.of(new BigDecimal("65.0")), today));
 
         handler.on(new MemberOnboarded(memberId));
+        EventExecutorIdle.waitFor(eventExecutor);
 
         assertThat(startWeightService.recordStartWeight(memberId)).isFalse();
         assertThat(recordsOfMember())

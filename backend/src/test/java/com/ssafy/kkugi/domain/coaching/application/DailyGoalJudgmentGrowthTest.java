@@ -15,6 +15,7 @@ import com.ssafy.kkugi.domain.growth.application.GrowthService;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgmentRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
 import com.ssafy.kkugi.domain.meal.application.MealQueryService;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 // 플랜 T11. 판정이 커밋되면 Growth 핸들러가 받아 하루 판정 기록과 식단 스트릭을 남긴다(ADR-0015).
@@ -36,6 +38,7 @@ class DailyGoalJudgmentGrowthTest {
     private static final long MEMBER = 940_001L;
 
     @Autowired private DailyGoalJudgmentService service;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @Autowired private GrowthService growthService;
     @Autowired private CoachingPlanRepository planRepository;
     @Autowired private DailyGoalRepository goalRepository;
@@ -83,6 +86,7 @@ class DailyGoalJudgmentGrowthTest {
     @Test
     void streakUpdated() {
         service.judgeUnjudgedDays();
+        EventExecutorIdle.waitFor(eventExecutor);
 
         assertThat(dailyJudgmentRepository.existsByMemberIdAndGoalDate(MEMBER, YESTERDAY)).isTrue();
         assertThat(growthRecordRepository.findByMemberId(MEMBER))
