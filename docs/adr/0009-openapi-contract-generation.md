@@ -26,7 +26,7 @@ FastAPI (내장 OpenAPI)
         └─▶ backend/.../infrastructure/ai/generated/   openapi-generator (java, 선택)
 ```
 
-- `contracts/*.json`은 **CI가 생성해 PR에 포함**한다. 손으로 편집하지 않는다.
+- `contracts/*.json`은 **생성기로 만들어 PR에 포함**한다. 손으로 편집하지 않는다. (2026-10-28 S15P31E101-273: 작성자가 `scripts/contracts/generate_openapi.py`로 만들어 커밋하고, CI `verify-backend`는 다시 생성해 커밋된 `openapi.json`과 같은지 검사만 한다. CI에 쓰기 권한을 주지 않고 PR에서 계약 diff를 리뷰하기 위해서다.)
 - 웹·Android는 생성된 타입/클라이언트만 쓴다. 수동 DTO 금지(규칙 파일).
 - 계약 변경 PR은 소비 표면 담당(웹 F, 폰 A)이 리뷰어에 포함된다.
 - Spring → FastAPI 계약(`ai-openapi.json`) 변경은 E 리뷰 필수.

@@ -161,7 +161,7 @@
 - 응답 DTO 필드에 `@Schema(description, nullable, requiredMode)`. nullable과 enum을 빠뜨리지 않는다.
 - enum 필드는 Java enum 타입으로 선언해 OpenAPI `enum`으로 나가게 한다. 문자열로 두지 않는다.
 - 오류 응답은 공통 `ApiResponse<Void>`로 문서화한다. 엔드포인트별 오류 코드 목록은 `@Operation(description)`에 적는다.
-- `GET /v3/api-docs`가 곧 계약이다. 로컬에서 `./gradlew bootRun` 뒤 확인한다. CI 재생성 단계는 미정(contracts/README).
+- `GET /v3/api-docs`가 곧 계약이다. 로컬에서 `./gradlew bootRun` 뒤 확인한다. CI(`verify-backend`)가 계약을 다시 생성해 커밋된 `contracts/openapi.json`과 같은지 검사한다(contracts/README, S15P31E101-273).
 
 ## 14. 변경 절차
 

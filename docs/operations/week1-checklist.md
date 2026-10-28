@@ -65,7 +65,7 @@ ADR-0012 결과: "1주차 끝에 규칙 파일이 완성돼 있어야 한다."
 
 | | 항목 | 담당 | 확인 방법 | 구분 |
 |---|---|---|---|---|
-| [ ] | `contracts/openapi.json` 생성 도구와 CI 위치가 결정됐다(contracts/README "정하지 않았다") | C·D | contracts/README 갱신 | 결정 |
+| [ ] | `contracts/openapi.json` 생성 도구와 CI 위치가 결정됐다(S15P31E101-273에서 정함: 생성은 `scripts/contracts/generate_openapi.py`, CI는 `verify-backend`에서 검사. contracts/README) | C·D | contracts/README 갱신 | 결정 |
 | [ ] | 첫 `contracts/openapi.json`이 커밋됐다(최소 health·member 셸) | D | 파일 존재 | 필수 |
 | [ ] | web `npm --prefix web run gen:api`가 성공하고 `src/generated/api.ts`가 생긴다 | F | 명령 | 필수 |
 | [ ] | `:core` openapi-generator 설정이 들어갔고 DTO만 생성할지 Retrofit까지 생성할지 결정됐다(ADR-0009) | A | android/README 1주차 항목 | 결정 |

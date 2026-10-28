@@ -23,7 +23,7 @@ mr-pipeline:
   script:
     - echo "영역 검증 작업은 바뀐 경로에만 생긴다(infra/README.md CI 절)"
 
-# 영역 검증. 명령은 루트 README 검증 표(harness.json verify)와 같다. android는 자원 실측 뒤 넣는다(플랜 D3).
+# 영역 검증. 명령은 루트 README 검증 표(harness.json verify)와 같고, verify-backend만 계약 검사를 더 돈다(S15P31E101-273). android는 자원 실측 뒤 넣는다(플랜 D3).
 verify-backend:
   stage: verify
   image: eclipse-temurin:25-jdk-noble
@@ -34,9 +34,25 @@ verify-backend:
     key: gradle-backend
     paths: [.gradle-home/caches, .gradle-home/wrapper]
   rules:
-    - changes: [backend/**/*]
+    - changes: [backend/**/*, contracts/**/*]
   script:
     - cd backend && ./gradlew build
+    # 계약 검사(S15P31E101-273). 커밋된 contracts/openapi.json이 이 코드에서 생성한 것과 글자까지 같아야 한다.
+    # 원본을 지운 뒤 생성해서, 내보내기 테스트가 건너뛰어지면 옛 파일로 통과하지 않게 한다.
+    - cp ../contracts/openapi.json /tmp/openapi.committed.json
+    - rm ../contracts/openapi.json
+    - KKUGI_EXPORT_OPENAPI=true ./gradlew test --tests com.ssafy.kkugi.contract.OpenApiContractExportTest --rerun
+    - |
+      if [ ! -f ../contracts/openapi.json ]; then
+        echo "계약 검사 실패: 내보내기 테스트가 건너뛰어져 계약 파일을 만들지 않았다" >&2; exit 1
+      fi
+      if ! diff -u /tmp/openapi.committed.json ../contracts/openapi.json > /tmp/openapi.diff; then
+        head -n 80 /tmp/openapi.diff
+        echo "계약 검사 실패: contracts/openapi.json이 backend 코드와 다르다. python scripts/contracts/generate_openapi.py로 다시 생성해 커밋한다" >&2
+        echo "main에서 실패하면 최신 main에서 다시 생성하는 MR을 먼저 병합한다(contracts/README.md)" >&2
+        exit 1
+      fi
+      echo "계약 검사 통과: contracts/openapi.json이 backend 코드와 같다"
 
 verify-web:
   stage: verify

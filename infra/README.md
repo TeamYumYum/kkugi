@@ -215,7 +215,7 @@ docker compose --env-file infra/.env logs nginx | grep swagger-auth
 
 - backend가 FastAPI 주소를 읽을 변수 이름 — compose는 임시로 `AI_BASE_URL=http://ai:8000`을 넘긴다(결정 필요).
 - 운영 Secret 저장소. 서버 `.env`는 각 서버에만 있다.
-- CI의 android 검증 작업, `contracts/*.json` 생성 단계(ADR-0009)의 CI 연결, harness 검사의 CI 연결(S15P31E101-15).
+- CI의 android 검증 작업, `contracts/ai-openapi.json` 검사, harness 검사의 CI 연결(S15P31E101-15).
 - 인공 트래픽 발생기 — 관측 서버에 두기로 한 안([ADR-0020](../docs/adr/0020-observability-and-traffic-server.md))은 있으나 아직 없다.
   트래픽의 목적과 조건은 [인공 트래픽 운영 기준](../docs/operations/synthetic-traffic.md)를 따른다.
 
@@ -228,7 +228,7 @@ GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy
 
 | 단계 | 작업 | 언제 | 어디서 |
 |---|---|---|---|
-| verify | `verify-backend`(`./gradlew build`), `verify-web`(lint·format:check·test:run·build), `verify-ai`(pytest), `verify-scripts`(pytest 2개), `verify-infra`(compose `config` 더미 값, `deploy.sh` 문법) | MR 파이프라인과 `main` 푸시. **바뀐 영역만**(`rules: changes`). 명령은 루트 README 검증 표와 같다 | 데이터 서버 Runner(태그 `kkugi`) |
+| verify | `verify-backend`(`./gradlew build` 뒤 계약 검사: `contracts/openapi.json`을 다시 생성해 커밋된 파일과 글자까지 비교. `backend/`·`contracts/` 변경 때), `verify-web`(lint·format:check·test:run·build), `verify-ai`(pytest), `verify-scripts`(pytest 2개), `verify-infra`(compose `config` 더미 값, `deploy.sh` 문법) | MR 파이프라인과 `main` 푸시. **바뀐 영역만**(`rules: changes`). 명령은 루트 README 검증 표와 같고, `verify-backend`만 계약 검사를 더 돈다(`backend/AGENTS.md` 2장 CI 전용) | 데이터 서버 Runner(태그 `kkugi`) |
 | deploy | `deploy`(`infra/deploy.sh`) | `main` 파이프라인에만 생기고 verify가 끝나면 **자동으로 돈다**. 즉 `main`에 병합하면 배포된다. 앱 코드가 바뀐 배포는 `/api`가 약 36초 끊기므로 **데모 직전에는 병합하지 않는다**. 실패하면 `main` 파이프라인이 빨갛게 된다 | 앱 서버 배포 Runner(태그 `deploy`) |
 
 - 브랜치 푸시만으로는 파이프라인이 생기지 않는다(MR을 만들어야 돈다). MR 파이프라인에는 `mr-pipeline` 작업이 항상 생긴다. 병합 조건 "Pipelines must succeed"는 파이프라인이 없는 MR을 막기 때문이다(건너뛴 파이프라인 허용 옵션은 파이프라인이 없을 때는 효과가 없다. 2026-10-26 확인).
