@@ -38,7 +38,8 @@ import javax.inject.Inject
 
 /**
  * 프로필을 서버에서 읽어 입력란에 채우고, "저장하기"를 누르면 온보딩과 같은 규칙으로 확인한 뒤 통째로 저장한다(REQ-MEMBER-08·09).
- * 몸무게는 온보딩 시작 체중이라 보여 주기만 하고 고치거나 보내지 않는다. 현재 몸무게는 체중 기록 화면에서 바꾼다(S15P31E101-237).
+ * 몸무게는 화면에 두지 않는다. 몸무게는 마이의 체중 기록에서 보고 바꾼다(S15P31E101-334). 수정 요청은 몸무게를 보내지 않지만
+ * 프로필 모델이 시작 체중을 가지므로, 불러온 시작 체중을 폼 밖에 들고 있다가 저장할 때 그대로 넘긴다.
  * 의존성은 Repository 인터페이스만 받는다(규칙 viewmodel-repository-only).
  *
  * 고치던 입력은 [SavedStateHandle]에 남겨 화면 회전과 프로세스 복원 뒤에도 이어 쓴다. 복원했으면 서버를 다시 부르지 않는다.
@@ -55,6 +56,9 @@ class ProfileViewModel internal constructor(
         repository: MemberRepository,
         savedStateHandle: SavedStateHandle,
     ) : this(repository, savedStateHandle, { LocalDate.now(KOREA) })
+
+    /** 불러온 시작 체중. 화면에 보이지 않고 고치지 않는다. 읽기 전에는 null이다 */
+    private var startWeightKg: BigDecimal? = savedStateHandle.get<String>(KEY_START_WEIGHT)?.let(::BigDecimal)
 
     private val _uiState = MutableStateFlow(restore())
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
@@ -99,6 +103,7 @@ class ProfileViewModel internal constructor(
     fun onSave() {
         val state = _uiState.value
         val form = state.form ?: return
+        val startWeightKg = startWeightKg ?: return
         if (state.isSaving) return
         val nickname = Nickname.check(form.nickname)
         val birthDate = BirthDate.check(form.birthDate, today())
@@ -120,7 +125,7 @@ class ProfileViewModel internal constructor(
                 gender = form.gender,
                 birthDate = birthDate.valueOrNull()!!,
                 heightCm = height.valueOrNull()!!,
-                startWeightKg = BigDecimal(form.startWeight),
+                startWeightKg = startWeightKg,
                 activityLevel = form.activityLevel,
             )
         update { it.copy(isSaving = true, errors = ProfileErrors()) }
@@ -135,6 +140,7 @@ class ProfileViewModel internal constructor(
                 }
             when (result) {
                 is ProfileUpdateResult.Updated -> {
+                    keep(result.profile)
                     update { it.copy(form = formOf(result.profile), isSaving = false) }
                     _events.send(ProfileEvent.Saved)
                 }
@@ -167,8 +173,10 @@ class ProfileViewModel internal constructor(
                     ProfileLoadResult.Failure
                 }
             when (result) {
-                is ProfileLoadResult.Loaded ->
+                is ProfileLoadResult.Loaded -> {
+                    keep(result.profile)
                     update { it.copy(status = ProfileStatus.READY, form = formOf(result.profile), errors = ProfileErrors()) }
+                }
                 ProfileLoadResult.LoginRequired -> update { it.copy(exit = ProfileExit.LOGIN) }
                 ProfileLoadResult.OnboardingRequired -> update { it.copy(exit = ProfileExit.ONBOARDING) }
                 ProfileLoadResult.Failure -> update { it.copy(status = ProfileStatus.LOAD_FAILED) }
@@ -206,6 +214,12 @@ class ProfileViewModel internal constructor(
         }
     }
 
+    /** 서버가 준 시작 체중을 들고, 프로세스가 다시 만들어져도 남게 한다. */
+    private fun keep(profile: MemberProfile) {
+        startWeightKg = profile.startWeightKg
+        savedStateHandle[KEY_START_WEIGHT] = profile.startWeightKg.toPlainString()
+    }
+
     private fun update(transform: (ProfileUiState) -> ProfileUiState) {
         _uiState.update(transform)
         save(_uiState.value.form)
@@ -218,32 +232,30 @@ class ProfileViewModel internal constructor(
         savedStateHandle[KEY_GENDER] = form.gender.name
         savedStateHandle[KEY_BIRTH_DATE] = form.birthDate
         savedStateHandle[KEY_HEIGHT] = form.height
-        savedStateHandle[KEY_START_WEIGHT] = form.startWeight
         savedStateHandle[KEY_ACTIVITY_LEVEL] = form.activityLevel.name
     }
 
-    /** 남긴 입력이 모두 있으면 읽은 상태로 되살린다. 하나라도 없으면 서버에서 다시 읽는다. */
+    /** 남긴 입력과 시작 체중이 모두 있으면 읽은 상태로 되살린다. 하나라도 없으면 서버에서 다시 읽는다. */
     private fun restore(): ProfileUiState {
         val nickname = savedStateHandle.get<String>(KEY_NICKNAME)
         val healthGoal = savedStateHandle.get<String>(KEY_HEALTH_GOAL)?.let(HealthGoal::valueOf)
         val gender = savedStateHandle.get<String>(KEY_GENDER)?.let(Gender::valueOf)
         val birthDate = savedStateHandle.get<String>(KEY_BIRTH_DATE)
         val height = savedStateHandle.get<String>(KEY_HEIGHT)
-        val startWeight = savedStateHandle.get<String>(KEY_START_WEIGHT)
         val activityLevel = savedStateHandle.get<String>(KEY_ACTIVITY_LEVEL)?.let(ActivityLevel::valueOf)
         if (nickname == null ||
             healthGoal == null ||
             gender == null ||
             birthDate == null ||
             height == null ||
-            startWeight == null ||
+            startWeightKg == null ||
             activityLevel == null
         ) {
             return ProfileUiState()
         }
         return ProfileUiState(
             status = ProfileStatus.READY,
-            form = ProfileForm(nickname, healthGoal, gender, birthDate, height, startWeight, activityLevel),
+            form = ProfileForm(nickname, healthGoal, gender, birthDate, height, activityLevel),
         )
     }
 
@@ -258,7 +270,7 @@ class ProfileViewModel internal constructor(
         const val KEY_START_WEIGHT = "profile.startWeight"
         const val KEY_ACTIVITY_LEVEL = "profile.activityLevel"
 
-        /** 서버 값을 입력란 글자로 바꾼다. 키·시작 체중은 끝의 0을 지우고(`163.00` -> `163`), 생년월일은 숫자 8자리로 둔다 */
+        /** 서버 값을 입력란 글자로 바꾼다. 키는 끝의 0을 지우고(`163.00` -> `163`), 생년월일은 숫자 8자리로 둔다 */
         fun formOf(profile: MemberProfile): ProfileForm =
             ProfileForm(
                 nickname = profile.nickname,
@@ -266,7 +278,6 @@ class ProfileViewModel internal constructor(
                 gender = profile.gender,
                 birthDate = birthDateInput(profile.birthDate.toString()),
                 height = profile.heightCm.stripTrailingZeros().toPlainString(),
-                startWeight = profile.startWeightKg.stripTrailingZeros().toPlainString(),
                 activityLevel = profile.activityLevel,
             )
     }

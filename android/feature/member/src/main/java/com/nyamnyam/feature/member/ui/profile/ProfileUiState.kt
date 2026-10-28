@@ -31,8 +31,10 @@ enum class ProfileExit {
  * 고치는 중인 프로필. 입력은 화면에 보이는 글자 그대로 들고, 규칙 확인은 "저장하기"를 누를 때 한다.
  *
  * @property birthDate 생년월일 숫자(최대 8자리). 화면에서는 점을 넣어 보여 준다
+ * 몸무게는 두지 않는다. 몸무게는 마이의 체중 기록에서 보고 바꾼다(S15P31E101-334).
+ *
+ * @property birthDate 생년월일 숫자(최대 8자리). 화면에서는 점을 넣어 보여 준다
  * @property height 키 글자. 서버 값 `163.00`은 `163`으로 보여 준다
- * @property startWeight 시작 체중 글자. 읽기만 하고 고치지 않는다. 현재 몸무게는 체중 기록 화면에서 바꾼다(S15P31E101-237)
  */
 data class ProfileForm(
     val nickname: String,
@@ -40,7 +42,6 @@ data class ProfileForm(
     val gender: Gender,
     val birthDate: String,
     val height: String,
-    val startWeight: String,
     val activityLevel: ActivityLevel,
 )
 
