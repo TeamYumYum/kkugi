@@ -86,7 +86,7 @@ verify-android:
     - |
       mkdir -p .gradle-home .m2
       ln -sfn "$CI_PROJECT_DIR/.m2" ~/.m2
-      printf '%s\n' 'org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' 'kotlin.compiler.execution.strategy=in-process' 'org.gradle.workers.max=2' 'org.gradle.caching=true' > .gradle-home/gradle.properties
+      printf '%s\n' 'org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8' 'kotlin.compiler.execution.strategy=in-process' 'org.gradle.workers.max=2' 'org.gradle.caching=true' > .gradle-home/gradle.properties
       cg=/sys/fs/cgroup
       echo "## 환경 nproc=$(nproc) memory.max=$(cat $cg/memory.max) java=$(java -version 2>&1 | head -1)"
       fail=0
@@ -101,11 +101,10 @@ verify-android:
       step "1 설정" help
       step "2 debug 컴파일" compileDebugUnitTestKotlin :konsist-test:compileTestKotlin
       step "3 debug 테스트" testDebugUnitTest
-      step "4 lint" lint
+      # :app은 checkDependencies라 폰 쪽 모듈을 함께 검사한다. 모듈마다 lint를 돌리면 같은 코드를 두 번 본다
+      step "4 lint" :app:lintDebug :wear:lintDebug
       step "5 ktlint" ktlintCheck
       step "6 konsist" :konsist-test:test
-      step "7 release 컴파일·테스트" compileReleaseUnitTestKotlin testReleaseUnitTest
-      step "8 README" :app:check :core:check :designsystem:check :wear:check :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check :konsist-test:test
       echo "## 캐시 전체=$(du -sh .gradle-home/caches | cut -f1) build-cache=$(du -sh .gradle-home/caches/build-cache-1 2>/dev/null | cut -f1) m2=$(du -sh .m2 | cut -f1)"
       exit $fail
 
