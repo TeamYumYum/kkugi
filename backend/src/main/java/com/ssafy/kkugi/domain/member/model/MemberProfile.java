@@ -44,6 +44,10 @@ public class MemberProfile {
     @Column(name = "health_goal", nullable = false, length = 30)
     private HealthGoal healthGoal;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "avatar", nullable = false, length = 30)
+    private ProfileAvatar avatar;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -57,6 +61,7 @@ public class MemberProfile {
         profile.member = member;
         profile.bodyInfo = bodyInfo;
         profile.healthGoal = healthGoal;
+        profile.avatar = ProfileAvatar.FRONT;
         return profile;
     }
 
@@ -66,5 +71,9 @@ public class MemberProfile {
         this.bodyInfo = bodyInfo;
         this.healthGoal = healthGoal;
         return changed;
+    }
+
+    void changeAvatar(ProfileAvatar avatar) {
+        this.avatar = avatar;
     }
 }

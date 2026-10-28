@@ -338,7 +338,7 @@
       "get" : {
         "tags" : [ "Member" ],
         "summary" : "내 프로필 조회",
-        "description" : "닉네임, 건강 목표, 신체 정보, 온보딩 시각을 돌려준다. startWeightKg는 온보딩 때 입력한 시작 체중이고, 현재 몸무게는 GET /api/v1/weight-records/latest로 읽는다. 오류: MEMBER_NOT_ONBOARDED 403(온보딩 전 회원이거나 토큰의 회원이 없음), UNAUTHORIZED 401",
+        "description" : "닉네임, 건강 목표, 신체 정보, 프로필 그림, 온보딩 시각을 돌려준다. startWeightKg는 온보딩 때 입력한 시작 체중이고, 현재 몸무게는 GET /api/v1/weight-records/latest로 읽는다. 오류: MEMBER_NOT_ONBOARDED 403(온보딩 전 회원이거나 토큰의 회원이 없음), UNAUTHORIZED 401",
         "operationId" : "getProfile",
         "responses" : {
           "200" : {
@@ -363,6 +363,36 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/ProfileUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMemberProfileResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/members/me/profile/avatar" : {
+      "put" : {
+        "tags" : [ "Member" ],
+        "summary" : "내 프로필 그림 변경",
+        "description" : "정해진 꾸기 그림 중 하나를 받아 프로필 그림만 바꾸고 바뀐 프로필을 돌려준다. 다른 프로필 항목은 그대로다. 오류: INVALID_INPUT 400(빠진 값·목록에 없는 그림), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원이거나 토큰의 회원이 없음), UNAUTHORIZED 401",
+        "operationId" : "changeAvatar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProfileAvatarRequest"
               }
             }
           },
@@ -2479,13 +2509,30 @@
             "description" : "활동량",
             "enum" : [ "SEDENTARY", "LIGHT", "MODERATE", "ACTIVE", "VERY_ACTIVE" ]
           },
+          "avatar" : {
+            "type" : "string",
+            "description" : "프로필 꾸기 그림. 고르지 않았으면 FRONT. 바꾸려면 PUT /api/v1/members/me/profile/avatar",
+            "enum" : [ "FRONT", "IDLE", "SMILE", "SPARK", "WINK", "WOW", "CALM", "CURIOUS" ]
+          },
           "onboardedAt" : {
             "type" : "string",
             "format" : "date-time",
             "description" : "온보딩을 마친 시각(한국 시간 오프셋)"
           }
         },
-        "required" : [ "activityLevel", "birthDate", "gender", "healthGoal", "heightCm", "nickname", "onboardedAt", "startWeightKg" ]
+        "required" : [ "activityLevel", "avatar", "birthDate", "gender", "healthGoal", "heightCm", "nickname", "onboardedAt", "startWeightKg" ]
+      },
+      "ProfileAvatarRequest" : {
+        "type" : "object",
+        "properties" : {
+          "avatar" : {
+            "type" : "string",
+            "description" : "고른 꾸기 그림",
+            "enum" : [ "FRONT", "IDLE", "SMILE", "SPARK", "WINK", "WOW", "CALM", "CURIOUS" ],
+            "example" : "SMILE"
+          }
+        },
+        "required" : [ "avatar" ]
       },
       "WorkoutSessionExerciseRequest" : {
         "type" : "object",

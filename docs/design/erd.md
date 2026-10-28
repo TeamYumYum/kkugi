@@ -66,6 +66,7 @@ erDiagram
         decimal weight_kg "온보딩 시작 체중. 이후 바뀌지 않는다. 현재 몸무게는 Coaching weight_record"
         varchar activity_level "SEDENTARY, LIGHT, MODERATE, ACTIVE, VERY_ACTIVE. 온보딩 필수(Q-MEMBER-04)"
         varchar health_goal "LOSE, MAINTAIN, GAIN"
+        varchar avatar "프로필 꾸기 그림. FRONT(기본), IDLE, SMILE, SPARK, WINK, WOW, CALM, CURIOUS(S15P31E101-336)"
         datetime created_at
         datetime updated_at
     }

@@ -5,6 +5,7 @@ import com.ssafy.kkugi.domain.member.model.BodyInfo;
 import com.ssafy.kkugi.domain.member.model.Gender;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
 import com.ssafy.kkugi.domain.member.model.Member;
+import com.ssafy.kkugi.domain.member.model.ProfileAvatar;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -32,6 +33,11 @@ public record MemberProfileResponse(
                 BigDecimal startWeightKg,
         @Schema(description = "활동량", requiredMode = Schema.RequiredMode.REQUIRED)
                 ActivityLevel activityLevel,
+        @Schema(
+                        description =
+                                "프로필 꾸기 그림. 고르지 않았으면 FRONT. 바꾸려면 PUT /api/v1/members/me/profile/avatar",
+                        requiredMode = Schema.RequiredMode.REQUIRED)
+                ProfileAvatar avatar,
         @Schema(description = "온보딩을 마친 시각(한국 시간 오프셋)", requiredMode = Schema.RequiredMode.REQUIRED)
                 OffsetDateTime onboardedAt) {
 
@@ -48,6 +54,7 @@ public record MemberProfileResponse(
                 body.getHeight().getValue(),
                 body.getWeight().getValue(),
                 body.getActivityLevel(),
+                member.getProfile().getAvatar(),
                 member.getOnboardedAt().atOffset(SEOUL));
     }
 }

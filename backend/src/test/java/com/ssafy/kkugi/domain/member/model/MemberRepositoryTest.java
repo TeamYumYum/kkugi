@@ -36,6 +36,22 @@ class MemberRepositoryTest {
         assertThat(found.getProfile().getCreatedAt()).isNotNull();
     }
 
+    // S15P31E101-336 플랜 T10. 바꾼 그림이 저장되고 다시 읽힌다. 테스트 DB는 entity로 스키마를 만들므로 Flyway 파일은 검증하지 않는다
+    @Test
+    void changedAvatarIsSavedAndRead() {
+        Member member = Member.register(SocialProvider.KAKAO, "repo-avatar", null);
+        member.completeOnboarding(Nickname.of("꾸기"), body("175", "70"), HealthGoal.LOSE, NOW);
+        Long id = memberRepository.saveAndFlush(member).getId();
+        entityManager.clear();
+
+        memberRepository.findById(id).orElseThrow().changeAvatar(ProfileAvatar.WINK);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(memberRepository.findById(id).orElseThrow().getProfile().getAvatar())
+                .isEqualTo(ProfileAvatar.WINK);
+    }
+
     // T22. 온보딩 전 회원은 닉네임과 프로필이 없다
     @Test
     void registeredMemberHasNoProfile() {

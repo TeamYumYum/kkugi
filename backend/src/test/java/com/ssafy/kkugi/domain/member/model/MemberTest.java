@@ -227,6 +227,45 @@ class MemberTest {
         assertThat(member.isOnboarded()).isFalse();
     }
 
+    // S15P31E101-336 플랜 T2
+    @Test
+    void onboardingStartsWithFrontAvatar() {
+        assertThat(onboarded().getProfile().getAvatar()).isEqualTo(ProfileAvatar.FRONT);
+    }
+
+    // S15P31E101-336 플랜 T1
+    @Test
+    void changeAvatarKeepsOtherProfileValues() {
+        Member member = onboarded();
+
+        member.changeAvatar(ProfileAvatar.SMILE);
+
+        assertThat(member.getProfile().getAvatar()).isEqualTo(ProfileAvatar.SMILE);
+        assertThat(member.getNickname()).isEqualTo(Nickname.of("꾸기"));
+        assertThat(member.getProfile().getBodyInfo()).isEqualTo(body("175.5", "70"));
+        assertThat(member.getProfile().getHealthGoal()).isEqualTo(HealthGoal.LOSE);
+    }
+
+    // S15P31E101-336 플랜 T3
+    @Test
+    void changeAvatarBeforeOnboardingIsRejected() {
+        Member member = registered();
+
+        assertThatThrownBy(() -> member.changeAvatar(ProfileAvatar.SMILE))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.MEMBER_NOT_ONBOARDED);
+    }
+
+    // S15P31E101-336 플랜 T6. 빈 값은 그림을 바꾸지 않는다
+    @Test
+    void changeAvatarWithNullIsRejectedWithoutChange() {
+        Member member = onboarded();
+
+        assertInvalidInput(() -> member.changeAvatar(null));
+        assertThat(member.getProfile().getAvatar()).isEqualTo(ProfileAvatar.FRONT);
+    }
+
     private static void assertInvalidInput(ThrowingCallable call) {
         assertThatThrownBy(call)
                 .isInstanceOf(BusinessException.class)
