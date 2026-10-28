@@ -370,6 +370,7 @@ erDiagram
         date started_on
         date ended_on "재조정으로 닫히면 기록"
         datetime created_at
+        datetime updated_at "버전 닫기, 재계산 대기 켜기·끄기"
     }
     daily_goal {
         bigint id PK
@@ -426,8 +427,8 @@ erDiagram
     }
 ```
 
-- `program` 행 하나는 코칭 계획의 버전 하나다. 회원당 `ended_on`이 비어 있는 행은 하나이고, 새 버전을 만들 때 이전 행을 닫는다([모델 문서](./models/coaching.md) 2.2). 물리 스키마는 생성 열 `open_member_id`(`ended_on`이 비면 `member_id`)에 유일 키를 두어 이 규칙을 DB가 막는다. `calc_input`의 생년월일은 `yyyy-MM-dd` 문자열이고, 읽을 때 모르는 속성은 무시한다. 목표 칼로리와 영양 비율은 계산식이 소수 첫째 자리로 반올림하므로 `DECIMAL(7,1)`과 `DECIMAL(4,1)`이다(스키마 규칙 2장의 `DECIMAL(8,2)` 가정의 예외). `recalc_requested_at`은 REQ-COACH-17 작업에서 추가한다.
-- `daily_goal.target_kcal`은 만들 때의 값을 보관하고 이후 바꾸지 않는다(Q-COACH-03).
+- `program` 행 하나는 코칭 계획의 버전 하나다. 회원당 `ended_on`이 비어 있는 행은 하나이고, 새 버전을 만들 때 이전 행을 닫는다([모델 문서](./models/coaching.md) 2.2). 물리 스키마는 생성 열 `open_member_id`(`ended_on`이 비면 `member_id`)에 유일 키를 두어 이 규칙을 DB가 막는다. `calc_input`의 생년월일은 `yyyy-MM-dd` 문자열이고, 읽을 때 모르는 속성은 무시한다. 목표 칼로리와 영양 비율은 계산식이 소수 첫째 자리로 반올림하므로 `DECIMAL(7,1)`과 `DECIMAL(4,1)`이다(스키마 규칙 2장의 `DECIMAL(8,2)` 가정의 예외). `recalc_requested_at`은 열린 버전에만 두며, 프로필이 바뀌면 적고 회원이 고르거나 버전이 닫히면 비운다. 버전 닫기와 대기로 행이 갱신되므로 `updated_at`이 있다(S15P31E101-313).
+- `daily_goal.target_kcal`은 만들 때의 값을 보관한다. 지난 날짜와 판정된 행은 바꾸지 않고, 회원이 다시 계산을 고른 날의 판정 전 행만 새 계획 값으로 바꾼다(Q-COACH-03, REQ-COACH-17).
 - `weight_record(member_id, recorded_on)` 유일. 같은 날 다시 기록하면 행을 갱신한다(Q-COACH-15). 회원의 현재 몸무게는 가장 최근 `recorded_on`의 행이다. `source`는 지금 값을 누가 정했는지를 나타낸다. `ONBOARDING`은 온보딩 시작 체중으로 서버가 만든 행이고, 회원이 그 행을 고치면 `MANUAL`이 된다. 기존 온보딩 회원의 첫 행은 데이터 마이그레이션이 온보딩 날짜로 채웠다(S15P31E101-230). `HEALTH_CONNECT`는 MVP2에서 추가한다.
 - `weekly_workout_goal(member_id, effective_week_start_date)` 유일(S15P31E101-258). 목표를 바꿀 때만 행이 생기고, 어떤 주의 목표는 그 주 이하의 가장 늦은 행이다. 처음 정하면 이번 주 행(목표 1, `is_first_week`)과 다음 주 행이 함께 생기고, 그 뒤 변경은 다음 주 행만 만들거나 고친다. 이미 시작한 주의 행은 바꾸지 않아 지난 주의 목표가 남는다. 코칭 계획 버전과 다른 테이블이다(REQ-COACH-16).
 - `weekly_workout_judgment(member_id, week_start_date)` 유일(S15P31E101-259). 회원·주마다 한 번만 판정하고 바꾸지 않으므로 `updated_at`을 두지 않는다. 진행 중인 주는 인정 횟수가 목표에 닿았을 때만 달성 행을 만들고, 미달성 행은 주 마감 판정(매일 00:01과 서버 시작 때)만 만든다. 즉시 판정과 주 마감이 겹치면 유일 키가 한쪽만 남기고, `WeeklyWorkoutGoalJudged`는 행을 새로 만든 트랜잭션에서만 발행한다. `counted_count`와 `target_count`는 판정 근거이며, 문의 복구는 이 행을 고치지 않는다(범위 밖).

@@ -7,6 +7,7 @@ import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 
 // 플랜 T1~T2. 코칭 계획은 기본 공식 결과를 그대로 담고(Q-COACH-01), 하루 목표는 그날 열린 계획 값을 복사한다(Q-COACH-03).
@@ -78,5 +79,42 @@ class CoachingPlanTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.NOT_FOUND);
+    }
+
+    // 플랜 S15P31E101-313 T1. 재계산 대기는 켜면 시각이 남고, 끄면 비며, 두 번 꺼도 그대로다
+    @Test
+    void requestRecalcAndDismiss() {
+        CoachingPlan plan = CoachingPlan.byFormula(1L, INPUT, CALCULATOR, TODAY);
+        LocalDateTime requestedAt = TODAY.atTime(9, 30);
+
+        plan.requestRecalc(requestedAt);
+        assertThat(plan.isRecalcPending()).isTrue();
+        assertThat(plan.getRecalcRequestedAt()).isEqualTo(requestedAt);
+
+        plan.clearRecalcRequest();
+        plan.clearRecalcRequest();
+        assertThat(plan.isRecalcPending()).isFalse();
+    }
+
+    // 플랜 S15P31E101-313 T2. 닫은 날부터 열려 있지 않고 대기도 꺼진다. 시작일 전이나 이미 닫힌 버전은 닫지 않는다
+    @Test
+    void closeOnDate() {
+        CoachingPlan plan = CoachingPlan.byFormula(1L, INPUT, CALCULATOR, TODAY);
+        plan.requestRecalc(TODAY.atTime(9, 30));
+        LocalDate closeOn = TODAY.plusDays(5);
+
+        plan.close(closeOn);
+
+        assertThat(plan.getEndedOn()).isEqualTo(closeOn);
+        assertThat(plan.isOpenOn(closeOn.minusDays(1))).isTrue();
+        assertThat(plan.isOpenOn(closeOn)).isFalse();
+        assertThat(plan.isRecalcPending()).isFalse();
+        assertThatThrownBy(() -> plan.close(closeOn.plusDays(1)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(
+                        () ->
+                                CoachingPlan.byFormula(1L, INPUT, CALCULATOR, TODAY)
+                                        .close(TODAY.minusDays(1)))
+                .isInstanceOf(IllegalStateException.class);
     }
 }

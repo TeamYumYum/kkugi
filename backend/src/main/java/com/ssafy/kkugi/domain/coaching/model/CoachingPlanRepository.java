@@ -1,8 +1,10 @@
 package com.ssafy.kkugi.domain.coaching.model;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,6 +13,14 @@ public interface CoachingPlanRepository extends JpaRepository<CoachingPlan, Long
 
     /** 회원의 열린 계획 버전. 열린 버전은 하나다(모델 문서 1.1). */
     Optional<CoachingPlan> findByMemberIdAndEndedOnIsNull(Long memberId);
+
+    /**
+     * 회원의 열린 계획을 행 잠금으로 읽는다. 대기 켜기·끄기와 다시 계산이 겹쳐도 오래된 값으로 덮어쓰지 않게 한다(플랜 S15P31E101-313 D8). 행 전체를
+     * 다시 쓰므로, 잠그지 않으면 늦게 저장한 쪽이 닫힌 버전을 다시 열거나 켜진 대기를 지울 수 있다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from CoachingPlan p where p.memberId = :memberId and p.endedOn is null")
+    Optional<CoachingPlan> findOpenForUpdate(@Param("memberId") Long memberId);
 
     /** 모든 회원의 열린 계획. 자정 판정의 대상이다. */
     List<CoachingPlan> findByEndedOnIsNull();

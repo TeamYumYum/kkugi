@@ -18,8 +18,9 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 /**
- * 하루 목표(ERD 5장 {@code daily_goal}, 모델 문서 2.2). 회원·날짜당 하나이고, 만들 때 그날 열린 계획의 목표 칼로리를 복사해 이후 바꾸지 않는다
- * (Q-COACH-03). 그날이 끝나면 한 번 판정하고 그 결과를 뒤집지 않는다(REQ-COACH-11, Q-COACH-11).
+ * 하루 목표(ERD 5장 {@code daily_goal}, 모델 문서 2.2). 회원·날짜당 하나이고, 만들 때 그날 열린 계획의 목표 칼로리를
+ * 복사한다(Q-COACH-03). 지난 날짜는 바꾸지 않는다. 회원이 다시 계산을 고른 날의 판정 전 목표만 새 계획 값으로 바꾼다(REQ-COACH-17, {@link
+ * #retarget}). 그날이 끝나면 한 번 판정하고 그 결과를 뒤집지 않는다(REQ-COACH-11, Q-COACH-11).
  */
 @Entity
 @Table(
@@ -109,6 +110,23 @@ public class DailyGoal {
                         && intake.compareTo(targetKcal.multiply(UPPER_RATIO)) <= 0;
         this.intakeKcal = intakeKcal;
         this.judgedAt = judgedAt;
+        return true;
+    }
+
+    /**
+     * 다시 계산으로 그날 열린 새 계획의 목표 칼로리로 바꾼다(REQ-COACH-17, 플랜 S15P31E101-313 U1). 이미 판정된 목표는 바꾸지
+     * 않는다(Q-COACH-11). 계획이 이 날짜에 열려 있지 않으면 {@link IllegalStateException}이다.
+     *
+     * @return 바꿨으면 true, 판정되어 있어 그대로면 false
+     */
+    public boolean retarget(CoachingPlan plan) {
+        if (isJudged()) {
+            return false;
+        }
+        if (!plan.getMemberId().equals(memberId) || !plan.isOpenOn(goalDate)) {
+            throw new IllegalStateException("그날 열린 같은 회원의 계획으로만 바꾼다. goalId=" + id);
+        }
+        this.targetKcal = plan.getTargetKcal();
         return true;
     }
 

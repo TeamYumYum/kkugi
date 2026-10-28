@@ -1,0 +1,236 @@
+package com.ssafy.kkugi.domain.coaching.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.ssafy.kkugi.domain.coaching.model.CoachingPlan;
+import com.ssafy.kkugi.domain.coaching.model.CoachingPlanRepository;
+import com.ssafy.kkugi.domain.coaching.model.DailyGoalRepository;
+import com.ssafy.kkugi.domain.member.application.MemberOnboardingService;
+import com.ssafy.kkugi.domain.member.application.MemberProfileService;
+import com.ssafy.kkugi.domain.member.application.MemberRegistrar;
+import com.ssafy.kkugi.domain.member.application.ProfileCommand;
+import com.ssafy.kkugi.domain.member.application.ProfileUpdateCommand;
+import com.ssafy.kkugi.domain.member.application.SocialIdentity;
+import com.ssafy.kkugi.domain.member.model.ActivityLevel;
+import com.ssafy.kkugi.domain.member.model.Gender;
+import com.ssafy.kkugi.domain.member.model.HealthGoal;
+import com.ssafy.kkugi.domain.member.model.SocialProvider;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+// 플랜 S15P31E101-313 T3~T11. Member의 실제 온보딩·프로필 수정이 커밋한 뒤 Coaching이 재계산 대기를 켜고, 회원의 선택을 반영하는지 끝에서
+// 끝까지 본다.
+// 테스트를 트랜잭션으로 감싸지 않아 커밋 뒤 핸들러와 새 트랜잭션 쓰기가 실제로 돈다. 오늘은 실제 한국 날짜다.
+// H2 테스트 스키마에는 열린 버전 유일 키(생성 열)가 없어 "열린 버전 하나"는 잠금으로 차례대로 처리된 결과로 본다. 유일 키 자체는 MySQL 대체 검증으로 본다.
+@SpringBootTest
+class CoachingPlanRecalcTest {
+
+    private static final BigDecimal START_WEIGHT = new BigDecimal("60.0");
+
+    @Autowired private MemberRegistrar memberRegistrar;
+    @Autowired private MemberOnboardingService memberOnboardingService;
+    @Autowired private MemberProfileService memberProfileService;
+    @Autowired private CoachingPlanService planService;
+    @Autowired private DailyGoalService dailyGoalService;
+    @Autowired private WeightRecordService weightRecordService;
+    @Autowired private CoachingMemberEraser eraser;
+    @Autowired private CoachingToday today;
+    @Autowired private CoachingPlanRepository planRepository;
+    @Autowired private DailyGoalRepository dailyGoalRepository;
+    @Autowired private JdbcTemplate jdbcTemplate;
+
+    private Long memberId;
+
+    @BeforeEach
+    void onboard() {
+        String providerUserId = "coaching-recalc-" + UUID.randomUUID();
+        memberId =
+                memberRegistrar
+                        .register(
+                                new SocialIdentity(
+                                        SocialProvider.EMAIL_DEV, providerUserId, providerUserId))
+                        .getId();
+        memberOnboardingService.completeOnboarding(
+                memberId,
+                new ProfileCommand(
+                        "꾸기친구",
+                        HealthGoal.LOSE,
+                        Gender.FEMALE,
+                        LocalDate.of(1996, 3, 1),
+                        new BigDecimal("160.0"),
+                        START_WEIGHT,
+                        ActivityLevel.MODERATE));
+    }
+
+    @AfterEach
+    void removeCoachingData() {
+        eraser.erase(memberId);
+    }
+
+    @Test
+    void profileChangedMarksPending() {
+        changeGoalTo(HealthGoal.GAIN);
+
+        assertThat(openPlan().isRecalcPending()).isTrue();
+    }
+
+    @Test
+    void profileChangedWithoutPlan() {
+        eraser.erase(memberId);
+
+        changeGoalTo(HealthGoal.GAIN);
+
+        assertThat(plans()).isEmpty();
+    }
+
+    @Test
+    void recalculateOpensNewVersion() {
+        CoachingPlan before = openPlan();
+        changeGoalTo(HealthGoal.GAIN);
+
+        planService.choose(memberId, true);
+
+        CoachingPlan closed = planRepository.findById(before.getId()).orElseThrow();
+        CoachingPlan opened = openPlan();
+        assertThat(closed.getEndedOn()).isEqualTo(today.get());
+        assertThat(closed.isRecalcPending()).isFalse();
+        assertThat(opened.getId()).isNotEqualTo(before.getId());
+        assertThat(opened.getStartedOn()).isEqualTo(today.get());
+        assertThat(opened.getCalcInput().healthGoal().name()).isEqualTo("GAIN");
+        assertThat(opened.getTargetKcal()).isGreaterThan(before.getTargetKcal());
+        assertThat(opened.isRecalcPending()).isFalse();
+        assertThat(plans()).filteredOn(plan -> plan.getEndedOn() == null).hasSize(1);
+    }
+
+    @Test
+    void recalculateRetargetsTodayGoal() {
+        LocalDate yesterday = today.get().minusDays(1);
+        // 어제부터 열린 계획으로 두어 어제·오늘 하루 목표를 옛 값으로 만든다
+        jdbcTemplate.update(
+                "update program set started_on = ? where member_id = ?", yesterday, memberId);
+        BigDecimal oldTarget = dailyGoalService.get(memberId, yesterday).getTargetKcal();
+        dailyGoalService.get(memberId, today.get());
+        changeGoalTo(HealthGoal.GAIN);
+
+        planService.choose(memberId, true);
+
+        assertThat(goalTarget(yesterday)).isEqualByComparingTo(oldTarget);
+        assertThat(goalTarget(today.get())).isEqualByComparingTo(openPlan().getTargetKcal());
+        assertThat(goalTarget(today.get())).isNotEqualByComparingTo(oldTarget);
+    }
+
+    @Test
+    void recalculateWithoutPending() {
+        CoachingPlan before = openPlan();
+        assertThat(before.isRecalcPending()).isFalse();
+
+        planService.choose(memberId, true);
+
+        assertThat(openPlan().getId()).isNotEqualTo(before.getId());
+    }
+
+    @Test
+    void recalculateUsesLatestWeight() {
+        weightRecordService.record(memberId, today.get(), new BigDecimal("55.0"));
+
+        planService.choose(memberId, true);
+
+        assertThat(openPlan().getCalcInput().weightKg()).isEqualByComparingTo("55.0");
+    }
+
+    @Test
+    void dismissKeepsPlan() {
+        dailyGoalService.get(memberId, today.get());
+        CoachingPlan before = openPlan();
+        BigDecimal todayTarget = goalTarget(today.get());
+        changeGoalTo(HealthGoal.GAIN);
+
+        planService.choose(memberId, false);
+        planService.choose(memberId, false);
+
+        CoachingPlan after = openPlan();
+        assertThat(after.getId()).isEqualTo(before.getId());
+        assertThat(after.isRecalcPending()).isFalse();
+        assertThat(after.getTargetKcal()).isEqualByComparingTo(before.getTargetKcal());
+        assertThat(goalTarget(today.get())).isEqualByComparingTo(todayTarget);
+    }
+
+    @Test
+    void concurrentRecalculate() throws Exception {
+        changeGoalTo(HealthGoal.GAIN);
+        CountDownLatch start = new CountDownLatch(1);
+        Runnable recalculate =
+                () -> {
+                    try {
+                        start.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    planService.choose(memberId, true);
+                };
+        CompletableFuture<Void> first = CompletableFuture.runAsync(recalculate);
+        CompletableFuture<Void> second = CompletableFuture.runAsync(recalculate);
+
+        start.countDown();
+        CompletableFuture.allOf(first, second).get();
+
+        // 잠금으로 차례대로 처리되어 둘 다 성공하고, 열린 버전은 하나다(D8). 뒤에 온 쪽은 앞쪽이 닫은 버전을 다시 읽어 아무것도 하지 않거나(H2),
+        // 앞쪽이 연 새 버전을 다시 닫고 하나 더 연다(MySQL 현재 읽기). 어느 쪽이든 닫힌 버전이 다시 열리지 않는다
+        assertThat(plans()).hasSizeBetween(2, 3);
+        assertThat(plans()).filteredOn(plan -> plan.getEndedOn() == null).hasSize(1);
+    }
+
+    @Test
+    void currentPlanShowsPending() {
+        changeGoalTo(HealthGoal.GAIN);
+        assertThat(planService.current(memberId).isRecalcPending()).isTrue();
+
+        planService.choose(memberId, false);
+        assertThat(planService.current(memberId).isRecalcPending()).isFalse();
+
+        // 계획이 없으면 지금 프로필로 만들어 돌려주고, 대기는 없다
+        eraser.erase(memberId);
+        CoachingPlan created = planService.current(memberId);
+        assertThat(created.getCalcInput().healthGoal().name()).isEqualTo("GAIN");
+        assertThat(created.isRecalcPending()).isFalse();
+    }
+
+    private void changeGoalTo(HealthGoal healthGoal) {
+        memberProfileService.updateProfile(
+                memberId,
+                new ProfileUpdateCommand(
+                        "꾸기친구",
+                        healthGoal,
+                        Gender.FEMALE,
+                        LocalDate.of(1996, 3, 1),
+                        new BigDecimal("160.0"),
+                        ActivityLevel.MODERATE));
+    }
+
+    private CoachingPlan openPlan() {
+        return planRepository.findByMemberIdAndEndedOnIsNull(memberId).orElseThrow();
+    }
+
+    private List<CoachingPlan> plans() {
+        return planRepository.findAll().stream()
+                .filter(plan -> plan.getMemberId().equals(memberId))
+                .toList();
+    }
+
+    private BigDecimal goalTarget(LocalDate date) {
+        return dailyGoalRepository
+                .findByMemberIdAndGoalDate(memberId, date)
+                .orElseThrow()
+                .getTargetKcal();
+    }
+}

@@ -22,6 +22,15 @@ public interface DailyGoalRepository extends JpaRepository<DailyGoal, Long> {
     Optional<DailyGoal> findForJudgmentById(@Param("id") Long id);
 
     /**
+     * 회원·날짜의 하루 목표를 행 잠금으로 읽는다. 다시 계산이 오늘 목표를 바꿀 때 자정 판정과 같은 잠금을 써서, 판정이 먼저 커밋되면 판정된 목표를 읽고 바꾸지
+     * 않는다(플랜 S15P31E101-313 D4).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select g from DailyGoal g where g.memberId = :memberId and g.goalDate = :goalDate")
+    Optional<DailyGoal> findForUpdate(
+            @Param("memberId") Long memberId, @Param("goalDate") LocalDate goalDate);
+
+    /**
      * 탈퇴한 회원의 하루 목표 전부를 지운다(REQ-MEMBER-10, Q-NF-04, S15P31E101-285). 지운 행 수를 돌려준다. 다시 불러도 지울 행이 없을
      * 뿐 실패하지 않는다.
      */
