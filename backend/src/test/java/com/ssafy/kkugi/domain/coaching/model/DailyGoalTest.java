@@ -66,7 +66,27 @@ class DailyGoalTest {
         assertThat(goalWithTarget("1500.0").isJudged()).isFalse();
     }
 
+    // 플랜 S15P31E101-313 T6a. 다시 계산한 날의 판정 전 목표는 새 계획 값으로 바뀌고, 판정된 목표는 그대로다(Q-COACH-11)
+    @Test
+    void retargetSkipsJudged() {
+        DailyGoal open = goalWithTarget("1800.0");
+        DailyGoal judged = goalWithTarget("1800.0");
+        judged.judge(1700, JUDGED_AT);
+        CoachingPlan next = planWithTarget("1600.0");
+
+        assertThat(open.retarget(next)).isTrue();
+        assertThat(judged.retarget(next)).isFalse();
+
+        assertThat(open.getTargetKcal()).isEqualByComparingTo("1600.0");
+        assertThat(judged.getTargetKcal()).isEqualByComparingTo("1800.0");
+        assertThat(judged.getAchieved()).isTrue();
+    }
+
     private static DailyGoal goalWithTarget(String targetKcal) {
+        return DailyGoal.of(planWithTarget(targetKcal), DAY, DAY);
+    }
+
+    private static CoachingPlan planWithTarget(String targetKcal) {
         CoachingPlan plan =
                 CoachingPlan.byFormula(
                         1L,
@@ -81,6 +101,6 @@ class DailyGoalTest {
                         DAY);
         // 경계값을 정확히 맞추려고 계획의 목표 칼로리를 테스트 값으로 바꾼다
         ReflectionTestUtils.setField(plan, "targetKcal", new BigDecimal(targetKcal));
-        return DailyGoal.of(plan, DAY, DAY);
+        return plan;
     }
 }

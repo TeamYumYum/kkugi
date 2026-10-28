@@ -11,7 +11,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
-/** 날짜별 하루 목표(REQ-COACH-03). 그날을 처음 조회할 때 열린 계획 값으로 만들고 이후 바꾸지 않는다(Q-COACH-03). */
+/**
+ * 날짜별 하루 목표(REQ-COACH-03). 그날을 처음 조회할 때 열린 계획 값으로 만든다. 지난 날짜는 바꾸지 않고, 다시 계산한 날의 판정 전 목표만 새 값으로
+ * 바뀐다(Q-COACH-03, {@link CoachingPlanWriter#replace}).
+ */
 @Service
 @RequiredArgsConstructor
 public class DailyGoalService {

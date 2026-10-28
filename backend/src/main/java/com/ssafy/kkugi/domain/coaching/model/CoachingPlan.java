@@ -16,11 +16,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 /**
  * 코칭 계획의 버전 하나(ERD 5장 {@code program}, 모델 문서 2.2). 회원당 열린 버전({@code endedOn}이 빈 행)은 하나이고 DB 유일 제약도
- * 막는다. MVP1은 기본 공식으로 만들기만 하므로 버전을 닫는 명령이 없다. 재계산 대기와 새 버전은 REQ-COACH-17 작업에서 더한다.
+ * 막는다. 프로필이 바뀌면 열린 버전에 재계산 대기를 켜고, 회원이 다시 계산을 고르면 이 버전을 닫고 새 버전을 연다(REQ-COACH-17).
  */
 @Entity
 @Table(name = "program")
@@ -64,9 +65,18 @@ public class CoachingPlan {
     @Column(name = "ended_on")
     private LocalDate endedOn;
 
+    /** 프로필이 바뀐 뒤 회원의 선택을 기다리는 시각. 비어 있으면 대기가 없다(REQ-COACH-17). */
+    @Column(name = "recalc_requested_at")
+    private LocalDateTime recalcRequestedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    /** 버전 닫기와 재계산 대기 켜기·끄기로 바뀐다. */
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
 
     /**
      * 기본 공식으로 계획을 만든다(Q-COACH-01). 오늘부터 열린다.
@@ -91,5 +101,31 @@ public class CoachingPlan {
     /** {@code date}에 이 버전이 열려 있었는가. 시작일은 포함하고 종료일은 포함하지 않는다(모델 문서 1.1). */
     public boolean isOpenOn(LocalDate date) {
         return !date.isBefore(startedOn) && (endedOn == null || date.isBefore(endedOn));
+    }
+
+    /** 재계산 대기를 켠다. 이미 켜져 있으면 시각만 새로 적는다(모델 문서 1.1). */
+    public void requestRecalc(LocalDateTime requestedAt) {
+        this.recalcRequestedAt = requestedAt;
+    }
+
+    /** 재계산 대기를 끈다. 이미 꺼져 있어도 그대로다. */
+    public void clearRecalcRequest() {
+        this.recalcRequestedAt = null;
+    }
+
+    public boolean isRecalcPending() {
+        return recalcRequestedAt != null;
+    }
+
+    /**
+     * 이 버전을 {@code date}로 닫는다. 그날부터는 새 버전이 열려 있어야 한다(모델 문서 1.1). 닫힌 버전에는 대기를 두지 않는다. 시작일과 같은 날 닫으면
+     * 하루도 열려 있지 않은 버전이 된다(같은 날 두 번 다시 계산).
+     */
+    public void close(LocalDate date) {
+        if (endedOn != null || date.isBefore(startedOn)) {
+            throw new IllegalStateException("열린 버전만 시작일 이후로 닫는다. id=" + id);
+        }
+        this.endedOn = date;
+        this.recalcRequestedAt = null;
     }
 }
