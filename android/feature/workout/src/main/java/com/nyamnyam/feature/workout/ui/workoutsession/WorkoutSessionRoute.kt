@@ -24,12 +24,14 @@ import java.time.Instant
  * 상태를 수집해 [WorkoutSessionScreen]에 넘긴다. 휴식 중에는 1초마다 지금 시각을 갱신해 남은 시간을 다시 계산한다(플랜 결정 18).
  * 화면이 앞에 있는 동안 휴식이 끝나면 권한이 필요 없는 화면 햅틱을 한 번 준다(Q3). 백그라운드 진동·알림은 하지 않는다.
  * 종목 추가 결과는 검색 화면이 이 화면 항목의 SavedStateHandle에 둔 ID를 복귀 때 [consumeSelectedExerciseId]로 한 번 받는다.
+ * 운동을 끝내거나 취소하면 [onExit]를 한 번 부른다(S15P31E101-99).
  */
 @Composable
 fun WorkoutSessionRoute(
     onBack: () -> Unit,
     onAddExercise: () -> Unit,
     consumeSelectedExerciseId: () -> Long?,
+    onExit: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: WorkoutSessionViewModel = hiltViewModel(),
 ) {
@@ -38,6 +40,9 @@ fun WorkoutSessionRoute(
     BackHandler(enabled = !imeVisible, onBack = onBack)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         consumeSelectedExerciseId()?.let(viewModel::onExerciseSelected)
+    }
+    LaunchedEffect(uiState.exited) {
+        if (uiState.exited) onExit()
     }
     var now by remember { mutableStateOf(Instant.now()) }
     val rest = uiState.session?.rest
@@ -69,6 +74,25 @@ fun WorkoutSessionRoute(
         onAddSet = viewModel::onAddSet,
         onAddExercise = onAddExercise,
         onRetrySave = viewModel::onRetrySave,
+        editActions =
+            remember(viewModel) {
+                SessionEditActions(
+                    onSkipSet = viewModel::onSkipSet,
+                    onUnskipSet = viewModel::onUnskipSet,
+                    onExerciseSheet = viewModel::onExerciseSheet,
+                    onMoveExercise = viewModel::onMoveExercise,
+                    onSkipExercise = viewModel::onSkipExercise,
+                    onUnskipExercise = viewModel::onUnskipExercise,
+                    onFinishRequest = viewModel::onFinishRequest,
+                    onEndTimeStep = viewModel::onEndTimeStep,
+                    onEndTimeLastSet = viewModel::onEndTimeLastSet,
+                    onFinishDismiss = viewModel::onFinishDismiss,
+                    onFinishConfirm = viewModel::onFinishConfirm,
+                    onDiscardRequest = viewModel::onDiscardRequest,
+                    onCancelDialogDismiss = viewModel::onCancelDialogDismiss,
+                    onCancelConfirm = viewModel::onCancelConfirm,
+                )
+            },
         modifier = modifier,
     )
 }

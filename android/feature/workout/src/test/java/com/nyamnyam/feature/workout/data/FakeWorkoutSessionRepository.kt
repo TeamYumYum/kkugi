@@ -2,6 +2,7 @@ package com.nyamnyam.feature.workout.data
 
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
+import kotlinx.coroutines.CompletableDeferred
 import java.time.Instant
 
 /**
@@ -13,9 +14,18 @@ class FakeWorkoutSessionRepository(
     var active: WorkoutSession? = null,
     var startResult: Boolean? = null,
     var updateError: Exception? = null,
+    var finishError: Exception? = null,
+    var cancelError: Exception? = null,
+    /** 쓰기 호출 순서(updateActive·finish·cancel). 업로드 요청과 함께 기록하려면 테스트가 같은 목록을 넘긴다(-99 리뷰 F3) */
+    val calls: MutableList<String> = mutableListOf(),
 ) : WorkoutSessionRepository {
     val started = mutableListOf<WorkoutSession>()
     val updates = mutableListOf<WorkoutSession>()
+    val finished = mutableListOf<Pair<String, Instant>>()
+    val cancelled = mutableListOf<String>()
+
+    /** 값이 있으면 [finish]가 완료될 때까지 기다린다. 저장 중 조작을 시험한다(-99 리뷰 F1) */
+    var finishGate: CompletableDeferred<Unit>? = null
 
     /** 시작이 거절된 뒤 진행 중 조회가 돌려줄 세션(다른 화면이 먼저 시작한 경우) */
     var activeAfterRejectedStart: WorkoutSession? = null
@@ -31,6 +41,7 @@ class FakeWorkoutSessionRepository(
 
     override suspend fun updateActive(session: WorkoutSession) {
         updateError?.let { throw it }
+        calls += "updateActive"
         updates += session
         active = session
     }
@@ -38,9 +49,18 @@ class FakeWorkoutSessionRepository(
     override suspend fun finish(
         clientId: String,
         endedAt: Instant,
-    ) = Unit
+    ) {
+        finishGate?.await()
+        finishError?.let { throw it }
+        calls += "finish"
+        finished += clientId to endedAt
+    }
 
-    override suspend fun cancel(clientId: String) = Unit
+    override suspend fun cancel(clientId: String) {
+        cancelError?.let { throw it }
+        calls += "cancel"
+        cancelled += clientId
+    }
 
     override suspend fun getUnsentSessions(): List<WorkoutSession> = emptyList()
 

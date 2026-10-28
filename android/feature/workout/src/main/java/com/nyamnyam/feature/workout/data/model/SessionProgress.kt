@@ -59,13 +59,16 @@ fun WorkoutSession.completeSet(
 
 /**
  * [position]의 완료 세트를 미완료로 되돌리고 그 세트로 위치를 옮긴다(D16). 그 세트가 시작한 휴식이면 함께 지운다(D39).
+ * 건너뛴 종목의 세트는 [SetStatus.SKIPPED]로 되돌리고 위치는 그대로 둔다. 서버가 건너뛴 종목의 미완료 세트를 받지 않기 때문이다(S15P31E101-99).
  * 완료 세트가 아니면 null이다.
  */
 fun WorkoutSession.uncompleteSet(position: SessionPosition): WorkoutSession? {
     if (setAt(position)?.status != SetStatus.COMPLETED) return null
+    val skipped = exerciseAt(position.exerciseOrder)?.skipped == true
     val startedRest = rest?.let { it.exerciseOrder == position.exerciseOrder && it.setNo == position.setNo } == true
-    return updateSet(position) { it.copy(actual = null, status = SetStatus.PENDING, completedAt = null) }
-        .copy(position = position, rest = if (startedRest) null else rest)
+    val status = if (skipped) SetStatus.SKIPPED else SetStatus.PENDING
+    return updateSet(position) { it.copy(actual = null, status = status, completedAt = null) }
+        .copy(position = if (skipped) this.position else position, rest = if (startedRest) null else rest)
 }
 
 /** 휴식을 30초 늘린다. 남은 시간은 3,600초를 넘지 않는다(D27·D37) */
@@ -102,9 +105,9 @@ fun WorkoutSession.addExercise(exercise: Exercise): WorkoutSession {
     return copy(performedExercises = performedExercises + added).withPendingPosition(SessionPosition(order, 1))
 }
 
-/** [exerciseOrder] 종목 끝에 세트를 더한다. 목표는 마지막 세트의 값(완료면 실제값, 아니면 목표)이다 */
+/** [exerciseOrder] 종목 끝에 세트를 더한다. 목표는 마지막 세트의 값(완료면 실제값, 아니면 목표)이다. 건너뛴 종목이면 그대로다 */
 fun WorkoutSession.addSet(exerciseOrder: Int): WorkoutSession {
-    val exercise = exerciseAt(exerciseOrder) ?: return this
+    val exercise = exerciseAt(exerciseOrder)?.takeIf { !it.skipped } ?: return this
     val last = exercise.sets.maxByOrNull { it.setNo }
     val setNo = (last?.setNo ?: 0) + 1
     val target = last?.let { it.actual ?: it.target } ?: defaultTarget(exercise.recordType)
@@ -113,6 +116,111 @@ fun WorkoutSession.addSet(exerciseOrder: Int): WorkoutSession {
             performedExercises.map { if (it.sortOrder == exerciseOrder) it.copy(sets = it.sets + newSet(setNo, target)) else it },
     ).withPendingPosition(SessionPosition(exerciseOrder, setNo))
 }
+
+/** [position]의 미완료 세트를 건너뛴다(REQ-WORKOUT-15). 목표는 그대로다. 미완료 세트가 아니면 null이다 */
+fun WorkoutSession.skipSet(position: SessionPosition): WorkoutSession? {
+    if (setAt(position)?.status != SetStatus.PENDING) return null
+    return updateSet(position) { it.copy(status = SetStatus.SKIPPED) }.afterSkip()
+}
+
+/** 건너뛰지 않은 종목의 건너뛴 세트를 미완료로 되돌린다. 현재 위치에 미완료 세트가 없으면 그 세트로 옮긴다. 해당하지 않으면 null이다 */
+fun WorkoutSession.unskipSet(position: SessionPosition): WorkoutSession? {
+    if (exerciseAt(position.exerciseOrder)?.skipped != false || setAt(position)?.status != SetStatus.SKIPPED) return null
+    return updateSet(position) { it.copy(status = SetStatus.PENDING) }.withPendingPosition(position)
+}
+
+/**
+ * 종목의 남은 세트를 건너뛴다(D40). 미완료 세트만 [SetStatus.SKIPPED]로 바꾸고 완료 세트는 그대로 둔다.
+ * 이미 건너뛰었거나 미완료 세트가 없으면 null이다.
+ */
+fun WorkoutSession.skipExercise(exerciseOrder: Int): WorkoutSession? {
+    val exercise = exerciseAt(exerciseOrder) ?: return null
+    if (exercise.skipped || exercise.sets.none { it.status == SetStatus.PENDING }) return null
+    return updateExercise(exerciseOrder) {
+        it.copy(
+            skipped = true,
+            sets =
+                it.sets.map { set ->
+                    if (set.status ==
+                        SetStatus.PENDING
+                    ) {
+                        set.copy(status = SetStatus.SKIPPED)
+                    } else {
+                        set
+                    }
+                },
+        )
+    }.afterSkip()
+}
+
+/** 종목 건너뜀을 되돌린다. 그 종목의 건너뛴 세트는 따로 건너뛴 것까지 모두 미완료로 돌아간다(플랜 Q4). 건너뛴 종목이 아니면 null이다 */
+fun WorkoutSession.unskipExercise(exerciseOrder: Int): WorkoutSession? {
+    val exercise = exerciseAt(exerciseOrder)?.takeIf { it.skipped } ?: return null
+    val reverted =
+        updateExercise(exerciseOrder) {
+            it.copy(
+                skipped = false,
+                sets =
+                    it.sets.map { set ->
+                        if (set.status ==
+                            SetStatus.SKIPPED
+                        ) {
+                            set.copy(status = SetStatus.PENDING)
+                        } else {
+                            set
+                        }
+                    },
+            )
+        }
+    val first = exercise.sets.firstOrNull { it.status == SetStatus.SKIPPED } ?: return reverted
+    return reverted.withPendingPosition(SessionPosition(exerciseOrder, first.setNo))
+}
+
+/**
+ * 종목을 이웃 종목과 순번을 맞바꿔 한 칸 옮긴다(D39, 플랜 결정 6). 두 종목을 가리키던 진행 위치와 휴식 원인도 새 순번으로 바꾼다.
+ * 시작 구성과 대응 순번·세트는 그대로다. 옮길 이웃이 없으면 그대로다.
+ */
+fun WorkoutSession.moveExercise(
+    exerciseOrder: Int,
+    up: Boolean,
+): WorkoutSession {
+    val orders = performedExercises.map { it.sortOrder }.sorted()
+    val index = orders.indexOf(exerciseOrder)
+    val other = orders.getOrNull(if (up) index - 1 else index + 1)
+    if (index < 0 || other == null) return this
+    val swap = { order: Int ->
+        if (order == exerciseOrder) {
+            other
+        } else if (order == other) {
+            exerciseOrder
+        } else {
+            order
+        }
+    }
+    return copy(
+        performedExercises = performedExercises.map { it.copy(sortOrder = swap(it.sortOrder)) }.sortedBy { it.sortOrder },
+        position = position?.let { it.copy(exerciseOrder = swap(it.exerciseOrder)) },
+        rest = rest?.let { it.copy(exerciseOrder = swap(it.exerciseOrder)) },
+    )
+}
+
+/** 마지막 완료 세트의 완료 시각. 완료 세트가 없으면 null이다 */
+fun WorkoutSession.lastCompletedAt(): Instant? = performedExercises.flatMap { it.sets }.mapNotNull { it.completedAt }.maxOrNull()
+
+/**
+ * 고를 수 있는 종료 시각(D23). 시작 시각과 마지막 완료 시각 가운데 늦은 쪽부터 [now]까지다.
+ * 기기 시계가 거꾸로 가 아래 끝이 [now]보다 늦으면 아래 끝 하나만 남고, [validEndTime]이 거절한다.
+ */
+fun WorkoutSession.endTimeRange(now: Instant): ClosedRange<Instant> {
+    val floor = maxOf(startedAt, lastCompletedAt() ?: startedAt)
+    return floor..maxOf(floor, now)
+}
+
+/** 서버 검증과 같은 조건이다. `시작 ≤ 끝 ≤ 지금`, `마지막 완료 ≤ 끝` */
+fun WorkoutSession.validEndTime(
+    endedAt: Instant,
+    now: Instant,
+): Boolean = endedAt in endTimeRange(now) && !endedAt.isAfter(now)
 
 /**
  * 루틴 사본으로 시작 구성을 만든다(D02·D50). 종목 이름은 [names](카탈로그 사본)에서 붙인다. 이름이 없는 종목이 있으면 null이다(D33, Q2).
@@ -199,6 +307,21 @@ private fun WorkoutSession.updateSet(
                 }
             },
     )
+
+private fun WorkoutSession.updateExercise(
+    exerciseOrder: Int,
+    transform: (SessionExercise) -> SessionExercise,
+): WorkoutSession = copy(performedExercises = performedExercises.map { if (it.sortOrder == exerciseOrder) transform(it) else it })
+
+/** 건너뜀 뒤 현재 위치가 미완료가 아니면 다음 미완료 세트(없으면 첫 미완료)로 옮긴다. 미완료 세트가 남지 않으면 휴식을 지운다(D38) */
+private fun WorkoutSession.afterSkip(): WorkoutSession {
+    val pending = pendingPositions()
+    if (pending.isEmpty()) return copy(rest = null)
+    val current = position
+    if (current != null && current in pending) return this
+    val next = current?.let { c -> pending.firstOrNull { it.isAfter(c, performedExercises) } } ?: pending.first()
+    return copy(position = next)
+}
 
 /** 현재 위치에 미완료 세트가 없을 때만 [candidate]로 옮긴다 */
 private fun WorkoutSession.withPendingPosition(candidate: SessionPosition): WorkoutSession {
