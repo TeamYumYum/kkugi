@@ -75,6 +75,7 @@ fun LoginRoute(
         uiState = uiState,
         onKakaoClick = { signIn(SocialProvider.KAKAO) },
         onGoogleClick = { signIn(SocialProvider.GOOGLE) },
+        onReviewLogin = viewModel::onReviewLogin,
         modifier = modifier,
         snackbarHostState = snackbarHostState,
     )

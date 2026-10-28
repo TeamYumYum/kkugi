@@ -29,6 +29,8 @@ public enum ErrorCode {
     AUTH_SOCIAL_TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "소셜 로그인 토큰이 유효하지 않다"),
     AUTH_TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "로그인이 만료되었다"),
     AUTH_REFRESH_INVALID(HttpStatus.UNAUTHORIZED, "다시 로그인해야 한다"),
+    // Play 심사용 테스트 계정의 아이디나 비밀번호가 틀렸다(docs/design/auth.md 5.7)
+    AUTH_REVIEW_LOGIN_INVALID(HttpStatus.UNAUTHORIZED, "아이디나 비밀번호가 맞지 않는다"),
 
     // Member 온보딩·프로필(docs/design/models/member.md 1.1, Q-MEMBER-04·05·12)
     MEMBER_NICKNAME_LENGTH(HttpStatus.BAD_REQUEST, "닉네임은 2자 이상 12자 이하여야 한다"),

@@ -6,10 +6,13 @@ import com.ssafy.kkugi.domain.member.model.MemberStatus;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
+import com.ssafy.kkugi.global.properties.AuthProperties;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import com.ssafy.kkugi.global.security.jwt.AuthTokenService;
 import com.ssafy.kkugi.global.security.jwt.JwtTokenService;
 import com.ssafy.kkugi.global.security.jwt.TokenPair;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,11 +32,15 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class MemberAuthService {
 
+    /** Play 심사용 테스트 계정의 아이디(docs/design/auth.md 5.7절). */
+    public static final String REVIEW_LOGIN_ID = "test";
+
     private final MemberRepository memberRepository;
     private final MemberRegistrar memberRegistrar;
     private final SocialIdentityVerifierRegistry verifiers;
     private final AuthTokenService authTokenService;
     private final JwtTokenService jwtTokenService;
+    private final AuthProperties authProperties;
 
     /**
      * 소셜 로그인(REQ-MEMBER-01·02). 처음이면 회원을 만들고, 같은 소셜 계정이면 기존 회원을 돌려준다.
@@ -55,6 +62,32 @@ public class MemberAuthService {
     /** 개발용 이메일 로그인. 설정이 켜진 환경에서만 컨트롤러가 존재한다(docs/design/auth.md 5.5절). */
     public LoginResult loginWithDevEmail(String email) {
         return login(new SocialIdentity(SocialProvider.EMAIL_DEV, email, email));
+    }
+
+    /**
+     * Play 심사용 테스트 계정 로그인(docs/design/auth.md 5.7절). 아이디는 {@value #REVIEW_LOGIN_ID} 하나이고 비밀번호는 설정
+     * {@code kkugi.auth.review-login-password}다. 설정이 비어 있으면 404로 닫는다. 아이디와 비밀번호 중 무엇이 틀렸는지 알리지 않는다.
+     *
+     * <p>회원은 소셜 로그인과 같은 찾기·등록을 탄다. 탈퇴하면 소셜 계정 연결이 지워지므로 다시 로그인하면 새 회원이 된다(Q-MEMBER-09).
+     */
+    public LoginResult loginWithReviewAccount(String loginId, String password) {
+        if (!authProperties.reviewLoginEnabled()) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        // 둘 다 비교한 뒤 판단해 아이디만 맞는 요청과 둘 다 틀린 요청의 응답 시간이 갈리지 않게 한다
+        boolean idMatches = constantTimeEquals(loginId, REVIEW_LOGIN_ID);
+        boolean passwordMatches =
+                constantTimeEquals(password, authProperties.reviewLoginPassword());
+        if (!(idMatches & passwordMatches)) {
+            log.warn("심사용 로그인 거절");
+            throw new BusinessException(ErrorCode.AUTH_REVIEW_LOGIN_INVALID);
+        }
+        return login(new SocialIdentity(SocialProvider.REVIEW, REVIEW_LOGIN_ID, null));
+    }
+
+    private static boolean constantTimeEquals(String actual, String expected) {
+        return MessageDigest.isEqual(
+                actual.getBytes(StandardCharsets.UTF_8), expected.getBytes(StandardCharsets.UTF_8));
     }
 
     /**

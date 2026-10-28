@@ -37,6 +37,12 @@ enum class LoginFailure {
     /** 서버에 닿지 못했다 */
     NETWORK,
 
+    /** 심사용 테스트 계정의 아이디나 비밀번호가 틀렸다(`AUTH_REVIEW_LOGIN_INVALID`, S15P31E101-312) */
+    INVALID_REVIEW_CREDENTIALS,
+
+    /** 이 서버에는 심사용 테스트 계정 로그인이 꺼져 있다(`NOT_FOUND`) */
+    REVIEW_LOGIN_UNAVAILABLE,
+
     UNKNOWN,
 }
 

@@ -20,7 +20,7 @@ import java.math.BigDecimal
  * @property onboardingResults [completeOnboarding]이 차례로 돌려줄 결과. 마지막 값은 그 뒤에도 계속 돌려준다.
  * null이면 낸 닉네임으로 [OnboardingResult.Completed]를 돌려준다
  * @property gate null이 아니면 [completeOnboarding]이 이 값이 완료될 때까지 기다린다. 제출 중 상태를 확인할 때 쓴다
- * @property loginResult [login]이 돌려줄 결과
+ * @property loginResult [login]과 [loginWithReviewAccount]가 돌려줄 결과
  * @property lastLoginProvider [lastLoginProvider]가 돌려줄 값
  * @property startDestination [startDestination]이 돌려줄 값
  * @property profileLoadResults [loadProfile]이 차례로 돌려줄 결과. 마지막 값은 그 뒤에도 계속 돌려준다
@@ -61,6 +61,9 @@ class FakeMemberRepository(
     /** [login]에 넘어온 (제공자, 토큰, 표시 이름). 부른 순서대로 쌓인다 */
     val logins = mutableListOf<Triple<SocialProvider, String, String?>>()
 
+    /** [loginWithReviewAccount]에 넘어온 아이디와 비밀번호. 부른 순서대로 쌓인다 */
+    val reviewLogins = mutableListOf<Pair<String, String>>()
+
     /** [completeOnboarding]에 넘어온 값. 부른 순서대로 쌓인다 */
     val submittedProfiles = mutableListOf<OnboardingProfile>()
 
@@ -88,6 +91,14 @@ class FakeMemberRepository(
         socialName: String?,
     ): LoginResult {
         logins += Triple(provider, providerToken, socialName)
+        return loginResult
+    }
+
+    override suspend fun loginWithReviewAccount(
+        loginId: String,
+        password: String,
+    ): LoginResult {
+        reviewLogins += loginId to password
         return loginResult
     }
 

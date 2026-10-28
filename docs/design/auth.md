@@ -53,6 +53,7 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 | `/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html` | 계약 생성과 문서. backend는 인증 없이 연다. nginx를 거치는 요청(서버 도메인, 로컬 compose)에는 nginx가 이 경로에 Basic 인증(팀 공용 계정)을 건다(S15P31E101-178, `infra/README.md` Swagger UI 접근 절). Swagger UI의 Authorize에 액세스 토큰을 넣어 보호된 API를 호출한다 |
 | `POST /api/v1/auth/login/{provider}` | 로그인. provider는 `kakao`, `google` |
 | `POST /api/v1/auth/login/dev` | 개발용 이메일 로그인. 7장 설정이 켜진 환경에만 존재 |
+| `POST /api/v1/auth/login/review` | Play 심사용 테스트 계정 로그인. 7장 비밀번호가 없는 환경에서는 404(5.7절) |
 | `POST /api/v1/auth/refresh` | 토큰 재발급 |
 
 그 밖의 `/api/v1/**`는 인증이 필요하다. `POST /api/v1/auth/logout`은 액세스 토큰이 있어야 한다.
@@ -110,6 +111,18 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 4. 다른 기기에 남은 액세스 토큰은 만료 전에도 온보딩 게이트(4장)에서 401 `MEMBER_WITHDRAWN`을 받는다. 관리자 API도 탈퇴 회원은 같은 코드로 막는다. 클라이언트는 이 코드를 받으면 재발급하지 않고 토큰을 지운 뒤 로그인으로 간다. 액세스 토큰이 만료된 뒤 재발급을 시도하면 서버가 탈퇴 회원의 리프레시 토큰을 401 `MEMBER_WITHDRAWN`으로 거절하고 남은 토큰을 지운다(5.3절 2단계, S15P31E101-294). 리프레시 토큰이 이미 지워졌어도 같은 코드이므로, 탈퇴 뒤 보호 API를 부르지 않던 기기도 재발급에서 탈퇴 사실을 알고 같은 정리를 한다.
 5. 같은 소셜 계정으로 다시 로그인하면 소셜 계정 행이 없으므로 새 회원으로 가입한다(Q-MEMBER-09, S15P31E101-282).
 
+### 5.7 Play 심사용 테스트 계정 로그인
+
+Play 심사원은 언제든 다시 쓸 수 있고 지역과 무관하게 통하는 아이디·비밀번호로 앱에 들어가야 한다. 소셜 계정은 낯선 기기·해외 IP에서 본인 확인을 요구할 수 있어 심사용으로 고정 계정 하나를 둔다(S15P31E101-312).
+
+1. `POST /api/v1/auth/login/review`, 본문 `{loginId, password}`. 경로는 늘 계약에 있다.
+2. 7장의 `AUTH_REVIEW_LOGIN_PASSWORD`가 비어 있으면 404 `NOT_FOUND`다. 본문 검증이 먼저 돌므로, 꺼진 환경에서도 빈 값이나 너무 긴 값을 보내면 400 `INVALID_INPUT`이다.
+3. 아이디는 `test` 하나다. 아이디와 비밀번호를 모두 상수 시간으로 비교하고, 하나라도 틀리면 401 `AUTH_REVIEW_LOGIN_INVALID`다. 어느 쪽이 틀렸는지 알리지 않는다.
+4. 맞으면 `(REVIEW, test)`로 5.1의 4~5단계와 같이 회원을 찾거나 만들고 토큰을 내준다. 역할은 `USER`다.
+5. 심사원이 탈퇴하면 소셜 계정 행이 지워지므로, 같은 아이디로 다시 로그인하면 새 회원으로 온보딩부터 시작한다(5.6절 5단계와 같다).
+6. 운영 비밀번호는 Play Console의 앱 액세스 안내에만 적는다. 아이디 `test`는 공개되어 있고 시도 횟수 제한이 없으므로, 운영 값은 짐작하기 어렵게 정한다. 로컬과 dev에서만 `test` 같은 쉬운 값을 쓴다.
+7. 여러 기기가 한 계정을 함께 쓴다. 한 기기가 로그아웃하면 그 회원의 리프레시 토큰이 모두 지워져 다른 기기도 액세스 토큰이 만료된 뒤 로그인 화면으로 간다(5.4절). 한 기기가 탈퇴하면 다른 기기는 `MEMBER_WITHDRAWN`을 받고, 다시 로그인하면 기록이 빈 새 회원이 된다. 심사 계정은 언제든 다시 로그인할 수 있으므로 이 간섭을 감수한다.
+
 ## 6. 오류 응답
 
 토큰이 없거나 틀린 401과 경로 인가의 403은 보안 필터 단계에서 나므로 `GlobalExceptionHandler`를 거치지 않는다. 리소스 서버의 `AuthenticationEntryPoint`와 `AccessDeniedHandler`가 같은 모양을 쓴다. 메서드 보안(`@PreAuthorize`)의 403만 컨트롤러 안에서 던져져 `GlobalExceptionHandler`가 같은 모양으로 낸다.
@@ -125,6 +138,7 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 | 역할 부족 | 403 | `FORBIDDEN` |
 | provider 토큰이 유효하지 않음 (로그인 API) | 401 | `AUTH_SOCIAL_TOKEN_INVALID` |
 | 리프레시 토큰이 유효하지 않거나 회전됨, 로그아웃됨 | 401 | `AUTH_REFRESH_INVALID` |
+| 심사용 로그인의 아이디나 비밀번호가 틀림 (5.7절) | 401 | `AUTH_REVIEW_LOGIN_INVALID` |
 | 액세스 토큰 만료를 클라이언트에 구분해 알릴 때 (서비스 단계) | 401 | `AUTH_TOKEN_EXPIRED` |
 | 탈퇴한 회원의 액세스 토큰 (온보딩 게이트, 관리자 API, 온보딩 API), 탈퇴한 회원의 리프레시 토큰 (재발급 API) | 401 | `MEMBER_WITHDRAWN` |
 
@@ -142,6 +156,7 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 | `AUTH_ACCESS_TTL_MINUTES` | 선택 | 아니오 | 30 | 액세스 토큰 수명 |
 | `AUTH_REFRESH_TTL_DAYS` | 선택 | 아니오 | 14 | 리프레시 토큰 수명 |
 | `AUTH_DEV_LOGIN_ENABLED` | 선택 | 아니오 | false | 개발용 이메일 로그인 등록 여부. 운영 compose에는 두지 않는다 |
+| `AUTH_REVIEW_LOGIN_PASSWORD` | 선택 | 예 | 없음. 없으면 심사용 로그인 404 | Play 심사용 테스트 계정(`test`)의 비밀번호(5.7절) |
 | `GOOGLE_OAUTH_CLIENT_ID` | 구글 로그인 시 필수 | 아니오 | 없음 | ID 토큰 `aud` 검증 |
 
 카카오는 서버 쪽 키가 필요 없다. 사용자 정보 API는 폰 SDK가 받은 사용자의 액세스 토큰만으로 호출한다. 카카오 앱 키는 폰 SDK 설정에만 들어간다(S15P31E101-31).

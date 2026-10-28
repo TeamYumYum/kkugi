@@ -182,6 +182,45 @@ class DefaultMemberRepositoryTest {
             assertEquals(MemberSession(), sessionStore.session)
         }
 
+    /** 플랜 S15P31E101-312 T8. 심사용 계정도 소셜 로그인과 같이 토큰을 저장하고, 제공자는 review로 남겨 최근 로그인에 잡히지 않는다 */
+    @Test
+    fun reviewLoginSavesTokensAndReviewProvider() =
+        runTest {
+            server.enqueue(loginResponse(onboarded = false))
+
+            val result = repository.loginWithReviewAccount(loginId = "test", password = "pw-1234")
+
+            val request = server.takeRequest()
+            assertEquals("/api/v1/auth/login/review", request.path)
+            assertEquals("""{"loginId":"test","password":"pw-1234"}""", request.body.readUtf8())
+            assertEquals(LoginResult.Success(onboarded = false), result)
+            assertEquals(AuthTokens("a", "r"), tokenStore.tokens)
+            assertEquals(MemberSession(onboarded = false, lastProvider = "review", memberId = MEMBER_ID), sessionStore.session)
+            assertNull(repository.lastLoginProvider())
+        }
+
+    /** 플랜 S15P31E101-312 T9. 틀린 계정, 꺼진 서버, 네트워크 실패를 구분하고 아무것도 저장하지 않는다 */
+    @Test
+    fun reviewLoginFailuresMapByReason() =
+        runTest {
+            // 끊긴 연결을 다음 요청이 다시 쓰지 않게 네트워크 실패를 먼저 확인한다
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+            assertEquals(LoginResult.Failure(LoginFailure.NETWORK), repository.loginWithReviewAccount("test", "test"))
+            server.enqueue(error(401, "AUTH_REVIEW_LOGIN_INVALID"))
+            assertEquals(
+                LoginResult.Failure(LoginFailure.INVALID_REVIEW_CREDENTIALS),
+                repository.loginWithReviewAccount("test", "wrong"),
+            )
+            server.enqueue(error(404, "NOT_FOUND"))
+            assertEquals(
+                LoginResult.Failure(LoginFailure.REVIEW_LOGIN_UNAVAILABLE),
+                repository.loginWithReviewAccount("test", "test"),
+            )
+
+            assertNull(tokenStore.tokens)
+            assertEquals(MemberSession(), sessionStore.session)
+        }
+
     @Test
     fun suggestedNicknameFromSession() =
         runTest {
@@ -591,6 +630,20 @@ class DefaultMemberRepositoryTest {
             assertEquals(AuthState.SignedOut(SignOutReason.WITHDRAWN), authSession.state.value)
             // 마지막 제공자가 카카오가 아니면 카카오 연결을 끊지 않는다
             assertEquals(0, kakaoSignOut.unlinkCalls)
+        }
+
+    /** 플랜 S15P31E101-312 T10. 심사용 계정으로 로그인한 폰에서 탈퇴해도 카카오 연결을 끊지 않는다 */
+    @Test
+    fun reviewAccountWithdrawalDoesNotUnlinkKakao() =
+        runTest {
+            val repository = authenticatedRepository()
+            signedIn(lastProvider = "review")
+            server.enqueue(ok())
+
+            assertEquals(WithdrawalResult.Withdrawn, repository.withdraw())
+
+            assertEquals(0, kakaoSignOut.unlinkCalls)
+            assertEquals(AuthState.SignedOut(SignOutReason.WITHDRAWN), authSession.state.value)
         }
 
     /** 플랜 T11. 서버에 닿지 못하면 아무것도 지우지 않는다 */

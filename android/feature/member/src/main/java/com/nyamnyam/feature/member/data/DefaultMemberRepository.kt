@@ -10,9 +10,11 @@ import com.nyamnyam.core.auth.SignOutReason
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.apiCall
 import com.nyamnyam.core.network.apiCallUnit
+import com.nyamnyam.core.network.generated.model.LoginResponse
 import com.nyamnyam.core.network.generated.model.MemberProfileResponse
 import com.nyamnyam.core.network.generated.model.OnboardingRequest
 import com.nyamnyam.core.network.generated.model.ProfileUpdateRequest
+import com.nyamnyam.core.network.generated.model.ReviewLoginRequest
 import com.nyamnyam.core.network.generated.model.SocialLoginRequest
 import com.nyamnyam.core.network.service.AuthService
 import com.nyamnyam.core.network.service.CoachingService
@@ -122,6 +124,27 @@ class DefaultMemberRepository
                 } catch (e: ApiException) {
                     return LoginResult.Failure(e.toLoginFailure())
                 }
+            return saveLogin(response, lastProvider = provider.path, socialName = socialName)
+        }
+
+        override suspend fun loginWithReviewAccount(
+            loginId: String,
+            password: String,
+        ): LoginResult {
+            val response =
+                try {
+                    apiCall({ authService.loginWithReviewAccount(ReviewLoginRequest(loginId = loginId, password = password)) }) { it.data }
+                } catch (e: ApiException) {
+                    return LoginResult.Failure(e.toReviewLoginFailure())
+                }
+            return saveLogin(response, lastProvider = REVIEW_PROVIDER_PATH, socialName = null)
+        }
+
+        private suspend fun saveLogin(
+            response: LoginResponse,
+            lastProvider: String,
+            socialName: String?,
+        ): LoginResult {
             try {
                 authSession.signIn(
                     AuthTokens(accessToken = response.accessToken, refreshToken = response.refreshToken),
@@ -130,7 +153,7 @@ class DefaultMemberRepository
                 sessionStore.update {
                     it.copy(
                         onboarded = response.onboarded,
-                        lastProvider = provider.path,
+                        lastProvider = lastProvider,
                         // 표시 이름은 온보딩 닉네임 기본값으로만 쓴다. 온보딩을 마친 회원에게는 남기지 않는다
                         socialName = if (response.onboarded) null else socialName?.takeIf { name -> name.isNotBlank() },
                     )
@@ -321,12 +344,24 @@ class DefaultMemberRepository
                 else -> LoginFailure.UNKNOWN
             }
 
+        private fun ApiException.toReviewLoginFailure(): LoginFailure =
+            when (code) {
+                AUTH_REVIEW_LOGIN_INVALID -> LoginFailure.INVALID_REVIEW_CREDENTIALS
+                NOT_FOUND -> LoginFailure.REVIEW_LOGIN_UNAVAILABLE
+                ApiException.NETWORK -> LoginFailure.NETWORK
+                else -> LoginFailure.UNKNOWN
+            }
+
         private companion object {
             val START_CHECK_TIMEOUT = 3.seconds
             val LOGOUT_TIMEOUT = 3.seconds
 
             /** docs/design/auth.md 6장 */
             const val AUTH_SOCIAL_TOKEN_INVALID = "AUTH_SOCIAL_TOKEN_INVALID"
+            const val AUTH_REVIEW_LOGIN_INVALID = "AUTH_REVIEW_LOGIN_INVALID"
+
+            /** 심사용 테스트 계정으로 로그인했을 때 남기는 제공자 값. [SocialProvider]에 없어 "최근 로그인"과 카카오 정리에 걸리지 않는다 */
+            const val REVIEW_PROVIDER_PATH = "review"
 
             /**
              * 토큰이 통하지 않는 401(auth.md 6장). 인증기의 재발급도 실패한 뒤라 토큰이 정리됐으므로 다시 로그인한다.

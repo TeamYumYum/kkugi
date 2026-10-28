@@ -200,4 +200,48 @@ class LoginViewModelTest {
 
             assertEquals(SocialProvider.KAKAO, viewModel.uiState.value.recentProvider)
         }
+
+    /** 플랜 S15P31E101-312 T11. 심사용 계정으로 로그인하면 다음 화면으로 가고 최근 로그인 표시는 그대로다 */
+    @Test
+    fun reviewLoginSuccessGoesToNextScreen() =
+        runTest {
+            val repository =
+                FakeMemberRepository(loginResult = LoginResult.Success(onboarded = true), lastLoginProvider = SocialProvider.KAKAO)
+            val viewModel = LoginViewModel(repository)
+            val events = collectEvents(viewModel)
+            advanceUntilIdle()
+
+            viewModel.onReviewLogin(" test ", "pw-1234")
+            assertTrue(viewModel.uiState.value.reviewSigningIn)
+            assertTrue(viewModel.uiState.value.isBusy)
+            advanceUntilIdle()
+
+            assertEquals(listOf(LoginEvent.LoggedIn(onboarded = true)), events)
+            assertEquals("test" to "pw-1234", repository.reviewLogins.single())
+            assertFalse(viewModel.uiState.value.reviewSigningIn)
+            assertEquals(SocialProvider.KAKAO, viewModel.uiState.value.recentProvider)
+        }
+
+    /** 플랜 S15P31E101-312 T12. 실패 이유마다 맞는 안내를 보이고 다시 누를 수 있다 */
+    @Test
+    fun reviewLoginFailureShowsMessage() =
+        runTest {
+            val cases =
+                mapOf(
+                    LoginFailure.INVALID_REVIEW_CREDENTIALS to LoginMessage.REVIEW_INVALID,
+                    LoginFailure.REVIEW_LOGIN_UNAVAILABLE to LoginMessage.REVIEW_UNAVAILABLE,
+                    LoginFailure.NETWORK to LoginMessage.NETWORK,
+                )
+            for ((failure, message) in cases) {
+                val viewModel = LoginViewModel(FakeMemberRepository(loginResult = LoginResult.Failure(failure)))
+                val events = collectEvents(viewModel)
+                advanceUntilIdle()
+
+                viewModel.onReviewLogin("test", "wrong")
+                advanceUntilIdle()
+
+                assertEquals(listOf(LoginEvent.ShowMessage(message)), events)
+                assertFalse(viewModel.uiState.value.isBusy)
+            }
+        }
 }

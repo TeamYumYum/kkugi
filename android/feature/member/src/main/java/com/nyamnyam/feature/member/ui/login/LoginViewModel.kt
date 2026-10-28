@@ -80,14 +80,38 @@ class LoginViewModel
             }
         }
 
+        /**
+         * 심사용 테스트 계정으로 로그인한다(S15P31E101-312). 다른 로그인이 진행 중이면 무시한다. 성공하면 소셜 로그인과 같이 다음 화면으로 간다.
+         * 저장소가 마지막 제공자를 `review`로 덮어쓰므로 다음에 로그인 화면을 열면 "최근 로그인" 표시가 없다. 이전 제공자를 남기면 심사 계정을
+         * 탈퇴할 때 이전 사용자의 카카오 연결을 끊게 되므로 덮어쓴다.
+         */
+        fun onReviewLogin(
+            loginId: String,
+            password: String,
+        ) {
+            if (_uiState.value.isBusy) return
+            _uiState.update { it.copy(reviewSigningIn = true) }
+            viewModelScope.launch {
+                when (val login = repository.loginWithReviewAccount(loginId.trim(), password)) {
+                    is LoginResult.Success -> {
+                        _uiState.update { it.copy(reviewSigningIn = false) }
+                        _events.send(LoginEvent.LoggedIn(onboarded = login.onboarded))
+                    }
+                    is LoginResult.Failure -> finish(login.reason.toMessage())
+                }
+            }
+        }
+
         private fun finish(message: LoginMessage? = null) {
-            _uiState.update { it.copy(signingIn = null) }
+            _uiState.update { it.copy(signingIn = null, reviewSigningIn = false) }
             if (message != null) viewModelScope.launch { _events.send(LoginEvent.ShowMessage(message)) }
         }
 
         private fun LoginFailure.toMessage(): LoginMessage =
             when (this) {
                 LoginFailure.NETWORK -> LoginMessage.NETWORK
+                LoginFailure.INVALID_REVIEW_CREDENTIALS -> LoginMessage.REVIEW_INVALID
+                LoginFailure.REVIEW_LOGIN_UNAVAILABLE -> LoginMessage.REVIEW_UNAVAILABLE
                 LoginFailure.INVALID_SOCIAL_TOKEN, LoginFailure.UNKNOWN -> LoginMessage.RETRY
             }
     }
