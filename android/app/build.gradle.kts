@@ -19,6 +19,10 @@ val localProperties =
     }
 val kakaoNativeAppKey: String = localProperties.getProperty("KAKAO_NATIVE_APP_KEY", "")
 
+// Play 업로드 키(S15P31E101-330). 네 값이 모두 있을 때만 release를 서명하고, 없으면 아래 release 패키징 검사가 막는다. :wear도 같은 키를 쓴다
+val releaseSigningKeys = listOf("RELEASE_STORE_FILE", "RELEASE_STORE_PASSWORD", "RELEASE_KEY_ALIAS", "RELEASE_KEY_PASSWORD")
+val hasReleaseSigning = releaseSigningKeys.all { localProperties.getProperty(it, "").isNotBlank() }
+
 android {
     namespace = "com.nyamnyam"
     compileSdk = 36
@@ -34,6 +38,23 @@ android {
         // 카카오 SDK 초기화 키와 카카오계정 로그인 리다이렉트 scheme(kakao{네이티브 앱 키})(S15P31E101-133)
         buildConfigField("String", "KAKAO_NATIVE_APP_KEY", "\"$kakaoNativeAppKey\"")
         manifestPlaceholders["kakaoScheme"] = "kakao$kakaoNativeAppKey"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(localProperties.getProperty("RELEASE_STORE_FILE"))
+                storePassword = localProperties.getProperty("RELEASE_STORE_PASSWORD")
+                keyAlias = localProperties.getProperty("RELEASE_KEY_ALIAS")
+                keyPassword = localProperties.getProperty("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+        }
     }
 
     compileOptions {
@@ -68,9 +89,10 @@ kotlin {
     }
 }
 
-// release APK·AAB를 만들 때만 서버 주소와 로그인 키를 요구한다. check는 release 단위 테스트도 컴파일하므로 컴파일 단계에서는 막지 않는다
-val releaseRequiredKeys = listOf("API_BASE_URL", "KAKAO_NATIVE_APP_KEY", "GOOGLE_WEB_CLIENT_ID")
-tasks.matching { it.name == "packageRelease" || it.name == "bundleRelease" }.configureEach {
+// release APK·AAB를 만들 때만 서버 주소, 로그인 키, 업로드 키를 요구한다. check는 release 단위 테스트도 컴파일하므로 컴파일 단계에서는 막지 않는다.
+// AAB는 bundleRelease보다 먼저 도는 packageReleaseBundle이 쓰므로 거기서 막는다. bundleRelease에서 막으면 서명 안 된 AAB가 남는다(S15P31E101-330)
+val releaseRequiredKeys = listOf("API_BASE_URL", "KAKAO_NATIVE_APP_KEY", "GOOGLE_WEB_CLIENT_ID") + releaseSigningKeys
+tasks.matching { it.name == "packageRelease" || it.name == "packageReleaseBundle" }.configureEach {
     doFirst {
         val missing = releaseRequiredKeys.filter { localProperties.getProperty(it, "").isBlank() }
         check(missing.isEmpty()) { "release 빌드에는 android/local.properties의 ${missing.joinToString()} 값이 필요하다" }

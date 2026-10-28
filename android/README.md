@@ -66,6 +66,12 @@ Unable to download toolchain matching the requirements ({languageVersion=21, ven
 | `API_BASE_URL` | release 필수, debug 선택 | 서버 주소. 공용 앱 서버는 `https://kkugi.duckdns.org/`이다. debug에서 비우면 `http://10.0.2.2/`(에뮬레이터에서 본 로컬 compose nginx)다 |
 | `KAKAO_NATIVE_APP_KEY` | release 필수, debug 선택 | 카카오 개발자 콘솔의 네이티브 앱 키. 비우면 카카오 버튼이 "로그인 키가 없다"고 안내한다 |
 | `GOOGLE_WEB_CLIENT_ID` | release 필수, debug 선택 | Google Cloud의 "웹 애플리케이션" OAuth 클라이언트 ID. 서버 `GOOGLE_OAUTH_CLIENT_ID`와 같은 값이어야 ID 토큰 검증이 통과한다 |
+| `RELEASE_STORE_FILE` | release 필수, debug 불필요 | Play 업로드 키스토어 경로. 저장소 밖의 절대 경로를 슬래시로 쓰고 드라이브 콜론은 `\:`로 쓴다(예: `C\:/Users/<사용자>/keys/kkugi-upload.jks`). 그대로 `C:`로 쓰면 lint `PropertyEscape` 오류로 `check`가 실패한다. 상대 경로는 `android/` 기준이다 |
+| `RELEASE_STORE_PASSWORD` | release 필수, debug 불필요 | 업로드 키스토어 비밀번호 |
+| `RELEASE_KEY_ALIAS` | release 필수, debug 불필요 | 업로드 키 별칭 |
+| `RELEASE_KEY_PASSWORD` | release 필수, debug 불필요 | 업로드 키 비밀번호. PKCS12 키스토어는 저장소 비밀번호와 같다 |
+
+`RELEASE_*` 네 값은 Play에 올릴 AAB를 만드는 사람만 넣는다. 아래 "release 빌드와 Play 업로드" 절을 따른다.
 
 debug 빌드만 `10.0.2.2`와 `localhost`의 평문 HTTP를 허용한다(`core/src/debug/res/xml/network_security_config.xml`).
 실기기에서 로컬 서버를 쓰려면 USB로 연결하고 `adb reverse tcp:8080 tcp:80`을 실행한 뒤 `API_BASE_URL=http://localhost:8080/`로 둔다.
@@ -80,6 +86,32 @@ debug 빌드만 `10.0.2.2`와 `localhost`의 평문 HTTP를 허용한다(`core/s
 
   ```bash
   keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep SHA1
+  ```
+
+## release 빌드와 Play 업로드 (S15P31E101-330)
+
+폰과 워치의 release는 같은 업로드 키로 서명한다. Data Layer는 서명 인증서가 같아야 두 앱을 연결하기 때문이다.
+`RELEASE_*` 네 값이 모두 있어야 release를 서명하며, 하나라도 없으면 APK·AAB를 쓰기 전에(`packageRelease`·`packageReleaseBundle`) 빠진 키 이름을 알리고 멈춘다.
+`check`와 debug 빌드에는 이 값이 필요 없다.
+
+- **업로드 키스토어**: 담당자 한 사람이 만들고 저장소 밖에 둔다. 파일과 비밀번호를 PC 밖 두 곳 이상에 따로 백업한다.
+  키스토어와 비밀번호는 커밋하거나 메신저·이슈·AI 프롬프트에 남기지 않는다. 키를 잃으면 Play Console에서 업로드 키 재설정을 요청한다.
+  처음 한 번만 아래처럼 만든다. 경로의 `~`는 PowerShell에서 펼쳐지지 않으므로 절대 경로를 쓴다.
+
+  ```bash
+  keytool -genkeypair -v -storetype PKCS12 -keystore C:/Users/<사용자>/keys/kkugi-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
+  ```
+
+- **버전**: `android/gradle.properties`의 `kkugi.versionName`과 `kkugi.versionBuild`를 폰·워치가 함께 쓴다.
+  versionCode는 폰이 `1000000 + versionBuild`, 워치가 `2000000 + versionBuild`다. 같은 applicationId라 Play에서 두 앱의 versionCode가 겹치면 안 된다.
+  Play에 올릴 때마다 `kkugi.versionBuild`를 1 올린다.
+- **빌드**: 저장소 루트에서 `android/gradlew -p android :app:bundleRelease :wear:bundleRelease`를 실행한다.
+  산출물은 `android/app/build/outputs/bundle/release/app-release.aab`와 `android/wear/build/outputs/bundle/release/wear-release.aab`다.
+- **로그인 콘솔**: release에서 소셜 로그인을 쓰려면 업로드 키와 Play 앱 서명 키(Play Console의 "앱 무결성"에 표시)의 SHA-1과 키 해시를
+  위 "로컬 설정"의 카카오·Google 콘솔에 debug 키와 함께 등록한다. 업로드 키의 지문은 아래로 구한다.
+
+  ```bash
+  keytool -list -v -keystore C:/Users/<사용자>/keys/kkugi-upload.jks -alias upload
   ```
 
 ## 서버 호출 (S15P31E101-150)
@@ -173,7 +205,8 @@ android/gradlew -p android ktlintFormat
   ```
 
 - [x] OpenAPI 생성 DTO(ADR-09), 직렬화 변환기, 서버 주소: S15P31E101-150에서 마쳤다(위 "서버 호출")
-- [ ] 앱 아이콘, 서명 설정(폰·워치 같은 키), 실제 Material 3 테마·Wear 테마 토큰
+- [x] 서명 설정(폰·워치 같은 키): S15P31E101-330에서 마쳤다(위 "release 빌드와 Play 업로드")
+- [ ] 앱 아이콘, 실제 Material 3 테마·Wear 테마 토큰
 - [ ] Data Layer 경로·형식 확정(`DataLayerPaths`), 2주차 말 실기기 스파이크(ADR-02)
 
 ## 결정 필요
