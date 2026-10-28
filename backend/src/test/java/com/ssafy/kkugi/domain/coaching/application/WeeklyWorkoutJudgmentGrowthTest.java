@@ -17,6 +17,7 @@ import com.ssafy.kkugi.domain.workout.model.ExerciseWeightType;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecordData;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecordSetStatus;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecordValues;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 // 플랜 S15P31E101-259 T18, 플랜 리뷰 F1. 운동 저장부터 커밋 뒤 Coaching 판정, 그 커밋 뒤 Growth 반영까지 실제 빈으로 이어진다.
 // 테스트를 트랜잭션으로 감싸지 않는다. 판정 Writer가 끝난 Workout 트랜잭션에 참여하면 판정 행과 이벤트가 사라지므로 이 테스트가 실패한다.
@@ -41,6 +43,7 @@ class WeeklyWorkoutJudgmentGrowthTest {
     private static final long MEMBER = 990_101L;
 
     @Autowired private WorkoutSessionService workoutSessionService;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @Autowired private WeeklyWorkoutGoalService goalService;
     @Autowired private GrowthService growthService;
     @Autowired private GrowthRecordRepository growthRecordRepository;
@@ -90,6 +93,7 @@ class WeeklyWorkoutJudgmentGrowthTest {
         assertThat(workoutSessionService.store(MEMBER, uuid, oneWorkout(ended)).status())
                 .isEqualTo(WorkoutSessionStoreResult.Status.REPLAY);
 
+        EventExecutorIdle.waitFor(eventExecutor);
         assertThat(judgmentRows())
                 .singleElement()
                 .satisfies(

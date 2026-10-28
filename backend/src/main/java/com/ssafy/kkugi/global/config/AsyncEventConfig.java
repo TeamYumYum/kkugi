@@ -1,0 +1,70 @@
+package com.ssafy.kkugi.global.config;
+
+import java.util.concurrent.ThreadPoolExecutor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+/**
+ * 커밋 뒤 이벤트 핸들러를 요청 스레드가 아닌 이벤트 전용 스레드에서 돌린다(S15P31E101-156, ADR-0008 결과 절).
+ *
+ * <p>{@code @TransactionalEventListener(AFTER_COMMIT)} 콜백은 발행한 쪽이 DB 연결을 반납하기 전에 같은 스레드에서 돈다. 핸들러가
+ * 새 트랜잭션을 열면 연결을 쥔 채 두 번째 연결을 기다리게 되고, 동시 요청이 연결 풀(10개)을 채우면 모두가 서로를 기다리다 실패한다. 핸들러를 이 실행기로 넘기면 발행한
+ * 쪽은 연결을 바로 반납하고, 핸들러는 연결을 하나씩만 쓴다.
+ *
+ * <p>스레드 수가 이벤트 처리가 동시에 쥘 수 있는 연결 수의 상한이다. 4개면 요청 몫으로 6개가 남는다. 대기열은 500개이며, 자정 판정처럼 한 스레드가 넣고 네
+ * 스레드가 꺼내는 경우에는 거의 쌓이지 않는다. 대기열이 꽉 차면 넣은 스레드가 직접 실행해 작업을 버리지 않는다. 그 스레드가 연결을 쥔 요청 스레드이면 원래의 점유 대기가
+ * 잠깐 되살아나므로, 그 순간을 경고 로그로 남긴다. 종료할 때는 대기열을 비우되 Docker 강제 종료(10초) 전에 끝나도록 8초까지만 기다린다.
+ *
+ * <p>대기열은 메모리에 있어 서버가 꺼지면 남은 작업이 사라진다(알려진 한계, 플랜 설계 결정 9).
+ */
+@Slf4j
+@Configuration
+@EnableAsync
+public class AsyncEventConfig {
+
+    /** 이벤트 핸들러가 {@code @Async(AsyncEventConfig.EVENT_EXECUTOR)}로 고르는 실행기 이름. */
+    public static final String EVENT_EXECUTOR = "eventExecutor";
+
+    static final int THREADS = 4;
+    static final int QUEUE_CAPACITY = 500;
+    static final int AWAIT_TERMINATION_SECONDS = 8;
+    static final String THREAD_NAME_PREFIX = "event-";
+
+    @Bean(EVENT_EXECUTOR)
+    ThreadPoolTaskExecutor eventExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        // core와 max가 다르면 대기열이 꽉 찬 뒤에야 스레드가 늘어 연결 상한을 예측하기 어렵다
+        executor.setCorePoolSize(THREADS);
+        executor.setMaxPoolSize(THREADS);
+        executor.setQueueCapacity(QUEUE_CAPACITY);
+        executor.setThreadNamePrefix(THREAD_NAME_PREFIX);
+        executor.setRejectedExecutionHandler(new WarnAndCallerRuns());
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(AWAIT_TERMINATION_SECONDS);
+        return executor;
+    }
+
+    /**
+     * 대기열이 꽉 찼음을 남기고, 넣은 스레드가 직접 실행한다. JDK {@code CallerRunsPolicy}는 종료 중이면 작업을 버리는데, 종료 대기 동안 이벤트
+     * 스레드가 넣는 연쇄 이벤트(판정 → 스트릭)가 버려지면 되살릴 경로가 없으므로 종료 중에도 직접 실행한다.
+     */
+    static final class WarnAndCallerRuns extends ThreadPoolExecutor.CallerRunsPolicy {
+
+        @Override
+        public void rejectedExecution(Runnable task, ThreadPoolExecutor executor) {
+            if (executor.isShutdown()) {
+                log.warn("이벤트 실행기가 종료 중이라 넣은 스레드가 직접 실행한다.");
+                task.run();
+                return;
+            }
+            log.warn(
+                    "이벤트 대기열이 꽉 차서 넣은 스레드가 직접 실행한다. queued={}, active={}",
+                    executor.getQueue().size(),
+                    executor.getActiveCount());
+            super.rejectedExecution(task, executor);
+        }
+    }
+}

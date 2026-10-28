@@ -11,6 +11,7 @@ import com.ssafy.kkugi.domain.member.model.ActivityLevel;
 import com.ssafy.kkugi.domain.member.model.Gender;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 // 플랜 S15P31E101-154 T6. Member의 실제 온보딩 유스케이스가 발행한 이벤트를 Growth가 받아 꾸기를 시작하는지 끝에서 끝까지 확인한다.
 // Member 코드는 바꾸지 않고 공개 유스케이스를 부르기만 한다. 테스트를 트랜잭션으로 감싸지 않아 커밋 뒤 핸들러가 돈다.
@@ -25,6 +27,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 class OnboardingStartsGrowthTest {
 
     @Autowired private MemberRegistrar memberRegistrar;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @Autowired private MemberOnboardingService memberOnboardingService;
     @Autowired private GrowthRecordRepository growthRecordRepository;
 
@@ -60,6 +63,7 @@ class OnboardingStartsGrowthTest {
                         new BigDecimal("175.0"),
                         new BigDecimal("70.0"),
                         ActivityLevel.LIGHT));
+        EventExecutorIdle.waitFor(eventExecutor);
 
         assertThat(growthRecordRepository.findByMemberId(memberId))
                 .get()

@@ -7,6 +7,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import com.ssafy.kkugi.domain.growth.application.GrowthService;
 import com.ssafy.kkugi.domain.growth.application.GrowthToday;
@@ -15,6 +17,9 @@ import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgmentRepository;
 import com.ssafy.kkugi.domain.member.event.MemberOnboarded;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.LocalDate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +30,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -39,10 +47,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 class MemberOnboardedHandlerTest {
 
     @Autowired private ApplicationEventPublisher eventPublisher;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private GrowthRecordRepository growthRecordRepository;
     @Autowired private DailyJudgmentRepository dailyJudgmentRepository;
     @Autowired private WeeklyJudgmentRepository weeklyJudgmentRepository;
+    @Autowired private MeterRegistry meterRegistry;
     @MockitoSpyBean private GrowthService growthService;
     @MockitoBean private GrowthToday today;
 
@@ -68,6 +78,7 @@ class MemberOnboardedHandlerTest {
         new TransactionTemplate(transactionManager)
                 .executeWithoutResult(
                         status -> eventPublisher.publishEvent(new MemberOnboarded(memberId)));
+        EventExecutorIdle.waitFor(eventExecutor);
     }
 
     @Test
@@ -88,6 +99,7 @@ class MemberOnboardedHandlerTest {
                             eventPublisher.publishEvent(new MemberOnboarded(1L));
                             status.setRollbackOnly();
                         });
+        EventExecutorIdle.waitFor(eventExecutor);
 
         assertThat(growthRecordRepository.findByMemberId(1L)).isEmpty();
     }
@@ -115,6 +127,7 @@ class MemberOnboardedHandlerTest {
                                                                     });
                                                 }))
                 .isInstanceOf(IllegalStateException.class);
+        EventExecutorIdle.waitFor(eventExecutor);
 
         assertThat(growthRecordRepository.findByMemberId(1L)).isEmpty();
     }
@@ -156,5 +169,57 @@ class MemberOnboardedHandlerTest {
 
         assertThat(growthRecordRepository.findByMemberId(1L)).isEmpty();
         assertThat(output).contains("온보딩 뒤 성장 시작에 실패했다").contains("memberId=1");
+    }
+
+    // S15P31E101-156 T5. 잠금 대기 초과·교착은 다시 시도해 성장 기록을 만든다
+    @Test
+    void 잠금_실패는_다시_시도해_성공한다(CapturedOutput output) {
+        doThrow(new PessimisticLockingFailureException("잠금 대기 초과"))
+                .doCallRealMethod()
+                .when(growthService)
+                .start(anyLong(), any(LocalDate.class));
+
+        publishAndCommit(1L);
+
+        assertThat(growthRecordRepository.findByMemberId(1L)).isPresent();
+        verify(growthService, times(2)).start(1L, d(10, 21));
+        assertThat(output).doesNotContain("온보딩 뒤 성장 시작에 실패했다");
+    }
+
+    // S15P31E101-156 T6. 낙관적 충돌은 Growth 안에서 이미 다시 시도하므로 바깥에서 또 하지 않는다
+    @Test
+    void 낙관적_충돌은_바깥에서_다시_하지_않는다(CapturedOutput output) {
+        doThrow(new OptimisticLockingFailureException("버전 충돌"))
+                .when(growthService)
+                .start(anyLong(), any(LocalDate.class));
+
+        assertThatCode(() -> publishAndCommit(1L)).doesNotThrowAnyException();
+
+        verify(growthService, times(1)).start(1L, d(10, 21));
+        assertThat(output).contains("온보딩 뒤 성장 시작에 실패했다").contains("memberId=1");
+    }
+
+    // S15P31E101-156 T7. 재시도를 모두 실패하면 오류 로그와 최종 실패 지표를 남기고 던지지 않는다
+    @Test
+    void 재시도를_모두_실패하면_로그와_지표를_남긴다(CapturedOutput output) {
+        doThrow(new PessimisticLockingFailureException("잠금 대기 초과"))
+                .when(growthService)
+                .start(anyLong(), any(LocalDate.class));
+        double before = exhausted();
+
+        assertThatCode(() -> publishAndCommit(1L)).doesNotThrowAnyException();
+
+        verify(growthService, times(4)).start(1L, d(10, 21));
+        assertThat(output).contains("온보딩 뒤 성장 시작에 실패했다").contains("memberId=1");
+        assertThat(exhausted()).isEqualTo(before + 1);
+    }
+
+    private double exhausted() {
+        Counter counter =
+                meterRegistry
+                        .find("kkugi.event.retry.exhausted")
+                        .tag("handler", "MemberOnboardedHandler")
+                        .counter();
+        return counter == null ? 0 : counter.count();
     }
 }

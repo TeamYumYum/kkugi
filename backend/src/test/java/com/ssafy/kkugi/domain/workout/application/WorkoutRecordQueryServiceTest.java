@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.ssafy.kkugi.domain.workout.model.*;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -23,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** 기록·종목·세트 수가 늘어도 조회 쿼리 수가 고정이어야 한다(플랜 T16·T17). */
@@ -31,6 +33,7 @@ class WorkoutRecordQueryServiceTest {
     private static final long OWNER = 101011L;
     private static final LocalDate DAY = LocalDate.of(2025, 3, 21);
     @Autowired WorkoutRecordQueryService queries;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @Autowired WorkoutSessionService sessions;
     @Autowired WorkoutSessionRepository sessionRepository;
     @Autowired WorkoutScheduleRepository scheduleRepository;
@@ -76,6 +79,7 @@ class WorkoutRecordQueryServiceTest {
     @Test
     void listUsesSingleQuery() {
         for (int hour = 6; hour < 9; hour++) store(DAY.atTime(hour, 0));
+        EventExecutorIdle.waitFor(eventExecutor);
         statistics.clear();
         List<WorkoutRecordSummary> summaries = queries.list(OWNER, DAY, DAY);
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
@@ -86,6 +90,7 @@ class WorkoutRecordQueryServiceTest {
     void detailUsesTwoQueries() {
         WorkoutRecordData data = store(DAY.atTime(6, 0));
         long id = queries.list(OWNER, DAY, DAY).getFirst().sessionId();
+        EventExecutorIdle.waitFor(eventExecutor);
         statistics.clear();
         WorkoutSession session = queries.get(OWNER, id);
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
@@ -178,6 +183,7 @@ class WorkoutRecordQueryServiceTest {
                         List.of(oneCompleted(tuesday))));
         sessions.delete(OWNER, deleted);
 
+        EventExecutorIdle.waitFor(eventExecutor);
         statistics.clear();
         List<WeeklyWorkoutActivity> activities = queries.weeklyActivities(OWNER, week);
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
