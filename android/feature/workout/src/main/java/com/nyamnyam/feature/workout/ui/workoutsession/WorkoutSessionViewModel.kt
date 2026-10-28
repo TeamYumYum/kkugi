@@ -1,0 +1,315 @@
+package com.nyamnyam.feature.workout.ui.workoutsession
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
+import com.nyamnyam.feature.workout.data.RoutineRepository
+import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
+import com.nyamnyam.feature.workout.data.model.DURATION_RANGE
+import com.nyamnyam.feature.workout.data.model.REPS_RANGE
+import com.nyamnyam.feature.workout.data.model.RecordType
+import com.nyamnyam.feature.workout.data.model.SessionPosition
+import com.nyamnyam.feature.workout.data.model.SetStatus
+import com.nyamnyam.feature.workout.data.model.SetValues
+import com.nyamnyam.feature.workout.data.model.WEIGHT_MAX
+import com.nyamnyam.feature.workout.data.model.WorkoutSession
+import com.nyamnyam.feature.workout.data.model.addExercise
+import com.nyamnyam.feature.workout.data.model.addSet
+import com.nyamnyam.feature.workout.data.model.completeSet
+import com.nyamnyam.feature.workout.data.model.extendRest
+import com.nyamnyam.feature.workout.data.model.freeSession
+import com.nyamnyam.feature.workout.data.model.moveTo
+import com.nyamnyam.feature.workout.data.model.setAt
+import com.nyamnyam.feature.workout.data.model.skipRest
+import com.nyamnyam.feature.workout.data.model.toSession
+import com.nyamnyam.feature.workout.data.model.uncompleteSet
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.math.BigDecimal
+import java.time.Clock
+import java.util.UUID
+import javax.inject.Inject
+
+/**
+ * 운동 시작·세트 입력·휴식(REQ-WORKOUT-09·12·14·15·20). 열 때 진행 중 세션을 먼저 읽고, 없을 때만 루틴이나 자유 운동으로 시작한다(D19).
+ * 진행 규칙은 모델(`SessionProgress.kt`)이 지키고 ViewModel은 부른 뒤 상태가 바뀔 때마다 [WorkoutSessionRepository.updateActive]로 저장한다.
+ * 입력 칸의 증감과 직접 입력은 저장하지 않는다(플랜 결정 19). 의존성은 Repository 인터페이스만 받는다.
+ */
+@HiltViewModel
+class WorkoutSessionViewModel internal constructor(
+    private val sessionRepository: WorkoutSessionRepository,
+    private val routineRepository: RoutineRepository,
+    private val catalogRepository: ExerciseCatalogRepository,
+    private val savedStateHandle: SavedStateHandle,
+    private val clock: Clock,
+) : ViewModel() {
+    @Inject
+    constructor(
+        sessionRepository: WorkoutSessionRepository,
+        routineRepository: RoutineRepository,
+        catalogRepository: ExerciseCatalogRepository,
+        savedStateHandle: SavedStateHandle,
+    ) : this(sessionRepository, routineRepository, catalogRepository, savedStateHandle, Clock.systemUTC())
+
+    private val routineId: Long? =
+        savedStateHandle.get<Long>(WorkoutSessionNavigation.ARG_ROUTINE_ID)?.takeIf { it != WorkoutSessionNavigation.NO_ROUTINE_ID }
+    private val resume: Boolean = savedStateHandle.get<Boolean>(WorkoutSessionNavigation.ARG_RESUME) == true
+    private val _uiState = MutableStateFlow(WorkoutSessionUiState())
+    val uiState: StateFlow<WorkoutSessionUiState> = _uiState.asStateFlow()
+
+    // 빠른 연속 동작에서 앞선 쓰기가 늦게 끝나 최신 상태를 덮지 않도록 한 번에 하나씩, 잡은 시점의 최신 세션을 쓴다(플랜 결정 20)
+    private val writeLock = Mutex()
+
+    init {
+        viewModelScope.launch {
+            try {
+                open()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isLoading = false, notice = WorkoutSessionNotice.START_FAILED) }
+            }
+        }
+    }
+
+    private suspend fun open() {
+        sessionRepository.getActiveSession()?.let { active ->
+            // 이 화면이 이미 시작한 세션이면(프로세스 재생성) 이어 하기다. 다른 시작 요청이었으면 진행 중 세션으로 돌아왔음을 알린다
+            val ownStart = savedStateHandle.get<String>(STARTED_ID_KEY) == active.clientId
+            show(active, if (resume || ownStart) null else WorkoutSessionNotice.ALREADY_IN_PROGRESS)
+            return
+        }
+        if (resume) return fail(WorkoutSessionNotice.NO_ACTIVE)
+        val clientId = UUID.randomUUID().toString()
+        val session =
+            if (routineId == null) {
+                freeSession(clientId, clock.instant())
+            } else {
+                val routine = routineRepository.getRoutine(routineId) ?: return fail(WorkoutSessionNotice.ROUTINE_GONE)
+                val names = catalogRepository.searchExercises("", null).associate { it.id to it.nameKo }
+                routine.toSession(names, clientId, clock.instant()) ?: return fail(WorkoutSessionNotice.EXERCISE_UNAVAILABLE)
+            }
+        if (sessionRepository.start(session)) {
+            savedStateHandle[STARTED_ID_KEY] = session.clientId
+            show(session, null)
+            return
+        }
+        // 회원당 진행 중 하나라 거절됐다. 그 사이 생긴 진행 중 세션이 있으면 그것을, 없으면(로그아웃) 이유를 보인다
+        val active = sessionRepository.getActiveSession() ?: return fail(WorkoutSessionNotice.START_FAILED)
+        show(active, WorkoutSessionNotice.ALREADY_IN_PROGRESS)
+    }
+
+    /** 복귀 때 이미 지난 휴식은 끝난 상태로 보고 다시 시작하지 않는다(REQ-WORKOUT-20). 저장된 값은 그대로 둔다 */
+    private fun show(
+        session: WorkoutSession,
+        notice: WorkoutSessionNotice?,
+    ) {
+        val visible = if (session.rest?.isOver(clock.instant()) == true) session.copy(rest = null) else session
+        _uiState.update { it.copy(isLoading = false, session = visible, input = inputFor(visible), notice = notice) }
+    }
+
+    private fun fail(notice: WorkoutSessionNotice) = _uiState.update { it.copy(isLoading = false, notice = notice) }
+
+    fun onStep(
+        field: InputField,
+        up: Boolean,
+    ) = _uiState.update { state ->
+        val input = state.input
+        state.copy(
+            input =
+                when (field) {
+                    InputField.WEIGHT -> input.copy(weightKg = stepWeight(input.weightKg, up))
+                    InputField.REPS -> input.copy(reps = stepInt(input.reps, up, REPS_STEP, REPS_RANGE))
+                    InputField.DURATION -> input.copy(durationSeconds = stepInt(input.durationSeconds, up, DURATION_STEP, DURATION_RANGE))
+                },
+        )
+    }
+
+    fun onInputChanged(
+        field: InputField,
+        text: String,
+    ) = _uiState.update { state ->
+        state.copy(
+            input =
+                when (field) {
+                    InputField.WEIGHT -> state.input.copy(weightKg = text)
+                    InputField.REPS -> state.input.copy(reps = text)
+                    InputField.DURATION -> state.input.copy(durationSeconds = text)
+                },
+        )
+    }
+
+    /** 수량 선택의 값을 눌러 그 칸을 직접 입력으로 바꾼다 */
+    fun onEditField(field: InputField) = _uiState.update { it.copy(editing = it.editing + field) }
+
+    /**
+     * [position]의 세트를 지금 입력값으로 완료한다. 화면이 그릴 때의 위치를 넘기므로, 연타해도 이미 완료한 세트는 모델이 거절해 다음 세트가 완료되지 않는다.
+     * 입력이 범위 밖이면 아무것도 하지 않는다(D27).
+     */
+    fun onCompleteSet(position: SessionPosition) {
+        val state = _uiState.value
+        val session = state.session ?: return
+        if (state.position != position || !state.canComplete) return
+        val completed = session.completeSet(position, state.input.toValues(), clock.instant()) ?: return
+        replace(completed)
+    }
+
+    /** 미완료 세트를 누르면 그 세트로 옮기고, 완료 세트를 누르면 "완료 취소"를 보인다(D16) */
+    fun onSetSelected(position: SessionPosition) {
+        val session = _uiState.value.session ?: return
+        when (session.setAt(position)?.status) {
+            SetStatus.PENDING -> if (session.position != position) replace(session.moveTo(position))
+            SetStatus.COMPLETED ->
+                _uiState.update { it.copy(selectedCompleted = if (it.selectedCompleted == position) null else position) }
+            else -> Unit
+        }
+    }
+
+    /** 완료를 취소하고 이전 실제값을 입력 칸에 남긴다. 그 세트가 시작한 휴식도 지운다(D16·D39) */
+    fun onUncomplete(position: SessionPosition) {
+        val session = _uiState.value.session ?: return
+        val previous = session.setAt(position)?.actual ?: return
+        val reverted = session.uncompleteSet(position) ?: return
+        replace(reverted, input = previous.toInput())
+    }
+
+    fun onRestExtend() {
+        val session = _uiState.value.session ?: return
+        if (session.rest == null) return
+        replace(session.extendRest(clock.instant()))
+    }
+
+    fun onRestSkip() {
+        val session = _uiState.value.session ?: return
+        if (session.rest == null) return
+        replace(session.skipRest())
+    }
+
+    /** 화면이 앞에 있는 동안 휴식이 0초가 됐다. 안내만 바꾸고 저장하지 않는다. 다시 열면 지난 휴식으로 처리된다 */
+    fun onRestFinished() =
+        _uiState.update { state ->
+            if (state.session?.rest == null) state else state.copy(session = state.session.copy(rest = null), restOver = true)
+        }
+
+    fun onAddSet(exerciseOrder: Int) {
+        val session = _uiState.value.session ?: return
+        replace(session.addSet(exerciseOrder))
+    }
+
+    /** 검색 화면(-95)이 돌려준 종목 ID. 카탈로그 사본에 있을 때만 종료 당시 구성 끝에 붙인다(Q1) */
+    fun onExerciseSelected(id: Long) {
+        viewModelScope.launch {
+            val exercise =
+                try {
+                    catalogRepository.searchExercises("", null).find { it.id == id }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                } ?: return@launch
+            // 프로세스 재생성 뒤 복귀하면 세션을 읽기 전에 결과가 올 수 있다. 읽기가 끝날 때까지 기다린다(리뷰 F4)
+            val session = _uiState.first { !it.isLoading }.session ?: return@launch
+            replace(session.addExercise(exercise))
+        }
+    }
+
+    /** 스낵바의 다시 시도. 지금 화면의 최신 상태를 다시 쓴다 */
+    fun onRetrySave() = persist()
+
+    /** 세션을 바꾸고 저장한다. 위치가 바뀌었으면 입력을 새 세트의 목표로 채운다 */
+    private fun replace(
+        session: WorkoutSession,
+        input: SetInput? = null,
+    ) {
+        _uiState.update { state ->
+            val moved = state.session?.position != session.position
+            state.copy(
+                session = session,
+                input = input ?: if (moved) inputFor(session) else state.input,
+                editing = if (moved || input != null) emptySet() else state.editing,
+                selectedCompleted = null,
+                restOver = false,
+            )
+        }
+        persist()
+    }
+
+    private fun persist() {
+        viewModelScope.launch {
+            writeLock.withLock {
+                val session = _uiState.value.session ?: return@withLock
+                try {
+                    sessionRepository.updateActive(session)
+                    _uiState.update { it.copy(saveFailed = false) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    _uiState.update { it.copy(saveFailed = true) }
+                }
+            }
+        }
+    }
+
+    /** 현재 세트의 입력 처음 값은 그 세트의 목표다(D36) */
+    private fun inputFor(session: WorkoutSession): SetInput =
+        session.position
+            ?.let { session.setAt(it) }
+            ?.takeIf { it.status == SetStatus.PENDING }
+            ?.target
+            ?.toInput() ?: SetInput()
+
+    private fun SetInput.toValues(): SetValues {
+        val recordType = _uiState.value.currentExercise?.recordType
+        return SetValues(
+            weightKg = if (recordType == RecordType.WEIGHT_REPS) weightKg.toBigDecimal() else null,
+            reps = if (recordType != RecordType.DURATION) reps.toInt() else null,
+            durationSeconds = if (recordType == RecordType.DURATION) durationSeconds.toInt() else null,
+        )
+    }
+
+    private companion object {
+        const val STARTED_ID_KEY = "workout.startedSessionId"
+        const val REPS_STEP = 1
+        const val DURATION_STEP = 5
+    }
+}
+
+private fun SetValues.toInput() =
+    SetInput(
+        weightKg = weightKg?.toWeightText().orEmpty(),
+        reps = reps?.toString().orEmpty(),
+        durationSeconds = durationSeconds?.toString().orEmpty(),
+    )
+
+/** 증감 버튼(D28)은 범위 끝에서 멈춘다. 읽을 수 없는 값이면 0에서 출발한다 */
+private fun stepWeight(
+    text: String,
+    up: Boolean,
+): String {
+    val step = BigDecimal("2.5")
+    val current = text.toBigDecimalOrNull() ?: BigDecimal.ZERO
+    val next = if (up) current + step else current - step
+    return next.coerceIn(BigDecimal.ZERO, WEIGHT_MAX).toWeightText()
+}
+
+private fun stepInt(
+    text: String,
+    up: Boolean,
+    step: Int,
+    range: IntRange,
+): String {
+    val current = text.toIntOrNull() ?: range.first
+    return (if (up) current + step else current - step).coerceIn(range).toString()
+}
+
+/** 지수 표기와 뒤의 0 없이 적는다. 예: 60.0 -> "60", 62.50 -> "62.5" */
+internal fun BigDecimal.toWeightText(): String = stripTrailingZeros().toPlainString()

@@ -17,18 +17,22 @@ fun WorkoutHomeRoute(
     modifier: Modifier = Modifier,
     onSearchExercises: () -> Unit = {},
     onOpenRoutines: () -> Unit = {},
+    onStartFree: () -> Unit = {},
+    onResumeSession: () -> Unit = {},
     consumeSelectedExerciseId: () -> Long? = { null },
     viewModel: WorkoutHomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         consumeSelectedExerciseId()?.let(viewModel::onExerciseSelected)
+        viewModel.onResume()
     }
     WorkoutHomeScreen(
         uiState = uiState,
-        onRefresh = viewModel::onRefresh,
         onSearchExercises = onSearchExercises,
         onOpenRoutines = onOpenRoutines,
+        onStartFree = onStartFree,
+        onResumeSession = onResumeSession,
         modifier = modifier,
     )
 }

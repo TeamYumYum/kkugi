@@ -1,0 +1,218 @@
+package com.nyamnyam.feature.workout.data.model
+
+import java.math.BigDecimal
+import java.time.Duration
+import java.time.Instant
+
+// 진행 중 세션의 규칙(REQ-WORKOUT-09·12·14·15·20, D02·D16·D36-D39·D50). 모두 새 세션을 돌려주는 순수 함수이며 저장은 호출하는 쪽이 한다.
+// 진행 위치·휴식·세트는 종료 당시 구성(`performedExercises`)을 기준으로 한다. 시작 구성은 바꾸지 않는다.
+
+/** 휴식 연장 폭과 남은 휴식 상한(D27·D37) */
+private val REST_EXTEND: Duration = Duration.ofSeconds(30)
+private val REST_MAX: Duration = Duration.ofSeconds(3600)
+
+fun WorkoutSession.exerciseAt(order: Int): SessionExercise? = performedExercises.find { it.sortOrder == order }
+
+fun WorkoutSession.setAt(position: SessionPosition): SessionSet? {
+    val exercise = exerciseAt(position.exerciseOrder) ?: return null
+    return exercise.sets.find { it.setNo == position.setNo }
+}
+
+/** 건너뛰지 않은 종목의 미완료 세트 위치. 구성 순서다 */
+fun WorkoutSession.pendingPositions(): List<SessionPosition> =
+    performedExercises
+        .filter { !it.skipped }
+        .flatMap { exercise ->
+            exercise.sets.filter { it.status == SetStatus.PENDING }.map { SessionPosition(exercise.sortOrder, it.setNo) }
+        }
+
+/** 완료한 세트 수와 전체 세트 수(건너뛴 세트 제외) */
+fun WorkoutSession.completedCount(): Int = performedExercises.sumOf { exercise -> exercise.sets.count { it.status == SetStatus.COMPLETED } }
+
+fun WorkoutSession.plannedCount(): Int = performedExercises.sumOf { exercise -> exercise.sets.count { it.status != SetStatus.SKIPPED } }
+
+/**
+ * [position]의 미완료 세트를 [actual]로 완료한다. 미완료 세트가 아니면 null이라 같은 세트의 연타가 다음 세트를 완료하지 않는다.
+ * 실제값은 기록 방식에 맞는 값만 남긴다. 다음 미완료 세트로 위치를 옮기고, 남은 미완료 세트가 있으면 그 종목의 휴식을 시작한다(D37).
+ * 남은 세트가 없거나(D38) 휴식이 0초면 휴식을 두지 않는다. 진행 중이던 다른 휴식은 바뀐다.
+ */
+fun WorkoutSession.completeSet(
+    position: SessionPosition,
+    actual: SetValues,
+    at: Instant,
+): WorkoutSession? {
+    val exercise = exerciseAt(position.exerciseOrder) ?: return null
+    if (setAt(position)?.status != SetStatus.PENDING) return null
+    val values = actual.onlyFor(exercise.recordType)
+    val completed =
+        updateSet(position) { it.copy(actual = values, status = SetStatus.COMPLETED, completedAt = at) }
+    val pending = completed.pendingPositions()
+    val next = pending.firstOrNull { it.isAfter(position, performedExercises) } ?: pending.firstOrNull()
+    val rest =
+        if (next != null && exercise.restSeconds > 0) {
+            SessionRest(at.plusSeconds(exercise.restSeconds.toLong()), position.exerciseOrder, position.setNo)
+        } else {
+            null
+        }
+    return completed.copy(position = next ?: position, rest = rest)
+}
+
+/**
+ * [position]의 완료 세트를 미완료로 되돌리고 그 세트로 위치를 옮긴다(D16). 그 세트가 시작한 휴식이면 함께 지운다(D39).
+ * 완료 세트가 아니면 null이다.
+ */
+fun WorkoutSession.uncompleteSet(position: SessionPosition): WorkoutSession? {
+    if (setAt(position)?.status != SetStatus.COMPLETED) return null
+    val startedRest = rest?.let { it.exerciseOrder == position.exerciseOrder && it.setNo == position.setNo } == true
+    return updateSet(position) { it.copy(actual = null, status = SetStatus.PENDING, completedAt = null) }
+        .copy(position = position, rest = if (startedRest) null else rest)
+}
+
+/** 휴식을 30초 늘린다. 남은 시간은 3,600초를 넘지 않는다(D27·D37) */
+fun WorkoutSession.extendRest(now: Instant): WorkoutSession {
+    val current = rest ?: return this
+    val endsAt = minOf(current.endsAt.plus(REST_EXTEND), now.plus(REST_MAX))
+    return copy(rest = current.copy(endsAt = endsAt))
+}
+
+fun WorkoutSession.skipRest(): WorkoutSession = copy(rest = null)
+
+/** 미완료 세트로 위치를 옮긴다. 미완료 세트가 아니면 그대로다 */
+fun WorkoutSession.moveTo(position: SessionPosition): WorkoutSession =
+    if (setAt(position)?.status == SetStatus.PENDING) copy(position = position) else this
+
+/**
+ * 카탈로그 종목을 종료 당시 구성 끝에 붙인다(Q1). 시작 구성과 대응이 없고 휴식은 기본 90초, 세트는 기본 목표 하나다(Q5).
+ * 현재 위치에 미완료 세트가 없으면 새 세트로 옮긴다.
+ */
+fun WorkoutSession.addExercise(exercise: Exercise): WorkoutSession {
+    val order = (performedExercises.maxOfOrNull { it.sortOrder } ?: 0) + 1
+    val added =
+        SessionExercise(
+            sortOrder = order,
+            originStartOrder = null,
+            exerciseId = exercise.id,
+            exerciseName = exercise.nameKo,
+            recordType = exercise.recordType,
+            weightType = exercise.weightType,
+            restSeconds = RoutineExerciseDraft.DEFAULT_REST_SECONDS,
+            skipped = false,
+            sets = listOf(newSet(1, defaultTarget(exercise.recordType))),
+        )
+    return copy(performedExercises = performedExercises + added).withPendingPosition(SessionPosition(order, 1))
+}
+
+/** [exerciseOrder] 종목 끝에 세트를 더한다. 목표는 마지막 세트의 값(완료면 실제값, 아니면 목표)이다 */
+fun WorkoutSession.addSet(exerciseOrder: Int): WorkoutSession {
+    val exercise = exerciseAt(exerciseOrder) ?: return this
+    val last = exercise.sets.maxByOrNull { it.setNo }
+    val setNo = (last?.setNo ?: 0) + 1
+    val target = last?.let { it.actual ?: it.target } ?: defaultTarget(exercise.recordType)
+    return copy(
+        performedExercises =
+            performedExercises.map { if (it.sortOrder == exerciseOrder) it.copy(sets = it.sets + newSet(setNo, target)) else it },
+    ).withPendingPosition(SessionPosition(exerciseOrder, setNo))
+}
+
+/**
+ * 루틴 사본으로 시작 구성을 만든다(D02·D50). 종목 이름은 [names](카탈로그 사본)에서 붙인다. 이름이 없는 종목이 있으면 null이다(D33, Q2).
+ * 종료 당시 구성은 같은 값에 시작 구성과의 대응 순번을 채운다.
+ */
+fun Routine.toSession(
+    names: Map<Long, String>,
+    clientId: String,
+    startedAt: Instant,
+): WorkoutSession? {
+    val start =
+        exercises.sortedBy { it.sortOrder }.map { exercise ->
+            SessionExercise(
+                sortOrder = exercise.sortOrder,
+                originStartOrder = null,
+                exerciseId = exercise.exerciseId,
+                exerciseName = names[exercise.exerciseId] ?: return null,
+                recordType = exercise.recordType,
+                weightType = exercise.weightType,
+                restSeconds = exercise.restSeconds,
+                skipped = false,
+                sets =
+                    exercise.targets.sortedBy { it.setNo }.map { target ->
+                        newSet(target.setNo, SetValues(target.weightKg, target.reps, target.durationSeconds).onlyFor(exercise.recordType))
+                    },
+            )
+        }
+    val performed =
+        start.map { exercise ->
+            exercise.copy(originStartOrder = exercise.sortOrder, sets = exercise.sets.map { it.copy(originStartSetNo = it.setNo) })
+        }
+    val session =
+        WorkoutSession(
+            clientId = clientId,
+            startedAt = startedAt,
+            source = SessionSource(routineId = id, routineName = name),
+            startExercises = start,
+            performedExercises = performed,
+        )
+    return session.copy(position = session.pendingPositions().firstOrNull())
+}
+
+/** 루틴 없는 빈 자유 운동(D10) */
+fun freeSession(
+    clientId: String,
+    startedAt: Instant,
+): WorkoutSession = WorkoutSession(clientId, startedAt, source = null, startExercises = emptyList(), performedExercises = emptyList())
+
+/** 새 종목 첫 세트의 기본 목표(Q5). 계약상 목표는 필수이고 서버가 기록 방식에 맞는 값을 요구한다 */
+fun defaultTarget(recordType: RecordType): SetValues =
+    when (recordType) {
+        RecordType.WEIGHT_REPS -> SetValues(weightKg = BigDecimal.ZERO, reps = DEFAULT_REPS)
+        RecordType.REPS -> SetValues(reps = DEFAULT_REPS)
+        RecordType.DURATION -> SetValues(durationSeconds = DEFAULT_DURATION_SECONDS)
+    }
+
+/** 기록 방식에 맞는 값만 남긴다(D24·D27) */
+fun SetValues.onlyFor(recordType: RecordType): SetValues =
+    when (recordType) {
+        RecordType.WEIGHT_REPS -> SetValues(weightKg = weightKg, reps = reps)
+        RecordType.REPS -> SetValues(reps = reps)
+        RecordType.DURATION -> SetValues(durationSeconds = durationSeconds)
+    }
+
+private const val DEFAULT_REPS = 10
+private const val DEFAULT_DURATION_SECONDS = 30
+
+private fun newSet(
+    setNo: Int,
+    target: SetValues,
+) = SessionSet(setNo = setNo, originStartSetNo = null, target = target, actual = null, status = SetStatus.PENDING, completedAt = null)
+
+private fun WorkoutSession.updateSet(
+    position: SessionPosition,
+    transform: (SessionSet) -> SessionSet,
+): WorkoutSession =
+    copy(
+        performedExercises =
+            performedExercises.map { exercise ->
+                if (exercise.sortOrder != position.exerciseOrder) {
+                    exercise
+                } else {
+                    exercise.copy(sets = exercise.sets.map { if (it.setNo == position.setNo) transform(it) else it })
+                }
+            },
+    )
+
+/** 현재 위치에 미완료 세트가 없을 때만 [candidate]로 옮긴다 */
+private fun WorkoutSession.withPendingPosition(candidate: SessionPosition): WorkoutSession {
+    val current = position
+    return if (current != null && setAt(current)?.status == SetStatus.PENDING) this else copy(position = candidate)
+}
+
+/** 구성 순서에서 [other]보다 뒤인가 */
+private fun SessionPosition.isAfter(
+    other: SessionPosition,
+    exercises: List<SessionExercise>,
+): Boolean {
+    val order = exercises.map { it.sortOrder }
+    val mine = order.indexOf(exerciseOrder)
+    val theirs = order.indexOf(other.exerciseOrder)
+    return mine > theirs || (mine == theirs && setNo > other.setNo)
+}

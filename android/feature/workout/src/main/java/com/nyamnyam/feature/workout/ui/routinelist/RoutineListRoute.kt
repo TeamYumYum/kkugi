@@ -20,6 +20,7 @@ fun RoutineListRoute(
     onOpenRoutine: (Long) -> Unit,
     onCreateRoutine: () -> Unit,
     modifier: Modifier = Modifier,
+    onStartRoutine: (Long) -> Unit = {},
     consumeRoutineGone: () -> Boolean = { false },
     viewModel: RoutineListViewModel = hiltViewModel(),
 ) {
@@ -34,6 +35,7 @@ fun RoutineListRoute(
         onRefresh = viewModel::onRefresh,
         onOpenRoutine = onOpenRoutine,
         onCreateRoutine = onCreateRoutine,
+        onStartRoutine = onStartRoutine,
         modifier = modifier,
     )
 }

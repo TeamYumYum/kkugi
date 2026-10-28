@@ -177,12 +177,13 @@ fun Routine.toDraft(): RoutineDraft =
     )
 
 private const val NAME_MAX_CODE_POINTS = 50
-private val REST_RANGE = 0..3600
-private val REPS_RANGE = 1..999
-private val DURATION_RANGE = 1..86400
-private val WEIGHT_MAX = BigDecimal(1000)
+internal val REST_RANGE = 0..3600
+internal val REPS_RANGE = 1..999
+internal val DURATION_RANGE = 1..86400
+internal val WEIGHT_MAX = BigDecimal(1000)
 
-private fun validWeight(
+// 운동 세션 입력(-98)도 같은 범위 검증을 쓴다(D27)
+internal fun validWeight(
     text: String,
     required: Boolean,
 ): Boolean {
@@ -192,7 +193,7 @@ private fun validWeight(
     return value.signum() >= 0 && value <= WEIGHT_MAX && value.stripTrailingZeros().scale() <= 2
 }
 
-private fun validInt(
+internal fun validInt(
     text: String,
     range: IntRange,
     required: Boolean,

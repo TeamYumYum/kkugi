@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
+import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,7 @@ class WorkoutHomeViewModel
     constructor(
         private val catalogRepository: ExerciseCatalogRepository,
         private val routineRepository: RoutineRepository,
+        private val sessionRepository: WorkoutSessionRepository,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(WorkoutHomeUiState())
         val uiState: StateFlow<WorkoutHomeUiState> = _uiState.asStateFlow()
@@ -36,6 +38,21 @@ class WorkoutHomeViewModel
             viewModelScope.launch {
                 ignoringFailure { catalogRepository.refreshCatalog() }
                 ignoringFailure { routineRepository.refreshRoutines() }
+            }
+        }
+
+        /** 홈에 들어오거나 돌아올 때 진행 중 세션을 다시 읽는다. 운동 화면에서 시작하거나 이어 한 결과가 반영된다 */
+        fun onResume() {
+            viewModelScope.launch {
+                val active =
+                    try {
+                        sessionRepository.getActiveSession()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                _uiState.update { it.copy(activeSession = active) }
             }
         }
 
