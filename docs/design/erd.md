@@ -181,7 +181,7 @@ erDiagram
 
 - 사진 인식(`meal_photo_recognition`·`meal_photo_recognition_candidate`·`meal_photo`)은 식사보다 먼저 생기고 만든 뒤 바뀌지 않으며 지우지 않는다. 인식에 실패한 사진도 남는다(모델 문서 2.2, REQ-NF-09, Q-MEAL-18, S15P31E101-174).
 - 식사 하나는 사진 인식 하나를 선택적으로 가리킨다. 사진 인식 하나로는 식사 하나만 만들 수 있고, 식사가 지워져도 연결과 원본 후보는 남는다. 후보 순번은 `meal_item.candidate_rank`에 남긴다. 수정 여부는 항목과 원본 후보를 비교해 계산하므로 별도의 `meal_correction` 테이블이 없다(S15P31E101-175).
-- 회원이 탈퇴하면(`MemberWithdrawn`) 그 회원의 `meal_photo_recognition`과 사진 식사(`photo_recognition_id`가 있는 `meal`, 지운 식사 포함)는 `member_id`만 null로 바꿔 비식별화하고 남긴다. 사진 없는 `meal`과 그 `meal_item`은 지운다. `ck_meal_member_id_or_photo`가 사진 없는 식사의 `member_id`가 null이 되는 것을 막는다(REQ-NF-09, Q-NF-04, S15P31E101-283).
+- 회원이 탈퇴하면(`MemberWithdrawn`) 그 회원의 `meal_photo_recognition`과 사진 식사(`photo_recognition_id`가 있는 `meal`, 지운 식사 포함)는 `member_id`만 null로 바꿔 비식별화하고 남긴다. 사진 없는 `meal`과 그 `meal_item`은 지운다. `ck_meal_member_id_or_photo`가 사진 없는 식사의 `member_id`가 null이 되는 것을 막는다(REQ-NF-09, Q-NF-04, S15P31E101-283). `meal_photo_recognition`의 회원 ID 지우기는 `idx_meal_photo_recognition_member_id`로 그 회원의 행만 찾는다. 다만 MySQL REPEATABLE READ에서는 인덱스에서 그 회원 값의 앞뒤 간격도 잠근다. 그래서 정리가 커밋될 때까지, 인덱스에서 바로 아래에 있는 회원과 위아래 이웃 사이의 ID를 가진 회원의 새 사진 인식 저장이 잠깐 기다릴 수 있다. 탈퇴 회원의 ID가 인덱스에서 가장 크면 그보다 큰 ID를 가진 회원의 저장이 모두 기다린다. 정리 트랜잭션이 짧아 기다림도 짧다(S15P31E101-311).
 - `ml/datasets`는 이 테이블을 읽기만 한다(ADR-0011). 검수 결과는 Admin의 `correction_review`가 사진 인식 ID로 가리킨다(7장).
 - `food`는 음식 목록 테이블이다. S15P31E101-246부터 공식 CSV를 전처리한 외부 SQL을 Spring Flyway로 적용한다. 원본·정규화 데이터·생성 SQL은 저장소에 넣지 않는다. `source_id` upsert로 ID를 유지하고 해당 `catalog_source`에서 사라진 음식은 비활성화한다. 출처와 원본 중량은 `source_metadata`에 보존하며, 이를 검증된 1인분으로 간주하지 않는다. 실행 절차는 [음식 적재](../../scripts/food_catalog/README.md)에 있다.
 
