@@ -215,7 +215,7 @@ docker compose --env-file infra/.env logs nginx | grep swagger-auth
 
 - backend가 FastAPI 주소를 읽을 변수 이름 — compose는 임시로 `AI_BASE_URL=http://ai:8000`을 넘긴다(결정 필요).
 - 운영 Secret 저장소. 서버 `.env`는 각 서버에만 있다.
-- CI의 android 검증 작업, `contracts/ai-openapi.json` 검사, harness 검사의 CI 연결(S15P31E101-15).
+- CI의 android 검증 작업(S15P31E101-274 보류), `contracts/ai-openapi.json` 검사, harness 검사의 CI 연결(S15P31E101-15).
 - 인공 트래픽 발생기 — 관측 서버에 두기로 한 안([ADR-0020](../docs/adr/0020-observability-and-traffic-server.md))은 있으나 아직 없다.
   트래픽의 목적과 조건은 [인공 트래픽 운영 기준](../docs/operations/synthetic-traffic.md)를 따른다.
 
@@ -233,7 +233,7 @@ GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy
 
 - 브랜치 푸시만으로는 파이프라인이 생기지 않는다(MR을 만들어야 돈다). MR 파이프라인에는 `mr-pipeline` 작업이 항상 생긴다. 병합 조건 "Pipelines must succeed"는 파이프라인이 없는 MR을 막기 때문이다(건너뛴 파이프라인 허용 옵션은 파이프라인이 없을 때는 효과가 없다. 2026-10-26 확인).
 - 파이프라인 녹색은 **바뀐 영역만** 통과했다는 뜻이다. 태그 커밋의 전체 검증(android 포함)은 Runbook 사전 조건대로 사람이 한다.
-- android 검증은 아직 없다. 데이터 서버 Runner 상한(build 4g·CPU 1.5)에서 실측한 뒤 넣는다. harness 검사(MR lint·Secret 탐지)의 CI 연결은 S15P31E101-15.
+- android 검증은 없다. 2026-10-28에 실측했지만 PWA로 바꾸기로 해서 네이티브 앱이 당분간 없으므로 넣지 않고 보류했다(S15P31E101-274, MR !217 닫음, 브랜치 `ci/S15P31E101-274-android-verify`에 실측 작업이 남아 있다). 실측 요약: build cache가 맞으면 약 4분 30초, `contracts`를 바꾼 MR에서 debug 컴파일·테스트·lint(`:app:lintDebug :wear:lintDebug`)가 CPU 2에서 19분 33초였고 메모리를 3.8GB까지 써서 build 상한 4g로는 모자란다. 다시 넣을 때는 상한 6g가 필요하다. harness 검사(MR lint·Secret 탐지)의 CI 연결은 S15P31E101-15.
 - CI 변수에 Secret을 두지 않는다. 배포에 필요한 값은 앱 서버 `infra/.env`에 있다([Secret 규칙](../docs/secret-environment-variables.md) 7장).
 - 데이터 서버 Runner는 보호되지 않아 모든 브랜치의 작업을 돌리고, 작업이 인스턴스 자격 증명을 읽을 수 있다(아래 Runner 표). 그래서 Secret이 필요한 작업(배포)은 보호 Runner에서만 돈다.
 - `deploy`는 서버에서 도는 것(`backend/`·`ai/`·`web/`·`infra/`)이나 `.gitlab-ci.yml`이 바뀐 병합에만 생긴다(S15P31E101-323). docs·android·contracts만 바뀐 병합은 서버가 바뀌지 않아 배포하지 않는다. 검사 작업 없이 `deploy`만 있는 파이프라인이 앞 파이프라인의 검사가 끝나기 전에 앞 변경까지 싣고 배포하는 일을 막기 위해서다. 배포하는 병합은 모두 검사 Runner(동시 작업 1개, 먼저 온 순서)에 줄을 서므로 병합 순서대로 배포된다.
@@ -287,7 +287,7 @@ GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy
 | 위치 | 데이터 서버 `gitlab-runner` 서비스(`gitlab/gitlab-runner:v18.11.4`, lab.ssafy.com GitLab 18.11에 맞춤) |
 | 종류 | 프로젝트 Runner `kkugi-data-16gb`, 이 프로젝트에 잠금(locked), 태그 `kkugi`·`docker`, 태그 없는 작업도 받음. **보호되지 않음**: 모든 브랜치·MR의 작업을 실행한다. 배포처럼 Secret을 쓰는 작업은 보호 Runner에서만 돈다(S15P31E101-244, 위 배포 Runner 절) |
 | 실행기 | Docker. 기본 이미지 `alpine:3.24`. 작업마다 새 컨테이너 |
-| 자원 상한 | 동시 작업 1개. **`main` 배포 순서가 이 값에 기댄다**(S15P31E101-323): 배포하는 `main` 파이프라인은 모두 이 Runner 줄에 서서 먼저 온 순서로 검사를 마치므로 병합 순서대로 배포된다. 동시 작업을 늘리거나 태그 `kkugi` Runner를 더하면 짧은 검사가 먼저 끝나 앞 병합의 변경이 검사 전에 배포될 수 있으니, 그때는 배포 순서 장치(S15P31E101-324)를 먼저 둔다. build 컨테이너 메모리 4GB(스왑 포함)·CPU 1.5개, `services:` 컨테이너는 작업당 1개까지(`services_limit`), 메모리 2GB(스왑 포함)·CPU 0.5개. 작업 합계가 CPU 2개·메모리 6GB라 vCPU 4개·15GB 중 DB 몫이 남는다. 서비스가 더 필요하면 후속 항목에서 실측 뒤 올린다 |
+| 자원 상한 | 동시 작업 1개. **`main` 배포 순서가 이 값에 기댄다**(S15P31E101-323): 배포하는 `main` 파이프라인은 모두 이 Runner 줄에 서서 먼저 온 순서로 검사를 마치므로 병합 순서대로 배포된다. 동시 작업을 늘리거나 태그 `kkugi` Runner를 더하면 짧은 검사가 먼저 끝나 앞 병합의 변경이 검사 전에 배포될 수 있으니, 그때는 배포 순서 장치(S15P31E101-324)를 먼저 둔다. build 컨테이너 메모리 4GB(스왑 포함)·CPU 2개(2026-10-28에 1.5에서 올림, S15P31E101-274 실측), `services:` 컨테이너는 작업당 1개까지(`services_limit`), 메모리 2GB(스왑 포함)·CPU 0.5개. 작업 합계가 CPU 2.5개·메모리 6GB라 vCPU 4개·15GB 중 DB 몫이 남는다. build 컨테이너는 `cpu_shares = 256`(기본 1024)이라 CPU가 모자라면 DB 컨테이너가 먼저 CPU를 받는다. 서비스가 더 필요하면 후속 항목에서 실측 뒤 올린다 |
 | 격리 | Docker 소켓은 Runner 컨테이너에만 있고 작업 컨테이너에는 없다. 작업은 `privileged` 없이 기본 bridge 네트워크에서 돌아 데이터 서버의 MySQL·Redis·MLflow(`127.0.0.1`, compose 네트워크)에 닿지 않는다. 인스턴스 메타데이터(`169.254.169.254`)에는 닿는다. 막으려면 iptables 조작이 필요한데 SSAFY 공지가 금지하므로(서버 배치 절) 막지 않는다. 그래서 인스턴스 IAM 역할(Lightsail 기본 역할)의 임시 자격 증명을 작업이 읽을 수 있다. 이 위험을 받아들인다 |
 | 설정·토큰 | Runner 볼륨의 `/etc/gitlab-runner/config.toml`(권한 600)에만 있다. 저장소·`.env`·채널에 두지 않는다 |
 
@@ -302,7 +302,7 @@ GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy
   ```bash
   read -rs T && printf '%s\n' "$T" | docker compose --env-file infra/.env exec -T gitlab-runner sh -c 'read -r T; CI_SERVER_TOKEN="$T" gitlab-runner register --non-interactive \
     --url https://lab.ssafy.com --executor docker --docker-image alpine:3.24 --docker-privileged=false \
-    --docker-memory 4g --docker-memory-swap 4g --docker-cpus 1.5 \
+    --docker-memory 4g --docker-memory-swap 4g --docker-cpus 2 --docker-cpu-shares 256 \
     --docker-service-memory 2g --docker-service-memory-swap 2g --docker-service-cpus 0.5 --docker-services-limit 1'; unset T
   docker compose --env-file infra/.env exec gitlab-runner gitlab-runner verify --delete
   docker compose --env-file infra/.env exec gitlab-runner sed -i 's/^concurrent = .*/concurrent = 1/' /etc/gitlab-runner/config.toml
