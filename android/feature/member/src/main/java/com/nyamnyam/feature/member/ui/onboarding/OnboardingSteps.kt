@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -219,9 +220,13 @@ internal fun NicknameStep(
 /**
  * 꾸기 첫 만남(ob-meet)의 간단 판(플랜 7장 Q4). 꾸기 그림 자리는 연한 주황 원과 아이콘으로, 하루 목표는 Coaching이
  * 계산하기 전이라 "계산 중"으로 둔다(규격 4장). 스트릭은 온보딩 직후라 언제나 0이다.
+ * 하루 목표를 읽으면 값을 보이고 계산 중 안내를 감춘다(S15P31E101-333).
  */
 @Composable
-internal fun MeetStep(nickname: String) {
+internal fun MeetStep(
+    nickname: String,
+    dailyTargetKcal: Int? = null,
+) {
     val spacing = KkugiTheme.spacing
     val colors = KkugiTheme.colors
     val typography = KkugiTheme.typography
@@ -263,14 +268,31 @@ internal fun MeetStep(nickname: String) {
         prefix = {
             KkugiIcon(icon = KkugiIcons.flameFill, contentDescription = null, size = LIST_ICON_SIZE, tint = colors.fgBrand)
         },
-        suffix = { Text(text = "계산 중", color = colors.fgNeutralSubtle, style = typography.t5) },
+        suffix = {
+            if (dailyTargetKcal == null) {
+                Text(text = "계산 중", color = colors.fgNeutralSubtle, style = typography.t5)
+            } else {
+                Text(
+                    text = OnboardingTexts.dailyTargetKcal(dailyTargetKcal),
+                    modifier =
+                        Modifier.semantics {
+                            contentDescription =
+                                OnboardingTexts.dailyTargetKcal(dailyTargetKcal).replace("kcal", "킬로칼로리")
+                        },
+                    color = colors.fgNeutral,
+                    style = typography.t5.copy(fontWeight = FontWeight.Bold),
+                )
+            }
+        },
     )
-    Spacer(modifier = Modifier.height(spacing.x3))
-    KkugiCallout(
-        text = "하루 목표를 계산하고 있어요. 홈에서 볼 수 있어요.",
-        modifier = Gutter,
-        tone = KkugiCalloutTone.Informative,
-    )
+    if (dailyTargetKcal == null) {
+        Spacer(modifier = Modifier.height(spacing.x3))
+        KkugiCallout(
+            text = "하루 목표를 계산하고 있어요. 홈에서 볼 수 있어요.",
+            modifier = Gutter,
+            tone = KkugiCalloutTone.Informative,
+        )
+    }
 }
 
 /** 선택지 묶음의 이름. 입력창 라벨과 같은 모양이다. 프로필 화면도 쓴다. */

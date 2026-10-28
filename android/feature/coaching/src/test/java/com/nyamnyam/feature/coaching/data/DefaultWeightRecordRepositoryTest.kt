@@ -1,6 +1,7 @@
 package com.nyamnyam.feature.coaching.data
 
 import com.nyamnyam.core.network.NetworkJson
+import com.nyamnyam.core.network.generated.model.ApiResponseCoachingPlanResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseMemberProfileResponse
@@ -198,6 +199,8 @@ class DefaultWeightRecordRepositoryTest {
         var lastRange: Pair<String, String>? = null
         var lastPutDate: String? = null
         var lastPutBody: WeightRecordPutRequest? = null
+
+        override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> = error("not used")
 
         override suspend fun dailySummary(date: String): Response<ApiResponseDailySummaryResponse> = error("not used")
 

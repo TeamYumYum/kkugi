@@ -73,6 +73,73 @@ class MyViewModelTest {
             assertEquals(1, repository.profileLoads)
         }
 
+    /** S15P31E101-333 플랜 T3. 하루 목표 칸에 Coaching 계획의 목표 칼로리를 보여 준다 */
+    @Test
+    fun showsDailyTarget() =
+        runTest {
+            val repository = repository(ProfileLoadResult.Loaded(PROFILE_A))
+            val viewModel = MyViewModel(repository)
+            advanceUntilIdle()
+
+            assertEquals(1850, viewModel.uiState.value.dailyTargetKcal)
+            assertEquals(1, repository.dailyTargetLoads)
+        }
+
+    /** S15P31E101-333 플랜 T4. 다시 읽을 때 하루 목표만 실패하면 안내 없이 보이던 값을 둔다 */
+    @Test
+    fun dailyTargetFailureKeepsPreviousWithoutNotice() =
+        runTest {
+            val repository = repository(ProfileLoadResult.Loaded(PROFILE_A))
+            repository.dailyTargetResults = listOf(1850, null)
+            val viewModel = MyViewModel(repository)
+            val events = collectEvents(viewModel)
+            advanceUntilIdle()
+
+            viewModel.onEditProfile()
+            viewModel.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(2, repository.dailyTargetLoads)
+            assertEquals(1850, viewModel.uiState.value.dailyTargetKcal)
+            assertEquals(emptyList<MyEvent>(), events)
+        }
+
+    /** S15P31E101-333 리뷰 F1. 탭 전환으로 다시 보이면 프로필은 두고 하루 목표만 다시 읽어 바뀐 값을 보인다 */
+    @Test
+    fun resumeRereadsOnlyDailyTarget() =
+        runTest {
+            val repository = repository(ProfileLoadResult.Loaded(PROFILE_A))
+            repository.dailyTargetResults = listOf(1850, 2100, null)
+            val viewModel = MyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(2100, viewModel.uiState.value.dailyTargetKcal)
+            assertEquals(1, repository.profileLoads)
+            assertEquals(1, repository.latestWeightLoads)
+
+            // 다시 읽기에 실패하면 보이던 값을 둔다
+            viewModel.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(2100, viewModel.uiState.value.dailyTargetKcal)
+        }
+
+    /** S15P31E101-333 리뷰 F1. 처음 불러오는 중에 화면이 보이면 하루 목표를 두 번 읽지 않는다 */
+    @Test
+    fun resumeDuringFirstLoadDoesNotRereadDailyTarget() =
+        runTest {
+            val repository = repository(ProfileLoadResult.Loaded(PROFILE_A))
+            val viewModel = MyViewModel(repository)
+
+            viewModel.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(1, repository.dailyTargetLoads)
+        }
+
     /** S15P31E101-71·237: 체중 화면에서 돌아오면 다시 읽어 바뀐 현재 몸무게를 보여 준다 */
     @Test
     fun reloadsLatestWeightAfterWeightRecords() =
@@ -259,7 +326,7 @@ class MyViewModelTest {
             assertEquals(3, repository.profileLoads)
         }
 
-    /** T7: 화면 회전이나 앱 전환으로 다시 보일 때는 읽지 않는다 */
+    /** T7: 화면 회전이나 앱 전환으로 다시 보일 때는 프로필을 다시 읽지 않는다(하루 목표만 다시 읽는다, S15P31E101-333) */
     @Test
     fun resumeWithoutEditDoesNotReload() =
         runTest {

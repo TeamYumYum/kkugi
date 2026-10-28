@@ -9840,7 +9840,7 @@ const myMenu = items => `<div class="my-list">${items.map(([ic, t, suf, chev = t
 
 screen({
   id: 'my', group: 'my', title: '마이', req: ['REQ-MEMBER-08', 'REQ-MEMBER-12'],
-  note: '프로필과 목표·신체 정보 요약. 체중 기록 입구는 신체 정보 아래 한 줄(추천안 12). 내 목표에서 주간 운동 횟수도 바꾼다(추천안 21, 다음 주부터 적용). MVP1 제외: 설정(톱니), 알림, 워치 연결, 고객센터, 약관 및 정책. MVP1 요구사항이 없어서 빼고, 알림 설정 화면은 MVP3(my-noti)다. MVP1: 하루 목표 칸은 값 대신 “—”를 보인다(Q-MEMBER-13). 프로필 사진 자리에는 고정 꾸기 그림을 보이고, 회원이 바꾸는 기능은 없다(Q-MEMBER-14).',
+  note: '프로필과 목표·신체 정보 요약. 체중 기록 입구는 신체 정보 아래 한 줄(추천안 12). 내 목표에서 주간 운동 횟수도 바꾼다(추천안 21, 다음 주부터 적용). MVP1 제외: 설정(톱니), 알림, 워치 연결, 고객센터, 약관 및 정책. MVP1 요구사항이 없어서 빼고, 알림 설정 화면은 MVP3(my-noti)다. MVP1: 하루 목표 칸은 Coaching 계획의 목표 칼로리를 보이고, 읽지 못하면 “—”를 보인다(Q-MEMBER-13). 프로필 사진 자리에는 고정 꾸기 그림을 보이고, 회원이 바꾸는 기능은 없다(Q-MEMBER-14).',
   pb: 84,
   body: `${appBar({ title: '마이', left: '', right: abIcon('Gear', '설정') })}
     <div class="my-prof">${nyamFace(64, 4)}<div class="tx"><b>지현</b><span class="row g1">${badge('식단 7일', { tone: 'brand' })}${badge('운동 2주', { tone: 'informative' })}</span><span class="t3 fg-subtle row g1">${icon('Document', 14)}식사 기록 128개</span></div>${btn('프로필 수정', { variant: 'neutralWeak', size: 'small' })}</div>

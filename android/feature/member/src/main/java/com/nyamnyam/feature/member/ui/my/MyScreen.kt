@@ -102,6 +102,7 @@ fun MyScreen(
                         ProfileSummary(
                             profile = profile,
                             latestWeightKg = uiState.latestWeightKg,
+                            dailyTargetKcal = uiState.dailyTargetKcal,
                             onEditProfile = actions.onEditProfile,
                             onOpenWeightRecords = actions.onOpenWeightRecords,
                         )
@@ -140,12 +141,13 @@ fun MyScreen(
 /**
  * 꾸기 그림과 닉네임, "프로필 수정", 요약 상자, "내 정보" 목록. "신체 정보" 아래의 "체중 기록" 줄은 Coaching의 체중 화면으로 가는 입구다(화면 설계 추천안 12,
  * S15P31E101-71). 요약 상자의 몸무게, 신체 정보, 그 줄의 부제는 모두 현재 몸무게([latestWeightKg])다. 프로필의 시작 체중은 쓰지 않는다
- * (S15P31E101-237). 현재 몸무게를 읽지 못했으면 세 곳 모두 "—"다.
+ * (S15P31E101-237). 현재 몸무게를 읽지 못했으면 세 곳 모두 "—"다. 하루 목표는 Coaching 계획 값이고, 읽지 못했으면 "—"다(S15P31E101-333).
  */
 @Composable
 private fun ProfileSummary(
     profile: MemberProfile,
     latestWeightKg: BigDecimal?,
+    dailyTargetKcal: Int?,
     onEditProfile: () -> Unit,
     onOpenWeightRecords: () -> Unit,
 ) {
@@ -180,11 +182,10 @@ private fun ProfileSummary(
         Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             SummaryCell(label = MyTexts.GOAL, value = goal, modifier = Modifier.weight(1f))
             SummaryDivider()
-            // 하루 목표 칼로리는 Coaching 값이라 아직 조회가 없다. 화면 설계의 자리만 두고 값은 비운다(MVP1 임시, Q-MEMBER-13). 조회가 생기면 채운다
             SummaryCell(
                 label = MyTexts.DAILY_TARGET,
-                value = MyTexts.NOT_READY_VALUE,
-                spokenValue = MyTexts.NOT_READY_SPOKEN,
+                value = MyTexts.dailyTargetKcal(dailyTargetKcal),
+                spokenValue = dailyTargetKcal?.let { MyTexts.dailyTargetKcal(it).replace("kcal", "킬로칼로리") } ?: MyTexts.NOT_READY_SPOKEN,
                 modifier = Modifier.weight(1f),
             )
             SummaryDivider()
@@ -318,7 +319,13 @@ private val PreviewProfile =
 private fun MyScreenPreview() {
     KkugiTheme {
         MyScreen(
-            uiState = MyUiState(status = MyStatus.READY, profile = PreviewProfile, latestWeightKg = BigDecimal("61.40")),
+            uiState =
+                MyUiState(
+                    status = MyStatus.READY,
+                    profile = PreviewProfile,
+                    latestWeightKg = BigDecimal("61.40"),
+                    dailyTargetKcal = 1850,
+                ),
             versionName = "0.1.0",
             actions = MyActions(),
         )

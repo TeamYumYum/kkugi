@@ -39,6 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import javax.inject.Inject
@@ -226,6 +227,16 @@ class DefaultMemberRepository
                 }
             return LatestWeightResult.Loaded(response.weightKg)
         }
+
+        override suspend fun loadDailyTargetKcal(): Int? =
+            try {
+                apiCall({ coachingService.getCoachingPlan() }) { it.data }
+                    .targetKcal
+                    .setScale(0, RoundingMode.HALF_UP)
+                    .intValueExact()
+            } catch (e: ApiException) {
+                null
+            }
 
         override suspend fun updateProfile(profile: MemberProfile): ProfileUpdateResult {
             val response =

@@ -20,6 +20,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import retrofit2.Retrofit
@@ -156,6 +157,36 @@ class DefaultMemberRepositoryProfileTest {
 
             server.enqueue(error(500, "INTERNAL_ERROR"))
             assertEquals(LatestWeightResult.Failure, repository.loadLatestWeight())
+        }
+
+    /** S15P31E101-333 플랜 T1. 하루 목표는 Coaching 계획에서 읽고 홈과 같이 정수로 반올림한다 */
+    @Test
+    fun loadDailyTargetKcalRounds() =
+        runTest {
+            server.enqueue(
+                MockResponse().setBody(
+                    """{"success":true,"data":{"targetKcal":1849.5,"carbRatio":40.0,"proteinRatio":35.0,"fatRatio":25.0,""" +
+                        """"startedOn":"2026-10-28","recalcPending":false},"error":null}""",
+                ),
+            )
+
+            val result = repository.loadDailyTargetKcal()
+
+            val request = server.takeRequest()
+            assertEquals("GET", request.method)
+            assertEquals("/api/v1/coaching-plan/me", request.path)
+            assertEquals(1850, result)
+        }
+
+    /** S15P31E101-333 플랜 T2. 읽지 못하면 null이고 화면은 빈 칸으로 둔다 */
+    @Test
+    fun loadDailyTargetKcalFailureIsNull() =
+        runTest {
+            server.enqueue(error(401, "UNAUTHORIZED"))
+            assertNull(repository.loadDailyTargetKcal())
+
+            server.enqueue(error(500, "INTERNAL_ERROR"))
+            assertNull(repository.loadDailyTargetKcal())
         }
 
     /** 조회 응답의 생년월일을 읽지 못하면 보여 줄 프로필이 없으므로 실패다 */

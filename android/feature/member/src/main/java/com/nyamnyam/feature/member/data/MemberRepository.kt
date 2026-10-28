@@ -71,6 +71,12 @@ interface MemberRepository {
     suspend fun loadLatestWeight(): LatestWeightResult
 
     /**
+     * 하루 목표 칼로리를 Coaching 계획에서 읽어 정수로 반올림한다(S15P31E101-333, Q-MEMBER-13). 마이 화면과 온보딩 마지막 화면이 쓴다.
+     * 값을 못 읽으면 null이고 화면은 빈 칸으로 둔다. 로그인 이탈 판단은 함께 부르는 프로필 조회·온보딩 제출에 맡긴다
+     */
+    suspend fun loadDailyTargetKcal(): Int?
+
+    /**
      * 프로필을 통째로 저장한다(REQ-MEMBER-08·09). 몸무게는 보내지 않으며 시작 체중은 바뀌지 않는다. 서버가 입력을 거절하면 [ProfileUpdateResult.Rejected],
      * 토큰이 통하지 않으면 [ProfileUpdateResult.LoginRequired], 그 밖의 실패는 [ProfileUpdateResult.Failure]다.
      */

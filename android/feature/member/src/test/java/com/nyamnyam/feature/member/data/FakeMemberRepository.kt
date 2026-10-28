@@ -44,6 +44,7 @@ class FakeMemberRepository(
     var profileLoadResults: List<ProfileLoadResult> = listOf(ProfileLoadResult.Failure),
     var profileUpdateResults: List<ProfileUpdateResult>? = null,
     var latestWeightResults: List<LatestWeightResult> = listOf(LatestWeightResult.Loaded(BigDecimal("61.4"))),
+    var dailyTargetResults: List<Int?> = listOf(1850),
     var loadGate: CompletableDeferred<Unit>? = null,
     var updateGate: CompletableDeferred<Unit>? = null,
     var expiredNotice: Boolean = false,
@@ -120,6 +121,15 @@ class FakeMemberRepository(
     override suspend fun loadLatestWeight(): LatestWeightResult {
         latestWeightLoads += 1
         return latestWeightResults[minOf(latestWeightLoads - 1, latestWeightResults.lastIndex)]
+    }
+
+    /** 하루 목표를 읽은 횟수 */
+    var dailyTargetLoads = 0
+        private set
+
+    override suspend fun loadDailyTargetKcal(): Int? {
+        dailyTargetLoads += 1
+        return dailyTargetResults[minOf(dailyTargetLoads - 1, dailyTargetResults.lastIndex)]
     }
 
     override suspend fun updateProfile(profile: MemberProfile): ProfileUpdateResult {
