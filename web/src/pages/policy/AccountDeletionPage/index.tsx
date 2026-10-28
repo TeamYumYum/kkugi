@@ -3,12 +3,12 @@
  * 탈퇴 방법, 지워지는 데이터와 남는 데이터, 메일로 삭제를 요청하는 방법을 확인한다.
  *
  * 레이아웃과 가드 없이 단독으로 보이고, 대시보드·관리자 화면 수 상한(ADR-10)에 넣지 않는다. 서버를 호출하지 않는다.
- * 지워지는 데이터와 남는 데이터는 REQ-NF-09와 Q-NF-04를 따른다. 메일 요청의 처리 기한은 S15P31E101-290에서 정하므로
- * 그 전에는 기간을 적지 않는다.
+ * 지워지는 데이터와 남는 데이터는 REQ-NF-09와 Q-NF-04를 따른다. 처리 기간(탈퇴 후 최대 2일, 메일 요청은 받은 날부터
+ * 10일 이내)은 개인정보처리방침(`/privacy`)과 같은 문구로 둔다(S15P31E101-278).
  */
 import { Link } from 'react-router';
 import { path } from '../../../routes/paths';
-import styles from './AccountDeletionPage.module.css';
+import styles from '../policy.module.css';
 
 const REQUEST_EMAIL = 'ssafykkugi@gmail.com';
 const REQUEST_SUBJECT = '꾸기 계정 삭제 요청';
@@ -43,7 +43,10 @@ export default function AccountDeletionPage() {
         <h2 id="deletion-deleted" className={styles.heading}>
           지워지는 데이터
         </h2>
-        <p>탈퇴하면 아래 데이터를 지워요.</p>
+        <p>
+          탈퇴하면 아래 데이터를 바로 지워요. 처리 중에 늦게 저장되었거나 처리에 실패해 남은
+          데이터도 탈퇴 후 최대 2일 안에 지우거나 비식별화해요.
+        </p>
         <ul className={styles.list} aria-labelledby="deletion-deleted">
           <li>프로필(닉네임, 건강 목표, 성별, 생년월일, 키, 몸무게, 활동량)</li>
           <li>로그인에 쓴 소셜 계정 연결 정보(카카오, 구글)</li>
@@ -113,12 +116,15 @@ export default function AccountDeletionPage() {
           비밀번호, 인증 코드, 로그인 토큰은 보내지 마세요. 꾸기 팀은 이런 정보를 묻지 않아요.
         </p>
         <p>
-          본인인지 확인한 뒤 계정을 삭제하고, 결과를 답장으로 알려 드려요. 지워지는 데이터와 남는
-          데이터는 앱에서 탈퇴할 때와 같아요.
+          요청을 받은 날부터 10일 이내에 본인인지 확인하고 계정을 삭제한 뒤, 결과를 답장으로 알려
+          드려요. 지워지는 데이터와 남는 데이터는 앱에서 탈퇴할 때와 같아요.
         </p>
       </section>
 
       <footer className={styles.footer}>
+        <Link className={styles.link} to={path.privacy()}>
+          개인정보처리방침
+        </Link>
         <Link className={styles.link} to={path.landing()}>
           꾸기 홈으로
         </Link>

@@ -1,6 +1,6 @@
 /*
- * 계정 삭제 안내 스타일. 로그인 화면처럼 레이아웃 없이 단독으로 보이는 읽기용 문서다.
- * 공개 정책 페이지가 늘어 공통 스타일이 필요해지면 그때 옮긴다(S15P31E101-278).
+ * 공개 정책 페이지(계정 삭제 안내, 개인정보처리방침) 공통 스타일. 로그인 화면처럼 레이아웃 없이
+ * 단독으로 보이는 읽기용 문서다(S15P31E101-287·278).
  */
 .page {
   display: flex;
@@ -72,7 +72,27 @@
   outline-offset: 2px;
 }
 
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 8px;
+  border: 1px solid #dcdee3;
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  background: #f5f6f8;
+}
+
 .footer {
   padding-top: 16px;
   border-top: 1px solid #dcdee3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
 }

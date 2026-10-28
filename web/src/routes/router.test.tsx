@@ -42,6 +42,20 @@ describe('router', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  // 플랜 S15P31E101-278 T1
+  it('/privacy는 로그인하지 않아도 메뉴 없이 개인정보처리방침을 보여 준다', () => {
+    vi.mocked(useCurrentRole).mockReturnValue(null);
+
+    const router = renderAt('/privacy');
+
+    expect(screen.getByRole('heading', { level: 1, name: '꾸기 개인정보처리방침' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/privacy');
+    expect(screen.queryByRole('heading', { name: '로그인' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: '관리자 메뉴' })).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it('/dashboard는 대시보드 레이아웃 안에 홈 화면을 보여 준다', () => {
     renderAt('/dashboard');
 
