@@ -78,29 +78,35 @@ verify-android:
     GRADLE_USER_HOME: $CI_PROJECT_DIR/.gradle-home
   cache:
     key: gradle-android
-    paths: [.gradle-home/caches, .gradle-home/wrapper]
+    # build-cache-1(Gradle build cache)도 caches 아래에 있다. .m2는 Robolectric이 테스트 때 받는 API 36 런타임이다
+    paths: [.gradle-home/caches, .gradle-home/wrapper, .m2]
   rules:
     - changes: [android/**/*, contracts/**/*, .gitlab-ci.yml]
   script:
     - |
-      mkdir -p .gradle-home
-      printf '%s\n' 'org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' 'kotlin.compiler.execution.strategy=in-process' 'org.gradle.workers.max=2' > .gradle-home/gradle.properties
+      mkdir -p .gradle-home .m2
+      ln -sfn "$CI_PROJECT_DIR/.m2" ~/.m2
+      printf '%s\n' 'org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' 'kotlin.compiler.execution.strategy=in-process' 'org.gradle.workers.max=2' 'org.gradle.caching=true' > .gradle-home/gradle.properties
       cg=/sys/fs/cgroup
       echo "## 환경 nproc=$(nproc) memory.max=$(cat $cg/memory.max) java=$(java -version 2>&1 | head -1)"
       fail=0
+      # memory.peak는 파일 캐시까지 센다. 프로세스가 실제로 쓴 메모리(anon)의 최고치를 1초마다 따로 잰다
+      sample() { m=0; while :; do a=$(awk '/^anon /{print $2}' $cg/memory.stat); [ "$a" -gt "$m" ] && m=$a && echo "$m" > /tmp/anon; sleep 1; done; }
       step() {
-        name=$1; shift; s=$(date +%s)
+        name=$1; shift; s=$(date +%s); echo 0 > /tmp/anon; sample & sp=$!
         android/gradlew -p android --console=plain "$@" || { echo "## $name 실패"; fail=1; }
-        echo "## $name $(( $(date +%s) - s ))초 peak=$(( $(cat $cg/memory.peak) / 1048576 ))MiB $(grep oom_kill $cg/memory.events)"
+        kill $sp
+        echo "## $name $(( $(date +%s) - s ))초 anon최고=$(( $(cat /tmp/anon) / 1048576 ))MiB peak=$(( $(cat $cg/memory.peak) / 1048576 ))MiB $(grep oom_kill $cg/memory.events)"
       }
       step "1 설정" help
-      step "2 컴파일" compileDebugUnitTestKotlin compileReleaseUnitTestKotlin :konsist-test:compileTestKotlin
-      step "3 단위테스트" testDebugUnitTest testReleaseUnitTest
+      step "2 debug 컴파일" compileDebugUnitTestKotlin :konsist-test:compileTestKotlin
+      step "3 debug 테스트" testDebugUnitTest
       step "4 lint" lint
       step "5 ktlint" ktlintCheck
       step "6 konsist" :konsist-test:test
-      step "7 README" :app:check :core:check :designsystem:check :wear:check :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check :konsist-test:test
-      echo "## 캐시 $(du -sh .gradle-home/caches | cut -f1) robolectric=$(du -sh ~/.m2/repository/org/robolectric 2>/dev/null | cut -f1)"
+      step "7 release 컴파일·테스트" compileReleaseUnitTestKotlin testReleaseUnitTest
+      step "8 README" :app:check :core:check :designsystem:check :wear:check :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check :konsist-test:test
+      echo "## 캐시 전체=$(du -sh .gradle-home/caches | cut -f1) build-cache=$(du -sh .gradle-home/caches/build-cache-1 2>/dev/null | cut -f1) m2=$(du -sh .m2 | cut -f1)"
       exit $fail
 
 verify-scripts:
