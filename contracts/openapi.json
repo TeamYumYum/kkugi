@@ -2403,6 +2403,10 @@
             "type" : "string",
             "format" : "date-time",
             "description" : "온보딩을 마친 시각(한국 시간 오프셋)"
+          },
+          "trialNote" : {
+            "type" : "string",
+            "description" : "실측 시험용 필드"
           }
         },
         "required" : [ "activityLevel", "birthDate", "gender", "healthGoal", "heightCm", "nickname", "onboardedAt", "startWeightKg" ]
