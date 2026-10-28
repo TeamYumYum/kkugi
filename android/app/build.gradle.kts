@@ -28,8 +28,9 @@ android {
         applicationId = "com.nyamnyam"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // 버전은 android/gradle.properties에서 :wear와 함께 정한다. 폰은 1000000 + 빌드 번호다(S15P31E101-330)
+        versionCode = 1_000_000 + providers.gradleProperty("kkugi.versionBuild").get().toInt()
+        versionName = providers.gradleProperty("kkugi.versionName").get()
         // 카카오 SDK 초기화 키와 카카오계정 로그인 리다이렉트 scheme(kakao{네이티브 앱 키})(S15P31E101-133)
         buildConfigField("String", "KAKAO_NATIVE_APP_KEY", "\"$kakaoNativeAppKey\"")
         manifestPlaceholders["kakaoScheme"] = "kakao$kakaoNativeAppKey"
