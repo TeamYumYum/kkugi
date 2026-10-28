@@ -95,7 +95,7 @@ fun KkugiBadge(
                 .background(colors.background, shape)
                 .then(if (colors.border != null) Modifier.border(1.dp, colors.border, shape) else Modifier)
                 .padding(horizontal = size.horizontalPadding, vertical = size.verticalPadding),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         prefixIcon?.let {
