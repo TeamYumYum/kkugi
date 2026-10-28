@@ -335,16 +335,15 @@ private fun NyamNavGraph(
             )
         }
         // 프로필 조회·수정(REQ-MEMBER-08·09). 마이 화면의 "프로필 수정"에서 들어온다(S15P31E101-189).
-        // 몸무게는 고칠 수 없어 "체중 변경"이 체중 기록 화면으로 보낸다(S15P31E101-237)
+        // 몸무게는 프로필에 두지 않고 마이의 "체중 기록"에서 바꾼다(S15P31E101-334)
         composable(route = "profile") { entry ->
             ProfileRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
                 onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
-                onChangeWeight = { navController.navigateFrom(entry, WEIGHT_RECORDS_ROUTE) },
             )
         }
-        // 체중 기록(REQ-COACH-10). 마이 화면의 "체중 기록" 줄과 프로필 수정의 "체중 변경"에서 들어온다(S15P31E101-71·237). 탭 루트가 아니라 탭 바가 숨는다
+        // 체중 기록(REQ-COACH-10). 마이 화면의 "체중 기록" 줄에서 들어온다(S15P31E101-71·334). 탭 루트가 아니라 탭 바가 숨는다
         composable(route = WEIGHT_RECORDS_ROUTE) { entry ->
             WeightRecordRoute(
                 onBack = { navController.popBackStackFrom(entry) },

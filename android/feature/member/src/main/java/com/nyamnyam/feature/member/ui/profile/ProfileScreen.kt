@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,10 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.component.KkugiAppBar
 import com.nyamnyam.designsystem.component.KkugiBottomCta
 import com.nyamnyam.designsystem.component.KkugiButton
-import com.nyamnyam.designsystem.component.KkugiButtonSize
 import com.nyamnyam.designsystem.component.KkugiButtonVariant
-import com.nyamnyam.designsystem.component.KkugiCallout
-import com.nyamnyam.designsystem.component.KkugiCalloutTone
 import com.nyamnyam.designsystem.component.KkugiChip
 import com.nyamnyam.designsystem.component.KkugiChipSize
 import com.nyamnyam.designsystem.component.KkugiSegmentedButton
@@ -77,7 +73,6 @@ class ProfileActions(
     val onGenderSelect: (Gender) -> Unit = {},
     val onBirthDateChange: (String) -> Unit = {},
     val onHeightChange: (String) -> Unit = {},
-    val onChangeWeight: () -> Unit = {},
     val onActivityLevelSelect: (ActivityLevel) -> Unit = {},
     val onSave: () -> Unit = {},
     val onRetryLoad: () -> Unit = {},
@@ -88,7 +83,8 @@ class ProfileActions(
  * 상태와 콜백만 받는 무상태 화면. ViewModel은 받지 않는다(규칙 screen-no-viewmodel-param).
  * 상태 수집과 일회성 이벤트 처리는 [ProfileRoute]가 맡는다.
  *
- * 화면 설계 my-profile을 따른다. 앱바, 입력 본문(꾸기 그림, 닉네임, 목표, 키·몸무게, 생년월일, 성별, 하루 활동량), 하단 고정 "저장하기"다.
+ * 화면 설계 my-profile을 따른다. 앱바, 입력 본문(꾸기 그림, 닉네임, 목표, 키, 생년월일, 성별, 하루 활동량), 하단 고정 "저장하기"다.
+ * 몸무게는 프로필에 두지 않고 마이의 "체중 기록"에서 보고 바꾼다(S15P31E101-334).
  * 목표는 계약의 세 가지(체중 감량, 지금 체중 유지, 근력 키우기)다. 프로필 사진 자리에는 고정 꾸기 그림을 두며, 회원이 바꾸는 기능이 없어 카메라 표시는 두지 않는다(Q-MEMBER-14).
  */
 @Composable
@@ -217,32 +213,14 @@ private fun ProfileFields(
             }
         }
         Spacer(modifier = Modifier.height(spacing.x6))
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.x2)) {
-            KkugiTextField(
-                value = form.height,
-                onValueChange = actions.onHeightChange,
-                modifier = Modifier.weight(1f).errorTarget(height),
-                label = "키",
-                unit = "cm",
-                errorMessage = errors.height?.let(OnboardingTexts::heightError),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-            )
-            KkugiTextField(
-                value = form.startWeight,
-                onValueChange = {},
-                modifier = Modifier.weight(1f),
-                label = ProfileTexts.START_WEIGHT,
-                unit = "kg",
-                readOnly = true,
-            )
-        }
-        Spacer(modifier = Modifier.height(spacing.x2))
-        KkugiButton(
-            text = ProfileTexts.CHANGE_WEIGHT,
-            onClick = actions.onChangeWeight,
-            modifier = Modifier.align(Alignment.End),
-            size = KkugiButtonSize.Small,
-            variant = KkugiButtonVariant.NeutralOutline,
+        KkugiTextField(
+            value = form.height,
+            onValueChange = actions.onHeightChange,
+            modifier = Modifier.errorTarget(height),
+            label = "키",
+            unit = "cm",
+            errorMessage = errors.height?.let(OnboardingTexts::heightError),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
         )
         Spacer(modifier = Modifier.height(spacing.x6))
         KkugiTextField(
@@ -279,8 +257,6 @@ private fun ProfileFields(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(spacing.x6))
-        KkugiCallout(text = ProfileTexts.WEIGHT_NOTE, tone = KkugiCalloutTone.Informative)
     }
 }
 
@@ -333,7 +309,6 @@ private val PreviewForm =
         gender = Gender.FEMALE,
         birthDate = "19980314",
         height = "163",
-        startWeight = "61.4",
         activityLevel = ActivityLevel.MODERATE,
     )
 

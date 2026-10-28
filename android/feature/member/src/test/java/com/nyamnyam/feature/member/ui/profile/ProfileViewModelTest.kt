@@ -85,9 +85,8 @@ class ProfileViewModelTest {
                     healthGoal = HealthGoal.LOSE,
                     gender = Gender.FEMALE,
                     birthDate = "19980314",
+                    // S15P31E101-334 플랜 T2. 폼에는 몸무게가 없다
                     height = "163",
-                    // S15P31E101-237 플랜 T11. 시작 체중을 보여 준다
-                    startWeight = "61.4",
                     activityLevel = ActivityLevel.MODERATE,
                 ),
                 viewModel.form,
@@ -139,7 +138,7 @@ class ProfileViewModelTest {
                         gender = Gender.MALE,
                         birthDate = LocalDate.of(1990, 1, 2),
                         heightCm = BigDecimal("175.56"),
-                        startWeightKg = BigDecimal("61.4"),
+                        startWeightKg = SERVER_PROFILE.startWeightKg,
                         activityLevel = ActivityLevel.VERY_ACTIVE,
                     ),
                 ),
@@ -148,7 +147,6 @@ class ProfileViewModelTest {
             assertFalse(viewModel.uiState.value.isSaving)
             assertEquals("꾸기 왕", viewModel.form.nickname)
             assertEquals("175.56", viewModel.form.height)
-            assertEquals("61.4", viewModel.form.startWeight)
             assertEquals(listOf(ProfileEvent.Saved), events)
         }
 
@@ -176,7 +174,7 @@ class ProfileViewModelTest {
             assertTrue(repository.updatedProfiles.isEmpty())
         }
 
-    /** S15P31E101-237 플랜 T10. 몸무게는 입력 검사와 저장에서 빠지고, 시작 체중은 그대로 둔다 */
+    /** S15P31E101-237 플랜 T10, S15P31E101-334 플랜 T4. 몸무게는 입력 검사와 화면에서 빠지고, 저장하는 시작 체중은 불러온 값 그대로다 */
     @Test
     fun startWeightIsNotCheckedOrChanged() =
         runTest {
@@ -189,8 +187,7 @@ class ProfileViewModelTest {
             advanceUntilIdle()
 
             assertEquals(ProfileErrors(), viewModel.uiState.value.errors)
-            assertEquals(BigDecimal("61.4"), repository.updatedProfiles.single().startWeightKg)
-            assertEquals("61.4", viewModel.form.startWeight)
+            assertEquals(SERVER_PROFILE.startWeightKg, repository.updatedProfiles.single().startWeightKg)
         }
 
     @Test
@@ -340,6 +337,7 @@ class ProfileViewModelTest {
             assertFalse(viewModel.uiState.value.isSaving)
         }
 
+    /** S15P31E101-334 플랜 T5. 되살린 뒤 저장해도 시작 체중은 처음 불러온 값이다 */
     @Test
     fun restoresEditsWithoutReloading() =
         runTest {
@@ -357,6 +355,11 @@ class ProfileViewModelTest {
             assertEquals("고치는 중", restored.form.nickname)
             assertEquals(ActivityLevel.LIGHT, restored.form.activityLevel)
             assertEquals(1, repository.profileLoads)
+
+            restored.onSave()
+            advanceUntilIdle()
+
+            assertEquals(SERVER_PROFILE.startWeightKg, repository.updatedProfiles.single().startWeightKg)
         }
 
     private companion object {
