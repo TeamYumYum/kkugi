@@ -229,13 +229,24 @@ GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy
 | 단계 | 작업 | 언제 | 어디서 |
 |---|---|---|---|
 | verify | `verify-backend`(`./gradlew build` 뒤 계약 검사: `contracts/openapi.json`을 다시 생성해 커밋된 파일과 글자까지 비교. `backend/`·`contracts/` 변경 때), `verify-web`(lint·format:check·test:run·build), `verify-ai`(pytest), `verify-scripts`(pytest 2개), `verify-infra`(compose `config` 더미 값, `deploy.sh` 문법) | MR 파이프라인과 `main` 푸시. **바뀐 영역만**(`rules: changes`). 명령은 루트 README 검증 표와 같고, `verify-backend`만 계약 검사를 더 돈다(`backend/AGENTS.md` 2장 CI 전용) | 데이터 서버 Runner(태그 `kkugi`) |
-| deploy | `deploy`(`infra/deploy.sh`) | `main` 파이프라인에만 생기고 verify가 끝나면 **자동으로 돈다**. 즉 `main`에 병합하면 배포된다. 앱 코드가 바뀐 배포는 `/api`가 약 36초 끊기므로 **데모 직전에는 병합하지 않는다**. 실패하면 `main` 파이프라인이 빨갛게 된다 | 앱 서버 배포 Runner(태그 `deploy`) |
+| deploy | `deploy`(`infra/deploy.sh`) | `main` 파이프라인 중 서버 경로(`backend/`·`ai/`·`web/`·`infra/`·`.gitlab-ci.yml`)가 바뀐 것에만 생기고 verify가 끝나면 **자동으로 돈다**. 즉 서버를 바꾸는 병합은 곧 배포다. 앱 코드가 바뀐 배포는 `/api`가 약 36초 끊기므로 **데모 직전에는 병합하지 않는다**. 실패하면 `main` 파이프라인이 빨갛게 된다 | 앱 서버 배포 Runner(태그 `deploy`) |
 
 - 브랜치 푸시만으로는 파이프라인이 생기지 않는다(MR을 만들어야 돈다). MR 파이프라인에는 `mr-pipeline` 작업이 항상 생긴다. 병합 조건 "Pipelines must succeed"는 파이프라인이 없는 MR을 막기 때문이다(건너뛴 파이프라인 허용 옵션은 파이프라인이 없을 때는 효과가 없다. 2026-10-26 확인).
 - 파이프라인 녹색은 **바뀐 영역만** 통과했다는 뜻이다. 태그 커밋의 전체 검증(android 포함)은 Runbook 사전 조건대로 사람이 한다.
 - android 검증은 아직 없다. 데이터 서버 Runner 상한(build 4g·CPU 1.5)에서 실측한 뒤 넣는다. harness 검사(MR lint·Secret 탐지)의 CI 연결은 S15P31E101-15.
 - CI 변수에 Secret을 두지 않는다. 배포에 필요한 값은 앱 서버 `infra/.env`에 있다([Secret 규칙](../docs/secret-environment-variables.md) 7장).
 - 데이터 서버 Runner는 보호되지 않아 모든 브랜치의 작업을 돌리고, 작업이 인스턴스 자격 증명을 읽을 수 있다(아래 Runner 표). 그래서 Secret이 필요한 작업(배포)은 보호 Runner에서만 돈다.
+- `deploy`는 서버에서 도는 것(`backend/`·`ai/`·`web/`·`infra/`)이나 `.gitlab-ci.yml`이 바뀐 병합에만 생긴다(S15P31E101-323). docs·android·contracts만 바뀐 병합은 서버가 바뀌지 않아 배포하지 않는다. 검사 작업 없이 `deploy`만 있는 파이프라인이 앞 파이프라인의 검사가 끝나기 전에 앞 변경까지 싣고 배포하는 일을 막기 위해서다. 배포하는 병합은 모두 검사 Runner(동시 작업 1개, 먼저 온 순서)에 줄을 서므로 병합 순서대로 배포된다.
+- `main` 파이프라인은 새 병합이 와도 취소하지 않는다(workflow `auto_cancel: on_new_commit: none`, S15P31E101-323). 검사는 직전 커밋 대비 바뀐 영역만 돌므로, 취소되면 그 커밋의 변경이 검사 없이 다음 배포에 실린다(10-27~28에 `verify-backend` 4번, `verify-web` 2번이 이렇게 취소됐다). 병합이 몰리면 `main` 파이프라인이 줄을 서서 배포가 늦어진다. MR 파이프라인은 지금처럼 새 커밋이 오면 취소한다.
+- 한계: 앞 `main` 파이프라인이 **실패**해도, 다른 영역만 바꾼 다음 병합의 파이프라인은 그 검사 없이 녹색이 되어 앞 변경까지 배포한다. 이를 막는 일(마지막 배포 커밋 기준으로 검사 범위 정하기)은 S15P31E101-324다.
+- 운영 규칙: `main` 파이프라인이 빨간색이면 **어느 작업이 실패했는지 먼저 본다.**
+  - `verify-*` 실패: 검사가 실패해 그 파이프라인은 배포하지 않았다. 운영은 이전 버전 그대로다. 고치는 MR을 먼저 병합하고 다른 병합은 멈춘다.
+  - `deploy` 실패(백업·웹 빌드·health 시간 초과 등): **운영이 고장 났을 수 있다.** `deploy.sh`는 컨테이너를 바꾼 뒤 health를 보므로 이미 새 버전이 떠 있을 수 있다(10-27 Flyway 장애). 먼저 `/api` 응답을 확인하고, 고칠 때까지 **서버 경로를 바꾸는 병합은 멈춘다**(그 병합이 고장 난 커밋을 포함한 `main`을 다시 배포한다).
+  - `deploy`가 "outdated"(더 새 배포가 이미 있음)로 실패: 보통은 결함이 아니다. 병합을 멈추지 않는다. 다만 **롤백한 뒤**라면 그 커밋(예: 롤백 전에 병합해 둔 핫픽스)이 배포되지 않은 채 남은 것이다. Deployments에서 마지막 성공 배포가 이 커밋을 포함하는지 보고, 포함하지 않으면 `main`에서 Run pipeline으로 다시 배포한다.
+- 고치는 방법은 다음 기준으로 고른다.
+  - 계약 파일만 어긋났다(코드는 정상): 최신 `main`에서 계약을 다시 생성하는 MR만 병합한다. 롤백하지 않는다.
+  - 운영이 고장 났고 원인이 분명해 곧 고칠 수 있다: 핫픽스 MR을 병합한다. 검사와 배포에 약 10분이 걸리고, 앞에 줄 선 `main` 파이프라인이 있으면 그 대기 시간이 더해진다.
+  - 원인을 모르거나 오래 걸린다: 먼저 롤백으로 살린 뒤 핫픽스한다. 롤백은 **Deployments → production의 Rollback**을 기본으로 한다. 새 배포 기록이 생겨, **롤백 전에 만들어진** `main` 파이프라인이 고장 난 커밋을 다시 배포하려 하면 "outdated"로 막힌다. 롤백 뒤에 병합되는 서버 변경은 고장 난 커밋을 포함한 `main`을 다시 배포하므로, 핫픽스가 들어갈 때까지 **서버 경로를 바꾸는 병합을 멈춘다**. 앱 서버에서 `sh infra/deploy.sh <정상 커밋>`으로 직접 할 때는 GitLab이 그 배포를 모르므로 **먼저 배포 Runner를 일시 정지하고 도는 `deploy`를 취소**한다. 사이에 병합된 다른 변경도 잠깐 빠진다. 어떤 롤백 절차(A 코드만, B DB 복원, C 앞으로 고치기)를 쓸지는 [롤백 Runbook](../docs/operations/runbooks/rollback.md)의 "먼저 판단할 것" 표로 정한다. 마이그레이션이 적용됐다고 곧바로 DB를 복원하지 않는다.
 
 ### 배포 Runner (앱 서버)
 
@@ -245,7 +256,7 @@ GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy
 | 종류 | 프로젝트 Runner `kkugi-app-deploy`, 태그 `deploy`, 태그 없는 작업 안 받음, 이 프로젝트에 잠금, **보호 Runner**(`main` 같은 보호 브랜치의 작업만 받는다) |
 | 실행기 | shell, `ubuntu` 사용자(체크아웃 `~/kkugi`·`infra/.env`·`~/backup`의 소유자). 작업은 clone 없이(`GIT_STRATEGY: none`) `~/kkugi`에서 `infra/deploy.sh`를 돌린다 |
 | 통신 | GitLab으로 나가는 연결만 쓴다. 인바운드 포트를 열지 않는다 |
-| 배포 시점 | `main` 병합마다 자동. 배포를 멈춰야 하면 Settings → CI/CD → Runners에서 이 Runner를 일시 정지(pause)한다. 그러면 `deploy` 작업이 대기 상태로 남고 Runner를 다시 켜면 이어서 돈다 |
+| 배포 시점 | 서버 경로가 바뀐 `main` 병합마다 자동(docs·android·contracts만 바뀐 병합은 배포하지 않는다). 배포를 멈춰야 하면 Settings → CI/CD → Runners에서 이 Runner를 일시 정지(pause)한다. 그러면 `deploy` 작업이 대기 상태로 남고 Runner를 다시 켜면 이어서 돈다 |
 | 받아들인 위험 | `main` 파이프라인을 바꿀 수 있는 Maintainer는 이 Runner로 앱 서버 전체를 바꿀 수 있다(무비밀번호 `sudo`, 데이터 서버 터널 개인키 포함). `docker` 그룹이 root 상당이라 전용 사용자를 만들어도 줄지 않는다 |
 | 옛 파이프라인 | GitLab "Prevent outdated deployment jobs"가 켜져 있다. 더 새 커밋이 배포된 뒤에는 옛 `main` 파이프라인의 `deploy`를 누를 수 없다. 이전 커밋으로 돌리려면 Deployments → production의 Rollback(환경 페이지)이나 서버에서 `sh infra/deploy.sh <태그>`([롤백 Runbook](../docs/operations/runbooks/rollback.md)) |
 
@@ -276,7 +287,7 @@ GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy
 | 위치 | 데이터 서버 `gitlab-runner` 서비스(`gitlab/gitlab-runner:v18.11.4`, lab.ssafy.com GitLab 18.11에 맞춤) |
 | 종류 | 프로젝트 Runner `kkugi-data-16gb`, 이 프로젝트에 잠금(locked), 태그 `kkugi`·`docker`, 태그 없는 작업도 받음. **보호되지 않음**: 모든 브랜치·MR의 작업을 실행한다. 배포처럼 Secret을 쓰는 작업은 보호 Runner에서만 돈다(S15P31E101-244, 위 배포 Runner 절) |
 | 실행기 | Docker. 기본 이미지 `alpine:3.24`. 작업마다 새 컨테이너 |
-| 자원 상한 | 동시 작업 1개. build 컨테이너 메모리 4GB(스왑 포함)·CPU 1.5개, `services:` 컨테이너는 작업당 1개까지(`services_limit`), 메모리 2GB(스왑 포함)·CPU 0.5개. 작업 합계가 CPU 2개·메모리 6GB라 vCPU 4개·15GB 중 DB 몫이 남는다. 서비스가 더 필요하면 후속 항목에서 실측 뒤 올린다 |
+| 자원 상한 | 동시 작업 1개. **`main` 배포 순서가 이 값에 기댄다**(S15P31E101-323): 배포하는 `main` 파이프라인은 모두 이 Runner 줄에 서서 먼저 온 순서로 검사를 마치므로 병합 순서대로 배포된다. 동시 작업을 늘리거나 태그 `kkugi` Runner를 더하면 짧은 검사가 먼저 끝나 앞 병합의 변경이 검사 전에 배포될 수 있으니, 그때는 배포 순서 장치(S15P31E101-324)를 먼저 둔다. build 컨테이너 메모리 4GB(스왑 포함)·CPU 1.5개, `services:` 컨테이너는 작업당 1개까지(`services_limit`), 메모리 2GB(스왑 포함)·CPU 0.5개. 작업 합계가 CPU 2개·메모리 6GB라 vCPU 4개·15GB 중 DB 몫이 남는다. 서비스가 더 필요하면 후속 항목에서 실측 뒤 올린다 |
 | 격리 | Docker 소켓은 Runner 컨테이너에만 있고 작업 컨테이너에는 없다. 작업은 `privileged` 없이 기본 bridge 네트워크에서 돌아 데이터 서버의 MySQL·Redis·MLflow(`127.0.0.1`, compose 네트워크)에 닿지 않는다. 인스턴스 메타데이터(`169.254.169.254`)에는 닿는다. 막으려면 iptables 조작이 필요한데 SSAFY 공지가 금지하므로(서버 배치 절) 막지 않는다. 그래서 인스턴스 IAM 역할(Lightsail 기본 역할)의 임시 자격 증명을 작업이 읽을 수 있다. 이 위험을 받아들인다 |
 | 설정·토큰 | Runner 볼륨의 `/etc/gitlab-runner/config.toml`(권한 600)에만 있다. 저장소·`.env`·채널에 두지 않는다 |
 
