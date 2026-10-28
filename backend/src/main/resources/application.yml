@@ -44,6 +44,8 @@ kkugi:
     refresh-ttl-days: ${AUTH_REFRESH_TTL_DAYS:14}
     # 개발용 이메일 로그인(EMAIL_DEV). 운영 compose에는 이 변수를 두지 않는다
     dev-login-enabled: ${AUTH_DEV_LOGIN_ENABLED:false}
+    # Play 심사용 테스트 계정 비밀번호(Secret). 비어 있으면 심사용 로그인이 404로 닫힌다(docs/design/auth.md 5.7)
+    review-login-password: ${AUTH_REVIEW_LOGIN_PASSWORD:}
   oauth:
     kakao:
       user-info-uri: https://kapi.kakao.com/v2/user/me

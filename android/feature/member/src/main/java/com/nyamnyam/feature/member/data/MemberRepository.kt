@@ -45,6 +45,16 @@ interface MemberRepository {
         socialName: String?,
     ): LoginResult
 
+    /**
+     * Play 심사용 테스트 계정으로 서버에 로그인한다(docs/design/auth.md 5.7, S15P31E101-312). 성공하면 소셜 로그인과 같이 토큰과
+     * 온보딩 여부를 저장한다. 제공자는 `review`로 덮어써 "최근 로그인" 표시와 카카오 로그아웃·연결 끊기에 걸리지 않는다.
+     * 실패는 예외 대신 [LoginResult.Failure]로 돌려준다.
+     */
+    suspend fun loginWithReviewAccount(
+        loginId: String,
+        password: String,
+    ): LoginResult
+
     /** 마지막으로 로그인한 제공자. 로그인 화면의 "최근 로그인" 표시에 쓴다 */
     suspend fun lastLoginProvider(): SocialProvider?
 

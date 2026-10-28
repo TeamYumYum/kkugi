@@ -296,6 +296,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/login/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 심사용 테스트 계정 로그인
+         * @description Play 심사원이 고정 아이디와 비밀번호로 로그인한다. 비밀번호 설정이 없는 환경에서는 404다. 오류: INVALID_INPUT 400, AUTH_REVIEW_LOGIN_INVALID 401, NOT_FOUND 404
+         */
+        post: operations["loginWithReviewAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login/dev": {
         parameters: {
             query?: never;
@@ -714,6 +734,19 @@ export interface components {
             data?: components["schemas"]["WeeklyWorkoutGoalResponse"];
             error?: components["schemas"]["ErrorDetail"];
         };
+        WeeklyWorkoutGoalProgress: {
+            /**
+             * Format: int32
+             * @description 이번 주 인정 운동 횟수. 판정과 같은 규칙(전체 세트의 40% 이상 완료, 하루 최대 2회, 그 주 안에 서버에 처음 저장)으로 조회할 때 센다. 목표를 넘겨도 계속 늘어난다
+             * @example 2
+             */
+            countedCount: number;
+            /**
+             * @description 인정 횟수가 이번 주 목표 이상인가
+             * @example false
+             */
+            achieved: boolean;
+        };
         WeeklyWorkoutGoalResponse: {
             /**
              * @description 목표를 정한 적이 있는가. 거짓이면 폰은 목표 설정을 안내한다
@@ -724,6 +757,8 @@ export interface components {
             thisWeek: components["schemas"]["WeeklyWorkoutGoalWeek"] | null;
             /** @description 다음 주에 적용될 목표. 이번 주에 바꾼 값이 있으면 그 값이다. 정한 적이 없으면 null */
             nextWeek: components["schemas"]["WeeklyWorkoutGoalWeek"] | null;
+            /** @description 이번 주 진행. 정한 적이 없거나 운동 기록을 일시적으로 세지 못했으면 null */
+            progress: components["schemas"]["WeeklyWorkoutGoalProgress"] | null;
         };
         WeeklyWorkoutGoalWeek: {
             /**
@@ -1449,6 +1484,12 @@ export interface components {
              * @enum {string}
              */
             role?: "USER" | "ADMIN";
+        };
+        ReviewLoginRequest: {
+            /** @description 심사용 테스트 계정 아이디 */
+            loginId: string;
+            /** @description 심사용 테스트 계정 비밀번호 */
+            password: string;
         };
         DevLoginRequest: {
             /**
@@ -3108,6 +3149,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SocialLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLoginResponse"];
+                };
+            };
+        };
+    };
+    loginWithReviewAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewLoginRequest"];
             };
         };
         responses: {

@@ -1003,6 +1003,36 @@
         }
       }
     },
+    "/api/v1/auth/login/review" : {
+      "post" : {
+        "tags" : [ "Auth" ],
+        "summary" : "심사용 테스트 계정 로그인",
+        "description" : "Play 심사원이 고정 아이디와 비밀번호로 로그인한다. 비밀번호 설정이 없는 환경에서는 404다. 오류: INVALID_INPUT 400, AUTH_REVIEW_LOGIN_INVALID 401, NOT_FOUND 404",
+        "operationId" : "loginWithReviewAccount",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewLoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseLoginResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login/dev" : {
       "post" : {
         "tags" : [ "Auth" ],
@@ -3173,6 +3203,24 @@
           }
         },
         "required" : [ "accessToken", "memberId", "onboarded", "refreshToken" ]
+      },
+      "ReviewLoginRequest" : {
+        "type" : "object",
+        "properties" : {
+          "loginId" : {
+            "type" : "string",
+            "description" : "심사용 테스트 계정 아이디",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "password" : {
+            "type" : "string",
+            "description" : "심사용 테스트 계정 비밀번호",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "loginId", "password" ]
       },
       "DevLoginRequest" : {
         "type" : "object",

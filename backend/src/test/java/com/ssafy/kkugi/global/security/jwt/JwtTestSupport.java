@@ -17,7 +17,7 @@ public final class JwtTestSupport {
     private JwtTestSupport() {}
 
     public static AuthProperties properties(String secret) {
-        return new AuthProperties(secret, 30, 14, false);
+        return new AuthProperties(secret, 30, 14, false, null);
     }
 
     public static JwtTokenService tokenService(String secret, Clock clock) {

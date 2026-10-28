@@ -11,6 +11,12 @@ internal object LoginTexts {
     const val KAKAO = "카카오 로그인"
     const val GOOGLE = "Google로 계속하기"
     const val RECENT = "최근 로그인"
+    const val REVIEW_LINK = "테스트 계정으로 로그인"
+    const val REVIEW_TITLE = "테스트 계정으로 로그인"
+    const val REVIEW_DESCRIPTION = "앱 심사용 계정이에요. 안내받은 아이디와 비밀번호를 넣어 주세요"
+    const val REVIEW_ID = "아이디"
+    const val REVIEW_PASSWORD = "비밀번호"
+    const val REVIEW_CONFIRM = "로그인"
     const val TERMS = "시작하면 서비스 이용약관과 개인정보 처리방침에\n동의하는 것으로 봐요"
 
     fun message(message: LoginMessage): String =
@@ -19,6 +25,8 @@ internal object LoginTexts {
             LoginMessage.NETWORK -> "인터넷 연결을 확인하고 다시 시도해 주세요"
             LoginMessage.NOT_CONFIGURED -> "이 빌드에는 로그인 키가 없어요. android/local.properties를 확인해 주세요"
             LoginMessage.EXPIRED -> "로그인이 만료됐어요. 다시 로그인해 주세요"
+            LoginMessage.REVIEW_INVALID -> "아이디나 비밀번호가 맞지 않아요"
+            LoginMessage.REVIEW_UNAVAILABLE -> "지금은 테스트 계정으로 로그인할 수 없어요"
             LoginMessage.WITHDRAWN -> "탈퇴가 끝났어요. 같은 계정으로 로그인하면 새로 시작해요"
         }
 }

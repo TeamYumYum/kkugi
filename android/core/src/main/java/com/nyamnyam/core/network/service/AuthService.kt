@@ -4,6 +4,7 @@ import com.nyamnyam.core.network.generated.model.ApiResponseLoginResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseTokenResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseVoid
 import com.nyamnyam.core.network.generated.model.RefreshTokenRequest
+import com.nyamnyam.core.network.generated.model.ReviewLoginRequest
 import com.nyamnyam.core.network.generated.model.SocialLoginRequest
 import retrofit2.Response
 import retrofit2.http.Body
@@ -20,6 +21,15 @@ interface AuthService {
     suspend fun login(
         @Path("provider") provider: String,
         @Body body: SocialLoginRequest,
+    ): Response<ApiResponseLoginResponse>
+
+    /**
+     * Play 심사용 테스트 계정으로 로그인한다(인증 설계 5.7, S15P31E101-312). 응답은 소셜 로그인과 같다.
+     * 오류: `AUTH_REVIEW_LOGIN_INVALID` 401(아이디나 비밀번호가 틀림), `NOT_FOUND` 404(서버에 심사용 로그인이 꺼짐), `INVALID_INPUT` 400
+     */
+    @POST("api/v1/auth/login/review")
+    suspend fun loginWithReviewAccount(
+        @Body body: ReviewLoginRequest,
     ): Response<ApiResponseLoginResponse>
 
     /**

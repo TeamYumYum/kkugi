@@ -21,12 +21,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -37,13 +42,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.nyamnyam.designsystem.component.KkugiAlertDialog
 import com.nyamnyam.designsystem.component.KkugiBadge
 import com.nyamnyam.designsystem.component.KkugiBadgeTone
 import com.nyamnyam.designsystem.component.KkugiBadgeVariant
+import com.nyamnyam.designsystem.component.KkugiButton
+import com.nyamnyam.designsystem.component.KkugiButtonSize
+import com.nyamnyam.designsystem.component.KkugiButtonVariant
 import com.nyamnyam.designsystem.component.KkugiSnackbarHost
+import com.nyamnyam.designsystem.component.KkugiTextField
 import com.nyamnyam.designsystem.icon.KkugiIcon
 import com.nyamnyam.designsystem.icon.KkugiIcons
 import com.nyamnyam.designsystem.theme.KkugiTheme
@@ -83,18 +96,21 @@ private val PROGRESS_STROKE = 2.dp
  * 상태와 콜백만 받는 무상태 화면. ViewModel은 받지 않는다(규칙 screen-no-viewmodel-param).
  * 화면 설계 `login`을 따른다. 꾸기 그림, 제목, 설명을 가운데에 두고, 아래에 카카오·구글 버튼과 약관 안내를 둔다.
  * 로그인 중에는 두 버튼을 모두 막고 누른 버튼에 진행 표시를 띄운다.
+ * 약관 안내 아래의 "테스트 계정으로 로그인"은 Play 심사원용이다. 누르면 아이디·비밀번호 대화상자가 열린다(S15P31E101-312).
  */
 @Composable
 fun LoginScreen(
     uiState: LoginUiState,
     onKakaoClick: () -> Unit,
     onGoogleClick: () -> Unit,
+    onReviewLogin: (loginId: String, password: String) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val spacing = KkugiTheme.spacing
     val colors = KkugiTheme.colors
     val typography = KkugiTheme.typography
+    var reviewDialogOpen by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(colors.bgLayerDefault)) {
         // 세로 화면에서는 꾸기 영역을 가운데에, 버튼을 바닥에 둔다. 가로 화면처럼 높이가 모자라면 전체를 스크롤한다
         Column(
@@ -163,12 +179,64 @@ fun LoginScreen(
                     style = typography.t2,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(modifier = Modifier.height(spacing.x6))
+                KkugiButton(
+                    text = LoginTexts.REVIEW_LINK,
+                    onClick = { reviewDialogOpen = true },
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    size = KkugiButtonSize.Medium,
+                    variant = KkugiButtonVariant.Ghost,
+                    enabled = !uiState.isBusy,
+                    loading = uiState.reviewSigningIn,
+                )
+                Spacer(modifier = Modifier.height(spacing.x4))
             }
+        }
+        if (reviewDialogOpen) {
+            ReviewLoginDialog(
+                onDismiss = { reviewDialogOpen = false },
+                onSubmit = { loginId, password ->
+                    reviewDialogOpen = false
+                    onReviewLogin(loginId, password)
+                },
+            )
         }
         KkugiSnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter).padding(start = spacing.x2, end = spacing.x2, bottom = spacing.x6),
+        )
+    }
+}
+
+/**
+ * 심사용 테스트 계정 입력 대화상자. 두 칸이 모두 차야 로그인한다. 비밀번호는 가려서 보이고, 화면이 다시 만들어지면 비밀번호만 다시 넣는다.
+ */
+@Composable
+private fun ReviewLoginDialog(
+    onDismiss: () -> Unit,
+    onSubmit: (loginId: String, password: String) -> Unit,
+) {
+    var loginId by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    KkugiAlertDialog(
+        title = LoginTexts.REVIEW_TITLE,
+        onDismissRequest = onDismiss,
+        confirmText = LoginTexts.REVIEW_CONFIRM,
+        onConfirm = { if (loginId.isNotBlank() && password.isNotEmpty()) onSubmit(loginId, password) },
+        description = LoginTexts.REVIEW_DESCRIPTION,
+        destructive = false,
+    ) {
+        KkugiTextField(
+            value = loginId,
+            onValueChange = { loginId = it },
+            label = LoginTexts.REVIEW_ID,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+        )
+        KkugiTextField(
+            value = password,
+            onValueChange = { password = it },
+            label = LoginTexts.REVIEW_PASSWORD,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            visualTransformation = PasswordVisualTransformation(),
         )
     }
 }
@@ -230,7 +298,12 @@ private const val DISABLED_ALPHA = 0.5f
 @Composable
 private fun LoginScreenPreview() {
     KkugiTheme {
-        LoginScreen(uiState = LoginUiState(recentProvider = SocialProvider.KAKAO), onKakaoClick = {}, onGoogleClick = {})
+        LoginScreen(
+            uiState = LoginUiState(recentProvider = SocialProvider.KAKAO),
+            onKakaoClick = {},
+            onGoogleClick = {},
+            onReviewLogin = { _, _ -> },
+        )
     }
 }
 
@@ -238,6 +311,11 @@ private fun LoginScreenPreview() {
 @Composable
 private fun LoginScreenSigningInPreview() {
     KkugiTheme {
-        LoginScreen(uiState = LoginUiState(signingIn = SocialProvider.GOOGLE), onKakaoClick = {}, onGoogleClick = {})
+        LoginScreen(
+            uiState = LoginUiState(signingIn = SocialProvider.GOOGLE),
+            onKakaoClick = {},
+            onGoogleClick = {},
+            onReviewLogin = { _, _ -> },
+        )
     }
 }

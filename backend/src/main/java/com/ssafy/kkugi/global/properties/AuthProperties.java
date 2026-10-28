@@ -17,6 +17,8 @@ import org.springframework.validation.annotation.Validated;
  * @param accessTtlMinutes 액세스 토큰 수명(분). 기본 30
  * @param refreshTtlDays 리프레시 토큰 수명(일). 기본 14. 재발급할 때마다 새로 시작한다(Q-MEMBER-03)
  * @param devLoginEnabled 개발용 이메일 로그인 엔드포인트 등록 여부. 기본 false
+ * @param reviewLoginPassword Play 심사용 테스트 계정의 비밀번호. 환경 변수 {@code AUTH_REVIEW_LOGIN_PASSWORD}. 비어
+ *     있으면 심사용 로그인이 꺼진다(docs/design/auth.md 5.7절). Secret이라 기본값을 두지 않는다
  */
 @ConfigurationProperties(prefix = "kkugi.auth")
 @Validated
@@ -24,7 +26,8 @@ public record AuthProperties(
         @NotBlank String jwtSecret,
         @DefaultValue("30") @Positive long accessTtlMinutes,
         @DefaultValue("14") @Positive long refreshTtlDays,
-        @DefaultValue("false") boolean devLoginEnabled) {
+        @DefaultValue("false") boolean devLoginEnabled,
+        String reviewLoginPassword) {
 
     public Duration accessTtl() {
         return Duration.ofMinutes(accessTtlMinutes);
@@ -32,5 +35,17 @@ public record AuthProperties(
 
     public Duration refreshTtl() {
         return Duration.ofDays(refreshTtlDays);
+    }
+
+    /** 심사용 로그인이 켜졌는지. 비밀번호 설정이 비어 있지 않을 때만 켜진다. */
+    public boolean reviewLoginEnabled() {
+        return reviewLoginPassword != null && !reviewLoginPassword.isBlank();
+    }
+
+    /** Secret이 로그에 찍히지 않게 서명 키와 심사용 비밀번호를 가린다. */
+    @Override
+    public String toString() {
+        return "AuthProperties[accessTtlMinutes=%d, refreshTtlDays=%d, devLoginEnabled=%s, reviewLoginEnabled=%s]"
+                .formatted(accessTtlMinutes, refreshTtlDays, devLoginEnabled, reviewLoginEnabled());
     }
 }

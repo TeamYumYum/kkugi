@@ -7,12 +7,14 @@ import com.nyamnyam.feature.member.data.model.SocialProvider
  *
  * @property recentProvider 마지막으로 로그인한 제공자. 그 버튼에 "최근 로그인"을 붙인다
  * @property signingIn 로그인 중인 제공자. 그동안 두 버튼을 모두 막는다
+ * @property reviewSigningIn 심사용 테스트 계정으로 로그인 중이다. 그동안 모든 로그인 버튼을 막는다(S15P31E101-312)
  */
 data class LoginUiState(
     val recentProvider: SocialProvider? = null,
     val signingIn: SocialProvider? = null,
+    val reviewSigningIn: Boolean = false,
 ) {
-    val isBusy: Boolean get() = signingIn != null
+    val isBusy: Boolean get() = signingIn != null || reviewSigningIn
 }
 
 /** 화면이 한 번만 처리하는 일. */
@@ -40,6 +42,12 @@ enum class LoginMessage {
 
     /** 재발급이 거절돼 로그아웃됐다. 로그인 화면에 들어올 때 한 번 보인다(Q-MEMBER-03, S15P31E101-134) */
     EXPIRED,
+
+    /** 심사용 테스트 계정의 아이디나 비밀번호가 틀렸다(S15P31E101-312) */
+    REVIEW_INVALID,
+
+    /** 서버에 심사용 테스트 계정 로그인이 꺼져 있다 */
+    REVIEW_UNAVAILABLE,
 
     /** 탈퇴로 로그아웃됐다. 이 폰에서 탈퇴했거나 다른 기기에서 탈퇴했다. 로그인 화면에 들어올 때 한 번 보인다(S15P31E101-286 설계 결정 8) */
     WITHDRAWN,
