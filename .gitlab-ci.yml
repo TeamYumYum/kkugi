@@ -69,6 +69,40 @@ verify-ai:
     - pip install -q -r ai/requirements.txt
     - python -m pytest ai/tests -q
 
+# android 검증(S15P31E101-274). 지금은 실측용이다. 단계마다 걸린 시간과 작업 컨테이너의 메모리 최고치를 찍는다. 최종 모양은 실측 뒤 플랜에서 정한다.
+# android/gradle.properties의 -Xmx4g는 작업 상한(4g)과 같아 OOM이 나므로, 사용자 홈 gradle.properties(프로젝트 것보다 우선)로 덮는다.
+verify-android:
+  stage: verify
+  image: ghcr.io/cirruslabs/android-sdk:36   # JDK 21 + SDK platform 36 + build-tools 36.0.0
+  variables:
+    GRADLE_USER_HOME: $CI_PROJECT_DIR/.gradle-home
+  cache:
+    key: gradle-android
+    paths: [.gradle-home/caches, .gradle-home/wrapper]
+  rules:
+    - changes: [android/**/*, contracts/**/*, .gitlab-ci.yml]
+  script:
+    - |
+      mkdir -p .gradle-home
+      printf '%s\n' 'org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' 'kotlin.compiler.execution.strategy=in-process' 'org.gradle.workers.max=2' > .gradle-home/gradle.properties
+      cg=/sys/fs/cgroup
+      echo "## 환경 nproc=$(nproc) memory.max=$(cat $cg/memory.max) java=$(java -version 2>&1 | head -1)"
+      fail=0
+      step() {
+        name=$1; shift; s=$(date +%s)
+        android/gradlew -p android --console=plain "$@" || { echo "## $name 실패"; fail=1; }
+        echo "## $name $(( $(date +%s) - s ))초 peak=$(( $(cat $cg/memory.peak) / 1048576 ))MiB $(grep oom_kill $cg/memory.events)"
+      }
+      step "1 설정" help
+      step "2 컴파일" compileDebugUnitTestKotlin compileReleaseUnitTestKotlin :konsist-test:compileTestKotlin
+      step "3 단위테스트" testDebugUnitTest testReleaseUnitTest
+      step "4 lint" lint
+      step "5 ktlint" ktlintCheck
+      step "6 konsist" :konsist-test:test
+      step "7 README" :app:check :core:check :designsystem:check :wear:check :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check :konsist-test:test
+      echo "## 캐시 $(du -sh .gradle-home/caches | cut -f1) robolectric=$(du -sh ~/.m2/repository/org/robolectric 2>/dev/null | cut -f1)"
+      exit $fail
+
 verify-scripts:
   stage: verify
   image: python:3.12   # agent_records 테스트가 git을 쓴다. slim에는 없다
