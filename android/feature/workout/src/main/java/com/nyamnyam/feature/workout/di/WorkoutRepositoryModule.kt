@@ -12,6 +12,8 @@ import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.WorkoutLocalDataCleaner
 import com.nyamnyam.feature.workout.data.WorkoutRepository
 import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
+import com.nyamnyam.feature.workout.data.upload.WorkManagerUploadScheduler
+import com.nyamnyam.feature.workout.data.upload.WorkoutUploadScheduler
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -48,6 +50,9 @@ abstract class WorkoutRepositoryModule {
     @Binds
     @IntoSet
     abstract fun bindWorkoutLocalDataCleaner(cleaner: WorkoutLocalDataCleaner): MemberLocalDataCleaner
+
+    @Binds
+    abstract fun bindWorkoutUploadScheduler(scheduler: WorkManagerUploadScheduler): WorkoutUploadScheduler
 
     companion object {
         /**

@@ -4,7 +4,9 @@ import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseVoid
+import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutSessionUploadResponse
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
+import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -14,7 +16,7 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-/** Workout 운동 목록·루틴 API(`contracts/openapi.json`의 Workout 태그). 만들고 부르는 방법은 android/README.md "서버 호출"을 따른다. */
+/** Workout 운동 목록·루틴·기록 업로드 API(`contracts/openapi.json`의 Workout 태그). 만들고 부르는 방법은 android/README.md "서버 호출"을 따른다. */
 interface WorkoutService {
     /**
      * 제공 중인 운동을 한국어 이름순으로 한 페이지 받는다. 폰은 전체 사본만 받으므로 검색 조건(keyword, bodyPart)은 두지 않았다.
@@ -60,4 +62,14 @@ interface WorkoutService {
     suspend fun deleteRoutine(
         @Path("routineId") routineId: Long,
     ): Response<ApiResponseVoid>
+
+    /**
+     * 끝난 운동 기록을 올린다. 새 기록은 201, 같은 clientUuid·같은 내용의 재전송은 200이다(API 규약 7장). 백그라운드 전송만 부른다(S15P31E101-100).
+     * 오류: INVALID_INPUT 400, WORKOUT_SESSION_CONTENT_CONFLICT·WORKOUT_SESSION_DELETED·WORKOUT_SESSION_CLIENT_UUID_CONFLICT·
+     * WORKOUT_SCHEDULE_ALREADY_COMPLETED 409, 최초 저장 경합 500
+     */
+    @POST("api/v1/workout-sessions")
+    suspend fun uploadSession(
+        @Body body: WorkoutSessionUploadRequest,
+    ): Response<ApiResponseWorkoutSessionUploadResponse>
 }

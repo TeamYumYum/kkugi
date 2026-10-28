@@ -103,6 +103,9 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     // 카카오 SDK 초기화(KakaoSdk.init)와 카카오계정 로그인 리다이렉트 Activity(S15P31E101-133)
     implementation(libs.kakao.sdk.user)
+    // WorkManager가 Hilt로 워커를 만들게 한다(ADR-0006, S15P31E101-100)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
 }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:name=".NyamApplication"
@@ -32,6 +33,18 @@
                     android:scheme="${kakaoScheme}" />
             </intent-filter>
         </activity>
+
+        <!-- WorkManager는 NyamApplication이 HiltWorkerFactory로 초기화한다(ADR-0006, S15P31E101-100). 기본 초기화를 뺀다 -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
     </application>
 
 </manifest>

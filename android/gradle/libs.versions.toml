@@ -35,6 +35,8 @@ googleid = "1.1.1"
 room = "2.8.3"
 # 운동 그림을 S3 공개 URL에서 받아 그린다(S15P31E101-265). 3.4부터 Kotlin 2.3·2.4 메타데이터라 Kotlin 2.2.21이 읽지 못한다. Kotlin을 올릴 때 함께 올린다
 coil = "3.3.0"
+# 운동 기록 자동 업로드(S15P31E101-100). 워커 주입은 androidx-hilt 키의 hilt-work를 쓴다(ADR-0006)
+work = "2.11.2"
 konsist = "0.17.3"
 junit = "4.13.2"
 # Compose UI 테스트를 JVM에서 돌린다(S15P31E101-197). API 36 런타임을 지원하는 4.16 계열의 수정판이다. API 37 지원을 더한 4.17은 필요하지 않아 쓰지 않는다
@@ -53,6 +55,10 @@ androidx-wear-compose-foundation = { module = "androidx.wear.compose:compose-fou
 androidx-wear-compose-material3 = { module = "androidx.wear.compose:compose-material3", version.ref = "wear-compose" }
 androidx-wear-compose-navigation = { module = "androidx.wear.compose:compose-navigation", version.ref = "wear-compose" }
 androidx-hilt-lifecycle-viewmodel-compose = { module = "androidx.hilt:hilt-lifecycle-viewmodel-compose", version.ref = "androidx-hilt" }
+androidx-hilt-work = { module = "androidx.hilt:hilt-work", version.ref = "androidx-hilt" }
+androidx-hilt-compiler = { module = "androidx.hilt:hilt-compiler", version.ref = "androidx-hilt" }
+androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
 retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }
