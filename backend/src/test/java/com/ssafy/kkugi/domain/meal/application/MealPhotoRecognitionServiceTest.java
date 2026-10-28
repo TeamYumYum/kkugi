@@ -11,6 +11,7 @@ import static org.mockito.Mockito.never;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.Failed;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.Recognized;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.RecognizedFood;
+import com.ssafy.kkugi.domain.meal.model.ExifFixtures;
 import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodAmount;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
@@ -19,6 +20,7 @@ import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognitionRepository;
 import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
 import com.ssafy.kkugi.domain.meal.model.PhotoFixtures;
 import com.ssafy.kkugi.domain.meal.model.PhotoFormat;
+import com.ssafy.kkugi.domain.meal.model.PhotoGpsRemover;
 import com.ssafy.kkugi.domain.meal.model.RecognitionCandidate;
 import com.ssafy.kkugi.domain.meal.model.RecognitionFailure;
 import com.ssafy.kkugi.domain.meal.model.RecognitionModel;
@@ -103,6 +105,21 @@ class MealPhotoRecognitionServiceTest {
 
         assertThat(recognition.getCandidates())
                 .allSatisfy(candidate -> assertThat(candidate.isListed()).isFalse());
+    }
+
+    // S15P31E101-328 T5
+    @Test
+    void 인식_서버와_저장소는_GPS를_지운_사진을_받는다() {
+        given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
+        byte[] source = ExifFixtures.jpegWithGps();
+        byte[] withoutGps = PhotoGpsRemover.remove(source, PhotoFormat.JPEG);
+        assertThat(ExifFixtures.hasGpsValue(withoutGps)).isFalse();
+
+        MealPhotoRecognition recognition = service.recognize(MEMBER, source);
+        flushAndClear();
+
+        then(recognizer).should().recognize(withoutGps, PhotoFormat.JPEG);
+        assertThat(service.photo(MEMBER, recognition.getId()).getContent()).isEqualTo(withoutGps);
     }
 
     @Test

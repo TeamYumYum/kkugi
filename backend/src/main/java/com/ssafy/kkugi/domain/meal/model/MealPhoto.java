@@ -23,6 +23,8 @@ import org.hibernate.type.SqlTypes;
  * 않는다. 만든 뒤 바뀌지 않고 지우지 않는다(REQ-NF-09, Q-MEAL-12).
  *
  * <p>바이트는 업무 DB에 둔다(S15P31E101-174 플랜 D1, 가정). {@link #getContent()}는 복사하지 않은 배열을 돌려주므로 고치지 않는다.
+ *
+ * <p>촬영 위치(GPS)는 만들 때 지운다(S15P31E101-328). 그 전에 저장된 사진에는 GPS가 남아 있을 수 있다.
  */
 @Entity
 @Table(name = "meal_photo")
@@ -59,10 +61,10 @@ public class MealPhoto {
     }
 
     /**
-     * 업로드된 바이트로 사진을 만든다. 형식은 앞 바이트로 판별한다.
+     * 업로드된 바이트로 사진을 만든다. 형식은 앞 바이트로 판별하고, 촬영 위치(GPS)를 지운 바이트를 보관한다({@link PhotoGpsRemover}).
      *
      * @throws BusinessException 비어 있으면 {@code INVALID_INPUT}, 10MiB를 넘으면 {@code CONTENT_TOO_LARGE},
-     *     JPEG·PNG·WebP가 아니면 {@code UNSUPPORTED_MEDIA_TYPE}
+     *     JPEG·PNG·WebP가 아니거나 구조를 읽을 수 없어 GPS가 없다고 확인하지 못하면 {@code UNSUPPORTED_MEDIA_TYPE}
      */
     public static MealPhoto of(byte[] content) {
         if (content == null || content.length == 0) {
@@ -78,6 +80,10 @@ public class MealPhoto {
                                         new BusinessException(
                                                 ErrorCode.UNSUPPORTED_MEDIA_TYPE,
                                                 "사진은 JPEG, PNG, WebP 형식이어야 한다"));
-        return new MealPhoto(format, content);
+        try {
+            return new MealPhoto(format, PhotoGpsRemover.remove(content, format));
+        } catch (PhotoGpsRemover.BrokenPhotoException e) {
+            throw new BusinessException(ErrorCode.UNSUPPORTED_MEDIA_TYPE, "사진 파일을 읽을 수 없다");
+        }
     }
 }

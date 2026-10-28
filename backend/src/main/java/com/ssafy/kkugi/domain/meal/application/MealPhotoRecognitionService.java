@@ -24,10 +24,11 @@ public class MealPhotoRecognitionService {
     private final MealPhotoRecognitionRepository repository;
 
     /**
-     * 사진을 인식하고 사진과 결과를 저장한다. 사진 검사는 인식 서버를 부르기 전에 하고, 인식 서버 호출은 트랜잭션 밖에서 한다(플랜 D12).
+     * 사진을 인식하고 사진과 결과를 저장한다. 사진 검사와 촬영 위치(GPS) 제거는 인식 서버를 부르기 전에 하고, 인식 서버 호출은 트랜잭션 밖에서 한다(플랜 D12,
+     * S15P31E101-328). 인식 서버와 저장소는 GPS를 지운 바이트를 받는다.
      *
      * @throws BusinessException 사진이 비었으면 {@code INVALID_INPUT}, 10MiB를 넘으면 {@code
-     *     CONTENT_TOO_LARGE}, JPEG·PNG·WebP가 아니면 {@code UNSUPPORTED_MEDIA_TYPE}
+     *     CONTENT_TOO_LARGE}, JPEG·PNG·WebP가 아니거나 구조를 읽을 수 없으면 {@code UNSUPPORTED_MEDIA_TYPE}
      */
     public MealPhotoRecognition recognize(long memberId, byte[] content) {
         MealPhoto photo = MealPhoto.of(content);

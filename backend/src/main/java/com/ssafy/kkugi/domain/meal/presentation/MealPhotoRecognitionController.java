@@ -56,8 +56,9 @@ public class MealPhotoRecognitionController {
                     "사진을 인식해 사진에서 찾은 서로 다른 음식 후보를 최대 3개 돌려주고, 사진과 결과를 보관한다."
                             + " 인식이 실패하거나 시간이 지나도 201이며 status가 FAILED이고 후보가 없다. 이때 회원은 음식을 검색해 기록하고 사진은 그 식사에 남는다."
                             + " 사진은 multipart/form-data의 image 파트로 보낸다. JPEG·PNG·WebP, 10MB 이하."
+                            + " 사진에 든 촬영 위치(GPS)는 지우고 보관한다. 회전 정보는 EXIF를 해석할 수 있으면 남기고, 해석할 수 없으면 EXIF 블록과 함께 빠진다."
                             + " 오류: INVALID_INPUT(400) image 파트가 없거나 빈 파일, CONTENT_TOO_LARGE(413) 10MB 초과,"
-                            + " UNSUPPORTED_MEDIA_TYPE(415) JPEG·PNG·WebP가 아니거나 multipart가 아닌 요청,"
+                            + " UNSUPPORTED_MEDIA_TYPE(415) JPEG·PNG·WebP가 아니거나 파일 구조를 읽을 수 없는 사진, multipart가 아닌 요청,"
                             + " MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "201",
