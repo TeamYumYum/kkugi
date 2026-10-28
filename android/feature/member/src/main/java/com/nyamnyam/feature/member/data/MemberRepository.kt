@@ -1,10 +1,12 @@
 package com.nyamnyam.feature.member.data
 
+import com.nyamnyam.feature.member.data.model.AvatarChangeResult
 import com.nyamnyam.feature.member.data.model.LatestWeightResult
 import com.nyamnyam.feature.member.data.model.LoginResult
 import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.OnboardingProfile
 import com.nyamnyam.feature.member.data.model.OnboardingResult
+import com.nyamnyam.feature.member.data.model.ProfileAvatar
 import com.nyamnyam.feature.member.data.model.ProfileLoadResult
 import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
 import com.nyamnyam.feature.member.data.model.SocialProvider
@@ -81,6 +83,12 @@ interface MemberRepository {
      * 토큰이 통하지 않으면 [ProfileUpdateResult.LoginRequired], 그 밖의 실패는 [ProfileUpdateResult.Failure]다.
      */
     suspend fun updateProfile(profile: MemberProfile): ProfileUpdateResult
+
+    /**
+     * 프로필 그림만 바꾼다(Q-MEMBER-14). 다른 프로필 항목은 그대로다. 토큰이 통하지 않으면 [AvatarChangeResult.LoginRequired],
+     * 온보딩 전이면 [AvatarChangeResult.OnboardingRequired], 그 밖의 실패는 [AvatarChangeResult.Failure]다
+     */
+    suspend fun changeAvatar(avatar: ProfileAvatar): AvatarChangeResult
 
     /**
      * 이 폰에서 로그아웃한다(REQ-MEMBER-04). 서버에 로그아웃을 알리고, 결과와 관계없이 토큰과 세션을 지운다. 실패를 던지지 않는다.

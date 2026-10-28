@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.member.ui.my
 
+import com.nyamnyam.feature.member.data.model.ProfileAvatar
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.util.Locale
@@ -15,8 +16,18 @@ internal object MyTexts {
     const val DAILY_TARGET = "하루 목표"
     const val WEIGHT = "몸무게"
 
-    /** 꾸기 그림의 대체 텍스트(규격 7.5) */
-    const val KKUGI_DESCRIPTION = "꾸기"
+    /** 프로필 그림의 이름. 그림의 대체 텍스트이자 고르기 시트의 선택지 이름이다. 모두 "꾸기"가 들어간다(규격 7.5) */
+    fun avatarName(avatar: ProfileAvatar): String =
+        when (avatar) {
+            ProfileAvatar.FRONT -> "기본 꾸기"
+            ProfileAvatar.IDLE -> "눈 뜬 꾸기"
+            ProfileAvatar.SMILE -> "웃는 꾸기"
+            ProfileAvatar.SPARK -> "반짝이는 꾸기"
+            ProfileAvatar.WINK -> "윙크하는 꾸기"
+            ProfileAvatar.WOW -> "놀란 꾸기"
+            ProfileAvatar.CALM -> "차분한 꾸기"
+            ProfileAvatar.CURIOUS -> "궁금한 꾸기"
+        }
 
     /** 아직 값이 없는 요약 칸. 화면에는 줄표를, 스크린 리더에는 문장을 보인다 */
     const val NOT_READY_VALUE = "—"

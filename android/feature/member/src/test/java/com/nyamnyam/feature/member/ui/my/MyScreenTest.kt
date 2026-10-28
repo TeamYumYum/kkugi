@@ -13,6 +13,7 @@ import com.nyamnyam.feature.member.data.model.ActivityLevel
 import com.nyamnyam.feature.member.data.model.Gender
 import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.MemberProfile
+import com.nyamnyam.feature.member.data.model.ProfileAvatar
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -63,6 +64,41 @@ class MyScreenTest {
         composeRule.onNodeWithText(MyTexts.WITHDRAW).performScrollTo().performClick()
 
         assertEquals(1, opened)
+    }
+
+    /** S15P31E101-337 리뷰 F2. 그림 8종이 서로 다른 그림 파일과 서로 다른 이름을 쓴다 */
+    @Test
+    fun everyAvatarHasOwnDrawableAndName() {
+        assertEquals(
+            ProfileAvatar.entries.size,
+            ProfileAvatar.entries
+                .map(::avatarDrawable)
+                .toSet()
+                .size,
+        )
+        assertEquals(
+            ProfileAvatar.entries.size,
+            ProfileAvatar.entries
+                .map(MyTexts::avatarName)
+                .toSet()
+                .size,
+        )
+    }
+
+    /** S15P31E101-337 플랜 T11. 회원이 고른 그림을 보인다 */
+    @Test
+    fun showsChosenAvatar() {
+        composeRule.setContent {
+            KkugiTheme {
+                MyScreen(
+                    uiState = MyUiState(status = MyStatus.READY, profile = PROFILE.copy(avatar = ProfileAvatar.SMILE)),
+                    versionName = "0.1.0",
+                    actions = MyActions(),
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(MyTexts.avatarName(ProfileAvatar.SMILE)).assertExists()
     }
 
     private companion object {

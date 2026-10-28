@@ -18,7 +18,7 @@ import com.nyamnyam.feature.member.ui.onboarding.OnboardingTexts
 import kotlinx.coroutines.launch
 
 /**
- * ViewModel 상태를 생명주기에 맞춰 수집해 [ProfileScreen]에 넘기고, 일회성 이벤트(저장 완료·실패 안내)를 처리한다.
+ * ViewModel 상태를 생명주기에 맞춰 수집해 [ProfileScreen]에 넘기고, 일회성 이벤트(저장과 그림 변경의 완료·실패 안내)를 처리한다.
  * 다시 로그인해야 하면 안내한 뒤 로그인으로, 온보딩 전 회원이면 온보딩으로 간다. 이것은 상태라서 화면이 다시 만들어져도 다시 처리한다.
  * 이동을 기다리는 동안에는 시스템 뒤로와 앱바 뒤로를 막아, 끊긴 세션으로 이전 화면에 남지 않게 한다(리뷰 F4).
  * ViewModel은 Hilt가 만든다(hiltViewModel, ADR-06). :app의 내비게이션 그래프가 이 Route를 등록한다(ADR-05).
@@ -66,6 +66,18 @@ fun ProfileRoute(
                             )
                         if (result == SnackbarResult.ActionPerformed) viewModel.onRetrySave()
                     }
+                ProfileEvent.AvatarChanged ->
+                    launch {
+                        snackbarHostState.showSnackbar(
+                            KkugiSnackbarVisuals(message = ProfileTexts.AVATAR_CHANGED, tone = KkugiSnackbarTone.Positive),
+                        )
+                    }
+                ProfileEvent.AvatarChangeFailed ->
+                    launch {
+                        snackbarHostState.showSnackbar(
+                            KkugiSnackbarVisuals(message = ProfileTexts.AVATAR_CHANGE_FAILED, tone = KkugiSnackbarTone.Critical),
+                        )
+                    }
             }
         }
     }
@@ -99,6 +111,7 @@ fun ProfileRoute(
                 onBirthDateChange = viewModel::onBirthDateChange,
                 onHeightChange = viewModel::onHeightChange,
                 onActivityLevelSelect = viewModel::onActivityLevelSelect,
+                onAvatarSelect = viewModel::onAvatarSelect,
                 onSave = viewModel::onSave,
                 onRetryLoad = viewModel::onRetryLoad,
                 onBack = { if (!leaving) onBack() },

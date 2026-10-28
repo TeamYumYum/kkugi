@@ -1,10 +1,15 @@
 package com.nyamnyam.feature.member.data
 
+import com.nyamnyam.feature.member.data.model.ActivityLevel
+import com.nyamnyam.feature.member.data.model.AvatarChangeResult
+import com.nyamnyam.feature.member.data.model.Gender
+import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.LatestWeightResult
 import com.nyamnyam.feature.member.data.model.LoginResult
 import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.OnboardingProfile
 import com.nyamnyam.feature.member.data.model.OnboardingResult
+import com.nyamnyam.feature.member.data.model.ProfileAvatar
 import com.nyamnyam.feature.member.data.model.ProfileLoadResult
 import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
 import com.nyamnyam.feature.member.data.model.SocialProvider
@@ -12,6 +17,7 @@ import com.nyamnyam.feature.member.data.model.StartDestination
 import com.nyamnyam.feature.member.data.model.WithdrawalResult
 import kotlinx.coroutines.CompletableDeferred
 import java.math.BigDecimal
+import java.time.LocalDate
 
 /**
  * ViewModel 단위 테스트에서 생성자로 넘기는 대역(Hilt 없이, ADR-06).
@@ -32,6 +38,8 @@ import java.math.BigDecimal
  * @property withdrawalResults [withdraw]가 차례로 돌려줄 결과. 마지막 값은 그 뒤에도 계속 돌려준다
  * @property withdrawGate null이 아니면 [withdraw]가 이 값이 완료될 때까지 기다린다. 탈퇴 중 상태를 확인할 때 쓴다
  * @property withdrawnNotice [takeWithdrawnNotice]가 돌려줄 값. 한 번 읽으면 거짓이 된다
+ * @property avatarChangeResults [changeAvatar]가 차례로 돌려줄 결과. null이면 고른 그림을 넣은 [SAMPLE_CHANGED_PROFILE]로 [AvatarChangeResult.Changed]를 돌려준다
+ * @property avatarGate null이 아니면 [changeAvatar]가 이 값이 완료될 때까지 기다린다. 바꾸는 중 상태를 확인할 때 쓴다
  */
 class FakeMemberRepository(
     var items: List<String> = emptyList(),
@@ -52,6 +60,8 @@ class FakeMemberRepository(
     var withdrawalResults: List<WithdrawalResult> = listOf(WithdrawalResult.Withdrawn),
     var withdrawGate: CompletableDeferred<Unit>? = null,
     var withdrawnNotice: Boolean = false,
+    var avatarChangeResults: List<AvatarChangeResult>? = null,
+    var avatarGate: CompletableDeferred<Unit>? = null,
 ) : MemberRepository {
     /** [withdraw]를 부른 횟수 */
     var withdrawCalls = 0
@@ -139,6 +149,16 @@ class FakeMemberRepository(
         return results[minOf(updatedProfiles.lastIndex, results.lastIndex)]
     }
 
+    /** [changeAvatar]에 넘어온 그림. 부른 순서대로 쌓인다 */
+    val changedAvatars = mutableListOf<ProfileAvatar>()
+
+    override suspend fun changeAvatar(avatar: ProfileAvatar): AvatarChangeResult {
+        changedAvatars += avatar
+        avatarGate?.await()
+        val results = avatarChangeResults ?: return AvatarChangeResult.Changed(SAMPLE_CHANGED_PROFILE.copy(avatar = avatar))
+        return results[minOf(changedAvatars.lastIndex, results.lastIndex)]
+    }
+
     override suspend fun logout() {
         logoutCalls++
         logoutGate?.await()
@@ -154,3 +174,15 @@ class FakeMemberRepository(
 
     override suspend fun takeWithdrawnNotice(): Boolean = withdrawnNotice.also { withdrawnNotice = false }
 }
+
+/** [FakeMemberRepository.changeAvatar]가 기본으로 돌려주는 프로필. 그림만 고른 값으로 바꾼다 */
+private val SAMPLE_CHANGED_PROFILE =
+    MemberProfile(
+        nickname = "지현",
+        healthGoal = HealthGoal.LOSE,
+        gender = Gender.FEMALE,
+        birthDate = LocalDate.of(1998, 3, 14),
+        heightCm = BigDecimal("163.00"),
+        startWeightKg = BigDecimal("61.40"),
+        activityLevel = ActivityLevel.MODERATE,
+    )

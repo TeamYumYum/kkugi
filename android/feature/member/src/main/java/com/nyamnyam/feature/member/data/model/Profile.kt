@@ -9,6 +9,7 @@ import java.time.LocalDate
  *
  * @property startWeightKg 온보딩 때 입력한 시작 체중. 읽기만 하고 수정 요청에는 넣지 않는다. 현재 몸무게는 [LatestWeightResult]로
  *   읽는다(S15P31E101-237)
+ * @property avatar 회원이 고른 꾸기 그림. 수정 요청에는 넣지 않고 [ProfileAvatar] 변경 API로 따로 바꾼다(S15P31E101-337)
  */
 data class MemberProfile(
     val nickname: String,
@@ -18,6 +19,7 @@ data class MemberProfile(
     val heightCm: BigDecimal,
     val startWeightKg: BigDecimal,
     val activityLevel: ActivityLevel,
+    val avatar: ProfileAvatar = ProfileAvatar.FRONT,
 )
 
 /** 현재 몸무게 조회 결과. 현재 몸무게는 Coaching 체중 기록이 갖는다(S15P31E101-230). */

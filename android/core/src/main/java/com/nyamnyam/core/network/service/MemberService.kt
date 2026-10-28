@@ -3,6 +3,7 @@ package com.nyamnyam.core.network.service
 import com.nyamnyam.core.network.generated.model.ApiResponseMemberProfileResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseVoid
 import com.nyamnyam.core.network.generated.model.OnboardingRequest
+import com.nyamnyam.core.network.generated.model.ProfileAvatarRequest
 import com.nyamnyam.core.network.generated.model.ProfileUpdateRequest
 import retrofit2.Response
 import retrofit2.http.Body
@@ -32,6 +33,12 @@ interface MemberService {
     @PUT("api/v1/members/me/profile")
     suspend fun updateProfile(
         @Body body: ProfileUpdateRequest,
+    ): Response<ApiResponseMemberProfileResponse>
+
+    /** 프로필 그림만 바꾸고 바뀐 프로필을 돌려준다(S15P31E101-336). 온보딩 전 회원이면 403 `MEMBER_NOT_ONBOARDED`다 */
+    @PUT("api/v1/members/me/profile/avatar")
+    suspend fun changeAvatar(
+        @Body body: ProfileAvatarRequest,
     ): Response<ApiResponseMemberProfileResponse>
 
     /**

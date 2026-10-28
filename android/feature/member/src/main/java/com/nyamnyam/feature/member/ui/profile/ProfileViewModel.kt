@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.feature.member.data.MemberRepository
 import com.nyamnyam.feature.member.data.model.ActivityLevel
+import com.nyamnyam.feature.member.data.model.AvatarChangeResult
 import com.nyamnyam.feature.member.data.model.BirthDate
 import com.nyamnyam.feature.member.data.model.BirthDateError
 import com.nyamnyam.feature.member.data.model.Gender
@@ -15,6 +16,7 @@ import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.Nickname
 import com.nyamnyam.feature.member.data.model.NicknameError
 import com.nyamnyam.feature.member.data.model.OnboardingRejection
+import com.nyamnyam.feature.member.data.model.ProfileAvatar
 import com.nyamnyam.feature.member.data.model.ProfileLoadResult
 import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
 import com.nyamnyam.feature.member.data.model.errorOrNull
@@ -41,6 +43,8 @@ import javax.inject.Inject
  * 몸무게는 화면에 두지 않는다. 몸무게는 마이의 체중 기록에서 보고 바꾼다(S15P31E101-334). 수정 요청은 몸무게를 보내지 않지만
  * 프로필 모델이 시작 체중을 가지므로, 불러온 시작 체중을 폼 밖에 들고 있다가 저장할 때 그대로 넘긴다.
  * 의존성은 Repository 인터페이스만 받는다(규칙 viewmodel-repository-only).
+ *
+ * 그림은 고르는 즉시 그림 변경 API로 저장하고 "저장하기"와 섞지 않는다(S15P31E101-337).
  *
  * 고치던 입력은 [SavedStateHandle]에 남겨 화면 회전과 프로세스 복원 뒤에도 이어 쓴다. 복원했으면 서버를 다시 부르지 않는다.
  * 화면을 다시 열면 새 ViewModel이 서버에서 다시 읽으므로 저장한 값이 보인다.
@@ -141,7 +145,7 @@ class ProfileViewModel internal constructor(
             when (result) {
                 is ProfileUpdateResult.Updated -> {
                     keep(result.profile)
-                    update { it.copy(form = formOf(result.profile), isSaving = false) }
+                    update { it.copy(form = formOf(result.profile), isSaving = false, avatar = result.profile.avatar) }
                     _events.send(ProfileEvent.Saved)
                 }
                 is ProfileUpdateResult.Rejected ->
@@ -151,6 +155,38 @@ class ProfileViewModel internal constructor(
                 ProfileUpdateResult.Failure -> {
                     update { it.copy(isSaving = false) }
                     _events.send(ProfileEvent.SaveFailed)
+                }
+            }
+        }
+    }
+
+    /**
+     * 고른 그림을 바로 저장한다. 지금 그림과 같거나, 읽기 전이거나, 다른 그림을 저장하는 중이면 무시한다.
+     * 성공하면 그림을 바꾸고, 실패하면 이전 그림을 그대로 둔 채 알린다.
+     */
+    fun onAvatarSelect(avatar: ProfileAvatar) {
+        val state = _uiState.value
+        if (state.form == null || state.isChangingAvatar || state.avatar == avatar) return
+        update { it.copy(isChangingAvatar = true) }
+        viewModelScope.launch {
+            val result =
+                try {
+                    repository.changeAvatar(avatar)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AvatarChangeResult.Failure
+                }
+            when (result) {
+                is AvatarChangeResult.Changed -> {
+                    update { it.copy(avatar = result.profile.avatar, isChangingAvatar = false) }
+                    _events.send(ProfileEvent.AvatarChanged)
+                }
+                AvatarChangeResult.LoginRequired -> update { it.copy(isChangingAvatar = false, exit = ProfileExit.LOGIN) }
+                AvatarChangeResult.OnboardingRequired -> update { it.copy(isChangingAvatar = false, exit = ProfileExit.ONBOARDING) }
+                AvatarChangeResult.Failure -> {
+                    update { it.copy(isChangingAvatar = false) }
+                    _events.send(ProfileEvent.AvatarChangeFailed)
                 }
             }
         }
@@ -175,7 +211,14 @@ class ProfileViewModel internal constructor(
             when (result) {
                 is ProfileLoadResult.Loaded -> {
                     keep(result.profile)
-                    update { it.copy(status = ProfileStatus.READY, form = formOf(result.profile), errors = ProfileErrors()) }
+                    update {
+                        it.copy(
+                            status = ProfileStatus.READY,
+                            form = formOf(result.profile),
+                            errors = ProfileErrors(),
+                            avatar = result.profile.avatar,
+                        )
+                    }
                 }
                 ProfileLoadResult.LoginRequired -> update { it.copy(exit = ProfileExit.LOGIN) }
                 ProfileLoadResult.OnboardingRequired -> update { it.copy(exit = ProfileExit.ONBOARDING) }
@@ -222,11 +265,15 @@ class ProfileViewModel internal constructor(
 
     private fun update(transform: (ProfileUiState) -> ProfileUiState) {
         _uiState.update(transform)
-        save(_uiState.value.form)
+        save(_uiState.value.form, _uiState.value.avatar)
     }
 
-    private fun save(form: ProfileForm?) {
+    private fun save(
+        form: ProfileForm?,
+        avatar: ProfileAvatar,
+    ) {
         if (form == null) return
+        savedStateHandle[KEY_AVATAR] = avatar.name
         savedStateHandle[KEY_NICKNAME] = form.nickname
         savedStateHandle[KEY_HEALTH_GOAL] = form.healthGoal.name
         savedStateHandle[KEY_GENDER] = form.gender.name
@@ -243,6 +290,8 @@ class ProfileViewModel internal constructor(
         val birthDate = savedStateHandle.get<String>(KEY_BIRTH_DATE)
         val height = savedStateHandle.get<String>(KEY_HEIGHT)
         val activityLevel = savedStateHandle.get<String>(KEY_ACTIVITY_LEVEL)?.let(ActivityLevel::valueOf)
+        // 그림을 남기기 전 버전이 남긴 상태에는 없으므로 기본 그림으로 되살린다. 화면을 다시 열면 서버 값을 읽는다
+        val avatar = savedStateHandle.get<String>(KEY_AVATAR)?.let(ProfileAvatar::valueOf) ?: ProfileAvatar.FRONT
         if (nickname == null ||
             healthGoal == null ||
             gender == null ||
@@ -256,6 +305,7 @@ class ProfileViewModel internal constructor(
         return ProfileUiState(
             status = ProfileStatus.READY,
             form = ProfileForm(nickname, healthGoal, gender, birthDate, height, activityLevel),
+            avatar = avatar,
         )
     }
 
@@ -269,6 +319,7 @@ class ProfileViewModel internal constructor(
         const val KEY_HEIGHT = "profile.height"
         const val KEY_START_WEIGHT = "profile.startWeight"
         const val KEY_ACTIVITY_LEVEL = "profile.activityLevel"
+        const val KEY_AVATAR = "profile.avatar"
 
         /** 서버 값을 입력란 글자로 바꾼다. 키는 끝의 0을 지우고(`163.00` -> `163`), 생년월일은 숫자 8자리로 둔다 */
         fun formOf(profile: MemberProfile): ProfileForm =
