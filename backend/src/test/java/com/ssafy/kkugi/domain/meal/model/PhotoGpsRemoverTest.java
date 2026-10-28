@@ -179,7 +179,8 @@ class PhotoGpsRemoverTest {
         assertThatThrownBy(() -> PhotoGpsRemover.remove(webp, PhotoFormat.WEBP))
                 .isInstanceOf(PhotoGpsRemover.BrokenPhotoException.class);
 
-        assertThatThrownBy(() -> PhotoGpsRemover.remove(PhotoFixtures.jpeg(), PhotoFormat.JPEG))
+        assertThatThrownBy(
+                        () -> PhotoGpsRemover.remove(PhotoFixtures.brokenJpeg(), PhotoFormat.JPEG))
                 .isInstanceOf(PhotoGpsRemover.BrokenPhotoException.class);
     }
 
@@ -274,6 +275,41 @@ class PhotoGpsRemoverTest {
         assertThat(result).hasSameSizeAs(source);
         assertThat(ExifFixtures.webpChunks(result)).isEqualTo("VP8X|VP8L|ICCP|EXIF|");
         assertGpsRemoved(result, ExifFixtures.indexOf(result, "EXIF".getBytes()) + 8);
+    }
+
+    // S15P31E101-328 리뷰 R2 F1. tEXt·zTXt 청크에 넣은 XMP도 iTXt처럼 다룬다
+    @Test
+    void PNG의_tEXt에_든_GPS_XMP와_zTXt_XMP는_뺀다() {
+        byte[] keyword = "XML:com.adobe.xmp\0".getBytes(StandardCharsets.US_ASCII);
+        byte[] text =
+                ExifFixtures.pngWithChunk(
+                        "tEXt", ExifFixtures.concat(keyword, ExifFixtures.xmp(true)));
+        byte[] compressed =
+                ExifFixtures.pngWithChunk(
+                        "zTXt", ExifFixtures.concat(keyword, new byte[] {0, 1, 2}));
+        byte[] plainText =
+                ExifFixtures.pngWithChunk(
+                        "tEXt", ExifFixtures.concat(keyword, ExifFixtures.xmp(false)));
+
+        assertThat(PhotoGpsRemover.remove(text, PhotoFormat.PNG))
+                .isEqualTo(ExifFixtures.plainPng());
+        assertThat(PhotoGpsRemover.remove(compressed, PhotoFormat.PNG))
+                .isEqualTo(ExifFixtures.plainPng());
+        assertThat(PhotoGpsRemover.remove(plainText, PhotoFormat.PNG)).isEqualTo(plainText);
+    }
+
+    // S15P31E101-328 리뷰 R1 F1. RIFF 크기가 WebP 머리(12바이트)보다 작으면 사진을 잘라 내지 않고 깨진 사진으로 본다
+    @Test
+    void RIFF_크기가_WebP_머리보다_작으면_깨진_사진이다() {
+        for (int size = 0; size < 4; size++) {
+            byte[] webp = PhotoFixtures.webp();
+            webp[4] = (byte) size;
+            webp[5] = 0;
+            webp[6] = 0;
+            webp[7] = 0;
+            assertThatThrownBy(() -> PhotoGpsRemover.remove(webp, PhotoFormat.WEBP))
+                    .isInstanceOf(PhotoGpsRemover.BrokenPhotoException.class);
+        }
     }
 
     // IFD0에서 GPSInfo가 빠지고, 다른 태그와 다음 IFD 오프셋이 그대로 읽히며, GPS 값이 남지 않는다

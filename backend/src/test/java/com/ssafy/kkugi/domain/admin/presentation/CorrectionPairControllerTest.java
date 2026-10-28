@@ -17,7 +17,6 @@ import com.ssafy.kkugi.domain.admin.model.RejectReason;
 import com.ssafy.kkugi.domain.meal.model.ExifFixtures;
 import com.ssafy.kkugi.domain.meal.model.Meal;
 import com.ssafy.kkugi.domain.meal.model.MealItem;
-import com.ssafy.kkugi.domain.meal.model.MealPhoto;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognition;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognitionRepository;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoReference;
@@ -214,7 +213,7 @@ class CorrectionPairControllerTest {
     void 사진은_GPS를_지운_바이트와_헤더를_돌려주고_대상이_아니거나_깨졌으면_JSON_오류다() throws Exception {
         byte[] original = ExifFixtures.jpegWithGps();
         long target = pair(DAY.atTime(12, 0), original);
-        long broken = pair(DAY.atTime(13, 0), PhotoFixtures.jpeg());
+        long broken = pair(DAY.atTime(13, 0), PhotoFixtures.brokenJpeg());
         flush();
 
         byte[] body =
@@ -301,12 +300,13 @@ class CorrectionPairControllerTest {
                 .contains("null");
     }
 
+    // GPS가 남은 사진과 깨진 사진은 S15P31E101-328 전에 저장된 사진에만 있으므로 그대로 저장한다
     private long pair(LocalDateTime eatenAt, byte[] photo) {
         MealPhotoRecognition recognition =
                 recognitionRepository.save(
                         MealPhotoRecognition.recognized(
                                 MEMBER,
-                                MealPhoto.of(photo),
+                                PhotoFixtures.storedAsIs(photo, PhotoFormat.JPEG),
                                 new RecognitionModel("nyamnyam-vision", "3", "Production"),
                                 List.of(
                                         RecognitionCandidate.unlisted(

@@ -61,16 +61,15 @@ describe('PrivacyPolicyPage', () => {
   });
 
   // T4
-  it('사진에 얼굴과 촬영 위치가 담길 수 있다고 안내한다', () => {
+  it('사진에 얼굴이 담길 수 있고 촬영 위치는 저장하기 전에 지운다고 안내한다', () => {
     renderPage();
 
     const items = section('2. 처리하는 개인정보 항목');
     expect(
       within(items).getByText(/얼굴처럼 누구인지 알아볼 수 있는 모습이 함께 찍힐 수 있어요/),
     ).toBeTruthy();
-    expect(
-      within(items).getByText(/촬영 위치\(GPS\)가 들어 있으면 원본 사진에 함께 저장돼요/),
-    ).toBeTruthy();
+    expect(within(items).getByText(/촬영 위치\(GPS\)는 저장하기 전에 지워요/)).toBeTruthy();
+    expect(screen.queryByText(/원본 사진에 함께 저장돼요/)).toBeNull();
   });
 
   // T5

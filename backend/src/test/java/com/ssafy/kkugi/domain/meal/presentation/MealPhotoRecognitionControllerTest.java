@@ -25,11 +25,14 @@ import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
 import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
 import com.ssafy.kkugi.domain.meal.model.PhotoFixtures;
+import com.ssafy.kkugi.domain.meal.model.PhotoFormat;
+import com.ssafy.kkugi.domain.meal.model.PhotoGpsRemover;
 import com.ssafy.kkugi.domain.meal.model.RecognitionFailure;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import com.ssafy.kkugi.global.security.MemberRole;
 import com.ssafy.kkugi.global.security.jwt.JwtTokenService;
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -66,6 +69,7 @@ class MealPhotoRecognitionControllerTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private FoodRepository foodRepository;
+    @Autowired private EntityManager entityManager;
     @Autowired private JwtTokenService jwtTokenService;
     @MockitoBean private MemberOnboardingStatus onboardingStatus;
     @MockitoBean private FoodPhotoRecognizer recognizer;
@@ -232,16 +236,40 @@ class MealPhotoRecognitionControllerTest {
                 .andExpect(content().bytes(photo));
     }
 
-    // S15P31E101-202 플랜 T26. 위치 정보는 관리자 사진 조회만 지운다. 회원 본인의 사진은 올린 그대로다
+    // S15P31E101-328 T6. S15P31E101-202 플랜 T26을 대신한다. 위치 정보는 저장하기 전에 지운다
     @Test
-    void 회원_본인의_사진은_위치_정보도_그대로_돌려준다() throws Exception {
+    void 회원_본인의_사진도_위치_정보를_지운_채_돌려준다() throws Exception {
         given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
         byte[] photo = ExifFixtures.jpegWithGps();
         long id = recognitionId(mockMvc.perform(upload(MEMBER, image(photo))).andReturn());
 
-        mockMvc.perform(authorized(get(PATH + "/" + id + "/photo"), MEMBER))
-                .andExpect(status().isOk())
-                .andExpect(content().bytes(photo));
+        byte[] body =
+                mockMvc.perform(authorized(get(PATH + "/" + id + "/photo"), MEMBER))
+                        .andExpect(status().isOk())
+                        .andExpect(content().bytes(PhotoGpsRemover.remove(photo, PhotoFormat.JPEG)))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsByteArray();
+        assertThat(ExifFixtures.hasGpsValue(body)).isFalse();
+        int tiff = ExifFixtures.indexOf(body, new byte[] {'E', 'x', 'i', 'f', 0, 0}) + 6;
+        assertThat(ExifFixtures.ifd0(body, tiff))
+                .doesNotContainKey(ExifFixtures.GPS_INFO)
+                .containsKey(ExifFixtures.ORIENTATION);
+    }
+
+    // S15P31E101-328 T7. GPS가 없다고 확인할 수 없는 사진은 받지 않는다
+    @Test
+    void 구조를_읽을_수_없는_사진은_인식_서버를_부르지_않고_415다() throws Exception {
+        expectError(
+                upload(MEMBER, image(PhotoFixtures.brokenJpeg())), 415, "UNSUPPORTED_MEDIA_TYPE");
+
+        then(recognizer).should(never()).recognize(any(), any());
+        assertThat(
+                        entityManager
+                                .createQuery(
+                                        "select count(r) from MealPhotoRecognition r", Long.class)
+                                .getSingleResult())
+                .isZero();
     }
 
     // T18
@@ -258,7 +286,8 @@ class MealPhotoRecognitionControllerTest {
         JsonNode recognize = root.at("/paths/~1api~1v1~1food-recognitions/post");
         assertThat(recognize.path("operationId").asText()).isEqualTo("recognizeMealPhoto");
         assertThat(recognize.path("description").asText())
-                .contains("INVALID_INPUT", "CONTENT_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE");
+                .contains("INVALID_INPUT", "CONTENT_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE")
+                .contains("촬영 위치(GPS)는 지우고 보관", "파일 구조를 읽을 수 없는 사진");
         JsonNode form = recognize.at("/requestBody/content/multipart~1form-data/schema");
         assertThat(form.at("/properties/image/format").asText()).isEqualTo("binary");
         assertThat(strings(form.path("required"))).containsExactly("image");

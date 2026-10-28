@@ -314,12 +314,13 @@ class MealCorrectionPairQueryServiceTest {
     // T12
     @Test
     void 사진은_대상_쌍만_GPS를_지워_돌려주고_원본은_그대로다() {
+        // GPS가 남은 사진은 S15P31E101-328 전에 저장된 사진이다
         byte[] original = ExifFixtures.jpegWithGps();
         MealPhotoRecognition target =
                 recognitionRepository.save(
                         MealPhotoRecognition.recognized(
                                 MEMBER,
-                                MealPhoto.of(original.clone()),
+                                PhotoFixtures.storedAsIs(original.clone(), PhotoFormat.JPEG),
                                 model("3"),
                                 List.of(candidate(1, "쌀밥", "0.9"))));
         meal(target, YESTERDAY.atTime(12, 0), MealItem.unlisted("쌀밥").fromCandidate(1));
@@ -327,7 +328,7 @@ class MealCorrectionPairQueryServiceTest {
                 recognitionRepository.save(
                         MealPhotoRecognition.recognized(
                                 MEMBER,
-                                MealPhoto.of(original.clone()),
+                                PhotoFixtures.storedAsIs(original.clone(), PhotoFormat.JPEG),
                                 model("3"),
                                 List.of(candidate(1, "쌀밥", "0.9"))));
         meal(today, TODAY.atTime(8, 0), MealItem.unlisted("쌀밥").fromCandidate(1));
@@ -380,7 +381,7 @@ class MealCorrectionPairQueryServiceTest {
                 recognitionRepository.save(
                         MealPhotoRecognition.recognized(
                                 MEMBER,
-                                MealPhoto.of(original.clone()),
+                                PhotoFixtures.storedAsIs(original.clone(), PhotoFormat.JPEG),
                                 model("3"),
                                 List.of(candidate(1, "쌀밥", "0.9"))));
         meal(target, YESTERDAY.atTime(12, 0), MealItem.unlisted("김밥").fromCandidate(1));

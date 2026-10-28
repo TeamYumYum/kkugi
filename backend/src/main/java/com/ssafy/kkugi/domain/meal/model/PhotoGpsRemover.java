@@ -8,15 +8,15 @@ import java.util.List;
 import java.util.zip.CRC32;
 
 /**
- * 관리자에게 보내는 사진에서 위치 정보를 지운다(docs/design/models/meal.md 6장 "Admin 공개 조회 계약", S15P31E101-202 플랜
- * D11·D12).
+ * 사진에서 위치 정보를 지운다. 업로드한 사진은 저장하기 전에, 관리자에게 보내는 사진은 그 전에 저장된 사진 때문에 다시 지운다
+ * (docs/design/models/meal.md 6장 "Admin 공개 조회 계약", S15P31E101-202 플랜 D11·D12, S15P31E101-328).
  *
  * <p>EXIF 안의 GPS 태그만 지우고 회전 정보(Orientation)와 나머지 바이트는 그대로 둔다. 다시 인코딩하지 않는다. GPS를 지웠다고 확신할 수 없으면 사진을
  * 덜 보여 주는 쪽을 고른다. EXIF를 해석할 수 없으면 EXIF 블록을 통째로 빼고, XMP에 GPS가 있으면 XMP 블록을 빼며, 컨테이너 구조를 해석할 수 없으면
  * {@link BrokenPhotoException}을 던진다. 첫 이미지의 끝(JPEG EOI, PNG IEND, WebP RIFF 끝) 뒤에 붙은 바이트는 부속 이미지나
  * 동영상일 수 있어 잘라 낸다.
  *
- * <p>입력 배열은 고치지 않고 새 배열을 돌려준다. 저장된 원본과 회원 본인의 사진 조회는 바뀌지 않는다.
+ * <p>입력 배열은 고치지 않고 새 배열을 돌려준다. 이미 지운 사진을 다시 넣으면 같은 바이트가 나온다.
  */
 public final class PhotoGpsRemover {
 
@@ -162,10 +162,15 @@ public final class PhotoGpsRemover {
                 } else {
                     drops.add(new int[] {pos, (int) end});
                 }
-            } else if (type.equals("iTXt") && startsWith(out, data, dataEnd, XMP_KEYWORD)) {
-                // 압축된 XMP는 GPS가 있는지 볼 수 없으므로 뺀다
+            } else if ((type.equals("iTXt") || type.equals("tEXt") || type.equals("zTXt"))
+                    && startsWith(out, data, dataEnd, XMP_KEYWORD)) {
+                // 압축된 XMP(zTXt, 압축 플래그가 켜진 iTXt)는 GPS가 있는지 볼 수 없으므로 뺀다
                 int compressionFlag = data + XMP_KEYWORD.length;
-                boolean compressed = compressionFlag >= dataEnd || out[compressionFlag] != 0;
+                boolean compressed =
+                        type.equals("zTXt")
+                                || (type.equals("iTXt")
+                                        && (compressionFlag >= dataEnd
+                                                || out[compressionFlag] != 0));
                 if (compressed || containsIgnoreCase(out, data, dataEnd, GPS)) {
                     drops.add(new int[] {pos, (int) end});
                 }
@@ -191,6 +196,9 @@ public final class PhotoGpsRemover {
         long riffEnd = 8 + u32(out, 4, true);
         if (riffEnd > out.length) {
             throw new BrokenPhotoException("RIFF 크기가 파일보다 크다");
+        }
+        if (riffEnd < 12) {
+            throw new BrokenPhotoException("RIFF 크기가 WebP 머리보다 작다");
         }
         List<int[]> drops = new ArrayList<>();
         int vp8xFlags = -1;
