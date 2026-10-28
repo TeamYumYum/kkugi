@@ -3,6 +3,7 @@ package com.ssafy.kkugi.domain.coaching.application;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutGoal;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutGoalCount;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutGoalRepository;
+import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutJudgment;
 import java.time.LocalDate;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -84,7 +85,30 @@ public class WeeklyWorkoutGoalService {
         if (current.isEmpty() || next.isEmpty()) {
             return WeeklyWorkoutGoalView.NOT_CONFIGURED;
         }
-        return new WeeklyWorkoutGoalView(true, current.get(), next.get());
+        return new WeeklyWorkoutGoalView(
+                true,
+                current.get(),
+                next.get(),
+                progress(memberId, thisWeek, current.get().targetCount()));
+    }
+
+    /**
+     * 이번 주 진행(S15P31E101-279). 운동 기록 조회가 실패하면 진행만 비우고 목표는 그대로 돌려준다. 목표 설정은 이미 저장되었고, 진행은 다음 조회 때 다시
+     * 센다(리뷰 R1 F1·R2 F1). 달성 기준은 판정과 같은 {@link WeeklyWorkoutJudgment#achieves}다.
+     */
+    private WeeklyWorkoutProgress progress(long memberId, LocalDate thisWeek, int targetCount) {
+        try {
+            int counted = judgmentService.getObject().countedWorkouts(memberId, thisWeek);
+            return new WeeklyWorkoutProgress(
+                    counted, WeeklyWorkoutJudgment.achieves(counted, targetCount));
+        } catch (RuntimeException e) {
+            log.error(
+                    "이번 주 운동 진행을 세지 못했다. 목표만 돌려준다. memberId={}, weekStart={}",
+                    memberId,
+                    thisWeek,
+                    e);
+            return null;
+        }
     }
 
     /** 첫 주 표시는 그 행이 시작한 주에만 붙는다. 첫 주 행이 다음 주까지 이어져도 그 주는 첫 주가 아니다. */
