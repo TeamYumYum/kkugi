@@ -37,7 +37,7 @@
 
 ## 절차 — 앱 서버
 
-기본 경로는 **파이프라인**이다. `main`에 병합되면 `main` 파이프라인의 `deploy` 작업이 자동으로 돌아 앱 서버의 배포 Runner가 `infra/deploy.sh`로 아래 1~7단계를 그대로 실행한다
+기본 경로는 **파이프라인**이다. 서버 경로(`backend/`·`ai/`·`web/`·`infra/`·`.gitlab-ci.yml`)가 바뀐 병합이 `main`에 들어오면 `main` 파이프라인의 `deploy` 작업이 자동으로 돌아 앱 서버의 배포 Runner가 `infra/deploy.sh`로 아래 1~7단계를 그대로 실행한다
 (infra/README.md CI 절). 8단계 스모크는 사람이 한다. 파이프라인을 쓸 수 없을 때는 앱 서버에서 직접 같은 스크립트를 돌린다.
 
 ```bash
