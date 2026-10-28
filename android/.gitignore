@@ -2,6 +2,9 @@ build/
 .gradle/
 .kotlin/
 local.properties
+# 업로드 키스토어는 저장소 밖에 두지만, 실수로 android/ 아래에 두어도 커밋되지 않게 한다(S15P31E101-330)
+*.jks
+*.keystore
 *.iml
 .idea/
 captures/

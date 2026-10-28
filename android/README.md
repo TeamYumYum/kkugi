@@ -90,8 +90,9 @@ debug 빌드만 `10.0.2.2`와 `localhost`의 평문 HTTP를 허용한다(`core/s
 
 ## release 빌드와 Play 업로드 (S15P31E101-330)
 
-폰과 워치의 release는 같은 업로드 키로 서명한다. Data Layer는 서명 인증서가 같아야 두 앱을 연결하기 때문이다.
-`RELEASE_*` 네 값이 모두 있어야 release를 서명하며, 하나라도 없으면 APK·AAB를 쓰기 전에(`packageRelease`·`packageReleaseBundle`) 빠진 키 이름을 알리고 멈춘다.
+폰과 워치의 release는 같은 업로드 키로 서명한다. 둘은 applicationId가 같은 한 앱이고, Play는 한 앱의 빌드를 등록된 업로드 키로만 받는다.
+기기에 설치되는 앱은 Play 앱 서명 키로 다시 서명되므로, 두 앱의 서명 인증서가 같아야 하는 Data Layer 조건도 함께 충족된다.
+`RELEASE_*` 네 값이 모두 있어야 release를 서명한다. 하나라도 없으면 release APK·AAB를 만드는 빌드가 아무것도 만들기 전에 빠진 키 이름을 알리고 멈춘다.
 `check`와 debug 빌드에는 이 값이 필요 없다.
 
 - **업로드 키스토어**: 담당자 한 사람이 만들고 저장소 밖에 둔다. 파일과 비밀번호를 PC 밖 두 곳 이상에 따로 백업한다.
@@ -99,6 +100,7 @@ debug 빌드만 `10.0.2.2`와 `localhost`의 평문 HTTP를 허용한다(`core/s
   처음 한 번만 아래처럼 만든다. 경로의 `~`는 PowerShell에서 펼쳐지지 않으므로 절대 경로를 쓴다.
 
   ```bash
+  mkdir -p C:/Users/<사용자>/keys
   keytool -genkeypair -v -storetype PKCS12 -keystore C:/Users/<사용자>/keys/kkugi-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
   ```
 
@@ -107,8 +109,10 @@ debug 빌드만 `10.0.2.2`와 `localhost`의 평문 HTTP를 허용한다(`core/s
   Play에 올릴 때마다 `kkugi.versionBuild`를 1 올린다.
 - **빌드**: 저장소 루트에서 `android/gradlew -p android :app:bundleRelease :wear:bundleRelease`를 실행한다.
   산출물은 `android/app/build/outputs/bundle/release/app-release.aab`와 `android/wear/build/outputs/bundle/release/wear-release.aab`다.
-- **로그인 콘솔**: release에서 소셜 로그인을 쓰려면 업로드 키와 Play 앱 서명 키(Play Console의 "앱 무결성"에 표시)의 SHA-1과 키 해시를
-  위 "로컬 설정"의 카카오·Google 콘솔에 debug 키와 함께 등록한다. 업로드 키의 지문은 아래로 구한다.
+- **로그인 콘솔**: release에서 소셜 로그인을 쓰려면 업로드 키와 Play 앱 서명 키의 지문을 위 "로컬 설정"의 콘솔에 등록한다.
+  Play 앱 서명 키의 지문은 Play Console에 첫 빌드를 올린 뒤 "앱 무결성" 화면에 나온다.
+  Google Cloud의 Android OAuth 클라이언트는 패키지와 SHA-1을 한 쌍만 받으므로, 지문마다 클라이언트를 따로 만든다.
+  카카오 개발자 콘솔은 한 플랫폼에 키 해시를 여러 개 등록할 수 있으므로, debug 키 해시 옆에 더한다. 업로드 키의 지문은 아래로 구한다.
 
   ```bash
   keytool -list -v -keystore C:/Users/<사용자>/keys/kkugi-upload.jks -alias upload
