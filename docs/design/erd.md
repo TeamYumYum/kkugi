@@ -382,6 +382,7 @@ erDiagram
         datetime judged_at
         int intake_kcal "판정할 때 읽은 섭취"
         datetime created_at
+        datetime updated_at "판정, 다시 계산"
     }
     weight_record {
         bigint id PK
@@ -435,6 +436,7 @@ erDiagram
 - `weekly_workout_judgment(member_id, week_start_date)` 유일(S15P31E101-259). 회원·주마다 한 번만 판정하고 바꾸지 않으므로 `updated_at`을 두지 않는다. 진행 중인 주는 인정 횟수가 목표에 닿았을 때만 달성 행을 만들고, 미달성 행은 주 마감 판정(매일 00:01과 서버 시작 때)만 만든다. 즉시 판정과 주 마감이 겹치면 유일 키가 한쪽만 남기고, `WeeklyWorkoutGoalJudged`는 행을 새로 만든 트랜잭션에서만 발행한다. `counted_count`와 `target_count`는 판정 근거이며, 문의 복구는 이 행을 고치지 않는다(범위 밖).
 - `daily_goal(member_id, goal_date)` 유일. 판정 결과 `DailyGoalJudged`를 날짜마다 한 번만 발행하는 근거.
 - `daily_goal`의 판정 칸(S15P31E101-167): `is_achieved`가 NULL이면 판정 전이고, 판정한 뒤에는 바꾸지 않는다(Q-COACH-11). 미달성도 판정 시각이 있으므로 `achieved_at`이 아니라 `judged_at`이다. `intake_kcal`은 판정할 때 읽은 Meal 섭취이고, 자정 뒤 늦게 들어온 식사로 합계가 바뀌어도 판정 근거가 남는다. Meal 공개 조회가 정수를 주므로 `INT`다(스키마 규칙 2장 kcal `DECIMAL(8,2)`의 예외).
+- `daily_goal.updated_at`(S15P31E101-321): 판정과 다시 계산으로 행이 바뀌므로 둔다(스키마 규칙 2장). 이 칸을 더하기 전에 있던 행은 판정된 행이면 `judged_at`, 아니면 `created_at`으로 맞췄다. 그 전에 다시 계산으로 바뀐 시각은 남아 있지 않다.
 - `weekly_report(member_id, week_start)` 유일.
 - 운동 소모 kcal는 저장하지 않고 조회 시점에 Workout 공개 조회 또는 이벤트 수신 값으로 계산한다 (가정, 미결).
 - RAG 채팅 이력 테이블은 RAG 스토리에서 결정한다.
