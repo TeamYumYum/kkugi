@@ -403,7 +403,7 @@ erDiagram
         bigint member_id "Member ID 참조"
         date week_start_date "판정한 주(월요일). 회원·주 유일"
         boolean is_achieved
-        int counted_count "판정 때 센 인정 운동 횟수"
+        int counted_count "판정 때 센 인정 운동 횟수. 화면의 실시간 횟수는 주간 목표 조회가 다시 센다(S15P31E101-279)"
         int target_count "그 주의 목표"
         datetime judged_at
         datetime created_at

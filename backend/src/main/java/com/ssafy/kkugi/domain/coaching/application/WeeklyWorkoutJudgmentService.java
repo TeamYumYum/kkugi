@@ -78,14 +78,11 @@ public class WeeklyWorkoutJudgmentService {
         }
     }
 
-    private void judge(long memberId, LocalDate weekStart, boolean closing) {
-        if (judgmentRepository.existsByMemberIdAndWeekStartDate(memberId, weekStart)) {
-            return;
-        }
-        Optional<WeeklyWorkoutTarget> target = goalService.targetFor(memberId, weekStart);
-        if (target.isEmpty()) {
-            return;
-        }
+    /**
+     * 그 주의 인정 운동 횟수(정책 1장 4~8). 판정과 화면 조회(S15P31E101-279)가 같은 계산을 쓴다. 저장해 둔 값이 아니라 지금 운동 기록으로 센다.
+     * 운동 기록은 고치거나 지울 수 없으므로 판정 뒤에 다시 세어도 판정 때보다 줄지 않는다.
+     */
+    public int countedWorkouts(long memberId, LocalDate weekStart) {
         List<WeeklyWorkoutCount.Workout> workouts =
                 workoutQueryService.weeklyActivities(memberId, weekStart).stream()
                         .map(
@@ -97,7 +94,18 @@ public class WeeklyWorkoutJudgmentService {
                                                 a.totalSets(),
                                                 a.completedSets()))
                         .toList();
-        int counted = WeeklyWorkoutCount.count(workouts, weekStart);
+        return WeeklyWorkoutCount.count(workouts, weekStart);
+    }
+
+    private void judge(long memberId, LocalDate weekStart, boolean closing) {
+        if (judgmentRepository.existsByMemberIdAndWeekStartDate(memberId, weekStart)) {
+            return;
+        }
+        Optional<WeeklyWorkoutTarget> target = goalService.targetFor(memberId, weekStart);
+        if (target.isEmpty()) {
+            return;
+        }
+        int counted = countedWorkouts(memberId, weekStart);
         int targetCount = target.get().targetCount();
         if (!closing && !WeeklyWorkoutJudgment.achieves(counted, targetCount)) {
             return;

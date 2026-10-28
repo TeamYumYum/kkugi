@@ -1,6 +1,8 @@
 package com.ssafy.kkugi.domain.coaching.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -121,6 +123,23 @@ class WeeklyWorkoutGoalControllerTest {
                 .andExpect(jsonPath("$.error.code").value(code));
 
         assertThat(repository.existsByMemberId(MEMBER_A)).isFalse();
+    }
+
+    // 플랜 S15P31E101-279 T7. 응답에 이번 주 진행이 있고, 정한 적이 없으면 null이다
+    @Test
+    void progressInResponse() throws Exception {
+        mockMvc.perform(putGoal(MEMBER_A, "{\"targetCount\": 3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.progress.countedCount").value(0))
+                .andExpect(jsonPath("$.data.progress.achieved").value(false));
+
+        mockMvc.perform(authorized(get(PATH), MEMBER_A))
+                .andExpect(jsonPath("$.data.progress.countedCount").value(0));
+        mockMvc.perform(authorized(get(PATH), MEMBER_B))
+                .andExpect(jsonPath("$.data.configured").value(false))
+                // 계약은 필수이면서 null 가능이다. 필드가 빠지는 것이 아니라 null로 와야 한다(리뷰 R2 F2)
+                .andExpect(jsonPath("$.data", hasKey("progress")))
+                .andExpect(jsonPath("$.data.progress").value(nullValue()));
     }
 
     @Test

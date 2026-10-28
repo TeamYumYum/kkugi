@@ -2062,6 +2062,23 @@
           }
         }
       },
+      "WeeklyWorkoutGoalProgress" : {
+        "type" : "object",
+        "properties" : {
+          "countedCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "이번 주 인정 운동 횟수. 판정과 같은 규칙(전체 세트의 40% 이상 완료, 하루 최대 2회, 그 주 안에 서버에 처음 저장)으로 조회할 때 센다. 목표를 넘겨도 계속 늘어난다",
+            "example" : 2
+          },
+          "achieved" : {
+            "type" : "boolean",
+            "description" : "인정 횟수가 이번 주 목표 이상인가",
+            "example" : false
+          }
+        },
+        "required" : [ "achieved", "countedCount" ]
+      },
       "WeeklyWorkoutGoalResponse" : {
         "type" : "object",
         "properties" : {
@@ -2085,9 +2102,17 @@
               "type" : "null"
             } ],
             "description" : "다음 주에 적용될 목표. 이번 주에 바꾼 값이 있으면 그 값이다. 정한 적이 없으면 null"
+          },
+          "progress" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/WeeklyWorkoutGoalProgress"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "이번 주 진행. 정한 적이 없거나 운동 기록을 일시적으로 세지 못했으면 null"
           }
         },
-        "required" : [ "configured", "nextWeek", "thisWeek" ]
+        "required" : [ "configured", "nextWeek", "progress", "thisWeek" ]
       },
       "WeeklyWorkoutGoalWeek" : {
         "type" : "object",
