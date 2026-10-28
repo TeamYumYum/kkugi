@@ -111,4 +111,17 @@ describe('AccountDeletionPage', () => {
       ),
     ).toBeTruthy();
   });
+
+  // 플랜 S15P31E101-278 T8
+  it('탈퇴 후 최대 2일과 메일 요청 10일 기한을 안내하고 개인정보처리방침으로 이어 준다', () => {
+    renderPage();
+
+    expect(within(section('지워지는 데이터')).getByText(/탈퇴 후 최대 2일 안에/)).toBeTruthy();
+    expect(
+      within(section('메일로 삭제 요청하기')).getByText(/요청을 받은 날부터 10일 이내에/),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: '개인정보처리방침' }).getAttribute('href')).toBe(
+      '/privacy',
+    );
+  });
 });
