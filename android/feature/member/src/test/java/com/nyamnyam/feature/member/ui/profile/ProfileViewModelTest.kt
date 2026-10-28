@@ -3,6 +3,7 @@ package com.nyamnyam.feature.member.ui.profile
 import androidx.lifecycle.SavedStateHandle
 import com.nyamnyam.feature.member.data.FakeMemberRepository
 import com.nyamnyam.feature.member.data.model.ActivityLevel
+import com.nyamnyam.feature.member.data.model.AvatarChangeResult
 import com.nyamnyam.feature.member.data.model.BirthDateError
 import com.nyamnyam.feature.member.data.model.Gender
 import com.nyamnyam.feature.member.data.model.HealthGoal
@@ -10,6 +11,7 @@ import com.nyamnyam.feature.member.data.model.MeasureError
 import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.NicknameError
 import com.nyamnyam.feature.member.data.model.OnboardingRejection
+import com.nyamnyam.feature.member.data.model.ProfileAvatar
 import com.nyamnyam.feature.member.data.model.ProfileLoadResult
 import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
 import kotlinx.coroutines.CompletableDeferred
@@ -360,6 +362,104 @@ class ProfileViewModelTest {
             advanceUntilIdle()
 
             assertEquals(SERVER_PROFILE.startWeightKg, repository.updatedProfiles.single().startWeightKg)
+        }
+
+    /** S15P31E101-337 플랜 T4. 불러온 그림을 보인다 */
+    @Test
+    fun loadShowsServerAvatar() =
+        runTest {
+            val viewModel = viewModel(repository(ProfileLoadResult.Loaded(SERVER_PROFILE.copy(avatar = ProfileAvatar.SMILE))))
+            advanceUntilIdle()
+
+            assertEquals(ProfileAvatar.SMILE, viewModel.uiState.value.avatar)
+        }
+
+    /** S15P31E101-337 플랜 T5. 고르면 바로 저장하고 바뀐 그림을 보이며 알린다. "저장하기"는 부르지 않는다 */
+    @Test
+    fun avatarSelectSavesImmediately() =
+        runTest {
+            val repository = repository().apply { avatarGate = CompletableDeferred() }
+            val viewModel = viewModel(repository)
+            val events = collectEvents(viewModel)
+            advanceUntilIdle()
+
+            viewModel.onAvatarSelect(ProfileAvatar.WINK)
+            assertTrue(viewModel.uiState.value.isChangingAvatar)
+            // 플랜 T8. 바꾸는 중에 다시 골라도 부르지 않는다
+            viewModel.onAvatarSelect(ProfileAvatar.CALM)
+            repository.avatarGate!!.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf(ProfileAvatar.WINK), repository.changedAvatars)
+            assertEquals(ProfileAvatar.WINK, viewModel.uiState.value.avatar)
+            assertFalse(viewModel.uiState.value.isChangingAvatar)
+            assertEquals(listOf<ProfileEvent>(ProfileEvent.AvatarChanged), events)
+            assertTrue(repository.updatedProfiles.isEmpty())
+        }
+
+    /** S15P31E101-337 플랜 T6. 실패하면 이전 그림을 두고 알린다 */
+    @Test
+    fun avatarChangeFailureKeepsPrevious() =
+        runTest {
+            val repository = repository().apply { avatarChangeResults = listOf(AvatarChangeResult.Failure) }
+            val viewModel = viewModel(repository)
+            val events = collectEvents(viewModel)
+            advanceUntilIdle()
+
+            viewModel.onAvatarSelect(ProfileAvatar.WOW)
+            advanceUntilIdle()
+
+            assertEquals(ProfileAvatar.FRONT, viewModel.uiState.value.avatar)
+            assertFalse(viewModel.uiState.value.isChangingAvatar)
+            assertEquals(listOf<ProfileEvent>(ProfileEvent.AvatarChangeFailed), events)
+        }
+
+    /** S15P31E101-337 플랜 T7. 토큰이 통하지 않거나 온보딩 전이면 화면을 떠난다 */
+    @Test
+    fun avatarChangeExits() =
+        runTest {
+            val login = viewModel(repository().apply { avatarChangeResults = listOf(AvatarChangeResult.LoginRequired) })
+            val onboarding = viewModel(repository().apply { avatarChangeResults = listOf(AvatarChangeResult.OnboardingRequired) })
+            advanceUntilIdle()
+
+            login.onAvatarSelect(ProfileAvatar.SPARK)
+            onboarding.onAvatarSelect(ProfileAvatar.SPARK)
+            advanceUntilIdle()
+
+            assertEquals(ProfileExit.LOGIN, login.uiState.value.exit)
+            assertEquals(ProfileExit.ONBOARDING, onboarding.uiState.value.exit)
+        }
+
+    /** S15P31E101-337 플랜 T8. 지금 그림을 다시 고르면 부르지 않는다 */
+    @Test
+    fun sameAvatarIsIgnored() =
+        runTest {
+            val repository = repository()
+            val viewModel = viewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onAvatarSelect(ProfileAvatar.FRONT)
+            advanceUntilIdle()
+
+            assertTrue(repository.changedAvatars.isEmpty())
+        }
+
+    /** S15P31E101-337 플랜 T9. 바꾼 그림도 되살리고 서버를 다시 부르지 않는다 */
+    @Test
+    fun restoresChangedAvatar() =
+        runTest {
+            val repository = repository()
+            val savedStateHandle = SavedStateHandle()
+            val first = viewModel(repository, savedStateHandle)
+            advanceUntilIdle()
+            first.onAvatarSelect(ProfileAvatar.WINK)
+            advanceUntilIdle()
+
+            val restored = viewModel(repository, savedStateHandle)
+            advanceUntilIdle()
+
+            assertEquals(ProfileAvatar.WINK, restored.uiState.value.avatar)
+            assertEquals(1, repository.profileLoads)
         }
 
     private companion object {

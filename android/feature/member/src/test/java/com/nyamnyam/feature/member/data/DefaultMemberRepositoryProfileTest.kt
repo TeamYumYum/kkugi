@@ -7,11 +7,13 @@ import com.nyamnyam.core.network.service.AuthService
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.MemberService
 import com.nyamnyam.feature.member.data.model.ActivityLevel
+import com.nyamnyam.feature.member.data.model.AvatarChangeResult
 import com.nyamnyam.feature.member.data.model.Gender
 import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.LatestWeightResult
 import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.OnboardingRejection
+import com.nyamnyam.feature.member.data.model.ProfileAvatar
 import com.nyamnyam.feature.member.data.model.ProfileLoadResult
 import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
 import kotlinx.coroutines.test.runTest
@@ -71,10 +73,69 @@ class DefaultMemberRepositoryProfileTest {
     private fun profileResponse(
         nickname: String = "지현",
         birthDate: String = "1998-03-14",
+        avatar: String = "FRONT",
     ) = MockResponse().setBody(
         """{"success":true,"data":{"nickname":"$nickname","healthGoal":"LOSE","gender":"FEMALE","birthDate":"$birthDate",""" +
-            """"heightCm":163.0,"startWeightKg":61.4,"activityLevel":"MODERATE","avatar":"FRONT","onboardedAt":"2026-10-20T10:00:00+09:00"},"error":null}""",
+            """"heightCm":163.0,"startWeightKg":61.4,"activityLevel":"MODERATE","avatar":"$avatar","onboardedAt":"2026-10-20T10:00:00+09:00"},"error":null}""",
     )
+
+    /** S15P31E101-337 플랜 T3. 서버가 준 그림을 그대로 읽는다 */
+    @Test
+    fun loadProfileReadsAvatar() =
+        runTest {
+            server.enqueue(profileResponse(avatar = "SMILE"))
+
+            val profile = (repository.loadProfile() as ProfileLoadResult.Loaded).profile
+
+            assertEquals(ProfileAvatar.SMILE, profile.avatar)
+        }
+
+    /** S15P31E101-337 플랜 T1. 고른 그림만 보내고, 응답의 프로필을 돌려준다 */
+    @Test
+    fun changeAvatarSendsChoice() =
+        runTest {
+            server.enqueue(profileResponse(avatar = "WINK"))
+
+            val result = repository.changeAvatar(ProfileAvatar.WINK)
+
+            val request = server.takeRequest()
+            assertEquals("PUT", request.method)
+            assertEquals("/api/v1/members/me/profile/avatar", request.path)
+            assertEquals("""{"avatar":"WINK"}""", request.body.readUtf8())
+            assertEquals(ProfileAvatar.WINK, (result as AvatarChangeResult.Changed).profile.avatar)
+        }
+
+    /** S15P31E101-337 리뷰 F2. 8종 모두 같은 이름으로 보내고 같은 그림으로 읽는다. 짝이 뒤바뀌면 실패한다 */
+    @Test
+    fun everyAvatarRoundTrips() =
+        runTest {
+            ProfileAvatar.entries.forEach { avatar ->
+                server.enqueue(profileResponse(avatar = avatar.name))
+
+                val result = repository.changeAvatar(avatar)
+
+                assertEquals("{\"avatar\":\"${avatar.name}\"}", server.takeRequest().body.readUtf8())
+                assertEquals(avatar, (result as AvatarChangeResult.Changed).profile.avatar)
+            }
+        }
+
+    /** S15P31E101-337 플랜 T2. 실패는 프로필 수정과 같이 다시 로그인·온보딩·그 밖으로 가른다 */
+    @Test
+    fun changeAvatarMapsFailures() =
+        runTest {
+            sessionStore.session = MemberSession(onboarded = true)
+            server.enqueue(error(401, "UNAUTHORIZED"))
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+            server.enqueue(error(500, "INTERNAL_ERROR"))
+            server.enqueue(error(403, "MEMBER_NOT_ONBOARDED"))
+
+            assertEquals(AvatarChangeResult.LoginRequired, repository.changeAvatar(ProfileAvatar.CALM))
+            assertEquals(AvatarChangeResult.Failure, repository.changeAvatar(ProfileAvatar.CALM))
+            assertEquals(AvatarChangeResult.Failure, repository.changeAvatar(ProfileAvatar.CALM))
+            assertEquals(true, sessionStore.session.onboarded)
+            assertEquals(AvatarChangeResult.OnboardingRequired, repository.changeAvatar(ProfileAvatar.CALM))
+            assertEquals(false, sessionStore.session.onboarded)
+        }
 
     @Test
     fun loadProfileReadsServerProfile() =

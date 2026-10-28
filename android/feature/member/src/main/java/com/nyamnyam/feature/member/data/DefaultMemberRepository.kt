@@ -13,6 +13,7 @@ import com.nyamnyam.core.network.apiCallUnit
 import com.nyamnyam.core.network.generated.model.LoginResponse
 import com.nyamnyam.core.network.generated.model.MemberProfileResponse
 import com.nyamnyam.core.network.generated.model.OnboardingRequest
+import com.nyamnyam.core.network.generated.model.ProfileAvatarRequest
 import com.nyamnyam.core.network.generated.model.ProfileUpdateRequest
 import com.nyamnyam.core.network.generated.model.ReviewLoginRequest
 import com.nyamnyam.core.network.generated.model.SocialLoginRequest
@@ -20,6 +21,7 @@ import com.nyamnyam.core.network.service.AuthService
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.MemberService
 import com.nyamnyam.feature.member.data.model.ActivityLevel
+import com.nyamnyam.feature.member.data.model.AvatarChangeResult
 import com.nyamnyam.feature.member.data.model.Gender
 import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.LatestWeightResult
@@ -29,6 +31,7 @@ import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.OnboardingProfile
 import com.nyamnyam.feature.member.data.model.OnboardingRejection
 import com.nyamnyam.feature.member.data.model.OnboardingResult
+import com.nyamnyam.feature.member.data.model.ProfileAvatar
 import com.nyamnyam.feature.member.data.model.ProfileLoadResult
 import com.nyamnyam.feature.member.data.model.ProfileUpdateResult
 import com.nyamnyam.feature.member.data.model.SocialProvider
@@ -254,6 +257,22 @@ class DefaultMemberRepository
             return ProfileUpdateResult.Updated(response.toProfile() ?: profile)
         }
 
+        override suspend fun changeAvatar(avatar: ProfileAvatar): AvatarChangeResult {
+            val response =
+                try {
+                    apiCall({ memberService.changeAvatar(ProfileAvatarRequest(avatar.toRequest())) }) { it.data }
+                } catch (e: ApiException) {
+                    return when (profileFailureOf(e)) {
+                        ProfileFailure.LOGIN -> AvatarChangeResult.LoginRequired
+                        ProfileFailure.ONBOARDING -> AvatarChangeResult.OnboardingRequired
+                        else -> AvatarChangeResult.Failure
+                    }
+                }
+            // 생년월일을 읽지 못해도 바뀐 것은 맞다. 그래도 보여 줄 프로필이 없으므로 실패로 보고, 다시 열면 서버 값을 읽는다
+            val profile = response.toProfile() ?: return AvatarChangeResult.Failure
+            return AvatarChangeResult.Changed(profile)
+        }
+
         /** 프로필 API 실패를 다시 로그인·온보딩·그 밖으로 가른다. 온보딩 전이면 시작 화면 판단과 같게 세션도 맞춘다 */
         private suspend fun profileFailureOf(e: ApiException): ProfileFailure? =
             when (e.code) {
@@ -428,8 +447,31 @@ class DefaultMemberRepository
                             MemberProfileResponse.ActivityLevel.ACTIVE -> ActivityLevel.ACTIVE
                             MemberProfileResponse.ActivityLevel.VERY_ACTIVE -> ActivityLevel.VERY_ACTIVE
                         },
+                    avatar =
+                        when (avatar) {
+                            MemberProfileResponse.Avatar.FRONT -> ProfileAvatar.FRONT
+                            MemberProfileResponse.Avatar.IDLE -> ProfileAvatar.IDLE
+                            MemberProfileResponse.Avatar.SMILE -> ProfileAvatar.SMILE
+                            MemberProfileResponse.Avatar.SPARK -> ProfileAvatar.SPARK
+                            MemberProfileResponse.Avatar.WINK -> ProfileAvatar.WINK
+                            MemberProfileResponse.Avatar.WOW -> ProfileAvatar.WOW
+                            MemberProfileResponse.Avatar.CALM -> ProfileAvatar.CALM
+                            MemberProfileResponse.Avatar.CURIOUS -> ProfileAvatar.CURIOUS
+                        },
                 )
             }
+
+            fun ProfileAvatar.toRequest(): ProfileAvatarRequest.Avatar =
+                when (this) {
+                    ProfileAvatar.FRONT -> ProfileAvatarRequest.Avatar.FRONT
+                    ProfileAvatar.IDLE -> ProfileAvatarRequest.Avatar.IDLE
+                    ProfileAvatar.SMILE -> ProfileAvatarRequest.Avatar.SMILE
+                    ProfileAvatar.SPARK -> ProfileAvatarRequest.Avatar.SPARK
+                    ProfileAvatar.WINK -> ProfileAvatarRequest.Avatar.WINK
+                    ProfileAvatar.WOW -> ProfileAvatarRequest.Avatar.WOW
+                    ProfileAvatar.CALM -> ProfileAvatarRequest.Avatar.CALM
+                    ProfileAvatar.CURIOUS -> ProfileAvatarRequest.Avatar.CURIOUS
+                }
 
             fun MemberProfile.toRequest(): ProfileUpdateRequest =
                 ProfileUpdateRequest(

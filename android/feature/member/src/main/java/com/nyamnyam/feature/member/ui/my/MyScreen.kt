@@ -158,7 +158,7 @@ private fun ProfileSummary(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        KkugiAvatar(size = AVATAR_SIZE)
+        KkugiAvatar(avatar = profile.avatar, size = AVATAR_SIZE)
         Text(
             text = profile.nickname,
             modifier = Modifier.weight(1f),
