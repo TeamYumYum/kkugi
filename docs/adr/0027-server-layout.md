@@ -37,7 +37,7 @@ S15P31E101-146 시점에는 16GB가 없어서 Lightsail이라고 가정하고 "�
 - 터널 컨테이너의 `healthy`는 Redis까지 왕복(`PING` → `-NOAUTH`)이 통한다는 뜻이다. MySQL 포트로 검사하면 핸드셰이크 없는 접속이 `max_connect_errors`에 쌓여 출발지가 차단될 수 있어 쓰지 않는다.
 - Docker 설치 때 Docker 데몬이 스스로 만드는 iptables 규칙은 공지가 금지한 "직접 조작"이 아니다. 포트를 `127.0.0.1`에만 묶으므로 그 규칙으로 밖에 열리는 것은 없다. 어느 서버에서도 `sudo iptables`를 직접 쓰지 않는다.
 - CI는 GitLab CI/CD다. 검증 Runner는 데이터 서버에(S15P31E101-229), 배포 전용 보호 Runner는 앱 서버에 둔다(S15P31E101-244). 배포는 앱 서버가 서버에서 직접 빌드한다. Container Registry 이미지 배포는 후속 작업 절.
-- 관측 서버와 데이터 서버는 앱 서버에 요청하지 않는다. 앱 서버에는 80·443 외의 인바운드 포트를 열지 않는다.
+- 관측 서버와 데이터 서버는 앱 서버에 요청하지 않는다. 예외는 관측 서버의 인공 트래픽 발생기로, 사용자와 같은 443으로만 요청한다(ADR-0020). 앱 서버에는 80·443 외의 인바운드 포트를 열지 않는다.
 - compose는 기본 파일 한 벌(`infra/docker-compose.yml`, 로컬 전체 실행)에 서버별 overlay(`docker-compose.app-server.yml`, `docker-compose.data-server.yml`)를 겹친다. 서버의 `infra/.env`에 `COMPOSE_FILE`을 두어 서버 명령은 `docker compose --env-file infra/.env …` 하나다. 서비스 주소는 `.env`로 바꾸고 기본값은 로컬과 같다.
 - 앱 서버 overlay의 profile: 옮기기 전 `data`(데이터 서비스를 앱 서버에서 함께 띄움), 옮긴 뒤 `tunnel`(터널을 띄움). 옮길 때는 `.env`의 profile 한 줄과 주소 세 줄을 바꾼다. 절차는 배포 Runbook. Redis는 옮기지 않는다(리프레시 토큰뿐).
 - 서버의 모든 서비스는 `restart: unless-stopped`로 재부팅 뒤 스스로 뜬다. 앱 서버 overlay는 backend·ai의 `depends_on`을 지우므로(비활성 profile을 가리키면 compose가 오류를 낸다) 콜드 부팅 때 backend가 MySQL이나 터널보다 먼저 떠 몇 번 재시작할 수 있고, `restart`가 복구한다.
