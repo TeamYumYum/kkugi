@@ -29,7 +29,7 @@ android {
 
     defaultConfig {
         // Wearable Data Layer는 폰·워치 앱의 applicationId와 서명이 같아야 서로를 찾는다. :wear도 같은 값을 쓴다
-        applicationId = "com.nyamnyam"
+        applicationId = "com.kkugi"
         minSdk = 26
         targetSdk = 36
         // 버전은 android/gradle.properties에서 :wear와 함께 정한다. 폰은 1000000 + 빌드 번호다(S15P31E101-330)
