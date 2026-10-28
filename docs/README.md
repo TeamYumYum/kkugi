@@ -56,4 +56,4 @@
 1. [운영 문서 안내](./operations/README.md) — 운영 문서의 목록, 소유, 상태
 2. [1주차 기반 체크리스트](./operations/week1-checklist.md) — 1주차 금요일 판정 목록(보관)
 3. [Runbook](./operations/runbooks/README.md) — 배포, 롤백, 데모
-4. [인공 트래픽 운영 기준](./operations/synthetic-traffic.md) — 관측용 인공 트래픽의 목적, 조건, 규모 산정, 자원 점검 기준
+4. [인공 트래픽 운영 기준](./operations/synthetic-traffic.md) — 인공 트래픽의 목적, 구성, 시나리오, 조건, 규모 산정, 자원 점검 기준
