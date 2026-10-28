@@ -18,7 +18,7 @@
 의존 방향: `:app` → 모든 feature + `:designsystem` + `:core`, `:feature:*` → `:designsystem` + `:core`, `:designsystem` → `:core`,
 `:wear` → `:core`. feature 사이 의존은 없다. `:wear`는 `:designsystem`을 의존하지 않으며, 의존을 선언하지 않았으므로 import하면 컴파일 오류가 난다.
 
-폰과 워치는 **같은 applicationId(`com.nyamnyam`)** 를 쓴다. Wearable Data Layer(DataClient·MessageClient)는 두 앱의
+폰과 워치는 **같은 applicationId(`com.kkugi`)** 를 쓴다(S15P31E101-275). Kotlin 패키지와 `namespace`는 이전 이름인 `com.nyamnyam`이다. Wearable Data Layer(DataClient·MessageClient)는 두 앱의
 applicationId와 서명 인증서가 같아야 서로를 찾는다. 두 모듈의 서명 설정(debug·release 키)도 같게 맞춘다.
 
 ## 검증 명령 (harness.json, 저장소 루트에서)
@@ -79,9 +79,10 @@ debug 빌드만 `10.0.2.2`와 `localhost`의 평문 HTTP를 허용한다(`core/s
 개발 PC의 사설 IP는 평문 허용 목록에 없어 연결이 막힌다.
 
 소셜 로그인을 시험하려면 콘솔에 앱을 등록한다(S15P31E101-133). 개발자마다 debug 키스토어가 다르므로 각자 등록한다.
+S15P31E101-275 전에 등록한 `com.nyamnyam` 항목으로는 새 앱이 로그인하지 못하므로 `com.kkugi`로 다시 등록한다. 기기에 남은 `com.nyamnyam` 앱은 다른 앱이라 업데이트되지 않으니 지운다.
 
-- 카카오 개발자 콘솔: 플랫폼 Android에 패키지 `com.nyamnyam`과 debug 키 해시를 등록하고, 카카오 로그인과 `profile_nickname` 동의 항목을 켠다.
-- Google Cloud 콘솔: Android OAuth 클라이언트에 패키지 `com.nyamnyam`과 debug SHA-1을 등록한다. `GOOGLE_WEB_CLIENT_ID`에는 같은 프로젝트의 웹 클라이언트 ID를 넣는다.
+- 카카오 개발자 콘솔: 플랫폼 Android에 패키지 `com.kkugi`와 debug 키 해시를 등록하고, 카카오 로그인과 `profile_nickname` 동의 항목을 켠다.
+- Google Cloud 콘솔: Android OAuth 클라이언트에 패키지 `com.kkugi`와 debug SHA-1을 등록한다. `GOOGLE_WEB_CLIENT_ID`에는 같은 프로젝트의 웹 클라이언트 ID를 넣는다.
 - SHA-1과 키 해시는 아래로 구한다. 키 해시는 SHA-1 바이트를 Base64로 바꾼 값이다.
 
   ```bash
