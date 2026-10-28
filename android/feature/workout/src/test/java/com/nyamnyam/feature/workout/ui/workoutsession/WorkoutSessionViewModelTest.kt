@@ -21,12 +21,15 @@ import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WeightType
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.setAt
+import com.nyamnyam.feature.workout.data.upload.WorkoutUploadScheduler
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -42,7 +45,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 
-/** 플랜 S15P31E101-98의 T1-T15, T17-T19. 가짜 Repository와 고정 시계로 시작·입력·완료·휴식·복구를 본다 */
+/** 플랜 S15P31E101-98의 T1-T15, T17-T19와 S15P31E101-99의 T9-T14. 가짜 Repository와 고정 시계로 시작·입력·완료·휴식·복구를 본다 */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WorkoutSessionViewModelTest {
     private val dispatcher = StandardTestDispatcher()
@@ -53,6 +56,10 @@ class WorkoutSessionViewModelTest {
     private val plank = exercise(7, "플랭크", RecordType.DURATION, WeightType.NONE)
     private val crunch = exercise(9, "크런치", RecordType.REPS, WeightType.NONE)
     private val catalog = FakeExerciseCatalogRepository(exercises = listOf(bench, plank, crunch))
+
+    /** 저장소와 업로드 요청이 함께 남기는 호출 기록. 종료의 전체 순서를 본다(-99 리뷰 F3) */
+    private val calls = mutableListOf<String>()
+    private val uploads = CountingUploadScheduler(calls)
 
     private val upperA =
         Routine(
@@ -584,6 +591,300 @@ class WorkoutSessionViewModelTest {
             assertEquals(vm.uiState.value.session, sessions.updates.last())
         }
 
+    @Test
+    fun finish_savesLatestThenFinishesAndRequestsUploadOnce() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(), calls = calls)
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+            sessions.updateError = IOException("disk")
+            vm.onSkipSet(SessionPosition(1, 2))
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.saveFailed)
+            sessions.updateError = null
+
+            vm.onFinishRequest()
+            vm.onEndTimeLastSet()
+            vm.onFinishConfirm()
+            vm.onFinishConfirm()
+            advanceUntilIdle()
+
+            assertEquals(listOf("updateActive", "finish", "requestUpload"), calls)
+            assertEquals(
+                SetStatus.SKIPPED,
+                sessions.updates
+                    .single()
+                    .setAt(SessionPosition(1, 2))
+                    ?.status,
+            )
+            assertEquals(listOf("active" to now.minusSeconds(60)), sessions.finished)
+            assertEquals(1, uploads.count)
+            assertTrue(vm.uiState.value.exited)
+            assertNull(vm.uiState.value.finishSheet)
+        }
+
+    @Test
+    fun finish_failure_doesNotRequestUpload() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(), finishError = IOException("disk"))
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+
+            vm.onFinishRequest()
+            vm.onFinishConfirm()
+            advanceUntilIdle()
+
+            assertEquals(0, uploads.count)
+            assertFalse(vm.uiState.value.exited)
+            assertFalse(vm.uiState.value.busy)
+            assertTrue(
+                vm.uiState.value.finishSheet!!
+                    .failed,
+            )
+        }
+
+    @Test
+    fun finish_saveFailureBeforeFinish_stopsEverything() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(), calls = calls)
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+
+            vm.onFinishRequest()
+            sessions.updateError = IOException("disk")
+            vm.onFinishConfirm()
+            advanceUntilIdle()
+
+            assertTrue(calls.isEmpty())
+            assertTrue(sessions.finished.isEmpty())
+            assertEquals(0, uploads.count)
+            assertFalse(vm.uiState.value.exited)
+            assertTrue(
+                vm.uiState.value.finishSheet!!
+                    .failed,
+            )
+        }
+
+    @Test
+    fun endTime_cannotChangeWhileFinishing() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench())
+            sessions.finishGate = gate
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+
+            vm.onFinishRequest()
+            vm.onFinishConfirm()
+            runCurrent()
+            assertTrue(vm.uiState.value.busy)
+            vm.onEndTimeStep(up = false)
+            vm.onEndTimeLastSet()
+            assertEquals(
+                now,
+                vm.uiState.value.finishSheet
+                    ?.endedAt,
+            )
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf("active" to now), sessions.finished)
+        }
+
+    @Test
+    fun dismissWhileFinishing_keepsSheetForFailure() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(), finishError = IOException("disk"))
+            sessions.finishGate = gate
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+
+            vm.onFinishRequest()
+            vm.onFinishConfirm()
+            runCurrent()
+            vm.onFinishDismiss()
+            assertEquals(
+                1,
+                vm.uiState.value.finishSheet
+                    ?.reopened,
+            )
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            val sheet = vm.uiState.value.finishSheet!!
+            assertTrue(sheet.failed)
+            assertEquals(1, sheet.reopened)
+            assertFalse(vm.uiState.value.busy)
+            assertEquals(0, uploads.count)
+
+            vm.onFinishDismiss()
+            assertNull(vm.uiState.value.finishSheet)
+        }
+
+    @Test
+    fun endTimeStepper_clampsToRange() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(completedAt = now.minusSeconds(180)))
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+
+            vm.onFinishRequest()
+            assertEquals(FinishSheet(openedAt = now, endedAt = now), vm.uiState.value.finishSheet)
+            vm.onEndTimeStep(up = false)
+            assertEquals(
+                now.minusSeconds(180),
+                vm.uiState.value.finishSheet
+                    ?.endedAt,
+            )
+            vm.onEndTimeStep(up = false)
+            assertEquals(
+                now.minusSeconds(180),
+                vm.uiState.value.finishSheet
+                    ?.endedAt,
+            )
+            vm.onEndTimeStep(up = true)
+            assertEquals(
+                now,
+                vm.uiState.value.finishSheet
+                    ?.endedAt,
+            )
+            vm.onEndTimeLastSet()
+            assertEquals(
+                now.minusSeconds(180),
+                vm.uiState.value.finishSheet
+                    ?.endedAt,
+            )
+            advanceUntilIdle()
+            assertTrue(sessions.calls.isEmpty())
+        }
+
+    @Test
+    fun finishWithoutCompleted_opensEmptyCancel() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithoutCompleted())
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+
+            vm.onFinishRequest()
+
+            assertEquals(CancelDialog.EMPTY, vm.uiState.value.cancelDialog)
+            assertNull(vm.uiState.value.finishSheet)
+            vm.onFinishConfirm()
+            advanceUntilIdle()
+            assertTrue(sessions.finished.isEmpty())
+        }
+
+    @Test
+    fun cancel_emptyAndDiscardAreDistinct() =
+        runTest {
+            val empty = FakeWorkoutSessionRepository(active = sessionWithoutCompleted())
+            val emptyVm = viewModel(empty, resume = true)
+            advanceUntilIdle()
+            emptyVm.onFinishRequest()
+            emptyVm.onCancelConfirm()
+            advanceUntilIdle()
+            assertEquals(listOf("active"), empty.cancelled)
+            assertTrue(emptyVm.uiState.value.exited)
+
+            val done = FakeWorkoutSessionRepository(active = sessionWithBench())
+            val doneVm = viewModel(done, resume = true)
+            advanceUntilIdle()
+            doneVm.onCompleteSet(SessionPosition(1, 2))
+            doneVm.onFinishRequest()
+            doneVm.onDiscardRequest()
+            assertEquals(CancelDialog.DISCARD, doneVm.uiState.value.cancelDialog)
+            assertNull(doneVm.uiState.value.finishSheet)
+            doneVm.onCancelConfirm()
+            advanceUntilIdle()
+            assertEquals(listOf("active"), done.cancelled)
+            assertTrue(done.finished.isEmpty() && empty.finished.isEmpty())
+            assertEquals(0, uploads.count)
+            assertTrue(doneVm.uiState.value.exited)
+
+            val back = FakeWorkoutSessionRepository(active = sessionWithBench())
+            val backVm = viewModel(back, resume = true)
+            advanceUntilIdle()
+            backVm.onFinishRequest()
+            backVm.onDiscardRequest()
+            backVm.onCancelDialogDismiss()
+            advanceUntilIdle()
+            assertNull(backVm.uiState.value.cancelDialog)
+            assertTrue(back.cancelled.isEmpty())
+            assertFalse(backVm.uiState.value.exited)
+            assertEquals(sessionWithBench(), backVm.uiState.value.session)
+        }
+
+    @Test
+    fun editActions_persistOncePerAction() =
+        runTest {
+            val plankExercise =
+                SessionExercise(
+                    2,
+                    2,
+                    7,
+                    "플랭크",
+                    RecordType.DURATION,
+                    WeightType.NONE,
+                    0,
+                    false,
+                    listOf(
+                        SessionSet(1, 1, SetValues(durationSeconds = 30), null, SetStatus.PENDING, null),
+                    ),
+                )
+            val active = sessionWithBench().let { it.copy(performedExercises = it.performedExercises + plankExercise) }
+            val sessions = FakeWorkoutSessionRepository(active = active)
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+
+            vm.onSkipSet(SessionPosition(1, 2))
+            assertEquals(
+                SessionPosition(2, 1),
+                vm.uiState.value.session
+                    ?.position,
+            )
+            assertEquals(SetInput(durationSeconds = "30"), vm.uiState.value.input)
+            vm.onUnskipSet(SessionPosition(1, 2))
+            vm.onExerciseSheet(2)
+            vm.onSkipExercise(2)
+            assertNull(vm.uiState.value.exerciseSheet)
+            assertEquals(
+                SessionPosition(1, 2),
+                vm.uiState.value.session
+                    ?.position,
+            )
+            vm.onUnskipExercise(2)
+            vm.onMoveExercise(1, up = false)
+            advanceUntilIdle()
+
+            assertEquals(5, sessions.updates.size)
+            assertEquals(
+                listOf("플랭크", "바벨 벤치프레스"),
+                sessions.updates
+                    .last()
+                    .performedExercises
+                    .map { it.exerciseName },
+            )
+            assertEquals(SessionPosition(2, 2), sessions.updates.last().position)
+        }
+
+    /** 벤치 1세트를 건너뛰고 2세트가 현재 위치인, 완료 세트가 없는 세션 */
+    private fun sessionWithoutCompleted(): WorkoutSession {
+        val session = sessionWithBench()
+        val exercise = session.performedExercises.single()
+        val skippedFirst =
+            exercise.sets.mapIndexed { i, set ->
+                if (i ==
+                    0
+                ) {
+                    set.copy(actual = null, status = SetStatus.SKIPPED, completedAt = null)
+                } else {
+                    set
+                }
+            }
+        return session.copy(performedExercises = listOf(exercise.copy(sets = skippedFirst)))
+    }
+
     private fun TestScope.viewModel(
         sessions: FakeWorkoutSessionRepository,
         routines: List<Routine> = emptyList(),
@@ -596,6 +897,7 @@ class WorkoutSessionViewModelTest {
         routineRepository = FakeRoutineRepository(routines.toMutableList()),
         catalogRepository = catalogRepository,
         savedStateHandle = savedStateHandle,
+        uploadScheduler = uploads,
         clock = clock,
     )
 
@@ -613,6 +915,7 @@ class WorkoutSessionViewModelTest {
     private fun sessionWithBench(
         clientId: String = "active",
         rest: SessionRest? = null,
+        completedAt: Instant = now.minusSeconds(60),
     ): WorkoutSession {
         val exercise =
             SessionExercise(
@@ -626,7 +929,7 @@ class WorkoutSessionViewModelTest {
                 skipped = false,
                 sets =
                     listOf(
-                        SessionSet(1, 1, values("60", 8), values("62.5", 7), SetStatus.COMPLETED, now.minusSeconds(60)),
+                        SessionSet(1, 1, values("60", 8), values("62.5", 7), SetStatus.COMPLETED, completedAt),
                         SessionSet(2, 2, values("60", 8), null, SetStatus.PENDING, null),
                     ),
             )
@@ -658,4 +961,16 @@ class WorkoutSessionViewModelTest {
         recordType: RecordType,
         weightType: WeightType,
     ) = Exercise(id, name, name, BodyPart.CHEST, Equipment.BARBELL, recordType, weightType)
+}
+
+/** 업로드 요청 횟수를 세고 [calls]에 남긴다(플랜 결정 15, 리뷰 F3) */
+private class CountingUploadScheduler(
+    private val calls: MutableList<String>,
+) : WorkoutUploadScheduler {
+    var count = 0
+
+    override fun requestUpload() {
+        count++
+        calls += "requestUpload"
+    }
 }

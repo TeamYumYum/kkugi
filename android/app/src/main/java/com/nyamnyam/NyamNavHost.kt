@@ -271,7 +271,8 @@ private fun NyamNavGraph(
             )
         }
         // 운동 시작·세트 입력·휴식(REQ-WORKOUT-09·12·14, S15P31E101-98). 진행 중 세션이 있으면 어느 진입이든 그 세션을 연다(D19).
-        // 종목 추가는 검색 화면으로 가고 결과를 이 화면 항목에 돌려받는다. 탭 루트가 아니라 탭 바가 숨는다
+        // 종목 추가는 검색 화면으로 가고 결과를 이 화면 항목에 돌려받는다. 탭 루트가 아니라 탭 바가 숨는다.
+        // 끝내거나 취소하면 운동 홈까지 꺼낸다. 완료 화면(S15P31E101-102)이 생기기 전까지의 목적지다(S15P31E101-99 Q2)
         composable(
             route = WorkoutSessionNavigation.ROUTE,
             arguments =
@@ -290,6 +291,7 @@ private fun NyamNavGraph(
                 onBack = { navController.popBackStackFrom(entry) },
                 onAddExercise = { navController.navigateFrom(entry, ExerciseSearchNavigation.ROUTE) },
                 consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
+                onExit = { navController.popBackStackFrom(entry, "workout-home") },
             )
         }
         composable(route = ExerciseSearchNavigation.ROUTE) {

@@ -12,6 +12,7 @@ import com.nyamnyam.feature.workout.data.model.exerciseAt
 import com.nyamnyam.feature.workout.data.model.setAt
 import com.nyamnyam.feature.workout.data.model.validInt
 import com.nyamnyam.feature.workout.data.model.validWeight
+import java.time.Instant
 
 /**
  * [WorkoutSessionScreen]이 그리는 불변 상태.
@@ -19,9 +20,15 @@ import com.nyamnyam.feature.workout.data.model.validWeight
  * @property session 진행 중 세션. 시작할 수 없었으면 null이고 [notice]가 이유다
  * @property input 현재 세트의 입력값. 메모리에만 두고 세트를 완료할 때 실제값으로 저장한다(플랜 결정 19)
  * @property editing 값을 눌러 직접 입력 중인 칸
- * @property selectedCompleted 눌러서 "완료 취소"를 보이는 완료 세트
+ * @property selectedCompleted 눌러서 "완료 취소"(완료 세트)나 "되돌리기"(건너뛴 세트)를 보이는 세트
  * @property restOver 화면이 앞에 있는 동안 휴식이 끝났다. 다음 상태 변경 때 사라진다
  * @property saveFailed 진행 상태를 기기에 저장하지 못했다. 스낵바의 다시 시도로 최신 상태를 다시 쓴다
+ * @property exerciseSheet "변경" 시트를 연 종목의 순번
+ * @property finishSheet 열린 종료 시트
+ * @property cancelDialog 열린 취소·폐기 확인 대화상자
+ * @property busy 종료나 취소를 저장하는 중이다. 그동안 다른 동작을 받지 않는다
+ * @property cancelFailed 운동을 취소(행 삭제)하지 못했다
+ * @property exited 종료나 취소를 마쳤다. 화면이 운동 홈으로 나간다
  */
 data class WorkoutSessionUiState(
     val isLoading: Boolean = true,
@@ -32,6 +39,12 @@ data class WorkoutSessionUiState(
     val restOver: Boolean = false,
     val notice: WorkoutSessionNotice? = null,
     val saveFailed: Boolean = false,
+    val exerciseSheet: Int? = null,
+    val finishSheet: FinishSheet? = null,
+    val cancelDialog: CancelDialog? = null,
+    val busy: Boolean = false,
+    val cancelFailed: Boolean = false,
+    val exited: Boolean = false,
 ) {
     val position: SessionPosition? get() = session?.position?.takeIf { currentSet?.status == SetStatus.PENDING }
 
@@ -53,6 +66,26 @@ data class WorkoutSessionUiState(
     /** 완료할 미완료 세트가 있고 입력이 모두 범위 안이다 */
     val canComplete: Boolean get() = position != null && InputField.entries.none { error(it) }
 }
+
+/**
+ * 종료 시트(REQ-WORKOUT-17, D23). 고를 수 있는 범위의 위 끝은 시트를 연 시각 [openedAt]이다.
+ *
+ * @property endedAt 고른 종료 시각
+ * @property invalid 확정 때 범위를 벗어나 종료하지 않았다
+ * @property failed 기기에 종료를 저장하지 못했다. 시트를 연 채 다시 시도한다
+ * @property reopened 저장 중 닫기 요청으로 내려간 시트를 다시 띄운 횟수. 화면이 이 값으로 시트를 새로 만든다(리뷰 F2).
+ *   `KkugiBottomSheet`는 닫기 요청 전에 이미 시트를 내리고 이를 막는 인자가 없기 때문이다
+ */
+data class FinishSheet(
+    val openedAt: Instant,
+    val endedAt: Instant,
+    val invalid: Boolean = false,
+    val failed: Boolean = false,
+    val reopened: Int = 0,
+)
+
+/** EMPTY 완료 세트가 없어 기록 없이 취소한다(D20). DISCARD 완료 세트가 있는 진행 중 운동을 버린다(D41) */
+enum class CancelDialog { EMPTY, DISCARD }
 
 /** 화면에 적은 그대로의 입력값. 숫자 검증은 [WorkoutSessionUiState.error]가 한다 */
 data class SetInput(
