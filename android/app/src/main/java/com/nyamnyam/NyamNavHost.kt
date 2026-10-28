@@ -68,6 +68,8 @@ import com.nyamnyam.feature.workout.ui.routineeditor.RoutineEditorRoute
 import com.nyamnyam.feature.workout.ui.routinelist.RoutineListNavigation
 import com.nyamnyam.feature.workout.ui.routinelist.RoutineListRoute
 import com.nyamnyam.feature.workout.ui.workouthome.WorkoutHomeRoute
+import com.nyamnyam.feature.workout.ui.workoutsession.WorkoutSessionNavigation
+import com.nyamnyam.feature.workout.ui.workoutsession.WorkoutSessionRoute
 
 /**
  * 폰 내비게이션 그래프. ADR-05: 화면 간 이동은 :app이 맡고, feature 사이에는 의존이 없다.
@@ -229,6 +231,8 @@ private fun NyamNavGraph(
             WorkoutHomeRoute(
                 onSearchExercises = { navController.navigate(ExerciseSearchNavigation.ROUTE) { launchSingleTop = true } },
                 onOpenRoutines = { navController.navigateFrom(entry, RoutineListNavigation.ROUTE) },
+                onStartFree = { navController.navigateFrom(entry, WorkoutSessionNavigation.FREE_ROUTE) },
+                onResumeSession = { navController.navigateFrom(entry, WorkoutSessionNavigation.RESUME_ROUTE) },
                 consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
             )
         }
@@ -238,6 +242,7 @@ private fun NyamNavGraph(
                 onBack = { navController.popBackStackFrom(entry) },
                 onOpenRoutine = { id -> navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(id)) },
                 onCreateRoutine = { navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(null)) },
+                onStartRoutine = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForRoutine(id)) },
                 consumeRoutineGone = { entry.savedStateHandle.remove<Boolean>(RoutineListNavigation.GONE_KEY) == true },
             )
         }
@@ -262,8 +267,29 @@ private fun NyamNavGraph(
                 },
                 onAddExercise = { navController.navigateFrom(entry, ExerciseSearchNavigation.ROUTE) },
                 consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
-                // "이 루틴으로 시작"은 운동 시작 화면(S15P31E101-98)이 생기면 그 경로로 연결한다. 그 전에는 버튼을 숨긴다
-                onStartRoutine = null,
+                onStartRoutine = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForRoutine(id)) },
+            )
+        }
+        // 운동 시작·세트 입력·휴식(REQ-WORKOUT-09·12·14, S15P31E101-98). 진행 중 세션이 있으면 어느 진입이든 그 세션을 연다(D19).
+        // 종목 추가는 검색 화면으로 가고 결과를 이 화면 항목에 돌려받는다. 탭 루트가 아니라 탭 바가 숨는다
+        composable(
+            route = WorkoutSessionNavigation.ROUTE,
+            arguments =
+                listOf(
+                    navArgument(WorkoutSessionNavigation.ARG_ROUTINE_ID) {
+                        type = NavType.LongType
+                        defaultValue = WorkoutSessionNavigation.NO_ROUTINE_ID
+                    },
+                    navArgument(WorkoutSessionNavigation.ARG_RESUME) {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
+                ),
+        ) { entry ->
+            WorkoutSessionRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onAddExercise = { navController.navigateFrom(entry, ExerciseSearchNavigation.ROUTE) },
+                consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
             )
         }
         composable(route = ExerciseSearchNavigation.ROUTE) {

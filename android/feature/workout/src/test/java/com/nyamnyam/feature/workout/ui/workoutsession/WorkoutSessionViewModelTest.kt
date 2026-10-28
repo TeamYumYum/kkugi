@@ -1,0 +1,661 @@
+package com.nyamnyam.feature.workout.ui.workoutsession
+
+import androidx.lifecycle.SavedStateHandle
+import com.nyamnyam.feature.workout.data.FakeExerciseCatalogRepository
+import com.nyamnyam.feature.workout.data.FakeRoutineRepository
+import com.nyamnyam.feature.workout.data.FakeWorkoutSessionRepository
+import com.nyamnyam.feature.workout.data.model.BodyPart
+import com.nyamnyam.feature.workout.data.model.Equipment
+import com.nyamnyam.feature.workout.data.model.Exercise
+import com.nyamnyam.feature.workout.data.model.RecordType
+import com.nyamnyam.feature.workout.data.model.Routine
+import com.nyamnyam.feature.workout.data.model.RoutineExercise
+import com.nyamnyam.feature.workout.data.model.SessionExercise
+import com.nyamnyam.feature.workout.data.model.SessionPosition
+import com.nyamnyam.feature.workout.data.model.SessionRest
+import com.nyamnyam.feature.workout.data.model.SessionSet
+import com.nyamnyam.feature.workout.data.model.SessionSource
+import com.nyamnyam.feature.workout.data.model.SetStatus
+import com.nyamnyam.feature.workout.data.model.SetTarget
+import com.nyamnyam.feature.workout.data.model.SetValues
+import com.nyamnyam.feature.workout.data.model.WeightType
+import com.nyamnyam.feature.workout.data.model.WorkoutSession
+import com.nyamnyam.feature.workout.data.model.setAt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.IOException
+import java.math.BigDecimal
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+
+/** 플랜 S15P31E101-98의 T1-T15, T17-T19. 가짜 Repository와 고정 시계로 시작·입력·완료·휴식·복구를 본다 */
+@OptIn(ExperimentalCoroutinesApi::class)
+class WorkoutSessionViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val now = Instant.parse("2026-10-28T10:00:00Z")
+    private val clock = Clock.fixed(now, ZoneOffset.UTC)
+
+    private val bench = exercise(42, "바벨 벤치프레스", RecordType.WEIGHT_REPS, WeightType.EXTERNAL)
+    private val plank = exercise(7, "플랭크", RecordType.DURATION, WeightType.NONE)
+    private val crunch = exercise(9, "크런치", RecordType.REPS, WeightType.NONE)
+    private val catalog = FakeExerciseCatalogRepository(exercises = listOf(bench, plank, crunch))
+
+    private val upperA =
+        Routine(
+            id = 1,
+            name = "상체 A",
+            exercises =
+                listOf(
+                    RoutineExercise(
+                        11,
+                        42,
+                        1,
+                        120,
+                        RecordType.WEIGHT_REPS,
+                        WeightType.EXTERNAL,
+                        listOf(weightTarget(1, "60", 8), weightTarget(2, "60", 8)),
+                    ),
+                    RoutineExercise(12, 7, 2, 0, RecordType.DURATION, WeightType.NONE, listOf(SetTarget(1, null, null, 30))),
+                ),
+        )
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun startRoutine_copiesConfiguration() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            viewModel(sessions, routines = listOf(upperA), routineId = 1)
+            advanceUntilIdle()
+
+            val started = sessions.started.single()
+            assertEquals(SessionSource(1, "상체 A"), started.source)
+            assertEquals(now, started.startedAt)
+            assertEquals(SessionPosition(1, 1), started.position)
+            assertEquals(listOf("바벨 벤치프레스", "플랭크"), started.startExercises.map { it.exerciseName })
+            assertEquals(listOf(RecordType.WEIGHT_REPS, RecordType.DURATION), started.startExercises.map { it.recordType })
+            assertEquals(listOf(120, 0), started.startExercises.map { it.restSeconds })
+            assertEquals(listOf(WeightType.EXTERNAL, WeightType.NONE), started.startExercises.map { it.weightType })
+            assertEquals(SetValues(weightKg = BigDecimal("60"), reps = 8), started.startExercises[0].sets[1].target)
+            assertEquals(SetValues(durationSeconds = 30), started.startExercises[1].sets[0].target)
+            assertTrue(started.startExercises.all { it.originStartOrder == null && it.sets.all { set -> set.originStartSetNo == null } })
+            assertEquals(listOf(1, 2), started.performedExercises.map { it.originStartOrder })
+            assertEquals(listOf(1, 2), started.performedExercises[0].sets.map { it.originStartSetNo })
+            assertTrue(started.performedExercises.flatMap { it.sets }.all { it.status == SetStatus.PENDING })
+            assertEquals(
+                started.startExercises.map {
+                    it.sets.map { set ->
+                        set.target
+                    }
+                },
+                started.performedExercises.map { it.sets.map { set -> set.target } },
+            )
+        }
+
+    @Test
+    fun startFree_emptySession() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val vm = viewModel(sessions)
+            advanceUntilIdle()
+
+            val started = sessions.started.single()
+            assertNull(started.source)
+            assertTrue(started.startExercises.isEmpty() && started.performedExercises.isEmpty())
+            assertEquals(started, vm.uiState.value.session)
+        }
+
+    @Test
+    fun activeSession_resumedWithoutNewStart() =
+        runTest {
+            val active = sessionWithBench()
+            val sessions = FakeWorkoutSessionRepository(active = active)
+            val vm = viewModel(sessions, routines = listOf(upperA), routineId = 1)
+            advanceUntilIdle()
+
+            assertTrue(sessions.started.isEmpty())
+            assertEquals(active, vm.uiState.value.session)
+            assertEquals(WorkoutSessionNotice.ALREADY_IN_PROGRESS, vm.uiState.value.notice)
+        }
+
+    @Test
+    fun startRejected_fallsBackToActiveOrNotice() =
+        runTest {
+            val other = sessionWithBench(clientId = "other")
+            val raced = FakeWorkoutSessionRepository(startResult = false).apply { activeAfterRejectedStart = other }
+            val shown = viewModel(raced)
+            val loggedOut = FakeWorkoutSessionRepository(startResult = false)
+            val failed = viewModel(loggedOut)
+            advanceUntilIdle()
+
+            assertEquals(other, shown.uiState.value.session)
+            assertEquals(WorkoutSessionNotice.ALREADY_IN_PROGRESS, shown.uiState.value.notice)
+            assertNull(failed.uiState.value.session)
+            assertEquals(WorkoutSessionNotice.START_FAILED, failed.uiState.value.notice)
+        }
+
+    @Test
+    fun deletedRoutineOrMissingExercise_doesNotStart() =
+        runTest {
+            val gone = FakeWorkoutSessionRepository()
+            val goneVm = viewModel(gone, routines = listOf(upperA), routineId = 99)
+            val missing = FakeWorkoutSessionRepository()
+            val missingVm =
+                viewModel(
+                    missing,
+                    routines = listOf(upperA),
+                    routineId = 1,
+                    catalogRepository = FakeExerciseCatalogRepository(exercises = listOf(bench)),
+                )
+            advanceUntilIdle()
+
+            assertTrue(gone.started.isEmpty() && missing.started.isEmpty())
+            assertEquals(WorkoutSessionNotice.ROUTINE_GONE, goneVm.uiState.value.notice)
+            assertEquals(WorkoutSessionNotice.EXERCISE_UNAVAILABLE, missingVm.uiState.value.notice)
+        }
+
+    @Test
+    fun steppers_moveByPolicyAndClamp() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val vm = viewModel(sessions, routines = listOf(upperA), routineId = 1)
+            advanceUntilIdle()
+
+            vm.onStep(InputField.WEIGHT, true)
+            assertEquals("62.5", vm.uiState.value.input.weightKg)
+            vm.onInputChanged(InputField.WEIGHT, "0.5")
+            vm.onStep(InputField.WEIGHT, false)
+            assertEquals("0", vm.uiState.value.input.weightKg)
+            vm.onInputChanged(InputField.WEIGHT, "1000")
+            vm.onStep(InputField.WEIGHT, true)
+            assertEquals("1000", vm.uiState.value.input.weightKg)
+            vm.onInputChanged(InputField.REPS, "1")
+            vm.onStep(InputField.REPS, false)
+            assertEquals("1", vm.uiState.value.input.reps)
+            vm.onInputChanged(InputField.REPS, "999")
+            vm.onStep(InputField.REPS, true)
+            assertEquals("999", vm.uiState.value.input.reps)
+            vm.onInputChanged(InputField.DURATION, "5")
+            vm.onStep(InputField.DURATION, false)
+            assertEquals("1", vm.uiState.value.input.durationSeconds)
+            vm.onInputChanged(InputField.DURATION, "86400")
+            vm.onStep(InputField.DURATION, true)
+            assertEquals("86400", vm.uiState.value.input.durationSeconds)
+            advanceUntilIdle()
+
+            assertTrue(sessions.updates.isEmpty())
+        }
+
+    @Test
+    fun directInput_outOfRangeBlocksCompletion() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val vm = viewModel(sessions, routines = listOf(upperA), routineId = 1)
+            advanceUntilIdle()
+            val before = vm.uiState.value.session
+
+            listOf("12.345", "-1", "1000.01", "abc").forEach { weight ->
+                vm.onInputChanged(InputField.WEIGHT, weight)
+                assertTrue(weight, vm.uiState.value.error(InputField.WEIGHT))
+                vm.onCompleteSet(SessionPosition(1, 1))
+            }
+            vm.onInputChanged(InputField.WEIGHT, "62.25")
+            vm.onInputChanged(InputField.REPS, "0")
+            assertFalse(vm.uiState.value.error(InputField.WEIGHT))
+            assertTrue(vm.uiState.value.error(InputField.REPS))
+            vm.onCompleteSet(SessionPosition(1, 1))
+            vm.onInputChanged(InputField.REPS, "999")
+            assertFalse(vm.uiState.value.error(InputField.REPS))
+            advanceUntilIdle()
+            assertEquals(before, vm.uiState.value.session)
+            assertTrue(sessions.updates.isEmpty())
+
+            vm.onSetSelected(SessionPosition(2, 1))
+            vm.onInputChanged(InputField.DURATION, "86401")
+            assertTrue(vm.uiState.value.error(InputField.DURATION))
+            vm.onInputChanged(InputField.DURATION, "86400")
+            assertFalse(vm.uiState.value.error(InputField.DURATION))
+        }
+
+    @Test
+    fun completeSet_recordsActualByRecordTypeAndAdvances() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val vm = viewModel(sessions, routines = listOf(upperA), routineId = 1)
+            advanceUntilIdle()
+
+            vm.onInputChanged(InputField.WEIGHT, "62.5")
+            vm.onInputChanged(InputField.REPS, "7")
+            vm.onCompleteSet(SessionPosition(1, 1))
+            advanceUntilIdle()
+
+            val session = vm.uiState.value.session!!
+            val done = session.setAt(SessionPosition(1, 1))!!
+            assertEquals(SetValues(weightKg = BigDecimal("62.5"), reps = 7), done.actual)
+            assertEquals(SetStatus.COMPLETED, done.status)
+            assertEquals(now, done.completedAt)
+            assertEquals(SetValues(weightKg = BigDecimal("60"), reps = 8), session.setAt(SessionPosition(1, 2))!!.target)
+            assertEquals(SessionPosition(1, 2), session.position)
+            assertEquals("60", vm.uiState.value.input.weightKg)
+            assertEquals(1, sessions.updates.size)
+
+            vm.onCompleteSet(SessionPosition(1, 2))
+            vm.onInputChanged(InputField.DURATION, "45")
+            vm.onCompleteSet(SessionPosition(2, 1))
+            advanceUntilIdle()
+
+            assertEquals(
+                SetValues(durationSeconds = 45),
+                vm.uiState.value.session!!
+                    .setAt(SessionPosition(2, 1))!!
+                    .actual,
+            )
+            assertEquals(3, sessions.updates.size)
+        }
+
+    @Test
+    fun completeSameSetTwice_isIgnored() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val vm = viewModel(sessions, routines = listOf(upperA), routineId = 1)
+            advanceUntilIdle()
+
+            vm.onCompleteSet(SessionPosition(1, 1))
+            vm.onCompleteSet(SessionPosition(1, 1))
+            advanceUntilIdle()
+
+            assertEquals(
+                SetStatus.PENDING,
+                vm.uiState.value.session!!
+                    .setAt(SessionPosition(1, 2))!!
+                    .status,
+            )
+            assertEquals(1, sessions.updates.size)
+        }
+
+    @Test
+    fun rest_defaultExtendSkipAndZero() =
+        runTest {
+            val routine =
+                Routine(
+                    3,
+                    "휴식",
+                    listOf(
+                        RoutineExercise(
+                            1,
+                            42,
+                            1,
+                            90,
+                            RecordType.WEIGHT_REPS,
+                            WeightType.EXTERNAL,
+                            listOf(weightTarget(1, "60", 8), weightTarget(2, "60", 8)),
+                        ),
+                        RoutineExercise(
+                            2,
+                            9,
+                            2,
+                            0,
+                            RecordType.REPS,
+                            WeightType.NONE,
+                            listOf(SetTarget(1, null, 15, null), SetTarget(2, null, 15, null)),
+                        ),
+                        RoutineExercise(
+                            3,
+                            7,
+                            3,
+                            3590,
+                            RecordType.DURATION,
+                            WeightType.NONE,
+                            listOf(SetTarget(1, null, null, 30), SetTarget(2, null, null, 30)),
+                        ),
+                    ),
+                )
+            val sessions = FakeWorkoutSessionRepository()
+            val vm = viewModel(sessions, routines = listOf(routine), routineId = 3)
+            advanceUntilIdle()
+
+            vm.onCompleteSet(SessionPosition(1, 1))
+            assertEquals(
+                SessionRest(now.plusSeconds(90), 1, 1),
+                vm.uiState.value.session!!
+                    .rest,
+            )
+            vm.onRestExtend()
+            assertEquals(
+                now.plusSeconds(120),
+                vm.uiState.value.session!!
+                    .rest!!
+                    .endsAt,
+            )
+            vm.onRestSkip()
+            assertNull(
+                vm.uiState.value.session!!
+                    .rest,
+            )
+
+            vm.onSetSelected(SessionPosition(2, 1))
+            vm.onCompleteSet(SessionPosition(2, 1))
+            assertNull(
+                vm.uiState.value.session!!
+                    .rest,
+            )
+
+            vm.onSetSelected(SessionPosition(3, 1))
+            vm.onCompleteSet(SessionPosition(3, 1))
+            assertEquals(
+                now.plusSeconds(3590),
+                vm.uiState.value.session!!
+                    .rest!!
+                    .endsAt,
+            )
+            vm.onRestExtend()
+            assertEquals(
+                now.plusSeconds(3600),
+                vm.uiState.value.session!!
+                    .rest!!
+                    .endsAt,
+            )
+            advanceUntilIdle()
+
+            // 완료 3, 연장 2, 건너뛰기 1, 위치 이동 2
+            assertEquals(8, sessions.updates.size)
+        }
+
+    @Test
+    fun lastPlannedSet_doesNotStartRest() =
+        runTest {
+            val routine =
+                Routine(
+                    4,
+                    "한 세트",
+                    listOf(RoutineExercise(1, 9, 1, 60, RecordType.REPS, WeightType.NONE, listOf(SetTarget(1, null, 15, null)))),
+                )
+            val sessions = FakeWorkoutSessionRepository()
+            val vm = viewModel(sessions, routines = listOf(routine), routineId = 4)
+            advanceUntilIdle()
+
+            vm.onCompleteSet(SessionPosition(1, 1))
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertNull(state.session!!.rest)
+            assertNull(state.position)
+            assertEquals(sessions.active, state.session)
+        }
+
+    @Test
+    fun uncomplete_restoresPendingAndCancelsItsRest() =
+        runTest {
+            val routine =
+                Routine(
+                    5,
+                    "세 세트",
+                    listOf(
+                        RoutineExercise(
+                            1,
+                            42,
+                            1,
+                            120,
+                            RecordType.WEIGHT_REPS,
+                            WeightType.EXTERNAL,
+                            listOf(weightTarget(1, "60", 8), weightTarget(2, "60", 8), weightTarget(3, "60", 6)),
+                        ),
+                    ),
+                )
+            val a = viewModel(FakeWorkoutSessionRepository(), routines = listOf(routine), routineId = 5)
+            val b = viewModel(FakeWorkoutSessionRepository(), routines = listOf(routine), routineId = 5)
+            advanceUntilIdle()
+            listOf(a, b).forEach { vm ->
+                vm.onCompleteSet(SessionPosition(1, 1))
+                vm.onInputChanged(InputField.WEIGHT, "57.5")
+                vm.onInputChanged(InputField.REPS, "6")
+                vm.onCompleteSet(SessionPosition(1, 2))
+                assertEquals(
+                    SessionRest(now.plusSeconds(120), 1, 2),
+                    vm.uiState.value.session!!
+                        .rest,
+                )
+            }
+
+            a.onUncomplete(SessionPosition(1, 2))
+            val reverted =
+                a.uiState.value.session!!
+                    .setAt(SessionPosition(1, 2))!!
+            assertEquals(SetStatus.PENDING, reverted.status)
+            assertNull(reverted.actual)
+            assertNull(reverted.completedAt)
+            assertEquals(SetInput("57.5", "6", ""), a.uiState.value.input)
+            assertNull(
+                a.uiState.value.session!!
+                    .rest,
+            )
+            assertEquals(
+                SetStatus.COMPLETED,
+                a.uiState.value.session!!
+                    .setAt(SessionPosition(1, 1))!!
+                    .status,
+            )
+
+            b.onUncomplete(SessionPosition(1, 1))
+            val session = b.uiState.value.session!!
+            assertEquals(SetStatus.PENDING, session.setAt(SessionPosition(1, 1))!!.status)
+            assertEquals(SetStatus.COMPLETED, session.setAt(SessionPosition(1, 2))!!.status)
+            assertEquals(SessionRest(now.plusSeconds(120), 1, 2), session.rest)
+        }
+
+    @Test
+    fun restore_endedRestShownAsOverAndProgressKept() =
+        runTest {
+            val ended = sessionWithBench(rest = SessionRest(now.minusSeconds(1), 1, 1))
+            val running = sessionWithBench(rest = SessionRest(now.plusSeconds(1), 1, 1))
+            val endedRepo = FakeWorkoutSessionRepository(active = ended)
+            val runningRepo = FakeWorkoutSessionRepository(active = running)
+            val endedVm = viewModel(endedRepo, resume = true)
+            val runningVm = viewModel(runningRepo, resume = true)
+            advanceUntilIdle()
+
+            val restored = endedVm.uiState.value.session!!
+            assertNull(restored.rest)
+            assertEquals(SessionPosition(1, 2), restored.position)
+            assertEquals(SetStatus.COMPLETED, restored.setAt(SessionPosition(1, 1))!!.status)
+            assertEquals(
+                running.rest,
+                runningVm.uiState.value.session!!
+                    .rest,
+            )
+            assertNull(endedVm.uiState.value.notice)
+            assertTrue(endedRepo.started.isEmpty() && endedRepo.updates.isEmpty())
+            assertTrue(runningRepo.started.isEmpty() && runningRepo.updates.isEmpty())
+        }
+
+    @Test
+    fun recreatedAfterOwnStart_resumesWithoutNotice() =
+        // 리뷰 F2: 이 화면이 시작한 세션은 프로세스 재생성 뒤 같은 SavedStateHandle로 다시 열어도 중복 시작 안내 없이 이어 한다
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val saved = handle(routineId = 1, resume = false)
+            viewModel(sessions, routines = listOf(upperA), routineId = 1, savedStateHandle = saved)
+            advanceUntilIdle()
+
+            val recreated = viewModel(sessions, routines = listOf(upperA), routineId = 1, savedStateHandle = saved)
+            advanceUntilIdle()
+
+            assertEquals(1, sessions.started.size)
+            assertEquals(sessions.started.single(), recreated.uiState.value.session)
+            assertNull(recreated.uiState.value.notice)
+        }
+
+    @Test
+    fun restFinishedInForeground_showsOverWithoutSaving() =
+        // 리뷰 F3: 화면이 앞에 있는 동안 휴식이 끝나면 끝 안내를 보이고 저장하지 않는다. 다음 상태 변경 때 안내가 사라진다
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val vm = viewModel(sessions, routines = listOf(upperA), routineId = 1)
+            advanceUntilIdle()
+            vm.onCompleteSet(SessionPosition(1, 1))
+            advanceUntilIdle()
+
+            vm.onRestFinished()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.restOver)
+            assertNull(
+                vm.uiState.value.session!!
+                    .rest,
+            )
+            assertEquals(1, sessions.updates.size)
+
+            vm.onCompleteSet(SessionPosition(1, 2))
+            assertFalse(vm.uiState.value.restOver)
+        }
+
+    @Test
+    fun resumeWithoutActive_showsNotice() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+
+            assertEquals(WorkoutSessionNotice.NO_ACTIVE, vm.uiState.value.notice)
+            assertTrue(sessions.started.isEmpty())
+        }
+
+    @Test
+    fun addExerciseAndSet_appendToPerformedOnly() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val vm = viewModel(sessions)
+            advanceUntilIdle()
+
+            vm.onExerciseSelected(7)
+            advanceUntilIdle()
+            vm.onAddSet(1)
+            advanceUntilIdle()
+
+            val session = vm.uiState.value.session!!
+            val added = session.performedExercises.single()
+            assertEquals(1, added.sortOrder)
+            assertNull(added.originStartOrder)
+            assertEquals("플랭크", added.exerciseName)
+            assertEquals(90, added.restSeconds)
+            assertEquals(listOf(SetValues(durationSeconds = 30), SetValues(durationSeconds = 30)), added.sets.map { it.target })
+            assertEquals(SessionPosition(1, 1), session.position)
+            assertTrue(session.startExercises.isEmpty())
+            assertEquals(2, sessions.updates.size)
+        }
+
+    @Test
+    fun saveFailure_showsRetryAndRewritesLatest() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val vm = viewModel(sessions, routines = listOf(upperA), routineId = 1)
+            advanceUntilIdle()
+            sessions.updateError = IOException("disk")
+
+            vm.onCompleteSet(SessionPosition(1, 1))
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.saveFailed)
+
+            sessions.updateError = null
+            vm.onRetrySave()
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.saveFailed)
+            assertEquals(vm.uiState.value.session, sessions.updates.last())
+        }
+
+    private fun TestScope.viewModel(
+        sessions: FakeWorkoutSessionRepository,
+        routines: List<Routine> = emptyList(),
+        routineId: Long? = null,
+        resume: Boolean = false,
+        catalogRepository: FakeExerciseCatalogRepository = catalog,
+        savedStateHandle: SavedStateHandle = handle(routineId, resume),
+    ) = WorkoutSessionViewModel(
+        sessionRepository = sessions,
+        routineRepository = FakeRoutineRepository(routines.toMutableList()),
+        catalogRepository = catalogRepository,
+        savedStateHandle = savedStateHandle,
+        clock = clock,
+    )
+
+    private fun handle(
+        routineId: Long?,
+        resume: Boolean,
+    ) = SavedStateHandle(
+        mapOf(
+            WorkoutSessionNavigation.ARG_ROUTINE_ID to (routineId ?: WorkoutSessionNavigation.NO_ROUTINE_ID),
+            WorkoutSessionNavigation.ARG_RESUME to resume,
+        ),
+    )
+
+    /** 벤치 1세트 완료, 2세트가 현재 위치인 진행 중 세션 */
+    private fun sessionWithBench(
+        clientId: String = "active",
+        rest: SessionRest? = null,
+    ): WorkoutSession {
+        val exercise =
+            SessionExercise(
+                sortOrder = 1,
+                originStartOrder = 1,
+                exerciseId = 42,
+                exerciseName = "바벨 벤치프레스",
+                recordType = RecordType.WEIGHT_REPS,
+                weightType = WeightType.EXTERNAL,
+                restSeconds = 120,
+                skipped = false,
+                sets =
+                    listOf(
+                        SessionSet(1, 1, values("60", 8), values("62.5", 7), SetStatus.COMPLETED, now.minusSeconds(60)),
+                        SessionSet(2, 2, values("60", 8), null, SetStatus.PENDING, null),
+                    ),
+            )
+        return WorkoutSession(
+            clientId = clientId,
+            startedAt = now.minusSeconds(600),
+            source = SessionSource(1, "상체 A"),
+            startExercises = listOf(exercise.copy(originStartOrder = null)),
+            performedExercises = listOf(exercise),
+            position = SessionPosition(1, 2),
+            rest = rest,
+        )
+    }
+
+    private fun values(
+        weight: String,
+        reps: Int,
+    ) = SetValues(weightKg = BigDecimal(weight), reps = reps)
+
+    private fun weightTarget(
+        setNo: Int,
+        weight: String,
+        reps: Int,
+    ) = SetTarget(setNo, BigDecimal(weight), reps, null)
+
+    private fun exercise(
+        id: Long,
+        name: String,
+        recordType: RecordType,
+        weightType: WeightType,
+    ) = Exercise(id, name, name, BodyPart.CHEST, Equipment.BARBELL, recordType, weightType)
+}

@@ -1,0 +1,79 @@
+package com.nyamnyam.feature.workout.ui.workoutsession
+
+import com.nyamnyam.feature.workout.data.model.DURATION_RANGE
+import com.nyamnyam.feature.workout.data.model.REPS_RANGE
+import com.nyamnyam.feature.workout.data.model.RecordType
+import com.nyamnyam.feature.workout.data.model.SessionExercise
+import com.nyamnyam.feature.workout.data.model.SessionPosition
+import com.nyamnyam.feature.workout.data.model.SessionSet
+import com.nyamnyam.feature.workout.data.model.SetStatus
+import com.nyamnyam.feature.workout.data.model.WorkoutSession
+import com.nyamnyam.feature.workout.data.model.exerciseAt
+import com.nyamnyam.feature.workout.data.model.setAt
+import com.nyamnyam.feature.workout.data.model.validInt
+import com.nyamnyam.feature.workout.data.model.validWeight
+
+/**
+ * [WorkoutSessionScreen]이 그리는 불변 상태.
+ *
+ * @property session 진행 중 세션. 시작할 수 없었으면 null이고 [notice]가 이유다
+ * @property input 현재 세트의 입력값. 메모리에만 두고 세트를 완료할 때 실제값으로 저장한다(플랜 결정 19)
+ * @property editing 값을 눌러 직접 입력 중인 칸
+ * @property selectedCompleted 눌러서 "완료 취소"를 보이는 완료 세트
+ * @property restOver 화면이 앞에 있는 동안 휴식이 끝났다. 다음 상태 변경 때 사라진다
+ * @property saveFailed 진행 상태를 기기에 저장하지 못했다. 스낵바의 다시 시도로 최신 상태를 다시 쓴다
+ */
+data class WorkoutSessionUiState(
+    val isLoading: Boolean = true,
+    val session: WorkoutSession? = null,
+    val input: SetInput = SetInput(),
+    val editing: Set<InputField> = emptySet(),
+    val selectedCompleted: SessionPosition? = null,
+    val restOver: Boolean = false,
+    val notice: WorkoutSessionNotice? = null,
+    val saveFailed: Boolean = false,
+) {
+    val position: SessionPosition? get() = session?.position?.takeIf { currentSet?.status == SetStatus.PENDING }
+
+    val currentExercise: SessionExercise? get() = session?.position?.let { session.exerciseAt(it.exerciseOrder) }
+
+    val currentSet: SessionSet? get() = session?.position?.let { session.setAt(it) }
+
+    /** 기록 방식에 쓰는 칸 가운데 범위(D27) 밖인 칸 */
+    fun error(field: InputField): Boolean {
+        val recordType = currentExercise?.recordType ?: return false
+        if (field !in recordType.fields()) return false
+        return when (field) {
+            InputField.WEIGHT -> !validWeight(input.weightKg, required = true)
+            InputField.REPS -> !validInt(input.reps, REPS_RANGE, required = true)
+            InputField.DURATION -> !validInt(input.durationSeconds, DURATION_RANGE, required = true)
+        }
+    }
+
+    /** 완료할 미완료 세트가 있고 입력이 모두 범위 안이다 */
+    val canComplete: Boolean get() = position != null && InputField.entries.none { error(it) }
+}
+
+/** 화면에 적은 그대로의 입력값. 숫자 검증은 [WorkoutSessionUiState.error]가 한다 */
+data class SetInput(
+    val weightKg: String = "",
+    val reps: String = "",
+    val durationSeconds: String = "",
+)
+
+enum class InputField { WEIGHT, REPS, DURATION }
+
+/** 기록 방식이 쓰는 입력 칸(D11·D24) */
+fun RecordType.fields(): List<InputField> =
+    when (this) {
+        RecordType.WEIGHT_REPS -> listOf(InputField.WEIGHT, InputField.REPS)
+        RecordType.REPS -> listOf(InputField.REPS)
+        RecordType.DURATION -> listOf(InputField.DURATION)
+    }
+
+/**
+ * ALREADY_IN_PROGRESS 다른 시작을 요청했지만 진행 중 세션을 열었다(D19). 나머지는 세션 없이 이유만 보인다.
+ * ROUTINE_GONE 사본에 없는 루틴(D50), EXERCISE_UNAVAILABLE 카탈로그 사본에 없는 종목(D33, Q2),
+ * START_FAILED 저장이 거절됨(로그아웃 등), NO_ACTIVE 이어 하기를 눌렀지만 진행 중 세션이 없음
+ */
+enum class WorkoutSessionNotice { ALREADY_IN_PROGRESS, ROUTINE_GONE, EXERCISE_UNAVAILABLE, START_FAILED, NO_ACTIVE }

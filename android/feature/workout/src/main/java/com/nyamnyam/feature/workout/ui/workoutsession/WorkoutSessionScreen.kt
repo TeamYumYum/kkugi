@@ -1,0 +1,773 @@
+package com.nyamnyam.feature.workout.ui.workoutsession
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.nyamnyam.designsystem.component.KkugiAppBar
+import com.nyamnyam.designsystem.component.KkugiBadge
+import com.nyamnyam.designsystem.component.KkugiBadgeTone
+import com.nyamnyam.designsystem.component.KkugiBadgeVariant
+import com.nyamnyam.designsystem.component.KkugiBottomCta
+import com.nyamnyam.designsystem.component.KkugiBottomCtaStyle
+import com.nyamnyam.designsystem.component.KkugiButton
+import com.nyamnyam.designsystem.component.KkugiButtonSize
+import com.nyamnyam.designsystem.component.KkugiButtonVariant
+import com.nyamnyam.designsystem.component.KkugiCallout
+import com.nyamnyam.designsystem.component.KkugiCalloutTone
+import com.nyamnyam.designsystem.component.KkugiCard
+import com.nyamnyam.designsystem.component.KkugiCardStyle
+import com.nyamnyam.designsystem.component.KkugiProgressBar
+import com.nyamnyam.designsystem.component.KkugiProgressBarHeight
+import com.nyamnyam.designsystem.component.KkugiQuantityPicker
+import com.nyamnyam.designsystem.component.KkugiQuantityPickerSize
+import com.nyamnyam.designsystem.component.KkugiSkeleton
+import com.nyamnyam.designsystem.component.KkugiSnackbar
+import com.nyamnyam.designsystem.component.KkugiTextField
+import com.nyamnyam.designsystem.icon.KkugiIcons
+import com.nyamnyam.designsystem.theme.KkugiTheme
+import com.nyamnyam.designsystem.theme.tabularNumbers
+import com.nyamnyam.feature.workout.R
+import com.nyamnyam.feature.workout.data.model.DURATION_RANGE
+import com.nyamnyam.feature.workout.data.model.REPS_RANGE
+import com.nyamnyam.feature.workout.data.model.RecordType
+import com.nyamnyam.feature.workout.data.model.SessionExercise
+import com.nyamnyam.feature.workout.data.model.SessionPosition
+import com.nyamnyam.feature.workout.data.model.SessionRest
+import com.nyamnyam.feature.workout.data.model.SessionSet
+import com.nyamnyam.feature.workout.data.model.SetStatus
+import com.nyamnyam.feature.workout.data.model.SetValues
+import com.nyamnyam.feature.workout.data.model.WEIGHT_MAX
+import com.nyamnyam.feature.workout.data.model.WeightType
+import com.nyamnyam.feature.workout.data.model.WorkoutSession
+import com.nyamnyam.feature.workout.data.model.setAt
+import java.math.BigDecimal
+import java.time.Duration
+import java.time.Instant
+
+/**
+ * 상태와 콜백만 받는 무상태 운동 진행 화면(규칙 screen-no-viewmodel-param). 배치는 시안 2판(plans/S15P31E101-98-screens.html)이다.
+ * 주 행동 "세트 완료"는 하단 고정 버튼 하나이며 그릴 때의 진행 위치를 넘긴다. 휴식 남은 시간은 [now]로 계산한다.
+ */
+@Composable
+fun WorkoutSessionScreen(
+    uiState: WorkoutSessionUiState,
+    now: Instant,
+    onBack: () -> Unit,
+    onStep: (InputField, Boolean) -> Unit,
+    onInputChanged: (InputField, String) -> Unit,
+    onEditField: (InputField) -> Unit,
+    onCompleteSet: (SessionPosition) -> Unit,
+    onSetSelected: (SessionPosition) -> Unit,
+    onUncomplete: (SessionPosition) -> Unit,
+    onRestExtend: () -> Unit,
+    onRestSkip: () -> Unit,
+    onAddSet: (Int) -> Unit,
+    onAddExercise: () -> Unit,
+    onRetrySave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = KkugiTheme.spacing
+    val session = uiState.session
+    Column(modifier = modifier.fillMaxSize().imePadding()) {
+        KkugiAppBar(
+            title =
+                when {
+                    session == null -> if (uiState.isLoading) null else stringResource(R.string.workout_title)
+                    else -> session.source?.routineName ?: stringResource(R.string.workout_free_title)
+                },
+            onBack = onBack,
+        )
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(spacing.componentDefault),
+            ) {
+                if (uiState.isLoading) {
+                    item { LoadingCards() }
+                    return@LazyColumn
+                }
+                uiState.notice?.let { notice -> item { Notice(notice) } }
+                if (session == null) return@LazyColumn
+                session.rest?.let { rest -> item { RestCard(session, rest, now, onRestExtend, onRestSkip) } }
+                if (uiState.restOver) {
+                    item {
+                        KkugiCallout(
+                            text = stringResource(R.string.session_rest_over),
+                            tone = KkugiCalloutTone.Positive,
+                            modifier = Modifier.padding(horizontal = spacing.globalGutter),
+                        )
+                    }
+                }
+                if (session.performedExercises.isEmpty()) {
+                    item { EmptyExercises(onAddExercise) }
+                    return@LazyColumn
+                }
+                if (uiState.position == null) {
+                    item {
+                        KkugiCallout(
+                            text = stringResource(R.string.session_all_done),
+                            modifier = Modifier.padding(horizontal = spacing.globalGutter),
+                        )
+                    }
+                }
+                items(session.performedExercises, key = { it.sortOrder }) { exercise ->
+                    ExerciseCard(
+                        exercise = exercise,
+                        uiState = uiState,
+                        onStep = onStep,
+                        onInputChanged = onInputChanged,
+                        onEditField = onEditField,
+                        onSetSelected = onSetSelected,
+                        onUncomplete = onUncomplete,
+                        onAddSet = onAddSet,
+                    )
+                }
+                item {
+                    KkugiButton(
+                        text = stringResource(R.string.routine_add_exercise),
+                        onClick = onAddExercise,
+                        size = KkugiButtonSize.Medium,
+                        variant = KkugiButtonVariant.NeutralOutline,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.globalGutter),
+                    )
+                }
+            }
+            if (uiState.saveFailed) {
+                KkugiSnackbar(
+                    message = stringResource(R.string.session_save_failed),
+                    actionLabel = stringResource(R.string.session_retry),
+                    onAction = onRetrySave,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(spacing.globalGutter),
+                )
+            }
+        }
+        BottomAction(uiState, onBack, onCompleteSet)
+    }
+}
+
+@Composable
+private fun BottomAction(
+    uiState: WorkoutSessionUiState,
+    onBack: () -> Unit,
+    onCompleteSet: (SessionPosition) -> Unit,
+) {
+    val position = uiState.position
+    when {
+        uiState.isLoading ->
+            KkugiBottomCta(style = KkugiBottomCtaStyle.Line) {
+                KkugiButton(
+                    text = stringResource(R.string.session_set_complete),
+                    onClick = {},
+                    enabled = false,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        uiState.session == null ->
+            KkugiBottomCta(style = KkugiBottomCtaStyle.Line) {
+                KkugiButton(text = stringResource(R.string.session_back), onClick = onBack, modifier = Modifier.weight(1f))
+            }
+        // 완료할 세트가 없으면(빈 세션, 모든 세트 완료) 하단 버튼을 그리지 않는다(시안 2-3·4-5)
+        position != null ->
+            KkugiBottomCta(style = KkugiBottomCtaStyle.Line) {
+                KkugiButton(
+                    text = stringResource(R.string.session_set_complete),
+                    onClick = { onCompleteSet(position) },
+                    enabled = uiState.canComplete,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+    }
+}
+
+@Composable
+private fun Notice(notice: WorkoutSessionNotice) {
+    KkugiCallout(
+        text =
+            stringResource(
+                when (notice) {
+                    WorkoutSessionNotice.ALREADY_IN_PROGRESS -> R.string.session_notice_already_in_progress
+                    WorkoutSessionNotice.ROUTINE_GONE -> R.string.session_notice_routine_gone
+                    WorkoutSessionNotice.EXERCISE_UNAVAILABLE -> R.string.session_notice_exercise_unavailable
+                    WorkoutSessionNotice.START_FAILED -> R.string.session_notice_start_failed
+                    WorkoutSessionNotice.NO_ACTIVE -> R.string.session_notice_no_active
+                },
+            ),
+        tone = if (notice == WorkoutSessionNotice.NO_ACTIVE) KkugiCalloutTone.Informative else KkugiCalloutTone.Warning,
+        modifier = Modifier.padding(horizontal = KkugiTheme.spacing.globalGutter),
+    )
+}
+
+/** 세션을 기기에서 읽는 동안 종목 카드 자리를 채운다(시안 2-1) */
+@Composable
+private fun LoadingCards() {
+    val description = stringResource(R.string.session_loading_description)
+    Column(
+        modifier = Modifier.semantics { contentDescription = description },
+        verticalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.componentDefault),
+    ) {
+        listOf(3, 1).forEach { rows ->
+            KkugiCard(modifier = Modifier.fillMaxWidth().padding(horizontal = KkugiTheme.spacing.globalGutter)) {
+                Column(verticalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x2)) {
+                    KkugiSkeleton(modifier = Modifier.width(160.dp).height(22.dp))
+                    KkugiSkeleton(modifier = Modifier.width(80.dp).height(16.dp))
+                    repeat(rows) { KkugiSkeleton(modifier = Modifier.fillMaxWidth().height(48.dp)) }
+                }
+            }
+        }
+    }
+}
+
+/** 빈 상태: 점선 빈 칸, 한 줄 안내, 버튼 하나(design-system 4장) */
+@Composable
+private fun EmptyExercises(onAddExercise: () -> Unit) {
+    val stroke = KkugiTheme.colors.strokeNeutralWeak
+    val radius = KkugiTheme.radius.r4
+    Column(
+        modifier =
+            Modifier
+                .padding(horizontal = KkugiTheme.spacing.globalGutter, vertical = KkugiTheme.spacing.x5)
+                .fillMaxWidth()
+                .drawBehind {
+                    drawRoundRect(
+                        color = stroke,
+                        cornerRadius = CornerRadius(radius.toPx()),
+                        style =
+                            Stroke(
+                                width = 1.5.dp.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+                            ),
+                    )
+                }.padding(horizontal = KkugiTheme.spacing.x4, vertical = KkugiTheme.spacing.x6),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x3),
+    ) {
+        Text(text = stringResource(R.string.session_empty), style = KkugiTheme.typography.t5, color = KkugiTheme.colors.fgNeutralMuted)
+        KkugiButton(text = stringResource(R.string.routine_add_exercise), onClick = onAddExercise, size = KkugiButtonSize.Medium)
+    }
+}
+
+/** 휴식 카드(BrandTint). 막대는 남은 시간 / (종료 시각 - 휴식을 시작한 세트의 완료 시각)이다 */
+@Composable
+private fun RestCard(
+    session: WorkoutSession,
+    rest: SessionRest,
+    now: Instant,
+    onRestExtend: () -> Unit,
+    onRestSkip: () -> Unit,
+) {
+    val remainingMillis = Duration.between(now, rest.endsAt).toMillis().coerceAtLeast(0)
+    val remaining = ((remainingMillis + 999) / 1000).toInt()
+    val startedAt = session.setAt(SessionPosition(rest.exerciseOrder, rest.setNo))?.completedAt
+    val totalMillis = startedAt?.let { Duration.between(it, rest.endsAt).toMillis() } ?: remainingMillis
+    val description = stringResource(R.string.session_rest_remaining_description, remaining / 60, remaining % 60)
+    KkugiCard(
+        style = KkugiCardStyle.BrandTint,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = KkugiTheme.spacing.globalGutter),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x2)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x2)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.session_rest_title),
+                        style = KkugiTheme.typography.t4.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Text(
+                        text = stringResource(R.string.session_rest_remaining, remaining / 60, remaining % 60),
+                        style =
+                            KkugiTheme.typography.t9
+                                .copy(fontWeight = FontWeight.Bold)
+                                .tabularNumbers(),
+                        modifier = Modifier.semantics { contentDescription = description },
+                    )
+                }
+                KkugiButton(
+                    text = stringResource(R.string.session_rest_extend),
+                    onClick = onRestExtend,
+                    size = KkugiButtonSize.Medium,
+                    variant = KkugiButtonVariant.NeutralWeak,
+                )
+                KkugiButton(
+                    text = stringResource(R.string.session_rest_skip),
+                    onClick = onRestSkip,
+                    size = KkugiButtonSize.Medium,
+                    variant = KkugiButtonVariant.Ghost,
+                )
+            }
+            KkugiProgressBar(
+                progress = if (totalMillis > 0) remainingMillis.toFloat() / totalMillis else 0f,
+                height = KkugiProgressBarHeight.Small,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExerciseCard(
+    exercise: SessionExercise,
+    uiState: WorkoutSessionUiState,
+    onStep: (InputField, Boolean) -> Unit,
+    onInputChanged: (InputField, String) -> Unit,
+    onEditField: (InputField) -> Unit,
+    onSetSelected: (SessionPosition) -> Unit,
+    onUncomplete: (SessionPosition) -> Unit,
+    onAddSet: (Int) -> Unit,
+) {
+    KkugiCard(modifier = Modifier.fillMaxWidth().padding(horizontal = KkugiTheme.spacing.globalGutter)) {
+        Column(verticalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x2)) {
+            Column {
+                Text(text = exercise.exerciseName, style = KkugiTheme.typography.t6.copy(fontWeight = FontWeight.Bold))
+                Text(
+                    text = stringResource(R.string.session_rest_detail, exercise.restSeconds),
+                    style = KkugiTheme.typography.t3,
+                    color = KkugiTheme.colors.fgNeutralMuted,
+                )
+            }
+            exercise.sets.forEach { set ->
+                val position = SessionPosition(exercise.sortOrder, set.setNo)
+                when {
+                    position == uiState.position ->
+                        CurrentSet(exercise, set, uiState, onStep, onInputChanged, onEditField)
+                    set.status == SetStatus.COMPLETED ->
+                        CompletedSet(
+                            exercise,
+                            set,
+                            uiState.selectedCompleted == position,
+                            { onSetSelected(position) },
+                            { onUncomplete(position) },
+                        )
+                    else -> PendingSet(exercise, set) { onSetSelected(position) }
+                }
+            }
+            KkugiButton(
+                text = stringResource(R.string.routine_set_add),
+                onClick = { onAddSet(exercise.sortOrder) },
+                size = KkugiButtonSize.Medium,
+                variant = KkugiButtonVariant.NeutralWeak,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PendingSet(
+    exercise: SessionExercise,
+    set: SessionSet,
+    onClick: () -> Unit,
+) {
+    SetRow(setNo = set.setNo, onClick = onClick) {
+        Text(
+            text = targetText(exercise, set.target),
+            style = KkugiTheme.typography.t5.tabularNumbers(),
+            color = KkugiTheme.colors.fgNeutralMuted,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun CompletedSet(
+    exercise: SessionExercise,
+    set: SessionSet,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onUncomplete: () -> Unit,
+) {
+    val colors = KkugiTheme.colors
+    val shape = RoundedCornerShape(KkugiTheme.radius.r2)
+    SetRow(
+        setNo = set.setNo,
+        onClick = onClick,
+        // 누르면 "완료 취소"가 나타난다는 것을 TalkBack이 읽는다(리뷰 F6)
+        onClickLabel = stringResource(R.string.session_set_show_uncomplete),
+        modifier =
+            Modifier
+                .background(
+                    colors.bgPositiveWeak,
+                    shape,
+                ).then(if (selected) Modifier.border(2.dp, colors.strokeBrandSolid, shape) else Modifier),
+    ) {
+        Text(
+            text = set.actual?.let { actualText(exercise, it) }.orEmpty(),
+            style =
+                KkugiTheme.typography.t5
+                    .copy(fontWeight = FontWeight.Medium)
+                    .tabularNumbers(),
+            color = colors.fgPositiveContrast,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            KkugiButton(
+                text = stringResource(R.string.session_set_uncomplete),
+                onClick = onUncomplete,
+                size = KkugiButtonSize.XSmall,
+                variant = KkugiButtonVariant.NeutralOutline,
+            )
+        } else {
+            KkugiBadge(
+                text = stringResource(R.string.session_set_completed),
+                tone = KkugiBadgeTone.Positive,
+                variant = KkugiBadgeVariant.Solid,
+                prefixIcon = KkugiIcons.checkmarkFat,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SetRow(
+    setNo: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onClickLabel: String? = null,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(onClickLabel = onClickLabel, onClick = onClick)
+                .padding(horizontal = KkugiTheme.spacing.x2),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x2),
+    ) {
+        Text(
+            text = stringResource(R.string.routine_set_label, setNo),
+            style = KkugiTheme.typography.t4,
+            color = KkugiTheme.colors.fgNeutralMuted,
+            modifier = Modifier.width(44.dp),
+        )
+        content()
+    }
+}
+
+/** 펼친 현재 세트. 선택 표시(테두리 2 stroke-brand-solid) 안에 기록 방식별 입력 칸을 둔다(D11·D28·D29) */
+@Composable
+private fun CurrentSet(
+    exercise: SessionExercise,
+    set: SessionSet,
+    uiState: WorkoutSessionUiState,
+    onStep: (InputField, Boolean) -> Unit,
+    onInputChanged: (InputField, String) -> Unit,
+    onEditField: (InputField) -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .border(2.dp, KkugiTheme.colors.strokeBrandSolid, RoundedCornerShape(KkugiTheme.radius.r3))
+                .padding(KkugiTheme.spacing.x3),
+        verticalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x3),
+    ) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = stringResource(R.string.routine_set_label, set.setNo),
+                style = KkugiTheme.typography.t5.copy(fontWeight = FontWeight.Bold),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = targetText(exercise, set.target),
+                style = KkugiTheme.typography.t3.tabularNumbers(),
+                color = KkugiTheme.colors.fgNeutralMuted,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x2)) {
+            exercise.recordType.fields().forEach { field ->
+                InputColumn(exercise, field, uiState, onStep, onInputChanged, onEditField, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun InputColumn(
+    exercise: SessionExercise,
+    field: InputField,
+    uiState: WorkoutSessionUiState,
+    onStep: (InputField, Boolean) -> Unit,
+    onInputChanged: (InputField, String) -> Unit,
+    onEditField: (InputField) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val text =
+        when (field) {
+            InputField.WEIGHT -> uiState.input.weightKg
+            InputField.REPS -> uiState.input.reps
+            InputField.DURATION -> uiState.input.durationSeconds
+        }
+    val label =
+        stringResource(
+            when (field) {
+                InputField.WEIGHT ->
+                    when (exercise.weightType) {
+                        WeightType.ADDITIONAL -> R.string.session_label_weight_additional
+                        WeightType.ASSISTANCE -> R.string.session_label_weight_assistance
+                        WeightType.EXTERNAL, WeightType.NONE -> R.string.session_label_weight
+                    }
+                InputField.REPS -> R.string.session_label_reps
+                InputField.DURATION -> R.string.session_label_duration
+            },
+        )
+    val unit =
+        stringResource(
+            when (field) {
+                InputField.WEIGHT -> R.string.routine_weight_unit
+                InputField.REPS -> R.string.routine_reps_unit
+                InputField.DURATION -> R.string.routine_duration_unit
+            },
+        )
+    val error =
+        if (uiState.error(field)) {
+            stringResource(
+                when (field) {
+                    InputField.WEIGHT -> R.string.routine_weight_error
+                    InputField.REPS -> R.string.routine_reps_error
+                    InputField.DURATION -> R.string.routine_duration_error
+                },
+            )
+        } else {
+            null
+        }
+    Column(modifier = modifier) {
+        if (field in uiState.editing) {
+            KkugiTextField(
+                value = text,
+                onValueChange = { onInputChanged(field, it) },
+                label = label,
+                unit = unit,
+                errorMessage = error,
+                keyboardOptions =
+                    KeyboardOptions(
+                        keyboardType =
+                            if (field ==
+                                InputField.WEIGHT
+                            ) {
+                                KeyboardType.Decimal
+                            } else {
+                                KeyboardType.Number
+                            },
+                    ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            Text(
+                text = label,
+                style = KkugiTheme.typography.t5,
+                modifier = Modifier.padding(start = 2.dp, bottom = KkugiTheme.spacing.x2),
+            )
+            val bounds = stepBounds(field, text)
+            KkugiQuantityPicker(
+                value = stringResource(R.string.session_value_with_unit, text, unit),
+                onDecrease = { onStep(field, false) },
+                onIncrease = { onStep(field, true) },
+                size = KkugiQuantityPickerSize.Large,
+                decreaseEnabled = bounds.first,
+                increaseEnabled = bounds.second,
+                isError = error != null,
+                decreaseLabel = stringResource(field.decreaseLabel()),
+                increaseLabel = stringResource(field.increaseLabel()),
+                onValueClick = { onEditField(field) },
+                valueClickLabel = stringResource(R.string.session_value_direct_input),
+                valueContentDescription = "$label, ${stringResource(R.string.session_value_with_unit, text, unit)}",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            error?.let {
+                Text(
+                    text = it,
+                    style = KkugiTheme.typography.t4,
+                    color = KkugiTheme.colors.fgCritical,
+                    modifier = Modifier.padding(top = KkugiTheme.spacing.x2),
+                )
+            }
+        }
+        if (field == InputField.DURATION) {
+            Text(
+                text = stringResource(R.string.session_duration_hint),
+                style = KkugiTheme.typography.t4,
+                color = KkugiTheme.colors.fgNeutralMuted,
+                modifier = Modifier.padding(top = KkugiTheme.spacing.x2),
+            )
+        }
+    }
+}
+
+/** 줄이기·늘리기를 누를 수 있는가. 범위 끝에서 막는다(D27·D28). 읽을 수 없는 값이면 둘 다 연다 */
+private fun stepBounds(
+    field: InputField,
+    text: String,
+): Pair<Boolean, Boolean> =
+    when (field) {
+        InputField.WEIGHT ->
+            text.toBigDecimalOrNull()?.let { (it > BigDecimal.ZERO) to (it < WEIGHT_MAX) } ?: (true to true)
+        InputField.REPS -> text.toIntOrNull()?.let { (it > REPS_RANGE.first) to (it < REPS_RANGE.last) } ?: (true to true)
+        InputField.DURATION -> text.toIntOrNull()?.let { (it > DURATION_RANGE.first) to (it < DURATION_RANGE.last) } ?: (true to true)
+    }
+
+private fun InputField.decreaseLabel(): Int =
+    when (this) {
+        InputField.WEIGHT -> R.string.session_weight_decrease
+        InputField.REPS -> R.string.session_reps_decrease
+        InputField.DURATION -> R.string.session_duration_decrease
+    }
+
+private fun InputField.increaseLabel(): Int =
+    when (this) {
+        InputField.WEIGHT -> R.string.session_weight_increase
+        InputField.REPS -> R.string.session_reps_increase
+        InputField.DURATION -> R.string.session_duration_increase
+    }
+
+@Composable
+private fun weightPrefix(weightType: WeightType): String =
+    when (weightType) {
+        WeightType.ADDITIONAL -> stringResource(R.string.session_weight_prefix_additional)
+        WeightType.ASSISTANCE -> stringResource(R.string.session_weight_prefix_assistance)
+        WeightType.EXTERNAL, WeightType.NONE -> ""
+    }
+
+/** 목표 문구. 예: 목표 60kg × 8회, 목표 보조 20kg × 8회, 목표 15회, 목표 30초 */
+@Composable
+private fun targetText(
+    exercise: SessionExercise,
+    values: SetValues,
+): String =
+    when (exercise.recordType) {
+        RecordType.WEIGHT_REPS ->
+            stringResource(
+                R.string.session_target_weight_reps,
+                weightPrefix(exercise.weightType),
+                values.weightKg?.toWeightText().orEmpty(),
+                values.reps ?: 0,
+            )
+        RecordType.REPS -> stringResource(R.string.session_target_reps, values.reps ?: 0)
+        RecordType.DURATION -> stringResource(R.string.session_target_duration, values.durationSeconds ?: 0)
+    }
+
+@Composable
+private fun actualText(
+    exercise: SessionExercise,
+    values: SetValues,
+): String =
+    when (exercise.recordType) {
+        RecordType.WEIGHT_REPS ->
+            stringResource(
+                R.string.session_actual_weight_reps,
+                weightPrefix(exercise.weightType),
+                values.weightKg?.toWeightText().orEmpty(),
+                values.reps ?: 0,
+            )
+        RecordType.REPS -> stringResource(R.string.session_actual_reps, values.reps ?: 0)
+        RecordType.DURATION -> stringResource(R.string.session_actual_duration, values.durationSeconds ?: 0)
+    }
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 780)
+@Composable
+private fun WorkoutSessionPreview() {
+    val now = Instant.parse("2026-10-28T09:43:00Z")
+    val bench =
+        SessionExercise(
+            sortOrder = 1,
+            originStartOrder = 1,
+            exerciseId = 42,
+            exerciseName = "바벨 벤치프레스",
+            recordType = RecordType.WEIGHT_REPS,
+            weightType = WeightType.EXTERNAL,
+            restSeconds = 120,
+            skipped = false,
+            sets =
+                listOf(
+                    SessionSet(
+                        1,
+                        1,
+                        SetValues(BigDecimal(60), 8),
+                        SetValues(BigDecimal("62.5"), 7),
+                        SetStatus.COMPLETED,
+                        now.minusSeconds(32),
+                    ),
+                    SessionSet(2, 2, SetValues(BigDecimal(60), 8), null, SetStatus.PENDING, null),
+                    SessionSet(3, 3, SetValues(BigDecimal(60), 6), null, SetStatus.PENDING, null),
+                ),
+        )
+    val session =
+        WorkoutSession(
+            clientId = "preview",
+            startedAt = now.minusSeconds(600),
+            source = null,
+            startExercises = listOf(bench),
+            performedExercises = listOf(bench),
+            position = SessionPosition(1, 2),
+            rest = SessionRest(now.plusSeconds(88), 1, 1),
+        )
+    KkugiTheme {
+        WorkoutSessionScreen(
+            uiState = WorkoutSessionUiState(isLoading = false, session = session, input = SetInput("60", "8")),
+            now = now,
+            onBack = {},
+            onStep = { _, _ -> },
+            onInputChanged = { _, _ -> },
+            onEditField = {},
+            onCompleteSet = {},
+            onSetSelected = {},
+            onUncomplete = {},
+            onRestExtend = {},
+            onRestSkip = {},
+            onAddSet = {},
+            onAddExercise = {},
+            onRetrySave = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 780)
+@Composable
+private fun WorkoutSessionLoadingPreview() {
+    KkugiTheme {
+        WorkoutSessionScreen(
+            uiState = WorkoutSessionUiState(),
+            now = Instant.EPOCH,
+            onBack = {},
+            onStep = { _, _ -> },
+            onInputChanged = { _, _ -> },
+            onEditField = {},
+            onCompleteSet = {},
+            onSetSelected = {},
+            onUncomplete = {},
+            onRestExtend = {},
+            onRestSkip = {},
+            onAddSet = {},
+            onAddExercise = {},
+            onRetrySave = {},
+        )
+    }
+}
