@@ -6,6 +6,7 @@ import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
+import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
 import com.nyamnyam.core.network.service.WorkoutService
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import kotlinx.coroutines.test.runTest
@@ -274,6 +275,8 @@ class DefaultExerciseCatalogRepositoryTest {
         ) = error("카탈로그 테스트는 루틴 API를 부르지 않는다")
 
         override suspend fun deleteRoutine(routineId: Long) = error("카탈로그 테스트는 루틴 API를 부르지 않는다")
+
+        override suspend fun uploadSession(body: WorkoutSessionUploadRequest) = error("카탈로그 테스트는 기록을 올리지 않는다")
     }
 
     private class FakeExerciseCatalogDao : ExerciseCatalogDao {

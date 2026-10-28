@@ -5,7 +5,9 @@ import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseVoid
+import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutSessionUploadResponse
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
+import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
 import com.nyamnyam.core.network.service.WorkoutService
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -56,6 +58,9 @@ class FakeRoutineWorkoutService : WorkoutService {
         deleteIds += routineId
         return delete(routineId)
     }
+
+    override suspend fun uploadSession(body: WorkoutSessionUploadRequest): Response<ApiResponseWorkoutSessionUploadResponse> =
+        error("루틴 테스트는 기록을 올리지 않는다")
 
     companion object {
         fun routineList(items: List<String>): Response<ApiResponseRoutineListResponse> =

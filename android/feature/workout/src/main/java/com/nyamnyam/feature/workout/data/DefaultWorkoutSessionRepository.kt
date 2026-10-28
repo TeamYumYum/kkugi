@@ -89,7 +89,7 @@ class DefaultWorkoutSessionRepository
 /** 계약 시각 표기. 서버 기준(Asia/Seoul) 오프셋을 붙이고 초를 생략하지 않는다. 시작·종료·완료 시각 모두 이 형식이라 정밀도가 같다(리뷰 F1) */
 private val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
 
-private fun Instant.toContractString(): String = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(OffsetDateTime.ofInstant(this, SEOUL))
+internal fun Instant.toContractString(): String = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(OffsetDateTime.ofInstant(this, SEOUL))
 
 private fun String.toInstant(): Instant = OffsetDateTime.parse(this).toInstant()
 
@@ -150,7 +150,7 @@ private fun WorkoutSessionEntity.toSession(): WorkoutSession {
     )
 }
 
-private fun SessionExercise.toRequest() =
+internal fun SessionExercise.toRequest() =
     WorkoutSessionExerciseRequest(
         sortOrder = sortOrder,
         originStartOrder = originStartOrder,

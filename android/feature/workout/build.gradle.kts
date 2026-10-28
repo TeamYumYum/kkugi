@@ -75,6 +75,10 @@ dependencies {
     // 운동 그림을 S3 공개 URL에서 받아 그린다. 공개 그림이라 기본 이미지 로더를 쓴다(S15P31E101-265)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    // 종료한 운동 기록의 자동 업로드 워커(S15P31E101-100). 워커 주입은 HiltWorkerFactory다(ADR-0006)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -83,6 +87,7 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.work.testing)
 }
 
 // 의존성 버전을 gradle.lockfile로 고정한다. 의존성을 바꾸면 android/README.md의 --write-locks 명령으로 다시 만든다(S15P31E101-165)
