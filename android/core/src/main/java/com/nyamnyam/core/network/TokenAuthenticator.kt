@@ -22,6 +22,8 @@ import java.io.IOException
  *   요청이 아닐 때만 재발급한다. 그 밖의 401(로그인의 `AUTH_SOCIAL_TOKEN_INVALID` 등)은 그대로 호출자에게 간다.
  * - 재발급은 [lock] 안에서 하나씩 한다. 잠금을 얻었을 때 저장된 액세스 토큰이 실패한 요청의 토큰과 다르면 다른 요청이 이미 재발급한
  *   것이므로 새 토큰으로 다시 보내기만 한다. 같은 리프레시 토큰으로 두 번 재발급하면 서버가 둘째를 거절해 회원이 로그아웃되기 때문이다.
+ *   단 새 토큰이 실패한 요청의 토큰에서 재발급으로 이어진 같은 계보일 때만 다시 보낸다. 그 사이 로그아웃·다른 로그인을 거쳤으면 이전 회원의
+ *   요청이 새 토큰으로 나가지 않게 원래 401을 넘긴다(요구사항 workout 2.9장, S15P31E101-267).
  * - 재발급 결과는 저장된 리프레시 토큰이 보낸 값과 같을 때만 저장한다. 그 사이 로그아웃했으면 저장하지 않고 다시 보내지도 않는다.
  *   원래 호출이 취소돼도 재발급 호출은 따로 끝까지 가서 저장한다. 서버는 이미 이전 토큰을 폐기했기 때문이다.
  * - 재발급이 401 `AUTH_REFRESH_INVALID`나 400 `INVALID_INPUT`이면 확정 실패다. [AuthSession.expire]로 로그아웃하고 원래 401을 넘긴다.
@@ -43,6 +45,15 @@ class TokenAuthenticator(
 ) : Authenticator {
     private val lock = Any()
 
+    /**
+     * 재발급한 액세스 토큰 → 그 직전 액세스 토큰. [lock] 안에서만 쓴다. 로그인은 여기에 기록되지 않으므로 새 계보가 된다.
+     * ponytail: 최근 [LINEAGE_LIMIT]개만 둔다. 그보다 오래 기다린 요청은 재전송하지 않는 쪽으로 실패한다
+     */
+    private val renewedFrom =
+        object : LinkedHashMap<String, String>() {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > LINEAGE_LIMIT
+        }
+
     override fun authenticate(
         route: Route?,
         response: Response,
@@ -60,11 +71,20 @@ class TokenAuthenticator(
         if (code !in REFRESHABLE_CODES) return null
         synchronized(lock) {
             val current = blocking(response) { tokenStore.read() } ?: return null
-            if (current.accessToken != sentToken) return request.withAccessToken(current.accessToken)
+            if (current.accessToken != sentToken) {
+                return if (isSameLineage(sentToken, current.accessToken)) request.withAccessToken(current.accessToken) else null
+            }
             val renewed = refresh(current, response) ?: return null
+            renewedFrom[renewed.accessToken] = current.accessToken
             return request.withAccessToken(renewed.accessToken)
         }
     }
+
+    /** [current]가 [sent]에서 이 인증기의 재발급으로만 이어진 토큰인지. [lock] 안에서만 부른다 */
+    private fun isSameLineage(
+        sent: String,
+        current: String,
+    ): Boolean = generateSequence(current) { renewedFrom[it] }.any { it == sent }
 
     /** 재발급하고 저장한다. 확정 실패나 그 사이의 로그아웃이면 null이다. 일시 실패면 [IOException]을 던진다 */
     private fun refresh(
@@ -141,6 +161,9 @@ class TokenAuthenticator(
         const val UNAUTHORIZED_STATUS = 401
         const val BAD_REQUEST_STATUS = 400
         const val ERROR_BODY_LIMIT = 16L * 1024
+
+        /** 기억하는 재발급 수. 액세스 토큰 30분 기준 약 8시간이다 */
+        const val LINEAGE_LIMIT = 16
 
         /** 재발급을 시도하는 401(인증 설계 6장) */
         val REFRESHABLE_CODES = setOf("UNAUTHORIZED", "AUTH_TOKEN_EXPIRED")

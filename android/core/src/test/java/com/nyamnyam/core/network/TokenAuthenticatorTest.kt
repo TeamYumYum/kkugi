@@ -9,6 +9,8 @@ import com.nyamnyam.core.auth.MemoryMemberSessionStore
 import com.nyamnyam.core.auth.SignOutReason
 import com.nyamnyam.core.network.generated.model.SocialLoginRequest
 import com.nyamnyam.core.network.service.AuthService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -32,6 +34,8 @@ import org.junit.Before
 import org.junit.Test
 import retrofit2.Retrofit
 import java.io.IOException
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -348,8 +352,173 @@ class TokenAuthenticatorTest {
         assertEquals(AuthTokens("a2", "r2"), tokenStore.tokens)
     }
 
+    /**
+     * 요청 X([HELD_PATH])를 붙잡아 두는 서버(S15P31E101-267). X의 첫 요청은 [release]까지 기다렸다가 401이고, 다시 보낸 X는 200이다.
+     * 다른 보호 요청은 [expired]에 든 토큰이면 401, 아니면 200이다. 재발급은 r1 → (a2, r2), r2 → (a3, r3)으로 회전한다
+     */
+    private inner class HeldServer : Dispatcher() {
+        val arrived = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val expired: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        val sentTokens: MutableList<String?> = Collections.synchronizedList(mutableListOf())
+        val refreshes = AtomicInteger()
+
+        override fun dispatch(request: RecordedRequest): MockResponse {
+            if (request.path == REFRESH_PATH) {
+                refreshes.incrementAndGet()
+                val n =
+                    request.body
+                        .readUtf8()
+                        .substringAfter(":\"r")
+                        .substringBefore('"')
+                        .toInt() + 1
+                return renewed(access = "a$n", refresh = "r$n")
+            }
+            val token = request.getHeader("Authorization")?.removePrefix("Bearer ")
+            sentTokens += token
+            if (request.path == HELD_PATH && arrived.count > 0) {
+                arrived.countDown()
+                release.await(5, TimeUnit.SECONDS)
+                return error(401, "UNAUTHORIZED")
+            }
+            return if (request.path != HELD_PATH && token in expired) error(401, "UNAUTHORIZED") else ok()
+        }
+    }
+
+    /** X를 a1로 보내고 서버에 닿을 때까지 기다린다. 결과는 X의 최종 HTTP 상태다 */
+    private fun CoroutineScope.sendHeld(held: HeldServer): Deferred<Int> {
+        server.dispatcher = held
+        val result =
+            async(Dispatchers.IO) {
+                client.newCall(Request.Builder().url(server.url(HELD_PATH)).build()).execute().use { it.code }
+            }
+        assertTrue(held.arrived.await(5, TimeUnit.SECONDS))
+        return result
+    }
+
+    @Test
+    fun waitingRequestResendsAfterSameLineageRefreshes() =
+        runTest {
+            authSession.load()
+            val held = HeldServer().apply { expired += "a1" }
+            val x = sendHeld(held)
+            callProtected() // Y: a1 → 401 → 재발급(a2) → 200
+
+            held.release.countDown()
+
+            assertEquals(200, x.await())
+            assertEquals("a2", held.sentTokens.last())
+            assertEquals(1, held.refreshes.get())
+            assertEquals(AuthTokens("a2", "r2"), tokenStore.tokens)
+            assertEquals(AuthState.SignedIn, authSession.state.value)
+        }
+
+    @Test
+    fun waitingRequestResendsAcrossTwoRefreshes() =
+        runTest {
+            val held = HeldServer().apply { expired += "a1" }
+            val x = sendHeld(held)
+            callProtected() // a1 → a2
+            held.expired += "a2"
+            callProtected() // a2 → a3
+
+            held.release.countDown()
+
+            assertEquals(200, x.await())
+            assertEquals("a3", held.sentTokens.last())
+            assertEquals(2, held.refreshes.get())
+            assertEquals(AuthTokens("a3", "r3"), tokenStore.tokens)
+        }
+
+    @Test
+    fun waitingRequestNotResentAfterOtherMemberSignsIn() =
+        runTest {
+            val held = HeldServer()
+            val x = sendHeld(held)
+            authSession.signOut(SignOutReason.LOGGED_OUT)
+            authSession.signIn(AuthTokens("b1", "rb1"), memberId = 8)
+
+            held.release.countDown()
+
+            assertEquals(401, x.await())
+            assertEquals(listOf<String?>("a1"), held.sentTokens)
+            assertEquals(0, held.refreshes.get())
+            assertEquals(AuthTokens("b1", "rb1"), tokenStore.tokens)
+            assertEquals(AuthState.SignedIn, authSession.state.value)
+        }
+
+    @Test
+    fun waitingRequestNotResentAfterSameMemberSignsInAgain() =
+        runTest {
+            val held = HeldServer()
+            val x = sendHeld(held)
+            authSession.signOut(SignOutReason.LOGGED_OUT)
+            authSession.signIn(AuthTokens("a9", "r9"), memberId = 7)
+
+            held.release.countDown()
+
+            assertEquals(401, x.await())
+            assertEquals(listOf<String?>("a1"), held.sentTokens)
+            assertEquals(AuthTokens("a9", "r9"), tokenStore.tokens)
+            assertEquals(AuthState.SignedIn, authSession.state.value)
+        }
+
+    @Test
+    fun waitingRequestNotResentAfterSignOut() =
+        runTest {
+            val held = HeldServer()
+            val x = sendHeld(held)
+            authSession.signOut(SignOutReason.LOGGED_OUT)
+
+            held.release.countDown()
+
+            assertEquals(401, x.await())
+            assertEquals(listOf<String?>("a1"), held.sentTokens)
+            assertEquals(0, held.refreshes.get())
+            assertNull(tokenStore.tokens)
+            assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), authSession.state.value)
+        }
+
+    @Test
+    fun refreshedLineageNotResentAfterOtherMemberSignsIn() =
+        runTest {
+            val held = HeldServer().apply { expired += "a1" }
+            val x = sendHeld(held)
+            callProtected() // a1 → a2
+            authSession.signOut(SignOutReason.LOGGED_OUT)
+            authSession.signIn(AuthTokens("b1", "rb1"), memberId = 8)
+
+            held.release.countDown()
+
+            assertEquals(401, x.await())
+            assertTrue("b1" !in held.sentTokens)
+            assertEquals(1, held.refreshes.get())
+            assertEquals(AuthTokens("b1", "rb1"), tokenStore.tokens)
+        }
+
+    @Test
+    fun otherMemberSignInDuringRefreshDoesNotResend() =
+        runTest {
+            server.enqueue(error(401, "UNAUTHORIZED"))
+            server.enqueue(renewed().setHeadersDelay(1, TimeUnit.SECONDS))
+            server.enqueue(ok())
+
+            val result = async(Dispatchers.IO) { runCatching { callProtected() }.exceptionOrNull() }
+            server.takeRequest(5, TimeUnit.SECONDS)
+            assertEquals(REFRESH_PATH, server.takeRequest(5, TimeUnit.SECONDS)?.path)
+            authSession.signOut(SignOutReason.LOGGED_OUT)
+            authSession.signIn(AuthTokens("b1", "rb1"), memberId = 8)
+
+            val e = result.await() as ApiException
+            assertEquals(401, e.status)
+            assertEquals(2, server.requestCount)
+            assertEquals(AuthTokens("b1", "rb1"), tokenStore.tokens)
+            assertEquals(AuthState.SignedIn, authSession.state.value)
+        }
+
     private companion object {
         const val REFRESH_PATH = "/api/v1/auth/refresh"
         const val CALLS = 5
+        const val HELD_PATH = "/api/v1/held"
     }
 }
