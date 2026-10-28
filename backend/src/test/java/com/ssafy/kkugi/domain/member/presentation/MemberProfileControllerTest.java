@@ -27,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -199,6 +200,82 @@ class MemberProfileControllerTest {
                 .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
     }
 
+    // S15P31E101-336 플랜 T5
+    @Test
+    void 그림을_바꾸면_응답과_다시_조회한_프로필에_보인다() throws Exception {
+        Long memberId = onboarded();
+
+        changeAvatar(memberId, "{\"avatar\":\"WINK\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatar").value("WINK"))
+                .andExpect(jsonPath("$.data.nickname").value("꾸기"));
+
+        mockMvc.perform(as(get("/api/v1/members/me/profile"), memberId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatar").value("WINK"));
+    }
+
+    // S15P31E101-336 플랜 T6
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"avatar\":\"ANGRY\"}", "{\"avatar\":null}", "{}", ""})
+    void 목록에_없거나_빠진_그림은_400이고_그림은_그대로다(String json) throws Exception {
+        Long memberId = onboarded();
+
+        changeAvatar(memberId, json)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+
+        mockMvc.perform(as(get("/api/v1/members/me/profile"), memberId))
+                .andExpect(jsonPath("$.data.avatar").value("FRONT"));
+    }
+
+    // S15P31E101-336 플랜 T7
+    @Test
+    void 온보딩_전_회원의_그림_변경은_403이다() throws Exception {
+        changeAvatar(registered(), "{\"avatar\":\"WINK\"}")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("MEMBER_NOT_ONBOARDED"));
+    }
+
+    // S15P31E101-336 플랜 T8. 기존 회원 응답에도 그림이 있고, 프로필을 고쳐도 고른 그림이 남는다
+    @Test
+    void 프로필_응답에_그림이_있고_수정해도_유지된다() throws Exception {
+        Long memberId = onboarded();
+        mockMvc.perform(as(get("/api/v1/members/me/profile"), memberId))
+                .andExpect(jsonPath("$.data.avatar").value("FRONT"));
+        changeAvatar(memberId, "{\"avatar\":\"CALM\"}").andExpect(status().isOk());
+
+        update(memberId, updateBody("새꾸기", "176"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatar").value("CALM"));
+    }
+
+    @Test
+    void API_문서에_그림_변경_경로와_필수_필드가_나온다() throws Exception {
+        JsonNode docs =
+                JsonMapper.builder()
+                        .build()
+                        .readTree(
+                                mockMvc.perform(get("/v3/api-docs"))
+                                        .andExpect(status().isOk())
+                                        .andReturn()
+                                        .getResponse()
+                                        .getContentAsString());
+
+        JsonNode put = docs.path("paths").path("/api/v1/members/me/profile/avatar").path("put");
+        assertThat(put.path("requestBody").findValue("$ref").asText())
+                .endsWith("/ProfileAvatarRequest");
+        assertThat(put.path("responses").path("200").findValue("$ref").asText())
+                .endsWith("/ApiResponseMemberProfileResponse");
+        List<String> required = new ArrayList<>();
+        docs.path("components")
+                .path("schemas")
+                .path("MemberProfileResponse")
+                .path("required")
+                .forEach(name -> required.add(name.asText()));
+        assertThat(required).contains("avatar");
+    }
+
     @Test
     void API_문서에_두_경로와_필수_필드가_나온다() throws Exception {
         String docsBody =
@@ -262,6 +339,13 @@ class MemberProfileControllerTest {
     private ResultActions update(Long memberId, String json) throws Exception {
         return mockMvc.perform(
                 as(put("/api/v1/members/me/profile"), memberId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json));
+    }
+
+    private ResultActions changeAvatar(Long memberId, String json) throws Exception {
+        return mockMvc.perform(
+                as(put("/api/v1/members/me/profile/avatar"), memberId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json));
     }

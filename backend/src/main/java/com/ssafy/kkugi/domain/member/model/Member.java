@@ -169,6 +169,20 @@ public class Member {
         return profile.update(bodyInfo, healthGoal);
     }
 
+    /**
+     * 프로필 그림을 바꾼다(REQ-MEMBER-08, Q-MEMBER-14). 신체 정보·건강 목표와 관계가 없어 바뀐 사실을 알리지 않는다. 온보딩 전이면 {@link
+     * ErrorCode#MEMBER_NOT_ONBOARDED}.
+     */
+    public void changeAvatar(ProfileAvatar avatar) {
+        if (!isOnboarded()) {
+            throw new BusinessException(ErrorCode.MEMBER_NOT_ONBOARDED);
+        }
+        if (avatar == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "프로필 그림이 필요하다");
+        }
+        profile.changeAvatar(avatar);
+    }
+
     private static void requireProfileValues(
             Nickname nickname, BodyInfo bodyInfo, HealthGoal healthGoal) {
         if (nickname == null || bodyInfo == null || healthGoal == null) {

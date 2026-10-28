@@ -72,7 +72,7 @@ class DefaultMemberRepositoryProfileTest {
         birthDate: String = "1998-03-14",
     ) = MockResponse().setBody(
         """{"success":true,"data":{"nickname":"$nickname","healthGoal":"LOSE","gender":"FEMALE","birthDate":"$birthDate",""" +
-            """"heightCm":163.0,"startWeightKg":61.4,"activityLevel":"MODERATE","onboardedAt":"2026-10-20T10:00:00+09:00"},"error":null}""",
+            """"heightCm":163.0,"startWeightKg":61.4,"activityLevel":"MODERATE","avatar":"FRONT","onboardedAt":"2026-10-20T10:00:00+09:00"},"error":null}""",
     )
 
     @Test

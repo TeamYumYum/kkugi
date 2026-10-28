@@ -47,7 +47,7 @@ class DefaultWeightRecordRepositoryTest {
     private val profileBody =
         """
         {"success":true,"data":{"nickname":"지현","healthGoal":"LOSE","gender":"FEMALE","birthDate":"1998-03-14","heightCm":163.00,
-        "startWeightKg":61.40,"activityLevel":"MODERATE","onboardedAt":"2026-10-20T10:00:00+09:00"},"error":null}
+        "startWeightKg":61.40,"activityLevel":"MODERATE","avatar":"FRONT","onboardedAt":"2026-10-20T10:00:00+09:00"},"error":null}
         """.trimIndent()
 
     private fun putBody(kg: String) = """{"success":true,"data":{"recordedOn":"2026-10-22","weightKg":$kg},"error":null}"""

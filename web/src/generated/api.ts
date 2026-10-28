@@ -85,7 +85,7 @@ export interface paths {
         };
         /**
          * 내 프로필 조회
-         * @description 닉네임, 건강 목표, 신체 정보, 온보딩 시각을 돌려준다. startWeightKg는 온보딩 때 입력한 시작 체중이고, 현재 몸무게는 GET /api/v1/weight-records/latest로 읽는다. 오류: MEMBER_NOT_ONBOARDED 403(온보딩 전 회원이거나 토큰의 회원이 없음), UNAUTHORIZED 401
+         * @description 닉네임, 건강 목표, 신체 정보, 프로필 그림, 온보딩 시각을 돌려준다. startWeightKg는 온보딩 때 입력한 시작 체중이고, 현재 몸무게는 GET /api/v1/weight-records/latest로 읽는다. 오류: MEMBER_NOT_ONBOARDED 403(온보딩 전 회원이거나 토큰의 회원이 없음), UNAUTHORIZED 401
          */
         get: operations["getProfile"];
         /**
@@ -93,6 +93,26 @@ export interface paths {
          * @description 여섯 항목을 받아 프로필을 통째로 바꾸고 바뀐 프로필을 돌려준다. 몸무게는 받지 않고 시작 체중은 그대로다. 몸무게를 바꾸려면 PUT /api/v1/weight-records/{recordedOn}으로 체중을 기록한다. 오류: INVALID_INPUT 400(빠진 항목·모르는 값·1900-01-01보다 이른 생년월일), MEMBER_NICKNAME_LENGTH·MEMBER_NICKNAME_CHARACTER·MEMBER_HEIGHT_OUT_OF_RANGE·MEMBER_BIRTH_DATE_IN_FUTURE·MEMBER_UNDER_MIN_AGE 400, MEMBER_NOT_ONBOARDED 403(온보딩 전 회원이거나 토큰의 회원이 없음), UNAUTHORIZED 401
          */
         put: operations["updateProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/me/profile/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 내 프로필 그림 변경
+         * @description 정해진 꾸기 그림 중 하나를 받아 프로필 그림만 바꾸고 바뀐 프로필을 돌려준다. 다른 프로필 항목은 그대로다. 오류: INVALID_INPUT 400(빠진 값·목록에 없는 그림), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원이거나 토큰의 회원이 없음), UNAUTHORIZED 401
+         */
+        put: operations["changeAvatar"];
         post?: never;
         delete?: never;
         options?: never;
@@ -230,6 +250,26 @@ export interface paths {
          * @description 사진을 인식해 사진에서 찾은 서로 다른 음식 후보를 최대 3개 돌려주고, 사진과 결과를 보관한다. 인식이 실패하거나 시간이 지나도 201이며 status가 FAILED이고 후보가 없다. 이때 회원은 음식을 검색해 기록하고 사진은 그 식사에 남는다. 사진은 multipart/form-data의 image 파트로 보낸다. JPEG·PNG·WebP, 10MB 이하. 사진에 든 촬영 위치(GPS)는 지우고 보관한다. 회전 정보는 EXIF를 해석할 수 있으면 남기고, 해석할 수 없으면 EXIF 블록과 함께 빠진다. 오류: INVALID_INPUT(400) image 파트가 없거나 빈 파일, CONTENT_TOO_LARGE(413) 10MB 초과, UNSUPPORTED_MEDIA_TYPE(415) JPEG·PNG·WebP가 아니거나 파일 구조를 읽을 수 없는 사진, multipart가 아닌 요청, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
          */
         post: operations["recognizeMealPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coaching-plan/me/recalc-choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 목표 칼로리 다시 계산 선택
+         * @description 프로필을 고친 뒤 홈 안내에서 고른 결과를 보낸다. recalculate=true면 지금 프로필과 최신 체중으로 목표 칼로리를 다시 계산해 오늘부터 적용한다(오늘 하루 목표도 바뀐다). 안내가 없어도 언제든 다시 계산한다. false면 목표는 그대로 두고 안내만 닫는다. 어느 쪽이든 recalcPending은 false가 되고, 결과는 계획과 오늘 요약을 다시 조회해 본다. data는 null이다. 오류: INVALID_INPUT(400) recalculate가 없거나 true·false로 읽을 수 없음, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음
+         */
+        post: operations["chooseCoachingPlanRecalc"];
         delete?: never;
         options?: never;
         head?: never;
@@ -608,6 +648,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/coaching-plan/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 지금 코칭 계획
+         * @description 지금 적용 중인 목표 칼로리와 영양 비율, 재계산 대기 여부를 돌려준다. 홈은 recalcPending이 true면 다시 계산할지 묻는 안내를 띄운다. 계획이 아직 없으면 지금 프로필로 만들어 돌려준다. 오류: MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음
+         */
+        get: operations["getCoachingPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/correction-pairs": {
         parameters: {
             query?: never;
@@ -953,10 +1013,23 @@ export interface components {
              */
             activityLevel: "SEDENTARY" | "LIGHT" | "MODERATE" | "ACTIVE" | "VERY_ACTIVE";
             /**
+             * @description 프로필 꾸기 그림. 고르지 않았으면 FRONT. 바꾸려면 PUT /api/v1/members/me/profile/avatar
+             * @enum {string}
+             */
+            avatar: "FRONT" | "IDLE" | "SMILE" | "SPARK" | "WINK" | "WOW" | "CALM" | "CURIOUS";
+            /**
              * Format: date-time
              * @description 온보딩을 마친 시각(한국 시간 오프셋)
              */
             onboardedAt: string;
+        };
+        ProfileAvatarRequest: {
+            /**
+             * @description 고른 꾸기 그림
+             * @example SMILE
+             * @enum {string}
+             */
+            avatar: "FRONT" | "IDLE" | "SMILE" | "SPARK" | "WINK" | "WOW" | "CALM" | "CURIOUS";
         };
         WorkoutSessionExerciseRequest: {
             /**
@@ -1433,6 +1506,18 @@ export interface components {
              */
             photoUrl: string;
         };
+        RecalcChoiceRequest: {
+            /**
+             * @description true면 지금 프로필로 목표 칼로리를 다시 계산하고, false면 목표를 그대로 두고 안내만 닫는다
+             * @example true
+             */
+            recalculate: boolean;
+        };
+        ApiResponseVoid: {
+            success?: boolean;
+            data?: unknown;
+            error?: components["schemas"]["ErrorDetail"];
+        };
         RefreshTokenRequest: {
             /** @description 리프레시 토큰 */
             refreshToken: string;
@@ -1452,11 +1537,6 @@ export interface components {
              * @enum {string}
              */
             role?: "USER" | "ADMIN";
-        };
-        ApiResponseVoid: {
-            success?: boolean;
-            data?: unknown;
-            error?: components["schemas"]["ErrorDetail"];
         };
         SocialLoginRequest: {
             /** @description 폰 SDK가 받은 provider 토큰. 카카오는 액세스 토큰, 구글은 ID 토큰 */
@@ -2201,6 +2281,44 @@ export interface components {
              */
             targetKcal: number;
         };
+        ApiResponseCoachingPlanResponse: {
+            success?: boolean;
+            data?: components["schemas"]["CoachingPlanResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        CoachingPlanResponse: {
+            /**
+             * @description 지금 계획의 목표 칼로리(kcal). 소수 첫째 자리까지
+             * @example 1498
+             */
+            targetKcal: number;
+            /**
+             * @description 탄수화물 비율(%). 세 비율의 합은 100
+             * @example 40
+             */
+            carbRatio: number;
+            /**
+             * @description 단백질 비율(%)
+             * @example 35
+             */
+            proteinRatio: number;
+            /**
+             * @description 지방 비율(%)
+             * @example 25
+             */
+            fatRatio: number;
+            /**
+             * Format: date
+             * @description 이 계획이 적용되기 시작한 날(한국 시간)
+             * @example 2026-10-28
+             */
+            startedOn: string;
+            /**
+             * @description 프로필(건강 목표·신체 정보)이 바뀌어 목표 칼로리를 다시 계산할지 묻는 중인가. true면 홈은 안내를 띄우고, 회원의 선택을 POST /api/v1/coaching-plan/me/recalc-choice로 보낸다
+             * @example false
+             */
+            recalcPending: boolean;
+        };
         ApiResponseCorrectionPairPageResponse: {
             success?: boolean;
             data?: components["schemas"]["CorrectionPairPageResponse"];
@@ -2631,6 +2749,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMemberProfileResponse"];
+                };
+            };
+        };
+    };
+    changeAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileAvatarRequest"];
             };
         };
         responses: {
@@ -3088,6 +3230,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseMealPhotoRecognitionResponse"];
+                };
+            };
+        };
+    };
+    chooseCoachingPlanRecalc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecalcChoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
                 };
             };
         };
@@ -3745,6 +3911,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseDailyGoalResponse"];
+                };
+            };
+        };
+    };
+    getCoachingPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCoachingPlanResponse"];
                 };
             };
         };

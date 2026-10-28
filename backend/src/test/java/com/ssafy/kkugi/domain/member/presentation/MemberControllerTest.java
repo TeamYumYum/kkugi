@@ -78,6 +78,8 @@ class MemberControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.nickname").value("꾸기 왕"))
+                // S15P31E101-336 플랜 T9. 온보딩하면 정면 그림이다
+                .andExpect(jsonPath("$.data.avatar").value("FRONT"))
                 .andExpect(jsonPath("$.data.healthGoal").value("LOSE"))
                 .andExpect(jsonPath("$.data.gender").value("MALE"))
                 .andExpect(jsonPath("$.data.birthDate").value("1995-05-05"))
@@ -200,6 +202,7 @@ class MemberControllerTest {
                         "heightCm",
                         "startWeightKg",
                         "activityLevel",
+                        "avatar",
                         "onboardedAt");
         assertThat(
                         schemas.path("OnboardingRequest")

@@ -4,6 +4,7 @@ import com.ssafy.kkugi.domain.member.event.MemberProfileChanged;
 import com.ssafy.kkugi.domain.member.model.BodyInfo;
 import com.ssafy.kkugi.domain.member.model.Member;
 import com.ssafy.kkugi.domain.member.model.MemberRepository;
+import com.ssafy.kkugi.domain.member.model.ProfileAvatar;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -55,6 +56,21 @@ public class MemberProfileService {
         if (changed) {
             eventPublisher.publishEvent(new MemberProfileChanged(member.getId()));
         }
+        return member;
+    }
+
+    /**
+     * 프로필 그림을 바꾼다(Q-MEMBER-14). 목표 칼로리와 관계가 없어 {@link MemberProfileChanged}를 발행하지 않는다. 프로필 수정과 같은
+     * 쓰기 잠금으로 읽어, 겹친 수정이 그림을 되돌리지 않게 한다. 온보딩 전이면 {@link ErrorCode#MEMBER_NOT_ONBOARDED}.
+     */
+    @Transactional
+    public Member changeAvatar(Long memberId, ProfileAvatar avatar) {
+        Member member =
+                memberRepository
+                        .findByIdForUpdate(memberId)
+                        .orElseThrow(
+                                () -> new BusinessException(ErrorCode.NOT_FOUND, "회원을 찾을 수 없다"));
+        member.changeAvatar(avatar);
         return member;
     }
 

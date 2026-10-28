@@ -4,6 +4,7 @@ import com.ssafy.kkugi.domain.member.application.MemberOnboardingService;
 import com.ssafy.kkugi.domain.member.application.MemberProfileService;
 import com.ssafy.kkugi.domain.member.application.MemberWithdrawalService;
 import com.ssafy.kkugi.domain.member.presentation.dto.request.OnboardingRequest;
+import com.ssafy.kkugi.domain.member.presentation.dto.request.ProfileAvatarRequest;
 import com.ssafy.kkugi.domain.member.presentation.dto.request.ProfileUpdateRequest;
 import com.ssafy.kkugi.domain.member.presentation.dto.response.MemberProfileResponse;
 import com.ssafy.kkugi.global.response.ApiResponse;
@@ -56,7 +57,7 @@ public class MemberController {
     @Operation(
             summary = "내 프로필 조회",
             description =
-                    "닉네임, 건강 목표, 신체 정보, 온보딩 시각을 돌려준다. startWeightKg는 온보딩 때 입력한 시작 체중이고,"
+                    "닉네임, 건강 목표, 신체 정보, 프로필 그림, 온보딩 시각을 돌려준다. startWeightKg는 온보딩 때 입력한 시작 체중이고,"
                             + " 현재 몸무게는 GET /api/v1/weight-records/latest로 읽는다."
                             + " 오류: MEMBER_NOT_ONBOARDED 403(온보딩 전 회원이거나 토큰의 회원이 없음), UNAUTHORIZED 401")
     @GetMapping("/me/profile")
@@ -83,6 +84,22 @@ public class MemberController {
         MemberProfileResponse response =
                 MemberProfileResponse.from(
                         memberProfileService.updateProfile(member.memberId(), request.toCommand()));
+        return ResponseEntity.ok(ApiResponse.ok(response));
+    }
+
+    @Operation(
+            summary = "내 프로필 그림 변경",
+            description =
+                    "정해진 꾸기 그림 중 하나를 받아 프로필 그림만 바꾸고 바뀐 프로필을 돌려준다. 다른 프로필 항목은 그대로다."
+                            + " 오류: INVALID_INPUT 400(빠진 값·목록에 없는 그림),"
+                            + " MEMBER_NOT_ONBOARDED 403(온보딩 전 회원이거나 토큰의 회원이 없음), UNAUTHORIZED 401")
+    @PutMapping("/me/profile/avatar")
+    public ResponseEntity<ApiResponse<MemberProfileResponse>> changeAvatar(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member,
+            @Valid @RequestBody ProfileAvatarRequest request) {
+        MemberProfileResponse response =
+                MemberProfileResponse.from(
+                        memberProfileService.changeAvatar(member.memberId(), request.avatar()));
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
 

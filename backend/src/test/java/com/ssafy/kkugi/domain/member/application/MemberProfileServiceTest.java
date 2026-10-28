@@ -10,6 +10,7 @@ import com.ssafy.kkugi.domain.member.model.Gender;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
 import com.ssafy.kkugi.domain.member.model.Member;
 import com.ssafy.kkugi.domain.member.model.MemberRepository;
+import com.ssafy.kkugi.domain.member.model.ProfileAvatar;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
@@ -87,6 +88,27 @@ class MemberProfileServiceTest {
         assertThat(memberRepository.findById(memberId).orElseThrow().getNickname().getValue())
                 .isEqualTo("새꾸기");
         assertThat(listener.received).isEmpty();
+    }
+
+    // S15P31E101-336 플랜 T4
+    @Test
+    void 그림만_바꾸면_저장하고_이벤트는_없다() {
+        service.changeAvatar(memberId, ProfileAvatar.WINK);
+
+        assertThat(memberRepository.findById(memberId).orElseThrow().getProfile().getAvatar())
+                .isEqualTo(ProfileAvatar.WINK);
+        assertThat(listener.received).isEmpty();
+    }
+
+    // S15P31E101-336 플랜 T8. 프로필 수정은 그림을 받지 않으므로 고른 그림이 남는다
+    @Test
+    void 프로필을_고쳐도_고른_그림은_그대로다() {
+        service.changeAvatar(memberId, ProfileAvatar.WINK);
+
+        service.updateProfile(memberId, command("꾸기", HealthGoal.GAIN, "176"));
+
+        assertThat(memberRepository.findById(memberId).orElseThrow().getProfile().getAvatar())
+                .isEqualTo(ProfileAvatar.WINK);
     }
 
     @Test
