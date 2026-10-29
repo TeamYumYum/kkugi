@@ -117,6 +117,10 @@ verify-infra:
     GRAFANA_ADMIN_USER: dummy
     GRAFANA_ADMIN_PASSWORD: dummy
     AGENTOPS_DOMAIN: example.invalid
+    INFRA_INGEST_HASH: dummy
+    INFRA_INGEST_URL: https://example.invalid
+    INFRA_INGEST_PASSWORD: dummy
+    MYSQL_MONITOR_PASSWORD: dummy
   rules:
     - changes: [infra/**/*, .gitlab-ci.yml]
   script:
