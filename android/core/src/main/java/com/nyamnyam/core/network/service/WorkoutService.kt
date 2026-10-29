@@ -4,6 +4,8 @@ import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseVoid
+import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordDetailResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutSessionUploadResponse
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
@@ -72,4 +74,20 @@ interface WorkoutService {
     suspend fun uploadSession(
         @Body body: WorkoutSessionUploadRequest,
     ): Response<ApiResponseWorkoutSessionUploadResponse>
+
+    /**
+     * 운동 종료 시각의 한국 날짜가 [from]-[to](양 끝 포함, yyyy-MM-dd, 366일 이하) 안인 본인 완료 기록 전체. 종료 시각 오름차순, 페이징 없음.
+     * 오류: INVALID_INPUT·WORKOUT_SESSION_RANGE_INVALID 400, UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403
+     */
+    @GET("api/v1/workout-sessions")
+    suspend fun listSessions(
+        @Query("from") from: String,
+        @Query("to") to: String,
+    ): Response<ApiResponseWorkoutRecordListResponse>
+
+    /** 본인 완료 기록 하나의 시작·종료 구성. 없거나 타인·삭제 표식 기록이면 WORKOUT_SESSION_NOT_FOUND 404 */
+    @GET("api/v1/workout-sessions/{sessionId}")
+    suspend fun getSession(
+        @Path("sessionId") sessionId: Long,
+    ): Response<ApiResponseWorkoutRecordDetailResponse>
 }

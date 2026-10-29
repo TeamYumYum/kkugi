@@ -277,6 +277,13 @@ class DefaultExerciseCatalogRepositoryTest {
         override suspend fun deleteRoutine(routineId: Long) = error("카탈로그 테스트는 루틴 API를 부르지 않는다")
 
         override suspend fun uploadSession(body: WorkoutSessionUploadRequest) = error("카탈로그 테스트는 기록을 올리지 않는다")
+
+        override suspend fun listSessions(
+            from: String,
+            to: String,
+        ) = error("카탈로그 테스트는 기록을 읽지 않는다")
+
+        override suspend fun getSession(sessionId: Long) = error("카탈로그 테스트는 기록을 읽지 않는다")
     }
 
     private class FakeExerciseCatalogDao : ExerciseCatalogDao {

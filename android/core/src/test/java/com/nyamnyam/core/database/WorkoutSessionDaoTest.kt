@@ -165,16 +165,33 @@ class WorkoutSessionDaoTest {
             assertEquals(listOf("d"), dao.getUnsent(2).map { it.clientId })
         }
 
+    /** 플랜 S15P31E101-117 T1. 현재 회원의 종료 기록 중 종료 날짜가 기간 안인 것만 읽는다. 경계는 한국 날짜다 */
+    @Test
+    fun finishedBetweenReadsOnlyMembersFinishedRecordsInRange() =
+        runBlocking {
+            dao.insertIfNoneInProgress(session("a", memberId = 1))
+            dao.insert(session("b", memberId = 1, state = "PENDING_UPLOAD", endedAt = "2026-10-31T23:59:59+09:00"))
+            dao.insert(session("c", memberId = 1, state = "SAVED", endedAt = "2026-10-01T00:00:00+09:00"))
+            dao.insert(session("d", memberId = 1, state = "NEEDS_ATTENTION", endedAt = "2026-11-01T00:00:00+09:00"))
+            dao.insert(session("e", memberId = 1, state = "UPLOADING", endedAt = "2026-09-30T23:59:59+09:00"))
+            dao.insert(session("f", memberId = 2, state = "SAVED", endedAt = "2026-10-15T10:00:00+09:00"))
+
+            val found = dao.getFinishedBetween(1, "2026-10-01", "2026-10-31")
+
+            assertEquals(setOf("b", "c"), found.map { it.clientId }.toSet())
+        }
+
     private fun session(
         clientId: String,
         memberId: Long,
         state: String = "IN_PROGRESS",
+        endedAt: String? = null,
     ) = WorkoutSessionEntity(
         clientId = clientId,
         memberId = memberId,
         state = state,
         startedAt = "2026-10-26T10:00:0${clientId.first() - 'a'}+09:00",
-        endedAt = null,
+        endedAt = endedAt,
         routineId = null,
         scheduleId = null,
         scheduledDate = null,

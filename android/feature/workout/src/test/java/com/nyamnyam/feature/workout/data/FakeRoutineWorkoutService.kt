@@ -5,6 +5,8 @@ import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseVoid
+import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordDetailResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutSessionUploadResponse
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
@@ -61,6 +63,13 @@ class FakeRoutineWorkoutService : WorkoutService {
 
     override suspend fun uploadSession(body: WorkoutSessionUploadRequest): Response<ApiResponseWorkoutSessionUploadResponse> =
         error("루틴 테스트는 기록을 올리지 않는다")
+
+    override suspend fun listSessions(
+        from: String,
+        to: String,
+    ): Response<ApiResponseWorkoutRecordListResponse> = error("루틴 테스트는 기록을 읽지 않는다")
+
+    override suspend fun getSession(sessionId: Long): Response<ApiResponseWorkoutRecordDetailResponse> = error("루틴 테스트는 기록을 읽지 않는다")
 
     companion object {
         fun routineList(items: List<String>): Response<ApiResponseRoutineListResponse> =

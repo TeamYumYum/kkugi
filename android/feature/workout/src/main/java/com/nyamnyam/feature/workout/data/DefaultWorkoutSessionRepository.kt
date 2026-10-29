@@ -87,11 +87,11 @@ class DefaultWorkoutSessionRepository
     }
 
 /** 계약 시각 표기. 서버 기준(Asia/Seoul) 오프셋을 붙이고 초를 생략하지 않는다. 시작·종료·완료 시각 모두 이 형식이라 정밀도가 같다(리뷰 F1) */
-private val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
+internal val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
 
 internal fun Instant.toContractString(): String = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(OffsetDateTime.ofInstant(this, SEOUL))
 
-private fun String.toInstant(): Instant = OffsetDateTime.parse(this).toInstant()
+internal fun String.toInstant(): Instant = OffsetDateTime.parse(this).toInstant()
 
 private fun List<SessionExercise>.encode(): String = NetworkJson.encodeToString(map { it.toRequest() })
 
@@ -118,7 +118,7 @@ private fun WorkoutSession.toEntity(memberId: Long) =
         restSetNo = rest?.setNo,
     )
 
-private fun WorkoutSessionEntity.toSession(): WorkoutSession {
+internal fun WorkoutSessionEntity.toSession(): WorkoutSession {
     // 다른 모듈의 프로퍼티는 스마트 캐스트되지 않으므로 지역 값으로 받는다
     val routineId = routineId
     val routineName = routineName

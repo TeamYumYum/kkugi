@@ -1,0 +1,26 @@
+package com.nyamnyam.feature.workout.ui.recorddetail
+
+import com.nyamnyam.feature.workout.data.model.WorkoutSession
+
+/**
+ * [WorkoutRecordDetailScreen]이 그리는 불변 상태(시안 S15P31E101-117 3장).
+ *
+ * @property showPlan true면 시작 당시 계획, false면 수행 기록을 보인다(플랜 결정 8)
+ */
+data class WorkoutRecordDetailUiState(
+    val isLoading: Boolean = true,
+    val session: WorkoutSession? = null,
+    val failure: RecordDetailFailure? = null,
+    val showPlan: Boolean = false,
+) {
+    /** 자유 운동처럼 시작 구성이 비면 보기 전환을 그리지 않는다 */
+    val canShowPlan: Boolean get() = session?.startExercises?.isNotEmpty() == true
+}
+
+enum class RecordDetailFailure {
+    NOT_FOUND,
+
+    /** 서버 전용 기록인데 연결이 없다 */
+    OFFLINE,
+    FAILED,
+}
