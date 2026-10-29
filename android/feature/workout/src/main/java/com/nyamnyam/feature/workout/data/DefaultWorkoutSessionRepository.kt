@@ -17,6 +17,10 @@ import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WeightType
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -70,6 +74,12 @@ class DefaultWorkoutSessionRepository
             val memberId = currentMember.currentMemberId() ?: return
             dao.deleteInProgress(memberId, clientId)
         }
+
+        override fun observeSession(clientId: String): Flow<WorkoutSession?> =
+            flow {
+                val memberId = currentMember.currentMemberId() ?: return@flow emit(null)
+                emitAll(dao.observe(memberId, clientId).map { it?.toSession() })
+            }
 
         override suspend fun getUnsentSessions(): List<WorkoutSession> {
             val memberId = currentMember.currentMemberId() ?: return emptyList()

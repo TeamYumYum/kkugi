@@ -71,6 +71,8 @@ import com.nyamnyam.feature.workout.ui.routineeditor.RoutineEditorResult
 import com.nyamnyam.feature.workout.ui.routineeditor.RoutineEditorRoute
 import com.nyamnyam.feature.workout.ui.routinelist.RoutineListNavigation
 import com.nyamnyam.feature.workout.ui.routinelist.RoutineListRoute
+import com.nyamnyam.feature.workout.ui.workoutfinish.WorkoutFinishNavigation
+import com.nyamnyam.feature.workout.ui.workoutfinish.WorkoutFinishRoute
 import com.nyamnyam.feature.workout.ui.workouthome.WorkoutHomeRoute
 import com.nyamnyam.feature.workout.ui.workoutsession.WorkoutSessionNavigation
 import com.nyamnyam.feature.workout.ui.workoutsession.WorkoutSessionRoute
@@ -299,7 +301,7 @@ private fun NyamNavGraph(
         }
         // 운동 시작·세트 입력·휴식(REQ-WORKOUT-09·12·14, S15P31E101-98). 진행 중 세션이 있으면 어느 진입이든 그 세션을 연다(D19).
         // 종목 추가는 검색 화면으로 가고 결과를 이 화면 항목에 돌려받는다. 탭 루트가 아니라 탭 바가 숨는다.
-        // 끝내거나 취소하면 운동 홈까지 꺼낸다. 완료 화면(S15P31E101-102)이 생기기 전까지의 목적지다(S15P31E101-99 Q2)
+        // 끝내면 진행 화면을 빼고 완료 화면으로 가고(S15P31E101-102), 취소하면 운동 홈까지 꺼낸다(S15P31E101-99)
         composable(
             route = WorkoutSessionNavigation.ROUTE,
             arguments =
@@ -319,7 +321,21 @@ private fun NyamNavGraph(
                 onAddExercise = { navController.navigateFrom(entry, ExerciseSearchNavigation.ROUTE) },
                 consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
                 onExit = { navController.popBackStackFrom(entry, "workout-home") },
+                onFinished = { clientId ->
+                    if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                        navController.navigate(WorkoutFinishNavigation.route(clientId)) {
+                            popUpTo(WorkoutSessionNavigation.ROUTE) { inclusive = true }
+                        }
+                    }
+                },
             )
+        }
+        // 운동 완료(REQ-WORKOUT-25 중 운동 시간, D42, S15P31E101-102). 확인과 뒤로가기 모두 운동 홈까지 꺼낸다
+        composable(
+            route = WorkoutFinishNavigation.ROUTE,
+            arguments = listOf(navArgument(WorkoutFinishNavigation.ARG_CLIENT_ID) { type = NavType.StringType }),
+        ) { entry ->
+            WorkoutFinishRoute(onDone = { navController.popBackStackFrom(entry, "workout-home") })
         }
         composable(route = ExerciseSearchNavigation.ROUTE) {
             ExerciseSearchRoute(

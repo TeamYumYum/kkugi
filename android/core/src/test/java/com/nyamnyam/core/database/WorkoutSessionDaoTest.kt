@@ -3,7 +3,12 @@ package com.nyamnyam.core.database
 import android.content.Context
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -181,6 +186,44 @@ class WorkoutSessionDaoTest {
             assertEquals(setOf("b", "c"), found.map { it.clientId }.toSet())
         }
 
+    /** 플랜 S15P31E101-102 리뷰 F1 (1): 관찰도 소유 회원으로 거른다 */
+    @Test
+    fun observeOnlyOwnMember() =
+        runBlocking {
+            dao.insert(session("a", memberId = 1, state = "PENDING_UPLOAD"))
+
+            assertEquals("a", withTimeout(TIMEOUT_MILLIS) { dao.observe(1, "a").first() }?.clientId)
+            assertNull(withTimeout(TIMEOUT_MILLIS) { dao.observe(2, "a").first() })
+        }
+
+    /** 플랜 S15P31E101-102 리뷰 F1 (2): 구독을 유지한 채 전송 상태를 바꾸면 바꿀 때마다 새 상태가 온다(완료 화면) */
+    @Test
+    fun observeReemitsOnUploadStateChange() =
+        runBlocking {
+            dao.insert(session("a", memberId = 1, state = "PENDING_UPLOAD"))
+            val states = Channel<String?>(Channel.UNLIMITED)
+            val job = launch(Dispatchers.IO) { dao.observe(1, "a").collect { states.send(it?.state) } }
+
+            var last = states.next(previous = null)
+            assertEquals("PENDING_UPLOAD", last)
+            for (state in listOf("UPLOADING", "SAVED")) {
+                dao.updateUploadState(1, "a", state)
+                last = states.next(previous = last)
+                assertEquals(state, last)
+            }
+            job.cancel()
+        }
+
+    /** Room은 테이블 변경마다 같은 값을 다시 낼 수 있어 직전 값과 다른 다음 값을 기다린다 */
+    private suspend fun Channel<String?>.next(previous: String?): String? =
+        withTimeout(TIMEOUT_MILLIS) {
+            var value: String?
+            do {
+                value = receive()
+            } while (value == previous)
+            value
+        }
+
     private fun session(
         clientId: String,
         memberId: Long,
@@ -207,6 +250,7 @@ class WorkoutSessionDaoTest {
 
     private companion object {
         const val DB_NAME = "workout-session-test.db"
+        const val TIMEOUT_MILLIS = 5_000L
         const val COMPLETED_JSON = """[{"sortOrder":1,"sets":[{"setNo":1,"status":"COMPLETED"}]}]"""
     }
 }

@@ -14,6 +14,7 @@ import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WeightType
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,6 +50,20 @@ class DefaultWorkoutSessionRepositoryTest {
             assertNull(dao.rows.getValue("s2").currentExerciseOrder)
             // 숨긴 기록은 지우지 않는다
             assertEquals(setOf("s1", "s2"), dao.rows.keys)
+        }
+
+    /** 플랜 S15P31E101-102 T10: 관찰도 구독할 때의 현재 회원 행만 낸다 */
+    @Test
+    fun observeSessionOnlyForCurrentMember() =
+        runTest {
+            repository.start(session())
+            repository.finish("s1", START.plusSeconds(600))
+
+            assertEquals(WorkoutSessionState.PENDING_UPLOAD, repository.observeSession("s1").first()?.state)
+            memberId = 2
+            assertNull(repository.observeSession("s1").first())
+            memberId = null
+            assertNull(repository.observeSession("s1").first())
         }
 
     @Test

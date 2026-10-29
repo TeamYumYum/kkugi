@@ -775,6 +775,43 @@ class WorkoutSessionViewModelTest {
             assertTrue(sessions.finished.isEmpty())
         }
 
+    /** 플랜 S15P31E101-102 T8: 종료 성공은 완료 화면으로 갈 세션 ID를 남긴다 */
+    @Test
+    fun finish_leavesFinishedClientId() =
+        runTest {
+            val vm = viewModel(FakeWorkoutSessionRepository(active = sessionWithBench()), resume = true)
+            advanceUntilIdle()
+            vm.onFinishRequest()
+            vm.onEndTimeLastSet()
+            vm.onFinishConfirm()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.exited)
+            assertEquals("active", vm.uiState.value.finishedClientId)
+        }
+
+    /** 플랜 S15P31E101-102 T9: 빈 기록 취소와 폐기는 세션 ID를 남기지 않아 운동 홈으로 간다 */
+    @Test
+    fun cancelAndDiscard_leaveNoFinishedClientId() =
+        runTest {
+            val emptyVm = viewModel(FakeWorkoutSessionRepository(active = sessionWithoutCompleted()), resume = true)
+            advanceUntilIdle()
+            emptyVm.onFinishRequest()
+            emptyVm.onCancelConfirm()
+            advanceUntilIdle()
+            assertTrue(emptyVm.uiState.value.exited)
+            assertNull(emptyVm.uiState.value.finishedClientId)
+
+            val doneVm = viewModel(FakeWorkoutSessionRepository(active = sessionWithBench()), resume = true)
+            advanceUntilIdle()
+            doneVm.onFinishRequest()
+            doneVm.onDiscardRequest()
+            doneVm.onCancelConfirm()
+            advanceUntilIdle()
+            assertTrue(doneVm.uiState.value.exited)
+            assertNull(doneVm.uiState.value.finishedClientId)
+        }
+
     @Test
     fun cancel_emptyAndDiscardAreDistinct() =
         runTest {

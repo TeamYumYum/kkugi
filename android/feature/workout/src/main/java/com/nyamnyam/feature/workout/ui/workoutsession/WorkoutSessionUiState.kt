@@ -28,7 +28,8 @@ import java.time.Instant
  * @property cancelDialog 열린 취소·폐기 확인 대화상자
  * @property busy 종료나 취소를 저장하는 중이다. 그동안 다른 동작을 받지 않는다
  * @property cancelFailed 운동을 취소(행 삭제)하지 못했다
- * @property exited 종료나 취소를 마쳤다. 화면이 운동 홈으로 나간다
+ * @property exited 종료나 취소를 마쳤다. 화면이 나간다
+ * @property finishedClientId 종료로 나갈 때 끝낸 세션 ID. 화면이 완료 화면으로 간다. 취소·폐기면 null이고 운동 홈으로 간다(S15P31E101-102)
  */
 data class WorkoutSessionUiState(
     val isLoading: Boolean = true,
@@ -45,6 +46,7 @@ data class WorkoutSessionUiState(
     val busy: Boolean = false,
     val cancelFailed: Boolean = false,
     val exited: Boolean = false,
+    val finishedClientId: String? = null,
 ) {
     val position: SessionPosition? get() = session?.position?.takeIf { currentSet?.status == SetStatus.PENDING }
 
