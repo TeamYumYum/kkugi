@@ -8,12 +8,14 @@ import com.nyamnyam.feature.workout.data.DefaultExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.DefaultRoutineRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutRepository
+import com.nyamnyam.feature.workout.data.DefaultWorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.WorkoutLocalDataCleaner
 import com.nyamnyam.feature.workout.data.WorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.WorkoutRepository
+import com.nyamnyam.feature.workout.data.WorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.upload.WorkManagerUploadScheduler
 import com.nyamnyam.feature.workout.data.upload.WorkoutUploadScheduler
@@ -48,6 +50,11 @@ abstract class WorkoutRepositoryModule {
 
     @Binds
     abstract fun bindWorkoutSessionRepository(repository: DefaultWorkoutSessionRepository): WorkoutSessionRepository
+
+    /** 홈·일정 화면이 같은 인스턴스를 써야 요청 순번이 늦은 갱신 응답을 가린다(S15P31E101-119 리뷰 B) */
+    @Binds
+    @Singleton
+    abstract fun bindWorkoutScheduleRepository(repository: DefaultWorkoutScheduleRepository): WorkoutScheduleRepository
 
     /** 탈퇴 때 이 폰의 운동 기록과 루틴 사본을 지운다(S15P31E101-286 설계 결정 5) */
     @Binds

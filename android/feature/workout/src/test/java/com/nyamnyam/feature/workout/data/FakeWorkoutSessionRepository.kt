@@ -36,9 +36,17 @@ class FakeWorkoutSessionRepository(
 
     override suspend fun getActiveSession(): WorkoutSession? = active
 
+    /** 일정에서 시작해 종료한 세션. 진행 중 세션은 [active]가 함께 맡는다 */
+    var finishedScheduleSessions: List<WorkoutSession> = emptyList()
+
+    override suspend fun getScheduleSessions(): List<WorkoutSession> =
+        finishedScheduleSessions + listOfNotNull(active?.takeIf { it.source?.scheduleId != null })
+
     override suspend fun start(session: WorkoutSession): Boolean {
         started += session
-        val ok = startResult ?: (active == null)
+        val scheduleId = session.source?.scheduleId
+        val scheduleUsed = scheduleId != null && finishedScheduleSessions.any { it.source?.scheduleId == scheduleId }
+        val ok = startResult ?: (active == null && !scheduleUsed)
         if (ok) active = session else activeAfterRejectedStart?.let { active = it }
         return ok
     }

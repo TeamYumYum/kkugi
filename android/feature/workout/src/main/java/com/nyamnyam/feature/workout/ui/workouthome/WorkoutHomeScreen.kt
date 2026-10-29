@@ -35,6 +35,7 @@ fun WorkoutHomeScreen(
     modifier: Modifier = Modifier,
     onSearchExercises: () -> Unit = {},
     onOpenRoutines: () -> Unit = {},
+    onOpenSchedule: () -> Unit = {},
     onStartFree: () -> Unit = {},
     onResumeSession: () -> Unit = {},
     onOpenRecords: () -> Unit = {},
@@ -78,6 +79,7 @@ fun WorkoutHomeScreen(
             }
         }
         Column {
+            KkugiListItem(title = stringResource(R.string.schedule_open), showChevron = true, onClick = onOpenSchedule)
             KkugiListItem(title = stringResource(R.string.routine_list_open), showChevron = true, onClick = onOpenRoutines)
             KkugiListItem(title = stringResource(R.string.exercise_search_open), showChevron = true, onClick = onSearchExercises)
             KkugiListItem(title = stringResource(R.string.record_open), showChevron = true, onClick = onOpenRecords)

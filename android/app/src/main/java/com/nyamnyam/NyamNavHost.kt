@@ -71,6 +71,8 @@ import com.nyamnyam.feature.workout.ui.routineeditor.RoutineEditorResult
 import com.nyamnyam.feature.workout.ui.routineeditor.RoutineEditorRoute
 import com.nyamnyam.feature.workout.ui.routinelist.RoutineListNavigation
 import com.nyamnyam.feature.workout.ui.routinelist.RoutineListRoute
+import com.nyamnyam.feature.workout.ui.schedule.WorkoutScheduleNavigation
+import com.nyamnyam.feature.workout.ui.schedule.WorkoutScheduleRoute
 import com.nyamnyam.feature.workout.ui.workoutfinish.WorkoutFinishNavigation
 import com.nyamnyam.feature.workout.ui.workoutfinish.WorkoutFinishRoute
 import com.nyamnyam.feature.workout.ui.workouthome.WorkoutHomeRoute
@@ -245,6 +247,7 @@ private fun NyamNavGraph(
             WorkoutHomeRoute(
                 onSearchExercises = { navController.navigate(ExerciseSearchNavigation.ROUTE) { launchSingleTop = true } },
                 onOpenRoutines = { navController.navigateFrom(entry, RoutineListNavigation.ROUTE) },
+                onOpenSchedule = { navController.navigateFrom(entry, WorkoutScheduleNavigation.ROUTE) },
                 onStartFree = { navController.navigateFrom(entry, WorkoutSessionNavigation.FREE_ROUTE) },
                 onResumeSession = { navController.navigateFrom(entry, WorkoutSessionNavigation.RESUME_ROUTE) },
                 onOpenRecords = { navController.navigateFrom(entry, WorkoutRecordListNavigation.ROUTE) },
@@ -272,6 +275,14 @@ private fun NyamNavGraph(
                 ),
         ) { entry ->
             WorkoutRecordDetailRoute(onBack = { navController.popBackStackFrom(entry) })
+        }
+        // 날짜별 일정과 늦은 시작(REQ-WORKOUT-03, S15P31E101-119). 진행 중 일정은 이어 하기로 기존 세션을 연다(D48)
+        composable(route = WorkoutScheduleNavigation.ROUTE) { entry ->
+            WorkoutScheduleRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onStartSchedule = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForSchedule(id)) },
+                onResumeSession = { navController.navigateFrom(entry, WorkoutSessionNavigation.RESUME_ROUTE) },
+            )
         }
         // 루틴 목록과 편집(REQ-WORKOUT-02, S15P31E101-114). 편집에서 종목 추가는 검색 화면으로 가고 결과를 편집 항목에 돌려받는다
         composable(route = RoutineListNavigation.ROUTE) { entry ->
@@ -321,6 +332,10 @@ private fun NyamNavGraph(
                     navArgument(WorkoutSessionNavigation.ARG_RESUME) {
                         type = NavType.BoolType
                         defaultValue = false
+                    },
+                    navArgument(WorkoutSessionNavigation.ARG_SCHEDULE_ID) {
+                        type = NavType.LongType
+                        defaultValue = WorkoutSessionNavigation.NO_SCHEDULE_ID
                     },
                 ),
         ) { entry ->

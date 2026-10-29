@@ -239,11 +239,45 @@ class WorkoutSessionDaoTest {
             value
         }
 
+    /** 플랜 S15P31E101-119 T3. 같은 일정의 세션 행이 있거나 진행 중 세션이 있으면 넣지 않는다(D48) */
+    @Test
+    fun insertIfScheduleFree() =
+        runBlocking {
+            dao.insert(session("a", memberId = 1, state = "PENDING_UPLOAD", scheduleId = 5))
+            assertFalse(dao.insertIfScheduleFree(session("b", memberId = 1, scheduleId = 5)))
+
+            dao.insert(session("c", memberId = 2, scheduleId = 6))
+            assertFalse(dao.insertIfScheduleFree(session("d", memberId = 2, scheduleId = 7)))
+
+            assertTrue(dao.insertIfScheduleFree(session("e", memberId = 1, scheduleId = 8)))
+            assertEquals(8L, dao.getInProgress(1)!!.scheduleId)
+            assertNull(dao.get(1, "b"))
+            assertNull(dao.get(2, "d"))
+        }
+
+    /** T4. 그 회원이 일정에서 시작한 세션만 상태와 관계없이 온다 */
+    @Test
+    fun getScheduleLinks() =
+        runBlocking {
+            dao.insert(session("a", memberId = 1, state = "SAVED", scheduleId = 5))
+            dao.insert(session("b", memberId = 1, scheduleId = 6))
+            dao.insert(session("c", memberId = 1, state = "PENDING_UPLOAD"))
+            dao.insert(session("d", memberId = 2, state = "SAVED", scheduleId = 7))
+
+            val links = dao.getScheduleSessions(1).sortedBy { it.clientId }
+
+            assertEquals(listOf("a", "b"), links.map { it.clientId })
+            assertEquals(listOf(5L, 6L), links.map { it.scheduleId })
+            assertEquals(listOf("SAVED", "IN_PROGRESS"), links.map { it.state })
+            assertEquals("2026-10-26T10:00:00+09:00", links[0].startedAt)
+        }
+
     private fun session(
         clientId: String,
         memberId: Long,
         state: String = "IN_PROGRESS",
         endedAt: String? = null,
+        scheduleId: Long? = null,
     ) = WorkoutSessionEntity(
         clientId = clientId,
         memberId = memberId,
@@ -251,7 +285,7 @@ class WorkoutSessionDaoTest {
         startedAt = "2026-10-26T10:00:0${clientId.first() - 'a'}+09:00",
         endedAt = endedAt,
         routineId = null,
-        scheduleId = null,
+        scheduleId = scheduleId,
         scheduledDate = null,
         routineName = null,
         startExercises = "[]",

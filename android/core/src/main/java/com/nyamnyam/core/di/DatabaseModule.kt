@@ -6,6 +6,7 @@ import com.nyamnyam.core.BuildConfig
 import com.nyamnyam.core.database.ExerciseCatalogDao
 import com.nyamnyam.core.database.NyamDatabase
 import com.nyamnyam.core.database.RoutineCacheDao
+import com.nyamnyam.core.database.WorkoutScheduleCacheDao
 import com.nyamnyam.core.database.WorkoutSessionDao
 import dagger.Module
 import dagger.Provides
@@ -43,4 +44,7 @@ object DatabaseModule {
 
     @Provides
     fun provideRoutineCacheDao(database: NyamDatabase): RoutineCacheDao = database.routineCacheDao()
+
+    @Provides
+    fun provideWorkoutScheduleCacheDao(database: NyamDatabase): WorkoutScheduleCacheDao = database.workoutScheduleCacheDao()
 }

@@ -3,6 +3,7 @@ package com.nyamnyam.feature.workout.ui.workoutsession
 import androidx.lifecycle.SavedStateHandle
 import com.nyamnyam.feature.workout.data.FakeExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.FakeRoutineRepository
+import com.nyamnyam.feature.workout.data.FakeWorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.Equipment
@@ -19,7 +20,9 @@ import com.nyamnyam.feature.workout.data.model.SetStatus
 import com.nyamnyam.feature.workout.data.model.SetTarget
 import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WeightType
+import com.nyamnyam.feature.workout.data.model.WorkoutSchedule
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
+import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import com.nyamnyam.feature.workout.data.model.setAt
 import com.nyamnyam.feature.workout.data.upload.WorkoutUploadScheduler
 import kotlinx.coroutines.CompletableDeferred
@@ -43,6 +46,7 @@ import java.io.IOException
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 
 /** 플랜 S15P31E101-98의 T1-T15, T17-T19, S15P31E101-99의 T9-T14, S15P31E101-326의 T6-T11. 가짜 Repository와 고정 시계로 시작·입력·완료·휴식·복구를 본다 */
@@ -119,6 +123,86 @@ class WorkoutSessionViewModelTest {
                 },
                 started.performedExercises.map { it.sets.map { set -> set.target } },
             )
+        }
+
+    /** 플랜 S15P31E101-119 T10. 지난 일정을 늦게 시작해도 출처의 예정일은 원래 날짜이고 시작 구성은 루틴 사본과 같다(D04·D50) */
+    @Test
+    fun startFromScheduleKeepsSource() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(5, 1, LocalDate.of(2026, 10, 26), false)))
+            viewModel(sessions, routines = listOf(upperA), scheduleId = 5, schedules = schedules)
+            advanceUntilIdle()
+
+            val started = sessions.started.single()
+            assertEquals(SessionSource(1, "상체 A", 5, LocalDate.of(2026, 10, 26)), started.source)
+            assertEquals(now, started.startedAt)
+            assertEquals(listOf("바벨 벤치프레스", "플랭크"), started.startExercises.map { it.exerciseName })
+            assertEquals(SetValues(weightKg = BigDecimal("60"), reps = 8), started.startExercises[0].sets[1].target)
+        }
+
+    /** T11. 서버가 완료를 알거나 이 폰에 그 일정의 종료 기록이 있으면 시작하지 않는다(D48) */
+    @Test
+    fun startFromCompletedScheduleRefused() =
+        runTest {
+            val serverDone = FakeWorkoutSessionRepository()
+            val serverSchedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(5, 1, LocalDate.of(2026, 10, 28), true)))
+            val vm1 = viewModel(serverDone, routines = listOf(upperA), scheduleId = 5, schedules = serverSchedules)
+
+            val localDone = FakeWorkoutSessionRepository()
+            localDone.finishedScheduleSessions =
+                listOf(
+                    sessionWithBench(clientId = "done")
+                        .copy(source = SessionSource(1, "상체 A", 6, LocalDate.of(2026, 10, 27)), state = WorkoutSessionState.PENDING_UPLOAD),
+                )
+            val localSchedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(6, 1, LocalDate.of(2026, 10, 27), false)))
+            val vm2 = viewModel(localDone, routines = listOf(upperA), scheduleId = 6, schedules = localSchedules)
+            advanceUntilIdle()
+
+            assertTrue(serverDone.started.isEmpty())
+            assertTrue(localDone.started.isEmpty())
+            assertEquals(WorkoutSessionNotice.SCHEDULE_COMPLETED, vm1.uiState.value.notice)
+            assertEquals(WorkoutSessionNotice.SCHEDULE_COMPLETED, vm2.uiState.value.notice)
+            assertNull(vm1.uiState.value.session)
+        }
+
+    /** T12. 시작 뒤 루틴 사본이 바뀌고 일정 사본이 지워져도 진행 중 세션의 시작 구성과 출처는 그대로다(D50) */
+    @Test
+    fun startFromScheduleAfterRoutineChange() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val routines = FakeRoutineRepository(mutableListOf(upperA))
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(5, 1, LocalDate.of(2026, 10, 28), false)))
+            viewModel(sessions, scheduleId = 5, schedules = schedules, routineRepository = routines)
+            advanceUntilIdle()
+            val started = sessions.started.single()
+
+            routines.routines = mutableListOf(upperA.copy(name = "상체 B", exercises = upperA.exercises.take(1)))
+            schedules.schedules.clear()
+            val reopened = viewModel(sessions, resume = true, scheduleId = 5, schedules = schedules, routineRepository = routines)
+            advanceUntilIdle()
+
+            val active = reopened.uiState.value.session!!
+            assertEquals(started.startExercises, active.startExercises)
+            assertEquals(SessionSource(1, "상체 A", 5, LocalDate.of(2026, 10, 28)), active.source)
+            assertEquals(1, sessions.started.size)
+        }
+
+    /** T13. 사본에 없는 일정, 루틴이 없는 일정은 시작하지 않고 이유를 보인다 */
+    @Test
+    fun startFromMissingSchedule() =
+        runTest {
+            val noSchedule = FakeWorkoutSessionRepository()
+            val vm1 = viewModel(noSchedule, routines = listOf(upperA), scheduleId = 9)
+
+            val noRoutine = FakeWorkoutSessionRepository()
+            val deletedRoutine = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(5, 2, LocalDate.of(2026, 10, 28), false)))
+            val vm2 = viewModel(noRoutine, routines = listOf(upperA), scheduleId = 5, schedules = deletedRoutine)
+            advanceUntilIdle()
+
+            assertTrue(noSchedule.started.isEmpty() && noRoutine.started.isEmpty())
+            assertEquals(WorkoutSessionNotice.SCHEDULE_GONE, vm1.uiState.value.notice)
+            assertEquals(WorkoutSessionNotice.ROUTINE_GONE, vm2.uiState.value.notice)
         }
 
     @Test
@@ -1129,11 +1213,15 @@ class WorkoutSessionViewModelTest {
         routineId: Long? = null,
         resume: Boolean = false,
         catalogRepository: FakeExerciseCatalogRepository = catalog,
-        savedStateHandle: SavedStateHandle = handle(routineId, resume),
+        scheduleId: Long? = null,
+        schedules: FakeWorkoutScheduleRepository = FakeWorkoutScheduleRepository(),
+        routineRepository: FakeRoutineRepository = FakeRoutineRepository(routines.toMutableList()),
+        savedStateHandle: SavedStateHandle = handle(routineId, resume, scheduleId),
     ) = WorkoutSessionViewModel(
         sessionRepository = sessions,
-        routineRepository = FakeRoutineRepository(routines.toMutableList()),
+        routineRepository = routineRepository,
         catalogRepository = catalogRepository,
+        scheduleRepository = schedules,
         savedStateHandle = savedStateHandle,
         uploadScheduler = uploads,
         clock = clock,
@@ -1142,10 +1230,12 @@ class WorkoutSessionViewModelTest {
     private fun handle(
         routineId: Long?,
         resume: Boolean,
+        scheduleId: Long? = null,
     ) = SavedStateHandle(
         mapOf(
             WorkoutSessionNavigation.ARG_ROUTINE_ID to (routineId ?: WorkoutSessionNavigation.NO_ROUTINE_ID),
             WorkoutSessionNavigation.ARG_RESUME to resume,
+            WorkoutSessionNavigation.ARG_SCHEDULE_ID to (scheduleId ?: WorkoutSessionNavigation.NO_SCHEDULE_ID),
         ),
     )
 

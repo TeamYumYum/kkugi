@@ -1,6 +1,7 @@
 package com.nyamnyam.feature.workout.data
 
 import com.nyamnyam.core.database.RoutineCacheEntity
+import com.nyamnyam.core.database.WorkoutScheduleCacheEntity
 import com.nyamnyam.core.database.WorkoutSessionEntity
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -23,10 +24,17 @@ class WorkoutLocalDataCleanerTest {
             val routineCacheDao = FakeRoutineCacheDao()
             routineCacheDao.insertAll(listOf(RoutineCacheEntity(1, "{}"), RoutineCacheEntity(2, "{}")))
 
-            WorkoutLocalDataCleaner(sessionDao, routineCacheDao).clear(memberId = 1)
+            val scheduleCacheDao = FakeWorkoutScheduleCacheDao()
+            scheduleCacheDao.insertAll(
+                listOf(WorkoutScheduleCacheEntity(5, memberId = 1, routineId = 1, scheduledDate = "2026-10-28", completedSessionId = null)),
+            )
+
+            WorkoutLocalDataCleaner(sessionDao, routineCacheDao, scheduleCacheDao).clear(memberId = 1)
 
             assertEquals(listOf("d"), sessionDao.rows.keys.toList())
             assertTrue(routineCacheDao.rows.isEmpty())
+            // 플랜 S15P31E101-119 T14. 일정 사본도 로그인한 회원의 것이므로 모두 지운다
+            assertTrue(scheduleCacheDao.rows.isEmpty())
         }
 
     private fun session(

@@ -55,7 +55,14 @@ class DefaultWorkoutSessionRepository
 
         override suspend fun start(session: WorkoutSession): Boolean {
             val memberId = currentMember.currentMemberId() ?: return false
-            return dao.insertIfNoneInProgress(session.toEntity(memberId))
+            val entity = session.toEntity(memberId)
+            // 일정에서 시작하면 그 일정의 세션 행이 없을 때만 넣는다(D48)
+            return if (entity.scheduleId != null) dao.insertIfScheduleFree(entity) else dao.insertIfNoneInProgress(entity)
+        }
+
+        override suspend fun getScheduleSessions(): List<WorkoutSession> {
+            val memberId = currentMember.currentMemberId() ?: return emptyList()
+            return dao.getScheduleSessions(memberId).map { it.toSession() }
         }
 
         override suspend fun updateActive(session: WorkoutSession) {

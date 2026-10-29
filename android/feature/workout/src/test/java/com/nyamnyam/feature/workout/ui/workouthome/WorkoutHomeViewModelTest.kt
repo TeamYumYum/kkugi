@@ -3,6 +3,7 @@ package com.nyamnyam.feature.workout.ui.workouthome
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.workout.data.FakeExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.FakeRoutineRepository
+import com.nyamnyam.feature.workout.data.FakeWorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.Equipment
@@ -46,7 +47,13 @@ class WorkoutHomeViewModelTest {
     @Test
     fun initialStateIsNotLoading() {
         runTest {
-            val viewModel = WorkoutHomeViewModel(FakeExerciseCatalogRepository(), FakeRoutineRepository(), FakeWorkoutSessionRepository())
+            val viewModel =
+                WorkoutHomeViewModel(
+                    FakeExerciseCatalogRepository(),
+                    FakeRoutineRepository(),
+                    FakeWorkoutSessionRepository(),
+                    FakeWorkoutScheduleRepository(),
+                )
 
             assertFalse(viewModel.uiState.value.isLoading)
         }
@@ -57,7 +64,13 @@ class WorkoutHomeViewModelTest {
         // 자리표시 테스트: 지금 ViewModel은 중단 지점 없이 로딩을 켜고 끄므로 끝 상태만 본다.
         // Repository 호출을 넣으면 Fake를 지연시켜 isLoading이 true였다가 false가 되는 전이를 단언하도록 바꾼다
         runTest {
-            val viewModel = WorkoutHomeViewModel(FakeExerciseCatalogRepository(), FakeRoutineRepository(), FakeWorkoutSessionRepository())
+            val viewModel =
+                WorkoutHomeViewModel(
+                    FakeExerciseCatalogRepository(),
+                    FakeRoutineRepository(),
+                    FakeWorkoutSessionRepository(),
+                    FakeWorkoutScheduleRepository(),
+                )
 
             viewModel.onRefresh()
             advanceUntilIdle()
@@ -74,7 +87,8 @@ class WorkoutHomeViewModelTest {
             for (failure in failures) {
                 val catalog = FakeExerciseCatalogRepository(refreshError = failure)
 
-                val viewModel = WorkoutHomeViewModel(catalog, FakeRoutineRepository(), FakeWorkoutSessionRepository())
+                val viewModel =
+                    WorkoutHomeViewModel(catalog, FakeRoutineRepository(), FakeWorkoutSessionRepository(), FakeWorkoutScheduleRepository())
                 advanceUntilIdle()
 
                 assertEquals(1, catalog.refreshCount)
@@ -101,6 +115,7 @@ class WorkoutHomeViewModelTest {
                     FakeExerciseCatalogRepository(exercises = listOf(exercise)),
                     FakeRoutineRepository(),
                     FakeWorkoutSessionRepository(),
+                    FakeWorkoutScheduleRepository(),
                 )
             advanceUntilIdle()
 
@@ -124,7 +139,7 @@ class WorkoutHomeViewModelTest {
                 val catalog = FakeExerciseCatalogRepository()
                 val routines = FakeRoutineRepository(refreshError = failure)
 
-                val viewModel = WorkoutHomeViewModel(catalog, routines, FakeWorkoutSessionRepository())
+                val viewModel = WorkoutHomeViewModel(catalog, routines, FakeWorkoutSessionRepository(), FakeWorkoutScheduleRepository())
                 advanceUntilIdle()
 
                 assertEquals(1, catalog.refreshCount)
@@ -139,7 +154,8 @@ class WorkoutHomeViewModelTest {
         // 플랜 S15P31E101-98 T16: 진행 중 세션이 있으면 이어 하기를 보이고, 복귀 때 다시 읽는다(D19·D21)
         runTest {
             val sessions = FakeWorkoutSessionRepository()
-            val viewModel = WorkoutHomeViewModel(FakeExerciseCatalogRepository(), FakeRoutineRepository(), sessions)
+            val viewModel =
+                WorkoutHomeViewModel(FakeExerciseCatalogRepository(), FakeRoutineRepository(), sessions, FakeWorkoutScheduleRepository())
 
             viewModel.onResume()
             advanceUntilIdle()
