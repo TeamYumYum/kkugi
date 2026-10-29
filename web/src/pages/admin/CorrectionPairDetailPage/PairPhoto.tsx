@@ -37,10 +37,18 @@ export default function PairPhoto({ photoRecognitionId }: { photoRecognitionId: 
   }, [photoRecognitionId]);
 
   if (state.status === 'loading') {
-    return <p role="status">사진을 불러오는 중이에요.</p>;
+    return (
+      <p className={styles.status} role="status">
+        사진을 불러오는 중이에요.
+      </p>
+    );
   }
   if (state.status === 'error') {
-    return <p role="alert">사진을 불러오지 못했어요.</p>;
+    return (
+      <p className={styles.status} role="alert">
+        사진을 불러오지 못했어요.
+      </p>
+    );
   }
   return <img className={styles.photo} src={state.url} alt="검수 대상 식사 사진" />;
 }

@@ -1,15 +1,47 @@
+/*
+ * 로그인(S15P31E101-293). iCloud 로그인처럼 회색 바닥 가운데에 흰 카드 하나를 둔다.
+ * 레이아웃 밖 화면이라 글꼴과 바닥색을 여기서 정한다.
+ */
 .page {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 360px;
-  margin: 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
   padding: 48px 16px;
+  font-family: var(--font-family);
+  font-size: var(--t5);
+  color: var(--fg-neutral);
+  background: var(--bg-layer-basement);
+  word-break: keep-all;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 20px;
+  width: 100%;
+  max-width: 400px;
+  padding: 40px 32px 32px;
+  border: 1px solid var(--stroke-neutral-muted);
+  border-radius: var(--radius-xl);
+  background: var(--bg-layer-default);
+}
+
+.mark {
+  align-self: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-card);
+  background: var(--bg-brand-solid);
 }
 
 .title {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: var(--t10);
+  font-weight: 700;
+  line-height: 35px;
+  text-align: center;
 }
 
 .form {
@@ -19,45 +51,67 @@
 }
 
 .label {
-  font-weight: 600;
+  color: var(--fg-neutral-muted);
+  font-size: var(--t4);
+  font-weight: 500;
 }
 
 .input {
-  padding: 8px 12px;
-  border: 1px solid #9ca3af;
-  border-radius: 6px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--stroke-neutral-weak);
+  border-radius: var(--radius-lg);
+  background: var(--bg-layer-default);
+  color: var(--fg-neutral);
   font: inherit;
+}
+
+.input:focus-visible,
+.button:focus-visible {
+  outline: 2px solid var(--stroke-focus);
+  outline-offset: 2px;
 }
 
 .help {
   margin: 0;
-  color: #4b5563;
-  font-size: 0.875rem;
+  color: var(--fg-neutral-muted);
+  font-size: var(--t3);
+  line-height: 18px;
 }
 
 .notice {
   margin: 0;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: #fef3c7;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-warning-weak);
+  font-size: var(--t4);
 }
 
 .error {
   margin: 0;
-  color: #b91c1c;
+  color: var(--fg-critical);
+  font-size: var(--t4);
 }
 
 .button {
-  padding: 10px 12px;
+  min-height: 52px;
+  margin-top: 8px;
   border: 0;
-  border-radius: 6px;
-  background: #1f2937;
-  color: #fff;
+  border-radius: var(--radius-lg);
+  background: var(--bg-brand-button);
+  color: var(--fg-on-solid);
   font: inherit;
+  font-weight: 700;
   cursor: pointer;
+  transition: filter var(--motion-touch);
+}
+
+.button:hover:not(:disabled) {
+  filter: brightness(0.94);
 }
 
 .button:disabled {
-  background: #9ca3af;
+  background: var(--bg-disabled);
+  color: var(--fg-disabled);
   cursor: not-allowed;
 }

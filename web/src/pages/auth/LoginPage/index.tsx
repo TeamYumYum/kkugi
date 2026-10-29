@@ -53,38 +53,41 @@ export default function LoginPage() {
 
   return (
     <main className={styles.page}>
-      <h1 className={styles.title}>로그인</h1>
-      {expired && (
-        <p className={styles.notice} role="status" tabIndex={-1} ref={noticeRef}>
-          로그인이 만료됐어요. 다시 로그인해 주세요.
-        </p>
-      )}
-      <form className={styles.form} onSubmit={handleSubmit} noValidate>
-        <label className={styles.label} htmlFor="login-email">
-          이메일
-        </label>
-        <input
-          id="login-email"
-          className={styles.input}
-          type="email"
-          autoComplete="username"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          aria-describedby="login-help"
-        />
-        <p id="login-help" className={styles.help}>
-          개발용 이메일 로그인이에요. 관리자로 지정된 계정만 관리자 화면에 들어갈 수 있어요.
-        </p>
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
+      <div className={styles.card}>
+        <span className={styles.mark} aria-hidden="true" />
+        <h1 className={styles.title}>로그인</h1>
+        {expired && (
+          <p className={styles.notice} role="status" tabIndex={-1} ref={noticeRef}>
+            로그인이 만료됐어요. 다시 로그인해 주세요.
           </p>
         )}
-        <button className={styles.button} type="submit" disabled={submitting || !email.trim()}>
-          {submitting ? '로그인하는 중' : '로그인'}
-        </button>
-      </form>
+        <form className={styles.form} onSubmit={handleSubmit} noValidate>
+          <label className={styles.label} htmlFor="login-email">
+            이메일
+          </label>
+          <input
+            id="login-email"
+            className={styles.input}
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            aria-describedby="login-help"
+          />
+          <p id="login-help" className={styles.help}>
+            개발용 이메일 로그인이에요. 관리자로 지정된 계정만 관리자 화면에 들어갈 수 있어요.
+          </p>
+          {error && (
+            <p className={styles.error} role="alert">
+              {error}
+            </p>
+          )}
+          <button className={styles.button} type="submit" disabled={submitting || !email.trim()}>
+            {submitting ? '로그인하는 중' : '로그인'}
+          </button>
+        </form>
+      </div>
     </main>
   );
 }

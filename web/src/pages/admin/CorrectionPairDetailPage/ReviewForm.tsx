@@ -91,19 +91,28 @@ export default function ReviewForm({ photoRecognitionId, onReviewed, onConflict,
                 setError(null);
               }}
             />
-            {REJECT_REASON_LABEL[value]}
+            <span>{REJECT_REASON_LABEL[value]}</span>
           </label>
         ))}
       </fieldset>
       <div className={styles.actions}>
-        <button type="button" disabled={submitting} onClick={() => void submit('APPROVED')}>
+        <button
+          className={styles.approve}
+          type="button"
+          disabled={submitting}
+          onClick={() => void submit('APPROVED')}
+        >
           승인
         </button>
         <button type="button" disabled={submitting} onClick={() => void submit('REJECTED')}>
           반려
         </button>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className={styles.formError} role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

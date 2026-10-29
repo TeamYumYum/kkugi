@@ -1,7 +1,86 @@
 /*
  * 전역 기본값. 브라우저 기본 여백을 없애고 상자 크기 계산을 테두리 기준으로 맞춘다.
  * 화면별 스타일은 각 화면의 CSS 모듈에 둔다.
+ *
+ * 웹 공통 토큰(S15P31E101-293). 색·글자·간격·모서리는 DESIGN.md 2·3·5장의 용도 이름으로만 쓴다.
+ * 랜딩과 ErrorScreen은 아직 자기 모듈에 같은 이름을 따로 정의한다(옮기는 일은 후속).
  */
+@font-face {
+  font-family: Pretendard;
+  src: url('/fonts/Pretendard-Regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Pretendard;
+  src: url('/fonts/Pretendard-Medium.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Pretendard;
+  src: url('/fonts/Pretendard-Bold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --fg-neutral: #1a1c20;
+  --fg-neutral-muted: #555d6d;
+  --fg-neutral-subtle: #868b94;
+  --fg-placeholder: #b0b3ba;
+  --fg-disabled: #d1d3d8;
+  --fg-brand: #e14d00;
+  --fg-positive: #079171;
+  --fg-informative: #217cf9;
+  --fg-critical: #fa342c;
+  --fg-on-solid: #ffffff;
+
+  --bg-layer-default: #ffffff;
+  --bg-layer-basement: #f3f4f5;
+  --bg-layer-translucent: rgb(255 255 255 / 72%);
+  --bg-neutral-weak: #f3f4f5;
+  --bg-disabled: #f3f4f5;
+  --bg-brand-solid: #ff6600;
+  --bg-brand-button: #e14d00;
+  --bg-brand-weak: #fff2ec;
+  --bg-positive-weak: #edfaf6;
+  --bg-informative-weak: #eff6ff;
+  --bg-warning-weak: #fff7de;
+
+  --stroke-neutral-muted: #00000010;
+  --stroke-neutral-weak: #dcdee3;
+  --stroke-brand-solid: #e14d00;
+  --stroke-focus: #217cf9;
+
+  --font-family:
+    Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic',
+    'Noto Sans KR', sans-serif;
+  --t2: 12px;
+  --t3: 13px;
+  --t4: 14px;
+  --t5: 16px;
+  --t6: 18px;
+  --t7: 20px;
+  --t9: 24px;
+  --t10: 26px;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-card: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  --shadow-floating: 0 2px 10px #0000001a;
+  --motion-touch: 150ms;
+}
+
 *,
 *::before,
 *::after {

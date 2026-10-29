@@ -120,9 +120,13 @@ export default function CorrectionPairDetailPage() {
           {shownNotice.text}
         </p>
       )}
-      {state.status === 'loading' && <p role="status">검수 상세를 불러오는 중이에요.</p>}
+      {state.status === 'loading' && (
+        <p className={styles.status} role="status">
+          검수 상세를 불러오는 중이에요.
+        </p>
+      )}
       {state.status === 'error' && (
-        <div role="alert">
+        <div className={styles.card} role="alert">
           <p>
             {state.error instanceof ApiError && state.error.status === 403
               ? '검수 상세를 볼 권한이 없어요.'
@@ -168,12 +172,12 @@ function DetailBody({
 
   return (
     <div className={styles.body}>
-      <section className={styles.photoSection} aria-labelledby="pair-photo">
+      <section className={`${styles.card} ${styles.photoSection}`} aria-labelledby="pair-photo">
         <h2 id="pair-photo">사진</h2>
         <PairPhoto photoRecognitionId={pair.photoRecognitionId} />
       </section>
 
-      <section aria-labelledby="pair-meal">
+      <section className={styles.card} aria-labelledby="pair-meal">
         <h2 id="pair-meal">식사</h2>
         <dl className={styles.facts}>
           <dt>식사 시각</dt>
@@ -186,7 +190,7 @@ function DetailBody({
         {pair.deleted && <p className={styles.notice}>회원이 지운 식사예요.</p>}
       </section>
 
-      <section aria-labelledby="pair-prediction">
+      <section className={styles.card} aria-labelledby="pair-prediction">
         <h2 id="pair-prediction">모델의 예측</h2>
         <dl className={styles.facts}>
           <dt>모델</dt>
@@ -219,7 +223,7 @@ function DetailBody({
         </table>
       </section>
 
-      <section aria-labelledby="pair-saved">
+      <section className={styles.card} aria-labelledby="pair-saved">
         <h2 id="pair-saved">회원이 저장한 값</h2>
         <table className={styles.table}>
           <caption>저장한 음식</caption>
@@ -242,7 +246,7 @@ function DetailBody({
         </table>
       </section>
 
-      <section aria-labelledby="pair-review">
+      <section className={styles.card} aria-labelledby="pair-review">
         <h2 id="pair-review">검수 결과</h2>
         {review ? (
           <dl className={styles.facts}>

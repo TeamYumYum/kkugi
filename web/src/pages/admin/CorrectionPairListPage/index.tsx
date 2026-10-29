@@ -206,7 +206,11 @@ type ResultsProps = {
 
 function Results({ state, previous, page, listSearch, onPage, onRetry }: ResultsProps) {
   if (state.status === 'loading') {
-    const loadingNotice = <p role="status">검수 목록을 불러오는 중이에요.</p>;
+    const loadingNotice = (
+      <p className={styles.status} role="status">
+        검수 목록을 불러오는 중이에요.
+      </p>
+    );
     if (!previous || previous.items.length === 0) {
       return loadingNotice;
     }
@@ -221,7 +225,7 @@ function Results({ state, previous, page, listSearch, onPage, onRetry }: Results
   if (state.status === 'error') {
     const retryable = !(state.error instanceof ApiError && [400, 403].includes(state.error.status));
     return (
-      <div className={styles.error} role="alert">
+      <div className={`${styles.card} ${styles.error}`} role="alert">
         <p>{errorMessage(state.error)}</p>
         {retryable && (
           <button type="button" onClick={onRetry}>
@@ -236,8 +240,8 @@ function Results({ state, previous, page, listSearch, onPage, onRetry }: Results
   if (items.length === 0 && totalElements > 0) {
     // 다른 관리자가 검수해 뒤 페이지가 비었거나, 주소의 페이지가 범위를 넘었다
     return (
-      <div role="status">
-        <p>이 페이지에는 검수 대상이 없어요.</p>
+      <div className={styles.card} role="status">
+        <p className={styles.status}>이 페이지에는 검수 대상이 없어요.</p>
         <button type="button" onClick={() => onPage(0)}>
           첫 페이지로
         </button>
@@ -245,7 +249,11 @@ function Results({ state, previous, page, listSearch, onPage, onRetry }: Results
     );
   }
   if (items.length === 0) {
-    return <p role="status">조건에 맞는 검수 대상이 없어요.</p>;
+    return (
+      <p className={`${styles.card} ${styles.status}`} role="status">
+        조건에 맞는 검수 대상이 없어요.
+      </p>
+    );
   }
 
   return (
@@ -270,49 +278,65 @@ function PairTable({ data, page, listSearch, onPage, busy = false }: PairTablePr
   const totalPages = Math.max(1, Math.ceil(totalElements / PAGE_SIZE));
 
   return (
-    <section aria-label="검수 대상" aria-busy={busy}>
+    <section className={styles.card} aria-label="검수 대상" aria-busy={busy}>
       <p className={styles.summary}>전체 {totalElements}건</p>
-      <table className={styles.table}>
-        <caption className={styles.caption}>검수 대상 목록</caption>
-        <thead>
-          <tr>
-            <th scope="col">식사 시각</th>
-            <th scope="col">끼니</th>
-            <th scope="col">1순위 예측</th>
-            <th scope="col">회원이 저장한 음식</th>
-            <th scope="col">수정 여부</th>
-            <th scope="col">모델 버전</th>
-            <th scope="col">상세</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((pair) => {
-            const top = pair.candidates.find((candidate) => candidate.rank === 1);
-            return (
-              <tr key={pair.photoRecognitionId}>
-                <td>
-                  {formatDateTime(pair.eatenAt)}
-                  {pair.deleted && <span className={styles.badge}> 지운 식사</span>}
-                </td>
-                <td>{MEAL_TYPE_LABEL[pair.mealType] ?? pair.mealType}</td>
-                <td>{top ? `${top.foodName} ${formatPercent(top.confidence)}` : '없음'}</td>
-                <td>{pair.items.map((item) => item.foodName).join(', ')}</td>
-                <td>{pair.corrected ? '고침' : '그대로'}</td>
-                <td>{pair.model.version}</td>
-                <td>
-                  <Link
-                    to={path.correctionPair(pair.photoRecognitionId)}
-                    state={{ listSearch }}
-                    aria-label={`보기: ${formatDateTime(pair.eatenAt)} 식사, 사진 인식 ${pair.photoRecognitionId}`}
-                  >
-                    보기
-                  </Link>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className={styles.tableWrap}>
+        <table className={styles.table}>
+          <caption className={styles.caption}>검수 대상 목록</caption>
+          <thead>
+            <tr>
+              <th scope="col">식사 시각</th>
+              <th scope="col">끼니</th>
+              <th scope="col">1순위 예측</th>
+              <th scope="col">회원이 저장한 음식</th>
+              <th scope="col">수정 여부</th>
+              <th scope="col">모델 버전</th>
+              <th scope="col">상세</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((pair) => {
+              const top = pair.candidates.find((candidate) => candidate.rank === 1);
+              return (
+                <tr key={pair.photoRecognitionId}>
+                  <td>
+                    {formatDateTime(pair.eatenAt)}
+                    {pair.deleted && (
+                      <>
+                        {' '}
+                        <span className={styles.badge}>지운 식사</span>
+                      </>
+                    )}
+                  </td>
+                  <td>{MEAL_TYPE_LABEL[pair.mealType] ?? pair.mealType}</td>
+                  <td>{top ? `${top.foodName} ${formatPercent(top.confidence)}` : '없음'}</td>
+                  <td>{pair.items.map((item) => item.foodName).join(', ')}</td>
+                  <td>
+                    <span
+                      className={
+                        pair.corrected ? `${styles.chip} ${styles.chipCorrected}` : styles.chip
+                      }
+                    >
+                      {pair.corrected ? '고침' : '그대로'}
+                    </span>
+                  </td>
+                  <td>{pair.model.version}</td>
+                  <td>
+                    <Link
+                      className={styles.viewLink}
+                      to={path.correctionPair(pair.photoRecognitionId)}
+                      state={{ listSearch }}
+                      aria-label={`보기: ${formatDateTime(pair.eatenAt)} 식사, 사진 인식 ${pair.photoRecognitionId}`}
+                    >
+                      보기
+                    </Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       <nav className={styles.pager} aria-label="페이지">
         <button type="button" onClick={() => onPage(page - 1)} disabled={page <= 0}>
           이전
