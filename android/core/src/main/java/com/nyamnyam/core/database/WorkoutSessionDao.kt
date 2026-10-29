@@ -97,11 +97,16 @@ interface WorkoutSessionDao {
     @Query("SELECT COUNT(*) FROM workout_session WHERE memberId = :memberId AND state != 'SAVED'")
     suspend fun countUnsent(memberId: Long): Int
 
-    @Query("UPDATE workout_session SET state = :state WHERE memberId = :memberId AND clientId = :clientId AND state != 'IN_PROGRESS'")
+    /** 전송 상태와 거절 코드를 함께 바꾼다. 확인 필요가 아니면 [rejectCode]는 null이라 이전 코드가 지워진다(S15P31E101-341) */
+    @Query(
+        "UPDATE workout_session SET state = :state, rejectCode = :rejectCode " +
+            "WHERE memberId = :memberId AND clientId = :clientId AND state != 'IN_PROGRESS'",
+    )
     suspend fun updateUploadState(
         memberId: Long,
         clientId: String,
         state: String,
+        rejectCode: String?,
     )
 
     /** 진행 중 세션만 지운다(D41). 종료한 기록은 지우지 않는다(D46) */

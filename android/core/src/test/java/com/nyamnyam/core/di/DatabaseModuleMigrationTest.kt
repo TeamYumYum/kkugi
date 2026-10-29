@@ -62,7 +62,7 @@ class DatabaseModuleMigrationTest {
         }
 
         open(debug = true).let { db ->
-            assertEquals(6, db.openHelper.writableDatabase.version)
+            assertEquals(7, db.openHelper.writableDatabase.version)
             assertEquals(0, db.count("exercise_catalog"))
             assertEquals(0, db.count("workout_schedule_cache"))
         }
@@ -78,7 +78,7 @@ class DatabaseModuleMigrationTest {
         }
 
         open(debug = true).let { db ->
-            assertEquals(6, db.openHelper.writableDatabase.version)
+            assertEquals(7, db.openHelper.writableDatabase.version)
             db.openHelper.writableDatabase.query("SELECT state FROM workout_session WHERE clientId = 'a'").use {
                 it.moveToFirst()
                 assertEquals("PENDING_UPLOAD", it.getString(0))
@@ -86,7 +86,7 @@ class DatabaseModuleMigrationTest {
         }
     }
 
-    /** 데모 이후 버전의 누락을 대신한다. v2를 자동 삭제 대상에서 빼면 2 → 6 경로가 없어 debug도 종료해야 한다 */
+    /** 데모 이후 버전의 누락을 대신한다. v2를 자동 삭제 대상에서 빼면 2 → 7 경로가 없어 debug도 종료해야 한다 */
     @Test
     fun debugFailsWhenMigrationMissingAfterDemo() {
         helper.createDatabase(dbPath, 2).close()
@@ -98,13 +98,13 @@ class DatabaseModuleMigrationTest {
 
     @Test
     fun debugRecreatesOnDowngrade() {
-        helper.createDatabase(dbPath, 6).use { db ->
+        helper.createDatabase(dbPath, 7).use { db ->
             db.execSQL("INSERT INTO routine_cache (id, payload) VALUES (7, '{\"id\":7}')")
-            db.execSQL("PRAGMA user_version = 7")
+            db.execSQL("PRAGMA user_version = 8")
         }
 
         open(debug = true).let { db ->
-            assertEquals(6, db.openHelper.writableDatabase.version)
+            assertEquals(7, db.openHelper.writableDatabase.version)
             assertEquals(0, db.count("routine_cache"))
         }
     }

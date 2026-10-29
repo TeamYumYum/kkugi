@@ -106,10 +106,11 @@ class DefaultWorkoutSessionRepository
         override suspend fun setUploadState(
             clientId: String,
             state: WorkoutSessionState,
+            rejectCode: String?,
         ) {
             require(state != WorkoutSessionState.IN_PROGRESS) { "종료한 기록을 진행 중으로 되돌리지 않는다" }
             val memberId = currentMember.currentMemberId() ?: return
-            dao.updateUploadState(memberId, clientId, state.name)
+            dao.updateUploadState(memberId, clientId, state.name, rejectCode)
         }
 
         // ponytail: 종목이 JSON 안에 있어 종료 세션을 모두 읽어 디코드한다. 기록이 수백 건을 넘어 느려지면 종목 색인 테이블을 검토한다
@@ -193,6 +194,7 @@ internal fun WorkoutSessionEntity.toSession(): WorkoutSession {
             },
         state = WorkoutSessionState.valueOf(state),
         endedAt = endedAt?.toInstant(),
+        rejectCode = rejectCode,
     )
 }
 

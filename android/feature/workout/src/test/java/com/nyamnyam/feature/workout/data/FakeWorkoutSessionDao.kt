@@ -90,9 +90,10 @@ class FakeWorkoutSessionDao : WorkoutSessionDao {
         memberId: Long,
         clientId: String,
         state: String,
+        rejectCode: String?,
     ) {
         val row = find(memberId, clientId)?.takeIf { it.state != IN_PROGRESS } ?: return
-        rows[clientId] = row.copy(state = state)
+        rows[clientId] = row.copy(state = state, rejectCode = rejectCode)
     }
 
     override suspend fun deleteInProgress(

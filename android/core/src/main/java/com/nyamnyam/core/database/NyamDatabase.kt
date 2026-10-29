@@ -17,10 +17,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RoutineCacheEntity::class,
         WorkoutScheduleCacheEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
-    // v5: 카탈로그 사본에 nullable 그림 URL 두 칸(S15P31E101-265). v6: 일정 사본 테이블(S15P31E101-119)
-    autoMigrations = [AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6)],
+    // v5: 카탈로그 사본에 nullable 그림 URL 두 칸(S15P31E101-265). v6: 일정 사본 테이블(S15P31E101-119).
+    // v7: 세션에 nullable 거절 코드 칸(S15P31E101-341)
+    autoMigrations = [AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
 )
 abstract class NyamDatabase : RoomDatabase() {
     abstract fun workoutScheduleCacheDao(): WorkoutScheduleCacheDao

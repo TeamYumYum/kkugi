@@ -36,6 +36,7 @@ import com.nyamnyam.designsystem.icon.KkugiIcons
 import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
+import com.nyamnyam.feature.workout.ui.recordlist.rejectReasonRes
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -129,13 +130,16 @@ private fun ResultContent(result: FinishResult) {
                 )
             }
         }
-        UploadCard(result.uploadState)
+        UploadCard(result.uploadState, result.rejectCode)
     }
 }
 
 /** 전송 상태는 배지 글자가 상태 이름이라 색만으로 구분하지 않는다(DESIGN 7장) */
 @Composable
-private fun UploadCard(state: WorkoutSessionState) {
+private fun UploadCard(
+    state: WorkoutSessionState,
+    rejectCode: String?,
+) {
     val (label, description, tone) =
         when (state) {
             WorkoutSessionState.UPLOADING ->
@@ -143,7 +147,11 @@ private fun UploadCard(state: WorkoutSessionState) {
             WorkoutSessionState.SAVED ->
                 Triple(R.string.finish_upload_saved, R.string.finish_upload_saved_description, KkugiBadgeTone.Positive)
             WorkoutSessionState.NEEDS_ATTENTION ->
-                Triple(R.string.finish_upload_needs_attention, R.string.finish_upload_needs_attention_description, KkugiBadgeTone.Warning)
+                Triple(
+                    R.string.finish_upload_needs_attention,
+                    rejectReasonRes(rejectCode) ?: R.string.finish_upload_needs_attention_description,
+                    KkugiBadgeTone.Warning,
+                )
             // 진행 중은 결과가 되지 않는다(toResult)
             WorkoutSessionState.PENDING_UPLOAD, WorkoutSessionState.IN_PROGRESS ->
                 Triple(R.string.finish_upload_pending, R.string.finish_upload_pending_description, KkugiBadgeTone.Neutral)

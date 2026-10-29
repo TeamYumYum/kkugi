@@ -35,7 +35,7 @@ import java.io.IOException
 import java.time.Instant
 import java.util.UUID
 
-/** 플랜 S15P31E101-100 T1-T13, T21-T23(리뷰 A·B·C). 실제 Repository와 메모리 DAO 위에서 서버 응답만 바꾼다 */
+/** 플랜 S15P31E101-100 T1-T13, T21-T23(리뷰 A·B·C), 플랜 S15P31E101-341 T1-T4(거절 코드). 실제 Repository와 메모리 DAO 위에서 서버 응답만 바꾼다 */
 class WorkoutSessionUploaderTest {
     private val dao = FakeWorkoutSessionDao()
     private var memberId: Long? = 1
@@ -112,6 +112,7 @@ class WorkoutSessionUploaderTest {
                 assertEquals(UploadRun.RETRY, uploader.uploadPending())
 
                 assertEquals(PENDING_UPLOAD, state(first))
+                assertEquals(null, rejectCode(first))
                 assertEquals(PENDING_UPLOAD, state(second))
                 assertEquals(1, service.requests.size)
             }
@@ -138,8 +139,34 @@ class WorkoutSessionUploaderTest {
                 assertEquals(UploadRun.DONE, uploader.uploadPending())
 
                 assertEquals(code, NEEDS_ATTENTION, state(rejected))
+                assertEquals(code, code, rejectCode(rejected))
+                assertEquals(code, SAVED, state(next))
+                assertEquals(code, null, rejectCode(next))
+            }
+        }
+
+    /** 플랜 S15P31E101-341 리뷰 A. 형식이 다르거나 64자를 넘는 코드는 UNKNOWN으로 저장하고 다음 기록을 계속 보낸다 */
+    @Test
+    fun malformedRejectCodeIsStoredAsUnknown() =
+        runTest {
+            for (code in listOf("A".repeat(65), "invalid-code", "")) {
+                dao.rows.clear()
+                val rejected = finished(0)
+                val next = finished(1)
+                service.respond =
+                    { if (it.clientUuid.toString() == rejected) FakeUploadService.failure(400, code) else service.store(it) }
+
+                assertEquals(UploadRun.DONE, uploader.uploadPending())
+
+                assertEquals(code, NEEDS_ATTENTION, state(rejected))
+                assertEquals(code, "UNKNOWN", rejectCode(rejected))
                 assertEquals(code, SAVED, state(next))
             }
+            dao.rows.clear()
+            val longest = finished(0)
+            service.respond = { FakeUploadService.failure(400, "A".repeat(64)) }
+            uploader.uploadPending()
+            assertEquals("A".repeat(64), rejectCode(longest))
         }
 
     @Test
@@ -167,6 +194,7 @@ class WorkoutSessionUploaderTest {
                 assertEquals(UploadRun.STOPPED, uploader.uploadPending())
 
                 assertEquals(PENDING_UPLOAD, state(first))
+                assertEquals(null, rejectCode(first))
                 assertEquals(PENDING_UPLOAD, state(second))
                 assertEquals(1, service.requests.size)
             }
@@ -253,6 +281,7 @@ class WorkoutSessionUploaderTest {
             assertEquals(UploadRun.DONE, uploader.uploadPending())
 
             assertEquals(NEEDS_ATTENTION, state(broken))
+            assertEquals(null, rejectCode(broken))
             assertEquals(SAVED, state(next))
             assertEquals(1, service.requests.size)
         }
@@ -268,8 +297,9 @@ class WorkoutSessionUploaderTest {
                         memberId: Long,
                         clientId: String,
                         state: String,
+                        rejectCode: String?,
                     ) {
-                        dao.updateUploadState(memberId, clientId, state)
+                        dao.updateUploadState(memberId, clientId, state, rejectCode)
                         if (state == UPLOADING.name) this@WorkoutSessionUploaderTest.memberId = 2
                     }
                 }
@@ -355,6 +385,8 @@ class WorkoutSessionUploaderTest {
     }
 
     private fun state(clientId: String): WorkoutSessionState = WorkoutSessionState.valueOf(dao.rows.getValue(clientId).state)
+
+    private fun rejectCode(clientId: String): String? = dao.rows.getValue(clientId).rejectCode
 
     private companion object {
         val START: Instant = Instant.parse("2026-10-20T01:00:00Z")

@@ -104,6 +104,18 @@ class WorkoutFinishViewModelTest {
             )
         }
 
+    /** 플랜 S15P31E101-341 T8. 확인 필요의 거절 코드를 결과에 싣는다 */
+    @Test
+    fun needsAttentionCarriesRejectCode() =
+        runTest {
+            sessions.observed.value =
+                mapOf(ID to finished(WorkoutSessionState.NEEDS_ATTENTION).copy(rejectCode = "WORKOUT_SESSION_DELETED"))
+            val result = viewModel(ID).uiState.value.result!!
+
+            assertEquals(WorkoutSessionState.NEEDS_ATTENTION, result.uploadState)
+            assertEquals("WORKOUT_SESSION_DELETED", result.rejectCode)
+        }
+
     /** T5: 없는 ID와 아직 진행 중인 세션은 찾을 수 없음이다 */
     @Test
     fun unknownOrInProgressIsNotFound() =
