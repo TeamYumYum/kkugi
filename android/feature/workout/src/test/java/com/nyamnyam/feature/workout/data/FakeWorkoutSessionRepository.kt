@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.workout.data
 
+import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import kotlinx.coroutines.CompletableDeferred
@@ -76,4 +77,19 @@ class FakeWorkoutSessionRepository(
         clientId: String,
         state: WorkoutSessionState,
     ) = Unit
+
+    /** 이전 기록 조회 결과(-326). [previousError]가 있으면 던진다. 조회한 종목 ID 묶음을 [previousQueries]에 남긴다 */
+    var previous: Map<Long, SessionExercise> = emptyMap()
+    var previousError: Exception? = null
+    val previousQueries = mutableListOf<Set<Long>>()
+
+    /** 값이 있으면 이전 기록 응답을 이것이 완료될 때까지 보류한다(-326 리뷰 F2) */
+    var previousGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun getLastPerformed(exerciseIds: Set<Long>): Map<Long, SessionExercise> {
+        previousQueries += exerciseIds
+        previousGate?.await()
+        previousError?.let { throw it }
+        return previous.filterKeys { it in exerciseIds }
+    }
 }

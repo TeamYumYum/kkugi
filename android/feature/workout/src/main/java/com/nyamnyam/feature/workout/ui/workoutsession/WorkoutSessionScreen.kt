@@ -658,11 +658,34 @@ private fun CurrentSet(
                 variant = KkugiButtonVariant.NeutralOutline,
             )
         }
+        uiState.previousRecord?.let { PreviousRecordRow(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x2)) {
             exercise.recordType.fields().forEach { field ->
                 InputColumn(exercise, field, uiState, onStep, onInputChanged, onEditField, Modifier.weight(1f))
             }
         }
+    }
+}
+
+/** 지난 기록 한 줄(D30, 시안 1-1·1-2·1-3). "이 폰 기준"이 오프라인 한계 표시다 */
+@Composable
+private fun PreviousRecordRow(record: PreviousRecord) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x2)) {
+        Text(
+            text = stringResource(R.string.session_previous_label),
+            style = KkugiTheme.typography.t3,
+            color = KkugiTheme.colors.fgNeutralMuted,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text =
+                when (record) {
+                    is PreviousRecord.Value -> actualText(record.exercise, record.values)
+                    PreviousRecord.NoSet -> stringResource(R.string.session_previous_no_set)
+                    PreviousRecord.First -> stringResource(R.string.session_previous_first)
+                },
+            style = KkugiTheme.typography.t3.tabularNumbers(),
+        )
     }
 }
 

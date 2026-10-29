@@ -99,6 +99,9 @@
     <string name="session_actual_weight_reps">%1$s%2$skg × %3$d회</string>
     <string name="session_actual_reps">%1$d회</string>
     <string name="session_actual_duration">%1$d초</string>
+    <string name="session_previous_label">지난 기록(이 폰 기준)</string>
+    <string name="session_previous_no_set">해당 세트 기록 없음</string>
+    <string name="session_previous_first">첫 기록</string>
     <string name="session_weight_prefix_additional">"추가 "</string>
     <string name="session_weight_prefix_assistance">"보조 "</string>
     <string name="session_value_with_unit">%1$s %2$s</string>
