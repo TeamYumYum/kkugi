@@ -12,9 +12,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
 // 플랜 T18~T20. H2(MySQL 호환)에서 유일 제약을 확인한다. MySQL 적용은 compose 대체 검증으로 본다.
+@org.springframework.test.context.jdbc.Sql("/growth/badge-definitions.sql")
 @SpringBootTest
 @Transactional
 class GrowthJpaTest {
+    @org.springframework.beans.factory.annotation.Autowired
+    protected MemberBadgeRepository memberBadgeRepository;
 
     private static final LocalDate DAY = LocalDate.of(2026, 10, 19);
     private static final LocalDate WEEK = LocalDate.of(2026, 10, 12);
@@ -29,6 +32,7 @@ class GrowthJpaTest {
      */
     @BeforeEach
     void cleanGrowthTables() {
+        memberBadgeRepository.deleteAllInBatch();
         dailyJudgmentRepository.deleteAllInBatch();
         weeklyJudgmentRepository.deleteAllInBatch();
         growthRecordRepository.deleteAllInBatch();

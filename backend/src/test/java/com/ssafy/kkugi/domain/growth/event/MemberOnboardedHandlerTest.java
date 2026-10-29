@@ -15,6 +15,7 @@ import com.ssafy.kkugi.domain.growth.application.GrowthToday;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgmentRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
+import com.ssafy.kkugi.domain.growth.model.MemberBadgeRepository;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgmentRepository;
 import com.ssafy.kkugi.domain.member.event.MemberOnboarded;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
@@ -42,9 +43,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 // 플랜 S15P31E101-154 T1~T5. 테스트를 트랜잭션으로 감싸지 않아 커밋 뒤 핸들러가 실제로 돈다(ADR-0008 AFTER_COMMIT).
 // 오늘은 10/21로 고정한다. 날짜는 2026년 한국 시간 기준이다.
+@org.springframework.test.context.jdbc.Sql("/growth/badge-definitions.sql")
 @SpringBootTest
 @ExtendWith(OutputCaptureExtension.class)
 class MemberOnboardedHandlerTest {
+    @org.springframework.beans.factory.annotation.Autowired
+    protected MemberBadgeRepository memberBadgeRepository;
 
     @Autowired private ApplicationEventPublisher eventPublisher;
     @Autowired private ThreadPoolTaskExecutor eventExecutor;
@@ -63,6 +67,7 @@ class MemberOnboardedHandlerTest {
     @BeforeEach
     @AfterEach
     void cleanGrowthTables() {
+        memberBadgeRepository.deleteAllInBatch();
         dailyJudgmentRepository.deleteAllInBatch();
         weeklyJudgmentRepository.deleteAllInBatch();
         growthRecordRepository.deleteAllInBatch();

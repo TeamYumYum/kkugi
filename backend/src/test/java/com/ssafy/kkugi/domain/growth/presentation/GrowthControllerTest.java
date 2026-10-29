@@ -14,6 +14,7 @@ import com.ssafy.kkugi.domain.growth.model.DailyJudgment;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgmentRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
+import com.ssafy.kkugi.domain.growth.model.MemberBadgeRepository;
 import com.ssafy.kkugi.domain.growth.model.StreakEntry;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgment;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgmentRepository;
@@ -38,10 +39,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 // 플랜 S15P31E101-143 T1~T6과 springdoc 대체 검증. GET /api/v1/growth/me의 응답 형식(API 규약 4장)과 인증(6장).
 // 오늘은 10/21(수)로 고정하므로 이번 주는 10/19(월)부터다. 날짜는 2026년 한국 시간 기준이다.
+@org.springframework.test.context.jdbc.Sql("/growth/badge-definitions.sql")
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
 class GrowthControllerTest {
+    @org.springframework.beans.factory.annotation.Autowired
+    protected MemberBadgeRepository memberBadgeRepository;
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtTokenService jwtTokenService;
@@ -57,6 +61,7 @@ class GrowthControllerTest {
      */
     @BeforeEach
     void cleanGrowthTables() {
+        memberBadgeRepository.deleteAllInBatch();
         dailyJudgmentRepository.deleteAllInBatch();
         weeklyJudgmentRepository.deleteAllInBatch();
         growthRecordRepository.deleteAllInBatch();

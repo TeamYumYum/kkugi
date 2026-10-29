@@ -26,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <p>방식은 {@code DailyGoalJudgeWriterConcurrencyTest}의 선례를 따른다. 앞 스레드가 잠금을 쥔 채 머무는 동안 뒤 스레드가 같은 회원의
  * 반영을 시작하고, 뒤 스레드가 실제로 기다렸는지를 잰다. 테스트를 트랜잭션으로 감싸지 않아 실제 커밋이 일어난다.
  */
+@org.springframework.test.context.jdbc.Sql("/growth/badge-definitions.sql")
 @SpringBootTest
 class GrowthMemberLockTest {
 

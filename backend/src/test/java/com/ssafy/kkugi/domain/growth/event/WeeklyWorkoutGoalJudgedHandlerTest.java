@@ -23,6 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 // 플랜 S15P31E101-259 T17. 판정이 커밋되면 Growth에 넘기고, 롤백되면 넘기지 않는다. 반영이 실패해도 예외를 밖으로 던지지 않는다(D8).
+@org.springframework.test.context.jdbc.Sql("/growth/badge-definitions.sql")
 @SpringBootTest
 class WeeklyWorkoutGoalJudgedHandlerTest {
 
