@@ -1,6 +1,18 @@
 package com.nyamnyam.feature.workout.ui.workoutsession
 
+import android.Manifest
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.Composable
@@ -11,18 +23,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nyamnyam.feature.workout.data.rest.RestAlertState
+import com.nyamnyam.feature.workout.data.rest.RestEndNotifier
 import kotlinx.coroutines.delay
 import java.time.Instant
 
 /**
  * 상태를 수집해 [WorkoutSessionScreen]에 넘긴다. 휴식 중에는 1초마다 지금 시각을 갱신해 남은 시간을 다시 계산한다(플랜 결정 18).
- * 화면이 앞에 있는 동안 휴식이 끝나면 권한이 필요 없는 화면 햅틱을 한 번 준다(Q3). 백그라운드 진동·알림은 하지 않는다.
+ * 화면이 앞에 있는 동안 휴식이 끝나면 권한이 필요 없는 화면 햅틱을 한 번 준다(Q3). 화면이 보이지 않을 때는 알람이 알림을 보낸다.
+ * 화면이 RESUMED인 동안은 [RestAlertState.sessionScreenVisible]을 켜 알림을 막고, 한 휴식은 알림과 햅틱 중 먼저 차지한 쪽만 알린다(S15P31E101-327 리뷰 E).
+ * 복귀할 때마다 알림 권한을 다시 읽고, 바뀌었으면 남은 휴식을 다시 예약한다(리뷰 C).
  * 종목 추가 결과는 검색 화면이 이 화면 항목의 SavedStateHandle에 둔 ID를 복귀 때 [consumeSelectedExerciseId]로 한 번 받는다.
  * 운동을 끝내면 [onFinished]를 끝낸 세션 ID로(S15P31E101-102), 취소하면 [onExit]를 한 번 부른다(S15P31E101-99).
  */
@@ -42,6 +60,24 @@ fun WorkoutSessionRoute(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         consumeSelectedExerciseId()?.let(viewModel::onExerciseSelected)
     }
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    var restAlert by remember { mutableStateOf(RestAlertPermission.GRANTED) }
+    LifecycleResumeEffect(Unit) {
+        RestAlertState.sessionScreenVisible = true
+        val current = restAlertPermission(context)
+        if (current != restAlert) viewModel.onAlertPermissionChanged()
+        restAlert = current
+        onPauseOrDispose { RestAlertState.sessionScreenVisible = false }
+    }
+    // 두 번 거부해 시스템 창이 더 뜨지 않으면 거부 결과만 바로 오므로 알림 설정을 연다(결정 11)
+    val notificationRequest =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted && activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == false) {
+                context.openNotificationSettings()
+            }
+            restAlert = restAlertPermission(context)
+        }
     LaunchedEffect(uiState.exited) {
         if (uiState.exited) uiState.finishedClientId?.let(onFinished) ?: onExit()
     }
@@ -52,7 +88,8 @@ fun WorkoutSessionRoute(
         while (rest != null) {
             now = Instant.now()
             if (rest.isOver(now)) {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                // 화면이 보이지 않던 사이(회전 등) 알림이 이미 알렸으면 햅틱을 주지 않는다(리뷰 E)
+                if (RestAlertState.claimForScreen(rest.endsAt.toEpochMilli())) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 viewModel.onRestFinished()
                 break
             }
@@ -75,6 +112,32 @@ fun WorkoutSessionRoute(
         onAddSet = viewModel::onAddSet,
         onAddExercise = onAddExercise,
         onRetrySave = viewModel::onRetrySave,
+        restAlert = restAlert,
+        onRestAlertPermission = {
+            when (restAlert) {
+                RestAlertPermission.NOTIFICATION_OFF ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        context.openNotificationSettings()
+                    }
+                RestAlertPermission.CHANNEL_OFF ->
+                    context.startActivity(
+                        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            .putExtra(Settings.EXTRA_CHANNEL_ID, RestEndNotifier.CHANNEL_ID),
+                    )
+                RestAlertPermission.EXACT_ALARM_OFF ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        context.startActivity(
+                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")),
+                        )
+                    }
+                RestAlertPermission.GRANTED -> Unit
+            }
+        },
         editActions =
             remember(viewModel) {
                 SessionEditActions(
@@ -99,3 +162,19 @@ fun WorkoutSessionRoute(
 }
 
 private const val MILLIS_PER_SECOND = 1000L
+
+/** 알림이 꺼져 있으면 그것이 먼저다. 채널은 처음 알릴 때 만들므로 없으면 켜진 것으로 본다. 정확한 알람은 API 31 이상에서만 따로 허용한다 */
+internal fun restAlertPermission(context: Context): RestAlertPermission {
+    val notifications = context.getSystemService(NotificationManager::class.java)
+    return when {
+        !notifications.areNotificationsEnabled() -> RestAlertPermission.NOTIFICATION_OFF
+        notifications.getNotificationChannel(RestEndNotifier.CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE ->
+            RestAlertPermission.CHANNEL_OFF
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            !context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() -> RestAlertPermission.EXACT_ALARM_OFF
+        else -> RestAlertPermission.GRANTED
+    }
+}
+
+private fun Context.openNotificationSettings() =
+    startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))

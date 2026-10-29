@@ -24,6 +24,7 @@ import com.nyamnyam.feature.workout.data.model.WorkoutSchedule
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import com.nyamnyam.feature.workout.data.model.setAt
+import com.nyamnyam.feature.workout.data.rest.RestAlarmScheduler
 import com.nyamnyam.feature.workout.data.upload.WorkoutUploadScheduler
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +65,9 @@ class WorkoutSessionViewModelTest {
     /** 저장소와 업로드 요청이 함께 남기는 호출 기록. 종료의 전체 순서를 본다(-99 리뷰 F3) */
     private val calls = mutableListOf<String>()
     private val uploads = CountingUploadScheduler(calls)
+
+    /** 휴식 끝 알람 예약 기록. null은 취소다(S15P31E101-327) */
+    private val alarms = RecordingRestAlarm()
 
     private val upperA =
         Routine(
@@ -1165,6 +1169,171 @@ class WorkoutSessionViewModelTest {
             assertEquals(PreviousRecord.Value(benchBefore, values("57.5", 8)), vm.uiState.value.previousRecord)
         }
 
+    /** 플랜 S15P31E101-327 T1·T2·T3. 세트 완료는 휴식 종료 시각으로 예약하고, +30초는 다시 예약하며, 건너뛰기는 취소한다 */
+    @Test
+    fun restAlarm_completeExtendSkip() =
+        runTest {
+            val vm = viewModel(FakeWorkoutSessionRepository(), routines = listOf(upperA), routineId = 1)
+            advanceUntilIdle()
+
+            vm.onCompleteSet(SessionPosition(1, 1))
+            advanceUntilIdle()
+            assertEquals(now.plusSeconds(120), alarms.calls.last())
+
+            vm.onRestExtend()
+            advanceUntilIdle()
+            assertEquals(now.plusSeconds(150), alarms.calls.last())
+
+            vm.onRestSkip()
+            advanceUntilIdle()
+            assertNull(alarms.calls.last())
+        }
+
+    /** 플랜 S15P31E101-327 T4. 휴식을 시작한 세트의 완료를 취소하면 휴식과 함께 예약도 취소한다(D39) */
+    @Test
+    fun restAlarm_uncompleteRestStartingSetCancels() =
+        runTest {
+            val vm = viewModel(FakeWorkoutSessionRepository(), routines = listOf(upperA), routineId = 1)
+            advanceUntilIdle()
+            vm.onCompleteSet(SessionPosition(1, 1))
+            advanceUntilIdle()
+
+            vm.onUncomplete(SessionPosition(1, 1))
+            advanceUntilIdle()
+
+            assertNull(alarms.calls.last())
+        }
+
+    /** 플랜 S15P31E101-327 T5. 휴식을 시작하지 않은 세트의 완료 취소는 예약을 그대로 둔다 */
+    @Test
+    fun restAlarm_uncompleteOtherSetKeepsSchedule() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(rest = SessionRest(now.plusSeconds(60), 1, 1)))
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+            vm.onAddSet(1)
+            vm.onCompleteSet(SessionPosition(1, 2))
+            advanceUntilIdle()
+            assertEquals(
+                SessionRest(now.plusSeconds(120), 1, 2),
+                vm.uiState.value.session
+                    ?.rest,
+            )
+
+            vm.onUncomplete(SessionPosition(1, 1))
+            advanceUntilIdle()
+
+            assertEquals(now.plusSeconds(120), alarms.calls.last())
+        }
+
+    /** 플랜 S15P31E101-327 T6. 남은 미완료 세트가 없으면 휴식이 없어 예약을 취소한다(D38) */
+    @Test
+    fun restAlarm_completeLastPendingSetCancels() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(rest = SessionRest(now.plusSeconds(60), 1, 1)))
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+            assertEquals(now.plusSeconds(60), alarms.calls.last())
+
+            vm.onCompleteSet(SessionPosition(1, 2))
+            advanceUntilIdle()
+
+            assertNull(alarms.calls.last())
+        }
+
+    /** 플랜 S15P31E101-327 T7. 종료가 저장되면 취소한다. 저장이 실패하면 세션이 남으므로 예약도 그대로다 */
+    @Test
+    fun restAlarm_finishCancelsOnlyWhenSaved() =
+        runTest {
+            val rest = SessionRest(now.plusSeconds(60), 1, 1)
+            val failing = FakeWorkoutSessionRepository(active = sessionWithBench(rest = rest), finishError = IOException("disk"))
+            val failingVm = viewModel(failing, resume = true)
+            advanceUntilIdle()
+            failingVm.onFinishRequest()
+            failingVm.onFinishConfirm()
+            advanceUntilIdle()
+            assertEquals(now.plusSeconds(60), alarms.calls.last())
+
+            val vm = viewModel(FakeWorkoutSessionRepository(active = sessionWithBench(rest = rest)), resume = true)
+            advanceUntilIdle()
+            vm.onFinishRequest()
+            vm.onFinishConfirm()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.exited)
+            assertNull(alarms.calls.last())
+        }
+
+    /** 플랜 S15P31E101-327 T8. 기록을 버리면(D41) 취소한다 */
+    @Test
+    fun restAlarm_discardCancels() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(rest = SessionRest(now.plusSeconds(60), 1, 1)))
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+
+            vm.onFinishRequest()
+            vm.onDiscardRequest()
+            vm.onCancelConfirm()
+            advanceUntilIdle()
+
+            assertEquals(listOf("active"), sessions.cancelled)
+            assertNull(alarms.calls.last())
+        }
+
+    /** 플랜 S15P31E101-327 T9. 다시 열면 남은 휴식을 저장된 종료 시각으로 예약하고, 이미 지난 휴식은 취소한다(REQ-WORKOUT-20) */
+    @Test
+    fun restAlarm_reopenSchedulesRemainingRest() =
+        runTest {
+            viewModel(FakeWorkoutSessionRepository(active = sessionWithBench(rest = SessionRest(now.plusSeconds(41), 1, 1))), resume = true)
+            advanceUntilIdle()
+            assertEquals(listOf(now.plusSeconds(41)), alarms.calls)
+
+            viewModel(FakeWorkoutSessionRepository(active = sessionWithBench(rest = SessionRest(now.minusSeconds(1), 1, 1))), resume = true)
+            advanceUntilIdle()
+            assertNull(alarms.calls.last())
+        }
+
+    /**
+     * 리뷰 A(플랜 결정 5 수정). 휴식 저장이 실패하면 예약을 바꾸지 않아 Room에 남은 휴식의 예약이 유효하다.
+     * 다시 시도로 저장되면 그때 화면의 휴식으로 예약한다
+     */
+    @Test
+    fun restAlarm_saveFailureKeepsStoredSchedule() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(rest = SessionRest(now.plusSeconds(60), 1, 1)))
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+            assertEquals(listOf(now.plusSeconds(60)), alarms.calls)
+
+            sessions.updateError = IOException("disk")
+            vm.onRestExtend()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.saveFailed)
+            assertEquals(listOf(now.plusSeconds(60)), alarms.calls)
+
+            sessions.updateError = null
+            vm.onRetrySave()
+            advanceUntilIdle()
+            assertEquals(now.plusSeconds(90), alarms.calls.last())
+        }
+
+    /** 리뷰 C. 화면 복귀 때 권한 상태가 바뀌면 지금 예약을 다시 건다 */
+    @Test
+    fun restAlarm_permissionChangeRefreshes() =
+        runTest {
+            val vm =
+                viewModel(
+                    FakeWorkoutSessionRepository(active = sessionWithBench(rest = SessionRest(now.plusSeconds(60), 1, 1))),
+                    resume = true,
+                )
+            advanceUntilIdle()
+
+            vm.onAlertPermissionChanged()
+
+            assertEquals(1, alarms.refreshes)
+        }
+
     /** 지난 세션의 벤치. 세트마다 [statuses] 상태이고, 완료 세트의 실제값은 57.5kg × 8회다 */
     private fun previousBench(vararg statuses: SetStatus) =
         SessionExercise(
@@ -1224,6 +1393,7 @@ class WorkoutSessionViewModelTest {
         scheduleRepository = schedules,
         savedStateHandle = savedStateHandle,
         uploadScheduler = uploads,
+        restAlarm = alarms,
         clock = clock,
     )
 
@@ -1300,5 +1470,19 @@ private class CountingUploadScheduler(
     override fun requestUpload() {
         count++
         calls += "requestUpload"
+    }
+}
+
+/** 휴식 끝 알람 예약을 순서대로 남긴다. null은 취소다. 다시 걸기는 횟수만 센다 */
+private class RecordingRestAlarm : RestAlarmScheduler {
+    val calls = mutableListOf<Instant?>()
+    var refreshes = 0
+
+    override fun schedule(endsAt: Instant?) {
+        calls += endsAt
+    }
+
+    override fun refresh() {
+        refreshes++
     }
 }

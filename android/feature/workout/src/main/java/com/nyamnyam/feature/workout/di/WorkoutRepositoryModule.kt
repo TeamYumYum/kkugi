@@ -17,6 +17,8 @@ import com.nyamnyam.feature.workout.data.WorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.WorkoutRepository
 import com.nyamnyam.feature.workout.data.WorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
+import com.nyamnyam.feature.workout.data.rest.AlarmManagerRestScheduler
+import com.nyamnyam.feature.workout.data.rest.RestAlarmScheduler
 import com.nyamnyam.feature.workout.data.upload.WorkManagerUploadScheduler
 import com.nyamnyam.feature.workout.data.upload.WorkoutUploadScheduler
 import dagger.Binds
@@ -66,6 +68,10 @@ abstract class WorkoutRepositoryModule {
 
     @Binds
     abstract fun bindWorkoutUploadScheduler(scheduler: WorkManagerUploadScheduler): WorkoutUploadScheduler
+
+    /** 휴식 끝 알람(S15P31E101-327) */
+    @Binds
+    abstract fun bindRestAlarmScheduler(scheduler: AlarmManagerRestScheduler): RestAlarmScheduler
 
     companion object {
         /** 현재 회원 ID는 `:core/auth`의 로그인 상태에서 읽는다(S15P31E101-250·-325). 로그아웃·만료면 null이라 그 회원의 기록이 숨겨진다 */

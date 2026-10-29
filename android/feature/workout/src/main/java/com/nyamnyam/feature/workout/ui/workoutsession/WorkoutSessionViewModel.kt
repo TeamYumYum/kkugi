@@ -34,6 +34,7 @@ import com.nyamnyam.feature.workout.data.model.uncompleteSet
 import com.nyamnyam.feature.workout.data.model.unskipExercise
 import com.nyamnyam.feature.workout.data.model.unskipSet
 import com.nyamnyam.feature.workout.data.model.validEndTime
+import com.nyamnyam.feature.workout.data.rest.RestAlarmScheduler
 import com.nyamnyam.feature.workout.data.upload.WorkoutUploadScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -66,6 +67,7 @@ class WorkoutSessionViewModel internal constructor(
     private val scheduleRepository: WorkoutScheduleRepository,
     private val savedStateHandle: SavedStateHandle,
     private val uploadScheduler: WorkoutUploadScheduler,
+    private val restAlarm: RestAlarmScheduler,
     private val clock: Clock,
 ) : ViewModel() {
     @Inject
@@ -76,6 +78,7 @@ class WorkoutSessionViewModel internal constructor(
         scheduleRepository: WorkoutScheduleRepository,
         savedStateHandle: SavedStateHandle,
         uploadScheduler: WorkoutUploadScheduler,
+        restAlarm: RestAlarmScheduler,
     ) : this(
         sessionRepository,
         routineRepository,
@@ -83,6 +86,7 @@ class WorkoutSessionViewModel internal constructor(
         scheduleRepository,
         savedStateHandle,
         uploadScheduler,
+        restAlarm,
         Clock.systemUTC(),
     )
 
@@ -166,12 +170,16 @@ class WorkoutSessionViewModel internal constructor(
         return null
     }
 
-    /** 복귀 때 이미 지난 휴식은 끝난 상태로 보고 다시 시작하지 않는다(REQ-WORKOUT-20). 저장된 값은 그대로 둔다 */
+    /**
+     * 복귀 때 이미 지난 휴식은 끝난 상태로 보고 다시 시작하지 않는다(REQ-WORKOUT-20). 저장된 값은 그대로 둔다.
+     * 남은 휴식은 알람을 다시 예약한다. 재부팅·강제 종료로 알람이 지워졌어도 화면을 열면 돌아온다(S15P31E101-327 결정 9)
+     */
     private fun show(
         session: WorkoutSession,
         notice: WorkoutSessionNotice?,
     ) {
         val visible = if (session.rest?.isOver(clock.instant()) == true) session.copy(rest = null) else session
+        restAlarm.schedule(visible.rest?.endsAt)
         _uiState.update { it.copy(isLoading = false, session = visible, input = inputFor(visible), notice = notice) }
         loadPrevious(visible)
     }
@@ -309,6 +317,9 @@ class WorkoutSessionViewModel internal constructor(
             if (state.session?.rest == null) state else state.copy(session = state.session.copy(rest = null), restOver = true)
         }
 
+    /** 화면 복귀 때 알림 권한 상태가 바뀌었다. 정확한 알람을 허용했으면 남은 휴식이 정확한 알람으로 바뀐다(S15P31E101-327 리뷰 C) */
+    fun onAlertPermissionChanged() = restAlarm.refresh()
+
     fun onAddSet(exerciseOrder: Int) {
         val session = _uiState.value.session ?: return
         replace(session.addSet(exerciseOrder))
@@ -400,6 +411,7 @@ class WorkoutSessionViewModel internal constructor(
                     }
                 }
             if (done) {
+                restAlarm.schedule(null)
                 uploadScheduler.requestUpload()
                 _uiState.update { it.copy(busy = false, finishSheet = null, exited = true, finishedClientId = session.clientId) }
             } else {
@@ -422,6 +434,7 @@ class WorkoutSessionViewModel internal constructor(
         _uiState.update { it.copy(busy = true) }
         viewModelScope.launch {
             val done = writeLock.withLock { attempt { sessionRepository.cancel(session.clientId) } }
+            if (done) restAlarm.schedule(null)
             _uiState.update {
                 it.copy(busy = false, cancelDialog = null, exited = done, cancelFailed = !done)
             }
@@ -464,6 +477,9 @@ class WorkoutSessionViewModel internal constructor(
                 val session = _uiState.value.session ?: return@withLock
                 try {
                     sessionRepository.updateActive(session)
+                    // 휴식을 바꾸는 동작은 모두 여기를 지난다. 잠금 순서대로 마지막으로 저장된 상태가 예약된다.
+                    // 저장이 실패하면 Room에 남은 휴식의 예약이 유효하므로 바꾸지 않는다(S15P31E101-327 결정 5, 리뷰 A)
+                    restAlarm.schedule(session.rest?.endsAt)
                     _uiState.update { it.copy(saveFailed = false) }
                 } catch (e: CancellationException) {
                     throw e

@@ -99,6 +99,8 @@ fun WorkoutSessionScreen(
     onAddSet: (Int) -> Unit,
     onAddExercise: () -> Unit,
     onRetrySave: () -> Unit,
+    restAlert: RestAlertPermission,
+    onRestAlertPermission: () -> Unit,
     editActions: SessionEditActions,
     modifier: Modifier = Modifier,
 ) {
@@ -130,6 +132,9 @@ fun WorkoutSessionScreen(
                 uiState.notice?.let { notice -> item { Notice(notice) } }
                 if (session == null) return@LazyColumn
                 session.rest?.let { rest -> item { RestCard(session, rest, now, onRestExtend, onRestSkip) } }
+                if (session.rest != null && restAlert != RestAlertPermission.GRANTED) {
+                    item { RestAlertNotice(restAlert, onRestAlertPermission) }
+                }
                 if (uiState.restOver) {
                     item {
                         KkugiCallout(
@@ -411,6 +416,37 @@ private fun RestCard(
                 height = KkugiProgressBarHeight.Small,
             )
         }
+    }
+}
+
+/** 휴식 중 권한이 없을 때 휴식 카드 아래의 안내와 버튼(시안 S15P31E101-327 1-1·1-2). 닫기는 없다(Q2) */
+@Composable
+private fun RestAlertNotice(
+    permission: RestAlertPermission,
+    onClick: () -> Unit,
+) {
+    val notificationOff = permission != RestAlertPermission.EXACT_ALARM_OFF
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = KkugiTheme.spacing.globalGutter),
+        verticalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x2),
+    ) {
+        KkugiCallout(
+            text =
+                stringResource(
+                    if (notificationOff) R.string.rest_alert_notification_off else R.string.rest_alert_exact_alarm_off,
+                ),
+            tone = KkugiCalloutTone.Warning,
+        )
+        KkugiButton(
+            text =
+                stringResource(
+                    if (notificationOff) R.string.rest_alert_allow_notification else R.string.rest_alert_open_alarm_settings,
+                ),
+            onClick = onClick,
+            size = KkugiButtonSize.Medium,
+            variant = KkugiButtonVariant.NeutralOutline,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -926,6 +962,8 @@ private fun WorkoutSessionPreview() {
             onAddSet = {},
             onAddExercise = {},
             onRetrySave = {},
+            restAlert = RestAlertPermission.GRANTED,
+            onRestAlertPermission = {},
             editActions = SessionEditActions(),
         )
     }
@@ -950,6 +988,8 @@ private fun WorkoutSessionLoadingPreview() {
             onAddSet = {},
             onAddExercise = {},
             onRetrySave = {},
+            restAlert = RestAlertPermission.GRANTED,
+            onRestAlertPermission = {},
             editActions = SessionEditActions(),
         )
     }
