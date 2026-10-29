@@ -1,5 +1,7 @@
-# AI 에이전트 텔레메트리 수신 지점(ADR-0026). TLS(Let's Encrypt 자동)와 팀원 토큰 검사만 하고 수집기로 넘긴다.
-# 토큰 → 팀원 이름 표는 members.caddy(서버에만 둔다, members.caddy.example 참고)에 있다.
+# 관측 서버의 외부 수신 지점(ADR-0026). TLS(Let's Encrypt 자동)와 인증만 하고 안쪽으로 넘긴다. 두 갈래다.
+# 1) AI 에이전트 텔레메트리: 팀원 토큰 검사 → 수집기. 토큰 → 팀원 이름 표는 members.caddy(서버에만 둔다, members.caddy.example 참고)에 있다.
+# 2) 외부 서버 인프라 지표·로그(S15P31E101-349): 서버 전용 Basic 인증 → Prometheus remote write·Loki push.
+#    계정은 사용자 data-server와 INFRA_INGEST_HASH(관측 서버 infra/.env, cost 5 bcrypt 해시)다. 팀원 토큰으로는 통과하지 않는다.
 
 {
 	admin off
@@ -9,23 +11,53 @@
 	# members.caddy가 Authorization 헤더를 {agentops_member}로 바꾼다. 모르는 토큰이면 "-"이다
 	import /etc/caddy/members.caddy
 
-	# route 안은 적은 순서대로 실행된다(밖에 두면 Caddy가 지시어 순서를 바꿔 401보다 프록시가 먼저 돈다)
-	route {
-		# 이름 규칙에 맞는 값만 통과시킨다. members.caddy가 비었거나 default 줄이 빠져도 열린 채로 실패하지 않는다
-		@unknown not vars_regexp {agentops_member} ^[a-z0-9][a-z0-9-]*$
-		respond @unknown 401
+	# handle끼리는 하나만 실행된다. 인프라 경로는 팀원 토큰 검사를 거치지 않고, 팀원 경로는 인프라 계정으로 통과하지 않는다
+	handle /infra/* {
+		route {
+			# 사용자 이름이 data-server(Base64 ZGF0YS1zZXJ2ZXI6)가 아니면 해시 비교 없이 거절한다.
+			# 모르는 사용자에도 Caddy가 높은 cost의 가짜 비교를 해 요청마다 CPU를 약 1초 쓰기 때문이다
+			@other_user not header Authorization "Basic ZGF0YS1zZXJ2ZXI6*"
+			respond @other_user 401
+			basic_auth {
+				data-server {$INFRA_INGEST_HASH}
+			}
+			request_body {
+				max_size 10MB
+			}
+			request_header -Authorization
 
-		# OTLP/HTTP 지표·로그만 받는다(추적은 받지 않는다)
-		@otlp path /v1/metrics /v1/logs
-		request_body @otlp {
-			max_size 5MB
+			# 쓰기 경로 둘만 연다. 조회 API는 열지 않는다
+			handle /infra/prometheus/api/v1/write {
+				rewrite * /api/v1/write
+				reverse_proxy prometheus:9090
+			}
+			handle /infra/loki/api/v1/push {
+				rewrite * /loki/api/v1/push
+				reverse_proxy loki:3100
+			}
+			respond 404
 		}
-		# 팀원 이름은 토큰으로만 정한다. 이름을 넣은 뒤에 토큰을 지운다(지운 뒤에는 이름을 구할 수 없다).
-		# 클라이언트가 보낸 X-Harness-Member는 덮어쓴다
-		request_header @otlp X-Harness-Member {agentops_member}
-		request_header @otlp -Authorization
-		reverse_proxy @otlp agentops-collector:4318
+	}
 
-		respond 404
+	handle {
+		# route 안은 적은 순서대로 실행된다(밖에 두면 Caddy가 지시어 순서를 바꿔 401보다 프록시가 먼저 돈다)
+		route {
+			# 이름 규칙에 맞는 값만 통과시킨다. members.caddy가 비었거나 default 줄이 빠져도 열린 채로 실패하지 않는다
+			@unknown not vars_regexp {agentops_member} ^[a-z0-9][a-z0-9-]*$
+			respond @unknown 401
+
+			# OTLP/HTTP 지표·로그만 받는다(추적은 받지 않는다)
+			@otlp path /v1/metrics /v1/logs
+			request_body @otlp {
+				max_size 5MB
+			}
+			# 팀원 이름은 토큰으로만 정한다. 이름을 넣은 뒤에 토큰을 지운다(지운 뒤에는 이름을 구할 수 없다).
+			# 클라이언트가 보낸 X-Harness-Member는 덮어쓴다
+			request_header @otlp X-Harness-Member {agentops_member}
+			request_header @otlp -Authorization
+			reverse_proxy @otlp agentops-collector:4318
+
+			respond 404
+		}
 	}
 }

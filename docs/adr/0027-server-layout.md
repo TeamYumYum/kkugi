@@ -28,7 +28,7 @@ S15P31E101-146 시점에는 16GB가 없어서 Lightsail이라고 가정하고 "�
 | 서버 | 서비스 | 통신 |
 |---|---|---|
 | 앱 8GB (Lightsail) | nginx, backend, ai, certbot, Alloy, **data-tunnel**, 배포 전용 GitLab Runner(S15P31E101-244, 호스트) | 공개 80·443. 관측 서버로는 프라이빗 IP. 데이터 서버로는 **SSH 터널**(22). 배포 Runner는 GitLab으로 나가는 연결만 쓴다 |
-| 데이터 16GB (SSAFY EC2) | MySQL, Redis, MLflow, GitLab Runner(S15P31E101-229) | **포트를 열지 않는다.** ufw는 22만. 세 서비스는 `127.0.0.1`에만 바인딩. 터널 전용 사용자 `kkugi-tunnel`의 키로 `127.0.0.1:3306·6379·5000` 포워딩만 허용 |
+| 데이터 16GB (SSAFY EC2) | MySQL, Redis, MLflow, GitLab Runner(S15P31E101-229), Alloy(S15P31E101-349) | **포트를 열지 않는다.** ufw는 22만. 세 서비스는 `127.0.0.1`에만 바인딩. 터널 전용 사용자 `kkugi-tunnel`의 키로 `127.0.0.1:3306·6379·5000` 포워딩만 허용. Alloy는 관측 서버 443으로 나가는 연결만 쓴다(ADR-0026 추가 결정) |
 | 관측 4GB (Lightsail) | Prometheus, Loki, Tempo, Grafana, AgentOps 수신 지점(ADR-0026), 인공 트래픽 발생기(ADR-0020, 미구현) | 9090·3100·4317은 앱 서버 프라이빗 IP만 허용. Grafana는 `127.0.0.1` + SSH 터널. Caddy로 Grafana를 공개하지 않는다 |
 
 - 앱 서버의 `data-tunnel` 컨테이너(ssh 클라이언트)가 데이터 서버에 `ssh -N -L`로 붙어 `127.0.0.1:3306·6379·5000`을 compose 네트워크의 `data-tunnel:3306·6379·5000`으로 가져온다. backend·ai는 `.env`의 `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI`로 그 이름을 쓴다. 터널이 끊기면 ssh가 끝나고 `restart`가 다시 띄운다. 호스트 키는 `known_hosts`로 고정한다.

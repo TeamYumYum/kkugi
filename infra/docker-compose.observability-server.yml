@@ -6,7 +6,8 @@
 # Grafana는 127.0.0.1에만 열고 SSH 터널로 접속한다. 이미지 버전은 로컬 overlay와 같게 고정한다.
 # AI 에이전트 텔레메트리(ADR-0026): 팀원 PC → caddy(443, TLS·팀원 토큰) → agentops-collector → Prometheus·Loki.
 # caddy만 80·443을 연다(80은 인증서 발급·https 이동). 토큰과 팀원 이름은 서버의 infra/observability/agentops/members.caddy에만 둔다.
-# AGENTOPS_DOMAIN(.env)과 members.caddy가 없으면 이 compose의 어떤 서비스도 띄울 수 없다(Runbook 1절).
+# 외부 서버 인프라 지표·로그(S15P31E101-349): 데이터 서버 Alloy → caddy(443, TLS·Basic 인증) → Prometheus remote write·Loki push.
+# AGENTOPS_DOMAIN·INFRA_INGEST_HASH(.env)와 members.caddy가 없으면 이 compose의 어떤 서비스도 띄울 수 없다(Runbook 1절).
 
 name: kkugi-observability
 
@@ -94,6 +95,12 @@ services:
     image: caddy:2.10.2-alpine
     environment:
       AGENTOPS_DOMAIN: ${AGENTOPS_DOMAIN:?infra/.env에 AGENTOPS_DOMAIN을 넣으세요}
+      # 외부 서버 인프라 수신 계정(S15P31E101-349). 해시는 .env에 작은따옴표로 감싸 넣는다($가 치환되지 않게)
+      INFRA_INGEST_HASH: ${INFRA_INGEST_HASH:?infra/.env에 INFRA_INGEST_HASH(caddy hash-password 결과)를 넣으세요}
+    depends_on:
+      - agentops-collector
+      - prometheus
+      - loki
     volumes:
       - ./observability/agentops/Caddyfile:/etc/caddy/Caddyfile:ro
       # 파일이 없으면 Docker가 그 자리에 빈 디렉터리를 만들고 caddy가 재시작을 반복한다. 없으면 compose가 바로 멈추게 한다
@@ -105,8 +112,6 @@ services:
           create_host_path: false
       - caddy-data:/data
       - caddy-config:/config
-    depends_on:
-      - agentops-collector
     ports:
       - "80:80"
       - "443:443"

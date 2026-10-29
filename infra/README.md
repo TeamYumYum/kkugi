@@ -40,19 +40,20 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env ps
 | 서버 | overlay | 서비스 | `.env` 서버 전용 값 |
 |---|---|---|---|
 | 앱 8GB (Lightsail) | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend, ai, certbot, alloy, data-tunnel (과도기에는 data-tunnel 대신 mysql, redis, mlflow). 호스트에 배포 전용 GitLab Runner(CI 절) | `COMPOSE_FILE`, `COMPOSE_PROFILES`(`tunnel`, 과도기 `data`), `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, `DATA_TUNNEL_*`, `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI` |
-| 데이터 16GB (SSAFY EC2) | `docker-compose.data-server.yml` | mysql, redis, mlflow, gitlab-runner | `COMPOSE_FILE`, MySQL·Redis 값(앱 서버와 같은 값). Runner 토큰은 `.env`가 아니라 Runner 볼륨에 있다 |
-| 관측 4GB (Lightsail) | `docker-compose.observability-server.yml`(단독) | prometheus, loki, tempo, grafana, caddy, agentops-collector | `AGENTOPS_DOMAIN`, Grafana 계정(관측 스택 절) |
+| 데이터 16GB (SSAFY EC2) | `docker-compose.data-server.yml` | mysql, redis, mlflow, gitlab-runner, alloy | `COMPOSE_FILE`, MySQL·Redis 값(앱 서버와 같은 값), `INFRA_INGEST_URL`·`INFRA_INGEST_PASSWORD`·`MYSQL_MONITOR_PASSWORD`(관측 스택 절). Runner 토큰은 `.env`가 아니라 Runner 볼륨에 있다 |
+| 관측 4GB (Lightsail) | `docker-compose.observability-server.yml`(단독) | prometheus, loki, tempo, grafana, caddy, agentops-collector | `AGENTOPS_DOMAIN`, `INFRA_INGEST_HASH`, Grafana 계정(관측 스택 절) |
 
 - 앱 서버 overlay가 하는 일: mysql·redis·mlflow를 `data` profile로, 데이터 서버로 가는 SSH 터널 `data-tunnel`을 `tunnel` profile로 둔다. backend·ai의 `depends_on` 제거(비활성 profile을 가리키면 compose가 오류를 낸다),
   모든 서비스에 `restart: unless-stopped`와 로그 회전, backend에 OTel agent, Alloy가 `OBS_HOST`로 지표·로그·추적 전송.
   로컬 관측 overlay(`docker-compose.observability.yml`)와는 alloy 정의가 겹치므로 함께 겹치지 않는다.
-- 데이터 서버 overlay가 하는 일: backend·ai·nginx를 `app` profile로 비활성, MLflow 허용 Host에 `data-tunnel` 추가, `restart`와 로그 회전. **포트는 기본 compose 그대로 `127.0.0.1`에만** 묶는다.
+- 데이터 서버 overlay가 하는 일: backend·ai·nginx를 `app` profile로 비활성, MLflow 허용 Host에 `data-tunnel` 추가, `restart`와 로그 회전, MySQL 느린 쿼리 로그, 관측용 Alloy(관측 스택 절의 데이터 서버 관측). **포트는 기본 compose 그대로 `127.0.0.1`에만** 묶는다.
   `config`에 `AUTH_JWT_SECRET` 미설정 경고가 나오는 것은 backend가 비활성이라 정상이다.
 - 서버 사이 통신: 앱 → 관측은 프라이빗 IP(같은 계정·리전). 관측 서버는 9090·3100·4317을 앱 서버 프라이빗 IP에만 Lightsail 방화벽으로 연다.
   앱 → 데이터는 **SSH 터널**이다. 데이터 서버는 SSAFY EC2라 보안 그룹에 접근할 수 없고 ufw만 쓸 수 있는데, Docker가 publish한 포트는 ufw를 우회하고 iptables 직접 조작은 금지라
   포트를 열어서는 막을 수단이 없다. 그래서 데이터 서버는 22 외에 아무 포트도 열지 않고, 앱 서버의 `data-tunnel` 컨테이너가 ssh로 들어가 `127.0.0.1:3306·6379·5000`을
   compose 네트워크의 `data-tunnel:3306·6379·5000`으로 가져온다. SSH가 암호화하므로 MySQL SSL·Redis TLS·MLflow 인증을 따로 두지 않는다.
   Docker 설치 때 Docker 데몬이 스스로 만드는 iptables 규칙은 공지가 금지한 "직접 `sudo iptables` 조작"이 아니고, 포트를 `127.0.0.1`에만 묶으므로 그 규칙으로 밖에 열리는 것은 없다.
+  데이터 → 관측은 관측 서버 caddy(443)의 인프라 경로로 HTTPS·Basic 인증을 붙여 보낸다(두 서버는 서로 다른 네트워크라 프라이빗 IP로 닿지 않는다. 관측 스택 절).
   관측·데이터 서버는 앱 서버에 요청하지 않는다.
 - 터널 키(앱 서버에서 한 번, **app-server overlay를 쓰기 전에**. overlay는 profile과 관계없이 `DATA_TUNNEL_*`을 먼저 검사한다): `ssh-keygen -t ed25519 -N "" -f ~/.ssh/kkugi-data-tunnel`,
   `ssh-keyscan -t ed25519 <데이터 서버> > ~/.ssh/kkugi-data-tunnel.known_hosts`(지문을 콘솔 접속 때 받은 것과 대조한다. `.env`의 `DATA_TUNNEL_HOST`는 keyscan에 쓴 것과 **같은 문자열**이어야 한다).
@@ -99,7 +100,7 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
 
 - 지표, 로그, 추적은 모두 Alloy에서 저장소 쪽으로만 흐른다. 저장소는 backend에 요청하지 않으므로, 관측 저장소를 다른 서버로 옮겨도 backend 서버에 관측용 인바운드 포트를 열 필요가 없다([ADR-0020](../docs/adr/0020-observability-and-traffic-server.md)).
 - 설정 파일은 `observability/` 아래에 있다. Grafana에서 고친 데이터 소스·대시보드는 재기동하면 파일 내용으로 돌아간다.
-- 대시보드는 다섯 개다. `JVM (Micrometer)`는 grafana.com 커뮤니티 대시보드 4701 revision 10을 그대로 들여온 것으로, JVM 메모리·GC·스레드를 본다. 앱은 metric의 `application` 태그로 고른다.
+- 대시보드는 여섯 개다. `꾸기 데이터 서버`는 위 데이터 서버 관측 항목에서 설명한다. `JVM (Micrometer)`는 grafana.com 커뮤니티 대시보드 4701 revision 10을 그대로 들여온 것으로, JVM 메모리·GC·스레드를 본다. 앱은 metric의 `application` 태그로 고른다.
   `꾸기 backend`는 직접 만든 것으로, 경로별 요청량, p95·p99 응답 시간, 5xx 비율, HikariCP 연결과 backend 로그(trace_id → Tempo 이동)를 본다.
   `harness AgentOps`는 ai-dev-harness `core/observability`의 키트 0.4.1 수집·차단 진단 대시보드를 바탕으로, AI 에이전트의 사람(`member`)별 시간당 토큰,
   수집 상태, hooks 개입과 검증, 추정 비용을 본다. `harness 팀 사용량`(`harness-agentops-normalized.json`)은 키트 0.4.1 대시보드를 그대로 쓰며,
@@ -133,6 +134,26 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
   docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability.yml --env-file infra/.env \
     exec grafana sh -c 'grafana cli admin reset-admin-password "$GF_SECURITY_ADMIN_PASSWORD"'
   ```
+- **데이터 서버 관측**(S15P31E101-349): 데이터 서버의 Alloy(`observability/alloy/data-server.alloy`)가 MySQL·Redis·호스트(CPU·메모리·디스크·네트워크) 지표와
+  MySQL·Redis 로그, MySQL 느린 쿼리 로그를 관측 서버로 보낸다. 데이터 서버는 관측 서버의 프라이빗 IP에 닿지 않으므로 관측 서버 caddy(443)의
+  인프라 경로(`/infra/prometheus/api/v1/write`, `/infra/loki/api/v1/push`)로 HTTPS·Basic 인증을 붙여 보낸다([ADR-0026](../docs/adr/0026-agent-telemetry-ingest.md)).
+  지표는 `job`이 `mysql`·`redis`·`node`, `instance`가 `data-server`다. 로그는 Loki `service`가 `mysql`·`redis`·`mysql-slow`다. 대시보드는 `꾸기 데이터 서버`다.
+  - Alloy는 호스트 네트워크로 떠서 `127.0.0.1`의 MySQL·Redis에 붙는다. 관리 UI는 데이터 서버 `127.0.0.1:12345`에만 있다. 포트를 새로 열지 않는다.
+  - 느린 쿼리 로그: MySQL 인자로 1초 넘는 쿼리를 데이터 볼륨의 `slow.log`에 쓴다(MySQL은 `/dev/stderr`를 받지 않는다).
+    SQL과 값이 그대로 들어가 Loki에는 보관 기간(7일) 동안, 서버 디스크의 `slow.log`에는 비울 때까지 남는다. 파일은 회전하지 않는다.
+    비우려면 데이터 서버 저장소 루트에서 `docker compose --env-file infra/.env exec mysql sh -c ': > /var/lib/mysql/slow.log'`(MySQL이 같은 파일에 이어 쓴다).
+  - MySQL `monitor` 계정은 처음 한 번 만든다. 업무 테이블은 읽지 못한다. 데이터 서버 저장소 루트에서(비밀번호는 `.env`에서 읽어 명령줄에 남기지 않는다):
+
+    ```bash
+    MPW=$(grep -E '^MYSQL_MONITOR_PASSWORD=' infra/.env | cut -d= -f2-)
+    printf "%s\n" \
+      "CREATE USER IF NOT EXISTS 'monitor'@'%' IDENTIFIED BY '$MPW' WITH MAX_USER_CONNECTIONS 3;" \
+      "GRANT PROCESS, REPLICATION CLIENT ON *.* TO 'monitor'@'%';" \
+      "GRANT SELECT ON performance_schema.* TO 'monitor'@'%';" \
+      | docker compose --env-file infra/.env exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD"'
+    ```
+  - 수신 계정을 바꾸려면 데이터 서버 `.env`의 `INFRA_INGEST_PASSWORD`와 관측 서버 `.env`의 `INFRA_INGEST_HASH`(cost 5 bcrypt, `.env.example` 참고)를 함께 바꾸고,
+    관측 서버 `up -d caddy`, 데이터 서버 `up -d alloy`로 다시 만든다.
 - overlay를 빼고 띄우면 backend는 agent 없이 뜬다. 지표·JSON 로그는 backend 설정이라 그대로 나온다.
 - Alloy가 멈춰도 API는 영향을 받지 않는다. 그동안의 로그는 Docker 로그에서 다시 읽고, 추적은 agent 재시도로 버티지 못한 만큼 버려진다. 지표는 그동안 수집되지 않아 빈다.
 - Alloy는 로그 수집을 위해 Docker 소켓을 마운트한다. `:ro`를 붙여도 Docker API 권한은 줄지 않아 호스트 권한에 준한다. 앱 서버에서도 같은 방식으로 읽기 전용 마운트한다([ADR-0027](../docs/adr/0027-server-layout.md)). 이미지 버전을 고정하고 관리 포트는 `127.0.0.1`에만 연다.
