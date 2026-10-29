@@ -57,5 +57,6 @@ internal fun WorkoutSession.toResult(): FinishResult? {
                 .map { FinishedExercise(it.exerciseName, it.sets.count { set -> set.status == SetStatus.COMPLETED }) }
                 .filter { it.completedSets > 0 },
         uploadState = state,
+        rejectCode = rejectCode,
     )
 }

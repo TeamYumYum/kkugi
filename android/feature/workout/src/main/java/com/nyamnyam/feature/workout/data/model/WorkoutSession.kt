@@ -11,6 +11,7 @@ import java.time.LocalDate
  * @property source 루틴·일정에서 시작했으면 그 출처 사본, 자유 운동이면 null
  * @property startExercises 시작 구성. 시작 뒤 바뀌지 않는다(D50). 자유 운동이면 빈 목록
  * @property performedExercises 현재(종료 뒤에는 종료 당시) 구성
+ * @property rejectCode 확인 필요가 된 서버 오류 코드(D43). 그 밖의 상태이거나 코드를 모르면 null
  */
 data class WorkoutSession(
     val clientId: String,
@@ -22,6 +23,7 @@ data class WorkoutSession(
     val rest: SessionRest? = null,
     val state: WorkoutSessionState = WorkoutSessionState.IN_PROGRESS,
     val endedAt: Instant? = null,
+    val rejectCode: String? = null,
 )
 
 /** 진행 중, 그리고 종료 뒤 전송 상태 넷(D42) */

@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.workout.ui.recordlist
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.nyamnyam.designsystem.component.KkugiBadge
@@ -74,5 +75,20 @@ internal fun RecordStateBadge(state: WorkoutSessionState) {
         }
     KkugiBadge(text = stringResource(text), tone = tone)
 }
+
+/**
+ * 확인 필요의 거절 이유 문구(D43, 플랜 S15P31E101-341 1장 표). 업로드 API가 확인 필요로 만드는 서버 코드만 전용 문구가 있다.
+ * 모르는 코드와 null이면 null이고, 화면은 각자의 공통 문구를 쓴다
+ */
+@StringRes
+internal fun rejectReasonRes(code: String?): Int? =
+    when (code) {
+        "INVALID_INPUT" -> R.string.upload_reject_invalid_input
+        "WORKOUT_SESSION_CONTENT_CONFLICT" -> R.string.upload_reject_content_conflict
+        "WORKOUT_SESSION_DELETED" -> R.string.upload_reject_deleted
+        "WORKOUT_SESSION_CLIENT_UUID_CONFLICT" -> R.string.upload_reject_other_member
+        "WORKOUT_SCHEDULE_ALREADY_COMPLETED" -> R.string.upload_reject_schedule_completed
+        else -> null
+    }
 
 private const val MINUTES_PER_HOUR = 60

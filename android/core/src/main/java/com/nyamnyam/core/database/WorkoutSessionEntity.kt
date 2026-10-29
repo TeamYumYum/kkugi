@@ -20,6 +20,7 @@ import androidx.room.PrimaryKey
  * @property currentExerciseOrder 진행 위치의 종목 순번. 종료 구성의 `sortOrder`
  * @property restEndsAtEpochMillis 휴식 종료 절대 시각. 복귀 때 지났으면 휴식은 끝난 상태다(REQ-WORKOUT-20)
  * @property restExerciseOrder 휴식을 시작한 세트의 종목 순번. 그 세트의 완료를 취소하면 휴식도 취소한다(D39)
+ * @property rejectCode 업로드가 확인 필요가 된 서버 오류 코드(D43, S15P31E101-341). 확인 필요가 아니거나 코드를 모르면 null
  */
 @Entity(tableName = "workout_session", indices = [Index("memberId", "state")])
 data class WorkoutSessionEntity(
@@ -39,4 +40,5 @@ data class WorkoutSessionEntity(
     val restEndsAtEpochMillis: Long?,
     val restExerciseOrder: Int?,
     val restSetNo: Int?,
+    val rejectCode: String? = null,
 )

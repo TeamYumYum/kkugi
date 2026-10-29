@@ -223,6 +223,20 @@ class DefaultWorkoutSessionRepositoryTest {
             assertTrue(dao.rows.isEmpty())
         }
 
+    /** 플랜 S15P31E101-341 T6. 확인 필요의 거절 코드가 세션까지 오고, 다른 상태로 바꾸면 지워진다 */
+    @Test
+    fun rejectCodeRoundTrips() =
+        runTest {
+            repository.start(session())
+            repository.finish("s1", START.plusSeconds(600))
+
+            repository.setUploadState("s1", WorkoutSessionState.NEEDS_ATTENTION, "INVALID_INPUT")
+            assertEquals("INVALID_INPUT", repository.observeSession("s1").first()?.rejectCode)
+
+            repository.setUploadState("s1", WorkoutSessionState.PENDING_UPLOAD)
+            assertNull(repository.observeSession("s1").first()?.rejectCode)
+        }
+
     @Test(expected = IllegalArgumentException::class)
     fun uploadStateCannotReturnToInProgress() =
         runTest {

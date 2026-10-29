@@ -90,6 +90,7 @@ class FakeWorkoutSessionRepository(
     override suspend fun setUploadState(
         clientId: String,
         state: WorkoutSessionState,
+        rejectCode: String?,
     ) = Unit
 
     /** 이전 기록 조회 결과(-326). [previousError]가 있으면 던진다. 조회한 종목 ID 묶음을 [previousQueries]에 남긴다 */

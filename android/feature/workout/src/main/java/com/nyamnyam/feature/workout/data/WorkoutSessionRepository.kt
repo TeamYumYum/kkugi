@@ -45,10 +45,14 @@ interface WorkoutSessionRepository {
     /** 종료했지만 서버 저장 완료가 아닌 기록. 시작 시각 순이다(-100) */
     suspend fun getUnsentSessions(): List<WorkoutSession>
 
-    /** 종료한 기록의 전송 상태를 바꾼다(-100). 진행 중 세션과 [WorkoutSessionState.IN_PROGRESS]는 받지 않는다 */
+    /**
+     * 종료한 기록의 전송 상태를 바꾼다(-100). 진행 중 세션과 [WorkoutSessionState.IN_PROGRESS]는 받지 않는다.
+     * [rejectCode]는 확인 필요의 서버 오류 코드다(-341). 다른 상태로 바꾸면 null로 지워진다
+     */
     suspend fun setUploadState(
         clientId: String,
         state: WorkoutSessionState,
+        rejectCode: String? = null,
     )
 
     /**

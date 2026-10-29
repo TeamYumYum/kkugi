@@ -3,6 +3,7 @@ package com.nyamnyam.core.database
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -92,6 +93,39 @@ class NyamDatabaseMigrationTest {
                     assertEquals(1, it.count)
                     assertEquals("index_workout_schedule_cache_memberId_scheduledDate", it.getString(0))
                 }
+        }
+    }
+
+    /** 플랜 S15P31E101-341 T9. 자동 마이그레이션 6 → 7은 거절 코드 칸만 더하고 기존 행을 남긴다. 구조는 7.json과 비교된다 */
+    @Test
+    fun migrate6To7AddsRejectCode() {
+        helper.createDatabase(dbPath, 6).use { db ->
+            db.execSQL("INSERT INTO routine_cache (id, payload) VALUES (7, '{\"id\":7}')")
+            db.execSQL(
+                "INSERT INTO workout_session (clientId, memberId, state, startedAt, endedAt, startExercises, performedExercises) " +
+                    "VALUES ('a', 1, 'NEEDS_ATTENTION', '2026-10-26T10:00:00+09:00', '2026-10-26T11:00:00+09:00', '[]', '[]')",
+            )
+            db.execSQL(
+                "INSERT INTO workout_schedule_cache (id, memberId, routineId, scheduledDate) " +
+                    "VALUES (3, 1, 7, '2026-10-30')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbPath, 7, true).use { db ->
+            db.query("SELECT state, endedAt, rejectCode FROM workout_session WHERE clientId = 'a'").use {
+                it.moveToFirst()
+                assertEquals("NEEDS_ATTENTION", it.getString(0))
+                assertEquals("2026-10-26T11:00:00+09:00", it.getString(1))
+                assertTrue(it.isNull(2))
+            }
+            db.query("SELECT payload FROM routine_cache WHERE id = 7").use {
+                it.moveToFirst()
+                assertEquals("{\"id\":7}", it.getString(0))
+            }
+            db.query("SELECT COUNT(*) FROM workout_schedule_cache").use {
+                it.moveToFirst()
+                assertEquals(1, it.getInt(0))
+            }
         }
     }
 }

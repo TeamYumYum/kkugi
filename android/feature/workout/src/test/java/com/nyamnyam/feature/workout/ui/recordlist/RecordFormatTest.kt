@@ -1,6 +1,8 @@
 package com.nyamnyam.feature.workout.ui.recordlist
 
+import com.nyamnyam.feature.workout.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.OffsetDateTime
 
@@ -26,5 +28,16 @@ class RecordFormatTest {
         val sameDayEnd = OffsetDateTime.parse("2026-10-31T23:58:00+09:00").toInstant()
 
         assertEquals("23:58", recordPerformedEnd(start, sameDayEnd))
+    }
+
+    /** 플랜 S15P31E101-341 T7. 업로드가 확인 필요로 만드는 다섯 코드만 전용 문구이고 나머지는 공통 문구(null)다 */
+    @Test
+    fun rejectReasonByCode() {
+        assertEquals(R.string.upload_reject_invalid_input, rejectReasonRes("INVALID_INPUT"))
+        assertEquals(R.string.upload_reject_content_conflict, rejectReasonRes("WORKOUT_SESSION_CONTENT_CONFLICT"))
+        assertEquals(R.string.upload_reject_deleted, rejectReasonRes("WORKOUT_SESSION_DELETED"))
+        assertEquals(R.string.upload_reject_other_member, rejectReasonRes("WORKOUT_SESSION_CLIENT_UUID_CONFLICT"))
+        assertEquals(R.string.upload_reject_schedule_completed, rejectReasonRes("WORKOUT_SCHEDULE_ALREADY_COMPLETED"))
+        listOf("UNKNOWN", "NOT_FOUND", null).forEach { assertNull(it, rejectReasonRes(it)) }
     }
 }

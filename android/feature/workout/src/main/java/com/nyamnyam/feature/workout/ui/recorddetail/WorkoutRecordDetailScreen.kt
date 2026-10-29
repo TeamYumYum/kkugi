@@ -51,6 +51,7 @@ import com.nyamnyam.feature.workout.ui.recordlist.recordDate
 import com.nyamnyam.feature.workout.ui.recordlist.recordDateTime
 import com.nyamnyam.feature.workout.ui.recordlist.recordDuration
 import com.nyamnyam.feature.workout.ui.recordlist.recordPerformedEnd
+import com.nyamnyam.feature.workout.ui.recordlist.rejectReasonRes
 import com.nyamnyam.feature.workout.ui.workoutsession.actualText
 import com.nyamnyam.feature.workout.ui.workoutsession.targetText
 import java.math.BigDecimal
@@ -115,7 +116,7 @@ private fun RecordBody(
         if (session.state == WorkoutSessionState.NEEDS_ATTENTION) {
             item {
                 KkugiCallout(
-                    text = stringResource(R.string.record_needs_attention),
+                    text = stringResource(rejectReasonRes(session.rejectCode) ?: R.string.record_needs_attention),
                     tone = KkugiCalloutTone.Warning,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )

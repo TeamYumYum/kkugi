@@ -83,7 +83,7 @@ class WorkoutSessionDaoTest {
             assertEquals(0, dao.updateProgress(2, "a", "[]", null, null, null, null, null))
             assertEquals(0, dao.finish(2, "a", "2026-10-26T11:00:00+09:00"))
             dao.deleteInProgress(2, "a")
-            dao.updateUploadState(2, "b", "SAVED")
+            dao.updateUploadState(2, "b", "SAVED", null)
             assertEquals("IN_PROGRESS", dao.get(1, "a")!!.state)
             assertEquals("PENDING_UPLOAD", dao.get(1, "b")!!.state)
         }
@@ -127,6 +127,28 @@ class WorkoutSessionDaoTest {
             assertEquals(3, dao.countUnsent(1))
             assertEquals(1, dao.countUnsent(2))
             assertEquals(listOf("b", "c"), dao.getUnsent(1).map { it.clientId })
+        }
+
+    /** 플랜 S15P31E101-341 T5. 거절 코드는 상태와 함께 쓰이고 다른 상태로 바꾸면 지워진다. 다른 회원·진행 중 행은 그대로다 */
+    @Test
+    fun updateUploadStateWritesRejectCode() =
+        runBlocking {
+            dao.insert(session("a", memberId = 1, state = "UPLOADING"))
+            dao.insert(session("b", memberId = 2, state = "UPLOADING"))
+            dao.insert(session("c", memberId = 1))
+
+            dao.updateUploadState(1, "a", "NEEDS_ATTENTION", "INVALID_INPUT")
+            dao.updateUploadState(1, "b", "NEEDS_ATTENTION", "INVALID_INPUT")
+            dao.updateUploadState(1, "c", "NEEDS_ATTENTION", "INVALID_INPUT")
+            assertEquals("INVALID_INPUT", dao.get(1, "a")!!.rejectCode)
+            assertNull(dao.get(2, "b")!!.rejectCode)
+            assertEquals("UPLOADING", dao.get(2, "b")!!.state)
+            assertNull(dao.get(1, "c")!!.rejectCode)
+            assertEquals("IN_PROGRESS", dao.get(1, "c")!!.state)
+
+            dao.updateUploadState(1, "a", "PENDING_UPLOAD", null)
+            assertEquals("PENDING_UPLOAD", dao.get(1, "a")!!.state)
+            assertNull(dao.get(1, "a")!!.rejectCode)
         }
 
     @Test
@@ -222,7 +244,7 @@ class WorkoutSessionDaoTest {
             var last = states.next(previous = null)
             assertEquals("PENDING_UPLOAD", last)
             for (state in listOf("UPLOADING", "SAVED")) {
-                dao.updateUploadState(1, "a", state)
+                dao.updateUploadState(1, "a", state, null)
                 last = states.next(previous = last)
                 assertEquals(state, last)
             }

@@ -61,25 +61,28 @@ class WorkoutSessionUploader
                 // 요청 직전에 회원을 다시 확인한다. 목록 조회·상태 기록을 기다리는 사이 계정이 바뀌었으면 보내지 않는다(요구사항 2.9장, 리뷰 A).
                 // 행은 전송 중으로 남고 원래 회원이 다시 로그인하면 다시 보낸다. 이미 보낸 요청의 401 재발급 경로는 후속 작업이다
                 if (currentMember.currentMemberId() != memberId) return UploadRun.DONE
-                val (state, stop) =
+                val (state, stop, rejectCode) =
                     try {
                         apiCall({ service.uploadSession(request) }) { it.data }
-                        WorkoutSessionState.SAVED to null
+                        Triple(WorkoutSessionState.SAVED, null, null)
                     } catch (e: ApiException) {
                         e.outcome()
                     }
-                repository.setUploadState(session.clientId, state)
+                repository.setUploadState(session.clientId, state, rejectCode)
                 if (stop != null) return stop
             }
         }
 
-        /** 응답별 상태와 멈춤(플랜 2.4 표, API 규약 7장). 멈추지 않으면 다음 기록으로 간다 */
-        private fun ApiException.outcome(): Pair<WorkoutSessionState, UploadRun?> =
+        /**
+         * 응답별 상태, 멈춤, 거절 코드(플랜 2.4 표, API 규약 7장). 멈추지 않으면 다음 기록으로 간다.
+         * 확인 필요일 때만 서버 코드를 남겨 화면이 이유를 보인다(D43, S15P31E101-341)
+         */
+        private fun ApiException.outcome(): Triple<WorkoutSessionState, UploadRun?, String?> =
             when (status) {
                 // 성공 상태인데 저장 응답(data)을 읽지 못하면 같은 UUID로 다시 보내 200으로 확인한다(리뷰 C)
-                null, in SUCCESS_STATUSES, in RETRYABLE_STATUSES -> WorkoutSessionState.PENDING_UPLOAD to UploadRun.RETRY
-                UNAUTHORIZED, FORBIDDEN -> WorkoutSessionState.PENDING_UPLOAD to UploadRun.STOPPED
-                else -> WorkoutSessionState.NEEDS_ATTENTION to null
+                null, in SUCCESS_STATUSES, in RETRYABLE_STATUSES -> Triple(WorkoutSessionState.PENDING_UPLOAD, UploadRun.RETRY, null)
+                UNAUTHORIZED, FORBIDDEN -> Triple(WorkoutSessionState.PENDING_UPLOAD, UploadRun.STOPPED, null)
+                else -> Triple(WorkoutSessionState.NEEDS_ATTENTION, null, code.takeIf(REJECT_CODE::matches) ?: ApiException.UNKNOWN)
             }
 
         private companion object {
@@ -88,6 +91,9 @@ class WorkoutSessionUploader
             val SUCCESS_STATUSES = 200..299
             const val UNAUTHORIZED = 401
             const val FORBIDDEN = 403
+
+            /** 저장하는 거절 코드 형식. 아주 긴 값이 행에 들어가 세션 조회가 실패하지 않게 한다(리뷰 A). 그 밖의 값은 UNKNOWN이다 */
+            val REJECT_CODE = Regex("[A-Z0-9_]{1,64}")
         }
     }
 
