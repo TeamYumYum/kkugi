@@ -1,26 +1,179 @@
+/*
+ * 레이아웃(S15P31E101-293). iCloud 웹 구조를 따른다. 반투명 상단바, 왼쪽 옆 메뉴, 회색 바닥 위 본문.
+ * 색·글자·간격은 index.css 토큰만 쓴다. 768px 아래에서는 옆 메뉴를 상단바 아래 가로 메뉴로 접는다.
+ */
 .shell {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'header header'
+    'sidebar content';
   min-height: 100vh;
+  font-family: var(--font-family);
+  font-size: var(--t5);
+  color: var(--fg-neutral);
+  background: var(--bg-layer-basement);
+  word-break: keep-all;
 }
 
 .header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  grid-area: header;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 16px;
-  border-bottom: 1px solid #e5e7eb;
+  height: 56px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--stroke-neutral-muted);
+  background: var(--bg-layer-translucent);
+  backdrop-filter: saturate(180%) blur(20px);
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t6);
   font-weight: 700;
+}
+
+.brandMark {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  background: var(--bg-brand-solid);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sidebar {
+  grid-area: sidebar;
+  position: sticky;
+  top: 56px;
+  align-self: start;
+  height: calc(100vh - 56px);
+  padding: 24px 12px;
+  overflow-y: auto;
 }
 
 .nav {
   display: flex;
-  gap: 12px;
+  flex-direction: column;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  color: var(--fg-neutral);
+  font-size: var(--t4);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color var(--motion-touch);
+}
+
+.navLink:hover {
+  background: var(--bg-neutral-weak);
+}
+
+/* 주황 글자는 흰 바탕에서 대비가 4.5:1에 못 미쳐 글자는 기본색, 아이콘만 주황으로 둔다 */
+.navLink[aria-current='page'] {
+  background: var(--bg-layer-default);
+  box-shadow: inset 0 0 0 1px var(--stroke-neutral-muted);
+  font-weight: 700;
+}
+
+.navLink[aria-current='page'] .navIcon {
+  color: var(--fg-brand);
+}
+
+.navIcon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.content {
+  grid-area: content;
+  min-width: 0;
+  padding: 32px 40px 56px;
+}
+
+.ghostButton {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--bg-neutral-weak);
+  color: var(--fg-neutral);
+  font: inherit;
+  font-size: var(--t4);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--motion-touch);
+}
+
+.ghostButton:hover {
+  background: var(--stroke-neutral-weak);
+}
+
+.ghostButton:disabled {
+  color: var(--fg-disabled);
+  cursor: not-allowed;
+}
+
+.navLink:focus-visible,
+.ghostButton:focus-visible {
+  outline: 2px solid var(--stroke-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'header'
+      'sidebar'
+      'content';
+  }
+
+  .header {
+    padding: 0 16px;
+  }
+
+  .sidebar {
+    position: static;
+    height: auto;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--stroke-neutral-muted);
+    background: var(--bg-layer-default);
+  }
+
+  .nav {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .navLink {
+    white-space: nowrap;
+  }
+
+  .content {
+    padding: 24px 16px 56px;
+  }
 }

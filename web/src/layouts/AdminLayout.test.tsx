@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, request } from '../api/client';
@@ -35,6 +35,21 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('AdminLayout', () => {
+  // 플랜 S15P31E101-293 T1
+  it('옆 메뉴에서 지금 화면의 메뉴를 aria-current로 표시한다', () => {
+    renderLayout();
+
+    const menu = screen.getByRole('navigation', { name: '관리자 메뉴' });
+    const links = within(menu).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(['검수 목록', '대시보드로']);
+    expect(within(menu).getByRole('link', { name: '검수 목록' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    expect(
+      within(menu).getByRole('link', { name: '대시보드로' }).getAttribute('aria-current'),
+    ).toBeNull();
+  });
+
   // 플랜 S15P31E101-266 T15
   it.each([
     ['서버가 성공하면', () => vi.mocked(request).mockResolvedValue(undefined)],

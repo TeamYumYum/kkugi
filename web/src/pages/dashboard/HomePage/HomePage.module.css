@@ -1,11 +1,16 @@
+/*
+ * 대시보드 홈(1주차 자리표시자, S15P31E101-293). 레이아웃 본문 안에서 제목만 보인다.
+ */
 .page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 24px 16px;
+  gap: 24px;
+  max-width: 1200px;
 }
 
 .title {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: var(--t9);
+  font-weight: 700;
+  line-height: 32px;
 }
