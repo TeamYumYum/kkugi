@@ -235,4 +235,27 @@
     <string name="finish_confirm">확인</string>
     <string name="finish_not_found">기록을 찾을 수 없어요.</string>
     <string name="finish_go_home">운동 홈으로</string>
+    <!-- 날짜별 일정과 늦은 시작(S15P31E101-119, 시안 1판) -->
+    <string name="schedule_open">날짜별 일정</string>
+    <string name="schedule_title">날짜별 일정</string>
+    <string name="schedule_refresh">새로고침</string>
+    <string name="schedule_week_range">%1$s - %2$s</string>
+    <string name="schedule_previous_week">이전 주</string>
+    <string name="schedule_next_week">다음 주</string>
+    <string name="schedule_day_header_today">%1$s · 오늘</string>
+    <string name="schedule_routine_summary">%1$d종목 · %2$d세트</string>
+    <string name="schedule_performed_on">%1$s에 수행</string>
+    <string name="schedule_status_missed">미수행</string>
+    <string name="schedule_status_in_progress">진행 중</string>
+    <string name="schedule_status_completed">완료</string>
+    <string name="schedule_start">시작</string>
+    <string name="schedule_start_late">늦게 시작</string>
+    <string name="schedule_resume">이어 하기</string>
+    <string name="schedule_routine_missing">루틴 정보가 없어요</string>
+    <string name="schedule_routine_missing_detail">삭제된 루틴이라 시작할 수 없어요.</string>
+    <string name="schedule_empty_day">이 날짜에는 일정이 없어요.</string>
+    <string name="schedule_refresh_failed">일정을 새로 받지 못했어요. 받아 둔 일정으로 보여 줘요.</string>
+    <string name="schedule_retry">다시 시도</string>
+    <string name="session_notice_schedule_completed">이미 완료한 일정이에요. 다시 하려면 내 루틴에서 시작하세요.</string>
+    <string name="session_notice_schedule_gone">일정을 찾을 수 없어요. 목록을 새로고침해 주세요.</string>
 </resources>

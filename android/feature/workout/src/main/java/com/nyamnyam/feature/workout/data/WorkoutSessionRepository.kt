@@ -15,8 +15,14 @@ interface WorkoutSessionRepository {
     /** 현재 회원의 진행 중 세션. 앱을 다시 열면 이것으로 이어 한다 */
     suspend fun getActiveSession(): WorkoutSession?
 
-    /** 새 세션을 저장한다. 현재 회원에게 진행 중 세션이 이미 있거나 로그아웃 상태면 저장하지 않고 false다 */
+    /**
+     * 새 세션을 저장한다. 현재 회원에게 진행 중 세션이 이미 있거나 로그아웃 상태면 저장하지 않고 false다.
+     * 일정에서 시작한 세션은 그 일정으로 만든 세션이 이미 있어도 false다(D48)
+     */
     suspend fun start(session: WorkoutSession): Boolean
+
+    /** 현재 회원이 일정에서 시작한 세션 전부(진행 중·종료). 일정의 진행 중·완료 연결을 계산한다(D48) */
+    suspend fun getScheduleSessions(): List<WorkoutSession>
 
     /** 진행 중 세션의 종료 당시 구성·진행 위치·휴식을 저장한다. 시작 구성·출처·상태는 바꾸지 않는다 */
     suspend fun updateActive(session: WorkoutSession)

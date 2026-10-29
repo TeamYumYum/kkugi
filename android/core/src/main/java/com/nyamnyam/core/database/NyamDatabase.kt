@@ -11,13 +11,20 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * 스키마는 core/schemas/에 버전별 JSON으로 내보낸다. 버전과 마이그레이션 규칙은 android/core/AGENTS.md 5장에 있다.
  */
 @Database(
-    entities = [WorkoutSessionEntity::class, ExerciseCatalogEntity::class, RoutineCacheEntity::class],
-    version = 5,
+    entities = [
+        WorkoutSessionEntity::class,
+        ExerciseCatalogEntity::class,
+        RoutineCacheEntity::class,
+        WorkoutScheduleCacheEntity::class,
+    ],
+    version = 6,
     exportSchema = true,
-    // v5: 카탈로그 사본에 nullable 그림 URL 두 칸(S15P31E101-265)
-    autoMigrations = [AutoMigration(from = 4, to = 5)],
+    // v5: 카탈로그 사본에 nullable 그림 URL 두 칸(S15P31E101-265). v6: 일정 사본 테이블(S15P31E101-119)
+    autoMigrations = [AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6)],
 )
 abstract class NyamDatabase : RoomDatabase() {
+    abstract fun workoutScheduleCacheDao(): WorkoutScheduleCacheDao
+
     abstract fun workoutSessionDao(): WorkoutSessionDao
 
     abstract fun exerciseCatalogDao(): ExerciseCatalogDao

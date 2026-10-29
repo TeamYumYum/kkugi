@@ -121,4 +121,26 @@ interface WorkoutSessionDao {
     /** 종료한 기록 전부(전송 상태 무관). 시작 시각 최신순이다. 이전 기록 표시(D30, S15P31E101-326)가 쓴다 */
     @Query("SELECT * FROM workout_session WHERE memberId = :memberId AND state != 'IN_PROGRESS' ORDER BY startedAt DESC")
     suspend fun getEnded(memberId: Long): List<WorkoutSessionEntity>
+
+    /** 그 회원이 일정에서 시작한 세션 전부. 상태와 관계없다. 일정 화면이 진행 중·완료 연결을 계산한다(D48, 플랜 S15P31E101-119 결정 6) */
+    @Query("SELECT * FROM workout_session WHERE memberId = :memberId AND scheduleId IS NOT NULL")
+    suspend fun getScheduleSessions(memberId: Long): List<WorkoutSessionEntity>
+
+    @Query("SELECT COUNT(*) FROM workout_session WHERE memberId = :memberId AND scheduleId = :scheduleId")
+    suspend fun countOfSchedule(
+        memberId: Long,
+        scheduleId: Long,
+    ): Int
+
+    /**
+     * 진행 중 세션이 없고 그 일정으로 만든 세션 행도 없을 때만 넣는다. 일정 하나에 완료 기록 하나다(D48).
+     * 취소한 세션은 행을 지우므로 다시 시작할 수 있다. 넣었으면 true
+     */
+    @Transaction
+    suspend fun insertIfScheduleFree(session: WorkoutSessionEntity): Boolean {
+        val scheduleId = requireNotNull(session.scheduleId) { "일정에서 시작한 세션만 받는다" }
+        if (getInProgress(session.memberId) != null || countOfSchedule(session.memberId, scheduleId) > 0) return false
+        insert(session)
+        return true
+    }
 }

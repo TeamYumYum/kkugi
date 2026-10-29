@@ -111,6 +111,13 @@ class FakeWorkoutSessionDao : WorkoutSessionDao {
             .filter { it.memberId == memberId && it.state != IN_PROGRESS }
             .sortedByDescending { it.startedAt }
 
+    override suspend fun getScheduleSessions(memberId: Long) = rows.values.filter { it.memberId == memberId && it.scheduleId != null }
+
+    override suspend fun countOfSchedule(
+        memberId: Long,
+        scheduleId: Long,
+    ) = rows.values.count { it.memberId == memberId && it.scheduleId == scheduleId }
+
     private companion object {
         const val IN_PROGRESS = "IN_PROGRESS"
     }

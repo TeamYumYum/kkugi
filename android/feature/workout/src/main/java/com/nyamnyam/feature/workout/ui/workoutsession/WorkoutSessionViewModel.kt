@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
+import com.nyamnyam.feature.workout.data.WorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.model.DURATION_RANGE
 import com.nyamnyam.feature.workout.data.model.REPS_RANGE
@@ -62,6 +63,7 @@ class WorkoutSessionViewModel internal constructor(
     private val sessionRepository: WorkoutSessionRepository,
     private val routineRepository: RoutineRepository,
     private val catalogRepository: ExerciseCatalogRepository,
+    private val scheduleRepository: WorkoutScheduleRepository,
     private val savedStateHandle: SavedStateHandle,
     private val uploadScheduler: WorkoutUploadScheduler,
     private val clock: Clock,
@@ -71,13 +73,24 @@ class WorkoutSessionViewModel internal constructor(
         sessionRepository: WorkoutSessionRepository,
         routineRepository: RoutineRepository,
         catalogRepository: ExerciseCatalogRepository,
+        scheduleRepository: WorkoutScheduleRepository,
         savedStateHandle: SavedStateHandle,
         uploadScheduler: WorkoutUploadScheduler,
-    ) : this(sessionRepository, routineRepository, catalogRepository, savedStateHandle, uploadScheduler, Clock.systemUTC())
+    ) : this(
+        sessionRepository,
+        routineRepository,
+        catalogRepository,
+        scheduleRepository,
+        savedStateHandle,
+        uploadScheduler,
+        Clock.systemUTC(),
+    )
 
     private val routineId: Long? =
         savedStateHandle.get<Long>(WorkoutSessionNavigation.ARG_ROUTINE_ID)?.takeIf { it != WorkoutSessionNavigation.NO_ROUTINE_ID }
     private val resume: Boolean = savedStateHandle.get<Boolean>(WorkoutSessionNavigation.ARG_RESUME) == true
+    private val scheduleId: Long? =
+        savedStateHandle.get<Long>(WorkoutSessionNavigation.ARG_SCHEDULE_ID)?.takeIf { it != WorkoutSessionNavigation.NO_SCHEDULE_ID }
     private val _uiState = MutableStateFlow(WorkoutSessionUiState())
     val uiState: StateFlow<WorkoutSessionUiState> = _uiState.asStateFlow()
 
@@ -104,23 +117,53 @@ class WorkoutSessionViewModel internal constructor(
             return
         }
         if (resume) return fail(WorkoutSessionNotice.NO_ACTIVE)
-        val clientId = UUID.randomUUID().toString()
-        val session =
-            if (routineId == null) {
-                freeSession(clientId, clock.instant())
-            } else {
-                val routine = routineRepository.getRoutine(routineId) ?: return fail(WorkoutSessionNotice.ROUTINE_GONE)
-                val names = catalogRepository.searchExercises("", null).associate { it.id to it.nameKo }
-                routine.toSession(names, clientId, clock.instant()) ?: return fail(WorkoutSessionNotice.EXERCISE_UNAVAILABLE)
-            }
+        val session = newSession(UUID.randomUUID().toString(), clock.instant()) ?: return
         if (sessionRepository.start(session)) {
             savedStateHandle[STARTED_ID_KEY] = session.clientId
             show(session, null)
             return
         }
-        // 회원당 진행 중 하나라 거절됐다. 그 사이 생긴 진행 중 세션이 있으면 그것을, 없으면(로그아웃) 이유를 보인다
-        val active = sessionRepository.getActiveSession() ?: return fail(WorkoutSessionNotice.START_FAILED)
-        show(active, WorkoutSessionNotice.ALREADY_IN_PROGRESS)
+        // 회원당 진행 중 하나라 거절됐다. 그 사이 생긴 진행 중 세션이 있으면 그것을 보인다.
+        // 없으면 그 사이 같은 일정의 기록이 생겼거나(D48) 로그아웃 상태다
+        val active = sessionRepository.getActiveSession()
+        when {
+            active != null -> show(active, WorkoutSessionNotice.ALREADY_IN_PROGRESS)
+            scheduleId != null && isScheduleUsed(scheduleId) -> fail(WorkoutSessionNotice.SCHEDULE_COMPLETED)
+            else -> fail(WorkoutSessionNotice.START_FAILED)
+        }
+    }
+
+    /** 경로 인자에 맞는 시작 구성. 시작할 수 없으면 이유를 보이고 null이다 */
+    private suspend fun newSession(
+        clientId: String,
+        startedAt: Instant,
+    ): WorkoutSession? {
+        if (scheduleId == null && routineId == null) return freeSession(clientId, startedAt)
+        val schedule =
+            scheduleId?.let { id ->
+                val found = scheduleRepository.getSchedule(id) ?: return failed(WorkoutSessionNotice.SCHEDULE_GONE)
+                // 일정 하나에 완료 기록 하나다. 서버가 완료를 알거나 이 폰에 그 일정의 기록이 있으면 시작하지 않는다(D48)
+                if (found.completedOnServer || isScheduleUsed(id)) return failed(WorkoutSessionNotice.SCHEDULE_COMPLETED)
+                found
+            }
+        val sourceRoutineId = if (schedule != null) schedule.routineId else routineId
+        val routine =
+            sourceRoutineId?.let { routineRepository.getRoutine(it) } ?: return failed(WorkoutSessionNotice.ROUTINE_GONE)
+        val names = catalogRepository.searchExercises("", null).associate { it.id to it.nameKo }
+        val session = routine.toSession(names, clientId, startedAt) ?: return failed(WorkoutSessionNotice.EXERCISE_UNAVAILABLE)
+        // 일정에서 시작하면 그 일정 ID와 당시 예정일을 출처에 보관한다. 늦게 시작해도 예정일은 원래 날짜다(D04·D50)
+        return if (schedule == null) {
+            session
+        } else {
+            session.copy(source = session.source?.copy(scheduleId = schedule.id, scheduledDate = schedule.scheduledDate))
+        }
+    }
+
+    private suspend fun isScheduleUsed(id: Long) = sessionRepository.getScheduleSessions().any { it.source?.scheduleId == id }
+
+    private fun failed(notice: WorkoutSessionNotice): WorkoutSession? {
+        fail(notice)
+        return null
     }
 
     /** 복귀 때 이미 지난 휴식은 끝난 상태로 보고 다시 시작하지 않는다(REQ-WORKOUT-20). 저장된 값은 그대로 둔다 */

@@ -6,6 +6,7 @@ import com.nyamnyam.core.network.generated.model.ApiResponseRoutineResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseVoid
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordDetailResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordListResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutScheduleListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutSessionUploadResponse
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
@@ -90,4 +91,14 @@ interface WorkoutService {
     suspend fun getSession(
         @Path("sessionId") sessionId: Long,
     ): Response<ApiResponseWorkoutRecordDetailResponse>
+
+    /**
+     * 양 끝을 포함한 기간의 본인 일정 전체를 예정일·일정 ID 오름차순으로 받는다. 지난 미수행·완료 일정도 온다. 날짜는 yyyy-MM-dd다.
+     * 오류: INVALID_INPUT 400(형식·순서), WORKOUT_SCHEDULE_INVALID 400(기간 366일 이상), UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403
+     */
+    @GET("api/v1/workout-schedules")
+    suspend fun listSchedules(
+        @Query("from") from: String,
+        @Query("to") to: String,
+    ): Response<ApiResponseWorkoutScheduleListResponse>
 }

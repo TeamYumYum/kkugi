@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
+import com.nyamnyam.feature.workout.data.WorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -27,17 +28,19 @@ class WorkoutHomeViewModel
         private val catalogRepository: ExerciseCatalogRepository,
         private val routineRepository: RoutineRepository,
         private val sessionRepository: WorkoutSessionRepository,
+        private val scheduleRepository: WorkoutScheduleRepository,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(WorkoutHomeUiState())
         val uiState: StateFlow<WorkoutHomeUiState> = _uiState.asStateFlow()
 
         init {
-            // 운동 홈에 들어올 때 카탈로그와 루틴 사본을 순서대로 조용히 갱신한다(D31·D32). 실패하면 기존 사본을 그대로 쓴다.
+            // 운동 홈에 들어올 때 카탈로그·루틴·일정 사본을 순서대로 조용히 갱신한다(D31·D32). 실패하면 기존 사본을 그대로 쓴다.
             // 서버 오류뿐 아니라 저장 실패(저장 공간 부족 등)도 무시한다. 갱신 실패로 운동 홈이 종료되면 안 되기 때문이다.
-            // 수동 새로고침은 검색 화면(-95)과 루틴 목록(-114)이 맡는다
+            // 수동 새로고침은 검색 화면(-95), 루틴 목록(-114), 날짜별 일정(-119)이 맡는다
             viewModelScope.launch {
                 ignoringFailure { catalogRepository.refreshCatalog() }
                 ignoringFailure { routineRepository.refreshRoutines() }
+                ignoringFailure { scheduleRepository.refreshSchedules() }
             }
         }
 

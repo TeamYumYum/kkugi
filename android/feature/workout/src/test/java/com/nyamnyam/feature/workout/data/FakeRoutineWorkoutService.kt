@@ -7,6 +7,7 @@ import com.nyamnyam.core.network.generated.model.ApiResponseRoutineResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseVoid
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordDetailResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordListResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutScheduleListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutSessionUploadResponse
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
@@ -71,7 +72,33 @@ class FakeRoutineWorkoutService : WorkoutService {
 
     override suspend fun getSession(sessionId: Long): Response<ApiResponseWorkoutRecordDetailResponse> = error("루틴 테스트는 기록을 읽지 않는다")
 
+    /** 일정 목록 응답을 만드는 함수. 기본은 빈 목록 */
+    var schedules: suspend () -> Response<ApiResponseWorkoutScheduleListResponse> = { scheduleList(emptyList()) }
+    val scheduleRanges = mutableListOf<Pair<String, String>>()
+
+    override suspend fun listSchedules(
+        from: String,
+        to: String,
+    ): Response<ApiResponseWorkoutScheduleListResponse> {
+        scheduleRanges += from to to
+        return schedules()
+    }
+
     companion object {
+        fun scheduleList(items: List<String>): Response<ApiResponseWorkoutScheduleListResponse> =
+            Response.success(
+                NetworkJson.decodeFromString<ApiResponseWorkoutScheduleListResponse>(
+                    """{"success":true,"data":{"items":[${items.joinToString(",")}]},"error":null}""",
+                ),
+            )
+
+        fun scheduleJson(
+            id: Long,
+            routineId: Long?,
+            date: String,
+            completedSessionId: Long? = null,
+        ) = """{"id":$id,"routineId":$routineId,"scheduledDate":"$date","completedSessionId":$completedSessionId}"""
+
         fun routineList(items: List<String>): Response<ApiResponseRoutineListResponse> =
             Response.success(
                 NetworkJson.decodeFromString<ApiResponseRoutineListResponse>(

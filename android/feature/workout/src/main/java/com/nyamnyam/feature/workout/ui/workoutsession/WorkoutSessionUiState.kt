@@ -141,4 +141,16 @@ fun RecordType.fields(): List<InputField> =
  * ROUTINE_GONE 사본에 없는 루틴(D50), EXERCISE_UNAVAILABLE 카탈로그 사본에 없는 종목(D33, Q2),
  * START_FAILED 저장이 거절됨(로그아웃 등), NO_ACTIVE 이어 하기를 눌렀지만 진행 중 세션이 없음
  */
-enum class WorkoutSessionNotice { ALREADY_IN_PROGRESS, ROUTINE_GONE, EXERCISE_UNAVAILABLE, START_FAILED, NO_ACTIVE }
+enum class WorkoutSessionNotice {
+    ALREADY_IN_PROGRESS,
+    ROUTINE_GONE,
+    EXERCISE_UNAVAILABLE,
+    START_FAILED,
+    NO_ACTIVE,
+
+    /** 일정에 완료 기록이 이미 있다(D48, S15P31E101-119) */
+    SCHEDULE_COMPLETED,
+
+    /** 일정 사본에 없는 일정이다(갱신으로 사라짐) */
+    SCHEDULE_GONE,
+}

@@ -284,6 +284,11 @@ class DefaultExerciseCatalogRepositoryTest {
         ) = error("카탈로그 테스트는 기록을 읽지 않는다")
 
         override suspend fun getSession(sessionId: Long) = error("카탈로그 테스트는 기록을 읽지 않는다")
+
+        override suspend fun listSchedules(
+            from: String,
+            to: String,
+        ) = error("카탈로그 테스트는 일정 API를 부르지 않는다")
     }
 
     private class FakeExerciseCatalogDao : ExerciseCatalogDao {

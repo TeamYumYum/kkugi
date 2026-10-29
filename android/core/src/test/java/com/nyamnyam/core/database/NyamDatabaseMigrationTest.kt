@@ -59,4 +59,39 @@ class NyamDatabaseMigrationTest {
                 }
         }
     }
+
+    /** 플랜 S15P31E101-119 T1. 자동 마이그레이션 5 → 6은 일정 사본 테이블만 더하고 기존 행을 남긴다. 구조는 6.json과 비교된다 */
+    @Test
+    fun migrate5To6AddsScheduleCache() {
+        helper.createDatabase(dbPath, 5).use { db ->
+            db.execSQL("INSERT INTO routine_cache (id, payload) VALUES (7, '{\"id\":7}')")
+            db.execSQL(
+                "INSERT INTO workout_session (clientId, memberId, state, startedAt, startExercises, performedExercises) " +
+                    "VALUES ('a', 1, 'PENDING_UPLOAD', '2026-10-26T10:00:00+09:00', '[]', '[]')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbPath, 6, true).use { db ->
+            db.query("SELECT payload FROM routine_cache WHERE id = 7").use {
+                it.moveToFirst()
+                assertEquals("{\"id\":7}", it.getString(0))
+            }
+            db.query("SELECT state FROM workout_session WHERE clientId = 'a'").use {
+                it.moveToFirst()
+                assertEquals("PENDING_UPLOAD", it.getString(0))
+            }
+            db.query("SELECT COUNT(*) FROM workout_schedule_cache").use {
+                it.moveToFirst()
+                assertEquals(0, it.getInt(0))
+            }
+            db
+                .query(
+                    "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'workout_schedule_cache' AND name NOT LIKE 'sqlite_%'",
+                ).use {
+                    it.moveToFirst()
+                    assertEquals(1, it.count)
+                    assertEquals("index_workout_schedule_cache_memberId_scheduledDate", it.getString(0))
+                }
+        }
+    }
 }
