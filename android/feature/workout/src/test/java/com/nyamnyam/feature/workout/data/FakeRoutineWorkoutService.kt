@@ -8,8 +8,11 @@ import com.nyamnyam.core.network.generated.model.ApiResponseVoid
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordDetailResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutScheduleListResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutScheduleResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutSessionUploadResponse
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
+import com.nyamnyam.core.network.generated.model.WorkoutScheduleCreateRequest
+import com.nyamnyam.core.network.generated.model.WorkoutScheduleMoveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
 import com.nyamnyam.core.network.service.WorkoutService
 import okhttp3.MediaType.Companion.toMediaType
@@ -84,7 +87,45 @@ class FakeRoutineWorkoutService : WorkoutService {
         return schedules()
     }
 
+    var createScheduleResponse: suspend (WorkoutScheduleCreateRequest) -> Response<ApiResponseWorkoutScheduleResponse> = {
+        error("createSchedule 응답 미설정")
+    }
+    var moveScheduleResponse: suspend (Long, WorkoutScheduleMoveRequest) -> Response<ApiResponseWorkoutScheduleResponse> = { _, _ ->
+        error("moveSchedule 응답 미설정")
+    }
+    var deleteScheduleResponse: suspend (Long) -> Response<ApiResponseVoid> = { error("deleteSchedule 응답 미설정") }
+    val createScheduleBodies = mutableListOf<WorkoutScheduleCreateRequest>()
+    val moveScheduleBodies = mutableListOf<Pair<Long, WorkoutScheduleMoveRequest>>()
+    val deleteScheduleIds = mutableListOf<Long>()
+
+    override suspend fun createSchedule(body: WorkoutScheduleCreateRequest): Response<ApiResponseWorkoutScheduleResponse> {
+        createScheduleBodies += body
+        return createScheduleResponse(body)
+    }
+
+    override suspend fun moveSchedule(
+        scheduleId: Long,
+        body: WorkoutScheduleMoveRequest,
+    ): Response<ApiResponseWorkoutScheduleResponse> {
+        moveScheduleBodies += scheduleId to body
+        return moveScheduleResponse(scheduleId, body)
+    }
+
+    override suspend fun deleteSchedule(scheduleId: Long): Response<ApiResponseVoid> {
+        deleteScheduleIds += scheduleId
+        return deleteScheduleResponse(scheduleId)
+    }
+
     companion object {
+        fun schedule(
+            json: String,
+            status: Int = 200,
+        ): Response<ApiResponseWorkoutScheduleResponse> =
+            Response.success(
+                status,
+                NetworkJson.decodeFromString<ApiResponseWorkoutScheduleResponse>("""{"success":true,"data":$json,"error":null}"""),
+            )
+
         fun scheduleList(items: List<String>): Response<ApiResponseWorkoutScheduleListResponse> =
             Response.success(
                 NetworkJson.decodeFromString<ApiResponseWorkoutScheduleListResponse>(

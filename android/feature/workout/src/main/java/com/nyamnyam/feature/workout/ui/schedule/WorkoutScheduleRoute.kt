@@ -20,6 +20,8 @@ fun WorkoutScheduleRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
+    // 옮기기 모드의 뒤로가기는 모드만 끝낸다(플랜 S15P31E101-332 결정 8). 나중에 등록한 쪽이 먼저 받는다
+    BackHandler(enabled = uiState.moving != null, onBack = viewModel::onMoveCancel)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
     WorkoutScheduleScreen(
         uiState = uiState,
@@ -31,5 +33,15 @@ fun WorkoutScheduleRoute(
         onStartSchedule = onStartSchedule,
         onResumeSession = onResumeSession,
         modifier = modifier,
+        onScheduleClick = viewModel::onScheduleClick,
+        onAddClick = viewModel::onAddClick,
+        onRoutinePicked = viewModel::onRoutinePicked,
+        onMoveClick = viewModel::onMoveClick,
+        onMoveConfirm = viewModel::onMoveConfirm,
+        onMoveCancel = viewModel::onMoveCancel,
+        onDeleteClick = viewModel::onDeleteClick,
+        onDeleteConfirm = viewModel::onDeleteConfirm,
+        onSheetDismissed = viewModel::onSheetDismissed,
+        onNoticeDismissed = viewModel::onNoticeDismissed,
     )
 }

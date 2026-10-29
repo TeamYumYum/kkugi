@@ -7,13 +7,17 @@ import com.nyamnyam.core.network.generated.model.ApiResponseVoid
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordDetailResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutScheduleListResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutScheduleResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutSessionUploadResponse
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
+import com.nyamnyam.core.network.generated.model.WorkoutScheduleCreateRequest
+import com.nyamnyam.core.network.generated.model.WorkoutScheduleMoveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
@@ -101,4 +105,29 @@ interface WorkoutService {
         @Query("from") from: String,
         @Query("to") to: String,
     ): Response<ApiResponseWorkoutScheduleListResponse>
+
+    /**
+     * 본인 루틴을 예정일(한국 날짜 오늘 이후)에 예약한다. 201. 멱등 키가 없어 자동 재시도하지 않는다(API 규약 7장). 응답이 유실되면 기간 조회로 확인한다.
+     * 오류: INVALID_INPUT·WORKOUT_SCHEDULE_INVALID 400(오늘 이전), UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403, WORKOUT_ROUTINE_NOT_FOUND 404
+     */
+    @POST("api/v1/workout-schedules")
+    suspend fun createSchedule(
+        @Body body: WorkoutScheduleCreateRequest,
+    ): Response<ApiResponseWorkoutScheduleResponse>
+
+    /**
+     * 미완료 일정의 예정일을 바꾼다. 과거 날짜도 된다.
+     * 오류: INVALID_INPUT·WORKOUT_SCHEDULE_INVALID 400, WORKOUT_SCHEDULE_NOT_FOUND 404, WORKOUT_SCHEDULE_ALREADY_COMPLETED 409
+     */
+    @PATCH("api/v1/workout-schedules/{scheduleId}")
+    suspend fun moveSchedule(
+        @Path("scheduleId") scheduleId: Long,
+        @Body body: WorkoutScheduleMoveRequest,
+    ): Response<ApiResponseWorkoutScheduleResponse>
+
+    /** 완료 기록이 없는 본인 일정을 지운다. 200, data는 null. 이미 지웠거나 타인 것이면 WORKOUT_SCHEDULE_NOT_FOUND 404, 완료 연결이면 409 */
+    @DELETE("api/v1/workout-schedules/{scheduleId}")
+    suspend fun deleteSchedule(
+        @Path("scheduleId") scheduleId: Long,
+    ): Response<ApiResponseVoid>
 }
