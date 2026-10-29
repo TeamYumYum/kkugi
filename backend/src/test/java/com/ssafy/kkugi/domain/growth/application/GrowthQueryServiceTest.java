@@ -7,6 +7,7 @@ import com.ssafy.kkugi.domain.growth.model.DailyJudgment;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgmentRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
+import com.ssafy.kkugi.domain.growth.model.MemberBadgeRepository;
 import com.ssafy.kkugi.domain.growth.model.StreakEntry;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgmentRepository;
 import java.time.LocalDate;
@@ -19,9 +20,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 // 플랜 S15P31E101-143 T7~T9. "이번 주"의 경계는 한국 시간 월요일 0시다(Q-GROWTH-09, REQ-NF-06).
+@org.springframework.test.context.jdbc.Sql("/growth/badge-definitions.sql")
 @SpringBootTest
 @Transactional
 class GrowthQueryServiceTest {
+    @org.springframework.beans.factory.annotation.Autowired
+    protected MemberBadgeRepository memberBadgeRepository;
 
     @Autowired private GrowthQueryService service;
     @Autowired private GrowthRecordRepository growthRecordRepository;
@@ -35,6 +39,7 @@ class GrowthQueryServiceTest {
      */
     @BeforeEach
     void cleanGrowthTables() {
+        memberBadgeRepository.deleteAllInBatch();
         dailyJudgmentRepository.deleteAllInBatch();
         weeklyJudgmentRepository.deleteAllInBatch();
         growthRecordRepository.deleteAllInBatch();

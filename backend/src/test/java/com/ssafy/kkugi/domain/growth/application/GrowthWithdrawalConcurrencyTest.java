@@ -34,7 +34,8 @@ class GrowthWithdrawalConcurrencyTest extends GrowthIntegrationTestSupport {
                     "growth_record",
                     "growth_daily_judgment",
                     "growth_weekly_judgment",
-                    "growth_member_lock");
+                    "growth_member_lock",
+                    "member_badge");
 
     @MockitoBean private MemberOnboardingStatus memberStatus;
     @Autowired private GrowthRecorder recorder;

@@ -6,6 +6,7 @@ import com.ssafy.kkugi.domain.growth.model.DailyJudgmentRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthMemberLockRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
+import com.ssafy.kkugi.domain.growth.model.MemberBadgeRepository;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgmentRepository;
 import java.time.LocalDate;
 import java.util.Set;
@@ -32,8 +33,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
  * Growth 유스케이스를 실제 DB(H2)와 실제 커밋·롤백으로 확인하는 테스트의 공통 준비. 테스트 메서드를 트랜잭션으로 감싸지 않는다. 동시 도착과 저장 실패는 저장소
  * 대역(spy)으로 일으키고, 대역은 기본으로 실제 저장소에 위임한다. MySQL REPEATABLE READ에서의 동작은 compose MySQL 대체 검증으로 본다.
  */
+@org.springframework.test.context.jdbc.Sql("/growth/badge-definitions.sql")
 @SpringBootTest
 abstract class GrowthIntegrationTestSupport {
+    @org.springframework.beans.factory.annotation.Autowired
+    protected MemberBadgeRepository memberBadgeRepository;
 
     @Autowired protected GrowthService service;
     @MockitoSpyBean protected GrowthRecordRepository growthRecordRepository;
@@ -45,6 +49,7 @@ abstract class GrowthIntegrationTestSupport {
     @BeforeEach
     @AfterEach
     void cleanGrowthTables() {
+        memberBadgeRepository.deleteAllInBatch();
         dailyJudgmentRepository.deleteAllInBatch();
         weeklyJudgmentRepository.deleteAllInBatch();
         growthRecordRepository.deleteAllInBatch();

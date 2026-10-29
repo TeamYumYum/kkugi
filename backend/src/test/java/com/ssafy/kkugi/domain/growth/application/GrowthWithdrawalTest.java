@@ -30,7 +30,8 @@ class GrowthWithdrawalTest extends GrowthIntegrationTestSupport {
                     "growth_record",
                     "growth_daily_judgment",
                     "growth_weekly_judgment",
-                    "growth_member_lock");
+                    "growth_member_lock",
+                    "member_badge");
 
     @MockitoBean private MemberOnboardingStatus memberStatus;
     @Autowired private ApplicationEventPublisher eventPublisher;
@@ -150,6 +151,10 @@ class GrowthWithdrawalTest extends GrowthIntegrationTestSupport {
         service.start(memberId, d(9, 28));
         service.applyDailyResult(memberId, d(10, 1), true);
         service.applyWeeklyResult(memberId, d(9, 28), true);
+        jdbcTemplate.update(
+                "insert into member_badge (member_id, badge_id, earned_at, evidence_streak_days, created_at) "
+                        + "select ?, id, CURRENT_TIMESTAMP, 3, CURRENT_TIMESTAMP from badge where code = 'DIET_STREAK_3_DAYS'",
+                memberId);
     }
 
     private Map<String, Integer> rowCounts(long memberId) {

@@ -23,6 +23,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 // 플랜 S15P31E101-154 T6. Member의 실제 온보딩 유스케이스가 발행한 이벤트를 Growth가 받아 꾸기를 시작하는지 끝에서 끝까지 확인한다.
 // Member 코드는 바꾸지 않고 공개 유스케이스를 부르기만 한다. 테스트를 트랜잭션으로 감싸지 않아 커밋 뒤 핸들러가 돈다.
+@org.springframework.test.context.jdbc.Sql("/growth/badge-definitions.sql")
 @SpringBootTest
 class OnboardingStartsGrowthTest {
 

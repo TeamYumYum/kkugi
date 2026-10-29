@@ -1,15 +1,20 @@
 package com.ssafy.kkugi.domain.growth.application;
 
+import com.ssafy.kkugi.domain.growth.model.Badge;
+import com.ssafy.kkugi.domain.growth.model.BadgeRepository;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgment;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgmentRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthMemberLockRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
+import com.ssafy.kkugi.domain.growth.model.MemberBadge;
+import com.ssafy.kkugi.domain.growth.model.MemberBadgeRepository;
 import com.ssafy.kkugi.domain.growth.model.StreakEntry;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgment;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgmentRepository;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -19,8 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Growth 쓰기 한 번의 시도. 메서드마다 트랜잭션 하나이고, 재시도와 경합 뒤 판단은 트랜잭션 밖의 {@link GrowthService}가 맡는다(플랜 설계 결정 9).
  *
- * <p>판정 반영은 판정 기록과 성장 기록 두 애그리거트를 한 트랜잭션에 쓴다. 같은 날짜·주의 중복을 DB 유일 제약으로 막으려면 판정 기록 저장과 스트릭 갱신이 함께
- * 커밋되거나 함께 취소되어야 하기 때문이다(모델 문서 3장).
+ * <p>판정 반영은 판정 기록과 성장 기록을 한 트랜잭션에 쓴다. 식단 마일스톤의 신규 획득 사실도 같은 트랜잭션에서 저장한다. 같은 날짜·주의 중복을 DB 유일 제약으로 막고
+ * 지급 누락을 피하려면 판정 기록 저장, 스트릭 갱신과 획득 저장이 함께 커밋되거나 함께 취소되어야 한다(모델 문서 3장·8.5절).
  *
  * <p>모든 쓰기 경로는 회원별 잠금 행을 <b>가장 먼저</b> 잡은 뒤에 판정 이력과 성장 기록을 같은 트랜잭션에서 쓴다(S15P31E101-225 설계 9·10). 잠금을
  * 먼저 잡아야 성장 기록이 아직 없는 순간에도 같은 회원의 처리가 겹치지 않는다. 잠금 뒤의 읽기·쓰기 순서는 경로마다 다르지만, 잠금이 회원별로 직렬화하므로 그 차이가 결과를
@@ -39,6 +44,9 @@ public class GrowthRecorder {
     private final WeeklyJudgmentRepository weeklyJudgmentRepository;
     private final GrowthMemberLockRepository memberLockRepository;
     private final MemberOnboardingStatus memberStatus;
+    private final BadgeRepository badgeRepository;
+    private final MemberBadgeRepository memberBadgeRepository;
+    private final GrowthAwardTime awardTime;
 
     /** 이미 성장 기록이 있으면 아무것도 바꾸지 않는다. 먼저 보관된 판정 기록이 있으면 그 기록으로 센다(규칙 1, 13). */
     @Transactional
@@ -49,9 +57,11 @@ public class GrowthRecorder {
         if (growthRecordRepository.existsByMemberId(memberId)) {
             return;
         }
-        growthRecordRepository.saveAndFlush(
+        GrowthRecord record =
                 GrowthRecord.start(
-                        memberId, startedOn, dailyHistory(memberId), weeklyHistory(memberId)));
+                        memberId, startedOn, dailyHistory(memberId), weeklyHistory(memberId));
+        growthRecordRepository.saveAndFlush(record);
+        awardDietMilestones(record);
     }
 
     /**
@@ -74,6 +84,7 @@ public class GrowthRecorder {
                 record -> {
                     record.recountDiet(dailyHistory(memberId));
                     growthRecordRepository.save(record);
+                    awardDietMilestones(record);
                 });
     }
 
@@ -154,8 +165,9 @@ public class GrowthRecorder {
         return true;
     }
 
-    /** 잠금을 잡은 트랜잭션에서 판정 기록, 성장 기록, 잠금 행 순서로 지운다. */
+    /** 잠금을 잡은 트랜잭션에서 획득 기록, 판정 기록, 성장 기록, 잠금 행 순서로 지운다. */
     private void eraseLocked(Long memberId) {
+        memberBadgeRepository.deleteAllOfMember(memberId);
         dailyJudgmentRepository.deleteAllOfMember(memberId);
         weeklyJudgmentRepository.deleteAllOfMember(memberId);
         growthRecordRepository.deleteAllOfMember(memberId);
@@ -169,6 +181,32 @@ public class GrowthRecorder {
                     record.recountWorkout(weeklyHistory(memberId));
                     growthRecordRepository.save(record);
                 });
+    }
+
+    /** Grants in the same transaction and member lock as the judgment and streak. */
+    private void awardDietMilestones(GrowthRecord record) {
+        int longest = record.getDietStreak().getLongest();
+        if (longest < 3) {
+            return;
+        }
+        List<Badge> definitions =
+                badgeRepository.findAllByCategoryAndConditionKindOrderByThresholdAsc(
+                        "DIET", "STREAK_DAYS");
+        if (!definitions.stream()
+                .map(Badge::getThreshold)
+                .toList()
+                .equals(List.of(3, 7, 30, 100))) {
+            throw new IllegalStateException("Diet milestone definitions are missing or invalid");
+        }
+        LocalDateTime earnedAt = awardTime.now();
+        for (Badge badge : definitions) {
+            if (badge.qualifiesDietStreak(longest)
+                    && !memberBadgeRepository.existsByMemberIdAndBadgeId(
+                            record.getMemberId(), badge.getId())) {
+                memberBadgeRepository.saveAndFlush(
+                        MemberBadge.awardDiet(record.getMemberId(), badge, longest, earnedAt));
+            }
+        }
     }
 
     private List<StreakEntry> dailyHistory(Long memberId) {
