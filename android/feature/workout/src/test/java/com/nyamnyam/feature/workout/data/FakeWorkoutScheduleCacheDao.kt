@@ -24,6 +24,17 @@ class FakeWorkoutScheduleCacheDao : WorkoutScheduleCacheDao {
         rows.clear()
     }
 
+    override suspend fun upsert(schedule: WorkoutScheduleCacheEntity) {
+        rows[schedule.id] = schedule
+    }
+
+    override suspend fun deleteById(
+        memberId: Long,
+        id: Long,
+    ) {
+        if (rows[id]?.memberId == memberId) rows.remove(id)
+    }
+
     override suspend fun insertAll(schedules: List<WorkoutScheduleCacheEntity>) {
         schedules.forEach { rows[it.id] = it }
     }

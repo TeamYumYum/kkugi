@@ -2,6 +2,7 @@ package com.nyamnyam.core.database
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 
@@ -44,4 +45,15 @@ interface WorkoutScheduleCacheDao {
 
     @Insert
     suspend fun insertAll(schedules: List<WorkoutScheduleCacheEntity>)
+
+    /** 일정 쓰기(예약·이동) 응답 한 행을 넣거나 같은 ID의 행을 덮어쓴다(플랜 S15P31E101-332 결정 2) */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(schedule: WorkoutScheduleCacheEntity)
+
+    /** 그 회원의 일정 하나를 지운다. 다른 회원의 행은 남긴다 */
+    @Query("DELETE FROM workout_schedule_cache WHERE memberId = :memberId AND id = :id")
+    suspend fun deleteById(
+        memberId: Long,
+        id: Long,
+    )
 }

@@ -29,9 +29,53 @@ class FakeWorkoutScheduleRepository(
 
     override suspend fun getSchedule(id: Long) = schedules.find { it.id == id }
 
+    /** 쓰기 실패를 흉내 낸다. 값이 있으면 사본을 바꾸지 않고 던진다 */
+    var writeError: Exception? = null
+
+    /** 값이 있으면 쓰기가 이 값이 완료될 때까지 기다린다. 중복 제출을 시험한다 */
+    var writeGate: CompletableDeferred<Unit>? = null
+    val writes = mutableListOf<String>()
+    private var nextId = 1000L
+
+    override suspend fun createSchedule(
+        routineId: Long,
+        date: LocalDate,
+    ): WorkoutSchedule {
+        writes += "create $routineId $date"
+        writeGate?.await()
+        writeError?.let { throw it }
+        return WorkoutSchedule(nextId++, routineId, date, false).also { schedules += it }
+    }
+
+    override suspend fun moveSchedule(
+        id: Long,
+        date: LocalDate,
+    ): WorkoutSchedule {
+        writes += "move $id $date"
+        writeGate?.await()
+        writeError?.let { throw it }
+        val index = schedules.indexOfFirst { it.id == id }
+        return schedules[index].copy(scheduledDate = date).also { schedules[index] = it }
+    }
+
+    override suspend fun deleteSchedule(id: Long) {
+        writes += "delete $id"
+        writeGate?.await()
+        writeError?.let { throw it }
+        schedules.removeAll { it.id == id }
+    }
+
+    /** 값이 있으면 다음 갱신 한 번이 이 값이 완료될 때까지 기다린다. 응답은 요청할 때의 [refreshed]다(낡은 응답을 흉내 낸다) */
+    var refreshGate: CompletableDeferred<Unit>? = null
+
     override suspend fun refreshSchedules() {
         refreshCount++
+        val response = refreshed
+        refreshGate?.let {
+            refreshGate = null
+            it.await()
+        }
         refreshError?.let { throw it }
-        refreshed?.let { schedules = it.toMutableList() }
+        response?.let { schedules = it.toMutableList() }
     }
 }

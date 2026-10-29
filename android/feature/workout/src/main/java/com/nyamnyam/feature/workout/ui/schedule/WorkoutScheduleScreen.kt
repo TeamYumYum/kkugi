@@ -30,9 +30,13 @@ import com.nyamnyam.designsystem.component.KkugiAppBar
 import com.nyamnyam.designsystem.component.KkugiAppBarTextAction
 import com.nyamnyam.designsystem.component.KkugiBadge
 import com.nyamnyam.designsystem.component.KkugiBadgeTone
+import com.nyamnyam.designsystem.component.KkugiBottomCta
+import com.nyamnyam.designsystem.component.KkugiBottomCtaStyle
 import com.nyamnyam.designsystem.component.KkugiButton
 import com.nyamnyam.designsystem.component.KkugiButtonSize
 import com.nyamnyam.designsystem.component.KkugiButtonVariant
+import com.nyamnyam.designsystem.component.KkugiCallout
+import com.nyamnyam.designsystem.component.KkugiCalloutTone
 import com.nyamnyam.designsystem.component.KkugiChipTabs
 import com.nyamnyam.designsystem.component.KkugiIconButton
 import com.nyamnyam.designsystem.component.KkugiListItem
@@ -51,6 +55,7 @@ import java.util.Locale
 /**
  * 상태와 콜백만 받는 무상태 날짜별 일정 화면(규칙 screen-no-viewmodel-param, 시안 1판 1-2·1-3·2-1·2-2).
  * 한 날짜에 일정이 여럿일 수 있어 brandSolid 주 행동을 두지 않고 줄마다 small 버튼을 둔다(D03).
+ * 예정·미수행 일정 줄을 누르면 옮기기·지우기, 오늘 이후 날짜에는 일정 추가가 있다. 옮기기 모드에서는 하단 확정 버튼만 주 행동이다(시안 S15P31E101-332 1판).
  */
 @Composable
 fun WorkoutScheduleScreen(
@@ -63,16 +68,37 @@ fun WorkoutScheduleScreen(
     onStartSchedule: (Long) -> Unit,
     onResumeSession: () -> Unit,
     modifier: Modifier = Modifier,
+    onScheduleClick: (Long) -> Unit = {},
+    onAddClick: () -> Unit = {},
+    onRoutinePicked: (Long) -> Unit = {},
+    onMoveClick: () -> Unit = {},
+    onMoveConfirm: () -> Unit = {},
+    onMoveCancel: () -> Unit = {},
+    onDeleteClick: () -> Unit = {},
+    onDeleteConfirm: () -> Unit = {},
+    onSheetDismissed: () -> Unit = {},
+    onNoticeDismissed: () -> Unit = {},
 ) {
     val spacing = KkugiTheme.spacing
+    val moving = uiState.moving
     Column(modifier = modifier.fillMaxSize()) {
         KkugiAppBar(
-            title = stringResource(R.string.schedule_title),
-            onBack = onBack,
+            title = stringResource(if (moving != null) R.string.schedule_move else R.string.schedule_title),
+            onBack = if (moving != null) onMoveCancel else onBack,
             actions = {
-                if (!uiState.isRefreshing) KkugiAppBarTextAction(text = stringResource(R.string.schedule_refresh), onClick = onRefresh)
+                if (moving == null && !uiState.isRefreshing) {
+                    KkugiAppBarTextAction(text = stringResource(R.string.schedule_refresh), onClick = onRefresh)
+                }
             },
         )
+        if (moving != null) {
+            KkugiCallout(
+                title = moving.routineName ?: stringResource(R.string.schedule_routine_missing),
+                text = stringResource(R.string.schedule_move_guide, MONTH_DAY_FORMAT.format(moving.from)),
+                tone = KkugiCalloutTone.Informative,
+                modifier = Modifier.padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
+            )
+        }
         WeekHeader(uiState, onPreviousWeek, onNextWeek)
         val dates = uiState.weekDates
         KkugiChipTabs(
@@ -92,13 +118,47 @@ fun WorkoutScheduleScreen(
                 when {
                     shown.isNotEmpty() ->
                         items(shown, key = { it.scheduleId }) { item ->
-                            ScheduleRow(item, onStartSchedule, onResumeSession)
+                            val editable = moving == null && !uiState.isSubmitting && item.canEdit
+                            ScheduleRow(
+                                item = item,
+                                // 쓰기 중에는 시작도 막는다. 지우는 일정으로 운동을 시작하지 않게 한다(리뷰 F1)
+                                actionsEnabled = moving == null && !uiState.isSubmitting,
+                                onClick = if (editable) ({ onScheduleClick(item.scheduleId) }) else null,
+                                onStartSchedule = onStartSchedule,
+                                onResumeSession = onResumeSession,
+                            )
                         }
                     uiState.isDateLoading || uiState.isRefreshing -> item { LoadingRow() }
-                    else -> item { EmptyDay() }
+                    else -> item { EmptyDay(onAdd = if (uiState.canAdd) onAddClick else null) }
+                }
+                if (shown.isNotEmpty() && uiState.canAdd) {
+                    item {
+                        KkugiButton(
+                            text = stringResource(R.string.schedule_add),
+                            onClick = onAddClick,
+                            size = KkugiButtonSize.Medium,
+                            variant = KkugiButtonVariant.NeutralOutline,
+                            enabled = !uiState.isSubmitting,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
+                        )
+                    }
                 }
             }
-            if (uiState.refreshFailed) {
+            val notice = uiState.notice
+            if (notice != null) {
+                KkugiSnackbar(
+                    message = stringResource(notice.message()),
+                    actionLabel =
+                        stringResource(
+                            if (notice == ScheduleNotice.CREATE_UNCONFIRMED) R.string.schedule_refresh else R.string.schedule_notice_close,
+                        ),
+                    onAction = {
+                        onNoticeDismissed()
+                        if (notice == ScheduleNotice.CREATE_UNCONFIRMED) onRefresh()
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(spacing.globalGutter),
+                )
+            } else if (uiState.refreshFailed) {
                 KkugiSnackbar(
                     message = stringResource(R.string.schedule_refresh_failed),
                     actionLabel = stringResource(R.string.schedule_retry),
@@ -107,8 +167,46 @@ fun WorkoutScheduleScreen(
                 )
             }
         }
+        if (moving != null) {
+            KkugiBottomCta(style = KkugiBottomCtaStyle.Line) {
+                KkugiButton(
+                    text = stringResource(R.string.schedule_cancel),
+                    onClick = onMoveCancel,
+                    variant = KkugiButtonVariant.NeutralWeak,
+                )
+                KkugiButton(
+                    text = stringResource(R.string.schedule_move_confirm, MONTH_DAY_FORMAT.format(uiState.selectedDate)),
+                    onClick = onMoveConfirm,
+                    enabled = uiState.canConfirmMove,
+                    loading = uiState.isSubmitting,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+    uiState.sheet?.let { sheet ->
+        ScheduleSheetHost(
+            sheet = sheet,
+            isSubmitting = uiState.isSubmitting,
+            onDismiss = onSheetDismissed,
+            onMoveClick = onMoveClick,
+            onDeleteClick = onDeleteClick,
+            onDeleteConfirm = onDeleteConfirm,
+            onRoutinePicked = onRoutinePicked,
+        )
     }
 }
+
+private fun ScheduleNotice.message(): Int =
+    when (this) {
+        ScheduleNotice.OFFLINE -> R.string.schedule_notice_offline
+        ScheduleNotice.CREATE_UNCONFIRMED -> R.string.schedule_notice_create_unconfirmed
+        ScheduleNotice.INVALID_DATE -> R.string.schedule_notice_invalid_date
+        ScheduleNotice.ROUTINE_GONE -> R.string.schedule_notice_routine_gone
+        ScheduleNotice.SCHEDULE_GONE -> R.string.schedule_notice_schedule_gone
+        ScheduleNotice.COMPLETED -> R.string.schedule_notice_completed
+        ScheduleNotice.FAILED -> R.string.schedule_notice_failed
+    }
 
 @Composable
 private fun WeekHeader(
@@ -146,6 +244,8 @@ private fun WeekHeader(
 @Composable
 private fun ScheduleRow(
     item: ScheduleItem,
+    actionsEnabled: Boolean,
+    onClick: (() -> Unit)?,
     onStartSchedule: (Long) -> Unit,
     onResumeSession: () -> Unit,
 ) {
@@ -184,11 +284,13 @@ private fun ScheduleRow(
                         onClick = onClick,
                         size = KkugiButtonSize.Small,
                         variant = KkugiButtonVariant.NeutralWeak,
+                        enabled = actionsEnabled,
                         modifier = Modifier.semantics { contentDescription = description },
                     )
                 }
             }
         },
+        onClick = onClick,
     )
 }
 
@@ -203,9 +305,9 @@ private fun LoadingRow() {
     }
 }
 
-/** 빈 상태: 1.5 점선 빈 칸과 한 줄 안내. 일정 만들기는 범위 밖이라 버튼을 두지 않는다(플랜 Q1) */
+/** 빈 상태: 1.5 점선 빈 칸과 한 줄 안내. 오늘 이후 날짜면 "일정 추가" 버튼 하나를 둔다(D49) */
 @Composable
-private fun EmptyDay() {
+private fun EmptyDay(onAdd: (() -> Unit)?) {
     val stroke = KkugiTheme.colors.strokeNeutralWeak
     val radius = KkugiTheme.radius.r4
     Box(
@@ -226,13 +328,27 @@ private fun EmptyDay() {
                 }.padding(horizontal = KkugiTheme.spacing.x4, vertical = KkugiTheme.spacing.x6),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = stringResource(R.string.schedule_empty_day), style = KkugiTheme.typography.t5, color = KkugiTheme.colors.fgNeutralMuted)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x3)) {
+            Text(
+                text = stringResource(R.string.schedule_empty_day),
+                style = KkugiTheme.typography.t5,
+                color = KkugiTheme.colors.fgNeutralMuted,
+            )
+            if (onAdd != null) {
+                KkugiButton(
+                    text = stringResource(R.string.schedule_add),
+                    onClick = onAdd,
+                    size = KkugiButtonSize.Medium,
+                    variant = KkugiButtonVariant.NeutralOutline,
+                )
+            }
+        }
     }
 }
 
 private val CHIP_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("E d", Locale.KOREAN)
 private val DAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KOREAN)
-private val MONTH_DAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN)
+internal val MONTH_DAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN)
 
 @Preview(showBackground = true)
 @Composable

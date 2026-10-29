@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.workout.ui.schedule
 
+import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.workout.data.FakeRoutineRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutSessionRepository
@@ -13,6 +14,7 @@ import com.nyamnyam.feature.workout.data.model.WeightType
 import com.nyamnyam.feature.workout.data.model.WorkoutSchedule
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
+import com.nyamnyam.feature.workout.data.model.scheduleWindow
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,11 +22,13 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -248,6 +252,434 @@ class WorkoutScheduleViewModelTest {
                     .map { it.scheduleId },
             )
         }
+
+    /** 플랜 S15P31E101-332 T8. 오늘 고른 루틴을 바로 예약하면 시트가 닫히고 목록에 보인다 */
+    @Test
+    fun createShowsNewSchedule() =
+        runTest {
+            val schedules = FakeWorkoutScheduleRepository()
+            val vm = viewModel(schedules)
+            advanceUntilIdle()
+
+            vm.onAddClick()
+            advanceUntilIdle()
+            val sheet = vm.uiState.value.sheet as ScheduleSheet.Add
+            assertEquals(listOf(RoutineOption(1, "상체 A", 2, 4)), sheet.routines)
+
+            vm.onRoutinePicked(1)
+            advanceUntilIdle()
+
+            assertEquals(listOf("create 1 $today"), schedules.writes)
+            assertNull(vm.uiState.value.sheet)
+            assertEquals(
+                listOf("상체 A"),
+                vm.uiState.value.visibleItems
+                    .map { it.routineName },
+            )
+        }
+
+    /** T9. 지난 날짜에는 예약 진입이 없다(D49) */
+    @Test
+    fun pastDateCannotAdd() =
+        runTest {
+            val schedules = FakeWorkoutScheduleRepository()
+            val vm = viewModel(schedules)
+            advanceUntilIdle()
+
+            vm.onDateSelected(today.minusDays(1))
+            advanceUntilIdle()
+            vm.onAddClick()
+            advanceUntilIdle()
+
+            assertFalse(vm.uiState.value.canAdd)
+            assertNull(vm.uiState.value.sheet)
+            vm.onRoutinePicked(1)
+            advanceUntilIdle()
+            assertTrue(schedules.writes.isEmpty())
+        }
+
+    /** T10. 미수행 일정을 오늘로 옮기면 모드가 끝나고 오늘 목록에 보인다 */
+    @Test
+    fun moveMissedToToday() =
+        runTest {
+            val monday = LocalDate.of(2026, 10, 26)
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(1, 1, monday, false)))
+            val vm = viewModel(schedules)
+            advanceUntilIdle()
+
+            startMoving(vm, 1, monday)
+            vm.onDateSelected(today)
+            advanceUntilIdle()
+            vm.onMoveConfirm()
+            advanceUntilIdle()
+
+            assertEquals(listOf("move 1 $today"), schedules.writes)
+            assertNull(vm.uiState.value.moving)
+            assertEquals(
+                listOf(1L),
+                vm.uiState.value.visibleItems
+                    .map { it.scheduleId },
+            )
+        }
+
+    /** T11. 원래 날짜나 받는 기간 밖으로는 확정하지 못한다 */
+    @Test
+    fun moveNeedsOtherDateInsideWindow() =
+        runTest {
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(1, 1, today, false)))
+            val vm = viewModel(schedules)
+            advanceUntilIdle()
+
+            startMoving(vm, 1, today)
+            assertFalse(vm.uiState.value.canConfirmMove)
+            vm.onMoveConfirm()
+
+            vm.onDateSelected(
+                vm.uiState.value.window.start
+                    .minusDays(1),
+            )
+            assertFalse(vm.uiState.value.canConfirmMove)
+            vm.onMoveConfirm()
+            advanceUntilIdle()
+
+            assertTrue(schedules.writes.isEmpty())
+            assertEquals(
+                1L,
+                vm.uiState.value.moving
+                    ?.scheduleId,
+            )
+        }
+
+    /** T12. 지우기를 확인하면 목록에서 사라진다 */
+    @Test
+    fun deleteRemovesFromList() =
+        runTest {
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(1, 1, today, false)))
+            val vm = viewModel(schedules)
+            advanceUntilIdle()
+
+            vm.onScheduleClick(1)
+            vm.onDeleteClick()
+            assertTrue(vm.uiState.value.sheet is ScheduleSheet.DeleteConfirm)
+            vm.onDeleteConfirm()
+            advanceUntilIdle()
+
+            assertEquals(listOf("delete 1"), schedules.writes)
+            assertTrue(
+                vm.uiState.value.visibleItems
+                    .isEmpty(),
+            )
+            assertNull(vm.uiState.value.sheet)
+        }
+
+    /** T13. 연결 실패·서버 거절이면 사본과 목록이 그대로이고 종류별로 안내한다 */
+    @Test
+    fun failuresKeepListAndNotify() =
+        runTest {
+            val cases =
+                listOf(
+                    ApiException(null, ApiException.NETWORK) to ScheduleNotice.OFFLINE,
+                    ApiException(400, "WORKOUT_SCHEDULE_INVALID") to ScheduleNotice.INVALID_DATE,
+                    ApiException(404, "WORKOUT_ROUTINE_NOT_FOUND") to ScheduleNotice.ROUTINE_GONE,
+                    ApiException(500, "INTERNAL_ERROR") to ScheduleNotice.FAILED,
+                )
+            for ((error, notice) in cases) {
+                val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(1, 1, today, false)))
+                schedules.writeError = error
+                val vm = viewModel(schedules)
+                advanceUntilIdle()
+
+                vm.onAddClick()
+                advanceUntilIdle()
+                vm.onRoutinePicked(1)
+                advanceUntilIdle()
+                // 예약의 연결 오류는 응답만 잃었을 수 있어 따로 안내한다(리뷰 F6)
+                assertEquals(if (notice == ScheduleNotice.OFFLINE) ScheduleNotice.CREATE_UNCONFIRMED else notice, vm.uiState.value.notice)
+
+                vm.onNoticeDismissed()
+                startMoving(vm, 1, today)
+                vm.onDateSelected(today.plusDays(1))
+                vm.onMoveConfirm()
+                advanceUntilIdle()
+                assertEquals(notice, vm.uiState.value.notice)
+                assertNull(vm.uiState.value.moving)
+
+                vm.onDateSelected(today)
+                advanceUntilIdle()
+                vm.onScheduleClick(1)
+                vm.onDeleteClick()
+                vm.onDeleteConfirm()
+                advanceUntilIdle()
+                assertEquals(notice, vm.uiState.value.notice)
+
+                assertEquals(listOf(WorkoutSchedule(1, 1, today, false)), schedules.schedules)
+                assertEquals(
+                    listOf(1L),
+                    vm.uiState.value.visibleItems
+                        .map { it.scheduleId },
+                )
+            }
+        }
+
+    /** T14. 이 폰에서 진행 중이거나 완료한 일정은 옮기기·지우기를 열지 않고, 옮기기 모드였어도 보내지 않는다 */
+    @Test
+    fun startedOrCompletedCannotBeEdited() =
+        runTest {
+            val schedules =
+                FakeWorkoutScheduleRepository(
+                    mutableListOf(
+                        WorkoutSchedule(1, 1, today, false),
+                        WorkoutSchedule(2, 1, today, true),
+                        WorkoutSchedule(3, 1, today, false),
+                    ),
+                )
+            val sessions = FakeWorkoutSessionRepository(active = session("p", scheduleId = 1, WorkoutSessionState.IN_PROGRESS, null))
+            val vm = viewModel(schedules, sessions = sessions)
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(false, false, true),
+                vm.uiState.value.visibleItems
+                    .map { it.canEdit },
+            )
+            vm.onScheduleClick(1)
+            vm.onScheduleClick(2)
+            assertNull(vm.uiState.value.sheet)
+
+            // 옮기기 모드에 들어간 뒤 이 폰에서 시작했다
+            startMoving(vm, 3, today)
+            sessions.active = session("q", scheduleId = 3, WorkoutSessionState.IN_PROGRESS, null)
+            vm.onDateSelected(today.plusDays(1))
+            vm.onMoveConfirm()
+            advanceUntilIdle()
+
+            assertTrue(schedules.writes.isEmpty())
+            assertEquals(ScheduleNotice.COMPLETED, vm.uiState.value.notice)
+        }
+
+    /** T15. 서버가 이미 완료(409)라고 하면 안내하고 일정을 새로 받는다(결정 6) */
+    @Test
+    fun alreadyCompletedRefreshes() =
+        runTest {
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(1, 1, today, false)))
+            val vm = viewModel(schedules)
+            advanceUntilIdle()
+            val refreshesBefore = schedules.refreshCount
+            schedules.writeError = ApiException(409, "WORKOUT_SCHEDULE_ALREADY_COMPLETED")
+            schedules.refreshed = listOf(WorkoutSchedule(1, 1, today, true))
+
+            vm.onScheduleClick(1)
+            vm.onDeleteClick()
+            vm.onDeleteConfirm()
+            advanceUntilIdle()
+
+            assertEquals(ScheduleNotice.COMPLETED, vm.uiState.value.notice)
+            assertEquals(refreshesBefore + 1, schedules.refreshCount)
+            assertEquals(
+                listOf(ScheduleStatus.COMPLETED),
+                vm.uiState.value.visibleItems
+                    .map { it.status },
+            )
+        }
+
+    /** T16. 보내는 동안 같은 제출을 다시 받지 않는다(예약·이동·삭제) */
+    @Test
+    fun duplicateSubmitIsIgnored() =
+        runTest {
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(1, 1, today, false)))
+            val gate = CompletableDeferred<Unit>()
+            schedules.writeGate = gate
+            val vm = viewModel(schedules)
+            advanceUntilIdle()
+
+            vm.onAddClick()
+            advanceUntilIdle()
+            vm.onRoutinePicked(1)
+            vm.onRoutinePicked(1)
+            assertTrue(vm.uiState.value.isSubmitting)
+            vm.onScheduleClick(1)
+            assertNull(vm.uiState.value.sheet)
+            runCurrent()
+            assertEquals(1, schedules.writes.size)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.isSubmitting)
+
+            schedules.writeGate = CompletableDeferred()
+            startMoving(vm, 1, today)
+            vm.onDateSelected(today.plusDays(1))
+            vm.onMoveConfirm()
+            assertFalse(vm.uiState.value.canConfirmMove)
+            vm.onMoveConfirm()
+            runCurrent()
+            assertEquals(2, schedules.writes.size)
+            schedules.writeGate?.complete(Unit)
+            advanceUntilIdle()
+
+            schedules.writeGate = CompletableDeferred()
+            vm.onDateSelected(today.plusDays(1))
+            advanceUntilIdle()
+            vm.onScheduleClick(1)
+            vm.onDeleteClick()
+            vm.onDeleteConfirm()
+            vm.onDeleteConfirm()
+            runCurrent()
+            assertEquals(listOf("create 1 $today", "move 1 ${today.plusDays(1)}", "delete 1"), schedules.writes)
+            schedules.writeGate?.complete(Unit)
+            advanceUntilIdle()
+        }
+
+    /** T17. 옮기기 모드의 취소는 모드만 끝낸다 */
+    @Test
+    fun moveCancelSendsNothing() =
+        runTest {
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(1, 1, today, false)))
+            val vm = viewModel(schedules)
+            advanceUntilIdle()
+
+            startMoving(vm, 1, today)
+            vm.onDateSelected(today.plusDays(1))
+            vm.onMoveCancel()
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.moving)
+            assertTrue(schedules.writes.isEmpty())
+        }
+
+    /** 리뷰 F3. 갱신 중에 409가 오면 그 갱신이 낡은 응답을 반영한 뒤 한 번 더 받아 "완료"로 보인다 */
+    @Test
+    fun alreadyCompletedDuringRefreshRefreshesAgain() =
+        runTest {
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(1, 1, today, false)))
+            // 진입 갱신은 아직 미완료인 서버 상태를 붙잡고 있다
+            schedules.refreshed = listOf(WorkoutSchedule(1, 1, today, false))
+            val gate = CompletableDeferred<Unit>()
+            schedules.refreshGate = gate
+            val vm = viewModel(schedules)
+            runCurrent()
+            assertTrue(vm.uiState.value.isRefreshing)
+
+            schedules.writeError = ApiException(409, "WORKOUT_SCHEDULE_ALREADY_COMPLETED")
+            schedules.refreshed = listOf(WorkoutSchedule(1, 1, today, true))
+            vm.onScheduleClick(1)
+            vm.onDeleteClick()
+            vm.onDeleteConfirm()
+            runCurrent()
+            assertEquals(ScheduleNotice.COMPLETED, vm.uiState.value.notice)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(2, schedules.refreshCount)
+            assertEquals(
+                listOf(ScheduleStatus.COMPLETED),
+                vm.uiState.value.visibleItems
+                    .map { it.status },
+            )
+        }
+
+    /** 리뷰 F4. onResume 없이 한국 자정을 넘기면 어제가 된 날짜에는 예약하지 않고, 이동은 새 기간으로 판단한다 */
+    @Test
+    fun midnightWithoutResumeBlocksPastDate() =
+        runTest {
+            val clock = MutableClock(Instant.parse("2026-10-28T14:59:00Z"))
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(1, 1, today, false)))
+            val vm = viewModel(schedules, clock = clock)
+            advanceUntilIdle()
+
+            vm.onAddClick()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.sheet is ScheduleSheet.Add)
+            clock.now = Instant.parse("2026-10-28T15:01:00Z")
+            vm.onRoutinePicked(1)
+            advanceUntilIdle()
+
+            assertTrue(schedules.writes.isEmpty())
+            assertEquals(ScheduleNotice.INVALID_DATE, vm.uiState.value.notice)
+            assertEquals(today.plusDays(1), vm.uiState.value.today)
+
+            // 새 오늘 기준 기간의 첫날 하루 전(옛 기간의 첫날)으로는 옮기지 않는다
+            startMoving(vm, 1, today)
+            val oldWindowStart = scheduleWindow(today).start
+            vm.onDateSelected(oldWindowStart)
+            clock.now = Instant.parse("2026-10-28T15:02:00Z")
+            vm.onMoveConfirm()
+            advanceUntilIdle()
+            assertTrue(schedules.writes.isEmpty())
+        }
+
+    /** 리뷰 F5. 옮기기 모드·지우기 확인에 들어간 뒤 갱신으로 서버 완료가 되면 보내지 않는다 */
+    @Test
+    fun serverCompletedAfterEntryIsNotSent() =
+        runTest {
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(1, 1, today, false)))
+            val vm = viewModel(schedules)
+            advanceUntilIdle()
+
+            startMoving(vm, 1, today)
+            schedules.schedules[0] = WorkoutSchedule(1, 1, today, true)
+            vm.onDateSelected(today.plusDays(1))
+            vm.onMoveConfirm()
+            advanceUntilIdle()
+            assertEquals(ScheduleNotice.COMPLETED, vm.uiState.value.notice)
+
+            schedules.schedules[0] = WorkoutSchedule(1, 1, today, false)
+            vm.onNoticeDismissed()
+            vm.onDateSelected(today)
+            advanceUntilIdle()
+            vm.onScheduleClick(1)
+            vm.onDeleteClick()
+            schedules.schedules[0] = WorkoutSchedule(1, 1, today, true)
+            vm.onDeleteConfirm()
+            advanceUntilIdle()
+
+            assertTrue(schedules.writes.isEmpty())
+            assertEquals(ScheduleNotice.COMPLETED, vm.uiState.value.notice)
+        }
+
+    /** 리뷰 F6. 예약 응답이 유실되면 결과 미확인으로 안내하고, 새로고침하면 서버에 생긴 일정이 보인다 */
+    @Test
+    fun lostCreateResponseAsksToRefresh() =
+        runTest {
+            val schedules = FakeWorkoutScheduleRepository()
+            schedules.writeError = ApiException(null, ApiException.NETWORK)
+            val vm = viewModel(schedules)
+            advanceUntilIdle()
+
+            vm.onAddClick()
+            advanceUntilIdle()
+            vm.onRoutinePicked(1)
+            advanceUntilIdle()
+            assertEquals(ScheduleNotice.CREATE_UNCONFIRMED, vm.uiState.value.notice)
+
+            schedules.refreshed = listOf(WorkoutSchedule(7, 1, today, false))
+            vm.onNoticeDismissed()
+            vm.onRefresh()
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(7L),
+                vm.uiState.value.visibleItems
+                    .map { it.scheduleId },
+            )
+        }
+
+    /** [date]에서 일정 줄을 눌러 옮기기 모드에 들어간다 */
+    private fun TestScope.startMoving(
+        vm: WorkoutScheduleViewModel,
+        id: Long,
+        date: LocalDate,
+    ) {
+        vm.onDateSelected(date)
+        advanceUntilIdle()
+        vm.onScheduleClick(id)
+        vm.onMoveClick()
+        assertEquals(
+            id,
+            vm.uiState.value.moving
+                ?.scheduleId,
+        )
+    }
 
     private fun session(
         clientId: String,

@@ -1,6 +1,10 @@
 package com.nyamnyam.feature.workout.ui.schedule
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -69,5 +73,91 @@ class WorkoutScheduleScreenTest {
         // 완료 일정(코어)에는 버튼이 없으므로 시작 요청은 늦게 시작·시작 두 번뿐이다
         assertEquals(listOf(1L, 4L), started)
         assertEquals(1, resumed)
+    }
+
+    /** 플랜 S15P31E101-332 T18. 예정 줄은 옮기기·지우기 시트를 열고, 완료 줄은 누를 수 없고, 빈 미래 날짜에는 일정 추가가 있다 */
+    @Test
+    fun editSheetAndAddEntry() {
+        val today = LocalDate.of(2026, 10, 28)
+        var state by mutableStateOf(
+            WorkoutScheduleUiState(
+                today = today,
+                weekStart = LocalDate.of(2026, 10, 26),
+                selectedDate = today,
+                window = scheduleWindow(today),
+                items =
+                    listOf(
+                        ScheduleItem(1, "가슴", 1, 3, ScheduleStatus.PLANNED, null),
+                        ScheduleItem(2, "코어", 2, 4, ScheduleStatus.COMPLETED, null),
+                    ),
+                itemsDate = today,
+            ),
+        )
+        val clicked = mutableListOf<Long>()
+        var added = 0
+        composeRule.setContent {
+            KkugiTheme {
+                WorkoutScheduleScreen(
+                    uiState = state,
+                    onBack = {},
+                    onRefresh = {},
+                    onPreviousWeek = {},
+                    onNextWeek = {},
+                    onDateSelected = {},
+                    onStartSchedule = {},
+                    onResumeSession = {},
+                    onScheduleClick = { id ->
+                        clicked += id
+                        state = state.copy(sheet = ScheduleSheet.Edit(state.items.first { it.scheduleId == id }, today))
+                    },
+                    onAddClick = { added++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("코어").performClick()
+        composeRule.onNodeWithText("가슴").performClick()
+        assertEquals(listOf(1L), clicked)
+        composeRule.onNodeWithText("날짜 옮기기").assertIsDisplayed()
+        composeRule.onNodeWithText("지우기").assertIsDisplayed()
+
+        val friday = LocalDate.of(2026, 10, 30)
+        state = state.copy(sheet = null, selectedDate = friday, items = emptyList(), itemsDate = friday)
+        composeRule.onNodeWithText("이 날짜에는 일정이 없어요.").assertIsDisplayed()
+        composeRule.onNodeWithText("일정 추가").performClick()
+        assertEquals(1, added)
+    }
+
+    /** 리뷰 F1. 쓰기를 보내는 중에는(옮기기 모드를 취소로 빠져나온 뒤에도) 시작 버튼이 꺼져 시작하지 않는다 */
+    @Test
+    fun startDisabledWhileSubmitting() {
+        val today = LocalDate.of(2026, 10, 28)
+        val started = mutableListOf<Long>()
+        composeRule.setContent {
+            KkugiTheme {
+                WorkoutScheduleScreen(
+                    uiState =
+                        WorkoutScheduleUiState(
+                            today = today,
+                            weekStart = LocalDate.of(2026, 10, 26),
+                            selectedDate = today,
+                            window = scheduleWindow(today),
+                            items = listOf(ScheduleItem(1, "가슴", 1, 3, ScheduleStatus.PLANNED, null)),
+                            itemsDate = today,
+                            isSubmitting = true,
+                        ),
+                    onBack = {},
+                    onRefresh = {},
+                    onPreviousWeek = {},
+                    onNextWeek = {},
+                    onDateSelected = {},
+                    onStartSchedule = { started += it },
+                    onResumeSession = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("가슴 시작").assertIsNotEnabled().performClick()
+        assertEquals(emptyList<Long>(), started)
     }
 }

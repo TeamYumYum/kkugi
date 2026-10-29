@@ -75,6 +75,32 @@ class WorkoutScheduleCacheDaoTest {
             assertEquals(listOf(1L, 2L), dao.getBetween(1, "2026-01-01", "2027-12-31").map { it.id })
         }
 
+    /** 플랜 S15P31E101-332 대체 검증. 쓰기 응답 한 행을 넣거나 덮어쓴다 */
+    @Test
+    fun upsertInsertsOrReplacesById() =
+        runBlocking {
+            dao.replaceAll(listOf(row(1, "2026-10-26"), row(2, "2026-10-27")))
+
+            dao.upsert(row(1, "2026-10-30"))
+            dao.upsert(row(3, "2026-10-28"))
+
+            assertEquals(listOf(2L, 3L, 1L), dao.getBetween(1, "2026-01-01", "2027-12-31").map { it.id })
+            assertEquals(row(1, "2026-10-30"), dao.getById(1, 1))
+        }
+
+    /** 플랜 S15P31E101-332 대체 검증. 그 회원의 행만 지운다 */
+    @Test
+    fun deleteByIdOnlyTouchesThatMember() =
+        runBlocking {
+            dao.replaceAll(listOf(row(1, "2026-10-26"), row(2, "2026-10-27", member = 2)))
+
+            dao.deleteById(1, 1)
+            dao.deleteById(1, 2)
+
+            assertNull(dao.getById(1, 1))
+            assertEquals(row(2, "2026-10-27", member = 2), dao.getById(2, 2))
+        }
+
     private fun row(
         id: Long,
         date: String,
