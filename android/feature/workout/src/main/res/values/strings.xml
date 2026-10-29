@@ -128,6 +128,15 @@
     <string name="session_rest_extend">+30초</string>
     <string name="session_rest_skip">건너뛰기</string>
     <string name="session_rest_over">휴식이 끝났어요. 다음 세트를 시작하세요.</string>
+    <!-- 휴식 끝 알림(S15P31E101-327, 시안 3장) -->
+    <string name="rest_alert_channel_name">휴식 알림</string>
+    <string name="rest_alert_channel_description">휴식 시간이 끝나면 진동으로 알려 드려요.</string>
+    <string name="rest_alert_title">휴식이 끝났어요</string>
+    <string name="rest_alert_text">다음 세트를 시작하세요.</string>
+    <string name="rest_alert_notification_off">알림을 허용하면 화면이 꺼져 있어도 휴식이 끝날 때 알려 드려요.</string>
+    <string name="rest_alert_allow_notification">알림 허용</string>
+    <string name="rest_alert_exact_alarm_off">알람 권한을 허용하면 휴식이 끝나는 시각에 맞춰 알려 드려요. 허용하지 않으면 늦게 알릴 수 있어요.</string>
+    <string name="rest_alert_open_alarm_settings">권한 설정</string>
     <string name="session_empty">종목을 추가해 기록을 시작하세요.</string>
     <string name="session_all_done">예정한 세트를 모두 마쳤어요. 세트나 종목을 추가하거나 운동을 끝내세요.</string>
     <string name="session_notice_already_in_progress">진행 중인 운동이 있어 이어서 기록해요. 새로 시작하려면 지금 운동을 끝내거나 취소하세요.</string>

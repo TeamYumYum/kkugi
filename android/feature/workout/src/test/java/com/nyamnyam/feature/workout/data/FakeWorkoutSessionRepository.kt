@@ -34,7 +34,13 @@ class FakeWorkoutSessionRepository(
     /** 시작이 거절된 뒤 진행 중 조회가 돌려줄 세션(다른 화면이 먼저 시작한 경우) */
     var activeAfterRejectedStart: WorkoutSession? = null
 
-    override suspend fun getActiveSession(): WorkoutSession? = active
+    /** 값이 있으면 진행 중 조회를 이것이 완료될 때까지 보류한다. 휴식 알림 수신 중 취소·복귀를 끼워 넣는다(-327 리뷰 B) */
+    var activeGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun getActiveSession(): WorkoutSession? {
+        activeGate?.await()
+        return active
+    }
 
     /** 일정에서 시작해 종료한 세션. 진행 중 세션은 [active]가 함께 맡는다 */
     var finishedScheduleSessions: List<WorkoutSession> = emptyList()

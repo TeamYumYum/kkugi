@@ -154,3 +154,9 @@ enum class WorkoutSessionNotice {
     /** 일정 사본에 없는 일정이다(갱신으로 사라짐) */
     SCHEDULE_GONE,
 }
+
+/**
+ * 휴식 끝 알림에 필요한 권한 상태(S15P31E101-327 결정 11·12). 알림이 꺼져 있으면 정확한 알람보다 먼저 안내한다.
+ * CHANNEL_OFF는 앱 알림은 켜져 있지만 "휴식 알림" 채널만 꺼진 상태다. 안내 문구는 알림 꺼짐과 같고 채널 설정을 연다(리뷰 D)
+ */
+enum class RestAlertPermission { GRANTED, NOTIFICATION_OFF, CHANNEL_OFF, EXACT_ALARM_OFF }
