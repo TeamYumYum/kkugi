@@ -58,7 +58,7 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 | `AUTH_JWT_SECRET` | 필수 | 예 | (없음, 없으면 기동 실패) | 액세스·리프레시 토큰 HS256 서명 키. 32바이트 이상 |
 | `AUTH_ACCESS_TTL_MINUTES` | 선택 | 아니오 | `30` | 액세스 토큰 수명(분) |
 | `AUTH_REFRESH_TTL_DAYS` | 선택 | 아니오 | `14` | 리프레시 토큰 수명(일). 재발급마다 새로 시작 |
-| `AUTH_DEV_LOGIN_ENABLED` | 선택 | 아니오 | `false` | 개발용 이메일 로그인 등록 여부. 운영에서는 두지 않는다 |
+| `AUTH_DEV_LOGIN_ENABLED` | 선택 | 아니오 | `false` | 개발용 이메일 로그인 등록 여부. 운영에서는 인공 트래픽용으로 켠다(`docs/design/auth.md` 5.5절 6항) |
 | `AUTH_REVIEW_LOGIN_PASSWORD` | 선택 | 예 | (없음, 없으면 심사용 로그인 404) | Play 심사용 테스트 계정 `test`의 비밀번호(`docs/design/auth.md` 5.7절) |
 | `GOOGLE_OAUTH_CLIENT_ID` | 구글 로그인 시 필수 | 아니오 | (없음) | 구글 ID 토큰 `aud` 검증. 비우면 구글 로그인 거부 |
 | `AI_BASE_URL` | 선택 | 아니오 | `http://localhost:8000` | FastAPI 주소(`kkugi.ai.base-url`). 사진 인식 타임아웃은 `kkugi.ai.connect-timeout`·`vision-read-timeout`(기본 2s·10s) |

@@ -2,6 +2,8 @@ package com.ssafy.kkugi.global.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ssafy.kkugi.global.observability.SyntheticTraffic;
+import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -15,11 +17,18 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.web.servlet.DelegatingFilterProxyRegistrationBean;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.core.Ordered;
 import org.yaml.snakeyaml.Yaml;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -36,6 +45,7 @@ class ObservabilityConfigTest {
 
     @LocalServerPort private int serverPort;
     @LocalManagementPort private int managementPort;
+    @Autowired private ApplicationContext context;
 
     @Test
     void prometheusEndpointExposed() throws Exception {
@@ -94,6 +104,52 @@ class ObservabilityConfigTest {
         assertThat(checked.path("trace_id").asString()).isEqualTo(traceId);
     }
 
+    // 플랜 T7. 헤더 값에 따라 같은 경로의 지표가 synthetic="true"와 "false"로 나뉜다
+    @Test
+    void httpMetricsTaggedBySyntheticHeader() throws Exception {
+        get(serverPort, "/v3/api-docs", SyntheticTraffic.MARKER);
+        get(serverPort, "/v3/api-docs");
+
+        String body = get(managementPort, "/actuator/prometheus").body();
+
+        assertThat(body)
+                .containsPattern(
+                        "http_server_requests_seconds_count\\{[^}]*synthetic=\"true\"[^}]*uri=\"/v3/api-docs\"")
+                .containsPattern(
+                        "http_server_requests_seconds_count\\{[^}]*synthetic=\"false\"[^}]*uri=\"/v3/api-docs\"");
+    }
+
+    // 플랜 T8. 요청 처리 중 남은 로그 줄에 synthetic 필드가 들어간다(LogProbe가 로그를 남긴다)
+    @Test
+    void requestLogCarriesSyntheticField(CapturedOutput output) throws Exception {
+        get(serverPort, "/v3/api-docs", SyntheticTraffic.MARKER);
+
+        JsonNode probe = null;
+        for (String line : output.getOut().lines().filter(line -> !line.isBlank()).toList()) {
+            JsonNode node = JSON.readTree(line);
+            if (LogProbe.MESSAGE.equals(node.path("message").asString())) {
+                probe = node;
+            }
+        }
+        assertThat(probe).as("요청 중 남은 로그 줄").isNotNull();
+        assertThat(probe.path("synthetic").asString()).isEqualTo("true");
+    }
+
+    // 플랜 T10. MDC 필터가 보안 필터 체인보다 먼저 돌아야 인증 실패 로그에도 synthetic 필드가 남는다
+    @Test
+    void mdcFilterRunsBeforeSecurityFilterChain() {
+        int mdcOrder =
+                context.getBean("syntheticTrafficMdcFilter", FilterRegistrationBean.class)
+                        .getOrder();
+        int securityOrder =
+                context.getBean(
+                                "securityFilterChainRegistration",
+                                DelegatingFilterProxyRegistrationBean.class)
+                        .getOrder();
+
+        assertThat(mdcOrder).isLessThan(securityOrder);
+    }
+
     // 테스트 application.yml이 main 파일을 가리므로, 운영 배선(import·관리 포트)은 main 파일을 직접 읽어 확인한다
     @Test
     @SuppressWarnings("unchecked")
@@ -115,5 +171,38 @@ class ObservabilityConfigTest {
         HttpRequest request =
                 HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build();
         return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static HttpResponse<String> get(int port, String path, String syntheticHeader)
+            throws Exception {
+        HttpRequest request =
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                        .header(SyntheticTraffic.HEADER, syntheticHeader)
+                        .build();
+        return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    // 인증 없이 부를 수 있고 요청 중에 늘 로그를 남기는 업무 경로가 없어서(GlobalExceptionHandler는 처리되지 않은 예외에서만 남긴다),
+    // MDC 필터보다 안쪽에서 한 줄 남기는 필터를 둔다
+    @TestConfiguration
+    static class LogProbe {
+
+        static final String MESSAGE = "synthetic log probe";
+
+        @Bean
+        FilterRegistrationBean<jakarta.servlet.Filter> logProbeFilter() {
+            Logger log = LoggerFactory.getLogger(LogProbe.class);
+            FilterRegistrationBean<jakarta.servlet.Filter> registration =
+                    new FilterRegistrationBean<>(
+                            (request, response, chain) -> {
+                                if ("/v3/api-docs"
+                                        .equals(((HttpServletRequest) request).getRequestURI())) {
+                                    log.info(MESSAGE);
+                                }
+                                chain.doFilter(request, response);
+                            });
+            registration.setOrder(Ordered.LOWEST_PRECEDENCE);
+            return registration;
+        }
     }
 }

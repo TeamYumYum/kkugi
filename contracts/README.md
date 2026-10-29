@@ -20,7 +20,7 @@ backend (springdoc) ──▶ contracts/openapi.json ──┬─▶ web: openap
 1. 백엔드가 컨트롤러·DTO에 springdoc 어노테이션(`@Schema`·`@Operation`)으로 nullable·enum을 정확히 적는다.
 2. 저장소 루트에서 `python scripts/contracts/generate_openapi.py`로 `contracts/openapi.json`을 다시 만들고 MR에 포함한다.
    - 이 스크립트는 backend의 내보내기 테스트(`OpenApiContractExportTest`) 하나만 실행한다. 그 테스트가 `/v3/api-docs`를 받아 계약 파일에 쓴다.
-   - 개발용 로그인(`POST /api/v1/auth/login/dev`)을 켠 문맥에서 만든다. 운영에서는 꺼져 있지만 웹이 그 요청을 생성 타입으로 쓰기 때문이다. 이 설정은 테스트에 고정되어 있어 누가 만들어도 결과가 같다(S15P31E101-266).
+   - 개발용 로그인(`POST /api/v1/auth/login/dev`)을 켠 문맥에서 만든다. 꺼진 환경에서는 이 경로가 없지만 웹이 그 요청을 생성 타입으로 쓰기 때문이다. 이 설정은 테스트에 고정되어 있어 누가 만들어도 결과가 같다(S15P31E101-266).
    - 평소 `./gradlew build`는 이 테스트를 건너뛰므로 계약 파일을 바꾸지 않는다.
    - `GET /v3/api-docs`를 직접 받아 계약 파일을 덮어쓰지 않는다. 개발용 로그인이 빠진 계약이 된다.
 3. 웹·Android는 생성된 타입·클라이언트만 쓴다. 수동 DTO를 만들지 않는다.
