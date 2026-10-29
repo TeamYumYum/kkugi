@@ -62,6 +62,10 @@ import com.nyamnyam.feature.member.ui.start.StartRoute
 import com.nyamnyam.feature.member.ui.withdrawal.WithdrawalRoute
 import com.nyamnyam.feature.workout.ui.exercisesearch.ExerciseSearchNavigation
 import com.nyamnyam.feature.workout.ui.exercisesearch.ExerciseSearchRoute
+import com.nyamnyam.feature.workout.ui.recorddetail.WorkoutRecordDetailNavigation
+import com.nyamnyam.feature.workout.ui.recorddetail.WorkoutRecordDetailRoute
+import com.nyamnyam.feature.workout.ui.recordlist.WorkoutRecordListNavigation
+import com.nyamnyam.feature.workout.ui.recordlist.WorkoutRecordListRoute
 import com.nyamnyam.feature.workout.ui.routineeditor.RoutineEditorNavigation
 import com.nyamnyam.feature.workout.ui.routineeditor.RoutineEditorResult
 import com.nyamnyam.feature.workout.ui.routineeditor.RoutineEditorRoute
@@ -233,8 +237,31 @@ private fun NyamNavGraph(
                 onOpenRoutines = { navController.navigateFrom(entry, RoutineListNavigation.ROUTE) },
                 onStartFree = { navController.navigateFrom(entry, WorkoutSessionNavigation.FREE_ROUTE) },
                 onResumeSession = { navController.navigateFrom(entry, WorkoutSessionNavigation.RESUME_ROUTE) },
+                onOpenRecords = { navController.navigateFrom(entry, WorkoutRecordListNavigation.ROUTE) },
                 consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
             )
+        }
+        // 운동 기록 목록과 상세(REQ-WORKOUT-28, S15P31E101-117). 조회만 한다(REQ-WORKOUT-30)
+        composable(route = WorkoutRecordListNavigation.ROUTE) { entry ->
+            WorkoutRecordListRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onOpenRecord = { record ->
+                    navController.navigateFrom(entry, WorkoutRecordDetailNavigation.route(record.clientId, record.serverId))
+                },
+            )
+        }
+        composable(
+            route = WorkoutRecordDetailNavigation.ROUTE,
+            arguments =
+                listOf(
+                    navArgument(WorkoutRecordDetailNavigation.ARG_CLIENT_ID) { type = NavType.StringType },
+                    navArgument(WorkoutRecordDetailNavigation.ARG_SERVER_ID) {
+                        type = NavType.LongType
+                        defaultValue = WorkoutRecordDetailNavigation.NO_SERVER_ID
+                    },
+                ),
+        ) { entry ->
+            WorkoutRecordDetailRoute(onBack = { navController.popBackStackFrom(entry) })
         }
         // 루틴 목록과 편집(REQ-WORKOUT-02, S15P31E101-114). 편집에서 종목 추가는 검색 화면으로 가고 결과를 편집 항목에 돌려받는다
         composable(route = RoutineListNavigation.ROUTE) { entry ->

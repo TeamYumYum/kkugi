@@ -1,0 +1,78 @@
+package com.nyamnyam.feature.workout.ui.recordlist
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.nyamnyam.designsystem.component.KkugiBadge
+import com.nyamnyam.designsystem.component.KkugiBadgeTone
+import com.nyamnyam.feature.workout.R
+import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+// 기록 목록과 상세가 함께 쓰는 표시 규칙(시안 S15P31E101-117 4장). 시각은 서버 기준과 같은 한국 시간으로 보인다
+
+private val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
+private val DATE_TIME = DateTimeFormatter.ofPattern("M월 d일 (E) HH:mm", Locale.KOREAN)
+private val DATE = DateTimeFormatter.ofPattern("M월 d일 (E)", Locale.KOREAN)
+private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.KOREAN)
+
+internal fun Instant.recordDateTime(): String = DATE_TIME.format(atZone(SEOUL))
+
+private fun Instant.recordTime(): String = TIME.format(atZone(SEOUL))
+
+internal fun LocalDate.recordDate(): String = DATE.format(this)
+
+/** 목록 줄의 날짜. 기록이 속한 날인 종료 시각의 한국 날짜다(계약 `listWorkoutSessions`, 리뷰 F2) */
+internal fun Instant.recordListDate(): String = DATE.format(atZone(SEOUL))
+
+/** 상세 수행 줄의 끝 쪽. 시작과 같은 날이면 종료 시각만, 자정을 넘겼으면 종료 날짜까지 쓴다(리뷰 F2) */
+internal fun recordPerformedEnd(
+    startedAt: Instant,
+    endedAt: Instant,
+): String =
+    if (startedAt.atZone(SEOUL).toLocalDate() == endedAt.atZone(SEOUL).toLocalDate()) {
+        endedAt.recordTime()
+    } else {
+        endedAt.recordDateTime()
+    }
+
+/** 운동 시간. 1시간 미만 "N분", 이상 "N시간 M분", 0분이면 "N시간" */
+@Composable
+internal fun recordDuration(
+    startedAt: Instant,
+    endedAt: Instant,
+): String {
+    val minutes =
+        Duration
+            .between(startedAt, endedAt)
+            .toMinutes()
+            .coerceAtLeast(0)
+            .toInt()
+    val hours = minutes / MINUTES_PER_HOUR
+    val rest = minutes % MINUTES_PER_HOUR
+    return when {
+        hours == 0 -> stringResource(R.string.record_duration_minutes, rest)
+        rest == 0 -> stringResource(R.string.record_duration_hours, hours)
+        else -> stringResource(R.string.record_duration_hours_minutes, hours, rest)
+    }
+}
+
+/** 전송 상태 배지(D42). 색만으로 구분하지 않도록 글자를 함께 둔다 */
+@Composable
+internal fun RecordStateBadge(state: WorkoutSessionState) {
+    val (text, tone) =
+        when (state) {
+            WorkoutSessionState.UPLOADING -> R.string.record_state_uploading to KkugiBadgeTone.Informative
+            WorkoutSessionState.SAVED -> R.string.record_state_saved to KkugiBadgeTone.Positive
+            WorkoutSessionState.NEEDS_ATTENTION -> R.string.record_state_needs_attention to KkugiBadgeTone.Warning
+            // 진행 중 세션은 기록 목록에 오지 않는다
+            WorkoutSessionState.PENDING_UPLOAD, WorkoutSessionState.IN_PROGRESS -> R.string.record_state_pending to KkugiBadgeTone.Neutral
+        }
+    KkugiBadge(text = stringResource(text), tone = tone)
+}
+
+private const val MINUTES_PER_HOUR = 60

@@ -814,7 +814,7 @@ private fun weightPrefix(weightType: WeightType): String =
 
 /** 목표 문구. 예: 목표 60kg × 8회, 목표 보조 20kg × 8회, 목표 15회, 목표 30초 */
 @Composable
-private fun targetText(
+internal fun targetText(
     exercise: SessionExercise,
     values: SetValues,
 ): String =
@@ -831,7 +831,7 @@ private fun targetText(
     }
 
 @Composable
-private fun actualText(
+internal fun actualText(
     exercise: SessionExercise,
     values: SetValues,
 ): String =

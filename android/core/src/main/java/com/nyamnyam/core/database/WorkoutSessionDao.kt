@@ -71,6 +71,20 @@ interface WorkoutSessionDao {
     )
     suspend fun getUnsent(memberId: Long): List<WorkoutSessionEntity>
 
+    /**
+     * 종료 날짜가 [from]-[to](ISO 날짜, 양 끝 포함) 안인 종료 기록(S15P31E101-117). 진행 중 세션은 빼고 전송 상태는 가리지 않는다.
+     * 종료 시각이 `+09:00` 문자열이라 앞 10자리가 서버 기간 조회와 같은 한국 날짜다
+     */
+    @Query(
+        "SELECT * FROM workout_session WHERE memberId = :memberId AND state != 'IN_PROGRESS' " +
+            "AND substr(endedAt, 1, 10) BETWEEN :from AND :to",
+    )
+    suspend fun getFinishedBetween(
+        memberId: Long,
+        from: String,
+        to: String,
+    ): List<WorkoutSessionEntity>
+
     /** 로그아웃 안내의 미전송 건수(Member). 진행 중 세션과 서버 저장 완료가 아닌 종료 기록을 센다(플랜 Q3) */
     @Query("SELECT COUNT(*) FROM workout_session WHERE memberId = :memberId AND state != 'SAVED'")
     suspend fun countUnsent(memberId: Long): Int

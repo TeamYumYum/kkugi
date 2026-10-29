@@ -70,6 +70,12 @@ class FakeWorkoutSessionDao : WorkoutSessionDao {
             .filter { it.memberId == memberId && it.state in setOf("PENDING_UPLOAD", "UPLOADING", "NEEDS_ATTENTION") }
             .sortedBy { it.startedAt }
 
+    override suspend fun getFinishedBetween(
+        memberId: Long,
+        from: String,
+        to: String,
+    ) = rows.values.filter { it.memberId == memberId && it.state != IN_PROGRESS && it.endedAt.orEmpty().take(10) in from..to }
+
     override suspend fun countUnsent(memberId: Long) = rows.values.count { it.memberId == memberId && it.state != "SAVED" }
 
     override suspend fun updateUploadState(

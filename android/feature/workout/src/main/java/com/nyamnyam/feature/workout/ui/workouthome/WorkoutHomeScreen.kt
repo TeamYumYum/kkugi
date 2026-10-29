@@ -37,6 +37,7 @@ fun WorkoutHomeScreen(
     onOpenRoutines: () -> Unit = {},
     onStartFree: () -> Unit = {},
     onResumeSession: () -> Unit = {},
+    onOpenRecords: () -> Unit = {},
 ) {
     val spacing = KkugiTheme.spacing
     Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing.componentDefault)) {
@@ -79,6 +80,7 @@ fun WorkoutHomeScreen(
         Column {
             KkugiListItem(title = stringResource(R.string.routine_list_open), showChevron = true, onClick = onOpenRoutines)
             KkugiListItem(title = stringResource(R.string.exercise_search_open), showChevron = true, onClick = onSearchExercises)
+            KkugiListItem(title = stringResource(R.string.record_open), showChevron = true, onClick = onOpenRecords)
         }
     }
 }
