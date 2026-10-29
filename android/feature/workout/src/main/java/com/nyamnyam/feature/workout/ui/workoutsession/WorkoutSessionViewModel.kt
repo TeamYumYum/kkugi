@@ -336,7 +336,7 @@ class WorkoutSessionViewModel internal constructor(
                 }
             if (done) {
                 uploadScheduler.requestUpload()
-                _uiState.update { it.copy(busy = false, finishSheet = null, exited = true) }
+                _uiState.update { it.copy(busy = false, finishSheet = null, exited = true, finishedClientId = session.clientId) }
             } else {
                 _uiState.update { it.copy(busy = false, finishSheet = it.finishSheet?.copy(failed = true)) }
             }

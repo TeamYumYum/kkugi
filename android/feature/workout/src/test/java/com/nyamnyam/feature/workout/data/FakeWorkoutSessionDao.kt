@@ -2,6 +2,8 @@ package com.nyamnyam.feature.workout.data
 
 import com.nyamnyam.core.database.WorkoutSessionDao
 import com.nyamnyam.core.database.WorkoutSessionEntity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /** 메모리 맵으로 동작하는 운동 세션 DAO 대역. SQL 조건은 :core의 WorkoutSessionDaoTest가 실제 Room으로 검사한다 */
 class FakeWorkoutSessionDao : WorkoutSessionDao {
@@ -19,6 +21,12 @@ class FakeWorkoutSessionDao : WorkoutSessionDao {
         memberId: Long,
         clientId: String,
     ) = find(memberId, clientId)
+
+    /** 구독 시점의 행 하나만 낸다. 변경 뒤 다시 내는 것은 Room의 동작이라 :core 쪽에서 본다 */
+    override fun observe(
+        memberId: Long,
+        clientId: String,
+    ): Flow<WorkoutSessionEntity?> = flowOf(find(memberId, clientId))
 
     override suspend fun insert(session: WorkoutSessionEntity) {
         check(session.clientId !in rows)

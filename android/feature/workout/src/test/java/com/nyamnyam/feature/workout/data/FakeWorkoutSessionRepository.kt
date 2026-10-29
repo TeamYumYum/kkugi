@@ -3,6 +3,9 @@ package com.nyamnyam.feature.workout.data
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import java.time.Instant
 
 /**
@@ -61,6 +64,11 @@ class FakeWorkoutSessionRepository(
         calls += "cancel"
         cancelled += clientId
     }
+
+    /** 완료 화면이 관찰하는 세션들. 테스트가 값을 바꿔 전송 상태 변화를 흉내 낸다(-102) */
+    val observed = MutableStateFlow<Map<String, WorkoutSession>>(emptyMap())
+
+    override fun observeSession(clientId: String): Flow<WorkoutSession?> = observed.map { it[clientId] }
 
     override suspend fun getUnsentSessions(): List<WorkoutSession> = emptyList()
 

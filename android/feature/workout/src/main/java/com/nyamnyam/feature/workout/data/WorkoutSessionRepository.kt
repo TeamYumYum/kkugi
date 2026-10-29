@@ -2,6 +2,7 @@ package com.nyamnyam.feature.workout.data
 
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
+import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
 /**
@@ -27,6 +28,12 @@ interface WorkoutSessionRepository {
 
     /** 진행 중 세션을 버린다(D41). 종료한 기록은 지우지 않는다 */
     suspend fun cancel(clientId: String)
+
+    /**
+     * 현재 회원의 세션 하나를 관찰한다(-102 완료 화면). 전송 상태가 바뀔 때마다 다시 낸다.
+     * 없거나 다른 회원의 세션이거나 로그아웃 상태면 null이다. 구독을 시작할 때의 회원으로 거른다
+     */
+    fun observeSession(clientId: String): Flow<WorkoutSession?>
 
     /** 종료했지만 서버 저장 완료가 아닌 기록. 시작 시각 순이다(-100) */
     suspend fun getUnsentSessions(): List<WorkoutSession>

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
 
 /**
  * 운동 세션 DAO. feature의 Repository 구현만 받는다(규칙 viewmodel-repository-only·feature-no-room).
@@ -19,6 +20,13 @@ interface WorkoutSessionDao {
         memberId: Long,
         clientId: String,
     ): WorkoutSessionEntity?
+
+    /** [get]과 같은 행을 관찰한다. 업로드가 상태를 바꿀 때마다 다시 낸다(완료 화면, S15P31E101-102) */
+    @Query("SELECT * FROM workout_session WHERE memberId = :memberId AND clientId = :clientId")
+    fun observe(
+        memberId: Long,
+        clientId: String,
+    ): Flow<WorkoutSessionEntity?>
 
     /** 그 회원의 진행 중 세션이 없을 때만 넣는다. 회원당 진행 중 하나다(REQ-WORKOUT-09, 플랜 Q2). 넣었으면 true */
     @Transaction
