@@ -100,6 +100,21 @@ class WorkoutSessionDaoTest {
             assertEquals("c", dao.getInProgress(2)!!.clientId)
         }
 
+    /** 플랜 S15P31E101-326 T12. 진행 중과 다른 회원의 세션은 빠지고 전송 상태와 무관하게 시작 시각 최신순이다 */
+    @Test
+    fun getEndedExcludesInProgressAndOtherMember() =
+        runBlocking {
+            dao.insert(session("a", memberId = 1, state = "SAVED"))
+            dao.insert(session("b", memberId = 1, state = "PENDING_UPLOAD"))
+            dao.insert(session("c", memberId = 1, state = "NEEDS_ATTENTION"))
+            dao.insert(session("d", memberId = 1))
+            dao.insert(session("e", memberId = 2, state = "SAVED"))
+
+            assertEquals(listOf("c", "b", "a"), dao.getEnded(1).map { it.clientId })
+            assertEquals(listOf("e"), dao.getEnded(2).map { it.clientId })
+            assertTrue(dao.getEnded(3).isEmpty())
+        }
+
     @Test
     fun countUnsentPerMember() =
         runBlocking {

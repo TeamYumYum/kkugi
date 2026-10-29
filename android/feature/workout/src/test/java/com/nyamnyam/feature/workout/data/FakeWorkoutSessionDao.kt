@@ -106,6 +106,11 @@ class FakeWorkoutSessionDao : WorkoutSessionDao {
         rows.values.removeAll { it.memberId == memberId }
     }
 
+    override suspend fun getEnded(memberId: Long) =
+        rows.values
+            .filter { it.memberId == memberId && it.state != IN_PROGRESS }
+            .sortedByDescending { it.startedAt }
+
     private companion object {
         const val IN_PROGRESS = "IN_PROGRESS"
     }

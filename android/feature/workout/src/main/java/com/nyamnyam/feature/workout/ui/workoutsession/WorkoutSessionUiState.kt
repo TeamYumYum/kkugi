@@ -7,6 +7,7 @@ import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.SessionPosition
 import com.nyamnyam.feature.workout.data.model.SessionSet
 import com.nyamnyam.feature.workout.data.model.SetStatus
+import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.exerciseAt
 import com.nyamnyam.feature.workout.data.model.setAt
@@ -30,6 +31,7 @@ import java.time.Instant
  * @property cancelFailed 운동을 취소(행 삭제)하지 못했다
  * @property exited 종료나 취소를 마쳤다. 화면이 나간다
  * @property finishedClientId 종료로 나갈 때 끝낸 세션 ID. 화면이 완료 화면으로 간다. 취소·폐기면 null이고 운동 홈으로 간다(S15P31E101-102)
+ * @property previous 종목 ID별 이전 기록 조회 결과(D30). 키가 없으면 조회 전이나 실패, 값이 null이면 이력 없음이다
  */
 data class WorkoutSessionUiState(
     val isLoading: Boolean = true,
@@ -47,12 +49,28 @@ data class WorkoutSessionUiState(
     val cancelFailed: Boolean = false,
     val exited: Boolean = false,
     val finishedClientId: String? = null,
+    val previous: Map<Long, SessionExercise?> = emptyMap(),
 ) {
     val position: SessionPosition? get() = session?.position?.takeIf { currentSet?.status == SetStatus.PENDING }
 
     val currentExercise: SessionExercise? get() = session?.position?.let { session.exerciseAt(it.exerciseOrder) }
 
     val currentSet: SessionSet? get() = session?.position?.let { session.setAt(it) }
+
+    /** 현재 세트에 보일 이전 기록(D30, 플랜 S15P31E101-326 결정 3·4·7). 조회 전이나 실패면 null이라 줄을 그리지 않는다 */
+    val previousRecord: PreviousRecord?
+        get() {
+            val set = currentSet ?: return null
+            val exerciseId = currentExercise?.exerciseId ?: return null
+            if (exerciseId !in previous) return null
+            val exercise = previous[exerciseId] ?: return PreviousRecord.First
+            val actual =
+                exercise.sets
+                    .find { it.setNo == set.setNo }
+                    ?.takeIf { it.status == SetStatus.COMPLETED }
+                    ?.actual ?: return PreviousRecord.NoSet
+            return PreviousRecord.Value(exercise, actual)
+        }
 
     /** 기록 방식에 쓰는 칸 가운데 범위(D27) 밖인 칸 */
     fun error(field: InputField): Boolean {
@@ -85,6 +103,18 @@ data class FinishSheet(
     val failed: Boolean = false,
     val reopened: Int = 0,
 )
+
+/** 이전 기록 표시 셋. [Value.exercise]는 값을 당시 기록 방식·중량 의미로 적기 위한 당시 종목이다(플랜 결정 5) */
+sealed interface PreviousRecord {
+    data class Value(
+        val exercise: SessionExercise,
+        val values: SetValues,
+    ) : PreviousRecord
+
+    data object NoSet : PreviousRecord
+
+    data object First : PreviousRecord
+}
 
 /** EMPTY 완료 세트가 없어 기록 없이 취소한다(D20). DISCARD 완료 세트가 있는 진행 중 운동을 버린다(D41) */
 enum class CancelDialog { EMPTY, DISCARD }

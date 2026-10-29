@@ -117,4 +117,8 @@ interface WorkoutSessionDao {
      */
     @Query("DELETE FROM workout_session WHERE memberId = :memberId")
     suspend fun deleteAllOfMember(memberId: Long)
+
+    /** 종료한 기록 전부(전송 상태 무관). 시작 시각 최신순이다. 이전 기록 표시(D30, S15P31E101-326)가 쓴다 */
+    @Query("SELECT * FROM workout_session WHERE memberId = :memberId AND state != 'IN_PROGRESS' ORDER BY startedAt DESC")
+    suspend fun getEnded(memberId: Long): List<WorkoutSessionEntity>
 }

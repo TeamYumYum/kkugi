@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.workout.data
 
+import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +44,12 @@ interface WorkoutSessionRepository {
         clientId: String,
         state: WorkoutSessionState,
     )
+
+    /**
+     * 종목마다 그 종목을 마지막으로 수행한 종료 세션의 종목(D30, S15P31E101-326). 이 폰의 현재 회원 기록만 본다.
+     * 완료 세트가 없는 종목은 수행으로 보지 않는다. 결과에 없는 종목은 이력이 없다(첫 기록)
+     */
+    suspend fun getLastPerformed(exerciseIds: Set<Long>): Map<Long, SessionExercise>
 }
 
 /**

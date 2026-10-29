@@ -45,7 +45,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 
-/** 플랜 S15P31E101-98의 T1-T15, T17-T19와 S15P31E101-99의 T9-T14. 가짜 Repository와 고정 시계로 시작·입력·완료·휴식·복구를 본다 */
+/** 플랜 S15P31E101-98의 T1-T15, T17-T19, S15P31E101-99의 T9-T14, S15P31E101-326의 T6-T11. 가짜 Repository와 고정 시계로 시작·입력·완료·휴식·복구를 본다 */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WorkoutSessionViewModelTest {
     private val dispatcher = StandardTestDispatcher()
@@ -904,6 +904,207 @@ class WorkoutSessionViewModelTest {
             )
             assertEquals(SessionPosition(2, 2), sessions.updates.last().position)
         }
+
+    /** 플랜 S15P31E101-326 T6. 지난 세션의 같은 순번(2세트) 실제값을 당시 종목과 함께 보인다 */
+    @Test
+    fun previous_showsSameSetNoActual() =
+        runTest {
+            val previous = previousBench(SetStatus.COMPLETED, SetStatus.COMPLETED)
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench()).apply { this.previous = mapOf(42L to previous) }
+            val vm = viewModel(sessions)
+            advanceUntilIdle()
+
+            assertEquals(PreviousRecord.Value(previous, values("57.5", 8)), vm.uiState.value.previousRecord)
+            assertEquals(listOf(setOf(42L)), sessions.previousQueries)
+        }
+
+    /** T7. 같은 순번 세트가 없거나 건너뛰었으면 "해당 세트 기록 없음" */
+    @Test
+    fun previous_missingOrSkippedSetIsNoSet() =
+        runTest {
+            listOf(previousBench(SetStatus.COMPLETED), previousBench(SetStatus.COMPLETED, SetStatus.SKIPPED)).forEach { previous ->
+                val sessions = FakeWorkoutSessionRepository(active = sessionWithBench()).apply { this.previous = mapOf(42L to previous) }
+                val vm = viewModel(sessions)
+                advanceUntilIdle()
+
+                assertEquals(PreviousRecord.NoSet, vm.uiState.value.previousRecord)
+            }
+        }
+
+    /** T8. 이력이 없으면 "첫 기록" */
+    @Test
+    fun previous_noHistoryIsFirst() =
+        runTest {
+            val vm = viewModel(FakeWorkoutSessionRepository(active = sessionWithBench()))
+            advanceUntilIdle()
+
+            assertEquals(PreviousRecord.First, vm.uiState.value.previousRecord)
+        }
+
+    /** T9. 조회에 실패하면 줄을 숨기고 운동은 그대로 진행한다 */
+    @Test
+    fun previous_failureHidesRowAndKeepsProgress() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench()).apply { previousError = IOException() }
+            val vm = viewModel(sessions)
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.previousRecord)
+            vm.onCompleteSet(SessionPosition(1, 2))
+            advanceUntilIdle()
+            assertEquals(
+                SetStatus.COMPLETED,
+                sessions.updates
+                    .last()
+                    .setAt(SessionPosition(1, 2))
+                    ?.status,
+            )
+        }
+
+    /** T10. 이전 기록은 표시만 한다. 입력 처음 값과 목표는 그대로다 */
+    @Test
+    fun previous_doesNotChangeTargetOrInput() =
+        runTest {
+            val active = sessionWithBench()
+            val sessions =
+                FakeWorkoutSessionRepository(active = active).apply {
+                    previous =
+                        mapOf(42L to previousBench(SetStatus.COMPLETED, SetStatus.COMPLETED))
+                }
+            val vm = viewModel(sessions)
+            advanceUntilIdle()
+
+            assertEquals(SetInput(weightKg = "60", reps = "8"), vm.uiState.value.input)
+            assertEquals(active, vm.uiState.value.session)
+            assertTrue(sessions.updates.isEmpty())
+        }
+
+    /** T11. 진행 중에 더한 종목은 그 종목만 조회해 보인다 */
+    @Test
+    fun previous_loadedForAddedExercise() =
+        runTest {
+            val plankBefore =
+                SessionExercise(
+                    1,
+                    null,
+                    7,
+                    "플랭크",
+                    RecordType.DURATION,
+                    WeightType.NONE,
+                    60,
+                    false,
+                    listOf(
+                        SessionSet(
+                            1,
+                            null,
+                            SetValues(durationSeconds = 30),
+                            SetValues(durationSeconds = 45),
+                            SetStatus.COMPLETED,
+                            now.minusSeconds(86_400),
+                        ),
+                    ),
+                )
+            val sessions = FakeWorkoutSessionRepository().apply { previous = mapOf(7L to plankBefore) }
+            val vm = viewModel(sessions)
+            advanceUntilIdle()
+
+            vm.onExerciseSelected(7)
+            advanceUntilIdle()
+
+            assertEquals(listOf(setOf(7L)), sessions.previousQueries)
+            assertEquals(PreviousRecord.Value(plankBefore, SetValues(durationSeconds = 45)), vm.uiState.value.previousRecord)
+        }
+
+    /** -326 리뷰 F2(2). 이전 세트마다 값이 다를 때 현재 세트를 옮기면 같은 순번의 값으로 바뀐다 */
+    @Test
+    fun previous_followsCurrentSetNo() =
+        runTest {
+            val base = sessionWithBench()
+            val bench = base.performedExercises.single()
+            val active =
+                base.copy(
+                    performedExercises =
+                        listOf(
+                            bench.copy(sets = bench.sets.map { it.copy(actual = null, status = SetStatus.PENDING, completedAt = null) }),
+                        ),
+                    position = SessionPosition(1, 1),
+                )
+            val before = previousBench(SetStatus.COMPLETED, SetStatus.COMPLETED)
+            val previous = before.copy(sets = listOf(before.sets[0].copy(actual = values("50", 10)), before.sets[1]))
+            val sessions = FakeWorkoutSessionRepository(active = active).apply { this.previous = mapOf(42L to previous) }
+            val vm = viewModel(sessions)
+            advanceUntilIdle()
+
+            assertEquals(PreviousRecord.Value(previous, values("50", 10)), vm.uiState.value.previousRecord)
+            vm.onSetSelected(SessionPosition(1, 2))
+            advanceUntilIdle()
+            assertEquals(PreviousRecord.Value(previous, values("57.5", 8)), vm.uiState.value.previousRecord)
+        }
+
+    /** -326 리뷰 F2(3). 응답 전에는 줄을 숨기고("첫 기록"을 잘못 보이지 않는다), 응답이 와도 사용자가 바꾼 입력은 그대로다 */
+    @Test
+    fun previous_hiddenWhilePendingAndKeepsInput() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val previous = previousBench(SetStatus.COMPLETED, SetStatus.COMPLETED)
+            val sessions =
+                FakeWorkoutSessionRepository(active = sessionWithBench()).apply {
+                    this.previous = mapOf(42L to previous)
+                    previousGate = gate
+                }
+            val vm = viewModel(sessions)
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.previousRecord)
+            vm.onStep(InputField.WEIGHT, up = true)
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(PreviousRecord.Value(previous, values("57.5", 8)), vm.uiState.value.previousRecord)
+            assertEquals(SetInput(weightKg = "62.5", reps = "8"), vm.uiState.value.input)
+        }
+
+    /** -326 리뷰 F2(4). 기존 조회가 끝난 뒤 종목을 더하면 새 ID만 조회하고 기존 결과는 남는다 */
+    @Test
+    fun previous_addedExerciseQueriesOnlyNewId() =
+        runTest {
+            val benchBefore = previousBench(SetStatus.COMPLETED, SetStatus.COMPLETED)
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench()).apply { previous = mapOf(42L to benchBefore) }
+            val vm = viewModel(sessions)
+            advanceUntilIdle()
+
+            vm.onExerciseSelected(7)
+            advanceUntilIdle()
+
+            assertEquals(listOf(setOf(42L), setOf(7L)), sessions.previousQueries)
+            assertEquals(mapOf(42L to benchBefore, 7L to null), vm.uiState.value.previous)
+            assertEquals(PreviousRecord.Value(benchBefore, values("57.5", 8)), vm.uiState.value.previousRecord)
+        }
+
+    /** 지난 세션의 벤치. 세트마다 [statuses] 상태이고, 완료 세트의 실제값은 57.5kg × 8회다 */
+    private fun previousBench(vararg statuses: SetStatus) =
+        SessionExercise(
+            sortOrder = 1,
+            originStartOrder = null,
+            exerciseId = 42,
+            exerciseName = "바벨 벤치프레스",
+            recordType = RecordType.WEIGHT_REPS,
+            weightType = WeightType.EXTERNAL,
+            restSeconds = 120,
+            skipped = false,
+            sets =
+                statuses.mapIndexed { i, status ->
+                    val done = status == SetStatus.COMPLETED
+                    SessionSet(
+                        i + 1,
+                        null,
+                        values("55", 8),
+                        if (done) values("57.5", 8) else null,
+                        status,
+                        if (done) now.minusSeconds(86_400) else null,
+                    )
+                },
+        )
 
     /** 벤치 1세트를 건너뛰고 2세트가 현재 위치인, 완료 세트가 없는 세션 */
     private fun sessionWithoutCompleted(): WorkoutSession {

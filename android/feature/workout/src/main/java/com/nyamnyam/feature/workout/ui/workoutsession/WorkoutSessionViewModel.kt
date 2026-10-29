@@ -130,6 +130,27 @@ class WorkoutSessionViewModel internal constructor(
     ) {
         val visible = if (session.rest?.isOver(clock.instant()) == true) session.copy(rest = null) else session
         _uiState.update { it.copy(isLoading = false, session = visible, input = inputFor(visible), notice = notice) }
+        loadPrevious(visible)
+    }
+
+    /**
+     * 아직 조회하지 않은 종목의 이전 기록을 읽는다(D30, 플랜 S15P31E101-326 결정 7). 표시만 하며 목표와 입력은 바꾸지 않는다.
+     * 실패하면 그 종목은 조회 전으로 남아 줄을 그리지 않는다. 운동 진행을 막지 않으므로 안내하지 않는다
+     */
+    private fun loadPrevious(session: WorkoutSession) {
+        val missing = session.performedExercises.map { it.exerciseId }.toSet() - _uiState.value.previous.keys
+        if (missing.isEmpty()) return
+        viewModelScope.launch {
+            val found =
+                try {
+                    sessionRepository.getLastPerformed(missing)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    return@launch
+                }
+            _uiState.update { it.copy(previous = it.previous + missing.associateWith { id -> found[id] }) }
+        }
     }
 
     private fun fail(notice: WorkoutSessionNotice) = _uiState.update { it.copy(isLoading = false, notice = notice) }
@@ -264,6 +285,7 @@ class WorkoutSessionViewModel internal constructor(
             // 프로세스 재생성 뒤 복귀하면 세션을 읽기 전에 결과가 올 수 있다. 읽기가 끝날 때까지 기다린다(리뷰 F4)
             val session = _uiState.first { !it.isLoading }.session ?: return@launch
             replace(session.addExercise(exercise))
+            _uiState.value.session?.let(::loadPrevious)
         }
     }
 

@@ -17,10 +17,13 @@ import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WeightType
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -31,13 +34,20 @@ import javax.inject.Inject
 /**
  * [WorkoutSessionRepository] 구현. 세션 한 행에 구성 두 벌을 계약 `WorkoutSessionExerciseRequest` 목록 JSON으로 둔다(플랜 S15P31E101-112 결정 1·2).
  * 업로드(-100)는 이 JSON을 그대로 요청에 넣을 수 있다.
+ * [defaultDispatcher]는 이전 기록의 JSON 해석을 메인 스레드 밖에서 하기 위한 것이다(-326 리뷰 F1). 테스트가 바꿀 수 있다.
  */
 class DefaultWorkoutSessionRepository
-    @Inject
-    constructor(
+    internal constructor(
         private val dao: WorkoutSessionDao,
         private val currentMember: CurrentMemberIdProvider,
+        private val defaultDispatcher: CoroutineDispatcher,
     ) : WorkoutSessionRepository {
+        @Inject
+        constructor(
+            dao: WorkoutSessionDao,
+            currentMember: CurrentMemberIdProvider,
+        ) : this(dao, currentMember, Dispatchers.Default)
+
         override suspend fun getActiveSession(): WorkoutSession? {
             val memberId = currentMember.currentMemberId() ?: return null
             return dao.getInProgress(memberId)?.toSession()
@@ -93,6 +103,25 @@ class DefaultWorkoutSessionRepository
             require(state != WorkoutSessionState.IN_PROGRESS) { "종료한 기록을 진행 중으로 되돌리지 않는다" }
             val memberId = currentMember.currentMemberId() ?: return
             dao.updateUploadState(memberId, clientId, state.name)
+        }
+
+        // ponytail: 종목이 JSON 안에 있어 종료 세션을 모두 읽어 디코드한다. 기록이 수백 건을 넘어 느려지면 종목 색인 테이블을 검토한다
+        override suspend fun getLastPerformed(exerciseIds: Set<Long>): Map<Long, SessionExercise> {
+            val memberId = currentMember.currentMemberId() ?: return emptyMap()
+            val rows = dao.getEnded(memberId)
+            // JSON 해석과 선별은 메인 스레드 밖에서 한다(-326 리뷰 F1)
+            return withContext(defaultDispatcher) {
+                val found = mutableMapOf<Long, SessionExercise>()
+                for (row in rows) {
+                    if (found.size == exerciseIds.size) break
+                    row.performedExercises
+                        .decodeExercises()
+                        .sortedBy { it.sortOrder }
+                        .filter { it.exerciseId in exerciseIds && it.sets.any { set -> set.status == SetStatus.COMPLETED } }
+                        .forEach { found.putIfAbsent(it.exerciseId, it) }
+                }
+                found
+            }
         }
     }
 

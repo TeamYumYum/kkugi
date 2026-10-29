@@ -14,6 +14,7 @@ import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WeightType
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -25,12 +26,41 @@ import org.junit.Test
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
+import kotlin.coroutines.CoroutineContext
 
-/** 플랜 S15P31E101-112 T7-T10·T12 */
+/** 플랜 S15P31E101-112 T7-T10·T12, S15P31E101-326 T1-T5 */
 class DefaultWorkoutSessionRepositoryTest {
     private val dao = FakeWorkoutSessionDao()
     private var memberId: Long? = 1
-    private val repository = DefaultWorkoutSessionRepository(dao) { memberId }
+    private val dispatcher = RecordingDispatcher()
+    private val repository = DefaultWorkoutSessionRepository(dao, { memberId }, dispatcher)
+
+    /**
+     * -326 리뷰 F2(1)·F1. 한 세션에 같은 종목이 sortOrder와 다른 저장 순서로 셋 있다. 가장 앞선 종목은 모두 건너뛰었으므로
+     * 완료 세트가 있는 다음 순번을 고른다. 해석은 주입한 디스패처에서 한다
+     */
+    @Test
+    fun lastPerformed_duplicateExercisePicksFirstPerformedBySortOrder() =
+        runTest {
+            ended(
+                "s",
+                START,
+                bench(SetStatus.COMPLETED, reps = 3).copy(sortOrder = 3),
+                bench(SetStatus.SKIPPED, reps = 0).copy(sortOrder = 1),
+                bench(SetStatus.COMPLETED, reps = 2).copy(sortOrder = 2),
+            )
+
+            val picked = repository.getLastPerformed(setOf(42)).getValue(42)
+            assertEquals(2, picked.sortOrder)
+            assertEquals(
+                2,
+                picked.sets
+                    .single()
+                    .actual
+                    ?.reps,
+            )
+            assertTrue(dispatcher.dispatched)
+        }
 
     @Test
     fun loggedOutSeesNothing() =
@@ -199,6 +229,116 @@ class DefaultWorkoutSessionRepositoryTest {
             repository.setUploadState("s1", WorkoutSessionState.IN_PROGRESS)
         }
 
+    /** 플랜 S15P31E101-326 T1. 같은 종목을 수행한 종료 세션 가운데 시작이 늦은 것 */
+    @Test
+    fun lastPerformed_picksLatestEnded() =
+        runTest {
+            ended("old", START, bench(SetStatus.COMPLETED, reps = 6))
+            ended("new", START.plusSeconds(86_400), bench(SetStatus.COMPLETED, reps = 8))
+
+            assertEquals(
+                8,
+                repository
+                    .getLastPerformed(setOf(42))
+                    .getValue(42)
+                    .sets
+                    .single()
+                    .actual
+                    ?.reps,
+            )
+        }
+
+    /** T2. 진행 중 세션은 더 최신이어도 보지 않는다 */
+    @Test
+    fun lastPerformed_ignoresInProgress() =
+        runTest {
+            ended("old", START, bench(SetStatus.COMPLETED, reps = 6))
+            repository.start(
+                session(
+                    "active",
+                ).copy(startedAt = START.plusSeconds(86_400), performedExercises = listOf(bench(SetStatus.COMPLETED, reps = 9))),
+            )
+
+            assertEquals(
+                6,
+                repository
+                    .getLastPerformed(setOf(42))
+                    .getValue(42)
+                    .sets
+                    .single()
+                    .actual
+                    ?.reps,
+            )
+        }
+
+    /** T3. 다른 회원의 기록은 보지 않는다 */
+    @Test
+    fun lastPerformed_ignoresOtherMember() =
+        runTest {
+            memberId = 2
+            ended("other", START, bench(SetStatus.COMPLETED, reps = 6))
+            memberId = 1
+
+            assertTrue(repository.getLastPerformed(setOf(42)).isEmpty())
+        }
+
+    /** T4. 모든 세트를 건너뛴 종목은 수행이 아니므로 그 전 세션으로 내려간다 */
+    @Test
+    fun lastPerformed_skipsAllSkipped() =
+        runTest {
+            ended("old", START, bench(SetStatus.COMPLETED, reps = 6))
+            ended("new", START.plusSeconds(86_400), bench(SetStatus.SKIPPED, reps = 0))
+
+            assertEquals(
+                6,
+                repository
+                    .getLastPerformed(setOf(42))
+                    .getValue(42)
+                    .sets
+                    .single()
+                    .actual
+                    ?.reps,
+            )
+        }
+
+    /** T5. 이력이 없거나 로그아웃 상태면 결과가 없다 */
+    @Test
+    fun lastPerformed_emptyWithoutHistoryOrMember() =
+        runTest {
+            ended("old", START, bench(SetStatus.COMPLETED, reps = 6))
+
+            assertTrue(repository.getLastPerformed(setOf(7)).isEmpty())
+            memberId = null
+            assertTrue(repository.getLastPerformed(setOf(42)).isEmpty())
+        }
+
+    private suspend fun ended(
+        clientId: String,
+        startedAt: Instant,
+        vararg exercises: SessionExercise,
+    ) {
+        repository.start(session(clientId).copy(startedAt = startedAt, performedExercises = exercises.toList()))
+        repository.finish(clientId, startedAt.plusSeconds(600))
+    }
+
+    /** 벤치(42) 1세트. 완료면 60kg × [reps]회가 실제값이다 */
+    private fun bench(
+        status: SetStatus,
+        reps: Int,
+    ): SessionExercise {
+        val done = status == SetStatus.COMPLETED
+        val set =
+            SessionSet(
+                1,
+                null,
+                SetValues(BigDecimal("60"), 8),
+                if (done) SetValues(BigDecimal("60"), reps) else null,
+                status,
+                if (done) START else null,
+            )
+        return exercise(1, null, 42, "바벨 벤치프레스", RecordType.WEIGHT_REPS, WeightType.EXTERNAL, listOf(set))
+    }
+
     private fun session(clientId: String = "s1") =
         WorkoutSession(
             clientId = clientId,
@@ -315,5 +455,18 @@ class DefaultWorkoutSessionRepositoryTest {
 
         /** 소수 6자리 완료 시각. 밀리초로 자르면 같은 순간의 종료가 완료보다 앞선다(리뷰 F1) */
         val LAST_COMPLETED: Instant = START.plusSeconds(1200).plusNanos(123_456_000)
+    }
+}
+
+/** 바로 실행하며 쓰였는지만 남긴다. 이전 기록 해석이 주입한 디스패처로 옮겨 가는지 본다(-326 리뷰 F1) */
+private class RecordingDispatcher : CoroutineDispatcher() {
+    var dispatched = false
+
+    override fun dispatch(
+        context: CoroutineContext,
+        block: Runnable,
+    ) {
+        dispatched = true
+        block.run()
     }
 }
