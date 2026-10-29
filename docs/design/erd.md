@@ -81,7 +81,7 @@ erDiagram
 ```
 
 - `social_account(provider, provider_user_id)` 유일. 한 회원에 provider당 하나.
-- `EMAIL_DEV`는 소셜 로그인 심사가 늦어질 때 쓰는 개발용 로그인이다(기획서 8장 리스크 표). 운영 환경에서는 설정으로 끈다.
+- `EMAIL_DEV`는 소셜 로그인 심사가 늦어질 때 쓰는 개발용 로그인이다(기획서 8장 리스크 표). 운영에서는 인공 트래픽용으로 켜며, 인공 회원은 이메일이 `lt-<번호>@synthetic.kkugi.test`인 `EMAIL_DEV` 회원이다([인증 설계](auth.md) 5.5절 6항).
 - `REVIEW`는 Play 심사용 테스트 계정이다. `provider_user_id`는 늘 `test`이고 비밀번호는 저장하지 않는다(인증 설계 5.7절, S15P31E101-312).
 - `member_profile`의 항목과 값은 요구사항 Q-MEMBER-04의 결정을 따른다. 성별, 생년월일, 활동량, 건강 목표는 목표 칼로리 산식(`ai/docs/nutrition-calculation.md`)의 입력과 같은 값을 쓴다. 활동량은 온보딩 필수 항목이다(Q-MEMBER-04 결정, 2026-10-19). 키·몸무게·생년월일의 범위는 Q-MEMBER-12를 따른다. 닉네임은 `member.nickname`에 둔다.
 - 탈퇴(REQ-MEMBER-10)하면 `member`는 `DEACTIVATED`와 `deactivated_at`을 남기고 `nickname`·`onboarded_at`을 비운다. 같은 회원의 `member_profile`과 `social_account` 행은 지운다. 회원 행은 다른 도메인이 쓰는 회원 ID의 주인이라 지우지 않는다(S15P31E101-282).

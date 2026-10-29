@@ -22,6 +22,8 @@ services:
       OTEL_LOGS_EXPORTER: none
       # SQL 리터럴을 ?로 바꾼다(기본값이지만 명시한다). 요청·응답 헤더는 기본으로 수집하지 않는다
       OTEL_INSTRUMENTATION_COMMON_DB_QUERY_SANITIZATION_ENABLED: "true"
+      # 인공 트래픽 표시 헤더만 span 속성 http.request.header.x-synthetic-traffic으로 남긴다(docs/operations/synthetic-traffic.md 5장)
+      OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_REQUEST_HEADERS: X-Synthetic-Traffic
     volumes:
       # jar가 없으면 Docker가 그 자리에 빈 디렉터리를 만들고 JVM이 기동에 실패한다. 없으면 compose가 바로 멈추게 한다
       - type: bind

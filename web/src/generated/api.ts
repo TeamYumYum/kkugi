@@ -367,7 +367,7 @@ export interface paths {
         put?: never;
         /**
          * 개발용 이메일 로그인
-         * @description 소셜 심사 지연에 대비한 개발용 로그인. 운영에서는 존재하지 않는다. 오류: INVALID_INPUT 400
+         * @description 소셜 심사 지연에 대비한 개발용 로그인. 설정을 켠 환경에서만 존재하며, 운영에서는 인공 트래픽용으로 켠다. 오류: INVALID_INPUT 400
          */
         post: operations["loginWithDevEmail"];
         delete?: never;
