@@ -169,6 +169,33 @@ class WorkoutSessionUploaderTest {
             assertEquals("A".repeat(64), rejectCode(longest))
         }
 
+    /** 플랜 S15P31E101-357 T3. 오류 필드 타입이 계약과 달라도 공통 파서가 UNKNOWN으로 바꿔 다음 기록을 계속 보낸다 */
+    @Test
+    fun nonStringErrorFieldsAreStoredAsUnknown() =
+        runTest {
+            // code가 문자열이면 message 타입과 관계없이 서버 코드를 남긴다
+            val errors =
+                listOf(
+                    Triple(400, """{"code":{},"message":"실패"}""", "UNKNOWN"),
+                    Triple(409, """{"code":"WORKOUT_SESSION_DELETED","message":{}}""", "WORKOUT_SESSION_DELETED"),
+                    Triple(409, """{"code":["CONFLICT"],"message":[]}""", "UNKNOWN"),
+                )
+            for ((status, error, code) in errors) {
+                dao.rows.clear()
+                val rejected = finished(0)
+                val next = finished(1)
+                val body = """{"success":false,"data":null,"error":$error}""".toResponseBody("application/json".toMediaType())
+                service.respond =
+                    { if (it.clientUuid.toString() == rejected) Response.error(status, body) else service.store(it) }
+
+                assertEquals(error, UploadRun.DONE, uploader.uploadPending())
+
+                assertEquals(error, NEEDS_ATTENTION, state(rejected))
+                assertEquals(error, code, rejectCode(rejected))
+                assertEquals(error, SAVED, state(next))
+            }
+        }
+
     @Test
     fun needsAttentionIsNotResent() =
         runTest {
