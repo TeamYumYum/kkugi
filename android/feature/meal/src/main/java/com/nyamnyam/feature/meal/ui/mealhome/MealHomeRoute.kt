@@ -22,7 +22,8 @@ import kotlinx.coroutines.launch
  * 화면이 다시 보일 때(RESUMED) ViewModel에 알려 고른 날짜를 다시 불러오게 한다(D5).
  * ViewModel은 Hilt가 만든다(hiltViewModel, ADR-06). :app의 내비게이션 그래프가 이 Route를 식사 탭 경로에 등록한다(ADR-05).
  *
- * @param onSearchFoods "기록하기"를 눌렀을 때. :app이 음식 검색으로 보낸다(S15P31E101-236)
+ * @param onSearchFoods "기록하기"를 눌렀고 기록할 수 있을 때. :app이 음식 검색으로 보낸다(S15P31E101-236).
+ *   오프라인이면 부르지 않고 이유를 스낵바로 알린다(REQ-MEAL-13)
  * @param onOpenMeal 식사 줄을 눌렀을 때. :app이 그 식사의 상세로 보낸다(S15P31E101-255)
  */
 @Composable
@@ -37,6 +38,7 @@ fun MealHomeRoute(
     val networkMessage = stringResource(R.string.meal_home_network_failed)
     val refreshMessage = stringResource(R.string.meal_home_refresh_failed)
     val retryLabel = stringResource(R.string.meal_home_retry)
+    val recordOfflineMessage = stringResource(R.string.meal_home_record_offline_reason)
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
 
@@ -54,6 +56,13 @@ fun MealHomeRoute(
                             )
                         if (result == SnackbarResult.ActionPerformed) viewModel.onRetry()
                     }
+                MealHomeEvent.NavigateToSearch -> onSearchFoods()
+                MealHomeEvent.RecordUnavailable ->
+                    launch {
+                        // 연타해도 안내가 줄지어 쌓이지 않게 떠 있는 안내를 닫고 새로 띄운다
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(KkugiSnackbarVisuals(message = recordOfflineMessage))
+                    }
             }
         }
     }
@@ -67,7 +76,7 @@ fun MealHomeRoute(
                 onNextWeek = viewModel::onNextWeek,
                 onToday = viewModel::onToday,
                 onRetry = viewModel::onRetry,
-                onRecord = onSearchFoods,
+                onRecord = viewModel::onRecordClicked,
                 onOpenMeal = onOpenMeal,
             ),
         modifier = modifier,
