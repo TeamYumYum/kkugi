@@ -91,9 +91,10 @@ class FakeWeeklyGrowthService(
         val last = lastWeekStartDate?.let { "\"$it\"" } ?: "null"
         return Response.success(
             NetworkJson.decodeFromString<ApiResponseGrowthSummaryResponse>(
-                """{"success":true,"data":{"started":true,"startedOn":"2026-09-28",""" +
+                """{"success":true,"data":{"started":true,"startedOn":"2026-09-28","today":"2026-10-21",""" +
                     """"diet":{"currentDays":0,"longestDays":0,"lastJudgedOn":null,"thisWeek":[]},""" +
-                    """"workout":{"currentWeeks":$weeks,"longestWeeks":$weeks,"lastWeekStartDate":$last}},"error":null}""",
+                    """"workout":{"currentWeeks":$weeks,"longestWeeks":$weeks,"lastWeekStartDate":$last},""" +
+                    """"badges":[],"path":{"from":null,"to":null,"days":[],"weeklyGoals":[]}},"error":null}""",
             ),
         )
     }

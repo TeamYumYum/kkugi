@@ -166,7 +166,12 @@ export default function CorrectionPairListPage() {
       <h1 className={styles.title}>검수 목록</h1>
       {/* 현황은 기간과 모델 버전만 쓰므로 기간이 뒤집혔을 때만 요청하지 않는다 */}
       {!(filters.from && filters.to && filters.from > filters.to) && (
-        <ReviewStats from={filters.from} to={filters.to} modelVersion={filters.modelVersion} />
+        <ReviewStats
+          from={filters.from}
+          to={filters.to}
+          modelVersion={filters.modelVersion}
+          reloadKey={attempt}
+        />
       )}
       <FilterForm initial={filters} initialKey={queryKey} onApply={applyFilters} />
       {invalid ? (

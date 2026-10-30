@@ -1,5 +1,6 @@
 # GitLab CI (S15P31E101-244). 구조와 Runner 설명은 infra/README.md CI 절.
-# - 파이프라인은 MR과 main 푸시에만 생긴다. 검증 작업은 바뀐 영역만 돈다(데이터 서버 Runner, 태그 kkugi).
+# - 파이프라인은 MR, main 푸시, main 예약에 생긴다. 검증 작업은 바뀐 영역만 돈다(데이터 서버 Runner, 태그 kkugi). android는 MR만, 노트북 Runner(태그 android).
+# - main 예약 파이프라인(매일 밤)은 android 전체 검사만 돈다(데이터 서버 보호 Runner, 태그 android-nightly). 다른 작업은 schedule에서 when: never.
 # - deploy는 서버 경로(backend·ai·web·infra·CI)가 바뀐 main 파이프라인에만 생기고 검증이 끝나면 자동으로 돈다(앱 서버 보호 Runner, 태그 deploy). 배포 명령은 infra/deploy.sh.
 # - CI 변수에 Secret을 두지 않는다. 배포에 필요한 값은 앱 서버 infra/.env에 있다(docs/secret-environment-variables.md 7장).
 
@@ -27,7 +28,7 @@ mr-pipeline:
   script:
     - echo "영역 검증 작업은 바뀐 경로에만 생긴다(infra/README.md CI 절)"
 
-# 영역 검증. 명령은 루트 README 검증 표(harness.json verify)와 같고, verify-backend만 계약 검사를 더 돈다(S15P31E101-273). android는 자원 실측 뒤 넣는다(플랜 D3).
+# 영역 검증. 명령은 루트 README 검증 표(harness.json verify)와 같고, verify-backend만 계약 검사를 더 돈다(S15P31E101-273). android는 아래 verify-android·nightly-android.
 verify-backend:
   stage: verify
   image: eclipse-temurin:25-jdk-noble
@@ -38,6 +39,8 @@ verify-backend:
     key: gradle-backend
     paths: [.gradle-home/caches, .gradle-home/wrapper]
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"   # 밤 예약 파이프라인은 nightly-android만 돈다(S15P31E101-386)
+      when: never
     - changes: [backend/**/*, contracts/**/*]
   script:
     - cd backend && ./gradlew build
@@ -58,6 +61,46 @@ verify-backend:
       fi
       echo "계약 검사 통과: contracts/openapi.json이 backend 코드와 같다"
 
+# android MR 검사(S15P31E101-386). 노트북 Runner(태그 android)가 돈다. 노트북이 다 꺼지면 데이터 서버 예비 Runner를 켠다(infra/README.md CI 절).
+# main에는 넣지 않는다. 서버 배포가 android 검사를 기다리지 않게 하려는 것이고, main의 android는 밤 검사가 본다.
+# Gradle 폴더는 Runner의 영구 볼륨(/gradle-home)이다. 다른 브랜치가 남긴 init 스크립트·설정이 이 작업을 바꾸지 못하게 매번 지우고 덮어쓴다.
+.android-job:
+  stage: verify
+  image: ghcr.io/cirruslabs/android-sdk:36@sha256:f9b3ea9ed2b5fc9522adae82c7b4622ab7aa54207ef532c8e615a347dca08f31   # JDK 21 + SDK 36
+  variables:
+    GRADLE_USER_HOME: /gradle-home
+  before_script:
+    - rm -rf "$GRADLE_USER_HOME/init.d" "$GRADLE_USER_HOME/init.gradle" "$GRADLE_USER_HOME/init.gradle.kts"
+    # Runner 메모리 상한에 맞춘다. Gradle 힙은 절반, 동시 작업은 3GB당 1개(6g면 3g·2개, 10g면 5g·3개).
+    # 동시 작업을 CPU 수에만 맞추면 테스트 JVM이 한꺼번에 떠 OOM이 난다(10g·동시 22개에서 실측). memory.max가 없으면(cgroup v1) 6g로 본다
+    - m=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || true); case "$m" in ''|max) m=6442450944;; esac; xmx=$((m / 2 / 1048576)); workers=$((m / 3221225472)); [ "$workers" -ge 1 ] || workers=1; echo "Gradle 힙 ${xmx}m, 동시 작업 ${workers}개"
+    - printf '%s\n' "org.gradle.jvmargs=-Xmx${xmx}m -Dfile.encoding=UTF-8" "org.gradle.workers.max=$workers" 'kotlin.compiler.execution.strategy=in-process' 'org.gradle.caching=true' > "$GRADLE_USER_HOME/gradle.properties"
+
+verify-android:
+  extends: .android-job
+  tags: [android]
+  timeout: 60m   # 예비 Runner(CPU 2)의 캐시 빈 첫 실행은 약 45분이다. 노트북이 잠들어 멈춘 작업도 이 안에 끝난다
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [android/**/*, contracts/**/*]   # :core가 contracts/openapi.json으로 DTO를 만든다
+  script:
+    # 싼 검사를 앞에 둔다. :app·:wear lint는 checkDependencies라 모든 모듈을 함께 본다. lint는 모듈마다 분석 결과를 재사용해 모듈별 lint보다 느리지 않다(플랜 8장 실측)
+    - android/gradlew -p android --console=plain ktlintCheck :konsist-test:test testDebugUnitTest :app:lintDebug :wear:lintDebug
+
+# 밤 검사. 루트 README android 검증 명령 그대로(debug·release 단위 테스트, lint, Konsist)를 합쳐진 main에 돌린다. 병합과 배포를 막지 않는다.
+# 데이터 서버 보호 Runner(태그 android-nightly)라 MR 작업은 받지 않고 볼륨도 따로 쓴다. 실패는 예약 소유자에게 메일로 간다.
+nightly-android:
+  extends: .android-job
+  tags: [android-nightly]
+  timeout: 2h
+  interruptible: false
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  script:
+    - android/gradlew -p android --console=plain :app:check :core:check :designsystem:check :wear:check
+    - android/gradlew -p android --console=plain :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check
+    - android/gradlew -p android --console=plain :konsist-test:test
+
 verify-web:
   stage: verify
   image: node:22-alpine
@@ -67,6 +110,8 @@ verify-web:
     key: npm-web
     paths: [.npm]
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"   # 밤 예약 파이프라인은 nightly-android만 돈다(S15P31E101-386)
+      when: never
     - changes: [web/**/*]
   script:
     - npm --prefix web ci
@@ -84,6 +129,8 @@ verify-ai:
     key: pip-ai
     paths: [.pip]
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"   # 밤 예약 파이프라인은 nightly-android만 돈다(S15P31E101-386)
+      when: never
     - changes: [ai/**/*]
   script:
     - pip install -q -r ai/requirements.txt
@@ -93,6 +140,8 @@ verify-scripts:
   stage: verify
   image: python:3.12   # agent_records 테스트가 git을 쓴다. slim에는 없다
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"   # 밤 예약 파이프라인은 nightly-android만 돈다(S15P31E101-386)
+      when: never
     - changes: [scripts/**/*]
   script:
     - pip install -q -r scripts/jira/requirements.txt pytest==9.1.1
@@ -122,6 +171,8 @@ verify-infra:
     INFRA_INGEST_PASSWORD: dummy
     MYSQL_MONITOR_PASSWORD: dummy
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"   # 밤 예약 파이프라인은 nightly-android만 돈다(S15P31E101-386)
+      when: never
     - changes: [infra/**/*, .gitlab-ci.yml]
   script:
     - docker compose -f infra/docker-compose.yml --env-file infra/.env.example config --quiet
@@ -143,6 +194,8 @@ deploy:
     GIT_STRATEGY: none        # Runner가 clone하지 않고 서버 체크아웃 ~/kkugi를 쓴다
     GIT_TERMINAL_PROMPT: "0"  # 자격 증명을 물어보며 멈추지 않게 한다
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"   # 밤 예약 파이프라인은 nightly-android만 돈다(S15P31E101-386)
+      when: never
     # 서버에서 도는 것(backend·ai·web·infra)이나 CI가 바뀐 병합만 배포한다(S15P31E101-323).
     # docs·android·contracts만 바뀐 병합은 검사 작업이 없어 deploy가 곧바로 돌고, 앞 main 파이프라인의 검사가 끝나기 전에
     # 앞 커밋의 변경까지 싣고 배포한다. 그러면 앞 파이프라인의 deploy는 "outdated"로 막혀 거짓 빨간색이 된다.

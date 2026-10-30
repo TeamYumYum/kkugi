@@ -36,7 +36,7 @@ S15P31E101-146 시점에는 16GB가 없어서 Lightsail이라고 가정하고 "�
 - 터널 키는 앱 서버에서 만들고 앱 서버에만 둔다. 데이터 서버 쪽은 `authorized_keys` 옵션(`restrict,port-forwarding,permitopen=…,command="/bin/false"`)과 sshd `Match User`(`AllowTcpForwarding local`, `PermitListen none`, `PermitOpen` 세 포트)로 셸·원격 포워딩·다른 포트를 막는다. 앱 서버가 털려도 이 키로는 세 포트 로컬 포워딩만 된다. 팀원 PC의 MLflow 접속은 팀이 공유하는 pem으로 `ubuntu`에 터널을 연다. pem이 없는 사람은 같은 사용자에 5000만 허용한 키로 한다.
 - 터널 컨테이너의 `healthy`는 Redis까지 왕복(`PING` → `-NOAUTH`)이 통한다는 뜻이다. MySQL 포트로 검사하면 핸드셰이크 없는 접속이 `max_connect_errors`에 쌓여 출발지가 차단될 수 있어 쓰지 않는다.
 - Docker 설치 때 Docker 데몬이 스스로 만드는 iptables 규칙은 공지가 금지한 "직접 조작"이 아니다. 포트를 `127.0.0.1`에만 묶으므로 그 규칙으로 밖에 열리는 것은 없다. 어느 서버에서도 `sudo iptables`를 직접 쓰지 않는다.
-- CI는 GitLab CI/CD다. 검증 Runner는 데이터 서버에(S15P31E101-229), 배포 전용 보호 Runner는 앱 서버에 둔다(S15P31E101-244). 배포는 앱 서버가 서버에서 직접 빌드한다. Container Registry 이미지 배포는 후속 작업 절.
+- CI는 GitLab CI/CD다. 검증 Runner는 데이터 서버에(S15P31E101-229, android MR 검사는 팀원 노트북의 보호되지 않은 Runner. S15P31E101-386), 배포 전용 보호 Runner는 앱 서버에 둔다(S15P31E101-244). 배포는 앱 서버가 서버에서 직접 빌드한다. Container Registry 이미지 배포는 후속 작업 절.
 - 관측 서버와 데이터 서버는 앱 서버에 요청하지 않는다. 예외는 관측 서버의 인공 트래픽 발생기로, 사용자와 같은 443으로만 요청한다(ADR-0020). 앱 서버에는 80·443 외의 인바운드 포트를 열지 않는다.
 - compose는 기본 파일 한 벌(`infra/docker-compose.yml`, 로컬 전체 실행)에 서버별 overlay(`docker-compose.app-server.yml`, `docker-compose.data-server.yml`)를 겹친다. 서버의 `infra/.env`에 `COMPOSE_FILE`을 두어 서버 명령은 `docker compose --env-file infra/.env …` 하나다. 서비스 주소는 `.env`로 바꾸고 기본값은 로컬과 같다.
 - 앱 서버 overlay의 profile: 옮기기 전 `data`(데이터 서비스를 앱 서버에서 함께 띄움), 옮긴 뒤 `tunnel`(터널을 띄움). 옮길 때는 `.env`의 profile 한 줄과 주소 세 줄을 바꾼다. 절차는 배포 Runbook. Redis는 옮기지 않는다(리프레시 토큰뿐).

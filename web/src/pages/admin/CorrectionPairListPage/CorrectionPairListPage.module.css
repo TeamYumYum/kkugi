@@ -96,6 +96,12 @@
   filter: brightness(0.94);
 }
 
+.page .apply:disabled {
+  background: var(--bg-disabled);
+  color: var(--fg-disabled);
+  cursor: not-allowed;
+}
+
 .error {
   grid-column: 1 / -1;
   margin: 0;

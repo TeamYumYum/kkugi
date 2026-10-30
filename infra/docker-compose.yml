@@ -84,6 +84,9 @@ services:
       AUTH_ACCESS_TTL_MINUTES: ${AUTH_ACCESS_TTL_MINUTES:-30}
       AUTH_REFRESH_TTL_DAYS: ${AUTH_REFRESH_TTL_DAYS:-14}
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      # 알림(ADR-0030). 서비스 계정 키는 선택 Secret이라 비우면 발송이 꺼진다. 시험 발송은 개발 서버에서만 켠다
+      FCM_SERVICE_ACCOUNT_JSON_BASE64: ${FCM_SERVICE_ACCOUNT_JSON_BASE64:-}
+      FCM_TEST_SEND_ENABLED: ${FCM_TEST_SEND_ENABLED:-false}
       # 결정 필요: backend가 FastAPI 주소를 읽을 변수 이름(infrastructure/ai 담당과 합의)
       AI_BASE_URL: http://ai:8000
       # 식사 사진 저장소(S15P31E101-387). 로컬 전체 실행은 키 없이 LOCAL(컨테이너 임시 디렉터리, 다시 만들면 사라짐)로 띄우고,
