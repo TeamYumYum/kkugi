@@ -41,8 +41,11 @@ public class VisionFoodPhotoRecognizer implements FoodPhotoRecognizer {
 
     static final String PATH = "/ai/vision";
 
-    /** 한 번에 받는 후보 수. 사진에서 찾은 서로 다른 음식 최대 3개다(Q-MEAL-01). */
-    static final int MAX_CANDIDATES = 3;
+    /**
+     * 한 번에 받는 후보 수. 계약은 사진에서 찾은 서로 다른 음식 최대 3개지만(Q-MEAL-01), 지금 모델은 사진 전체를 한 음식으로 분류해 2·3순위가 같은 음식의
+     * 대안이다. 그래서 1순위만 받는다(S15P31E101-385). 사진 속 서로 다른 음식을 찾는 모델로 바꾸면 이 값을 다시 정한다.
+     */
+    static final int MAX_CANDIDATES = 1;
 
     private final RestClient client;
 
