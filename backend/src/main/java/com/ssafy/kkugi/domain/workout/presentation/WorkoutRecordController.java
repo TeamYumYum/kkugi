@@ -68,6 +68,33 @@ public class WorkoutRecordController {
     }
 
     @Operation(
+            operationId = "getRecentWorkoutSets",
+            summary = "종목별 최근 수행 기록",
+            description =
+                    "종목마다 그 종목을 마지막으로 수행한 본인 완료 기록의 종목 하나와 세트 전부를 돌려준다(D30 이전 기록). 종료 당시 구성에서 완료 세트가 하나 이상 있는 종목만 수행으로 보고, 시작 시각이 가장 늦은 기록(같으면 세션 ID가 큰 기록)을, 한 기록에 같은 종목이 여럿이면 순번이 앞선 것을 고른다. 기간 제한은 없고 삭제 표식이 있는 기록은 제외한다. 기록이 없는 종목은 결과에서 빠진다. 오류: INVALID_INPUT(400) exerciseIds 누락·빈 값·50개 초과·형식 오류, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "기록이 있는 종목의 최근 수행 기록",
+            useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "400",
+            description = "INVALID_INPUT: exerciseIds 누락·빈 값·50개 초과·형식 오류",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(ref = "#/components/schemas/ApiResponseVoid")))
+    @GetMapping("/recent-sets")
+    public ResponseEntity<ApiResponse<WorkoutRecentSetListResponse>> recentSets(
+            @Valid @ParameterObject @ModelAttribute WorkoutRecentSetRequest request,
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
+        return ResponseEntity.ok(
+                ApiResponse.ok(
+                        WorkoutRecentSetListResponse.from(
+                                queries.recentByExercise(
+                                        member.memberId(), request.exerciseIds()))));
+    }
+
+    @Operation(
             operationId = "getWorkoutSession",
             summary = "운동 기록 상세",
             description =
