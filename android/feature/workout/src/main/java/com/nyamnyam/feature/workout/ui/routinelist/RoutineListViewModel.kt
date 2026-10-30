@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.workout.data.RoutineRepository
+import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
+import com.nyamnyam.feature.workout.data.model.WeeklyGoal
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,12 +18,14 @@ import javax.inject.Inject
 /**
  * 루틴 목록. 진입과 복귀 때 사본을 읽어 보여 주고 자동 갱신은 하지 않는다. 수동 새로고침만 서버에서 전체를 받아 교체한다(D32).
  * 의존성은 Repository 인터페이스만 받는다(규칙 viewmodel-repository-only).
+ * 맨 위에 주간 운동 목표 카드를 두고, 진입·복귀·새로고침 때 서버에서 다시 받는다(S15P31E101-358). 목표 저장은 온라인 전용이다.
  */
 @HiltViewModel
 class RoutineListViewModel
     @Inject
     constructor(
         private val routineRepository: RoutineRepository,
+        private val weeklyRepository: WeeklyWorkoutRepository,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(RoutineListUiState())
         val uiState: StateFlow<RoutineListUiState> = _uiState.asStateFlow()
@@ -30,12 +34,37 @@ class RoutineListViewModel
             loadCopy()
         }
 
-        /** 편집 화면에서 돌아오면 바뀐 사본을 다시 읽는다 */
-        fun onResume() = loadCopy()
+        /** 편집 화면에서 돌아오면 바뀐 사본과 목표를 다시 읽는다 */
+        fun onResume() {
+            loadCopy()
+            loadGoal()
+            loadStreak()
+        }
+
+        /**
+         * 새 루틴을 저장하고 돌아왔다. 그 루틴이 첫 루틴(사본에 하나뿐)이고 목표가 없을 때만 선택 시트를 연다(플랜 Q3, 리뷰 F5).
+         * 기능 이전에 루틴이 있던 회원이나 두 번째 루틴은 카드 안내만 받는다
+         */
+        fun onRoutineCreated() {
+            viewModelScope.launch {
+                val first =
+                    try {
+                        routineRepository.getRoutines().size == 1
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        false
+                    }
+                loadCopy()
+                loadGoal(openSheetWhenUnset = first)
+                loadStreak()
+            }
+        }
 
         fun onRefresh() {
             if (_uiState.value.isRefreshing) return
             _uiState.update { it.copy(isRefreshing = true, notice = null) }
+            loadGoal()
             viewModelScope.launch {
                 try {
                     routineRepository.refreshRoutines()
@@ -66,6 +95,79 @@ class RoutineListViewModel
 
         fun onNoticeDismissed() = _uiState.update { it.copy(notice = null) }
 
+        fun onRetryGoal() = loadGoal()
+
+        /** 카드의 "목표 정하기"·"목표 바꾸기". 바꿀 때는 다음 주 목표가 골라져 있다(W02) */
+        fun onOpenGoalSheet() {
+            val goal = (_uiState.value.goal as? GoalCard.Loaded)?.goal
+            _uiState.update { it.copy(goalSheet = goal.toSheet()) }
+        }
+
+        fun onGoalSelected(count: Int) = _uiState.update { it.copy(goalSheet = it.goalSheet?.copy(selected = count, error = null)) }
+
+        fun onGoalSheetDismissed() {
+            if (_uiState.value.goalSheet?.isSaving == true) return
+            _uiState.update { it.copy(goalSheet = null) }
+        }
+
+        /** 실패하면 시트를 닫지 않고 고른 값을 남긴다(플랜 결정 7) */
+        fun onGoalSave() {
+            val sheet = _uiState.value.goalSheet ?: return
+            val count = sheet.selected ?: return
+            if (sheet.isSaving) return
+            _uiState.update { it.copy(goalSheet = sheet.copy(isSaving = true, error = null)) }
+            viewModelScope.launch {
+                try {
+                    val goal = weeklyRepository.setGoal(count)
+                    _uiState.update { it.copy(goal = GoalCard.Loaded(goal), goalSheet = null) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _uiState.update { it.copy(goalSheet = it.goalSheet?.copy(isSaving = false, error = saveErrorOf(e))) }
+                }
+            }
+        }
+
+        private fun loadGoal(openSheetWhenUnset: Boolean = false) {
+            viewModelScope.launch {
+                try {
+                    val goal = weeklyRepository.getGoal()
+                    _uiState.update {
+                        val open = openSheetWhenUnset && !goal.configured && it.goalSheet == null
+                        it.copy(goal = GoalCard.Loaded(goal), goalSheet = if (open) goal.toSheet() else it.goalSheet)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    _uiState.update { it.copy(goal = GoalCard.Failed) }
+                }
+            }
+        }
+
+        /** 온라인일 때 운동 스트릭을 조용히 받아 둔다. 완료 화면이 저장 전에 마지막 서버 값으로 쓴다(리뷰 F6). 실패는 무시한다 */
+        private fun loadStreak() {
+            viewModelScope.launch {
+                try {
+                    weeklyRepository.getStreak()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        private fun saveErrorOf(e: Exception): GoalSaveError =
+            when ((e as? ApiException)?.code) {
+                ApiException.NETWORK -> GoalSaveError.CONNECTION
+                GOAL_OUT_OF_RANGE, INVALID_INPUT -> GoalSaveError.OUT_OF_RANGE
+                else -> GoalSaveError.FAILED
+            }
+
+        private companion object {
+            const val GOAL_OUT_OF_RANGE = "WEEKLY_WORKOUT_GOAL_OUT_OF_RANGE"
+            const val INVALID_INPUT = "INVALID_INPUT"
+        }
+
         private fun loadCopy() {
             viewModelScope.launch {
                 try {
@@ -77,4 +179,11 @@ class RoutineListViewModel
                 }
             }
         }
+    }
+
+private fun WeeklyGoal?.toSheet(): GoalSheet =
+    if (this?.configured == true) {
+        GoalSheet(isChange = true, selected = nextWeek?.targetCount, thisWeekTarget = thisWeek?.targetCount)
+    } else {
+        GoalSheet(isChange = false)
     }

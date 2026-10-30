@@ -44,7 +44,7 @@ import java.time.format.DateTimeFormatter
 
 /**
  * 운동 완료 화면(시안 S15P31E101-102 1판). 상태와 콜백만 받는다(규칙 screen-no-viewmodel-param).
- * 운동 시간, 완료 세트 요약, 전송 상태를 보인다. 스트릭·PR 같은 제공값이 없는 자리는 그리지 않는다(플랜 결정 5).
+ * 운동 시간, 운동 스트릭(S15P31E101-358 시안 3장), 완료 세트 요약, 전송 상태를 보인다. PR 같은 제공값이 없는 자리는 그리지 않는다(플랜 결정 5).
  */
 @Composable
 fun WorkoutFinishScreen(
@@ -59,7 +59,7 @@ fun WorkoutFinishScreen(
             when {
                 uiState.isLoading -> Unit
                 result == null -> NotFound()
-                else -> ResultContent(result)
+                else -> ResultContent(result, uiState.streak)
             }
         }
         if (!uiState.isLoading) {
@@ -75,7 +75,10 @@ fun WorkoutFinishScreen(
 }
 
 @Composable
-private fun ResultContent(result: FinishResult) {
+private fun ResultContent(
+    result: FinishResult,
+    streak: FinishStreak?,
+) {
     val spacing = KkugiTheme.spacing
     val colors = KkugiTheme.colors
     val typography = KkugiTheme.typography
@@ -106,6 +109,7 @@ private fun ResultContent(result: FinishResult) {
                 color = colors.fgNeutralMuted,
             )
         }
+        streak?.let { StreakCard(it) }
         Column {
             KkugiSectionHeader(
                 title = stringResource(R.string.finish_sets_title),
@@ -177,6 +181,74 @@ private fun UploadCard(
     }
 }
 
+/** 숫자는 마지막 서버 값이다. 대기·반영 중은 배지 글자로, 달성은 체크와 글자로 알린다(DESIGN 7장, Q-WORKOUT-19) */
+@Composable
+private fun StreakCard(streak: FinishStreak) {
+    val spacing = KkugiTheme.spacing
+    val typography = KkugiTheme.typography
+    KkugiCard(modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.globalGutter)) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.x2)) {
+            Text(stringResource(R.string.finish_streak_label), style = typography.t4.copy(fontWeight = FontWeight.Bold))
+            streak.weeks?.let {
+                Text(
+                    text = stringResource(R.string.finish_streak_weeks, it),
+                    style = typography.t9.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                )
+            }
+            when (streak.status) {
+                StreakStatus.WAITING -> {
+                    KkugiBadge(text = stringResource(R.string.finish_streak_waiting), size = KkugiBadgeSize.Large)
+                    StreakText(
+                        stringResource(
+                            if (streak.weeks == null) R.string.finish_streak_unknown else R.string.finish_streak_waiting_description,
+                        ),
+                    )
+                }
+                StreakStatus.REFLECTING -> {
+                    KkugiBadge(
+                        text = stringResource(R.string.finish_streak_reflecting),
+                        tone = KkugiBadgeTone.Informative,
+                        size = KkugiBadgeSize.Large,
+                    )
+                    StreakText(stringResource(R.string.finish_streak_reflecting_description))
+                }
+                StreakStatus.SHOWN -> ShownGoal(streak)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShownGoal(streak: FinishStreak) {
+    if (streak.weeks == null) {
+        StreakText(stringResource(R.string.finish_streak_unknown))
+        return
+    }
+    val goal = streak.goal ?: return
+    if (!goal.configured) {
+        StreakText(stringResource(R.string.finish_streak_no_goal))
+        return
+    }
+    val progress = goal.progress ?: return
+    val target = goal.thisWeek?.targetCount ?: return
+    if (progress.achieved) {
+        KkugiBadge(
+            text = stringResource(R.string.weekly_goal_achieved),
+            tone = KkugiBadgeTone.Positive,
+            size = KkugiBadgeSize.Large,
+            prefixIcon = KkugiIcons.checkmarkCircleFill,
+        )
+        StreakText(stringResource(R.string.finish_streak_this_week, progress.countedCount, target))
+    } else {
+        StreakText(
+            stringResource(R.string.finish_streak_this_week_remaining, progress.countedCount, target, target - progress.countedCount),
+        )
+    }
+}
+
+@Composable
+private fun StreakText(text: String) = Text(text, style = KkugiTheme.typography.t4, color = KkugiTheme.colors.fgNeutralMuted)
+
 /** 빈 상태: 점선 빈 칸과 한 줄 안내(design-system 4장). 버튼은 하단 고정 영역에 둔다 */
 @Composable
 private fun NotFound() {
@@ -241,6 +313,7 @@ private fun WorkoutFinishScreenPreview() {
                             exercises = listOf(FinishedExercise("벤치프레스", 4), FinishedExercise("랫 풀다운", 3)),
                             uploadState = WorkoutSessionState.PENDING_UPLOAD,
                         ),
+                    streak = FinishStreak(weeks = 2, goal = null, status = StreakStatus.WAITING),
                 ),
             onDone = {},
         )

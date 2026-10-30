@@ -1,14 +1,49 @@
 package com.nyamnyam.feature.workout.ui.routinelist
 
 import com.nyamnyam.feature.workout.data.model.Routine
+import com.nyamnyam.feature.workout.data.model.WeeklyGoal
 
-/** [RoutineListScreen]이 그리는 불변 상태. 목록은 폰 사본이며 루틴 ID 오름차순이다 */
+/**
+ * [RoutineListScreen]이 그리는 불변 상태. 목록은 폰 사본이며 루틴 ID 오름차순이다
+ *
+ * @property goal 맨 위 주간 목표 카드(S15P31E101-358). 처음 조회 전에는 [GoalCard.Loading]이라 카드를 그리지 않는다
+ * @property goalSheet 목표 선택 바텀시트. null이면 닫혀 있다
+ */
 data class RoutineListUiState(
     val routines: List<Routine> = emptyList(),
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val notice: RoutineListNotice? = null,
+    val goal: GoalCard = GoalCard.Loading,
+    val goalSheet: GoalSheet? = null,
 )
 
 /** CONNECTION은 연결 실패(NETWORK), REFRESH_FAILED는 그 밖의 갱신 실패다. 둘 다 사본은 그대로다(D32). GONE은 편집 중 서버가 없다고 답해 돌아온 경우다(D50) */
 enum class RoutineListNotice { CONNECTION, REFRESH_FAILED, GONE }
+
+sealed interface GoalCard {
+    data object Loading : GoalCard
+
+    /** 조회 실패. 루틴 사본은 그대로 두고 카드만 다시 시도를 둔다(플랜 결정 9) */
+    data object Failed : GoalCard
+
+    data class Loaded(
+        val goal: WeeklyGoal,
+    ) : GoalCard
+}
+
+/**
+ * @property isChange 이미 정한 목표를 바꾸는 중. 거짓이면 첫 설정이라 첫 주 안내를 보인다
+ * @property selected 고른 횟수. 첫 설정은 고르기 전 null이라 저장이 비활성이다(자동 기본값 없음, 정책 1)
+ * @property thisWeekTarget 변경 때 "이번 주는 주 N회 그대로" 안내에 쓴다
+ */
+data class GoalSheet(
+    val isChange: Boolean,
+    val selected: Int? = null,
+    val thisWeekTarget: Int? = null,
+    val isSaving: Boolean = false,
+    val error: GoalSaveError? = null,
+)
+
+/** CONNECTION 연결 실패, OUT_OF_RANGE 서버가 범위·형식 오류로 거절, FAILED 그 밖(401 포함) */
+enum class GoalSaveError { CONNECTION, OUT_OF_RANGE, FAILED }

@@ -3,8 +3,10 @@ package com.nyamnyam.core.network.service
 import com.nyamnyam.core.network.generated.model.ApiResponseCoachingPlanResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutGoalResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordResponse
+import com.nyamnyam.core.network.generated.model.WeeklyWorkoutGoalPutRequest
 import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
 import retrofit2.Response
 import retrofit2.http.Body
@@ -56,4 +58,17 @@ interface CoachingService {
         @Query("from") from: String,
         @Query("to") to: String,
     ): Response<ApiResponseWeightRecordListResponse>
+
+    /** 이번 주와 다음 주의 주간 운동 목표와 이번 주 진행. 정한 적이 없으면 `configured=false`다. 오류: UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403 */
+    @GET("api/v1/weekly-workout-goal/me")
+    suspend fun getWeeklyWorkoutGoal(): Response<ApiResponseWeeklyWorkoutGoalResponse>
+
+    /**
+     * 주간 운동 목표를 정하거나 바꾼다. 처음이면 이번 주는 1회(첫 주), 그 뒤 변경은 다음 주부터 적용된다(REQ-COACH-16).
+     * 오류: WEEKLY_WORKOUT_GOAL_OUT_OF_RANGE 400, INVALID_INPUT 400, UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403
+     */
+    @PUT("api/v1/weekly-workout-goal/me")
+    suspend fun putWeeklyWorkoutGoal(
+        @Body body: WeeklyWorkoutGoalPutRequest,
+    ): Response<ApiResponseWeeklyWorkoutGoalResponse>
 }

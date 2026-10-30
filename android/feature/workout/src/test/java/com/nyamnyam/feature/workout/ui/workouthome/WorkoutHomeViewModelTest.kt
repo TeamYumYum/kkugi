@@ -3,6 +3,7 @@ package com.nyamnyam.feature.workout.ui.workouthome
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.workout.data.FakeExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.FakeRoutineRepository
+import com.nyamnyam.feature.workout.data.FakeWeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.model.BodyPart
@@ -53,6 +54,7 @@ class WorkoutHomeViewModelTest {
                     FakeRoutineRepository(),
                     FakeWorkoutSessionRepository(),
                     FakeWorkoutScheduleRepository(),
+                    FakeWeeklyWorkoutRepository(),
                 )
 
             assertFalse(viewModel.uiState.value.isLoading)
@@ -70,6 +72,7 @@ class WorkoutHomeViewModelTest {
                     FakeRoutineRepository(),
                     FakeWorkoutSessionRepository(),
                     FakeWorkoutScheduleRepository(),
+                    FakeWeeklyWorkoutRepository(),
                 )
 
             viewModel.onRefresh()
@@ -88,7 +91,13 @@ class WorkoutHomeViewModelTest {
                 val catalog = FakeExerciseCatalogRepository(refreshError = failure)
 
                 val viewModel =
-                    WorkoutHomeViewModel(catalog, FakeRoutineRepository(), FakeWorkoutSessionRepository(), FakeWorkoutScheduleRepository())
+                    WorkoutHomeViewModel(
+                        catalog,
+                        FakeRoutineRepository(),
+                        FakeWorkoutSessionRepository(),
+                        FakeWorkoutScheduleRepository(),
+                        FakeWeeklyWorkoutRepository(),
+                    )
                 advanceUntilIdle()
 
                 assertEquals(1, catalog.refreshCount)
@@ -116,6 +125,7 @@ class WorkoutHomeViewModelTest {
                     FakeRoutineRepository(),
                     FakeWorkoutSessionRepository(),
                     FakeWorkoutScheduleRepository(),
+                    FakeWeeklyWorkoutRepository(),
                 )
             advanceUntilIdle()
 
@@ -139,7 +149,14 @@ class WorkoutHomeViewModelTest {
                 val catalog = FakeExerciseCatalogRepository()
                 val routines = FakeRoutineRepository(refreshError = failure)
 
-                val viewModel = WorkoutHomeViewModel(catalog, routines, FakeWorkoutSessionRepository(), FakeWorkoutScheduleRepository())
+                val viewModel =
+                    WorkoutHomeViewModel(
+                        catalog,
+                        routines,
+                        FakeWorkoutSessionRepository(),
+                        FakeWorkoutScheduleRepository(),
+                        FakeWeeklyWorkoutRepository(),
+                    )
                 advanceUntilIdle()
 
                 assertEquals(1, catalog.refreshCount)
@@ -155,7 +172,13 @@ class WorkoutHomeViewModelTest {
         runTest {
             val sessions = FakeWorkoutSessionRepository()
             val viewModel =
-                WorkoutHomeViewModel(FakeExerciseCatalogRepository(), FakeRoutineRepository(), sessions, FakeWorkoutScheduleRepository())
+                WorkoutHomeViewModel(
+                    FakeExerciseCatalogRepository(),
+                    FakeRoutineRepository(),
+                    sessions,
+                    FakeWorkoutScheduleRepository(),
+                    FakeWeeklyWorkoutRepository(),
+                )
 
             viewModel.onResume()
             advanceUntilIdle()

@@ -6,11 +6,13 @@ import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseMemberProfileResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseVoid
+import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutGoalResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordResponse
 import com.nyamnyam.core.network.generated.model.OnboardingRequest
 import com.nyamnyam.core.network.generated.model.ProfileAvatarRequest
 import com.nyamnyam.core.network.generated.model.ProfileUpdateRequest
+import com.nyamnyam.core.network.generated.model.WeeklyWorkoutGoalPutRequest
 import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.MemberService
@@ -206,6 +208,11 @@ class DefaultWeightRecordRepositoryTest {
         override suspend fun dailySummary(date: String): Response<ApiResponseDailySummaryResponse> = error("not used")
 
         override suspend fun getLatestWeightRecord(): Response<ApiResponseLatestWeightResponse> = error("not used")
+
+        override suspend fun getWeeklyWorkoutGoal(): Response<ApiResponseWeeklyWorkoutGoalResponse> = error("not used")
+
+        override suspend fun putWeeklyWorkoutGoal(body: WeeklyWorkoutGoalPutRequest): Response<ApiResponseWeeklyWorkoutGoalResponse> =
+            error("not used")
 
         override suspend fun putWeightRecord(
             recordedOn: String,

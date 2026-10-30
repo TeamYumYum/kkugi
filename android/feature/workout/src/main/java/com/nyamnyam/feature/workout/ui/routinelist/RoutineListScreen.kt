@@ -25,7 +25,11 @@ import com.nyamnyam.designsystem.component.KkugiCallout
 import com.nyamnyam.designsystem.component.KkugiListItem
 import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.workout.R
+import com.nyamnyam.feature.workout.data.model.GoalProgress
+import com.nyamnyam.feature.workout.data.model.GoalWeek
 import com.nyamnyam.feature.workout.data.model.Routine
+import com.nyamnyam.feature.workout.data.model.WeeklyGoal
+import java.time.LocalDate
 
 /** 상태와 콜백만 받는 무상태 목록 화면(규칙 screen-no-viewmodel-param). 목록은 폰 사본이며 오프라인에서도 보인다(D07) */
 @Composable
@@ -37,6 +41,11 @@ fun RoutineListScreen(
     onCreateRoutine: () -> Unit,
     modifier: Modifier = Modifier,
     onStartRoutine: (Long) -> Unit = {},
+    onOpenGoalSheet: () -> Unit = {},
+    onRetryGoal: () -> Unit = {},
+    onGoalSelected: (Int) -> Unit = {},
+    onGoalSave: () -> Unit = {},
+    onGoalSheetDismissed: () -> Unit = {},
 ) {
     val spacing = KkugiTheme.spacing
     Column(modifier = modifier.fillMaxSize()) {
@@ -48,6 +57,15 @@ fun RoutineListScreen(
             },
         )
         LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            // 주간 운동 목표와 이번 주 진행(S15P31E101-358 시안 2장)
+            item(key = "weekly-goal") {
+                WeeklyGoalCard(
+                    card = uiState.goal,
+                    onOpenSheet = onOpenGoalSheet,
+                    onRetry = onRetryGoal,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
+                )
+            }
             if (uiState.isRefreshing) {
                 item { Hint(stringResource(R.string.routine_list_refreshing)) }
             }
@@ -101,6 +119,9 @@ fun RoutineListScreen(
             KkugiButton(text = stringResource(R.string.routine_create), onClick = onCreateRoutine, modifier = Modifier.weight(1f))
         }
     }
+    uiState.goalSheet?.let { sheet ->
+        WeeklyGoalSheet(sheet = sheet, onSelect = onGoalSelected, onSave = onGoalSave, onDismiss = onGoalSheetDismissed)
+    }
 }
 
 @Composable
@@ -123,6 +144,15 @@ private fun RoutineListPreview() {
                     routines = listOf(Routine(1, "상체 A", emptyList()), Routine(2, "하체", emptyList())),
                     isLoading = false,
                     notice = RoutineListNotice.CONNECTION,
+                    goal =
+                        GoalCard.Loaded(
+                            WeeklyGoal(
+                                configured = true,
+                                thisWeek = GoalWeek(LocalDate.parse("2026-10-26"), 3, firstWeek = false),
+                                nextWeek = GoalWeek(LocalDate.parse("2026-11-02"), 4, firstWeek = false),
+                                progress = GoalProgress(2, achieved = false),
+                            ),
+                        ),
                 ),
             onBack = {},
             onRefresh = {},
