@@ -66,6 +66,8 @@ kkugi:
         region: ${AWS_REGION:ap-northeast-2}
       local:
         public-base-url: ${PHOTO_LOCAL_BASE_URL:http://10.0.2.2:8080}
+      # 서버 시작 때 S3로 옮기기 전의 옛 사진(DB 바이트)을 옮긴다(S15P31E101-390). 옮길 사진이 없으면 쿼리 한 번으로 끝난다
+      migrate-legacy: ${PHOTO_MIGRATE_LEGACY:true}
 
 server:
   port: ${SERVER_PORT:8080}
