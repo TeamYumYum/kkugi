@@ -2,6 +2,8 @@ package com.nyamnyam.feature.meal.ui.mealhome
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,18 +27,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -84,6 +94,10 @@ private val RECORD_BUTTON_CLEARANCE = 88.dp
 
 /** 떠 있는 버튼 그림자 */
 private val RECORD_BUTTON_ELEVATION = 6.dp
+
+/** 비활성 모양 "기록하기"의 포커스 링. 공통 버튼의 포커스 링과 같은 굵기와 간격이다 */
+private val FOCUS_RING_WIDTH = 2.dp
+private val FOCUS_RING_GAP = 2.dp
 
 /** 불러오는 중에 보이는 식사 줄 수 */
 private const val SKELETON_ROWS = 3
@@ -136,20 +150,80 @@ fun MealHomeScreen(
                 }
             }
             if (uiState.isToday) {
-                KkugiButton(
-                    text = stringResource(R.string.meal_home_record),
+                RecordButton(
+                    unavailable = uiState.isRecordUnavailable,
                     onClick = actions.onRecord,
                     modifier =
                         Modifier
                             .align(Alignment.BottomEnd)
                             .padding(KkugiTheme.spacing.globalGutter)
                             .shadow(RECORD_BUTTON_ELEVATION, RoundedCornerShape(KkugiRadius.r2)),
-                    size = KkugiButtonSize.Medium,
-                    prefixIcon = KkugiIcons.plus,
                 )
             }
             KkugiSnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
         }
+    }
+}
+
+/**
+ * 떠 있는 "기록하기". 기록할 수 있으면 보통 버튼이다. 오프라인이면 비활성 모양으로 그리되 누름은 받아 이유를 알린다(REQ-MEAL-13).
+ * 공통 버튼은 비활성일 때 누름과 포커스를 받지 않으므로, 홈 촬영 버튼처럼 안쪽 공통 버튼은 모양만 그리고 그 위에 덮은 투명한 면이
+ * 누름, 키보드 포커스를 받는다(플랜 S15P31E101-402 D3). 화면 낭독기에는 "기록하기, 사용할 수 없음, 인터넷 연결 필요"로 읽힌다.
+ */
+@Composable
+private fun RecordButton(
+    unavailable: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val label = stringResource(R.string.meal_home_record)
+    if (!unavailable) {
+        KkugiButton(text = label, onClick = onClick, modifier = modifier, size = KkugiButtonSize.Medium, prefixIcon = KkugiIcons.plus)
+        return
+    }
+    val unavailableState = stringResource(R.string.meal_home_record_unavailable_state)
+    val currentOnClick by rememberUpdatedState(onClick)
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val ringColor = KkugiTheme.colors.strokeFocusRing
+    val shape = RoundedCornerShape(KkugiRadius.r2)
+    Box(
+        modifier =
+            modifier.drawWithContent {
+                drawContent()
+                if (focused) {
+                    val stroke = FOCUS_RING_WIDTH.toPx()
+                    val inset = FOCUS_RING_GAP.toPx() + stroke / 2
+                    val outline = shape.createOutline(Size(size.width + inset * 2, size.height + inset * 2), layoutDirection, this)
+                    translate(left = -inset, top = -inset) {
+                        drawOutline(outline = outline, color = ringColor, style = Stroke(width = stroke))
+                    }
+                }
+            },
+    ) {
+        KkugiButton(
+            text = label,
+            onClick = {},
+            modifier = Modifier.clearAndSetSemantics {},
+            size = KkugiButtonSize.Medium,
+            enabled = false,
+            prefixIcon = KkugiIcons.plus,
+        )
+        // 안쪽 버튼보다 나중에 그려 위에 놓인다. 터치는 위에 놓인 이 면만 받고 안쪽 버튼에는 닿지 않는다
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .semantics {
+                        contentDescription = label
+                        stateDescription = unavailableState
+                    }.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { currentOnClick() },
+                    ),
+        )
     }
 }
 
@@ -476,6 +550,18 @@ private fun MealHomeScreenPreview() {
                             total = Nutrition(BigDecimal(980), BigDecimal("134.5"), BigDecimal("34.2"), BigDecimal("25")),
                         ),
                 ),
+            actions = MealHomeActions(),
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360)
+@Composable
+private fun MealHomeScreenOfflinePreview() {
+    val today = LocalDate.of(2026, 10, 26)
+    KkugiTheme {
+        MealHomeScreen(
+            uiState = MealHomeUiState(today = today, failure = MealHomeFailure.NETWORK, isOffline = true),
             actions = MealHomeActions(),
         )
     }

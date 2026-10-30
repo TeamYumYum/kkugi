@@ -19,6 +19,8 @@
     <string name="meal_home_refresh_failed">최신 식사 기록을 불러오지 못했어요</string>
     <string name="meal_home_retry">다시 시도</string>
     <string name="meal_home_record">기록하기</string>
+    <string name="meal_home_record_offline_reason">인터넷에 연결되면 기록할 수 있어요</string>
+    <string name="meal_home_record_unavailable_state">사용할 수 없음, 인터넷 연결 필요</string>
     <string name="meal_home_loading">식사 기록을 불러오는 중</string>
     <string name="food_search_title">음식 검색</string>
     <string name="food_search_label">음식 이름</string>

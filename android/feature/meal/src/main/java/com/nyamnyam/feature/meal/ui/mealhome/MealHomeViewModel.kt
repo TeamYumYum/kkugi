@@ -102,9 +102,16 @@ class MealHomeViewModel internal constructor(
         load()
     }
 
+    /** "기록하기". 오프라인이면 검색으로 가지 않고 이유를 알린다(REQ-MEAL-13, 플랜 S15P31E101-402 D2) */
+    fun onRecordClicked() {
+        val event = if (_uiState.value.isRecordUnavailable) MealHomeEvent.RecordUnavailable else MealHomeEvent.NavigateToSearch
+        _events.trySend(event)
+    }
+
     /**
      * 고른 날짜를 불러온다. 그 날짜의 값이 이미 보이면 그대로 둔 채 뒤에서 불러오고, 아니면 값을 지우고 불러오는 중으로 둔다.
      * 실패하면 보이는 값이 없을 때만 실패 상태로 바꾸고, 값이 있으면 두고 [MealHomeEvent.RefreshFailed]를 보낸다(D6).
+     * 결과가 연결 실패인지에 따라 [MealHomeUiState.isOffline]을 정한다. 다시 불러와 연결되면 풀린다(플랜 S15P31E101-402 D1).
      */
     private fun load() {
         loadJob?.cancel()
@@ -118,13 +125,16 @@ class MealHomeViewModel internal constructor(
                 // 취소가 늦어 결과가 왔더라도, 그사이 다른 날짜를 골랐으면 버린다(D4)
                 if (_uiState.value.selectedDate != date) return@launch
                 when (result) {
-                    is Fetch.Loaded -> _uiState.update { it.copy(day = result.day, isLoading = false, failure = null) }
-                    is Fetch.Failed ->
+                    is Fetch.Loaded -> _uiState.update { it.copy(day = result.day, isLoading = false, failure = null, isOffline = false) }
+                    is Fetch.Failed -> {
+                        val offline = result.reason == MealHomeFailure.NETWORK
                         if (_uiState.value.day == null) {
-                            _uiState.update { it.copy(isLoading = false, failure = result.reason) }
+                            _uiState.update { it.copy(isLoading = false, failure = result.reason, isOffline = offline) }
                         } else {
+                            _uiState.update { it.copy(isOffline = offline) }
                             _events.trySend(MealHomeEvent.RefreshFailed(result.reason))
                         }
+                    }
                 }
             }
     }

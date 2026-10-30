@@ -3,8 +3,13 @@ package com.nyamnyam.feature.meal.ui.mealhome
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -137,5 +142,26 @@ class MealHomeScreenTest {
         composeRule.onNodeWithText("김밥").performClick()
 
         assertEquals(listOf(41L), opened)
+    }
+
+    /**
+     * 플랜 S15P31E101-402의 인수 테스트 T7. 오프라인이면 "기록하기"가 사용할 수 없다고 읽히되 누름은 받는다.
+     * 누름을 받아야 ViewModel이 이유를 알릴 수 있다(REQ-MEAL-13)
+     */
+    @Test
+    fun offlineRecordButtonLooksUnavailableAndStillClickable() {
+        var recorded = 0
+        setScreen(
+            MealHomeUiState(today = today, day = DailyMeals(today, emptyList(), ZERO), isOffline = true),
+            MealHomeActions(onRecord = { recorded++ }),
+        )
+
+        val record = composeRule.onNode(hasContentDescription(string(R.string.meal_home_record)) and hasClickAction())
+        record.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, string(R.string.meal_home_record_unavailable_state)),
+        )
+        record.performClick()
+
+        assertEquals(1, recorded)
     }
 }

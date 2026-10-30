@@ -8,6 +8,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -260,5 +262,90 @@ class MealHomeViewModelTest {
 
             val restored = viewModel(SavedStateHandle(mapOf("selectedDate" to "2026-10-30")))
             assertEquals(today, restored.uiState.value.selectedDate)
+        }
+
+    // 플랜 S15P31E101-402의 인수 테스트 T1에서 T6까지. 오프라인이면 "기록하기"를 막는다(REQ-MEAL-13)
+
+    @Test
+    fun networkFailureMakesRecordUnavailable() =
+        runTest {
+            repository.failures[today] = ApiException(status = null, code = ApiException.NETWORK)
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.isOffline)
+            assertTrue(viewModel.uiState.value.isRecordUnavailable)
+        }
+
+    @Test
+    fun serverErrorKeepsRecordAvailable() =
+        runTest {
+            repository.failures[today] = ApiException(status = 500, code = "INTERNAL_ERROR")
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isOffline)
+            assertFalse(viewModel.uiState.value.isRecordUnavailable)
+        }
+
+    @Test
+    fun reloadSuccessRestoresRecord() =
+        runTest {
+            repository.failures[today] = ApiException(status = null, code = ApiException.NETWORK)
+            val viewModel = viewModel()
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.isRecordUnavailable)
+
+            repository.failures.clear()
+            viewModel.onRetry()
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isOffline)
+            assertFalse(viewModel.uiState.value.isRecordUnavailable)
+        }
+
+    @Test
+    fun refreshNetworkFailureMakesRecordUnavailable() =
+        runTest {
+            repository.meals[today] = listOf(meal(1))
+            val viewModel = viewModel()
+            viewModel.onResumed()
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isRecordUnavailable)
+
+            repository.failures[today] = ApiException(status = null, code = ApiException.NETWORK)
+            viewModel.onResumed()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(listOf(1L), state.day!!.meals.map { it.id })
+            assertTrue(state.isRecordUnavailable)
+        }
+
+    @Test
+    fun recordClickWhileOfflineSendsReasonNotNavigation() =
+        runTest {
+            repository.failures[today] = ApiException(status = null, code = ApiException.NETWORK)
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            viewModel.onRecordClicked()
+
+            val events = mutableListOf<MealHomeEvent>()
+            val collector = launch { viewModel.events.toList(events) }
+            advanceUntilIdle()
+            collector.cancel()
+            assertEquals(listOf<MealHomeEvent>(MealHomeEvent.RecordUnavailable), events)
+        }
+
+    @Test
+    fun recordClickWhileOnlineNavigates() =
+        runTest {
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            viewModel.onRecordClicked()
+
+            assertEquals(MealHomeEvent.NavigateToSearch, viewModel.events.first())
         }
 }

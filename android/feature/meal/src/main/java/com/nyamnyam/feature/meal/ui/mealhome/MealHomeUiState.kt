@@ -14,6 +14,7 @@ import java.time.LocalDate
  * @property day [selectedDate]의 목록과 하루 합계. 아직 받지 못했거나 처음 불러오기에 실패했으면 null이다
  * @property isLoading 보여 줄 값 없이 불러오는 중(D6)
  * @property failure 보여 줄 값 없이 불러오기에 실패한 이유. 값이 있는 채로 실패하면 값을 두고 [MealHomeEvent.RefreshFailed]로 알린다
+ * @property isOffline 마지막 불러오기가 연결 실패(`ApiException.NETWORK`)로 끝났다. 다른 오류는 오프라인으로 보지 않는다(플랜 S15P31E101-402 D1)
  */
 data class MealHomeUiState(
     val today: LocalDate,
@@ -21,8 +22,12 @@ data class MealHomeUiState(
     val day: DailyMeals? = null,
     val isLoading: Boolean = false,
     val failure: MealHomeFailure? = null,
+    val isOffline: Boolean = false,
 ) {
     val isToday: Boolean get() = selectedDate == today
+
+    /** "기록하기"를 비활성 모양으로 그릴지. 누름은 받되 검색으로 가지 않고 이유를 알린다(REQ-MEAL-13, ADR-0023) */
+    val isRecordUnavailable: Boolean get() = isOffline
 
     /** [selectedDate]가 들어 있는 주(월요일부터 일요일까지) */
     val week: List<LocalDate>
@@ -69,4 +74,10 @@ sealed interface MealHomeEvent {
     data class RefreshFailed(
         val reason: MealHomeFailure,
     ) : MealHomeEvent
+
+    /** "기록하기"를 눌렀고 기록할 수 있다. :app이 음식 검색으로 보낸다 */
+    data object NavigateToSearch : MealHomeEvent
+
+    /** 오프라인에서 "기록하기"를 눌렀다. 검색으로 가지 않고 인터넷에 연결되면 기록할 수 있다고 알린다(REQ-MEAL-13) */
+    data object RecordUnavailable : MealHomeEvent
 }
