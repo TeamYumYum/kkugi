@@ -110,7 +110,7 @@ Coaching·Growth로 나가는 사실과 조회는 구현되어 있고 `구현됨
 - 알릴 사실과 결과:
   - 회원의 FCM 토큰 조회. 회원 ID를 받아 그 회원의 토큰 목록을 읽기 전용 결과로 돌려준다. `infrastructure/fcm`이 쓴다.
   - 거절된 토큰 버리기. `infrastructure/fcm`이 FCM이 등록되지 않았거나 잘못됐다고 거절한 토큰을 넘기면 그 기기를 지운다. 이미 없으면 아무것도 하지 않는다.
-- 발송 구조(ADR-0021, ADR-0022): 알림을 보낼지는 데이터를 가진 컨텍스트가 정한다. 그 컨텍스트는 자기 `application`에 발송 포트를 두고, `infrastructure/fcm`이 그 포트를 구현한다. 구현은 회원 ID로 위의 토큰 조회를 부르고, Firebase로 보낸 뒤, 거절된 토큰을 위의 공개 서비스로 버린다. Member 상태는 Member 서비스만 바꾼다. 실제 발송, Firebase 설정, 포트의 모양은 S15P31E101-362에서 정한다.
+- 발송 구조(ADR-0021, ADR-0022): 알림을 보낼지는 데이터를 가진 컨텍스트가 정한다. 그 컨텍스트는 자기 `application`에 발송 포트를 두고, `infrastructure/fcm`이 그 포트를 구현한다. 구현은 회원 ID로 위의 토큰 조회를 부르고, Firebase로 보낸 뒤, 거절된 토큰을 위의 공개 서비스로 버린다. Member 상태는 Member 서비스만 바꾼다. Firebase 프로젝트와 서비스 계정은 [ADR-0030](../../adr/0030-firebase-project-and-fcm-secrets.md)을 따르고, 실제 발송과 포트의 모양은 S15P31E101-362에서 정한다.
 - 발송 규칙:
   - 업무 트랜잭션이 커밋된 뒤 비동기로 보낸다. 실패하면 로그만 남기고 다시 보내지 않는다(Q-MEMBER-17).
   - 데이터 메시지로 보내고 대상 회원 ID와 알림 키를 싣는다. 폰은 로그인한 회원과 대상 회원이 다르거나 로그아웃 상태면 표시하지 않는다. 해제가 실패해 남은 기기로 온 알림을 폰에서 막기 위해서다.
@@ -159,5 +159,5 @@ Coaching·Growth로 나가는 사실과 조회는 구현되어 있고 `구현됨
 
 - MVP1 범위에서 Member 혼자 정할 것은 남지 않았다(2026-10-22 Member 관리자 결정).
 - 알림을 받을 기기의 `member_device` 테이블은 이 문서의 규칙대로 S15P31E101-361에서 마이그레이션과 함께 [ERD](../erd.md)에 반영한다. 지금 ERD의 `(member_id, install_id)` 유일 조건과 `platform` 열은 그때 설치 ID 유일, FCM 토큰 유일로 바꾸고 `platform`을 뺀다(ERD 10장 변경 절차).
-- Firebase 프로젝트, 서비스 계정 Secret, `google-services.json`의 관리 방법, 새 의존성(`firebase-admin`, `firebase-messaging`)은 S15P31E101-362·363을 시작하기 전에 팀이 합의한다(루트 `AGENTS.md` 3장).
+- Firebase 프로젝트, 서비스 계정 Secret, `google-services.json`의 관리 방법, 새 의존성은 [ADR-0030](../../adr/0030-firebase-project-and-fcm-secrets.md)에서 정했다(2026-10-30 팀 합의, S15P31E101-396).
 - Member → Coaching(`제안`), Member → Growth(`초안`) 관계의 상태는 ADR-0007·0008 재검토 뒤 컨텍스트 맵에서 정한다. MVP1 범위 밖 후속이다. 참여: Member, Coaching, Growth.
