@@ -58,7 +58,7 @@ public class CorrectionPairController {
                             + " 대상이며, 회원이 지운 식사도 넣는다. 회원을 알아볼 정보는 싣지 않는다."
                             + " 오류: INVALID_INPUT(400) 날짜·신뢰도 형식 오류, from이 to보다 늦음, minConfidence가"
                             + " maxConfidence보다 큼, 신뢰도가 0-1 밖, page가 0-10000 밖, size가 1-100 밖, foodName이 100자 초과,"
-                            + " FORBIDDEN(403) ADMIN이 아님, MEMBER_NOT_ONBOARDED(403) 온보딩 전 계정")
+                            + " FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정")
     @GetMapping
     public ResponseEntity<ApiResponse<CorrectionPairPageResponse>> list(
             @Valid @ParameterObject @ModelAttribute CorrectionPairSearchRequest request) {
@@ -75,7 +75,7 @@ public class CorrectionPairController {
                     "조건에 맞는 검수 대상 쌍의 대기·승인·반려 건수와 수정률을 돌려준다. 대상은 목록과 같이 식사한 날짜가 오늘(한국 시간)보다"
                             + " 이전인 사진 식사이며 회원이 지운 식사도 넣는다. 수정률은 회원이 고친 쌍 수를 쌍 수로 나눈 값이고, 쌍이 없으면 null이다."
                             + " 오류: INVALID_INPUT(400) 날짜 형식 오류, from이 to보다 늦음,"
-                            + " FORBIDDEN(403) ADMIN이 아님, MEMBER_NOT_ONBOARDED(403) 온보딩 전 계정")
+                            + " FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정")
     @GetMapping("/stats")
     public ResponseEntity<ApiResponse<CorrectionPairStatsResponse>> stats(
             @ParameterObject @ModelAttribute CorrectionPairStatsRequest request) {
@@ -90,7 +90,7 @@ public class CorrectionPairController {
             description =
                     "쌍 하나의 예측과 회원이 저장한 값, 검수 결과를 돌려준다. 이미 검수한 쌍과 회원이 지운 식사의 쌍도 볼 수 있다."
                             + " 오류: NOT_FOUND(404) 검수 대상이 아님(없음, 인식 실패, 식사 없음, 오늘 식사),"
-                            + " FORBIDDEN(403) ADMIN이 아님, MEMBER_NOT_ONBOARDED(403) 온보딩 전 계정")
+                            + " FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정")
     @GetMapping("/{photoRecognitionId}")
     public ResponseEntity<ApiResponse<CorrectionPairDetailResponse>> get(
             @Parameter(description = "사진 인식 ID") @PathVariable long photoRecognitionId) {
@@ -106,7 +106,7 @@ public class CorrectionPairController {
                     "쌍의 사진에서 위치 정보(GPS)를 지운 바이트를 돌려준다. 회전 정보와 나머지 바이트는 그대로다. ApiResponse로 포장하지"
                             + " 않으며 Content-Type은 사진 형식(image/jpeg·png·webp)이다. Cache-Control: private, no-store."
                             + " 오류는 ApiResponse JSON이다: NOT_FOUND(404) 검수 대상이 아님, INTERNAL_ERROR(500) 위치 정보를"
-                            + " 지웠는지 확인할 수 없는 사진, FORBIDDEN(403) ADMIN이 아님, MEMBER_NOT_ONBOARDED(403) 온보딩 전 계정")
+                            + " 지웠는지 확인할 수 없는 사진, FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "200",
             description = "위치 정보를 지운 사진 바이트",

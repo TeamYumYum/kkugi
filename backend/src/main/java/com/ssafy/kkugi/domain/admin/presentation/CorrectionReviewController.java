@@ -44,7 +44,7 @@ public class CorrectionReviewController {
                             + " 오류: INVALID_INPUT(400) 판정이 없거나 모르는 값, 승인에 사유가 있음, 반려에 사유가 없음,"
                             + " NOT_FOUND(404) 검수 대상이 아님(없음, 인식 실패, 식사 없음, 오늘 식사),"
                             + " ADMIN_ALREADY_REVIEWED(409) 이미 검수한 쌍, FORBIDDEN(403) ADMIN이 아님,"
-                            + " MEMBER_NOT_ONBOARDED(403) 온보딩 전 계정")
+                            + " MEMBER_WITHDRAWN(401) 탈퇴한 계정")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "201",
             description = "검수했다. Location 헤더에 쌍 상세 주소가 있다")
