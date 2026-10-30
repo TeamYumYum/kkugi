@@ -9,10 +9,12 @@ import {
 import { ApiError } from '../../../api/client';
 import CorrectionPairListPage from './index';
 
+// 검수 현황(S15P31E101-320)은 ReviewStats.test.tsx가 본다. 여기서는 응답하지 않게 두어 목록만 확인한다
 vi.mock('/src/api/admin', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../api/admin')>()),
   listCorrectionPairs: vi.fn(),
   bulkApproveCorrectionPairs: vi.fn(),
+  getCorrectionPairStats: vi.fn(() => new Promise(() => {})),
 }));
 
 function pair(id: number, overrides: Partial<CorrectionPair> = {}): CorrectionPair {

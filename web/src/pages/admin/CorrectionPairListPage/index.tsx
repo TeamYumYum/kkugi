@@ -20,6 +20,7 @@ import { ApiError } from '../../../api/client';
 import { path } from '../../../routes/paths';
 import { formatDateTime, formatPercent, MEAL_TYPE_LABEL } from '../../../utils/format';
 import styles from './CorrectionPairListPage.module.css';
+import ReviewStats from './ReviewStats';
 import {
   PAGE_SIZE,
   readFilters,
@@ -163,6 +164,10 @@ export default function CorrectionPairListPage() {
   return (
     <main className={styles.page}>
       <h1 className={styles.title}>검수 목록</h1>
+      {/* 현황은 기간과 모델 버전만 쓰므로 기간이 뒤집혔을 때만 요청하지 않는다 */}
+      {!(filters.from && filters.to && filters.from > filters.to) && (
+        <ReviewStats from={filters.from} to={filters.to} modelVersion={filters.modelVersion} />
+      )}
       <FilterForm initial={filters} initialKey={queryKey} onApply={applyFilters} />
       {invalid ? (
         <p className={styles.error} role="alert">

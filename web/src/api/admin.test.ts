@@ -3,6 +3,7 @@ import {
   bulkApproveCorrectionPairs,
   getCorrectionPair,
   getCorrectionPairPhoto,
+  getCorrectionPairStats,
   listCorrectionPairs,
   reviewCorrectionPair,
 } from './admin';
@@ -82,5 +83,29 @@ describe('admin api', () => {
       method: 'POST',
       body: { photoRecognitionIds: [7, 8] },
     });
+  });
+
+  // 플랜 S15P31E101-320 T1
+  it('현황은 값이 있는 조건만 쿼리로 보내고 data를 꺼내 돌려준다', async () => {
+    const stats = {
+      pendingCount: 0,
+      approvedCount: 0,
+      rejectedCount: 0,
+      pairCount: 0,
+      correctedCount: 0,
+      correctionRate: null,
+    };
+    vi.mocked(request).mockResolvedValue({ success: true, data: stats });
+
+    const result = await getCorrectionPairStats({
+      from: '2021-01-01',
+      to: undefined,
+      modelVersion: '3',
+    });
+
+    expect(result).toEqual(stats);
+    expect(request).toHaveBeenCalledWith(
+      '/admin/correction-pairs/stats?from=2021-01-01&modelVersion=3',
+    );
   });
 });

@@ -16,6 +16,10 @@ export type CorrectionPair = Schemas['CorrectionPairResponse'];
 export type CorrectionPairDetail = Schemas['CorrectionPairDetailResponse'];
 export type CorrectionReview = Schemas['CorrectionReviewResponse'];
 export type CorrectionReviewRequest = Schemas['CorrectionReviewRequest'];
+export type CorrectionPairStatsQuery = NonNullable<
+  operations['getCorrectionPairStats']['parameters']['query']
+>;
+export type CorrectionPairStats = Schemas['CorrectionPairStatsResponse'];
 export type CorrectionBulkApproveResult = Schemas['CorrectionBulkApproveResponse'];
 
 /** 한 번에 승인할 수 있는 건수(Q-ADMIN-06) */
@@ -25,15 +29,18 @@ const PATH = '/admin/correction-pairs';
 
 /** 아직 검수하지 않은 쌍의 한 페이지. 값이 없는(빈 문자열·null·undefined) 조건은 보내지 않는다 */
 export async function listCorrectionPairs(query: CorrectionPairQuery): Promise<CorrectionPairPage> {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined && value !== null && value !== '') {
-      params.set(key, String(value));
-    }
-  }
-  const search = params.toString();
   const response = await request<Schemas['ApiResponseCorrectionPairPageResponse']>(
-    search ? `${PATH}?${search}` : PATH,
+    withQuery(PATH, query),
+  );
+  return required(response.data);
+}
+
+/** 기간·모델 버전에 맞는 검수 대상 쌍의 건수와 수정률(REQ-ADMIN-08). 값이 없는 조건은 보내지 않는다 */
+export async function getCorrectionPairStats(
+  query: CorrectionPairStatsQuery,
+): Promise<CorrectionPairStats> {
+  const response = await request<Schemas['ApiResponseCorrectionPairStatsResponse']>(
+    withQuery(`${PATH}/stats`, query),
   );
   return required(response.data);
 }
@@ -79,6 +86,17 @@ export async function bulkApproveCorrectionPairs(
     { method: 'POST', body },
   );
   return required(response.data);
+}
+
+function withQuery(path: string, query: object): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== '') {
+      params.set(key, String(value));
+    }
+  }
+  const search = params.toString();
+  return search ? `${path}?${search}` : path;
 }
 
 function required<T>(data: T | undefined): T {

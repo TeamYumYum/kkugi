@@ -748,6 +748,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/correction-pairs/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 검수 현황
+         * @description 조건에 맞는 검수 대상 쌍의 대기·승인·반려 건수와 수정률을 돌려준다. 대상은 목록과 같이 식사한 날짜가 오늘(한국 시간)보다 이전인 사진 식사이며 회원이 지운 식사도 넣는다. 수정률은 회원이 고친 쌍 수를 쌍 수로 나눈 값이고, 쌍이 없으면 null이다. 오류: INVALID_INPUT(400) 날짜 형식 오류, from이 to보다 늦음, FORBIDDEN(403) ADMIN이 아님, MEMBER_NOT_ONBOARDED(403) 온보딩 전 계정
+         */
+        get: operations["getCorrectionPairStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/members/me": {
         parameters: {
             query?: never;
@@ -2490,6 +2510,43 @@ export interface components {
             /** @description 검수 결과. 아직 검수하지 않았으면 null */
             review: components["schemas"]["CorrectionReviewResponse"] | null;
         };
+        ApiResponseCorrectionPairStatsResponse: {
+            success?: boolean;
+            data?: components["schemas"]["CorrectionPairStatsResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        CorrectionPairStatsResponse: {
+            /**
+             * Format: int64
+             * @description 아직 검수하지 않은 쌍 수
+             */
+            pendingCount: number;
+            /**
+             * Format: int64
+             * @description 승인한 쌍 수
+             */
+            approvedCount: number;
+            /**
+             * Format: int64
+             * @description 반려한 쌍 수
+             */
+            rejectedCount: number;
+            /**
+             * Format: int64
+             * @description 조건에 맞는 쌍 전체 수
+             */
+            pairCount: number;
+            /**
+             * Format: int64
+             * @description 회원이 인식 결과의 음식을 고친 쌍 수. 목록의 corrected와 같은 기준이다
+             */
+            correctedCount: number;
+            /**
+             * @description 수정률. correctedCount / pairCount를 소수 넷째 자리까지 반올림한 0-1 값. 쌍이 없으면 null
+             * @example 0.25
+             */
+            correctionRate: number | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -4101,6 +4158,42 @@ export interface operations {
                     "image/jpeg": string;
                     "image/png": string;
                     "image/webp": string;
+                };
+            };
+        };
+    };
+    getCorrectionPairStats: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 식사한 날짜(한국 시간)의 시작. 포함. yyyy-MM-dd
+                 * @example 2026-10-20
+                 */
+                from?: string | null;
+                /**
+                 * @description 식사한 날짜(한국 시간)의 끝. 포함. yyyy-MM-dd
+                 * @example 2026-10-22
+                 */
+                to?: string | null;
+                /**
+                 * @description 예측한 모델의 버전. 같은 값만
+                 * @example 3
+                 */
+                modelVersion?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCorrectionPairStatsResponse"];
                 };
             };
         };
