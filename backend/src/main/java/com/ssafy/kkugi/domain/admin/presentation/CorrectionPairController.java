@@ -2,8 +2,10 @@ package com.ssafy.kkugi.domain.admin.presentation;
 
 import com.ssafy.kkugi.domain.admin.application.CorrectionPairQueryService;
 import com.ssafy.kkugi.domain.admin.presentation.dto.request.CorrectionPairSearchRequest;
+import com.ssafy.kkugi.domain.admin.presentation.dto.request.CorrectionPairStatsRequest;
 import com.ssafy.kkugi.domain.admin.presentation.dto.response.CorrectionPairDetailResponse;
 import com.ssafy.kkugi.domain.admin.presentation.dto.response.CorrectionPairPageResponse;
+import com.ssafy.kkugi.domain.admin.presentation.dto.response.CorrectionPairStatsResponse;
 import com.ssafy.kkugi.domain.meal.application.CorrectionPairPhoto;
 import com.ssafy.kkugi.global.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -64,6 +66,22 @@ public class CorrectionPairController {
                 CorrectionPairPageResponse.from(
                         service.findUnreviewed(request.toFilter(), request.page(), request.size()));
         return ResponseEntity.ok(ApiResponse.ok(response));
+    }
+
+    @Operation(
+            operationId = "getCorrectionPairStats",
+            summary = "검수 현황",
+            description =
+                    "조건에 맞는 검수 대상 쌍의 대기·승인·반려 건수와 수정률을 돌려준다. 대상은 목록과 같이 식사한 날짜가 오늘(한국 시간)보다"
+                            + " 이전인 사진 식사이며 회원이 지운 식사도 넣는다. 수정률은 회원이 고친 쌍 수를 쌍 수로 나눈 값이고, 쌍이 없으면 null이다."
+                            + " 오류: INVALID_INPUT(400) 날짜 형식 오류, from이 to보다 늦음,"
+                            + " FORBIDDEN(403) ADMIN이 아님, MEMBER_NOT_ONBOARDED(403) 온보딩 전 계정")
+    @GetMapping("/stats")
+    public ResponseEntity<ApiResponse<CorrectionPairStatsResponse>> stats(
+            @ParameterObject @ModelAttribute CorrectionPairStatsRequest request) {
+        return ResponseEntity.ok(
+                ApiResponse.ok(
+                        CorrectionPairStatsResponse.from(service.findStats(request.toFilter()))));
     }
 
     @Operation(

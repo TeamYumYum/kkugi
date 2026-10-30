@@ -1,12 +1,18 @@
 package com.ssafy.kkugi.domain.admin.application;
 
 import com.ssafy.kkugi.domain.admin.model.CorrectionReviewRepository;
+import com.ssafy.kkugi.domain.admin.model.ReviewDecision;
+import com.ssafy.kkugi.domain.admin.model.ReviewedDecision;
 import com.ssafy.kkugi.domain.meal.application.CorrectionPairFilter;
 import com.ssafy.kkugi.domain.meal.application.CorrectionPairPage;
 import com.ssafy.kkugi.domain.meal.application.CorrectionPairPhoto;
+import com.ssafy.kkugi.domain.meal.application.CorrectionPairView;
 import com.ssafy.kkugi.domain.meal.application.MealCorrectionPairQueryService;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +33,37 @@ public class CorrectionPairQueryService {
     public CorrectionPairPage findUnreviewed(CorrectionPairFilter filter, int page, int size) {
         return mealPairs.findPairs(
                 filter, reviewRepository.findAllPhotoRecognitionIds(), page, size);
+    }
+
+    /**
+     * 조건에 맞는 검수 대상 쌍 전체의 현황(REQ-ADMIN-08). 수정 여부는 Meal이 조회할 때 계산한 값을 센다(docs/design/models/meal.md
+     * 6장). 쌍 전체를 한 페이지로 받아 메모리에서 세며, 목록과 같은 데모 규모 전제다.
+     */
+    @Transactional(readOnly = true)
+    public CorrectionPairStats findStats(CorrectionPairFilter filter) {
+        List<CorrectionPairView> pairs =
+                mealPairs.findPairs(filter, List.of(), 0, Integer.MAX_VALUE).items();
+        Map<Long, ReviewDecision> decisions =
+                reviewRepository.findAllDecisions().stream()
+                        .collect(
+                                Collectors.toMap(
+                                        ReviewedDecision::photoRecognitionId,
+                                        ReviewedDecision::decision));
+        long approved = 0;
+        long rejected = 0;
+        long corrected = 0;
+        for (CorrectionPairView pair : pairs) {
+            ReviewDecision decision = decisions.get(pair.photoRecognitionId());
+            if (decision == ReviewDecision.APPROVED) {
+                approved++;
+            } else if (decision == ReviewDecision.REJECTED) {
+                rejected++;
+            }
+            if (pair.corrected()) {
+                corrected++;
+            }
+        }
+        return CorrectionPairStats.of(approved, rejected, pairs.size(), corrected);
     }
 
     /**

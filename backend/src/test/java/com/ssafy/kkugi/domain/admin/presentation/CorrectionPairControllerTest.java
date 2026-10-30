@@ -265,7 +265,24 @@ class CorrectionPairControllerTest {
         assertThat(paths.has(PATH)).isTrue();
         assertThat(paths.has(PATH + "/{photoRecognitionId}")).isTrue();
         assertThat(paths.has(PATH + "/{photoRecognitionId}/photo")).isTrue();
+        assertThat(paths.has(PATH + "/stats")).isTrue();
         JsonNode schemas = root.path("components").path("schemas");
+        // S15P31E101-319 T6. 쌍이 없으면 수정률이 null이다
+        assertThat(strings(schemas.path("CorrectionPairStatsResponse").path("required")))
+                .contains(
+                        "pendingCount",
+                        "approvedCount",
+                        "rejectedCount",
+                        "pairCount",
+                        "correctedCount",
+                        "correctionRate");
+        assertThat(
+                        strings(
+                                schemas.path("CorrectionPairStatsResponse")
+                                        .path("properties")
+                                        .path("correctionRate")
+                                        .path("type")))
+                .contains("null");
         assertThat(strings(schemas.path("CorrectionPairPageResponse").path("required")))
                 .contains("items", "page", "size", "totalElements");
         JsonNode pair = schemas.path("CorrectionPairResponse");

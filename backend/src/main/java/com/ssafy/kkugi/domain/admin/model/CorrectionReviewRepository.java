@@ -19,4 +19,10 @@ public interface CorrectionReviewRepository extends Repository<CorrectionReview,
     /** 검수한 쌍의 사진 인식 ID 전체. 검수 목록에서 이미 검수한 쌍을 빼는 데 쓴다(docs/design/models/admin.md 3장). */
     @Query("select r.photoRecognitionId from CorrectionReview r")
     List<Long> findAllPhotoRecognitionIds();
+
+    /** 검수한 쌍의 사진 인식 ID와 판정 전체. 검수 현황에서 판정별 건수를 세는 데 쓴다(REQ-ADMIN-08). */
+    @Query(
+            "select new com.ssafy.kkugi.domain.admin.model.ReviewedDecision(r.photoRecognitionId,"
+                    + " r.decision) from CorrectionReview r")
+    List<ReviewedDecision> findAllDecisions();
 }
