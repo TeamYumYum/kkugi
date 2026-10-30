@@ -6,10 +6,10 @@ models. It supplies no CLI, file writer, network client, or service/API schema.
 Existing `photo_meal` and Production Top1 gates are unchanged.
 
 `engine.evaluate_runs(definition, (baseline, candidate), audit_sink)` validates
-the frozen manifest and truth, evaluates each logical request once, matches
-boxes, aggregates sparse cluster statistics, and performs 10,000 shared cluster
-bootstrap repetitions. Baseline/candidate model and preprocessing hashes may
-differ; actual common truth/manifest/cluster connections and shared versions
+the frozen manifest and truth. It evaluates each logical request once and matches
+boxes. It then aggregates sparse cluster statistics and performs 10,000 shared
+cluster bootstrap repetitions. Baseline/candidate model and preprocessing hashes may
+differ. Actual common truth/manifest/cluster connections and shared versions
 must match. A missing model response is a failed request, not missing truth.
 
 Coordinates are upright continuous pixel boundaries supplied as integers,
@@ -31,27 +31,38 @@ Names use at most five raw ordered values, approved exact aliases, first-value
 deduplication, and explicit directed substitutions. There is no sixth-rank
 refill or reverse/transitive substitution. Empty/unknown-alone is abstention;
 malformed names fail the entire region's naming result without erasing a valid
-box. Exclusion reasons are all retained, with drink > sauce > uncertain as the
-primary reason; excluded objects count once against the all-object base.
+box. All exclusion reasons are retained. The primary reason follows the order
+drink > sauce > uncertain. Excluded objects count once against the all-object base.
 
 Request times are exact seconds since Spring completed receiving the photo.
 Event histories retain raw order and terminal timestamps. Attempt numbering is
 1/2. Only `transport_failure` permits attempt 2. `success`, `error`, `timeout`,
-and `transport_failure` are terminal records; identical terminal copies are
-idempotent, conflicting terminals invalidate the whole response. `partial` is
-observation only. A response arriving after a recorded attempt terminal is
-explicitly marked `late` by the synthetic caller and cannot rescue the request.
+and `transport_failure` are terminal records. Identical terminal copies are
+idempotent. Conflicting terminals invalidate the whole response. `partial` is
+observation only. The synthetic caller explicitly marks a response as `late` if it arrives after
+a recorded attempt terminal. A `late` response cannot rescue the request.
 No success after 10 seconds is accepted. The first valid completion is retained;
 malformed model output is not hidden by retry. This evaluates histories, not a
 service retry implementation. All raw events remain in the photo result.
 
-`Summary` exposes four naming aggregates for exact and sim: existing/new class
-macro, balanced 50:50, and all-target food micro (including supported-outside
-dictionary IDs). Per-class food/success/cluster counts and intervals, regular
-and strict photo rates, detection precision, exclusion counts/rates, ignore
-counts, request errors and raw attempt counts are separate. Zero denominators
+`Summary` exposes four naming aggregates for exact and sim:
+
+- existing class macro
+- new class macro
+- balanced 50:50
+- all-target food micro (including supported-outside dictionary IDs)
+
+The following values are separate from these aggregates:
+
+- per-class food/success/cluster counts and intervals
+- regular and strict photo rates
+- detection precision
+- exclusion counts/rates and ignore counts
+- request errors and raw attempt counts
+
+ Zero denominators
 remain `None` with reasons. Classes missing in any bootstrap repetition hold
-all intervals; any zero precision denominator holds precision intervals and
+all intervals. Any zero precision denominator holds precision intervals and
 prevents quality passing. These repetitions are never discarded or redrawn.
 Minimum original samples (30 group clusters, 10 foods/5 clusters per class)
 are independent of the CI threshold tests. A synthetic success cannot authorize
@@ -73,8 +84,8 @@ Tests use a `MemoryAudit` caller retaining every tuple. No external-storage
 implementation or permission is supplied here.
 
 The next batch is not emitted until the current receipt agrees. The final
-footer records generated/used/acknowledged counts, last identity, next counter,
-accepted/rejected counts, and stream digest; the sink must return that footer.
+footer records generated/used/acknowledged counts, last identity, and next counter.
+It also records accepted/rejected counts and stream digest. The sink must return that footer.
 Missing sink/header/receipt/footer, mismatches, cancellation, exceptions, and
 memory exhaustion yield `incomplete`, never completed CI/quality. Partial
 counts are retained. No remaining audit rows are regenerated to hide a stop.
@@ -94,9 +105,9 @@ No arbitrary input-size or decimal precision cutoff replaces exact semantics.
 
 ## Verification
 
-From the repository root, use the existing Python environment, without installing
-dependencies: `python -m pytest ml/evaluation/tests/test_food_scoring_*.py -q`
-(PowerShell users can pass the ten explicit paths or the tests directory).
+From the repository root, use the existing Python environment without installing
+dependencies: `python -m pytest ml/evaluation/tests/test_food_scoring_*.py -q`.
+PowerShell users can pass the ten explicit paths or the tests directory.
 The complete existing regression command is `python -m pytest ml/evaluation/tests -q`.
 It additionally runs existing synthetic ONNX/Pillow/torch tests and the approved
 closed local 127.0.0.1:9 error check. No real model, real data, remote MLflow,

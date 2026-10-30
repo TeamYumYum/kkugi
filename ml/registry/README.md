@@ -16,14 +16,15 @@ MLFLOW_TRACKING_URI=http://localhost:5000 python ml/registry/register.py \
 python ml/registry/register.py --run-id <run_id> --gate-json ...
 ```
 
-- `--run-dir`는 `result.json`·`config.yaml`·`history.json`을 파라미터·지표·아티팩트로 올리고, `model.onnx`·`classes.json`·`preprocess.json`을
-  `model/` 아래에 올린다. 추론 서버는 `models:/nyamnyam-vision/<버전>`을 내려받아 이 세 파일을 찾는다.
-- `--gate-json`의 `passed`가 false면 등록하지 않는다(REQ-ADMIN-12). 종료 코드: 0 등록, 1 거부, 2 입력·서버 오류.
+- `--run-dir`는 `result.json`·`config.yaml`·`history.json`을 파라미터·지표·아티팩트로 올린다.
+  또 `model.onnx`·`classes.json`·`preprocess.json`을 `model/` 아래에 올린다. 추론 서버는 `models:/nyamnyam-vision/<버전>`을 내려받아 이 세 파일을 찾는다.
+- `--gate-json`의 `passed`가 false면 등록하지 않는다(REQ-ADMIN-12). 종료 코드는 0이 등록, 1이 거부, 2가 입력·서버 오류다.
 - Production 승격은 하지 않는다. 사람이 승인한다(REQ-ADMIN-13).
 
 검증: `python -m pytest ml/registry/tests -q` (sqlite 백엔드로 서버 없이 돈다).
 
-참고: MLflow 3은 stage 대신 alias(`@production` 등)를 권장하고 stage API는 폐기 예정 경고를 낸다.
-ADR-11 문구대로 stage로 시작하며, alias 전환 여부는 결정 필요 항목이다. 파일 저장소(`./mlruns`)는 MLflow 3에서 막혀 sqlite 이상을 쓴다.
+참고: MLflow 3은 stage 대신 alias(`@production` 등)를 권장한다. stage API는 폐기 예정 경고를 낸다.
+ADR-11 문구대로 stage로 시작한다. alias로 전환할지는 결정이 필요한 항목이다.
+MLflow 3에서는 파일 저장소(`./mlruns`)가 막혀 있다. 그래서 sqlite 이상을 쓴다.
 
 할 일(별도 트랙, MVP3 데모 전): 승격 스크립트(수동 실행), alias 전환 결정.

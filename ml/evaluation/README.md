@@ -23,8 +23,9 @@ python ml/evaluation/eval_classifier.py photos --model <run 폴더> --labels ml/
 cd ml/evaluation && python -m photo_meal.score --dataset photo_meal/data/phone/labels.jsonl --predictions C:/aihub/evals/phone/preds.jsonl
 ```
 
-`photos`는 정답 음식명을 모델 클래스 이름과 대조해 **클래스 안(정확 일치 / 부분 일치) · 밖**으로 나눠 음식명 F1을 따로 내고,
-확신도 임계값 0.0-0.9의 P/R/F1 곡선과 "클래스 밖인데 확신도 0.5 이상"인 사진 목록을 `photos_result.json`에 남긴다.
+`photos`는 정답 음식명을 모델 클래스 이름과 대조해 **클래스 안(정확 일치 / 부분 일치) · 밖**으로 나눈다.
+그리고 나눈 그룹마다 음식명 F1을 따로 낸다.
+확신도 임계값 0.0-0.9의 P/R/F1 곡선과 "클래스 밖인데 확신도 0.5 이상"인 사진 목록은 `photos_result.json`에 남긴다.
 분류기는 그램을 내지 않으므로 그램·kcal 지표는 보지 않는다(`--with-serving-kcal`을 주면 1인분 kcal을 넣어 참고용 합계만 본다).
 
 ## CPU 추론 지연 (`latency.py`, S15P31E101-235)
@@ -91,8 +92,11 @@ v1 `ai/eval/eval_photo_meal.py`의 채점부를 이식했다. 모델을 호출�
 모델이 무엇이 되든(Claude Vision, fine-tune 분류기 + 영양 조회 등) 같은 잣대로 비교할 수 있다.
 예측을 만드는 실행기는 `eval_classifier.py photos`, 게이트는 `gate.py`다.
 
-v1에서 옮기지 않은 것: v1 ADR-1(식약처 DB 조회 vs Vision 직접 추정) 비교 arm,
-v1 프롬프트 변주 실행, Claude 비용 집계. v1 라우터·식약처 서비스에 묶여 있었다.
+v1에서 다음 세 가지는 옮기지 않았다. 이 세 가지는 v1 라우터·식약처 서비스에 묶여 있었다.
+
+- v1 ADR-1(식약처 DB 조회 vs Vision 직접 추정) 비교 arm
+- v1 프롬프트 변주 실행
+- Claude 비용 집계
 
 ### 실행
 
