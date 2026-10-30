@@ -2,18 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bulkApproveCorrectionPairs,
   getCorrectionPair,
-  getCorrectionPairPhoto,
   getCorrectionPairStats,
   listCorrectionPairs,
   reviewCorrectionPair,
 } from './admin';
-import { request, requestBlob } from './client';
+import { request } from './client';
 
-vi.mock('/src/api/client', () => ({ request: vi.fn(), requestBlob: vi.fn() }));
+vi.mock('/src/api/client', () => ({ request: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(request).mockReset();
-  vi.mocked(requestBlob).mockReset();
 });
 
 describe('admin api', () => {
@@ -40,16 +38,12 @@ describe('admin api', () => {
   });
 
   // 플랜 S15P31E101-205 T2
-  it('상세와 사진은 사진 인식 ID로 부른다', async () => {
+  it('상세는 사진 인식 ID로 부른다', async () => {
     const detail = { pair: {}, review: null };
     vi.mocked(request).mockResolvedValue({ success: true, data: detail });
-    const blob = new Blob(['x']);
-    vi.mocked(requestBlob).mockResolvedValue(blob);
 
     expect(await getCorrectionPair(7)).toEqual(detail);
-    expect(await getCorrectionPairPhoto(7)).toBe(blob);
     expect(request).toHaveBeenCalledWith('/admin/correction-pairs/7');
-    expect(requestBlob).toHaveBeenCalledWith('/admin/correction-pairs/7/photo');
   });
 
   // 플랜 S15P31E101-206 T1

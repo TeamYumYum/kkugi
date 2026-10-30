@@ -3,7 +3,6 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getCorrectionPair,
-  getCorrectionPairPhoto,
   reviewCorrectionPair,
   type CorrectionPairDetail,
   type CorrectionReview,
@@ -13,9 +12,16 @@ import CorrectionPairDetailPage from './index';
 
 vi.mock('/src/api/admin', () => ({
   getCorrectionPair: vi.fn(),
-  getCorrectionPairPhoto: vi.fn(),
   reviewCorrectionPair: vi.fn(),
 }));
+
+const PHOTO_URL = 'https://bucket.s3.amazonaws.com/meal-photos/7.jpeg?X-Amz-Signature=old';
+const FRESH_URL = 'https://bucket.s3.amazonaws.com/meal-photos/7.jpeg?X-Amz-Signature=new';
+
+function withPhoto(photoUrl: string | null): CorrectionPairDetail {
+  const base = detail();
+  return { ...base, pair: { ...base.pair, photoUrl } };
+}
 
 function detail(overrides: Partial<CorrectionPairDetail> = {}): CorrectionPairDetail {
   return {
@@ -35,7 +41,7 @@ function detail(overrides: Partial<CorrectionPairDetail> = {}): CorrectionPairDe
       eatenAt: '2021-01-15T19:00:00+09:00',
       mealType: 'DINNER',
       deleted: true,
-      photoUrl: '/api/v1/admin/correction-pairs/7/photo',
+      photoUrl: PHOTO_URL,
     },
     review: null,
     ...overrides,
@@ -80,26 +86,13 @@ function rows(caption: string) {
     );
 }
 
-// jsdom에는 객체 URL 함수가 없을 수 있어 테스트마다 대역을 두고 끝나면 되돌린다
-const createObjectURL = vi.fn(() => 'blob:photo-7');
-const revokeObjectURL = vi.fn();
-const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
-
 beforeEach(() => {
   vi.mocked(getCorrectionPair).mockReset();
-  vi.mocked(getCorrectionPairPhoto).mockReset();
   vi.mocked(reviewCorrectionPair).mockReset();
-  vi.mocked(getCorrectionPairPhoto).mockResolvedValue(new Blob(['jpeg']));
-  createObjectURL.mockClear();
-  revokeObjectURL.mockClear();
-  URL.createObjectURL = createObjectURL;
-  URL.revokeObjectURL = revokeObjectURL;
 });
 
 afterEach(() => {
   cleanup();
-  URL.createObjectURL = original.create;
-  URL.revokeObjectURL = original.revoke;
 });
 
 describe('CorrectionPairDetailPage', () => {
@@ -151,28 +144,79 @@ describe('CorrectionPairDetailPage', () => {
     expect(review.queryByText('아직 검수하지 않았어요.')).toBeNull();
   });
 
-  // T14
-  it('사진을 객체 URL로 보이고 화면을 떠나면 해제한다', async () => {
+  // 플랜 S15P31E101-389 T1
+  it('사진 주소를 img src로 바로 쓰고 리퍼러를 보내지 않는다', async () => {
     vi.mocked(getCorrectionPair).mockResolvedValue(detail());
 
     renderAt('/admin/correction-pairs/7');
 
     const image = await screen.findByRole('img', { name: '검수 대상 식사 사진' });
-    expect(image.getAttribute('src')).toBe('blob:photo-7');
-    expect(getCorrectionPairPhoto).toHaveBeenCalledWith(7);
-    cleanup();
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:photo-7');
+    expect(image.getAttribute('src')).toBe(PHOTO_URL);
+    expect(image.getAttribute('referrerpolicy')).toBe('no-referrer');
+    expect(getCorrectionPair).toHaveBeenCalledTimes(1);
   });
 
-  // T14
-  it('사진을 받지 못하면 안내를 보인다', async () => {
-    vi.mocked(getCorrectionPair).mockResolvedValue(detail());
-    vi.mocked(getCorrectionPairPhoto).mockRejectedValue(new ApiError(500, undefined));
+  // 플랜 S15P31E101-389 T2
+  it('사진 주소가 없으면 사진 없음 안내를 보인다', async () => {
+    vi.mocked(getCorrectionPair).mockResolvedValue(withPhoto(null));
 
     renderAt('/admin/correction-pairs/7');
 
+    expect(await screen.findByText('사진 없음')).toBeTruthy();
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  // 플랜 S15P31E101-389 T3
+  it('사진을 읽지 못하면 상세를 한 번 다시 불러 새 주소로 바꾼다', async () => {
+    vi.mocked(getCorrectionPair)
+      .mockResolvedValueOnce(detail())
+      .mockResolvedValueOnce(withPhoto(FRESH_URL));
+
+    renderAt('/admin/correction-pairs/7');
+    fireEvent.error(await screen.findByRole('img', { name: '검수 대상 식사 사진' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('img', { name: '검수 대상 식사 사진' }).getAttribute('src')).toBe(
+        FRESH_URL,
+      ),
+    );
+    expect(getCorrectionPair).toHaveBeenCalledTimes(2);
+    expect(getCorrectionPair).toHaveBeenLastCalledWith(7);
+    expect(screen.getByRole('heading', { name: '모델의 예측' })).toBeTruthy();
+  });
+
+  // 플랜 S15P31E101-389 T4
+  it('새 주소로도 읽지 못하면 더 부르지 않고 안내를 보인다', async () => {
+    vi.mocked(getCorrectionPair)
+      .mockResolvedValueOnce(detail())
+      .mockResolvedValueOnce(withPhoto(FRESH_URL));
+
+    renderAt('/admin/correction-pairs/7');
+    fireEvent.error(await screen.findByRole('img', { name: '검수 대상 식사 사진' }));
+    await waitFor(() =>
+      expect(screen.getByRole('img', { name: '검수 대상 식사 사진' }).getAttribute('src')).toBe(
+        FRESH_URL,
+      ),
+    );
+    fireEvent.error(screen.getByRole('img', { name: '검수 대상 식사 사진' }));
+
     expect(await screen.findByText('사진을 불러오지 못했어요.')).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
+    expect(getCorrectionPair).toHaveBeenCalledTimes(2);
+  });
+
+  // 플랜 S15P31E101-389 T5
+  it('다시 부르기가 실패하면 안내를 보인다', async () => {
+    vi.mocked(getCorrectionPair)
+      .mockResolvedValueOnce(detail())
+      .mockRejectedValueOnce(new ApiError(500, undefined));
+
+    renderAt('/admin/correction-pairs/7');
+    fireEvent.error(await screen.findByRole('img', { name: '검수 대상 식사 사진' }));
+
+    expect(await screen.findByText('사진을 불러오지 못했어요.')).toBeTruthy();
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(getCorrectionPair).toHaveBeenCalledTimes(2);
   });
 
   // T15

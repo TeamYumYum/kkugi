@@ -120,6 +120,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/members/me/devices/{installId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 알림 기기 등록
+         * @description 이 폰의 Firebase 설치 ID와 FCM 토큰을 알림을 받을 기기로 등록한다. 같은 설치 ID가 있으면 주인과 토큰을 바꾸고, 같은 토큰이 다른 설치 ID에 있으면 그 기기를 지운다. 같은 요청을 다시 보내도 결과가 같다. 오류: INVALID_INPUT 400(설치 ID 형식, 빈 토큰, 512자 넘는 토큰), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원), UNAUTHORIZED 401, MEMBER_WITHDRAWN 401(탈퇴한 회원, 등록 중 탈퇴가 먼저 끝난 경우 포함)
+         */
+        put: operations["register"];
+        post?: never;
+        /**
+         * 알림 기기 해제
+         * @description 이 폰을 알림을 받을 기기에서 뺀다. 폰은 로그아웃 API를 부르기 직전에 부른다. 없거나 다른 회원의 기기면 아무것도 바꾸지 않고 성공한다. 오류: INVALID_INPUT 400(설치 ID 형식), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원), UNAUTHORIZED 401, MEMBER_WITHDRAWN 401(탈퇴한 회원)
+         */
+        delete: operations["unregister"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workout-sessions": {
         parameters: {
             query?: never;
@@ -247,7 +271,7 @@ export interface paths {
         put?: never;
         /**
          * 식사 사진 인식
-         * @description 사진을 인식해 사진에서 찾은 서로 다른 음식 후보를 최대 3개 돌려주고, 사진과 결과를 보관한다. 인식이 실패하거나 시간이 지나도 201이며 status가 FAILED이고 후보가 없다. 이때 회원은 음식을 검색해 기록하고 사진은 그 식사에 남는다. 사진은 multipart/form-data의 image 파트로 보낸다. JPEG·PNG·WebP, 10MB 이하. 사진에 든 촬영 위치(GPS)는 지우고 보관한다. 회전 정보는 EXIF를 해석할 수 있으면 남기고, 해석할 수 없으면 EXIF 블록과 함께 빠진다. 오류: INVALID_INPUT(400) image 파트가 없거나 빈 파일, CONTENT_TOO_LARGE(413) 10MB 초과, UNSUPPORTED_MEDIA_TYPE(415) JPEG·PNG·WebP가 아니거나 파일 구조를 읽을 수 없는 사진, multipart가 아닌 요청, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
+         * @description 사진을 인식해 사진에서 찾은 서로 다른 음식 후보를 최대 3개 돌려주고, 사진과 결과를 보관한다. 인식이 실패하거나 시간이 지나도 201이며 status가 FAILED이고 후보가 없다. 이때 회원은 음식을 검색해 기록하고 사진은 그 식사에 남는다. 사진은 multipart/form-data의 image 파트로 보낸다. JPEG·PNG·WebP, 10MB 이하. 사진에 든 촬영 위치(GPS)는 지우고 보관한다. 회전 정보는 EXIF를 해석할 수 있으면 남기고, 해석할 수 없으면 EXIF 블록과 함께 빠진다. 오류: INVALID_INPUT(400) image 파트가 없거나 빈 파일, CONTENT_TOO_LARGE(413) 10MB 초과, UNSUPPORTED_MEDIA_TYPE(415) JPEG·PNG·WebP가 아니거나 파일 구조를 읽을 수 없는 사진, multipart가 아닌 요청, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, MEAL_PHOTO_STORAGE_UNAVAILABLE(503) 사진 저장소에 쓰지 못함. 사진 인식이 남지 않으므로 다시 보낸다
          */
         post: operations["recognizeMealPhoto"];
         delete?: never;
@@ -528,6 +552,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/weekly-workout-goal/me/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 주간 운동 목표 판정 이력
+         * @description 한국 시간 최근 30일 전부터 오늘까지와 겹치는 주의 확정 판정과 최초 목표 도달 운동 날짜를 돌려준다. achievedOn은 저장 목표에 인정 운동 누계가 처음 도달한 종료 날짜이며 판정 처리일이 아니다. 근거가 없거나 미판정이면 null이다. 목표·현재 진행은 조회하지 않는다. 이력 원천 조회 실패는 공통 오류로 전파하며 기존 목표 조회에 영향을 주지 않는다. 오류: MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
+         */
+        get: operations["getWeeklyWorkoutHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/growth/me": {
         parameters: {
             query?: never;
@@ -537,7 +581,7 @@ export interface paths {
         };
         /**
          * 내 성장 결과 조회
-         * @description 꾸기를 받았는지, 식단·운동 스트릭, 이번 주(한국 시간 월요일부터 오늘까지) 하루 판정 결과를 돌려준다. 꾸기를 받기 전이면 started=false와 0을 돌려준다. 오류: UNAUTHORIZED 401(토큰 없음·무효), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원)
+         * @description 꾸기를 받았는지, 식단·운동 스트릭, 이번 주(한국 시간 월요일부터 오늘까지) 하루 판정 결과를 돌려준다. today와 저장된 뱃지 정의·획득 시각(+09:00), 최근 최대 31일의 식단·주간 판정 path를 함께 반환한다. 판정 없음과 미달성은 구분하며 조회가 지급·판정을 만들지 않는다. 운동 날짜는 Workout, 목표 도달 날짜는 Coaching 조회를 사용한다. 꾸기를 받기 전이면 started=false와 0을 돌려준다. 오류: UNAUTHORIZED 401(토큰 없음·무효), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원)
          */
         get: operations["me"];
         put?: never;
@@ -580,26 +624,6 @@ export interface paths {
          * @description 자기 사진 인식을 다시 읽는다. 인식할 때 받은 응답과 같다. 오류: NOT_FOUND(404) 없거나 다른 회원의 사진 인식, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
          */
         get: operations["getMealPhotoRecognition"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/food-recognitions/{recognitionId}/photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 식사 사진 조회
-         * @description 자기 사진 인식의 사진 바이트를 돌려준다. ApiResponse로 포장하지 않으며 Content-Type은 사진 형식(image/jpeg·png·webp)이다. Cache-Control: private, no-store로 브라우저 저장을 막는다. 오류는 ApiResponse JSON이다: NOT_FOUND(404) 없거나 다른 회원의 사진 인식, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
-         */
-        get: operations["getMealPhoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -720,26 +744,6 @@ export interface paths {
          * @description 쌍 하나의 예측과 회원이 저장한 값, 검수 결과를 돌려준다. 이미 검수한 쌍과 회원이 지운 식사의 쌍도 볼 수 있다. 오류: NOT_FOUND(404) 검수 대상이 아님(없음, 인식 실패, 식사 없음, 오늘 식사), FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정
          */
         get: operations["getCorrectionPair"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/correction-pairs/{photoRecognitionId}/photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 검수 대상 사진
-         * @description 쌍의 사진에서 위치 정보(GPS)를 지운 바이트를 돌려준다. 회전 정보와 나머지 바이트는 그대로다. ApiResponse로 포장하지 않으며 Content-Type은 사진 형식(image/jpeg·png·webp)이다. Cache-Control: private, no-store. 오류는 ApiResponse JSON이다: NOT_FOUND(404) 검수 대상이 아님, INTERNAL_ERROR(500) 위치 정보를 지웠는지 확인할 수 없는 사진, FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정
-         */
-        get: operations["getCorrectionPairPhoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1070,6 +1074,18 @@ export interface components {
              * @enum {string}
              */
             avatar: "FRONT" | "IDLE" | "SMILE" | "SPARK" | "WINK" | "WOW" | "CALM" | "CURIOUS";
+        };
+        MemberDeviceRequest: {
+            /**
+             * @description FCM이 이 설치에 발급한 등록 토큰
+             * @example fJ3k9...:APA91bH...
+             */
+            fcmToken: string;
+        };
+        ApiResponseVoid: {
+            success?: boolean;
+            data?: unknown;
+            error?: components["schemas"]["ErrorDetail"];
         };
         WorkoutSessionExerciseRequest: {
             /**
@@ -1425,10 +1441,10 @@ export interface components {
              */
             status: "RECOGNIZED" | "FAILED";
             /**
-             * @description 사진 주소(서버 기준 경로). 같은 액세스 토큰으로 GET 하면 이미지 바이트가 온다
-             * @example /api/v1/food-recognitions/42/photo
+             * @description 사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 응답을 다시 받아 새 주소를 쓴다. S3로 옮기기 전에 저장된 사진이면 null이다
+             * @example https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=...
              */
-            photoUrl: string;
+            photoUrl: string | null;
             /** @description 회원이 인식 결과의 음식을 고쳤는지. 후보의 음식을 바꿨거나, 고르지 않은 후보가 있거나, 후보에 없는 음식을 더했으면 true다. 양만 바꿨으면 false다. 지금 항목으로 계산한다. 인식에 실패한 사진이면 null */
             corrected: boolean | null;
             /** @description 모델이 인식한 원본 후보. 사진 인식 응답과 같은 값이며, 인식에 실패했으면 빈 배열 */
@@ -1541,10 +1557,10 @@ export interface components {
             /** @description 인식 후보. RECOGNIZED면 순번 1부터 1~3개, FAILED면 빈 배열 */
             candidates: components["schemas"]["RecognitionCandidateResponse"][];
             /**
-             * @description 사진 주소(서버 기준 경로). 같은 액세스 토큰으로 GET 하면 이미지 바이트가 온다
-             * @example /api/v1/food-recognitions/42/photo
+             * @description 사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 응답을 다시 받아 새 주소를 쓴다. S3로 옮기기 전에 저장된 사진이면 null이다
+             * @example https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=...
              */
-            photoUrl: string;
+            photoUrl: string | null;
         };
         RecalcChoiceRequest: {
             /**
@@ -1552,11 +1568,6 @@ export interface components {
              * @example true
              */
             recalculate: boolean;
-        };
-        ApiResponseVoid: {
-            success?: boolean;
-            data?: unknown;
-            error?: components["schemas"]["ErrorDetail"];
         };
         RefreshTokenRequest: {
             /** @description 리프레시 토큰 */
@@ -1986,6 +1997,39 @@ export interface components {
              */
             recordedOn: string | null;
         };
+        ApiResponseWeeklyWorkoutHistoryResponse: {
+            success?: boolean;
+            data?: components["schemas"]["WeeklyWorkoutHistoryResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        WeeklyWorkoutGoalHistoryWeek: {
+            /**
+             * Format: date
+             * @description 해당 주의 월요일. 한국 시간
+             */
+            weekStartDate: string;
+            /** @description 저장된 판정의 달성 여부. 판정이 없으면 null. 현재 진행의 progress.achieved와 다르다 */
+            achieved: boolean | null;
+            /**
+             * Format: date
+             * @description 저장 목표에 인정 운동의 날짜순 누계가 처음 도달한 한국 종료 날짜. 확정 달성이 아니거나 근거가 부족하면 null. 판정 처리일·업로드일·복구일로 추측하지 않는다. 표시 범위 밖이어도 해당 주 안이면 반환한다
+             */
+            achievedOn: string | null;
+        };
+        WeeklyWorkoutHistoryResponse: {
+            /**
+             * Format: date
+             * @description 범위 시작일. 한국 시간 오늘의 30일 전. 양 끝 포함
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description 범위 종료일. 한국 시간 오늘
+             */
+            to: string;
+            /** @description 범위와 겹치는 최대 6개 주. 주 시작일 오름차순 */
+            weeks: components["schemas"]["WeeklyWorkoutGoalHistoryWeek"][];
+        };
         ApiResponseRoutineListResponse: {
             success?: boolean;
             data?: components["schemas"]["RoutineListResponse"];
@@ -2141,6 +2185,64 @@ export interface components {
             /** @description 이번 주(한국 시간 월요일부터 오늘까지) 판정이 끝난 날의 결과. 날짜순. 판정이 없는 날은 넣지 않는다 */
             thisWeek: components["schemas"]["DayResultResponse"][];
         };
+        GrowthBadgeResponse: {
+            /** @description 표시명과 독립적인 뱃지 종류 코드 */
+            code: string;
+            /** @description 뱃지 표시명 */
+            name: string;
+            /** @description 뱃지 설명 */
+            description: string;
+            /** @description 저장된 분류 코드. 현재 DIET */
+            category: string;
+            /** @description 저장된 조건 종류 코드. 현재 STREAK_DAYS */
+            conditionKind: string;
+            /**
+             * Format: int32
+             * @description 해당 조건의 기준값. 현재 식단 연속 달성 일수
+             */
+            threshold: number;
+            /**
+             * Format: date-time
+             * @description 최초 지급하여 저장한 시각을 +09:00으로 반환한다. 미획득은 null. 조건 충족일로 소급하지 않는다
+             */
+            earnedAt: string | null;
+        };
+        GrowthPathDayResponse: {
+            /**
+             * Format: date
+             * @description 한국 날짜
+             */
+            date: string;
+            /** @description 저장 식단 판정 true/false. 판정 없음은 null이며 미달성과 다르다 */
+            dietAchieved: boolean | null;
+        };
+        GrowthPathResponse: {
+            /**
+             * Format: date
+             * @description 성장 시작일과 오늘의 30일 전 중 늦은 한국 날짜. 성장 기록이 없으면 null
+             */
+            from: string | null;
+            /**
+             * Format: date
+             * @description 한국 시간 오늘. 성장 기록이 없으면 null
+             */
+            to: string | null;
+            /** @description 양 끝 포함 날짜순 저장 식단 판정. 없는 판정을 추측하지 않는다 */
+            days: components["schemas"]["GrowthPathDayResponse"][];
+            /** @description 표시 범위와 겹치는 최대 6개 주의 저장 판정. 주 시작일순 */
+            weeklyGoals: components["schemas"]["GrowthPathWeekResponse"][];
+        };
+        GrowthPathWeekResponse: {
+            /**
+             * Format: date
+             * @description 해당 주의 한국 시간 월요일
+             */
+            weekStartDate: string;
+            /** @description 성장에 반영된 저장 주간 판정. 판정 없으면 null */
+            achieved: boolean | null;
+            /** @description 명시적 문의 복구로 받은 달성 결과인가. 복구일을 운동 목표 도달일로 사용하지 않는다 */
+            recovered: boolean;
+        };
         GrowthSummaryResponse: {
             /** @description 꾸기를 받았는지. 온보딩을 마쳐 성장 기록이 있으면 true */
             started: boolean;
@@ -2154,6 +2256,15 @@ export interface components {
             diet: components["schemas"]["DietStreakResponse"];
             /** @description 운동 스트릭 */
             workout: components["schemas"]["WorkoutStreakResponse"];
+            /**
+             * Format: date
+             * @description 이 응답의 한국 시간 오늘. 한 요청에서 한 번 읽은 서버 날짜
+             */
+            today: string;
+            /** @description 저장된 뱃지 정의와 본인의 획득 사실. category, threshold, code 오름차순. 조회로 지급하지 않는다 */
+            badges: components["schemas"]["GrowthBadgeResponse"][];
+            /** @description 성장 시작일부터 한국 시간 오늘까지 중 최근 최대 31일의 저장 판정. 성장 기록이 없으면 범위는 null이고 목록은 비어 있다 */
+            path: components["schemas"]["GrowthPathResponse"];
         };
         WorkoutStreakResponse: {
             /**
@@ -2494,10 +2605,10 @@ export interface components {
             /** @description 회원이 식사를 지웠는지 */
             deleted: boolean;
             /**
-             * @description 위치 정보를 지운 사진의 주소(서버 기준 경로). 같은 관리자 토큰으로 GET 한다
-             * @example /api/v1/admin/correction-pairs/42/photo
+             * @description 위치 정보를 지운 사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 상세를 다시 불러 새 주소를 받는다. S3로 옮기기 전에 저장된 사진이면 null이다
+             * @example https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=...
              */
-            photoUrl: string;
+            photoUrl: string | null;
         };
         ApiResponseCorrectionPairDetailResponse: {
             success?: boolean;
@@ -2881,6 +2992,62 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseMemberProfileResponse"];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Firebase 설치 ID
+                 * @example cXk2Lm9QR3a8bTzW1yN0pQ
+                 */
+                installId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberDeviceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    unregister: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Firebase 설치 ID
+                 * @example cXk2Lm9QR3a8bTzW1yN0pQ
+                 */
+                installId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
                 };
             };
         };
@@ -3855,6 +4022,26 @@ export interface operations {
             };
         };
     };
+    getWeeklyWorkoutHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseWeeklyWorkoutHistoryResponse"];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -3924,31 +4111,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseMealPhotoRecognitionResponse"];
-                };
-            };
-        };
-    };
-    getMealPhoto: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 사진 인식 ID */
-                recognitionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 사진 바이트 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "image/jpeg": string;
-                    "image/png": string;
-                    "image/webp": string;
                 };
             };
         };
@@ -4133,31 +4295,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseCorrectionPairDetailResponse"];
-                };
-            };
-        };
-    };
-    getCorrectionPairPhoto: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 사진 인식 ID */
-                photoRecognitionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 위치 정보를 지운 사진 바이트 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "image/jpeg": string;
-                    "image/png": string;
-                    "image/webp": string;
                 };
             };
         };

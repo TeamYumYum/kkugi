@@ -174,7 +174,13 @@ function DetailBody({
     <div className={styles.body}>
       <section className={`${styles.card} ${styles.photoSection}`} aria-labelledby="pair-photo">
         <h2 id="pair-photo">사진</h2>
-        <PairPhoto photoRecognitionId={pair.photoRecognitionId} />
+        <PairPhoto
+          key={`${pair.photoRecognitionId}:${pair.photoUrl ?? ''}`}
+          photoUrl={pair.photoUrl}
+          onRefresh={() =>
+            getCorrectionPair(pair.photoRecognitionId).then((fresh) => fresh.pair.photoUrl)
+          }
+        />
       </section>
 
       <section className={styles.card} aria-labelledby="pair-meal">
