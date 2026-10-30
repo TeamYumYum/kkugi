@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpStatus;
@@ -34,9 +35,15 @@ import org.springframework.web.client.RestClientException;
  *
  * <p>시간 초과, 연결 실패, FastAPI의 오류 응답, 해석할 수 없는 응답은 모두 실패 결과로 바꾼다. FastAPI의 오류 본문({@code detail})은 밖으로
  * 내보내지 않는다(API 규약 12장). 응답 타임아웃이 지나면 응답을 읽지 않으므로 늦게 온 결과는 반영되지 않는다(Q-MEAL-18).
+ *
+ * <p>{@code kkugi.ai.vision.fake.enabled=true}이면 등록되지 않고 {@link FakeFoodPhotoRecognizer}가 대신한다.
  */
 @Slf4j
 @Component
+@ConditionalOnProperty(
+        name = "kkugi.ai.vision.fake.enabled",
+        havingValue = "false",
+        matchIfMissing = true)
 public class VisionFoodPhotoRecognizer implements FoodPhotoRecognizer {
 
     static final String PATH = "/ai/vision";

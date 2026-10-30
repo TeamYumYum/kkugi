@@ -24,7 +24,12 @@ Java 25와 Gradle 9.1.0은 이 저장소에서 빌드와 테스트로 검증했�
 cd backend && ./gradlew build          # 영역 검증 명령(spotlessCheck·test 포함). MySQL·Redis 없이 돈다
 cd backend && ./gradlew spotlessApply  # 형식 맞추기(google-java-format AOSP)
 cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있어야 한다
+cd backend && ./gradlew bootRun --args='--spring.profiles.active=local'  # 사진 인식을 가짜 인식기로 대신한다
 ```
+
+- `local` 프로필은 `src/main/resources/application-local.yml`을 읽어 가짜 사진 인식기를 켠다. 로컬 FastAPI에는 Vision 모델이 없어 인식이 항상 실패하기 때문이다. 가짜 인식기는 FastAPI를 부르지 않고 `kkugi.ai.vision.fake.*` 설정대로 답한다. `mode`는 `RECOGNIZED`(기본)·`FAILED`·`TIMEOUT`이고, `foods`는 음식 목록 seed에 있는 이름 1~3개(기본 `김치찌개`·`비빔밥`·`된장찌개`)이며, `delay`는 응답 지연이다. 예: `--args='--spring.profiles.active=local --kkugi.ai.vision.fake.mode=FAILED'`. `TIMEOUT`은 바로 답하므로 실제처럼 기다리게 하려면 `--kkugi.ai.vision.fake.delay=10s`를 함께 준다.
+- 폰으로 확인하려면 compose의 nginx(80)가 아니라 `bootRun`이 연 8080에 붙인다. compose의 backend 컨테이너에서는 `local` 프로필이 켜지지 않기 때문이다. 에뮬레이터는 `android/local.properties`에 `API_BASE_URL=http://10.0.2.2:8080/`을 둔다. 실기기는 `adb reverse tcp:8080 tcp:8080`을 실행하고 `API_BASE_URL=http://localhost:8080/`을 둔다.
+- 가짜 인식 기록은 모델 이름이 `local-fake`로 남는다. 배포에서는 `local` 프로필을 켜지 않으며, 설정이 없으면 실제 FastAPI를 부른다.
 
 - 테스트는 `src/test/resources/application.yml`(H2 메모리 DB, MySQL 호환 모드)이 main 설정을 가린다.
 - 기동 후 관리 포트의 `GET :8081/actuator/health`, `GET /v3/api-docs`, `/swagger-ui/index.html`로 상태와 문서를 확인한다.
