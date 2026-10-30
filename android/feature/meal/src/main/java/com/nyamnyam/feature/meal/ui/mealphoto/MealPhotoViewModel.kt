@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * 사진을 찍거나 골라 미리 보고 서버 인식까지 보낸다(REQ-MEAL-01·02·13, S15P31E101-252).
+ * 사진을 찍거나 골라 미리 보고 서버 인식까지 보낸다(REQ-MEAL-01·02·13, S15P31E101-252). 결과의 확인·저장은 [MealPhotoConfirmViewModel]이 맡는다.
  * 사진은 이 ViewModel의 메모리에만 있다. 화면을 떠나면 요청이 취소되고 사진도 사라지며, 다시 보내기는 이 화면에 있는 동안만 된다(ADR-0023).
  * 카메라가 열린 동안 프로세스가 종료될 수 있어 촬영 파일 URI만 [SavedStateHandle]에 둔다.
  */
@@ -88,7 +88,7 @@ class MealPhotoViewModel
                     _uiState.update {
                         it.copy(
                             status = if (result.recognized) MealPhotoStatus.RECOGNIZED else MealPhotoStatus.NOT_RECOGNIZED,
-                            foods = result.foods,
+                            recognition = result,
                         )
                     }
                 } catch (e: CancellationException) {

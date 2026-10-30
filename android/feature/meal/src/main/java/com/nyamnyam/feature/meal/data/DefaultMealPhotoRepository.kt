@@ -10,6 +10,7 @@ import androidx.core.net.toUri
 import com.nyamnyam.core.network.apiCall
 import com.nyamnyam.core.network.generated.model.MealPhotoRecognitionResponse
 import com.nyamnyam.core.network.service.MealPhotoService
+import com.nyamnyam.feature.meal.data.model.Nutrition
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -139,13 +140,13 @@ internal fun MealPhotoRecognitionResponse.toRecognition(): MealPhotoRecognition 
         candidates.sortedBy { it.rank }.map { candidate ->
             RecognizedFood(
                 rank = candidate.rank,
+                foodId = candidate.foodId,
                 name = candidate.foodName,
-                listed = candidate.foodId != null,
                 grams = candidate.grams,
-                kcal = candidate.nutrition.kcal,
-                carbohydrateG = candidate.nutrition.carbohydrateG,
-                proteinG = candidate.nutrition.proteinG,
-                fatG = candidate.nutrition.fatG,
+                nutrition =
+                    candidate.nutrition.let { Nutrition(it.kcal, it.carbohydrateG, it.proteinG, it.fatG) },
+                nutritionPer100g =
+                    candidate.nutritionPer100g.let { Nutrition(it.kcal, it.carbohydrateG, it.proteinG, it.fatG) },
             )
         }
     // RECOGNIZED인데 후보가 비면 회원이 고를 음식이 없으므로 인식 실패와 같게 다룬다

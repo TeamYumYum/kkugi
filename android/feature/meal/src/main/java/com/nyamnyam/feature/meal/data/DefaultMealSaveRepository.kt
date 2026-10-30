@@ -19,7 +19,11 @@ class DefaultMealSaveRepository
                     clientRevision = input.clientRevision,
                     eatenAt = input.eatenAt,
                     mealType = MealSaveRequest.MealType.valueOf(input.mealType),
-                    items = input.items.map { MealItemRequest(foodId = it.foodId, grams = it.grams, foodName = it.foodName) },
+                    items =
+                        input.items.map {
+                            MealItemRequest(candidateRank = it.candidateRank, foodId = it.foodId, grams = it.grams, foodName = it.foodName)
+                        },
+                    photoRecognitionId = input.photoRecognitionId,
                 )
             val response = apiCall({ service.saveMeal(request) }) { it.data }
             return SavedMeal(

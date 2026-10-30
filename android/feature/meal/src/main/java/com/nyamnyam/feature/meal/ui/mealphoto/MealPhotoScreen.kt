@@ -35,8 +35,6 @@ import com.nyamnyam.designsystem.component.KkugiCard
 import com.nyamnyam.designsystem.component.KkugiCardStyle
 import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.meal.R
-import com.nyamnyam.feature.meal.data.RecognizedFood
-import java.math.BigDecimal
 
 data class MealPhotoActions(
     val onBack: () -> Unit = {},
@@ -46,8 +44,8 @@ data class MealPhotoActions(
 )
 
 /**
- * 사진을 찍거나 골라 미리 보고 서버에 보내는 화면(S15P31E101-252). 인식 결과는 보여 주기만 하며 식사 저장으로 표시하지 않는다.
- * 후보 확인·수정과 사진 식사 저장은 다음 작업이 이 화면 뒤에 잇는다.
+ * 사진을 찍거나 골라 미리 보고 서버에 보내는 화면(S15P31E101-252). 인식 결과가 오면 같은 목적지에서
+ * [MealPhotoConfirmScreen]이 이어받아 확인·수정과 저장을 맡는다(S15P31E101-262).
  */
 @Composable
 fun MealPhotoScreen(
@@ -86,14 +84,8 @@ fun MealPhotoScreen(
             when (uiState.status) {
                 MealPhotoStatus.READING -> Text(stringResource(R.string.meal_photo_reading), color = KkugiTheme.colors.fgNeutralMuted)
                 MealPhotoStatus.UPLOADING -> Text(stringResource(R.string.meal_photo_uploading), color = KkugiTheme.colors.fgNeutralMuted)
-                MealPhotoStatus.RECOGNIZED -> RecognizedFoods(uiState.foods)
-                MealPhotoStatus.NOT_RECOGNIZED ->
-                    KkugiCallout(
-                        text = stringResource(R.string.meal_photo_not_recognized),
-                        tone = KkugiCalloutTone.Warning,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                MealPhotoStatus.EMPTY, MealPhotoStatus.READY -> Unit
+                // 결과가 오면 Route가 확인 화면(MealPhotoConfirmScreen)으로 바꿔 그린다
+                MealPhotoStatus.EMPTY, MealPhotoStatus.READY, MealPhotoStatus.RECOGNIZED, MealPhotoStatus.NOT_RECOGNIZED -> Unit
             }
             uiState.message?.let { message ->
                 KkugiCallout(text = stringResource(message.textRes()), tone = KkugiCalloutTone.Warning, modifier = Modifier.fillMaxWidth())
@@ -159,47 +151,6 @@ private fun PhotoPreview(preview: Bitmap) {
     )
 }
 
-@Composable
-private fun RecognizedFoods(foods: List<RecognizedFood>) {
-    val spacing = KkugiTheme.spacing
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.x3)) {
-        Text(
-            stringResource(R.string.meal_photo_recognized_title, foods.size),
-            style = KkugiTheme.typography.t7,
-            fontWeight = FontWeight.Bold,
-        )
-        foods.forEach { food ->
-            KkugiCard(modifier = Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.x1)) {
-                    Text(food.name, style = KkugiTheme.typography.t5, fontWeight = FontWeight.Bold)
-                    if (food.listed) {
-                        Text(
-                            stringResource(R.string.meal_photo_food_amount, food.grams, food.kcal.toPlainString()),
-                            color = KkugiTheme.colors.fgNeutralMuted,
-                        )
-                        Text(
-                            stringResource(
-                                R.string.meal_photo_food_macros,
-                                food.carbohydrateG.toPlainString(),
-                                food.proteinG.toPlainString(),
-                                food.fatG.toPlainString(),
-                            ),
-                            color = KkugiTheme.colors.fgNeutralMuted,
-                        )
-                    } else {
-                        Text(stringResource(R.string.meal_photo_food_unlisted), color = KkugiTheme.colors.fgNeutralMuted)
-                    }
-                }
-            }
-        }
-        KkugiCallout(
-            text = stringResource(R.string.meal_photo_not_saved),
-            tone = KkugiCalloutTone.Informative,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
 private fun MealPhotoMessage.textRes(): Int =
     when (this) {
         MealPhotoMessage.CAMERA_UNAVAILABLE -> R.string.meal_photo_camera_unavailable
@@ -217,15 +168,7 @@ private fun MealPhotoMessage.textRes(): Int =
 private fun MealPhotoScreenPreview() {
     KkugiTheme {
         MealPhotoScreen(
-            uiState =
-                MealPhotoUiState(
-                    status = MealPhotoStatus.RECOGNIZED,
-                    foods =
-                        listOf(
-                            RecognizedFood(1, "쌀밥", true, 210, BigDecimal("273"), BigDecimal("59.0"), BigDecimal("5.3"), BigDecimal("0.6")),
-                            RecognizedFood(2, "집 반찬", false, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO),
-                        ),
-                ),
+            uiState = MealPhotoUiState(status = MealPhotoStatus.READY, message = MealPhotoMessage.NETWORK),
             actions = MealPhotoActions(),
         )
     }

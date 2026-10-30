@@ -239,9 +239,16 @@ private fun NyamNavGraph(
                 viewModelStoreOwner = searchEntry,
             )
         }
-        // 사진 촬영·선택·업로드(REQ-MEAL-01·02·13, S15P31E101-252). 지금은 개발 메뉴에서 열고, 홈 촬영 버튼은 S15P31E101-209가 이 경로로 연결한다
+        // 사진 촬영·선택·업로드(REQ-MEAL-01·02·13, S15P31E101-252). 지금은 개발 메뉴에서 열고, 홈 촬영 버튼은 S15P31E101-209가 이 경로로 연결한다.
+        // 인식 결과의 확인·저장도 이 목적지 안에서 한다(S15P31E101-262). 저장하면 백스택을 홈까지 비우고 식단 탭에서 오늘 식사를 보인다
         composable(route = MealPhotoNavigation.ROUTE) { entry ->
-            MealPhotoRoute(onBack = { navController.popBackStackFrom(entry) })
+            MealPhotoRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onSaved = {
+                    navController.navigateClearingBackStack("home")
+                    navController.navigateToTab(KkugiTab.Meal)
+                },
+            )
         }
         composable(route = "workout-home") { entry ->
             WorkoutHomeRoute(

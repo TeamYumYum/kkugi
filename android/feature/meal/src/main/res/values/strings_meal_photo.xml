@@ -13,12 +13,7 @@
     <string name="meal_photo_reading">사진을 확인하고 있어요</string>
     <string name="meal_photo_uploading">사진에서 음식을 알아보는 중이에요</string>
     <string name="meal_photo_preview_description">고른 식사 사진</string>
-    <string name="meal_photo_recognized_title">사진에서 찾은 음식 %1$d개</string>
-    <string name="meal_photo_not_saved">인식 결과만 받았어요. 아직 식사로 저장되지 않았어요.</string>
-    <string name="meal_photo_food_amount">약 %1$dg · %2$skcal</string>
-    <string name="meal_photo_food_macros">탄수화물 %1$sg · 단백질 %2$sg · 지방 %3$sg</string>
-    <string name="meal_photo_food_unlisted">음식 목록에 없어 영양 정보가 없어요</string>
-    <string name="meal_photo_not_recognized">사진에서 음식을 알아보지 못했어요. 다른 사진으로 다시 시도해 주세요.</string>
+    <string name="meal_photo_not_recognized">사진에서 음식을 알아보지 못했어요. 음식을 검색하거나 이름을 입력해 담아 주세요. 사진은 이 식사에 남아요.</string>
     <string name="meal_photo_camera_unavailable">카메라를 열 수 없어요. 앨범에서 사진을 골라 주세요.</string>
     <string name="meal_photo_unsupported_type">JPEG·PNG·WebP 사진만 보낼 수 있어요. 다른 사진을 골라 주세요.</string>
     <string name="meal_photo_too_large">10MB 이하의 사진만 보낼 수 있어요. 다른 사진을 골라 주세요.</string>
@@ -27,4 +22,21 @@
     <string name="meal_photo_not_onboarded">기본 정보 입력을 마친 뒤에 사진을 보낼 수 있어요.</string>
     <string name="meal_photo_network">인터넷에 연결되지 않아 사진을 보내지 못했어요. 연결을 확인하고 다시 보내 주세요.</string>
     <string name="meal_photo_upload_failed">사진을 보내지 못했어요. 잠시 뒤 다시 보내 주세요.</string>
+    <!-- 인식 결과 확인과 사진 식사 저장(S15P31E101-262) -->
+    <string name="meal_photo_confirm_title">사진 식사 확인</string>
+    <string name="meal_photo_confirm_foods">먹은 음식</string>
+    <string name="meal_photo_confirm_empty">음식을 한 개 이상 담아야 저장할 수 있어요.</string>
+    <string name="meal_photo_confirm_search">음식 검색해서 담기</string>
+    <string name="meal_photo_confirm_save">저장하기</string>
+    <string name="meal_photo_discard_title">기록을 그만둘까요?</string>
+    <string name="meal_photo_discard_description">사진과 음식은 저장되지 않아요.</string>
+    <string name="meal_photo_discard_confirm">그만두기</string>
+    <string name="meal_photo_discard_dismiss">계속 기록하기</string>
+    <string name="meal_photo_save_network">인터넷에 연결되지 않아 저장하지 못했어요. 연결을 확인한 뒤 다시 저장해 주세요.</string>
+    <string name="meal_photo_save_time">식사 시각을 오늘의 현재 시각 이전으로 다시 정해 주세요.</string>
+    <string name="meal_photo_save_already_saved">이 사진은 이미 다른 식사로 저장했어요. 식단에서 확인해 주세요.</string>
+    <string name="meal_photo_save_no_items">음식을 한 개 이상 담아 주세요.</string>
+    <string name="meal_photo_save_invalid">입력한 내용을 확인해 주세요. 목록에서 빠진 음식이면 다시 검색해 담아 주세요.</string>
+    <string name="meal_photo_save_not_onboarded">기본 정보 입력을 마친 뒤에 저장할 수 있어요.</string>
+    <string name="meal_photo_save_failed">식사를 저장하지 못했어요. 잠시 뒤 다시 저장해 주세요.</string>
 </resources>

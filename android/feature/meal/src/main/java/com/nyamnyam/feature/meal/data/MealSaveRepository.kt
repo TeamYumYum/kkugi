@@ -2,18 +2,22 @@ package com.nyamnyam.feature.meal.data
 
 import java.math.BigDecimal
 
+/** [photoRecognitionId]는 사진 식사에만 있다. 인식에 실패한 사진도 연결한다(Q-MEAL-18). */
 data class MealSaveInput(
     val clientUuid: String,
     val clientRevision: Int,
     val eatenAt: String,
     val mealType: String,
     val items: List<MealSaveItem>,
+    val photoRecognitionId: Long? = null,
 )
 
+/** [candidateRank]는 사진 인식 후보에서 온 항목에만 있다. 바꾼 후보도 같은 순번으로 보낸다. */
 data class MealSaveItem(
     val foodId: Long? = null,
     val grams: Int? = null,
     val foodName: String? = null,
+    val candidateRank: Int? = null,
 )
 
 data class SavedMeal(
