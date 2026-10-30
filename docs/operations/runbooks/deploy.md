@@ -192,6 +192,7 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 | 관측 | Grafana Explore의 Loki에 방금 기동 로그, Prometheus `up{job="backend"} == 1` |
 | 스모크 | 단계별 여정 통과 |
 | 채널 기록 | 커밋·태그·시각·결과 |
+| 옛 식사 사진 이관(S15P31E101-390, 처음 한 번) | backend 로그에 `옛 식사 사진 이관을 마쳤다`와 옮긴 수. 데이터 서버 MySQL에서 `select count(*) from meal_photo where object_key is null`이 건너뛴 수와 같다. 건너뛴 행은 로그의 `photoId`로 확인한다. 옮길 사진이 없으면 로그가 남지 않는다 |
 
 ## 미결
 
