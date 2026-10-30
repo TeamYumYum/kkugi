@@ -24,8 +24,8 @@
 
 - 어느 모듈을 바꾸든 `android/gradlew -p android :konsist-test:test`를 함께 실행한다. 모듈 간 계층 규칙을 이 테스트가 검사한다.
 - 형식은 완료 검증 전에 `android/gradlew -p android ktlintFormat`으로 맞춘다.
-- Android SDK가 없는 환경에서는 검증 명령을 실행할 수 없다. CI가 아직 없으므로 MR 검증 절에 미검증으로 적고,
-  SDK가 있는 팀원이 확인한다.
+- Android SDK가 없는 환경에서는 검증 명령을 실행할 수 없다. MR 검증 절에 미검증으로 적는다. CI의 `verify-android`는 MR마다
+  ktlint·Konsist·debug 단위 테스트·debug lint를 돈다. release 단위 테스트를 포함한 README 명령 전체는 매일 밤 `main`에서 돈다(`infra/README.md` CI 절).
 
 ## 3. 엄격 트리거
 
