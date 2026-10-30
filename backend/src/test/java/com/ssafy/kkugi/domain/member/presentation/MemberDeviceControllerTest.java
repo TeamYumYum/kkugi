@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.member.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -109,6 +110,15 @@ class MemberDeviceControllerTest {
                 .andExpect(jsonPath("$.data").doesNotExist());
 
         assertThat(memberDevices.tokensOf(memberId)).isEmpty();
+    }
+
+    // S15P31E101-362 플랜 T13(꺼진 경우). 기본 설정에서는 시험 발송 경로가 없다
+    @Test
+    void 시험_발송_경로는_꺼져_있으면_404() throws Exception {
+        Long memberId = onboarded();
+
+        mockMvc.perform(as(post("/api/v1/members/me/test-notification"), memberId))
+                .andExpect(status().isNotFound());
     }
 
     @Test

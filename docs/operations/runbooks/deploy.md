@@ -190,8 +190,23 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 | ai health | 상태와 Claude 모드, Vision 모델 로드 여부가 보인다. 모델이 없어도 기동은 정상 |
 | 웹 | `https://<APP_DOMAIN>/` 200, `/api/v1/members/me` 401 |
 | 관측 | Grafana Explore의 Loki에 방금 기동 로그, Prometheus `up{job="backend"} == 1` |
+| 알림 발송 | 기동 로그 `FCM 알림 발송: 켜짐`, Prometheus `kkugi_notification_fcm_enabled == 1`. 켜짐은 키를 읽었다는 뜻일 뿐이므로, 알림이 나간 뒤 `kkugi_notification_fcm_deliveries_total{result="failure"}`가 늘지 않는지도 본다. 아래 "FCM 서비스 계정 키" 절 |
 | 스모크 | 단계별 여정 통과 |
 | 채널 기록 | 커밋·태그·시각·결과 |
+
+## FCM 서비스 계정 키
+
+알림 발송 키는 Secret이다([ADR-0030](../../adr/0030-firebase-project-and-fcm-secrets.md), [Secret 규칙](../../secret-environment-variables.md)). 값과 디코딩한 내용을 채팅·이슈·로그에 남기지 않는다.
+
+1. `ssafykkugi@gmail.com`으로 Google Cloud 콘솔에 들어가 FCM 발송 전용 서비스 계정을 만든다. 역할은 Firebase Cloud Messaging API Admin(`roles/firebasecloudmessaging.admin`) 하나만 준다. Firebase 기본 `firebase-adminsdk` 계정은 쓰지 않는다.
+2. 그 계정의 키(JSON)를 만들어 내려받는다.
+3. 앱 서버에서 한 줄 base64로 바꿔 `infra/.env`의 `FCM_SERVICE_ACCOUNT_JSON_BASE64`에 넣는다. 예: `base64 -w0 key.json`. 내려받은 JSON 파일은 넣은 뒤 지운다.
+4. backend만 다시 띄운다: `docker compose --env-file infra/.env up -d backend`.
+5. 기동 로그에 `FCM 알림 발송: 켜짐`이 나오는지, `kkugi_notification_fcm_enabled`가 1인지 본다. `알림 발송을 끈다`가 나오면 값이 base64나 서비스 계정 JSON이 아니다. 다시 3부터 한다.
+   켜짐은 키를 읽었다는 뜻일 뿐이다. 폐기된 키, 발송 역할이 없는 계정의 키, 다른 프로젝트의 키도 켜짐으로 나온다. 실제로 보내지는지는 6의 시험 발송이나, 알림이 나간 뒤 `kkugi_notification_fcm_deliveries_total{result="failure"}`와 로그 `error=` 값(`PERMISSION_DENIED`, `UNAUTHENTICATED`, `SENDER_ID_MISMATCH` 등)으로 확인한다.
+6. 개발 서버에서는 `FCM_TEST_SEND_ENABLED=true`로 띄운 뒤, 폰으로 로그인한 회원의 토큰으로 `POST /api/v1/members/me/test-notification`을 불러 폰에 시험 알림이 오는지 본다. 운영에서는 이 값을 켜지 않는다.
+
+교체: 새 키를 먼저 개발 서버에 2-6대로 넣어 시험 발송까지 확인한다. 그다음 운영에 넣고 켜짐과 발송 실패 지표를 확인한 뒤, 콘솔에서 이전 키를 삭제한다. 운영에서는 시험 발송을 켜지 않으므로 개발 서버의 시험 발송이 새 키가 동작한다는 확인이다. 키가 샜다고 의심되면 먼저 이전 키를 삭제한다. 새 키를 넣을 때까지는 켜짐 게이지가 1로 남은 채 발송이 `UNAUTHENTICATED` 등으로 실패한다.
 
 ## 미결
 

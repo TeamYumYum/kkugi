@@ -78,9 +78,11 @@ cd backend && ./gradlew bootRun --args='--spring.profiles.active=local'  # 사�
 | `AUTH_DEV_LOGIN_ENABLED` | 선택 | 아니오 | `false` | 개발용 이메일 로그인 등록 여부. 운영에서는 인공 트래픽용으로 켠다(`docs/design/auth.md` 5.5절 6항) |
 | `AUTH_REVIEW_LOGIN_PASSWORD` | 선택 | 예 | (없음, 없으면 심사용 로그인 404) | Play 심사용 테스트 계정 `test`의 비밀번호(`docs/design/auth.md` 5.7절) |
 | `GOOGLE_OAUTH_CLIENT_ID` | 구글 로그인 시 필수 | 아니오 | (없음) | 구글 ID 토큰 `aud` 검증. 비우면 구글 로그인 거부 |
+| `FCM_SERVICE_ACCOUNT_JSON_BASE64` | 선택 | 예 | (없음, 없으면 알림 발송 꺼짐) | FCM 발송 전용 서비스 계정 키 JSON의 base64(ADR-0030). 값이 잘못돼도 발송만 꺼지고 기동한다 |
+| `FCM_TEST_SEND_ENABLED` | 선택 | 아니오 | `false` | 자기 폰 시험 알림 경로 `POST /api/v1/members/me/test-notification` 등록 여부. 개발 서버에서만 켠다 |
 | `AI_BASE_URL` | 선택 | 아니오 | `http://localhost:8000` | FastAPI 주소(`kkugi.ai.base-url`). 사진 인식 타임아웃은 `kkugi.ai.connect-timeout`·`vision-read-timeout`(기본 2s·10s) |
 
-인증 흐름과 토큰 규칙은 [인증 설계](../docs/design/auth.md)에 있다. FastAPI 주소, FCM, MLflow 주소는 해당 기능을 붙이는 작업에서 추가한다.
+인증 흐름과 토큰 규칙은 [인증 설계](../docs/design/auth.md)에 있다. MLflow 주소는 해당 기능을 붙이는 작업에서 추가한다.
 
 ## 관측
 
@@ -91,6 +93,7 @@ cd backend && ./gradlew bootRun --args='--spring.profiles.active=local'  # 사�
   공통 태그는 `service`·`env`·`version`이다. `http.server.requests`는 히스토그램 버킷을 낸다(p95·p99).
 - **로그**: 콘솔에 Logstash 형식 JSON을 한 줄씩 낸다. `service`·`env`·`version` 필드가 붙고, OTel Java Agent가 붙어 있으면 `trace_id`·`span_id`도 나온다.
 - **추적**: 앱 코드에는 추적 의존성이 없다. 로컬 관측 overlay가 OTel Java Agent를 붙인다([infra/README.md](../infra/README.md)).
+- **알림 발송 켜짐**: 기동 로그에 `FCM 알림 발송: 켜짐|꺼짐`이 한 줄 남고, 게이지 `kkugi.notification.fcm.enabled`(프로메테우스 이름 `kkugi_notification_fcm_enabled`)가 1 또는 0이다(ADR-0030). 켜짐은 키를 읽었다는 뜻일 뿐이고, 실제 발송 결과는 카운터 `kkugi.notification.fcm.deliveries`(태그 `result`=success·failure, `error`=오류 코드)로 본다.
 - 사용자 ID·trace_id처럼 값이 많은 것은 지표 태그로 쓰지 않는다. 바인딩 값, 토큰, 요청 본문을 로그 메시지에 넣지 않는다.
 
 ## 패키지 구조
