@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -236,7 +236,8 @@ describe('CorrectionPairDetailPage', () => {
 
     const status = await screen.findByText('승인했어요.');
     expect(status.getAttribute('role')).toBe('status');
-    expect(document.activeElement).toBe(status);
+    // 초점은 안내가 그려진 뒤 effect에서 옮기므로 기다린다(S15P31E101-395)
+    await waitFor(() => expect(document.activeElement).toBe(status));
     expect(reviewCorrectionPair).toHaveBeenCalledWith(7, {
       decision: 'APPROVED',
       rejectReason: null,
