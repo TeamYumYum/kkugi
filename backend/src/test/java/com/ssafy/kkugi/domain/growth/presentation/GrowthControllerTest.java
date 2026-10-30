@@ -1,6 +1,7 @@
 package com.ssafy.kkugi.domain.growth.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -10,10 +11,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.kkugi.domain.growth.application.GrowthToday;
+import com.ssafy.kkugi.domain.growth.model.BadgeRepository;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgment;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgmentRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
+import com.ssafy.kkugi.domain.growth.model.MemberBadge;
 import com.ssafy.kkugi.domain.growth.model.MemberBadgeRepository;
 import com.ssafy.kkugi.domain.growth.model.StreakEntry;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgment;
@@ -23,6 +26,7 @@ import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import com.ssafy.kkugi.global.security.MemberRole;
 import com.ssafy.kkugi.global.security.jwt.JwtTokenService;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -52,6 +56,7 @@ class GrowthControllerTest {
     @Autowired private GrowthRecordRepository growthRecordRepository;
     @Autowired private DailyJudgmentRepository dailyJudgmentRepository;
     @Autowired private WeeklyJudgmentRepository weeklyJudgmentRepository;
+    @Autowired private BadgeRepository badges;
     @MockitoBean private GrowthToday today;
     @MockitoBean private MemberOnboardingStatus onboardingStatus;
 
@@ -160,6 +165,52 @@ class GrowthControllerTest {
     }
 
     @Test
+    void 새_조회도_무효토큰_온보딩전_탈퇴회원에게_노출하지_않는다() throws Exception {
+        mockMvc.perform(
+                        get("/api/v1/growth/me")
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer invalid"))
+                .andExpect(status().isUnauthorized());
+        given(onboardingStatus.isOnboarded(1L)).willReturn(false);
+        mockMvc.perform(authorized(get("/api/v1/growth/me"), 1L))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("MEMBER_NOT_ONBOARDED"));
+        given(onboardingStatus.isWithdrawn(1L)).willReturn(true);
+        mockMvc.perform(authorized(get("/api/v1/growth/me"), 1L))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("MEMBER_WITHDRAWN"));
+    }
+
+    @Test
+    void 저장된_본인_획득시각과_판정만_표시한다() throws Exception {
+        seedMemberOne();
+        var badge = badges.findAllByOrderByCategoryAscThresholdAscCodeAsc().getFirst();
+        memberBadgeRepository.saveAndFlush(
+                MemberBadge.awardDiet(1L, badge, 3, LocalDateTime.of(2026, 10, 20, 0, 5)));
+        weeklyJudgmentRepository.saveAndFlush(WeeklyJudgment.recovered(1L, d(10, 19)));
+        mockMvc.perform(authorized(get("/api/v1/growth/me"), 1L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.today").value("2026-10-21"))
+                .andExpect(jsonPath("$.data.badges.length()").value(4))
+                .andExpect(jsonPath("$.data.badges[0].code").value("DIET_STREAK_3_DAYS"))
+                .andExpect(jsonPath("$.data.badges[0].earnedAt").value("2026-10-20T00:05:00+09:00"))
+                .andExpect(jsonPath("$.data.badges[1].earnedAt").value(nullValue()))
+                .andExpect(jsonPath("$.data.path.from").value("2026-09-28"))
+                .andExpect(jsonPath("$.data.path.to").value("2026-10-21"))
+                .andExpect(jsonPath("$.data.path.days[-1].dietAchieved").value(nullValue()))
+                .andExpect(jsonPath("$.data.path.weeklyGoals[-1].achieved").value(true))
+                .andExpect(jsonPath("$.data.path.weeklyGoals[-1].recovered").value(true))
+                .andExpect(jsonPath("$.data.path.weeklyGoals[-1].achievedOn").doesNotExist());
+        mockMvc.perform(authorized(get("/api/v1/growth/me"), 2L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.badges[0].earnedAt").value(nullValue()))
+                .andExpect(jsonPath("$.data.path.from").value(nullValue()))
+                .andExpect(jsonPath("$.data.path.to").value(nullValue()))
+                .andExpect(jsonPath("$.data.path.days.length()").value(0))
+                .andExpect(jsonPath("$.data.path.weeklyGoals.length()").value(0));
+        assertThat(memberBadgeRepository.findAllByMemberIdOrderByIdAsc(1L)).hasSize(1);
+    }
+
+    @Test
     void API_문서에_경로와_null이_될_수_있는_필드가_나온다() throws Exception {
         String body =
                 mockMvc.perform(get("/v3/api-docs"))
@@ -179,7 +230,8 @@ class GrowthControllerTest {
         // 리뷰 C4. 모든 필드가 required여야 생성되는 웹·Android DTO가 선택 필드가 되지 않는다.
         // null이 될 수 있는 필드도 키는 항상 온다(API 규약 4장 "null 필드는 생략하지 않는다")
         assertThat(required(schemas.path("GrowthSummaryResponse")))
-                .containsExactlyInAnyOrder("started", "startedOn", "diet", "workout");
+                .containsExactlyInAnyOrder(
+                        "started", "startedOn", "diet", "workout", "today", "badges", "path");
         assertThat(required(schemas.path("DietStreakResponse")))
                 .containsExactlyInAnyOrder(
                         "currentDays", "longestDays", "lastJudgedOn", "thisWeek");
@@ -187,6 +239,27 @@ class GrowthControllerTest {
                 .containsExactlyInAnyOrder("date", "achieved");
         assertThat(required(schemas.path("WorkoutStreakResponse")))
                 .containsExactlyInAnyOrder("currentWeeks", "longestWeeks", "lastWeekStartDate");
+        assertThat(required(schemas.path("GrowthBadgeResponse")))
+                .containsExactlyInAnyOrder(
+                        "code",
+                        "name",
+                        "description",
+                        "category",
+                        "conditionKind",
+                        "threshold",
+                        "earnedAt");
+        assertThat(required(schemas.path("GrowthPathResponse")))
+                .containsExactlyInAnyOrder("from", "to", "days", "weeklyGoals");
+        assertThat(required(schemas.path("GrowthPathDayResponse")))
+                .containsExactlyInAnyOrder("date", "dietAchieved");
+        assertThat(required(schemas.path("GrowthPathWeekResponse")))
+                .containsExactlyInAnyOrder("weekStartDate", "achieved", "recovered");
+        assertThat(nullable(schemas.path("GrowthBadgeResponse"), "earnedAt")).isTrue();
+        assertThat(nullable(schemas.path("GrowthPathResponse"), "from")).isTrue();
+        assertThat(nullable(schemas.path("GrowthPathResponse"), "to")).isTrue();
+        assertThat(nullable(schemas.path("GrowthPathDayResponse"), "dietAchieved")).isTrue();
+        assertThat(nullable(schemas.path("GrowthPathWeekResponse"), "achieved")).isTrue();
+        assertThat(nullable(schemas.path("GrowthPathWeekResponse"), "recovered")).isFalse();
     }
 
     private static List<String> required(JsonNode schema) {

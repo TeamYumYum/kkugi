@@ -3,21 +3,30 @@ package com.ssafy.kkugi.domain.coaching.presentation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutGoal;
+import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutGoalCount;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutGoalRepository;
+import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutJudgment;
+import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutJudgmentRepository;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
+import com.ssafy.kkugi.domain.workout.application.WorkoutRecordQueryService;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import com.ssafy.kkugi.global.security.MemberRole;
 import com.ssafy.kkugi.global.security.jwt.JwtTokenService;
 import java.io.IOException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.UUID;
@@ -49,6 +58,7 @@ class WeeklyWorkoutGoalControllerTest {
     private static final long MEMBER_A = 1L;
     private static final long MEMBER_B = 2L;
     private static final String PATH = "/api/v1/weekly-workout-goal/me";
+    private static final String HISTORY_PATH = PATH + "/history";
     private static final LocalDate THIS_WEEK =
             LocalDate.now(ZoneId.of("Asia/Seoul"))
                     .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
@@ -56,7 +66,9 @@ class WeeklyWorkoutGoalControllerTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtTokenService jwtTokenService;
     @Autowired private WeeklyWorkoutGoalRepository repository;
+    @Autowired private WeeklyWorkoutJudgmentRepository judgments;
     @MockitoBean private MemberOnboardingStatus onboardingStatus;
+    @MockitoBean private WorkoutRecordQueryService workouts;
 
     // 테스트 application.yml이 운영 파일을 가리므로 운영 Jackson 설정만 가져온다. 없으면 2.5가 2로 잘려
     // 저장된다(RoutineControllerTest 선례)
@@ -143,6 +155,73 @@ class WeeklyWorkoutGoalControllerTest {
     }
 
     @Test
+    void getHistoryIsRequiredAndNullableResultsBelongToCaller() throws Exception {
+        judgments.saveAndFlush(
+                WeeklyWorkoutJudgment.of(MEMBER_B, THIS_WEEK, 0, 3, LocalDateTime.now()));
+
+        mockMvc.perform(authorized(get(HISTORY_PATH), MEMBER_A))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.data.from")
+                                .value(
+                                        LocalDate.now(ZoneId.of("Asia/Seoul"))
+                                                .minusDays(30)
+                                                .toString()))
+                .andExpect(
+                        jsonPath("$.data.to")
+                                .value(LocalDate.now(ZoneId.of("Asia/Seoul")).toString()))
+                .andExpect(jsonPath("$.data.weeks[-1]", hasKey("achieved")))
+                .andExpect(jsonPath("$.data.weeks[-1].achieved").value(nullValue()))
+                .andExpect(jsonPath("$.data.configured").doesNotExist())
+                .andExpect(jsonPath("$.data.progress").doesNotExist());
+        mockMvc.perform(authorized(get(HISTORY_PATH), MEMBER_B))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.weeks[-1].achieved").value(false))
+                .andExpect(jsonPath("$.data.weeks[-1]", hasKey("achievedOn")))
+                .andExpect(jsonPath("$.data.weeks[-1].achievedOn").value(nullValue()));
+    }
+
+    @Test
+    void failedHistoryDoesNotBreakGoalOrAddPastReads() throws Exception {
+        repository.saveAndFlush(
+                WeeklyWorkoutGoal.from(
+                        MEMBER_A, THIS_WEEK.minusWeeks(2), WeeklyWorkoutGoalCount.of(3)));
+        judgments.saveAndFlush(
+                WeeklyWorkoutJudgment.of(
+                        MEMBER_A, THIS_WEEK.minusWeeks(1), 3, 3, LocalDateTime.now()));
+        given(workouts.weeklyActivities(anyLong(), any()))
+                .willThrow(new IllegalStateException("workout unavailable"));
+
+        mockMvc.perform(authorized(get(PATH), MEMBER_A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.configured").value(true))
+                .andExpect(jsonPath("$.data.thisWeek.targetCount").value(3))
+                .andExpect(jsonPath("$.data.nextWeek.targetCount").value(3))
+                .andExpect(jsonPath("$.data", hasKey("progress")))
+                .andExpect(jsonPath("$.data.progress").value(nullValue()))
+                .andExpect(jsonPath("$.data.history").doesNotExist());
+        verify(workouts, never()).weeklyActivities(MEMBER_A, THIS_WEEK.minusWeeks(1));
+
+        mockMvc.perform(authorized(get(HISTORY_PATH), MEMBER_A))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.error.code").value("INTERNAL_ERROR"));
+        verify(workouts).weeklyActivities(MEMBER_A, THIS_WEEK.minusWeeks(1));
+    }
+
+    @Test
+    void historyDoesNotReadCurrentProgressForConfiguredGoal() throws Exception {
+        repository.saveAndFlush(
+                WeeklyWorkoutGoal.from(
+                        MEMBER_A, THIS_WEEK.minusWeeks(2), WeeklyWorkoutGoalCount.of(3)));
+
+        mockMvc.perform(authorized(get(HISTORY_PATH), MEMBER_A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.weeks").isArray());
+
+        verify(workouts, never()).weeklyActivities(anyLong(), any());
+    }
+
+    @Test
     void ownGoalOnly() throws Exception {
         mockMvc.perform(putGoal(MEMBER_B, "{\"targetCount\": 4}")).andExpect(status().isOk());
 
@@ -156,6 +235,7 @@ class WeeklyWorkoutGoalControllerTest {
     @Test
     void requiresLogin() throws Exception {
         mockMvc.perform(get(PATH)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(HISTORY_PATH)).andExpect(status().isUnauthorized());
         mockMvc.perform(
                         put(PATH)
                                 .contentType(MediaType.APPLICATION_JSON)
@@ -172,6 +252,9 @@ class WeeklyWorkoutGoalControllerTest {
                 .andExpect(jsonPath("$.error.code").value("MEMBER_NOT_ONBOARDED"));
         mockMvc.perform(putGoal(MEMBER_A, "{\"targetCount\": 3}"))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(authorized(get(HISTORY_PATH), MEMBER_A))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("MEMBER_NOT_ONBOARDED"));
 
         assertThat(repository.existsByMemberId(MEMBER_A)).isFalse();
     }
