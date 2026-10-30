@@ -226,3 +226,11 @@
   font-size: var(--t4);
   font-variant-numeric: tabular-nums;
 }
+
+/* 일괄 승인(S15P31E101-317). 승인 버튼과 결과 안내를 한 줄에 둔다 */
+.bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

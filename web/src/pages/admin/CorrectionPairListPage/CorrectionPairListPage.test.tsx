@@ -1,11 +1,19 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listCorrectionPairs, type CorrectionPair } from '../../../api/admin';
+import {
+  bulkApproveCorrectionPairs,
+  listCorrectionPairs,
+  type CorrectionPair,
+} from '../../../api/admin';
 import { ApiError } from '../../../api/client';
 import CorrectionPairListPage from './index';
 
-vi.mock('/src/api/admin', () => ({ listCorrectionPairs: vi.fn() }));
+vi.mock('/src/api/admin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/admin')>()),
+  listCorrectionPairs: vi.fn(),
+  bulkApproveCorrectionPairs: vi.fn(),
+}));
 
 function pair(id: number, overrides: Partial<CorrectionPair> = {}): CorrectionPair {
   return {
@@ -54,8 +62,17 @@ function change(name: string, value: string) {
   fireEvent.change(field(name), { target: { value } });
 }
 
+function rowBox(id: number) {
+  return screen.getByRole('checkbox', { name: new RegExp(`사진 인식 ${id}$`) }) as HTMLInputElement;
+}
+
+function approveButton() {
+  return screen.getByRole('button', { name: /건 승인$|승인하는 중/ }) as HTMLButtonElement;
+}
+
 beforeEach(() => {
   vi.mocked(listCorrectionPairs).mockReset();
+  vi.mocked(bulkApproveCorrectionPairs).mockReset();
 });
 
 afterEach(cleanup);
@@ -76,6 +93,7 @@ describe('CorrectionPairListPage', () => {
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
     expect(cells).toEqual([
+      '',
       '2021-01-15 19:00 지운 식사',
       '저녁',
       '김치찌개 88%',
@@ -326,5 +344,143 @@ describe('CorrectionPairListPage', () => {
 
     expect(screen.getByRole('alert').textContent).toBe('음식 이름은 100자까지 넣을 수 있어요.');
     expect(vi.mocked(listCorrectionPairs).mock.calls.length).toBe(calls);
+  });
+
+  // 플랜 S15P31E101-317 T2
+  it('행을 고르고 전체 선택으로 페이지의 행을 모두 고르거나 푼다', async () => {
+    respond([pair(7), pair(8), pair(9)]);
+    renderAt('/admin');
+    await screen.findAllByRole('row');
+
+    expect(approveButton().textContent).toBe('선택한 0건 승인');
+    expect(approveButton().disabled).toBe(true);
+    fireEvent.click(rowBox(7));
+    expect(rowBox(7).checked).toBe(true);
+    expect(approveButton().textContent).toBe('선택한 1건 승인');
+    expect(approveButton().disabled).toBe(false);
+
+    const all = screen.getByRole('checkbox', { name: '이 페이지 전체 선택' });
+    fireEvent.click(all);
+    expect([7, 8, 9].map((id) => rowBox(id).checked)).toEqual([true, true, true]);
+    expect(approveButton().textContent).toBe('선택한 3건 승인');
+    fireEvent.click(all);
+    expect([7, 8, 9].map((id) => rowBox(id).checked)).toEqual([false, false, false]);
+    expect(approveButton().disabled).toBe(true);
+  });
+
+  // 플랜 S15P31E101-317 T3
+  it('고른 쌍을 승인하고 건수를 안내한 뒤 목록을 다시 불러온다', async () => {
+    respond([pair(7), pair(8)]);
+    vi.mocked(bulkApproveCorrectionPairs).mockResolvedValue({ approvedCount: 1, skippedCount: 1 });
+    renderAt('/admin');
+    await screen.findAllByRole('row');
+    const calls = vi.mocked(listCorrectionPairs).mock.calls.length;
+
+    fireEvent.click(screen.getByRole('checkbox', { name: '이 페이지 전체 선택' }));
+    fireEvent.click(approveButton());
+
+    expect(
+      await screen.findByText(
+        '1건을 승인했어요. 이미 검수했거나 검수 대상이 아닌 1건은 건너뛰었어요.',
+      ),
+    ).toHaveProperty('role', 'status');
+    expect(bulkApproveCorrectionPairs).toHaveBeenCalledWith([7, 8]);
+    await vi.waitFor(() =>
+      expect(vi.mocked(listCorrectionPairs).mock.calls.length).toBe(calls + 1),
+    );
+    await vi.waitFor(() => expect(approveButton().textContent).toBe('선택한 0건 승인'));
+    expect(rowBox(7).checked).toBe(false);
+  });
+
+  // 플랜 S15P31E101-317 T4
+  it('전송 중에는 다시 보내지 않는다', async () => {
+    respond([pair(7)]);
+    vi.mocked(bulkApproveCorrectionPairs).mockReturnValue(new Promise(() => {}));
+    renderAt('/admin');
+    await screen.findAllByRole('row');
+
+    fireEvent.click(rowBox(7));
+    fireEvent.click(approveButton());
+    expect(approveButton().textContent).toBe('승인하는 중…');
+    expect(approveButton().disabled).toBe(true);
+    fireEvent.click(approveButton());
+
+    expect(bulkApproveCorrectionPairs).toHaveBeenCalledTimes(1);
+  });
+
+  // 플랜 S15P31E101-317 T5. 선택은 페이지를 넘겨도 남는다
+  it('50건을 넘게 고르면 승인을 막고 안내한다', async () => {
+    const page = (n: number) => Array.from({ length: 20 }, (_, i) => pair(n * 20 + i + 1));
+    respond(page(0), 60);
+    const router = renderAt('/admin');
+    await screen.findAllByRole('row');
+
+    for (const n of [0, 1, 2]) {
+      if (n > 0) {
+        respond(page(n), 60, n);
+        await router.navigate(`/admin?page=${n}`);
+        await screen.findByRole('checkbox', { name: new RegExp(`사진 인식 ${n * 20 + 1}$`) });
+      }
+      fireEvent.click(screen.getByRole('checkbox', { name: '이 페이지 전체 선택' }));
+    }
+
+    expect(approveButton().textContent).toBe('선택한 60건 승인');
+    expect(approveButton().disabled).toBe(true);
+    expect(screen.getByRole('alert').textContent).toBe(
+      '한 번에 50건까지 승인할 수 있어요. 선택을 줄여 주세요.',
+    );
+    fireEvent.click(approveButton());
+    expect(bulkApproveCorrectionPairs).not.toHaveBeenCalled();
+
+    // 51건은 막고 50건은 받는다
+    for (let id = 41; id <= 49; id++) {
+      fireEvent.click(rowBox(id));
+    }
+    expect(approveButton().textContent).toBe('선택한 51건 승인');
+    expect(approveButton().disabled).toBe(true);
+    fireEvent.click(rowBox(50));
+    expect(approveButton().textContent).toBe('선택한 50건 승인');
+    expect(approveButton().disabled).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  // 플랜 S15P31E101-317 T6
+  it.each([
+    [400, '한 번에 50건까지 승인할 수 있어요. 선택을 줄여 주세요.'],
+    [403, '승인할 권한이 없어요.'],
+    [500, '승인하지 못했어요. 목록을 확인하고 다시 시도해 주세요.'],
+  ])('승인이 %i로 실패하면 안내하고 목록을 다시 불러온다', async (status, message) => {
+    respond([pair(7)]);
+    vi.mocked(bulkApproveCorrectionPairs).mockRejectedValue(new ApiError(status, undefined));
+    renderAt('/admin');
+    await screen.findAllByRole('row');
+    const calls = vi.mocked(listCorrectionPairs).mock.calls.length;
+
+    fireEvent.click(rowBox(7));
+    fireEvent.click(approveButton());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(message);
+    await vi.waitFor(() =>
+      expect(vi.mocked(listCorrectionPairs).mock.calls.length).toBe(calls + 1),
+    );
+  });
+
+  // 플랜 S15P31E101-317 T7(리뷰 F1). 필터 폼으로 바꾸든 주소만 바뀌든 조건이 달라지면 선택을 비운다
+  it('필터 조건이 바뀌면 선택을 비운다', async () => {
+    respond([pair(7)]);
+    const router = renderAt('/admin');
+    await screen.findAllByRole('row');
+
+    fireEvent.click(rowBox(7));
+    change('음식 이름', '김치');
+    fireEvent.click(screen.getByRole('button', { name: '적용' }));
+    await vi.waitFor(() => expect(lastQuery()?.foodName).toBe('김치'));
+    expect(approveButton().textContent).toBe('선택한 0건 승인');
+
+    fireEvent.click(rowBox(7));
+    await router.navigate(-1);
+    await vi.waitFor(() => expect(lastQuery()?.foodName).toBeUndefined());
+    expect(approveButton().textContent).toBe('선택한 0건 승인');
+    expect(rowBox(7).checked).toBe(false);
   });
 });

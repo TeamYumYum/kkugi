@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  bulkApproveCorrectionPairs,
   getCorrectionPair,
   getCorrectionPairPhoto,
   listCorrectionPairs,
@@ -68,6 +69,18 @@ describe('admin api', () => {
     expect(request).toHaveBeenCalledWith('/admin/correction-pairs/7/review', {
       method: 'POST',
       body: { decision: 'REJECTED', rejectReason: 'WRONG_VALUE' },
+    });
+  });
+
+  // 플랜 S15P31E101-317 T1
+  it('일괄 승인은 ID 목록을 POST로 보내고 건수를 돌려준다', async () => {
+    const result = { approvedCount: 1, skippedCount: 1 };
+    vi.mocked(request).mockResolvedValue({ success: true, data: result });
+
+    expect(await bulkApproveCorrectionPairs([7, 8])).toEqual(result);
+    expect(request).toHaveBeenCalledWith('/admin/correction-pairs/bulk-approve', {
+      method: 'POST',
+      body: { photoRecognitionIds: [7, 8] },
     });
   });
 });
