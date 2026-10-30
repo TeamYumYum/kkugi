@@ -3,6 +3,7 @@ package com.ssafy.kkugi.domain.member.presentation.web;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -33,6 +34,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -156,6 +158,34 @@ class OnboardingGateTest {
         mockMvc.perform(as(get("/api/v1/admin/gate-probe"), adminId, MemberRole.ADMIN))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("MEMBER_WITHDRAWN"));
+    }
+
+    // S15P31E101-361 플랜 T23. 기기 API는 게이트 안에 있어 온보딩 전 회원은 등록할 수 없다(U1 A안)
+    @Test
+    void 기기_API는_온보딩_전_회원을_막는다() throws Exception {
+        Long memberId = save(registered());
+
+        mockMvc.perform(as(deviceRegistration(), memberId))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("MEMBER_NOT_ONBOARDED"));
+    }
+
+    // S15P31E101-361 플랜 T24. 탈퇴한 회원의 남은 토큰으로는 기기를 등록할 수 없다
+    @Test
+    void 기기_API는_탈퇴_회원을_막는다() throws Exception {
+        Member member = onboarded();
+        member.withdraw(LocalDateTime.of(2026, 10, 27, 9, 0));
+        Long memberId = save(member);
+
+        mockMvc.perform(as(deviceRegistration(), memberId))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("MEMBER_WITHDRAWN"));
+    }
+
+    private static MockHttpServletRequestBuilder deviceRegistration() {
+        return put("/api/v1/members/me/devices/install-x")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fcmToken\":\"token-1\"}");
     }
 
     private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, Long memberId) {
