@@ -5,7 +5,6 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,14 +34,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -68,9 +65,9 @@ import com.nyamnyam.designsystem.icon.KkugiIcon
 import com.nyamnyam.designsystem.icon.KkugiIcons
 import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.growth.data.model.GrowthSamples
+import com.nyamnyam.feature.growth.ui.badges.BadgeItem
 import com.nyamnyam.feature.growth.ui.badges.BadgeRow
 import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
-import com.nyamnyam.feature.growth.ui.badges.dietBadges
 import com.nyamnyam.feature.growth.ui.badges.earnedCount
 import java.time.LocalDate
 import kotlin.math.sin
@@ -85,10 +82,6 @@ private val BLOCK_STEP = 72.dp
 /** 블럭 윗면 타원의 크기와, 그 아래로 보이는 옆면 두께 */
 private val BLOCK_WIDTH = 56.dp
 private val BLOCK_FACE_HEIGHT = 46.dp
-private val BLOCK_SIDE = 8.dp
-
-/** 블럭 윗면 가운데 아이콘 크기 */
-private val BLOCK_ICON_SIZE = 20.dp
 
 /** 물결의 진폭. 가운데 높이는 블럭 길 높이에 따라 정한다([waveBase]) */
 private val WAVE_AMPLITUDE = 20.dp
@@ -102,10 +95,6 @@ private const val TODAY_VIEWPORT_FRACTION = 0.62f
 
 /** 꾸기 발이 블럭 윗면에 살짝 들어가 서 있어 보이도록 겹치는 깊이 */
 private val KKUGI_FOOT_INSET = 14.dp
-
-/** "시작" 깃발과 오늘 블럭의 운동 깃발 크기 */
-private val START_FLAG_SIZE = 26.dp
-private val WORKOUT_FLAG_SIZE = 20.dp
 
 /** 숫자 카드 앞 아이콘 크기 */
 private val CARD_ICON_SIZE = 16.dp
@@ -196,6 +185,8 @@ private fun GrowthHomeBody(
     val spacing = KkugiTheme.spacing
     val colors = KkugiTheme.colors
     val density = LocalDensity.current
+    var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedBlock = content.path.firstOrNull { it.date.toString() == selectedDate }
     var calloutHeight by remember { mutableStateOf(0.dp) }
     var belowHeight by remember { mutableStateOf<Dp?>(null) }
     // 안내가 사라지면 그 높이를 빼지 않는다. 남겨 두면 복구한 뒤에도 그만큼 화면 아래가 빈다(리뷰 F2)
@@ -212,8 +203,19 @@ private fun GrowthHomeBody(
                     )
                 }
             }
-            BlockPath(content = content, walkFrom = walkFrom, onWalkFinished = onWalkFinished, height = pathHeight)
+            BlockPath(content = content, walkFrom = walkFrom, onWalkFinished = onWalkFinished, height = pathHeight, onSelectBlock = {
+                selectedDate =
+                    it.date.toString()
+            })
             Column(modifier = Modifier.onSizeChanged { belowHeight = with(density) { it.height.toDp() } }) {
+                if (selectedBlock != null) {
+                    Text(
+                        text = GrowthHomeTexts.blockDescription(selectedBlock),
+                        modifier = Modifier.padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
+                        color = colors.fgNeutralMuted,
+                        style = KkugiTheme.typography.t2,
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = spacing.globalGutter, top = spacing.x4, end = spacing.globalGutter),
                     horizontalArrangement = Arrangement.spacedBy(spacing.x2),
@@ -228,7 +230,7 @@ private fun GrowthHomeBody(
                         modifier = Modifier.weight(1f),
                     )
                     StreakCard(
-                        icon = KkugiIcons.flag,
+                        icon = KkugiIcons.dumbbellFill,
                         iconTint = colors.fgInformative,
                         background = colors.bgInformativeWeak,
                         title = "운동 스트릭",
@@ -268,11 +270,9 @@ private fun GrowthHomeBody(
                         },
                     )
                 }
-                BadgeSection(
-                    days = content.dietStreakDays,
-                    longestDays = content.dietLongestDays,
-                    onOpenBadges = onOpenBadges,
-                )
+                if (content.badges.isNotEmpty()) {
+                    BadgeSection(badges = content.badges, onOpenBadges = onOpenBadges)
+                }
             }
         }
     }
@@ -286,8 +286,8 @@ private fun blockTop(
 
 /**
  * 블럭 길. 가로로 스크롤되고, 처음에는 오늘 블럭이 화면 가로의 [TODAY_VIEWPORT_FRACTION]쯤에 오도록 끝까지 밀려 있다.
- * 움직이는 꾸기는 오늘 블럭 위에 서고, 이번 주 운동 목표를 채웠으면 오늘 블럭에 운동 깃발이 꽂힌다(설계 결정 10).
- * 화면 읽기 도구에는 블럭을 하나씩 읽히지 않고 길 전체를 한 문장으로 읽힌다. 꾸기는 "꾸기"로 따로 읽힌다(설계 결정 13).
+ * 움직이는 꾸기는 오늘 블럭 위에 선다. 날짜가 확인된 운동만 윗면의 덤벨로 표시한다(S15P31E101-300).
+ * 날짜를 누르면 식단과 운동을 함께 설명한다. 운동 날짜가 없는 서버 응답은 날짜별 운동을 표시하지 않는다.
  *
  * [walkFrom]이 있으면 꾸기가 그 블럭에서 오늘 블럭까지 한 칸에 [WALK_MILLIS_PER_BLOCK]씩 걸어간 뒤 [onWalkFinished]를 부른다.
  * 기기 애니메이션 끔 설정이면 걷지 않고 바로 부른다(설계 결정 18). 걷는 도중 화면을 떠나도 부른다(R5).
@@ -298,6 +298,7 @@ private fun BlockPath(
     walkFrom: Int?,
     onWalkFinished: () -> Unit,
     height: Dp,
+    onSelectBlock: (PathBlock) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val playback = rememberKkugiPlayback()
@@ -316,25 +317,32 @@ private fun BlockPath(
         val kkugiWidth = kkugiWidth(height)
         val kkugiHeight = kkugiHeight(kkugiWidth)
         val path = content.path
-        val startSlot = if (content.pathStartsAtBeginning) BLOCK_STEP else 0.dp
         // 블럭이 적어 화면을 다 채우지 못해도 오늘 블럭이 같은 자리에 오도록 왼쪽 여백을 늘린다
         val todayCenter = maxWidth * TODAY_VIEWPORT_FRACTION
-        val leftPadding = max(PATH_SIDE_PADDING + startSlot, todayCenter - BLOCK_WIDTH / 2 - BLOCK_STEP * (path.size - 1))
+        val leftPadding = max(PATH_SIDE_PADDING, todayCenter - BLOCK_WIDTH / 2 - BLOCK_STEP * (path.size - 1))
         val rightPadding = max(maxWidth - todayCenter - BLOCK_WIDTH / 2, PATH_SIDE_PADDING)
         val trackWidth = leftPadding + BLOCK_STEP * (path.size - 1) + BLOCK_WIDTH + rightPadding
         val scroll = rememberScrollState()
         LaunchedEffect(path.size, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
         Box(modifier = Modifier.horizontalScroll(scroll).width(trackWidth).fillMaxHeight()) {
-            if (content.pathStartsAtBeginning) {
-                StartFlag(
-                    modifier = Modifier.offset(x = leftPadding - BLOCK_STEP, y = blockTop(path.first().date, base) - START_FLAG_SIZE / 2),
-                )
-            }
             path.forEachIndexed { index, block ->
-                PathBlockItem(
+                val top = blockTop(block.date, base)
+                if (index < path.lastIndex) {
+                    GrowthPathConnector(
+                        endY = blockTop(path[index + 1].date, base) - top,
+                        modifier =
+                            Modifier
+                                .offset(
+                                    x = leftPadding + BLOCK_STEP * index + BLOCK_WIDTH,
+                                    y =
+                                        top + BLOCK_FACE_HEIGHT / 2 - 20.dp,
+                                ).size(width = BLOCK_STEP - BLOCK_WIDTH, height = 40.dp),
+                    )
+                }
+                GrowthPathBlock(
                     block = block,
-                    showWorkoutFlag = block.kind == BlockKind.TODAY && content.workoutAchievedThisWeek,
-                    modifier = Modifier.offset(x = leftPadding + BLOCK_STEP * index, y = blockTop(block.date, base)),
+                    onClick = { onSelectBlock(block) },
+                    modifier = Modifier.offset(x = leftPadding + BLOCK_STEP * index, y = top),
                 )
             }
             val kkugiX: (Int) -> Dp = { index -> leftPadding + BLOCK_STEP * index + (BLOCK_WIDTH - kkugiWidth) / 2 }
@@ -440,111 +448,17 @@ private fun WeeklyCelebration(
 }
 
 /**
- * 블럭 하나와 그 아래 날짜. 윗면 타원 아래로 한 단계 진한 옆면을 그려 두께가 있어 보이게 한다.
- * 색만으로 구분하지 않도록 달성은 체크, 오늘은 불꽃, 판정을 모르는 날은 테두리만 둔다(규격 7.5).
- */
-@Composable
-private fun PathBlockItem(
-    block: PathBlock,
-    showWorkoutFlag: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val colors = KkugiTheme.colors
-    val style = blockStyle(block.kind)
-    Column(
-        modifier = modifier.width(BLOCK_WIDTH).clearAndSetSemantics { },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(modifier = Modifier.size(width = BLOCK_WIDTH, height = BLOCK_FACE_HEIGHT + BLOCK_SIDE)) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val face = Size(size.width, BLOCK_FACE_HEIGHT.toPx())
-                drawOval(color = style.side, topLeft = Offset(0f, BLOCK_SIDE.toPx()), size = face)
-                drawOval(color = style.face, size = face)
-                style.outline?.let { drawOval(color = it, size = face, style = Stroke(width = 1.5.dp.toPx())) }
-            }
-            style.icon?.let { icon ->
-                Box(modifier = Modifier.size(width = BLOCK_WIDTH, height = BLOCK_FACE_HEIGHT), contentAlignment = Alignment.Center) {
-                    KkugiIcon(icon = icon, contentDescription = null, size = BLOCK_ICON_SIZE, tint = style.iconTint)
-                }
-            }
-            if (showWorkoutFlag) {
-                KkugiIcon(
-                    icon = KkugiIcons.flag,
-                    contentDescription = null,
-                    size = WORKOUT_FLAG_SIZE,
-                    tint = colors.fgInformative,
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = WORKOUT_FLAG_SIZE / 3, y = -WORKOUT_FLAG_SIZE / 2),
-                )
-            }
-        }
-        val isToday = block.kind == BlockKind.TODAY
-        Text(
-            text = GrowthHomeTexts.blockLabel(block),
-            modifier = Modifier.padding(top = KkugiTheme.spacing.x1),
-            color = if (isToday) colors.fgNeutral else colors.fgNeutralSubtle,
-            style = KkugiTheme.typography.t1.copy(fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal),
-            maxLines = 1,
-        )
-    }
-}
-
-/** 블럭 종류별 색과 아이콘. */
-private data class BlockStyle(
-    val face: Color,
-    val side: Color,
-    val outline: Color? = null,
-    @param:DrawableRes val icon: Int? = null,
-    val iconTint: Color = Color.Unspecified,
-)
-
-/** 오늘 블럭 옆면은 브랜드 주황을 이만큼 옅게 깔아 연한 윗면과 이어지게 한다 */
-private const val TODAY_SIDE_ALPHA = 0.45f
-
-@Composable
-private fun blockStyle(kind: BlockKind): BlockStyle {
-    val colors = KkugiTheme.colors
-    return when (kind) {
-        BlockKind.DONE ->
-            BlockStyle(
-                face = colors.bgBrandSolid,
-                side = colors.bgBrandSolidButton,
-                icon = KkugiIcons.checkmarkFat,
-                iconTint = colors.staticWhite,
-            )
-        BlockKind.TODAY ->
-            BlockStyle(
-                face = colors.bgBrandWeak,
-                side = colors.bgBrandSolid.copy(alpha = TODAY_SIDE_ALPHA),
-                icon = KkugiIcons.flameFill,
-                iconTint = colors.fgBrand,
-            )
-        BlockKind.MISSED -> BlockStyle(face = colors.bgNeutralWeak, side = colors.strokeNeutralWeak)
-        BlockKind.UNKNOWN -> BlockStyle(face = colors.bgLayerDefault, side = colors.strokeNeutralWeak, outline = colors.strokeNeutralWeak)
-    }
-}
-
-/** 성장 시작일에서 길이 시작할 때 맨 앞에 두는 "시작" 깃발(설계 결정 9). */
-@Composable
-private fun StartFlag(modifier: Modifier = Modifier) {
-    Column(modifier = modifier.width(BLOCK_WIDTH).clearAndSetSemantics { }, horizontalAlignment = Alignment.CenterHorizontally) {
-        KkugiIcon(icon = KkugiIcons.flag, contentDescription = null, size = START_FLAG_SIZE, tint = KkugiTheme.colors.fgBrand)
-        Text(text = "시작", color = KkugiTheme.colors.fgNeutralMuted, style = KkugiTheme.typography.t1)
-    }
-}
-
-/**
- * 식단 연속 뱃지 줄(플랜 S15P31E101-260 설계 결정 7·9·12). 받은 뱃지와 잠긴 뱃지를 함께 보여 준다.
+ * 뱃지 줄(플랜 S15P31E101-260 설계 결정 7·9·12). 받은 뱃지와 잠긴 뱃지를 함께 보여 준다.
  * 메달이든 "전체 보기"든 누르면 뱃지 모음으로 간다. 뱃지 상세 화면은 없다.
- * 받았는지는 최고 기록으로 정하므로 성장 탭에 최고 기록 숫자가 드러나지 않는다(Q-GROWTH-05).
+ * 받았는지는 서버가 정하므로 성장 탭에 최고 기록 숫자가 드러나지 않는다(Q-GROWTH-05, S15P31E101-300 설계 결정 2).
+ * 받은 날짜는 뱃지 모음에서만 보인다. 성장 탭 줄은 좁아서 날짜까지 넣으면 읽기 어렵다(설계 결정 6).
  */
 @Composable
 private fun BadgeSection(
-    days: Int,
-    longestDays: Int,
+    badges: List<BadgeItem>,
     onOpenBadges: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val badges = dietBadges(days = days, longestDays = longestDays)
     Column(modifier = modifier) {
         KkugiSectionHeader(
             title = BadgeTexts.sectionTitle(earnedCount(badges)),

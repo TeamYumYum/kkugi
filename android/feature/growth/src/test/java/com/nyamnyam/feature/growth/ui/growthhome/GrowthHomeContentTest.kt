@@ -2,6 +2,7 @@ package com.nyamnyam.feature.growth.ui.growthhome
 
 import com.nyamnyam.feature.growth.data.model.DayResult
 import com.nyamnyam.feature.growth.data.model.DietStreak
+import com.nyamnyam.feature.growth.data.model.GrowthPath
 import com.nyamnyam.feature.growth.data.model.GrowthSamples
 import com.nyamnyam.feature.growth.data.model.GrowthSummary
 import com.nyamnyam.feature.growth.data.model.WorkoutStreak
@@ -17,12 +18,24 @@ import java.time.LocalDate
  * 날짜는 2026년이고 10/19가 월요일이다.
  */
 class GrowthHomeContentTest {
+    @Test
+    fun existingSummaryDoesNotInventWorkoutDates() {
+        assertTrue(GrowthSamples.workoutAchievedThisWeek.toContent().workoutAchievedThisWeek)
+        assertTrue(
+            GrowthSamples.workoutAchievedThisWeek
+                .toContent()
+                .path
+                .all { it.workout == WorkoutBlockMark.NONE },
+        )
+    }
+
     private fun d(day: Int): LocalDate = LocalDate.of(2026, 10, day)
 
     private fun summary(
         today: LocalDate,
         run: Int = 0,
         thisWeek: Map<LocalDate, DayResult> = emptyMap(),
+        judged: Map<LocalDate, DayResult> = achievedRun(today, run),
         started: Boolean = true,
         startedOn: LocalDate? = LocalDate.of(2026, 9, 28),
         lastJudgedWeekStart: LocalDate? = null,
@@ -32,18 +45,31 @@ class GrowthHomeContentTest {
         today = today,
         dietStreak = DietStreak(days = run, longestDays = run, thisWeek = thisWeek),
         workoutStreak = WorkoutStreak(weeks = 0, longestWeeks = 0, lastJudgedWeekStart = lastJudgedWeekStart),
+        path =
+            GrowthPath(
+                from = judged.keys.minOrNull(),
+                to = today,
+                days = judged,
+            ),
     )
+
+    /** 서버가 오늘 직전 [run]일을 달성으로 판정해 둔 상태. 길의 판정은 이 값만 쓴다(S15P31E101-300 설계 결정 3) */
+    private fun achievedRun(
+        today: LocalDate,
+        run: Int,
+    ): Map<LocalDate, DayResult> = (1..run).associate { back -> today.minusDays(back.toLong()) to DayResult.ACHIEVED }
 
     private fun kinds(content: GrowthHomeContent) = content.path.map { it.date to it.kind }
 
     @Test
-    fun pathUsesRunAndThisWeek() {
-        // T6. 연속 2일(화·수)이면 월요일은 연속 시작 하루 전이고, 이번 주 판정대로 못 지킨 날이다
+    fun pathUsesServerJudgments() {
+        // T6. 연속 2일(화·수)이면 월요일은 연속 시작 하루 전이고, 서버 판정대로 못 지킨 날이다
         val content =
             summary(
                 today = d(22),
                 run = 2,
                 thisWeek = mapOf(d(19) to DayResult.MISSED, d(20) to DayResult.ACHIEVED, d(21) to DayResult.ACHIEVED),
+                judged = mapOf(d(19) to DayResult.MISSED, d(20) to DayResult.ACHIEVED, d(21) to DayResult.ACHIEVED),
             ).toContent()
 
         assertEquals(
@@ -96,11 +122,12 @@ class GrowthHomeContentTest {
 
     @Test
     fun notStartedShowsOnlyToday() {
-        // T10. 꾸기를 받기 전에는 보관된 이번 주 판정이 와도 오늘 블럭 하나만 그린다(S15P31E101-148 리뷰 F1)
+        // T10. 꾸기를 받기 전에는 보관된 판정이 와도 오늘 블럭 하나만 그린다(S15P31E101-148 리뷰 F1)
         val content =
             summary(
                 today = d(21),
                 thisWeek = mapOf(d(19) to DayResult.ACHIEVED, d(20) to DayResult.MISSED),
+                judged = mapOf(d(19) to DayResult.ACHIEVED, d(20) to DayResult.MISSED),
                 started = false,
                 startedOn = null,
             ).toContent()
@@ -144,6 +171,26 @@ class GrowthHomeContentTest {
         // T7. 꾸기를 받기 전은 시작 직후와 같게 그린다(플랜 S15P31E101-148 D3)
         assertFalse(
             summary(today = d(21), started = false, startedOn = null, lastJudgedWeekStart = d(19)).toContent().workoutAchievedThisWeek,
+        )
+    }
+
+    /**
+     * S15P31E101-300. 연속 일수가 길어도 서버 판정이 없는 날은 달성으로 단정하지 않는다.
+     * 판정을 서버가 지우거나 정정했을 때 화면이 옛 추측을 유지하지 않게 하는 경계다.
+     */
+    @Test
+    fun runWithoutServerJudgmentStaysUnknown() {
+        val content = summary(today = d(22), run = 3, judged = mapOf(d(21) to DayResult.ACHIEVED)).toContent()
+
+        assertEquals(
+            listOf(
+                d(18) to BlockKind.UNKNOWN,
+                d(19) to BlockKind.UNKNOWN,
+                d(20) to BlockKind.UNKNOWN,
+                d(21) to BlockKind.DONE,
+                d(22) to BlockKind.TODAY,
+            ),
+            kinds(content),
         )
     }
 

@@ -11,6 +11,8 @@ import java.time.LocalDate
  * @property started 꾸기를 받았는지. 온보딩 전 회원은 false이고 두 스트릭이 0이다
  * @property startedOn 성장 시작일(한국 시간). 꾸기를 받기 전이면 null이다. 블럭 길이 이 날보다 앞으로 가지 않는다(플랜 S15P31E101-253 설계 결정 8)
  * @property today 한국 시간 기준 오늘(REQ-NF-06). 서버가 아니라 Repository가 기기 시계로 정한다. 블럭 길과 "오늘" 표시에 쓴다
+ * @property badges 서버가 저장해 둔 뱃지 전부. 받지 못한 뱃지도 들어 있고 [GrowthBadge.earnedOn]이 null이다(REQ-GROWTH-08)
+ * @property path 날짜별 식단 판정. 블럭 길의 종류를 이 값으로만 정한다(S15P31E101-300 설계 결정 3)
  */
 data class GrowthSummary(
     val started: Boolean,
@@ -18,7 +20,51 @@ data class GrowthSummary(
     val today: LocalDate,
     val dietStreak: DietStreak,
     val workoutStreak: WorkoutStreak,
+    val badges: List<GrowthBadge> = emptyList(),
+    val path: GrowthPath = GrowthPath.EMPTY,
 )
+
+/**
+ * 서버가 저장해 둔 뱃지 하나(REQ-GROWTH-08). 받았는지와 받은 날짜를 서버가 정하므로 화면이 최고 기록으로 추정하지 않는다.
+ * 뱃지 종류는 서버가 늘릴 수 있으므로 화면은 [code]를 알지 못해도 [name]과 [earnedOn]만으로 그린다.
+ *
+ * @property code 종류 식별자. 표시명과 독립이다. 같은 뱃지를 다시 받지 않도록 서버가 이 값으로 가른다
+ * @property name 표시명. 예: "식단 7일"
+ * @property description 받는 방법 설명
+ * @property category 묶음. 지금은 `DIET`뿐이고 운동 뱃지가 늘어날 수 있다
+ * @property conditionKind 조건 종류. 식단 연속일 뱃지는 `STREAK_DAYS`다
+ * @property threshold 조건 값. 식단 연속일 뱃지는 마일스톤 일수다
+ * @property earnedOn 받은 날(한국 시간). 아직 받지 못했으면 null이다
+ */
+data class GrowthBadge(
+    val code: String,
+    val name: String,
+    val description: String,
+    val category: String,
+    val conditionKind: String,
+    val threshold: Int,
+    val earnedOn: LocalDate?,
+) {
+    /** 연속 일수로 받는 식단 뱃지인지. 아직 못 받았을 때 "며칠 남았어요"를 셀 수 있는 종류다 */
+    val isDietStreak: Boolean get() = category == "DIET" && conditionKind == "STREAK_DAYS" && threshold > 0
+}
+
+/**
+ * 서버가 돌려준 날짜별 식단 판정(`GrowthPathResponse`). 서버는 성장 시작일과 30일 전 가운데 늦은 날부터 오늘까지를 준다.
+ *
+ * @property from 판정을 아는 기간의 첫날. 성장 기록이 없으면 null이다
+ * @property to 판정을 아는 기간의 마지막 날(오늘). 성장 기록이 없으면 null이다
+ * @property days 판정이 있는 날만 담는다. 판정이 아직 없거나 기간 밖인 날은 들어 있지 않다
+ */
+data class GrowthPath(
+    val from: LocalDate?,
+    val to: LocalDate?,
+    val days: Map<LocalDate, DayResult>,
+) {
+    companion object {
+        val EMPTY = GrowthPath(from = null, to = null, days = emptyMap())
+    }
+}
 
 /**
  * 식단 스트릭. 하루 목표를 달성한 날이 이어진 일수다(REQ-GROWTH-06·07).
