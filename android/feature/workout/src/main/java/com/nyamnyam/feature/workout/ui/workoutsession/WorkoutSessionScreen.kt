@@ -17,11 +17,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -120,9 +126,38 @@ fun WorkoutSessionScreen(
                 }
             },
         )
+        // 휴식 카드와 휴식 끝 안내는 목록 밖 앱바 아래에 고정해 스크롤 위치와 상관없이 보인다(S15P31E101-399 시안 3-1·3-4)
+        if (session != null && !uiState.isLoading && (session.rest != null || uiState.restOver)) {
+            Column(
+                modifier = Modifier.padding(bottom = spacing.componentDefault),
+                verticalArrangement = Arrangement.spacedBy(spacing.componentDefault),
+            ) {
+                session.rest?.let { rest -> RestCard(session, rest, now, onRestExtend, onRestSkip) }
+                if (uiState.restOver) {
+                    KkugiCallout(
+                        text = stringResource(R.string.session_rest_over),
+                        tone = KkugiCalloutTone.Positive,
+                        modifier = Modifier.padding(horizontal = spacing.globalGutter),
+                    )
+                }
+            }
+        }
+        val listState = rememberLazyListState()
+        val showRestAlert = session?.rest != null && restAlert != RestAlertPermission.GRANTED
+        // 목록은 맨 위 항목을 키로 붙잡아, 앞에 끼어든 권한 안내가 화면 위 밖에 놓인다. 맨 위에 있었다면 맨 위를 유지한다(시안 3-3)
+        var restAlertShown by remember { mutableStateOf(showRestAlert) }
+        if (showRestAlert != restAlertShown) {
+            restAlertShown = showRestAlert
+            val atTop =
+                Snapshot.withoutReadObservation {
+                    listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+                }
+            if (showRestAlert && atTop) listState.requestScrollToItem(0)
+        }
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
+                state = listState,
                 verticalArrangement = Arrangement.spacedBy(spacing.componentDefault),
             ) {
                 if (uiState.isLoading) {
@@ -131,18 +166,8 @@ fun WorkoutSessionScreen(
                 }
                 uiState.notice?.let { notice -> item { Notice(notice) } }
                 if (session == null) return@LazyColumn
-                session.rest?.let { rest -> item { RestCard(session, rest, now, onRestExtend, onRestSkip) } }
-                if (session.rest != null && restAlert != RestAlertPermission.GRANTED) {
+                if (showRestAlert) {
                     item { RestAlertNotice(restAlert, onRestAlertPermission) }
-                }
-                if (uiState.restOver) {
-                    item {
-                        KkugiCallout(
-                            text = stringResource(R.string.session_rest_over),
-                            tone = KkugiCalloutTone.Positive,
-                            modifier = Modifier.padding(horizontal = spacing.globalGutter),
-                        )
-                    }
                 }
                 if (session.performedExercises.isEmpty()) {
                     item { EmptyExercises(onAddExercise) }
@@ -698,10 +723,9 @@ private fun CurrentSet(
             )
         }
         uiState.previousRecord?.let { PreviousRecordRow(it, uiState.previousPhoneOnly) }
-        Row(horizontalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x2)) {
-            exercise.recordType.fields().forEach { field ->
-                InputColumn(exercise, field, uiState, onStep, onInputChanged, onEditField, Modifier.weight(1f))
-            }
+        // 칸을 세로로 쌓아 수량 선택이 현재 세트 폭을 모두 쓴다. 반 폭이면 값이 잘린다(S15P31E101-399 시안 4장)
+        exercise.recordType.fields().forEach { field ->
+            InputColumn(exercise, field, uiState, onStep, onInputChanged, onEditField, Modifier.fillMaxWidth())
         }
     }
 }
