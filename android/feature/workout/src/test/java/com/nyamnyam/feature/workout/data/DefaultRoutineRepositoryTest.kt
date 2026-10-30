@@ -15,7 +15,9 @@ import com.nyamnyam.feature.workout.data.model.RoutineExerciseDraft
 import com.nyamnyam.feature.workout.data.model.SetTargetDraft
 import com.nyamnyam.feature.workout.data.model.WeightType
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -36,7 +38,18 @@ private typealias ListResponse = suspend () -> retrofit2.Response<com.nyamnyam.c
 class DefaultRoutineRepositoryTest {
     private val dao = FakeRoutineCacheDao()
     private val service = FakeRoutineWorkoutService()
-    private val repository = DefaultRoutineRepository(service, dao)
+    private var memberId: Long? = MEMBER
+
+    /** 설정하면 다음 회원 조회 한 번이 이 신호를 기다린다. 잠금 안의 최종 회원 조회를 붙잡는 데 쓴다(리뷰 A) */
+    private var memberGate: CompletableDeferred<Unit>? = null
+    private val repository =
+        DefaultRoutineRepository(service, dao) {
+            memberGate?.let {
+                memberGate = null
+                it.await()
+            }
+            memberId
+        }
 
     @Test
     fun refreshReplacesWholeCopyInIdOrder() =
@@ -84,6 +97,7 @@ class DefaultRoutineRepositoryTest {
 
             val routines = repository.getRoutines()
             assertEquals(1, dao.replaceCount)
+            assertTrue(dao.rows.values.all { it.memberId == MEMBER })
             assertEquals(listOf(3L, 5L, 8L), routines.map { it.id })
             val first = routines.first()
             assertEquals("상체 A", first.name)
@@ -124,7 +138,7 @@ class DefaultRoutineRepositoryTest {
                 val e = expectApiException { repository.refreshRoutines() }
 
                 assertEquals(name, expectedCode, e.code)
-                assertEquals(name, listOf(7L), dao.getAll().map { it.id })
+                assertEquals(name, listOf(7L), dao.getAll(MEMBER).map { it.id })
                 assertEquals(name, 0, dao.replaceCount)
             }
         }
@@ -201,7 +215,7 @@ class DefaultRoutineRepositoryTest {
             assertNull(durationTarget.targetReps)
             assertEquals(45, durationTarget.targetDurationSeconds)
             assertEquals(11L, created.id)
-            assertEquals("새 루틴", dao.getById(11)?.let { NetworkJson.decodeFromString<RoutineResponse>(it.payload).name })
+            assertEquals("새 루틴", dao.getById(MEMBER, 11)?.let { NetworkJson.decodeFromString<RoutineResponse>(it.payload).name })
             assertEquals(1, dao.upsertCount)
         }
 
@@ -344,7 +358,7 @@ class DefaultRoutineRepositoryTest {
 
                 assertEquals(name, 404, e.status)
                 assertEquals(name, "WORKOUT_ROUTINE_NOT_FOUND", e.code)
-                assertEquals(name, listOf(3L), dao.getAll().map { it.id })
+                assertEquals(name, listOf(3L), dao.getAll(MEMBER).map { it.id })
             }
 
             // 경로가 없는 서버의 맨 404(코드 없음)는 루틴 삭제가 아니므로 사본을 지우지 않는다(2026-10-23 관제 확인)
@@ -352,7 +366,7 @@ class DefaultRoutineRepositoryTest {
             service.replace = { _, _ -> FakeRoutineWorkoutService.error(404, ApiException.UNKNOWN) }
             val bare = expectApiException { repository.replaceRoutine(5, draft) }
             assertEquals(404, bare.status)
-            assertEquals(listOf(3L, 5L), dao.getAll().map { it.id })
+            assertEquals(listOf(3L, 5L), dao.getAll(MEMBER).map { it.id })
         }
 
     @Test
@@ -375,7 +389,7 @@ class DefaultRoutineRepositoryTest {
             assertEquals(1, service.createBodies.size)
             assertEquals(1, service.replaceBodies.size)
             assertEquals(1, service.deleteIds.size)
-            assertEquals(listOf(5L), dao.getAll().map { it.id })
+            assertEquals(listOf(5L), dao.getAll(MEMBER).map { it.id })
             assertEquals(0, dao.upsertCount)
         }
 
@@ -416,10 +430,214 @@ class DefaultRoutineRepositoryTest {
             assertEquals("서버", repository.getRoutine(3)?.name)
         }
 
+    /** 플랜 S15P31E101-393 T4. 사본에 다른 회원의 행만 있으면 보이지 않는다 */
+    @Test
+    fun otherMembersCopyIsHidden() =
+        runTest {
+            dao.rows = linkedMapOf(3L to stored(3, member = 2))
+
+            assertTrue(repository.getRoutines().isEmpty())
+            assertNull(repository.getRoutine(3))
+        }
+
+    /** T5. 로그아웃 상태에서는 읽지도 받지도 않는다 */
+    @Test
+    fun signedOutReadsNothingAndDoesNotFetch() =
+        runTest {
+            dao.rows = linkedMapOf(3L to stored(3))
+            memberId = null
+
+            assertTrue(repository.getRoutines().isEmpty())
+            assertNull(repository.getRoutine(3))
+            repository.refreshRoutines()
+
+            assertTrue(service.listCalls.isEmpty())
+            assertEquals(0, dao.replaceCount)
+            assertEquals(listOf(3L), dao.getAll(MEMBER).map { it.id })
+        }
+
+    /** T6. 응답을 기다리는 동안 다른 회원으로 바뀌면 응답을 버린다 */
+    @Test
+    fun refreshResponseDroppedWhenMemberSwitches() = runTest { assertRefreshDroppedWhenMemberBecomes(2) }
+
+    /** T7. 응답을 기다리는 동안 로그아웃하면 응답을 버린다 */
+    @Test
+    fun refreshResponseDroppedWhenSignedOut() = runTest { assertRefreshDroppedWhenMemberBecomes(null) }
+
+    private suspend fun TestScope.assertRefreshDroppedWhenMemberBecomes(after: Long?) {
+        dao.rows = linkedMapOf(3L to stored(3))
+        val gate = CompletableDeferred<Unit>()
+        service.list = {
+            gate.await()
+            routineList(listOf(routineJson(id = 8)))
+        }
+
+        val refresh = launch { repository.refreshRoutines() }
+        runCurrent()
+        memberId = after
+        gate.complete(Unit)
+        refresh.join()
+
+        assertEquals(1, service.listCalls.size)
+        assertEquals(0, dao.replaceCount)
+        assertEquals(listOf(3L), dao.getAll(MEMBER).map { it.id })
+    }
+
+    /** T8. 쓰기 응답을 기다리는 동안 회원이 바뀌면 결과는 돌려주되 사본에는 넣지 않는다 */
+    @Test
+    fun writeResponseNotAppliedAfterMemberSwitch() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            service.create = {
+                gate.await()
+                routine(routineJson(id = 11, name = "새 루틴"), status = 201)
+            }
+            val draft =
+                RoutineDraft(
+                    "새 루틴",
+                    listOf(RoutineExerciseDraft(null, 42, RecordType.REPS, WeightType.NONE, "90", listOf(SetTargetDraft(reps = "10")))),
+                )
+
+            val created = async { repository.createRoutine(draft) }
+            runCurrent()
+            memberId = 2
+            gate.complete(Unit)
+
+            assertEquals(11L, created.await().id)
+            assertTrue(dao.rows.isEmpty())
+            assertEquals(0, dao.upsertCount)
+        }
+
+    /** T9. 로그아웃 정리 뒤 같은 회원이 다시 로그인하면 서버에서 다시 받는다(2.9장) */
+    @Test
+    fun sameMemberRefetchesAfterRelogin() =
+        runTest {
+            dao.rows = linkedMapOf(3L to stored(3))
+            dao.deleteAll()
+            memberId = null
+            assertTrue(repository.getRoutines().isEmpty())
+
+            memberId = MEMBER
+            service.list = { routineList(listOf(routineJson(id = 3), routineJson(id = 8))) }
+            repository.refreshRoutines()
+
+            assertEquals(1, service.listCalls.size)
+            assertEquals(listOf(3L, 8L), repository.getRoutines().map { it.id })
+        }
+
+    /**
+     * 리뷰 A(T11). 갱신이 세대를 확인한 뒤 최종 회원 조회에서 멈춘 사이 삭제가 끝나도, 낡은 목록이 그 삭제를 되살리지 않는다.
+     * 판단과 교체, 쓰기 반영이 같은 잠금 안에 있으므로 삭제는 갱신 교체 뒤에 반영된다
+     */
+    @Test
+    fun refreshPausedAtFinalMemberCheckDoesNotUndoWrite() =
+        runTest {
+            dao.rows = linkedMapOf(3L to stored(3), 5L to stored(5))
+            val gate = CompletableDeferred<Unit>()
+            service.list = {
+                memberGate = gate
+                routineList(listOf(routineJson(id = 3), routineJson(id = 5)))
+            }
+            service.delete = { deleted() }
+
+            val refresh = launch { repository.refreshRoutines() }
+            runCurrent()
+            val delete = launch { repository.deleteRoutine(5) }
+            runCurrent()
+            gate.complete(Unit)
+            refresh.join()
+            delete.join()
+
+            assertEquals(listOf(3L), repository.getRoutines().map { it.id })
+        }
+
+    /** 리뷰 B(T12). 수정·삭제 성공 응답을 기다리는 동안 회원이 바뀌거나 로그아웃하면 결과는 돌려주되 사본은 그대로 둔다 */
+    @Test
+    fun replaceAndDeleteNotAppliedAfterMemberChange() =
+        runTest {
+            val attempts: List<Pair<String, suspend () -> Unit>> =
+                listOf(
+                    "PUT" to { assertEquals(5L, repository.replaceRoutine(5, simpleDraft()).id) },
+                    "DELETE" to { repository.deleteRoutine(5) },
+                )
+            for ((name, attempt) in attempts) {
+                for (after in listOf(2L, null)) {
+                    val gate = CompletableDeferred<Unit>()
+                    service.replace = { _, _ ->
+                        gate.await()
+                        routine(routineJson(id = 5, name = "수정됨"))
+                    }
+                    service.delete = {
+                        gate.await()
+                        deleted()
+                    }
+                    assertWriteIgnoredWhenMemberBecomes("$name $after", after, gate, attempt)
+                }
+            }
+        }
+
+    /** 리뷰 B(T13). 수정·삭제의 WORKOUT_ROUTINE_NOT_FOUND 정리도 요청 중 회원이 바뀌거나 로그아웃하면 하지 않고, 오류는 전파한다 */
+    @Test
+    fun notFoundCleanupSkippedAfterMemberChange() =
+        runTest {
+            val attempts: List<Pair<String, suspend () -> Unit>> =
+                listOf(
+                    "PUT" to { expectNotFound { repository.replaceRoutine(5, simpleDraft()) } },
+                    "DELETE" to { expectNotFound { repository.deleteRoutine(5) } },
+                )
+            for ((name, attempt) in attempts) {
+                for (after in listOf(2L, null)) {
+                    val gate = CompletableDeferred<Unit>()
+                    service.replace = { _, _ ->
+                        gate.await()
+                        FakeRoutineWorkoutService.error(404, "WORKOUT_ROUTINE_NOT_FOUND")
+                    }
+                    service.delete = {
+                        gate.await()
+                        FakeRoutineWorkoutService.error(404, "WORKOUT_ROUTINE_NOT_FOUND")
+                    }
+                    assertWriteIgnoredWhenMemberBecomes("$name $after", after, gate, attempt)
+                }
+            }
+        }
+
+    private suspend fun TestScope.assertWriteIgnoredWhenMemberBecomes(
+        name: String,
+        after: Long?,
+        gate: CompletableDeferred<Unit>,
+        attempt: suspend () -> Unit,
+    ) {
+        memberId = MEMBER
+        dao.rows = linkedMapOf(3L to stored(3), 5L to stored(5))
+        dao.upsertCount = 0
+
+        val write = async { attempt() }
+        runCurrent()
+        memberId = after
+        gate.complete(Unit)
+        write.await()
+
+        assertEquals(name, listOf(3L, 5L), dao.getAll(MEMBER).map { it.id })
+        assertEquals(name, 0, dao.upsertCount)
+    }
+
+    private suspend fun expectNotFound(block: suspend () -> Unit) {
+        val e = expectApiException(block)
+        assertEquals(404, e.status)
+        assertEquals("WORKOUT_ROUTINE_NOT_FOUND", e.code)
+    }
+
+    private fun simpleDraft() =
+        RoutineDraft(
+            "수정됨",
+            listOf(RoutineExerciseDraft(null, 42, RecordType.REPS, WeightType.NONE, "90", listOf(SetTargetDraft(reps = "10")))),
+        )
+
     private fun stored(
         id: Long,
         exercises: List<String> = listOf(exerciseJson(routineExerciseId = id * 10 + 1, exerciseId = 42, sortOrder = 1)),
-    ) = RoutineCacheEntity(id, routineJson(id, exercises = exercises))
+        member: Long = MEMBER,
+    ) = RoutineCacheEntity(id, member, routineJson(id, exercises = exercises))
 
     private suspend fun expectApiException(block: suspend () -> Unit): ApiException {
         try {
@@ -431,3 +649,5 @@ class DefaultRoutineRepositoryTest {
         error("unreachable")
     }
 }
+
+private const val MEMBER = 1L
