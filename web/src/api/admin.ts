@@ -4,7 +4,7 @@
  * 요청·응답 타입은 생성 타입만 쓴다(ADR-09). 응답은 `ApiResponse`로 포장되어 오므로 `data`를 꺼내 돌려준다.
  */
 import type { components, operations } from '../generated/api';
-import { request, requestBlob } from './client';
+import { request } from './client';
 
 type Schemas = components['schemas'];
 
@@ -45,17 +45,15 @@ export async function getCorrectionPairStats(
   return required(response.data);
 }
 
-/** 쌍 하나와 그 검수 결과. 검수 대상이 아니면 404 `ApiError`다 */
+/**
+ * 쌍 하나와 그 검수 결과. 검수 대상이 아니면 404 `ApiError`다.
+ * 사진은 `pair.photoUrl`(S3 presigned URL, 10분 유효)로 읽으며, 유효 시간이 지나면 이 함수로 새 주소를 받는다
+ */
 export async function getCorrectionPair(photoRecognitionId: number): Promise<CorrectionPairDetail> {
   const response = await request<Schemas['ApiResponseCorrectionPairDetailResponse']>(
     `${PATH}/${photoRecognitionId}`,
   );
   return required(response.data);
-}
-
-/** 위치 정보를 지운 쌍의 사진. `<img>`는 Bearer를 보낼 수 없어 바이트로 받는다 */
-export function getCorrectionPairPhoto(photoRecognitionId: number): Promise<Blob> {
-  return requestBlob(`${PATH}/${photoRecognitionId}/photo`);
 }
 
 /**

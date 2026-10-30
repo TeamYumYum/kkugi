@@ -247,7 +247,7 @@ export interface paths {
         put?: never;
         /**
          * 식사 사진 인식
-         * @description 사진을 인식해 사진에서 찾은 서로 다른 음식 후보를 최대 3개 돌려주고, 사진과 결과를 보관한다. 인식이 실패하거나 시간이 지나도 201이며 status가 FAILED이고 후보가 없다. 이때 회원은 음식을 검색해 기록하고 사진은 그 식사에 남는다. 사진은 multipart/form-data의 image 파트로 보낸다. JPEG·PNG·WebP, 10MB 이하. 사진에 든 촬영 위치(GPS)는 지우고 보관한다. 회전 정보는 EXIF를 해석할 수 있으면 남기고, 해석할 수 없으면 EXIF 블록과 함께 빠진다. 오류: INVALID_INPUT(400) image 파트가 없거나 빈 파일, CONTENT_TOO_LARGE(413) 10MB 초과, UNSUPPORTED_MEDIA_TYPE(415) JPEG·PNG·WebP가 아니거나 파일 구조를 읽을 수 없는 사진, multipart가 아닌 요청, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
+         * @description 사진을 인식해 사진에서 찾은 서로 다른 음식 후보를 최대 3개 돌려주고, 사진과 결과를 보관한다. 인식이 실패하거나 시간이 지나도 201이며 status가 FAILED이고 후보가 없다. 이때 회원은 음식을 검색해 기록하고 사진은 그 식사에 남는다. 사진은 multipart/form-data의 image 파트로 보낸다. JPEG·PNG·WebP, 10MB 이하. 사진에 든 촬영 위치(GPS)는 지우고 보관한다. 회전 정보는 EXIF를 해석할 수 있으면 남기고, 해석할 수 없으면 EXIF 블록과 함께 빠진다. 오류: INVALID_INPUT(400) image 파트가 없거나 빈 파일, CONTENT_TOO_LARGE(413) 10MB 초과, UNSUPPORTED_MEDIA_TYPE(415) JPEG·PNG·WebP가 아니거나 파일 구조를 읽을 수 없는 사진, multipart가 아닌 요청, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, MEAL_PHOTO_STORAGE_UNAVAILABLE(503) 사진 저장소에 쓰지 못함. 사진 인식이 남지 않으므로 다시 보낸다
          */
         post: operations["recognizeMealPhoto"];
         delete?: never;
@@ -588,26 +588,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/food-recognitions/{recognitionId}/photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 식사 사진 조회
-         * @description 자기 사진 인식의 사진 바이트를 돌려준다. ApiResponse로 포장하지 않으며 Content-Type은 사진 형식(image/jpeg·png·webp)이다. Cache-Control: private, no-store로 브라우저 저장을 막는다. 오류는 ApiResponse JSON이다: NOT_FOUND(404) 없거나 다른 회원의 사진 인식, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
-         */
-        get: operations["getMealPhoto"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/exercises": {
         parameters: {
             query?: never;
@@ -720,26 +700,6 @@ export interface paths {
          * @description 쌍 하나의 예측과 회원이 저장한 값, 검수 결과를 돌려준다. 이미 검수한 쌍과 회원이 지운 식사의 쌍도 볼 수 있다. 오류: NOT_FOUND(404) 검수 대상이 아님(없음, 인식 실패, 식사 없음, 오늘 식사), FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정
          */
         get: operations["getCorrectionPair"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/correction-pairs/{photoRecognitionId}/photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 검수 대상 사진
-         * @description 쌍의 사진에서 위치 정보(GPS)를 지운 바이트를 돌려준다. 회전 정보와 나머지 바이트는 그대로다. ApiResponse로 포장하지 않으며 Content-Type은 사진 형식(image/jpeg·png·webp)이다. Cache-Control: private, no-store. 오류는 ApiResponse JSON이다: NOT_FOUND(404) 검수 대상이 아님, INTERNAL_ERROR(500) 위치 정보를 지웠는지 확인할 수 없는 사진, FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정
-         */
-        get: operations["getCorrectionPairPhoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1425,10 +1385,10 @@ export interface components {
              */
             status: "RECOGNIZED" | "FAILED";
             /**
-             * @description 사진 주소(서버 기준 경로). 같은 액세스 토큰으로 GET 하면 이미지 바이트가 온다
-             * @example /api/v1/food-recognitions/42/photo
+             * @description 사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 응답을 다시 받아 새 주소를 쓴다. S3로 옮기기 전에 저장된 사진이면 null이다
+             * @example https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=...
              */
-            photoUrl: string;
+            photoUrl: string | null;
             /** @description 회원이 인식 결과의 음식을 고쳤는지. 후보의 음식을 바꿨거나, 고르지 않은 후보가 있거나, 후보에 없는 음식을 더했으면 true다. 양만 바꿨으면 false다. 지금 항목으로 계산한다. 인식에 실패한 사진이면 null */
             corrected: boolean | null;
             /** @description 모델이 인식한 원본 후보. 사진 인식 응답과 같은 값이며, 인식에 실패했으면 빈 배열 */
@@ -1541,10 +1501,10 @@ export interface components {
             /** @description 인식 후보. RECOGNIZED면 순번 1부터 1~3개, FAILED면 빈 배열 */
             candidates: components["schemas"]["RecognitionCandidateResponse"][];
             /**
-             * @description 사진 주소(서버 기준 경로). 같은 액세스 토큰으로 GET 하면 이미지 바이트가 온다
-             * @example /api/v1/food-recognitions/42/photo
+             * @description 사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 응답을 다시 받아 새 주소를 쓴다. S3로 옮기기 전에 저장된 사진이면 null이다
+             * @example https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=...
              */
-            photoUrl: string;
+            photoUrl: string | null;
         };
         RecalcChoiceRequest: {
             /**
@@ -2494,10 +2454,10 @@ export interface components {
             /** @description 회원이 식사를 지웠는지 */
             deleted: boolean;
             /**
-             * @description 위치 정보를 지운 사진의 주소(서버 기준 경로). 같은 관리자 토큰으로 GET 한다
-             * @example /api/v1/admin/correction-pairs/42/photo
+             * @description 위치 정보를 지운 사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 상세를 다시 불러 새 주소를 받는다. S3로 옮기기 전에 저장된 사진이면 null이다
+             * @example https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=...
              */
-            photoUrl: string;
+            photoUrl: string | null;
         };
         ApiResponseCorrectionPairDetailResponse: {
             success?: boolean;
@@ -3928,31 +3888,6 @@ export interface operations {
             };
         };
     };
-    getMealPhoto: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 사진 인식 ID */
-                recognitionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 사진 바이트 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "image/jpeg": string;
-                    "image/png": string;
-                    "image/webp": string;
-                };
-            };
-        };
-    };
     search: {
         parameters: {
             query?: {
@@ -4133,31 +4068,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseCorrectionPairDetailResponse"];
-                };
-            };
-        };
-    };
-    getCorrectionPairPhoto: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 사진 인식 ID */
-                photoRecognitionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 위치 정보를 지운 사진 바이트 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "image/jpeg": string;
-                    "image/png": string;
-                    "image/webp": string;
                 };
             };
         };

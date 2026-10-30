@@ -1,42 +1,49 @@
 /*
- * 쌍의 사진. 서버가 위치 정보(GPS)를 지운 바이트를 받아 객체 URL로 보인다(S15P31E101-205 D4).
- * `<img src>`는 Bearer 헤더를 보낼 수 없기 때문이다. 화면을 떠나거나 쌍이 바뀌면 객체 URL을 해제한다.
+ * 쌍의 사진(REQ-MEAL-12, S15P31E101-389). 상세 응답의 `photoUrl`(S3 GET presigned URL, 10분 유효)을 `<img src>`로 바로 쓴다.
+ * 이 주소는 인증 헤더 없이 읽는다. 서명이 담긴 주소가 다른 곳으로 새지 않게 리퍼러를 보내지 않는다.
+ * S3로 옮기기 전에 저장된 사진이면 주소가 null이다.
+ *
+ * 사진을 읽지 못하면(유효 시간이 지나 403 등) 상세를 한 번만 다시 불러 새 주소로 바꾼다.
+ * 새 주소로도 읽지 못하거나 다시 부르기가 실패하면 안내를 보인다. 쌍이나 주소가 바뀌면 부모가 `key`로 상태를 새로 만든다.
  */
-import { useEffect, useState } from 'react';
-import { getCorrectionPairPhoto } from '../../../api/admin';
+import { useState } from 'react';
 import styles from './CorrectionPairDetailPage.module.css';
 
-type PhotoState = { status: 'loading' } | { status: 'loaded'; url: string } | { status: 'error' };
+type PhotoState =
+  | { status: 'shown'; url: string; retried: boolean }
+  | { status: 'refreshing' }
+  | { status: 'none' }
+  | { status: 'error' };
 
-/** 받은 결과와 그 사진의 쌍. 쌍이 바뀌면 아직 불러오는 중이다 */
-type Loaded = { id: number } & ({ status: 'loaded'; url: string } | { status: 'error' });
+export default function PairPhoto({
+  photoUrl,
+  onRefresh,
+}: {
+  photoUrl: string | null;
+  /** 상세를 다시 불러 새 사진 주소를 돌려준다 */
+  onRefresh: () => Promise<string | null>;
+}) {
+  const [state, setState] = useState<PhotoState>(
+    photoUrl === null ? { status: 'none' } : { status: 'shown', url: photoUrl, retried: false },
+  );
 
-export default function PairPhoto({ photoRecognitionId }: { photoRecognitionId: number }) {
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const state: PhotoState = loaded?.id === photoRecognitionId ? loaded : { status: 'loading' };
-
-  useEffect(() => {
-    let cancelled = false;
-    let url: string | null = null;
-    getCorrectionPairPhoto(photoRecognitionId).then(
-      (blob) => {
-        if (cancelled) {
-          return;
-        }
-        url = URL.createObjectURL(blob);
-        setLoaded({ id: photoRecognitionId, status: 'loaded', url });
-      },
-      () => !cancelled && setLoaded({ id: photoRecognitionId, status: 'error' }),
+  function handleError() {
+    if (state.status !== 'shown' || state.retried) {
+      setState({ status: 'error' });
+      return;
+    }
+    setState({ status: 'refreshing' });
+    onRefresh().then(
+      (url) =>
+        setState(url === null ? { status: 'none' } : { status: 'shown', url, retried: true }),
+      () => setState({ status: 'error' }),
     );
-    return () => {
-      cancelled = true;
-      if (url) {
-        URL.revokeObjectURL(url);
-      }
-    };
-  }, [photoRecognitionId]);
+  }
 
-  if (state.status === 'loading') {
+  if (state.status === 'none') {
+    return <p className={styles.status}>사진 없음</p>;
+  }
+  if (state.status === 'refreshing') {
     return (
       <p className={styles.status} role="status">
         사진을 불러오는 중이에요.
@@ -50,5 +57,13 @@ export default function PairPhoto({ photoRecognitionId }: { photoRecognitionId: 
       </p>
     );
   }
-  return <img className={styles.photo} src={state.url} alt="검수 대상 식사 사진" />;
+  return (
+    <img
+      className={styles.photo}
+      src={state.url}
+      alt="검수 대상 식사 사진"
+      referrerPolicy="no-referrer"
+      onError={handleError}
+    />
+  );
 }

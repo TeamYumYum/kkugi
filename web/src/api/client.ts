@@ -47,33 +47,19 @@ export class ApiError extends Error {
 
 /** API 요청 한 건. 본문이 없는 응답은 `undefined`로 돌려주므로 그런 API의 타입은 `void`로 둔다 */
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  return unwrap<T>(await sendWithAuth(path, options, 'json'));
+  return unwrap<T>(await sendWithAuth(path, options));
 }
 
-/**
- * 바이트를 돌려주는 GET 요청(사진 등, API 규약 4장의 예외). 인증·재발급은 `request`와 같다.
- * 성공 응답은 `Blob`이고, 실패 응답은 JSON 본문을 담은 `ApiError`다(S15P31E101-205).
- */
-export async function requestBlob(path: string): Promise<Blob> {
-  return unwrap<Blob>(await sendWithAuth(path, {}, 'blob'));
-}
-
-type ResponseKind = 'json' | 'blob';
-
-async function sendWithAuth(
-  path: string,
-  options: RequestOptions,
-  kind: ResponseKind,
-): Promise<RawResponse> {
+async function sendWithAuth(path: string, options: RequestOptions): Promise<RawResponse> {
   const usedToken = options.anonymous ? null : (getSession()?.accessToken ?? null);
-  const first = await send(path, options, usedToken, kind);
+  const first = await send(path, options, usedToken);
   const current = getSession();
 
   if (first.status === 401 && usedToken && current) {
     // 기다리는 사이 다른 요청이 이미 재발급했으면 그 토큰으로 다시 보낸다
     const accessToken =
       current.accessToken !== usedToken ? current.accessToken : await refreshOnce();
-    return send(path, options, accessToken, kind);
+    return send(path, options, accessToken);
   }
 
   return first;
@@ -85,10 +71,9 @@ async function send(
   path: string,
   { method = 'GET', body }: RequestOptions,
   accessToken: string | null | undefined,
-  kind: ResponseKind = 'json',
 ): Promise<RawResponse> {
   const headers: Record<string, string> = {
-    Accept: kind === 'blob' ? 'image/*, application/json' : 'application/json',
+    Accept: 'application/json',
   };
 
   if (body !== undefined) {
@@ -103,8 +88,7 @@ async function send(
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const data = kind === 'blob' && response.ok ? await response.blob() : await parse(response);
-  return { ok: response.ok, status: response.status, data };
+  return { ok: response.ok, status: response.status, data: await parse(response) };
 }
 
 function unwrap<T>(response: RawResponse): T {
