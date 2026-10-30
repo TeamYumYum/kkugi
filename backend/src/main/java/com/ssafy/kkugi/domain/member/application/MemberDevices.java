@@ -23,7 +23,10 @@ public class MemberDevices {
         return memberDeviceRepository.findFcmTokensByMemberId(memberId);
     }
 
-    /** FCM이 등록되지 않았거나 잘못됐다고 거절한 토큰의 기기를 지운다. 모르는 토큰은 건너뛴다. */
+    /**
+     * FCM이 거절한 토큰({@code UNREGISTERED}, {@code SENDER_ID_MISMATCH}, S15P31E101-362 플랜 U3)의 기기를 지운다.
+     * 모르는 토큰은 건너뛴다.
+     */
     @Transactional
     public void discardRejected(Collection<String> fcmTokens) {
         if (fcmTokens == null || fcmTokens.isEmpty()) {

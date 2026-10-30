@@ -44,7 +44,7 @@ Coaching·Growth로 나가는 사실과 조회는 구현되어 있고 `구현됨
 | 같은 등록을 다시 보내도 결과가 같다 | 즉시 | 서버 | 응답을 못 받은 폰이 같은 설치 ID·토큰으로 다시 등록 -> 기기 하나, 바뀐 것 없음 | REQ-MEMBER-12 | 결정 |
 | 기기 해제는 자기 기기만 한다. 이미 없거나 다른 회원의 기기면 아무것도 바꾸지 않고 성공한다 | 즉시 | 서버 | A가 폰 X를 해제 -> 기기 없음. 주인이 B로 바뀐 폰 X를 A가 해제 -> B의 기기 그대로 | REQ-MEMBER-12 | 결정 |
 | 탈퇴하면 그 회원의 기기를 모두 지운다 | 즉시 | 서버 | 폰 둘을 등록한 회원이 탈퇴 -> 기기 없음, 두 폰 모두 알림 없음 | REQ-MEMBER-12, REQ-MEMBER-10 | 결정 |
-| FCM이 등록되지 않았거나 잘못됐다고 거절한 토큰의 기기는 지운다 | 나중 | 서버 | 앱을 지운 폰으로 발송 -> FCM 거절 -> 그 기기 삭제 | REQ-MEMBER-12 | 결정 |
+| FCM이 등록되지 않은 토큰(`UNREGISTERED`)이나 다른 프로젝트의 토큰(`SENDER_ID_MISMATCH`)이라고 거절한 기기는 지운다. `INVALID_ARGUMENT`는 우리 메시지가 잘못된 경우에도 나오므로 지우지 않는다 | 나중 | 서버 | 앱을 지운 폰으로 발송 -> `UNREGISTERED` -> 그 기기 삭제. 잘못된 메시지로 `INVALID_ARGUMENT` -> 기기 그대로 | REQ-MEMBER-12, S15P31E101-362 플랜 U3 | 결정 |
 
 ### 1.2 값 객체
 
@@ -109,8 +109,8 @@ Coaching·Growth로 나가는 사실과 조회는 구현되어 있고 `구현됨
 - 다른 애그리거트 참조: 주인 회원 ID.
 - 알릴 사실과 결과:
   - 회원의 FCM 토큰 조회(`MemberDevices.tokensOf`). 회원 ID를 받아 그 회원의 토큰 목록을 읽기 전용 결과로 돌려준다. `infrastructure/fcm`이 쓴다 `구현됨`
-  - 거절된 토큰 버리기(`MemberDevices.discardRejected`). `infrastructure/fcm`이 FCM이 등록되지 않았거나 잘못됐다고 거절한 토큰을 넘기면 그 기기를 지운다. 이미 없으면 아무것도 하지 않는다 `구현됨`
-- 발송 구조(ADR-0021, ADR-0022): 알림을 보낼지는 데이터를 가진 컨텍스트가 정한다. 그 컨텍스트는 자기 `application`에 발송 포트를 두고, `infrastructure/fcm`이 그 포트를 구현한다. 구현은 회원 ID로 위의 토큰 조회를 부르고, Firebase로 보낸 뒤, 거절된 토큰을 위의 공개 서비스로 버린다. Member 상태는 Member 서비스만 바꾼다. Firebase 프로젝트와 서비스 계정은 [ADR-0030](../../adr/0030-firebase-project-and-fcm-secrets.md)을 따르고, 실제 발송과 포트의 모양은 S15P31E101-362에서 정한다.
+  - 거절된 토큰 버리기(`MemberDevices.discardRejected`). `infrastructure/fcm`이 FCM이 거절한 토큰(`UNREGISTERED`, `SENDER_ID_MISMATCH`)을 넘기면 그 기기를 지운다. 이미 없으면 아무것도 하지 않는다 `구현됨`
+- 발송 구조(ADR-0021, ADR-0022): 알림을 보낼지는 데이터를 가진 컨텍스트가 정한다. 그 컨텍스트는 자기 `application`에 발송 포트를 두고, `infrastructure/fcm`이 그 포트를 구현한다. 구현은 회원 ID로 위의 토큰 조회를 부르고, Firebase로 보낸 뒤, 거절된 토큰을 위의 공개 서비스로 버린다. Member 상태는 Member 서비스만 바꾼다. Firebase 프로젝트와 서비스 계정은 [ADR-0030](../../adr/0030-firebase-project-and-fcm-secrets.md)을 따른다. 포트의 구현은 `infrastructure/fcm`에 두고 `FcmNotifier.send(회원 ID, PushMessage)`를 부른다. `PushMessage`는 알림 키, 제목, 본문, 추가 데이터이고, 데이터 필드 `memberId`·`key`·`title`·`body`는 추가 데이터가 덮어쓸 수 없다(S15P31E101-362) `구현됨`
 - 발송 규칙:
   - 업무 트랜잭션이 커밋된 뒤 비동기로 보낸다. 실패하면 로그만 남기고 다시 보내지 않는다(Q-MEMBER-17).
   - 데이터 메시지로 보내고 대상 회원 ID와 알림 키를 싣는다. 폰은 로그인한 회원과 대상 회원이 다르거나 로그아웃 상태면 표시하지 않는다. 해제가 실패해 남은 기기로 온 알림을 폰에서 막기 위해서다.
