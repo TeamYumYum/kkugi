@@ -127,8 +127,8 @@ private fun WorkoutRecordDetailResponse.toSession(): WorkoutSession {
     )
 }
 
-// 생성 DTO의 enum 이름은 계약 값이고 폰 모델의 이름과 같다
-private fun WorkoutRecordExerciseResponse.toModel() =
+// 생성 DTO의 enum 이름은 계약 값이고 폰 모델의 이름과 같다. 이전 기록 계산도 쓴다(-379)
+internal fun WorkoutRecordExerciseResponse.toModel() =
     SessionExercise(
         sortOrder = sortOrder,
         originStartOrder = originStartOrder,

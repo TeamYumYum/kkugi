@@ -2,10 +2,13 @@ package com.nyamnyam.feature.workout.data
 
 import com.nyamnyam.core.database.WorkoutSessionDao
 import com.nyamnyam.core.database.WorkoutSessionEntity
+import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
+import com.nyamnyam.core.network.apiCall
 import com.nyamnyam.core.network.generated.model.WorkoutSessionExerciseRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionSetRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionValuesRequest
+import com.nyamnyam.core.network.service.WorkoutService
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.SessionPosition
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -35,18 +39,22 @@ import javax.inject.Inject
  * [WorkoutSessionRepository] 구현. 세션 한 행에 구성 두 벌을 계약 `WorkoutSessionExerciseRequest` 목록 JSON으로 둔다(플랜 S15P31E101-112 결정 1·2).
  * 업로드(-100)는 이 JSON을 그대로 요청에 넣을 수 있다.
  * [defaultDispatcher]는 이전 기록의 JSON 해석을 메인 스레드 밖에서 하기 위한 것이다(-326 리뷰 F1). 테스트가 바꿀 수 있다.
+ * [service]와 [clock]은 이전 기록에 서버 완료 기록을 합치는 데만 쓴다(S15P31E101-379). 나머지는 폰 기록만 다룬다.
  */
 class DefaultWorkoutSessionRepository
     internal constructor(
         private val dao: WorkoutSessionDao,
+        private val service: WorkoutService,
         private val currentMember: CurrentMemberIdProvider,
+        private val clock: Clock,
         private val defaultDispatcher: CoroutineDispatcher,
     ) : WorkoutSessionRepository {
         @Inject
         constructor(
             dao: WorkoutSessionDao,
+            service: WorkoutService,
             currentMember: CurrentMemberIdProvider,
-        ) : this(dao, currentMember, Dispatchers.Default)
+        ) : this(dao, service, currentMember, Clock.systemUTC(), Dispatchers.Default)
 
         override suspend fun getActiveSession(): WorkoutSession? {
             val memberId = currentMember.currentMemberId() ?: return null
@@ -113,23 +121,76 @@ class DefaultWorkoutSessionRepository
             dao.updateUploadState(memberId, clientId, state.name, rejectCode)
         }
 
-        // ponytail: 종목이 JSON 안에 있어 종료 세션을 모두 읽어 디코드한다. 기록이 수백 건을 넘어 느려지면 종목 색인 테이블을 검토한다
-        override suspend fun getLastPerformed(exerciseIds: Set<Long>): Map<Long, SessionExercise> {
-            val memberId = currentMember.currentMemberId() ?: return emptyMap()
+        /**
+         * 폰 종료 세션과 폰에 없는 서버 완료 기록을 시작 시각 내림차순으로 합쳐 고른다(S15P31E101-379 결정 2-7).
+         * 같은 clientId면 폰 사본을 쓴다. 서버를 못 읽으면 서버 결과를 모두 버리고 폰 기록만으로 고른다.
+         * 조회 중 현재 회원이 바뀌면(로그아웃·계정 전환) 결과를 버리고 [MemberChangedException]을 던진다(-379 리뷰 F1, 요구사항 2.9장)
+         */
+        override suspend fun getLastPerformed(exerciseIds: Set<Long>): LastPerformed {
+            val memberId = currentMember.currentMemberId() ?: return LastPerformed(emptyMap(), serverChecked = false)
             val rows = dao.getEnded(memberId)
+            ensureMember(memberId)
+            val local = rows.map { row -> Ended(row.startedAt.toInstant(), remote = false) { row.performedExercises.decodeExercises() } }
+            val result =
+                try {
+                    val today = clock.instant().atZone(SEOUL).toLocalDate()
+                    val localIds = rows.map { it.clientId.lowercase() }.toSet()
+                    val summaries = apiCall({ service.listSessions(today.minusDays(365).toString(), today.toString()) }) { it.data }.items
+                    ensureMember(memberId)
+                    val remote =
+                        summaries
+                            .filter { it.clientUuid.toString().lowercase() !in localIds }
+                            .map { summary ->
+                                Ended(summary.startedAt.toInstant(), remote = true) {
+                                    val detail = apiCall({ service.getSession(summary.id) }) { it.data }
+                                    ensureMember(memberId)
+                                    detail.performedExercises.map { it.toModel() }
+                                }
+                            }
+                    LastPerformed(pick(exerciseIds, (local + remote).sortedByDescending { it.startedAt }), serverChecked = true)
+                } catch (_: ApiException) {
+                    LastPerformed(pick(exerciseIds, local), serverChecked = false)
+                }
+            // 반환 직전에 한 번 더 본다. 이 뒤로는 호출자가 중단 없이 결과를 반영한다
+            ensureMember(memberId)
+            return result
+        }
+
+        private suspend fun ensureMember(memberId: Long) {
+            if (currentMember.currentMemberId() != memberId) throw MemberChangedException()
+        }
+
+        // ponytail: 종목이 JSON 안에 있어 폰 종료 세션을 모두 읽어 디코드하고, 서버 목록에는 종목이 없어 서버 전용 세션은 상세를 하나씩 부른다.
+        // 상세는 MAX_DETAILS회까지만 부르고 그 뒤 서버 세션은 건너뛴다. 종목별 최근 수행 기록 API(-379 Q3 백엔드 후속)가 생기면 그것으로 바꾼다
+        private suspend fun pick(
+            exerciseIds: Set<Long>,
+            sessions: List<Ended>,
+        ): Map<Long, SessionExercise> =
             // JSON 해석과 선별은 메인 스레드 밖에서 한다(-326 리뷰 F1)
-            return withContext(defaultDispatcher) {
+            withContext(defaultDispatcher) {
                 val found = mutableMapOf<Long, SessionExercise>()
-                for (row in rows) {
+                var details = 0
+                for (session in sessions) {
                     if (found.size == exerciseIds.size) break
-                    row.performedExercises
-                        .decodeExercises()
+                    if (session.remote && details++ >= MAX_DETAILS) continue
+                    session
+                        .exercises()
                         .sortedBy { it.sortOrder }
                         .filter { it.exerciseId in exerciseIds && it.sets.any { set -> set.status == SetStatus.COMPLETED } }
                         .forEach { found.putIfAbsent(it.exerciseId, it) }
                 }
                 found
             }
+
+        /** 고를 후보 세션 하나. 서버 세션의 종목은 차례가 왔을 때만 상세를 불러 읽는다 */
+        private class Ended(
+            val startedAt: Instant,
+            val remote: Boolean,
+            val exercises: suspend () -> List<SessionExercise>,
+        )
+
+        private companion object {
+            const val MAX_DETAILS = 10
         }
     }
 

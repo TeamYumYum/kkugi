@@ -6,6 +6,7 @@ import com.nyamnyam.core.network.generated.model.WorkoutSessionSetRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionValuesRequest
 import com.nyamnyam.feature.workout.data.DefaultWorkoutSessionRepository
+import com.nyamnyam.feature.workout.data.FakeRecordWorkoutService
 import com.nyamnyam.feature.workout.data.FakeWorkoutSessionDao
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.SessionExercise
@@ -28,7 +29,7 @@ import java.util.UUID
 
 /** 플랜 S15P31E101-100 T14. 보존한 세션이 업로드 계약으로 빠짐없이 옮겨지는지 본다 */
 class WorkoutUploadRequestTest {
-    private val repository = DefaultWorkoutSessionRepository(FakeWorkoutSessionDao()) { 1L }
+    private val repository = DefaultWorkoutSessionRepository(FakeWorkoutSessionDao(), FakeRecordWorkoutService()) { 1L }
 
     @Test
     fun carriesEveryPreservedField() =

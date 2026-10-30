@@ -7,6 +7,7 @@ import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
 import com.nyamnyam.core.network.networkConverterFactory
 import com.nyamnyam.core.network.service.WorkoutService
 import com.nyamnyam.feature.workout.data.DefaultWorkoutSessionRepository
+import com.nyamnyam.feature.workout.data.FakeRecordWorkoutService
 import com.nyamnyam.feature.workout.data.FakeWorkoutSessionDao
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.SessionExercise
@@ -39,7 +40,7 @@ import java.util.UUID
 class WorkoutSessionUploaderTest {
     private val dao = FakeWorkoutSessionDao()
     private var memberId: Long? = 1
-    private val repository = DefaultWorkoutSessionRepository(dao) { memberId }
+    private val repository = DefaultWorkoutSessionRepository(dao, FakeRecordWorkoutService()) { memberId }
     private val service = FakeUploadService()
     private val uploader = WorkoutSessionUploader(repository, { memberId }, service)
 
@@ -330,7 +331,12 @@ class WorkoutSessionUploaderTest {
                         if (state == UPLOADING.name) this@WorkoutSessionUploaderTest.memberId = 2
                     }
                 }
-            val uploader = WorkoutSessionUploader(DefaultWorkoutSessionRepository(switching) { memberId }, { memberId }, service)
+            val uploader =
+                WorkoutSessionUploader(
+                    DefaultWorkoutSessionRepository(switching, FakeRecordWorkoutService()) { memberId },
+                    { memberId },
+                    service,
+                )
 
             assertEquals(UploadRun.DONE, uploader.uploadPending())
 

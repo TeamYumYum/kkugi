@@ -15,6 +15,7 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
 import com.nyamnyam.feature.workout.data.DefaultWorkoutSessionRepository
+import com.nyamnyam.feature.workout.data.FakeRecordWorkoutService
 import com.nyamnyam.feature.workout.data.FakeWorkoutSessionDao
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import kotlinx.coroutines.test.runTest
@@ -32,7 +33,7 @@ import java.util.UUID
 class WorkoutUploadWorkerTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val dao = FakeWorkoutSessionDao()
-    private val repository = DefaultWorkoutSessionRepository(dao) { 1L }
+    private val repository = DefaultWorkoutSessionRepository(dao, FakeRecordWorkoutService()) { 1L }
     private val service = FakeUploadService()
     private val uploader = WorkoutSessionUploader(repository, { 1L }, service)
 

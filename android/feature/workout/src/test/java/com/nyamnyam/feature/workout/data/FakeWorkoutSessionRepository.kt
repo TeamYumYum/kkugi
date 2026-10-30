@@ -101,10 +101,13 @@ class FakeWorkoutSessionRepository(
     /** 값이 있으면 이전 기록 응답을 이것이 완료될 때까지 보류한다(-326 리뷰 F2) */
     var previousGate: CompletableDeferred<Unit>? = null
 
-    override suspend fun getLastPerformed(exerciseIds: Set<Long>): Map<Long, SessionExercise> {
+    /** 이전 기록을 서버까지 읽었는지(-379 결정 8) */
+    var previousServerChecked = true
+
+    override suspend fun getLastPerformed(exerciseIds: Set<Long>): LastPerformed {
         previousQueries += exerciseIds
         previousGate?.await()
         previousError?.let { throw it }
-        return previous.filterKeys { it in exerciseIds }
+        return LastPerformed(previous.filterKeys { it in exerciseIds }, previousServerChecked)
     }
 }

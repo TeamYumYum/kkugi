@@ -218,9 +218,19 @@ class WorkoutSessionViewModel internal constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
+                    // 조회 중 회원이 바뀐 경우(MemberChangedException)도 여기서 버린다(-379 리뷰 F1)
                     return@launch
                 }
-            _uiState.update { it.copy(previous = it.previous + missing.associateWith { id -> found[id] }) }
+            _uiState.update {
+                // 조회를 시작한 세션이 아직 화면의 세션일 때만 반영한다. 회원은 Repository가 반환 직전에 확인했다(-379 리뷰 F1)
+                if (it.session?.clientId != session.clientId) return@update it
+                // 출처는 종목마다 둔다. 다른 종목의 서버 실패가 서버에서 읽은 종목의 문구를 바꾸지 않는다(-379 리뷰 F2)
+                it.copy(
+                    previous = it.previous + missing.associateWith { id -> found.exercises[id] },
+                    previousPhoneOnlyIds =
+                        if (found.serverChecked) it.previousPhoneOnlyIds - missing else it.previousPhoneOnlyIds + missing,
+                )
+            }
         }
     }
 

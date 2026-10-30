@@ -30,7 +30,7 @@ class WorkoutMemberSwitchTest {
     private val auth = AuthSession(tokens, sessionStore)
     private val members = WorkoutRepositoryModule.provideCurrentMemberIdProvider(auth)
     private val dao = FakeWorkoutSessionDao()
-    private val repository = DefaultWorkoutSessionRepository(dao, members)
+    private val repository = DefaultWorkoutSessionRepository(dao, FakeRecordWorkoutService(), members)
     private val service = FakeUploadService()
     private val uploader = WorkoutSessionUploader(repository, members, service)
 
