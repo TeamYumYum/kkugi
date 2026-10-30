@@ -73,7 +73,7 @@ class VisionFoodPhotoRecognizerTest {
                                     .contains("name=\"image\"; filename=\"meal.jpeg\"")
                                     .contains("Content-Type: image/jpeg")
                                     .containsPattern(
-                                            "name=\"top_k\"[^\n]*\r\n(?:[^\r]*\r\n)*\r\n3\r\n")
+                                            "name=\"top_k\"[^\n]*\r\n(?:[^\r]*\r\n)*\r\n1\r\n")
                                     .contains(new String(PHOTO, StandardCharsets.ISO_8859_1));
                         })
                 .andRespond(withSuccess(SUCCESS_BODY, MediaType.APPLICATION_JSON));
@@ -172,7 +172,7 @@ class VisionFoodPhotoRecognizerTest {
             assertThat(new String(received.get(), StandardCharsets.ISO_8859_1))
                     .contains("name=\"image\"; filename=\"meal.jpeg\"")
                     .contains(new String(PHOTO, StandardCharsets.ISO_8859_1))
-                    .contains("name=\"top_k\"");
+                    .containsPattern("name=\"top_k\"[^\n]*\r\n(?:[^\r]*\r\n)*\r\n1\r\n");
         } finally {
             ai.stop(0);
         }
