@@ -58,7 +58,7 @@
 | 실패 | 오류 코드의 상태(5장) | `error.code`·`error.message` | 코드 |
 
 - 따로 조회하는 경로가 없는 하위 리소스를 만들면 `Location`에 상위 리소스의 경로를 둔다. 예를 들어 관리자 검수 `POST /api/v1/admin/correction-pairs/{photoRecognitionId}/review`는 검수 결과를 쌍 상세에서 보여 주므로 `Location`이 쌍 상세 경로다(S15P31E101-204).
-- 식사 사진은 서버가 바이트를 내려주지 않는다. 사진 인식·식사 상세·관리자 검수 쌍 응답의 `photoUrl`이 S3 비공개 경로의 GET presigned URL(유효 시간 10분)이고, 클라이언트는 그 주소를 **인증 헤더 없이** GET 한다. S3에 `Authorization` 헤더를 함께 보내면 거절된다. 주소가 만료되면 그 응답을 다시 받아 새 주소를 쓴다. 본인 소유 사진 인식과 식사, ADMIN의 검수 대상에서만 주소를 만든다. S3로 옮기기 전에 저장된 사진은 `photoUrl`이 `null`이다(S15P31E101-387·390). 사진을 저장소에 쓰지 못하면 사진 인식은 503 `MEAL_PHOTO_STORAGE_UNAVAILABLE`이다.
+- 식사 사진은 서버가 바이트를 내려주지 않는다. 사진 인식·식사 상세·관리자 검수 쌍 응답의 `photoUrl`이 S3 비공개 경로의 GET presigned URL(유효 시간 10분)이고, 클라이언트는 그 주소를 **인증 헤더 없이** GET 한다. S3에 `Authorization` 헤더를 함께 보내면 거절된다. 주소가 만료되면 그 응답을 다시 받아 새 주소를 쓴다. 본인 소유 사진 인식과 식사, ADMIN의 검수 대상에서만 주소를 만든다. S3로 옮기기 전에 저장된 사진은 서버 시작 때 GPS를 지워 옮기며(S15P31E101-390), 옮기지 못한 사진(GPS를 지웠다고 확인할 수 없거나 저장 실패)만 `photoUrl`이 `null`이다. 사진을 저장소에 쓰지 못하면 사진 인식은 503 `MEAL_PHOTO_STORAGE_UNAVAILABLE`이다.
 - 관리자 일괄 승인 `POST /api/v1/admin/correction-pairs/bulk-approve`는 결과를 쌍마다 하나씩 만들지만 가리킬 리소스가 하나가 아니므로 201이 아니라 200이고 `Location`이 없다. `data`는 승인한 건수와 건너뛴 건수다. 쌍마다 따로 저장하므로 중간에 실패하면 앞서 승인한 쌍은 남는다(S15P31E101-316).
 - 운동 그림은 서버가 아니라 S3 공개 주소 `https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/exercise-images/{파일 이름}`에서 인증 없이 받는다. 주소는 운동 목록 응답의 `startImageUrl`·`endImageUrl`이다. 그림을 바꿀 때는 파일 이름을 바꾸므로 `Cache-Control: public, max-age=2592000`(30일)이 붙어 있다(S15P31E101-280).
 

@@ -193,6 +193,7 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 | 알림 발송 | 기동 로그 `FCM 알림 발송: 켜짐`, Prometheus `kkugi_notification_fcm_enabled == 1`. 켜짐은 키를 읽었다는 뜻일 뿐이므로, 알림이 나간 뒤 `kkugi_notification_fcm_deliveries_total{result="failure"}`가 늘지 않는지도 본다. 아래 "FCM 서비스 계정 키" 절 |
 | 스모크 | 단계별 여정 통과 |
 | 채널 기록 | 커밋·태그·시각·결과 |
+| 옛 식사 사진 이관(S15P31E101-390, 처음 한 번) | health가 UP이 된 **뒤에** backend 로그에 `옛 식사 사진 이관을 마쳤다`가 나온다. 실패와 중단이 0이어야 하고, 데이터 서버 MySQL에서 `select count(*) from meal_photo where object_key is null`이 건너뛴 수(GPS 확인 불가)와 같아야 한다. 실패나 중단이 있으면 로그의 원인(대개 S3 키·권한)을 고친 뒤 `docker compose --env-file infra/.env restart backend`로 다시 시작하면 남은 사진만 이어서 옮긴다. 가리키는 곳 없는 객체가 있으면 로그의 `key`를 기록해 둔다. 옮길 사진이 없으면 로그가 남지 않는다 |
 
 ## FCM 서비스 계정 키
 

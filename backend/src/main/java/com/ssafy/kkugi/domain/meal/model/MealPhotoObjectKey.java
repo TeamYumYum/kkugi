@@ -22,6 +22,11 @@ public final class MealPhotoObjectKey {
         return generate(format, YearMonth.now(SEOUL), UUID.randomUUID());
     }
 
+    /** 그 달 경로에 새 키를 만든다. 옛 사진을 옮길 때 처음 저장된 달을 쓴다(S15P31E101-390). */
+    public static String generate(PhotoFormat format, YearMonth month) {
+        return generate(format, month, UUID.randomUUID());
+    }
+
     static String generate(PhotoFormat format, YearMonth month, UUID id) {
         return "%s%04d/%02d/%s.%s"
                 .formatted(

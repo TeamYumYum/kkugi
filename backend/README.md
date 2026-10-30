@@ -88,6 +88,7 @@ cd backend && ./gradlew bootRun --args='--spring.profiles.active=local'  # 사�
 | `AWS_REGION` | 선택 | 아니오 | `ap-northeast-2` | S3 리전 |
 | `PHOTO_BUCKET` | 선택 | 아니오 | `kkugi-storage` | 사진 버킷. 비밀값이 아니다 |
 | `PHOTO_LOCAL_BASE_URL` | 선택 | 아니오 | `http://10.0.2.2:8080` | `LOCAL`일 때 사진 주소의 앞부분. 폰이 서버에 닿는 주소다 |
+| `PHOTO_MIGRATE_LEGACY` | 선택 | 아니오 | `true` | 서버 시작 때 S3 전환 전의 옛 사진(DB 바이트)을 옮긴다(S15P31E101-390). 저장소가 `S3`일 때만 돈다 |
 
 인증 흐름과 토큰 규칙은 [인증 설계](../docs/design/auth.md)에 있다. MLflow 주소는 해당 기능을 붙이는 작업에서 추가한다.
 
