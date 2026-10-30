@@ -1,5 +1,6 @@
 package com.nyamnyam.core.auth
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.toList
@@ -183,10 +184,13 @@ class AuthSessionTest {
         runTest {
             val tokenStore = MemoryAuthTokenStore(tokens)
             val sessionStore = MemoryMemberSessionStore(MemberSession(onboarded = true, lastProvider = "kakao"))
-            val session = AuthSession(tokenStore, sessionStore)
+            val cleaner = RecordingCleaner()
+            val session = AuthSession(tokenStore, sessionStore) { setOf(cleaner) }
 
             session.load()
 
+            // 플랜 S15P31E101-340 T5. 회원 ID 없이 남은 토큰을 정리할 때도 사본을 지운다
+            assertEquals(1, cleaner.signOuts)
             assertEquals(AuthState.SignedOut(SignOutReason.NONE), session.state.value)
             assertNull(tokenStore.tokens)
             assertEquals(MemberSession(onboarded = false, lastProvider = "kakao"), sessionStore.session)
@@ -250,6 +254,8 @@ class AuthSessionTest {
 
             assertEquals(listOf(MEMBER_ID), first.cleared)
             assertEquals(listOf(MEMBER_ID), second.cleared)
+            // 플랜 S15P31E101-340 T7. 탈퇴 정리가 사본까지 모두 지우므로 로그아웃 정리는 부르지 않는다
+            assertEquals(0, first.signOuts)
             assertNull(tokenStore.tokens)
             assertEquals(MemberSession(), sessionStore.session)
             assertEquals(AuthState.SignedOut(SignOutReason.WITHDRAWN), session.state.value)
@@ -313,11 +319,224 @@ class AuthSessionTest {
             assertEquals(AuthState.SignedOut(SignOutReason.NONE), session.state.value)
         }
 
-    private class RecordingCleaner : MemberLocalDataCleaner {
+    /** 플랜 S15P31E101-340 T1. 로그아웃은 토큰을 지우기 전에 정리기의 사본 정리를 부르고, 탈퇴 정리는 부르지 않는다 */
+    @Test
+    fun signOutRunsSignOutCleanersBeforeClearingTokens() =
+        runTest {
+            val tokenStore = MemoryAuthTokenStore(tokens)
+            val tokensAtCleanup = mutableListOf<AuthTokens?>()
+            val cleaner = RecordingCleaner { tokensAtCleanup += tokenStore.tokens }
+            val session = AuthSession(tokenStore, MemoryMemberSessionStore(MemberSession(memberId = MEMBER_ID))) { setOf(cleaner) }
+            session.load()
+
+            session.signOut(SignOutReason.LOGGED_OUT)
+
+            assertEquals(1, cleaner.signOuts)
+            assertEquals(listOf<AuthTokens?>(tokens), tokensAtCleanup)
+            assertTrue(cleaner.cleared.isEmpty())
+            assertNull(tokenStore.tokens)
+            assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), session.state.value)
+        }
+
+    /** 플랜 S15P31E101-340 T2. 만료 로그아웃도 사본을 지운다. 낡은 리프레시 토큰이면 아무것도 지우지 않는다 */
+    @Test
+    fun expireRunsSignOutCleaners() =
+        runTest {
+            val cleaner = RecordingCleaner()
+            val session =
+                AuthSession(MemoryAuthTokenStore(tokens), MemoryMemberSessionStore(MemberSession(memberId = MEMBER_ID))) { setOf(cleaner) }
+            session.load()
+
+            session.expire(rejectedRefreshToken = "old-refresh")
+            assertEquals(0, cleaner.signOuts)
+
+            session.expire(rejectedRefreshToken = "r1")
+            assertEquals(1, cleaner.signOuts)
+            assertEquals(AuthState.SignedOut(SignOutReason.EXPIRED), session.state.value)
+        }
+
+    /** 플랜 S15P31E101-340 T3. 정리기 하나가 실패해도 다른 정리기와 로그아웃은 계속한다 */
+    @Test
+    fun signOutCompletesEvenIfSignOutCleanerFails() =
+        runTest {
+            val tokenStore = MemoryAuthTokenStore(tokens)
+            val failing =
+                object : MemberLocalDataCleaner {
+                    override suspend fun clear(memberId: Long) = Unit
+
+                    override suspend fun clearOnSignOut(): Unit = throw IllegalStateException("DB 오류")
+                }
+            val other = RecordingCleaner()
+            val session =
+                AuthSession(tokenStore, MemoryMemberSessionStore(MemberSession(memberId = MEMBER_ID))) { linkedSetOf(failing, other) }
+
+            session.signOut(SignOutReason.LOGGED_OUT)
+
+            assertEquals(1, other.signOuts)
+            assertNull(tokenStore.tokens)
+            assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), session.state.value)
+        }
+
+    /** 플랜 S15P31E101-340 T4. 정리기 묶음을 꺼내지 못해도 로그아웃은 끝난다 */
+    @Test
+    fun signOutCompletesEvenIfCleanersCannotBeProvided() =
+        runTest {
+            val tokenStore = MemoryAuthTokenStore(tokens)
+            val session =
+                AuthSession(tokenStore, MemoryMemberSessionStore(MemberSession(memberId = MEMBER_ID))) { error("주입 실패") }
+
+            session.signOut(SignOutReason.LOGGED_OUT)
+
+            assertNull(tokenStore.tokens)
+            assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), session.state.value)
+        }
+
+    /** 플랜 S15P31E101-340 T6. 다른 회원이 로그인하기 전에 이전 회원의 사본이 지워지고, 로그인 자체는 정리를 부르지 않는다 */
+    @Test
+    fun switchingMemberClearsCopiesBeforeNextSignIn() =
+        runTest {
+            val cleaner = RecordingCleaner()
+            val session = AuthSession(MemoryAuthTokenStore(), MemoryMemberSessionStore()) { setOf(cleaner) }
+            session.signIn(tokens, PREVIOUS_MEMBER_ID)
+
+            session.signOut(SignOutReason.LOGGED_OUT)
+            assertEquals(1, cleaner.signOuts)
+
+            session.signIn(AuthTokens(accessToken = "a2", refreshToken = "r2"), MEMBER_ID)
+            assertEquals(1, cleaner.signOuts)
+            assertEquals(MEMBER_ID, session.currentMemberId())
+        }
+
+    /** 플랜 S15P31E101-340 T10(리뷰 A). 로그아웃 정리가 멈춘 동안 만료가 와도 정리가 겹치지 않고, 만료는 토큰이 없어 그냥 끝난다 */
+    @Test
+    fun expireWaitsForSignOutCleanup() =
+        runTest {
+            val tokenStore = MemoryAuthTokenStore(tokens)
+            val cleaner = GatedCleaner()
+            val session = AuthSession(tokenStore, MemoryMemberSessionStore(MemberSession(memberId = MEMBER_ID))) { setOf(cleaner) }
+            session.load()
+
+            val signOut = launch { session.signOut(SignOutReason.LOGGED_OUT) }
+            runCurrent()
+            val expire = launch { session.expire(rejectedRefreshToken = "r1") }
+            runCurrent()
+
+            assertEquals(1, cleaner.started)
+            assertEquals(tokens, tokenStore.tokens)
+            assertEquals(AuthState.SignedIn, session.state.value)
+
+            cleaner.gate.complete(Unit)
+            signOut.join()
+            expire.join()
+
+            assertEquals(1, cleaner.started)
+            assertEquals(1, cleaner.maxActive)
+            assertNull(tokenStore.tokens)
+            assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), session.state.value)
+        }
+
+    /** 플랜 S15P31E101-340 T11(리뷰 A). 정리 중 취소되면 취소가 전파돼 토큰을 지우지 않고, 잠금이 풀려 뒤따르는 로그아웃이 끝난다 */
+    @Test
+    fun cancelDuringCleanupReleasesLock() =
+        runTest {
+            val tokenStore = MemoryAuthTokenStore(tokens)
+            val cleaner = GatedCleaner()
+            val session = AuthSession(tokenStore, MemoryMemberSessionStore(MemberSession(memberId = MEMBER_ID))) { setOf(cleaner) }
+            session.load()
+
+            val cancelled = launch { session.signOut(SignOutReason.LOGGED_OUT) }
+            runCurrent()
+            cancelled.cancelAndJoin()
+
+            assertTrue(cancelled.isCancelled)
+            assertEquals(tokens, tokenStore.tokens)
+            assertEquals(AuthState.SignedIn, session.state.value)
+
+            cleaner.gate.complete(Unit)
+            session.signOut(SignOutReason.LOGGED_OUT)
+
+            assertEquals(2, cleaner.started)
+            assertNull(tokenStore.tokens)
+            assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), session.state.value)
+        }
+
+    /**
+     * 플랜 S15P31E101-340 T12(리뷰 A). 직접 로그아웃 중 만료 정리가 먼저 잠금을 잡아도 이유는 로그아웃이고 만료 안내가 없다.
+     * 뒤따르는 로그아웃 정리는 한 번 더 돌아도 결과가 같다
+     */
+    @Test
+    fun expireCleanupFirstDuringLogoutEndsLoggedOut() =
+        runTest {
+            val tokenStore = MemoryAuthTokenStore(tokens)
+            val cleaner = GatedCleaner()
+            val session = AuthSession(tokenStore, MemoryMemberSessionStore(MemberSession(memberId = MEMBER_ID))) { setOf(cleaner) }
+            session.load()
+            val history = mutableListOf<AuthState>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { session.state.toList(history) }
+
+            // 서버 로그아웃 요청이 진행 중인 동안(proceed 전) 재발급 거절로 만료 정리가 먼저 잠금을 잡는다
+            val proceed = CompletableDeferred<Unit>()
+            val logout =
+                launch {
+                    session.loggingOut {
+                        proceed.await()
+                        session.signOut(SignOutReason.LOGGED_OUT)
+                    }
+                }
+            runCurrent()
+            val expire = launch { session.expire(rejectedRefreshToken = "r1") }
+            runCurrent()
+            proceed.complete(Unit)
+            runCurrent()
+            assertEquals(1, cleaner.started)
+            assertEquals(AuthState.SignedIn, session.state.value)
+
+            cleaner.gate.complete(Unit)
+            expire.join()
+            logout.join()
+
+            assertEquals(2, cleaner.started)
+            assertEquals(1, cleaner.maxActive)
+            assertNull(tokenStore.tokens)
+            assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), session.state.value)
+            assertFalse(AuthState.SignedOut(SignOutReason.EXPIRED) in history)
+            assertFalse(session.consumeExpiredNotice())
+        }
+
+    /** [gate]가 열릴 때까지 사본 정리 안에서 멈추는 대역. 동시에 정리 중인 수의 최댓값을 [maxActive]로 남긴다 */
+    private class GatedCleaner : MemberLocalDataCleaner {
+        val gate = CompletableDeferred<Unit>()
+        var started = 0
+        var maxActive = 0
+        private var active = 0
+
+        override suspend fun clear(memberId: Long) = Unit
+
+        override suspend fun clearOnSignOut() {
+            started++
+            active++
+            maxActive = maxOf(maxActive, active)
+            try {
+                gate.await()
+            } finally {
+                active--
+            }
+        }
+    }
+
+    private class RecordingCleaner(
+        private val onSignOut: () -> Unit = {},
+    ) : MemberLocalDataCleaner {
         val cleared = mutableListOf<Long>()
+        var signOuts = 0
 
         override suspend fun clear(memberId: Long) {
             cleared += memberId
+        }
+
+        override suspend fun clearOnSignOut() {
+            signOuts++
+            onSignOut()
         }
     }
 

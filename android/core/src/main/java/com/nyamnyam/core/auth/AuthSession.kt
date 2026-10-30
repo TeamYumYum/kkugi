@@ -45,7 +45,7 @@ enum class SignOutReason {
  * 401 재발급 인증기([com.nyamnyam.core.network.TokenAuthenticator])가 OkHttp 스레드에서 부르므로 메서드는 어느 스레드에서 불러도 된다.
  * 로그인한 회원의 ID도 여기서 낸다([CurrentMemberProvider], S15P31E101-250).
  *
- * @param cleaners 탈퇴 때 부를 로컬 데이터 정리기(S15P31E101-286 설계 결정 5). 정리기가 네트워크를 쓰는 Repository에 닿을 수 있어
+ * @param cleaners 탈퇴·로그아웃·만료 때 부를 로컬 데이터 정리기(S15P31E101-286 설계 결정 5, S15P31E101-340). 정리기가 네트워크를 쓰는 Repository에 닿을 수 있어
  * 의존 순환을 피하려고 필요할 때 꺼낸다
  */
 class AuthSession(
@@ -190,8 +190,12 @@ class AuthSession(
         _state.value = AuthState.SignedOut(SignOutReason.WITHDRAWN)
     }
 
-    /** 저장소 오류가 나도 상태는 로그아웃으로 바꾼다. [signOutLock] 안에서만 부른다 */
+    /**
+     * 저장소 오류가 나도 상태는 로그아웃으로 바꾼다. [signOutLock] 안에서만 부른다. 정리기의 사본 정리를 토큰 삭제보다 먼저 한다.
+     * 중간에 앱이 끝나도 로그아웃 상태에 이전 회원의 사본이 남지 않게 하려는 것이다(S15P31E101-340). 정리기 하나가 실패해도 계속한다
+     */
     private suspend fun clearLocally(reason: SignOutReason) {
+        ignoringFailure { cleaners() }.orEmpty().forEach { cleaner -> ignoringFailure { cleaner.clearOnSignOut() } }
         ignoringFailure { tokenStore.clear() }
         ignoringFailure { sessionStore.update { it.copy(onboarded = false, socialName = null, memberId = null) } }
         _state.value = AuthState.SignedOut(reason)
