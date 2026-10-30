@@ -32,6 +32,7 @@ flowchart LR
     Growth["Growth<br/>스트릭, 뱃지"]
     Admin["Admin<br/>예측·수정 검수"]
     AI["infrastructure/ai<br/>FastAPI 앞의 번역 계층"]
+    FCM["infrastructure/fcm<br/>알림 발송"]
 
     Member -- "온보딩 완료, 프로필 변경, 프로필 조회" --> Coaching
     Member -- "온보딩 완료" --> Growth
@@ -44,6 +45,10 @@ flowchart LR
     AI --> Meal
     AI --> Workout
     AI --> Coaching
+    Member -- "FCM 토큰 조회, 거절된 토큰 버리기" --> FCM
+    FCM -- "발송 포트 구현" --> Meal
+    FCM -- "발송 포트 구현" --> Coaching
+    FCM -- "발송 포트 구현" --> Workout
 ```
 
 화살표는 상류에서 하류로 향한다. 점선은 연결 방식이 아직 정해지지 않은 관계다. 모든 도메인은 Member의 회원 ID를 그대로 쓰며, 그림에서는 이 화살표를 생략했다.
@@ -75,6 +80,8 @@ flowchart LR
 | Workout → Growth | PR 달성 | 이벤트 | 순응자 | REQ-GROWTH-09 | 초안 |
 | Coaching → Workout | 다음 루틴의 점진적 과부하 조정 결정 | 미결 | 미결 | REQ-COACH-07, REQ-WORKOUT-26 | 미결 |
 | Meal → Admin | 검수할 예측·수정 쌍(사진 인식, 모델의 예측, 회원의 최종값, 수정 여부)과 사진 | 조회. Admin이 Meal의 공개 조회를 부르고 Meal 테이블을 직접 읽지 않는다. 쌍은 Meal이 조회할 때 조립하며, 검수 결과는 Admin이 사진 인식 ID로 저장한다. 회원 ID는 넘기지 않는다(Q-ADMIN-02). Admin이 이미 검수한 사진 인식 ID를 넘기면 Meal이 빼고 돌려준다([Meal 모델](./models/meal.md) 6장) | 고객-공급자 | REQ-ADMIN-03·04·05, Q-ADMIN-15, ADR-0008, S15P31E101-201 | 제안 |
+| Member → infrastructure/fcm | 회원의 FCM 토큰, FCM이 거절한 토큰 버리기 | `infrastructure/fcm`이 Member 공개 조회로 회원 ID의 토큰을 읽고, 거절된 토큰은 Member 공개 서비스로 버린다. 기기는 Member 것이고 Member 상태는 Member 서비스만 바꾼다([Member 모델](./models/member.md) 2.2절) | 고객-공급자 | REQ-MEMBER-12, ADR-0013, ADR-0022 | 제안 |
+| infrastructure/fcm → Meal, Coaching, Workout | 회원에게 보내는 알림 | 알림을 보낼지 정하는 컨텍스트가 자기 `application`에 발송 포트를 두고 `infrastructure/fcm`이 구현한다(ADR-0021). 그 컨텍스트는 FCM과 Member의 기기를 모르고 회원 ID와 알림 내용만 넘긴다. 같은 알림을 두 번 보내지 않는 일은 그 컨텍스트가 맡는다 | 부패 방지 계층 | REQ-MEMBER-12, REQ-COACH-12, REQ-MEAL-14, REQ-WORKOUT-05, ADR-0022 | 제안 |
 | infrastructure/ai → Meal, Workout, Coaching | 음식 인식, 루틴 추천, 코칭 계획, 루틴 조정, 추천과 리포트 문장 | FastAPI의 응답을 Spring 쪽 모델로 바꾸는 번역 계층(부패 방지 계층)을 거친다. 다른 도메인은 FastAPI를 모른다. 음식 인식은 후보 음식의 이름과 신뢰도만 주고 영양과 양은 주지 않는다. 영양과 양은 Meal이 음식 목록에서 가져온다(Q-MEAL-05) | 부패 방지 계층 | ADR-0007, ADR-0011 | 제안 |
 
 ## 5. 공통 규칙
@@ -91,7 +98,7 @@ flowchart LR
 | 스트릭 리마인드 | 리마인드 조건을 Growth의 스트릭 값으로 판단하면 Coaching이 Growth에 기대게 되어 의존이 거꾸로 흐른다. Coaching 자신의 목표 진행 상황으로 판단한다 | REQ-COACH-12, Q-COACH-12, ADR-0015 |
 | 판정 뒤에 바뀐 기록 | 판정이 끝난 날짜나 주의 기록이 늦게 도착하거나 고쳐지거나 삭제되면 Coaching이 다시 판정할지, 그 결과를 Growth가 어떻게 반영할지 정해야 한다. 식사는 지난 날짜의 기록을 새로 만들거나 고칠 수 없지만(REQ-MEAL-09, ADR-0023), 폰의 오프라인 운동 기록은 늦게 도착할 수 있다 | Q-COACH-11, Q-GROWTH-13, Q-MEAL-10, Q-WORKOUT-21 |
 | 소모 칼로리의 기준 값 | Coaching이 소모 칼로리를 조회로 읽을지, 다른 경로로 받을지 정해야 한다. 기준 값은 하나만 둔다 | REQ-COACH-06 |
-| 알림을 받을 기기 | Coaching과 Meal이 알림을 보낼 때 Member의 기기 정보를 어떤 경로로 읽는지 확인 필요. 알림을 보낼지는 데이터를 가진 컨텍스트가 정하고, 기기 정보는 Member가, 발송은 한 곳이 맡는다(ADR-0022) | REQ-COACH-12, REQ-MEAL-14, REQ-MEMBER-12 |
+| 알림을 받을 기기 | 경로를 정했다(S15P31E101-360). 보내는 컨텍스트는 자기 발송 포트만 알고, `infrastructure/fcm`이 Member에서 토큰을 읽는다(4장). 회원이 종류별로 알림을 끄는 설정(Q-COACH-13, Q-MEAL-15)을 어디에 둘지는 아직 정하지 않았다 | REQ-COACH-12, REQ-MEAL-14, REQ-MEMBER-12 |
 
 ## 7. 갱신
 
