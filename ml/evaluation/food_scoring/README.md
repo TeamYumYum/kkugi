@@ -1,0 +1,103 @@
+# Synthetic food scoring (W02)
+
+This package accepts only in-memory synthetic `Definition` and `Run` dataclasses.
+It does not load images, files, annotations, checkpoints, model predictions, or
+models. It supplies no CLI, file writer, network client, or service/API schema.
+Existing `photo_meal` and Production Top1 gates are unchanged.
+
+`engine.evaluate_runs(definition, (baseline, candidate), audit_sink)` validates
+the frozen manifest and truth, evaluates each logical request once, matches
+boxes, aggregates sparse cluster statistics, and performs 10,000 shared cluster
+bootstrap repetitions. Baseline/candidate model and preprocessing hashes may
+differ; actual common truth/manifest/cluster connections and shared versions
+must match. A missing model response is a failed request, not missing truth.
+
+Coordinates are upright continuous pixel boundaries supplied as integers,
+finite decimal strings, or `Decimal`. Boolean and binary float tokens are
+invalid. Fraction arithmetic preserves exact IoU, thresholds, optimization,
+scores, regressions, and linear percentiles. Each coordinate must lie within
+the declared image dimensions. Invalid truth holds the assessment; invalid
+model boxes retain one false-positive slot apiece. Slots are never renumbered.
+
+The matcher maximizes count, then exact IoU sum, then minimizes the raw-index
+assignment vector in Unicode truth-ID order. It uses unit-capacity min-cost
+max-flow with Bellman–Ford residual paths, O(KVE) arithmetic operations and
+O(V+E) graph storage. Large integer/rational bit cost is additional. Candidate
+names never influence matching. Normal targets are matched before remaining
+predictions can overlap ignore regions at IoU >= 1/2. All ignore IDs and the
+normal-overlap flag are retained. Unknown-name objects participate in detection.
+
+Names use at most five raw ordered values, approved exact aliases, first-value
+deduplication, and explicit directed substitutions. There is no sixth-rank
+refill or reverse/transitive substitution. Empty/unknown-alone is abstention;
+malformed names fail the entire region's naming result without erasing a valid
+box. Exclusion reasons are all retained, with drink > sauce > uncertain as the
+primary reason; excluded objects count once against the all-object base.
+
+Request times are exact seconds since Spring completed receiving the photo.
+Event histories retain raw order and terminal timestamps. Attempt numbering is
+1/2. Only `transport_failure` permits attempt 2. `success`, `error`, `timeout`,
+and `transport_failure` are terminal records; identical terminal copies are
+idempotent, conflicting terminals invalidate the whole response. `partial` is
+observation only. A response arriving after a recorded attempt terminal is
+explicitly marked `late` by the synthetic caller and cannot rescue the request.
+No success after 10 seconds is accepted. The first valid completion is retained;
+malformed model output is not hidden by retry. This evaluates histories, not a
+service retry implementation. All raw events remain in the photo result.
+
+`Summary` exposes four naming aggregates for exact and sim: existing/new class
+macro, balanced 50:50, and all-target food micro (including supported-outside
+dictionary IDs). Per-class food/success/cluster counts and intervals, regular
+and strict photo rates, detection precision, exclusion counts/rates, ignore
+counts, request errors and raw attempt counts are separate. Zero denominators
+remain `None` with reasons. Classes missing in any bootstrap repetition hold
+all intervals; any zero precision denominator holds precision intervals and
+prevents quality passing. These repetitions are never discarded or redrawn.
+Minimum original samples (30 group clusters, 10 foods/5 clusters per class)
+are independent of the CI threshold tests. A synthetic success cannot authorize
+real evaluation or Production promotion. Existing-class exact and sim regressions
+must independently be nonnegative. Real Production Top1 and CPU gates remain
+outside this standalone module.
+
+## Full audit contract
+
+The caller supplies `header`, `batch`, and `footer` methods. `header` returns the
+identical `AuditHeader` value. Every immutable `AuditBatch` contains the actual
+draws used in statistics, in order, bounded by `batch_size`. A draw retains
+repeat/order/original-cluster-ID/cluster-index/used-counter. Before returning a
+`Receipt`, the caller must preserve **all rows and their order** in its allowed
+recording destination. It acknowledges number, count, first/last draw, and
+digest. The product cannot independently inspect a caller's storage; a caller
+that lies about storage violates this contract. Digest-only sinks are invalid.
+Tests use a `MemoryAudit` caller retaining every tuple. No external-storage
+implementation or permission is supplied here.
+
+The next batch is not emitted until the current receipt agrees. The final
+footer records generated/used/acknowledged counts, last identity, next counter,
+accepted/rejected counts, and stream digest; the sink must return that footer.
+Missing sink/header/receipt/footer, mismatches, cancellation, exceptions, and
+memory exhaustion yield `incomplete`, never completed CI/quality. Partial
+counts are retained. No remaining audit rows are regenerated to hide a stop.
+Statistical holds and audit completion are distinct.
+
+SHA-256 input is UTF-8 `vision-w02-bootstrap-v1|20261028|` plus the counter's
+decimal representation (starts zero); digest is unsigned big-endian. Rejection
+uses X < 2^256 - (2^256 mod N), then index X mod N. All models and metrics share
+the same continuous stream and Unicode-sorted clusters. Percentiles use exact
+h=(10000-1)p and linear interpolation, p=1/40 and 39/40. Header records versions
+and Python version; digest bytes use Python tuple repr plus newline per draw.
+
+Product storage is sparse cluster statistics plus O(10000P) exact CI values,
+O(N+classes+P+batch_size) working storage. Caller full audit storage is O(10000N).
+Time is O(10000S + 10000P log 10000 + 10000N hash operations), beyond matching.
+No arbitrary input-size or decimal precision cutoff replaces exact semantics.
+
+## Verification
+
+From the repository root, use the existing Python environment, without installing
+dependencies: `python -m pytest ml/evaluation/tests/test_food_scoring_*.py -q`
+(PowerShell users can pass the ten explicit paths or the tests directory).
+The complete existing regression command is `python -m pytest ml/evaluation/tests -q`.
+It additionally runs existing synthetic ONNX/Pillow/torch tests and the approved
+closed local 127.0.0.1:9 error check. No real model, real data, remote MLflow,
+GPU, or learning is authorized by these commands or synthetic results.
