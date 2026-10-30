@@ -9,11 +9,13 @@ class FakeRoutineCacheDao : RoutineCacheDao {
     var replaceCount = 0
     var upsertCount = 0
 
-    override suspend fun getAll(): List<RoutineCacheEntity> = rows.values.sortedBy { it.id }
+    override suspend fun getAll(memberId: Long): List<RoutineCacheEntity> =
+        rows.values.filter { it.memberId == memberId }.sortedBy { it.id }
 
-    override suspend fun getById(id: Long): RoutineCacheEntity? = rows[id]
-
-    override suspend fun count(): Int = rows.size
+    override suspend fun getById(
+        memberId: Long,
+        id: Long,
+    ): RoutineCacheEntity? = rows[id]?.takeIf { it.memberId == memberId }
 
     override suspend fun replaceAll(routines: List<RoutineCacheEntity>) {
         replaceCount++
@@ -34,7 +36,10 @@ class FakeRoutineCacheDao : RoutineCacheDao {
         rows[routine.id] = routine
     }
 
-    override suspend fun deleteById(id: Long) {
-        rows.remove(id)
+    override suspend fun deleteById(
+        memberId: Long,
+        id: Long,
+    ) {
+        if (rows[id]?.memberId == memberId) rows.remove(id)
     }
 }
