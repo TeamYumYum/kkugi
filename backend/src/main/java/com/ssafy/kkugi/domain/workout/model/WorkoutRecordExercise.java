@@ -88,7 +88,11 @@ public class WorkoutRecordExercise {
         return composition;
     }
 
-    WorkoutRecordData.ExerciseData data() {
+    public Long id() {
+        return id;
+    }
+
+    public WorkoutRecordData.ExerciseData data() {
         return new WorkoutRecordData.ExerciseData(
                 sortOrder,
                 originStartOrder,
