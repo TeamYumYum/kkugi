@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">꾸기</string>
+    <!-- 알림(FCM) 채널 하나(S15P31E101-363 U7). 시스템 설정의 알림 목록에 이 이름이 보인다 -->
+    <string name="push_channel_name">꾸기 알림</string>
 </resources>

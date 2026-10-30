@@ -59,6 +59,7 @@ class DefaultMemberRepositoryTest {
     private val cleaner = RecordingCleaner()
     private val authSession = AuthSession(tokenStore, sessionStore) { setOf(cleaner) }
     private val kakaoSignOut = FakeKakaoSignOut()
+    private val pushDevices = FakePushDeviceRegistrar()
     private lateinit var repository: DefaultMemberRepository
 
     @Before
@@ -85,6 +86,8 @@ class DefaultMemberRepositoryTest {
             authSession = authSession,
             kakaoSignOut = kakaoSignOut,
             logoutTimeout = LOGOUT_TIMEOUT,
+            unregisterTimeout = UNREGISTER_TIMEOUT,
+            pushDevices = pushDevices,
         )
     }
 
@@ -780,10 +783,132 @@ class DefaultMemberRepositoryTest {
             assertEquals(AuthState.SignedOut(SignOutReason.WITHDRAWN), authSession.state.value)
         }
 
+    /** 플랜 S15P31E101-363 T14. 온보딩을 마친 회원이 로그인하면 알림 기기 등록을 요청하고, 온보딩 전 회원은 요청하지 않는다 */
+    @Test
+    fun onboardedLoginRequestsPushSync() =
+        runTest {
+            server.enqueue(loginResponse(onboarded = true))
+            repository.login(SocialProvider.GOOGLE, providerToken = "t", socialName = null)
+            assertEquals(listOf("sync"), pushDevices.events)
+
+            pushDevices.events.clear()
+            server.enqueue(loginResponse(onboarded = false))
+            repository.login(SocialProvider.GOOGLE, providerToken = "t", socialName = null)
+            assertTrue(pushDevices.events.isEmpty())
+        }
+
+    /** 플랜 S15P31E101-363 T15. 온보딩을 마치거나(200) 이미 마친 회원(409)이면 등록을 요청한다 */
+    @Test
+    fun completingOnboardingRequestsPushSync() =
+        runTest {
+            server.enqueue(profileResponse())
+            repository.completeOnboarding(SAMPLE_PROFILE)
+            server.enqueue(error(409, "MEMBER_ALREADY_ONBOARDED"))
+            repository.completeOnboarding(SAMPLE_PROFILE)
+
+            assertEquals(listOf("sync", "sync"), pushDevices.events)
+        }
+
+    /** 플랜 S15P31E101-363 T16. 앱을 다시 켤 때 서버가 온보딩 완료라고 답하면 등록을 요청한다 */
+    @Test
+    fun startCheckRequestsPushSyncWhenServerSaysOnboarded() =
+        runTest {
+            signedIn()
+            server.enqueue(profileResponse())
+
+            assertEquals(StartDestination.HOME, repository.startDestination())
+            assertEquals(listOf("sync"), pushDevices.events)
+        }
+
+    /** 플랜 S15P31E101-363 T17. 등록 요청이 실패해도 로그인과 온보딩 결과는 그대로다 */
+    @Test
+    fun pushSyncFailureDoesNotFailLoginOrOnboarding() =
+        runTest {
+            pushDevices.syncFailure = IllegalStateException("등록 실패")
+            server.enqueue(loginResponse(onboarded = true))
+
+            assertEquals(
+                LoginResult.Success(onboarded = true),
+                repository.login(SocialProvider.KAKAO, providerToken = "t", socialName = null),
+            )
+
+            server.enqueue(profileResponse(nickname = "지현"))
+            assertEquals(OnboardingResult.Completed(nickname = "지현"), repository.completeOnboarding(SAMPLE_PROFILE))
+        }
+
+    /**
+     * 플랜 S15P31E101-363 T18. 로그아웃은 서버 로그아웃보다 먼저 이 폰을 알림 기기에서 뺀다. 해제가 실패하거나 해제 제한 시간보다 늦어도
+     * 서버 로그아웃은 나가고(리뷰 W3) 로그아웃 상태가 된다
+     */
+    @Test
+    fun logoutUnregistersPushDeviceBeforeServerLogout() =
+        runTest {
+            val repository = authenticatedRepository()
+            var requestsAtUnregister = -1
+            pushDevices.onUnregister = { requestsAtUnregister = server.requestCount }
+            signedIn()
+            server.enqueue(ok())
+
+            repository.logout()
+
+            assertEquals(0, requestsAtUnregister)
+            assertEquals("/api/v1/auth/logout", server.takeRequest(1, TimeUnit.SECONDS)?.path)
+            assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), authSession.state.value)
+
+            for (setUp in listOf<() -> Unit>(
+                { pushDevices.unregisterFailure = IllegalStateException("해제 실패") },
+                {
+                    pushDevices.unregisterFailure = null
+                    pushDevices.unregisterDelay = LOGOUT_TIMEOUT * 4
+                },
+            )) {
+                setUp()
+                signedIn()
+                server.enqueue(ok())
+
+                val started = System.nanoTime()
+                repository.logout()
+                val elapsed = (System.nanoTime() - started).nanoseconds
+
+                assertTrue("로그아웃이 ${elapsed}만에 끝났다", elapsed < LOGOUT_TIMEOUT * 3)
+                assertEquals("/api/v1/auth/logout", server.takeRequest(1, TimeUnit.SECONDS)?.path)
+                assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), authSession.state.value)
+            }
+        }
+
+    /** 리뷰 W3. 온보딩 전 회원은 알림 기기가 없으므로 해제를 건너뛰고 서버 로그아웃만 한다 */
+    @Test
+    fun logoutSkipsUnregisterBeforeOnboarding() =
+        runTest {
+            val repository = authenticatedRepository()
+            authSession.signIn(AuthTokens("a1", "r1"), MEMBER_ID)
+            sessionStore.session = MemberSession(onboarded = false, lastProvider = "google", memberId = MEMBER_ID)
+            server.enqueue(ok())
+
+            repository.logout()
+
+            assertTrue("unregister" !in pushDevices.events)
+            assertEquals("/api/v1/auth/logout", server.takeRequest(1, TimeUnit.SECONDS)?.path)
+            assertEquals(AuthState.SignedOut(SignOutReason.LOGGED_OUT), authSession.state.value)
+        }
+
+    /** 플랜 S15P31E101-363 T19. 탈퇴는 서버가 기기를 이미 지우므로 해제 API를 부르지 않는다 */
+    @Test
+    fun withdrawDoesNotUnregisterPushDevice() =
+        runTest {
+            val repository = authenticatedRepository()
+            signedIn()
+            server.enqueue(ok())
+
+            assertEquals(WithdrawalResult.Withdrawn, repository.withdraw())
+            assertTrue("unregister" !in pushDevices.events)
+        }
+
     private companion object {
         const val MEMBER_ID = 5L
         val START_CHECK_TIMEOUT = 500.milliseconds
         val LOGOUT_TIMEOUT = 500.milliseconds
+        val UNREGISTER_TIMEOUT = 200.milliseconds
 
         val SAMPLE_PROFILE =
             OnboardingProfile(
