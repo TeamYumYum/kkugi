@@ -23,6 +23,9 @@ public interface WeeklyJudgmentRepository extends JpaRepository<WeeklyJudgment, 
     /** 운동 스트릭을 다시 셀 때 읽는 그 회원의 주간 판정 기록 전체. 유일 키가 member_id로 시작해 인덱스를 탄다. */
     List<WeeklyJudgment> findAllByMemberIdOrderByWeekStartDateAsc(Long memberId);
 
+    List<WeeklyJudgment> findAllByMemberIdAndWeekStartDateBetweenOrderByWeekStartDateAsc(
+            Long memberId, LocalDate from, LocalDate to);
+
     /**
      * 탈퇴한 회원의 주간 판정 기록 전부를 지운다(REQ-MEMBER-10, Q-NF-04, S15P31E101-285). 지운 행 수를 돌려준다. 다시 불러도 지울 행이
      * 없을 뿐 실패하지 않는다.

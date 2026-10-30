@@ -16,4 +16,13 @@ public record GrowthSummary(
         LocalDate startedOn,
         Streak diet,
         List<StreakEntry> dietThisWeek,
-        Streak workout) {}
+        Streak workout,
+        LocalDate today,
+        List<GrowthBadge> badges,
+        GrowthPath path) {
+
+    public GrowthSummary {
+        dietThisWeek = List.copyOf(dietThisWeek);
+        badges = List.copyOf(badges);
+    }
+}

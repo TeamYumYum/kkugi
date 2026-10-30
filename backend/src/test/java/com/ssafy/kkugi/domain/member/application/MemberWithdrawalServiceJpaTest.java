@@ -11,6 +11,8 @@ import com.ssafy.kkugi.domain.member.model.Gender;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
 import com.ssafy.kkugi.domain.member.model.HeightCm;
 import com.ssafy.kkugi.domain.member.model.Member;
+import com.ssafy.kkugi.domain.member.model.MemberDevice;
+import com.ssafy.kkugi.domain.member.model.MemberDeviceRepository;
 import com.ssafy.kkugi.domain.member.model.MemberRepository;
 import com.ssafy.kkugi.domain.member.model.MemberStatus;
 import com.ssafy.kkugi.domain.member.model.MemberWeightKg;
@@ -60,6 +62,9 @@ class MemberWithdrawalServiceJpaTest {
     @Autowired private AuthTokenService authTokenService;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private WithdrawnRecorder recorder;
+    @Autowired private MemberDeviceService memberDeviceService;
+    @Autowired private MemberDevices memberDevices;
+    @Autowired private MemberDeviceRepository memberDeviceRepository;
 
     @BeforeEach
     void clearRecorder() {
@@ -201,6 +206,38 @@ class MemberWithdrawalServiceJpaTest {
                 () -> memberAuthService.refresh(first.refreshToken()),
                 ErrorCode.AUTH_REFRESH_INVALID);
         assertThat(memberAuthService.refresh(second.refreshToken()).accessToken()).isNotBlank();
+    }
+
+    // S15P31E101-361 플랜 T13. 탈퇴하면 그 회원의 알림 기기만 모두 지운다
+    @Test
+    void 탈퇴하면_기기를_모두_지운다() {
+        Long memberId = saveOnboarded();
+        Long otherId = saveOnboarded();
+        String prefix = UUID.randomUUID().toString().substring(0, 8);
+        memberDeviceService.register(memberId, prefix + "-x", prefix + "-t1");
+        memberDeviceService.register(memberId, prefix + "-y", prefix + "-t2");
+        memberDeviceService.register(otherId, prefix + "-z", prefix + "-t3");
+
+        service.withdraw(memberId);
+
+        assertThat(count("member_device", memberId)).isZero();
+        assertThat(memberDevices.tokensOf(otherId)).containsExactly(prefix + "-t3");
+    }
+
+    // S15P31E101-361 플랜 T14. 이미 탈퇴한 회원을 다시 탈퇴시켜도 성공하고, 남은 기기를 지우며 이벤트는 다시 나가지 않는다
+    @Test
+    void 이미_탈퇴한_회원의_재호출도_기기를_지운다() {
+        Long memberId = saveOnboarded();
+        service.withdraw(memberId);
+        // 탈퇴한 회원은 등록 API로 기기를 만들 수 없으므로(리뷰 U2) 남은 행을 저장소로 직접 넣는다
+        String prefix = UUID.randomUUID().toString().substring(0, 8);
+        memberDeviceRepository.saveAndFlush(
+                MemberDevice.register(memberId, prefix + "-x", prefix + "-t1"));
+
+        service.withdraw(memberId);
+
+        assertThat(count("member_device", memberId)).isZero();
+        assertThat(recorder.events).containsExactly(new MemberWithdrawn(memberId));
     }
 
     private static void assertErrorCode(ThrowingCallable call, ErrorCode expected) {

@@ -63,6 +63,7 @@
 | [ADR-0027](0027-server-layout.md) | 서버는 앱·데이터·관측 세 대로 나누고, 데이터 서버에는 포트를 열지 않고 앱 서버가 SSH 터널로 붙는다 | 제안 |
 | [ADR-0028](0028-feature-home-read-only-aggregation.md) | 홈 화면은 여러 컨텍스트를 모아 읽기만 하는 :feature:home 모듈에 둔다 | 채택 |
 | [ADR-0029](0029-weekly-goal-early-judgment.md) | 주간 목표는 Coaching이 즉시 달성·주 마감을 판정하고 Growth는 주별 결과와 문의 복구 정정을 반영한다 | 채택 |
+| [ADR-0030](0030-firebase-project-and-fcm-secrets.md) | 알림(FCM)은 구글 로그인과 같은 Firebase 프로젝트를 쓰고, 서버는 발송 전용 서비스 계정 키를 환경 변수로 받는다 | 채택 |
 
 ADR-0015의 주 마감 후 운동 스트릭 증가와 주간 재판정 미결은 ADR-0029가 부분 대체한다. Coaching의 목표 판정·Growth의 보상 계산 책임은 유지하므로 ADR-0015의 상태는 바꾸지 않는다.
 

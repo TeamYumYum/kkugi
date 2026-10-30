@@ -42,7 +42,7 @@ android 공통 관점 외에 추가 관점은 없다.
 - v6 이후의 스키마 변경은 마이그레이션을 반드시 둔다. 자동 삭제 대상을 넓혀 누락을 가리지 않는다. 그러면 debug 빌드를 깐 데모 기기의
   미업로드 운동 기록이 지워진다. 단순한 변경은 `@AutoMigration`을 먼저 쓰고, 안 되는 변경만 `Migration`을 직접 쓴다.
 - 버전을 올리는 MR은 `androidx.room:room-testing`의 `MigrationTestHelper` 테스트를 `NyamDatabaseMigrationTest`(Robolectric, `src/test/`)에 더한다.
-  이 테스트는 로컬 `android-verify`에서 돈다. 지금 CI에는 Android 검증이 없다. 자동 삭제 범위는 `DatabaseModuleMigrationTest`가 검사한다.
+  이 테스트는 로컬 `android-verify`와 CI `verify-android`(debug 단위 테스트)에서 돈다. 자동 삭제 범위는 `DatabaseModuleMigrationTest`가 검사한다.
 - 서버 DTO는 빌드 때 `contracts/openapi.json`에서 `build/generated/openapi`에 생성되고 커밋하지 않는다(ADR-0009). 직렬화는 `NetworkJson`
   하나로 하며 모르는 필드는 무시한다. 계약의 `number`는 `BigDecimal`이다. 계약에 없는 enum 값처럼 읽을 수 없는 응답은 `apiCall`이
   `ApiException(code = "UNKNOWN")`으로 바꾸므로, 기능 코드는 `ApiException`만 잡는다. 생성 DTO는 리플렉션 없이 직렬화되므로 R8 규칙은
