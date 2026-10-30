@@ -1,8 +1,11 @@
 package com.ssafy.kkugi.domain.admin.presentation;
 
+import com.ssafy.kkugi.domain.admin.application.CorrectionBulkApproveService;
 import com.ssafy.kkugi.domain.admin.application.CorrectionReviewCommandService;
 import com.ssafy.kkugi.domain.admin.model.CorrectionReview;
+import com.ssafy.kkugi.domain.admin.presentation.dto.request.CorrectionBulkApproveRequest;
 import com.ssafy.kkugi.domain.admin.presentation.dto.request.CorrectionReviewRequest;
+import com.ssafy.kkugi.domain.admin.presentation.dto.response.CorrectionBulkApproveResponse;
 import com.ssafy.kkugi.domain.admin.presentation.dto.response.CorrectionPairDetailResponse;
 import com.ssafy.kkugi.global.response.ApiResponse;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
@@ -30,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class CorrectionReviewController {
 
     private final CorrectionReviewCommandService service;
+    private final CorrectionBulkApproveService bulkApproveService;
 
     @Operation(
             operationId = "reviewCorrectionPair",
@@ -58,5 +62,23 @@ public class CorrectionReviewController {
         return ResponseEntity.created(
                         URI.create(CorrectionPairController.PATH + "/" + photoRecognitionId))
                 .body(ApiResponse.ok(CorrectionPairDetailResponse.Review.from(review)));
+    }
+
+    @Operation(
+            operationId = "bulkApproveCorrectionPairs",
+            summary = "여러 쌍 한 번에 승인",
+            description =
+                    "고른 쌍을 한 번에 승인한다. 이미 검수했거나 검수 대상이 아닌 쌍, 요청 안에서 겹친 ID는 건너뛰고 건수만 돌려준다."
+                            + " 쌍마다 따로 저장하므로 일부만 승인될 수 있다. 검수자는 로그인한 관리자다."
+                            + " 오류: INVALID_INPUT(400) 목록이 비었거나 50건을 넘음, null ID,"
+                            + " FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정")
+    @PostMapping("/bulk-approve")
+    public ApiResponse<CorrectionBulkApproveResponse> bulkApprove(
+            @Valid @RequestBody CorrectionBulkApproveRequest request,
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember admin) {
+        return ApiResponse.ok(
+                CorrectionBulkApproveResponse.from(
+                        bulkApproveService.approve(
+                                request.photoRecognitionIds(), admin.memberId())));
     }
 }

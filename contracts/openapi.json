@@ -1163,6 +1163,36 @@
         }
       }
     },
+    "/api/v1/admin/correction-pairs/bulk-approve" : {
+      "post" : {
+        "tags" : [ "Admin" ],
+        "summary" : "여러 쌍 한 번에 승인",
+        "description" : "고른 쌍을 한 번에 승인한다. 이미 검수했거나 검수 대상이 아닌 쌍, 요청 안에서 겹친 ID는 건너뛰고 건수만 돌려준다. 쌍마다 따로 저장하므로 일부만 승인될 수 있다. 검수자는 로그인한 관리자다. 오류: INVALID_INPUT(400) 목록이 비었거나 50건을 넘음, null ID, FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정",
+        "operationId" : "bulkApproveCorrectionPairs",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CorrectionBulkApproveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCorrectionBulkApproveResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workout-schedules/{scheduleId}" : {
       "delete" : {
         "tags" : [ "Workout" ],
@@ -3393,6 +3423,52 @@
           }
         },
         "required" : [ "decision", "rejectReason", "reviewedAt" ]
+      },
+      "CorrectionBulkApproveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "photoRecognitionIds" : {
+            "type" : "array",
+            "description" : "승인할 쌍의 사진 인식 ID. 1~50건",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 50,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "photoRecognitionIds" ]
+      },
+      "ApiResponseCorrectionBulkApproveResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/CorrectionBulkApproveResponse"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
+      "CorrectionBulkApproveResponse" : {
+        "type" : "object",
+        "properties" : {
+          "approvedCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "이번에 승인한 쌍의 수"
+          },
+          "skippedCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "이미 검수했거나 검수 대상이 아니어서 건너뛴 쌍의 수. 요청 안에서 겹친 ID도 센다"
+          }
+        },
+        "required" : [ "approvedCount", "skippedCount" ]
       },
       "WorkoutScheduleMoveRequest" : {
         "type" : "object",

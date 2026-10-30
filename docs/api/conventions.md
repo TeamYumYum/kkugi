@@ -59,6 +59,7 @@
 
 - 따로 조회하는 경로가 없는 하위 리소스를 만들면 `Location`에 상위 리소스의 경로를 둔다. 예를 들어 관리자 검수 `POST /api/v1/admin/correction-pairs/{photoRecognitionId}/review`는 검수 결과를 쌍 상세에서 보여 주므로 `Location`이 쌍 상세 경로다(S15P31E101-204).
 - 음식 인식 사진 조회 `GET /api/v1/food-recognitions/{recognitionId}/photo`는 이미지 바이트를 그대로 반환한다. `Content-Type`은 판별한 이미지 형식이고, `Cache-Control: private, no-store` 및 `X-Content-Type-Options: nosniff`가 붙는다. 본인 소유 사진만 조회할 수 있으며 다른 회원의 것은 404다. 오류 응답은 `ApiResponse` JSON이다(S15P31E101-174).
+- 관리자 일괄 승인 `POST /api/v1/admin/correction-pairs/bulk-approve`는 결과를 쌍마다 하나씩 만들지만 가리킬 리소스가 하나가 아니므로 201이 아니라 200이고 `Location`이 없다. `data`는 승인한 건수와 건너뛴 건수다. 쌍마다 따로 저장하므로 중간에 실패하면 앞서 승인한 쌍은 남는다(S15P31E101-316).
 - 관리자 검수 사진 조회 `GET /api/v1/admin/correction-pairs/{photoRecognitionId}/photo`도 이미지 바이트를 그대로 반환하며 헤더는 위와 같다. ADMIN만 부를 수 있고, 위치 정보(GPS)를 지운 사진을 준다. 검수 대상이 아니면 404, 위치 정보를 지웠는지 확인할 수 없는 사진이면 500 `INTERNAL_ERROR`다(S15P31E101-202, [Meal 모델](../design/models/meal.md) 6장).
 - 운동 그림은 서버가 아니라 S3 공개 주소 `https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/exercise-images/{파일 이름}`에서 인증 없이 받는다. 주소는 운동 목록 응답의 `startImageUrl`·`endImageUrl`이다. 그림을 바꿀 때는 파일 이름을 바꾸므로 `Cache-Control: public, max-age=2592000`(30일)이 붙어 있다(S15P31E101-280).
 

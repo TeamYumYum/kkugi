@@ -396,6 +396,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/correction-pairs/bulk-approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 여러 쌍 한 번에 승인
+         * @description 고른 쌍을 한 번에 승인한다. 이미 검수했거나 검수 대상이 아닌 쌍, 요청 안에서 겹친 ID는 건너뛰고 건수만 돌려준다. 쌍마다 따로 저장하므로 일부만 승인될 수 있다. 검수자는 로그인한 관리자다. 오류: INVALID_INPUT(400) 목록이 비었거나 50건을 넘음, null ID, FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정
+         */
+        post: operations["bulkApproveCorrectionPairs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workout-schedules/{scheduleId}": {
         parameters: {
             query?: never;
@@ -1612,6 +1632,27 @@ export interface components {
              * @example 2026-10-23T14:00:00+09:00
              */
             reviewedAt: string;
+        };
+        CorrectionBulkApproveRequest: {
+            /** @description 승인할 쌍의 사진 인식 ID. 1~50건 */
+            photoRecognitionIds: number[];
+        };
+        ApiResponseCorrectionBulkApproveResponse: {
+            success?: boolean;
+            data?: components["schemas"]["CorrectionBulkApproveResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        CorrectionBulkApproveResponse: {
+            /**
+             * Format: int32
+             * @description 이번에 승인한 쌍의 수
+             */
+            approvedCount: number;
+            /**
+             * Format: int32
+             * @description 이미 검수했거나 검수 대상이 아니어서 건너뛴 쌍의 수. 요청 안에서 겹친 ID도 센다
+             */
+            skippedCount: number;
         };
         WorkoutScheduleMoveRequest: {
             /**
@@ -3400,6 +3441,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseCorrectionReviewResponse"];
+                };
+            };
+        };
+    };
+    bulkApproveCorrectionPairs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionBulkApproveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCorrectionBulkApproveResponse"];
                 };
             };
         };
