@@ -16,6 +16,7 @@ import com.nyamnyam.core.auth.MemberSessionStore
 import com.nyamnyam.core.auth.TinkTokenCipher
 import com.nyamnyam.core.network.BearerInterceptor
 import com.nyamnyam.core.network.NetworkConfig
+import com.nyamnyam.core.network.PhotoDownloader
 import com.nyamnyam.core.network.TokenAuthenticator
 import com.nyamnyam.core.network.networkConverterFactory
 import com.nyamnyam.core.network.service.AuthService
@@ -87,6 +88,14 @@ object NetworkModule {
             .authenticator(TokenAuthenticator(apiHost, tokenStore, authSession, refreshService))
             .build()
     }
+
+    /**
+     * 식사 사진을 presigned URL로 받는다(S15P31E101-388 D1). 위 클라이언트와 달리 Bearer 인터셉터·인증기·debug 로깅이 없는
+     * 전용 클라이언트를 쓴다. 사진 요청에 토큰이 실리지 않고, 서명된 주소가 logcat에 남지 않게 하기 위해서다
+     */
+    @Provides
+    @Singleton
+    fun providePhotoDownloader(): PhotoDownloader = PhotoDownloader()
 
     @Provides
     @Singleton

@@ -26,7 +26,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** 플랜 S15P31E101-255의 인수 테스트 T13에서 T16까지 */
+/** 플랜 S15P31E101-255의 인수 테스트 T13에서 T16까지와 S15P31E101-388의 T8 */
 @RunWith(RobolectricTestRunner::class)
 class MealDetailScreenTest {
     @get:Rule val composeRule = createComposeRule()
@@ -75,6 +75,7 @@ class MealDetailScreenTest {
         val recognized =
             MealPhoto(
                 recognitionId = 7,
+                photoUrl = "https://photos.test/meal-photos/7.jpeg",
                 status = RecognitionStatus.RECOGNIZED,
                 corrected = true,
                 candidates =
@@ -104,6 +105,16 @@ class MealDetailScreenTest {
         scrollTo(string(R.string.meal_detail_recognition_failed))
         composeRule.onNodeWithText(string(R.string.meal_detail_recognition_corrected)).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.meal_detail_recognition_kept)).assertDoesNotExist()
+    }
+
+    @Test
+    fun legacyPhotoShowsPreparing() {
+        val legacy = photo(photoUrl = null)
+        setScreen(MealDetailUiState(today = today, detail = detail(photo = legacy), photo = MealPhotoState.Preparing))
+
+        composeRule.onNodeWithText(string(R.string.meal_detail_photo_preparing)).assertExists()
+        composeRule.onNodeWithText(string(R.string.meal_detail_photo_failed)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.meal_detail_no_photo)).assertDoesNotExist()
     }
 
     @Test

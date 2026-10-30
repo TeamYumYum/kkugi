@@ -15,6 +15,7 @@
     <string name="meal_detail_photo_description">식사 사진</string>
     <string name="meal_detail_photo_loading">사진을 불러오는 중</string>
     <string name="meal_detail_photo_failed">사진을 불러오지 못했어요</string>
+    <string name="meal_detail_photo_preparing">사진 준비 중</string>
     <string name="meal_detail_photo_unreadable">사진을 열 수 없어요</string>
     <string name="meal_detail_no_photo">사진 없이 기록한 식사예요</string>
     <string name="meal_detail_recognition_header">꾸기 인식 결과</string>

@@ -150,7 +150,7 @@ private fun LazyListScope.detailContent(
     if (photo != null) recognitionContent(photo = photo, items = detail.items)
 }
 
-/** 사진 칸. 바이트를 받는 중이면 스켈레톤, 받지 못했으면 안내와 다시 시도를 보인다 */
+/** 사진 칸. 바이트를 받는 중이면 스켈레톤, 받지 못했으면 안내와 다시 시도, 주소가 없는 옛 사진이면 준비 중 안내를 보인다 */
 @Composable
 private fun PhotoBlock(
     state: MealPhotoState,
@@ -181,6 +181,14 @@ private fun PhotoBlock(
                     onClick = onRetry,
                     size = KkugiButtonSize.Small,
                     variant = KkugiButtonVariant.NeutralWeak,
+                )
+            }
+        MealPhotoState.Preparing ->
+            Box(modifier = frame.background(KkugiTheme.colors.bgNeutralWeak), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.meal_detail_photo_preparing),
+                    style = KkugiTheme.typography.t4,
+                    color = KkugiTheme.colors.fgNeutralMuted,
                 )
             }
         // 사진 없는 식사는 이 칸을 그리지 않으므로 None은 받는 중과 같게 둔다
@@ -530,6 +538,7 @@ private fun MealDetailScreenPreview() {
                             photo =
                                 MealPhoto(
                                     recognitionId = 7,
+                                    photoUrl = null,
                                     status = RecognitionStatus.RECOGNIZED,
                                     corrected = true,
                                     candidates =

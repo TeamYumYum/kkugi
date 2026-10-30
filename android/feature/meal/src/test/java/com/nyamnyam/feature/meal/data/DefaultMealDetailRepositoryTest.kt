@@ -2,12 +2,15 @@ package com.nyamnyam.feature.meal.data
 
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
+import com.nyamnyam.core.network.PhotoDownloader
 import com.nyamnyam.core.network.generated.model.ApiResponseMealDetailResponse
 import com.nyamnyam.core.network.service.MealDetailService
 import com.nyamnyam.feature.meal.data.model.RecognitionStatus
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.ResponseBody
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -18,7 +21,10 @@ import retrofit2.Response
 import java.math.BigDecimal
 import java.time.LocalDateTime
 
-/** 플랜 S15P31E101-255의 인수 테스트 T1에서 T4까지. 서버 응답은 계약 모양의 JSON 문자열을 [NetworkJson]으로 읽어 만든다. */
+/**
+ * 플랜 S15P31E101-255의 인수 테스트 T1에서 T4까지와 S15P31E101-388의 T4. 서버 응답은 계약 모양의 JSON 문자열을 [NetworkJson]으로 읽어 만든다.
+ * 사진은 네트워크 없이 응답을 돌려주는 클라이언트로 [PhotoDownloader]를 만들어 받는다.
+ */
 class DefaultMealDetailRepositoryTest {
     @Test
     fun loadMealMapsPhotoMeal() =
@@ -43,7 +49,7 @@ class DefaultMealDetailRepositoryTest {
                     ],
                     "totalNutrition": {"kcal": 560, "carbohydrateG": 86, "proteinG": 22, "fatG": 14.3},
                     "photo": {
-                      "recognitionId": 7, "status": "RECOGNIZED", "photoUrl": "/api/v1/food-recognitions/7/photo", "corrected": true,
+                      "recognitionId": 7, "status": "RECOGNIZED", "photoUrl": "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/a.jpeg?X-Amz-Signature=abc", "corrected": true,
                       "candidates": [
                         {
                           "rank": 2, "foodId": null, "foodName": "모르는 국", "grams": 0,
@@ -63,7 +69,7 @@ class DefaultMealDetailRepositoryTest {
             val service =
                 FakeMealDetailService(detail = { Response.success(NetworkJson.decodeFromString<ApiResponseMealDetailResponse>(body)) })
 
-            val meal = DefaultMealDetailRepository(service).loadMeal(42)
+            val meal = repository(service).loadMeal(42)
 
             assertEquals(listOf(42L), service.mealRequests)
             assertEquals(42L, meal.id)
@@ -106,7 +112,7 @@ class DefaultMealDetailRepositoryTest {
             val service =
                 FakeMealDetailService(detail = { Response.success(NetworkJson.decodeFromString<ApiResponseMealDetailResponse>(body)) })
 
-            val meal = DefaultMealDetailRepository(service).loadMeal(5)
+            val meal = repository(service).loadMeal(5)
 
             assertNull(meal.photo)
             assertEquals(LocalDateTime.of(2026, 10, 20, 8, 12), meal.eatenAt)
@@ -121,7 +127,7 @@ class DefaultMealDetailRepositoryTest {
             val service = FakeMealDetailService(detail = { Response.error(404, errorBody) })
 
             try {
-                DefaultMealDetailRepository(service).loadMeal(99)
+                repository(service).loadMeal(99)
                 fail("ApiException을 던져야 한다")
             } catch (e: ApiException) {
                 assertEquals("NOT_FOUND", e.code)
@@ -130,32 +136,74 @@ class DefaultMealDetailRepositoryTest {
         }
 
     @Test
-    fun loadPhotoReadsBytesByRecognitionId() =
+    fun photoUrlMapped() =
+        runTest {
+            val url = "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/a.jpeg?X-Amz-Signature=abc"
+            val withUrl = repository(FakeMealDetailService(detail = { photoMeal(photoUrl = "\"$url\"") })).loadMeal(42)
+            val legacy = repository(FakeMealDetailService(detail = { photoMeal(photoUrl = "null") })).loadMeal(42)
+
+            assertEquals(url, withUrl.photo!!.photoUrl)
+            // S3로 옮기기 전의 옛 사진은 주소가 없다
+            assertNull(legacy.photo!!.photoUrl)
+            assertEquals(7L, legacy.photo!!.recognitionId)
+        }
+
+    @Test
+    fun loadPhotoReadsBytesFromUrl() =
         runTest {
             val bytes = byteArrayOf(1, 2, 3, 4)
-            val service = FakeMealDetailService(photo = { Response.success(bytes.toResponseBody("image/jpeg".toMediaType())) })
+            val requested = mutableListOf<Request>()
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        requested += chain.request()
+                        okhttp3.Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(bytes.toResponseBody("image/jpeg".toMediaType()))
+                            .build()
+                    }.build()
+            val url = "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/a.jpeg?X-Amz-Signature=abc"
 
-            val loaded = DefaultMealDetailRepository(service).loadPhoto(7)
+            val loaded = DefaultMealDetailRepository(FakeMealDetailService(), PhotoDownloader(client)).loadPhoto(url)
 
-            assertEquals(listOf(7L), service.photoRequests)
             assertArrayEquals(bytes, loaded)
+            assertEquals(listOf(url), requested.map { it.url.toString() })
+            assertNull(requested.single().header("Authorization"))
         }
+
+    private fun repository(service: FakeMealDetailService) = DefaultMealDetailRepository(service, PhotoDownloader(OkHttpClient()))
+
+    /** 사진 하나가 있는 상세 응답. [photoUrl]은 JSON 값 그대로다(문자열이면 따옴표 포함, 없으면 `null`) */
+    private fun photoMeal(photoUrl: String): Response<ApiResponseMealDetailResponse> =
+        Response.success(
+            NetworkJson.decodeFromString<ApiResponseMealDetailResponse>(
+                """
+                {
+                  "success": true,
+                  "data": {
+                    "id": 42, "clientUuid": "b", "eatenAt": "2026-10-26T12:31:00+09:00", "mealType": "LUNCH",
+                    "items": [],
+                    "totalNutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0},
+                    "photo": {"recognitionId": 7, "status": "FAILED", "photoUrl": $photoUrl, "corrected": null, "candidates": []}
+                  }
+                }
+                """.trimIndent(),
+            ),
+        )
 
     private class FakeMealDetailService(
         private val detail: () -> Response<ApiResponseMealDetailResponse> = { throw UnsupportedOperationException("상세를 호출하지 않는다") },
-        private val photo: () -> Response<ResponseBody> = { throw UnsupportedOperationException("사진을 호출하지 않는다") },
     ) : MealDetailService {
         val mealRequests = mutableListOf<Long>()
-        val photoRequests = mutableListOf<Long>()
 
         override suspend fun getMeal(mealId: Long): Response<ApiResponseMealDetailResponse> {
             mealRequests += mealId
             return detail()
-        }
-
-        override suspend fun getMealPhoto(recognitionId: Long): Response<ResponseBody> {
-            photoRequests += recognitionId
-            return photo()
         }
     }
 }

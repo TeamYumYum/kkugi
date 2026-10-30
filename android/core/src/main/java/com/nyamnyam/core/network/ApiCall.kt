@@ -12,7 +12,7 @@ import java.io.IOException
  * 서버 호출 실패. 기능 Repository는 [code]로만 분기한다(API 규약 11장, 인증 설계 6장).
  *
  * @property status HTTP 상태. 네트워크 실패면 null
- * @property code 서버의 `error.code`. 서버가 코드를 주지 않았으면 [UNKNOWN], 연결 실패면 [NETWORK]
+ * @property code 서버의 `error.code`. 서버가 코드를 주지 않았으면 [UNKNOWN], 연결 실패면 [NETWORK], 사진 주소 만료면 [PHOTO_URL_EXPIRED]
  */
 class ApiException(
     val status: Int?,
@@ -23,6 +23,12 @@ class ApiException(
     companion object {
         const val NETWORK = "NETWORK"
         const val UNKNOWN = "UNKNOWN"
+
+        /**
+         * 사진 주소(presigned URL)가 403을 돌려줬다. 서명이 만료됐거나 권한이 없는 것이다. 서버의 `error.code`가 아니라
+         * [PhotoDownloader]가 붙이는 코드이며, 받은 쪽은 상세를 다시 읽어 새 주소를 받는다(S15P31E101-388 D2·D3)
+         */
+        const val PHOTO_URL_EXPIRED = "PHOTO_URL_EXPIRED"
     }
 }
 
