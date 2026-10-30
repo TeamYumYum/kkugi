@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- 알림 표시(REQ-MEMBER-12, S15P31E101-363). Android 13 이상은 홈 첫 진입의 안내 뒤 한 번 요청한다(Q-MEMBER-16) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:name=".NyamApplication"
         android:allowBackup="false"
@@ -33,6 +36,15 @@
                     android:scheme="${kakaoScheme}" />
             </intent-filter>
         </activity>
+
+        <!-- FCM 수신(S15P31E101-363). 토큰 갱신은 다시 등록하고, 데이터 메시지는 대상 회원을 확인해 표시한다 -->
+        <service
+            android:name=".push.KkugiMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <!-- WorkManager는 NyamApplication이 HiltWorkerFactory로 초기화한다(ADR-0006, S15P31E101-100). 기본 초기화를 뺀다 -->
         <provider

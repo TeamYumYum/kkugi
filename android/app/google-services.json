@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "79122081174",
+    "project_id": "kkugi-512102",
+    "storage_bucket": "kkugi-512102.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:79122081174:android:9ed7df32198d753e3d29b7",
+        "android_client_info": {
+          "package_name": "com.kkugi"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "79122081174-8l2pial0b2gaa0tv7mosqku09fp16ik6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD2isDEZ3n4OpbaBX0pnkbueHsNk8Umt0Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "79122081174-8l2pial0b2gaa0tv7mosqku09fp16ik6.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

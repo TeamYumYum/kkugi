@@ -39,10 +39,11 @@ class DefaultHomeRepositoryTest {
 
     private val ongoingBody =
         """
-        {"success":true,"data":{"started":true,"startedOn":"2026-09-28",
+        {"success":true,"data":{"started":true,"startedOn":"2026-09-28","today":"2026-10-21",
         "diet":{"currentDays":7,"longestDays":9,"lastJudgedOn":"2026-10-20",
         "thisWeek":[{"date":"2026-10-19","achieved":true},{"date":"2026-10-20","achieved":false}]},
-        "workout":{"currentWeeks":2,"longestWeeks":3,"lastWeekStartDate":"2026-10-12"}},"error":null}
+        "workout":{"currentWeeks":2,"longestWeeks":3,"lastWeekStartDate":"2026-10-12"},
+        "badges":[],"path":{"from":null,"to":null,"days":[],"weeklyGoals":[]}},"error":null}
         """.trimIndent()
 
     @Test

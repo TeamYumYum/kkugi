@@ -1,5 +1,9 @@
 package com.nyamnyam.feature.growth.ui.badges
 
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 /**
  * 뱃지 문구. 숫자에 따라 달라지는 문장을 한곳에 모아 단위 테스트한다. 모든 문구는 해요체다(규격 결정 10).
  * 성장 탭 뱃지 줄과 뱃지 모음 화면이 같은 문구를 쓴다.
@@ -14,15 +18,37 @@ internal object BadgeTexts {
     /** 뱃지 모음 화면 아래 안내. 최고 기록 숫자는 쓰지 않는다(Q-GROWTH-05) */
     const val COLLECTION_HINT = "식단 스트릭이 마일스톤에 이르면 뱃지를 받아요. 한 번 받은 뱃지는 스트릭이 끊겨도 사라지지 않아요."
 
+    /** 서버가 뱃지를 하나도 주지 않았을 때 뱃지 모음에 띄우는 안내 */
+    const val COLLECTION_EMPTY = "아직 받을 수 있는 뱃지가 없어요."
+
+    private val EARNED_ON = DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN)
+
     /** 성장 탭 뱃지 줄 제목. 받은 개수를 함께 알려 준다 */
     fun sectionTitle(earned: Int): String = if (earned > 0) "뱃지 ${earned}개 받았어요" else "뱃지"
 
-    /** 뱃지 이름. 예: "7일 연속" */
-    fun label(badge: DietBadge): String = "${badge.days}일 연속"
+    /** 뱃지 이름. 서버가 준 표시명을 그대로 쓴다. 예: "식단 7일" */
+    fun label(badge: BadgeItem): String = badge.name
 
-    /** 뱃지 상태. 받았으면 "받았어요", 아니면 며칠 남았는지 */
-    fun status(badge: DietBadge): String = if (badge.earned) "받았어요" else "${badge.remainingDays}일 남았어요"
+    /**
+     * 뱃지 상태. 받았으면 "받았어요", 아니면 며칠 남았는지 알려 준다.
+     * 일수로 세지 않는 뱃지는 남은 일수를 모르므로 "아직이에요"라고만 한다.
+     */
+    fun status(badge: BadgeItem): String =
+        when {
+            badge.earned -> "받았어요"
+            badge.remainingDays != null -> "${badge.remainingDays}일 남았어요"
+            else -> "아직이에요"
+        }
 
-    /** 뱃지 한 칸을 한 문장으로 읽히는 설명. 예: "7일 연속 뱃지, 받았어요" */
-    fun description(badge: DietBadge): String = "${label(badge)} 뱃지, ${status(badge)}"
+    /** 뱃지 모음에서 쓰는 상태. 받았으면 받은 날짜를 함께 알려 준다. 예: "10월 21일에 받았어요" */
+    fun statusWithDate(badge: BadgeItem): String = badge.earnedOn?.let { "${it.format(EARNED_ON)}에 받았어요" } ?: status(badge)
+
+    /** 뱃지 한 칸을 한 문장으로 읽히는 설명. 예: "식단 7일 뱃지, 10월 21일에 받았어요" */
+    fun description(
+        badge: BadgeItem,
+        withDate: Boolean = false,
+    ): String = "${label(badge)} 뱃지, ${if (withDate) statusWithDate(badge) else status(badge)}"
+
+    /** 뱃지 모음 화면에서 쓰는 날짜 표기. 예: "10월 21일" */
+    fun earnedOn(date: LocalDate): String = date.format(EARNED_ON)
 }

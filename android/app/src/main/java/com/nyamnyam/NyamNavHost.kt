@@ -56,6 +56,7 @@ import com.nyamnyam.feature.meal.ui.mealphoto.MealPhotoRoute
 import com.nyamnyam.feature.member.data.model.StartDestination
 import com.nyamnyam.feature.member.ui.login.LoginRoute
 import com.nyamnyam.feature.member.ui.my.MyRoute
+import com.nyamnyam.feature.member.ui.notification.NotificationPermissionPromptRoute
 import com.nyamnyam.feature.member.ui.onboarding.OnboardingRoute
 import com.nyamnyam.feature.member.ui.profile.ProfileRoute
 import com.nyamnyam.feature.member.ui.start.StartRoute
@@ -158,6 +159,8 @@ private fun NyamNavGraph(
                         null
                     },
             )
+            // 홈 첫 진입의 알림 권한 안내(Q-MEMBER-16, S15P31E101-363 D8). 판단과 기록은 Member가 하고, 보일 때가 아니면 아무것도 그리지 않는다
+            NotificationPermissionPromptRoute()
         }
         // 개발 메뉴. 탭이 아닌 개발용 화면으로 가는 목록이다. 디버그 빌드에서 홈 로고를 길게 눌러 연다
         composable(route = DEV_MENU_ROUTE) {

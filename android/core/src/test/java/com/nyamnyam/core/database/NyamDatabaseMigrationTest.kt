@@ -128,4 +128,50 @@ class NyamDatabaseMigrationTest {
             }
         }
     }
+
+    /**
+     * 플랜 S15P31E101-393 T1. MIGRATION_7_8은 회원을 모르는 루틴 사본을 지우고 회원 ID 칸을 둔 구조로 다시 만든다.
+     * 운동 세션·카탈로그·일정 사본은 남긴다. 구조는 8.json과 비교된다
+     */
+    @Test
+    fun migrate7To8ClearsRoutineCache() {
+        helper.createDatabase(dbPath, 7).use { db ->
+            db.execSQL("INSERT INTO routine_cache (id, payload) VALUES (7, '{\"id\":7}')")
+            db.execSQL(
+                "INSERT INTO workout_session (clientId, memberId, state, startedAt, startExercises, performedExercises) " +
+                    "VALUES ('a', 1, 'PENDING_UPLOAD', '2026-10-26T10:00:00+09:00', '[]', '[]')",
+            )
+            db.execSQL(
+                "INSERT INTO exercise_catalog (id, nameKo, nameEn, bodyPart, equipment, recordType, weightType, sortOrder) " +
+                    "VALUES (42, '바벨 벤치프레스', 'Barbell Bench Press', 'CHEST', 'BARBELL', 'WEIGHT_REPS', 'EXTERNAL', 0)",
+            )
+            db.execSQL(
+                "INSERT INTO workout_schedule_cache (id, memberId, routineId, scheduledDate) " +
+                    "VALUES (3, 1, 7, '2026-10-30')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbPath, 8, true, NyamDatabase.MIGRATION_7_8).use { db ->
+            for ((table, expected) in listOf(
+                "routine_cache" to 0,
+                "workout_session" to 1,
+                "exercise_catalog" to 1,
+                "workout_schedule_cache" to 1,
+            )) {
+                db.query("SELECT COUNT(*) FROM $table").use {
+                    it.moveToFirst()
+                    assertEquals(table, expected, it.getInt(0))
+                }
+            }
+            // 검증 도우미는 색인 이름이 달라도 통과시키므로 직접 확인한다
+            db
+                .query(
+                    "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'routine_cache' AND name NOT LIKE 'sqlite_%'",
+                ).use {
+                    it.moveToFirst()
+                    assertEquals(1, it.count)
+                    assertEquals("index_routine_cache_memberId", it.getString(0))
+                }
+        }
+    }
 }

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import com.nyamnyam.designsystem.theme.KkugiTheme
+import com.nyamnyam.feature.growth.data.model.GrowthSamples
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -18,10 +19,10 @@ class BadgeCollectionScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    // T24. 네 칸이 모두 있고, 받은 뱃지와 잠긴 뱃지가 다르게 읽힌다
+    // T24. 서버가 준 칸이 모두 있고, 받은 뱃지와 잠긴 뱃지가 다르게 읽힌다
     @Test
     fun showsEarnedAndLockedBadges() {
-        val badges = dietBadges(days = 9, longestDays = 12)
+        val badges = GrowthSamples.ongoing.toBadges()
         composeRule.setContent {
             KkugiTheme {
                 BadgeCollectionScreen(
@@ -33,7 +34,7 @@ class BadgeCollectionScreenTest {
         }
 
         badges.forEach { badge ->
-            composeRule.onAllNodesWithContentDescription(BadgeTexts.description(badge)).assertCountEquals(1)
+            composeRule.onAllNodesWithContentDescription(BadgeTexts.description(badge, withDate = true)).assertCountEquals(1)
         }
         composeRule.onAllNodesWithText("뱃지 2개 받았어요").assertCountEquals(1)
         // 최고 기록 숫자는 뱃지 모음에도 두지 않는다(Q-GROWTH-05)

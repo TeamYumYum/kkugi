@@ -5,6 +5,9 @@ import com.nyamnyam.core.auth.AuthTokens
 import com.nyamnyam.core.auth.MemberLocalDataCleaner
 import com.nyamnyam.core.auth.MemberSession
 import com.nyamnyam.core.auth.MemberSessionStore
+import com.nyamnyam.core.push.PushDeviceRegistrar
+import kotlinx.coroutines.delay
+import kotlin.time.Duration
 
 /**
  * Repository 테스트용 토큰 저장소 대역. 메모리에만 둔다. [unreadable]이면 복호화에 실패한 것처럼 null을 돌려준다.
@@ -82,5 +85,30 @@ class FakeKakaoSignOut(
         unlinkCalls++
         onUnlink()
         unlinkFailure?.let { throw it }
+    }
+}
+
+/**
+ * 알림 기기 등록·해제 대역(S15P31E101-363). 부른 순서를 [events]에 쌓는다. [syncFailure]면 등록 요청이, [unregisterFailure]면 해제가
+ * 던지고, [unregisterDelay]만큼 해제가 늦는다. [onUnregister]로 해제 시점의 상태를 기록한다
+ */
+class FakePushDeviceRegistrar(
+    var syncFailure: Exception? = null,
+    var unregisterFailure: Exception? = null,
+    var unregisterDelay: Duration = Duration.ZERO,
+    var onUnregister: () -> Unit = {},
+) : PushDeviceRegistrar {
+    val events = mutableListOf<String>()
+
+    override fun requestSync() {
+        events += "sync"
+        syncFailure?.let { throw it }
+    }
+
+    override suspend fun unregister() {
+        events += "unregister"
+        onUnregister()
+        if (unregisterDelay > Duration.ZERO) delay(unregisterDelay)
+        unregisterFailure?.let { throw it }
     }
 }

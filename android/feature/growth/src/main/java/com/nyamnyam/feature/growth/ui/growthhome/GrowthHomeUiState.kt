@@ -2,6 +2,8 @@ package com.nyamnyam.feature.growth.ui.growthhome
 
 import com.nyamnyam.feature.growth.data.model.DayResult
 import com.nyamnyam.feature.growth.data.model.GrowthSummary
+import com.nyamnyam.feature.growth.ui.badges.BadgeItem
+import com.nyamnyam.feature.growth.ui.badges.toBadges
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -28,9 +30,10 @@ data class GrowthHomeUiState(
  * 성장 탭 본문에 그대로 그릴 값. 위에서부터 블럭 길, 식단·운동 숫자 카드, 안내 문장이다(플랜 S15P31E101-253 설계 결정 7·11).
  *
  * @property path 블럭 길. 왼쪽(오래된 날)부터 오른쪽(오늘)까지이고, 마지막 칸은 항상 오늘이다
- * @property pathStartsAtBeginning 길이 성장 시작일에서 시작하는지. 그러면 맨 앞에 "시작" 깃발을 둔다(설계 결정 9)
+ * @property pathStartsAtBeginning 길이 성장 시작일에서 시작하는지. 시작 날짜의 의미를 보존하는 값이며 깃발은 그리지 않는다(S15P31E101-300).
  * @property workoutAchievedThisWeek 이번 주 운동 목표를 이미 채웠는지. 채운 즉시 [workoutStreakWeeks]에 이번 주가 들어 있다(REQ-GROWTH-13)
- * @property dietLongestDays 식단 최고 기록 일수. 화면에 숫자로 쓰지 않는다. 새 소식 판단과 뱃지 계산에만 쓴다(Q-GROWTH-05, 플랜 S15P31E101-260 설계 결정 5·7)
+ * @property dietLongestDays 식단 최고 기록 일수. 화면에 숫자로 쓰지 않는다. 새 소식 판단에만 쓴다(Q-GROWTH-05, 플랜 S15P31E101-260 설계 결정 5)
+ * @property badges 서버가 준 뱃지 칸. 서버가 뱃지를 주지 않으면 빈 목록이고, 그때는 뱃지 줄을 그리지 않는다(S15P31E101-300 설계 결정 4)
  */
 data class GrowthHomeContent(
     val dietStreakDays: Int,
@@ -39,13 +42,19 @@ data class GrowthHomeContent(
     val workoutStreakWeeks: Int,
     val workoutAchievedThisWeek: Boolean,
     val dietLongestDays: Int,
+    val badges: List<BadgeItem> = emptyList(),
 )
 
 /** 블럭 길의 블럭 하나. 하루가 블럭 하나다. */
 data class PathBlock(
     val date: LocalDate,
     val kind: BlockKind,
+    // 화면 전용 값. 서버가 준 날짜가 없으면 NONE이며 응답에서 날짜를 추측하지 않는다.
+    // 실제 운동 기록과 주간 목표 도달일을 채우는 일은 S15P31E101-404가 맡는다.
+    val workout: WorkoutBlockMark = WorkoutBlockMark.NONE,
 )
+
+enum class WorkoutBlockMark { NONE, RECORDED, WEEKLY_GOAL }
 
 /** 블럭의 종류. 색만으로 구분하지 않도록 종류마다 모양도 다르게 그린다(규격 7.5). */
 enum class BlockKind {
@@ -58,7 +67,7 @@ enum class BlockKind {
     /** 판정 결과를 모르는 날. 테두리만 있는 블럭. 결과가 없는 날을 못 지킨 날로 단정하지 않기 위해 둔다(설계 결정 9) */
     UNKNOWN,
 
-    /** 아직 판정이 나지 않은 오늘. 연한 주황 블럭에 불꽃이고, 꾸기가 이 위에 선다 */
+    /** 아직 판정이 나지 않은 오늘. 연한 주황 블럭이고, 꾸기가 이 위에 선다 */
     TODAY,
 }
 
@@ -68,10 +77,12 @@ internal const val MAX_PATH_DAYS = 30
 /**
  * 서버 값을 성장 탭이 그릴 값으로 바꾼다(설계 결정 8).
  *
- * 현재 식단 스트릭이 N일이면 오늘 전 N일은 달성이다. 이번 주(월요일 시작, Q-GROWTH-09) 판정은 그대로 쓴다. 그래서 길은
- * "이번 주 월요일"과 "연속 시작 하루 전" 중 이른 날에서 시작하고, 성장 시작일보다 앞으로 가지 않는다. 연속이 [MAX_PATH_DAYS]보다 길면
- * 최근 [MAX_PATH_DAYS]일만 그린다. 꾸기를 받기 전([GrowthSummary.started]가 false)은 오늘 블럭 하나만 그린다. 서버가 보관해 둔 이번 주 판정이
- * 와도 쓰지 않는다. 시작 직후와 같은 화면이어야 하기 때문이다(S15P31E101-148 D3, 리뷰 F1).
+ * 길이 그리는 **기간**은 화면이 정한다. "이번 주 월요일"과 "연속 시작 하루 전" 중 이른 날에서 시작하고, 성장 시작일보다 앞으로 가지 않는다.
+ * 연속이 [MAX_PATH_DAYS]보다 길면 최근 [MAX_PATH_DAYS]일만 그린다. 꾸기를 받기 전([GrowthSummary.started]가 false)은 오늘 블럭 하나만 그린다.
+ * 서버가 보관해 둔 판정이 와도 쓰지 않는다. 시작 직후와 같은 화면이어야 하기 때문이다(S15P31E101-148 D3, 리뷰 F1).
+ *
+ * 각 날의 **판정**은 서버가 준 [GrowthPath.days]만 쓴다(S15P31E101-300 설계 결정 3). 판정이 없는 날은 [BlockKind.UNKNOWN]이고,
+ * 연속 일수로 "그날도 달성했겠다"를 추측하지 않는다. 서버가 판정을 지우거나 정정해도 화면이 옛 추측을 유지하지 않기 위해서다.
  *
  * 운동은 가장 늦게 판정된 주가 이번 주이면 이번 주 목표를 채운 것으로 본다. 미달성 판정은 주가 끝난 뒤에만 나오기 때문이다(플랜 S15P31E101-245 설계 결정 2).
  */
@@ -86,6 +97,7 @@ internal fun GrowthSummary.toContent(): GrowthHomeContent {
             workoutStreakWeeks = workoutStreak.weeks,
             workoutAchievedThisWeek = false,
             dietLongestDays = dietStreak.longestDays,
+            badges = toBadges(),
         )
     }
     val run = dietStreak.days
@@ -100,7 +112,7 @@ internal fun GrowthSummary.toContent(): GrowthHomeContent {
     val past =
         generateSequence(first) { it.plusDays(1) }
             .takeWhile { it < today }
-            .map { date -> PathBlock(date, blockKind(date, runStart)) }
+            .map { date -> PathBlock(date, blockKind(date)) }
             .toList()
     return GrowthHomeContent(
         dietStreakDays = run,
@@ -109,16 +121,13 @@ internal fun GrowthSummary.toContent(): GrowthHomeContent {
         workoutStreakWeeks = workoutStreak.weeks,
         workoutAchievedThisWeek = workoutAchieved,
         dietLongestDays = dietStreak.longestDays,
+        badges = toBadges(),
     )
 }
 
-private fun GrowthSummary.blockKind(
-    date: LocalDate,
-    runStart: LocalDate,
-): BlockKind =
-    when {
-        date >= runStart -> BlockKind.DONE
-        dietStreak.thisWeek[date] == DayResult.ACHIEVED -> BlockKind.DONE
-        dietStreak.thisWeek[date] == DayResult.MISSED -> BlockKind.MISSED
-        else -> BlockKind.UNKNOWN
+private fun GrowthSummary.blockKind(date: LocalDate): BlockKind =
+    when (path.days[date]) {
+        DayResult.ACHIEVED -> BlockKind.DONE
+        DayResult.MISSED -> BlockKind.MISSED
+        null -> BlockKind.UNKNOWN
     }

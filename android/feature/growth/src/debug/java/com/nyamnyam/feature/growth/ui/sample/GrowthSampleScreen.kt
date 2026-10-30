@@ -245,22 +245,16 @@ private enum class SampleEffect(
         }
 }
 
-/** 뱃지 수는 임의 목록 대신 기존 최고 기록 규칙으로 만든다. 현재 기록이 최고 기록보다 크지 않게 한다. */
+/**
+ * 뱃지 수는 서버가 준 뱃지의 받은 날짜로 만든다. 앞에서부터 [count]개를 받은 것으로 두고 나머지는 잠근다.
+ * 받았는지를 서버가 정하므로(S15P31E101-300 설계 결정 2) 최고 기록을 조작하던 옛 방식을 쓰지 않는다.
+ */
 private fun GrowthSummary.withBadgeCount(count: Int): GrowthSummary {
     if (count < 0) return this
-    val longest = listOf(0, 3, 7, 30, 100)[count]
-    val days = minOf(dietStreak.days, longest)
-    val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     return copy(
-        startedOn = minOf(startedOn ?: today, today.minusDays(longest.toLong())),
-        dietStreak =
-            dietStreak.copy(
-                days = days,
-                longestDays = longest,
-                thisWeek =
-                    generateSequence(monday) { it.plusDays(1) }.takeWhile { it < today }.associateWith {
-                        if (it >= today.minusDays(days.toLong())) DayResult.ACHIEVED else DayResult.MISSED
-                    },
-            ),
+        badges =
+            badges.mapIndexed { index, badge ->
+                badge.copy(earnedOn = if (index < count) today.minusDays((count - index).toLong()) else null)
+            },
     )
 }

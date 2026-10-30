@@ -90,6 +90,18 @@ S15P31E101-275 전에 등록한 `com.nyamnyam` 항목으로는 새 앱이 로그
   keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep SHA1
   ```
 
+## Firebase 설정 (`android/app/google-services.json`, ADR-0030)
+
+알림(FCM)의 Firebase 설정 파일은 저장소에 커밋되어 있어 따로 받을 것이 없다. 이 파일은 프로젝트를 가리키는 설정이라 Secret이 아니고,
+이것만으로는 알림을 보낼 수 없다([Secret 규칙](../docs/secret-environment-variables.md)). `google-services` 플러그인은 `:app`에만 적용하고 `:wear`에는 적용하지 않는다.
+
+- 파일을 바꿀 일은 Firebase 프로젝트·앱 등록이 바뀌거나 콘솔에서 API 키를 교체할 때다. 콘솔 작업은 팀 계정(`ssafykkugi@gmail.com`)만 하고, 받은 파일로 이 경로를 덮어쓴 뒤 `:app:check`를 돌린다. 키를 교체하고 파일을 다시 받지 않으면 설치 ID·토큰 발급이 실패해 기기 등록이 조용히 건너뛰어진다.
+- 파일의 `package_name`은 빌드의 applicationId(`com.kkugi`)와 같아야 한다. 빌드 타입에 `applicationIdSuffix`를 붙이거나 flavor를 더하면 그 패키지도 콘솔에 등록하고 파일을 다시 받아야 빌드가 된다.
+- 파일에 든 API 키는 Google Cloud 콘솔에서 Android SDK가 실제로 부르는 API로만 제한해야 한다. **이 제한은 S15P31E101-363 병합 뒤 실기기 확인을 마치고 팀 계정으로 하는 후속 작업이며, 그 전까지 키는 제한되지 않은 상태다**(ADR-0030 결정 3). 제한을 바꾼 뒤에는 구글 로그인, 알림 기기 등록(설치 ID·토큰 발급)이 되는지 실기기로 다시 본다.
+- 앱은 첫 실행 때(로그인 전에도) Firebase 설치 ID와 FCM 토큰을 Google에서 발급받는다. 서버에 등록하는 것은 온보딩을 마친 회원일 때뿐이다. 개인정보처리방침과 Play 데이터 보안 양식은 이 수집을 반영해야 한다(아래 release 절).
+- 서버의 발송 키(`FCM_SERVICE_ACCOUNT_JSON_BASE64`)는 이 파일과 별개의 Secret이다. 발급과 교체는 [배포 Runbook](../docs/operations/runbooks/deploy.md)의 "FCM 서비스 계정 키" 절을 따른다(S15P31E101-362에서 추가).
+- 실기기에서 알림 표시를 확인할 때는 Firebase 콘솔의 시험 메시지를 쓰지 않는다. 콘솔 메시지는 알림 페이로드가 있어 앱이 뒤에 있으면 대상 회원 확인을 건너뛰고 시스템이 바로 표시한다. 서버의 시험 발송(`POST /api/v1/members/me/test-notification`, 개발 서버 전용)을 쓴다.
+
 ## release 빌드와 Play 업로드 (S15P31E101-330)
 
 폰과 워치의 release는 같은 업로드 키로 서명한다. 둘은 applicationId가 같은 한 앱이고, Play는 한 앱의 빌드를 등록된 업로드 키로만 받는다.
@@ -97,6 +109,7 @@ S15P31E101-275 전에 등록한 `com.nyamnyam` 항목으로는 새 앱이 로그
 `RELEASE_*` 네 값이 모두 있어야 release를 서명한다. 하나라도 없으면 release APK·AAB를 만드는 빌드가 아무것도 만들기 전에 빠진 키 이름을 알리고 멈춘다.
 `check`와 debug 빌드에는 이 값이 필요 없다.
 
+- **알림(FCM)이 들어간 빌드를 올리기 전**: 개인정보처리방침에 알림 토큰과 기기 식별자(Firebase 설치 ID) 처리, Google LLC(Firebase Cloud Messaging) 처리 위탁, 국외 이전을 더하고, Play 데이터 보안 양식에 "기기 또는 기타 ID" 수집을 표시한다(ADR-0030 결정 6). S15P31E101-363이 병합된 뒤의 release가 이 대상이다.
 - **업로드 키스토어**: 담당자 한 사람이 만들고 저장소 밖에 둔다. 파일과 비밀번호를 PC 밖 두 곳 이상에 따로 백업한다.
   키스토어와 비밀번호는 커밋하거나 메신저·이슈·AI 프롬프트에 남기지 않는다. 키를 잃으면 Play Console에서 업로드 키 재설정을 요청한다.
   처음 한 번만 아래처럼 만든다. 경로의 `~`는 PowerShell에서 펼쳐지지 않으므로 절대 경로를 쓴다.

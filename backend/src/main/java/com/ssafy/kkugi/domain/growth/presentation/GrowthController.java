@@ -27,6 +27,8 @@ public class GrowthController {
             summary = "내 성장 결과 조회",
             description =
                     "꾸기를 받았는지, 식단·운동 스트릭, 이번 주(한국 시간 월요일부터 오늘까지) 하루 판정 결과를 돌려준다."
+                            + " today와 저장된 뱃지 정의·획득 시각(+09:00), 최근 최대 31일의 식단·주간 판정 path를 함께 반환한다."
+                            + " 판정 없음과 미달성은 구분하며 조회가 지급·판정을 만들지 않는다. 운동 날짜는 Workout, 목표 도달 날짜는 Coaching 조회를 사용한다."
                             + " 꾸기를 받기 전이면 started=false와 0을 돌려준다. 오류: UNAUTHORIZED 401(토큰 없음·무효),"
                             + " MEMBER_NOT_ONBOARDED 403(온보딩 전 회원)")
     @GetMapping("/me")

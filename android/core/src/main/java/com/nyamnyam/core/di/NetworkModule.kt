@@ -64,7 +64,7 @@ object NetworkModule {
     fun provideAuthSession(
         tokenStore: AuthTokenStore,
         sessionStore: MemberSessionStore,
-        // 정리기가 Retrofit 서비스를 거쳐 다시 이 바인딩에 닿을 수 있어 Provider로 받아 탈퇴할 때 꺼낸다(S15P31E101-286 설계 결정 5)
+        // 정리기가 Retrofit 서비스를 거쳐 다시 이 바인딩에 닿을 수 있어 Provider로 받아 탈퇴·로그아웃할 때 꺼낸다(S15P31E101-286 설계 결정 5)
         cleaners: Provider<Set<@JvmSuppressWildcards MemberLocalDataCleaner>>,
     ): AuthSession = AuthSession(tokenStore, sessionStore) { cleaners.get() }
 

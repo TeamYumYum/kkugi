@@ -2,11 +2,12 @@ package com.ssafy.kkugi.domain.coaching.model;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * 한 주의 인정 운동 횟수(REQ-COACH-16, 정책 1장 4·6·8, S15P31E101-259 D3). 운동 하나는 다음을 모두 만족하면 인정한다.
@@ -49,14 +50,37 @@ public final class WeeklyWorkoutCount {
      * @param weekStart 그 주의 월요일(한국 시간)
      */
     public static int count(List<Workout> workouts, LocalDate weekStart) {
+        return countedPerDay(workouts, weekStart).values().stream()
+                .mapToInt(n -> Math.min(n, MAX_PER_DAY))
+                .sum();
+    }
+
+    /** 같은 인정 규칙의 날짜순 누계가 목표에 처음 도달한 운동 종료 날짜. 판정 처리 날짜는 쓰지 않는다. */
+    public static Optional<LocalDate> achievedOn(
+            List<Workout> workouts, LocalDate weekStart, int targetCount) {
+        if (targetCount < 1) {
+            throw new IllegalArgumentException("주간 목표 횟수는 양수여야 한다");
+        }
+        int counted = 0;
+        for (var day : countedPerDay(workouts, weekStart).entrySet()) {
+            counted += Math.min(day.getValue(), MAX_PER_DAY);
+            if (counted >= targetCount) {
+                return Optional.of(day.getKey());
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static Map<LocalDate, Integer> countedPerDay(
+            List<Workout> workouts, LocalDate weekStart) {
         LocalDateTime weekEnd = weekStart.plusWeeks(1).atStartOfDay();
         Set<Long> seen = new HashSet<>();
-        Map<LocalDate, Integer> perDay = new HashMap<>();
+        Map<LocalDate, Integer> perDay = new TreeMap<>();
         for (Workout workout : workouts) {
             if (workout.countsBefore(weekEnd) && seen.add(workout.sessionId())) {
                 perDay.merge(workout.endedAt().toLocalDate(), 1, Integer::sum);
             }
         }
-        return perDay.values().stream().mapToInt(n -> Math.min(n, MAX_PER_DAY)).sum();
+        return perDay;
     }
 }

@@ -1,6 +1,7 @@
 package com.ssafy.kkugi.domain.coaching.presentation;
 
 import com.ssafy.kkugi.domain.coaching.application.WeeklyWorkoutGoalService;
+import com.ssafy.kkugi.domain.coaching.application.WeeklyWorkoutHistoryQueryService;
 import com.ssafy.kkugi.global.response.ApiResponse;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class WeeklyWorkoutGoalController {
 
     private final WeeklyWorkoutGoalService service;
+    private final WeeklyWorkoutHistoryQueryService historyQueries;
 
     @Operation(
             operationId = "getWeeklyWorkoutGoal",
@@ -39,6 +41,22 @@ public class WeeklyWorkoutGoalController {
             @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
         return ResponseEntity.ok(
                 ApiResponse.ok(WeeklyWorkoutGoalResponse.from(service.get(member.memberId()))));
+    }
+
+    @Operation(
+            operationId = "getWeeklyWorkoutHistory",
+            summary = "주간 운동 목표 판정 이력",
+            description =
+                    "한국 시간 최근 30일 전부터 오늘까지와 겹치는 주의 확정 판정과 최초 목표 도달 운동 날짜를 돌려준다."
+                            + " achievedOn은 저장 목표에 인정 운동 누계가 처음 도달한 종료 날짜이며 판정 처리일이 아니다. 근거가 없거나 미판정이면 null이다."
+                            + " 목표·현재 진행은 조회하지 않는다. 이력 원천 조회 실패는 공통 오류로 전파하며 기존 목표 조회에 영향을 주지 않는다."
+                            + " 오류: MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원")
+    @GetMapping("/me/history")
+    public ResponseEntity<ApiResponse<WeeklyWorkoutHistoryResponse>> history(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
+        return ResponseEntity.ok(
+                ApiResponse.ok(
+                        WeeklyWorkoutHistoryResponse.from(historyQueries.get(member.memberId()))));
     }
 
     @Operation(

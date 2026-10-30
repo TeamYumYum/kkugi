@@ -41,6 +41,25 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to);
 
+    /**
+     * 종목별 최근 수행 기록의 후보(D30, S15P31E101-384). 본인의 삭제되지 않은 기록에서 종료 구성의 종목 가운데 완료 세트가 있는 것만, 시작 시각
+     * 내림차순·세션 ID 내림차순·종목 순번 오름차순으로 준다. 종목마다 첫 줄이 고를 기록이다.
+     */
+    @Query(
+            "select new com.ssafy.kkugi.domain.workout.model.WorkoutRecentCandidate(e.id, e.exerciseId, s.id, s.clientUuid, r.startedAt, r.endedAt)"
+                    + " from WorkoutRecordExercise e join e.record r join r.session s"
+                    + " where s.memberId = :memberId and s.deletedAt is null"
+                    + " and e.composition = com.ssafy.kkugi.domain.workout.model.WorkoutRecordComposition.PERFORMED"
+                    + " and e.exerciseId in :exerciseIds"
+                    + " and exists (select 1 from WorkoutRecordSet st where st.exercise = e"
+                    + " and st.status = com.ssafy.kkugi.domain.workout.model.WorkoutRecordSetStatus.COMPLETED)"
+                    + " order by r.startedAt desc, s.id desc, e.sortOrder")
+    List<WorkoutRecentCandidate> findOwnedRecentCandidates(
+            @Param("memberId") Long memberId, @Param("exerciseIds") List<Long> exerciseIds);
+
+    @Query("select e from WorkoutRecordExercise e left join fetch e.sets where e.id in :ids")
+    List<WorkoutRecordExercise> findExercisesWithSetsByIds(@Param("ids") List<Long> ids);
+
     @Query(
             "select s from WorkoutSession s join fetch s.record r left join fetch r.exercises"
                     + " where s.id = :id and s.memberId = :memberId and s.deletedAt is null")

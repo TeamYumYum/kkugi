@@ -20,6 +20,7 @@ import com.nyamnyam.core.network.generated.model.SocialLoginRequest
 import com.nyamnyam.core.network.service.AuthService
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.MemberService
+import com.nyamnyam.core.push.PushDeviceRegistrar
 import com.nyamnyam.feature.member.data.model.ActivityLevel
 import com.nyamnyam.feature.member.data.model.AvatarChangeResult
 import com.nyamnyam.feature.member.data.model.Gender
@@ -62,6 +63,9 @@ import kotlin.time.Duration.Companion.seconds
  *
  * @param startCheckTimeout 앱 시작 때 서버에 온보딩 여부를 묻고 기다리는 최대 시간. 넘으면 세션 값으로 고른다
  * @param logoutTimeout 로그아웃 때 서버 응답을 기다리는 최대 시간. 넘으면 기다리지 않고 로컬에서 로그아웃한다(4장 Q2)
+ * @param unregisterTimeout 로그아웃 때 알림 기기 해제를 기다리는 최대 시간. 서버 로그아웃과 따로 재서, 해제가 늦어도 서버 로그아웃은 나간다(리뷰 W3)
+ * @param pushDevices 알림 기기 등록·해제(REQ-MEMBER-12, S15P31E101-363 D5·D6). 온보딩을 마친 회원의 로그인 직후, 온보딩 완료 직후, 시작 분기에서
+ * 서버가 온보딩 완료라고 답한 직후 등록을 요청하고 기다리지 않는다. 실패해도 로그인·온보딩·홈 진입을 막지 않는다
  */
 class DefaultMemberRepository
     internal constructor(
@@ -74,6 +78,8 @@ class DefaultMemberRepository
         private val authSession: AuthSession,
         private val kakaoSignOut: KakaoSignOut,
         private val logoutTimeout: Duration,
+        private val unregisterTimeout: Duration,
+        private val pushDevices: PushDeviceRegistrar,
     ) : MemberRepository {
         @Inject
         constructor(
@@ -84,6 +90,7 @@ class DefaultMemberRepository
             sessionStore: MemberSessionStore,
             authSession: AuthSession,
             kakaoSignOut: KakaoSignOut,
+            pushDevices: PushDeviceRegistrar,
         ) : this(
             authService,
             memberService,
@@ -94,6 +101,8 @@ class DefaultMemberRepository
             authSession,
             kakaoSignOut,
             LOGOUT_TIMEOUT,
+            UNREGISTER_TIMEOUT,
+            pushDevices,
         )
 
         override suspend fun load(): List<String> = emptyList()
@@ -110,10 +119,14 @@ class DefaultMemberRepository
                     apiCall({ memberService.completeOnboarding(profile.toRequest()) }) { it.data }
                 } catch (e: ApiException) {
                     val result = e.toOnboardingResult()
-                    if (result == OnboardingResult.AlreadyOnboarded) markOnboarded()
+                    if (result == OnboardingResult.AlreadyOnboarded) {
+                        markOnboarded()
+                        requestPushSync()
+                    }
                     return result
                 }
             markOnboarded()
+            requestPushSync()
             return OnboardingResult.Completed(nickname = response.nickname)
         }
 
@@ -170,6 +183,7 @@ class DefaultMemberRepository
                 authSession.signOut(SignOutReason.NONE)
                 return LoginResult.Failure(LoginFailure.UNKNOWN)
             }
+            if (response.onboarded) requestPushSync()
             return LoginResult.Success(onboarded = response.onboarded)
         }
 
@@ -201,6 +215,7 @@ class DefaultMemberRepository
                     }
                 }
             if (serverOnboarded != null) saveSession { it.copy(onboarded = serverOnboarded) }
+            if (serverOnboarded == true) requestPushSync()
             val onboarded = serverOnboarded ?: sessionStore.read().onboarded
             return if (onboarded) StartDestination.HOME else StartDestination.ONBOARDING
         }
@@ -293,10 +308,16 @@ class DefaultMemberRepository
          * 마지막 제공자가 카카오이면 카카오 SDK 로그아웃도 부른다(4장 Q4-B). 결과를 기다리지 않고 실패는 무시한다. 구글은 부르지 않는다.
          */
         override suspend fun logout() {
-            val lastProvider = ignoringFailure { sessionStore.read().lastProvider }
+            val session = ignoringFailure { sessionStore.read() }
+            val lastProvider = session?.lastProvider
             authSession.loggingOut {
                 try {
                     withContext(Dispatchers.IO) {
+                        // 서버 로그아웃 전에 이 폰을 알림 기기에서 뺀다. 실패하거나 늦어도 로그아웃은 계속한다(docs/design/auth.md 5.4).
+                        // 해제는 따로 짧게 기다려 서버 로그아웃(리프레시 토큰 폐기)이 늘 나가게 한다. 온보딩 전 회원은 기기가 없으므로 건너뛴다(리뷰 W3)
+                        if (session?.onboarded == true) {
+                            withTimeoutOrNull(unregisterTimeout) { ignoringFailure { pushDevices.unregister() } }
+                        }
                         withTimeoutOrNull(logoutTimeout) { ignoringFailure { apiCallUnit { authService.logout() } } }
                     }
                 } finally {
@@ -334,6 +355,17 @@ class DefaultMemberRepository
         }
 
         override suspend fun takeWithdrawnNotice(): Boolean = authSession.consumeWithdrawnNotice()
+
+        /** 알림 기기 등록을 요청한다. 실패해도 로그인·온보딩·시작 분기의 결과를 바꾸지 않는다(S15P31E101-363 D3) */
+        private fun requestPushSync() {
+            try {
+                pushDevices.requestSync()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return
+            }
+        }
 
         /** 실패해도 로그아웃을 막지 않는 작업. 취소는 그대로 전한다 */
         private inline fun <T> ignoringFailure(block: () -> T): T? =
@@ -385,6 +417,7 @@ class DefaultMemberRepository
         private companion object {
             val START_CHECK_TIMEOUT = 3.seconds
             val LOGOUT_TIMEOUT = 3.seconds
+            val UNREGISTER_TIMEOUT = 1.seconds
 
             /** docs/design/auth.md 6장 */
             const val AUTH_SOCIAL_TOKEN_INVALID = "AUTH_SOCIAL_TOKEN_INVALID"

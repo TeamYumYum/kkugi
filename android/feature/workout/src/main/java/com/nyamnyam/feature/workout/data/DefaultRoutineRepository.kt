@@ -17,44 +17,72 @@ import com.nyamnyam.feature.workout.data.model.SetTarget
 import com.nyamnyam.feature.workout.data.model.WeightType
 import com.nyamnyam.feature.workout.data.model.toRequest
 import kotlinx.coroutines.CancellationException
-import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * [RoutineRepository] 구현. 사본 한 행에 계약 `RoutineResponse`를 JSON으로 보관한다(플랜 S15P31E101-114 Q1).
  * 읽을 수 없는 행(계약이 바뀐 옛 사본)은 건너뛰고 다음 갱신이 덮어쓴다.
  *
- * 앱 전체에 하나다(Singleton). 홈 진입의 전체 조회와 편집 화면의 쓰기가 겹칠 때, 늦게 도착한 전체 조회가 그사이 성공한
- * 쓰기를 되살리지 않도록 쓰기 세대 번호로 가린다(리뷰 A, D50). 쓰기를 잠금으로 네트워크 뒤에 줄 세우지는 않는다.
+ * 앱 전체에 하나다(Singleton). Workout 정리기도 같은 인스턴스로 사본을 지운다. 홈 진입의 전체 조회와 편집 화면의 쓰기가 겹칠 때,
+ * 늦게 도착한 전체 조회가 그사이 성공한 쓰기를 되살리지 않도록 세대 번호로 가린다(S15P31E101-114 리뷰 A, D50).
+ *
+ * 사본 행에는 받은 회원 ID를 두고 현재 회원의 행만 읽는다. 로그아웃 상태(현재 회원 ID 없음)에서는 아무것도 보이지 않고 받지도 않는다.
+ * 갱신과 쓰기는 요청을 시작한 회원과 세대를 잡고, 응답을 반영하기 전에 [lock] 안에서 다시 본다. 회원이 바뀌었거나 그사이 로그아웃
+ * 정리가 있었으면 사본을 건드리지 않는다(요구사항 2.9장, S15P31E101-393 리뷰 A·C). 네트워크 요청은 잠금 밖에서 하므로 줄 세우지 않는다.
+ *
+ * 잠금 안의 회원 조회는 같은 호출이 잠금 밖에서 이미 한 번 조회한 뒤라 로그인 상태 읽기(`AuthSession.load`)를 다시 하지 않는다.
+ * 그래서 `signOutLock`을 잡은 정리기가 이 잠금을 기다려도 교착하지 않는다.
  */
+@Singleton
 class DefaultRoutineRepository
     @Inject
     constructor(
         private val service: WorkoutService,
         private val dao: RoutineCacheDao,
+        private val currentMember: CurrentMemberIdProvider,
     ) : RoutineRepository {
-        /** 사본에 쓰기 결과를 반영할 때마다 올린다. 전체 조회는 시작 때 읽은 값과 다르면 응답을 버린다 */
-        private val writeGeneration = AtomicInteger()
+        /** 사본의 반영 판단과 변경을 묶는다. 아래 두 세대 번호는 이 잠금 안에서만 읽고 쓴다 */
+        private val lock = Mutex()
 
-        override suspend fun getRoutines(): List<Routine> = dao.getAll().mapNotNull { it.toRoutineOrNull() }
+        /** 쓰기 반영과 로그아웃 정리 때마다 올린다. 전체 조회는 시작 때 읽은 값과 다르면 응답을 버린다 */
+        private var generation = 0L
 
-        override suspend fun getRoutine(id: Long): Routine? = dao.getById(id)?.toRoutineOrNull()
+        /** 로그아웃 정리 때만 올린다(로그인 세대). 쓰기는 시작 때 읽은 값과 다르면 같은 회원이 다시 로그인했어도 반영하지 않는다 */
+        private var signOutGeneration = 0L
+
+        override suspend fun getRoutines(): List<Routine> {
+            val memberId = currentMember.currentMemberId() ?: return emptyList()
+            return dao.getAll(memberId).mapNotNull { it.toRoutineOrNull() }
+        }
+
+        override suspend fun getRoutine(id: Long): Routine? {
+            val memberId = currentMember.currentMemberId() ?: return null
+            return dao.getById(memberId, id)?.toRoutineOrNull()
+        }
 
         override suspend fun refreshRoutines() {
-            val generation = writeGeneration.get()
+            val memberId = currentMember.currentMemberId() ?: return
+            val started = lock.withLock { generation }
             val items = apiCall({ service.listRoutines() }) { it.data }.items
             if (items.distinctBy { it.id }.size != items.size) {
                 throw ApiException(status = null, code = ApiException.UNKNOWN, message = "같은 루틴이 두 번 왔다")
             }
-            // 받는 동안 본인 쓰기가 사본을 바꿨으면 이 응답은 낡았다. 버리고 다음 갱신에 맡긴다
-            if (writeGeneration.get() != generation) return
-            dao.replaceAll(items.map { it.toEntity() })
+            lock.withLock {
+                // 받는 동안 본인 쓰기나 로그아웃 정리가 사본을 바꿨으면 이 응답은 낡았다. 회원이 바뀌었으면 남의 것이다.
+                // 모두 버리고 다음 갱신에 맡긴다
+                if (generation != started || currentMember.currentMemberId() != memberId) return
+                dao.replaceAll(items.map { it.toEntity(memberId) })
+            }
         }
 
         override suspend fun createRoutine(draft: RoutineDraft): Routine {
+            val memberId = currentMember.currentMemberId()
+            val started = lock.withLock { signOutGeneration }
             val response = apiCall({ service.createRoutine(draft.toRequest()) }) { it.data }
-            dao.upsert(response.toEntity())
-            writeGeneration.incrementAndGet()
+            applyWrite(memberId, started) { dao.upsert(response.toEntity(it)) }
             return response.toRoutine()
         }
 
@@ -62,16 +90,50 @@ class DefaultRoutineRepository
             id: Long,
             draft: RoutineDraft,
         ): Routine {
-            val response = removingWhenNotFound(id) { apiCall({ service.replaceRoutine(id, draft.toRequest()) }) { it.data } }
-            dao.upsert(response.toEntity())
-            writeGeneration.incrementAndGet()
+            val memberId = currentMember.currentMemberId()
+            val started = lock.withLock { signOutGeneration }
+            val response =
+                removingWhenNotFound(memberId, started, id) {
+                    apiCall({ service.replaceRoutine(id, draft.toRequest()) }) { it.data }
+                }
+            applyWrite(memberId, started) { dao.upsert(response.toEntity(it)) }
             return response.toRoutine()
         }
 
         override suspend fun deleteRoutine(id: Long) {
-            removingWhenNotFound(id) { apiCallUnit { service.deleteRoutine(id) } }
-            dao.deleteById(id)
-            writeGeneration.incrementAndGet()
+            val memberId = currentMember.currentMemberId()
+            val started = lock.withLock { signOutGeneration }
+            removingWhenNotFound(memberId, started, id) { apiCallUnit { service.deleteRoutine(id) } }
+            applyWrite(memberId, started) { dao.deleteById(it, id) }
+        }
+
+        /**
+         * 로그아웃·탈퇴 정리(Workout 정리기)가 부른다. 세대를 올린 뒤 사본을 모두 지운다. 정리 전에 출발한 갱신·쓰기의 응답은 늦게 와도,
+         * 같은 회원이 그사이 다시 로그인했어도 버려진다(S15P31E101-393 리뷰 C)
+         */
+        suspend fun clearCopy() {
+            lock.withLock {
+                generation++
+                signOutGeneration++
+                dao.deleteAll()
+            }
+        }
+
+        /**
+         * 요청을 시작한 회원([memberId])의 사본을 바꾸고 세대를 올린다. 요청 중 로그아웃 정리가 있었거나([started]와 다름)
+         * 다른 회원으로 바뀌었으면 사본을 건드리지 않는다. 서버 쓰기는 이미 끝났으므로 호출자는 결과를 그대로 돌려준다
+         */
+        private suspend fun applyWrite(
+            memberId: Long?,
+            started: Long,
+            block: suspend (Long) -> Unit,
+        ) {
+            if (memberId == null) return
+            lock.withLock {
+                if (signOutGeneration != started || currentMember.currentMemberId() != memberId) return
+                block(memberId)
+                generation++
+            }
         }
 
         /**
@@ -79,6 +141,8 @@ class DefaultRoutineRepository
          * 계약의 `WORKOUT_ROUTINE_NOT_FOUND`만 해당한다. 경로가 없는 서버의 맨 404는 루틴 삭제가 아니므로 사본을 지우지 않는다
          */
         private suspend fun <T> removingWhenNotFound(
+            memberId: Long?,
+            started: Long,
             id: Long,
             block: suspend () -> T,
         ): T =
@@ -88,8 +152,7 @@ class DefaultRoutineRepository
                 throw e
             } catch (e: ApiException) {
                 if (e.code == ROUTINE_NOT_FOUND) {
-                    dao.deleteById(id)
-                    writeGeneration.incrementAndGet()
+                    applyWrite(memberId, started) { dao.deleteById(it, id) }
                 }
                 throw e
             }
@@ -97,7 +160,8 @@ class DefaultRoutineRepository
         private fun RoutineCacheEntity.toRoutineOrNull(): Routine? =
             runCatching { NetworkJson.decodeFromString<RoutineResponse>(payload).toRoutine() }.getOrNull()
 
-        private fun RoutineResponse.toEntity() = RoutineCacheEntity(id = id, payload = NetworkJson.encodeToString(this))
+        private fun RoutineResponse.toEntity(memberId: Long) =
+            RoutineCacheEntity(id = id, memberId = memberId, payload = NetworkJson.encodeToString(this))
 
         private companion object {
             const val ROUTINE_NOT_FOUND = "WORKOUT_ROUTINE_NOT_FOUND"
