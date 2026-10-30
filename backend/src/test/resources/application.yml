@@ -29,6 +29,13 @@ kkugi:
     google:
       token-info-uri: https://oauth2.googleapis.com/tokeninfo
       client-id: test-google-client-id
+  storage:
+    photo:
+      # 테스트는 S3 대신 빌드 디렉터리에 사진을 둔다(S15P31E101-387). S3 구현은 따로 스텁으로 검사한다
+      type: LOCAL
+      local:
+        dir: build/test-photos
+        public-base-url: http://localhost
 
 management:
   health:

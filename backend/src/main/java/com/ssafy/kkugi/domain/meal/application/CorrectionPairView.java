@@ -20,6 +20,7 @@ import java.util.List;
  * @param eatenAt 식사한 시각(한국 시간)
  * @param mealType 식사 구분의 이름. {@code BREAKFAST}, {@code LUNCH}, {@code DINNER}, {@code SNACK}
  * @param deleted 회원이 식사를 지웠는지
+ * @param photoUrl 사진을 읽을 주소. 페이지로 자른 뒤에 채운다. S3로 옮기기 전에 저장된 사진이면 없다(S15P31E101-387)
  */
 public record CorrectionPairView(
         long photoRecognitionId,
@@ -31,7 +32,8 @@ public record CorrectionPairView(
         boolean corrected,
         LocalDateTime eatenAt,
         String mealType,
-        boolean deleted) {
+        boolean deleted,
+        String photoUrl) {
 
     /**
      * @param foodId 음식 목록에 있는 음식이면 그 ID, 없으면 null
@@ -78,6 +80,22 @@ public record CorrectionPairView(
                 PhotoMealCorrection.isCorrected(candidates, items),
                 meal.getEatenAt(),
                 meal.getMealType().name(),
-                meal.isDeleted());
+                meal.isDeleted(),
+                null);
+    }
+
+    CorrectionPairView withPhotoUrl(String url) {
+        return new CorrectionPairView(
+                photoRecognitionId,
+                recognizedAt,
+                modelName,
+                modelVersion,
+                candidates,
+                items,
+                corrected,
+                eatenAt,
+                mealType,
+                deleted,
+                url);
     }
 }

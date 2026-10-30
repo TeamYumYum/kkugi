@@ -12,13 +12,13 @@ import com.ssafy.kkugi.domain.admin.model.CorrectionReviewRepository;
 import com.ssafy.kkugi.domain.admin.model.RejectReason;
 import com.ssafy.kkugi.domain.meal.model.Meal;
 import com.ssafy.kkugi.domain.meal.model.MealItem;
+import com.ssafy.kkugi.domain.meal.model.MealPhoto;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognition;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognitionRepository;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoReference;
 import com.ssafy.kkugi.domain.meal.model.MealRepository;
 import com.ssafy.kkugi.domain.meal.model.MealType;
 import com.ssafy.kkugi.domain.meal.model.PhotoFixtures;
-import com.ssafy.kkugi.domain.meal.model.PhotoFormat;
 import com.ssafy.kkugi.domain.meal.model.RecognitionCandidate;
 import com.ssafy.kkugi.domain.meal.model.RecognitionModel;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
@@ -191,7 +191,7 @@ class CorrectionPairStatsControllerTest {
                 recognitionRepository.save(
                         MealPhotoRecognition.recognized(
                                 MEMBER,
-                                PhotoFixtures.storedAsIs(PhotoFixtures.jpeg(), PhotoFormat.JPEG),
+                                MealPhoto.of(PhotoFixtures.jpeg()),
                                 new RecognitionModel("nyamnyam-vision", modelVersion, "Production"),
                                 List.of(
                                         RecognitionCandidate.unlisted(

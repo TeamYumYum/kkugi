@@ -5,7 +5,6 @@ import com.ssafy.kkugi.domain.admin.model.ReviewDecision;
 import com.ssafy.kkugi.domain.admin.model.ReviewedDecision;
 import com.ssafy.kkugi.domain.meal.application.CorrectionPairFilter;
 import com.ssafy.kkugi.domain.meal.application.CorrectionPairPage;
-import com.ssafy.kkugi.domain.meal.application.CorrectionPairPhoto;
 import com.ssafy.kkugi.domain.meal.application.CorrectionPairView;
 import com.ssafy.kkugi.domain.meal.application.MealCorrectionPairQueryService;
 import com.ssafy.kkugi.global.error.BusinessException;
@@ -82,18 +81,6 @@ public class CorrectionPairQueryService {
                                         reviewRepository
                                                 .findByPhotoRecognitionId(photoRecognitionId)
                                                 .orElse(null)))
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
-    }
-
-    /**
-     * 쌍의 사진. 위치 정보는 Meal이 지워서 준다.
-     *
-     * @throws BusinessException 검수 대상이 아니면 {@code NOT_FOUND}
-     */
-    @Transactional(readOnly = true)
-    public CorrectionPairPhoto findPhoto(long photoRecognitionId) {
-        return mealPairs
-                .findPairPhoto(photoRecognitionId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
     }
 }

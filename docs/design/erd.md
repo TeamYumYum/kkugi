@@ -150,7 +150,8 @@ erDiagram
         bigint id PK
         varchar format "JPEG, PNG, WEBP"
         int size_bytes "1-10485760"
-        mediumblob content "사진 바이트(S15P31E101-174 D1, 가정)"
+        varchar object_key UK "S3 객체 키 meal-photos/yyyy/MM/UUID.확장자. S3로 옮기기 전 사진은 없음(S15P31E101-387)"
+        mediumblob content "S3로 옮기기 전 사진의 바이트. 새 사진은 없음. S15P31E101-390이 지운다"
         datetime created_at
     }
     meal_photo_recognition {

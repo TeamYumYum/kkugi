@@ -2,7 +2,6 @@ package com.ssafy.kkugi.domain.meal.presentation.dto.response;
 
 import com.ssafy.kkugi.domain.meal.application.MealPhotoView;
 import com.ssafy.kkugi.domain.meal.model.RecognitionStatus;
-import com.ssafy.kkugi.domain.meal.presentation.MealPhotoRecognitionController;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -18,9 +17,13 @@ public record MealPhotoResponse(
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 RecognitionStatus status,
         @Schema(
-                        description = "사진 주소(서버 기준 경로). 같은 액세스 토큰으로 GET 하면 이미지 바이트가 온다",
+                        description =
+                                "사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 응답을 다시 받아 새"
+                                        + " 주소를 쓴다. S3로 옮기기 전에 저장된 사진이면 null이다",
+                        nullable = true,
                         requiredMode = Schema.RequiredMode.REQUIRED,
-                        example = "/api/v1/food-recognitions/42/photo")
+                        example =
+                                "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=...")
                 String photoUrl,
         @Schema(
                         description =
@@ -42,7 +45,7 @@ public record MealPhotoResponse(
         return new MealPhotoResponse(
                 photo.recognitionId(),
                 photo.status(),
-                MealPhotoRecognitionController.photoPath(photo.recognitionId()),
+                photo.photoUrl(),
                 photo.corrected(),
                 photo.candidates().stream().map(RecognitionCandidateResponse::from).toList());
     }

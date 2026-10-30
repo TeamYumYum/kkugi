@@ -2,7 +2,6 @@ package com.ssafy.kkugi.domain.meal.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ssafy.kkugi.domain.meal.model.ExifFixtures;
 import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodAmount;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
@@ -17,7 +16,6 @@ import com.ssafy.kkugi.domain.meal.model.MealType;
 import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
 import com.ssafy.kkugi.domain.meal.model.PhotoFixtures;
 import com.ssafy.kkugi.domain.meal.model.PhotoFormat;
-import com.ssafy.kkugi.domain.meal.model.PhotoGpsRemover;
 import com.ssafy.kkugi.domain.meal.model.RecognitionCandidate;
 import com.ssafy.kkugi.domain.meal.model.RecognitionFailure;
 import com.ssafy.kkugi.domain.meal.model.RecognitionModel;
@@ -55,12 +53,28 @@ class MealCorrectionPairQueryServiceTest {
     @Autowired private FoodRepository foodRepository;
     @Autowired private EntityManager entityManager;
 
+    /** 키 앞에 주소를 붙이기만 하는 저장소. 저장은 쓰지 않는다. */
+    private static final MealPhotoStorage URLS =
+            new MealPhotoStorage() {
+                @Override
+                public void store(String key, byte[] content, PhotoFormat format) {
+                    throw new UnsupportedOperationException();
+                }
+
+                @Override
+                public String readUrl(String key) {
+                    return "https://photos.test/" + key;
+                }
+            };
+
     private MealCorrectionPairQueryService service;
 
     @BeforeEach
     void fixedClock() {
         Clock clock = Clock.fixed(Instant.parse("2031-03-15T05:00:00Z"), MealQueryService.SEOUL);
-        service = new MealCorrectionPairQueryService(mealRepository, recognitionRepository, clock);
+        service =
+                new MealCorrectionPairQueryService(
+                        mealRepository, recognitionRepository, new MealPhotoUrls(URLS), clock);
     }
 
     // T1
@@ -311,48 +325,34 @@ class MealCorrectionPairQueryServiceTest {
         assertThat(service.findPair(Long.MAX_VALUE)).isEmpty();
     }
 
-    // T12
+    // T12. S15P31E101-387 T11. 사진은 저장소 주소로 주고, S3로 옮기기 전의 사진(GPS가 남았을 수 있음)은 주소를 주지 않는다
     @Test
-    void 사진은_대상_쌍만_GPS를_지워_돌려주고_원본은_그대로다() {
-        // GPS가 남은 사진은 S15P31E101-328 전에 저장된 사진이다
-        byte[] original = ExifFixtures.jpegWithGps();
-        MealPhotoRecognition target =
+    void 쌍의_사진_주소는_키가_있으면_저장소_주소이고_옛_사진이면_없다() {
+        MealPhotoRecognition stored =
                 recognitionRepository.save(
                         MealPhotoRecognition.recognized(
                                 MEMBER,
-                                PhotoFixtures.storedAsIs(original.clone(), PhotoFormat.JPEG),
+                                MealPhoto.of(PhotoFixtures.jpeg()),
                                 model("3"),
                                 List.of(candidate(1, "쌀밥", "0.9"))));
-        meal(target, YESTERDAY.atTime(12, 0), MealItem.unlisted("쌀밥").fromCandidate(1));
-        MealPhotoRecognition today =
+        meal(stored, YESTERDAY.atTime(12, 0), MealItem.unlisted("쌀밥").fromCandidate(1));
+        MealPhotoRecognition legacy =
                 recognitionRepository.save(
                         MealPhotoRecognition.recognized(
                                 MEMBER,
-                                PhotoFixtures.storedAsIs(original.clone(), PhotoFormat.JPEG),
+                                PhotoFixtures.legacy(),
                                 model("3"),
                                 List.of(candidate(1, "쌀밥", "0.9"))));
-        meal(today, TODAY.atTime(8, 0), MealItem.unlisted("쌀밥").fromCandidate(1));
+        meal(legacy, YESTERDAY.atTime(13, 0), MealItem.unlisted("쌀밥").fromCandidate(1));
         flush();
+        String key = stored.getPhoto().getObjectKey();
 
-        CorrectionPairPhoto photo = service.findPairPhoto(target.getId()).orElseThrow();
-
-        assertThat(photo.mediaType()).isEqualTo("image/jpeg");
-        assertThat(photo.content())
-                .isEqualTo(PhotoGpsRemover.remove(original, PhotoFormat.JPEG))
-                .hasSameSizeAs(original);
-        assertThat(ExifFixtures.hasGpsValue(photo.content())).isFalse();
-        int tiff = ExifFixtures.indexOf(photo.content(), new byte[] {'E', 'x', 'i', 'f', 0, 0}) + 6;
-        assertThat(ExifFixtures.ifd0(photo.content(), tiff))
-                .doesNotContainKey(ExifFixtures.GPS_INFO)
-                .containsKey(ExifFixtures.ORIENTATION);
-        assertThat(service.findPairPhoto(today.getId())).isEmpty();
-        entityManager.clear();
-        assertThat(
-                        recognitionRepository
-                                .findPhotoByIdAndMemberId(target.getId(), MEMBER)
-                                .orElseThrow()
-                                .getContent())
-                .isEqualTo(original);
+        assertThat(service.findPair(stored.getId()).orElseThrow().photoUrl())
+                .isEqualTo("https://photos.test/" + key);
+        assertThat(service.findPair(legacy.getId()).orElseThrow().photoUrl()).isNull();
+        assertThat(service.findPairs(THIS_MONTH, Set.of(), 0, 20).items())
+                .extracting(CorrectionPairView::photoUrl)
+                .containsExactly(null, "https://photos.test/" + key);
     }
 
     // 플랜 S15P31E101-283 T9. 탈퇴로 회원 ID를 지운 쌍도 같은 내용으로 검수 목록에 남는다(REQ-NF-09)
@@ -376,12 +376,11 @@ class MealCorrectionPairQueryServiceTest {
     // 플랜 S15P31E101-283 T10
     @Test
     void 탈퇴한_회원의_쌍도_상세와_사진을_돌려준다() {
-        byte[] original = ExifFixtures.jpegWithGps();
         MealPhotoRecognition target =
                 recognitionRepository.save(
                         MealPhotoRecognition.recognized(
                                 MEMBER,
-                                PhotoFixtures.storedAsIs(original.clone(), PhotoFormat.JPEG),
+                                MealPhoto.of(PhotoFixtures.jpeg()),
                                 model("3"),
                                 List.of(candidate(1, "쌀밥", "0.9"))));
         meal(target, YESTERDAY.atTime(12, 0), MealItem.unlisted("김밥").fromCandidate(1));
@@ -391,9 +390,8 @@ class MealCorrectionPairQueryServiceTest {
         forgetMember();
 
         assertThat(service.findPair(target.getId())).contains(before);
-        CorrectionPairPhoto photo = service.findPairPhoto(target.getId()).orElseThrow();
-        assertThat(photo.content()).isEqualTo(PhotoGpsRemover.remove(original, PhotoFormat.JPEG));
-        assertThat(ExifFixtures.hasGpsValue(photo.content())).isFalse();
+        assertThat(before.photoUrl())
+                .isEqualTo("https://photos.test/" + target.getPhoto().getObjectKey());
     }
 
     // 플랜 S15P31E101-283 T11. 이미 검수한 쌍은 사진 인식 ID로 빠지므로 비식별화한 뒤에도 검수 결과와의 연결이 유지된다

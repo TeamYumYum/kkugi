@@ -6,3 +6,7 @@ kkugi:
       # 결과는 mode(RECOGNIZED·FAILED·TIMEOUT), 후보는 foods(seed에 있는 이름 1~3개), 응답 지연은 delay로 바꾼다
       fake:
         enabled: true
+  storage:
+    photo:
+      # S3 대신 임시 디렉터리에 사진을 두고 /api/local-photos/로 인증 없이 내려준다(S15P31E101-387)
+      type: LOCAL
