@@ -30,7 +30,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.nyamnyam.feature.workout.data.model.SessionRest
 import com.nyamnyam.feature.workout.data.rest.RestAlertState
 import com.nyamnyam.feature.workout.data.rest.RestEndNotifier
 import kotlinx.coroutines.delay
@@ -84,17 +87,13 @@ fun WorkoutSessionRoute(
     var now by remember { mutableStateOf(Instant.now()) }
     val rest = uiState.session?.rest
     val haptic = LocalHapticFeedback.current
-    LaunchedEffect(rest) {
-        while (rest != null) {
-            now = Instant.now()
-            if (rest.isOver(now)) {
-                // 화면이 보이지 않던 사이(회전 등) 알림이 이미 알렸으면 햅틱을 주지 않는다(리뷰 E)
-                if (RestAlertState.claimForScreen(rest.endsAt.toEpochMilli())) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                viewModel.onRestFinished()
-                break
-            }
-            // 다음 초 경계에서 다시 계산한다
-            delay(MILLIS_PER_SECOND - now.toEpochMilli() % MILLIS_PER_SECOND)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(rest, lifecycle) {
+        if (rest == null) return@LaunchedEffect
+        runRestCountdown(lifecycle, rest, Instant::now, onTick = { now = it }) {
+            // 화면이 보이지 않던 사이(회전·백그라운드) 알림이 이미 알렸으면 햅틱을 주지 않는다(리뷰 E)
+            if (RestAlertState.claimForScreen(rest.endsAt.toEpochMilli())) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            viewModel.onRestFinished()
         }
     }
     WorkoutSessionScreen(
@@ -162,6 +161,34 @@ fun WorkoutSessionRoute(
 }
 
 private const val MILLIS_PER_SECOND = 1000L
+
+/**
+ * 화면이 RESUMED인 동안만 초마다 [onTick]을 부르고, 휴식이 끝나면 [onOver]를 한 번 부른다.
+ * 멈춘 동안(앱이 뒤에 있음, 다른 탭, 회전 사이)은 돌지 않아 그사이 끝난 휴식은 알림 경로가 차지한다(S15P31E101-398).
+ * 다시 RESUMED가 되면 지금 시각으로 바로 다시 계산하므로, 지난 휴식은 그때 [onOver]로 끝난다
+ */
+internal suspend fun runRestCountdown(
+    lifecycle: Lifecycle,
+    rest: SessionRest,
+    now: () -> Instant,
+    onTick: (Instant) -> Unit,
+    onOver: () -> Unit,
+) {
+    var over = false
+    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        while (!over) {
+            val current = now()
+            onTick(current)
+            if (rest.isOver(current)) {
+                over = true
+                onOver()
+            } else {
+                // 다음 초 경계에서 다시 계산한다
+                delay(MILLIS_PER_SECOND - current.toEpochMilli() % MILLIS_PER_SECOND)
+            }
+        }
+    }
+}
 
 /** 알림이 꺼져 있으면 그것이 먼저다. 채널은 처음 알릴 때 만들므로 없으면 켜진 것으로 본다. 정확한 알람은 API 31 이상에서만 따로 허용한다 */
 internal fun restAlertPermission(context: Context): RestAlertPermission {
