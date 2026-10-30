@@ -26,19 +26,19 @@
 - 앱 서버: 관측 서버 방화벽이 앱 서버 프라이빗 IP에 9090·3100·4317을 열어 두었다. OTel agent jar는 1단계에서 받는다.
 - 데이터 서버: ufw는 22만 허용하고(`sudo ufw status`), MySQL·Redis·MLflow는 `127.0.0.1`에만 떠 있다(`ss -ltn`). 포트를 열지 않는다. 터널 사용자 `kkugi-tunnel`의 `authorized_keys`에 앱 서버 터널 공개키가 포트 포워딩 제한 옵션으로 들어 있다.
 - 앱 서버(터널): `.env`에 `DATA_TUNNEL_HOST`·`DATA_TUNNEL_KEY`·`DATA_TUNNEL_KNOWN_HOSTS`가 있고 키 파일이 그 경로에 있다(권한 600). **app-server overlay는 profile과 관계없이 이 세 값을 먼저 검사하므로**, 과도기 서버에 이 compose를 올리기 전에 키부터 만든다(infra/README.md). `sudo iptables`는 어느 서버에서도 직접 쓰지 않는다(SSAFY 공지).
-- 이번 배포에 마이그레이션이 있으면 **하위 호환 여부**를 MR 본문에서 확인했다. 비호환이면 롤백 Runbook B 절차를 먼저 읽는다.
-- 팀 채널에 배포 예고를 올렸다(파이프라인 경로에서는 `main` 병합 예고가 배포 예고다). 데모 직전이면 [데모 Runbook](./demo.md)의 D-1 항목을 먼저 끝낸다.
+- 이번 배포에 마이그레이션이 있으면 **하위 호환 여부**를 MR 본문에서 확인했다. 비호환이면 롤백 Runbook B 절차(DB 백업 복원과 코드 되돌리기)를 먼저 읽는다.
+- 팀 채널에 배포 예고를 올렸다(파이프라인 경로에서는 `main` 병합 예고가 배포 예고다). 데모 직전이면 [데모 Runbook](./demo.md)의 D-1 항목(태그·배포·리허설)을 먼저 끝낸다.
 
 ## 권한
 
-- 파이프라인 배포(기본 경로): `main`에 병합하는 사람(Maintainer). 병합이 곧 배포이므로 병합 전에 채널에 예고하고, 데모 직전에는 병합하지 않는다.
+- 파이프라인 배포(기본 경로): `main`에 병합하는 사람(Maintainer). 병합이 곧 배포이므로 병합 전에 채널에 예고한다. 데모 직전에는 병합하지 않는다.
 - 서버 SSH(인프라 담당). `infra/.env` 읽기(인프라 담당, 필요 시 백엔드 공통 담당). 담당은 [역할 분배](../../roles.md).
 - 태그 Push는 팀장(Git 컨벤션 4장).
 
 ## 절차 — 앱 서버
 
-기본 경로는 **파이프라인**이다. 서버 경로(`backend/`·`ai/`·`web/`·`infra/`·`.gitlab-ci.yml`)가 바뀐 병합이 `main`에 들어오면 `main` 파이프라인의 `deploy` 작업이 자동으로 돌아 앱 서버의 배포 Runner가 `infra/deploy.sh`로 아래 1~7단계를 그대로 실행한다
-(infra/README.md CI 절). 8단계 스모크는 사람이 한다. 파이프라인을 쓸 수 없을 때는 앱 서버에서 직접 같은 스크립트를 돌린다.
+기본 경로는 **파이프라인**이다. 서버 경로(`backend/`·`ai/`·`web/`·`infra/`·`.gitlab-ci.yml`)가 바뀐 병합이 `main`에 들어오면 `main` 파이프라인의 `deploy` 작업이 자동으로 돈다.
+그러면 앱 서버의 배포 Runner가 `infra/deploy.sh`로 아래 1~7단계를 그대로 실행한다(infra/README.md CI 절). 8단계 스모크는 사람이 한다. 파이프라인을 쓸 수 없을 때는 앱 서버에서 직접 같은 스크립트를 돌린다.
 
 ```bash
 cd ~/kkugi && sh infra/deploy.sh <태그 또는 커밋>
@@ -56,7 +56,7 @@ cd ~/kkugi && sh infra/deploy.sh <태그 또는 커밋>
    sh infra/observability/otel/download-agent.sh    # 이미 있으면 "이미 있음"
    ```
 
-2. **DB 백업**. 롤백의 전제다. DB는 데이터 서버에 있지만 앱 서버에서 터널(`data-tunnel`)을 거쳐 뜬다. 파일명에 커밋과 시각을 넣고,
+2. **DB 백업**. 롤백의 전제다. DB는 데이터 서버에 있지만 앱 서버에서 터널(`data-tunnel`)을 거쳐 뜬다. 파일명에 커밋과 시각을 넣는다.
    이진 열(`meal_photo.content`)이 있어 `--hex-blob`을 쓴다. 스크립트는 끝줄 `Dump completed`가 없으면 파일을 지우고 멈춘다.
 
    ```bash
@@ -88,9 +88,9 @@ cd ~/kkugi && sh infra/deploy.sh <태그 또는 커밋>
    docker compose --env-file infra/.env ps
    ```
 
-   backend 컨테이너를 다시 만들면 Spring이 다시 뜰 때까지 `/api`가 502를 낸다. 2026-10-29에 외부에서 1초마다 잰 끊김은 42초(배포 로그 `backend UP (46초)`는 5초 간격 확인값)였고, S15P31E101-338의 AOT 캐시와 OTel 계측 축소(쓰는 것만 켬) 적용 뒤 기동은 25초로 줄었다(OTel 에이전트 유지 기준. 배포 끊김은 적용 뒤 첫 배포에서 다시 잰다). nginx reload를 해도 이 시간은 줄지 않는다.
+   backend 컨테이너를 다시 만들면 Spring이 다시 뜰 때까지 `/api`가 502를 낸다. 외부에서 1초마다 잰 끊김은 42초였다(2026-10-29. 배포 로그 `backend UP (46초)`는 5초 간격 확인값이다). AOT 캐시와 OTel 계측 축소(쓰는 것만 켬)를 적용한 뒤 기동은 25초로 줄었다(S15P31E101-338. OTel 에이전트 유지 기준이다. 배포 끊김은 적용 뒤 첫 배포에서 다시 잰다). nginx reload를 해도 이 시간은 줄지 않는다.
    reload는 backend IP가 바뀌었을 때 502가 계속되는 것을 막을 뿐이다. 이미지 빌드는 AOT 캐시 연습 실행만큼 길어지지만 옛 backend가 도는 동안이라 끊김에 들어가지 않는다. 마이그레이션이 있는 배포는 더 길 수 있으므로 데모 직전에는 배포하지 않는다. 새 버전이 켜지지 못하는 장애(10-27)는 블루그린(S15P31E101-241 후속, 아직 없음)으로 막을 계획이다.
-   backend 프로세스가 갑자기 죽으면(OOM 즉시 종료 등) `restart: unless-stopped`가 같은 초에 다시 켜고, 끊김은 기동 시간과 같다(2026-10-29 호스트 `kill -9` 실측 41초, 컨테이너 IP가 같아 nginx reload 불필요).
+   backend 프로세스가 갑자기 죽으면(OOM 즉시 종료 등) `restart: unless-stopped`가 같은 초에 다시 켠다. 이때 끊김은 기동 시간과 같다(2026-10-29 호스트 `kill -9` 실측 41초). 컨테이너 IP가 같으므로 nginx reload는 필요 없다.
    **주의**: `docker kill`·`docker stop`으로 멈춘 컨테이너는 Docker가 사람이 멈춘 것으로 보아 재시작하지 않는다. 죽음을 실험하려면 호스트에서 Java 프로세스에 `kill -9`를 보낸다. 2026-10-29에 `docker kill`로 실험해 5분 넘게 끊긴 적이 있다.
 
 6. **마이그레이션 확인**. backend 기동 로그에서 마이그레이션 적용 줄과 오류 유무를 본다. 적용 실패는 기동 실패이므로 backend 컨테이너가 재시작을 반복한다.
@@ -111,7 +111,7 @@ cd ~/kkugi && sh infra/deploy.sh <태그 또는 커밋>
    curl -s -o /dev/null -w '%{http_code}\n' https://<APP_DOMAIN>/api/v1/members/me   # 401 (인증 없이 호출)
    ```
 
-   관측: 관측 서버에 SSH 터널(`ssh -L 3000:127.0.0.1:3000 <관측 서버>`)을 켜고 `http://localhost:3000` Explore에서 Loki `{service="kkugi-backend"}`에 방금 기동 로그가 보이는지 본다.
+   관측: 관측 서버에 SSH 터널(`ssh -L 3000:127.0.0.1:3000 <관측 서버>`)을 켠다. 그다음 `http://localhost:3000` Explore에서 Loki `{service="kkugi-backend"}`에 방금 기동 로그가 보이는지 본다.
    MLflow UI는 데이터 서비스가 있는 서버의 `127.0.0.1:5000`에서 연다(SSH 터널).
 
 8. **스모크**. 데모 계정으로 핵심 여정을 한 번 돈다. MVP 단계에 맞춰 늘린다.
@@ -123,12 +123,24 @@ cd ~/kkugi && sh infra/deploy.sh <태그 또는 커밋>
 
 ## 절차 — 데이터 서버(16GB)
 
-배포할 것은 compose 정의와 이미지 버전뿐이다(애플리케이션 코드는 앱 서버에서 빌드한다). 1단계(커밋 확정, jar는 받지 않는다) → 2단계(DB 백업, 이 서버에서) → 4단계(설정 검사) → `docker compose --env-file infra/.env up -d` → `ps`에서 mysql·redis·mlflow·gitlab-runner가 `running`. Runner는 프로젝트 Settings → CI/CD → Runners에서 online인지 본다.
-MySQL·Redis를 다시 만든 배포면 앱 서버의 터널과 backend health(7단계)도 다시 본다. 앱 서버에서 터널 상태는 `docker compose --env-file infra/.env ps data-tunnel`이 `healthy`.
+배포할 것은 compose 정의와 이미지 버전뿐이다(애플리케이션 코드는 앱 서버에서 빌드한다). 다음 순서로 진행한다. 단계 번호는 앱 서버 절차의 번호다.
+
+- 1단계(커밋 확정)를 한다. jar는 받지 않는다.
+- 2단계(DB 백업)를 이 서버에서 한다.
+- 4단계(설정 검사)를 한다.
+- `docker compose --env-file infra/.env up -d`를 실행한다.
+- `ps`에서 mysql·redis·mlflow·gitlab-runner가 `running`인지 본다.
+
+Runner는 프로젝트 Settings → CI/CD → Runners에서 online인지 본다.
+MySQL·Redis를 다시 만든 배포면 앱 서버의 터널과 backend health(7단계)도 다시 본다. 터널 상태는 앱 서버에서 `docker compose --env-file infra/.env ps data-tunnel`이 `healthy`인지로 확인한다.
 
 ## 데이터 서비스를 16GB로 옮기기(한 번)
 
-전제: 데이터 서버에 저장소와 `infra/.env`(`COMPOSE_FILE`은 data-server, MySQL·Redis·DB 값은 앱 서버와 같은 값)가 있고 데이터 서비스가 `127.0.0.1`에 떠 있다. 앱 서버에 터널 키와 `.env`의 `DATA_TUNNEL_*`이 있고, 터널을 미리 띄워 세 포트가 통하는 것을 확인했다(`docker compose --env-file infra/.env --profile tunnel up -d --build data-tunnel` → `healthy`는 Redis 왕복이 통한다는 뜻이다. MySQL·MLflow는 아래 명령으로 따로 본다).
+전제는 다음과 같다.
+
+- 데이터 서버에 저장소와 `infra/.env`가 있고, 데이터 서비스가 `127.0.0.1`에 떠 있다. 이 `infra/.env`의 `COMPOSE_FILE`은 data-server이고, MySQL·Redis·DB 값은 앱 서버와 같은 값이다.
+- 앱 서버에 터널 키와 `.env`의 `DATA_TUNNEL_*`이 있다.
+- 터널을 미리 띄워 세 포트가 통하는 것을 확인했다. `docker compose --env-file infra/.env --profile tunnel up -d --build data-tunnel` → `healthy`는 Redis 왕복이 통한다는 뜻이다. MySQL·MLflow는 아래 명령으로 따로 본다.
 
 ```bash
 docker compose --env-file infra/.env exec -T mysql sh -c 'mysqladmin ping -h data-tunnel -u root -p"$MYSQL_ROOT_PASSWORD"'   # mysqld is alive
@@ -153,7 +165,7 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
    ```
 
 3. PC를 거쳐 데이터 서버로 복사한다(계정이 달라 서버 사이 직접 전송이 없다). `scp <앱>:~/backup/<파일> . && scp <파일> <데이터>:~/backup/`
-4. 데이터 서버에서 복원한다. 빈 볼륨의 MySQL은 첫 기동에서 초기화에 수십 초가 걸리므로 `--wait`로 healthy까지 기다린 뒤 넣는다. 사진 행이 커서 클라이언트 패킷 상한을 올린다. 복원 뒤 행 수가 2단계와 같아야 하고, `flyway_schema_history`가 있어야 backend가 마이그레이션을 다시 돌리지 않는다.
+4. 데이터 서버에서 복원한다. 빈 볼륨의 MySQL은 첫 기동에서 초기화에 수십 초가 걸리므로 `--wait`로 healthy까지 기다린 뒤 넣는다. 사진 행이 커서 클라이언트 패킷 상한을 올린다. 복원 뒤 행 수가 2단계와 같아야 한다. `flyway_schema_history`가 있어야 backend가 마이그레이션을 다시 돌리지 않는다.
 
    ```bash
    docker compose --env-file infra/.env up -d --wait
@@ -166,9 +178,9 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 
 5. 앱 서버 `infra/.env`를 고친다. `COMPOSE_PROFILES=tunnel`, `DB_HOST=data-tunnel`, `REDIS_HOST=data-tunnel`, `MLFLOW_TRACKING_URI=http://data-tunnel:5000`(`DB_PORT`·`REDIS_PORT`는 비워 기본값).
 6. 앱 서버의 옛 데이터 컨테이너를 내린다(볼륨은 남는다). `docker compose --env-file infra/.env --profile data rm -s -f mysql redis mlflow`
-7. 앱 서버를 다시 띄우고 7단계 health와 8단계 스모크를 돈다. `docker compose --env-file infra/.env up -d` → `ps`에서 data-tunnel `healthy`, backend 기동 로그에 마이그레이션 "No migration necessary"(새 마이그레이션이 없을 때). MLflow 실험·모델 목록이 이전 전과 같은지 터널로 본다.
-   **backend 컨테이너를 다시 만들었으므로 `docker compose --env-file infra/.env exec nginx nginx -s reload`를 한 번 한다.** nginx는 기동 때 `backend`의 IP를 한 번만 찾아 두므로, backend가 새 IP를 받으면 reload 전까지 `/api`가 502다(2026-10-23 이전 때 겪음).
-8. 되돌리기(문제가 있을 때): **이전 뒤에 들어온 쓰기는 사라진다.** 되돌리기 전에 데이터 서버에서 2단계와 같이 덤프를 하나 더 떠 두고, 팀에 다시 로그인이 한 번 더 필요하다고 알린다. 앱 서버 `.env`를 `COMPOSE_PROFILES=data`와 주소 세 줄 비움으로 원복하고 `docker compose --env-file infra/.env --profile tunnel rm -s -f data-tunnel && docker compose --env-file infra/.env up -d`. 옛 볼륨이 남아 있어 이전 직전 상태로 돌아간다. 이전 뒤 쓰기를 살려야 하면 [롤백 Runbook](./rollback.md) 절차 C를 따른다.
+7. 앱 서버를 다시 띄우고 7단계 health와 8단계 스모크를 돈다. `docker compose --env-file infra/.env up -d`를 실행한 뒤 `ps`에서 data-tunnel이 `healthy`인지 본다. 새 마이그레이션이 없으면 backend 기동 로그에 마이그레이션 "No migration necessary"가 나오는지 본다. MLflow 실험·모델 목록이 이전 전과 같은지 터널로 본다.
+   **backend 컨테이너를 다시 만들었으므로 `docker compose --env-file infra/.env exec nginx nginx -s reload`를 한 번 한다.** nginx는 기동 때 `backend`의 IP를 한 번만 찾아 둔다. 그래서 backend가 새 IP를 받으면 reload 전까지 `/api`가 502를 낸다(2026-10-23 이전 때 겪음).
+8. 되돌리기(문제가 있을 때): **이전 뒤에 들어온 쓰기는 사라진다.** 되돌리기 전에 데이터 서버에서 2단계와 같이 덤프를 하나 더 떠 둔다. 팀에는 다시 로그인이 한 번 더 필요하다고 알린다. 앱 서버 `.env`를 `COMPOSE_PROFILES=data`와 주소 세 줄 비움으로 원복한다. 그다음 `docker compose --env-file infra/.env --profile tunnel rm -s -f data-tunnel && docker compose --env-file infra/.env up -d`를 실행한다. 옛 볼륨이 남아 있어 이전 직전 상태로 돌아간다. 이전 뒤 쓰기를 살려야 하면 [롤백 Runbook](./rollback.md) 절차 C를 따른다. 절차 C에서는 실제 사용자 데이터가 있으면 되돌리지 않고 앞으로 고친다. 데모 데이터만 있으면 팀 합의 후 절차 B로 간다.
 9. 일주일쯤 문제가 없으면 앱 서버의 옛 볼륨을 지운다. `docker volume rm nyamnyam_mysql-data nyamnyam_redis-data nyamnyam_mlflow-data`
 
 ## 중단 조건
@@ -193,7 +205,15 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 | 알림 발송 | 기동 로그 `FCM 알림 발송: 켜짐`, Prometheus `kkugi_notification_fcm_enabled == 1`. 켜짐은 키를 읽었다는 뜻일 뿐이므로, 알림이 나간 뒤 `kkugi_notification_fcm_deliveries_total{result="failure"}`가 늘지 않는지도 본다. 아래 "FCM 서비스 계정 키" 절 |
 | 스모크 | 단계별 여정 통과 |
 | 채널 기록 | 커밋·태그·시각·결과 |
-| 옛 식사 사진 이관(S15P31E101-390, 처음 한 번) | health가 UP이 된 **뒤에** backend 로그에 `옛 식사 사진 이관을 마쳤다`가 나온다. 실패와 중단이 0이어야 하고, 데이터 서버 MySQL에서 `select count(*) from meal_photo where object_key is null`이 건너뛴 수(GPS 확인 불가)와 같아야 한다. 실패나 중단이 있으면 로그의 원인(대개 S3 키·권한)을 고친 뒤 `docker compose --env-file infra/.env restart backend`로 다시 시작하면 남은 사진만 이어서 옮긴다. 가리키는 곳 없는 객체가 있으면 로그의 `key`를 기록해 둔다. 옮길 사진이 없으면 로그가 남지 않는다 |
+| 옛 식사 사진 이관(S15P31E101-390, 처음 한 번) | health가 UP이 된 **뒤에** backend 로그에 `옛 식사 사진 이관을 마쳤다`가 나온다. 나머지 기준은 표 아래 목록 |
+
+옛 식사 사진 이관(처음 한 번)에서는 다음도 확인한다.
+
+- 실패와 중단이 0이어야 한다.
+- 데이터 서버 MySQL에서 `select count(*) from meal_photo where object_key is null`이 건너뛴 수(GPS 확인 불가)와 같아야 한다.
+- 실패나 중단이 있으면 로그의 원인(대개 S3 키·권한)을 고친다. 그 뒤 `docker compose --env-file infra/.env restart backend`로 다시 시작하면 남은 사진만 이어서 옮긴다.
+- 가리키는 곳 없는 객체가 있으면 로그의 `key`를 기록해 둔다.
+- 옮길 사진이 없으면 로그가 남지 않는다.
 
 ## FCM 서비스 계정 키
 
