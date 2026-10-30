@@ -234,3 +234,28 @@
   align-items: center;
   gap: 12px;
 }
+
+/* 검수 현황(S15P31E101-320). 건수와 수정률을 한 줄 격자로 놓는다 */
+.statsTitle {
+  margin: 0;
+  font-size: var(--t6);
+  font-weight: 700;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+.stats dt {
+  color: var(--fg-neutral-muted);
+  font-size: var(--t4);
+}
+
+.stats dd {
+  margin: 4px 0 0;
+  font-size: var(--t6);
+  font-weight: 700;
+}
