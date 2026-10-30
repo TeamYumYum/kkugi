@@ -120,6 +120,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/members/me/devices/{installId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 알림 기기 등록
+         * @description 이 폰의 Firebase 설치 ID와 FCM 토큰을 알림을 받을 기기로 등록한다. 같은 설치 ID가 있으면 주인과 토큰을 바꾸고, 같은 토큰이 다른 설치 ID에 있으면 그 기기를 지운다. 같은 요청을 다시 보내도 결과가 같다. 오류: INVALID_INPUT 400(설치 ID 형식, 빈 토큰, 512자 넘는 토큰), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원), UNAUTHORIZED 401, MEMBER_WITHDRAWN 401(탈퇴한 회원, 등록 중 탈퇴가 먼저 끝난 경우 포함)
+         */
+        put: operations["register"];
+        post?: never;
+        /**
+         * 알림 기기 해제
+         * @description 이 폰을 알림을 받을 기기에서 뺀다. 폰은 로그아웃 API를 부르기 직전에 부른다. 없거나 다른 회원의 기기면 아무것도 바꾸지 않고 성공한다. 오류: INVALID_INPUT 400(설치 ID 형식), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원), UNAUTHORIZED 401, MEMBER_WITHDRAWN 401(탈퇴한 회원)
+         */
+        delete: operations["unregister"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workout-sessions": {
         parameters: {
             query?: never;
@@ -528,6 +552,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/weekly-workout-goal/me/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 주간 운동 목표 판정 이력
+         * @description 한국 시간 최근 30일 전부터 오늘까지와 겹치는 주의 확정 판정과 최초 목표 도달 운동 날짜를 돌려준다. achievedOn은 저장 목표에 인정 운동 누계가 처음 도달한 종료 날짜이며 판정 처리일이 아니다. 근거가 없거나 미판정이면 null이다. 목표·현재 진행은 조회하지 않는다. 이력 원천 조회 실패는 공통 오류로 전파하며 기존 목표 조회에 영향을 주지 않는다. 오류: MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
+         */
+        get: operations["getWeeklyWorkoutHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/growth/me": {
         parameters: {
             query?: never;
@@ -537,7 +581,7 @@ export interface paths {
         };
         /**
          * 내 성장 결과 조회
-         * @description 꾸기를 받았는지, 식단·운동 스트릭, 이번 주(한국 시간 월요일부터 오늘까지) 하루 판정 결과를 돌려준다. 꾸기를 받기 전이면 started=false와 0을 돌려준다. 오류: UNAUTHORIZED 401(토큰 없음·무효), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원)
+         * @description 꾸기를 받았는지, 식단·운동 스트릭, 이번 주(한국 시간 월요일부터 오늘까지) 하루 판정 결과를 돌려준다. today와 저장된 뱃지 정의·획득 시각(+09:00), 최근 최대 31일의 식단·주간 판정 path를 함께 반환한다. 판정 없음과 미달성은 구분하며 조회가 지급·판정을 만들지 않는다. 운동 날짜는 Workout, 목표 도달 날짜는 Coaching 조회를 사용한다. 꾸기를 받기 전이면 started=false와 0을 돌려준다. 오류: UNAUTHORIZED 401(토큰 없음·무효), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원)
          */
         get: operations["me"];
         put?: never;
@@ -1031,6 +1075,18 @@ export interface components {
              */
             avatar: "FRONT" | "IDLE" | "SMILE" | "SPARK" | "WINK" | "WOW" | "CALM" | "CURIOUS";
         };
+        MemberDeviceRequest: {
+            /**
+             * @description FCM이 이 설치에 발급한 등록 토큰
+             * @example fJ3k9...:APA91bH...
+             */
+            fcmToken: string;
+        };
+        ApiResponseVoid: {
+            success?: boolean;
+            data?: unknown;
+            error?: components["schemas"]["ErrorDetail"];
+        };
         WorkoutSessionExerciseRequest: {
             /**
              * Format: int32
@@ -1513,11 +1569,6 @@ export interface components {
              */
             recalculate: boolean;
         };
-        ApiResponseVoid: {
-            success?: boolean;
-            data?: unknown;
-            error?: components["schemas"]["ErrorDetail"];
-        };
         RefreshTokenRequest: {
             /** @description 리프레시 토큰 */
             refreshToken: string;
@@ -1946,6 +1997,39 @@ export interface components {
              */
             recordedOn: string | null;
         };
+        ApiResponseWeeklyWorkoutHistoryResponse: {
+            success?: boolean;
+            data?: components["schemas"]["WeeklyWorkoutHistoryResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        WeeklyWorkoutGoalHistoryWeek: {
+            /**
+             * Format: date
+             * @description 해당 주의 월요일. 한국 시간
+             */
+            weekStartDate: string;
+            /** @description 저장된 판정의 달성 여부. 판정이 없으면 null. 현재 진행의 progress.achieved와 다르다 */
+            achieved: boolean | null;
+            /**
+             * Format: date
+             * @description 저장 목표에 인정 운동의 날짜순 누계가 처음 도달한 한국 종료 날짜. 확정 달성이 아니거나 근거가 부족하면 null. 판정 처리일·업로드일·복구일로 추측하지 않는다. 표시 범위 밖이어도 해당 주 안이면 반환한다
+             */
+            achievedOn: string | null;
+        };
+        WeeklyWorkoutHistoryResponse: {
+            /**
+             * Format: date
+             * @description 범위 시작일. 한국 시간 오늘의 30일 전. 양 끝 포함
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description 범위 종료일. 한국 시간 오늘
+             */
+            to: string;
+            /** @description 범위와 겹치는 최대 6개 주. 주 시작일 오름차순 */
+            weeks: components["schemas"]["WeeklyWorkoutGoalHistoryWeek"][];
+        };
         ApiResponseRoutineListResponse: {
             success?: boolean;
             data?: components["schemas"]["RoutineListResponse"];
@@ -2101,6 +2185,64 @@ export interface components {
             /** @description 이번 주(한국 시간 월요일부터 오늘까지) 판정이 끝난 날의 결과. 날짜순. 판정이 없는 날은 넣지 않는다 */
             thisWeek: components["schemas"]["DayResultResponse"][];
         };
+        GrowthBadgeResponse: {
+            /** @description 표시명과 독립적인 뱃지 종류 코드 */
+            code: string;
+            /** @description 뱃지 표시명 */
+            name: string;
+            /** @description 뱃지 설명 */
+            description: string;
+            /** @description 저장된 분류 코드. 현재 DIET */
+            category: string;
+            /** @description 저장된 조건 종류 코드. 현재 STREAK_DAYS */
+            conditionKind: string;
+            /**
+             * Format: int32
+             * @description 해당 조건의 기준값. 현재 식단 연속 달성 일수
+             */
+            threshold: number;
+            /**
+             * Format: date-time
+             * @description 최초 지급하여 저장한 시각을 +09:00으로 반환한다. 미획득은 null. 조건 충족일로 소급하지 않는다
+             */
+            earnedAt: string | null;
+        };
+        GrowthPathDayResponse: {
+            /**
+             * Format: date
+             * @description 한국 날짜
+             */
+            date: string;
+            /** @description 저장 식단 판정 true/false. 판정 없음은 null이며 미달성과 다르다 */
+            dietAchieved: boolean | null;
+        };
+        GrowthPathResponse: {
+            /**
+             * Format: date
+             * @description 성장 시작일과 오늘의 30일 전 중 늦은 한국 날짜. 성장 기록이 없으면 null
+             */
+            from: string | null;
+            /**
+             * Format: date
+             * @description 한국 시간 오늘. 성장 기록이 없으면 null
+             */
+            to: string | null;
+            /** @description 양 끝 포함 날짜순 저장 식단 판정. 없는 판정을 추측하지 않는다 */
+            days: components["schemas"]["GrowthPathDayResponse"][];
+            /** @description 표시 범위와 겹치는 최대 6개 주의 저장 판정. 주 시작일순 */
+            weeklyGoals: components["schemas"]["GrowthPathWeekResponse"][];
+        };
+        GrowthPathWeekResponse: {
+            /**
+             * Format: date
+             * @description 해당 주의 한국 시간 월요일
+             */
+            weekStartDate: string;
+            /** @description 성장에 반영된 저장 주간 판정. 판정 없으면 null */
+            achieved: boolean | null;
+            /** @description 명시적 문의 복구로 받은 달성 결과인가. 복구일을 운동 목표 도달일로 사용하지 않는다 */
+            recovered: boolean;
+        };
         GrowthSummaryResponse: {
             /** @description 꾸기를 받았는지. 온보딩을 마쳐 성장 기록이 있으면 true */
             started: boolean;
@@ -2114,6 +2256,15 @@ export interface components {
             diet: components["schemas"]["DietStreakResponse"];
             /** @description 운동 스트릭 */
             workout: components["schemas"]["WorkoutStreakResponse"];
+            /**
+             * Format: date
+             * @description 이 응답의 한국 시간 오늘. 한 요청에서 한 번 읽은 서버 날짜
+             */
+            today: string;
+            /** @description 저장된 뱃지 정의와 본인의 획득 사실. category, threshold, code 오름차순. 조회로 지급하지 않는다 */
+            badges: components["schemas"]["GrowthBadgeResponse"][];
+            /** @description 성장 시작일부터 한국 시간 오늘까지 중 최근 최대 31일의 저장 판정. 성장 기록이 없으면 범위는 null이고 목록은 비어 있다 */
+            path: components["schemas"]["GrowthPathResponse"];
         };
         WorkoutStreakResponse: {
             /**
@@ -2841,6 +2992,62 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseMemberProfileResponse"];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Firebase 설치 ID
+                 * @example cXk2Lm9QR3a8bTzW1yN0pQ
+                 */
+                installId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberDeviceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    unregister: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Firebase 설치 ID
+                 * @example cXk2Lm9QR3a8bTzW1yN0pQ
+                 */
+                installId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
                 };
             };
         };
@@ -3811,6 +4018,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLatestWeightResponse"];
+                };
+            };
+        };
+    };
+    getWeeklyWorkoutHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseWeeklyWorkoutHistoryResponse"];
                 };
             };
         };
