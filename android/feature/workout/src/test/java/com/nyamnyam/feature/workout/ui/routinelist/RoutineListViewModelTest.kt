@@ -1,7 +1,11 @@
 package com.nyamnyam.feature.workout.ui.routinelist
 
 import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.feature.workout.data.DefaultWeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.FakeRoutineRepository
+import com.nyamnyam.feature.workout.data.FakeWeeklyCoachingService
+import com.nyamnyam.feature.workout.data.FakeWeeklyGrowthService
+import com.nyamnyam.feature.workout.data.FakeWeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.model.Routine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +46,7 @@ class RoutineListViewModelTest {
             val gate = CompletableDeferred<Unit>()
             repository.beforeRefresh = { gate.await() }
 
-            val viewModel = RoutineListViewModel(repository)
+            val viewModel = RoutineListViewModel(repository, FakeWeeklyWorkoutRepository())
             advanceUntilIdle()
 
             assertEquals(
@@ -67,7 +71,7 @@ class RoutineListViewModelTest {
                 val repository = FakeRoutineRepository(routines = mutableListOf(routine(3)), refreshError = failure)
                 val gate = CompletableDeferred<Unit>()
                 repository.beforeRefresh = { gate.await() }
-                val viewModel = RoutineListViewModel(repository)
+                val viewModel = RoutineListViewModel(repository, FakeWeeklyWorkoutRepository())
                 advanceUntilIdle()
 
                 viewModel.onRefresh()
@@ -93,7 +97,7 @@ class RoutineListViewModelTest {
         runTest {
             val repository = FakeRoutineRepository(routines = mutableListOf(routine(3)))
             repository.refreshedRoutines = listOf(routine(8), routine(5))
-            val viewModel = RoutineListViewModel(repository)
+            val viewModel = RoutineListViewModel(repository, FakeWeeklyWorkoutRepository())
             advanceUntilIdle()
 
             viewModel.onRefresh()
@@ -112,7 +116,7 @@ class RoutineListViewModelTest {
     fun resumeReloadsCopyAfterEditing() =
         runTest {
             val repository = FakeRoutineRepository(routines = mutableListOf(routine(3)))
-            val viewModel = RoutineListViewModel(repository)
+            val viewModel = RoutineListViewModel(repository, FakeWeeklyWorkoutRepository())
             advanceUntilIdle()
             repository.routines += routine(4)
 
@@ -131,7 +135,7 @@ class RoutineListViewModelTest {
     @Test
     fun goneNoticeShowsAfterEditorLeft() =
         runTest {
-            val viewModel = RoutineListViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))))
+            val viewModel = RoutineListViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), FakeWeeklyWorkoutRepository())
             advanceUntilIdle()
 
             viewModel.onRoutineGone()
@@ -146,6 +150,241 @@ class RoutineListViewModelTest {
             viewModel.onNoticeDismissed()
             assertNull(viewModel.uiState.value.notice)
         }
+
+    /** S15P31E101-358 T4: 목표를 정한 적이 없으면 카드가 설정 안내다. 목록 진입만으로 시트를 열지 않는다(Q3) */
+    @Test
+    fun goalNotConfiguredShowsGuide() =
+        runTest {
+            val viewModel = goalViewModel(FakeWeeklyWorkoutRepository())
+
+            viewModel.onResume()
+            advanceUntilIdle()
+
+            assertEquals(GoalCard.Loaded(FakeWeeklyWorkoutRepository.UNSET), viewModel.uiState.value.goal)
+            assertNull(viewModel.uiState.value.goalSheet)
+        }
+
+    /** T5: 새 루틴을 저장하고 돌아오면 목표가 없을 때만 시트를 연다 */
+    @Test
+    fun createdRoutineOpensGoalSheetWhenNotConfigured() =
+        runTest {
+            val unset = goalViewModel(FakeWeeklyWorkoutRepository())
+            unset.onRoutineCreated()
+            advanceUntilIdle()
+            assertEquals(GoalSheet(isChange = false), unset.uiState.value.goalSheet)
+
+            val set = goalViewModel(FakeWeeklyWorkoutRepository(goal = { FakeWeeklyWorkoutRepository.configured(3, 3) }))
+            set.onRoutineCreated()
+            advanceUntilIdle()
+            assertNull(set.uiState.value.goalSheet)
+        }
+
+    /** T6 */
+    @Test
+    fun saveGoalSuccessClosesSheet() =
+        runTest {
+            val saved = FakeWeeklyWorkoutRepository.configured(1, 3, firstWeek = true)
+            val weekly = FakeWeeklyWorkoutRepository(put = { saved })
+            val viewModel = goalViewModel(weekly)
+            viewModel.onResume()
+            advanceUntilIdle()
+
+            viewModel.onOpenGoalSheet()
+            viewModel.onGoalSave() // 고르기 전에는 저장하지 않는다(자동 기본값 없음)
+            viewModel.onGoalSelected(3)
+            viewModel.onGoalSave()
+            advanceUntilIdle()
+
+            assertEquals(listOf(3), weekly.putCounts)
+            assertNull(viewModel.uiState.value.goalSheet)
+            assertEquals(GoalCard.Loaded(saved), viewModel.uiState.value.goal)
+        }
+
+    /** T7·T8: 실패하면 시트를 닫지 않고 고른 값을 남긴다 */
+    @Test
+    fun saveGoalFailureKeepsSheetWithReason() =
+        runTest {
+            val cases =
+                listOf(
+                    ApiException(status = null, code = ApiException.NETWORK) to GoalSaveError.CONNECTION,
+                    ApiException(status = 400, code = "WEEKLY_WORKOUT_GOAL_OUT_OF_RANGE") to GoalSaveError.OUT_OF_RANGE,
+                    ApiException(status = 400, code = "INVALID_INPUT") to GoalSaveError.OUT_OF_RANGE,
+                    ApiException(status = 401, code = "UNAUTHORIZED") to GoalSaveError.FAILED,
+                )
+            for ((failure, expected) in cases) {
+                val viewModel = goalViewModel(FakeWeeklyWorkoutRepository(put = { throw failure }))
+                viewModel.onResume()
+                advanceUntilIdle()
+
+                viewModel.onOpenGoalSheet()
+                viewModel.onGoalSelected(3)
+                viewModel.onGoalSave()
+                advanceUntilIdle()
+
+                assertEquals(GoalSheet(isChange = false, selected = 3, error = expected), viewModel.uiState.value.goalSheet)
+                assertEquals(GoalCard.Loaded(FakeWeeklyWorkoutRepository.UNSET), viewModel.uiState.value.goal)
+            }
+        }
+
+    /** T9: 첫 주는 이번 주 1회와 다음 주 목표를 서버 값 그대로 둔다. 바꾸기 시트는 다음 주 목표가 골라져 있다(W02·W03) */
+    @Test
+    fun progressFirstWeek() =
+        runTest {
+            val goal = FakeWeeklyWorkoutRepository.configured(1, 4, counted = 0, firstWeek = true)
+            val viewModel = goalViewModel(FakeWeeklyWorkoutRepository(goal = { goal }))
+
+            viewModel.onResume()
+            advanceUntilIdle()
+            viewModel.onOpenGoalSheet()
+
+            assertEquals(GoalCard.Loaded(goal), viewModel.uiState.value.goal)
+            assertEquals(GoalSheet(isChange = true, selected = 4, thisWeekTarget = 1), viewModel.uiState.value.goalSheet)
+        }
+
+    /** T10·T11: 달성과 횟수를 세지 못한 상태도 서버 값 그대로 카드에 실린다 */
+    @Test
+    fun progressAchievedAndUnknown() =
+        runTest {
+            listOf(
+                FakeWeeklyWorkoutRepository.configured(3, 3, counted = 3, achieved = true),
+                FakeWeeklyWorkoutRepository.configured(3, 3, counted = null),
+            ).forEach { goal ->
+                val viewModel = goalViewModel(FakeWeeklyWorkoutRepository(goal = { goal }))
+                viewModel.onResume()
+                advanceUntilIdle()
+                assertEquals(GoalCard.Loaded(goal), viewModel.uiState.value.goal)
+            }
+        }
+
+    /** T12 */
+    @Test
+    fun goalLoadFailureShowsRetry() =
+        runTest {
+            var fail = true
+            val weekly =
+                FakeWeeklyWorkoutRepository(goal = {
+                    if (fail) throw ApiException(status = null, code = ApiException.NETWORK)
+                    FakeWeeklyWorkoutRepository.configured(3, 3)
+                })
+            val viewModel = goalViewModel(weekly)
+            viewModel.onResume()
+            advanceUntilIdle()
+            assertEquals(GoalCard.Failed, viewModel.uiState.value.goal)
+            assertEquals(
+                listOf(3L),
+                viewModel.uiState.value.routines
+                    .map { it.id },
+            )
+
+            fail = false
+            viewModel.onRetryGoal()
+            advanceUntilIdle()
+            assertEquals(GoalCard.Loaded(FakeWeeklyWorkoutRepository.configured(3, 3)), viewModel.uiState.value.goal)
+            assertEquals(2, weekly.getGoalCount)
+        }
+
+    /** 리뷰 F5: 첫 루틴이 아니면(두 번째 루틴, 기능 이전에 루틴이 있던 회원의 추가) 목표가 없어도 시트를 자동으로 열지 않는다 */
+    @Test
+    fun createdRoutineOpensSheetOnlyForFirstRoutine() =
+        runTest {
+            val viewModel =
+                RoutineListViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3), routine(4))), FakeWeeklyWorkoutRepository())
+
+            viewModel.onRoutineCreated()
+            advanceUntilIdle()
+
+            assertNull(viewModel.uiState.value.goalSheet)
+            assertEquals(GoalCard.Loaded(FakeWeeklyWorkoutRepository.UNSET), viewModel.uiState.value.goal)
+        }
+
+    /** 리뷰 F2: 저장 중에는 닫기 요청을 받지 않고, 저장이 실패하면 열린 시트에 고른 값과 이유가 남는다 */
+    @Test
+    fun dismissWhileSavingIsIgnoredAndFailureStaysOnSheet() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val weekly =
+                FakeWeeklyWorkoutRepository(put = {
+                    gate.await()
+                    throw ApiException(status = null, code = ApiException.NETWORK)
+                })
+            val viewModel = goalViewModel(weekly)
+            viewModel.onResume()
+            advanceUntilIdle()
+            viewModel.onOpenGoalSheet()
+            viewModel.onGoalSelected(3)
+
+            viewModel.onGoalSave()
+            runCurrent()
+            assertEquals(
+                true,
+                viewModel.uiState.value.goalSheet
+                    ?.isSaving,
+            )
+            viewModel.onGoalSheetDismissed()
+            assertEquals(
+                true,
+                viewModel.uiState.value.goalSheet
+                    ?.isSaving,
+            )
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(GoalSheet(isChange = false, selected = 3, error = GoalSaveError.CONNECTION), viewModel.uiState.value.goalSheet)
+        }
+
+    /** 리뷰 F3: 복귀 때 시작한 조회가 저장보다 늦게 끝나도 카드와 다음 시트의 기본 선택은 저장한 값이다 */
+    @Test
+    fun staleGoalReadAfterSaveKeepsSavedGoal() =
+        runTest {
+            val coaching = FakeWeeklyCoachingService()
+            val repository = DefaultWeeklyWorkoutRepository(coaching, FakeWeeklyGrowthService()) { 1L }
+            coaching.get = { FakeWeeklyCoachingService.goalResponse(FakeWeeklyCoachingService.goalJson(3, 3)) }
+            val viewModel = RoutineListViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), repository)
+            viewModel.onResume()
+            advanceUntilIdle()
+
+            val gate = CompletableDeferred<Unit>()
+            coaching.get = {
+                gate.await()
+                FakeWeeklyCoachingService.goalResponse(FakeWeeklyCoachingService.goalJson(3, 3))
+            }
+            coaching.put = { FakeWeeklyCoachingService.goalResponse(FakeWeeklyCoachingService.goalJson(3, 5)) }
+            viewModel.onResume()
+            runCurrent()
+            viewModel.onOpenGoalSheet()
+            viewModel.onGoalSelected(5)
+            viewModel.onGoalSave()
+            advanceUntilIdle()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            val card = viewModel.uiState.value.goal as GoalCard.Loaded
+            assertEquals(5, card.goal.nextWeek?.targetCount)
+            viewModel.onOpenGoalSheet()
+            assertEquals(
+                5,
+                viewModel.uiState.value.goalSheet
+                    ?.selected,
+            )
+        }
+
+    /** 리뷰 F6: 내 루틴 진입이 실제 조회 경로(growth/me)로 스트릭을 받아 둔다. 완료 화면 쪽은 WorkoutFinishViewModelTest가 본다 */
+    @Test
+    fun routineListPrefetchesStreakForFinishScreen() =
+        runTest {
+            val growth = FakeWeeklyGrowthService(weeks = 2)
+            val repository = DefaultWeeklyWorkoutRepository(FakeWeeklyCoachingService(), growth) { 1L }
+            val viewModel = RoutineListViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), repository)
+
+            viewModel.onResume()
+            advanceUntilIdle()
+
+            assertEquals(1, growth.calls)
+            assertEquals(2, repository.lastStreak()?.currentWeeks)
+        }
+
+    private fun goalViewModel(weekly: FakeWeeklyWorkoutRepository) =
+        RoutineListViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), weekly)
 
     private fun routine(id: Long) = Routine(id = id, name = "루틴$id", exercises = emptyList())
 }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
@@ -19,5 +20,10 @@ fun WorkoutFinishRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     BackHandler(onBack = onDone)
+    // 스트릭 재조회는 화면이 보이는 동안만 돈다(S15P31E101-358 리뷰 F4)
+    LifecycleStartEffect(viewModel) {
+        viewModel.onStart()
+        onStopOrDispose { viewModel.onStop() }
+    }
     WorkoutFinishScreen(uiState = uiState, onDone = onDone, modifier = modifier)
 }

@@ -6,12 +6,14 @@ import com.nyamnyam.core.network.service.WorkoutService
 import com.nyamnyam.feature.workout.data.CurrentMemberIdProvider
 import com.nyamnyam.feature.workout.data.DefaultExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.DefaultRoutineRepository
+import com.nyamnyam.feature.workout.data.DefaultWeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
+import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.WorkoutLocalDataCleaner
 import com.nyamnyam.feature.workout.data.WorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.WorkoutRepository
@@ -62,6 +64,11 @@ abstract class WorkoutRepositoryModule {
     @Binds
     @IntoSet
     abstract fun bindWorkoutLocalDataCleaner(cleaner: WorkoutLocalDataCleaner): MemberLocalDataCleaner
+
+    /** 목록·완료 화면이 마지막으로 받은 목표·스트릭을 나눠 쓴다(S15P31E101-358 플랜 결정 4) */
+    @Binds
+    @Singleton
+    abstract fun bindWeeklyWorkoutRepository(repository: DefaultWeeklyWorkoutRepository): WeeklyWorkoutRepository
 
     @Binds
     abstract fun bindWorkoutRecordRepository(repository: DefaultWorkoutRecordRepository): WorkoutRecordRepository

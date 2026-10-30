@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
+import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.WorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,6 +30,7 @@ class WorkoutHomeViewModel
         private val routineRepository: RoutineRepository,
         private val sessionRepository: WorkoutSessionRepository,
         private val scheduleRepository: WorkoutScheduleRepository,
+        private val weeklyRepository: WeeklyWorkoutRepository,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(WorkoutHomeUiState())
         val uiState: StateFlow<WorkoutHomeUiState> = _uiState.asStateFlow()
@@ -41,6 +43,8 @@ class WorkoutHomeViewModel
                 ignoringFailure { catalogRepository.refreshCatalog() }
                 ignoringFailure { routineRepository.refreshRoutines() }
                 ignoringFailure { scheduleRepository.refreshSchedules() }
+                // 완료 화면이 저장 전에 보일 마지막 서버 스트릭을 받아 둔다(S15P31E101-358 리뷰 F6)
+                ignoringFailure { weeklyRepository.getStreak() }
             }
         }
 

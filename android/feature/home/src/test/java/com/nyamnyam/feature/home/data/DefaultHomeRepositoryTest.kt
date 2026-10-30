@@ -6,8 +6,10 @@ import com.nyamnyam.core.network.generated.model.ApiResponseCoachingPlanResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseGrowthSummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutGoalResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordResponse
+import com.nyamnyam.core.network.generated.model.WeeklyWorkoutGoalPutRequest
 import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
@@ -219,5 +221,10 @@ class DefaultHomeRepositoryTest {
         override suspend fun getLatestWeightRecord(): Response<ApiResponseLatestWeightResponse> = error("홈은 부르지 않는다")
 
         override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> = error("홈은 부르지 않는다")
+
+        override suspend fun getWeeklyWorkoutGoal(): Response<ApiResponseWeeklyWorkoutGoalResponse> = error("홈은 부르지 않는다")
+
+        override suspend fun putWeeklyWorkoutGoal(body: WeeklyWorkoutGoalPutRequest): Response<ApiResponseWeeklyWorkoutGoalResponse> =
+            error("홈은 부르지 않는다")
     }
 }

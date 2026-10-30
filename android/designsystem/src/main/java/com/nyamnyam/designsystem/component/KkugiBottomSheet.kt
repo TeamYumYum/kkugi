@@ -18,12 +18,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -108,6 +111,8 @@ private val SHEET_TITLE_CLOSE_EXTRA = 40.dp
  * [content]는 좌우 16dp 안쪽의 본문이고 시트보다 길면 스크롤된다. [footer]는 아래에 붙는 버튼 영역으로,
  * 세로로 8dp 간격을 두고 쌓는다(예: `KkugiButton` 큰 크기 브랜드 + 중간 크기 Ghost).
  * [showClose]가 true면 오른쪽 위에 닫기 단추를 둔다.
+ * [dismissible]이 false인 동안(예: 저장 요청 중)은 닫기 단추·끌어내리기·뒤로 가기·바깥 누르기로 닫히지 않는다.
+ * 화면 상태는 열려 있는데 시트만 사라지는 어긋남을 막기 위해서다.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -119,15 +124,23 @@ fun KkugiBottomSheet(
     showClose: Boolean = true,
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
+    dismissible: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = KkugiTheme.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val canDismiss by rememberUpdatedState(dismissible)
+    val sheetState =
+        rememberModalBottomSheetState(
+            skipPartiallyExpanded = true,
+            confirmValueChange = { it != SheetValue.Hidden || canDismiss },
+        )
     val scope = rememberCoroutineScope()
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         sheetState = sheetState,
+        sheetGesturesEnabled = dismissible,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = dismissible, shouldDismissOnClickOutside = dismissible),
         sheetMaxWidth = SHEET_MAX_WIDTH,
         shape = RoundedCornerShape(topStart = KkugiRadius.r6, topEnd = KkugiRadius.r6),
         containerColor = colors.bgLayerDefault,
@@ -142,7 +155,9 @@ fun KkugiBottomSheet(
             showClose = showClose,
             header = header,
             // 닫기 단추는 시트를 먼저 내린 뒤 닫기를 요청한다. 끌어내리기·뒤로 가기와 같은 순서다
-            onClose = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) onDismissRequest() } },
+            onClose = {
+                if (canDismiss) scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) onDismissRequest() }
+            },
             footer = footer,
             content = content,
         )

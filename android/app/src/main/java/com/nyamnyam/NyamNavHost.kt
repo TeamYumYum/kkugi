@@ -303,6 +303,7 @@ private fun NyamNavGraph(
                 onCreateRoutine = { navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(null)) },
                 onStartRoutine = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForRoutine(id)) },
                 consumeRoutineGone = { entry.savedStateHandle.remove<Boolean>(RoutineListNavigation.GONE_KEY) == true },
+                consumeRoutineCreated = { entry.savedStateHandle.remove<Boolean>(RoutineListNavigation.CREATED_KEY) == true },
             )
         }
         composable(
@@ -321,6 +322,11 @@ private fun NyamNavGraph(
                     // 서버가 없다고 답한 루틴이면 목록이 안내하도록 표시를 남기고 돌아간다(D50)
                     if (result == RoutineEditorResult.GONE) {
                         navController.previousBackStackEntry?.savedStateHandle?.set(RoutineListNavigation.GONE_KEY, true)
+                    }
+                    // 새 루틴을 저장했으면 목록이 주간 목표가 없을 때 선택 시트를 연다(S15P31E101-358)
+                    val isNew = entry.arguments?.getLong(RoutineEditorNavigation.ARG_ROUTINE_ID) == RoutineEditorNavigation.NEW_ROUTINE_ID
+                    if (result == RoutineEditorResult.SAVED && isNew) {
+                        navController.previousBackStackEntry?.savedStateHandle?.set(RoutineListNavigation.CREATED_KEY, true)
                     }
                     navController.popBackStackFrom(entry)
                 },

@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.workout.ui.workoutfinish
 
+import com.nyamnyam.feature.workout.data.model.WeeklyGoal
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import java.time.Duration
 import java.time.Instant
@@ -10,7 +11,23 @@ import java.time.Instant
 data class WorkoutFinishUiState(
     val isLoading: Boolean = true,
     val result: FinishResult? = null,
+    val streak: FinishStreak? = null,
 )
+
+/**
+ * 완료 화면의 운동 스트릭(Q-WORKOUT-19, S15P31E101-358). 숫자는 마지막으로 받은 서버 값이며 폰에서 늘리지 않는다.
+ *
+ * @property weeks `growth/me`의 `currentWeeks`. 앱이 뜬 뒤 한 번도 받지 못했으면 null
+ * @property goal 이번 주 목표와 진행. 받지 못했으면 null
+ */
+data class FinishStreak(
+    val weeks: Int?,
+    val goal: WeeklyGoal?,
+    val status: StreakStatus,
+)
+
+/** WAITING 기록이 서버에 아직 없다(전송 대기·전송 중·재조회 실패), REFLECTING 달성했지만 스트릭에 아직 반영되지 않았다, SHOWN 확인한 서버 값 */
+enum class StreakStatus { WAITING, REFLECTING, SHOWN }
 
 /**
  * 끝낸 운동 하나의 결과. 운동 시간과 세트는 종료 뒤 바뀌지 않고 [uploadState]만 바뀐다(D42·D43).
