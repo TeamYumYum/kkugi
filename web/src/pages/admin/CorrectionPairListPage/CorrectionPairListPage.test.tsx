@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bulkApproveCorrectionPairs,
+  getCorrectionPairStats,
   listCorrectionPairs,
   type CorrectionPair,
 } from '../../../api/admin';
@@ -370,13 +371,14 @@ describe('CorrectionPairListPage', () => {
     expect(approveButton().disabled).toBe(true);
   });
 
-  // 플랜 S15P31E101-317 T3
-  it('고른 쌍을 승인하고 건수를 안내한 뒤 목록을 다시 불러온다', async () => {
+  // 플랜 S15P31E101-317 T3, S15P31E101-397 T1
+  it('고른 쌍을 승인하고 건수를 안내한 뒤 목록과 검수 현황을 다시 불러온다', async () => {
     respond([pair(7), pair(8)]);
     vi.mocked(bulkApproveCorrectionPairs).mockResolvedValue({ approvedCount: 1, skippedCount: 1 });
     renderAt('/admin');
     await screen.findAllByRole('row');
     const calls = vi.mocked(listCorrectionPairs).mock.calls.length;
+    const statsCalls = vi.mocked(getCorrectionPairStats).mock.calls.length;
 
     fireEvent.click(screen.getByRole('checkbox', { name: '이 페이지 전체 선택' }));
     fireEvent.click(approveButton());
@@ -390,6 +392,7 @@ describe('CorrectionPairListPage', () => {
     await vi.waitFor(() =>
       expect(vi.mocked(listCorrectionPairs).mock.calls.length).toBe(calls + 1),
     );
+    expect(vi.mocked(getCorrectionPairStats).mock.calls.length).toBe(statsCalls + 1);
     await vi.waitFor(() => expect(approveButton().textContent).toBe('선택한 0건 승인'));
     expect(rowBox(7).checked).toBe(false);
   });

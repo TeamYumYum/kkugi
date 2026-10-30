@@ -14,6 +14,8 @@ type Props = {
   from: string;
   to: string;
   modelVersion: string;
+  /** 바뀌면 같은 조건으로 다시 불러온다. 일괄 승인처럼 검수 결과가 바뀐 뒤에 쓴다 */
+  reloadKey: number;
 };
 
 type Loaded = { key: string } & (
@@ -30,11 +32,11 @@ function errorMessage(error: unknown): string {
   return '검수 현황을 불러오지 못했어요.';
 }
 
-export default function ReviewStats({ from, to, modelVersion }: Props) {
+export default function ReviewStats({ from, to, modelVersion, reloadKey }: Props) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [attempt, setAttempt] = useState(0);
   const version = modelVersion.trim();
-  const requestKey = `${from}|${to}|${version}#${attempt}`;
+  const requestKey = `${from}|${to}|${version}#${reloadKey}#${attempt}`;
   const state = loaded?.key === requestKey ? loaded : null;
 
   useEffect(() => {
