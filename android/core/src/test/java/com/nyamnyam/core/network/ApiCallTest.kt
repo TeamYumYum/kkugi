@@ -81,6 +81,45 @@ class ApiCallTest {
             assertEquals(ApiException.UNKNOWN, notJson.code)
         }
 
+    /** 플랜 S15P31E101-357 T1. 계약(`ErrorDetail`)과 타입이 다른 필드도 예외 대신 UNKNOWN이 된다 */
+    @Test
+    fun nonStringErrorFieldsBecomeUnknown() =
+        runTest {
+            val errors =
+                listOf(
+                    400 to """{"code":{},"message":"실패"}""",
+                    409 to """{"code":["CONFLICT"],"message":"실패"}""",
+                    400 to """{"code":409,"message":{}}""",
+                    409 to """{"code":null,"message":["실패"]}""",
+                    400 to """{"message":"실패"}""",
+                )
+            for ((status, error) in errors) {
+                server.enqueue(MockResponse().setResponseCode(status).setBody("""{"success":false,"data":null,"error":$error}"""))
+
+                val e = expectFailure()
+
+                assertEquals(error, status, e.status)
+                assertEquals(error, ApiException.UNKNOWN, e.code)
+            }
+        }
+
+    /** 플랜 S15P31E101-357 T2. message만 타입이 다르면 코드는 그대로 읽는다 */
+    @Test
+    fun nonStringMessageKeepsCode() =
+        runTest {
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(409)
+                    .setBody("""{"success":false,"data":null,"error":{"code":"WORKOUT_SESSION_DELETED","message":{"text":"삭제"}}}"""),
+            )
+
+            val e = expectFailure()
+
+            assertEquals(409, e.status)
+            assertEquals("WORKOUT_SESSION_DELETED", e.code)
+            assertEquals("WORKOUT_SESSION_DELETED", e.message)
+        }
+
     @Test
     fun unreadableBodyBecomesUnknown() =
         runTest {

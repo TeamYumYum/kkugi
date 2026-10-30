@@ -3,9 +3,8 @@ package com.nyamnyam.core.network
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.Response
 import java.io.IOException
 
@@ -81,4 +80,5 @@ private fun errorOf(response: Response<*>): ApiException {
     )
 }
 
-private fun JsonObject?.field(name: String): String? = this?.get(name)?.jsonPrimitive?.contentOrNull
+/** 문자열 필드만 읽는다. 계약(`ErrorDetail`)과 다른 타입이거나 없으면 null이다(S15P31E101-357) */
+private fun JsonObject?.field(name: String): String? = (this?.get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
