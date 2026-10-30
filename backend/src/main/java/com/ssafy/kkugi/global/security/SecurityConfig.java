@@ -1,7 +1,9 @@
 package com.ssafy.kkugi.global.security;
 
+import com.ssafy.kkugi.global.properties.PhotoStorageProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -52,8 +54,16 @@ public class SecurityConfig {
     private final MemberJwtAuthenticationConverter jwtAuthenticationConverter;
     private final ApiResponseSecurityErrorHandler securityErrorHandler;
 
+    /**
+     * @param photoStorage 사진 저장소 구현. 로컬 파일 저장소일 때만 그 사진 경로를 인증 없이 연다(S15P31E101-387). 배포의 S3 저장소는
+     *     presigned URL로 S3에서 직접 받으므로 서버 경로를 열지 않는다
+     */
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            @Value("${kkugi.storage.photo.type:S3}") PhotoStorageProperties.Type photoStorage)
+            throws Exception {
+        boolean localPhotos = photoStorage == PhotoStorageProperties.Type.LOCAL;
         http.csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -62,7 +72,15 @@ public class SecurityConfig {
                         session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(
                         auth ->
-                                auth.requestMatchers(PUBLIC_PATHS)
+                                (localPhotos
+                                                ? auth.requestMatchers(
+                                                                HttpMethod.GET,
+                                                                PhotoStorageProperties.Local
+                                                                                .URL_PATH
+                                                                        + "**")
+                                                        .permitAll()
+                                                : auth)
+                                        .requestMatchers(PUBLIC_PATHS)
                                         .permitAll()
                                         .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_PATHS)
                                         .permitAll()

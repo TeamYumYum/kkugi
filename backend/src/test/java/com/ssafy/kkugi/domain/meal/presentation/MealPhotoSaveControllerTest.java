@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.meal.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -70,6 +71,9 @@ class MealPhotoSaveControllerTest {
     private static final String SOURCE_PREFIX = "T175-";
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
+    /** 테스트 설정의 로컬 사진 저장소가 주는 주소의 앞부분(src/test/resources/application.yml). */
+    private static final String LOCAL_PHOTO_URL = "http://localhost/api/local-photos/meal-photos/";
+
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtTokenService jwtTokenService;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -131,9 +135,7 @@ class MealPhotoSaveControllerTest {
                 .andExpect(jsonPath("$.data.totalNutrition.kcal").value(number("325")))
                 .andExpect(jsonPath("$.data.photo.recognitionId").value(recognitionId))
                 .andExpect(jsonPath("$.data.photo.status").value("RECOGNIZED"))
-                .andExpect(
-                        jsonPath("$.data.photo.photoUrl")
-                                .value("/api/v1/food-recognitions/" + recognitionId + "/photo"))
+                .andExpect(jsonPath("$.data.photo.photoUrl").value(startsWith(LOCAL_PHOTO_URL)))
                 .andExpect(jsonPath("$.data.photo.corrected").value(false))
                 .andExpect(jsonPath("$.data.photo.candidates.length()").value(2))
                 .andExpect(jsonPath("$.data.photo.candidates[0].rank").value(1))
@@ -188,9 +190,7 @@ class MealPhotoSaveControllerTest {
                 .andExpect(jsonPath("$.data.photo.status").value("FAILED"))
                 .andExpect(jsonPath("$.data.photo.corrected").value(nullValue()))
                 .andExpect(jsonPath("$.data.photo.candidates.length()").value(0))
-                .andExpect(
-                        jsonPath("$.data.photo.photoUrl")
-                                .value("/api/v1/food-recognitions/" + recognitionId + "/photo"));
+                .andExpect(jsonPath("$.data.photo.photoUrl").value(startsWith(LOCAL_PHOTO_URL)));
     }
 
     // T9
@@ -400,6 +400,46 @@ class MealPhotoSaveControllerTest {
                 .andExpect(jsonPath("$.data.meals[0].items[0].candidateRank").value(1))
                 .andExpect(jsonPath("$.data.meals[1].id").value(plainMealId))
                 .andExpect(jsonPath("$.data.meals[1].photo").value(nullValue()));
+    }
+
+    // S15P31E101-387 T9. 상세와 목록의 사진 주소는 저장소 주소이고, S3로 옮기기 전의 사진이면 없다
+    @Test
+    void detailPhotoUrlIsPresignedOrNullForLegacy() throws Exception {
+        long recognitionId = recognized(MEMBER);
+        String key =
+                jdbcTemplate.queryForObject(
+                        "select p.object_key from meal_photo p join meal_photo_recognition r"
+                                + " on r.photo_id = p.id where r.id = ?",
+                        String.class,
+                        recognitionId);
+        long legacyRecognitionId =
+                recognitionRepository
+                        .save(
+                                MealPhotoRecognition.failed(
+                                        MEMBER, PhotoFixtures.legacy(), RecognitionFailure.TIMEOUT))
+                        .getId();
+        long photoMealId =
+                createdId(save(MEMBER, body(U1, 1, recognitionId, "[{\"foodName\":\"김밥\"}]")));
+        long legacyMealId =
+                createdId(
+                        save(MEMBER, body(U2, 1, legacyRecognitionId, "[{\"foodName\":\"라면\"}]")));
+
+        mockMvc.perform(authorized(get("/api/v1/meals/" + photoMealId), MEMBER))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.data.photo.photoUrl")
+                                .value("http://localhost/api/local-photos/" + key));
+        mockMvc.perform(authorized(get("/api/v1/meals/" + legacyMealId), MEMBER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.photo.recognitionId").value(legacyRecognitionId))
+                .andExpect(jsonPath("$.data.photo.photoUrl").value(nullValue()));
+        mockMvc.perform(authorized(get("/api/v1/meals").param("date", "2026-10-20"), MEMBER))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath(
+                                        "$.data.meals[?(@.id == %d)].photo.photoUrl"
+                                                .formatted(photoMealId))
+                                .value("http://localhost/api/local-photos/" + key));
     }
 
     // T17. PATCH는 서버 시계(한국 시간)로 당일을 판단하므로 오늘 0시에 먹은 식사로 저장한다

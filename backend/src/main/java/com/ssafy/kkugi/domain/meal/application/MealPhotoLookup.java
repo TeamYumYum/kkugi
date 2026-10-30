@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 class MealPhotoLookup {
 
     private final MealPhotoRecognitionRepository repository;
+    private final MealPhotoUrls photoUrls;
 
     /** 사진 없는 식사면 없다. */
     MealPhotoView photoOf(Meal meal) {
@@ -26,7 +27,7 @@ class MealPhotoLookup {
                 repository
                         .findByIdAndMemberId(meal.getPhotoRecognitionId(), meal.getMemberId())
                         .orElseThrow(() -> missing(meal));
-        return MealPhotoView.of(recognition, meal.getItems());
+        return view(recognition, meal);
     }
 
     /** 여러 식사의 사진 인식을 한 번에 읽는다. 돌려준 함수는 사진 없는 식사에 없음을 준다. */
@@ -48,8 +49,12 @@ class MealPhotoLookup {
             if (recognition == null) {
                 throw missing(meal);
             }
-            return MealPhotoView.of(recognition, meal.getItems());
+            return view(recognition, meal);
         };
+    }
+
+    private MealPhotoView view(MealPhotoRecognition recognition, Meal meal) {
+        return MealPhotoView.of(recognition, meal.getItems(), photoUrls.of(recognition.getPhoto()));
     }
 
     // 식사는 자기 회원의 사진 인식으로만 만들어지고 사진 인식은 지우지 않으므로 생기지 않는다

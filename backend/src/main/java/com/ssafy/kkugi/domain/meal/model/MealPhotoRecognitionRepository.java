@@ -18,21 +18,16 @@ public interface MealPhotoRecognitionRepository extends Repository<MealPhotoReco
     /** 사진도 함께 저장한다. */
     MealPhotoRecognition save(MealPhotoRecognition recognition);
 
-    /** 그 회원의 사진 인식을 후보와 함께 읽는다. 사진 바이트는 싣지 않는다. */
-    @EntityGraph(attributePaths = "candidates")
+    /** 그 회원의 사진 인식을 후보, 사진(객체 키)과 함께 읽는다. 사진 주소를 만들 때 사진을 따로 읽지 않게 한다(S15P31E101-387). */
+    @EntityGraph(attributePaths = {"candidates", "photo"})
     Optional<MealPhotoRecognition> findByIdAndMemberId(Long id, Long memberId);
 
     /** 그 회원의 사진 인식 여럿을 후보와 함께 한 번에 읽는다. 식사 목록이 식사 수만큼 쿼리를 내지 않게 한다. */
-    @EntityGraph(attributePaths = "candidates")
+    @EntityGraph(attributePaths = {"candidates", "photo"})
     List<MealPhotoRecognition> findByIdInAndMemberId(Collection<Long> ids, Long memberId);
 
-    /** 그 회원의 사진 인식에 붙은 사진을 읽는다. */
-    @Query("select r.photo from MealPhotoRecognition r where r.id = :id and r.memberId = :memberId")
-    Optional<MealPhoto> findPhotoByIdAndMemberId(
-            @Param("id") Long id, @Param("memberId") Long memberId);
-
     /** Admin 공개 조회 전용. 인식에 성공한 사진 인식 여럿을 후보와 함께 읽는다. 모델 버전이 있으면 그 버전만 읽는다. 회원 조건이 없다. */
-    @EntityGraph(attributePaths = "candidates")
+    @EntityGraph(attributePaths = {"candidates", "photo"})
     @Query(
             "select r from MealPhotoRecognition r"
                     + " where r.id in :ids and r.status = :status"
@@ -43,16 +38,9 @@ public interface MealPhotoRecognitionRepository extends Repository<MealPhotoReco
             @Param("status") RecognitionStatus status);
 
     /** Admin 공개 조회 전용. 사진 인식 하나를 후보와 함께 읽는다. 회원 조건이 없다. */
-    @EntityGraph(attributePaths = "candidates")
+    @EntityGraph(attributePaths = {"candidates", "photo"})
     @Query("select r from MealPhotoRecognition r where r.id = :id and r.status = :status")
     Optional<MealPhotoRecognition> findRecognizedById(
-            @Param("id") Long id, @Param("status") RecognitionStatus status);
-
-    /** Admin 공개 조회 전용. 인식에 성공한 사진 인식의 사진을 읽는다. 회원 조건이 없다. */
-    @Query(
-            "select r.photo from MealPhotoRecognition r"
-                    + " where r.id = :id and r.status = :status")
-    Optional<MealPhoto> findRecognizedPhotoById(
             @Param("id") Long id, @Param("status") RecognitionStatus status);
 
     /**

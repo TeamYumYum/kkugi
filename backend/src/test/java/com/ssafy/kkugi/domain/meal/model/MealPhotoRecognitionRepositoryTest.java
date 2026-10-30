@@ -22,7 +22,7 @@ class MealPhotoRecognitionRepositoryTest {
     @Autowired private EntityManager entityManager;
 
     @Test
-    void 같은_회원은_후보와_함께_읽고_사진은_싣지_않는다() {
+    void 같은_회원은_후보와_사진_키를_함께_읽고_바이트는_싣지_않는다() {
         Food rice = foodRepository.save(food("쌀밥", true));
         MealPhotoRecognition saved =
                 repository.save(
@@ -51,7 +51,10 @@ class MealPhotoRecognitionRepositoryTest {
         assertThat(found.getCandidates().get(0).getAmount()).isEqualTo(new FoodAmount(230));
         assertThat(found.getCandidates().get(0).getConfidence()).isEqualByComparingTo("0.7");
         assertThat(found.getCandidates().get(1).getFoodId()).isNull();
-        assertThat(Hibernate.isInitialized(found.getPhoto())).isFalse();
+        // 사진 주소를 만들려고 사진(객체 키)을 함께 읽는다. 바이트는 DB에 없다(S15P31E101-387)
+        assertThat(Hibernate.isInitialized(found.getPhoto())).isTrue();
+        assertThat(found.getPhoto().getObjectKey()).isEqualTo(saved.getPhoto().getObjectKey());
+        assertThat(found.getPhoto().getContent()).isNull();
     }
 
     @Test
@@ -60,7 +63,6 @@ class MealPhotoRecognitionRepositoryTest {
         clear();
 
         assertThat(repository.findByIdAndMemberId(saved.getId(), 11L)).isEmpty();
-        assertThat(repository.findPhotoByIdAndMemberId(saved.getId(), 11L)).isEmpty();
         assertThat(repository.findByIdAndMemberId(saved.getId() + 1000, 10L)).isEmpty();
     }
 
@@ -77,8 +79,10 @@ class MealPhotoRecognitionRepositoryTest {
         assertThat(found.getModel()).isNull();
         assertThat(found.getCandidates()).isEmpty();
 
-        MealPhoto photo = repository.findPhotoByIdAndMemberId(saved.getId(), 10L).orElseThrow();
-        assertThat(photo.getContent()).isEqualTo(content);
+        // 바이트는 저장소에 두고 DB에는 객체 키만 남는다(S15P31E101-387)
+        MealPhoto photo = found.getPhoto();
+        assertThat(photo.getObjectKey()).isEqualTo(saved.getPhoto().getObjectKey()).isNotNull();
+        assertThat(photo.getContent()).isNull();
         assertThat(photo.getFormat()).isEqualTo(PhotoFormat.WEBP);
         assertThat(photo.getSizeBytes()).isEqualTo(content.length);
     }

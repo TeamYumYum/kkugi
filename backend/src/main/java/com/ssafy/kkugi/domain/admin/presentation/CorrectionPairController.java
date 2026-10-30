@@ -6,18 +6,13 @@ import com.ssafy.kkugi.domain.admin.presentation.dto.request.CorrectionPairStats
 import com.ssafy.kkugi.domain.admin.presentation.dto.response.CorrectionPairDetailResponse;
 import com.ssafy.kkugi.domain.admin.presentation.dto.response.CorrectionPairPageResponse;
 import com.ssafy.kkugi.domain.admin.presentation.dto.response.CorrectionPairStatsResponse;
-import com.ssafy.kkugi.domain.meal.application.CorrectionPairPhoto;
 import com.ssafy.kkugi.global.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.http.CacheControl;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 관리자 검수 대상 조회(REQ-ADMIN-01~04·07·16). ADMIN 역할만 부른다(API 규약 6장). 쌍은 사진 인식 ID로 가리킨다.
  *
- * <p>사진 조회는 이미지 바이트를 그대로 돌려주고 오류만 {@code ApiResponse}로 포장한다(API 규약 4장의 예외).
+ * <p>사진은 응답의 {@code photoUrl}(GET presigned URL)로 S3에서 직접 받는다(S15P31E101-387).
  */
 @Tag(name = "Admin")
 @RestController
@@ -40,15 +35,7 @@ public class CorrectionPairController {
 
     static final String PATH = "/api/v1/admin/correction-pairs";
 
-    /** 관리자 PC의 브라우저 캐시에 회원 사진이 남지 않게 저장하지 않는다. */
-    private static final CacheControl PHOTO_CACHE = CacheControl.noStore().cachePrivate();
-
     private final CorrectionPairQueryService service;
-
-    /** 쌍의 사진 주소. 응답의 {@code photoUrl}이다. */
-    public static String photoPath(long photoRecognitionId) {
-        return PATH + "/" + photoRecognitionId + "/photo";
-    }
 
     @Operation(
             operationId = "listCorrectionPairs",
@@ -97,38 +84,5 @@ public class CorrectionPairController {
         return ResponseEntity.ok(
                 ApiResponse.ok(
                         CorrectionPairDetailResponse.from(service.findDetail(photoRecognitionId))));
-    }
-
-    @Operation(
-            operationId = "getCorrectionPairPhoto",
-            summary = "검수 대상 사진",
-            description =
-                    "쌍의 사진에서 위치 정보(GPS)를 지운 바이트를 돌려준다. 회전 정보와 나머지 바이트는 그대로다. ApiResponse로 포장하지"
-                            + " 않으며 Content-Type은 사진 형식(image/jpeg·png·webp)이다. Cache-Control: private, no-store."
-                            + " 오류는 ApiResponse JSON이다: NOT_FOUND(404) 검수 대상이 아님, INTERNAL_ERROR(500) 위치 정보를"
-                            + " 지웠는지 확인할 수 없는 사진, FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(
-            responseCode = "200",
-            description = "위치 정보를 지운 사진 바이트",
-            content = {
-                @Content(
-                        mediaType = "image/jpeg",
-                        schema = @Schema(type = "string", format = "binary")),
-                @Content(
-                        mediaType = "image/png",
-                        schema = @Schema(type = "string", format = "binary")),
-                @Content(
-                        mediaType = "image/webp",
-                        schema = @Schema(type = "string", format = "binary"))
-            })
-    @GetMapping("/{photoRecognitionId}/photo")
-    public ResponseEntity<byte[]> photo(
-            @Parameter(description = "사진 인식 ID") @PathVariable long photoRecognitionId) {
-        CorrectionPairPhoto photo = service.findPhoto(photoRecognitionId);
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(photo.mediaType()))
-                .contentLength(photo.content().length)
-                .cacheControl(PHOTO_CACHE)
-                .body(photo.content());
     }
 }

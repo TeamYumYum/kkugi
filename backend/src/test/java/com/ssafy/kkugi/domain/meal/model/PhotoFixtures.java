@@ -83,15 +83,10 @@ public final class PhotoFixtures {
         return content;
     }
 
-    /**
-     * S15P31E101-328 전에 저장된 사진처럼 GPS를 지우지 않은 바이트를 그대로 가진 사진. {@link MealPhoto#of}는 GPS를 지우거나 깨진 사진을
-     * 거절하므로 필드를 직접 바꾼다.
-     */
-    public static MealPhoto storedAsIs(byte[] content, PhotoFormat format) {
+    /** S3로 옮기기 전에 DB에 바이트로 저장된 사진(S15P31E101-387). 객체 키가 없다. 바이트 컬럼은 엔티티가 더는 매핑하지 않는다. */
+    public static MealPhoto legacy() {
         MealPhoto photo = MealPhoto.of(jpeg());
-        ReflectionTestUtils.setField(photo, "format", format);
-        ReflectionTestUtils.setField(photo, "sizeBytes", content.length);
-        ReflectionTestUtils.setField(photo, "content", content);
+        ReflectionTestUtils.setField(photo, "objectKey", null);
         return photo;
     }
 
