@@ -53,6 +53,21 @@ services:
       OTEL_INSTRUMENTATION_COMMON_DB_QUERY_SANITIZATION_ENABLED: "true"
       # 인공 트래픽 표시 헤더만 span 속성으로 남긴다(docs/operations/synthetic-traffic.md 5장)
       OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_REQUEST_HEADERS: X-Synthetic-Traffic
+      # 계측은 쓰는 것만 켠다(S15P31E101-338). 기본값은 150여 개 라이브러리를 전부 검사해 기동이 약 10초 더 걸린다(앱 서버 실측 34초 → 25초). 12개 목록의 뜻은 로컬 overlay 주석에 있다.
+      # 목록은 로컬 관측 overlay(docker-compose.observability.yml)와 같게 유지한다. 새 라이브러리(메시징, 다른 HTTP 클라이언트 등)를 쓰면 여기에 더한다.
+      OTEL_INSTRUMENTATION_COMMON_DEFAULT_ENABLED: "false"
+      OTEL_INSTRUMENTATION_OPENTELEMETRY_API_ENABLED: "true"
+      OTEL_INSTRUMENTATION_TOMCAT_ENABLED: "true"
+      OTEL_INSTRUMENTATION_SERVLET_ENABLED: "true"
+      OTEL_INSTRUMENTATION_SPRING_WEBMVC_ENABLED: "true"
+      OTEL_INSTRUMENTATION_JDBC_ENABLED: "true"
+      OTEL_INSTRUMENTATION_LETTUCE_ENABLED: "true"
+      OTEL_INSTRUMENTATION_SPRING_WEB_ENABLED: "true"
+      OTEL_INSTRUMENTATION_JAVA_HTTP_CLIENT_ENABLED: "true"
+      OTEL_INSTRUMENTATION_HTTP_URL_CONNECTION_ENABLED: "true"
+      OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED: "true"
+      OTEL_INSTRUMENTATION_EXECUTORS_ENABLED: "true"
+      OTEL_INSTRUMENTATION_SPRING_SCHEDULING_ENABLED: "true"
     volumes:
       # jar가 없으면 Docker가 그 자리에 빈 디렉터리를 만들고 JVM이 기동에 실패한다. 없으면 compose가 바로 멈추게 한다
       - type: bind
