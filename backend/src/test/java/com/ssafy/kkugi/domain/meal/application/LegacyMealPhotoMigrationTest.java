@@ -1,9 +1,13 @@
 package com.ssafy.kkugi.domain.meal.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
@@ -29,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -74,7 +79,10 @@ class LegacyMealPhotoMigrationTest {
                         key.capture(),
                         eq(PhotoGpsRemover.remove(withGps, PhotoFormat.JPEG)),
                         eq(PhotoFormat.JPEG));
-        assertThat(key.getValue()).startsWith("meal-photos/").endsWith(".jpeg");
+        // 객체 키는 처음 저장된 달 경로다
+        assertThat(key.getValue()).startsWith("meal-photos/2026/03/").endsWith(".jpeg");
+        assertThat(ExifFixtures.hasGpsValue(PhotoGpsRemover.remove(withGps, PhotoFormat.JPEG)))
+                .isFalse();
         Map<String, Object> row = row(id);
         assertThat(row.get("object_key")).isEqualTo(key.getValue());
         assertThat(row.get("content")).isNull();
@@ -183,10 +191,57 @@ class LegacyMealPhotoMigrationTest {
                 .isEqualTo("http://localhost/api/local-photos/" + row(photoId).get("object_key"));
     }
 
-    // T7. 테스트 설정은 migrate-legacy=false다(src/test/resources/application.yml)
+    // T7. 테스트 설정은 migrate-legacy=false, 저장소 LOCAL이다(src/test/resources/application.yml)
     @Test
     void disabledByProperty() {
         assertThat(context.getBeanNamesForType(LegacyMealPhotoMigration.class)).isEmpty();
+    }
+
+    // T8. 리뷰 R1 F2. 저장소에 연달아 쓰지 못하면 장애로 보고 멈춘다
+    @Test
+    void stopsAfterConsecutiveStorageFailures() {
+        for (int i = 0; i < 5; i++) {
+            legacyRow(PhotoFixtures.jpeg());
+        }
+        willThrow(new BusinessException(ErrorCode.MEAL_PHOTO_STORAGE_UNAVAILABLE))
+                .given(storage)
+                .store(anyString(), any(), any());
+
+        Result result = migration(50).migrate();
+
+        assertThat(result.failed()).isEqualTo(LegacyMealPhotoMigration.MAX_CONSECUTIVE_FAILURES);
+        assertThat(result.stopped()).isTrue();
+        verify(storage, times(LegacyMealPhotoMigration.MAX_CONSECUTIVE_FAILURES))
+                .store(anyString(), any(), any());
+    }
+
+    // T9. 리뷰 R1 F5, R2 F5. 대상 조회가 실패해도 서버 시작을 막지 않는다
+    @Test
+    void startupSwallowsFailure() {
+        LegacyMealPhotoRepository failing = mock(LegacyMealPhotoRepository.class);
+        given(failing.findLegacyIds(anyLong(), anyInt()))
+                .willThrow(new IllegalStateException("DB 연결 없음"));
+        LegacyMealPhotoMigration migration =
+                new LegacyMealPhotoMigration(failing, storage, transactionManager);
+
+        assertThatCode(migration::onStartup).doesNotThrowAnyException();
+    }
+
+    // T10. 리뷰 R1 F5, R2 F1·F5. 설정이 없으면 등록되고, 로컬 저장소나 migrate-legacy=false면 등록되지 않는다
+    @Test
+    void registeredOnlyForS3Storage() {
+        ApplicationContextRunner runner =
+                new ApplicationContextRunner()
+                        .withBean(LegacyMealPhotoRepository.class, () -> repository)
+                        .withBean(MealPhotoStorage.class, () -> storage)
+                        .withBean(PlatformTransactionManager.class, () -> transactionManager)
+                        .withUserConfiguration(LegacyMealPhotoMigration.class);
+
+        runner.run(c -> assertThat(c).hasSingleBean(LegacyMealPhotoMigration.class));
+        runner.withPropertyValues("kkugi.storage.photo.type=LOCAL")
+                .run(c -> assertThat(c).doesNotHaveBean(LegacyMealPhotoMigration.class));
+        runner.withPropertyValues("kkugi.storage.photo.migrate-legacy=false")
+                .run(c -> assertThat(c).doesNotHaveBean(LegacyMealPhotoMigration.class));
     }
 
     private LegacyMealPhotoMigration migration(int batchSize) {
@@ -196,7 +251,7 @@ class LegacyMealPhotoMigrationTest {
     private long legacyRow(byte[] content) {
         jdbc.update(
                 "insert into meal_photo (format, size_bytes, content, created_at)"
-                        + " values ('JPEG', ?, ?, current_timestamp)",
+                        + " values ('JPEG', ?, ?, timestamp '2026-03-15 12:00:00')",
                 content.length,
                 content);
         return jdbc.queryForObject("select max(id) from meal_photo", Long.class);
