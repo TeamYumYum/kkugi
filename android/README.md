@@ -97,10 +97,10 @@ S15P31E101-275 전에 등록한 `com.nyamnyam` 항목으로는 새 앱이 로그
 
 - 파일을 바꿀 일은 Firebase 프로젝트·앱 등록이 바뀌거나 콘솔에서 API 키를 교체할 때다. 콘솔 작업은 팀 계정(`ssafykkugi@gmail.com`)만 하고, 받은 파일로 이 경로를 덮어쓴 뒤 `:app:check`를 돌린다. 키를 교체하고 파일을 다시 받지 않으면 설치 ID·토큰 발급이 실패해 기기 등록이 조용히 건너뛰어진다.
 - 파일의 `package_name`은 빌드의 applicationId(`com.kkugi`)와 같아야 한다. 빌드 타입에 `applicationIdSuffix`를 붙이거나 flavor를 더하면 그 패키지도 콘솔에 등록하고 파일을 다시 받아야 빌드가 된다.
-- 파일에 든 API 키는 Google Cloud 콘솔에서 Android SDK가 실제로 부르는 API로만 제한해야 한다. **이 제한은 S15P31E101-363 병합 뒤 실기기 확인을 마치고 팀 계정으로 하는 후속 작업이며, 그 전까지 키는 제한되지 않은 상태다**(ADR-0030 결정 3). 제한을 바꾼 뒤에는 구글 로그인, 알림 기기 등록(설치 ID·토큰 발급)이 되는지 실기기로 다시 본다.
+- 파일에 든 API 키는 Google Cloud 콘솔에서 Android SDK가 실제로 부르는 API로만 제한해야 한다. 2026-10-30에 Firebase Installations API, FCM Registration API, Firebase Cloud Messaging API 세 개로 제한했다(ADR-0030 결정 3, S15P31E101-409). 애플리케이션 제한은 걸지 않았다. 서명 키(debug, release, Play 앱 서명)마다 SHA-1을 등록해야 하고, 하나라도 빠지면 그 빌드의 기기 등록이 멈추기 때문이다. 제한을 바꾼 뒤에는 구글 로그인, 알림 기기 등록(설치 ID·토큰 발급)이 되는지 실기기로 다시 본다.
 - 앱은 첫 실행 때(로그인 전에도) Firebase 설치 ID와 FCM 토큰을 Google에서 발급받는다. 서버에 등록하는 것은 온보딩을 마친 회원일 때뿐이다. 개인정보처리방침과 Play 데이터 보안 양식은 이 수집을 반영해야 한다(아래 release 절).
 - 서버의 발송 키(`FCM_SERVICE_ACCOUNT_JSON_BASE64`)는 이 파일과 별개의 Secret이다. 발급과 교체는 [배포 Runbook](../docs/operations/runbooks/deploy.md)의 "FCM 서비스 계정 키" 절을 따른다(S15P31E101-362에서 추가).
-- 실기기에서 알림 표시를 확인할 때는 Firebase 콘솔의 시험 메시지를 쓰지 않는다. 콘솔 메시지는 알림 페이로드가 있어 앱이 뒤에 있으면 대상 회원 확인을 건너뛰고 시스템이 바로 표시한다. 서버의 시험 발송(`POST /api/v1/members/me/test-notification`, 개발 서버 전용)을 쓴다.
+- 실기기에서 알림 표시를 확인할 때는 Firebase 콘솔의 시험 메시지를 쓰지 않는다. 콘솔 메시지는 알림 페이로드가 있어 앱이 뒤에 있으면 대상 회원 확인을 건너뛰고 시스템이 바로 표시한다. 서버의 시험 발송(`POST /api/v1/members/me/test-notification`, 평소에는 꺼져 있다)을 쓴다. 켜고 끄는 순서는 [배포 Runbook](../docs/operations/runbooks/deploy.md)의 FCM 절에 있다.
 
 ## release 빌드와 Play 업로드 (S15P31E101-330)
 

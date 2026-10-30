@@ -81,7 +81,7 @@ cd backend && ./gradlew bootRun --args='--spring.profiles.active=local'  # 사�
 | `AUTH_REVIEW_LOGIN_PASSWORD` | 선택 | 예 | (없음, 없으면 심사용 로그인 404) | Play 심사용 테스트 계정 `test`의 비밀번호(`docs/design/auth.md` 5.7절) |
 | `GOOGLE_OAUTH_CLIENT_ID` | 구글 로그인 시 필수 | 아니오 | (없음) | 구글 ID 토큰 `aud` 검증. 비우면 구글 로그인 거부 |
 | `FCM_SERVICE_ACCOUNT_JSON_BASE64` | 선택 | 예 | (없음, 없으면 알림 발송 꺼짐) | FCM 발송 전용 서비스 계정 키 JSON의 base64(ADR-0030). 값이 잘못돼도 발송만 꺼지고 기동한다 |
-| `FCM_TEST_SEND_ENABLED` | 선택 | 아니오 | `false` | 자기 폰 시험 알림 경로 `POST /api/v1/members/me/test-notification` 등록 여부. 개발 서버에서만 켠다 |
+| `FCM_TEST_SEND_ENABLED` | 선택 | 아니오 | `false` | 자기 폰 시험 알림 경로 `POST /api/v1/members/me/test-notification` 등록 여부. 평소에는 끈다. 운영 겸용 서버에서 수신을 확인할 때만 잠깐 켜고 바로 끈다(배포 Runbook FCM 절) |
 | `AI_BASE_URL` | 선택 | 아니오 | `http://localhost:8000` | FastAPI 주소(`kkugi.ai.base-url`). 사진 인식 타임아웃은 `kkugi.ai.connect-timeout`·`vision-read-timeout`(기본 2s·10s) |
 | `PHOTO_STORAGE_TYPE` | 선택 | 아니오 | `S3` | 식사 사진 저장소. `S3` 또는 로컬 개발용 `LOCAL`(S15P31E101-387) |
 | `AWS_ACCESS_KEY_ID`·`AWS_SECRET_ACCESS_KEY` | `S3`이면 필수 | 예 | (없음, 없으면 기동 실패) | 사진 경로 `meal-photos/`만 쓰고 읽는 전용 IAM 키. AWS SDK가 직접 읽는다 |
