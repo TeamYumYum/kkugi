@@ -250,7 +250,7 @@ GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy
 | 단계 | 작업 | 언제 | 어디서 |
 |---|---|---|---|
 | verify | `verify-backend`(`./gradlew build` 뒤 계약 검사: `contracts/openapi.json`을 다시 생성해 커밋된 파일과 글자까지 비교. `backend/`·`contracts/` 변경 때), `verify-web`(lint·format:check·test:run·build), `verify-ai`(pytest), `verify-scripts`(pytest 2개), `verify-infra`(compose `config` 더미 값, `deploy.sh` 문법) | MR 파이프라인과 `main` 푸시. **바뀐 영역만**(`rules: changes`). 명령은 루트 README 검증 표와 같고, `verify-backend`만 계약 검사를 더 돈다(`backend/AGENTS.md` 2장 CI 전용) | 데이터 서버 Runner(태그 `kkugi`) |
-| deploy | `deploy`(`infra/deploy.sh`) | `main` 파이프라인 중 서버 경로(`backend/`·`ai/`·`web/`·`infra/`·`.gitlab-ci.yml`)가 바뀐 것에만 생기고 verify가 끝나면 **자동으로 돈다**. 즉 서버를 바꾸는 병합은 곧 배포다. 앱 코드가 바뀐 배포는 `/api`가 약 36초 끊기므로 **데모 직전에는 병합하지 않는다**. 실패하면 `main` 파이프라인이 빨갛게 된다 | 앱 서버 배포 Runner(태그 `deploy`) |
+| deploy | `deploy`(`infra/deploy.sh`) | `main` 파이프라인 중 서버 경로(`backend/`·`ai/`·`web/`·`infra/`·`.gitlab-ci.yml`)가 바뀐 것에만 생기고 verify가 끝나면 **자동으로 돈다**. 즉 서버를 바꾸는 병합은 곧 배포다. 앱 코드가 바뀐 배포는 `/api`가 약 40초 끊기므로(2026-10-29 외부 탐침 실측 42초, `backend UP` 표시는 5초 간격이라 46초. AOT 캐시·OTel 계측 축소 적용 뒤 기동 25초, S15P31E101-338) **데모 직전에는 병합하지 않는다**. backend 이미지 빌드는 AOT 캐시 연습 실행만큼(약 1분) 길어진다. 실패하면 `main` 파이프라인이 빨갛게 된다 | 앱 서버 배포 Runner(태그 `deploy`) |
 
 - 브랜치 푸시만으로는 파이프라인이 생기지 않는다(MR을 만들어야 돈다). MR 파이프라인에는 `mr-pipeline` 작업이 항상 생긴다. 병합 조건 "Pipelines must succeed"는 파이프라인이 없는 MR을 막기 때문이다(건너뛴 파이프라인 허용 옵션은 파이프라인이 없을 때는 효과가 없다. 2026-10-26 확인).
 - 파이프라인 녹색은 **바뀐 영역만** 통과했다는 뜻이다. 태그 커밋의 전체 검증(android 포함)은 Runbook 사전 조건대로 사람이 한다.

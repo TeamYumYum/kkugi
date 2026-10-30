@@ -31,6 +31,18 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 - 기동 시 Flyway가 `src/main/resources/db/migration/`을 MySQL에 적용한다(ADR-0017). 적용 여부는 기동 로그의 `Successfully applied`·`up to date` 줄과 `flyway_schema_history` 테이블로 확인한다. 테스트(H2)에서는 Flyway가 꺼져 있다.
 - Flyway 도입 전에 만든 로컬 MySQL 볼륨에 테이블이 남아 있으면 `non-empty schema without schema history table` 오류로 기동이 멈춘다. 로컬 데이터라면 `docker compose -f infra/docker-compose.yml --env-file infra/.env down -v`로 볼륨을 지우고 다시 띄운다.
 
+### 컨테이너 이미지와 JVM 옵션
+
+`Dockerfile`은 fat jar를 `/app/app.jar` + `/app/lib/`로 펼친 뒤 이미지 빌드 때 한 번 연습 실행해 JDK 25 **AOT 캐시**(`/app/app.aot`)를 만든다(S15P31E101-338). 연습 실행은 DB·Redis 없이 돌도록 Flyway와 Hibernate 메타데이터 접근을 끄고 난수 JWT 키를 준다. 컨텍스트 준비 중에 DB·Redis·FastAPI에 접속하는 빈을 추가하면 연습 실행이 실패해 이미지 빌드가 실패하므로, 그런 빈은 `ApplicationReadyEvent` 뒤로 미룬다. 실행 명령(`ENTRYPOINT`)은 `java --add-modules java.instrument -XX:AOTCache=/app/app.aot -XX:+ExitOnOutOfMemoryError -jar /app/app.jar`이다.
+
+| 옵션 | 뜻 |
+| --- | --- |
+| `-XX:AOTCache=/app/app.aot` | 연습 실행 때 저장한 클래스 적재·연결 결과를 읽어 기동 시간을 줄인다. 캐시가 안 맞으면 경고만 내고 평소처럼 켜진다(`AOTMode=auto`) |
+| `--add-modules java.instrument` | 연습 실행과 같은 모듈 목록을 맞추기 위한 것이다. `-javaagent`(앱 서버의 OTel 에이전트)가 이 모듈을 자동으로 더하는데, 연습 때와 다르면 JVM이 캐시를 거부한다. 양쪽에 두면 에이전트 유무와 무관하게 캐시가 열린다 |
+| `-XX:+ExitOnOutOfMemoryError` | 메모리가 바닥나면 반쯤 죽은 채 버티지 않고 바로 끝낸다. 앱 서버 overlay의 `restart: unless-stopped`가 다시 켠다(로컬 compose에는 재시작 정책이 없다) |
+
+앱 서버(CPU 2) 실측(2026-10-29): 캐시 없음·OTel 에이전트 있음 42초 → 캐시 있음·에이전트 있음 34초(Spring 자체는 32초 → 14초로 줄지만, 에이전트가 JVM 시작 뒤 Spring 시작 전에 쓰는 시간이 20초다). 에이전트 없이는 26초 → 15초. 에이전트를 켜되 계측을 쓰는 것만(HTTP 서버, JDBC, Redis, 나가는 HTTP 2종, 로그 trace_id, 스레드·스케줄러) 켜면 **25초**다. 이 목록은 `infra/docker-compose.app-server.yml`과 `infra/docker-compose.observability.yml`에 있고, 새 라이브러리(메시징, 다른 HTTP 클라이언트 등)를 쓰면 양쪽에 더해야 추적이 나온다. 이미지 빌드는 연습 실행만큼(약 30초~1분) 길어지고 이미지는 약 195MB 커진다. 캐시를 읽었는지는 `JAVA_TOOL_OPTIONS`에 `-Xlog:aot`를 **덧붙여**(앱 서버에서는 `-javaagent:... -Xlog:aot`처럼 기존 값 뒤에) 기동 로그의 `Opened AOT cache` 줄로 본다.
+
 ## 환경 변수
 
 음식 목록 적재는 [전처리·S3 보관·Flyway 적용 절차](../scripts/food_catalog/README.md)를 따른다.
