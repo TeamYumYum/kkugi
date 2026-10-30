@@ -1,5 +1,5 @@
 /*
- * 관리자 검수 조회와 판정(REQ-ADMIN-03·04·05, S15P31E101-202·204·205·206). ADMIN만 부른다. 인가는 서버가 다시 확인한다.
+ * 관리자 검수 조회와 판정(REQ-ADMIN-03·04·05·06, S15P31E101-202·204·205·206·317). ADMIN만 부른다. 인가는 서버가 다시 확인한다.
  *
  * 요청·응답 타입은 생성 타입만 쓴다(ADR-09). 응답은 `ApiResponse`로 포장되어 오므로 `data`를 꺼내 돌려준다.
  */
@@ -16,6 +16,10 @@ export type CorrectionPair = Schemas['CorrectionPairResponse'];
 export type CorrectionPairDetail = Schemas['CorrectionPairDetailResponse'];
 export type CorrectionReview = Schemas['CorrectionReviewResponse'];
 export type CorrectionReviewRequest = Schemas['CorrectionReviewRequest'];
+export type CorrectionBulkApproveResult = Schemas['CorrectionBulkApproveResponse'];
+
+/** 한 번에 승인할 수 있는 건수(Q-ADMIN-06) */
+export const BULK_APPROVE_LIMIT = 50;
 
 const PATH = '/admin/correction-pairs';
 
@@ -57,6 +61,21 @@ export async function reviewCorrectionPair(
 ): Promise<CorrectionReview> {
   const response = await request<Schemas['ApiResponseCorrectionReviewResponse']>(
     `${PATH}/${photoRecognitionId}/review`,
+    { method: 'POST', body },
+  );
+  return required(response.data);
+}
+
+/**
+ * 고른 쌍을 한 번에 승인한다(REQ-ADMIN-06, S15P31E101-317). 한 번에 50건까지이고 넘으면 400 `ApiError`다.
+ * 이미 검수했거나 검수 대상이 아닌 쌍은 서버가 건너뛰고 건수만 돌려준다
+ */
+export async function bulkApproveCorrectionPairs(
+  photoRecognitionIds: number[],
+): Promise<CorrectionBulkApproveResult> {
+  const body: Schemas['CorrectionBulkApproveRequest'] = { photoRecognitionIds };
+  const response = await request<Schemas['ApiResponseCorrectionBulkApproveResponse']>(
+    `${PATH}/bulk-approve`,
     { method: 'POST', body },
   );
   return required(response.data);

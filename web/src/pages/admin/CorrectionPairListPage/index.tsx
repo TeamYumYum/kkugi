@@ -3,10 +3,19 @@
  *
  * 아직 검수하지 않은 쌍을 식사한 시각의 최신순으로 20건씩 보인다. 처음에는 회원이 고친 쌍만 보인다(Q-ADMIN-03).
  * 필터와 페이지는 URL 쿼리에 둔다. 회원을 알아볼 정보는 서버가 보내지 않는다(Q-ADMIN-02).
+ *
+ * 여러 쌍을 골라 한 번에 승인한다(REQ-ADMIN-06, S15P31E101-317). 선택은 페이지를 넘겨도 남고, 필터를 적용하거나
+ * 승인을 마치면 비운다. 한 번에 50건까지다(Q-ADMIN-06).
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
-import { listCorrectionPairs, type CorrectionPairPage } from '../../../api/admin';
+import {
+  BULK_APPROVE_LIMIT,
+  bulkApproveCorrectionPairs,
+  listCorrectionPairs,
+  type CorrectionBulkApproveResult,
+  type CorrectionPairPage,
+} from '../../../api/admin';
 import { ApiError } from '../../../api/client';
 import { path } from '../../../routes/paths';
 import { formatDateTime, formatPercent, MEAL_TYPE_LABEL } from '../../../utils/format';
@@ -41,6 +50,31 @@ function errorMessage(error: unknown): string {
   return '검수 목록을 불러오지 못했어요.';
 }
 
+const LIMIT_MESSAGE = `한 번에 ${BULK_APPROVE_LIMIT}건까지 승인할 수 있어요. 선택을 줄여 주세요.`;
+
+type Notice = { role: 'status' | 'alert'; text: string };
+
+/** 고른 쌍과 고를 때의 필터 조건 */
+type Selection = { key: string; ids: ReadonlySet<number> };
+
+const NONE: ReadonlySet<number> = new Set();
+
+function approvedNotice({ approvedCount, skippedCount }: CorrectionBulkApproveResult): Notice {
+  const skipped =
+    skippedCount > 0 ? ` 이미 검수했거나 검수 대상이 아닌 ${skippedCount}건은 건너뛰었어요.` : '';
+  return { role: 'status', text: `${approvedCount}건을 승인했어요.${skipped}` };
+}
+
+function approveErrorNotice(error: unknown): Notice {
+  if (error instanceof ApiError && error.status === 400) {
+    return { role: 'alert', text: LIMIT_MESSAGE };
+  }
+  if (error instanceof ApiError && error.status === 403) {
+    return { role: 'alert', text: '승인할 권한이 없어요.' };
+  }
+  return { role: 'alert', text: '승인하지 못했어요. 목록을 확인하고 다시 시도해 주세요.' };
+}
+
 export default function CorrectionPairListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -49,6 +83,12 @@ export default function CorrectionPairListPage() {
   const invalid = validate(filters);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // 선택은 그때의 필터 조건에 묶는다. 뒤로 가기처럼 주소만 바뀌어도 조건이 달라지면 선택은 비어 있다
+  const filterKey = toSearchParams(filters, 0).toString();
+  const [selection, setSelection] = useState<Selection>(() => ({ key: filterKey, ids: NONE }));
+  const selected = selection.key === filterKey ? selection.ids : NONE;
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const queryKey = searchParams.toString();
   const requestKey = `${queryKey}#${attempt}`;
   const state: LoadState = loaded?.key === requestKey ? loaded : { status: 'loading' };
@@ -79,6 +119,47 @@ export default function CorrectionPairListPage() {
     setSearchParams(toSearchParams(filters, next));
   }
 
+  function toggle(ids: number[], checked: boolean) {
+    setSelection((current) => {
+      const next = new Set(current.key === filterKey ? current.ids : NONE);
+      for (const id of ids) {
+        if (checked) {
+          next.add(id);
+        } else {
+          next.delete(id);
+        }
+      }
+      return { key: filterKey, ids: next };
+    });
+  }
+
+  function approve() {
+    if (sending || selected.size === 0 || selected.size > BULK_APPROVE_LIMIT) {
+      return;
+    }
+    setSending(true);
+    setNotice(null);
+    const sent = [...selected];
+    bulkApproveCorrectionPairs(sent)
+      .then(
+        (result) => {
+          // 보내는 동안 새로 고른 쌍은 남긴다
+          setSelection((current) => {
+            const next = new Set(current.ids);
+            sent.forEach((id) => next.delete(id));
+            return { key: current.key, ids: next };
+          });
+          setNotice(approvedNotice(result));
+        },
+        (error: unknown) => setNotice(approveErrorNotice(error)),
+      )
+      .finally(() => {
+        setSending(false);
+        // 실패해도 일부는 승인되었을 수 있으므로 목록을 다시 불러온다
+        setAttempt((count) => count + 1);
+      });
+  }
+
   return (
     <main className={styles.page}>
       <h1 className={styles.title}>검수 목록</h1>
@@ -88,16 +169,59 @@ export default function CorrectionPairListPage() {
           {invalid}
         </p>
       ) : (
-        <Results
-          state={state}
-          previous={previous}
-          page={page}
-          listSearch={location.search}
-          onPage={goToPage}
-          onRetry={() => setAttempt((count) => count + 1)}
-        />
+        <>
+          <BulkApproveBar
+            count={selected.size}
+            sending={sending}
+            notice={notice}
+            onApprove={approve}
+          />
+          <Results
+            state={state}
+            previous={previous}
+            page={page}
+            listSearch={location.search}
+            selected={selected}
+            onToggle={toggle}
+            onPage={goToPage}
+            onRetry={() => setAttempt((count) => count + 1)}
+          />
+        </>
       )}
     </main>
+  );
+}
+
+type BulkApproveBarProps = {
+  count: number;
+  sending: boolean;
+  notice: Notice | null;
+  onApprove: () => void;
+};
+
+function BulkApproveBar({ count, sending, notice, onApprove }: BulkApproveBarProps) {
+  const overLimit = count > BULK_APPROVE_LIMIT;
+  return (
+    <section className={styles.bulk} aria-label="일괄 승인">
+      <button
+        className={styles.apply}
+        type="button"
+        onClick={onApprove}
+        disabled={sending || count === 0 || overLimit}
+      >
+        {sending ? '승인하는 중…' : `선택한 ${count}건 승인`}
+      </button>
+      {overLimit && (
+        <p className={styles.error} role="alert">
+          {LIMIT_MESSAGE}
+        </p>
+      )}
+      {notice && (
+        <p className={notice.role === 'alert' ? styles.error : styles.status} role={notice.role}>
+          {notice.text}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -200,11 +324,22 @@ type ResultsProps = {
   previous: CorrectionPairPage | null;
   page: number;
   listSearch: string;
+  selected: ReadonlySet<number>;
+  onToggle: (ids: number[], checked: boolean) => void;
   onPage: (page: number) => void;
   onRetry: () => void;
 };
 
-function Results({ state, previous, page, listSearch, onPage, onRetry }: ResultsProps) {
+function Results({
+  state,
+  previous,
+  page,
+  listSearch,
+  selected,
+  onToggle,
+  onPage,
+  onRetry,
+}: ResultsProps) {
   if (state.status === 'loading') {
     const loadingNotice = (
       <p className={styles.status} role="status">
@@ -217,7 +352,15 @@ function Results({ state, previous, page, listSearch, onPage, onRetry }: Results
     return (
       <>
         {loadingNotice}
-        <PairTable data={previous} page={page} listSearch={listSearch} onPage={onPage} busy />
+        <PairTable
+          data={previous}
+          page={page}
+          listSearch={listSearch}
+          selected={selected}
+          onToggle={onToggle}
+          onPage={onPage}
+          busy
+        />
       </>
     );
   }
@@ -259,7 +402,14 @@ function Results({ state, previous, page, listSearch, onPage, onRetry }: Results
   return (
     <>
       {null}
-      <PairTable data={state.page} page={page} listSearch={listSearch} onPage={onPage} />
+      <PairTable
+        data={state.page}
+        page={page}
+        listSearch={listSearch}
+        selected={selected}
+        onToggle={onToggle}
+        onPage={onPage}
+      />
     </>
   );
 }
@@ -268,14 +418,26 @@ type PairTableProps = {
   data: CorrectionPairPage;
   page: number;
   listSearch: string;
+  selected: ReadonlySet<number>;
+  onToggle: (ids: number[], checked: boolean) => void;
   onPage: (page: number) => void;
   /** 다음 결과를 불러오는 중이다 */
   busy?: boolean;
 };
 
-function PairTable({ data, page, listSearch, onPage, busy = false }: PairTableProps) {
+function PairTable({
+  data,
+  page,
+  listSearch,
+  selected,
+  onToggle,
+  onPage,
+  busy = false,
+}: PairTableProps) {
   const { items, totalElements } = data;
   const totalPages = Math.max(1, Math.ceil(totalElements / PAGE_SIZE));
+  const pageIds = items.map((pair) => pair.photoRecognitionId);
+  const allSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
 
   return (
     <section className={styles.card} aria-label="검수 대상" aria-busy={busy}>
@@ -285,6 +447,14 @@ function PairTable({ data, page, listSearch, onPage, busy = false }: PairTablePr
           <caption className={styles.caption}>검수 대상 목록</caption>
           <thead>
             <tr>
+              <th scope="col">
+                <input
+                  type="checkbox"
+                  aria-label="이 페이지 전체 선택"
+                  checked={allSelected}
+                  onChange={(e) => onToggle(pageIds, e.target.checked)}
+                />
+              </th>
               <th scope="col">식사 시각</th>
               <th scope="col">끼니</th>
               <th scope="col">1순위 예측</th>
@@ -299,6 +469,14 @@ function PairTable({ data, page, listSearch, onPage, busy = false }: PairTablePr
               const top = pair.candidates.find((candidate) => candidate.rank === 1);
               return (
                 <tr key={pair.photoRecognitionId}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`선택: ${formatDateTime(pair.eatenAt)} 식사, 사진 인식 ${pair.photoRecognitionId}`}
+                      checked={selected.has(pair.photoRecognitionId)}
+                      onChange={(e) => onToggle([pair.photoRecognitionId], e.target.checked)}
+                    />
+                  </td>
                   <td>
                     {formatDateTime(pair.eatenAt)}
                     {pair.deleted && (
