@@ -39,7 +39,7 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env ps
 
 | 서버 | overlay | 서비스 | `.env` 서버 전용 값 |
 |---|---|---|---|
-| 앱 8GB (Lightsail) | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend, ai, certbot, alloy, data-tunnel (과도기에는 data-tunnel 대신 mysql, redis, mlflow). 호스트에 배포 전용 GitLab Runner(CI 절) | `COMPOSE_FILE`, `COMPOSE_PROFILES`(`tunnel`, 과도기 `data`), `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, `DATA_TUNNEL_*`, `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI` |
+| 앱 8GB (Lightsail) | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend, ai, certbot, alloy, data-tunnel (과도기에는 data-tunnel 대신 mysql, redis, mlflow). 호스트에 배포 전용 GitLab Runner(CI 절) | `COMPOSE_FILE`, `COMPOSE_PROFILES`(`tunnel`, 과도기 `data`), `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, `DATA_TUNNEL_*`, `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI`, 식사 사진 S3 키 `AWS_ACCESS_KEY_ID`·`AWS_SECRET_ACCESS_KEY`(없으면 `deploy.sh`가 배포 전에 멈춘다, S15P31E101-387) |
 | 데이터 16GB (SSAFY EC2) | `docker-compose.data-server.yml` | mysql, redis, mlflow, gitlab-runner, alloy | `COMPOSE_FILE`, MySQL·Redis 값(앱 서버와 같은 값), `INFRA_INGEST_URL`·`INFRA_INGEST_PASSWORD`·`MYSQL_MONITOR_PASSWORD`(관측 스택 절). Runner 토큰은 `.env`가 아니라 Runner 볼륨에 있다 |
 | 관측 4GB (Lightsail) | `docker-compose.observability-server.yml`(단독) | prometheus, loki, tempo, grafana, caddy, agentops-collector | `AGENTOPS_DOMAIN`, `INFRA_INGEST_HASH`, Grafana 계정(관측 스택 절) |
 
@@ -236,25 +236,27 @@ docker compose --env-file infra/.env logs nginx | grep swagger-auth
 
 - backend가 FastAPI 주소를 읽을 변수 이름 — compose는 임시로 `AI_BASE_URL=http://ai:8000`을 넘긴다(결정 필요).
 - 운영 Secret 저장소. 서버 `.env`는 각 서버에만 있다.
-- CI의 android 검증 작업(S15P31E101-274 보류), `contracts/ai-openapi.json` 검사, harness 검사의 CI 연결(S15P31E101-15).
+- `contracts/ai-openapi.json` 검사, harness 검사의 CI 연결(S15P31E101-15).
 - 인공 트래픽 발생기 — 관측 서버에 두기로 한 안([ADR-0020](../docs/adr/0020-observability-and-traffic-server.md))은 있으나 아직 없다.
   트래픽의 목적과 조건은 [인공 트래픽 운영 기준](../docs/operations/synthetic-traffic.md)를 따른다.
 
 ## CI
 
 GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy.com에는 이 프로젝트가 쓸 공용 Runner가 없어(S15P31E101-226) Runner를 직접 둔다.
-검증은 데이터 서버(16GB)의 Runner(S15P31E101-229), 배포는 앱 서버의 배포 전용 Runner(S15P31E101-244)가 맡는다. CI 정의(`.gitlab-ci.yml`)는 엄격 트리거다.
+검증은 데이터 서버(16GB)의 Runner(S15P31E101-229)와 팀원 노트북의 android Runner(S15P31E101-386, 아래 android Runner 절), 배포는 앱 서버의 배포 전용 Runner(S15P31E101-244)가 맡는다. CI 정의(`.gitlab-ci.yml`)는 엄격 트리거다.
 
 ### 파이프라인 (`.gitlab-ci.yml`)
 
 | 단계 | 작업 | 언제 | 어디서 |
 |---|---|---|---|
 | verify | `verify-backend`(`./gradlew build` 뒤 계약 검사: `contracts/openapi.json`을 다시 생성해 커밋된 파일과 글자까지 비교. `backend/`·`contracts/` 변경 때), `verify-web`(lint·format:check·test:run·build), `verify-ai`(pytest), `verify-scripts`(pytest 2개), `verify-infra`(compose `config` 더미 값, `deploy.sh` 문법) | MR 파이프라인과 `main` 푸시. **바뀐 영역만**(`rules: changes`). 명령은 루트 README 검증 표와 같고, `verify-backend`만 계약 검사를 더 돈다(`backend/AGENTS.md` 2장 CI 전용) | 데이터 서버 Runner(태그 `kkugi`) |
+| verify | `verify-android`(ktlint, Konsist, debug 단위 테스트, 앱 전체 debug lint) | **MR만**, `android/`·`contracts/` 변경 때. `main`에는 없다 | 노트북 Runner(태그 `android`), 노트북이 다 꺼지면 데이터 서버 예비 Runner |
+| verify | `nightly-android`(루트 README android 명령 세 줄: debug·release 단위 테스트, lint, Konsist. release 패키징·서명은 보지 않는다) | `main` 예약 파이프라인(매일 03:00)과 데모 전 수동 Run. 다른 작업은 예약 파이프라인에서 돌지 않는다 | 데이터 서버 밤 검사 Runner(태그 `android-nightly`, 보호) |
 | deploy | `deploy`(`infra/deploy.sh`) | `main` 파이프라인 중 서버 경로(`backend/`·`ai/`·`web/`·`infra/`·`.gitlab-ci.yml`)가 바뀐 것에만 생기고 verify가 끝나면 **자동으로 돈다**. 즉 서버를 바꾸는 병합은 곧 배포다. 앱 코드가 바뀐 배포는 `/api`가 약 40초 끊기므로(2026-10-29 외부 탐침 실측 42초, `backend UP` 표시는 5초 간격이라 46초. AOT 캐시·OTel 계측 축소 적용 뒤 기동 25초, S15P31E101-338) **데모 직전에는 병합하지 않는다**. backend 이미지 빌드는 AOT 캐시 연습 실행만큼(약 1분) 길어진다. 실패하면 `main` 파이프라인이 빨갛게 된다 | 앱 서버 배포 Runner(태그 `deploy`) |
 
 - 브랜치 푸시만으로는 파이프라인이 생기지 않는다(MR을 만들어야 돈다). MR 파이프라인에는 `mr-pipeline` 작업이 항상 생긴다. 병합 조건 "Pipelines must succeed"는 파이프라인이 없는 MR을 막기 때문이다(건너뛴 파이프라인 허용 옵션은 파이프라인이 없을 때는 효과가 없다. 2026-10-26 확인).
-- 파이프라인 녹색은 **바뀐 영역만** 통과했다는 뜻이다. 태그 커밋의 전체 검증(android 포함)은 Runbook 사전 조건대로 사람이 한다.
-- android 검증은 없다. 2026-10-28에 실측했지만 PWA로 바꾸기로 해서 네이티브 앱이 당분간 없으므로 넣지 않고 보류했다(S15P31E101-274, MR !217 닫음, 브랜치 `ci/S15P31E101-274-android-verify`에 실측 작업이 남아 있다). 실측 요약: build cache가 맞으면 약 4분 30초, `contracts`를 바꾼 MR에서 debug 컴파일·테스트·lint(`:app:lintDebug :wear:lintDebug`)가 CPU 2에서 19분 33초였고 메모리를 3.8GB까지 써서 build 상한 4g로는 모자란다. 다시 넣을 때는 상한 6g가 필요하다. harness 검사(MR lint·Secret 탐지)의 CI 연결은 S15P31E101-15.
+- 파이프라인 녹색은 **바뀐 영역만** 통과했다는 뜻이다. 태그 커밋의 전체 검증은 Runbook 사전 조건대로 사람이 한다. android 전체 검증은 밤 검사 예약을 수동 Run해 대신할 수 있다.
+- android는 MR에서 빠른 검사만, 무거운 검사는 매일 밤 돈다(S15P31E101-386). `verify-android`는 `.gitlab-ci.yml` 변경으로는 생기지 않으므로, 그 작업 정의를 바꾸는 MR은 android 파일도 하나 건드려 실제로 돌려 본다. 구성과 운영 규칙은 아래 android Runner 절. 데이터 서버 실측(S15P31E101-274)에서 캐시가 빈 MR이 20~45분 걸리고 메모리 4g에서 OOM이 나서 MR 검사는 노트북으로 옮겼다. 노트북 실측(CPU 16·메모리 10g, 2026-10-30, MR !283): 캐시가 빈 첫 실행 8분 24초, feature 한 줄 변경 1분 58초, ktlint 위반은 37~46초 만에 실패. harness 검사(MR lint·Secret 탐지)의 CI 연결은 S15P31E101-15.
 - CI 변수에 Secret을 두지 않는다. 배포에 필요한 값은 앱 서버 `infra/.env`에 있다([Secret 규칙](../docs/secret-environment-variables.md) 7장).
 - 데이터 서버 Runner는 보호되지 않아 모든 브랜치의 작업을 돌리고, 작업이 인스턴스 자격 증명을 읽을 수 있다(아래 Runner 표). 그래서 Secret이 필요한 작업(배포)은 보호 Runner에서만 돈다.
 - `deploy`는 서버에서 도는 것(`backend/`·`ai/`·`web/`·`infra/`)이나 `.gitlab-ci.yml`이 바뀐 병합에만 생긴다(S15P31E101-323). docs·android·contracts만 바뀐 병합은 서버가 바뀌지 않아 배포하지 않는다. 검사 작업 없이 `deploy`만 있는 파이프라인이 앞 파이프라인의 검사가 끝나기 전에 앞 변경까지 싣고 배포하는 일을 막기 위해서다. 배포하는 병합은 모두 검사 Runner(동시 작업 1개, 먼저 온 순서)에 줄을 서므로 병합 순서대로 배포된다.
@@ -341,4 +343,63 @@ GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy
   docker volume prune -a -f --filter label=com.gitlab.gitlab-runner.managed=true
   ```
 
+  android Runner의 `kkugi-gradle*`·`kkugi-m2*` 볼륨은 Runner 라벨이 없어 위 명령으로 지워지지 않고, android 이미지는 일주일이 지나면 지워져 다음 작업이 다시 받는다. 볼륨 크기는 `docker system df -v`로 보고, 너무 크면 Runner를 멈춘 채 지운다(첫 실행만 느려진다).
+
 - 이미지 빌드처럼 Docker가 필요한 작업은 지금 실행기 설정으로는 안 된다(소켓·privileged 없음). 배포는 앱 서버가 직접 빌드하므로(배포 Runner 절) 지금은 필요 없다. Registry 이미지 배포로 바꿀 때 방식을 정한다(ADR-0027 후속).
+
+### android Runner (노트북·데이터 서버)
+
+| Runner | 위치 | 태그 | 보호 | 평소 상태 | Gradle 볼륨 |
+|---|---|---|---|---|---|
+| `kkugi-android-<이름>` | 팀원 노트북(여러 대) | `android` | 아님 | 켜져 있을 때 받음 | `kkugi-gradle`, `kkugi-m2`(노트북마다 따로) |
+| `kkugi-android-spare` | 데이터 서버 `gitlab-runner` | `android` | 아님 | **일시 정지** | `kkugi-gradle`, `kkugi-m2` |
+| `kkugi-android-nightly` | 데이터 서버 `gitlab-runner` | `android-nightly` | **보호**(`main` 예약만) | 켜짐 | `kkugi-gradle-nightly`, `kkugi-m2-nightly` |
+
+- 모두 Docker 실행기, 태그 없는 작업 안 받음, 이 프로젝트에 잠금, `privileged` 끔, `services` 0개, 메모리 6g(스왑 포함. 32GB 이상 노트북은 10g까지, 2269는 10g·CPU 16), 이미지는 `ghcr.io/cirruslabs/android-sdk*`만 허용, Secret 없음.
+- 작업은 `GRADLE_USER_HOME=/gradle-home`(영구 볼륨)을 쓰고 GitLab `cache`는 쓰지 않는다. 압축·전송이 없고 브랜치와 관계없이 캐시를 같이 쓴다. 작업마다 `init.d`를 지우고 `gradle.properties`를 덮어써 앞 작업이 남긴 설정 파일의 영향을 줄인다. 내려받은 jar·wrapper·build cache는 그대로라 오염 위험은 남는다(아래 캐시 오염).
+- 볼륨 공유는 Runner가 **동시 작업 1개**라는 데 기댄다. 노트북 Runner의 `concurrent`를 올리지 않는다. 데이터 서버의 두 Runner는 `kkugi-data-16gb`와 전역 `concurrent = 1`을 같이 쓴다. 그래서 예비 Runner를 켜 두거나 밤 검사를 낮에 수동 Run하면 그동안(20~45분) `kkugi` 검사와 그 뒤 배포가 기다린다.
+- 예비 Runner를 평소에 정지하는 이유: GitLab은 Runner 사이 우선순위가 없어 켜 두면 노트북이 켜져 있어도 데이터 서버가 작업을 가져간다.
+- 밤 검사 Runner를 보호 Runner로 두고 볼륨을 나눈 이유: MR 작업이 밤 검사의 Gradle 볼륨을 건드리지 못하게 해서, 밤 검사를 오염되지 않은 최종 확인으로 쓴다.
+
+운영 규칙
+
+- **`verify-android`가 대기(pending)에 머문다**(노트북이 다 꺼짐): Settings → CI/CD → Runners에서 `kkugi-android-spare`를 켠다. 맞는 Runner 없이 1시간이 지나 실패한 작업은 Retry한다. 끝나면 예비 Runner를 다시 일시 정지한다.
+- **작업 중에는 노트북을 덮거나 잠들게 하지 않는다.** 잠들면 작업이 `running`으로 남다가 GitLab이 30~60분 뒤 끝낸다. 취소하고 Retry한다.
+- **밤 검사(`nightly-android`)가 빨간색**: 예약(Scheduled) 파이프라인의 빨간색은 위 `main` 운영 규칙(병합 멈춤) 대상이 아니다. 서버 배포와 관계없다. 다음 날 고치는 MR을 올린다. 실패 메일은 예약 소유자에게 간다(수동 Run이면 누른 사람에게 간다). 각자 초록인 MR 둘이 합쳐 깨진 경우도 여기서 처음 보인다(`main`에는 android 검사가 없다).
+- **데모 전**: **Build → Pipeline schedules** 화면에서 `nightly-android` 줄의 Run(▶) 버튼을 누른다. Pipelines 화면의 "Run pipeline"을 `main`에 누르면 바뀐 경로 규칙이 모두 참이 되어 `deploy`가 돌고 android 검사는 생기지 않는다. 병합이 없는 시간에 한다(위 기다림).
+- 밤 검사 예약(코드 밖 설정): Build → Pipeline schedules, 설명 `nightly-android`, `0 3 * * *`, Asia/Seoul, 대상 `main`. 소유자가 프로젝트에서 빠지면 예약이 멈추므로 그때 소유자를 바꾼다.
+
+캐시 오염
+
+- 노트북 Runner의 볼륨은 보호되지 않은 MR 작업이 같이 쓴다. 한 MR이 build cache나 내려받은 jar를 망가뜨리면 그 노트북에서 도는 다음 검사가 틀릴 수 있다. 팀원끼리라 이 위험을 받아들인다. 영향은 그 노트북 하나다.
+- 의심 신호: 코드와 관계없는 오류(`zip END header not found`, `Could not read ... .jar`, `ClassNotFoundException`)가 한 노트북에서만 난다. 또는 MR은 초록이었는데 같은 코드가 밤 검사에서 빨간색이다. 작업 로그 첫 줄에 어느 Runner에서 돌았는지 나온다.
+- 확인: 그 노트북 Runner를 일시 정지하고 작업을 Retry해 다른 Runner 결과와 비교한다.
+- 복구: 그 Runner를 일시 정지한 채 노트북 주인이 `docker volume rm kkugi-gradle kkugi-m2`를 실행하고, Runner를 다시 켠 뒤 의심 작업을 Retry한다. 첫 실행만 느리다.
+
+노트북 Runner 등록(노트북 주인이 한다)
+
+1. Docker Desktop(WSL2)을 설치한다. Settings → General의 "Expose daemon on tcp://localhost:2375 without TLS"가 **꺼져 있는지** 확인한다(켜져 있으면 작업 컨테이너가 노트북 Docker를 조종할 수 있다). Docker는 WSL2 가상 머신 안에서 돌고, 이 가상 머신은 기본으로 노트북 메모리의 절반까지 쓴다. 작업 상한이 6g이라 노트북 메모리가 32GB 이상이면 그대로 둔다. 32GB 미만이면 `%UserProfile%\.wslconfig`에 `[wsl2]` 아래 `memory=10GB`처럼 상한을 올리고 `wsl --shutdown` 뒤 Docker Desktop을 다시 켠다.
+2. GitLab Settings → CI/CD → Runners → New project runner: 태그 `android`만, Run untagged jobs **끔**, Protected **끔**, Lock to current projects 켬, 설명 `kkugi-android-<이름>`. `glrt-` 토큰은 화면에 한 번만 보인다. Runner를 만들려면 Maintainer 역할이 필요하다.
+3. PowerShell에서 Runner 컨테이너를 띄우고 등록한다. 토큰은 숨겨 입력해 표준 입력으로만 넘긴다(명령줄·기록에 남기지 않는다).
+
+   ```powershell
+   docker run -d --name gitlab-runner --restart always -v /var/run/docker.sock:/var/run/docker.sock -v gitlab-runner-config:/etc/gitlab-runner gitlab/gitlab-runner:v18.11.4
+   $s = Read-Host -AsSecureString "runner token"
+   [Net.NetworkCredential]::new('', $s).Password | docker exec -i gitlab-runner sh -c 'read -r T; T=$(printf %s $T | tr -d ''\015''); CI_SERVER_TOKEN=$T gitlab-runner register --non-interactive --url https://lab.ssafy.com --executor docker --docker-image alpine:3.24 --docker-privileged=false --docker-pull-policy if-not-present --docker-memory 6g --docker-memory-swap 6g --docker-services-limit 0 --docker-allowed-images ''ghcr.io/cirruslabs/android-sdk*'' --docker-volumes kkugi-gradle:/gradle-home --docker-volumes kkugi-m2:/root/.m2'
+   Remove-Variable s
+   ```
+
+   Windows PowerShell 5.1은 파이프 끝에 `\r\n`을 붙이고, 다른 프로그램에 넘기는 인자 안의 큰따옴표를 지운다. 그래서 명령 안에 큰따옴표를 쓰지 않고 `\r`은 `tr -d ''\015''`로 지운다. 출력에 `Verifying runner... is valid`가 보이고 `ERROR`가 없어야 성공이다(`ERROR` 뒤에 나오는 "registered successfully"는 무시한다). 실패하면 `docker exec gitlab-runner rm /etc/gitlab-runner/config.toml` 뒤 다시 한다.
+
+   메모리 32GB 이상 노트북은 `--docker-memory`·`--docker-memory-swap`을 `10g`까지 올려도 된다. 작업이 Gradle 힙을 상한의 절반, 동시 작업을 3GB당 1개로 잡는다(6g면 3g·2개, 10g면 5g·3개). 컨테이너 안에서는 CPU 상한과 관계없이 노트북 CPU 수가 보여 그대로 두면 테스트 JVM이 한꺼번에 떠 OOM이 난다. CPU는 `--docker-cpus`로 정하고, 없으면 노트북 CPU를 다 쓴다. 작업 중에도 노트북을 쓰려면 몇 개를 남긴다(예: 22개 중 `--docker-cpus 16`).
+
+4. 등록 뒤 Settings → CI/CD → Runners에서 태그가 `android` 하나이고 untagged가 꺼져 있는지 다시 본다. `android-nightly` 태그는 밤 검사 Runner 하나만 가져야 한다(그래야 밤 검사가 보호 Runner에서만 돈다). `kkugi` 태그나 untagged가 켜지면 서버 검사를 노트북이 가져가 위 `main` 배포 순서 보장이 깨진다.
+5. 재부팅: 등록 정보(`gitlab-runner-config`)와 캐시 볼륨은 남고, Runner 컨테이너는 `--restart always`라 Docker가 켜지면 다시 뜬다. Docker Desktop의 "Start Docker Desktop when you sign in"을 켜 두면 따로 할 일이 없다.
+6. 끄기: Runner를 일시 정지하거나 `docker stop gitlab-runner`. 그만 쓸 때는 GitLab에서 Runner를 지우고 `docker rm -f gitlab-runner`, `docker volume rm gitlab-runner-config kkugi-gradle kkugi-m2`.
+
+- 캐시가 있는 곳: Docker Desktop의 WSL2 가상 디스크(`%LOCALAPPDATA%\Docker\wsl\disk\docker_data.vhdx`, 버전에 따라 `...\wsl\data\ext4.vhdx`) 안이다. 노트북의 다른 폴더와 섞이지 않고 작업도 노트북 폴더를 보지 못한다. 크기는 이미지와 볼륨을 합쳐 5~8GB쯤이다(`docker system df -v`). 볼륨을 지워도 가상 디스크 파일은 저절로 줄지 않는다.
+- 받아들인 위험
+  - 노트북 주인은 그 노트북에서 도는 다른 사람 작업의 `CI_JOB_TOKEN`(작업 동안만 유효)과 로그를 볼 수 있고, Runner 토큰으로 실행 없이 결과를 보고할 수도 있다. 프로젝트 CI 변수는 없다(2026-10-30 확인). 그룹 변수는 권한이 없어 확인하지 못했다.
+  - 작업 컨테이너는 노트북의 네트워크(캠퍼스·집 LAN, `host.docker.internal`)에 닿는다.
+
+데이터 서버 예비·밤 검사 Runner 등록: 위 2번처럼 GitLab에서 만들고(예비는 태그 `android`·보호 끔, 밤 검사는 태그 `android-nightly`·**Protected 켬**), 데이터 서버에서 위 "다시 등록"과 같은 방식으로 등록한다. 플래그는 `--name kkugi-android-spare`(또는 `-nightly`) `--docker-pull-policy if-not-present --docker-memory 6g --docker-memory-swap 6g --docker-cpus 2 --docker-cpu-shares 256 --docker-services-limit 0 --docker-allowed-images "ghcr.io/cirruslabs/android-sdk*"`와 위 표의 볼륨이다. 예비 Runner는 등록 뒤 일시 정지한다. `concurrent`는 1 그대로 둔다.

@@ -3,30 +3,28 @@ package com.ssafy.kkugi.domain.admin.presentation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ssafy.kkugi.domain.admin.model.CorrectionReview;
 import com.ssafy.kkugi.domain.admin.model.CorrectionReviewRepository;
 import com.ssafy.kkugi.domain.admin.model.RejectReason;
-import com.ssafy.kkugi.domain.meal.model.ExifFixtures;
 import com.ssafy.kkugi.domain.meal.model.Meal;
 import com.ssafy.kkugi.domain.meal.model.MealItem;
+import com.ssafy.kkugi.domain.meal.model.MealPhoto;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognition;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognitionRepository;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoReference;
 import com.ssafy.kkugi.domain.meal.model.MealRepository;
 import com.ssafy.kkugi.domain.meal.model.MealType;
 import com.ssafy.kkugi.domain.meal.model.PhotoFixtures;
-import com.ssafy.kkugi.domain.meal.model.PhotoFormat;
-import com.ssafy.kkugi.domain.meal.model.PhotoGpsRemover;
 import com.ssafy.kkugi.domain.meal.model.RecognitionCandidate;
 import com.ssafy.kkugi.domain.meal.model.RecognitionModel;
+import com.ssafy.kkugi.domain.meal.model.RecognitionStatus;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import com.ssafy.kkugi.global.security.MemberRole;
@@ -69,6 +67,9 @@ class CorrectionPairControllerTest {
     private static final LocalDate DAY = LocalDate.of(2021, 1, 15);
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    /** 테스트 설정의 로컬 사진 저장소가 주는 주소의 앞부분(src/test/resources/application.yml). */
+    private static final String LOCAL_PHOTO_URL = "http://localhost/api/local-photos/meal-photos/";
+
     @Autowired private MockMvc mockMvc;
     @Autowired private MealRepository mealRepository;
     @Autowired private MealPhotoRecognitionRepository recognitionRepository;
@@ -86,9 +87,9 @@ class CorrectionPairControllerTest {
     // T21
     @Test
     void ADMIN만_부르고_토큰이_없으면_401_USER면_403이다() throws Exception {
-        long id = pair(DAY.atTime(12, 0), ExifFixtures.jpegWithGps());
+        long id = pair(DAY.atTime(12, 0), MealPhoto.of(PhotoFixtures.jpeg()));
         flush();
-        List<String> paths = List.of(PATH, PATH + "/" + id, PATH + "/" + id + "/photo");
+        List<String> paths = List.of(PATH, PATH + "/" + id);
 
         for (String path : paths) {
             mockMvc.perform(get(path))
@@ -101,15 +102,14 @@ class CorrectionPairControllerTest {
         }
         mockMvc.perform(admin(get(PATH))).andExpect(status().isOk());
         mockMvc.perform(admin(get(PATH + "/" + id))).andExpect(status().isOk());
-        mockMvc.perform(admin(get(PATH + "/" + id + "/photo"))).andExpect(status().isOk());
     }
 
     // T22
     @Test
     void 목록은_검수한_쌍을_빼고_목록_형식이며_회원_정보가_없다() throws Exception {
-        long first = pair(DAY.atTime(8, 0), PhotoFixtures.jpeg());
-        long reviewed = pair(DAY.atTime(12, 0), PhotoFixtures.jpeg());
-        long latest = pair(DAY.atTime(19, 0), PhotoFixtures.jpeg());
+        long first = pair(DAY.atTime(8, 0), MealPhoto.of(PhotoFixtures.jpeg()));
+        long reviewed = pair(DAY.atTime(12, 0), MealPhoto.of(PhotoFixtures.jpeg()));
+        long latest = pair(DAY.atTime(19, 0), MealPhoto.of(PhotoFixtures.jpeg()));
         reviewRepository.saveAndFlush(CorrectionReview.approve(reviewed, ADMIN));
         flush();
 
@@ -133,7 +133,7 @@ class CorrectionPairControllerTest {
                         .andExpect(jsonPath("$.data.items[0].mealType").value("LUNCH"))
                         .andExpect(
                                 jsonPath("$.data.items[0].photoUrl")
-                                        .value(PATH + "/" + latest + "/photo"))
+                                        .value(startsWith(LOCAL_PHOTO_URL)))
                         .andReturn()
                         .getResponse()
                         .getContentAsString();
@@ -169,17 +169,17 @@ class CorrectionPairControllerTest {
     // T24
     @Test
     void 상세는_지운_식사와_검수_결과를_보여_주고_대상이_아니면_404다() throws Exception {
-        long deleted = pair(DAY.atTime(12, 0), PhotoFixtures.jpeg());
+        long deleted = pair(DAY.atTime(12, 0), MealPhoto.of(PhotoFixtures.jpeg()));
         Meal meal = mealRepository.findByPhotoRecognitionId(deleted).orElseThrow();
         meal.delete(meal.getEatenAt().plusMinutes(1));
-        long rejected = pair(DAY.atTime(13, 0), PhotoFixtures.jpeg());
+        long rejected = pair(DAY.atTime(13, 0), MealPhoto.of(PhotoFixtures.jpeg()));
         reviewRepository.saveAndFlush(
                 CorrectionReview.reject(rejected, ADMIN, RejectReason.WRONG_VALUE));
         // 내일 식사는 자정 직전에 돌려도 대상이 아니다(오늘 식사와 같은 "식사 날짜가 지나지 않은" 쌍)
         long notYet =
                 pair(
                         LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(1).atTime(12, 0),
-                        PhotoFixtures.jpeg());
+                        MealPhoto.of(PhotoFixtures.jpeg()));
         flush();
 
         mockMvc.perform(admin(get(PATH + "/" + deleted)))
@@ -208,43 +208,29 @@ class CorrectionPairControllerTest {
                 .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
     }
 
-    // T25
+    // T25. S15P31E101-387 T11. 사진은 photoUrl로 저장소에서 받고, 바이트를 주던 경로는 없다. S3로 옮기기 전의 사진은 주소가 없다
     @Test
-    void 사진은_GPS를_지운_바이트와_헤더를_돌려주고_대상이_아니거나_깨졌으면_JSON_오류다() throws Exception {
-        byte[] original = ExifFixtures.jpegWithGps();
-        long target = pair(DAY.atTime(12, 0), original);
-        long broken = pair(DAY.atTime(13, 0), PhotoFixtures.brokenJpeg());
+    void detailPhotoUrlIsPresignedAndPhotoEndpointIsGone() throws Exception {
+        long stored = pair(DAY.atTime(12, 0), MealPhoto.of(PhotoFixtures.jpeg()));
+        long legacy = pair(DAY.atTime(13, 0), PhotoFixtures.legacy());
         flush();
+        String key =
+                recognitionRepository
+                        .findRecognizedById(stored, RecognitionStatus.RECOGNIZED)
+                        .orElseThrow()
+                        .getPhoto()
+                        .getObjectKey();
 
-        byte[] body =
-                mockMvc.perform(admin(get(PATH + "/" + target + "/photo")))
-                        .andExpect(status().isOk())
-                        .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "image/jpeg"))
-                        .andExpect(header().longValue(HttpHeaders.CONTENT_LENGTH, original.length))
-                        .andExpect(
-                                header().string(
-                                                HttpHeaders.CACHE_CONTROL,
-                                                containsString("private")))
-                        .andExpect(
-                                header().string(
-                                                HttpHeaders.CACHE_CONTROL,
-                                                containsString("no-store")))
-                        .andExpect(header().string("X-Content-Type-Options", "nosniff"))
-                        .andExpect(
-                                content().bytes(PhotoGpsRemover.remove(original, PhotoFormat.JPEG)))
-                        .andReturn()
-                        .getResponse()
-                        .getContentAsByteArray();
-        assertThat(ExifFixtures.hasGpsValue(body)).isFalse();
-        int tiff = ExifFixtures.indexOf(body, new byte[] {'E', 'x', 'i', 'f', 0, 0}) + 6;
-        assertThat(ExifFixtures.ifd0(body, tiff)).doesNotContainKey(ExifFixtures.GPS_INFO);
-
-        mockMvc.perform(admin(get(PATH + "/" + Long.MAX_VALUE + "/photo")))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
-        mockMvc.perform(admin(get(PATH + "/" + broken + "/photo")))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.error.code").value("INTERNAL_ERROR"));
+        mockMvc.perform(admin(get(PATH + "/" + stored)))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.data.pair.photoUrl")
+                                .value("http://localhost/api/local-photos/" + key));
+        mockMvc.perform(admin(get(PATH + "/" + legacy)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pair.photoUrl").value(nullValue()));
+        mockMvc.perform(admin(get(PATH + "/" + stored + "/photo")))
+                .andExpect(status().isNotFound());
     }
 
     // T27
@@ -264,7 +250,7 @@ class CorrectionPairControllerTest {
         JsonNode paths = root.path("paths");
         assertThat(paths.has(PATH)).isTrue();
         assertThat(paths.has(PATH + "/{photoRecognitionId}")).isTrue();
-        assertThat(paths.has(PATH + "/{photoRecognitionId}/photo")).isTrue();
+        assertThat(paths.has(PATH + "/{photoRecognitionId}/photo")).isFalse();
         assertThat(paths.has(PATH + "/stats")).isTrue();
         JsonNode schemas = root.path("components").path("schemas");
         // S15P31E101-319 T6. 쌍이 없으면 수정률이 null이다
@@ -317,13 +303,12 @@ class CorrectionPairControllerTest {
                 .contains("null");
     }
 
-    // GPS가 남은 사진과 깨진 사진은 S15P31E101-328 전에 저장된 사진에만 있으므로 그대로 저장한다
-    private long pair(LocalDateTime eatenAt, byte[] photo) {
+    private long pair(LocalDateTime eatenAt, MealPhoto photo) {
         MealPhotoRecognition recognition =
                 recognitionRepository.save(
                         MealPhotoRecognition.recognized(
                                 MEMBER,
-                                PhotoFixtures.storedAsIs(photo, PhotoFormat.JPEG),
+                                photo,
                                 new RecognitionModel("nyamnyam-vision", "3", "Production"),
                                 List.of(
                                         RecognitionCandidate.unlisted(

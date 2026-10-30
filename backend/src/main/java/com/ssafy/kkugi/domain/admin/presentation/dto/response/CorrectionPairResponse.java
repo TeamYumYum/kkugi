@@ -1,6 +1,5 @@
 package com.ssafy.kkugi.domain.admin.presentation.dto.response;
 
-import com.ssafy.kkugi.domain.admin.presentation.CorrectionPairController;
 import com.ssafy.kkugi.domain.meal.application.CorrectionPairView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
@@ -50,9 +49,13 @@ public record CorrectionPairResponse(
         @Schema(description = "회원이 식사를 지웠는지", requiredMode = Schema.RequiredMode.REQUIRED)
                 boolean deleted,
         @Schema(
-                        description = "위치 정보를 지운 사진의 주소(서버 기준 경로). 같은 관리자 토큰으로 GET 한다",
+                        description =
+                                "위치 정보를 지운 사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 상세를 다시"
+                                        + " 불러 새 주소를 받는다. S3로 옮기기 전에 저장된 사진이면 null이다",
+                        nullable = true,
                         requiredMode = Schema.RequiredMode.REQUIRED,
-                        example = "/api/v1/admin/correction-pairs/42/photo")
+                        example =
+                                "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=...")
                 String photoUrl) {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
@@ -132,7 +135,7 @@ public record CorrectionPairResponse(
                 seoul(pair.eatenAt()),
                 pair.mealType(),
                 pair.deleted(),
-                CorrectionPairController.photoPath(pair.photoRecognitionId()));
+                pair.photoUrl());
     }
 
     static OffsetDateTime seoul(LocalDateTime time) {

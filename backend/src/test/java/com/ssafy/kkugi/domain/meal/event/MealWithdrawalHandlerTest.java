@@ -325,7 +325,7 @@ class MealWithdrawalHandlerTest {
                         + " order by meal_id, item_order");
     }
 
-    /** 사진 인식의 칸과 사진 바이트, 후보 수. 순서는 넘긴 ID 순서다. */
+    /** 사진 인식의 칸과 사진 객체 키, 후보 수. 순서는 넘긴 ID 순서다. */
     private List<Map<String, Object>> recognitionRows(List<Long> ids) {
         List<Map<String, Object>> rows = new ArrayList<>();
         for (long id : ids) {
@@ -333,7 +333,7 @@ class MealWithdrawalHandlerTest {
                     jdbc.queryForMap(
                             "select r.id, r.member_id, r.photo_id, r.status, r.failure_reason,"
                                     + " r.model_name, r.model_version, r.model_stage, r.created_at,"
-                                    + " p.content, p.format, p.size_bytes, p.created_at as photo_created_at"
+                                    + " p.object_key, p.format, p.size_bytes, p.created_at as photo_created_at"
                                     + " from meal_photo_recognition r join meal_photo p"
                                     + " on p.id = r.photo_id where r.id = ?",
                             id));

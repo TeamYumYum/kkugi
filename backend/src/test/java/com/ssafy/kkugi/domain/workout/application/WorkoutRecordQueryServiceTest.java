@@ -73,7 +73,7 @@ class WorkoutRecordQueryServiceTest {
         jdbc.update("delete from workout_record_exercise");
         jdbc.update("delete from workout_record");
         jdbc.update("delete from workout_session");
-        jdbc.update("delete from exercise where source_id = 'q101'");
+        jdbc.update("delete from exercise where source_id like 'q101%'");
     }
 
     @Test
@@ -96,6 +96,62 @@ class WorkoutRecordQueryServiceTest {
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
         assertThat(session.content()).isEqualTo(data);
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+    }
+
+    // 플랜 S15P31E101-384 T10. 종목 수와 기록 수가 늘어도 쿼리는 후보 1회와 세트 1회다
+    @Test
+    void recentByExerciseUsesTwoQueries() {
+        List<Long> ids = new ArrayList<>(List.of(exerciseId));
+        for (int i = 1; i <= 4; i++) {
+            ids.add(
+                    catalog.saveAndFlush(
+                                    new Exercise(
+                                            "q101-" + i,
+                                            "q101-" + i,
+                                            "q101-" + i,
+                                            BodyPart.CHEST,
+                                            Equipment.BARBELL,
+                                            true,
+                                            new ExerciseRecordingPolicy(
+                                                    ExerciseRecordType.WEIGHT_REPS,
+                                                    ExerciseWeightType.EXTERNAL)))
+                            .getId());
+        }
+        for (int day = 0; day < 3; day++) {
+            LocalDateTime at = DAY.minusDays(day).atTime(9, 0);
+            var performed = new ArrayList<WorkoutRecordData.ExerciseData>();
+            for (int i = 0; i < ids.size(); i++) {
+                performed.add(
+                        new WorkoutRecordData.ExerciseData(
+                                i + 1,
+                                null,
+                                ids.get(i),
+                                "종목" + i,
+                                ExerciseRecordType.WEIGHT_REPS,
+                                ExerciseWeightType.EXTERNAL,
+                                90,
+                                false,
+                                sets(
+                                        at,
+                                        WorkoutRecordSetStatus.COMPLETED,
+                                        WorkoutRecordSetStatus.SKIPPED)));
+            }
+            storeRaw(OWNER, at, List.of(), performed);
+        }
+        EventExecutorIdle.waitFor(eventExecutor);
+
+        statistics.clear();
+        assertThat(queries.recentByExercise(OWNER, List.of(exerciseId))).hasSize(1);
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+
+        statistics.clear();
+        List<WorkoutRecentExercise> recent = queries.recentByExercise(OWNER, ids);
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+        assertThat(recent)
+                .extracting(r -> r.exercise().exerciseId())
+                .containsExactlyElementsOf(ids);
+        assertThat(recent).allSatisfy(r -> assertThat(r.startedAt()).isEqualTo(DAY.atTime(9, 0)));
+        assertThat(recent).allSatisfy(r -> assertThat(r.exercise().sets()).hasSize(2));
     }
 
     // 플랜 S15P31E101-259 T5. 판정용 조회는 그 주에 끝난 본인의 삭제되지 않은 기록만, 세트 수는 실제 수행 구성 기준으로 준다(W06·W09)

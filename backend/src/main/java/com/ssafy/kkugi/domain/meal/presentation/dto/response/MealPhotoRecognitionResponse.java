@@ -2,7 +2,6 @@ package com.ssafy.kkugi.domain.meal.presentation.dto.response;
 
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognition;
 import com.ssafy.kkugi.domain.meal.model.RecognitionStatus;
-import com.ssafy.kkugi.domain.meal.presentation.MealPhotoRecognitionController;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -25,19 +24,26 @@ public record MealPhotoRecognitionResponse(
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 List<RecognitionCandidateResponse> candidates,
         @Schema(
-                        description = "사진 주소(서버 기준 경로). 같은 액세스 토큰으로 GET 하면 이미지 바이트가 온다",
-                        nullable = false,
+                        description =
+                                "사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 응답을 다시 받아 새"
+                                        + " 주소를 쓴다. S3로 옮기기 전에 저장된 사진이면 null이다",
+                        nullable = true,
                         requiredMode = Schema.RequiredMode.REQUIRED,
-                        example = "/api/v1/food-recognitions/42/photo")
+                        example =
+                                "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=...")
                 String photoUrl) {
 
-    public static MealPhotoRecognitionResponse from(MealPhotoRecognition recognition) {
+    /**
+     * @param photoUrl 사진을 읽는 주소({@code MealPhotoUrls}). 회원 소유를 확인한 사진 인식에서만 만든다
+     */
+    public static MealPhotoRecognitionResponse from(
+            MealPhotoRecognition recognition, String photoUrl) {
         return new MealPhotoRecognitionResponse(
                 recognition.getId(),
                 recognition.getStatus(),
                 recognition.getCandidates().stream()
                         .map(RecognitionCandidateResponse::from)
                         .toList(),
-                MealPhotoRecognitionController.photoPath(recognition.getId()));
+                photoUrl);
     }
 }

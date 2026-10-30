@@ -12,20 +12,23 @@ import java.util.List;
  *
  * @param candidates 모델이 인식한 원본 후보. 인식에 실패했으면 비어 있다
  * @param corrected 회원이 인식 결과의 음식을 고쳤는지. 인식에 실패한 사진이면 판단하지 않아 없다(Q-MEAL-18)
+ * @param photoUrl 사진을 읽을 주소. S3로 옮기기 전에 저장된 사진이면 없다(S15P31E101-387)
  */
 public record MealPhotoView(
         long recognitionId,
         RecognitionStatus status,
         List<RecognitionCandidate> candidates,
-        Boolean corrected) {
+        Boolean corrected,
+        String photoUrl) {
 
-    static MealPhotoView of(MealPhotoRecognition recognition, List<MealItem> items) {
+    static MealPhotoView of(
+            MealPhotoRecognition recognition, List<MealItem> items, String photoUrl) {
         List<RecognitionCandidate> candidates = recognition.getCandidates();
         Boolean corrected =
                 recognition.isRecognized()
                         ? PhotoMealCorrection.isCorrected(candidates, items)
                         : null;
         return new MealPhotoView(
-                recognition.getId(), recognition.getStatus(), candidates, corrected);
+                recognition.getId(), recognition.getStatus(), candidates, corrected, photoUrl);
     }
 }

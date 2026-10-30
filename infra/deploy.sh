@@ -12,6 +12,10 @@ E="--env-file infra/.env"
 envval() { grep -E "^$1=" infra/.env | head -1 | cut -d= -f2-; }
 ROOT_PW="$(envval MYSQL_ROOT_PASSWORD)"; DB="$(envval DB_NAME)"; DOMAIN="$(envval APP_DOMAIN)"
 : "${ROOT_PW:?infra/.env에 MYSQL_ROOT_PASSWORD가 없다}" "${DB:?infra/.env에 DB_NAME이 없다}" "${DOMAIN:?infra/.env에 APP_DOMAIN이 없다}"
+# 앱 서버 overlay는 식사 사진을 S3에 둔다. 키가 없으면 backend가 기동하지 못하므로 아무것도 바꾸기 전에 멈춘다(S15P31E101-387)
+AWS_KEY="$(envval AWS_ACCESS_KEY_ID)"; AWS_SECRET="$(envval AWS_SECRET_ACCESS_KEY)"
+: "${AWS_KEY:?infra/.env에 AWS_ACCESS_KEY_ID가 없다(식사 사진 S3)}" "${AWS_SECRET:?infra/.env에 AWS_SECRET_ACCESS_KEY가 없다(식사 사진 S3)}"
+unset AWS_KEY AWS_SECRET
 
 echo "## 1. 커밋 확정"
 git fetch --tags origin

@@ -53,6 +53,24 @@ internal object GrowthHomeTexts {
             else -> "${block.date.monthValue}/${block.date.dayOfMonth}"
         }
 
+    /** 블럭 윗면을 운동 표시가 사용해도 식단 판정은 날짜 설명에서 빠지지 않는다. */
+    fun blockDescription(block: PathBlock): String {
+        val meal =
+            when (block.kind) {
+                BlockKind.DONE -> "식단 달성"
+                BlockKind.MISSED -> "식단 미달성"
+                BlockKind.TODAY -> "식단 판정 전"
+                BlockKind.UNKNOWN -> "식단 판정 없음"
+            }
+        val workout =
+            when (block.workout) {
+                WorkoutBlockMark.NONE -> "운동 표시 없음"
+                WorkoutBlockMark.RECORDED -> "일반 운동 블럭, 덤벨 운동 기록"
+                WorkoutBlockMark.WEEKLY_GOAL -> "황금 운동 블럭, 주간 운동 목표 달성"
+            }
+        return "${block.date.monthValue}/${block.date.dayOfMonth} ${dayShortName(block.date.dayOfWeek)}, $meal, $workout"
+    }
+
     /** 요일 한 글자(월·화·수·목·금·토·일). 스트릭 상세의 이번 주 칸이 쓴다. */
     fun dayShortName(day: DayOfWeek): String =
         when (day) {
@@ -66,7 +84,7 @@ internal object GrowthHomeTexts {
         }
 
     /**
-     * 화면 읽기 도구가 블럭 길 전체를 읽는 한 문장(설계 결정 13). 블럭은 하나씩 읽히지 않는다.
+     * 화면 읽기 도구가 블럭 길 전체를 읽는 요약. 각 날짜는 별도의 기록 설명으로도 읽힌다(S15P31E101-300).
      * 예: "최근 기록 블럭 길. 식단 스트릭 7일째. 이번 주 운동 목표 달성".
      */
     fun pathDescription(content: GrowthHomeContent): String =

@@ -1,8 +1,8 @@
 package com.ssafy.kkugi.domain.meal.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
@@ -67,6 +67,9 @@ class MealPhotoRecognitionControllerTest {
     private static final long MEMBER = 1L;
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    /** 테스트 설정의 로컬 사진 저장소가 주는 주소의 앞부분(src/test/resources/application.yml). */
+    private static final String LOCAL_PHOTO_URL = "http://localhost/api/local-photos/meal-photos/";
+
     @Autowired private MockMvc mockMvc;
     @Autowired private FoodRepository foodRepository;
     @Autowired private EntityManager entityManager;
@@ -125,7 +128,8 @@ class MealPhotoRecognitionControllerTest {
 
         long id = recognitionId(result);
         assertThat(result.getResponse().getHeader(HttpHeaders.LOCATION)).isEqualTo(PATH + "/" + id);
-        assertThat(data(result).path("photoUrl").asText()).isEqualTo(PATH + "/" + id + "/photo");
+        // S15P31E101-387 T8. 사진은 저장소 주소로 받는다. 테스트 설정은 로컬 저장소다
+        assertThat(data(result).path("photoUrl").asText()).startsWith(LOCAL_PHOTO_URL);
     }
 
     // T13
@@ -142,7 +146,7 @@ class MealPhotoRecognitionControllerTest {
                         .andExpect(jsonPath("$.data.candidates.length()").value(0))
                         .andReturn();
 
-        mockMvc.perform(authorized(get(PATH + "/" + recognitionId(result) + "/photo"), MEMBER))
+        mockMvc.perform(photo(result))
                 .andExpect(status().isOk())
                 .andExpect(content().bytes(PhotoFixtures.png()));
     }
@@ -178,9 +182,10 @@ class MealPhotoRecognitionControllerTest {
         MockMultipartFile disguised =
                 new MockMultipartFile("image", "meal.jpg", "image/jpeg", PhotoFixtures.webp());
 
-        long id = recognitionId(mockMvc.perform(upload(MEMBER, disguised)).andReturn());
+        MvcResult result = mockMvc.perform(upload(MEMBER, disguised)).andReturn();
 
-        mockMvc.perform(authorized(get(PATH + "/" + id + "/photo"), MEMBER))
+        assertThat(data(result).path("photoUrl").asText()).endsWith(".webp");
+        mockMvc.perform(photo(result))
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "image/webp"));
     }
 
@@ -210,29 +215,35 @@ class MealPhotoRecognitionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.recognitionId").value(id))
                 .andExpect(jsonPath("$.data.status").value("FAILED"))
-                .andExpect(jsonPath("$.data.photoUrl").value(PATH + "/" + id + "/photo"));
+                .andExpect(jsonPath("$.data.photoUrl").value(startsWith(LOCAL_PHOTO_URL)));
 
         expectError(authorized(get(PATH + "/" + id), MEMBER + 1), 404, "NOT_FOUND");
-        expectError(authorized(get(PATH + "/" + id + "/photo"), MEMBER + 1), 404, "NOT_FOUND");
         expectError(authorized(get(PATH + "/" + (id + 1000)), MEMBER), 404, "NOT_FOUND");
-        expectError(authorized(get(PATH + "/" + (id + 1000) + "/photo"), MEMBER), 404, "NOT_FOUND");
+    }
+
+    // S15P31E101-387 T10. 사진 바이트를 주던 경로는 없다
+    @Test
+    void photoBytesEndpointIsGone() throws Exception {
+        given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
+        long id =
+                recognitionId(
+                        mockMvc.perform(upload(MEMBER, image(PhotoFixtures.jpeg()))).andReturn());
+
+        mockMvc.perform(authorized(get(PATH + "/" + id + "/photo"), MEMBER))
+                .andExpect(status().isNotFound());
     }
 
     // T17
     @Test
-    void 사진은_올린_바이트_그대로_형식과_개인_캐시_헤더를_붙여_돌려준다() throws Exception {
+    void 사진은_올린_바이트_그대로_저장소에_남는다() throws Exception {
         given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
         byte[] photo = PhotoFixtures.jpeg(2048);
-        long id = recognitionId(mockMvc.perform(upload(MEMBER, image(photo))).andReturn());
+        MvcResult result = mockMvc.perform(upload(MEMBER, image(photo))).andReturn();
 
-        mockMvc.perform(authorized(get(PATH + "/" + id + "/photo"), MEMBER))
+        // Cache-Control은 S3 객체에 붙인다(S3MealPhotoStorageTest)
+        mockMvc.perform(photo(result))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "image/jpeg"))
-                .andExpect(header().longValue(HttpHeaders.CONTENT_LENGTH, 2048))
-                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("private")))
-                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
-                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("private")))
-                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(content().bytes(photo));
     }
 
@@ -241,10 +252,10 @@ class MealPhotoRecognitionControllerTest {
     void 회원_본인의_사진도_위치_정보를_지운_채_돌려준다() throws Exception {
         given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
         byte[] photo = ExifFixtures.jpegWithGps();
-        long id = recognitionId(mockMvc.perform(upload(MEMBER, image(photo))).andReturn());
+        MvcResult result = mockMvc.perform(upload(MEMBER, image(photo))).andReturn();
 
         byte[] body =
-                mockMvc.perform(authorized(get(PATH + "/" + id + "/photo"), MEMBER))
+                mockMvc.perform(photo(result))
                         .andExpect(status().isOk())
                         .andExpect(content().bytes(PhotoGpsRemover.remove(photo, PhotoFormat.JPEG)))
                         .andReturn()
@@ -296,12 +307,14 @@ class MealPhotoRecognitionControllerTest {
         JsonNode get = root.at("/paths/~1api~1v1~1food-recognitions~1{recognitionId}/get");
         assertThat(get.path("operationId").asText()).isEqualTo("getMealPhotoRecognition");
 
-        JsonNode photo = root.at("/paths/~1api~1v1~1food-recognitions~1{recognitionId}~1photo/get");
-        assertThat(photo.path("operationId").asText()).isEqualTo("getMealPhoto");
-        assertThat(photo.at("/responses/200/content").propertyNames())
-                .containsExactlyInAnyOrder("image/jpeg", "image/png", "image/webp");
+        assertThat(root.path("paths").has("/api/v1/food-recognitions/{recognitionId}/photo"))
+                .isFalse();
+        assertThat(recognize.path("description").asText())
+                .contains("MEAL_PHOTO_STORAGE_UNAVAILABLE");
 
         JsonNode schemas = root.path("components").path("schemas");
+        assertThat(strings(schemas.at("/MealPhotoRecognitionResponse/properties/photoUrl/type")))
+                .containsExactlyInAnyOrder("string", "null");
         assertThat(strings(schemas.at("/MealPhotoRecognitionResponse/properties/status/enum")))
                 .containsExactly("RECOGNIZED", "FAILED");
         JsonNode candidate = schemas.path("RecognitionCandidateResponse");
@@ -313,6 +326,13 @@ class MealPhotoRecognitionControllerTest {
         assertThat(strings(candidate.at("/properties/foodId/type")))
                 .containsExactlyInAnyOrder("integer", "null");
         assertThat(strings(candidate.at("/properties/foodName/type"))).doesNotContain("null");
+    }
+
+    /** 응답의 photoUrl로 인증 없이 사진을 받는 요청. 로컬 저장소 주소에서 호스트를 뗀다. */
+    private static RequestBuilder photo(MvcResult result) throws Exception {
+        String url = data(result).path("photoUrl").asText();
+        assertThat(url).startsWith(LOCAL_PHOTO_URL);
+        return get(url.substring("http://localhost".length()));
     }
 
     private void expectError(RequestBuilder request, int status, String code) throws Exception {

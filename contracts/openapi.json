@@ -981,7 +981,7 @@
       "post" : {
         "tags" : [ "Meal" ],
         "summary" : "식사 사진 인식",
-        "description" : "사진을 인식해 사진에서 찾은 서로 다른 음식 후보를 최대 3개 돌려주고, 사진과 결과를 보관한다. 인식이 실패하거나 시간이 지나도 201이며 status가 FAILED이고 후보가 없다. 이때 회원은 음식을 검색해 기록하고 사진은 그 식사에 남는다. 사진은 multipart/form-data의 image 파트로 보낸다. JPEG·PNG·WebP, 10MB 이하. 사진에 든 촬영 위치(GPS)는 지우고 보관한다. 회전 정보는 EXIF를 해석할 수 있으면 남기고, 해석할 수 없으면 EXIF 블록과 함께 빠진다. 오류: INVALID_INPUT(400) image 파트가 없거나 빈 파일, CONTENT_TOO_LARGE(413) 10MB 초과, UNSUPPORTED_MEDIA_TYPE(415) JPEG·PNG·WebP가 아니거나 파일 구조를 읽을 수 없는 사진, multipart가 아닌 요청, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원",
+        "description" : "사진을 인식해 사진에서 찾은 서로 다른 음식 후보를 최대 3개 돌려주고, 사진과 결과를 보관한다. 인식이 실패하거나 시간이 지나도 201이며 status가 FAILED이고 후보가 없다. 이때 회원은 음식을 검색해 기록하고 사진은 그 식사에 남는다. 사진은 multipart/form-data의 image 파트로 보낸다. JPEG·PNG·WebP, 10MB 이하. 사진에 든 촬영 위치(GPS)는 지우고 보관한다. 회전 정보는 EXIF를 해석할 수 있으면 남기고, 해석할 수 없으면 EXIF 블록과 함께 빠진다. 오류: INVALID_INPUT(400) image 파트가 없거나 빈 파일, CONTENT_TOO_LARGE(413) 10MB 초과, UNSUPPORTED_MEDIA_TYPE(415) JPEG·PNG·WebP가 아니거나 파일 구조를 읽을 수 없는 사진, multipart가 아닌 요청, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, MEAL_PHOTO_STORAGE_UNAVAILABLE(503) 사진 저장소에 쓰지 못함. 사진 인식이 남지 않으므로 다시 보낸다",
         "operationId" : "recognizeMealPhoto",
         "requestBody" : {
           "content" : {
@@ -1597,6 +1597,71 @@
         }
       }
     },
+    "/api/v1/workout-sessions/recent-sets" : {
+      "get" : {
+        "tags" : [ "Workout" ],
+        "summary" : "종목별 최근 수행 기록",
+        "description" : "종목마다 그 종목을 마지막으로 수행한 본인 완료 기록의 종목 하나와 세트 전부를 돌려준다(D30 이전 기록). 종료 당시 구성에서 완료 세트가 하나 이상 있는 종목만 수행으로 보고, 시작 시각이 가장 늦은 기록(같으면 세션 ID가 큰 기록)을, 한 기록에 같은 종목이 여럿이면 순번이 앞선 것을 고른다. 기간 제한은 없고 삭제 표식이 있는 기록은 제외한다. 기록이 없는 종목은 결과에서 빠진다. 오류: INVALID_INPUT(400) exerciseIds 누락·빈 값·50개 초과·형식 오류, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).",
+        "operationId" : "getRecentWorkoutSets",
+        "parameters" : [ {
+          "name" : "exerciseIds",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "description" : "조회할 종목 ID 1-50개. 겹치는 ID는 한 번만 본다",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 50,
+            "minItems" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "기록이 있는 종목의 최근 수행 기록",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWorkoutRecentSetListResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_INPUT: exerciseIds 누락·빈 값·50개 초과·형식 오류",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHORIZED: 인증 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "MEMBER_NOT_ONBOARDED: 온보딩 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/weight-records" : {
       "get" : {
         "tags" : [ "Coaching" ],
@@ -1785,49 +1850,6 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseMealPhotoRecognitionResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/food-recognitions/{recognitionId}/photo" : {
-      "get" : {
-        "tags" : [ "Meal" ],
-        "summary" : "식사 사진 조회",
-        "description" : "자기 사진 인식의 사진 바이트를 돌려준다. ApiResponse로 포장하지 않으며 Content-Type은 사진 형식(image/jpeg·png·webp)이다. Cache-Control: private, no-store로 브라우저 저장을 막는다. 오류는 ApiResponse JSON이다: NOT_FOUND(404) 없거나 다른 회원의 사진 인식, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원",
-        "operationId" : "getMealPhoto",
-        "parameters" : [ {
-          "name" : "recognitionId",
-          "in" : "path",
-          "description" : "사진 인식 ID",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "사진 바이트",
-            "content" : {
-              "image/jpeg" : {
-                "schema" : {
-                  "type" : "string",
-                  "format" : "binary"
-                }
-              },
-              "image/png" : {
-                "schema" : {
-                  "type" : "string",
-                  "format" : "binary"
-                }
-              },
-              "image/webp" : {
-                "schema" : {
-                  "type" : "string",
-                  "format" : "binary"
                 }
               }
             }
@@ -2136,49 +2158,6 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseCorrectionPairDetailResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/correction-pairs/{photoRecognitionId}/photo" : {
-      "get" : {
-        "tags" : [ "Admin" ],
-        "summary" : "검수 대상 사진",
-        "description" : "쌍의 사진에서 위치 정보(GPS)를 지운 바이트를 돌려준다. 회전 정보와 나머지 바이트는 그대로다. ApiResponse로 포장하지 않으며 Content-Type은 사진 형식(image/jpeg·png·webp)이다. Cache-Control: private, no-store. 오류는 ApiResponse JSON이다: NOT_FOUND(404) 검수 대상이 아님, INTERNAL_ERROR(500) 위치 정보를 지웠는지 확인할 수 없는 사진, FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정",
-        "operationId" : "getCorrectionPairPhoto",
-        "parameters" : [ {
-          "name" : "photoRecognitionId",
-          "in" : "path",
-          "description" : "사진 인식 ID",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "위치 정보를 지운 사진 바이트",
-            "content" : {
-              "image/jpeg" : {
-                "schema" : {
-                  "type" : "string",
-                  "format" : "binary"
-                }
-              },
-              "image/png" : {
-                "schema" : {
-                  "type" : "string",
-                  "format" : "binary"
-                }
-              },
-              "image/webp" : {
-                "schema" : {
-                  "type" : "string",
-                  "format" : "binary"
                 }
               }
             }
@@ -3220,9 +3199,9 @@
             "enum" : [ "RECOGNIZED", "FAILED" ]
           },
           "photoUrl" : {
-            "type" : "string",
-            "description" : "사진 주소(서버 기준 경로). 같은 액세스 토큰으로 GET 하면 이미지 바이트가 온다",
-            "example" : "/api/v1/food-recognitions/42/photo"
+            "type" : [ "string", "null" ],
+            "description" : "사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 응답을 다시 받아 새 주소를 쓴다. S3로 옮기기 전에 저장된 사진이면 null이다",
+            "example" : "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=..."
           },
           "corrected" : {
             "type" : [ "boolean", "null" ],
@@ -3386,9 +3365,9 @@
             }
           },
           "photoUrl" : {
-            "type" : "string",
-            "description" : "사진 주소(서버 기준 경로). 같은 액세스 토큰으로 GET 하면 이미지 바이트가 온다",
-            "example" : "/api/v1/food-recognitions/42/photo"
+            "type" : [ "string", "null" ],
+            "description" : "사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 응답을 다시 받아 새 주소를 쓴다. S3로 옮기기 전에 저장된 사진이면 null이다",
+            "example" : "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=..."
           }
         },
         "required" : [ "candidates", "photoUrl", "recognitionId", "status" ]
@@ -4031,6 +4010,63 @@
           }
         },
         "required" : [ "durationSeconds", "reps", "weightKg" ]
+      },
+      "ApiResponseWorkoutRecentSetListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/WorkoutRecentSetListResponse"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
+      "WorkoutRecentSetListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "description" : "기록이 있는 종목마다 한 줄. 요청 순서. 기록이 없는 종목은 빠지고, 모두 없으면 빈 배열",
+            "items" : {
+              "$ref" : "#/components/schemas/WorkoutRecentSetResponse"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "WorkoutRecentSetResponse" : {
+        "type" : "object",
+        "properties" : {
+          "sessionId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "고른 기록의 서버 세션 ID. 상세 경로의 sessionId"
+          },
+          "clientUuid" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "기기가 만든 세션 UUID. 폰의 기록 사본과 대응한다"
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "운동 시작 시각(+09:00). 최근의 기준이다"
+          },
+          "endedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "운동 종료 시각(+09:00)"
+          },
+          "exercise" : {
+            "$ref" : "#/components/schemas/WorkoutRecordExerciseResponse",
+            "description" : "그 기록의 종료 당시 구성에서 고른 종목. 세트는 상태와 관계없이 모두 담는다"
+          }
+        },
+        "required" : [ "clientUuid", "endedAt", "exercise", "sessionId", "startedAt" ]
       },
       "ApiResponseWorkoutScheduleListResponse" : {
         "type" : "object",
@@ -5045,9 +5081,9 @@
             "description" : "회원이 식사를 지웠는지"
           },
           "photoUrl" : {
-            "type" : "string",
-            "description" : "위치 정보를 지운 사진의 주소(서버 기준 경로). 같은 관리자 토큰으로 GET 한다",
-            "example" : "/api/v1/admin/correction-pairs/42/photo"
+            "type" : [ "string", "null" ],
+            "description" : "위치 정보를 지운 사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 상세를 다시 불러 새 주소를 받는다. S3로 옮기기 전에 저장된 사진이면 null이다",
+            "example" : "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=..."
           }
         },
         "required" : [ "candidates", "corrected", "deleted", "eatenAt", "items", "mealType", "model", "photoRecognitionId", "photoUrl", "recognizedAt" ]

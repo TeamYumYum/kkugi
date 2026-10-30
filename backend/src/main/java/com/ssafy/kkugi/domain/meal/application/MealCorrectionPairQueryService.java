@@ -1,11 +1,9 @@
 package com.ssafy.kkugi.domain.meal.application;
 
 import com.ssafy.kkugi.domain.meal.model.Meal;
-import com.ssafy.kkugi.domain.meal.model.MealPhoto;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognition;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognitionRepository;
 import com.ssafy.kkugi.domain.meal.model.MealRepository;
-import com.ssafy.kkugi.domain.meal.model.PhotoGpsRemover;
 import com.ssafy.kkugi.domain.meal.model.RecognitionStatus;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
@@ -45,20 +43,29 @@ public class MealCorrectionPairQueryService {
 
     private final MealRepository mealRepository;
     private final MealPhotoRecognitionRepository recognitionRepository;
+    private final MealPhotoUrls photoUrls;
     private final Clock clock;
 
     @Autowired
     public MealCorrectionPairQueryService(
-            MealRepository mealRepository, MealPhotoRecognitionRepository recognitionRepository) {
-        this(mealRepository, recognitionRepository, Clock.system(MealQueryService.SEOUL));
+            MealRepository mealRepository,
+            MealPhotoRecognitionRepository recognitionRepository,
+            MealPhotoUrls photoUrls) {
+        this(
+                mealRepository,
+                recognitionRepository,
+                photoUrls,
+                Clock.system(MealQueryService.SEOUL));
     }
 
     MealCorrectionPairQueryService(
             MealRepository mealRepository,
             MealPhotoRecognitionRepository recognitionRepository,
+            MealPhotoUrls photoUrls,
             Clock clock) {
         this.mealRepository = mealRepository;
         this.recognitionRepository = recognitionRepository;
+        this.photoUrls = photoUrls;
         this.clock = clock;
     }
 
@@ -117,8 +124,17 @@ public class MealCorrectionPairQueryService {
         List<CorrectionPairView> content =
                 offset >= matched.size()
                         ? List.of()
-                        : matched.subList(
-                                (int) offset, (int) Math.min(offset + size, matched.size()));
+                        : matched
+                                .subList(
+                                        (int) offset, (int) Math.min(offset + size, matched.size()))
+                                .stream()
+                                .map(
+                                        view ->
+                                                withPhotoUrl(
+                                                        view,
+                                                        recognitions.get(
+                                                                view.photoRecognitionId())))
+                                .toList();
         return new CorrectionPairPage(content, page, size, matched.size());
     }
 
@@ -133,22 +149,16 @@ public class MealCorrectionPairQueryService {
                                                 photoRecognitionId, RecognitionStatus.RECOGNIZED)
                                         .map(
                                                 recognition ->
-                                                        CorrectionPairView.of(recognition, meal)));
+                                                        withPhotoUrl(
+                                                                CorrectionPairView.of(
+                                                                        recognition, meal),
+                                                                recognition)));
     }
 
-    /**
-     * 검수 대상인 쌍의 사진에서 GPS를 지운 것. 대상이 아니면 비어 있다. 저장한 원본은 바꾸지 않는다.
-     *
-     * @throws PhotoGpsRemover.BrokenPhotoException 사진 구조를 해석할 수 없어 GPS가 없다고 확인하지 못하면
-     */
-    @Transactional(readOnly = true)
-    public Optional<CorrectionPairPhoto> findPairPhoto(long photoRecognitionId) {
-        return targetMeal(photoRecognitionId)
-                .flatMap(
-                        meal ->
-                                recognitionRepository.findRecognizedPhotoById(
-                                        photoRecognitionId, RecognitionStatus.RECOGNIZED))
-                .map(MealCorrectionPairQueryService::withoutGps);
+    /** 페이지에 담을 쌍에만 사진 주소를 붙인다. 주소를 만들려면 사진을 읽어야 하기 때문이다. */
+    private CorrectionPairView withPhotoUrl(
+            CorrectionPairView view, MealPhotoRecognition recognition) {
+        return view.withPhotoUrl(photoUrls.of(recognition.getPhoto()));
     }
 
     private Optional<Meal> targetMeal(long photoRecognitionId) {
@@ -156,12 +166,6 @@ public class MealCorrectionPairQueryService {
         return mealRepository
                 .findByPhotoRecognitionId(photoRecognitionId)
                 .filter(meal -> meal.getEatenAt().isBefore(todayStart));
-    }
-
-    private static CorrectionPairPhoto withoutGps(MealPhoto photo) {
-        return new CorrectionPairPhoto(
-                PhotoGpsRemover.remove(photo.getContent(), photo.getFormat()),
-                photo.getFormat().getMediaType());
     }
 
     private LocalDateTime todayStart() {

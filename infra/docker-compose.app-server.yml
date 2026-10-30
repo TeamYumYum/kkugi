@@ -42,6 +42,8 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-dev}
       APP_VERSION: ${APP_VERSION:-dev}
+      # 서버의 식사 사진은 S3 비공개 경로에만 둔다(S15P31E101-387). .env로 바꾸지 못하게 고정한다. 키는 .env의 AWS_* 두 줄이다
+      PHOTO_STORAGE_TYPE: S3
       JAVA_TOOL_OPTIONS: -javaagent:/otel/opentelemetry-javaagent.jar
       OTEL_SERVICE_NAME: kkugi-backend
       OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${APP_ENV:-dev},service.version=${APP_VERSION:-dev}

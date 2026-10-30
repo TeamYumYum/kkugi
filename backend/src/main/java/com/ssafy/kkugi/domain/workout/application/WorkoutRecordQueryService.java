@@ -3,7 +3,9 @@ package com.ssafy.kkugi.domain.workout.application;
 import static java.time.temporal.ChronoUnit.DAYS;
 
 import com.ssafy.kkugi.domain.workout.model.WorkoutExerciseSetTally;
+import com.ssafy.kkugi.domain.workout.model.WorkoutRecentCandidate;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecordComposition;
+import com.ssafy.kkugi.domain.workout.model.WorkoutRecordExercise;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecordSummary;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSession;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSessionRepository;
@@ -11,6 +13,7 @@ import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -74,6 +77,39 @@ public class WorkoutRecordQueryService {
                 first.firstSavedAt(),
                 Math.toIntExact(total),
                 Math.toIntExact(completed));
+    }
+
+    /**
+     * 종목마다 가장 최근 수행 기록(D30, S15P31E101-384). 고르는 규칙은 폰(-326 결정 3)과 같다. 기록이 없는 종목은 결과에서 빠지고, 결과는 요청
+     * 순서다.
+     */
+    // ponytail: 후보 쿼리가 회원의 해당 종목 수행 이력을 모두 읽고 종목마다 첫 줄만 쓴다. 이력이 커지면 창 함수로 종목당 한 줄만 읽는다
+    public List<WorkoutRecentExercise> recentByExercise(Long memberId, List<Long> exerciseIds) {
+        List<Long> ids = exerciseIds.stream().distinct().toList();
+        Map<Long, WorkoutRecentCandidate> latest = new HashMap<>();
+        sessions.findOwnedRecentCandidates(memberId, ids)
+                .forEach(c -> latest.putIfAbsent(c.exerciseId(), c));
+        if (latest.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, WorkoutRecordExercise> loaded = new HashMap<>();
+        sessions.findExercisesWithSetsByIds(
+                        latest.values().stream()
+                                .map(WorkoutRecentCandidate::recordExerciseId)
+                                .toList())
+                .forEach(e -> loaded.put(e.id(), e));
+        return ids.stream()
+                .filter(latest::containsKey)
+                .map(latest::get)
+                .map(
+                        c ->
+                                new WorkoutRecentExercise(
+                                        c.sessionId(),
+                                        c.clientUuid(),
+                                        c.startedAt(),
+                                        c.endedAt(),
+                                        loaded.get(c.recordExerciseId()).data()))
+                .toList();
     }
 
     /** 종목과 세트를 나눠 읽어 종목 수와 관계없이 쿼리 두 번으로 전체 구성을 읽는다. */

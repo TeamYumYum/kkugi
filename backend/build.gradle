@@ -42,6 +42,13 @@ dependencies {
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3'
     // 알림 발송(ADR-0030 결정 5, S15P31E101-362). 서비스 계정 인증과 FCM 다중 발송, 무효 토큰 구분을 SDK가 맡는다
     implementation 'com.google.firebase:firebase-admin:9.11.0'
+    // 식사 사진 보관(S15P31E101-387). S3 저장과 GET presigned URL 발급만 쓴다. HTTP 클라이언트는 JDK URLConnection 구현 하나만 둔다
+    implementation platform('software.amazon.awssdk:bom:2.57.7')
+    implementation('software.amazon.awssdk:s3') {
+        exclude group: 'software.amazon.awssdk', module: 'apache-client'
+        exclude group: 'software.amazon.awssdk', module: 'netty-nio-client'
+    }
+    implementation 'software.amazon.awssdk:url-connection-client'
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
     runtimeOnly 'com.mysql:mysql-connector-j'

@@ -27,8 +27,10 @@ cd backend && ./gradlew bootRun        # 로컬 실행. MySQL·Redis가 떠 있�
 cd backend && ./gradlew bootRun --args='--spring.profiles.active=local'  # 사진 인식을 가짜 인식기로 대신한다
 ```
 
-- `local` 프로필은 `src/main/resources/application-local.yml`을 읽어 가짜 사진 인식기를 켠다. 로컬 FastAPI에는 Vision 모델이 없어 인식이 항상 실패하기 때문이다. 가짜 인식기는 FastAPI를 부르지 않고 `kkugi.ai.vision.fake.*` 설정대로 답한다. `mode`는 `RECOGNIZED`(기본)·`FAILED`·`TIMEOUT`이고, `foods`는 음식 목록 seed에 있는 이름 1~3개(기본 `김치찌개`·`비빔밥`·`된장찌개`)이며, `delay`는 응답 지연이다. 예: `--args='--spring.profiles.active=local --kkugi.ai.vision.fake.mode=FAILED'`. `TIMEOUT`은 바로 답하므로 실제처럼 기다리게 하려면 `--kkugi.ai.vision.fake.delay=10s`를 함께 준다.
+- `local` 프로필은 `src/main/resources/application-local.yml`을 읽어 가짜 사진 인식기와 로컬 사진 저장소를 켠다. 로컬 저장소는 S3 대신 임시 디렉터리에 사진을 두고 `/api/local-photos/`로 인증 없이 내려준다(S15P31E101-387).
+- `local` 프로필의 가짜 사진 인식기는 로컬 FastAPI에는 Vision 모델이 없어 인식이 항상 실패하기 때문이다. 가짜 인식기는 FastAPI를 부르지 않고 `kkugi.ai.vision.fake.*` 설정대로 답한다. `mode`는 `RECOGNIZED`(기본)·`FAILED`·`TIMEOUT`이고, `foods`는 음식 목록 seed에 있는 이름 1~3개(기본 `김치찌개`·`비빔밥`·`된장찌개`)이며, `delay`는 응답 지연이다. 예: `--args='--spring.profiles.active=local --kkugi.ai.vision.fake.mode=FAILED'`. `TIMEOUT`은 바로 답하므로 실제처럼 기다리게 하려면 `--kkugi.ai.vision.fake.delay=10s`를 함께 준다.
 - 폰으로 확인하려면 compose의 nginx(80)가 아니라 `bootRun`이 연 8080에 붙인다. compose의 backend 컨테이너에서는 `local` 프로필이 켜지지 않기 때문이다. 에뮬레이터는 `android/local.properties`에 `API_BASE_URL=http://10.0.2.2:8080/`을 둔다. 실기기는 `adb reverse tcp:8080 tcp:8080`을 실행하고 `API_BASE_URL=http://localhost:8080/`을 둔다.
+- 로컬 사진 주소의 앞부분은 `PHOTO_LOCAL_BASE_URL` 하나라서 에뮬레이터(기본 `http://10.0.2.2:8080`), 실기기(`adb reverse tcp:8080 tcp:8080` 뒤 `http://localhost:8080`), PC 브라우저 중 한 곳에만 맞는다. 쓰는 곳에 맞춰 바꾼다. compose로 띄운 backend의 로컬 사진은 컨테이너 임시 디렉터리에 있어 컨테이너를 다시 만들면 사라진다.
 - 가짜 인식 기록은 모델 이름이 `local-fake`로 남는다. 배포에서는 `local` 프로필을 켜지 않으며, 설정이 없으면 실제 FastAPI를 부른다.
 
 - 테스트는 `src/test/resources/application.yml`(H2 메모리 DB, MySQL 호환 모드)이 main 설정을 가린다.
@@ -81,6 +83,11 @@ cd backend && ./gradlew bootRun --args='--spring.profiles.active=local'  # 사�
 | `FCM_SERVICE_ACCOUNT_JSON_BASE64` | 선택 | 예 | (없음, 없으면 알림 발송 꺼짐) | FCM 발송 전용 서비스 계정 키 JSON의 base64(ADR-0030). 값이 잘못돼도 발송만 꺼지고 기동한다 |
 | `FCM_TEST_SEND_ENABLED` | 선택 | 아니오 | `false` | 자기 폰 시험 알림 경로 `POST /api/v1/members/me/test-notification` 등록 여부. 개발 서버에서만 켠다 |
 | `AI_BASE_URL` | 선택 | 아니오 | `http://localhost:8000` | FastAPI 주소(`kkugi.ai.base-url`). 사진 인식 타임아웃은 `kkugi.ai.connect-timeout`·`vision-read-timeout`(기본 2s·10s) |
+| `PHOTO_STORAGE_TYPE` | 선택 | 아니오 | `S3` | 식사 사진 저장소. `S3` 또는 로컬 개발용 `LOCAL`(S15P31E101-387) |
+| `AWS_ACCESS_KEY_ID`·`AWS_SECRET_ACCESS_KEY` | `S3`이면 필수 | 예 | (없음, 없으면 기동 실패) | 사진 경로 `meal-photos/`만 쓰고 읽는 전용 IAM 키. AWS SDK가 직접 읽는다 |
+| `AWS_REGION` | 선택 | 아니오 | `ap-northeast-2` | S3 리전 |
+| `PHOTO_BUCKET` | 선택 | 아니오 | `kkugi-storage` | 사진 버킷. 비밀값이 아니다 |
+| `PHOTO_LOCAL_BASE_URL` | 선택 | 아니오 | `http://10.0.2.2:8080` | `LOCAL`일 때 사진 주소의 앞부분. 폰이 서버에 닿는 주소다 |
 
 인증 흐름과 토큰 규칙은 [인증 설계](../docs/design/auth.md)에 있다. MLflow 주소는 해당 기능을 붙이는 작업에서 추가한다.
 

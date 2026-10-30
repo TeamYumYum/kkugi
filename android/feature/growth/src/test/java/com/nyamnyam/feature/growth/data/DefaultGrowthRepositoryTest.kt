@@ -6,6 +6,8 @@ import com.nyamnyam.core.network.generated.model.ApiResponseGrowthSummaryRespons
 import com.nyamnyam.core.network.service.GrowthService
 import com.nyamnyam.feature.growth.data.model.DayResult
 import com.nyamnyam.feature.growth.data.model.DietStreak
+import com.nyamnyam.feature.growth.data.model.GrowthBadge
+import com.nyamnyam.feature.growth.data.model.GrowthPath
 import com.nyamnyam.feature.growth.data.model.GrowthSummary
 import com.nyamnyam.feature.growth.data.model.WorkoutStreak
 import kotlinx.coroutines.test.runTest
@@ -33,17 +35,27 @@ class DefaultGrowthRepositoryTest {
 
     private val ongoingBody =
         """
-        {"success":true,"data":{"started":true,"startedOn":"2026-09-28",
+        {"success":true,"data":{"started":true,"startedOn":"2026-09-28","today":"2026-10-21",
         "diet":{"currentDays":7,"longestDays":9,"lastJudgedOn":"2026-10-20",
         "thisWeek":[{"date":"2026-10-19","achieved":true},{"date":"2026-10-20","achieved":false}]},
-        "workout":{"currentWeeks":2,"longestWeeks":3,"lastWeekStartDate":"2026-10-12"}},"error":null}
+        "workout":{"currentWeeks":2,"longestWeeks":3,"lastWeekStartDate":"2026-10-12"},
+        "badges":[
+        {"code":"DIET_STREAK_3_DAYS","name":"식단 3일","description":"식단 목표를 3일 연속 달성했어요",
+        "category":"DIET","conditionKind":"STREAK_DAYS","threshold":3,"earnedAt":"2026-10-17T00:05:00+09:00"},
+        {"code":"DIET_STREAK_7_DAYS","name":"식단 7일","description":"식단 목표를 7일 연속 달성했어요",
+        "category":"DIET","conditionKind":"STREAK_DAYS","threshold":7,"earnedAt":null}],
+        "path":{"from":"2026-10-19","to":"2026-10-21","days":[
+        {"date":"2026-10-19","dietAchieved":true},{"date":"2026-10-20","dietAchieved":false},
+        {"date":"2026-10-21","dietAchieved":null}],
+        "weeklyGoals":[{"weekStartDate":"2026-10-19","achieved":null,"recovered":false}]}},"error":null}
         """.trimIndent()
 
     private val notStartedBody =
         """
-        {"success":true,"data":{"started":false,"startedOn":null,
+        {"success":true,"data":{"started":false,"startedOn":null,"today":"2026-10-21",
         "diet":{"currentDays":0,"longestDays":0,"lastJudgedOn":null,"thisWeek":[]},
-        "workout":{"currentWeeks":0,"longestWeeks":0,"lastWeekStartDate":null}},"error":null}
+        "workout":{"currentWeeks":0,"longestWeeks":0,"lastWeekStartDate":null},
+        "badges":[],"path":{"from":null,"to":null,"days":[],"weeklyGoals":[]}},"error":null}
         """.trimIndent()
 
     @Test
@@ -67,9 +79,61 @@ class DefaultGrowthRepositoryTest {
                                 ),
                         ),
                     workoutStreak = WorkoutStreak(weeks = 2, longestWeeks = 3, lastJudgedWeekStart = LocalDate.of(2026, 10, 12)),
+                    badges =
+                        listOf(
+                            GrowthBadge(
+                                code = "DIET_STREAK_3_DAYS",
+                                name = "식단 3일",
+                                description = "식단 목표를 3일 연속 달성했어요",
+                                category = "DIET",
+                                conditionKind = "STREAK_DAYS",
+                                threshold = 3,
+                                earnedOn = LocalDate.of(2026, 10, 17),
+                            ),
+                            GrowthBadge(
+                                code = "DIET_STREAK_7_DAYS",
+                                name = "식단 7일",
+                                description = "식단 목표를 7일 연속 달성했어요",
+                                category = "DIET",
+                                conditionKind = "STREAK_DAYS",
+                                threshold = 7,
+                                earnedOn = null,
+                            ),
+                        ),
+                    path =
+                        GrowthPath(
+                            from = LocalDate.of(2026, 10, 19),
+                            to = LocalDate.of(2026, 10, 21),
+                            days =
+                                mapOf(
+                                    LocalDate.of(2026, 10, 19) to DayResult.ACHIEVED,
+                                    LocalDate.of(2026, 10, 20) to DayResult.MISSED,
+                                ),
+                        ),
                 ),
                 summary,
             )
+        }
+
+    /** 판정이 아직 없는 날(`dietAchieved: null`)은 길에 넣지 않는다. 화면이 달성으로도 미달성으로도 단정하지 않게 한다 */
+    @Test
+    fun unjudgedDayIsNotInPath() =
+        runTest {
+            val summary = repository(body = ongoingBody).loadSummary()
+
+            assertNull(summary.path.days[LocalDate.of(2026, 10, 21)])
+            assertEquals(2, summary.path.days.size)
+        }
+
+    /** 받은 시각은 한국 날짜로 바꾼다. 보정이 UTC로 와도 같은 순간의 한국 날짜여야 한다(REQ-NF-06) */
+    @Test
+    fun badgeEarnedAtBecomesKoreaDate() =
+        runTest {
+            val utcMidnightBody = ongoingBody.replace(""""2026-10-17T00:05:00+09:00"""", """"2026-10-16T15:05:00Z"""")
+
+            val summary = repository(body = utcMidnightBody).loadSummary()
+
+            assertEquals(LocalDate.of(2026, 10, 17), summary.badges.first().earnedOn)
         }
 
     @Test
@@ -81,6 +145,8 @@ class DefaultGrowthRepositoryTest {
             assertEquals(null, summary.startedOn)
             assertEquals(DietStreak(days = 0, longestDays = 0, thisWeek = emptyMap()), summary.dietStreak)
             assertEquals(WorkoutStreak(weeks = 0, longestWeeks = 0, lastJudgedWeekStart = null), summary.workoutStreak)
+            assertEquals(emptyList<GrowthBadge>(), summary.badges)
+            assertEquals(GrowthPath.EMPTY, summary.path)
         }
 
     @Test

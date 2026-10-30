@@ -8,10 +8,13 @@ import com.nyamnyam.core.network.service.GrowthService
 import com.nyamnyam.feature.growth.data.model.DayResult
 import com.nyamnyam.feature.growth.data.model.DietStreak
 import com.nyamnyam.feature.growth.data.model.EntranceMemory
+import com.nyamnyam.feature.growth.data.model.GrowthBadge
+import com.nyamnyam.feature.growth.data.model.GrowthPath
 import com.nyamnyam.feature.growth.data.model.GrowthSummary
 import com.nyamnyam.feature.growth.data.model.WorkoutStreak
 import java.time.Clock
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
 import javax.inject.Inject
@@ -54,10 +57,6 @@ class DefaultGrowthRepository internal constructor(
         dietDays: Int,
         dietLongestDays: Int,
     ) = entranceStore.remember(currentMember.currentMemberId(), seenOn, celebratedWeek, dietDays, dietLongestDays)
-
-    private companion object {
-        val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
-    }
 }
 
 private fun GrowthSummaryResponse.toSummary(today: LocalDate): GrowthSummary =
@@ -80,6 +79,30 @@ private fun GrowthSummaryResponse.toSummary(today: LocalDate): GrowthSummary =
                 longestWeeks = workout.longestWeeks,
                 lastJudgedWeekStart = workout.lastWeekStartDate?.toLocalDate(),
             ),
+        badges =
+            badges.map { badge ->
+                GrowthBadge(
+                    code = badge.code,
+                    name = badge.name,
+                    description = badge.description,
+                    category = badge.category,
+                    conditionKind = badge.conditionKind,
+                    threshold = badge.threshold,
+                    earnedOn = badge.earnedAt?.toKoreaDate(),
+                )
+            },
+        path =
+            GrowthPath(
+                from = path.from?.toLocalDate(),
+                to = path.to?.toLocalDate(),
+                days =
+                    path.days
+                        .mapNotNull { day ->
+                            day.dietAchieved?.let { achieved ->
+                                day.date.toLocalDate() to if (achieved) DayResult.ACHIEVED else DayResult.MISSED
+                            }
+                        }.toMap(),
+            ),
     )
 
 /** 계약의 `format: date`는 생성 DTO에서 문자열이다. 읽지 못하면 `apiCall`처럼 [ApiException.UNKNOWN]으로 바꾼다. */
@@ -89,3 +112,16 @@ private fun String.toLocalDate(): LocalDate =
     } catch (e: DateTimeParseException) {
         throw ApiException(status = null, code = ApiException.UNKNOWN, message = "응답을 읽지 못했다", cause = e)
     }
+
+/**
+ * 뱃지를 받은 시각(`format: date-time`)을 받은 날로 바꾼다. 서버는 한국 시간 보정(+09:00)을 붙여 주지만,
+ * 다른 보정이 와도 같은 순간의 한국 날짜가 되도록 [KOREA]로 옮긴 뒤 날짜만 뗀다(REQ-NF-06).
+ */
+private fun String.toKoreaDate(): LocalDate =
+    try {
+        OffsetDateTime.parse(this).atZoneSameInstant(KOREA).toLocalDate()
+    } catch (e: DateTimeParseException) {
+        throw ApiException(status = null, code = ApiException.UNKNOWN, message = "응답을 읽지 못했다", cause = e)
+    }
+
+private val KOREA: ZoneId = ZoneId.of("Asia/Seoul")

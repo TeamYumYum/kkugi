@@ -61,6 +61,16 @@ kkugi:
   ai:
     # FastAPI 주소. compose가 AI_BASE_URL로 넘긴다. 타임아웃은 kkugi.ai.connect-timeout·vision-read-timeout(기본 2s·10s)
     base-url: ${AI_BASE_URL:http://localhost:8000}
+  storage:
+    photo:
+      # 식사 사진 저장소(S15P31E101-387). S3 비공개 경로에 두고 GET presigned URL로 내려준다. 로컬은 LOCAL(파일)
+      # 자격 증명은 환경 변수 AWS_ACCESS_KEY_ID·AWS_SECRET_ACCESS_KEY로만 읽고 여기에 두지 않는다. S3인데 없으면 기동이 실패한다
+      type: ${PHOTO_STORAGE_TYPE:S3}
+      s3:
+        bucket: ${PHOTO_BUCKET:kkugi-storage}
+        region: ${AWS_REGION:ap-northeast-2}
+      local:
+        public-base-url: ${PHOTO_LOCAL_BASE_URL:http://10.0.2.2:8080}
 
 server:
   port: ${SERVER_PORT:8080}

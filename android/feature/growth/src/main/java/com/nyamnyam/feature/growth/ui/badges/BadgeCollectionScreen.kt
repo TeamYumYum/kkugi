@@ -25,8 +25,8 @@ import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.growth.data.model.GrowthSamples
 
 /**
- * 뱃지 모음(플랜 S15P31E101-260 설계 결정 8). 받은 뱃지와 아직 잠긴 뱃지를 함께 보여 준다.
- * 뱃지 상세 화면은 두지 않아서 여기서는 누를 곳이 없다. 운동 뱃지는 Q-GROWTH-14가 정해진 뒤에 더한다.
+ * 뱃지 모음(플랜 S15P31E101-260 설계 결정 8). 받은 뱃지와 아직 잠긴 뱃지를 함께 보여 주고, 받은 뱃지는 받은 날짜까지 알려 준다.
+ * 칸은 서버가 준 뱃지를 그대로 그리므로 서버가 종류를 늘리면 화면을 고치지 않아도 늘어난다. 뱃지 상세 화면은 두지 않아서 여기서는 누를 곳이 없다.
  *
  * 상태와 콜백만 받는 무상태 화면이다(규칙 screen-no-viewmodel-param). 상태 수집은 [BadgeCollectionRoute]가 맡는다.
  */
@@ -53,7 +53,16 @@ fun BadgeCollectionScreen(
                         )
                     }
                     KkugiSectionHeader(title = BadgeTexts.sectionTitle(earnedCount(badges)))
-                    BadgeRow(badges = badges, large = true)
+                    if (badges.isEmpty()) {
+                        Text(
+                            text = BadgeTexts.COLLECTION_EMPTY,
+                            color = KkugiTheme.colors.fgNeutralSubtle,
+                            style = KkugiTheme.typography.t3,
+                            modifier = Modifier.padding(horizontal = spacing.globalGutter, vertical = spacing.x3),
+                        )
+                    } else {
+                        BadgeRow(badges = badges, large = true, withDate = true)
+                    }
                     KkugiCallout(
                         title = "뱃지는 이렇게 받아요",
                         text = BadgeTexts.COLLECTION_HINT,

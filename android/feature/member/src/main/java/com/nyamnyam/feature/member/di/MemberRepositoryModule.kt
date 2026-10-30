@@ -1,9 +1,11 @@
 package com.nyamnyam.feature.member.di
 
 import com.nyamnyam.feature.member.data.DefaultMemberRepository
+import com.nyamnyam.feature.member.data.DefaultNotificationPromptRepository
 import com.nyamnyam.feature.member.data.KakaoSdkSignOut
 import com.nyamnyam.feature.member.data.KakaoSignOut
 import com.nyamnyam.feature.member.data.MemberRepository
+import com.nyamnyam.feature.member.data.NotificationPromptRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -20,4 +22,7 @@ abstract class MemberRepositoryModule {
 
     @Binds
     abstract fun bindKakaoSignOut(signOut: KakaoSdkSignOut): KakaoSignOut
+
+    @Binds
+    abstract fun bindNotificationPromptRepository(repository: DefaultNotificationPromptRepository): NotificationPromptRepository
 }

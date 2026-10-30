@@ -37,32 +37,33 @@ private val MEDAL_ICON_SIZE_LARGE = 32.dp
 /**
  * 뱃지 한 칸(플랜 S15P31E101-260 설계 결정 7·12). 받은 뱃지는 색이 있고, 잠긴 뱃지는 회색이다.
  * 색만으로 구분하지 않도록 아래 글자로도 받음·잠김을 알린다(규격 7.5).
- * 화면 읽기 도구에는 "7일 연속 뱃지, 받았어요"처럼 한 문장으로 읽힌다.
+ * 화면 읽기 도구에는 "식단 7일 뱃지, 받았어요"처럼 한 문장으로 읽힌다. 뱃지 모음에서는 받은 날짜까지 함께 읽힌다.
  *
  * @param onClick 누를 수 있으면 넘긴다. 성장 탭에서는 뱃지 모음으로 가고, 뱃지 모음에서는 누를 곳이 없어 null이다
+ * @param withDate 받은 날짜를 함께 보일지. 뱃지 모음에서만 true다(S15P31E101-300 설계 결정 6)
  */
 @Composable
 internal fun BadgeMedal(
-    badge: DietBadge,
+    badge: BadgeItem,
     modifier: Modifier = Modifier,
     large: Boolean = false,
+    withDate: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val spacing = KkugiTheme.spacing
     val colors = KkugiTheme.colors
-    val description = BadgeTexts.description(badge)
-    val isLast = badge.days == DIET_MILESTONES.last()
-    val icon = if (isLast) KkugiIcons.crownFill else KkugiIcons.flameFill
+    val description = BadgeTexts.description(badge, withDate = withDate)
+    val icon = if (badge.top) KkugiIcons.crownFill else KkugiIcons.flameFill
     val background =
         when {
             !badge.earned -> colors.bgNeutralWeak
-            isLast -> colors.bgWarningWeak
+            badge.top -> colors.bgWarningWeak
             else -> colors.bgBrandWeak
         }
     val tint =
         when {
             !badge.earned -> colors.fgDisabled
-            isLast -> colors.fgWarning
+            badge.top -> colors.fgWarning
             else -> colors.fgBrand
         }
     Column(
@@ -91,7 +92,7 @@ internal fun BadgeMedal(
             textAlign = TextAlign.Center,
         )
         Text(
-            text = BadgeTexts.status(badge),
+            text = if (withDate) BadgeTexts.statusWithDate(badge) else BadgeTexts.status(badge),
             color = colors.fgNeutralSubtle,
             style = KkugiTheme.typography.t1,
             textAlign = TextAlign.Center,
@@ -99,12 +100,13 @@ internal fun BadgeMedal(
     }
 }
 
-/** 뱃지 4칸을 가로로 고르게 나눈 줄. 성장 탭과 뱃지 모음이 같이 쓴다 */
+/** 뱃지 칸을 가로로 고르게 나눈 줄. 성장 탭과 뱃지 모음이 같이 쓴다. 칸 수는 서버가 준 뱃지 수를 따른다 */
 @Composable
 internal fun BadgeRow(
-    badges: List<DietBadge>,
+    badges: List<BadgeItem>,
     modifier: Modifier = Modifier,
     large: Boolean = false,
+    withDate: Boolean = false,
     onClickBadge: (() -> Unit)? = null,
     horizontalPadding: Dp = KkugiTheme.spacing.globalGutter,
 ) {
@@ -113,7 +115,13 @@ internal fun BadgeRow(
         horizontalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x1),
     ) {
         badges.forEach { badge ->
-            BadgeMedal(badge = badge, modifier = Modifier.weight(1f), large = large, onClick = onClickBadge)
+            BadgeMedal(
+                badge = badge,
+                modifier = Modifier.weight(1f),
+                large = large,
+                withDate = withDate,
+                onClick = onClickBadge,
+            )
         }
     }
 }

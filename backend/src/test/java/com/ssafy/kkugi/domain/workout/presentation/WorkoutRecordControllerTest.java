@@ -534,6 +534,24 @@ class WorkoutRecordControllerTest {
                                 .path("operationId")
                                 .asText())
                 .isEqualTo("getWorkoutSession");
+        // S15P31E101-384: 종목별 최근 수행 기록 operation과 응답 스키마
+        JsonNode recent = root.path("paths").path(BASE + "/recent-sets").path("get");
+        assertThat(recent.path("operationId").asText()).isEqualTo("getRecentWorkoutSets");
+        assertThat(
+                        StreamSupport.stream(recent.path("parameters").spliterator(), false)
+                                .map(p -> p.path("name").asText())
+                                .toList())
+                .containsExactly("exerciseIds");
+        // 리뷰 A: 계약의 길이 제한이 서버 검증(1-50개)과 같다
+        JsonNode exerciseIds = recent.path("parameters").get(0).path("schema");
+        assertThat(exerciseIds.path("minItems").asInt()).isEqualTo(1);
+        assertThat(exerciseIds.path("maxItems").asInt()).isEqualTo(50);
+        JsonNode item = root.path("components").path("schemas").path("WorkoutRecentSetResponse");
+        assertThat(strings(item.path("required")))
+                .containsExactlyInAnyOrder(
+                        "sessionId", "clientUuid", "startedAt", "endedAt", "exercise");
+        assertThat(item.path("properties").path("exercise").path("$ref").asText())
+                .isEqualTo("#/components/schemas/WorkoutRecordExerciseResponse");
     }
 
     /** 종목의 ID·이름·순번·대응 순번과 세트 순번이 저장 입력과 순서대로 같다(리뷰 C). */
@@ -578,10 +596,277 @@ class WorkoutRecordControllerTest {
         }
     }
 
+    // S15P31E101-384 종목별 최근 수행 기록. 플랜 T1-T9.
+
+    @Test
+    void recentSetsReturnsLatestPerExercise() throws Exception {
+        LocalDateTime old = DAY.atTime(9, 0);
+        LocalDateTime recent = DAY.plusDays(1).atTime(9, 0);
+        store(A, performed(old, perf(1, exerciseId, false, done(1, "50", old))));
+        Saved latest =
+                store(
+                        A,
+                        performed(
+                                recent,
+                                perf(1, exerciseId, false, done(1, "60", recent), skip(2)),
+                                perf(2, otherExerciseId, false, done(1, "10", recent))));
+        Saved otherOld =
+                store(
+                        A,
+                        performed(
+                                old.minusDays(1),
+                                perf(1, otherExerciseId, false, done(1, "5", old.minusDays(1)))));
+        JsonNode items = recent(A, otherExerciseId + "," + exerciseId).path("items");
+        assertThat(items.size()).isEqualTo(2);
+        JsonNode other = items.get(0);
+        assertThat(other.path("exercise").path("exerciseId").asLong()).isEqualTo(otherExerciseId);
+        assertThat(other.path("sessionId").asLong()).isEqualTo(latest.id());
+        assertThat(otherOld.id()).isNotEqualTo(latest.id());
+        JsonNode bench = items.get(1);
+        assertThat(fieldNames(bench))
+                .containsExactlyInAnyOrder(
+                        "sessionId", "clientUuid", "startedAt", "endedAt", "exercise");
+        assertThat(bench.path("sessionId").asLong()).isEqualTo(latest.id());
+        assertThat(bench.path("clientUuid").asText()).isEqualTo(latest.uuid().toString());
+        assertThat(OffsetDateTime.parse(bench.path("startedAt").asText()))
+                .isEqualTo(recent.atOffset(java.time.ZoneOffset.ofHours(9)));
+        assertThat(bench.path("endedAt").asText()).endsWith("+09:00");
+        JsonNode sets = bench.path("exercise").path("sets");
+        assertThat(sets.size()).isEqualTo(2);
+        assertThat(sets.get(0).path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(sets.get(0).path("actual").path("weightKg").decimalValue())
+                .isEqualByComparingTo("60");
+        assertThat(sets.get(1).path("status").asText()).isEqualTo("SKIPPED");
+        assertThat(sets.get(1).path("target").path("reps").asInt()).isEqualTo(8);
+    }
+
+    // 리뷰 B: 종목마다 서로 다른 세션을 고른다
+    @Test
+    void recentSetsPicksDifferentSessionPerExercise() throws Exception {
+        LocalDateTime old = DAY.atTime(9, 0);
+        LocalDateTime recent = DAY.plusDays(1).atTime(9, 0);
+        Saved olderY =
+                store(A, performed(old, perf(1, otherExerciseId, false, done(1, "15", old))));
+        Saved newerX =
+                store(A, performed(recent, perf(1, exerciseId, false, done(1, "70", recent))));
+        JsonNode items = recent(A, otherExerciseId + "," + exerciseId).path("items");
+        assertThat(items.size()).isEqualTo(2);
+        JsonNode y = items.get(0);
+        assertThat(y.path("exercise").path("exerciseId").asLong()).isEqualTo(otherExerciseId);
+        assertThat(y.path("sessionId").asLong()).isEqualTo(olderY.id());
+        assertThat(
+                        y.path("exercise")
+                                .path("sets")
+                                .get(0)
+                                .path("actual")
+                                .path("weightKg")
+                                .decimalValue())
+                .isEqualByComparingTo("15");
+        JsonNode x = items.get(1);
+        assertThat(x.path("exercise").path("exerciseId").asLong()).isEqualTo(exerciseId);
+        assertThat(x.path("sessionId").asLong()).isEqualTo(newerX.id());
+        assertThat(
+                        x.path("exercise")
+                                .path("sets")
+                                .get(0)
+                                .path("actual")
+                                .path("weightKg")
+                                .decimalValue())
+                .isEqualByComparingTo("70");
+    }
+
+    @Test
+    void recentSetsOmitsExerciseWithoutRecord() throws Exception {
+        LocalDateTime start = DAY.atTime(9, 0);
+        store(A, performed(start, perf(1, exerciseId, false, done(1, "60", start))));
+        JsonNode items = recent(A, exerciseId + "," + otherExerciseId).path("items");
+        assertThat(items.size()).isEqualTo(1);
+        assertThat(items.get(0).path("exercise").path("exerciseId").asLong()).isEqualTo(exerciseId);
+        JsonNode none = recent(A, String.valueOf(otherExerciseId)).path("items");
+        assertThat(none.isArray() && none.isEmpty()).isTrue();
+    }
+
+    @Test
+    void recentSetsExcludesOtherMemberAndDeleted() throws Exception {
+        LocalDateTime start = DAY.atTime(9, 0);
+        Saved kept = store(A, performed(start, perf(1, exerciseId, false, done(1, "60", start))));
+        Saved deleted =
+                store(
+                        A,
+                        performed(
+                                start.plusDays(1),
+                                perf(1, exerciseId, false, done(1, "70", start.plusDays(1)))));
+        store(
+                B,
+                performed(
+                        start.plusDays(2),
+                        perf(1, exerciseId, false, done(1, "80", start.plusDays(2)))));
+        sessions.delete(A, deleted.uuid());
+        JsonNode items = recent(A, String.valueOf(exerciseId)).path("items");
+        assertThat(items.size()).isEqualTo(1);
+        assertThat(items.get(0).path("sessionId").asLong()).isEqualTo(kept.id());
+    }
+
+    @Test
+    void recentSetsOrdersByStartTime() throws Exception {
+        LocalDateTime p = DAY.atTime(10, 0);
+        LocalDateTime q = DAY.atTime(11, 0);
+        store(
+                A,
+                new WorkoutRecordData(
+                        null,
+                        null,
+                        null,
+                        null,
+                        p,
+                        p.plusHours(3),
+                        List.of(),
+                        List.of(perf(1, exerciseId, false, done(1, "60", p)))));
+        Saved later =
+                store(
+                        A,
+                        new WorkoutRecordData(
+                                null,
+                                null,
+                                null,
+                                null,
+                                q,
+                                q.plusHours(1),
+                                List.of(),
+                                List.of(perf(1, exerciseId, false, done(1, "70", q)))));
+        Saved tie = store(A, performed(q, perf(1, exerciseId, false, done(1, "80", q))));
+        assertThat(tie.id()).isGreaterThan(later.id());
+        assertThat(
+                        recent(A, String.valueOf(exerciseId))
+                                .path("items")
+                                .get(0)
+                                .path("sessionId")
+                                .asLong())
+                .isEqualTo(tie.id());
+        sessions.delete(A, tie.uuid());
+        assertThat(
+                        recent(A, String.valueOf(exerciseId))
+                                .path("items")
+                                .get(0)
+                                .path("sessionId")
+                                .asLong())
+                .isEqualTo(later.id());
+    }
+
+    @Test
+    void recentSetsSkipsExerciseWithoutCompletedSet() throws Exception {
+        LocalDateTime old = DAY.atTime(9, 0);
+        LocalDateTime recent = DAY.plusDays(1).atTime(9, 0);
+        Saved kept = store(A, performed(old, perf(1, exerciseId, false, done(1, "60", old))));
+        store(
+                A,
+                new WorkoutRecordData(
+                        null,
+                        null,
+                        null,
+                        null,
+                        recent,
+                        recent.plusHours(1),
+                        List.of(perf(1, exerciseId, false, pending(1, weight("90", 8)))),
+                        List.of(
+                                perf(1, exerciseId, true, skip(1)),
+                                perf(2, otherExerciseId, false, done(1, "10", recent)))));
+        JsonNode items = recent(A, String.valueOf(exerciseId)).path("items");
+        assertThat(items.get(0).path("sessionId").asLong()).isEqualTo(kept.id());
+    }
+
+    @Test
+    void recentSetsPicksFirstOrderInSession() throws Exception {
+        LocalDateTime start = DAY.atTime(9, 0);
+        store(
+                A,
+                performed(
+                        start,
+                        perf(1, exerciseId, true, skip(1)),
+                        perf(2, exerciseId, false, done(1, "70", start)),
+                        perf(3, exerciseId, false, done(1, "80", start))));
+        JsonNode exercise =
+                recent(A, String.valueOf(exerciseId)).path("items").get(0).path("exercise");
+        assertThat(exercise.path("sortOrder").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void recentSetsRejectsInvalidIds() throws Exception {
+        error(call(get(BASE + "/recent-sets"), A), 400, "INVALID_INPUT");
+        error(call(get(BASE + "/recent-sets").param("exerciseIds", ""), A), 400, "INVALID_INPUT");
+        error(call(get(BASE + "/recent-sets").param("exerciseIds", "a"), A), 400, "INVALID_INPUT");
+        String fifty =
+                String.join(
+                        ",",
+                        java.util.stream.LongStream.rangeClosed(1, 50)
+                                .mapToObj(String::valueOf)
+                                .toList());
+        error(
+                call(get(BASE + "/recent-sets").param("exerciseIds", fifty + ",51"), A),
+                400,
+                "INVALID_INPUT");
+        call(get(BASE + "/recent-sets").param("exerciseIds", fifty), A).andExpect(status().isOk());
+    }
+
+    @Test
+    void recentSetsDeduplicatesIds() throws Exception {
+        LocalDateTime start = DAY.atTime(9, 0);
+        store(A, performed(start, perf(1, exerciseId, false, done(1, "60", start))));
+        call(
+                        get(BASE + "/recent-sets")
+                                .param("exerciseIds", String.valueOf(exerciseId))
+                                .param("exerciseIds", String.valueOf(exerciseId)),
+                        A)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1));
+        assertThat(recent(A, exerciseId + "," + exerciseId).path("items").size()).isEqualTo(1);
+    }
+
+    private static WorkoutRecordData.SetData skip(int no) {
+        return new WorkoutRecordData.SetData(
+                no, null, weight("60", 8), null, WorkoutRecordSetStatus.SKIPPED, null);
+    }
+
+    private JsonNode recent(long member, String exerciseIds) throws Exception {
+        return data(call(get(BASE + "/recent-sets").param("exerciseIds", exerciseIds), member));
+    }
+
+    /** 시작 구성 없는 한 시간짜리 자유 운동. */
+    private static WorkoutRecordData performed(
+            LocalDateTime start, WorkoutRecordData.ExerciseData... exercises) {
+        return new WorkoutRecordData(
+                null, null, null, null, start, start.plusHours(1), List.of(), List.of(exercises));
+    }
+
+    private static WorkoutRecordData.ExerciseData perf(
+            int order, long exercise, boolean skipped, WorkoutRecordData.SetData... sets) {
+        return new WorkoutRecordData.ExerciseData(
+                order,
+                null,
+                exercise,
+                "종목" + order,
+                ExerciseRecordType.WEIGHT_REPS,
+                ExerciseWeightType.EXTERNAL,
+                90,
+                skipped,
+                List.of(sets));
+    }
+
+    private static WorkoutRecordData.SetData done(int no, String kg, LocalDateTime start) {
+        return new WorkoutRecordData.SetData(
+                no,
+                null,
+                weight(kg, 8),
+                weight(kg, 8),
+                WorkoutRecordSetStatus.COMPLETED,
+                start.plusMinutes(10));
+    }
+
     private List<MockHttpServletRequestBuilder> operations() {
         return List.of(
                 get(BASE).param("from", DAY.toString()).param("to", DAY.toString()),
-                get(BASE + "/1"));
+                get(BASE + "/1"),
+                get(BASE + "/recent-sets").param("exerciseIds", "1"));
     }
 
     private Saved store(long member, WorkoutRecordData data) {
