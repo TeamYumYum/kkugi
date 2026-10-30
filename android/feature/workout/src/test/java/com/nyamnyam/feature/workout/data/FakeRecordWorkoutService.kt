@@ -48,8 +48,9 @@ class FakeRecordWorkoutService : WorkoutService by FakeRoutineWorkoutService() {
             clientUuid: String,
             endedAt: String,
             routineName: String? = null,
+            startedAt: String = "2026-10-20T10:00:00+09:00",
         ) = """{"id":$id,"clientUuid":"$clientUuid","routineId":${if (routineName == null) "null" else "1"},""" +
             """"routineName":${routineName?.let { "\"$it\"" } ?: "null"},"scheduledDate":null,""" +
-            """"startedAt":"2026-10-20T10:00:00+09:00","endedAt":"$endedAt"}"""
+            """"startedAt":"$startedAt","endedAt":"$endedAt"}"""
     }
 }

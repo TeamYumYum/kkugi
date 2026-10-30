@@ -32,6 +32,7 @@ import java.time.Instant
  * @property exited 종료나 취소를 마쳤다. 화면이 나간다
  * @property finishedClientId 종료로 나갈 때 끝낸 세션 ID. 화면이 완료 화면으로 간다. 취소·폐기면 null이고 운동 홈으로 간다(S15P31E101-102)
  * @property previous 종목 ID별 이전 기록 조회 결과(D30). 키가 없으면 조회 전이나 실패, 값이 null이면 이력 없음이다
+ * @property previousPhoneOnlyIds 서버를 못 읽고 이 폰 기록만으로 이전 기록을 고른 종목 ID. 그 종목에 "이 폰 기준"을 표시한다(D30, S15P31E101-379 결정 8·리뷰 F2)
  */
 data class WorkoutSessionUiState(
     val isLoading: Boolean = true,
@@ -50,6 +51,7 @@ data class WorkoutSessionUiState(
     val exited: Boolean = false,
     val finishedClientId: String? = null,
     val previous: Map<Long, SessionExercise?> = emptyMap(),
+    val previousPhoneOnlyIds: Set<Long> = emptySet(),
 ) {
     val position: SessionPosition? get() = session?.position?.takeIf { currentSet?.status == SetStatus.PENDING }
 
@@ -71,6 +73,9 @@ data class WorkoutSessionUiState(
                     ?.actual ?: return PreviousRecord.NoSet
             return PreviousRecord.Value(exercise, actual)
         }
+
+    /** 현재 종목의 이전 기록을 이 폰 기록만으로 골랐다(-379 리뷰 F2) */
+    val previousPhoneOnly: Boolean get() = currentExercise?.exerciseId in previousPhoneOnlyIds
 
     /** 기록 방식에 쓰는 칸 가운데 범위(D27) 밖인 칸 */
     fun error(field: InputField): Boolean {

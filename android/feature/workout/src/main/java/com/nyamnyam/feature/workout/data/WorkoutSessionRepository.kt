@@ -56,11 +56,21 @@ interface WorkoutSessionRepository {
     )
 
     /**
-     * 종목마다 그 종목을 마지막으로 수행한 종료 세션의 종목(D30, S15P31E101-326). 이 폰의 현재 회원 기록만 본다.
-     * 완료 세트가 없는 종목은 수행으로 보지 않는다. 결과에 없는 종목은 이력이 없다(첫 기록)
+     * 종목마다 그 종목을 마지막으로 수행한 종료 세션의 종목(D30, S15P31E101-326). 이 폰의 현재 회원 기록과 서버 완료 기록을 합쳐 본다(-379).
+     * 완료 세트가 없는 종목은 수행으로 보지 않는다. 결과에 없는 종목은 이력이 없다(첫 기록).
+     * 조회 중 현재 회원이 바뀌면 [MemberChangedException]을 던진다. 호출자는 결과 없이 조회 실패로 다룬다
      */
-    suspend fun getLastPerformed(exerciseIds: Set<Long>): Map<Long, SessionExercise>
+    suspend fun getLastPerformed(exerciseIds: Set<Long>): LastPerformed
 }
+
+/** 이전 기록 조회 결과. [serverChecked]가 거짓이면 서버를 못 읽어 이 폰 기록만 썼다(D30 오프라인 한계, S15P31E101-379 결정 8) */
+data class LastPerformed(
+    val exercises: Map<Long, SessionExercise>,
+    val serverChecked: Boolean,
+)
+
+/** 이전 기록 조회 중 현재 회원이 바뀌었다. 이전 회원의 결과를 쓰지 않도록 버린다(S15P31E101-379 리뷰 F1) */
+class MemberChangedException : IllegalStateException("조회 중 현재 회원이 바뀌었다")
 
 /**
  * 현재 로그인한 회원 ID. 로그인 응답의 `memberId`이며 로그아웃 상태면 null이다(요구사항 2.9장).

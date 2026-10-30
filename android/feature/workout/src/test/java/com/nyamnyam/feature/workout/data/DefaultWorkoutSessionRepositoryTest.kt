@@ -24,6 +24,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.coroutines.CoroutineContext
@@ -33,7 +34,7 @@ class DefaultWorkoutSessionRepositoryTest {
     private val dao = FakeWorkoutSessionDao()
     private var memberId: Long? = 1
     private val dispatcher = RecordingDispatcher()
-    private val repository = DefaultWorkoutSessionRepository(dao, { memberId }, dispatcher)
+    private val repository = DefaultWorkoutSessionRepository(dao, FakeRecordWorkoutService(), { memberId }, Clock.systemUTC(), dispatcher)
 
     /**
      * -326 리뷰 F2(1)·F1. 한 세션에 같은 종목이 sortOrder와 다른 저장 순서로 셋 있다. 가장 앞선 종목은 모두 건너뛰었으므로
@@ -50,7 +51,7 @@ class DefaultWorkoutSessionRepositoryTest {
                 bench(SetStatus.COMPLETED, reps = 2).copy(sortOrder = 2),
             )
 
-            val picked = repository.getLastPerformed(setOf(42)).getValue(42)
+            val picked = repository.getLastPerformed(setOf(42)).exercises.getValue(42)
             assertEquals(2, picked.sortOrder)
             assertEquals(
                 2,
@@ -254,6 +255,7 @@ class DefaultWorkoutSessionRepositoryTest {
                 8,
                 repository
                     .getLastPerformed(setOf(42))
+                    .exercises
                     .getValue(42)
                     .sets
                     .single()
@@ -277,6 +279,7 @@ class DefaultWorkoutSessionRepositoryTest {
                 6,
                 repository
                     .getLastPerformed(setOf(42))
+                    .exercises
                     .getValue(42)
                     .sets
                     .single()
@@ -293,7 +296,7 @@ class DefaultWorkoutSessionRepositoryTest {
             ended("other", START, bench(SetStatus.COMPLETED, reps = 6))
             memberId = 1
 
-            assertTrue(repository.getLastPerformed(setOf(42)).isEmpty())
+            assertTrue(repository.getLastPerformed(setOf(42)).exercises.isEmpty())
         }
 
     /** T4. 모든 세트를 건너뛴 종목은 수행이 아니므로 그 전 세션으로 내려간다 */
@@ -307,6 +310,7 @@ class DefaultWorkoutSessionRepositoryTest {
                 6,
                 repository
                     .getLastPerformed(setOf(42))
+                    .exercises
                     .getValue(42)
                     .sets
                     .single()
@@ -321,9 +325,9 @@ class DefaultWorkoutSessionRepositoryTest {
         runTest {
             ended("old", START, bench(SetStatus.COMPLETED, reps = 6))
 
-            assertTrue(repository.getLastPerformed(setOf(7)).isEmpty())
+            assertTrue(repository.getLastPerformed(setOf(7)).exercises.isEmpty())
             memberId = null
-            assertTrue(repository.getLastPerformed(setOf(42)).isEmpty())
+            assertTrue(repository.getLastPerformed(setOf(42)).exercises.isEmpty())
         }
 
     private suspend fun ended(

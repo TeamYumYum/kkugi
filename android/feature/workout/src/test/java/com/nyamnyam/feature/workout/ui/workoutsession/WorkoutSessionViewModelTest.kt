@@ -1136,6 +1136,40 @@ class WorkoutSessionViewModelTest {
             assertEquals(PreviousRecord.First, vm.uiState.value.previousRecord)
         }
 
+    /** -379 T11. 서버까지 읽었으면 "지난 기록", 폰 기록만 썼으면 "지난 기록(이 폰 기준)"을 고를 상태다 */
+    @Test
+    fun previous_phoneOnlyFollowsServerChecked() =
+        runTest {
+            val checked = viewModel(FakeWorkoutSessionRepository(active = sessionWithBench()))
+            advanceUntilIdle()
+            assertFalse(checked.uiState.value.previousPhoneOnly)
+
+            val phoneOnly = viewModel(FakeWorkoutSessionRepository(active = sessionWithBench()).apply { previousServerChecked = false })
+            advanceUntilIdle()
+            assertTrue(phoneOnly.uiState.value.previousPhoneOnly)
+        }
+
+    /** -379 리뷰 F2. 서버에서 읽은 종목과 폰 기록만 쓴 종목이 한 화면에 있으면 문구 출처를 종목마다 따른다 */
+    @Test
+    fun previous_phoneOnlyIsPerExercise() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench())
+            val vm = viewModel(sessions)
+            advanceUntilIdle()
+
+            sessions.previousServerChecked = false
+            vm.onExerciseSelected(7)
+            advanceUntilIdle()
+
+            assertEquals(setOf(7L), vm.uiState.value.previousPhoneOnlyIds)
+            assertEquals(
+                42L,
+                vm.uiState.value.currentExercise
+                    ?.exerciseId,
+            )
+            assertFalse(vm.uiState.value.previousPhoneOnly)
+        }
+
     /** T9. 조회에 실패하면 줄을 숨기고 운동은 그대로 진행한다 */
     @Test
     fun previous_failureHidesRowAndKeepsProgress() =

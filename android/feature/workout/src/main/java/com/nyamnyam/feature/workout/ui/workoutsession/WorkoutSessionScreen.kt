@@ -697,7 +697,7 @@ private fun CurrentSet(
                 variant = KkugiButtonVariant.NeutralOutline,
             )
         }
-        uiState.previousRecord?.let { PreviousRecordRow(it) }
+        uiState.previousRecord?.let { PreviousRecordRow(it, uiState.previousPhoneOnly) }
         Row(horizontalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x2)) {
             exercise.recordType.fields().forEach { field ->
                 InputColumn(exercise, field, uiState, onStep, onInputChanged, onEditField, Modifier.weight(1f))
@@ -706,12 +706,15 @@ private fun CurrentSet(
     }
 }
 
-/** 지난 기록 한 줄(D30, 시안 1-1·1-2·1-3). "이 폰 기준"이 오프라인 한계 표시다 */
+/** 지난 기록 한 줄(D30, 시안 1-1·1-2·1-3). 서버를 못 읽어 폰 기록만 썼으면 "이 폰 기준"으로 한계를 표시한다(S15P31E101-379 결정 8) */
 @Composable
-private fun PreviousRecordRow(record: PreviousRecord) {
+private fun PreviousRecordRow(
+    record: PreviousRecord,
+    phoneOnly: Boolean,
+) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x2)) {
         Text(
-            text = stringResource(R.string.session_previous_label),
+            text = stringResource(if (phoneOnly) R.string.session_previous_label else R.string.session_previous_label_all),
             style = KkugiTheme.typography.t3,
             color = KkugiTheme.colors.fgNeutralMuted,
             modifier = Modifier.weight(1f),
