@@ -33,17 +33,19 @@ class DefaultGrowthRepositoryTest {
 
     private val ongoingBody =
         """
-        {"success":true,"data":{"started":true,"startedOn":"2026-09-28",
+        {"success":true,"data":{"started":true,"startedOn":"2026-09-28","today":"2026-10-21",
         "diet":{"currentDays":7,"longestDays":9,"lastJudgedOn":"2026-10-20",
         "thisWeek":[{"date":"2026-10-19","achieved":true},{"date":"2026-10-20","achieved":false}]},
-        "workout":{"currentWeeks":2,"longestWeeks":3,"lastWeekStartDate":"2026-10-12"}},"error":null}
+        "workout":{"currentWeeks":2,"longestWeeks":3,"lastWeekStartDate":"2026-10-12"},
+        "badges":[],"path":{"from":null,"to":null,"days":[],"weeklyGoals":[]}},"error":null}
         """.trimIndent()
 
     private val notStartedBody =
         """
-        {"success":true,"data":{"started":false,"startedOn":null,
+        {"success":true,"data":{"started":false,"startedOn":null,"today":"2026-10-21",
         "diet":{"currentDays":0,"longestDays":0,"lastJudgedOn":null,"thisWeek":[]},
-        "workout":{"currentWeeks":0,"longestWeeks":0,"lastWeekStartDate":null}},"error":null}
+        "workout":{"currentWeeks":0,"longestWeeks":0,"lastWeekStartDate":null},
+        "badges":[],"path":{"from":null,"to":null,"days":[],"weeklyGoals":[]}},"error":null}
         """.trimIndent()
 
     @Test
