@@ -39,7 +39,7 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env ps
 
 | 서버 | overlay | 서비스 | `.env` 서버 전용 값 |
 |---|---|---|---|
-| 앱 8GB (Lightsail) | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend, ai, certbot, alloy, data-tunnel (과도기에는 data-tunnel 대신 mysql, redis, mlflow). 호스트에 배포 전용 GitLab Runner(CI 절) | `COMPOSE_FILE`, `COMPOSE_PROFILES`(`tunnel`, 과도기 `data`), `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, `DATA_TUNNEL_*`, `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI` |
+| 앱 8GB (Lightsail) | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend, ai, certbot, alloy, data-tunnel (과도기에는 data-tunnel 대신 mysql, redis, mlflow). 호스트에 배포 전용 GitLab Runner(CI 절) | `COMPOSE_FILE`, `COMPOSE_PROFILES`(`tunnel`, 과도기 `data`), `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, `DATA_TUNNEL_*`, `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI`, 식사 사진 S3 키 `AWS_ACCESS_KEY_ID`·`AWS_SECRET_ACCESS_KEY`(없으면 `deploy.sh`가 배포 전에 멈춘다, S15P31E101-387) |
 | 데이터 16GB (SSAFY EC2) | `docker-compose.data-server.yml` | mysql, redis, mlflow, gitlab-runner, alloy | `COMPOSE_FILE`, MySQL·Redis 값(앱 서버와 같은 값), `INFRA_INGEST_URL`·`INFRA_INGEST_PASSWORD`·`MYSQL_MONITOR_PASSWORD`(관측 스택 절). Runner 토큰은 `.env`가 아니라 Runner 볼륨에 있다 |
 | 관측 4GB (Lightsail) | `docker-compose.observability-server.yml`(단독) | prometheus, loki, tempo, grafana, caddy, agentops-collector | `AGENTOPS_DOMAIN`, `INFRA_INGEST_HASH`, Grafana 계정(관측 스택 절) |
 
