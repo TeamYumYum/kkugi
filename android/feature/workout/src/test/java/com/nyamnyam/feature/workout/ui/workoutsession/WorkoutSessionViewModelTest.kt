@@ -39,6 +39,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -677,6 +678,112 @@ class WorkoutSessionViewModelTest {
             advanceUntilIdle()
             assertFalse(vm.uiState.value.saveFailed)
             assertEquals(vm.uiState.value.session, sessions.updates.last())
+        }
+
+    /** 플랜 S15P31E101-365 T5·T11. 홈·일정의 끝내기는 연 직후 종료 시트를 띄우고, 확정하면 완료 화면 신호를 낸다 */
+    @Test
+    fun finishAction_withCompletedSet_opensFinishSheet() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench())
+            val vm = viewModel(sessions, savedStateHandle = actionHandle(WorkoutSessionNavigation.ACTION_FINISH))
+            advanceUntilIdle()
+
+            assertTrue(sessions.started.isEmpty())
+            assertNotNull(vm.uiState.value.finishSheet)
+            assertNull(vm.uiState.value.cancelDialog)
+            assertNull(vm.uiState.value.notice)
+
+            vm.onFinishConfirm()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.exited)
+            assertEquals("active", vm.uiState.value.finishedClientId)
+        }
+
+    /** 플랜 S15P31E101-365 T6·T8. 완료 세트가 없으면 끝내기·취소 모두 빈 기록 확인이다(Q-WORKOUT-13) */
+    @Test
+    fun actions_withoutCompletedSet_openEmptyDialog() =
+        runTest {
+            val empty =
+                sessionWithBench().let { session ->
+                    session.copy(
+                        performedExercises =
+                            session.performedExercises.map { exercise ->
+                                exercise.copy(
+                                    sets = exercise.sets.map { it.copy(actual = null, status = SetStatus.PENDING, completedAt = null) },
+                                )
+                            },
+                    )
+                }
+            val finishVm =
+                viewModel(
+                    FakeWorkoutSessionRepository(active = empty),
+                    savedStateHandle = actionHandle(WorkoutSessionNavigation.ACTION_FINISH),
+                )
+            val cancelVm =
+                viewModel(
+                    FakeWorkoutSessionRepository(active = empty),
+                    savedStateHandle = actionHandle(WorkoutSessionNavigation.ACTION_CANCEL),
+                )
+            advanceUntilIdle()
+
+            assertEquals(CancelDialog.EMPTY, finishVm.uiState.value.cancelDialog)
+            assertNull(finishVm.uiState.value.finishSheet)
+            assertEquals(CancelDialog.EMPTY, cancelVm.uiState.value.cancelDialog)
+        }
+
+    /** 플랜 S15P31E101-365 T7. 완료 세트가 있는 취소는 폐기 확인이고, 확정하면 지우고 운동 홈으로 나간다(D41) */
+    @Test
+    fun cancelAction_withCompletedSet_opensDiscardDialog() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench())
+            val vm = viewModel(sessions, savedStateHandle = actionHandle(WorkoutSessionNavigation.ACTION_CANCEL))
+            advanceUntilIdle()
+
+            assertEquals(CancelDialog.DISCARD, vm.uiState.value.cancelDialog)
+
+            vm.onCancelConfirm()
+            advanceUntilIdle()
+
+            assertEquals(listOf("active"), sessions.cancelled)
+            assertTrue(vm.uiState.value.exited)
+            assertNull(vm.uiState.value.finishedClientId)
+        }
+
+    /** 플랜 S15P31E101-365 T9. 그 사이 진행 중 세션이 없어졌으면 안내만 보이고 새로 시작하지 않는다 */
+    @Test
+    fun action_withoutActiveSession_showsNoActive() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val vm = viewModel(sessions, savedStateHandle = actionHandle(WorkoutSessionNavigation.ACTION_FINISH))
+            advanceUntilIdle()
+
+            assertTrue(sessions.started.isEmpty())
+            assertEquals(WorkoutSessionNotice.NO_ACTIVE, vm.uiState.value.notice)
+            assertNull(vm.uiState.value.finishSheet)
+            assertNull(vm.uiState.value.cancelDialog)
+        }
+
+    /** S15P31E101-365 리뷰 F1. 홈에서 A를 골랐는데 운동 화면이 B를 열면 확인을 띄우지 않고 안내만 보이며 B를 지우지 않는다 */
+    @Test
+    fun action_forOtherSession_showsNoticeWithoutDialog() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(clientId = "B"))
+            val vm = viewModel(sessions, savedStateHandle = actionHandle(WorkoutSessionNavigation.ACTION_CANCEL, sessionId = "A"))
+            advanceUntilIdle()
+            vm.onCancelConfirm()
+            advanceUntilIdle()
+
+            assertEquals(
+                "B",
+                vm.uiState.value.session
+                    ?.clientId,
+            )
+            assertEquals(WorkoutSessionNotice.SESSION_CHANGED, vm.uiState.value.notice)
+            assertNull(vm.uiState.value.cancelDialog)
+            assertNull(vm.uiState.value.finishSheet)
+            assertTrue(sessions.cancelled.isEmpty())
+            assertFalse(vm.uiState.value.exited)
         }
 
     @Test
@@ -1397,6 +1504,17 @@ class WorkoutSessionViewModelTest {
         clock = clock,
     )
 
+    private fun actionHandle(
+        action: String,
+        sessionId: String = "active",
+    ) = SavedStateHandle(
+        mapOf(
+            WorkoutSessionNavigation.ARG_RESUME to true,
+            WorkoutSessionNavigation.ARG_ACTION to action,
+            WorkoutSessionNavigation.ARG_SESSION_ID to sessionId,
+        ),
+    )
+
     private fun handle(
         routineId: Long?,
         resume: Boolean,
@@ -1462,7 +1580,7 @@ class WorkoutSessionViewModelTest {
 }
 
 /** 업로드 요청 횟수를 세고 [calls]에 남긴다(플랜 결정 15, 리뷰 F3) */
-private class CountingUploadScheduler(
+internal class CountingUploadScheduler(
     private val calls: MutableList<String>,
 ) : WorkoutUploadScheduler {
     var count = 0
@@ -1474,7 +1592,7 @@ private class CountingUploadScheduler(
 }
 
 /** 휴식 끝 알람 예약을 순서대로 남긴다. null은 취소다. 다시 걸기는 횟수만 센다 */
-private class RecordingRestAlarm : RestAlarmScheduler {
+internal class RecordingRestAlarm : RestAlarmScheduler {
     val calls = mutableListOf<Instant?>()
     var refreshes = 0
 

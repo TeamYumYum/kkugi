@@ -13,6 +13,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -32,6 +36,7 @@ import com.nyamnyam.designsystem.component.KkugiBadge
 import com.nyamnyam.designsystem.component.KkugiBadgeTone
 import com.nyamnyam.designsystem.component.KkugiBottomCta
 import com.nyamnyam.designsystem.component.KkugiBottomCtaStyle
+import com.nyamnyam.designsystem.component.KkugiBottomSheet
 import com.nyamnyam.designsystem.component.KkugiButton
 import com.nyamnyam.designsystem.component.KkugiButtonSize
 import com.nyamnyam.designsystem.component.KkugiButtonVariant
@@ -78,9 +83,14 @@ fun WorkoutScheduleScreen(
     onDeleteConfirm: () -> Unit = {},
     onSheetDismissed: () -> Unit = {},
     onNoticeDismissed: () -> Unit = {},
+    onFinishSession: (clientId: String) -> Unit = {},
+    onCancelSession: (clientId: String) -> Unit = {},
 ) {
     val spacing = KkugiTheme.spacing
     val moving = uiState.moving
+    // 진행 중 행의 "이어 하기"가 연 선택 시트의 세션 ID. null이면 닫혀 있다(S15P31E101-365 결정 6).
+    // 이름과 대상은 매번 지금 목록에서 찾고, 그 세션이 더는 진행 중이 아니면 시트를 그리지 않는다(리뷰 F1)
+    var activeChoice by rememberSaveable { mutableStateOf<String?>(null) }
     Column(modifier = modifier.fillMaxSize()) {
         KkugiAppBar(
             title = stringResource(if (moving != null) R.string.schedule_move else R.string.schedule_title),
@@ -125,7 +135,7 @@ fun WorkoutScheduleScreen(
                                 actionsEnabled = moving == null && !uiState.isSubmitting,
                                 onClick = if (editable) ({ onScheduleClick(item.scheduleId) }) else null,
                                 onStartSchedule = onStartSchedule,
-                                onResumeSession = onResumeSession,
+                                onResumeSession = { activeChoice = item.sessionClientId },
                             )
                         }
                     uiState.isDateLoading || uiState.isRefreshing -> item { LoadingRow() }
@@ -195,6 +205,63 @@ fun WorkoutScheduleScreen(
             onRoutinePicked = onRoutinePicked,
         )
     }
+    val choice = uiState.items.find { it.status == ScheduleStatus.IN_PROGRESS && it.sessionClientId == activeChoice }
+    val choiceId = choice?.sessionClientId
+    if (choice != null && choiceId != null) {
+        ActiveSessionSheet(
+            routineName = choice.routineName ?: stringResource(R.string.schedule_routine_missing),
+            onDismiss = { activeChoice = null },
+            onResume = onResumeSession,
+            onFinish = { onFinishSession(choiceId) },
+            onCancel = { onCancelSession(choiceId) },
+        )
+    }
+}
+
+/** 진행 중 운동의 이어 하기·끝내기·취소(REQ-WORKOUT-17, S15P31E101-365 시안 2-2). 고르면 시트를 닫고 운동 화면으로 간다 */
+@Composable
+private fun ActiveSessionSheet(
+    routineName: String,
+    onDismiss: () -> Unit,
+    onResume: () -> Unit,
+    onFinish: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    KkugiBottomSheet(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.workout_active_title),
+        description = routineName,
+        footer = {
+            KkugiButton(
+                text = stringResource(R.string.workout_resume),
+                onClick = {
+                    onDismiss()
+                    onResume()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            KkugiButton(
+                text = stringResource(R.string.session_finish_workout),
+                onClick = {
+                    onDismiss()
+                    onFinish()
+                },
+                size = KkugiButtonSize.Medium,
+                variant = KkugiButtonVariant.NeutralWeak,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            KkugiButton(
+                text = stringResource(R.string.workout_cancel),
+                onClick = {
+                    onDismiss()
+                    onCancel()
+                },
+                size = KkugiButtonSize.Medium,
+                variant = KkugiButtonVariant.Ghost,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+    ) {}
 }
 
 private fun ScheduleNotice.message(): Int =

@@ -20,6 +20,8 @@ fun WorkoutHomeRoute(
     onOpenSchedule: () -> Unit = {},
     onStartFree: () -> Unit = {},
     onResumeSession: () -> Unit = {},
+    onFinishSession: (clientId: String) -> Unit = {},
+    onCancelSession: (clientId: String) -> Unit = {},
     onOpenRecords: () -> Unit = {},
     consumeSelectedExerciseId: () -> Long? = { null },
     viewModel: WorkoutHomeViewModel = hiltViewModel(),
@@ -36,6 +38,8 @@ fun WorkoutHomeRoute(
         onOpenSchedule = onOpenSchedule,
         onStartFree = onStartFree,
         onResumeSession = onResumeSession,
+        onFinishSession = onFinishSession,
+        onCancelSession = onCancelSession,
         onOpenRecords = onOpenRecords,
         modifier = modifier,
     )

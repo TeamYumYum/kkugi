@@ -153,6 +153,9 @@ enum class WorkoutSessionNotice {
 
     /** 일정 사본에 없는 일정이다(갱신으로 사라짐) */
     SCHEDULE_GONE,
+
+    /** 홈·일정에서 끝내기·취소를 고른 세션이 아니라 다른 세션이 진행 중이다(S15P31E101-365 리뷰 F1) */
+    SESSION_CHANGED,
 }
 
 /**

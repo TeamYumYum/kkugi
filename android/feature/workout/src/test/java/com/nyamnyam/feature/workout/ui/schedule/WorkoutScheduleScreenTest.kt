@@ -32,7 +32,6 @@ class WorkoutScheduleScreenTest {
     fun buttonsFollowStatus() {
         val today = LocalDate.of(2026, 10, 28)
         val started = mutableListOf<Long>()
-        var resumed = 0
         composeRule.setContent {
             KkugiTheme {
                 WorkoutScheduleScreen(
@@ -57,7 +56,7 @@ class WorkoutScheduleScreenTest {
                     onNextWeek = {},
                     onDateSelected = {},
                     onStartSchedule = { started += it },
-                    onResumeSession = { resumed++ },
+                    onResumeSession = {},
                 )
             }
         }
@@ -65,14 +64,52 @@ class WorkoutScheduleScreenTest {
         composeRule.onNodeWithText("미수행").assertIsDisplayed()
         composeRule.onNodeWithText("10월 27일에 수행").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("가슴 늦게 시작").performClick()
-        composeRule.onNodeWithContentDescription("하체 이어 하기").performClick()
         // 목록 아래쪽 줄은 화면 밖이라 그려지지 않으므로 스크롤해서 연다
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("등 시작"))
         composeRule.onNodeWithContentDescription("등 시작").performClick()
 
         // 완료 일정(코어)에는 버튼이 없으므로 시작 요청은 늦게 시작·시작 두 번뿐이다
         assertEquals(listOf(1L, 4L), started)
-        assertEquals(1, resumed)
+    }
+
+    /** 플랜 S15P31E101-365 T3. 진행 중 줄의 이어 하기는 선택 시트를 열고, 세 선택지가 각 경로를 부른다(시안 2-1·2-2) */
+    @Test
+    fun inProgressRow_opensChoiceSheet() {
+        val today = LocalDate.of(2026, 10, 28)
+        val calls = mutableListOf<String>()
+        composeRule.setContent {
+            KkugiTheme {
+                WorkoutScheduleScreen(
+                    uiState =
+                        WorkoutScheduleUiState(
+                            today = today,
+                            weekStart = LocalDate.of(2026, 10, 26),
+                            selectedDate = today,
+                            window = scheduleWindow(today),
+                            items = listOf(ScheduleItem(2, "하체", 2, 6, ScheduleStatus.IN_PROGRESS, null, sessionClientId = "s2")),
+                            itemsDate = today,
+                        ),
+                    onBack = {},
+                    onRefresh = {},
+                    onPreviousWeek = {},
+                    onNextWeek = {},
+                    onDateSelected = {},
+                    onStartSchedule = {},
+                    onResumeSession = { calls += "resume" },
+                    onFinishSession = { calls += "finish:$it" },
+                    onCancelSession = { calls += "cancel:$it" },
+                )
+            }
+        }
+
+        listOf("운동 이어 하기", "운동 끝내기", "운동 취소").forEach { choice ->
+            composeRule.onNodeWithContentDescription("하체 이어 하기").performClick()
+            composeRule.onNodeWithText("진행 중인 운동이 있어요").assertIsDisplayed()
+            composeRule.onNodeWithText(choice).performClick()
+            composeRule.waitForIdle()
+        }
+
+        assertEquals(listOf("resume", "finish:s2", "cancel:s2"), calls)
     }
 
     /** 플랜 S15P31E101-332 T18. 예정 줄은 옮기기·지우기 시트를 열고, 완료 줄은 누를 수 없고, 빈 미래 날짜에는 일정 추가가 있다 */

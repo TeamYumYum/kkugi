@@ -67,6 +67,7 @@ data class ScheduleItem(
     val setCount: Int,
     val status: ScheduleStatus,
     val performedOn: LocalDate?,
+    val sessionClientId: String? = null,
 ) {
     /** 예정·미수행 일정만 옮기거나 지운다. 시작했거나 완료한 일정은 막는다(D48·D50, 플랜 S15P31E101-332 결정 5) */
     val canEdit: Boolean

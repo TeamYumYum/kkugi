@@ -15,6 +15,8 @@ fun WorkoutScheduleRoute(
     onBack: () -> Unit,
     onStartSchedule: (Long) -> Unit,
     onResumeSession: () -> Unit,
+    onFinishSession: (clientId: String) -> Unit,
+    onCancelSession: (clientId: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: WorkoutScheduleViewModel = hiltViewModel(),
 ) {
@@ -32,6 +34,8 @@ fun WorkoutScheduleRoute(
         onDateSelected = viewModel::onDateSelected,
         onStartSchedule = onStartSchedule,
         onResumeSession = onResumeSession,
+        onFinishSession = onFinishSession,
+        onCancelSession = onCancelSession,
         modifier = modifier,
         onScheduleClick = viewModel::onScheduleClick,
         onAddClick = viewModel::onAddClick,

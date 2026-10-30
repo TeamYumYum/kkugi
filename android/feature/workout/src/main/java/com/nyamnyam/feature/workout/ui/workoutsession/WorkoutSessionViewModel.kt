@@ -92,7 +92,9 @@ class WorkoutSessionViewModel internal constructor(
 
     private val routineId: Long? =
         savedStateHandle.get<Long>(WorkoutSessionNavigation.ARG_ROUTINE_ID)?.takeIf { it != WorkoutSessionNavigation.NO_ROUTINE_ID }
-    private val resume: Boolean = savedStateHandle.get<Boolean>(WorkoutSessionNavigation.ARG_RESUME) == true
+    private val action: String? = savedStateHandle.get<String>(WorkoutSessionNavigation.ARG_ACTION)
+    private val actionSessionId: String? = savedStateHandle.get<String>(WorkoutSessionNavigation.ARG_SESSION_ID)
+    private val resume: Boolean = savedStateHandle.get<Boolean>(WorkoutSessionNavigation.ARG_RESUME) == true || action != null
     private val scheduleId: Long? =
         savedStateHandle.get<Long>(WorkoutSessionNavigation.ARG_SCHEDULE_ID)?.takeIf { it != WorkoutSessionNavigation.NO_SCHEDULE_ID }
     private val _uiState = MutableStateFlow(WorkoutSessionUiState())
@@ -118,6 +120,7 @@ class WorkoutSessionViewModel internal constructor(
             // 이 화면이 이미 시작한 세션이면(프로세스 재생성) 이어 하기다. 다른 시작 요청이었으면 진행 중 세션으로 돌아왔음을 알린다
             val ownStart = savedStateHandle.get<String>(STARTED_ID_KEY) == active.clientId
             show(active, if (resume || ownStart) null else WorkoutSessionNotice.ALREADY_IN_PROGRESS)
+            requestAction(active)
             return
         }
         if (resume) return fail(WorkoutSessionNotice.NO_ACTIVE)
@@ -134,6 +137,23 @@ class WorkoutSessionViewModel internal constructor(
             active != null -> show(active, WorkoutSessionNotice.ALREADY_IN_PROGRESS)
             scheduleId != null && isScheduleUsed(scheduleId) -> fail(WorkoutSessionNotice.SCHEDULE_COMPLETED)
             else -> fail(WorkoutSessionNotice.START_FAILED)
+        }
+    }
+
+    /**
+     * 홈·일정에서 고른 끝내기·취소를 연 직후 한 번만 기존 확인으로 띄운다(S15P31E101-365 결정 2-4).
+     * 처리 표시를 SavedStateHandle에 남겨 프로세스 재생성 뒤 다시 띄우지 않는다. 0세트면 어느 쪽이든 빈 기록 확인이다(Q-WORKOUT-13).
+     * 고른 세션과 열린 세션이 다르면 다른 세션을 끝내거나 버리지 않도록 확인 없이 안내만 보인다(리뷰 F1)
+     */
+    private fun requestAction(session: WorkoutSession) {
+        if (action == null || savedStateHandle.get<Boolean>(ACTION_HANDLED_KEY) == true) return
+        savedStateHandle[ACTION_HANDLED_KEY] = true
+        when {
+            actionSessionId != session.clientId -> _uiState.update { it.copy(notice = WorkoutSessionNotice.SESSION_CHANGED) }
+            action == WorkoutSessionNavigation.ACTION_FINISH -> onFinishRequest()
+            action != WorkoutSessionNavigation.ACTION_CANCEL -> Unit
+            session.completedCount() == 0 -> _uiState.update { it.copy(cancelDialog = CancelDialog.EMPTY, cancelFailed = false) }
+            else -> onDiscardRequest()
         }
     }
 
@@ -509,6 +529,7 @@ class WorkoutSessionViewModel internal constructor(
 
     private companion object {
         const val STARTED_ID_KEY = "workout.startedSessionId"
+        const val ACTION_HANDLED_KEY = "workout.actionHandled"
         const val REPS_STEP = 1
         const val DURATION_STEP = 5
         val END_TIME_STEP: Duration = Duration.ofMinutes(5)
