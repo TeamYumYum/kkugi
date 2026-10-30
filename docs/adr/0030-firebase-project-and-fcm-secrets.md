@@ -28,10 +28,11 @@ REQ-MEMBER-12(로그인한 폰에서 알림 받기)는 ADR-0013대로 FCM으로 
    - Firebase Installations API와 FCM Registration API를 허용 후보로 둔다.
    - 실제 Android SDK가 부르는 API를 실기기에서 확인한 뒤 그 API로만 제한한다.
    - 제한한 뒤 구글 로그인, 설치 ID(FID) 발급, FCM 토큰 발급이 되는지 확인한다.
+   - 결과(2026-10-30, S15P31E101-409): Firebase Installations API, FCM Registration API, Firebase Cloud Messaging API 세 개로 제한했다. 애플리케이션 제한(앱 서명 지문)은 걸지 않았다. 제한한 뒤 앱 데이터를 지우고 다시 로그인해 설치 ID·토큰 발급과 기기 등록을 실기기로 확인했다.
 4. **서버 서비스 계정 키**:
    - Firebase 기본 `firebase-adminsdk` 계정이 아니라 FCM 발송 전용 서비스 계정을 만들고, Firebase Cloud Messaging API Admin(`roles/firebasecloudmessaging.admin`) 역할만 준다.
    - 키 JSON을 base64로 바꿔 서버 `infra/.env`의 `FCM_SERVICE_ACCOUNT_JSON_BASE64`에 넣는다. base64는 암호화가 아니므로 이 값과 디코딩한 내용을 로그, 오류 메시지, 진단 출력에 남기지 않는다.
-   - 값이 비어 있으면 backend는 알림을 보내지 않는다. 로컬, CI, 테스트가 이 경우다. 개인에게는 키를 주지 않고, 실제 발송 시험은 개발 서버에서 한다.
+   - 값이 비어 있으면 backend는 알림을 보내지 않는다. 로컬, CI, 테스트가 이 경우다. 개인에게는 키를 주지 않고, 실제 발송 시험은 서버에서 한다. backend 서버는 운영 겸용 앱 서버 한 대뿐이므로 시험 발송은 확인하는 동안만 켜고 바로 끈다(2026-10-30 갱신, S15P31E101-409).
    - 운영에서 발송이 켜졌는지 확인할 수 있게 한다. 기동 로그에 켜짐·꺼짐을 남기고, 같은 상태를 지표로도 노출한다. 지표 이름과 구현은 S15P31E101-362에서 정한다.
 5. **새 의존성**: backend는 `com.google.firebase:firebase-admin`(결정 시점 9.11.0)을 쓴다. android는 `firebase-bom`(35.1.0), `firebase-messaging`, `firebase-installations`, `com.google.gms.google-services` 플러그인(4.5.0)을 쓴다. 정확한 버전은 각 작업에서 다시 확인해 고정한다.
 6. **개인정보 고지**: 개인정보처리방침에 알림 토큰과 기기 식별자(Firebase 설치 ID)를 처리 항목으로, Google LLC(Firebase Cloud Messaging, 알림 발송)를 처리 위탁으로 더하고, 국외 이전 절을 새로 쓴다. Play 데이터 보안 양식에 "기기 또는 기타 ID" 수집을 표시한다. 둘 다 S15P31E101-363이 들어간 빌드를 Play에 올리기 전에 반영한다.

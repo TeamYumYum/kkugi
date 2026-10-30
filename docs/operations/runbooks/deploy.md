@@ -205,9 +205,16 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 4. backend만 다시 띄운다: `docker compose --env-file infra/.env up -d backend`.
 5. 기동 로그에 `FCM 알림 발송: 켜짐`이 나오는지, `kkugi_notification_fcm_enabled`가 1인지 본다. `알림 발송을 끈다`가 나오면 값이 base64나 서비스 계정 JSON이 아니다. 다시 3부터 한다.
    켜짐은 키를 읽었다는 뜻일 뿐이다. 폐기된 키, 발송 역할이 없는 계정의 키, 다른 프로젝트의 키도 켜짐으로 나온다. 실제로 보내지는지는 6의 시험 발송이나, 알림이 나간 뒤 `kkugi_notification_fcm_deliveries_total{result="failure"}`와 로그 `error=` 값(`PERMISSION_DENIED`, `UNAUTHENTICATED`, `SENDER_ID_MISMATCH` 등)으로 확인한다.
-6. 개발 서버에서는 `FCM_TEST_SEND_ENABLED=true`로 띄운 뒤, 폰으로 로그인한 회원의 토큰으로 `POST /api/v1/members/me/test-notification`을 불러 폰에 시험 알림이 오는지 본다. 운영에서는 이 값을 켜지 않는다.
+6. 시험 발송으로 폰에 실제로 오는지 본다. backend 서버는 운영 겸용 앱 서버 한 대뿐이므로 `FCM_TEST_SEND_ENABLED`는 확인하는 동안만 켜고 바로 끈다. 켜고 끌 때마다 backend가 다시 만들어져 약 40초 끊기므로, 시연이나 사용이 없는 시간에 한다.
+   1. `infra/.env`에 `FCM_TEST_SEND_ENABLED=true`를 넣고 backend를 다시 띄운 뒤 nginx를 reload한다(backend IP가 바뀌기 때문이다).
+   2. 폰에서 로그인하고, 데이터 서버 `member_device`에서 그 회원의 행이 방금 갱신됐는지 본다.
+   3. 그 회원으로 `POST /api/v1/members/me/test-notification`을 부른다. 앱의 토큰은 Keystore로 암호화되어 꺼낼 수 없다. 앱 서버 안에서 `infra/.env`의 `AUTH_JWT_SECRET`으로 그 회원의 5분짜리 액세스 토큰(HS256, `sub`=회원 ID, `role`, `typ`=`access`, `jti`, `iat`, `exp`)을 만들어 같은 스크립트에서 바로 부른다. 토큰과 비밀 값은 화면이나 파일에 남기지 않는다.
+   4. 폰에 알림이 오는지, `kkugi_notification_fcm_deliveries_total{result="success"}`가 늘었는지 본다. 앱을 연 상태와 닫은 상태를 모두 본다.
+   5. `FCM_TEST_SEND_ENABLED` 줄을 지우고 backend를 다시 띄운 뒤 nginx를 reload한다. 3의 호출이 404면 꺼진 것이다.
 
-교체: 새 키를 먼저 개발 서버에 2-6대로 넣어 시험 발송까지 확인한다. 그다음 운영에 넣고 켜짐과 발송 실패 지표를 확인한 뒤, 콘솔에서 이전 키를 삭제한다. 운영에서는 시험 발송을 켜지 않으므로 개발 서버의 시험 발송이 새 키가 동작한다는 확인이다. 키가 샜다고 의심되면 먼저 이전 키를 삭제한다. 새 키를 넣을 때까지는 켜짐 게이지가 1로 남은 채 발송이 `UNAUTHENTICATED` 등으로 실패한다.
+   `PERMISSION_DENIED`가 나오면 발송 계정에 1의 역할이 없거나, 프로젝트에서 Firebase Cloud Messaging API가 꺼져 있다. 콘솔의 IAM에서 역할을, API 라이브러리에서 사용 여부를 본다. 역할을 추가하면 반영까지 1-2분 걸리고, 키는 그대로 쓰므로 backend를 다시 띄울 필요가 없다. 2026-10-30 첫 발송 때 역할이 빠져 이 오류를 겪었다.
+
+교체: 새 키를 2-6대로 넣고 시험 발송까지 확인한 뒤, 콘솔에서 이전 키를 삭제한다. 이전 키를 지우기 전까지는 새 키에 문제가 있어도 이전 값으로 되돌릴 수 있다. 키가 샜다고 의심되면 먼저 이전 키를 삭제한다. 새 키를 넣을 때까지는 켜짐 게이지가 1로 남은 채 발송이 `UNAUTHENTICATED` 등으로 실패한다.
 
 ## 미결
 
