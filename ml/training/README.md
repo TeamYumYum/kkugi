@@ -1,7 +1,7 @@
 # training — 학습
 
 사전학습 모델 fine-tune 스크립트를 둔다(plan.md 8장: 소규모 데이터셋으로 1회전). 베이스 모델은 timm의 ImageNet 사전학습
-분류기(ConvNeXt-Tiny 또는 EfficientNet-B0)이고, 첫 실험으로 모델·해상도를 정한다(S15P31E101-84·86).
+분류기(ConvNeXt-Tiny 또는 EfficientNet-B0)다. 모델·해상도는 첫 실험으로 정한다(S15P31E101-84·86).
 
 - 입력: `ml/datasets/aihub74_build.py`가 만든 데이터셋 폴더(`labels.csv`, `work1024/`, `classes.json`).
 - 기록: `MLFLOW_TRACKING_URI`가 있으면 experiment `vision-classifier`에 하이퍼파라미터·epoch 지표·아티팩트를 남긴다. 없으면 로컬 `result.json`만 남긴다.
@@ -16,32 +16,34 @@ python ml/training/train_classifier.py --config ml/training/configs/exp50_convne
 
 | 설정 파일 | 용도 |
 | --- | --- |
-| `configs/base.yaml` | 기본값 전체를 보여 주는 참고 파일. 실행에는 쓰지 않으며, 실제 기본값의 출처는 `train_classifier.py`의 `DEFAULTS`다. 다른 파일은 바꾼 값만 적는다 |
+| `configs/base.yaml` | 기본값 전체를 보여 주는 참고 파일. 실행에는 쓰지 않는다. 실제 기본값의 출처는 `train_classifier.py`의 `DEFAULTS`다 |
 | `configs/exp50_*.yaml` | 첫 실험: 50 클래스 부분집합, 모델 2종 × 해상도 224·384, 5 epoch |
 | `configs/convnext_t_384.yaml`, `convnext_t_384_repeat.yaml` | 400 클래스 본 학습과 재현성 확인용 재학습 |
 | `configs/convnext_t_384_v2.yaml` | v2 데이터셋(같은 음식 4쌍 병합, 396 클래스)으로 본 학습과 같은 설정 재학습 |
 | `configs/union_s200_*.yaml` | 통합 데이터셋 200클래스 부분집합 비교: ConvNeXt-T, ConvNeXt-B CLIP, 균형 샘플링 유무(S15P31E101-235) |
 
+`base.yaml`이 아닌 설정 파일은 바꾼 값만 적는다.
+
 | 산출물(`<out>/<name>/`) | 내용 |
 | --- | --- |
 | `best.pt` | val top-1 최고 시점의 가중치 |
 | `model.onnx` | opset 17, 배치 가변, fp32. 추론 서버는 onnxruntime으로 이것만 읽는다 |
-| `classes.json` | 출력 인덱스 → 코드·이름·1인분 중량·영양 |
+| `classes.json` | 출력 인덱스별 코드·이름·1인분 중량·영양 |
 | `preprocess.json` | 서빙이 따를 값(입력 크기, 리사이즈 1.14배·중앙 크롭, bicubic, 정규화 상수, EXIF 정책)과 학습 조건의 기록(`training_crop`) |
 | `result.json`, `history.json`, `config.yaml`, `train.log` | val/test top-1·top-5, 혼동 상위 20쌍, ONNX 최대 오차, epoch 기록 |
 
-- 크롭(음식 상자 + 여백 10%, 상자가 없으면 dish, 그것도 없으면 전체)·증강·정규화는 학습 시점에 한다. v3 작업본은 빌드 단계에서 EXIF 방향을 반영한다. `exif_transpose`는 서빙 원본의 회전 정책이며 데이터셋 메타데이터와 다르면 중단한다.
-- **test top-1은 라벨 상자로 크롭한 사진 기준**이다. 서빙 입력(사용자 폰 사진)에는 상자가 없어 전체 사진을 넣으므로 실제 정확도는 이보다 낮을 수 있다. 전체 사진 기준 평가는 S15P31E101-87에서 한다. `preprocess.json`의 `training_crop`은 서빙이 적용하는 값이 아니라 학습 조건의 기록이다.
+- 크롭(음식 상자 + 여백 10%, 상자가 없으면 dish, 그것도 없으면 전체)·증강·정규화는 학습 시점에 한다. v3 작업본은 빌드 단계에서 EXIF 방향을 반영한다. `exif_transpose`는 서빙 원본의 회전 정책이다. 이 값이 데이터셋 메타데이터와 다르면 중단한다.
+- **test top-1은 라벨 상자로 크롭한 사진 기준**이다. 서빙 입력(사용자 폰 사진)에는 상자가 없어 전체 사진을 넣는다. 그래서 실제 정확도는 이보다 낮을 수 있다. 전체 사진 기준 평가는 S15P31E101-87에서 한다. `preprocess.json`의 `training_crop`은 서빙이 적용하는 값이 아니라 학습 조건의 기록이다.
 - 설정 파일과 `--set`의 키는 `DEFAULTS`에 있는 것만 받는다. 오타(`epoch: 5`)는 오류로 멈춘다.
-- bf16 자동 혼합 정밀도, channels_last, AdamW + 워밍업 + 코사인, 라벨 스무딩 0.1, 첫 epoch는 분류 헤드만 학습.
-- 8GB GPU에서 ConvNeXt-T 384px 배치 32가 돈다. 메모리가 모자라면 `--set batch_size=16`.
+- 학습은 bf16 자동 혼합 정밀도, channels_last, AdamW + 워밍업 + 코사인, 라벨 스무딩 0.1을 쓴다. 첫 epoch는 분류 헤드만 학습한다.
+- 8GB GPU에서 ConvNeXt-T 384px 배치 32가 돈다. 메모리가 모자라면 `--set batch_size=16`을 준다.
 - 정규화 평균·표준편차는 모델의 timm `pretrained_cfg` 값을 쓰고 `preprocess.json`에 남긴다. ConvNeXt-T in22k는 ImageNet 값이고,
   CLIP 계열(`*.clip_*`)은 CLIP 값이다. 서빙과 평가는 `preprocess.json`만 따르므로 고칠 것이 없다.
 
 ### GPU 서버 사용 규칙
 
 **GPU 서버에서는 0번 GPU만 쓴다.** 1번은 우리 팀 몫이 아니다. 학습·평가·지연 측정 등 GPU를 쓰는 모든 명령 앞에
-`CUDA_VISIBLE_DEVICES=0`을 붙이고, `torchrun --nproc_per_node 2`처럼 여러 GPU를 잡는 실행을 하지 않는다.
+`CUDA_VISIBLE_DEVICES=0`을 붙인다. `torchrun --nproc_per_node 2`처럼 여러 GPU를 잡는 실행을 하지 않는다.
 실행 후 `nvidia-smi`로 1번 메모리 사용량이 0인지 확인한다.
 
 ```bash
@@ -58,12 +60,12 @@ CUDA_VISIBLE_DEVICES=0 python ml/training/train_classifier.py --config ml/traini
 - 평가·`best.pt` 저장·ONNX·MLflow는 rank 0만 한다. 다른 rank는 그동안 barrier에서 기다린다.
 - `class_balance_power`(0-1)는 표본 가중치 `1 / 클래스 장수^power`로 복원 추출한다. 0은 자연 분포(기본값, 기존과 같음),
   1은 클래스 균등이다. 통합 데이터셋은 74 클래스가 약 1,750장, 71564 클래스가 약 260장이라 0.5로 차이를 줄인다.
-  epoch마다 `seed + epoch`로 같은 순서를 만들고 rank끼리 나눠 가지므로 재실행해도 같다.
+  epoch마다 `seed + epoch`로 같은 순서를 만들고 rank끼리 나눠 가진다. 그래서 재실행해도 같다.
 - CPU 전용 환경은 `ml/requirements.txt`의 `--extra-index-url` 줄 없이 설치하면 CPU 빌드 torch가 설치된다.
 
 ### 통합 데이터셋 학습 결과 (S15P31E101-235, 2026-10-26)
 
-데이터셋은 `aihub-union-build-v1`(1,017클래스, train 852,345 / val 34,546 / test 33,682장)이고, 모두 384px·6 epoch·클래스 균형 0.5·전체 배치 128이다.
+데이터셋은 `aihub-union-build-v1`(1,017클래스, train 852,345 / val 34,546 / test 33,682장)이다. 모든 학습은 384px·6 epoch·클래스 균형 0.5·전체 배치 128이다.
 
 **200클래스 부분집합 비교**(6 epoch, test top-1, 74 2,751장 · 71564 3,930장)로 전체 학습 조합을 골랐다.
 
@@ -73,7 +75,7 @@ CUDA_VISIBLE_DEVICES=0 python ml/training/train_classifier.py --config ml/traini
 | ConvNeXt-B CLIP, 균형 0.5 | 0.9292 | 0.9349 | 0.8768 | 0.9008 | 20.0분 |
 | ConvNeXt-B CLIP, 균형 없음 | 0.9244 | 0.9437 | 0.8697 | 0.9002 | 20.0분 |
 
-균형 0.5는 합계를 유지하면서 71564를 올려 전체 학습에 쓴다. B는 T보다 정확하지만 앱 서버 지연 예산을 넘어(아래) 둘 다 학습했다.
+균형 0.5는 합계를 유지하면서 71564를 올려 전체 학습에 쓴다. B는 T보다 정확하다. 하지만 앱 서버 지연 예산을 넘으므로(아래) 둘 다 학습했다.
 
 **전체 1,017클래스 학습**(설정 `union_full_convnext_t_384.yaml`, `union_full_convnext_b_clip_384.yaml`)
 
@@ -83,7 +85,7 @@ CUDA_VISIBLE_DEVICES=0 python ml/training/train_classifier.py --config ml/traini
 | ConvNeXt-B CLIP 384 | 0.8486 | 0.8566 | 0.9649 | 172분 (GPU 0번 1장, `batch_size=128`) |
 
 **기존 모델과 비교**(통합 test, top-1). 통합 test의 74 출처 13,972장은 v3 test와 같은 사진이다(통합 빌드가 v3 `split.json`을 이어받음).
-v2·v3는 자기 396클래스에 속하는 행만 채점하고, 통합 모델은 1,017클래스 중에서 고른다.
+v2·v3는 자기 396클래스에 속하는 행만 채점한다. 통합 모델은 1,017클래스 중에서 고른다.
 
 | 모델 | v3 test 상자 | v3 test 전체 사진 | 71564 전체 사진 | 통합 test 전체 사진 | 앱 서버 p95 |
 | --- | --- | --- | --- | --- | --- |
@@ -95,19 +97,21 @@ v2·v3는 자기 396클래스에 속하는 행만 채점하고, 통합 모델은
 | 통합 B CLIP int8 | 0.9249 | 0.8654 | 0.7685 | 0.8087 | 0.96초 |
 
 - int8은 MatMul만 양자화한 동적 int8이다. 전체 사진 기준 정확도 손실은 T 0.18%p, B 0.25%p다.
-- 통합 T는 fp32·int8 모두 v3 test 전체 사진에서 v3보다 2%p 넘게 높고 지연 예산(p95 1초)에 여유가 있다.
-- 통합 B int8은 통합 test 전체 사진에서 T보다 약 2%p 높고 예산 안이지만, p95 0.96초로 여유가 거의 없다.
-  운영 부하가 겹치면 넘을 수 있으므로 서빙 모델 선택은 이 차이를 보고 정한다.
+- 통합 T는 fp32·int8 모두 v3 test 전체 사진에서 v3보다 2%p 넘게 높다. 지연 예산(p95 1초)에도 여유가 있다.
+- 통합 B int8은 통합 test 전체 사진에서 T보다 약 2%p 높다. 지연도 예산 안이지만 p95가 0.96초여서 여유가 거의 없다.
+  운영 부하가 겹치면 예산을 넘을 수 있다. 그래서 서빙 모델은 이 차이를 보고 정한다.
 - 데이터 서버 MLflow 실험 `vision-classifier`에 T·B를 run으로 기록했다(2026-10-27). run에는 `model/`(fp32)과 `model_int8/`,
   위 표의 서빙 조건 정확도·앱 서버 지연·아래 웰스토리 지표가 함께 있다.
 - 서빙 모델은 통합 T fp32로 정했다(2026-10-28). 지연에 여유가 있고, 후보를 보여 주는 흐름에서는 B와 차이가 작기 때문이다.
-  `gate.py`(첫 등록이라 통과) → `register.py --run-id`로 `nyamnyam-vision` v1을 Staging에 등록했고, 사람 승인 뒤 Production으로
-  올렸다(2026-10-29, 버전 태그 `approved_by`). MLflow 3 화면에는 Stage 전환 메뉴가 없어 승격은 MLflow API로 했다.
-  ai 서버는 재시작 때 이 버전을 받았고(`/ai/health` `vision_model.version` 1), 앱 서버 안에서 `/ai/vision`에 사진을 보내 200과 후보를 확인했다(약 0.4초).
+  `gate.py`를 거친 뒤(첫 등록이라 통과) `register.py --run-id`로 `nyamnyam-vision` v1을 Staging에 등록했다.
+  사람 승인 뒤에는 Production으로 올렸다(2026-10-29, 버전 태그 `approved_by`). MLflow 3 화면에는 Stage 전환 메뉴가 없어 승격은 MLflow API로 했다.
+  ai 서버는 재시작 때 이 버전을 받았다(`/ai/health` `vision_model.version` 1).
+  앱 서버 안에서 `/ai/vision`에 사진을 보내 200 응답과 후보를 확인했다(약 0.4초).
   원본 아티팩트는 GPU 서버 `~/runs/S15P31E101-235/full/`에 있다.
 
 **웰스토리 식당 사진 평가**(2026-10-27). 실제 서빙 사진에 가까운 조건을 보려고 웰스토리+ API로 한 식당의 6개월(2026-04-27 ~ 10-27) 메뉴 사진을
-모았다. 같은 사진과 대표 사진을 뺀 1,530장 중, 추가배식대(반찬·죽)를 빼고 메뉴명이 클래스에 대응되는 860장을 대표 메뉴 하나로 채점했다.
+모았다. 같은 사진과 대표 사진을 빼면 1,530장이 남는다.
+그중 추가배식대(반찬·죽)를 빼고 메뉴명이 클래스에 대응되는 860장을 골랐다. 이 860장을 대표 메뉴 하나로 채점했다.
 메뉴명과 클래스의 대응표는 모델 예측을 보기 전에 메뉴명만 보고 만들었다(설렁탕 → 곰탕처럼 같은 음식 종류면 대응). 사진과 대응표는 저장소에 넣지 않는다.
 
 | 모델 | 전체 사진 top-1 | 전체 사진 top-5 | 가장 큰 접시 top-1 | 가장 큰 접시 top-5 | 접시별 top-3 중 정답 |
@@ -118,14 +122,15 @@ v2·v3는 자기 396클래스에 속하는 행만 채점하고, 통합 모델은
 | 통합 B CLIP fp32 | 0.136 | 0.272 | 0.258 | 0.451 | 0.495 |
 | 통합 B CLIP int8 | 0.131 | 0.265 | 0.259 | 0.440 | 0.498 |
 
-- 접시 위치는 공개 검출 모델 OWLv2(평가 전용)로 찾고, 상자마다 학습과 같은 여백으로 잘라 분류했다. 사진 한 장에 평균 8개 안팎이 잡힌다.
+- 접시 위치는 공개 검출 모델 OWLv2(평가 전용)로 찾았다. 상자마다 학습과 같은 여백으로 잘라 분류했다. 사진 한 장에 평균 8개 안팎이 잡힌다.
 - 식판 사진을 그대로 넣으면 어느 모델이든 top-1이 10% 안팎이다. 반찬이 여럿이라 분류기가 대표 메뉴를 고르지 못한다.
-  접시를 잘라 넣으면 두 배 이상 오르므로, 식당 사진을 받으려면 "접시 검출 → 접시별 분류 → 후보 확인" 흐름이 필요하다.
-- 통합 모델은 모든 조건에서 v3보다 높다. 답 하나를 낼 때는 B가 T보다 약 3%p 높고, 접시별 후보를 넓히면 차이가 1%p 안팎으로 줄어든다.
+  접시를 잘라 넣으면 top-1이 두 배 이상 오른다.
+  그래서 식당 사진을 받으려면 접시를 검출하고, 접시별로 분류하고, 후보를 확인하는 흐름이 필요하다.
+- 통합 모델은 모든 조건에서 v3보다 높다. 답 하나를 낼 때는 B가 T보다 약 3%p 높다. 하지만 접시별 후보를 넓히면 차이가 1%p 안팎으로 줄어든다.
 
 검증: `python -m pytest ml/training/tests -q` (GPU·사전학습 가중치 없이 합성 데이터와 작은 모델로 돈다).
 
 할 일: 이전 `split.json` 이어받기(데이터셋 v2), 평가·게이트 연결(S15P31E101-87), 등록(S15P31E101-88).
 
 교정된 396종 재학습: `python ml/training/train_classifier.py --config ml/training/configs/convnext_t_384_v3.yaml --out C:/aihub/runs`.
-기존 v2와 같은 12 epoch 설정이며, v3는 추론 아티팩트의 `exif_transpose`가 true다.
+이 설정은 기존 v2와 같은 12 epoch 설정이다. v3는 추론 아티팩트의 `exif_transpose`가 true다.
