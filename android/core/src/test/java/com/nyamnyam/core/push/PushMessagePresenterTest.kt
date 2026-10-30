@@ -1,0 +1,103 @@
+package com.nyamnyam.core.push
+
+import com.nyamnyam.core.auth.CurrentMemberProvider
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 받은 알림 표시(플랜 S15P31E101-363 T10-T13). 로그인한 회원 대상만 알림 키를 tag로 게시한다. */
+class PushMessagePresenterTest {
+    private val poster = RecordingPoster()
+
+    private fun presenter(current: Long?) =
+        PushMessagePresenter(
+            object : CurrentMemberProvider {
+                override suspend fun currentMemberId(): Long? = current
+            },
+            poster,
+        )
+
+    private fun message(
+        memberId: String? = "7",
+        key: String? = "MEAL_REMINDER:2026-10-31",
+    ): Map<String, String> =
+        buildMap {
+            memberId?.let { put("memberId", it) }
+            key?.let { put("key", it) }
+            put("title", "오늘 식사를 기록해 주세요")
+            put("body", "아직 기록한 식사가 없어요")
+        }
+
+    /** T10 */
+    @Test
+    fun postsSignedInMembersMessageWithKeyAsTag() =
+        runTest {
+            presenter(current = 7).present(message())
+
+            assertEquals(listOf(Posted("MEAL_REMINDER:2026-10-31", "오늘 식사를 기록해 주세요", "아직 기록한 식사가 없어요")), poster.posted)
+        }
+
+    /** T11 */
+    @Test
+    fun ignoresOtherMembersMessage() =
+        runTest {
+            presenter(current = 7).present(message(memberId = "8"))
+
+            assertTrue(poster.posted.isEmpty())
+        }
+
+    /** T12 */
+    @Test
+    fun ignoresWhenSignedOut() =
+        runTest {
+            presenter(current = null).present(message())
+
+            assertTrue(poster.posted.isEmpty())
+        }
+
+    /** T13 */
+    @Test
+    fun dropsMissingOrInvalidFields() =
+        runTest {
+            val presenter = presenter(current = 7)
+
+            presenter.present(message(memberId = null))
+            presenter.present(message(memberId = "칠"))
+            presenter.present(message(key = null))
+            presenter.present(message(key = " "))
+            presenter.present(emptyMap())
+
+            assertTrue(poster.posted.isEmpty())
+        }
+
+    /** 리뷰 W4. 제목이 없거나 비면 표시할 수 없으므로 버린다 */
+    @Test
+    fun dropsMissingOrBlankTitle() =
+        runTest {
+            val presenter = presenter(current = 7)
+
+            presenter.present(message() - "title")
+            presenter.present(message() + ("title" to " "))
+
+            assertTrue(poster.posted.isEmpty())
+        }
+
+    private data class Posted(
+        val key: String,
+        val title: String,
+        val body: String,
+    )
+
+    private class RecordingPoster : PushNotificationPoster {
+        val posted = mutableListOf<Posted>()
+
+        override fun post(
+            key: String,
+            title: String,
+            body: String,
+        ) {
+            posted += Posted(key, title, body)
+        }
+    }
+}

@@ -57,6 +57,8 @@ class DefaultMemberRepositoryProfileTest {
                 authSession = AuthSession(tokenStore, sessionStore),
                 kakaoSignOut = FakeKakaoSignOut(),
                 logoutTimeout = 500.milliseconds,
+                unregisterTimeout = 200.milliseconds,
+                pushDevices = FakePushDeviceRegistrar(),
             )
     }
 

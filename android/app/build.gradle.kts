@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ktlint)
+    alias(libs.plugins.google.services)
 }
 
 // 개인 로컬 값(커밋하지 않음). 서버 주소는 :core가, 카카오 앱 키는 여기서 읽는다(S15P31E101-150·133)
@@ -130,6 +131,10 @@ dependencies {
     // WorkManager가 Hilt로 워커를 만들게 한다(ADR-0006, S15P31E101-100)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.hilt.work)
+    // 알림(FCM) 설치 ID·토큰 읽기와 수신(S15P31E101-363, ADR-0030 결정 2·5). Firebase는 :app에만 두고 :core는 PushTokenSource만 안다
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+    implementation(libs.firebase.installations)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
 }
