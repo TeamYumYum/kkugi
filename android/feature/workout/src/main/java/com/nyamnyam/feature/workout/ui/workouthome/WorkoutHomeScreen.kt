@@ -2,6 +2,7 @@ package com.nyamnyam.feature.workout.ui.workouthome
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,6 +15,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nyamnyam.designsystem.component.KkugiAppBar
 import com.nyamnyam.designsystem.component.KkugiButton
 import com.nyamnyam.designsystem.component.KkugiButtonSize
+import com.nyamnyam.designsystem.component.KkugiButtonVariant
 import com.nyamnyam.designsystem.component.KkugiCard
 import com.nyamnyam.designsystem.component.KkugiCardStyle
 import com.nyamnyam.designsystem.component.KkugiListItem
@@ -27,7 +29,7 @@ import java.time.Instant
 /**
  * 상태와 콜백만 받는 무상태 화면. ViewModel은 받지 않는다(규칙 screen-no-viewmodel-param).
  * 상태 수집은 [WorkoutHomeRoute]가 맡는다. 다른 feature나 :app이 조립할 공개 Composable이다(ADR-05).
- * 진행 중 세션이 없으면 자유 운동 카드, 있으면 이어 하기 카드를 보인다(시안 2판 1-1·1-2, D10·D19).
+ * 진행 중 세션이 없으면 자유 운동 카드, 있으면 이어 하기·끝내기·취소 카드를 보인다(시안 2판 1-1, S15P31E101-365 시안 1-2, D10·D19).
  */
 @Composable
 fun WorkoutHomeScreen(
@@ -38,6 +40,8 @@ fun WorkoutHomeScreen(
     onOpenSchedule: () -> Unit = {},
     onStartFree: () -> Unit = {},
     onResumeSession: () -> Unit = {},
+    onFinishSession: (clientId: String) -> Unit = {},
+    onCancelSession: (clientId: String) -> Unit = {},
     onOpenRecords: () -> Unit = {},
 ) {
     val spacing = KkugiTheme.spacing
@@ -76,6 +80,24 @@ fun WorkoutHomeScreen(
                     size = KkugiButtonSize.Medium,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (active != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.x2)) {
+                        KkugiButton(
+                            text = stringResource(R.string.session_finish_workout),
+                            onClick = { onFinishSession(active.clientId) },
+                            size = KkugiButtonSize.Small,
+                            variant = KkugiButtonVariant.NeutralWeak,
+                            modifier = Modifier.weight(1f),
+                        )
+                        KkugiButton(
+                            text = stringResource(R.string.workout_cancel),
+                            onClick = { onCancelSession(active.clientId) },
+                            size = KkugiButtonSize.Small,
+                            variant = KkugiButtonVariant.NeutralWeak,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
         }
         Column {

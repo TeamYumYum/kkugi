@@ -257,6 +257,8 @@ private fun NyamNavGraph(
                 onOpenSchedule = { navController.navigateFrom(entry, WorkoutScheduleNavigation.ROUTE) },
                 onStartFree = { navController.navigateFrom(entry, WorkoutSessionNavigation.FREE_ROUTE) },
                 onResumeSession = { navController.navigateFrom(entry, WorkoutSessionNavigation.RESUME_ROUTE) },
+                onFinishSession = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.finishRoute(id)) },
+                onCancelSession = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.cancelRoute(id)) },
                 onOpenRecords = { navController.navigateFrom(entry, WorkoutRecordListNavigation.ROUTE) },
                 consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
             )
@@ -283,12 +285,14 @@ private fun NyamNavGraph(
         ) { entry ->
             WorkoutRecordDetailRoute(onBack = { navController.popBackStackFrom(entry) })
         }
-        // 날짜별 일정과 늦은 시작(REQ-WORKOUT-03, S15P31E101-119). 진행 중 일정은 이어 하기로 기존 세션을 연다(D48)
+        // 날짜별 일정과 늦은 시작(REQ-WORKOUT-03, S15P31E101-119). 진행 중 일정은 이어 하기·끝내기·취소 중에 고른다(D48, S15P31E101-365)
         composable(route = WorkoutScheduleNavigation.ROUTE) { entry ->
             WorkoutScheduleRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onStartSchedule = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForSchedule(id)) },
                 onResumeSession = { navController.navigateFrom(entry, WorkoutSessionNavigation.RESUME_ROUTE) },
+                onFinishSession = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.finishRoute(id)) },
+                onCancelSession = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.cancelRoute(id)) },
             )
         }
         // 루틴 목록과 편집(REQ-WORKOUT-02, S15P31E101-114). 편집에서 종목 추가는 검색 화면으로 가고 결과를 편집 항목에 돌려받는다
@@ -343,6 +347,16 @@ private fun NyamNavGraph(
                     navArgument(WorkoutSessionNavigation.ARG_SCHEDULE_ID) {
                         type = NavType.LongType
                         defaultValue = WorkoutSessionNavigation.NO_SCHEDULE_ID
+                    },
+                    navArgument(WorkoutSessionNavigation.ARG_ACTION) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                    navArgument(WorkoutSessionNavigation.ARG_SESSION_ID) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
                     },
                 ),
         ) { entry ->

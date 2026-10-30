@@ -311,6 +311,7 @@ class WorkoutScheduleViewModel internal constructor(
                 setCount = routine?.exercises?.sumOf { it.targets.size } ?: 0,
                 status = schedule.status(local, today),
                 performedOn = local?.endedAt?.atZone(SCHEDULE_ZONE)?.toLocalDate(),
+                sessionClientId = local?.clientId,
             )
         }
     }

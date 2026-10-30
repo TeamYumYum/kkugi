@@ -308,6 +308,7 @@ private fun Notice(notice: WorkoutSessionNotice) {
                     WorkoutSessionNotice.NO_ACTIVE -> R.string.session_notice_no_active
                     WorkoutSessionNotice.SCHEDULE_COMPLETED -> R.string.session_notice_schedule_completed
                     WorkoutSessionNotice.SCHEDULE_GONE -> R.string.session_notice_schedule_gone
+                    WorkoutSessionNotice.SESSION_CHANGED -> R.string.session_notice_session_changed
                 },
             ),
         tone = if (notice == WorkoutSessionNotice.NO_ACTIVE) KkugiCalloutTone.Informative else KkugiCalloutTone.Warning,

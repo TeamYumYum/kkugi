@@ -89,6 +89,7 @@
     <string name="workout_active_title">진행 중인 운동이 있어요</string>
     <string name="workout_active_summary">%1$s · %2$d/%3$d세트 완료</string>
     <string name="workout_resume">운동 이어 하기</string>
+    <string name="workout_cancel">운동 취소</string>
     <string name="routine_list_start">시작</string>
     <string name="routine_list_start_description">%1$s 시작</string>
     <string name="session_loading_description">운동 기록을 불러오고 있어요.</string>
@@ -144,6 +145,7 @@
     <string name="session_notice_exercise_unavailable">제공이 끝난 종목이 있어 시작할 수 없어요. 루틴을 고친 뒤 다시 시작하세요.</string>
     <string name="session_notice_start_failed">운동을 시작하지 못했어요. 다시 로그인한 뒤 시도해 주세요.</string>
     <string name="session_notice_no_active">진행 중인 운동이 없어요.</string>
+    <string name="session_notice_session_changed">고른 운동이 아닌 다른 운동이 진행 중이에요. 끝내거나 취소하려면 다시 골라 주세요.</string>
     <string name="session_back">돌아가기</string>
     <string name="session_save_failed">기록을 저장하지 못했어요.</string>
     <string name="session_retry">다시 시도</string>
