@@ -17,6 +17,9 @@ class FakeMealDetailRepository : MealDetailRepository {
     var meal: MealDetail? = null
     val nextMeals = ArrayDeque<MealDetail>()
     var mealFailure: Exception? = null
+
+    /** 호출마다 차례로 꺼내 던질 예외. null 칸은 그 차례의 호출을 성공시킨다 */
+    val nextMealFailures = ArrayDeque<Exception?>()
     val photos = mutableMapOf<String, ByteArray>()
     val photoFailures = mutableMapOf<String, Exception>()
     var photoFailure: Exception? = null
@@ -26,6 +29,7 @@ class FakeMealDetailRepository : MealDetailRepository {
     override suspend fun loadMeal(mealId: Long): MealDetail {
         mealRequests += mealId
         mealFailure?.let { throw it }
+        nextMealFailures.removeFirstOrNull()?.let { throw it }
         return nextMeals.removeFirstOrNull() ?: checkNotNull(meal) { "테스트가 식사를 정하지 않았다" }
     }
 

@@ -295,4 +295,55 @@ class MealDetailViewModelTest {
             assertTrue(repository.photoRequests.isEmpty())
             assertEquals(MealPhotoState.Preparing, viewModel.uiState.value.photo)
         }
+
+    @Test
+    fun nonExpiredPhotoFailureDoesNotReloadDetail() =
+        runTest {
+            for (code in listOf(ApiException.NETWORK, ApiException.UNKNOWN)) {
+                val repository =
+                    FakeMealDetailRepository().apply {
+                        meal = detail(photo = photo(recognitionId = 7))
+                        photoFailures[photoUrl(7)] = ApiException(status = null, code = code)
+                    }
+                val viewModel = MealDetailViewModel(42, repository, clock)
+                advanceUntilIdle()
+
+                assertEquals(code, MealPhotoState.Failed, viewModel.uiState.value.photo)
+                assertEquals(code, 1, repository.mealRequests.size)
+                assertEquals(code, listOf(photoUrl(7)), repository.photoRequests)
+            }
+        }
+
+    @Test
+    fun expiredWithoutUsableFreshUrlFails() =
+        runTest {
+            val expired = ApiException(status = 403, code = ApiException.PHOTO_URL_EXPIRED)
+            val first = detail(photo = photo(recognitionId = 7, photoUrl = photoUrl(7, version = 1)))
+            val cases =
+                mapOf(
+                    // 다시 읽은 상세에 사진이 없다
+                    "사진 없음" to FakeMealDetailRepository().apply { nextMeals += listOf(first, detail(photo = null)) },
+                    // 다시 읽은 상세의 사진이 다른 사진 인식이다
+                    "다른 사진" to
+                        FakeMealDetailRepository().apply {
+                            nextMeals += listOf(first, detail(photo = photo(recognitionId = 8, photoUrl = photoUrl(8, version = 2))))
+                            photos[photoUrl(8, version = 2)] = photoBytes
+                        },
+                    // 상세 다시 읽기가 실패한다
+                    "다시 읽기 실패" to
+                        FakeMealDetailRepository().apply {
+                            meal = first
+                            nextMealFailures += listOf(null, ApiException(status = null, code = ApiException.NETWORK))
+                        },
+                )
+            for ((name, repository) in cases) {
+                repository.photoFailures[photoUrl(7, version = 1)] = expired
+                val viewModel = MealDetailViewModel(42, repository, clock)
+                advanceUntilIdle()
+
+                assertEquals(name, MealPhotoState.Failed, viewModel.uiState.value.photo)
+                assertEquals(name, 2, repository.mealRequests.size)
+                assertEquals(name, listOf(photoUrl(7, version = 1)), repository.photoRequests)
+            }
+        }
 }
