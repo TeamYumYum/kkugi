@@ -76,6 +76,7 @@ Unable to download toolchain matching the requirements ({languageVersion=21, ven
 debug 빌드만 `10.0.2.2`와 `localhost`의 평문 HTTP를 허용한다(`core/src/debug/res/xml/network_security_config.xml`).
 실기기에서 로컬 서버를 쓰려면 USB로 연결하고 `adb reverse tcp:8080 tcp:80`을 실행한 뒤 `API_BASE_URL=http://localhost:8080/`로 둔다.
 폰은 1024보다 작은 포트를 열 수 없어 `adb reverse tcp:80 tcp:80`은 거부된다. 케이블을 다시 꽂으면 `adb reverse`를 다시 실행한다.
+로컬 서버의 식사 사진은 서버가 `PHOTO_LOCAL_BASE_URL`로 만든 주소에서 받는다(backend/README.md). 기본값은 에뮬레이터용으로, `bootRun` local은 `http://10.0.2.2:8080`, compose는 `http://10.0.2.2`다. 실기기에서는 `adb reverse` 뒤 서버의 `PHOTO_LOCAL_BASE_URL`을 `http://localhost:8080`으로 바꿔야 사진이 보인다.
 개발 PC의 사설 IP는 평문 허용 목록에 없어 연결이 막힌다.
 
 소셜 로그인을 시험하려면 콘솔에 앱을 등록한다(S15P31E101-133). 개발자마다 debug 키스토어가 다르므로 각자 등록한다.

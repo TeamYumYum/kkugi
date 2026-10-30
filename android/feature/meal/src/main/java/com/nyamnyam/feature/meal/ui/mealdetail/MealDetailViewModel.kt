@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.meal.data.MealDetailRepository
 import com.nyamnyam.feature.meal.data.model.MealDetail
+import com.nyamnyam.feature.meal.data.model.MealPhoto
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -27,7 +28,9 @@ import java.time.ZoneId
  * 식사 상세 상태를 [StateFlow]로 노출한다(ADR-04 ui 계층). 의존성은 Repository 인터페이스만 받는다(규칙 viewmodel-repository-only).
  *
  * 만들어질 때 상세를 한 번 불러오고, 화면이 다시 보일 때([onResumed]) 다시 불러온다. 수정 화면에서 돌아오면 바뀐 값이 보인다(D6).
- * 사진은 상세를 받은 뒤 따로 받는다. 같은 사진을 이미 받았으면 다시 받지 않는다(D4). 식사와 사진은 메모리에만 둔다(ADR-0023).
+ * 사진은 상세를 받은 뒤 상세의 주소(presigned URL)로 따로 받는다. 같은 사진을 이미 받았으면 다시 받지 않는다(D4).
+ * 주소가 만료됐으면 상세를 한 번만 다시 읽어 새 주소로 한 번만 다시 받는다. 주소가 없는 옛 사진은 받지 않는다(S15P31E101-388 D3·D4).
+ * 식사와 사진은 메모리에만 둔다(ADR-0023).
  * 보려는 식사 ID는 :app이 넘긴 경로 인자이고, [Factory]로 받는다.
  *
  * @param clock 현재 시각. 오늘은 기기 시계를 한국 시간 날짜로 바꿔 정한다(REQ-NF-06). 테스트가 고정한다
@@ -89,7 +92,8 @@ class MealDetailViewModel internal constructor(
     fun onRetryPhoto() {
         _uiState.value.detail
             ?.photo
-            ?.let { loadPhoto(it.recognitionId) }
+            ?.takeIf { it.photoUrl != null }
+            ?.let { loadPhoto(it) }
     }
 
     /**
@@ -136,22 +140,27 @@ class MealDetailViewModel internal constructor(
             }
     }
 
-    /** 상세의 사진이 지금 보이는 사진과 다르거나 아직 받지 못했으면 받는다. 사진이 없어졌으면 지운다 */
+    /**
+     * 상세의 사진이 지금 보이는 사진과 다르거나 아직 받지 못했으면 받는다. 사진이 없어졌으면 지우고,
+     * 주소가 없는 옛 사진이면 받지 않고 준비 중으로 둔다(D4)
+     */
     private fun syncPhoto(detail: MealDetail) {
         val photo = detail.photo
-        if (photo == null) {
+        if (photo == null || photo.photoUrl == null) {
             photoJob?.cancel()
-            _uiState.update { it.copy(photo = MealPhotoState.None) }
+            _uiState.update { it.copy(photo = if (photo == null) MealPhotoState.None else MealPhotoState.Preparing) }
             return
         }
         val current = _uiState.value.photo
         val sameLoaded = current is MealPhotoState.Loaded && current.recognitionId == photo.recognitionId
         val sameLoading = current == MealPhotoState.Loading && loadingPhotoId == photo.recognitionId && photoJob?.isActive == true
         if (sameLoaded || sameLoading) return
-        loadPhoto(photo.recognitionId)
+        loadPhoto(photo)
     }
 
-    private fun loadPhoto(recognitionId: Long) {
+    private fun loadPhoto(photo: MealPhoto) {
+        val recognitionId = photo.recognitionId
+        val photoUrl = photo.photoUrl ?: return
         photoJob?.cancel()
         loadingPhotoId = recognitionId
         _uiState.update { it.copy(photo = MealPhotoState.Loading) }
@@ -159,7 +168,7 @@ class MealDetailViewModel internal constructor(
             viewModelScope.launch {
                 val next =
                     try {
-                        MealPhotoState.Loaded(recognitionId, repository.loadPhoto(recognitionId))
+                        MealPhotoState.Loaded(recognitionId, downloadPhoto(recognitionId, photoUrl))
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -174,6 +183,28 @@ class MealDetailViewModel internal constructor(
                 }
             }
     }
+
+    /**
+     * [photoUrl]에서 사진을 받는다. 주소가 만료됐으면(`PHOTO_URL_EXPIRED`) 상세를 한 번 다시 읽어 같은 사진의 새 주소로
+     * 한 번만 다시 받는다. 다시 받다 실패하면 그 예외를 그대로 던지고 더 반복하지 않는다(D3).
+     * 다시 읽은 상세는 사진 주소를 얻는 데만 쓰고 화면의 상세는 바꾸지 않는다. 상세는 [load]만 바꾼다
+     */
+    private suspend fun downloadPhoto(
+        recognitionId: Long,
+        photoUrl: String,
+    ): ByteArray =
+        try {
+            repository.loadPhoto(photoUrl)
+        } catch (e: ApiException) {
+            if (e.code != ApiException.PHOTO_URL_EXPIRED) throw e
+            val freshUrl =
+                repository
+                    .loadMeal(mealId)
+                    .photo
+                    ?.takeIf { it.recognitionId == recognitionId }
+                    ?.photoUrl ?: throw e
+            repository.loadPhoto(freshUrl)
+        }
 
     private suspend fun fetch(): Fetch =
         try {

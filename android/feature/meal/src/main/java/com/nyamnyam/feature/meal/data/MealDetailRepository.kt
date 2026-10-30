@@ -10,6 +10,9 @@ interface MealDetailRepository {
     /** 저장한 식사 하나를 서버에서 읽는다. 실패는 `ApiException`이며, 없거나 지운 식사는 코드 `NOT_FOUND`다 */
     suspend fun loadMeal(mealId: Long): MealDetail
 
-    /** 사진 인식 [recognitionId]의 사진 바이트를 읽는다. 기기에 저장하지 않는다(ADR-0023). 실패는 `ApiException`이다 */
-    suspend fun loadPhoto(recognitionId: Long): ByteArray
+    /**
+     * 상세가 준 사진 주소 [photoUrl]에서 사진 바이트를 읽는다. 기기에 저장하지 않는다(ADR-0023). 실패는 `ApiException`이며,
+     * 주소가 만료됐으면 코드 `PHOTO_URL_EXPIRED`다. 이때는 상세를 다시 읽어 새 주소를 받는다
+     */
+    suspend fun loadPhoto(photoUrl: String): ByteArray
 }

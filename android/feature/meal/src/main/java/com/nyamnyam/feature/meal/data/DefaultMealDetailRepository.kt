@@ -1,6 +1,6 @@
 package com.nyamnyam.feature.meal.data
 
-import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.core.network.PhotoDownloader
 import com.nyamnyam.core.network.apiCall
 import com.nyamnyam.core.network.generated.model.MealDetailItemResponse
 import com.nyamnyam.core.network.generated.model.MealDetailResponse
@@ -15,35 +15,24 @@ import com.nyamnyam.feature.meal.data.model.MealPhoto
 import com.nyamnyam.feature.meal.data.model.Nutrition
 import com.nyamnyam.feature.meal.data.model.RecognitionCandidate
 import com.nyamnyam.feature.meal.data.model.RecognitionStatus
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.IOException
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import javax.inject.Inject
 
 /**
- * [MealDetailRepository] 구현. 상세 API(`GET /api/v1/meals/{mealId}`)와 사진 API를 불러 모델로 바꾼다.
+ * [MealDetailRepository] 구현. 상세 API(`GET /api/v1/meals/{mealId}`)를 불러 모델로 바꾸고, 사진은 응답의 주소에서
+ * [PhotoDownloader]로 받는다. 사진 요청에는 인증 헤더가 실리지 않는다(S15P31E101-388).
  * 식사와 사진은 기기에 보관하지 않는다(ADR-0023). 실패는 모두 `ApiException`으로 던진다.
  */
 class DefaultMealDetailRepository
     @Inject
     constructor(
         private val service: MealDetailService,
+        private val photoDownloader: PhotoDownloader,
     ) : MealDetailRepository {
         override suspend fun loadMeal(mealId: Long): MealDetail = apiCall({ service.getMeal(mealId) }) { it.data }.toMealDetail()
 
-        override suspend fun loadPhoto(recognitionId: Long): ByteArray {
-            val body = apiCall({ service.getMealPhoto(recognitionId) }) { it }
-            // 본문 읽기는 연결 상태에 따라 막힐 수 있어 IO 스레드에서 한다
-            return withContext(Dispatchers.IO) {
-                try {
-                    body.use { it.bytes() }
-                } catch (e: IOException) {
-                    throw ApiException(status = null, code = ApiException.NETWORK, cause = e)
-                }
-            }
-        }
+        override suspend fun loadPhoto(photoUrl: String): ByteArray = photoDownloader.download(photoUrl)
     }
 
 private val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
@@ -75,6 +64,7 @@ private fun MealDetailItemResponse.toItem(): MealDetailItem =
 private fun MealPhotoResponse.toPhoto(): MealPhoto =
     MealPhoto(
         recognitionId = recognitionId,
+        photoUrl = photoUrl,
         status = if (status == MealPhotoResponse.Status.RECOGNIZED) RecognitionStatus.RECOGNIZED else RecognitionStatus.FAILED,
         corrected = corrected,
         candidates = candidates.sortedBy { it.rank }.map { it.toCandidate() },

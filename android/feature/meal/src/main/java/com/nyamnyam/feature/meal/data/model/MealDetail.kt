@@ -37,12 +37,14 @@ data class MealDetailItem(
 /**
  * 식사 사진과 모델의 원본 인식.
  *
- * @property recognitionId 사진 바이트를 받을 때 쓰는 사진 인식 ID
+ * @property recognitionId 사진 인식 ID. 상세를 다시 받았을 때 같은 사진인지 가른다
+ * @property photoUrl 사진을 받는 주소(S3 GET presigned URL, 10분 유효). 인증 헤더 없이 받는다. S3로 옮기기 전의 옛 사진이면 null이다
  * @property corrected 회원이 인식된 음식을 고쳤는지(Q-MEAL-17). 인식에 실패했으면 null이다
  * @property candidates 모델이 인식한 원본 후보, 순번 오름차순. 인식에 실패했으면 비어 있다
  */
 data class MealPhoto(
     val recognitionId: Long,
+    val photoUrl: String?,
     val status: RecognitionStatus,
     val corrected: Boolean?,
     val candidates: List<RecognitionCandidate>,
