@@ -73,10 +73,10 @@ erDiagram
     member_device {
         bigint id PK
         bigint member_id FK
-        varchar install_id "앱 설치 식별자 (가정)"
-        varchar fcm_token
-        varchar platform "ANDROID, WEB"
-        datetime updated_at
+        varchar install_id "Firebase 설치 ID. 유일"
+        varchar fcm_token "유일"
+        datetime created_at
+        datetime updated_at "주인이나 토큰이 마지막으로 바뀐 시각. 같은 값의 재등록은 갱신하지 않는다"
     }
 ```
 
@@ -86,7 +86,7 @@ erDiagram
 - `member_profile`의 항목과 값은 요구사항 Q-MEMBER-04의 결정을 따른다. 성별, 생년월일, 활동량, 건강 목표는 목표 칼로리 산식(`ai/docs/nutrition-calculation.md`)의 입력과 같은 값을 쓴다. 활동량은 온보딩 필수 항목이다(Q-MEMBER-04 결정, 2026-10-19). 키·몸무게·생년월일의 범위는 Q-MEMBER-12를 따른다. 닉네임은 `member.nickname`에 둔다.
 - 탈퇴(REQ-MEMBER-10)하면 `member`는 `DEACTIVATED`와 `deactivated_at`을 남기고 `nickname`·`onboarded_at`을 비운다. 같은 회원의 `member_profile`과 `social_account` 행은 지운다. 회원 행은 다른 도메인이 쓰는 회원 ID의 주인이라 지우지 않는다(S15P31E101-282).
 - `member.role`은 관리자 화면 접근(REQ-MEMBER-13, MVP3)에 쓴다. 마이그레이션을 한 번으로 끝내기 위해 첫 테이블부터 둔다. 관리자 지정 방법은 Q-MEMBER-11에서 정한다.
-- `member_device(member_id, install_id)` 유일. 같은 기기의 토큰은 덮어쓴다(REQ-MEMBER-12).
+- `member_device`는 폰 하나에 행 하나다. `install_id`와 `fcm_token`이 각각 유일하고, 같은 폰의 새 등록은 주인과 토큰을 덮어쓴다. 탈퇴하면 그 회원의 행을 지운다(REQ-MEMBER-12, Q-MEMBER-15, [Member 모델](./models/member.md) 2.2절, S15P31E101-361).
 - 인증 토큰·블랙리스트는 Redis에 둔다 (가정). 테이블 없음.
 
 ## 3. Meal

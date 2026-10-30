@@ -55,7 +55,7 @@
 - 컬럼은 `NOT NULL` 기본. null 허용은 뜻이 있을 때만(`onboarded_at`이 null = 온보딩 전).
 - 멱등 키는 유일 제약으로 강제한다. 애플리케이션 검사만으로 두지 않는다.
   - `uk_social_account_provider_provider_user_id`
-  - `uk_member_device_member_id_install_id`
+  - `uk_member_device_install_id`, `uk_member_device_fcm_token`
   - `uk_workout_session_client_uuid`
   - `uk_daily_goal_member_id_goal_date`
   - `uk_weight_record_member_id_recorded_on`

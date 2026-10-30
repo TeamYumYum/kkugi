@@ -412,6 +412,76 @@
         }
       }
     },
+    "/api/v1/members/me/devices/{installId}" : {
+      "put" : {
+        "tags" : [ "Member" ],
+        "summary" : "알림 기기 등록",
+        "description" : "이 폰의 Firebase 설치 ID와 FCM 토큰을 알림을 받을 기기로 등록한다. 같은 설치 ID가 있으면 주인과 토큰을 바꾸고, 같은 토큰이 다른 설치 ID에 있으면 그 기기를 지운다. 같은 요청을 다시 보내도 결과가 같다. 오류: INVALID_INPUT 400(설치 ID 형식, 빈 토큰, 512자 넘는 토큰), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원), UNAUTHORIZED 401, MEMBER_WITHDRAWN 401(탈퇴한 회원, 등록 중 탈퇴가 먼저 끝난 경우 포함)",
+        "operationId" : "register",
+        "parameters" : [ {
+          "name" : "installId",
+          "in" : "path",
+          "description" : "Firebase 설치 ID",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "example" : "cXk2Lm9QR3a8bTzW1yN0pQ"
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MemberDeviceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "Member" ],
+        "summary" : "알림 기기 해제",
+        "description" : "이 폰을 알림을 받을 기기에서 뺀다. 폰은 로그아웃 API를 부르기 직전에 부른다. 없거나 다른 회원의 기기면 아무것도 바꾸지 않고 성공한다. 오류: INVALID_INPUT 400(설치 ID 형식), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원), UNAUTHORIZED 401, MEMBER_WITHDRAWN 401(탈퇴한 회원)",
+        "operationId" : "unregister",
+        "parameters" : [ {
+          "name" : "installId",
+          "in" : "path",
+          "description" : "Firebase 설치 ID",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "example" : "cXk2Lm9QR3a8bTzW1yN0pQ"
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workout-sessions" : {
       "get" : {
         "tags" : [ "Workout" ],
@@ -2620,6 +2690,31 @@
         },
         "required" : [ "avatar" ]
       },
+      "MemberDeviceRequest" : {
+        "type" : "object",
+        "properties" : {
+          "fcmToken" : {
+            "type" : "string",
+            "description" : "FCM이 이 설치에 발급한 등록 토큰",
+            "example" : "fJ3k9...:APA91bH...",
+            "maxLength" : 512,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "fcmToken" ]
+      },
+      "ApiResponseVoid" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : { },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
       "WorkoutSessionExerciseRequest" : {
         "type" : "object",
         "properties" : {
@@ -3288,18 +3383,6 @@
           }
         },
         "required" : [ "recalculate" ]
-      },
-      "ApiResponseVoid" : {
-        "type" : "object",
-        "properties" : {
-          "success" : {
-            "type" : "boolean"
-          },
-          "data" : { },
-          "error" : {
-            "$ref" : "#/components/schemas/ErrorDetail"
-          }
-        }
       },
       "RefreshTokenRequest" : {
         "type" : "object",
