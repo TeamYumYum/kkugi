@@ -46,6 +46,13 @@ Credential은 모두 Secret으로 취급한다.
   커밋하지 않는다.
 - 새로운 환경변수를 추가하거나 이름을 변경하면 같은 작업에서 `.env.example`과 해당
   README를 함께 갱신한다.
+- 폰 앱의 Firebase 설정 파일 `android/app/google-services.json`은 Secret이 아니므로 커밋한다.
+  이 파일만으로는 알림을 보낼 수 없다. 파일에 든 API 키는 Google Cloud 콘솔에서 Android SDK가
+  실제로 부르는 API로만 제한한다([ADR-0030](./adr/0030-firebase-project-and-fcm-secrets.md)).
+- 서버의 FCM 서비스 계정 키는 Secret이다. FCM 발송 역할만 가진 전용 서비스 계정의 키 JSON을
+  base64로 바꿔 `FCM_SERVICE_ACCOUNT_JSON_BASE64`로만 주입한다. base64는 암호화가 아니므로 이 값과
+  디코딩한 내용을 로그와 오류 메시지에 남기지 않는다. 값이 비면 발송이 꺼지므로, 운영에서는 배포 뒤
+  켜짐 여부를 확인한다([ADR-0030](./adr/0030-firebase-project-and-fcm-secrets.md)).
 
 ## 5. `.env.example` 작성 기준
 
