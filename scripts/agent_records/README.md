@@ -60,27 +60,32 @@ python scripts/agent_records/records.py refresh
 ```
 
 `bind --mr`는 **이 PC에서 해당 작업의 MR 집계 절을 자동 갱신하도록 켜는 명령**이다.
-기본은 로컬 집계만 한다. GitLab `glab`의 기존 로그인을 사용하며 별도 토큰·서비스·환경변수를 추가하지 않는다.
+기본은 로컬 집계만 한다. GitLab `glab`의 기존 로그인을 사용한다. 별도 토큰·서비스·환경변수를 추가하지 않는다.
 등록한 PC에서 Stop·SessionEnd 또는 Push 후 `hooks 기록`과 `에이전트 기록` 절을 갱신한다.
 Git pre-push는 분리 실행 후 원격 MR head가 Push한 HEAD와 같아질 때만 갱신한다.
 Push 실패·대기 만료는 다음 hook 또는 `refresh`로 재시도한다. Push를 차단하지 않는다.
 
 `리뷰 결과`는 검토·처리 완료된 파일에서 기존 `python .harness/summary.py review <파일>`로 생성한다.
 자동 hook이 미완료 리뷰를 완료로 바꾸거나 사람 확인 체크박스를 채우지 않는다.
-기존 AGENTS 절차의 `.harness/summary.py agent` 원문도 실행해 확인하되, 작업 연결 집계는 이 도구의 `report`를 사용한다.
+기존 AGENTS 절차의 `.harness/summary.py agent` 원문도 실행해 확인한다. 다만 작업 연결 집계는 이 도구의 `report`를 사용한다.
 
 열린 MR·정해진 프로젝트·현재 작업 브랜치·대상 main을 확인하고 두 집계 절만 대체한다.
 다른 설명·검증·리뷰 절은 보존한다. 같은 절이 중복되거나 읽지 못하는 연결 로그가 있으면 게시하지 않는다.
-MR을 읽은 뒤 본문이 달라졌으면 갱신을 보류한다. GitLab의 원자적인 본문 비교·교체 API를 쓰지 않으므로
-다른 PC와 동시에 본문을 편집할 때에는 자동 갱신 담당 PC를 하나만 둔다.
+MR을 읽은 뒤 본문이 달라졌으면 갱신을 보류한다.
+다른 PC와 동시에 본문을 편집할 때에는 자동 갱신 담당 PC를 하나만 둔다. GitLab의 원자적인 본문 비교·교체 API를 쓰지 않기 때문이다.
 
 ## 보관·실패·끄기
 
 상태는 공용 Git 디렉터리의 `harness/task-records/<작업키>/`에 있다. 소스 추적·커밋·외부 텔레메트리 전송 대상이 아니다.
-`task.json`은 브랜치·선택 MR 번호, `sessions/`는 세션 ID·역할·시작/종료·토큰 기준값·로그 경로,
-`report.md`는 마지막 로컬 집계, `status.json`은 마지막 갱신 상태다. 대화 원문과 인증값은 복사하지 않는다.
+각 파일에 담는 내용은 다음과 같다. 대화 원문과 인증값은 복사하지 않는다.
+
+- `task.json`: 브랜치, 선택 MR 번호
+- `sessions/`: 세션 ID, 역할, 시작/종료, 토큰 기준값, 로그 경로
+- `report.md`: 마지막 로컬 집계
+- `status.json`: 마지막 갱신 상태
+
 다른 PC의 세션 파일은 자동으로 가져오지 않는다. 로그가 삭제되면 0으로 바꾸지 않고 집계를 보류한다.
-Codex 토큰은 완료 응답과 진행 중 usage 스냅숏을 읽으며, Claude 응답 수는 실제 Stop 사건을 센다.
+Codex 토큰은 완료 응답과 진행 중 usage 스냅숏을 읽는다. Claude 응답 수는 실제 Stop 사건을 센다.
 Claude 하위 에이전트 토큰은 하위 transcript가 연결된 경우에만 포함한다.
 
 ```sh

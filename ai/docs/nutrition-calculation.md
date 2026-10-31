@@ -2,8 +2,8 @@
 
 온보딩 정보로 Program의 목표 kcal과 탄단지를 계산하는 산식과 근거를 정리한다(REQ-COACH-01·02).
 v1(`ai/docs/nutrition-calculation.md`)에서 옮겼고, 구현은 `app/services/plan_service.py`(S15P31E101-6)다.
-REQ-COACH-02에 따라 FastAPI가 실패하면 Spring도 같은 산식으로 Program을 만들어야 하므로 두 구현은
-이 문서와 아래 예시 값을 기준으로 맞춘다.
+두 구현(FastAPI와 Spring)은 이 문서와 아래 예시 값을 기준으로 맞춘다.
+REQ-COACH-02에 따라 FastAPI가 실패하면 Spring도 같은 산식으로 Program을 만들어야 하기 때문이다.
 
 > 목표 값(`LOSE`·`MAINTAIN`·`GAIN`)은 용어집·ERD의 가정값이다. 활동량은 온보딩 필수 입력으로 확정됐다(Q-MEMBER-04, 2026-10-19).
 
@@ -32,8 +32,9 @@ REQ-COACH-02에 따라 FastAPI가 실패하면 Spring도 같은 산식으로 Pro
 여성: BMR = 10 × 체중(kg) + 6.25 × 키(cm) − 5 × 나이 − 161
 ```
 
-Harris-Benedict(1919), Mifflin-St Jeor(1990), Katch-McArdle(제지방량 필요) 중 Mifflin-St Jeor가
-현대인 대상 연구에서 가장 정확하다고 알려져 있고, 체지방률 없이 계산할 수 있어 온보딩에 맞다.
+후보 공식은 Harris-Benedict(1919), Mifflin-St Jeor(1990), Katch-McArdle(제지방량 필요)이다.
+이 중 Mifflin-St Jeor가 현대인 대상 연구에서 가장 정확하다고 알려져 있다.
+또 체지방률 없이 계산할 수 있어 온보딩에 맞다.
 
 ## ② TDEE (총 에너지 소비량)
 
@@ -107,7 +108,7 @@ v1 목표 값과의 대응: `WEIGHT_LOSS`→`LOSE`, `MUSCLE_GAIN`→`GAIN`, `MAI
 가중치는 퍼센트가 아니라 탄수:지방 **상대 비율**이라 합이 100이 아니어도 된다.
 
 - **LOSE**: 탄수 비중을 낮추고, 포만 지속 시간이 긴 지방으로 공복감을 줄인다.
-- **GAIN**: 탄수 비중을 높여 운동 에너지와 글리코겐을 보충하고, 단백질이 에너지원으로 쓰이는 것을 막는다.
+- **GAIN**: 탄수 비중을 높여 운동 에너지와 글리코겐을 보충한다. 탄수 비중을 높이면 단백질이 에너지원으로 쓰이는 것도 막는다.
 - **MAINTAIN**: 일반 식단 권장 비율에 가까운 균형 배분.
 
 ## 전체 예시
@@ -125,4 +126,4 @@ v1 목표 값과의 대응: `WEIGHT_LOSS`→`LOSE`, `MUSCLE_GAIN`→`GAIN`, `MAI
 | 지방 | 1,586.06 × 35/75 ÷ 9 | 82.24 g |
 
 v1 문서의 같은 예시는 BMR을 1,741로 적어 이후 값이 모두 어긋났다(v1 코드는 맞게 계산했다).
-위 표가 정답이며 `plan_service` 테스트도 이 값(소수 첫째 자리 반올림)으로 고정했다.
+위 표가 정답이다. `plan_service` 테스트도 이 값(소수 첫째 자리 반올림)으로 고정했다.
