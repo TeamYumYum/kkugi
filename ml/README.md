@@ -19,6 +19,7 @@
 | [training/](training/README.md) | 학습 스크립트 |
 | [evaluation/](evaluation/README.md) | top-1 정확도·혼동 행렬, 품질 게이트 |
 | [registry/](registry/README.md) | MLflow 등록·승격 |
+| [guard/](guard/README.md) | G2 학습·평가 공용 가드: 판정 규칙 고정, 실행 원장, D6 차단, GPU 실행기 |
 
 ## 규칙
 
