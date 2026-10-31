@@ -9,14 +9,20 @@
 | --- | --- | --- |
 | `:app` | `com.nyamnyam` | 폰 진입점. `@HiltAndroidApp`(`NyamApplication`), `MainActivity`, 내비게이션 그래프(`NyamNavHost`). 화면 조립·내비게이션·DI 루트만 두고 테마는 `:designsystem`에서 가져와 적용한다 |
 | `:wear` | `com.nyamnyam.wear` | 워치 진입점(minSdk 30). `@HiltAndroidApp`(`NyamWearApplication`), Wear Compose `AppScaffold` + `SwipeDismissableNavHost`(`WearNavHost`). 서버·인증을 모른다(ADR-02) |
-| `:core` | `com.nyamnyam.core` | `model/`(순수 모델), `network/`(Retrofit 자리, ADR-09 생성 DTO 자리), `database/`(Room — Workout 세션만, ADR-0014·0023), `designsystem/`(디자인 토큰 값 `KkugiColorTokens`·`KkugiTypeTokens`·`KkugiSpacingTokens`·`KkugiRadiusTokens`·`KkugiMotionTokens`), `datalayer/`(폰↔워치 Data Layer 경로 상수), `di/`(Hilt 모듈) |
+| `:core` | `com.nyamnyam.core` | `model/`(순수 모델), `network/`(Retrofit 자리, ADR-09 생성 DTO 자리), `database/`(Room, Workout 세션 전용, ADR-0014·0023). `designsystem/`(디자인 토큰 값 `KkugiColorTokens`·`KkugiTypeTokens`·`KkugiSpacingTokens`·`KkugiRadiusTokens`·`KkugiMotionTokens`), `datalayer/`(폰↔워치 Data Layer 경로 상수), `di/`(Hilt 모듈) |
 | `:designsystem` | `com.nyamnyam.designsystem` | 폰 전용 공통 UI(ADR-0018). `theme/`(`KkugiTheme`과 `KkugiTheme.colors`·`typography`·`spacing`·`radius`·`motion`, Pretendard 글꼴), `icon/`(`KkugiIcons`, `KkugiIcon`), `component/`(공통 Composable), `catalog/`(부품 확인 화면). 워치는 쓰지 않는다 |
 | `:feature:{member,meal,workout,coaching,growth}` | `com.nyamnyam.feature.<이름>` | `ui/`(Screen·Route·ViewModel·UiState) + `data/`(Repository) + `di/`(`@Binds`). `:core`와 `:designsystem`만 의존한다 |
 | `:feature:home` | `com.nyamnyam.feature.home` | 홈 화면(ADR-0028). 여러 컨텍스트의 공개 조회 API를 `:core` 서비스로 읽기만 하고, 홈이 쓰는 최소 읽기 모델만 `data/`에 둔다. 구조와 의존은 도메인 feature와 같으며, 다른 feature는 이 모듈에 의존하지 않는다 |
 | `:konsist-test` | `com.nyamnyam` | 아키텍처 테스트 전용 JVM 모듈. 테스트 파일은 ai-dev-harness가 관리한다(손으로 고치지 않는다) |
 
-의존 방향: `:app` → 모든 feature + `:designsystem` + `:core`, `:feature:*` → `:designsystem` + `:core`, `:designsystem` → `:core`,
-`:wear` → `:core`. feature 사이 의존은 없다. `:wear`는 `:designsystem`을 의존하지 않으며, 의존을 선언하지 않았으므로 import하면 컴파일 오류가 난다.
+의존 방향은 다음과 같다.
+
+- `:app` → 모든 feature + `:designsystem` + `:core`
+- `:feature:*` → `:designsystem` + `:core`
+- `:designsystem` → `:core`
+- `:wear` → `:core`
+
+feature 사이 의존은 없다. `:wear`는 `:designsystem`을 의존하지 않는다. 의존을 선언하지 않았으므로 import하면 컴파일 오류가 난다.
 
 폰과 워치는 **같은 applicationId(`com.kkugi`)** 를 쓴다(S15P31E101-275). Kotlin 패키지와 `namespace`는 이전 이름인 `com.nyamnyam`이다. Wearable Data Layer(DataClient·MessageClient)는 두 앱의
 applicationId와 서명 인증서가 같아야 서로를 찾는다. 두 모듈의 서명 설정(debug·release 키)도 같게 맞춘다.
@@ -41,10 +47,12 @@ JDK 21과 Android SDK(compileSdk 36)가 필요하다. SDK 경로는 `ANDROID_HOM
 Gradle 데몬의 JDK는 `android/gradle/gradle-daemon-jvm.properties`(`toolchainVersion=21`)로 21에 고정되어 있다. 데몬이 JDK 25로 뜨면
 Gradle 8.14.3에 든 Kotlin이 JDK 버전 문자열을 읽지 못해 `What went wrong: 25.0.4.1`로 실패하기 때문이다. 이 파일은 `JAVA_HOME`과
 `org.gradle.java.home`보다 우선하므로, `JAVA_HOME`이 JDK 25여도 Gradle이 이 PC에 설치된 JDK 21을 찾아 데몬을 띄운다. 벤더는 묻지
-않으므로 Microsoft, Temurin 등 어느 21이든 쓸 수 있다. Android Studio에 들어 있는 JDK(JBR)는 Studio 버전에 따라 21이 아닐 수 있으므로
-(2026-10 기준 최신 Studio의 JBR은 25), JDK 21을 따로 설치해 두는 것을 기본으로 한다. JDK 17만 설치된 환경은 지원하지 않는다.
+않으므로 Microsoft, Temurin 등 어느 21이든 쓸 수 있다. JDK 21은 따로 설치해 두는 것을 기본으로 한다.
+Android Studio에 들어 있는 JDK(JBR)는 Studio 버전에 따라 21이 아닐 수 있기 때문이다(2026-10 기준 최신 Studio의 JBR은 25).
+JDK 17만 설치된 환경은 지원하지 않는다.
 
-JDK 21을 찾지 못하면 Gradle은 내려받기를 시도하지만 내려받을 주소가 설정되어 있지 않아 다음 메시지로 실패한다. JDK 21을 설치하면 해결된다. 표준 위치가 아닌 곳에 설치했다면
+JDK 21을 찾지 못하면 Gradle은 내려받기를 시도한다. 하지만 내려받을 주소가 설정되어 있지 않아 다음 메시지로 실패한다.
+JDK 21을 설치하면 해결된다. 표준 위치가 아닌 곳에 설치했다면
 사용자 홈의 개인 설정 파일 `.gradle/gradle.properties`에 `org.gradle.java.installations.paths=<설치 경로>`를 적는다.
 
 ```text
@@ -66,7 +74,7 @@ Unable to download toolchain matching the requirements ({languageVersion=21, ven
 | `API_BASE_URL` | release 필수, debug 선택 | 서버 주소. 공용 앱 서버는 `https://kkugi.duckdns.org/`이다. debug에서 비우면 `http://10.0.2.2/`(에뮬레이터에서 본 로컬 compose nginx)다 |
 | `KAKAO_NATIVE_APP_KEY` | release 필수, debug 선택 | 카카오 개발자 콘솔의 네이티브 앱 키. 비우면 카카오 버튼이 "로그인 키가 없다"고 안내한다 |
 | `GOOGLE_WEB_CLIENT_ID` | release 필수, debug 선택 | Google Cloud의 "웹 애플리케이션" OAuth 클라이언트 ID. 서버 `GOOGLE_OAUTH_CLIENT_ID`와 같은 값이어야 ID 토큰 검증이 통과한다 |
-| `RELEASE_STORE_FILE` | release 필수, debug 불필요 | Play 업로드 키스토어 경로. 저장소 밖의 절대 경로를 슬래시로 쓰고 드라이브 콜론은 `\:`로 쓴다(예: `C\:/Users/<사용자>/keys/kkugi-upload.jks`). 그대로 `C:`로 쓰면 lint `PropertyEscape` 오류로 `check`가 실패한다. 상대 경로는 `android/` 기준이다 |
+| `RELEASE_STORE_FILE` | release 필수, debug 불필요 | Play 업로드 키스토어 경로(상대 경로는 `android/` 기준). 저장소 밖의 절대 경로를 슬래시로 쓰고 드라이브 콜론은 `\:`로 쓴다(예: `C\:/Users/<사용자>/keys/kkugi-upload.jks`). 그대로 `C:`로 쓰면 lint `PropertyEscape` 오류로 `check`가 실패한다 |
 | `RELEASE_STORE_PASSWORD` | release 필수, debug 불필요 | 업로드 키스토어 비밀번호 |
 | `RELEASE_KEY_ALIAS` | release 필수, debug 불필요 | 업로드 키 별칭 |
 | `RELEASE_KEY_PASSWORD` | release 필수, debug 불필요 | 업로드 키 비밀번호. PKCS12 키스토어는 저장소 비밀번호와 같다 |
@@ -97,7 +105,7 @@ S15P31E101-275 전에 등록한 `com.nyamnyam` 항목으로는 새 앱이 로그
 
 - 파일을 바꿀 일은 Firebase 프로젝트·앱 등록이 바뀌거나 콘솔에서 API 키를 교체할 때다. 콘솔 작업은 팀 계정(`ssafykkugi@gmail.com`)만 하고, 받은 파일로 이 경로를 덮어쓴 뒤 `:app:check`를 돌린다. 키를 교체하고 파일을 다시 받지 않으면 설치 ID·토큰 발급이 실패해 기기 등록이 조용히 건너뛰어진다.
 - 파일의 `package_name`은 빌드의 applicationId(`com.kkugi`)와 같아야 한다. 빌드 타입에 `applicationIdSuffix`를 붙이거나 flavor를 더하면 그 패키지도 콘솔에 등록하고 파일을 다시 받아야 빌드가 된다.
-- 파일에 든 API 키는 Google Cloud 콘솔에서 Android SDK가 실제로 부르는 API로만 제한해야 한다. 2026-10-30에 Firebase Installations API, FCM Registration API, Firebase Cloud Messaging API 세 개로 제한했다(ADR-0030 결정 3, S15P31E101-409). 애플리케이션 제한은 걸지 않았다. 서명 키(debug, release, Play 앱 서명)마다 SHA-1을 등록해야 하고, 하나라도 빠지면 그 빌드의 기기 등록이 멈추기 때문이다. 제한을 바꾼 뒤에는 구글 로그인, 알림 기기 등록(설치 ID·토큰 발급)이 되는지 실기기로 다시 본다.
+- 파일에 든 API 키는 Google Cloud 콘솔에서 Android SDK가 실제로 부르는 API로만 제한해야 한다. 2026-10-30에 Firebase Installations API, FCM Registration API, Firebase Cloud Messaging API 세 개로 제한했다(ADR-0030 결정 3, S15P31E101-409). 애플리케이션 제한은 걸지 않았다. 서명 키(debug, release, Play 앱 서명)마다 SHA-1을 등록해야 한다. 하나라도 빠지면 그 빌드의 기기 등록이 멈추기 때문이다. 제한을 바꾼 뒤에는 구글 로그인, 알림 기기 등록(설치 ID·토큰 발급)이 되는지 실기기로 다시 본다.
 - 앱은 첫 실행 때(로그인 전에도) Firebase 설치 ID와 FCM 토큰을 Google에서 발급받는다. 서버에 등록하는 것은 온보딩을 마친 회원일 때뿐이다. 개인정보처리방침과 Play 데이터 보안 양식은 이 수집을 반영해야 한다(아래 release 절).
 - 서버의 발송 키(`FCM_SERVICE_ACCOUNT_JSON_BASE64`)는 이 파일과 별개의 Secret이다. 발급과 교체는 [배포 Runbook](../docs/operations/runbooks/deploy.md)의 "FCM 서비스 계정 키" 절을 따른다(S15P31E101-362에서 추가).
 - 실기기에서 알림 표시를 확인할 때는 Firebase 콘솔의 시험 메시지를 쓰지 않는다. 콘솔 메시지는 알림 페이로드가 있어 앱이 뒤에 있으면 대상 회원 확인을 건너뛰고 시스템이 바로 표시한다. 서버의 시험 발송(`POST /api/v1/members/me/test-notification`, 평소에는 꺼져 있다)을 쓴다. 켜고 끄는 순서는 [배포 Runbook](../docs/operations/runbooks/deploy.md)의 FCM 절에 있다.
@@ -109,7 +117,9 @@ S15P31E101-275 전에 등록한 `com.nyamnyam` 항목으로는 새 앱이 로그
 `RELEASE_*` 네 값이 모두 있어야 release를 서명한다. 하나라도 없으면 release APK·AAB를 만드는 빌드가 아무것도 만들기 전에 빠진 키 이름을 알리고 멈춘다.
 `check`와 debug 빌드에는 이 값이 필요 없다.
 
-- **알림(FCM)이 들어간 빌드를 올리기 전**: 개인정보처리방침에 알림 토큰과 기기 식별자(Firebase 설치 ID) 처리, Google LLC(Firebase Cloud Messaging) 처리 위탁, 국외 이전을 더하고, Play 데이터 보안 양식에 "기기 또는 기타 ID" 수집을 표시한다(ADR-0030 결정 6). S15P31E101-363이 병합된 뒤의 release가 이 대상이다.
+- **알림(FCM)이 들어간 빌드를 올리기 전**: S15P31E101-363이 병합된 뒤의 release가 대상이다. 다음 두 가지를 한다(ADR-0030 결정 6).
+  - 개인정보처리방침에 다음 세 가지를 더한다. 알림 토큰과 기기 식별자(Firebase 설치 ID) 처리, Google LLC(Firebase Cloud Messaging) 처리 위탁, 국외 이전이다.
+  - Play 데이터 보안 양식에 "기기 또는 기타 ID" 수집을 표시한다.
 - **업로드 키스토어**: 담당자 한 사람이 만들고 저장소 밖에 둔다. 파일과 비밀번호를 PC 밖 두 곳 이상에 따로 백업한다.
   키스토어와 비밀번호는 커밋하거나 메신저·이슈·AI 프롬프트에 남기지 않는다. 키를 잃으면 Play Console에서 업로드 키 재설정을 요청한다.
   처음 한 번만 아래처럼 만든다. 경로의 `~`는 PowerShell에서 펼쳐지지 않으므로 절대 경로를 쓴다.
@@ -139,8 +149,9 @@ S15P31E101-275 전에 등록한 `com.nyamnyam` 항목으로는 새 앱이 로그
 - Retrofit 서비스는 각 기능 작업이 `:core`의 `network/service`에 손으로 쓰고, Repository 구현에서 `apiCall({ service.xxx() }) { it.data }`로 부른다. 실패는 `ApiException`이며 `code`로만 분기한다.
 - 서비스 이름은 계약의 태그에 `Service`를 붙이고, 메서드 이름은 operationId를 그대로 써서 계약과 1:1로 맞춘다. 경로는 앞에 `/`를 붙이지 않는다.
   예: 태그 `Growth`, operationId `me` → `GrowthService.me()`, `@GET("api/v1/growth/me")`. 앞에 `/`를 붙이면 Retrofit이 서버 주소의 경로 부분을 버린다.
-- 서비스 객체는 그 서비스를 주로 쓰는 feature 하나가 자기 `di/` 모듈에서 `retrofit.create()`로 만든다(S15P31E101-176). 같은 서비스를 두 feature가
-  각각 만들면 Hilt 중복 바인딩 오류가 나므로, 두 번째 feature가 쓰게 되면 그 서비스의 제공을 `:core`의 `NetworkModule`로 올린다.
+- 서비스 객체는 그 서비스를 주로 쓰는 feature 하나가 자기 `di/` 모듈에서 `retrofit.create()`로 만든다(S15P31E101-176).
+  두 번째 feature가 그 서비스를 쓰게 되면 서비스의 제공을 `:core`의 `NetworkModule`로 올린다.
+  같은 서비스를 두 feature가 각각 만들면 Hilt 중복 바인딩 오류가 나기 때문이다.
 - 토큰은 `AuthTokenStore`가 암호문으로 저장하고, 보호 API 요청에는 우리 서버 호스트일 때만 Bearer 헤더가 붙는다.
   앱이 시작 화면 없이 복원되어도 첫 요청 때 저장소에서 토큰을 읽는다.
 
@@ -163,7 +174,7 @@ android/gradlew -p android ktlintFormat
 ## 화면 테스트 (Compose UI, Robolectric, S15P31E101-197)
 
 `:feature:*` 6개 모듈은 화면을 JVM에서 그리고, 누르고, 낭독 의미를 검사하는 단위 테스트를 쓸 수 있다. Robolectric은
-안드로이드 프레임워크를 JVM에서 흉내 내는 테스트 실행기이며, 테스트는 `src/test`에 두고 `check`가 함께 돈다. 에뮬레이터는
+안드로이드 프레임워크를 JVM에서 흉내 내는 테스트 실행기다. 테스트는 `src/test`에 두고, `check`가 함께 돈다. 에뮬레이터는
 필요 없다. 예시는 `feature/home/src/test/.../ui/home/HomeScreenTest.kt`에 있다.
 
 - 대상은 ViewModel 없이 상태와 콜백만 인자로 받는 `*Screen` 함수다. 콜백을 묶음(예: 홈의 `HomeActions`)으로 받든 하나씩 받든
@@ -190,9 +201,9 @@ android/gradlew -p android ktlintFormat
   폴더로 내려받아 1분 정도 더 걸린다. 이 jar는 Gradle을 거치지 않아 `gradle.lockfile`과 의존성 감사에 잡히지 않고,
   외부 망이 막힌 환경에서는 테스트가 실패한다.
 - API 35 이상 런타임은 테스트 JVM이 Java 21이어야 한다. `gradle-daemon-jvm.properties`가 데몬을 21로 고정해 충족한다.
-- `isIncludeAndroidResources`는 테스트가 없어도 단위 테스트용 리소스 병합·처리 태스크를 debug·release마다 더한다. clean 빌드나
-  리소스를 바꾼 뒤의 `check`가 모듈마다 몇 초씩 늘고(feature 5개 모듈 합계로 약 20-30초), 코드만 바꿨을 때는 이 태스크가
-  `UP-TO-DATE`로 건너뛰어진다.
+- `isIncludeAndroidResources`는 테스트가 없어도 단위 테스트용 리소스 병합·처리 태스크를 debug·release마다 더한다. 그래서 clean 빌드나
+  리소스를 바꾼 뒤의 `check`가 모듈마다 몇 초씩 늘어난다(feature 5개 모듈 합계로 약 20-30초).
+  코드만 바꿨을 때는 이 태스크가 `UP-TO-DATE`로 건너뛰어진다.
 - 테스트 클래스의 첫 테스트는 Robolectric 기동으로 10-20초 걸리고, 그다음부터는 하나에 1초 안팎이다. `check`는 debug와
   release 단위 테스트를 모두 돌리므로 Robolectric 테스트가 있는 모듈은 기동 비용을 두 번 낸다.
 
@@ -211,7 +222,7 @@ android/gradlew -p android ktlintFormat
   `dependencyLocking { lockAllConfigurations() }`로 버전을 모듈의 `gradle.lockfile`에 고정한다(S15P31E101-165, 의존성 감사 `trivy fs`의 전제).
   lock에 없는 의존성을 추가하거나 lock보다 높은 버전을 요구하면 빌드가 실패하고, 낮은 버전을 요구하면 lock의 버전이 그대로
   쓰인다. 의존성이나 `gradle/libs.versions.toml`을 바꾸는 MR은 아래 명령으로 lock을
-  다시 만들어 함께 커밋한다. lock 파일은 손으로 고치지 않으며, `gradle.lockfile` 변경은 엄격 판정이다. 다른 MR이 먼저 의존성을
+  다시 만들어 함께 커밋한다. lock 파일은 손으로 고치지 않는다. `gradle.lockfile` 변경은 엄격 판정이다. 다른 MR이 먼저 의존성을
   바꿔 병합되면 최신 `origin/main`으로 맞춘 뒤 다시 만든다. 모듈을 새로 추가하면 그 `build.gradle.kts`에 같은
   `dependencyLocking` 블록을 넣고 아래 명령에 그 모듈의 `:dependencies`를 더한다. lock 파일이 없는 모듈은 오류 없이 잠기지 않은 채
   빌드된다. 명령이 함께 만드는 `android/settings-gradle.lockfile`은

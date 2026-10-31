@@ -13,7 +13,7 @@ docs/assets/kkugi-character/
 ## 그림체 시안
 
 기본 그림체는 `poses/`의 3D 점토 그림체다. 화면이나 용도에 따라 다른 그림체를 쓸 수 있도록 같은 캐릭터를 다른 그림체로 그린 시안을 `variants/`에 둔다.
-어디에 쓸지는 정하지 않았다. 쓰임이 정해지면 아래 표에 적고, 정식으로 쓰기 전에 배경 제거 상태를 확인한다.
+어디에 쓸지는 정하지 않았다. 쓰임이 정해지면 아래 표에 적는다. 정식으로 쓰기 전에 배경 제거 상태를 확인한다.
 
 | 파일 | 그림체 | 내용 | 크기 |
 | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ docs/assets/kkugi-character/
 
 ## 포즈
 
-화면 설계에는 포즈 22개가 있다. 디자인 규격 5.3절에 쓰임이 정해진 것은 아래 14개이고, 나머지는 파일을 넣을 때 이 표에 추가한다.
+화면 설계에는 포즈 22개가 있다. 디자인 규격 5.3절에 쓰임이 정해진 것은 아래 14개다. 나머지는 파일을 넣을 때 이 표에 추가한다.
 
 | 포즈 | 쓰임 |
 | --- | --- |
@@ -73,7 +73,17 @@ docs/assets/kkugi-character/
 | --- | --- | --- |
 | 폰 | `android/designsystem/src/main/res/drawable-nodpi/` | `kkugi_character_<포즈>.png`. Android 리소스 이름에 `-`를 쓸 수 없으므로 `_`로 바꾼다. 예: `f-smile` -> `kkugi_character_f_smile.png` |
 | 워치 | 미정. `:wear`는 `:designsystem`을 쓰지 않으므로(ADR-0018) 워치 모듈의 리소스 폴더에 따로 둔다 | |
-| 웹 | `web/public/kkugi/`. 투명 배경을 남기고 긴 변 480px WebP로 줄인다. 랜딩의 움직이는 꾸기는 이 포즈를 시작·끝 프레임으로 Higgsfield(Kling 3.0 Omni Frames, pro 모드, 차분한 움직임)에서 5초 반복 영상을 만들고, 크로마키로 배경을 걷어 낸 것이다. 크롬 계열은 투명 WebM(24fps, 높이 480~600px), WebKit(사파리, iOS)은 애니메이션 WebP(20fps, 높이 400~480px)를 쓴다 | `<포즈>.webp`, 반복 영상 `<포즈>-loop.webm`과 첫 프레임 `<포즈>-poster.webp`, WebKit용 `<포즈>-loop.webp` |
+| 웹 | `web/public/kkugi/`. 투명 배경을 남기고 긴 변 480px WebP로 줄인다. 반복 영상은 표 아래에 적었다 | `<포즈>.webp`, 반복 영상 `<포즈>-loop.webm`과 첫 프레임 `<포즈>-poster.webp`, WebKit용 `<포즈>-loop.webp` |
+
+랜딩의 움직이는 꾸기는 다음 순서로 만들었다.
+
+1. 웹 행의 포즈를 시작·끝 프레임으로 넣어 Higgsfield에서 5초 반복 영상을 만들었다. 설정은 Kling 3.0 Omni Frames, pro 모드, 차분한 움직임이다.
+2. 크로마키로 배경을 걷어 냈다.
+
+반복 영상은 브라우저에 따라 다른 파일을 쓴다.
+
+- 크롬 계열: 투명 WebM(24fps, 높이 480~600px)
+- WebKit(사파리, iOS): 애니메이션 WebP(20fps, 높이 400~480px)
 
 지금 폰에는 `kkugi_character_front.png`(152 × 209) 한 장만 있다. 이 파일은 `poses/front.png`를 넣을 때 같은 원본에서 나온 것인지 확인한다.
 

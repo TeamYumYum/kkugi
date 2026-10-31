@@ -36,21 +36,28 @@ DB에는 이 파일이 아니라 Flyway 반복 마이그레이션 [`R__workout_e
 | `has_image` | 원본에 그림이 있는지 | `Y`, `N` |
 | `duplicate_of` | 원본에서 이름이 같은 운동이면 먼저 나온 운동의 `source_id` | 비어 있거나 `0093` |
 
-대표 장비는 원본 장비 목록에서 다음 순서로 먼저 맞는 것 하나를 골랐다: 스미스머신, 머신, 케이블, 바벨, 덤벨, 원판, 밴드, 볼·보드, 그 밖은 맨몸.
+대표 장비는 원본 장비 목록에서 먼저 맞는 것 하나를 골랐다. 순서는 스미스머신, 머신, 케이블, 바벨, 덤벨, 원판, 밴드, 볼·보드다.
+어느 것에도 맞지 않으면 맨몸으로 두었다.
 
 ## 알려진 한계
 
 - **검토 전**: `name_ko`, `body_part`, `equipment`는 원본에서 기계적으로 만든 초안이다. 이름이 긴 운동(0179, 0180)과 뜻이 모호한 운동(0040)이 있다.
 - **`type`은 믿기 어렵다**: 원본 값을 옮긴 것이다. 예를 들어 0004 시티드 밀리터리 프레스가 `고립`으로 되어 있다.
 - **중복 2건**: 0095(→0093), 0302(→0081).
-- **그림 없음 19개**: 0003 0006 0007 0010 0011 0012 0040 0047 0073 0084 0088 0089 0097 0200 0230 0271 0283 0298 0302.
+- **그림 없음 19개**: `0003 0006 0007 0010 0011 0012 0040 0047 0073 0084 0088 0089 0097 0200 0230 0271 0283 0298 0302`.
 - **헬스장 장비가 아닌 운동 16개**(`gym=N`): 밴드, 짐볼, 밸런스 보드를 쓰는 운동이다.
-- **`gym=Y`인데 짐볼·보수볼을 쓰는 운동 9개**: 0098 0208 0255 0258 0260 0263 0269 0295 0296. 이름에 "짐볼"이나 "보수볼"이 있고, `equipment_raw`에는 공이 빠진 행도 있다. 제공하지 않는다(Q-WORKOUT-03, 2026-10-16).
+- **`gym=Y`인데 짐볼·보수볼을 쓰는 운동 9개**: `0098 0208 0255 0258 0260 0263 0269 0295 0296`. 이름에 "짐볼"이나 "보수볼"이 있다. `equipment_raw`에는 공이 빠진 행도 있다. 제공하지 않는다(Q-WORKOUT-03, 2026-10-16).
 - **없는 운동**: 힙 쓰러스트처럼 자주 하는 운동 중 원본에 없는 것이 있다.
 
 ## SQL로 바꾼 방법
 
-S15P31E101-53에서 한 번 변환했다. 헬스장 장비 운동(`gym=Y`)이면서 중복이 아니고(`duplicate_of`가 빈) 이름에 "짐볼"·"보수볼"이 없는 262행을 골라 부위·장비를 코드로 바꾸고 작은따옴표를 이스케이프했다.
+S15P31E101-53에서 한 번 변환했다. 변환에 고른 262행은 다음 세 조건을 모두 만족한다.
+
+- 헬스장 장비 운동이다(`gym=Y`).
+- 중복이 아니다(`duplicate_of`가 비어 있다).
+- 이름에 "짐볼"·"보수볼"이 없다.
+
+고른 행의 부위·장비를 코드로 바꾸고, 작은따옴표를 이스케이프했다.
 저장소 루트에서 PowerShell로 실행하면 `VALUES` 아래에 들어갈 행 목록이 나온다. 헤더 주석과 `INSERT … AS new ON DUPLICATE KEY UPDATE` 틀은 SQL 파일에 있는 그대로 둔다.
 
 ```powershell
@@ -69,9 +76,10 @@ function q([string]$s) { "'" + $s.Replace("'", "''") + "'" }
 - `source_id`는 바꾸지 않는다. 같은 운동을 찾는 키이고, 루틴과 기록이 그 운동을 가리킨다.
 - 운동을 빼면 지워지지 않고 제공 중단이 된다. 다시 넣으면 다시 제공된다.
 - 새 운동을 추가할 때 쓸 ID 규칙은 아직 정하지 않았다.
-- 적용이 실패하면(예: 빈 이름이 `ck_exercise_name_not_blank`에 걸림) 운동 목록은 바뀌지 않고 백엔드 기동이 멈춘다. 파일을 고쳐도 Flyway가
-  `flyway_schema_history`의 실패 기록 때문에 다시 멈추므로, 그 DB에서 `DELETE FROM flyway_schema_history WHERE success = 0;`(또는 `flyway repair`)를
-  실행한 뒤 다시 띄운다. 2026-10-15 검증용 MySQL 8.4에서 이 순서로 복구되는 것을 확인했다.
+- 적용이 실패하면(예: 빈 이름이 `ck_exercise_name_not_blank`에 걸림) 운동 목록은 바뀌지 않는다. 백엔드 기동은 멈춘다.
+  파일을 고쳐도 Flyway가 `flyway_schema_history`의 실패 기록 때문에 다시 멈춘다.
+  그래서 그 DB에서 `DELETE FROM flyway_schema_history WHERE success = 0;`(또는 `flyway repair`)를 실행한 뒤 다시 띄운다.
+  2026-10-15 검증용 MySQL 8.4에서 이 순서로 복구되는 것을 확인했다.
 
 
 ## 종목 기록 기준 (S15P31E101-110)
@@ -86,9 +94,16 @@ Workout 관리자가 승인한 종목별 기록 기준을 R__ SQL의 각 행에 
 | REPS | NONE: 중량 없이 횟수만 | 21 |
 | DURATION | NONE: 중량 없이 시간만 | 4 |
 
-예: 0042 바벨 벤치프레스는 WEIGHT_REPS/EXTERNAL, 0087 풀업은 WEIGHT_REPS/ADDITIONAL, 0113 사이드 플랭크는 DURATION/NONE, 0285·0286 바벨 롤아웃은 REPS/NONE이다. 0171 머신 딥스는 원본의 앉아서 손잡이를 미는 설명을 확인해 EXTERNAL로 지정했다.
+예는 다음과 같다.
 
-새 V 마이그레이션은 nullable 문자열 두 칸과 조합 CHECK만 추가한다. 변경된 R__가 값을 채우며 source_id 기준 upsert에 두 값도 포함한다. 이후 종목이 제공 중단되더라도 물리 삭제하지 않고 이미 저장된 기준은 유지한다. 제공 중인 종목에는 누락·불허 조합이 없어야 한다. 신규 매핑은 테스트의 승인 기대값과 비교하며, 기대값을 수정한 SQL에서 자동 추출해 덮어쓰지 않는다.
+- 0042 바벨 벤치프레스: WEIGHT_REPS/EXTERNAL
+- 0087 풀업: WEIGHT_REPS/ADDITIONAL
+- 0113 사이드 플랭크: DURATION/NONE
+- 0285·0286 바벨 롤아웃: REPS/NONE
+
+0171 머신 딥스는 원본에서 앉아서 손잡이를 미는 설명을 확인했다. 그래서 EXTERNAL로 지정했다.
+
+새 V 마이그레이션은 nullable 문자열 두 칸과 조합 CHECK만 추가한다. 변경된 R__가 값을 채운다. source_id 기준 upsert에 두 값도 포함한다. 이후 종목이 제공 중단되더라도 물리 삭제하지 않고 이미 저장된 기준은 유지한다. 제공 중인 종목에는 누락·불허 조합이 없어야 한다. 신규 매핑은 테스트의 승인 기대값과 비교한다. 기대값을 수정한 SQL에서 자동 추출해 덮어쓰지 않는다.
 
 소모 칼로리·볼륨·PR 공식은 이 기준에 포함되지 않는다. 공개 후 기록 의미를 정정할 때 과거 수행·오프라인 업로드를 어떻게 검증할지는 후속 Workout 설계에서 다룬다.
 
@@ -96,8 +111,8 @@ Workout 관리자가 승인한 종목별 기록 기준을 R__ SQL의 각 행에 
 
 - 위치: S3 버킷 `kkugi-storage`의 `exercise-images/`. 폰은 `https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/exercise-images/{파일 이름}`에서 인증 없이 받는다. 버킷 정책이 이 경로만 공개 읽기로 열고, 버킷 목록과 다른 경로는 비공개다.
 - 원본 everkinetic/data의 PNG를 고치지 않고 올렸다. 제공 중인 운동의 그림만 둔다. 각 파일에 `Content-Type: image/png`와 `Cache-Control: public, max-age=2592000`(30일)을 붙였다.
-- 운동마다 시작 자세 `{source_id}-relaxation.png`와 끝 자세 `{source_id}-tension.png` 두 장이다. 원본에 PNG가 없는 18개(0003 0006 0007 0010 0011 0012 0040 0047 0073 0084 0088 0089 0097 0200 0230 0283 0298 0300)는 그림이 없다. 0244는 SVG만 없고 PNG는 있다.
-- 파일 이름은 `R__workout_exercise_seed.sql`의 `start_image`·`end_image`에 적고, 운동 목록 응답은 위 주소에 파일 이름을 붙인 `startImageUrl`·`endImageUrl`을 준다.
+- 운동마다 시작 자세 `{source_id}-relaxation.png`와 끝 자세 `{source_id}-tension.png` 두 장이다. 원본에 PNG가 없는 18개(`0003 0006 0007 0010 0011 0012 0040 0047 0073 0084 0088 0089 0097 0200 0230 0283 0298 0300`)는 그림이 없다. 0244는 SVG만 없고 PNG는 있다.
+- 파일 이름은 `R__workout_exercise_seed.sql`의 `start_image`·`end_image`에 적는다. 운동 목록 응답은 위 주소에 파일 이름을 붙인 `startImageUrl`·`endImageUrl`을 준다.
 - 원본 보관: 진짜 원본은 Everkinetic 저장소다. 우리가 고른 488장은 Git 이력 커밋 `02f3dfd`에 남아 있어 `git archive 02f3dfd backend/src/main/resources/exercise-images | tar -x`로 되살릴 수 있다. 버킷은 버전 관리를 켜 두어 덮어쓰기와 삭제를 되돌릴 수 있다.
 
 ### 버킷 설정 (2026-10-27 적용)
@@ -122,7 +137,8 @@ Workout 관리자가 승인한 종목별 기록 기준을 R__ SQL의 각 행에 
 
 1. 새 그림은 새 파일 이름으로 올린다. 폰과 브라우저가 옛 그림을 30일까지 캐시하기 때문이다. 같은 이름으로 덮어쓰지 않는다.
 2. 올리는 방법은 둘 중 하나다. 두 헤더를 반드시 붙인다.
-   - 콘솔: `kkugi-member`로 로그인해 `exercise-images/`에 올리고, 업로드 화면의 속성 → 메타데이터에서 `Content-Type: image/png`와 `Cache-Control: public, max-age=2592000`을 더한다.
+   - 콘솔: `kkugi-member`로 로그인해 `exercise-images/`에 올린다. 업로드 화면의 속성 → 메타데이터에서 두 헤더를 더한다.
+     두 헤더는 `Content-Type: image/png`와 `Cache-Control: public, max-age=2592000`이다.
    - CLI: `exercise-images/*` 읽기·쓰기만 허용된 IAM 사용자 `kkugi-backend-s3`의 접근 키로 올린다. 키는 Workout 관리자가 사용자 환경 변수에 보관한다.
      ```bash
      aws s3 cp 0042-relaxation-v2.png s3://kkugi-storage/exercise-images/0042-relaxation-v2.png --content-type image/png --cache-control "public, max-age=2592000"

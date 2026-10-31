@@ -17,7 +17,7 @@
 | `android/` | Android 폰 + Wear OS | `:app` `:wear` `:core` `:designsystem` `:feature:{member,meal,workout,coaching,growth,home}` (ADR-01·05·18·28) | [android/README.md](android/README.md) |
 | `backend/` | Spring Boot | `domain/{…}/{presentation,application,model,infrastructure}` · `global/` · 공통 `infrastructure/` (ADR-0021·0008) | [backend/README.md](backend/README.md) |
 | `web/` | React + Vite | 대시보드·관리자, `generated/` API 타입 (ADR-10) | [web/README.md](web/README.md) |
-| `ai/` | FastAPI | 추론 전용 — Vision · Claude 코칭, Spring만 호출 (ADR-11) | [ai/README.md](ai/README.md) |
+| `ai/` | FastAPI | 추론 전용(Vision · Claude 코칭), Spring만 호출 (ADR-11) | [ai/README.md](ai/README.md) |
 | `ml/` | 학습·평가 | datasets · training · evaluation · registry, MLflow (ADR-11) | [ml/README.md](ml/README.md) |
 | `contracts/` | API 계약 | `openapi.json` · `ai-openapi.json` — 빌드 산출물, 손 편집 금지 (ADR-09) | — |
 | `infra/` | 실행 환경 | docker compose · nginx · (CI) | [infra/README.md](infra/README.md) |
