@@ -1,7 +1,7 @@
 package com.ssafy.kkugi.domain.member.application;
 
 /**
- * 개발 서버에서 알림이 실제로 오는지 확인하는 시험 발송 포트(S15P31E101-362 플랜 U4 A). 구현은 {@code infrastructure/fcm}에
+ * 서버에서 알림이 폰에 실제로 오는지 확인하는 시험 발송 포트(S15P31E101-362 플랜 U4 A). 구현은 {@code infrastructure/fcm}에
  * 있다(ADR-0021).
  */
 public interface TestNotificationSender {
