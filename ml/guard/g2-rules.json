@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "supersedes": null,
+  "changed_after_results": false,
+  "fingerprint": {
+    "algorithm": "seal-fp-v1",
+    "source": "plans/vision-data-evidence-plan/seal_and_crosscheck.py fp() (SHA256 0ad58fbc1f024dc90de57a6504f8a170a220a4137094124ad43cf95cd6881225)",
+    "sha256": "파일 bytes의 SHA256",
+    "upright_rgb_sha256": "ImageOps.exif_transpose -> convert('RGB') 뒤 sha256(str(size).encode() + tobytes())",
+    "dhash": "exif_transpose -> convert('RGB') -> convert('L') -> resize((9,8)) 기본 필터 -> a[y*9+x] > a[y*9+x+1] -> 비트 y*8+x, 16자리 소문자 hex",
+    "pillow_pin": "12.3.0",
+    "dhash_max_distance": 4,
+    "dhash_index_chunks": [[0, 13], [13, 13], [26, 13], [39, 13], [52, 12]]
+  },
+  "d6": {
+    "sealed_dir_name": "vision-sealed",
+    "seal_files": [
+      {"name": "welstory_sds_jamsil_20261030.seal.json", "sha256": "2087c683f1c1ca12e7842d3ebb64205ff6f36e8f764b45b2b1510e56195b7994"},
+      {"name": "welstory_sds_jamsil_20261030b.seal.json", "sha256": "fc02239b65e14c3d2b3476cd7df1213047c8388eb7e8327ecfda55f5d97171de"}
+    ],
+    "extract_fields": ["sha256", "upright_rgb_sha256", "dhash"],
+    "extract_sha256": null,
+    "access_ledger": "~/runs/S15P31E101-427/ledger.jsonl"
+  },
+  "dev_block": {
+    "collections": [
+      {"name": "welstory_20261021", "images": 59},
+      {"name": "welstory_20261027", "images": 1562}
+    ],
+    "list_sha256": null
+  },
+  "known_near": {
+    "resolution_file": "plans/vision-data-evidence-plan/d6_review_resolution_20261030.json",
+    "sha256": "bff2b098ef3ba9a6d5e398aff98d7ac322a3b7dfeda281de1104baa1dad2d048",
+    "items_key": "aihub.items",
+    "item_id": "A-<D6 사진 SHA256 앞 16자리>",
+    "crosscheck_files": [
+      {"path": "plans/vision-data-evidence-plan/d6_crosscheck.json", "sha256": "240c4ebd15384be57bd7a4d6b606071985837e7bbc715ac17f1107023cefc393"},
+      {"path": "plans/vision-data-evidence-plan/d6b_crosscheck.json", "sha256": "22a2af935418db62293e18f5d5c31c198d03d8bf2f0568335a8e0953fd8f8395"}
+    ],
+    "ref_dataset_prefix": "D1",
+    "ref_stem": "hits[].ref의 'stem|split'에서 stem",
+    "stem_format": "원천 파일 이름에서 확장자를 뺀 이름, 유니코드 NFC. '|'·'/'·'\\' 금지, .jpg·.jpeg·.png·.json으로 끝나면 안 됨",
+    "mode": "conservative_exclude"
+  },
+  "block_policy": {
+    "criteria": ["same_sha256", "same_upright_rgb_sha256", "dhash_distance_le_max"],
+    "action": "remove_whole_bundle",
+    "report_removed_count": true,
+    "max_residual_after_removal": 0,
+    "opens_photos": false
+  },
+  "diagnosis": {
+    "p1_recovery_permille": -50,
+    "p1_metric": "dev21_existing79_s1",
+    "p3_compare": {"candidate": "B8_INT8", "baseline": "v3", "split": "clean_common_test_diagnosis_half", "metric": "existing396_top1"},
+    "table": [
+      {"p1_recovered": true, "p3_b8_ge_v3": true, "verdict": "dictionary_expansion", "remedies": ["P4_prior_correction", "new_class_prior_adjustment"]},
+      {"p1_recovered": true, "p3_b8_ge_v3": false, "verdict": "dictionary_and_weights", "remedies": ["P4_prior_correction", "v3_distillation"]},
+      {"p1_recovered": false, "p3_b8_ge_v3": false, "verdict": "weights", "remedies": ["v3_distillation", "existing_data_retraining"]},
+      {"p1_recovered": false, "p3_b8_ge_v3": true, "verdict": "domain", "remedies": ["detected_crop_augmentation", "real_usage_like_data"]}
+    ],
+    "p2_change_permille": 50,
+    "unstable": "leave_one_cluster_out: 군집 하나를 뺀 하위 자료 중 하나라도 판정이 다르면 불안정",
+    "clusters": 9
+  },
+  "selection": {
+    "mix_ratios": ["1:1", "3:1"],
+    "arm_metric": "v2_val_detected_crop_top5",
+    "tie_permille": 2,
+    "tie_breaker": "v2_val_existing396_top1",
+    "train_compare_precision": "FP",
+    "judge_precision": "INT8"
+  },
+  "judgement": {
+    "precision": "INT8",
+    "regression": {
+      "split": "clean_common_test_gate_half",
+      "metric": "existing396_top1",
+      "must_be_ge": ["v3", "production"],
+      "class_drop_permille": 50,
+      "class_drop_baselines": ["v3", "production"],
+      "baseline_precision": {"v3": "FP32", "production": "FP32"}
+    },
+    "improvement": {
+      "split": "v2_val",
+      "baseline": "B8_INT8",
+      "must_rise": "detected_crop_top5",
+      "guard_metric": "gt_crop_top5",
+      "guard_max_drop_permille": 5
+    },
+    "dev_diagnosis_is_gate": false,
+    "new_class_min_n": 30
+  },
+  "stops": {
+    "S1": {"block_residual_max": 0, "min_val_test_images_per_class": 15, "max_short_class_permille": 50},
+    "S2": {"p3_max_minutes": 30},
+    "S3": {"min_match_permille": 500},
+    "S4": {"arm_stop_below_a0_permille": 10, "plateau_runs_before_analysis": 2},
+    "S5": {"max_false_positive_increase_per_photo": 2},
+    "S6": {"rule_fixed_before_run": true},
+    "S7": {"min_images_per_name": 50},
+    "S8": {"int8_fp_top1_gap_permille": 5}
+  },
+  "gpu_budget": {
+    "total_minutes": 1860,
+    "report_permille": 800,
+    "stages": {
+      "S2": {"run_minutes": 60, "total_minutes": 60},
+      "S3": {"run_minutes": 240, "total_minutes": 240},
+      "S4": {"run_minutes": 240, "total_minutes": 960},
+      "S5": {"run_minutes": 120, "total_minutes": 120},
+      "S6": {"run_minutes": 60, "total_minutes": 60},
+      "S7": {"run_minutes": 360, "total_minutes": 360},
+      "S8": {"run_minutes": 60, "total_minutes": 60}
+    }
+  },
+  "w08_1": {"metric": "v2_val_recall", "max_false_positive_increase_per_photo": 2},
+  "w10": null,
+  "crop_rule": null,
+  "sim_table": null,
+  "g3_approvers": ["박시현"]
+}
