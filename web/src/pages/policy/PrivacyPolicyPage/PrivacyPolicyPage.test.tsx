@@ -6,6 +6,7 @@ import PrivacyPolicyPage from './index';
 /*
  * 플랜 S15P31E101-278 T2~T7. 처리 항목은 Play 데이터 보안 답변과, 보관·처리 기간은 REQ-NF-09·Q-NF-04와
  * 계정 삭제 안내 페이지와 맞춰 고정한다. 문구를 바꾸려면 기준과 대조한 뒤 이 테스트도 함께 고친다.
+ * 알림 기기 정보, Google 위탁, 국외 이전은 ADR-0030 결정 6과 플랜 S15P31E101-406 T1~T4다.
  */
 function renderPage() {
   const router = createMemoryRouter([{ path: '/', element: <PrivacyPolicyPage /> }]);
@@ -37,6 +38,7 @@ describe('PrivacyPolicyPage', () => {
       '운동 기록: 루틴과 운동 일정, 운동 종목, 세트별 무게·횟수·시간, 운동 시작·종료 시각',
       '식사 기록: 음식 이름과 양, 영양 정보, 먹은 시각, 끼니 구분',
       '식사 사진과 그 사진에서 음식을 알아본 인식 결과, 회원이 고친 값',
+      '알림을 받을 기기 정보: 기기 식별자(Firebase 설치 ID)와 알림 토큰',
     ]);
     const generated = within(
       screen.getByRole('list', { name: '위 정보로 꾸기가 아래 정보를 만들어 함께 보관해요.' }),
@@ -82,6 +84,43 @@ describe('PrivacyPolicyPage', () => {
     ).toBeTruthy();
     const table = within(sharing).getByRole('table', { name: '처리 위탁' });
     expect(within(table).getByRole('cell', { name: 'Amazon Web Services(AWS)' })).toBeTruthy();
+    expect(within(table).getByRole('cell', { name: 'Google LLC' })).toBeTruthy();
+  });
+
+  // 406 T3
+  it('알림 전달을 위한 국외 이전의 받는 자, 국가, 항목, 거부 방법을 보여 준다', () => {
+    renderPage();
+
+    const transfer = within(section('5. 개인정보의 제3자 제공과 처리 위탁')).getByRole('table', {
+      name: '개인정보의 국외 이전',
+    });
+    const row = (header: string) =>
+      within(within(transfer).getByRole('row', { name: new RegExp(`^${header}`) })).getByRole(
+        'cell',
+      ).textContent;
+    expect(row('받는 자')).toMatch(/^Google LLC/);
+    expect(row('받는 국가')).toMatch(/미국/);
+    expect(row('보내는 항목')).toBe(
+      '기기 식별자(Firebase 설치 ID), 알림 토큰, 알림 내용(제목, 본문, 알림 종류와 날짜, 회원 번호)',
+    );
+    expect(row('보유·이용 기간')).toMatch(/180일 안에/);
+    expect(row('거부 방법과 그 효과')).toMatch(
+      /앱을 지우면 기기 식별자와 알림 토큰을 더 보내지 않아요/,
+    );
+  });
+
+  // 406 T4
+  it('탈퇴·로그아웃 때 알림을 받을 기기 정보를 지우고, 못 지운 경우도 안내한다', () => {
+    renderPage();
+
+    expect(
+      within(section('3. 보유·이용 기간')).getByText(
+        /알림을 받을 기기 정보는 탈퇴하면 바로 지우고, 로그아웃할 때도 지워요/,
+      ),
+    ).toBeTruthy();
+    expect(
+      within(section('3. 보유·이용 기간')).getByText(/연결 문제로 지우지 못하면/),
+    ).toBeTruthy();
   });
 
   // T6

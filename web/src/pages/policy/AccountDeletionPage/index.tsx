@@ -55,6 +55,7 @@ export default function AccountDeletionPage() {
           <li>코칭 기록(목표 칼로리와 목표 달성 기록)</li>
           <li>꾸기 성장 기록</li>
           <li>사진 없이 남긴 식사 기록</li>
+          <li>알림을 받을 기기 정보(기기 식별자, 알림 토큰)</li>
         </ul>
       </section>
 
