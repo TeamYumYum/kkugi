@@ -38,7 +38,8 @@
 2. 웹을 다시 빌드하고(web이 바뀐 배포였을 때만, 배포 Runbook 3단계) compose를 다시 올린다. `-f`는 붙이지 않는다. 붙이면 서버 `.env`의 `COMPOSE_FILE`이 무시되어 HTTPS·Alloy·`restart`가 빠진 구성이 올라간다.
 
    ```bash
-   docker run --rm -u "$(id -u):$(id -g)" -e npm_config_cache=/tmp/.npm \n     -v "$PWD/web":/app -w /app node:22-alpine sh -c "npm ci && npm run build"
+   docker run --rm -u "$(id -u):$(id -g)" -e npm_config_cache=/tmp/.npm \
+     -v "$PWD/web":/app -w /app node:22-alpine sh -c "npm ci && npm run build"
    docker compose --env-file infra/.env up -d --build
    ```
 
