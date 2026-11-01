@@ -13,4 +13,4 @@
 | REQ-MEMBER-08 | 회원은 자신의 프로필을 보고 고칠 수 있다 | 전체 | 1 | 유지 |
 | REQ-MEMBER-09 | 회원의 닉네임은 정해진 규칙을 따른다 | 전체 | 1 | 유지 |
 
-다른 단계로 보낸 항목: REQ-MEMBER-10 탈퇴, REQ-MEMBER-12 알림 폰 등록 → [MVP3](../MVP3/member.md). REQ-MEMBER-13 관리자 접근 → 별도 트랙.
+REQ-MEMBER-10 탈퇴와 REQ-MEMBER-12 알림 폰 등록은 [MVP3](../MVP3/member.md)로 보냈다. REQ-MEMBER-13 관리자 접근은 별도 트랙으로 보냈다.
