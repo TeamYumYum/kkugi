@@ -38,6 +38,7 @@ class GrowthHomeContentTest {
     fun recordedDayGetsDumbbell() {
         val content = summary(today = d(22), run = 3, workoutDates = setOf(d(20))).toContent()
 
+        // 길 기간은 스트릭과 무관하게 정해지므로(S15P31E101-441) 최근 닷새만 떼어 표시를 본다
         assertEquals(
             listOf(
                 d(18) to WorkoutBlockMark.NONE,
@@ -46,8 +47,9 @@ class GrowthHomeContentTest {
                 d(21) to WorkoutBlockMark.NONE,
                 d(22) to WorkoutBlockMark.NONE,
             ),
-            marks(content),
+            marks(content).takeLast(5),
         )
+        assertTrue(content.path.none { it.date < d(20) && it.workout != WorkoutBlockMark.NONE })
     }
 
     // T10. 목표를 채운 날만 황금이고, 같은 주의 다른 운동일은 일반 덤벨로 남는다
@@ -132,6 +134,9 @@ class GrowthHomeContentTest {
 
     private fun d(day: Int): LocalDate = LocalDate.of(2026, 10, day)
 
+    /** [summary] 기본 성장 시작일. 10/22의 30일 전(9/22)보다 늦어 길의 첫날이 된다 */
+    private val defaultStartedOn = LocalDate.of(2026, 9, 28)
+
     private fun summary(
         today: LocalDate,
         run: Int = 0,
@@ -179,14 +184,15 @@ class GrowthHomeContentTest {
 
         assertEquals(
             listOf(d(19) to BlockKind.MISSED, d(20) to BlockKind.DONE, d(21) to BlockKind.DONE, d(22) to BlockKind.TODAY),
-            kinds(content),
+            kinds(content).takeLast(4),
         )
-        assertFalse(content.pathStartsAtBeginning)
+        // 길이 30일 창 안의 성장 시작일에서 시작하므로 시작 깃발이 선다(S15P31E101-441). 창에 걸리는 경우는 veryLongRunShowsRecent30Days가 본다
+        assertTrue(content.pathStartsAtBeginning)
     }
 
     @Test
     fun longRunReachesBeforeMonday() {
-        // T7. 연속 7일이면 지난주까지 이어진다. 연속 시작 하루 전(10/13)은 판정 결과를 몰라 단정하지 않는다
+        // T7. 연속 7일은 지난주까지 이어진다. 연속 시작 하루 전(10/13)은 판정 결과를 몰라 단정하지 않는다
         val content =
             summary(
                 today = d(21),
@@ -195,14 +201,11 @@ class GrowthHomeContentTest {
                 startedOn = LocalDate.of(2026, 9, 1),
             ).toContent()
 
-        assertEquals(d(13) to BlockKind.UNKNOWN, kinds(content).first())
         assertEquals(
             List(7) { BlockKind.DONE },
-            content.path
-                .drop(1)
-                .dropLast(1)
-                .map { it.kind },
+            content.path.filter { it.date >= d(14) && it.date <= d(20) }.map { it.kind },
         )
+        assertEquals(BlockKind.UNKNOWN, content.path.first { it.date == d(13) }.kind)
         assertEquals(d(21) to BlockKind.TODAY, kinds(content).last())
     }
 
@@ -223,6 +226,50 @@ class GrowthHomeContentTest {
         assertEquals(MAX_PATH_DAYS + 1, content.path.size)
         assertEquals(List(MAX_PATH_DAYS) { BlockKind.DONE }, content.path.dropLast(1).map { it.kind })
         assertFalse(content.pathStartsAtBeginning)
+    }
+
+    // T1. 식단 스트릭이 끊겨도 길이 줄지 않는다. 걸어온 길을 그대로 둔다(S15P31E101-441)
+    @Test
+    fun brokenStreakKeepsPathLength() {
+        val content = summary(today = d(22), run = 0, startedOn = defaultStartedOn).toContent()
+
+        assertEquals(defaultStartedOn, content.path.first().date)
+        assertEquals(d(22) to BlockKind.TODAY, kinds(content).last())
+        assertEquals(25, content.path.size)
+    }
+
+    // T2. 길의 날짜는 스트릭 일수와 무관하다. 끊긴 날과 이어 가는 날의 길이 같다(S15P31E101-441 설계 결정 1)
+    @Test
+    fun pathLengthDoesNotDependOnStreak() {
+        val broken = summary(today = d(22), run = 0, startedOn = defaultStartedOn).toContent()
+        val running = summary(today = d(22), run = 7, startedOn = defaultStartedOn).toContent()
+
+        assertEquals(broken.path.map { it.date }, running.path.map { it.date })
+    }
+
+    // T5. 연속이 딱 30일이어도 서버가 판정을 주지 않는 31일 전 블럭을 만들지 않는다(설계 모델 6.1)
+    @Test
+    fun exactly30DayRunStaysInServerRange() {
+        val content = summary(today = d(21), run = MAX_PATH_DAYS, startedOn = LocalDate.of(2026, 1, 1)).toContent()
+
+        assertEquals(d(21).minusDays(MAX_PATH_DAYS.toLong()), content.path.first().date)
+        assertEquals(MAX_PATH_DAYS + 1, content.path.size)
+    }
+
+    // T6. 스트릭이 끊겨도 과거 운동 표시가 살아 있다. 식단 판정과 운동 기록은 독립이다(요구사항 growth 3.2)
+    @Test
+    fun workoutMarkSurvivesBrokenStreak() {
+        val content =
+            summary(
+                today = d(22),
+                run = 0,
+                startedOn = defaultStartedOn,
+                workoutDates = setOf(d(13), d(14)),
+                weeklyGoalDates = setOf(d(14)),
+            ).toContent()
+
+        assertEquals(WorkoutBlockMark.RECORDED, content.path.first { it.date == d(13) }.workout)
+        assertEquals(WorkoutBlockMark.WEEKLY_GOAL, content.path.first { it.date == d(14) }.workout)
     }
 
     @Test
@@ -295,7 +342,7 @@ class GrowthHomeContentTest {
                 d(21) to BlockKind.DONE,
                 d(22) to BlockKind.TODAY,
             ),
-            kinds(content),
+            kinds(content).takeLast(5),
         )
     }
 
