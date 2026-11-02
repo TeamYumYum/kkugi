@@ -9,11 +9,13 @@ import java.time.LocalTime
  *
  * @property meals 식사한 시각 오름차순
  * @property total 서버가 항목 값을 더한 하루 합계. 화면의 음식별 값을 모두 더한 것과 같다(Q-MEAL-19)
+ * @property targetKcal 그날 하루 목표 칼로리(REQ-COACH-03). 목표가 아직 없거나 읽지 못했으면 null이다
  */
 data class DailyMeals(
     val date: LocalDate,
     val meals: List<MealSummary>,
     val total: Nutrition,
+    val targetKcal: BigDecimal? = null,
 )
 
 /**
