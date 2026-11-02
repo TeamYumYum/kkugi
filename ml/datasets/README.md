@@ -39,6 +39,7 @@ python ml/datasets/aihub74_build.py \
   `_inner/`에 남은 zip부터 이어서 푼다. 원본 zip은 `--delete-zips`를 줄 때만 지운다.
 - 분할은 같은 입력에서 항상 같다. 다만 클래스 안 순위로 자르므로 세트가 늘거나 줄면 경계 세트의 분할이 바뀔 수 있다.
   **다음 데이터셋 버전은 이전 `split.json`을 이어받고 새 세트만 배정**해야 버전 간 평가 비교가 유지된다(S15P31E101-86·89에서 설계).
+  예외는 G2 승인(S15P31E101-427 7장, 2026-10-31)을 받은 누수 없는 분할 v2 한 건이다. 아래 "누수 없는 분할 v2" 절을 본다.
 
 ## 다음 버전 파생 (`aihub74_derive.py`)
 
@@ -138,6 +139,57 @@ GPU 서버에서 위 추출본 입력 명령으로 만들었다. 코드는 main 
   74 1장(`06012009`)은 음식 상자가 음식의 일부만 덮는다.
 - 71564의 음식 상자는 음식만이 아니라 그릇이나 포장 용기 전체를 감싼다. dish 상자는 없다. 그래서 상자로 자른 71564 사진은
   74보다 배경을 넓게 포함한다. 학습 크롭 정책(S15P31E101-235)에서 이 차이를 고려한다.
+
+## 누수 없는 분할 v2 (`aihub_fingerprints.py`, `aihub_split_v2.py`, S15P31E101-432)
+
+`aihub-union-build-v1`의 분할에는 분할 간 동일 사진 923그룹이 남아 있다(A02). 그래서 G2 승인에 따라 전체를 다시 배정한
+`aihub-union-split-v2`를 만든다. 이전 `split.json`을 이어받는 규칙의 유일한 예외다. 기존 `split.json`과 그 test 결과는
+역사로 보존하고 고치지 않는다. 근거와 결정은 `plans/S15P31E101-432.md`(미커밋)에 있다. 두 스크립트는 `ml/guard`를 쓴다.
+
+1. 원본 지문을 봉인 식(`guard.fingerprint`)으로 다시 계산한다. 예전 지문은 작업본으로 계산해 D6·개발 지문과 기준이 다르다.
+   GPU를 쓰지 않는다. 조각별로 원장에 적으므로 끊겨도 같은 실행 ID와 같은 조각 수로 이어서 돈다. 입력이나 조각 수가
+   다르면 코드 8로 거부한다. 원본이 없거나 읽을 권한이 없으면 코드 2로 멈추고, 손상 등 오류 행이 0.1%를 넘으면 합치지
+   않는다. Pillow는 규칙 핀(12.3.0)과 같아야 한다.
+
+   ```bash
+   cd ml
+   CUDA_VISIBLE_DEVICES="" python -m datasets.aihub_fingerprints --ledger <원장> --run-id <ID> \
+       compute --dataset <datasets>/aihub-union-build-v1 --labels-sha <SHA> --split-sha <SHA> --out <출력 폴더>
+   python -m datasets.aihub_fingerprints --ledger <원장> --run-id <ID> diff --old <예전 지문> --new <새 지문> \
+       --exact-groups <exact_groups.json> --old-pairs <dhash_radius4_pairs.json> --dev <개발 지문> --d6 <D6 추출본> \
+       --known-near <resolution> --crosscheck <d6_crosscheck.json> --crosscheck <d6b_crosscheck.json> --out <차이 보고>
+   ```
+
+2. 후보 manifest를 만든다. 입력 SHA는 `--pins`(키 `fingerprints, labels_csv, split_json, exact_groups, quarantine`)와 대조한다.
+   지문 파일은 같은 원장의 `fp_recompute` 합본 출력이어야 한다. 예전 격리 행과 예전 동일 그룹 멤버가 `(source, stem)`으로
+   labels.csv 멤버에 하나라도 대응하지 않으면 거부한다(코드 2).
+
+   ```bash
+   python -m datasets.aihub_split_v2 --ledger <원장> --run-id <ID> build --pins <pins.json> \
+       --fingerprints <새 지문> --dataset <datasets>/aihub-union-build-v1 --exact-groups <exact_groups.json> \
+       --quarantine <quarantine_manifest.jsonl> --out <출력 폴더>
+   ```
+
+3. 차단기(`python -m guard.blocklist`)에 후보를 넣고, 그 제거 뒤 manifest를 다시 넣어 제거 수 0을 확인한다(`guard/README.md` 동결 순서).
+4. `python -m datasets.aihub_split_v2 ... freeze --manifest <1회차 제거 뒤 manifest> --block-result <2회차 결과>
+   --dataset <datasets>/aihub-union-build-v1 --out <동결 기록> --approval-text-file <승인 원문> --approval-ref <위치>`로
+   동결 기록을 쓴다. 원장에 `split_build` 후보 → 1회차 → 2회차(제거 수 0) 사슬이 없으면 거부하고(코드 4), 입력과 생성기는
+   그 `split_build` 행에서 가져온다. 동결 대상의 val·test 멤버가 모두 구 test인지 다시 본다. S1 중단 조건(규칙
+   `stops.S1`의 `min_val_images`, `min_clean_half_images`)에 미달하면 쓰지 않는다. 동결 뒤 바꾸면 새 버전 번호를 쓴다.
+
+배정 규칙은 다음과 같다.
+
+- 노드는 74번 세트 id, 71564번 접시 id다. 원본 SHA 동일, 정방향 픽셀 동일, 예전 동일 그룹으로 이은 묶음을 한 분할에 둔다.
+  근접 후보(dHash 거리 4 이하)는 묶음을 합치지 않는다. 묶음 ID는 멤버 중 최소 `source|set_id`다.
+- 구 train·val 사진이 하나라도 있는 묶음은 v2 train이다. 출발 가중치가 학습했거나 선택에 쓴 사진을 평가에 넣지 않기 위해서다.
+- 멤버 전체가 구 test인 묶음 가운데, 예전 격리 목록에 있거나 새 지문으로 다른 분할 사진과 거리 4 이하인 묶음은 v2에서 뺀다.
+  남은 묶음은 클래스별 `sha1(묶음 ID)` 순으로 val과 test에 번갈아 둔다. 서로 근접한 평가 묶음은 같은 분할에 둔다.
+- v2 test의 74번 사진이 깨끗한 공통 test다. 묶음 필드 `eval_half`가 진단(`diagnosis`)과 게이트(`gate`) 절반을 나눈다.
+- 같은 사진에 다른 코드가 붙은 묶음은 모든 분할에서 빼고 `w03_review_queue.jsonl`에 남긴다. 묶음 안 동일 사본은
+  stem이 가장 작은 한 장만 남기고 `dropped_members.jsonl`에 적는다. 지문 계산에 실패한 묶음도 뺀다.
+- 구 배정이 없는 신규 클래스 자료는 `assign_new_classes`로 클래스별 80/10/10을 따로 배정한다. 새 분할 버전에서 쓴다.
+
+검증: `python -m pytest ml/datasets/tests -q`(합성 입력).
 
 ## EXIF 방향 교정 v3 (S15P31E101-184)
 

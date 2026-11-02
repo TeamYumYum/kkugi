@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "supersedes": "4804d881b20dbe4990606bd485acc2d84ecd0a84fc98c7917ea76ccaa610a36e",
+  "version": 3,
+  "supersedes": "cc4631e8b985edf1a3df87b81a5444480e142a31c43ce650401430bc925fec61",
   "changed_after_results": false,
   "fingerprint": {
     "algorithm": "seal-fp-v1",
@@ -93,7 +93,8 @@
     "new_class_min_n": 30
   },
   "stops": {
-    "S1": {"block_residual_max": 0, "min_val_test_images_per_class": 15, "max_short_class_permille": 50},
+    "S1": {"block_residual_max": 0, "min_val_images": 10000, "min_clean_half_images": 2000, "report_class_min_images": 15,
+           "note": "v3(S15P31E101-432 Q-432-1 A): 누수 없는 분할 v2의 평가 풀이 작아 클래스별 15장 기준(5%)으로는 반드시 멈춘다. 클래스별 기준은 보고만 하고 v2 val 총량과 깨끗한 공통 test 두 절반의 장수 하한으로 중단한다. 모델 결과가 아니라 자료 수 추정을 본 뒤의 변경이다."},
     "S2": {"p3_max_minutes": 30},
     "S3": {"min_match_permille": 500},
     "S4": {"arm_stop_below_a0_permille": 10, "plateau_runs_before_analysis": 2},
