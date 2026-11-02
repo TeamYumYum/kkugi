@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * 폰 앱의 Hilt 루트(ADR-06). :wear는 따로 자기 루트를 둔다.
+ * 폰 앱의 Hilt 루트(ADR-06).
  * 카카오 로그인 SDK를 네이티브 앱 키로 초기화한다(S15P31E101-133). 키는 android/local.properties에서 오며, 없으면 초기화하지 않고
  * 로그인 화면이 버튼을 누를 때 안내한다.
  * WorkManager는 기본 초기화를 매니페스트에서 빼고 여기서 [HiltWorkerFactory]로 만든다(ADR-0006). 운동 기록 업로드는

@@ -70,7 +70,7 @@ ADR-0015의 주 마감 후 운동 스트릭 증가와 주간 재판정 미결은
 
 ADR-0014는 당시 ADR-0002의 루틴 전달·Tile 범위와 ADR-0005·0008의 기능 예시를 조정했다. 당시 Companion, 모듈 의존, 도메인 통신 규칙은 유지했다. 이후 워치 폐기와 Companion 구조의 대체는 아래 ADR-0031 설명을 따른다.
 
-ADR-0031은 워치 앱을 폐기하고, 워치 대신 폰 홈 화면 위젯을 만든다. 그래서 ADR-0001의 Wear OS 부분과 ADR-0002 전체를 대체한다. ADR-0001의 폰 앱 결정은 유지한다. ADR-0003·0004·0005·0006·0012·0013·0014·0016·0018·0019·0023·0030에 남은 워치 언급은 기록으로 두고, ADR-0031이 우선한다. 이 ADR들은 워치 밖의 결정이 유지되므로 상태를 바꾸지 않는다. `:wear` 모듈과 그 규칙은 모듈 제거 작업(S15P31E101-350)이 끝날 때까지 남는다.
+ADR-0031은 워치 앱을 폐기하고, 워치 대신 폰 홈 화면 위젯을 만든다. 그래서 ADR-0001의 Wear OS 부분과 ADR-0002 전체를 대체한다. ADR-0001의 폰 앱 결정은 유지한다. ADR-0003·0004·0005·0006·0012·0013·0014·0016·0018·0019·0023·0030에 남은 워치 언급은 기록으로 두고, ADR-0031이 우선한다. 이 ADR들은 워치 밖의 결정이 유지되므로 상태를 바꾸지 않는다. `:wear` 모듈과 전용 규칙·검증 명령은 S15P31E101-350에서 제거했다.
 
 ADR-0013의 알림 트리거 판단 문장은 ADR-0022가, ADR-0014의 오프라인 식단 촬영 결정은 ADR-0023이 부분 대체한다. 두 ADR의 나머지 결정은 유지하므로 상태는 바꾸지 않는다.
 
@@ -91,9 +91,8 @@ ADR에서 기계적으로 검사할 수 있게 뽑은 문장. 괄호는 출처 A
 - ViewModel은 Repository 인터페이스만 의존한다. DataSource·Retrofit·Room DAO를 직접 import하지 않는다. (0004) → Konsist `viewmodel-repository-only`
 - UseCase는 2개 이상 ViewModel이 공유할 때만 만든다. (0004) → Konsist `usecase-shared-by-two-viewmodels`
 - `:feature:*`는 `:core`와 `:designsystem`만 의존한다. feature 간 import 금지. 홈(`:feature:home`)도 같고, 다른 feature는 홈에 의존하지 않는다. (0005, 0018, 0028) → Gradle 의존 선언 + `:app` 조립
-- `:wear`는 `:designsystem`을 쓰지 않는다. (0018) → Gradle 의존 선언(`:wear`에 선언하지 않음). Konsist 규칙은 키트 후속 작업. 워치 앱은 폐기가 결정되었고(ADR-0031), 모듈을 제거할 때까지(S15P31E101-350) 유지한다
 - feature는 Room에 직접 접근하지 않는다. Workout의 기존 Room 구조는 유지하며, 식사는 기기에 보관하지 않는다. (0014, 0023, 0004·0005) → Konsist `feature-no-room`
-- 워치는 서버·인증을 모른다. (0002) → Konsist `wear-no-network`. ADR-0002는 ADR-0031로 대체되었지만, `:wear` 모듈을 제거할 때까지(S15P31E101-350) 검사를 유지한다
+- 워치 모듈과 폰·워치 연동을 제공하지 않는다. (0031) → `:wear` 등록·전용 의존성·CI 명령을 제거한다. Konsist는 빈 `wear_dir`을 지정하고 대상이 없는 `wear-no-network`만 제외한다
 - `:app`은 네비게이션·DI 루트·조립만 한다. (0005) → Konsist `app-no-data-layer`
 - `application/`은 `presentation/`·HTTP 타입·공통 인프라 구현에 의존하지 않는다. `model/`은 바깥 영역과 HTTP 타입에 의존하지 않는다. (0021) → ArchUnit 계층 규칙·`CleanArchitectureRulesTest`
 - 타 도메인 `model/`·`infrastructure/`·옛 `entity/`·`repository/`에 의존하지 않는다. (0021, 0008) → ArchUnit `ContextDependencyTest`

@@ -1,7 +1,7 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// ADR-0018: 폰 전용 공통 UI. Material 3 테마와 공통 Composable을 둔다. :wear는 이 모듈을 의존하지 않는다
+// ADR-0018·0031: 폰 공통 UI. Material 3 테마와 공통 Composable을 둔다
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)

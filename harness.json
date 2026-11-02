@@ -239,7 +239,6 @@
         "권한 추가·변경(AndroidManifest.xml의 uses-permission, 런타임 권한 요청)",
         "토큰·인증 정보의 저장·전달(SharedPreferences·DataStore·Keystore·Intent)",
         "백그라운드 작업(WorkManager·Service·알람·포그라운드 서비스)의 신설·변경",
-        "폰↔워치 데이터 동기화(Wearable Data Layer API)와 메시지 형식",
         "계약(서버 API·DTO·직렬화 형식) 변경, 또는 계약과 다른 구현",
         "app에 화면 조립·네비게이션·DI 루트 밖의 로직 추가(ADR-05)",
         "harness.json 이 영역 설정의 layers·allow·disabled_rules 변경(컨벤션 규칙을 바꾸거나 끈다)"
@@ -290,7 +289,6 @@
         "권한 추가·변경(AndroidManifest.xml의 uses-permission, 런타임 권한 요청)",
         "토큰·인증 정보의 저장·전달(SharedPreferences·DataStore·Keystore·Intent)",
         "백그라운드 작업(WorkManager·Service·알람·포그라운드 서비스)의 신설·변경",
-        "폰↔워치 데이터 동기화(Wearable Data Layer API)와 메시지 형식",
         "계약(서버 API·DTO·직렬화 형식) 변경, 또는 계약과 다른 구현",
         "Room 테이블 추가(ADR-0014·0023: Workout 세션·세트·업로드 상태만. 식사는 기기에 보관하지 않음)",
         "OpenAPI 생성 DTO(generated) 손 수정(ADR-09)",
@@ -342,7 +340,6 @@
         "권한 추가·변경(AndroidManifest.xml의 uses-permission, 런타임 권한 요청)",
         "토큰·인증 정보의 저장·전달(SharedPreferences·DataStore·Keystore·Intent)",
         "백그라운드 작업(WorkManager·Service·알람·포그라운드 서비스)의 신설·변경",
-        "폰↔워치 데이터 동기화(Wearable Data Layer API)와 메시지 형식",
         "계약(서버 API·DTO·직렬화 형식) 변경, 또는 계약과 다른 구현",
         "harness.json 이 영역 설정의 layers·allow·disabled_rules 변경(컨벤션 규칙을 바꾸거나 끈다)"
       ],
@@ -384,57 +381,6 @@
       "disabled_rules": {}
     },
     {
-      "dir": "android/wear",
-      "verify": [
-        "android/gradlew -p android :wear:check"
-      ],
-      "triggers": [
-        "권한 추가·변경(AndroidManifest.xml의 uses-permission, 런타임 권한 요청)",
-        "토큰·인증 정보의 저장·전달(SharedPreferences·DataStore·Keystore·Intent)",
-        "백그라운드 작업(WorkManager·Service·알람·포그라운드 서비스)의 신설·변경",
-        "폰↔워치 데이터 동기화(Wearable Data Layer API)와 메시지 형식",
-        "계약(서버 API·DTO·직렬화 형식) 변경, 또는 계약과 다른 구현",
-        "워치에 서버 호출·인증·토큰 코드 추가(ADR-02: Companion, 폰 경유)",
-        "harness.json 이 영역 설정의 layers·allow·disabled_rules 변경(컨벤션 규칙을 바꾸거나 끈다)"
-      ],
-      "review_focus": [
-        "생명주기·구성 변경에서 상태 보존(ViewModel·SavedStateHandle)",
-        "메인 스레드 차단과 코루틴 범위",
-        "Hilt 바인딩 위치(feature는 자기 Repository를 di/ 패키지의 @Binds로 제공)",
-        "접근성(contentDescription·터치 영역·글자 크기)"
-      ],
-      "trigger_paths": {
-        "strict": [
-          "**/build.gradle.kts",
-          "**/AndroidManifest.xml",
-          "**/proguard-rules.pro",
-          "*.jks",
-          "*.keystore",
-          "gradle.lockfile"
-        ],
-        "standard": []
-      },
-      "test_paths": [
-        "/src/test/",
-        "/src/androidTest/",
-        "*Test.kt",
-        "*Tests.kt"
-      ],
-      "profile": "android-kotlin",
-      "vars": {
-        "base_package": "com.nyamnyam.wear",
-        "gradle_root": "android",
-        "module": "wear",
-        "gradle_tasks": ":wear:check",
-        "kotlin_src": "src/main/java",
-        "kotlin_test": "src/test/java",
-        "min_sdk": "30"
-      },
-      "layers": {},
-      "allow": {},
-      "disabled_rules": {}
-    },
-    {
       "dir": "android/feature",
       "verify": [
         "android/gradlew -p android :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check"
@@ -443,7 +389,6 @@
         "권한 추가·변경(AndroidManifest.xml의 uses-permission, 런타임 권한 요청)",
         "토큰·인증 정보의 저장·전달(SharedPreferences·DataStore·Keystore·Intent)",
         "백그라운드 작업(WorkManager·Service·알람·포그라운드 서비스)의 신설·변경",
-        "폰↔워치 데이터 동기화(Wearable Data Layer API)와 메시지 형식",
         "계약(서버 API·DTO·직렬화 형식) 변경, 또는 계약과 다른 구현",
         "harness.json 이 영역 설정의 layers·allow·disabled_rules 변경(컨벤션 규칙을 바꾸거나 끈다)"
       ],
@@ -490,7 +435,7 @@
         "android/gradlew -p android :konsist-test:test"
       ],
       "triggers": [
-        "Konsist 규칙 범위(app_dir·core_dir·feature_dir·wear_dir)나 이 모듈의 Konsist·JUnit 의존성 변경",
+        "Konsist 규칙 범위(app_dir·core_dir·feature_dir·선택적 wear_dir)나 이 모듈의 Konsist·JUnit 의존성 변경",
         "feature에 첫 domain 패키지(UseCase)가 생길 때: 이 영역 layers·allow에 domain(com.nyamnyam..domain..)을 더하고 ui→domain, domain→data를 허용한 뒤 init --force",
         "harness.json 이 영역 설정의 layers·allow·disabled_rules 변경(컨벤션 규칙을 바꾸거나 끈다)"
       ],
@@ -518,7 +463,7 @@
         "app_dir": "app",
         "core_dir": "core",
         "feature_dir": "feature",
-        "wear_dir": "wear"
+        "wear_dir": ""
       },
       "layers": {
         "ui": [
@@ -534,7 +479,9 @@
         ],
         "data": []
       },
-      "disabled_rules": {}
+      "disabled_rules": {
+        "wear-no-network": "ADR-0031으로 워치 모듈을 제거했다. 검사 대상이 없으며 폰 공통 규칙과 필수 범위 검사는 유지한다."
+      }
     }
   ],
   "judge": {

@@ -76,3 +76,9 @@
 - **후속 작업**:
   - S15P31E101-350: 워치 앱 코드를 제거한다. 이때 `settings.gradle.kts`, `harness.json`의 wear 설정, wear 영역 문서도 함께 맞춰야 한다. 루트 `AGENTS.md` 5장에 따라 트리거는 `harness.json`과 영역 `AGENTS.md`를 같은 커밋에서 고친다.
   - REQ-HOME-07 구현 작업: 위젯이 보여 줄 내용과 구현 방식을 정한다.
+
+## 구현 반영 (2026-11-02, S15P31E101-350)
+
+`android/wear`, Gradle 모듈 등록, 전용 의존성·CI 명령과 미사용 Data Layer 경로 상수를 제거했다.
+`harness.json`의 wear 영역을 제거하고 Konsist의 `wear_dir`은 빈 값으로 지정했다. 대상이 없는 `wear-no-network`만 제외하며 app·core·feature의 필수 범위 검사는 유지한다.
+영역 문서와 검증 안내도 모듈이 없는 상태에 맞췄다. 위젯은 이 제거 작업에서 구현하지 않는다.

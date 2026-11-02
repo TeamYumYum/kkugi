@@ -1,20 +1,18 @@
 # android/core AGENTS.md
 
-이 문서는 `android/core/`(폰 앱과 feature가 함께 쓰는 공통 모듈. 폐기가 결정된 워치(ADR-0031)도 모듈을 제거할 때까지 쓴다)에만 해당하는 내용을 정한다. android 공통 규칙은
+이 문서는 `android/core/`(폰 앱의 모든 모듈이 함께 쓰는 공통 모듈)에만 해당하는 내용을 정한다. android 공통 규칙은
 [android/AGENTS.md](../AGENTS.md)에 있으며, 이 문서보다 먼저 읽는다.
 
 ## 1. 기준 문서
 
 - [contracts/README.md](../../contracts/README.md)와 [ADR-0009](../../docs/adr/0009-openapi-contract-generation.md): 생성 DTO를 설정하거나 재생성할 때 읽는다.
 - [ADR-0014](../../docs/adr/0014-offline-meal-and-current-product-scope.md)와 [ADR-0023](../../docs/adr/0023-phone-offline-write-workout-only.md): Room에 테이블이나 컬럼을 추가하기 전에 읽는다.
-- [ADR-0031](../../docs/adr/0031-drop-watch-app-for-widget.md): `datalayer/`를 고치기 전에 읽는다. 워치 앱 폐기로 폰과 워치의 동기화 설계는 만들지 않는다.
 
 ## 2. 검증
 
 - 작업 중 빠른 확인: `android/gradlew -p android :core:check`를 실행한다.
 - 작업 완료 전 필수(`harness.json`의 `verify`): `android/gradlew -p android :core:check`를 실행한다.
-  `:app`, `:designsystem`, `:wear`, feature의 검증도 함께 실행한다. `:core`는 모든 모듈이 쓰기 때문이다.
-  `:wear` 검증은 모듈을 제거할 때까지(S15P31E101-350, ADR-0031) 실행한다.
+  `:app`, `:designsystem`, feature의 검증도 함께 실행한다. `:core`는 모든 모듈이 쓰기 때문이다.
 
 ## 3. 엄격 트리거
 

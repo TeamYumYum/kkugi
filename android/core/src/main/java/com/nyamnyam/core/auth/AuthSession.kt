@@ -40,7 +40,7 @@ enum class SignOutReason {
 
 /**
  * 로그인 상태를 한곳에서 바꾸고 [state]로 낸다. 일회성 이벤트가 아니라 상태라서, 앱이 백그라운드일 때 생긴 만료도 화면이 다시 보일 때 읽힌다.
- * 로컬 로그아웃(토큰 삭제, 세션 정리)은 모두 [signOut]과 [expire]가 여기서 한다. UI 타입을 쓰지 않으며, 워치(:wear)는 이 바인딩을 쓰지 않는다.
+ * 로컬 로그아웃(토큰 삭제, 세션 정리)은 모두 [signOut]과 [expire]가 여기서 한다. UI 타입을 쓰지 않는다.
  *
  * 401 재발급 인증기([com.nyamnyam.core.network.TokenAuthenticator])가 OkHttp 스레드에서 부르므로 메서드는 어느 스레드에서 불러도 된다.
  * 로그인한 회원의 ID도 여기서 낸다([CurrentMemberProvider], S15P31E101-250).

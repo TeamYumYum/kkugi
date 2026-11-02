@@ -16,7 +16,7 @@
 
 android 공통 트리거에 다음을 더한다.
 
-1. Konsist 규칙 범위(app_dir, core_dir, feature_dir, wear_dir)나 이 모듈의 Konsist·JUnit 의존성을 변경하는 경우다.
+1. Konsist 규칙 범위(app_dir, core_dir, feature_dir, 선택적 wear_dir)나 이 모듈의 Konsist·JUnit 의존성을 변경하는 경우다.
 2. feature에 첫 domain 패키지(UseCase)가 생기는 경우다. 이 영역의 layers와 allow에 domain(`com.nyamnyam..domain..`)을 더하고
    ui → domain, domain → data를 허용한 뒤 `init --force`로 다시 생성한다.
 

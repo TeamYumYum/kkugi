@@ -84,8 +84,8 @@ verify-android:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes: [android/**/*, contracts/**/*]   # :core가 contracts/openapi.json으로 DTO를 만든다
   script:
-    # 싼 검사를 앞에 둔다. :app·:wear lint는 checkDependencies라 모든 모듈을 함께 본다. lint는 모듈마다 분석 결과를 재사용해 모듈별 lint보다 느리지 않다(플랜 8장 실측)
-    - android/gradlew -p android --console=plain ktlintCheck :konsist-test:test testDebugUnitTest :app:lintDebug :wear:lintDebug
+    # 싼 검사를 앞에 둔다. :app lint는 checkDependencies라 모든 모듈을 함께 본다. lint는 모듈마다 분석 결과를 재사용해 모듈별 lint보다 느리지 않다(플랜 8장 실측)
+    - android/gradlew -p android --console=plain ktlintCheck :konsist-test:test testDebugUnitTest :app:lintDebug
 
 # 밤 검사. 루트 README android 검증 명령 그대로(debug·release 단위 테스트, lint, Konsist)를 합쳐진 main에 돌린다. 병합과 배포를 막지 않는다.
 # 데이터 서버 보호 Runner(태그 android-nightly)라 MR 작업은 받지 않고 볼륨도 따로 쓴다. 실패는 예약 소유자에게 메일로 간다.
@@ -97,7 +97,7 @@ nightly-android:
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
   script:
-    - android/gradlew -p android --console=plain :app:check :core:check :designsystem:check :wear:check
+    - android/gradlew -p android --console=plain :app:check :core:check :designsystem:check
     - android/gradlew -p android --console=plain :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check
     - android/gradlew -p android --console=plain :konsist-test:test
 

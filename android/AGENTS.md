@@ -1,9 +1,9 @@
 # android AGENTS.md
 
 이 문서는 `android/` 아래의 모든 모듈에 공통으로 적용되는 기준 문서, 검증, 엄격 트리거, 리뷰 관점을 정한다.
-모듈에 고유한 내용은 [app](app/AGENTS.md), [core](core/AGENTS.md), [designsystem](designsystem/AGENTS.md), [wear](wear/AGENTS.md),
+모듈에 고유한 내용은 [app](app/AGENTS.md), [core](core/AGENTS.md), [designsystem](designsystem/AGENTS.md),
 [feature](feature/AGENTS.md), [konsist-test](konsist-test/AGENTS.md)의 `AGENTS.md`에 있다. 모듈 파일은 이 문서와 함께 적용한다.
-워치 앱은 폐기가 결정되었다(ADR-0031). `:wear` 모듈 제거는 S15P31E101-350에서 진행하고, 그때까지 wear 규칙은 유지한다. 새 기능은 워치에 만들지 않는다.
+워치 모듈과 폰·워치 연동은 제거했다(ADR-0031). 새 기능은 워치에 만들지 않는다.
 판정 단계와 플랜·리뷰 절차는 루트 `AGENTS.md` 5장에 있다. 이 파일은 키트(ai-dev-harness)가 생성한 영역 파일의 공통 부분을 팀이 모은 것이다.
 영역 파일을 키트로 다시 생성하지 않는다.
 
@@ -39,11 +39,8 @@ diff나 플랜에 다음 중 하나라도 있으면 엄격 판정이다. 테스�
 1. 권한을 추가하거나 변경하는 경우다(AndroidManifest.xml의 uses-permission, 런타임 권한 요청).
 2. 토큰과 인증 정보를 저장하거나 전달하는 경우다(SharedPreferences, DataStore, Keystore, Intent).
 3. 백그라운드 작업(WorkManager, Service, 알람, 포그라운드 서비스)을 신설하거나 변경하는 경우다.
-4. 폰과 워치 사이의 데이터 동기화(Wearable Data Layer API)와 메시지 형식을 변경하는 경우다.
-5. 계약(서버 API, DTO, 직렬화 형식)을 변경하거나, 계약과 다르게 구현하는 경우다.
-6. `harness.json`에서 android 영역의 layers, allow, disabled_rules를 변경하는 경우다. 컨벤션 규칙을 바꾸거나 끄는 변경이기 때문이다.
-
-4번은 워치 앱 폐기(ADR-0031) 뒤에도 `:wear` 모듈이 남아 있는 동안 유지한다. 트리거를 바꾸려면 `harness.json`과 이 절을 같은 커밋에서 고쳐야 하므로(루트 `AGENTS.md` 5장), 모듈 제거 작업(S15P31E101-350)에서 함께 정리한다.
+4. 계약(서버 API, DTO, 직렬화 형식)을 변경하거나, 계약과 다르게 구현하는 경우다.
+5. `harness.json`에서 android 영역의 layers, allow, disabled_rules를 변경하는 경우다. 컨벤션 규칙을 바꾸거나 끄는 변경이기 때문이다.
 
 ## 4. 이 영역에서 특히 볼 관점
 

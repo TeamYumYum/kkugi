@@ -20,7 +20,7 @@ val localProperties =
     }
 val kakaoNativeAppKey: String = localProperties.getProperty("KAKAO_NATIVE_APP_KEY", "")
 
-// Play 업로드 키(S15P31E101-330). 네 값이 모두 있을 때만 release를 서명하고, 없으면 아래 release 패키징 검사가 막는다. :wear도 같은 키를 쓴다
+// Play 업로드 키(S15P31E101-330). 네 값이 모두 있을 때만 release를 서명하고, 없으면 아래 release 패키징 검사가 막는다
 val releaseSigningKeys = listOf("RELEASE_STORE_FILE", "RELEASE_STORE_PASSWORD", "RELEASE_KEY_ALIAS", "RELEASE_KEY_PASSWORD")
 val hasReleaseSigning = releaseSigningKeys.all { localProperties.getProperty(it, "").isNotBlank() }
 
@@ -29,11 +29,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        // Wearable Data Layer는 폰·워치 앱의 applicationId와 서명이 같아야 서로를 찾는다. :wear도 같은 값을 쓴다
+        // 폰 앱의 배포 식별자(S15P31E101-275)는 워치 지원 제거 후에도 유지한다
         applicationId = "com.kkugi"
         minSdk = 26
         targetSdk = 36
-        // 버전은 android/gradle.properties에서 :wear와 함께 정한다. 폰은 1000000 + 빌드 번호다(S15P31E101-330)
+        // 버전은 android/gradle.properties에서 정한다. 폰은 1000000 + 빌드 번호다(S15P31E101-330)
         versionCode = 1_000_000 + providers.gradleProperty("kkugi.versionBuild").get().toInt()
         versionName = providers.gradleProperty("kkugi.versionName").get()
         // 카카오 SDK 초기화 키와 카카오계정 로그인 리다이렉트 scheme(kakao{네이티브 앱 키})(S15P31E101-133)
