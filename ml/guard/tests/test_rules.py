@@ -23,7 +23,7 @@ def test_sha_mismatch(tmp_path):
     _git(repo, "init", "-q")
     path = repo / "ml" / "guard" / "g2-rules.json"
     path.parent.mkdir(parents=True)
-    path.write_bytes(rules.DEFAULT_RULES.read_bytes())
+    write_json(path, base_rules())
     _git(repo, "add", ".")
     _git(repo, "commit", "-q", "-m", "rules v1")
     commit = _git(repo, "rev-parse", "HEAD")
@@ -54,7 +54,7 @@ def test_sha_mismatch(tmp_path):
 
 def test_schema(tmp_path, block_env):
     """T38: 모르는 키, 빠진 필수 키, 빈 슬롯을 쓰는 도구 호출은 모두 코드 2다."""
-    assert rules.load()["version"] == 1  # 커밋할 v1 자체는 스키마를 통과한다.
+    rules.load()  # 커밋할 현재 규칙 파일 자체는 스키마를 통과한다.
 
     unknown = {**base_rules(), "extra": 1}
     missing = base_rules()

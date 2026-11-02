@@ -61,7 +61,10 @@ def write_json(path: Path, doc) -> str:
 
 
 def base_rules() -> dict:
-    return copy.deepcopy(rules_mod.load(rules_mod.DEFAULT_RULES))
+    """실제 규칙 파일의 내용으로 만든 v1 문서. 실제 파일의 버전이 올라가도 테스트는 사슬의 시작인 v1에서 출발한다."""
+    doc = copy.deepcopy(rules_mod.load(rules_mod.DEFAULT_RULES))
+    doc.update(version=1, supersedes=None)
+    return doc
 
 
 @pytest.fixture
