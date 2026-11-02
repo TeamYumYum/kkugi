@@ -1,0 +1,183 @@
+{
+ "schema": "owlv2-env-lock-v1",
+ "jira": "S15P31E101-429",
+ "python": "3.11",
+ "index_url": "https://pypi.org/simple",
+ "base": {
+  "environment": "kkugi-ml",
+  "requirements": "ml/requirements.txt",
+  "packages": {
+   "numpy": "2.4.6",
+   "pillow": "12.3.0",
+   "safetensors": "0.8.0",
+   "torch": "2.11.0+cu128",
+   "torchvision": "0.26.0+cu128"
+  }
+ },
+ "packages": {
+  "huggingface-hub": {
+   "module": "huggingface_hub",
+   "version": "0.36.2",
+   "wheel": "huggingface_hub-0.36.2-py3-none-any.whl",
+   "url": "https://files.pythonhosted.org/packages/a8/af/48ac8483240de756d2438c380746e7130d1c6f75802ef22f3c6d49982787/huggingface_hub-0.36.2-py3-none-any.whl",
+   "sha256": "48f0c8eac16145dfce371e9d2d7772854a4f591bcb56c9cf548accf531d54270",
+   "bytes": 566395,
+   "license": "Apache-2.0",
+   "det_copy_record_sha256": "b1898990ed7fffacb8de852c72cce1cf2e56d1301b96abced5abebbbaf3e742f"
+  },
+  "regex": {
+   "module": "regex",
+   "version": "2026.9.29",
+   "wheel": "regex-2026.9.29-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+   "url": "https://files.pythonhosted.org/packages/8a/70/aa08d1d2b294894b365e5f8ba5380fe3f8546acdb81f10639dfd74209c37/regex-2026.9.29-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+   "sha256": "612b709381c0355b70d89cdb51b7f670591ed5cbbc0e3b5337488019dc667b65",
+   "bytes": 804978,
+   "license": "Apache-2.0 AND CNRI-Python",
+   "det_copy_record_sha256": "941475d77781cec0d3f1859c76d22ee5688b12c31c7445cfcb0afef4a7a68cc6"
+  },
+  "tokenizers": {
+   "module": "tokenizers",
+   "version": "0.20.3",
+   "wheel": "tokenizers-0.20.3-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+   "url": "https://files.pythonhosted.org/packages/50/f6/2841de926bc4118af996eaf0bdf0ea5b012245044766ffc0347e6c968e63/tokenizers-0.20.3-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+   "sha256": "453c7769d22231960ee0e883d1005c93c68015025a5e4ae56275406d94a3c907",
+   "bytes": 2994005,
+   "license": "Apache-2.0",
+   "det_copy_record_sha256": "e8a2f9d08469437f0b8bf6c7b3ac8af140ca6e38834511ec6c07b563891572d7"
+  },
+  "transformers": {
+   "module": "transformers",
+   "version": "4.46.3",
+   "wheel": "transformers-4.46.3-py3-none-any.whl",
+   "url": "https://files.pythonhosted.org/packages/51/51/b87caa939fedf307496e4dbf412f4b909af3d9ca8b189fc3b65c1faa456f/transformers-4.46.3-py3-none-any.whl",
+   "sha256": "a12ef6f52841fd190a3e5602145b542d03507222f2c64ebb7ee92e8788093aef",
+   "bytes": 10034536,
+   "license": "Apache-2.0",
+   "det_copy_record_sha256": "544197a36b3a682d11914efd5773bcc1ec4815bcb31d2c711ca9d70d6ab89dd1"
+  }
+ },
+ "model": {
+  "id": "google/owlv2-base-patch16-ensemble",
+  "revision": "cfd3195ba4ea9592eec887ded089f4c08eff231d",
+  "source": "https://huggingface.co/google/owlv2-base-patch16-ensemble",
+  "license": "apache-2.0",
+  "files": {
+   "added_tokens.json": {
+    "sha256": "e5dc0da35d20111e8ff3fdfc03682beca23d5f94ed74331bce81786b2636a24f",
+    "bytes": 67,
+    "hf_blob_id": "5ff4ac542d5e800dd3aadbdcda354868b5f24ddd",
+    "hf_lfs": false
+   },
+   "config.json": {
+    "sha256": "ba9df8c25a4b8461887dd0a93d9252c9cd84697fe8d49a9d8794ce409af9acb2",
+    "bytes": 414,
+    "hf_blob_id": "dfc1049705d082052a81e7d18bde6d11fc137a0d",
+    "hf_lfs": false
+   },
+   "merges.txt": {
+    "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+    "bytes": 524619,
+    "hf_blob_id": "76e821f1b6f0a9709293c3b6b51ed90980b3166b",
+    "hf_lfs": false
+   },
+   "model.safetensors": {
+    "sha256": "e1e130b9e404cf91a75ad45644c1da9d7fa5284085eecc864266a6923efb99e7",
+    "bytes": 619918824,
+    "hf_lfs": true
+   },
+   "preprocessor_config.json": {
+    "sha256": "cf3e396635b797ee1a464e1b2836e98748f8edac19e89aaa2c93b55ac15b0064",
+    "bytes": 425,
+    "hf_blob_id": "b24bfd579e8682df31c7794a3e1c3ef6a9a22a7a",
+    "hf_lfs": false
+   },
+   "special_tokens_map.json": {
+    "sha256": "d6e2b9cf664efbad2d22998b8d3da986abcbeed3e0825ad33605c9401f9cf73e",
+    "bytes": 121,
+    "hf_blob_id": "39808ac074d69141c0b2f065d16f56dfa5194cac",
+    "hf_lfs": false
+   },
+   "tokenizer_config.json": {
+    "sha256": "b55cda6198e152ded427c8a9b3faf1cccf27a7fa080697a62f6ff143f511f44f",
+    "bytes": 1100,
+    "hf_blob_id": "1c4c373d81adc0c63bb3368a89f4a92574395c2c",
+    "hf_lfs": false
+   },
+   "vocab.json": {
+    "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+    "bytes": 1059962,
+    "hf_blob_id": "469be27c5c010538f845f518c4f5e8574c78f7c8",
+    "hf_lfs": false
+   }
+  }
+ },
+ "detector": {
+  "queries": [
+   "a bowl of food",
+   "a plate of food",
+   "a bowl of soup",
+   "a bowl of rice",
+   "a dish of side dish"
+  ],
+  "threshold": 0.15,
+  "nms_iou": 0.5,
+  "min_side": 16,
+  "max_area": 0.95,
+  "score_decimals": 4,
+  "area_decimals": 4
+ },
+ "inference": {
+  "dtype": "float32",
+  "batch_size": 1,
+  "batch_size_fixed": false,
+  "seed": 0,
+  "cublas_workspace_config": ":4096:8"
+ },
+ "offline_env": {
+  "HF_HUB_OFFLINE": "1",
+  "TRANSFORMERS_OFFLINE": "1"
+ },
+ "advisories": {
+  "checked": "2026-11-02",
+  "source": "https://api.osv.dev/v1/query",
+  "counting": "OSV가 transformers 4.46.3에 돌려준 44건에서 같은 결함의 별칭(PYSEC-2024-227~229, PYSEC-2025-40, PYSEC-2026-*)을 GHSA 하나로 묶었다. GHSA 별칭이 없는 PYSEC-2025-211~218은 그대로 둔다. 그래서 26건이다.",
+  "osv_raw_count": {
+   "transformers": 44,
+   "tokenizers": 0,
+   "huggingface-hub": 0,
+   "regex": 0
+  },
+  "transformers": [
+   "GHSA-29pf-2h5f-8g72",
+   "GHSA-37mw-44qp-f5jm",
+   "GHSA-4w7r-h757-3r74",
+   "GHSA-59p9-h35m-wg4g",
+   "GHSA-69w3-r845-3855",
+   "GHSA-6rvg-6v2m-4j46",
+   "GHSA-9356-575x-2w9m",
+   "GHSA-fgcw-684q-jj6r",
+   "GHSA-fpwr-67px-3qhx",
+   "GHSA-hxxf-235m-72v3",
+   "GHSA-jjph-296x-mrcr",
+   "GHSA-phhr-52qp-3mj4",
+   "GHSA-q2wp-rjmx-x6x9",
+   "GHSA-qq3j-4f4f-9583",
+   "GHSA-qxrp-vhvm-j765",
+   "GHSA-rcv9-qm8p-9p6j",
+   "GHSA-wrfc-pvp9-mr9g",
+   "GHSA-xrqw-3rrv-vx5w",
+   "PYSEC-2025-211",
+   "PYSEC-2025-212",
+   "PYSEC-2025-213",
+   "PYSEC-2025-214",
+   "PYSEC-2025-215",
+   "PYSEC-2025-216",
+   "PYSEC-2025-217",
+   "PYSEC-2025-218"
+  ],
+  "tokenizers": [],
+  "huggingface-hub": [],
+  "regex": [],
+  "mitigation": "SHA를 고정한 공식 revision의 로컬 safetensors만 오프라인으로 읽는다. save_pretrained, Trainer, 변환 스크립트, 다른 모델 클래스는 쓰지 않는다."
+ }
+}
