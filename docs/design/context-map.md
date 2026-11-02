@@ -7,19 +7,19 @@
 | 관련 | [요구사항 명세](../requirements/README.md), [ADR-0007](../adr/0007-backend-feature-package.md), [ADR-0008](../adr/0008-domain-events.md), [ADR-0011](../adr/0011-mlflow-and-ai-ml-split.md), [ADR-0015](../adr/0015-coaching-judges-goals-growth-rewards.md) |
 
 백엔드 도메인(바운디드 컨텍스트)이 서로 무엇을 주고받는지 한 장으로 보여주는 지도다. 관계가 바뀌면 현행에 맞춰 고친다.
-관계를 왜 그렇게 정했는지는 ADR에 남긴다. 이 문서에는 무엇을 주고받는지와 관계의 상태를 적고, 이벤트 이름·페이로드·기술적 전달 방식은 구현에 필요한 시점에 설계한다.
+관계를 왜 그렇게 정했는지는 ADR에 남긴다. 이 문서에는 무엇을 주고받는지와 관계의 상태를 적는다. 이벤트 이름·페이로드·기술적 전달 방식은 구현에 필요한 시점에 설계한다.
 
 ## 1. 읽는 법
 
-- **상류와 하류**: 상류는 자기 모델이 바뀌면 상대에게 영향을 주는 쪽이고, 하류는 상류의 모델에 기대는 쪽이다. 호출 방향과 다를 수 있다. Coaching이 Meal의 섭취 합계를 조회하면 호출은 Coaching에서 Meal로 가지만, Coaching이 Meal에 기대므로 Meal이 상류다.
-- **연결 방식**: 상태 변경을 알리는 연결은 이벤트로, 값을 읽는 연결은 공개 서비스 조회로 나눠 적는다. 다른 도메인의 테이블은 쓰지 않고, 다른 도메인의 대상은 ID 값으로만 가리킨다. 이 기준은 ADR-0007과 ADR-0008에 있는 내용이며 팀이 다시 검토하고 있다. 그래서 이 기준에만 기대는 관계는 `결정`으로 두지 않는다.
+- **상류와 하류**: 상류는 자기 모델이 바뀌면 상대에게 영향을 주는 쪽이다. 하류는 상류의 모델에 기대는 쪽이다. 상류와 하류는 호출 방향과 다를 수 있다. Coaching이 Meal의 섭취 합계를 조회하면 호출은 Coaching에서 Meal로 간다. 하지만 Coaching이 Meal에 기대므로 Meal이 상류다.
+- **연결 방식**: 상태 변경을 알리는 연결은 이벤트로, 값을 읽는 연결은 공개 서비스 조회로 나눠 적는다. 다른 도메인의 테이블은 쓰지 않는다. 다른 도메인의 대상은 ID 값으로만 가리킨다. 이 기준은 ADR-0007과 ADR-0008에 있다. 팀이 이 기준을 다시 검토하고 있다. 그래서 이 기준에만 기대는 관계는 `결정`으로 두지 않는다.
 - **관계 패턴**: 두 컨텍스트의 관리자가 서로에게 어떤 의무를 지는지를 나타낸다. 연결 방식이 "어떻게 주고받나"라면 패턴은 "상류가 바뀔 때 누가 누구에게 맞추나"다.
   - `고객-공급자`: 하류가 필요한 것을 요청하면 상류가 맞춰 준다. 상류 관리자는 공개한 조회나 이벤트를 바꾸기 전에 하류 관리자와 합의한다.
   - `순응자`: 하류가 상류의 모델을 번역 없이 그대로 따른다. 상류는 하류에 맞출 의무가 없다.
   - `부패 방지 계층`: 하류가 상류의 모델을 자기 모델로 바꾸는 번역 계층을 둔다. 상류가 바뀌어도 번역 계층만 고친다.
-  - `공표된 언어`: 상류가 주고받는 형식을 문서로 공개하고, 하류는 그 형식만 본다. 구체적인 계약의 형식과 위치는 해당 관계를 구현할 때 정한다.
+  - `공표된 언어`: 상류가 주고받는 형식을 문서로 공개한다. 하류는 그 형식만 본다. 구체적인 계약의 형식과 위치는 해당 관계를 구현할 때 정한다.
   - `공유 커널`: 두 컨텍스트 이상이 같은 기준이나 코드를 함께 쓴다. 바꿀 때는 함께 쓰는 쪽이 모두 합의한다.
-- **상태**: `결정`은 팀이 합의한 관계다. `제안`은 근거는 있지만 팀이 아직 확정하지 않은 관계다. `초안`은 검토할 관계 후보이며 연결 방식이나 계약이 확정되지 않았다. `미결`은 아직 정하지 않았다.
+- **상태**: `결정`은 팀이 합의한 관계다. `제안`은 근거는 있지만 팀이 아직 확정하지 않은 관계다. `초안`은 검토할 관계 후보다. 이 관계는 연결 방식이나 계약이 확정되지 않았다. `미결`은 아직 정하지 않았다.
 
 ## 2. 그림
 
@@ -51,7 +51,7 @@ flowchart LR
     FCM -- "발송 포트 구현" --> Workout
 ```
 
-화살표는 상류에서 하류로 향한다. 점선은 연결 방식이 아직 정해지지 않은 관계다. 모든 도메인은 Member의 회원 ID를 그대로 쓰며, 그림에서는 이 화살표를 생략했다.
+화살표는 상류에서 하류로 향한다. 점선은 연결 방식이 아직 정해지지 않은 관계다. 모든 도메인은 Member의 회원 ID를 그대로 쓴다. 그림에서는 이 화살표를 생략했다.
 
 ## 3. 컨텍스트
 
@@ -64,29 +64,38 @@ flowchart LR
 | Growth | 꾸기, 식단 스트릭(일), 운동 스트릭(주), 마일스톤, 뱃지 |
 | Admin | 예측·수정 쌍의 검수 결과 |
 
-컨텍스트마다 관리자가 한 명 있고, 관리자가 자기 컨텍스트의 기능을 개발한다. 관리자가 누구이고 무엇을 하는지는 [역할 분배](../roles.md)에, 다른 컨텍스트에 영향을 주는 MR의 리뷰 규칙은 [Git 컨벤션 4장](../../convention/git-convention.md#리뷰어와-병합-조건)에 있다.
+컨텍스트마다 관리자가 한 명 있다. 관리자는 자기 컨텍스트의 기능을 개발한다. 관리자가 누구이고 무엇을 하는지는 [역할 분배](../roles.md)에 있다. 다른 컨텍스트에 영향을 주는 MR의 리뷰 규칙은 [Git 컨벤션 4장](../../convention/git-convention.md#리뷰어와-병합-조건)에 있다.
 
 ## 4. 관계
 
 | 상류 → 하류 | 무엇을 주고받나 | 연결 방식 | 관계 패턴 | 근거 | 상태 |
 |---|---|---|---|---|---|
 | Member → 모든 도메인 | 회원 ID | ID 참조. 하류가 상류의 식별자를 번역 없이 그대로 쓴다 | 순응자 | ADR-0007, ADR-0008 | 제안 |
-| Member → Coaching | 온보딩 완료, 프로필 변경, 코칭 계획에 필요한 신체 정보와 건강 목표, 시작 체중 | 온보딩 완료와 프로필 변경은 이벤트로 알리고, 프로필은 조회한다. 프로필이 바뀐 뒤 코칭 계획을 다시 계산할지는 Coaching이 판단한다. 현재 몸무게는 Coaching 체중 기록이 갖고, 프로필의 몸무게는 온보딩 시작 체중이고 고칠 수 없다(S15P31E101-230·237) | 고객-공급자 | REQ-COACH-01, REQ-MEMBER-05·08, Q-MEMBER-08 | 제안 |
+| Member → Coaching | 온보딩 완료, 프로필 변경, 코칭 계획에 필요한 신체 정보와 건강 목표, 시작 체중 | 온보딩 완료와 프로필 변경은 이벤트로 알린다. 프로필은 조회한다 | 고객-공급자 | REQ-COACH-01, REQ-MEMBER-05·08, Q-MEMBER-08 | 제안 |
 | Member → Growth | 온보딩 완료 | 이벤트 | 순응자 | REQ-GROWTH-01 | 초안 |
-| Member → Meal·Workout·Coaching·Growth | 탈퇴 사실 | 이벤트 `MemberWithdrawn`. 하류는 그 회원의 자기 데이터를 지우고, Meal은 사진 식사와 사진 인식에서 회원 ID를 지운다(Q-NF-04). 구독 핸들러는 `MealWithdrawalHandler`, `WorkoutWithdrawalHandler`, `CoachingWithdrawalHandler`, `GrowthWithdrawalHandler`다(S15P31E101-283·284·285). Growth는 판정을 쓸 때 Member 공개 조회 `MemberOnboardingStatus.isWithdrawn`으로 탈퇴 여부도 확인한다. 늦게 커밋된 쓰기와 처리 실패로 남은 행은 하류마다 매일 도는 정리 작업이 Member 공개 조회 `WithdrawnMembers`(최근 7일 안에 탈퇴한 회원 ID)로 대상을 읽어 다시 정리한다(S15P31E101-290) | 순응자 | REQ-MEMBER-10, REQ-NF-09, Q-NF-04 | 제안 |
+| Member → Meal·Workout·Coaching·Growth | 탈퇴 사실 | 이벤트 `MemberWithdrawn`. 하류는 그 회원의 자기 데이터를 지운다. Meal은 사진 식사와 사진 인식에서 회원 ID를 지운다(Q-NF-04) | 순응자 | REQ-MEMBER-10, REQ-NF-09, Q-NF-04 | 제안 |
 | Meal → Coaching | 하루 섭취 칼로리와 영양소 | 조회 | 고객-공급자 | REQ-COACH-04·05·11, ADR-0015 | 제안 |
 | Workout → Coaching | 하루 소모 칼로리, 운동 기록 저장 사실, 주간 판정용 운동 기록(종료 시각, 서버 처음 저장 시각, 전체·완료 세트 수) | 저장 사실은 이벤트 `WorkoutSessionCompleted`로 알리고, 주간 판정용 기록은 공개 조회 `WorkoutRecordQueryService.weeklyActivities`로 읽는다(S15P31E101-259). 인정 횟수 계산은 Coaching이 한다. 소모 칼로리는 조회(미구현) | 고객-공급자 | REQ-COACH-06·16, REQ-WORKOUT-25, ADR-0008, ADR-0015 | 제안 |
 | Coaching → Growth | 하루 목표 판정 결과, 주간 운동 목표 판정 결과. 달성하지 못한 경우도 알린다 | 이벤트 | 순응자, 공표된 언어 | REQ-COACH-11·16, REQ-GROWTH-06·07·13, ADR-0015 | 결정 |
 | Workout → Growth | PR 달성 | 이벤트 | 순응자 | REQ-GROWTH-09 | 초안 |
 | Coaching → Workout | 다음 루틴의 점진적 과부하 조정 결정 | 미결 | 미결 | REQ-COACH-07, REQ-WORKOUT-26 | 미결 |
-| Meal → Admin | 검수할 예측·수정 쌍(사진 인식, 모델의 예측, 회원의 최종값, 수정 여부)과 사진 | 조회. Admin이 Meal의 공개 조회를 부르고 Meal 테이블을 직접 읽지 않는다. 쌍은 Meal이 조회할 때 조립하며, 검수 결과는 Admin이 사진 인식 ID로 저장한다. 회원 ID는 넘기지 않는다(Q-ADMIN-02). Admin이 이미 검수한 사진 인식 ID를 넘기면 Meal이 빼고 돌려준다([Meal 모델](./models/meal.md) 6장) | 고객-공급자 | REQ-ADMIN-03·04·05, Q-ADMIN-15, ADR-0008, S15P31E101-201 | 제안 |
-| Member → infrastructure/fcm | 회원의 FCM 토큰, FCM이 거절한 토큰 버리기 | `infrastructure/fcm`이 Member 공개 조회로 회원 ID의 토큰을 읽고, 거절된 토큰은 Member 공개 서비스로 버린다. 기기는 Member 것이고 Member 상태는 Member 서비스만 바꾼다([Member 모델](./models/member.md) 2.2절) | 고객-공급자 | REQ-MEMBER-12, ADR-0013, ADR-0022 | 제안 |
-| infrastructure/fcm → Meal, Coaching, Workout | 회원에게 보내는 알림 | 알림을 보낼지 정하는 컨텍스트가 자기 `application`에 발송 포트를 두고 `infrastructure/fcm`이 구현한다(ADR-0021). 그 컨텍스트는 FCM과 Member의 기기를 모르고 회원 ID와 알림 내용만 넘긴다. 같은 알림을 두 번 보내지 않는 일은 그 컨텍스트가 맡는다 | 부패 방지 계층 | REQ-MEMBER-12, REQ-COACH-12, REQ-MEAL-14, REQ-WORKOUT-05, ADR-0022 | 제안 |
-| infrastructure/ai → Meal, Workout, Coaching | 음식 인식, 루틴 추천, 코칭 계획, 루틴 조정, 추천과 리포트 문장 | FastAPI의 응답을 Spring 쪽 모델로 바꾸는 번역 계층(부패 방지 계층)을 거친다. 다른 도메인은 FastAPI를 모른다. 음식 인식은 후보 음식의 이름과 신뢰도만 주고 영양과 양은 주지 않는다. 영양과 양은 Meal이 음식 목록에서 가져온다(Q-MEAL-05) | 부패 방지 계층 | ADR-0007, ADR-0011 | 제안 |
+| Meal → Admin | 검수할 예측·수정 쌍(사진 인식, 모델의 예측, 회원의 최종값, 수정 여부)과 사진 | 조회. Admin이 Meal의 공개 조회를 부른다. Admin은 Meal 테이블을 직접 읽지 않는다 | 고객-공급자 | REQ-ADMIN-03·04·05, Q-ADMIN-15, ADR-0008, S15P31E101-201 | 제안 |
+| Member → infrastructure/fcm | 회원의 FCM 토큰, FCM이 거절한 토큰 버리기 | `infrastructure/fcm`이 Member 공개 조회로 회원 ID의 토큰을 읽는다. 거절된 토큰은 Member 공개 서비스로 버린다 | 고객-공급자 | REQ-MEMBER-12, ADR-0013, ADR-0022 | 제안 |
+| infrastructure/fcm → Meal, Coaching, Workout | 회원에게 보내는 알림 | 알림을 보낼지 정하는 컨텍스트가 자기 `application`에 발송 포트를 둔다. `infrastructure/fcm`이 그 포트를 구현한다(ADR-0021). 그 컨텍스트는 FCM과 Member의 기기를 모른다 | 부패 방지 계층 | REQ-MEMBER-12, REQ-COACH-12, REQ-MEAL-14, REQ-WORKOUT-05, ADR-0022 | 제안 |
+| infrastructure/ai → Meal, Workout, Coaching | 음식 인식, 루틴 추천, 코칭 계획, 루틴 조정, 추천과 리포트 문장 | FastAPI의 응답을 Spring 쪽 모델로 바꾸는 번역 계층(부패 방지 계층)을 거친다. 다른 도메인은 FastAPI를 모른다 | 부패 방지 계층 | ADR-0007, ADR-0011 | 제안 |
+
+표 칸에 담지 못한 설명은 다음과 같다. 항목 이름은 표의 `상류 → 하류` 칸과 같다.
+
+- Member → Coaching: 프로필이 바뀐 뒤 코칭 계획을 다시 계산할지는 Coaching이 판단한다. 현재 몸무게는 Coaching 체중 기록이 갖는다. 프로필의 몸무게는 온보딩 시작 체중이고 고칠 수 없다(S15P31E101-230·237).
+- Member → Meal·Workout·Coaching·Growth: 구독 핸들러는 `MealWithdrawalHandler`, `WorkoutWithdrawalHandler`, `CoachingWithdrawalHandler`, `GrowthWithdrawalHandler`다(S15P31E101-283·284·285). Growth는 판정을 쓸 때 Member 공개 조회 `MemberOnboardingStatus.isWithdrawn`으로 탈퇴 여부도 확인한다. 늦게 커밋된 쓰기와 처리 실패로 행이 남으면, 하류마다 매일 도는 정리 작업이 그 행을 다시 정리한다. 이 정리 작업은 Member 공개 조회 `WithdrawnMembers`(최근 7일 안에 탈퇴한 회원 ID)로 대상을 읽는다(S15P31E101-290).
+- Meal → Admin: 쌍은 Meal이 조회할 때 조립한다. 검수 결과는 Admin이 사진 인식 ID로 저장한다. 회원 ID는 넘기지 않는다(Q-ADMIN-02). Admin이 이미 검수한 사진 인식 ID를 넘기면 Meal이 빼고 돌려준다([Meal 모델](./models/meal.md) 6장).
+- Member → infrastructure/fcm: 기기는 Member 것이다. Member 상태는 Member 서비스만 바꾼다([Member 모델](./models/member.md) 2.2절).
+- infrastructure/fcm → Meal, Coaching, Workout: 그 컨텍스트가 넘기는 것은 회원 ID와 알림 내용뿐이다. 같은 알림을 두 번 보내지 않는 일은 그 컨텍스트가 맡는다.
+- infrastructure/ai → Meal, Workout, Coaching: 음식 인식은 후보 음식의 이름과 신뢰도만 주고 영양과 양은 주지 않는다. 영양과 양은 Meal이 음식 목록에서 가져온다(Q-MEAL-05).
 
 ## 5. 공통 규칙
 
-- **하루와 한 주**: 모든 도메인이 같은 기준을 쓰는 공유 커널이다. 하루는 한국 시간 자정에 바뀌고, 한 주는 한국 시간 월요일 0시에 시작해 일요일 24시에 끝난다(REQ-NF-06).
+- **하루와 한 주**: 모든 도메인이 같은 기준을 쓰는 공유 커널이다. 하루는 한국 시간 자정에 바뀐다. 한 주는 한국 시간 월요일 0시에 시작해 일요일 24시에 끝난다(REQ-NF-06).
 - **한 방향 의존**: 두 도메인이 서로에게 기대는 순환을 만들지 않는다. 새 관계가 기존 화살표를 거꾸로 거스르면 경계를 먼저 다시 검토한다.
 - **같은 질문은 한 곳에서 판단한다**: 목표 달성은 Coaching이, 스트릭 증감은 Growth가 판단한다(ADR-0015). 하류는 상류의 판단 결과를 다시 계산하지 않는다.
 
@@ -94,11 +103,17 @@ flowchart LR
 
 | 지점 | 내용 | 관련 |
 |---|---|---|
-| Coaching과 Workout 사이의 순환 | Coaching은 Workout의 소모 칼로리와 운동 횟수를 읽고, Workout은 Coaching의 루틴 조정 결정을 받는다. 두 도메인이 서로에게 기대는 구조다. 조정 결정의 전달 경로를 정할 때 이 순환을 끊는 방법을 함께 정한다 | REQ-COACH-07, REQ-WORKOUT-26 |
-| 스트릭 리마인드 | 리마인드 조건을 Growth의 스트릭 값으로 판단하면 Coaching이 Growth에 기대게 되어 의존이 거꾸로 흐른다. Coaching 자신의 목표 진행 상황으로 판단한다 | REQ-COACH-12, Q-COACH-12, ADR-0015 |
-| 판정 뒤에 바뀐 기록 | 판정이 끝난 날짜나 주의 기록이 늦게 도착하거나 고쳐지거나 삭제되면 Coaching이 다시 판정할지, 그 결과를 Growth가 어떻게 반영할지 정해야 한다. 식사는 지난 날짜의 기록을 새로 만들거나 고칠 수 없지만(REQ-MEAL-09, ADR-0023), 폰의 오프라인 운동 기록은 늦게 도착할 수 있다 | Q-COACH-11, Q-GROWTH-13, Q-MEAL-10, Q-WORKOUT-21 |
+| Coaching과 Workout 사이의 순환 | Coaching은 Workout의 소모 칼로리와 운동 횟수를 읽는다. Workout은 Coaching의 루틴 조정 결정을 받는다. 두 도메인이 서로에게 기대는 구조다 | REQ-COACH-07, REQ-WORKOUT-26 |
+| 스트릭 리마인드 | 리마인드 조건을 Growth의 스트릭 값으로 판단하면 Coaching이 Growth에 기대게 된다. 그러면 의존이 거꾸로 흐른다. Coaching 자신의 목표 진행 상황으로 판단한다 | REQ-COACH-12, Q-COACH-12, ADR-0015 |
+| 판정 뒤에 바뀐 기록 | 판정이 끝난 날짜나 주의 기록이 늦게 도착하거나 고쳐지거나 삭제되면 Coaching이 다시 판정할지와 판정 결과를 Growth가 어떻게 반영할지를 정해야 한다 | Q-COACH-11, Q-GROWTH-13, Q-MEAL-10, Q-WORKOUT-21 |
 | 소모 칼로리의 기준 값 | Coaching이 소모 칼로리를 조회로 읽을지, 다른 경로로 받을지 정해야 한다. 기준 값은 하나만 둔다 | REQ-COACH-06 |
-| 알림을 받을 기기 | 경로를 정했다(S15P31E101-360). 보내는 컨텍스트는 자기 발송 포트만 알고, `infrastructure/fcm`이 Member에서 토큰을 읽는다(4장). 회원이 종류별로 알림을 끄는 설정(Q-COACH-13, Q-MEAL-15)을 어디에 둘지는 아직 정하지 않았다 | REQ-COACH-12, REQ-MEAL-14, REQ-MEMBER-12 |
+| 알림을 받을 기기 | 경로를 정했다(S15P31E101-360). 보내는 컨텍스트는 자기 발송 포트만 안다. 회원이 종류별로 알림을 끄는 설정(Q-COACH-13, Q-MEAL-15)을 어디에 둘지는 아직 정하지 않았다 | REQ-COACH-12, REQ-MEAL-14, REQ-MEMBER-12 |
+
+표 칸에 담지 못한 설명은 다음과 같다. 항목 이름은 표의 `지점` 칸과 같다.
+
+- Coaching과 Workout 사이의 순환: 조정 결정의 전달 경로를 정할 때 이 순환을 끊는 방법을 함께 정한다.
+- 판정 뒤에 바뀐 기록: 식사는 지난 날짜의 기록을 새로 만들거나 고칠 수 없다(REQ-MEAL-09, ADR-0023). 하지만 폰의 오프라인 운동 기록은 늦게 도착할 수 있다.
+- 알림을 받을 기기: `infrastructure/fcm`이 Member에서 토큰을 읽는다(4장).
 
 ## 7. 갱신
 

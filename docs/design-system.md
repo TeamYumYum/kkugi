@@ -57,7 +57,7 @@ SEED는 원색 팔레트 위에 **용도 이름(semantic token)** 을 얹는다.
 | `stroke-neutral-weak` | 입력창·선택 카드 테두리 | `#DCDEE3` | `#393D46` | 8 |
 | `stroke-brand-solid` | 선택된 카드 테두리 | `#E14D00` | `#FF6600` | 2 |
 
-**상태 색.** 눌림·비활성·진한 면 색은 화면 설계가 쓰는 SEED 3.0.1 기본값이다. 컴포넌트 안에서만 쓰고 화면 코드에서는 직접 쓰지 않는다.
+**상태 색.** 눌림·비활성·진한 면 색은 화면 설계가 쓰는 SEED 3.0.1 기본값이다. 컴포넌트 안에서만 쓴다. 화면 코드에서는 직접 쓰지 않는다.
 
 | 토큰 | 용도 | 라이트 |
 | --- | --- | --- |
@@ -87,9 +87,9 @@ SEED는 원색 팔레트 위에 **용도 이름(semantic token)** 을 얹는다.
 | 스켈레톤 반짝임 | 로딩 스켈레톤 위를 지나가는 띠 | `#FFFFFFAB` |
 | 말풍선 그림자 | 홈 꾸기 말풍선 | `#00000014` |
 
-**영양소 색(결정 4).** 차트와 탄단지 막대는 팔레트를 직접 쓴다. 탄수화물 `carrot-500`, 단백질 `green-500`, 지방 `blue-500`. 막대 바탕은 같은 계열 200.
+**영양소 색(결정 4).** 차트와 탄단지 막대는 팔레트를 직접 쓴다. 탄수화물은 `carrot-500`, 단백질은 `green-500`, 지방은 `blue-500`을 쓴다. 막대 바탕은 같은 계열 200을 쓴다.
 
-**브랜드 색(결정 1).** 포인트 색은 SEED 주황 `#FF6600`을 유지한다. 주 버튼 배경과 흰 배경 위 주황 글자만 한 단계 진한 `carrot-700` `#E14D00`을 쓴다. 당근과 살짝 달라지고 버튼 글자 대비가 3.99:1로 큰 글자·UI 요소 기준을 넘는다. 본문 기준 4.5:1까지 맞추려면 `#CC4400`이 필요하며, 사용자 테스트에서 문제가 나오면 그때 내린다.
+**브랜드 색(결정 1).** 포인트 색은 SEED 주황 `#FF6600`을 유지한다. 주 버튼 배경과 흰 배경 위 주황 글자만 한 단계 진한 `carrot-700` `#E14D00`을 쓴다. 이 색은 당근과 살짝 달라진다. 버튼 글자 대비가 3.99:1로 큰 글자·UI 요소 기준을 넘는다. 본문 기준 4.5:1까지 맞추려면 `#CC4400`이 필요하다. 사용자 테스트에서 문제가 나오면 그때 내린다.
 
 ### 2.2 글꼴
 
@@ -303,7 +303,7 @@ SEED에 없는 요소다. 꾸기 팀이 직접 만든다.
 | 계산 중 | 값 자리에 "계산 중", 안내 상자 | 홈 온보딩 직후 |
 | 오프라인 | 마지막 값과 "HH:mm 기준" 표시 | 홈 오프라인 |
 
-오프라인에서는 식사 촬영 버튼과 기록 버튼을 비활성으로 둔다. 누르면 연결되어야 기록할 수 있다는 이유를 스낵바로 보여준다. 인식이나 저장 중에 연결이 끊기면 저장하지 못했다고 알리고, 그 화면에 있는 동안 다시 시도할 수 있게 한다(REQ-MEAL-13, ADR-0023).
+오프라인에서는 식사 촬영 버튼과 기록 버튼을 비활성으로 둔다. 누르면 연결되어야 기록할 수 있다는 이유를 스낵바로 보여준다. 인식이나 저장 중에 연결이 끊기면 저장하지 못했다고 알린다. 이때 그 화면에 있는 동안 다시 시도할 수 있게 한다 (REQ-MEAL-13, ADR-0023).
 
 ---
 
@@ -340,7 +340,7 @@ SEED에 없는 요소다. 꾸기 팀이 직접 만든다.
 | 운동 완료 | 꾸기, PR, 스트릭 순서로 등장 | 완료 화면 진입 시 한 번 |
 | 뱃지 획득 | 바텀시트 | 앱을 열었을 때 한 번, 여러 개면 하나씩 |
 
-보상 연출(결정 5). 저장 완료는 꾸기 반응 0.3초와 숫자 변화 0.4초로 0.8초 안에 끝낸다. 운동 완료는 꾸기, PR, 스트릭 순서로 0.25초 간격으로 나타나 1.2초 안에 끝낸다. 곡선은 `enter-expressive`.
+보상 연출(결정 5). 저장 완료는 꾸기 반응 0.3초와 숫자 변화 0.4초로 0.8초 안에 끝낸다. 운동 완료는 꾸기, PR, 스트릭 순서로 0.25초 간격으로 나타난다. 1.2초 안에 끝낸다. 곡선은 `enter-expressive`.
 
 ### 5.3 꾸기 캐릭터
 
@@ -379,11 +379,11 @@ SEED에 없는 요소다. 꾸기 팀이 직접 만든다.
 4. **하단 고정 버튼**: 주 행동 하나. 스크롤과 상관없이 바닥에 고정.
 
 탭 루트 화면(홈, 식사, 운동, 성장, 마이)에만 하단 탭 바를 둔다. 그 아래 화면은 앱바 뒤로가기로 돌아온다.
-홈이 아닌 탭 루트에서 시스템 뒤로가기를 누르면 홈 탭으로 가고, 홈에서 누르면 앱을 닫는다.
+홈이 아닌 탭 루트에서 시스템 뒤로가기를 누르면 홈 탭으로 간다. 홈에서 누르면 앱을 닫는다.
 
 ### 6.3 온보딩 패턴
 
-어떤 단계가 필수인지는 [Member 요구사항](./requirements/member.md)의 REQ-MEMBER-05와 Q-MEMBER-04를 따른다. 이 절은 화면 패턴만 정한다.
+어떤 단계가 필수인지는 [Member 요구사항](./requirements/member.md)의 REQ-MEMBER-05(온보딩에서 건강 목표와 신체 정보 입력)와 Q-MEMBER-04(필수 입력 항목)를 따른다. 이 절은 화면 패턴만 정한다.
 
 | 단계 | 화면 | 건너뛰기 |
 | --- | --- | --- |
@@ -425,7 +425,7 @@ SEED에 없는 요소다. 꾸기 팀이 직접 만든다.
 | 흰 글자 / `bg-brand-solid` (주 버튼) | 2.94 | ⚠️ 미달 |
 | `fg-positive` / 흰 배경 | 3.96 | 큰 글자만 통과 |
 
-기준(결정 1·2). `fg-neutral-subtle`은 숫자·단위·캡션 같은 짧은 보조 정보에만 쓰고 문장 설명은 `fg-neutral-muted`로 쓴다. 주 버튼 배경과 흰 배경 위 주황 글자는 `#E14D00`으로 바꿔 3.99:1을 확보한다. 표의 `fg-brand`와 주 버튼 행은 바꾸기 전 값이다.
+기준(결정 1·2). `fg-neutral-subtle`은 숫자·단위·캡션 같은 짧은 보조 정보에만 쓴다. 문장 설명은 `fg-neutral-muted`로 쓴다. 주 버튼 배경과 흰 배경 위 주황 글자는 `#E14D00`으로 바꿔 3.99:1을 확보한다. 표의 `fg-brand`와 주 버튼 행은 바꾸기 전 값이다.
 
 ### 7.2 터치 영역
 
@@ -439,7 +439,7 @@ Android는 누를 수 있는 영역을 48dp 이상으로 권장한다.
 | 칩 small, 버튼 xsmall | 32 | 같음 |
 | 스위치 | 24 | 목록 줄 전체를 누르게 한다 |
 
-Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 준다. 꾸기 컴포넌트는 버튼과 칩의 레이아웃 크기를 규격대로 두고 이 확장에 맡긴다. 체크, 라디오, 스위치는 레이아웃 자리도 48dp로 잡는다. 앱바 아이콘 버튼은 44 자리에 두고 나머지는 확장에 맡긴다. 웹은 패딩으로 직접 맞춘다. 보이는 크기는 표대로 두고 눌리는 영역만 넓힌다(결정 3).
+Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 준다. 꾸기 컴포넌트는 버튼과 칩의 레이아웃 크기를 규격대로 둔다. 눌리는 영역 확장은 Compose에 맡긴다. 체크, 라디오, 스위치는 레이아웃 자리도 48dp로 잡는다. 앱바 아이콘 버튼은 44 자리에 두고 나머지는 확장에 맡긴다. 웹은 패딩으로 직접 맞춘다. 보이는 크기는 표대로 두고 눌리는 영역만 넓힌다(결정 3).
 
 ### 7.3 글자 크기 확대
 
@@ -472,18 +472,18 @@ Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 �
 | 아이콘 | SEED 아이콘 패키지 | 화면 설계에 쓴 약 60개만 SVG로 뽑아 벡터 드로어블로 변환(결정 9) |
 
 레포 결정상 `:core`는 Compose에 의존하지 않고 값만 둔다. 워치 앱에 폰 UI 라이브러리가 들어가지 않게 하기 위해서다.
-공통 Compose 컴포넌트는 폰 전용 `:designsystem` 모듈에 두고 기능 모듈이 `:core`와 함께 의존한다([ADR-0018](./adr/0018-phone-designsystem-module.md), 결정 11). 모듈은 `android/designsystem`에 있다.
+공통 Compose 컴포넌트는 폰 전용 `:designsystem` 모듈에 둔다. 기능 모듈은 `:core`와 함께 이 모듈에 의존한다 ([ADR-0018](./adr/0018-phone-designsystem-module.md), 결정 11). 모듈은 `android/designsystem`에 있다.
 
 - 토큰 값은 `:core`의 `KkugiColorTokens`, `KkugiTypeTokens`, `KkugiSpacingTokens`, `KkugiRadiusTokens`, `KkugiMotionTokens`에 있다. 이 문서 2장·5.1장의 표와 같은지 `:core` 단위 테스트가 확인한다. 표를 고치면 토큰과 테스트를 같이 고친다.
-- 화면 코드는 앱 루트의 `KkugiTheme` 안에서 `KkugiTheme.colors.fgBrand`, `KkugiTheme.typography.t9`, `KkugiTheme.spacing.globalGutter`, `KkugiTheme.radius.r3`처럼 용도 이름으로 쓴다. Material 3 컴포넌트도 꾸기 색과 Pretendard를 따른다. 다만 Material은 버튼과 진행 막대에 같은 색을 써서 진행 막대·체크·스위치가 `#FF6600`이 아니라 `#E14D00`으로 나오고, Material 버튼은 알약 모양, 칩은 8 모서리로 나온다. 규격과 같은 모양과 색은 공통 컴포넌트에서 맞춘다.
+- 화면 코드는 앱 루트의 `KkugiTheme` 안에서 `KkugiTheme.colors.fgBrand`, `KkugiTheme.typography.t9`, `KkugiTheme.spacing.globalGutter`, `KkugiTheme.radius.r3`처럼 용도 이름으로 쓴다. Material 3 컴포넌트도 꾸기 색과 Pretendard를 따른다. 다만 Material은 버튼과 진행 막대에 같은 색을 쓴다. 그래서 진행 막대·체크·스위치가 `#FF6600`이 아니라 `#E14D00`으로 나온다. 또 Material 버튼은 알약 모양으로, 칩은 8 모서리로 나온다. 규격과 같은 모양과 색은 공통 컴포넌트에서 맞춘다.
 - 영양소 색(결정 4)은 `KkugiTheme.colors.nutrientCarb`·`nutrientProtein`·`nutrientFat`과 막대 바탕 `*Track`으로 쓴다. 오류 글자는 `fgCritical`이다.
 - 시스템 바(상태 표시줄, 내비게이션 막대) 여백은 앱 루트(`MainActivity`)가 한 번 처리한다. 화면 코드에서 다시 처리하지 않는다. 앱바와 하단 탭 바도 이 처리를 전제로 만들었다. 상태 표시줄 뒤까지 색을 채우는 화면이 생기면 그때 위치를 다시 정한다.
 - 글꼴은 Pretendard v1.3.9 Regular·Medium·Bold를 `android/designsystem/src/main/res/font/`에 번들했다. 라이선스(SIL OFL 1.1)는 `android/designsystem/third_party/pretendard/LICENSE.txt`에 있다.
 - 공통 컴포넌트는 `android/designsystem/src/main/java/com/nyamnyam/designsystem/component/`에 있다. 지금 있는 것은 `KkugiButton`·`KkugiIconButton`(3.1), `KkugiTextField`(3.2), `KkugiChip`·`KkugiChipTabs`·`KkugiSegmentedButton`·`KkugiSelectBox`·`KkugiSelectCard`·`KkugiCheckbox`·`KkugiCheckboxMark`·`KkugiRadio`·`KkugiRadioMark`·`KkugiSwitch`·`KkugiQuantityPicker`(3.3), `KkugiCard`·`KkugiListItem`·`KkugiListHeader`·`KkugiFoodPhoto`(3.4), `KkugiCallout`·`KkugiPageBanner`·`KkugiBadge`·`KkugiSnackbar`·`KkugiSnackbarHost`·`KkugiAlertDialog`·`KkugiBottomSheet`(3.5), `KkugiAppBar`·`KkugiBottomTabBar`·`KkugiBottomCta`·`KkugiSectionHeader`·`KkugiSectionLabel`·`KkugiDivider`·`KkugiOnboardingProgress`·`KkugiProgressBar`·`KkugiStackedBar`·`KkugiProgressRing`(3.6), `KkugiSkeleton`(4장)이다. 차트와 꾸기 캐릭터는 아직 없다.
 - 부품을 조합한 홈 화면 예시는 `catalog/KkugiHomeSample`이다. 디버그 빌드에서 홈 로고를 길게 눌러 여는 개발 메뉴에서 `home-sample`로 연다. 새 화면을 만들 때 본보기로 쓴다.
-- 키보드 포커스가 오면 누를 수 있는 부품에 2dp `stroke-focus-ring` 링이 보인다. 기본은 바깥 링이고, 앱바 아이콘 버튼·목록 줄·스낵바 액션·바텀시트 닫기는 안쪽 링이다(규격 18).
-- 아이콘은 `KkugiIcons.chevronLeft`처럼 이름으로 고르고 `KkugiIcon`으로 그린다. 화면 설계에서 쓴 SEED 아이콘 67개가 들어 있다(결정 9). 라이선스는 `android/designsystem/third_party/seed-icon/`에 있다.
-- 부품 모양은 디버그 빌드에서 홈 로고를 길게 눌러 여는 개발 메뉴에서 `design-catalog`를 눌러 한 화면에서 확인한다(`KkugiCatalog`).
+- 키보드 포커스가 오면 누를 수 있는 부품에 2dp `stroke-focus-ring` 링이 보인다. 기본은 바깥 링이다. 앱바 아이콘 버튼·목록 줄·스낵바 액션·바텀시트 닫기는 안쪽 링이다 (규격 18).
+- 아이콘은 `KkugiIcons.chevronLeft`처럼 이름으로 고른다. `KkugiIcon`으로 그린다. 화면 설계에서 쓴 SEED 아이콘 67개가 들어 있다(결정 9). 라이선스는 `android/designsystem/third_party/seed-icon/`에 있다.
+- 디버그 빌드에서 홈 로고를 길게 누르면 개발 메뉴가 열린다. 이 메뉴에서 `design-catalog`를 눌러 한 화면에서 부품 모양을 확인한다 (`KkugiCatalog`).
 
 ---
 
@@ -506,14 +506,14 @@ Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 �
 | 웹 | 대시보드 | 대시보드, 식사 기록, 운동 기록, 주간 리포트 | 3 |
 | 웹 | 관리자 | 검수 목록, 검수 상세, 모델 버전·지표 | 별도 트랙 |
 
-2026-10-15에 레벨 업, 일일 미션, 워치 타일 화면을 지웠고 경험치·레벨 표시를 모두 뺐다. 홈·성장·완료 화면에 식단 스트릭(일)과 운동 스트릭(주)을 나눠 넣었다. 화면 설계 파일의 화면 설명마다 MVP 배지가 붙어 있다.
-MVP1의 마이에는 설정(톱니), 알림, 워치 연결, 고객센터, 약관 및 정책 메뉴를 두지 않는다. 마이 요약의 하루 목표 칸은 Coaching 계획의 목표 칼로리를 보이고, 읽지 못하면 “—”를 보인다. 마이·프로필 수정의 프로필 사진 자리에는 회원이 고른 꾸기 그림(고르지 않았으면 정면 그림)을 보인다. 회원은 프로필 수정에서 그림을 눌러 정해진 꾸기 그림 묶음 중 하나를 고르며, 직접 사진을 올리지는 않는다([Q-MEMBER-13, Q-MEMBER-14](./requirements/member.md#3-추후-논의해야-하는-사항)).
+2026-10-15에 레벨 업, 일일 미션, 워치 타일 화면을 지웠다. 경험치·레벨 표시도 모두 뺐다. 홈·성장·완료 화면에 식단 스트릭(일)과 운동 스트릭(주)을 나눠 넣었다. 화면 설계 파일의 화면 설명마다 MVP 배지가 붙어 있다.
+MVP1의 마이에는 설정(톱니), 알림, 워치 연결, 고객센터, 약관 및 정책 메뉴를 두지 않는다. 마이 요약의 하루 목표 칸은 Coaching 계획의 목표 칼로리를 보인다. 읽지 못하면 “—”를 보인다. 마이·프로필 수정의 프로필 사진 자리에는 회원이 고른 꾸기 그림(고르지 않았으면 정면 그림)을 보인다. 회원은 프로필 수정에서 그림을 눌러 정해진 꾸기 그림 묶음 중 하나를 고른다. 직접 사진을 올리지는 않는다 ([Q-MEMBER-13, Q-MEMBER-14](./requirements/member.md#3-추후-논의해야-하는-사항)).
 
 ---
 
 ## 10. 결정 상태
 
-결정 27개와 추천안은 팀 공유 결정 목록(레포 밖)에 있다. 이 문서에 반영한 것은 1~10번(디자인 담당 결정)이다. 11번 모듈은 ADR-0018로 채택했고, 12~17번 입구와 흐름은 화면 설계와 흐름도에 제안으로 표시했다. 18~27번은 요구사항 문서를 고쳐야 하는 항목이라 여기서는 다루지 않는다.
+결정 27개와 추천안은 팀 공유 결정 목록(레포 밖)에 있다. 이 문서에 반영한 것은 1~10번(디자인 담당 결정)이다. 11번 모듈은 ADR-0018로 채택했다. 12~17번 입구와 흐름은 화면 설계와 흐름도에 제안으로 표시했다. 18~27번은 요구사항 문서를 고쳐야 하는 항목이다. 그래서 여기서는 다루지 않는다.
 
 | 남은 것 | 내용 |
 | --- | --- |
