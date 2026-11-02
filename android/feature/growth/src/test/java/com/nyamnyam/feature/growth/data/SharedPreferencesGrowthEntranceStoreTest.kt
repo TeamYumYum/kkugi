@@ -183,6 +183,70 @@ class SharedPreferencesGrowthEntranceStoreTest {
             assertEquals(emptySet<String>(), SharedPreferencesGrowthEntranceStore(context).read(MEMBER_A).shownBadgeCodes)
         }
 
+    // T1. 로그아웃하면 연출 기억이 남지 않는다(S15P31E101-306)
+    @Test
+    fun signOutClearsEntranceMemory() =
+        runTest {
+            SharedPreferencesGrowthEntranceStore(context).remember(
+                memberId = MEMBER_A,
+                seenOn = LocalDate.of(2026, 10, 21),
+                celebratedWeek = LocalDate.of(2026, 10, 19),
+                dietDays = 7,
+                dietLongestDays = 9,
+            )
+
+            SharedPreferencesGrowthEntranceStore(context).clearOnSignOut()
+
+            assertEquals(
+                EntranceMemory(lastSeenOn = null, celebratedWeek = null),
+                SharedPreferencesGrowthEntranceStore(context).read(MEMBER_A),
+            )
+        }
+
+    // T2. 띄운 뱃지 기록도 지운다. 빈 집합이 아니라 null이어야 과거 뱃지를 다시 띄우지 않는다(S15P31E101-301 설계 결정 3)
+    @Test
+    fun signOutClearsShownBadges() =
+        runTest {
+            SharedPreferencesGrowthEntranceStore(context).rememberShownBadges(MEMBER_A, setOf("DIET_STREAK_3_DAYS"))
+
+            SharedPreferencesGrowthEntranceStore(context).clearOnSignOut()
+
+            assertNull(SharedPreferencesGrowthEntranceStore(context).read(MEMBER_A).shownBadgeCodes)
+        }
+
+    // T3. 로그아웃한 뒤 다른 회원으로 로그인해도 앞 회원의 기억이 남지 않는다
+    @Test
+    fun signOutLeavesNothingForNextMember() =
+        runTest {
+            SharedPreferencesGrowthEntranceStore(context).remember(
+                memberId = MEMBER_A,
+                seenOn = LocalDate.of(2026, 10, 21),
+                celebratedWeek = LocalDate.of(2026, 10, 19),
+                dietDays = 7,
+                dietLongestDays = 9,
+            )
+
+            SharedPreferencesGrowthEntranceStore(context).clearOnSignOut()
+
+            assertEquals(
+                EntranceMemory(lastSeenOn = null, celebratedWeek = null),
+                SharedPreferencesGrowthEntranceStore(context).read(MEMBER_B),
+            )
+        }
+
+    // T4. 여러 번 불려도 결과가 같아야 한다(MemberLocalDataCleaner 규약)
+    @Test
+    fun repeatedSignOutIsSafe() =
+        runTest {
+            SharedPreferencesGrowthEntranceStore(context).clearOnSignOut()
+            SharedPreferencesGrowthEntranceStore(context).clearOnSignOut()
+
+            assertEquals(
+                EntranceMemory(lastSeenOn = null, celebratedWeek = null),
+                SharedPreferencesGrowthEntranceStore(context).read(MEMBER_A),
+            )
+        }
+
     private companion object {
         const val MEMBER_A = 1L
         const val MEMBER_B = 2L

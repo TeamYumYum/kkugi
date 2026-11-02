@@ -24,7 +24,10 @@ abstract class GrowthRepositoryModule {
     @Binds
     abstract fun bindGrowthEntranceStore(store: SharedPreferencesGrowthEntranceStore): GrowthEntranceStore
 
-    /** 탈퇴 때 입장 연출 기억을 지운다(S15P31E101-286 설계 결정 5) */
+    /**
+     * 탈퇴 때 입장 연출 기억을 지운다(S15P31E101-286 설계 결정 5).
+     * 로그아웃과 인증 만료 때도 같은 정리기가 불려 기기에 남은 기억을 비운다(S15P31E101-306).
+     */
     @Binds
     @IntoSet
     abstract fun bindGrowthEntranceCleaner(store: SharedPreferencesGrowthEntranceStore): MemberLocalDataCleaner
