@@ -37,7 +37,7 @@ import javax.inject.Singleton
 
 /**
  * :core가 네트워크를 제공한다(ADR-06). feature의 Repository 구현만 Retrofit 서비스를 받고, ViewModel은 Repository만 받는다
- * (규칙 viewmodel-repository-only). 워치(:wear)는 이 바인딩을 쓰지 않는다(ADR-02, 규칙 wear-no-network).
+ * (규칙 viewmodel-repository-only).
  *
  * 응답은 생성 DTO(ADR-09)를 `NetworkJson`으로 읽고, 보호 API에는 [BearerInterceptor]가 토큰을 싣는다.
  * 보호 API의 401은 [TokenAuthenticator]가 한 번 재발급해 다시 보내고, 로그인 상태는 [AuthSession]이 낸다(S15P31E101-134).

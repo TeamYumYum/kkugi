@@ -2,8 +2,8 @@ import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
-// ADR-05: 단일 :core — 모델·네트워크(Retrofit, ADR-09 생성 DTO)·Room(ADR-03: Workout 테이블만)·디자인 토큰·Data Layer 계약.
-// 폰(:app·feature)과 워치(:wear)가 함께 쓰므로 폰 UI 라이브러리(Material 3)는 두지 않는다
+// ADR-05: 단일 :core — 모델·네트워크(Retrofit, ADR-09 생성 DTO)·Room(ADR-03: Workout 테이블만)·디자인 토큰.
+// 공통 모델·데이터와 디자인 토큰을 두며 폰 UI 라이브러리(Material 3)는 :designsystem에 둔다
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)

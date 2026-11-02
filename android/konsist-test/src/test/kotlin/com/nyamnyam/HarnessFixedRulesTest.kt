@@ -18,19 +18,20 @@ class HarnessFixedRulesTest {
     private val appDir = "app"
     private val coreDir = "core"
     private val featureDir = "feature"
-    private val wearDir = "wear"
+    private val wearDir = ""
+    private val moduleDirs = listOf(appDir, coreDir, featureDir) + listOf(wearDir).filter { it.isNotBlank() }
     private val production = Konsist.scopeFromProduction()
 
     private fun KoFileDeclaration.isIn(dir: String): Boolean = projectPath.replace('\\', '/').trimStart('/').startsWith("$dir/")
 
     private fun filesIn(vararg dirs: String): List<KoFileDeclaration> = production.files.filter { file -> dirs.any { file.isIn(it) } }
 
-    private fun moduleFiles(): List<KoFileDeclaration> = filesIn(appDir, coreDir, featureDir, wearDir)
+    private fun moduleFiles(): List<KoFileDeclaration> = filesIn(*moduleDirs.toTypedArray())
 
     @Test
     fun scopesAreNotEmpty() {
         // 경로 변수가 틀려 범위가 비면 아래 규칙이 모두 거짓 통과한다
-        for (dir in listOf(appDir, coreDir, featureDir, wearDir)) {
+        for (dir in moduleDirs) {
             assertTrue("$dir 의 생산 소스를 찾지 못했다(Konsist 프로젝트 루트 기준 경로)", filesIn(dir).isNotEmpty())
         }
     }
@@ -121,17 +122,6 @@ class HarnessFixedRulesTest {
         // ADR-03: 폰 로컬 저장은 :core의 Workout 테이블만 Room을 쓴다. feature는 온라인 전용이다
         filesIn(featureDir).assertFalse { file ->
             file.imports.any { it.name.startsWith("androidx.room.") }
-        }
-    }
-    // harness:end
-    // harness:rule wear-no-network
-
-    @Test
-    fun wearDoesNotCallNetwork() {
-        // ADR-02: 워치는 서버·인증을 모른다. 폰과는 Data Layer(DataClient·MessageClient)로만 주고받는다
-        val forbiddenPackages = listOf("retrofit2.", "okhttp3.", "io.ktor.")
-        filesIn(wearDir).assertFalse { file ->
-            file.imports.any { imported -> forbiddenPackages.any { imported.name.startsWith(it) } }
         }
     }
     // harness:end

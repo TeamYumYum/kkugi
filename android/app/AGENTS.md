@@ -25,5 +25,5 @@ android 공통 관점 외에 추가 관점은 없다.
 ## 5. 영역 규칙
 
 - `:app`에는 화면 조립, 내비게이션(`NyamNavHost`), DI 루트만 둔다(ADR-0005). 테마는 `:designsystem`에 둔다. `:app`은 테마를 적용만 한다(ADR-0018).
-- release 서명과 버전 코드는 [android/README.md](../README.md)의 "release 빌드와 Play 업로드" 절을 따른다. :wear와 같은 업로드 키로 서명한다. 워치 앱은 폐기가 결정되었고(ADR-0031), `:wear` 모듈 제거는 S15P31E101-350에서 진행한다.
+- release 서명과 버전 코드는 [android/README.md](../README.md)의 "release 빌드와 Play 업로드" 절을 따른다.
 - 릴리스 빌드의 R8과 난독화 확인 방법은 `TODO(확인 필요: proguard-rules.pro가 아직 없다. Android 공통 담당이 정한다)`이다.

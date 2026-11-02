@@ -7,7 +7,7 @@
 리뷰 관점은 영역의 `AGENTS.md`에 있다. **파일을 수정하기 전에 변경 경로에 해당하는 영역 파일을 읽는다.**
 영역 파일은 [web](web/AGENTS.md), [backend](backend/AGENTS.md), [ai](ai/AGENTS.md), [android](android/AGENTS.md)
 (하위에 [app](android/app/AGENTS.md), [core](android/core/AGENTS.md), [designsystem](android/designsystem/AGENTS.md),
-[wear](android/wear/AGENTS.md), [feature](android/feature/AGENTS.md), [konsist-test](android/konsist-test/AGENTS.md))에 있다. 각 영역의 `CLAUDE.md`가
+[feature](android/feature/AGENTS.md), [konsist-test](android/konsist-test/AGENTS.md))에 있다. 각 영역의 `CLAUDE.md`가
 같은 디렉터리의 `AGENTS.md`를 가져오므로, Claude Code는 그 영역의 파일을 읽을 때 영역 규칙을 함께 불러온다.
 `infra/`, `contracts/`, `ml/`, `docs/`에는 영역 파일이 없으므로 5장의 "영역 밖 변경" 규칙을 따른다.
 규칙 문서에 나오는 "Meal 관리자", "백엔드 공통 담당" 같은 역할 이름과 그 역할을 맡은 사람은
@@ -100,8 +100,7 @@ AI가 쓰는 한국어 글에는 [문서 쓰기 컨벤션](convention/writing-co
 디렉터리별 설명은 [루트 README](README.md)에 있다. 경계를 넘는 코드를 작성할 때는 다음 의존 방향을 지킨다.
 
 - Android: `:feature:*`는 `:core`와 폰 전용 공통 UI 모듈 `:designsystem`에만 의존한다. feature 사이에는 의존이 없다.
-  `:wear`는 `:core`에만 의존한다. `:wear`는 `:designsystem`을 쓰지 않는다. 워치는 서버와 인증을 모른다(ADR-0002, ADR-0005, ADR-0018).
-  워치 앱은 폐기가 결정되었다(ADR-0031). `:wear` 모듈 제거는 S15P31E101-350에서 진행하고, 그때까지 위 규칙을 지킨다. 새 기능을 워치에 만들지 않는다.
+  워치 모듈과 폰·워치 연동은 제공하지 않는다(ADR-0031).
 - 클라이언트와 서버: 폰과 웹은 Spring만 호출한다. FastAPI는 Spring의 `infrastructure/ai`만 호출한다.
   FastAPI와 MLflow는 외부에 열지 않는다(ADR-0011).
 - backend 도메인 사이: 상태 변경은 도메인 이벤트로 전파하고, 조회만 다른 도메인의 public service를 호출한다(ADR-0008).

@@ -29,7 +29,7 @@ import javax.inject.Singleton
 
 /**
  * 알림 기기 등록과 받은 알림 표시(REQ-MEMBER-12, 플랜 S15P31E101-363). [PushTokenSource]와 [PushNotificationPoster]는 Firebase와 앱
- * 리소스를 아는 :app이 바인딩한다. 워치(:wear)는 이 바인딩을 쓰지 않는다(ADR-0002).
+ * 리소스를 아는 :app이 바인딩한다.
  */
 @Module
 @InstallIn(SingletonComponent::class)

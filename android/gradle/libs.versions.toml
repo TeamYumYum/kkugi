@@ -16,7 +16,6 @@ compose-bom = "2025.10.01"
 activity-compose = "1.11.0"
 lifecycle = "2.9.4"
 navigation = "2.9.5"
-wear-compose = "1.5.4"
 coroutines = "1.10.2"
 # :core의 네트워크(ADR-05·ADR-09)와 Room(ADR-03: Workout 테이블만)
 retrofit = "2.11.0"
@@ -54,9 +53,6 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
-androidx-wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wear-compose" }
-androidx-wear-compose-material3 = { module = "androidx.wear.compose:compose-material3", version.ref = "wear-compose" }
-androidx-wear-compose-navigation = { module = "androidx.wear.compose:compose-navigation", version.ref = "wear-compose" }
 androidx-hilt-lifecycle-viewmodel-compose = { module = "androidx.hilt:hilt-lifecycle-viewmodel-compose", version.ref = "androidx-hilt" }
 androidx-hilt-work = { module = "androidx.hilt:hilt-work", version.ref = "androidx-hilt" }
 androidx-hilt-compiler = { module = "androidx.hilt:hilt-compiler", version.ref = "androidx-hilt" }
@@ -106,5 +102,5 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 openapi-generator = { id = "org.openapi.generator", version.ref = "openapi-generator" }
 # Room 스키마 JSON 내보내기(S15P31E101-164). 버전은 Room 라이브러리와 같다
 room = { id = "androidx.room", version.ref = "room" }
-# Firebase 설정(ADR-0030 결정 2). :app에만 적용하고 :wear에는 적용하지 않는다
+# Firebase 설정(ADR-0030 결정 2). :app에만 적용한다
 google-services = { id = "com.google.gms.google-services", version.ref = "google-services" }

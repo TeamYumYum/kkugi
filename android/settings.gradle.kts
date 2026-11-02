@@ -21,12 +21,11 @@ dependencyResolutionManagement {
 
 rootProject.name = "nyamnyam"
 
-// ADR-05: :app :wear :core :feature:{member,meal,workout,coaching,growth}, 아키텍처 테스트 전용 :konsist-test
+// ADR-05: :app :core :feature:{member,meal,workout,coaching,growth}, 아키텍처 테스트 전용 :konsist-test
 // ADR-0018: 폰 전용 공통 UI :designsystem
 // ADR-0028: 여러 컨텍스트를 모아 읽기만 하는 홈 화면 :feature:home
 include(
     ":app",
-    ":wear",
     ":core",
     ":designsystem",
     ":feature:member",

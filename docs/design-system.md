@@ -470,7 +470,7 @@ Compose는 기본적으로 작은 버튼의 눌리는 영역을 48dp로 넓혀 �
 | 다크 모드 | 범위 밖. 라이트 고정(결정 8) | 범위 밖. 라이트 고정(결정 8) |
 | 아이콘 | SEED 아이콘 패키지 | 화면 설계에 쓴 약 60개만 SVG로 뽑아 벡터 드로어블로 변환(결정 9) |
 
-레포 결정상 `:core`는 Compose에 의존하지 않고 값만 둔다. 워치 앱에 폰 UI 라이브러리가 들어가지 않게 하기 위해서다. 워치 앱은 2026-11-02에 폐기 결정됐고, 모듈 제거는 S15P31E101-350에서 진행한다.
+레포 결정상 `:core`는 Compose에 의존하지 않고 값만 둔다. 워치 앱에 폰 UI 라이브러리가 들어가지 않게 하려던 결정이다. 워치 모듈은 제거했지만 계층 분리는 유지한다(ADR-0031).
 공통 Compose 컴포넌트는 폰 전용 `:designsystem` 모듈에 둔다. 기능 모듈은 `:core`와 함께 이 모듈에 의존한다 ([ADR-0018](./adr/0018-phone-designsystem-module.md), 결정 11). 모듈은 `android/designsystem`에 있다.
 
 - 토큰 값은 `:core`의 `KkugiColorTokens`, `KkugiTypeTokens`, `KkugiSpacingTokens`, `KkugiRadiusTokens`, `KkugiMotionTokens`에 있다. 이 문서 2장·5.1장의 표와 같은지 `:core` 단위 테스트가 확인한다. 표를 고치면 토큰과 테스트를 같이 고친다.
