@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "supersedes": null,
+  "version": 2,
+  "supersedes": "4804d881b20dbe4990606bd485acc2d84ecd0a84fc98c7917ea76ccaa610a36e",
   "changed_after_results": false,
   "fingerprint": {
     "algorithm": "seal-fp-v1",
@@ -19,7 +19,7 @@
       {"name": "welstory_sds_jamsil_20261030b.seal.json", "sha256": "fc02239b65e14c3d2b3476cd7df1213047c8388eb7e8327ecfda55f5d97171de"}
     ],
     "extract_fields": ["sha256", "upright_rgb_sha256", "dhash"],
-    "extract_sha256": null,
+    "extract_sha256": "fb26df0a4481775683c8307141220c6077397f6d446bf14e4f54521247cfe72d",
     "access_ledger": "~/runs/S15P31E101-427/ledger.jsonl"
   },
   "dev_block": {
@@ -27,7 +27,7 @@
       {"name": "welstory_20261021", "images": 59},
       {"name": "welstory_20261027", "images": 1562}
     ],
-    "list_sha256": null
+    "list_sha256": "899c3bbecd4accc44e29fc1921caf3e2757054b506e4d5537b47adc1fd64750f"
   },
   "known_near": {
     "resolution_file": "plans/vision-data-evidence-plan/d6_review_resolution_20261030.json",
