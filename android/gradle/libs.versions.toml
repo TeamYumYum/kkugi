@@ -38,6 +38,8 @@ coil = "3.3.0"
 work = "2.11.2"
 # 알림(FCM) 기기 등록과 수신(S15P31E101-363, ADR-0030 결정 5). :app에만 쓴다. 플러그인은 app/google-services.json을 읽어 Firebase 설정 리소스를 만든다
 firebase-bom = "35.1.0"
+# 폰 홈 화면 위젯(REQ-HOME-07, ADR-0032). :feature:home에만 쓴다. 1.2.0은 Kotlin 2.0 메타데이터라 Kotlin 2.2.21이 읽는다
+glance = "1.2.0"
 google-services = "4.5.0"
 konsist = "0.17.3"
 junit = "4.13.2"
@@ -58,6 +60,7 @@ androidx-hilt-work = { module = "androidx.hilt:hilt-work", version.ref = "androi
 androidx-hilt-compiler = { module = "androidx.hilt:hilt-compiler", version.ref = "androidx-hilt" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
+androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
 retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }

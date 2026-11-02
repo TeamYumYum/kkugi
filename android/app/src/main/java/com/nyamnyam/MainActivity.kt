@@ -1,5 +1,6 @@
 package com.nyamnyam
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,7 +16,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.nyamnyam.core.auth.AuthSession
+import com.nyamnyam.core.auth.AuthState
 import com.nyamnyam.designsystem.theme.KkugiTheme
+import com.nyamnyam.feature.home.ui.widget.HomeWidgetDestination
+import com.nyamnyam.feature.home.ui.widget.HomeWidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -25,6 +29,13 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var authSession: AuthSession
 
+    /** 폰 홈 화면 위젯 갱신 요청(ADR-0032 결정 4) */
+    @Inject
+    lateinit var widgetUpdater: HomeWidgetUpdater
+
+    /** 위젯을 눌러 열었을 때의 목적지. 시작 흐름이 홈에 닿은 뒤 [NyamNavHost]가 한 번 연다(플랜 S15P31E101-448 D10) */
+    private val widgetDestination = PendingWidgetDestination()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // 꾸기는 라이트 고정이라(결정 8) 상태 표시줄·내비게이션 막대 아이콘을 어둡게 둔다
         enableEdgeToEdge(
@@ -32,10 +43,22 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        // 구성 변경 뒤 아직 처리하지 않은 목적지만 복원한다. 최근 앱 화면에서 다시 열 때는 이전 위젯 Intent를 재사용하지 않는다.
+        widgetDestination.offer(
+            WidgetDestination.initialValue(
+                savedRoute = savedInstanceState?.getString(PENDING_WIDGET_ROUTE),
+                restored = savedInstanceState != null,
+                fromHistory = intent?.flags?.and(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0,
+                incoming = intent?.getStringExtra(HomeWidgetDestination.EXTRA),
+            ),
+        )
         setContent {
             val authState by authSession.state.collectAsState()
             // 시작 화면을 건너뛴 복원(프로세스 재생성)에서도 토큰이 없으면 로그인으로 가도록 처음 한 번 읽는다
             LaunchedEffect(authSession) { authSession.load() }
+            // 로그아웃 정리기는 토큰을 지우기 전에 위젯을 다시 그리므로, 로그아웃 상태가 된 뒤에 한 번 더 그려 안내로 바꾼다(ADR-0032 결정 3)
+            LaunchedEffect(authState) { if (authState is AuthState.SignedOut) widgetUpdater.requestUpdate() }
+            LaunchedEffect(authState) { if (authState is AuthState.SignedIn) widgetUpdater.resumeAfterSignIn() }
             KkugiTheme {
                 // 화면 배경(bg-layer-default)과 기본 글자색(fg-neutral)을 앱 전체에 깐다
                 Surface(
@@ -47,10 +70,32 @@ class MainActivity : ComponentActivity() {
                     // edge-to-edge는 API 35 이상에서 강제되고 그 아래는 enableEdgeToEdge로 켜지므로, 어느 버전에서도 화면이 시스템 바와 겹치지 않게 한다.
                     // 공통 앱바·하단 탭 바도 이 처리를 전제로 만들었다. 상태 표시줄 뒤까지 색을 채우는 화면이 생기면 다시 정한다
                     Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-                        NyamNavHost(authState = authState)
+                        NyamNavHost(authState = authState, widgetDestination = widgetDestination)
                     }
                 }
             }
         }
+    }
+
+    /** 앱이 떠 있을 때 위젯을 누르면 같은 화면이 Intent를 받는다(launchMode singleTop) */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        widgetDestination.offer(intent.getStringExtra(HomeWidgetDestination.EXTRA))
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(PENDING_WIDGET_ROUTE, widgetDestination.route)
+        super.onSaveInstanceState(outState)
+    }
+
+    /** 앱이 화면에서 사라질 때 위젯을 갱신한다. 식사 저장과 운동 변화가 홈 화면에 나왔을 때 반영된다(ADR-0032 결정 4) */
+    override fun onStop() {
+        super.onStop()
+        widgetUpdater.requestUpdate()
+    }
+
+    private companion object {
+        const val PENDING_WIDGET_ROUTE = "pending_widget_route"
     }
 }
