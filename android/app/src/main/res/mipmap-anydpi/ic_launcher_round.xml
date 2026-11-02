@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 런처 아이콘(S15P31E101-446). 전경은 docs/assets/kkugi-character/poses/f-smile.png를 108dp 캔버스의 안전 영역 안에 줄여 넣었다 -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>

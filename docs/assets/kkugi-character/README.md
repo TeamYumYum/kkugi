@@ -72,6 +72,7 @@ docs/assets/kkugi-character/
 | 표면 | 위치 | 이름 |
 | --- | --- | --- |
 | 폰 | `android/designsystem/src/main/res/drawable-nodpi/` | `kkugi_character_<포즈>.png`. Android 리소스 이름에 `-`를 쓸 수 없으므로 `_`로 바꾼다. 예: `f-smile` -> `kkugi_character_f_smile.png` |
+| 폰 런처 아이콘 | `android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/`. `f-smile`을 108dp 캔버스의 안전 영역 안에 얼굴 폭 58dp로 줄여 넣었다. `f-smile`을 고치면 이 전경도 다시 만든다 | `ic_launcher_foreground.png` |
 | 워치 | 두지 않는다. 워치 앱은 2026-11-02에 폐기했다([ADR-0031](../../adr/0031-drop-watch-app-for-widget.md)) | |
 | 웹 | `web/public/kkugi/`. 투명 배경을 남기고 긴 변 480px WebP로 줄인다. 반복 영상은 표 아래에 적었다 | `<포즈>.webp`, 반복 영상 `<포즈>-loop.webm`과 첫 프레임 `<포즈>-poster.webp`, WebKit용 `<포즈>-loop.webp` |
 
