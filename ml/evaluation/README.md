@@ -57,6 +57,29 @@ docker run --rm --cpus 2 -v /tmp/latency:/w python:3.12-slim sh -c \
 
 int8 정확도 손실은 통합 test 전체 사진 기준 0.2%p 안팎이다(`ml/training/README.md` 통합 데이터셋 학습 결과 절).
 
+## 기존 396종 Top1 하락 진단 (`top1_diagnosis/`, S15P31E101-433)
+
+G1(S15P31E101-411)에서 B8의 기존79 S1이 v3보다 낮았던 원인을 나눈다. 판정 수치와 함수는 커밋된 `ml/guard/g2-rules.json`과
+`guard.judge`에서 읽는다. 규칙 파일이 커밋본과 다르면 코드 3, 봉인 경로나 이미 있는 출력은 코드 2로 거부한다.
+결과 JSON과 원장 행은 함께 쓴다. 명령은 `ml/`에서 실행한다.
+
+```bash
+# P1 사전 제한: 411 저장 벡터에서 B8 점수를 396코드로 제한해 다시 센다. 모델 실행 0회
+python -m evaluation.top1_diagnosis.p1 --s411 <411 out-v1> --stage-summary-sha <SHA256> \
+    --out <결과.json> --ledger <원장.jsonl> --run-id <ID>
+
+# P2 크롭 규칙: B8에 v3 크롭 규칙을 적용한 팔과 자기 규칙 팔을 CPU onnxruntime으로 비교한다
+python -m evaluation.top1_diagnosis.p2 --s411 <411 out-v1> --stage-summary-sha <SHA256> \
+    --model <B8 int8 폴더> --rule-model <v3 폴더> --out <결과.json> --ledger <원장.jsonl> --run-id <ID>
+```
+
+- 411 입력은 `s3/receipt.json`과 `stage-summary.json`의 SHA 사슬로 대조하고, 다르면 코드 4다.
+  `stage-summary.json`의 SHA는 411 안의 영수증에 없으므로 `--stage-summary-sha`로 기대값을 넘긴다.
+- P1은 마스크 전 B8·v3 Top1이 411 D1과 음식마다 같아야 진행한다. 군집 하나를 뺀 하위 자료로 불안정을 표시한다.
+- P2의 크롭 규칙은 `preprocess.json`의 크기·보간·EXIF·`training_crop` 항목이고, 정규화는 모델 값을 쓴다.
+  두 규칙이 같으면 한 번만 추론한다. 자기 규칙 팔은 411 벡터와 대조해 재현 여부를 낸다.
+- P3(깨끗한 공통 test 진단 절반)와 P4(사전 보정)는 분할 v2(S15P31E101-432) 동결 뒤에 더한다.
+
 ## 품질 게이트 (`gate.py`, ADR-11, REQ-ADMIN-11·12)
 
 ```
