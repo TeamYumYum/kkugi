@@ -3,7 +3,7 @@
 | 항목 | 값 |
 |---|---|
 | 상태 | 초안 (제안). 백엔드 공통 담당과 각 컨텍스트 관리자 확정 전 |
-| 범위 | MySQL 업무 DB(Spring만 쓰기). 폰·워치 Room은 11장에서 범위만 적는다 |
+| 범위 | MySQL 업무 DB(Spring만 쓰기). 폰 Room은 11장에서 범위만 적는다 |
 | 관련 | [기획서 3.1·5.2](../renewal/plan.md), [스키마 규칙](./schema-rules.md), [ADR-0003](../adr/0003-phone-offline-workout-only.md)(ADR-0014·0023으로 대체), [ADR-0023](../adr/0023-phone-offline-write-workout-only.md), [ADR-0007](../adr/0007-backend-feature-package.md), [ADR-0008](../adr/0008-domain-events.md), [ADR-0011](../adr/0011-mlflow-and-ai-ml-split.md), [ADR-0013](../adr/0013-rest-fcm-sse.md) |
 
 논리 모델이므로 타입은 뜻만 적는다. 물리 타입·길이·인덱스 이름은 [스키마 규칙](./schema-rules.md)을 따른다.
@@ -85,7 +85,7 @@ erDiagram
 - `REVIEW`는 Play 심사용 테스트 계정이다. `provider_user_id`는 늘 `test`이고 비밀번호는 저장하지 않는다(인증 설계 5.7절, S15P31E101-312).
 - `member_profile`의 항목과 값은 요구사항 Q-MEMBER-04의 결정을 따른다. 성별, 생년월일, 활동량, 건강 목표는 목표 칼로리 산식(`ai/docs/nutrition-calculation.md`)의 입력과 같은 값을 쓴다. 활동량은 온보딩 필수 항목이다(Q-MEMBER-04 결정, 2026-10-19). 키·몸무게·생년월일의 범위는 Q-MEMBER-12를 따른다. 닉네임은 `member.nickname`에 둔다.
 - 탈퇴(REQ-MEMBER-10)하면 `member`는 `DEACTIVATED`와 `deactivated_at`을 남기고 `nickname`·`onboarded_at`을 비운다. 같은 회원의 `member_profile`과 `social_account` 행은 지운다. 회원 행은 다른 도메인이 쓰는 회원 ID의 주인이라 지우지 않는다(S15P31E101-282).
-- `member.role`은 관리자 화면 접근(REQ-MEMBER-13, MVP3)에 쓴다. 마이그레이션을 한 번으로 끝내기 위해 첫 테이블부터 둔다. 관리자 지정 방법은 Q-MEMBER-11에서 정한다.
+- `member.role`은 관리자 화면 접근(REQ-MEMBER-13, 관리자 별도 트랙)에 쓴다. 마이그레이션을 한 번으로 끝내기 위해 첫 테이블부터 둔다. 관리자 지정 방법은 Q-MEMBER-11에서 정한다.
 - `member_device`는 폰 하나에 행 하나다. `install_id`와 `fcm_token`이 각각 유일하고, 같은 폰의 새 등록은 주인과 토큰을 덮어쓴다. 탈퇴하면 그 회원의 행을 지운다(REQ-MEMBER-12, Q-MEMBER-15, [Member 모델](./models/member.md) 2.2절, S15P31E101-361).
 - 인증 토큰·블랙리스트는 Redis에 둔다 (가정). 테이블 없음.
 
@@ -189,7 +189,7 @@ erDiagram
 
 ## 4. Workout
 
-소유 B. 폰 운동 기록은 MVP1, 워치 기록과 소모 칼로리·PR은 MVP2다. 서버 테이블이며 Room 스키마는 11장.
+소유 B. 폰 운동 기록은 MVP1, 소모 칼로리·PR은 MVP2다. 워치 기록은 폐기했다(2026-11-02, [ADR-0031](../adr/0031-drop-watch-app-for-widget.md)). 서버 테이블이며 Room 스키마는 11장.
 
 `exercise`는 구현되어 있다. 나머지는 2026-10-19 Workout 결정에 맞춰 보완한 논리 설계 후보이며 아직 DB에 적용하지 않았다. 물리 컬럼·외래 키·삭제 방식·트랜잭션 경계·API 형식은 후속 구현 플랜에서 검토한다. 특히 기존의 날짜가 있는 `routine`과 목표값 하나를 공유하는 `routine_exercise`를 그대로 구현하지 않는다. 규칙은 [Workout 모델](./models/workout.md), 범위는 [구현 범위 검토](./workout-scope.md)를 따른다.
 
@@ -344,9 +344,9 @@ erDiagram
 - 완료 저장 네 테이블은 S15P31E101-115의 승인 설계를 반영한다. START와 PERFORMED로 원래 구성과 종료 당시 구성을 분리한다. 상태·수치 범위는 CHECK로 보조하고 완료 세트 최소 하나·종료 시각·내용 비교는 도메인 객체가 검증한다. 귀속일은 저장하지 않는다. 시각은 공통 Asia/Seoul·LocalDateTime·DATETIME(6)을 따른다.
 - `workout_session.created_at`은 서버에 처음 저장한 시각이고 재전송으로 바뀌지 않는다. Coaching 주간 운동 판정은 이 값이 그 주 안(다음 월요일 00:00 전)인 기록만 자동 인정한다(정책 1장 8, S15P31E101-259). 그래서 JVM 시간대에 맡기지 않고 저장 서비스의 한국 시간 시계 값을 넣는다. 스키마 규칙 3장의 `@CreationTimestamp` 대신 entity가 직접 채우는 예외다.
 - 회원이 탈퇴하면(`MemberWithdrawn`) 그 회원의 `routine_schedule` → `workout_record_set` → `workout_record_exercise` → `workout_record` → `workout_session` → `routine_set_target` → `routine_exercise` → `routine`을 한 트랜잭션에서 물리 삭제한다. `workout_session`은 `deleted_at`이 있는 최소 표식 행까지 지우므로, 위의 "삭제된 UUID는 재생성하지 않는다"는 탈퇴 회원에게는 적용되지 않는다. `exercise`는 지우지 않는다. 연쇄 삭제는 쓰지 않는다(S15P31E101-284, Q-NF-04).
-- 세션은 항상 폰이 업로드한다. 워치 전용 테이블은 없다(ADR-0002).
-- `adjustment`는 Coaching이 FastAPI에서 받은 결정을 Workout이 저장한 것이다. 전달 경로는 미결(요구사항 Coaching REQ-COACH-07).
-- `personal_record`·`adjustment`·심박·칼로리·볼륨 칸은 기존 MVP2 초안이다. 세 가지 기록 방식에 맞는 PR·볼륨과 조정 계약을 이번 도식으로 확정하지 않는다(Q-WORKOUT-12·18·20·25). 실제 운동일의 집계 기준도 Q-WORKOUT-24에서 정한다.
+- 세션은 항상 폰이 업로드한다. 워치 앱은 폐기했으므로 워치 전용 테이블은 없다([ADR-0031](../adr/0031-drop-watch-app-for-widget.md)).
+- `adjustment`는 루틴 조정 결정을 저장하려던 이전 초안이다. REQ-COACH-07과 루틴 조정은 폐기했다(2026-11-02, S15P31E101-444). 이 도식의 `adjustment`는 현행 구현 대상이 아니다.
+- `personal_record`·`adjustment`·심박·칼로리·볼륨 칸은 기존 MVP2 초안이다. 심박은 워치와 함께 폐기했다(2026-11-02). 세 가지 기록 방식에 맞는 PR·볼륨과 조정 계약을 이번 도식으로 확정하지 않는다(Q-WORKOUT-12·18·20·25). 실제 운동일의 집계 기준도 Q-WORKOUT-24에서 정한다.
 
 
 110은 exercise의 기록 기준 두 칸을 확장한다. 기존 미이관 비활성 행은 두 값 모두 null일 수 있으나, 제공 중인 262개는 모두 유효한 조합을 가진다. CHECK는 두 값 모두 null 또는 무게·횟수와 일반/추가/보조, 횟수·시간과 중량 없음만 허용한다. 기본값·전체 NOT NULL·ID 변경은 없다. 두 칸은 별도 애그리거트가 아니라 종목 기록 기준 값 객체의 저장 표현이다.
@@ -496,7 +496,7 @@ erDiagram
 - 회원이 탈퇴하면(`MemberWithdrawn`) 네 테이블에서 그 회원의 행을 모두 지운다. `growth_member_lock`을 먼저 잠그고 다른 세 테이블을 지운 뒤 잠금 행을 마지막에 지운다. 탈퇴 뒤 늦게 도착한 판정은 잠금 안에서 탈퇴를 확인하고 행을 다시 만들지 않는다(Q-NF-04, S15P31E101-285, [모델 문서](./models/growth.md) 3장).
 - 판정 기록 테이블에 `growth_` 접두사를 붙였다. Coaching의 하루 목표 달성 판정(`daily_goal.is_achieved`)과 이름이 헷갈리지 않게 하려는 것이다(스키마 규칙 1장 "충돌할 때만 접두사").
 
-### MVP3 식단 마일스톤 저장
+### MVP2 식단 마일스톤 저장
 
 식단 마일스톤 네 종류의 정의와 회원의 최초 획득 사실을 저장한다(S15P31E101-298). 첫 식사·운동 기록 연동, 운동 마일스톤과 PR, 기존 회원 전체 소급 실행은 별도 후속이다. 지급 자격과 날짜 정책은 [요구사항 3.1절](../requirements/growth.md)을 따른다.
 
@@ -588,11 +588,11 @@ erDiagram
 2. 같은 MR에서 마이그레이션 파일과 entity를 바꾼다([스키마 규칙 7장](./schema-rules.md)).
 3. backend 영역 엄격 판정(트리거 1)이다. 마이그레이션 파일이 있으므로 백엔드 공통 담당 승인 후 병합한다.
 
-## 11. 폰·워치 Room (범위만)
+## 11. 폰 Room (범위만)
 
 - Workout의 기존 Room은 세션·세트·업로드 상태(`pending_upload`)를 두고 `client_uuid`를 서버와 공유한다. 오프라인 기록은 운동만 지원한다. ADR-0003의 제한을 [ADR-0014](../adr/0014-offline-meal-and-current-product-scope.md)가 한때 식단 촬영까지 넓혔지만 [ADR-0023](../adr/0023-phone-offline-write-workout-only.md)이 다시 운동으로 한정했고, 식사는 기기에 보관하지 않는다.
 - 위 문장의 세션·세트·업로드 상태는 구현할 범위다. 현재 폰의 세션 엔티티는 식별자·시작 시각·업로드 상태만 있는 자리표시이며 세트 보존은 아직 구현되지 않았다.
 - 2026-10-19 결정으로 폰에 전체 카탈로그의 이름·부위·장비, 전체 루틴과 앞으로의 일정도 읽기 사본으로 보관한다. 루틴·일정 쓰기는 온라인에서만 하고 오프라인에서는 세션의 수행 내용을 바꾼다. 다른 도메인의 오프라인 쓰기를 넓히는 결정은 아니다.
 - 진행 중 세션의 시작 구성·세트별 목표·실제 수행값·건너뜀·진행 위치·휴식 종료 시각을 기기 재시작 뒤에도 복구해야 한다. 저장할 객체·테이블·트랜잭션과 스키마 버전은 Android 공통 담당과 후속 구현에서 정한다. 위 서버 도식이 Room의 물리 스키마는 아니다.
-- 워치 Room은 세션·세트를 로컬에 먼저 쓰고 폰 연결 시 Data Layer로 넘긴다(ADR-0002).
+- 워치 Room은 워치 앱 폐기로 두지 않는다(2026-11-02, [ADR-0031](../adr/0031-drop-watch-app-for-widget.md)). 모듈 제거는 S15P31E101-350에서 진행한다.
 - 스키마 내보내기, 버전 규칙, 마이그레이션 테스트 방식은 [android/core/AGENTS.md 5장](../../android/core/AGENTS.md)에 정했다(S15P31E101-164).

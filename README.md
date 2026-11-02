@@ -1,7 +1,7 @@
 # 꾸기(Kkugi)
 
 > 사용자가 기록하는 앱이 아니라, **꾸기가 미리 준비해 두고 사용자는 확인만 하는** AI 건강 코치.
-> Android 폰과 Wear OS가 주 무대이고, 웹은 대시보드·관리자다.
+> Android 폰이 주 무대이고, 웹은 랜딩 페이지와 관리자다. 워치 앱은 폐기하고 폰 홈 화면 위젯으로 바꿨다(ADR-0031).
 > 냠냠코치(NyamNyam) v1을 리뉴얼한 프로젝트다. 기획서와 코드 패키지(`com.nyamnyam`)에는 이전 이름이 남아 있다. Android 앱 ID(`applicationId`)는 `com.kkugi`다.
 
 - 기획서: [docs/renewal/plan.md](docs/renewal/plan.md) — 기능·여정·아키텍처(5장)·팀과 일정(6장)
@@ -14,9 +14,9 @@
 
 | 디렉터리 | 표면 | 내용 | 안내 |
 |---|---|---|---|
-| `android/` | Android 폰 + Wear OS | `:app` `:wear` `:core` `:designsystem` `:feature:{member,meal,workout,coaching,growth,home}` (ADR-01·05·18·28) | [android/README.md](android/README.md) |
+| `android/` | Android 폰 (+ 폐기 예정 Wear OS) | `:app` `:wear` `:core` `:designsystem` `:feature:{member,meal,workout,coaching,growth,home}` (ADR-01·05·18·28). `:wear`는 폐기가 결정되었고(ADR-0031), 제거는 S15P31E101-350에서 진행한다 | [android/README.md](android/README.md) |
 | `backend/` | Spring Boot | `domain/{…}/{presentation,application,model,infrastructure}` · `global/` · 공통 `infrastructure/` (ADR-0021·0008) | [backend/README.md](backend/README.md) |
-| `web/` | React + Vite | 대시보드·관리자, `generated/` API 타입 (ADR-10) | [web/README.md](web/README.md) |
+| `web/` | React + Vite | 랜딩 페이지·관리자, `generated/` API 타입 (ADR-10) | [web/README.md](web/README.md) |
 | `ai/` | FastAPI | 추론 전용(Vision · Claude 코칭), Spring만 호출 (ADR-11) | [ai/README.md](ai/README.md) |
 | `ml/` | 학습·평가 | datasets · training · evaluation · registry, MLflow (ADR-11) | [ml/README.md](ml/README.md) |
 | `contracts/` | API 계약 | `openapi.json` · `ai-openapi.json` — 빌드 산출물, 손 편집 금지 (ADR-09) | — |

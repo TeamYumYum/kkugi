@@ -48,11 +48,8 @@
 | 운동 세션(Workout Session) | 운동 시작부터 종료까지의 수행 기록 묶음이다. 시작 당시 구성과 세트별 목표, 실제 수행값·건너뜀·시각·결과를 담는다. 시작 후 루틴을 수정·삭제해도 구성은 보존한다. | [Workout: REQ-WORKOUT-09·15·17·28](./requirements/workout.md) |
 | 운동 세트(Workout Set) | 종목의 기록 방식에 따라 무게·횟수, 횟수만, 시간만을 묶는 단위다. 목표와 실제 수행값을 구분한다. 종료 전에는 완료를 취소하거나 수정할 수 있다. | [Workout: REQ-WORKOUT-02·12·15](./requirements/workout.md) |
 | 운동 시간(Workout Duration) | 시작부터 종료까지의 경과 시간이다. 휴식과 앱을 닫아 둔 시간을 포함한다. 일시정지는 없다. | [Workout: REQ-WORKOUT-17](./requirements/workout.md) |
-| 세션 소유권(Session Ownership) | 진행 중인 운동의 세트를 기록하거나 고칠 수 있는 기기를 구분하는 개념이다. 한 기기에서 운동을 시작하면 다른 기기에서는 그 운동을 보기만 한다. 거의 동시에 시작한 경우의 선택 기준은 미결이다. | [Workout: REQ-WORKOUT-10, Q-WORKOUT-07](./requirements/workout.md) |
 | 볼륨(Volume) | 중량·횟수 세트의 무게와 횟수의 곱을 합산하는 수행량 지표다. 미수행 세트는 제외하며 부분 수행 후 건너뛴 종목의 완료 세트는 포함한다. 덤벨·편측·맨몸·보조 중량·시간 기록의 환산·제외 기준은 아직 정하지 않았다. | [Workout: REQ-WORKOUT-23, Q-WORKOUT-25](./requirements/workout.md) |
 | 개인 최고 기록(PR, Personal Record) | 한 운동 종목에서 세운 개인 최고 기록이다. 세션의 볼륨이나 목표 무게와 구분하며, 최고 기록을 판정하는 기준은 미결이다. | [Workout: REQ-WORKOUT-23·31, Q-WORKOUT-18](./requirements/workout.md) |
-| 루틴 조정(Routine Adjustment) | 실제 운동 결과를 바탕으로 다음 운동일의 목표 무게나 볼륨을 바꾸는 일이다. 끝난 운동 기록을 편집하는 동작과 구분한다. | [Workout: REQ-WORKOUT-26·27](./requirements/workout.md), [Coaching: REQ-COACH-07](./requirements/coaching.md) |
-| 심박 요약(Heart Rate Summary) | 운동 세션의 평균·최대 심박을 담은 결과다. 운동 중 심박 변화 전체를 저장하거나 폰에 실시간으로 보여주는 기능과 구분한다. | [Workout: REQ-WORKOUT-16, 범위](./requirements/workout.md) |
 
 표 칸에 담지 못한 설명은 다음과 같다. 항목 이름은 표의 용어와 같다.
 
@@ -66,7 +63,7 @@
 | 하루 목표(DailyGoal) | 특정 날짜에 적용되는 목표 칼로리다. Program의 기준을 따른다. Program이 조정돼도 지난 날짜의 목표는 바뀌지 않는다(Q-COACH-03). | [Coaching: REQ-COACH-03, Q-COACH-03](./requirements/coaching.md) |
 | 남은 칼로리(Remaining Calories) | 목표 칼로리에 운동 소모 칼로리를 더하고 섭취 칼로리를 뺀 값이다. 목표 칼로리 자체와 구분한다. 운동 기록이 반영되면 값이 달라질 수 있다. | [Coaching: REQ-COACH-04·06](./requirements/coaching.md) |
 | 체중 기록(Weight Record) | 측정 시점마다 남기는 몸무게 기록이다. 현재 회원 정보를 담는 프로필과 구분한다. 기록이 쌓이면 체중 추세를 계산하는 근거가 된다. | [Coaching: REQ-COACH-10](./requirements/coaching.md), [Member: REQ-MEMBER-08](./requirements/member.md) |
-| 체중 추세(Weight Trend) | 여러 체중 기록으로 파악하는 변화 방향이다. 한 번 측정한 몸무게와 구분하며, 목표 칼로리를 다시 조정할지 판단하는 근거다. 계산·조정 기준은 미결이다. | [Coaching: REQ-COACH-10·14, Q-COACH-07·08](./requirements/coaching.md) |
+| 체중 추세(Weight Trend) | 여러 체중 기록으로 파악하는 변화 방향이다. 한 번 측정한 몸무게와 구분하며, 목표 칼로리를 다시 조정할지 판단하는 근거다. 계산·조정 기준은 미결이고, 기능은 보류다(2026-11-02). | [Coaching: REQ-COACH-10·14, Q-COACH-07·08](./requirements/coaching.md) |
 | 스트릭(Streak) | 목표 달성이 연속으로 이어진 정도를 나타내는 공통 이름이다. 식단은 하루 목표를 기준으로 한 일 단위, 운동은 주간 운동 목표를 기준으로 한 주 단위의 별도 값이라서 서로 합산하지 않는다. 누적 기록 횟수와 구분한다. | [Growth: REQ-GROWTH-06·07·13](./requirements/growth.md), [Coaching: REQ-COACH-11·16](./requirements/coaching.md) |
 | 식단 스트릭(Diet Streak) | 하루 목표를 달성한 날이 연속으로 이어진 일수다. 하루 목표 달성은 운동 소모 칼로리를 반영한 목표 칼로리의 허용 범위 안에 드는 것이다. 끼니 수는 기준이 아니다. | [Growth: REQ-GROWTH-06·07](./requirements/growth.md), [Coaching: REQ-COACH-11](./requirements/coaching.md) |
 | 운동 스트릭(Workout Streak) | 주간 운동 목표를 달성한 주가 연속으로 이어진 주수다. 최초 목표 설정 주는 인정 운동 1회로 달성한다. 운동 횟수 자체와 구분한다. | [Growth: REQ-GROWTH-07·13](./requirements/growth.md), [Coaching: REQ-COACH-16](./requirements/coaching.md) |
@@ -97,12 +94,12 @@
 
 | 용어 | 이 프로젝트에서의 의미 | 기준 문서 |
 | --- | --- | --- |
-| 표면(Surface) | 폰, 워치, 웹, Spring, FastAPI·ml처럼 배포와 기술 기반을 구분하는 단위다. Member나 Meal 같은 제품 도메인과 구분한다. | [ADR-0024](./adr/0024-context-manager-ownership.md) |
+| 표면(Surface) | 폰(홈 화면 위젯 포함), 웹(랜딩 페이지·관리자), Spring, FastAPI·ml처럼 배포와 기술 기반을 구분하는 단위다. Member나 Meal 같은 제품 도메인과 구분한다. 워치는 2026-11-02에 폐기했다. | [ADR-0024](./adr/0024-context-manager-ownership.md), [ADR-0031](./adr/0031-drop-watch-app-for-widget.md) |
 | 컨텍스트 관리자(Context Manager) | 한 컨텍스트의 기능을 폰·백엔드·마이그레이션까지 개발하고, 그 컨텍스트의 개념과 공개 이벤트·조회·API를 지키는 팀원이다. 다른 컨텍스트의 변경이 자기 컨텍스트에 영향을 줄 때 리뷰한다. 제품의 관리자(Admin 사용자)와 다르다. | [역할 분배](./roles.md), [ADR-0024](./adr/0024-context-manager-ownership.md) |
 | 공통 경로 담당(Shared Path Owner) | `:core`, `global/`, `infra/`처럼 어느 컨텍스트에도 속하지 않는 공용 경로를 관리하는 팀원이다. 그 경로를 바꾸는 MR을 리뷰한다. | [역할 분배](./roles.md) |
 | 트랙 담당(Track Owner) | Web, AI·ML처럼 컨텍스트가 아닌 표면이나 능력을 만드는 팀원이다. 각 컨텍스트의 기능을 붙일 때 그 컨텍스트 관리자의 리뷰를 받는다. | [역할 분배](./roles.md) |
-| 보조 앱(Companion) | 워치가 폰을 통해 루틴을 받고 기록을 서버에 전달하는 앱 방식이다. 폰과 잠시 연결되지 않아도 운동할 수 있다. 하지만 서버와 직접 통신하는 독립 앱을 뜻하지는 않는다. | [ADR-0002](./adr/0002-watch-companion-offline-first.md), [ADR-0014](./adr/0014-offline-meal-and-current-product-scope.md) |
-| 꾸기(Kkugi) | 두 가지 뜻으로 쓴다. 제품 이름으로서의 꾸기는 이 서비스 전체(폰·워치·웹·서버)를 가리킨다. 캐릭터로서의 꾸기는 홈에서 기록에 반응하는 마스코트(뻐꾸기)를 가리킨다. | [루트 README](../README.md), [공통: REQ-HOME-01](./requirements/common.md) |
+| 꾸기(Kkugi) | 두 가지 뜻으로 쓴다. 제품 이름으로서의 꾸기는 이 서비스 전체(폰·홈 화면 위젯·웹·서버)를 가리킨다. 캐릭터로서의 꾸기는 홈에서 기록에 반응하는 마스코트(뻐꾸기)를 가리킨다. | [루트 README](../README.md), [공통: REQ-HOME-01](./requirements/common.md) |
+| 홈 화면 위젯(Home Screen Widget) | 회원이 앱을 열지 않아도 볼 수 있게 폰 홈 화면에 두는 꾸기 위젯이다. 앱 안의 홈 화면과 구분한다. 보여 줄 내용은 미결이다. | [공통: REQ-HOME-07](./requirements/common.md), [ADR-0031](./adr/0031-drop-watch-app-for-widget.md) |
 
 표 칸에 담지 못한 설명은 다음과 같다. 항목 이름은 표의 용어와 같다.
 
@@ -121,3 +118,7 @@
 | 홈 담당(Home Owner) | 한 표면의 공통 기반을 관리하던 담당자였다. 그 표면의 모든 변경을 리뷰했다. 지금은 컨텍스트 관리자와 공통 경로 담당이 이 역할을 나누어 맡는다. | [ADR-0024](./adr/0024-context-manager-ownership.md) |
 | 수직 소유(Vertical Ownership) | ADR-0012에서 A~F 한 사람이 도메인 하나의 폰·백엔드·마이그레이션을 맡던 방식이었다. 지금은 컨텍스트 관리자가 같은 범위를 맡는다. | [ADR-0024](./adr/0024-context-manager-ownership.md) |
 | 타일(Tile) | 워치 홈에서 Streak과 칼로리를 보여주는 읽기 전용 카드였다. 워치 앱의 운동 기록 화면과 구분한다. 현행 범위에서는 제공하지 않는다. | [Growth: REQ-GROWTH-11](./requirements/growth.md) |
+| 세션 소유권(Session Ownership) | 진행 중인 운동의 세트를 기록하거나 고칠 수 있는 기기를 구분하던 개념이었다. 한 기기에서 운동을 시작하면 다른 기기에서는 그 운동을 보기만 했다. 폰과 워치를 함께 쓰는 경우를 전제로 했다. | 폐기(2026-11-02). 워치 기능 폐기. [Workout: REQ-WORKOUT-10, 폐기한 항목](./requirements/workout.md), [ADR-0031](./adr/0031-drop-watch-app-for-widget.md) |
+| 루틴 조정(Routine Adjustment) | 실제 운동 결과를 바탕으로 다음 운동일의 목표 무게나 볼륨을 바꾸는 일이었다. 끝난 운동 기록을 편집하는 동작과 구분했다. | 폐기(2026-11-02). MVP2 범위에서 제외. [Workout: REQ-WORKOUT-26·27, 폐기한 항목](./requirements/workout.md), [Coaching: REQ-COACH-07](./requirements/coaching.md) |
+| 심박 요약(Heart Rate Summary) | 워치로 측정한 운동 세션의 평균·최대 심박을 담은 결과였다. 운동 중 심박 변화 전체를 저장하거나 폰에 실시간으로 보여주는 기능과 구분했다. | 폐기(2026-11-02). 워치 기능 폐기. [Workout: REQ-WORKOUT-16, 폐기한 항목](./requirements/workout.md), [ADR-0031](./adr/0031-drop-watch-app-for-widget.md) |
+| 보조 앱(Companion) | 워치가 폰을 통해 루틴을 받고 기록을 서버에 전달하는 앱 방식이었다. 폰과 잠시 연결되지 않아도 운동할 수 있었다. 서버와 직접 통신하는 독립 앱을 뜻하지는 않았다. | 폐기(2026-11-02). 워치 앱 폐기. [ADR-0031](./adr/0031-drop-watch-app-for-widget.md), [ADR-0002](./adr/0002-watch-companion-offline-first.md) |

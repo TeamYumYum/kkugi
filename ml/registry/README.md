@@ -27,4 +27,4 @@ python ml/registry/register.py --run-id <run_id> --gate-json ...
 ADR-11 문구대로 stage로 시작한다. alias로 전환할지는 결정이 필요한 항목이다.
 MLflow 3에서는 파일 저장소(`./mlruns`)가 막혀 있다. 그래서 sqlite 이상을 쓴다.
 
-할 일(별도 트랙, MVP3 데모 전): 승격 스크립트(수동 실행), alias 전환 결정.
+별도 트랙의 남은 작업은 승격 스크립트와 alias 전환 결정이다. 완료 시점은 별도로 정한다.

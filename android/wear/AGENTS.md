@@ -3,11 +3,13 @@
 이 문서는 `android/wear/`(Wear OS 앱)에만 해당하는 내용을 정한다. android 공통 규칙은 [android/AGENTS.md](../AGENTS.md)에
 있으며, 이 문서보다 먼저 읽는다.
 
+워치 앱은 폐기가 결정되었다([ADR-0031](../../docs/adr/0031-drop-watch-app-for-widget.md)). 워치 대신 폰 홈 화면 위젯을 만든다. 모듈 제거는 S15P31E101-350에서 진행한다.
+그때까지 아래 규칙과 검증을 지킨다. 이 모듈에 새 기능을 만들지 않는다. 워치 요구사항(REQ-WORKOUT-07·08·10·11·16·18·19)은 폐기되었다.
+
 ## 1. 기준 문서
 
-- [요구사항 Workout](../../docs/requirements/workout.md): Workout Mode나 세션 동기화를 구현할 때 읽는다.
-- [ADR-0002](../../docs/adr/0002-watch-companion-offline-first.md): 워치가 서버나 폰과 통신하는 방식을 바꿔야 할 것 같을 때 읽는다.
-- [기술 설계 폴더](../../docs/design/README.md): Data Layer 메시지 형식을 정하거나 바꿀 때 읽는다. 동기화 설계가 들어올 예정이다.
+- [ADR-0031](../../docs/adr/0031-drop-watch-app-for-widget.md): 이 모듈을 고치거나 지우기 전에 읽는다. 워치 앱 폐기와 영향받는 문서 목록이 있다.
+- [ADR-0002](../../docs/adr/0002-watch-companion-offline-first.md): 남아 있는 코드가 따르던 Companion 구조를 확인할 때 읽는다. ADR-0031로 대체되었다.
 
 ## 2. 검증
 

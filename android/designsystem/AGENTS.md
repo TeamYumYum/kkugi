@@ -24,6 +24,7 @@ android 공통 관점에 더하여, 공통 컴포넌트가 디자인 규격의 �
 ## 5. 영역 규칙
 
 - 이 모듈은 폰 전용이다. `:wear`는 이 모듈을 의존하지 않는다(ADR-0018). `:wear/build.gradle.kts`에 의존을 선언하지 않는 것으로 막는다.
+  워치 앱은 폐기가 결정되었고(ADR-0031), 이 규칙은 `:wear` 모듈을 제거할 때까지(S15P31E101-350) 유지한다.
 - 색, 글자, 간격 값의 원본은 `:core`의 토큰 객체(`Kkugi*Tokens`)다. 이 모듈은 그 값을 `KkugiTheme`과 Material 3 테마로 연결한다.
   화면 코드에 hex 색이나 숫자 크기를 직접 쓰지 않고 `KkugiTheme.colors`, `typography`, `spacing`, `radius`를 쓴다.
 - 아이콘(`res/drawable/kkugi_ic_*.xml`, `icon/KkugiIcons.kt`)은 화면 설계 HTML의 SEED 아이콘 path를 스크립트로 옮긴 것이다. 아이콘을 추가할 때도

@@ -10,7 +10,7 @@
   - `src/api/`에 함수를 추가하거나 응답과 오류를 처리할 때: 4·5·11장
   - 인증 가드나 쿠키를 다룰 때: 6장(가정)
 - [요구사항 명세](../docs/requirements/README.md): 화면을 구현할 때 읽는다. 관리자 화면은 [Admin / ML 플랫폼](../docs/requirements/admin-ml.md)을 본다.
-  대시보드는 해당 도메인 파일과 [공통](../docs/requirements/common.md)을 본다.
+  랜딩 페이지는 [공통 요구사항](../docs/requirements/common.md)의 REQ-WEB-01을 본다. 회원용 웹 대시보드는 폐기했다(2026-11-02, S15P31E101-444).
 - [src/generated/README.md](src/generated/README.md): 생성 타입을 처음 쓰거나 재생성할 때 읽는다.
 - [ADR-0010](../docs/adr/0010-web-react-vite.md): 새 화면이나 폴더를 추가하기 전에 읽는다. 화면 수의 상한이 있다.
 
