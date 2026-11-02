@@ -13,6 +13,10 @@ import java.time.LocalDate
  * @property today 한국 시간 기준 오늘(REQ-NF-06). 서버가 아니라 Repository가 기기 시계로 정한다. 블럭 길과 "오늘" 표시에 쓴다
  * @property badges 서버가 저장해 둔 뱃지 전부. 받지 못한 뱃지도 들어 있고 [GrowthBadge.earnedOn]이 null이다(REQ-GROWTH-08)
  * @property path 날짜별 식단 판정. 블럭 길의 종류를 이 값으로만 정한다(S15P31E101-300 설계 결정 3)
+ * @property workoutDates 운동을 기록한 날(한국 시간). 블럭 윗면에 덤벨을 넣는다(S15P31E101-404 설계 결정 4).
+ * 운동 기록 조회가 실패하면 비어 있다. 비었다는 것이 "운동하지 않았다"를 뜻하지는 않는다
+ * @property weeklyGoalDates 주간 운동 목표를 채운 날(한국 시간). 그 블럭 전체를 황금색으로 바꾼다(설계 결정 5).
+ * 달성한 주인데 서버가 도달일을 주지 않으면 그 주의 날짜가 들어 있지 않다
  */
 data class GrowthSummary(
     val started: Boolean,
@@ -22,6 +26,8 @@ data class GrowthSummary(
     val workoutStreak: WorkoutStreak,
     val badges: List<GrowthBadge> = emptyList(),
     val path: GrowthPath = GrowthPath.EMPTY,
+    val workoutDates: Set<LocalDate> = emptySet(),
+    val weeklyGoalDates: Set<LocalDate> = emptySet(),
 )
 
 /**
@@ -55,16 +61,29 @@ data class GrowthBadge(
  * @property from 판정을 아는 기간의 첫날. 성장 기록이 없으면 null이다
  * @property to 판정을 아는 기간의 마지막 날(오늘). 성장 기록이 없으면 null이다
  * @property days 판정이 있는 날만 담는다. 판정이 아직 없거나 기간 밖인 날은 들어 있지 않다
+ * @property weeklyGoals 주간 운동 목표의 저장 판정. 주 시작일(월요일)로 가른다. 판정이 아직 없는 주는 들어 있지 않다
  */
 data class GrowthPath(
     val from: LocalDate?,
     val to: LocalDate?,
     val days: Map<LocalDate, DayResult>,
+    val weeklyGoals: Map<LocalDate, WeeklyGoal> = emptyMap(),
 ) {
     companion object {
         val EMPTY = GrowthPath(from = null, to = null, days = emptyMap())
     }
 }
+
+/**
+ * Growth에 반영된 주간 운동 목표 판정 하나(`GrowthPathWeekResponse`). 황금 블럭을 만들어도 되는 주인지 가리는 데 쓴다.
+ *
+ * @property achieved 그 주의 목표를 채웠는가. 판정이 없는 주는 [GrowthPath.weeklyGoals]에 아예 없다
+ * @property recovered 명시적 문의 복구로 받은 달성인가. 복구일은 목표 도달일이 아니므로 황금 블럭을 만들지 않는다(설계 모델 6.1)
+ */
+data class WeeklyGoal(
+    val achieved: Boolean,
+    val recovered: Boolean,
+)
 
 /**
  * 식단 스트릭. 하루 목표를 달성한 날이 이어진 일수다(REQ-GROWTH-06·07).

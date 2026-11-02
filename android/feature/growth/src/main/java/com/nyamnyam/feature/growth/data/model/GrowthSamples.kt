@@ -68,6 +68,7 @@ object GrowthSamples {
                     ),
                 ),
             path = path(from = SEPTEMBER_28, to = WEDNESDAY.minusDays(1), missing = setOf(SEPTEMBER_28)),
+            workoutDates = setOf(MONDAY),
         )
 
     /** 온보딩 직후. 식단 스트릭 0일, 운동 스트릭 0주로 시작한다(REQ-GROWTH-01). */
@@ -117,6 +118,8 @@ object GrowthSamples {
                 ),
             workoutStreak = WorkoutStreak(weeks = 3, longestWeeks = 3, lastJudgedWeekStart = MONDAY),
             path = path(from = SEPTEMBER_28, to = WEDNESDAY, missing = setOf(SEPTEMBER_28)),
+            workoutDates = setOf(MONDAY, WEDNESDAY),
+            weeklyGoalDates = setOf(WEDNESDAY),
         )
 
     /** 꾸기를 받기 전(서버 `started: false`). 화면은 [justStarted]와 같게 그린다(플랜 S15P31E101-148 D3). */
