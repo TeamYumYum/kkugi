@@ -34,7 +34,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** 플랜 S15P31E101-249의 인수 테스트 T12에서 T15까지 */
+/** 플랜 S15P31E101-249의 인수 테스트 T12에서 T15까지와 S15P31E101-383의 T4·T5 */
 @RunWith(RobolectricTestRunner::class)
 class MealHomeScreenTest {
     @get:Rule val composeRule = createComposeRule()
@@ -76,6 +76,23 @@ class MealHomeScreenTest {
         composeRule.onNodeWithText("점심").assertExists()
         // 점심 묶음 머리의 합계와 식사 줄의 칼로리
         composeRule.onAllNodesWithText("560kcal").assertCountEquals(2)
+    }
+
+    @Test
+    fun totalShowsTarget() {
+        val total = ZERO.copy(kcal = BigDecimal(1620))
+        setScreen(MealHomeUiState(today = today, day = DailyMeals(today, emptyList(), total, targetKcal = BigDecimal("1850.4"))))
+
+        composeRule.onNodeWithText("1,620 / 1,850kcal").assertExists()
+    }
+
+    @Test
+    fun totalWithoutTarget() {
+        val total = ZERO.copy(kcal = BigDecimal(1620))
+        setScreen(MealHomeUiState(today = today, day = DailyMeals(today, emptyList(), total)))
+
+        composeRule.onNodeWithText("1,620kcal").assertExists()
+        composeRule.onAllNodesWithText("/", substring = true).assertCountEquals(0)
     }
 
     @Test

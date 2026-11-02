@@ -232,7 +232,7 @@ private fun LazyListScope.dayContent(
     day: DailyMeals,
     actions: MealHomeActions,
 ) {
-    item(key = "total") { DayTotal(date = uiState.selectedDate, isToday = uiState.isToday, total = day.total) }
+    item(key = "total") { DayTotal(date = uiState.selectedDate, isToday = uiState.isToday, total = day.total, targetKcal = day.targetKcal) }
     val groups = uiState.groups
     if (groups.isEmpty()) {
         item(key = "empty") { EmptyBlock(isToday = uiState.isToday) }
@@ -356,12 +356,13 @@ private fun DayCell(
     }
 }
 
-/** 하루 합계(`.ml-sum`). 칼로리와 탄수화물·단백질·지방은 서버 합계 그대로다(Q-MEAL-19) */
+/** 하루 합계(`.ml-sum`). 칼로리와 탄수화물·단백질·지방은 서버 합계 그대로다(Q-MEAL-19). 목표가 있으면 "먹은 / 목표kcal"로 보인다(REQ-COACH-03) */
 @Composable
 private fun DayTotal(
     date: LocalDate,
     isToday: Boolean,
     total: Nutrition,
+    targetKcal: BigDecimal?,
 ) {
     val spacing = KkugiTheme.spacing
     val colors = KkugiTheme.colors
@@ -380,7 +381,12 @@ private fun DayTotal(
             color = colors.fgNeutralMuted,
         )
         Text(
-            text = stringResource(R.string.meal_home_kcal, total.kcal.kcalText()),
+            text =
+                if (targetKcal != null) {
+                    stringResource(R.string.meal_home_kcal_with_target, total.kcal.kcalText(), targetKcal.kcalText())
+                } else {
+                    stringResource(R.string.meal_home_kcal, total.kcal.kcalText())
+                },
             modifier = Modifier.padding(top = spacing.x1),
             style =
                 KkugiTheme.typography.t9
