@@ -18,11 +18,18 @@ class InMemoryGrowthEntranceStore(
         dietLongestDays: Int,
     ) {
         memory =
-            EntranceMemory(
+            memory.copy(
                 lastSeenOn = seenOn,
                 celebratedWeek = celebratedWeek ?: memory.celebratedWeek,
                 lastSeenDietDays = dietDays,
                 lastSeenDietLongestDays = dietLongestDays,
             )
+    }
+
+    override suspend fun rememberShownBadges(
+        memberId: Long?,
+        codes: Set<String>,
+    ) {
+        memory = memory.copy(shownBadgeCodes = memory.shownBadgeCodes.orEmpty() + codes)
     }
 }

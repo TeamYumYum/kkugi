@@ -239,6 +239,7 @@ class GrowthHomeViewModelTest {
                     celebratedWeek = LocalDate.of(2026, 10, 19),
                     lastSeenDietDays = 8,
                     lastSeenDietLongestDays = 8,
+                    shownBadgeCodes = setOf("DIET_STREAK_3_DAYS", "DIET_STREAK_7_DAYS"),
                 ),
                 repository.memory,
             )
@@ -274,4 +275,142 @@ class GrowthHomeViewModelTest {
             assertFalse(viewModel.uiState.value.celebrating)
         }
     }
+
+    // T6. 성장 탭을 열면 아직 띄우지 않은 뱃지가 시트로 올라온다(REQ-GROWTH-08)
+    @Test
+    fun announcesUnseenBadgeOnOpen() {
+        runTest {
+            val viewModel = GrowthHomeViewModel(repositoryWithUnseenBadges())
+            advanceUntilIdle()
+
+            // ongoing 표본은 식단 3일(10/17)과 7일(10/21)을 받았다. 먼저 받은 쪽이 올라온다
+            assertEquals(
+                "DIET_STREAK_3_DAYS",
+                viewModel.uiState.value.earnedBadge
+                    ?.code,
+            )
+        }
+    }
+
+    // T7. 띄우는 하나만 기억한다. 도중에 탭을 떠나도 나머지는 다음에 띄운다(설계 결정 5)
+    @Test
+    fun remembersOnlyAnnouncedBadge() {
+        runTest {
+            val repository = repositoryWithUnseenBadges()
+            GrowthHomeViewModel(repository)
+            advanceUntilIdle()
+
+            assertEquals(listOf(setOf("DIET_STREAK_3_DAYS")), repository.rememberedBadgeCodes)
+        }
+    }
+
+    // T8. 시트를 닫으면 남은 뱃지가 이어서 올라온다. 더 없으면 사라진다
+    @Test
+    fun nextBadgeFollowsAfterDismiss() {
+        runTest {
+            val viewModel = GrowthHomeViewModel(repositoryWithUnseenBadges())
+            advanceUntilIdle()
+
+            viewModel.onEarnedBadgeDismissed()
+            advanceUntilIdle()
+            assertEquals(
+                "DIET_STREAK_7_DAYS",
+                viewModel.uiState.value.earnedBadge
+                    ?.code,
+            )
+
+            viewModel.onEarnedBadgeDismissed()
+            advanceUntilIdle()
+            assertNull(viewModel.uiState.value.earnedBadge)
+        }
+    }
+
+    // T9. 성장 조회가 실패하면 획득 사실을 모르므로 아무것도 띄우지 않는다(설계 결정 6)
+    @Test
+    fun loadFailureAnnouncesNothing() {
+        runTest {
+            val repository = repositoryWithUnseenBadges().apply { error = IOException("네트워크") }
+            val viewModel = GrowthHomeViewModel(repository)
+            advanceUntilIdle()
+
+            assertNull(viewModel.uiState.value.earnedBadge)
+            assertTrue(viewModel.uiState.value.hasError)
+            assertEquals(emptyList<Set<String>>(), repository.rememberedBadgeCodes)
+        }
+    }
+
+    // T10. 기억을 읽지 못하면 띄우지도, 본 것으로 적지도 않는다. 읽기 실패를 첫 실행으로 보면 안 보여 준 뱃지를 적어 버린다
+    @Test
+    fun memoryFailureAnnouncesNothing() {
+        runTest {
+            val repository = repositoryWithUnseenBadges().apply { memoryError = IOException("저장소") }
+            val viewModel = GrowthHomeViewModel(repository)
+            advanceUntilIdle()
+
+            assertNotNull(viewModel.uiState.value.content)
+            assertNull(viewModel.uiState.value.earnedBadge)
+            assertEquals(emptyList<Set<String>>(), repository.rememberedBadgeCodes)
+        }
+    }
+
+    @Test
+    fun firstBadgeIsAnnouncedAfterEmptyFirstVisit() =
+        runTest {
+            val repository = FakeGrowthRepository(summary = GrowthSamples.justStarted)
+            GrowthHomeViewModel(repository)
+            advanceUntilIdle()
+            assertEquals(emptySet<String>(), repository.memory.shownBadgeCodes)
+
+            repository.summary = GrowthSamples.ongoing
+            val reopened = GrowthHomeViewModel(repository)
+            advanceUntilIdle()
+            assertEquals(
+                "DIET_STREAK_3_DAYS",
+                reopened.uiState.value.earnedBadge
+                    ?.code,
+            )
+        }
+
+    @Test
+    fun consecutiveDismissalsDoNotRepeatBadges() =
+        runTest {
+            val repository = repositoryWithUnseenBadges()
+            val viewModel = GrowthHomeViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onEarnedBadgeDismissed()
+            viewModel.onEarnedBadgeDismissed()
+            advanceUntilIdle()
+
+            assertNull(viewModel.uiState.value.earnedBadge)
+            assertEquals(listOf(setOf("DIET_STREAK_3_DAYS"), setOf("DIET_STREAK_7_DAYS")), repository.rememberedBadgeCodes)
+        }
+
+    @Test
+    fun collectionNavigationLeavesUnshownBadgeForNextVisit() =
+        runTest {
+            val repository = repositoryWithUnseenBadges()
+            val viewModel = GrowthHomeViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onBadgeCollectionOpened()
+            advanceUntilIdle()
+            assertNull(viewModel.uiState.value.earnedBadge)
+            assertEquals(listOf(setOf("DIET_STREAK_3_DAYS")), repository.rememberedBadgeCodes)
+
+            val reopened = GrowthHomeViewModel(repository)
+            advanceUntilIdle()
+            assertEquals(
+                "DIET_STREAK_7_DAYS",
+                reopened.uiState.value.earnedBadge
+                    ?.code,
+            )
+        }
+
+    /** 받은 뱃지가 둘 있고 아직 하나도 띄우지 않은 상태. 빈 집합이라 "적은 적 없음"(null)과 다르다 */
+    private fun repositoryWithUnseenBadges() =
+        FakeGrowthRepository(
+            summary = GrowthSamples.ongoing,
+            memory = EntranceMemory(lastSeenOn = LocalDate.of(2026, 10, 21), celebratedWeek = null, shownBadgeCodes = emptySet()),
+        )
 }

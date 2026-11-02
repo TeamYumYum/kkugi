@@ -122,6 +122,8 @@ class DefaultGrowthRepository internal constructor(
         dietDays: Int,
         dietLongestDays: Int,
     ) = entranceStore.remember(currentMember.currentMemberId(), seenOn, celebratedWeek, dietDays, dietLongestDays)
+
+    override suspend fun rememberShownBadges(codes: Set<String>) = entranceStore.rememberShownBadges(currentMember.currentMemberId(), codes)
 }
 
 private fun GrowthSummaryResponse.toSummary(today: LocalDate): GrowthSummary =

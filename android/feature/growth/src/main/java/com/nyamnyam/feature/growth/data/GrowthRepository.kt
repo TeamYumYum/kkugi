@@ -25,4 +25,7 @@ interface GrowthRepository {
         dietDays: Int,
         dietLongestDays: Int,
     )
+
+    /** 획득 시트로 띄워 준 뱃지 종류를 기존 기록에 더한다. 하나를 띄울 때마다 부른다(S15P31E101-301 설계 결정 5). */
+    suspend fun rememberShownBadges(codes: Set<String>)
 }

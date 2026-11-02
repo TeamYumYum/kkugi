@@ -51,4 +51,26 @@ internal object BadgeTexts {
 
     /** 뱃지 모음 화면에서 쓰는 날짜 표기. 예: "10월 21일" */
     fun earnedOn(date: LocalDate): String = date.format(EARNED_ON)
+
+    /** 획득 시트 제목. 예: "식단 7일 뱃지를 받았어요" */
+    fun earnedTitle(badge: BadgeItem): String = "${label(badge)} 뱃지를 받았어요"
+
+    /**
+     * 획득 시트 설명. 서버가 준 설명을 그대로 쓰고, 같은 묶음에 다음 뱃지가 남아 있으면 한 줄을 덧붙인다
+     * (S15P31E101-301 설계 결정 7·8). 서버가 설명을 주지 않으면 다음 뱃지 안내만 남는다.
+     */
+    fun earnedDescription(
+        badge: BadgeItem,
+        next: BadgeItem?,
+    ): String =
+        listOfNotNull(
+            badge.description.takeIf { it.isNotBlank() },
+            next?.let { "다음은 ${label(it)} 뱃지예요." },
+        ).joinToString("\n")
+
+    /** 획득 시트의 닫기 버튼 */
+    const val SHEET_CONFIRM = "확인"
+
+    /** 획득 시트에서 뱃지 모음으로 가는 버튼 */
+    const val SHEET_COLLECTION = "뱃지 모음 보기"
 }

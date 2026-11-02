@@ -91,9 +91,16 @@ fun GrowthSampleScreen(
             var walkFinished by remember { mutableStateOf(false) }
             var celebrationDismissed by remember { mutableStateOf(false) }
             var newsDismissed by remember { mutableStateOf(false) }
+            var earnedBadgeIndex by remember { mutableStateOf(0) }
             val loading = preset == SamplePreset.LOADING
             val error = preset == SamplePreset.ERROR || preset == SamplePreset.STALE
             val content = if (loading || preset == SamplePreset.ERROR) null else summary.toContent()
+            val earnedBadges =
+                content
+                    ?.badges
+                    .orEmpty()
+                    .filter { it.earned }
+                    .sortedBy { it.earnedOn }
             val retry: () -> Unit = {
                 preset = SamplePreset.ONGOING
                 effect = SampleEffect.NONE
@@ -120,6 +127,7 @@ fun GrowthSampleScreen(
                                     },
                                 celebrating = effect == SampleEffect.CELEBRATE && !celebrationDismissed,
                                 news = if (newsDismissed) null else effect.news(),
+                                earnedBadge = if (effect == SampleEffect.BADGE) earnedBadges.getOrNull(earnedBadgeIndex) else null,
                             ),
                         onRefresh = retry,
                         onOpenDietStreak = {
@@ -130,10 +138,14 @@ fun GrowthSampleScreen(
                             streakType = StreakType.WORKOUT
                             page = SamplePage.DETAIL
                         },
-                        onOpenBadges = { page = SamplePage.BADGES },
+                        onOpenBadges = {
+                            earnedBadgeIndex = earnedBadges.size
+                            page = SamplePage.BADGES
+                        },
                         onWalkFinished = { walkFinished = true },
                         onCelebrationDismissed = { celebrationDismissed = true },
                         onNewsDismissed = { newsDismissed = true },
+                        onEarnedBadgeDismissed = { earnedBadgeIndex++ },
                     )
                 SamplePage.BADGES ->
                     BadgeCollectionScreen(
@@ -231,6 +243,7 @@ private enum class SampleEffect(
     val label: String,
 ) {
     NONE("없음"),
+    BADGE("뱃지 획득"),
     BROKEN_NEWS("끊김 소식"),
     RECORD_NEWS("새 기록 소식"),
     WALK("걷기"),
