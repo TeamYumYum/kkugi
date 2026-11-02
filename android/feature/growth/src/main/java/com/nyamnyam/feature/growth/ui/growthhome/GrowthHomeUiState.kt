@@ -86,8 +86,10 @@ internal const val MAX_PATH_DAYS = 30
 /**
  * 서버 값을 성장 탭이 그릴 값으로 바꾼다(설계 결정 8).
  *
- * 길이 그리는 **기간**은 화면이 정한다. "이번 주 월요일"과 "연속 시작 하루 전" 중 이른 날에서 시작하고, 성장 시작일보다 앞으로 가지 않는다.
- * 연속이 [MAX_PATH_DAYS]보다 길면 최근 [MAX_PATH_DAYS]일만 그린다. 꾸기를 받기 전([GrowthSummary.started]가 false)은 오늘 블럭 하나만 그린다.
+ * 길이 그리는 **기간**은 성장 시작일과 오늘의 [MAX_PATH_DAYS]일 전 중 늦은 날부터 오늘까지다. 서버가 주는 `path` 범위와 같다(설계 모델 6.1).
+ * 식단 스트릭이 끊겨도 기간이 줄지 않는다. 기간이 스트릭에 달려 있으면 끊긴 날 과거 블럭과 그 위의 운동 표시까지 함께 사라지는데,
+ * 식단 판정과 운동 기록은 독립이기 때문이다(요구사항 growth 3.2, S15P31E101-441).
+ * 꾸기를 받기 전([GrowthSummary.started]가 false)은 오늘 블럭 하나만 그린다.
  * 서버가 보관해 둔 판정이 와도 쓰지 않는다. 시작 직후와 같은 화면이어야 하기 때문이다(S15P31E101-148 D3, 리뷰 F1).
  *
  * 각 날의 **판정**은 서버가 준 [GrowthPath.days]만 쓴다(S15P31E101-300 설계 결정 3). 판정이 없는 날은 [BlockKind.UNKNOWN]이고,
@@ -114,13 +116,8 @@ internal fun GrowthSummary.toContent(): GrowthHomeContent {
         )
     }
     val run = dietStreak.days
-    val runStart = today.minusDays(run.toLong())
-    val earliest =
-        if (run > MAX_PATH_DAYS) {
-            today.minusDays(MAX_PATH_DAYS.toLong())
-        } else {
-            minOf(monday, runStart.minusDays(1))
-        }
+    // 길 기간은 식단 스트릭과 무관하다. 서버가 주는 path 범위와 같은 식으로 정한다(S15P31E101-441 설계 결정 1·2)
+    val earliest = today.minusDays(MAX_PATH_DAYS.toLong())
     val first = startedOn?.let { maxOf(earliest, it) } ?: earliest
     val past =
         generateSequence(first) { it.plusDays(1) }

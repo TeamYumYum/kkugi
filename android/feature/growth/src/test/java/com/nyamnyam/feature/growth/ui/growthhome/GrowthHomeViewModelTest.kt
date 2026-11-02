@@ -154,8 +154,10 @@ class GrowthHomeViewModelTest {
             advanceUntilIdle()
 
             val path = checkNotNull(viewModel.uiState.value.content).path
-            assertEquals(listOf(BlockKind.DONE, BlockKind.MISSED, BlockKind.DONE, BlockKind.TODAY), path.map { it.kind })
-            assertEquals(LocalDate.of(2026, 10, 19), path.first().date)
+            // 길 기간은 스트릭과 무관하게 성장 시작일부터이므로(S15P31E101-441) 이번 주 네 칸만 떼어 본다
+            assertEquals(listOf(BlockKind.DONE, BlockKind.MISSED, BlockKind.DONE, BlockKind.TODAY), path.takeLast(4).map { it.kind })
+            assertEquals(LocalDate.of(2026, 10, 19), path.takeLast(4).first().date)
+            assertEquals(LocalDate.of(2026, 9, 28), path.first().date)
         }
     }
 
