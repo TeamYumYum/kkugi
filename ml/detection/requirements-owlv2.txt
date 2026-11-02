@@ -1,0 +1,7 @@
+# OWLv2 탐지 실행 환경(S15P31E101-429). 기반 환경은 ml/requirements.txt의 conda kkugi-ml이고, 이 파일은 그 위에 얹는 네 배포만 고정한다.
+# 버전과 해시는 env-lock.json과 같아야 한다(테스트 T1). 설치 명령은 ml/detection/README.md에 있다. --no-deps로 torch·numpy를 끌어오지 않는다.
+--index-url https://pypi.org/simple
+huggingface-hub==0.36.2 --hash=sha256:48f0c8eac16145dfce371e9d2d7772854a4f591bcb56c9cf548accf531d54270
+regex==2026.9.29 --hash=sha256:612b709381c0355b70d89cdb51b7f670591ed5cbbc0e3b5337488019dc667b65
+tokenizers==0.20.3 --hash=sha256:453c7769d22231960ee0e883d1005c93c68015025a5e4ae56275406d94a3c907
+transformers==4.46.3 --hash=sha256:a12ef6f52841fd190a3e5602145b542d03507222f2c64ebb7ee92e8788093aef

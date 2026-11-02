@@ -20,6 +20,7 @@ MVP2·3 통합 이후에도 별도 트랙을 유지한다. 시연 시점은 별�
 | [evaluation/](evaluation/README.md) | top-1 정확도·혼동 행렬, 품질 게이트 |
 | [registry/](registry/README.md) | MLflow 등록·승격 |
 | [guard/](guard/README.md) | G2 학습·평가 공용 가드: 판정 규칙 고정, 실행 원장, D6 차단, GPU 실행기 |
+| [detection/](detection/README.md) | 음식 탐지기 OWLv2의 고정 실행 환경과 실행기(GPU 서버 전용 overlay) |
 
 ## 규칙
 
@@ -32,3 +33,4 @@ MVP2·3 통합 이후에도 별도 트랙을 유지한다. 시연 시점은 별�
 ## 의존성
 
 [`requirements.txt`](requirements.txt)에 MLflow, 데이터셋 빌드(pillow·openpyxl), 학습(torch·torchvision·timm·pyyaml·onnx·onnxruntime) 의존성이 고정되어 있다. torch는 CUDA 12.8 빌드를 PyTorch 인덱스에서 받는다.
+OWLv2 탐지에 필요한 transformers 등 네 배포는 이 파일에 넣지 않는다. 서버 overlay로만 설치하며 [`detection/requirements-owlv2.txt`](detection/requirements-owlv2.txt)에 고정되어 있다.
