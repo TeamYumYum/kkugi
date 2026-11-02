@@ -12,7 +12,8 @@
 ## 2. 검증
 
 - 작업 중 빠른 확인: 바꾼 모듈에만 실행한다. 예를 들어 `android/gradlew -p android :feature:meal:check`이다.
-- 작업 완료 전 필수(`harness.json`의 `verify`): `android/gradlew -p android :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check`를 실행한다.
+- 작업 완료 전 필수(`harness.json`의 `verify`): `android/gradlew -p android ktlintCheck :konsist-test:test`를 실행한다.
+- CI 전용: feature 여섯 모듈의 `check`(Lint, debug·release 단위 테스트)는 MR의 `verify-android`와 매일 밤 `nightly-android`가 돈다. 자세한 범위는 [android 공통 문서](../AGENTS.md) 2장에 있다.
 
 ## 3. 엄격 트리거
 

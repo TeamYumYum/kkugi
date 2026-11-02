@@ -10,8 +10,10 @@
 
 ## 2. 검증
 
-- 작업 중 빠른 확인과 작업 완료 전 필수(`harness.json`의 `verify`): `android/gradlew -p android :designsystem:check`를 실행한다.
-  `:app`과 feature의 검증도 함께 실행한다. 이 모듈은 `:app`과 feature가 함께 쓰기 때문이다.
+- 작업 중 빠른 확인: `android/gradlew -p android :designsystem:check`를 실행한다.
+  이 모듈은 `:app`과 feature가 함께 쓰므로 둘의 `check`도 함께 실행하는 것이 좋다.
+- 작업 완료 전 필수(`harness.json`의 `verify`): `android/gradlew -p android ktlintCheck :konsist-test:test`를 실행한다.
+- CI 전용: 모듈별 `check`(Lint, debug·release 단위 테스트)는 MR의 `verify-android`와 매일 밤 `nightly-android`가 돈다. 자세한 범위는 [android 공통 문서](../AGENTS.md) 2장에 있다.
 
 ## 3. 엄격 트리거
 
