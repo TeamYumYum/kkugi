@@ -10,7 +10,8 @@
 
 ## 2. 검증
 
-- 작업 중 빠른 확인과 작업 완료 전 필수(`harness.json`의 `verify`): `android/gradlew -p android :konsist-test:test`를 실행한다.
+- 작업 중 빠른 확인: `android/gradlew -p android :konsist-test:test`를 실행한다.
+- 작업 완료 전 필수(`harness.json`의 `verify`): `android/gradlew -p android ktlintCheck :konsist-test:test`를 실행한다.
 
 ## 3. 엄격 트리거
 

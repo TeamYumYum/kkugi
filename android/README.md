@@ -30,6 +30,14 @@ feature 사이 의존은 없다.
 
 ## 검증 명령 (harness.json, 저장소 루트에서)
 
+작업 완료 전 필수 검증(`harness.json`의 `verify`)은 아래 한 줄이다. 종료 검증 hook도 이 명령만 돌린다.
+
+```bash
+android/gradlew -p android ktlintCheck :konsist-test:test
+```
+
+모듈별 `check` 전체는 CI 전용이다. MR의 `verify-android`와 매일 밤 `nightly-android`가 돌린다. 작업 중에 필요하면 아래 명령을 직접 실행한다.
+
 ```bash
 android/gradlew -p android :app:check
 android/gradlew -p android :core:check

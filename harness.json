@@ -233,7 +233,7 @@
     {
       "dir": "android/app",
       "verify": [
-        "android/gradlew -p android :app:check"
+        "android/gradlew -p android ktlintCheck :konsist-test:test"
       ],
       "triggers": [
         "권한 추가·변경(AndroidManifest.xml의 uses-permission, 런타임 권한 요청)",
@@ -283,7 +283,7 @@
     {
       "dir": "android/core",
       "verify": [
-        "android/gradlew -p android :core:check"
+        "android/gradlew -p android ktlintCheck :konsist-test:test"
       ],
       "triggers": [
         "권한 추가·변경(AndroidManifest.xml의 uses-permission, 런타임 권한 요청)",
@@ -334,7 +334,7 @@
     {
       "dir": "android/designsystem",
       "verify": [
-        "android/gradlew -p android :designsystem:check"
+        "android/gradlew -p android ktlintCheck :konsist-test:test"
       ],
       "triggers": [
         "권한 추가·변경(AndroidManifest.xml의 uses-permission, 런타임 권한 요청)",
@@ -383,7 +383,7 @@
     {
       "dir": "android/feature",
       "verify": [
-        "android/gradlew -p android :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check"
+        "android/gradlew -p android ktlintCheck :konsist-test:test"
       ],
       "triggers": [
         "권한 추가·변경(AndroidManifest.xml의 uses-permission, 런타임 권한 요청)",
@@ -432,7 +432,7 @@
     {
       "dir": "android/konsist-test",
       "verify": [
-        "android/gradlew -p android :konsist-test:test"
+        "android/gradlew -p android ktlintCheck :konsist-test:test"
       ],
       "triggers": [
         "Konsist 규칙 범위(app_dir·core_dir·feature_dir·선택적 wear_dir)나 이 모듈의 Konsist·JUnit 의존성 변경",
