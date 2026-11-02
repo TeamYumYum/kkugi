@@ -95,9 +95,15 @@ import com.nyamnyam.feature.workout.ui.workoutsession.WorkoutSessionRoute
  *
  * [authState]가 로그아웃이면 시작·로그인 밖의 화면에서 백스택을 지우고 로그인으로 간다(REQ-NF-02, S15P31E101-134). 로그아웃, 재발급 실패,
  * 프로세스 재생성 뒤 토큰이 없는 경우가 모두 이 판단([AuthRouteGuard])을 거친다.
+ *
+ * 폰 홈 화면 위젯을 눌러 열었으면 [widgetDestination]에 목적지가 있다. 작성 중인 화면에서 본문을 누르면 화면을 유지한다.
+ * 식사 사진 목적지는 홈 위에 연다. 뒤로 가면 홈으로 돌아온다(플랜 S15P31E101-448 D2·D10).
  */
 @Composable
-fun NyamNavHost(authState: AuthState) {
+internal fun NyamNavHost(
+    authState: AuthState,
+    widgetDestination: PendingWidgetDestination,
+) {
     val navController = rememberNavController()
     val currentRoute =
         navController
@@ -107,6 +113,13 @@ fun NyamNavHost(authState: AuthState) {
             ?.route
     LaunchedEffect(authState, currentRoute) {
         if (AuthRouteGuard.redirectsToLogin(authState, currentRoute)) navController.navigateClearingBackStack("login")
+    }
+    LaunchedEffect(authState, currentRoute, widgetDestination.route) {
+        val route = widgetDestination.take(authState, currentRoute) ?: return@LaunchedEffect
+        if (route == MainTabs.HOME_ROUTE && currentRoute == MainTabs.HOME_ROUTE) return@LaunchedEffect
+        if (WidgetDestination.keepsCurrentScreen(route, currentRoute)) return@LaunchedEffect
+        navController.navigateClearingBackStack(MainTabs.HOME_ROUTE)
+        if (route != MainTabs.HOME_ROUTE) navController.navigate(route)
     }
     val selectedTab = MainTabs.tabOf(currentRoute)
     // 시스템 바 여백은 MainActivity가 이미 처리하므로, 그 여백을 다시 넣는 Scaffold 대신 Column으로 탭 바를 화면 아래에 붙인다

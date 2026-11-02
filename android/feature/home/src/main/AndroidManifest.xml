@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- 폰 홈 화면 위젯(REQ-HOME-07, ADR-0032). 런처가 위젯을 추가·갱신할 때 부르므로 외부에 연다. 위젯 갱신 방송만 받는다 -->
+        <receiver
+            android:name="com.nyamnyam.feature.home.ui.widget.KkugiHomeWidgetReceiver"
+            android:exported="true"
+            android:label="@string/home_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/kkugi_home_widget_info" />
+        </receiver>
+    </application>
+
+</manifest>

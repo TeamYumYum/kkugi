@@ -99,7 +99,7 @@
 | 공통 경로 담당(Shared Path Owner) | `:core`, `global/`, `infra/`처럼 어느 컨텍스트에도 속하지 않는 공용 경로를 관리하는 팀원이다. 그 경로를 바꾸는 MR을 리뷰한다. | [역할 분배](./roles.md) |
 | 트랙 담당(Track Owner) | Web, AI·ML처럼 컨텍스트가 아닌 표면이나 능력을 만드는 팀원이다. 각 컨텍스트의 기능을 붙일 때 그 컨텍스트 관리자의 리뷰를 받는다. | [역할 분배](./roles.md) |
 | 꾸기(Kkugi) | 두 가지 뜻으로 쓴다. 제품 이름으로서의 꾸기는 이 서비스 전체(폰·홈 화면 위젯·웹·서버)를 가리킨다. 캐릭터로서의 꾸기는 홈에서 기록에 반응하는 마스코트(뻐꾸기)를 가리킨다. | [루트 README](../README.md), [공통: REQ-HOME-01](./requirements/common.md) |
-| 홈 화면 위젯(Home Screen Widget) | 회원이 앱을 열지 않아도 볼 수 있게 폰 홈 화면에 두는 꾸기 위젯이다. 앱 안의 홈 화면과 구분한다. 보여 줄 내용은 미결이다. | [공통: REQ-HOME-07](./requirements/common.md), [ADR-0031](./adr/0031-drop-watch-app-for-widget.md) |
+| 홈 화면 위젯(Home Screen Widget) | 회원이 앱을 열지 않아도 볼 수 있게 폰 홈 화면에 두는 꾸기 위젯이다. 앱 안의 홈 화면과 구분한다. 보기와 앱 바로가기만 하며, 기록은 앱에서 한다. 잠금 화면 위젯과 알림은 홈 화면 위젯이 아니다. | [공통: REQ-HOME-07·Q-HOME-03](./requirements/common.md), [ADR-0031](./adr/0031-drop-watch-app-for-widget.md), [ADR-0032](./adr/0032-home-widget-in-feature-home.md) |
 
 표 칸에 담지 못한 설명은 다음과 같다. 항목 이름은 표의 용어와 같다.
 

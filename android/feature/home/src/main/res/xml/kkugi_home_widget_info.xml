@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    폰 홈 화면 위젯 규격(docs/design-system.md 6.5, ADR-0032).
+    기본 크기는 4×2이고 2×2까지 줄일 수 있다. min 값은 Android 12 미만 런처가 쓰는 기본 크기다(칸 n개 ≈ 70n - 30dp).
+    30분마다 다시 그려 자정과 앱 밖의 변화를 반영한다(결정 4). 30분은 시스템이 허용하는 가장 짧은 주기다.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/home_widget_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="110dp"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />
