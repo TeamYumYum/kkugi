@@ -49,12 +49,21 @@ data class GrowthHomeContent(
 data class PathBlock(
     val date: LocalDate,
     val kind: BlockKind,
-    // 화면 전용 값. 서버가 준 날짜가 없으면 NONE이며 응답에서 날짜를 추측하지 않는다.
-    // 실제 운동 기록과 주간 목표 도달일을 채우는 일은 S15P31E101-404가 맡는다.
+    // 서버가 준 날짜에만 붙는다. 날짜를 모르면 NONE이고, 응답에서 날짜를 추측하지 않는다(S15P31E101-404 설계 결정 5).
     val workout: WorkoutBlockMark = WorkoutBlockMark.NONE,
 )
 
-enum class WorkoutBlockMark { NONE, RECORDED, WEEKLY_GOAL }
+/** 블럭에 붙는 운동 표시. 식단 판정([BlockKind])과 서로 독립이다(요구사항 growth 3.2) */
+enum class WorkoutBlockMark {
+    /** 운동 기록을 모르는 날. 운동하지 않았다는 뜻이 아니다 */
+    NONE,
+
+    /** 운동을 기록한 날. 블럭 윗면에 덤벨을 넣는다 */
+    RECORDED,
+
+    /** 주간 운동 목표를 채운 날. 블럭 전체가 황금색이고 덤벨을 유지한다 */
+    WEEKLY_GOAL,
+}
 
 /** 블럭의 종류. 색만으로 구분하지 않도록 종류마다 모양도 다르게 그린다(규격 7.5). */
 enum class BlockKind {
@@ -85,6 +94,10 @@ internal const val MAX_PATH_DAYS = 30
  * 연속 일수로 "그날도 달성했겠다"를 추측하지 않는다. 서버가 판정을 지우거나 정정해도 화면이 옛 추측을 유지하지 않기 위해서다.
  *
  * 운동은 가장 늦게 판정된 주가 이번 주이면 이번 주 목표를 채운 것으로 본다. 미달성 판정은 주가 끝난 뒤에만 나오기 때문이다(플랜 S15P31E101-245 설계 결정 2).
+ *
+ * 블럭의 **운동 표시**는 서버가 준 날짜에만 붙는다(S15P31E101-404). 목표를 채운 날이 운동한 날을 덮고, 길 기간 밖 날짜는 버려진다.
+ * 오늘 블럭도 같은 표시를 받는다. 서버가 주는 길 기간이 오늘까지이고(설계 모델 6.1), 식단 판정 전이라는 것이 운동 기록과는
+ * 무관하기 때문이다(요구사항 growth 3.2). 꾸기를 받기 전([GrowthSummary.started]가 false)은 표시를 붙이지 않는다.
  */
 internal fun GrowthSummary.toContent(): GrowthHomeContent {
     val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -112,11 +125,11 @@ internal fun GrowthSummary.toContent(): GrowthHomeContent {
     val past =
         generateSequence(first) { it.plusDays(1) }
             .takeWhile { it < today }
-            .map { date -> PathBlock(date, blockKind(date)) }
+            .map { date -> PathBlock(date, blockKind(date), workoutMark(date)) }
             .toList()
     return GrowthHomeContent(
         dietStreakDays = run,
-        path = past + PathBlock(today, BlockKind.TODAY),
+        path = past + PathBlock(today, BlockKind.TODAY, workoutMark(today)),
         pathStartsAtBeginning = startedOn != null && first == startedOn,
         workoutStreakWeeks = workoutStreak.weeks,
         workoutAchievedThisWeek = workoutAchieved,
@@ -124,6 +137,14 @@ internal fun GrowthSummary.toContent(): GrowthHomeContent {
         badges = toBadges(),
     )
 }
+
+/** 목표를 채운 날은 운동한 날이기도 하므로 황금이 덤벨을 덮는다(설계 결정 6) */
+private fun GrowthSummary.workoutMark(date: LocalDate): WorkoutBlockMark =
+    when (date) {
+        in weeklyGoalDates -> WorkoutBlockMark.WEEKLY_GOAL
+        in workoutDates -> WorkoutBlockMark.RECORDED
+        else -> WorkoutBlockMark.NONE
+    }
 
 private fun GrowthSummary.blockKind(date: LocalDate): BlockKind =
     when (path.days[date]) {

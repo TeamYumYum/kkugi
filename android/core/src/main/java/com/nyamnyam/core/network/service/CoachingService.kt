@@ -4,6 +4,7 @@ import com.nyamnyam.core.network.generated.model.ApiResponseCoachingPlanResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutGoalResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutHistoryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordResponse
 import com.nyamnyam.core.network.generated.model.WeeklyWorkoutGoalPutRequest
@@ -71,4 +72,12 @@ interface CoachingService {
     suspend fun putWeeklyWorkoutGoal(
         @Body body: WeeklyWorkoutGoalPutRequest,
     ): Response<ApiResponseWeeklyWorkoutGoalResponse>
+
+    /**
+     * 확정된 주간 운동 목표 판정의 이력과 목표를 채운 날짜. 최근 6주까지다. 아직 판정하지 않은 주의 `achieved`는 null이다.
+     * 목표 조회와 따로 두어 이력 원천이 실패해도 목표 조회가 함께 실패하지 않는다(S15P31E101-299 리뷰 H1).
+     * 오류: UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403
+     */
+    @GET("api/v1/weekly-workout-goal/me/history")
+    suspend fun getWeeklyWorkoutHistory(): Response<ApiResponseWeeklyWorkoutHistoryResponse>
 }

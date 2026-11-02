@@ -6,6 +6,7 @@ import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseGrowthSummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutGoalResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutHistoryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordResponse
 import com.nyamnyam.core.network.generated.model.WeeklyWorkoutGoalPutRequest
@@ -31,6 +32,8 @@ class FakeWeeklyCoachingService : CoachingService {
         putBodies += body
         return put()
     }
+
+    override suspend fun getWeeklyWorkoutHistory(): Response<ApiResponseWeeklyWorkoutHistoryResponse> = error("운동은 부르지 않는다")
 
     override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> = error("운동은 부르지 않는다")
 

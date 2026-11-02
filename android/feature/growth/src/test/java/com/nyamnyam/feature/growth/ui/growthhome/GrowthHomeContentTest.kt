@@ -18,15 +18,116 @@ import java.time.LocalDate
  * 날짜는 2026년이고 10/19가 월요일이다.
  */
 class GrowthHomeContentTest {
+    // 서버가 날짜를 주지 않으면 주간 달성 응답만 보고 운동한 날을 만들어 내지 않는다
     @Test
     fun existingSummaryDoesNotInventWorkoutDates() {
         assertTrue(GrowthSamples.workoutAchievedThisWeek.toContent().workoutAchievedThisWeek)
         assertTrue(
             GrowthSamples.workoutAchievedThisWeek
+                .copy(workoutDates = emptySet(), weeklyGoalDates = emptySet())
                 .toContent()
                 .path
                 .all { it.workout == WorkoutBlockMark.NONE },
         )
+    }
+
+    private fun marks(content: GrowthHomeContent) = content.path.map { it.date to it.workout }
+
+    // T9. 운동을 기록한 날에만 덤벨이 붙는다
+    @Test
+    fun recordedDayGetsDumbbell() {
+        val content = summary(today = d(22), run = 3, workoutDates = setOf(d(20))).toContent()
+
+        assertEquals(
+            listOf(
+                d(18) to WorkoutBlockMark.NONE,
+                d(19) to WorkoutBlockMark.NONE,
+                d(20) to WorkoutBlockMark.RECORDED,
+                d(21) to WorkoutBlockMark.NONE,
+                d(22) to WorkoutBlockMark.NONE,
+            ),
+            marks(content),
+        )
+    }
+
+    // T10. 목표를 채운 날만 황금이고, 같은 주의 다른 운동일은 일반 덤벨로 남는다
+    @Test
+    fun weeklyGoalDayIsGold() {
+        val content =
+            summary(
+                today = d(22),
+                run = 3,
+                workoutDates = setOf(d(19), d(21)),
+                weeklyGoalDates = setOf(d(21)),
+            ).toContent()
+
+        assertEquals(WorkoutBlockMark.RECORDED, content.path.first { it.date == d(19) }.workout)
+        assertEquals(WorkoutBlockMark.WEEKLY_GOAL, content.path.first { it.date == d(21) }.workout)
+    }
+
+    // T11. 식단 판정과 운동 표시는 서로 독립이다(요구사항 growth 3.2)
+    @Test
+    fun workoutMarkIsIndependentOfDietJudgment() {
+        val content =
+            summary(
+                today = d(22),
+                run = 1,
+                judged = mapOf(d(20) to DayResult.MISSED, d(21) to DayResult.ACHIEVED),
+                workoutDates = setOf(d(20)),
+            ).toContent()
+
+        val missedDay = content.path.first { it.date == d(20) }
+        assertEquals(BlockKind.MISSED, missedDay.kind)
+        assertEquals(WorkoutBlockMark.RECORDED, missedDay.workout)
+    }
+
+    // T12. 길 기간 밖 날짜는 블럭을 만들지 않는다
+    @Test
+    fun datesOutsidePathAreDropped() {
+        val content = summary(today = d(21), run = 1, startedOn = d(20), workoutDates = setOf(d(5))).toContent()
+
+        assertEquals(listOf(d(20), d(21)), content.path.map { it.date })
+        assertTrue(content.path.all { it.workout == WorkoutBlockMark.NONE })
+    }
+
+    // T13. 꾸기를 받기 전에는 오늘 블럭 하나뿐이고 운동 표시도 붙지 않는다
+    @Test
+    fun notStartedHasNoWorkoutMark() {
+        val content =
+            summary(
+                today = d(21),
+                workoutDates = setOf(d(21)),
+                weeklyGoalDates = setOf(d(21)),
+                started = false,
+                startedOn = null,
+            ).toContent()
+
+        assertEquals(listOf(d(21) to WorkoutBlockMark.NONE), marks(content))
+    }
+
+    // T14. 오늘 운동했으면 오늘 블럭에도 덤벨이 붙는다. 서버가 주는 길 기간이 오늘까지이기 때문이다(리뷰 F1)
+    @Test
+    fun todayGetsDumbbell() {
+        val content = summary(today = d(22), run = 2, workoutDates = setOf(d(22))).toContent()
+
+        assertEquals(WorkoutBlockMark.RECORDED, content.path.last().workout)
+        assertEquals(d(22), content.path.last().date)
+        assertEquals(BlockKind.TODAY, content.path.last().kind)
+    }
+
+    // T15. 오늘 주간 목표를 채웠으면 오늘 블럭이 황금이다. 식단 판정 전이라는 것과 운동 기록은 무관하다(요구사항 growth 3.2)
+    @Test
+    fun todayCanBeGold() {
+        val content =
+            summary(
+                today = d(22),
+                run = 2,
+                workoutDates = setOf(d(22)),
+                weeklyGoalDates = setOf(d(22)),
+            ).toContent()
+
+        assertEquals(WorkoutBlockMark.WEEKLY_GOAL, content.path.last().workout)
+        assertEquals(BlockKind.TODAY, content.path.last().kind)
     }
 
     private fun d(day: Int): LocalDate = LocalDate.of(2026, 10, day)
@@ -36,6 +137,8 @@ class GrowthHomeContentTest {
         run: Int = 0,
         thisWeek: Map<LocalDate, DayResult> = emptyMap(),
         judged: Map<LocalDate, DayResult> = achievedRun(today, run),
+        workoutDates: Set<LocalDate> = emptySet(),
+        weeklyGoalDates: Set<LocalDate> = emptySet(),
         started: Boolean = true,
         startedOn: LocalDate? = LocalDate.of(2026, 9, 28),
         lastJudgedWeekStart: LocalDate? = null,
@@ -51,6 +154,8 @@ class GrowthHomeContentTest {
                 to = today,
                 days = judged,
             ),
+        workoutDates = workoutDates,
+        weeklyGoalDates = weeklyGoalDates,
     )
 
     /** 서버가 오늘 직전 [run]일을 달성으로 판정해 둔 상태. 길의 판정은 이 값만 쓴다(S15P31E101-300 설계 결정 3) */
