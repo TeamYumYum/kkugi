@@ -101,6 +101,7 @@ AI가 쓰는 한국어 글에는 [문서 쓰기 컨벤션](convention/writing-co
 
 - Android: `:feature:*`는 `:core`와 폰 전용 공통 UI 모듈 `:designsystem`에만 의존한다. feature 사이에는 의존이 없다.
   `:wear`는 `:core`에만 의존한다. `:wear`는 `:designsystem`을 쓰지 않는다. 워치는 서버와 인증을 모른다(ADR-0002, ADR-0005, ADR-0018).
+  워치 앱은 폐기가 결정되었다(ADR-0031). `:wear` 모듈 제거는 S15P31E101-350에서 진행하고, 그때까지 위 규칙을 지킨다. 새 기능을 워치에 만들지 않는다.
 - 클라이언트와 서버: 폰과 웹은 Spring만 호출한다. FastAPI는 Spring의 `infrastructure/ai`만 호출한다.
   FastAPI와 MLflow는 외부에 열지 않는다(ADR-0011).
 - backend 도메인 사이: 상태 변경은 도메인 이벤트로 전파하고, 조회만 다른 도메인의 public service를 호출한다(ADR-0008).

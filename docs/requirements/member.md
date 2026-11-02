@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 상태 | MVP1 요구사항과 REQ-MEMBER-12 확정 (그 밖의 MVP3 요구사항과 Q-MEMBER-11은 미결) |
+| 상태 | MVP1 요구사항과 REQ-MEMBER-12 확정, REQ-MEMBER-10 구현 (REQ-MEMBER-13과 Q-MEMBER-11은 미결) |
 | 대상 사용자 | 회원, 관리자 |
 | 관련 | [기획서 3.1·9장](../renewal/plan.md) |
 
@@ -25,9 +25,9 @@
 | [REQ-MEMBER-07](#req-member-07) | 온보딩을 마치지 않은 회원은 홈에 들어갈 수 없다 | 1 | 확정 |
 | [REQ-MEMBER-08](#req-member-08) | 회원은 자신의 프로필을 보고 고칠 수 있다 | 1 | 확정 |
 | [REQ-MEMBER-09](#req-member-09) | 회원의 닉네임은 정해진 규칙을 따른다 | 1 | 확정 |
-| [REQ-MEMBER-10](#req-member-10) | 회원은 탈퇴할 수 있다 | 3 | 제안 |
-| [REQ-MEMBER-12](#req-member-12) | 회원은 로그인한 폰에서 알림을 받을 수 있다 | 3 | 확정 |
-| [REQ-MEMBER-13](#req-member-13) | 관리자만 관리자 화면에 들어갈 수 있다 | 3 | 제안 |
+| [REQ-MEMBER-10](#req-member-10) | 회원은 탈퇴할 수 있다 | 1 | 구현 |
+| [REQ-MEMBER-12](#req-member-12) | 회원은 로그인한 폰에서 알림을 받을 수 있다 | 2 | 확정 |
+| [REQ-MEMBER-13](#req-member-13) | 관리자만 관리자 화면에 들어갈 수 있다 | 별도 트랙 | 제안 |
 
 ### REQ-MEMBER-01
 

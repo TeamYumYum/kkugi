@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 상태 | 채택 |
+| 상태 | 대체. [ADR-0031](0031-drop-watch-app-for-widget.md)이 워치 앱을 폐기했다 |
 | 결정일 | 2026-10-03 |
 | 결정자 | 리뉴얼 기획 단계 팀 결정 (E 주도) |
 | 관련 | [기획서](../renewal/plan.md), 루틴 전달 범위·Tile 제외를 갱신한 [ADR-0014](./0014-offline-meal-and-current-product-scope.md). Companion·단일 세션 소유권은 유지 |

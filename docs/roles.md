@@ -47,7 +47,7 @@
 
 | 공통 경로 담당 | 경로 | 맡는 내용 |
 |---|---|---|
-| Android 공통 | `android/core`, `android/designsystem`, `android/app`, `android/wear`, `android/gradle/libs.versions.toml`, `android/settings.gradle.kts`, `android/build.gradle.kts`, Gradle wrapper | 공용 모델·네트워크·Room·Data Layer, 테마와 공통 컴포넌트([디자인 규격](./design-system.md)), 앱 셸과 내비게이션 조립, 워치 셸, 의존성 버전과 모듈 등록 |
+| Android 공통 | `android/core`, `android/designsystem`, `android/app`, `android/wear`, `android/gradle/libs.versions.toml`, `android/settings.gradle.kts`, `android/build.gradle.kts`, Gradle wrapper | 공용 모델·네트워크·Room·Data Layer, 테마와 공통 컴포넌트([디자인 규격](./design-system.md)), 앱 셸과 내비게이션 조립, 워치 셸(2026-11-02 폐기 결정, 모듈 제거는 S15P31E101-350에서 진행), 의존성 버전과 모듈 등록 |
 | 백엔드 공통 | `backend/src/main/java/com/ssafy/kkugi/global/`, `backend/src/main/java/com/ssafy/kkugi/infrastructure/`(최상위만. 컨텍스트 안의 `infrastructure/`는 그 컨텍스트 관리자 소유, ADR-0021), `backend/src/main/resources/application*.yml`, `backend/src/main/resources/observability.yml`, `backend/src/main/resources/db/migration/`, `backend/build.gradle` | 응답 포장과 오류 형식, 인증·인가(`SecurityConfig`), OpenAPI 설정, 이벤트 인프라와 스케줄러, 외부 연동(FastAPI·FCM·Redis), 설정과 의존성, Flyway 버전 번호 조정과 마이그레이션 호환성 |
 | 백엔드 공통 | [API 공통 규약](./api/conventions.md), [물리 스키마 규칙](./design/schema-rules.md), `contracts/` 생성 도구와 재생성 절차 | 모든 API와 테이블이 따르는 공통 규칙 |
 | 인프라 | `infra/`(compose, nginx, 관측), CI 정의, [Runbook](./operations/runbooks/README.md) | 실행 환경, 외부 노출 경계(ADR-0011), 배포·롤백, `contracts/` 생성의 CI 연결 |

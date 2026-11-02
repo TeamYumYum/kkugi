@@ -3,13 +3,16 @@
 꾸기(Kkugi) Android 폰 앱과 Wear OS 앱의 Gradle 프로젝트다(ADR-01). 1주차 셸: 모듈 뼈대, Hilt 배선, 내비게이션 자리, 컨벤션
 테스트(Konsist)까지 둔다. 도메인 기능은 각 feature 담당이 채운다.
 
+워치 앱은 폐기가 결정되었다(ADR-0031). 워치 대신 폰 홈 화면 위젯(REQ-HOME-07)을 만든다. `:wear` 모듈 제거는 S15P31E101-350에서 진행한다.
+그때까지 이 문서의 `:wear` 규칙과 검증 명령은 그대로 지킨다. 새 기능은 워치에 만들지 않는다.
+
 ## 모듈 (ADR-05)
 
 | 모듈 | 패키지 | 내용 |
 | --- | --- | --- |
 | `:app` | `com.nyamnyam` | 폰 진입점. `@HiltAndroidApp`(`NyamApplication`), `MainActivity`, 내비게이션 그래프(`NyamNavHost`). 화면 조립·내비게이션·DI 루트만 두고 테마는 `:designsystem`에서 가져와 적용한다 |
-| `:wear` | `com.nyamnyam.wear` | 워치 진입점(minSdk 30). `@HiltAndroidApp`(`NyamWearApplication`), Wear Compose `AppScaffold` + `SwipeDismissableNavHost`(`WearNavHost`). 서버·인증을 모른다(ADR-02) |
-| `:core` | `com.nyamnyam.core` | `model/`(순수 모델), `network/`(Retrofit 자리, ADR-09 생성 DTO 자리), `database/`(Room, Workout 세션 전용, ADR-0014·0023). `designsystem/`(디자인 토큰 값 `KkugiColorTokens`·`KkugiTypeTokens`·`KkugiSpacingTokens`·`KkugiRadiusTokens`·`KkugiMotionTokens`), `datalayer/`(폰↔워치 Data Layer 경로 상수), `di/`(Hilt 모듈) |
+| `:wear` | `com.nyamnyam.wear` | 워치 진입점(minSdk 30). `@HiltAndroidApp`(`NyamWearApplication`), Wear Compose `AppScaffold` + `SwipeDismissableNavHost`(`WearNavHost`). 서버·인증을 모른다(ADR-02). 폐기가 결정되었고(ADR-0031), 제거는 S15P31E101-350에서 진행한다 |
+| `:core` | `com.nyamnyam.core` | `model/`(순수 모델), `network/`(Retrofit 자리, ADR-09 생성 DTO 자리), `database/`(Room, Workout 세션 전용, ADR-0014·0023). `designsystem/`(디자인 토큰 값 `KkugiColorTokens`·`KkugiTypeTokens`·`KkugiSpacingTokens`·`KkugiRadiusTokens`·`KkugiMotionTokens`), `datalayer/`(폰↔워치 Data Layer 경로 상수, 워치 폐기(ADR-0031)로 새로 쓰지 않는다), `di/`(Hilt 모듈) |
 | `:designsystem` | `com.nyamnyam.designsystem` | 폰 전용 공통 UI(ADR-0018). `theme/`(`KkugiTheme`과 `KkugiTheme.colors`·`typography`·`spacing`·`radius`·`motion`, Pretendard 글꼴), `icon/`(`KkugiIcons`, `KkugiIcon`), `component/`(공통 Composable), `catalog/`(부품 확인 화면). 워치는 쓰지 않는다 |
 | `:feature:{member,meal,workout,coaching,growth}` | `com.nyamnyam.feature.<이름>` | `ui/`(Screen·Route·ViewModel·UiState) + `data/`(Repository) + `di/`(`@Binds`). `:core`와 `:designsystem`만 의존한다 |
 | `:feature:home` | `com.nyamnyam.feature.home` | 홈 화면(ADR-0028). 여러 컨텍스트의 공개 조회 API를 `:core` 서비스로 읽기만 하고, 홈이 쓰는 최소 읽기 모델만 `data/`에 둔다. 구조와 의존은 도메인 feature와 같으며, 다른 feature는 이 모듈에 의존하지 않는다 |
@@ -112,6 +115,8 @@ S15P31E101-275 전에 등록한 `com.nyamnyam` 항목으로는 새 앱이 로그
 
 ## release 빌드와 Play 업로드 (S15P31E101-330)
 
+워치 앱은 폐기가 결정되었다(ADR-0031). 이 절의 워치 내용은 `:wear` 모듈을 제거할 때까지(S15P31E101-350) 남겨 둔다.
+
 폰과 워치의 release는 같은 업로드 키로 서명한다. 둘은 applicationId가 같은 한 앱이고, Play는 한 앱의 빌드를 등록된 업로드 키로만 받는다.
 기기에 설치되는 앱은 Play 앱 서명 키로 다시 서명되므로, 두 앱의 서명 인증서가 같아야 하는 Data Layer 조건도 함께 충족된다.
 `RELEASE_*` 네 값이 모두 있어야 release를 서명한다. 하나라도 없으면 release APK·AAB를 만드는 빌드가 아무것도 만들기 전에 빠진 키 이름을 알리고 멈춘다.
@@ -160,12 +165,12 @@ S15P31E101-275 전에 등록한 `com.nyamnyam` 항목으로는 새 앱이 로그
 ```bash
 python <키트>/bin/harness.py scaffold android/feature screen MealSummary --var feature=meal --target .
 python <키트>/bin/harness.py scaffold android/feature repository MealLog --var feature=meal --target .
-python <키트>/bin/harness.py scaffold android/wear wear-screen HeartRate --target .
 android/gradlew -p android ktlintFormat
 ```
 
-`screen`·`wear-screen`이 출력하는 내비게이션 조각은 `NyamNavHost.kt`·`WearNavHost.kt`의 `nyamnyam:destinations` 표식 위에
-붙인다. 1주차 셸의 화면(`<Feature>Home`)·Repository(`<Feature>`)·워치 `WorkoutHome`은 이 스캐폴드로 만들었다. 컨벤션
+`screen`이 출력하는 내비게이션 조각은 `NyamNavHost.kt`의 `nyamnyam:destinations` 표식 위에
+붙인다. 1주차 셸의 화면(`<Feature>Home`)·Repository(`<Feature>`)·워치 `WorkoutHome`은 이 스캐폴드로 만들었다. 워치 `WorkoutHome`은
+`wear-screen` 스캐폴드로 만들었지만, 워치 앱은 폐기가 결정되었으므로(ADR-0031) `wear-screen`으로 새 화면을 만들지 않는다. 컨벤션
 테스트가 빈 범위로 거짓 통과하지 않게 하는 자리이기도 하므로 feature마다 `ui/`·`data/` 파일을 하나 이상 남겨 둔다.
 
 생성 뒤 `ktlintFormat`을 돌린다. 이름이 `D`보다 앞서는 Repository(예: `Coaching`)는 `di/` 모듈의 import 순서가 어긋나게
@@ -236,10 +241,10 @@ android/gradlew -p android ktlintFormat
 
 - [x] OpenAPI 생성 DTO(ADR-09), 직렬화 변환기, 서버 주소: S15P31E101-150에서 마쳤다(위 "서버 호출")
 - [x] 서명 설정(폰·워치 같은 키): S15P31E101-330에서 마쳤다(위 "release 빌드와 Play 업로드")
-- [ ] 앱 아이콘, 실제 Material 3 테마·Wear 테마 토큰
-- [ ] Data Layer 경로·형식 확정(`DataLayerPaths`), 2주차 말 실기기 스파이크(ADR-02)
+- [ ] 앱 아이콘, 실제 Material 3 테마 토큰
+- 하지 않음: Wear 테마 토큰, Data Layer 경로·형식 확정(`DataLayerPaths`)과 실기기 스파이크(ADR-02). 워치 앱 폐기(ADR-0031)로 하지 않는다
 
 ## 결정 필요
 
-- 워치 `com.google.android.wearable.standalone`: Companion(ADR-02)이라 `false`로 두었다. 워치 단독 설치를 허용할지 배포 정책과 함께 정한다
-- `:core`가 Retrofit을 `api`로 노출하므로 `:wear` 클래스패스에도 Retrofit·OkHttp가 들어간다. import는 컨벤션 테스트가 막지만 모듈 분리(`:core` 쪼개기) 여부는 필요해질 때 정한다
+- 워치 `com.google.android.wearable.standalone`: Companion(ADR-02)이라 `false`로 두었다. 워치 앱 폐기(ADR-0031)로 논의를 닫는다
+- `:core`가 Retrofit을 `api`로 노출하므로 `:wear` 클래스패스에도 Retrofit·OkHttp가 들어간다. 워치 앱 폐기(ADR-0031)로 `:wear`를 위한 `:core` 분리는 논의를 닫는다

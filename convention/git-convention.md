@@ -12,7 +12,7 @@
 main  ──────●──────────●──────────●──────────●──▶
             ↑          ↑          ↑          ↑
          feat/*      fix/*     refactor/*   docs/*     (짧은 작업 브랜치, MR로 병합)
-                 demo/mvp1   demo/mvp2   demo/mvp3  freeze   (태그)
+                 demo/mvp1   demo/mvp2   freeze   (태그)
 ```
 
 ## 2. 브랜치 전략
@@ -63,7 +63,7 @@ Scope는 담당자가 아니라 실제 변경 영역(디렉터리)을 기준으�
 | Scope | 변경 영역 |
 | --- | --- |
 | `android` | `android/` 폰 앱(`:app`, `:core`, `:feature:*`) |
-| `wear` | `android/wear/` 워치 앱 |
+| `wear` | `android/wear/` 워치 앱. 폐기가 결정되었고(ADR-0031), 모듈 제거(S15P31E101-350)까지만 쓴다 |
 | `backend` | `backend/` Spring Boot |
 | `web` | `web/` React 대시보드·관리자 |
 | `ai` | `ai/` FastAPI 추론 서버 |
@@ -144,8 +144,7 @@ MR은 하나의 목적을 유지하고 리뷰 가능한 크기로 작성한다. 
 | 태그 | 시점 | 의미 |
 | --- | --- | --- |
 | `demo/mvp1` | 3주차 데모 직전 | 폰만으로 로그인 → 사진 식사 → 홈 |
-| `demo/mvp2` | 5주차 데모 직전 | 워치 세트 기록 → 완료 화면 → AI 조정 |
-| `demo/mvp3` | 7주차 데모 직전 | 웹 대시보드 · FCM · MLOps 1회전 |
+| `demo/mvp2` | MVP2 데모 직전 | [MVP2 기능 목록](../docs/requirements/mvp/MVP2/README.md)의 시연 |
 | `freeze` | 7주차 말 | 기능 동결. 이후 `fix/`·`docs/`만 병합 |
 | `final` | 8주차 발표 | 최종 시연 커밋 |
 

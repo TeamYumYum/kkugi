@@ -1,6 +1,6 @@
 # 꾸기 캐릭터 원본
 
-꾸기 캐릭터 그림의 원본을 둔다. 폰, 워치, 웹은 이 폴더에서 필요한 포즈만 각자의 리소스 폴더로 복사해 쓴다.
+꾸기 캐릭터 그림의 원본을 둔다. 폰과 웹은 이 폴더에서 필요한 포즈만 각자의 리소스 폴더로 복사해 쓴다.
 언제 어떤 포즈를 쓰는지는 [디자인 규격 5.3절](../../design-system.md#53-꾸기-캐릭터)이 기준이다.
 
 ```text
@@ -72,7 +72,7 @@ docs/assets/kkugi-character/
 | 표면 | 위치 | 이름 |
 | --- | --- | --- |
 | 폰 | `android/designsystem/src/main/res/drawable-nodpi/` | `kkugi_character_<포즈>.png`. Android 리소스 이름에 `-`를 쓸 수 없으므로 `_`로 바꾼다. 예: `f-smile` -> `kkugi_character_f_smile.png` |
-| 워치 | 미정. `:wear`는 `:designsystem`을 쓰지 않으므로(ADR-0018) 워치 모듈의 리소스 폴더에 따로 둔다 | |
+| 워치 | 두지 않는다. 워치 앱은 2026-11-02에 폐기했다([ADR-0031](../../adr/0031-drop-watch-app-for-widget.md)) | |
 | 웹 | `web/public/kkugi/`. 투명 배경을 남기고 긴 변 480px WebP로 줄인다. 반복 영상은 표 아래에 적었다 | `<포즈>.webp`, 반복 영상 `<포즈>-loop.webm`과 첫 프레임 `<포즈>-poster.webp`, WebKit용 `<포즈>-loop.webp` |
 
 랜딩의 움직이는 꾸기는 다음 순서로 만들었다.

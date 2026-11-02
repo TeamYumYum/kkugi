@@ -137,13 +137,13 @@
 ## 10. FCM 페이로드
 
 - data 메시지만 쓰고 페이로드는 최소: `type`(가정: `STREAK_REMINDER`, `LAST_MEAL`, `WEEKLY_REPORT`)과 관련 `id`. 본문 텍스트를 넣지 않고 클라이언트가 REST로 재조회한다(ADR-0013).
-- 발송은 `infrastructure/fcm`, 조건 판단은 Coaching 이벤트 핸들러.
+- FCM 발송은 `infrastructure/fcm`이 맡는다. 발송 조건은 해당 알림을 소유한 컨텍스트가 판단한다. 23시 식사 기록 리마인드는 Meal이 맡는다([ADR-0022](../adr/0022-notification-trigger-by-data-owner.md)).
 
 ## 11. 클라이언트 규칙
 
 - 웹·Android는 `generated/` 타입만 쓴다. 수동 DTO 금지. 생성 파일은 MR 마지막 커밋에서 재생성한다(ADR-0009).
 - 웹 `request<T>()`는 2xx가 아니면 `ApiError(status, body)`를 던진다. 호출 측은 `body.error.code`로 분기한다.
-- 오프라인 운동 기록은 REQ-WORKOUT-18·19·20을 따른다. 네트워크가 없으면 식사는 기록하지 않는다(REQ-MEAL-13). 다른 동작의 네트워크 오류는 안내 메시지로 알린다. 자동 재시도는 7장의 화면 요청·백그라운드 전송 규칙을 따른다. 로컬 보관과 서버 저장의 기술 범위는 [ADR-0014](../adr/0014-offline-meal-and-current-product-scope.md)와 [ADR-0023](../adr/0023-phone-offline-write-workout-only.md)을 따른다.
+- 오프라인 운동 기록은 REQ-WORKOUT-20을 따른다. 워치 기록의 REQ-WORKOUT-18·19는 폐기했다(2026-11-02, S15P31E101-444). 네트워크가 없으면 식사는 기록하지 않는다(REQ-MEAL-13). 다른 동작의 네트워크 오류는 안내 메시지로 알린다. 자동 재시도는 7장의 화면 요청·백그라운드 전송 규칙을 따른다. 로컬 보관과 서버 저장의 기술 범위는 [ADR-0014](../adr/0014-offline-meal-and-current-product-scope.md)와 [ADR-0023](../adr/0023-phone-offline-write-workout-only.md)을 따른다.
 
 ## 12. Spring ↔ FastAPI 내부 호출
 

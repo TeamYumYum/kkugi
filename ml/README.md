@@ -1,7 +1,7 @@
 # ml — 학습·평가·모델 등록
 
 이 디렉터리는 음식 Vision 모델의 MLOps 1회전(기획서 J3)을 담는다. 이 작업은 MVP 단계와는 [별도 트랙](../docs/requirements/mvp/README.md)이다.
-7주차 MVP3 데모에서 함께 시연한다. 이 디렉터리는 추론 서버(`ai/`) 이미지에 포함되지 않는다
+MVP2·3 통합 이후에도 별도 트랙을 유지한다. 시연 시점은 별도로 정한다. 이 디렉터리는 추론 서버(`ai/`) 이미지에 포함되지 않는다
 ([ADR-11](../docs/adr/0011-mlflow-and-ai-ml-split.md)). AI·ML 트랙 담당이 맡는다([역할 분배](../docs/roles.md)).
 
 ```
