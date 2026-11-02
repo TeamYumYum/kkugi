@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.feature.growth.data.GrowthRepository
 import com.nyamnyam.feature.growth.data.model.EntranceMemory
+import com.nyamnyam.feature.growth.ui.badges.BadgeItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -40,6 +41,9 @@ class GrowthHomeViewModel
         private var loadJob: Job? = null
         private var entranceDecided = false
 
+        /** 이번 실행에서 본 것으로 적은 뱃지 종류. 시트를 닫을 때 다음 뱃지를 고르는 데 쓴다. 아직 정하지 않았으면 null이다 */
+        private var shownBadgeCodes: Set<String>? = null
+
         init {
             load()
         }
@@ -66,6 +70,27 @@ class GrowthHomeViewModel
             _uiState.update { it.copy(news = null) }
         }
 
+        /**
+         * 뱃지 획득 시트를 닫았을 때 부른다. 아직 띄우지 않은 뱃지가 남아 있으면 바로 다음 것을 띄운다(설계 결정 4).
+         * 이번에 띄운 뱃지는 띄울 때 이미 기억했으므로 여기서 다시 적지 않는다.
+         */
+        fun onEarnedBadgeDismissed() {
+            viewModelScope.launch {
+                val shown = shownBadgeCodes
+                val badges = _uiState.value.content?.badges
+                if (shown == null || badges == null) {
+                    _uiState.update { it.copy(earnedBadge = null) }
+                    return@launch
+                }
+                announceBadge(badges, shown)
+            }
+        }
+
+        /** 모음으로 이동할 때는 다음 뱃지를 띄우거나 본 것으로 적지 않는다. */
+        fun onBadgeCollectionOpened() {
+            _uiState.update { it.copy(earnedBadge = null) }
+        }
+
         private fun load() {
             loadJob?.cancel()
             loadJob =
@@ -86,14 +111,18 @@ class GrowthHomeViewModel
         /** 기억해 둔 값을 읽지 못하면 처음 보는 것으로 보고 걷지 않는다. 기억하지 못해도 화면은 그대로 보여 준다. */
         private suspend fun decideEntrance(content: GrowthHomeContent) {
             entranceDecided = true
-            val memory =
+            val stored =
                 try {
                     repository.entranceMemory()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    EntranceMemory(lastSeenOn = null, celebratedWeek = null)
+                    null
                 }
+            val memory = stored ?: EntranceMemory(lastSeenOn = null, celebratedWeek = null)
+            // 읽지 못했으면 뱃지를 띄우지도, 본 것으로 적지도 않는다. 읽지 못한 것을 "처음 실행"으로 보면
+            // 아직 안 보여 준 뱃지를 본 것으로 적어 버린다(설계 결정 3·6)
+            if (stored != null) announceBadge(content.badges, stored.shownBadgeCodes)
             val entrance = entranceOf(content, memory)
             _uiState.update { it.copy(walkFrom = entrance.walkFrom, celebrating = entrance.celebrate, news = entrance.news) }
             val today = content.path.last().date
@@ -109,6 +138,27 @@ class GrowthHomeViewModel
                 throw e
             } catch (e: Exception) {
                 // 다음에 들어올 때 같은 연출이 한 번 더 나올 뿐이라 화면에는 알리지 않는다
+            }
+        }
+
+        /**
+         * 아직 띄우지 않은 뱃지를 하나 띄우고 그 하나만 기억한다. 띄우는 순간 적으므로 도중에 탭을 떠나도
+         * 다시 띄우지 않고, 아직 안 띄운 나머지는 그대로 남는다(설계 결정 5).
+         */
+        private suspend fun announceBadge(
+            badges: List<BadgeItem>,
+            shown: Set<String>?,
+        ) {
+            val announcement = announceOf(badges, shown)
+            shownBadgeCodes = shown.orEmpty() + announcement.toRemember
+            _uiState.update { it.copy(earnedBadge = announcement.badge) }
+            if (shown != null && announcement.toRemember.isEmpty()) return
+            try {
+                repository.rememberShownBadges(announcement.toRemember)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 같은 뱃지를 다음에 한 번 더 띄울 뿐이라 화면에는 알리지 않는다
             }
         }
     }

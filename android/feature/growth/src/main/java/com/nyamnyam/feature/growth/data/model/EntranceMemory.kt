@@ -12,10 +12,13 @@ import java.time.LocalDate
  * @property celebratedWeek 주간 운동 축하 컷신을 마지막으로 본 주의 시작 월요일. 본 적이 없으면 null이다
  * @property lastSeenDietDays 마지막으로 본 식단 스트릭 일수. 이 값이 0보다 큰데 지금 0이면 "끊긴 날 위로" 소식을 띄운다
  * @property lastSeenDietLongestDays 마지막으로 본 식단 최고 기록 일수. 지금 값이 이보다 크면 "새 최고 기록" 소식을 띄운다
+ * @property shownBadgeCodes 획득 시트로 이미 띄워 준 뱃지 종류. 저장한 적이 없으면 null이고, 그때는 지금 받은 뱃지를
+ * 모두 본 것으로 적고 띄우지 않는다. 기능을 켠 날 과거 뱃지를 몰아 띄우지 않기 위해서다(S15P31E101-301 설계 결정 3)
  */
 data class EntranceMemory(
     val lastSeenOn: LocalDate?,
     val celebratedWeek: LocalDate?,
     val lastSeenDietDays: Int? = null,
     val lastSeenDietLongestDays: Int? = null,
+    val shownBadgeCodes: Set<String>? = null,
 )

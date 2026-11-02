@@ -37,6 +37,18 @@ interface GrowthEntranceStore {
         dietDays: Int,
         dietLongestDays: Int,
     )
+
+    /**
+     * 획득 시트로 띄워 준 뱃지 종류를 기존 기록에 더한다. 덮어쓰지 않고 더하기만 해서, 하나를 띄울 때마다 불러도
+     * 앞서 띄운 기록이 사라지지 않는다(S15P31E101-301 설계 결정 5).
+     *
+     * @param memberId 지금 로그인한 회원. null이면 아무것도 적지 않는다
+     * @param codes 이번에 본 것으로 적을 뱃지 종류. 빈 집합도 초기 확인 기록으로 저장한다
+     */
+    suspend fun rememberShownBadges(
+        memberId: Long?,
+        codes: Set<String>,
+    )
 }
 
 /**
@@ -62,6 +74,7 @@ class SharedPreferencesGrowthEntranceStore
                     celebratedWeek = preferences.getString(KEY_CELEBRATED_WEEK, null).toLocalDateOrNull(),
                     lastSeenDietDays = preferences.intOrNull(KEY_LAST_SEEN_DIET_DAYS),
                     lastSeenDietLongestDays = preferences.intOrNull(KEY_LAST_SEEN_DIET_LONGEST_DAYS),
+                    shownBadgeCodes = preferences.stringSetOrNull(KEY_SHOWN_BADGE_CODES),
                 )
             }
 
@@ -88,6 +101,23 @@ class SharedPreferencesGrowthEntranceStore
             }
         }
 
+        override suspend fun rememberShownBadges(
+            memberId: Long?,
+            codes: Set<String>,
+        ) {
+            if (memberId == null) return
+            withContext(Dispatchers.IO) {
+                // 주인이 바뀌었으면 앞 회원의 값이 남지 않게 먼저 비운다
+                if (preferences.longOrNull(KEY_MEMBER_ID) != memberId) preferences.edit().clear().apply()
+                val merged = preferences.stringSetOrNull(KEY_SHOWN_BADGE_CODES).orEmpty() + codes
+                preferences
+                    .edit()
+                    .putLong(KEY_MEMBER_ID, memberId)
+                    .putStringSet(KEY_SHOWN_BADGE_CODES, merged)
+                    .apply()
+            }
+        }
+
         /** 저장해 둔 주인이 [memberId]일 때만 비운다. 다른 회원의 값은 남긴다 */
         override suspend fun clear(memberId: Long) {
             withContext(Dispatchers.IO) {
@@ -99,6 +129,13 @@ class SharedPreferencesGrowthEntranceStore
         private fun SharedPreferences.intOrNull(key: String): Int? = if (contains(key)) getInt(key, 0) else null
 
         private fun SharedPreferences.longOrNull(key: String): Long? = if (contains(key)) getLong(key, 0) else null
+
+        /**
+         * 저장해 둔 적이 없으면 null이다. "아직 아무 뱃지도 띄우지 않음"(빈 집합)과 "저장한 적 없음"을 구분해야 한다.
+         * 앞은 다음 뱃지를 띄우고, 뒤는 지금 받은 것을 모두 본 것으로 적는다(설계 결정 3).
+         */
+        private fun SharedPreferences.stringSetOrNull(key: String): Set<String>? =
+            if (contains(key)) getStringSet(key, emptySet()).orEmpty() else null
 
         private fun String?.toLocalDateOrNull(): LocalDate? =
             this?.let {
@@ -118,5 +155,6 @@ class SharedPreferencesGrowthEntranceStore
             const val KEY_CELEBRATED_WEEK = "celebrated_week"
             const val KEY_LAST_SEEN_DIET_DAYS = "last_seen_diet_days"
             const val KEY_LAST_SEEN_DIET_LONGEST_DAYS = "last_seen_diet_longest_days"
+            const val KEY_SHOWN_BADGE_CODES = "shown_badge_codes"
         }
     }

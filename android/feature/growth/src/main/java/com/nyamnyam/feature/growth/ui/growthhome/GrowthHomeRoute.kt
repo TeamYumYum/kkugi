@@ -24,10 +24,14 @@ fun GrowthHomeRoute(
         onRefresh = viewModel::onRefresh,
         onOpenDietStreak = onOpenDietStreak,
         onOpenWorkoutStreak = onOpenWorkoutStreak,
-        onOpenBadges = onOpenBadges,
+        onOpenBadges = {
+            viewModel.onBadgeCollectionOpened()
+            onOpenBadges()
+        },
         onWalkFinished = viewModel::onWalkFinished,
         onCelebrationDismissed = viewModel::onCelebrationDismissed,
         onNewsDismissed = viewModel::onNewsDismissed,
+        onEarnedBadgeDismissed = viewModel::onEarnedBadgeDismissed,
         modifier = modifier,
     )
 }

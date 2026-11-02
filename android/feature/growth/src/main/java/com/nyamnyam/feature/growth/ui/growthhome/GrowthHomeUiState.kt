@@ -16,6 +16,8 @@ import java.time.temporal.TemporalAdjusters
  * @property walkFrom 꾸기가 걷기 시작할 블럭 위치. 걷는 중이 아니면 null이다(플랜 S15P31E101-253 설계 결정 15)
  * @property celebrating 주간 운동 축하 컷신을 띄울 차례인지. 걷기가 끝난 뒤([walkFrom]이 null일 때) 보여 준다(설계 결정 16)
  * @property news 스트릭 카드 아래에 띄울 새 소식. null이면 그 자리가 아예 없다(플랜 S15P31E101-260 설계 결정 4·6)
+ * @property earnedBadge 획득 시트로 띄울 뱃지. null이면 시트를 그리지 않는다. 받은 뒤 처음 성장 탭을 열 때
+ * 한 번만 뜨고, 여럿이면 받은 순서대로 하나씩 뜬다(REQ-GROWTH-08, S15P31E101-301 설계 결정 4·5)
  */
 data class GrowthHomeUiState(
     val isLoading: Boolean = false,
@@ -24,6 +26,7 @@ data class GrowthHomeUiState(
     val walkFrom: Int? = null,
     val celebrating: Boolean = false,
     val news: GrowthNews? = null,
+    val earnedBadge: BadgeItem? = null,
 )
 
 /**

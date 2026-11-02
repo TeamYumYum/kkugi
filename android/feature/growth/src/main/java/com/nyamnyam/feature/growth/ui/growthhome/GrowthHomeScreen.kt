@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -69,6 +70,7 @@ import com.nyamnyam.feature.growth.ui.badges.BadgeItem
 import com.nyamnyam.feature.growth.ui.badges.BadgeRow
 import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
 import com.nyamnyam.feature.growth.ui.badges.earnedCount
+import com.nyamnyam.feature.growth.ui.badges.nextAfter
 import java.time.LocalDate
 import kotlin.math.sin
 
@@ -130,6 +132,7 @@ fun GrowthHomeScreen(
     onCelebrationDismissed: () -> Unit = {},
     onNewsDismissed: () -> Unit = {},
     onOpenBadges: () -> Unit = {},
+    onEarnedBadgeDismissed: () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize().background(KkugiTheme.colors.bgLayerDefault)) {
         KkugiAppBar(title = "성장")
@@ -158,6 +161,21 @@ fun GrowthHomeScreen(
                 }
             uiState.hasError -> GrowthHomeError(onRetry = onRefresh, modifier = bodyModifier)
             else -> GrowthHomeLoading(modifier = bodyModifier)
+        }
+    }
+    // 축하 컷신과 달리 본문 위에 겹치지 않고 시트로 뜨므로 Column 밖에 둔다. 띄울 뱃지가 없으면 아예 구성하지 않는다
+    uiState.earnedBadge?.let { badge ->
+        key(badge.code) {
+            BadgeEarnedSheet(
+                badge = badge,
+                next =
+                    uiState.content
+                        ?.badges
+                        .orEmpty()
+                        .nextAfter(badge),
+                onDismiss = onEarnedBadgeDismissed,
+                onOpenCollection = onOpenBadges,
+            )
         }
     }
 }
