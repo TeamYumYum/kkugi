@@ -191,6 +191,58 @@ GPU 서버에서 위 추출본 입력 명령으로 만들었다. 코드는 main 
 
 검증: `python -m pytest ml/datasets/tests -q`(합성 입력).
 
+## D5 새 촬영 자료 (`d5_capture.py`, S15P31E101-436)
+
+1,017코드에 없는 신규 음식(1군, `docs/ml/vision-supported-foods.md` 3.3)은 AI Hub에 자료가 없어 팀이 직접 찍는다(D5).
+권리 근거는 촬영자 동의뿐이다. 그래서 동의 기록이 없거나 철회된 촬영자의 세션과 사진은 받지 않는다.
+규칙은 이 절과 `d5_capture.py` 머리말에 있고, 1군 목록은 `docs/ml/vision-supported-foods.md` 3.3이다.
+이 도구는 `ml/guard`를 소비만 한다.
+
+| 입력(git 밖) | 내용 |
+| --- | --- |
+| 동의 문구 파일 | 사용자가 승인한 문구. 동의 행의 `text_sha256`이 이 파일의 SHA와 같아야 한다 |
+| `d5_consent.jsonl` | 촬영자 가명 ID(`P01` 형식)별 동의 행. 실명 대응표는 이 파일에 넣지 않는다 |
+| `d5_sessions.jsonl` | 세션 선언. 추가만 하고 고치지 않는다 |
+| `d5_review.jsonl` | L2 검수(`stem`, `reviewer`, `name_ok`, `privacy_flag`). 검수자는 촬영자와 달라야 한다 |
+
+```bash
+cd ml
+python -m datasets.d5_capture --sessions <d5_sessions.jsonl> --consent <d5_consent.jsonl> --consent-text <문구> \
+    declare --session-id S001 --role train --target-name 사과 --photographer P01 --consent-id C1 \
+    --place-kind store --captured-date 2026-11-05
+python -m datasets.d5_capture ... ingest --session-id S001 --out <D5 루트> <사진...>
+python -m datasets.d5_capture ... build --photos <D5 루트>/photos.jsonl --review <d5_review.jsonl> --out <출력 폴더> \
+    [--version d5-v2 --previous <동결된 이전 D5 manifest>]
+```
+
+수집 절차(Q-436-4):
+
+1. 촬영자는 휴대폰의 **원본 파일(EXIF 포함)**을 그대로 `ingest`에 넣는다. 메신저로 옮긴 사진은 EXIF 촬영 시각이 지워져 선언 전
+   촬영 검사를 할 수 없다. 이런 사진 수는 통계 `exif_unchecked`에 세션·이름별로 남는다.
+2. `ingest`가 끝나면 원본 파일을 지운다. 원본에는 위치(GPS)와 기기 정보가 있으므로 공유 폴더나 GPU 서버로 옮기지 않는다.
+   서버에는 `ingest`가 만든 `images/`와 `photos.jsonl`만 올린다.
+
+- 구획은 `train`(1군 이름 하나의 근접 사진)과 `dev`(식판 전체 사진, 학습 금지)다. `final_test`는 G3 동결 뒤 별도 명세로
+  찍으므로 선언을 거부한다. 같은 세션 ID를 다시 선언하거나 촬영일이 선언일보다 이르면 거부한다.
+- `cafeteria` 세션은 운영 측 허락 기록(`--place-permission-ref`)이 있어야 선언된다.
+- `ingest`는 EXIF 방향을 적용한 뒤 EXIF·XMP·ICC를 모두 지운 사본을 `images/d5_<세션 ID>_<순번>.jpg`(품질 95)로 쓴다.
+  EXIF 촬영 시각이 있으면 날짜가 세션 촬영일과 같고 시각이 선언 이후여야 한다. 하나라도 거부되면 아무 파일도 남기지 않는다.
+  지문은 저장한 사본에서 `guard.fingerprint`로 계산하고, Pillow는 규칙 핀과 같아야 한다.
+- `build`는 철회된 동의, 검수 없음, 이름 불일치, 사람 노출, 검수자=촬영자인 사진을 빼고 사유를 `d5_excluded.jsonl`에 적는다.
+  `dev` 사진이 `train` 사진(제외된 사진 포함)과 동일 SHA·정방향 픽셀 동일·dHash 거리 4 이하이면 그 `dev` 세션 전체를 뺀다. `train` 세션끼리
+  걸리면 한 묶음으로 합치고, 대상 이름이 다르면 라벨 충돌로 묶음을 뺀다. 묶음 ID는 `d5|<최소 세션 ID>`다.
+- `train` 묶음은 `aihub_split_v2.assign_new_classes`로 클래스별 80/10/10을 배정한다. 분할 v2의 배정은 읽지도 바꾸지도 않는다.
+- 다음 D5 버전은 `--previous`로 동결된 이전 D5 manifest를 받는다. 이전 멤버가 있는 묶음은 이전 분할을 그대로 쓰고, 새 묶음만
+  배정한다. 묶음 수가 바뀌면 순위 경계가 움직여 이전 val·test 사진이 train으로 옮겨질 수 있기 때문이다. 이전 분할이 다른 묶음끼리
+  새로 합쳐지면 그 묶음을 사유 `previous_split_conflict`로 뺀다. `--version`은 이전 버전보다 커야 한다.
+- 출력은 차단기 입력 형식의 후보 manifest, `dev` manifest(h용), 최종 test 대조용 `train`·`dev` 지문 목록(제외된 사진 포함),
+  통계, 제외 목록이다. 통계에는 이름별 장수, val 표본 부족, S7 50장 미만 이름의 j 이관 목록(0장인 1군 이름 포함),
+  `exif_unchecked`, 입력 SHA가 있다. 이미 있는 출력은 거부한다.
+- 다음 단계는 후보 manifest를 차단기에 두 번 넣는 것이다(`guard/README.md` 동결 순서). 동결 기록과 학습 데이터셋 구성은
+  분할 v2 동결(S15P31E101-432)과 v2 → `labels.csv` 변환기(S15P31E101-434) 뒤에 더한다.
+
+검증: `python -m pytest ml/datasets/tests/test_d5_capture.py -q`(합성 사진).
+
 ## EXIF 방향 교정 v3 (S15P31E101-184)
 
 ```bash
