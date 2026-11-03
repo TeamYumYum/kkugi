@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.model_loader import load_model
-from app.routers import health, stubs, vision, weekly_report
+from app.routers import health, last_meal, stubs, vision, weekly_report
 from app.services import vision_service
 
 logging.basicConfig(level=logging.INFO)
@@ -30,5 +30,6 @@ app = FastAPI(
 app.include_router(health.router)
 app.include_router(vision.router)
 app.include_router(weekly_report.router)
+app.include_router(last_meal.router)
 for stub_router in stubs.routers:
     app.include_router(stub_router)
