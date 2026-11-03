@@ -24,6 +24,7 @@ tests/                 pytest
 |---|---|
 | `GET /ai/health` | 상태, Claude 모드(mock/live), Vision 모델 버전을 찾았는지(`loaded`)와 추론할 수 있는지(`ready`) |
 | `POST /ai/vision` | multipart `image`(+`top_k` 1~3)를 받아 서로 다른 음식 후보 1~3개(이름, 분류 코드, 확률)를 돌려준다. 영양과 양은 보내지 않는다. 모델이 없거나 산출물이 불완전하면 503 |
+| `POST /ai/weekly-report/comment` | Spring이 계산한 지난주 숫자와 라벨을 받아 숫자 없는 해요체 코멘트(두 문장, 120자 이하)를 돌려준다. 규칙을 어기면 한 번 다시 만들고, 또 어기거나 Claude가 실패하면 502(S15P31E101-459) |
 | `POST /ai/meal`·`/ai/routine`·`/ai/plan`·`/ai/chat` | 501 — 각 도메인 스토리에서 구현 |
 
 - `claude_service.call_claude`가 Claude 호출의 유일한 입구다. `CLAUDE_MOCK`이 비었거나 `true`면
