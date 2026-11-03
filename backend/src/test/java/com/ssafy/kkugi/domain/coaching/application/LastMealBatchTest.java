@@ -2,14 +2,18 @@ package com.ssafy.kkugi.domain.coaching.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.never;
 
 import com.ssafy.kkugi.domain.coaching.model.*;
 import com.ssafy.kkugi.domain.meal.application.*;
+import com.ssafy.kkugi.domain.meal.application.Macro;
 import com.ssafy.kkugi.global.properties.LastMealProperties;
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -77,6 +81,8 @@ class LastMealBatchTest {
                         new BigDecimal("5"),
                         100);
         when(foods.recommendationCandidates(anySet(), eq(30), anyInt())).thenReturn(List.of(food));
+        when(foods.balancedCandidates(any(), any(), any(), eq(30), anyInt()))
+                .thenReturn(List.of(food));
         when(foods.findActiveFoods(List.of(10L))).thenReturn(List.of(food));
         success(100);
     }
@@ -94,16 +100,12 @@ class LastMealBatchTest {
     }
 
     private void intake(int kcal) {
+        intake(kcal, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    private void intake(int kcal, BigDecimal carb, BigDecimal protein, BigDecimal fat) {
         when(meals.dailyNutritionTotals(1L, DATE, DATE))
-                .thenReturn(
-                        List.of(
-                                new DailyNutritionView(
-                                        DATE,
-                                        1,
-                                        kcal,
-                                        BigDecimal.ZERO,
-                                        BigDecimal.ZERO,
-                                        BigDecimal.ZERO)));
+                .thenReturn(List.of(new DailyNutritionView(DATE, 1, kcal, carb, protein, fat)));
     }
 
     private void success(int grams) {
@@ -165,7 +167,28 @@ class LastMealBatchTest {
         batch.run();
         assertThat(saved().getItem().getGrams()).isEqualTo(300);
         assertThat(saved().getItem().kcal()).isEqualTo(600);
-        verify(foods).recommendationCandidates(anySet(), eq(30), eq(50));
+        verify(foods).balancedCandidates(any(), any(), any(), eq(30), eq(50));
+    }
+
+    @Test
+    void allMacrosDeficient_usesTargetRatioCandidates() {
+        batch.run();
+        verify(foods)
+                .balancedCandidates(
+                        argThat(v -> v.compareTo(new BigDecimal("40")) == 0),
+                        argThat(v -> v.compareTo(new BigDecimal("30")) == 0),
+                        argThat(v -> v.compareTo(new BigDecimal("30")) == 0),
+                        eq(30),
+                        eq(50));
+        verify(foods, never()).recommendationCandidates(anySet(), anyInt(), anyInt());
+    }
+
+    @Test
+    void someMacrosDeficient_usesFocusedCandidates() {
+        intake(1600, new BigDecimal("1000"), BigDecimal.ZERO, new BigDecimal("1000"));
+        batch.run();
+        verify(foods).recommendationCandidates(eq(Set.of(Macro.PROTEIN)), eq(30), eq(50));
+        verify(foods, never()).balancedCandidates(any(), any(), any(), anyInt(), anyInt());
     }
 
     @Test
@@ -343,12 +366,12 @@ class LastMealBatchTest {
         when(dailyGoals.find(1L, DATE)).thenReturn(Optional.of(goal));
         intake(400);
         batch.run();
-        verify(foods).recommendationCandidates(anySet(), eq(30), eq(expectedMinimum));
+        verify(foods).balancedCandidates(any(), any(), any(), eq(30), eq(expectedMinimum));
     }
 
     @Test
     void failureLogsStackTrace(org.springframework.boot.test.system.CapturedOutput output) {
-        when(foods.recommendationCandidates(anySet(), eq(30), anyInt()))
+        when(foods.balancedCandidates(any(), any(), any(), eq(30), anyInt()))
                 .thenThrow(new IllegalStateException("batch test failure"));
         batch.run();
         assertThat(output)

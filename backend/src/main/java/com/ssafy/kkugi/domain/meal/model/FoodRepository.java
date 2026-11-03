@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.meal.model;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -48,6 +49,25 @@ public interface FoodRepository extends Repository<Food, Long> {
             @Param("carbohydrate") int carbohydrate,
             @Param("protein") int protein,
             @Param("fat") int fat,
+            @Param("minKcal") int minKcal,
+            Pageable pageable);
+
+    /**
+     * 제공 중이고 100g당 최소 칼로리 이상인 음식을 탄·단·지 열량 비율이 목표 비율에 가까운 순으로 조회한다. 거리는 세 영양소 열량 비율 차이의 절댓값
+     * 합이다(S15P31E101-476).
+     */
+    @Query(
+            """
+            select f from Food f
+            where f.active = true and f.nutritionPer100g.kcal >= :minKcal
+            order by (abs(4 * f.nutritionPer100g.carbohydrateG / f.nutritionPer100g.kcal - :carbohydrate)
+                     + abs(4 * f.nutritionPer100g.proteinG / f.nutritionPer100g.kcal - :protein)
+                     + abs(9 * f.nutritionPer100g.fatG / f.nutritionPer100g.kcal - :fat)) asc, f.id asc
+            """)
+    List<Food> findBalancedCandidates(
+            @Param("carbohydrate") BigDecimal carbohydrateShare,
+            @Param("protein") BigDecimal proteinShare,
+            @Param("fat") BigDecimal fatShare,
             @Param("minKcal") int minKcal,
             Pageable pageable);
 }

@@ -85,6 +85,24 @@ class FoodNutritionQueryServiceTest {
     }
 
     @Test
+    void balancedCandidates_orderByDistanceFromTargetRatio() {
+        // 목표 40/30/30. 열량 비율: balanced 40/30/30, carbOnly 100/0/0, protein 0/100/0
+        Food balanced = save(300, 30, 23, 10, null, true);
+        Food carbOnly = save(300, 75, 0, 0, null, true);
+        Food protein = save(300, 0, 75, 0, null, true);
+        save(49, 5, 4, 1, null, true);
+        assertThat(
+                        service.balancedCandidates(
+                                new BigDecimal("40"),
+                                new BigDecimal("30"),
+                                new BigDecimal("30"),
+                                50,
+                                50))
+                .extracting(FoodNutritionView::id)
+                .containsExactly(balanced.getId(), carbOnly.getId(), protein.getId());
+    }
+
+    @Test
     void candidates_respectMinimumKcalBoundary() {
         Food below = save(114, 0, 30, 0, null, true);
         Food boundary = save(115, 0, 30, 0, null, true);

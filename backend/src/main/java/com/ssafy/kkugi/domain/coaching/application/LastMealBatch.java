@@ -117,8 +117,18 @@ public class LastMealBatch {
                         .divide(BigDecimal.valueOf(2000), 0, RoundingMode.CEILING)
                         .max(BigDecimal.valueOf(50))
                         .intValueExact();
+        // 세 영양소가 모두 부족하면 목표 비율에 가까운 한 끼 음식을, 아니면 부족한 영양소가 많은 음식을 고른다
+        MacroRatio ratio = basis.getMacroRatio();
         List<FoodNutritionView> candidates =
-                foods.recommendationCandidates(focus, properties.candidateLimit(), minKcal);
+                focus.size() == Macro.values().length
+                        ? foods.balancedCandidates(
+                                ratio.carbPercent(),
+                                ratio.proteinPercent(),
+                                ratio.fatPercent(),
+                                properties.candidateLimit(),
+                                minKcal)
+                        : foods.recommendationCandidates(
+                                focus, properties.candidateLimit(), minKcal);
         if (candidates.isEmpty()) return null;
         LastMealSuggester.Result result =
                 suggester.suggest(
