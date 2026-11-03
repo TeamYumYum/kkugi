@@ -55,7 +55,7 @@ ADR-0033은 제안 상태이므로 팀 채택 기록은 확인 필요다.
 | C3 | 저녁 추천 | 없음 | 미이관 | 저녁 추천 API가 없다. 진입도 숨긴다. | Coaching 관리자 |
 | C4 | 영양 채팅 | 없음 | 미이관 | 채팅 API와 대화 보존 정책이 없다. 진입도 숨긴다. | Coaching 관리자 |
 | G1 | 뱃지 획득 | 없음 | 미이관 | main에 병합된 301의 기존 테마 획득 시트가 동작한다. GrowthHomeRoute가 GTheme 밖에서 띄운다. G 외형 이관은 남았다. | Growth 관리자 |
-| G2 | 뱃지 모음 | [android/feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/badges/GBadgeCollectionScreen.kt](feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/badges/GBadgeCollectionScreen.kt) | 일부 이관 | 서버 이름·단계·획득일을 두 칸으로 표시한다. PR 분류와 서버가 주지 않은 예시 뱃지는 숨긴다. | Growth 관리자 |
+| G2 | 뱃지 모음 | [android/feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/badges/GBadgeCollectionScreen.kt](feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/badges/GBadgeCollectionScreen.kt) | 일부 이관 | 서버 이름·단계·획득일을 네 칸 격자로 표시한다. 메달은 식단 파란 불꽃, 운동 분홍 불꽃, 그 밖은 트로피이고 잠긴 것은 회색 자물쇠다(S15P31E101-469). 단계 값은 Q-GROWTH-14가 정한 식단 3·7·30·100일과 운동 1·4·12·26주를 쓰므로 시안의 운동 4·8·12·24주와 다르다. PR 분류와 서버가 주지 않은 예시 뱃지는 숨긴다. | Growth 관리자 |
 | Y1 | 마이 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/my/GMyScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/my/GMyScreen.kt) | 일부 이관 | 뱃지 개수 대신 모음 진입을 둔다. 주간 리포트·Health Connect·워치 연결 행을 숨긴다. | Member 관리자 |
 | Y2 | 프로필 고치기 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/profile/GProfileScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/profile/GProfileScreen.kt) | 이관 | 아바타·성별·생년월일·활동량 편집을 보존한다. 현재 체중 조회와 체중 기록 진입을 제공한다. | Member 관리자 |
 | Y3 | 목표 다시 계산 | 없음 | 미이관 | 재계산 선택 시트는 아직 없다. 기존 선택 API 연결과 새 목표 미리보기 계약을 구별해야 한다. | Coaching 관리자·확인 필요(홈 연결) |
