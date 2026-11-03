@@ -59,6 +59,9 @@
 - v4(S15P31E101-431 Q-431-2 A)는 `sim_table` 슬롯을 채웠다. 슬롯은 커밋된 sim 표 파일의 경로·SHA256·버전·정준 ID 버전·승인 위치를
   담는다. 채점기는 이 SHA로 파일 bytes를 검증한다(`ml/evaluation/food_scoring/README.md`). sim 점수를 계산하기 전에 정했으므로
   `changed_after_results`는 `false`다. 테스트의 `base_rules()`는 v1처럼 늦은 슬롯을 비운 문서를 만든다.
+- v5(S15P31E101-437)는 결합 결과를 보기 전에 `w10`을 채웠다. 규칙은 분류기 1~4위를 그대로 두고 5위에 텍스트 슬롯 하나를 두는
+  `classifier_top4_plus_text_slot`이고, 텍스트 사전 v2의 SHA와 채택 조건(v2 val 정답 크롭 Top5 하락 0.5%p 이하)을 함께 고정한다.
+  소비 도구는 `ml/evaluation/text_fusion/`이다.
 - 슬롯을 채우는 업무는 결과를 보기 전에 새 버전을 커밋한다. 새 버전은 `version`을 1 올리고 `supersedes`에 이전 버전 파일의
   SHA256을 적는다. 결과를 본 뒤 바꾸면 `changed_after_results`를 `true`로 둔다.
 - 비율 임계값은 천분율 정수다(1%p = 10). 판정 함수는 정수 개수와 분모로 비교한다.

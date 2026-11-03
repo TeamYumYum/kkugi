@@ -1,6 +1,6 @@
 {
-  "version": 4,
-  "supersedes": "17d48a0540b6b1750f165701ff76cd9993e97bba3af7eb7b655c887e4a379b6b",
+  "version": 5,
+  "supersedes": "63d61087403ff04851547501f4dd0f473187a48c3308639cdf2b43765932c051",
   "changed_after_results": false,
   "fingerprint": {
     "algorithm": "seal-fp-v1",
@@ -117,7 +117,19 @@
     }
   },
   "w08_1": {"metric": "v2_val_recall", "max_false_positive_increase_per_photo": 2},
-  "w10": null,
+  "w10": {
+    "rule": "classifier_top4_plus_text_slot",
+    "keep_classifier_top": 4,
+    "output_top": 5,
+    "tie_break": "dictionary_index",
+    "score_mixing": false,
+    "dictionary": {"path": "ml/evaluation/text_fusion/text-dictionary-v2.json", "version": "w10-text-dictionary-v2",
+                   "sha256": "0a87958e1b6232d995504b7bfd0c61816a2f58b270814243ccf9eb30f4ea93d3"},
+    "adoption": {"split": "v2_val", "crop": "gt_crop", "metric": "top5", "precision": "INT8", "baseline": "classifier_alone",
+                 "max_drop_permille": 5},
+    "dev_diagnosis_is_gate": false,
+    "approval": "S15P31E101-437 플랜 7장 2026-11-02 행(Q-437-1~7 권장안, 결정자 박시현)"
+  },
   "crop_rule": null,
   "sim_table": {
     "path": "ml/evaluation/sim_table/sim_table_v1.json",
