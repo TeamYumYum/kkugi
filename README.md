@@ -36,6 +36,7 @@
 | android | `android/gradlew -p android ktlintCheck :konsist-test:test` (종료 검증 hook도 이 명령만 돈다) |
 | android CI 전용 | 매일 밤 `main`에서 도는 전체 검사다. `android/gradlew -p android :app:check :core:check :designsystem:check` · `android/gradlew -p android :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check` · `android/gradlew -p android :konsist-test:test`. MR은 `verify-android`가 ktlint·Konsist·debug 단위 테스트·debug lint를 돈다 |
 | ai | `python -m pytest ai/tests -q` (harness.json 영역 아님, [ai/README.md](ai/README.md)) |
+| ml | `python -m pytest ml -q` (harness.json 영역 아님. torch·Node가 없으면 그 테스트는 건너뛴다, [infra/README.md](infra/README.md) CI 절) |
 | infra | `docker compose -f infra/docker-compose.yml --env-file infra/.env config --quiet` |
 | scripts/jira | `python -m pytest scripts/jira/tests -q` |
 | scripts/food_catalog | `python -m unittest scripts.food_catalog.test_preprocess -v` ([전처리·적재 절차](scripts/food_catalog/README.md)) |
