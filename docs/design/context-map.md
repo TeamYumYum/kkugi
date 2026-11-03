@@ -74,7 +74,7 @@ flowchart LR
 | Member → Coaching | 온보딩 완료, 프로필 변경, 코칭 계획에 필요한 신체 정보와 건강 목표, 시작 체중 | 온보딩 완료와 프로필 변경은 이벤트로 알린다. 프로필은 조회한다 | 고객-공급자 | REQ-COACH-01, REQ-MEMBER-05·08, Q-MEMBER-08 | 제안 |
 | Member → Growth | 온보딩 완료 | 이벤트 | 순응자 | REQ-GROWTH-01 | 초안 |
 | Member → Meal·Workout·Coaching·Growth | 탈퇴 사실 | 이벤트 `MemberWithdrawn`. 하류는 그 회원의 자기 데이터를 지운다. Meal은 사진 식사와 사진 인식에서 회원 ID를 지운다(Q-NF-04) | 순응자 | REQ-MEMBER-10, REQ-NF-09, Q-NF-04 | 제안 |
-| Meal → Coaching | 하루 섭취 칼로리와 영양소 | 조회 | 고객-공급자 | REQ-COACH-04·05·11, ADR-0015 | 제안 |
+| Meal → Coaching | 하루 섭취 칼로리와 영양소, 기준 시각 이후 식사 여부, 음식 목록의 영양과 추천 후보 | 조회 | 고객-공급자 | REQ-COACH-04·05·08·11, ADR-0015, S15P31E101-473, S15P31E101-472(2026-11-03) | 제안 |
 | Workout → Coaching | 하루 소모 칼로리, 운동 기록 저장 사실, 주간 판정용 운동 기록(종료 시각, 서버 처음 저장 시각, 전체·완료 세트 수) | 저장 사실은 이벤트 `WorkoutSessionCompleted`로 알리고, 주간 판정용 기록은 공개 조회 `WorkoutRecordQueryService.weeklyActivities`로 읽는다(S15P31E101-259). 인정 횟수 계산은 Coaching이 한다. 소모 칼로리는 조회(미구현) | 고객-공급자 | REQ-COACH-06·16, REQ-WORKOUT-25, ADR-0008, ADR-0015 | 제안 |
 | Coaching → Growth | 하루 목표 판정 결과, 주간 운동 목표 판정 결과. 달성하지 못한 경우도 알린다 | 이벤트 | 순응자, 공표된 언어 | REQ-COACH-11·16, REQ-GROWTH-06·07·13, ADR-0015 | 결정 |
 | Workout → Growth | PR 달성 | 이벤트 | 순응자 | REQ-GROWTH-09 | 초안 |
@@ -88,6 +88,7 @@ flowchart LR
 
 - Member → Coaching: 프로필이 바뀐 뒤 코칭 계획을 다시 계산할지는 Coaching이 판단한다. 현재 몸무게는 Coaching 체중 기록이 갖는다. 프로필의 몸무게는 온보딩 시작 체중이고 고칠 수 없다(S15P31E101-230·237).
 - Member → Meal·Workout·Coaching·Growth: 구독 핸들러는 `MealWithdrawalHandler`, `WorkoutWithdrawalHandler`, `CoachingWithdrawalHandler`, `GrowthWithdrawalHandler`다(S15P31E101-283·284·285). Growth는 판정을 쓸 때 Member 공개 조회 `MemberOnboardingStatus.isWithdrawn`으로 탈퇴 여부도 확인한다. 늦게 커밋된 쓰기와 처리 실패로 행이 남으면, 하류마다 매일 도는 정리 작업이 그 행을 다시 정리한다. 이 정리 작업은 Member 공개 조회 `WithdrawnMembers`(최근 7일 안에 탈퇴한 회원 ID)로 대상을 읽는다(S15P31E101-290).
+- Meal → Coaching: 추천에 필요한 공개 조회는 [Meal 모델](./models/meal.md) 6장에 있다. 관계는 제안 상태다(S15P31E101-472·473, 2026-11-03).
 - Meal → Admin: 쌍은 Meal이 조회할 때 조립한다. 검수 결과는 Admin이 사진 인식 ID로 저장한다. 회원 ID는 넘기지 않는다(Q-ADMIN-02). Admin이 이미 검수한 사진 인식 ID를 넘기면 Meal이 빼고 돌려준다([Meal 모델](./models/meal.md) 6장).
 - Member → infrastructure/fcm: 기기는 Member 것이다. Member 상태는 Member 서비스만 바꾼다([Member 모델](./models/member.md) 2.2절).
 - infrastructure/fcm → Meal, Coaching: 그 컨텍스트가 넘기는 것은 회원 ID와 알림 내용뿐이다. 같은 알림을 두 번 보내지 않는 일은 그 컨텍스트가 맡는다.

@@ -178,6 +178,16 @@ Coaching이 섭취 합계를 읽는 관계와 Admin이 예측·수정 쌍을 읽
 
 `meal/application`의 `MealQueryService.dailyIntakeKcal(long memberId, LocalDate date)`는 지정 회원과 한국 날짜의 섭취 칼로리를 `int`로 반환한다. 기록이 없으면 0이다. `getDailyMeals`와 동일하게 삭제한 식사를 제외하고, 음식별로 반올림한 칼로리를 더한다. 조회 날짜의 허용 범위도 동일하다. Coaching의 오늘 요약과 자정의 어제 목표 판정에 사용한다. 이 조회는 Meal의 `model` 타입을 반환하지 않는다. S15P31E101-79·171의 공개 조회 요청에 따라 2026-10-21에 확정했다.
 
+마지막 끼니 추천용 공개 조회를 더한다. Meal 관리자가 승인했으며 S15P31E101-473에서 구현한다(2026-11-03).
+상태는 제안이다. 근거는 REQ-COACH-08, ADR-0021, S15P31E101-472(2026-11-03)다.
+
+- `MealQueryService.dailyIntakeNutrition(memberId, date)`: 그날 칼로리(정수)와 탄수화물·단백질·지방(소수 첫째 자리) 합계를 준다. 합계 규칙은 dailyIntakeKcal과 같다.
+- `MealQueryService.hasMealEatenAtOrAfter(memberId, from)`: 한국 시각 from 이상부터 그 날짜 다음 날 0시 미만의 식사 여부를 준다. 지운 식사는 제외한다.
+- `FoodNutritionQueryService.findActiveFoods(ids)`: 제공 중인 음식의 ID, 이름, 100g당 영양과 1회 제공량을 준다.
+- `FoodNutritionQueryService.recommendationCandidates(focus, limit)`: 제공 중이고 100g당 50kcal 이상인 음식을 최대 50개 준다. 집중할 영양소의 그램 합 ÷ 칼로리 내림차순으로 정렬한다. 집중할 영양소는 하나 이상이어야 한다. 운영 음식은 1회 제공량이 모두 비어 있어 제공량 기준 조회는 두지 않는다(2026-11-03, Meal 관리자).
+
+네 조회는 모두 Meal의 model 타입을 반환하지 않는다(ADR-0021).
+
 ### Admin 공개 조회 계약
 
 Admin의 검수 화면(REQ-ADMIN-03·04)이 쓸 조회다. S15P31E101-201에서 Admin 관리자가 제안했고, Meal 관리자가 Admin 관리자의 Meal 코드 추가를 허가했다(2026-10-23). 아래 거르기·사진·수정 여부 결정은 Admin 관리자가 정했다(2026-10-23). 페이지 방식은 S15P31E101-202에서 커서를 offset으로 바꿨다(2026-10-26). 메서드 이름과 반환 형식은 S15P31E101-202에서 아래와 같이 정했고, Meal 관리자가 리뷰한다.
