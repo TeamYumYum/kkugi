@@ -98,6 +98,7 @@ import com.nyamnyam.feature.workout.ui.workoutsession.WorkoutSessionRoute
  *
  * 폰 홈 화면 위젯을 눌러 열었으면 [widgetDestination]에 목적지가 있다. 작성 중인 화면에서 본문을 누르면 화면을 유지한다.
  * 식사 사진 목적지는 홈 위에 연다. 뒤로 가면 홈으로 돌아온다(플랜 S15P31E101-448 D2·D10).
+ * 운동 목적지는 홈 위에 운동 탭을, 진행 중이면 그 위에 운동 화면을 연다(플랜 S15P31E101-449 D8).
  */
 @Composable
 internal fun NyamNavHost(
@@ -119,7 +120,10 @@ internal fun NyamNavHost(
         if (route == MainTabs.HOME_ROUTE && currentRoute == MainTabs.HOME_ROUTE) return@LaunchedEffect
         if (WidgetDestination.keepsCurrentScreen(route, currentRoute)) return@LaunchedEffect
         navController.navigateClearingBackStack(MainTabs.HOME_ROUTE)
-        if (route != MainTabs.HOME_ROUTE) navController.navigate(route)
+        WidgetDestination.stackOf(route).forEach { step ->
+            val tab = MainTabs.tabOf(step)
+            if (tab != null) navController.navigateToTab(tab) else navController.navigate(step)
+        }
     }
     val selectedTab = MainTabs.tabOf(currentRoute)
     // 시스템 바 여백은 MainActivity가 이미 처리하므로, 그 여백을 다시 넣는 Scaffold 대신 Column으로 탭 바를 화면 아래에 붙인다

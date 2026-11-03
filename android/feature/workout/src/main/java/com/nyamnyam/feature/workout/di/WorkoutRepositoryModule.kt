@@ -3,9 +3,11 @@ package com.nyamnyam.feature.workout.di
 import com.nyamnyam.core.auth.CurrentMemberProvider
 import com.nyamnyam.core.auth.MemberLocalDataCleaner
 import com.nyamnyam.core.network.service.WorkoutService
+import com.nyamnyam.core.workout.TodayWorkoutReader
 import com.nyamnyam.feature.workout.data.CurrentMemberIdProvider
 import com.nyamnyam.feature.workout.data.DefaultExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.DefaultRoutineRepository
+import com.nyamnyam.feature.workout.data.DefaultTodayWorkoutReader
 import com.nyamnyam.feature.workout.data.DefaultWeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutRepository
@@ -72,6 +74,10 @@ abstract class WorkoutRepositoryModule {
 
     @Binds
     abstract fun bindWorkoutRecordRepository(repository: DefaultWorkoutRecordRepository): WorkoutRecordRepository
+
+    /** 폰 홈 화면 위젯의 운동 칸이 읽는다(S15P31E101-449 D1). 위젯은 `:core` 인터페이스만 안다 */
+    @Binds
+    abstract fun bindTodayWorkoutReader(reader: DefaultTodayWorkoutReader): TodayWorkoutReader
 
     @Binds
     abstract fun bindWorkoutUploadScheduler(scheduler: WorkManagerUploadScheduler): WorkoutUploadScheduler

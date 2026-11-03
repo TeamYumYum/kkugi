@@ -3,6 +3,8 @@ package com.nyamnyam.feature.home.ui.widget
 import com.nyamnyam.core.auth.CurrentMemberProvider
 import com.nyamnyam.core.auth.MemberSession
 import com.nyamnyam.core.auth.MemberSessionStore
+import com.nyamnyam.core.workout.TodayWorkout
+import com.nyamnyam.core.workout.TodayWorkoutReader
 import com.nyamnyam.feature.home.data.HomeWidgetCache
 import com.nyamnyam.feature.home.data.model.HomeWidgetSnapshot
 import java.time.Instant
@@ -61,4 +63,19 @@ internal class FakeSessionStore(
     override suspend fun read(): MemberSession = MemberSession(onboarded = onboarded, memberId = WidgetFixtures.MEMBER)
 
     override suspend fun update(transform: (MemberSession) -> MemberSession) = Unit
+}
+
+/** 오늘 운동 읽기 대역(S15P31E101-449). [error]가 있으면 던진다 */
+internal class FakeTodayWorkoutReader(
+    private val result: TodayWorkout = TodayWorkout.None,
+    private val error: Exception? = null,
+) : TodayWorkoutReader {
+    var reads = 0
+        private set
+
+    override suspend fun read(): TodayWorkout {
+        reads++
+        error?.let { throw it }
+        return result
+    }
 }

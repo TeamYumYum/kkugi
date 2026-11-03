@@ -40,6 +40,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.nyamnyam.core.designsystem.KkugiColorTokens
+import com.nyamnyam.core.workout.TodayWorkout
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -68,6 +69,7 @@ class KkugiHomeWidget : GlanceAppWidget() {
                 fontScale = fontScale,
                 openHome = actionStartActivity(launchIntent(context, HomeWidgetDestination.HOME)),
                 openMealPhoto = actionStartActivity(launchIntent(context, HomeWidgetDestination.MEAL_PHOTO)),
+                openWorkout = { workout -> actionStartActivity(launchIntent(context, HomeWidgetDestination.forWorkout(workout))) },
             )
         }
     }
@@ -130,6 +132,7 @@ private fun HomeWidgetContent(
     fontScale: Float,
     openHome: Action,
     openMealPhoto: Action,
+    openWorkout: (TodayWorkout?) -> Action,
 ) {
     val size = LocalSize.current
     val tier = HomeWidgetLayoutPolicy.tierOf(heightDp = size.height.value, fontScale = fontScale)
@@ -151,7 +154,7 @@ private fun HomeWidgetContent(
             HomeWidgetState.NoData -> Message(HomeWidgetTexts.NO_DATA, HomeWidgetTexts.NO_DATA_SUB, tier)
             is HomeWidgetState.Content ->
                 if (wide) {
-                    WideContent(state, tier, fontScale, openMealPhoto)
+                    WideContent(state, tier, fontScale, openMealPhoto, openWorkout(state.workout))
                 } else {
                     SmallContent(state, tier, fontScale)
                 }
@@ -201,6 +204,7 @@ private fun WideContent(
     tier: HomeWidgetTier,
     fontScale: Float,
     openMealPhoto: Action,
+    openWorkout: Action,
 ) {
     Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = GlanceModifier.defaultWeight()) {
@@ -222,20 +226,87 @@ private fun WideContent(
         Spacer(GlanceModifier.width(14.dp))
         Box(modifier = GlanceModifier.width(1.dp).fillMaxHeight().background(WidgetColors.divider)) {}
         Spacer(GlanceModifier.width(14.dp))
-        Column(modifier = GlanceModifier.defaultWeight()) {
-            if (tier != HomeWidgetTier.MINIMAL) {
-                Text(text = HomeWidgetTexts.WORKOUT_LABEL, style = textStyle(12, WidgetColors.muted), maxLines = 1)
-                Spacer(GlanceModifier.height(2.dp))
-            }
+        // 운동 칸 전체가 운동 화면 바로가기다(S15P31E101-449 D7). 칸 밖은 위젯 전체의 동작(앱 홈)이다
+        Column(
+            modifier =
+                GlanceModifier
+                    .defaultWeight()
+                    .fillMaxHeight()
+                    .clickable(openWorkout)
+                    .semantics { contentDescription = workoutDescription(state) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val workout = state.workout
+            if (workout == null) StreakOnly(state.workoutWeeks, tier) else TodayWorkoutBlock(workout, state.workoutWeeks, tier)
+        }
+    }
+}
+
+private fun workoutDescription(state: HomeWidgetState.Content): String =
+    state.workout?.let(HomeWidgetTexts::workoutDescription) ?: HomeWidgetTexts.workoutStreakLine(state.workoutWeeks)
+
+/** 오늘 운동을 읽지 못했을 때의 운동 칸. 448과 같이 운동 스트릭만 보인다 */
+@Composable
+private fun StreakOnly(
+    workoutWeeks: Int,
+    tier: HomeWidgetTier,
+) {
+    if (tier != HomeWidgetTier.MINIMAL) {
+        Text(text = HomeWidgetTexts.WORKOUT_LABEL, style = textStyle(12, WidgetColors.muted), maxLines = 1)
+        Spacer(GlanceModifier.height(2.dp))
+    }
+    Text(
+        text = HomeWidgetTexts.workoutStreak(workoutWeeks),
+        style = textStyle(20, WidgetColors.informative, bold = true),
+        maxLines = 1,
+    )
+    if (tier != HomeWidgetTier.MINIMAL) {
+        Text(text = HomeWidgetTexts.WORKOUT_STREAK_LABEL, style = textStyle(13, WidgetColors.neutral), maxLines = 1)
+    }
+}
+
+/**
+ * 칸 이름, 운동 이름(16sp Bold, 한 줄), 아랫줄(S15P31E101-449 D6). 아랫줄은 진행 중이면 세트 진행, 마쳤으면 완료, 그 밖에는 운동 스트릭이다.
+ * 축소 단계는 스트릭 줄만 빼고, 최소 단계는 운동 이름만 남긴다(docs/design-system.md 6.5)
+ */
+@Composable
+private fun TodayWorkoutBlock(
+    workout: TodayWorkout,
+    workoutWeeks: Int,
+    tier: HomeWidgetTier,
+) {
+    if (tier != HomeWidgetTier.MINIMAL) {
+        Text(text = HomeWidgetTexts.workoutLabel(workout), style = textStyle(12, WidgetColors.muted), maxLines = 1)
+        Spacer(GlanceModifier.height(2.dp))
+    }
+    val titleColor = if (workout == TodayWorkout.None) WidgetColors.muted else WidgetColors.neutral
+    Text(text = HomeWidgetTexts.workoutTitle(workout), style = textStyle(16, titleColor, bold = true), maxLines = 1)
+    if (tier == HomeWidgetTier.MINIMAL) return
+    when (workout) {
+        is TodayWorkout.InProgress -> {
+            Spacer(GlanceModifier.height(2.dp))
             Text(
-                text = HomeWidgetTexts.workoutStreak(state.workoutWeeks),
-                style = textStyle(20, WidgetColors.informative, bold = true),
+                text = HomeWidgetTexts.setProgress(workout.completedSets, workout.plannedSets),
+                style = textStyle(13, WidgetColors.informative, bold = true),
                 maxLines = 1,
             )
-            if (tier != HomeWidgetTier.MINIMAL) {
-                Text(text = HomeWidgetTexts.WORKOUT_STREAK_LABEL, style = textStyle(13, WidgetColors.neutral), maxLines = 1)
-            }
         }
+        is TodayWorkout.Done -> {
+            Spacer(GlanceModifier.height(2.dp))
+            Text(text = HomeWidgetTexts.WORKOUT_DONE, style = textStyle(13, WidgetColors.positive, bold = true), maxLines = 1)
+        }
+        is TodayWorkout.Planned, TodayWorkout.None ->
+            if (tier == HomeWidgetTier.FULL) {
+                Spacer(GlanceModifier.height(2.dp))
+                Row {
+                    Text(text = "${HomeWidgetTexts.WORKOUT_STREAK_LABEL} ", style = textStyle(13, WidgetColors.neutral), maxLines = 1)
+                    Text(
+                        text = HomeWidgetTexts.workoutStreak(workoutWeeks),
+                        style = textStyle(13, WidgetColors.informative, bold = true),
+                        maxLines = 1,
+                    )
+                }
+            }
     }
 }
 
