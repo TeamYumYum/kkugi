@@ -710,11 +710,6 @@ private fun CurrentSet(
                 style = KkugiTheme.typography.t5.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                text = targetText(exercise, set.target),
-                style = KkugiTheme.typography.t3.tabularNumbers(),
-                color = KkugiTheme.colors.fgNeutralMuted,
-            )
             KkugiButton(
                 text = stringResource(R.string.session_set_skip),
                 onClick = onSkip,
@@ -722,6 +717,12 @@ private fun CurrentSet(
                 variant = KkugiButtonVariant.NeutralOutline,
             )
         }
+        Text(
+            text = targetText(exercise, set.target),
+            style = KkugiTheme.typography.t3.tabularNumbers(),
+            color = KkugiTheme.colors.fgNeutralMuted,
+            modifier = Modifier.fillMaxWidth(),
+        )
         uiState.previousRecord?.let { PreviousRecordRow(it, uiState.previousPhoneOnly) }
         // 칸을 세로로 쌓아 수량 선택이 현재 세트 폭을 모두 쓴다. 반 폭이면 값이 잘린다(S15P31E101-399 시안 4장)
         exercise.recordType.fields().forEach { field ->
