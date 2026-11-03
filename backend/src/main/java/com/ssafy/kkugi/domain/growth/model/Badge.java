@@ -52,10 +52,12 @@ public class Badge {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
-    public boolean qualifiesDietStreak(int longestDays) {
-        return "DIET".equals(category)
-                && "STREAK_DAYS".equals(conditionKind)
+    /** 이 정의가 그 묶음의 스트릭 마일스톤이고, 최장 스트릭이 문턱에 닿았는지 본다(모델 문서 8.3절 B3·B7). */
+    public boolean qualifiesStreak(BadgeStreakKind kind, int longest) {
+        return kind != null
+                && kind.getCategory().equals(category)
+                && kind.getConditionKind().equals(conditionKind)
                 && threshold > 0
-                && longestDays >= threshold;
+                && longest >= threshold;
     }
 }

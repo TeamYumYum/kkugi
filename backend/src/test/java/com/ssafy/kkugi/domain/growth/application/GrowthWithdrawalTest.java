@@ -146,13 +146,17 @@ class GrowthWithdrawalTest extends GrowthIntegrationTestSupport {
                 status -> eventPublisher.publishEvent(new MemberWithdrawn(memberId)));
     }
 
-    /** 성장 시작, 하루 판정 하나, 주간 판정 하나로 네 테이블에 그 회원의 행을 하나씩 만든다. */
+    /**
+     * 성장 시작, 하루 판정 하나, 주간 판정 하나로 네 테이블에 그 회원의 행을 하나씩 만든다.
+     *
+     * <p>주간 판정은 미달성으로 둔다. 달성으로 두면 운동 1주 뱃지가 함께 지급되어 테이블마다 행이 하나라는 이 테스트의 전제가 깨진다.
+     */
     private void seed(long memberId) {
         service.start(memberId, d(9, 28));
         service.applyDailyResult(memberId, d(10, 1), true);
-        service.applyWeeklyResult(memberId, d(9, 28), true);
+        service.applyWeeklyResult(memberId, d(9, 28), false);
         jdbcTemplate.update(
-                "insert into member_badge (member_id, badge_id, earned_at, evidence_streak_days, created_at) "
+                "insert into member_badge (member_id, badge_id, earned_at, evidence_streak_count, created_at) "
                         + "select ?, id, CURRENT_TIMESTAMP, 3, CURRENT_TIMESTAMP from badge where code = 'DIET_STREAK_3_DAYS'",
                 memberId);
     }

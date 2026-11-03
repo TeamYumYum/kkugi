@@ -1,10 +1,12 @@
 package com.ssafy.kkugi.domain.growth.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.BDDMockito.given;
 
 import com.ssafy.kkugi.domain.growth.model.Badge;
 import com.ssafy.kkugi.domain.growth.model.BadgeRepository;
+import com.ssafy.kkugi.domain.growth.model.BadgeStreakKind;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgment;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgmentRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
@@ -64,15 +66,37 @@ class GrowthBadgePathQueryTest {
                         .map(date -> new StreakEntry(date, true))
                         .toList();
         growth.saveAndFlush(GrowthRecord.start(1L, TODAY.minusDays(120), hundredDays, List.of()));
-        earned.saveAndFlush(MemberBadge.awardDiet(1L, badge(3), 3, EARNED));
+        earned.saveAndFlush(MemberBadge.awardStreak(1L, badge(3), BadgeStreakKind.DIET, 3, EARNED));
 
         var result = queries.summary(1L);
         var again = queries.summary(1L);
 
         assertThat(result.diet().getLongest()).isEqualTo(100);
         assertThat(result.badges())
+                .extracting(GrowthBadge::code)
+                .containsExactly(
+                        "DIET_STREAK_3_DAYS",
+                        "DIET_STREAK_7_DAYS",
+                        "DIET_STREAK_30_DAYS",
+                        "DIET_STREAK_100_DAYS",
+                        "WORKOUT_STREAK_1_WEEKS",
+                        "WORKOUT_STREAK_4_WEEKS",
+                        "WORKOUT_STREAK_12_WEEKS",
+                        "WORKOUT_STREAK_26_WEEKS");
+        assertThat(result.badges())
+                .extracting(GrowthBadge::category, GrowthBadge::conditionKind)
+                .containsExactly(
+                        tuple("DIET", "STREAK_DAYS"),
+                        tuple("DIET", "STREAK_DAYS"),
+                        tuple("DIET", "STREAK_DAYS"),
+                        tuple("DIET", "STREAK_DAYS"),
+                        tuple("WORKOUT", "STREAK_WEEKS"),
+                        tuple("WORKOUT", "STREAK_WEEKS"),
+                        tuple("WORKOUT", "STREAK_WEEKS"),
+                        tuple("WORKOUT", "STREAK_WEEKS"));
+        assertThat(result.badges())
                 .extracting(GrowthBadge::threshold)
-                .containsExactly(3, 7, 30, 100);
+                .containsExactly(3, 7, 30, 100, 1, 4, 12, 26);
         assertThat(result.badges().stream().filter(b -> b.earnedAt() != null)).hasSize(1);
         assertThat(result.badges().getFirst().earnedAt().getOffset())
                 .isEqualTo(ZoneOffset.ofHours(9));
@@ -94,9 +118,11 @@ class GrowthBadgePathQueryTest {
         var broken = new java.util.ArrayList<>(history);
         broken.add(new StreakEntry(TODAY.minusDays(1), false));
         growth.saveAndFlush(GrowthRecord.start(1L, TODAY.minusDays(20), broken, List.of()));
-        earned.saveAndFlush(MemberBadge.awardDiet(1L, badge(3), 7, EARNED));
-        earned.saveAndFlush(MemberBadge.awardDiet(1L, badge(7), 7, EARNED));
-        earned.saveAndFlush(MemberBadge.awardDiet(2L, badge(100), 100, EARNED.plusDays(1)));
+        earned.saveAndFlush(MemberBadge.awardStreak(1L, badge(3), BadgeStreakKind.DIET, 7, EARNED));
+        earned.saveAndFlush(MemberBadge.awardStreak(1L, badge(7), BadgeStreakKind.DIET, 7, EARNED));
+        earned.saveAndFlush(
+                MemberBadge.awardStreak(
+                        2L, badge(100), BadgeStreakKind.DIET, 100, EARNED.plusDays(1)));
 
         var result = queries.summary(1L);
 
@@ -175,7 +201,7 @@ class GrowthBadgePathQueryTest {
         assertThat(result.dietThisWeek())
                 .containsExactly(new StreakEntry(TODAY.minusDays(1), true));
         assertThat(result.path()).isEqualTo(new GrowthPath(null, null, List.of(), List.of()));
-        assertThat(result.badges()).hasSize(4).allSatisfy(b -> assertThat(b.earnedAt()).isNull());
+        assertThat(result.badges()).hasSize(8).allSatisfy(b -> assertThat(b.earnedAt()).isNull());
         assertThat(growth.existsByMemberId(1L)).isFalse();
         assertThat(earned.findAllByMemberIdOrderByIdAsc(1L)).isEmpty();
     }
@@ -184,7 +210,9 @@ class GrowthBadgePathQueryTest {
     void badgeCountDoesNotCauseNPlusOneQueriesOrWrites() {
         growth.saveAndFlush(GrowthRecord.start(1L, TODAY.minusDays(60), List.of(), List.of()));
         for (Badge badge : definitions.findAll()) {
-            earned.save(MemberBadge.awardDiet(1L, badge, 100, EARNED));
+            earned.save(
+                    MemberBadge.awardStreak(
+                            1L, badge, BadgeStreakKind.valueOf(badge.getCategory()), 100, EARNED));
         }
         entityManager.flush();
         entityManager.clear();
@@ -193,7 +221,7 @@ class GrowthBadgePathQueryTest {
         statistics.setStatisticsEnabled(true);
         statistics.clear();
         try {
-            assertThat(queries.summary(1L).badges()).hasSize(4);
+            assertThat(queries.summary(1L).badges()).hasSize(8);
             // 성장·식단·획득·정의·주간 판정의 다섯 번이며 뱃지별 추가 조회나 쓰기가 없다.
             assertThat(statistics.getPrepareStatementCount()).isEqualTo(5);
             assertThat(statistics.getEntityInsertCount()).isZero();

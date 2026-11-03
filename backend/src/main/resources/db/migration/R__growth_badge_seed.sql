@@ -4,7 +4,11 @@ VALUES
     ('DIET_STREAK_3_DAYS', '식단 3일', '식단 목표를 3일 연속 달성했어요', 'DIET', 'STREAK_DAYS', 3),
     ('DIET_STREAK_7_DAYS', '식단 7일', '식단 목표를 7일 연속 달성했어요', 'DIET', 'STREAK_DAYS', 7),
     ('DIET_STREAK_30_DAYS', '식단 30일', '식단 목표를 30일 연속 달성했어요', 'DIET', 'STREAK_DAYS', 30),
-    ('DIET_STREAK_100_DAYS', '식단 100일', '식단 목표를 100일 연속 달성했어요', 'DIET', 'STREAK_DAYS', 100)
+    ('DIET_STREAK_100_DAYS', '식단 100일', '식단 목표를 100일 연속 달성했어요', 'DIET', 'STREAK_DAYS', 100),
+    ('WORKOUT_STREAK_1_WEEKS', '운동 1주', '주간 운동 목표를 1주 연속 달성했어요', 'WORKOUT', 'STREAK_WEEKS', 1),
+    ('WORKOUT_STREAK_4_WEEKS', '운동 4주', '주간 운동 목표를 4주 연속 달성했어요', 'WORKOUT', 'STREAK_WEEKS', 4),
+    ('WORKOUT_STREAK_12_WEEKS', '운동 12주', '주간 운동 목표를 12주 연속 달성했어요', 'WORKOUT', 'STREAK_WEEKS', 12),
+    ('WORKOUT_STREAK_26_WEEKS', '운동 26주', '주간 운동 목표를 26주 연속 달성했어요', 'WORKOUT', 'STREAK_WEEKS', 26)
 ON DUPLICATE KEY UPDATE
     name = VALUES(name),
     description = VALUES(description),

@@ -37,6 +37,8 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 // 플랜 S15P31E101-259 T18, 플랜 리뷰 F1. 운동 저장부터 커밋 뒤 Coaching 판정, 그 커밋 뒤 Growth 반영까지 실제 빈으로 이어진다.
 // 테스트를 트랜잭션으로 감싸지 않는다. 판정 Writer가 끝난 Workout 트랜잭션에 참여하면 판정 행과 이벤트가 사라지므로 이 테스트가 실패한다.
 // Workout 저장은 실제 한국 시간 시계를 쓰므로, 이번 주(실행 시점)에 끝난 운동을 저장한다. 만든 행은 끝나고 지운다.
+// 주간 달성이 운동 마일스톤 뱃지 지급까지 이어지므로 뱃지 정의를 함께 넣는다(S15P31E101-451).
+@org.springframework.test.context.jdbc.Sql("/growth/badge-definitions.sql")
 @SpringBootTest
 class WeeklyWorkoutJudgmentGrowthTest {
 
@@ -68,6 +70,7 @@ class WeeklyWorkoutJudgmentGrowthTest {
                 List.of(
                         "weekly_workout_judgment",
                         "weekly_workout_goal",
+                        "member_badge",
                         "growth_weekly_judgment",
                         "growth_record",
                         "growth_member_lock")) {

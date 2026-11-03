@@ -46,27 +46,34 @@ public class MemberBadge {
     @Column(name = "earned_at", nullable = false, updatable = false)
     private LocalDateTime earnedAt;
 
-    @Column(name = "evidence_streak_days", nullable = false, updatable = false)
-    private int evidenceStreakDays;
+    /** 최초 지급 당시의 최장 스트릭. 식단은 일 수이고 운동은 주 수다. 그래서 칸 이름에 단위를 넣지 않는다. */
+    @Column(name = "evidence_streak_count", nullable = false, updatable = false)
+    private int evidenceStreakCount;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    public static MemberBadge awardDiet(
-            Long memberId, Badge badge, int longestDays, LocalDateTime earnedAt) {
+    /**
+     * 스트릭 마일스톤 하나를 지급한다. 정의의 묶음과 조건 종류가 근거의 묶음과 맞고 최장 스트릭이 문턱에 닿아야 한다(모델 문서 8.4절). 식단 근거로 운동 뱃지를 주는
+     * 조합은 여기에서 막는다(B7).
+     *
+     * @param longest 식단이면 최장 일 수, 운동이면 최장 주 수
+     */
+    public static MemberBadge awardStreak(
+            Long memberId, Badge badge, BadgeStreakKind kind, int longest, LocalDateTime earnedAt) {
         if (memberId == null
                 || memberId <= 0
                 || badge == null
                 || earnedAt == null
-                || !badge.qualifiesDietStreak(longestDays)) {
-            throw new IllegalArgumentException("Invalid diet milestone evidence");
+                || !badge.qualifiesStreak(kind, longest)) {
+            throw new IllegalArgumentException("Invalid streak milestone evidence");
         }
         MemberBadge earned = new MemberBadge();
         earned.memberId = memberId;
         earned.badge = badge;
         earned.earnedAt = earnedAt;
-        earned.evidenceStreakDays = longestDays;
+        earned.evidenceStreakCount = longest;
         return earned;
     }
 }

@@ -83,17 +83,17 @@ public record GrowthSummaryResponse(
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     String description,
             @Schema(
-                            description = "저장된 분류 코드. 현재 DIET",
+                            description = "저장된 분류 코드. 현재 DIET와 WORKOUT",
                             nullable = false,
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     String category,
             @Schema(
-                            description = "저장된 조건 종류 코드. 현재 STREAK_DAYS",
+                            description = "저장된 조건 종류 코드. 현재 STREAK_DAYS와 STREAK_WEEKS",
                             nullable = false,
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     String conditionKind,
             @Schema(
-                            description = "해당 조건의 기준값. 현재 식단 연속 달성 일수",
+                            description = "해당 조건의 기준값. 식단은 연속 달성 일수이고 운동은 연속 달성 주수다",
                             nullable = false,
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     int threshold,
