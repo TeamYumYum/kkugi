@@ -1,0 +1,26 @@
+{
+ "approval_ref": "plans/S15P31E101-432.md 7장 2026-11-03 분할 동결 승인 행",
+ "block_result_sha256": "3d9cbee1643f15968474721ac8765ea0077192c0580b72f098cd352d870d74bb",
+ "bundles": 426781,
+ "counts": {
+  "diagnosis_images": 3000,
+  "gate_images": 2663,
+  "val_images": 13971
+ },
+ "generator": {
+  "commit": "d022e6d77fec080783617f66eb78a7e60e6ab35c",
+  "script": "ml/datasets/aihub_split_v2.py",
+  "sha256": "c4e77fb6cf7619fc6cb581cc6550e18187ade62fc72fd7e46d083f6f88b2e053"
+ },
+ "images": 899314,
+ "inputs": {
+  "exact_groups": "61da4f5cb3a76f301c328461b86ec7de9b23ae4045b76a7648605a4e5db55c45",
+  "fingerprints": "12929fdc2d9984d9fd81a0d4d4556145a30501ed90ab2983da545eef2ff6fc75",
+  "labels_csv": "e34a7b5e1e2fbe30f6a697064a0892f7c2f95226d915706946f874c5c6bd3e64",
+  "quarantine": "f3c7841debf01b366ef9400ac88a47f852728411aac74bb2bd3e8c5b2f66d33a",
+  "split_json": "5cc2f6586a45f5b3b5d8ff39257877c8bafce631353e9347715d65431e3c1126"
+ },
+ "manifest_sha256": "d3fea79a3efed92677f6ffd287fcf6742e754264bce1bc66be299de0146fe085",
+ "rules_sha256": "17d48a0540b6b1750f165701ff76cd9993e97bba3af7eb7b655c887e4a379b6b",
+ "split_version": "aihub-union-split-v2"
+}
