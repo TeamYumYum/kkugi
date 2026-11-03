@@ -11,6 +11,7 @@ import com.nyamnyam.feature.member.data.model.BirthDateError
 import com.nyamnyam.feature.member.data.model.Gender
 import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.HeightCm
+import com.nyamnyam.feature.member.data.model.LatestWeightResult
 import com.nyamnyam.feature.member.data.model.MeasureError
 import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.Nickname
@@ -69,6 +70,28 @@ class ProfileViewModel internal constructor(
 
     private val _events = Channel<ProfileEvent>(Channel.BUFFERED)
     val events: Flow<ProfileEvent> = _events.receiveAsFlow()
+
+    private val _gLatestWeight = MutableStateFlow<BigDecimal?>(null)
+    val gLatestWeight: StateFlow<BigDecimal?> = _gLatestWeight.asStateFlow()
+
+    /** G 프로필의 읽기 전용 몸무게. 화면에 돌아오면 현재 기록을 다시 읽는다. */
+    fun onGResumed() {
+        viewModelScope.launch {
+            val result =
+                try {
+                    repository.loadLatestWeight()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    LatestWeightResult.Failure
+                }
+            when (result) {
+                is LatestWeightResult.Loaded -> _gLatestWeight.value = result.weightKg
+                LatestWeightResult.LoginRequired -> update { it.copy(exit = ProfileExit.LOGIN) }
+                LatestWeightResult.Failure -> _gLatestWeight.value = null
+            }
+        }
+    }
 
     init {
         if (_uiState.value.form == null) load()

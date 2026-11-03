@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.component.KkugiSnackbarTone
 import com.nyamnyam.designsystem.component.KkugiSnackbarVisuals
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.R
 import kotlinx.coroutines.launch
 
@@ -65,17 +66,19 @@ fun MealDetailRoute(
         }
     }
 
-    MealDetailScreen(
-        uiState = uiState,
-        actions =
-            MealDetailActions(
-                onBack = onBack,
-                onRetry = viewModel::onRetry,
-                onRetryPhoto = viewModel::onRetryPhoto,
-                onEdit = onEdit?.let { edit -> { edit(mealId) } },
-                onDelete = onDelete?.let { delete -> { delete(mealId) } },
-            ),
-        modifier = modifier,
-        snackbarHostState = snackbarHostState,
-    )
+    GTheme {
+        GMealDetailScreen(
+            uiState = uiState,
+            actions =
+                MealDetailActions(
+                    onBack = onBack,
+                    onRetry = viewModel::onRetry,
+                    onRetryPhoto = viewModel::onRetryPhoto,
+                    onEdit = onEdit?.let { edit -> { edit(mealId) } },
+                    onDelete = onDelete?.let { delete -> { delete(mealId) } },
+                ),
+            modifier = modifier,
+            snackbarHostState = snackbarHostState,
+        )
+    }
 }

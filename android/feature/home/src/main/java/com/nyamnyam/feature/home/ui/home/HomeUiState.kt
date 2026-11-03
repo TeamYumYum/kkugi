@@ -1,6 +1,8 @@
 package com.nyamnyam.feature.home.ui.home
 
+import com.nyamnyam.feature.home.data.model.HomeDietWeek
 import com.nyamnyam.feature.home.data.model.HomeStreaks
+import com.nyamnyam.feature.home.data.model.HomeWorkoutWeek
 import com.nyamnyam.feature.home.data.model.TodayCalorie
 import java.time.Instant
 
@@ -26,6 +28,9 @@ data class HomeUiState(
     val hasError: Boolean = false,
     val calorieError: Boolean = false,
     val kkugiCheer: Int = 0,
+    val dietWeek: HomeDietWeek? = null,
+    val workoutWeek: HomeWorkoutWeek? = null,
+    val weeklySummaryError: Boolean = false,
 ) {
     /**
      * 오프라인 배너의 기준 시각. 오프라인이고 마지막 값이 있을 때만 있다. 값이 없으면 배너는 연결 없음 안내를 보인다.

@@ -35,6 +35,37 @@ class WorkoutHomeViewModel
         private val _uiState = MutableStateFlow(WorkoutHomeUiState())
         val uiState: StateFlow<WorkoutHomeUiState> = _uiState.asStateFlow()
 
+        private val mutableGOverview = MutableStateFlow(GWorkoutOverview())
+        internal val gOverview: StateFlow<GWorkoutOverview> = mutableGOverview.asStateFlow()
+        private var gOverviewJob: kotlinx.coroutines.Job? = null
+
+        fun onGResume() {
+            gOverviewJob?.cancel()
+            gOverviewJob =
+                viewModelScope.launch {
+                    ignoringFailure { routineRepository.refreshRoutines() }
+                    ignoringFailure { scheduleRepository.refreshSchedules() }
+                    ignoringFailure {
+                        val routines = routineRepository.getRoutines()
+                        mutableGOverview.update { it.copy(routines = routines, routinesLoaded = true) }
+                    }
+                    ignoringFailure {
+                        val today = java.time.LocalDate.now(com.nyamnyam.feature.workout.data.model.SCHEDULE_ZONE)
+                        val schedules = scheduleRepository.getSchedules(today, today)
+                        val local = sessionRepository.getScheduleSessions()
+                        mutableGOverview.update { it.copy(todaySchedules = schedules, scheduleSessions = local, schedulesLoaded = true) }
+                    }
+                    ignoringFailure {
+                        val goal = weeklyRepository.getGoal()
+                        mutableGOverview.update { it.copy(goal = goal) }
+                    }
+                    ignoringFailure {
+                        val streak = weeklyRepository.getStreak()
+                        mutableGOverview.update { it.copy(streak = streak) }
+                    }
+                }
+        }
+
         init {
             // 운동 홈에 들어올 때 카탈로그·루틴·일정 사본을 순서대로 조용히 갱신한다(D31·D32). 실패하면 기존 사본을 그대로 쓴다.
             // 서버 오류뿐 아니라 저장 실패(저장 공간 부족 등)도 무시한다. 갱신 실패로 운동 홈이 종료되면 안 되기 때문이다.

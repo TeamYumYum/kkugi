@@ -13,6 +13,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.component.KkugiSnackbarTone
 import com.nyamnyam.designsystem.component.KkugiSnackbarVisuals
+import com.nyamnyam.designsystem.g.GTheme
 
 /**
  * ViewModel 상태를 생명주기에 맞춰 수집해 [WeightRecordScreen]에 넘기고, 일회성 이벤트(스낵바)를 처리한다.
@@ -61,20 +62,22 @@ fun WeightRecordRoute(
         }
     }
 
-    WeightRecordScreen(
-        uiState = uiState,
-        actions =
-            WeightRecordActions(
-                onBack = { if (!leaving) onBack() },
-                onRetryLoad = viewModel::onRetryLoad,
-                onDecrease = viewModel::onDecrease,
-                onIncrease = viewModel::onIncrease,
-                onStartEditing = viewModel::onStartEditing,
-                onEditingChange = viewModel::onEditingChange,
-                onCommitEditing = { viewModel.onCommitEditing() },
-                onSave = viewModel::onSave,
-            ),
-        modifier = modifier,
-        snackbarHostState = snackbarHostState,
-    )
+    GTheme {
+        GWeightRecordScreen(
+            uiState = uiState,
+            actions =
+                WeightRecordActions(
+                    onBack = { if (!leaving) onBack() },
+                    onRetryLoad = viewModel::onRetryLoad,
+                    onDecrease = viewModel::onDecrease,
+                    onIncrease = viewModel::onIncrease,
+                    onStartEditing = viewModel::onStartEditing,
+                    onEditingChange = viewModel::onEditingChange,
+                    onCommitEditing = { viewModel.onCommitEditing() },
+                    onSave = viewModel::onSave,
+                ),
+            modifier = modifier,
+            snackbarHostState = snackbarHostState,
+        )
+    }
 }

@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.data.model.SessionRest
 import com.nyamnyam.feature.workout.data.rest.RestAlertState
 import com.nyamnyam.feature.workout.data.rest.RestEndNotifier
@@ -96,68 +97,70 @@ fun WorkoutSessionRoute(
             viewModel.onRestFinished()
         }
     }
-    WorkoutSessionScreen(
-        uiState = uiState,
-        now = now,
-        onBack = onBack,
-        onStep = viewModel::onStep,
-        onInputChanged = viewModel::onInputChanged,
-        onEditField = viewModel::onEditField,
-        onCompleteSet = viewModel::onCompleteSet,
-        onSetSelected = viewModel::onSetSelected,
-        onUncomplete = viewModel::onUncomplete,
-        onRestExtend = viewModel::onRestExtend,
-        onRestSkip = viewModel::onRestSkip,
-        onAddSet = viewModel::onAddSet,
-        onAddExercise = onAddExercise,
-        onRetrySave = viewModel::onRetrySave,
-        restAlert = restAlert,
-        onRestAlertPermission = {
-            when (restAlert) {
-                RestAlertPermission.NOTIFICATION_OFF ->
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    ) {
-                        notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        context.openNotificationSettings()
-                    }
-                RestAlertPermission.CHANNEL_OFF ->
-                    context.startActivity(
-                        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            .putExtra(Settings.EXTRA_CHANNEL_ID, RestEndNotifier.CHANNEL_ID),
-                    )
-                RestAlertPermission.EXACT_ALARM_OFF ->
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    GTheme {
+        GWorkoutSessionScreen(
+            uiState = uiState,
+            now = now,
+            onBack = onBack,
+            onStep = viewModel::onStep,
+            onInputChanged = viewModel::onInputChanged,
+            onEditField = viewModel::onEditField,
+            onCompleteSet = viewModel::onCompleteSet,
+            onSetSelected = viewModel::onSetSelected,
+            onUncomplete = viewModel::onUncomplete,
+            onRestExtend = viewModel::onRestExtend,
+            onRestSkip = viewModel::onRestSkip,
+            onAddSet = viewModel::onAddSet,
+            onAddExercise = onAddExercise,
+            onRetrySave = viewModel::onRetrySave,
+            restAlert = restAlert,
+            onRestAlertPermission = {
+                when (restAlert) {
+                    RestAlertPermission.NOTIFICATION_OFF ->
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            context.openNotificationSettings()
+                        }
+                    RestAlertPermission.CHANNEL_OFF ->
                         context.startActivity(
-                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")),
+                            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                .putExtra(Settings.EXTRA_CHANNEL_ID, RestEndNotifier.CHANNEL_ID),
                         )
-                    }
-                RestAlertPermission.GRANTED -> Unit
-            }
-        },
-        editActions =
-            remember(viewModel) {
-                SessionEditActions(
-                    onSkipSet = viewModel::onSkipSet,
-                    onUnskipSet = viewModel::onUnskipSet,
-                    onExerciseSheet = viewModel::onExerciseSheet,
-                    onMoveExercise = viewModel::onMoveExercise,
-                    onSkipExercise = viewModel::onSkipExercise,
-                    onUnskipExercise = viewModel::onUnskipExercise,
-                    onFinishRequest = viewModel::onFinishRequest,
-                    onEndTimeStep = viewModel::onEndTimeStep,
-                    onEndTimeLastSet = viewModel::onEndTimeLastSet,
-                    onFinishDismiss = viewModel::onFinishDismiss,
-                    onFinishConfirm = viewModel::onFinishConfirm,
-                    onDiscardRequest = viewModel::onDiscardRequest,
-                    onCancelDialogDismiss = viewModel::onCancelDialogDismiss,
-                    onCancelConfirm = viewModel::onCancelConfirm,
-                )
+                    RestAlertPermission.EXACT_ALARM_OFF ->
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            context.startActivity(
+                                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")),
+                            )
+                        }
+                    RestAlertPermission.GRANTED -> Unit
+                }
             },
-        modifier = modifier,
-    )
+            editActions =
+                remember(viewModel) {
+                    SessionEditActions(
+                        onSkipSet = viewModel::onSkipSet,
+                        onUnskipSet = viewModel::onUnskipSet,
+                        onExerciseSheet = viewModel::onExerciseSheet,
+                        onMoveExercise = viewModel::onMoveExercise,
+                        onSkipExercise = viewModel::onSkipExercise,
+                        onUnskipExercise = viewModel::onUnskipExercise,
+                        onFinishRequest = viewModel::onFinishRequest,
+                        onEndTimeStep = viewModel::onEndTimeStep,
+                        onEndTimeLastSet = viewModel::onEndTimeLastSet,
+                        onFinishDismiss = viewModel::onFinishDismiss,
+                        onFinishConfirm = viewModel::onFinishConfirm,
+                        onDiscardRequest = viewModel::onDiscardRequest,
+                        onCancelDialogDismiss = viewModel::onCancelDialogDismiss,
+                        onCancelConfirm = viewModel::onCancelConfirm,
+                    )
+                },
+            modifier = modifier,
+        )
+    }
 }
 
 private const val MILLIS_PER_SECOND = 1000L

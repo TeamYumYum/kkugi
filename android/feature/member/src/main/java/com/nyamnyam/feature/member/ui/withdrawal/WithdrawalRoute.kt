@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nyamnyam.designsystem.g.GTheme
 
 /**
  * ViewModel 상태를 생명주기에 맞춰 수집해 [WithdrawalScreen]에 넘긴다(S15P31E101-286 설계 결정 1). 탈퇴하는 동안과 마친 뒤에는
@@ -25,15 +26,17 @@ fun WithdrawalRoute(
 
     BackHandler(enabled = busy) {}
 
-    WithdrawalScreen(
-        uiState = uiState,
-        actions =
-            WithdrawalActions(
-                onBack = { if (!busy) onBack() },
-                onWithdraw = viewModel::onWithdrawClicked,
-                onConfirm = viewModel::onConfirm,
-                onDismissConfirm = viewModel::onDismissConfirm,
-            ),
-        modifier = modifier,
-    )
+    GTheme {
+        GWithdrawalScreen(
+            uiState = uiState,
+            actions =
+                WithdrawalActions(
+                    onBack = { if (!busy) onBack() },
+                    onWithdraw = viewModel::onWithdrawClicked,
+                    onConfirm = viewModel::onConfirm,
+                    onDismissConfirm = viewModel::onDismissConfirm,
+                ),
+            modifier = modifier,
+        )
+    }
 }

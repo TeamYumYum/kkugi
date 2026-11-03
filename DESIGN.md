@@ -1,5 +1,15 @@
 # 꾸기 DESIGN.md
 
+
+## Android 적용 범위
+
+Android는 [G 생산 규격](android/designsystem/G-DESIGN.md)을 우선한다. 이관 중에는 `GTheme`와 `KkugiTheme`를 공존시킨다.
+G 화면은 Noto Sans KR, 파랑 강조색, 13sp 본문과 G 아이콘·캐릭터를 사용한다.
+값의 원본은 `:core`의 `KkugiG*Tokens`이며 공통 Compose 부품은 `:designsystem`에 둔다.
+화면별 이관을 마치면 단일 G 테마로 정리한다. 기존 테마 제거는 별도 검증 뒤 수행한다.
+아래 SEED·Pretendard·주황 규격은 웹과 아직 이관하지 않은 Android 화면에 적용한다. 웹 규격은 유지한다.
+G 상태 부품은 로딩·오류와 재시도·빈 상태·오프라인 안내를 공통으로 제공한다.
+
 AI 코딩 도구와 팀원이 화면을 만들 때 읽는 디자인 기준이다. 레포 루트에 AGENTS.md와 나란히 둔다. AGENTS.md가 "어떻게 개발하는지"를, 이 문서가 "어떻게 보여야 하는지"를 정한다.
 자세한 표와 근거는 [docs/design-system.md](docs/design-system.md)에 있다. 결정 경위는 팀 공유 결정 목록(레포 밖)에 있다. 값은 당근 디자인 시스템 SEED 3.0.1 토큰을 쓰고, 브랜드 버튼 색만 꾸기 결정으로 바꿨다.
 

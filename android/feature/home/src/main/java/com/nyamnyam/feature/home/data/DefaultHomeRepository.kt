@@ -3,7 +3,9 @@ package com.nyamnyam.feature.home.data
 import com.nyamnyam.core.network.apiCall
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
+import com.nyamnyam.feature.home.data.model.HomeDietWeek
 import com.nyamnyam.feature.home.data.model.HomeStreaks
+import com.nyamnyam.feature.home.data.model.HomeWorkoutWeek
 import com.nyamnyam.feature.home.data.model.TodayCalorie
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -29,6 +31,28 @@ class DefaultHomeRepository internal constructor(
 ) : HomeRepository {
     @Inject
     constructor(service: GrowthService, coachingService: CoachingService) : this(service, coachingService, Clock.systemUTC())
+
+    override suspend fun loadDietWeek(): HomeDietWeek {
+        val response = apiCall({ service.me() }) { it.data }
+        return HomeDietWeek(
+            today = LocalDate.parse(response.today),
+            judgments = response.diet.thisWeek.associate { LocalDate.parse(it.date) to it.achieved },
+            loadedAt = clock.instant(),
+        )
+    }
+
+    override suspend fun loadWorkoutWeek(): HomeWorkoutWeek? {
+        val response = apiCall({ coachingService.getWeeklyWorkoutGoal() }) { it.data }
+        if (!response.configured) return null
+        val week = response.thisWeek ?: return null
+        val progress = response.progress ?: return null
+        return HomeWorkoutWeek(
+            weekStart = LocalDate.parse(week.weekStartDate),
+            countedCount = progress.countedCount,
+            targetCount = week.targetCount,
+            loadedAt = clock.instant(),
+        )
+    }
 
     override suspend fun loadStreaks(): HomeStreaks {
         val response = apiCall({ service.me() }) { it.data }

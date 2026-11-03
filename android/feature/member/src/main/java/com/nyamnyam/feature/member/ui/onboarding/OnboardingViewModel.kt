@@ -58,6 +58,51 @@ class OnboardingViewModel internal constructor(
     private val _events = Channel<OnboardingEvent>(Channel.BUFFERED)
     val events: Flow<OnboardingEvent> = _events.receiveAsFlow()
 
+    /** G 전용 진입. 이미 저장한 단계는 화면 재생성과 프로세스 복원에서 유지한다. */
+    fun onGEntered() {
+        if (savedStateHandle.get<Boolean>("onboarding.gFlow") == true) return
+        savedStateHandle["onboarding.gFlow"] = true
+        if (_uiState.value.step != OnboardingStep.MEET) {
+            update { it.copy(step = OnboardingStep.NICKNAME, errors = OnboardingErrors()) }
+        }
+    }
+
+    /** 기존 이동 함수는 보존하고 G 화면에서만 세 입력 단계를 사용한다. */
+    fun onGNext() {
+        val state = _uiState.value
+        if (state.isSubmitting || state.loginRequired) return
+        when (state.step) {
+            OnboardingStep.NICKNAME ->
+                nextIfValid(
+                    OnboardingErrors(nickname = Nickname.check(state.nickname).errorOrNull()),
+                    OnboardingStep.GOAL,
+                )
+            OnboardingStep.GOAL -> nextIfValid(OnboardingErrors(healthGoalMissing = state.healthGoal == null), OnboardingStep.BODY)
+            OnboardingStep.BODY, OnboardingStep.ACTIVITY -> {
+                val errors = bodyErrors(state).copy(activityLevelMissing = state.activityLevel == null)
+                if (errors == OnboardingErrors()) submit() else update { it.copy(step = OnboardingStep.BODY, errors = errors) }
+            }
+            OnboardingStep.MEET -> finish()
+        }
+    }
+
+    fun onGBack() {
+        val state = _uiState.value
+        if (state.isSubmitting || state.loginRequired) return
+        val previous =
+            when (state.step) {
+                OnboardingStep.NICKNAME -> return
+                OnboardingStep.GOAL -> OnboardingStep.NICKNAME
+                OnboardingStep.BODY, OnboardingStep.ACTIVITY -> OnboardingStep.GOAL
+                OnboardingStep.MEET -> return finish()
+            }
+        update { it.copy(step = previous, errors = OnboardingErrors()) }
+    }
+
+    fun onGRetry() {
+        if (_uiState.value.step == OnboardingStep.BODY || _uiState.value.step == OnboardingStep.ACTIVITY) onGNext()
+    }
+
     init {
         if (!savedStateHandle.contains(KEY_STEP)) {
             fillSuggestedNickname()

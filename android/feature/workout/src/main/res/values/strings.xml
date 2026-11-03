@@ -331,4 +331,12 @@
     <string name="finish_streak_this_week_remaining">이번 주 %1$d / %2$d회 · %3$d회 더 하면 목표를 채워요.</string>
     <string name="finish_streak_no_goal">주간 목표를 정하면 스트릭이 시작돼요.</string>
     <string name="finish_streak_unknown">연결되면 스트릭을 확인할 수 있어요.</string>
+    <string name="g_workout_week_count">이번 주 %1$d / %2$d회</string>
+    <string name="g_workout_week_unknown">이번 주 운동 횟수를 확인해 주세요</string>
+    <string name="g_workout_streak">%1$d주 연속</string>
+    <string name="g_workout_today_exercises">오늘 일정 · %1$d종목</string>
+    <string name="g_workout_today">오늘 일정</string>
+    <string name="g_workout_schedule_done">완료</string>
+    <string name="g_workout_schedule_planned">예정</string>
+    <string name="g_workout_schedule_start">일정 시작하기</string>
 </resources>

@@ -40,6 +40,12 @@ fun KkugiCatalog(modifier: Modifier = Modifier) {
         InputSections()
         DisplaySections()
         Section("아이콘 ${ALL_ICONS.size}개") { IconGrid() }
+        Section("시안 G · 독립 테마") {
+            com.nyamnyam.designsystem.g.GTheme {
+                com.nyamnyam.designsystem.g
+                    .GCatalog(scrollable = false)
+            }
+        }
     }
 }
 

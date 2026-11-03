@@ -1,5 +1,15 @@
 # 꾸기 디자인 규격
 
+
+## Android 적용 범위
+
+Android는 [G 생산 규격](../android/designsystem/G-DESIGN.md)을 우선한다. 이관 중에는 `GTheme`와 `KkugiTheme`를 공존시킨다.
+G 화면은 Noto Sans KR, 파랑 강조색, 13sp 본문과 G 아이콘·캐릭터를 사용한다.
+값의 원본은 `:core`의 `KkugiG*Tokens`이며 공통 Compose 부품은 `:designsystem`에 둔다.
+화면별 이관을 마치면 단일 G 테마로 정리한다. 기존 테마 제거는 별도 검증 뒤 수행한다.
+아래 SEED·Pretendard·주황 규격은 웹과 아직 이관하지 않은 Android 화면에 적용한다. 웹 규격은 유지한다.
+G 상태 부품은 로딩·오류와 재시도·빈 상태·오프라인 안내를 공통으로 제공한다.
+
 | 항목 | 값 |
 | --- | --- |
 | 상태 | 초안 2차 (2026-10-15). 결정 목록의 추천안을 반영. 이의 없으면 확정 |

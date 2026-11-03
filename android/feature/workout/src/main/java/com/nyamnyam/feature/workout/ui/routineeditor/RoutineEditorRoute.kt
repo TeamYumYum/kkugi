@@ -13,6 +13,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nyamnyam.designsystem.g.GTheme
 
 /**
  * 상태를 수집해 [RoutineEditorScreen]에 넘기고, 저장·삭제가 끝나거나 루틴이 없어지면(GONE) [onFinished]를 한 번 부른다.
@@ -29,6 +30,7 @@ fun RoutineEditorRoute(
     modifier: Modifier = Modifier,
     onStartRoutine: ((Long) -> Unit)? = null,
     viewModel: RoutineEditorViewModel = hiltViewModel(),
+    onOpenSchedule: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnFinished by rememberUpdatedState(onFinished)
@@ -43,23 +45,26 @@ fun RoutineEditorRoute(
             currentOnFinished(result)
         }
     }
-    RoutineEditorScreen(
-        uiState = uiState,
-        onBack = onBack,
-        onNameChanged = viewModel::onNameChanged,
-        onRestChanged = viewModel::onRestChanged,
-        onTargetChanged = viewModel::onTargetChanged,
-        onAddSet = viewModel::onAddSet,
-        onCopySet = viewModel::onCopySet,
-        onRemoveSet = viewModel::onRemoveSet,
-        onRemoveExercise = viewModel::onRemoveExercise,
-        onAddExercise = onAddExercise,
-        onSave = viewModel::onSave,
-        onDeleteRequested = viewModel::onDeleteRequested,
-        onDeleteDismissed = viewModel::onDeleteDismissed,
-        onDeleteConfirmed = viewModel::onDeleteConfirmed,
-        onRetryLoad = viewModel::onRetryLoad,
-        onStartRoutine = onStartRoutine,
-        modifier = modifier,
-    )
+    GTheme {
+        GRoutineEditorScreen(
+            uiState = uiState,
+            onOpenSchedule = onOpenSchedule,
+            onBack = onBack,
+            onNameChanged = viewModel::onNameChanged,
+            onRestChanged = viewModel::onRestChanged,
+            onTargetChanged = viewModel::onTargetChanged,
+            onAddSet = viewModel::onAddSet,
+            onCopySet = viewModel::onCopySet,
+            onRemoveSet = viewModel::onRemoveSet,
+            onRemoveExercise = viewModel::onRemoveExercise,
+            onAddExercise = onAddExercise,
+            onSave = viewModel::onSave,
+            onDeleteRequested = viewModel::onDeleteRequested,
+            onDeleteDismissed = viewModel::onDeleteDismissed,
+            onDeleteConfirmed = viewModel::onDeleteConfirmed,
+            onRetryLoad = viewModel::onRetryLoad,
+            onStartRoutine = onStartRoutine,
+            modifier = modifier,
+        )
+    }
 }

@@ -11,9 +11,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.component.KkugiSnackbarTone
 import com.nyamnyam.designsystem.component.KkugiSnackbarVisuals
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.member.ui.onboarding.OnboardingTexts
 import kotlinx.coroutines.launch
 
@@ -34,8 +37,11 @@ fun ProfileRoute(
     onOnboardingRequired: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = hiltViewModel(),
+    onOpenWeightRecords: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val latestWeightKg by viewModel.gLatestWeight.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onGResumed() }
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnLoginRequired by rememberUpdatedState(onLoginRequired)
     val currentOnOnboardingRequired by rememberUpdatedState(onOnboardingRequired)
@@ -101,22 +107,26 @@ fun ProfileRoute(
         }
     }
 
-    ProfileScreen(
-        uiState = uiState,
-        actions =
-            ProfileActions(
-                onNicknameChange = viewModel::onNicknameChange,
-                onHealthGoalSelect = viewModel::onHealthGoalSelect,
-                onGenderSelect = viewModel::onGenderSelect,
-                onBirthDateChange = viewModel::onBirthDateChange,
-                onHeightChange = viewModel::onHeightChange,
-                onActivityLevelSelect = viewModel::onActivityLevelSelect,
-                onAvatarSelect = viewModel::onAvatarSelect,
-                onSave = viewModel::onSave,
-                onRetryLoad = viewModel::onRetryLoad,
-                onBack = { if (!leaving) onBack() },
-            ),
-        modifier = modifier,
-        snackbarHostState = snackbarHostState,
-    )
+    GTheme {
+        GProfileScreen(
+            latestWeightKg = latestWeightKg,
+            onOpenWeightRecords = { if (!leaving) onOpenWeightRecords() },
+            uiState = uiState,
+            actions =
+                ProfileActions(
+                    onNicknameChange = viewModel::onNicknameChange,
+                    onHealthGoalSelect = viewModel::onHealthGoalSelect,
+                    onGenderSelect = viewModel::onGenderSelect,
+                    onBirthDateChange = viewModel::onBirthDateChange,
+                    onHeightChange = viewModel::onHeightChange,
+                    onActivityLevelSelect = viewModel::onActivityLevelSelect,
+                    onAvatarSelect = viewModel::onAvatarSelect,
+                    onSave = viewModel::onSave,
+                    onRetryLoad = viewModel::onRetryLoad,
+                    onBack = { if (!leaving) onBack() },
+                ),
+            modifier = modifier,
+            snackbarHostState = snackbarHostState,
+        )
+    }
 }

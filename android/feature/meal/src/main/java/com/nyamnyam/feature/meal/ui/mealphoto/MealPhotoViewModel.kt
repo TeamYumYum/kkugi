@@ -38,6 +38,13 @@ class MealPhotoViewModel
         /** 사진 선택기가 열려 결과를 기다리는 중이다. 연타로 선택기가 여러 겹 쌓이지 않게 막는다 */
         private var picking = false
 
+        /** 인식에 실패한 사진 대신 새 사진을 고른다. 서버의 인식·사진은 삭제하지 않는다. */
+        fun chooseAnotherPhoto() {
+            if (_uiState.value.recognition == null) return
+            photo = null
+            _uiState.value = MealPhotoUiState()
+        }
+
         init {
             // 진행 중인 촬영이 없으면 앞서 앱이 종료되며 남긴 촬영 파일을 지운다. 있으면 돌아올 결과가 그 파일을 읽어야 한다
             if (savedStateHandle.get<String>(PENDING_CAPTURE_KEY) == null) repository.clearCaptures()

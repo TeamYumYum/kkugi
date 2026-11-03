@@ -48,6 +48,41 @@ class DefaultHomeRepositoryTest {
         """.trimIndent()
 
     @Test
+    fun mapsDietWeekWithoutInventingMissingDays() =
+        runTest {
+            val response = NetworkJson.decodeFromString<ApiResponseGrowthSummaryResponse>(ongoingBody)
+            val repository = DefaultHomeRepository(FakeGrowthService { Response.success(response) }, unusedCoaching, lunchTime)
+            val week = repository.loadDietWeek()
+            assertEquals(LocalDate.parse("2026-10-21"), week.today)
+            assertEquals(mapOf(LocalDate.parse("2026-10-19") to true, LocalDate.parse("2026-10-20") to false), week.judgments)
+            assertNull(week.judgments[week.today])
+        }
+
+    @Test
+    fun mapsServerCountedWorkoutWeek() =
+        runTest {
+            val coaching = FakeCoachingService { error("daily summary is not called") }
+            coaching.weeklyBody =
+                """{"success":true,"data":{"configured":true,"thisWeek":{"weekStartDate":"2026-10-19","targetCount":3,"firstWeek":false},"nextWeek":null,"progress":{"countedCount":4,"achieved":true}},"error":null}"""
+            val repository = DefaultHomeRepository(FakeGrowthService { error("growth is not called") }, coaching, lunchTime)
+            val week = requireNotNull(repository.loadWorkoutWeek())
+            assertEquals(4, week.countedCount)
+            assertEquals(3, week.targetCount)
+            assertEquals(LocalDate.parse("2026-10-19"), week.weekStart)
+            assertEquals(lunchTime.instant(), week.loadedAt)
+        }
+
+    @Test
+    fun hidesUnconfiguredWorkoutGoal() =
+        runTest {
+            val coaching = FakeCoachingService { error("daily summary is not called") }
+            coaching.weeklyBody =
+                """{"success":true,"data":{"configured":false,"thisWeek":null,"nextWeek":null,"progress":null},"error":null}"""
+            val repository = DefaultHomeRepository(FakeGrowthService { error("growth is not called") }, coaching, lunchTime)
+            assertNull(repository.loadWorkoutWeek())
+        }
+
+    @Test
     fun mapsStreaksAndLoadedAt() =
         runTest {
             val response = NetworkJson.decodeFromString<ApiResponseGrowthSummaryResponse>(ongoingBody)
@@ -204,6 +239,7 @@ class DefaultHomeRepositoryTest {
         private val respond: suspend () -> Response<ApiResponseDailySummaryResponse>,
     ) : CoachingService {
         val dates = mutableListOf<String>()
+        var weeklyBody: String? = null
 
         override suspend fun dailySummary(date: String): Response<ApiResponseDailySummaryResponse> {
             dates += date
@@ -224,7 +260,8 @@ class DefaultHomeRepositoryTest {
 
         override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> = error("홈은 부르지 않는다")
 
-        override suspend fun getWeeklyWorkoutGoal(): Response<ApiResponseWeeklyWorkoutGoalResponse> = error("홈은 부르지 않는다")
+        override suspend fun getWeeklyWorkoutGoal(): Response<ApiResponseWeeklyWorkoutGoalResponse> =
+            Response.success(NetworkJson.decodeFromString(requireNotNull(weeklyBody)))
 
         override suspend fun putWeeklyWorkoutGoal(body: WeeklyWorkoutGoalPutRequest): Response<ApiResponseWeeklyWorkoutGoalResponse> =
             error("홈은 부르지 않는다")

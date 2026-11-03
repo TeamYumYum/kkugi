@@ -30,8 +30,9 @@ import androidx.navigation.navArgument
 import com.nyamnyam.core.auth.AuthState
 import com.nyamnyam.designsystem.catalog.KkugiCatalog
 import com.nyamnyam.designsystem.catalog.KkugiHomeSample
-import com.nyamnyam.designsystem.component.KkugiBottomTabBar
 import com.nyamnyam.designsystem.component.KkugiTab
+import com.nyamnyam.designsystem.g.GBottomBar
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
 import com.nyamnyam.feature.coaching.ui.weightrecord.WeightRecordRoute
 import com.nyamnyam.feature.growth.ui.badges.BadgeCollectionNavigation
@@ -105,6 +106,8 @@ internal fun NyamNavHost(
     widgetDestination: PendingWidgetDestination,
 ) {
     val navController = rememberNavController()
+    var homeCaptureAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var homeCaptureAvailable by remember { mutableStateOf(true) }
     val currentRoute =
         navController
             .currentBackStackEntryAsState()
@@ -124,9 +127,32 @@ internal fun NyamNavHost(
     val selectedTab = MainTabs.tabOf(currentRoute)
     // 시스템 바 여백은 MainActivity가 이미 처리하므로, 그 여백을 다시 넣는 Scaffold 대신 Column으로 탭 바를 화면 아래에 붙인다
     Column(modifier = Modifier.fillMaxSize()) {
-        NyamNavGraph(navController = navController, modifier = Modifier.fillMaxWidth().weight(1f))
+        NyamNavGraph(
+            navController = navController,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            onHomeCaptureActionChanged = { action, available ->
+                homeCaptureAction = action
+                homeCaptureAvailable = available
+            },
+        )
         if (selectedTab != null) {
-            KkugiBottomTabBar(selected = selectedTab, onSelect = navController::navigateToTab)
+            GTheme {
+                GBottomBar(
+                    selected = selectedTab,
+                    onSelect = navController::navigateToTab,
+                    captureAvailable = selectedTab != KkugiTab.Home || homeCaptureAvailable,
+                    onCapture = {
+                        val action = homeCaptureAction
+                        if (selectedTab == KkugiTab.Home && action != null) {
+                            action()
+                        } else {
+                            navController.currentBackStackEntry?.let { entry ->
+                                navController.navigateFrom(entry, MealPhotoNavigation.ROUTE)
+                            }
+                        }
+                    },
+                )
+            }
         }
     }
 }
@@ -136,6 +162,7 @@ internal fun NyamNavHost(
 private fun NyamNavGraph(
     navController: NavHostController,
     modifier: Modifier = Modifier,
+    onHomeCaptureActionChanged: ((() -> Unit)?, Boolean) -> Unit = { _, _ -> },
 ) {
     val openGrowthSample = growthSampleLauncher()
     NavHost(navController = navController, startDestination = "start", modifier = modifier) {
@@ -165,6 +192,10 @@ private fun NyamNavGraph(
         composable(route = "home") { entry ->
             HomeRoute(
                 onCapture = { navController.navigateFrom(entry, MealPhotoNavigation.ROUTE) },
+                onOpenDietStreak = { navController.navigateFrom(entry, StreakDetailNavigation.DIET_ROUTE) },
+                onOpenWorkoutStreak = { navController.navigateFrom(entry, StreakDetailNavigation.WORKOUT_ROUTE) },
+                onOpenGrowth = { navController.navigateFrom(entry, "growth-home") },
+                onCaptureActionChanged = onHomeCaptureActionChanged,
                 onOpenDevMenu =
                     if (BuildConfig.DEBUG) {
                         { navController.navigateFrom(entry, DEV_MENU_ROUTE) }
@@ -190,6 +221,7 @@ private fun NyamNavGraph(
                 onWithdraw = { navController.navigateFrom(entry, WITHDRAWAL_ROUTE) },
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
                 onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
+                onOpenBadges = { navController.navigateFrom(entry, BadgeCollectionNavigation.ROUTE) },
             )
         }
         // 탈퇴 안내와 확인(REQ-MEMBER-10, S15P31E101-286). 마이 화면의 "탈퇴하기"에서 들어온다. 탭 루트가 아니라 탭 바가 숨는다.
@@ -277,6 +309,9 @@ private fun NyamNavGraph(
                 onCancelSession = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.cancelRoute(id)) },
                 onOpenRecords = { navController.navigateFrom(entry, WorkoutRecordListNavigation.ROUTE) },
                 consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
+                onCreateRoutine = { navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(null)) },
+                onOpenRoutine = { id -> navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(id)) },
+                onStartSchedule = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForSchedule(id)) },
             )
         }
         // 운동 기록 목록과 상세(REQ-WORKOUT-28, S15P31E101-117). 조회만 한다(REQ-WORKOUT-30)
@@ -349,6 +384,7 @@ private fun NyamNavGraph(
                 onAddExercise = { navController.navigateFrom(entry, ExerciseSearchNavigation.ROUTE) },
                 consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
                 onStartRoutine = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForRoutine(id)) },
+                onOpenSchedule = { navController.navigateFrom(entry, WorkoutScheduleNavigation.ROUTE) },
             )
         }
         // 운동 시작·세트 입력·휴식(REQ-WORKOUT-09·12·14, S15P31E101-98). 진행 중 세션이 있으면 어느 진입이든 그 세션을 연다(D19).
@@ -420,6 +456,7 @@ private fun NyamNavGraph(
                 onOpenDietStreak = { navController.navigateFrom(entry, StreakDetailNavigation.DIET_ROUTE) },
                 onOpenWorkoutStreak = { navController.navigateFrom(entry, StreakDetailNavigation.WORKOUT_ROUTE) },
                 onOpenBadges = { navController.navigateFrom(entry, BadgeCollectionNavigation.ROUTE) },
+                onBack = { navController.popBackStackFrom(entry) },
             )
         }
         composable(route = BadgeCollectionNavigation.ROUTE) { entry ->
@@ -452,6 +489,7 @@ private fun NyamNavGraph(
                 onBack = { navController.popBackStackFrom(entry) },
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
                 onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
+                onOpenWeightRecords = { navController.navigateFrom(entry, WEIGHT_RECORDS_ROUTE) },
             )
         }
         // 체중 기록(REQ-COACH-10). 마이 화면의 "체중 기록" 줄에서 들어온다(S15P31E101-71·334). 탭 루트가 아니라 탭 바가 숨는다
