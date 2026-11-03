@@ -13,7 +13,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
@@ -151,8 +150,7 @@ public class LastMealRecommendation {
     private void checkItem(LastMealItem item) {
         if (basis.isGoalMet()
                 || item == null
-                || !basis.recommendableKcalRange().contains(BigDecimal.valueOf(item.kcal())))
-            invalid();
+                || !basis.recommendableKcalRange().contains(item.exactKcal())) invalid();
     }
 
     private void requireRetry(LocalDateTime now) {

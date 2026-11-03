@@ -52,6 +52,39 @@ class LastMealRecommendationTest {
     }
 
     @Test
+    void recommended_acceptsAdjustedGramsAtFractionalBounds() {
+        LastMealBasis basis =
+                new LastMealBasis(
+                        new BigDecimal("1999"),
+                        new MacroRatio(
+                                new BigDecimal("40"), new BigDecimal("30"), new BigDecimal("30")),
+                        1600,
+                        new BigDecimal("185"),
+                        new BigDecimal("100"),
+                        new BigDecimal("45"));
+        for (String kcalPer100g : new String[] {"199.6", "66.4"}) {
+            int grams =
+                    basis.adjustGrams(
+                                    new BigDecimal(kcalPer100g),
+                                    kcalPer100g.equals("199.6") ? 400 : 100)
+                            .orElseThrow();
+            assertThat(grams).isEqualTo(300);
+            LastMealItem adjusted =
+                    new LastMealItem(
+                            1L,
+                            "음식",
+                            grams,
+                            new BigDecimal(kcalPer100g),
+                            BigDecimal.ONE,
+                            BigDecimal.ONE,
+                            BigDecimal.ONE,
+                            "부족한 영양을 채워요");
+            assertThat(LastMealRecommendation.recommended(1L, DAY, basis, adjusted).getStatus())
+                    .isEqualTo(LastMealRecommendationStatus.RECOMMENDED);
+        }
+    }
+
+    @Test
     void recommended_rejectsOutOfRange() {
         assertThatThrownBy(
                         () -> LastMealRecommendation.recommended(1L, DAY, basis(1600), item(301)))

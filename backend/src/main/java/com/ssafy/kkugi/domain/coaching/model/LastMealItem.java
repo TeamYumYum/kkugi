@@ -85,6 +85,11 @@ public class LastMealItem {
                 .setScale(scale, RoundingMode.HALF_UP);
     }
 
+    /** 반올림하지 않은 권장 양의 칼로리다. 범위 검사는 이 값으로 해서 양 조정과 같은 기준을 쓴다(REQ-COACH-08, S15P31E101-474 리뷰 U1). */
+    public BigDecimal exactKcal() {
+        return kcalPer100g.multiply(BigDecimal.valueOf(grams)).movePointLeft(2);
+    }
+
     /** 권장 양의 정수 칼로리를 계산한다(REQ-COACH-08, S15P31E101-474). */
     public int kcal() {
         return portion(kcalPer100g, 0).intValueExact();
