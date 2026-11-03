@@ -21,6 +21,7 @@ class HomeWidgetDisplayStateTest {
                     FakeSessionStore(),
                     FakeHomeRepository(),
                     cache,
+                    FakeTodayWorkoutReader(),
                     Clock.fixed(Instant.parse("2026-10-21T03:05:00Z"), ZoneOffset.UTC),
                 )
             val displayState = HomeWidgetDisplayState(loader, cache)

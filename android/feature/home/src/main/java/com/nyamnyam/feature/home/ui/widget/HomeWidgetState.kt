@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.home.ui.widget
 
+import com.nyamnyam.core.workout.TodayWorkout
 import com.nyamnyam.feature.home.data.model.HomeWidgetSnapshot
 import java.time.Instant
 import java.time.LocalDate
@@ -32,12 +33,14 @@ sealed interface HomeWidgetState {
      * 보일 값이 있다.
      *
      * @property staleAt 저장된 값을 보이면 그 값을 받은 한국 시간. 새 값이면 null이다
+     * @property workout 오늘 운동(S15P31E101-449 D5). 이 폰의 사본에서 읽으므로 기준 시각과 관계없다. 읽지 못하면 null이고 운동 칸은 스트릭만 보인다
      */
     data class Content(
         val calorie: CalorieView,
         val dietDays: Int,
         val workoutWeeks: Int,
         val staleAt: LocalTime?,
+        val workout: TodayWorkout? = null,
     ) : HomeWidgetState
 }
 
@@ -77,12 +80,13 @@ object HomeWidgetStateResolver {
         fresh: HomeWidgetSnapshot?,
         cache: HomeWidgetSnapshot?,
         now: Instant,
+        workout: TodayWorkout? = null,
     ): HomeWidgetState {
         val memberId = session.memberId ?: return HomeWidgetState.SignedOut
         if (!session.onboarded) return HomeWidgetState.NeedsOnboarding
-        if (fresh != null && fresh.memberId == memberId) return content(fresh, staleAt = null, today = today(now))
+        if (fresh != null && fresh.memberId == memberId) return content(fresh, staleAt = null, today = today(now), workout = workout)
         if (cache != null && cache.memberId == memberId) {
-            return content(cache, staleAt = cache.loadedAt.atZone(KOREA).toLocalTime(), today = today(now))
+            return content(cache, staleAt = cache.loadedAt.atZone(KOREA).toLocalTime(), today = today(now), workout = workout)
         }
         return HomeWidgetState.NoData
     }
@@ -93,12 +97,14 @@ object HomeWidgetStateResolver {
         snapshot: HomeWidgetSnapshot,
         staleAt: LocalTime?,
         today: LocalDate,
+        workout: TodayWorkout?,
     ): HomeWidgetState.Content =
         HomeWidgetState.Content(
             calorie = if (snapshot.date == today) calorieOf(snapshot) else CalorieView.Unavailable,
             dietDays = snapshot.dietDays,
             workoutWeeks = snapshot.workoutWeeks,
             staleAt = staleAt,
+            workout = workout,
         )
 
     private fun calorieOf(snapshot: HomeWidgetSnapshot): CalorieView {

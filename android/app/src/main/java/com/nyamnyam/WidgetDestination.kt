@@ -5,8 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nyamnyam.core.auth.AuthState
+import com.nyamnyam.designsystem.component.KkugiTab
 import com.nyamnyam.feature.home.ui.widget.HomeWidgetDestination
 import com.nyamnyam.feature.meal.ui.mealphoto.MealPhotoNavigation
+import com.nyamnyam.feature.workout.ui.workoutsession.WorkoutSessionNavigation
 
 /** 위젯이 넘긴 목적지 이름을 내비게이션 경로로 바꾼다(플랜 S15P31E101-448 D10, ADR-0032 결정 5) */
 internal object WidgetDestination {
@@ -15,14 +17,36 @@ internal object WidgetDestination {
         when (value) {
             HomeWidgetDestination.HOME -> MainTabs.HOME_ROUTE
             HomeWidgetDestination.MEAL_PHOTO -> MealPhotoNavigation.ROUTE
+            HomeWidgetDestination.WORKOUT -> WORKOUT_TAB_ROUTE
+            HomeWidgetDestination.WORKOUT_SESSION -> WorkoutSessionNavigation.RESUME_ROUTE
             else -> null
         }
 
-    /** 본문을 누른 경우 작성 중인 하위 화면을 버리지 않는다. 탭 루트는 홈으로 이동한다. */
+    /**
+     * 홈 위에 차례로 열 경로(S15P31E101-449 D8). 진행 중 운동은 운동 탭 위에 열어, 앱에서 들어간 것처럼 뒤로 가면 운동 탭이 나온다.
+     * 탭 루트는 탭 이동으로 연다
+     */
+    fun stackOf(route: String): List<String> =
+        when (route) {
+            MainTabs.HOME_ROUTE -> emptyList()
+            WorkoutSessionNavigation.RESUME_ROUTE -> listOf(WORKOUT_TAB_ROUTE, route)
+            else -> listOf(route)
+        }
+
+    /**
+     * 지금 화면을 그대로 둘지. 위젯 본문과 운동 칸은 작성 중일 수 있는 하위 화면(탭 루트가 아닌 화면)을 버리지 않는다.
+     * 탭 루트에서는 목적지로 이동한다. 이미 목적지 화면이면 다시 열지 않는다(S15P31E101-448 D10, S15P31E101-449 리뷰 F1).
+     * "식사 찍기"는 회원이 버튼을 고른 것이라 늘 연다
+     */
     fun keepsCurrentScreen(
         destination: String,
         currentRoute: String?,
-    ): Boolean = destination == MainTabs.HOME_ROUTE && currentRoute != null && MainTabs.tabOf(currentRoute) == null
+    ): Boolean =
+        when (destination) {
+            MainTabs.HOME_ROUTE, WORKOUT_TAB_ROUTE, WorkoutSessionNavigation.RESUME_ROUTE ->
+                currentRoute != null && (currentRoute == destination || MainTabs.tabOf(currentRoute) == null)
+            else -> false
+        }
 
     /** 화면 재생성 때는 미처리 목적지만 복원하고, 최근 앱 화면 진입 때는 이전 Intent를 버린다. */
     fun initialValue(
@@ -36,6 +60,8 @@ internal object WidgetDestination {
             fromHistory -> null
             else -> incoming
         }
+
+    private val WORKOUT_TAB_ROUTE: String = MainTabs.routeOf(KkugiTab.Workout)
 }
 
 /**

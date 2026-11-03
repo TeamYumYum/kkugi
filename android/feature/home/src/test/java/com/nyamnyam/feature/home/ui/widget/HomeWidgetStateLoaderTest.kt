@@ -1,9 +1,12 @@
 package com.nyamnyam.feature.home.ui.widget
 
 import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.core.workout.TodayWorkout
+import com.nyamnyam.core.workout.TodayWorkoutReader
 import com.nyamnyam.feature.home.data.FakeHomeRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Clock
@@ -64,8 +67,63 @@ class HomeWidgetStateLoaderTest {
             assertEquals(0, repository.calls)
         }
 
+    /** T8: 칼로리와 함께 이 폰의 오늘 운동을 담는다 */
+    @Test
+    fun contentCarriesWorkout() =
+        runTest {
+            val reader = FakeTodayWorkoutReader(TodayWorkout.Planned("가슴"))
+            val loader = loader(SequenceMemberProvider(WidgetFixtures.MEMBER), FakeHomeWidgetCache(), reader)
+
+            val state = loader.load() as HomeWidgetState.Content
+
+            assertEquals(TodayWorkout.Planned("가슴"), state.workout)
+        }
+
+    /** T9: 오늘 운동을 읽지 못해도 칼로리와 스트릭은 보인다 */
+    @Test
+    fun workoutFailureKeepsContent() =
+        runTest {
+            val reader = FakeTodayWorkoutReader(error = IllegalStateException("db"))
+            val loader = loader(SequenceMemberProvider(WidgetFixtures.MEMBER), FakeHomeWidgetCache(), reader)
+
+            val state = loader.load() as HomeWidgetState.Content
+
+            assertNull(state.workout)
+            assertEquals(1, reader.reads)
+        }
+
+    /** 연결이 없어 저장된 칼로리를 보일 때도 오늘 운동은 이 폰에서 읽어 보인다 */
+    @Test
+    fun offlineStillReadsWorkout() =
+        runTest {
+            repository.error = ApiException(status = null, code = ApiException.NETWORK)
+            val cache = FakeHomeWidgetCache(WidgetFixtures.snapshot(date = "2026-10-21", loadedAt = "2026-10-21T01:00:00Z"))
+            val reader = FakeTodayWorkoutReader(TodayWorkout.InProgress("하체", 2, 9))
+            val loader = loader(SequenceMemberProvider(WidgetFixtures.MEMBER), cache, reader)
+
+            val state = loader.load() as HomeWidgetState.Content
+
+            assertEquals(TodayWorkout.InProgress("하체", 2, 9), state.workout)
+        }
+
+    /** 읽는 동안 로그아웃했으면 읽은 오늘 운동을 보이지 않는다. 로그아웃 상태에서는 읽지도 않는다 */
+    @Test
+    fun dropsWorkoutReadDuringSignOut() =
+        runTest {
+            repository.error = ApiException(status = null, code = ApiException.NETWORK)
+            val reader = FakeTodayWorkoutReader(TodayWorkout.Planned("가슴"))
+
+            assertEquals(
+                HomeWidgetState.SignedOut,
+                loader(SequenceMemberProvider(WidgetFixtures.MEMBER, null), FakeHomeWidgetCache(), reader).load(),
+            )
+            assertEquals(HomeWidgetState.SignedOut, loader(SequenceMemberProvider(null), FakeHomeWidgetCache(), reader).load())
+            assertEquals(1, reader.reads)
+        }
+
     private fun loader(
         members: SequenceMemberProvider,
         cache: FakeHomeWidgetCache,
-    ) = HomeWidgetStateLoader(members, FakeSessionStore(), repository, cache, clock)
+        reader: TodayWorkoutReader = FakeTodayWorkoutReader(TodayWorkout.None),
+    ) = HomeWidgetStateLoader(members, FakeSessionStore(), repository, cache, reader, clock)
 }

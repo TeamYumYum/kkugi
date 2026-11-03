@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.home.ui.widget
 
+import com.nyamnyam.core.workout.TodayWorkout
 import java.text.NumberFormat
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -20,6 +21,12 @@ internal object HomeWidgetTexts {
     const val DIET_STREAK_LABEL = "식단 스트릭"
     const val WORKOUT_LABEL = "운동"
     const val WORKOUT_STREAK_LABEL = "운동 스트릭"
+    const val WORKOUT_IN_PROGRESS_LABEL = "운동 중"
+    const val TODAY_WORKOUT_LABEL = "오늘 운동"
+    const val FREE_WORKOUT = "자유 운동"
+    const val UNNAMED_ROUTINE = "루틴"
+    const val NO_WORKOUT_TODAY = "오늘 일정 없음"
+    const val WORKOUT_DONE = "완료했어요"
 
     const val SIGNED_OUT = "로그인하고 오늘 기록을 확인해요"
     const val SIGNED_OUT_SUB = "누르면 로그인 화면이 열려요"
@@ -45,6 +52,38 @@ internal object HomeWidgetTexts {
         workoutWeeks: Int,
     ): String = "식단 ${dietStreak(dietDays)} · 운동 ${workoutStreak(workoutWeeks)}"
 
+    /** 운동 칸 이름(S15P31E101-449 D6). 진행 중이면 "운동 중", 아니면 "오늘 운동"이다 */
+    fun workoutLabel(workout: TodayWorkout): String =
+        if (workout is TodayWorkout.InProgress) WORKOUT_IN_PROGRESS_LABEL else TODAY_WORKOUT_LABEL
+
+    /** 운동 칸의 큰 줄. 진행 중 운동 이름이나 오늘 루틴 이름이다. 이름이 없으면 "자유 운동"이나 "루틴"이다 */
+    fun workoutTitle(workout: TodayWorkout): String =
+        when (workout) {
+            is TodayWorkout.InProgress -> workout.name ?: FREE_WORKOUT
+            is TodayWorkout.Planned -> workout.routineName ?: UNNAMED_ROUTINE
+            is TodayWorkout.Done -> workout.routineName ?: UNNAMED_ROUTINE
+            TodayWorkout.None -> NO_WORKOUT_TODAY
+        }
+
+    /** 진행 중 운동의 세트 진행. 예: "세트 3/12" */
+    fun setProgress(
+        completed: Int,
+        planned: Int,
+    ): String = "세트 $completed/$planned"
+
+    /** 운동 칸 아랫줄의 스트릭. 예: "운동 스트릭 2주째" */
+    fun workoutStreakLine(weeks: Int): String = "$WORKOUT_STREAK_LABEL ${workoutStreak(weeks)}"
+
+    /** 운동 칸의 낭독 문구 */
+    fun workoutDescription(workout: TodayWorkout): String =
+        when (workout) {
+            is TodayWorkout.InProgress ->
+                "$WORKOUT_IN_PROGRESS_LABEL ${workoutTitle(workout)}, 세트 ${workout.plannedSets}개 중 ${workout.completedSets}개 완료"
+            is TodayWorkout.Planned -> "$TODAY_WORKOUT_LABEL ${workoutTitle(workout)}"
+            is TodayWorkout.Done -> "$TODAY_WORKOUT_LABEL ${workoutTitle(workout)} $WORKOUT_DONE"
+            TodayWorkout.None -> "$TODAY_WORKOUT_LABEL $NO_WORKOUT_TODAY"
+        }
+
     /** 칼로리 칸 이름. 목표를 넘으면 "더 먹었어요", 값이 없으면 "오늘 칼로리"다 */
     fun calorieLabel(calorie: CalorieView): String =
         when (calorie) {
@@ -68,8 +107,9 @@ internal object HomeWidgetTexts {
                         CalorieView.Unavailable -> "오늘 칼로리는 $CALORIE_UNAVAILABLE"
                     }
                 val streaks = "식단 스트릭 ${dietStreak(state.dietDays)}, 운동 스트릭 ${workoutStreak(state.workoutWeeks)}"
+                val workout = state.workout?.let { ", ${workoutDescription(it)}" }.orEmpty()
                 val stale = state.staleAt?.let { ", ${staleLabel(it)}" }.orEmpty()
-                "꾸기 위젯, $calorie, $streaks$stale"
+                "꾸기 위젯, $calorie$workout, $streaks$stale"
             }
         }
 }
