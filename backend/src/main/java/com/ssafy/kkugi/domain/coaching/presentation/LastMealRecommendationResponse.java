@@ -42,14 +42,16 @@ public record LastMealRecommendationResponse(
                                 item.getFoodId(),
                                 item.getFoodName(),
                                 item.getGrams(),
-                                item.kcal(),
-                                item.carbG(),
-                                item.proteinG(),
-                                item.fatG(),
-                                item.getKcalPer100g(),
-                                item.getCarbPer100g(),
-                                item.getProteinPer100g(),
-                                item.getFatPer100g()),
+                                new Nutrition(
+                                        BigDecimal.valueOf(item.kcal()),
+                                        item.carbG(),
+                                        item.proteinG(),
+                                        item.fatG()),
+                                new Nutrition(
+                                        item.getKcalPer100g(),
+                                        item.getCarbPer100g(),
+                                        item.getProteinPer100g(),
+                                        item.getFatPer100g())),
                 item == null ? null : item.getReason(),
                 basis == null
                         ? null
@@ -62,26 +64,24 @@ public record LastMealRecommendationResponse(
 
     @Schema(name = "LastMealFood")
     public record Food(
-            @Schema(description = "음식 ID", requiredMode = Schema.RequiredMode.REQUIRED) long foodId,
+            @Schema(description = "음식 ID", requiredMode = Schema.RequiredMode.REQUIRED) Long foodId,
             @Schema(description = "저장된 음식 이름", requiredMode = Schema.RequiredMode.REQUIRED)
-                    String name,
+                    String foodName,
             @Schema(description = "권장 양(g)", requiredMode = Schema.RequiredMode.REQUIRED) int grams,
-            @Schema(description = "권장 양의 kcal", requiredMode = Schema.RequiredMode.REQUIRED)
-                    int kcal,
-            @Schema(description = "권장 양의 탄수화물(g)", requiredMode = Schema.RequiredMode.REQUIRED)
-                    BigDecimal carbG,
-            @Schema(description = "권장 양의 단백질(g)", requiredMode = Schema.RequiredMode.REQUIRED)
-                    BigDecimal proteinG,
-            @Schema(description = "권장 양의 지방(g)", requiredMode = Schema.RequiredMode.REQUIRED)
-                    BigDecimal fatG,
-            @Schema(description = "저장된 100g당 kcal", requiredMode = Schema.RequiredMode.REQUIRED)
-                    BigDecimal kcalPer100g,
-            @Schema(description = "저장된 100g당 탄수화물(g)", requiredMode = Schema.RequiredMode.REQUIRED)
-                    BigDecimal carbPer100g,
-            @Schema(description = "저장된 100g당 단백질(g)", requiredMode = Schema.RequiredMode.REQUIRED)
-                    BigDecimal proteinPer100g,
-            @Schema(description = "저장된 100g당 지방(g)", requiredMode = Schema.RequiredMode.REQUIRED)
-                    BigDecimal fatPer100g) {}
+            @Schema(
+                            description = "권장 양의 영양",
+                            requiredMode = Schema.RequiredMode.REQUIRED,
+                            ref = "#/components/schemas/NutritionResponse")
+                    Nutrition nutrition,
+            @Schema(
+                            description = "저장된 100g당 영양",
+                            requiredMode = Schema.RequiredMode.REQUIRED,
+                            ref = "#/components/schemas/FoodNutritionResponse")
+                    Nutrition nutritionPer100g) {}
+
+    /** 다른 컨텍스트의 표현 타입에 의존하지 않고 기존 영양 스키마를 재사용한다. */
+    public record Nutrition(
+            BigDecimal kcal, BigDecimal carbohydrateG, BigDecimal proteinG, BigDecimal fatG) {}
 
     @Schema(name = "LastMealBasis")
     public record Basis(

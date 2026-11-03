@@ -19,9 +19,12 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 // S15P31E101-476 T1-T12: 실제 H2 저장 트랜잭션과 도메인 상태 전이.
 @SpringBootTest
+@org.junit.jupiter.api.extension.ExtendWith(
+        org.springframework.boot.test.system.OutputCaptureExtension.class)
 class LastMealBatchTest {
     private static final LocalDate DATE = LocalDate.of(2026, 11, 3);
     @Autowired LastMealBatch batch;
+    @Autowired LastMealWriter writer;
     @Autowired LastMealRecommendationRepository recommendations;
     @Autowired DailyGoalRepository goals;
     @MockitoBean CoachingPlanRepository plans;
@@ -31,7 +34,6 @@ class LastMealBatchTest {
     @MockitoBean LastMealSuggester suggester;
     @MockitoBean LastMealNotifier notifier;
     @MockitoBean CoachingToday today;
-    @MockitoBean LastMealScheduler scheduler;
     @MockitoBean LastMealProperties properties;
     private CoachingPlan plan;
 
@@ -74,7 +76,7 @@ class LastMealBatchTest {
                         new BigDecimal("10"),
                         new BigDecimal("5"),
                         100);
-        when(foods.recommendationCandidates(anySet(), eq(30))).thenReturn(List.of(food));
+        when(foods.recommendationCandidates(anySet(), eq(30), anyInt())).thenReturn(List.of(food));
         when(foods.findActiveFoods(List.of(10L))).thenReturn(List.of(food));
         success(100);
     }
@@ -163,6 +165,7 @@ class LastMealBatchTest {
         batch.run();
         assertThat(saved().getItem().getGrams()).isEqualTo(300);
         assertThat(saved().getItem().kcal()).isEqualTo(600);
+        verify(foods).recommendationCandidates(anySet(), eq(30), eq(50));
     }
 
     @Test
@@ -182,11 +185,20 @@ class LastMealBatchTest {
         at("17:09");
         batch.run();
         verify(suggester, times(1)).suggest(any());
+        intake(1999);
         at("17:10");
         success(100);
         batch.run();
         assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.RECOMMENDED);
         assertThat(saved().getAttemptCount()).isEqualTo(2);
+        assertThat(saved().getBasis().getIntakeKcal()).isEqualTo(1600);
+        var requests = org.mockito.ArgumentCaptor.forClass(LastMealSuggester.Request.class);
+        verify(suggester, times(2)).suggest(requests.capture());
+        var firstRange = requests.getAllValues().getFirst().kcalRange();
+        var retryRange = requests.getAllValues().get(1).kcalRange();
+        assertThat(retryRange.lower()).isEqualByComparingTo(firstRange.lower());
+        assertThat(retryRange.upper()).isEqualByComparingTo(firstRange.upper());
+        verify(meals, times(1)).dailyNutritionTotals(1L, DATE, DATE);
         verify(notifier, times(1)).notifyRecommendation(1L, DATE, "추천 음식");
     }
 
@@ -239,6 +251,108 @@ class LastMealBatchTest {
         batch.run();
         assertThat(recommendations.count()).isZero();
         verifyNoInteractions(suggester, notifier);
+    }
+
+    @Test
+    void nextAttemptUsesStartTimeEvenWhenAiTakesOneMinute() {
+        doAnswer(
+                        call -> {
+                            at("17:01");
+                            return new LastMealSuggester.Failed(
+                                    LastMealSuggester.Failure.UNAVAILABLE);
+                        })
+                .when(suggester)
+                .suggest(any());
+        batch.run();
+        assertThat(saved().getNextAttemptAt()).isEqualTo(DATE.atTime(17, 10));
+        at("17:10");
+        doAnswer(
+                        call -> {
+                            at("17:11");
+                            return new LastMealSuggester.Failed(
+                                    LastMealSuggester.Failure.UNAVAILABLE);
+                        })
+                .when(suggester)
+                .suggest(any());
+        batch.run();
+        assertThat(saved().getNextAttemptAt()).isEqualTo(DATE.atTime(17, 20));
+        assertThat(saved().getAttemptCount()).isEqualTo(2);
+    }
+
+    @Test
+    void previousDayRetryIsAbandonedEvenBeforeStartTime() {
+        failure();
+        batch.run();
+        when(today.get()).thenReturn(DATE.plusDays(1));
+        when(today.now()).thenReturn(DATE.plusDays(1).atTime(0, 5).atOffset(ZoneOffset.ofHours(9)));
+        batch.run();
+        assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.UNAVAILABLE);
+        assertThat(saved().getNextAttemptAt()).isNull();
+        verify(suggester, times(1)).suggest(any());
+        verifyNoInteractions(notifier);
+    }
+
+    @Test
+    void retryWithoutOpenPlanIsAbandoned() {
+        failure();
+        batch.run();
+        when(plans.findByEndedOnIsNull()).thenReturn(List.of());
+        when(plans.findByMemberIdAndEndedOnIsNull(1L)).thenReturn(Optional.empty());
+        at("17:10");
+        batch.run();
+        assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.UNAVAILABLE);
+        assertThat(saved().getNextAttemptAt()).isNull();
+        verify(suggester, times(1)).suggest(any());
+        verifyNoInteractions(notifier);
+    }
+
+    @Test
+    void finishRetryDiscardsResponseAfterAttemptCountChanges() {
+        failure();
+        batch.run();
+        at("17:10");
+        var stale = writer.prepareRetry(1L, DATE).orElseThrow();
+        writer.finishRetry(stale, null);
+        assertThat(saved().getAttemptCount()).isEqualTo(2);
+        at("17:20");
+        var item =
+                new LastMealItem(
+                        10L,
+                        "늦은 음식",
+                        100,
+                        new BigDecimal("200"),
+                        BigDecimal.ZERO,
+                        BigDecimal.ZERO,
+                        BigDecimal.ZERO,
+                        "늦은 응답");
+        writer.finishRetry(stale, item);
+        assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.RETRY_PENDING);
+        assertThat(saved().getAttemptCount()).isEqualTo(2);
+        assertThat(saved().getNextAttemptAt()).isEqualTo(DATE.atTime(17, 20));
+        assertThat(saved().getItem()).isNull();
+        verifyNoInteractions(notifier);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"3000,115", "3001,116"})
+    void largeMealRaisesCandidateMinimumDensity(int targetKcal, int expectedMinimum) {
+        when(plan.getTargetKcal()).thenReturn(BigDecimal.valueOf(targetKcal));
+        var goal = goals.findByMemberIdAndGoalDate(1L, DATE).orElseThrow();
+        goal.retarget(plan);
+        goals.saveAndFlush(goal);
+        when(dailyGoals.find(1L, DATE)).thenReturn(Optional.of(goal));
+        intake(400);
+        batch.run();
+        verify(foods).recommendationCandidates(anySet(), eq(30), eq(expectedMinimum));
+    }
+
+    @Test
+    void failureLogsStackTrace(org.springframework.boot.test.system.CapturedOutput output) {
+        when(foods.recommendationCandidates(anySet(), eq(30), anyInt()))
+                .thenThrow(new IllegalStateException("batch test failure"));
+        batch.run();
+        assertThat(output)
+                .contains("IllegalStateException", "batch test failure", "failureLogsStackTrace");
     }
 
     @Test

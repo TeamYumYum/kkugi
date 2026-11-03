@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.ssafy.kkugi.domain.coaching.application.CoachingToday;
-import com.ssafy.kkugi.domain.coaching.application.LastMealScheduler;
 import com.ssafy.kkugi.domain.coaching.model.*;
 import com.ssafy.kkugi.domain.meal.application.MealQueryService;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
@@ -38,7 +37,6 @@ class LastMealRecommendationControllerTest {
     @MockitoBean MemberOnboardingStatus onboarding;
     @MockitoBean MealQueryService meals;
     @MockitoBean CoachingToday today;
-    @MockitoBean LastMealScheduler scheduler;
 
     @BeforeEach
     void setup() {
@@ -90,16 +88,18 @@ class LastMealRecommendationControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("RECOMMENDED"))
                 .andExpect(jsonPath("$.data.food.foodId").value(10))
-                .andExpect(jsonPath("$.data.food.name").value("추천 음식"))
+                .andExpect(jsonPath("$.data.food.foodName").value("추천 음식"))
                 .andExpect(jsonPath("$.data.food.grams").value(100))
-                .andExpect(jsonPath("$.data.food.kcal").value(200))
-                .andExpect(jsonPath("$.data.food.carbG").value(20))
-                .andExpect(jsonPath("$.data.food.proteinG").value(10))
-                .andExpect(jsonPath("$.data.food.fatG").value(5))
-                .andExpect(jsonPath("$.data.food.kcalPer100g").value(200))
-                .andExpect(jsonPath("$.data.food.carbPer100g").value(20))
-                .andExpect(jsonPath("$.data.food.proteinPer100g").value(10))
-                .andExpect(jsonPath("$.data.food.fatPer100g").value(5))
+                .andExpect(jsonPath("$.data.food.nutrition.kcal").value(200))
+                .andExpect(jsonPath("$.data.food.nutrition.carbohydrateG").value(20))
+                .andExpect(jsonPath("$.data.food.nutrition.proteinG").value(10))
+                .andExpect(jsonPath("$.data.food.nutrition.fatG").value(5))
+                .andExpect(jsonPath("$.data.food.nutritionPer100g.kcal").value(200))
+                .andExpect(jsonPath("$.data.food.nutritionPer100g.carbohydrateG").value(20))
+                .andExpect(jsonPath("$.data.food.nutritionPer100g.proteinG").value(10))
+                .andExpect(jsonPath("$.data.food.nutritionPer100g.fatG").value(5))
+                .andExpect(jsonPath("$.data.food.name").doesNotExist())
+                .andExpect(jsonPath("$.data.food.kcalPer100g").doesNotExist())
                 .andExpect(jsonPath("$.data.reason").value("영양을 채워 봐요."))
                 .andExpect(jsonPath("$.data.basis.targetKcal").value(2000))
                 .andExpect(jsonPath("$.data.basis.intakeKcal").value(1600))

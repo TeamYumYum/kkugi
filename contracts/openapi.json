@@ -4742,7 +4742,7 @@
             "format" : "int64",
             "description" : "음식 ID"
           },
-          "name" : {
+          "foodName" : {
             "type" : "string",
             "description" : "저장된 음식 이름"
           },
@@ -4751,41 +4751,16 @@
             "format" : "int32",
             "description" : "권장 양(g)"
           },
-          "kcal" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "권장 양의 kcal"
+          "nutrition" : {
+            "$ref" : "#/components/schemas/NutritionResponse",
+            "description" : "권장 양의 영양"
           },
-          "carbG" : {
-            "type" : "number",
-            "description" : "권장 양의 탄수화물(g)"
-          },
-          "proteinG" : {
-            "type" : "number",
-            "description" : "권장 양의 단백질(g)"
-          },
-          "fatG" : {
-            "type" : "number",
-            "description" : "권장 양의 지방(g)"
-          },
-          "kcalPer100g" : {
-            "type" : "number",
-            "description" : "저장된 100g당 kcal"
-          },
-          "carbPer100g" : {
-            "type" : "number",
-            "description" : "저장된 100g당 탄수화물(g)"
-          },
-          "proteinPer100g" : {
-            "type" : "number",
-            "description" : "저장된 100g당 단백질(g)"
-          },
-          "fatPer100g" : {
-            "type" : "number",
-            "description" : "저장된 100g당 지방(g)"
+          "nutritionPer100g" : {
+            "$ref" : "#/components/schemas/FoodNutritionResponse",
+            "description" : "저장된 100g당 영양"
           }
         },
-        "required" : [ "carbG", "carbPer100g", "fatG", "fatPer100g", "foodId", "grams", "kcal", "kcalPer100g", "name", "proteinG", "proteinPer100g" ]
+        "required" : [ "foodId", "foodName", "grams", "nutrition", "nutritionPer100g" ]
       },
       "LastMealRecommendationResponse" : {
         "type" : "object",

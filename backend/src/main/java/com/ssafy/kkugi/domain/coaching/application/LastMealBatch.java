@@ -6,6 +6,8 @@ import com.ssafy.kkugi.domain.meal.application.FoodNutritionView;
 import com.ssafy.kkugi.domain.meal.application.Macro;
 import com.ssafy.kkugi.domain.meal.application.MealQueryService;
 import com.ssafy.kkugi.global.properties.LastMealProperties;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -33,12 +35,20 @@ public class LastMealBatch {
 
     public void run() {
         LocalDateTime now = today.now().toLocalDateTime();
-        if (now.toLocalTime().isBefore(properties.startTime())) return;
         LocalDate date = now.toLocalDate();
+        var dueRetries = recommendations.findDueRetries(now);
+        for (LastMealRecommendation r : dueRetries) {
+            if (r.getRecommendationDate().isBefore(date)) {
+                isolated(
+                        r.getMemberId(),
+                        () -> writer.abandonRetry(r.getMemberId(), r.getRecommendationDate()));
+            }
+        }
+        if (now.toLocalTime().isBefore(properties.startTime())) return;
         for (CoachingPlan plan : plans.findByEndedOnIsNull()) {
             if (plan.isOpenOn(date)) isolated(plan.getMemberId(), () -> first(plan, date));
         }
-        for (LastMealRecommendation r : recommendations.findDueRetries(now)) {
+        for (LastMealRecommendation r : dueRetries) {
             if (r.getRecommendationDate().equals(date)) {
                 isolated(r.getMemberId(), () -> retry(r.getMemberId(), date));
             }
@@ -47,6 +57,7 @@ public class LastMealBatch {
 
     private void first(CoachingPlan plan, LocalDate date) {
         if (!date.equals(today.get())) return;
+        LocalDateTime startedAt = today.now().toLocalDateTime();
         long memberId = plan.getMemberId();
         if (recommendations.existsByMemberIdAndRecommendationDate(memberId, date)) return;
         var goal = dailyGoals.find(memberId, date);
@@ -71,7 +82,7 @@ public class LastMealBatch {
                                     memberId,
                                     date,
                                     basis,
-                                    today.now().toLocalDateTime().plus(properties.retryInterval()))
+                                    startedAt.plus(properties.retryInterval()))
                             : LastMealRecommendation.recommended(memberId, date, basis, item);
         }
         try {
@@ -83,10 +94,13 @@ public class LastMealBatch {
     }
 
     private void retry(long memberId, LocalDate date) {
+        var plan = plans.findByMemberIdAndEndedOnIsNull(memberId);
+        if (plan.isEmpty()) {
+            writer.abandonRetry(memberId, date);
+            return;
+        }
         var prepared = writer.prepareRetry(memberId, date);
         if (prepared.isEmpty()) return;
-        var plan = plans.findByMemberIdAndEndedOnIsNull(memberId);
-        if (plan.isEmpty()) return;
         LastMealWriter.Retry retry = prepared.get();
         writer.finishRetry(retry, suggest(retry.basis(), plan.get().getCalcInput().healthGoal()));
     }
@@ -96,8 +110,15 @@ public class LastMealBatch {
                 basis.recommendationFocus().stream()
                         .map(m -> Macro.valueOf(m.name()))
                         .collect(Collectors.toSet());
+        int minKcal =
+                basis.recommendableKcalRange()
+                        .lower()
+                        .multiply(BigDecimal.valueOf(100))
+                        .divide(BigDecimal.valueOf(2000), 0, RoundingMode.CEILING)
+                        .max(BigDecimal.valueOf(50))
+                        .intValueExact();
         List<FoodNutritionView> candidates =
-                foods.recommendationCandidates(focus, properties.candidateLimit());
+                foods.recommendationCandidates(focus, properties.candidateLimit(), minKcal);
         if (candidates.isEmpty()) return null;
         LastMealSuggester.Result result =
                 suggester.suggest(
@@ -143,10 +164,7 @@ public class LastMealBatch {
         try {
             action.run();
         } catch (RuntimeException e) {
-            log.error(
-                    "Last meal operation failed. memberId={}, cause={}",
-                    memberId,
-                    e.getClass().getSimpleName());
+            log.error("마지막 끼니 처리에 실패했다. memberId={}", memberId, e);
         }
     }
 }

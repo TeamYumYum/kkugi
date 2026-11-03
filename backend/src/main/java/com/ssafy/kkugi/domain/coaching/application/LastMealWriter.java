@@ -48,7 +48,7 @@ public class LastMealWriter {
             r.abandon(now);
             return Optional.empty();
         }
-        return Optional.of(new Retry(memberId, date, r.getBasis(), r.getAttemptCount()));
+        return Optional.of(new Retry(memberId, date, r.getBasis(), r.getAttemptCount(), now));
     }
 
     /** AI 호출 중 다른 실행이 처리했으면 응답을 버린다. */
@@ -64,11 +64,29 @@ public class LastMealWriter {
         LastMealRecommendation r = found.get();
         if (hasEveningMeal(r)) r.abandon(now);
         else if (item == null)
-            r.failRetry(now, now.plus(properties.retryInterval()), properties.maxAttempts());
+            r.failRetry(
+                    now,
+                    retry.startedAt().plus(properties.retryInterval()),
+                    properties.maxAttempts());
         else {
             r.recommendOnRetry(item, now);
             notifyIfEligible(r);
         }
+    }
+
+    /** 지난 날짜나 열린 계획이 없는 재시도 대기를 확정한다(S15P31E101-476 A3). */
+    @Transactional
+    public void abandonRetry(long memberId, LocalDate date) {
+        // 하루 목표가 이미 지워졌어도 남은 추천을 정리한다. 잠금 조회 순서는 유지한다.
+        goals.findForUpdate(memberId, date);
+        recommendations
+                .findForUpdate(memberId, date)
+                .ifPresent(
+                        r -> {
+                            if (r.getStatus() == LastMealRecommendationStatus.RETRY_PENDING) {
+                                r.abandon(today.now().toLocalDateTime());
+                            }
+                        });
     }
 
     private boolean due(LastMealRecommendation r, LocalDateTime now) {
@@ -91,5 +109,10 @@ public class LastMealWriter {
         }
     }
 
-    public record Retry(long memberId, LocalDate date, LastMealBasis basis, int attemptCount) {}
+    public record Retry(
+            long memberId,
+            LocalDate date,
+            LastMealBasis basis,
+            int attemptCount,
+            LocalDateTime startedAt) {}
 }

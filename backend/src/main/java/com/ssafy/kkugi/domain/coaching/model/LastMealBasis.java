@@ -176,7 +176,7 @@ public class LastMealBasis {
             grams = range.upper().movePointRight(2).divide(kcalPer100g, 0, RoundingMode.FLOOR);
         }
         if (grams.compareTo(BigDecimal.ONE) < 0
-                || grams.compareTo(BigDecimal.valueOf(5000)) > 0
+                || grams.compareTo(BigDecimal.valueOf(2000)) > 0
                 || !range.contains(kcalPer100g.multiply(grams).movePointLeft(2)))
             return OptionalInt.empty();
         return OptionalInt.of(grams.intValueExact());

@@ -20,6 +20,9 @@ spring:
       port: 6379
 
 kkugi:
+  coaching:
+    last-meal:
+      batch-enabled: false
   auth:
     # 테스트 전용 서명 키. 실제 키가 아니며 운영에 쓰지 않는다
     jwt-secret: test-only-jwt-secret-not-for-production-0123456789

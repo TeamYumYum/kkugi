@@ -1,9 +1,8 @@
 package com.ssafy.kkugi.domain.coaching.application;
 
-import com.ssafy.kkugi.global.properties.LastMealProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -11,7 +10,10 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@EnableConfigurationProperties(LastMealProperties.class)
+@ConditionalOnProperty(
+        name = "kkugi.coaching.last-meal.batch-enabled",
+        havingValue = "true",
+        matchIfMissing = true)
 public class LastMealScheduler {
     private final LastMealBatch batch;
 
@@ -20,7 +22,7 @@ public class LastMealScheduler {
         try {
             batch.run();
         } catch (RuntimeException e) {
-            log.error("Last meal operation failed. cause={}", e.getClass().getSimpleName());
+            log.error("마지막 끼니 배치가 실패했다. 다음 실행 때 다시 시도한다.", e);
         }
     }
 }
