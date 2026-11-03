@@ -57,4 +57,6 @@ internal class CountingUpdater(
     }
 
     override suspend fun resumeAfterSignIn() = Unit
+
+    override suspend fun updateNow() = Unit
 }

@@ -18,6 +18,9 @@ interface HomeWidgetUpdater {
     /** 갱신을 요청하고 바로 돌아온다. 실패는 다음 갱신에 맡기고 무시한다 */
     fun requestUpdate()
 
+    /** 상태를 다시 읽고 위젯을 다시 그릴 때까지 기다린다. 자정 수신기가 쓴다(S15P31E101-456 D7). 실패하면 예외를 던진다 */
+    suspend fun updateNow()
+
     /** 로그아웃 정리 직후에는 이전 로그인 세션을 다시 읽지 않고 안내를 그린다. */
     suspend fun clearAndUpdate()
 
@@ -40,14 +43,18 @@ class GlanceHomeWidgetUpdater
         override fun requestUpdate() {
             scope.launch {
                 try {
-                    displayState.refresh()
-                    KkugiHomeWidget().updateAll(context)
+                    updateNow()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     // 갱신 실패는 30분 주기 갱신이나 다음 요청이 다시 그린다
                 }
             }
+        }
+
+        override suspend fun updateNow() {
+            displayState.refresh()
+            KkugiHomeWidget().updateAll(context)
         }
 
         override suspend fun clearAndUpdate() {

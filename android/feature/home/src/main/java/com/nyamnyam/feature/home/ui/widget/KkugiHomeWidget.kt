@@ -59,6 +59,8 @@ class KkugiHomeWidget : GlanceAppWidget() {
         id: GlanceId,
     ) {
         val entryPoint = EntryPointAccessors.fromApplication(context.applicationContext, HomeWidgetEntryPoint::class.java)
+        // 그릴 때마다 다음 한국 자정 알람을 다시 건다. 위젯이 있는 동안만 알람이 있고, 재부팅 뒤 첫 그리기가 알람을 되살린다(S15P31E101-456 D3·D6)
+        entryPoint.homeWidgetMidnightScheduler().schedule()
         val displayState = entryPoint.homeWidgetDisplayState()
         val initialState = displayState.refresh()
         val fontScale = context.resources.configuration.fontScale
@@ -95,13 +97,26 @@ class KkugiHomeWidget : GlanceAppWidget() {
 /** 런처가 위젯을 추가·갱신할 때 부르는 수신기. 매니페스트에 등록한다 */
 class KkugiHomeWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = KkugiHomeWidget()
+
+    /** 마지막 위젯이 빠지면 자정 알람을 취소한다(S15P31E101-456 D3) */
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        EntryPointAccessors
+            .fromApplication(context.applicationContext, HomeWidgetEntryPoint::class.java)
+            .homeWidgetMidnightScheduler()
+            .cancel()
+    }
 }
 
-/** 위젯은 Hilt가 만들지 않으므로 진입점으로 상태 로더를 꺼낸다 */
+/** 위젯과 수신기는 Hilt가 만들지 않으므로 진입점으로 상태 로더, 자정 알람, 자정 처리를 꺼낸다 */
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface HomeWidgetEntryPoint {
     fun homeWidgetDisplayState(): HomeWidgetDisplayState
+
+    fun homeWidgetMidnightScheduler(): HomeWidgetMidnightScheduler
+
+    fun homeWidgetMidnightHandler(): HomeWidgetMidnightHandler
 }
 
 /** 4×2로 볼 최소 폭(dp). 이보다 좁으면 2×2 구성으로 그린다 */
