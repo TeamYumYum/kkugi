@@ -14,6 +14,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.component.KkugiSnackbarTone
 import com.nyamnyam.designsystem.component.KkugiSnackbarVisuals
+import com.nyamnyam.designsystem.g.GTheme
 import kotlinx.coroutines.launch
 
 /**
@@ -32,6 +33,7 @@ fun OnboardingRoute(
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) { viewModel.onGEntered() }
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnFinished by rememberUpdatedState(onFinished)
     val currentOnLoginRequired by rememberUpdatedState(onLoginRequired)
@@ -51,7 +53,7 @@ fun OnboardingRoute(
                                     duration = SnackbarDuration.Long,
                                 ),
                             )
-                        if (result == SnackbarResult.ActionPerformed) viewModel.onRetry()
+                        if (result == SnackbarResult.ActionPerformed) viewModel.onGRetry()
                     }
             }
         }
@@ -72,23 +74,25 @@ fun OnboardingRoute(
     }
 
     // 첫 단계에서는 뒤로 가기를 받지 않고 시스템(이전 화면 복귀)에 맡긴다
-    BackHandler(enabled = uiState.handlesBack, onBack = viewModel::onBack)
+    BackHandler(enabled = uiState.step != OnboardingStep.NICKNAME, onBack = viewModel::onGBack)
 
-    OnboardingScreen(
-        uiState = uiState,
-        actions =
-            OnboardingActions(
-                onHealthGoalSelect = viewModel::onHealthGoalSelect,
-                onGenderSelect = viewModel::onGenderSelect,
-                onBirthDateChange = viewModel::onBirthDateChange,
-                onHeightChange = viewModel::onHeightChange,
-                onWeightChange = viewModel::onWeightChange,
-                onActivityLevelSelect = viewModel::onActivityLevelSelect,
-                onNicknameChange = viewModel::onNicknameChange,
-                onNext = viewModel::onNext,
-                onBack = viewModel::onBack,
-            ),
-        modifier = modifier,
-        snackbarHostState = snackbarHostState,
-    )
+    GTheme {
+        GOnboardingScreen(
+            uiState = uiState,
+            actions =
+                OnboardingActions(
+                    onHealthGoalSelect = viewModel::onHealthGoalSelect,
+                    onGenderSelect = viewModel::onGenderSelect,
+                    onBirthDateChange = viewModel::onBirthDateChange,
+                    onHeightChange = viewModel::onHeightChange,
+                    onWeightChange = viewModel::onWeightChange,
+                    onActivityLevelSelect = viewModel::onActivityLevelSelect,
+                    onNicknameChange = viewModel::onNicknameChange,
+                    onNext = viewModel::onGNext,
+                    onBack = viewModel::onGBack,
+                ),
+            modifier = modifier,
+            snackbarHostState = snackbarHostState,
+        )
+    }
 }

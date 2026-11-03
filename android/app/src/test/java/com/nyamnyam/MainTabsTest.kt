@@ -18,7 +18,6 @@ class MainTabsTest {
                 "home" to KkugiTab.Home,
                 "meal-home" to KkugiTab.Meal,
                 "workout-home" to KkugiTab.Workout,
-                "growth-home" to KkugiTab.Growth,
                 "my" to KkugiTab.My,
             )
         expected.forEach { (route, tab) -> assertEquals(route, tab, MainTabs.tabOf(route)) }
@@ -33,6 +32,7 @@ class MainTabsTest {
                 "onboarding",
                 "profile",
                 "exercise-search",
+                "growth-home",
                 "growth-streak-diet",
                 "growth-streak-workout",
                 "coaching-home",
@@ -63,15 +63,15 @@ class MainTabsTest {
 
     @Test
     fun everyTabHasOneDistinctRoute() {
-        val routes = KkugiTab.entries.map(MainTabs::routeOf)
-        assertEquals(KkugiTab.entries.size, routes.toSet().size)
-        KkugiTab.entries.forEach { tab -> assertEquals(tab, MainTabs.tabOf(MainTabs.routeOf(tab))) }
+        val routes = MainTabs.tabs.map(MainTabs::routeOf)
+        assertEquals(MainTabs.tabs.size, routes.toSet().size)
+        MainTabs.tabs.forEach { tab -> assertEquals(tab, MainTabs.tabOf(MainTabs.routeOf(tab))) }
     }
 
     @Test
     fun tabRoutesAreProtected() {
         SignOutReason.entries.map { AuthState.SignedOut(it) }.forEach { signedOut ->
-            KkugiTab.entries.map(MainTabs::routeOf).forEach { route ->
+            MainTabs.tabs.map(MainTabs::routeOf).forEach { route ->
                 assertTrue("$signedOut $route", AuthRouteGuard.redirectsToLogin(signedOut, route))
             }
         }

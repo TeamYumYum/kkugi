@@ -42,6 +42,7 @@ class HomeViewModel
         val events: Flow<HomeEvent> = _events.receiveAsFlow()
 
         private var loadJob: Job? = null
+        private var weekJob: Job? = null
 
         /** 만들어진 직후의 첫 RESUME은 [init]의 첫 불러오기와 겹치므로 건너뛴다 */
         private var resumedOnce = false
@@ -108,6 +109,34 @@ class HomeViewModel
                             kkugiCheer = if (ateMore(state.calorie, newCalorie)) state.kkugiCheer + 1 else state.kkugiCheer,
                             isLoading = false,
                             isRefreshing = false,
+                        )
+                    }
+                }
+            loadWeek()
+        }
+
+        /**
+         * 요약 펼침(H2)의 주간 식단 판정과 이번 주 운동 횟수를 불러온다. 기본 조회와 작업을 나눈다.
+         * 주간 조회가 늦어도 기본 조회는 끝나므로, 그 사이의 새로고침과 화면 복귀가 스트릭·칼로리를 다시 부르고 새로고침 표시도 끝난다.
+         * 이미 불러오는 중이면 새로 보내지 않는다. 실패해도 기본 화면 오류로 번지지 않고 요약만 숨긴다.
+         */
+        private fun loadWeek() {
+            if (weekJob?.isActive == true) return
+            weekJob =
+                viewModelScope.launch {
+                    val dietWeek = async { fetch { repository.loadDietWeek() } }
+                    val workoutWeek = async { fetch { repository.loadWorkoutWeek() } }
+                    val dietWeekResult = dietWeek.await()
+                    val workoutWeekResult = workoutWeek.await()
+                    _uiState.update { state ->
+                        state.copy(
+                            dietWeek = (dietWeekResult as? Fetch.Loaded)?.value,
+                            workoutWeek = (workoutWeekResult as? Fetch.Loaded)?.value,
+                            weeklySummaryError =
+                                dietWeekResult.isError ||
+                                    workoutWeekResult.isError ||
+                                    dietWeekResult.isOffline ||
+                                    workoutWeekResult.isOffline,
                         )
                     }
                 }

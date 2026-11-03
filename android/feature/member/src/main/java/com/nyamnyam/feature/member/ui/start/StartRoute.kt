@@ -10,7 +10,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nyamnyam.designsystem.theme.KkugiTheme
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.member.data.model.StartDestination
 
 /**
@@ -25,11 +25,11 @@ fun StartRoute(
     val destination by viewModel.destination.collectAsStateWithLifecycle()
     val currentOnDestination by rememberUpdatedState(onDestination)
     LaunchedEffect(destination) { destination?.let(currentOnDestination) }
-    StartScreen(modifier = modifier)
+    GTheme { StartScreen(modifier = modifier) }
 }
 
 /** 첫 화면을 고르는 짧은 동안 보이는 빈 화면. 디스크에서 토큰을 읽는 시간만큼이다 */
 @Composable
 fun StartScreen(modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxSize().background(KkugiTheme.colors.bgLayerDefault))
+    Box(modifier = modifier.fillMaxSize().background(GTheme.colors.background))
 }

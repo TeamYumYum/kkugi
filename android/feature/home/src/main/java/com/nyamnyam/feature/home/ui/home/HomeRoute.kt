@@ -2,6 +2,7 @@ package com.nyamnyam.feature.home.ui.home
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -12,10 +13,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.component.KkugiSnackbarVisuals
+import com.nyamnyam.designsystem.g.GTheme
 import kotlinx.coroutines.launch
 
 /**
- * ViewModel 상태를 생명주기에 맞춰 수집해 [HomeScreen]에 넘기고, 일회성 이벤트(촬영 이동, 안내)를 처리한다.
+ * ViewModel 상태를 생명주기에 맞춰 수집해 [GHomeScreen]에 넘기고, 일회성 이벤트(촬영 이동, 안내)를 처리한다.
  * 화면이 다시 보일 때(RESUMED) ViewModel에 알려 스트릭을 다시 불러오게 한다(D6).
  * ViewModel은 Hilt가 만든다(hiltViewModel, ADR-06). :app의 내비게이션 그래프가 이 Route를 홈 탭 경로에 등록한다(ADR-0028).
  *
@@ -28,10 +30,21 @@ fun HomeRoute(
     onOpenDevMenu: (() -> Unit)?,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
+    onOpenDietStreak: () -> Unit = {},
+    onOpenWorkoutStreak: () -> Unit = {},
+    onOpenGrowth: () -> Unit = {},
+    onCaptureActionChanged: ((() -> Unit)?, Boolean) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnCapture by rememberUpdatedState(onCapture)
+    val currentCaptureActionChanged by rememberUpdatedState(onCaptureActionChanged)
+
+    // The shell's central action uses the same offline guard and snackbar as the screen.
+    DisposableEffect(viewModel, uiState.isCaptureUnavailable) {
+        currentCaptureActionChanged(viewModel::onCaptureClicked, !uiState.isCaptureUnavailable)
+        onDispose { currentCaptureActionChanged(null, true) }
+    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
 
@@ -49,16 +62,21 @@ fun HomeRoute(
         }
     }
 
-    HomeScreen(
-        uiState = uiState,
-        actions =
-            HomeActions(
-                onRefresh = viewModel::onRefresh,
-                onRetry = viewModel::onRetry,
-                onCapture = viewModel::onCaptureClicked,
-                onOpenDevMenu = onOpenDevMenu,
-            ),
-        modifier = modifier,
-        snackbarHostState = snackbarHostState,
-    )
+    GTheme {
+        GHomeScreen(
+            uiState = uiState,
+            actions =
+                HomeActions(
+                    onRefresh = viewModel::onRefresh,
+                    onRetry = viewModel::onRetry,
+                    onCapture = viewModel::onCaptureClicked,
+                    onOpenDevMenu = onOpenDevMenu,
+                ),
+            modifier = modifier,
+            snackbarHostState = snackbarHostState,
+            onOpenDietStreak = onOpenDietStreak,
+            onOpenWorkoutStreak = onOpenWorkoutStreak,
+            onOpenGrowth = onOpenGrowth,
+        )
+    }
 }

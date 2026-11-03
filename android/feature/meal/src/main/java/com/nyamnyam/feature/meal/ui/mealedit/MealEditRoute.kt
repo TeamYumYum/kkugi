@@ -9,9 +9,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchActions
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchScreen
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchViewModel
+import com.nyamnyam.feature.meal.ui.foodsearch.GFoodSearchScreen
 
 /**
  * ViewModel 상태를 수집해 [MealEditScreen]을 그린다. :app의 내비게이션 그래프가 [MealEditNavigation.ROUTE]에 등록한다(ADR-05).
@@ -42,48 +44,52 @@ fun MealEditRoute(
             searchState.selectedFoods.forEach(foodSearchViewModel::onFoodToggled)
         }
         BackHandler(onBack = viewModel::onSearchClosed)
-        FoodSearchScreen(
-            uiState = searchState,
-            actions =
-                FoodSearchActions(
-                    onBack = viewModel::onSearchClosed,
-                    onKeywordChanged = foodSearchViewModel::onKeywordChanged,
-                    onFoodToggled = foodSearchViewModel::onFoodToggled,
-                    onLoadMore = foodSearchViewModel::onLoadMore,
-                    onRetry = foodSearchViewModel::onRetry,
-                    onContinue = finishSearch,
-                    onDirectEntry = finishSearch,
-                ),
-            modifier = modifier,
-        )
+        GTheme {
+            GFoodSearchScreen(
+                uiState = searchState,
+                actions =
+                    FoodSearchActions(
+                        onBack = viewModel::onSearchClosed,
+                        onKeywordChanged = foodSearchViewModel::onKeywordChanged,
+                        onFoodToggled = foodSearchViewModel::onFoodToggled,
+                        onLoadMore = foodSearchViewModel::onLoadMore,
+                        onRetry = foodSearchViewModel::onRetry,
+                        onContinue = finishSearch,
+                        onDirectEntry = finishSearch,
+                    ),
+                modifier = modifier,
+            )
+        }
         return
     }
 
     val requestBack = { if (viewModel.onBackRequested()) onBack() }
     BackHandler(onBack = requestBack)
-    MealEditScreen(
-        uiState = uiState,
-        actions =
-            MealEditActions(
-                onBack = requestBack,
-                onGone = onGone,
-                onRetryLoad = viewModel::onRetryLoad,
-                onGramsChanged = viewModel::onGramsChanged,
-                onFoodRemoved = viewModel::onFoodRemoved,
-                onSearchFoods = viewModel::onSearchOpened,
-                onDirectNameChanged = viewModel::onDirectNameChanged,
-                onDirectFoodAdded = viewModel::onDirectFoodAdded,
-                onMealTypeChanged = viewModel::onMealTypeChanged,
-                onTimeChanged = viewModel::onTimeChanged,
-                onSave = viewModel::save,
-                onDiscardConfirmed = {
-                    viewModel.onDiscardDismissed()
-                    onBack()
-                },
-                onDiscardDismissed = viewModel::onDiscardDismissed,
-            ),
-        modifier = modifier,
-    )
+    GTheme {
+        GMealEditScreen(
+            uiState = uiState,
+            actions =
+                MealEditActions(
+                    onBack = requestBack,
+                    onGone = onGone,
+                    onRetryLoad = viewModel::onRetryLoad,
+                    onGramsChanged = viewModel::onGramsChanged,
+                    onFoodRemoved = viewModel::onFoodRemoved,
+                    onSearchFoods = viewModel::onSearchOpened,
+                    onDirectNameChanged = viewModel::onDirectNameChanged,
+                    onDirectFoodAdded = viewModel::onDirectFoodAdded,
+                    onMealTypeChanged = viewModel::onMealTypeChanged,
+                    onTimeChanged = viewModel::onTimeChanged,
+                    onSave = viewModel::save,
+                    onDiscardConfirmed = {
+                        viewModel.onDiscardDismissed()
+                        onBack()
+                    },
+                    onDiscardDismissed = viewModel::onDiscardDismissed,
+                ),
+            modifier = modifier,
+        )
+    }
 }
 
 /** 수정 화면 전용 검색 ViewModel의 키. 같은 화면 범위에서 수정 ViewModel과 따로 만든다 */

@@ -66,6 +66,7 @@
 | [ADR-0030](0030-firebase-project-and-fcm-secrets.md) | 알림(FCM)은 구글 로그인과 같은 Firebase 프로젝트를 쓰고, 서버는 발송 전용 서비스 계정 키를 환경 변수로 받는다 | 채택 |
 | [ADR-0031](0031-drop-watch-app-for-widget.md) | 워치 앱을 폐기하고 폰 홈 화면 위젯을 만든다 | 채택 |
 | [ADR-0032](0032-home-widget-in-feature-home.md) | 폰 홈 화면 위젯은 :feature:home에 두고, 마지막으로 받은 표시값만 기기에 둔다 | 채택 |
+| [ADR-0033](0033-android-design-g-adoption.md) | Android 생산 화면은 G 규격으로 단계적으로 이관한다 | 제안 |
 
 ADR-0015의 주 마감 후 운동 스트릭 증가와 주간 재판정 미결은 ADR-0029가 부분 대체한다. Coaching의 목표 판정·Growth의 보상 계산 책임은 유지하므로 ADR-0015의 상태는 바꾸지 않는다.
 

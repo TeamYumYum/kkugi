@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.component.KkugiSnackbarTone
 import com.nyamnyam.designsystem.component.KkugiSnackbarVisuals
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.R
 import kotlinx.coroutines.launch
 
@@ -67,19 +68,21 @@ fun MealHomeRoute(
         }
     }
 
-    MealHomeScreen(
-        uiState = uiState,
-        actions =
-            MealHomeActions(
-                onDateSelected = viewModel::onDateSelected,
-                onPreviousWeek = viewModel::onPreviousWeek,
-                onNextWeek = viewModel::onNextWeek,
-                onToday = viewModel::onToday,
-                onRetry = viewModel::onRetry,
-                onRecord = viewModel::onRecordClicked,
-                onOpenMeal = onOpenMeal,
-            ),
-        modifier = modifier,
-        snackbarHostState = snackbarHostState,
-    )
+    GTheme {
+        GMealHomeScreen(
+            uiState = uiState,
+            actions =
+                MealHomeActions(
+                    onDateSelected = viewModel::onDateSelected,
+                    onPreviousWeek = viewModel::onPreviousWeek,
+                    onNextWeek = viewModel::onNextWeek,
+                    onToday = viewModel::onToday,
+                    onRetry = viewModel::onRetry,
+                    onRecord = viewModel::onRecordClicked,
+                    onOpenMeal = onOpenMeal,
+                ),
+            modifier = modifier,
+            snackbarHostState = snackbarHostState,
+        )
+    }
 }

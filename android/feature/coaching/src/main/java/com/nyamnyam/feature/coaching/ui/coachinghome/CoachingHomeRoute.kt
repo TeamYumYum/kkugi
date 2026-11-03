@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nyamnyam.designsystem.g.GTheme
 
 /**
  * ViewModel 상태를 생명주기에 맞춰 수집해 [CoachingHomeScreen]에 넘긴다.
@@ -16,9 +17,7 @@ fun CoachingHomeRoute(
     viewModel: CoachingHomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    CoachingHomeScreen(
-        uiState = uiState,
-        onRefresh = viewModel::onRefresh,
-        modifier = modifier,
-    )
+    GTheme {
+        GCoachingHomeScreen(uiState = uiState, modifier = modifier, onRefresh = viewModel::onRefresh)
+    }
 }

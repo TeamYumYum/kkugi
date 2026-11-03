@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nyamnyam.designsystem.g.GTheme
 
 /**
  * 상태를 수집해 [WorkoutFinishScreen]에 넘긴다. "확인"과 시스템 뒤로가기는 모두 [onDone]이다.
@@ -25,5 +26,7 @@ fun WorkoutFinishRoute(
         viewModel.onStart()
         onStopOrDispose { viewModel.onStop() }
     }
-    WorkoutFinishScreen(uiState = uiState, onDone = onDone, modifier = modifier)
+    GTheme {
+        GWorkoutFinishScreen(uiState = uiState, onDone = onDone, modifier = modifier)
+    }
 }

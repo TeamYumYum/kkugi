@@ -14,6 +14,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.nyamnyam.designsystem.g.GTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -42,13 +43,15 @@ fun ExerciseSearchRoute(
                 }
         }
     }
-    ExerciseSearchScreen(
-        uiState = uiState,
-        onBack = onBack,
-        onKeywordChanged = viewModel::onKeywordChanged,
-        onBodyPartSelected = viewModel::onBodyPartSelected,
-        onRefresh = viewModel::onRefresh,
-        onExerciseSelected = viewModel::onExerciseSelected,
-        modifier = modifier,
-    )
+    GTheme {
+        GExerciseSearchScreen(
+            uiState = uiState,
+            onBack = onBack,
+            onKeywordChanged = viewModel::onKeywordChanged,
+            onBodyPartSelected = viewModel::onBodyPartSelected,
+            onRefresh = viewModel::onRefresh,
+            onExerciseSelected = viewModel::onExerciseSelected,
+            modifier = modifier,
+        )
+    }
 }

@@ -27,6 +27,7 @@ data class StreakDetailContent(
     val workoutCurrent: Int,
     val workoutBest: Int,
     val week: List<StreakDay>,
+    val nextDietBadge: GStreakMilestone? = null,
 )
 
 data class StreakDay(
@@ -48,6 +49,7 @@ enum class StreakDayStatus(
 internal fun GrowthSummary.toDetailContent(): StreakDetailContent {
     val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     return StreakDetailContent(
+        nextDietBadge = nextDietMilestone(),
         dietCurrent = if (started) dietStreak.days else 0,
         dietBest = if (started) dietStreak.longestDays else 0,
         workoutCurrent = if (started) workoutStreak.weeks else 0,

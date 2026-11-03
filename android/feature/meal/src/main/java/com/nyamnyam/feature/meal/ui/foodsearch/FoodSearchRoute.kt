@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryViewModel
 import com.nyamnyam.feature.meal.ui.mealentry.toMealEntryFood
 
@@ -19,24 +20,26 @@ fun FoodSearchRoute(
     mealEntryViewModel: MealEntryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    FoodSearchScreen(
-        uiState = uiState,
-        actions =
-            FoodSearchActions(
-                onBack = onBack,
-                onKeywordChanged = viewModel::onKeywordChanged,
-                onFoodToggled = viewModel::onFoodToggled,
-                onLoadMore = viewModel::onLoadMore,
-                onRetry = viewModel::onRetry,
-                onContinue = {
-                    mealEntryViewModel.setCatalogFoods(uiState.selectedFoods.map { it.toMealEntryFood() })
-                    onContinue()
-                },
-                onDirectEntry = {
-                    mealEntryViewModel.setCatalogFoods(uiState.selectedFoods.map { it.toMealEntryFood() })
-                    onDirectEntry()
-                },
-            ),
-        modifier = modifier,
-    )
+    GTheme {
+        GFoodSearchScreen(
+            uiState = uiState,
+            actions =
+                FoodSearchActions(
+                    onBack = onBack,
+                    onKeywordChanged = viewModel::onKeywordChanged,
+                    onFoodToggled = viewModel::onFoodToggled,
+                    onLoadMore = viewModel::onLoadMore,
+                    onRetry = viewModel::onRetry,
+                    onContinue = {
+                        mealEntryViewModel.setCatalogFoods(uiState.selectedFoods.map { it.toMealEntryFood() })
+                        onContinue()
+                    },
+                    onDirectEntry = {
+                        mealEntryViewModel.setCatalogFoods(uiState.selectedFoods.map { it.toMealEntryFood() })
+                        onDirectEntry()
+                    },
+                ),
+            modifier = modifier,
+        )
+    }
 }

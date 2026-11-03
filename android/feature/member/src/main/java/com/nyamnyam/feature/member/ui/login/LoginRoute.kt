@@ -14,6 +14,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.component.KkugiSnackbarTone
 import com.nyamnyam.designsystem.component.KkugiSnackbarVisuals
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.member.data.model.SocialProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -71,14 +72,16 @@ fun LoginRoute(
         }
     }
 
-    LoginScreen(
-        uiState = uiState,
-        onKakaoClick = { signIn(SocialProvider.KAKAO) },
-        onGoogleClick = { signIn(SocialProvider.GOOGLE) },
-        onReviewLogin = viewModel::onReviewLogin,
-        modifier = modifier,
-        snackbarHostState = snackbarHostState,
-    )
+    GTheme {
+        GLoginScreen(
+            uiState = uiState,
+            onKakaoClick = { signIn(SocialProvider.KAKAO) },
+            onGoogleClick = { signIn(SocialProvider.GOOGLE) },
+            onReviewLogin = viewModel::onReviewLogin,
+            modifier = modifier,
+            snackbarHostState = snackbarHostState,
+        )
+    }
 }
 
 private const val LOG_TAG = "KkugiLogin"

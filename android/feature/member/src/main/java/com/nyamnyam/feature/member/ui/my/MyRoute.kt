@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.component.KkugiSnackbarTone
 import com.nyamnyam.designsystem.component.KkugiSnackbarVisuals
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.member.ui.onboarding.OnboardingTexts
 import com.nyamnyam.feature.member.ui.profile.ProfileExit
 import com.nyamnyam.feature.member.ui.profile.ProfileTexts
@@ -45,6 +46,7 @@ fun MyRoute(
     onOnboardingRequired: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MyViewModel = hiltViewModel(),
+    onOpenBadges: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -95,28 +97,31 @@ fun MyRoute(
         }
     }
 
-    MyScreen(
-        uiState = uiState,
-        versionName = versionName,
-        actions =
-            MyActions(
-                onEditProfile = {
-                    if (!leaving) {
-                        viewModel.onEditProfile()
-                        onEditProfile()
-                    }
-                },
-                onOpenWeightRecords = {
-                    if (!leaving) {
-                        viewModel.onOpenWeightRecords()
-                        onOpenWeightRecords()
-                    }
-                },
-                onRetryLoad = viewModel::onRetryLoad,
-                onLogout = viewModel::onLogout,
-                onWithdraw = { if (!leaving) onWithdraw() },
-            ),
-        modifier = modifier,
-        snackbarHostState = snackbarHostState,
-    )
+    GTheme {
+        GMyScreen(
+            onOpenBadges = { if (!leaving) onOpenBadges() },
+            uiState = uiState,
+            versionName = versionName,
+            actions =
+                MyActions(
+                    onEditProfile = {
+                        if (!leaving) {
+                            viewModel.onEditProfile()
+                            onEditProfile()
+                        }
+                    },
+                    onOpenWeightRecords = {
+                        if (!leaving) {
+                            viewModel.onOpenWeightRecords()
+                            onOpenWeightRecords()
+                        }
+                    },
+                    onRetryLoad = viewModel::onRetryLoad,
+                    onLogout = viewModel::onLogout,
+                    onWithdraw = { if (!leaving) onWithdraw() },
+                ),
+            modifier = modifier,
+            snackbarHostState = snackbarHostState,
+        )
+    }
 }
