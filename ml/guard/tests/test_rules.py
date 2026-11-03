@@ -123,3 +123,44 @@ def test_version_chain(tmp_path):
     with pytest.raises(GuardError) as e:
         rules.check(path, ledger=other)
     assert e.value.code == RULES_SHA_MISMATCH
+
+
+def test_block_keys_projection():
+    """480 T10: 차단 키가 아닌 항목만 다르면 투영 SHA가 같고, 차단 키 하나가 다르면 다르다. 상수는 필수 키 안에 있다."""
+    a = base_rules()
+    b = base_rules()
+    b["diagnosis"]["p2_change_permille"] += 1
+    b["gpu_budget"]["total_minutes"] += 60
+    b.update(w10={"rule": "x"}, sim_table={"sha256": "a" * 64}, crop_rule={"rule": "y"})
+    assert rules.block_keys_sha(a) == rules.block_keys_sha(b) and rules.block_keys_diff(a, b) == []
+    c = base_rules()
+    c["known_near"]["mode"] = "exclude_none"
+    assert rules.block_keys_sha(a) != rules.block_keys_sha(c) and rules.block_keys_diff(a, c) == ["known_near"]
+    assert set(rules.block_keys(a)) == {"fingerprint", "d6", "dev_block", "known_near", "block_policy", "stops.S1"}
+    assert all(path[0] in rules.REQUIRED_KEYS and path[0] not in rules.LATE_SLOTS for path in rules.BLOCK_KEYS)
+
+
+def test_check_returns_chain(tmp_path):
+    """480 T11: `check`는 현재에서 v1까지 (SHA, 문서) 사슬을 돌려준다. 사슬이 끊긴 v3는 지금처럼 코드 3이다."""
+    repo, path, v1_sha = _repo_with_v1(tmp_path, "repo")
+    docs = {v1_sha: base_rules()}
+    previous = v1_sha
+    for version in (2, 3):
+        doc = base_rules()
+        doc.update(version=version, supersedes=previous)
+        doc["selection"]["tie_permille"] = version
+        previous = write_json(path, doc)
+        docs[previous] = doc
+        _git(repo, "commit", "-q", "-am", f"v{version}")
+    chain = rules.check(path)["chain"]
+    assert [sha for sha, _ in chain] == [previous, *[s for s in docs if s != previous][::-1]]
+    assert [doc["version"] for _, doc in chain] == [3, 2, 1]
+    assert all(doc == docs[sha] for sha, doc in chain)
+
+    broken = base_rules()
+    broken.update(version=4, supersedes="0" * 64)
+    write_json(path, broken)
+    _git(repo, "commit", "-q", "-am", "v4 broken")
+    with pytest.raises(GuardError) as e:
+        rules.check(path)
+    assert e.value.code == RULES_SHA_MISMATCH

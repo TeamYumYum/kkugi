@@ -5,16 +5,17 @@
 1. 입력·로그·원장 경로가 봉인 경로가 아니다(코드 2). 실행 ID는 영문·숫자·`._-`만 쓰고, 로그 경로는 새 파일이다(코드 2).
 2. `CUDA_VISIBLE_DEVICES`가 정확히 `0`이다(코드 7).
 3. 규칙 파일 SHA가 커밋된 기대값이고 버전 사슬이 이어진다(코드 3, CLI에서 `rules.check`).
-4. manifest SHA가 동결 기록과 같고, 원장에 그 manifest를 현재 규칙으로 다시 검사해 통과한 차단 행이 있다(코드 4).
-   그 행의 제거 수가 1 이상이면, 걸린 묶음이 manifest에 남아 있다는 뜻이므로 코드 5다(U1). 학습은 차단기가 출력한
-   제거 뒤 manifest로 하고, 그 manifest를 차단기에 다시 넣어 제거 수 0인 행을 만든 뒤 동결한다.
+4. manifest SHA가 동결 기록과 같고, 원장에 그 manifest를 검사해 통과한 차단 행이 있다(코드 4). 행의 규칙은 현재 규칙이거나,
+   현재 버전 사슬 안에서 차단 키(`rules.BLOCK_KEYS`) 값이 모두 현재와 같은 이전 버전이다. 동결 기록의 규칙 SHA도 그 행과
+   같아야 한다(S15P31E101-480). 그 행의 제거 수가 1 이상이면, 걸린 묶음이 manifest에 남아 있다는 뜻이므로 코드 5다(U1).
+   학습은 차단기가 출력한 제거 뒤 manifest로 하고, 그 manifest를 차단기에 다시 넣어 제거 수 0인 행을 만든 뒤 동결한다.
 5. `nvidia-smi`로 GPU1과 GPU0에 다른 계산 작업이 없다(코드 7).
 6. 원장에 끝나지 않은 GPU 작업이 없다. GPU0은 단일 순차 큐다(코드 7).
 7. 원장의 GPU 시간 합계가 단계 상한이나 전체 상한의 80%를 넘었으면 사람 승인 원문이 있다(코드 7).
    요청한 벽시계 상한은 단계의 실행당 상한 이하다(코드 2).
 
 4·6·7의 검사와 기동, 기동 행 기록은 한 원장 잠금 안에서 한다(U8). 기동 행에는 코드 커밋, 설정 SHA, 패키지 목록 SHA,
-세션 리더의 시작 시각을 함께 적는다(U5·U10).
+세션 리더의 시작 시각, 인정한 차단 행의 규칙 SHA(`block_rules_sha`)와 차단 키 투영 SHA(`block_keys_sha`)를 함께 적는다(U5·U10·480).
 
 기동은 새 세션(`setsid`)에서 `nohup sh -c 'timeout --kill-after=30 <상한> <명령>; echo GUARD_EXIT <실행 ID> ...'`이다.
 GNU `timeout`은 자기 프로세스 그룹을 따로 만든다. 그래서 종료 대상은 기동 때 만든 세션(sid = 기록한 PGID)에 속한
@@ -51,7 +52,7 @@ from typing import Callable
 from guard import rules as rules_mod
 from guard.exit_codes import (BLOCK_RESIDUAL, GPU_ENV_REJECTED, INPUT_PIN_MISMATCH, INPUT_REJECTED, WALLCLOCK_TIMEOUT,
                               GuardError, run_cli)
-from guard.ledger import Ledger, now, packages_sha
+from guard.ledger import Ledger, code_commit, now, packages_sha
 from guard.paths import reject_sealed
 from guard.rules import sha256_file
 
@@ -129,8 +130,13 @@ def check_budget(rows: list[dict], rules: dict, budget_stage: str, timeout_secon
     return {"used_total_seconds": used_total, "used_stage_seconds": used_stage, "over_report_ratio": over}
 
 
-def check_frozen(rows: list[dict], manifest_path: str | Path, frozen_record_path: str | Path, rules_sha: str) -> dict:
-    """manifest가 동결 기록과 같고, 현재 규칙으로 다시 검사해 제거 수 0으로 통과한 차단 행이 있는지 본다(T32, U1)."""
+def check_frozen(rows: list[dict], manifest_path: str | Path, frozen_record_path: str | Path, rules_sha: str,
+                 chain: list[tuple[str, dict]] | None = None, rules: dict | None = None) -> dict:
+    """manifest가 동결 기록과 같고, 제거 수 0으로 통과한 차단 행이 있는지 본다(T32, U1).
+
+    차단 행의 규칙은 현재 규칙(`rules_sha`)이거나, 현재 버전 사슬(`chain`, `rules.check`의 반환값) 안에서 차단 키 값이 모두
+    현재와 같은 이전 버전이어야 한다(S15P31E101-480). 차단 입력은 규칙에 SHA로 고정되므로 그 행은 현재 규칙으로 다시 검사해도
+    같은 판정이다. 사슬이 없으면 현재 규칙 SHA의 행만 받는다. 동결 기록의 `rules_sha256`은 그 행의 규칙 SHA와 같아야 한다."""
     try:
         record = json.loads(Path(frozen_record_path).read_text(encoding="utf-8"))
         expected_manifest, expected_block = record["manifest_sha256"], record["block_result_sha256"]
@@ -144,12 +150,25 @@ def check_frozen(rows: list[dict], manifest_path: str | Path, frozen_record_path
     if not passed:
         raise GuardError(INPUT_PIN_MISMATCH, "원장에 이 manifest의 통과한 차단 검사 행이 없다")
     row = passed[-1]
-    if row.get("rules_sha") != rules_sha:
-        raise GuardError(INPUT_PIN_MISMATCH, f"차단 검사 행의 규칙 SHA {row.get('rules_sha')}가 현재 규칙 {rules_sha}와 다르다. 다시 검사한다")
+    row_rules = row.get("rules_sha")
+    if record.get("rules_sha256") != row_rules:
+        raise GuardError(INPUT_PIN_MISMATCH, f"동결 기록의 규칙 SHA {record.get('rules_sha256')}가 차단 검사 행의 규칙 SHA {row_rules}와 다르다")
+    docs = dict(chain or [])
+    current = docs.get(rules_sha, rules)
+    if row_rules != rules_sha:
+        if row_rules not in docs:
+            raise GuardError(INPUT_PIN_MISMATCH, f"차단 검사 행의 규칙 SHA {row_rules}가 현재 규칙 {rules_sha}의 버전 사슬에 없다. 다시 검사한다")
+        if current is None or rules_mod.block_keys_sha(docs[row_rules]) != rules_mod.block_keys_sha(current):
+            changed = rules_mod.block_keys_diff(docs[row_rules], current or {})
+            raise GuardError(INPUT_PIN_MISMATCH, f"차단 검사 행의 규칙 {row_rules}와 현재 규칙 {rules_sha}의 차단 키가 다르다: "
+                                                 f"{changed}. 다시 검사한다")
     if row.get("removed_count") != 0:
         raise GuardError(BLOCK_RESIDUAL, f"이 manifest는 차단에서 묶음 {row.get('removed_count')}개가 걸렸다. "
                                          "제거 뒤 manifest를 다시 검사해 제거 수 0으로 동결한다")
-    return {"manifest_sha": actual, "block_result_sha": expected_block}
+    out = {"manifest_sha": actual, "block_result_sha": expected_block, "block_rules_sha": row_rules}
+    if current is not None:
+        out["block_keys_sha"] = rules_mod.block_keys_sha(current)
+    return out
 
 
 def proc_starttime(pid: int) -> int | None:
@@ -187,14 +206,6 @@ def own_session_processes(started: dict) -> dict[int, int]:
     return session_processes(sid)
 
 
-def code_commit(cwd: Path = Path(__file__).parent) -> str:
-    try:
-        return subprocess.run(["git", "-C", str(cwd), "rev-parse", "HEAD"], check=True, capture_output=True,
-                              text=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError) as e:
-        raise GuardError(INPUT_REJECTED, f"코드 커밋을 읽지 못했다: {e}") from e
-
-
 def launch(run_id: str, command: list[str], timeout_seconds: int, log_path: str | Path, ledger,
            fields: dict | None = None, kill_after: int = KILL_AFTER_SECONDS, env: dict | None = None) -> dict:
     """새 세션에서 명령을 기동하고 원장(또는 열린 트랜잭션)에 PID·PGID·리더 시작 시각·로그를 쓴다. 기동 직후 반환한다."""
@@ -230,7 +241,8 @@ def start(run_id: str, command: list[str], budget_stage: str, timeout_seconds: i
     fields = {"budget_stage": budget_stage, "rules_sha": rules_info["rules_sha"], "rules_commit": rules_info["rules_commit"],
               "code_commit": code_commit(), "config_sha": sha256_file(config_path), "packages_sha": packages_sha()}
     with ledger.transaction() as tx:
-        fields.update(check_frozen(tx.rows, manifest_path, frozen_record_path, rules_info["rules_sha"]))
+        fields.update(check_frozen(tx.rows, manifest_path, frozen_record_path, rules_info["rules_sha"],
+                                   rules_info.get("chain"), rules_info["rules"]))
         check_gpus(smi)
         check_queue(tx.rows)
         budget = check_budget(tx.rows, rules_info["rules"], budget_stage, timeout_seconds, approval_text)

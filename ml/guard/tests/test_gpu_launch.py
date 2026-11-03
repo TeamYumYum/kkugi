@@ -8,6 +8,7 @@ import time
 import pytest
 
 from guard import blocklist, gpu_launch
+from guard import rules as rules_mod
 from guard.exit_codes import (BLOCK_RESIDUAL, GPU_ENV_REJECTED, INPUT_PIN_MISMATCH, INPUT_REJECTED, WALLCLOCK_TIMEOUT,
                               GuardError)
 from guard.ledger import Ledger, now
@@ -24,9 +25,10 @@ def idle_smi(args):
     return ""
 
 
-def _freeze(tmp_path, manifest, block_result, name="frozen.json"):
+def _freeze(tmp_path, manifest, block_result, name="frozen.json", rules_sha=RULES_SHA):
     frozen = tmp_path / name
-    write_json(frozen, {"manifest_sha256": sha256_file(manifest), "block_result_sha256": sha256_file(block_result)})
+    write_json(frozen, {"manifest_sha256": sha256_file(manifest), "block_result_sha256": sha256_file(block_result),
+                        "rules_sha256": rules_sha})
     return frozen
 
 
@@ -155,6 +157,199 @@ def test_close_requires_approval(launch_env, monkeypatch):
     assert row["stage"] == "gpu_end" and row["exit_code"] is None and row["approval_text"].startswith("사용자:")
     launch_env["start"]({"CUDA_VISIBLE_DEVICES": "0"})
     assert len(launch_env["calls"]) == 1
+
+
+def _git(cwd, *args):
+    return subprocess.run(["git", "-c", "user.name=guard-test", "-c", "user.email=guard@test", "-C", str(cwd), *args],
+                          check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _commit_chain(repo, edits):
+    """v1(`base_rules`)부터 `edits`의 수정을 차례로 더해 v2, v3…를 커밋하고, 버전마다 `rules.check` 결과를 돌려준다."""
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    path = repo / "ml" / "g2-rules.json"
+    write_json(path, base_rules())
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "v1")
+    infos = [rules_mod.check(path)]
+    for edit in edits:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc.update(version=doc["version"] + 1, supersedes=rules_mod.sha256_file(path))
+        edit(doc)
+        write_json(path, rules_mod.validate(doc))
+        _git(repo, "commit", "-q", "-am", f"v{doc['version']}")
+        infos.append(rules_mod.check(path))
+    return infos
+
+
+def _fill_sim_table(doc):
+    doc["sim_table"] = {"path": "sim.json", "sha256": "a" * 64}
+
+
+def _fill_w10(doc):
+    doc["w10"] = {"rule": "classifier_top4_plus_text_slot"}
+
+
+@pytest.fixture
+def carry_env(tmp_path):
+    """동결 manifest·차단 결과·설정을 만들고, 원장 행과 동결 기록의 규칙 SHA를 골라 기동하는 함수를 준다(S15P31E101-480)."""
+    manifest = tmp_path / "frozen-manifest.json"
+    write_json(manifest, {"bundles": [{"bundle_id": "ok"}]})
+    block = tmp_path / "block.json"
+    write_json(block, {"removed_count": 0})
+    config = tmp_path / "config.yaml"
+    config.write_text("epochs: 3\n", encoding="utf-8")
+    calls, n = [], [0]
+
+    def fake_launcher(run_id, command, timeout_seconds, log_path, ledger, fields, env=None):
+        calls.append(fields)
+        return {"run_id": run_id, **fields}
+
+    def start(info, row_rules, record_rules="row", removed=0, manifest_path=manifest):
+        n[0] += 1
+        ledger = Ledger(tmp_path / f"ledger-{n[0]}.jsonl")
+        ledger.append({"run_id": "b", "stage": "block_check", "manifest_sha": sha256_file(manifest_path),
+                       "rules_sha": row_rules, "block_result_sha": sha256_file(block), "removed_count": removed,
+                       "exit_code": 0})
+        record = {"manifest_sha256": sha256_file(manifest), "block_result_sha256": sha256_file(block)}
+        if record_rules is not None:
+            record["rules_sha256"] = row_rules if record_rules == "row" else record_rules
+        frozen = tmp_path / f"frozen-{n[0]}.json"
+        write_json(frozen, record)
+        return gpu_launch.start(f"g-{n[0]}", ["python", "train.py"], "S4", 3600, manifest_path, frozen,
+                                tmp_path / f"log-{n[0]}.txt", ledger, info, config, env={"CUDA_VISIBLE_DEVICES": "0"},
+                                smi=idle_smi, launcher=fake_launcher)
+
+    return {"tmp": tmp_path, "start": start, "calls": calls, "block": block}
+
+
+def _error(fn) -> GuardError:
+    with pytest.raises(GuardError) as e:
+        fn()
+    return e.value
+
+
+def test_frozen_older_rules_same_block_keys(carry_env):
+    """480 T1: v1 차단 행과 동결 기록은, 차단 키가 아닌 늦은 슬롯만 채운 v3에서도 기동한다. 기동 행에 인정 근거가 남는다."""
+    v1, _, v3 = _commit_chain(carry_env["tmp"] / "repo", [_fill_sim_table, _fill_w10])
+    row = carry_env["start"](v3, v1["rules_sha"])
+    assert row["rules_sha"] == v3["rules_sha"] and row["block_rules_sha"] == v1["rules_sha"]
+    assert row["block_keys_sha"] == rules_mod.block_keys_sha(v3["rules"]) == rules_mod.block_keys_sha(v1["rules"])
+    assert row["block_result_sha"] == sha256_file(carry_env["block"])
+
+
+def test_frozen_current_rules_still_pass(carry_env):
+    """480 T2: 현재 규칙과 같은 SHA의 행은 지금처럼 기동하고, `block_rules_sha`가 `rules_sha`와 같다."""
+    v2 = _commit_chain(carry_env["tmp"] / "repo", [_fill_sim_table])[1]
+    row = carry_env["start"](v2, v2["rules_sha"])
+    assert row["block_rules_sha"] == row["rules_sha"] == v2["rules_sha"]
+
+
+BLOCK_KEY_EDITS = {
+    "fingerprint": lambda d: d["fingerprint"].update(dhash_max_distance=d["fingerprint"]["dhash_max_distance"] + 1),
+    "d6": lambda d: d["d6"].update(extract_sha256="f" * 64),
+    "dev_block": lambda d: d["dev_block"].update(list_sha256="e" * 64),
+    "known_near": lambda d: d["known_near"].update(sha256="d" * 64),
+    "block_policy": lambda d: d["block_policy"].update(action="remove_member"),
+    "stops.S1": lambda d: d["stops"]["S1"].update(min_val_images=d["stops"]["S1"]["min_val_images"] + 1),
+}
+
+
+@pytest.mark.parametrize("key", sorted(BLOCK_KEY_EDITS))
+def test_frozen_block_key_changed(carry_env, key):
+    """480 T3: 차단 키 하나만 바꾼 v2에서는 v1 차단 행을 코드 4로 거부하고, 메시지에 그 키 이름이 있다. 기동하지 않는다."""
+    v1, v2 = _commit_chain(carry_env["tmp"] / "repo", [BLOCK_KEY_EDITS[key]])
+    e = _error(lambda: carry_env["start"](v2, v1["rules_sha"]))
+    assert e.code == INPUT_PIN_MISMATCH and f"'{key}'" in str(e)
+    assert carry_env["calls"] == []
+
+
+def test_frozen_rules_outside_chain(carry_env):
+    """480 T4: 커밋 이력에 없는 규칙 SHA(미커밋·갈라진 규칙)로 만든 행은 차단 키가 같아도 코드 4다."""
+    tmp = carry_env["tmp"]
+    v2 = _commit_chain(tmp / "repo", [_fill_sim_table])[1]
+    forked = _commit_chain(tmp / "fork", [_fill_w10])[1]  # 다른 저장소에 커밋한 같은 버전 v2
+    assert rules_mod.block_keys_sha(forked["rules"]) == rules_mod.block_keys_sha(v2["rules"])
+    for sha in (forked["rules_sha"], "e" * 64):
+        assert _error(lambda: carry_env["start"](v2, sha)).code == INPUT_PIN_MISMATCH
+    assert carry_env["calls"] == []
+
+
+def test_frozen_older_rules_removed_nonzero(carry_env):
+    """480 T5: 차단 키가 같은 이전 버전 행이라도 제거 수가 1 이상이면 코드 5다(U1 유지)."""
+    v1, v2 = _commit_chain(carry_env["tmp"] / "repo", [_fill_sim_table])
+    assert _error(lambda: carry_env["start"](v2, v1["rules_sha"], removed=1)).code == BLOCK_RESIDUAL
+    assert carry_env["calls"] == []
+
+
+def test_frozen_original_candidate_manifest(carry_env):
+    """480 T6: 동결 기록과 SHA가 다른 원래 후보 manifest는, 그 manifest의 이전 버전 행(제거 수 2)이 있어도 코드 4다(U1 유지)."""
+    tmp = carry_env["tmp"]
+    v1, v2 = _commit_chain(tmp / "repo", [_fill_sim_table])
+    candidates = tmp / "candidates.json"
+    write_json(candidates, {"bundles": [{"bundle_id": "ok"}, {"bundle_id": "leak"}, {"bundle_id": "leak2"}]})
+    e = _error(lambda: carry_env["start"](v2, v1["rules_sha"], removed=2, manifest_path=candidates))
+    assert e.code == INPUT_PIN_MISMATCH
+    assert carry_env["calls"] == []
+
+
+def test_frozen_record_rules_mismatch(carry_env):
+    """480 T7: 동결 기록의 `rules_sha256`이 차단 행의 규칙 SHA와 다르거나 없으면 코드 4다."""
+    v1, v2 = _commit_chain(carry_env["tmp"] / "repo", [_fill_sim_table])
+    for record_rules in (v2["rules_sha"], None):
+        e = _error(lambda: carry_env["start"](v2, v1["rules_sha"], record_rules=record_rules))
+        assert e.code == INPUT_PIN_MISMATCH
+    assert carry_env["calls"] == []
+
+
+def test_frozen_noncanonical_value_change(carry_env):
+    """480 T8: 차단 키 안 값의 순서만 바꾸거나 `4`를 `4.0`으로 써도(의미가 같아도) 투영 SHA가 다르므로 코드 4다(보수, 리뷰 U2)."""
+    v1, v2 = _commit_chain(carry_env["tmp"] / "repo",
+                           [lambda d: d["block_policy"].update(criteria=d["block_policy"]["criteria"][::-1])])
+    e = _error(lambda: carry_env["start"](v2, v1["rules_sha"]))
+    assert e.code == INPUT_PIN_MISMATCH and "'block_policy'" in str(e)
+
+    distance = base_rules()["fingerprint"]["dhash_max_distance"]
+    v1, v2 = _commit_chain(carry_env["tmp"] / "float",
+                           [lambda d: d["fingerprint"].update(dhash_max_distance=float(distance))])
+    assert rules_mod.block_keys_diff(v1["rules"], v2["rules"]) == []  # 파이썬 값으로는 같다
+    assert _error(lambda: carry_env["start"](v2, v1["rules_sha"])).code == INPUT_PIN_MISMATCH
+    assert carry_env["calls"] == []
+
+
+def test_frozen_rules_recommitted_same_version(carry_env):
+    """480 리뷰 U1: 같은 저장소에서 v2a를 버전을 올리지 않고 v2b로 다시 커밋한 뒤 v3(supersedes v2b)로 올리면,
+    v2a는 이력에는 있어도 사슬 밖이다. `check`의 사슬에 v2a가 없고, 차단 키가 같아도 v2a 행은 코드 4다."""
+    repo = carry_env["tmp"] / "repo"
+    v1, v2a = _commit_chain(repo, [_fill_sim_table])
+    path = repo / "ml" / "g2-rules.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["sim_table"] = {"path": "sim.json", "sha256": "b" * 64}  # v2b: 버전을 올리지 않고 다시 커밋
+    write_json(path, doc)
+    _git(repo, "commit", "-q", "-am", "v2b")
+    v2b_sha = rules_mod.sha256_file(path)
+    doc.update(version=3, supersedes=v2b_sha)
+    _fill_w10(doc)
+    write_json(path, rules_mod.validate(doc))
+    _git(repo, "commit", "-q", "-am", "v3")
+    v3 = rules_mod.check(path)
+    assert [sha for sha, _ in v3["chain"]] == [v3["rules_sha"], v2b_sha, v1["rules_sha"]]
+    assert rules_mod.block_keys_sha(v2a["rules"]) == rules_mod.block_keys_sha(v3["rules"])
+    assert _error(lambda: carry_env["start"](v3, v2a["rules_sha"])).code == INPUT_PIN_MISMATCH
+    assert carry_env["calls"] == []
+    assert carry_env["start"](v3, v2b_sha)["block_rules_sha"] == v2b_sha
+
+
+def test_frozen_reverted_block_keys(carry_env):
+    """480 T9: v2가 차단 키를 바꾸고 v3가 v1 값으로 되돌리면, v2에서는 v1 행이 코드 4이고 v3에서는 기동한다."""
+    distance = base_rules()["fingerprint"]["dhash_max_distance"]
+    v1, v2, v3 = _commit_chain(carry_env["tmp"] / "repo", [
+        lambda d: d["fingerprint"].update(dhash_max_distance=distance + 1),
+        lambda d: d["fingerprint"].update(dhash_max_distance=distance)])
+    assert _error(lambda: carry_env["start"](v2, v1["rules_sha"])).code == INPUT_PIN_MISMATCH
+    row = carry_env["start"](v3, v1["rules_sha"])
+    assert row["block_rules_sha"] == v1["rules_sha"] and row["rules_sha"] == v3["rules_sha"]
 
 
 def _wait(predicate, seconds):

@@ -28,6 +28,9 @@ REQUIRED_KEYS = frozenset({
 })
 # 값이 null이어도 되는 키. 나머지는 v1부터 채운다.
 LATE_SLOTS = frozenset({"w10", "crop_rule", "sim_table"})
+# 차단기 판정과 동결 유효성을 정하는 항목(S15P31E101-480 Q-480-1·2). 값이 모두 같은 이전 버전의 차단 행은 현재 규칙에서도
+# 같은 판정이므로 GPU 실행기가 인정한다. 규칙 파일이 목록을 줄여 비교를 피하지 못하도록 코드 상수로 둔다.
+BLOCK_KEYS = (("fingerprint",), ("d6",), ("dev_block",), ("known_near",), ("block_policy",), ("stops", "S1"))
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -87,6 +90,29 @@ def require(rules: dict, *keys: str) -> Any:
     if value is None or value == "" or value == [] or value == {}:
         raise GuardError(INPUT_REJECTED, f"규칙 슬롯이 비어 있다: {'.'.join(keys)}. 해당 업무가 새 버전으로 채운 뒤 쓴다")
     return value
+
+
+def block_keys(rules: dict) -> dict:
+    """차단 키 값만 담은 투영. 키는 `stops.S1`처럼 점으로 잇고, 없는 항목은 null이다."""
+    out = {}
+    for path in BLOCK_KEYS:
+        value: Any = rules
+        for key in path:
+            value = value.get(key) if isinstance(value, dict) else None
+        out[".".join(path)] = value
+    return out
+
+
+def block_keys_sha(rules: dict) -> str:
+    """차단 키 투영의 SHA256. 키 정렬·공백 없는 JSON(원장 행과 같은 직렬화)이다."""
+    return sha256_bytes(json.dumps(block_keys(rules), sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+
+def block_keys_diff(old: dict, new: dict) -> list[str]:
+    """두 규칙 문서에서 값이 다른 차단 키 이름. 거부 메시지용이다. 인정 판단은 `block_keys_sha` 동등으로 한다.
+    파이썬 값 비교라 `4`와 `4.0`을 같다고 보므로, SHA가 다른데 이 목록이 비면 직렬화만 다른 것이다."""
+    a, b = block_keys(old), block_keys(new)
+    return [k for k in a if a[k] != b[k]]
 
 
 def verify_chain(new_rules: dict, previous_path: str | Path) -> None:
@@ -154,7 +180,8 @@ def chain_of(rules: dict, actual: str, history: list[tuple[str, str, dict | None
 
 
 def check(path: str | Path = DEFAULT_RULES, ledger=None, rev: str = "HEAD", run_id: str | None = None) -> dict:
-    """규칙 파일을 읽고 커밋된 기대 SHA, 버전 사슬, 원장의 이전 규칙 SHA와 대조한다. 어긋나면 원장에 적고 코드 3(T10·T39)."""
+    """규칙 파일을 읽고 커밋된 기대 SHA, 버전 사슬, 원장의 이전 규칙 SHA와 대조한다. 어긋나면 원장에 적고 코드 3(T10·T39).
+    반환값의 `chain`은 현재에서 v1까지 (SHA, 문서) 목록이다. GPU 실행기가 이전 버전 차단 행을 인정할 때 쓴다(480)."""
     rules = load(path)
     actual = sha256_file(path)
     expected = commit = None
@@ -169,14 +196,17 @@ def check(path: str | Path = DEFAULT_RULES, ledger=None, rev: str = "HEAD", run_
         expected, commit = committed_sha(path, rev)
         if actual != expected:
             raise GuardError(RULES_SHA_MISMATCH, f"규칙 파일 SHA {actual}가 커밋 {commit}의 기대값 {expected}와 다르다")
-        chain = chain_of(rules, actual, committed_history(path, rev))
+        history = committed_history(path, rev)
+        chain = chain_of(rules, actual, history)
         if ledger is not None:
             used = [r["rules_sha"] for r in ledger.rows() if r.get("rules_sha") and r.get("exit_code") == 0]
             if used and used[-1] not in chain:
                 raise GuardError(RULES_SHA_MISMATCH, f"원장의 마지막 규칙 SHA {used[-1]}가 현재 규칙의 버전 사슬에 없다")
     except GuardError as e:
         fail(e)
-    return {"rules": rules, "rules_sha": actual, "rules_commit": commit}
+    docs = {sha: doc for _, sha, doc in history if doc is not None}
+    docs[actual] = rules
+    return {"rules": rules, "rules_sha": actual, "rules_commit": commit, "chain": [(sha, docs[sha]) for sha in chain]}
 
 
 def _git(cwd: Path, *args: str) -> bytes:

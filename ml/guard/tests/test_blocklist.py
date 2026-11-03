@@ -9,7 +9,7 @@ import pytest
 from guard import blocklist
 from guard.blocklist import BlockSet, Fp, chunk_keys, make_chunks, validate_chunks
 from guard.exit_codes import BLOCK_RESIDUAL, INPUT_PIN_MISMATCH, INPUT_REJECTED, LEDGER_INTEGRITY, GuardError
-from guard.ledger import Ledger
+from guard.ledger import Ledger, code_commit
 from guard.rules import sha256_file
 from guard.tests.conftest import OpenWatch, flip, fp, write_json
 
@@ -213,3 +213,16 @@ def test_ledger_failure_leaves_no_output(block_env):
     assert e.value.code == LEDGER_INTEGRITY
     assert not (block_env["tmp"] / "result.json").exists()
     assert not (block_env["tmp"] / "kept-result.json").exists()
+
+
+def test_block_check_records_code_commit(block_env, monkeypatch):
+    """480 T13(Q-480-3 B): 통과한 행과 잔여로 거부한 행 모두 `block_check` 행에 차단기 코드 커밋을 적는다."""
+    ledger = Ledger(block_env["tmp"] / "ledger.jsonl")
+    bundles = {"b:dev": [dict(block_env["dev"])], "b:ok": [fp("ok", block_env["rnd"].getrandbits(64))]}
+    _run(block_env, _manifest(block_env, bundles), ledger=ledger)
+    monkeypatch.setattr(blocklist, "find_hits", lambda b, blocks: {})
+    with pytest.raises(GuardError):
+        _run(block_env, _manifest(block_env, bundles, "c2.json"), out_name="r2.json", ledger=ledger)
+    rows = ledger.rows()
+    assert [r["exit_code"] for r in rows] == [0, BLOCK_RESIDUAL]
+    assert all(r["code_commit"] == code_commit() for r in rows)
