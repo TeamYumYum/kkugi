@@ -9,6 +9,10 @@ import com.ssafy.kkugi.domain.coaching.model.DailyGoal;
 import com.ssafy.kkugi.domain.coaching.model.DailyGoalRepository;
 import com.ssafy.kkugi.domain.coaching.model.Gender;
 import com.ssafy.kkugi.domain.coaching.model.HealthGoal;
+import com.ssafy.kkugi.domain.coaching.model.LastMealBasis;
+import com.ssafy.kkugi.domain.coaching.model.LastMealRecommendation;
+import com.ssafy.kkugi.domain.coaching.model.LastMealRecommendationRepository;
+import com.ssafy.kkugi.domain.coaching.model.MacroRatio;
 import com.ssafy.kkugi.domain.coaching.model.PlanInput;
 import com.ssafy.kkugi.domain.coaching.model.TargetCalculator;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutGoal;
@@ -58,7 +62,8 @@ class CoachingWithdrawalCleanupTest {
                     "daily_goal",
                     "weight_record",
                     "weekly_workout_goal",
-                    "weekly_workout_judgment");
+                    "weekly_workout_judgment",
+                    "last_meal_recommendation");
     private static final LocalDate DAY = LocalDate.of(2026, 10, 20);
     private static final LocalDate WEEK = LocalDate.of(2026, 10, 19);
 
@@ -67,6 +72,7 @@ class CoachingWithdrawalCleanupTest {
     @Autowired private ApplicationEventPublisher eventPublisher;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private LastMealRecommendationRepository lastMealRecommendationRepository;
     @Autowired private CoachingPlanRepository planRepository;
     @Autowired private DailyGoalRepository dailyGoalRepository;
     @Autowired private WeightRecordRepository weightRecordRepository;
@@ -135,8 +141,22 @@ class CoachingWithdrawalCleanupTest {
                 now);
     }
 
-    /** 다섯 테이블에 그 회원의 행을 하나씩 만든다. 하루 목표는 판정까지 해 둔다. */
+    /** 각 대상 테이블에 그 회원의 행을 하나씩 만든다. 하루 목표는 판정까지 해 둔다. */
     private void seed(long memberId) {
+        lastMealRecommendationRepository.saveAndFlush(
+                LastMealRecommendation.goalMet(
+                        memberId,
+                        DAY,
+                        new LastMealBasis(
+                                new BigDecimal("2000"),
+                                new MacroRatio(
+                                        new BigDecimal("40"),
+                                        new BigDecimal("30"),
+                                        new BigDecimal("30")),
+                                1800,
+                                new BigDecimal("185"),
+                                new BigDecimal("100"),
+                                new BigDecimal("45"))));
         CoachingPlan plan =
                 planRepository.saveAndFlush(
                         CoachingPlan.byFormula(
