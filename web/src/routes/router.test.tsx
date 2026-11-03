@@ -24,7 +24,7 @@ describe('router', () => {
   it('/는 레이아웃 없이 랜딩을 보여 준다', () => {
     renderAt('/');
 
-    expect(screen.getByRole('heading', { level: 1, name: '뻐꾹! 꾸기예요' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: '꾸준히 기록하다' })).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeNull();
   });
 
