@@ -78,7 +78,26 @@ python -m evaluation.top1_diagnosis.p2 --s411 <411 out-v1> --stage-summary-sha <
 - P1은 마스크 전 B8·v3 Top1이 411 D1과 음식마다 같아야 진행한다. 군집 하나를 뺀 하위 자료로 불안정을 표시한다.
 - P2의 크롭 규칙은 `preprocess.json`의 크기·보간·EXIF·`training_crop` 항목이고, 정규화는 모델 값을 쓴다.
   두 규칙이 같으면 한 번만 추론한다. 자기 규칙 팔은 411 벡터와 대조해 재현 여부를 낸다.
-- P3(깨끗한 공통 test 진단 절반)와 P4(사전 보정)는 분할 v2(S15P31E101-432) 동결 뒤에 더한다.
+- P3는 분할 v2(S15P31E101-432) 깨끗한 공통 test의 진단 절반에서 v3·B8 FP·B8 INT8의 기존396 Top1을 잰다.
+  P1 출력(`--p1`, `--p1-sha`)과 함께 `guard.judge.diagnose`로 최종 판정을 낸다. 다시 계산한 P1 회복이 P1 출력과 다르면 코드 2다.
+- P3는 서버에서 `guard.gpu_launch start --budget-stage S2 --timeout-seconds 1800`으로 기동한다. 1800초는 규칙
+  `stops.S2.p3_max_minutes`(30분)이고, `gpu_launch`는 단계 실행 상한(60분)만 보므로 직접 준다. 기동 뒤 원장의
+  `gpu_start` 행에서 `budget_stage`가 S2이고 `timeout_seconds`가 1800 이하인지 확인한다. 추론은 CPU onnxruntime이다.
+- P4는 v2 val에서 B8 INT8 로그 확률을 학습 사전확률로 보정하고(`τ·log 사전확률`을 뺀다), τ를 −2.00~2.00에서
+  val로만 고른다. CPU로 돈다.
+- 핀 JSON에는 모델마다 `classes.json`, `model.onnx`, `preprocess.json` 세 파일의 SHA가 모두 있어야 하고, 원장 행에는
+  그 파일별 SHA를 그대로 남긴다. `code_dirty`는 `ml/evaluation`과 `ml/guard`의 미커밋 변경을 본다.
+- 두 도구 모두 동결 기록 SHA(`--freeze-sha`), manifest SHA, `labels.csv` SHA를 대조하고 모델 파일을 `--pins`와 대조한다.
+  고르지 않은 평가 묶음의 사진(P3은 게이트 절반·val, P4는 test 전체)은 열지 않는다. 열려 하면 코드 2로 멈춘다.
+
+```bash
+python -m evaluation.top1_diagnosis.p3 --freeze <동결 기록> --freeze-sha <SHA256> --manifest <manifest> \
+    --dataset <aihub-union-build-v1> --v3 <v3 폴더> --b8 <B8 int8 폴더> --b8-fp <B8 FP 폴더> --pins <핀 JSON> \
+    --p1 <P1 출력> --p1-sha <SHA256> --out <결과.json> --ledger <원장.jsonl> --run-id <ID>
+python -m evaluation.top1_diagnosis.p4 --freeze <동결 기록> --freeze-sha <SHA256> --manifest <manifest> \
+    --dataset <aihub-union-build-v1> --v3 <v3 폴더> --b8 <B8 int8 폴더> --pins <핀 JSON> \
+    --out <결과.json> --ledger <원장.jsonl> --run-id <ID>
+```
 
 ## 텍스트 사전과 순위 결합 (`text_fusion/`, S15P31E101-437)
 

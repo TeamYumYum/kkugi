@@ -97,6 +97,7 @@ def diagnose(bundle: dict, rules: dict) -> dict:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="P1 사전 제한 진단")
+    common.add_s411_args(parser)
     common.add_common_args(parser)
     args = parser.parse_args(argv)
 

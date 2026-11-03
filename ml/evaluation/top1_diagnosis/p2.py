@@ -136,6 +136,7 @@ def onnx_predictor(folder: Path, codes: list[str], pins: dict[str, str]) -> Pred
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="P2 크롭 규칙 진단")
+    common.add_s411_args(parser)
     common.add_common_args(parser)
     parser.add_argument("--model", required=True, help="B8 모델 폴더(int8)")
     parser.add_argument("--rule-model", required=True, help="크롭 규칙을 빌려 올 v3 모델 폴더")
