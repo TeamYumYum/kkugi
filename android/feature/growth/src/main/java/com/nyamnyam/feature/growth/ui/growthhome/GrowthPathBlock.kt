@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.icon.KkugiIcon
 import com.nyamnyam.designsystem.icon.KkugiIcons
 import com.nyamnyam.designsystem.theme.KkugiTheme
@@ -47,6 +48,7 @@ internal fun GrowthPathBlock(
     modifier: Modifier = Modifier,
 ) {
     val style = pathBlockStyle(block)
+    val highlight = GTheme.colors.surface
     Column(
         modifier =
             modifier
@@ -69,9 +71,9 @@ internal fun GrowthPathBlock(
                 if (block.workout != WorkoutBlockMark.NONE) {
                     val oval = Path().apply { addOval(Rect(Offset.Zero, face)) }
                     clipPath(oval) {
-                        drawLine(Color.White.copy(alpha = 0.18f), Offset(0f, face.height), Offset(face.width * 0.65f, 0f), 9.dp.toPx())
+                        drawLine(highlight.copy(alpha = 0.18f), Offset(0f, face.height), Offset(face.width * 0.65f, 0f), 9.dp.toPx())
                         drawLine(
-                            Color.White.copy(alpha = 0.12f),
+                            highlight.copy(alpha = 0.12f),
                             Offset(face.width * 0.5f, face.height),
                             Offset(
                                 face.width,
@@ -103,7 +105,7 @@ internal fun GrowthPathBlock(
         Text(
             text = GrowthHomeTexts.blockLabel(block),
             modifier = Modifier.padding(top = KkugiTheme.spacing.x1).clearAndSetSemantics { },
-            color = KkugiTheme.colors.fgNeutralMuted,
+            color = GTheme.colors.muted,
             style = KkugiTheme.typography.t1.copy(fontWeight = if (block.kind == BlockKind.TODAY) FontWeight.Bold else FontWeight.Normal),
             maxLines = 1,
         )
@@ -121,30 +123,31 @@ internal data class PathBlockStyle(
 
 @Composable
 internal fun pathBlockStyle(block: PathBlock): PathBlockStyle {
-    val colors = KkugiTheme.colors
+    val colors = GTheme.colors
     return when (block.workout) {
         WorkoutBlockMark.WEEKLY_GOAL ->
-            PathBlockStyle(Color(0xFFF6D745), Color(0xFFD3A225), Color(0xFFE9C333), KkugiIcons.dumbbellFill, Color(0xFFAC7711))
+            PathBlockStyle(colors.trophySoft, colors.trophyInk, colors.trophyInk, KkugiIcons.dumbbellFill, colors.trophyInk)
         WorkoutBlockMark.RECORDED ->
-            PathBlockStyle(Color(0xFFFF812C), Color(0xFFD95300), Color(0xFFFF9A50), KkugiIcons.dumbbellFill, colors.staticWhite)
+            PathBlockStyle(colors.primary, colors.primaryInk, colors.primaryInk, KkugiIcons.dumbbellFill, colors.surface)
         WorkoutBlockMark.NONE ->
             when (block.kind) {
                 BlockKind.DONE ->
                     PathBlockStyle(
-                        colors.bgBrandSolid,
-                        colors.bgBrandSolidButton,
+                        colors.primary,
+                        colors.primaryInk,
                         icon = KkugiIcons.checkmarkFat,
-                        iconTint = colors.staticWhite,
+                        iconTint = colors.surface,
                     )
-                BlockKind.TODAY -> PathBlockStyle(colors.bgBrandWeak, colors.bgBrandSolid.copy(alpha = 0.45f))
+                BlockKind.TODAY -> PathBlockStyle(colors.primarySoft, colors.primary)
                 BlockKind.MISSED ->
                     PathBlockStyle(
-                        colors.bgNeutralWeak,
-                        colors.strokeNeutralWeak,
+                        colors.neutral,
+                        colors.line,
                         icon = KkugiIcons.xmark,
-                        iconTint = colors.fgNeutralSubtle.copy(alpha = 0.4f),
+                        iconTint = colors.muted.copy(alpha = 0.4f),
                     )
-                BlockKind.UNKNOWN -> PathBlockStyle(colors.bgLayerDefault, colors.strokeNeutralWeak, outline = colors.strokeNeutralWeak)
+                // 판정이 없는 날은 면을 흰색으로 둬 미달성과 구분한다. 아이콘이 없어 면 색이 유일한 단서다(리뷰 F1)
+                BlockKind.UNKNOWN -> PathBlockStyle(colors.surface, colors.line, outline = colors.line)
             }
     }
 }
@@ -155,7 +158,7 @@ internal fun GrowthPathConnector(
     endY: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val color = KkugiTheme.colors.fgNeutralSubtle.copy(alpha = 0.35f)
+    val color = GTheme.colors.disabled
     Canvas(modifier.semantics { contentDescription = "블럭 사이 점 연결" }) {
         val start = size.height / 2
         val end = start + endY.toPx()

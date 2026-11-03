@@ -416,9 +416,12 @@ erDiagram
     weekly_report {
         bigint id PK
         bigint member_id "Member ID 참조"
-        date week_start
-        json content "요약 수치와 코멘트"
+        date week_start_date "리포트의 주(월요일). 회원·주 유일"
+        date period_start_date "기간 시작일. 온보딩한 주는 온보딩일"
+        json content "식단·영양소·운동·체중 항목과 코멘트"
+        datetime notified_at "도착 알림을 보낸 시각. 보내기 전은 NULL"
         datetime created_at
+        datetime updated_at
     }
     meal_recommendation {
         bigint id PK
@@ -438,7 +441,7 @@ erDiagram
 - `daily_goal(member_id, goal_date)` 유일. 판정 결과 `DailyGoalJudged`를 날짜마다 한 번만 발행하는 근거.
 - `daily_goal`의 판정 칸(S15P31E101-167): `is_achieved`가 NULL이면 판정 전이고, 판정한 뒤에는 바꾸지 않는다(Q-COACH-11). 미달성도 판정 시각이 있으므로 `achieved_at`이 아니라 `judged_at`이다. `intake_kcal`은 판정할 때 읽은 Meal 섭취이고, 자정 뒤 늦게 들어온 식사로 합계가 바뀌어도 판정 근거가 남는다. Meal 공개 조회가 정수를 주므로 `INT`다(스키마 규칙 2장 kcal `DECIMAL(8,2)`의 예외).
 - `daily_goal.updated_at`(S15P31E101-321): 판정과 다시 계산으로 행이 바뀌므로 둔다(스키마 규칙 2장). 이 칸을 더하기 전에 있던 행은 판정된 행이면 `judged_at`, 아니면 `created_at`으로 맞췄다. 그 전에 다시 계산으로 바뀐 시각은 남아 있지 않다.
-- `weekly_report(member_id, week_start)` 유일.
+- `weekly_report(member_id, week_start_date)` 유일(S15P31E101-458). `content`는 만든 뒤 바꾸지 않는다. 알림을 보내면 `notified_at`을 적어 행이 바뀌므로 `updated_at`을 둔다(스키마 규칙 2장). `content`의 칸 이름과 형식은 S15P31E101-460 플랜에서 정한다([모델 문서](./models/coaching.md) 2.2 주간 리포트). 탈퇴 삭제 대상에 이 테이블을 더하는 일도 S15P31E101-460이 한다.
 - 운동 소모 kcal는 저장하지 않고 조회 시점에 Workout 공개 조회 또는 이벤트 수신 값으로 계산한다 (가정, 미결).
 - RAG 채팅 이력 테이블은 RAG 스토리에서 결정한다.
 - 회원이 탈퇴하면(`MemberWithdrawn`) `program`, `daily_goal`, `weight_record`, `weekly_workout_goal`, `weekly_workout_judgment`, `weekly_report`(S15P31E101-460)에서 그 회원의 행을 모두 지운다. 여섯 테이블 사이에 외래 키가 없어 지우는 순서에 제약이 없다. 모두 `member_id`로 시작하는 키가 있어 삭제가 인덱스로 그 회원의 범위만 찾는다. 다만 MySQL REPEATABLE READ에서는 삭제가 그 범위의 앞뒤 간격도 잠그므로, ID가 바로 이웃한 회원의 새 행 삽입이 삭제가 커밋될 때까지 잠깐 기다릴 수 있다(Q-NF-04, S15P31E101-285, [모델 문서](./models/coaching.md) 3장).

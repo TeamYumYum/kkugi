@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -13,10 +14,12 @@ import androidx.compose.ui.test.performScrollTo
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.growth.data.model.GrowthSamples
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 class GBadgeCollectionScreenTest {
@@ -37,6 +40,51 @@ class GBadgeCollectionScreenTest {
         assertEquals(1, refreshed)
     }
 
+    // T1~T3(S15P31E101-469). 메달을 고르는 판단을 값으로 확인한다. 색과 아이콘은 이 값으로만 갈린다
+    @Test
+    fun medalKindSplitsByCategoryAndEarned() {
+        val earnedDiet = badgeOf(category = "DIET", earned = true)
+        val earnedWorkout = badgeOf(category = "WORKOUT", earned = true)
+        val earnedRecord = badgeOf(category = "FIRST_RECORD", earned = true)
+
+        assertEquals(BadgeMedalKind.DIET, medalKindOf(earnedDiet))
+        assertEquals(BadgeMedalKind.WORKOUT, medalKindOf(earnedWorkout))
+        assertEquals(BadgeMedalKind.RECORD, medalKindOf(earnedRecord))
+        // 받지 못했으면 묶음과 상관없이 잠긴 메달이다
+        assertEquals(BadgeMedalKind.LOCKED, medalKindOf(earnedDiet.copy(earnedOn = null)))
+        assertEquals(BadgeMedalKind.LOCKED, medalKindOf(earnedWorkout.copy(earnedOn = null)))
+    }
+
+    // T4(S15P31E101-469, 리뷰 F2). 묶음마다 받은 개수를 따로 세고, 제목과 같은 줄에 둔다
+    @Test
+    fun showsEarnedCountNextToSectionTitle() {
+        // 식단은 둘 중 하나, 운동은 셋 중 둘을 받아 묶음별 계산이 섞이면 드러나게 한다
+        val badges =
+            listOf(
+                badgeOf("DIET", earned = true),
+                badgeOf("DIET", earned = false),
+                badgeOf("WORKOUT", earned = true),
+                badgeOf("WORKOUT", earned = true),
+                badgeOf("WORKOUT", earned = false),
+            )
+        composeRule.setContent {
+            GTheme { GBadgeCollectionScreen(BadgeCollectionUiState(false, badges), {}, {}) }
+        }
+
+        composeRule.onNodeWithText("식단 스트릭").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("1 / 2").assertIsDisplayed()
+        composeRule.onNodeWithText("운동 스트릭").assertIsDisplayed()
+        composeRule.onNodeWithText("2 / 3").assertIsDisplayed()
+
+        // 제목과 개수가 같은 줄에 있다. 개수를 아래 줄로 내리면 세로 위치가 어긋나 이 단언이 깨진다
+        val title = composeRule.onNodeWithText("식단 스트릭").getBoundsInRoot()
+        val count = composeRule.onNodeWithText("1 / 2").getBoundsInRoot()
+        assertTrue(
+            "제목과 개수가 같은 줄이어야 한다. title=${title.top} count=${count.top}",
+            kotlin.math.abs((title.top - count.top).value) < (title.bottom - title.top).value,
+        )
+    }
+
     @Test
     fun emptyAndFailureStates() {
         var state by mutableStateOf(BadgeCollectionUiState(isLoading = false, badges = emptyList()))
@@ -50,4 +98,20 @@ class GBadgeCollectionScreenTest {
         composeRule.onNodeWithText("다시 시도").performClick()
         assertEquals(1, refreshed)
     }
+
+    private var serial = 0
+
+    // 받은 날짜가 화면에 보이는 것은 단위 테스트로 못 잡는다. BadgeCell이 clearAndSetSemantics로
+    // 안쪽 글자의 의미 정보를 지우기 때문이다. 그래서 화면 확인으로 본다(플랜 3장 대체 검증)
+    private fun badgeOf(
+        category: String,
+        earned: Boolean,
+    ) = BadgeItem(
+        code = "${category}_${serial++}",
+        name = "표본 $serial",
+        earnedOn = if (earned) LocalDate.of(2026, 10, 21) else null,
+        remainingDays = null,
+        top = false,
+        category = category,
+    )
 }
