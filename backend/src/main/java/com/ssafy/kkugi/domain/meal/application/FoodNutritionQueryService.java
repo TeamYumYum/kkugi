@@ -26,20 +26,23 @@ public class FoodNutritionQueryService {
                 .toList();
     }
 
-    /** 영양소의 칼로리당 그램 순으로 조회한다. 빈 focus는 제공량과 ID순을 쓴다(REQ-COACH-08, S15P31E101-473). */
+    /**
+     * focus 영양소의 칼로리당 그램 순으로 조회한다. 100g당 50kcal 미만 음식은 하루 열량을 채우기 어려워 뺀다. focus는 비어 있으면 안
+     * 된다(REQ-COACH-08, S15P31E101-473).
+     */
     public List<FoodNutritionView> recommendationCandidates(Set<Macro> focus, int limit) {
+        if (focus == null || focus.isEmpty()) {
+            throw new IllegalArgumentException("focus는 영양소를 하나 이상 담아야 한다");
+        }
         if (limit < 1 || limit > 50) {
             throw new IllegalArgumentException("limit은 1 이상 50 이하여야 한다");
         }
-        var page = PageRequest.of(0, limit);
         List<Food> foods =
-                focus.isEmpty()
-                        ? foodRepository.findServingCandidates(page)
-                        : foodRepository.findNutritionCandidates(
-                                focus.contains(Macro.CARBOHYDRATE) ? 1 : 0,
-                                focus.contains(Macro.PROTEIN) ? 1 : 0,
-                                focus.contains(Macro.FAT) ? 1 : 0,
-                                page);
+                foodRepository.findNutritionCandidates(
+                        focus.contains(Macro.CARBOHYDRATE) ? 1 : 0,
+                        focus.contains(Macro.PROTEIN) ? 1 : 0,
+                        focus.contains(Macro.FAT) ? 1 : 0,
+                        PageRequest.of(0, limit));
         return foods.stream().map(FoodNutritionQueryService::view).toList();
     }
 

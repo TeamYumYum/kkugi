@@ -59,32 +59,28 @@ class FoodNutritionQueryServiceTest {
     }
 
     @Test
-    void candidates_excludeInactiveAndZeroKcal() {
+    void candidates_excludeInactiveAndLowKcal() {
         save(100, 10, 30, 0, 100, false);
         save(0, 10, 30, 0, 100, true);
+        save(49, 0, 30, 0, null, true);
+        Food boundary = save(50, 0, 1, 0, null, true);
         Food active = save(100, 0, 1, 0, 100, true);
         assertThat(service.recommendationCandidates(Set.of(Macro.PROTEIN), 50))
                 .extracting(FoodNutritionView::id)
-                .containsExactly(active.getId());
+                .containsExactly(boundary.getId(), active.getId());
     }
 
     @Test
-    void candidates_emptyFocusUsesServingFoods() {
-        Food first = save(100, 0, 1, 0, 100, true);
-        save(100, 0, 90, 0, null, true);
-        Food second = save(100, 0, 20, 0, 200, true);
-        save(0, 0, 0, 0, 100, true);
-        save(100, 0, 1, 0, 100, false);
-        assertThat(service.recommendationCandidates(Set.of(), 50))
-                .extracting(FoodNutritionView::id)
-                .containsExactly(first.getId(), second.getId());
+    void candidates_emptyFocusRejected() {
+        assertThatThrownBy(() -> service.recommendationCandidates(Set.of(), 50))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void candidates_limitOutOfRange() {
-        assertThatThrownBy(() -> service.recommendationCandidates(Set.of(), 0))
+        assertThatThrownBy(() -> service.recommendationCandidates(Set.of(Macro.PROTEIN), 0))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.recommendationCandidates(Set.of(), 51))
+        assertThatThrownBy(() -> service.recommendationCandidates(Set.of(Macro.PROTEIN), 51))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
