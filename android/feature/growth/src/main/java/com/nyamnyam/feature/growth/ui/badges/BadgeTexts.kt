@@ -68,6 +68,9 @@ internal object BadgeTexts {
             next?.let { "다음은 ${label(it)} 뱃지예요." },
         ).joinToString("\n")
 
+    /** 획득 시트 맨 위의 작은 라벨. 시안 G의 G1 화면이 제목 위에 둔다 */
+    const val SHEET_NEW = "새 뱃지"
+
     /** 획득 시트의 닫기 버튼 */
     const val SHEET_CONFIRM = "확인"
 

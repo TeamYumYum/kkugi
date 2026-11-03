@@ -13,8 +13,8 @@ import com.nyamnyam.feature.growth.ui.badges.nextAfter
  * ViewModel 상태를 생명주기에 맞춰 수집해 [GGrowthHomeScreen]에 넘긴다.
  * ViewModel은 Hilt가 만든다(hiltViewModel, ADR-06). :app의 내비게이션 그래프가 이 Route를 등록한다(ADR-05).
  *
- * 뱃지 획득 시트(S15P31E101-301)는 아직 G 화면으로 옮기지 않았다. 그래서 기존 [GrowthHomeScreen]과 같은 조건으로
- * G 화면 밖에서 띄운다. 시트를 G로 옮기는 일은 android/G-UI-MIGRATION.md에 남겨 두었다.
+ * 뱃지 획득 시트(S15P31E101-301)도 G 부품으로 옮겼다(S15P31E101-463). 그래서 시트를 [GTheme] 안에서 띄운다.
+ * 띄우는 조건은 S15P31E101-301이 정한 그대로다.
  */
 @Composable
 fun GrowthHomeRoute(
@@ -43,19 +43,19 @@ fun GrowthHomeRoute(
             modifier = modifier,
             onBack = onBack,
         )
-    }
-    uiState.earnedBadge?.let { badge ->
-        key(badge.code) {
-            BadgeEarnedSheet(
-                badge = badge,
-                next =
-                    uiState.content
-                        ?.badges
-                        .orEmpty()
-                        .nextAfter(badge),
-                onDismiss = viewModel::onEarnedBadgeDismissed,
-                onOpenCollection = openBadges,
-            )
+        uiState.earnedBadge?.let { badge ->
+            key(badge.code) {
+                BadgeEarnedSheet(
+                    badge = badge,
+                    next =
+                        uiState.content
+                            ?.badges
+                            .orEmpty()
+                            .nextAfter(badge),
+                    onDismiss = viewModel::onEarnedBadgeDismissed,
+                    onOpenCollection = openBadges,
+                )
+            }
         }
     }
 }
