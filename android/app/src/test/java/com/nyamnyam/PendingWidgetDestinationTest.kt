@@ -9,6 +9,29 @@ import org.junit.Test
 /** 위젯 목적지는 시작 흐름이 끝난 뒤 한 번만 열고, 로그아웃이면 버린다(플랜 S15P31E101-448 T13, D10) */
 class PendingWidgetDestinationTest {
     @Test
+    fun lastMealNotificationOpensHomeOnlyAfterStartAndDiscardsBeforeLoginOrOnboarding() {
+        val value = com.nyamnyam.core.push.PushDestination.HOME.value
+        val pending = PendingWidgetDestination().apply { offer(value) }
+        assertNull(pending.take(AuthState.Unknown, "start"))
+        assertEquals(value, pending.savedValue)
+        val restored = PendingWidgetDestination().apply { offer(pending.savedValue) }
+        assertEquals(true, restored.fromNotification)
+        assertEquals("home", restored.take(AuthState.SignedIn, "meal-entry"))
+        assertNull(restored.take(AuthState.SignedIn, "home"))
+        assertEquals("home", WidgetDestination.routeOf(value))
+        assertEquals(emptyList<String>(), WidgetDestination.stackOf("home"))
+        for (screen in listOf("login", "onboarding")) {
+            val before = PendingWidgetDestination().apply { offer(value) }
+            assertNull(before.take(AuthState.SignedIn, screen))
+            assertNull(before.route)
+            assertNull(before.take(AuthState.SignedIn, "home"))
+        }
+        val signedOut = PendingWidgetDestination().apply { offer(value) }
+        assertNull(signedOut.take(AuthState.SignedOut(SignOutReason.NONE), "start"))
+        assertNull(signedOut.take(AuthState.SignedIn, "home"))
+    }
+
+    @Test
     fun waitsForStartFlowThenOpensOnce() {
         val pending = PendingWidgetDestination().apply { offer("meal-photo") }
 

@@ -4,8 +4,12 @@ import com.nyamnyam.core.network.apiCall
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
 import com.nyamnyam.feature.home.data.model.HomeDietWeek
+import com.nyamnyam.feature.home.data.model.HomeLastMeal
+import com.nyamnyam.feature.home.data.model.HomeLastMealFood
+import com.nyamnyam.feature.home.data.model.HomeMealNutrition
 import com.nyamnyam.feature.home.data.model.HomeStreaks
 import com.nyamnyam.feature.home.data.model.HomeWorkoutWeek
+import com.nyamnyam.feature.home.data.model.LastMealStatus
 import com.nyamnyam.feature.home.data.model.TodayCalorie
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -31,6 +35,38 @@ class DefaultHomeRepository internal constructor(
 ) : HomeRepository {
     @Inject
     constructor(service: GrowthService, coachingService: CoachingService) : this(service, coachingService, Clock.systemUTC())
+
+    override suspend fun loadLastMeal(): HomeLastMeal {
+        val today = LocalDate.now(clock.withZone(KOREA))
+        val response = apiCall({ coachingService.getLastMealRecommendation(today.toString()) }) { it.data }
+        return HomeLastMeal(
+            status = LastMealStatus.valueOf(response.status.value),
+            hidden = response.hidden,
+            food =
+                response.food?.let { food ->
+                    HomeLastMealFood(
+                        id = food.foodId,
+                        name = food.foodName,
+                        grams = food.grams,
+                        nutrition =
+                            HomeMealNutrition(
+                                food.nutrition.kcal,
+                                food.nutrition.carbohydrateG,
+                                food.nutrition.proteinG,
+                                food.nutrition.fatG,
+                            ),
+                        nutritionPer100g =
+                            HomeMealNutrition(
+                                food.nutritionPer100g.kcal,
+                                food.nutritionPer100g.carbohydrateG,
+                                food.nutritionPer100g.proteinG,
+                                food.nutritionPer100g.fatG,
+                            ),
+                    )
+                },
+            reason = response.reason,
+        )
+    }
 
     override suspend fun loadDietWeek(): HomeDietWeek {
         val response = apiCall({ service.me() }) { it.data }

@@ -51,6 +51,7 @@ import com.nyamnyam.designsystem.g.GProgressBar
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.home.data.model.HomeDietWeek
+import com.nyamnyam.feature.home.data.model.HomeLastMealFood
 import java.time.DayOfWeek
 import java.time.temporal.TemporalAdjusters
 
@@ -65,6 +66,7 @@ fun GHomeScreen(
     onOpenDietStreak: () -> Unit = {},
     onOpenWorkoutStreak: () -> Unit = {},
     onOpenGrowth: () -> Unit = {},
+    onLastMeal: (HomeLastMealFood) -> Unit = {},
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var errorDismissed by rememberSaveable { mutableStateOf(false) }
@@ -111,6 +113,7 @@ fun GHomeScreen(
                             GButton(HomeTexts.RETRY, actions.onRetry)
                         }
                         GHomeCalorie(uiState)
+                        uiState.lastMeal?.let { GHomeLastMeal(it, onLastMeal) }
                         if (expanded) {
                             GHomeStreakSummary(uiState, onOpenDietStreak, onOpenWorkoutStreak)
                             GButton("꾸기의 성장 보기", onOpenGrowth, modifier = Modifier.fillMaxWidth(), tone = GButtonTone.Outline)

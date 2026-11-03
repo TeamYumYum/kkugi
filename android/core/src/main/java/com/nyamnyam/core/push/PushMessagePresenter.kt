@@ -3,12 +3,19 @@ package com.nyamnyam.core.push
 import com.nyamnyam.core.auth.CurrentMemberProvider
 import kotlinx.coroutines.CancellationException
 
+enum class PushDestination(
+    val value: String,
+) {
+    HOME("last-meal-home"),
+}
+
 /** 알림을 화면에 게시한다. 같은 [key]의 알림은 덮어쓴다. 구현은 :app에 있고(알림 아이콘과 문구가 :app 리소스에 있다) 테스트는 가짜 구현을 넣는다 */
 interface PushNotificationPoster {
     fun post(
         key: String,
         title: String,
         body: String,
+        destination: PushDestination? = null,
     )
 }
 
@@ -36,7 +43,12 @@ class PushMessagePresenter(
                 null
             } ?: return
         if (current != target) return
-        poster.post(key = key, title = title, body = data[BODY].orEmpty())
+        poster.post(
+            key = key,
+            title = title,
+            body = data[BODY].orEmpty(),
+            destination = if (data[TYPE] == "LAST_MEAL") PushDestination.HOME else null,
+        )
     }
 
     companion object {
@@ -44,5 +56,6 @@ class PushMessagePresenter(
         const val KEY = "key"
         const val TITLE = "title"
         const val BODY = "body"
+        const val TYPE = "type"
     }
 }

@@ -4,6 +4,7 @@ import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseCoachingPlanResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseGrowthSummaryResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseLastMealRecommendationResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutGoalResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutHistoryResponse
@@ -38,6 +39,8 @@ class FakeWeeklyCoachingService : CoachingService {
     override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> = error("운동은 부르지 않는다")
 
     override suspend fun dailySummary(date: String): Response<ApiResponseDailySummaryResponse> = error("운동은 부르지 않는다")
+
+    override suspend fun getLastMealRecommendation(date: String): Response<ApiResponseLastMealRecommendationResponse> = error("운동은 부르지 않는다")
 
     override suspend fun putWeightRecord(
         recordedOn: String,

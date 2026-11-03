@@ -24,6 +24,50 @@ class MealEntryViewModelTest {
     private val soup =
         MealEntryFood("catalog:2", 2, "국", MealNutrition(BigDecimal("50"), BigDecimal("3"), BigDecimal("4"), BigDecimal("2")))
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun startsWithPrefilledFood() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val repository = FakeSaveRepository()
+                val viewModel = MealEntryViewModel(repository)
+                viewModel.setInitialFood(gimbap, 250)
+                assertEquals(listOf(gimbap.copy(gramsInput = "250")), viewModel.uiState.value.foods)
+                assertEquals(BigDecimal("350"), viewModel.uiState.value.totalNutrition.kcal)
+                viewModel.onGramsChanged(gimbap.key, "300")
+                viewModel.setInitialFood(gimbap, 250)
+                assertEquals(
+                    "300",
+                    viewModel.uiState.value.foods
+                        .single()
+                        .gramsInput,
+                )
+                viewModel.onGramsChanged(gimbap.key, "250")
+                viewModel.save()
+                advanceUntilIdle()
+                assertEquals(
+                    1L,
+                    repository.inputs
+                        .single()
+                        .items
+                        .single()
+                        .foodId,
+                )
+                assertEquals(
+                    250,
+                    repository.inputs
+                        .single()
+                        .items
+                        .single()
+                        .grams,
+                )
+                assertTrue(viewModel.uiState.value.savedMeal != null)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
     @Test
     fun selectedFoodsAndDirectEntryKeepTheirKinds() {
         val viewModel = MealEntryViewModel(FakeSaveRepository())

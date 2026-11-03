@@ -1,6 +1,7 @@
 package com.nyamnyam.feature.home.data
 
 import com.nyamnyam.feature.home.data.model.HomeDietWeek
+import com.nyamnyam.feature.home.data.model.HomeLastMeal
 import com.nyamnyam.feature.home.data.model.HomeStreaks
 import com.nyamnyam.feature.home.data.model.HomeWorkoutWeek
 import com.nyamnyam.feature.home.data.model.TodayCalorie
@@ -10,6 +11,8 @@ import com.nyamnyam.feature.home.data.model.TodayCalorie
  * 홈은 다른 컨텍스트의 공개 조회 API를 읽기만 한다. 서버 쓰기와 기기 저장은 두지 않는다(ADR-0028).
  */
 interface HomeRepository {
+    suspend fun loadLastMeal(): HomeLastMeal? = null
+
     /** Optional expanded summary sources. Existing implementations remain compatible. */
     suspend fun loadDietWeek(): HomeDietWeek? = null
 

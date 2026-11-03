@@ -175,6 +175,10 @@ class DefaultMealRepositoryTest {
     private class FakeCoachingService(
         private val respond: suspend () -> Response<ApiResponseDailySummaryResponse>,
     ) : CoachingService {
+        override suspend fun getLastMealRecommendation(
+            date: String,
+        ): Response<com.nyamnyam.core.network.generated.model.ApiResponseLastMealRecommendationResponse> = error("unused")
+
         val dates = mutableListOf<String>()
 
         override suspend fun dailySummary(date: String): Response<ApiResponseDailySummaryResponse> {

@@ -45,6 +45,19 @@ class MealEntryViewModel
         private var clientRevision = 0
         private var lastSubmittedDraft: MealEntryDraft? = null
 
+        private var prefilled = false
+
+        /** 화면 재생성 뒤에도 사용자가 고친 음식과 양을 초기값으로 덮어쓰지 않는다. */
+        fun setInitialFood(
+            food: MealEntryFood,
+            grams: Int,
+        ) {
+            if (prefilled) return
+            require(food.catalogId != null && grams in 1..5000)
+            prefilled = true
+            _uiState.update { it.copy(foods = listOf(food.copy(gramsInput = grams.toString()))) }
+        }
+
         /** 검색 화면으로 돌아와 선택을 고쳐도 기존 양과 직접 입력 항목을 보존한다. */
         fun setCatalogFoods(foods: List<MealEntryFood>) {
             _uiState.update { state ->

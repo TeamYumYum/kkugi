@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.home.ui.home
 
+import com.nyamnyam.feature.home.data.model.LastMealStatus
 import com.nyamnyam.feature.home.data.model.TodayCalorie
 import java.text.NumberFormat
 import java.time.Instant
@@ -13,6 +14,18 @@ import java.util.Locale
  * 칼로리 문구는 화면 설계 `home`의 `hm-hero`·`kcalBlock`과 `home-new`를 따른다(REQ-HOME-03, 플랜 S15P31E101-208).
  */
 internal object HomeTexts {
+    const val LAST_MEAL_TITLE = "오늘의 마지막 끼니"
+    const val LAST_MEAL_GOAL_MET = "오늘 목표 칼로리 채움"
+    const val LAST_MEAL_UNAVAILABLE = "마지막 끼니 추천을 만들지 못했어요"
+    const val LAST_MEAL_RECORD = "이 음식으로 식사 기록"
+
+    fun lastMealMessage(status: LastMealStatus): String =
+        when (status) {
+            LastMealStatus.GOAL_MET -> LAST_MEAL_GOAL_MET
+            LastMealStatus.UNAVAILABLE -> LAST_MEAL_UNAVAILABLE
+            else -> LAST_MEAL_TITLE
+        }
+
     /** 앱바 로고 */
     const val LOGO = "꾸기"
 
