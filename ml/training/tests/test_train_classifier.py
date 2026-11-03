@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-import train_classifier as tc
+pytest.importorskip("torch")  # torch 없는 환경(CI verify-ml)에서는 이 파일 전체를 건너뛴다
+import train_classifier as tc  # noqa: E402
 
 
 def test_pick_subset_is_deterministic_and_sorted():

@@ -326,6 +326,7 @@ def test_resume_and_refuse(tmp_path):
 
 # T9
 def test_training_reads_union(built, tmp_path):
+    pytest.importorskip("torch")  # 학습 코드가 torch를 쓴다. torch 없는 환경(CI verify-ml)에서는 건너뛴다
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "training"))
     try:
         import train_classifier as tc

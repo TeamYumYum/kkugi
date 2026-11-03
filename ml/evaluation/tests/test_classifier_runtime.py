@@ -26,8 +26,8 @@ def test_preprocess_follows_json():
 
 def test_preprocess_matches_torchvision_resize_and_center_crop():
     """torchvision의 Resize(int)·CenterCrop과 픽셀 단위로 같아야 학습 평가와 서빙이 어긋나지 않는다."""
-    import torch
-    from torchvision import transforms as T
+    torch = pytest.importorskip("torch")  # torch 없는 환경(CI verify-ml)에서는 건너뛴다
+    T = pytest.importorskip("torchvision").transforms
 
     pre = Preprocess.from_json(PRE)
     rng = np.random.default_rng(0)
