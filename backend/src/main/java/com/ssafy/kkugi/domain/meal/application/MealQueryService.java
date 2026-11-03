@@ -2,14 +2,18 @@ package com.ssafy.kkugi.domain.meal.application;
 
 import com.ssafy.kkugi.domain.meal.model.Meal;
 import com.ssafy.kkugi.domain.meal.model.MealRepository;
+import com.ssafy.kkugi.domain.meal.model.Nutrition;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +58,42 @@ public class MealQueryService {
     @Transactional(readOnly = true)
     public int dailyIntakeKcal(long memberId, LocalDate date) {
         return getDailyMeals(memberId, date).totalNutrition().kcal().intValueExact();
+    }
+
+    /**
+     * Coaching 주간 리포트용 공개 조회(S15P31E101-460 D1). {@code from}부터 {@code to}까지 날짜마다 하루 합계를 하나씩 돌려준다.
+     * 기록이 없는 날도 식사 수 0과 0 합계로 들어간다. 합계 규칙은 하루 목록과 같다. 기간이 거꾸로이거나 조회할 수 있는 범위 밖이면 400
+     * INVALID_INPUT이다.
+     */
+    @Transactional(readOnly = true)
+    public List<DailyNutritionView> dailyNutritionTotals(
+            long memberId, LocalDate from, LocalDate to) {
+        if (from.isAfter(to) || from.isBefore(QUERYABLE_FROM) || to.isAfter(QUERYABLE_TO)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "기간이 올바르지 않다");
+        }
+        List<Meal> found =
+                mealRepository.findActiveByMemberIdAndEatenAtRange(
+                        memberId, from.atStartOfDay(), to.plusDays(1).atStartOfDay());
+        Map<LocalDate, List<Meal>> byDate =
+                found.stream()
+                        .collect(Collectors.groupingBy(meal -> meal.getEatenAt().toLocalDate()));
+        List<DailyNutritionView> days = new ArrayList<>();
+        for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
+            List<Meal> meals = byDate.getOrDefault(date, List.of());
+            Nutrition total =
+                    meals.stream()
+                            .map(Meal::totalNutrition)
+                            .reduce(Nutrition.ZERO, Nutrition::plus);
+            days.add(
+                    new DailyNutritionView(
+                            date,
+                            meals.size(),
+                            total.kcal().intValueExact(),
+                            total.carbohydrateG(),
+                            total.proteinG(),
+                            total.fatG()));
+        }
+        return days;
     }
 
     /**

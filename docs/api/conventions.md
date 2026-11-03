@@ -149,7 +149,7 @@
 
 - 경로 `/ai/**`. 계약은 FastAPI 내장 OpenAPI → `contracts/ai-openapi.json`. `ai/app/schemas` 변경은 AI·ML 트랙 담당과 그 기능을 쓰는 컨텍스트 관리자의 리뷰 필수.
 - 호출은 `infrastructure/ai`의 서비스 인터페이스로만 한다. 도메인 코드가 HTTP 클라이언트를 직접 쓰지 않는다(ADR-0007).
-- 타임아웃 (가정): vision 10초, plan·routine·meal 30초, chat 스트림 120초. 설정값으로 둔다. 음식 사진 인식은 `kkugi.ai.connect-timeout` 기본 2초와 `kkugi.ai.vision-read-timeout` 기본 10초를 사용하고, 주소는 `AI_BASE_URL`로 받는다(S15P31E101-174).
+- 타임아웃 (가정): vision 10초, plan·routine·meal 30초, 주간 리포트 코멘트 65초(FastAPI가 숫자 위반 때 Claude를 한 번 더 부르므로 30초×2+여유, S15P31E101-460), chat 스트림 120초. 설정값으로 둔다. 음식 사진 인식은 `kkugi.ai.connect-timeout` 기본 2초와 `kkugi.ai.vision-read-timeout` 기본 10초를 사용하고, 주소는 `AI_BASE_URL`로 받는다(S15P31E101-174).
 - FastAPI의 오류 본문(`detail`)을 그대로 밖으로 내보내지 않는다. 도메인별 폴백 또는 도메인 오류 코드로 바꾼다(요구사항 REQ-MEAL-02, REQ-COACH-02).
 - FastAPI는 업무 DB에 쓰지 않는다. 필요한 데이터는 요청 본문으로 넘긴다(ADR-0011).
 

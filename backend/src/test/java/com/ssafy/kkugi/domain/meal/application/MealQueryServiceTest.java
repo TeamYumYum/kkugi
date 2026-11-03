@@ -226,6 +226,73 @@ class MealQueryServiceTest {
                 .isEqualTo(ErrorCode.INVALID_INPUT);
     }
 
+    // S15P31E101-460 T1
+    @Test
+    void 기간_영양소_합계는_날짜마다_하나씩이고_기록이_없는_날은_0이다() {
+        LocalDate from = DAY;
+        LocalDate to = DAY.plusDays(6);
+        save(at(8, 0), food("100.40", "5.30"));
+        save(at(12, 30), food("100", "2"), MealItem.unlisted("이름만 기록"));
+        save(DAY.plusDays(2).atTime(19, 0), food("300", "10"));
+
+        List<DailyNutritionView> days = service.dailyNutritionTotals(MEMBER_ID, from, to);
+
+        assertThat(days).hasSize(7);
+        assertThat(days.getFirst())
+                .isEqualTo(
+                        new DailyNutritionView(
+                                DAY,
+                                2,
+                                200,
+                                new BigDecimal("0.0"),
+                                new BigDecimal("7.3"),
+                                new BigDecimal("0.0")));
+        assertThat(days.get(1).mealCount()).isZero();
+        assertThat(days.get(1).kcal()).isZero();
+        assertThat(days.get(2).mealCount()).isEqualTo(1);
+        assertThat(days.get(2).kcal()).isEqualTo(300);
+        assertThat(days.getFirst().kcal())
+                .isEqualTo(
+                        service.getDailyMeals(MEMBER_ID, DAY)
+                                .totalNutrition()
+                                .kcal()
+                                .intValueExact());
+    }
+
+    // S15P31E101-460 T2
+    @Test
+    void 기간_영양소_합계는_지운_식사와_다른_회원과_기간_밖을_빼다() {
+        save(DAY.minusDays(1).atTime(23, 59, 59, 999999000), food("900", "0"));
+        save(DAY.atStartOfDay(), food("100", "0"));
+        save(DAY.plusDays(1).atStartOfDay(), food("800", "0"));
+        Meal deleted = save(at(12, 0), food("700", "0"));
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(
+                        status ->
+                                entityManager
+                                        .createNativeQuery(
+                                                "update meal set deleted_at = ?1 where id = ?2")
+                                        .setParameter(1, at(13, 0))
+                                        .setParameter(2, deleted.getId())
+                                        .executeUpdate());
+
+        List<DailyNutritionView> days = service.dailyNutritionTotals(MEMBER_ID, DAY, DAY);
+
+        assertThat(days)
+                .singleElement()
+                .satisfies(
+                        day -> {
+                            assertThat(day.mealCount()).isEqualTo(1);
+                            assertThat(day.kcal()).isEqualTo(100);
+                        });
+        assertThat(service.dailyNutritionTotals(MEMBER_ID + 1, DAY, DAY).getFirst().mealCount())
+                .isZero();
+        assertThatThrownBy(() -> service.dailyNutritionTotals(MEMBER_ID, DAY, DAY.minusDays(1)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+    }
+
     // 조회용 식사는 첫 저장 순번 1로 만든다.
     private Meal save(LocalDateTime eatenAt, MealItem... items) {
         return new TransactionTemplate(transactionManager)
