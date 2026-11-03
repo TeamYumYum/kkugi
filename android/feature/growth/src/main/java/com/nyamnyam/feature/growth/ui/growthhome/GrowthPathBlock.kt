@@ -121,12 +121,20 @@ internal data class PathBlockStyle(
     val iconTint: Color = Color.Unspecified,
 )
 
+/** 황금 블럭의 금색. G 토큰에 없어 값으로 둔다(S15P31E101-483) */
+private val GOLD_FACE = Color(0xFFF6D745)
+private val GOLD_SIDE = Color(0xFFD3A225)
+private val GOLD_EDGE = Color(0xFFE9C333)
+private val GOLD_ICON = Color(0xFFAC7711)
+
 @Composable
 internal fun pathBlockStyle(block: PathBlock): PathBlockStyle {
     val colors = GTheme.colors
     return when (block.workout) {
+        // 주간 목표를 채운 블럭만 황금이다. 시안 G에는 성장 길 화면이 없고 G 토큰에도 채도가 높은 금색이 없어,
+        // 쓰던 금색을 그대로 적는다. 다른 블럭은 모두 토큰을 쓴다(S15P31E101-483)
         WorkoutBlockMark.WEEKLY_GOAL ->
-            PathBlockStyle(colors.trophySoft, colors.trophyInk, colors.trophyInk, KkugiIcons.dumbbellFill, colors.trophyInk)
+            PathBlockStyle(GOLD_FACE, GOLD_SIDE, GOLD_EDGE, KkugiIcons.dumbbellFill, GOLD_ICON)
         WorkoutBlockMark.RECORDED ->
             PathBlockStyle(colors.primary, colors.primaryInk, colors.primaryInk, KkugiIcons.dumbbellFill, colors.surface)
         WorkoutBlockMark.NONE ->
