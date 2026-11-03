@@ -93,6 +93,40 @@ def test_llm_rejects_non_json(live, monkeypatch):  # T8
     assert "secret-response" not in response.text
 
 
+@pytest.mark.parametrize("reason", ["   ", "닭가슴살 150g을 드셔 보세요.", "단백질을 ３０g 채워요."])
+def test_llm_rejects_blank_or_digit_reason(live, monkeypatch, reason):  # 리뷰 반영(R1 F1·F2, R2 F3·F6)
+    _fake_claude(monkeypatch, _reply(reason=reason))
+    response = client.post("/ai/last-meal", json=_request())
+    assert response.status_code == 502
+    assert response.json() == {"detail": FAILURE_DETAIL}
+
+
+@pytest.mark.parametrize("raw", ["[1, 2]", '{"food_id": 137, "grams": 200}', _reply(food_id="137"), _reply(grams=150.5)])
+def test_llm_rejects_malformed_object(live, monkeypatch, raw):  # 리뷰 반영(R1 F3)
+    _fake_claude(monkeypatch, raw)
+    response = client.post("/ai/last-meal", json=_request())
+    assert response.status_code == 502
+    assert response.json() == {"detail": FAILURE_DETAIL}
+
+
+def test_claude_call_failure_returns_502(live, monkeypatch):  # 리뷰 반영(R1 F3)
+    async def boom(prompt, **kwargs):
+        raise RuntimeError("upstream secret body")
+
+    monkeypatch.setattr(claude_service, "call_claude", boom)
+    response = client.post("/ai/last-meal", json=_request())
+    assert response.status_code == 502
+    assert "secret" not in response.text
+
+
+def test_missing_gms_settings_returns_503(monkeypatch):  # D8, 리뷰 반영(R1 F3, R2 F1)
+    monkeypatch.setenv("CLAUDE_MOCK", "false")
+    monkeypatch.setenv("GMS_API_KEY", "")
+    response = client.post("/ai/last-meal", json=_request())
+    assert response.status_code == 503
+    assert "GMS_API_KEY" not in response.text
+
+
 def test_prompt_contains_inputs(live, monkeypatch):  # T9
     calls = _fake_claude(monkeypatch, _reply())
     request = LastMealRequest.model_validate(_request())

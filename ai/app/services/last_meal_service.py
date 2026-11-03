@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 from typing import Protocol
 
 from app.config import Settings, load_settings
@@ -10,6 +11,8 @@ from app.services import claude_service
 
 logger = logging.getLogger("ai.last_meal")
 MOCK_MODEL = "mock-last-meal"
+# 이유에 숫자가 있으면 거절한다. 숫자는 서버가 조정한 양으로 다시 계산하기 때문이다
+_DIGITS = re.compile(r"[0-9０-９]")
 _NUTRIENT_NAMES = {"CARBOHYDRATE": "탄수화물", "PROTEIN": "단백질", "FAT": "지방"}
 
 
@@ -87,9 +90,22 @@ class LlmLastMealRecommender:
             )
             if suggestion.food_id not in {item.food_id for item in request.candidates}:
                 raise ValueError("unknown_food")
+            if not suggestion.reason.strip():
+                raise ValueError("blank_reason")
+            if _DIGITS.search(suggestion.reason):
+                raise ValueError("digits_in_reason")
         except (ValueError, TypeError, KeyError) as exc:
+            # 응답 내용은 남기지 않고 위반 종류만 남긴다(API 규약 12장)
+            logger.warning("마지막 끼니 응답 검증 실패: %s", _violation(exc))
             raise LastMealGenerationError("invalid_response") from exc
         return suggestion
+
+
+def _violation(exc: Exception) -> str:
+    """로그에 남길 위반 종류. pydantic 오류 메시지는 응답 값을 담으므로 타입 이름만 쓴다."""
+    if type(exc) is ValueError and exc.args and isinstance(exc.args[0], str) and exc.args[0].isidentifier():
+        return exc.args[0]
+    return type(exc).__name__
 
 
 def get_recommender(settings: Settings | None = None) -> LastMealRecommender:
