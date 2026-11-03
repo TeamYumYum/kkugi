@@ -293,6 +293,46 @@ class MealQueryServiceTest {
                 .isEqualTo(ErrorCode.INVALID_INPUT);
     }
 
+    @Test
+    void hasMealEatenAtOrAfter_boundary() {
+        save(at(16, 59), macroFood());
+        assertThat(service.hasMealEatenAtOrAfter(MEMBER_ID, at(17, 0))).isFalse();
+        save(at(17, 0), macroFood());
+        assertThat(service.hasMealEatenAtOrAfter(MEMBER_ID, at(17, 0))).isTrue();
+        assertThat(service.hasMealEatenAtOrAfter(MEMBER_ID + 1, at(17, 0))).isFalse();
+    }
+
+    @Test
+    void hasMealEatenAtOrAfter_ignoresDeletedAndNextDay() {
+        markDeleted(save(at(17, 30), macroFood()));
+        save(DAY.plusDays(1).atTime(8, 0), macroFood());
+        assertThat(service.hasMealEatenAtOrAfter(MEMBER_ID, at(17, 0))).isFalse();
+    }
+
+    private void markDeleted(Meal meal) {
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(
+                        status ->
+                                entityManager
+                                        .createNativeQuery(
+                                                "update meal set deleted_at = ?1 where id = ?2")
+                                        .setParameter(1, at(18, 0))
+                                        .setParameter(2, meal.getId())
+                                        .executeUpdate());
+    }
+
+    private static MealItem macroFood() {
+        return MealItem.ofFood(
+                1L,
+                "음식",
+                new NutritionPer100g(
+                        new BigDecimal("100.50"),
+                        new BigDecimal("2.34"),
+                        new BigDecimal("3.44"),
+                        new BigDecimal("4.54")),
+                new FoodAmount(100));
+    }
+
     // 조회용 식사는 첫 저장 순번 1로 만든다.
     private Meal save(LocalDateTime eatenAt, MealItem... items) {
         return new TransactionTemplate(transactionManager)
