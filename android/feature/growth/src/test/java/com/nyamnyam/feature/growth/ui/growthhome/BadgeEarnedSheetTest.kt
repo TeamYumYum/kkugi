@@ -8,9 +8,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.growth.data.model.GrowthSamples
 import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
@@ -32,18 +32,18 @@ class BadgeEarnedSheetTest {
     private val badges = GrowthSamples.ongoing.toBadges()
     private val earned = badges.last { it.earned }
 
-    // T13. 제목·설명·표시명 칩·받은 날짜 칩이 보인다
+    // T13(S15P31E101-301), T1(S15P31E101-463). 라벨·제목·설명·받은 날짜가 G 시트에 보인다
     @Test
     fun showsNameDescriptionAndEarnedDate() {
         composeRule.setContent {
-            KkugiTheme {
+            GTheme {
                 BadgeEarnedSheet(badge = earned, next = badges.nextAfter(earned), onDismiss = {}, onOpenCollection = {})
             }
         }
 
         composeRule.onAllNodesWithText(BadgeTexts.earnedTitle(earned)).assertCountEquals(1)
         composeRule.onAllNodesWithText(BadgeTexts.earnedDescription(earned, badges.nextAfter(earned))).assertCountEquals(1)
-        composeRule.onAllNodesWithText(BadgeTexts.label(earned)).assertCountEquals(1)
+        composeRule.onAllNodesWithText(BadgeTexts.SHEET_NEW).assertCountEquals(1)
         composeRule.onAllNodesWithText(BadgeTexts.earnedOn(checkNotNull(earned.earnedOn))).assertCountEquals(1)
     }
 
@@ -61,18 +61,19 @@ class BadgeEarnedSheetTest {
             }
         }
 
-        composeRule.onNodeWithContentDescription("닫기").performClick()
+        // G 시트에는 오른쪽 위 닫기 단추가 없다. 끌어내리기·바깥 누르기·확인 버튼으로 닫는다(S15P31E101-463 설계 결정 10)
+        composeRule.onNodeWithText(BadgeTexts.SHEET_CONFIRM).performClick()
         composeRule.onNodeWithText(BadgeTexts.earnedTitle(earnedBadges[1])).assertIsDisplayed()
         composeRule.onNodeWithText(BadgeTexts.SHEET_CONFIRM).performClick()
         composeRule.onNodeWithText(BadgeTexts.earnedTitle(earnedBadges[1])).assertDoesNotExist()
     }
 
-    // T14. "뱃지 모음 보기"를 누르면 이동 콜백이 불린다
+    // T14(S15P31E101-301), T2(S15P31E101-463). "뱃지 모음 보기"를 누르면 이동 콜백이 불린다
     @Test
     fun collectionButtonCallsBack() {
         var opened = false
         composeRule.setContent {
-            KkugiTheme {
+            GTheme {
                 BadgeEarnedSheet(badge = earned, next = null, onDismiss = {}, onOpenCollection = { opened = true })
             }
         }
@@ -80,5 +81,26 @@ class BadgeEarnedSheetTest {
         composeRule.onAllNodesWithText(BadgeTexts.SHEET_COLLECTION)[0].performClick()
 
         assertTrue(opened)
+    }
+
+    // T4(S15P31E101-463, 리뷰 F3). 설명을 그릴지 말지는 문구가 비었는지로 갈린다.
+    // 빈 글자는 화면에서 찾을 수 없어 값으로 확인한다. 빈 줄이 자리를 차지하지 않는 것은 화면 확인으로 본다
+    @Test
+    fun descriptionIsBlankWhenServerGaveNoneAndNoNextBadge() {
+        val noDescription = earned.copy(description = "")
+
+        assertTrue(BadgeTexts.earnedDescription(noDescription, null).isBlank())
+        // 다음 뱃지가 있으면 설명이 비지 않는다. 그때는 줄을 그린다
+        assertTrue(BadgeTexts.earnedDescription(noDescription, earned).isNotBlank())
+    }
+
+    // T5(S15P31E101-463). 서버가 준 설명은 화면에 그대로 보인다
+    @Test
+    fun showsServerDescription() {
+        composeRule.setContent {
+            GTheme { BadgeEarnedSheet(badge = earned, next = null, onDismiss = {}, onOpenCollection = {}) }
+        }
+
+        composeRule.onAllNodesWithText(BadgeTexts.earnedDescription(earned, null)).assertCountEquals(1)
     }
 }

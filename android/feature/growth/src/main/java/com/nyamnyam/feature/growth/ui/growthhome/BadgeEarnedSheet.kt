@@ -5,35 +5,33 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.nyamnyam.designsystem.component.KkugiBadge
-import com.nyamnyam.designsystem.component.KkugiBadgeSize
-import com.nyamnyam.designsystem.component.KkugiBadgeTone
-import com.nyamnyam.designsystem.component.KkugiBottomSheet
-import com.nyamnyam.designsystem.component.KkugiButton
-import com.nyamnyam.designsystem.component.KkugiButtonSize
-import com.nyamnyam.designsystem.component.KkugiButtonVariant
-import com.nyamnyam.designsystem.icon.KkugiIcon
-import com.nyamnyam.designsystem.icon.KkugiIcons
-import com.nyamnyam.designsystem.theme.KkugiTheme
+import com.nyamnyam.designsystem.g.GButton
+import com.nyamnyam.designsystem.g.GButtonTone
+import com.nyamnyam.designsystem.g.GCharacter
+import com.nyamnyam.designsystem.g.GSheet
+import com.nyamnyam.designsystem.g.GText
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.growth.ui.badges.BadgeItem
 import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
 
-/** 획득 시트의 메달 크기와 그 안 아이콘 크기(화면 설계 `growth-badge-sheet`) */
-private val SHEET_MEDAL_SIZE = 112.dp
-private val SHEET_MEDAL_ICON_SIZE = 48.dp
+/** 꾸기와 그 뒤 후광의 지름(시안 G의 G1 화면) */
+private val CELEBRATION_SIZE = 150.dp
 
 /**
- * 뱃지 획득 바텀시트(REQ-GROWTH-08, S15P31E101-301). 받은 뒤 성장 탭을 열면 한 번 뜬다.
+ * 뱃지 획득 바텀시트(REQ-GROWTH-08, S15P31E101-301). 받은 뒤 성장 길을 열면 한 번 뜬다.
  *
  * 받았다는 사실과 표시명·설명은 모두 서버가 정한 값을 그대로 보여 준다. 화면이 스트릭으로 추정하지 않는다(ADR-0016).
- * 메달 색과 아이콘 규칙은 뱃지 모음의 [com.nyamnyam.feature.growth.ui.badges.BadgeMedal]과 같게 두어,
- * 시트에서 본 메달과 모음에서 보는 메달이 어긋나지 않게 한다.
+ * 시안 G의 G1 화면을 따라 메달 대신 꾸기를 띄운다. 뱃지 모음(G2)은 메달을 쓰지만, 시트는 축하하는 자리라
+ * 시안이 캐릭터를 둔다(S15P31E101-463 설계 결정 3).
  *
  * 닫기는 [onDismiss]로만 알린다. 시트를 치우는 일은 부르는 쪽이 이 함수를 구성에서 빼서 한다.
  *
@@ -49,49 +47,56 @@ internal fun BadgeEarnedSheet(
     onOpenCollection: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = KkugiTheme.colors
-    val spacing = KkugiTheme.spacing
-    KkugiBottomSheet(
-        onDismissRequest = onDismiss,
-        modifier = modifier,
-        title = BadgeTexts.earnedTitle(badge),
-        description = BadgeTexts.earnedDescription(badge, next),
-        header = {
-            Box(
-                modifier =
-                    Modifier
-                        .size(SHEET_MEDAL_SIZE)
-                        .align(Alignment.CenterHorizontally)
-                        .background(if (badge.top) colors.bgWarningWeak else colors.bgBrandWeak, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                KkugiIcon(
-                    if (badge.top) KkugiIcons.crownFill else KkugiIcons.flameFill,
-                    contentDescription = null,
-                    size = SHEET_MEDAL_ICON_SIZE,
-                    tint = if (badge.top) colors.fgWarning else colors.fgBrand,
-                )
-            }
-        },
-        footer = {
-            KkugiButton(BadgeTexts.SHEET_CONFIRM, onClick = onDismiss, modifier = Modifier.fillMaxWidth())
-            KkugiButton(
+    GSheet(onDismiss = onDismiss) {
+        Box(
+            modifier =
+                modifier
+                    .size(CELEBRATION_SIZE)
+                    .align(Alignment.CenterHorizontally)
+                    .background(GTheme.colors.primarySoft, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            // 축하하는 자리라 하트를 든 꾸기를 쓴다. 뱃지 종류와 상관없이 같은 모습이다.
+            // 장식이라 낭독하지 않는다. 받은 사실은 아래 제목과 설명이 읽어 준다(리뷰 F2)
+            GCharacter(pose = "heart", contentDescription = null, modifier = Modifier.size(CELEBRATION_SIZE))
+        }
+        GText(
+            BadgeTexts.SHEET_NEW,
+            style = GTheme.typography.label,
+            color = GTheme.colors.primaryInk,
+            modifier =
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .background(GTheme.colors.primarySoft, RoundedCornerShape(GTheme.radius.chip))
+                    .padding(horizontal = GTheme.spacing.small, vertical = GTheme.spacing.tiny),
+        )
+        GText(
+            BadgeTexts.earnedTitle(badge),
+            style = GTheme.typography.sheetTitle,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        BadgeTexts.earnedDescription(badge, next).takeIf { it.isNotBlank() }?.let {
+            GText(it, color = GTheme.colors.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+        badge.earnedOn?.let {
+            GText(
+                BadgeTexts.earnedOn(it),
+                style = GTheme.typography.caption,
+                color = GTheme.colors.muted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small)) {
+            GButton(
                 BadgeTexts.SHEET_COLLECTION,
                 onClick = onOpenCollection,
-                modifier = Modifier.fillMaxWidth(),
-                size = KkugiButtonSize.Medium,
-                variant = KkugiButtonVariant.Ghost,
+                modifier = Modifier.weight(1f),
+                tone = GButtonTone.Outline,
             )
-        },
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.x2, Alignment.CenterHorizontally),
-        ) {
-            KkugiBadge(BadgeTexts.label(badge), tone = KkugiBadgeTone.Brand, size = KkugiBadgeSize.Large)
-            badge.earnedOn?.let {
-                KkugiBadge(BadgeTexts.earnedOn(it), tone = KkugiBadgeTone.Neutral, size = KkugiBadgeSize.Large)
-            }
+            // 시안은 주 버튼을 넓게 둔다(G1 화면의 flex 1.4 대 1)
+            GButton(BadgeTexts.SHEET_CONFIRM, onClick = onDismiss, modifier = Modifier.weight(1.4f))
         }
     }
 }
