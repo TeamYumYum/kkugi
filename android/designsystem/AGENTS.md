@@ -6,7 +6,8 @@
 ## 1. 기준 문서
 
 - [ADR-0018](../../docs/adr/0018-phone-designsystem-module.md): 이 모듈에 무엇을 두고 누가 의존하는지 확인할 때 읽는다.
-- [디자인 규격](../../docs/design-system.md)과 루트 [DESIGN.md](../../DESIGN.md): 테마 값이나 공통 컴포넌트를 만들거나 바꿀 때 읽는다.
+- [시안 G 화면 설계](../../docs/ui/꾸기-화면-설계-G.html), [디자인 규격](../../docs/design-system.md), 루트 [DESIGN.md](../../DESIGN.md): 테마 값이나 공통 컴포넌트를 만들거나 바꿀 때 읽는다.
+  값과 모양의 기준은 시안 G HTML이다. 지금 구현된 토큰과 부품은 기준이 아니며, 시안과 다르면 구현을 고친다.
 
 ## 2. 검증
 
@@ -21,18 +22,18 @@ android 공통 트리거 외에 추가 트리거는 없다.
 
 ## 4. 이 영역에서 특히 볼 관점
 
-android 공통 관점에 더하여, 공통 컴포넌트가 디자인 규격의 값(색, 글자, 간격, 터치 영역 48dp)을 그대로 쓰는지 확인한다. [사람]
+android 공통 관점에 더하여, 공통 컴포넌트가 시안 G HTML과 디자인 규격의 값(색, 글자, 간격, 터치 영역 48dp)을 그대로 쓰는지 확인한다. [사람]
 
 ## 5. 영역 규칙
 
 - 이 모듈은 폰 앱의 공통 UI 모듈이다(ADR-0018). 워치 모듈은 ADR-0031에 따라 제거했다.
 - 색, 글자, 간격 값의 원본은 `:core`의 토큰 객체다. 이 모듈은 그 값을 Compose와 Material 3 테마로 연결한다.
   Android 생산 이관 화면은 [G 규격](G-DESIGN.md)을 우선한다. Route에서 `GTheme`으로 감싸고 G 공통 부품을 조합한다.
-  G 값의 원본은 `KkugiG*Tokens`이다. 화면은 `GTheme.colors`, `typography`, `spacing`, `radius`를 사용한다.
+  G 값은 `KkugiG*Tokens`에 두며, 이 토큰은 시안 G HTML을 옮긴 구현이다. 화면은 `GTheme.colors`, `typography`, `spacing`, `radius`를 사용한다.
   이관 중에는 `GTheme`와 `KkugiTheme`를 공존시킨다. 아직 이관하지 않은 화면은 기존 토큰과 부품을 유지한다.
   기존 테마의 공개 API는 유지한다. 최종 목표는 단일 G 테마이며 제거 조건은 [ADR-0033 제안](../../docs/adr/0033-android-design-g-adoption.md)에 있다.
   생산·미리보기·테스트 참조가 사라지고 전체 검증을 통과한 뒤 별도 작업에서 기존 테마를 제거한다.
-- 아이콘(`res/drawable/kkugi_ic_*.xml`, `icon/KkugiIcons.kt`)은 화면 설계 HTML의 SEED 아이콘 path를 스크립트로 옮긴 것이다. 아이콘을 추가할 때도
+- 기존 아이콘(`res/drawable/kkugi_ic_*.xml`, `icon/KkugiIcons.kt`)은 2026-11-03에 지운 이전 화면 설계의 SEED 아이콘을 옮긴 것이다. 새 화면은 G 아이콘(`GIcon`)을 쓴다. 기존 아이콘을 고칠 때는
   같은 형식(24 × 24, 검은 채움, 쓰는 쪽에서 색 입힘)을 따른다. 추가한 아이콘은 `KkugiIcons.all`에 넣는다.
   라이선스(Apache-2.0)와 NOTICE는 `third_party/seed-icon/`에 있다. NOTICE에 따라 당근 로고·캐릭터 같은 브랜드 리소스는 쓰지 않는다.
 - 새 G 부품은 `g/GCatalog`에 예시를 추가한다. 기존 테마의 새 부품은 `catalog/KkugiCatalog`에 예시를 추가한다.

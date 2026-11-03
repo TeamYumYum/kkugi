@@ -3,27 +3,30 @@
 Android 생산 화면은 이 문서의 G 규격을 우선한다. 이관 중에는 `GTheme`와 기존 `KkugiTheme`를 공존시킨다.
 화면의 Route에서 `GTheme`으로 감싼 뒤 공통 G 부품을 조합한다. 아직 이관하지 않은 화면은 기존 테마를 유지한다.
 최종 목표는 단일 G 테마이다. 제거 조건은 [ADR-0033 제안](../../docs/adr/0033-android-design-g-adoption.md)에 기록한다.
-웹 규격은 변경하지 않는다.
+
+**디자인의 기준은 [시안 G 화면 설계 HTML](../../docs/ui/꾸기-화면-설계-G.html)이다.** 이 문서와 G 부품, `KkugiG*Tokens`는 그 시안을 옮긴 구현이다.
+구현은 시안과 똑같지 않으므로 구현된 화면이나 토큰을 디자인의 근거로 쓰지 않는다. 구현이 시안과 다르면 구현을 고친다.
+의도적으로 다르게 둔 것은 아래 "원본과의 의도적 차이" 표에만 적는다. 값의 요약은 [디자인 규격](../../docs/design-system.md)에 있다.
 
 [생산 화면 이관 현황](../G-UI-MIGRATION.md)은 화면별 차이와 공통 부품 후속 요청, 기존 테마 정리 조건을 안내한다.
 
 ## 원본과 출처
 
-기준은 사용자가 제공한 루트 `꾸기 화면 설계.html`의 시안 G, 2026-10-28이다. 파일의 SHA-256은 `6411042675f9c56a56e949b9ad4efc72f710df071014f4e8485dd2aabc7b2058`이다. HTML을 수정하거나 저장소에 복사하지 않았다.
+기준은 [`docs/ui/꾸기-화면-설계-G.html`](../../docs/ui/꾸기-화면-설계-G.html)의 시안 G, 2026-10-28이다. 받은 원본(CRLF)의 SHA-256은 `6411042675f9c56a56e949b9ad4efc72f710df071014f4e8485dd2aabc7b2058`이다. 2026-11-03에 내용을 고치지 않고 저장소에 넣었다(S15P31E101-481). 저장소 규칙에 따라 줄바꿈만 LF로 바뀌어 저장소 파일의 SHA-256은 `705d750d24008c3ad694cf17dc16141a9a3a1deba02081aaf658d7adb7c56ba0`이다.
 
 캐릭터 WebP 15개는 HTML `K` 객체의 base64를 그대로 디코딩했다. 선형 아이콘 33개는 HTML `P` 객체의 원본 도형을 VectorDrawable로 옮겼다. 워치 아이콘은 제외했다. 별도 `flameF` helper의 채움 아이콘도 추가해 총 34개이다. `GFlame`과 `GIcon("flame")`은 바깥색만 바꾸며 흰색 안쪽 불꽃을 보존한다. 선 끝과 연결은 round, 기본 선 너비는 2, 뷰포트는 24×24이다. 원본 캐릭터와 아이콘은 사용자 제공 디자인 자산이며, SEED 라이선스 자산으로 재분류하지 않는다. 외부 재배포 권한은 이 작업에서 새로 확정하지 않는다.
 
 다음 명령으로 원본 HTML에서 다시 추출할 수 있다.
 
 ```powershell
-node android/designsystem/tools/extract-g-assets.cjs '<원본 HTML 절대 경로>'
+node android/designsystem/tools/extract-g-assets.cjs docs/ui/꾸기-화면-설계-G.html
 ```
 
 스크립트는 원본을 읽기만 하며 이미지 데이터를 로그로 출력하지 않는다. Noto Sans KR는 공식 Google Fonts 저장소에서 원본을 내려받았다. 파일 지문과 라이선스는 [글꼴 출처](third_party/noto-sans-kr/README.md)에 있다.
 
 ## 토큰과 사용
 
-값의 원본은 `:core`의 `KkugiGColorTokens`, `KkugiGDimenTokens`, `KkugiGTypeTokens`이다. `:designsystem`의 `GTheme`은 이 값을 Compose와 Material 테마에 연결한다. 기능 화면은 `GTheme.colors`, `spacing`, `radius`, `typography`를 사용한다.
+구현 값은 `:core`의 `KkugiGColorTokens`, `KkugiGDimenTokens`, `KkugiGTypeTokens`에 둔다. 이 값이 시안과 다르면 토큰을 고친다. `:designsystem`의 `GTheme`은 이 값을 Compose와 Material 테마에 연결한다. 기능 화면은 `GTheme.colors`, `spacing`, `radius`, `typography`를 사용한다.
 
 - 배경 `#F5F7FA`, 카드 흰색, 본문 `#1F2328`, 보조 글자 `#868E96`, 구분선 `#E9ECEF`을 쓴다.
 - 강조는 파랑 `#5AA5F0`, 진한 파랑 `#2E6DB4`, 연한 파랑 `#E7F2FE`이다. 하늘색과 분홍색은 캐릭터 장면과 스트릭에 쓴다.
