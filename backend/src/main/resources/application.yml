@@ -63,6 +63,13 @@ kkugi:
     base-url: ${AI_BASE_URL:http://localhost:8000}
     # 주간 리포트 코멘트 응답 타임아웃(S15P31E101-460 D6·리뷰 V6, API 규약 12장). FastAPI가 숫자 위반 때 Claude를 한 번 더 부르므로 30초×2+여유. 지나면 정해 둔 문구로 저장한다
     weekly-report-read-timeout: 65s
+    last-meal-read-timeout: 30s
+  coaching:
+    last-meal:
+      start-time: "17:00"
+      retry-interval: 10m
+      max-attempts: 4
+      candidate-limit: 30
   storage:
     photo:
       # 식사 사진 저장소(S15P31E101-387). S3 비공개 경로에 두고 GET presigned URL로 내려준다. 로컬은 LOCAL(파일)

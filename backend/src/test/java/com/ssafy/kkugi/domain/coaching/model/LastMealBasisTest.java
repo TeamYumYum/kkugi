@@ -77,6 +77,16 @@ class LastMealBasisTest {
     }
 
     @Test
+    void adjustGrams_allows2000gButRejectsMore() {
+        // 하한이 2300kcal이면 115kcal/100g은 2000g, 114kcal/100g은 2018g이 필요하다.
+        LastMealBasis large = basis(3000, 400, "0", "0", "0");
+        assertThat(large.adjustGrams(new BigDecimal("115"), 100)).hasValue(2000);
+        assertThat(large.adjustGrams(new BigDecimal("114"), 100)).isEmpty();
+        // 이미 열량 범위 안에 있는 양에도 2000g 상한을 적용한다.
+        assertThat(large.adjustGrams(new BigDecimal("115"), 2001)).isEmpty();
+    }
+
+    @Test
     void adjustGrams_impossible() {
         LastMealBasis basis = basis(2000, 1600, "0", "0", "0");
         assertThat(basis.adjustGrams(BigDecimal.ZERO, 100)).isEmpty();

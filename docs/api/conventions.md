@@ -137,6 +137,7 @@
 ## 10. FCM 페이로드
 
 - data 메시지만 쓰고 페이로드는 최소: `type`(가정: `STREAK_REMINDER`, `LAST_MEAL`, `WEEKLY_REPORT`)과 관련 `id`. 본문 텍스트를 넣지 않고 클라이언트가 REST로 재조회한다(ADR-0013).
+- 마지막 끼니와 기존 알림은 서버가 제목·본문을 싣는다(S15P31E101-362·460·476).
 - FCM 발송은 `infrastructure/fcm`이 맡는다. 발송 조건은 해당 알림을 소유한 컨텍스트가 판단한다. 23시 식사 기록 리마인드는 Meal이 맡는다([ADR-0022](../adr/0022-notification-trigger-by-data-owner.md)).
 
 ## 11. 클라이언트 규칙
@@ -149,7 +150,7 @@
 
 - 경로 `/ai/**`. 계약은 FastAPI 내장 OpenAPI → `contracts/ai-openapi.json`. `ai/app/schemas` 변경은 AI·ML 트랙 담당과 그 기능을 쓰는 컨텍스트 관리자의 리뷰 필수.
 - 호출은 `infrastructure/ai`의 서비스 인터페이스로만 한다. 도메인 코드가 HTTP 클라이언트를 직접 쓰지 않는다(ADR-0007).
-- 타임아웃 (가정): vision 10초, plan·routine·meal 30초, 주간 리포트 코멘트 65초(FastAPI가 숫자 위반 때 Claude를 한 번 더 부르므로 30초×2+여유, S15P31E101-460), chat 스트림 120초. 설정값으로 둔다. 음식 사진 인식은 `kkugi.ai.connect-timeout` 기본 2초와 `kkugi.ai.vision-read-timeout` 기본 10초를 사용하고, 주소는 `AI_BASE_URL`로 받는다(S15P31E101-174).
+- 타임아웃 (가정): vision 10초, plan·routine·meal 30초, 마지막 끼니 30초(`kkugi.ai.last-meal-read-timeout`), 주간 리포트 코멘트 65초(FastAPI가 숫자 위반 때 Claude를 한 번 더 부르므로 30초×2+여유, S15P31E101-460), chat 스트림 120초. 설정값으로 둔다. 음식 사진 인식은 `kkugi.ai.connect-timeout` 기본 2초와 `kkugi.ai.vision-read-timeout` 기본 10초를 사용하고, 주소는 `AI_BASE_URL`로 받는다(S15P31E101-174).
 - FastAPI의 오류 본문(`detail`)을 그대로 밖으로 내보내지 않는다. 도메인별 폴백 또는 도메인 오류 코드로 바꾼다(요구사항 REQ-MEAL-02, REQ-COACH-02).
 - FastAPI는 업무 DB에 쓰지 않는다. 필요한 데이터는 요청 본문으로 넘긴다(ADR-0011).
 
