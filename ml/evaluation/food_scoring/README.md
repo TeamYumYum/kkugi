@@ -34,6 +34,21 @@ malformed names fail the entire region's naming result without erasing a valid
 box. All exclusion reasons are retained. The primary reason follows the order
 drink > sauce > uncertain. Excluded objects count once against the all-object base.
 
+Approved sim pairs come only from the W03 sim table (S15P31E101-431). The
+committed file is `ml/evaluation/sim_table/sim_table_v1.json`; its source is
+`docs/ml/vision-supported-foods.md` sections 3.2 and 4. `sim_table.parse(bytes,
+expected_sha256)` rejects a SHA mismatch, unknown keys, duplicate pairs, and an
+unknown basis. It also rejects a truth outside `eval_only_ids` and an
+evaluation-only candidate. Each `eval_only_ids` entry is `local-name:v1:<name>`.
+`sim_table.apply(definition, table, canonical_id_version=...)` refuses
+preset substitutions, a different canonical ID version, and supported-class
+evaluation-only IDs. It also refuses candidates outside the dictionary. It then
+appends missing evaluation-only IDs to the dictionary, sets `substitutions` to
+the table pairs, and records `sim-table:<version>:<sha256>` in `versions`.
+Evaluation-only IDs count only in the all-target micro. The module opens no
+files; the caller reads the committed bytes. A changed table needs a new
+version and file.
+
 Request times are exact seconds since Spring completed receiving the photo.
 Event histories retain raw order and terminal timestamps. Attempt numbering is
 1/2. Only `transport_failure` permits attempt 2. `success`, `error`, `timeout`,
@@ -107,7 +122,7 @@ No arbitrary input-size or decimal precision cutoff replaces exact semantics.
 
 From the repository root, use the existing Python environment without installing
 dependencies: `python -m pytest ml/evaluation/tests/test_food_scoring_*.py -q`.
-PowerShell users can pass the ten explicit paths or the tests directory.
+PowerShell users can pass the twelve explicit paths or the tests directory.
 The complete existing regression command is `python -m pytest ml/evaluation/tests -q`.
 It additionally runs existing synthetic ONNX/Pillow/torch tests and the approved
 closed local 127.0.0.1:9 error check. No real model, real data, remote MLflow,

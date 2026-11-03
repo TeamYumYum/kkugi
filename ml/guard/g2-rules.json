@@ -1,6 +1,6 @@
 {
-  "version": 3,
-  "supersedes": "cc4631e8b985edf1a3df87b81a5444480e142a31c43ce650401430bc925fec61",
+  "version": 4,
+  "supersedes": "17d48a0540b6b1750f165701ff76cd9993e97bba3af7eb7b655c887e4a379b6b",
   "changed_after_results": false,
   "fingerprint": {
     "algorithm": "seal-fp-v1",
@@ -119,6 +119,13 @@
   "w08_1": {"metric": "v2_val_recall", "max_false_positive_increase_per_photo": 2},
   "w10": null,
   "crop_rule": null,
-  "sim_table": null,
+  "sim_table": {
+    "path": "ml/evaluation/sim_table/sim_table_v1.json",
+    "sha256": "a443123e8a0618ab1f2365ff436c632e8a73d0af09217155f5ea4ed524f29691",
+    "version": "W03-sim-v1",
+    "canonical_id_version": "W03-canonical-id-20261028-r1-user-approved",
+    "approval": "docs/ml/vision-supported-foods.md 7장의 두 행: 2026-11-02 Q-W03-1~12 승인 행(사용자 원문: \"전부 권장안으로 진행.\")과 2026-11-03 sim 2건 제외 행(Q-431-1 A, 사용자 원문: \"A v1에서 제외 (Recommended)\")",
+    "note": "v4(S15P31E101-431 Q-431-2 A): sim 표는 D4 메뉴명과 개발 이름으로 정했고 sim 점수는 계산한 적이 없다. 백미솥밥→돌솥밥, 콩자반→콩조림 sim은 원코드 정답 전체로 넓어지므로 v1에서 뺐다(Q-431-1 A)."
+  },
   "g3_approvers": ["박시현"]
 }

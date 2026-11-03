@@ -56,6 +56,9 @@
 - v3(S15P31E101-432 Q-432-1 A)는 `stops.S1`의 클래스별 중단(15장 미만 클래스 5%)을 총량 하한으로 바꿨다. 누수 없는 분할 v2의
   val은 1만 장 이상, 깨끗한 공통 test의 두 절반은 각 2,000장 이상이어야 동결한다. 클래스별 15장은 `report_class_min_images`로
   보고만 한다. 모델 결과가 아니라 자료 수 추정을 본 뒤의 변경이라 `changed_after_results`는 `false`이고, 이유는 `S1.note`에 있다.
+- v4(S15P31E101-431 Q-431-2 A)는 `sim_table` 슬롯을 채웠다. 슬롯은 커밋된 sim 표 파일의 경로·SHA256·버전·정준 ID 버전·승인 위치를
+  담는다. 채점기는 이 SHA로 파일 bytes를 검증한다(`ml/evaluation/food_scoring/README.md`). sim 점수를 계산하기 전에 정했으므로
+  `changed_after_results`는 `false`다. 테스트의 `base_rules()`는 v1처럼 늦은 슬롯을 비운 문서를 만든다.
 - 슬롯을 채우는 업무는 결과를 보기 전에 새 버전을 커밋한다. 새 버전은 `version`을 1 올리고 `supersedes`에 이전 버전 파일의
   SHA256을 적는다. 결과를 본 뒤 바꾸면 `changed_after_results`를 `true`로 둔다.
 - 비율 임계값은 천분율 정수다(1%p = 10). 판정 함수는 정수 개수와 분모로 비교한다.
