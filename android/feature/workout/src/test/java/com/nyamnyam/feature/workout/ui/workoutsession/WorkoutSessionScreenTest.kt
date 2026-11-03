@@ -10,7 +10,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -19,8 +22,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.workout.data.model.RecordType
@@ -169,6 +174,92 @@ class WorkoutSessionScreenTest {
         }
     }
 
+    /** S15P31E101-401 T1. 긴 목표가 현재 세트 번호의 폭을 빼앗지 않는다. */
+    @Test
+    @Config(qualifiers = "w360dp-h780dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun currentSet_largeFont_keepsSetNumberOnOneLine() {
+        showCurrentSet(1.3f, SetValues(BigDecimal("999.5"), 999))
+
+        composeRule.onNodeWithText("2세트").assertIsDisplayed()
+        assertEquals(1, textLayout("2세트").lineCount)
+    }
+
+    /** S15P31E101-401 T2. 목표 전체가 첫 줄 아래에서 잘림 없이 보인다. */
+    @Test
+    @Config(qualifiers = "w360dp-h780dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun currentSet_largeFont_keepsTargetReadable() {
+        val skipped = mutableListOf<SessionPosition>()
+        showCurrentSet(1.3f, SetValues(BigDecimal("999.5"), 999), skipped::add)
+
+        val target = "목표 999.5kg × 999회"
+        val targetBounds = composeRule.onNodeWithText(target).assertIsDisplayed().getBoundsInRoot()
+        val setBounds = composeRule.onNodeWithText("2세트").getBoundsInRoot()
+        val skipBounds = composeRule.onNodeWithText("건너뛰기").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("목표는 세트 번호와 건너뛰기 아래에 있어야 한다", targetBounds.top >= maxOf(setBounds.bottom, skipBounds.bottom))
+        val layout = textLayout(target)
+        assertFalse("목표 전체가 넘침 없이 보여야 한다", layout.hasVisualOverflow)
+        repeat(layout.lineCount) { assertFalse(layout.isLineEllipsized(it)) }
+        composeRule.onNodeWithText("건너뛰기").performTouchInput { click() }
+        assertEquals(listOf(SessionPosition(1, 2)), skipped)
+    }
+
+    /** S15P31E101-401 T3. 기본·큰 글꼴에서 건너뛰기를 읽고 누를 수 있다. */
+    @Test
+    @Config(qualifiers = "w360dp-h780dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun currentSet_shortTarget_keepsSkipReachable() {
+        var fontScale by mutableStateOf(1f)
+        val skipped = mutableListOf<SessionPosition>()
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = fontScale)) {
+                KkugiTheme {
+                    screen(currentSetSession(SetValues(BigDecimal(20), 10)), RestAlertPermission.GRANTED, onSkipSet = skipped::add) {}
+                }
+            }
+        }
+
+        listOf(1f, 1.3f).forEachIndexed { index, scale ->
+            fontScale = scale
+            val skip =
+                composeRule
+                    .onNodeWithText("건너뛰기")
+                    .assertIsDisplayed()
+                    .assertIsEnabled()
+                    .assertHasClickAction()
+            val node = skip.fetchSemanticsNode()
+            val touch = node.touchBoundsInRoot
+            val minimumTouchSize = with(node.layoutInfo.density) { 48.dp.toPx() }
+            assertTrue("건너뛰기의 터치 영역은 48dp 이상이어야 한다", touch.width >= minimumTouchSize && touch.height >= minimumTouchSize)
+            assertFalse(textLayout("건너뛰기").isLineEllipsized(0))
+            skip.performTouchInput { click() }
+            assertEquals(List(index + 1) { SessionPosition(1, 2) }, skipped)
+        }
+    }
+
+    private fun showCurrentSet(
+        fontScale: Float,
+        target: SetValues,
+        onSkipSet: (SessionPosition) -> Unit = {},
+    ) = composeRule.setContent {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = fontScale)) {
+            KkugiTheme { screen(currentSetSession(target), RestAlertPermission.GRANTED, onSkipSet = onSkipSet) {} }
+        }
+    }
+
+    private fun currentSetSession(target: SetValues): WorkoutSession {
+        val session = threeExercises(SessionPosition(1, 2), rest = null)
+        return session.copy(
+            performedExercises =
+                session.performedExercises.take(1).map { exercise ->
+                    exercise.copy(sets = exercise.sets.map { if (it.setNo == 2) it.copy(target = target) else it })
+                },
+        )
+    }
+
     /** 플랜 S15P31E101-399 T5. 무게·횟수 수량 선택을 세로로 쌓는다(시안 4-1) */
     @Test
     @Config(qualifiers = "w360dp-h780dp")
@@ -271,6 +362,7 @@ class WorkoutSessionScreenTest {
         input: SetInput = SetInput(),
         restOver: Boolean = false,
         previous: Map<Long, SessionExercise?> = emptyMap(),
+        onSkipSet: (SessionPosition) -> Unit = {},
         onPermission: () -> Unit,
     ) = WorkoutSessionScreen(
         uiState =
@@ -296,7 +388,7 @@ class WorkoutSessionScreenTest {
         onRetrySave = {},
         restAlert = permission,
         onRestAlertPermission = onPermission,
-        editActions = SessionEditActions(),
+        editActions = SessionEditActions(onSkipSet = onSkipSet),
     )
 
     private fun session(rest: SessionRest?) =
