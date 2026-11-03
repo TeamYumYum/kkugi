@@ -1,6 +1,7 @@
 package com.ssafy.kkugi.domain.coaching.model;
 
 import jakarta.persistence.LockModeType;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -24,6 +25,15 @@ public interface CoachingPlanRepository extends JpaRepository<CoachingPlan, Long
 
     /** 모든 회원의 열린 계획. 자정 판정의 대상이다. */
     List<CoachingPlan> findByEndedOnIsNull();
+
+    /** 회원의 계획 버전 전부를 시작일 순서로(S15P31E101-460). 첫 버전 시작일이 온보딩일이다. */
+    List<CoachingPlan> findByMemberIdOrderByStartedOnAscIdAsc(Long memberId);
+
+    /** 첫 계획 버전 시작일이 {@code lastDay} 이하인 회원(S15P31E101-460 D3). 그 주 일요일까지 온보딩을 마친 회원이다. */
+    @Query(
+            "select p.memberId from CoachingPlan p group by p.memberId"
+                    + " having min(p.startedOn) <= :lastDay order by p.memberId")
+    List<Long> findMemberIdsStartedOnOrBefore(@Param("lastDay") LocalDate lastDay);
 
     /**
      * 탈퇴한 회원의 코칭 계획 버전 전부를 지운다(REQ-MEMBER-10, Q-NF-04, S15P31E101-285). 지운 행 수를 돌려준다. 다시 불러도 지울 행이

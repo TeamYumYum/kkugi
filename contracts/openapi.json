@@ -1747,6 +1747,57 @@
         }
       }
     },
+    "/api/v1/weekly-reports/me/{weekStartDate}" : {
+      "get" : {
+        "tags" : [ "Coaching" ],
+        "summary" : "그 주의 주간 리포트",
+        "description" : "그 주의 리포트를 돌려준다. 도착 알림을 누르면 알림의 weekStartDate로 부른다. 오류: INVALID_INPUT(400) 월요일이 아니거나 날짜 형식이 틀림, NOT_FOUND(404) 그 주 리포트가 없음, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인 필요",
+        "operationId" : "getWeeklyReport",
+        "parameters" : [ {
+          "name" : "weekStartDate",
+          "in" : "path",
+          "description" : "리포트의 주 월요일. yyyy-MM-dd",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "example" : "2026-11-09"
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWeeklyReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/weekly-reports/me/latest" : {
+      "get" : {
+        "tags" : [ "Coaching" ],
+        "summary" : "가장 최근 주간 리포트",
+        "description" : "가장 최근 주의 리포트를 돌려준다. 성장 탭 카드가 쓴다. 폰은 마지막으로 연 리포트의 주와 비교해 카드를 보인다. 오류: NOT_FOUND(404) 아직 리포트가 없음, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인 필요",
+        "operationId" : "getLatestWeeklyReport",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWeeklyReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/growth/me" : {
       "get" : {
         "tags" : [ "Growth" ],
@@ -4209,6 +4260,191 @@
           }
         },
         "required" : [ "from", "to", "weeks" ]
+      },
+      "ApiResponseWeeklyReportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/WeeklyReportResponse"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
+      "WeeklyReportComment" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string",
+            "description" : "코멘트 문장. 두 문장 이하",
+            "example" : "이번 주에는 식단 목표를 꼬박꼬박 지켰어요. 다음 주에는 단백질을 조금 더 챙겨 봐요."
+          },
+          "source" : {
+            "type" : "string",
+            "description" : "AI는 AI가 쓴 문장, FIXED는 정해 둔 문구",
+            "enum" : [ "AI", "FIXED" ]
+          }
+        },
+        "required" : [ "source", "text" ]
+      },
+      "WeeklyReportDiet" : {
+        "type" : "object",
+        "properties" : {
+          "periodDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "기간 일수(1~7)",
+            "example" : 7
+          },
+          "loggedDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "식사를 하나 이상 기록한 날 수",
+            "example" : 5
+          },
+          "achievedDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "하루 목표를 달성한 날 수",
+            "example" : 4
+          },
+          "avgIntakeKcal" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "기록한 날의 하루 평균 섭취 칼로리. 기록한 날이 없으면 null",
+            "example" : 1820
+          },
+          "avgTargetKcal" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "기록한 날의 하루 평균 목표 칼로리. 없으면 null",
+            "example" : 1900
+          },
+          "level" : {
+            "type" : "string",
+            "description" : "식단 라벨. 달성일/기간 0.7 이상 GOOD, 0.4 이상 FAIR, 그 밖 LOW, 기록한 날 없음 NO_RECORD",
+            "enum" : [ "GOOD", "FAIR", "LOW", "NO_RECORD" ]
+          }
+        },
+        "required" : [ "achievedDays", "avgIntakeKcal", "avgTargetKcal", "level", "loggedDays", "periodDays" ]
+      },
+      "WeeklyReportNutrients" : {
+        "type" : "object",
+        "properties" : {
+          "carbRate" : {
+            "type" : [ "number", "null" ],
+            "description" : "탄수화물 평균 달성률(%). 계산할 날이 없으면 null",
+            "example" : 104.0
+          },
+          "proteinRate" : {
+            "type" : [ "number", "null" ],
+            "description" : "단백질 평균 달성률(%). 계산할 날이 없으면 null",
+            "example" : 72.0
+          },
+          "fatRate" : {
+            "type" : [ "number", "null" ],
+            "description" : "지방 평균 달성률(%). 계산할 날이 없으면 null",
+            "example" : 95.0
+          },
+          "weakest" : {
+            "type" : [ "string", "null" ],
+            "description" : "달성률이 가장 낮고 90% 미만인 영양소. 없으면 null",
+            "enum" : [ "CARB", "PROTEIN", "FAT" ]
+          }
+        },
+        "required" : [ "carbRate", "fatRate", "proteinRate", "weakest" ]
+      },
+      "WeeklyReportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "weekStartDate" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "리포트의 주 월요일. 알림의 weekStartDate와 같다",
+            "example" : "2026-11-09"
+          },
+          "periodStartDate" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "기간 시작일. 온보딩한 주는 온보딩일이고 그 밖은 주 월요일이다",
+            "example" : "2026-11-09"
+          },
+          "periodEndDate" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "기간 끝(그 주 일요일)",
+            "example" : "2026-11-15"
+          },
+          "diet" : {
+            "$ref" : "#/components/schemas/WeeklyReportDiet"
+          },
+          "nutrients" : {
+            "$ref" : "#/components/schemas/WeeklyReportNutrients"
+          },
+          "workout" : {
+            "$ref" : "#/components/schemas/WeeklyReportWorkout"
+          },
+          "weight" : {
+            "$ref" : "#/components/schemas/WeeklyReportWeight"
+          },
+          "comment" : {
+            "$ref" : "#/components/schemas/WeeklyReportComment"
+          }
+        },
+        "required" : [ "comment", "diet", "nutrients", "periodEndDate", "periodStartDate", "weekStartDate", "weight", "workout" ]
+      },
+      "WeeklyReportWeight" : {
+        "type" : "object",
+        "properties" : {
+          "firstKg" : {
+            "type" : [ "number", "null" ],
+            "description" : "기간 안 첫 체중 기록(kg). 기록이 없으면 null",
+            "example" : 72.4
+          },
+          "lastKg" : {
+            "type" : [ "number", "null" ],
+            "description" : "기간 안 마지막 체중 기록(kg). 기록이 없으면 null",
+            "example" : 71.9
+          },
+          "changeKg" : {
+            "type" : [ "number", "null" ],
+            "description" : "마지막에서 첫 기록을 뺀 값(kg). 기록이 둘 미만이면 null",
+            "example" : -0.5
+          },
+          "trend" : {
+            "type" : "string",
+            "description" : "체중 라벨. 기록 둘 미만 NO_RECORD, 차이 0.2kg 미만 FLAT",
+            "enum" : [ "DOWN", "UP", "FLAT", "NO_RECORD" ]
+          }
+        },
+        "required" : [ "changeKg", "firstKg", "lastKg", "trend" ]
+      },
+      "WeeklyReportWorkout" : {
+        "type" : "object",
+        "properties" : {
+          "countedCount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "주간 운동 판정의 인정 횟수. 목표가 없던 주는 null",
+            "example" : 3
+          },
+          "targetCount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "그 주의 목표 횟수. 목표가 없던 주는 null",
+            "example" : 4
+          },
+          "level" : {
+            "type" : "string",
+            "description" : "운동 라벨",
+            "enum" : [ "ACHIEVED", "MISSED", "NO_GOAL" ]
+          }
+        },
+        "required" : [ "countedCount", "level", "targetCount" ]
       },
       "ApiResponseRoutineListResponse" : {
         "type" : "object",
