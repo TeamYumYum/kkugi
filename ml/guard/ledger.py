@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import time
 from contextlib import contextmanager
@@ -37,6 +38,8 @@ FIELDS = frozenset({
     "known_near_matched", "ledger_rows", "ledger_head",
     # 기동·종료
     "leader_start", "signals", "remaining_pids", "result_sha", "command_exit",
+    # 기동 때 인정한 차단 행의 규칙 SHA와 차단 키 투영 SHA(S15P31E101-480)
+    "block_rules_sha", "block_keys_sha",
 })
 REQUIRED = ("run_id", "stage")
 RESUME_KEYS = ("ckpt_sha", "config_sha", "manifest_sha", "rng_sha", "packages_sha", "code_commit")
@@ -137,6 +140,15 @@ def check_resume(ledger: Ledger, run_id: str, epoch: int, current: dict, instruc
         raise GuardError(RESUME_REJECTED, f"재개 원장과 현재가 다르다: {diff}")
     return ledger.append({"run_id": run_id, "stage": "resume", "epoch": epoch, "resume_instruction": instruction,
                           **{k: current[k] for k in RESUME_KEYS}})
+
+
+def code_commit(cwd: Path = Path(__file__).parent) -> str:
+    """가드 코드가 있는 저장소의 HEAD 커밋. 작업 트리의 미커밋 변경은 반영하지 않는다."""
+    try:
+        return subprocess.run(["git", "-C", str(cwd), "rev-parse", "HEAD"], check=True, capture_output=True,
+                              text=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError) as e:
+        raise GuardError(INPUT_REJECTED, f"코드 커밋을 읽지 못했다: {e}") from e
 
 
 def packages_sha() -> str:

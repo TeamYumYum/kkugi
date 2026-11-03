@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from guard.exit_codes import LEDGER_INTEGRITY, RESUME_REJECTED, GuardError
+from guard.exit_codes import INPUT_REJECTED, LEDGER_INTEGRITY, RESUME_REJECTED, GuardError
 from guard.ledger import RESUME_KEYS, Ledger, check_resume
 
 
@@ -44,3 +44,13 @@ def test_hash_chain(tmp_path):
         ledger.append({"run_id": "r3", "stage": "block_check"})
     assert e.value.code == LEDGER_INTEGRITY
     assert len(path.read_bytes().split(b"\n")) == len(lines)
+
+
+def test_new_launch_fields(tmp_path):
+    """480 T12: 기동 행의 `block_rules_sha`·`block_keys_sha`는 기록되고, 모르는 필드는 여전히 코드 2다."""
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    row = ledger.append({"run_id": "g", "stage": "gpu_start", "block_rules_sha": "a" * 64, "block_keys_sha": "b" * 64})
+    assert row["block_rules_sha"] == "a" * 64 and ledger.rows()[-1]["block_keys_sha"] == "b" * 64
+    with pytest.raises(GuardError) as e:
+        ledger.append({"run_id": "g", "stage": "gpu_start", "block_rules": "a" * 64})
+    assert e.value.code == INPUT_REJECTED

@@ -6,8 +6,8 @@ dHash 거리 임계 이하, 알려진 근접 stem이다. 걸린 멤버가 있는
 다시 검사한다. 1건 이상 남으면 코드 5이고 출력을 만들지 않는다.
 
 출력은 둘이다. 차단 결과(`--out`)와 걸린 묶음을 뺀 manifest(`--out-manifest`)다. 원장 행에는 입력 manifest SHA와
-제거 뒤 manifest SHA를 함께 적는다. 학습은 제거 뒤 manifest로만 하고, GPU 실행기는 그 manifest를 다시 넣어 제거 수 0으로
-통과한 행만 인정한다(U1). 원장 사슬이 끊겼거나 원장 추가가 실패하면 출력을 남기지 않는다(U9).
+제거 뒤 manifest SHA, 차단기 코드 커밋을 함께 적는다. 학습은 제거 뒤 manifest로만 하고, GPU 실행기는 그 manifest를 다시 넣어
+제거 수 0으로 통과한 행만 인정한다(U1). 원장 사슬이 끊겼거나 원장 추가가 실패하면 출력을 남기지 않는다(U9).
 
 후보 manifest 형식(JSON):
     {"bundles": [{"bundle_id": "...", "members": [{"stem": "원천 ID", "sha256": "...", "upright_rgb_sha256": "..." | null,
@@ -41,7 +41,7 @@ from typing import Iterable
 
 from guard import rules as rules_mod
 from guard.exit_codes import BLOCK_RESIDUAL, INPUT_PIN_MISMATCH, INPUT_REJECTED, GuardError, run_cli
-from guard.ledger import Ledger
+from guard.ledger import Ledger, code_commit
 from guard.paths import reject_sealed
 from guard.rules import sha256_bytes
 
@@ -312,6 +312,9 @@ def run(manifest_path, dev_path, d6_path, known_near_path, crosscheck_paths, out
     """차단 결과(`out_path`)와 제거 뒤 manifest(`out_manifest_path`)를 쓴다. 학습은 제거 뒤 manifest로만 한다(U1)."""
     crosscheck_paths = list(crosscheck_paths or [])
     reject_sealed(manifest_path, dev_path, d6_path, known_near_path, *crosscheck_paths, out_path, out_manifest_path)
+    # 차단기 코드 커밋은 추적용이다. 판정 전에 한 번 읽어 성공·오류 행에 같은 값을 쓰고, GPU 실행기의 인정 조건에는
+    # 쓰지 않는다(S15P31E101-480 Q-480-3 B, 리뷰 U3).
+    commit = code_commit()
     for p in (out_path, out_manifest_path):
         if Path(p).exists():
             raise GuardError(INPUT_REJECTED, f"출력 경로가 이미 있다: {p}")
@@ -327,7 +330,7 @@ def run(manifest_path, dev_path, d6_path, known_near_path, crosscheck_paths, out
     except GuardError as e:
         if ledger is not None:
             ledger.append({"run_id": run_id, "stage": "block_check", "manifest_sha": manifest_sha, "rules_sha": rules_sha,
-                           "inputs": inputs, "exit_code": e.code, "note": str(e)})
+                           "code_commit": commit, "inputs": inputs, "exit_code": e.code, "note": str(e)})
         raise
     filtered = canonical({"bundles": kept})
     filtered_sha = sha256_bytes(filtered)
@@ -335,8 +338,8 @@ def run(manifest_path, dev_path, d6_path, known_near_path, crosscheck_paths, out
            "rules_sha256": rules_sha, "inputs": inputs, **result}
     data = (json.dumps(doc, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8")
     row = {"run_id": run_id, "stage": "block_check", "manifest_sha": manifest_sha, "rules_sha": rules_sha,
-           "inputs": inputs, "block_result_sha": sha256_bytes(data), "removed_count": result["removed_count"],
-           "filtered_manifest_sha": filtered_sha, "known_near_matched": result["known_near_matched"],
+           "code_commit": commit, "inputs": inputs, "block_result_sha": sha256_bytes(data),
+           "removed_count": result["removed_count"], "filtered_manifest_sha": filtered_sha, "known_near_matched": result["known_near_matched"],
            "output_path": str(out_path), "exit_code": 0}
     write_outputs([(Path(out_path), data), (Path(out_manifest_path), filtered)], ledger, row)
     return doc
