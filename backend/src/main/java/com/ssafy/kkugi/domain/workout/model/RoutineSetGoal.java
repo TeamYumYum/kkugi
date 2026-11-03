@@ -5,7 +5,6 @@ import com.ssafy.kkugi.global.error.ErrorCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -34,35 +33,18 @@ public class RoutineSetGoal {
         if (policy == null || policy.getRecordType() == null || policy.getWeightType() == null) {
             throw invalid();
         }
-        boolean valid =
-                switch (policy.getRecordType()) {
-                    case WEIGHT_REPS ->
-                            weightKg != null && inRange(reps, 1, 999) && durationSeconds == null;
-                    case REPS ->
-                            weightKg == null && inRange(reps, 1, 999) && durationSeconds == null;
-                    case DURATION ->
-                            weightKg == null && reps == null && inRange(durationSeconds, 1, 86400);
-                };
-        if (!valid) {
+        WorkoutRecordValues values;
+        try {
+            values = new WorkoutRecordValues(weightKg, reps, durationSeconds);
+            values.validate(policy);
+        } catch (BusinessException e) {
             throw invalid();
         }
-        if (weightKg != null) {
-            if (weightKg.signum() < 0
-                    || weightKg.compareTo(new BigDecimal("1000")) > 0
-                    || weightKg.stripTrailingZeros().scale() > 2) {
-                throw invalid();
-            }
-            weightKg = weightKg.setScale(2, RoundingMode.UNNECESSARY);
-        }
         RoutineSetGoal goal = new RoutineSetGoal();
-        goal.targetWeightKg = weightKg;
-        goal.targetReps = reps;
-        goal.targetDurationSeconds = durationSeconds;
+        goal.targetWeightKg = values.weightKg();
+        goal.targetReps = values.reps();
+        goal.targetDurationSeconds = values.durationSeconds();
         return goal;
-    }
-
-    private static boolean inRange(Integer value, int min, int max) {
-        return value != null && value >= min && value <= max;
     }
 
     private static BusinessException invalid() {
