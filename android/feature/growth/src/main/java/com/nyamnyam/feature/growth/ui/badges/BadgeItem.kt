@@ -19,7 +19,9 @@ import java.time.LocalDate
  * @property earnedOn 받은 날(한국 시간). 아직 받지 못했으면 null이다
  * @property remainingDays 아직 못 받았고 연속 일수로 받는 뱃지일 때, 지금 스트릭에서 며칠을 더 지켜야 하는지.
  * 받았거나 일수로 세지 않는 뱃지면 null이다
- * @property top 같은 묶음에서 가장 높은 조건의 뱃지인지. 메달 모양을 왕관으로 바꾼다
+ * @property top 같은 묶음에서 가장 높은 조건의 뱃지인지
+ * @property awaitingJudgment 조건은 이미 채웠는데 서버가 아직 주지 않았는지. 자정 판정 전이 그렇다.
+ * 이때 남은 일수를 말하면 거짓이 되므로 화면이 기다리는 중이라고 알린다(S15P31E101-302 리뷰 F1)
  */
 data class BadgeItem(
     val code: String,
@@ -29,6 +31,7 @@ data class BadgeItem(
     val top: Boolean,
     val description: String = "",
     val category: String = "",
+    val awaitingJudgment: Boolean = false,
 ) {
     /** 받았는지 */
     val earned: Boolean get() = earnedOn != null
@@ -65,6 +68,8 @@ internal fun List<GrowthBadge>.toItems(dietStreakDays: Int): List<BadgeItem> {
                     null
                 },
             top = badge.threshold == topThresholdByCategory[badge.category],
+            // 지금 스트릭이 이미 조건을 넘었는데 서버가 주지 않았으면 지급 판정을 기다리는 중이다
+            awaitingJudgment = badge.earnedOn == null && badge.isDietStreak && dietStreakDays >= badge.threshold,
         )
     }
 }

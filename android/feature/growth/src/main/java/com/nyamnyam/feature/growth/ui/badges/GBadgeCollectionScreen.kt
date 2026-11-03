@@ -8,28 +8,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GCallout
-import com.nyamnyam.designsystem.g.GFlame
-import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
-
-/** 메달 원 지름. 시안 G의 G2 화면이 네 칸 격자에 62를 쓴다 */
-private val G_MEDAL_SIZE = 62.dp
 
 /** 한 줄에 놓는 뱃지 수. 시안 G와 G 이관 전 우리 화면이 모두 네 칸이다 */
 private const val COLUMNS = 4
@@ -105,13 +96,7 @@ private fun BadgeCell(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.tiny),
     ) {
-        val kind = medalKindOf(badge)
-        Box(
-            Modifier.size(G_MEDAL_SIZE).background(medalBackground(kind), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            MedalMark(kind = kind)
-        }
+        GBadgeMedal(badge)
         GText(
             badge.name,
             style = GTheme.typography.label,
@@ -152,27 +137,6 @@ internal fun medalKindOf(badge: BadgeItem): BadgeMedalKind =
         badge.category == "DIET" -> BadgeMedalKind.DIET
         badge.category == "WORKOUT" -> BadgeMedalKind.WORKOUT
         else -> BadgeMedalKind.RECORD
-    }
-
-/** 받은 뱃지의 표식. 스트릭 묶음은 불꽃, 그 밖은 트로피다 */
-@Composable
-private fun MedalMark(kind: BadgeMedalKind) {
-    when (kind) {
-        BadgeMedalKind.LOCKED -> GIcon("lock", contentDescription = null, tint = GTheme.colors.disabled)
-        BadgeMedalKind.DIET -> GFlame(color = GTheme.colors.primary)
-        BadgeMedalKind.WORKOUT -> GFlame(color = GTheme.colors.pink)
-        BadgeMedalKind.RECORD -> GIcon("trophy", contentDescription = null, tint = GTheme.colors.trophyInk)
-    }
-}
-
-/** 메달 바탕. 받지 못했으면 회색이고, 받았으면 묶음 색이다 */
-@Composable
-private fun medalBackground(kind: BadgeMedalKind): Color =
-    when (kind) {
-        BadgeMedalKind.LOCKED -> GTheme.colors.line
-        BadgeMedalKind.DIET -> GTheme.colors.primarySoft
-        BadgeMedalKind.WORKOUT -> GTheme.colors.pinkSoft
-        BadgeMedalKind.RECORD -> GTheme.colors.trophySoft
     }
 
 private fun sectionName(category: String): String =
