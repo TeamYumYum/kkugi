@@ -128,6 +128,13 @@ fun GWorkoutSessionScreen(
                 }
             },
         )
+        if (!uiState.isLoading && session != null) {
+            session.rest?.let { rest ->
+                Column(Modifier.padding(bottom = spacing.gap)) {
+                    gRestCard(session, rest, now, onRestExtend, onRestSkip)
+                }
+            }
+        }
         val listState = rememberLazyListState()
         val showRestAlert = session?.rest != null && restAlert != RestAlertPermission.GRANTED
         // 목록은 맨 위 항목을 키로 붙잡아, 앞에 끼어든 권한 안내가 화면 위 밖에 놓인다. 맨 위에 있었다면 맨 위를 유지한다(시안 3-3)
@@ -152,7 +159,6 @@ fun GWorkoutSessionScreen(
                 }
                 uiState.notice?.let { notice -> item { gNotice(notice) } }
                 if (session == null) return@LazyColumn
-                session.rest?.let { rest -> item(key = "g-rest") { gRestCard(session, rest, now, onRestExtend, onRestSkip) } }
                 if (uiState.restOver) {
                     item {
                         GCallout(
@@ -398,20 +404,29 @@ private fun gRestCard(
     GCard(Modifier.fillMaxWidth().padding(horizontal = GTheme.spacing.gutter)) {
         Column(
             Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
         ) {
-            Text(stringResource(R.string.session_rest_title), style = GTheme.typography.section)
-            Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
-                GProgressRing(if (totalMillis > 0) remainingMillis.toFloat() / totalMillis else 0f, Modifier.fillMaxSize())
-                Text(
-                    stringResource(R.string.session_rest_remaining, remaining / 60, remaining % 60),
-                    style = GTheme.typography.display,
-                    modifier = Modifier.semantics { contentDescription = description },
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(GTheme.spacing.tiny)) {
+                    Text(stringResource(R.string.session_rest_title), style = GTheme.typography.appBar)
+                    Text(
+                        stringResource(R.string.session_rest_remaining, remaining / 60, remaining % 60),
+                        style = GTheme.typography.display,
+                        modifier = Modifier.semantics { contentDescription = description },
+                    )
+                }
+                GProgressRing(
+                    if (totalMillis > 0) remainingMillis.toFloat() / totalMillis else 0f,
+                    Modifier.size(GTheme.spacing.xlarge * 2),
                 )
             }
-            GButton(stringResource(R.string.session_rest_extend), onRestExtend, Modifier.fillMaxWidth(), tone = GButtonTone.Neutral)
-            GButton(stringResource(R.string.session_rest_skip), onRestSkip, Modifier.fillMaxWidth(), tone = GButtonTone.Outline)
+            Row(horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small)) {
+                GButton(stringResource(R.string.session_rest_extend), onRestExtend, Modifier.weight(1f), tone = GButtonTone.Neutral)
+                GButton(stringResource(R.string.session_rest_skip), onRestSkip, Modifier.weight(1f), tone = GButtonTone.Outline)
+            }
         }
     }
 }
