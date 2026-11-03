@@ -17,4 +17,13 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record AiProperties(
         @DefaultValue("http://localhost:8000") String baseUrl,
         @DefaultValue("2s") Duration connectTimeout,
-        @DefaultValue("10s") Duration visionReadTimeout) {}
+        @DefaultValue("10s") Duration visionReadTimeout,
+        @DefaultValue("30s") Duration lastMealReadTimeout) {
+    @org.springframework.boot.context.properties.bind.ConstructorBinding
+    public AiProperties {}
+
+    /** 기존 사진 인식 호출자의 생성 방식을 유지한다. */
+    public AiProperties(String baseUrl, Duration connectTimeout, Duration visionReadTimeout) {
+        this(baseUrl, connectTimeout, visionReadTimeout, Duration.ofSeconds(30));
+    }
+}

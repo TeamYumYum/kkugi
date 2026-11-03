@@ -24,6 +24,14 @@ public interface LastMealRecommendationRepository
             "select r from LastMealRecommendation r where r.status = com.ssafy.kkugi.domain.coaching.model.LastMealRecommendationStatus.RETRY_PENDING and r.nextAttemptAt <= :now")
     List<LastMealRecommendation> findDueRetries(@Param("now") LocalDateTime now);
 
+    /** 하루 목표 다음에 추천을 잠근다(S15P31E101-476 D5). */
+    @org.springframework.data.jpa.repository.Lock(
+            jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query(
+            "select r from LastMealRecommendation r where r.memberId = :memberId and r.recommendationDate = :date")
+    Optional<LastMealRecommendation> findForUpdate(
+            @Param("memberId") Long memberId, @Param("date") LocalDate date);
+
     /** 회원의 추천을 모두 지우고 삭제 수를 돌려준다(REQ-COACH-08, S15P31E101-474). */
     @Modifying
     @Query("delete from LastMealRecommendation r where r.memberId = :memberId")

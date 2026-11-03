@@ -1798,6 +1798,66 @@
         }
       }
     },
+    "/api/v1/last-meal-recommendations/{date}" : {
+      "get" : {
+        "tags" : [ "Coaching" ],
+        "summary" : "마지막 끼니 추천 조회",
+        "description" : "자기 추천과 조회 시 숨김 여부를 돌려준다. 재시도 대기는 UNAVAILABLE로 표시한다. 오류: INVALID_INPUT(400) 미래 날짜 또는 날짜 형식 오류, UNAUTHORIZED(401) 로그인 필요, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원",
+        "operationId" : "getLastMealRecommendation",
+        "parameters" : [ {
+          "name" : "date",
+          "in" : "path",
+          "description" : "추천 날짜. yyyy-MM-dd",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "저장된 자기 추천",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseLastMealRecommendationResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_INPUT: 미래 날짜 또는 날짜 형식 오류",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHORIZED: 로그인 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "MEMBER_NOT_ONBOARDED: 온보딩 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/growth/me" : {
       "get" : {
         "tags" : [ "Growth" ],
@@ -4635,6 +4695,137 @@
             "$ref" : "#/components/schemas/ErrorDetail"
           }
         }
+      },
+      "ApiResponseLastMealRecommendationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/LastMealRecommendationResponse"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
+      "LastMealBasis" : {
+        "type" : "object",
+        "properties" : {
+          "targetKcal" : {
+            "type" : "number",
+            "description" : "기준 kcal"
+          },
+          "intakeKcal" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "판단 당시 섭취 kcal"
+          },
+          "deficientNutrients" : {
+            "type" : "array",
+            "description" : "판단 당시 부족한 영양소",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "CARBOHYDRATE", "PROTEIN", "FAT" ]
+            },
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "deficientNutrients", "intakeKcal", "targetKcal" ]
+      },
+      "LastMealFood" : {
+        "type" : "object",
+        "properties" : {
+          "foodId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "음식 ID"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "저장된 음식 이름"
+          },
+          "grams" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "권장 양(g)"
+          },
+          "kcal" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "권장 양의 kcal"
+          },
+          "carbG" : {
+            "type" : "number",
+            "description" : "권장 양의 탄수화물(g)"
+          },
+          "proteinG" : {
+            "type" : "number",
+            "description" : "권장 양의 단백질(g)"
+          },
+          "fatG" : {
+            "type" : "number",
+            "description" : "권장 양의 지방(g)"
+          },
+          "kcalPer100g" : {
+            "type" : "number",
+            "description" : "저장된 100g당 kcal"
+          },
+          "carbPer100g" : {
+            "type" : "number",
+            "description" : "저장된 100g당 탄수화물(g)"
+          },
+          "proteinPer100g" : {
+            "type" : "number",
+            "description" : "저장된 100g당 단백질(g)"
+          },
+          "fatPer100g" : {
+            "type" : "number",
+            "description" : "저장된 100g당 지방(g)"
+          }
+        },
+        "required" : [ "carbG", "carbPer100g", "fatG", "fatPer100g", "foodId", "grams", "kcal", "kcalPer100g", "name", "proteinG", "proteinPer100g" ]
+      },
+      "LastMealRecommendationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "description" : "공개 추천 상태",
+            "enum" : [ "NOT_READY", "RECOMMENDED", "GOAL_MET", "UNAVAILABLE" ]
+          },
+          "hidden" : {
+            "type" : "boolean",
+            "description" : "기준 시각 이후 식사가 있으면 true"
+          },
+          "food" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LastMealFood"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "추천 음식. 음식이 없으면 null"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "description" : "추천 이유. 음식이 없으면 null"
+          },
+          "basis" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LastMealBasis"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "저장된 판단 근거. 행이 없으면 null"
+          },
+          "asOf" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "조회 기준 한국 시각"
+          }
+        },
+        "required" : [ "asOf", "basis", "food", "hidden", "reason", "status" ]
       },
       "ApiResponseGrowthSummaryResponse" : {
         "type" : "object",
