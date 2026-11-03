@@ -15,6 +15,16 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/kkugi_home_widget_info" />
         </receiver>
+
+        <!-- 한국 자정 뒤 위젯을 다시 그린다(S15P31E101-456). 이 앱의 자정 알람과 시스템의 시각·시간대 변경 방송만 받으므로 외부에 열지 않는다 -->
+        <receiver
+            android:name="com.nyamnyam.feature.home.ui.widget.HomeWidgetMidnightReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

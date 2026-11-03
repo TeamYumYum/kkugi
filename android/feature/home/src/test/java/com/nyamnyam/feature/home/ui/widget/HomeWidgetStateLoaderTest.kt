@@ -121,6 +121,60 @@ class HomeWidgetStateLoaderTest {
             assertEquals(1, reader.reads)
         }
 
+    /** T5(S15P31E101-456): 23:50에 받은 값을 자정 뒤 연결 없이 다시 그리면 칼로리를 감추고 스트릭과 기준 시각을 보인다 */
+    @Test
+    fun freshBeforeMidnightThenOfflineAfter() =
+        runTest {
+            val cache = FakeHomeWidgetCache()
+            repository.calorie = FakeHomeRepository.calorieOf(intakeKcal = 900, date = "2026-11-02")
+            loaderAt("2026-11-02T14:50:00Z", cache).load()
+            repository.error = ApiException(status = null, code = ApiException.NETWORK)
+
+            val state = loaderAt("2026-11-02T15:01:00Z", cache).load() as HomeWidgetState.Content
+
+            assertEquals(CalorieView.Unavailable, state.calorie)
+            assertEquals(java.time.LocalTime.of(23, 50), state.staleAt)
+            assertEquals(7, state.dietDays)
+        }
+
+    /** T6(S15P31E101-456): 자정 뒤 오늘 값을 받으면 오늘 칼로리를 기준 시각 없이 보인다 */
+    @Test
+    fun freshBeforeMidnightThenOnlineAfter() =
+        runTest {
+            val cache = FakeHomeWidgetCache()
+            repository.calorie = FakeHomeRepository.calorieOf(intakeKcal = 900, date = "2026-11-02")
+            loaderAt("2026-11-02T14:50:00Z", cache).load()
+            repository.calorie = FakeHomeRepository.calorieOf(intakeKcal = 0, date = "2026-11-03")
+
+            val state = loaderAt("2026-11-02T15:01:00Z", cache).load() as HomeWidgetState.Content
+
+            assertTrue(state.calorie is CalorieView.Remaining)
+            assertNull(state.staleAt)
+        }
+
+    /** T7(S15P31E101-456): 자정 직후 서버가 아직 어제 날짜를 주면 어제 값을 오늘 값으로 보이지 않는다 */
+    @Test
+    fun serverStillYesterdayAfterMidnight() =
+        runTest {
+            repository.calorie = FakeHomeRepository.calorieOf(intakeKcal = 900, date = "2026-11-02")
+
+            val state = loaderAt("2026-11-02T15:00:30Z", FakeHomeWidgetCache()).load() as HomeWidgetState.Content
+
+            assertEquals(CalorieView.Unavailable, state.calorie)
+        }
+
+    private fun loaderAt(
+        instant: String,
+        cache: FakeHomeWidgetCache,
+    ) = HomeWidgetStateLoader(
+        SequenceMemberProvider(WidgetFixtures.MEMBER),
+        FakeSessionStore(),
+        repository,
+        cache,
+        FakeTodayWorkoutReader(),
+        Clock.fixed(Instant.parse(instant), ZoneOffset.UTC),
+    )
+
     private fun loader(
         members: SequenceMemberProvider,
         cache: FakeHomeWidgetCache,
