@@ -496,9 +496,9 @@ erDiagram
 - 회원이 탈퇴하면(`MemberWithdrawn`) 네 테이블에서 그 회원의 행을 모두 지운다. `growth_member_lock`을 먼저 잠그고 다른 세 테이블을 지운 뒤 잠금 행을 마지막에 지운다. 탈퇴 뒤 늦게 도착한 판정은 잠금 안에서 탈퇴를 확인하고 행을 다시 만들지 않는다(Q-NF-04, S15P31E101-285, [모델 문서](./models/growth.md) 3장).
 - 판정 기록 테이블에 `growth_` 접두사를 붙였다. Coaching의 하루 목표 달성 판정(`daily_goal.is_achieved`)과 이름이 헷갈리지 않게 하려는 것이다(스키마 규칙 1장 "충돌할 때만 접두사").
 
-### MVP2 식단 마일스톤 저장
+### MVP2 식단·운동 마일스톤 저장
 
-식단 마일스톤 네 종류의 정의와 회원의 최초 획득 사실을 저장한다(S15P31E101-298). 첫 식사·운동 기록 연동, 운동 마일스톤과 PR, 기존 회원 전체 소급 실행은 별도 후속이다. 지급 자격과 날짜 정책은 [요구사항 3.1절](../requirements/growth.md)을 따른다.
+식단 마일스톤 네 종류와 운동 마일스톤 네 종류의 정의, 그리고 회원의 최초 획득 사실을 저장한다(S15P31E101-298, S15P31E101-451). 첫 식사·운동 기록 연동, PR 뱃지, 기존 회원 전체 소급 실행은 별도 후속이다. 지급 자격과 날짜 정책은 [요구사항 3.1절](../requirements/growth.md)을 따른다.
 
 ```mermaid
 erDiagram
@@ -509,9 +509,9 @@ erDiagram
         varchar code UK "표시명과 독립적인 종류 코드, 30자"
         varchar name "50자"
         varchar description "255자"
-        varchar category "DIET, 30자"
-        varchar condition_kind "STREAK_DAYS, 30자"
-        int threshold "3, 7, 30, 100일"
+        varchar category "DIET 또는 WORKOUT, 30자"
+        varchar condition_kind "STREAK_DAYS 또는 STREAK_WEEKS, 30자"
+        int threshold "식단 3·7·30·100일, 운동 1·4·12·26주"
         datetime created_at
         datetime updated_at
     }
@@ -520,18 +520,19 @@ erDiagram
         bigint member_id "Member ID 참조"
         bigint badge_id FK
         datetime earned_at "서버 최초 지급 시각, 한국 시간"
-        int evidence_streak_days "최초 지급 당시 최장 식단 스트릭"
+        int evidence_streak_count "최초 지급 당시 최장 스트릭. 식단은 일, 운동은 주"
         datetime created_at
     }
 ```
 
-- badge.code는 유일하다. DIET_STREAK_3_DAYS, DIET_STREAK_7_DAYS, DIET_STREAK_30_DAYS, DIET_STREAK_100_DAYS 네 정의는 Flyway R__growth_badge_seed.sql이 관리하며 반복 적용해도 id는 유지한다.
+- badge.code는 유일하다. 식단 네 정의(DIET_STREAK_3_DAYS, DIET_STREAK_7_DAYS, DIET_STREAK_30_DAYS, DIET_STREAK_100_DAYS)와 운동 네 정의(WORKOUT_STREAK_1_WEEKS, WORKOUT_STREAK_4_WEEKS, WORKOUT_STREAK_12_WEEKS, WORKOUT_STREAK_26_WEEKS)는 Flyway R__growth_badge_seed.sql이 관리하며 반복 적용해도 id는 유지한다.
 - member_badge(member_id, badge_id)는 유일하다. badge_id에는 도메인 내부 FK를 두고 member_id에는 타 도메인 FK를 두지 않는다. 회원별 조회·삭제는 member_id로 시작하는 유일 인덱스를 쓴다.
 - 획득 사실은 지급 뒤 변경하지 않아 updated_at이 없다. earned_at은 최초 지급 시각이며 중복 전달·재달성·표시명 변경으로 바꾸지 않는다. 과거 조건 달성 날짜로 되돌리지 않는다.
-- 성장 시작 및 하루 판정 반영에서 최장 식단 스트릭 이하의 미지급 단계를 모두 지급한다. 기존 회원별 잠금을 먼저 잡고 판정·스트릭·획득 행을 같은 트랜잭션에 저장한다. 지급 실패 시 신규 판정과 스트릭 변경도 함께 취소한다.
+- 성장 시작, 하루 판정 반영, 주간 판정 반영, 주간 문의 복구에서 최장 스트릭 이하의 미지급 단계를 모두 지급한다. 식단은 하루 판정 경로가, 운동은 주간 경로가 맡는다. 기존 회원별 잠금을 먼저 잡고 판정·스트릭·획득 행을 같은 트랜잭션에 저장한다. 지급 실패 시 신규 판정과 스트릭 변경도 함께 취소한다.
 - 성장 기록이 없으면 판정만 보관한다. 성장 시작 때 보관 이력을 계산하여 지급한다. 조회 요청이나 같은 판정 재전달을 기존 회원 전체 소급 실행으로 사용하지 않는다.
 - 탈퇴 시 기존 Growth 행과 member_badge를 같은 회원 잠금 안에서 삭제한다. 늦은 판정은 탈퇴 확인 뒤 행을 만들지 않는다. badge 기준 정의는 삭제하지 않으며 기존 탈퇴 재정리도 획득 행을 함께 정리한다.
-- 확장 마이그레이션이므로 이전 서버 코드는 새 테이블을 몰라도 동작한다. 코드 롤백 때 획득 데이터를 삭제하지 않는다. 롤백 기간의 미지급 보충은 소급 후속 실행 절차에서 처리한다.
+- 뱃지 테이블을 만든 마이그레이션은 확장이므로 그 이전 서버 코드는 새 테이블을 몰라도 동작한다. 코드 롤백 때 획득 데이터를 삭제하지 않는다. 롤백 기간의 미지급 보충은 소급 후속 실행 절차에서 처리한다.
+- 다만 `V202611021800`은 `evidence_streak_days`를 `evidence_streak_count`로 바꾸는 **비호환 변경이다**(S15P31E101-451). 이 마이그레이션을 적용한 뒤에는 코드만 되돌릴 수 없다. 이전 코드가 사라진 컬럼을 조회해 뱃지 조회와 식단 지급이 실패하기 때문이다. 획득 데이터는 그대로 남는다. 되돌려야 하면 [롤백 Runbook](../operations/runbooks/rollback.md)의 절차 B·C를 쓰거나, 앞으로 고치는 마이그레이션을 하나 더 쓴다. [스키마 규칙](./schema-rules.md) 7장의 확장·전환·수축을 따르지 않은 예외이며, 2026-11-03에 Growth 관리자 남준이 정하고 백엔드 공통 담당이 MR에서 승인한다.
 - 이전 초안의 `growth_status`, `xp_log`, `daily_mission`과 경험치·레벨·외형 단계는 2026-10-12 결정으로 폐기했다(Growth 요구사항 2.1절).
 
 ## 7. Admin · ML

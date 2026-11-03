@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.kkugi.domain.growth.application.GrowthToday;
 import com.ssafy.kkugi.domain.growth.model.BadgeRepository;
+import com.ssafy.kkugi.domain.growth.model.BadgeStreakKind;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgment;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgmentRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
@@ -185,13 +186,17 @@ class GrowthControllerTest {
         seedMemberOne();
         var badge = badges.findAllByOrderByCategoryAscThresholdAscCodeAsc().getFirst();
         memberBadgeRepository.saveAndFlush(
-                MemberBadge.awardDiet(1L, badge, 3, LocalDateTime.of(2026, 10, 20, 0, 5)));
+                MemberBadge.awardStreak(
+                        1L, badge, BadgeStreakKind.DIET, 3, LocalDateTime.of(2026, 10, 20, 0, 5)));
         weeklyJudgmentRepository.saveAndFlush(WeeklyJudgment.recovered(1L, d(10, 19)));
         mockMvc.perform(authorized(get("/api/v1/growth/me"), 1L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.today").value("2026-10-21"))
-                .andExpect(jsonPath("$.data.badges.length()").value(4))
+                .andExpect(jsonPath("$.data.badges.length()").value(8))
                 .andExpect(jsonPath("$.data.badges[0].code").value("DIET_STREAK_3_DAYS"))
+                .andExpect(jsonPath("$.data.badges[4].code").value("WORKOUT_STREAK_1_WEEKS"))
+                .andExpect(jsonPath("$.data.badges[4].conditionKind").value("STREAK_WEEKS"))
+                .andExpect(jsonPath("$.data.badges[4].earnedAt").value(nullValue()))
                 .andExpect(jsonPath("$.data.badges[0].earnedAt").value("2026-10-20T00:05:00+09:00"))
                 .andExpect(jsonPath("$.data.badges[1].earnedAt").value(nullValue()))
                 .andExpect(jsonPath("$.data.path.from").value("2026-09-28"))

@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.growth.application;
 
 import com.ssafy.kkugi.domain.growth.model.Badge;
 import com.ssafy.kkugi.domain.growth.model.BadgeRepository;
+import com.ssafy.kkugi.domain.growth.model.BadgeStreakKind;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgment;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgmentRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthMemberLockRepository;
@@ -24,8 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Growth 쓰기 한 번의 시도. 메서드마다 트랜잭션 하나이고, 재시도와 경합 뒤 판단은 트랜잭션 밖의 {@link GrowthService}가 맡는다(플랜 설계 결정 9).
  *
- * <p>판정 반영은 판정 기록과 성장 기록을 한 트랜잭션에 쓴다. 식단 마일스톤의 신규 획득 사실도 같은 트랜잭션에서 저장한다. 같은 날짜·주의 중복을 DB 유일 제약으로 막고
- * 지급 누락을 피하려면 판정 기록 저장, 스트릭 갱신과 획득 저장이 함께 커밋되거나 함께 취소되어야 한다(모델 문서 3장·8.5절).
+ * <p>판정 반영은 판정 기록과 성장 기록을 한 트랜잭션에 쓴다. 식단과 운동 마일스톤의 신규 획득 사실도 같은 트랜잭션에서 저장한다. 같은 날짜·주의 중복을 DB 유일
+ * 제약으로 막고 지급 누락을 피하려면 판정 기록 저장, 스트릭 갱신과 획득 저장이 함께 커밋되거나 함께 취소되어야 한다(모델 문서 3장·8.5절).
  *
  * <p>모든 쓰기 경로는 회원별 잠금 행을 <b>가장 먼저</b> 잡은 뒤에 판정 이력과 성장 기록을 같은 트랜잭션에서 쓴다(S15P31E101-225 설계 9·10). 잠금을
  * 먼저 잡아야 성장 기록이 아직 없는 순간에도 같은 회원의 처리가 겹치지 않는다. 잠금 뒤의 읽기·쓰기 순서는 경로마다 다르지만, 잠금이 회원별로 직렬화하므로 그 차이가 결과를
@@ -62,6 +63,7 @@ public class GrowthRecorder {
                         memberId, startedOn, dailyHistory(memberId), weeklyHistory(memberId));
         growthRecordRepository.saveAndFlush(record);
         awardDietMilestones(record);
+        awardWorkoutMilestones(record);
     }
 
     /**
@@ -174,37 +176,52 @@ public class GrowthRecorder {
         memberLockRepository.deleteAllOfMember(memberId);
     }
 
-    /** 성장 기록이 없으면 판정 기록만 남긴다. 이후 start가 보관된 이력 전체로 센다(규칙 13). */
+    /**
+     * 성장 기록이 없으면 판정 기록만 남긴다. 이후 start가 보관된 이력 전체로 센다(규칙 13). 성장 기록이 있으면 다시 센 최장 주수로 운동 마일스톤을 같은
+     * 트랜잭션에서 지급한다(모델 문서 8.2절·8.5절).
+     */
     private void recountWorkout(Optional<GrowthRecord> growth, Long memberId) {
         growth.ifPresent(
                 record -> {
                     record.recountWorkout(weeklyHistory(memberId));
                     growthRecordRepository.save(record);
+                    awardWorkoutMilestones(record);
                 });
     }
 
-    /** Grants in the same transaction and member lock as the judgment and streak. */
     private void awardDietMilestones(GrowthRecord record) {
-        int longest = record.getDietStreak().getLongest();
-        if (longest < 3) {
+        awardMilestones(record, BadgeStreakKind.DIET, record.getDietStreak().getLongest());
+    }
+
+    private void awardWorkoutMilestones(GrowthRecord record) {
+        awardMilestones(record, BadgeStreakKind.WORKOUT, record.getWorkoutStreak().getLongest());
+    }
+
+    /**
+     * Grants in the same transaction and member lock as the judgment and streak.
+     *
+     * <p>최장 스트릭으로 판단하고 기준 이하의 미지급 단계를 모두 지급한다(B3). 최장은 줄지 않으므로 식단과 운동의 셈법이 같다. 저장된 정의가 그 묶음의 문턱 전부와
+     * 같은지 먼저 본다. 시드 누락을 조용히 넘기면 지급이 말없이 빠지기 때문이다.
+     */
+    private void awardMilestones(GrowthRecord record, BadgeStreakKind kind, int longest) {
+        if (longest < kind.lowestThreshold()) {
             return;
         }
         List<Badge> definitions =
                 badgeRepository.findAllByCategoryAndConditionKindOrderByThresholdAsc(
-                        "DIET", "STREAK_DAYS");
-        if (!definitions.stream()
-                .map(Badge::getThreshold)
-                .toList()
-                .equals(List.of(3, 7, 30, 100))) {
-            throw new IllegalStateException("Diet milestone definitions are missing or invalid");
+                        kind.getCategory(), kind.getConditionKind());
+        if (!definitions.stream().map(Badge::getThreshold).toList().equals(kind.getThresholds())) {
+            throw new IllegalStateException(
+                    "Milestone definitions are missing or invalid: " + kind);
         }
         LocalDateTime earnedAt = awardTime.now();
         for (Badge badge : definitions) {
-            if (badge.qualifiesDietStreak(longest)
+            if (badge.qualifiesStreak(kind, longest)
                     && !memberBadgeRepository.existsByMemberIdAndBadgeId(
                             record.getMemberId(), badge.getId())) {
                 memberBadgeRepository.saveAndFlush(
-                        MemberBadge.awardDiet(record.getMemberId(), badge, longest, earnedAt));
+                        MemberBadge.awardStreak(
+                                record.getMemberId(), badge, kind, longest, earnedAt));
             }
         }
     }

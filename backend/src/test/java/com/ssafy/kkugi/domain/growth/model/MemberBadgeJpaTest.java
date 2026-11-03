@@ -31,12 +31,18 @@ class MemberBadgeJpaTest {
                 definitions.findAllByCategoryAndConditionKindOrderByThresholdAsc(
                         "DIET", "STREAK_DAYS");
         var now = LocalDateTime.of(2026, 10, 29, 12, 0);
-        awards.saveAndFlush(MemberBadge.awardDiet(1L, badges.get(0), 7, now));
-        awards.saveAndFlush(MemberBadge.awardDiet(2L, badges.get(0), 7, now));
-        awards.saveAndFlush(MemberBadge.awardDiet(1L, badges.get(1), 7, now));
+        awards.saveAndFlush(
+                MemberBadge.awardStreak(1L, badges.get(0), BadgeStreakKind.DIET, 7, now));
+        awards.saveAndFlush(
+                MemberBadge.awardStreak(2L, badges.get(0), BadgeStreakKind.DIET, 7, now));
+        awards.saveAndFlush(
+                MemberBadge.awardStreak(1L, badges.get(1), BadgeStreakKind.DIET, 7, now));
         assertThat(awards.count()).isEqualTo(3);
         assertThatThrownBy(
-                        () -> awards.saveAndFlush(MemberBadge.awardDiet(1L, badges.get(0), 7, now)))
+                        () ->
+                                awards.saveAndFlush(
+                                        MemberBadge.awardStreak(
+                                                1L, badges.get(0), BadgeStreakKind.DIET, 7, now)))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 }
