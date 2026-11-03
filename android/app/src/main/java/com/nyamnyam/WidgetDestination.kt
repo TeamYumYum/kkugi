@@ -104,6 +104,12 @@ internal class PendingWidgetDestination {
         return pending
     }
 
+    /** 알림과 위젯 모두 작성 중인 화면을 보존하고 목적지는 한 번만 처리한다. */
+    fun takeForNavigation(
+        authState: AuthState,
+        currentRoute: String?,
+    ): String? = take(authState, currentRoute)?.takeUnless { WidgetDestination.keepsCurrentScreen(it, currentRoute) }
+
     private companion object {
         /** 이 화면에 있는 동안은 시작 흐름이 끝나지 않았으므로 기다린다 */
         val WAITING_ROUTES = setOf("start", "login", "onboarding")

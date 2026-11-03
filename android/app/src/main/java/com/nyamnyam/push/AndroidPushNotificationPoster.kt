@@ -13,6 +13,8 @@ import com.nyamnyam.core.push.PushNotificationPoster
 import com.nyamnyam.designsystem.icon.KkugiIcons
 import com.nyamnyam.feature.home.ui.widget.HomeWidgetDestination
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import javax.inject.Inject
 
 /**
@@ -41,16 +43,11 @@ class AndroidPushNotificationPoster
             )
             val open =
                 context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-                    it.data =
-                        Uri
-                            .Builder()
-                            .scheme("kkugi")
-                            .authority("notification")
-                            .appendPath(key)
-                            .build()
-                    it.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    destination?.let { target -> it.putExtra(HomeWidgetDestination.EXTRA, target.value) }
-                    PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                    val spec = notificationLaunchSpec(key, destination)
+                    spec.dataUri?.let { uri -> it.data = Uri.parse(uri) }
+                    it.addFlags(spec.activityFlags)
+                    spec.destination?.let { target -> it.putExtra(HomeWidgetDestination.EXTRA, target) }
+                    PendingIntent.getActivity(context, spec.requestCode, it, spec.pendingIntentFlags)
                 }
             val notification =
                 Notification
@@ -71,3 +68,27 @@ class AndroidPushNotificationPoster
             const val NOTIFICATION_ID = 1
         }
     }
+
+/** 마지막 끼니 외의 알림은 런처 Intent와 기존 PendingIntent 구성을 그대로 쓴다. */
+internal fun notificationLaunchSpec(
+    key: String,
+    destination: PushDestination?,
+): NotificationLaunchSpec =
+    if (destination == PushDestination.HOME) {
+        NotificationLaunchSpec(
+            dataUri = "kkugi://notification/" + URLEncoder.encode(key, StandardCharsets.UTF_8.name()).replace("+", "%20"),
+            activityFlags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            destination = destination.value,
+            pendingIntentFlags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    } else {
+        NotificationLaunchSpec()
+    }
+
+internal data class NotificationLaunchSpec(
+    val dataUri: String? = null,
+    val activityFlags: Int = 0,
+    val destination: String? = null,
+    val requestCode: Int = 0,
+    val pendingIntentFlags: Int = PendingIntent.FLAG_IMMUTABLE,
+)

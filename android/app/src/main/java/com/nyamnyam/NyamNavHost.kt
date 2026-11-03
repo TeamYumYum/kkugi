@@ -123,10 +123,7 @@ internal fun NyamNavHost(
         if (AuthRouteGuard.redirectsToLogin(authState, currentRoute)) navController.navigateClearingBackStack("login")
     }
     LaunchedEffect(authState, currentRoute, widgetDestination.route, widgetDestination.fromNotification) {
-        val fromNotification = widgetDestination.fromNotification
-        val route = widgetDestination.take(authState, currentRoute) ?: return@LaunchedEffect
-        if (route == MainTabs.HOME_ROUTE && currentRoute == MainTabs.HOME_ROUTE) return@LaunchedEffect
-        if (!fromNotification && WidgetDestination.keepsCurrentScreen(route, currentRoute)) return@LaunchedEffect
+        val route = widgetDestination.takeForNavigation(authState, currentRoute) ?: return@LaunchedEffect
         navController.navigateClearingBackStack(MainTabs.HOME_ROUTE)
         WidgetDestination.stackOf(route).forEach { step ->
             val tab = MainTabs.tabOf(step)
