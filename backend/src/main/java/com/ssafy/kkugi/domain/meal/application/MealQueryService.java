@@ -7,6 +7,7 @@ import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -58,6 +59,15 @@ public class MealQueryService {
     @Transactional(readOnly = true)
     public int dailyIntakeKcal(long memberId, LocalDate date) {
         return getDailyMeals(memberId, date).totalNutrition().kcal().intValueExact();
+    }
+
+    /** 한국 시각 from 이상 다음 날 0시 미만의 지우지 않은 식사 여부다(REQ-COACH-08, S15P31E101-473). */
+    @Transactional(readOnly = true)
+    public boolean hasMealEatenAtOrAfter(long memberId, LocalDateTime from) {
+        return !mealRepository
+                .findActiveByMemberIdAndEatenAtRange(
+                        memberId, from, from.toLocalDate().plusDays(1).atStartOfDay())
+                .isEmpty();
     }
 
     /**

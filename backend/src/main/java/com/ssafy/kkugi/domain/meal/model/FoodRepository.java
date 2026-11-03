@@ -34,4 +34,19 @@ public interface FoodRepository extends Repository<Food, Long> {
             order by f.name asc, f.id asc
             """)
     Page<Food> search(@Param("pattern") String pattern, Pageable pageable);
+
+    /** 제공 중이고 100g당 50kcal 이상인 음식의 영양 밀도순 후보(S15P31E101-473). */
+    @Query(
+            """
+            select f from Food f
+            where f.active = true and f.nutritionPer100g.kcal >= 50
+            order by ((f.nutritionPer100g.carbohydrateG * :carbohydrate
+                     + f.nutritionPer100g.proteinG * :protein
+                     + f.nutritionPer100g.fatG * :fat) / f.nutritionPer100g.kcal) desc, f.id asc
+            """)
+    List<Food> findNutritionCandidates(
+            @Param("carbohydrate") int carbohydrate,
+            @Param("protein") int protein,
+            @Param("fat") int fat,
+            Pageable pageable);
 }
