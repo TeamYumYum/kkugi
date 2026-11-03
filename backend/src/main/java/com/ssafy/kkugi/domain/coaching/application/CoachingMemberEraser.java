@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.coaching.application;
 
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlanRepository;
 import com.ssafy.kkugi.domain.coaching.model.DailyGoalRepository;
+import com.ssafy.kkugi.domain.coaching.model.LastMealRecommendationRepository;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyReportRepository;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutGoalRepository;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutJudgmentRepository;
@@ -13,9 +14,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 탈퇴한 회원의 Coaching 데이터를 지운다(REQ-MEMBER-10, Q-NF-04, 플랜 S15P31E101-285 D1~D3). 코칭 계획, 하루 목표, 체중 기록,
- * 주간 운동 목표, 주간 운동 판정, 주간 리포트 여섯 테이블이다(주간 리포트는 S15P31E101-460 D10). 테이블 사이에 외래 키가 없어 순서에 제약이 없다.
+ * 주간 운동 목표, 주간 운동 판정, 주간 리포트, 마지막 끼니 추천 일곱 테이블이다(S15P31E101-460 D10, S15P31E101-474 D8). 테이블 사이에 외래
+ * 키가 없어 순서에 제약이 없다.
  *
- * <p>여섯 테이블을 한 트랜잭션에서 지운다. 중간에 실패하면 모두 롤백되고 다시 불러도 결과가 같다. 탈퇴가 커밋된 뒤의 핸들러에서 부르므로 {@link
+ * <p>일곱 테이블을 한 트랜잭션에서 지운다. 중간에 실패하면 모두 롤백되고 다시 불러도 결과가 같다. 탈퇴가 커밋된 뒤의 핸들러에서 부르므로 {@link
  * CoachingPlanWriter}처럼 항상 새 트랜잭션을 연다. 끝난 트랜잭션에 참여하면 삭제가 반영되지 않는다.
  *
  * <p>진행 중인 하루 목표 판정이 행을 잠그고 있으면 그 커밋을 기다렸다가 판정된 행까지 지운다. 두 테이블에 쓰는 다시 계산({@link
@@ -33,6 +35,7 @@ public class CoachingMemberEraser {
     private final WeeklyWorkoutGoalRepository weeklyWorkoutGoalRepository;
     private final WeeklyWorkoutJudgmentRepository weeklyWorkoutJudgmentRepository;
     private final WeeklyReportRepository weeklyReportRepository;
+    private final LastMealRecommendationRepository lastMealRecommendationRepository;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void erase(long memberId) {
@@ -42,5 +45,6 @@ public class CoachingMemberEraser {
         weeklyWorkoutJudgmentRepository.deleteAllOfMember(memberId);
         weeklyWorkoutGoalRepository.deleteAllOfMember(memberId);
         weeklyReportRepository.deleteAllOfMember(memberId);
+        lastMealRecommendationRepository.deleteAllOfMember(memberId);
     }
 }

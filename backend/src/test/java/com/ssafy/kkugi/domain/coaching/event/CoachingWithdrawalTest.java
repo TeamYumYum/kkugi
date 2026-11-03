@@ -12,6 +12,10 @@ import com.ssafy.kkugi.domain.coaching.model.DailyGoal;
 import com.ssafy.kkugi.domain.coaching.model.DailyGoalRepository;
 import com.ssafy.kkugi.domain.coaching.model.Gender;
 import com.ssafy.kkugi.domain.coaching.model.HealthGoal;
+import com.ssafy.kkugi.domain.coaching.model.LastMealBasis;
+import com.ssafy.kkugi.domain.coaching.model.LastMealRecommendation;
+import com.ssafy.kkugi.domain.coaching.model.LastMealRecommendationRepository;
+import com.ssafy.kkugi.domain.coaching.model.MacroRatio;
 import com.ssafy.kkugi.domain.coaching.model.PlanInput;
 import com.ssafy.kkugi.domain.coaching.model.TargetCalculator;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutGoal;
@@ -49,7 +53,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// S15P31E101-285 플랜 T1~T6. 탈퇴 이벤트가 커밋된 뒤 Coaching이 그 회원의 다섯 테이블을 지우는지 실제 H2와 실제 커밋으로 확인한다.
+// S15P31E101-285 플랜 T1~T6, S15P31E101-474 T18. 탈퇴 커밋 뒤 추천을 포함한 Coaching 행 삭제를 실제 H2와 커밋으로 확인한다.
 // 테스트를 트랜잭션으로 감싸지 않는다. 이벤트는 TransactionTemplate 안에서 발행해 커밋 뒤에 핸들러가 받게 한다. 만든 행은 끝나고 지운다.
 @SpringBootTest
 class CoachingWithdrawalTest {
@@ -62,7 +66,8 @@ class CoachingWithdrawalTest {
                     "daily_goal",
                     "weight_record",
                     "weekly_workout_goal",
-                    "weekly_workout_judgment");
+                    "weekly_workout_judgment",
+                    "last_meal_recommendation");
     private static final LocalDate DAY = LocalDate.of(2026, 10, 20);
     private static final LocalDate WEEK = LocalDate.of(2026, 10, 19);
 
@@ -74,6 +79,7 @@ class CoachingWithdrawalTest {
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private CoachingMemberEraser eraser;
     @Autowired private DailyGoalService dailyGoalService;
+    @Autowired private LastMealRecommendationRepository lastMealRecommendationRepository;
     @Autowired private CoachingPlanRepository planRepository;
     @Autowired private DailyGoalRepository dailyGoalRepository;
     @Autowired private WeightRecordRepository weightRecordRepository;
@@ -208,8 +214,22 @@ class CoachingWithdrawalTest {
                 status -> eventPublisher.publishEvent(new MemberWithdrawn(memberId)));
     }
 
-    /** 다섯 테이블에 그 회원의 행을 하나씩 만든다. 하루 목표는 판정까지 해 둔다. */
+    /** 각 대상 테이블에 그 회원의 행을 하나씩 만든다. 하루 목표는 판정까지 해 둔다. */
     private void seed(long memberId) {
+        lastMealRecommendationRepository.saveAndFlush(
+                LastMealRecommendation.goalMet(
+                        memberId,
+                        DAY,
+                        new LastMealBasis(
+                                new BigDecimal("2000"),
+                                new MacroRatio(
+                                        new BigDecimal("40"),
+                                        new BigDecimal("30"),
+                                        new BigDecimal("30")),
+                                1800,
+                                new BigDecimal("185"),
+                                new BigDecimal("100"),
+                                new BigDecimal("45"))));
         CoachingPlan plan =
                 planRepository.saveAndFlush(
                         CoachingPlan.byFormula(
