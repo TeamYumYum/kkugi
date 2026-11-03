@@ -2,6 +2,8 @@ package com.nyamnyam.feature.growth.ui.streakdetail
 
 import com.nyamnyam.feature.growth.data.model.DayResult
 import com.nyamnyam.feature.growth.data.model.GrowthSummary
+import com.nyamnyam.feature.growth.ui.badges.BadgeItem
+import com.nyamnyam.feature.growth.ui.badges.toItems
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -27,7 +29,7 @@ data class StreakDetailContent(
     val workoutCurrent: Int,
     val workoutBest: Int,
     val week: List<StreakDay>,
-    val nextDietBadge: GStreakMilestone? = null,
+    val dietMilestones: List<BadgeItem> = emptyList(),
 )
 
 data class StreakDay(
@@ -49,7 +51,7 @@ enum class StreakDayStatus(
 internal fun GrowthSummary.toDetailContent(): StreakDetailContent {
     val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     return StreakDetailContent(
-        nextDietBadge = nextDietMilestone(),
+        dietMilestones = badges.filter { it.isDietStreak }.toItems(if (started) dietStreak.days else 0),
         dietCurrent = if (started) dietStreak.days else 0,
         dietBest = if (started) dietStreak.longestDays else 0,
         workoutCurrent = if (started) workoutStreak.weeks else 0,

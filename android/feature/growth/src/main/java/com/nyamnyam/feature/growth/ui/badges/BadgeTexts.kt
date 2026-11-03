@@ -31,14 +31,19 @@ internal object BadgeTexts {
 
     /**
      * 뱃지 상태. 받았으면 "받았어요", 아니면 며칠 남았는지 알려 준다.
+     * 조건을 이미 채웠는데 아직 못 받았으면 남은 일수 대신 기다리는 중이라고 한다. 그때 "1일 남았어요"는 거짓이다.
      * 일수로 세지 않는 뱃지는 남은 일수를 모르므로 "아직이에요"라고만 한다.
      */
     fun status(badge: BadgeItem): String =
         when {
             badge.earned -> "받았어요"
+            badge.awaitingJudgment -> AWAITING_JUDGMENT
             badge.remainingDays != null -> "${badge.remainingDays}일 남았어요"
             else -> "아직이에요"
         }
+
+    /** 조건을 채웠지만 서버가 아직 주지 않았을 때(S15P31E101-302 리뷰 F1) */
+    const val AWAITING_JUDGMENT = "지급 판정을 기다리고 있어요"
 
     /** 뱃지 모음에서 쓰는 상태. 받았으면 받은 날짜를 함께 알려 준다. 예: "10월 21일에 받았어요" */
     fun statusWithDate(badge: BadgeItem): String = badge.earnedOn?.let { "${it.format(EARNED_ON)}에 받았어요" } ?: status(badge)

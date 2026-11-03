@@ -5,12 +5,14 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +31,10 @@ import com.nyamnyam.designsystem.g.GChip
 import com.nyamnyam.designsystem.g.GFlame
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.feature.growth.ui.badges.BadgeItem
+import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
+import com.nyamnyam.feature.growth.ui.badges.GBadgeMedal
+import com.nyamnyam.feature.growth.ui.badges.G_BADGE_MEDAL_SIZE
 
 /** H3. 판정 상태를 합치지 않고 날짜와 함께 표시한다. */
 @Composable
@@ -104,13 +110,8 @@ fun GStreakDetailScreen(
                 GText(
                     "${if (diet) "운동" else "식단"} 스트릭 ${if (diet) content.workoutCurrent else content.dietCurrent}${if (diet) "주" else "일"}",
                 )
-                if (diet) {
-                    content.nextDietBadge?.let { next ->
-                        GText("다음 뱃지 · ${next.name}")
-                        GText(if (next.remainingDays == 0) "지급 판정을 기다리고 있어요" else "${next.remainingDays}일 남음")
-                    }
-                }
             }
+            if (diet && content.dietMilestones.isNotEmpty()) DietMilestones(content.dietMilestones)
             GCallout(
                 if (diet) {
                     "하루 목표를 달성하면 다음 날 1일이 쌓여요. 미달성한 날이 지나면 0일부터 시작해요. 최고 기록은 남아요."
@@ -121,5 +122,40 @@ fun GStreakDetailScreen(
         }
         GButton("새로고침", onRefresh, enabled = !uiState.isLoading)
         GButton("닫기", onBack, Modifier.fillMaxWidth())
+    }
+}
+
+/** 회색 기록 카드 아래에 서버 순서대로 식단 마일스톤을 놓는다. */
+@Composable
+private fun DietMilestones(badges: List<BadgeItem>) {
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+    ) {
+        GText("식단 마일스톤", style = GTheme.typography.section)
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+            verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
+            maxItemsInEachRow = 4,
+        ) {
+            badges.forEach { badge ->
+                Column(
+                    Modifier.widthIn(min = G_BADGE_MEDAL_SIZE).weight(1f).clearAndSetSemantics {
+                        contentDescription = BadgeTexts.description(badge, withDate = true)
+                    },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(GTheme.spacing.tiny),
+                ) {
+                    GBadgeMedal(badge)
+                    GText(
+                        badge.name,
+                        style = GTheme.typography.label,
+                        color = if (badge.earned) GTheme.colors.text else GTheme.colors.muted,
+                    )
+                    GText(BadgeTexts.status(badge), style = GTheme.typography.caption, color = GTheme.colors.muted)
+                }
+            }
+        }
     }
 }
