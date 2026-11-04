@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import re
 
 import pytest
 
-from detection import owlv2_env
+from detection import owlv2_detect, owlv2_env
 from guard.exit_codes import INPUT_PIN_MISMATCH, INPUT_REJECTED, GuardError
 
 
@@ -78,3 +79,19 @@ def test_lock_schema(tmp_path, lock, mutate):
     with pytest.raises(GuardError) as e:
         owlv2_env.load_lock(path)
     assert e.value.code == INPUT_REJECTED
+
+
+def test_committed_lock_batch_fixed(lock):
+    """S15P31E101-453 T1: 커밋된 lock은 V5·V3에서 고른 배치 1로 고정돼 있다."""
+    assert lock["inference"]["batch_size"] == 1 and lock["inference"]["batch_size_fixed"] is True
+
+
+# S15P31E101-429 병합 시점 lock(`aa53521a`, 배치 1·미고정)의 정규 JSON SHA256
+LOCK_429_CANONICAL_SHA256 = "5e9fdd15253b3cbd9b4955104d1300357291247d2641eeda233f1e75efed795b"
+
+
+def test_committed_lock_unchanged_except_batch(lock):
+    """S15P31E101-453 T2: 커밋된 lock에서 배치 두 값만 429 값으로 되돌리면 429 lock과 같다. 배치 외 변경이 없다."""
+    lock["inference"]["batch_size"] = 1
+    lock["inference"]["batch_size_fixed"] = False
+    assert hashlib.sha256(owlv2_detect.canonical_bytes(lock)).hexdigest() == LOCK_429_CANONICAL_SHA256

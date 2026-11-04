@@ -145,6 +145,7 @@ def test_determinism_settings(lock, case):
 
 def test_run_record(lock):
     """T11: 실행 기록에 lock·코드·overlay·revision·입력·장치·배치·결정성이 있고, 바뀐 매개변수는 lock 값과 함께 남는다."""
+    lock["inference"].update(batch_size=1, batch_size_fixed=False)  # 커밋된 lock의 배치 고정과 무관하게 본다(S15P31E101-453)
     det, batch, overrides, validated = owlv2_detect.resolve_params(lock, None, None)
     assert det == lock["detector"] and batch == 1 and overrides == {} and validated is False
     det2, batch2, overrides2, _ = owlv2_detect.resolve_params(lock, 0.2, 8, ["x", "y", "z", "u", "v"])
