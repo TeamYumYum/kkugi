@@ -63,6 +63,9 @@ public class LastMealBatch {
         var goal = dailyGoals.find(memberId, date);
         if (goal.isEmpty()) return;
         var intake = meals.dailyNutritionTotals(memberId, date, date).getFirst();
+        if (intake.mealCount() == 0) return;
+        // 저녁을 이미 먹었으면 카드가 바로 숨겨지므로 AI를 부르지 않는다(S15P31E101-510 리뷰)
+        if (meals.hasMealEatenAtOrAfter(memberId, date.atTime(properties.startTime()))) return;
         LastMealBasis basis =
                 new LastMealBasis(
                         goal.get().getTargetKcal(),
@@ -72,6 +75,13 @@ public class LastMealBatch {
                         intake.carbohydrateG(),
                         intake.proteinG(),
                         intake.fatG());
+        // 한 끼로 채우기 어려울 만큼 많이 남으면 추천하지 않고 다음 분에 다시 본다(S15P31E101-510)
+        if (!basis.isGoalMet()
+                && goal.get()
+                                .getTargetKcal()
+                                .subtract(BigDecimal.valueOf(intake.kcal()))
+                                .compareTo(BigDecimal.valueOf(properties.maxRemainingKcal()))
+                        > 0) return;
         LastMealRecommendation result;
         if (basis.isGoalMet()) result = LastMealRecommendation.goalMet(memberId, date, basis);
         else {

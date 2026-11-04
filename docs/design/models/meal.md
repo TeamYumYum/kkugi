@@ -187,7 +187,7 @@ Coaching이 섭취 합계를 읽는 관계와 Admin이 예측·수정 쌍을 읽
 - `FoodNutritionQueryService.recommendationCandidates(focus, limit, minKcal)`: 제공 중이고 100g당 `minKcal` 이상인 음식을 최대 50개 준다. 집중할 영양소의 그램 합 ÷ 칼로리 내림차순으로 정렬한다. 집중할 영양소는 하나 이상이어야 한다. 100g당 최소 칼로리는 호출하는 쪽이 넘긴다(최소 50).
 - `FoodNutritionQueryService.balancedCandidates(탄·단·지 목표 비율, limit, minKcal)`: 탄·단·지 열량 비율이 목표 비율에 가까운 순으로 준다. 세 영양소가 모두 부족한 날에 쓴다(S15P31E101-476). 운영 음식은 1회 제공량이 모두 비어 있어 제공량 기준 조회는 두지 않는다(2026-11-03, Meal 관리자).
 
-네 조회는 모두 Meal의 model 타입을 반환하지 않는다(ADR-0021).
+이 조회는 모두 Meal의 model 타입을 반환하지 않는다(ADR-0021).
 
 ### Admin 공개 조회 계약
 

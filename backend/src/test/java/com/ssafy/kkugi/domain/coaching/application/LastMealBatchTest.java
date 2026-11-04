@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 
 import com.ssafy.kkugi.domain.coaching.model.*;
@@ -50,6 +51,7 @@ class LastMealBatchTest {
         when(properties.retryInterval()).thenReturn(Duration.ofMinutes(10));
         when(properties.maxAttempts()).thenReturn(4);
         when(properties.candidateLimit()).thenReturn(30);
+        when(properties.maxRemainingKcal()).thenReturn(1000);
         plan = mock(CoachingPlan.class);
         when(plan.getMemberId()).thenReturn(1L);
         when(plan.isOpenOn(DATE)).thenReturn(true);
@@ -135,6 +137,46 @@ class LastMealBatchTest {
     }
 
     @Test
+    void noMealsToday_skipsWithoutRow() {
+        when(meals.dailyNutritionTotals(1L, DATE, DATE))
+                .thenReturn(
+                        List.of(
+                                new DailyNutritionView(
+                                        DATE,
+                                        0,
+                                        0,
+                                        BigDecimal.ZERO,
+                                        BigDecimal.ZERO,
+                                        BigDecimal.ZERO)));
+        batch.run();
+        assertThat(recommendations.count()).isZero();
+        verifyNoInteractions(suggester, notifier, foods);
+    }
+
+    @Test
+    void firstMealLater_createsNextMinute() {
+        when(meals.dailyNutritionTotals(1L, DATE, DATE))
+                .thenReturn(
+                        List.of(
+                                new DailyNutritionView(
+                                        DATE,
+                                        0,
+                                        0,
+                                        BigDecimal.ZERO,
+                                        BigDecimal.ZERO,
+                                        BigDecimal.ZERO)));
+        batch.run();
+        assertThat(recommendations.count()).isZero();
+        verifyNoInteractions(suggester);
+        intake(1600);
+        at("17:01");
+        batch.run();
+        assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.RECOMMENDED);
+        assertThat(recommendations.count()).isEqualTo(1);
+        verify(suggester).suggest(any());
+    }
+
+    @Test
     void beforeStartTime_doesNothing() {
         at("16:59");
         batch.run();
@@ -159,6 +201,29 @@ class LastMealBatchTest {
         assertThat(saved().getNotifiedAt()).isEqualTo(DATE.atTime(17, 0));
         verify(notifier, times(1)).notifyRecommendation(1L, DATE, "추천 음식");
         verify(suggester, times(1)).suggest(any());
+    }
+
+    @Test
+    void eveningMealAlreadyEaten_skipsWithoutCallingAi() {
+        when(meals.hasMealEatenAtOrAfter(eq(1L), eq(DATE.atTime(17, 0)))).thenReturn(true);
+        batch.run();
+        assertThat(recommendations.count()).isZero();
+        verifyNoInteractions(suggester);
+    }
+
+    @Test
+    void remainingOverLimit_skipsWithoutRow() {
+        intake(999);
+        batch.run();
+        assertThat(recommendations.count()).isZero();
+        verifyNoInteractions(suggester);
+    }
+
+    @Test
+    void remainingAtLimit_recommends() {
+        intake(1000);
+        batch.run();
+        assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.RECOMMENDED);
     }
 
     @Test
@@ -256,9 +321,9 @@ class LastMealBatchTest {
         at("18:00");
         eveningMeal();
         batch.run();
-        assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.RECOMMENDED);
-        assertThat(saved().getNotifiedAt()).isNull();
-        verifyNoInteractions(notifier);
+        // S15P31E101-510: 저녁을 이미 먹었으면 카드가 숨겨지므로 추천도 만들지 않는다
+        assertThat(recommendations.count()).isZero();
+        verifyNoInteractions(suggester, notifier);
     }
 
     @Test
@@ -359,6 +424,8 @@ class LastMealBatchTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource({"3000,115", "3001,116"})
     void largeMealRaisesCandidateMinimumDensity(int targetKcal, int expectedMinimum) {
+        // 최소 열량 밀도 계산만 본다. 남은 열량 상한은 넉넉히 둔다
+        when(properties.maxRemainingKcal()).thenReturn(5000);
         when(plan.getTargetKcal()).thenReturn(BigDecimal.valueOf(targetKcal));
         var goal = goals.findByMemberIdAndGoalDate(1L, DATE).orElseThrow();
         goal.retarget(plan);
@@ -384,6 +451,6 @@ class LastMealBatchTest {
         at("10:00");
         batch.run();
         assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.RECOMMENDED);
-        verify(meals).hasMealEatenAtOrAfter(1L, DATE.atTime(10, 0));
+        verify(meals, atLeastOnce()).hasMealEatenAtOrAfter(1L, DATE.atTime(10, 0));
     }
 }
