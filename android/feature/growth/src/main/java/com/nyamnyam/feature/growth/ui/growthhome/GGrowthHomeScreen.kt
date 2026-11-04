@@ -1,7 +1,11 @@
 package com.nyamnyam.feature.growth.ui.growthhome
 
+import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,6 +38,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -183,70 +189,108 @@ fun GGrowthHomeScreen(
 ) {
     var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
     Column(
-        modifier.fillMaxSize().background(GTheme.colors.background).verticalScroll(rememberScrollState()),
+        modifier.fillMaxSize().background(GTheme.colors.background),
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
     ) {
         GAppBar("성장 길", onBack = onBack)
-        val content = uiState.content
-        if (content == null) {
-            if (uiState.hasError) GText("성장 기록을 불러오지 못했어요") else GText("성장 기록을 불러오는 중이에요")
-        } else {
-            if (uiState.hasError) GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요.")
-            GBlockPath(content, uiState.walkFrom, onWalkFinished, 300.dp, { selectedDate = it.date.toString() })
-            Column(
-                Modifier.padding(horizontal = GTheme.spacing.gutter),
-                verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
-            ) {
-                content.path.firstOrNull { it.date.toString() == selectedDate }?.let { GCallout(GrowthHomeTexts.blockDescription(it)) }
-                GCard(Modifier.fillMaxWidth(), onClick = onOpenDietStreak, color = GTheme.colors.primarySoft) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
-                    ) {
-                        GFlame(Modifier.testTag("growth-diet-flame"), color = GTheme.colors.primary)
-                        GText("식단 스트릭", style = GTheme.typography.label)
+        val density = LocalDensity.current
+        var belowHeight by remember { mutableStateOf<Dp?>(null) }
+        var calloutHeight by remember { mutableStateOf(0.dp) }
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+            val pathHeight = blockPathHeight(maxHeight, belowHeight?.plus(if (uiState.hasError) calloutHeight else 0.dp))
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                val content = uiState.content
+                if (content == null) {
+                    if (uiState.hasError) {
+                        // 옛 화면의 느낌표 원을 되살린다. G 아이콘 세트에 느낌표가 없어 글리프로 그린다(리뷰 F1)
+                        Box(
+                            Modifier
+                                .padding(GTheme.spacing.gutter)
+                                .size(GTheme.spacing.xlarge)
+                                .background(GTheme.colors.neutral, CircleShape)
+                                .semantics { contentDescription = "오류" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            GText("!", style = GTheme.typography.section, color = GTheme.colors.danger)
+                        }
+                        GText("성장 기록을 불러오지 못했어요")
+                        GButton("다시 시도", onRefresh, Modifier.padding(GTheme.spacing.gutter), enabled = !uiState.isLoading)
+                    } else {
+                        GGrowthHomeLoading()
                     }
-                    GText(GrowthHomeTexts.dietStreakValue(content.dietStreakDays), style = GTheme.typography.streak)
-                    GText(GrowthHomeTexts.dietStreakCaption(content.dietStreakDays))
-                    GText("자세히 보기 ›")
-                }
-                GCard(Modifier.fillMaxWidth(), onClick = onOpenWorkoutStreak, color = GTheme.colors.pinkSoft) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
-                    ) {
-                        GIcon("dumb", null, Modifier.testTag("growth-workout-dumb"), tint = GTheme.colors.pink)
-                        GText("운동 스트릭", style = GTheme.typography.label)
+                } else {
+                    if (uiState.hasError) {
+                        Box(Modifier.onSizeChanged { calloutHeight = with(density) { it.height.toDp() } }) {
+                            GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요.")
+                        }
                     }
-                    GText(GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks), style = GTheme.typography.streak)
-                    GText(GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek))
-                    GText("자세히 보기 ›")
-                }
-                uiState.news?.let { news ->
-                    GNewsSection(news, onOpen = {
-                        onNewsDismissed()
-                        onOpenDietStreak()
-                    })
-                }
-                if (content.badges.isNotEmpty()) {
-                    GHomeBadgeSection(content.badges, onOpenBadges)
-                }
-            }
-            if (uiState.celebrating && uiState.walkFrom == null) {
-                DisposableEffect(Unit) { onDispose(onCelebrationDismissed) }
-                GSheet(onDismiss = onCelebrationDismissed, title = GrowthHomeTexts.CELEBRATION_TITLE) {
-                    CheeringKkugi(Modifier.size(180.dp))
-                    GText(GrowthHomeTexts.celebrationSubtitle(content.workoutStreakWeeks))
-                    GButton("좋아요", onCelebrationDismissed, Modifier.fillMaxWidth())
+                    GBlockPath(
+                        content = content,
+                        walkFrom = uiState.walkFrom,
+                        onWalkFinished = onWalkFinished,
+                        height = pathHeight,
+                        onSelectBlock = { selectedDate = it.date.toString() },
+                    )
+                    Column(
+                        Modifier.onSizeChanged { belowHeight = with(density) { it.height.toDp() } }.padding(GTheme.spacing.gutter),
+                        verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
+                    ) {
+                        content.path.firstOrNull { it.date.toString() == selectedDate }?.let {
+                            GCallout(
+                                GrowthHomeTexts.blockDescription(it),
+                            )
+                        }
+                        GCard(Modifier.fillMaxWidth(), onClick = onOpenDietStreak, color = GTheme.colors.primarySoft) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+                            ) {
+                                GFlame(Modifier.testTag("growth-diet-flame"), color = GTheme.colors.primary)
+                                GText("식단 스트릭", style = GTheme.typography.label)
+                            }
+                            GText(GrowthHomeTexts.dietStreakValue(content.dietStreakDays), style = GTheme.typography.streak)
+                            GText(GrowthHomeTexts.dietStreakCaption(content.dietStreakDays))
+                            GText("자세히 보기 ›")
+                        }
+                        GCard(Modifier.fillMaxWidth(), onClick = onOpenWorkoutStreak, color = GTheme.colors.pinkSoft) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+                            ) {
+                                GIcon("dumb", null, Modifier.testTag("growth-workout-dumb"), tint = GTheme.colors.pink)
+                                GText("운동 스트릭", style = GTheme.typography.label)
+                            }
+                            GText(GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks), style = GTheme.typography.streak)
+                            GText(GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek))
+                            GText("자세히 보기 ›")
+                        }
+                        uiState.news?.let { news ->
+                            GNewsSection(news, onOpen = {
+                                onNewsDismissed()
+                                onOpenDietStreak()
+                            })
+                        }
+                        if (content.badges.isNotEmpty()) {
+                            GHomeBadgeSection(content.badges, onOpenBadges)
+                        }
+                        GButton(
+                            if (uiState.hasError) "다시 시도" else "새로고침",
+                            onRefresh,
+                            Modifier.padding(GTheme.spacing.gutter),
+                            enabled = !uiState.isLoading,
+                        )
+                    }
+                    if (uiState.celebrating && uiState.walkFrom == null) {
+                        DisposableEffect(Unit) { onDispose(onCelebrationDismissed) }
+                        GSheet(onDismiss = onCelebrationDismissed, title = GrowthHomeTexts.CELEBRATION_TITLE) {
+                            CheeringKkugi(Modifier.size(180.dp))
+                            GText(GrowthHomeTexts.celebrationSubtitle(content.workoutStreakWeeks))
+                            GButton("좋아요", onCelebrationDismissed, Modifier.fillMaxWidth())
+                        }
+                    }
                 }
             }
         }
-        GButton(
-            if (uiState.hasError) "다시 시도" else "새로고침",
-            onRefresh,
-            Modifier.padding(GTheme.spacing.gutter),
-            enabled = !uiState.isLoading,
-        )
     }
 }
 
@@ -336,6 +380,65 @@ private fun GHomeBadgeSection(
                 }
                 // 마지막 줄이 모자라면 빈 칸으로 채워 남은 뱃지가 넓어지지 않게 한다
                 repeat(BADGES_PER_ROW - row.size) { Box(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** G 색 토큰 사이를 오가는 뼈대로 길과 기록 카드의 자리를 보여 준다. */
+@Composable
+private fun GGrowthHomeLoading() {
+    val transition = rememberInfiniteTransition(label = "growth-loading")
+    val color by transition.animateColor(
+        // neutral과 line은 밝기 차가 3%도 안 돼 반짝임이 보이지 않는다. 흰 면까지 오가게 한다(리뷰 F2)
+        initialValue = GTheme.colors.line,
+        targetValue = GTheme.colors.surface,
+        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+        label = "growth-loading-color",
+    )
+    Column(
+        Modifier.semantics { contentDescription = "성장 기록을 불러오는 중이에요" },
+        verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(MIN_PATH_HEIGHT)
+                .background(GTheme.colors.sky)
+                .testTag("growth-loading-path"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(BLOCK_STEP - BLOCK_WIDTH)) {
+                repeat(4) {
+                    Box(Modifier.size(BLOCK_WIDTH, BLOCK_FACE_HEIGHT).background(color, CircleShape).testTag("growth-loading-block"))
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = GTheme.spacing.gutter),
+            horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+        ) {
+            repeat(2) {
+                Box(
+                    Modifier
+                        .weight(
+                            1f,
+                        ).height(96.dp)
+                        .background(color, RoundedCornerShape(GTheme.radius.field))
+                        .testTag("growth-loading-card"),
+                )
+            }
+        }
+        Column(Modifier.padding(horizontal = GTheme.spacing.gutter), verticalArrangement = Arrangement.spacedBy(GTheme.spacing.small)) {
+            repeat(2) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(
+                            0.8f,
+                        ).height(16.dp)
+                        .background(color, RoundedCornerShape(GTheme.radius.field))
+                        .testTag("growth-loading-caption"),
+                )
             }
         }
     }

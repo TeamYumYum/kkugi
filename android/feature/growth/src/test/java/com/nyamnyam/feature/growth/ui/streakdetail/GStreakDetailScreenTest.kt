@@ -17,6 +17,7 @@ import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.growth.data.model.GrowthSamples
 import com.nyamnyam.feature.growth.ui.badges.BadgeItem
 import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,6 +26,53 @@ import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 class GStreakDetailScreenTest {
+    @Test
+    fun showsWeekDateRange() {
+        val monday = LocalDate.of(2026, 12, 28)
+        val week = (0L..6L).map { StreakDay(monday.plusDays(it), StreakDayStatus.UNJUDGED) }
+        composeRule.setContent {
+            GTheme { GStreakDetailScreen(StreakDetailUiState(false, content.copy(week = week)), StreakType.DIET, {}, {}, {}) }
+        }
+        composeRule.onNodeWithText("2026-12-28 ~ 2027-01-03").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun showsWeekdayAndTodayLabel() {
+        val monday = LocalDate.of(2026, 11, 2)
+        val week =
+            (0L..6L).map {
+                StreakDay(monday.plusDays(it), if (it == 2L) StreakDayStatus.TODAY else StreakDayStatus.UNJUDGED)
+            }
+        composeRule.setContent {
+            GTheme { GStreakDetailScreen(StreakDetailUiState(false, content.copy(week = week)), StreakType.DIET, {}, {}, {}) }
+        }
+        // 날짜 칸은 clearAndSetSemantics로 안쪽 글자의 의미를 지운다. 그래서 칸의 설명으로 확인한다
+        listOf("월", "화", "수", "목", "금", "토", "일").forEachIndexed { index, weekday ->
+            val date = monday.plusDays(index.toLong())
+            val today = if (index == 2) ", 오늘" else ""
+            composeRule.onNodeWithContentDescription("$date $weekday$today", substring = true).assertExists()
+        }
+        composeRule.onAllNodesWithContentDescription(", 오늘", substring = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun showsSectionTitles() {
+        showScreen()
+        composeRule.onNodeWithText("지금 연속").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("이렇게 쌓이고 끊겨요").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun errorButtonSaysRetry() {
+        var retries = 0
+        composeRule.setContent {
+            GTheme { GStreakDetailScreen(StreakDetailUiState(false, hasError = true), StreakType.DIET, {}, {}, { retries++ }) }
+        }
+        composeRule.onNodeWithText("다시 시도").performScrollTo().performClick()
+        assertEquals(1, retries)
+        composeRule.onAllNodesWithText("새로고침").assertCountEquals(0)
+    }
+
     @get:Rule
     val composeRule = createComposeRule()
 
