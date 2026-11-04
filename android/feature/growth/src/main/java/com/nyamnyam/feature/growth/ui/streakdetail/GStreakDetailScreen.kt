@@ -16,14 +16,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
@@ -58,9 +63,20 @@ fun GStreakDetailScreen(
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // 앱바에 heading을 걸면 뒤로가기 버튼이 제목에 합쳐져 따로 누를 수 없다(설계 결정 8 이탈)
         GAppBar("스트릭", onBack = onBack)
-        Row(horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small)) {
-            StreakType.entries.forEach { type -> GChip(type.label, selectedType == type, { onSelect(type) }) }
+        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small)) {
+            StreakType.entries.forEach { type ->
+                GChip(
+                    type.label,
+                    selectedType == type,
+                    { onSelect(type) },
+                    Modifier.semantics {
+                        role = Role.Tab
+                        contentDescription = if (type == StreakType.DIET) "식단 스트릭 보기" else "운동 스트릭 보기"
+                    },
+                )
+            }
         }
         val content = uiState.content
         if (content == null) {
@@ -77,7 +93,7 @@ fun GStreakDetailScreen(
             if (uiState.hasError) GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요. 새로고침으로 다시 확인해 주세요.")
             val diet = selectedType == StreakType.DIET
             val current = if (diet) content.dietCurrent else content.workoutCurrent
-            GText("지금 연속", style = GTheme.typography.section)
+            GText("지금 연속", Modifier.semantics { heading() }, style = GTheme.typography.section)
             GFlame(Modifier.size(84.dp), color = if (diet) GTheme.colors.primary else GTheme.colors.pink)
             GText("$current${selectedType.unit}째", style = GTheme.typography.streak)
             GText(
@@ -98,7 +114,7 @@ fun GStreakDetailScreen(
             if (diet && content.dietMilestones.isNotEmpty()) DietMilestones(content.dietMilestones)
             Box(Modifier.fillMaxWidth().height(8.dp).background(GTheme.colors.line))
             if (diet) {
-                GText("이번 주 식단 기록", style = GTheme.typography.section)
+                GText("이번 주 식단 기록", Modifier.semantics { heading() }, style = GTheme.typography.section)
                 if (content.week.isNotEmpty()) {
                     GText("${content.week.first().date} ~ ${content.week.last().date}", color = GTheme.colors.muted)
                 }
@@ -141,7 +157,7 @@ fun GStreakDetailScreen(
                 }
                 GText("오늘의 결과는 자정이 지난 뒤 반영돼요. 기록 없음은 아직 판정 결과가 없는 날이에요.", color = GTheme.colors.muted)
             }
-            GText("이렇게 쌓이고 끊겨요", style = GTheme.typography.section)
+            GText("이렇게 쌓이고 끊겨요", Modifier.semantics { heading() }, style = GTheme.typography.section)
             GCallout(
                 if (diet) {
                     "하루 목표를 달성하면 다음 날 1일이 쌓여요. 달성하지 못한 날이 지나면 0일부터 다시 시작해요. 최고 기록은 그대로 남아요."
@@ -162,7 +178,7 @@ private fun DietMilestones(badges: List<BadgeItem>) {
         Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
     ) {
-        GText("식단 마일스톤", style = GTheme.typography.section)
+        GText("식단 마일스톤", Modifier.semantics { heading() }, style = GTheme.typography.section)
         FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),

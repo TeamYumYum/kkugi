@@ -1,9 +1,18 @@
 package com.nyamnyam.feature.growth.ui.growthhome
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -11,6 +20,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.growth.data.model.GrowthSamples
 import com.nyamnyam.feature.growth.ui.badges.BadgeItem
@@ -37,6 +48,126 @@ class GGrowthHomeScreenTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun celebrationCoversContent() {
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(
+                        content = GrowthSamples.ongoing.toContent().copy(workoutAchievedThisWeek = true, workoutStreakWeeks = 1),
+                        celebrating = true,
+                    ),
+                    onRefresh = {},
+                )
+            }
+        }
+        val overlay = composeRule.onNodeWithTag("growth-celebration-overlay")
+        overlay.assertIsDisplayed()
+        assertEquals(composeRule.onNodeWithTag("growth-home-content").getBoundsInRoot(), overlay.getBoundsInRoot())
+        composeRule
+            .onNodeWithTag("growth-celebration-kkugi", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertWidthIsEqualTo(220.dp)
+        composeRule
+            .onNodeWithText(GrowthHomeTexts.CELEBRATION_TITLE, useUnmergedTree = true)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
+        // 덮개 뒤 카드가 낭독되면 축하 중에도 가려진 본문으로 이동할 수 있으므로 제외를 확인한다.
+        composeRule.onAllNodesWithContentDescription("식단 스트릭", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun tappingOverlayDismissesCelebration() {
+        var dismissed = 0
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(
+                        content = GrowthSamples.ongoing.toContent().copy(workoutAchievedThisWeek = true, workoutStreakWeeks = 1),
+                        celebrating = true,
+                    ),
+                    onRefresh = {},
+                    onCelebrationDismissed = { dismissed++ },
+                )
+            }
+        }
+        composeRule.onNodeWithTag("growth-celebration-overlay").performTouchInput { click(Offset(1f, 1f)) }
+        assertEquals(1, dismissed)
+        composeRule.onNodeWithText(GrowthHomeTexts.CELEBRATION_TITLE, useUnmergedTree = true).performTouchInput { click() }
+        assertEquals(2, dismissed)
+        composeRule.onNodeWithText("좋아요").performClick()
+        assertEquals(3, dismissed)
+    }
+
+    /**
+     * 축하를 띄운 채 화면을 떠나도 닫힌 것으로 처리한다. 처리하지 않으면 다시 들어올 때 같은 축하가 또 뜬다.
+     * 뒤로 가기도 같은 콜백을 쓰지만 단위 테스트에서는 뒤로 가기를 전달할 수 없어 화면 이탈만 확인한다(리뷰 F2).
+     */
+    @Test
+    fun leavingScreenDismissesCelebration() {
+        var dismissed = 0
+        val onScreen = mutableStateOf(true)
+        composeRule.setContent {
+            GTheme {
+                if (onScreen.value) {
+                    GGrowthHomeScreen(
+                        GrowthHomeUiState(
+                            content = GrowthSamples.ongoing.toContent().copy(workoutAchievedThisWeek = true, workoutStreakWeeks = 1),
+                            celebrating = true,
+                        ),
+                        onRefresh = {},
+                        onCelebrationDismissed = { dismissed++ },
+                    )
+                }
+            }
+        }
+        assertEquals(0, dismissed)
+        onScreen.value = false
+        composeRule.waitForIdle()
+        assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun cardsAnnounceAsButtons() {
+        val news = GrowthNews.DietStreakBroken(previousDays = 9)
+        var dietOpened = 0
+        var workoutOpened = 0
+        var newsDismissed = 0
+        val content = GrowthSamples.ongoing.toContent()
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(content = content, news = news),
+                    onRefresh = {},
+                    onOpenDietStreak = { dietOpened++ },
+                    onOpenWorkoutStreak = { workoutOpened++ },
+                    onNewsDismissed = { newsDismissed++ },
+                )
+            }
+        }
+        listOf(
+            GrowthHomeTexts.cardDescription(
+                "식단 스트릭",
+                GrowthHomeTexts.dietStreakValue(content.dietStreakDays),
+                GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
+            ),
+            GrowthHomeTexts.cardDescription(
+                "운동 스트릭",
+                GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks),
+                GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
+            ),
+            GrowthHomeTexts.newsDescription(news),
+        ).forEach { description ->
+            composeRule
+                .onNodeWithContentDescription(description)
+                .performScrollTo()
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+                .performClick()
+        }
+        assertEquals(2, dietOpened)
+        assertEquals(1, workoutOpened)
+        assertEquals(1, newsDismissed)
+    }
 
     private val badges =
         listOf(
@@ -111,13 +242,13 @@ class GGrowthHomeScreenTest {
         show(news = news, onOpenDietStreak = { opened++ }, onNewsDismissed = { dismissed++ })
         composeRule.onNodeWithText(GrowthHomeTexts.NEWS_SECTION_TITLE).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(GrowthHomeTexts.NEWS_SECTION_HINT).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(GrowthHomeTexts.newsTitle(news)).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription(GrowthHomeTexts.newsDescription(news)).performScrollTo().performClick()
         assertEquals(1, opened)
         assertEquals(1, dismissed)
     }
 
     @Test
-    fun newsKindChangesIcon() {
+    fun newsKindChangesDescription() {
         val news = mutableStateOf<GrowthNews>(GrowthNews.DietStreakBroken(previousDays = 9))
         composeRule.setContent {
             GTheme {
@@ -127,18 +258,35 @@ class GGrowthHomeScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithTag("growth-news-leaf", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithTag("growth-news-trophy", useUnmergedTree = true).assertCountEquals(0)
+        // 카드 안의 의미를 하나로 합쳤으므로 내부 아이콘 대신 소식 전체 설명으로 상태 전환을 확인한다.
+        composeRule.onNodeWithContentDescription(GrowthHomeTexts.newsDescription(news.value)).performScrollTo().assertIsDisplayed()
         composeRule.runOnIdle { news.value = GrowthNews.DietNewRecord }
-        composeRule.onNodeWithTag("growth-news-trophy", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithTag("growth-news-leaf", useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onNodeWithContentDescription(GrowthHomeTexts.newsDescription(news.value)).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription(GrowthHomeTexts.newsDescription(GrowthNews.DietStreakBroken(9))).assertCountEquals(0)
     }
 
     @Test
-    fun streakCardsShowIcons() {
+    fun streakCardsDescribeTheirValues() {
         show()
-        composeRule.onNodeWithTag("growth-diet-flame", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("growth-workout-dumb", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        val content = GrowthSamples.ongoing.toContent()
+        composeRule
+            .onNodeWithContentDescription(
+                GrowthHomeTexts.cardDescription(
+                    "식단 스트릭",
+                    GrowthHomeTexts.dietStreakValue(content.dietStreakDays),
+                    GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
+                ),
+            ).performScrollTo()
+            .assertIsDisplayed()
+        composeRule
+            .onNodeWithContentDescription(
+                GrowthHomeTexts.cardDescription(
+                    "운동 스트릭",
+                    GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks),
+                    GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
+                ),
+            ).performScrollTo()
+            .assertIsDisplayed()
     }
 
     // 리뷰 F1. 서버가 주는 뱃지는 여덟 개다. 한 줄에 다 놓으면 칸이 40dp가 되므로 네 개씩 끊는다

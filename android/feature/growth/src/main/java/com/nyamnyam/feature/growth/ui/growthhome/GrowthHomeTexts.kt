@@ -94,11 +94,17 @@ internal object GrowthHomeTexts {
             "이번 주 운동 목표 달성".takeIf { content.workoutAchievedThisWeek },
         ).joinToString(". ")
 
-    /** 숫자 카드를 눌렀을 때 열리는 상세를 함께 알려 주는 설명. 예: "식단 스트릭 7일째, 자세히 보기". */
+    /**
+     * 숫자 카드를 눌렀을 때 열리는 상세를 함께 알려 주는 설명. 예: "식단 스트릭 7일째, 자세히 보기".
+     *
+     * @param caption 카드 안의 목표 안내. G 화면은 칸 안의 의미를 지우므로 이 문장을 설명에 넣어야 들린다(리뷰 F1).
+     *   옛 화면은 자식 글자가 그대로 읽히므로 넘기지 않는다
+     */
     fun cardDescription(
         title: String,
         value: String,
-    ): String = "$title $value, 자세히 보기"
+        caption: String? = null,
+    ): String = if (caption == null) "$title $value, 자세히 보기" else "$title $value. $caption 자세히 보기"
 
     /** 새 소식 자리의 제목과, 한 번 열면 사라진다는 안내(플랜 S15P31E101-260 설계 결정 6) */
     const val NEWS_SECTION_TITLE = "새 소식"

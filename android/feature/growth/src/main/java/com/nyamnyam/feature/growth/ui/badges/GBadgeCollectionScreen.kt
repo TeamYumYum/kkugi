@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GCallout
@@ -46,19 +48,21 @@ fun GBadgeCollectionScreen(
             .padding(GTheme.spacing.gutter),
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
     ) {
-        GAppBar("뱃지", onBack = onBack)
+        // 앱바에 heading을 걸면 뒤로가기 버튼이 제목에 합쳐져 따로 누를 수 없다(설계 결정 8 이탈)
+        GAppBar(BadgeTexts.COLLECTION_TITLE, onBack = onBack)
         // PR 뱃지는 종류가 보류라 아직 보여 주지 않는다(Q-GROWTH-07)
         val badges = uiState.badges?.filter { it.category != "PR" }
         if (badges == null) {
             if (uiState.hasError) GText("뱃지를 불러오지 못했어요.") else CircularProgressIndicator()
         } else {
-            if (uiState.hasError) GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요.")
-            GText(BadgeTexts.sectionTitle(earnedCount(badges)), style = GTheme.typography.section)
+            if (uiState.hasError) GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요. 새로고침으로 다시 확인해 주세요.")
+            GText(BadgeTexts.sectionTitle(earnedCount(badges)), Modifier.semantics { heading() }, style = GTheme.typography.section)
             if (badges.isEmpty()) GText(BadgeTexts.COLLECTION_EMPTY)
             badges.groupBy { it.category }.forEach { (category, group) ->
                 BadgeSection(category = category, group = group)
             }
-            GCallout("기록을 쌓으면 뱃지를 받을 수 있어요. 받은 뱃지는 스트릭이 끊겨도 남아요.")
+            GText("뱃지는 이렇게 받아요", Modifier.semantics { heading() }, style = GTheme.typography.section)
+            GCallout(BadgeTexts.COLLECTION_HINT)
         }
         GButton(if (uiState.hasError) "다시 시도" else "새로고침", onRefresh, enabled = !uiState.isLoading)
     }
@@ -71,7 +75,7 @@ private fun BadgeSection(
     group: List<BadgeItem>,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        GText(sectionName(category), style = GTheme.typography.section, modifier = Modifier.weight(1f))
+        GText(sectionName(category), style = GTheme.typography.section, modifier = Modifier.weight(1f).semantics { heading() })
         GText("${earnedCount(group)} / ${group.size}", style = GTheme.typography.caption, color = GTheme.colors.muted)
     }
     group.chunked(COLUMNS).forEach { row ->

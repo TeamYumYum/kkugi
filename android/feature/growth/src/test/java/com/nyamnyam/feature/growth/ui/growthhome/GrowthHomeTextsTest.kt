@@ -66,6 +66,11 @@ class GrowthHomeTextsTest {
             GrowthHomeTexts.pathDescription(content.copy(dietStreakDays = 0, workoutAchievedThisWeek = false)),
         )
         assertEquals("식단 스트릭 7일째, 자세히 보기", GrowthHomeTexts.cardDescription("식단 스트릭", "7일째"))
+        // G 화면은 칸 안의 의미를 지우므로 목표 안내를 설명에 넣는다. 넣지 않으면 다음 목표를 들을 수 없다(리뷰 F1)
+        assertEquals(
+            "식단 스트릭 7일째. 오늘 목표를 지키면 8일째가 돼요. 자세히 보기",
+            GrowthHomeTexts.cardDescription("식단 스트릭", "7일째", GrowthHomeTexts.dietStreakCaption(7)),
+        )
     }
 
     // 플랜 S15P31E101-260 T18. 새 최고 기록 소식에는 최고 기록 숫자를 쓰지 않는다. 최고 기록은 스트릭 상세에만 둔다(Q-GROWTH-05, 설계 결정 5)
