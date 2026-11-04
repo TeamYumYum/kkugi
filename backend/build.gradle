@@ -53,7 +53,9 @@ dependencies {
     annotationProcessor 'org.projectlombok:lombok'
     runtimeOnly 'com.mysql:mysql-connector-j'
     // /actuator/prometheus 지표 노출. 버전은 Boot BOM이 관리한다
-    runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
+    // exemplar용 SpanContext를 컴파일 시점에 참조한다
+    implementation 'io.micrometer:micrometer-registry-prometheus'
+    implementation 'io.opentelemetry:opentelemetry-api'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'

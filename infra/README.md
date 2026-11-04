@@ -124,7 +124,15 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
 - 대시보드는 여섯 개다.
   - `꾸기 데이터 서버`는 아래 데이터 서버 관측 항목에서 설명한다.
   - `JVM (Micrometer)`는 grafana.com 커뮤니티 대시보드 4701 revision 10을 그대로 들여온 것이다. JVM 메모리·GC·스레드를 본다. 앱은 metric의 `application` 태그로 고른다.
-  - `꾸기 backend`는 직접 만든 것이다. 경로별 요청량, p95·p99 응답 시간, 5xx 비율, HikariCP 연결과 backend 로그(trace_id → Tempo 이동)를 본다.
+  - `꾸기 backend`는 직접 만든 것이다. API별 p95, 전체 p95·p99, 느린 요청, DB 쿼리 p95를 본다.
+    API별 p95는 `/api/` 경로만 그린다. 선을 누르면 나오는 링크로 해당 API의 느린 요청을 Tempo에서 검색한다. 기준 시간은 `slow_ms`이며 기본값은 300ms다.
+    느린 요청 표는 최신 20건을 표시한다. trace ID를 누르면 추적이 열린다.
+    DB 쿼리 p95는 SQL 원문 대신 `db.operation`·`db.sql.table`로 묶는다.
+    작업 이름이 없는 DB span은 뺀다. Tempo 지표의 분위수는 2의 거듭제곱 경계로 근사한 값이라 정밀한 p95가 아니다.
+    경로별 요청량, 5xx 비율, HikariCP 연결과 backend 로그도 본다. 대시보드 링크에서 Traces Drilldown을 연다.
+    exemplar(지표에 붙은 추적 참조)는 현재 표본 span이 있을 때만 붙는다.
+    OpenMetrics → Alloy remote write → Prometheus exemplar 저장소 → Grafana → Tempo 순서로 이동한다.
+    API별 p95의 exemplar 점을 누르면 해당 추적이 열린다.
   - `harness AgentOps`는 ai-dev-harness `core/observability`의 키트 0.4.1 수집·차단 진단 대시보드를 바탕으로 한다. AI 에이전트의 사람(`member`)별 시간당 토큰, 수집 상태, hooks 개입과 검증, 추정 비용을 본다.
   - `harness 팀 사용량`(`harness-agentops-normalized.json`)은 키트 0.4.1 대시보드를 그대로 쓴다. 공통 텔레메트리 v2로 두 도구의 토큰과 추정 비용을 사람·일별로 본다.
   - `harness 실행 근거`(`harness-evidence.json`)는 실행 근거 기록을 본다. [실행 근거 Runbook](../docs/operations/runbooks/agentops-evidence.md)이 설명한다.

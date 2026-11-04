@@ -12,16 +12,20 @@
 
 // ---------- 지표 ----------
 prometheus.scrape "backend" {
-  targets         = [{ "__address__" = "backend:8081" }]
-  job_name        = "backend"
-  metrics_path    = "/actuator/prometheus"
-  scrape_interval = "15s"
-  forward_to      = [prometheus.remote_write.local.receiver]
+  targets          = [{ "__address__" = "backend:8081" }]
+  job_name         = "backend"
+  metrics_path     = "/actuator/prometheus"
+  scrape_interval  = "15s"
+  // v1.20.1 기본 순서를 명시한다. OpenMetrics로 exemplar를 수집한다.
+  scrape_protocols = ["OpenMetricsText1.0.0", "OpenMetricsText0.0.1", "PrometheusText1.0.0", "PrometheusText0.0.4"]
+  forward_to       = [prometheus.remote_write.local.receiver]
 }
 
 prometheus.remote_write "local" {
   endpoint {
     url = coalesce(sys.env("ALLOY_PROMETHEUS_URL"), "http://prometheus:9090/api/v1/write")
+    // v1.20.1 기본값 true를 명시해 exemplar 전송 경로를 드러낸다.
+    send_exemplars = true
   }
 }
 
