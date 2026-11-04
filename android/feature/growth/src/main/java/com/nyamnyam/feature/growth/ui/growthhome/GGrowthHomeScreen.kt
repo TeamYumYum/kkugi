@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.growth.ui.growthhome
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -10,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,7 +44,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -56,7 +61,6 @@ import com.nyamnyam.designsystem.g.GCallout
 import com.nyamnyam.designsystem.g.GCard
 import com.nyamnyam.designsystem.g.GFlame
 import com.nyamnyam.designsystem.g.GIcon
-import com.nyamnyam.designsystem.g.GSheet
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.growth.ui.badges.BadgeItem
@@ -188,108 +192,198 @@ fun GGrowthHomeScreen(
     onBack: () -> Unit = {},
 ) {
     var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
-    Column(
-        modifier.fillMaxSize().background(GTheme.colors.background),
-        verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
-    ) {
-        GAppBar("성장 길", onBack = onBack)
-        val density = LocalDensity.current
-        var belowHeight by remember { mutableStateOf<Dp?>(null) }
-        var calloutHeight by remember { mutableStateOf(0.dp) }
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-            val pathHeight = blockPathHeight(maxHeight, belowHeight?.plus(if (uiState.hasError) calloutHeight else 0.dp))
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                val content = uiState.content
-                if (content == null) {
-                    if (uiState.hasError) {
-                        // 옛 화면의 느낌표 원을 되살린다. G 아이콘 세트에 느낌표가 없어 글리프로 그린다(리뷰 F1)
-                        Box(
-                            Modifier
-                                .padding(GTheme.spacing.gutter)
-                                .size(GTheme.spacing.xlarge)
-                                .background(GTheme.colors.neutral, CircleShape)
-                                .semantics { contentDescription = "오류" },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            GText("!", style = GTheme.typography.section, color = GTheme.colors.danger)
+    val content = uiState.content
+    val showCelebration = content != null && uiState.celebrating && uiState.walkFrom == null
+    Box(modifier.fillMaxSize().testTag("growth-home-content")) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(GTheme.colors.background)
+                .then(if (showCelebration) Modifier.clearAndSetSemantics { } else Modifier),
+            verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
+        ) {
+            // 앱바 제목에는 heading 표식을 두지 않는다. GAppBar의 Row에 걸면 뒤로가기 버튼까지 한 노드로 합쳐져
+            // 화면 읽기 도구가 뒤로가기를 따로 누를 수 없다. 제목만 표시하려면 :designsystem을 고쳐야 한다
+            GAppBar("성장 길", onBack = onBack)
+            val density = LocalDensity.current
+            var belowHeight by remember { mutableStateOf<Dp?>(null) }
+            var calloutHeight by remember { mutableStateOf(0.dp) }
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val pathHeight = blockPathHeight(maxHeight, belowHeight?.plus(if (uiState.hasError) calloutHeight else 0.dp))
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    if (content == null) {
+                        if (uiState.hasError) {
+                            // 옛 화면의 느낌표 원을 되살린다. G 아이콘 세트에 느낌표가 없어 글리프로 그린다(리뷰 F1)
+                            Box(
+                                Modifier
+                                    .padding(GTheme.spacing.gutter)
+                                    .size(GTheme.spacing.xlarge)
+                                    .background(GTheme.colors.neutral, CircleShape)
+                                    .semantics { contentDescription = "오류" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                GText("!", style = GTheme.typography.section, color = GTheme.colors.danger)
+                            }
+                            GText("성장 기록을 불러오지 못했어요")
+                            GButton("다시 시도", onRefresh, Modifier.padding(GTheme.spacing.gutter), enabled = !uiState.isLoading)
+                        } else {
+                            GGrowthHomeLoading()
                         }
-                        GText("성장 기록을 불러오지 못했어요")
-                        GButton("다시 시도", onRefresh, Modifier.padding(GTheme.spacing.gutter), enabled = !uiState.isLoading)
                     } else {
-                        GGrowthHomeLoading()
-                    }
-                } else {
-                    if (uiState.hasError) {
-                        Box(Modifier.onSizeChanged { calloutHeight = with(density) { it.height.toDp() } }) {
-                            GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요.")
-                        }
-                    }
-                    GBlockPath(
-                        content = content,
-                        walkFrom = uiState.walkFrom,
-                        onWalkFinished = onWalkFinished,
-                        height = pathHeight,
-                        onSelectBlock = { selectedDate = it.date.toString() },
-                    )
-                    Column(
-                        Modifier.onSizeChanged { belowHeight = with(density) { it.height.toDp() } }.padding(GTheme.spacing.gutter),
-                        verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
-                    ) {
-                        content.path.firstOrNull { it.date.toString() == selectedDate }?.let {
-                            GCallout(
-                                GrowthHomeTexts.blockDescription(it),
-                            )
-                        }
-                        GCard(Modifier.fillMaxWidth(), onClick = onOpenDietStreak, color = GTheme.colors.primarySoft) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
-                            ) {
-                                GFlame(Modifier.testTag("growth-diet-flame"), color = GTheme.colors.primary)
-                                GText("식단 스트릭", style = GTheme.typography.label)
+                        if (uiState.hasError) {
+                            Box(Modifier.onSizeChanged { calloutHeight = with(density) { it.height.toDp() } }) {
+                                GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요. 새로고침으로 다시 확인해 주세요.")
                             }
-                            GText(GrowthHomeTexts.dietStreakValue(content.dietStreakDays), style = GTheme.typography.streak)
-                            GText(GrowthHomeTexts.dietStreakCaption(content.dietStreakDays))
-                            GText("자세히 보기 ›")
                         }
-                        GCard(Modifier.fillMaxWidth(), onClick = onOpenWorkoutStreak, color = GTheme.colors.pinkSoft) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
-                            ) {
-                                GIcon("dumb", null, Modifier.testTag("growth-workout-dumb"), tint = GTheme.colors.pink)
-                                GText("운동 스트릭", style = GTheme.typography.label)
-                            }
-                            GText(GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks), style = GTheme.typography.streak)
-                            GText(GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek))
-                            GText("자세히 보기 ›")
-                        }
-                        uiState.news?.let { news ->
-                            GNewsSection(news, onOpen = {
-                                onNewsDismissed()
-                                onOpenDietStreak()
-                            })
-                        }
-                        if (content.badges.isNotEmpty()) {
-                            GHomeBadgeSection(content.badges, onOpenBadges)
-                        }
-                        GButton(
-                            if (uiState.hasError) "다시 시도" else "새로고침",
-                            onRefresh,
-                            Modifier.padding(GTheme.spacing.gutter),
-                            enabled = !uiState.isLoading,
+                        GBlockPath(
+                            content = content,
+                            walkFrom = uiState.walkFrom,
+                            onWalkFinished = onWalkFinished,
+                            height = pathHeight,
+                            onSelectBlock = { selectedDate = it.date.toString() },
                         )
-                    }
-                    if (uiState.celebrating && uiState.walkFrom == null) {
-                        DisposableEffect(Unit) { onDispose(onCelebrationDismissed) }
-                        GSheet(onDismiss = onCelebrationDismissed, title = GrowthHomeTexts.CELEBRATION_TITLE) {
-                            CheeringKkugi(Modifier.size(180.dp))
-                            GText(GrowthHomeTexts.celebrationSubtitle(content.workoutStreakWeeks))
-                            GButton("좋아요", onCelebrationDismissed, Modifier.fillMaxWidth())
+                        Column(
+                            Modifier.onSizeChanged { belowHeight = with(density) { it.height.toDp() } }.padding(GTheme.spacing.gutter),
+                            verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
+                        ) {
+                            content.path.firstOrNull { it.date.toString() == selectedDate }?.let {
+                                GCallout(
+                                    GrowthHomeTexts.blockDescription(it),
+                                )
+                            }
+                            GCard(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable(role = Role.Button, onClick = onOpenDietStreak)
+                                    .clearAndSetSemantics {
+                                        role = Role.Button
+                                        contentDescription =
+                                            // 칸 안의 의미를 지우므로 목표 안내도 설명에 넣는다.
+                                            // 넣지 않으면 화면 읽기 사용자가 다음 목표를 전혀 들을 수 없다(리뷰 F1)
+                                            GrowthHomeTexts.cardDescription(
+                                                "식단 스트릭",
+                                                GrowthHomeTexts.dietStreakValue(content.dietStreakDays),
+                                                GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
+                                            )
+                                    },
+                                color = GTheme.colors.primarySoft,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+                                ) {
+                                    GFlame(Modifier.testTag("growth-diet-flame"), color = GTheme.colors.primary)
+                                    GText("식단 스트릭", style = GTheme.typography.label)
+                                }
+                                GText(GrowthHomeTexts.dietStreakValue(content.dietStreakDays), style = GTheme.typography.streak)
+                                GText(GrowthHomeTexts.dietStreakCaption(content.dietStreakDays))
+                                GText("자세히 보기 ›")
+                            }
+                            GCard(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable(role = Role.Button, onClick = onOpenWorkoutStreak)
+                                    .clearAndSetSemantics {
+                                        role = Role.Button
+                                        contentDescription =
+                                            // 칸 안의 의미를 지우므로 목표 안내도 설명에 넣는다.
+                                            // 넣지 않으면 화면 읽기 사용자가 다음 목표를 전혀 들을 수 없다(리뷰 F1)
+                                            GrowthHomeTexts.cardDescription(
+                                                "운동 스트릭",
+                                                GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks),
+                                                GrowthHomeTexts.workoutStreakCaption(
+                                                    content.workoutStreakWeeks,
+                                                    content.workoutAchievedThisWeek,
+                                                ),
+                                            )
+                                    },
+                                color = GTheme.colors.pinkSoft,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+                                ) {
+                                    GIcon("dumb", null, Modifier.testTag("growth-workout-dumb"), tint = GTheme.colors.pink)
+                                    GText("운동 스트릭", style = GTheme.typography.label)
+                                }
+                                GText(GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks), style = GTheme.typography.streak)
+                                GText(GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek))
+                                GText("자세히 보기 ›")
+                            }
+                            uiState.news?.let { news ->
+                                GNewsSection(news, onOpen = {
+                                    onNewsDismissed()
+                                    onOpenDietStreak()
+                                })
+                            }
+                            if (content.badges.isNotEmpty()) {
+                                GHomeBadgeSection(content.badges, onOpenBadges)
+                            }
+                            GButton(
+                                if (uiState.hasError) "다시 시도" else "새로고침",
+                                onRefresh,
+                                Modifier.padding(GTheme.spacing.gutter),
+                                enabled = !uiState.isLoading,
+                            )
                         }
                     }
                 }
             }
+        }
+        if (showCelebration) {
+            GWeeklyCelebration(weeks = checkNotNull(content).workoutStreakWeeks, onDismiss = onCelebrationDismissed)
+        }
+    }
+}
+
+/** 스크롤 위치와 관계없이 축하가 본문 전체를 덮어야 하므로 스크롤 밖에 둔다. */
+@Composable
+private fun GWeeklyCelebration(
+    weeks: Int,
+    onDismiss: () -> Unit,
+) {
+    BackHandler(onBack = onDismiss)
+    DisposableEffect(Unit) { onDispose(onDismiss) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .testTag("growth-celebration-overlay")
+            .background(GTheme.colors.scrim)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClickLabel = "축하 닫기",
+                role = Role.Button,
+                onClick = onDismiss,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.padding(GTheme.spacing.gutter).verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
+        ) {
+            CheeringKkugi(Modifier.size(220.dp).testTag("growth-celebration-kkugi"))
+            // 본문의 숫자가 축하 문장과 겹쳐 읽히지 않도록 글자 뒤에도 덮개를 둔다.
+            Column(
+                Modifier.background(GTheme.colors.scrim, RoundedCornerShape(GTheme.radius.card)).padding(GTheme.spacing.gap),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+            ) {
+                GText(
+                    GrowthHomeTexts.CELEBRATION_TITLE,
+                    Modifier.semantics { heading() },
+                    style = GTheme.typography.title,
+                    color = GTheme.colors.surface,
+                    textAlign = TextAlign.Center,
+                )
+                GText(
+                    GrowthHomeTexts.celebrationSubtitle(weeks),
+                    color = GTheme.colors.surface,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            GButton("좋아요", onDismiss)
         }
     }
 }
@@ -301,10 +395,18 @@ private fun GNewsSection(
     onOpen: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        GText(GrowthHomeTexts.NEWS_SECTION_TITLE, Modifier.weight(1f), style = GTheme.typography.section)
+        GText(GrowthHomeTexts.NEWS_SECTION_TITLE, Modifier.weight(1f).semantics { heading() }, style = GTheme.typography.section)
         GText(GrowthHomeTexts.NEWS_SECTION_HINT, style = GTheme.typography.caption, color = GTheme.colors.muted)
     }
-    GCard(Modifier.fillMaxWidth(), onClick = onOpen) {
+    GCard(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onOpen)
+            .clearAndSetSemantics {
+                role = Role.Button
+                contentDescription = GrowthHomeTexts.newsDescription(news)
+            },
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
@@ -348,7 +450,11 @@ private fun GHomeBadgeSection(
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            GText(BadgeTexts.sectionTitle(earnedCount(badges)), Modifier.weight(1f), style = GTheme.typography.section)
+            GText(
+                BadgeTexts.sectionTitle(earnedCount(badges)),
+                Modifier.weight(1f).semantics { heading() },
+                style = GTheme.typography.section,
+            )
             Row(
                 Modifier
                     .defaultMinSize(minHeight = GTheme.spacing.touchTarget)

@@ -6,6 +6,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -75,6 +77,25 @@ class GStreakDetailScreenTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun tabsAnnounceMeaning() {
+        showScreen()
+        composeRule.onNodeWithContentDescription("식단 스트릭 보기").assertIsSelected()
+        composeRule
+            .onNodeWithContentDescription("운동 스트릭 보기")
+            .assertIsNotSelected()
+            .performClick()
+            .assertIsSelected()
+        composeRule.onNodeWithContentDescription("식단 스트릭 보기").assertIsNotSelected()
+        composeRule.onNodeWithText("최고 기록 ${content.workoutBest}주").performScrollTo().assertIsDisplayed()
+        composeRule
+            .onNodeWithContentDescription("식단 스트릭 보기")
+            .performScrollTo()
+            .performClick()
+            .assertIsSelected()
+        composeRule.onNodeWithText("최고 기록 ${content.dietBest}일").performScrollTo().assertIsDisplayed()
+    }
 
     private val milestones =
         listOf(3, 7, 30, 100).mapIndexed { index, days ->

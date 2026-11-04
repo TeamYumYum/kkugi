@@ -3,6 +3,9 @@ package com.nyamnyam.feature.growth.ui.badges
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
@@ -25,6 +28,38 @@ import java.time.LocalDate
 class GBadgeCollectionScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun showsCollectionTitleAndHint() {
+        composeRule.setContent {
+            GTheme { GBadgeCollectionScreen(BadgeCollectionUiState(false, GrowthSamples.ongoing.toBadges()), {}, {}) }
+        }
+        // 앱바 제목에는 heading을 두지 않는다. GAppBar에 걸면 뒤로가기 버튼이 한 노드로 합쳐진다
+        composeRule.onNodeWithText(BadgeTexts.COLLECTION_TITLE).assertIsDisplayed()
+        composeRule
+            .onNodeWithText("뱃지는 이렇게 받아요")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
+        composeRule.onNodeWithText(BadgeTexts.COLLECTION_HINT).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun staleValueTellsHowToRetry() {
+        var refreshed = 0
+        composeRule.setContent {
+            GTheme {
+                GBadgeCollectionScreen(BadgeCollectionUiState(false, GrowthSamples.ongoing.toBadges(), true), {}, { refreshed++ })
+            }
+        }
+        composeRule
+            .onNodeWithText(
+                "최신 기록을 불러오지 못해 이전 값을 보여 드려요. 새로고침으로 다시 확인해 주세요.",
+            ).performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("다시 시도").performScrollTo().performClick()
+        assertEquals(1, refreshed)
+    }
 
     @Test
     fun serverBadgesAndRetry() {
