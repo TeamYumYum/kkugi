@@ -13,7 +13,6 @@ from app.schemas.common import ErrorResponse
 _STUBS = [
     ("/ai/meal", "AI Meal", "식사 분석·추천(Meal 스토리)"),
     ("/ai/routine", "AI Routine", "루틴 생성·조정(Workout·Coaching 스토리)"),
-    ("/ai/plan", "AI Plan", "목표·식단 계획(Coaching 스토리)"),
     ("/ai/chat", "AI Chat", "RAG 채팅(최후순위, ADR-13 SSE)"),
 ]
 

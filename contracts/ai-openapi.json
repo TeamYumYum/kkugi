@@ -211,6 +211,48 @@
         }
       }
     },
+    "/ai/plan/weekly-adjust": {
+      "post": {
+        "tags": [
+          "AI Plan"
+        ],
+        "summary": "주간 목표 칼로리 조정: 기록으로 소모 칼로리를 추정해 새 목표와 근거를 돌려준다",
+        "description": "기록이 기준보다 적으면 HELD로 이전 목표와 추정을 그대로 돌려준다. 저장은 Spring이 한다.",
+        "operationId": "weekly_adjust_ai_plan_weekly_adjust_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeeklyAdjustRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyAdjustResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/ai/meal": {
       "post": {
         "tags": [
@@ -253,27 +295,6 @@
         }
       }
     },
-    "/ai/plan": {
-      "post": {
-        "tags": [
-          "AI Plan"
-        ],
-        "summary": "Not Implemented",
-        "operationId": "plan_not_implemented",
-        "responses": {
-          "501": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/ai/chat": {
       "post": {
         "tags": [
@@ -298,6 +319,89 @@
   },
   "components": {
     "schemas": {
+      "AdjustmentBasis": {
+        "properties": {
+          "avgIntakeKcal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avgintakekcal",
+            "description": "기록한 날의 평균 섭취. 유지면 null일 수 있다"
+          },
+          "loggedDays": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Loggeddays",
+            "description": "식사를 기록한 날 수"
+          },
+          "weighIns": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Weighins",
+            "description": "체중 기록 수"
+          },
+          "weightKgPerWeek": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weightkgperweek",
+            "description": "체중 기록의 최소제곱 기울기(kg/주). 계산하지 못했으면 null"
+          },
+          "estimatedTdeeKcal": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Estimatedtdeekcal",
+            "description": "새 추정 소모 칼로리"
+          },
+          "recommendedKcal": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Recommendedkcal",
+            "description": "이번 계산의 추천 목표. 직접 수정 범위(±20%)의 기준"
+          },
+          "holdReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "NOT_ENOUGH_RECORDS",
+                  "IMPLAUSIBLE_RECORDS"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdreason",
+            "description": "유지한 이유. 조정했으면 null"
+          },
+          "goalCheckNeeded": {
+            "type": "boolean",
+            "title": "Goalcheckneeded",
+            "description": "BMI 경계 때문에 유지 속도로 계산했다. 폰이 건강 목표 변경을 묻는다"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "loggedDays",
+          "weighIns",
+          "estimatedTdeeKcal",
+          "recommendedKcal",
+          "goalCheckNeeded"
+        ],
+        "title": "AdjustmentBasis"
+      },
       "Body_recognize_ai_vision_post": {
         "properties": {
           "image": {
@@ -323,6 +427,36 @@
         "type": "object",
         "title": "Body_recognize_ai_vision_post"
       },
+      "DailyIntake": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "kcal": {
+            "type": "integer",
+            "maximum": 30000.0,
+            "minimum": 0.0,
+            "title": "Kcal",
+            "description": "그날 섭취 합계"
+          },
+          "mealCount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Mealcount",
+            "description": "그날 기록한 식사 수. 0이면 기록 없는 날로 보고 계산에서 뺀다"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "date",
+          "kcal",
+          "mealCount"
+        ],
+        "title": "DailyIntake"
+      },
       "ErrorResponse": {
         "properties": {
           "detail": {
@@ -335,6 +469,31 @@
           "detail"
         ],
         "title": "ErrorResponse"
+      },
+      "EstimateState": {
+        "properties": {
+          "tdeeKcal": {
+            "type": "number",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Tdeekcal",
+            "description": "추정 소모 칼로리(kcal/일). 평균 운동 소모를 포함한다"
+          },
+          "variance": {
+            "type": "number",
+            "maximum": 10000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Variance",
+            "description": "추정의 불확실성(분산, kcal²)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tdeeKcal",
+          "variance"
+        ],
+        "title": "EstimateState"
       },
       "HTTPValidationError": {
         "properties": {
@@ -516,6 +675,49 @@
           "model"
         ],
         "title": "LastMealResponse"
+      },
+      "Profile": {
+        "properties": {
+          "gender": {
+            "type": "string",
+            "enum": [
+              "MALE",
+              "FEMALE"
+            ],
+            "title": "Gender"
+          },
+          "heightCm": {
+            "type": "number",
+            "maximum": 300.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Heightcm"
+          },
+          "weightKg": {
+            "type": "number",
+            "maximum": 300.0,
+            "minimum": 20.0,
+            "title": "Weightkg",
+            "description": "현재 몸무게. 가장 최근 체중 기록. 범위는 체중 기록과 같다(Q-COACH-15)"
+          },
+          "healthGoal": {
+            "type": "string",
+            "enum": [
+              "LOSE",
+              "MAINTAIN",
+              "GAIN"
+            ],
+            "title": "Healthgoal"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "gender",
+          "heightCm",
+          "weightKg",
+          "healthGoal"
+        ],
+        "title": "Profile"
       },
       "ValidationError": {
         "properties": {
@@ -715,6 +917,86 @@
           "candidates"
         ],
         "title": "VisionResponse"
+      },
+      "WeeklyAdjustRequest": {
+        "properties": {
+          "estimate": {
+            "$ref": "#/components/schemas/EstimateState",
+            "description": "지난주까지의 추정. 프로필이 바뀌었으면 Spring이 분산을 다시 키워 보낸다"
+          },
+          "previousTargetKcal": {
+            "type": "number",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Previoustargetkcal",
+            "description": "지금 열린 계획의 목표 칼로리. 변화폭 제한의 기준"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "intakes": {
+            "items": {
+              "$ref": "#/components/schemas/DailyIntake"
+            },
+            "type": "array",
+            "maxItems": 31,
+            "title": "Intakes",
+            "description": "지난 14일 하루 섭취. 기록 없는 날도 mealCount 0으로 넣는다"
+          },
+          "weights": {
+            "items": {
+              "$ref": "#/components/schemas/WeightPoint"
+            },
+            "type": "array",
+            "maxItems": 31,
+            "title": "Weights",
+            "description": "지난 14일 체중 기록"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "estimate",
+          "previousTargetKcal",
+          "profile",
+          "intakes",
+          "weights"
+        ],
+        "title": "WeeklyAdjustRequest"
+      },
+      "WeeklyAdjustResponse": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "ADJUSTED",
+              "HELD"
+            ],
+            "title": "Outcome"
+          },
+          "targetKcal": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Targetkcal",
+            "description": "새 목표 칼로리. 유지면 이전 목표와 같다"
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/EstimateState",
+            "description": "다음 주에 쓸 추정. 유지면 요청과 같다"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/AdjustmentBasis"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "outcome",
+          "targetKcal",
+          "estimate",
+          "basis"
+        ],
+        "title": "WeeklyAdjustResponse"
       },
       "WeeklyDiet": {
         "properties": {
@@ -1011,6 +1293,29 @@
           "level"
         ],
         "title": "WeeklyWorkout"
+      },
+      "WeightPoint": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "kg": {
+            "type": "number",
+            "maximum": 300.0,
+            "minimum": 20.0,
+            "title": "Kg",
+            "description": "범위는 체중 기록과 같다(Q-COACH-15)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "date",
+          "kg"
+        ],
+        "title": "WeightPoint"
       }
     }
   }
