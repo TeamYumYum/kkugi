@@ -23,6 +23,8 @@ class FakeHomeRepository(
     var streakError: Exception? = null,
     var calorieError: Exception? = null,
     var gate: CompletableDeferred<Unit>? = null,
+    var lastMeal: com.nyamnyam.feature.home.data.model.HomeLastMeal? = null,
+    var lastMealError: Exception? = null,
 ) : HomeRepository {
     /** [loadStreaks]가 불린 횟수 */
     var calls: Int = 0
@@ -31,6 +33,11 @@ class FakeHomeRepository(
     /** [loadTodayCalorie]가 불린 횟수 */
     var calorieCalls: Int = 0
         private set
+
+    override suspend fun loadLastMeal(): com.nyamnyam.feature.home.data.model.HomeLastMeal? {
+        lastMealError?.let { throw it }
+        return lastMeal
+    }
 
     override suspend fun loadStreaks(): HomeStreaks {
         calls++

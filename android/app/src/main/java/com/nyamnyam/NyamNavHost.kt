@@ -1,5 +1,6 @@
 package com.nyamnyam
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,8 +50,11 @@ import com.nyamnyam.feature.meal.ui.mealdetail.MealDetailRoute
 import com.nyamnyam.feature.meal.ui.mealedit.MealDeleteDialog
 import com.nyamnyam.feature.meal.ui.mealedit.MealEditNavigation
 import com.nyamnyam.feature.meal.ui.mealedit.MealEditRoute
+import com.nyamnyam.feature.meal.ui.mealentry.MealEntryFood
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryNavigation
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryRoute
+import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
+import com.nyamnyam.feature.meal.ui.mealentry.PrefilledMealEntryRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
 import com.nyamnyam.feature.meal.ui.mealphoto.MealPhotoNavigation
 import com.nyamnyam.feature.meal.ui.mealphoto.MealPhotoRoute
@@ -118,10 +122,8 @@ internal fun NyamNavHost(
     LaunchedEffect(authState, currentRoute) {
         if (AuthRouteGuard.redirectsToLogin(authState, currentRoute)) navController.navigateClearingBackStack("login")
     }
-    LaunchedEffect(authState, currentRoute, widgetDestination.route) {
-        val route = widgetDestination.take(authState, currentRoute) ?: return@LaunchedEffect
-        if (route == MainTabs.HOME_ROUTE && currentRoute == MainTabs.HOME_ROUTE) return@LaunchedEffect
-        if (WidgetDestination.keepsCurrentScreen(route, currentRoute)) return@LaunchedEffect
+    LaunchedEffect(authState, currentRoute, widgetDestination.route, widgetDestination.fromNotification) {
+        val route = widgetDestination.takeForNavigation(authState, currentRoute) ?: return@LaunchedEffect
         navController.navigateClearingBackStack(MainTabs.HOME_ROUTE)
         WidgetDestination.stackOf(route).forEach { step ->
             val tab = MainTabs.tabOf(step)
@@ -200,6 +202,20 @@ private fun NyamNavGraph(
                 onOpenWorkoutStreak = { navController.navigateFrom(entry, StreakDetailNavigation.WORKOUT_ROUTE) },
                 onOpenGrowth = { navController.navigateFrom(entry, "growth-home") },
                 onCaptureActionChanged = onHomeCaptureActionChanged,
+                onLastMeal = { food ->
+                    val n = food.nutritionPer100g
+                    val values =
+                        listOf(
+                            food.id.toString(),
+                            food.name,
+                            food.grams.toString(),
+                            n.kcal.toPlainString(),
+                            n.carbohydrateG.toPlainString(),
+                            n.proteinG.toPlainString(),
+                            n.fatG.toPlainString(),
+                        )
+                    navController.navigateFrom(entry, "last-meal-entry/" + values.joinToString("/") { Uri.encode(it) })
+                },
                 onOpenDevMenu =
                     if (BuildConfig.DEBUG) {
                         { navController.navigateFrom(entry, DEV_MENU_ROUTE) }
@@ -281,6 +297,40 @@ private fun NyamNavGraph(
                 onBack = { navController.popBackStackFrom(entry) },
                 onContinue = { navController.navigateFrom(entry, MealEntryNavigation.ROUTE) },
                 onDirectEntry = { navController.navigateFrom(entry, MealEntryNavigation.ROUTE) },
+            )
+        }
+        composable(
+            route = "last-meal-entry/{foodId}/{foodName}/{grams}/{kcal}/{carbohydrate}/{protein}/{fat}",
+            arguments =
+                listOf(
+                    navArgument("foodId") { type = NavType.LongType },
+                    navArgument("foodName") { type = NavType.StringType },
+                    navArgument("grams") { type = NavType.IntType },
+                    navArgument("kcal") { type = NavType.StringType },
+                    navArgument("carbohydrate") { type = NavType.StringType },
+                    navArgument("protein") { type = NavType.StringType },
+                    navArgument("fat") { type = NavType.StringType },
+                ),
+        ) { entry ->
+            val args = requireNotNull(entry.arguments)
+            val id = args.getLong("foodId")
+            PrefilledMealEntryRoute(
+                food =
+                    MealEntryFood(
+                        key = "catalog:$id",
+                        catalogId = id,
+                        name = requireNotNull(args.getString("foodName")),
+                        nutritionPer100g =
+                            MealNutrition(
+                                requireNotNull(args.getString("kcal")).toBigDecimal(),
+                                requireNotNull(args.getString("carbohydrate")).toBigDecimal(),
+                                requireNotNull(args.getString("protein")).toBigDecimal(),
+                                requireNotNull(args.getString("fat")).toBigDecimal(),
+                            ),
+                    ),
+                grams = args.getInt("grams"),
+                onBack = { navController.popBackStackFrom(entry) },
+                onDone = { navController.navigateClearingBackStack("home") },
             )
         }
         composable(route = MealEntryNavigation.ROUTE) { entry ->

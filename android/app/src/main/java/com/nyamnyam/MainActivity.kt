@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString(PENDING_WIDGET_ROUTE, widgetDestination.route)
+        outState.putString(PENDING_WIDGET_ROUTE, widgetDestination.savedValue)
         super.onSaveInstanceState(outState)
     }
 

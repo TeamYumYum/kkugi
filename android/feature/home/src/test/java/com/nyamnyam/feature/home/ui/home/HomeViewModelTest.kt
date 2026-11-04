@@ -4,6 +4,10 @@ import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.home.data.FakeHomeRepository
 import com.nyamnyam.feature.home.data.FakeHomeRepository.Companion.calorieOf
 import com.nyamnyam.feature.home.data.FakeHomeRepository.Companion.streaksAt
+import com.nyamnyam.feature.home.data.model.HomeLastMeal
+import com.nyamnyam.feature.home.data.model.HomeLastMealFood
+import com.nyamnyam.feature.home.data.model.HomeMealNutrition
+import com.nyamnyam.feature.home.data.model.LastMealStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,6 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import java.math.BigDecimal
 import java.time.Instant
 
 /**
@@ -38,6 +43,102 @@ class HomeViewModelTest {
 
     private val at1205 = Instant.parse("2026-10-21T03:05:00Z")
     private val at1240 = Instant.parse("2026-10-21T03:40:00Z")
+
+    private fun lastMeal(
+        status: LastMealStatus = LastMealStatus.RECOMMENDED,
+        hidden: Boolean = false,
+    ): HomeLastMeal {
+        val per100 = HomeMealNutrition(BigDecimal("140"), BigDecimal("20"), BigDecimal("5"), BigDecimal("4"))
+        val portion = HomeMealNutrition(BigDecimal("350"), BigDecimal("50"), BigDecimal("12.5"), BigDecimal("10"))
+        return HomeLastMeal(status, hidden, HomeLastMealFood(42, "김밥", 250, portion, per100), "부족한 영양 보충")
+    }
+
+    @Test
+    fun lastMealRecommended() =
+        runTest {
+            val recommendation = lastMeal()
+            val repository = FakeHomeRepository(lastMeal = recommendation)
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+            assertEquals(recommendation, viewModel.uiState.value.lastMeal)
+            assertEquals(
+                "김밥",
+                viewModel.uiState.value.lastMeal
+                    ?.food
+                    ?.name,
+            )
+            assertEquals(
+                250,
+                viewModel.uiState.value.lastMeal
+                    ?.food
+                    ?.grams,
+            )
+            assertEquals(
+                BigDecimal("350"),
+                viewModel.uiState.value.lastMeal
+                    ?.food
+                    ?.nutrition
+                    ?.kcal,
+            )
+            assertEquals(
+                "부족한 영양 보충",
+                viewModel.uiState.value.lastMeal
+                    ?.reason,
+            )
+            repository.lastMeal = null
+            viewModel.onRefresh()
+            advanceUntilIdle()
+            assertNull(viewModel.uiState.value.lastMeal)
+        }
+
+    @Test
+    fun lastMealHiddenOrNotReady() =
+        runTest {
+            val repository = FakeHomeRepository(lastMeal = lastMeal(hidden = true))
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+            assertNull(viewModel.uiState.value.lastMeal)
+            repository.lastMeal = lastMeal(LastMealStatus.NOT_READY)
+            viewModel.onRefresh()
+            advanceUntilIdle()
+            assertNull(viewModel.uiState.value.lastMeal)
+        }
+
+    @Test
+    fun lastMealGoalMetAndUnavailable() =
+        runTest {
+            val repository = FakeHomeRepository(lastMeal = lastMeal(LastMealStatus.GOAL_MET))
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+            assertEquals(HomeTexts.LAST_MEAL_GOAL_MET, HomeTexts.lastMealMessage(requireNotNull(viewModel.uiState.value.lastMeal).status))
+            repository.lastMeal = lastMeal(LastMealStatus.UNAVAILABLE)
+            viewModel.onRefresh()
+            advanceUntilIdle()
+            assertEquals(
+                HomeTexts.LAST_MEAL_UNAVAILABLE,
+                HomeTexts.lastMealMessage(requireNotNull(viewModel.uiState.value.lastMeal).status),
+            )
+        }
+
+    @Test
+    fun lastMealFailureDoesNotBreakHome() =
+        runTest {
+            val repository = FakeHomeRepository(lastMeal = lastMeal())
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+            for (error in listOf(serverError, networkError)) {
+                repository.lastMealError = error
+                viewModel.onRefresh()
+                advanceUntilIdle()
+                val state = viewModel.uiState.value
+                assertNull(state.lastMeal)
+                assertEquals(repository.streaks, state.streaks)
+                assertEquals(repository.calorie, state.calorie)
+                assertFalse(state.hasError)
+                assertFalse(state.calorieError)
+                assertFalse(state.isOffline)
+            }
+        }
 
     @Before
     fun setUp() {

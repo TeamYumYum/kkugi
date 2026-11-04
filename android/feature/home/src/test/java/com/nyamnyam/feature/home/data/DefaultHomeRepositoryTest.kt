@@ -5,6 +5,7 @@ import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseCoachingPlanResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseGrowthSummaryResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseLastMealRecommendationResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutGoalResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutHistoryResponse
@@ -15,6 +16,7 @@ import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
 import com.nyamnyam.feature.home.data.model.HomeStreaks
+import com.nyamnyam.feature.home.data.model.LastMealStatus
 import com.nyamnyam.feature.home.data.model.TodayCalorie
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
@@ -215,6 +217,59 @@ class DefaultHomeRepositoryTest {
             assertEquals("INTERNAL_ERROR", serverError.code)
         }
 
+    @Test
+    fun mapsLastMealStatesAndNutritionForKoreanToday() =
+        runTest {
+            val clock = Clock.fixed(Instant.parse("2026-11-03T15:30:00Z"), ZoneOffset.UTC)
+            val coaching = FakeCoachingService { error("daily summary is not called") }
+            val repository = DefaultHomeRepository(FakeGrowthService { error("growth is not called") }, coaching, clock)
+            val food = """{"foodId":42,"foodName":"김밥","grams":250,
+            "nutrition":{"kcal":350,"carbohydrateG":50.0,"proteinG":12.5,"fatG":10.0},
+            "nutritionPer100g":{"kcal":140.0,"carbohydrateG":20.0,"proteinG":5.0,"fatG":4.0}}"""
+            for (status in LastMealStatus.entries) {
+                for (hidden in listOf(false, true)) {
+                    val hasFood = status == LastMealStatus.RECOMMENDED
+                    coaching.lastMealBody = """{"success":true,"data":{"status":"$status","hidden":$hidden,
+                    "food":${if (hasFood) food else "null"},"reason":${if (hasFood) "\"부족한 영양 보충\"" else "null"},
+                    "basis":null,"asOf":"2026-11-04T00:30:00+09:00"},"error":null}"""
+                    val result = repository.loadLastMeal()
+                    assertEquals(status, result.status)
+                    assertEquals(hidden, result.hidden)
+                    if (hasFood) {
+                        val mapped = requireNotNull(result.food)
+                        assertEquals(42L, mapped.id)
+                        assertEquals("김밥", mapped.name)
+                        assertEquals(250, mapped.grams)
+                        assertEquals("부족한 영양 보충", result.reason)
+                        assertEquals(
+                            listOf("350", "50.0", "12.5", "10.0"),
+                            listOf(
+                                mapped.nutrition.kcal,
+                                mapped.nutrition.carbohydrateG,
+                                mapped.nutrition.proteinG,
+                                mapped.nutrition.fatG,
+                            ).map { it.toPlainString() },
+                        )
+                        assertEquals(
+                            listOf("140.0", "20.0", "5.0", "4.0"),
+                            listOf(
+                                mapped.nutritionPer100g.kcal,
+                                mapped.nutritionPer100g.carbohydrateG,
+                                mapped.nutritionPer100g.proteinG,
+                                mapped.nutritionPer100g.fatG,
+                            ).map {
+                                it.toPlainString()
+                            },
+                        )
+                    } else {
+                        assertNull(result.food)
+                        assertNull(result.reason)
+                    }
+                }
+            }
+            assertEquals(List(8) { "2026-11-04" }, coaching.lastMealDates)
+        }
+
     /** 스트릭 테스트는 칼로리 요약을 부르지 않는다 */
     private val unusedCoaching = FakeCoachingService { error("부르지 않는다") }
 
@@ -240,6 +295,13 @@ class DefaultHomeRepositoryTest {
     ) : CoachingService {
         val dates = mutableListOf<String>()
         var weeklyBody: String? = null
+        var lastMealBody: String? = null
+        val lastMealDates = mutableListOf<String>()
+
+        override suspend fun getLastMealRecommendation(date: String): Response<ApiResponseLastMealRecommendationResponse> {
+            lastMealDates += date
+            return Response.success(NetworkJson.decodeFromString(requireNotNull(lastMealBody)))
+        }
 
         override suspend fun dailySummary(date: String): Response<ApiResponseDailySummaryResponse> {
             dates += date

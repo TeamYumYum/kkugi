@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.component.KkugiSnackbarVisuals
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.feature.home.data.model.HomeLastMealFood
 import kotlinx.coroutines.launch
 
 /**
@@ -33,6 +34,7 @@ fun HomeRoute(
     onOpenDietStreak: () -> Unit = {},
     onOpenWorkoutStreak: () -> Unit = {},
     onOpenGrowth: () -> Unit = {},
+    onLastMeal: (HomeLastMealFood) -> Unit = {},
     onCaptureActionChanged: ((() -> Unit)?, Boolean) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -77,6 +79,7 @@ fun HomeRoute(
             onOpenDietStreak = onOpenDietStreak,
             onOpenWorkoutStreak = onOpenWorkoutStreak,
             onOpenGrowth = onOpenGrowth,
+            onLastMeal = onLastMeal,
         )
     }
 }

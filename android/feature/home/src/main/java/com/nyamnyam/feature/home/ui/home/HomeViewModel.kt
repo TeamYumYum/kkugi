@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.home.data.HomeRepository
+import com.nyamnyam.feature.home.data.model.LastMealStatus
 import com.nyamnyam.feature.home.data.model.TodayCalorie
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -43,6 +44,7 @@ class HomeViewModel
 
         private var loadJob: Job? = null
         private var weekJob: Job? = null
+        private var lastMealJob: Job? = null
 
         /** 만들어진 직후의 첫 RESUME은 [init]의 첫 불러오기와 겹치므로 건너뛴다 */
         private var resumedOnce = false
@@ -113,6 +115,7 @@ class HomeViewModel
                     }
                 }
             loadWeek()
+            loadLastMeal()
         }
 
         /**
@@ -137,6 +140,24 @@ class HomeViewModel
                                     workoutWeekResult.isError ||
                                     dietWeekResult.isOffline ||
                                     workoutWeekResult.isOffline,
+                        )
+                    }
+                }
+        }
+
+        /** 추천 조회가 늦거나 실패해도 홈의 다른 영역은 그대로 보여 준다. */
+        private fun loadLastMeal() {
+            if (lastMealJob?.isActive == true) return
+            lastMealJob =
+                viewModelScope.launch {
+                    val result = fetch { repository.loadLastMeal() }
+                    val lastMeal = (result as? Fetch.Loaded)?.value
+                    _uiState.update { state ->
+                        state.copy(
+                            lastMeal =
+                                lastMeal?.takeUnless {
+                                    it.hidden || it.status == LastMealStatus.NOT_READY
+                                },
                         )
                     }
                 }

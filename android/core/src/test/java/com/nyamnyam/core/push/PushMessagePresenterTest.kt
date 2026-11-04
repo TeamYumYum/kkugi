@@ -29,6 +29,17 @@ class PushMessagePresenterTest {
             put("body", "아직 기록한 식사가 없어요")
         }
 
+    @Test
+    fun lastMealCarriesHomeDestination() =
+        runTest {
+            val presenter = presenter(current = 7)
+            presenter.present(message() + ("type" to "LAST_MEAL"))
+            presenter.present(message() + ("type" to "OTHER"))
+            presenter.present(message())
+            assertEquals(listOf(PushDestination.HOME, null, null), poster.posted.map { it.destination })
+            assertEquals(List(3) { "MEAL_REMINDER:2026-10-31" }, poster.posted.map { it.key })
+        }
+
     /** T10 */
     @Test
     fun postsSignedInMembersMessageWithKeyAsTag() =
@@ -87,6 +98,7 @@ class PushMessagePresenterTest {
         val key: String,
         val title: String,
         val body: String,
+        val destination: PushDestination? = null,
     )
 
     private class RecordingPoster : PushNotificationPoster {
@@ -96,8 +108,9 @@ class PushMessagePresenterTest {
             key: String,
             title: String,
             body: String,
+            destination: PushDestination?,
         ) {
-            posted += Posted(key, title, body)
+            posted += Posted(key, title, body, destination)
         }
     }
 }

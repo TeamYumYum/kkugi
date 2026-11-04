@@ -2,6 +2,7 @@ package com.nyamnyam.core.network.service
 
 import com.nyamnyam.core.network.generated.model.ApiResponseCoachingPlanResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseLastMealRecommendationResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutGoalResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutHistoryResponse
@@ -18,6 +19,11 @@ import retrofit2.http.Query
 
 /** Coaching 서버 API(`contracts/openapi.json`의 Coaching 태그). 만들고 부르는 방법은 android/README.md "서버 호출"을 따른다. */
 interface CoachingService {
+    @GET("api/v1/last-meal-recommendations/{date}")
+    suspend fun getLastMealRecommendation(
+        @Path("date") date: String,
+    ): Response<ApiResponseLastMealRecommendationResponse>
+
     /**
      * 지금 코칭 계획(목표 칼로리·탄단지 비율·시작일·재계산 대기). 계획이 아직 없으면 서버가 지금 프로필로 만들어 돌려준다.
      * 오류: UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403

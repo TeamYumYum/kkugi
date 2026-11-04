@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nyamnyam.core.auth.AuthState
+import com.nyamnyam.core.push.PushDestination
 import com.nyamnyam.designsystem.component.KkugiTab
 import com.nyamnyam.feature.home.ui.widget.HomeWidgetDestination
 import com.nyamnyam.feature.meal.ui.mealphoto.MealPhotoNavigation
@@ -15,7 +16,7 @@ internal object WidgetDestination {
     /** 모르는 값이나 빈 값은 처리하지 않는다(null) */
     fun routeOf(value: String?): String? =
         when (value) {
-            HomeWidgetDestination.HOME -> MainTabs.HOME_ROUTE
+            HomeWidgetDestination.HOME, PushDestination.HOME.value -> MainTabs.HOME_ROUTE
             HomeWidgetDestination.MEAL_PHOTO -> MealPhotoNavigation.ROUTE
             HomeWidgetDestination.WORKOUT -> WORKOUT_TAB_ROUTE
             HomeWidgetDestination.WORKOUT_SESSION -> WorkoutSessionNavigation.RESUME_ROUTE
@@ -74,9 +75,18 @@ internal class PendingWidgetDestination {
     var route: String? by mutableStateOf(null)
         private set
 
+    var fromNotification: Boolean by mutableStateOf(false)
+        private set
+
+    val savedValue: String?
+        get() = if (route != null && fromNotification) PushDestination.HOME.value else route
+
     /** 위젯 Intent의 목적지 이름을 받는다. 모르는 값이면 이전 목적지를 그대로 둔다 */
     fun offer(value: String?) {
-        WidgetDestination.routeOf(value)?.let { route = it }
+        WidgetDestination.routeOf(value)?.let {
+            route = it
+            fromNotification = value == PushDestination.HOME.value
+        }
     }
 
     /** 지금 열어야 할 경로. 열 때가 아니면 null이고 목적지는 남는다. 내주거나 버리면 비운다 */
@@ -85,7 +95,7 @@ internal class PendingWidgetDestination {
         currentRoute: String?,
     ): String? {
         val pending = route ?: return null
-        if (authState is AuthState.SignedOut) {
+        if (authState is AuthState.SignedOut || (fromNotification && currentRoute in setOf("login", "onboarding"))) {
             route = null
             return null
         }
@@ -93,6 +103,12 @@ internal class PendingWidgetDestination {
         route = null
         return pending
     }
+
+    /** 알림과 위젯 모두 작성 중인 화면을 보존하고 목적지는 한 번만 처리한다. */
+    fun takeForNavigation(
+        authState: AuthState,
+        currentRoute: String?,
+    ): String? = take(authState, currentRoute)?.takeUnless { WidgetDestination.keepsCurrentScreen(it, currentRoute) }
 
     private companion object {
         /** 이 화면에 있는 동안은 시작 흐름이 끝나지 않았으므로 기다린다 */

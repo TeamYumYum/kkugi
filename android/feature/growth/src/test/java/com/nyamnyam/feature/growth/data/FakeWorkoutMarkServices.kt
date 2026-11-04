@@ -4,6 +4,7 @@ import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseCoachingPlanResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseLastMealRecommendationResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineResponse
@@ -72,6 +73,8 @@ abstract class CoachingServiceStub : com.nyamnyam.core.network.service.CoachingS
     override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> = error("성장은 부르지 않는다")
 
     override suspend fun dailySummary(date: String): Response<ApiResponseDailySummaryResponse> = error("성장은 부르지 않는다")
+
+    override suspend fun getLastMealRecommendation(date: String): Response<ApiResponseLastMealRecommendationResponse> = error("성장은 부르지 않는다")
 
     override suspend fun putWeightRecord(
         recordedOn: String,
