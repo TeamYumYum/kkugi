@@ -53,6 +53,11 @@ public class CoachingPlanService {
         }
     }
 
+    /** 지금 프로필과 최신 체중으로 만든 계산 입력(S15P31E101-498). 주간 재조정이 쓴다. 탈퇴 등으로 프로필이 없으면 비어 있다. */
+    public Optional<PlanInput> currentInput(long memberId) {
+        return memberProfiles.findProfile(memberId).map(p -> toInput(memberId, p));
+    }
+
     /**
      * Member는 enum을 이름 문자열로 내보낸다. 값 이름은 ERD 2장과 같아 Coaching enum으로 그대로 바꾼다. 몸무게는 가장 최근 체중 기록이고, 기록이
      * 없으면 프로필의 시작 체중이다.

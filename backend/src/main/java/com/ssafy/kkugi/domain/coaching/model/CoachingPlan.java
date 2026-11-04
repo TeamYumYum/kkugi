@@ -117,6 +117,42 @@ public class CoachingPlan {
         return plan;
     }
 
+    /**
+     * 주간 재조정으로 새 버전을 만든다(REQ-COACH-14, S15P31E101-498). 오늘부터 열린다. 이전 버전 닫기는 부르는 쪽이 같은 트랜잭션에서 먼저 한다.
+     *
+     * @param input 이번 계산에 쓴 현재 프로필과 최신 체중. 이 버전의 계산 입력으로 보관한다
+     */
+    public static CoachingPlan weekly(
+            Long memberId,
+            PlanInput input,
+            BigDecimal targetKcal,
+            MacroRatio ratio,
+            EstimateState estimate,
+            AdjustmentBasis basis,
+            LocalDate today) {
+        CoachingPlan plan = new CoachingPlan();
+        plan.memberId = memberId;
+        plan.targetKcal = targetKcal;
+        plan.carbRatio = ratio.carbPercent();
+        plan.proteinRatio = ratio.proteinPercent();
+        plan.fatRatio = ratio.fatPercent();
+        plan.calcInput = input;
+        plan.source = PlanSource.WEEKLY;
+        plan.estimate = estimate;
+        plan.basis = basis;
+        plan.startedOn = today;
+        return plan;
+    }
+
+    /** 목표는 두고 추정 상태와 근거만 바꾼다. 기록이 부족해 유지했거나, 회원이 직접 고친 계획이라 추천값만 남길 때 쓴다(구현 기준 4.2). 열린 버전에만 쓴다. */
+    public void refreshEstimate(EstimateState estimate, AdjustmentBasis basis) {
+        if (endedOn != null) {
+            throw new IllegalStateException("열린 버전만 추정을 바꾼다. id=" + id);
+        }
+        this.estimate = estimate;
+        this.basis = basis;
+    }
+
     /** {@code date}에 이 버전이 열려 있었는가. 시작일은 포함하고 종료일은 포함하지 않는다(모델 문서 1.1). */
     public boolean isOpenOn(LocalDate date) {
         return !date.isBefore(startedOn) && (endedOn == null || date.isBefore(endedOn));
