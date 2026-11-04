@@ -16,7 +16,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.feature.growth.data.model.GrowthBadge
 import com.nyamnyam.feature.growth.data.model.GrowthSamples
+import com.nyamnyam.feature.growth.data.model.WorkoutStreak
 import com.nyamnyam.feature.growth.ui.badges.BadgeItem
 import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
 import org.junit.Assert.assertEquals
@@ -103,12 +105,64 @@ class GStreakDetailScreenTest {
                 code = "DIET_$days",
                 name = "식단 ${days}일",
                 earnedOn = if (index < 2) LocalDate.of(2026, 10, 21) else null,
-                remainingDays = if (index < 2) null else days - 7,
+                remaining = if (index < 2) null else days - 7,
+                streakUnit = if (index < 2) null else "일",
                 top = index == 3,
                 category = "DIET",
             )
         }
-    private val content = GrowthSamples.ongoing.toDetailContent().copy(dietMilestones = milestones)
+    private val workoutMilestones =
+        GrowthSamples.ongoing
+            .copy(
+                workoutStreak = WorkoutStreak(4, 4, null),
+                badges =
+                    listOf(1, 4, 12, 26).mapIndexed { index, weeks ->
+                        GrowthBadge(
+                            "WORKOUT_$weeks",
+                            "운동 ${weeks}주",
+                            "조건",
+                            "WORKOUT",
+                            "STREAK_WEEKS",
+                            weeks,
+                            if (index < 2) LocalDate.of(2026, 10, 21) else null,
+                        )
+                    },
+            ).toDetailContent()
+            .workoutMilestones
+    private val content =
+        GrowthSamples.ongoing.toDetailContent().copy(dietMilestones = milestones, workoutMilestones = workoutMilestones)
+
+    @Test
+    fun workoutTabShowsAllMilestones() {
+        showScreen()
+        composeRule.onNodeWithContentDescription("운동 스트릭 보기").performClick()
+
+        composeRule.onNodeWithText("운동 마일스톤").performScrollTo().assertIsDisplayed()
+        listOf(
+            "운동 1주 뱃지, 10월 21일에 받았어요",
+            "운동 4주 뱃지, 10월 21일에 받았어요",
+            "운동 12주 뱃지, 8주 남았어요",
+            "운동 26주 뱃지, 22주 남았어요",
+        ).forEach { description ->
+            composeRule.onNodeWithContentDescription(description).performScrollTo().assertIsDisplayed()
+        }
+        composeRule.onAllNodesWithContentDescription("받았어요", substring = true).assertCountEquals(2)
+        composeRule.onAllNodesWithContentDescription("주 남았어요", substring = true).assertCountEquals(2)
+        composeRule.onAllNodesWithText("식단 마일스톤").assertCountEquals(0)
+    }
+
+    @Test
+    fun dietTabHidesWorkoutMilestones() {
+        showScreen()
+
+        composeRule.onNodeWithText("식단 마일스톤").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("운동 마일스톤").assertCountEquals(0)
+        // 표본이 비면 아래 반복문이 한 번도 돌지 않아 숨김을 확인하지 못한 채 통과한다(리뷰 F1)
+        assertEquals(4, workoutMilestones.size)
+        workoutMilestones.forEach { badge ->
+            composeRule.onAllNodesWithContentDescription(BadgeTexts.description(badge, withDate = true)).assertCountEquals(0)
+        }
+    }
 
     @Test
     fun dietTabShowsAllMilestones() {

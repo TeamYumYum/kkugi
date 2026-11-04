@@ -30,6 +30,7 @@ data class StreakDetailContent(
     val workoutBest: Int,
     val week: List<StreakDay>,
     val dietMilestones: List<BadgeItem> = emptyList(),
+    val workoutMilestones: List<BadgeItem> = emptyList(),
 )
 
 data class StreakDay(
@@ -50,8 +51,11 @@ enum class StreakDayStatus(
 /** 판정이 없는 과거 날짜를 실패로 추측하지 않는다. 오늘과 미래의 판정도 표시하지 않는다. */
 internal fun GrowthSummary.toDetailContent(): StreakDetailContent {
     val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val dietDays = if (started) dietStreak.days else 0
+    val workoutWeeks = if (started) workoutStreak.weeks else 0
     return StreakDetailContent(
-        dietMilestones = badges.filter { it.isDietStreak }.toItems(if (started) dietStreak.days else 0),
+        dietMilestones = badges.filter { it.isDietStreak }.toItems(dietDays, workoutWeeks),
+        workoutMilestones = badges.filter { it.isWorkoutStreak }.toItems(dietDays, workoutWeeks),
         dietCurrent = if (started) dietStreak.days else 0,
         dietBest = if (started) dietStreak.longestDays else 0,
         workoutCurrent = if (started) workoutStreak.weeks else 0,

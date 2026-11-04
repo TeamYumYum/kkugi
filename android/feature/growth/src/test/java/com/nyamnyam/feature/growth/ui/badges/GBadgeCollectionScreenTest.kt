@@ -145,7 +145,7 @@ class GBadgeCollectionScreenTest {
         code = "${category}_${serial++}",
         name = "표본 $serial",
         earnedOn = if (earned) LocalDate.of(2026, 10, 21) else null,
-        remainingDays = null,
+        remaining = null,
         top = false,
         category = category,
     )

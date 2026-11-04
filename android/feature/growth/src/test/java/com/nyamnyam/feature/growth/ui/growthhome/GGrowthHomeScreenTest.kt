@@ -173,7 +173,7 @@ class GGrowthHomeScreenTest {
         listOf(
             BadgeItem("D3", "식단 3일", LocalDate.of(2026, 10, 17), null, false, category = "DIET"),
             BadgeItem("W1", "운동 1주", LocalDate.of(2026, 10, 18), null, false, category = "WORKOUT"),
-            BadgeItem("D30", "식단 30일", null, 23, false, category = "DIET"),
+            BadgeItem("D30", "식단 30일", null, 23, false, category = "DIET", streakUnit = "일"),
             BadgeItem("W4", "운동 4주", null, null, true, category = "WORKOUT"),
         )
 
@@ -298,7 +298,7 @@ class GGrowthHomeScreenTest {
                     code = "B$i",
                     name = if (i <= 4) "식단 ${i}일" else "운동 ${i}주",
                     earnedOn = if (i <= 2) LocalDate.of(2026, 10, 17) else null,
-                    remainingDays = null,
+                    remaining = null,
                     top = false,
                     category = if (i <= 4) "DIET" else "WORKOUT",
                 )

@@ -37,7 +37,7 @@ data class GrowthSummary(
  * @property code 종류 식별자. 표시명과 독립이다. 같은 뱃지를 다시 받지 않도록 서버가 이 값으로 가른다
  * @property name 표시명. 예: "식단 7일"
  * @property description 받는 방법 설명
- * @property category 묶음. 지금은 `DIET`뿐이고 운동 뱃지가 늘어날 수 있다
+ * @property category 묶음. 식단은 `DIET`이고 운동은 `WORKOUT`이다
  * @property conditionKind 조건 종류. 식단 연속일 뱃지는 `STREAK_DAYS`다
  * @property threshold 조건 값. 식단 연속일 뱃지는 마일스톤 일수다
  * @property earnedOn 받은 날(한국 시간). 아직 받지 못했으면 null이다
@@ -53,6 +53,9 @@ data class GrowthBadge(
 ) {
     /** 연속 일수로 받는 식단 뱃지인지. 아직 못 받았을 때 "며칠 남았어요"를 셀 수 있는 종류다 */
     val isDietStreak: Boolean get() = category == "DIET" && conditionKind == "STREAK_DAYS" && threshold > 0
+
+    // 운동은 주 단위로 쌓이므로 식단 일수와 구분한다.
+    val isWorkoutStreak: Boolean get() = category == "WORKOUT" && conditionKind == "STREAK_WEEKS" && threshold > 0
 }
 
 /**

@@ -1,0 +1,19 @@
+package com.nyamnyam.feature.growth.ui.badges
+
+import com.nyamnyam.feature.growth.data.model.GrowthBadge
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class BadgeTextsTest {
+    @Test
+    fun statusUsesStreakUnit() {
+        val badges =
+            listOf(
+                GrowthBadge("D30", "식단 30일", "조건", "DIET", "STREAK_DAYS", 30, null),
+                GrowthBadge("W12", "운동 12주", "조건", "WORKOUT", "STREAK_WEEKS", 12, null),
+            ).toItems(dietStreakDays = 7, workoutStreakWeeks = 4)
+
+        assertEquals("23일 남았어요", BadgeTexts.status(badges[0]))
+        assertEquals("8주 남았어요", BadgeTexts.status(badges[1]))
+    }
+}

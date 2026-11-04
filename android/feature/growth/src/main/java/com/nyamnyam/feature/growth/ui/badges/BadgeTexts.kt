@@ -16,7 +16,7 @@ internal object BadgeTexts {
     const val SECTION_LINK = "전체 보기"
 
     /** 뱃지 모음 화면 아래 안내. 최고 기록 숫자는 쓰지 않는다(Q-GROWTH-05) */
-    const val COLLECTION_HINT = "식단 스트릭이 마일스톤에 이르면 뱃지를 받아요. 한 번 받은 뱃지는 스트릭이 끊겨도 사라지지 않아요."
+    const val COLLECTION_HINT = "식단이나 운동 스트릭이 마일스톤에 이르면 뱃지를 받아요. 한 번 받은 뱃지는 스트릭이 끊겨도 사라지지 않아요."
 
     /** 서버가 뱃지를 하나도 주지 않았을 때 뱃지 모음에 띄우는 안내 */
     const val COLLECTION_EMPTY = "아직 받을 수 있는 뱃지가 없어요."
@@ -30,15 +30,15 @@ internal object BadgeTexts {
     fun label(badge: BadgeItem): String = badge.name
 
     /**
-     * 뱃지 상태. 받았으면 "받았어요", 아니면 며칠 남았는지 알려 준다.
-     * 조건을 이미 채웠는데 아직 못 받았으면 남은 일수 대신 기다리는 중이라고 한다. 그때 "1일 남았어요"는 거짓이다.
-     * 일수로 세지 않는 뱃지는 남은 일수를 모르므로 "아직이에요"라고만 한다.
+     * 스트릭마다 쌓는 단위가 다르므로 남은 양과 단위를 함께 쓴다.
+     * 조건을 이미 채웠다면 남은 양을 안내하면 틀리므로 지급 판정을 기다린다고 알린다.
+     * 스트릭 뱃지가 아니면 남은 양을 알 수 없으므로 "아직이에요"라고 한다.
      */
     fun status(badge: BadgeItem): String =
         when {
             badge.earned -> "받았어요"
             badge.awaitingJudgment -> AWAITING_JUDGMENT
-            badge.remainingDays != null -> "${badge.remainingDays}일 남았어요"
+            badge.remaining != null && badge.streakUnit != null -> "${badge.remaining}${badge.streakUnit} 남았어요"
             else -> "아직이에요"
         }
 
