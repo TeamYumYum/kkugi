@@ -1,0 +1,367 @@
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.intro {
+  height: 260svh;
+  position: relative;
+  background: #e7f2fe;
+}
+.introStage {
+  height: 100svh;
+  position: sticky;
+  top: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, #dbeeff, #cde5fc);
+}
+.houseFilm {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.houseFilm img,
+.houseFilm video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.houseFilm video {
+  position: absolute;
+  inset: 0;
+}
+.houseFilm video[hidden] {
+  display: none;
+}
+.introControls {
+  position: absolute;
+  z-index: 5;
+  bottom: 25px;
+  left: 5%;
+  right: 5%;
+  display: flex;
+  justify-content: space-between;
+}
+.introControls a,
+.introControls button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid #86a7c24d;
+  border-radius: 50%;
+  background: #f6faffb8;
+  color: #23415b;
+  font-size: 20px;
+  cursor: pointer;
+}
+.storyTrack {
+  --recall: 0;
+  --gather: 0;
+  --word: 0;
+  --copy-0: 1;
+  --copy-1: 0;
+  --copy-2: 0;
+  position: relative;
+  height: 900svh;
+  background: #f5f7fa;
+}
+.storyStage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+}
+.story,
+.extraCards {
+  display: contents;
+}
+.card {
+  --opacity: 0;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--w, 54vw);
+  height: var(--h, 76svh);
+  transform: translate3d(var(--x, 4.5vw), var(--y, 12svh), 0) rotate(var(--angle, 0deg));
+  opacity: var(--opacity);
+  overflow: hidden;
+  border-radius: calc(22px - var(--gather) * 14px);
+  z-index: 1;
+  pointer-events: none;
+}
+.card[data-story-card='0'] {
+  --opacity: 1;
+}
+.card > div {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.storyCopy {
+  position: absolute;
+  left: 64%;
+  right: 4%;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: var(--copy-0);
+  pointer-events: none;
+}
+.story[data-scene='1'] .storyCopy {
+  opacity: var(--copy-1);
+}
+.story[data-scene='2'] .storyCopy {
+  opacity: var(--copy-2);
+}
+.sceneNumber {
+  display: block;
+  color: #647480;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  margin-bottom: 32px;
+}
+.copyHeading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.copyHeading h2 {
+  margin: 0;
+  font-size: clamp(26px, 3.4vw, 60px);
+  line-height: 1.22;
+  letter-spacing: -0.055em;
+  font-weight: 750;
+}
+.copyCharacter {
+  width: clamp(64px, 7vw, 115px);
+  flex: 0 0 auto;
+}
+.storyCopy p {
+  margin: 28px 0 0;
+  color: #5c6670;
+  font-size: clamp(12px, 1.1vw, 16px);
+  line-height: 1.7;
+}
+.collectionTitle {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: var(--recall);
+  pointer-events: none;
+  color: color-mix(in srgb, #1f2328 calc((1 - var(--gather)) * 100%), white);
+}
+.collectionTitle h2 {
+  font-size: clamp(44px, 15vw, 240px);
+  line-height: 1;
+  font-weight: 850;
+  letter-spacing: -0.06em;
+  margin: 0;
+}
+.wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+  transform: scale(calc(1.35 - var(--word) * 0.35));
+}
+.wordMiddle,
+.wordEnd {
+  overflow: clip;
+  opacity: var(--word);
+}
+.wordMiddle {
+  width: calc(var(--word) * 1.88em);
+}
+.wordEnd {
+  width: calc(var(--word) * 0.94em);
+}
+.wallShade {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: #10212e;
+  opacity: calc(var(--gather) * 0.35);
+  pointer-events: none;
+}
+.aboutAnchor {
+  position: absolute;
+  bottom: 100svh;
+}
+
+/* A stopped story becomes a readable document, without empty scroll tracks. */
+.intro[data-static='true'] {
+  height: 100svh;
+}
+.intro[data-static='true'] .introStage {
+  position: relative;
+}
+.storyTrack[data-static='true'] {
+  height: auto;
+}
+.storyTrack[data-static='true'] .storyStage {
+  height: auto;
+  position: relative;
+  padding: 60px 5%;
+}
+.storyTrack[data-static='true'] .story {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 6%;
+  align-items: center;
+  margin-bottom: 100px;
+}
+.storyTrack[data-static='true'] .card {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  opacity: 1;
+  border-radius: 16px;
+}
+.storyTrack[data-static='true'] .storyCopy {
+  position: static;
+  transform: none;
+  opacity: 1;
+}
+.storyTrack[data-static='true'] .extraCards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.storyTrack[data-static='true'] .collectionTitle {
+  position: relative;
+  opacity: 1;
+  color: #1f2328;
+  padding: 70px 0 20px;
+}
+.storyTrack[data-static='true'] .collectionTitle h2 {
+  font-size: clamp(36px, 12vw, 150px);
+}
+.storyTrack[data-static='true'] .wordmark {
+  transform: none;
+}
+.storyTrack[data-static='true'] .wordMiddle {
+  width: 1.88em;
+  opacity: 1;
+}
+.storyTrack[data-static='true'] .wordEnd {
+  width: 0.94em;
+  opacity: 1;
+}
+.storyTrack[data-static='true'] .wallShade {
+  display: none;
+}
+.storyTrack[data-static='true'] .aboutAnchor {
+  bottom: 120px;
+}
+@media (width < 700px) {
+  .houseFilm {
+    inset: auto;
+    width: 185%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    mask-image: linear-gradient(transparent, black 8%, black 92%, transparent);
+  }
+  .storyTrack {
+    height: 800svh;
+  }
+  .storyCopy {
+    left: 8%;
+    right: 8%;
+    top: 65%;
+    transform: none;
+  }
+  .copyHeading {
+    justify-content: space-between;
+  }
+  .copyHeading h2 {
+    font-size: clamp(30px, 8vw, 46px);
+  }
+  .copyCharacter {
+    width: 85px;
+  }
+  .sceneNumber {
+    margin-bottom: 16px;
+    font-size: 10px;
+  }
+  .storyCopy p {
+    margin-top: 14px;
+    font-size: 13px;
+  }
+  .storyTrack[data-static='true'] .story {
+    grid-template-columns: 1fr;
+    gap: 30px;
+    margin-bottom: 70px;
+  }
+  .storyTrack[data-static='true'] .extraCards {
+    gap: 6px;
+  }
+}
+@media (height < 500px) and (width >= 700px) {
+  .copyHeading h2 {
+    font-size: 28px;
+  }
+  .copyCharacter {
+    width: 60px;
+  }
+  .sceneNumber {
+    margin-bottom: 12px;
+  }
+}
+
+@media (height < 500px) and (width < 700px) {
+  .storyCopy {
+    left: 62%;
+    right: 4%;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .copyHeading h2 {
+    font-size: 24px;
+  }
+  .copyCharacter {
+    width: 50px;
+  }
+  .sceneNumber {
+    margin-bottom: 12px;
+  }
+  .storyCopy p {
+    font-size: 11px;
+    margin-top: 12px;
+  }
+  .storyTrack[data-static='true'] .storyCopy {
+    transform: none;
+  }
+}
+/* Wide running and gym cuts keep faces inside the crop. */
+.card[data-story-card='1'] img,
+.card[data-story-card='1'] video,
+.card[data-story-card='8'] img,
+.card[data-story-card='8'] video {
+  object-position: center 12%;
+}
+
+@media (height < 500px) and (width < 700px) {
+  .houseFilm {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    transform: none;
+    mask-image: none;
+  }
+}

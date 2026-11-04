@@ -23,18 +23,18 @@ describe('LandingPage', () => {
   it('식사·달리기·웨이트와 알림·리포트, 내려받기를 순서대로 보여 준다', () => {
     renderPage();
 
-    expect(screen.getByRole('heading', { level: 1, name: '꾸준히 기록하다' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: '꾸기' })).toBeTruthy();
     const titles = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent);
     expect(titles).toEqual([
-      '잘 먹고,나답게 움직이고.',
       '한 끼도,한 장으로.',
       '오늘도,내 페이스로.',
       '한 세트씩,더 단단하게.',
-      '하루 곳곳에, 꾸기.',
+      '꾸준히기록',
       '기록할 때,꾸기가 톡.',
       '쌓인 기록을,한눈에.',
+      '하루 곳곳에, 꾸기.',
       '오늘부터,꾸준히.',
     ]);
     const stories = screen.getAllByRole('article');
@@ -74,14 +74,12 @@ describe('LandingPage', () => {
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
     renderPage();
-    const weight = screen.getByRole('article', { name: /한 세트씩/ });
-    expect(weight.querySelector('video')?.getAttribute('src')).toBe('/lifestyle/deadlift.mp4');
-    const day = screen.getByRole('region', { name: '하루 곳곳에, 꾸기.' });
-    expect([...day.querySelectorAll('video')].map((video) => video.getAttribute('src'))).toEqual([
-      '/lifestyle/day-meal.mp4',
-      '/lifestyle/day-recovery.mp4',
-      '/lifestyle/day-stretch.mp4',
-    ]);
+    const day = screen.getByRole('region', { name: '꾸기의 하루와 기록' });
+    const posters = [...day.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+    expect(posters).toContain('/lifestyle/deadlift.webp');
+    expect(posters.filter((src) => src?.includes('/day-'))).toHaveLength(0);
+    const animatedDay = screen.getByRole('region', { name: '하루 곳곳에, 꾸기.' });
+    expect(animatedDay.querySelectorAll('video')).toHaveLength(3);
     fireEvent.click(screen.getAllByRole('button', { name: '움직임 멈추기' })[0]);
     expect(document.querySelectorAll('video[src]')).toHaveLength(0);
     expect(screen.getByRole('img', { name: '휴대폰을 보며 웃는 꾸기' }).getAttribute('src')).toBe(
@@ -89,13 +87,13 @@ describe('LandingPage', () => {
     );
   });
 
-  it('첫 장면에는 확장되는 제목만 있고 캐릭터와 보조 문구는 없다', () => {
+  it('첫 장면은 문과 꾸기이며 확장 문구는 생활 세 장면 뒤에 온다', () => {
     renderPage();
-
-    const intro = screen.getByRole('region', { name: '꾸준히 기록하다' });
-    expect(within(intro).queryAllByRole('img')).toEqual([]);
-    expect(within(intro).queryByText('LITTLE MOMENTS, EVERY DAY')).toBeNull();
-    expect(within(intro).getByRole('heading', { level: 1, name: '꾸준히 기록하다' })).toBeTruthy();
+    const intro = screen.getByRole('region', { name: '꾸기' });
+    expect(within(intro).getByRole('img', { name: '문을 열고 등장하는 꾸기' })).toBeTruthy();
+    expect(within(intro).queryByText('좋은 하루를, 꾸기와 꾸준히.')).toBeNull();
+    expect(within(intro).queryByRole('heading', { name: '꾸준히기록' })).toBeNull();
+    expect(screen.getByRole('heading', { name: '꾸준히기록' })).toBeTruthy();
   });
 
   it('머리글 메뉴는 소개, 기능, 내려받기 섹션을 가리킨다(좁은 화면에서는 내려받기만 보인다)', () => {
