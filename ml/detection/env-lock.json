@@ -129,7 +129,7 @@
  "inference": {
   "dtype": "float32",
   "batch_size": 1,
-  "batch_size_fixed": false,
+  "batch_size_fixed": true,
   "seed": 0,
   "cublas_workspace_config": ":4096:8"
  },

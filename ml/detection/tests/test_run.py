@@ -92,6 +92,7 @@ def restore_torch():
 def env_run(tmp_path, fake_snapshot, monkeypatch, restore_torch):
     """합성 snapshot·lock, 가짜 overlay와 transformers, 사진 3장으로 run() 인자를 만든다."""
     snapshot, lock = fake_snapshot
+    lock["inference"].update(batch_size=1, batch_size_fixed=False)  # 커밋된 lock의 배치 고정과 무관하게 본다(S15P31E101-453)
     lock_path = tmp_path / "env-lock.json"
     lock_path.write_text(json.dumps(lock), encoding="utf-8")
     overlay = tmp_path / "overlay"
