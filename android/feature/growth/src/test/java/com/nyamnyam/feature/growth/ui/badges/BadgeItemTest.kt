@@ -1,0 +1,89 @@
+package com.nyamnyam.feature.growth.ui.badges
+
+import com.nyamnyam.feature.growth.data.model.GrowthBadge
+import com.nyamnyam.feature.growth.data.model.GrowthSamples
+import com.nyamnyam.feature.growth.data.model.WorkoutStreak
+import com.nyamnyam.feature.growth.ui.growthhome.toContent
+import com.nyamnyam.feature.growth.ui.streakdetail.toDetailContent
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class BadgeItemTest {
+    private val workout = GrowthBadge("W12", "운동 12주", "조건", "WORKOUT", "STREAK_WEEKS", 12, null)
+
+    @Test
+    fun workoutRemainingIsCountedInWeeks() {
+        val item = listOf(workout).toItems(dietStreakDays = 100, workoutStreakWeeks = 4).single()
+
+        assertEquals(8, item.remaining)
+        assertEquals("주", item.streakUnit)
+        assertFalse(item.earned)
+        assertFalse(item.awaitingJudgment)
+    }
+
+    @Test
+    fun metWorkoutThresholdButNotAwardedShowsAwaitingJudgment() {
+        listOf(4, 5).forEach { current ->
+            val item = listOf(workout.copy(threshold = 4)).toItems(0, current).single()
+
+            assertTrue(item.awaitingJudgment)
+            assertFalse(item.earned)
+            assertNull(item.remaining)
+            assertEquals("주", item.streakUnit)
+            assertEquals("지급 판정을 기다리고 있어요", BadgeTexts.status(item))
+        }
+    }
+
+    @Test
+    fun earnedAndNonStreakBadgesHaveNoRemainingOrUnit() {
+        val badges =
+            listOf(
+                workout.copy(earnedOn = LocalDate.of(2026, 10, 21)),
+                workout.copy(category = "DIET", conditionKind = "STREAK_DAYS", earnedOn = LocalDate.of(2026, 10, 21)),
+                workout.copy(conditionKind = "FIRST_RECORD"),
+                workout.copy(conditionKind = "STREAK_DAYS"),
+                workout.copy(category = "PR"),
+                workout.copy(threshold = 0),
+                workout.copy(threshold = -1),
+            )
+
+        badges.toItems(100, 100).forEach { item ->
+            assertNull(item.remaining)
+            assertNull(item.streakUnit)
+            assertFalse(item.awaitingJudgment)
+        }
+    }
+
+    @Test
+    fun collectionAndGrowthPathUseCurrentWorkoutWeeks() {
+        val summary =
+            GrowthSamples.ongoing.copy(
+                workoutStreak = WorkoutStreak(4, 26, null),
+                badges = listOf(workout),
+            )
+
+        listOf(summary.toBadges(), summary.toContent().badges, summary.toDetailContent().workoutMilestones).forEach { items ->
+            assertEquals(8, items.single().remaining)
+            assertEquals("주", items.single().streakUnit)
+        }
+    }
+
+    @Test
+    fun notStartedCountsWorkoutFromZero() {
+        val summary =
+            GrowthSamples.ongoing.copy(
+                started = false,
+                workoutStreak = WorkoutStreak(4, 26, null),
+                badges = listOf(workout),
+            )
+
+        listOf(summary.toBadges(), summary.toContent().badges, summary.toDetailContent().workoutMilestones).forEach { items ->
+            assertEquals(12, items.single().remaining)
+            assertEquals("주", items.single().streakUnit)
+        }
+    }
+}

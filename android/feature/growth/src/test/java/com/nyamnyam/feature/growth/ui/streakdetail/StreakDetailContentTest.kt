@@ -14,6 +14,46 @@ import java.time.LocalDate
 
 class StreakDetailContentTest {
     @Test
+    fun workoutMilestonesComeFromServerBadges() {
+        val today = GrowthSamples.ongoing.today
+        val badges =
+            listOf(26, 1, 12, 4).mapIndexed { index, weeks ->
+                GrowthBadge("SERVER_$index", "서버 운동 $weeks", "조건", "WORKOUT", "STREAK_WEEKS", weeks, if (index < 2) today else null)
+            }
+        val content = GrowthSamples.ongoing.copy(badges = badges).toDetailContent()
+
+        assertEquals(4, content.workoutMilestones.size)
+        assertEquals(badges.map { it.code }, content.workoutMilestones.map { it.code })
+        assertEquals(badges.map { it.name }, content.workoutMilestones.map { it.name })
+        assertEquals(badges.map { it.earnedOn }, content.workoutMilestones.map { it.earnedOn })
+        assertEquals(listOf(true, true, false, false), content.workoutMilestones.map { it.earned })
+    }
+
+    @Test
+    fun workoutMilestonesExcludeOtherCategories() {
+        val workout = GrowthBadge("W4", "운동 4주", "조건", "WORKOUT", "STREAK_WEEKS", 4, null)
+        val badges =
+            listOf(
+                workout.copy(code = "D4", category = "DIET", conditionKind = "STREAK_DAYS"),
+                workout,
+                workout.copy(code = "PR", category = "PR"),
+                workout.copy(code = "FIRST", conditionKind = "FIRST_RECORD"),
+                workout.copy(code = "DAYS", conditionKind = "STREAK_DAYS"),
+                workout.copy(code = "ZERO", threshold = 0),
+                workout.copy(code = "NEGATIVE", threshold = -1),
+            )
+
+        assertEquals(
+            listOf(workout.code),
+            GrowthSamples.ongoing
+                .copy(badges = badges)
+                .toDetailContent()
+                .workoutMilestones
+                .map { it.code },
+        )
+    }
+
+    @Test
     fun dietMilestonesComeFromServerBadges() {
         val today = GrowthSamples.ongoing.today
         val badges =
@@ -53,9 +93,9 @@ class StreakDetailContentTest {
                 .toDetailContent()
                 .dietMilestones
                 .single()
-                .remainingDays,
+                .remaining,
         )
-        assertEquals(summary.badges.toItems(7), summary.toDetailContent().dietMilestones)
+        assertEquals(summary.badges.toItems(7, summary.workoutStreak.weeks), summary.toDetailContent().dietMilestones)
     }
 
     @Test

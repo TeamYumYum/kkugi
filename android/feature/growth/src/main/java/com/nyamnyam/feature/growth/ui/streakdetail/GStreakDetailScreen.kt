@@ -111,7 +111,10 @@ fun GStreakDetailScreen(
                     "${if (diet) "운동" else "식단"} 스트릭 ${if (diet) content.workoutCurrent else content.dietCurrent}${if (diet) "주" else "일"}",
                 )
             }
-            if (diet && content.dietMilestones.isNotEmpty()) DietMilestones(content.dietMilestones)
+            val milestones = if (diet) content.dietMilestones else content.workoutMilestones
+            if (milestones.isNotEmpty()) {
+                StreakMilestones(if (diet) "식단 마일스톤" else "운동 마일스톤", milestones)
+            }
             Box(Modifier.fillMaxWidth().height(8.dp).background(GTheme.colors.line))
             if (diet) {
                 GText("이번 주 식단 기록", Modifier.semantics { heading() }, style = GTheme.typography.section)
@@ -171,14 +174,17 @@ fun GStreakDetailScreen(
     }
 }
 
-/** 회색 기록 카드 아래에 서버 순서대로 식단 마일스톤을 놓는다. */
+// 두 스트릭의 마일스톤을 같은 방식으로 읽을 수 있도록 배치를 공유한다.
 @Composable
-private fun DietMilestones(badges: List<BadgeItem>) {
+private fun StreakMilestones(
+    title: String,
+    badges: List<BadgeItem>,
+) {
     Column(
         Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
     ) {
-        GText("식단 마일스톤", Modifier.semantics { heading() }, style = GTheme.typography.section)
+        GText(title, Modifier.semantics { heading() }, style = GTheme.typography.section)
         FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),

@@ -61,5 +61,5 @@ class BadgeAnnounceTest {
     private fun badge(
         code: String,
         earnedOn: LocalDate?,
-    ) = BadgeItem(code = code, name = code, earnedOn = earnedOn, remainingDays = null, top = false, category = "DIET")
+    ) = BadgeItem(code = code, name = code, earnedOn = earnedOn, remaining = null, top = false, category = "DIET")
 }
