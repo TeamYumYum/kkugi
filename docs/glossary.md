@@ -61,11 +61,13 @@
 | --- | --- | --- |
 | 코칭 계획(Program) | 회원의 건강 목표와 신체 정보에 맞춰 만든 코칭 계획이다. 목표 칼로리와 영양 비율 등의 기준을 담는다. 특정 날짜에 적용되는 하루 목표와 구분한다. | [Coaching: REQ-COACH-01·03](./requirements/coaching.md) |
 | 하루 목표(DailyGoal) | 특정 날짜에 적용되는 목표 칼로리다. Program의 기준을 따른다. Program이 조정돼도 지난 날짜의 목표는 바뀌지 않는다(Q-COACH-03). | [Coaching: REQ-COACH-03, Q-COACH-03](./requirements/coaching.md) |
-| 남은 칼로리(Remaining Calories) | 목표 칼로리에 운동 소모 칼로리를 더하고 섭취 칼로리를 뺀 값이다. 목표 칼로리 자체와 구분한다. 운동 기록이 반영되면 값이 달라질 수 있다. | [Coaching: REQ-COACH-04·06](./requirements/coaching.md) |
+| 남은 칼로리(Remaining Calories) | 목표 칼로리에서 섭취 칼로리를 뺀 값이다. 목표 칼로리 자체와 구분한다. 목표 칼로리에 평균 운동 소모가 들어가므로 그날 운동 소모는 더하지 않는다. | [Coaching: REQ-COACH-04·06](./requirements/coaching.md) |
 | 체중 기록(Weight Record) | 측정 시점마다 남기는 몸무게 기록이다. 현재 회원 정보를 담는 프로필과 구분한다. 기록이 쌓이면 체중 추세를 계산하는 근거가 된다. | [Coaching: REQ-COACH-10](./requirements/coaching.md), [Member: REQ-MEMBER-08](./requirements/member.md) |
-| 체중 추세(Weight Trend) | 여러 체중 기록으로 파악하는 변화 방향이다. 한 번 측정한 몸무게와 구분하며, 목표 칼로리를 다시 조정할지 판단하는 근거다. 계산·조정 기준은 미결이고, 기능은 보류다(2026-11-02). | [Coaching: REQ-COACH-10·14, Q-COACH-07·08](./requirements/coaching.md) |
+| 체중 추세(Weight Trend) | 여러 체중 기록으로 파악하는 변화 방향이다. 한 번 측정한 몸무게와 구분한다. 지난 14일 체중 기록의 기울기로 계산하며, 주간 재조정의 근거로 쓴다. 추세를 따로 보여 주는 화면은 보류다. | [Coaching: REQ-COACH-10·14, Q-COACH-07·08](./requirements/coaching.md) |
+| 추정 소모 칼로리(Estimated Expenditure) | 기록한 섭취와 체중 변화로 추정한 회원의 실제 하루 소모 칼로리다. 공식으로 구한 하루 총 소비(TDEE)에서 출발해 매주 고친다. 평균 운동 소모를 포함한다. 운동 한 번의 소모 칼로리와 구분한다. | [Coaching: REQ-COACH-14](./requirements/coaching.md), [주간 재조정 기준](./design/weekly-target-adjustment.md) |
+| 주간 재조정(Weekly Adjustment) | 매주 월요일 기록으로 추정 소모 칼로리를 고치고 목표 칼로리를 다시 맞추는 일이다. 회원이 고르는 다시 계산, 회원이 값을 정하는 직접 수정과 구분한다. | [Coaching: REQ-COACH-14·17](./requirements/coaching.md) |
 | 스트릭(Streak) | 목표 달성이 연속으로 이어진 정도를 나타내는 공통 이름이다. 식단은 하루 목표를 기준으로 한 일 단위, 운동은 주간 운동 목표를 기준으로 한 주 단위의 별도 값이라서 서로 합산하지 않는다. 누적 기록 횟수와 구분한다. | [Growth: REQ-GROWTH-06·07·13](./requirements/growth.md), [Coaching: REQ-COACH-11·16](./requirements/coaching.md) |
-| 식단 스트릭(Diet Streak) | 하루 목표를 달성한 날이 연속으로 이어진 일수다. 하루 목표 달성은 운동 소모 칼로리를 반영한 목표 칼로리의 허용 범위 안에 드는 것이다. 끼니 수는 기준이 아니다. | [Growth: REQ-GROWTH-06·07](./requirements/growth.md), [Coaching: REQ-COACH-11](./requirements/coaching.md) |
+| 식단 스트릭(Diet Streak) | 하루 목표를 달성한 날이 연속으로 이어진 일수다. 하루 목표 달성은 섭취 칼로리가 그날 하루 목표의 허용 범위 안에 드는 것이다. 끼니 수는 기준이 아니다. | [Growth: REQ-GROWTH-06·07](./requirements/growth.md), [Coaching: REQ-COACH-11](./requirements/coaching.md) |
 | 운동 스트릭(Workout Streak) | 주간 운동 목표를 달성한 주가 연속으로 이어진 주수다. 최초 목표 설정 주는 인정 운동 1회로 달성한다. 운동 횟수 자체와 구분한다. | [Growth: REQ-GROWTH-07·13](./requirements/growth.md), [Coaching: REQ-COACH-16](./requirements/coaching.md) |
 | 마일스톤(Milestone) | Streak이 정해진 구간에 도달한 사건이다. 그 결과로 받는 뱃지 자체와 구분한다. | [Growth: REQ-GROWTH-08](./requirements/growth.md) |
 | 뱃지(Badge) | 마일스톤이나 PR 등의 조건을 충족했을 때 받는 표식이다. 계속 변하는 Streak 수치와 달리, 조건 달성의 결과로 획득한다. | [Growth: REQ-GROWTH-08·09](./requirements/growth.md) |
