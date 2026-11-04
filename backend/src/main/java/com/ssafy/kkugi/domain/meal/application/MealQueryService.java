@@ -106,16 +106,6 @@ public class MealQueryService {
         return days;
     }
 
-    /** 그날 먹은 지우지 않은 식사 중 처음 저장 시각이 since 이상인 식사 여부다. */
-    @Transactional(readOnly = true)
-    public boolean hasMealRecordedSince(long memberId, LocalDate date, LocalDateTime since) {
-        return mealRepository
-                .findActiveByMemberIdAndEatenAtRange(
-                        memberId, date.atStartOfDay(), date.plusDays(1).atStartOfDay())
-                .stream()
-                .anyMatch(meal -> !meal.getCreatedAt().isBefore(since));
-    }
-
     /**
      * 식사한 시각의 한국 날짜가 {@code date}인 자기 식사와 하루 합계. 기록이 없으면 빈 목록과 0 합계다. 조회할 수 있는 범위 밖의 날짜는 400
      * INVALID_INPUT이다. 기준 시각은 읽기 직전의 서버 한국 시각이라, 폰은 시계와 관계없이 "언제 기준인지"를 보여 줄 수 있다(모델 6장).

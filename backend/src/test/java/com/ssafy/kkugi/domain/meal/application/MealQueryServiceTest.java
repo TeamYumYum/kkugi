@@ -309,39 +309,6 @@ class MealQueryServiceTest {
         assertThat(service.hasMealEatenAtOrAfter(MEMBER_ID, at(17, 0))).isFalse();
     }
 
-    @ParameterizedTest
-    @org.junit.jupiter.params.provider.CsvSource({
-        "-1,12,0,17,0,false,false",
-        "0,0,0,16,59,false,false",
-        "0,0,0,17,0,false,true",
-        "0,12,0,17,1,false,true",
-        "0,23,59,18,0,false,true",
-        "0,12,0,18,0,true,false",
-        "1,0,0,18,0,false,false"
-    })
-    void hasMealRecordedSince(
-            int dayOffset,
-            int hour,
-            int minute,
-            int recordedHour,
-            int recordedMinute,
-            boolean deleted,
-            boolean expected) {
-        Meal meal = save(DAY.plusDays(dayOffset).atTime(hour, minute), macroFood());
-        new TransactionTemplate(transactionManager)
-                .executeWithoutResult(
-                        status ->
-                                entityManager
-                                        .createNativeQuery(
-                                                "update meal set created_at = ?1 where id = ?2")
-                                        .setParameter(1, at(recordedHour, recordedMinute))
-                                        .setParameter(2, meal.getId())
-                                        .executeUpdate());
-        if (deleted) markDeleted(meal);
-        assertThat(service.hasMealRecordedSince(MEMBER_ID, DAY, at(17, 0))).isEqualTo(expected);
-        assertThat(service.hasMealRecordedSince(MEMBER_ID + 1, DAY, at(17, 0))).isFalse();
-    }
-
     private void markDeleted(Meal meal) {
         new TransactionTemplate(transactionManager)
                 .executeWithoutResult(
