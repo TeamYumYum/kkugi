@@ -1,6 +1,6 @@
 import { APK_DOWNLOAD_URL, poseSrc, TEAM_BLOG_URL } from './content';
 import LifestyleHero from './LifestyleHero';
-import LifestyleFilm from './LifestyleFilm';
+import DailyStory from './DailyStory';
 import { JourneyCharacter, DayScene, NotificationScene, ReportScene } from './BrandJourney';
 import { useAmbientMotion } from './useAmbientMotion';
 import styles from './Lifestyle.module.css';
@@ -10,7 +10,7 @@ export default function LandingPage() {
   const motion = useAmbientMotion();
   return (
     <div className={styles.page}>
-      <a className={styles.skipLink} href="#about">
+      <a className={styles.skipLink} href="#features">
         본문으로 바로 가기
       </a>
       <main>
@@ -50,88 +50,10 @@ export default function LandingPage() {
           </button>
         </header>
 
-        <section id="about" className={styles.about} aria-labelledby="landing-about">
-          <h2 id="landing-about">
-            잘 먹고,
-            <br />
-            나답게 움직이고.
-          </h2>
-
-          <JourneyCharacter pose="wave" moving={motion.moving} alt="날개를 흔들어 인사하는 꾸기" />
-        </section>
-        <section id="features" className={styles.features} aria-label="꾸기의 기능">
-          <article className={styles.story} aria-labelledby="meal-title">
-            <div className={styles.storyImage}>
-              <div role="img" aria-label="초록 테이블 위 삶은 달걀과 채소 샐러드">
-                <LifestyleFilm clip="salad" moving={motion.moving} />
-              </div>
-            </div>
-            <div className={styles.storyCopy}>
-              <div className={styles.storyHeading}>
-                <h2 id="meal-title">
-                  한 끼도,
-                  <br />한 장으로.
-                </h2>
-                <div className={styles.storyCharacter}>
-                  <JourneyCharacter pose="camera" moving={motion.moving} alt="카메라를 든 꾸기" />
-                </div>
-              </div>
-              <p>찍고, 확인하고, 기록해요.</p>
-            </div>
-          </article>
-          <article
-            className={`${styles.story} ${styles.reverseStory}`}
-            aria-labelledby="running-title"
-          >
-            <div className={styles.storyImage}>
-              <div role="img" aria-label="해안에서 자기 페이스로 함께 달리는 두 사람">
-                <LifestyleFilm clip="trail" moving={motion.moving} />
-              </div>
-            </div>
-            <div className={styles.storyCopy}>
-              <div className={styles.storyHeading}>
-                <h2 id="running-title">
-                  오늘도,
-                  <br />내 페이스로.
-                </h2>
-                <div className={styles.storyCharacter}>
-                  <JourneyCharacter
-                    pose="hiking"
-                    moving={motion.moving}
-                    alt="배낭을 메고 걷는 꾸기"
-                  />
-                </div>
-              </div>
-              <p>오늘의 움직임을 기록해요.</p>
-            </div>
-          </article>
-          <article className={styles.story} aria-labelledby="weight-title">
-            <div className={styles.storyImage}>
-              <div role="img" aria-label="창가 헬스장에서 바벨을 들어 올리는 사람">
-                <LifestyleFilm clip="deadlift" moving={motion.moving} />
-              </div>
-            </div>
-            <div className={styles.storyCopy}>
-              <div className={styles.storyHeading}>
-                <h2 id="weight-title">
-                  한 세트씩,
-                  <br />더 단단하게.
-                </h2>
-                <div className={styles.storyCharacter}>
-                  <JourneyCharacter
-                    pose="heart"
-                    moving={motion.moving}
-                    alt="하트를 안고 힘을 보태는 꾸기"
-                  />
-                </div>
-              </div>
-              <p>루틴부터 세트까지, 가볍게 기록해요.</p>
-            </div>
-          </article>
-        </section>
-        <DayScene motion={motion} />
+        <DailyStory motion={motion} />
         <NotificationScene motion={motion} />
         <ReportScene motion={motion} />
+        <DayScene motion={motion} />
         <section id="download" className={styles.download} aria-labelledby="landing-download">
           <JourneyCharacter pose="heart" moving={motion.moving} alt="하트를 안고 응원하는 꾸기" />
           <h2 id="landing-download">
