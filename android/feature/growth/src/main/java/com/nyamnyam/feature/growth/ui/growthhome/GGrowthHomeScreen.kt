@@ -4,11 +4,14 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,9 +32,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -39,9 +48,15 @@ import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GCallout
 import com.nyamnyam.designsystem.g.GCard
+import com.nyamnyam.designsystem.g.GFlame
+import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GSheet
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.feature.growth.ui.badges.BadgeItem
+import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
+import com.nyamnyam.feature.growth.ui.badges.GBadgeMedal
+import com.nyamnyam.feature.growth.ui.badges.earnedCount
 import java.time.LocalDate
 import kotlin.math.sin
 
@@ -184,27 +199,38 @@ fun GGrowthHomeScreen(
             ) {
                 content.path.firstOrNull { it.date.toString() == selectedDate }?.let { GCallout(GrowthHomeTexts.blockDescription(it)) }
                 GCard(Modifier.fillMaxWidth(), onClick = onOpenDietStreak, color = GTheme.colors.primarySoft) {
-                    GText("식단 스트릭", style = GTheme.typography.label)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+                    ) {
+                        GFlame(Modifier.testTag("growth-diet-flame"), color = GTheme.colors.primary)
+                        GText("식단 스트릭", style = GTheme.typography.label)
+                    }
                     GText(GrowthHomeTexts.dietStreakValue(content.dietStreakDays), style = GTheme.typography.streak)
                     GText(GrowthHomeTexts.dietStreakCaption(content.dietStreakDays))
                     GText("자세히 보기 ›")
                 }
                 GCard(Modifier.fillMaxWidth(), onClick = onOpenWorkoutStreak, color = GTheme.colors.pinkSoft) {
-                    GText("운동 스트릭", style = GTheme.typography.label)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+                    ) {
+                        GIcon("dumb", null, Modifier.testTag("growth-workout-dumb"), tint = GTheme.colors.pink)
+                        GText("운동 스트릭", style = GTheme.typography.label)
+                    }
                     GText(GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks), style = GTheme.typography.streak)
                     GText(GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek))
                     GText("자세히 보기 ›")
                 }
                 uiState.news?.let { news ->
-                    GCard(Modifier.fillMaxWidth(), onClick = {
+                    GNewsSection(news, onOpen = {
                         onNewsDismissed()
                         onOpenDietStreak()
-                    }) {
-                        GText(GrowthHomeTexts.newsTitle(news), style = GTheme.typography.section)
-                        GText(GrowthHomeTexts.newsBody(news))
-                    }
+                    })
                 }
-                GButton("뱃지 모음", onOpenBadges, Modifier.fillMaxWidth())
+                if (content.badges.isNotEmpty()) {
+                    GHomeBadgeSection(content.badges, onOpenBadges)
+                }
             }
             if (uiState.celebrating && uiState.walkFrom == null) {
                 DisposableEffect(Unit) { onDispose(onCelebrationDismissed) }
@@ -221,5 +247,96 @@ fun GGrowthHomeScreen(
             Modifier.padding(GTheme.spacing.gutter),
             enabled = !uiState.isLoading,
         )
+    }
+}
+
+/** 새 소식의 제목과 소멸 안내를 보여 준다. 열면 기존 식단 스트릭 상세로 이동한다. */
+@Composable
+private fun GNewsSection(
+    news: GrowthNews,
+    onOpen: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        GText(GrowthHomeTexts.NEWS_SECTION_TITLE, Modifier.weight(1f), style = GTheme.typography.section)
+        GText(GrowthHomeTexts.NEWS_SECTION_HINT, style = GTheme.typography.caption, color = GTheme.colors.muted)
+    }
+    GCard(Modifier.fillMaxWidth(), onClick = onOpen) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+        ) {
+            val broken = news is GrowthNews.DietStreakBroken
+            Box(
+                Modifier.size(38.dp).background(
+                    if (broken) GTheme.colors.neutral else GTheme.colors.trophySoft,
+                    RoundedCornerShape(GTheme.radius.field),
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                // 두 소식의 아이콘을 같은 G 체계와 같은 크기로 둔다. 끊김은 식단 카드와 색이 겹치지 않게 success를 쓴다(리뷰 F4·F5)
+                if (broken) {
+                    GIcon("flame", null, Modifier.testTag("growth-news-leaf"), tint = GTheme.colors.success)
+                } else {
+                    GIcon("trophy", null, Modifier.testTag("growth-news-trophy"), tint = GTheme.colors.trophyInk)
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                GText(GrowthHomeTexts.newsTitle(news), style = GTheme.typography.label)
+                GText(GrowthHomeTexts.newsBody(news), color = GTheme.colors.muted)
+            }
+            Box(Modifier.size(7.dp).background(GTheme.colors.primary, CircleShape))
+            GIcon("chev", null, Modifier.size(16.dp), tint = GTheme.colors.muted)
+        }
+    }
+}
+
+/** 한 줄에 놓는 뱃지 수. 뱃지 모음과 같게 둔다 */
+private const val BADGES_PER_ROW = 4
+
+/** 서버 목록 전체를 같은 너비로 보여 준다. 메달과 링크는 모두 뱃지 모음으로 이동한다. */
+@Composable
+private fun GHomeBadgeSection(
+    badges: List<BadgeItem>,
+    onOpenBadges: () -> Unit,
+) {
+    Column(
+        Modifier.testTag("growth-badge-section"),
+        verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            GText(BadgeTexts.sectionTitle(earnedCount(badges)), Modifier.weight(1f), style = GTheme.typography.section)
+            Row(
+                Modifier
+                    .defaultMinSize(minHeight = GTheme.spacing.touchTarget)
+                    .clickable(onClick = onOpenBadges, role = Role.Button),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GText(BadgeTexts.SECTION_LINK, style = GTheme.typography.label, color = GTheme.colors.muted)
+                GIcon("chev", null, Modifier.size(16.dp), tint = GTheme.colors.muted)
+            }
+        }
+        // 서버가 주는 뱃지가 여덟 개라 한 줄에 다 놓으면 칸이 40dp가 된다. 옛 화면이 넷일 때의 너비를 지키려고 네 개씩 끊는다(리뷰 F1)
+        badges.chunked(BADGES_PER_ROW).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small)) {
+                row.forEach { badge ->
+                    Column(
+                        Modifier.weight(1f).clickable(onClick = onOpenBadges),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(GTheme.spacing.tiny),
+                    ) {
+                        GBadgeMedal(badge, Modifier.testTag("growth-badge-${badge.code}"))
+                        GText(BadgeTexts.label(badge), style = GTheme.typography.label, textAlign = TextAlign.Center)
+                        GText(
+                            BadgeTexts.status(badge),
+                            style = GTheme.typography.caption,
+                            color = GTheme.colors.muted,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+                // 마지막 줄이 모자라면 빈 칸으로 채워 남은 뱃지가 넓어지지 않게 한다
+                repeat(BADGES_PER_ROW - row.size) { Box(Modifier.weight(1f)) }
+            }
+        }
     }
 }

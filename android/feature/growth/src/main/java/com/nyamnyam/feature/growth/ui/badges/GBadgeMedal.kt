@@ -2,7 +2,8 @@ package com.nyamnyam.feature.growth.ui.badges
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,7 +25,8 @@ internal fun GBadgeMedal(
 ) {
     val kind = medalKindOf(badge)
     Box(
-        modifier.size(G_BADGE_MEDAL_SIZE).background(medalBackground(kind), CircleShape),
+        // 성장 길은 한 줄에 서버 뱃지를 모두 놓는다. 고정 크기면 넘치므로 칸이 좁으면 원 비율로 줄인다(S15P31E101-504)
+        modifier.widthIn(max = G_BADGE_MEDAL_SIZE).aspectRatio(1f).background(medalBackground(kind), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         MedalMark(kind = kind)
