@@ -61,6 +61,7 @@
   - `uk_weight_record_member_id_recorded_on`
   - `uk_weekly_workout_goal_member_id_effective_week_start_date`
   - `uk_weekly_workout_judgment_member_id_week_start_date`
+  - `uk_plan_adjustment_member_id_week_start_date`
   - `uk_weekly_report_member_id_week_start_date`
   - `uk_last_meal_recommendation_member_id_recommendation_date`
   - `uk_xp_log_source_type_source_id`

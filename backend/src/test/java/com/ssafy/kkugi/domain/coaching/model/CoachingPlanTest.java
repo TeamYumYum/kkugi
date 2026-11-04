@@ -42,6 +42,37 @@ class CoachingPlanTest {
     }
 
     @Test
+    void byFormulaKeepsEstimateAndBasis() {
+        // 플랜 S15P31E101-497 T10. 첫 버전은 추정 상태와 근거(추천값 = 목표)를 함께 남긴다
+        NutritionTarget expected = CALCULATOR.calculate(INPUT, TODAY);
+
+        CoachingPlan plan = CoachingPlan.byFormula(1L, INPUT, CALCULATOR, TODAY);
+
+        assertThat(plan.getEstimate()).isEqualTo(expected.estimate());
+        assertThat(plan.getBasis().recommendedKcal()).isEqualTo(expected.targetKcal());
+        assertThat(plan.getBasis().estimatedTdeeKcal()).isEqualTo(expected.estimate().tdeeKcal());
+        assertThat(plan.getBasis().goalCheckNeeded()).isFalse();
+        assertThat(plan.getBasis().holdReason()).isNull();
+    }
+
+    @Test
+    void byFormulaKeepsGoalCheckWhenBmiStops() {
+        // 리뷰 U2. 160cm 46kg 감량은 BMI 정지라 근거에 확인 필요가 남는다
+        PlanInput thin =
+                new PlanInput(
+                        Gender.FEMALE,
+                        LocalDate.of(1996, 3, 1),
+                        new BigDecimal("160"),
+                        new BigDecimal("46"),
+                        HealthGoal.LOSE,
+                        ActivityLevel.MODERATE);
+
+        CoachingPlan plan = CoachingPlan.byFormula(1L, thin, CALCULATOR, TODAY);
+
+        assertThat(plan.getBasis().goalCheckNeeded()).isTrue();
+    }
+
+    @Test
     void openFromStartDate() {
         CoachingPlan plan = CoachingPlan.byFormula(1L, INPUT, CALCULATOR, TODAY);
 

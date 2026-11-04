@@ -16,6 +16,9 @@ import com.ssafy.kkugi.domain.coaching.model.LastMealBasis;
 import com.ssafy.kkugi.domain.coaching.model.LastMealRecommendation;
 import com.ssafy.kkugi.domain.coaching.model.LastMealRecommendationRepository;
 import com.ssafy.kkugi.domain.coaching.model.MacroRatio;
+import com.ssafy.kkugi.domain.coaching.model.PlanAdjustment;
+import com.ssafy.kkugi.domain.coaching.model.PlanAdjustmentOutcome;
+import com.ssafy.kkugi.domain.coaching.model.PlanAdjustmentRepository;
 import com.ssafy.kkugi.domain.coaching.model.PlanInput;
 import com.ssafy.kkugi.domain.coaching.model.TargetCalculator;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutGoal;
@@ -67,7 +70,8 @@ class CoachingWithdrawalTest {
                     "weight_record",
                     "weekly_workout_goal",
                     "weekly_workout_judgment",
-                    "last_meal_recommendation");
+                    "last_meal_recommendation",
+                    "plan_adjustment");
     private static final LocalDate DAY = LocalDate.of(2026, 10, 20);
     private static final LocalDate WEEK = LocalDate.of(2026, 10, 19);
 
@@ -85,6 +89,7 @@ class CoachingWithdrawalTest {
     @Autowired private WeightRecordRepository weightRecordRepository;
     @Autowired private WeeklyWorkoutGoalRepository weeklyWorkoutGoalRepository;
     @Autowired private WeeklyWorkoutJudgmentRepository weeklyWorkoutJudgmentRepository;
+    @Autowired private PlanAdjustmentRepository planAdjustmentRepository;
     @Autowired private MemberRegistrar memberRegistrar;
     @Autowired private MemberOnboardingService memberOnboardingService;
     @Autowired private MemberWithdrawer memberWithdrawer;
@@ -253,6 +258,9 @@ class CoachingWithdrawalTest {
         weeklyWorkoutJudgmentRepository.saveAndFlush(
                 WeeklyWorkoutJudgment.of(
                         memberId, WEEK.minusWeeks(1), 3, 3, LocalDateTime.of(2026, 10, 19, 0, 1)));
+        planAdjustmentRepository.saveAndFlush(
+                PlanAdjustment.of(
+                        memberId, WEEK, PlanAdjustmentOutcome.HELD, "NOT_ENOUGH_RECORDS", null));
     }
 
     private Map<String, Integer> rowCounts(long memberId) {

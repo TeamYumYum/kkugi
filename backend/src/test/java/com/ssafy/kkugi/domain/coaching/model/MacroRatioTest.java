@@ -26,10 +26,10 @@ class MacroRatioTest {
 
         assertThat(ratio.carbPercent().add(ratio.proteinPercent()).add(ratio.fatPercent()))
                 .isEqualByComparingTo("100");
-        // Python macro_kcal_ratios (0.388, 0.272, 0.339)와 같은 값. 탄수화물은 나머지라 38.9
-        assertThat(ratio.proteinPercent()).isEqualByComparingTo("27.2");
-        assertThat(ratio.fatPercent()).isEqualByComparingTo("33.9");
-        assertThat(ratio.carbPercent()).isEqualByComparingTo("38.9");
+        // 목표 2170.6, 단백질 140g, 지방 83.5g(주간 체중 변화율 방식, S15P31E101-497). 탄수화물은 나머지라 39.6
+        assertThat(ratio.proteinPercent()).isEqualByComparingTo("25.8");
+        assertThat(ratio.fatPercent()).isEqualByComparingTo("34.6");
+        assertThat(ratio.carbPercent()).isEqualByComparingTo("39.6");
     }
 
     @Test
