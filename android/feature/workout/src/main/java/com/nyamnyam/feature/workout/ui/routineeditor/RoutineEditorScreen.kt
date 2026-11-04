@@ -401,6 +401,9 @@ private fun RoutineEditorNotice.message(): Int =
         RoutineEditorNotice.EXERCISE_MISSING -> R.string.routine_notice_exercise_missing
         RoutineEditorNotice.LOAD_FAILED -> R.string.routine_notice_load_failed
         RoutineEditorNotice.SAVE_FAILED -> R.string.routine_notice_save_failed
+        RoutineEditorNotice.RECENT_NONE -> R.string.routine_notice_recent_none
+        RoutineEditorNotice.RECENT_FAILED -> R.string.routine_notice_recent_failed
+        RoutineEditorNotice.RECENT_PHONE_ONLY -> R.string.routine_notice_recent_phone_only
     }
 
 @Composable
