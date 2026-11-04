@@ -1,0 +1,73 @@
+package com.ssafy.kkugi.domain.coaching.application;
+
+import com.ssafy.kkugi.domain.coaching.model.CoachingPlan;
+import com.ssafy.kkugi.domain.coaching.model.CoachingPlanRepository;
+import java.util.EnumMap;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+/**
+ * 주간 목표 재조정을 언제 돌리는가(구현 기준 1장). 매주 월요일 한국 시간 0시 10분에 돌고, 서버가 시작될 때도 한 번 돈다. 그 시각에 서버가 꺼져 있었던 주를 채우기
+ * 위해서다. 이미 처리한 회원은 건너뛰므로 여러 번 돌아도 결과가 같다.
+ *
+ * <p>0시 10분은 하루 목표 판정(자정)과 주간 운동 판정(00:01) 뒤, 주간 리포트(0시 30분) 앞이다. 그래서 리포트는 새 목표를 읽는다.
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+@ConditionalOnProperty(
+        name = "kkugi.coaching.weekly-adjust.batch-enabled",
+        havingValue = "true",
+        matchIfMissing = true)
+public class WeeklyAdjustmentScheduler {
+
+    static final String CRON = "0 10 0 * * MON";
+    static final String ZONE = "Asia/Seoul";
+
+    private final CoachingPlanRepository plans;
+    private final PlanAdjustmentService service;
+
+    @Scheduled(cron = CRON, zone = ZONE)
+    public void weekly() {
+        run();
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void onStartup() {
+        run();
+    }
+
+    void run() {
+        Map<WeeklyAdjustResult, Integer> counts = new EnumMap<>(WeeklyAdjustResult.class);
+        try {
+            for (CoachingPlan plan : plans.findByEndedOnIsNull()) {
+                counts.merge(adjustOne(plan.getMemberId()), 1, Integer::sum);
+            }
+        } catch (RuntimeException e) {
+            // 회원별 실패는 adjustOne이 잡는다. 여기까지 온 것은 대상 조회 같은 전체 실패이고, 서버 시작을 막지 않는다
+            log.error("주간 목표 재조정 배치가 실패했다. 다음 실행 때 다시 시도한다.", e);
+        }
+        // 결과별 수만 남긴다. 체중·섭취 같은 건강 정보는 로그에 남기지 않는다
+        log.info("주간 목표 재조정 배치를 마쳤다. 결과={}", counts);
+    }
+
+    /** 한 회원. 실패하면 로그만 남기고 다음 회원으로 넘어간다. 기록이 없으므로 다음 실행 때 다시 시도한다. */
+    private WeeklyAdjustResult adjustOne(long memberId) {
+        try {
+            WeeklyAdjustResult result = service.adjustWeekly(memberId);
+            if (result == WeeklyAdjustResult.FAILED) {
+                log.warn("주간 목표 재조정 계산이 실패했다. 다음 실행 때 다시 시도한다. memberId={}", memberId);
+            }
+            return result;
+        } catch (RuntimeException e) {
+            log.error("주간 목표 재조정에 실패했다. 다음 실행 때 다시 시도한다. memberId={}", memberId, e);
+            return WeeklyAdjustResult.FAILED;
+        }
+    }
+}
