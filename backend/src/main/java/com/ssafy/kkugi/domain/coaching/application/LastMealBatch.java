@@ -64,6 +64,8 @@ public class LastMealBatch {
         if (goal.isEmpty()) return;
         var intake = meals.dailyNutritionTotals(memberId, date, date).getFirst();
         if (intake.mealCount() == 0) return;
+        // 저녁을 이미 먹었으면 카드가 바로 숨겨지므로 AI를 부르지 않는다(S15P31E101-510 리뷰)
+        if (meals.hasMealEatenAtOrAfter(memberId, date.atTime(properties.startTime()))) return;
         LastMealBasis basis =
                 new LastMealBasis(
                         goal.get().getTargetKcal(),

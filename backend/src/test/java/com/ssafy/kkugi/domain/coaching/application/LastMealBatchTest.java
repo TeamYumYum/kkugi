@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 
 import com.ssafy.kkugi.domain.coaching.model.*;
@@ -203,6 +204,14 @@ class LastMealBatchTest {
     }
 
     @Test
+    void eveningMealAlreadyEaten_skipsWithoutCallingAi() {
+        when(meals.hasMealEatenAtOrAfter(eq(1L), eq(DATE.atTime(17, 0)))).thenReturn(true);
+        batch.run();
+        assertThat(recommendations.count()).isZero();
+        verifyNoInteractions(suggester);
+    }
+
+    @Test
     void remainingOverLimit_skipsWithoutRow() {
         intake(999);
         batch.run();
@@ -312,9 +321,9 @@ class LastMealBatchTest {
         at("18:00");
         eveningMeal();
         batch.run();
-        assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.RECOMMENDED);
-        assertThat(saved().getNotifiedAt()).isNull();
-        verifyNoInteractions(notifier);
+        // S15P31E101-510: 저녁을 이미 먹었으면 카드가 숨겨지므로 추천도 만들지 않는다
+        assertThat(recommendations.count()).isZero();
+        verifyNoInteractions(suggester, notifier);
     }
 
     @Test
@@ -442,6 +451,6 @@ class LastMealBatchTest {
         at("10:00");
         batch.run();
         assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.RECOMMENDED);
-        verify(meals).hasMealEatenAtOrAfter(1L, DATE.atTime(10, 0));
+        verify(meals, atLeastOnce()).hasMealEatenAtOrAfter(1L, DATE.atTime(10, 0));
     }
 }
