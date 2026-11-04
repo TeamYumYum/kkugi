@@ -59,6 +59,14 @@ class ExerciseServiceTest {
     }
 
     @Test
+    void 유산소_부위로_찾으면_유산소_운동만() {
+        save("9001", "러닝머신", "Treadmill", BodyPart.CARDIO, Equipment.MACHINE);
+        save("0042", "바벨 벤치프레스", "Bench Press: Barbell", BodyPart.CHEST, Equipment.BARBELL);
+
+        assertThat(namesOf(search(null, BodyPart.CARDIO))).containsExactly("러닝머신");
+    }
+
+    @Test
     void 제공을_멈춘_운동은_나오지_않는다() {
         save("0042", "바벨 벤치프레스", "Bench Press: Barbell", BodyPart.CHEST, Equipment.BARBELL);
         exerciseRepository.save(

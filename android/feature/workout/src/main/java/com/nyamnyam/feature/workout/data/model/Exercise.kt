@@ -17,7 +17,7 @@ data class Exercise(
     val startImageUrl: String? = null,
 )
 
-enum class BodyPart { LOWER_BODY, BACK, CHEST, SHOULDER, ARM, CORE }
+enum class BodyPart { LOWER_BODY, BACK, CHEST, SHOULDER, ARM, CORE, CARDIO }
 
 enum class Equipment { BARBELL, DUMBBELL, CABLE, MACHINE, SMITH_MACHINE, PLATE, BODYWEIGHT }
 

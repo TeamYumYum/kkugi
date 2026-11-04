@@ -512,6 +512,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workout-sessions/recent-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 종목별 최근 수행 기록
+         * @description 종목마다 그 종목을 마지막으로 수행한 본인 완료 기록의 종목 하나와 세트 전부를 돌려준다(D30 이전 기록). 종료 당시 구성에서 완료 세트가 하나 이상 있는 종목만 수행으로 보고, 시작 시각이 가장 늦은 기록(같으면 세션 ID가 큰 기록)을, 한 기록에 같은 종목이 여럿이면 순번이 앞선 것을 고른다. 기간 제한은 없고 삭제 표식이 있는 기록은 제외한다. 기록이 없는 종목은 결과에서 빠진다. 오류: INVALID_INPUT(400) exerciseIds 누락·빈 값·50개 초과·형식 오류, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).
+         */
+        get: operations["getRecentWorkoutSets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/weight-records": {
         parameters: {
             query?: never;
@@ -564,6 +584,66 @@ export interface paths {
          * @description 한국 시간 최근 30일 전부터 오늘까지와 겹치는 주의 확정 판정과 최초 목표 도달 운동 날짜를 돌려준다. achievedOn은 저장 목표에 인정 운동 누계가 처음 도달한 종료 날짜이며 판정 처리일이 아니다. 근거가 없거나 미판정이면 null이다. 목표·현재 진행은 조회하지 않는다. 이력 원천 조회 실패는 공통 오류로 전파하며 기존 목표 조회에 영향을 주지 않는다. 오류: MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
          */
         get: operations["getWeeklyWorkoutHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/weekly-reports/me/{weekStartDate}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 그 주의 주간 리포트
+         * @description 그 주의 리포트를 돌려준다. 도착 알림을 누르면 알림의 weekStartDate로 부른다. 오류: INVALID_INPUT(400) 월요일이 아니거나 날짜 형식이 틀림, NOT_FOUND(404) 그 주 리포트가 없음, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인 필요
+         */
+        get: operations["getWeeklyReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/weekly-reports/me/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 가장 최근 주간 리포트
+         * @description 가장 최근 주의 리포트를 돌려준다. 성장 탭 카드가 쓴다. 폰은 마지막으로 연 리포트의 주와 비교해 카드를 보인다. 오류: NOT_FOUND(404) 아직 리포트가 없음, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인 필요
+         */
+        get: operations["getLatestWeeklyReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/last-meal-recommendations/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 마지막 끼니 추천 조회
+         * @description 자기 추천과 조회 시 숨김 여부를 돌려준다. 재시도 대기는 UNAVAILABLE로 표시한다. 오류: INVALID_INPUT(400) 미래 날짜 또는 날짜 형식 오류, UNAUTHORIZED(401) 로그인 필요, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
+         */
+        get: operations["getLastMealRecommendation"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1961,6 +2041,39 @@ export interface components {
              */
             durationSeconds: number | null;
         };
+        ApiResponseWorkoutRecentSetListResponse: {
+            success?: boolean;
+            data?: components["schemas"]["WorkoutRecentSetListResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        WorkoutRecentSetListResponse: {
+            /** @description 기록이 있는 종목마다 한 줄. 요청 순서. 기록이 없는 종목은 빠지고, 모두 없으면 빈 배열 */
+            items: components["schemas"]["WorkoutRecentSetResponse"][];
+        };
+        WorkoutRecentSetResponse: {
+            /**
+             * Format: int64
+             * @description 고른 기록의 서버 세션 ID. 상세 경로의 sessionId
+             */
+            sessionId: number;
+            /**
+             * Format: uuid
+             * @description 기기가 만든 세션 UUID. 폰의 기록 사본과 대응한다
+             */
+            clientUuid: string;
+            /**
+             * Format: date-time
+             * @description 운동 시작 시각(+09:00). 최근의 기준이다
+             */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description 운동 종료 시각(+09:00)
+             */
+            endedAt: string;
+            /** @description 그 기록의 종료 당시 구성에서 고른 종목. 세트는 상태와 관계없이 모두 담는다 */
+            exercise: components["schemas"]["WorkoutRecordExerciseResponse"];
+        };
         ApiResponseWorkoutScheduleListResponse: {
             success?: boolean;
             data?: components["schemas"]["WorkoutScheduleListResponse"];
@@ -2029,6 +2142,148 @@ export interface components {
             to: string;
             /** @description 범위와 겹치는 최대 6개 주. 주 시작일 오름차순 */
             weeks: components["schemas"]["WeeklyWorkoutGoalHistoryWeek"][];
+        };
+        ApiResponseWeeklyReportResponse: {
+            success?: boolean;
+            data?: components["schemas"]["WeeklyReportResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        WeeklyReportComment: {
+            /**
+             * @description 코멘트 문장. 두 문장 이하
+             * @example 이번 주에는 식단 목표를 꼬박꼬박 지켰어요. 다음 주에는 단백질을 조금 더 챙겨 봐요.
+             */
+            text: string;
+            /**
+             * @description AI는 AI가 쓴 문장, FIXED는 정해 둔 문구
+             * @enum {string}
+             */
+            source: "AI" | "FIXED";
+        };
+        WeeklyReportDiet: {
+            /**
+             * Format: int32
+             * @description 기간 일수(1~7)
+             * @example 7
+             */
+            periodDays: number;
+            /**
+             * Format: int32
+             * @description 식사를 하나 이상 기록한 날 수
+             * @example 5
+             */
+            loggedDays: number;
+            /**
+             * Format: int32
+             * @description 하루 목표를 달성한 날 수
+             * @example 4
+             */
+            achievedDays: number;
+            /**
+             * Format: int32
+             * @description 기록한 날의 하루 평균 섭취 칼로리. 기록한 날이 없으면 null
+             * @example 1820
+             */
+            avgIntakeKcal: number | null;
+            /**
+             * Format: int32
+             * @description 기록한 날의 하루 평균 목표 칼로리. 없으면 null
+             * @example 1900
+             */
+            avgTargetKcal: number | null;
+            /**
+             * @description 식단 라벨. 달성일/기간 0.7 이상 GOOD, 0.4 이상 FAIR, 그 밖 LOW, 기록한 날 없음 NO_RECORD
+             * @enum {string}
+             */
+            level: "GOOD" | "FAIR" | "LOW" | "NO_RECORD";
+        };
+        WeeklyReportNutrients: {
+            /**
+             * @description 탄수화물 평균 달성률(%). 계산할 날이 없으면 null
+             * @example 104
+             */
+            carbRate: number | null;
+            /**
+             * @description 단백질 평균 달성률(%). 계산할 날이 없으면 null
+             * @example 72
+             */
+            proteinRate: number | null;
+            /**
+             * @description 지방 평균 달성률(%). 계산할 날이 없으면 null
+             * @example 95
+             */
+            fatRate: number | null;
+            /**
+             * @description 달성률이 가장 낮고 90% 미만인 영양소. 없으면 null
+             * @enum {string|null}
+             */
+            weakest: "CARB" | "PROTEIN" | "FAT" | null;
+        };
+        WeeklyReportResponse: {
+            /**
+             * Format: date
+             * @description 리포트의 주 월요일. 알림의 weekStartDate와 같다
+             * @example 2026-11-09
+             */
+            weekStartDate: string;
+            /**
+             * Format: date
+             * @description 기간 시작일. 온보딩한 주는 온보딩일이고 그 밖은 주 월요일이다
+             * @example 2026-11-09
+             */
+            periodStartDate: string;
+            /**
+             * Format: date
+             * @description 기간 끝(그 주 일요일)
+             * @example 2026-11-15
+             */
+            periodEndDate: string;
+            diet: components["schemas"]["WeeklyReportDiet"];
+            nutrients: components["schemas"]["WeeklyReportNutrients"];
+            workout: components["schemas"]["WeeklyReportWorkout"];
+            weight: components["schemas"]["WeeklyReportWeight"];
+            comment: components["schemas"]["WeeklyReportComment"];
+        };
+        WeeklyReportWeight: {
+            /**
+             * @description 기간 안 첫 체중 기록(kg). 기록이 없으면 null
+             * @example 72.4
+             */
+            firstKg: number | null;
+            /**
+             * @description 기간 안 마지막 체중 기록(kg). 기록이 없으면 null
+             * @example 71.9
+             */
+            lastKg: number | null;
+            /**
+             * @description 마지막에서 첫 기록을 뺀 값(kg). 기록이 둘 미만이면 null
+             * @example -0.5
+             */
+            changeKg: number | null;
+            /**
+             * @description 체중 라벨. 기록 둘 미만 NO_RECORD, 차이 0.2kg 미만 FLAT
+             * @enum {string}
+             */
+            trend: "DOWN" | "UP" | "FLAT" | "NO_RECORD";
+        };
+        WeeklyReportWorkout: {
+            /**
+             * Format: int32
+             * @description 주간 운동 판정의 인정 횟수. 목표가 없던 주는 null
+             * @example 3
+             */
+            countedCount: number | null;
+            /**
+             * Format: int32
+             * @description 그 주의 목표 횟수. 목표가 없던 주는 null
+             * @example 4
+             */
+            targetCount: number | null;
+            /**
+             * @description 운동 라벨
+             * @enum {string}
+             */
+            level: "ACHIEVED" | "MISSED" | "NO_GOAL";
         };
         ApiResponseRoutineListResponse: {
             success?: boolean;
@@ -2148,6 +2403,60 @@ export interface components {
             data?: components["schemas"]["MealDetailResponse"];
             error?: components["schemas"]["ErrorDetail"];
         };
+        ApiResponseLastMealRecommendationResponse: {
+            success?: boolean;
+            data?: components["schemas"]["LastMealRecommendationResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        LastMealBasis: {
+            /** @description 기준 kcal */
+            targetKcal: number;
+            /**
+             * Format: int32
+             * @description 판단 당시 섭취 kcal
+             */
+            intakeKcal: number;
+            /** @description 판단 당시 부족한 영양소 */
+            deficientNutrients: ("CARBOHYDRATE" | "PROTEIN" | "FAT")[];
+        };
+        LastMealFood: {
+            /**
+             * Format: int64
+             * @description 음식 ID
+             */
+            foodId: number;
+            /** @description 저장된 음식 이름 */
+            foodName: string;
+            /**
+             * Format: int32
+             * @description 권장 양(g)
+             */
+            grams: number;
+            /** @description 권장 양의 영양 */
+            nutrition: components["schemas"]["NutritionResponse"];
+            /** @description 저장된 100g당 영양 */
+            nutritionPer100g: components["schemas"]["FoodNutritionResponse"];
+        };
+        LastMealRecommendationResponse: {
+            /**
+             * @description 공개 추천 상태
+             * @enum {string}
+             */
+            status: "NOT_READY" | "RECOMMENDED" | "GOAL_MET" | "UNAVAILABLE";
+            /** @description 기준 시각 이후 식사가 있으면 true */
+            hidden: boolean;
+            /** @description 추천 음식. 음식이 없으면 null */
+            food: components["schemas"]["LastMealFood"] | null;
+            /** @description 추천 이유. 음식이 없으면 null */
+            reason: string | null;
+            /** @description 저장된 판단 근거. 행이 없으면 null */
+            basis: components["schemas"]["LastMealBasis"] | null;
+            /**
+             * Format: date-time
+             * @description 조회 기준 한국 시각
+             */
+            asOf: string;
+        };
         ApiResponseGrowthSummaryResponse: {
             success?: boolean;
             data?: components["schemas"]["GrowthSummaryResponse"];
@@ -2192,13 +2501,13 @@ export interface components {
             name: string;
             /** @description 뱃지 설명 */
             description: string;
-            /** @description 저장된 분류 코드. 현재 DIET */
+            /** @description 저장된 분류 코드. 현재 DIET와 WORKOUT */
             category: string;
-            /** @description 저장된 조건 종류 코드. 현재 STREAK_DAYS */
+            /** @description 저장된 조건 종류 코드. 현재 STREAK_DAYS와 STREAK_WEEKS */
             conditionKind: string;
             /**
              * Format: int32
-             * @description 해당 조건의 기준값. 현재 식단 연속 달성 일수
+             * @description 해당 조건의 기준값. 식단은 연속 달성 일수이고 운동은 연속 달성 주수다
              */
             threshold: number;
             /**
@@ -2368,7 +2677,7 @@ export interface components {
              * @description 부위
              * @enum {string}
              */
-            bodyPart: "LOWER_BODY" | "BACK" | "CHEST" | "SHOULDER" | "ARM" | "CORE";
+            bodyPart: "LOWER_BODY" | "BACK" | "CHEST" | "SHOULDER" | "ARM" | "CORE" | "CARDIO";
             /**
              * @description 장비
              * @enum {string}
@@ -3971,6 +4280,55 @@ export interface operations {
             };
         };
     };
+    getRecentWorkoutSets: {
+        parameters: {
+            query: {
+                exerciseIds: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 기록이 있는 종목의 최근 수행 기록 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseWorkoutRecentSetListResponse"];
+                };
+            };
+            /** @description INVALID_INPUT: exerciseIds 누락·빈 값·50개 초과·형식 오류 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description UNAUTHORIZED: 인증 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description MEMBER_NOT_ONBOARDED: 온보딩 필요 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
     listWeightRecords: {
         parameters: {
             query: {
@@ -4038,6 +4396,102 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseWeeklyWorkoutHistoryResponse"];
+                };
+            };
+        };
+    };
+    getWeeklyReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 리포트의 주 월요일. yyyy-MM-dd
+                 * @example 2026-11-09
+                 */
+                weekStartDate: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseWeeklyReportResponse"];
+                };
+            };
+        };
+    };
+    getLatestWeeklyReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseWeeklyReportResponse"];
+                };
+            };
+        };
+    };
+    getLastMealRecommendation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 추천 날짜. yyyy-MM-dd */
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 저장된 자기 추천 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLastMealRecommendationResponse"];
+                };
+            };
+            /** @description INVALID_INPUT: 미래 날짜 또는 날짜 형식 오류 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description UNAUTHORIZED: 로그인 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description MEMBER_NOT_ONBOARDED: 온보딩 필요 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
         };
@@ -4124,7 +4578,7 @@ export interface operations {
                  */
                 keyword?: string | null;
                 /** @description 부위. 없으면 전체 */
-                bodyPart?: "LOWER_BODY" | "BACK" | "CHEST" | "SHOULDER" | "ARM" | "CORE" | null;
+                bodyPart?: "LOWER_BODY" | "BACK" | "CHEST" | "SHOULDER" | "ARM" | "CORE" | "CARDIO" | null;
                 /** @description 페이지 번호. 0부터 */
                 page?: number;
                 /** @description 페이지 크기 */

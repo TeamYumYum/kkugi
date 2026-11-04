@@ -214,7 +214,7 @@ erDiagram
         varchar source_id "원본 ID, 유일"
         varchar name_ko
         varchar name_en
-        varchar body_part "LOWER_BODY, BACK, CHEST, SHOULDER, ARM, CORE"
+        varchar body_part "LOWER_BODY, BACK, CHEST, SHOULDER, ARM, CORE, CARDIO"
         varchar record_type "nullable 확장: WEIGHT_REPS, REPS, DURATION"
         varchar weight_type "nullable 확장: EXTERNAL, ADDITIONAL, ASSISTANCE, NONE"
         varchar equipment "BARBELL, DUMBBELL, CABLE, MACHINE, SMITH_MACHINE, PLATE, BODYWEIGHT"
@@ -349,7 +349,7 @@ erDiagram
 - `personal_record`·`adjustment`·심박·칼로리·볼륨 칸은 기존 MVP2 초안이다. 심박은 워치와 함께 폐기했다(2026-11-02). 세 가지 기록 방식에 맞는 PR·볼륨과 조정 계약을 이번 도식으로 확정하지 않는다(Q-WORKOUT-12·18·20·25). 실제 운동일의 집계 기준도 Q-WORKOUT-24에서 정한다.
 
 
-110은 exercise의 기록 기준 두 칸을 확장한다. 기존 미이관 비활성 행은 두 값 모두 null일 수 있으나, 제공 중인 262개는 모두 유효한 조합을 가진다. CHECK는 두 값 모두 null 또는 무게·횟수와 일반/추가/보조, 횟수·시간과 중량 없음만 허용한다. 기본값·전체 NOT NULL·ID 변경은 없다. 두 칸은 별도 애그리거트가 아니라 종목 기록 기준 값 객체의 저장 표현이다.
+110은 exercise의 기록 기준 두 칸을 확장한다. 기존 미이관 비활성 행은 두 값 모두 null일 수 있으나, 등록된 운동(현재 267개)은 모두 유효한 조합을 가진다. 그중 유산소 5종은 새 앱 배포 전까지 꺼 두어 제공하는 운동은 262개다. CHECK는 두 값 모두 null 또는 무게·횟수와 일반/추가/보조, 횟수·시간과 중량 없음만 허용한다. 기본값·전체 NOT NULL·ID 변경은 없다. 두 칸은 별도 애그리거트가 아니라 종목 기록 기준 값 객체의 저장 표현이다.
 
 ## 5. Coaching
 

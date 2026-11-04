@@ -90,6 +90,18 @@ class ExerciseControllerTest {
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
     }
 
+    @Test
+    void 유산소_부위_쿼리로_찾는다() throws Exception {
+        save("9001", "러닝머신", "Treadmill", BodyPart.CARDIO, Equipment.MACHINE);
+        save("0042", "바벨 벤치프레스", "Bench Press: Barbell", BodyPart.CHEST, Equipment.BARBELL);
+
+        mockMvc.perform(authorized(get("/api/v1/exercises").param("bodyPart", "CARDIO")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].nameKo").value("러닝머신"))
+                .andExpect(jsonPath("$.data.items[0].bodyPart").value("CARDIO"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"size=0", "size=101", "page=-1", "page=10001"})
     void size나_page가_범위를_벗어나면_400이다(String query) throws Exception {
@@ -239,6 +251,19 @@ class ExerciseControllerTest {
                         .map(n -> n.path("name").asText())
                         .toList();
         assertThat(names).containsExactlyInAnyOrder("keyword", "bodyPart", "page", "size");
+        // 응답과 쿼리의 부위 enum이 BodyPart 전체(유산소 포함)를 노출한다
+        String[] bodyParts =
+                java.util.Arrays.stream(BodyPart.values()).map(Enum::name).toArray(String[]::new);
+        assertThat(bodyParts).contains("CARDIO");
+        assertThat(strings(resolve(root, schema.path("properties").path("bodyPart")).path("enum")))
+                .containsExactlyInAnyOrder(bodyParts);
+        JsonNode bodyPartQuery =
+                StreamSupport.stream(parameters.spliterator(), false)
+                        .filter(n -> "bodyPart".equals(n.path("name").asText()))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(strings(resolve(root, bodyPartQuery.path("schema")).path("enum")))
+                .containsExactlyInAnyOrder(bodyParts);
     }
 
     private static JsonNode resolve(JsonNode root, JsonNode node) {

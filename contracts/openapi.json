@@ -1993,7 +1993,7 @@
           "schema" : {
             "type" : [ "string", "null" ],
             "description" : "부위. 없으면 전체",
-            "enum" : [ "LOWER_BODY", "BACK", "CHEST", "SHOULDER", "ARM", "CORE" ]
+            "enum" : [ "LOWER_BODY", "BACK", "CHEST", "SHOULDER", "ARM", "CORE", "CARDIO" ]
           }
         }, {
           "name" : "page",
@@ -5152,7 +5152,7 @@
           "bodyPart" : {
             "type" : "string",
             "description" : "부위",
-            "enum" : [ "LOWER_BODY", "BACK", "CHEST", "SHOULDER", "ARM", "CORE" ]
+            "enum" : [ "LOWER_BODY", "BACK", "CHEST", "SHOULDER", "ARM", "CORE", "CARDIO" ]
           },
           "equipment" : {
             "type" : "string",

@@ -82,7 +82,7 @@ class ExerciseSearchScreenTest {
     @Test
     fun attributionMentionsImages() {
         setScreen()
-        val attribution = "운동 데이터와 그림: Everkinetic (CC BY-SA 4.0), 한국어 이름·분류 수정"
+        val attribution = "운동 데이터와 그림: Everkinetic (CC BY-SA 4.0), 한국어 이름·분류 수정. 유산소 기구 그림은 팀 제작"
 
         // 목록 맨 아래 행이라 Robolectric 기본 화면 밖에 있다. 목록을 그 행까지 내린 뒤 본다
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(attribution))
