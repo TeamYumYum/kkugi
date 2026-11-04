@@ -76,7 +76,7 @@ describe('LandingPage', () => {
     renderPage();
     const day = screen.getByRole('region', { name: '꾸기의 하루와 기록' });
     const posters = [...day.querySelectorAll('img')].map((img) => img.getAttribute('src'));
-    expect(posters).toContain('/lifestyle/deadlift.webp');
+    expect(posters).toContain('/lifestyle/deadlift-hd.webp');
     expect(posters.filter((src) => src?.includes('/day-'))).toHaveLength(0);
     const animatedDay = screen.getByRole('region', { name: '하루 곳곳에, 꾸기.' });
     expect(animatedDay.querySelectorAll('video')).toHaveLength(3);

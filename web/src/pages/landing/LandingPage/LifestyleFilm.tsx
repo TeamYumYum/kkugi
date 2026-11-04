@@ -20,7 +20,8 @@ export default function LifestyleFilm({ clip, moving }: { clip: LifestyleClip; m
   const frameRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const failed = useRef(false);
-  const poster = `/lifestyle/${clip}.webp`;
+  const asset = clip === 'trail' || clip === 'deadlift' ? `${clip}-hd` : clip;
+  const poster = `/lifestyle/${asset}.webp`;
 
   useEffect(() => {
     const video = videoRef.current;
@@ -47,7 +48,7 @@ export default function LifestyleFilm({ clip, moving }: { clip: LifestyleClip; m
       inView = true;
       if (failed.current) return;
       const attempt = ++playAttempt;
-      if (!video.getAttribute('src')) video.src = `/lifestyle/${clip}.mp4`;
+      if (!video.getAttribute('src')) video.src = `/lifestyle/${asset}.mp4`;
       try {
         void video.play()?.catch(() => {
           if (active && inView && attempt === playAttempt) fail();
@@ -79,7 +80,7 @@ export default function LifestyleFilm({ clip, moving }: { clip: LifestyleClip; m
       video.removeAttribute('src');
       video.load();
     };
-  }, [clip, moving]);
+  }, [asset, moving]);
 
   return (
     <div ref={frameRef} className={`${styles.film} ${styles[clip] ?? ''}`}>

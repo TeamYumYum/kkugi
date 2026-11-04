@@ -59,9 +59,9 @@ describe('DailyStory', () => {
     const originals = films().slice(0, 3);
     expect(active().map((v) => v.getAttribute('src'))).toEqual(['/lifestyle/salad.mp4']);
     advance(0.23);
-    expect(active().map((v) => v.getAttribute('src'))).toEqual(['/lifestyle/trail.mp4']);
+    expect(active().map((v) => v.getAttribute('src'))).toEqual(['/lifestyle/trail-hd.mp4']);
     advance(0.38);
-    expect(active().map((v) => v.getAttribute('src'))).toEqual(['/lifestyle/deadlift.mp4']);
+    expect(active().map((v) => v.getAttribute('src'))).toEqual(['/lifestyle/deadlift-hd.mp4']);
     advance(0.56);
     expect(active()).toHaveLength(3);
     expect(films().slice(0, 3)).toEqual(originals);
@@ -79,7 +79,7 @@ describe('DailyStory', () => {
     expect(scene().style.getPropertyValue('--word')).toBe('1');
     expect(active().some((video) => video.getAttribute('src')?.includes('/day-'))).toBe(false);
     advance(0.23);
-    expect(active().map((v) => v.getAttribute('src'))).toEqual(['/lifestyle/trail.mp4']);
+    expect(active().map((v) => v.getAttribute('src'))).toEqual(['/lifestyle/trail-hd.mp4']);
     expect(scene().style.getPropertyValue('--word')).toBe('0');
   });
 
