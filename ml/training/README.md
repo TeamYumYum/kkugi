@@ -128,7 +128,49 @@ v2·v3는 자기 396클래스에 속하는 행만 채점한다. 통합 모델은
   그래서 식당 사진을 받으려면 접시를 검출하고, 접시별로 분류하고, 후보를 확인하는 흐름이 필요하다.
 - 통합 모델은 모든 조건에서 v3보다 높다. 답 하나를 낼 때는 B가 T보다 약 3%p 높다. 하지만 접시별 후보를 넓히면 차이가 1%p 안팎으로 줄어든다.
 
-검증: `python -m pytest ml/training/tests -q` (GPU·사전학습 가중치 없이 합성 데이터와 작은 모델로 돈다).
+검증: `python -m pytest ml/training -q` (GPU·사전학습 가중치 없이 합성 데이터와 작은 모델로 돈다).
+
+### 탐지 크롭 보완 학습 W09-a (S15P31E101-434)
+
+통합 B CLIP FP(B8의 원본)에서 출발해, OWLv2 탐지 상자 크롭을 섞어 미세조정한다. 근거와 단계·중단 조건은
+`plans/S15P31E101-434.md`(상위 `plans/S15P31E101-427.md` 2.5·2.8)에 있다. 도구는 `ml/`에서 `python -m training.w09a.<모듈>`로
+실행하고, 모두 커밋된 `ml/guard/g2-rules.json`을 대조한 뒤 출력과 실행 원장 행을 함께 쓴다. 규칙의 중단 조건에 걸리면 원인
+분석 결과만 쓰고 종료 코드 1로 끝난다. `detect`의 자식 실패는 11이다. 둘 다 가드 거부 코드 2~10과 겹치지 않는다.
+
+| 순서 | 모듈 | 하는 일 |
+| --- | --- | --- |
+| 1 | `split_v2_labels` | 분할 v2 동결 manifest → 학습용 `labels.csv`(train·val만, test 묶음은 쓰지 않는다). 동결 기록 → manifest → union `labels.csv`를 SHA로 대조한다 |
+| 2 | `crop_source stage` | val 전체와 train 표본 140,000장(묶음 ID SHA1 순, 묶음 단위, 정답 food 상자가 있는 사진만)을 OWLv2 입력 조각 폴더로 만들고 대상 사진 SHA를 남긴다. 사진마다 SHA를 계산하므로 jrun 900초 한도를 넘으면 분리 실행한다 |
+| 3 | `crop_source detect` | **`guard.gpu_launch`(단계 S3) 아래에서만 실행한다.** 밖에서 드라이버만 죽이면 자식이 남는다. 실행 환경은 `ml/detection/README.md`와 같다(overlay를 맨 앞에 둔 `PYTHONPATH`, `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `CUDA_VISIBLE_DEVICES=0`). 자식은 커밋된 lock만 쓰므로 다른 lock 경로는 받지 않고, lock의 `batch_size_fixed`가 true가 아니면 띄우지 않는다. 조각을 (val 먼저, 이름순)으로 K=8 묶음에 돌아가며 나누고, 묶음별 장수 차이가 조각 하나보다 크면 띄우지 않는다. `stage --chunks-per-split 64`면 묶음마다 val 8·train 8조각이다. 프로세스마다 `OMP_NUM_THREADS`=192÷K이고 lock 기본 매개변수만 쓴다. 끝나면 성공한 조각의 기록을 `match`와 같이 대조해 SHA를 남긴다. 자식이 실패하면 종료 코드 11이고, `detect --only <조각>`으로 그 조각만 새 폴더에 다시 돈 뒤 `match --detect`에 두 결과를 함께 준다 |
+| 4 | `crop_source match` | 실행 기록(커밋된 lock SHA, 결정성 확인, 출력 SHA, lock 매개변수 그대로·덮어쓰기 없음, 입력 사진 SHA)을 대조하고, 정답 상자와 IoU 0.5 이상인 탐지 상자를 대응시켜 `crop_source.jsonl`을 쓴다. train 대응률이 규칙 `stops.S3` 미만이면 멈춘다 |
+| 5 | `train_classifier.py` | 팔 설정 `configs/w09a_*.yaml`로 학습한다(`guard.gpu_launch`, 단계 S4) |
+| 6 | `eval_v2val` | v2 val의 정답 크롭·탐지 크롭 Top1·Top5와 기존396 Top1. val 사진만 연다. `--precision`은 그래프(동적 int8 연산 유무)와 대조하고, 원장 단계 이름은 `--stage`로 준다. A0이 아닌 팔은 `--train-result`로 학습 결과를 잇는다 |
+| 7 | `arm_select arms` | 규칙 `selection`으로 팔을 고른다. 모든 평가의 val 라벨·크롭 원천 SHA와 분모가 같아야 한다. 멈춘 팔은 빼고, A0보다 낫지 않으면 후보 없음이다 |
+| 8 | `requant quantize`·`check`, `arm_select judge` | MatMul 동적 int8(일치율은 표준정규 난수 16장으로 잰다), 양방향 FP·INT8 차이(규칙 `stops.S8`), 평가 모델·묶음 파일과 `requant.json`의 SHA 연결, B8 INT8 대비 개선 판정(`guard.judge.improvement`) |
+
+`train_classifier.py`의 W09-a 키는 기본값이 모두 "끔"이라 기존 설정은 그대로 돈다.
+
+- `init_checkpoint`·`init_checkpoint_sha256`·`init_classes_json`: 시작 가중치. SHA와 클래스 순서가 다르면 시작 전에 멈춘다.
+- `det_crop_source`·`det_crop_source_sha256`·`det_crop_prob`: 대응 상자가 있는 train 행이 epoch마다 확률 `det_crop_prob`로
+  탐지 상자 크롭을 쓴다(정답:탐지 1:1은 0.5, 3:1은 0.25). 선택은 `(seed, epoch, 행 색인)`으로 결정적이다.
+- `distill_*`: v3 교사의 logit을 교사 클래스에 대응하는 학생 logit에만 KL로 건다. 교사는 자기 정규화 상수로 같은 크롭을 받는다.
+  병합(`ml/datasets/aihub74_merges.csv`)으로 사라진 교사 코드는 병합 뒤 코드로 맞춘다.
+- `arm_stop_permille`: 학습 전에 시작 가중치의 val top-1을 재고, epoch마다 그보다 이 천분율 넘게 낮으면 멈춘다(`result.json`의 `stopped`).
+- `image_root`: 사진 폴더. 변환기 출력은 union 빌드 폴더를 가리킨다. `save_epoch_checkpoints`: epoch마다 `ckpt-e<n>.pt`와 SHA.
+- test 행이 없는 데이터셋(변환기 출력)이면 test 평가를 건너뛰고 `test_top1`을 null로 남긴다.
+- 시작 가중치·크롭 원천·증류 교사 중 하나라도 켜면 분할 v2 변환기 출력만 받는다. `dataset_labels_sha256`(변환기 결과의
+  `labels.csv` SHA)과 맞아야 하고, `stats.json`에 `split_version`·`freeze_record_sha256`이 있어야 하며, train·val이 아닌 행이 없어야
+  한다. 봉인 경로는 거부한다. 학습 시작 단계의 이런 불일치도 설정 오류처럼 종료 코드 2다.
+
+팔 설정의 학습 매개변수는 첫 실행 전에 고정했다. W09-a 팔 yaml에서는 경로·SHA·`seed`만 `--set`으로 바꿀 수 있고, 다른 키는
+거부한다. SHA는 따옴표로 감싸 문자열로 준다.
+
+```bash
+CUDA_VISIBLE_DEVICES=0 python ml/training/train_classifier.py --config ml/training/configs/w09a_a1_r11.yaml --out <실행 폴더> \
+    --set dataset_dir=<변환기 출력> "dataset_labels_sha256='<SHA>'" image_root=<union 폴더> \
+    init_checkpoint=<best.pt> "init_checkpoint_sha256='<SHA>'" \
+    init_classes_json=<B run classes.json> det_crop_source=<crop_source.jsonl> "det_crop_source_sha256='<SHA>'"
+```
 
 할 일: 이전 `split.json` 이어받기(데이터셋 v2), 평가·게이트 연결(S15P31E101-87), 등록(S15P31E101-88).
 

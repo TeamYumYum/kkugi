@@ -1,0 +1,33 @@
+"""W09-a 팔 설정이 규칙과 승인된 매개변수(Q-434-3·8 A)를 따르는지 본다. 결과를 본 뒤 고치면 이 테스트가 먼저 깨진다."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+
+from guard import rules as rules_mod
+
+CONFIGS = Path(__file__).resolve().parents[2] / "configs"
+ARMS = {"w09a_a1_r11": (0.5, 0.0), "w09a_a1_r31": (0.25, 0.0), "w09a_a2_r11": (0.5, 0.5), "w09a_a2_r31": (0.25, 0.5)}
+FIXED = {"model": "convnext_base.clip_laion2b_augreg_ft_in12k_in1k_384", "pretrained": False, "img_size": 384, "epochs": 3,
+         "batch_size": 128, "lr": 1.0e-4, "warmup_epochs": 0, "head_warmup_epochs": 0, "label_smoothing": 0.1,
+         "exif_transpose": True, "class_balance_power": 0.5, "seed": 42, "distill_temperature": 2.0,
+         "save_epoch_checkpoints": True}
+PATH_KEYS = ("dataset_dir", "image_root", "dataset_labels_sha256", "init_checkpoint", "init_checkpoint_sha256", "init_classes_json",
+             "det_crop_source", "det_crop_source_sha256", "distill_teacher", "distill_teacher_sha256", "distill_classes_json")
+
+
+def test_arm_configs_follow_rules_and_plan():
+    rules = rules_mod.load(rules_mod.DEFAULT_RULES)
+    ratios = {"1:1": 0.5, "3:1": 0.25}  # 정답:탐지(Q-434-3 A). 규칙의 두 비율과 같은 수다
+    assert sorted(ratios) == sorted(rules["selection"]["mix_ratios"])
+    for name, (prob, weight) in ARMS.items():
+        cfg = yaml.safe_load((CONFIGS / f"{name}.yaml").read_text(encoding="utf-8"))
+        assert cfg["name"] == name
+        assert {k: cfg[k] for k in FIXED} == FIXED, name
+        assert cfg["det_crop_prob"] == prob and prob in ratios.values()
+        assert cfg["distill_weight"] == weight
+        assert cfg["arm_stop_permille"] == rules["stops"]["S4"]["arm_stop_below_a0_permille"]
+        assert ("distill_teacher_model" in cfg) == (weight > 0)
+        assert not any(k in cfg for k in PATH_KEYS), f"{name}: 경로·SHA는 실행 때 --set으로 준다"
