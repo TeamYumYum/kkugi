@@ -358,6 +358,7 @@ erDiagram
 ```mermaid
 erDiagram
     program ||--o{ daily_goal : "derives"
+    program |o--o| plan_adjustment : "opened by"
 
     program {
         bigint id PK
@@ -367,12 +368,23 @@ erDiagram
         decimal protein_ratio
         decimal fat_ratio
         json calc_input "계산 입력 시점 값: 성별·생년월일·키·몸무게·건강 목표·활동량"
-        varchar source "AI, FORMULA"
+        varchar source "FORMULA, WEEKLY, MANUAL"
+        json estimate "추정 상태 시점 값: 추정 소모·분산. 이전 버전은 null"
+        json basis "조정 근거 시점 값: 평균 섭취·기록 수·체중 속도·추천값 등. 이전 버전은 null"
         datetime recalc_requested_at "프로필 변경 후 재계산 대기. 회원이 고르면 비운다(REQ-COACH-17)"
         date started_on
         date ended_on "재조정으로 닫히면 기록"
         datetime created_at
         datetime updated_at "버전 닫기, 재계산 대기 켜기·끄기"
+    }
+    plan_adjustment {
+        bigint id PK
+        bigint member_id "Member ID 참조"
+        date week_start_date "그 주 월요일"
+        varchar outcome "ADJUSTED, HELD, DISCARDED, MANUAL_KEPT"
+        varchar reason "사유 코드, null 가능"
+        bigint program_id "이 재조정으로 연 버전, null 가능"
+        datetime created_at
     }
     daily_goal {
         bigint id PK
@@ -445,7 +457,8 @@ erDiagram
     }
 ```
 
-- `program` 행 하나는 코칭 계획의 버전 하나다. 회원당 `ended_on`이 비어 있는 행은 하나이고, 새 버전을 만들 때 이전 행을 닫는다([모델 문서](./models/coaching.md) 2.2). 물리 스키마는 생성 열 `open_member_id`(`ended_on`이 비면 `member_id`)에 유일 키를 두어 이 규칙을 DB가 막는다. `calc_input`의 생년월일은 `yyyy-MM-dd` 문자열이고, 읽을 때 모르는 속성은 무시한다. 목표 칼로리와 영양 비율은 계산식이 소수 첫째 자리로 반올림하므로 `DECIMAL(7,1)`과 `DECIMAL(4,1)`이다(스키마 규칙 2장의 `DECIMAL(8,2)` 가정의 예외). `recalc_requested_at`은 열린 버전에만 두며, 프로필이 바뀌면 적고 회원이 고르거나 버전이 닫히면 비운다. 버전 닫기와 대기로 행이 갱신되므로 `updated_at`이 있다(S15P31E101-313).
+- `program` 행 하나는 코칭 계획의 버전 하나다. 회원당 `ended_on`이 비어 있는 행은 하나이고, 새 버전을 만들 때 이전 행을 닫는다([모델 문서](./models/coaching.md) 2.2). 물리 스키마는 생성 열 `open_member_id`(`ended_on`이 비면 `member_id`)에 유일 키를 두어 이 규칙을 DB가 막는다. `calc_input`의 생년월일은 `yyyy-MM-dd` 문자열이고, 읽을 때 모르는 속성은 무시한다. 목표 칼로리와 영양 비율은 계산식이 소수 첫째 자리로 반올림하므로 `DECIMAL(7,1)`과 `DECIMAL(4,1)`이다(스키마 규칙 2장의 `DECIMAL(8,2)` 가정의 예외). `recalc_requested_at`은 열린 버전에만 두며, 프로필이 바뀌면 적고 회원이 고르거나 버전이 닫히면 비운다. 버전 닫기와 대기로 행이 갱신되므로 `updated_at`이 있다(S15P31E101-313). `estimate`와 `basis`는 조회 조건으로 쓰지 않는 버전별 시점 값이라 JSON 열이다. 두 열이 생기기 전(S15P31E101-497)의 행은 비어 있고, 첫 주간 재조정이 `calc_input`으로 출발값을 만든다([구현 기준](./weekly-target-adjustment.md) 2.3).
+- `plan_adjustment(member_id, week_start_date)` 유일(S15P31E101-497). 주간 재조정은 회원·주당 한 번이고, 서버 시작 보충과 겹쳐도 이 키가 두 번째를 막는다. 실패한 재조정은 행을 남기지 않아 다음 실행 때 다시 시도한다. `program_id`는 외래 키 없이 ID만 둔다.
 - `daily_goal.target_kcal`은 만들 때의 값을 보관한다. 지난 날짜와 판정된 행은 바꾸지 않고, 회원이 다시 계산을 고른 날의 판정 전 행만 새 계획 값으로 바꾼다(Q-COACH-03, REQ-COACH-17).
 - `weight_record(member_id, recorded_on)` 유일. 같은 날 다시 기록하면 행을 갱신한다(Q-COACH-15). 회원의 현재 몸무게는 가장 최근 `recorded_on`의 행이다. `source`는 지금 값을 누가 정했는지를 나타낸다. `ONBOARDING`은 온보딩 시작 체중으로 서버가 만든 행이고, 회원이 그 행을 고치면 `MANUAL`이 된다. 기존 온보딩 회원의 첫 행은 데이터 마이그레이션이 온보딩 날짜로 채웠다(S15P31E101-230). `HEALTH_CONNECT`는 MVP2에서 추가한다.
 - `weekly_workout_goal(member_id, effective_week_start_date)` 유일(S15P31E101-258). 목표를 바꿀 때만 행이 생기고, 어떤 주의 목표는 그 주 이하의 가장 늦은 행이다. 처음 정하면 이번 주 행(목표 1, `is_first_week`)과 다음 주 행이 함께 생기고, 그 뒤 변경은 다음 주 행만 만들거나 고친다. 이미 시작한 주의 행은 바꾸지 않아 지난 주의 목표가 남는다. 코칭 계획 버전과 다른 테이블이다(REQ-COACH-16).
@@ -457,7 +470,7 @@ erDiagram
 - `last_meal_recommendation(member_id, recommendation_date)` 유일(S15P31E101-474). 판단 근거와 추천 음식의 100g당 영양을 시점 값으로 같은 행에 둔다. 권장 양의 열량·영양소는 저장하지 않고 100g당 값과 양으로 계산한다. 다시 시도할 행은 `(status, next_attempt_at)` 인덱스로 찾는다. 다이어그램은 영양 비율, 섭취 영양소, 100g당 영양의 열을 대표 하나만 적었다.
 - 운동 소모 kcal는 저장하지 않고 조회 시점에 Workout 공개 조회 또는 이벤트 수신 값으로 계산한다 (가정, 미결).
 - RAG 채팅 이력 테이블은 RAG 스토리에서 결정한다.
-- 회원이 탈퇴하면(`MemberWithdrawn`) `program`, `daily_goal`, `weight_record`, `weekly_workout_goal`, `weekly_workout_judgment`, `weekly_report`(S15P31E101-460), `last_meal_recommendation`(S15P31E101-474)에서 그 회원의 행을 모두 지운다. 일곱 테이블 사이에 외래 키가 없어 지우는 순서에 제약이 없다. 모두 `member_id`로 시작하는 키가 있어 삭제가 인덱스로 그 회원의 범위만 찾는다. 다만 MySQL REPEATABLE READ에서는 삭제가 그 범위의 앞뒤 간격도 잠그므로, ID가 바로 이웃한 회원의 새 행 삽입이 삭제가 커밋될 때까지 잠깐 기다릴 수 있다(Q-NF-04, S15P31E101-285, [모델 문서](./models/coaching.md) 3장).
+- 회원이 탈퇴하면(`MemberWithdrawn`) `program`, `daily_goal`, `weight_record`, `weekly_workout_goal`, `weekly_workout_judgment`, `weekly_report`(S15P31E101-460), `last_meal_recommendation`(S15P31E101-474), `plan_adjustment`(S15P31E101-497)에서 그 회원의 행을 모두 지운다. 여덟 테이블 사이에 외래 키가 없어 지우는 순서에 제약이 없다. 모두 `member_id`로 시작하는 키가 있어 삭제가 인덱스로 그 회원의 범위만 찾는다. 다만 MySQL REPEATABLE READ에서는 삭제가 그 범위의 앞뒤 간격도 잠그므로, ID가 바로 이웃한 회원의 새 행 삽입이 삭제가 커밋될 때까지 잠깐 기다릴 수 있다(Q-NF-04, S15P31E101-285, [모델 문서](./models/coaching.md) 3장).
 
 ## 6. Growth
 

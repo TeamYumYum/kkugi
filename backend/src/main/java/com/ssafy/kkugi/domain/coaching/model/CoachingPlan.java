@@ -58,6 +58,19 @@ public class CoachingPlan {
     @Column(name = "source", nullable = false, length = 30)
     private PlanSource source;
 
+    /**
+     * 이 버전의 추정 상태(REQ-COACH-14). 이 열이 생기기 전(S15P31E101-497)에 만든 버전은 비어 있다. 그 회원의 첫 주간 재조정이 계획 계산
+     * 입력으로 출발값을 만든다(구현 기준 2.3).
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "estimate")
+    private EstimateState estimate;
+
+    /** 이 버전의 조정 근거(Q-COACH-09). 이 열이 생기기 전에 만든 버전은 비어 있다. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "basis")
+    private AdjustmentBasis basis;
+
     @Column(name = "started_on", nullable = false)
     private LocalDate startedOn;
 
@@ -79,7 +92,7 @@ public class CoachingPlan {
     private LocalDateTime updatedAt;
 
     /**
-     * 기본 공식으로 계획을 만든다(Q-COACH-01). 오늘부터 열린다.
+     * 기본 공식으로 계획을 만든다(Q-COACH-01). 오늘부터 열린다. 첫 추정 상태와 근거(추천값 = 목표)를 함께 남긴다.
      *
      * @param today 한국 시간 기준 오늘(REQ-NF-06). 나이 계산과 시작일에 쓴다
      */
@@ -94,6 +107,12 @@ public class CoachingPlan {
         plan.fatRatio = target.ratio().fatPercent();
         plan.calcInput = input;
         plan.source = PlanSource.FORMULA;
+        plan.estimate = target.estimate();
+        plan.basis =
+                AdjustmentBasis.initial(
+                        target.estimate().tdeeKcal(),
+                        target.targetKcal(),
+                        target.goalCheckNeeded());
         plan.startedOn = today;
         return plan;
     }
