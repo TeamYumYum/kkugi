@@ -50,6 +50,7 @@ services:
       - --storage.tsdb.retention.time=14d
       # 직접 수집하지 않고 Alloy가 보내는 지표를 /api/v1/write로 받는다
       - --web.enable-remote-write-receiver
+      - --enable-feature=exemplar-storage
     volumes:
       - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
