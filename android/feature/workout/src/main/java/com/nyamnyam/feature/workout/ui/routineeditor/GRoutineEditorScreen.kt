@@ -63,9 +63,10 @@ fun GRoutineEditorScreen(
     modifier: Modifier = Modifier,
     onStartRoutine: ((Long) -> Unit)? = null,
     onOpenSchedule: () -> Unit = {},
+    onLoadRecent: () -> Unit = {},
 ) {
     val spacing = GTheme.spacing
-    val busy = uiState.isSaving || uiState.isDeleting
+    val busy = uiState.isSaving || uiState.isDeleting || uiState.isLoadingRecent
     val editable = !uiState.isLoading && !uiState.loadFailed && !busy
     Column(modifier = modifier.fillMaxSize().background(GTheme.colors.background).imePadding()) {
         GAppBar(
@@ -121,6 +122,16 @@ fun GRoutineEditorScreen(
                     stringResource(R.string.schedule_open),
                     onOpenSchedule,
                     Modifier.fillMaxWidth().padding(horizontal = spacing.gutter),
+                    tone = GButtonTone.Outline,
+                )
+            }
+            item {
+                // 최근 기록으로 초안만 채운다. 저장은 저장 버튼으로 한다(D51, S15P31E101-491)
+                GButton(
+                    text = stringResource(R.string.routine_load_recent),
+                    onClick = onLoadRecent,
+                    enabled = editable,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.gutter),
                     tone = GButtonTone.Outline,
                 )
             }
@@ -402,6 +413,9 @@ private fun RoutineEditorNotice.message(): Int =
         RoutineEditorNotice.EXERCISE_MISSING -> R.string.routine_notice_exercise_missing
         RoutineEditorNotice.LOAD_FAILED -> R.string.routine_notice_load_failed
         RoutineEditorNotice.SAVE_FAILED -> R.string.routine_notice_save_failed
+        RoutineEditorNotice.RECENT_NONE -> R.string.routine_notice_recent_none
+        RoutineEditorNotice.RECENT_FAILED -> R.string.routine_notice_recent_failed
+        RoutineEditorNotice.RECENT_PHONE_ONLY -> R.string.routine_notice_recent_phone_only
     }
 
 @Composable

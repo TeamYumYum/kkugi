@@ -64,6 +64,7 @@ fun RoutineEditorRoute(
             onDeleteConfirmed = viewModel::onDeleteConfirmed,
             onRetryLoad = viewModel::onRetryLoad,
             onStartRoutine = onStartRoutine,
+            onLoadRecent = viewModel::onLoadRecent,
             modifier = modifier,
         )
     }

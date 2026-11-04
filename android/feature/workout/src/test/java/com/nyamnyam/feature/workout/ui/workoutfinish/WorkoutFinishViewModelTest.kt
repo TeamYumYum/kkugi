@@ -10,16 +10,21 @@ import com.nyamnyam.feature.workout.data.FakeWeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.model.RecordType
+import com.nyamnyam.feature.workout.data.model.Routine
+import com.nyamnyam.feature.workout.data.model.RoutineExercise
 import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.SessionSet
 import com.nyamnyam.feature.workout.data.model.SessionSource
 import com.nyamnyam.feature.workout.data.model.SetStatus
+import com.nyamnyam.feature.workout.data.model.SetTarget
 import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WeightType
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import com.nyamnyam.feature.workout.data.model.WorkoutStreak
+import com.nyamnyam.feature.workout.data.model.toSession
 import com.nyamnyam.feature.workout.ui.routinelist.RoutineListViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -34,8 +39,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
 
@@ -46,6 +53,7 @@ import java.time.Instant
 class WorkoutFinishViewModelTest {
     private val sessions = FakeWorkoutSessionRepository()
     private val weekly = FakeWeeklyWorkoutRepository()
+    private val routines = FakeRoutineRepository()
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -307,12 +315,331 @@ class WorkoutFinishViewModelTest {
             assertEquals(1, growth.calls)
         }
 
+    /** S15P31E101-491 T8: 루틴으로 시작했고 완료 세트가 있을 때만 보인다. 화면을 열기만 해서는 루틴을 읽거나 쓰지 않는다 */
+    @Test
+    fun applyShownOnlyForRoutineWithCompletedSet() =
+        runTest {
+            sessions.observed.value =
+                mapOf(
+                    "free" to finished(WorkoutSessionState.PENDING_UPLOAD).copy(clientId = "free", source = null),
+                    "none" to routineSession(benchRoutine()).copy(clientId = "none"),
+                    ID to routineSession(benchRoutine(), 1 to listOf(1 to "40")),
+                )
+
+            assertEquals(
+                listOf(false, false, true),
+                listOf("free", "none", ID).map {
+                    viewModel(it)
+                        .uiState.value.routineApply.visible
+                },
+            )
+            assertEquals(0, routines.refreshCount)
+            assertEquals(0, routines.replaceCount)
+        }
+
+    /** T9 */
+    @Test
+    fun applyReplacesRoutine() =
+        runTest {
+            routines.routines = mutableListOf(benchRoutine())
+            sessions.observed.value = mapOf(ID to routineSession(benchRoutine(), 1 to listOf(1 to "40")))
+            val vm = viewModel(ID)
+
+            vm.onApplyToRoutine()
+
+            assertEquals(1, routines.refreshCount)
+            assertEquals(1, routines.replaceCount)
+            assertEquals(listOf("40", "0", "0"), weights(0))
+            assertEquals(
+                90,
+                routines.routines
+                    .single()
+                    .exercises[0]
+                    .restSeconds,
+            )
+            val apply = vm.uiState.value.routineApply
+            assertEquals(RoutineApplyNotice.APPLIED, apply.notice)
+            assertTrue(apply.visible)
+            assertFalse(apply.enabled)
+        }
+
+    /** T10 */
+    @Test
+    fun addedExerciseIsNotApplied() =
+        runTest {
+            routines.routines = mutableListOf(benchRoutine())
+            val session = routineSession(benchRoutine(), 1 to listOf(1 to "40"))
+            val added = session.performedExercises[0].copy(sortOrder = 2, originStartOrder = null, exerciseId = 99)
+            sessions.observed.value = mapOf(ID to session.copy(performedExercises = session.performedExercises + added))
+            val vm = viewModel(ID)
+
+            vm.onApplyToRoutine()
+
+            assertEquals(
+                listOf(42L),
+                routines.routines
+                    .single()
+                    .exercises
+                    .map { it.exerciseId },
+            )
+            assertEquals(listOf("40", "0", "0"), weights(0))
+        }
+
+    /** T11 */
+    @Test
+    fun duplicateExerciseMatchedBySortOrder() =
+        runTest {
+            val routine = Routine(7, "상체 A", listOf(bench(1), bench(2).copy(exerciseId = 43), bench(3)))
+            routines.routines = mutableListOf(routine)
+            sessions.observed.value = mapOf(ID to routineSession(routine, 3 to listOf(1 to "50")))
+            val vm = viewModel(ID)
+
+            vm.onApplyToRoutine()
+
+            assertEquals(listOf("0", "0", "0"), weights(0))
+            assertEquals(listOf("50", "0", "0"), weights(2))
+        }
+
+    /** T12: 확인하면 새로 받은 루틴의 바뀐 횟수 위에 무게만 쓴다 */
+    @Test
+    fun changedRoutineAsksBeforeOverwrite() =
+        runTest {
+            routines.routines = mutableListOf(benchRoutine())
+            routines.refreshedRoutines = listOf(benchRoutine(reps = 12))
+            sessions.observed.value = mapOf(ID to routineSession(benchRoutine(), 1 to listOf(1 to "40")))
+            val vm = viewModel(ID)
+
+            vm.onApplyToRoutine()
+            assertTrue(vm.uiState.value.routineApply.confirming)
+            vm.onApplyDismissed()
+            assertFalse(vm.uiState.value.routineApply.confirming)
+            assertEquals(0, routines.replaceCount)
+
+            vm.onApplyToRoutine()
+            vm.onApplyConfirmed()
+
+            assertEquals(1, routines.replaceCount)
+            assertEquals(listOf("40", "0", "0"), weights(0))
+            assertEquals(
+                listOf(12, 12, 12),
+                routines.routines
+                    .single()
+                    .exercises[0]
+                    .targets
+                    .map { it.reps },
+            )
+            assertEquals(RoutineApplyNotice.APPLIED, vm.uiState.value.routineApply.notice)
+        }
+
+    /** T13 */
+    @Test
+    fun deletedRoutineShowsGone() =
+        runTest {
+            sessions.observed.value = mapOf(ID to routineSession(benchRoutine(), 1 to listOf(1 to "40")))
+            val vm = viewModel(ID)
+
+            vm.onApplyToRoutine()
+
+            val apply = vm.uiState.value.routineApply
+            assertEquals(RoutineApplyNotice.GONE, apply.notice)
+            assertFalse(apply.visible)
+            assertEquals(0, routines.replaceCount)
+        }
+
+    /** 리뷰 F2: 다른 기기에서 막 삭제해 쓰기가 404 WORKOUT_ROUTINE_NOT_FOUND면 삭제 안내와 버튼 숨김이다 */
+    @Test
+    fun replaceNotFoundShowsGone() =
+        runTest {
+            routines.routines = mutableListOf(benchRoutine())
+            routines.writeError = ApiException(status = 404, code = "WORKOUT_ROUTINE_NOT_FOUND")
+            sessions.observed.value = mapOf(ID to routineSession(benchRoutine(), 1 to listOf(1 to "40")))
+            val vm = viewModel(ID)
+
+            vm.onApplyToRoutine()
+
+            val apply = vm.uiState.value.routineApply
+            assertEquals(RoutineApplyNotice.GONE, apply.notice)
+            assertFalse(apply.visible)
+            assertEquals(1, routines.replaceCount)
+        }
+
+    /** 리뷰 F2: 그 밖의 서버 오류는 반영 실패 안내이고 다시 누를 수 있다 */
+    @Test
+    fun otherErrorShowsFailed() =
+        runTest {
+            routines.routines = mutableListOf(benchRoutine())
+            routines.writeError = ApiException(status = 500, code = ApiException.UNKNOWN)
+            sessions.observed.value = mapOf(ID to routineSession(benchRoutine(), 1 to listOf(1 to "40")))
+            val vm = viewModel(ID)
+
+            vm.onApplyToRoutine()
+
+            val apply = vm.uiState.value.routineApply
+            assertEquals(RoutineApplyNotice.FAILED, apply.notice)
+            assertTrue(apply.visible)
+            assertTrue(apply.enabled)
+        }
+
+    /** T14 */
+    @Test
+    fun networkErrorShowsConnection() =
+        runTest {
+            routines.routines = mutableListOf(benchRoutine())
+            routines.refreshError = ApiException(status = null, code = ApiException.NETWORK)
+            sessions.observed.value = mapOf(ID to routineSession(benchRoutine(), 1 to listOf(1 to "40")))
+            val vm = viewModel(ID)
+
+            vm.onApplyToRoutine()
+            assertEquals(RoutineApplyNotice.CONNECTION, vm.uiState.value.routineApply.notice)
+            assertTrue(vm.uiState.value.routineApply.enabled)
+
+            routines.refreshError = null
+            vm.onApplyToRoutine()
+            assertEquals(RoutineApplyNotice.APPLIED, vm.uiState.value.routineApply.notice)
+            assertEquals(1, routines.replaceCount)
+        }
+
+    /** T15: 루틴의 40.0과 기록의 40은 같은 값이다 */
+    @Test
+    fun sameValuesDoNotWrite() =
+        runTest {
+            val routine = benchRoutine(weight = "40.0")
+            routines.routines = mutableListOf(routine)
+            sessions.observed.value = mapOf(ID to routineSession(routine, 1 to listOf(1 to "40", 2 to "40.00")))
+            val vm = viewModel(ID)
+
+            vm.onApplyToRoutine()
+
+            assertEquals(RoutineApplyNotice.SAME, vm.uiState.value.routineApply.notice)
+            assertEquals(0, routines.replaceCount)
+        }
+
+    /** T16: 시작 뒤 루틴 순서가 바뀌어 (순서, 운동 ID)가 맞는 종목이 없다 */
+    @Test
+    fun noMatchingExercise() =
+        runTest {
+            routines.routines = mutableListOf(benchRoutine())
+            routines.refreshedRoutines = listOf(Routine(7, "상체 A", listOf(bench(1).copy(exerciseId = 43), bench(2))))
+            sessions.observed.value = mapOf(ID to routineSession(benchRoutine(), 1 to listOf(1 to "40")))
+            val vm = viewModel(ID)
+
+            vm.onApplyToRoutine()
+            vm.onApplyConfirmed()
+
+            assertEquals(RoutineApplyNotice.NO_MATCH, vm.uiState.value.routineApply.notice)
+            assertEquals(0, routines.replaceCount)
+        }
+
+    /** T16 보강: 대응하는 종목이 건너뛴 종목뿐이면 반영할 종목이 없다(D51) */
+    @Test
+    fun noMatchingWhenOnlySkipped() =
+        runTest {
+            routines.routines = mutableListOf(benchRoutine())
+            val session = routineSession(benchRoutine(), 1 to listOf(1 to "40"))
+            sessions.observed.value =
+                mapOf(ID to session.copy(performedExercises = session.performedExercises.map { it.copy(skipped = true) }))
+            val vm = viewModel(ID)
+
+            vm.onApplyToRoutine()
+
+            assertEquals(RoutineApplyNotice.NO_MATCH, vm.uiState.value.routineApply.notice)
+            assertEquals(0, routines.replaceCount)
+        }
+
+    /** T17 */
+    @Test
+    fun doubleTapWritesOnce() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            routines.routines = mutableListOf(benchRoutine())
+            routines.beforeRefresh = { gate.await() }
+            sessions.observed.value = mapOf(ID to routineSession(benchRoutine(), 1 to listOf(1 to "40")))
+            val vm = viewModel(ID)
+
+            vm.onApplyToRoutine()
+            assertFalse(vm.uiState.value.routineApply.enabled)
+            vm.onApplyToRoutine()
+            gate.complete(Unit)
+            advanceUntilIdle()
+            vm.onApplyToRoutine()
+
+            assertEquals(1, routines.refreshCount)
+            assertEquals(1, routines.replaceCount)
+            assertFalse(vm.uiState.value.routineApply.confirming)
+        }
+
+    private fun weights(exerciseIndex: Int) =
+        routines.routines
+            .single()
+            .exercises[exerciseIndex]
+            .targets
+            .map { it.weightKg?.toPlainString() }
+
+    private fun bench(
+        order: Int,
+        weight: String = "0",
+        reps: Int = 10,
+    ) = RoutineExercise(
+        routineExerciseId = order.toLong(),
+        exerciseId = 42,
+        sortOrder = order,
+        restSeconds = 90,
+        recordType = RecordType.WEIGHT_REPS,
+        weightType = WeightType.EXTERNAL,
+        targets = (1..3).map { SetTarget(it, BigDecimal(weight), reps, null) },
+    )
+
+    /** 루틴 7 "상체 A". 벤치 한 종목, 목표 3세트 */
+    private fun benchRoutine(
+        weight: String = "0",
+        reps: Int = 10,
+    ) = Routine(7, "상체 A", listOf(bench(1, weight, reps)))
+
+    /** [routine]으로 시작해 끝낸 세션. [done]은 (종목 순서, [(세트 번호, 무게)])로 완료한 세트다 */
+    private fun routineSession(
+        routine: Routine,
+        vararg done: Pair<Int, List<Pair<Int, String>>>,
+    ): WorkoutSession {
+        val session = routine.toSession(routine.exercises.associate { it.exerciseId to "운동" }, ID, START)!!
+        val completed = done.toMap()
+        return session.copy(
+            performedExercises =
+                session.performedExercises.map { exercise ->
+                    val weights = completed[exercise.sortOrder]?.toMap().orEmpty()
+                    exercise.copy(
+                        sets =
+                            exercise.sets.map { set ->
+                                weights[set.setNo]?.let {
+                                    set.copy(
+                                        actual = SetValues(BigDecimal(it), 10),
+                                        status = SetStatus.COMPLETED,
+                                        completedAt = START.plusSeconds(60),
+                                    )
+                                } ?: set
+                            },
+                    )
+                },
+            state = WorkoutSessionState.PENDING_UPLOAD,
+            endedAt = START.plus(Duration.ofMinutes(30)),
+        )
+    }
+
     /** 수집을 붙여 둔다. WhileSubscribed라 구독자가 있어야 Repository를 읽는다 */
     private fun TestScope.viewModel(
         clientId: String,
         repository: WeeklyWorkoutRepository = weekly,
     ): WorkoutFinishViewModel {
-        val vm = WorkoutFinishViewModel(sessions, repository, SavedStateHandle(mapOf(WorkoutFinishNavigation.ARG_CLIENT_ID to clientId)))
+        val vm =
+            WorkoutFinishViewModel(
+                sessions,
+                repository,
+                routines,
+                SavedStateHandle(
+                    mapOf(
+                        WorkoutFinishNavigation.ARG_CLIENT_ID to clientId,
+                    ),
+                ),
+            )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         // Route가 화면이 보일 때 부르는 것과 같다(리뷰 F4)
         vm.onStart()

@@ -20,10 +20,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nyamnyam.designsystem.component.KkugiAlertDialog
 import com.nyamnyam.designsystem.component.KkugiBadge
 import com.nyamnyam.designsystem.component.KkugiBadgeSize
 import com.nyamnyam.designsystem.component.KkugiBadgeTone
 import com.nyamnyam.designsystem.g.GButton
+import com.nyamnyam.designsystem.g.GButtonTone
+import com.nyamnyam.designsystem.g.GCallout
 import com.nyamnyam.designsystem.g.GCard
 import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GFlame
@@ -48,6 +51,9 @@ fun GWorkoutFinishScreen(
     uiState: WorkoutFinishUiState,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    onApplyToRoutine: () -> Unit = {},
+    onApplyConfirmed: () -> Unit = {},
+    onApplyDismissed: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().background(GTheme.colors.background)) {
         GCharacter("heart", Modifier.fillMaxWidth().padding(top = 40.dp).size(150.dp), contentDescription = null)
@@ -59,6 +65,7 @@ fun GWorkoutFinishScreen(
             result == null -> gNotFound()
             else -> gResultContent(result, uiState.streak)
         }
+        if (result != null) gRoutineApply(uiState.routineApply, onApplyToRoutine)
         if (!uiState.isLoading) {
             GButton(
                 stringResource(if (result == null) R.string.finish_go_home else R.string.finish_confirm),
@@ -67,7 +74,39 @@ fun GWorkoutFinishScreen(
             )
         }
     }
+    if (uiState.routineApply.confirming) {
+        KkugiAlertDialog(
+            title = stringResource(R.string.finish_apply_confirm_title),
+            description = stringResource(R.string.finish_apply_confirm_description),
+            onDismissRequest = onApplyDismissed,
+            confirmText = stringResource(R.string.finish_apply_confirm),
+            onConfirm = onApplyConfirmed,
+        )
+    }
 }
+
+/** "루틴에 반영하기"와 결과 안내(D51, S15P31E101-491). 루틴이 삭제되면 버튼 없이 안내만 남는다 */
+@Composable
+private fun gRoutineApply(
+    apply: RoutineApply,
+    onApply: () -> Unit,
+) {
+    val modifier = Modifier.fillMaxWidth()
+    apply.notice?.let { GCallout(text = stringResource(it.message()), modifier = modifier) }
+    if (apply.visible) {
+        GButton(stringResource(R.string.finish_apply_routine), onApply, modifier, enabled = apply.enabled, tone = GButtonTone.Outline)
+    }
+}
+
+private fun RoutineApplyNotice.message(): Int =
+    when (this) {
+        RoutineApplyNotice.APPLIED -> R.string.finish_apply_applied
+        RoutineApplyNotice.SAME -> R.string.finish_apply_same
+        RoutineApplyNotice.NO_MATCH -> R.string.finish_apply_no_match
+        RoutineApplyNotice.GONE -> R.string.finish_apply_gone
+        RoutineApplyNotice.CONNECTION -> R.string.finish_apply_connection
+        RoutineApplyNotice.FAILED -> R.string.finish_apply_failed
+    }
 
 @Composable
 private fun gResultContent(

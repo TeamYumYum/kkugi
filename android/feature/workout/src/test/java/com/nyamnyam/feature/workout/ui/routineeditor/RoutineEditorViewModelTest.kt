@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.workout.data.FakeExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.FakeRoutineRepository
+import com.nyamnyam.feature.workout.data.FakeWorkoutSessionRepository
+import com.nyamnyam.feature.workout.data.MemberChangedException
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.DraftError
 import com.nyamnyam.feature.workout.data.model.DraftField
@@ -12,8 +14,12 @@ import com.nyamnyam.feature.workout.data.model.Exercise
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.Routine
 import com.nyamnyam.feature.workout.data.model.RoutineExercise
+import com.nyamnyam.feature.workout.data.model.SessionExercise
+import com.nyamnyam.feature.workout.data.model.SessionSet
+import com.nyamnyam.feature.workout.data.model.SetStatus
 import com.nyamnyam.feature.workout.data.model.SetTarget
 import com.nyamnyam.feature.workout.data.model.SetTargetDraft
+import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WeightType
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +47,7 @@ class RoutineEditorViewModelTest {
         Exercise(42, "바벨 벤치프레스", "Bench Press", BodyPart.CHEST, Equipment.BARBELL, RecordType.WEIGHT_REPS, WeightType.EXTERNAL)
     private val pullUp = Exercise(43, "풀업", "Pull Up", BodyPart.BACK, Equipment.BODYWEIGHT, RecordType.REPS, WeightType.NONE)
     private val catalog = FakeExerciseCatalogRepository(exercises = listOf(bench, pullUp))
+    private val sessions = FakeWorkoutSessionRepository()
 
     @Before
     fun setUp() {
@@ -338,12 +345,190 @@ class RoutineEditorViewModelTest {
             )
         }
 
+    /** S15P31E101-491 T18: 세트 번호로 대응해 무게를 채우고, 넘친 세트는 마지막 목표를 복사해 더한다. 저장하지 않는다 */
+    @Test
+    fun loadRecentFillsDraft() =
+        runTest {
+            val routines = FakeRoutineRepository(routines = mutableListOf(storedRoutine()))
+            sessions.previous = mapOf(42L to record(4))
+            val viewModel = viewModel(routines, routineId = 5)
+            advanceUntilIdle()
+            viewModel.onCopySet(0, 1)
+
+            viewModel.onLoadRecent()
+            advanceUntilIdle()
+
+            val exercise =
+                viewModel.uiState.value.draft.exercises[0]
+            assertEquals(listOf("40", "40", "40", "40"), exercise.targets.map { it.weightKg })
+            assertEquals(listOf("8", "6", "6", "6"), exercise.targets.map { it.reps })
+            assertEquals("90", exercise.restSeconds)
+            assertEquals(
+                listOf(SetTargetDraft(durationSeconds = "45")),
+                viewModel.uiState.value.draft.exercises[1]
+                    .targets,
+            )
+            assertEquals(setOf(42L, 999L), sessions.previousQueries.single())
+            assertNull(viewModel.uiState.value.notice)
+            assertEquals(0, routines.replaceCount)
+        }
+
+    /** T19 */
+    @Test
+    fun loadRecentWithoutRecord() =
+        runTest {
+            val viewModel = viewModel(FakeRoutineRepository(routines = mutableListOf(storedRoutine())), routineId = 5)
+            advanceUntilIdle()
+            val before = viewModel.uiState.value.draft
+
+            viewModel.onLoadRecent()
+            advanceUntilIdle()
+
+            assertEquals(RoutineEditorNotice.RECENT_NONE, viewModel.uiState.value.notice)
+            assertEquals(before, viewModel.uiState.value.draft)
+        }
+
+    /** T20 */
+    @Test
+    fun loadRecentFailure() =
+        runTest {
+            sessions.previous = mapOf(42L to record(4))
+            sessions.previousError = MemberChangedException()
+            val viewModel = viewModel(FakeRoutineRepository(routines = mutableListOf(storedRoutine())), routineId = 5)
+            advanceUntilIdle()
+            val before = viewModel.uiState.value.draft
+
+            viewModel.onLoadRecent()
+            advanceUntilIdle()
+
+            assertEquals(RoutineEditorNotice.RECENT_FAILED, viewModel.uiState.value.notice)
+            assertEquals(before, viewModel.uiState.value.draft)
+            assertFalse(viewModel.uiState.value.isLoadingRecent)
+        }
+
+    /** T21 */
+    @Test
+    fun loadRecentPhoneOnly() =
+        runTest {
+            sessions.previous = mapOf(42L to record(1))
+            sessions.previousServerChecked = false
+            val viewModel = viewModel(FakeRoutineRepository(routines = mutableListOf(storedRoutine())), routineId = 5)
+            advanceUntilIdle()
+
+            viewModel.onLoadRecent()
+            advanceUntilIdle()
+
+            assertEquals(RoutineEditorNotice.RECENT_PHONE_ONLY, viewModel.uiState.value.notice)
+            assertEquals(
+                listOf("40", "62.5"),
+                viewModel.uiState.value.draft.exercises[0]
+                    .targets
+                    .map { it.weightKg },
+            )
+        }
+
+    /** 리뷰 F1: 서버를 못 읽었고 폰에도 기록이 없으면 "기록 없음" 대신 폰 기록만 확인했다고 알린다 */
+    @Test
+    fun loadRecentPhoneOnlyWithoutRecord() =
+        runTest {
+            sessions.previousServerChecked = false
+            val viewModel = viewModel(FakeRoutineRepository(routines = mutableListOf(storedRoutine())), routineId = 5)
+            advanceUntilIdle()
+            val before = viewModel.uiState.value.draft
+
+            viewModel.onLoadRecent()
+            advanceUntilIdle()
+
+            assertEquals(RoutineEditorNotice.RECENT_PHONE_ONLY, viewModel.uiState.value.notice)
+            assertEquals(before, viewModel.uiState.value.draft)
+        }
+
+    /** T22 */
+    @Test
+    fun loadRecentSkipsSkippedExercise() =
+        runTest {
+            sessions.previous = mapOf(42L to record(1).copy(skipped = true))
+            val viewModel = viewModel(FakeRoutineRepository(routines = mutableListOf(storedRoutine())), routineId = 5)
+            advanceUntilIdle()
+            val before = viewModel.uiState.value.draft
+
+            viewModel.onLoadRecent()
+            advanceUntilIdle()
+
+            assertEquals(before, viewModel.uiState.value.draft)
+        }
+
+    /** T23 */
+    @Test
+    fun loadRecentBlockedWhileSaving() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val routines = FakeRoutineRepository(routines = mutableListOf(storedRoutine()))
+            routines.beforeWrite = { gate.await() }
+            sessions.previous = mapOf(42L to record(4))
+            val viewModel = viewModel(routines, routineId = 5)
+            advanceUntilIdle()
+
+            viewModel.onSave()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.isSaving)
+            viewModel.onLoadRecent()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(sessions.previousQueries.isEmpty())
+        }
+
+    /** 최근 기록을 불러오는 중에는 저장과 삭제를 받지 않는다 */
+    @Test
+    fun saveBlockedWhileLoadingRecent() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val routines = FakeRoutineRepository(routines = mutableListOf(storedRoutine()))
+            sessions.previous = mapOf(42L to record(4))
+            sessions.previousGate = gate
+            val viewModel = viewModel(routines, routineId = 5)
+            advanceUntilIdle()
+
+            viewModel.onLoadRecent()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.isLoadingRecent)
+            viewModel.onSave()
+            viewModel.onDeleteRequested()
+            viewModel.onDeleteConfirmed()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(0, routines.replaceCount)
+            assertEquals(0, routines.deleteCount)
+            assertFalse(viewModel.uiState.value.showDeleteDialog)
+            assertFalse(viewModel.uiState.value.isLoadingRecent)
+        }
+
+    /** 벤치(42)를 [sets]세트 40kg×10으로 끝낸 기록 */
+    private fun record(sets: Int) =
+        SessionExercise(
+            sortOrder = 1,
+            originStartOrder = null,
+            exerciseId = 42,
+            exerciseName = "바벨 벤치프레스",
+            recordType = RecordType.WEIGHT_REPS,
+            weightType = WeightType.EXTERNAL,
+            restSeconds = 60,
+            skipped = false,
+            sets =
+                (1..sets).map {
+                    SessionSet(it, null, SetValues(BigDecimal.ZERO, 10), SetValues(BigDecimal("40"), 10), SetStatus.COMPLETED, null)
+                },
+        )
+
     private fun viewModel(
         routines: FakeRoutineRepository,
         routineId: Long?,
     ) = RoutineEditorViewModel(
         routineRepository = routines,
         catalogRepository = catalog,
+        sessionRepository = sessions,
         savedStateHandle =
             SavedStateHandle(
                 if (routineId ==

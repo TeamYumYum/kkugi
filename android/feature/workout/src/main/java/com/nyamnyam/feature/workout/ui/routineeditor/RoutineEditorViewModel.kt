@@ -6,10 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
+import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.model.DraftField
 import com.nyamnyam.feature.workout.data.model.RoutineDraft
 import com.nyamnyam.feature.workout.data.model.RoutineExerciseDraft
 import com.nyamnyam.feature.workout.data.model.SetTargetDraft
+import com.nyamnyam.feature.workout.data.model.applyRecord
 import com.nyamnyam.feature.workout.data.model.toDraft
 import com.nyamnyam.feature.workout.data.model.validate
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,6 +33,7 @@ class RoutineEditorViewModel
     constructor(
         private val routineRepository: RoutineRepository,
         private val catalogRepository: ExerciseCatalogRepository,
+        private val sessionRepository: WorkoutSessionRepository,
         savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
         private val routineId: Long? =
@@ -147,7 +150,16 @@ class RoutineEditorViewModel
 
         fun onSave() {
             val state = _uiState.value
-            if (state.isLoading || state.loadFailed || state.isSaving || state.isDeleting || state.result != null) return
+            // 최근 기록을 불러오는 중이면 채우기 전 초안을 저장하지 않도록 막는다(S15P31E101-491)
+            if (state.isLoading ||
+                state.loadFailed ||
+                state.isSaving ||
+                state.isDeleting ||
+                state.isLoadingRecent ||
+                state.result != null
+            ) {
+                return
+            }
             val errors = state.draft.validate()
             if (errors.isNotEmpty()) {
                 _uiState.update { it.copy(errors = errors) }
@@ -179,11 +191,70 @@ class RoutineEditorViewModel
             }
         }
 
+        /**
+         * 종목마다 마지막으로 수행한 세션(D30)의 기록으로 초안의 무게와 세트를 채운다(D51, S15P31E101-491 결정 12). 저장하지 않는다.
+         * 세트는 그 세션의 세트 번호로 대응한다. 결과는 응답이 온 시점의 초안에 적용한다(결정 10)
+         */
+        fun onLoadRecent() {
+            val state = _uiState.value
+            if (state.isLoading ||
+                state.loadFailed ||
+                state.isSaving ||
+                state.isDeleting ||
+                state.isLoadingRecent ||
+                state.result != null
+            ) {
+                return
+            }
+            val ids =
+                state.draft.exercises
+                    .map { it.exerciseId }
+                    .toSet()
+            _uiState.update { it.copy(isLoadingRecent = true, notice = null) }
+            viewModelScope.launch {
+                try {
+                    val last = sessionRepository.getLastPerformed(ids)
+                    // 건너뛴 종목의 기록은 쓰지 않는다(결정 2)
+                    val records = last.exercises.filterValues { !it.skipped }
+                    _uiState.update {
+                        if (records.isEmpty()) {
+                            // 서버를 못 읽었으면 서버에는 기록이 있을 수 있다. 오프라인 한계를 알린다(D30, 리뷰 F1)
+                            it.copy(
+                                notice = if (last.serverChecked) RoutineEditorNotice.RECENT_NONE else RoutineEditorNotice.RECENT_PHONE_ONLY,
+                            )
+                        } else {
+                            it.copy(
+                                draft =
+                                    it.draft.copy(
+                                        exercises =
+                                            it.draft.exercises.map { exercise ->
+                                                records[exercise.exerciseId]?.let { record ->
+                                                    exercise.applyRecord(record) { set -> set.setNo }
+                                                }
+                                                    ?: exercise
+                                            },
+                                    ),
+                                notice = if (last.serverChecked) null else RoutineEditorNotice.RECENT_PHONE_ONLY,
+                            )
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // 조회 중 회원이 바뀌었거나(MemberChangedException) 폰 기록을 읽지 못했다. 초안은 그대로 둔다(결정 11)
+                    _uiState.update { it.copy(notice = RoutineEditorNotice.RECENT_FAILED) }
+                } finally {
+                    _uiState.update { it.copy(isLoadingRecent = false) }
+                }
+            }
+        }
+
         fun onDeleteRequested() {
             val state = _uiState.value
             if (routineId != null &&
                 !state.isLoading &&
                 !state.loadFailed &&
+                !state.isLoadingRecent &&
                 state.result == null
             ) {
                 _uiState.update { it.copy(showDeleteDialog = true) }
@@ -195,7 +266,7 @@ class RoutineEditorViewModel
         /** 삭제 확인 뒤 서버에 지운다. 이미 없다는 계약 404도 삭제된 것으로 본다(D50) */
         fun onDeleteConfirmed() {
             val id = routineId ?: return
-            if (_uiState.value.isDeleting) return
+            if (_uiState.value.isDeleting || _uiState.value.isLoadingRecent) return
             _uiState.update { it.copy(showDeleteDialog = false, isDeleting = true, notice = null) }
             viewModelScope.launch {
                 try {

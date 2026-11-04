@@ -12,7 +12,25 @@ data class WorkoutFinishUiState(
     val isLoading: Boolean = true,
     val result: FinishResult? = null,
     val streak: FinishStreak? = null,
+    val routineApply: RoutineApply = RoutineApply(),
 )
+
+/**
+ * "루틴에 반영하기"(D51, S15P31E101-491 결정 7-10). [visible]은 루틴으로 시작했고 완료 세트가 있으며 루틴이 삭제되지 않았을 때다.
+ * [enabled]는 반영 중·확인 창·성공 뒤에 거짓이다. [confirming]이면 시작 뒤 바뀐 루틴을 덮어쓸지 묻는다
+ */
+data class RoutineApply(
+    val visible: Boolean = false,
+    val enabled: Boolean = false,
+    val confirming: Boolean = false,
+    val notice: RoutineApplyNotice? = null,
+)
+
+/**
+ * APPLIED 반영함, SAME 이미 루틴과 같음, NO_MATCH 대응 종목 없음, GONE 루틴이 삭제됨(D50),
+ * CONNECTION 연결 실패(D09), FAILED 그 밖의 실패
+ */
+enum class RoutineApplyNotice { APPLIED, SAME, NO_MATCH, GONE, CONNECTION, FAILED }
 
 /**
  * 완료 화면의 운동 스트릭(Q-WORKOUT-19, S15P31E101-358). 숫자는 마지막으로 받은 서버 값이며 폰에서 늘리지 않는다.

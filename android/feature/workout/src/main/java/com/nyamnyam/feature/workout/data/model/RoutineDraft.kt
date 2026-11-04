@@ -176,6 +176,32 @@ fun Routine.toDraft(): RoutineDraft =
             },
     )
 
+/**
+ * 수행한 종목의 기록을 이 종목 초안에 반영한다(D51, S15P31E101-491 결정 2-5). 무게만 바꾸고 횟수·시간·휴식은 그대로다.
+ * 완료 세트는 [setKey]가 준 번호(1부터)가 목표 수 안이면 그 목표의 무게를 바꾼다. 완료 수가 목표 수를 넘는 만큼만
+ * 대응되지 않은 완료 세트를 세트 번호 순으로 뒤에 더한다. 더한 세트는 마지막 목표를 복사하고 무게만 넣는다. 세트 수는 줄이지 않는다.
+ * 건너뛴 종목(D40)과 기록 방식이 다른 기록은 반영하지 않는다.
+ *
+ * @param setKey 완료 화면은 시작 세트 번호(`originStartSetNo`), 최근 기록 불러오기는 그 세션의 세트 번호(`setNo`)
+ */
+fun RoutineExerciseDraft.applyRecord(
+    performed: SessionExercise,
+    setKey: (SessionSet) -> Int?,
+): RoutineExerciseDraft {
+    if (performed.skipped || performed.recordType != recordType) return this
+    val completed = performed.sets.filter { it.status == SetStatus.COMPLETED }.sortedBy { it.setNo }
+    val (matched, unmatched) = completed.partition { setKey(it) in 1..targets.size }
+    val weightOf = { set: SessionSet, target: SetTargetDraft ->
+        val weight = set.actual?.weightKg
+        if (recordType == RecordType.WEIGHT_REPS && weight != null) target.copy(weightKg = weight.toPlainString()) else target
+    }
+    val updated = targets.toMutableList()
+    matched.forEach { set -> setKey(set)?.let { updated[it - 1] = weightOf(set, updated[it - 1]) } }
+    val last = targets.lastOrNull() ?: SetTargetDraft()
+    unmatched.take(maxOf(0, completed.size - targets.size)).forEach { updated += weightOf(it, last) }
+    return copy(targets = updated)
+}
+
 private const val NAME_MAX_CODE_POINTS = 50
 internal val REST_RANGE = 0..3600
 internal val REPS_RANGE = 1..999

@@ -23,6 +23,7 @@ data class RoutineEditorUiState(
     val loadFailed: Boolean = false,
     val isSaving: Boolean = false,
     val isDeleting: Boolean = false,
+    val isLoadingRecent: Boolean = false,
     val showDeleteDialog: Boolean = false,
     val notice: RoutineEditorNotice? = null,
     val result: RoutineEditorResult? = null,
@@ -36,9 +37,20 @@ data class RoutineEditorUiState(
 
 /**
  * CONNECTION 연결 실패(D09 온라인 전용), REJECTED 서버가 입력을 거절(400), EXERCISE_UNAVAILABLE 새 종목이 중단·없음(400),
- * EXERCISE_MISSING 선택한 종목이 카탈로그 사본에 없음, LOAD_FAILED 사본을 읽지 못함, SAVE_FAILED 그 밖의 실패
+ * EXERCISE_MISSING 선택한 종목이 카탈로그 사본에 없음, LOAD_FAILED 사본을 읽지 못함, SAVE_FAILED 그 밖의 실패,
+ * RECENT_NONE 불러올 최근 기록 없음, RECENT_FAILED 최근 기록 조회 실패, RECENT_PHONE_ONLY 서버를 못 읽어 폰 기록만 확인함(채웠든 없든)(D51, S15P31E101-491)
  */
-enum class RoutineEditorNotice { CONNECTION, REJECTED, EXERCISE_UNAVAILABLE, EXERCISE_MISSING, LOAD_FAILED, SAVE_FAILED }
+enum class RoutineEditorNotice {
+    CONNECTION,
+    REJECTED,
+    EXERCISE_UNAVAILABLE,
+    EXERCISE_MISSING,
+    LOAD_FAILED,
+    SAVE_FAILED,
+    RECENT_NONE,
+    RECENT_FAILED,
+    RECENT_PHONE_ONLY,
+}
 
 /** GONE은 서버가 `WORKOUT_ROUTINE_NOT_FOUND`로 답했거나 사본에 없는 루틴이다. 사본에서 지워졌고 목록이 안내한다(D50, 리뷰 E) */
 enum class RoutineEditorResult { SAVED, DELETED, GONE }
