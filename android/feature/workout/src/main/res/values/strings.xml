@@ -14,7 +14,7 @@
     <string name="exercise_no_results">조건에 맞는 운동이 없어요.</string>
     <string name="exercise_sort_order">한국어 이름 가나다순</string>
     <string name="exercise_detail">%1$s\n%2$s · %3$s</string>
-    <string name="exercise_attribution">운동 데이터와 그림: Everkinetic (CC BY-SA 4.0), 한국어 이름·분류 수정</string>
+    <string name="exercise_attribution">운동 데이터와 그림: Everkinetic (CC BY-SA 4.0), 한국어 이름·분류 수정. 유산소 기구 그림은 팀 제작</string>
     <string name="exercise_selected">선택한 종목: %1$s (ID: %2$d)</string>
     <string name="exercise_selection_missing">선택한 종목(ID: %1$d)을 저장된 목록에서 찾을 수 없어요.</string>
     <string name="exercise_body_all">전체</string>
@@ -24,6 +24,7 @@
     <string name="exercise_body_shoulder">어깨</string>
     <string name="exercise_body_arm">팔</string>
     <string name="exercise_body_core">코어</string>
+    <string name="exercise_body_cardio">유산소</string>
     <string name="exercise_equipment_barbell">바벨</string>
     <string name="exercise_equipment_dumbbell">덤벨</string>
     <string name="exercise_equipment_cable">케이블</string>

@@ -416,6 +416,7 @@ private fun bodyPartLabel(bodyPart: BodyPart): String =
             BodyPart.SHOULDER -> R.string.exercise_body_shoulder
             BodyPart.ARM -> R.string.exercise_body_arm
             BodyPart.CORE -> R.string.exercise_body_core
+            BodyPart.CARDIO -> R.string.exercise_body_cardio
         },
     )
 

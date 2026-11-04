@@ -180,6 +180,21 @@ class DefaultExerciseCatalogRepositoryTest {
             assertEquals(listOf(base + "0042-relaxation.png", null), repository.searchExercises("", null).map { it.startImageUrl })
         }
 
+    /** 플랜 S15P31E101-487의 T9. 계약에 더한 유산소 부위를 화면용 enum으로 저장하고 그 부위로 찾는다 */
+    @Test
+    fun mapsCardio() =
+        runTest {
+            val catalog = listOf(item(id = 9001, nameKo = "러닝머신", nameEn = "Treadmill", bodyPart = "CARDIO"), item(id = 42))
+            val repository = DefaultExerciseCatalogRepository(FakeWorkoutService(pagesOf(catalog, total = 2)), dao)
+
+            repository.refreshCatalog()
+
+            assertEquals(listOf("CARDIO", "CHEST"), dao.rows.map { it.bodyPart })
+            val cardio = repository.searchExercises("", BodyPart.CARDIO)
+            assertEquals(listOf(9001L), cardio.map { it.id })
+            assertEquals(BodyPart.CARDIO, cardio.single().bodyPart)
+        }
+
     @Test
     fun beforeFirstReceiveHasNoCatalog() =
         runTest {

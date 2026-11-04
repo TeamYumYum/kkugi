@@ -17,6 +17,7 @@ DB에는 이 파일이 아니라 Flyway 반복 마이그레이션 [`R__workout_e
 - 이 파일은 원본을 고친 2차 저작물이다. 한국어 이름, 부위, 대표 장비, 헬스장 여부 칸을 더했다. 같은 라이선스를 따른다.
 - 이 데이터나 원본 그림을 앱과 웹에 보여주면 화면 어딘가에 출처를 표기해야 한다. 예: "운동 데이터와 그림: Everkinetic (CC BY-SA 4.0)"
 - 운동 그림은 아래 "운동 그림" 절에 있다. 그림도 같은 출처·라이선스를 따른다.
+- 예외: 원본 ID 9000번대(9001-9005 유산소 기구, S15P31E101-487)는 팀이 더한 운동이다. Everkinetic 운동이 아니고 이 CSV에도 없다. 그림도 팀이 만들었다(아래 "팀이 만든 그림" 절).
 
 ## 파일 형식
 
@@ -75,7 +76,7 @@ function q([string]$s) { "'" + $s.Replace("'", "''") + "'" }
 
 - `source_id`는 바꾸지 않는다. 같은 운동을 찾는 키이고, 루틴과 기록이 그 운동을 가리킨다.
 - 운동을 빼면 지워지지 않고 제공 중단이 된다. 다시 넣으면 다시 제공된다.
-- 새 운동을 추가할 때 쓸 ID 규칙은 아직 정하지 않았다.
+- 원본에 없는 운동을 새로 더할 때는 `source_id`를 9000번대 네 자리(`9001`부터 차례로)로 쓴다(S15P31E101-487). Everkinetic 번호(최대 `0302`)와 겹치지 않는다. 9000번대 운동은 `exercises.csv`에 없고, `R__workout_exercise_seed.sql`이 유일한 원본이다.
 - 적용이 실패하면(예: 빈 이름이 `ck_exercise_name_not_blank`에 걸림) 운동 목록은 바뀌지 않는다. 백엔드 기동은 멈춘다.
   파일을 고쳐도 Flyway가 `flyway_schema_history`의 실패 기록 때문에 다시 멈춘다.
   그래서 그 DB에서 `DELETE FROM flyway_schema_history WHERE success = 0;`(또는 `flyway repair`)를 실행한 뒤 다시 띄운다.
@@ -84,7 +85,7 @@ function q([string]$s) { "'" + $s.Replace("'", "''") + "'" }
 
 ## 종목 기록 기준 (S15P31E101-110)
 
-Workout 관리자가 승인한 종목별 기록 기준을 R__ SQL의 각 행에 명시한다. 기존 262개의 source_id·이름·부위·장비와 앞선 원본 CSV는 보존한다. 원본 CSV의 type이나 equipment에서 실행 시 기록 방식을 추정하지 않는다.
+Workout 관리자가 승인한 종목별 기록 기준을 R__ SQL의 각 행에 명시한다. 110 당시 제공한 262개의 source_id·이름·부위·장비와 앞선 원본 CSV는 보존한다. 원본 CSV의 type이나 equipment에서 실행 시 기록 방식을 추정하지 않는다.
 
 | 기록 방식 record_type | 중량 의미 weight_type | 제공 수 |
 | --- | --- | --- |
@@ -92,7 +93,21 @@ Workout 관리자가 승인한 종목별 기록 기준을 R__ SQL의 각 행에 
 | WEIGHT_REPS | ADDITIONAL: 체중을 합산하지 않는 추가 중량, 0kg 허용 | 10 |
 | WEIGHT_REPS | ASSISTANCE: 양수 보조 중량, 클수록 보조 증가 | 0 |
 | REPS | NONE: 중량 없이 횟수만 | 21 |
-| DURATION | NONE: 중량 없이 시간만 | 4 |
+| DURATION | NONE: 중량 없이 시간만 | 9 |
+
+DURATION/NONE 9개 가운데 5개는 S15P31E101-487에서 더한 유산소 기구(9001-9005)다. 표의 합계는 등록한 267개다.
+
+### 유산소 5종을 꺼 둔 이유 (2026-11-04)
+
+- 9001-9005는 `R__workout_exercise_seed.sql`에서 `is_active = FALSE`다. 그래서 지금 제공하는 운동은 262개다.
+- 이미 내려받은 옛 앱은 부위 `CARDIO`를 읽지 못해 운동 목록 갱신이 실패한다. 운동 목록 API는 제공 중인 운동만 돌려주므로, 꺼 두면 옛 앱이 `CARDIO`를 받지 않는다.
+- 그림 10장은 꺼 둔 동안에도 R__가 파일 이름을 가리키므로 이 MR 병합 전에 올려 둔다.
+- 새 앱을 배포할 때 후속 작업에서 다섯 행을 `TRUE`로 바꾸고, `ExerciseCatalogSeedTest`의 `PENDING_RELEASE`를 비운다.
+- 로컬에서 새 앱으로 확인하려면 로컬 DB에서만 다음 문장을 실행한다. 운영 DB에서는 실행하지 않는다.
+  ```sql
+  UPDATE exercise SET is_active = TRUE WHERE source_id BETWEEN '9001' AND '9005';
+  ```
+  R__ 파일 내용이 바뀌어 다시 적용되면 이 값은 `FALSE`로 돌아간다.
 
 예는 다음과 같다.
 
@@ -110,10 +125,25 @@ Workout 관리자가 승인한 종목별 기록 기준을 R__ SQL의 각 행에 
 ## 운동 그림 (S15P31E101-264, S15P31E101-280)
 
 - 위치: S3 버킷 `kkugi-storage`의 `exercise-images/`. 폰은 `https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/exercise-images/{파일 이름}`에서 인증 없이 받는다. 버킷 정책이 이 경로만 공개 읽기로 열고, 버킷 목록과 다른 경로는 비공개다.
-- 원본 everkinetic/data의 PNG를 고치지 않고 올렸다. 제공 중인 운동의 그림만 둔다. 각 파일에 `Content-Type: image/png`와 `Cache-Control: public, max-age=2592000`(30일)을 붙였다.
+- 0001-0300번 그림은 원본 everkinetic/data의 PNG를 고치지 않고 올렸다. 9000번대 그림은 팀이 만들었다(아래 "팀이 만든 그림" 절). 제공 중인 운동의 그림만 둔다. 각 파일에 `Content-Type: image/png`와 `Cache-Control: public, max-age=2592000`(30일)을 붙였다.
 - 운동마다 시작 자세 `{source_id}-relaxation.png`와 끝 자세 `{source_id}-tension.png` 두 장이다. 원본에 PNG가 없는 18개(`0003 0006 0007 0010 0011 0012 0040 0047 0073 0084 0088 0089 0097 0200 0230 0283 0298 0300`)는 그림이 없다. 0244는 SVG만 없고 PNG는 있다.
 - 파일 이름은 `R__workout_exercise_seed.sql`의 `start_image`·`end_image`에 적는다. 운동 목록 응답은 위 주소에 파일 이름을 붙인 `startImageUrl`·`endImageUrl`을 준다.
-- 원본 보관: 진짜 원본은 Everkinetic 저장소다. 우리가 고른 488장은 Git 이력 커밋 `02f3dfd`에 남아 있어 `git archive 02f3dfd backend/src/main/resources/exercise-images | tar -x`로 되살릴 수 있다. 버킷은 버전 관리를 켜 두어 덮어쓰기와 삭제를 되돌릴 수 있다.
+- 원본 보관: 진짜 원본은 Everkinetic 저장소다. 우리가 고른 488장은 Git 이력 커밋 `02f3dfd`에 남아 있어 `git archive 02f3dfd backend/src/main/resources/exercise-images | tar -x`로 되살릴 수 있다. 버킷은 버전 관리를 켜 두어 덮어쓰기와 삭제를 되돌릴 수 있다. 9000번대 그림은 저장소에 원본이 없어 버킷 버전 관리로만 되살린다.
+
+### 팀이 만든 그림 (S15P31E101-487)
+
+- 대상: 9001 러닝머신, 9002 실내 자전거, 9003 로잉 머신, 9004 천국의 계단, 9005 일립티컬.
+- 팀이 이미지 생성 도구 Higgsfield로 만들었다. Everkinetic 그림이 아니므로 CC BY-SA 4.0을 따르지 않는다.
+- 이용 근거: 팀원(신재은)이 2026-11-03에 Higgsfield로 만든 그림을 앱에 써도 된다고 확인했다. 이 확인이 9000번대 그림을 쓰는 근거다.
+- 기구마다 그림 한 장을 시작·끝 두 이름(`9001-relaxation.png`, `9001-tension.png`)으로 올렸다. 그래서 두 파일은 같은 그림이다.
+- 올리기 전에 Pillow로 다음과 같이 줄였다. 장당 62-80KB로, 기준 200KB 이하다.
+  1. 회색조(모드 `L`)로 바꾼다.
+  2. 긴 변을 900px로 줄인다(`thumbnail((900, 900), LANCZOS)`).
+  3. 회색을 64단계로 줄인다(`ImageOps.posterize(img, 6)`). 256단계 그대로면 장당 230KB 안팎이라 기준을 넘는다.
+  4. `optimize=True`로 PNG를 저장한다.
+- 생성 원본은 저장소와 버킷에 두지 않는다. 그래서 잃으면 버킷 버전 관리로만 되살린다.
+- 앱 출처 문구에 이 그림이 팀 제작이라고 적었다.
+- 버킷의 `LICENSE.txt`에도 같은 예외 문단을 더한다. 이 파일은 main 병합 전에 그림 10장과 함께 올린다. 헤더는 지금 파일과 같이 `Content-Type: text/plain; charset=utf-8`이다. 올린 뒤 "그림을 바꾸거나 더할 때" 4단계 확인 명령으로 그림이 모두 받아지는지 본다.
 
 ### 버킷 설정 (2026-10-27 적용)
 

@@ -61,7 +61,7 @@ class DefaultExerciseCatalogRepository
         private fun incomplete(reason: String): Nothing = throw ApiException(status = null, code = ApiException.UNKNOWN, message = reason)
 
         private companion object {
-            /** 계약의 최대 페이지 크기. 262개를 세 번에 받는다 */
+            /** 계약의 최대 페이지 크기. 267개를 세 번에 받는다 */
             const val PAGE_SIZE = 100
         }
     }
@@ -83,6 +83,7 @@ private fun ExerciseResponse.toEntity(sortOrder: Int) =
                 ExerciseResponse.BodyPart.SHOULDER -> BodyPart.SHOULDER
                 ExerciseResponse.BodyPart.ARM -> BodyPart.ARM
                 ExerciseResponse.BodyPart.CORE -> BodyPart.CORE
+                ExerciseResponse.BodyPart.CARDIO -> BodyPart.CARDIO
             }.name,
         equipment =
             when (equipment) {

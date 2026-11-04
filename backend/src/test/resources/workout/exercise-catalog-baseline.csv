@@ -261,3 +261,8 @@ source_id,name_ko,name_en,body_part,equipment
 0294,덤벨 사이드 벤드,Side Bend with Dumbbell,CORE,DUMBBELL
 0298,바벨 벤트오버 로우,Bent Over Row with Barbell,BACK,BARBELL
 0300,쿠반 덤벨 프레스,Cuban Dumbbell Press,SHOULDER,DUMBBELL
+9001,러닝머신,Treadmill,CARDIO,MACHINE
+9002,실내 자전거,Stationary Bike,CARDIO,MACHINE
+9003,로잉 머신,Rowing Machine,CARDIO,MACHINE
+9004,천국의 계단,Stair Climber,CARDIO,MACHINE
+9005,일립티컬,Elliptical Trainer,CARDIO,MACHINE

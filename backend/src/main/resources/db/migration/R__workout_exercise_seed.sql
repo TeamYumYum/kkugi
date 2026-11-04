@@ -1,5 +1,8 @@
 -- 운동 목록 기준 데이터(docs/design/models/workout.md 4장). 이 파일이 원본이며 데이터를 고칠 때 이 파일을 고친다.
 -- 처음 내용은 seed/exercise/exercises.csv에서 헬스장 장비 운동(gym=Y)이면서 중복이 아니고 짐볼·보수볼을 쓰지 않는 행을 변환했다(seed/exercise/README.md).
+-- 원본 ID 9000번대(9001-9005 유산소 기구)는 팀이 더한 운동이라 exercises.csv에 없다. 그림도 팀이 만들었다(seed/exercise/README.md).
+-- 9001-9005는 is_active = FALSE로 꺼 둔다(S15P31E101-487, 2026-11-04 결정). 이미 내려받은 옛 앱은 부위 CARDIO를 읽지 못해 운동 목록 갱신이 실패하기 때문이다.
+--    운동 목록 API는 제공 중인 운동만 돌려주므로 옛 앱은 CARDIO를 받지 않는다. 새 앱을 배포할 때 후속 작업에서 TRUE로 켠다.
 -- 반복 마이그레이션이라 내용이 바뀌면 다시 적용된다. 파일 하나가 트랜잭션 하나이므로 한 행이라도 실패하면 전체가 반영되지 않는다.
 -- 1) 모두 제공 중단으로 둔 뒤 2) 이 파일에 있는 운동만 원본 ID 기준으로 만들거나 고치고 다시 제공한다.
 --    이 파일에서 빠진 운동은 지우지 않고 제공 중단으로 남는다(REQ-WORKOUT-28).
@@ -271,7 +274,12 @@ VALUES
     ('0293', '디클라인 오블리크 크런치', 'Decline Oblique Crunch', 'CORE', 'BODYWEIGHT', TRUE, 'REPS', 'NONE', '0293-relaxation.png', '0293-tension.png'),
     ('0294', '덤벨 사이드 벤드', 'Side Bend with Dumbbell', 'CORE', 'DUMBBELL', TRUE, 'WEIGHT_REPS', 'EXTERNAL', '0294-relaxation.png', '0294-tension.png'),
     ('0298', '바벨 벤트오버 로우', 'Bent Over Row with Barbell', 'BACK', 'BARBELL', TRUE, 'WEIGHT_REPS', 'EXTERNAL', NULL, NULL),
-    ('0300', '쿠반 덤벨 프레스', 'Cuban Dumbbell Press', 'SHOULDER', 'DUMBBELL', TRUE, 'WEIGHT_REPS', 'EXTERNAL', NULL, NULL)
+    ('0300', '쿠반 덤벨 프레스', 'Cuban Dumbbell Press', 'SHOULDER', 'DUMBBELL', TRUE, 'WEIGHT_REPS', 'EXTERNAL', NULL, NULL),
+    ('9001', '러닝머신', 'Treadmill', 'CARDIO', 'MACHINE', FALSE, 'DURATION', 'NONE', '9001-relaxation.png', '9001-tension.png'),
+    ('9002', '실내 자전거', 'Stationary Bike', 'CARDIO', 'MACHINE', FALSE, 'DURATION', 'NONE', '9002-relaxation.png', '9002-tension.png'),
+    ('9003', '로잉 머신', 'Rowing Machine', 'CARDIO', 'MACHINE', FALSE, 'DURATION', 'NONE', '9003-relaxation.png', '9003-tension.png'),
+    ('9004', '천국의 계단', 'Stair Climber', 'CARDIO', 'MACHINE', FALSE, 'DURATION', 'NONE', '9004-relaxation.png', '9004-tension.png'),
+    ('9005', '일립티컬', 'Elliptical Trainer', 'CARDIO', 'MACHINE', FALSE, 'DURATION', 'NONE', '9005-relaxation.png', '9005-tension.png')
 AS new
 ON DUPLICATE KEY UPDATE
     name_ko = new.name_ko,
