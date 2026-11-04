@@ -57,8 +57,7 @@ public class AdjustmentSnapshotReader {
                                                         d.date(), d.kcal(), d.mealCount()))
                                 .toList(),
                         weightsOf(memberId, from, to));
-        return Optional.of(
-                new AdjustmentSnapshot(memberId, plan.getId(), plan.getSource(), now, request));
+        return Optional.of(new AdjustmentSnapshot(memberId, plan.getId(), now, request));
     }
 
     /**

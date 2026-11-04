@@ -35,6 +35,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 플랜 S15P31E101-498 T1~T9. 저장소는 H2(엔티티 스키마), 계산 서버와 오늘 날짜는 가짜다.
 @SpringBootTest
@@ -65,6 +66,7 @@ class PlanAdjustmentServiceTest {
     @Autowired private DailyGoalRepository dailyGoals;
     @Autowired private PlanAdjustmentRepository adjustments;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private TransactionTemplate transactionTemplate;
     @MockitoBean private PlanAdjuster adjuster;
     @MockitoBean private CoachingToday today;
     @MockitoBean private MemberProfileQueryService memberProfiles;
@@ -217,6 +219,65 @@ class PlanAdjustmentServiceTest {
         service.adjustWeekly(A);
 
         assertThat(onlyRecord().getWeekStartDate()).isEqualTo(MONDAY);
+    }
+
+    @Test
+    void staleSnapshotIsDiscarded() {
+        // T11. 계산하는 사이 회원이 직접 고쳐 새 버전이 열렸다. 옛 버전으로 계산한 결과는 버린다
+        CoachingPlan first = seedPlan();
+        when(adjuster.adjust(any()))
+                .thenAnswer(
+                        invocation -> {
+                            openManualVersion(first, "1800");
+                            return adjusted("1700.0");
+                        });
+
+        assertThat(service.adjustWeekly(A)).isEqualTo(WeeklyAdjustResult.DISCARDED);
+
+        CoachingPlan open = plans.findByMemberIdAndEndedOnIsNull(A).orElseThrow();
+        assertThat(open.getSource()).isEqualTo(PlanSource.MANUAL);
+        assertThat(open.getTargetKcal()).isEqualByComparingTo("1800");
+        assertThat(onlyRecord().getOutcome()).isEqualTo(PlanAdjustmentOutcome.DISCARDED);
+        assertThat(onlyRecord().getReason()).isEqualTo("STALE");
+    }
+
+    @Test
+    void lateDuplicateIsRolledBack() {
+        // T12. 계산하는 사이 다른 실행이 같은 주를 먼저 기록했다. 늦은 쓰기는 통째로 롤백된다
+        CoachingPlan first = seedPlan();
+        when(adjuster.adjust(any()))
+                .thenAnswer(
+                        invocation -> {
+                            adjustments.saveAndFlush(
+                                    PlanAdjustment.of(
+                                            A, MONDAY, PlanAdjustmentOutcome.HELD, "OTHER", null));
+                            return adjusted("1700.0");
+                        });
+
+        assertThat(service.adjustWeekly(A)).isEqualTo(WeeklyAdjustResult.SKIPPED);
+
+        assertThat(plans.findByMemberIdAndEndedOnIsNull(A).orElseThrow().getId())
+                .isEqualTo(first.getId());
+        assertThat(onlyRecord().getReason()).isEqualTo("OTHER");
+    }
+
+    /** 다른 트랜잭션에서 열린 버전을 닫고 회원이 고친 새 버전을 연다. 직접 수정 API(S15P31E101-499)가 할 일을 흉내 낸다. */
+    private void openManualVersion(CoachingPlan first, String targetKcal) {
+        Long nextId =
+                transactionTemplate.execute(
+                        status -> {
+                            CoachingPlan open = plans.findOpenForUpdate(A).orElseThrow();
+                            open.close(MONDAY);
+                            plans.flush();
+                            return plans.saveAndFlush(
+                                            CoachingPlan.byFormula(
+                                                    A, INPUT, new TargetCalculator(), MONDAY))
+                                    .getId();
+                        });
+        jdbcTemplate.update(
+                "update program set source = 'MANUAL', target_kcal = ? where id = ?",
+                new BigDecimal(targetKcal),
+                nextId);
     }
 
     private void on(LocalDate day) {

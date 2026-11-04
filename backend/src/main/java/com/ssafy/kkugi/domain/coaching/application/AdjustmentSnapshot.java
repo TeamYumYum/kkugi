@@ -1,7 +1,6 @@
 package com.ssafy.kkugi.domain.coaching.application;
 
 import com.ssafy.kkugi.domain.coaching.model.PlanInput;
-import com.ssafy.kkugi.domain.coaching.model.PlanSource;
 
 /**
  * 주간 재조정의 스냅숏(구현 기준 4.1). 읽은 시점의 사실이고 바뀌지 않는다. 쓰기 단계는 {@code planId}로 그 사이 계획이 바뀌었는지 본다.
@@ -11,8 +10,4 @@ import com.ssafy.kkugi.domain.coaching.model.PlanSource;
  * @param request 계산 서버에 보낼 요청
  */
 public record AdjustmentSnapshot(
-        long memberId,
-        long planId,
-        PlanSource source,
-        PlanInput input,
-        PlanAdjuster.Request request) {}
+        long memberId, long planId, PlanInput input, PlanAdjuster.Request request) {}
