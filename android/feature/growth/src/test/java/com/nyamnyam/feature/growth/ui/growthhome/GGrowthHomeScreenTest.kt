@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,6 +25,16 @@ import java.time.LocalDate
 /** S15P31E101-504의 T1~T7은 실제 G 화면을 그려 복원한 요소와 이동을 확인한다. */
 @RunWith(RobolectricTestRunner::class)
 class GGrowthHomeScreenTest {
+    @Test
+    fun loadingShowsSkeleton() {
+        composeRule.setContent { GTheme { GGrowthHomeScreen(GrowthHomeUiState(isLoading = true), {}) } }
+        composeRule.onNodeWithTag("growth-loading-path").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("growth-loading-block").assertCountEquals(4)
+        composeRule.onAllNodesWithTag("growth-loading-card").assertCountEquals(2)
+        composeRule.onAllNodesWithTag("growth-loading-caption").assertCountEquals(2)
+        composeRule.onAllNodesWithText("성장 기록을 불러오는 중이에요").assertCountEquals(0)
+    }
+
     @get:Rule
     val composeRule = createComposeRule()
 
@@ -148,5 +159,22 @@ class GGrowthHomeScreenTest {
         show(items = eight)
 
         eight.forEach { composeRule.onNodeWithText(it.name).assertExists() }
+    }
+
+    // T2(S15P31E101-505, 리뷰 F1). 최초 오류에는 느낌표 표식과 안내, 복구 버튼이 함께 보인다
+    @Test
+    fun firstErrorShowsIcon() {
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(isLoading = false, content = null, hasError = true),
+                    onRefresh = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("오류").assertExists()
+        composeRule.onNodeWithText("성장 기록을 불러오지 못했어요").assertExists()
+        composeRule.onNodeWithText("다시 시도").assertExists()
     }
 }

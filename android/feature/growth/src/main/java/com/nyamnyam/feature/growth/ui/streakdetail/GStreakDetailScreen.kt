@@ -1,6 +1,7 @@
 package com.nyamnyam.feature.growth.ui.streakdetail
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +37,7 @@ import com.nyamnyam.feature.growth.ui.badges.BadgeItem
 import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
 import com.nyamnyam.feature.growth.ui.badges.GBadgeMedal
 import com.nyamnyam.feature.growth.ui.badges.G_BADGE_MEDAL_SIZE
+import com.nyamnyam.feature.growth.ui.growthhome.GrowthHomeTexts
 
 /** H3. 판정 상태를 합치지 않고 날짜와 함께 표시한다. */
 @Composable
@@ -61,11 +64,20 @@ fun GStreakDetailScreen(
         }
         val content = uiState.content
         if (content == null) {
-            if (uiState.hasError) GText("기록을 불러오지 못했어요.") else CircularProgressIndicator()
+            if (uiState.hasError) {
+                GText("기록을 불러오지 못했어요.")
+            } else {
+                CircularProgressIndicator(
+                    color = GTheme.colors.primary,
+                    trackColor = GTheme.colors.line,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = "스트릭 기록 불러오는 중" },
+                )
+            }
         } else {
-            if (uiState.hasError) GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요.")
+            if (uiState.hasError) GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요. 새로고침으로 다시 확인해 주세요.")
             val diet = selectedType == StreakType.DIET
             val current = if (diet) content.dietCurrent else content.workoutCurrent
+            GText("지금 연속", style = GTheme.typography.section)
             GFlame(Modifier.size(84.dp), color = if (diet) GTheme.colors.primary else GTheme.colors.pink)
             GText("$current${selectedType.unit}째", style = GTheme.typography.streak)
             GText(
@@ -77,8 +89,19 @@ fun GStreakDetailScreen(
                     "주간 운동 목표를 지키고 있어요"
                 },
             )
+            GCard(Modifier.fillMaxWidth(), color = GTheme.colors.neutral) {
+                GText("최고 기록 ${if (diet) content.dietBest else content.workoutBest}${selectedType.unit}")
+                GText(
+                    "${if (diet) "운동" else "식단"} 스트릭 ${if (diet) content.workoutCurrent else content.dietCurrent}${if (diet) "주" else "일"}",
+                )
+            }
+            if (diet && content.dietMilestones.isNotEmpty()) DietMilestones(content.dietMilestones)
+            Box(Modifier.fillMaxWidth().height(8.dp).background(GTheme.colors.line))
             if (diet) {
                 GText("이번 주 식단 기록", style = GTheme.typography.section)
+                if (content.week.isNotEmpty()) {
+                    GText("${content.week.first().date} ~ ${content.week.last().date}", color = GTheme.colors.muted)
+                }
                 // GStreakDays는 미판정과 미달성을 합치므로 여기에서는 쓰지 않는다.
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -86,15 +109,28 @@ fun GStreakDetailScreen(
                 ) {
                     content.week.forEach { day ->
                         Column(
-                            Modifier.width(48.dp).clearAndSetSemantics { contentDescription = "${day.date}, ${day.status.label}" },
+                            // 요일과 오늘 표시는 눈으로 보는 단서다. 칸의 의미를 지우고 한 문장으로 읽으므로 설명에도 넣는다
+                            Modifier.width(48.dp).clearAndSetSemantics {
+                                contentDescription = "${day.date} ${GrowthHomeTexts.dayShortName(day.date.dayOfWeek)}" +
+                                    (if (day.status == StreakDayStatus.TODAY) ", 오늘" else "") +
+                                    ", ${day.status.label}"
+                            },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(GTheme.spacing.tiny),
                         ) {
+                            val today = day.status == StreakDayStatus.TODAY
+                            GText(
+                                if (today) "오늘" else GrowthHomeTexts.dayShortName(day.date.dayOfWeek),
+                                style = GTheme.typography.caption,
+                                color = GTheme.colors.muted,
+                            )
                             Box(
-                                Modifier.size(40.dp).background(
-                                    if (day.status == StreakDayStatus.ACHIEVED) GTheme.colors.primarySoft else GTheme.colors.neutral,
-                                    CircleShape,
-                                ),
+                                Modifier
+                                    .size(40.dp)
+                                    .background(
+                                        if (day.status == StreakDayStatus.ACHIEVED) GTheme.colors.primarySoft else GTheme.colors.neutral,
+                                        CircleShape,
+                                    ).then(if (today) Modifier.border(2.dp, GTheme.colors.primary, CircleShape) else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 GText("${day.date.dayOfMonth}", style = GTheme.typography.label)
@@ -103,24 +139,18 @@ fun GStreakDetailScreen(
                         }
                     }
                 }
-                GText("오늘 결과는 자정 뒤 반영돼요. 기록 없음은 아직 판정 결과가 없는 날이에요.", color = GTheme.colors.muted)
+                GText("오늘의 결과는 자정이 지난 뒤 반영돼요. 기록 없음은 아직 판정 결과가 없는 날이에요.", color = GTheme.colors.muted)
             }
-            GCard(Modifier.fillMaxWidth(), color = GTheme.colors.neutral) {
-                GText("최고 기록 ${if (diet) content.dietBest else content.workoutBest}${selectedType.unit}")
-                GText(
-                    "${if (diet) "운동" else "식단"} 스트릭 ${if (diet) content.workoutCurrent else content.dietCurrent}${if (diet) "주" else "일"}",
-                )
-            }
-            if (diet && content.dietMilestones.isNotEmpty()) DietMilestones(content.dietMilestones)
+            GText("이렇게 쌓이고 끊겨요", style = GTheme.typography.section)
             GCallout(
                 if (diet) {
-                    "하루 목표를 달성하면 다음 날 1일이 쌓여요. 미달성한 날이 지나면 0일부터 시작해요. 최고 기록은 남아요."
+                    "하루 목표를 달성하면 다음 날 1일이 쌓여요. 달성하지 못한 날이 지나면 0일부터 다시 시작해요. 최고 기록은 그대로 남아요."
                 } else {
-                    "주간 목표를 채우면 바로 1주가 쌓여요. 미달성한 주가 끝나면 0주가 돼요. 최고 기록은 남아요."
+                    "주간 운동 목표를 채우면 그 주에 바로 1주가 쌓여요. 목표를 채우지 못한 주가 끝나면 0주가 돼요. 최고 기록은 그대로 남아요."
                 },
             )
         }
-        GButton("새로고침", onRefresh, enabled = !uiState.isLoading)
+        GButton(if (uiState.hasError && content == null) "다시 시도" else "새로고침", onRefresh, enabled = !uiState.isLoading)
         GButton("닫기", onBack, Modifier.fillMaxWidth())
     }
 }

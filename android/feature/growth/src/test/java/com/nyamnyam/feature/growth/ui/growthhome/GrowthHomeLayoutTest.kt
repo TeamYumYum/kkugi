@@ -10,6 +10,15 @@ import org.junit.Test
  * 그리는 코드와 떼어 둔 순수 함수라 Robolectric 없이 검사한다.
  */
 class GrowthHomeLayoutTest {
+    @Test
+    fun pathHeightFollowsAvailableHeight() {
+        val shortPath = blockPathHeight(700.dp, 320.dp)
+        val tallPath = blockPathHeight(900.dp, 320.dp)
+        assertEquals(380.dp, shortPath)
+        assertEquals(580.dp, tallPath)
+        assertTrue(kkugiWidth(tallPath) > kkugiWidth(shortPath))
+    }
+
     // T1. 블럭 길은 본문에서 다른 요소가 쓰고 남은 높이를 모두 쓴다(설계 결정 1)
     @Test
     fun pathFillsRemainingHeight() {
