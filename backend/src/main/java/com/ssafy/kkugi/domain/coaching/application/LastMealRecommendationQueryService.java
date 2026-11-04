@@ -35,7 +35,9 @@ public class LastMealRecommendationQueryService {
                                             case RETRY_PENDING, UNAVAILABLE ->
                                                     LastMealView.Status.UNAVAILABLE;
                                         },
-                                        hidden,
+                                        hidden
+                                                || meals.hasMealRecordedSince(
+                                                        memberId, date, r.getCreatedAt()),
                                         r.getItem(),
                                         r.getBasis(),
                                         asOf))

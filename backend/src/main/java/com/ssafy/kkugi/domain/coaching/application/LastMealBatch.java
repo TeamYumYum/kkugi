@@ -63,6 +63,7 @@ public class LastMealBatch {
         var goal = dailyGoals.find(memberId, date);
         if (goal.isEmpty()) return;
         var intake = meals.dailyNutritionTotals(memberId, date, date).getFirst();
+        if (intake.mealCount() == 0) return;
         LastMealBasis basis =
                 new LastMealBasis(
                         goal.get().getTargetKcal(),

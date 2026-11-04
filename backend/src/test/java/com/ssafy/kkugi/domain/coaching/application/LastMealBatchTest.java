@@ -135,6 +135,46 @@ class LastMealBatchTest {
     }
 
     @Test
+    void noMealsToday_skipsWithoutRow() {
+        when(meals.dailyNutritionTotals(1L, DATE, DATE))
+                .thenReturn(
+                        List.of(
+                                new DailyNutritionView(
+                                        DATE,
+                                        0,
+                                        0,
+                                        BigDecimal.ZERO,
+                                        BigDecimal.ZERO,
+                                        BigDecimal.ZERO)));
+        batch.run();
+        assertThat(recommendations.count()).isZero();
+        verifyNoInteractions(suggester, notifier, foods);
+    }
+
+    @Test
+    void firstMealLater_createsNextMinute() {
+        when(meals.dailyNutritionTotals(1L, DATE, DATE))
+                .thenReturn(
+                        List.of(
+                                new DailyNutritionView(
+                                        DATE,
+                                        0,
+                                        0,
+                                        BigDecimal.ZERO,
+                                        BigDecimal.ZERO,
+                                        BigDecimal.ZERO)));
+        batch.run();
+        assertThat(recommendations.count()).isZero();
+        verifyNoInteractions(suggester);
+        intake(1600);
+        at("17:01");
+        batch.run();
+        assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.RECOMMENDED);
+        assertThat(recommendations.count()).isEqualTo(1);
+        verify(suggester).suggest(any());
+    }
+
+    @Test
     void beforeStartTime_doesNothing() {
         at("16:59");
         batch.run();
