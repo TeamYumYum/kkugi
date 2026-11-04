@@ -20,7 +20,8 @@ class LastMealWriterTest {
         var recommendations = mock(LastMealRecommendationRepository.class);
         var meals = mock(MealQueryService.class);
         var notifier = mock(LastMealNotifier.class);
-        var properties = new LastMealProperties(LocalTime.of(17, 0), Duration.ofMinutes(10), 4, 30);
+        var properties =
+                new LastMealProperties(LocalTime.of(17, 0), Duration.ofMinutes(10), 4, 30, 1000);
         var today =
                 new CoachingToday(
                         Clock.fixed(

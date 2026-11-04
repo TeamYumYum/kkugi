@@ -73,6 +73,13 @@ public class LastMealBatch {
                         intake.carbohydrateG(),
                         intake.proteinG(),
                         intake.fatG());
+        // 한 끼로 채우기 어려울 만큼 많이 남으면 추천하지 않고 다음 분에 다시 본다(S15P31E101-510)
+        if (!basis.isGoalMet()
+                && goal.get()
+                                .getTargetKcal()
+                                .subtract(BigDecimal.valueOf(intake.kcal()))
+                                .compareTo(BigDecimal.valueOf(properties.maxRemainingKcal()))
+                        > 0) return;
         LastMealRecommendation result;
         if (basis.isGoalMet()) result = LastMealRecommendation.goalMet(memberId, date, basis);
         else {

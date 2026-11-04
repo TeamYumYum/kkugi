@@ -50,6 +50,7 @@ class LastMealBatchTest {
         when(properties.retryInterval()).thenReturn(Duration.ofMinutes(10));
         when(properties.maxAttempts()).thenReturn(4);
         when(properties.candidateLimit()).thenReturn(30);
+        when(properties.maxRemainingKcal()).thenReturn(1000);
         plan = mock(CoachingPlan.class);
         when(plan.getMemberId()).thenReturn(1L);
         when(plan.isOpenOn(DATE)).thenReturn(true);
@@ -199,6 +200,21 @@ class LastMealBatchTest {
         assertThat(saved().getNotifiedAt()).isEqualTo(DATE.atTime(17, 0));
         verify(notifier, times(1)).notifyRecommendation(1L, DATE, "추천 음식");
         verify(suggester, times(1)).suggest(any());
+    }
+
+    @Test
+    void remainingOverLimit_skipsWithoutRow() {
+        intake(999);
+        batch.run();
+        assertThat(recommendations.count()).isZero();
+        verifyNoInteractions(suggester);
+    }
+
+    @Test
+    void remainingAtLimit_recommends() {
+        intake(1000);
+        batch.run();
+        assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.RECOMMENDED);
     }
 
     @Test
@@ -399,6 +415,8 @@ class LastMealBatchTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource({"3000,115", "3001,116"})
     void largeMealRaisesCandidateMinimumDensity(int targetKcal, int expectedMinimum) {
+        // 최소 열량 밀도 계산만 본다. 남은 열량 상한은 넉넉히 둔다
+        when(properties.maxRemainingKcal()).thenReturn(5000);
         when(plan.getTargetKcal()).thenReturn(BigDecimal.valueOf(targetKcal));
         var goal = goals.findByMemberIdAndGoalDate(1L, DATE).orElseThrow();
         goal.retarget(plan);

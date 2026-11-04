@@ -140,7 +140,7 @@ def test_prompt_contains_inputs(live, monkeypatch):  # T9
     assert "숫자 근거는 적지 않는다" in prompt
     assert "감량·유지·증량 목표를 고려한다" in prompt
     assert "과자·음료·소스·양념이 아닌, 한 끼 식사로 먹는 음식을 고른다" in prompt
-    assert "남은 열량이 크면 치킨 한 마리나 피자 한 판처럼 한 번에 많이 먹는 음식을 고른다" in prompt
+    assert "치킨" not in prompt
     assert "양은 2000g 이하로 쓴다" in prompt
     assert "grams(1 이상 2000 이하 정수)" in prompt
 
