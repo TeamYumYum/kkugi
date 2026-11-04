@@ -4772,7 +4772,7 @@
           },
           "hidden" : {
             "type" : "boolean",
-            "description" : "기준 시각 이후 먹은 식사나 추천을 만든 뒤 기록한 그날 식사가 있으면 true"
+            "description" : "기준 시각 이후 식사가 있으면 true"
           },
           "food" : {
             "anyOf" : [ {

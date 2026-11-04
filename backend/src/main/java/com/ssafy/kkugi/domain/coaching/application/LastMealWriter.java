@@ -100,17 +100,9 @@ public class LastMealWriter {
                 r.getMemberId(), r.getRecommendationDate().atTime(properties.startTime()));
     }
 
-    /** 홈에서 숨겨질 카드면 알림도 보내지 않는다. 조회의 숨김과 같은 두 규칙이다(S15P31E101-510). */
-    private boolean hiddenOnHome(LastMealRecommendation r) {
-        return hasEveningMeal(r)
-                || (r.getCreatedAt() != null
-                        && meals.hasMealRecordedSince(
-                                r.getMemberId(), r.getRecommendationDate(), r.getCreatedAt()));
-    }
-
     private void notifyIfEligible(LastMealRecommendation r) {
         if (r.getStatus() == LastMealRecommendationStatus.RECOMMENDED
-                && !hiddenOnHome(r)
+                && !hasEveningMeal(r)
                 && r.markNotified(today.now().toLocalDateTime())) {
             notifier.notifyRecommendation(
                     r.getMemberId(), r.getRecommendationDate(), r.getItem().getFoodName());

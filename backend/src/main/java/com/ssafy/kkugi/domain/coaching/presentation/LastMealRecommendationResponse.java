@@ -11,9 +11,7 @@ import java.util.Set;
 public record LastMealRecommendationResponse(
         @Schema(description = "공개 추천 상태", requiredMode = Schema.RequiredMode.REQUIRED)
                 LastMealView.Status status,
-        @Schema(
-                        description = "기준 시각 이후 먹은 식사나 추천을 만든 뒤 기록한 그날 식사가 있으면 true",
-                        requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "기준 시각 이후 식사가 있으면 true", requiredMode = Schema.RequiredMode.REQUIRED)
                 boolean hidden,
         @Schema(
                         description = "추천 음식. 음식이 없으면 null",

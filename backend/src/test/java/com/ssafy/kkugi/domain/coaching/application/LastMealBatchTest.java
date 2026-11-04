@@ -203,20 +203,6 @@ class LastMealBatchTest {
     }
 
     @Test
-    void retrySuccessAfterLunchRecorded_doesNotNotify() {
-        failure();
-        batch.run();
-        // 재시도 대기 중에 점심을 몰아 기록하면 카드는 숨겨지므로 알림도 보내지 않는다
-        when(meals.hasMealRecordedSince(eq(1L), eq(DATE), any())).thenReturn(true);
-        at("17:10");
-        success(100);
-        batch.run();
-        assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.RECOMMENDED);
-        assertThat(saved().getNotifiedAt()).isNull();
-        verifyNoInteractions(notifier);
-    }
-
-    @Test
     void remainingOverLimit_skipsWithoutRow() {
         intake(999);
         batch.run();
