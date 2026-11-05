@@ -27,9 +27,21 @@ tests/                 pytest
 | `POST /ai/weekly-report/comment` | Spring이 계산한 지난주 숫자와 라벨을 받아 숫자 없는 해요체 코멘트(두 문장, 120자 이하)를 돌려준다. 규칙을 어기면 한 번 다시 만들고, 또 어기거나 Claude가 실패하면 502(S15P31E101-459) |
 | `POST /ai/meal`·`/ai/routine`·`/ai/plan`·`/ai/chat` | 501 — 각 도메인 스토리에서 구현 |
 
-- `claude_service.call_claude`가 Claude 호출의 유일한 입구다. `CLAUDE_MOCK`이 비었거나 `true`면
-  고정 문구를 돌려준다. `false`인데 `GMS_API_KEY`·`GMS_BASE_URL`이 없으면 명확한 오류를 낸다.
-  비용 로그·Vision 호출·도메인 프롬프트는 v1 `ai/app/services/claude_service.py`에서 이식할 예정이다.
+- `claude_service.call_claude`가 LLM 호출의 유일한 입구다. 비용 로그·Vision 호출·도메인 프롬프트는
+  v1 `ai/app/services/claude_service.py`에서 이식할 예정이다. `CLAUDE_MOCK`이 비었거나 `true`면
+  공급자와 관계없이 고정 문구를 돌려준다.
+- 공급자는 `LLM_PROVIDER`로 고른다(S15P31E101-517). 고른 한 곳만 부르고, 호출처 코드는 그대로다.
+  - 비었거나 `claude`: GMS 경유 Claude. `CLAUDE_MOCK=false`인데 `GMS_API_KEY`·`GMS_BASE_URL`이 없으면 명확한 오류를 낸다.
+  - `openai`: OpenAI Chat Completions. `OPENAI_API_KEY`가 필수다. 모델은 `OPENAI_MODEL`(기본 `gpt-4.1-mini`)이다.
+    주간 리포트 프롬프트로 측정한 모델이 `gpt-4.1-mini`라 다른 모델, 특히 추론 모델은 측정한 뒤에 바꾼다.
+    `OPENAI_BASE_URL`은 비워 두면 된다. `/v1`을 붙여 넣어도 떼고 쓴다. 사진 호출(`call_claude_vision`)은 아직 지원하지 않는다.
+  - 그 밖의 값은 호출할 때 설정 오류를 낸다. 호출 로그 `claude_call`의 `provider`로 어느 쪽을 불렀는지 본다.
+- 서버에 적용하거나 되돌릴 때(인프라 담당이 서버 `infra/.env`를 고친다):
+  - 적용: `LLM_PROVIDER=openai`, `OPENAI_API_KEY`, `CLAUDE_MOCK=false`를 넣고 `sh infra/deploy.sh "$(git rev-parse HEAD)"`로
+    다시 배포한다. 배포가 ai 컨테이너를 새 값으로 다시 만들고 ai health까지 기다린다. 손으로 `docker compose up -d`를 하지 않는다
+    (블루그린 규칙, 배포 Runbook 5단계). `restart`는 `.env`를 다시 읽지 않는다. 적용 뒤 주간 리포트 코멘트 엔드포인트를 한 번 불러
+    200과 문장을 확인한다. 설정이 틀려도 기동과 `/ai/health`는 통과하므로 이 호출로 확인한다.
+  - 되돌리기: `CLAUDE_MOCK=true`로 두고 같은 명령으로 다시 배포한다. GMS 키가 없는 동안 `LLM_PROVIDER`만 지우면 Claude 설정 오류가 난다.
 - `meal_photo_prompt`는 v1에서 실측으로 다듬은 사진 식사 Vision 프롬프트다. 근거는
   [`ml/evaluation/v1-photo-meal-findings.md`](../ml/evaluation/v1-photo-meal-findings.md).
 - `weekly_analysis`는 영양소 달성률·균형 점수와 주간 리포트 수치(REQ-COACH-09)를 계산하는
