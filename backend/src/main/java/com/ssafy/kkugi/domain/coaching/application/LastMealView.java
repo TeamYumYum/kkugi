@@ -10,7 +10,14 @@ public record LastMealView(
         boolean hidden,
         LastMealItem item,
         LastMealBasis basis,
-        OffsetDateTime asOf) {
+        OffsetDateTime asOf,
+        java.util.List<Page> pages,
+        int refreshRemaining,
+        boolean refreshing,
+        com.ssafy.kkugi.domain.coaching.model.LastMealRefreshResult lastRefreshResult,
+        com.ssafy.kkugi.domain.coaching.model.LastMealRefreshBlockedReason refreshBlockedReason) {
+    public record Page(LastMealItem item, LastMealBasis basis, java.time.LocalDateTime createdAt) {}
+
     public enum Status {
         NOT_READY,
         RECOMMENDED,

@@ -62,6 +62,56 @@ public class LastMealRecommendation {
     @Column(name = "notified_at")
     private LocalDateTime notifiedAt;
 
+    @Column(name = "refresh_count", nullable = false)
+    private int refreshCount;
+
+    @Column(name = "refresh_requested_at")
+    private LocalDateTime refreshRequestedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "last_refresh_result", length = 30)
+    private LastMealRefreshResult lastRefreshResult;
+
+    /** 만료되지 않은 요청만 진행 중으로 본다(S15P31E101-513 D7). */
+    public boolean refreshing(LocalDateTime now, java.time.Duration timeout) {
+        return refreshRequestedAt != null && !refreshRequestedAt.plus(timeout).isBefore(now);
+    }
+
+    /** 횟수와 진행 상태를 확인하고 요청 시각을 기록한다(S15P31E101-513 D5). */
+    public void requestRefresh(LocalDateTime now, int maximum, java.time.Duration timeout) {
+        if (refreshCount >= maximum)
+            throw new BusinessException(ErrorCode.LAST_MEAL_REFRESH_UNAVAILABLE);
+        if (refreshing(now, timeout))
+            throw new BusinessException(ErrorCode.LAST_MEAL_REFRESH_IN_PROGRESS);
+        refreshRequestedAt = now;
+    }
+
+    /** 같은 요청의 만료되지 않은 결과만 반영한다. 만료는 횟수 없이 정리한다(S15P31E101-513 D5·D7). */
+    public boolean finishRefresh(
+            LocalDateTime requestedAt,
+            LastMealRefreshResult result,
+            LocalDateTime now,
+            java.time.Duration timeout) {
+        if (refreshRequestedAt == null || !refreshRequestedAt.equals(requestedAt)) return false;
+        if (result == null) invalid();
+        if (!refreshing(now, timeout)) {
+            lastRefreshResult = LastMealRefreshResult.AI_FAILED;
+            refreshRequestedAt = null;
+            return false;
+        }
+        if (result != LastMealRefreshResult.AI_FAILED) refreshCount++;
+        lastRefreshResult = result;
+        refreshRequestedAt = null;
+        return true;
+    }
+
+    /** 다시 추천 장을 받았으면 배치 항목 없이 재시도만 끝낸다(S15P31E101-513 D4). */
+    public void completeRetryAfterRefresh() {
+        if (status != LastMealRecommendationStatus.RETRY_PENDING) return;
+        status = LastMealRecommendationStatus.UNAVAILABLE;
+        nextAttemptAt = null;
+    }
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

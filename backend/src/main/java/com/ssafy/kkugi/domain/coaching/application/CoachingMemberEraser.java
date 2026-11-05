@@ -15,10 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 탈퇴한 회원의 Coaching 데이터를 지운다(REQ-MEMBER-10, Q-NF-04, 플랜 S15P31E101-285 D1~D3). 코칭 계획, 하루 목표, 체중 기록,
- * 주간 운동 목표, 주간 운동 판정, 주간 리포트, 마지막 끼니 추천, 주간 재조정 기록 여덟 테이블이다(S15P31E101-460 D10, S15P31E101-474 D8,
- * S15P31E101-497). 테이블 사이에 외래 키가 없어 순서에 제약이 없다.
+ * 주간 운동 목표, 주간 운동 판정, 주간 리포트, 마지막 끼니 추천, 다시 추천 장, 주간 재조정 기록 아홉 테이블이다(S15P31E101-460 D10,
+ * S15P31E101-474 D8, S15P31E101-497, S15P31E101-513). 다시 추천 장만 부모 추천을 외래 키로 참조한다. 장에는 member_id가
+ * 없으므로 부모 추천 ID로 먼저 지운다.
  *
- * <p>여덟 테이블을 한 트랜잭션에서 지운다. 중간에 실패하면 모두 롤백되고 다시 불러도 결과가 같다. 탈퇴가 커밋된 뒤의 핸들러에서 부르므로 {@link
+ * <p>아홉 테이블을 한 트랜잭션에서 지운다. 중간에 실패하면 모두 롤백되고 다시 불러도 결과가 같다. 탈퇴가 커밋된 뒤의 핸들러에서 부르므로 {@link
  * CoachingPlanWriter}처럼 항상 새 트랜잭션을 연다. 끝난 트랜잭션에 참여하면 삭제가 반영되지 않는다.
  *
  * <p>진행 중인 하루 목표 판정이 행을 잠그고 있으면 그 커밋을 기다렸다가 판정된 행까지 지운다. 두 테이블에 쓰는 다시 계산({@link
@@ -37,6 +38,8 @@ public class CoachingMemberEraser {
     private final WeeklyWorkoutJudgmentRepository weeklyWorkoutJudgmentRepository;
     private final WeeklyReportRepository weeklyReportRepository;
     private final LastMealRecommendationRepository lastMealRecommendationRepository;
+    private final com.ssafy.kkugi.domain.coaching.model.LastMealRefreshPageRepository
+            lastMealRefreshPageRepository;
     private final PlanAdjustmentRepository planAdjustmentRepository;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -47,6 +50,7 @@ public class CoachingMemberEraser {
         weeklyWorkoutJudgmentRepository.deleteAllOfMember(memberId);
         weeklyWorkoutGoalRepository.deleteAllOfMember(memberId);
         weeklyReportRepository.deleteAllOfMember(memberId);
+        lastMealRefreshPageRepository.deleteAllOfMember(memberId);
         lastMealRecommendationRepository.deleteAllOfMember(memberId);
         planAdjustmentRepository.deleteAllOfMember(memberId);
     }

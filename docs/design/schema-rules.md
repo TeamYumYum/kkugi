@@ -64,6 +64,7 @@
   - `uk_plan_adjustment_member_id_week_start_date`
   - `uk_weekly_report_member_id_week_start_date`
   - `uk_last_meal_recommendation_member_id_recommendation_date`
+  - `uk_last_meal_refresh_page_recommendation_id_refresh_no`
   - `uk_xp_log_source_type_source_id`
   - `uk_member_badge_member_id_badge_id`
   - `uk_correction_review_photo_recognition_id`
@@ -124,3 +125,15 @@
 | 도메인 간 외래 키 미선언 원칙 | 백엔드 공통 | 1주차 |
 | CI `validate` 단계 | 인프라·백엔드 공통 | CI 구성 시 |
 | 기준 데이터(운동·음식·뱃지) 적재 방식 | Meal·Workout·Growth 관리자 | 2주차. Flyway 마이그레이션으로 결정(7장 "초기 데이터", 팀 합의 2026-10-15) |
+
+## 마지막 끼니 다시 추천의 확장
+
+`V202611041200__coaching_create_last_meal_refresh_page.sql`은 기존 추천에 횟수와 요청 상태를 더한다.
+`refresh_count`는 기본 0이다. `refresh_requested_at`과 `last_refresh_result`는 처음에 null이다.
+기존 배치 음식과 근거는 옮기지 않는다. 이전 서버도 기존 열로 동작할 수 있는 확장이다.
+새 장의 근거 열은 기존 추천과 같다. 음식 열은 모두 NOT NULL이다.
+`recommendation_id`는 1장의 `{참조 테이블}_id` 규칙의 예외다. 부모 추천의 하위 장이라는 관계에 맞춰 이름을 줄였다.
+근거는 승인된 플랜 S15P31E101-513의 D1이다. 도메인 내부 관계이므로 외래 키를 둔다.
+외래 키 이름은 `fk_last_meal_refresh_page_last_meal_recommendation`이다. 삭제 시 cascade를 쓰지 않는다.
+회원 탈퇴 시 장을 먼저 지운다. 유일 키의 첫 열로 부모별 장 조회와 삭제를 수행한다.
+장은 바꾸지 않으므로 `updated_at`이 없다. 코드 롤백 시 추가한 열과 장 데이터는 남긴다.

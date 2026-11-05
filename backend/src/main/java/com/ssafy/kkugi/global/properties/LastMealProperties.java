@@ -15,7 +15,26 @@ public record LastMealProperties(
         @DefaultValue("10m") Duration retryInterval,
         @DefaultValue("4") int maxAttempts,
         @DefaultValue("30") int candidateLimit,
-        @DefaultValue("1000") int maxRemainingKcal) {
+        @DefaultValue("1000") int maxRemainingKcal,
+        @DefaultValue("2") int maxRefreshes,
+        @DefaultValue("2m") Duration refreshTimeout) {
+    public LastMealProperties(
+            LocalTime startTime,
+            Duration retryInterval,
+            int maxAttempts,
+            int candidateLimit,
+            int maxRemainingKcal) {
+        this(
+                startTime,
+                retryInterval,
+                maxAttempts,
+                candidateLimit,
+                maxRemainingKcal,
+                2,
+                Duration.ofMinutes(2));
+    }
+
+    @org.springframework.boot.context.properties.bind.ConstructorBinding
     public LastMealProperties {
         if (startTime == null
                 || retryInterval == null
@@ -24,7 +43,11 @@ public record LastMealProperties(
                 || maxAttempts < 1
                 || candidateLimit < 1
                 || candidateLimit > 50
-                || maxRemainingKcal < 1) {
+                || maxRemainingKcal < 1
+                || maxRefreshes < 0
+                || refreshTimeout == null
+                || refreshTimeout.isZero()
+                || refreshTimeout.isNegative()) {
             throw new IllegalArgumentException("Invalid last meal configuration");
         }
     }

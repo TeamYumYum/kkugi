@@ -231,7 +231,8 @@ class DefaultHomeRepositoryTest {
                     val hasFood = status == LastMealStatus.RECOMMENDED
                     coaching.lastMealBody = """{"success":true,"data":{"status":"$status","hidden":$hidden,
                     "food":${if (hasFood) food else "null"},"reason":${if (hasFood) "\"부족한 영양 보충\"" else "null"},
-                    "basis":null,"asOf":"2026-11-04T00:30:00+09:00"},"error":null}"""
+                    "basis":null,"asOf":"2026-11-04T00:30:00+09:00",
+                    "pages":[],"refreshRemaining":2,"refreshing":false},"error":null}"""
                     val result = repository.loadLastMeal()
                     assertEquals(status, result.status)
                     assertEquals(hidden, result.hidden)

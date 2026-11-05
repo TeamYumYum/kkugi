@@ -48,6 +48,10 @@ public enum ErrorCode {
     // 간다(docs/design/auth.md 5.6)
     MEMBER_WITHDRAWN(HttpStatus.UNAUTHORIZED, "탈퇴한 회원이다"),
 
+    // Coaching 마지막 끼니 다시 추천(S15P31E101-513)
+    LAST_MEAL_REFRESH_UNAVAILABLE(HttpStatus.CONFLICT, "마지막 끼니를 다시 추천받을 수 없다"),
+    LAST_MEAL_REFRESH_IN_PROGRESS(HttpStatus.CONFLICT, "마지막 끼니를 다시 추천하고 있다"),
+
     // Coaching 체중 기록(docs/requirements/coaching.md Q-COACH-15)
     WEIGHT_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "체중은 20kg 이상 300kg 이하여야 한다"),
     WEIGHT_DATE_IN_FUTURE(HttpStatus.BAD_REQUEST, "체중 기록 날짜는 미래일 수 없다"),
