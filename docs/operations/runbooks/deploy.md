@@ -81,23 +81,34 @@ cd ~/kkugi && sh infra/deploy.sh <태그 또는 커밋>
    docker compose --env-file infra/.env config --quiet
    ```
 
-5. **기동**. 이미지를 다시 빌드해 올린다. 기동 뒤 항상 `docker compose --env-file infra/.env exec nginx nginx -s reload`를 한다. backend 컨테이너가 다시 만들어지면(이미지·환경 변수 변경) nginx가 기동 때 찾아 둔 backend IP가 바뀌어 `/api`가 502가 나기 때문이다.
+5. **기동(블루그린)**. backend는 두 자리(`backend-blue`·`backend-green`)이고 평소에는 한 자리만 켜져 있다(S15P31E101-508). 스크립트는 다음 순서로 바꾼다.
+   1. backend를 뺀 나머지 서비스를 다시 빌드해 올린다(`--no-deps`라 backend를 건드리지 않는다).
+   2. 켜진 자리(A)를 찾고, 꺼진 자리(B)만 새 버전으로 빌드해 띄운다. A는 계속 요청을 받는다.
+   3. B의 health(자리 이름 `http://<B>:8081`)가 UP이고 B의 `/api/v1/members/me`가 401이면 nginx를 reload한다. 이때 nginx는 A와 B에 함께 보낸다.
+   4. A를 graceful로 멈추고 곧바로 nginx를 다시 reload한다. 이제 B만 받는다. A는 지우지 않고 멈춰 둔다(빠른 롤백용).
 
-   ```bash
-   docker compose --env-file infra/.env up -d --build
-   docker compose --env-file infra/.env ps
-   ```
+   B가 UP이 아니거나 401이 아니면 B를 멈추고 B 로그 100줄을 남긴 뒤 실패로 끝난다. A는 그대로라 서비스는 끊기지 않는다. 다만 web·ai·nginx·Alloy는 이 단계 앞에서 이미 새 버전으로 바뀌어 있다.
+   두 자리가 모두 켜져 있으면 1단계 직후, 아무것도 바꾸기 전에 실패한다. 아래 "두 자리가 함께 켜졌을 때" 절을 따른다.
+   지금 켜진 자리는 `docker compose --env-file infra/.env ps -a backend-blue backend-green`으로 본다. 배포 로그 끝줄에도 나온다.
 
-   backend 컨테이너를 다시 만들면 Spring이 다시 뜰 때까지 `/api`가 502를 낸다. 외부에서 1초마다 잰 끊김은 42초였다(2026-10-29. 배포 로그 `backend UP (46초)`는 5초 간격 확인값이다). AOT 캐시와 OTel 계측 축소(쓰는 것만 켬)를 적용한 뒤 기동은 25초로 줄었다(S15P31E101-338. OTel 에이전트 유지 기준이다. 배포 끊김은 적용 뒤 첫 배포에서 다시 잰다). nginx reload를 해도 이 시간은 줄지 않는다.
-   reload는 backend IP가 바뀌었을 때 502가 계속되는 것을 막을 뿐이다. 이미지 빌드는 AOT 캐시 연습 실행만큼 길어지지만 옛 backend가 도는 동안이라 끊김에 들어가지 않는다. 마이그레이션이 있는 배포는 더 길 수 있으므로 데모 직전에는 배포하지 않는다. 새 버전이 켜지지 못하는 장애(10-27)는 블루그린(S15P31E101-241 후속, 아직 없음)으로 막을 계획이다.
-   backend 프로세스가 갑자기 죽으면(OOM 즉시 종료 등) `restart: unless-stopped`가 같은 초에 다시 켠다. 이때 끊김은 기동 시간과 같다(2026-10-29 호스트 `kill -9` 실측 41초). 컨테이너 IP가 같으므로 nginx reload는 필요 없다.
-   **주의**: `docker kill`·`docker stop`으로 멈춘 컨테이너는 Docker가 사람이 멈춘 것으로 보아 재시작하지 않는다. 죽음을 실험하려면 호스트에서 Java 프로세스에 `kill -9`를 보낸다. 2026-10-29에 `docker kill`로 실험해 5분 넘게 끊긴 적이 있다.
+   nginx와 Alloy는 두 자리가 함께 가진 네트워크 별칭 `backend`로 찾는다. 켜진 자리만 DNS에 잡힌다. 그래서 A를 멈춘 뒤에는 reload로 주소를 다시 읽어야 한다.
+   A가 꺼진 직후 reload 전까지(1초 안) nginx는 사라진 A 주소로 연결을 시도한다. `proxy_connect_timeout 2s`라 그 요청은 2초 뒤 B로 다시 간다(로컬 모형에서 실패 0건).
+   이 절차의 끊김은 0이 목표다. 블루그린 전 측정은 외부 1초 간격 42초였다(2026-10-29).
+   이미지 빌드는 A가 도는 동안이라 끊김에 들어가지 않는다. 마이그레이션이 있는 배포는 더 길 수 있으므로 데모 직전에는 배포하지 않는다.
+
+   **블루그린에서 지킬 것**
+   - 서버에서 손으로 `docker compose … up -d`를 하지 않는다. 꺼진 자리가 옛 이미지로 함께 켜진다. backend 설정(`.env`)만 바꿨어도 `sh infra/deploy.sh "$(git rev-parse HEAD)"`로 다시 배포한다.
+   - B가 마이그레이션하는 동안 A가 요청을 받는다. 그래서 마이그레이션은 옛 코드와 함께 돌아도 되어야 한다. 컬럼 삭제·이름 변경은 "추가 먼저, 삭제는 다음 배포"로 나눈다([스키마 규칙 7장](../../design/schema-rules.md)).
+   - 몇십 초 동안 두 자리의 기동 작업과 정기 작업(`@Scheduled`)이 함께 돈다. 지금 작업은 행 잠금·유니크 키·알림 표시로 중복을 막는다(`plans/S15P31E101-508-plan-review.md` U11). 새 정기·기동 작업은 두 인스턴스에서 함께 돌아도 안전해야 한다. 아니면 S15P31E101-509(분산 잠금)가 먼저다.
+
+   backend 프로세스가 갑자기 죽으면(OOM 즉시 종료 등) `restart: unless-stopped`가 같은 컨테이너를 같은 초에 다시 켠다. 이때 끊김은 기동 시간과 같다(2026-10-29 호스트 `kill -9` 실측 41초). 컨테이너 IP가 같으므로 nginx reload는 필요 없다.
+   **주의**: `docker kill`·`docker stop`으로 멈춘 컨테이너는 Docker가 사람이 멈춘 것으로 보아 재시작하지 않는다. 블루그린은 이 성질로 멈춘 자리를 재부팅 뒤에도 꺼 둔다. 죽음을 실험하려면 호스트에서 Java 프로세스에 `kill -9`를 보낸다. 2026-10-29에 `docker kill`로 실험해 5분 넘게 끊긴 적이 있다.
 
 6. **마이그레이션 확인**. backend 기동 로그에서 마이그레이션 적용 줄과 오류 유무를 본다. 적용 실패는 기동 실패이므로 backend 컨테이너가 재시작을 반복한다.
    과도기 콜드 부팅에서는 MySQL이 준비되기 전 backend가 한두 번 재시작하는 것이 정상이다. 1분 넘게 반복하면 로그를 본다.
 
    ```bash
-   docker compose --env-file infra/.env logs --tail=200 backend
+   docker compose --env-file infra/.env logs --tail=200 backend-blue backend-green   # 새로 띄운 자리의 로그를 본다
    ```
 
 7. **health**. nginx 밖으로 노출되지 않은 서비스는 컨테이너 안에서 확인한다.
@@ -105,7 +116,7 @@ cd ~/kkugi && sh infra/deploy.sh <태그 또는 커밋>
 
    ```bash
    # backend·ai 이미지에는 curl이 없다. backend는 nginx 컨테이너에서 wget으로, ai는 자기 python으로 부른다
-   docker compose --env-file infra/.env exec nginx wget -qO- http://backend:8081/actuator/health   # actuator는 관리 포트 8081에만 있다
+   docker compose --env-file infra/.env exec nginx wget -qO- http://backend:8081/actuator/health   # 켜진 자리. actuator는 관리 포트 8081에만 있다. 특정 자리는 backend-blue:8081
    docker compose --env-file infra/.env exec ai python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/ai/health',timeout=3).read().decode())"
    curl -fsS -o /dev/null -w '%{http_code}\n' https://<APP_DOMAIN>/                  # 200 웹 셸
    curl -s -o /dev/null -w '%{http_code}\n' https://<APP_DOMAIN>/api/v1/members/me   # 401 (인증 없이 호출)
@@ -149,7 +160,7 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 
 서비스가 몇 분 멈추고 **모든 사용자가 다시 로그인해야 하므로**(Redis를 옮기지 않는다) 팀 채널에 예고한다.
 
-1. 앱 서버에서 쓰기를 멈춘다. `docker compose --env-file infra/.env stop backend ai`
+1. 앱 서버에서 쓰기를 멈춘다. `docker compose --env-file infra/.env stop backend-blue backend-green ai`
 2. 앱 서버에서 행 수를 적고 MySQL을 덤프한다. 이진 열(`meal_photo.content`)이 있어 `--hex-blob`을 쓴다. 그다음 mlflow를 멈춘 뒤 MLflow 볼륨을 tar로 뜬다(SQLite 파일을 쓰는 중에 복사하지 않는다).
 
    ```bash
@@ -178,10 +189,22 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 
 5. 앱 서버 `infra/.env`를 고친다. `COMPOSE_PROFILES=tunnel`, `DB_HOST=data-tunnel`, `REDIS_HOST=data-tunnel`, `MLFLOW_TRACKING_URI=http://data-tunnel:5000`(`DB_PORT`·`REDIS_PORT`는 비워 기본값).
 6. 앱 서버의 옛 데이터 컨테이너를 내린다(볼륨은 남는다). `docker compose --env-file infra/.env --profile data rm -s -f mysql redis mlflow`
-7. 앱 서버를 다시 띄우고 7단계 health와 8단계 스모크를 돈다. `docker compose --env-file infra/.env up -d`를 실행한 뒤 `ps`에서 data-tunnel이 `healthy`인지 본다. 새 마이그레이션이 없으면 backend 기동 로그에 마이그레이션 "No migration necessary"가 나오는지 본다. MLflow 실험·모델 목록이 이전 전과 같은지 터널로 본다.
-   **backend 컨테이너를 다시 만들었으므로 `docker compose --env-file infra/.env exec nginx nginx -s reload`를 한 번 한다.** nginx는 기동 때 `backend`의 IP를 한 번만 찾아 둔다. 그래서 backend가 새 IP를 받으면 reload 전까지 `/api`가 502를 낸다(2026-10-23 이전 때 겪음).
+7. 앱 서버를 다시 띄우고 7단계 health와 8단계 스모크를 돈다. `sh infra/deploy.sh "$(git rev-parse HEAD)"`로 다시 배포한다(손으로 `up -d`를 하면 두 자리가 함께 켜진다). 그 뒤 `ps`에서 data-tunnel이 `healthy`인지 본다. 새 마이그레이션이 없으면 backend 기동 로그에 마이그레이션 "No migration necessary"가 나오는지 본다. MLflow 실험·모델 목록이 이전 전과 같은지 터널로 본다.
+   스크립트가 nginx reload까지 한다. nginx는 reload 때만 `backend`의 주소를 다시 찾으므로, 손으로 backend를 다시 만들었다면 reload를 한 번 한다(2026-10-23 이전 때 502를 겪음).
 8. 되돌리기(문제가 있을 때): **이전 뒤에 들어온 쓰기는 사라진다.** 되돌리기 전에 데이터 서버에서 2단계와 같이 덤프를 하나 더 떠 둔다. 팀에는 다시 로그인이 한 번 더 필요하다고 알린다. 앱 서버 `.env`를 `COMPOSE_PROFILES=data`와 주소 세 줄 비움으로 원복한다. 그다음 `docker compose --env-file infra/.env --profile tunnel rm -s -f data-tunnel && docker compose --env-file infra/.env up -d`를 실행한다. 옛 볼륨이 남아 있어 이전 직전 상태로 돌아간다. 이전 뒤 쓰기를 살려야 하면 [롤백 Runbook](./rollback.md) 절차 C를 따른다. 절차 C에서는 실제 사용자 데이터가 있으면 되돌리지 않고 앞으로 고친다. 데모 데이터만 있으면 팀 합의 후 절차 B로 간다.
 9. 일주일쯤 문제가 없으면 앱 서버의 옛 볼륨을 지운다. `docker volume rm nyamnyam_mysql-data nyamnyam_redis-data nyamnyam_mlflow-data`
+
+## 두 자리가 함께 켜졌을 때
+
+배포가 `backend 자리가 둘 이상 켜져 있다`로 실패하면 이 절을 따른다. 배포 작업 취소, 전환 중 재부팅, 손으로 한 `up -d`가 이 상태를 만든다. 서비스는 돌고 있지만 nginx가 두 버전에 나눠 보낼 수 있다.
+
+1. 두 자리의 상태와 만든 시각을 본다. `docker compose --env-file infra/.env ps -a backend-blue backend-green`
+2. 마지막으로 성공한 배포 로그의 끝줄(`켜진 자리 …`)이 정상 자리다. 로그가 없으면 각 자리를 만든 시각(1의 CREATED)을 GitLab Deployments의 마지막 성공 배포 시각과 맞춰 본다.
+3. 정상이 아닌 자리를 멈춘다. `docker stop -t 35 <컨테이너 이름>`(배포 로그에 나온 이름. 508 이전의 옛 `nyamnyam-backend-1`은 compose가 모르므로 이 명령으로만 멈춘다)
+4. nginx를 reload한다. `docker compose --env-file infra/.env exec nginx sh -c 'nginx -t -q && nginx -s reload'`
+5. 실패한 deploy 작업을 GitLab에서 Retry한다.
+
+배포 도중 서버가 스스로 재부팅되면 이 상태를 다음 배포가 실패할 때까지 모를 수 있다. 받아들인 위험이다(알림은 후속).
 
 ## 중단 조건
 
@@ -196,7 +219,7 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 
 | 항목 | 기대 |
 |---|---|
-| 앱 서버 `docker compose ps` | backend, ai, nginx, alloy, certbot 모두 `running`. 옮긴 뒤에는 data-tunnel `healthy`(과도기에는 대신 mysql, redis, mlflow) |
+| 앱 서버 `docker compose ps -a` | `backend-blue`·`backend-green` 중 **하나만** `running`(다른 하나는 Exited 또는 없음), ai, nginx, alloy, certbot `running`. 옮긴 뒤에는 data-tunnel `healthy`(과도기에는 대신 mysql, redis, mlflow) |
 | 데이터 서버 `docker compose ps` | mysql, redis `healthy`, mlflow·gitlab-runner `running`. `ss -ltn`에 세 포트가 `127.0.0.1`에만. Runner online |
 | backend health | `{"status":"UP"}` |
 | ai health | 상태와 Claude 모드, Vision 모델 로드 여부가 보인다. 모델이 없어도 기동은 정상 |
@@ -211,7 +234,7 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 
 - 실패와 중단이 0이어야 한다.
 - 데이터 서버 MySQL에서 `select count(*) from meal_photo where object_key is null`이 건너뛴 수(GPS 확인 불가)와 같아야 한다.
-- 실패나 중단이 있으면 로그의 원인(대개 S3 키·권한)을 고친다. 그 뒤 `docker compose --env-file infra/.env restart backend`로 다시 시작하면 남은 사진만 이어서 옮긴다.
+- 실패나 중단이 있으면 로그의 원인(대개 S3 키·권한)을 고친다. 그 뒤 켜진 자리를 다시 시작하면 남은 사진만 이어서 옮긴다(`docker compose --env-file infra/.env restart <켜진 자리>`. 약 25초 끊긴다. 끊김이 싫으면 `sh infra/deploy.sh "$(git rev-parse HEAD)"`).
 - 가리키는 곳 없는 객체가 있으면 로그의 `key`를 기록해 둔다.
 - 옮길 사진이 없으면 로그가 남지 않는다.
 
@@ -222,15 +245,15 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 1. `ssafykkugi@gmail.com`으로 Google Cloud 콘솔에 들어가 FCM 발송 전용 서비스 계정을 만든다. 역할은 Firebase Cloud Messaging API Admin(`roles/firebasecloudmessaging.admin`) 하나만 준다. Firebase 기본 `firebase-adminsdk` 계정은 쓰지 않는다.
 2. 그 계정의 키(JSON)를 만들어 내려받는다.
 3. 앱 서버에서 한 줄 base64로 바꿔 `infra/.env`의 `FCM_SERVICE_ACCOUNT_JSON_BASE64`에 넣는다. 예: `base64 -w0 key.json`. 내려받은 JSON 파일은 넣은 뒤 지운다.
-4. backend만 다시 띄운다: `docker compose --env-file infra/.env up -d backend`.
+4. backend를 다시 배포한다: `sh infra/deploy.sh "$(git rev-parse HEAD)"`. 새 자리가 새 값으로 뜨고 끊김 없이 넘어간다.
 5. 기동 로그에 `FCM 알림 발송: 켜짐`이 나오는지, `kkugi_notification_fcm_enabled`가 1인지 본다. `알림 발송을 끈다`가 나오면 값이 base64나 서비스 계정 JSON이 아니다. 다시 3부터 한다.
    켜짐은 키를 읽었다는 뜻일 뿐이다. 폐기된 키, 발송 역할이 없는 계정의 키, 다른 프로젝트의 키도 켜짐으로 나온다. 실제로 보내지는지는 6의 시험 발송이나, 알림이 나간 뒤 `kkugi_notification_fcm_deliveries_total{result="failure"}`와 로그 `error=` 값(`PERMISSION_DENIED`, `UNAUTHENTICATED`, `SENDER_ID_MISMATCH` 등)으로 확인한다.
-6. 시험 발송으로 폰에 실제로 오는지 본다. backend 서버는 운영 겸용 앱 서버 한 대뿐이므로 `FCM_TEST_SEND_ENABLED`는 확인하는 동안만 켜고 바로 끈다. 켜고 끌 때마다 backend가 다시 만들어져 약 40초 끊기므로, 시연이나 사용이 없는 시간에 한다.
-   1. `infra/.env`에 `FCM_TEST_SEND_ENABLED=true`를 넣고 backend를 다시 띄운 뒤 nginx를 reload한다(backend IP가 바뀌기 때문이다).
+6. 시험 발송으로 폰에 실제로 오는지 본다. backend 서버는 운영 겸용 앱 서버 한 대뿐이므로 `FCM_TEST_SEND_ENABLED`는 확인하는 동안만 켜고 바로 끈다. 켜고 끌 때마다 `deploy.sh`로 다시 배포한다(블루그린이라 끊기지 않지만 몇 분 걸린다).
+   1. `infra/.env`에 `FCM_TEST_SEND_ENABLED=true`를 넣고 `sh infra/deploy.sh "$(git rev-parse HEAD)"`로 다시 배포한다.
    2. 폰에서 로그인하고, 데이터 서버 `member_device`에서 그 회원의 행이 방금 갱신됐는지 본다.
    3. 그 회원으로 `POST /api/v1/members/me/test-notification`을 부른다. 앱의 토큰은 Keystore로 암호화되어 꺼낼 수 없다. 앱 서버 안에서 `infra/.env`의 `AUTH_JWT_SECRET`으로 그 회원의 5분짜리 액세스 토큰(HS256, `sub`=회원 ID, `role`, `typ`=`access`, `jti`, `iat`, `exp`)을 만들어 같은 스크립트에서 바로 부른다. 토큰과 비밀 값은 화면이나 파일에 남기지 않는다.
    4. 폰에 알림이 오는지, `kkugi_notification_fcm_deliveries_total{result="success"}`가 늘었는지 본다. 앱을 연 상태와 닫은 상태를 모두 본다.
-   5. `FCM_TEST_SEND_ENABLED` 줄을 지우고 backend를 다시 띄운 뒤 nginx를 reload한다. 3의 호출이 404면 꺼진 것이다.
+   5. `FCM_TEST_SEND_ENABLED` 줄을 지우고 같은 명령으로 다시 배포한다. 3의 호출이 404면 꺼진 것이다.
 
    `PERMISSION_DENIED`가 나오면 발송 계정에 1의 역할이 없거나, 프로젝트에서 Firebase Cloud Messaging API가 꺼져 있다. 콘솔의 IAM에서 역할을, API 라이브러리에서 사용 여부를 본다. 역할을 추가하면 반영까지 1-2분 걸리고, 키는 그대로 쓰므로 backend를 다시 띄울 필요가 없다. 2026-10-30 첫 발송 때 역할이 빠져 이 오류를 겪었다.
 

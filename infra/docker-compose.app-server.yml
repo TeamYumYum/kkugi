@@ -35,7 +35,8 @@ services:
     <<: *defaults
     profiles: ["data"]
 
-  backend:
+  # 블루그린 두 자리(S15P31E101-508)에 같은 설정을 준다
+  backend-blue: &backend
     <<: *defaults
     depends_on: !reset {}
     # OTel Java Agent(로컬 관측 overlay와 같은 설정). agent는 추적만 보낸다. 지표는 Alloy가 관리 포트에서 수집, 로그는 Docker 로그 → Alloy
@@ -78,6 +79,9 @@ services:
         read_only: true
         bind:
           create_host_path: false
+
+  backend-green:
+    <<: *backend
 
   ai:
     <<: *defaults

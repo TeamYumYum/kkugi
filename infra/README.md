@@ -7,7 +7,7 @@
 | 서비스 | 이미지·빌드 | 역할 | 호스트 포트 |
 |---|---|---|---|
 | `nginx` | `nginx:1.28-alpine` | `web/dist` 정적 서빙, `/api/` → backend, `/api/chat/stream` SSE(`proxy_buffering off`, ADR-13), Swagger UI·`/v3/api-docs` → backend(Basic 인증) | `80`(공개) |
-| `backend` | `../backend` 빌드 | Spring Boot | 없음(nginx 경유) |
+| `backend-blue`·`backend-green` | `../backend` 빌드 | Spring Boot. 블루그린 두 자리(아래 "backend 블루그린"). 로컬은 blue만 뜬다 | 없음(nginx 경유) |
 | `ai` | `../ai` 빌드 | FastAPI 추론, backend만 호출 | 없음 |
 | `mlflow` | `ghcr.io/mlflow/mlflow:v3.16.1` | 실험 추적·모델 레지스트리(SQLite + 아티팩트 볼륨, ADR-11) | `127.0.0.1:5000` |
 | `mysql` | `mysql:8.4` | 업무 DB(쓰기는 Spring만) | `127.0.0.1:3306` |
@@ -40,7 +40,7 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env ps
 
 | 서버 | overlay | 서비스 | `.env` 서버 전용 값 |
 |---|---|---|---|
-| 앱 8GB (Lightsail) | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend, ai, certbot, alloy, data-tunnel (과도기에는 data-tunnel 대신 mysql, redis, mlflow). 호스트에 배포 전용 GitLab Runner(CI 절) | `COMPOSE_FILE`, `COMPOSE_PROFILES`(`tunnel`, 과도기 `data`), `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, `DATA_TUNNEL_*`, `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI`, 식사 사진 S3 키 `AWS_ACCESS_KEY_ID`·`AWS_SECRET_ACCESS_KEY`(없으면 `deploy.sh`가 배포 전에 멈춘다, S15P31E101-387) |
+| 앱 8GB (Lightsail) | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend(두 자리 중 하나), ai, certbot, alloy, data-tunnel (과도기에는 data-tunnel 대신 mysql, redis, mlflow). 호스트에 배포 전용 GitLab Runner(CI 절) | `COMPOSE_FILE`, `COMPOSE_PROFILES`(`tunnel`, 과도기 `data`), `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, `DATA_TUNNEL_*`, `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI`, 식사 사진 S3 키 `AWS_ACCESS_KEY_ID`·`AWS_SECRET_ACCESS_KEY`(없으면 `deploy.sh`가 배포 전에 멈춘다, S15P31E101-387) |
 | 데이터 16GB (SSAFY EC2) | `docker-compose.data-server.yml` | mysql, redis, mlflow, gitlab-runner, alloy | `COMPOSE_FILE`, MySQL·Redis 값(앱 서버와 같은 값), `INFRA_INGEST_URL`·`INFRA_INGEST_PASSWORD`·`MYSQL_MONITOR_PASSWORD`(관측 스택 절). Runner 토큰은 `.env`가 아니라 Runner 볼륨에 있다 |
 | 관측 4GB (Lightsail) | `docker-compose.observability-server.yml`(단독) | prometheus, loki, tempo, grafana, caddy, agentops-collector | `AGENTOPS_DOMAIN`, `INFRA_INGEST_HASH`, Grafana 계정(관측 스택 절) |
 
@@ -52,6 +52,20 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env ps
   - backend에 OTel agent를 붙인다.
   - Alloy가 `OBS_HOST`로 지표·로그·추적을 보내게 한다.
 - 앱 서버 overlay와 로컬 관측 overlay(`docker-compose.observability.yml`)는 alloy 정의가 겹치므로 함께 겹치지 않는다.
+
+### backend 블루그린 (S15P31E101-508)
+
+- backend는 `backend-blue`·`backend-green` 두 자리다. 두 자리는 같은 정의(YAML 앵커)를 쓰고, 네트워크 별칭 `backend`를 함께 가진다. green만 `green` profile이라 평소 `up`에는 뜨지 않는다.
+- 서버에서는 평소 한 자리만 켜져 있다. `infra/deploy.sh`가 꺼진 자리를 새 버전으로 띄우고, health와 401을 확인한 뒤 nginx를 넘긴다. 순서와 실패 처리는 [배포 Runbook](../docs/operations/runbooks/deploy.md) 5단계에 있다.
+- nginx와 Alloy 지표는 별칭 `backend`로 찾는다. 켜진 자리만 Docker DNS에 잡히므로 nginx 설정을 바꾸지 않는다. 자리를 바꾼 뒤에는 nginx reload가 있어야 주소를 다시 읽는다.
+- 멈춘 자리는 지우지 않는다. `restart: unless-stopped`는 손으로 멈춘 컨테이너를 재부팅 뒤에도 켜지 않는다(Docker 재시작 정책 문서). 멈춘 자리는 빠른 롤백에 쓴다([롤백 Runbook](../docs/operations/runbooks/rollback.md) 절차 A0).
+- 서버에서 손으로 `docker compose … up -d`를 하지 않는다. 꺼진 자리가 옛 이미지로 함께 켜진다. 설정만 바꿨어도 `sh infra/deploy.sh "$(git rev-parse HEAD)"`로 다시 배포한다.
+- 켜진 자리는 `docker compose --env-file infra/.env ps -a backend-blue backend-green`으로 본다.
+- nginx·Alloy 설정은 파일 하나씩 바인드 마운트한다. Linux에서는 `git switch`로 파일이 바뀌어도 컨테이너가 옛 파일을 본다(reload도 옛 파일을 읽는다). 그래서 `deploy.sh`가 마운트한 파일의 내용을 비교해, 다르면 그 서비스를 다시 만든다. nginx를 다시 만드는 1~3초는 끊긴다(설정이 바뀐 배포에서만).
+- 6시간 reload 루프(`reload-loop.sh`)가 배포 중 확인 전의 새 자리를 잡으면, 확인이 끝나기 전에 그 자리로 요청이 갈 수 있다. 몇십 초 구간이라 받아들인 위험이다.
+- 로컬에 508 이전의 `nyamnyam-backend-1` 컨테이너가 남아 있으면 별칭이 겹쳐 두 버전이 섞인다. 처음 한 번 `docker compose -f infra/docker-compose.yml --env-file infra/.env up -d --build --remove-orphans`로 올린다.
+- 로컬에서 서비스 이름으로 명령하던 팀원은 `backend` 대신 `backend-blue`를 쓴다(예: `docker compose -f infra/docker-compose.yml --env-file infra/.env logs -f backend-blue`).
+- nginx에는 backend `depends_on`이 없다. 두면 nginx를 올릴 때 꺼진 blue가 따라 켜진다. nginx가 backend보다 먼저 뜨면 종료되고 restart가 다시 띄운다.
 - 데이터 서버 overlay는 다음을 한다.
   - backend·ai·nginx를 `app` profile로 비활성화한다.
   - MLflow 허용 Host에 `data-tunnel`을 추가한다.
@@ -93,8 +107,8 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env ps
   ```bash
   sh infra/observability/otel/download-agent.sh        # OTel Java Agent. 없으면 compose가 멈춘다(처음 한 번, 버전을 올릴 때)
   docker compose --env-file infra/.env config --quiet   # 설정 검사
-  docker compose --env-file infra/.env up -d --build
-  docker compose --env-file infra/.env ps
+  sh infra/deploy.sh "$(git rev-parse HEAD)"            # 기동은 배포 스크립트로만 한다(backend 블루그린. 손으로 up -d를 하면 두 자리가 함께 켜진다)
+  docker compose --env-file infra/.env ps -a
   ```
 
 - 다른 서버 몫의 설정을 검사하려면 `-f`를 명시한다. `-f`가 `.env`의 `COMPOSE_FILE`보다 우선한다:
@@ -114,7 +128,7 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
 | 서비스 | 이미지 | 역할 | 호스트 포트 | 보관 |
 |---|---|---|---|---|
 | `prometheus` | `prom/prometheus:v3.15.0` | 지표 저장. 직접 수집하지 않고 Alloy가 보내는 지표를 remote write(`/api/v1/write`)로 받는다 | `127.0.0.1:9090` | 14일 |
-| `alloy` | `grafana/alloy:v1.20.1` | backend 관리 포트 `backend:8081/actuator/prometheus`를 15초마다 수집 → Prometheus, backend Docker 로그 → Loki, agent 추적(OTLP) → `url.query` 제거 → Tempo | `127.0.0.1:12345` | 없음 |
+| `alloy` | `grafana/alloy:v1.20.1` | backend 관리 포트 `backend:8081/actuator/prometheus`를 15초마다 수집 → Prometheus, backend Docker 로그(두 자리, `slot` 라벨) → Loki, agent 추적(OTLP) → `url.query` 제거 → Tempo | `127.0.0.1:12345` | 없음 |
 | `loki` | `grafana/loki:3.7.8` | 로그. 라벨은 `service`·`env`·`version`·`level`, `trace_id`·`span_id`는 structured metadata. AI 에이전트 텔레메트리만 `service_name`·`session_id` 라벨(ADR-0026) | `127.0.0.1:3100` | 7일 |
 | `tempo` | `grafana/tempo:3.1.0` | 추적(HTTP·JDBC span) | `127.0.0.1:3200` | 7일 |
 | `grafana` | `grafana/grafana:13.2.3` | 데이터 소스·대시보드 파일 프로비저닝, 로그 ↔ 추적 이동 | `127.0.0.1:3000` | 볼륨 |
@@ -238,7 +252,7 @@ docker compose $E stop nginx                    # certbot이 80을 직접 받는
 CB="docker run --rm -p 80:80 -v nyamnyam_letsencrypt:/etc/letsencrypt certbot/certbot:v5.8.0 \
   certonly --standalone -d $APP_DOMAIN --register-unsafely-without-email --agree-tos --non-interactive"
 $CB --dry-run && $CB                            # 연습이 성공했을 때만 실제 발급
-docker compose $E up -d
+docker compose $E up -d --no-deps nginx certbot  # backend를 건드리지 않는다(블루그린 두 자리가 함께 켜지지 않게)
 ```
 
 - 확인:
@@ -248,15 +262,15 @@ docker compose $E up -d
   - 갱신 반영 경로는 아래 두 조건이 모두 맞으면 된다. 둘 중 하나라도 아니면 `reload-loop.sh`의 실행 비트가 빠진 것이다.
     - `docker compose $E logs nginx | grep 90-reload-loop`에 `Launching`이 있다.
     - `docker compose $E exec nginx ps | grep -c 'sleep 6h'`가 1이다.
-- 서버 `.env`의 `COMPOSE_FILE`이 이 overlay를 포함하므로, 이후 배포는 `docker compose --env-file infra/.env up -d`로 한다(서버 배치 절). 서버에는 `git pull`로 올린다. scp로 복사하면 실행 비트가 빠질 수 있다.
+- 서버 `.env`의 `COMPOSE_FILE`이 이 overlay를 포함하므로, 이후 배포는 `sh infra/deploy.sh <커밋>`(CI `deploy` 작업과 같은 스크립트)으로 한다(서버 배치 절). 서버에는 `git pull`로 올린다. scp로 복사하면 실행 비트가 빠질 수 있다.
 - nginx가 `cannot load certificate`로 바로 꺼지면 80까지 함께 내려간다. 이때 원인은 인증서가 없거나 `APP_DOMAIN`이 인증서 폴더 이름과 다른 것이다. certbot은 소문자로 저장한다. 아래 "되돌리기" 명령으로 HTTP를 먼저 되살린 뒤 발급을 다시 한다.
 - 도메인을 바꿀 때는 다음을 한다.
   1. `.env`의 `APP_DOMAIN`을 바꾼다.
   2. 위 발급을 새 이름으로 다시 한다.
-  3. `up -d`를 실행한다.
+  3. `docker compose $E up -d --no-deps --force-recreate nginx`로 nginx만 다시 만든다(backend는 건드리지 않는다).
 
   옛 인증서는 `docker compose $E run --rm --entrypoint "certbot delete --cert-name <옛 도메인>" certbot`으로 지워야 한다. 지우지 않으면 갱신 루프가 실패를 반복한다.
-- 되돌리기(HTTP 전용): HTTPS overlay만 빼고 앱 서버 overlay는 유지한다. `docker compose -f infra/docker-compose.yml -f infra/docker-compose.app-server.yml --env-file infra/.env up -d --remove-orphans`(인증서 볼륨은 남는다). 기본 compose만으로 띄우면 Alloy·`restart`도 빠진다.
+- 되돌리기(HTTP 전용): HTTPS overlay만 빼고 앱 서버 overlay는 유지한다. `F='-f infra/docker-compose.yml -f infra/docker-compose.app-server.yml --env-file infra/.env'; docker compose $F up -d --no-deps --force-recreate nginx && docker compose $F rm -s -f certbot`(인증서 볼륨은 남는다). `up -d` 전체나 `--remove-orphans`는 쓰지 않는다. 꺼진 backend 자리가 함께 켜진다. 기본 compose만으로 띄우면 Alloy·`restart`도 빠진다.
 - nginx와 certbot은 `restart: unless-stopped`라 재부팅 뒤 스스로 뜬다(S15P31E101-146).
 - HSTS는 넣지 않았다. 도메인이 확정되면 추가한다.
 
@@ -321,7 +335,7 @@ GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy
 - 한계: 앞 `main` 파이프라인이 **실패**해도, 다른 영역만 바꾼 다음 병합의 파이프라인은 그 검사 없이 녹색이 된다. 그 파이프라인이 앞 변경까지 배포한다. 이를 막는 일(마지막 배포 커밋 기준으로 검사 범위 정하기)은 S15P31E101-324다.
 - 운영 규칙: `main` 파이프라인이 빨간색이면 **어느 작업이 실패했는지 먼저 본다.**
   - `verify-*` 실패: 검사가 실패해 그 파이프라인은 배포하지 않았다. 운영은 이전 버전 그대로다. 고치는 MR을 먼저 병합하고 다른 병합은 멈춘다.
-  - `deploy` 실패(백업·웹 빌드·health 시간 초과 등): **운영이 고장 났을 수 있다.** `deploy.sh`는 컨테이너를 바꾼 뒤 health를 보므로 이미 새 버전이 떠 있을 수 있다(10-27 Flyway 장애). 먼저 `/api` 응답을 확인한다. 고칠 때까지 **서버 경로를 바꾸는 병합은 멈춘다**. 그 병합이 고장 난 커밋을 포함한 `main`을 다시 배포하기 때문이다.
+  - `deploy` 실패(백업·웹 빌드·health 시간 초과 등): **운영이 고장 났을 수 있다.** backend는 블루그린이라 새 자리가 health·401에 실패하면 전환하지 않는다(S15P31E101-508). 그래도 ai·nginx는 이미 다시 만들어졌을 수 있고, 마이그레이션이 일부 적용됐을 수 있다(10-27 Flyway 장애). 먼저 `/api` 응답을 확인한다. 고칠 때까지 **서버 경로를 바꾸는 병합은 멈춘다**. 그 병합이 고장 난 커밋을 포함한 `main`을 다시 배포하기 때문이다.
   - `deploy`가 "outdated"(더 새 배포가 이미 있음)로 실패: 보통은 결함이 아니다. 병합을 멈추지 않는다. 다만 **롤백한 뒤**라면 그 커밋(예: 롤백 전에 병합해 둔 핫픽스)이 배포되지 않은 채 남은 것이다. Deployments에서 마지막 성공 배포가 이 커밋을 포함하는지 본다. 포함하지 않으면 `main`에서 Run pipeline으로 다시 배포한다.
 - 고치는 방법은 다음 기준으로 고른다.
   - 계약 파일만 어긋났다(코드는 정상): 최신 `main`에서 계약을 다시 생성하는 MR만 병합한다. 롤백하지 않는다.

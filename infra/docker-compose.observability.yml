@@ -8,7 +8,8 @@
 services:
   # backend에 OTel Java Agent를 붙인다. 이 overlay를 빼면 agent 없이 뜬다.
   # agent는 추적만 보낸다(지표는 Alloy가 관리 포트에서 수집, 로그는 Docker 로그 → Alloy).
-  backend:
+  # 블루그린 두 자리(S15P31E101-508)에 같은 설정을 준다
+  backend-blue: &backend
     environment:
       APP_ENV: ${APP_ENV:-local}
       APP_VERSION: ${APP_VERSION:-dev}
@@ -56,6 +57,9 @@ services:
       options:
         max-size: 10m
         max-file: "5"
+
+  backend-green:
+    <<: *backend
 
   alloy:
     image: grafana/alloy:v1.20.1
