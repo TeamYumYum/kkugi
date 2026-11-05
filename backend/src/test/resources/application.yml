@@ -26,6 +26,9 @@ kkugi:
   coaching:
     last-meal:
       batch-enabled: false
+    weekly-adjust:
+      # 서버가 뜰 때마다 도는 주간 재조정을 끈다. 테스트는 서비스를 직접 부른다(S15P31E101-498)
+      batch-enabled: false
   auth:
     # 테스트 전용 서명 키. 실제 키가 아니며 운영에 쓰지 않는다
     jwt-secret: test-only-jwt-secret-not-for-production-0123456789

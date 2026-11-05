@@ -54,6 +54,26 @@ public final class TargetCalculator {
                                 .doubleValue();
         double targetKcal = Math.max(tdee + rateKcal, gender.minTargetKcal);
 
+        Macros macros = macros(weight, goal, targetKcal);
+        EstimateState estimate =
+                new EstimateState(round1(tdee).doubleValue(), EstimateState.INITIAL_VARIANCE);
+        return new NutritionTarget(
+                macros.target,
+                macros.carb,
+                macros.protein,
+                macros.fat,
+                macros.ratio,
+                estimate,
+                goalCheckNeeded);
+    }
+
+    /** 주간 재조정이 정한 목표 칼로리의 영양 비율(S15P31E101-498). 첫 목표와 같은 규칙(체중당 단백질, 나머지를 탄수화물·지방에 배분)이다. */
+    public MacroRatio ratioFor(PlanInput input, BigDecimal targetKcal) {
+        return macros(input.weightKg().doubleValue(), input.healthGoal(), targetKcal.doubleValue())
+                .ratio;
+    }
+
+    private static Macros macros(double weight, HealthGoal goal, double targetKcal) {
         double proteinG = weight * goal.proteinPerKg;
         double remainingKcal = targetKcal - proteinG * PROTEIN_KCAL_PER_G;
         int weightSum = goal.carbWeight + goal.fatWeight;
@@ -61,7 +81,6 @@ public final class TargetCalculator {
         double fatG = remainingKcal * goal.fatWeight / weightSum / FAT_KCAL_PER_G;
 
         BigDecimal target = round1(targetKcal);
-        BigDecimal carb = round1(carbG);
         BigDecimal protein = round1(proteinG);
         BigDecimal fat = round1(fatG);
         // 비율은 반올림한 g과 목표 칼로리로 구한다. plan_service.py의 macro_kcal_ratios와 같은 순서다
@@ -69,10 +88,15 @@ public final class TargetCalculator {
                 MacroRatio.fromProteinAndFat(
                         percent(protein, PROTEIN_KCAL_PER_G, target),
                         percent(fat, FAT_KCAL_PER_G, target));
-        EstimateState estimate =
-                new EstimateState(round1(tdee).doubleValue(), EstimateState.INITIAL_VARIANCE);
-        return new NutritionTarget(target, carb, protein, fat, ratio, estimate, goalCheckNeeded);
+        return new Macros(target, round1(carbG), protein, fat, ratio);
     }
+
+    private record Macros(
+            BigDecimal target,
+            BigDecimal carb,
+            BigDecimal protein,
+            BigDecimal fat,
+            MacroRatio ratio) {}
 
     private static BigDecimal percent(BigDecimal grams, int kcalPerGram, BigDecimal targetKcal) {
         return grams.multiply(BigDecimal.valueOf(kcalPerGram))
