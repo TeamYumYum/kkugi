@@ -147,6 +147,10 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
     exemplar(지표에 붙은 추적 참조)는 현재 표본 span이 있을 때만 붙는다.
     OpenMetrics → Alloy remote write → Prometheus exemplar 저장소 → Grafana → Tempo 순서로 이동한다.
     API별 p95의 exemplar 점을 누르면 해당 추적이 열린다.
+    맨 아래 "DB 커넥션" 행은 풀 사용량, Agent `jdbc-datasource` 계측의 대기 p95, 기준(`slow_acquire_ms`, 기본 50ms)을 넘긴 trace 20건이다.
+    `HikariDataSource.getConnection`에는 풀 대기와 유휴 커넥션의 생존 확인 왕복이 포함되므로, 대기 p95가 오르면 풀 사용량의 대기(pending) 선을 함께 본다.
+    점유 구간은 이 span의 종료부터 트랜잭션 복구 span까지이며, 커넥션 반환(`close`)에는 span이 없다.
+    `Commit`·`Set variable 'autocommit'` 등의 트랜잭션 경계 span은 앱의 `opentelemetry-api` 의존성과 Agent의 `opentelemetry-api` 계측을 사용하는 MySQL Connector/J 자체 텔레메트리가 만든다.
   - `harness AgentOps`는 ai-dev-harness `core/observability`의 키트 0.4.1 수집·차단 진단 대시보드를 바탕으로 한다. AI 에이전트의 사람(`member`)별 시간당 토큰, 수집 상태, hooks 개입과 검증, 추정 비용을 본다.
   - `harness 팀 사용량`(`harness-agentops-normalized.json`)은 키트 0.4.1 대시보드를 그대로 쓴다. 공통 텔레메트리 v2로 두 도구의 토큰과 추정 비용을 사람·일별로 본다.
   - `harness 실행 근거`(`harness-evidence.json`)는 실행 근거 기록을 본다. [실행 근거 Runbook](../docs/operations/runbooks/agentops-evidence.md)이 설명한다.

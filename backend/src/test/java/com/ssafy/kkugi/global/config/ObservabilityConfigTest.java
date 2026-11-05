@@ -3,6 +3,7 @@ package com.ssafy.kkugi.global.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ssafy.kkugi.global.observability.SyntheticTraffic;
+import com.zaxxer.hikari.HikariDataSource;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -12,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.Logger;
@@ -46,6 +48,14 @@ class ObservabilityConfigTest {
     @LocalServerPort private int serverPort;
     @LocalManagementPort private int managementPort;
     @Autowired private ApplicationContext context;
+
+    @Test
+    void leakDetectionEnabled() {
+        DataSource dataSource = context.getBean(DataSource.class);
+
+        assertThat(dataSource).isInstanceOf(HikariDataSource.class);
+        assertThat(((HikariDataSource) dataSource).getLeakDetectionThreshold()).isEqualTo(2000);
+    }
 
     @Test
     void prometheusEndpointExposed() throws Exception {

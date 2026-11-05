@@ -118,7 +118,9 @@ cd backend && ./gradlew bootRun --args='--spring.profiles.active=local'  # 사�
 - **지표**: actuator는 관리 포트 `8081`에만 있고 `health`·`prometheus`만 연다. nginx는 `8080`의 `/api/`만 프록시하므로 외부에서 닿지 않는다.
   공통 태그는 `service`·`env`·`version`이다. `http.server.requests`는 히스토그램 버킷을 낸다(p95·p99).
 - **로그**: 콘솔에 Logstash 형식 JSON을 한 줄씩 낸다. `service`·`env`·`version` 필드가 붙는다. OTel Java Agent가 붙어 있으면 `trace_id`·`span_id`도 나온다.
-- **추적**: OTel Java Agent가 추적을 만든다. 로컬 관측 overlay가 agent를 붙인다([infra/README.md](../infra/README.md)). 앱 코드는 OTel API로 현재 span만 읽는다. 응답 시간 히스토그램에 trace_id exemplar를 붙이기 위해서다(`global/observability/ExemplarConfig`).
+- **추적**: OTel Java Agent가 추적을 만든다. 로컬 관측 overlay가 agent를 붙인다([infra/README.md](../infra/README.md)). 앱 코드는 OTel API로 현재 span만 읽는다. 응답 시간 히스토그램에 trace_id exemplar를 붙이기 위해서다(`global/observability/ExemplarConfig`). `opentelemetry-api` 의존성은 Connector/J의 트랜잭션 경계 span에도 쓰인다.
+- **커넥션 누수 감지**: Hikari `leak-detection-threshold`는 2000ms다. 커넥션을 2초 넘게 반환하지 않으면 빌린 코드 위치가 WARN으로 남는다.
+  이 로그는 Hikari 내부 스레드에서 남기므로 trace_id가 없다.
 - **알림 발송 켜짐**: 기동 로그에 `FCM 알림 발송: 켜짐|꺼짐`이 한 줄 남는다. 게이지 `kkugi.notification.fcm.enabled`(프로메테우스 이름 `kkugi_notification_fcm_enabled`)는 1 또는 0이다(ADR-0030).
   켜짐은 키를 읽었다는 뜻일 뿐이다. 실제 발송 결과는 카운터 `kkugi.notification.fcm.deliveries`(태그 `result`=success·failure, `error`=오류 코드)로 본다.
 - 사용자 ID·trace_id처럼 값이 많은 것은 지표 태그로 쓰지 않는다. 바인딩 값, 토큰, 요청 본문을 로그 메시지에 넣지 않는다.
