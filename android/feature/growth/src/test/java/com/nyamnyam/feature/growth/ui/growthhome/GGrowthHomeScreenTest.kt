@@ -27,6 +27,8 @@ import com.nyamnyam.feature.growth.data.model.GrowthSamples
 import com.nyamnyam.feature.growth.ui.badges.BadgeItem
 import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -149,12 +151,10 @@ class GGrowthHomeScreenTest {
             GrowthHomeTexts.cardDescription(
                 "식단 스트릭",
                 GrowthHomeTexts.dietStreakValue(content.dietStreakDays),
-                GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
             ),
             GrowthHomeTexts.cardDescription(
                 "운동 스트릭",
                 GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks),
-                GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
             ),
             GrowthHomeTexts.newsDescription(news),
         ).forEach { description ->
@@ -198,9 +198,11 @@ class GGrowthHomeScreenTest {
     }
 
     @Test
-    fun badgeRowShowsMedalsAndTitle() {
+    fun badgeRowShowsMedalsNotBanner() {
         show()
         composeRule.onNodeWithText("뱃지 2개 받았어요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(BadgeTexts.SECTION_LINK).assertIsDisplayed()
+        composeRule.onAllNodesWithText(BadgeTexts.COLLECTION_TITLE).assertCountEquals(0)
         badges.forEach { badge ->
             composeRule.onNodeWithText(badge.name).performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithTag("growth-badge-${badge.code}", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
@@ -266,6 +268,73 @@ class GGrowthHomeScreenTest {
     }
 
     @Test
+    fun streakCardsSitSideBySide() {
+        show()
+        val content = GrowthSamples.ongoing.toContent()
+        val diet =
+            composeRule.onNodeWithContentDescription(
+                GrowthHomeTexts.cardDescription("식단 스트릭", GrowthHomeTexts.dietStreakValue(content.dietStreakDays)),
+            )
+        val workout =
+            composeRule.onNodeWithContentDescription(
+                GrowthHomeTexts.cardDescription("운동 스트릭", GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks)),
+            )
+        diet.performScrollTo().assertIsDisplayed()
+        workout.assertIsDisplayed()
+        val dietBounds = diet.getBoundsInRoot()
+        val workoutBounds = workout.getBoundsInRoot()
+        assertEquals(dietBounds.top, workoutBounds.top)
+        assertTrue(dietBounds.left < workoutBounds.left)
+        assertTrue(dietBounds.right < workoutBounds.left)
+        // DpRect에는 width가 없다. 오른쪽에서 왼쪽을 빼서 두 칸이 같은 너비인지 본다
+        assertEquals(dietBounds.right - dietBounds.left, workoutBounds.right - workoutBounds.left)
+    }
+
+    @Test
+    fun captionAppearsOnceOutsideCards() {
+        show()
+        val content = GrowthSamples.ongoing.toContent()
+        val dietDescription = GrowthHomeTexts.cardDescription("식단 스트릭", GrowthHomeTexts.dietStreakValue(content.dietStreakDays))
+        val workoutDescription = GrowthHomeTexts.cardDescription("운동 스트릭", GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks))
+        listOf(
+            GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
+            GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
+        ).forEach { caption ->
+            composeRule.onAllNodesWithText(caption, useUnmergedTree = true).assertCountEquals(1)
+            val node = composeRule.onNodeWithText(caption)
+            node.performScrollTo().assertIsDisplayed()
+            val captionBounds = node.getBoundsInRoot()
+            assertTrue(captionBounds.top >= composeRule.onNodeWithContentDescription(dietDescription).getBoundsInRoot().bottom)
+            assertTrue(captionBounds.top >= composeRule.onNodeWithContentDescription(workoutDescription).getBoundsInRoot().bottom)
+        }
+    }
+
+    @Test
+    fun cardDescriptionDoesNotRepeatCaption() {
+        show()
+        val content = GrowthSamples.ongoing.toContent()
+        val captions =
+            listOf(
+                GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
+                GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
+            )
+        listOf(
+            GrowthHomeTexts.cardDescription("식단 스트릭", GrowthHomeTexts.dietStreakValue(content.dietStreakDays)),
+            GrowthHomeTexts.cardDescription("운동 스트릭", GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks)),
+        ).forEach { expectedDescription ->
+            val descriptions =
+                composeRule
+                    .onNodeWithContentDescription(expectedDescription)
+                    .fetchSemanticsNode()
+                    .config[SemanticsProperties.ContentDescription]
+            assertEquals(listOf(expectedDescription), descriptions)
+            captions.forEach { caption ->
+                assertFalse(descriptions.any { it.contains(caption) })
+            }
+        }
+    }
+
+    @Test
     fun streakCardsDescribeTheirValues() {
         show()
         val content = GrowthSamples.ongoing.toContent()
@@ -274,7 +343,6 @@ class GGrowthHomeScreenTest {
                 GrowthHomeTexts.cardDescription(
                     "식단 스트릭",
                     GrowthHomeTexts.dietStreakValue(content.dietStreakDays),
-                    GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
                 ),
             ).performScrollTo()
             .assertIsDisplayed()
@@ -283,7 +351,6 @@ class GGrowthHomeScreenTest {
                 GrowthHomeTexts.cardDescription(
                     "운동 스트릭",
                     GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks),
-                    GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
                 ),
             ).performScrollTo()
             .assertIsDisplayed()
