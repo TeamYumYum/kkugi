@@ -876,6 +876,66 @@
         }
       }
     },
+    "/api/v1/routine-recommendations/routines" : {
+      "post" : {
+        "tags" : [ "Workout" ],
+        "summary" : "추천 루틴 저장",
+        "description" : "고른 추천 루틴을 내 루틴에 새로 저장한다. 세트·횟수·휴식은 서버가 원래 자리와 실제 운동으로 채우고 목표 무게는 0kg이다. 모두 저장하거나 하나도 저장하지 않는다. 기존 루틴은 바꾸지 않고, 응답에는 이번에 만든 루틴만 온다. 종목 순서는 요청 배열 순서다. 멱등 키가 없으므로 POST 자동 재시도를 하지 않는다. 성공 응답 유실 시 루틴 목록으로 확인한다. 오류: INVALID_INPUT(400) 본문 구조·개수, WORKOUT_ROUTINE_INVALID(400) 모르는 키·같은 키·없는 자리·같은 자리·유산소 자리에 유산소가 아닌 운동, WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE(400) 없거나 꺼진 운동, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).",
+        "operationId" : "saveRecommendedRoutines",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoutineRecommendationSaveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "400" : {
+            "description" : "INVALID_INPUT 또는 WORKOUT_ROUTINE_INVALID 또는 WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "저장한 루틴 목록. 요청 순서와 같다",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRoutineListResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHORIZED: 인증 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "MEMBER_NOT_ONBOARDED: 온보딩 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/members/me/onboarding" : {
       "post" : {
         "tags" : [ "Member" ],
@@ -1791,6 +1851,81 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseWeeklyReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/routine-recommendations" : {
+      "get" : {
+        "tags" : [ "Workout" ],
+        "summary" : "루틴 추천 미리보기",
+        "description" : "주당 횟수와 운동 방식으로 추천 묶음을 고르고 회원 프로필의 건강 목표를 적용한다. 종목 이름만 주고 세트·횟수·휴식은 주지 않는다. 꺼진 운동의 자리는 빠진다. 저장하지 않는다. 오류: INVALID_INPUT(400) 쿼리 누락·범위·형식, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).",
+        "operationId" : "previewRoutineRecommendation",
+        "parameters" : [ {
+          "name" : "timesPerWeek",
+          "in" : "query",
+          "description" : "주당 운동 횟수",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "주당 운동 횟수",
+            "example" : 3,
+            "maximum" : 7,
+            "minimum" : 1
+          },
+          "example" : 3
+        }, {
+          "name" : "style",
+          "in" : "query",
+          "description" : "운동 방식. 전신 또는 분할",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "description" : "운동 방식. 전신 또는 분할",
+            "enum" : [ "FULL_BODY", "SPLIT" ]
+          }
+        } ],
+        "responses" : {
+          "400" : {
+            "description" : "INVALID_INPUT: 쿼리 누락·범위·형식",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "추천 묶음",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRoutineRecommendationResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHORIZED: 인증 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "MEMBER_NOT_ONBOARDED: 온보딩 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
                 }
               }
             }
@@ -3076,6 +3211,86 @@
           }
         },
         "required" : [ "completedSessionId", "id", "routineId", "scheduledDate" ]
+      },
+      "RecommendedExerciseSaveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "slot" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "미리보기의 자리 번호. 한 루틴 안에서 한 번만",
+            "minimum" : 1
+          },
+          "exerciseId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "카탈로그 종목 ID"
+          }
+        },
+        "required" : [ "exerciseId", "slot" ]
+      },
+      "RecommendedRoutineSaveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string",
+            "description" : "미리보기의 루틴 키. 한 요청에 같은 키는 한 번만",
+            "example" : "FULL_A",
+            "minLength" : 1
+          },
+          "exercises" : {
+            "type" : "array",
+            "description" : "남길 종목. 1-10개. 뺀 자리는 보내지 않고, 바꾼 종목은 같은 자리에 새 exerciseId를 보낸다",
+            "items" : {
+              "$ref" : "#/components/schemas/RecommendedExerciseSaveRequest"
+            },
+            "maxItems" : 10,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "exercises", "key" ]
+      },
+      "RoutineRecommendationSaveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "routines" : {
+            "type" : "array",
+            "description" : "저장할 추천 루틴. 1-10개",
+            "items" : {
+              "$ref" : "#/components/schemas/RecommendedRoutineSaveRequest"
+            },
+            "maxItems" : 10,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "routines" ]
+      },
+      "ApiResponseRoutineListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/RoutineListResponse"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
+      "RoutineListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "description" : "루틴 구성 목록. 루틴 ID 오름차순. 목록 조회는 본인의 전체 루틴이고 추천 루틴 저장은 이번에 만든 루틴만이다. 비어 있으면 빈 배열",
+            "items" : {
+              "$ref" : "#/components/schemas/RoutineResponse"
+            }
+          }
+        },
+        "required" : [ "items" ]
       },
       "OnboardingRequest" : {
         "type" : "object",
@@ -4506,32 +4721,99 @@
         },
         "required" : [ "countedCount", "level", "targetCount" ]
       },
-      "ApiResponseRoutineListResponse" : {
+      "ApiResponseRoutineRecommendationResponse" : {
         "type" : "object",
         "properties" : {
           "success" : {
             "type" : "boolean"
           },
           "data" : {
-            "$ref" : "#/components/schemas/RoutineListResponse"
+            "$ref" : "#/components/schemas/RoutineRecommendationResponse"
           },
           "error" : {
             "$ref" : "#/components/schemas/ErrorDetail"
           }
         }
       },
-      "RoutineListResponse" : {
+      "RecommendedExerciseResponse" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "slot" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "루틴 안의 자리 번호. 1부터. 빠진 자리가 있으면 연속하지 않는다"
+          },
+          "exerciseId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "카탈로그 종목 ID"
+          },
+          "nameKo" : {
+            "type" : "string",
+            "description" : "한국어 이름"
+          },
+          "bodyPart" : {
+            "type" : "string",
+            "description" : "부위. CARDIO 자리는 유산소 운동으로만 바꿀 수 있다",
+            "enum" : [ "LOWER_BODY", "BACK", "CHEST", "SHOULDER", "ARM", "CORE", "CARDIO" ]
+          },
+          "recordType" : {
+            "type" : "string",
+            "description" : "기록 방식",
+            "enum" : [ "WEIGHT_REPS", "REPS", "DURATION" ]
+          }
+        },
+        "required" : [ "bodyPart", "exerciseId", "nameKo", "recordType", "slot" ]
+      },
+      "RecommendedRoutineResponse" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string",
+            "description" : "추천 루틴 키. 저장 요청에 그대로 보낸다. 값이 늘 수 있으니 열거형으로 다루지 않는다",
+            "example" : "FULL_A"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "루틴 이름"
+          },
+          "timesPerWeek" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "주당 권장 횟수"
+          },
+          "exercises" : {
             "type" : "array",
-            "description" : "본인의 전체 루틴 구성. 루틴 ID 오름차순. 비어 있으면 빈 배열",
+            "description" : "종목. 세트·횟수·휴식은 주지 않는다. 꺼진 운동의 자리는 빠진다",
             "items" : {
-              "$ref" : "#/components/schemas/RoutineResponse"
+              "$ref" : "#/components/schemas/RecommendedExerciseResponse"
             }
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "exercises", "key", "name", "timesPerWeek" ]
+      },
+      "RoutineRecommendationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "style" : {
+            "type" : "string",
+            "description" : "적용한 운동 방식. 분할 1·2회는 묶음이 전신과 같아 FULL_BODY다",
+            "enum" : [ "FULL_BODY", "SPLIT" ]
+          },
+          "healthGoal" : {
+            "type" : "string",
+            "description" : "적용한 건강 목표. 회원 프로필에 없거나 모르는 값이면 MAINTAIN",
+            "enum" : [ "LOSE", "MAINTAIN", "GAIN" ]
+          },
+          "routines" : {
+            "type" : "array",
+            "description" : "추천 루틴. 한 주에 나눠 한다",
+            "items" : {
+              "$ref" : "#/components/schemas/RecommendedRoutineResponse"
+            }
+          }
+        },
+        "required" : [ "healthGoal", "routines", "style" ]
       },
       "ApiResponseDailyMealsResponse" : {
         "type" : "object",
