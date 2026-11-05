@@ -31,7 +31,7 @@
 
 | 영역 | 명령 |
 |---|---|
-| backend | `cd backend && ./gradlew build` |
+| backend | `cd backend && ./gradlew build` (종료 검증 hook은 명령마다 600초까지 기다린다, `harness.json`의 `hooks.stop_timeout_sec`) |
 | web | `npm --prefix web run lint` · `npm --prefix web run format:check` · `npm --prefix web run test:run` · `npm --prefix web run build` |
 | android | `android/gradlew -p android ktlintCheck :konsist-test:test` (종료 검증 hook도 이 명령만 돈다) |
 | android CI 전용 | 매일 밤 `main`에서 도는 전체 검사다. `android/gradlew -p android :app:check :core:check :designsystem:check` · `android/gradlew -p android :feature:member:check :feature:meal:check :feature:workout:check :feature:coaching:check :feature:growth:check :feature:home:check` · `android/gradlew -p android :konsist-test:test`. MR은 `verify-android`가 ktlint·Konsist·debug 단위 테스트·debug lint를 돈다 |
