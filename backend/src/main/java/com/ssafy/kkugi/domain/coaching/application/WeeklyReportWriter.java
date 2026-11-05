@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.coaching.application;
 
 import com.ssafy.kkugi.domain.coaching.model.WeeklyReport;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyReportRepository;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -20,5 +21,11 @@ public class WeeklyReportWriter {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public WeeklyReport write(WeeklyReport report) {
         return repository.saveAndFlush(report);
+    }
+
+    /** 한 회원·한 주의 리포트를 지우고 바로 커밋한다. 관리자 수동 실행이 다시 만들기 전에 쓴다(S15P31E101-520 D6). */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public int delete(long memberId, LocalDate weekStart) {
+        return repository.deleteOfMemberAndWeek(memberId, weekStart);
     }
 }

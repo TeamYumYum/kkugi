@@ -25,6 +25,22 @@ public interface WeeklyReportRepository extends JpaRepository<WeeklyReport, Long
                     + " and r.notifiedAt is null order by r.id")
     List<WeeklyReport> findUnnotifiedForUpdate(@Param("weekStartDate") LocalDate weekStartDate);
 
+    /** 한 회원·한 주의 리포트를 잠가 읽는다. 수동 실행 알림이 정기 알림과 겹쳐도 한 번만 보낸다(S15P31E101-520 리뷰 X4). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(
+            "select r from WeeklyReport r where r.memberId = :memberId"
+                    + " and r.weekStartDate = :weekStartDate")
+    Optional<WeeklyReport> findOneForUpdate(
+            @Param("memberId") Long memberId, @Param("weekStartDate") LocalDate weekStartDate);
+
+    /** 한 회원·한 주의 리포트를 지운다. 개발 서버의 관리자 수동 실행만 쓴다(S15P31E101-520). */
+    @Modifying
+    @Query(
+            "delete from WeeklyReport e where e.memberId = :memberId"
+                    + " and e.weekStartDate = :weekStartDate")
+    int deleteOfMemberAndWeek(
+            @Param("memberId") Long memberId, @Param("weekStartDate") LocalDate weekStartDate);
+
     @Modifying
     @Query("delete from WeeklyReport e where e.memberId = :memberId")
     int deleteAllOfMember(@Param("memberId") Long memberId);

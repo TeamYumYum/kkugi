@@ -87,14 +87,11 @@ public class WeeklyReportService {
             return false;
         }
         List<CoachingPlan> versions = plans.findByMemberIdOrderByStartedOnAscIdAsc(memberId);
-        if (versions.isEmpty()) {
+        if (!isTarget(versions, weekStart)) {
             return false;
         }
         LocalDate weekEnd = weekStart.plusDays(6);
         LocalDate onboardedOn = versions.getFirst().getStartedOn();
-        if (onboardedOn.isAfter(weekEnd)) {
-            return false;
-        }
         LocalDate periodStart = onboardedOn.isAfter(weekStart) ? onboardedOn : weekStart;
         int periodDays = (int) ChronoUnit.DAYS.between(periodStart, weekEnd) + 1;
         boolean firstWeek = !onboardedOn.isBefore(weekStart);
@@ -126,6 +123,16 @@ public class WeeklyReportService {
             log.info("주간 리포트가 이미 있어 건너뛴다. memberId={}, weekStart={}", memberId, weekStart);
             return false;
         }
+    }
+
+    /** 그 주 리포트의 대상 회원인가. 계획 버전이 있고 첫 시작일(온보딩일)이 그 주 일요일 이하인 회원이다. */
+    public boolean isTarget(long memberId, LocalDate weekStart) {
+        return isTarget(plans.findByMemberIdOrderByStartedOnAscIdAsc(memberId), weekStart);
+    }
+
+    private static boolean isTarget(List<CoachingPlan> versions, LocalDate weekStart) {
+        return !versions.isEmpty()
+                && !versions.getFirst().getStartedOn().isAfter(weekStart.plusDays(6));
     }
 
     private List<Day> days(
