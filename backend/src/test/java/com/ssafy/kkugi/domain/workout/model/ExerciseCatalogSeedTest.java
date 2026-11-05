@@ -168,7 +168,7 @@ class ExerciseCatalogSeedTest {
         assertThat(rows.get(id).subList(6, 8)).isEqualTo(List.of(recordType, weightType));
     }
 
-    private static Map<String, List<String>> seedRows() throws IOException {
+    static Map<String, List<String>> seedRows() throws IOException {
         Map<String, List<String>> rows = new LinkedHashMap<>();
         Pattern token = Pattern.compile("'((?:''|[^'])*)'|\\b(TRUE|FALSE|NULL)\\b");
         for (String line : Files.readAllLines(SEED)) {
