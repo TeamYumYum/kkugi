@@ -54,6 +54,25 @@ public class MemberBadge {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    /** 첫 기록은 스트릭 달성과 무관하므로 스트릭 근거를 0으로 남긴다. */
+    public static MemberBadge awardFirstRecord(Long memberId, Badge badge, LocalDateTime earnedAt) {
+        if (memberId == null
+                || memberId <= 0
+                || badge == null
+                || earnedAt == null
+                || !"FIRST_RECORD".equals(badge.getConditionKind())
+                || badge.getThreshold() != 1
+                || !("DIET".equals(badge.getCategory()) || "WORKOUT".equals(badge.getCategory()))) {
+            throw new IllegalArgumentException("Invalid first record evidence");
+        }
+        MemberBadge earned = new MemberBadge();
+        earned.memberId = memberId;
+        earned.badge = badge;
+        earned.earnedAt = earnedAt;
+        earned.evidenceStreakCount = 0;
+        return earned;
+    }
+
     /**
      * 스트릭 마일스톤 하나를 지급한다. 정의의 묶음과 조건 종류가 근거의 묶음과 맞고 최장 스트릭이 문턱에 닿아야 한다(모델 문서 8.4절). 식단 근거로 운동 뱃지를 주는
      * 조합은 여기에서 막는다(B7).
