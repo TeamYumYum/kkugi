@@ -9,7 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 프로필 공개 조회(ADR-0008). Coaching이 코칭 계획을 만들 때 부른다. */
+/** 프로필 공개 조회(ADR-0008). Coaching이 코칭 계획을 만들 때, Workout이 루틴 추천의 건강 목표를 읽을 때 부른다. */
 @Service
 @RequiredArgsConstructor
 public class MemberProfileQueryService {

@@ -216,6 +216,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/routine-recommendations/routines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 추천 루틴 저장
+         * @description 고른 추천 루틴을 내 루틴에 새로 저장한다. 세트·횟수·휴식은 서버가 원래 자리와 실제 운동으로 채우고 목표 무게는 0kg이다. 모두 저장하거나 하나도 저장하지 않는다. 기존 루틴은 바꾸지 않고, 응답에는 이번에 만든 루틴만 온다. 종목 순서는 요청 배열 순서다. 멱등 키가 없으므로 POST 자동 재시도를 하지 않는다. 성공 응답 유실 시 루틴 목록으로 확인한다. 오류: INVALID_INPUT(400) 본문 구조·개수, WORKOUT_ROUTINE_INVALID(400) 모르는 키·같은 키·없는 자리·같은 자리·유산소 자리에 유산소가 아닌 운동, WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE(400) 없거나 꺼진 운동, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).
+         */
+        post: operations["saveRecommendedRoutines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/members/me/onboarding": {
         parameters: {
             query?: never;
@@ -624,6 +644,26 @@ export interface paths {
          * @description 가장 최근 주의 리포트를 돌려준다. 성장 탭 카드가 쓴다. 폰은 마지막으로 연 리포트의 주와 비교해 카드를 보인다. 오류: NOT_FOUND(404) 아직 리포트가 없음, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인 필요
          */
         get: operations["getLatestWeeklyReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/routine-recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 루틴 추천 미리보기
+         * @description 주당 횟수와 운동 방식으로 추천 묶음을 고르고 회원 프로필의 건강 목표를 적용한다. 종목 이름만 주고 세트·횟수·휴식은 주지 않는다. 꺼진 운동의 자리는 빠진다. 저장하지 않는다. 오류: INVALID_INPUT(400) 쿼리 누락·범위·형식, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).
+         */
+        get: operations["previewRoutineRecommendation"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1340,6 +1380,40 @@ export interface components {
              * @description 연결된 완료 세션 ID. null이면 미완료(지난 미수행 포함)
              */
             completedSessionId: number | null;
+        };
+        RecommendedExerciseSaveRequest: {
+            /**
+             * Format: int32
+             * @description 미리보기의 자리 번호. 한 루틴 안에서 한 번만
+             */
+            slot: number;
+            /**
+             * Format: int64
+             * @description 카탈로그 종목 ID
+             */
+            exerciseId: number;
+        };
+        RecommendedRoutineSaveRequest: {
+            /**
+             * @description 미리보기의 루틴 키. 한 요청에 같은 키는 한 번만
+             * @example FULL_A
+             */
+            key: string;
+            /** @description 남길 종목. 1-10개. 뺀 자리는 보내지 않고, 바꾼 종목은 같은 자리에 새 exerciseId를 보낸다 */
+            exercises: components["schemas"]["RecommendedExerciseSaveRequest"][];
+        };
+        RoutineRecommendationSaveRequest: {
+            /** @description 저장할 추천 루틴. 1-10개 */
+            routines: components["schemas"]["RecommendedRoutineSaveRequest"][];
+        };
+        ApiResponseRoutineListResponse: {
+            success?: boolean;
+            data?: components["schemas"]["RoutineListResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        RoutineListResponse: {
+            /** @description 루틴 구성 목록. 루틴 ID 오름차순. 목록 조회는 본인의 전체 루틴이고 추천 루틴 저장은 이번에 만든 루틴만이다. 비어 있으면 빈 배열 */
+            items: components["schemas"]["RoutineResponse"][];
         };
         OnboardingRequest: {
             /**
@@ -2285,14 +2359,64 @@ export interface components {
              */
             level: "ACHIEVED" | "MISSED" | "NO_GOAL";
         };
-        ApiResponseRoutineListResponse: {
+        ApiResponseRoutineRecommendationResponse: {
             success?: boolean;
-            data?: components["schemas"]["RoutineListResponse"];
+            data?: components["schemas"]["RoutineRecommendationResponse"];
             error?: components["schemas"]["ErrorDetail"];
         };
-        RoutineListResponse: {
-            /** @description 본인의 전체 루틴 구성. 루틴 ID 오름차순. 비어 있으면 빈 배열 */
-            items: components["schemas"]["RoutineResponse"][];
+        RecommendedExerciseResponse: {
+            /**
+             * Format: int32
+             * @description 루틴 안의 자리 번호. 1부터. 빠진 자리가 있으면 연속하지 않는다
+             */
+            slot: number;
+            /**
+             * Format: int64
+             * @description 카탈로그 종목 ID
+             */
+            exerciseId: number;
+            /** @description 한국어 이름 */
+            nameKo: string;
+            /**
+             * @description 부위. CARDIO 자리는 유산소 운동으로만 바꿀 수 있다
+             * @enum {string}
+             */
+            bodyPart: "LOWER_BODY" | "BACK" | "CHEST" | "SHOULDER" | "ARM" | "CORE" | "CARDIO";
+            /**
+             * @description 기록 방식
+             * @enum {string}
+             */
+            recordType: "WEIGHT_REPS" | "REPS" | "DURATION";
+        };
+        RecommendedRoutineResponse: {
+            /**
+             * @description 추천 루틴 키. 저장 요청에 그대로 보낸다. 값이 늘 수 있으니 열거형으로 다루지 않는다
+             * @example FULL_A
+             */
+            key: string;
+            /** @description 루틴 이름 */
+            name: string;
+            /**
+             * Format: int32
+             * @description 주당 권장 횟수
+             */
+            timesPerWeek: number;
+            /** @description 종목. 세트·횟수·휴식은 주지 않는다. 꺼진 운동의 자리는 빠진다 */
+            exercises: components["schemas"]["RecommendedExerciseResponse"][];
+        };
+        RoutineRecommendationResponse: {
+            /**
+             * @description 적용한 운동 방식. 분할 1·2회는 묶음이 전신과 같아 FULL_BODY다
+             * @enum {string}
+             */
+            style: "FULL_BODY" | "SPLIT";
+            /**
+             * @description 적용한 건강 목표. 회원 프로필에 없거나 모르는 값이면 MAINTAIN
+             * @enum {string}
+             */
+            healthGoal: "LOSE" | "MAINTAIN" | "GAIN";
+            /** @description 추천 루틴. 한 주에 나눠 한다 */
+            routines: components["schemas"]["RecommendedRoutineResponse"][];
         };
         ApiResponseDailyMealsResponse: {
             success?: boolean;
@@ -3695,6 +3819,57 @@ export interface operations {
             };
         };
     };
+    saveRecommendedRoutines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutineRecommendationSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description 저장한 루틴 목록. 요청 순서와 같다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseRoutineListResponse"];
+                };
+            };
+            /** @description INVALID_INPUT 또는 WORKOUT_ROUTINE_INVALID 또는 WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description UNAUTHORIZED: 인증 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description MEMBER_NOT_ONBOARDED: 온보딩 필요 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
     completeOnboarding: {
         parameters: {
             query?: never;
@@ -4442,6 +4617,61 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseWeeklyReportResponse"];
+                };
+            };
+        };
+    };
+    previewRoutineRecommendation: {
+        parameters: {
+            query: {
+                /**
+                 * @description 주당 운동 횟수
+                 * @example 3
+                 */
+                timesPerWeek: number;
+                /** @description 운동 방식. 전신 또는 분할 */
+                style: "FULL_BODY" | "SPLIT";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 추천 묶음 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseRoutineRecommendationResponse"];
+                };
+            };
+            /** @description INVALID_INPUT: 쿼리 누락·범위·형식 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description UNAUTHORIZED: 인증 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description MEMBER_NOT_ONBOARDED: 온보딩 필요 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
         };

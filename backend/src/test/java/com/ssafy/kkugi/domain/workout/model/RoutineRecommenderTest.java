@@ -178,6 +178,46 @@ class RoutineRecommenderTest {
                 });
     }
 
+    @Test
+    void 종류별_기본_목표() {
+        RecommendationGoal lose = RecommendationGoal.LOSE;
+        assertThat(RoutineRecommender.defaultSets(true, false, ExerciseRecordType.DURATION, lose))
+                .hasSize(3)
+                .containsOnly(new RecommendedSet(null, 45));
+        assertThat(RoutineRecommender.defaultSets(true, false, ExerciseRecordType.REPS, lose))
+                .hasSize(3)
+                .containsOnly(new RecommendedSet(10, null));
+        assertThat(
+                        RoutineRecommender.defaultSets(
+                                true, false, ExerciseRecordType.WEIGHT_REPS, lose))
+                .hasSize(3)
+                .containsOnly(new RecommendedSet(10, null));
+        assertThat(RoutineRecommender.defaultSets(true, true, ExerciseRecordType.DURATION, lose))
+                .containsExactly(new RecommendedSet(null, 1500));
+        assertThat(RoutineRecommender.defaultSets(false, false, ExerciseRecordType.DURATION, lose))
+                .hasSize(2)
+                .containsOnly(new RecommendedSet(null, 45));
+        assertThat(RoutineRecommender.defaultSets(false, false, ExerciseRecordType.REPS, lose))
+                .hasSize(2)
+                .containsOnly(new RecommendedSet(12, null));
+        assertThat(
+                        RoutineRecommender.defaultSets(
+                                false, false, ExerciseRecordType.WEIGHT_REPS, lose))
+                .hasSize(2)
+                .containsOnly(new RecommendedSet(12, null));
+        assertThat(RoutineRecommender.defaultSets(false, true, ExerciseRecordType.DURATION, lose))
+                .containsExactly(new RecommendedSet(null, 1500));
+    }
+
+    @Test
+    void 키로_루틴을_찾는다() {
+        assertThat(RoutineRecommender.routine("FULL_A", null).orElseThrow().name())
+                .isEqualTo("전신 A");
+        assertThat(RoutineRecommender.routine("NOPE", null)).isEmpty();
+        assertThat(RoutineRecommender.routine(null, null)).isEmpty();
+        assertThat(allRoutines().map(RecommendedRoutine::key).distinct()).hasSize(10);
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, 8})
     void 범위_밖_횟수는_거부한다(int times) {

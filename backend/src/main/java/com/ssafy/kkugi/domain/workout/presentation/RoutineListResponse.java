@@ -6,7 +6,8 @@ import java.util.List;
 
 public record RoutineListResponse(
         @Schema(
-                        description = "본인의 전체 루틴 구성. 루틴 ID 오름차순. 비어 있으면 빈 배열",
+                        description =
+                                "루틴 구성 목록. 루틴 ID 오름차순. 목록 조회는 본인의 전체 루틴이고 추천 루틴 저장은 이번에 만든 루틴만이다. 비어 있으면 빈 배열",
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 List<RoutineResponse> items) {
 

@@ -36,6 +36,7 @@ flowchart LR
 
     Member -- "온보딩 완료, 프로필 변경, 프로필 조회" --> Coaching
     Member -- "온보딩 완료" --> Growth
+    Member -- "건강 목표 조회" --> Workout
     Meal -- "섭취 칼로리, 영양소" --> Coaching
     Workout -- "소모 칼로리, 운동 기록 저장 사실, 주간 판정용 기록 조회" --> Coaching
     Coaching -- "하루·주간 목표 판정 결과" --> Growth
@@ -78,6 +79,7 @@ flowchart LR
 | Workout → Coaching | 하루 소모 칼로리, 운동 기록 저장 사실, 주간 판정용 운동 기록(종료 시각, 서버 처음 저장 시각, 전체·완료 세트 수) | 저장 사실은 이벤트 `WorkoutSessionCompleted`로 알리고, 주간 판정용 기록은 공개 조회 `WorkoutRecordQueryService.weeklyActivities`로 읽는다(S15P31E101-259). 인정 횟수 계산은 Coaching이 한다. 소모 칼로리는 조회(미구현) | 고객-공급자 | REQ-COACH-06·16, REQ-WORKOUT-25, ADR-0008, ADR-0015 | 제안 |
 | Coaching → Growth | 하루 목표 판정 결과, 주간 운동 목표 판정 결과. 달성하지 못한 경우도 알린다 | 이벤트 | 순응자, 공표된 언어 | REQ-COACH-11·16, REQ-GROWTH-06·07·13, ADR-0015 | 결정 |
 | Workout → Growth | PR 달성 | 이벤트 | 순응자 | REQ-GROWTH-09 | 초안 |
+| Member → Workout | 루틴 추천에 쓸 건강 목표 | 공개 조회 `MemberProfileQueryService.findProfile`로 읽는다(S15P31E101-489). Coaching을 거치지 않는다. Coaching이 이미 Workout을 읽어 순환이 생기기 때문이다. Workout은 건강 목표 문자열을 자기 `RecommendationGoal`로 바꾸고, 모르는 값이면 유지로 둔다 | 부패 방지 계층 | REQ-WORKOUT-32, D52 | 결정 |
 | Coaching → Workout | 다음 루틴의 점진적 과부하 조정 결정 | 미결 | 미결 | REQ-COACH-07, REQ-WORKOUT-26 | 폐기 (2026-11-02, 두 요구사항 폐기) |
 | Meal → Admin | 검수할 예측·수정 쌍(사진 인식, 모델의 예측, 회원의 최종값, 수정 여부)과 사진 | 조회. Admin이 Meal의 공개 조회를 부른다. Admin은 Meal 테이블을 직접 읽지 않는다 | 고객-공급자 | REQ-ADMIN-03·04·05, Q-ADMIN-15, ADR-0008, S15P31E101-201 | 제안 |
 | Member → infrastructure/fcm | 회원의 FCM 토큰, FCM이 거절한 토큰 버리기 | `infrastructure/fcm`이 Member 공개 조회로 회원 ID의 토큰을 읽는다. 거절된 토큰은 Member 공개 서비스로 버린다 | 고객-공급자 | REQ-MEMBER-12, ADR-0013, ADR-0022 | 제안 |
@@ -108,7 +110,7 @@ flowchart LR
 | 스트릭 리마인드 | 리마인드 조건을 Growth의 스트릭 값으로 판단하면 Coaching이 Growth에 기대게 된다. 그러면 의존이 거꾸로 흐른다. Coaching 자신의 목표 진행 상황으로 판단한다 | REQ-COACH-12, Q-COACH-12, ADR-0015 |
 | 판정 뒤에 바뀐 기록 | 판정이 끝난 날짜나 주의 기록이 늦게 도착하거나 고쳐지거나 삭제되면 Coaching이 다시 판정할지와 판정 결과를 Growth가 어떻게 반영할지를 정해야 한다 | Q-COACH-11, Q-GROWTH-13, Q-MEAL-10, Q-WORKOUT-21 |
 | 소모 칼로리의 기준 값 | Coaching이 소모 칼로리를 조회로 읽을지, 다른 경로로 받을지 정해야 한다. 기준 값은 하나만 둔다 | REQ-COACH-06 |
-| 루틴 추천 | AI를 쓰지 않고 미리 만든 묶음을 고른다(2026-11-03). Workout이 Member의 건강 목표를 읽는 방식은 S15P31E101-489에서 정한다 | REQ-WORKOUT-32, D52·D53 |
+| 루틴 추천 | AI를 쓰지 않고 미리 만든 묶음을 고른다(2026-11-03). Workout은 Member 공개 조회로 건강 목표를 읽는다(S15P31E101-489) | REQ-WORKOUT-32, D52·D53 |
 | 알림을 받을 기기 | 경로를 정했다(S15P31E101-360). 보내는 컨텍스트는 자기 발송 포트만 안다. 회원이 종류별로 알림을 끄는 설정(Q-COACH-13, Q-MEAL-15)을 어디에 둘지는 아직 정하지 않았다 | REQ-COACH-12, REQ-MEAL-14, REQ-MEMBER-12 |
 
 표 칸에 담지 못한 설명은 다음과 같다. 항목 이름은 표의 `지점` 칸과 같다.

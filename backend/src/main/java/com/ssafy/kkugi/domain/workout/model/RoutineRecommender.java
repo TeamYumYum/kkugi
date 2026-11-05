@@ -16,6 +16,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -27,6 +29,7 @@ public final class RoutineRecommender {
 
     private static final Template FULL_A =
             strength(
+                    "FULL_A",
                     "전신 A",
                     base("0122", LOWER_BODY),
                     base("0042", CHEST),
@@ -36,6 +39,7 @@ public final class RoutineRecommender {
                     accessory("0291", CORE, REPS));
     private static final Template FULL_B =
             strength(
+                    "FULL_B",
                     "전신 B",
                     base("0118", LOWER_BODY),
                     base("0061", CHEST),
@@ -45,6 +49,7 @@ public final class RoutineRecommender {
                     accessory("0021", CORE, REPS));
     private static final Template FULL_C =
             strength(
+                    "FULL_C",
                     "전신 C",
                     base("0127", LOWER_BODY),
                     base("0066", CHEST),
@@ -54,6 +59,7 @@ public final class RoutineRecommender {
                     accessory("0113", CORE, DURATION));
     private static final Template UPPER_A =
             strength(
+                    "UPPER_A",
                     "상체 A",
                     base("0042", CHEST),
                     base("0025", BACK),
@@ -63,6 +69,7 @@ public final class RoutineRecommender {
                     accessory("0205", ARM, WEIGHT_REPS));
     private static final Template UPPER_B =
             strength(
+                    "UPPER_B",
                     "상체 B",
                     base("0061", CHEST),
                     base("0026", BACK),
@@ -72,6 +79,7 @@ public final class RoutineRecommender {
                     accessory("0206", ARM, WEIGHT_REPS));
     private static final Template LOWER_A =
             strength(
+                    "LOWER_A",
                     "하체 A",
                     base("0122", LOWER_BODY),
                     base("0118", LOWER_BODY),
@@ -82,6 +90,7 @@ public final class RoutineRecommender {
     // 시드는 바벨 데드리프트(0099)를 등 운동으로 분류한다
     private static final Template LOWER_B =
             strength(
+                    "LOWER_B",
                     "하체 B",
                     base("0127", LOWER_BODY),
                     base("0099", BACK),
@@ -91,6 +100,7 @@ public final class RoutineRecommender {
                     accessory("0021", CORE, REPS));
     private static final Template PUSH =
             strength(
+                    "PUSH",
                     "밀기",
                     base("0042", CHEST),
                     base("0012", SHOULDER),
@@ -100,6 +110,7 @@ public final class RoutineRecommender {
                     accessory("0205", ARM, WEIGHT_REPS));
     private static final Template PULL =
             strength(
+                    "PULL",
                     "당기기",
                     base("0097", BACK),
                     base("0026", BACK),
@@ -110,6 +121,7 @@ public final class RoutineRecommender {
     // 코어 종목은 플랜 표에 기본·보조 구분이 없어 보조 휴식(60초)을 쓴다
     private static final Template CARDIO_CORE =
             new Template(
+                    "CARDIO_CORE",
                     "유산소·코어",
                     List.of(
                             cardio("9002", null),
@@ -117,6 +129,20 @@ public final class RoutineRecommender {
                             accessory("0021", CORE, REPS),
                             accessory("0113", CORE, DURATION),
                             cardio("9003", 10)));
+
+    private static final Map<String, Template> TEMPLATES =
+            Stream.of(
+                            FULL_A,
+                            FULL_B,
+                            FULL_C,
+                            UPPER_A,
+                            UPPER_B,
+                            LOWER_A,
+                            LOWER_B,
+                            PUSH,
+                            PULL,
+                            CARDIO_CORE)
+                    .collect(Collectors.toUnmodifiableMap(Template::key, t -> t));
 
     private RoutineRecommender() {}
 
@@ -132,9 +158,38 @@ public final class RoutineRecommender {
         }
         Objects.requireNonNull(style, "style");
         RecommendationGoal rule = goal == null ? RecommendationGoal.MAINTAIN : goal;
-        return pack(timesPerWeek, style).stream()
+        return pack(timesPerWeek, appliedStyle(timesPerWeek, style)).stream()
                 .map(e -> e.getKey().toRoutine(e.getValue(), rule))
                 .toList();
+    }
+
+    /** 분할 1·2회 묶음은 전신과 같으므로 전신으로 적용한다(D53). */
+    public static WorkoutStyle appliedStyle(int timesPerWeek, WorkoutStyle style) {
+        return style == WorkoutStyle.SPLIT && timesPerWeek <= 2 ? WorkoutStyle.FULL_BODY : style;
+    }
+
+    /** 키로 루틴 하나를 만든다. 주당 횟수는 1이다. 모르는 키면 비어 있다. */
+    public static Optional<RecommendedRoutine> routine(String key, RecommendationGoal goal) {
+        RecommendationGoal rule = goal == null ? RecommendationGoal.MAINTAIN : goal;
+        return Optional.ofNullable(key).map(TEMPLATES::get).map(t -> t.toRoutine(1, rule));
+    }
+
+    /**
+     * 자리(기본·보조)와 운동 종류(유산소 부위 여부 + 기록 방식)의 기본 세트 목표다(D52). 추천 자리에 다른 종류의 운동을 넣을 때 쓴다. 유산소는 1세트에 건강
+     * 목표의 유산소 시간이다.
+     */
+    public static List<RecommendedSet> defaultSets(
+            boolean base, boolean cardio, ExerciseRecordType recordType, RecommendationGoal goal) {
+        if (cardio) {
+            return List.of(new RecommendedSet(null, goal.getCardioMinutes() * 60));
+        }
+        int setCount = base ? goal.getBaseSets() : goal.getAccessorySets();
+        if (recordType == DURATION) {
+            return Collections.nCopies(
+                    setCount, new RecommendedSet(null, DURATION_SECONDS_PER_SET));
+        }
+        int reps = base ? RecommendationGoal.BASE_REPS : RecommendationGoal.ACCESSORY_REPS;
+        return Collections.nCopies(setCount, new RecommendedSet(reps, null));
     }
 
     private static List<Map.Entry<Template, Integer>> pack(int timesPerWeek, WorkoutStyle style) {
@@ -167,9 +222,7 @@ public final class RoutineRecommender {
                     };
             case SPLIT ->
                     switch (timesPerWeek) {
-                        case 1 -> List.of(Map.entry(FULL_A, 1));
-                        // 분할 2·3회도 각 부위를 주 2회 운동하도록 전신을 섞는다(D53)
-                        case 2 -> List.of(Map.entry(FULL_A, 1), Map.entry(FULL_B, 1));
+                        // 분할 1·2회는 appliedStyle이 전신으로 바꾼다. 3회도 각 부위 주 2회가 되도록 전신을 섞는다(D53)
                         case 3 ->
                                 List.of(
                                         Map.entry(UPPER_A, 1),
@@ -198,9 +251,11 @@ public final class RoutineRecommender {
     }
 
     /** 근력 루틴은 끝에 러닝머신을 둔다(D52). */
-    private static Template strength(String name, Slot... slots) {
+    private static Template strength(String key, String name, Slot... slots) {
         return new Template(
-                name, Stream.concat(Stream.of(slots), Stream.of(cardio("9001", null))).toList());
+                key,
+                name,
+                Stream.concat(Stream.of(slots), Stream.of(cardio("9001", null))).toList());
     }
 
     /** 기본 운동은 무게·횟수 종목이고 휴식 120초, 10회다(D52, D53). */
@@ -218,10 +273,10 @@ public final class RoutineRecommender {
         return new Slot(sourceId, CARDIO, DURATION, false, 0, minutes);
     }
 
-    private record Template(String name, List<Slot> slots) {
+    private record Template(String key, String name, List<Slot> slots) {
         RecommendedRoutine toRoutine(int timesPerWeek, RecommendationGoal goal) {
             return new RecommendedRoutine(
-                    name, timesPerWeek, slots.stream().map(s -> s.toExercise(goal)).toList());
+                    key, name, timesPerWeek, slots.stream().map(s -> s.toExercise(goal)).toList());
         }
     }
 
@@ -233,38 +288,24 @@ public final class RoutineRecommender {
             int restSeconds,
             Integer cardioMinutes) {
         RecommendedExercise toExercise(RecommendationGoal goal) {
-            int setCount = base ? goal.getBaseSets() : goal.getAccessorySets();
-            List<RecommendedSet> sets;
-            if (bodyPart == CARDIO) {
-                int minutes = cardioMinutes == null ? goal.getCardioMinutes() : cardioMinutes;
-                sets = List.of(new RecommendedSet(null, minutes * 60));
-            } else if (recordType == DURATION) {
-                sets =
-                        Collections.nCopies(
-                                setCount, new RecommendedSet(null, DURATION_SECONDS_PER_SET));
-            } else {
-                sets =
-                        Collections.nCopies(
-                                setCount,
-                                new RecommendedSet(
-                                        base
-                                                ? RecommendationGoal.BASE_REPS
-                                                : RecommendationGoal.ACCESSORY_REPS,
-                                        null));
-            }
-            return new RecommendedExercise(sourceId, bodyPart, recordType, restSeconds, sets);
+            List<RecommendedSet> sets =
+                    cardioMinutes != null
+                            ? List.of(new RecommendedSet(null, cardioMinutes * 60))
+                            : defaultSets(base, bodyPart == CARDIO, recordType, goal);
+            return new RecommendedExercise(sourceId, bodyPart, recordType, base, restSeconds, sets);
         }
     }
 
-    /** 추천 루틴 하나와 주당 횟수. */
+    /** 추천 루틴 하나와 주당 횟수. 키는 루틴마다 고정이다(FULL_A … CARDIO_CORE). */
     public record RecommendedRoutine(
-            String name, int timesPerWeek, List<RecommendedExercise> exercises) {}
+            String key, String name, int timesPerWeek, List<RecommendedExercise> exercises) {}
 
     /** 루틴 안의 종목. 부위와 기록 방식은 시드와 맞춰 둔 기대값이다. */
     public record RecommendedExercise(
             String sourceId,
             BodyPart bodyPart,
             ExerciseRecordType recordType,
+            boolean base,
             int restSeconds,
             List<RecommendedSet> sets) {}
 
