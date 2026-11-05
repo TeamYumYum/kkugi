@@ -20,6 +20,9 @@ spring:
       port: 6379
 
 kkugi:
+  scheduler-lock:
+    # 테스트는 같은 컨텍스트에서 작업을 여러 번 부른다. 최소 잠금을 두면 서버 시작 실행 뒤 30초 동안 같은 작업이 건너뛰어진다(S15P31E101-509)
+    lock-at-least-for: PT0S
   coaching:
     last-meal:
       batch-enabled: false

@@ -601,6 +601,14 @@ erDiagram
 | `WeeklyWorkoutGoalJudged` | `weekly_workout_judgment` | `growth_weekly_judgment`, `growth_record` 운동 스트릭 |
 | `MemberWithdrawn` | `member.status`·`deactivated_at`(닉네임·온보딩 시각 비움), `member_profile`·`social_account` 삭제 | Meal: `meal_photo_recognition`·사진 `meal`의 `member_id`를 null로, 사진 없는 `meal`·`meal_item` 삭제(3장). Workout: 운동 기록·루틴·일정 삭제(4장). Coaching: `program`·`daily_goal`·`weight_record`·`weekly_workout_goal`·`weekly_workout_judgment` 삭제(5장). Growth: 네 테이블 삭제(6장) |
 
+### 공통 테이블
+
+어느 컨텍스트에도 속하지 않는 테이블이다. 백엔드 공통 담당이 소유한다.
+
+| 테이블 | 용도 | 비고 |
+|---|---|---|
+| `shedlock` | 정해진 시각 작업의 잠금. 작업 이름(`name`)당 한 행이고, 서버 여러 대 중 한 대만 그 작업을 돌린다(S15P31E101-509) | ShedLock이 칸을 정해서 스키마 규칙의 예외다. 기본 키가 `id`가 아니라 `name`이다. `lock_until`·`locked_at`은 DB 시계의 UTC 값이다. 잠금을 손으로 풀 때는 행을 지우지 않고 `lock_until`을 과거로 바꾼다 |
+
 ## 9. 미결
 
 | 항목 | 결정자 | 기한 |

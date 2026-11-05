@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.coaching.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -21,16 +22,27 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class WeeklyWorkoutJudgmentScheduler {
 
+    /** 정기 실행의 잠금 이름. 서버가 여러 대여도 한 대만 돌린다(S15P31E101-509). */
+    static final String LOCK = "coaching.weekly-workout-judgment";
+
+    /**
+     * 서버 시작 실행의 잠금 이름. 정기 실행과 나눈다. 같은 이름이면 정기 시각 30초 전 안에 시작한 서버의 최소 잠금이 그 회차의 정기 실행을 막는다(리뷰 U1).
+     * 시작 실행과 정기 실행이 겹치면 작업 자체가 이미 한 것을 건너뛰므로 한 번만 남는다.
+     */
+    static final String STARTUP_LOCK = LOCK + ".startup";
+
     static final String CRON = "0 1 0 * * *";
     static final String ZONE = "Asia/Seoul";
 
     private final WeeklyWorkoutJudgmentService judgmentService;
 
+    @SchedulerLock(name = LOCK)
     @Scheduled(cron = CRON, zone = ZONE)
     public void atWeekClose() {
         run();
     }
 
+    @SchedulerLock(name = STARTUP_LOCK)
     @EventListener(ApplicationReadyEvent.class)
     public void onStartup() {
         run();

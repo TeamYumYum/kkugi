@@ -49,6 +49,9 @@ dependencies {
         exclude group: 'software.amazon.awssdk', module: 'netty-nio-client'
     }
     implementation 'software.amazon.awssdk:url-connection-client'
+    // 정해진 시각 작업 잠금(S15P31E101-509). 블루그린 전환 중 두 인스턴스가 같은 작업을 한 번만 돌린다. 잠금은 업무 DB의 shedlock 테이블에 둔다
+    implementation 'net.javacrumbs.shedlock:shedlock-spring:7.10.1'
+    implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.10.1'
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
     runtimeOnly 'com.mysql:mysql-connector-j'

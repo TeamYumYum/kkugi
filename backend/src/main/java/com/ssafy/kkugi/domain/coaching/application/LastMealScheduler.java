@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.coaching.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -15,8 +16,13 @@ import org.springframework.stereotype.Component;
         havingValue = "true",
         matchIfMissing = true)
 public class LastMealScheduler {
+
+    /** 작업 잠금 이름. 서버가 여러 대여도 한 대만 돌린다(S15P31E101-509). */
+    static final String LOCK = "coaching.last-meal";
+
     private final LastMealBatch batch;
 
+    @SchedulerLock(name = LOCK, lockAtMostFor = "PT50S")
     @Scheduled(cron = "0 * * * * *", zone = "Asia/Seoul")
     public void everyMinute() {
         try {
