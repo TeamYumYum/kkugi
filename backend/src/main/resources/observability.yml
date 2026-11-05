@@ -2,6 +2,12 @@
 # import한 파일이 import한 쪽보다 우선하므로 여기 값을 application.yml에서 덮어쓰지 않는다.
 # 관리 포트(management.server.port)는 배포 배선이라 main application.yml에 둔다.
 
+spring:
+  datasource:
+    hikari:
+      # 커넥션을 2초 넘게 반환하지 않으면 빌린 코드 위치(stack trace)를 WARN으로 남긴다(S15P31E101-523).
+      leak-detection-threshold: 2000
+
 management:
   endpoints:
     web:
