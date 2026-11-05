@@ -525,7 +525,8 @@
     }
   },
   "hooks": {
-    "python": "python"
+    "python": "python",
+    "stop_timeout_sec": 600
   },
   "telemetry": {
     "endpoint": "https://kkugi-obs.duckdns.org"
