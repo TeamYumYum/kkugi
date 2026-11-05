@@ -1,6 +1,13 @@
 package com.nyamnyam.feature.growth.ui.growthhome
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -8,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.growth.data.model.GrowthSamples
 import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
@@ -194,5 +203,49 @@ class GrowthHomeScreenTest {
         composeRule.onNodeWithText("좋아요").performClick()
 
         assertEquals(1, dismissed)
+    }
+
+    /** 플랜 S15P31E101-461 T11. 다른 기능이 꽂는 카드 자리가 성장 홈 위쪽에 그려진다. growth는 카드 내용을 모른다(설계 결정 D2) */
+    @Test
+    fun topCardSlot_rendered() {
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    uiState = GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()),
+                    onRefresh = {},
+                    topCard = { modifier -> Text("꽂힌 카드", modifier) },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("꽂힌 카드").assertExists()
+    }
+
+    /**
+     * 플랜 S15P31E101-461 T11(리뷰 W2로 기대값 변경). 카드가 아무것도 그리지 않으면 자리도 간격을 더하지 않는다.
+     * 높이 0인 카드를 꽂았을 때보다 다음 내용이 정확히 간격 하나만큼 위에 있어야 한다
+     */
+    @Test
+    fun emptyTopCard_addsNoGap() {
+        var probe by mutableStateOf(true)
+        var gap = 0.dp
+        composeRule.setContent {
+            GTheme {
+                gap = GTheme.spacing.gap
+                GGrowthHomeScreen(
+                    uiState = GrowthHomeUiState(content = null),
+                    onRefresh = {},
+                    topCard = { modifier -> if (probe) Box(modifier.height(0.dp)) },
+                )
+            }
+        }
+        val loading = "성장 기록을 불러오는 중이에요"
+        val withProbe = composeRule.onNodeWithContentDescription(loading).getUnclippedBoundsInRoot().top
+
+        probe = false
+        composeRule.waitForIdle()
+        val withoutCard = composeRule.onNodeWithContentDescription(loading).getUnclippedBoundsInRoot().top
+
+        assertEquals(gap.value, (withProbe - withoutCard).value, 0.5f)
     }
 }

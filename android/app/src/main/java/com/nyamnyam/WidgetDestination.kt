@@ -89,6 +89,11 @@ internal class PendingWidgetDestination {
         }
     }
 
+    /** 이미 경로로 바뀐 목적지를 받는다. 알림 탭의 주간 리포트가 쓴다([PushDestination], S15P31E101-461 D11). null이면 이전 목적지를 그대로 둔다 */
+    fun offerRoute(value: String?) {
+        value?.let { route = it }
+    }
+
     /** 지금 열어야 할 경로. 열 때가 아니면 null이고 목적지는 남는다. 내주거나 버리면 비운다 */
     fun take(
         authState: AuthState,

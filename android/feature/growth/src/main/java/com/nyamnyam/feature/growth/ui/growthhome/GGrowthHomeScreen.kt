@@ -190,6 +190,7 @@ fun GGrowthHomeScreen(
     onNewsDismissed: () -> Unit = {},
     onOpenBadges: () -> Unit = {},
     onBack: () -> Unit = {},
+    topCard: @Composable (Modifier) -> Unit = {},
 ) {
     var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
     val content = uiState.content
@@ -205,6 +206,9 @@ fun GGrowthHomeScreen(
             // 앱바 제목에는 heading 표식을 두지 않는다. GAppBar의 Row에 걸면 뒤로가기 버튼까지 한 노드로 합쳐져
             // 화면 읽기 도구가 뒤로가기를 따로 누를 수 없다. 제목만 표시하려면 :designsystem을 고쳐야 한다
             GAppBar("성장 길", onBack = onBack)
+            // 다른 기능이 성장 탭 위쪽에 꽂는 카드 자리(S15P31E101-461 D2). 무엇을 꽂을지는 :app이 정하고 growth는 내용을 모른다.
+            // 감싸는 레이아웃 없이 바로 부른다. 카드가 아무것도 그리지 않으면 자식이 생기지 않아 간격도 늘지 않는다(리뷰 W2)
+            topCard(Modifier.padding(horizontal = GTheme.spacing.gutter))
             val density = LocalDensity.current
             var belowHeight by remember { mutableStateOf<Dp?>(null) }
             var calloutHeight by remember { mutableStateOf(0.dp) }

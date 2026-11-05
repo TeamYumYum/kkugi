@@ -11,11 +11,16 @@ enum class PushDestination(
 
 /** 알림을 화면에 게시한다. 같은 [key]의 알림은 덮어쓴다. 구현은 :app에 있고(알림 아이콘과 문구가 :app 리소스에 있다) 테스트는 가짜 구현을 넣는다 */
 interface PushNotificationPoster {
+    /**
+     * @param destination 알림을 눌렀을 때 열 화면(마지막 끼니 알림은 홈)
+     * @param extras 예약 필드를 뺀 나머지 데이터. 알림을 눌렀을 때 열 화면을 정하는 데 쓴다(예: 주간 리포트의 `weekStartDate`, S15P31E101-461 D9)
+     */
     fun post(
         key: String,
         title: String,
         body: String,
         destination: PushDestination? = null,
+        extras: Map<String, String> = emptyMap(),
     )
 }
 
@@ -48,6 +53,7 @@ class PushMessagePresenter(
             title = title,
             body = data[BODY].orEmpty(),
             destination = if (data[TYPE] == "LAST_MEAL") PushDestination.HOME else null,
+            extras = data - RESERVED,
         )
     }
 
@@ -57,5 +63,8 @@ class PushMessagePresenter(
         const val TITLE = "title"
         const val BODY = "body"
         const val TYPE = "type"
+
+        /** 게시 판단과 목적지에 쓰는 필드. 나머지는 [PushNotificationPoster.post]의 extras로 넘긴다 */
+        private val RESERVED = setOf(MEMBER_ID, KEY, TITLE, BODY, TYPE)
     }
 }

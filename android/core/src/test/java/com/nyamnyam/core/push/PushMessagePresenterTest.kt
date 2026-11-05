@@ -94,6 +94,27 @@ class PushMessagePresenterTest {
             assertTrue(poster.posted.isEmpty())
         }
 
+    /** 플랜 S15P31E101-461 T12. 예약 필드를 뺀 나머지 데이터를 extras로 넘긴다(설계 결정 D9) */
+    @Test
+    fun passesExtras() =
+        runTest {
+            presenter(current = 7).present(
+                message(key = "WEEKLY_REPORT:2026-11-09") + ("weekStartDate" to "2026-11-09"),
+            )
+
+            assertEquals(listOf(mapOf("weekStartDate" to "2026-11-09")), poster.extras)
+        }
+
+    /** 플랜 S15P31E101-461 T13. extras가 있어도 다른 회원의 알림은 게시하지 않는다(기존 규칙 유지) */
+    @Test
+    fun otherMember_notPosted() =
+        runTest {
+            presenter(current = 7).present(message(memberId = "8") + ("weekStartDate" to "2026-11-09"))
+
+            assertTrue(poster.posted.isEmpty())
+            assertTrue(poster.extras.isEmpty())
+        }
+
     private data class Posted(
         val key: String,
         val title: String,
@@ -103,14 +124,17 @@ class PushMessagePresenterTest {
 
     private class RecordingPoster : PushNotificationPoster {
         val posted = mutableListOf<Posted>()
+        val extras = mutableListOf<Map<String, String>>()
 
         override fun post(
             key: String,
             title: String,
             body: String,
             destination: PushDestination?,
+            extras: Map<String, String>,
         ) {
             posted += Posted(key, title, body, destination)
+            this.extras += extras
         }
     }
 }

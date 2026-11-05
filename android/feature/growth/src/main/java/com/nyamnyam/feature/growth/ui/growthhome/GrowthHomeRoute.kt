@@ -24,6 +24,8 @@ fun GrowthHomeRoute(
     onOpenBadges: () -> Unit = {},
     viewModel: GrowthHomeViewModel = hiltViewModel(),
     onBack: () -> Unit = {},
+    // 성장 홈 위쪽 카드 자리. 받은 Modifier(좌우 여백)를 카드에 그대로 쓴다. 그릴 것이 없으면 아무것도 내지 않는다(S15P31E101-461 D2, 리뷰 W2)
+    topCard: @Composable (Modifier) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val openBadges = {
@@ -42,6 +44,7 @@ fun GrowthHomeRoute(
             onNewsDismissed = viewModel::onNewsDismissed,
             modifier = modifier,
             onBack = onBack,
+            topCard = topCard,
         )
         uiState.earnedBadge?.let { badge ->
             key(badge.code) {

@@ -52,6 +52,16 @@ class MainActivity : ComponentActivity() {
                 incoming = intent?.getStringExtra(HomeWidgetDestination.EXTRA),
             ),
         )
+        // 알림을 눌러 열었으면 그 주 리포트를 연다. 위젯과 같이 복원 때는 저장한 경로만, 최근 앱 화면 진입 때는 무시한다(S15P31E101-461 D11)
+        widgetDestination.offerRoute(
+            PushDestination.initialRoute(
+                savedRoute = savedInstanceState?.getString(PENDING_WIDGET_ROUTE),
+                restored = savedInstanceState != null,
+                fromHistory = intent?.flags?.and(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0,
+                destination = intent?.getStringExtra(PushDestination.EXTRA_DESTINATION),
+                weekStartDate = intent?.getStringExtra(PushDestination.EXTRA_WEEK_START_DATE),
+            ),
+        )
         setContent {
             val authState by authSession.state.collectAsState()
             // 시작 화면을 건너뛴 복원(프로세스 재생성)에서도 토큰이 없으면 로그인으로 가도록 처음 한 번 읽는다
@@ -77,12 +87,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** 앱이 떠 있을 때 위젯을 누르면 같은 화면이 Intent를 받는다(launchMode singleTop) */
+    /** 앱이 떠 있을 때 위젯이나 주간 리포트 알림을 누르면 같은 화면이 Intent를 받는다(launchMode singleTop) */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         widgetDestination.offer(intent.getStringExtra(HomeWidgetDestination.EXTRA))
+        widgetDestination.offerRoute(pushRouteOf(intent))
     }
+
+    private fun pushRouteOf(intent: Intent): String? =
+        PushDestination.routeOf(
+            destination = intent.getStringExtra(PushDestination.EXTRA_DESTINATION),
+            weekStartDate = intent.getStringExtra(PushDestination.EXTRA_WEEK_START_DATE),
+        )
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(PENDING_WIDGET_ROUTE, widgetDestination.savedValue)

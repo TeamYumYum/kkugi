@@ -35,6 +35,9 @@ import com.nyamnyam.designsystem.component.KkugiTab
 import com.nyamnyam.designsystem.g.GBottomBar
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
+import com.nyamnyam.feature.coaching.ui.weeklyreport.WeeklyReportCardRoute
+import com.nyamnyam.feature.coaching.ui.weeklyreport.WeeklyReportNavigation
+import com.nyamnyam.feature.coaching.ui.weeklyreport.WeeklyReportRoute
 import com.nyamnyam.feature.coaching.ui.weightrecord.WeightRecordRoute
 import com.nyamnyam.feature.growth.ui.badges.BadgeCollectionNavigation
 import com.nyamnyam.feature.growth.ui.badges.BadgeCollectionRoute
@@ -510,6 +513,23 @@ private fun NyamNavGraph(
                 onOpenDietStreak = { navController.navigateFrom(entry, StreakDetailNavigation.DIET_ROUTE) },
                 onOpenWorkoutStreak = { navController.navigateFrom(entry, StreakDetailNavigation.WORKOUT_ROUTE) },
                 onOpenBadges = { navController.navigateFrom(entry, BadgeCollectionNavigation.ROUTE) },
+                onBack = { navController.popBackStackFrom(entry) },
+                // 주간 리포트 카드는 coaching 것이다. growth는 자리만 두고 :app이 꽂는다(S15P31E101-461 D2·D3)
+                topCard = { cardModifier ->
+                    WeeklyReportCardRoute(
+                        onOpen = { week -> navController.navigateFrom(entry, WeeklyReportNavigation.route(week)) },
+                        modifier = cardModifier,
+                    )
+                },
+            )
+        }
+        // 주간 리포트(REQ-COACH-09). 성장 탭 카드와 주간 리포트 알림에서 들어온다(S15P31E101-461). 탭 루트가 아니라 탭 바가 숨는다
+        composable(
+            route = WeeklyReportNavigation.ROUTE,
+            arguments = listOf(navArgument(WeeklyReportNavigation.ARG_WEEK_START_DATE) { type = NavType.StringType }),
+        ) { entry ->
+            WeeklyReportRoute(
+                weekStartDate = requireNotNull(entry.arguments?.getString(WeeklyReportNavigation.ARG_WEEK_START_DATE)),
                 onBack = { navController.popBackStackFrom(entry) },
             )
         }
