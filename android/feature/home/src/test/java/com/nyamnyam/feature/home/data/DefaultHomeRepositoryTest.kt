@@ -99,6 +99,29 @@ class DefaultHomeRepositoryTest {
         }
 
     @Test
+    fun streaksCarryEarnedBadgeCount() =
+        runTest {
+            val badges =
+                (1..10).joinToString(",") { index ->
+                    val earnedAt = if (index % 2 == 0) "\"2026-10-21T12:05:00+09:00\"" else "null"
+                    """{"code":"DIET_$index","name":"식단 $index","description":"식단 기록",
+                    "category":"DIET","conditionKind":"STREAK_DAYS","threshold":$index,"earnedAt":$earnedAt}"""
+                }
+            val body = ongoingBody.replace("\"badges\":[]", "\"badges\":[$badges]")
+            val response = NetworkJson.decodeFromString<ApiResponseGrowthSummaryResponse>(body)
+            assertEquals(10, requireNotNull(response.data).badges.size)
+            val repository = DefaultHomeRepository(FakeGrowthService { Response.success(response) }, unusedCoaching, lunchTime)
+
+            val streaks = repository.loadStreaks()
+
+            assertEquals(5, streaks.earnedBadgeCount)
+            assertEquals(
+                HomeStreaks(started = true, dietDays = 7, workoutWeeks = 2, loadedAt = lunchTime.instant(), earnedBadgeCount = 5),
+                streaks,
+            )
+        }
+
+    @Test
     fun propagatesApiExceptionCode() =
         runTest {
             val offline = DefaultHomeRepository(FakeGrowthService { throw IOException("연결 끊김") }, unusedCoaching, lunchTime)
