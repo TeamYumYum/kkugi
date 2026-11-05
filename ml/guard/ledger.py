@@ -40,6 +40,8 @@ FIELDS = frozenset({
     "leader_start", "signals", "remaining_pids", "result_sha", "command_exit",
     # 기동 때 인정한 차단 행의 규칙 SHA와 차단 키 투영 SHA(S15P31E101-480)
     "block_rules_sha", "block_keys_sha",
+    # 실행 중 GPU1에서 발견한 자기 세션 PID(S15P31E101-512)
+    "gpu1_own_pids",
 })
 REQUIRED = ("run_id", "stage")
 RESUME_KEYS = ("ckpt_sha", "config_sha", "manifest_sha", "rng_sha", "packages_sha", "code_commit")

@@ -74,12 +74,143 @@ def test_cuda_env_guard(launch_env):
     assert len(fields["code_commit"]) == 40 and fields["config_sha"] == sha256_file(launch_env["config"])
     assert len(fields["packages_sha"]) == 64
 
-    def busy_gpu1(args):
-        return idle_smi(args) if args[0].startswith("--query-gpu") else "GPU-bbbb, 4242\n"
+    assert launch_env["calls"][0]["env"]["CUDA_VISIBLE_DEVICES"] == "0"
 
+
+def smi_with(apps: str, gpus: str = "0, GPU-aaaa\n1, GPU-bbbb\n"):
+    """GPU 목록과 계산 작업 목록을 돌려주는 합성 nvidia-smi."""
+    return lambda args: gpus if args[0].startswith("--query-gpu") else apps
+
+
+def start_with_smi(launch_env, smi, env=None):
+    return gpu_launch.start("g-a1", ["python", "train.py"], "S4", 3600, launch_env["manifest"],
+                            launch_env["tmp"] / "frozen.json", launch_env["tmp"] / "log.txt", launch_env["ledger"],
+                            {"rules": base_rules(), "rules_sha": RULES_SHA, "rules_commit": "c" * 40},
+                            launch_env["config"], env=env or {"CUDA_VISIBLE_DEVICES": "0"}, smi=smi,
+                            launcher=lambda run_id, command, timeout_seconds, log_path, ledger, fields, env=None:
+                            launch_env["calls"].append({"run_id": run_id, "fields": fields, "env": env}) or fields)
+
+
+def test_gpu1_other_process_allowed(launch_env):
+    """512 T1: GPU1에 다른 팀 PID가 있어도 GPU0이 비었으면 기동한다."""
+    smi = smi_with("GPU-bbbb, 4242\n")
+    gpu_launch.check_gpus(smi)
+    start_with_smi(launch_env, smi)
+    assert len(launch_env["calls"]) == 1
+
+
+@pytest.mark.parametrize("apps", ["GPU-aaaa, 5151\n", "GPU-aaaa, 5151\nGPU-bbbb, 4242\n"])
+def test_gpu0_busy_rejected(launch_env, apps):
+    """512 T2: GPU0에 계산 작업이 있으면 GPU1 상태와 무관하게 코드 7이고, 기동 행이 늘지 않는다."""
+    before = len(launch_env["ledger"].rows())
     with pytest.raises(GuardError) as e:
-        gpu_launch.check_gpus(busy_gpu1)
+        start_with_smi(launch_env, smi_with(apps))
+    assert e.value.code == GPU_ENV_REJECTED and "GPU0" in str(e.value) and "5151" in str(e.value)
+    assert launch_env["calls"] == [] and len(launch_env["ledger"].rows()) == before
+
+
+def test_gpu0_missing_rejected(launch_env):
+    """512 T3: GPU 목록에 GPU0이 없으면 코드 7이다."""
+    with pytest.raises(GuardError) as e:
+        start_with_smi(launch_env, smi_with("", gpus="1, GPU-bbbb\n"))
+    assert e.value.code == GPU_ENV_REJECTED and "GPU0" in str(e.value)
+    assert launch_env["calls"] == []
+
+
+@pytest.mark.parametrize("value", [None, "1", "0,1", " 0"])
+def test_cuda_env_rejected_even_if_gpu1_busy(launch_env, value):
+    """512 T4: GPU1에 다른 PID가 있어도 CUDA_VISIBLE_DEVICES가 정확히 0이 아니면 코드 7이다."""
+    env = {} if value is None else {"CUDA_VISIBLE_DEVICES": value}
+    with pytest.raises(GuardError) as e:
+        start_with_smi(launch_env, smi_with("GPU-bbbb, 4242\n"), env=env or {"X": "1"})
     assert e.value.code == GPU_ENV_REJECTED
+    assert launch_env["calls"] == []
+
+
+def test_unknown_uuid_ignored():
+    """512 T5: GPU 목록에 없는 UUID의 작업은 GPU0 판정에 쓰지 않는다."""
+    gpu_launch.check_gpus(smi_with("GPU-zzzz, 6161\n"))
+
+
+def test_smi_failure_rejected(launch_env, monkeypatch):
+    """512 T6: nvidia-smi 호출이 실패하면 코드 7이고 기동하지 않는다."""
+    real_run = subprocess.run
+
+    def broken(cmd, *args, **kwargs):
+        if cmd[0] == "nvidia-smi":
+            raise OSError("nvidia-smi 없음")
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(gpu_launch.subprocess, "run", broken)
+    with pytest.raises(GuardError) as e:
+        start_with_smi(launch_env, gpu_launch.run_smi)
+    assert e.value.code == GPU_ENV_REJECTED
+    assert launch_env["calls"] == []
+
+
+def test_status_records_own_gpu1_pids(launch_env, monkeypatch):
+    """512 T9: 실행 중 status는 GPU1의 자기 세션 PID만 응답과 원장 gpu_check 행에 남긴다. 다른 팀 PID는 남기지 않는다."""
+    ledger = launch_env["ledger"]
+    ledger.append({"run_id": "g-run", "stage": "gpu_start", "started_at": now(), "pid": 7000, "pgid": 7000, "sid": 7000,
+                   "leader_start": 1, "log_path": str(launch_env["tmp"] / "run.log"), "timeout_seconds": 3600,
+                   "budget_stage": "S4"})
+    monkeypatch.setattr(gpu_launch, "own_session_processes", lambda started: {7000: 7000, 7001: 7000})
+
+    rows = len(ledger.rows())
+    other_only = gpu_launch.status(ledger, "g-run", smi=smi_with("GPU-aaaa, 7001\nGPU-bbbb, 4242\n"))
+    assert other_only["state"] == "running" and other_only["gpu1_own_pids"] == []
+    assert len(ledger.rows()) == rows
+
+    own = gpu_launch.status(ledger, "g-run", smi=smi_with("GPU-bbbb, 4242\nGPU-bbbb, 7001\n"))
+    assert own["gpu1_own_pids"] == [7001]
+    last = ledger.rows()[-1]
+    assert last["stage"] == "gpu_check" and last["gpu1_own_pids"] == [7001] and "4242" not in json.dumps(last)
+    assert gpu_launch.open_runs(ledger.rows()) == ["g-run"]
+
+    def broken(args):
+        raise GuardError(GPU_ENV_REJECTED, "nvidia-smi로 GPU 상태를 확인하지 못했다")
+
+    rows = len(ledger.rows())
+    failed = gpu_launch.status(ledger, "g-run", smi=broken)
+    assert failed["state"] == "running" and "gpu1_check_error" in failed and len(ledger.rows()) == rows
+
+    # 512 U1: 읽을 수 없는 출력도 예외로 죽지 않고 gpu1_check_error로 내려가며 원장에 쓰지 않는다.
+    malformed = gpu_launch.status(ledger, "g-run", smi=smi_with("GPU-bbbb, [N/A]\n"))
+    assert malformed["state"] == "running" and "gpu1_check_error" in malformed and len(ledger.rows()) == rows
+
+
+MALFORMED_SMI = [
+    ("GPU-aaaa, [N/A]\n", "0, GPU-aaaa\n1, GPU-bbbb\n"),
+    ("GPU-bbbb, [Insufficient Permissions]\n", "0, GPU-aaaa\n1, GPU-bbbb\n"),
+    ("No running processes found\n", "0, GPU-aaaa\n1, GPU-bbbb\n"),
+    ("GPU-bbbb, 4242, extra\n", "0, GPU-aaaa\n1, GPU-bbbb\n"),
+    ("", "index, uuid\n0, GPU-aaaa\n"),
+    ("", "[N/A], GPU-aaaa\n"),
+]
+
+
+@pytest.mark.parametrize("apps,gpus", MALFORMED_SMI)
+def test_smi_malformed_rejected(launch_env, apps, gpus):
+    """512 T6·U1: nvidia-smi 출력을 읽을 수 없으면 ValueError가 아니라 코드 7이고 기동하지 않는다."""
+    with pytest.raises(GuardError) as e:
+        start_with_smi(launch_env, smi_with(apps, gpus=gpus))
+    assert e.value.code == GPU_ENV_REJECTED
+    assert launch_env["calls"] == []
+
+
+def test_status_cli_passes_smi(launch_env, monkeypatch, capsys):
+    """512 U2: CLI status는 run_smi를 넘겨 stdout에 gpu1_own_pids를 내고 원장에 gpu_check 행을 남긴다."""
+    ledger = launch_env["ledger"]
+    ledger.append({"run_id": "g-cli", "stage": "gpu_start", "started_at": now(), "pid": 8000, "pgid": 8000, "sid": 8000,
+                   "leader_start": 1, "log_path": str(launch_env["tmp"] / "cli.log"), "timeout_seconds": 3600,
+                   "budget_stage": "S4"})
+    monkeypatch.setattr(gpu_launch, "own_session_processes", lambda started: {8000: 8000, 8001: 8000})
+    monkeypatch.setattr(gpu_launch, "run_smi", smi_with("GPU-bbbb, 4242\nGPU-bbbb, 8001\n"))
+    gpu_launch.main(["status", "--run-id", "g-cli", "--ledger", str(ledger.path)])
+    out = json.loads(capsys.readouterr().out)
+    assert out["state"] == "running" and out["gpu1_own_pids"] == [8001]
+    last = ledger.rows()[-1]
+    assert last["run_id"] == "g-cli" and last["stage"] == "gpu_check" and last["gpu1_own_pids"] == [8001]
 
 
 def test_frozen_manifest_mismatch(launch_env, block_env):
