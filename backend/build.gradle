@@ -64,6 +64,10 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testImplementation 'com.tngtech.archunit:archunit-junit5:1.4.1'
     testRuntimeOnly 'com.h2database:h2'
+    // 잠금과 유일 키를 운영과 같은 MySQL로 증명하는 통합 테스트(S15P31E101-498 D11). 기본 빌드에서는 돌지 않는다(mysqlTest)
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-mysql'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
@@ -75,8 +79,27 @@ spotless {
 }
 
 tasks.named('test') {
-    useJUnitPlatform()
+    // MySQL 통합 테스트는 Docker가 필요해 기본 빌드와 CI에서 뺀다. ./gradlew mysqlTest로 돌린다(S15P31E101-498)
+    useJUnitPlatform {
+        excludeTags 'mysql'
+    }
     maxHeapSize = '1g'
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+    }
+}
+
+tasks.register('mysqlTest', Test) {
+    description = 'Testcontainers MySQL로 잠금·유일 키를 확인하는 통합 테스트(Docker 필요)'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'mysql'
+    }
+    maxHeapSize = '1g'
+    shouldRunAfter tasks.named('test')
     testLogging {
         events 'failed'
         exceptionFormat 'full'
