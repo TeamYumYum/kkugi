@@ -1,7 +1,9 @@
 """Claude 호출의 단일 진입점(ADR-11). 모든 router·service는 이 모듈의 함수만 쓴다.
 
 - `CLAUDE_MOCK=true`(기본): 외부 호출 없이 고정 응답을 돌려준다.
-- `CLAUDE_MOCK=false`: SSAFY GMS(Anthropic Messages API 호환)로 호출한다.
+- `CLAUDE_MOCK=false`: `LLM_PROVIDER`가 비었거나 `claude`면 SSAFY GMS(Anthropic Messages API 호환)로,
+  `openai`면 OpenAI Chat Completions로 호출한다(S15P31E101-517). 고른 공급자 한 곳만 부른다.
+  함수 이름과 사용법은 공급자와 관계없이 같다. OpenAI에서는 사진 호출(`call_claude_vision`)을 아직 지원하지 않는다.
   `GMS_API_KEY`·`GMS_BASE_URL`이 없으면 조용히 mock으로 떨어지지 않고 명확한 오류를 낸다.
 - 실제 호출 1건마다 지연·토큰·비용을 구조화 로그(`ai.claude`)로 남긴다.
 
@@ -114,10 +116,13 @@ async def call_claude_vision(
     settings: Settings | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> str:
-    """이미지(base64) 한 장과 프롬프트를 보내고 응답 본문 텍스트를 돌려준다."""
+    """이미지(base64) 한 장과 프롬프트를 보내고 응답 본문 텍스트를 돌려준다. Claude 공급자에서만 쓴다."""
     settings = settings or load_settings()
     if settings.claude_mock:
         return MOCK_VISION_RESPONSE
+    if _provider(settings) == "openai":
+        # 지금 호출처가 없어 이미지 형식 변환은 만들지 않았다(S15P31E101-517 Q4)
+        raise ClaudeConfigError("LLM_PROVIDER=openai에서는 사진 호출을 아직 지원하지 않습니다.")
 
     content = [
         {
@@ -149,6 +154,17 @@ async def _post_messages(
     settings: Settings,
     transport: httpx.AsyncBaseTransport | None,
 ) -> str:
+    if _provider(settings) == "openai":
+        return await _post_openai(
+            kind=kind,
+            content=content,
+            max_tokens=max_tokens,
+            timeout=timeout,
+            log_context=log_context,
+            settings=settings,
+            transport=transport,
+        )
+
     if not settings.gms_api_key or not settings.gms_base_url:
         raise ClaudeConfigError(
             "CLAUDE_MOCK=false인데 GMS_API_KEY 또는 GMS_BASE_URL이 비어 있습니다. "
@@ -198,6 +214,91 @@ async def _post_messages(
     )
 
 
+_PROVIDERS = ("claude", "openai")
+
+
+def _provider(settings: Settings) -> str:
+    """설정한 공급자. 모르는 값이면 조용히 기본값으로 떨어지지 않고 바로 알린다."""
+    if settings.llm_provider not in _PROVIDERS:
+        raise ClaudeConfigError(
+            f"LLM_PROVIDER는 {' 또는 '.join(_PROVIDERS)}여야 합니다. infra/.env(또는 셸 환경)를 확인하세요."
+        )
+    return settings.llm_provider
+
+
+async def _post_openai(
+    *,
+    kind: str,
+    content: str,
+    max_tokens: int,
+    timeout: float,
+    log_context: dict[str, str] | None,
+    settings: Settings,
+    transport: httpx.AsyncBaseTransport | None,
+) -> str:
+    """OpenAI Chat Completions로 글 하나를 보낸다. 모델은 호출처 인자가 아니라 `OPENAI_MODEL`이다.
+
+    호출처가 넘기는 모델 이름은 Claude 모델이라 OpenAI에 보내면 실패하기 때문이다(S15P31E101-517 D5).
+    """
+    if not settings.openai_api_key:
+        raise ClaudeConfigError(
+            "LLM_PROVIDER=openai인데 OPENAI_API_KEY가 비어 있습니다. "
+            "infra/.env(또는 셸 환경)에 값을 넣거나 CLAUDE_MOCK=true로 두세요."
+        )
+
+    model = settings.openai_model
+    start = time.monotonic()
+    try:
+        async with httpx.AsyncClient(
+            base_url=settings.openai_base_url, timeout=timeout, transport=transport
+        ) as client:
+            response = await client.post(
+                "/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {settings.openai_api_key}",
+                    "content-type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "max_completion_tokens": max_tokens,
+                    "messages": [{"role": "user", "content": content}],
+                },
+            )
+            response.raise_for_status()
+    except Exception as e:
+        _log_claude_call(
+            kind=kind,
+            model=model,
+            latency_ms=(time.monotonic() - start) * 1000,
+            usage=None,
+            error=f"{type(e).__name__}: {e}",
+            log_context=log_context,
+            provider="openai",
+        )
+        raise
+
+    body = response.json()
+    usage = body.get("usage")
+    _log_claude_call(
+        kind=kind,
+        model=model,
+        latency_ms=(time.monotonic() - start) * 1000,
+        # 기존 로그 칸 이름에 맞춘다
+        usage=None
+        if usage is None
+        else {
+            "input_tokens": usage.get("prompt_tokens", 0),
+            "output_tokens": usage.get("completion_tokens", 0),
+        },
+        log_context=log_context,
+        provider="openai",
+    )
+    choices = body.get("choices") or []
+    if not choices:
+        return ""
+    return (choices[0].get("message") or {}).get("content") or ""
+
+
 def _log_claude_call(
     *,
     kind: str,
@@ -206,6 +307,7 @@ def _log_claude_call(
     usage: dict | None,
     error: str | None = None,
     log_context: dict[str, str] | None = None,
+    provider: str = "claude",
 ) -> None:
     """Claude 호출 1건의 latency/토큰/비용을 구조화 로그로 남긴다."""
     input_tokens = (usage or {}).get("input_tokens", 0)
@@ -221,6 +323,7 @@ def _log_claude_call(
 
     payload = {
         "event": "claude_call",
+        "provider": provider,  # "claude" | "openai"
         "kind": kind,  # "text" | "vision"
         "model": model,
         "latency_ms": round(latency_ms, 1),
