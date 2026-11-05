@@ -1,0 +1,3935 @@
+{
+  "issue": "S15P31E101-526",
+  "local_checks": {
+    "T1": "pass",
+    "T2": [
+      {
+        "command": [
+          "docker",
+          "compose",
+          "-f",
+          "infra/docker-compose.yml",
+          "--env-file",
+          "infra/.env",
+          "config",
+          "--quiet"
+        ],
+        "returncode": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "command": [
+          "docker",
+          "compose",
+          "-f",
+          "infra/docker-compose.yml",
+          "-f",
+          "infra/docker-compose.observability.yml",
+          "--env-file",
+          "infra/.env",
+          "config",
+          "--quiet"
+        ],
+        "returncode": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "command": [
+          "docker",
+          "compose",
+          "-f",
+          "infra/docker-compose.observability-server.yml",
+          "--env-file",
+          "infra/.env",
+          "config",
+          "--quiet"
+        ],
+        "returncode": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    ]
+  },
+  "deployment": {
+    "mode": "apply",
+    "validated_at": "2026-11-05T02:55:59.874043+00:00",
+    "validation_local_candidate": {
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "level=info ts=2026-11-05T02:55:59.273223667Z caller=main.go:109 msg=\"config is valid\"\n"
+    },
+    "validation_deployed_candidate": {
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "level=info ts=2026-11-05T02:55:59.778169568Z caller=main.go:109 msg=\"config is valid\"\n"
+    },
+    "before": {
+      "kkugi-observability-prometheus-1": {
+        "started_at": "2026-11-05T02:04:43.716181115Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-beginner-private-1": {
+        "started_at": "2026-11-04T00:05:15.399955255Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-public-1": {
+        "started_at": "2026-11-04T00:05:16.472536166Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-private-1": {
+        "started_at": "2026-11-04T00:05:14.17483035Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-beginner-public-1": {
+        "started_at": "2026-11-04T00:05:14.406579444Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-expert-private-1": {
+        "started_at": "2026-11-04T00:05:15.909409683Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-batch-private-1": {
+        "started_at": "2026-11-04T00:05:14.67661301Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-batch-public-1": {
+        "started_at": "2026-11-04T00:05:15.060135081Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-expert-public-1": {
+        "started_at": "2026-11-04T00:05:17.137403777Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-master-1": {
+        "started_at": "2026-11-04T00:05:13.940115476Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-observability-caddy-1": {
+        "started_at": "2026-10-29T03:57:13.443637942Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-observability-agentops-collector-1": {
+        "started_at": "2026-10-20T06:31:48.027111326Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-observability-grafana-1": {
+        "started_at": "2026-11-05T02:04:44.520266211Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-observability-loki-1": {
+        "started_at": "2026-11-02T18:00:41.020118549Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-observability-tempo-1": {
+        "started_at": "2026-11-02T18:00:42.568430303Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      }
+    },
+    "old_sha256": "aab841236423e75e3f2a6577f68e3ed02cbaaf46f23157971b56bf2bfcde7c2d",
+    "candidate_sha256": "5753bd694fb05f17a539b7aaabb472881d5f615a6163910779e64c9f22dfc7f7",
+    "backup_path": "/home/ubuntu/kkugi-observability/infra/observability/loki/loki.yaml.S15P31E101-526.20261105T025559Z.bak",
+    "runtime_setting": "split_instant_metric_queries_by_interval: 0s",
+    "ready": true,
+    "after": {
+      "kkugi-observability-prometheus-1": {
+        "started_at": "2026-11-05T02:04:43.716181115Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-beginner-private-1": {
+        "started_at": "2026-11-04T00:05:15.399955255Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-public-1": {
+        "started_at": "2026-11-04T00:05:16.472536166Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-private-1": {
+        "started_at": "2026-11-04T00:05:14.17483035Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-beginner-public-1": {
+        "started_at": "2026-11-04T00:05:14.406579444Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-expert-private-1": {
+        "started_at": "2026-11-04T00:05:15.909409683Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-batch-private-1": {
+        "started_at": "2026-11-04T00:05:14.67661301Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-batch-public-1": {
+        "started_at": "2026-11-04T00:05:15.060135081Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-worker-expert-public-1": {
+        "started_at": "2026-11-04T00:05:17.137403777Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-loadgen-master-1": {
+        "started_at": "2026-11-04T00:05:13.940115476Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-observability-caddy-1": {
+        "started_at": "2026-10-29T03:57:13.443637942Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-observability-agentops-collector-1": {
+        "started_at": "2026-10-20T06:31:48.027111326Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-observability-grafana-1": {
+        "started_at": "2026-11-05T02:04:44.520266211Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-observability-loki-1": {
+        "started_at": "2026-11-05T02:56:00.63277633Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      },
+      "kkugi-observability-tempo-1": {
+        "started_at": "2026-11-02T18:00:42.568430303Z",
+        "restart_count": 0,
+        "running": true,
+        "oom_killed": false
+      }
+    },
+    "other_containers_unchanged": true,
+    "resources_before": {
+      "value": "kkugi-observability-loki-1 0.69% 183.9MiB / 3.742GiB",
+      "source": "current task exec_command output from initial remote docker stats --no-stream",
+      "timestamp": null,
+      "captured_before_apply": true,
+      "comparable_workload": false
+    }
+  },
+  "verification": {
+    "issue": "S15P31E101-526",
+    "historical_cutoff": 1793845495,
+    "latest_cutoff": 1793847359,
+    "checked_at": "2026-11-05T03:04:19.748961+00:00",
+    "dashboard": {
+      "uid": "harness-agentops-normalized",
+      "title": "harness 팀 사용량",
+      "version": 7
+    },
+    "queries": {
+      "historical:13:A:tokens:instant": {
+        "ok": true,
+        "query": "sum (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | label_format token_total=`{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}` | unwrap token_total | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "5800865782",
+        "rows": [
+          {
+            "metric": {},
+            "value": [
+              1793845495,
+              "5800865782"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 14833691,
+          "linesProcessedPerSecond": 20552,
+          "totalBytesProcessed": 25806663,
+          "totalLinesProcessed": 35755,
+          "execTime": 1.739733058,
+          "queueTime": 0.000347423,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35706,
+          "totalStructuredMetadataBytesProcessed": 22584864
+        }
+      },
+      "historical:1:A:tokens:instant": {
+        "ok": true,
+        "query": "sum (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | harness_currency=\"USD\" | unwrap harness_cost_estimate | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "2292.09061519001",
+        "rows": [
+          {
+            "metric": {},
+            "value": [
+              1793845495,
+              "2292.09061519001"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 17636781,
+          "linesProcessedPerSecond": 24435,
+          "totalBytesProcessed": 25806663,
+          "totalLinesProcessed": 35755,
+          "execTime": 1.463229708,
+          "queueTime": 0.000570963,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35706,
+          "totalStructuredMetadataBytesProcessed": 22584864
+        }
+      },
+      "historical:2:A:tokens:instant": {
+        "ok": true,
+        "query": "sum (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"completion\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | unwrap harness_completed | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "2418",
+        "rows": [
+          {
+            "metric": {},
+            "value": [
+              1793845495,
+              "2418"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 36264985,
+          "linesProcessedPerSecond": 50228,
+          "totalBytesProcessed": 25903686,
+          "totalLinesProcessed": 35878,
+          "execTime": 0.714289169,
+          "queueTime": 5.5593e-05,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35829,
+          "totalStructuredMetadataBytesProcessed": 22669454
+        }
+      },
+      "historical:3:A:tokens:instant": {
+        "ok": true,
+        "query": "sum (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | unwrap harness_unpriced_tokens | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "53766856",
+        "rows": [
+          {
+            "metric": {},
+            "value": [
+              1793845495,
+              "53766856"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 18001475,
+          "linesProcessedPerSecond": 24940,
+          "totalBytesProcessed": 25806663,
+          "totalLinesProcessed": 35755,
+          "execTime": 1.433585999,
+          "queueTime": 7.2018e-05,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35706,
+          "totalStructuredMetadataBytesProcessed": 22584864
+        }
+      },
+      "historical:4:A:tokens:instant": {
+        "ok": true,
+        "query": "sum (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | unwrap harness_sample | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "24134",
+        "rows": [
+          {
+            "metric": {},
+            "value": [
+              1793845495,
+              "24134"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 18267145,
+          "linesProcessedPerSecond": 25309,
+          "totalBytesProcessed": 25806663,
+          "totalLinesProcessed": 35755,
+          "execTime": 1.412736475,
+          "queueTime": 0.000377012,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35706,
+          "totalStructuredMetadataBytesProcessed": 22584864
+        }
+      },
+      "historical:14:A:tokens:instant": {
+        "ok": true,
+        "query": "sum by (person_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | label_format token_total=`{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}` | unwrap token_total | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "5800865782",
+        "rows": [
+          {
+            "metric": {
+              "person_name": "gyunho"
+            },
+            "value": [
+              1793845495,
+              "1121721361"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "munhyeok"
+            },
+            "value": [
+              1793845495,
+              "670763119"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "namjun"
+            },
+            "value": [
+              1793845495,
+              "821752552"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "sanghun"
+            },
+            "value": [
+              1793845495,
+              "713892728"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "sihyeon"
+            },
+            "value": [
+              1793845495,
+              "2472736022"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 14736219,
+          "linesProcessedPerSecond": 20416,
+          "totalBytesProcessed": 25806663,
+          "totalLinesProcessed": 35755,
+          "execTime": 1.7512404049999999,
+          "queueTime": 0.00032912,
+          "subqueries": 0,
+          "totalEntriesReturned": 5,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35706,
+          "totalStructuredMetadataBytesProcessed": 22584864
+        }
+      },
+      "historical:14:B:tokens:instant": {
+        "ok": true,
+        "query": "sum by (person_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"completion\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | unwrap harness_completed | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "2418",
+        "rows": [
+          {
+            "metric": {
+              "person_name": "gyunho"
+            },
+            "value": [
+              1793845495,
+              "535"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "munhyeok"
+            },
+            "value": [
+              1793845495,
+              "259"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "namjun"
+            },
+            "value": [
+              1793845495,
+              "309"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "sanghun"
+            },
+            "value": [
+              1793845495,
+              "482"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "sihyeon"
+            },
+            "value": [
+              1793845495,
+              "833"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 36632345,
+          "linesProcessedPerSecond": 50737,
+          "totalBytesProcessed": 25903686,
+          "totalLinesProcessed": 35878,
+          "execTime": 0.707126049,
+          "queueTime": 0.000141873,
+          "subqueries": 0,
+          "totalEntriesReturned": 5,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35829,
+          "totalStructuredMetadataBytesProcessed": 22669454
+        }
+      },
+      "historical:14:C:tokens:instant": {
+        "ok": true,
+        "query": "sum by (person_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | harness_currency=\"USD\" | unwrap harness_cost_estimate | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "2292.09061519000180",
+        "rows": [
+          {
+            "metric": {
+              "person_name": "gyunho"
+            },
+            "value": [
+              1793845495,
+              "400.1114479999998"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "munhyeok"
+            },
+            "value": [
+              1793845495,
+              "243.77718779999987"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "namjun"
+            },
+            "value": [
+              1793845495,
+              "480.0131082499999"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "sanghun"
+            },
+            "value": [
+              1793845495,
+              "281.68693040000073"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "sihyeon"
+            },
+            "value": [
+              1793845495,
+              "886.5019407400015"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 18892516,
+          "linesProcessedPerSecond": 26175,
+          "totalBytesProcessed": 25806663,
+          "totalLinesProcessed": 35755,
+          "execTime": 1.365972789,
+          "queueTime": 9.9368e-05,
+          "subqueries": 0,
+          "totalEntriesReturned": 5,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35706,
+          "totalStructuredMetadataBytesProcessed": 22584864
+        }
+      },
+      "historical:14:D:tokens:instant": {
+        "ok": true,
+        "query": "sum by (person_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | unwrap harness_unpriced_tokens | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "53766856",
+        "rows": [
+          {
+            "metric": {
+              "person_name": "gyunho"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "munhyeok"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "namjun"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "sanghun"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "sihyeon"
+            },
+            "value": [
+              1793845495,
+              "53766856"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 18927317,
+          "linesProcessedPerSecond": 26223,
+          "totalBytesProcessed": 25806663,
+          "totalLinesProcessed": 35755,
+          "execTime": 1.363461211,
+          "queueTime": 0.000135512,
+          "subqueries": 0,
+          "totalEntriesReturned": 5,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35706,
+          "totalStructuredMetadataBytesProcessed": 22584864
+        }
+      },
+      "historical:7:A:tokens:instant": {
+        "ok": true,
+        "query": "sum by (person_name, tool_name, model_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | unwrap harness_tokens_input | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "31605661",
+        "rows": [
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "gyunho",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-fable-5-1",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "228"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "3414"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "gyunho",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "6030"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "4450"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "5046"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "12240"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "8"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "24"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "194"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "80"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "866"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "codex-auto-review",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "3911965"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "531382"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "260464"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "1505979"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-luna",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "59136"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-sol",
+              "person_name": "munhyeok",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "302404"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-sol",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "480214"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "6037868"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "namjun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "3722904"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "14760765"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "unknown",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "unknown",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 18437761,
+          "linesProcessedPerSecond": 25545,
+          "totalBytesProcessed": 25806663,
+          "totalLinesProcessed": 35755,
+          "execTime": 1.399663576,
+          "queueTime": 0.000310236,
+          "subqueries": 0,
+          "totalEntriesReturned": 28,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35706,
+          "totalStructuredMetadataBytesProcessed": 22584864
+        }
+      },
+      "historical:7:B:tokens:instant": {
+        "ok": true,
+        "query": "sum by (person_name, tool_name, model_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | unwrap harness_tokens_output | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "20152063",
+        "rows": [
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "gyunho",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-fable-5-1",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "5362"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "1489024"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "gyunho",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "2744800"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "2020301"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "1915235"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "6378491"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "90"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "173"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "61409"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "43931"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "523573"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "codex-auto-review",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "71467"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "79753"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "15273"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "299981"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-luna",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "1806"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-sol",
+              "person_name": "munhyeok",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "58974"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-sol",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "75692"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "889665"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "namjun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "535580"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "2941483"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "unknown",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "unknown",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 18065678,
+          "linesProcessedPerSecond": 25029,
+          "totalBytesProcessed": 25806663,
+          "totalLinesProcessed": 35755,
+          "execTime": 1.4284911789999999,
+          "queueTime": 0.00012447,
+          "subqueries": 0,
+          "totalEntriesReturned": 28,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35706,
+          "totalStructuredMetadataBytesProcessed": 22584864
+        }
+      },
+      "historical:7:C:tokens:instant": {
+        "ok": true,
+        "query": "sum by (person_name, tool_name, model_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | unwrap harness_tokens_cache_read | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "5670871646",
+        "rows": [
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "gyunho",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-fable-5-1",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "911690"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "638005774"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "gyunho",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "787599266"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "630581711"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "671380360"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "1237101956"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "208412"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "11342144"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "2753403"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "76492722"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "codex-auto-review",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "49783424"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "34241152"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "3155200"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "87994240"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-luna",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "148224"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-sol",
+              "person_name": "munhyeok",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "27355136"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-sol",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "20819584"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "275567488"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "namjun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "156550912"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "958878848"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "unknown",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "unknown",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 15388654,
+          "linesProcessedPerSecond": 21320,
+          "totalBytesProcessed": 25806663,
+          "totalLinesProcessed": 35755,
+          "execTime": 1.676992778,
+          "queueTime": 0.000125127,
+          "subqueries": 0,
+          "totalEntriesReturned": 28,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35706,
+          "totalStructuredMetadataBytesProcessed": 22584864
+        }
+      },
+      "historical:7:D:tokens:instant": {
+        "ok": true,
+        "query": "sum by (person_name, tool_name, model_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | unwrap harness_tokens_cache_write_5m | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "20195655",
+        "rows": [
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "gyunho",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-fable-5-1",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "1386165"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "gyunho",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "5530646"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "3370694"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "662820"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "7645506"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "204177"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "1395647"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "codex-auto-review",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-luna",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-sol",
+              "person_name": "munhyeok",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-sol",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "namjun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "unknown",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "unknown",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 13915958,
+          "linesProcessedPerSecond": 19280,
+          "totalBytesProcessed": 25806663,
+          "totalLinesProcessed": 35755,
+          "execTime": 1.854465399,
+          "queueTime": 0.00012211,
+          "subqueries": 0,
+          "totalEntriesReturned": 28,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35706,
+          "totalStructuredMetadataBytesProcessed": 22584864
+        }
+      },
+      "historical:7:E:tokens:instant": {
+        "ok": true,
+        "query": "sum by (person_name, tool_name, model_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | unwrap harness_tokens_cache_write_1h | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "58040757",
+        "rows": [
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "gyunho",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "<synthetic>",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-fable-5-1",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "185728"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "8190627"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "gyunho",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "8493311"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "6557790"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "10895175"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-opus-5-5",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "21253420"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "186698"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "munhyeok",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "303050"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "namjun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "277609"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "sanghun",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "123066"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "claude-sonnet-5-5",
+              "person_name": "sihyeon",
+              "tool_name": "claude-code"
+            },
+            "value": [
+              1793845495,
+              "1574283"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "codex-auto-review",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-astra",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-luna",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-sol",
+              "person_name": "munhyeok",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6-sol",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "namjun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "gpt-6.1-sol",
+              "person_name": "sihyeon",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "unknown",
+              "person_name": "gyunho",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "model_name": "unknown",
+              "person_name": "sanghun",
+              "tool_name": "codex"
+            },
+            "value": [
+              1793845495,
+              "0"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 15374130,
+          "linesProcessedPerSecond": 21300,
+          "totalBytesProcessed": 25806663,
+          "totalLinesProcessed": 35755,
+          "execTime": 1.67857707,
+          "queueTime": 0.000538138,
+          "subqueries": 0,
+          "totalEntriesReturned": 28,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35706,
+          "totalStructuredMetadataBytesProcessed": 22584864
+        }
+      },
+      "historical:6:A:tokens:instant": {
+        "ok": true,
+        "query": "sum by (harness_day) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | harness_tool=\"claude-code\" | label_format display_value=`{{if eq \"tokens\" \"tokens\"}}{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}{{else}}{{if eq .harness_currency \"USD\"}}{{.harness_cost_estimate}}{{end}}{{end}}` | display_value!=\"\" | unwrap display_value | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "4149828819",
+        "rows": [
+          {
+            "metric": {
+              "harness_day": "2026-10-29"
+            },
+            "value": [
+              1793845495,
+              "151866655"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-30"
+            },
+            "value": [
+              1793845495,
+              "1569914995"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-31"
+            },
+            "value": [
+              1793845495,
+              "166811823"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-01"
+            },
+            "value": [
+              1793845495,
+              "60171871"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-02"
+            },
+            "value": [
+              1793845495,
+              "756929892"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-03"
+            },
+            "value": [
+              1793845495,
+              "823078665"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-04"
+            },
+            "value": [
+              1793845495,
+              "572855235"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-05"
+            },
+            "value": [
+              1793845495,
+              "48199683"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 16807468,
+          "linesProcessedPerSecond": 23268,
+          "totalBytesProcessed": 26038021,
+          "totalLinesProcessed": 36048,
+          "execTime": 1.549193509,
+          "queueTime": 0.000147559,
+          "subqueries": 0,
+          "totalEntriesReturned": 8,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35999,
+          "totalStructuredMetadataBytesProcessed": 22786614
+        }
+      },
+      "historical:6:B:tokens:instant": {
+        "ok": true,
+        "query": "sum by (harness_day) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | harness_tool=\"codex\" | label_format display_value=`{{if eq \"tokens\" \"tokens\"}}{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}{{else}}{{if eq .harness_currency \"USD\"}}{{.harness_cost_estimate}}{{end}}{{end}}` | display_value!=\"\" | unwrap display_value | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "1651036963",
+        "rows": [
+          {
+            "metric": {
+              "harness_day": "2026-10-29"
+            },
+            "value": [
+              1793845495,
+              "525597438"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-30"
+            },
+            "value": [
+              1793845495,
+              "271507538"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-02"
+            },
+            "value": [
+              1793845495,
+              "259208474"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-03"
+            },
+            "value": [
+              1793845495,
+              "305961163"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-04"
+            },
+            "value": [
+              1793845495,
+              "154553476"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-05"
+            },
+            "value": [
+              1793845495,
+              "134208874"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 20338592,
+          "linesProcessedPerSecond": 28178,
+          "totalBytesProcessed": 25816927,
+          "totalLinesProcessed": 35769,
+          "execTime": 1.269356611,
+          "queueTime": 0.000130314,
+          "subqueries": 0,
+          "totalEntriesReturned": 6,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35720,
+          "totalStructuredMetadataBytesProcessed": 22593684
+        }
+      },
+      "historical:6:A:cost:instant": {
+        "ok": true,
+        "query": "sum by (harness_day) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | harness_tool=\"claude-code\" | label_format display_value=`{{if eq \"cost\" \"tokens\"}}{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}{{else}}{{if eq .harness_currency \"USD\"}}{{.harness_cost_estimate}}{{end}}{{end}}` | display_value!=\"\" | unwrap display_value | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "1879.606205549997868",
+        "rows": [
+          {
+            "metric": {
+              "harness_day": "2026-10-29"
+            },
+            "value": [
+              1793845495,
+              "69.45067854999994"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-30"
+            },
+            "value": [
+              1793845495,
+              "625.5233576499984"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-31"
+            },
+            "value": [
+              1793845495,
+              "79.89586120000008"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-01"
+            },
+            "value": [
+              1793845495,
+              "34.356638999999994"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-02"
+            },
+            "value": [
+              1793845495,
+              "389.4249622"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-03"
+            },
+            "value": [
+              1793845495,
+              "388.51239744999975"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-04"
+            },
+            "value": [
+              1793845495,
+              "263.6704120999997"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-05"
+            },
+            "value": [
+              1793845495,
+              "28.771897400000004"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 18235531,
+          "linesProcessedPerSecond": 25246,
+          "totalBytesProcessed": 26041493,
+          "totalLinesProcessed": 36053,
+          "execTime": 1.428063271,
+          "queueTime": 0.000332258,
+          "subqueries": 0,
+          "totalEntriesReturned": 8,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 36009,
+          "totalStructuredMetadataBytesProcessed": 22789786
+        }
+      },
+      "historical:6:B:cost:instant": {
+        "ok": true,
+        "query": "sum by (harness_day) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | harness_tool=\"codex\" | label_format display_value=`{{if eq \"cost\" \"tokens\"}}{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}{{else}}{{if eq .harness_currency \"USD\"}}{{.harness_cost_estimate}}{{end}}{{end}}` | display_value!=\"\" | unwrap display_value | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "412.48440964000005",
+        "rows": [
+          {
+            "metric": {
+              "harness_day": "2026-10-29"
+            },
+            "value": [
+              1793845495,
+              "118.61369640000024"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-30"
+            },
+            "value": [
+              1793845495,
+              "41.17183159999998"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-02"
+            },
+            "value": [
+              1793845495,
+              "51.14095003999998"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-03"
+            },
+            "value": [
+              1793845495,
+              "107.62918919999993"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-04"
+            },
+            "value": [
+              1793845495,
+              "58.86241039999991"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-05"
+            },
+            "value": [
+              1793845495,
+              "35.06633200000001"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 20567641,
+          "linesProcessedPerSecond": 28496,
+          "totalBytesProcessed": 25820399,
+          "totalLinesProcessed": 35774,
+          "execTime": 1.255389367,
+          "queueTime": 0.000286696,
+          "subqueries": 0,
+          "totalEntriesReturned": 6,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35730,
+          "totalStructuredMetadataBytesProcessed": 22596856
+        }
+      },
+      "historical:13:A:tokens:range": {
+        "ok": true,
+        "query": "sum (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | label_format token_total=`{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}` | unwrap token_total | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "5800865782",
+        "rows": [
+          {
+            "metric": {},
+            "values": [
+              [
+                1793845495,
+                "5800865782"
+              ]
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 14306354,
+          "linesProcessedPerSecond": 19822,
+          "totalBytesProcessed": 25818804,
+          "totalLinesProcessed": 35773,
+          "execTime": 1.804708825,
+          "queueTime": 0.000134004,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35742,
+          "totalStructuredMetadataBytesProcessed": 22595912
+        }
+      },
+      "historical:1:A:tokens:range": {
+        "ok": true,
+        "query": "sum (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | harness_currency=\"USD\" | unwrap harness_cost_estimate | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "2292.0906151899994",
+        "rows": [
+          {
+            "metric": {},
+            "values": [
+              [
+                1793845495,
+                "2292.0906151899994"
+              ]
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 17162073,
+          "linesProcessedPerSecond": 23778,
+          "totalBytesProcessed": 25822281,
+          "totalLinesProcessed": 35778,
+          "execTime": 1.50461313,
+          "queueTime": 0.000364678,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35752,
+          "totalStructuredMetadataBytesProcessed": 22599084
+        }
+      },
+      "historical:2:A:tokens:range": {
+        "ok": true,
+        "query": "sum (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"completion\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | unwrap harness_completed | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "2418",
+        "rows": [
+          {
+            "metric": {},
+            "values": [
+              [
+                1793845495,
+                "2418"
+              ]
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 36366877,
+          "linesProcessedPerSecond": 50372,
+          "totalBytesProcessed": 25919304,
+          "totalLinesProcessed": 35901,
+          "execTime": 0.712717338,
+          "queueTime": 7.3541e-05,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35875,
+          "totalStructuredMetadataBytesProcessed": 22683674
+        }
+      },
+      "historical:3:A:tokens:range": {
+        "ok": true,
+        "query": "sum (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793240695 | harness_event_unix <= 1793845495 | unwrap harness_unpriced_tokens | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "53766856",
+        "rows": [
+          {
+            "metric": {},
+            "values": [
+              [
+                1793845495,
+                "53766856"
+              ]
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 18299235,
+          "linesProcessedPerSecond": 25354,
+          "totalBytesProcessed": 25822281,
+          "totalLinesProcessed": 35778,
+          "execTime": 1.411112577,
+          "queueTime": 8.3793e-05,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35752,
+          "totalStructuredMetadataBytesProcessed": 22599084
+        }
+      },
+      "latest-all:13:A:tokens:instant": {
+        "ok": true,
+        "query": "sum (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | label_format token_total=`{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}` | unwrap token_total | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "5820729784",
+        "rows": [
+          {
+            "metric": {},
+            "value": [
+              1793847359,
+              "5820729784"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 14455680,
+          "linesProcessedPerSecond": 20157,
+          "totalBytesProcessed": 26043482,
+          "totalLinesProcessed": 36316,
+          "execTime": 1.801608812,
+          "queueTime": 0.000134883,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 36140,
+          "totalStructuredMetadataBytesProcessed": 22777280
+        }
+      },
+      "latest-all:1:A:tokens:instant": {
+        "ok": true,
+        "query": "sum (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | harness_currency=\"USD\" | unwrap harness_cost_estimate | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "2310.8969058899984",
+        "rows": [
+          {
+            "metric": {},
+            "value": [
+              1793847359,
+              "2310.8969058899984"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 18166861,
+          "linesProcessedPerSecond": 25332,
+          "totalBytesProcessed": 26043482,
+          "totalLinesProcessed": 36316,
+          "execTime": 1.433570767,
+          "queueTime": 8.743e-05,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 36116,
+          "totalStructuredMetadataBytesProcessed": 22777280
+        }
+      },
+      "latest-all:14:A:tokens:instant": {
+        "ok": true,
+        "query": "sum by (person_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | label_format token_total=`{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}` | unwrap token_total | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "5820729784",
+        "rows": [
+          {
+            "metric": {
+              "person_name": "gyunho"
+            },
+            "value": [
+              1793847359,
+              "1120564197"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "munhyeok"
+            },
+            "value": [
+              1793847359,
+              "656407579"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "namjun"
+            },
+            "value": [
+              1793847359,
+              "777775871"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "sanghun"
+            },
+            "value": [
+              1793847359,
+              "757768631"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "sihyeon"
+            },
+            "value": [
+              1793847359,
+              "2508213506"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 15446016,
+          "linesProcessedPerSecond": 21538,
+          "totalBytesProcessed": 26043482,
+          "totalLinesProcessed": 36316,
+          "execTime": 1.686096979,
+          "queueTime": 0.000519868,
+          "subqueries": 0,
+          "totalEntriesReturned": 5,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 36140,
+          "totalStructuredMetadataBytesProcessed": 22777280
+        }
+      },
+      "latest-all:14:C:tokens:instant": {
+        "ok": true,
+        "query": "sum by (person_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | harness_currency=\"USD\" | unwrap harness_cost_estimate | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "2310.89690588999938",
+        "rows": [
+          {
+            "metric": {
+              "person_name": "gyunho"
+            },
+            "value": [
+              1793847359,
+              "399.25473819999866"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "munhyeok"
+            },
+            "value": [
+              1793847359,
+              "240.12654639999988"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "namjun"
+            },
+            "value": [
+              1793847359,
+              "474.0455910499997"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "sanghun"
+            },
+            "value": [
+              1793847359,
+              "303.66267390000024"
+            ]
+          },
+          {
+            "metric": {
+              "person_name": "sihyeon"
+            },
+            "value": [
+              1793847359,
+              "893.8073563400009"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 17651427,
+          "linesProcessedPerSecond": 24613,
+          "totalBytesProcessed": 26043482,
+          "totalLinesProcessed": 36316,
+          "execTime": 1.475432017,
+          "queueTime": 0.000120889,
+          "subqueries": 0,
+          "totalEntriesReturned": 5,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 36116,
+          "totalStructuredMetadataBytesProcessed": 22777280
+        }
+      },
+      "latest-all:6:A:tokens:instant": {
+        "ok": true,
+        "query": "sum by (harness_day) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | harness_tool=\"claude-code\" | label_format display_value=`{{if eq \"tokens\" \"tokens\"}}{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}{{else}}{{if eq .harness_currency \"USD\"}}{{.harness_cost_estimate}}{{end}}{{end}}` | display_value!=\"\" | unwrap display_value | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "4178192018",
+        "rows": [
+          {
+            "metric": {
+              "harness_day": "2026-10-29"
+            },
+            "value": [
+              1793847359,
+              "130534448"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-30"
+            },
+            "value": [
+              1793847359,
+              "1569914995"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-31"
+            },
+            "value": [
+              1793847359,
+              "166811823"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-01"
+            },
+            "value": [
+              1793847359,
+              "60171871"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-02"
+            },
+            "value": [
+              1793847359,
+              "756929892"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-03"
+            },
+            "value": [
+              1793847359,
+              "823078665"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-04"
+            },
+            "value": [
+              1793847359,
+              "572855235"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-05"
+            },
+            "value": [
+              1793847359,
+              "97895089"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 17366638,
+          "linesProcessedPerSecond": 24197,
+          "totalBytesProcessed": 26274840,
+          "totalLinesProcessed": 36609,
+          "execTime": 1.5129490840000002,
+          "queueTime": 0.003231059,
+          "subqueries": 0,
+          "totalEntriesReturned": 8,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 36300,
+          "totalStructuredMetadataBytesProcessed": 22979030
+        }
+      },
+      "latest-all:6:B:tokens:instant": {
+        "ok": true,
+        "query": "sum by (harness_day) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | harness_tool=\"codex\" | label_format display_value=`{{if eq \"tokens\" \"tokens\"}}{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}{{else}}{{if eq .harness_currency \"USD\"}}{{.harness_cost_estimate}}{{end}}{{end}}` | display_value!=\"\" | unwrap display_value | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "1642537766",
+        "rows": [
+          {
+            "metric": {
+              "harness_day": "2026-10-29"
+            },
+            "value": [
+              1793847359,
+              "469989319"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-30"
+            },
+            "value": [
+              1793847359,
+              "271507538"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-02"
+            },
+            "value": [
+              1793847359,
+              "259208474"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-03"
+            },
+            "value": [
+              1793847359,
+              "305961163"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-04"
+            },
+            "value": [
+              1793847359,
+              "154553476"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-05"
+            },
+            "value": [
+              1793847359,
+              "181317796"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 19583298,
+          "linesProcessedPerSecond": 27307,
+          "totalBytesProcessed": 26053746,
+          "totalLinesProcessed": 36330,
+          "execTime": 1.330406435,
+          "queueTime": 0.000145413,
+          "subqueries": 0,
+          "totalEntriesReturned": 6,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 36001,
+          "totalStructuredMetadataBytesProcessed": 22786100
+        }
+      },
+      "latest-all:6:A:cost:instant": {
+        "ok": true,
+        "query": "sum by (harness_day) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | harness_tool=\"claude-code\" | label_format display_value=`{{if eq \"cost\" \"tokens\"}}{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}{{else}}{{if eq .harness_currency \"USD\"}}{{.harness_cost_estimate}}{{end}}{{end}}` | display_value!=\"\" | unwrap display_value | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "1897.07459785000017",
+        "rows": [
+          {
+            "metric": {
+              "harness_day": "2026-10-29"
+            },
+            "value": [
+              1793847359,
+              "63.24823254999999"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-30"
+            },
+            "value": [
+              1793847359,
+              "625.5233576499998"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-31"
+            },
+            "value": [
+              1793847359,
+              "79.89586120000004"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-01"
+            },
+            "value": [
+              1793847359,
+              "34.356639"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-02"
+            },
+            "value": [
+              1793847359,
+              "389.4249621999999"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-03"
+            },
+            "value": [
+              1793847359,
+              "388.5123974500003"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-04"
+            },
+            "value": [
+              1793847359,
+              "263.6704121000002"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-05"
+            },
+            "value": [
+              1793847359,
+              "52.44273569999994"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 18394715,
+          "linesProcessedPerSecond": 25629,
+          "totalBytesProcessed": 26274840,
+          "totalLinesProcessed": 36609,
+          "execTime": 1.428390657,
+          "queueTime": 7.7981e-05,
+          "subqueries": 0,
+          "totalEntriesReturned": 8,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 36300,
+          "totalStructuredMetadataBytesProcessed": 22979030
+        }
+      },
+      "latest-all:6:B:cost:instant": {
+        "ok": true,
+        "query": "sum by (harness_day) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\".*\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | harness_tool=\"codex\" | label_format display_value=`{{if eq \"cost\" \"tokens\"}}{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}{{else}}{{if eq .harness_currency \"USD\"}}{{.harness_cost_estimate}}{{end}}{{end}}` | display_value!=\"\" | unwrap display_value | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "413.82230804000017",
+        "rows": [
+          {
+            "metric": {
+              "harness_day": "2026-10-29"
+            },
+            "value": [
+              1793847359,
+              "111.09758480000029"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-30"
+            },
+            "value": [
+              1793847359,
+              "41.17183159999993"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-02"
+            },
+            "value": [
+              1793847359,
+              "51.14095004000006"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-03"
+            },
+            "value": [
+              1793847359,
+              "107.62918919999989"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-04"
+            },
+            "value": [
+              1793847359,
+              "58.86241039999997"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-05"
+            },
+            "value": [
+              1793847359,
+              "43.92034200000003"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 20260445,
+          "linesProcessedPerSecond": 28251,
+          "totalBytesProcessed": 26053746,
+          "totalLinesProcessed": 36330,
+          "execTime": 1.285941445,
+          "queueTime": 4.5386e-05,
+          "subqueries": 0,
+          "totalEntriesReturned": 6,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35977,
+          "totalStructuredMetadataBytesProcessed": 22786100
+        }
+      },
+      "latest-member:13:A:tokens:instant": {
+        "ok": true,
+        "query": "sum (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\"sihyeon\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | label_format token_total=`{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}` | unwrap token_total | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "2508213506",
+        "rows": [
+          {
+            "metric": {},
+            "value": [
+              1793847359,
+              "2508213506"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 19597664,
+          "linesProcessedPerSecond": 27327,
+          "totalBytesProcessed": 26043482,
+          "totalLinesProcessed": 36316,
+          "execTime": 1.328907407,
+          "queueTime": 7.4371e-05,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35984,
+          "totalStructuredMetadataBytesProcessed": 22777280
+        }
+      },
+      "latest-member:1:A:tokens:instant": {
+        "ok": true,
+        "query": "sum (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\"sihyeon\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | harness_currency=\"USD\" | unwrap harness_cost_estimate | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "893.8073563399985",
+        "rows": [
+          {
+            "metric": {},
+            "value": [
+              1793847359,
+              "893.8073563399985"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 20792321,
+          "linesProcessedPerSecond": 28993,
+          "totalBytesProcessed": 26043482,
+          "totalLinesProcessed": 36316,
+          "execTime": 1.2525529,
+          "queueTime": 8.952e-05,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35963,
+          "totalStructuredMetadataBytesProcessed": 22777280
+        }
+      },
+      "latest-member:14:A:tokens:instant": {
+        "ok": true,
+        "query": "sum by (person_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\"sihyeon\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | label_format token_total=`{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}` | unwrap token_total | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "2508213506",
+        "rows": [
+          {
+            "metric": {
+              "person_name": "sihyeon"
+            },
+            "value": [
+              1793847359,
+              "2508213506"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 19152744,
+          "linesProcessedPerSecond": 26707,
+          "totalBytesProcessed": 26043482,
+          "totalLinesProcessed": 36316,
+          "execTime": 1.359778075,
+          "queueTime": 0.000514208,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35984,
+          "totalStructuredMetadataBytesProcessed": 22777280
+        }
+      },
+      "latest-member:14:C:tokens:instant": {
+        "ok": true,
+        "query": "sum by (person_name) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\"sihyeon\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | harness_currency=\"USD\" | unwrap harness_cost_estimate | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "893.8073563400025",
+        "rows": [
+          {
+            "metric": {
+              "person_name": "sihyeon"
+            },
+            "value": [
+              1793847359,
+              "893.8073563400025"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 22190407,
+          "linesProcessedPerSecond": 30943,
+          "totalBytesProcessed": 26043482,
+          "totalLinesProcessed": 36316,
+          "execTime": 1.173636963,
+          "queueTime": 0.000508455,
+          "subqueries": 0,
+          "totalEntriesReturned": 1,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35963,
+          "totalStructuredMetadataBytesProcessed": 22777280
+        }
+      },
+      "latest-member:6:A:tokens:instant": {
+        "ok": true,
+        "query": "sum by (harness_day) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\"sihyeon\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | harness_tool=\"claude-code\" | label_format display_value=`{{if eq \"tokens\" \"tokens\"}}{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}{{else}}{{if eq .harness_currency \"USD\"}}{{.harness_cost_estimate}}{{end}}{{end}}` | display_value!=\"\" | unwrap display_value | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "1352378704",
+        "rows": [
+          {
+            "metric": {
+              "harness_day": "2026-10-29"
+            },
+            "value": [
+              1793847359,
+              "6442951"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-30"
+            },
+            "value": [
+              1793847359,
+              "521151977"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-31"
+            },
+            "value": [
+              1793847359,
+              "143751152"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-01"
+            },
+            "value": [
+              1793847359,
+              "60171871"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-02"
+            },
+            "value": [
+              1793847359,
+              "270404879"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-03"
+            },
+            "value": [
+              1793847359,
+              "211114394"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-04"
+            },
+            "value": [
+              1793847359,
+              "119388035"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-05"
+            },
+            "value": [
+              1793847359,
+              "19953445"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 22141226,
+          "linesProcessedPerSecond": 30849,
+          "totalBytesProcessed": 26274840,
+          "totalLinesProcessed": 36609,
+          "execTime": 1.186693081,
+          "queueTime": 7.8457e-05,
+          "subqueries": 0,
+          "totalEntriesReturned": 8,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 36147,
+          "totalStructuredMetadataBytesProcessed": 22979030
+        }
+      },
+      "latest-member:6:B:tokens:instant": {
+        "ok": true,
+        "query": "sum by (harness_day) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\"sihyeon\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | harness_tool=\"codex\" | label_format display_value=`{{if eq \"tokens\" \"tokens\"}}{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}{{else}}{{if eq .harness_currency \"USD\"}}{{.harness_cost_estimate}}{{end}}{{end}}` | display_value!=\"\" | unwrap display_value | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "1155834802",
+        "rows": [
+          {
+            "metric": {
+              "harness_day": "2026-10-29"
+            },
+            "value": [
+              1793847359,
+              "280525178"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-30"
+            },
+            "value": [
+              1793847359,
+              "258867771"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-02"
+            },
+            "value": [
+              1793847359,
+              "60442785"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-03"
+            },
+            "value": [
+              1793847359,
+              "249506296"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-04"
+            },
+            "value": [
+              1793847359,
+              "134471169"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-05"
+            },
+            "value": [
+              1793847359,
+              "172021603"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 23225384,
+          "linesProcessedPerSecond": 32386,
+          "totalBytesProcessed": 26053746,
+          "totalLinesProcessed": 36330,
+          "execTime": 1.121778885,
+          "queueTime": 0.000476371,
+          "subqueries": 0,
+          "totalEntriesReturned": 6,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35998,
+          "totalStructuredMetadataBytesProcessed": 22786100
+        }
+      },
+      "latest-member:6:A:cost:instant": {
+        "ok": true,
+        "query": "sum by (harness_day) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\"sihyeon\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | harness_tool=\"claude-code\" | label_format display_value=`{{if eq \"cost\" \"tokens\"}}{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}{{else}}{{if eq .harness_currency \"USD\"}}{{.harness_cost_estimate}}{{end}}{{end}}` | display_value!=\"\" | unwrap display_value | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "613.61631709999990",
+        "rows": [
+          {
+            "metric": {
+              "harness_day": "2026-10-29"
+            },
+            "value": [
+              1793847359,
+              "9.5997182"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-30"
+            },
+            "value": [
+              1793847359,
+              "227.0954341999998"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-31"
+            },
+            "value": [
+              1793847359,
+              "70.2620874"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-01"
+            },
+            "value": [
+              1793847359,
+              "34.356639"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-02"
+            },
+            "value": [
+              1793847359,
+              "117.42733950000007"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-03"
+            },
+            "value": [
+              1793847359,
+              "91.09114040000001"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-04"
+            },
+            "value": [
+              1793847359,
+              "52.20886380000002"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-05"
+            },
+            "value": [
+              1793847359,
+              "11.5750946"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 24142697,
+          "linesProcessedPerSecond": 33638,
+          "totalBytesProcessed": 26274840,
+          "totalLinesProcessed": 36609,
+          "execTime": 1.088314165,
+          "queueTime": 7.3225e-05,
+          "subqueries": 0,
+          "totalEntriesReturned": 8,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 36147,
+          "totalStructuredMetadataBytesProcessed": 22979030
+        }
+      },
+      "latest-member:6:B:cost:instant": {
+        "ok": true,
+        "query": "sum by (harness_day) (max_over_time({service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"usage\" | label_format person_name=`{{if .member}}{{.member}}{{else}}미식별{{end}}`, repo_name=`{{if .harness_repo}}{{.harness_repo}}{{else}}미식별{{end}}`, tool_name=`{{if .harness_tool}}{{.harness_tool}}{{else}}미식별{{end}}`, model_name=`{{if .model}}{{.model}}{{else}}미식별{{end}}` | person_name=~\"sihyeon\" | repo_name=~\".*\" | tool_name=~\".*\" | model_name=~\".*\" | harness_event_unix >= 1793242559 | harness_event_unix <= 1793847359 | harness_tool=\"codex\" | label_format display_value=`{{if eq \"cost\" \"tokens\"}}{{add .harness_tokens_input .harness_tokens_output .harness_tokens_cache_read .harness_tokens_cache_write_5m .harness_tokens_cache_write_1h}}{{else}}{{if eq .harness_currency \"USD\"}}{{.harness_cost_estimate}}{{end}}{{end}}` | display_value!=\"\" | unwrap display_value | __error__=\"\" [7d]) by (person_name, repo_name, tool_name, model_name, harness_record_id, harness_day))",
+        "total": "280.191039240000009",
+        "rows": [
+          {
+            "metric": {
+              "harness_day": "2026-10-29"
+            },
+            "value": [
+              1793847359,
+              "45.08498439999998"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-10-30"
+            },
+            "value": [
+              1793847359,
+              "36.522625600000005"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-02"
+            },
+            "value": [
+              1793847359,
+              "9.227308040000004"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-03"
+            },
+            "value": [
+              1793847359,
+              "93.19109679999998"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-04"
+            },
+            "value": [
+              1793847359,
+              "54.0490732"
+            ]
+          },
+          {
+            "metric": {
+              "harness_day": "2026-11-05"
+            },
+            "value": [
+              1793847359,
+              "42.11595120000004"
+            ]
+          }
+        ],
+        "summary": {
+          "bytesProcessedPerSecond": 24180385,
+          "linesProcessedPerSecond": 33717,
+          "totalBytesProcessed": 26053746,
+          "totalLinesProcessed": 36330,
+          "execTime": 1.077474387,
+          "queueTime": 5.0659e-05,
+          "subqueries": 0,
+          "totalEntriesReturned": 6,
+          "splits": 0,
+          "shards": 1,
+          "totalPostFilterLines": 35977,
+          "totalStructuredMetadataBytesProcessed": 22786100
+        }
+      }
+    },
+    "validation": {
+      "historical": {
+        "tokens": "5800865782",
+        "person_tokens": "5800865782",
+        "daily_tokens": "5800865782",
+        "cost_usd": "2292.09061519001",
+        "person_cost_usd": "2292.09061519000180",
+        "daily_cost_usd": "2292.090615189997918",
+        "matches": true,
+        "model_tokens": "5800865782",
+        "completions": "2418",
+        "unpriced_tokens": "53766856",
+        "usage_records": "24134",
+        "range_matches": true,
+        "current_reaggregation_matches": true,
+        "expected_from_current_raw": {
+          "tokens": "5800865782",
+          "cost": "2292.09061519",
+          "completions": "2418",
+          "unpriced": "53766856",
+          "samples": "24134"
+        }
+      },
+      "latest-all": {
+        "tokens": "5820729784",
+        "person_tokens": "5820729784",
+        "daily_tokens": "5820729784",
+        "cost_usd": "2310.8969058899984",
+        "person_cost_usd": "2310.89690588999938",
+        "daily_cost_usd": "2310.89690589000034",
+        "matches": true
+      },
+      "latest-member": {
+        "tokens": "2508213506",
+        "person_tokens": "2508213506",
+        "daily_tokens": "2508213506",
+        "cost_usd": "893.8073563399985",
+        "person_cost_usd": "893.8073563400025",
+        "daily_cost_usd": "893.807356339999909",
+        "matches": true
+      }
+    },
+    "runtime_settings": [
+      "cache_instant_metric_results: false",
+      "split_queries_by_interval: 1h",
+      "split_instant_metric_queries_by_interval: 0s"
+    ],
+    "ready": {
+      "status": 200,
+      "body": "ready"
+    },
+    "backend_log_query": {
+      "service": {
+        "status": "success",
+        "records": 1,
+        "latest_timestamp_ns": 1793847660874254830
+      },
+      "service_name": {
+        "status": "success",
+        "records": 1,
+        "latest_timestamp_ns": 1793847660874254830
+      }
+    },
+    "resources": "kkugi-observability-loki-1 1.09% 135.9MiB / 3.742GiB",
+    "loki_state": {
+      "Running": true,
+      "OOMKilled": false,
+      "StartedAt": "2026-11-05T02:56:00.63277633Z"
+    },
+    "restart_count": 0
+  },
+  "initial_absolute_baseline_failure": {
+    "expected_original": {
+      "tokens": 5823004057,
+      "cost_usd": "2295.80504159",
+      "completions": 2419,
+      "unpriced_tokens": 53891413,
+      "usage_records": 24241
+    },
+    "observed_before_approved_adjustment": {
+      "historical:13:A:tokens:instant": "5800865782",
+      "historical:1:A:tokens:instant": "2292.0906151899994",
+      "historical:2:A:tokens:instant": "2418",
+      "historical:3:A:tokens:instant": "53766856",
+      "historical:4:A:tokens:instant": "24134",
+      "historical:13:A:tokens:range": "5800865782",
+      "historical:1:A:tokens:range": "2292.0906151900053",
+      "historical:2:A:tokens:range": "2418",
+      "historical:3:A:tokens:range": "53766856"
+    },
+    "user_approved_replacement": "현존 원천 재집계로 검증 변경 승인"
+  },
+  "source_comparison": {
+    "current_totals": {
+      "tokens": 5800865782,
+      "cost_usd": "2292.09061519",
+      "completions": 2418,
+      "unpriced_tokens": 53766856,
+      "usage_records": 24134
+    },
+    "raw_received": 26553,
+    "deduplicated": 26552,
+    "source_path": "C:\\kiddo\\ssafy\\kkugi\\plans\\harness-records-after-fix.json",
+    "source_sha256": "ad525941a917dd418b91cf6a188f94945d54c35642d5c401b71ce04e70719ff1",
+    "query_event_bounds": [
+      1793240695,
+      1793845495
+    ],
+    "deduplication_key": [
+      "member",
+      "harness_repo",
+      "harness_tool",
+      "model",
+      "harness_record_id",
+      "harness_day",
+      "harness_kind"
+    ],
+    "merge_rule": "numeric fields use per-record maximum, then sum tokens input/output/cache_read/cache_write_5m/cache_write_1h, cost_estimate, completed and unpriced_tokens",
+    "no_longer_visible_by_kind": {
+      "completion": 1,
+      "usage": 107
+    },
+    "no_longer_visible_ingestion_seconds": [
+      1793241680,
+      1793241681
+    ]
+  },
+  "boundary_diagnosis": {
+    "checked_at_unix": 1793847642,
+    "records": [
+      {
+        "record_id": "556e84994f7ad4c8b19cc9602cf426d6f0de19460e6fe66e34a8b1238aae742f",
+        "member": "munhyeok",
+        "previous_ingestion_second": 1793240794,
+        "age_seconds": 606849,
+        "currently_visible": 1,
+        "query": "{service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"completion\" | harness_record_id=\"556e84994f7ad4c8b19cc9602cf426d6f0de19460e6fe66e34a8b1238aae742f\""
+      },
+      {
+        "record_id": "53d0038db6beb66450ed0ecfe1665b3486350e8f6bd49963c49b3622ea054d16",
+        "member": "sihyeon",
+        "previous_ingestion_second": 1793241680,
+        "age_seconds": 605963,
+        "currently_visible": 0,
+        "query": "{service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"completion\" | harness_record_id=\"53d0038db6beb66450ed0ecfe1665b3486350e8f6bd49963c49b3622ea054d16\""
+      },
+      {
+        "record_id": "82a7913ef7fdcbf29981514d48b050dce3cf2bfe696411d69be587fd5a8bf6aa",
+        "member": "munhyeok",
+        "previous_ingestion_second": 1793241876,
+        "age_seconds": 605768,
+        "currently_visible": 1,
+        "query": "{service_name=\"harness\"} | harness_schema_version=\"2\" | harness_kind=\"completion\" | harness_record_id=\"82a7913ef7fdcbf29981514d48b050dce3cf2bfe696411d69be587fd5a8bf6aa\""
+      }
+    ],
+    "runtime_settings": [
+      "max_query_lookback: 0s",
+      "split_instant_metric_queries_by_interval: 0s",
+      "retention_period: 1w",
+      "retention_period: 0s"
+    ],
+    "retention_activity_lines": [
+      "level=info ts=2026-11-05T02:45:48.413528688Z caller=marker.go:206 msg=\"no marks file found\"",
+      "level=info ts=2026-11-05T02:46:48.412971923Z caller=marker.go:206 msg=\"no marks file found\"",
+      "level=info ts=2026-11-05T02:47:48.413509378Z caller=marker.go:206 msg=\"no marks file found\"",
+      "level=info ts=2026-11-05T02:48:48.413560624Z caller=marker.go:206 msg=\"no marks file found\"",
+      "level=info ts=2026-11-05T02:49:48.413660067Z caller=marker.go:206 msg=\"no marks file found\"",
+      "level=info ts=2026-11-05T02:50:48.413349678Z caller=marker.go:206 msg=\"no marks file found\"",
+      "level=info ts=2026-11-05T02:51:48.413450514Z caller=marker.go:206 msg=\"no marks file found\"",
+      "level=info ts=2026-11-05T02:52:48.413033469Z caller=marker.go:206 msg=\"no marks file found\"",
+      "level=info ts=2026-11-05T02:53:48.413111934Z caller=marker.go:206 msg=\"no marks file found\"",
+      "level=info ts=2026-11-05T02:54:48.413637634Z caller=marker.go:206 msg=\"no marks file found\"",
+      "level=info ts=2026-11-05T02:55:48.413528812Z caller=marker.go:206 msg=\"no marks file found\"",
+      "level=info ts=2026-11-05T02:55:48.437230335Z caller=marker.go:74 msg=\"mark file created\" file=/tmp/1793847348432066246"
+    ]
+  }
+}

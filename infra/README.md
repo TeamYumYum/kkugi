@@ -135,6 +135,13 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
 
 - 지표, 로그, 추적은 모두 Alloy에서 저장소 쪽으로만 흐른다. 저장소는 backend에 요청하지 않으므로, 관측 저장소를 다른 서버로 옮겨도 backend 서버에 관측용 인바운드 포트를 열 필요가 없다([ADR-0020](../docs/adr/0020-observability-and-traffic-server.md)).
 - 설정 파일은 `observability/` 아래에 있다. Grafana에서 고친 데이터 소스·대시보드는 재기동하면 파일 내용으로 돌아간다.
+- Loki의 `limits_config.split_instant_metric_queries_by_interval`은 `0s`다. 즉시 지표 쿼리의 시간 분할을 끄는 설정이다.
+  Loki 3.7.8에서 시간 분할을 켜면 `sum(max_over_time(...))`의 집계 순서가 바뀐다.
+  그래서 기록 ID별로 중복을 제거한 하네스 요약·상세·일별 합계가 서로 달라진다.
+  이 설정은 로컬 관측 overlay와 관측 서버가 공유한다. 일반 범위 조회의 시간 분할은 유지한다.
+  설정을 바꿀 때는 원본을 백업하고 같은 Loki 이미지의 `-verify-config=true`로 검사한다.
+  관측 서버에서는 `docker compose -f infra/docker-compose.observability-server.yml --env-file infra/.env restart loki`로 적용한다.
+  적용 후 `/ready`와 실제 설정의 `0s`를 확인한다. 준비 상태나 조회가 실패하면 백업 설정을 복구하고 Loki만 재시작한다.
 - 대시보드는 여섯 개다.
   - `꾸기 데이터 서버`는 아래 데이터 서버 관측 항목에서 설명한다.
   - `JVM (Micrometer)`는 grafana.com 커뮤니티 대시보드 4701 revision 10을 그대로 들여온 것이다. JVM 메모리·GC·스레드를 본다. 앱은 metric의 `application` 태그로 고른다.
