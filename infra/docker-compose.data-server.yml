@@ -20,7 +20,11 @@ x-defaults: &defaults
       max-file: "5"
 
 services:
-  backend:
+  # 블루그린 두 자리(S15P31E101-508). 둘 다 데이터 서버에서는 띄우지 않는다
+  backend-blue:
+    profiles: ["app"]
+
+  backend-green:
     profiles: ["app"]
 
   ai:

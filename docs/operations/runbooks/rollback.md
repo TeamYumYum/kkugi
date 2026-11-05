@@ -25,9 +25,42 @@
 
 - 서버 SSH(인프라 담당). 백업 파일 접근(인프라 담당). DB 복원 결정은 백엔드 공통 담당과 함께. 담당은 [역할 분배](../../roles.md).
 
+## 절차 A0 — 빠른 롤백(블루그린, 마이그레이션이 없던 배포만)
+
+backend는 두 자리를 번갈아 쓰고, 직전 버전은 멈춘 채 남아 있다(S15P31E101-508, 배포 Runbook 5단계). 그래서 **방금 배포에 마이그레이션이 없었다면** 멈춘 옛 자리를 다시 켜서 1분 안에 되돌릴 수 있다. 끊김은 없다.
+마이그레이션이 있었으면 쓰지 않는다. 508 병합 뒤 첫 배포처럼 멈춘 자리가 없으면 쓸 수 없다(절차 A). 옛 코드가 Flyway 검증(`out-of-order: true`에서 생기는 missing, 실패한 DDL 행)에 걸려 뜨지 않을 수 있다. 그때는 절차 A·B로 간다.
+web과 ai는 되돌리지 않는다. 둘도 되돌려야 하면 절차 A를 쓴다.
+
+```bash
+docker compose --env-file infra/.env ps -a backend-blue backend-green   # 켜진 자리(NEW)와 멈춘 자리(OLD)를 본다
+docker compose --env-file infra/.env start <OLD>
+docker compose --env-file infra/.env exec nginx wget -qO- http://<OLD>:8081/actuator/health   # "UP"이 올 때까지 다시 묻는다. 오지 않으면 OLD를 멈추고 절차 A로
+docker compose --env-file infra/.env exec nginx sh -c 'wget -q -S -O /dev/null http://<OLD>:8080/api/v1/members/me 2>&1 | grep -E "HTTP/[0-9.]+ 401( |.?$)"'   # 401이 아니면 멈춘다
+docker compose --env-file infra/.env exec nginx sh -c 'nginx -t -q && nginx -s reload'        # OLD·NEW 둘 다 받는다
+docker compose --env-file infra/.env stop <NEW>
+docker compose --env-file infra/.env exec nginx sh -c 'nginx -t -q && nginx -s reload'        # OLD만 받는다
+```
+
+서버 체크아웃(`~/kkugi`)은 새 커밋에 남아 있다. 다음 배포 전에 결함을 고친 커밋을 `main`에 올리거나, 절차 A로 이전 태그를 배포해 체크아웃과 컨테이너를 맞춘다.
+
 ## 절차 A — 코드만 되돌린다
 
 파이프라인으로 하려면 GitLab Deployments → production에서 이전 배포의 Rollback을 누른다. 옛 `main` 파이프라인의 `deploy`를 다시 돌리는 것은 "Prevent outdated deployment jobs" 설정 때문에 막힌다. 되돌리는 커밋을 `main`에 병합(revert MR)해도 자동으로 배포된다. 서버에서 직접 하려면 `sh infra/deploy.sh <이전 태그>`가 아래 1~3단계를 대신한다. 아래는 손으로 할 때다.
+
+**S15P31E101-508(블루그린) 이전 커밋으로 되돌릴 때**는 GitLab Rollback 버튼과 revert MR을 쓰지 않는다. 옛 스크립트는 두 자리를 모른다. 그래서 켜진 자리가 별칭 `backend`를 가진 채 남고, nginx가 두 버전에 나눠 보낸다. 그 뒤의 508 배포도 "둘 이상"으로 실패한다. 배포 Runner를 일시정지하고 서버에서 아래 순서로 한다. 옛 backend가 뜰 때까지 켜진 자리가 받는다. 2026-11-04 시험에서 reload 없이 두 자리를 바로 지웠더니 2초 동안 504가 2건 났다. 그래서 reload → graceful 정지 → reload 순서를 지킨다.
+
+```bash
+git fetch --tags origin && git switch --detach <이전 태그>     # 옛 compose로 바꾼다
+docker compose --env-file infra/.env up -d --build --no-deps backend   # 옛 서비스 backend를 켜진 자리 옆에 띄운다
+docker compose --env-file infra/.env logs -f backend          # "Started"가 나오면 Ctrl+C
+docker compose --env-file infra/.env exec nginx sh -c 'nginx -t -q && nginx -s reload'   # nginx가 옛 backend와 켜진 자리를 함께 알게 한다
+docker stop -t 35 nyamnyam-backend-blue-1 nyamnyam-backend-green-1   # graceful로 멈춘다. 거절된 연결은 nginx가 옛 backend로 다시 보낸다
+docker compose --env-file infra/.env exec nginx sh -c 'nginx -t -q && nginx -s reload'   # 곧바로 다시 읽어 옛 backend만 받는다
+docker rm nyamnyam-backend-blue-1 nyamnyam-backend-green-1     # 옛 compose는 이 이름을 모르므로 docker로 지운다
+sh infra/deploy.sh <이전 태그>                                 # 백업·웹 등 나머지를 옛 스크립트로 맞춘다. backend는 이미 떠 있어 다시 만들지 않는다
+```
+
+508을 되돌리는 revert MR을 꼭 병합해야 하면, 병합 **전에** 위 순서를 먼저 해 둔다.
 
 1. 이전 태그(직전 `demo/*` 또는 마지막 정상 커밋)로 이동한다.
 
@@ -42,7 +75,7 @@
    ```bash
    docker run --rm -u "$(id -u):$(id -g)" -e npm_config_cache=/tmp/.npm \
      -v "$PWD/web":/app -w /app node:22-alpine sh -c "npm ci && npm run build"
-   docker compose --env-file infra/.env up -d --build
+   docker compose --env-file infra/.env up -d --build   # 508 이전 커밋일 때만. 508 이후 커밋이면 손으로 하지 않고 sh infra/deploy.sh <이전 태그>
    ```
 
 3. 배포 Runbook 7·8단계(health·스모크)를 그대로 수행한다.
@@ -52,10 +85,10 @@
 
 이 절차는 배포 후 쓰기가 없었을 때만 쓴다. 배포 직전 백업 파일(배포 Runbook 2단계, **앱 서버** `~/backup/`)이 있어야 한다. 백업은 앱 서버에서 터널을 거쳐 떴으므로 복원도 앱 서버에서 같은 방식으로 한다. 0바이트이거나 끝줄에 `Dump completed`가 없는 파일은 쓰지 않는다.
 
-1. 쓰기를 막는다. backend를 내린다.
+1. 쓰기를 막는다. backend 두 자리를 모두 내린다.
 
    ```bash
-   docker compose --env-file infra/.env stop backend
+   docker compose --env-file infra/.env stop backend-blue backend-green
    ```
 
 2. 백업을 복원한다. 스키마를 비우고 넣는다(마이그레이션 이력 테이블도 백업 시점으로 돌아간다).

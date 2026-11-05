@@ -52,13 +52,13 @@ Git 컨벤션은 "데모 범위·DB 변경·롤백 확인을 태그 전에 팀 �
 - [ ] 폰 홈 화면에 위젯이 놓여 있는지 확인(MVP2).
 - [ ] 웹 랜딩 페이지 열림(MVP2), 관리자 화면 진입(별도 트랙).
 - [ ] 백업 영상 재생 확인.
-- [ ] 운영자 1명이 서버 로그를 보는 터미널을 열어 둔다(저장소 루트에서 `docker compose --env-file infra/.env logs -f backend ai`).
+- [ ] 운영자 1명이 서버 로그를 보는 터미널을 열어 둔다(저장소 루트에서 `docker compose --env-file infra/.env logs -f --tail=50 backend-blue backend-green ai`. 멈춘 자리의 옛 로그도 함께 나오므로 줄 앞의 자리 이름을 본다).
 
 ## 데모 중 장애
 
 | 증상 | 조치 | 발표자 |
 |---|---|---|
-| API 5xx 연속 | 운영자가 저장소 루트에서 `docker compose --env-file infra/.env restart backend`를 실행한다. 30초 안에 안 돌아오면 롤백을 판단한다 | 백업 영상으로 전환 |
+| API 5xx 연속 | 운영자가 저장소 루트에서 켜진 자리를 다시 시작한다(`docker compose --env-file infra/.env ps backend-blue backend-green`로 확인한 뒤 `restart <켜진 자리>`). 30초 안에 안 돌아오면 [롤백](./rollback.md) 절차 A0(빠른 롤백)을 판단한다 | 백업 영상으로 전환 |
 | 인식 실패·지연 | 검색 입력 폴백으로 시연을 계속한다(제품은 수정 UX로 성립, 기획서 8장) | 폴백 경로 설명 |
 | FCM 미도달 | 알림 센터 대신 서버 로그로 발송 사실을 보여준다 | 계속 |
 | 네트워크 단절 | 핫스팟 전환 | 계속 |
