@@ -3,20 +3,29 @@ package com.ssafy.kkugi.domain.growth.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 
+import com.ssafy.kkugi.domain.growth.model.BadgeRepository;
+import com.ssafy.kkugi.domain.growth.model.BadgeStreakKind;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgment;
 import com.ssafy.kkugi.domain.growth.model.DailyJudgmentRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
+import com.ssafy.kkugi.domain.growth.model.MemberBadge;
 import com.ssafy.kkugi.domain.growth.model.MemberBadgeRepository;
 import com.ssafy.kkugi.domain.growth.model.StreakEntry;
 import com.ssafy.kkugi.domain.growth.model.WeeklyJudgmentRepository;
+import com.ssafy.kkugi.domain.meal.application.DailyNutritionView;
+import com.ssafy.kkugi.domain.meal.application.MealQueryService;
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 // 플랜 S15P31E101-143 T7~T9. "이번 주"의 경계는 한국 시간 월요일 0시다(Q-GROWTH-09, REQ-NF-06).
@@ -28,10 +37,14 @@ class GrowthQueryServiceTest {
     protected MemberBadgeRepository memberBadgeRepository;
 
     @Autowired private GrowthQueryService service;
+    @Autowired private BadgeAwarder awarder;
     @Autowired private GrowthRecordRepository growthRecordRepository;
     @Autowired private DailyJudgmentRepository dailyJudgmentRepository;
     @Autowired private WeeklyJudgmentRepository weeklyJudgmentRepository;
     @MockitoBean private GrowthToday today;
+    @MockitoBean private MealQueryService meals;
+    @Autowired private BadgeRepository badgeRepository;
+    @Autowired private JdbcTemplate jdbc;
 
     /**
      * 다른 테스트가 커밋해 남긴 성장 기록을 이 테스트 트랜잭션 안에서 비운다. 테스트가 끝나면 함께 롤백된다. 온보딩 테스트가 커밋하면 핸들러가 성장 기록을 만들고, 모든
@@ -104,5 +117,84 @@ class GrowthQueryServiceTest {
         assertThat(summary.started()).isTrue();
         assertThat(summary.diet().getCurrent()).isEqualTo(1);
         assertThat(summary.diet().getLastJudgedOn()).isEqualTo(d(10, 1));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void summaryIncludesJustAwardedBadge() {
+        Long memberId = 454007L;
+        LocalDate to = d(11, 5);
+        given(today.get()).willReturn(to);
+        given(meals.dailyNutritionTotals(memberId, to.minusDays(365), to))
+                .willReturn(
+                        List.of(
+                                new DailyNutritionView(
+                                        to,
+                                        1,
+                                        0,
+                                        BigDecimal.ZERO,
+                                        BigDecimal.ZERO,
+                                        BigDecimal.ZERO)));
+        // 지급은 별도로 커밋되므로 정의도 테스트의 미커밋 트랜잭션 밖에서 준비한다.
+        jdbc.update(
+                "INSERT INTO badge (code, name, description, category, condition_kind, threshold,"
+                        + " created_at, updated_at) VALUES ('DIET_FIRST_RECORD', 'First meal', 'First"
+                        + " meal', 'DIET', 'FIRST_RECORD', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
+        try {
+            // 지급기는 조회 트랜잭션 밖에서 돈다. 컨트롤러가 하는 순서를 그대로 재현한다(리뷰 R1 F1 · R2 F1)
+            awarder.awardIfEligible(memberId);
+            GrowthSummary summary = service.summary(memberId);
+
+            assertThat(summary.badges())
+                    .filteredOn(b -> b.code().equals("DIET_FIRST_RECORD"))
+                    .singleElement()
+                    .satisfies(
+                            b -> {
+                                assertThat(b.earnedAt()).isNotNull();
+                                assertThat(b.earnedAt().getOffset())
+                                        .isEqualTo(ZoneOffset.ofHours(9));
+                            });
+            assertThat(memberBadgeRepository.findAllByMemberIdOrderByIdAsc(memberId)).hasSize(1);
+        } finally {
+            jdbc.update("DELETE FROM member_badge WHERE member_id = ?", memberId);
+            jdbc.update("DELETE FROM badge WHERE code = 'DIET_FIRST_RECORD'");
+        }
+    }
+
+    @Test
+    void summaryKeepsStreakMilestoneBehaviour() {
+        given(today.get()).willReturn(d(11, 5));
+        GrowthRecord record =
+                GrowthRecord.start(
+                        1L,
+                        d(10, 1),
+                        List.of(
+                                new StreakEntry(d(10, 1), true),
+                                new StreakEntry(d(10, 2), true),
+                                new StreakEntry(d(10, 3), true)),
+                        List.of());
+        growthRecordRepository.saveAndFlush(record);
+        var badge =
+                badgeRepository
+                        .findAllByCategoryAndConditionKindOrderByThresholdAsc("DIET", "STREAK_DAYS")
+                        .getFirst();
+        var earnedAt = d(10, 4).atTime(9, 30);
+        memberBadgeRepository.saveAndFlush(
+                MemberBadge.awardStreak(1L, badge, BadgeStreakKind.DIET, 3, earnedAt));
+
+        GrowthSummary summary = service.summary(1L);
+
+        assertThat(summary.diet().getCurrent()).isEqualTo(3);
+        assertThat(summary.diet().getLongest()).isEqualTo(3);
+        assertThat(summary.badges())
+                .filteredOn(b -> b.code().equals(badge.getCode()))
+                .singleElement()
+                .satisfies(
+                        b ->
+                                assertThat(b.earnedAt())
+                                        .isEqualTo(earnedAt.atOffset(ZoneOffset.ofHours(9))));
+        assertThat(memberBadgeRepository.findAllByMemberIdOrderByIdAsc(1L))
+                .singleElement()
+                .satisfies(b -> assertThat(b.getEvidenceStreakCount()).isEqualTo(3));
     }
 }
