@@ -255,64 +255,71 @@ fun GGrowthHomeScreen(
                                     GrowthHomeTexts.blockDescription(it),
                                 )
                             }
-                            GCard(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable(role = Role.Button, onClick = onOpenDietStreak)
-                                    .clearAndSetSemantics {
-                                        role = Role.Button
-                                        contentDescription =
-                                            // 칸 안의 의미를 지우므로 목표 안내도 설명에 넣는다.
-                                            // 넣지 않으면 화면 읽기 사용자가 다음 목표를 전혀 들을 수 없다(리뷰 F1)
-                                            GrowthHomeTexts.cardDescription(
-                                                "식단 스트릭",
-                                                GrowthHomeTexts.dietStreakValue(content.dietStreakDays),
-                                                GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
-                                            )
-                                    },
-                                color = GTheme.colors.primarySoft,
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+                                GCard(
+                                    Modifier
+                                        .weight(1f)
+                                        .clickable(role = Role.Button, onClick = onOpenDietStreak)
+                                        .clearAndSetSemantics {
+                                            role = Role.Button
+                                            contentDescription =
+                                                GrowthHomeTexts.cardDescription(
+                                                    "식단 스트릭",
+                                                    GrowthHomeTexts.dietStreakValue(content.dietStreakDays),
+                                                )
+                                        },
+                                    color = GTheme.colors.primarySoft,
                                 ) {
-                                    GFlame(Modifier.testTag("growth-diet-flame"), color = GTheme.colors.primary)
-                                    GText("식단 스트릭", style = GTheme.typography.label)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+                                    ) {
+                                        GFlame(Modifier.testTag("growth-diet-flame"), color = GTheme.colors.primary)
+                                        GText("식단 스트릭", style = GTheme.typography.label)
+                                    }
+                                    GText(GrowthHomeTexts.dietStreakValue(content.dietStreakDays), style = GTheme.typography.streak)
+                                    GText("자세히 보기 ›")
                                 }
-                                GText(GrowthHomeTexts.dietStreakValue(content.dietStreakDays), style = GTheme.typography.streak)
-                                GText(GrowthHomeTexts.dietStreakCaption(content.dietStreakDays))
-                                GText("자세히 보기 ›")
+                                GCard(
+                                    Modifier
+                                        .weight(1f)
+                                        .clickable(role = Role.Button, onClick = onOpenWorkoutStreak)
+                                        .clearAndSetSemantics {
+                                            role = Role.Button
+                                            contentDescription =
+                                                GrowthHomeTexts.cardDescription(
+                                                    "운동 스트릭",
+                                                    GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks),
+                                                )
+                                        },
+                                    color = GTheme.colors.pinkSoft,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+                                    ) {
+                                        GIcon("dumb", null, Modifier.testTag("growth-workout-dumb"), tint = GTheme.colors.pink)
+                                        GText("운동 스트릭", style = GTheme.typography.label)
+                                    }
+                                    GText(GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks), style = GTheme.typography.streak)
+                                    GText("자세히 보기 ›")
+                                }
                             }
-                            GCard(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable(role = Role.Button, onClick = onOpenWorkoutStreak)
-                                    .clearAndSetSemantics {
-                                        role = Role.Button
-                                        contentDescription =
-                                            // 칸 안의 의미를 지우므로 목표 안내도 설명에 넣는다.
-                                            // 넣지 않으면 화면 읽기 사용자가 다음 목표를 전혀 들을 수 없다(리뷰 F1)
-                                            GrowthHomeTexts.cardDescription(
-                                                "운동 스트릭",
-                                                GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks),
-                                                GrowthHomeTexts.workoutStreakCaption(
-                                                    content.workoutStreakWeeks,
-                                                    content.workoutAchievedThisWeek,
-                                                ),
-                                            )
-                                    },
-                                color = GTheme.colors.pinkSoft,
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
-                                ) {
-                                    GIcon("dumb", null, Modifier.testTag("growth-workout-dumb"), tint = GTheme.colors.pink)
-                                    GText("운동 스트릭", style = GTheme.typography.label)
-                                }
-                                GText(GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks), style = GTheme.typography.streak)
-                                GText(GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek))
-                                GText("자세히 보기 ›")
+                            // 목표 안내를 따로 읽을 수 있도록 카드 밖에 모은다.
+                            Column(verticalArrangement = Arrangement.spacedBy(GTheme.spacing.tiny)) {
+                                GText(
+                                    GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
+                                    style = GTheme.typography.caption,
+                                    color = GTheme.colors.muted,
+                                )
+                                GText(
+                                    GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
+                                    style = GTheme.typography.caption,
+                                    color = GTheme.colors.muted,
+                                )
                             }
                             uiState.news?.let { news ->
                                 GNewsSection(news, onOpen = {
