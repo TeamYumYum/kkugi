@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.ssafy.kkugi.domain.growth.model.Badge;
 import com.ssafy.kkugi.domain.growth.model.BadgeRepository;
+import com.ssafy.kkugi.domain.growth.model.GrowthMemberLockRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
 import com.ssafy.kkugi.domain.growth.model.MemberBadgeRepository;
@@ -44,6 +45,9 @@ class BadgeAwarderTest {
     @Autowired private GrowthRecordRepository growthRecords;
     @Autowired private JdbcTemplate jdbc;
     @MockitoSpyBean private BadgeAwardStore store;
+    @MockitoSpyBean private GrowthRecorder recorder;
+    @MockitoSpyBean private GrowthMemberLocks memberLocks;
+    @MockitoSpyBean private GrowthMemberLockRepository lockRepository;
     @MockitoSpyBean private MemberBadgeRepository earned;
     @MockitoBean private MealQueryService meals;
     @MockitoBean private WorkoutRecordQueryService workouts;
@@ -67,6 +71,8 @@ class BadgeAwarderTest {
     void clean() {
         jdbc.update("DELETE FROM member_badge WHERE member_id = ?", MEMBER);
         jdbc.update("DELETE FROM growth_record WHERE member_id = ?", MEMBER);
+        jdbc.update("DELETE FROM growth_member_lock WHERE member_id = ?", MEMBER);
+        jdbc.update("DELETE FROM member WHERE id = ?", MEMBER);
         jdbc.update(
                 "DELETE FROM member_badge WHERE badge_id IN (SELECT id FROM badge WHERE"
                         + " condition_kind = 'FIRST_RECORD')");
@@ -91,6 +97,8 @@ class BadgeAwarderTest {
                             assertThat(b.getEvidenceStreakCount()).isZero();
                         });
         verify(workouts).list(MEMBER, TODAY.minusDays(365), TODAY);
+        verify(memberLocks).create(MEMBER);
+        verify(lockRepository).findForUpdateByMemberId(MEMBER);
     }
 
     @Test
@@ -102,7 +110,8 @@ class BadgeAwarderTest {
 
         assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).isEmpty();
         verify(meals).dailyNutritionTotals(MEMBER, TODAY.minusDays(365), TODAY);
-        verify(store, never()).award(anyLong(), any(), any());
+        verify(recorder, never()).awardFirstRecord(anyLong(), any(), any());
+        verifyNoInteractions(memberLocks, lockRepository);
     }
 
     @Test
@@ -158,17 +167,34 @@ class BadgeAwarderTest {
     }
 
     @Test
-    void doesNotOpenWriteWhenNothingToAward() {
-        store.award(MEMBER, badge("DIET"), AWARDED_AT);
-        store.award(MEMBER, badge("WORKOUT"), AWARDED_AT);
-        clearInvocations(store, earned, today, awardTime);
+    void doesNotTakeLockWhenNothingToAward() {
+        memberLocks.create(MEMBER);
+        recorder.awardFirstRecord(MEMBER, badge("DIET"), AWARDED_AT);
+        recorder.awardFirstRecord(MEMBER, badge("WORKOUT"), AWARDED_AT);
+        clearInvocations(store, recorder, memberLocks, lockRepository, earned, today, awardTime);
 
         awarder.awardIfEligible(MEMBER);
 
         verifyNoInteractions(meals, workouts, today, awardTime);
-        verify(store, never()).award(anyLong(), any(), any());
+        verifyNoInteractions(memberLocks, lockRepository, recorder);
         verify(earned, never()).saveAndFlush(any());
         verify(earned, never()).save(any());
+    }
+
+    @Test
+    void doesNotAwardToWithdrawnMember() {
+        jdbc.update(
+                "INSERT INTO member (id, status, role, created_at, updated_at)"
+                        + " VALUES (?, 'DEACTIVATED', 'USER', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                MEMBER);
+        given(meals.dailyNutritionTotals(MEMBER, TODAY.minusDays(365), TODAY))
+                .willReturn(List.of(day(TODAY, 1)));
+
+        assertThatCode(() -> awarder.awardIfEligible(MEMBER)).doesNotThrowAnyException();
+
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).isEmpty();
+        assertThat(lockRepository.existsByMemberId(MEMBER)).isFalse();
+        verify(earned, never()).saveAndFlush(any());
     }
 
     private Badge badge(String category) {
