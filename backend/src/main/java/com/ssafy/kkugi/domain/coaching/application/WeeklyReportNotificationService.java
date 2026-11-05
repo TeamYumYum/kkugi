@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.coaching.application;
 
 import com.ssafy.kkugi.domain.coaching.model.WeeklyReport;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyReportRepository;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -35,5 +36,23 @@ public class WeeklyReportNotificationService {
             }
         }
         return sent;
+    }
+
+    /**
+     * 한 회원·한 주 리포트의 도착 알림을 지금 보낸다. 관리자 수동 실행이 다시 만든 직후에 쓴다(S15P31E101-520 D6). 보낸 시각을 적은 트랜잭션이 커밋된
+     * 뒤 발송한다. 리포트가 없거나 이미 보냈으면 거짓이다.
+     */
+    @Transactional
+    public boolean notifyNow(long memberId, LocalDate weekStart) {
+        LocalDateTime now = today.now().toLocalDateTime();
+        // 잠가 읽는다. 월요일 9시 정기 알림과 겹쳐도 보낸 시각이 한쪽에만 적힌다(리뷰 X4)
+        return reports.findOneForUpdate(memberId, weekStart)
+                .filter(report -> report.markNotified(now))
+                .map(
+                        report -> {
+                            notifier.notifyArrival(report.getMemberId(), report.getWeekStartDate());
+                            return true;
+                        })
+                .orElse(false);
     }
 }

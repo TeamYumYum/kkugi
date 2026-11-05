@@ -88,6 +88,8 @@ services:
       # 인증(docs/design/auth.md 7장). 서명 키는 필수 Secret이라 기본값을 두지 않는다
       AUTH_JWT_SECRET: ${AUTH_JWT_SECRET}
       AUTH_DEV_LOGIN_ENABLED: ${AUTH_DEV_LOGIN_ENABLED:-false}
+      # 주간 리포트 관리자 수동 실행(S15P31E101-520). 확인하는 동안만 true로 두고 바로 끈다(배포 Runbook)
+      WEEKLY_REPORT_MANUAL_RUN_ENABLED: ${WEEKLY_REPORT_MANUAL_RUN_ENABLED:-false}
       AUTH_REVIEW_LOGIN_PASSWORD: ${AUTH_REVIEW_LOGIN_PASSWORD:-}
       AUTH_ACCESS_TTL_MINUTES: ${AUTH_ACCESS_TTL_MINUTES:-30}
       AUTH_REFRESH_TTL_DAYS: ${AUTH_REFRESH_TTL_DAYS:-14}

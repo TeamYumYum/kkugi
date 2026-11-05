@@ -259,6 +259,22 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 
 교체: 새 키를 2-6대로 넣고 시험 발송까지 확인한 뒤, 콘솔에서 이전 키를 삭제한다. 이전 키를 지우기 전까지는 새 키에 문제가 있어도 이전 값으로 되돌릴 수 있다. 키가 샜다고 의심되면 먼저 이전 키를 삭제한다. 새 키를 넣을 때까지는 켜짐 게이지가 1로 남은 채 발송이 `UNAUTHENTICATED` 등으로 실패한다.
 
+## 주간 리포트 수동 실행 (S15P31E101-520)
+
+주간 리포트는 월요일 0시 30분에만 만들어진다. 기다리지 않고 한 회원·한 주 리포트를 지금 기록으로 다시 만들어 리포트·AI 코멘트·도착 알림을 확인할 때 쓴다. backend 서버는 운영 겸용 한 대뿐이므로 `WEEKLY_REPORT_MANUAL_RUN_ENABLED`는 확인하는 동안만 켜고 바로 끈다. 켜 둔 동안에는 ADMIN 토큰을 가진 쪽이 아무 회원의 리포트를 다시 만들고 그 회원의 기기에 알림을 보낼 수 있고, 호출마다 AI 비용이 든다. 켜고 끌 때마다 `deploy.sh`로 다시 배포한다(블루그린이라 끊기지 않지만 몇 분 걸린다). 손으로 `up -d`를 하지 않는다. 두 자리가 함께 켜지기 때문이다(5단계 "블루그린에서 지킬 것").
+
+1. `infra/.env`에 `WEEKLY_REPORT_MANUAL_RUN_ENABLED=true`를 넣고 `sh infra/deploy.sh "$(git rev-parse HEAD)"`로 다시 배포한다.
+2. 대상 회원 ID를 데이터 서버 `member`·`social_account`에서 찾는다. 대상은 첫 계획 시작일(온보딩일)이 그 주 일요일 이하인 회원이고, 주는 지난주 이전 월요일이다. 이번 주는 400이다(정기 리포트를 대신하지 않게).
+3. 앱 서버 안에서 `infra/.env`의 `AUTH_JWT_SECRET`으로 `role`이 `ADMIN`인 5분짜리 액세스 토큰을 만들어(FCM 시험 발송 3과 같은 방식) 같은 스크립트에서 바로 부른다. 토큰과 비밀 값은 화면이나 파일에 남기지 않는다.
+   `POST /api/v1/admin/weekly-reports/run` 본문 `{"memberId": <ID>, "weekStartDate": "<월요일>"}`
+4. 응답과 폰을 본다.
+   - `commentSource`: `AI`면 AI 문장, `FIXED`면 그 주 기록이 없거나 AI가 실패한 것이다. 둘을 가르려면 ai 로그의 `claude_call`을 본다.
+   - `notified`: 발송을 요청했다는 뜻이다. 실제로 갔는지는 폰과 `kkugi_notification_fcm_deliveries_total`로 본다.
+   - 하루 목표 달성일과 주간 운동은 이미 확정된 판정을 그대로 쓴다. 지난 날짜로 식사를 나중에 넣어도 달성일은 늘지 않는다.
+   - AI가 느려 응답이 504로 끝나도 서버에서는 끝까지 돈다. 다시 부르기 전에 backend 로그 `주간 리포트 수동 실행 끝`을 본다. 다시 부르면 AI 호출과 알림이 한 번 더 생긴다.
+   - 500이면 리포트가 지워진 채 남았을 수 있다. 로그 `지운 뒤 다시 만들지 못했다`를 확인하고 같은 요청을 다시 부른다.
+5. `WEEKLY_REPORT_MANUAL_RUN_ENABLED` 줄을 지우고 같은 명령으로 다시 배포한다. 3의 호출이 404면 꺼진 것이다. 켜 둔 채 두면 다음 배포에도 켜진 채 남는다.
+
 ## 미결
 
 | 항목 | 결정자 |
