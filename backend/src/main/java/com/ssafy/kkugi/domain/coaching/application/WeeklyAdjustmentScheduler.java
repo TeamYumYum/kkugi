@@ -6,6 +6,7 @@ import java.util.EnumMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -30,6 +31,12 @@ import org.springframework.stereotype.Component;
         matchIfMissing = true)
 public class WeeklyAdjustmentScheduler {
 
+    /** 정기 실행의 잠금 이름. 서버가 여러 대여도 한 대만 돌린다(S15P31E101-509). */
+    static final String LOCK = "coaching.weekly-adjustment";
+
+    /** 서버 시작 실행의 잠금 이름. 정기 실행과 나눈다(S15P31E101-509 리뷰 U1). */
+    static final String STARTUP_LOCK = LOCK + ".startup";
+
     /** 월요일 매시 10분. 첫 실행이 0시 10분이고 나머지는 실패한 회원의 재시도다. */
     static final String CRON = "0 10 * * * MON";
 
@@ -41,11 +48,13 @@ public class WeeklyAdjustmentScheduler {
     private final CoachingPlanRepository plans;
     private final PlanAdjustmentService service;
 
+    @SchedulerLock(name = LOCK)
     @Scheduled(cron = CRON, zone = ZONE)
     public void weekly() {
         run();
     }
 
+    @SchedulerLock(name = STARTUP_LOCK)
     @EventListener(ApplicationReadyEvent.class)
     public void onStartup() {
         run();
