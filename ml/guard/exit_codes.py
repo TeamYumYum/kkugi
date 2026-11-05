@@ -26,7 +26,7 @@ CODES = {
     INPUT_PIN_MISMATCH: "입력 핀 불일치: 동결 manifest·지문 추출본·알려진 근접 목록의 SHA가 다름",
     BLOCK_RESIDUAL: "차단 잔여: 제거 뒤 재검사에서 1건 이상 남음",
     G3_INVALID: "G3 기록 무효 또는 D6 접근 횟수 소진",
-    GPU_ENV_REJECTED: "GPU 환경 거부: CUDA_VISIBLE_DEVICES가 정확히 0이 아님, GPU1 사용 감지",
+    GPU_ENV_REJECTED: "GPU 환경 거부: CUDA_VISIBLE_DEVICES가 정확히 0이 아님, GPU0 없음, GPU0에 다른 작업",
     RESUME_REJECTED: "재개 거부: 재개 원장의 SHA 불일치, 사람 재개 지시 없음",
     WALLCLOCK_TIMEOUT: "벽시계 상한 초과로 자기 PGID 종료",
     LEDGER_INTEGRITY: "원장 무결성 실패: 해시 사슬 끊김",

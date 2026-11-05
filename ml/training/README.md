@@ -44,7 +44,7 @@ python ml/training/train_classifier.py --config ml/training/configs/exp50_convne
 
 **GPU 서버에서는 0번 GPU만 쓴다.** 1번은 우리 팀 몫이 아니다. 학습·평가·지연 측정 등 GPU를 쓰는 모든 명령 앞에
 `CUDA_VISIBLE_DEVICES=0`을 붙인다. `torchrun --nproc_per_node 2`처럼 여러 GPU를 잡는 실행을 하지 않는다.
-실행 후 `nvidia-smi`로 1번 메모리 사용량이 0인지 확인한다.
+실행 후 `nvidia-smi`로 1번 GPU의 계산 작업 PID에 우리 실행의 PID가 없는지 확인한다. 1번에 다른 팀 작업이 있는 것은 정상이다.
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 python ml/training/train_classifier.py --config ml/training/configs/union_full_convnext_b_clip_384.yaml --out ~/runs/S15P31E101-235/full --set batch_size=128

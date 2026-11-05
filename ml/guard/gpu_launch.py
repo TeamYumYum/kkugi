@@ -9,7 +9,9 @@
    현재 버전 사슬 안에서 차단 키(`rules.BLOCK_KEYS`) 값이 모두 현재와 같은 이전 버전이다. 동결 기록의 규칙 SHA도 그 행과
    같아야 한다(S15P31E101-480). 그 행의 제거 수가 1 이상이면, 걸린 묶음이 manifest에 남아 있다는 뜻이므로 코드 5다(U1).
    학습은 차단기가 출력한 제거 뒤 manifest로 하고, 그 manifest를 차단기에 다시 넣어 제거 수 0인 행을 만든 뒤 동결한다.
-5. `nvidia-smi`로 GPU1과 GPU0에 다른 계산 작업이 없다(코드 7).
+5. `nvidia-smi`로 GPU0이 있고 GPU0에 다른 계산 작업이 없다(코드 7). GPU1은 다른 팀 몫이라 그 작업은 보지 않는다
+   (S15P31E101-512). 기동한 명령은 환경을 바꾸지 않는 한 2의 강제로 GPU0만 본다. 바꾼 경우는 실행 중 `status`의
+   `gpu1_own_pids`로만 사후에 드러난다. 서버 두 GPU가 같은 모델이라 CUDA 장치 순서와 `nvidia-smi` 번호가 같다고 전제한다.
 6. 원장에 끝나지 않은 GPU 작업이 없다. GPU0은 단일 순차 큐다(코드 7).
 7. 원장의 GPU 시간 합계가 단계 상한이나 전체 상한의 80%를 넘었으면 사람 승인 원문이 있다(코드 7).
    요청한 벽시계 상한은 단계의 실행당 상한 이하다(코드 2).
@@ -23,8 +25,10 @@ GNU `timeout`은 자기 프로세스 그룹을 따로 만든다. 그래서 종�
 `start` 자체는 기동 직후 반환하므로 jrun 900초 안에 끝난다.
 
 `status`는 프로세스와 로그의 자기 실행 ID 종료 표시로 상태를 판정한다. 접속 끊김이나 종료 표시 없는 소멸을 완료나 실패로
-보지 않는다. 벽시계 초과(코드 9)는 `timeout`의 124와, 경과 시간이 상한 이상인 137로만 판정한다(U13). 명령 자체의 종료
-상태는 `command_exit`에 따로 적고, `exit_code`는 정상 0, 벽시계 초과 9, 그 밖의 실패는 null이다.
+보지 않는다. 실행 중이면 GPU1 계산 작업 PID와 자기 세션 PID의 교집합(`gpu1_own_pids`)을 응답에 넣고, 비어 있지 않으면
+원장에 `gpu_check` 행으로 남긴다. 다른 팀 PID는 기록하지 않고, 종료는 사람이 정한다(512 Q-512-1 B).
+벽시계 초과(코드 9)는 `timeout`의 124와, 경과 시간이 상한 이상인 137로만 판정한다(U13). 명령 자체의 종료 상태는
+`command_exit`에 따로 적고, `exit_code`는 정상 0, 벽시계 초과 9, 그 밖의 실패는 null이다.
 `stop`은 자기 세션의 그룹에만 SIGTERM, 30초 뒤 SIGKILL을 보내고 사라졌는지 확인한다.
 `close`는 종료 표시 없이 사라진 실행을 사람 승인 원문과 함께 닫는다(U6). GPU 시간은 시작부터 닫은 시각까지로 적는다.
 
@@ -77,26 +81,33 @@ def run_smi(args: list[str]) -> str:
 
 
 def gpu_pids(smi: Callable[[list[str]], str] = run_smi) -> dict[int, set[int]]:
-    """GPU 번호별 계산 작업 PID."""
-    uuid_index = {}
-    for line in smi(["--query-gpu=index,uuid", "--format=csv,noheader"]).splitlines():
-        if line.strip():
-            index, uuid = (x.strip() for x in line.split(",", 1))
-            uuid_index[uuid] = int(index)
-    used: dict[int, set[int]] = {i: set() for i in uuid_index.values()}
-    for line in smi(["--query-compute-apps=gpu_uuid,pid", "--format=csv,noheader"]).splitlines():
-        if line.strip():
-            uuid, pid = (x.strip() for x in line.split(",", 1))
+    """GPU 번호별 계산 작업 PID. 읽을 수 없는 행(`[N/A]`, 권한 문구, 헤더, 열 수 다름)은 코드 7이다(512 U1)."""
+    def rows(args: list[str]) -> list[tuple[str, str]]:
+        out = []
+        for line in smi(args).splitlines():
+            if not line.strip():
+                continue
+            parts = [x.strip() for x in line.split(",")]
+            if len(parts) != 2:
+                raise GuardError(GPU_ENV_REJECTED, f"nvidia-smi 출력을 읽지 못했다: {line.strip()!r}")
+            out.append((parts[0], parts[1]))
+        return out
+
+    try:
+        uuid_index = {uuid: int(index) for index, uuid in rows(["--query-gpu=index,uuid", "--format=csv,noheader"])}
+        used: dict[int, set[int]] = {i: set() for i in uuid_index.values()}
+        for uuid, pid in rows(["--query-compute-apps=gpu_uuid,pid", "--format=csv,noheader"]):
             used.setdefault(uuid_index.get(uuid, -1), set()).add(int(pid))
+    except ValueError as e:
+        raise GuardError(GPU_ENV_REJECTED, f"nvidia-smi 출력을 읽지 못했다: {e}") from e
     return used
 
 
 def check_gpus(smi: Callable[[list[str]], str] = run_smi) -> None:
+    """GPU0만 검사한다. GPU1과 목록에 없는 UUID의 작업은 판정에 쓰지 않는다(S15P31E101-512)."""
     used = gpu_pids(smi)
     if 0 not in used:
         raise GuardError(GPU_ENV_REJECTED, "GPU0을 찾지 못했다")
-    if used.get(1):
-        raise GuardError(GPU_ENV_REJECTED, f"GPU1 사용 감지: PID {sorted(used[1])}")
     if used.get(0):
         raise GuardError(GPU_ENV_REJECTED, f"GPU0에 다른 작업이 있다: PID {sorted(used[0])}")
 
@@ -274,14 +285,33 @@ def classify(raw: int, elapsed: int, timeout_seconds: int) -> int | None:
     return 0 if raw == 0 else None
 
 
-def status(ledger: Ledger, run_id: str, result_path: str | Path | None = None) -> dict:
+def status(ledger: Ledger, run_id: str, result_path: str | Path | None = None,
+           smi: Callable[[list[str]], str] | None = None) -> dict:
+    # nvidia-smi(최대 60초)는 원장 잠금 밖에서 읽는다. 잠금 안에서는 세션 판정·교집합·행 추가만 한다(512 U3).
+    gpu1, smi_error = None, None
+    if smi is not None:
+        try:
+            gpu1 = gpu_pids(smi).get(1, set())
+        except GuardError as e:
+            smi_error = str(e)
     with ledger.transaction() as tx:
         started = _start_row(tx.rows, run_id)
         ended = _end_row(tx.rows, run_id)
         if ended:
             return {"state": "ended", "exit_code": ended.get("exit_code"), "row": ended}
-        if own_session_processes(started):
-            return {"state": "running", "pgid": started["pgid"]}
+        procs = own_session_processes(started)
+        if procs:
+            result = {"state": "running", "pgid": started["pgid"]}
+            if smi_error is not None:
+                return {**result, "gpu1_check_error": smi_error}
+            if gpu1 is None:
+                return result
+            own = sorted(gpu1 & set(procs))
+            result["gpu1_own_pids"] = own
+            if own:
+                result["row"] = tx.append({"run_id": run_id, "stage": "gpu_check", "pgid": started["pgid"],
+                                           "gpu1_own_pids": own, "note": "자기 세션 프로세스가 GPU1에 있다"})
+            return result
         log = Path(started["log_path"])
         text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         marks = [m for m in EXIT_MARK.findall(text) if m[0] == run_id]
@@ -399,7 +429,7 @@ def main(argv: list[str] | None = None) -> None:
                     args.log, ledger, info, args.config, approval_text=args.approval_text)
         print(json.dumps({"pid": row["pid"], "pgid": row["pgid"], "log": row["log_path"]}))
     elif args.cmd == "status":
-        result = status(ledger, args.run_id, args.result)
+        result = status(ledger, args.run_id, args.result, smi=run_smi)
         print(json.dumps({k: v for k, v in result.items() if k != "row"}, ensure_ascii=False))
         if result.get("exit_code") == WALLCLOCK_TIMEOUT:
             raise GuardError(WALLCLOCK_TIMEOUT, f"{args.run_id}가 벽시계 상한을 넘어 종료됐다")
