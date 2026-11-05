@@ -977,6 +977,76 @@
         }
       }
     },
+    "/api/v1/last-meal-recommendations/{date}/refresh" : {
+      "post" : {
+        "tags" : [ "Coaching" ],
+        "summary" : "마지막 끼니 다시 추천 접수",
+        "description" : "자기 추천을 비동기로 접수한다. 조회로 진행 상태를 확인한다. 오류: INVALID_INPUT(400), UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), LAST_MEAL_REFRESH_UNAVAILABLE(409), LAST_MEAL_REFRESH_IN_PROGRESS(409)",
+        "operationId" : "refreshLastMealRecommendation",
+        "parameters" : [ {
+          "name" : "date",
+          "in" : "path",
+          "description" : "추천 날짜. yyyy-MM-dd",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "description" : "다시 추천 접수 직후 상태. 실행기 거절 시 refreshing=false, lastRefreshResult=AI_FAILED",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseLastMealRecommendationResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "INVALID_INPUT: 미래 날짜 또는 날짜 형식 오류",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHORIZED: 로그인 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "MEMBER_NOT_ONBOARDED: 온보딩 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "LAST_MEAL_REFRESH_UNAVAILABLE: 오늘 아님, 추천 없음, 숨김, 횟수 소진, 목표 채움, 남은 열량 상한 초과. LAST_MEAL_REFRESH_IN_PROGRESS: 진행 중",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/food-recognitions" : {
       "post" : {
         "tags" : [ "Meal" ],
@@ -3440,6 +3510,161 @@
         },
         "required" : [ "foodId", "foodName", "grams", "nutrition", "nutritionPer100g", "rank" ]
       },
+      "ApiResponseLastMealRecommendationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/LastMealRecommendationResponse"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
+      "LastMealBasis" : {
+        "type" : "object",
+        "properties" : {
+          "targetKcal" : {
+            "type" : "number",
+            "description" : "기준 kcal"
+          },
+          "intakeKcal" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "판단 당시 섭취 kcal"
+          },
+          "deficientNutrients" : {
+            "type" : "array",
+            "description" : "판단 당시 부족한 영양소",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "CARBOHYDRATE", "PROTEIN", "FAT" ]
+            },
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "deficientNutrients", "intakeKcal", "targetKcal" ]
+      },
+      "LastMealFood" : {
+        "type" : "object",
+        "properties" : {
+          "foodId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "음식 ID"
+          },
+          "foodName" : {
+            "type" : "string",
+            "description" : "저장된 음식 이름"
+          },
+          "grams" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "권장 양(g)"
+          },
+          "nutrition" : {
+            "$ref" : "#/components/schemas/NutritionResponse",
+            "description" : "권장 양의 영양"
+          },
+          "nutritionPer100g" : {
+            "$ref" : "#/components/schemas/FoodNutritionResponse",
+            "description" : "저장된 100g당 영양"
+          }
+        },
+        "required" : [ "foodId", "foodName", "grams", "nutrition", "nutritionPer100g" ]
+      },
+      "LastMealPage" : {
+        "type" : "object",
+        "properties" : {
+          "food" : {
+            "$ref" : "#/components/schemas/LastMealFood",
+            "description" : "장에 저장한 음식과 영양"
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "이 장의 추천 이유"
+          },
+          "basis" : {
+            "$ref" : "#/components/schemas/LastMealBasis",
+            "description" : "이 장의 판단 근거"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "장을 만든 한국 시각. 배치 장은 추천 행 생성 시각"
+          }
+        },
+        "required" : [ "basis", "createdAt", "food", "reason" ]
+      },
+      "LastMealRecommendationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "description" : "공개 추천 상태",
+            "enum" : [ "NOT_READY", "RECOMMENDED", "GOAL_MET", "UNAVAILABLE" ]
+          },
+          "hidden" : {
+            "type" : "boolean",
+            "description" : "기준 시각 이후 식사가 있으면 true"
+          },
+          "food" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LastMealFood"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "추천 음식. 음식이 없으면 null"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "description" : "추천 이유. 음식이 없으면 null"
+          },
+          "basis" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LastMealBasis"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "저장된 판단 근거. 행이 없으면 null"
+          },
+          "asOf" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "조회 기준 한국 시각"
+          },
+          "pages" : {
+            "type" : "array",
+            "description" : "생성 순서의 추천 장",
+            "items" : {
+              "$ref" : "#/components/schemas/LastMealPage"
+            }
+          },
+          "refreshRemaining" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "남은 다시 추천 횟수"
+          },
+          "refreshing" : {
+            "type" : "boolean",
+            "description" : "만료되지 않은 다시 추천 진행 여부"
+          },
+          "lastRefreshResult" : {
+            "type" : [ "string", "null" ],
+            "description" : "마지막 다시 추천 결과. 만료는 AI_FAILED",
+            "enum" : [ "SUGGESTED", "GOAL_MET", "OVER_LIMIT", "NO_CANDIDATE", "AI_FAILED" ]
+          },
+          "refreshBlockedReason" : {
+            "type" : [ "string", "null" ],
+            "description" : "조회 시점 막힌 이유. 행이 없으면 null",
+            "enum" : [ "NOT_TODAY", "NO_REMAINING", "GOAL_MET", "OVER_LIMIT" ]
+          }
+        },
+        "required" : [ "asOf", "basis", "food", "hidden", "lastRefreshResult", "pages", "reason", "refreshBlockedReason", "refreshRemaining", "refreshing", "status" ]
+      },
       "ApiResponseMealPhotoRecognitionResponse" : {
         "type" : "object",
         "properties" : {
@@ -4695,112 +4920,6 @@
             "$ref" : "#/components/schemas/ErrorDetail"
           }
         }
-      },
-      "ApiResponseLastMealRecommendationResponse" : {
-        "type" : "object",
-        "properties" : {
-          "success" : {
-            "type" : "boolean"
-          },
-          "data" : {
-            "$ref" : "#/components/schemas/LastMealRecommendationResponse"
-          },
-          "error" : {
-            "$ref" : "#/components/schemas/ErrorDetail"
-          }
-        }
-      },
-      "LastMealBasis" : {
-        "type" : "object",
-        "properties" : {
-          "targetKcal" : {
-            "type" : "number",
-            "description" : "기준 kcal"
-          },
-          "intakeKcal" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "판단 당시 섭취 kcal"
-          },
-          "deficientNutrients" : {
-            "type" : "array",
-            "description" : "판단 당시 부족한 영양소",
-            "items" : {
-              "type" : "string",
-              "enum" : [ "CARBOHYDRATE", "PROTEIN", "FAT" ]
-            },
-            "uniqueItems" : true
-          }
-        },
-        "required" : [ "deficientNutrients", "intakeKcal", "targetKcal" ]
-      },
-      "LastMealFood" : {
-        "type" : "object",
-        "properties" : {
-          "foodId" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "음식 ID"
-          },
-          "foodName" : {
-            "type" : "string",
-            "description" : "저장된 음식 이름"
-          },
-          "grams" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "권장 양(g)"
-          },
-          "nutrition" : {
-            "$ref" : "#/components/schemas/NutritionResponse",
-            "description" : "권장 양의 영양"
-          },
-          "nutritionPer100g" : {
-            "$ref" : "#/components/schemas/FoodNutritionResponse",
-            "description" : "저장된 100g당 영양"
-          }
-        },
-        "required" : [ "foodId", "foodName", "grams", "nutrition", "nutritionPer100g" ]
-      },
-      "LastMealRecommendationResponse" : {
-        "type" : "object",
-        "properties" : {
-          "status" : {
-            "type" : "string",
-            "description" : "공개 추천 상태",
-            "enum" : [ "NOT_READY", "RECOMMENDED", "GOAL_MET", "UNAVAILABLE" ]
-          },
-          "hidden" : {
-            "type" : "boolean",
-            "description" : "기준 시각 이후 식사가 있으면 true"
-          },
-          "food" : {
-            "anyOf" : [ {
-              "$ref" : "#/components/schemas/LastMealFood"
-            }, {
-              "type" : "null"
-            } ],
-            "description" : "추천 음식. 음식이 없으면 null"
-          },
-          "reason" : {
-            "type" : [ "string", "null" ],
-            "description" : "추천 이유. 음식이 없으면 null"
-          },
-          "basis" : {
-            "anyOf" : [ {
-              "$ref" : "#/components/schemas/LastMealBasis"
-            }, {
-              "type" : "null"
-            } ],
-            "description" : "저장된 판단 근거. 행이 없으면 null"
-          },
-          "asOf" : {
-            "type" : "string",
-            "format" : "date-time",
-            "description" : "조회 기준 한국 시각"
-          }
-        },
-        "required" : [ "asOf", "basis", "food", "hidden", "reason", "status" ]
       },
       "ApiResponseGrowthSummaryResponse" : {
         "type" : "object",

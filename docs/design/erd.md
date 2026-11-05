@@ -454,7 +454,25 @@ erDiagram
         datetime notified_at
         datetime created_at
         datetime updated_at
+        int refresh_count "다시 추천 사용 횟수"
+        datetime refresh_requested_at "진행 표시와 작업 구분"
+        varchar last_refresh_result "마지막 다시 추천 결과"
     }
+    last_meal_recommendation ||--o{ last_meal_refresh_page : "recommendation_id"
+    last_meal_refresh_page {
+        bigint id PK
+        bigint recommendation_id FK
+        int refresh_no "다시 추천 사용 순번, 부모와 유일"
+        decimal target_kcal "판단 근거 전체를 시점 값으로 보관"
+        int intake_kcal
+        bigint food_id "음식의 시점 값 전체를 보관"
+        varchar food_name
+        int grams
+        decimal kcal_per_100g
+        varchar reason
+        datetime created_at
+    }
+
 ```
 
 - `program` 행 하나는 코칭 계획의 버전 하나다. 회원당 `ended_on`이 비어 있는 행은 하나이고, 새 버전을 만들 때 이전 행을 닫는다([모델 문서](./models/coaching.md) 2.2). 물리 스키마는 생성 열 `open_member_id`(`ended_on`이 비면 `member_id`)에 유일 키를 두어 이 규칙을 DB가 막는다. `calc_input`의 생년월일은 `yyyy-MM-dd` 문자열이고, 읽을 때 모르는 속성은 무시한다. 목표 칼로리와 영양 비율은 계산식이 소수 첫째 자리로 반올림하므로 `DECIMAL(7,1)`과 `DECIMAL(4,1)`이다(스키마 규칙 2장의 `DECIMAL(8,2)` 가정의 예외). `recalc_requested_at`은 열린 버전에만 두며, 프로필이 바뀌면 적고 회원이 고르거나 버전이 닫히면 비운다. 버전 닫기와 대기로 행이 갱신되므로 `updated_at`이 있다(S15P31E101-313). `estimate`와 `basis`는 조회 조건으로 쓰지 않는 버전별 시점 값이라 JSON 열이다. 두 열이 생기기 전(S15P31E101-497)의 행은 비어 있고, 첫 주간 재조정이 `calc_input`으로 출발값을 만든다([구현 기준](./weekly-target-adjustment.md) 2.3).
@@ -468,9 +486,15 @@ erDiagram
 - `daily_goal.updated_at`(S15P31E101-321): 판정과 다시 계산으로 행이 바뀌므로 둔다(스키마 규칙 2장). 이 칸을 더하기 전에 있던 행은 판정된 행이면 `judged_at`, 아니면 `created_at`으로 맞췄다. 그 전에 다시 계산으로 바뀐 시각은 남아 있지 않다.
 - `weekly_report(member_id, week_start_date)` 유일(S15P31E101-458). `content`는 만든 뒤 바꾸지 않는다. 알림을 보내면 `notified_at`을 적어 행이 바뀌므로 `updated_at`을 둔다(스키마 규칙 2장). `content`의 칸 이름과 형식은 S15P31E101-460 플랜에서 정한다([모델 문서](./models/coaching.md) 2.2 주간 리포트). 탈퇴 삭제 대상에 이 테이블을 더하는 일도 S15P31E101-460이 한다.
 - `last_meal_recommendation(member_id, recommendation_date)` 유일(S15P31E101-474). 판단 근거와 추천 음식의 100g당 영양을 시점 값으로 같은 행에 둔다. 권장 양의 열량·영양소는 저장하지 않고 100g당 값과 양으로 계산한다. 다시 시도할 행은 `(status, next_attempt_at)` 인덱스로 찾는다. 다이어그램은 영양 비율, 섭취 영양소, 100g당 영양의 열을 대표 하나만 적었다.
+
+마지막 끼니 다시 추천 장은 `last_meal_refresh_page`에 저장한다(S15P31E101-513).
+기존 추천과 장의 근거·음식 열은 같은 형식이다. 장의 음식 열은 모두 필수다.
+부모 추천 ID와 다시 추천 번호가 유일하다. 장은 불변이므로 갱신 시각이 없다.
+장과 추천 사이에는 도메인 내부 외래 키가 있다. 탈퇴 시 장을 먼저 지운다.
+
 - 운동 소모 kcal는 저장하지 않고 조회 시점에 Workout 공개 조회 또는 이벤트 수신 값으로 계산한다 (가정, 미결).
 - RAG 채팅 이력 테이블은 RAG 스토리에서 결정한다.
-- 회원이 탈퇴하면(`MemberWithdrawn`) `program`, `daily_goal`, `weight_record`, `weekly_workout_goal`, `weekly_workout_judgment`, `weekly_report`(S15P31E101-460), `last_meal_recommendation`(S15P31E101-474), `plan_adjustment`(S15P31E101-497)에서 그 회원의 행을 모두 지운다. 여덟 테이블 사이에 외래 키가 없어 지우는 순서에 제약이 없다. 모두 `member_id`로 시작하는 키가 있어 삭제가 인덱스로 그 회원의 범위만 찾는다. 다만 MySQL REPEATABLE READ에서는 삭제가 그 범위의 앞뒤 간격도 잠그므로, ID가 바로 이웃한 회원의 새 행 삽입이 삭제가 커밋될 때까지 잠깐 기다릴 수 있다(Q-NF-04, S15P31E101-285, [모델 문서](./models/coaching.md) 3장).
+- 회원이 탈퇴하면(`MemberWithdrawn`) `program`, `daily_goal`, `weight_record`, `weekly_workout_goal`, `weekly_workout_judgment`, `weekly_report`(S15P31E101-460), `last_meal_recommendation`(S15P31E101-474), `last_meal_refresh_page`(S15P31E101-513), `plan_adjustment`(S15P31E101-497)에서 그 회원의 행을 모두 지운다. 아홉 테이블 가운데 외래 키는 `last_meal_refresh_page`가 부모 추천을 참조하는 하나뿐이다. 그래서 장을 부모보다 먼저 지운다. 장에는 `member_id`가 없으므로 부모 추천 ID로 지운다. 나머지 테이블은 모두 `member_id`로 시작하는 키가 있어 삭제가 인덱스로 그 회원의 범위만 찾는다. 다만 MySQL REPEATABLE READ에서는 삭제가 그 범위의 앞뒤 간격도 잠그므로, ID가 바로 이웃한 회원의 새 행 삽입이 삭제가 커밋될 때까지 잠깐 기다릴 수 있다(Q-NF-04, S15P31E101-285, [모델 문서](./models/coaching.md) 3장).
 
 ## 6. Growth
 

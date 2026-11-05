@@ -52,6 +52,7 @@
 | 상황 | HTTP | 본문 | 상태 |
 |---|---|---|---|
 | 조회·수정 성공 | 200 | `data`에 리소스 | 코드 |
+| 비동기 접수 | 202 Accepted | 접수 직후 상태. 결과는 조회로 확인한다 | 코드 |
 | 생성 성공 | 201 + `Location` | `data`에 생성된 리소스. `Location`은 생성된 리소스의 경로이며 상대 경로도 된다([RFC 9110 §15.3.2·§10.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.2)) | 코드 |
 | 삭제·본문 없는 성공 | 200, `data: null` | 204를 쓰지 않는다. 포장을 유지해 생성 타입이 단순해진다 | (가정) |
 | 목록 | 200 | `data: { "items": [...], "page": 0, "size": 20, "totalElements": 57 }` | (가정) |
@@ -84,6 +85,7 @@
 - Workout 기록 업로드 코드(S15P31E101-116): `WORKOUT_SESSION_CONTENT_CONFLICT` 409(같은 UUID의 다른 내용), `WORKOUT_SESSION_DELETED` 409(삭제 표식이 있는 UUID), `WORKOUT_SESSION_CLIENT_UUID_CONFLICT` 409(다른 회원이 쓴 UUID)다. 본문 구조, 수치·시각·완료 세트 검증과 카탈로그에 없는 종목은 `INVALID_INPUT` 400이다. 제공 중단 종목과 기록 기준이 바뀐 종목은 거절하지 않는다.
 - Workout 기록 조회 코드(S15P31E101-101): `WORKOUT_SESSION_NOT_FOUND` 404(기록 상세의 없음·타인·삭제 표식 기록), `WORKOUT_SESSION_RANGE_INVALID` 400(기록 기간 조회가 366일을 넘음)다. 완료 기록 삭제 API는 두지 않는다(REQ-WORKOUT-30).
 - Admin 코드(S15P31E101-204): `ADMIN_ALREADY_REVIEWED` 409다. 이미 검수 결과가 있는 쌍을 다시 승인하거나 반려하면 이 코드로 응답한다. 두 관리자가 동시에 검수해 DB 유일 키에 막힌 쪽도 같은 코드다. 검수 결과는 바꾸지 않는다(Q-ADMIN-05). 규칙은 [Admin 모델 문서 1.1](../design/models/admin.md)에 있다.
+- Coaching 마지막 끼니 코드(S15P31E101-513): `LAST_MEAL_REFRESH_UNAVAILABLE` 409(오늘 아님, 추천 없음, 숨김, 횟수 소진, 목표 채움, 남은 열량 상한 초과), `LAST_MEAL_REFRESH_IN_PROGRESS` 409(만료되지 않은 다시 추천 진행 중)다.
 - Coaching 주간 운동 목표 코드(S15P31E101-258): `WEEKLY_WORKOUT_GOAL_OUT_OF_RANGE` 400(1~7 밖의 정수). 소수·빈 값·본문 없음은 요청 해석 단계에서 공통 `INVALID_INPUT` 400이다.
 - 검증 실패 메시지는 `필드명: 메시지` 한 건(첫 번째 오류)이다. 전체 필드 오류 목록이 필요해지면 `error.details` 배열을 추가하되 기존 필드는 유지한다 (가정).
 - 값을 필드 타입으로 바꾸지 못한 실패(날짜 형식 오류 등)는 `필드명: 형식이 올바르지 않다`라는 고정 문구다. 프레임워크의 기본 문장에는 Java 타입과 어노테이션 이름이 들어 있어 응답에 싣지 않는다(REQ-NF-04).
@@ -106,6 +108,9 @@
 - 웹은 공통 클라이언트 `web/src/api/client.ts`가 로그인·재발급 요청을 뺀 요청에 헤더를 붙이고 쿠키를 보내지 않는다. 401이면 재발급을 한 번 하고 원래 요청을 한 번 다시 보내며, 재발급이 거절되면 세션을 지우고 로그인 화면으로 보낸다(S15P31E101-266). Android는 `:core`의 `BearerInterceptor`가 서버 주소 호스트의 요청 가운데 로그인·재발급 경로를 뺀 요청에 헤더를 붙인다(S15P31E101-150). 그 요청이 401 `UNAUTHORIZED`·`AUTH_TOKEN_EXPIRED`를 받으면 `TokenAuthenticator`가 재발급을 한 번 하고 원래 요청을 한 번 다시 보낸다. 재발급이 거절되면 토큰을 지우고 로그인 화면으로 보낸다(S15P31E101-134, [인증 설계 8장](../design/auth.md)).
 
 ## 7. 멱등과 재시도
+
+다시 추천 요청은 멱등이 아니므로 자동 재시도하지 않는다.
+진행 중 409는 오류가 아니라 조회로 이어 가라는 신호다.
 
 - 운동 기록 업로드(`POST /api/v1/workout-sessions`)는 폰이 만든 `clientUuid`를 본문에 담는다. 새 기록은 201이고, 같은 회원이 같은 UUID로 같은 내용을 다시 보내면 새로 만들지 않고 같은 본문을 200으로 돌려준다. 시각의 오프셋 표기나 중량의 소수 자리처럼 표기만 다르면 같은 내용이다. 재전송으로 볼 수 없는 세 경우, 곧 같은 UUID의 다른 내용(`WORKOUT_SESSION_CONTENT_CONFLICT`), 삭제 표식이 있는 UUID(`WORKOUT_SESSION_DELETED`), 다른 회원이 쓴 UUID(`WORKOUT_SESSION_CLIENT_UUID_CONFLICT`)는 기존 기록을 그대로 두고 409다. 폰은 2xx를 서버 저장 완료로, 400과 409를 재시도하지 않는 확인 필요로, 아래의 재시도 대상 실패를 다시 보낼 실패로 처리한다. 같은 UUID의 최초 저장이 동시에 와서 한쪽이 유일 제약에 걸리면 500이며, 다시 보내면 200으로 판정된다. 규칙은 [Workout 모델 문서 2.2](../design/models/workout.md)에 있다(S15P31E101-116, 요구사항 Workout D43-D47).
 - 식사 저장(`POST /api/v1/meals`)은 같은 화면에서 입력이 바뀔 수 있어 `clientUuid`와 함께 저장 순번 `clientRevision`을 받는다. 같은 회원이 보낸 같은 UUID는 한 식사이고, 높은 순번은 오늘 식사를 고치며, 같은 순번·같은 내용과 늦게 온 낮은 순번은 현재 식사를 200으로 돌려준다. 재전송으로 볼 수 없는 두 경우, 곧 다른 회원이 쓴 UUID와 같은 순번의 다른 내용은 409(`MEAL_CLIENT_UUID_CONFLICT`, `MEAL_CLIENT_REVISION_CONFLICT`)다. 규칙은 [Meal 모델 문서 2.2](../design/models/meal.md)에 있다.

@@ -72,6 +72,8 @@ kkugi:
       candidate-limit: 30
       # 남은 열량(목표 − 섭취)이 이보다 많으면 추천하지 않는다(S15P31E101-510)
       max-remaining-kcal: 1000
+      max-refreshes: 2
+      refresh-timeout: 2m
   storage:
     photo:
       # 식사 사진 저장소(S15P31E101-387). S3 비공개 경로에 두고 GET presigned URL로 내려준다. 로컬은 LOCAL(파일)

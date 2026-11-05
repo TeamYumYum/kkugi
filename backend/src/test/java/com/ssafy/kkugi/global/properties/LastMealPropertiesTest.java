@@ -17,4 +17,30 @@ class LastMealPropertiesTest {
                                         LocalTime.of(17, 0), Duration.ofMinutes(10), 4, 30, 0))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void rejectsInvalidRefreshSettings() {
+        assertThatThrownBy(
+                        () ->
+                                new LastMealProperties(
+                                        LocalTime.of(17, 0),
+                                        Duration.ofMinutes(10),
+                                        4,
+                                        30,
+                                        1000,
+                                        -1,
+                                        Duration.ofMinutes(2)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(
+                        () ->
+                                new LastMealProperties(
+                                        LocalTime.of(17, 0),
+                                        Duration.ofMinutes(10),
+                                        4,
+                                        30,
+                                        1000,
+                                        2,
+                                        Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }
