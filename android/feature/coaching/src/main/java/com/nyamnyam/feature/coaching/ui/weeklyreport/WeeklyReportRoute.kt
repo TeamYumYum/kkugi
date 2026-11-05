@@ -23,12 +23,16 @@ fun WeeklyReportRoute(
 ) {
     LaunchedEffect(weekStartDate) { viewModel.open(weekStartDate) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val navigation by viewModel.navigation.collectAsStateWithLifecycle()
     GTheme {
         GWeeklyReportScreen(
             uiState = uiState,
             onBack = onBack,
             onRetry = viewModel::onRetry,
             modifier = modifier,
+            navigation = navigation,
+            onPrevious = viewModel::onPrevious,
+            onNext = viewModel::onNext,
         )
     }
 }

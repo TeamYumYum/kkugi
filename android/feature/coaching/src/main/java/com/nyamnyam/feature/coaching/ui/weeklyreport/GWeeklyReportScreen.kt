@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -31,6 +33,8 @@ import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GCard
 import com.nyamnyam.designsystem.g.GEmptyState
 import com.nyamnyam.designsystem.g.GErrorState
+import com.nyamnyam.designsystem.g.GIcon
+import com.nyamnyam.designsystem.g.GIconButton
 import com.nyamnyam.designsystem.g.GLoadingState
 import com.nyamnyam.designsystem.g.GProgressBar
 import com.nyamnyam.designsystem.g.GProgressRing
@@ -67,6 +71,9 @@ fun GWeeklyReportScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    navigation: WeekNavigation? = null,
+    onPrevious: () -> Unit = {},
+    onNext: () -> Unit = {},
 ) {
     Column(
         modifier
@@ -75,6 +82,7 @@ fun GWeeklyReportScreen(
             .verticalScroll(rememberScrollState()),
     ) {
         GAppBar(WeeklyReportTexts.TITLE, onBack = onBack)
+        navigation?.takeIf { it.previous != null || it.next != null }?.let { WeekSelector(it, onPrevious, onNext) }
         when (uiState) {
             WeeklyReportUiState.Loading -> GLoadingState(message = WeeklyReportTexts.LOADING)
             WeeklyReportUiState.Empty -> GEmptyState(WeeklyReportTexts.EMPTY, message = WeeklyReportTexts.EMPTY_HINT)
@@ -282,4 +290,47 @@ private fun StatusTag(
             .padding(horizontal = GTheme.spacing.small, vertical = GTheme.spacing.tiny),
         style = GTheme.typography.label,
     )
+}
+
+/**
+ * 최근 4주 이전·다음 화살표(플랜 S15P31E101-525 D3). 상태와 관계없이 앱바 아래에 둔다. 리포트가 없거나 불러오지 못한 주에서도 옮겨 갈 수 있게 하기 위해서다.
+ * 이웃한 주가 없으면 화살표를 흐리게 그리고 누를 수 없게 한다.
+ */
+@Composable
+private fun WeekSelector(
+    navigation: WeekNavigation,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = GTheme.spacing.small),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        WeekArrow("back", WeeklyReportTexts.PREVIOUS_WEEK, enabled = navigation.previous != null, onClick = onPrevious)
+        GText(WeeklyReportTexts.weekLabel(navigation.week), style = GTheme.typography.label, color = GTheme.colors.muted)
+        WeekArrow("chev", WeeklyReportTexts.NEXT_WEEK, enabled = navigation.next != null, onClick = onNext)
+    }
+}
+
+@Composable
+private fun WeekArrow(
+    icon: String,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    if (enabled) {
+        GIconButton(icon, description, onClick)
+    } else {
+        Box(
+            Modifier.size(GTheme.spacing.touchTarget).semantics {
+                contentDescription = description
+                disabled()
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            GIcon(icon, null, tint = GTheme.colors.disabled)
+        }
+    }
 }
