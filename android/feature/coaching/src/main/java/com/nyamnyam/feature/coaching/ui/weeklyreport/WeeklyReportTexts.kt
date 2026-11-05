@@ -36,6 +36,13 @@ internal object WeeklyReportTexts {
     const val ERROR_HINT = "잠시 뒤에 다시 시도해 주세요."
     const val CARD_TITLE = "지난주 리포트가 도착했어요"
 
+    /** 이미 본 최신 리포트로 들어가는 작은 줄(플랜 S15P31E101-525 D1) */
+    const val ENTRY_TITLE = "주간 리포트 보기 ›"
+
+    /** 주차 화살표의 화면 읽기 설명(플랜 S15P31E101-525 D3) */
+    const val PREVIOUS_WEEK = "이전 주 리포트"
+    const val NEXT_WEEK = "다음 주 리포트"
+
     /** 체중 칩의 색이 뜻하는 바를 화면 읽기에도 알린다(리뷰 X3) */
     const val WEIGHT_ON_TRACK = "목표에 맞는 변화예요"
 
@@ -57,6 +64,9 @@ internal object WeeklyReportTexts {
     }
 
     fun cardCaption(weekStartDate: LocalDate): String = "${date(weekStartDate)} 주 · 열어 보기 ›"
+
+    /** 주차 화살표 사이의 주 이름. 예: 10월 26일 주 */
+    fun weekLabel(weekStartDate: LocalDate): String = "${date(weekStartDate)} 주"
 
     fun dietAchieved(diet: WeeklyReportDiet): String = "${diet.achievedDays} / ${diet.periodDays}일"
 

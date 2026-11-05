@@ -3,8 +3,11 @@ package com.nyamnyam.feature.coaching.ui.weeklyreport
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -114,5 +117,31 @@ class WeeklyReportScreenTest {
 
         composeRule.onNodeWithText(WeeklyReportTexts.EMPTY).assertExists()
         composeRule.onNodeWithText(WeeklyReportTexts.EMPTY_HINT).assertExists()
+    }
+
+    /** 525 T9. 이전 화살표만 누를 수 있고, 다음 화살표는 꺼져 있으며, 둘 다 화면 읽기 설명이 있다 */
+    @Test
+    fun arrows() {
+        var previous = 0
+        var next = 0
+        val week = LocalDate.of(2026, 11, 9)
+        composeRule.setContent {
+            GTheme {
+                GWeeklyReportScreen(
+                    uiState = WeeklyReportUiState.Loaded(FakeWeeklyReportRepository.report(week).toContent()),
+                    onBack = {},
+                    onRetry = {},
+                    navigation = WeekNavigation(week, previous = week.minusWeeks(1), next = null),
+                    onPrevious = { previous++ },
+                    onNext = { next++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(WeeklyReportTexts.weekLabel(week)).assertExists()
+        composeRule.onNodeWithContentDescription(WeeklyReportTexts.PREVIOUS_WEEK).assertIsEnabled().performClick()
+        composeRule.onNodeWithContentDescription(WeeklyReportTexts.NEXT_WEEK).assertIsNotEnabled().performClick()
+        assertEquals(1, previous)
+        assertEquals(0, next)
     }
 }

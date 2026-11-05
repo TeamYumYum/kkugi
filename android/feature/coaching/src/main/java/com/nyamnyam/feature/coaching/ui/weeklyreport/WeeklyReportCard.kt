@@ -14,7 +14,7 @@ import com.nyamnyam.designsystem.g.GTheme
 
 /**
  * 성장 탭 위쪽에 꽂는 카드(플랜 S15P31E101-461 D2·D3·D8). :app이 성장 홈의 카드 자리에 넣는다. growth 모듈은 이 카드를 모른다.
- * 화면이 다시 보일 때마다 최신 리포트를 확인한다. 그래서 리포트를 열고 돌아오면 카드가 사라진다.
+ * 화면이 다시 보일 때마다 최신 리포트를 확인한다. 그래서 리포트를 열고 돌아오면 도착 카드가 작은 진입 줄로 바뀐다(525 D1).
  *
  * @param onOpen 카드를 눌렀다. 리포트의 주(ISO 날짜)를 넘기고 :app이 리포트 화면으로 간다
  */
@@ -29,20 +29,30 @@ fun WeeklyReportCardRoute(
     WeeklyReportCard(state = state, onOpen = onOpen, modifier = modifier)
 }
 
-/** 무상태 카드. [WeeklyReportCardState.Hidden]이면 아무것도 그리지 않는다 */
+/**
+ * 무상태 카드. 새 리포트면 도착 카드, 이미 본 최신 리포트면 작은 진입 줄(플랜 S15P31E101-525 D1)을 그린다.
+ * [WeeklyReportCardState.Hidden]이면 아무것도 그리지 않는다
+ */
 @Composable
 fun WeeklyReportCard(
     state: WeeklyReportCardState,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (state !is WeeklyReportCardState.Visible) return
-    GCard(
-        modifier.fillMaxWidth(),
-        onClick = { onOpen(state.weekStartDate.toString()) },
-        color = GTheme.colors.primarySoft,
-    ) {
-        GText(WeeklyReportTexts.CARD_TITLE, style = GTheme.typography.section)
-        GText(WeeklyReportTexts.cardCaption(state.weekStartDate))
+    when (state) {
+        WeeklyReportCardState.Hidden -> Unit
+        is WeeklyReportCardState.Visible ->
+            GCard(
+                modifier.fillMaxWidth(),
+                onClick = { onOpen(state.weekStartDate.toString()) },
+                color = GTheme.colors.primarySoft,
+            ) {
+                GText(WeeklyReportTexts.CARD_TITLE, style = GTheme.typography.section)
+                GText(WeeklyReportTexts.cardCaption(state.weekStartDate))
+            }
+        is WeeklyReportCardState.Entry ->
+            GCard(modifier.fillMaxWidth(), onClick = { onOpen(state.weekStartDate.toString()) }) {
+                GText(WeeklyReportTexts.ENTRY_TITLE, style = GTheme.typography.label)
+            }
     }
 }

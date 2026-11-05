@@ -19,10 +19,15 @@ sealed interface WeeklyReportCardState {
     data class Visible(
         val weekStartDate: LocalDate,
     ) : WeeklyReportCardState
+
+    /** 최신 리포트를 이미 봤다. 그 리포트로 들어가는 작은 줄을 보인다(플랜 S15P31E101-525 D1) */
+    data class Entry(
+        val weekStartDate: LocalDate,
+    ) : WeeklyReportCardState
 }
 
 /**
- * 최신 리포트가 마지막으로 연 주보다 새로울 때만 카드를 보인다(설계 결정 D8). 리포트가 없거나 조회에 실패하면 숨긴다.
+ * 최신 리포트가 마지막으로 연 주보다 새로우면 도착 카드를, 이미 봤으면 작은 진입 줄을 보인다(461 D8, 525 D1). 리포트가 없거나 조회에 실패하면 숨긴다.
  * 리포트를 열고 돌아오면 다시 판단하도록 화면이 다시 보일 때마다 [refresh]를 부른다.
  */
 @HiltViewModel
@@ -44,7 +49,7 @@ class WeeklyReportCardViewModel
                             if (opened == null || week.isAfter(opened)) {
                                 WeeklyReportCardState.Visible(week)
                             } else {
-                                WeeklyReportCardState.Hidden
+                                WeeklyReportCardState.Entry(week)
                             }
                         }
                         WeeklyReportLoad.NotFound, WeeklyReportLoad.Failed -> WeeklyReportCardState.Hidden

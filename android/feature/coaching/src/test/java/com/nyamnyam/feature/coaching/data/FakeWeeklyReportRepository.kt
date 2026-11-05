@@ -26,11 +26,14 @@ class FakeWeeklyReportRepository(
 ) : WeeklyReportRepository {
     val requestedWeeks = mutableListOf<LocalDate>()
 
+    /** 주마다 다른 결과를 줄 때 쓴다. 없는 주는 [weekResult]다(플랜 S15P31E101-525) */
+    val weekResults = mutableMapOf<LocalDate, WeeklyReportLoad>()
+
     override suspend fun latest(): WeeklyReportLoad = latestResult
 
     override suspend fun ofWeek(weekStartDate: LocalDate): WeeklyReportLoad {
         requestedWeeks += weekStartDate
-        return weekResult
+        return weekResults[weekStartDate] ?: weekResult
     }
 
     override suspend fun lastOpenedWeek(): LocalDate? = lastOpened
