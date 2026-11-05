@@ -7,6 +7,7 @@ import com.ssafy.kkugi.domain.meal.model.PhotoGpsRemover;
 import java.util.List;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -35,6 +36,9 @@ import org.springframework.transaction.support.TransactionTemplate;
         "${kkugi.storage.photo.migrate-legacy:true}"
                 + " and '${kkugi.storage.photo.type:S3}'.equalsIgnoreCase('S3')")
 public class LegacyMealPhotoMigration {
+
+    /** 작업 잠금 이름. 서버가 여러 대여도 한 대만 돌린다(S15P31E101-509). */
+    static final String LOCK = "meal.legacy-photo-migration";
 
     /** 한 번에 읽는 ID 수. */
     static final int BATCH_SIZE = 50;
@@ -66,6 +70,7 @@ public class LegacyMealPhotoMigration {
         this.batchSize = batchSize;
     }
 
+    @SchedulerLock(name = LOCK, lockAtMostFor = "PT30M")
     @EventListener(ApplicationReadyEvent.class)
     public void onStartup() {
         try {

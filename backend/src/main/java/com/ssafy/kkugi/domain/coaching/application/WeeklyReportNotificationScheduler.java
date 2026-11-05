@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.coaching.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -14,11 +15,15 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class WeeklyReportNotificationScheduler {
 
+    /** 작업 잠금 이름. 서버가 여러 대여도 한 대만 돌린다(S15P31E101-509). */
+    static final String LOCK = "coaching.weekly-report-notification";
+
     static final String CRON = "0 0 9 * * MON";
     static final String ZONE = "Asia/Seoul";
 
     private final WeeklyReportNotificationService service;
 
+    @SchedulerLock(name = LOCK)
     @Scheduled(cron = CRON, zone = ZONE)
     public void atMondayMorning() {
         try {

@@ -4,6 +4,7 @@ import com.ssafy.kkugi.domain.member.application.WithdrawnMembers;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -18,13 +19,22 @@ import org.springframework.stereotype.Component;
  * 처리하며, 실패한 회원은 창 안에 있는 동안 다음 날 다시 시도된다.
  *
  * <p>매일 한국 시간 04:00과 서버 시작 때 돈다. 04:00은 판정 작업(00:00, 00:01)과 겹치지 않는 시각이고, 시작 때 실행은 04:00에 서버가 꺼져
- * 있었던 날을 바로 메운다. 이렇게 해서 "탈퇴 후 최대 2일"(REQ-NF-09)을 지킨다. 앱 서버는 한 대라 작업 단위 잠금은 두지 않는다. 겹쳐 돌아도 일을 두 번 할
- * 뿐 결과는 같다.
+ * 있었던 날을 바로 메운다. 이렇게 해서 "탈퇴 후 최대 2일"(REQ-NF-09)을 지킨다. 서버가 여러 대여도 작업 잠금(S15P31E101-509)이 한 대만 돌린다.
+ * 겹쳐 돌아도 일을 두 번 할 뿐 결과는 같다.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class MealWithdrawalCleanupScheduler {
+
+    /** 정기 실행의 잠금 이름. 서버가 여러 대여도 한 대만 돌린다(S15P31E101-509). */
+    static final String LOCK = "meal.withdrawal-cleanup";
+
+    /**
+     * 서버 시작 실행의 잠금 이름. 정기 실행과 나눈다. 같은 이름이면 정기 시각 30초 전 안에 시작한 서버의 최소 잠금이 그 회차의 정기 실행을 막는다(리뷰 U1).
+     * 시작 실행과 정기 실행이 겹치면 작업 자체가 이미 한 것을 건너뛰므로 한 번만 남는다.
+     */
+    static final String STARTUP_LOCK = LOCK + ".startup";
 
     static final String CRON = "0 0 4 * * *";
     static final String ZONE = "Asia/Seoul";
@@ -32,11 +42,13 @@ public class MealWithdrawalCleanupScheduler {
     private final WithdrawnMembers withdrawnMembers;
     private final MealWithdrawalWriter writer;
 
+    @SchedulerLock(name = LOCK)
     @Scheduled(cron = CRON, zone = ZONE)
     public void daily() {
         run();
     }
 
+    @SchedulerLock(name = STARTUP_LOCK)
     @EventListener(ApplicationReadyEvent.class)
     public void onStartup() {
         run();
