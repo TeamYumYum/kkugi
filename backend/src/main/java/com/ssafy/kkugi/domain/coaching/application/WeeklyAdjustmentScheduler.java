@@ -4,12 +4,11 @@ import com.ssafy.kkugi.domain.coaching.model.CoachingPlan;
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlanRepository;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -18,6 +17,11 @@ import org.springframework.stereotype.Component;
  * 위해서다. 이미 처리한 회원은 건너뛰므로 여러 번 돌아도 결과가 같다.
  *
  * <p>0시 10분은 하루 목표 판정(자정)과 주간 운동 판정(00:01) 뒤, 주간 리포트(0시 30분) 앞이다. 그래서 리포트는 새 목표를 읽는다.
+ *
+ * <p>서버 시작 실행은 {@code ApplicationReadyEvent} 리스너가 아니라 한 번 도는 {@code @Scheduled}다. 시작 리스너는 main
+ * 스레드에서 돌고, 모두 끝나야 readiness가 준비되어 health가 UP이 된다. 회원마다 계산 서버를 부르는 이 배치가 그 자리에 있으면 배포의 health
+ * 확인(200초)을 넘긴다(S15P31E101-545). 1분은 컨텍스트가 준비된 때부터 잰다. 그래서 다른 시작 리스너와 겹쳐 돌 수 있지만 스케줄러 스레드라
+ * readiness를 막지 않는다. 스케줄러 스레드는 하나이므로 이 배치가 도는 동안 매분 도는 다른 정기 작업은 그 회차를 건너뛴다.
  *
  * <p>계산 서버가 실패한 회원은 기록이 없어 다시 시도할 수 있다. 그래서 월요일에는 매시 10분에 다시 돈다(리뷰 U3). 또 계산이 연달아 실패하면 그 실행을 멈춘다(리뷰
  * U4). 계산 서버가 응답하지 않을 때 회원마다 타임아웃을 기다리며 같은 스케줄러 스레드를 쓰는 리포트·추천 작업을 밀지 않기 위해서다.
@@ -37,6 +41,9 @@ public class WeeklyAdjustmentScheduler {
     /** 서버 시작 실행의 잠금 이름. 정기 실행과 나눈다(S15P31E101-509 리뷰 U1). */
     static final String STARTUP_LOCK = LOCK + ".startup";
 
+    /** 컨텍스트 준비 뒤 시작 실행까지의 분. 지연만 주면 Spring이 한 번만 돌린다(S15P31E101-545). */
+    static final long STARTUP_DELAY_MINUTES = 1;
+
     /** 월요일 매시 10분. 첫 실행이 0시 10분이고 나머지는 실패한 회원의 재시도다. */
     static final String CRON = "0 10 * * * MON";
 
@@ -55,7 +62,7 @@ public class WeeklyAdjustmentScheduler {
     }
 
     @SchedulerLock(name = STARTUP_LOCK)
-    @EventListener(ApplicationReadyEvent.class)
+    @Scheduled(initialDelay = STARTUP_DELAY_MINUTES, timeUnit = TimeUnit.MINUTES)
     public void onStartup() {
         run();
     }

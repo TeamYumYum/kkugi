@@ -31,7 +31,8 @@ class SchedulerLockRuleTest {
 
     @Test
     void findsKnownJobs() {
-        // 검사 대상이 비면 규칙이 아무것도 보지 않고 통과한다. 지금 정기 9곳, 시작 8곳이다
+        // 검사 대상이 비면 규칙이 아무것도 보지 않고 통과한다. 지금 정기 11곳, 시작 8곳이다(S15P31E101-545에서 주간 재조정 시작 실행이 정기 쪽으로
+        // 옮겼다)
         assertThat(JOBS).hasSizeGreaterThanOrEqualTo(17);
     }
 
