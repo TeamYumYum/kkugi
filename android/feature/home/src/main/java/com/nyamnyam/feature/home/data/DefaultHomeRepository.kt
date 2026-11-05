@@ -97,6 +97,7 @@ class DefaultHomeRepository internal constructor(
             dietDays = response.diet.currentDays,
             workoutWeeks = response.workout.currentWeeks,
             loadedAt = clock.instant(),
+            earnedBadgeCount = response.badges.count { it.earnedAt != null },
         )
     }
 
