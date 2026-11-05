@@ -23,6 +23,7 @@ import com.nyamnyam.core.network.service.AuthService
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
 import com.nyamnyam.core.network.service.MemberService
+import com.nyamnyam.core.network.service.WeeklyReportService
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -139,6 +140,11 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideCoachingService(retrofit: Retrofit): CoachingService = retrofit.create(CoachingService::class.java)
+
+    /** 주간 리포트 화면과 성장 탭 카드(:feature:coaching)가 쓴다(S15P31E101-461) */
+    @Provides
+    @Singleton
+    fun provideWeeklyReportService(retrofit: Retrofit): WeeklyReportService = retrofit.create(WeeklyReportService::class.java)
 
     @Provides
     @Singleton
