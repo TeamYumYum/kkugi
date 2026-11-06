@@ -41,6 +41,9 @@ import org.robolectric.annotation.Config
 import java.time.LocalDate
 import kotlin.math.abs
 
+/** 850ms 걸은 뒤 출발 칸에서 최소한 이만큼은 떨어져 있어야 한다(dp). 한 칸 간격의 4분의 1보다 작게 잡았다. */
+private const val MIN_WALK_DP = 10f
+
 /** S15P31E101-504의 T1~T7은 실제 G 화면을 그려 복원한 요소와 이동을 확인한다. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -173,10 +176,10 @@ class GGrowthHomeScreenTest {
         showWalk()
         val right = standingCenterX(2)
         val left = standingCenterX(0)
-        standingCenterX(2)
+        val from = standingCenterX(2)
         tapBlock(0)
         composeRule.mainClock.advanceTimeBy(850)
-        assertWalkingBetween(left, right)
+        assertWalkingBetween(left, right, from)
     }
 
     /** 오른쪽으로 걸을 때도 같은 조건을 지킨다. */
@@ -184,10 +187,10 @@ class GGrowthHomeScreenTest {
     fun walkingRightKeepsKkugiBetweenBlocks() {
         showWalk()
         val right = standingCenterX(2)
-        val left = standingCenterX(0)
+        val from = standingCenterX(0)
         tapBlock(2)
         composeRule.mainClock.advanceTimeBy(850)
-        assertWalkingBetween(left, right)
+        assertWalkingBetween(from, right, from)
     }
 
     /** [index]번 칸까지 걸어가 선 꾸기의 가로 중심. */
@@ -198,15 +201,21 @@ class GGrowthHomeScreenTest {
         return (b.left.value + b.right.value) / 2f
     }
 
-    /** 걷는 꾸기의 가로 중심이 [left]와 [right] 사이에 있는지 본다. */
+    /**
+     * 걷는 꾸기의 가로 중심이 [left]와 [right] 사이에 있고, 출발한 [from]에서 떠났는지 본다.
+     *
+     * <p>범위만 보면 출발 칸에 멈춰 있어도 통과한다(리뷰 F1). 그래서 떠났는지를 함께 본다.
+     */
     private fun assertWalkingBetween(
         left: Float,
         right: Float,
+        from: Float,
     ) {
         val b = composeRule.onNodeWithTag("growth-path-walking-kkugi", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val center = (b.left.value + b.right.value) / 2f
         assertTrue("걷는 꾸기가 길 왼쪽 밖에 있다: $center < $left", center >= left)
         assertTrue("걷는 꾸기가 길 오른쪽 밖에 있다: $center > $right", center <= right)
+        assertTrue("걷는 꾸기가 출발 칸을 떠나지 않았다: $center ≈ $from", abs(center - from) > MIN_WALK_DP)
     }
 
     @Test
