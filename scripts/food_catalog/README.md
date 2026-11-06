@@ -147,6 +147,12 @@ SELECT name FROM food WHERE catalog_source='MFDS_FOOD';
 기준 행이 다른 사유로 빠졌으면 포함 가능한 변형 중 식품코드가 가장 작은 하나를 남긴다.
 제외 사유는 `cultivar_variant`다. 기준 행의 상태와 남긴 코드는 `fct.cultivar_decisions`에 기록한다.
 
+`display_names.csv`는 두 출처의 화면 이름 보정표다. 열은 `출처`, `식품코드`, `원본이름`, `화면이름`, `근거`다.
+보정표에 없는 행은 이름 규칙(`rule_name_fct`, `rule_name_mfds`)으로 화면 이름을 만든다. 원본 이름은 `source_metadata.official_name`에 보존한다.
+보정표의 원본 이름이 원본과 다르면 생성이 실패한다. 밑줄 없는 식약처 이름은 사진 인식 매칭 때문에 보정표에 넣을 수 없다.
+같은 출처 안에서 화면 이름이 겹치면 생성이 실패한다. 포함되지 않은 행의 보정은 `report.json`의 `unused_display_names`에 남는다.
+규칙과 보정의 이유는 [음식 목록 데이터 정제 과정](../../docs/design/food-catalog-cleaning.md) 5장에 있다.
+
 `fct_names.csv`는 사용자가 승인한 이름 대응표 100개다. 이 표는 공식 이름과 식품코드로 연결한다.
 공식 이름이 원본과 다르면 실패한다. 표에 없으면 공식 이름을 화면 이름으로 쓴다.
 `기존음식과같음`에 값이 있으면 해당 새 행을 제외한다. 지정한 기존 이름이 없으면 실패한다.

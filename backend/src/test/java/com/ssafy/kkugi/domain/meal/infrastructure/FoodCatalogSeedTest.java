@@ -16,6 +16,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** 커밋된 음식 목록 seed가 검증한 원본에서 생성한 그대로인지 DB 없이 확인한다(S15P31E101-329). */
 class FoodCatalogSeedTest {
@@ -27,13 +29,15 @@ class FoodCatalogSeedTest {
     private static final String FCT_SHA256 =
             "271cc431f2991b3c0c049ec6e05fb59a040319e984ab71468184530de61dec50";
     private static final int MFDS_ROWS = 2554;
-    private static final int FCT_ROWS = 1906;
+    private static final int FCT_ROWS = 1871;
     // 원본 SHA-256이 같은 식약처 2,554행의 코드·이름·영양·업체명만 정렬해 만든 지문이다.
     // 원본 행을 테스트 fixture로 복사하지 않고 1인분·메타데이터 변경과 분리해 보존을 검사한다.
     private static final String MFDS_PROTECTED_SHA256 =
             "2eba100d4b5e34253fadf642503b47012d89f33ac0339741af83de5cb3e7a351";
     private static final Pattern ROW =
             Pattern.compile("^\\(CONVERT\\(X'([0-9a-f]+)' USING utf8mb4\\),");
+    private static final Pattern HEX_TEXT =
+            Pattern.compile("CONVERT\\(X'([0-9a-f]*)' USING utf8mb4\\)");
 
     @Test
     void 검증한_원본에서_생성기로_만든_파일이다() throws IOException {
@@ -102,7 +106,7 @@ class FoodCatalogSeedTest {
     }
 
     @Test
-    void 식약처의_코드_이름_영양_업체명은_기존_값을_보존한다() throws Exception {
+    void 식약처의_코드_원본이름_영양_업체명은_기존_값을_보존한다() throws Exception {
         List<String> protectedRows = new ArrayList<>();
         for (String line : Files.readAllLines(SEED, StandardCharsets.UTF_8)) {
             if (!ROW.matcher(line).find()) {
@@ -111,10 +115,23 @@ class FoodCatalogSeedTest {
             String[] values = line.substring(1).split(",", 11);
             assertThat(values).hasSize(11);
             if (values[9].equals("'MFDS_FOOD'")) {
+                String officialName = officialName(values[10]);
+                String displayName = sqlText(values[1]);
+                // 사진 인식은 이름 글자가 같은 음식을 찾으므로 밑줄 없는 원본 이름은 화면 이름으로 그대로 쓴다
+                if (!officialName.contains("_")) {
+                    assertThat(displayName).isEqualTo(officialName);
+                }
+                // 지문은 화면 이름 대신 메타데이터의 원본 이름으로 만든다. 값이 같으면 원본 이름이 보존된 것이다
                 protectedRows.add(
                         String.join(
-                                "\t", values[0], values[1], values[2], values[3], values[4],
-                                values[5], values[8]));
+                                "\t",
+                                values[0],
+                                sqlLiteral(officialName),
+                                values[2],
+                                values[3],
+                                values[4],
+                                values[5],
+                                values[8]));
             }
         }
         assertThat(protectedRows).hasSize(MFDS_ROWS);
@@ -125,5 +142,23 @@ class FoodCatalogSeedTest {
                                 (String.join("\n", protectedRows) + "\n")
                                         .getBytes(StandardCharsets.UTF_8));
         assertThat(HexFormat.of().formatHex(digest)).isEqualTo(MFDS_PROTECTED_SHA256);
+    }
+
+    private static String officialName(String metadataValue) {
+        JsonNode metadata = JsonMapper.builder().build().readTree(sqlText(metadataValue));
+        assertThat(metadata.hasNonNull("official_name")).isTrue();
+        return metadata.get("official_name").asString();
+    }
+
+    private static String sqlText(String value) {
+        Matcher matcher = HEX_TEXT.matcher(value);
+        assertThat(matcher.find()).isTrue();
+        return new String(HexFormat.of().parseHex(matcher.group(1)), StandardCharsets.UTF_8);
+    }
+
+    private static String sqlLiteral(String text) {
+        return "CONVERT(X'"
+                + HexFormat.of().formatHex(text.getBytes(StandardCharsets.UTF_8))
+                + "' USING utf8mb4)";
     }
 }

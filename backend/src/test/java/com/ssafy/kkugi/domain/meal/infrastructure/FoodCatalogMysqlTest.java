@@ -108,7 +108,7 @@ class FoodCatalogMysqlTest {
                             connection,
                             "SELECT COUNT(*) FROM food WHERE catalog_source='RDA_FCT' AND is_active=1");
             assertThat(mfdsCount).isEqualTo(2554);
-            assertThat(fctCount).isEqualTo(1906);
+            assertThat(fctCount).isEqualTo(1871);
             long initialCount = scalar(connection, "SELECT COUNT(*) FROM food WHERE is_active=1");
             assertThat(initialCount).isGreaterThan(0);
             long id =

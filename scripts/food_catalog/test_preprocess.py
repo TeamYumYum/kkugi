@@ -326,7 +326,7 @@ class FctTest(unittest.TestCase):
                         'FCT:code:A001001A010a,150,합성예외,표2\nMFDS:prefix:D-12,80,합성문서,표3\n'
                         'MFDS:name:^패턴음식$,90,합성문서,표4\n', encoding="utf-8")
         rules = catalog.read_serving_rules(path)
-        selected, _ = catalog.process_fct([fct_food(), fct_food("B"), fct_food("C", "합성식품, 삶은것")], {}, [], rules)
+        selected, _ = catalog.process_fct([fct_food(), fct_food("B", "합성식품2, 구운것"), fct_food("C", "합성식품, 삶은것")], {}, [], rules)
         self.assertEqual([r.get("serving_grams") for r in selected], [150, 120, None])
         self.assertEqual(selected[0]["serving_basis"]["근거문서"], "합성예외")
         for item, expected in (({"source_id": "D-123", "name": "합성"}, 80), ({"source_id": "D-X", "name": "패턴음식"}, 90)):
@@ -363,6 +363,7 @@ class FctTest(unittest.TestCase):
         self.assertEqual(sql, (self.root / "second/R__meal_food_seed.sql").read_text(encoding="utf-8"))
         item, _ = catalog.normalize(food())
         catalog.apply_serving(item, [], catalog.SOURCE)
+        item["official_name"] = item["name"]
         legacy = catalog.render_sql([item], hashlib.sha256(raw).hexdigest())
         self.assertEqual(legacy.split(" VALUES\n")[1].split("\nON DUPLICATE")[0], sql.split(" VALUES\n")[1].split(");")[0].split("\nON DUPLICATE")[0].split(",\n")[0])
         self.assertIn(hashlib.sha256(raw_fct).hexdigest(), sql)
@@ -575,6 +576,75 @@ class CultivarTest(unittest.TestCase):
         selected, report = catalog.process_fct(list(reversed(rows)), {}, [], [])
         self.assertEqual([r["source_id"] for r in selected], ["H9000010000a"])
         self.assertEqual(report["exclusions"], {"cultivar_variant": 1})
+
+
+class DisplayNameTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+
+    def overrides(self, *rows):
+        path = self.root / "display.csv"
+        stream = io.StringIO()
+        csv.writer(stream, lineterminator="\n").writerows([("출처", "식품코드", "원본이름", "화면이름", "근거"), *rows])
+        path.write_text(stream.getvalue(), encoding="utf-8")
+        return path
+
+    def test_mfds_rule_reorders_category_keeps_plain_names_and_marks_meal_kits(self):
+        cases = {"김밥_소고기": "소고기 김밥", "피자_콘 크림 피자": "콘 크림 피자", "국수_막국수": "막국수",
+                 "닭튀김_간편조리세트_간장양념치킨": "간장양념치킨 닭튀김 (밀키트)", "쫄면": "쫄면", "국밥_": "국밥",
+                 "모닝빵_스위트밀크롤 (1개입)": "스위트밀크롤 모닝빵 (1개입)", "취나물_취나물(마른것)": "취나물(마른것)"}
+        for original, expected in cases.items():
+            self.assertEqual(catalog.rule_name_mfds(original), expected, original)
+
+    def test_fct_rule_moves_states_forward_drops_raw_and_redundant_items_and_keeps_origin(self):
+        cases = {"냉이, 데친것": "데친 냉이", "호박, 애호박, 말린것": "말린 애호박", "사과, 생것": "사과",
+                 "마늘, 깐마늘, 수입산, 데친것": "데친 깐마늘 (수입산)", "커스터드": "커스터드",
+                 "닭고기, 가슴, 구운것(팬)": "구운 닭고기 가슴", "라면, 국물, 조리후": "라면 국물 (조리 후)"}
+        for original, expected in cases.items():
+            self.assertEqual(catalog.rule_name_fct(original), expected, original)
+
+    def test_generation_applies_rules_and_overrides_and_keeps_official_names(self):
+        source = self.root / "mfds.csv"
+        raw = raw_csv([food("D-1", "김밥_소고기"), food("D-2", "국수_막국수"), food("D-3", "쫄면")])
+        source.write_bytes(raw)
+        path = self.overrides(("MFDS_FOOD", "D-2", "국수_막국수", "강원 막국수", "합성 보정"))
+        report = catalog.generate(source, self.root / "out", 3, hashlib.sha256(raw).hexdigest(), display_names_path=path)
+        rows = {r["source_id"]: r for r in json.loads((self.root / "out/foods.json").read_text(encoding="utf-8"))}
+        self.assertEqual({k: (r["name"], r["official_name"]) for k, r in rows.items()},
+                         {"D-1": ("소고기 김밥", "김밥_소고기"), "D-2": ("강원 막국수", "국수_막국수"), "D-3": ("쫄면", "쫄면")})
+        self.assertEqual(report["name_basis"], {"override": 1, "rule": 1, "unchanged": 1})
+        self.assertEqual(report["unused_display_names"], [])
+
+    def test_stale_or_plain_mfds_override_and_colliding_names_fail(self):
+        source = self.root / "mfds.csv"
+        raw = raw_csv([food("D-1", "김밥_소고기"), food("D-2", "소고기 김밥")])
+        source.write_bytes(raw)
+        sha = hashlib.sha256(raw).hexdigest()
+        empty = self.overrides()
+        with self.assertRaisesRegex(catalog.CatalogError, "collide"):
+            catalog.generate(source, self.root / "a", 2, sha, display_names_path=empty)
+        stale = self.overrides(("MFDS_FOOD", "D-1", "김밥_돼지고기", "돼지고기 김밥", "합성"))
+        with self.assertRaisesRegex(catalog.CatalogError, "Stale"):
+            catalog.generate(source, self.root / "b", 2, sha, display_names_path=stale)
+        with self.assertRaisesRegex(catalog.CatalogError, "photo"):
+            catalog.read_display_names(self.overrides(("MFDS_FOOD", "D-2", "소고기 김밥", "김밥", "합성")))
+
+    def test_fct_override_collision_and_official_name_duplicate(self):
+        rows = [fct_food("A", "냉이, 데친것", "채소류"), fct_food("B", "데친 냉이", "채소류")]
+        with self.assertRaisesRegex(catalog.CatalogError, "collide"):
+            catalog.process_fct(rows, {}, [], [])
+        overrides = catalog.read_display_names(self.overrides(("RDA_FCT", "B", "데친 냉이", "냉이 나물", "합성")))
+        selected, report = catalog.process_fct(rows, {}, [], [], overrides)
+        self.assertEqual([r["name"] for r in selected], ["데친 냉이", "냉이 나물"])
+        self.assertEqual(report["name_basis"], {"override": 1, "rule": 1})
+        mapping = {"A": {"공식이름": "냉이, 데친것", "화면이름": "냉이", "기존음식과같음": ""}}
+        both = catalog.read_display_names(self.overrides(("RDA_FCT", "A", "냉이, 데친것", "냉이 무침", "합성")))
+        with self.assertRaisesRegex(catalog.CatalogError, "both"):
+            catalog.process_fct(rows[:1], mapping, [], [], both)
+        selected, report = catalog.process_fct(rows[:1], {}, ["냉이_데친것"], [])
+        self.assertEqual(report["exclusions"], {"normalized_duplicate": 1})
 
 
 if __name__ == "__main__":
