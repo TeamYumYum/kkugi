@@ -162,11 +162,30 @@ v2·v3는 자기 396클래스에 속하는 행만 채점한다. 통합 모델은
   `labels.csv` SHA)과 맞아야 하고, `stats.json`에 `split_version`·`freeze_record_sha256`이 있어야 하며, train·val이 아닌 행이 없어야
   한다. 봉인 경로는 거부한다. 학습 시작 단계의 이런 불일치도 설정 오류처럼 종료 코드 2다.
 
+**공유 서버 CPU 상한(2026-11-05 CPU 과점유 뒤 추가).** GPU 서버는 다른 팀과 함께 쓴다. 그래서 우리 작업 하나의 CPU 스레드
+합계는 48(192코어의 4분의 1)을 넘기지 않는다.
+
+- `eval_v2val`은 `--workers`(전처리, 기본 8)와 `--ort-threads`(onnxruntime·torch 연산, 기본 8)의 합계가
+  `--cpu-budget`(기본 48)을 넘으면 거부한다. `--cpu-budget`도 48을 넘으면 거부한다. onnxruntime은 `OMP_NUM_THREADS`를
+  따르지 않으므로 세션 옵션으로 스레드를 정한다.
+- `crop_source detect`의 `--cpus` 기본값은 48이고, 48을 넘으면 거부한다. 자식마다 `OMP_NUM_THREADS`·`MKL_NUM_THREADS`·
+  `OPENBLAS_NUM_THREADS`·`NUMEXPR_NUM_THREADS`를 같은 값으로 준다.
+- 학습은 `configs/w09a_*_w12.yaml`(데이터 로더 12, `torch_threads` 8)을 쓴다. 옛 `configs/w09a_{a1,a2}_{r11,r31}.yaml`
+  (데이터 로더 48)은 쓰지 않는다. W09-a 기능을 켠 학습은 `torch_threads`가 없거나, 데이터 로더 + torch 스레드 + interop 1이
+  48을 넘으면 시작 전에 거부된다. 그래서 옛 설정에 경로를 주면 거부된다. 학습 `result.json`의 `runtime`에 실제 스레드 설정이 남는다.
+- **모든 기동 명령**(학습, `eval_v2val`, `requant`, `crop_source`)에 `OMP_NUM_THREADS`·`MKL_NUM_THREADS`·
+  `OPENBLAS_NUM_THREADS`·`NUMEXPR_NUM_THREADS`를 작게(예: 4) 준다. numpy처럼 모듈을 불러오자마자 스레드 풀을 만드는
+  라이브러리가 있기 때문이다.
+- CPU만 쓰는 단계도 `guard.gpu_launch` 아래에서 돌린다. 기동 전에 `cat /proc/loadavg`를 기록하고, 1분 load가 96을 넘으면 기동하지 않고 보고한다.
+- 모든 도구 결과의 `runtime`에 CPU 수와 위 환경 변수가 남는다. 실행 중 감시 기준(스레드 수 대신 CPU 사용률·load)은
+  가드 후속 업무 S15P31E101-537에서 정한다.
+
 팔 설정의 학습 매개변수는 첫 실행 전에 고정했다. W09-a 팔 yaml에서는 경로·SHA·`seed`만 `--set`으로 바꿀 수 있고, 다른 키는
 거부한다. SHA는 따옴표로 감싸 문자열로 준다.
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 python ml/training/train_classifier.py --config ml/training/configs/w09a_a1_r11.yaml --out <실행 폴더> \
+export CUDA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 NUMEXPR_NUM_THREADS=4
+python ml/training/train_classifier.py --config ml/training/configs/w09a_a1_r11_w12.yaml --out <실행 폴더> \
     --set dataset_dir=<변환기 출력> "dataset_labels_sha256='<SHA>'" image_root=<union 폴더> \
     init_checkpoint=<best.pt> "init_checkpoint_sha256='<SHA>'" \
     init_classes_json=<B run classes.json> det_crop_source=<crop_source.jsonl> "det_crop_source_sha256='<SHA>'"

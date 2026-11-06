@@ -114,18 +114,30 @@ def run_logits(rows: list[dict], key: str, preprocess, logits_fn: Callable[[np.n
     return np.concatenate(out, axis=0) if out else np.zeros((0, 0), dtype=np.float32)
 
 
-def onnx_logits(model_path: Path) -> Callable[[np.ndarray], np.ndarray]:
+def ort_session(model_path: Path, threads: int):
+    """CPU onnxruntime 세션. 스레드 수를 정하지 않으면 물리 코어 수만큼 쓰므로 늘 명시한다(434 CPU 재발 방지 C1).
+
+    onnxruntime의 스레드 풀은 `OMP_NUM_THREADS`를 따르지 않는다. 그래서 환경 변수가 아니라 세션 옵션으로 막는다.
+    """
     import onnxruntime as ort
 
-    sess = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads, opts.inter_op_num_threads = threads, 1
+    return ort.InferenceSession(str(model_path), sess_options=opts, providers=["CPUExecutionProvider"])
+
+
+def onnx_logits(model_path: Path, threads: int = 8) -> Callable[[np.ndarray], np.ndarray]:
+    sess = ort_session(model_path, threads)
     name = sess.get_inputs()[0].name
     return lambda x: sess.run(None, {name: x})[0]
 
 
-def torch_logits(model_name: str, checkpoint: Path, n_classes: int, device: str) -> Callable[[np.ndarray], np.ndarray]:
+def torch_logits(model_name: str, checkpoint: Path, n_classes: int, device: str,
+                 threads: int = 8) -> Callable[[np.ndarray], np.ndarray]:
     import timm
     import torch
 
+    torch.set_num_threads(threads)  # GPU에서 돌아도 CPU 연산 스레드는 코어 수가 기본이다
     model = timm.create_model(model_name, pretrained=False, num_classes=n_classes)
     model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
     model = model.to(device).eval()
@@ -157,6 +169,17 @@ def evaluate(rows: list[dict], codes: list[str], existing: set[str], preprocess,
             "existing396_top1": {"correct": e1, "n": len(ex_idx)}, "det_match": {"matched": nd, "n": n}}
 
 
+def check_cpu(workers: int, ort_threads: int, budget: int) -> None:
+    """전처리 스레드와 연산 스레드가 각 1 이상이고 합계가 CPU 예산 이하인지 본다. 아니면 코드 2(C2).
+
+    예산은 `common.CPU_BUDGET`(48)을 넘을 수 없다. 넘는 예산을 받으면 인자 하나로 상한을 우회하게 된다(434 CPU 리뷰 H1).
+    """
+    if budget > common.CPU_BUDGET:
+        raise GuardError(INPUT_REJECTED, f"--cpu-budget {budget}이 공유 서버 상한 {common.CPU_BUDGET}을 넘는다")
+    if workers < 1 or ort_threads < 1 or budget < 1 or workers + ort_threads > budget:
+        raise GuardError(INPUT_REJECTED, f"CPU 스레드 workers {workers} + ort-threads {ort_threads}가 예산 {budget}을 넘거나 0 이하다")
+
+
 def main(argv: list[str] | None = None) -> dict:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--dataset", required=True)
@@ -178,7 +201,10 @@ def main(argv: list[str] | None = None) -> dict:
     parser.add_argument("--name", required=True, help="팔 이름(A0, A1-1:1 등)")
     parser.add_argument("--stage", required=True, help="원장 단계 이름(예: S4-eval, S8-eval)")
     parser.add_argument("--batch-size", type=int, default=32)
-    parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--workers", type=int, default=8, help="전처리 스레드 수")
+    parser.add_argument("--ort-threads", type=int, default=8, help="onnxruntime·torch 연산 스레드 수")
+    parser.add_argument("--cpu-budget", type=int, default=common.CPU_BUDGET,
+                        help="전처리와 연산 스레드 합계 상한. 공유 서버의 우리 몫(48) 이하만 받는다")
     parser.add_argument("--out", required=True)
     common.add_common_args(parser)
     args = parser.parse_args(argv)
@@ -189,6 +215,7 @@ def main(argv: list[str] | None = None) -> dict:
         raise GuardError(INPUT_REJECTED, "torch 백엔드에는 --torch-model, --checkpoint, --checkpoint-sha가 필요하다")
     if args.backend == "torch" and args.precision != "FP":
         raise GuardError(INPUT_REJECTED, "torch 백엔드는 FP만 잰다")
+    check_cpu(args.workers, args.ort_threads, args.cpu_budget)
     model_dir, dataset, image_root = Path(args.model_dir), Path(args.dataset), Path(args.image_root)
 
     def compute(rules: dict):
@@ -211,12 +238,13 @@ def main(argv: list[str] | None = None) -> dict:
         mg = merges()
         existing = {mg.get(c["code"], c["code"]) for c in json.loads(Path(args.existing_classes).read_text(encoding="utf-8"))}
         preprocess = Preprocess.from_json(json.loads((model_dir / "preprocess.json").read_text(encoding="utf-8")))
-        fn = (onnx_logits(model_dir / "model.onnx") if args.backend == "onnx"
-              else torch_logits(args.torch_model, Path(args.checkpoint), len(codes), args.device))
+        fn = (onnx_logits(model_dir / "model.onnx", args.ort_threads) if args.backend == "onnx"
+              else torch_logits(args.torch_model, Path(args.checkpoint), len(codes), args.device, args.ort_threads))
         opener = Opener(image_root, {r["work_path"] for r in rows})
         metrics = evaluate(rows, codes, existing, preprocess, fn, opener, args.batch_size, args.workers)
         opened = sorted(opener.opened)
         doc = {"inputs": inputs, "name": args.name, "precision": args.precision, "backend": args.backend,
+               "cpu": {"workers": args.workers, "ort_threads": args.ort_threads, "budget": args.cpu_budget},
                "metrics": metrics, "photos_opened": len(opened),
                "photos_opened_sha256": hashlib.sha256("\n".join(opened).encode("utf-8")).hexdigest(),
                "train_stopped": (train_result or {}).get("stopped"), "train_a0_val": (train_result or {}).get("a0_val")}

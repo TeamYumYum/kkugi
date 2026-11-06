@@ -91,6 +91,7 @@ DEFAULTS: dict = {
     "distill_temperature": 2.0,
     "arm_stop_permille": None,     # 시작 모델의 val top-1보다 이 천분율 넘게 낮아지면 그 epoch 뒤 멈춘다
     "save_epoch_checkpoints": False,
+    "torch_threads": None,         # torch 연산 스레드 수. W09-a 기능을 켜면 필수다(434 CPU 재발 방지 H2)
 }
 
 MERGES_CSV = Path(__file__).resolve().parents[1] / "datasets" / "aihub74_merges.csv"
@@ -103,6 +104,11 @@ W09A_ARM_KEYS = ("det_crop_prob", "distill_weight", "distill_temperature", "dist
 W09A_SETTABLE = ("dataset_dir", "image_root", "dataset_labels_sha256", "init_checkpoint", "init_checkpoint_sha256",
                  "init_classes_json", "det_crop_source", "det_crop_source_sha256", "distill_teacher",
                  "distill_teacher_sha256", "distill_classes_json", "seed")
+# 공유 GPU 서버(192코어)에서 학습 하나가 쓰는 CPU 스레드 합계 상한. `training.w09a.common.CPU_BUDGET`과 같은 값이다
+# (434 CPU 재발 방지 Q-CPU-1 A). 이 스크립트는 단독 실행되므로 상수를 따로 둔다
+TRAIN_CPU_BUDGET = 48
+THREAD_ENV = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS")
+VERIFY_ORT_THREADS = 8  # ONNX 검증은 2장뿐이라 적은 스레드로 충분하다(H3)
 SHA_KEYS = ("dataset_labels_sha256", "init_checkpoint_sha256", "det_crop_source_sha256", "distill_teacher_sha256")
 
 
@@ -175,6 +181,38 @@ def validate_w09a(cfg: dict) -> None:
             raise ConfigError(f"arm_stop_permille은 0 이상의 정수다: {cfg['arm_stop_permille']}")
         if not cfg["init_checkpoint"]:
             raise ConfigError("arm_stop_permille은 시작 가중치(init_checkpoint)와 비교하므로 init_checkpoint가 필요하다")
+    check_cpu_budget(cfg)
+
+
+def check_cpu_budget(cfg: dict) -> None:
+    """W09-a 기능을 켜면 `torch_threads`가 필요하고, 데이터 로더 + torch 스레드 + interop 1이 48을 넘으면 거부한다(H2).
+
+    48 상한 대신 각 프로세스의 기본값(코어 수)으로 돌면 공유 서버 CPU를 다 쓰게 된다(2026-11-05 사고).
+    """
+    threads = cfg["torch_threads"]
+    if threads is not None and (type(threads) is not int or threads < 1):
+        raise ConfigError(f"torch_threads는 1 이상의 정수다: {threads!r}")
+    if not any(cfg[k] for k in W09A_SWITCHES):
+        return
+    if threads is None:
+        raise ConfigError("W09-a 학습은 torch_threads가 필요하다(공유 서버 CPU 상한). configs/w09a_*_w12.yaml을 쓴다")
+    total = int(cfg["num_workers"]) + threads + 1
+    if total > TRAIN_CPU_BUDGET:
+        raise ConfigError(f"num_workers {cfg['num_workers']} + torch_threads {threads} + interop 1 = {total}이 "
+                          f"CPU 상한 {TRAIN_CPU_BUDGET}을 넘는다")
+
+
+def apply_threads(cfg: dict) -> dict:
+    """torch 스레드를 설정 값으로 정하고, 결과에 남길 실행 때의 CPU 설정을 돌려준다."""
+    if cfg["torch_threads"] is not None:
+        torch.set_num_threads(cfg["torch_threads"])
+        try:
+            torch.set_num_interop_threads(1)
+        except RuntimeError:  # 한 프로세스에서 이미 병렬 작업을 시작한 뒤에는 바꿀 수 없다(테스트에서 여러 번 학습할 때)
+            pass
+    return {"cpu_count": os.cpu_count(), "torch_threads": torch.get_num_threads(),
+            "torch_interop_threads": torch.get_num_interop_threads(), "num_workers": cfg["num_workers"],
+            "env": {k: os.environ.get(k) for k in THREAD_ENV}}
 
 
 def sha256_file(path: str | Path) -> str:
@@ -502,7 +540,9 @@ def verify_onnx(model: nn.Module, onnx_path: Path, img_size: int) -> float:
     x = torch.randn(2, 3, img_size, img_size)  # 배치 2로 동적 배치 축도 함께 확인한다
     with torch.no_grad():
         ref = model(x).numpy()
-    sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads, opts.inter_op_num_threads = VERIFY_ORT_THREADS, 1  # 기본값은 코어 수다(H3)
+    sess = ort.InferenceSession(str(onnx_path), sess_options=opts, providers=["CPUExecutionProvider"])
     out = sess.run(None, {"image": x.numpy()})[0]
     assert out.shape == ref.shape, f"ONNX 출력 모양 {out.shape} ≠ {ref.shape}"
     return float(np.abs(out - ref).max())
@@ -569,6 +609,8 @@ def _train(cfg: dict, out_root: Path, d: Dist, device: torch.device) -> dict | N
     from torch.nn.parallel import DistributedDataParallel as DDP
 
     set_seed(cfg["seed"] + d.rank)  # 모델 초기값은 DDP가 rank 0 값으로 맞추고, 증강 난수만 rank마다 다르다
+    check_cpu_budget(cfg)  # dict 설정을 바로 넘긴 경우에도 시작 전에 막는다
+    runtime = apply_threads(cfg)
     v2_pins = check_v2_dataset(cfg)
     dataset_dir = Path(cfg["dataset_dir"])
     out = out_root / cfg["name"]
@@ -762,7 +804,7 @@ def _train(cfg: dict, out_root: Path, d: Dist, device: torch.device) -> dict | N
               "test_n": test["n"], "test_input": "label-box crop + margin", "onnx_max_abs_diff": onnx_diff,
               "elapsed_min": round((time.time() - t_start) / 60, 1), "confusion_top20": confusion, "dataset_version": dataset_version,
               "world_size": d.world_size, "global_batch_size": cfg["batch_size"] * d.world_size,
-              "a0_val": a0, "stopped": stopped, "pins": pins}
+              "a0_val": a0, "stopped": stopped, "pins": pins, "runtime": runtime}
     (out / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     log.info("완료: val top1 %.4f (epoch %d) | test top1 %s top5 %s | onnx diff %.2e | %.1f분",
              best["top1"], best["epoch"], test["top1"], test["top5"], onnx_diff, result["elapsed_min"])
