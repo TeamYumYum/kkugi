@@ -9,7 +9,7 @@ import pytest
 
 from ai.app.services.openai_service import Client, encode
 from ml.rag_generation.ledger import Ledger
-from ml.rag_improvement.tests.test_experiment import response, settings
+from ml.tests.rag_support import response, settings
 from ml.rag_improvement_v5 import experiment as r
 from ml.rag_improvement_v5.constrained import request_for, decode, schema_for
 
