@@ -1,3 +1,4 @@
+from ml.tests.rag_support import archived_inputs
 import asyncio
 import copy
 import json
@@ -5,12 +6,12 @@ from decimal import Decimal
 import httpx
 import pytest
 from ml.rag_generation.ledger import Ledger
-from ml.rag_improvement.tests.test_experiment import response, settings
+from ml.tests.rag_support import response, settings
 from ml.rag_improvement_v14.prompt import request_for as baseline
 from ml.rag_improvement_v17 import adapter as a, experiment as r
 
 def test_only_model_changes():
-    for c, rep, q, ev, route in r.schedule('screen', r.inputs()):
+    for c, rep, q, ev, route in r.schedule('screen', archived_inputs(r)):
         if route != 'model':
             continue
         old = baseline(q['question'], ev, c).payload
@@ -53,7 +54,7 @@ def test_execution(tmp_path, fault):
         return httpx.Response(200, json=value)
     client = a.Client(settings(), transport=httpx.MockTransport(handle))
     ledger = Ledger(tmp_path/'ledger.jsonl', budget=Decimal(3), max_calls=26, max_counts=26)
-    result = asyncio.run(r.execute('screen', None, r.inputs(), client, ledger, lambda: None, tmp_path, live=False))
+    result = asyncio.run(r.execute('screen', None, archived_inputs(r), client, ledger, lambda: None, tmp_path, live=False))
     if fault == 'none':
         assert len(result['rows']) == 12 and not result['aborted'] and len(seen) == 20
         assert ledger.cost == Decimal('0.00550')

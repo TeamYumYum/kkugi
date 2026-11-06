@@ -10,9 +10,14 @@ v16은 검색 문서 제거2문항, v19는 입력 조합 예시6문항의 원인
 
 오프라인 검증은 worktree 루트에서 수행한다. 전역 네트워크 차단 플러그인을 사용한다.
 
+시험 전에 [별도 보관 자료](../tests/README.md)를 준비한다. 선행 502 브랜치의 시험 지원 패치가 필요하다.
+과거 승인 무결성과 현재 버전의 실제 inputs()·모의 bundle verify()를 모두 검사한다.
+
 ```powershell
+$env:RAG_TEST_ARCHIVE='별도 보관 묶음의 절대 경로'
+python -m ml.tests.rag_support stage
 $env:MLFLOW_DISABLE_TELEMETRY='true'
-& plans/environment-validation-venv/Scripts/python.exe -m pytest ml/rag_improvement_v14 ml/rag_improvement_v15 ml/rag_improvement_v16 ml/rag_improvement_v17 ml/rag_improvement_v18 ml/rag_improvement_v19 -q -p ml.rag_compatibility.tests.test_latest_settings_integration
+python -m pytest ml/rag_improvement_v14 ml/rag_improvement_v15 ml/rag_improvement_v16 ml/rag_improvement_v17 ml/rag_improvement_v18 ml/rag_improvement_v19 -q -p ml.rag_compatibility.tests.test_latest_settings_integration
 ```
 
 공식 API 외 목적지, 재시도, 자동 모델 대체는 없다. 새로운 실호출은 현재 잔여 한도0이므로 허용되지 않는다.

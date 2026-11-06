@@ -1,3 +1,4 @@
+from ml.tests.rag_support import archived_inputs
 import asyncio
 import copy
 import json
@@ -10,14 +11,14 @@ import pytest
 from ai.app.services.openai_service import Client, encode
 from ml.rag_generation.ledger import Ledger
 from ml.rag_generation.run_openai import authorization_root, file_hash
-from ml.rag_improvement.tests.test_experiment import response, settings
+from ml.tests.rag_support import response, settings
 from ml.rag_improvement_v6.constrained import decode
 from ml.rag_improvement_v14 import budget, experiment as r
 from ml.rag_improvement_v14.prompt import request_for
 
 @pytest.fixture(scope='module')
 def data():
-    return r.inputs()
+    return archived_inputs(r)
 
 def test_request(data):
     for c, rep, q, ev, route in r.schedule('screen', data):
@@ -57,7 +58,8 @@ def test_decode(data, fault):
 
 @pytest.fixture
 def history(tmp_path):
-    root = authorization_root()
+    from ml.tests.rag_support import verify_archive
+    root = verify_archive() / 'history'
     hashes = budget.historical_hashes(root)
     for name in budget.HISTORY:
         (tmp_path / name).mkdir()
