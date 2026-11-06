@@ -30,7 +30,7 @@ def _v2_dataset(tmp: Path, n_classes: int = 3) -> Path:
 
 
 def _w09a_cfg(ds: Path, name: str, **kw) -> dict:
-    return _small_cfg(ds, name, dataset_labels_sha256=tc.sha256_file(ds / "labels.csv"), **kw)
+    return _small_cfg(ds, name, dataset_labels_sha256=tc.sha256_file(ds / "labels.csv"), torch_threads=2, **kw)
 
 
 def _trained_checkpoint(tmp_path: Path, ds: Path) -> tuple[Path, Path]:
@@ -232,7 +232,7 @@ def test_v2_dataset_required(tmp_path: Path):
 
 def test_arm_yaml_set_restricted():
     """리뷰 F2: W09-a 팔 yaml에서는 경로·SHA·seed만 --set으로 바꾼다. 학습 매개변수 덮어쓰기는 거부한다."""
-    arm = Path(tc.__file__).parent / "configs" / "w09a_a1_r11.yaml"
+    arm = Path(tc.__file__).parent / "configs" / "w09a_a1_r11_w12.yaml"
     sha_a, sha_b = "a" * 64, "b" * 64
     cfg = tc.load_config(arm, ["dataset_dir=d", "seed=43", "det_crop_source=c", "det_crop_source_sha256=" + sha_a,
                                "dataset_labels_sha256=" + sha_b,
@@ -350,3 +350,41 @@ def test_sampler_epoch_tags_and_inner_order(tmp_path: Path, monkeypatch):
     e0, e1 = [i for i in seen if i < n], [i - n for i in seen if n <= i < 2 * n]
     assert len(e0) == len(e1) == len(seen) // 2 == n  # 두 epoch 모두 태그가 붙고, 둘째 epoch는 n을 더한 색인이다
     assert e0 != e1  # 안쪽 BalancedDistributedSampler가 epoch마다 다른 순서를 낸다
+
+
+# ----------------------------------------------------------------------------- 434 CPU 상한 W1 리뷰 반영(H2·H3)
+
+
+def test_cpu_budget_enforced_for_w09a(tmp_path: Path):
+    """H2: W09-a 기능을 켜면 torch_threads가 필요하고, 데이터 로더 + torch + interop 1이 48을 넘으면 시작 전에 거부한다.
+    옛 팔 설정(num_workers 48, torch_threads 없음)은 경로를 주면 거부된다."""
+    assert tc.TRAIN_CPU_BUDGET == 48 and set(tc.THREAD_ENV) == {
+        "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"}
+    ds = _v2_dataset(tmp_path)
+    base = _w09a_cfg(ds, "b", init_checkpoint="x", init_checkpoint_sha256="a" * 64, init_classes_json="c")
+    tc.check_cpu_budget(dict(base, num_workers=39, torch_threads=8))
+    for over in ({"num_workers": 40, "torch_threads": 8}, {"torch_threads": None}, {"torch_threads": 0}):
+        with pytest.raises(tc.ConfigError, match="torch_threads|CPU 상한"):
+            tc.check_cpu_budget(dict(base, **over))
+    tc.check_cpu_budget(_small_cfg(ds, "plain"))  # W09-a 기능이 꺼진 기존 학습은 그대로 돈다
+    old = Path(tc.__file__).parent / "configs" / "w09a_a1_r11.yaml"
+    with pytest.raises(tc.ConfigError, match="torch_threads"):
+        tc.load_config(old, ["dataset_dir=d", "dataset_labels_sha256=" + "b" * 64, "init_checkpoint=p",
+                             "init_checkpoint_sha256=" + "a" * 64, "init_classes_json=c", "det_crop_source=s",
+                             "det_crop_source_sha256=" + "c" * 64])
+    with pytest.raises(tc.ConfigError, match="CPU 상한"):  # 경로를 dict로 바로 넘겨도 학습 폴더를 만들기 전에 막는다
+        tc.train(dict(base, name="over", num_workers=40, torch_threads=8), tmp_path / "runs")
+    assert not (tmp_path / "runs" / "over").exists()
+
+
+def test_training_records_runtime_and_threads(tmp_path: Path):
+    """H2·H3: 학습은 torch 스레드를 설정 값으로 정하고 결과에 실행 때의 CPU 설정을 남긴다. ONNX 검증 세션도 스레드를 정한다."""
+    import torch
+
+    ds = _v2_dataset(tmp_path)
+    ckpt, classes = _trained_checkpoint(tmp_path, ds)
+    result = tc.train(_init_cfg(ds, "rt", ckpt, classes), tmp_path / "runs")
+    rt = result["runtime"]
+    assert rt["torch_threads"] == 2 == torch.get_num_threads() and rt["num_workers"] == 0
+    assert set(rt["env"]) == {"OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"}
+    assert tc.VERIFY_ORT_THREADS == 8 and result["onnx_max_abs_diff"] < 1e-3

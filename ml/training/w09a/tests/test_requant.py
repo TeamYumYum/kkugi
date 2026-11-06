@@ -38,10 +38,11 @@ def test_quantize_records_agreement(tmp_path, monkeypatch):
     """FP 폴더를 MatMul 동적 int8로 바꾸고, 같은 난수 입력의 Top1 일치 수와 최대 오차를 남긴다. 두 모델 파일을 실제로 쓴다."""
     used = []
     real = requant.onnx_logits
-    monkeypatch.setattr(requant, "onnx_logits", lambda path: used.append(path) or real(path))
+    monkeypatch.setattr(requant, "onnx_logits", lambda path, threads: used.append((path, threads)) or real(path, threads))
     pins, doc = _quantized(tmp_path)
     ag = doc["agreement"]
-    assert used == [tmp_path / "fp" / "model.onnx", tmp_path / "int8" / "model.onnx"]
+    # 두 파일을 실제로 쓰고, 세션 스레드는 늘 명시한 상한이다(434 CPU 재발 방지)
+    assert used == [(tmp_path / "fp" / "model.onnx", 8), (tmp_path / "int8" / "model.onnx", 8)]
     assert ag["inputs"] == requant.AGREEMENT_INPUTS and ag["input_kind"] == "standard_normal"
     assert 0 <= ag["top1_agree"] <= ag["inputs"] and ag["max_abs_logit_diff"] > 0  # int8이라 FP와 bit 동일하지 않다
     assert doc["int8"]["model.onnx"] == sha(tmp_path / "int8" / "model.onnx") != pins["model.onnx"]

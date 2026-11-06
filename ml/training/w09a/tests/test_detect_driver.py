@@ -35,6 +35,8 @@ rec = {"env_lock_sha256": hashlib.sha256(lock_path.read_bytes()).hexdigest(),
        "determinism_validated": lock["inference"]["batch_size_fixed"] is True, "output_sha256": hashlib.sha256(data).hexdigest(),
        "overrides": over, "params": lock["detector"], "inputs": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files},
        "omp_num_threads": os.environ.get("OMP_NUM_THREADS"), "cuda": os.environ.get("CUDA_VISIBLE_DEVICES"),
+       "mkl": os.environ.get("MKL_NUM_THREADS"), "openblas": os.environ.get("OPENBLAS_NUM_THREADS"),
+       "numexpr": os.environ.get("NUMEXPR_NUM_THREADS"),
        "argv": sys.argv[1:], "start": start, "end": time.time()}
 Path(a["--record"]).write_text(json.dumps(rec), encoding="utf-8")
 '''
@@ -125,7 +127,10 @@ def test_detect_runs_groups_and_feeds_match(tmp_path, fake_env):
     assert doc["group_images"] == [4, 4] and doc["failed"] == []
     assert set(doc["exit_codes"].values()) == {0} and sorted(doc["chunks"]) == ["train-000", "train-001", "val-000", "val-001"]
     recs = {n: json.loads((tmp_path / "det" / f"{n}.rec.json").read_text(encoding="utf-8")) for n in doc["chunks"]}
-    assert all(r["cuda"] == "0" and r["omp_num_threads"] == "4" for r in recs.values())
+    assert all(r["cuda"] == "0" and r["omp_num_threads"] == r["mkl"] == r["openblas"] == r["numexpr"] == "4"
+               for r in recs.values())
+    assert set(doc["runtime"]) == {"cpu_count", "env"} and set(doc["runtime"]["env"]) == {
+        "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"}  # torch 없는 도구도 남긴다
     assert all("--threshold" not in r["argv"] and "--queries" not in r["argv"] and "--lock" not in r["argv"] for r in recs.values())
     assert recs["val-000"]["end"] <= recs["train-000"]["start"]  # 묶음 안에서는 val이 먼저(G4)
     assert recs["val-001"]["start"] < recs["val-000"]["end"] and recs["val-000"]["start"] < recs["val-001"]["end"]  # 묶음끼리 겹침(G5)
@@ -211,3 +216,15 @@ def test_stage_defaults_and_size_args(tmp_path):
                               flag, "0", "--out-dir", str(tmp_path / f"z{flag}"), "--ledger", str(tmp_path / "ledger.jsonl"),
                               "--run-id", "z"])
         assert e.value.code == INPUT_REJECTED
+
+
+def test_detect_cpu_budget(tmp_path, fake_env):
+    """434 CPU 재발 방지 C3: detect의 기본 CPU 합계는 48이고, 그보다 크거나 프로세스 수보다 작으면 띄우지 않는다."""
+    stage, _ = _stage(tmp_path, 1)
+    assert crop_source.DETECT_CPUS == common.CPU_BUDGET == 48
+    for cpus, k in (("49", 2), ("1", 2)):
+        argv = _detect(tmp_path, stage, f"c{cpus}", k=k)
+        argv[argv.index("--cpus") + 1] = cpus
+        with pytest.raises(GuardError) as e:
+            crop_source.main(argv)
+        assert e.value.code == INPUT_REJECTED and not (tmp_path / f"c{cpus}").exists()

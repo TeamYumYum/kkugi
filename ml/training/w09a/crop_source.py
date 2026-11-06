@@ -51,7 +51,7 @@ SIZE_BINS = ((0.1, "lt0.1"), (0.4, "0.1-0.4"), (float("inf"), "ge0.4"))
 STAGE_NAME, MATCH_NAME, CROPS_NAME = "stage.json", "match_report.json", "crop_source.jsonl"
 DETECT_NAME = "detect.json"
 DETECTOR_MODULE = "detection.owlv2_detect"
-SERVER_CPUS = 192  # GPU 서버 코어 수(453 V5b). 프로세스마다 이 수를 K로 나눈 스레드를 준다
+DETECT_CPUS = common.CPU_BUDGET  # 드라이버가 나눠 줄 CPU 스레드 합계. 서버 192코어 전부가 아니라 우리 몫 48이다(Q-CPU-1 A)
 
 
 # ----------------------------------------------------------------------------- stage
@@ -260,8 +260,10 @@ def detect(args: argparse.Namespace, rules: dict):
         names = args.only
     groups = assign(names, args.processes)
     sizes = check_balance(groups, chunks)
-    threads = max(1, args.cpus // args.processes)
-    env = {**os.environ, "OMP_NUM_THREADS": str(threads)}
+    if not 1 <= args.processes <= args.cpus <= common.CPU_BUDGET:  # 공유 서버의 우리 몫을 넘지 않는다(C3)
+        raise GuardError(INPUT_REJECTED, f"--processes {args.processes} ≤ --cpus {args.cpus} ≤ CPU 예산 {common.CPU_BUDGET}이어야 한다")
+    threads = args.cpus // args.processes
+    env = {**os.environ, **common.thread_env(threads)}
     out_dir.mkdir(parents=True)
 
     def command(name: str) -> list[str]:
@@ -389,7 +391,7 @@ def main(argv: list[str] | None = None) -> dict:
     d.add_argument("--snapshot", required=True)
     d.add_argument("--overlay", required=True)
     d.add_argument("--processes", type=int, default=8, help="GPU0 동시 프로세스 수 K(Q-434-12 A)")
-    d.add_argument("--cpus", type=int, default=SERVER_CPUS)
+    d.add_argument("--cpus", type=int, default=DETECT_CPUS, help="자식 전체에 나눠 줄 CPU 스레드 합계")
     d.add_argument("--python", default=sys.executable)
     d.add_argument("--detector-module", default=DETECTOR_MODULE, help="테스트용. 실제 실행은 기본값만 쓴다")
     d.add_argument("--only", nargs="+", help="이 조각만 다시 돈다(실패 조각 보충)")

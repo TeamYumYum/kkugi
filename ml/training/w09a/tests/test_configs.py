@@ -31,3 +31,14 @@ def test_arm_configs_follow_rules_and_plan():
         assert cfg["arm_stop_permille"] == rules["stops"]["S4"]["arm_stop_below_a0_permille"]
         assert ("distill_teacher_model" in cfg) == (weight > 0)
         assert not any(k in cfg for k in PATH_KEYS), f"{name}: 경로·SHA는 실행 때 --set으로 준다"
+
+
+def test_w12_configs_only_lower_workers():
+    """434 CPU 재발 방지(Q-CPU-3 A, H2): `_w12` 팔 설정은 원래 설정에서 이름, `num_workers`(48 -> 12), `torch_threads` 8만 다르다."""
+    for name in ARMS:
+        old = yaml.safe_load((CONFIGS / f"{name}.yaml").read_text(encoding="utf-8"))
+        new = yaml.safe_load((CONFIGS / f"{name}_w12.yaml").read_text(encoding="utf-8"))
+        assert old["num_workers"] == 48 and new["num_workers"] == 12 and new["name"] == f"{name}_w12"
+        assert "torch_threads" not in old and new["torch_threads"] == 8 and 12 + 8 + 1 <= 48
+        skip = ("name", "num_workers", "torch_threads")
+        assert {k: v for k, v in new.items() if k not in skip} == {k: v for k, v in old.items() if k not in skip}
