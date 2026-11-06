@@ -29,6 +29,7 @@ from .eval_v2val import MODEL_FILES, onnx_logits
 
 AGREEMENT_INPUTS = 16
 AGREEMENT_SEED = 0
+AGREEMENT_THREADS = 8  # 난수 16장이라 적은 스레드로 충분하다(434 CPU 재발 방지)
 
 
 def agreement(fp_model: Path, int8_model: Path, input_size: int, n: int = AGREEMENT_INPUTS) -> dict:
@@ -37,7 +38,7 @@ def agreement(fp_model: Path, int8_model: Path, input_size: int, n: int = AGREEM
     입력은 표준정규 난수 텐서다(val 크롭이 아니다). val 기준 차이는 `check`가 평가 결과로 따로 본다(434 리뷰 F6).
     """
     x = np.random.default_rng(AGREEMENT_SEED).standard_normal((n, 3, input_size, input_size)).astype(np.float32)
-    a, b = onnx_logits(fp_model)(x), onnx_logits(int8_model)(x)
+    a, b = onnx_logits(fp_model, AGREEMENT_THREADS)(x), onnx_logits(int8_model, AGREEMENT_THREADS)(x)
     return {"inputs": n, "seed": AGREEMENT_SEED, "input_kind": "standard_normal", "top1_agree": int((a.argmax(1) == b.argmax(1)).sum()),
             "max_abs_logit_diff": float(np.abs(a - b).max())}
 

@@ -124,3 +124,29 @@ def test_crop_source_val_code_mismatch(tmp_path):
     with pytest.raises(GuardError) as e:
         eval_v2val.val_rows(ds["dir"], crops)
     assert e.value.code == INPUT_REJECTED
+
+
+def test_cpu_budget_and_ort_threads(tmp_path):
+    """434 CPU 재발 방지 C1·C2: onnxruntime 세션은 인자 스레드 수를 쓰고, 전처리·연산 스레드 합계는 예산 이하여야 한다."""
+    pins = tiny_model_dir(tmp_path / "model")
+    sess = eval_v2val.ort_session(tmp_path / "model" / "model.onnx", 3)
+    opts = sess.get_session_options()
+    assert opts.intra_op_num_threads == 3 and opts.inter_op_num_threads == 1
+    eval_v2val.check_cpu(40, 8, 48)
+    for workers, threads, budget in ((41, 8, 48), (0, 8, 48), (8, 0, 48), (40, 8, 49), (100, 92, 200)):
+        with pytest.raises(GuardError) as e:
+            eval_v2val.check_cpu(workers, threads, budget)
+        assert e.value.code == INPUT_REJECTED
+
+    u = write_union(tmp_path)
+    ds = convert(tmp_path, u)
+    crops = _crops(tmp_path / "crops.jsonl", [])
+    doc = eval_v2val.main(_argv(tmp_path, ds, crops, tmp_path / "model", pins, tmp_path / "c1.json") + ["--ort-threads", "2"])
+    assert doc["cpu"] == {"workers": 1, "ort_threads": 2, "budget": 48}
+    default = eval_v2val.main(_argv(tmp_path, ds, crops, tmp_path / "model", pins, tmp_path / "c0.json"))
+    assert default["cpu"]["ort_threads"] == 8  # 인자를 주지 않으면 연산 스레드는 8이다
+    assert set(doc["runtime"]) == {"cpu_count", "env"} and "OMP_NUM_THREADS" in doc["runtime"]["env"]
+    for extra, out in ((["--ort-threads", "48"], "c2.json"), (["--cpu-budget", "49"], "c3.json")):
+        with pytest.raises(GuardError) as e:  # 예산을 넘는 요청과 예산 자체를 키우는 요청은 출력 없이 거부(H1)
+            eval_v2val.main(_argv(tmp_path, ds, crops, tmp_path / "model", pins, tmp_path / out) + extra)
+        assert e.value.code == INPUT_REJECTED and not (tmp_path / out).exists()

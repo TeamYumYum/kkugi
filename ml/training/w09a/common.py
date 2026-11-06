@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from collections.abc import Callable
@@ -24,6 +25,19 @@ JIRA = "S15P31E101-434"
 ML = Path(__file__).resolve().parents[2]
 STOPPED = 1  # 규칙의 중단 조건에 걸림. 가드 거부 코드(2~10)와 겹치지 않는다
 CHILD_FAILED = 11  # 드라이버가 띄운 자식 프로세스가 하나 이상 실패함(`crop_source detect`)
+# 공유 GPU 서버(192코어)에서 우리 작업 하나가 쓰는 CPU 스레드 합계 상한(434 CPU 재발 방지 Q-CPU-1 A)
+CPU_BUDGET = 48
+THREAD_ENV = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS")
+
+
+def thread_env(threads: int) -> dict[str, str]:
+    """수치 라이브러리 스레드 수를 정하는 환경 변수. 자식 프로세스에 그대로 넘긴다."""
+    return {k: str(threads) for k in THREAD_ENV}
+
+
+def runtime() -> dict:
+    """결과에 남길 실행 때의 CPU 설정(C5). 사후에 CPU 사용을 확인하는 근거다."""
+    return {"cpu_count": os.cpu_count(), "env": {k: os.environ.get(k) for k in THREAD_ENV}}
 
 
 class Stop(Exception):
@@ -90,7 +104,7 @@ def run(args: argparse.Namespace, stage: str, outputs: list[str | Path], paths: 
     commit, dirty = code_state()
     doc = {"jira": JIRA, "stage": stage, "rules_sha256": info["rules_sha"], "rules_commit": info["rules_commit"],
            "code_commit": commit, "code_dirty": dirty, "stopped": str(stop) if stop else None,
-           "outputs": {Path(p).name: sha256_bytes(data) for p, data in extra}, **doc}
+           "outputs": {Path(p).name: sha256_bytes(data) for p, data in extra}, "runtime": runtime(), **doc}
     data = canonical(doc)
     row = {"run_id": args.run_id, "jira": JIRA, "stage": stage, "started_at": started, "ended_at": now(),
            "rules_sha": info["rules_sha"], "rules_commit": info["rules_commit"], "code_commit": commit,

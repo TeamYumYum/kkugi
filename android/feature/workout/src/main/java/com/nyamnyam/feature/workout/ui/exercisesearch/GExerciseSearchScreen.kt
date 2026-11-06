@@ -78,20 +78,29 @@ fun GExerciseSearchScreen(
             placeholder = stringResource(R.string.exercise_search_placeholder),
             modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.gutter),
         )
-        Row(
-            modifier =
-                Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .selectableGroup()
-                    .padding(horizontal = spacing.gutter, vertical = spacing.small),
-            horizontalArrangement = Arrangement.spacedBy(spacing.small),
-        ) {
-            (listOf<BodyPart?>(null) + BodyPart.entries).forEach { bodyPart ->
-                GChip(
-                    text = gBodyPartLabel(bodyPart),
-                    selected = uiState.bodyPart == bodyPart,
-                    onClick = { onBodyPartSelected(bodyPart) },
-                )
+        if (uiState.bodyPartLocked) {
+            Text(
+                text = stringResource(R.string.exercise_search_locked_cardio),
+                style = GTheme.typography.body,
+                color = GTheme.colors.muted,
+                modifier = Modifier.padding(horizontal = spacing.gutter, vertical = spacing.small),
+            )
+        } else {
+            Row(
+                modifier =
+                    Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .selectableGroup()
+                        .padding(horizontal = spacing.gutter, vertical = spacing.small),
+                horizontalArrangement = Arrangement.spacedBy(spacing.small),
+            ) {
+                (listOf<BodyPart?>(null) + BodyPart.entries).forEach { bodyPart ->
+                    GChip(
+                        text = gBodyPartLabel(bodyPart),
+                        selected = uiState.bodyPart == bodyPart,
+                        onClick = { onBodyPartSelected(bodyPart) },
+                    )
+                }
             }
         }
         LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {

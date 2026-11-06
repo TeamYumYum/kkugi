@@ -34,7 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -90,7 +92,7 @@ fun GHomeScreen(
                         actions.onRetry()
                     })
                 } else {
-                    GHomeScene(uiState, actions, onOpenDietStreak)
+                    GHomeScene(uiState, actions, onOpenGrowth)
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -115,8 +117,7 @@ fun GHomeScreen(
                         GHomeCalorie(uiState)
                         uiState.lastMeal?.let { GHomeLastMeal(it, onLastMeal) }
                         if (expanded) {
-                            GHomeStreakSummary(uiState, onOpenDietStreak, onOpenWorkoutStreak)
-                            GButton("꾸기의 성장 보기", onOpenGrowth, modifier = Modifier.fillMaxWidth(), tone = GButtonTone.Outline)
+                            GHomeStreakSummary(uiState, onOpenGrowth, onOpenDietStreak, onOpenWorkoutStreak)
                         }
                         GButton(HomeTexts.REFRESH_ACTION, actions.onRefresh, modifier = Modifier.fillMaxWidth(), tone = GButtonTone.Outline)
                     }
@@ -131,7 +132,7 @@ fun GHomeScreen(
 private fun GHomeScene(
     state: HomeUiState,
     actions: HomeActions,
-    onOpenDietStreak: () -> Unit,
+    onOpenGrowth: () -> Unit,
 ) {
     val jump = remember { Animatable(0f) }
     LaunchedEffect(state.kkugiCheer, state.isOffline) {
@@ -163,7 +164,7 @@ private fun GHomeScene(
                 state.streaks?.let {
                     GButton(
                         HomeTexts.dietStreakValue(it.dietDays),
-                        onOpenDietStreak,
+                        onOpenGrowth,
                         tone = GButtonTone.Outline,
                         leadingIcon = { GFlame() },
                     )
@@ -269,19 +270,44 @@ private fun GHomeCalorie(state: HomeUiState) {
     }
 }
 
+/** 성장 카드를 한 문장으로 읽어 준다. 카드가 눌리는 노드라 안쪽 글자가 합쳐져 따로 읽히지 않기 때문이다(리뷰 F1) */
+private fun growthCardDescription(state: HomeUiState): String =
+    listOfNotNull(
+        "꾸기의 성장",
+        state.streaks?.let { "받은 뱃지 ${it.earnedBadgeCount}개" },
+        state.streaks?.let { "식단 ${it.dietDays}일 연속" },
+        state.workoutWeek?.let { "이번 주 운동 ${it.countedCount} / ${it.targetCount}회" },
+        state.streaks?.let { "운동 ${it.workoutWeeks}주 연속" },
+        "성장 길 열기",
+    ).joinToString(", ")
+
 @Composable
 private fun GHomeStreakSummary(
     state: HomeUiState,
+    onOpenGrowth: () -> Unit,
     onDiet: () -> Unit,
     onWorkout: () -> Unit,
 ) {
-    GCard(Modifier.fillMaxWidth(), onClick = onDiet) {
+    // 카드를 누를 수 있게 하면 안쪽 글자가 한 노드로 합쳐진다. 꺾쇠에 설명이 있으면 그것만 읽히고
+    // 뱃지 수·운동 값이 묻힌다. 그래서 꺾쇠는 장식으로 두고 카드가 요약을 직접 읽어 준다(리뷰 F1·F2)
+    GCard(
+        Modifier
+            .fillMaxWidth()
+            .semantics {
+                role = Role.Button
+                contentDescription = growthCardDescription(state)
+            },
+        onClick = onOpenGrowth,
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            GText("꾸기의 성장", Modifier.weight(1f), style = GTheme.typography.section)
+            GIcon("chev", null)
+        }
+        state.streaks?.let { GText("받은 뱃지 ${it.earnedBadgeCount}개", style = GTheme.typography.section) }
         GText("식단 기록", style = GTheme.typography.section, color = GTheme.colors.pink)
         state.streaks?.let { GText("${it.dietDays}일 연속", style = GTheme.typography.number) }
         state.dietWeek?.let { GHomeDietDays(it) }
         GButton("식단 스트릭 보기", onDiet, tone = GButtonTone.Outline)
-    }
-    GCard(Modifier.fillMaxWidth(), onClick = onWorkout) {
         GText("운동", style = GTheme.typography.section)
         state.workoutWeek?.let { GText("${it.countedCount} / ${it.targetCount}회 이번 주", style = GTheme.typography.number) }
         state.streaks?.let { GText("${it.workoutWeeks}주 연속") }

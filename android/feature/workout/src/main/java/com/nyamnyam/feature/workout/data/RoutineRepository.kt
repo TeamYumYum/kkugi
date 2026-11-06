@@ -1,8 +1,11 @@
 package com.nyamnyam.feature.workout.data
 
 import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.feature.workout.data.model.RecommendedRoutineChoice
 import com.nyamnyam.feature.workout.data.model.Routine
 import com.nyamnyam.feature.workout.data.model.RoutineDraft
+import com.nyamnyam.feature.workout.data.model.RoutineRecommendation
+import com.nyamnyam.feature.workout.data.model.WorkoutStyle
 
 /**
  * 폰에 보관한 전체 루틴 사본과 온라인 루틴 쓰기(REQ-WORKOUT-02·09·20, D07·D09·D32·D50).
@@ -36,4 +39,16 @@ interface RoutineRepository {
 
     /** 루틴을 지우고 사본에서도 지운다. 404면 사본에서 지운 뒤 던진다. @throws ApiException */
     suspend fun deleteRoutine(id: Long)
+
+    /** 추천 묶음을 서버에서 받는다. 저장하지 않는다(REQ-WORKOUT-32). @throws ApiException NETWORK, 서버 오류 */
+    suspend fun getRecommendation(
+        timesPerWeek: Int,
+        style: WorkoutStyle,
+    ): RoutineRecommendation
+
+    /**
+     * 고른 추천 루틴을 새 루틴으로 저장하고, 응답(이번에 만든 루틴들)을 사본에 넣는다. 실패하면 사본을 그대로 둔다.
+     * @throws ApiException 400 WORKOUT_ROUTINE_INVALID·WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE, NETWORK(저장됐는지 알 수 없다)
+     */
+    suspend fun saveRecommendedRoutines(choices: List<RecommendedRoutineChoice>): List<Routine>
 }

@@ -3,17 +3,24 @@ package com.nyamnyam.feature.workout.data
 import com.nyamnyam.core.database.RoutineCacheEntity
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
+import com.nyamnyam.core.network.generated.model.ApiResponseRoutineRecommendationResponse
 import com.nyamnyam.core.network.generated.model.RoutineResponse
 import com.nyamnyam.feature.workout.data.FakeRoutineWorkoutService.Companion.deleted
 import com.nyamnyam.feature.workout.data.FakeRoutineWorkoutService.Companion.exerciseJson
 import com.nyamnyam.feature.workout.data.FakeRoutineWorkoutService.Companion.routine
 import com.nyamnyam.feature.workout.data.FakeRoutineWorkoutService.Companion.routineJson
 import com.nyamnyam.feature.workout.data.FakeRoutineWorkoutService.Companion.routineList
+import com.nyamnyam.feature.workout.data.model.BodyPart
+import com.nyamnyam.feature.workout.data.model.HealthGoal
+import com.nyamnyam.feature.workout.data.model.RecommendedExercise
+import com.nyamnyam.feature.workout.data.model.RecommendedRoutineChoice
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.RoutineDraft
 import com.nyamnyam.feature.workout.data.model.RoutineExerciseDraft
 import com.nyamnyam.feature.workout.data.model.SetTargetDraft
+import com.nyamnyam.feature.workout.data.model.SlotChoice
 import com.nyamnyam.feature.workout.data.model.WeightType
+import com.nyamnyam.feature.workout.data.model.WorkoutStyle
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -599,6 +606,64 @@ class DefaultRoutineRepositoryTest {
                     assertWriteIgnoredWhenMemberBecomes("$name $after", after, gate, attempt)
                 }
             }
+        }
+
+    /** 플랜 S15P31E101-490 T13. 추천 저장은 응답 루틴을 사본에 넣고, 실패하거나 그사이 회원이 바뀌면 사본을 건드리지 않는다 */
+    @Test
+    fun saveRecommendedUpsertsResponseOnly() =
+        runTest {
+            dao.rows = linkedMapOf(3L to stored(3))
+            service.saveRecommended = { routineList(listOf(routineJson(id = 21, name = "전신 A"), routineJson(id = 22, name = "전신 B"))) }
+            val choices =
+                listOf(
+                    RecommendedRoutineChoice("FULL_A", listOf(SlotChoice(1, 122), SlotChoice(3, 25))),
+                    RecommendedRoutineChoice("FULL_B", listOf(SlotChoice(2, 61))),
+                )
+
+            val saved = repository.saveRecommendedRoutines(choices)
+
+            val body = service.saveRecommendedBodies.single()
+            assertEquals(listOf("FULL_A", "FULL_B"), body.routines.map { it.key })
+            assertEquals(listOf(1, 3), body.routines[0].exercises.map { it.slot })
+            assertEquals(listOf(122L, 25L), body.routines[0].exercises.map { it.exerciseId })
+            assertEquals(listOf(21L, 22L), saved.map { it.id })
+            assertEquals(listOf(3L, 21L, 22L), repository.getRoutines().map { it.id })
+
+            service.saveRecommended = { FakeRoutineWorkoutService.error(400, "WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE") }
+            val e = expectApiException { repository.saveRecommendedRoutines(choices) }
+            assertEquals("WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE", e.code)
+            assertEquals(listOf(3L, 21L, 22L), repository.getRoutines().map { it.id })
+
+            val gate = CompletableDeferred<Unit>()
+            service.saveRecommended = {
+                gate.await()
+                routineList(listOf(routineJson(id = 31)))
+            }
+            assertWriteIgnoredWhenMemberBecomes("회원 바뀜", after = 2, gate = gate) { repository.saveRecommendedRoutines(choices) }
+        }
+
+    /** 추천 미리보기는 계약 값을 그대로 옮기고 사본을 건드리지 않는다 */
+    @Test
+    fun recommendationMapsResponse() =
+        runTest {
+            service.recommendation = { times, style ->
+                assertEquals(4, times)
+                assertEquals("SPLIT", style)
+                retrofit2.Response.success(
+                    NetworkJson.decodeFromString<ApiResponseRoutineRecommendationResponse>(
+                        """{"success":true,"error":null,"data":{"style":"SPLIT","healthGoal":"GAIN","routines":[""" +
+                            """{"key":"UPPER_A","name":"상체 A","timesPerWeek":1,"exercises":[""" +
+                            """{"slot":7,"exerciseId":9001,"nameKo":"러닝머신","bodyPart":"CARDIO","recordType":"DURATION"}]}]}}""",
+                    ),
+                )
+            }
+
+            val result = repository.getRecommendation(4, WorkoutStyle.SPLIT)
+
+            assertEquals(WorkoutStyle.SPLIT, result.style)
+            assertEquals(HealthGoal.GAIN, result.healthGoal)
+            assertEquals(listOf(RecommendedExercise(7, 9001, "러닝머신", BodyPart.CARDIO)), result.routines.single().exercises)
+            assertTrue(dao.rows.isEmpty())
         }
 
     private suspend fun TestScope.assertWriteIgnoredWhenMemberBecomes(

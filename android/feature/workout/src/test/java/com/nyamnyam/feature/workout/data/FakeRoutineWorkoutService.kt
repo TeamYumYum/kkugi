@@ -3,6 +3,7 @@ package com.nyamnyam.feature.workout.data
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineListResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseRoutineRecommendationResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseVoid
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordDetailResponse
@@ -10,6 +11,7 @@ import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordListRes
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutScheduleListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutScheduleResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutSessionUploadResponse
+import com.nyamnyam.core.network.generated.model.RoutineRecommendationSaveRequest
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleCreateRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleMoveRequest
@@ -114,6 +116,24 @@ class FakeRoutineWorkoutService : WorkoutService {
     override suspend fun deleteSchedule(scheduleId: Long): Response<ApiResponseVoid> {
         deleteScheduleIds += scheduleId
         return deleteScheduleResponse(scheduleId)
+    }
+
+    var recommendation: suspend (Int, String) -> Response<ApiResponseRoutineRecommendationResponse> = { _, _ ->
+        error("previewRoutineRecommendation 응답 미설정")
+    }
+    var saveRecommended: suspend (RoutineRecommendationSaveRequest) -> Response<ApiResponseRoutineListResponse> = {
+        error("saveRecommendedRoutines 응답 미설정")
+    }
+    val saveRecommendedBodies = mutableListOf<RoutineRecommendationSaveRequest>()
+
+    override suspend fun previewRoutineRecommendation(
+        timesPerWeek: Int,
+        style: String,
+    ): Response<ApiResponseRoutineRecommendationResponse> = recommendation(timesPerWeek, style)
+
+    override suspend fun saveRecommendedRoutines(body: RoutineRecommendationSaveRequest): Response<ApiResponseRoutineListResponse> {
+        saveRecommendedBodies += body
+        return saveRecommended(body)
     }
 
     companion object {

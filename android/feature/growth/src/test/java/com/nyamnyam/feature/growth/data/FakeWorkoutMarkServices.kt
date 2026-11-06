@@ -138,6 +138,15 @@ abstract class WorkoutServiceStub : com.nyamnyam.core.network.service.WorkoutSer
     ): Response<ApiResponseWorkoutScheduleResponse> = error("성장은 부르지 않는다")
 
     override suspend fun deleteSchedule(scheduleId: Long): Response<ApiResponseVoid> = error("성장은 부르지 않는다")
+
+    override suspend fun previewRoutineRecommendation(
+        timesPerWeek: Int,
+        style: String,
+    ): Response<com.nyamnyam.core.network.generated.model.ApiResponseRoutineRecommendationResponse> = error("성장은 부르지 않는다")
+
+    override suspend fun saveRecommendedRoutines(
+        body: com.nyamnyam.core.network.generated.model.RoutineRecommendationSaveRequest,
+    ): Response<ApiResponseRoutineListResponse> = error("성장은 부르지 않는다")
 }
 
 /** 계약 JSON으로 성공 응답을 만든다 */

@@ -78,6 +78,7 @@ fun RoutineListScreen(
                                     RoutineListNotice.CONNECTION -> R.string.routine_list_connection_failed
                                     RoutineListNotice.REFRESH_FAILED -> R.string.routine_list_refresh_failed
                                     RoutineListNotice.GONE -> R.string.routine_list_gone
+                                    RoutineListNotice.RECOMMEND_SAVED -> R.string.routine_list_recommend_saved
                                 },
                             ),
                         modifier = Modifier.padding(horizontal = spacing.globalGutter, vertical = spacing.x2),

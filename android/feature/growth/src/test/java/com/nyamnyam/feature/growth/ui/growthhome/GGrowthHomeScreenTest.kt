@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.growth.ui.growthhome
 
+import android.provider.Settings
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -22,20 +24,258 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.growth.data.model.GrowthSamples
 import com.nyamnyam.feature.growth.ui.badges.BadgeItem
 import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.time.LocalDate
+import kotlin.math.abs
+
+/** 850ms 걸은 뒤 출발 칸에서 최소한 이만큼은 떨어져 있어야 한다(dp). 한 칸 간격의 4분의 1보다 작게 잡았다. */
+private const val MIN_WALK_DP = 10f
 
 /** S15P31E101-504의 T1~T7은 실제 G 화면을 그려 복원한 요소와 이동을 확인한다. */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class GGrowthHomeScreenTest {
+    private val walkContent =
+        GrowthSamples.ongoing.toContent().copy(
+            path =
+                listOf(
+                    PathBlock(LocalDate.of(2026, 10, 19), BlockKind.DONE),
+                    PathBlock(LocalDate.of(2026, 10, 20), BlockKind.DONE, WorkoutBlockMark.WEEKLY_GOAL),
+                    PathBlock(LocalDate.of(2026, 10, 21), BlockKind.TODAY),
+                ),
+        )
+    private var previousAnimatorScale: Float? = null
+
+    @After
+    fun restoreAnimatorScale() {
+        previousAnimatorScale?.let {
+            Settings.Global.putFloat(
+                ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                it,
+            )
+        }
+    }
+
+    private fun showWalk(
+        reducedMotion: Boolean = false,
+        onCelebrationDismissed: () -> Unit = {},
+    ) {
+        val resolver = ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver
+        previousAnimatorScale = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, if (reducedMotion) 0f else 1f)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(content = walkContent),
+                    onRefresh = {},
+                    onCelebrationDismissed = onCelebrationDismissed,
+                )
+            }
+        }
+        advanceFrames()
+    }
+
+    // Flush click handling and layout after each manually advanced frame.
+    private fun advanceFrames() {
+        repeat(2) {
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.waitForIdle()
+        }
+    }
+
+    private fun tapBlock(index: Int) {
+        composeRule.onNodeWithContentDescription(GrowthHomeTexts.blockDescription(walkContent.path[index])).performClick()
+        composeRule.waitForIdle()
+        advanceFrames()
+    }
+
+    /**
+     * 선택 걷기가 끝날 때까지 시계를 나눠서 돌린다.
+     *
+     * <p>한 번에 7초를 점프시키면 걷기 애니메이션이 진행되지 않고 출발 칸에 머문다. 프레임을 작게 여러 번 보내야
+     * `Animatable`이 목적지까지 간다. 40번 × 200ms면 가장 먼 칸까지도 넉넉하다.
+     */
+    private fun finishSelectionWalk() {
+        repeat(40) {
+            composeRule.mainClock.advanceTimeBy(200)
+            advanceFrames()
+        }
+    }
+
+    /**
+     * Checks that the nearest block to Kkugi is [index], using unclipped layout centers.
+     * Clipped bounds can collapse to zero outside the scroll viewport and misidentify the block.
+     * Every block remains in the comparison, so arriving at another block still fails.
+     */
+    private fun assertStandingOn(index: Int) {
+        val kkugi = composeRule.onNodeWithTag("growth-path-kkugi", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val kkugiCenterX = (kkugi.left.value + kkugi.right.value) / 2f
+        val nearest =
+            walkContent.path.indices.minByOrNull { i ->
+                val b =
+                    composeRule
+                        .onNodeWithContentDescription(
+                            GrowthHomeTexts.blockDescription(walkContent.path[i]),
+                        ).getUnclippedBoundsInRoot()
+                abs(kkugiCenterX - (b.left.value + b.right.value) / 2f)
+            }
+        assertEquals(index, nearest)
+        composeRule.onAllNodesWithTag("growth-path-walking-kkugi", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun tappingBlockMovesKkugiThere() {
+        showWalk()
+        tapBlock(0)
+        finishSelectionWalk()
+        assertStandingOn(0)
+        tapBlock(2)
+        composeRule.onNodeWithTag("growth-path-walking-kkugi", useUnmergedTree = true).assertExists()
+        finishSelectionWalk()
+        assertStandingOn(2)
+    }
+
+    @Test
+    fun tappingEarlierBlockWalksBackward() {
+        showWalk()
+        val start = composeRule.onNodeWithTag("growth-path-kkugi", useUnmergedTree = true).getBoundsInRoot().left
+        tapBlock(0)
+        composeRule.mainClock.advanceTimeBy(850)
+        val moving = composeRule.onNodeWithTag("growth-path-walking-kkugi", useUnmergedTree = true).getBoundsInRoot().left
+        assertTrue(moving < start)
+        finishSelectionWalk()
+        assertStandingOn(0)
+    }
+
+    /**
+     * 왼쪽으로 걷는 동안 꾸기가 출발 칸과 목적지 칸 사이에 있는지 본다.
+     *
+     * <p>[tappingEarlierBlockWalksBackward]는 "왼쪽으로 갔다"만 보므로, 꾸기가 길 밖으로 날아가도 통과한다.
+     * 실제로 S15P31E101-539에서 그런 일이 있었다(S15P31E101-548).
+     *
+     * <p>블럭 노드가 아니라 선 꾸기의 좌표를 기준으로 삼는다. 블럭과 꾸기는 가로 스크롤 안에서 재는 시점이
+     * 달라 바로 견줄 수 없다.
+     */
+    @Test
+    fun walkingLeftKeepsKkugiBetweenBlocks() {
+        showWalk()
+        val right = standingCenterX(2)
+        val left = standingCenterX(0)
+        val from = standingCenterX(2)
+        tapBlock(0)
+        composeRule.mainClock.advanceTimeBy(850)
+        assertWalkingBetween(left, right, from)
+    }
+
+    /** 오른쪽으로 걸을 때도 같은 조건을 지킨다. */
+    @Test
+    fun walkingRightKeepsKkugiBetweenBlocks() {
+        showWalk()
+        val right = standingCenterX(2)
+        val from = standingCenterX(0)
+        tapBlock(2)
+        composeRule.mainClock.advanceTimeBy(850)
+        assertWalkingBetween(from, right, from)
+    }
+
+    /** [index]번 칸까지 걸어가 선 꾸기의 가로 중심. */
+    private fun standingCenterX(index: Int): Float {
+        tapBlock(index)
+        finishSelectionWalk()
+        val b = composeRule.onNodeWithTag("growth-path-kkugi", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        return (b.left.value + b.right.value) / 2f
+    }
+
+    /**
+     * 걷는 꾸기의 가로 중심이 [left]와 [right] 사이에 있고, 출발한 [from]에서 떠났는지 본다.
+     *
+     * <p>범위만 보면 출발 칸에 멈춰 있어도 통과한다(리뷰 F1). 그래서 떠났는지를 함께 본다.
+     */
+    private fun assertWalkingBetween(
+        left: Float,
+        right: Float,
+        from: Float,
+    ) {
+        val b = composeRule.onNodeWithTag("growth-path-walking-kkugi", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val center = (b.left.value + b.right.value) / 2f
+        assertTrue("걷는 꾸기가 길 왼쪽 밖에 있다: $center < $left", center >= left)
+        assertTrue("걷는 꾸기가 길 오른쪽 밖에 있다: $center > $right", center <= right)
+        assertTrue("걷는 꾸기가 출발 칸을 떠나지 않았다: $center ≈ $from", abs(center - from) > MIN_WALK_DP)
+    }
+
+    @Test
+    fun goldBlockReplaysCelebration() {
+        showWalk()
+        repeat(2) {
+            tapBlock(1)
+            if (it == 0) {
+                composeRule.onNodeWithTag("growth-path-walking-kkugi", useUnmergedTree = true).assertExists()
+                composeRule.onAllNodesWithTag("growth-celebration-overlay").assertCountEquals(0)
+            }
+            finishSelectionWalk()
+            composeRule.onNodeWithTag("growth-celebration-overlay").performClick()
+            advanceFrames()
+            composeRule.onAllNodesWithTag("growth-celebration-overlay").assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun replayedCelebrationDoesNotConsumeAutoPlay() {
+        var dismissed = 0
+        showWalk(onCelebrationDismissed = { dismissed++ })
+        tapBlock(1)
+        finishSelectionWalk()
+        composeRule.onNodeWithTag("growth-celebration-overlay").performClick()
+        advanceFrames()
+        composeRule.onAllNodesWithTag("growth-celebration-overlay").assertCountEquals(0)
+        assertEquals(0, dismissed)
+        assertStandingOn(1)
+    }
+
+    @Test
+    fun plainBlockDoesNotReplayCelebration() {
+        showWalk()
+        tapBlock(0)
+        finishSelectionWalk()
+        assertStandingOn(0)
+        composeRule.onAllNodesWithTag("growth-celebration-overlay").assertCountEquals(0)
+    }
+
+    @Test
+    fun reducedMotionPlacesKkugiWithoutWalking() {
+        showWalk(reducedMotion = true)
+        tapBlock(0)
+        assertStandingOn(0)
+        tapBlock(1)
+        composeRule.onAllNodesWithTag("growth-path-walking-kkugi", useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onNodeWithTag("growth-celebration-overlay").assertExists()
+    }
+
+    @Test
+    fun blockStillShowsDayDescription() {
+        showWalk()
+        val description = GrowthHomeTexts.blockDescription(walkContent.path[0])
+        // The block description exists before selection; assert the new callout text.
+        composeRule.onAllNodesWithText(description).assertCountEquals(0)
+        tapBlock(0)
+        composeRule.onNodeWithText(description).assertExists()
+    }
+
     @Test
     fun loadingShowsSkeleton() {
         composeRule.setContent { GTheme { GGrowthHomeScreen(GrowthHomeUiState(isLoading = true), {}) } }
@@ -149,12 +389,10 @@ class GGrowthHomeScreenTest {
             GrowthHomeTexts.cardDescription(
                 "식단 스트릭",
                 GrowthHomeTexts.dietStreakValue(content.dietStreakDays),
-                GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
             ),
             GrowthHomeTexts.cardDescription(
                 "운동 스트릭",
                 GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks),
-                GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
             ),
             GrowthHomeTexts.newsDescription(news),
         ).forEach { description ->
@@ -198,9 +436,11 @@ class GGrowthHomeScreenTest {
     }
 
     @Test
-    fun badgeRowShowsMedalsAndTitle() {
+    fun badgeRowShowsMedalsNotBanner() {
         show()
         composeRule.onNodeWithText("뱃지 2개 받았어요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(BadgeTexts.SECTION_LINK).assertIsDisplayed()
+        composeRule.onAllNodesWithText(BadgeTexts.COLLECTION_TITLE).assertCountEquals(0)
         badges.forEach { badge ->
             composeRule.onNodeWithText(badge.name).performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithTag("growth-badge-${badge.code}", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
@@ -266,6 +506,73 @@ class GGrowthHomeScreenTest {
     }
 
     @Test
+    fun streakCardsSitSideBySide() {
+        show()
+        val content = GrowthSamples.ongoing.toContent()
+        val diet =
+            composeRule.onNodeWithContentDescription(
+                GrowthHomeTexts.cardDescription("식단 스트릭", GrowthHomeTexts.dietStreakValue(content.dietStreakDays)),
+            )
+        val workout =
+            composeRule.onNodeWithContentDescription(
+                GrowthHomeTexts.cardDescription("운동 스트릭", GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks)),
+            )
+        diet.performScrollTo().assertIsDisplayed()
+        workout.assertIsDisplayed()
+        val dietBounds = diet.getBoundsInRoot()
+        val workoutBounds = workout.getBoundsInRoot()
+        assertEquals(dietBounds.top, workoutBounds.top)
+        assertTrue(dietBounds.left < workoutBounds.left)
+        assertTrue(dietBounds.right < workoutBounds.left)
+        // DpRect에는 width가 없다. 오른쪽에서 왼쪽을 빼서 두 칸이 같은 너비인지 본다
+        assertEquals(dietBounds.right - dietBounds.left, workoutBounds.right - workoutBounds.left)
+    }
+
+    @Test
+    fun captionAppearsOnceOutsideCards() {
+        show()
+        val content = GrowthSamples.ongoing.toContent()
+        val dietDescription = GrowthHomeTexts.cardDescription("식단 스트릭", GrowthHomeTexts.dietStreakValue(content.dietStreakDays))
+        val workoutDescription = GrowthHomeTexts.cardDescription("운동 스트릭", GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks))
+        listOf(
+            GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
+            GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
+        ).forEach { caption ->
+            composeRule.onAllNodesWithText(caption, useUnmergedTree = true).assertCountEquals(1)
+            val node = composeRule.onNodeWithText(caption)
+            node.performScrollTo().assertIsDisplayed()
+            val captionBounds = node.getBoundsInRoot()
+            assertTrue(captionBounds.top >= composeRule.onNodeWithContentDescription(dietDescription).getBoundsInRoot().bottom)
+            assertTrue(captionBounds.top >= composeRule.onNodeWithContentDescription(workoutDescription).getBoundsInRoot().bottom)
+        }
+    }
+
+    @Test
+    fun cardDescriptionDoesNotRepeatCaption() {
+        show()
+        val content = GrowthSamples.ongoing.toContent()
+        val captions =
+            listOf(
+                GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
+                GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
+            )
+        listOf(
+            GrowthHomeTexts.cardDescription("식단 스트릭", GrowthHomeTexts.dietStreakValue(content.dietStreakDays)),
+            GrowthHomeTexts.cardDescription("운동 스트릭", GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks)),
+        ).forEach { expectedDescription ->
+            val descriptions =
+                composeRule
+                    .onNodeWithContentDescription(expectedDescription)
+                    .fetchSemanticsNode()
+                    .config[SemanticsProperties.ContentDescription]
+            assertEquals(listOf(expectedDescription), descriptions)
+            captions.forEach { caption ->
+                assertFalse(descriptions.any { it.contains(caption) })
+            }
+        }
+    }
+
+    @Test
     fun streakCardsDescribeTheirValues() {
         show()
         val content = GrowthSamples.ongoing.toContent()
@@ -274,7 +581,6 @@ class GGrowthHomeScreenTest {
                 GrowthHomeTexts.cardDescription(
                     "식단 스트릭",
                     GrowthHomeTexts.dietStreakValue(content.dietStreakDays),
-                    GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
                 ),
             ).performScrollTo()
             .assertIsDisplayed()
@@ -283,7 +589,6 @@ class GGrowthHomeScreenTest {
                 GrowthHomeTexts.cardDescription(
                     "운동 스트릭",
                     GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks),
-                    GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
                 ),
             ).performScrollTo()
             .assertIsDisplayed()
