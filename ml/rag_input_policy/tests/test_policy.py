@@ -3,11 +3,12 @@ from dataclasses import replace
 
 import pytest
 from ml.rag_improvement_v14 import experiment as base
+from ml.tests.rag_support import archived_inputs
 from ml.rag_input_policy.policy import ReferenceIndex, answer_or_fallback, select
 
 @pytest.fixture(scope='module')
 def data():
-    inputs = base.inputs()
+    inputs = archived_inputs(base)
     artifact = inputs[3]
     jobs = {q['id']: (q['question'], ev) for c, rep, q, ev, route in base.schedule('screen', inputs) if c == 'B'}
     return ReferenceIndex(artifact['corpus'], artifact['chunks']), jobs, artifact

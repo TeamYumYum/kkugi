@@ -13,10 +13,17 @@
 아래 명령은 작업 공간 루트에서 실행한다. 재생에는 해당 PC에 보존된 실험 자료가 필요하다.
 출력은 덮어쓰지 않으므로 새 파일명을 사용한다. API 키는 필요하지 않다.
 
+시험 전에 [별도 보관 자료](../tests/README.md)를 준비한다. 선행 502 브랜치의 시험 지원 패치가 필요하다.
+과거 승인 무결성과 현재 버전의 실제 inputs()·모의 bundle verify()를 모두 검사한다.
+
 ```powershell
-python -m pytest ml/rag_input_policy/tests -q
+$env:RAG_TEST_ARCHIVE='별도 보관 묶음의 절대 경로'
+python -m ml.tests.rag_support stage
+python -m pytest ml/rag_input_policy/tests -q -p ml.rag_compatibility.tests.test_latest_settings_integration
 python -m ml.rag_input_policy.evaluate --output plans/input-policy-screen-reproduced.json
 python -m ml.rag_input_policy.replay_v12 --output plans/input-policy-v12-reproduced.json
 ```
 
 [결과 보고서](../../docs/ml/rag-quality-diagnosis-2026-11-06.md)에 이전 답변과 달라진 점, 비용, 검증 범위를 기록했다.
+
+시험용 69개 자료 묶음은 위 pytest용이다. evaluate·replay_v12 CLI에는 기존 전체 실행 번들과 원래 승인 경로가 별도로 필요하다.
