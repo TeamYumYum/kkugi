@@ -1,0 +1,266 @@
+{
+  "rows": [
+    {
+      "id": "GEN-DEV-25",
+      "repeat": 1,
+      "source": "new_local",
+      "baseline_pass": false,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-33",
+      "repeat": 1,
+      "source": "unchanged_scope",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-39",
+      "repeat": 1,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-FINAL-13",
+      "repeat": 1,
+      "source": "new_local",
+      "baseline_pass": false,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-FINAL-14",
+      "repeat": 1,
+      "source": "new_local",
+      "baseline_pass": false,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-09",
+      "repeat": 1,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-17",
+      "repeat": 1,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-21",
+      "repeat": 1,
+      "source": "new_local",
+      "baseline_pass": false,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-24",
+      "repeat": 1,
+      "source": "new_local",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-30",
+      "repeat": 1,
+      "source": "unchanged_scope",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-36",
+      "repeat": 1,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-38",
+      "repeat": 1,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-25",
+      "repeat": 2,
+      "source": "new_local",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-33",
+      "repeat": 2,
+      "source": "unchanged_scope",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-39",
+      "repeat": 2,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-FINAL-13",
+      "repeat": 2,
+      "source": "new_local",
+      "baseline_pass": false,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-FINAL-14",
+      "repeat": 2,
+      "source": "new_local",
+      "baseline_pass": false,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-09",
+      "repeat": 2,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-17",
+      "repeat": 2,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-21",
+      "repeat": 2,
+      "source": "new_local",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-24",
+      "repeat": 2,
+      "source": "new_local",
+      "baseline_pass": false,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-30",
+      "repeat": 2,
+      "source": "unchanged_scope",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-36",
+      "repeat": 2,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-38",
+      "repeat": 2,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-25",
+      "repeat": 3,
+      "source": "new_local",
+      "baseline_pass": false,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-33",
+      "repeat": 3,
+      "source": "unchanged_scope",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-39",
+      "repeat": 3,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-FINAL-13",
+      "repeat": 3,
+      "source": "new_local",
+      "baseline_pass": false,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-FINAL-14",
+      "repeat": 3,
+      "source": "new_local",
+      "baseline_pass": false,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-09",
+      "repeat": 3,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-17",
+      "repeat": 3,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-21",
+      "repeat": 3,
+      "source": "new_local",
+      "baseline_pass": false,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-24",
+      "repeat": 3,
+      "source": "new_local",
+      "baseline_pass": false,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-30",
+      "repeat": 3,
+      "source": "unchanged_scope",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-36",
+      "repeat": 3,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    },
+    {
+      "id": "GEN-DEV-38",
+      "repeat": 3,
+      "source": "unchanged_cached_model",
+      "baseline_pass": true,
+      "replay_pass": true
+    }
+  ],
+  "baseline_pass": 24,
+  "replay_pass": 36,
+  "improved": 12,
+  "regressed": 0,
+  "local_rows": 15,
+  "independently_graded_new_answers": false,
+  "new_api_calls": 0,
+  "baseline_hash": "c3ed0efba63bde0c059b7fafcadfe3a211483485a5f22395e3adcf9a6fe67238",
+  "baseline_review_hash": "27566ab7729e3b3290ae626541ced845d660205fa425b6a84a1a8b246d592cb7",
+  "policy_hash": "92a74204b4ba1527dd465d7c622828c0a54d04fce311a31bf3895bedfd9b9c49"
+}
