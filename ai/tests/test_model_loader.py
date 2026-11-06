@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from app.config import load_settings
+from app.server_config import load_settings
 from app.model_loader import load_model
 
 

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from ..config import Settings, load_settings
+from ..server_config import Settings, load_settings
 
 logger = logging.getLogger("ai.claude")
 

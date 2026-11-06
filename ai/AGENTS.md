@@ -44,6 +44,9 @@ diff나 플랜에 다음 중 하나라도 있으면 엄격 판정이다. 테스�
 
 - 모든 LLM 호출은 `claude_service.call_claude` 하나를 거친다. 다른 모듈에서 HTTP 클라이언트로 직접 호출하지 않는다.
   공급자(Claude 또는 OpenAI)는 `LLM_PROVIDER` 설정으로 고르고, 호출처 코드는 공급자를 모른다(S15P31E101-517).
+  이 규칙은 서버의 router·application·service 호출에 적용한다. 서버 설정은 `app.server_config`에서 읽는다.
+  `ml/`의 승인된 S4 오프라인 RAG 실험은 기존 `app.config`와 Responses·계수·예산 원장 계약을 보존한다.
+  실험 어댑터를 서버 라우터에 연결하거나 기존 승인·소스 해시를 바꾸는 것은 이 예외에 포함하지 않는다.
 - 테스트와 로컬 개발은 `CLAUDE_MOCK`이 비어 있거나 `true`인 mock 모드로 실행한다. mock 모드는 크레딧을 쓰지 않는다.
 - 프롬프트나 모델을 변경할 때의 eval 실행 의무는 `TODO(확인 필요: ml/evaluation/에는 아직 코드가 없다. AI·ML 트랙 담당이 Vision 베이스 모델을 결정한 뒤 정한다)`이다.
 - 지연시간과 비용 기준은 `TODO(확인 필요: API 규약 12장의 타임아웃은 가정값이다. AI·ML 트랙 담당과 백엔드 공통 담당이 확정한다)`이다.

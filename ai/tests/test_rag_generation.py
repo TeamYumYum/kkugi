@@ -6,7 +6,7 @@ from dataclasses import replace
 import httpx
 import pytest
 
-from app.config import load_settings
+from app.server_config import load_settings
 from app.services.rag_evidence import Evidence, digest, evidence_from_chunk, text_hash
 from app.services.rag_generation import generate
 from app.services.rag_output import parse_output
