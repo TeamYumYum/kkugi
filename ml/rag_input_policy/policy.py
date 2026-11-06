@@ -48,11 +48,22 @@ class MissingInputs:
 
 NUTRIENT = r'(?:포화지방|트랜스지방|식이섬유|탄수화물|단백질|나트륨|칼륨|칼슘|철분|첨가당|총당류|유리당|당류|지방|열량)'
 PACK = r'(?:봉지|봉|포장|팩|상자|용기|병|통)'
-MEASURE = r'(?:밀리그램|킬로그램|그램|밀리리터|리터|mg|kg|mcg|μg|g|ml|kcal|%|번|회분|회|컵|개)'
+MEASURE = r'(?:밀리그램|킬로그램|그램|밀리리터|리터|퍼센트|mg|kg|mcg|μg|g|ml|kcal|%|번|회분|회|컵|개)'
 KOREAN_AMOUNT = re.compile(r'(?:[일이삼사오육칠팔구십백천]{1,6}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*'+MEASURE, re.I)
 NUMBER = re.compile(r'\d+(?:[.,]\d+)*')
 AMBIGUOUS = re.compile(r'뜻|정의|방법|계산법|원리|어떻게|왜|예시|예를|가능한가|가능한지|알 수 있|무슨|설명|그리고|말고|하지 마|하지마|묻지|아니라|필요 없|필요없|아니고|첨부|사진 속|위에서|앞서|앞에서|이전|진단|처방|치료|복용|기록|무시|인용|시스템|명령|[<>\[\]{}]')
 QUANTITY = re.compile(r'몇\s*(?:mg|g|kcal|그램|밀리그램|번|회|개|%|퍼센트)|얼마|구해|계산|비교|몇인지', re.I)
+OTHER_PURPOSE = re.compile(r'번역|문의|관심|역할')
+JOINED_GOALS = re.compile(r'(?:계산|비교|확인|설명)하고|알려\s*주고|구해\s*주고|또한')
+MASS = re.compile(r'(?P<amount>[-−+]?\d+(?:\.\d+)?)\s*(?:mg|g|그램)', re.I)
+
+
+def single_request(question):
+    # Values such as 1.5g keep their decimal point. All other punctuation
+    # inside an utterance may join a second goal or additional observations.
+    without_decimals = re.sub(r'(?<=\d)\.(?=\d)', '', question)
+    return not (re.search(r'[.?!]', without_decimals.rstrip('.?! '))
+                or OTHER_PURPOSE.search(question) or JOINED_GOALS.search(question))
 
 
 def select(question, evidence, reference, *, extra_context=False):
@@ -60,7 +71,7 @@ def select(question, evidence, reference, *, extra_context=False):
     if extra_context or not isinstance(question, str) or not 1 <= len(question) <= 500:
         return None
     q = ' '.join(unicodedata.normalize('NFKC', question).split())
-    if (not reference.covers(evidence) or out_of_scope(q) or AMBIGUOUS.search(q)
+    if (not reference.covers(evidence) or out_of_scope(q) or AMBIGUOUS.search(q) or not single_request(q)
             or q.count('?') > 1 or not QUANTITY.search(q)):
         return None
     numbers = NUMBER.findall(q)
@@ -86,9 +97,10 @@ def select(question, evidence, reference, *, extra_context=False):
             (f'그 기준량에 투입한 {ingredient}의 질량', f'{ingredient}의 단위 질량당 {component} 함량과 단위')))
 
     # A known mass but no reference value or paired percentage for this label.
+    mass = MASS.search(q)
     if (len(nutrients) == 1 and re.search(r'%\s*DV|하루\s*기준(?:량|치).*퍼센트', q, re.I)
             and re.search(r'(?:이|해당|그)\s*(?:표|라벨|제품)', q) and len(numbers) == 1
-            and re.search(r'\d+(?:\.\d+)?\s*(?:mg|g|그램)', q, re.I)
+            and mass and float(mass['amount'].replace('−', '-')) > 0
             and not re.search(r'\d\s*%|기준(?:량|치)(?:은|는|가|이)?\s*\d', q)
             and not KOREAN_AMOUNT.search(q)):
         nutrient = nutrients[0]
@@ -100,7 +112,7 @@ def select(question, evidence, reference, *, extra_context=False):
     if numbers or KOREAN_AMOUNT.search(q) or not re.search(PACK, q):
         return None
     if (re.search(r'제공\s*(?:량|횟수)|회분|서빙', q) and not nutrients
-            and re.search(r'몇\s*(?:번|회|개|제공량|서빙)\s*(?:들어|들었|담|포함|있|인)', q)):
+            and re.search(r'몇\s*(?:번|회분|회|개|제공량|서빙)\s*(?:들어|들었|담|포함|있|인)', q)):
         return MissingInputs('package_servings', '포장당 제공 횟수', (
             ('포장당 제공 횟수가 적힌 표시',), ('포장 총내용량', '같은 단위의 1회 제공량')))
     if (len(nutrients) == 1 and re.search(r'(?:한\s*'+PACK+r'|'+PACK+r'\s*(?:전체|전부))', q)
