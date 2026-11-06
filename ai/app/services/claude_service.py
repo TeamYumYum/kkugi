@@ -14,10 +14,12 @@ v1 `ai/app/services/claude_service.py`에서 이식했다. 도메인별 프롬�
 import json
 import logging
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
 
 import httpx
 
-from app.config import Settings, load_settings
+from ..config import Settings, load_settings
 
 logger = logging.getLogger("ai.claude")
 
@@ -64,6 +66,20 @@ class ClaudeConfigError(RuntimeError):
     """실제 호출 모드인데 필수 설정이 없을 때."""
 
 
+@dataclass(frozen=True)
+class CallMetadata:
+    model: str
+    mock: bool
+    input_tokens: int | None
+    output_tokens: int | None
+    stop_reason: str | None
+
+
+def _token_count(usage: dict, name: str) -> int | None:
+    value = usage.get(name)
+    return value if type(value) is int and value >= 0 else None
+
+
 def is_mock(settings: Settings | None = None) -> bool:
     return (settings or load_settings()).claude_mock
 
@@ -87,10 +103,14 @@ async def call_claude(
     log_context: dict[str, str] | None = None,
     settings: Settings | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
+    system: str | None = None,
+    on_metadata: Callable[[CallMetadata], None] | None = None,
 ) -> str:
     """프롬프트 하나를 보내고 응답 본문 텍스트를 돌려준다."""
     settings = settings or load_settings()
     if settings.claude_mock:
+        if on_metadata is not None:
+            on_metadata(CallMetadata(model or settings.claude_model, True, None, None, "mock"))
         return MOCK_RESPONSE
 
     return await _post_messages(
@@ -102,6 +122,8 @@ async def call_claude(
         log_context=log_context,
         settings=settings,
         transport=transport,
+        system=system,
+        on_metadata=on_metadata,
     )
 
 
@@ -153,6 +175,8 @@ async def _post_messages(
     log_context: dict[str, str] | None,
     settings: Settings,
     transport: httpx.AsyncBaseTransport | None,
+    system: str | None = None,
+    on_metadata: Callable[[CallMetadata], None] | None = None,
 ) -> str:
     if _provider(settings) == "openai":
         return await _post_openai(
@@ -163,6 +187,8 @@ async def _post_messages(
             log_context=log_context,
             settings=settings,
             transport=transport,
+            system=system,
+            on_metadata=on_metadata,
         )
 
     if not settings.gms_api_key or not settings.gms_base_url:
@@ -184,6 +210,7 @@ async def _post_messages(
                     "content-type": "application/json",
                 },
                 json={
+                    **({"system": system} if system is not None else {}),
                     "model": model,
                     "max_tokens": max_tokens,
                     "messages": [{"role": "user", "content": content}],
@@ -202,6 +229,12 @@ async def _post_messages(
         raise
 
     body = response.json()
+    if on_metadata is not None:
+        usage = body.get("usage") if isinstance(body.get("usage"), dict) else {}
+        reason = body.get("stop_reason")
+        on_metadata(CallMetadata(model, False, _token_count(usage, "input_tokens"),
+                                 _token_count(usage, "output_tokens"),
+                                 reason if isinstance(reason, str) else None))
     _log_claude_call(
         kind=kind,
         model=model,
@@ -235,6 +268,8 @@ async def _post_openai(
     log_context: dict[str, str] | None,
     settings: Settings,
     transport: httpx.AsyncBaseTransport | None,
+    system: str | None = None,
+    on_metadata: Callable[[CallMetadata], None] | None = None,
 ) -> str:
     """OpenAI Chat Completions로 글 하나를 보낸다. 모델은 호출처 인자가 아니라 `OPENAI_MODEL`이다.
 
@@ -261,7 +296,8 @@ async def _post_openai(
                 json={
                     "model": model,
                     "max_completion_tokens": max_tokens,
-                    "messages": [{"role": "user", "content": content}],
+                    "messages": ([{"role": "system", "content": system}] if system is not None else [])
+                    + [{"role": "user", "content": content}],
                 },
             )
             response.raise_for_status()
@@ -294,6 +330,12 @@ async def _post_openai(
         provider="openai",
     )
     choices = body.get("choices") or []
+    if on_metadata is not None:
+        counts = usage if isinstance(usage, dict) else {}
+        reason = choices[0].get("finish_reason") if choices else None
+        on_metadata(CallMetadata(model, False, _token_count(counts, "prompt_tokens"),
+                                 _token_count(counts, "completion_tokens"),
+                                 "max_tokens" if reason == "length" else reason))
     if not choices:
         return ""
     return (choices[0].get("message") or {}).get("content") or ""

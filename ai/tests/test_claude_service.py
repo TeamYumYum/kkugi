@@ -1,12 +1,59 @@
 import asyncio
 import json
 import logging
+from dataclasses import replace
 
 import httpx
 import pytest
 
 from app.config import load_settings
 from app.services import claude_service
+
+
+def test_optional_system_and_metadata_preserve_string_return(monkeypatch):
+    settings = replace(load_settings(), claude_mock=False, gms_api_key='test-key',
+                       gms_base_url='https://example.invalid')
+    seen, metadata = [], []
+
+    def handle(request):
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json={'content': [{'type': 'text', 'text': '답'}],
+            'usage': {'input_tokens': 11, 'output_tokens': 7}, 'stop_reason': 'end_turn'})
+
+    result = asyncio.run(claude_service.call_claude('질문', system='시스템', settings=settings,
+        on_metadata=metadata.append, transport=httpx.MockTransport(handle)))
+    assert result == '답' and seen[0]['system'] == '시스템'
+    assert metadata[0].input_tokens == 11 and metadata[0].output_tokens == 7
+    assert not metadata[0].mock and metadata[0].stop_reason == 'end_turn'
+    asyncio.run(claude_service.call_claude('질문', settings=settings, transport=httpx.MockTransport(handle)))
+    assert 'system' not in seen[1]
+
+
+def test_openai_system_and_truncation_observer(monkeypatch):
+    _openai_env(monkeypatch)
+    observations = []
+
+    def respond(request):
+        assert json.loads(request.content)["messages"] == [
+            {"role": "system", "content": "지침"}, {"role": "user", "content": "질문"}
+        ]
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": "일부"}, "finish_reason": "length"}],
+            "usage": {"prompt_tokens": 13, "completion_tokens": 4},
+        })
+
+    result = asyncio.run(claude_service.call_claude(
+        "질문", system="지침", on_metadata=observations.append, transport=httpx.MockTransport(respond)
+    ))
+    assert result == "일부"
+    assert observations == [claude_service.CallMetadata("gpt-4.1-mini", False, 13, 4, "max_tokens")]
+
+
+def test_metadata_on_mock_does_not_invent_token_usage():
+    metadata = []
+    result = asyncio.run(claude_service.call_claude('질문', on_metadata=metadata.append))
+    assert result == claude_service.MOCK_RESPONSE and metadata[0].mock
+    assert metadata[0].input_tokens is None and metadata[0].output_tokens is None
 
 
 def test_mock_mode_returns_canned_text_without_network():
