@@ -482,6 +482,36 @@
         }
       }
     },
+    "/api/v1/coaching-plan/me/target" : {
+      "put" : {
+        "tags" : [ "Coaching" ],
+        "summary" : "목표 칼로리 직접 수정",
+        "description" : "회원이 정한 목표 칼로리로 새 계획을 연다. 값은 계획 조회의 manualRange 안이어야 한다(추천값의 80% 이상 120% 이하, 성별 하한 이상). 오늘 하루 목표는 그대로이고 새 값은 내일 하루 목표부터 적용된다. 이후 주간 재조정은 이 값을 바꾸지 않고 추천값과 근거만 새로 남긴다. data는 바뀐 계획이다. 오류: COACHING_TARGET_OUT_OF_RANGE(400) 범위 밖, INVALID_INPUT(400) targetKcal이 없거나 정수가 아님, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음",
+        "operationId" : "changeCoachingPlanTarget",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TargetChangeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCoachingPlanResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workout-sessions" : {
       "get" : {
         "tags" : [ "Workout" ],
@@ -1148,7 +1178,7 @@
       "post" : {
         "tags" : [ "Coaching" ],
         "summary" : "목표 칼로리 다시 계산 선택",
-        "description" : "프로필을 고친 뒤 홈 안내에서 고른 결과를 보낸다. recalculate=true면 지금 프로필과 최신 체중으로 목표 칼로리를 다시 계산해 오늘부터 적용한다(오늘 하루 목표도 바뀐다). 안내가 없어도 언제든 다시 계산한다. false면 목표는 그대로 두고 안내만 닫는다. 어느 쪽이든 recalcPending은 false가 되고, 결과는 계획과 오늘 요약을 다시 조회해 본다. data는 null이다. 오류: INVALID_INPUT(400) recalculate가 없거나 true·false로 읽을 수 없음, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음",
+        "description" : "프로필을 고친 뒤 홈 안내에서 고른 결과를 보낸다. recalculate=true면 지금 프로필과 최신 체중으로 목표 칼로리를 다시 계산해 오늘부터 적용한다(오늘 하루 목표도 바뀐다). 안내가 없어도 언제든 다시 계산한다. false면 목표는 그대로 두고 안내만 닫는다. 어느 쪽이든 recalcPending은 false가 되고, 결과는 계획과 오늘 요약을 다시 조회해 본다. 계산은 주간 재조정과 같은 방법이고, 기록이 부족하면 기본 공식으로 계산한다. 회원이 직접 고친 목표도 새로 계산한 목표로 바뀐다. data는 null이다. 오류: INVALID_INPUT(400) recalculate가 없거나 true·false로 읽을 수 없음, COACHING_RECALC_UNAVAILABLE(503) 계산 서버 실패(목표와 recalcPending 그대로, 다시 보내면 된다), CONFLICT(409) 계산하는 사이 계획이 바뀜(계획을 다시 조회한다), MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음",
         "operationId" : "chooseCoachingPlanRecalc",
         "requestBody" : {
           "content" : {
@@ -2307,7 +2337,7 @@
       "get" : {
         "tags" : [ "Coaching" ],
         "summary" : "지금 코칭 계획",
-        "description" : "지금 적용 중인 목표 칼로리와 영양 비율, 재계산 대기 여부를 돌려준다. 홈은 recalcPending이 true면 다시 계산할지 묻는 안내를 띄운다. 계획이 아직 없으면 지금 프로필로 만들어 돌려준다. 오류: MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음",
+        "description" : "지금 적용 중인 목표 칼로리와 영양 비율, 재계산 대기 여부, 추천값과 직접 수정 범위, 조정 근거를 돌려준다. 홈은 recalcPending이 true면 다시 계산할지 묻는 안내를 띄운다. 계획이 아직 없으면 지금 프로필로 만들어 돌려준다. 오류: MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음",
         "operationId" : "getCoachingPlan",
         "responses" : {
           "200" : {
@@ -3027,6 +3057,158 @@
           "data" : { },
           "error" : {
             "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
+      "TargetChangeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "targetKcal" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "회원이 정한 목표 칼로리(kcal, 정수). 계획 조회의 manualRange 안이어야 한다. 새 값은 내일 하루 목표부터 적용된다",
+            "example" : 1700
+          }
+        },
+        "required" : [ "targetKcal" ]
+      },
+      "ApiResponseCoachingPlanResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/CoachingPlanResponse"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
+      "BasisResponse" : {
+        "type" : "object",
+        "properties" : {
+          "avgIntakeKcal" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "지난 14일 중 식사를 기록한 날의 평균 섭취(kcal). 첫 목표는 없다",
+            "example" : 1950
+          },
+          "loggedDays" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "지난 14일 중 식사를 기록한 날 수. 첫 목표는 없다",
+            "example" : 12
+          },
+          "weighIns" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "지난 14일의 체중 기록 수. 첫 목표는 없다",
+            "example" : 7
+          },
+          "weightKgPerWeek" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "description" : "체중 변화 속도(kg/주). 첫 목표이거나 계산하지 못했으면 없다",
+            "example" : -0.1
+          },
+          "estimatedTdeeKcal" : {
+            "type" : "number",
+            "format" : "double",
+            "description" : "추정 소모 칼로리(kcal/일)",
+            "example" : 2100.0
+          },
+          "holdReason" : {
+            "type" : [ "string", "null" ],
+            "description" : "목표를 바꾸지 않은 이유. NOT_ENOUGH_RECORDS 기록 부족, IMPLAUSIBLE_RECORDS 기록 이상. 조정했으면 없다",
+            "enum" : [ "NOT_ENOUGH_RECORDS", "IMPLAUSIBLE_RECORDS" ],
+            "example" : "NOT_ENOUGH_RECORDS"
+          },
+          "goalCheckNeeded" : {
+            "type" : "boolean",
+            "description" : "BMI 경계 때문에 유지 속도로 계산했다. 폰은 건강 목표를 바꿀지 묻는다",
+            "example" : false
+          }
+        }
+      },
+      "CoachingPlanResponse" : {
+        "type" : "object",
+        "properties" : {
+          "targetKcal" : {
+            "type" : "number",
+            "description" : "지금 계획의 목표 칼로리(kcal). 소수 첫째 자리까지",
+            "example" : 1498.0
+          },
+          "carbRatio" : {
+            "type" : "number",
+            "description" : "탄수화물 비율(%). 세 비율의 합은 100",
+            "example" : 40.0
+          },
+          "proteinRatio" : {
+            "type" : "number",
+            "description" : "단백질 비율(%)",
+            "example" : 35.0
+          },
+          "fatRatio" : {
+            "type" : "number",
+            "description" : "지방 비율(%)",
+            "example" : 25.0
+          },
+          "startedOn" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "이 계획이 적용되기 시작한 날(한국 시간)",
+            "example" : "2026-10-28"
+          },
+          "recalcPending" : {
+            "type" : "boolean",
+            "description" : "프로필(건강 목표·신체 정보)이 바뀌어 목표 칼로리를 다시 계산할지 묻는 중인가. true면 홈은 안내를 띄우고, 회원의 선택을 POST /api/v1/coaching-plan/me/recalc-choice로 보낸다",
+            "example" : false
+          },
+          "recommendedKcal" : {
+            "type" : [ "number", "null" ],
+            "description" : "추천 목표 칼로리(kcal). 회원이 직접 고친 계획이면 회원 값과 다를 수 있다. 직접 수정 범위의 기준이다",
+            "example" : 1600.0
+          },
+          "manualTarget" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "회원이 직접 정한 목표인가. true면 주간 재조정이 목표를 바꾸지 않고 추천값과 근거만 새로 남긴다",
+            "example" : false
+          },
+          "manualRange" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/ManualRangeResponse"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "회원이 목표를 직접 고칠 수 있는 범위. PUT /api/v1/coaching-plan/me/target이 이 범위로 검사한다"
+          },
+          "basis" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BasisResponse"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "조정 근거. 홈에서 목표 숫자를 누르면 보인다. 근거를 남기기 전에 만든 옛 계획이면 없다"
+          }
+        },
+        "required" : [ "carbRatio", "fatRatio", "proteinRatio", "recalcPending", "startedOn", "targetKcal" ]
+      },
+      "ManualRangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "minKcal" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "저장할 수 있는 가장 작은 목표(kcal)",
+            "example" : 1280
+          },
+          "maxKcal" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "저장할 수 있는 가장 큰 목표(kcal)",
+            "example" : 1920
           }
         }
       },
@@ -5666,57 +5848,6 @@
           }
         },
         "required" : [ "goalDate", "targetKcal" ]
-      },
-      "ApiResponseCoachingPlanResponse" : {
-        "type" : "object",
-        "properties" : {
-          "success" : {
-            "type" : "boolean"
-          },
-          "data" : {
-            "$ref" : "#/components/schemas/CoachingPlanResponse"
-          },
-          "error" : {
-            "$ref" : "#/components/schemas/ErrorDetail"
-          }
-        }
-      },
-      "CoachingPlanResponse" : {
-        "type" : "object",
-        "properties" : {
-          "targetKcal" : {
-            "type" : "number",
-            "description" : "지금 계획의 목표 칼로리(kcal). 소수 첫째 자리까지",
-            "example" : 1498.0
-          },
-          "carbRatio" : {
-            "type" : "number",
-            "description" : "탄수화물 비율(%). 세 비율의 합은 100",
-            "example" : 40.0
-          },
-          "proteinRatio" : {
-            "type" : "number",
-            "description" : "단백질 비율(%)",
-            "example" : 35.0
-          },
-          "fatRatio" : {
-            "type" : "number",
-            "description" : "지방 비율(%)",
-            "example" : 25.0
-          },
-          "startedOn" : {
-            "type" : "string",
-            "format" : "date",
-            "description" : "이 계획이 적용되기 시작한 날(한국 시간)",
-            "example" : "2026-10-28"
-          },
-          "recalcPending" : {
-            "type" : "boolean",
-            "description" : "프로필(건강 목표·신체 정보)이 바뀌어 목표 칼로리를 다시 계산할지 묻는 중인가. true면 홈은 안내를 띄우고, 회원의 선택을 POST /api/v1/coaching-plan/me/recalc-choice로 보낸다",
-            "example" : false
-          }
-        },
-        "required" : [ "carbRatio", "fatRatio", "proteinRatio", "recalcPending", "startedOn", "targetKcal" ]
       },
       "ApiResponseCorrectionPairPageResponse" : {
         "type" : "object",

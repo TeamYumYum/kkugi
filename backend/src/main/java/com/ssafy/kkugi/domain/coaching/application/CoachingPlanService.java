@@ -1,11 +1,7 @@
 package com.ssafy.kkugi.domain.coaching.application;
 
-import com.ssafy.kkugi.domain.coaching.model.ActivityLevel;
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlan;
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlanRepository;
-import com.ssafy.kkugi.domain.coaching.model.Gender;
-import com.ssafy.kkugi.domain.coaching.model.HealthGoal;
-import com.ssafy.kkugi.domain.coaching.model.PlanInput;
 import com.ssafy.kkugi.domain.member.application.MemberProfileQueryService;
 import com.ssafy.kkugi.domain.member.application.MemberProfileSnapshot;
 import com.ssafy.kkugi.global.error.BusinessException;
@@ -16,11 +12,11 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 /**
- * 코칭 계획(REQ-COACH-01·02). 프로필은 Member 공개 조회로 읽어 시점 값으로 보관한다(모델 문서 5장). 몸무게는 프로필의 시작 체중이 아니라
- * Coaching의 현재 몸무게를 쓴다(S15P31E101-230). 프로필이 바뀌면 재계산 대기를 켜고, 회원의 선택에 따라 새 버전을 열거나 대기만
- * 끈다(REQ-COACH-17).
+ * 코칭 계획(REQ-COACH-01·02·14·17). 계산 입력은 {@link PlanInputSource}가 지금 프로필과 최신 체중으로 만든다. 프로필이 바뀌면 재계산
+ * 대기를 켜고, 회원의 선택에 따라 다시 계산하거나 대기만 끈다. 회원은 목표를 직접 고칠 수도 있다.
  *
- * <p>트랜잭션을 두지 않는다. 쓰기는 {@link CoachingPlanWriter}가 새 트랜잭션으로 하고, 유일 제약 위반 뒤 다시 읽기는 여기서 한다.
+ * <p>트랜잭션을 두지 않는다. 쓰기는 {@link CoachingPlanWriter}와 {@link PlanAdjustmentService}가 새 트랜잭션으로 하고, 유일
+ * 제약 위반 뒤 다시 읽기는 여기서 한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -29,7 +25,9 @@ public class CoachingPlanService {
     private final CoachingPlanWriter writer;
     private final CoachingPlanRepository repository;
     private final MemberProfileQueryService memberProfiles;
-    private final LatestWeightService latestWeights;
+    private final PlanInputSource inputs;
+    private final PlanAdjustmentService adjustments;
+    private final DailyGoalWriter dailyGoals;
     private final CoachingToday today;
 
     /**
@@ -46,30 +44,11 @@ public class CoachingPlanService {
 
     private CoachingPlan create(long memberId, MemberProfileSnapshot profile) {
         try {
-            return writer.createIfAbsent(memberId, toInput(memberId, profile), today.get());
+            return writer.createIfAbsent(memberId, inputs.of(memberId, profile), today.get());
         } catch (DataIntegrityViolationException e) {
             // 같은 회원의 계획을 동시에 만들면 열린 버전 유일 제약에 한쪽이 걸린다. 먼저 커밋된 계획을 쓴다
             return repository.findByMemberIdAndEndedOnIsNull(memberId).orElseThrow(() -> e);
         }
-    }
-
-    /** 지금 프로필과 최신 체중으로 만든 계산 입력(S15P31E101-498). 주간 재조정이 쓴다. 탈퇴 등으로 프로필이 없으면 비어 있다. */
-    public Optional<PlanInput> currentInput(long memberId) {
-        return memberProfiles.findProfile(memberId).map(p -> toInput(memberId, p));
-    }
-
-    /**
-     * Member는 enum을 이름 문자열로 내보낸다. 값 이름은 ERD 2장과 같아 Coaching enum으로 그대로 바꾼다. 몸무게는 가장 최근 체중 기록이고, 기록이
-     * 없으면 프로필의 시작 체중이다.
-     */
-    private PlanInput toInput(long memberId, MemberProfileSnapshot profile) {
-        return new PlanInput(
-                Gender.valueOf(profile.gender()),
-                profile.birthDate(),
-                profile.heightCm(),
-                latestWeights.resolve(memberId, profile.startWeightKg()).weightKg(),
-                HealthGoal.valueOf(profile.healthGoal()),
-                ActivityLevel.valueOf(profile.activityLevel()));
     }
 
     /** 프로필이 바뀐 회원의 열린 계획에 재계산 대기를 켠다. 계획이 없으면 처음 조회할 때 새 프로필로 만들어지므로 그대로 둔다. */
@@ -78,8 +57,11 @@ public class CoachingPlanService {
     }
 
     /**
-     * 회원이 안내에서 고른 결과를 반영한다(REQ-COACH-17). {@code recalculate}면 대기와 관계없이 지금 프로필과 최신 체중으로 새 버전을 연다(모델
-     * 문서 1.1). 아니면 대기만 끈다. 열린 계획이 없으면 지금 프로필로 만들고 끝낸다(방금 만든 계획을 닫지 않는다, 플랜 D3).
+     * 회원이 안내에서 고른 결과를 반영한다(REQ-COACH-17). {@code recalculate}면 대기와 관계없이 주간 재조정과 같은 세 단계로 다시
+     * 계산한다(S15P31E101-499 D1·D2). 아니면 대기만 끈다. 열린 계획이 없으면 지금 프로필로 만들고 끝낸다(방금 만든 계획을 닫지 않는다).
+     *
+     * @throws BusinessException {@link ErrorCode#COACHING_RECALC_UNAVAILABLE} 계산 서버 실패, {@link
+     *     ErrorCode#CONFLICT} 계산하는 사이 계획이 바뀜
      */
     public void choose(long memberId, boolean recalculate) {
         if (!recalculate) {
@@ -90,11 +72,26 @@ public class CoachingPlanService {
             ensurePlan(memberId);
             return;
         }
-        // 프로필과 최신 체중은 계획을 잠근 뒤에 읽는다(CoachingPlanWriter#replace)
-        writer.replace(
-                memberId,
-                () -> memberProfiles.findProfile(memberId).map(p -> toInput(memberId, p)),
-                today.get());
+        adjustments.recalculate(memberId);
+    }
+
+    /**
+     * 회원이 목표를 직접 고친다(REQ-COACH-14, S15P31E101-499 D5). 계산 서버를 부르지 않는다. 새 값은 내일 하루 목표부터 적용된다.
+     *
+     * @return 새로 연 직접 수정 버전
+     * @throws BusinessException {@link ErrorCode#COACHING_TARGET_OUT_OF_RANGE} 추천값 ±20% 밖이거나 성별 하한
+     *     미만
+     */
+    public CoachingPlan changeTarget(long memberId, int targetKcal) {
+        CoachingPlan plan = current(memberId);
+        // 오늘 하루 목표를 잠그기 전에 옛 값으로 만든다. 잠근 뒤 없는 행에 넣으면 같은 갭을 잠근 다른 쓰기와 교착한다(리뷰)
+        try {
+            dailyGoals.createIfAbsent(plan, today.get(), today.get());
+        } catch (DataIntegrityViolationException e) {
+            // 같은 날 목표를 다른 요청이 먼저 만들었다. 그 행을 쓴다
+        }
+        return writer.setManualTarget(memberId, targetKcal, today.get())
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
     }
 
     /**

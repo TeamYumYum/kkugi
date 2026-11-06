@@ -1,7 +1,10 @@
 package com.ssafy.kkugi.domain.coaching.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
+import com.ssafy.kkugi.domain.coaching.model.AdjustmentBasis;
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlan;
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlanRepository;
 import com.ssafy.kkugi.domain.coaching.model.DailyGoal;
@@ -31,6 +34,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 // 플랜 S15P31E101-313 T3~T11. Member의 실제 온보딩·프로필 수정이 커밋한 뒤 Coaching이 재계산 대기를 켜고, 회원의 선택을 반영하는지 끝에서
 // 끝까지 본다.
@@ -56,10 +60,24 @@ class CoachingPlanRecalcTest {
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private ThreadPoolTaskExecutor eventExecutor;
 
+    // 다시 계산은 계산 서버를 부른다(S15P31E101-499). 여기서는 기록이 없는 회원이라 유지를 돌려주고, 그러면 지금 프로필로 공식 계산한다(D2)
+    @MockitoBean private PlanAdjuster adjuster;
+
     private Long memberId;
 
     @BeforeEach
     void onboard() {
+        when(adjuster.adjust(any()))
+                .thenAnswer(
+                        call -> {
+                            PlanAdjuster.Request request = call.getArgument(0);
+                            return new AdjustOutcome.Held(
+                                    request.estimate(),
+                                    AdjustmentBasis.initial(
+                                            request.estimate().tdeeKcal(),
+                                            request.previousTargetKcal(),
+                                            false));
+                        });
         String providerUserId = "coaching-recalc-" + UUID.randomUUID();
         memberId =
                 memberRegistrar

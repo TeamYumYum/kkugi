@@ -46,7 +46,9 @@ class CoachingPlanServiceTest {
                     writer,
                     repository,
                     profiles,
-                    new LatestWeightService(weightRecords, profiles),
+                    new PlanInputSource(profiles, new LatestWeightService(weightRecords, profiles)),
+                    mock(PlanAdjustmentService.class),
+                    mock(DailyGoalWriter.class),
                     new CoachingToday(
                             Clock.fixed(Instant.parse("2026-10-20T03:00:00Z"), ZoneOffset.UTC)));
 

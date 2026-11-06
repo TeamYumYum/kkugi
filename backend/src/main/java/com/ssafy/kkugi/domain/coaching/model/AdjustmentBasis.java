@@ -16,6 +16,8 @@ import java.math.BigDecimal;
  * @param recommendedKcal 그 계산의 추천 목표. 직접 수정 범위(±20%)의 기준
  * @param holdReason 유지한 이유. 조정했거나 첫 목표면 null
  * @param goalCheckNeeded BMI 경계 때문에 유지 속도로 계산했다. 폰이 건강 목표 변경을 묻는다
+ * @param anchorTargetKcal 다시 계산으로 연 버전의 출발 목표. 계산 서버 응답에는 없고 서버만 쓴다. 다시 계산을 여러 번 눌러도 주당 변화폭이 이 값에서
+ *     재어지게 한다(S15P31E101-499 리뷰). 주간 재조정이 만든 근거는 null이다
  */
 // 저장된 basis에 모르는 속성이 있어도 버전을 읽을 수 있게 한다(계약에 필드가 더해질 때)
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -27,12 +29,35 @@ public record AdjustmentBasis(
         double estimatedTdeeKcal,
         BigDecimal recommendedKcal,
         String holdReason,
-        boolean goalCheckNeeded) {
+        boolean goalCheckNeeded,
+        BigDecimal anchorTargetKcal) {
 
     /** 첫 목표의 근거. 기록이 없으므로 추천값과 BMI 확인 여부만 있다. */
     public static AdjustmentBasis initial(
             double estimatedTdeeKcal, BigDecimal recommendedKcal, boolean goalCheckNeeded) {
         return new AdjustmentBasis(
-                null, null, null, null, estimatedTdeeKcal, recommendedKcal, null, goalCheckNeeded);
+                null,
+                null,
+                null,
+                null,
+                estimatedTdeeKcal,
+                recommendedKcal,
+                null,
+                goalCheckNeeded,
+                null);
+    }
+
+    /** 다시 계산 버전의 출발 목표를 단 근거. */
+    public AdjustmentBasis withAnchor(BigDecimal anchorTargetKcal) {
+        return new AdjustmentBasis(
+                avgIntakeKcal,
+                loggedDays,
+                weighIns,
+                weightKgPerWeek,
+                estimatedTdeeKcal,
+                recommendedKcal,
+                holdReason,
+                goalCheckNeeded,
+                anchorTargetKcal);
     }
 }
