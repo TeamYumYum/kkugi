@@ -7,6 +7,7 @@ import com.nyamnyam.feature.workout.data.FakeWeeklyCoachingService
 import com.nyamnyam.feature.workout.data.FakeWeeklyGrowthService
 import com.nyamnyam.feature.workout.data.FakeWeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.model.Routine
+import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineRecommendResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -381,6 +382,92 @@ class RoutineListViewModelTest {
 
             assertEquals(1, growth.calls)
             assertEquals(2, repository.lastStreak()?.currentWeeks)
+        }
+
+    /** 플랜 S15P31E101-490 T16. 처음 정한 목표를 저장하면 추천 안내 시트를 띄우고, 바꾼 목표면 띄우지 않는다 */
+    @Test
+    fun firstGoalSaveOpensRecommendPrompt() =
+        runTest {
+            val first =
+                goalViewModel(FakeWeeklyWorkoutRepository(put = { FakeWeeklyWorkoutRepository.configured(1, it, firstWeek = true) }))
+            first.onResume()
+            advanceUntilIdle()
+            first.onOpenGoalSheet()
+            first.onGoalSelected(4)
+            first.onGoalSave()
+            advanceUntilIdle()
+            assertEquals(4, first.uiState.value.recommendPrompt)
+            assertNull(first.uiState.value.openRecommend)
+
+            first.onRecommendPromptAccepted()
+            assertNull(first.uiState.value.recommendPrompt)
+            assertEquals(4, first.uiState.value.openRecommend)
+            first.onRecommendOpened()
+            assertNull(first.uiState.value.openRecommend)
+
+            val change = goalViewModel(FakeWeeklyWorkoutRepository(goal = { FakeWeeklyWorkoutRepository.configured(3, 3) }))
+            change.onResume()
+            advanceUntilIdle()
+            change.onOpenGoalSheet()
+            change.onGoalSelected(5)
+            change.onGoalSave()
+            advanceUntilIdle()
+            assertNull(change.uiState.value.recommendPrompt)
+            assertNull(change.uiState.value.openRecommend)
+        }
+
+    /** T17. 목표가 있으면 다음 주 횟수로 추천에 간다. 없으면 목표 시트를 열고 저장하면 안내 없이 바로 간다 */
+    @Test
+    fun recommendLinkUsesGoalOrAsksFirst() =
+        runTest {
+            val withGoal =
+                goalViewModel(FakeWeeklyWorkoutRepository(goal = { FakeWeeklyWorkoutRepository.configured(1, 4, firstWeek = true) }))
+            withGoal.onOpenRecommend()
+            assertNull(withGoal.uiState.value.openRecommend)
+            withGoal.onResume()
+            advanceUntilIdle()
+            withGoal.onOpenRecommend()
+            assertEquals(4, withGoal.uiState.value.openRecommend)
+
+            val unset =
+                goalViewModel(FakeWeeklyWorkoutRepository(put = { FakeWeeklyWorkoutRepository.configured(1, it, firstWeek = true) }))
+            unset.onResume()
+            advanceUntilIdle()
+            unset.onOpenRecommend()
+            assertNull(unset.uiState.value.openRecommend)
+            assertFalse(
+                unset.uiState.value.goalSheet!!
+                    .isChange,
+            )
+            unset.onGoalSelected(3)
+            unset.onGoalSave()
+            advanceUntilIdle()
+            assertEquals(3, unset.uiState.value.openRecommend)
+            assertNull(unset.uiState.value.recommendPrompt)
+        }
+
+    /** T18. 저장하고 돌아오면 안내하고, 저장됐는지 모르면 서버 목록을 새로 받는다 */
+    @Test
+    fun recommendResultConsumed() =
+        runTest {
+            val repository = FakeRoutineRepository(routines = mutableListOf(routine(3)))
+            val vm = RoutineListViewModel(repository, FakeWeeklyWorkoutRepository())
+            advanceUntilIdle()
+            repository.routines += routine(21)
+
+            vm.onRecommendResult(RoutineRecommendResult.SAVED)
+            advanceUntilIdle()
+            assertEquals(RoutineListNotice.RECOMMEND_SAVED, vm.uiState.value.notice)
+            assertEquals(
+                listOf(3L, 21L),
+                vm.uiState.value.routines
+                    .map { it.id },
+            )
+            assertEquals(0, repository.refreshCount)
+
+            vm.onRecommendResult(RoutineRecommendResult.UNKNOWN)
+            advanceUntilIdle()
+            assertEquals(1, repository.refreshCount)
         }
 
     private fun goalViewModel(weekly: FakeWeeklyWorkoutRepository) =

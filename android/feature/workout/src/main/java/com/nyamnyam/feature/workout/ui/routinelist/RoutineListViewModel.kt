@@ -6,6 +6,7 @@ import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.model.WeeklyGoal
+import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineRecommendResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,9 @@ class RoutineListViewModel
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(RoutineListUiState())
         val uiState: StateFlow<RoutineListUiState> = _uiState.asStateFlow()
+
+        /** 추천 링크로 목표 시트를 열었다. 저장하면 안내 시트 없이 바로 추천 화면에 간다 */
+        private var recommendAfterGoal = false
 
         init {
             loadCopy()
@@ -107,10 +111,44 @@ class RoutineListViewModel
 
         fun onGoalSheetDismissed() {
             if (_uiState.value.goalSheet?.isSaving == true) return
+            recommendAfterGoal = false
             _uiState.update { it.copy(goalSheet = null) }
         }
 
-        /** 실패하면 시트를 닫지 않고 고른 값을 남긴다(플랜 결정 7) */
+        /**
+         * "꾸기에게 루틴 추천받기"(S15P31E101-490 결정 1·2). 목표가 있으면 그 횟수로 추천 화면에 간다.
+         * 목표가 없으면 목표 시트를 먼저 열고, 저장하면 바로 추천 화면에 간다. 목표를 아직 못 읽었으면 아무것도 하지 않는다
+         */
+        fun onOpenRecommend() {
+            val goal = (_uiState.value.goal as? GoalCard.Loaded)?.goal ?: return
+            val times = goal.recommendTimes()
+            if (times != null) {
+                _uiState.update { it.copy(openRecommend = times) }
+            } else {
+                recommendAfterGoal = true
+                _uiState.update { it.copy(goalSheet = goal.toSheet()) }
+            }
+        }
+
+        fun onRecommendOpened() = _uiState.update { it.copy(openRecommend = null) }
+
+        fun onRecommendPromptAccepted() = _uiState.update { it.copy(recommendPrompt = null, openRecommend = it.recommendPrompt) }
+
+        fun onRecommendPromptDismissed() = _uiState.update { it.copy(recommendPrompt = null) }
+
+        /** 추천 화면에서 돌아왔다. 저장했으면 사본을 다시 읽고 안내한다. 저장됐는지 모르면 서버 목록을 새로 받는다(결정 9·10) */
+        fun onRecommendResult(result: RoutineRecommendResult) {
+            when (result) {
+                RoutineRecommendResult.SAVED -> {
+                    _uiState.update { it.copy(notice = RoutineListNotice.RECOMMEND_SAVED) }
+                    loadCopy()
+                    loadGoal()
+                }
+                RoutineRecommendResult.UNKNOWN -> onRefresh()
+            }
+        }
+
+        /** 실패하면 시트를 닫지 않고 고른 값을 남긴다(플랜 결정 7). 처음 정한 목표면 추천 안내를 띄운다(S15P31E101-490 결정 2) */
         fun onGoalSave() {
             val sheet = _uiState.value.goalSheet ?: return
             val count = sheet.selected ?: return
@@ -119,7 +157,17 @@ class RoutineListViewModel
             viewModelScope.launch {
                 try {
                     val goal = weeklyRepository.setGoal(count)
-                    _uiState.update { it.copy(goal = GoalCard.Loaded(goal), goalSheet = null) }
+                    val times = goal.recommendTimes()
+                    val afterGoal = recommendAfterGoal
+                    recommendAfterGoal = false
+                    _uiState.update {
+                        it.copy(
+                            goal = GoalCard.Loaded(goal),
+                            goalSheet = null,
+                            openRecommend = if (afterGoal) times else it.openRecommend,
+                            recommendPrompt = if (!afterGoal && !sheet.isChange) times else it.recommendPrompt,
+                        )
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -180,6 +228,9 @@ class RoutineListViewModel
             }
         }
     }
+
+/** 추천에 쓸 횟수. 처음 정한 주는 이번 주 목표가 1회라 회원이 고른 다음 주 값을 먼저 본다(S15P31E101-490 결정 1) */
+private fun WeeklyGoal.recommendTimes(): Int? = if (configured) nextWeek?.targetCount ?: thisWeek?.targetCount else null
 
 private fun WeeklyGoal?.toSheet(): GoalSheet =
     if (this?.configured == true) {

@@ -40,6 +40,55 @@ class ExerciseSearchViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    /** 플랜 S15P31E101-490 T14. 추천 화면이 넘긴 처음 부위로 열고, 고정이면 부위를 바꾸지 않는다. 인자가 없으면 전체다 */
+    @Test
+    fun startBodyPartAndLock() =
+        runTest {
+            val cardio = exercise(9001, "러닝머신", "Treadmill", BodyPart.CARDIO)
+            val repository = FakeExerciseCatalogRepository(exercises = listOf(bench, squat, cardio))
+
+            val lower =
+                ExerciseSearchViewModel(
+                    repository,
+                    androidx.lifecycle.SavedStateHandle(mapOf(ExerciseSearchNavigation.ARG_BODY_PART to "LOWER_BODY")),
+                )
+            advanceUntilIdle()
+            assertEquals(BodyPart.LOWER_BODY, lower.uiState.value.bodyPart)
+            assertFalse(lower.uiState.value.bodyPartLocked)
+            assertEquals(
+                listOf(43L),
+                lower.uiState.value.exercises
+                    .map { it.id },
+            )
+            lower.onBodyPartSelected(null)
+            advanceUntilIdle()
+            assertNull(lower.uiState.value.bodyPart)
+
+            val locked =
+                ExerciseSearchViewModel(
+                    repository,
+                    androidx.lifecycle.SavedStateHandle(
+                        mapOf(ExerciseSearchNavigation.ARG_BODY_PART to "CARDIO", ExerciseSearchNavigation.ARG_LOCK_BODY_PART to true),
+                    ),
+                )
+            advanceUntilIdle()
+            locked.onBodyPartSelected(BodyPart.CHEST)
+            advanceUntilIdle()
+            assertTrue(locked.uiState.value.bodyPartLocked)
+            assertEquals(BodyPart.CARDIO, locked.uiState.value.bodyPart)
+            assertEquals(
+                listOf(9001L),
+                locked.uiState.value.exercises
+                    .map { it.id },
+            )
+
+            val plain = ExerciseSearchViewModel(repository)
+            advanceUntilIdle()
+            assertNull(plain.uiState.value.bodyPart)
+            assertFalse(plain.uiState.value.bodyPartLocked)
+            assertEquals(3, plain.uiState.value.exercises.size)
+        }
+
     @Test
     fun entryShowsCachedExercisesBeforeRefreshCompletes() =
         runTest {

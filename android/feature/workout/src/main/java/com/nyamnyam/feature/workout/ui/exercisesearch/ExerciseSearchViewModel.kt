@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.workout.ui.exercisesearch
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.core.network.ApiException
@@ -19,8 +20,18 @@ class ExerciseSearchViewModel
     @Inject
     constructor(
         private val catalogRepository: ExerciseCatalogRepository,
+        savedStateHandle: SavedStateHandle = SavedStateHandle(),
     ) : ViewModel() {
-        private val _uiState = MutableStateFlow(ExerciseSearchUiState())
+        private val _uiState =
+            MutableStateFlow(
+                ExerciseSearchUiState(
+                    bodyPart =
+                        savedStateHandle
+                            .get<String>(ExerciseSearchNavigation.ARG_BODY_PART)
+                            ?.let { name -> BodyPart.entries.find { it.name == name } },
+                    bodyPartLocked = savedStateHandle.get<Boolean>(ExerciseSearchNavigation.ARG_LOCK_BODY_PART) == true,
+                ),
+            )
         val uiState = _uiState.asStateFlow()
         private var searchJob: Job? = null
         private var searchVersion = 0
@@ -48,6 +59,7 @@ class ExerciseSearchViewModel
         }
 
         fun onBodyPartSelected(bodyPart: BodyPart?) {
+            if (_uiState.value.bodyPartLocked) return
             _uiState.update { it.copy(bodyPart = bodyPart) }
             search()
         }

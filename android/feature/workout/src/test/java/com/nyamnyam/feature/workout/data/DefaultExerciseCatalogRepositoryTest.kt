@@ -5,6 +5,7 @@ import com.nyamnyam.core.database.ExerciseCatalogEntity
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
+import com.nyamnyam.core.network.generated.model.RoutineRecommendationSaveRequest
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleCreateRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleMoveRequest
@@ -315,6 +316,13 @@ class DefaultExerciseCatalogRepositoryTest {
         ) = error("카탈로그 테스트는 일정 API를 부르지 않는다")
 
         override suspend fun deleteSchedule(scheduleId: Long) = error("카탈로그 테스트는 일정 API를 부르지 않는다")
+
+        override suspend fun previewRoutineRecommendation(
+            timesPerWeek: Int,
+            style: String,
+        ) = error("카탈로그 테스트는 추천 API를 부르지 않는다")
+
+        override suspend fun saveRecommendedRoutines(body: RoutineRecommendationSaveRequest) = error("카탈로그 테스트는 추천 API를 부르지 않는다")
     }
 
     private class FakeExerciseCatalogDao : ExerciseCatalogDao {

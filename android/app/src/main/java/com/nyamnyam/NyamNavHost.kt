@@ -80,6 +80,9 @@ import com.nyamnyam.feature.workout.ui.routineeditor.RoutineEditorResult
 import com.nyamnyam.feature.workout.ui.routineeditor.RoutineEditorRoute
 import com.nyamnyam.feature.workout.ui.routinelist.RoutineListNavigation
 import com.nyamnyam.feature.workout.ui.routinelist.RoutineListRoute
+import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineRecommendNavigation
+import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineRecommendResult
+import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineRecommendRoute
 import com.nyamnyam.feature.workout.ui.schedule.WorkoutScheduleNavigation
 import com.nyamnyam.feature.workout.ui.schedule.WorkoutScheduleRoute
 import com.nyamnyam.feature.workout.ui.workoutfinish.WorkoutFinishNavigation
@@ -412,6 +415,37 @@ private fun NyamNavGraph(
                 onStartRoutine = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForRoutine(id)) },
                 consumeRoutineGone = { entry.savedStateHandle.remove<Boolean>(RoutineListNavigation.GONE_KEY) == true },
                 consumeRoutineCreated = { entry.savedStateHandle.remove<Boolean>(RoutineListNavigation.CREATED_KEY) == true },
+                onOpenRecommend = { times -> navController.navigateFrom(entry, RoutineRecommendNavigation.routeFor(times)) },
+                consumeRecommendResult = {
+                    entry.savedStateHandle.remove<String>(RoutineRecommendNavigation.RESULT_KEY)?.let { name ->
+                        RoutineRecommendResult.entries.find { it.name == name }
+                    }
+                },
+            )
+        }
+        // 루틴 추천(REQ-WORKOUT-32, S15P31E101-490). 운동 바꾸기는 검색 화면을 처음 부위·부위 고정과 함께 열고 결과를 이 항목에 돌려받는다.
+        // 끝나면 결과를 내 루틴 항목에 남기고 돌아간다. "직접 루틴 만들기"는 이 화면을 빼고 새 루틴 편집을 연다
+        composable(
+            route = RoutineRecommendNavigation.ROUTE,
+            arguments = listOf(navArgument(RoutineRecommendNavigation.ARG_TIMES_PER_WEEK) { type = NavType.IntType }),
+        ) { entry ->
+            RoutineRecommendRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onSearchExercise = { bodyPart, lock ->
+                    navController.navigateFrom(entry, ExerciseSearchNavigation.routeFor(bodyPart, lock))
+                },
+                consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
+                onCreateRoutine = {
+                    if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                        navController.navigate(RoutineEditorNavigation.routeFor(null)) {
+                            popUpTo(RoutineRecommendNavigation.ROUTE) { inclusive = true }
+                        }
+                    }
+                },
+                onFinished = { result ->
+                    navController.previousBackStackEntry?.savedStateHandle?.set(RoutineRecommendNavigation.RESULT_KEY, result.name)
+                    navController.popBackStackFrom(entry)
+                },
             )
         }
         composable(
@@ -496,7 +530,21 @@ private fun NyamNavGraph(
         ) { entry ->
             WorkoutFinishRoute(onDone = { navController.popBackStackFrom(entry, "workout-home") })
         }
-        composable(route = ExerciseSearchNavigation.ROUTE) {
+        composable(
+            route = ExerciseSearchNavigation.PATTERN,
+            arguments =
+                listOf(
+                    navArgument(ExerciseSearchNavigation.ARG_BODY_PART) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                    navArgument(ExerciseSearchNavigation.ARG_LOCK_BODY_PART) {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
+                ),
+        ) {
             ExerciseSearchRoute(
                 onBack = { navController.popBackStack() },
                 onExerciseSelected = { id ->
