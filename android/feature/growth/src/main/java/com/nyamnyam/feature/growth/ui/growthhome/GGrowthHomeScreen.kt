@@ -34,12 +34,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -68,6 +71,7 @@ import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
 import com.nyamnyam.feature.growth.ui.badges.GBadgeMedal
 import com.nyamnyam.feature.growth.ui.badges.earnedCount
 import java.time.LocalDate
+import kotlin.math.abs
 import kotlin.math.sin
 
 private val BLOCK_STEP = 72.dp
@@ -80,6 +84,11 @@ private const val TODAY_VIEWPORT_FRACTION = 0.62f
 private val KKUGI_FOOT_INSET = 14.dp
 private const val WALK_MILLIS_PER_BLOCK = 1_700
 
+private data class SelectionWalk(
+    val from: Int,
+    val to: Int,
+)
+
 private fun gBlockTop(
     date: LocalDate,
     base: Dp,
@@ -87,24 +96,27 @@ private fun gBlockTop(
 
 /**
  * 블럭 길. 가로로 스크롤되고, 처음에는 오늘 블럭이 화면 가로의 [TODAY_VIEWPORT_FRACTION]쯤에 오도록 끝까지 밀려 있다.
- * 움직이는 꾸기는 오늘 블럭 위에 선다. 날짜가 확인된 운동만 윗면의 덤벨로 표시한다(S15P31E101-300).
+ * 선택한 날짜의 위치를 유지해야 하므로 꾸기는 선택한 블럭 위에 선다. 운동 표시는 날짜가 확인된 기록만 쓴다.
  * 날짜를 누르면 식단과 운동을 함께 설명한다. 운동 날짜가 없는 서버 응답은 날짜별 운동을 표시하지 않는다.
  *
- * [walkFrom]이 있으면 꾸기가 그 블럭에서 오늘 블럭까지 한 칸에 [WALK_MILLIS_PER_BLOCK]씩 걸어간 뒤 [onWalkFinished]를 부른다.
+ * 과거 날짜도 선택할 수 있도록 [walkFrom]에서 [walkTo]까지 양방향으로 걷는다.
  * 기기 애니메이션 끔 설정이면 걷지 않고 바로 부른다(설계 결정 18). 걷는 도중 화면을 떠나도 부른다(R5).
  */
 @Composable
 private fun GBlockPath(
     content: GrowthHomeContent,
     walkFrom: Int?,
-    onWalkFinished: () -> Unit,
+    walkTo: Int,
+    finishOnDispose: Boolean,
+    onWalkFinished: (Int) -> Unit,
     height: Dp,
-    onSelectBlock: (PathBlock) -> Unit,
+    onSelectBlock: (Int, PathBlock) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val playback = rememberKkugiPlayback()
-    val walkStart = walkFrom?.takeIf { playback == KkugiPlayback.ANIMATED && it in 0 until content.path.lastIndex }
-    LaunchedEffect(walkFrom, walkStart) { if (walkFrom != null && walkStart == null) onWalkFinished() }
+    val walkStart = walkFrom?.takeIf { playback == KkugiPlayback.ANIMATED && it in content.path.indices }
+    val finishWalk by rememberUpdatedState(onWalkFinished)
+    LaunchedEffect(walkFrom, walkStart, walkTo) { if (walkFrom != null && walkStart == null) finishWalk(walkTo) }
     val description = GrowthHomeTexts.pathDescription(content)
     BoxWithConstraints(
         modifier =
@@ -142,7 +154,7 @@ private fun GBlockPath(
                 }
                 GrowthPathBlock(
                     block = block,
-                    onClick = { onSelectBlock(block) },
+                    onClick = { onSelectBlock(index, block) },
                     modifier = Modifier.offset(x = leftPadding + BLOCK_STEP * index, y = top),
                 )
             }
@@ -152,23 +164,36 @@ private fun GBlockPath(
                 AnimatedKkugi(
                     modifier =
                         Modifier
-                            .offset(x = kkugiX(path.lastIndex), y = kkugiY(path.lastIndex))
+                            .testTag("growth-path-kkugi")
+                            .offset(x = kkugiX(walkTo), y = kkugiY(walkTo))
                             .size(width = kkugiWidth, height = kkugiHeight),
                 )
             } else {
-                val progress = remember(walkStart) { Animatable(0f) }
-                LaunchedEffect(walkStart) {
-                    val steps = path.lastIndex - walkStart
-                    progress.animateTo(1f, animationSpec = tween(durationMillis = WALK_MILLIS_PER_BLOCK * steps, easing = LinearEasing))
-                    onWalkFinished()
+                // 새 선택이 들어와도 현재 좌표에서 이어 걸어야 위치가 튀지 않는다.
+                val position = remember(walkStart) { Animatable(walkStart.toFloat()) }
+                var completed by remember(walkStart) { mutableStateOf(false) }
+                LaunchedEffect(walkStart, walkTo) {
+                    completed = false
+                    val duration = (WALK_MILLIS_PER_BLOCK * abs(walkTo - position.value)).toInt()
+                    position.animateTo(walkTo.toFloat(), animationSpec = tween(durationMillis = duration, easing = LinearEasing))
+                    completed = true
+                    finishWalk(walkTo)
                 }
-                DisposableEffect(walkStart) { onDispose { if (progress.value < 1f) onWalkFinished() } }
+                DisposableEffect(finishOnDispose) {
+                    onDispose { if (finishOnDispose && !completed) finishWalk(walkTo) }
+                }
                 WalkingKkugi(
                     modifier =
                         Modifier
+                            .testTag("growth-path-walking-kkugi")
+                            // 왼쪽으로 갈 때 그림을 좌우로 뒤집어 걷는 방향을 드러낸다
+                            .graphicsLayer { scaleX = facingScaleX(walkStart, walkTo) }
                             .offset {
-                                val x = lerp(kkugiX(walkStart), kkugiX(path.lastIndex), progress.value)
-                                val y = lerp(kkugiY(walkStart), kkugiY(path.lastIndex), progress.value)
+                                val from = position.value.toInt().coerceIn(path.indices)
+                                val to = (from + 1).coerceAtMost(path.lastIndex)
+                                val fraction = position.value - from
+                                val x = lerp(kkugiX(from), kkugiX(to), fraction)
+                                val y = lerp(kkugiY(from), kkugiY(to), fraction)
                                 IntOffset(x.roundToPx(), y.roundToPx())
                             }.size(width = kkugiWidth, height = kkugiHeight),
                 )
@@ -194,7 +219,21 @@ fun GGrowthHomeScreen(
 ) {
     var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
     val content = uiState.content
-    val showCelebration = content != null && uiState.celebrating && uiState.walkFrom == null
+    val pathEnd = content?.path?.lastOrNull()?.date
+    var standingIndex by remember(pathEnd) { mutableStateOf(content?.path?.lastIndex ?: 0) }
+    var selectionWalk by remember(pathEnd) { mutableStateOf<SelectionWalk?>(null) }
+    var replayAfterWalk by remember(pathEnd) { mutableStateOf(false) }
+    var replayCelebration by remember(pathEnd) { mutableStateOf(false) }
+    val automaticWalk = uiState.walkFrom != null
+    val showAutomaticCelebration = content != null && uiState.celebrating && !automaticWalk && selectionWalk == null
+    val showCelebration = content != null && (showAutomaticCelebration || replayCelebration)
+    LaunchedEffect(uiState.walkFrom) {
+        if (automaticWalk) {
+            selectionWalk = null
+            replayAfterWalk = false
+            replayCelebration = false
+        }
+    }
     Box(modifier.fillMaxSize().testTag("growth-home-content")) {
         Column(
             Modifier
@@ -241,10 +280,34 @@ fun GGrowthHomeScreen(
                         }
                         GBlockPath(
                             content = content,
-                            walkFrom = uiState.walkFrom,
-                            onWalkFinished = onWalkFinished,
+                            walkFrom = if (automaticWalk) uiState.walkFrom else selectionWalk?.from,
+                            walkTo =
+                                if (automaticWalk) {
+                                    content.path.lastIndex
+                                } else {
+                                    (selectionWalk?.to ?: standingIndex).coerceIn(content.path.indices)
+                                },
+                            finishOnDispose = automaticWalk,
+                            onWalkFinished = { destination ->
+                                standingIndex = destination
+                                if (automaticWalk) {
+                                    onWalkFinished()
+                                } else {
+                                    selectionWalk = null
+                                    replayCelebration = replayAfterWalk
+                                    replayAfterWalk = false
+                                }
+                            },
                             height = pathHeight,
-                            onSelectBlock = { selectedDate = it.date.toString() },
+                            onSelectBlock = { index, block ->
+                                selectedDate = block.date.toString()
+                                if (!automaticWalk) {
+                                    // 블럭을 값으로 찾지 않는다. indexOf가 못 찾으면 -1이 되고 coerceIn이 그걸 0으로 바꿔
+                                    // 꾸기가 엉뚱한 칸으로 간다. 그린 자리의 번호를 그대로 받는다
+                                    selectionWalk = SelectionWalk(from = standingIndex, to = index)
+                                    replayAfterWalk = block.workout == WorkoutBlockMark.WEEKLY_GOAL
+                                }
+                            },
                         )
                         Column(
                             Modifier.onSizeChanged { belowHeight = with(density) { it.height.toDp() } }.padding(GTheme.spacing.gutter),
@@ -342,7 +405,19 @@ fun GGrowthHomeScreen(
             }
         }
         if (showCelebration) {
-            GWeeklyCelebration(weeks = checkNotNull(content).workoutStreakWeeks, onDismiss = onCelebrationDismissed)
+            // 다시 보기를 닫아도 자동 축하의 소비 기록에는 영향을 주지 않는다.
+            val automatic = showAutomaticCelebration && !replayCelebration
+            key(automatic) {
+                GWeeklyCelebration(
+                    weeks = checkNotNull(content).workoutStreakWeeks,
+                    onDismiss =
+                        if (automatic) {
+                            onCelebrationDismissed
+                        } else {
+                            { replayCelebration = false }
+                        },
+                )
+            }
         }
     }
 }
@@ -560,3 +635,13 @@ private fun GGrowthHomeLoading() {
         }
     }
 }
+
+/**
+ * 걷는 방향에 맞춘 좌우 반전 값. 왼쪽으로 갈 때만 그림을 좌우로 뒤집는다.
+ *
+ * <p>제자리면 뒤집지 않는다. 그리는 코드와 떼어 두어 값으로 테스트한다.
+ */
+internal fun facingScaleX(
+    from: Int,
+    to: Int,
+): Float = if (to < from) -1f else 1f
