@@ -107,8 +107,8 @@ erDiagram
         varchar source_id "원본 식품코드, 유일"
         varchar name "원본 이름, 업체별 동명 상품 허용"
         varchar brand_name "업체 없는 일반 음식은 null"
-        varchar catalog_source "적재 출처, MFDS_FOOD"
-        json source_metadata "원본 중량과 단위, 기원과 날짜"
+        varchar catalog_source "적재 출처, MFDS_FOOD 또는 RDA_FCT"
+        json source_metadata "공식 이름, 식품군, 원본 출처, 이용 조건, 1인분 근거"
         decimal kcal_per_100g
         decimal carbohydrate_g_per_100g
         decimal protein_g_per_100g
@@ -185,7 +185,12 @@ erDiagram
 - 식사 하나는 사진 인식 하나를 선택적으로 가리킨다. 사진 인식 하나로는 식사 하나만 만들 수 있고, 식사가 지워져도 연결과 원본 후보는 남는다. 후보 순번은 `meal_item.candidate_rank`에 남긴다. 수정 여부는 항목과 원본 후보를 비교해 계산하므로 별도의 `meal_correction` 테이블이 없다(S15P31E101-175).
 - 회원이 탈퇴하면(`MemberWithdrawn`) 그 회원의 `meal_photo_recognition`과 사진 식사(`photo_recognition_id`가 있는 `meal`, 지운 식사 포함)는 `member_id`만 null로 바꿔 비식별화하고 남긴다. 사진 없는 `meal`과 그 `meal_item`은 지운다. `ck_meal_member_id_or_photo`가 사진 없는 식사의 `member_id`가 null이 되는 것을 막는다(REQ-NF-09, Q-NF-04, S15P31E101-283). `meal_photo_recognition`의 회원 ID 지우기는 `idx_meal_photo_recognition_member_id`로 그 회원의 행만 찾는다. 다만 MySQL REPEATABLE READ에서는 인덱스에서 그 회원 값의 앞뒤 간격도 잠근다. 그래서 정리가 커밋될 때까지, 인덱스에서 바로 아래에 있는 회원과 위아래 이웃 사이의 ID를 가진 회원의 새 사진 인식 저장이 잠깐 기다릴 수 있다. 탈퇴 회원의 ID가 인덱스에서 가장 크면 그보다 큰 ID를 가진 회원의 저장이 모두 기다린다. 정리 트랜잭션이 짧아 기다림도 짧다(S15P31E101-311).
 - `ml/datasets`는 이 테이블을 읽기만 한다(ADR-0011). 검수 결과는 Admin의 `correction_review`가 사진 인식 ID로 가리킨다(7장).
-- `food`는 음식 목록 테이블이다. S15P31E101-246부터 공식 CSV를 전처리해 생성한 반복 마이그레이션 `R__meal_food_seed.sql`을 Spring Flyway로 적용한다. 원본·정규화 데이터는 저장소에 넣지 않고 생성 SQL만 커밋한다(S15P31E101-329). `source_id` upsert로 ID를 유지하고 해당 `catalog_source`에서 사라진 음식은 비활성화한다. 출처와 원본 중량은 `source_metadata`에 보존하며, 이를 검증된 1인분으로 간주하지 않는다. 실행 절차는 [음식 적재](../../scripts/food_catalog/README.md)에 있다.
+- `food`는 음식 목록 테이블이다. 식약처 음식 CSV와 농촌진흥청 국가표준식품성분 DB 10.4 엑셀을 전처리한다. 생성한 `R__meal_food_seed.sql`은 Spring Flyway로 적용한다. 원본·정규화 데이터는 저장소 밖에 보관한다. `source_id` upsert로 ID를 유지하고 해당 `catalog_source`에서 사라진 음식만 비활성화한다. 실행 절차는 [음식 적재](../../scripts/food_catalog/README.md)에 있다.
+- 적재 출처는 식약처의 `MFDS_FOOD`와 국가표준의 `RDA_FCT`다. 국가표준의 `source_id`는 원본 식품코드다. `source_metadata`에는 `official_name`, `food_group`, `source_attribution`, `db_version`, `license`, `serving_basis`를 보존한다. DB 버전은 `10.4`, 이용 조건은 `KOGL-1`이다. 식약처의 원본 중량·단위·기원·날짜도 보존한다.
+- 식약처의 1인분은 음식별 원본 `숫자g` 중량을 우선한다. 외식 `D3xx`의 100g 표기와 간편조리세트는 규칙표로 채운다. 빈값이나 g이 아닌 값도 규칙표를 쓴다. 분류 대표값은 국·탕 400g, 찌개·전골 300g, 죽 400g이다. 면류에는 별도 상한을 두지 않는다. 브랜드 `D2xx`의 원본 중량이 1,000g을 넘으면 원본의 절반을 먼저 적용한다. 절반은 정수 g으로 반올림하고 0.5는 올린다. 원본 문자열은 보존한다. 근거는 `원본 식품중량의 절반(팀 가정, 공식 근거 없음, 2026-11-06 결정)`으로 남긴다.
+- 국가표준의 조리된 고기·생선은 200g을 쓴다. 나머지는 근거가 있는 규칙표로 채운다. mL 기준 1인분은 승인된 1mL=1g 기준으로 환산한다. 주류와 근거가 없는 식품은 NULL로 둔다. 적용 근거는 `source_metadata.serving_basis`에 남긴다. 저장된 식사 항목의 시점 값은 바꾸지 않는다(S15P31E101-544).
+- 원본 중량이 소수이면 정수 g으로 반올림하고 0.5는 올린다. 원본 문자열은 `source_metadata.source_weight`에 보존한다. 근거는 `serving_basis`에 `원본 식품중량(반올림)`으로 남긴다.
+- 국가표준의 품종·재배 변형은 기준 식품만 남긴다. 기준 행이 다른 사유로 빠졌으면 식품코드가 가장 작은 포함 가능 변형 하나를 남긴다. 식약처와 중복된 기준 식품은 이미 제공 중인 것으로 본다. 부위·조리·재료·영양 강화 차이는 품종 변형으로 제외하지 않는다. 제외 사유는 `cultivar_variant`로 기록한다.
 
 ## 4. Workout
 

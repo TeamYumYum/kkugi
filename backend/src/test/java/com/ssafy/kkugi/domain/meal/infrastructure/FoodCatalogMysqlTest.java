@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.util.List;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
@@ -62,6 +63,31 @@ class FoodCatalogMysqlTest {
         flyway().migrate();
         try (Connection connection =
                 DriverManager.getConnection(System.getenv("FOOD_CATALOG_MYSQL_URL"), "root", "")) {
+            for (String keyword : List.of("닭가슴살", "목살", "달걀", "쌀밥")) {
+                assertThat(
+                                scalar(
+                                        connection,
+                                        "SELECT COUNT(*) FROM food WHERE is_active=1 AND name LIKE '%"
+                                                + keyword
+                                                + "%' AND kcal_per_100g IS NOT NULL"
+                                                + " AND carbohydrate_g_per_100g IS NOT NULL"
+                                                + " AND protein_g_per_100g IS NOT NULL"
+                                                + " AND fat_g_per_100g IS NOT NULL"
+                                                + " AND kcal_per_100g>=0 AND carbohydrate_g_per_100g>=0"
+                                                + " AND protein_g_per_100g>=0 AND fat_g_per_100g>=0"))
+                        .as("검색어 %s의 영양이 있는 음식", keyword)
+                        .isPositive();
+            }
+            long mfdsCount =
+                    scalar(
+                            connection,
+                            "SELECT COUNT(*) FROM food WHERE catalog_source='MFDS_FOOD' AND is_active=1");
+            long fctCount =
+                    scalar(
+                            connection,
+                            "SELECT COUNT(*) FROM food WHERE catalog_source='RDA_FCT' AND is_active=1");
+            assertThat(mfdsCount).isEqualTo(2554);
+            assertThat(fctCount).isEqualTo(1909);
             long initialCount = scalar(connection, "SELECT COUNT(*) FROM food WHERE is_active=1");
             assertThat(initialCount).isGreaterThan(0);
             long id =
@@ -98,6 +124,39 @@ class FoodCatalogMysqlTest {
                     .isEqualTo(id);
             assertThat(scalar(connection, "SELECT COUNT(*) FROM food WHERE is_active=1"))
                     .isEqualTo(initialCount - 1);
+            assertThat(
+                            scalar(
+                                    connection,
+                                    "SELECT COUNT(*) FROM food WHERE catalog_source='RDA_FCT' AND is_active=1"))
+                    .isEqualTo(fctCount);
+
+            long fctId = scalar(connection, "SELECT id FROM food WHERE source_id='I008000D029g'");
+            String fctRemoved =
+                    original.replaceAll(
+                            "(?m)^\\(CONVERT\\(X'"
+                                    + java.util.HexFormat.of()
+                                            .formatHex(
+                                                    "I008000D029g"
+                                                            .getBytes(
+                                                                    java.nio.charset
+                                                                            .StandardCharsets
+                                                                            .UTF_8))
+                                    + "' USING utf8mb4\\),[^\\n]*\\),\\n",
+                            "");
+            assertThat(fctRemoved).isNotEqualTo(original);
+            Files.writeString(repeatable, fctRemoved);
+            flyway().migrate();
+            assertThat(scalar(connection, "SELECT is_active FROM food WHERE id=" + fctId)).isZero();
+            assertThat(
+                            scalar(
+                                    connection,
+                                    "SELECT COUNT(*) FROM food WHERE catalog_source='MFDS_FOOD' AND is_active=1"))
+                    .isEqualTo(mfdsCount);
+            assertThat(
+                            scalar(
+                                    connection,
+                                    "SELECT COUNT(*) FROM food WHERE catalog_source='RDA_FCT' AND is_active=1"))
+                    .isEqualTo(fctCount - 1);
 
             Files.writeString(repeatable, original + "\n-- restore snapshot\n");
             flyway().migrate();

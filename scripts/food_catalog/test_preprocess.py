@@ -115,7 +115,7 @@ class PreprocessTest(unittest.TestCase):
         self.assertFalse((self.root / "output/R__meal_food_seed.sql").exists())
 
     def test_sql_is_reproducible_escaped_scoped_and_keeps_unknown_serving(self):
-        rows = [food(name="테스트'\\음식", **{"식품중량": "999.5g"})]
+        rows = [food(name="테스트'\\음식", **{"식품중량": "999.5ml"})]
         self.generate(rows, "a")
         self.generate(rows, "b")
         first = (self.root / "a/R__meal_food_seed.sql").read_bytes()
@@ -130,7 +130,7 @@ class PreprocessTest(unittest.TestCase):
         self.assertNotIn("DELETE FROM", sql)
         self.assertIn(",NULL,1,", sql)
         output = json.loads((self.root / "a/foods.json").read_text(encoding="utf-8"))
-        self.assertEqual(output[0]["source_weight"], "999.5g")
+        self.assertEqual(output[0]["source_weight"], "999.5ml")
         with self.assertRaises(catalog.CatalogError):
             self.generate(rows, "a")
         self.assertEqual(first, (self.root / "a/R__meal_food_seed.sql").read_bytes())
@@ -337,6 +337,7 @@ class FctTest(unittest.TestCase):
         sql = (self.root / "first/R__meal_food_seed.sql").read_text(encoding="utf-8")
         self.assertEqual(sql, (self.root / "second/R__meal_food_seed.sql").read_text(encoding="utf-8"))
         item, _ = catalog.normalize(food())
+        catalog.apply_serving(item, [], catalog.SOURCE)
         legacy = catalog.render_sql([item], hashlib.sha256(raw).hexdigest())
         self.assertEqual(legacy.split(" VALUES\n")[1].split("\nON DUPLICATE")[0], sql.split(" VALUES\n")[1].split(");")[0].split("\nON DUPLICATE")[0].split(",\n")[0])
         self.assertIn(hashlib.sha256(raw_fct).hexdigest(), sql)
@@ -363,6 +364,170 @@ class FctTest(unittest.TestCase):
         self.assertNotIn(catalog.sql_text(fct[0]["source_id"]), after)
         with self.assertRaises(catalog.CatalogError):
             catalog.render_sql([mfds, {**fct[0], "source_id": mfds["source_id"]}], "a" * 64, "b" * 64)
+
+
+class ApprovedServingTest(unittest.TestCase):
+    def setUp(self):
+        self.rules = catalog.read_serving_rules(catalog.TABLE_ROOT / "serving_rules.csv")
+
+    def mfds(self, code, name, weight):
+        item = {"source_id": code, "name": name, "source_weight": weight}
+        catalog.apply_serving(item, self.rules, catalog.SOURCE)
+        return item
+
+    def test_original_weight_precedes_name_and_category_for_all_origins(self):
+        for code in ("D101-SYNTH", "D201-SYNTH", "D301-SYNTH"):
+            item = self.mfds(code, "쌀밥", "320g")
+            self.assertEqual(item["serving_grams"], 320)
+            self.assertEqual(item["serving_basis"]["대상"], "원본 식품중량")
+            self.assertEqual(item["serving_basis"]["원본값"], "320g")
+        self.assertEqual(self.mfds("D101-SYNTH", "합성 밥", "100g")["serving_grams"], 100)
+        self.assertEqual(self.mfds("D201-SYNTH", "합성 밥", "100g")["serving_grams"], 100)
+
+    def test_only_restaurant_reference_100g_kit_or_missing_weight_uses_fallback(self):
+        cases = [("D305-SYNTH", "합성국", "100g", 400),
+                 ("D306-SYNTH", "합성찌개", "100g", 300),
+                 ("D304-SYNTH", "합성죽", "100g", 400),
+                 ("D105-SYNTH", "합성국_간편조리세트", "2000g", 400),
+                 ("D303-SYNTH", "합성면", "", 775),
+                 ("D103-SYNTH", "합성면", "500ml", 550),
+                 ("D305-SYNTH", "합성스프", "100g", 150)]
+        cases += [("D305-SYNTH", "합성만두국", "100g", 400),
+                  ("D305-SYNTH", "합성만둣국", "100g", 400),
+                  ("D306-SYNTH", "합성만두전골", "100g", 300),
+                  ("D303-SYNTH", "합성만두", "100g", 150)]
+        for code, name, weight, expected in cases:
+            with self.subTest(code=code, name=name):
+                item = self.mfds(code, name, weight)
+                self.assertEqual(item["serving_grams"], expected)
+                self.assertTrue(item["serving_basis"]["근거문서"])
+        self.assertNotIn("serving_grams", self.mfds("D320-SYNTH", "합성미분류", "100g"))
+
+    def test_brand_large_product_is_halved_and_noodle_bowl_is_not_capped(self):
+        item = self.mfds("D202-SYNTH", "합성피자", "1570g")
+        self.assertEqual(item["serving_grams"], 785)
+        self.assertEqual(item["source_weight"], "1570g")
+        self.assertEqual(item["serving_basis"]["대상"], catalog.BRAND_HALF_BASIS)
+        self.assertEqual(item["serving_basis"]["원본값"], "1570g")
+        self.assertEqual(self.mfds("D303-SYNTH", "합성면", "1300g")["serving_grams"], 1300)
+
+    def test_brand_half_threshold_uses_raw_weight_then_rounds_half_up(self):
+        for weight, expected in (("1000g", 1000), ("1000.01g", 500),
+                                 ("1001g", 501), ("1001.01g", 501), ("1570g", 785)):
+            with self.subTest(weight=weight):
+                item = self.mfds("D202-SYNTH", "합성제품", weight)
+                self.assertEqual(item["serving_grams"], expected)
+                self.assertEqual(item["source_weight"], weight)
+                if weight != "1000g":
+                    self.assertEqual(item["serving_basis"]["대상"], catalog.BRAND_HALF_BASIS)
+        self.assertEqual(self.mfds("D202-SYNTH", "합성 간편조리세트", "1501g")["serving_grams"], 751)
+        self.assertEqual(self.mfds("D102-SYNTH", "합성제품", "1501g")["serving_grams"], 1501)
+
+    def test_fractional_original_weight_rounds_half_up_and_preserves_provenance(self):
+        for weight, expected in (("460.40g", 460), ("751.60g", 752),
+                                 ("317.50g", 318), ("466.90g", 467),
+                                 ("100.50g", 101), ("100.00g", 100)):
+            with self.subTest(weight=weight):
+                item = self.mfds("D202-SYNTH", "합성음식", weight)
+                self.assertEqual(item["serving_grams"], expected)
+                self.assertEqual(item["source_weight"], weight)
+                self.assertEqual(item["serving_basis"]["원본값"], weight)
+                self.assertEqual(item["serving_basis"]["대상"],
+                                 "원본 식품중량" if weight == "100.00g" else "원본 식품중량(반올림)")
+
+    def test_fct_cooked_meat_fish_liquids_and_alcohol(self):
+        cases = [("육류 및 그 제품", "합성고기, 구운것(팬)", 200),
+                 ("육류 및 그 제품", "합성고기, 삶은것", 200),
+                 ("어패류 및 그 제품", "합성생선, 튀긴것(튀김옷)", 200),
+                 ("어패류 및 그 제품", "합성생선, 찐것", 200),
+                 ("우유 및 그 제품", "우유, 합성종류", 200),
+                 ("두류", "두유, 합성종류", 200),
+                 ("차류", "합성차, 침출액", 300),
+                 ("차류", "합성차, 말린것", None),
+                 ("차류", "합성커피, 말린것", None),
+                 ("차류", "커피, 합성 추출액", 240),
+                 ("차류", "커피, 에스프레소", 240),
+                 ("음료류", "합성과일 주스", 200),
+                 ("음료류", "합성 탄산수", 300),
+                 ("조미료류", "간장, 합성종류", 5),
+                 ("조미료류", "식초, 합성종류", 5),
+                 ("유지류", "올리브유", 5),
+                 ("유지류", "땅콩 버터, 합성종류", 5),
+                 ("유지류", "버터, 합성종류", 5),
+                 ("유지류", "닭기름", None),
+                 ("주류", "합성술", None)]
+        for group, name, expected in cases:
+            with self.subTest(group=group, name=name):
+                item = {"source_id": "SYNTH", "name": "합성화면이름", "official_name": name, "food_group": group}
+                catalog.apply_serving(item, self.rules, catalog.FCT_SOURCE)
+                self.assertEqual(item.get("serving_grams"), expected)
+                if expected is not None:
+                    self.assertTrue(item["serving_basis"]["근거문서"])
+                    self.assertTrue(item["serving_basis"]["근거위치"])
+
+    def test_specific_foods_precede_group_defaults_and_dried_vegetables_remain_unknown(self):
+        cases = [("채소류", "합성채소, 말린것", None), ("과일류", "딸기, 생것", 150),
+                 ("과일류", "딸기, 말린것", 15), ("곡류 및 그 제품", "합성피자빵", 150),
+                 ("우유 및 그 제품", "요구르트, 호상, 합성맛", 100)]
+        for group, name, expected in cases:
+            item = {"source_id": "SYNTH", "name": name, "official_name": name, "food_group": group}
+            catalog.apply_serving(item, self.rules, catalog.FCT_SOURCE)
+            self.assertEqual(item.get("serving_grams"), expected)
+
+
+class CultivarTest(unittest.TestCase):
+    def rows(self):
+        return [fct_food("A9000000009a", "합성콩, 삶은것", "두류"),
+                fct_food("A9000010009a", "합성콩, 품종갑, 삶은것", "두류"),
+                fct_food("A9000020009a", "합성콩, 유기재배, 삶은것", "두류")]
+
+    def test_present_base_excludes_cultivars_and_counts_each_reason(self):
+        rows = self.rows()
+        selected, report = catalog.process_fct(rows, {}, [], [])
+        self.assertEqual([r["source_id"] for r in selected], [rows[0]["source_id"]])
+        self.assertEqual(report["exclusions"], {"cultivar_variant": 2})
+        self.assertEqual(report["excluded_rows"], 2)
+        self.assertEqual(report["cultivar_decisions"][0]["retained_source_id"], rows[0]["source_id"])
+
+    def test_duplicate_base_can_represent_cultivars_without_reintroducing_duplicates(self):
+        rows = self.rows()
+        mapping = {rows[0]["source_id"]: {"공식이름": rows[0]["official_name"],
+                    "화면이름": "합성기준음식", "기존음식과같음": "기존합성음식"}}
+        selected, report = catalog.process_fct(rows, mapping, ["기존합성음식"], [])
+        self.assertEqual(selected, [])
+        self.assertEqual(report["exclusions"], {"mapped_duplicate": 1, "cultivar_variant": 2})
+        selected, report = catalog.process_fct(rows, {}, ["합성콩_삶은것"], [])
+        self.assertEqual(selected, [])
+        self.assertEqual(report["exclusions"], {"normalized_duplicate": 1, "cultivar_variant": 2})
+
+    def test_unavailable_base_keeps_lowest_eligible_variant_independent_of_input_order(self):
+        rows = self.rows()
+        rows[0]["nutrition"] = ["100", "15", "", "2"]
+        for input_rows in (rows, list(reversed(rows))):
+            selected, report = catalog.process_fct(input_rows, {}, [], [])
+            self.assertEqual([r["source_id"] for r in selected], ["A9000010009a"])
+            self.assertEqual(report["exclusions"], {"missing_nutrition": 1, "cultivar_variant": 1})
+            self.assertEqual(report["cultivar_decisions"][0]["base_status"], "missing_nutrition")
+
+    def test_cultivar_detection_preserves_anatomy_preparation_and_fortification(self):
+        rows = self.rows()[:1]
+        for i, name in enumerate(("합성콩, 잎, 삶은것", "합성콩, 구운것", "합성콩, 삶은것, 칼슘 첨가",
+                                  "합성콩, 발아, 삶은것"), 3):
+            rows.append(fct_food(f"A90000{i}0009a", name, "두류"))
+        selected, report = catalog.process_fct(rows, {}, [], [])
+        self.assertEqual(len(selected), len(rows))
+        self.assertEqual(report["exclusions"], {})
+        meat = [fct_food("I9000000009a", "합성고기, 삶은것"),
+                fct_food("I9000010009a", "합성고기, 가슴, 삶은것")]
+        selected, _ = catalog.process_fct(meat, {}, [], [])
+        self.assertEqual(len(selected), 2)
+
+    def test_group_without_zero_index_uses_shortest_reference_and_preserves_one(self):
+        rows = [fct_food("H9000010000a", "합성과일, 생것", "과일류"),
+                fct_food("H9000020000a", "합성과일, 품종갑, 생것", "과일류")]
+        selected, report = catalog.process_fct(list(reversed(rows)), {}, [], [])
+        self.assertEqual([r["source_id"] for r in selected], ["H9000010000a"])
+        self.assertEqual(report["exclusions"], {"cultivar_variant": 1})
 
 
 if __name__ == "__main__":

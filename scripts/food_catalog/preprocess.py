@@ -10,7 +10,7 @@ import argparse
 import csv
 from collections import Counter, defaultdict
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import hashlib
 import io
 import json
@@ -27,6 +27,7 @@ import xml.etree.ElementTree as ET
 FCT_SOURCE = "RDA_FCT"
 FCT_SHEET = "국가표준식품성분 Database 10.4"
 FCT_CODES_SHEET = "부록2)식품코드,국문명,영문명,학명 정보 "
+BRAND_HALF_BASIS = "원본 식품중량의 절반(팀 가정, 공식 근거 없음, 2026-11-06 결정)"
 XML_NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 TABLE_ROOT = Path(__file__).resolve().parent
 
@@ -151,22 +152,35 @@ def read_names(path: Path) -> dict[str, dict]:
 
 
 def read_serving_rules(path: Path) -> list[dict]:
-    rows = read_table(path, ("대상", "serving_grams", "근거문서", "근거위치"))
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        headers = next(csv.reader(stream), [])
+    basic = ("대상", "serving_grams", "근거문서", "근거위치")
+    extended = ("대상", "serving_grams", "근거순위", "근거문서", "근거위치", "비고", "우선순위", "초안대상")
+    if headers not in (list(basic), list(extended)):
+        raise CatalogError("Unexpected serving rule headers")
+    rows = read_table(path, tuple(headers))
     targets = set()
     for row in rows:
         target = row["대상"]
-        if target in targets or not all(row.values()) or not re.fullmatch(r"[0-9]+", row["serving_grams"]) or not 1 <= int(row["serving_grams"]) <= 5000:
+        grams = row["serving_grams"]
+        if target in targets or not target or (grams and (not re.fullmatch(r"[0-9]+", grams) or not 1 <= int(grams) <= 5000)):
             raise CatalogError("Invalid serving rule")
+        if grams and not all(row[k].strip() for k in ("근거문서", "근거위치")):
+            raise CatalogError("Serving rule requires provenance")
+        if "우선순위" in row and not re.fullmatch(r"[0-9]+", row["우선순위"]):
+            raise CatalogError("Invalid serving priority")
         if not any(target.startswith(prefix) and target[len(prefix):] for prefix in
-                   ("FCT:code:", "FCT:group:", "MFDS:prefix:", "MFDS:name:")):
+                   ("FCT:code:", "FCT:group:", "FCT:pattern:", "MFDS:prefix:", "MFDS:name:")):
             raise CatalogError("Unsupported serving target")
         if target.startswith("FCT:group:") and len(target.split(":")) != 4:
             raise CatalogError("FCT group rule requires group and state")
         if target.startswith("MFDS:prefix:") and len(target.split(":", 2)[2]) != 4:
             raise CatalogError("MFDS prefix requires four characters")
-        if target.startswith("MFDS:name:"):
+        if target.startswith("FCT:pattern:") and len(target.split(":", 3)) != 4:
+            raise CatalogError("FCT pattern requires group and expression")
+        if target.startswith(("MFDS:name:", "FCT:pattern:")):
             try:
-                re.compile(target.split(":", 2)[2])
+                re.compile(target.split(":", 3)[3] if target.startswith("FCT:") else target.split(":", 2)[2])
             except re.error as error:
                 raise CatalogError("Invalid serving name pattern") from error
         targets.add(target)
@@ -180,6 +194,28 @@ def food_state(name: str) -> str:
 
 
 def apply_serving(item: dict, rules: list[dict], source: str) -> None:
+    if source == SOURCE:
+        weight = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)g", item.get("source_weight", ""))
+        number = Decimal(weight[1]) if weight else None
+        reference_100g = item["source_id"].startswith("D3") and number == 100
+        meal_kit = "간편조리세트" in item["name"]
+        if number is not None and number > 1000 and item["source_id"].startswith("D2"):
+            rounded = (number / 2).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+            if not 1 <= rounded <= 5000:
+                raise CatalogError("Halved source serving outside DB range: " + item["source_id"])
+            item["serving_grams"] = int(rounded)
+            item["serving_basis"] = {"대상": BRAND_HALF_BASIS, "근거문서": "팀 가정(공식 근거 없음)",
+                                     "근거위치": "2026-11-06 사용자 결정", "원본값": item["source_weight"]}
+            return
+        if number is not None and not reference_100g and not meal_kit:
+            if not 1 <= number <= 5000:
+                raise CatalogError("Source serving outside DB range: " + item["source_id"])
+            rounded = number.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+            basis = "원본 식품중량(반올림)" if number != rounded else "원본 식품중량"
+            item["serving_grams"] = int(rounded)
+            item["serving_basis"] = {"대상": basis, "근거문서": "식약처 음식 DB",
+                                     "근거위치": "식품중량", "원본값": item["source_weight"]}
+            return
     matches = []
     for rule in rules:
         target = rule["대상"]
@@ -187,16 +223,21 @@ def apply_serving(item: dict, rules: list[dict], source: str) -> None:
         group = target == "FCT:group:" + item.get("food_group", "") + ":" + food_state(item.get("official_name", ""))
         prefix = target.startswith("MFDS:prefix:") and item["source_id"].startswith(target.split(":", 2)[2])
         pattern = target.startswith("MFDS:name:") and re.search(target.split(":", 2)[2], item["name"]) is not None
-        if (source == FCT_SOURCE and (exact or group)) or (source == SOURCE and (prefix or pattern)):
-            matches.append((0 if exact else 1, rule))
+        fct_pattern = False
+        if target.startswith("FCT:pattern:"):
+            _, _, food_group, expression = target.split(":", 3)
+            fct_pattern = food_group in ("*", item.get("food_group")) and re.search(expression, item.get("official_name", "")) is not None
+        if (source == FCT_SOURCE and (exact or group or fct_pattern)) or (source == SOURCE and (prefix or pattern)):
+            matches.append((int(rule.get("우선순위", 0 if exact else 1)), rule))
     if matches:
         priority = min(p for p, _ in matches)
         chosen = [r for p, r in matches if p == priority]
         if len(chosen) != 1:
             raise CatalogError("Ambiguous serving rules: " + item["source_id"])
         rule = chosen[0]
-        item["serving_grams"] = int(rule["serving_grams"])
-        item["serving_basis"] = {k: rule[k] for k in ("대상", "근거문서", "근거위치")}
+        if rule["serving_grams"]:
+            item["serving_grams"] = int(rule["serving_grams"])
+            item["serving_basis"] = {k: v for k, v in rule.items() if k != "serving_grams" and v}
 
 
 def nutrition_anomalies(item: dict) -> list[str]:
@@ -208,6 +249,73 @@ def nutrition_anomalies(item: dict) -> list[str]:
     if abs(values[0] - calculated) > max(Decimal(20), values[0] * Decimal("0.2")):
         reasons.append("energy_difference")
     return reasons
+
+
+def cultivar_groups(rows: list[dict]) -> list[tuple[dict, list[dict]]]:
+    """Find cultivar/cultivation variants without merging parts or processing states."""
+    plant_groups = {"곡류 및 그 제품", "감자류 및 전분류", "두류", "견과류 및 종실류",
+                    "채소류", "버섯류", "과일류"}
+    by_code = {r["source_id"]: r for r in rows}
+    by_key = defaultdict(list)
+    for row in rows:
+        code = row["source_id"]
+        if row["food_group"] in plant_groups and re.fullmatch(r"[A-Za-z0-9]{12}", code):
+            by_key[(code[:4], code[7:], row["food_group"])].append(row)
+    groups = []
+    for key, candidates in sorted(by_key.items()):
+        base = by_code.get(key[0] + "000" + key[1]) or min(
+            candidates, key=lambda r: (len(r["official_name"].split(",")), len(r["official_name"]), r["source_id"]))
+        if re.search(r"국수|당면|튀김|떡|두부|두유|과자|통조림|잼|주스|청$", base["official_name"]):
+            continue
+        base_tokens = [s.strip() for s in base["official_name"].split(",")]
+        variants = []
+        for row in sorted(candidates, key=lambda r: r["source_id"]):
+            if row["source_id"] == base["source_id"]:
+                continue
+            tokens = [s.strip() for s in row["official_name"].split(",")]
+            position, extra = 0, []
+            for token in tokens:
+                if position < len(base_tokens) and token == base_tokens[position]:
+                    position += 1
+                else:
+                    extra.append(token)
+            if position != len(base_tokens) or not extra:
+                continue
+            # Added ingredients, fortification, anatomy and processing are separate foods.
+            if any(re.search(r"껍질|가식부|수입|중국산|미국산|국내산|염장|조미|냉동|소금|설탕|뼈|지방|"
+                             r"분쇄|부위|가슴|다리|껍데기|잎|줄기|뿌리|과육|내장|첨가|강화|발아|"
+                             r"구운|삶은|찐것|튀긴|데친|말린|볶은|건조|조리|분말", token) for token in extra):
+                continue
+            variants.append(row)
+        if variants:
+            groups.append((base, variants))
+    return groups
+
+
+def select_cultivars(rows: list[dict], accepted: list[dict], rejected: list[dict]) -> tuple[list[dict], list[dict]]:
+    eligible = {r["source_id"]: r for r in accepted}
+    reasons = {r["source_id"]: r["reason"] for r in rejected}
+    decisions = []
+    for base, variants in cultivar_groups(rows):
+        candidates = [r for r in variants if r["source_id"] in eligible]
+        if not candidates:
+            continue
+        base_code = base["source_id"]
+        base_available = base_code in eligible or reasons.get(base_code) in ("mapped_duplicate", "normalized_duplicate")
+        retained = base_code if base_available else min(r["source_id"] for r in candidates)
+        removed = []
+        for row in candidates:
+            code = row["source_id"]
+            if code == retained:
+                continue
+            item = eligible.pop(code)
+            rejected.append({**row, "name": item["name"], "reason": "cultivar_variant",
+                             "base_source_id": base_code, "retained_source_id": retained})
+            removed.append(code)
+        decisions.append({"base_source_id": base_code, "base_name": base["official_name"],
+                          "base_status": "selected" if base_code in eligible else reasons.get(base_code, "unavailable"),
+                          "retained_source_id": retained, "excluded_source_ids": removed})
+    return sorted(eligible.values(), key=lambda r: r["source_id"]), decisions
 
 
 def process_fct(rows: list[dict], names: dict, existing_names: list[str], rules: list[dict]) -> tuple[list[dict], dict]:
@@ -251,12 +359,14 @@ def process_fct(rows: list[dict], names: dict, existing_names: list[str], rules:
                 "catalog_source": FCT_SOURCE, "db_version": "10.4", "license": "KOGL-1"}
         apply_serving(item, rules, FCT_SOURCE)
         accepted.append(item)
+    accepted, cultivar_decisions = select_cultivars(rows, accepted, rejected)
     return sorted(accepted, key=lambda r: r["source_id"]), {
         "source_rows": len(rows), "selected_rows": len(accepted), "excluded_rows": len(rejected),
         "exclusions": dict(sorted(Counter(r["reason"] for r in rejected).items())),
         "mapped_rows": mapped, "selected_mapped_rows": sum(r["source_id"] in names for r in accepted),
         "duplicate_rows": sum(r["reason"] in ("mapped_duplicate", "normalized_duplicate") for r in rejected),
         "rejected": rejected, "warnings": warnings,
+        "cultivar_decisions": cultivar_decisions,
     }
 
 SOURCE = "MFDS_FOOD"
