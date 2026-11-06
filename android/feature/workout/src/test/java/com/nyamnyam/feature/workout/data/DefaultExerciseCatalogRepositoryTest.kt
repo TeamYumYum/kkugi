@@ -4,16 +4,20 @@ import com.nyamnyam.core.database.ExerciseCatalogDao
 import com.nyamnyam.core.database.ExerciseCatalogEntity
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
-import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
 import com.nyamnyam.core.network.generated.model.RoutineRecommendationSaveRequest
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleCreateRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleMoveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
+import com.nyamnyam.core.network.networkConverterFactory
 import com.nyamnyam.core.network.service.WorkoutService
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,6 +25,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import retrofit2.Response
+import retrofit2.Retrofit
+import retrofit2.create
 import java.io.IOException
 
 /**
@@ -58,11 +64,93 @@ class DefaultExerciseCatalogRepositoryTest {
             assertEquals(0, dao.replaceCount)
         }
 
+    /** 플랜 S15P31E101-518 T1. 모르는 부위의 운동만 빼고 저장한다. 전체 수는 뺀 운동까지 센다 */
     @Test
-    fun unknownEnumKeepsExistingCopy() =
+    fun unknownBodyPartIsSkipped() =
         runTest {
             dao.rows = existing
-            val second = page(listOf(item(id = 101, bodyPart = "NECK")), page = 1, total = 101)
+            val second = page(listOf(item(id = 101, bodyPart = "NECK"), item(id = 102)), page = 1, total = 102)
+            val service = FakeWorkoutService(listOf(pagesOf((1..100).map { item(id = it.toLong()) }, total = 102)[0], second))
+
+            DefaultExerciseCatalogRepository(service, dao).refreshCatalog()
+
+            assertEquals((1..100).map { it.toLong() } + 102L, dao.rows.map { it.id })
+            assertEquals((0..100).toList(), dao.rows.map { it.sortOrder })
+        }
+
+    /** 플랜 S15P31E101-518 T4(리뷰 F1). 받은 운동의 부위를 모두 모르면 사본을 비우지 않는다 */
+    @Test
+    fun allUnknownBodyPartsKeepExistingCopy() =
+        runTest {
+            dao.rows = existing
+            val service = FakeWorkoutService(listOf(page(listOf(item(id = 1, bodyPart = "NECK")), page = 0, total = 1)))
+
+            val e = expectApiException { DefaultExerciseCatalogRepository(service, dao).refreshCatalog() }
+
+            assertEquals(ApiException.UNKNOWN, e.code)
+            assertEquals(existing, dao.rows)
+        }
+
+    /** 플랜 S15P31E101-518 T5(리뷰 F2·F4). 모양이 틀린 응답과 문자열이 아닌 부위는 건너뛰지 않고 실패한다 */
+    @Test
+    fun malformedPagesKeepExistingCopy() =
+        runTest {
+            val cases =
+                mapOf(
+                    "items 없음" to """{"page":0,"size":100,"totalElements":1}""",
+                    "items가 배열이 아님" to """{"items":{},"page":0,"size":100,"totalElements":1}""",
+                    "부위 없음" to pageData(listOf(item(id = 1).replace(""""bodyPart":"CHEST",""", "")), page = 0, total = 1),
+                    "부위가 숫자" to pageData(listOf(item(id = 1).replace("\"CHEST\"", "3")), page = 0, total = 1),
+                )
+            for ((name, data) in cases) {
+                dao.rows = existing
+                val service = FakeWorkoutService(listOf({ Response.success(NetworkJson.parseToJsonElement(envelope(data)).jsonObject) }))
+
+                val e = expectApiException { DefaultExerciseCatalogRepository(service, dao).refreshCatalog() }
+
+                assertEquals(name, ApiException.UNKNOWN, e.code)
+                assertEquals(name, existing, dao.rows)
+            }
+        }
+
+    /** 플랜 S15P31E101-518 T6(리뷰 F3). 실제 Retrofit과 NetworkJson으로 받은 본문에서도 모르는 부위만 건너뛴다 */
+    @Test
+    fun realRetrofitSkipsUnknownBodyPart() =
+        runTest {
+            val body = envelope(pageData(listOf(item(id = 1, bodyPart = "NECK"), item(id = 2)), page = 0, total = 2))
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        okhttp3.Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(body.toResponseBody("application/json".toMediaType()))
+                            .build()
+                    }.build()
+            val realService =
+                Retrofit
+                    .Builder()
+                    .baseUrl("http://localhost/")
+                    .client(client)
+                    .addConverterFactory(networkConverterFactory())
+                    .build()
+                    .create<WorkoutService>()
+
+            DefaultExerciseCatalogRepository(realService, dao).refreshCatalog()
+
+            assertEquals(listOf(2L), dao.rows.map { it.id })
+        }
+
+    /** 플랜 S15P31E101-518 T2. 부위가 아닌 값을 모르면 원인을 모르므로 지금처럼 사본을 지킨다 */
+    @Test
+    fun unknownEquipmentKeepsExistingCopy() =
+        runTest {
+            dao.rows = existing
+            val second = page(listOf(item(id = 101).replace("\"BARBELL\"", "\"KETTLEBELL\"")), page = 1, total = 101)
             val service = FakeWorkoutService(listOf(pagesOf((1..100).map { item(id = it.toLong()) }, total = 101)[0], second))
 
             val e = expectApiException { DefaultExerciseCatalogRepository(service, dao).refreshCatalog() }
@@ -99,7 +187,7 @@ class DefaultExerciseCatalogRepositoryTest {
     fun serverErrorKeepsExistingCopy() =
         runTest {
             dao.rows = existing
-            val forbidden: suspend () -> Response<ApiResponseExercisePageResponse> = {
+            val forbidden: suspend () -> Response<JsonObject> = {
                 Response.error(
                     403,
                     """{"success":false,"data":null,"error":{"code":"MEMBER_NOT_ONBOARDED","message":"온보딩 전"}}"""
@@ -238,18 +326,21 @@ class DefaultExerciseCatalogRepositoryTest {
         """"equipment":"BARBELL","recordType":"WEIGHT_REPS","weightType":"EXTERNAL",""" +
         """"startImageUrl":${startImageUrl?.let { "\"$it\"" }},"endImageUrl":${endImageUrl?.let { "\"$it\"" }}}"""
 
-    /** 서버 응답 하나. 읽기는 호출 때 하므로 계약에 없는 값은 `apiCall` 안에서 실패한다 */
+    /** 서버 응답 하나. 저장소가 JSON을 받아 운동마다 읽는다(S15P31E101-518) */
     private fun page(
         items: List<String>,
         page: Int,
         total: Long,
-    ): suspend () -> Response<ApiResponseExercisePageResponse> =
-        {
-            val body =
-                """{"success":true,"data":{"items":[${items.joinToString(",")}],"page":$page,"size":100,""" +
-                    """"totalElements":$total},"error":null}"""
-            Response.success(NetworkJson.decodeFromString<ApiResponseExercisePageResponse>(body))
-        }
+    ): suspend () -> Response<JsonObject> =
+        { Response.success(NetworkJson.parseToJsonElement(envelope(pageData(items, page, total))).jsonObject) }
+
+    private fun pageData(
+        items: List<String>,
+        page: Int,
+        total: Long,
+    ) = """{"items":[${items.joinToString(",")}],"page":$page,"size":100,"totalElements":$total}"""
+
+    private fun envelope(data: String) = """{"success":true,"data":$data,"error":null}"""
 
     private fun pagesOf(
         all: List<String>,
@@ -268,14 +359,14 @@ class DefaultExerciseCatalogRepositoryTest {
 
     /** 쪽 번호 순서대로 응답한다. 받은 (page, size)를 기록한다 */
     private class FakeWorkoutService(
-        private val pages: List<suspend () -> Response<ApiResponseExercisePageResponse>>,
+        private val pages: List<suspend () -> Response<JsonObject>>,
     ) : WorkoutService {
         val requests = mutableListOf<Pair<Int, Int>>()
 
         override suspend fun search(
             page: Int,
             size: Int,
-        ): Response<ApiResponseExercisePageResponse> {
+        ): Response<JsonObject> {
             requests += page to size
             return pages[page]()
         }

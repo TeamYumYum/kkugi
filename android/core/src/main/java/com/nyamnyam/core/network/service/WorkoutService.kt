@@ -1,6 +1,5 @@
 package com.nyamnyam.core.network.service
 
-import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineRecommendationResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineResponse
@@ -15,6 +14,7 @@ import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleCreateRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleMoveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
+import kotlinx.serialization.json.JsonObject
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -30,12 +30,15 @@ interface WorkoutService {
     /**
      * 제공 중인 운동을 한국어 이름순으로 한 페이지 받는다. 폰은 전체 사본만 받으므로 검색 조건(keyword, bodyPart)은 두지 않았다.
      * 오류: INVALID_INPUT 400(page 0-10000, size 1-100 밖), MEMBER_NOT_ONBOARDED 403
+     *
+     * 본문은 `ApiResponseExercisePageResponse` 모양이지만 JSON 그대로 받는다. 앱이 모르는 부위 값의 운동만 건너뛰고
+     * 나머지를 읽기 위해서다. 생성 DTO로 받으면 값 하나만 몰라도 쪽 전체를 읽지 못한다(S15P31E101-518)
      */
     @GET("api/v1/exercises")
     suspend fun search(
         @Query("page") page: Int,
         @Query("size") size: Int,
-    ): Response<ApiResponseExercisePageResponse>
+    ): Response<JsonObject>
 
     /** 본인의 전체 루틴 구성을 루틴 ID 오름차순으로 받는다. 페이징이 없다(S15P31E101-96 Q2). 오류: UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403 */
     @GET("api/v1/routines")

@@ -3,7 +3,6 @@ package com.nyamnyam.feature.growth.data
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseCoachingPlanResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
-import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLastMealRecommendationResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineListResponse
@@ -24,6 +23,7 @@ import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleCreateRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleMoveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
+import kotlinx.serialization.json.JsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.Response
@@ -104,7 +104,7 @@ abstract class WorkoutServiceStub : com.nyamnyam.core.network.service.WorkoutSer
     override suspend fun search(
         page: Int,
         size: Int,
-    ): Response<ApiResponseExercisePageResponse> = error("성장은 부르지 않는다")
+    ): Response<JsonObject> = error("성장은 부르지 않는다")
 
     override suspend fun listRoutines(): Response<ApiResponseRoutineListResponse> = error("성장은 부르지 않는다")
 

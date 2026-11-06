@@ -10,6 +10,7 @@ import com.nyamnyam.feature.workout.data.model.Exercise
 interface ExerciseCatalogRepository {
     /**
      * 서버의 전체 카탈로그를 받아 사본을 바꾼다. 모든 페이지를 받은 뒤에만 바꾸고, 실패하면 기존 사본을 그대로 둔다(D31).
+     * 앱이 모르는 부위 값의 운동은 건너뛰고 나머지를 저장한다(S15P31E101-518).
      *
      * @throws ApiException 연결 실패(NETWORK), 서버 오류, 읽을 수 없거나 앞뒤가 맞지 않는 응답(UNKNOWN)
      */

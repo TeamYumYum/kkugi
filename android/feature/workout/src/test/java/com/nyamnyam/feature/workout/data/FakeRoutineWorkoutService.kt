@@ -1,7 +1,6 @@
 package com.nyamnyam.feature.workout.data
 
 import com.nyamnyam.core.network.NetworkJson
-import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineRecommendationResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineResponse
@@ -17,6 +16,7 @@ import com.nyamnyam.core.network.generated.model.WorkoutScheduleCreateRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleMoveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionUploadRequest
 import com.nyamnyam.core.network.service.WorkoutService
+import kotlinx.serialization.json.JsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.Response
@@ -40,7 +40,7 @@ class FakeRoutineWorkoutService : WorkoutService {
     override suspend fun search(
         page: Int,
         size: Int,
-    ): Response<ApiResponseExercisePageResponse> = error("이 대역은 카탈로그를 다루지 않는다")
+    ): Response<JsonObject> = error("이 대역은 카탈로그를 다루지 않는다")
 
     override suspend fun listRoutines(): Response<ApiResponseRoutineListResponse> {
         listCalls += Unit
