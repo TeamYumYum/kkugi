@@ -183,6 +183,9 @@ v2·v3는 자기 396클래스에 속하는 행만 채점한다. 통합 모델은
 팔 설정의 학습 매개변수는 첫 실행 전에 고정했다. W09-a 팔 yaml에서는 경로·SHA·`seed`만 `--set`으로 바꿀 수 있고, 다른 키는
 거부한다. SHA는 따옴표로 감싸 문자열로 준다.
 
+2026-11-06 S4 재실행부터는 `configs/w09a_*_w12_lr1e5.yaml`을 쓴다. 이 설정은 `_w12` 설정에서 lr만 1e-4 -> 1e-5로 낮췄다.
+A1-1:1(lr 1e-4)이 epoch 0 뒤 val Top1 -33‰로 팔 중단에 걸린 결과를 본 뒤의 변경이다. 팔 중단 규칙(epoch마다 10‰)은 그대로다.
+
 ```bash
 export CUDA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 NUMEXPR_NUM_THREADS=4
 python ml/training/train_classifier.py --config ml/training/configs/w09a_a1_r11_w12.yaml --out <실행 폴더> \
