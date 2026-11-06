@@ -252,11 +252,11 @@ def test_original_rag_config_assertions_expose_latest_settings_gaps(latest,monke
     with pytest.raises(AssertionError):getattr(original,test_name)(monkeypatch)
 
 
-def test_config_source_change_keeps_frozen_approval_guard_closed(snapshot,monkeypatch):
-    origin = json.loads((ROOT/'plans/frozen-rag-origin.json').read_text(encoding='utf-8'))
-    original_bundle = Path(origin['root'])/'plans/s4-improvement-v10-live'
-    # Prove the unchanged archive is valid first; a wrong bundle path must not pass this test.
-    runner.verify(original_bundle)
+def test_config_source_change_keeps_frozen_approval_guard_closed(snapshot,monkeypatch,tmp_path):
+    from ml.tests.rag_support import audit_frozen, mock_v10_bundle
+    audit_frozen('v10')
+    # Both the immutable archive and a genuinely prepared local bundle must pass.
+    original_bundle = mock_v10_bundle(tmp_path, monkeypatch)
     original_read=Path.read_text;config_path=(ROOT/'ai/app/config.py').resolve()
     latest_text=(snapshot[0]/'ai/app/config.py').read_text(encoding='utf-8')
     def read(path,*args,**kwargs):

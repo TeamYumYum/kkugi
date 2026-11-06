@@ -42,8 +42,11 @@ RAG용 별도 파일을 `--env-file`로 읽고 서버와 실행 프로세스를 
 기존 RAG의 소스 해시에는 `ai/app/config.py`도 포함된다. 최신 설정 소스를 반영하면 과거 승인·결과의 해시와 달라진다.
 통합에서는 이 기존 파일과 RAG 의존 소스를 그대로 유지하고 서버용 모듈만 추가했다.
 기존 해시·승인을 새 값으로 덮거나 검증 함수를 무력화하지 않았다.
-`plans/frozen-rag-origin.json`이 원본 보관 공간을 지정한다. 기존 bundle의 절대 경로로 먼저 readonly verify가 성공해야 한다.
-그 후 읽기 대역으로 소스 변경을 모사해 거절하는지 검사한다. 잘못된 복사 bundle 주소 때문에 거절되는 것을 검증 성공으로 오인하지 않는다.
+과거 자료는 [검사 자료 안내](../tests/README.md)에 따라 별도 보관 묶음으로 공급한다.
+기존 frozen·binding·승인·입력의 바이트와 소스 해시를 읽기 전용으로 먼저 검사한다.
+이어서 임시 경로에 실제 prepare한 모의 bundle의 verify가 성공하는지 검사하고,
+소스 변경을 모사하면 같은 verify가 거절하는지 확인한다.
+과거 실행 경로·승인 바인딩은 수정하지 않으며, 복사 bundle 주소의 거절을 소스 변조 검증 성공으로 취급하지 않는다.
 
 최신 영역 규칙은 서비스 LLM 호출을 `claude_service.call_claude`로 모으지만, 동결 RAG 실험은 Responses·계수·원장 계약을 갖는다.
 현재 서버 gateway 규칙과 승인된 `ml/` 독립 S4 실험의 범위를 영역 규칙에 구분했다.
@@ -53,6 +56,8 @@ RAG를 서버 gateway나 `/ai/chat`에 연결하지 않았고, 기존 원본 RAG
 
 ```powershell
 $env:MLFLOW_DISABLE_TELEMETRY='true'
+$env:RAG_TEST_ARCHIVE='별도 보관 묶음의 절대 경로'
+python -m ml.tests.rag_support stage
 python -m pytest ml/rag_compatibility/tests -p ml.rag_compatibility.tests.test_latest_settings_integration -q --basetemp plans/config-compat-test-temp-NN
 # 필수 ML·AI 전체 검증에도 같은 차단 플러그인을 적용한다.
 python -m pytest ml ai/tests -p ml.rag_compatibility.tests.test_latest_settings_integration -q --basetemp plans/config-compat-test-full-NN

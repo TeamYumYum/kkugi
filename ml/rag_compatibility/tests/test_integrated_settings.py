@@ -170,8 +170,9 @@ def test_original_rag_config_assertions_pass_unchanged(integrated,monkeypatch):
     module.test_openai_secret_is_hidden_from_settings_repr(monkeypatch)
 
 
-def test_integrated_code_keeps_original_source_hash_and_approval():
-    origin=json.loads((ROOT/'plans/frozen-rag-origin.json').read_text(encoding='utf-8'))
-    bundle=Path(origin['root'])/'plans/s4-improvement-v10-live'
+def test_integrated_code_keeps_original_source_hash_and_approval(tmp_path, monkeypatch):
+    from ml.tests.rag_support import audit_frozen, mock_v10_bundle
+    audit_frozen('v10')
+    bundle = mock_v10_bundle(tmp_path, monkeypatch)
     assert runner.code_hash()=='bc807b6f128a2c4e8b19b7422598a2a4b5a333490517a8a68366090518a6e89a'
     runner.verify(bundle)

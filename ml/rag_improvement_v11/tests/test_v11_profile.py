@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from ml.rag_generation.ledger import Ledger
-from ml.rag_improvement.tests.test_experiment import response, settings
+from ml.tests.rag_support import response, settings
 from ml.rag_improvement_v11 import experiment as r
 
 ROOT = Path(__file__).resolve().parents[3]

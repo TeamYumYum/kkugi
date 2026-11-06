@@ -10,7 +10,7 @@ from ml.rag_improvement_v3 import experiment as r
 from ml.rag_improvement_v3.tracking import compact
 from ml.rag_improvement.policy import request_for
 from ml.rag_generation.ledger import Ledger
-from ml.rag_improvement.tests.test_experiment import response, settings
+from ml.tests.rag_support import response, settings
 
 ROOT=Path(__file__).resolve().parents[3]
 M=ROOT/'plans/s4-improvement-v2-review'

@@ -7,7 +7,7 @@ import pytest
 
 from ai.app.services.openai_service import encode
 from ml.rag_generation.ledger import Ledger
-from ml.rag_improvement.tests.test_experiment import response, settings
+from ml.tests.rag_support import response, settings
 from ml.rag_improvement_v4 import experiment as r
 from ml.rag_improvement_v4.representation import split_segments,validate_segments,request_for
 from ml.rag_improvement_v4.tracking import compact
