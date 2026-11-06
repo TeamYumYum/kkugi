@@ -42,3 +42,15 @@ def test_w12_configs_only_lower_workers():
         assert "torch_threads" not in old and new["torch_threads"] == 8 and 12 + 8 + 1 <= 48
         skip = ("name", "num_workers", "torch_threads")
         assert {k: v for k, v in new.items() if k not in skip} == {k: v for k, v in old.items() if k not in skip}
+
+
+def test_lr1e5_configs_only_lower_lr():
+    """434 S4 재실행(2026-11-06 "lr 1e-5로 재실행"): `_w12_lr1e5` 팔 설정은 `_w12` 설정에서 이름과 lr(1e-4 -> 1e-5)만 다르다.
+    결과를 본 뒤의 매개변수 변경이며 팔 중단 규칙(10‰)은 그대로다."""
+    for name in ARMS:
+        base = yaml.safe_load((CONFIGS / f"{name}_w12.yaml").read_text(encoding="utf-8"))
+        new = yaml.safe_load((CONFIGS / f"{name}_w12_lr1e5.yaml").read_text(encoding="utf-8"))
+        assert base["lr"] == 1.0e-4 and new["lr"] == 1.0e-5 and new["name"] == f"{name}_w12_lr1e5"
+        assert new["arm_stop_permille"] == 10
+        skip = ("name", "lr")
+        assert {k: v for k, v in new.items() if k not in skip} == {k: v for k, v in base.items() if k not in skip}
