@@ -1,0 +1,26 @@
+# W09-a A1 탐지 크롭 증강만, 정답:탐지 1:1 (S15P31E101-434 플랜 2.4·2.5, Q-434-3·8 A)
+# 434 CPU 재발 방지(Q-CPU-3 A): w09a_a1_r11.yaml에서 num_workers를 48 -> 12로 낮추고 torch_threads 8을 더했다. 공유 서버에서 데이터 로더가 CPU를 다 쓰지 않게 한다. 데이터 로더 12 + torch 8 + interop 1 = 21이 상한 48 안이다(H2)
+# 434 S4 재실행(2026-11-06 사용자 "lr 1e-5로 재실행"): w09a_a1_r11_w12.yaml에서 lr만 1e-4 -> 1e-5로 낮췄다. A1-1:1이 epoch 0 뒤 val Top1 -33‰로 팔 중단에 걸린 결과를 본 뒤의 매개변수 변경이다
+# 학습 매개변수는 첫 실행 전에 고정하고 결과를 본 뒤 고치지 않는다. 바꾸려면 새 파일을 쓴다.
+# 경로와 SHA(dataset_dir, image_root, init_*, det_crop_source*, distill_teacher*·distill_classes_json)는 실행 때 --set으로 준다.
+# 최종 후보의 seed 반복(Q-434-4 A)은 --set seed=43, seed=44로만 바꾼다.
+name: w09a_a1_r11_w12_lr1e5
+model: convnext_base.clip_laion2b_augreg_ft_in12k_in1k_384
+pretrained: false
+img_size: 384
+epochs: 3
+batch_size: 128
+lr: 1.0e-5
+warmup_epochs: 0
+head_warmup_epochs: 0
+label_smoothing: 0.1
+exif_transpose: true
+num_workers: 12
+class_balance_power: 0.5
+seed: 42
+det_crop_prob: 0.5
+distill_weight: 0.0
+distill_temperature: 2.0
+arm_stop_permille: 10
+save_epoch_checkpoints: true
+torch_threads: 8

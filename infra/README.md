@@ -40,7 +40,7 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env ps
 
 | 서버 | overlay | 서비스 | `.env` 서버 전용 값 |
 |---|---|---|---|
-| 앱 8GB (Lightsail) | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend(두 자리 중 하나), ai, certbot, alloy, data-tunnel (과도기에는 data-tunnel 대신 mysql, redis, mlflow). 호스트에 배포 전용 GitLab Runner(CI 절) | `COMPOSE_FILE`, `COMPOSE_PROFILES`(`tunnel`, 과도기 `data`), `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, `DATA_TUNNEL_*`, `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI`, 식사 사진 S3 키 `AWS_ACCESS_KEY_ID`·`AWS_SECRET_ACCESS_KEY`(없으면 `deploy.sh`가 배포 전에 멈춘다, S15P31E101-387) |
+| 앱 8GB (Lightsail) | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend(두 자리 중 하나), ai, certbot, alloy, data-tunnel (과도기에는 data-tunnel 대신 mysql, redis, mlflow). 호스트에 배포 전용 GitLab Runner(CI 절) | `COMPOSE_FILE`, `COMPOSE_PROFILES`(`tunnel`, 과도기 `data`), `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, `DATA_TUNNEL_*`, `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI`, 식사 사진 S3 키 `AWS_ACCESS_KEY_ID`·`AWS_SECRET_ACCESS_KEY`(없으면 `deploy.sh`가 배포 전에 멈춘다, S15P31E101-387), 배포 실패 알림 웹훅 `MM_DEPLOY_WEBHOOK_URL`(선택, CI 절) |
 | 데이터 16GB (SSAFY EC2) | `docker-compose.data-server.yml` | mysql, redis, mlflow, gitlab-runner, alloy | `COMPOSE_FILE`, MySQL·Redis 값(앱 서버와 같은 값), `INFRA_INGEST_URL`·`INFRA_INGEST_PASSWORD`·`MYSQL_MONITOR_PASSWORD`(관측 스택 절). Runner 토큰은 `.env`가 아니라 Runner 볼륨에 있다 |
 | 관측 4GB (Lightsail) | `docker-compose.observability-server.yml`(단독) | prometheus, loki, tempo, grafana, caddy, agentops-collector | `AGENTOPS_DOMAIN`, `INFRA_INGEST_HASH`, Grafana 계정(관측 스택 절) |
 
@@ -320,7 +320,7 @@ GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy
 
 | 단계 | 작업 | 언제 | 어디서 |
 |---|---|---|---|
-| verify | `verify-backend`(`./gradlew build` 뒤 계약 검사: `contracts/openapi.json`을 다시 생성해 커밋된 파일과 글자까지 비교. `backend/`·`contracts/` 변경 때), `verify-web`(lint·format:check·test:run·build), `verify-ai`(pytest), `verify-ml`(pytest `ml/` 전체. torch·torchvision·timm을 뺀 의존성만 깔고, torch·Node가 필요한 테스트는 테스트 파일이 스스로 건너뛴다. `ml/` 변경 때. 데이터 서버 Runner 실측 설치 약 1분·전체 약 1분 45초, S15P31E101-443. 규칙 사슬 검사가 v1 커밋까지 따라가므로 이 작업만 기본 깊이 20 대신 `GIT_DEPTH 0`으로 전체 git 이력을 받고, 이력이 얕으면 테스트 전에 실패한다. 전체 이력을 받은 실측은 git 받기 약 2초·전체 약 1분 55초다, S15P31E101-466), `verify-scripts`(pytest 2개), `verify-infra`(compose `config` 더미 값, `deploy.sh` 문법) | MR 파이프라인과 `main` 푸시. **바뀐 영역만**(`rules: changes`). 명령은 루트 README 검증 표와 같고, `verify-backend`만 계약 검사를 더 돈다(`backend/AGENTS.md` 2장 CI 전용) | 데이터 서버 Runner(태그 `kkugi`) |
+| verify | `verify-backend`(`./gradlew build` 뒤 계약 검사: `contracts/openapi.json`을 다시 생성해 커밋된 파일과 글자까지 비교. `backend/`·`contracts/` 변경 때), `verify-web`(lint·format:check·test:run·build), `verify-ai`(pytest), `verify-ml`(pytest `ml/` 전체. torch·torchvision·timm을 뺀 의존성만 깔고, torch·Node가 필요한 테스트는 테스트 파일이 스스로 건너뛴다. `ml/` 변경 때. 데이터 서버 Runner 실측 설치 약 1분·전체 약 1분 45초, S15P31E101-443. 규칙 사슬 검사가 v1 커밋까지 따라가므로 이 작업만 기본 깊이 20 대신 `GIT_DEPTH 0`으로 전체 git 이력을 받고, 이력이 얕으면 테스트 전에 실패한다. 전체 이력을 받은 실측은 git 받기 약 2초·전체 약 1분 55초다, S15P31E101-466), `verify-scripts`(pytest 2개), `verify-infra`(compose `config` 더미 값, `deploy.sh`·`notify-mattermost.sh` 문법) | MR 파이프라인과 `main` 푸시. **바뀐 영역만**(`rules: changes`). 명령은 루트 README 검증 표와 같고, `verify-backend`만 계약 검사를 더 돈다(`backend/AGENTS.md` 2장 CI 전용) | 데이터 서버 Runner(태그 `kkugi`) |
 | verify | `verify-android`(ktlint, Konsist, debug 단위 테스트, 앱 전체 debug lint) | **MR만**, `android/`·`contracts/` 변경 때. `main`에는 없다 | 노트북 Runner(태그 `android`), 노트북이 다 꺼지면 데이터 서버 예비 Runner |
 | verify | `nightly-android`(루트 README android 명령 세 줄: debug·release 단위 테스트, lint, Konsist. release 패키징·서명은 보지 않는다) | `main` 예약 파이프라인(매일 03:00)과 데모 전 수동 Run. 다른 작업은 예약 파이프라인에서 돌지 않는다 | 데이터 서버 밤 검사 Runner(태그 `android-nightly`, 보호) |
 | deploy | `deploy`(`infra/deploy.sh`) | `main` 파이프라인 중 서버 경로(`backend/`·`ai/`·`web/`·`infra/`·`.gitlab-ci.yml`)가 바뀐 것에만 생기고 verify가 끝나면 **자동으로 돈다**. 즉 서버를 바꾸는 병합은 곧 배포다. **데모 직전에는 병합하지 않는다**(중단 시간·이미지 빌드 시간·실패 결과는 표 아래 설명) | 앱 서버 배포 Runner(태그 `deploy`) |
@@ -331,6 +331,20 @@ GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy
 - 그래서 **데모 직전에는 병합하지 않는다**.
 - backend 이미지 빌드는 AOT 캐시 연습 실행만큼(약 1분) 길어진다.
 - 실패하면 `main` 파이프라인이 빨갛게 된다.
+
+파이프라인 실패 알림(S15P31E101-541):
+
+- GitLab 프로젝트 설정의 Mattermost 연동이 실패한 파이프라인을 배포 결과 채널로 보낸다. 모든 브랜치(MR 검사 포함)가 대상이고, 성공은 보내지 않는다. 메시지에는 실패한 작업 이름과 링크가 있다.
+  - 설정: Settings → Integrations → Mattermost notifications. Trigger는 Pipeline만, "Notify only broken pipelines" 켬, Branches는 All branches, Username은 꾸기봇이다(2026-11-05 설정).
+- `deploy`가 실패하면 `deploy.sh`가 실패 단계와 이유를 같은 채널에 한 번 더 보낸다. 사람이 서버에서 직접 돌린 배포도 보낸다.
+  - 스크립트가 직접 판단한 실패(health·401·백업·설정 값 누락 등)는 이유 문장을 보낸다. 명령이 갑자기 실패하면 "<단계>에서 명령이 실패했다"만 보낸다. 자세한 원인은 메시지의 작업 로그 링크에서 본다.
+  - backend 로그는 보내지 않는다. 길고 개인정보가 섞일 수 있기 때문이다.
+  - 주소는 앱 서버 `infra/.env`의 `MM_DEPLOY_WEBHOOK_URL`이다. GitLab 연동과 다른 웹훅을 쓴다. 하나가 새면 그것만 지우고 새로 만든다. 주소는 Secret이라 채팅·저장소에 붙이지 않는다.
+  - 웹훅 만들기: Mattermost에서 통합 → Incoming Webhooks → 추가로 들어가 배포 결과 채널을 고른다. 받은 주소를 앱 서버 `infra/.env`의 `MM_DEPLOY_WEBHOOK_URL=` 뒤에 따옴표 없이 넣는다. 배포를 다시 하지 않아도 다음 실패부터 쓴다.
+  - 전송이 실패해도(10초 제한) 배포 결과는 바뀌지 않는다. 주소가 비면 아무것도 출력하지 않고 보내지 않는다.
+  - 서버에서 전송을 시험하려면 `cd ~/kkugi && sh infra/notify-mattermost.sh "시험"`을 돌린다. 채널에 메시지가 오지 않고 출력도 없으면 `infra/.env` 값부터 본다.
+  - 작업 취소로 끝난 배포는 보내지 않는다.
+  - GitLab Rollback 버튼으로 S15P31E101-541 이전 배포를 다시 돌리면 그 커밋의 옛 `deploy.sh`가 돌아 이유 알림이 없다. 실패한 파이프라인 알림만 온다.
 
 <!-- deploy 행 보충 끝 -->
 
