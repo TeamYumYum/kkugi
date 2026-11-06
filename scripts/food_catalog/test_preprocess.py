@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import zipfile
+import xml.etree.ElementTree as ET
 
 from scripts.food_catalog import preprocess as catalog
 
@@ -173,6 +175,194 @@ class PreprocessTest(unittest.TestCase):
         inspected = self.generate([food(**{"탄수화물(g)": "105"})], "inspection", inspect_only=True)
         self.assertEqual(inspected["selected_rows"], 0)
         self.assertFalse((self.root / "inspection/R__meal_food_seed.sql").exists())
+
+
+def fct_food(code="A001001A010a", name="합성식품, 구운것", group="육류 및 그 제품", **changes):
+    row = {"source_id": code, "official_name": name, "food_group": group,
+           "source_attribution": "합성 출처", "nutrition": ["100", "15", "5", "2"]}
+    row.update(changes)
+    return row
+
+
+def synthetic_xlsx(records, sheet_name=None, header="DB10.4\n색인", code_header="DB색인", inline=False):
+    """Minimal OOXML with sparse cells, real-width rows and nonstandard sheet targets."""
+    ns = catalog.XML_NS["m"]
+    strings = []
+
+    def worksheet(rows):
+        root = ET.Element("{" + ns + "}worksheet")
+        data = ET.SubElement(root, "{" + ns + "}sheetData")
+        for index, cells in enumerate(rows, 1):
+            row = ET.SubElement(data, "{" + ns + "}row", r=str(index))
+            for column, value in cells.items():
+                letters, col = "", column + 1
+                while col:
+                    col, remainder = divmod(col - 1, 26)
+                    letters = chr(65 + remainder) + letters
+                cell = ET.SubElement(row, "{" + ns + "}c", r=letters + str(index), t="inlineStr" if inline else "s")
+                if inline:
+                    ET.SubElement(ET.SubElement(cell, "{" + ns + "}is"), "{" + ns + "}t").text = value
+                else:
+                    strings.append(value)
+                    ET.SubElement(cell, "{" + ns + "}v").text = str(len(strings) - 1)
+        return ET.tostring(root)
+
+    data = [{3: "가식부 100g 당"}, {0: header, 2: "식품군", 3: "식품명", 4: "출처",
+            5: "에너지", 7: "단백질", 8: "지방 ", 10: "탄수화물"},
+            {5: "kcal", 7: "g", 8: "g", 10: "g"}]
+    codes = [{0: code_header, 1: "식품코드", 2: "식품명_국문명"}]
+    for i, record in enumerate(records, 1):
+        data.append({0: str(i), 2: record["food_group"], 3: record["official_name"],
+                     4: record["source_attribution"], 5: record["nutrition"][0],
+                     10: record["nutrition"][1], 7: record["nutrition"][2],
+                     8: record["nutrition"][3], 136: ""})
+        codes.append({0: str(i), 1: record["source_id"], 2: record["official_name"]})
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("xl/workbook.xml", '<workbook xmlns="' + ns + '" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
+                          '<sheet name="' + (sheet_name or catalog.FCT_SHEET) + '" r:id="data"/>'
+                          '<sheet name="' + catalog.FCT_CODES_SHEET + '" r:id="codes"/></sheets></workbook>')
+        archive.writestr("xl/_rels/workbook.xml.rels", '<Relationships><Relationship Id="data" Target="worksheets/custom.xml"/>'
+                          '<Relationship Id="codes" Target="/xl/worksheets/codes.xml"/></Relationships>')
+        archive.writestr("xl/worksheets/custom.xml", worksheet(data))
+        archive.writestr("xl/worksheets/codes.xml", worksheet(codes))
+        shared = ET.Element("{" + ns + "}sst")
+        for value in strings:
+            ET.SubElement(ET.SubElement(shared, "{" + ns + "}si"), "{" + ns + "}t").text = value
+        archive.writestr("xl/sharedStrings.xml", ET.tostring(shared))
+    return buffer.getvalue()
+
+
+class FctTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+
+    def test_t1_workbook_identity_headers_join_and_numeric_storage(self):
+        record = fct_food(nutrition=["100", "15.000000000000002", "5", "2"])
+        for inline in (True, False):
+            raw = synthetic_xlsx([record], inline=inline)
+            parsed = catalog.read_fct_source(raw, 1, hashlib.sha256(raw).hexdigest())
+            self.assertEqual(parsed[0]["source_id"], record["source_id"])
+            self.assertEqual(parsed[0]["nutrition"], ["100.00", "15.00", "5.00", "2.00"])
+            for key in ("official_name", "food_group", "source_attribution"):
+                self.assertEqual(parsed[0][key], record[key])
+            for count, sha in ((2, hashlib.sha256(raw).hexdigest()), (1, "0" * 64)):
+                with self.assertRaises(catalog.CatalogError):
+                    catalog.read_fct_source(raw, count, sha)
+        for options in ({"sheet_name": "wrong"}, {"header": "DB10.3色引"}, {"code_header": "wrong"}):
+            raw = synthetic_xlsx([record], **options)
+            with self.assertRaises(catalog.CatalogError):
+                catalog.read_fct_source(raw, 1, hashlib.sha256(raw).hexdigest())
+        raw = synthetic_xlsx([record, record])
+        with self.assertRaises(catalog.CatalogError):
+            catalog.read_fct_source(raw, 2, hashlib.sha256(raw).hexdigest())
+
+    def test_t2_filter_only_powder_and_final_raw_state_except_fruit_vegetable(self):
+        cases = [("육류 및 그 제품", "고기, 구운것"), ("육류 및 그 제품", "고기, 삶은것"),
+                 ("곡류 및 그 제품", "쌀, 밥"), ("과일류", "사과, 생것"), ("채소류", "당근, 생것"),
+                 ("육류 및 그 제품", "고기, 생것(냉장)"), ("곡류 및 그 제품", "쌀, 가루"),
+                 ("조미료류", "간장"), ("주류", "술"), ("버섯류", "버섯, 생것"),
+                 ("해조류", "미역, 생것"), ("두류", "콩, 말린것"), ("어패류 및 그 제품", "생선, 생것, 소금첨가")]
+        rows = [fct_food(str(i), name, group) for i, (group, name) in enumerate(cases)]
+        selected, report = catalog.process_fct(rows, {}, [], [])
+        self.assertEqual({r["source_id"] for r in selected}, {"0", "1", "2", "3", "4", "7", "8", "11", "12"})
+        self.assertEqual(report["exclusions"], {"powder": 1, "raw_ingredient": 3})
+
+    def test_t3_names_metadata_and_stale_or_long_mapping(self):
+        row = fct_food()
+        mapping = {row["source_id"]: {"공식이름": row["official_name"], "화면이름": "합성 구이", "기존음식과같음": ""}}
+        selected, _ = catalog.process_fct([row, fct_food("B", "다른 합성식품")], mapping, [], [])
+        self.assertEqual(selected[0]["name"], "합성 구이")
+        self.assertEqual(selected[0]["official_name"], row["official_name"])
+        self.assertEqual(selected[1]["name"], "다른 합성식품")
+        self.assertEqual(selected[0]["license"], "KOGL-1")
+        self.assertEqual(selected[0]["db_version"], "10.4")
+        mapping[row["source_id"]]["공식이름"] = "wrong"
+        with self.assertRaises(catalog.CatalogError):
+            catalog.process_fct([row], mapping, [], [])
+        _, report = catalog.process_fct([fct_food(name="가" * 51)], {}, [], [])
+        self.assertEqual(report["exclusions"], {"invalid_name": 1})
+
+    def test_t4_normalized_and_explicit_duplicates_are_reported(self):
+        rows = [fct_food("A", "합성, 음식"), fct_food("B", "다른 음식")]
+        mapping = {"B": {"공식이름": "다른 음식", "화면이름": "새 음식", "기존음식과같음": "기존음식"}}
+        selected, report = catalog.process_fct(rows, mapping, ["합성_음식", "기존음식"], [])
+        self.assertEqual(selected, [])
+        self.assertEqual(report["duplicate_rows"], 2)
+        self.assertEqual({r["reason"] for r in report["rejected"]}, {"mapped_duplicate", "normalized_duplicate"})
+        with self.assertRaises(catalog.CatalogError):
+            catalog.process_fct(rows, mapping, [], [])
+
+    def test_t5_serving_group_exception_mfds_pattern_prefix_and_null(self):
+        path = self.root / "rules.csv"
+        path.write_text('대상,serving_grams,근거문서,근거위치\nFCT:group:육류 및 그 제품:구운것,120,합성문서,표1\n'
+                        'FCT:code:A001001A010a,150,합성예외,표2\nMFDS:prefix:D-12,80,합성문서,표3\n'
+                        'MFDS:name:^패턴음식$,90,합성문서,표4\n', encoding="utf-8")
+        rules = catalog.read_serving_rules(path)
+        selected, _ = catalog.process_fct([fct_food(), fct_food("B"), fct_food("C", "합성식품, 삶은것")], {}, [], rules)
+        self.assertEqual([r.get("serving_grams") for r in selected], [150, 120, None])
+        self.assertEqual(selected[0]["serving_basis"]["근거문서"], "합성예외")
+        for item, expected in (({"source_id": "D-123", "name": "합성"}, 80), ({"source_id": "D-X", "name": "패턴음식"}, 90)):
+            catalog.apply_serving(item, rules, catalog.SOURCE)
+            self.assertEqual(item["serving_grams"], expected)
+        sql = catalog.render_sql(selected, "a" * 64, "b" * 64)
+        self.assertIn(",150,1,", sql)
+        self.assertIn(",NULL,1,", sql)
+        with self.assertRaises(catalog.CatalogError):
+            catalog.apply_serving({"source_id": "D-123", "name": "패턴음식"}, rules, catalog.SOURCE)
+        path.write_text('대상,serving_grams,근거문서,근거위치\nFCT:code:A,0,합성,표1\n', encoding="utf-8")
+        with self.assertRaises(catalog.CatalogError):
+            catalog.read_serving_rules(path)
+
+    def test_t6_missing_and_anomalous_nutrition_uses_existing_rules(self):
+        rows = [fct_food("A"), fct_food("B", nutrition=["100", "15", "", "2"]),
+                fct_food("C", nutrition=["100", "105", "5", "2"]),
+                fct_food("D", nutrition=["200", "15", "5", "2"])]
+        selected, report = catalog.process_fct(rows, {}, [], [])
+        self.assertEqual([r["source_id"] for r in selected], ["A"])
+        self.assertEqual(report["exclusions"], {"missing_nutrition": 1, "nutrition_anomaly": 2})
+        self.assertEqual(len(report["warnings"]), 3)
+
+    def test_t7_combined_generation_deterministic_preserves_mfds_tuple(self):
+        source, fct = self.root / "mfds.csv", self.root / "fct.xlsx"
+        raw = raw_csv([food()]); source.write_bytes(raw)
+        raw_fct = synthetic_xlsx([fct_food()]); fct.write_bytes(raw_fct)
+        names = self.root / "names.csv"
+        names.write_text('식품코드,공식이름,화면이름,기존음식과같음,근거\n', encoding="utf-8")
+        options = dict(fct_source=fct, fct_expected_rows=1, fct_expected_sha256=hashlib.sha256(raw_fct).hexdigest(), names_path=names)
+        for directory in ("first", "second"):
+            catalog.generate(source, self.root / directory, 1, hashlib.sha256(raw).hexdigest(), **options)
+        sql = (self.root / "first/R__meal_food_seed.sql").read_text(encoding="utf-8")
+        self.assertEqual(sql, (self.root / "second/R__meal_food_seed.sql").read_text(encoding="utf-8"))
+        item, _ = catalog.normalize(food())
+        legacy = catalog.render_sql([item], hashlib.sha256(raw).hexdigest())
+        self.assertEqual(legacy.split(" VALUES\n")[1].split("\nON DUPLICATE")[0], sql.split(" VALUES\n")[1].split(");")[0].split("\nON DUPLICATE")[0].split(",\n")[0])
+        self.assertIn(hashlib.sha256(raw_fct).hexdigest(), sql)
+        self.assertEqual(sql.count("START TRANSACTION;"), 1)
+        self.assertEqual(sql.count("COMMIT;"), 1)
+        self.assertEqual(sql.count("GET_LOCK("), 1)
+        self.assertIn("공공누리 제1유형", sql)
+        report = catalog.inspect_fct(fct, self.root / "inspection", 1, hashlib.sha256(raw_fct).hexdigest(), names, catalog.TABLE_ROOT / "serving_rules.csv", [])
+        self.assertEqual(report["selected_rows"], 1)
+        self.assertFalse((self.root / "inspection/R__meal_food_seed.sql").exists())
+
+    def test_t8_deactivation_is_scoped_even_when_fct_becomes_empty(self):
+        mfds, _ = catalog.normalize(food())
+        fct, _ = catalog.process_fct([fct_food()], {}, [], [])
+        before = catalog.render_sql([mfds, *fct], "a" * 64, "b" * 64)
+        after = catalog.render_sql([mfds], "a" * 64, "c" * 64)
+        for sql in (before, after):
+            updates = [s for s in sql.splitlines() if s.startswith("UPDATE food")]
+            self.assertEqual(updates, ["UPDATE food SET is_active = 0 WHERE catalog_source = 'MFDS_FOOD';",
+                                       "UPDATE food SET is_active = 0 WHERE catalog_source = 'RDA_FCT';"])
+            self.assertNotIn("DELETE FROM", sql)
+            self.assertIn("catalog_source <> 'MFDS_FOOD'", sql)
+        self.assertIn("catalog_source <> 'RDA_FCT'", before)
+        self.assertNotIn(catalog.sql_text(fct[0]["source_id"]), after)
+        with self.assertRaises(catalog.CatalogError):
+            catalog.render_sql([mfds, {**fct[0], "source_id": mfds["source_id"]}], "a" * 64, "b" * 64)
 
 
 if __name__ == "__main__":
