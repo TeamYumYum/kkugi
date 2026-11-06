@@ -142,6 +142,7 @@ verify-ml:
   image: python:3.12   # guard 테스트가 git을 쓴다. slim에는 없다
   # pip 캐시를 두지 않는다. 내려받기는 30초인데 캐시 저장·복원이 2분 넘게 걸렸다(S15P31E101-443 실측).
   variables:
+    RAG_TEST_ARCHIVE: "$CI_PROJECT_DIR/plans/rag-test-archive"
     GIT_DEPTH: "0"   # 규칙 사슬 검사(ml/guard/rules.py)가 g2-rules.json v1 커밋까지 git 이력을 따라간다. 기본 깊이 20이면 v1이 밀려나 실패한다(S15P31E101-466)
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"   # 밤 예약 파이프라인은 nightly-android만 돈다(S15P31E101-386)
@@ -152,10 +153,14 @@ verify-ml:
     - echo "shallow=$(git rev-parse --is-shallow-repository)"
     - if [ "$(git rev-parse --is-shallow-repository)" != false ]; then echo "git 이력이 얕다. verify-ml은 GIT_DEPTH 0으로 전체 이력을 받아야 한다(infra/README.md CI 절)" >&2; exit 1; fi
     - grep -vE '^(torch|torchvision|timm|--extra-index-url)' ml/requirements.txt > /tmp/requirements-ci.txt
+    - grep -E '^httpx==' ai/requirements.txt >> /tmp/requirements-ci.txt
     - pip install -q -r /tmp/requirements-ci.txt pytest==9.1.1
     # torch를 끌고 오는 패키지가 requirements에 들어오면(timm 전례) 조용히 PyPI torch가 깔려 설치가 3분 넘게 늘어난다. 그 패키지를 위 제외 목록에 더한다
     - if python -c "import torch" 2>/dev/null; then echo "torch가 깔렸다. torch를 의존하는 패키지를 grep 제외 목록에 더한다" >&2; exit 1; fi
-    - python -m pytest ml -q -rs
+    # Register the pinned ZIP under project Settings > CI/CD > Secure files, then set RAG_TEST_SECURE_FILE_ID.
+    - python -m ml.tests.rag_support fetch
+    - python -m ml.tests.rag_support stage
+    - MLFLOW_DISABLE_TELEMETRY=true python -m pytest ml -q -rs -p ml.rag_compatibility.tests.test_latest_settings_integration
 
 verify-scripts:
   stage: verify

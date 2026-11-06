@@ -9,7 +9,8 @@ AI·ML 트랙 담당이 맡는다([역할 분배](../docs/roles.md)). `app/schem
 ```
 app/
 ├── main.py            FastAPI 앱, 기동 시 model_loader 실행
-├── config.py          환경 변수 읽기(Secret 기본값 없음)
+├── config.py          동결 RAG 실험의 기존 환경 설정(소스 해시 보존)
+├── server_config.py   서버 환경 설정·공급자 기본값(Secret 기본값 없음)
 ├── model_loader.py    MLflow 레지스트리 "Production" → 로컬 캐시 폴백
 ├── routers/           health · vision · stubs(meal·routine·plan·chat, 501)
 ├── services/          claude_service(Claude 단일 진입점) · vision_service · meal_photo_prompt · weekly_analysis
@@ -58,6 +59,21 @@ tests/                 pytest
 ## 실행·검증
 
 변수 목록은 [`.env.example`](.env.example). 저장소 루트에서:
+
+서버의 설정 소비자는 `app.server_config.Settings`와 `load_settings()`를 사용한다.
+공급자·OpenAI URL·`gpt-4.1-mini` 기본 모델은 최신 서버 계약을 유지한다. 새 공급자 필드에 기본값을 주어
+이전 필드만 가진 직접 생성자도 사용할 수 있다. 키 필드는 `repr`에 표시하지 않는다.
+
+`app.config`는 승인된 S4 오프라인 RAG의 기존 설정 계약이다. 기본 모델이 비어 있으며 RAG는 명시한
+`gpt-5.4-mini-2026-03-17`만 허용한다. 이 파일과 기존 RAG 실행기 소스는 과거 승인 해시에 포함되므로 그대로 보존한다.
+서버 소비자에 RAG 팩토리를 사용하거나 기존 실험 코드를 서버 gateway로 교체하지 않는다.
+
+RAG용 키·모델은 Git에서 제외한 별도 개인 파일에 보관하고 기존 실행기의 `--env-file`로 읽는다.
+이 로더는 키·모델만 설정 객체에 적용하며 프로세스 환경을 바꾸지 않는다. `OPENAI_MODEL`을 전역으로 바꾸면
+서버도 같은 값을 읽으므로 서버 환경과 구분한다. 실제 키를 명령 이력·로그·테스트 결과에 출력하지 않는다.
+RAG는 직접 OpenAI Responses·입력 계수와 자체 승인·예산·MockTransport 계약을 사용한다.
+기존 승인·원장은 다시 쓰지 않으며 모의 통합 검증은 [호환성 문서](../ml/rag_compatibility/README.md)를 따른다.
+이 구분은 설정 호환성 통합이며 `/ai/chat` 구현이나 S5 서비스 연결은 아니다.
 
 ```bash
 python -m venv .venv            # 저장소 밖이나 ai/.venv(무시됨)

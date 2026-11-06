@@ -1,3 +1,78 @@
+# S4 OpenAI 생성 평가
+
+사람이 확정한 개발40개·생성 최종20개와 키워드+SO 검색 아티팩트를 사용한다.
+공급자는 직접 OpenAI API이며 고정 모델은 `gpt-5.4-mini-2026-03-17`이다.
+일반 서비스의 Claude 호출·채팅 API·SSE·배포·등록과 연결하지 않는다.
+
+## 입력과 기본 차단
+
+`run_openai.py prepare`는 승인 기록과 고정된 데이터 manifest를 확인하고 새로운 실행 폴더를 만든다.
+자료·승인·코드·모델·문항ID를 고정하고, 기존 실행 폴더는 덮어쓰지 않는다.
+코퍼스30문서·SO80청크·상위5개·문서별 제한 없음·검색 코드 해시를 `artifacts.py`에서 검증한다.
+482의 검증된 순수 모듈을 보존 사본으로 인계했으며 다른 worktree를 런타임 import하지 않는다.
+
+실제 요청에는 `--live`와 공급자 준비 확인 파일을 모두 요구한다.
+키가 있어도 기본 경로에서 네트워크 요청을 보내지 않는다. 테스트는 기존 httpx의 MockTransport만 사용한다.
+모델 접근·자료 전송·생성 단가를 확인하고, 계수 무료 확인 또는 계수 요금 미확인의 명시적 사용자 수용을 요구한다.
+미확인 수용은 승인 파일의 해시와 준비 확인 자료의 동시 플래그로 검증한다. 준비 상태 플래그만으로 차단을 해제할 수 없다.
+계수 요금을 미확인으로 수용한 경우 count_pricing_verified=false·count_cost_usd=null을 유지한다. 무료로 기록하지 않는다.
+준비 확인 파일은 자동으로 사실을 증명하는 자료가 아니다. 실행자가 확인한 근거와 함께 보관한다.
+
+## 실행
+
+서버 앱은 개인 `.env`를 자동 로딩하지 않는다. 이 오프라인 CLI만 명시적인 `--env-file`에서
+`OPENAI_API_KEY`·`OPENAI_MODEL` 두 값만 읽는다. 키를 출력하거나 명령줄 인자로 받지 않는다.
+다른 셸/배포 변수와 기존 GMS 키는 파일에서 불러오지 않는다.
+
+```powershell
+python -m ml.rag_generation.run_openai prepare --dataset plans/s4-generation-reviewed-v1 --bundle plans/s4-openai-live-v1 --approval plans/openai-approval.json
+python -m ml.rag_generation.run_openai run --bundle plans/s4-openai-live-v1 --split dev --readiness plans/openai-readiness.json --env-file C:/kiddo/ssafy/kkugi/ai/.env --live
+```
+
+개발 결과 검토 후 `development-review.json`에 개발 결과 파일의 SHA256·검토자·`continue_unchanged=true`를 기록해야 최종 분할을 실행할 수 있다.
+실제 사람 채점과 AI의 예비 검토를 구분한다. 이 진행 확인은 품질 점수를 확정하는 사람 채점이 아니다.
+코드·프롬프트를 수정하면 고정 해시가 달라지므로 기존 실행을 계속할 수 없다. 새 버전과 추가 예산을 먼저 합의한다.
+
+## 호출과 비용
+
+질문1000자·근거5개/개별180자/합900자·전체 요청12000바이트·사전입력6000·출력800을 적용한다.
+Responses API는 `reasoning.effort=none`, `store=false`, `service_tier=default`를 명시하고 도구·대화 이력·자동 재시도를 사용하지 않는다.
+생성과 계수는 같은 model·instructions·input·reasoning 값을 사용한다. 실제 입력이 계수값과 다르면 후속 실행을 중단한다.
+실제 모델·사용량·잘림·형식·인용을 검사하며 출처 URL·발췌는 로컬에서 구성한다.
+
+고정 승인ID는 Git 공통 기본 체크아웃의 `plans/rag-generation-authorizations/`에서 실행 폴더 하나에만 연결한다.
+원장과 배타 잠금도 이 공통 승인 디렉터리에 둔다. 새 출력 경로·승인 파일 사본·다른 worktree로 예산을 초기화할 수 없다.
+결과 폴더가 없어져도 공통 원장을 지우지 않는다. 불명확한 승인 바인딩·원장 복구를 자동으로 처리하지 않는다.
+원장은 전체 단계에 걸쳐 최대60생성·59계수·생성비USD2를 제한한다. 현재 자료는 DEV-33의0점 무호출을 포함해59생성을 예상한다.
+사용자는 미확인 계수 요금을 감수하고 실행하도록 명시적으로 승인했다. 이 경우 cost_scope=generation_only이며,
+미확인 계수 요금까지 포함한 실제 청구액을USD2 이하로 보장하지 않는다. 계수 이벤트의0 예약/정산은 생성 원장 범위에서 제외한다는 뜻이다.
+호출 전에 USD0.3036을 보수적으로 예약한다. 이는400,000 입력·800 출력과 승인 단가0.75/4.50을 사용한 값이다.
+사용량을 검증한 뒤 캐시 할인을 적용하지 않은 상한 비용으로 정산한다. 이 수치는 실제 청구서 금액과 구분한다.
+응답 유실·사용량 누락은 예약을 해제하지 않고 멈춘다. 전송 전 공통 원장을 fsync하고 승인 디렉터리에 배타 잠금을 두어 중복 전송을 막는다.
+불완전 원장·남은 미확정 요청·기존 단계 결과가 있으면 자동 재실행하지 않는다.
+
+## 결과와 MLflow
+
+첫 기술 오류 뒤 남은 문항은 `not_executed_after_abort`로 남긴다. 무호출·실패·중단을 개발40/최종20 분모에서 제외하지 않는다.
+모델 응답·구조 검증·사람 의미 채점을 구분한다. 사람 채점 전 품질 비율은 null이며 mock 결과로 모델 성능을 판단하지 않는다.
+합성 문서 공격은 별도 근거 사본으로 대입하며 원래 코퍼스와 gold를 바꾸지 않는다.
+
+실행 폴더에는 실제 요청 스냅샷·응답·문항 결과·원장을 보존한다. Secret은 요청 본문에 넣지 않으며 응답 사본에서도 키 문자열을 제거한다.
+`track_openai.py`는 완료된 단계의 축약 결과만 기존 `kkugi-data` MLflow 실험ID2에 기록한다.
+모드·버전·해시·문항ID/상태·사용량·사람 채점만 허용하며 질문·정답·응답 원문·근거·코드는 업로드하지 않는다.
+기록 실패 시 모델을 재호출하지 않는다. 같은 축약 결과 fingerprint는 기존 run을 재사용하며 이전 검색 run은 바꾸지 않는다.
+
+```powershell
+python -m ml.rag_generation.track_openai plans/s4-openai-live-v1/dev.json
+```
+
+## 검증
+
+저장소 루트에서 기존 AI 환경으로 `python -m pytest ai/tests ml/rag_generation/tests -q`를 실행한다.
+ML CI 환경에서는 `python -m pytest ml -q`로 확인한다. AI 실행 의존성이 없는 환경의 MockTransport 검증은 skip 사유를 남기고 AI 환경에서 별도로 수행한다.
+새 의존성은 추가하지 않는다. 공급자 실제 지원·가격과 실제 생성 품질은 mock 테스트가 대신 입증하지 않는다.
+
+
 # S4 오프라인 생성 mock
 
 키워드+SO로 고정한 검색 결과를 받아 생성·인용 처리 규칙을 검증한다.

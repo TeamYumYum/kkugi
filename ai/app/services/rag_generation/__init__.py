@@ -3,7 +3,7 @@ import math
 
 import httpx
 
-from ...config import load_settings
+from ...server_config import load_settings
 from .. import claude_service
 from ..rag_evidence import Evidence
 from ..rag_output import GenerationResult, parse_output

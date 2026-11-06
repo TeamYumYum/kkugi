@@ -19,7 +19,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from app.config import Settings, load_settings
+from app.server_config import Settings, load_settings
 
 logger = logging.getLogger("ai.model_loader")
 

@@ -5,7 +5,7 @@ import logging
 import re
 from typing import Protocol
 
-from app.config import Settings, load_settings
+from app.server_config import Settings, load_settings
 from app.schemas.last_meal import LastMealRequest, LastMealResponse
 from app.services import claude_service
 
