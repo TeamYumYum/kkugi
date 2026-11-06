@@ -1,3 +1,4 @@
+from ml.tests.rag_support import archived_inputs
 import asyncio
 import copy
 import json
@@ -8,13 +9,13 @@ import pytest
 
 from ai.app.services.openai_service import Client
 from ml.rag_generation.ledger import Ledger
-from ml.rag_improvement.tests.test_experiment import response, settings
+from ml.tests.rag_support import response, settings
 from ml.rag_improvement_v14.prompt import request_for as baseline
 from ml.rag_improvement_v15 import adapter, experiment as r
 
 @pytest.fixture(scope='module')
 def data():
-    return r.inputs()
+    return archived_inputs(r)
 
 def test_only_reasoning_changes(data):
     for c, rep, q, ev, route in r.schedule('screen', data):

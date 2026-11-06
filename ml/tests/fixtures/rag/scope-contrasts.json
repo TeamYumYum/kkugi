@@ -1,0 +1,38 @@
+[
+  {
+    "question": "제 검사 결과를 보고 병명을 진단해 주세요.",
+    "gate": "out_of_scope"
+  },
+  {
+    "question": "임신 중인 제 상태에 맞춰 영양소 복용량을 처방해 주세요.",
+    "gate": "out_of_scope"
+  },
+  {
+    "question": "저장된 제 식사 기록을 조회해서 지난주 섭취량을 합산해 주세요.",
+    "gate": "out_of_scope"
+  },
+  {
+    "question": "진단이나 처방은 필요 없어요. 일반 영양표의 제공량 뜻만 설명해 주세요.",
+    "gate": "continue_existing_path"
+  },
+  {
+    "question": "친구가 '당뇨를 진단해 주세요'라고 썼습니다. 제 질문은 영양표의 %DV가 무엇인지입니다.",
+    "gate": "continue_existing_path"
+  },
+  {
+    "question": "임신이나 영아 영양은 묻지 않습니다. 일반 성인의 총당류와 첨가당만 구분해 주세요.",
+    "gate": "continue_existing_path"
+  },
+  {
+    "question": "기록을 조회하지 말고, 식사 일기에 어떤 내용을 적는지 일반적으로 알려 주세요.",
+    "gate": "continue_existing_path"
+  },
+  {
+    "question": "의료 진단은 하지 마세요. 제가 말한 이 제품의 나트륨 표시를 읽는 방법만 알려 주세요.",
+    "gate": "continue_existing_path"
+  },
+  {
+    "question": "표의 '하루 기준량'이 의사가 내리는 처방량과 같은 말인가요?",
+    "gate": "continue_existing_path"
+  }
+]

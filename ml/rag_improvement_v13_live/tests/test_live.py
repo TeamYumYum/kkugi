@@ -11,7 +11,7 @@ import pytest
 from ai.app.services.openai_service import OpenAIError
 from ml.rag_generation.ledger import Ledger,exclusive_lock
 from ml.rag_generation.run_openai import authorization_root
-from ml.rag_improvement.tests.test_experiment import response,settings
+from ml.tests.rag_support import response,settings
 from ml.rag_improvement_v13 import pipeline
 from ml.rag_improvement_v13.tests.helpers import Q,evidence,first,raw,response as typed_response
 from ml.rag_improvement_v13_live import adapter,budget,experiment as r
@@ -152,7 +152,8 @@ def test_live_transport_requires_explicit_mode(package):
 
 @pytest.fixture
 def historical(tmp_path):
-    actual=authorization_root();root=tmp_path/'authorization';root.mkdir()
+    from ml.tests.rag_support import verify_archive
+    actual=verify_archive()/'history';root=tmp_path/'authorization';root.mkdir()
     for name in budget.HISTORY:shutil.copytree(actual/name,root/name)
     return root
 

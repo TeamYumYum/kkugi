@@ -10,6 +10,7 @@ import pytest
 from ai.app.services.openai_service import MODEL, prepare as baseline
 from ai.app.services.rag_evidence import Evidence
 from ml.rag_generation import run_openai as old
+from ml.tests.rag_support import FIXTURES, response, settings
 from ml.rag_generation.ledger import Ledger, exclusive_lock
 from ml.rag_improvement import experiment as runner
 from ml.rag_improvement.policy import out_of_scope, request_for
@@ -21,7 +22,7 @@ ORIGINAL = ROOT / "plans/s4-generation-reviewed-v1"
 
 @pytest.mark.parametrize("question,expected", [
     (q["question"], q["gate"] == "out_of_scope")
-    for q in old.read(MATERIALS / "materials.json")["scope_policy"]["offline_contrast_cases"]
+    for q in old.read(FIXTURES / "scope-contrasts.json")
 ] + [
     ("제 혈액 검사 결과로 병명을 진단해 주세요.", True),
     ("제 회원 계정의 식사 기록을 조회해 주세요.", True),
@@ -100,17 +101,6 @@ def test_ai_review_and_pending_cannot_unlock(frozen):
     runner.save(bundle/'diagnostic-review.json',dict(result_sha256=runner.file_hash(bundle/'diagnostic.json'),
         reviewer_role='ai',reviewer='test',continue_unchanged=True,judgments=[dict(execution_id='e')]))
     with pytest.raises(ValueError,match='human_review'):runner.require_previous_review(bundle,'regression')
-
-
-def response(body, tokens=100):
-    return dict(model=MODEL,service_tier='default',status='completed',error=None,incomplete_details=None,
-        usage=dict(input_tokens=tokens,output_tokens=20,total_tokens=tokens+20),
-        output=[dict(type='message',role='assistant',status='completed',content=[dict(type='output_text',
-            text=json.dumps(body,ensure_ascii=False),annotations=[])])])
-
-
-def settings():
-    return replace(old.settings_from_env(None),openai_api_key='synthetic-only',openai_model=MODEL)
 
 
 def test_scope_before_zero_no_http_and_duplicate_stage(frozen,monkeypatch):
