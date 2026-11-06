@@ -159,6 +159,56 @@ class GGrowthHomeScreenTest {
         assertStandingOn(0)
     }
 
+    /**
+     * 왼쪽으로 걷는 동안 꾸기가 출발 칸과 목적지 칸 사이에 있는지 본다.
+     *
+     * <p>[tappingEarlierBlockWalksBackward]는 "왼쪽으로 갔다"만 보므로, 꾸기가 길 밖으로 날아가도 통과한다.
+     * 실제로 S15P31E101-539에서 그런 일이 있었다(S15P31E101-548).
+     *
+     * <p>블럭 노드가 아니라 선 꾸기의 좌표를 기준으로 삼는다. 블럭과 꾸기는 가로 스크롤 안에서 재는 시점이
+     * 달라 바로 견줄 수 없다.
+     */
+    @Test
+    fun walkingLeftKeepsKkugiBetweenBlocks() {
+        showWalk()
+        val right = standingCenterX(2)
+        val left = standingCenterX(0)
+        standingCenterX(2)
+        tapBlock(0)
+        composeRule.mainClock.advanceTimeBy(850)
+        assertWalkingBetween(left, right)
+    }
+
+    /** 오른쪽으로 걸을 때도 같은 조건을 지킨다. */
+    @Test
+    fun walkingRightKeepsKkugiBetweenBlocks() {
+        showWalk()
+        val right = standingCenterX(2)
+        val left = standingCenterX(0)
+        tapBlock(2)
+        composeRule.mainClock.advanceTimeBy(850)
+        assertWalkingBetween(left, right)
+    }
+
+    /** [index]번 칸까지 걸어가 선 꾸기의 가로 중심. */
+    private fun standingCenterX(index: Int): Float {
+        tapBlock(index)
+        finishSelectionWalk()
+        val b = composeRule.onNodeWithTag("growth-path-kkugi", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        return (b.left.value + b.right.value) / 2f
+    }
+
+    /** 걷는 꾸기의 가로 중심이 [left]와 [right] 사이에 있는지 본다. */
+    private fun assertWalkingBetween(
+        left: Float,
+        right: Float,
+    ) {
+        val b = composeRule.onNodeWithTag("growth-path-walking-kkugi", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val center = (b.left.value + b.right.value) / 2f
+        assertTrue("걷는 꾸기가 길 왼쪽 밖에 있다: $center < $left", center >= left)
+        assertTrue("걷는 꾸기가 길 오른쪽 밖에 있다: $center > $right", center <= right)
+    }
+
     @Test
     fun goldBlockReplaysCelebration() {
         showWalk()

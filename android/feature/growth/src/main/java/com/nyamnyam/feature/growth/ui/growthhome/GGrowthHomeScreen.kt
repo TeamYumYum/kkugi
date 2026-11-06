@@ -182,21 +182,27 @@ private fun GBlockPath(
                 DisposableEffect(finishOnDispose) {
                     onDispose { if (finishOnDispose && !completed) finishWalk(walkTo) }
                 }
-                WalkingKkugi(
-                    modifier =
-                        Modifier
-                            .testTag("growth-path-walking-kkugi")
-                            // 왼쪽으로 갈 때 그림을 좌우로 뒤집어 걷는 방향을 드러낸다
-                            .graphicsLayer { scaleX = facingScaleX(walkStart, walkTo) }
-                            .offset {
-                                val from = position.value.toInt().coerceIn(path.indices)
-                                val to = (from + 1).coerceAtMost(path.lastIndex)
-                                val fraction = position.value - from
-                                val x = lerp(kkugiX(from), kkugiX(to), fraction)
-                                val y = lerp(kkugiY(from), kkugiY(to), fraction)
-                                IntOffset(x.roundToPx(), y.roundToPx())
-                            }.size(width = kkugiWidth, height = kkugiHeight),
-                )
+                // 자리는 바깥 Box가 잡고, 방향은 안쪽 그림만 뒤집는다. 좌우 반전을 자리 잡기와 같은 요소에 걸면
+                // 반전이 이동까지 뒤집어 꾸기가 길 밖으로 날아간다(S15P31E101-548)
+                Box(
+                    Modifier
+                        .offset {
+                            val from = position.value.toInt().coerceIn(path.indices)
+                            val to = (from + 1).coerceAtMost(path.lastIndex)
+                            val fraction = position.value - from
+                            val x = lerp(kkugiX(from), kkugiX(to), fraction)
+                            val y = lerp(kkugiY(from), kkugiY(to), fraction)
+                            IntOffset(x.roundToPx(), y.roundToPx())
+                        }.testTag("growth-path-walking-kkugi")
+                        .size(width = kkugiWidth, height = kkugiHeight),
+                ) {
+                    WalkingKkugi(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { scaleX = facingScaleX(walkStart, walkTo) },
+                    )
+                }
             }
         }
     }
