@@ -55,7 +55,7 @@ def run(artifact_path, artifact_sha256, dataset_path, fixtures_path, output, *, 
         raise ValueError('case budget/identity mismatch')
     # AI dependencies are needed for execution, not for reading artifacts or ML CI collection.
     import httpx
-    from ai.app.config import load_settings
+    from ai.app.server_config import load_settings
     from ai.app.services.rag_generation import generate
     from ai.app.services.rag_prompt import SYSTEM
 

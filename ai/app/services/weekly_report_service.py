@@ -9,7 +9,7 @@ import json
 import logging
 import re
 
-from app.config import Settings, load_settings
+from app.server_config import Settings, load_settings
 from app.schemas.weekly_report import WeeklyReportCommentRequest
 from app.services import claude_service
 

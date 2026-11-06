@@ -4,7 +4,7 @@ import json
 from fastapi.testclient import TestClient
 import pytest
 
-from app.config import load_settings
+from app.server_config import load_settings
 from app.main import app
 from app.routers.last_meal import FAILURE_DETAIL
 from app.schemas.last_meal import LastMealRequest

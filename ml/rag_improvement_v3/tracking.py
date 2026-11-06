@@ -1,0 +1,114 @@
+"""Whitelist technical measurements; never send questions, answers, evidence or secrets."""
+import base64
+import json
+import re
+import subprocess
+from pathlib import Path
+
+from ai.app.services.rag_evidence import digest
+from .experiment import VERSION, CONDITIONS, DIAGNOSTIC_IDS, file_hash, old, read, save
+
+
+def compact(result, condition, repeat):
+    if result.get("version") != VERSION or result.get("mode") != "live" or result.get("model") != old.MODEL:
+        raise ValueError("not_live_v3")
+    stage = result["stage"]
+    if stage not in ("diagnostic", "regression", "confirmation"):
+        raise ValueError("invalid_stage")
+    expected_size = {"diagnostic": 144, "regression": 120, "confirmation": 20}[stage]
+    if len(result["rows"]) != expected_size:
+        raise ValueError("incomplete_stage")
+    expected_conditions = set(CONDITIONS) if stage == "diagnostic" else ({"B0", "K2"} if stage == "regression" else {"K2"})
+    if {r["condition"] for r in result["rows"]} != expected_conditions:
+        raise ValueError("invalid_conditions")
+    if type(repeat) is not int or repeat not in ((1,2) if stage == "diagnostic" else (1,)):
+        raise ValueError("invalid_repeat")
+    for k in ("code_sha256", "review_manifest_sha256", "readiness_sha256", "approval_sha256",
+              "approved_draft_sha256", "scope_policy_sha256", "rubric_sha256"):
+        if not re.fullmatch(r"[a-f0-9]{64}", result[k]):
+            raise ValueError("invalid_hash")
+    if condition not in expected_conditions:
+        raise ValueError("invalid_condition")
+    rows = []
+    for r in result["rows"]:
+        if r["condition"] != condition or r.get("repeat") != repeat:
+            continue
+        if (not re.fullmatch(r"GEN-(?:DEV|FINAL|V2-CHECK)-\d{2}", r["id"]) or
+                not re.fullmatch(r"[a-f0-9]{64}", r.get("prompt_sha256", "")) or
+                r.get("human_pass") is not None or
+                r["status"] not in ("answered", "insufficient_evidence", "out_of_scope", "error") or
+                r["expected_status"] not in ("answered", "insufficient_evidence", "out_of_scope")):
+            raise ValueError("invalid_row")
+        row = {k:r[k] for k in ("id", "status", "expected_status", "human_pass")}
+        for key in ("input_tokens", "output_tokens", "generation_ms", "pipeline_ms"):
+            if key in r:
+                if type(r[key]) not in (int,float) or not 0 <= r[key] < 1e10:
+                    raise ValueError("invalid_measurement")
+                row[key] = r[key]
+        rows.append(row)
+    if not rows or len({r["id"] for r in rows}) != len(rows):
+        raise ValueError("missing_or_duplicate_rows")
+    expected_ids = (set(DIAGNOSTIC_IDS) if stage == "diagnostic" else
+        ({f"GEN-DEV-{i:02}" for i in range(1,41)} | {f"GEN-FINAL-{i:02}" for i in range(1,21)}
+         if stage == "regression" else {f"GEN-V2-CHECK-{i:02}" for i in range(1,21)}))
+    if {r["id"] for r in rows} != expected_ids:
+        raise ValueError("invalid_case_identity")
+    return dict(version=VERSION, stage=stage, condition=condition, repeat=repeat, model=old.MODEL,
+        prompt_sha256=next(r["prompt_sha256"] for r in result["rows"] if r["condition"]==condition and r["repeat"]==repeat),
+        approved_draft_sha256=result["approved_draft_sha256"], scope_policy_sha256=result["scope_policy_sha256"],
+        rubric_sha256=result["rubric_sha256"],
+        code_sha256=result["code_sha256"], review_manifest_sha256=result["review_manifest_sha256"],
+        readiness_sha256=result["readiness_sha256"], approval_sha256=result["approval_sha256"],
+        cost_scope="generation_only", count_pricing_verified=False, count_cost_usd=None,
+        human_review_status="pending", independent_unseen_set=False, rows=rows)
+
+
+def log_result(path):
+    result = read(path)
+    receipts = []
+    for condition,repeat in sorted({(r["condition"],r["repeat"]) for r in result["rows"]}):
+        value = compact(result,condition,repeat)
+        fingerprint = digest(value)
+        payload = base64.b64encode(json.dumps(value,ensure_ascii=False).encode()).decode()
+        # Server is only reached via the existing SSH alias; no public MLflow endpoint.
+        program = '''
+import base64,json,time,urllib.request
+data=json.loads(base64.b64decode(PAYLOAD))
+def call(path,value):
+ req=urllib.request.Request('http://127.0.0.1:5000/api/2.0/mlflow/'+path,data=json.dumps(value).encode(),headers={'Content-Type':'application/json'},method='POST')
+ with urllib.request.urlopen(req,timeout=30) as f:return json.load(f)
+found=call('runs/search',{'experiment_ids':['2'],'filter':"tags.result_sha256 = 'FINGERPRINT'",'max_results':2}).get('runs',[])
+if len(found)>1:raise ValueError('duplicate fingerprint')
+if found:
+ run=found[0]['info']
+ if run['status']=='FINISHED':
+  print(json.dumps({'run_id':run['run_id'],'reused':True}));raise SystemExit(0)
+else:
+ run=call('runs/create',{'experiment_id':'2','run_name':data['version']+'-'+data['stage']+'-'+data['condition']+'-R'+str(data['repeat']),'tags':[{'key':k,'value':v} for k,v in {'jira_key':'S15P31E101-502','result_sha256':'FINGERPRINT','experiment_version':data['version'],'stage':data['stage'],'condition':data['condition'],'repeat':str(data['repeat']),'dataset_exposure':'author_exposed','mode':'live'}.items()]})['run']['info']
+now=int(time.time()*1000)
+rows=data['rows'];metrics={'cases':len(rows),'status_matches':sum(r['status']==r['expected_status'] for r in rows),'technical_errors':sum(r['status']=='error' for r in rows),'input_tokens':sum(r.get('input_tokens',0) for r in rows),'output_tokens':sum(r.get('output_tokens',0) for r in rows)}
+params={k:str(v) for k,v in data.items() if k!='rows'}
+call('runs/log-batch',{'run_id':run['run_id'],'metrics':[{'key':k,'value':v,'step':0,'timestamp':now} for k,v in metrics.items()],'params':[{'key':k,'value':v} for k,v in params.items()]})
+uri=run['artifact_uri']
+if not uri.startswith('mlflow-artifacts:/'):raise ValueError('artifact scheme')
+url='http://127.0.0.1:5000/api/2.0/mlflow-artifacts/artifacts/'+uri.split(':/',1)[1].lstrip('/')+'/evaluation-summary.json'
+req=urllib.request.Request(url,data=base64.b64decode(PAYLOAD),headers={'Content-Type':'application/json'},method='PUT')
+with urllib.request.urlopen(req,timeout=30) as f:f.read()
+with urllib.request.urlopen(url,timeout=30) as f:
+ if f.read()!=base64.b64decode(PAYLOAD):raise ValueError('artifact verification failed')
+call('runs/update',{'run_id':run['run_id'],'status':'FINISHED','end_time':int(time.time()*1000)})
+print(json.dumps({'run_id':run['run_id'],'reused':False}))
+'''.replace("PAYLOAD",repr(payload)).replace("FINGERPRINT",fingerprint)
+        response = subprocess.run(["ssh","-T","-o","BatchMode=yes","-o","ConnectTimeout=8","kkugi-data","python3 -"],
+            input=program,text=True,capture_output=True,check=True)
+        receipts.append(dict(condition=condition,repeat=repeat,**json.loads(response.stdout)))
+    receipt_path = Path(path).with_suffix('.mlflow.json')
+    if not receipt_path.exists():
+        save(receipt_path,dict(result_sha256=file_hash(path),receipts=receipts))
+    return receipts
+
+
+if __name__ == '__main__':
+    import argparse
+    p=argparse.ArgumentParser();p.add_argument('result',type=Path)
+    print(json.dumps(log_result(p.parse_args().result)))

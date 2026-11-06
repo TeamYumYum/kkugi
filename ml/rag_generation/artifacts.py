@@ -14,7 +14,10 @@ POLICY = dict(model='keyword-bm25-ko-bigram', revision='1', variant='SO',
 
 
 def read_artifact(path: Path, expected_sha256: str):
-    raw = path.read_bytes()
+    return read_artifact_bytes(path.read_bytes(), expected_sha256)
+
+
+def read_artifact_bytes(raw: bytes, expected_sha256: str):
     if hashlib.sha256(raw).hexdigest() != expected_sha256:
         raise ValueError('retrieval artifact checksum mismatch')
     value = json.loads(raw)
