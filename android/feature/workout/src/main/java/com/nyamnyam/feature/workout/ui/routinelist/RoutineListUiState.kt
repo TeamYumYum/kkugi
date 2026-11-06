@@ -8,6 +8,8 @@ import com.nyamnyam.feature.workout.data.model.WeeklyGoal
  *
  * @property goal 맨 위 주간 목표 카드(S15P31E101-358). 처음 조회 전에는 [GoalCard.Loading]이라 카드를 그리지 않는다
  * @property goalSheet 목표 선택 바텀시트. null이면 닫혀 있다
+ * @property recommendPrompt 처음 목표를 저장한 직후의 "추천받을까요?" 시트. 값은 추천에 쓸 주당 횟수다(S15P31E101-490)
+ * @property openRecommend 추천 화면으로 가라는 한 번짜리 이벤트. 값은 주당 횟수다
  */
 data class RoutineListUiState(
     val routines: List<Routine> = emptyList(),
@@ -16,10 +18,15 @@ data class RoutineListUiState(
     val notice: RoutineListNotice? = null,
     val goal: GoalCard = GoalCard.Loading,
     val goalSheet: GoalSheet? = null,
+    val recommendPrompt: Int? = null,
+    val openRecommend: Int? = null,
 )
 
-/** CONNECTION은 연결 실패(NETWORK), REFRESH_FAILED는 그 밖의 갱신 실패다. 둘 다 사본은 그대로다(D32). GONE은 편집 중 서버가 없다고 답해 돌아온 경우다(D50) */
-enum class RoutineListNotice { CONNECTION, REFRESH_FAILED, GONE }
+/**
+ * CONNECTION은 연결 실패(NETWORK), REFRESH_FAILED는 그 밖의 갱신 실패다. 둘 다 사본은 그대로다(D32). GONE은 편집 중 서버가 없다고 답해 돌아온 경우다(D50).
+ * RECOMMEND_SAVED는 추천 루틴을 저장하고 돌아온 경우다
+ */
+enum class RoutineListNotice { CONNECTION, REFRESH_FAILED, GONE, RECOMMEND_SAVED }
 
 sealed interface GoalCard {
     data object Loading : GoalCard

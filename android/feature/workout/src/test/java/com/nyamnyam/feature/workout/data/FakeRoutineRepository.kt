@@ -1,9 +1,12 @@
 package com.nyamnyam.feature.workout.data
 
+import com.nyamnyam.feature.workout.data.model.RecommendedRoutineChoice
 import com.nyamnyam.feature.workout.data.model.Routine
 import com.nyamnyam.feature.workout.data.model.RoutineDraft
 import com.nyamnyam.feature.workout.data.model.RoutineExercise
+import com.nyamnyam.feature.workout.data.model.RoutineRecommendation
 import com.nyamnyam.feature.workout.data.model.SetTarget
+import com.nyamnyam.feature.workout.data.model.WorkoutStyle
 
 /**
  * ViewModel 단위 테스트에서 생성자로 넘기는 루틴 Repository 대역(Hilt 없이, ADR-06).
@@ -68,6 +71,31 @@ class FakeRoutineRepository(
         beforeWrite()
         writeError?.let { throw it }
         routines.removeAll { it.id == id }
+    }
+
+    var recommendation: RoutineRecommendation? = null
+    var recommendationError: Exception? = null
+    val recommendationCalls = mutableListOf<Pair<Int, WorkoutStyle>>()
+    var saveRecommendedError: Exception? = null
+    val savedChoices = mutableListOf<List<RecommendedRoutineChoice>>()
+    var beforeSaveRecommended: suspend () -> Unit = {}
+
+    override suspend fun getRecommendation(
+        timesPerWeek: Int,
+        style: WorkoutStyle,
+    ): RoutineRecommendation {
+        recommendationCalls += timesPerWeek to style
+        recommendationError?.let { throw it }
+        return recommendation ?: error("추천 응답 미설정")
+    }
+
+    override suspend fun saveRecommendedRoutines(choices: List<RecommendedRoutineChoice>): List<Routine> {
+        savedChoices += choices
+        beforeSaveRecommended()
+        saveRecommendedError?.let { throw it }
+        val saved = choices.map { Routine(id = nextId++, name = it.key, exercises = emptyList()) }
+        routines += saved
+        return saved
     }
 
     private fun RoutineDraft.toRoutine(id: Long) =

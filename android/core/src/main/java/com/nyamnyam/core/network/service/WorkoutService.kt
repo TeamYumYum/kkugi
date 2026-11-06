@@ -2,6 +2,7 @@ package com.nyamnyam.core.network.service
 
 import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineListResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseRoutineRecommendationResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseVoid
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordDetailResponse
@@ -9,6 +10,7 @@ import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordListRes
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutScheduleListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutScheduleResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutSessionUploadResponse
+import com.nyamnyam.core.network.generated.model.RoutineRecommendationSaveRequest
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleCreateRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleMoveRequest
@@ -69,6 +71,26 @@ interface WorkoutService {
     suspend fun deleteRoutine(
         @Path("routineId") routineId: Long,
     ): Response<ApiResponseVoid>
+
+    /**
+     * 주당 횟수와 운동 방식([style]: FULL_BODY·SPLIT)으로 추천 묶음을 받는다. 건강 목표는 서버가 프로필에서 읽는다(REQ-WORKOUT-32).
+     * 오류: INVALID_INPUT 400(횟수 1-7 밖, 모르는 방식), UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403
+     */
+    @GET("api/v1/routine-recommendations")
+    suspend fun previewRoutineRecommendation(
+        @Query("timesPerWeek") timesPerWeek: Int,
+        @Query("style") style: String,
+    ): Response<ApiResponseRoutineRecommendationResponse>
+
+    /**
+     * 고른 추천 루틴을 새 루틴으로 모두 저장하거나 하나도 저장하지 않는다. 200, 응답은 이번에 만든 루틴만이다.
+     * 멱등 키가 없어 자동 재시도하지 않는다(API 규약 7장). 응답이 유실되면 루틴 목록으로 확인한다.
+     * 오류: INVALID_INPUT 400(구조·개수), WORKOUT_ROUTINE_INVALID 400(키·자리), WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE 400(없거나 꺼진 운동)
+     */
+    @POST("api/v1/routine-recommendations/routines")
+    suspend fun saveRecommendedRoutines(
+        @Body body: RoutineRecommendationSaveRequest,
+    ): Response<ApiResponseRoutineListResponse>
 
     /**
      * 끝난 운동 기록을 올린다. 새 기록은 201, 같은 clientUuid·같은 내용의 재전송은 200이다(API 규약 7장). 백그라운드 전송만 부른다(S15P31E101-100).

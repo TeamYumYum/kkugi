@@ -6,15 +6,27 @@ import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.apiCall
 import com.nyamnyam.core.network.apiCallUnit
+import com.nyamnyam.core.network.generated.model.RecommendedExerciseResponse
+import com.nyamnyam.core.network.generated.model.RecommendedExerciseSaveRequest
+import com.nyamnyam.core.network.generated.model.RecommendedRoutineSaveRequest
 import com.nyamnyam.core.network.generated.model.RoutineExerciseResponse
+import com.nyamnyam.core.network.generated.model.RoutineRecommendationResponse
+import com.nyamnyam.core.network.generated.model.RoutineRecommendationSaveRequest
 import com.nyamnyam.core.network.generated.model.RoutineResponse
 import com.nyamnyam.core.network.service.WorkoutService
+import com.nyamnyam.feature.workout.data.model.BodyPart
+import com.nyamnyam.feature.workout.data.model.HealthGoal
+import com.nyamnyam.feature.workout.data.model.RecommendedExercise
+import com.nyamnyam.feature.workout.data.model.RecommendedRoutine
+import com.nyamnyam.feature.workout.data.model.RecommendedRoutineChoice
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.Routine
 import com.nyamnyam.feature.workout.data.model.RoutineDraft
 import com.nyamnyam.feature.workout.data.model.RoutineExercise
+import com.nyamnyam.feature.workout.data.model.RoutineRecommendation
 import com.nyamnyam.feature.workout.data.model.SetTarget
 import com.nyamnyam.feature.workout.data.model.WeightType
+import com.nyamnyam.feature.workout.data.model.WorkoutStyle
 import com.nyamnyam.feature.workout.data.model.toRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -107,6 +119,35 @@ class DefaultRoutineRepository
             applyWrite(memberId, started) { dao.deleteById(it, id) }
         }
 
+        override suspend fun getRecommendation(
+            timesPerWeek: Int,
+            style: WorkoutStyle,
+        ): RoutineRecommendation =
+            apiCall({ service.previewRoutineRecommendation(timesPerWeek, style.name) }) { it.data }.toRecommendation()
+
+        override suspend fun saveRecommendedRoutines(choices: List<RecommendedRoutineChoice>): List<Routine> {
+            val memberId = currentMember.currentMemberId()
+            val started = lock.withLock { signOutGeneration }
+            val request =
+                RoutineRecommendationSaveRequest(
+                    choices.map { routine ->
+                        RecommendedRoutineSaveRequest(
+                            key = routine.key,
+                            exercises =
+                                routine.exercises.map {
+                                    RecommendedExerciseSaveRequest(
+                                        slot = it.slot,
+                                        exerciseId = it.exerciseId,
+                                    )
+                                },
+                        )
+                    },
+                )
+            val items = apiCall({ service.saveRecommendedRoutines(request) }) { it.data }.items
+            applyWrite(memberId, started) { member -> items.forEach { dao.upsert(it.toEntity(member)) } }
+            return items.map { it.toRoutine() }
+        }
+
         /**
          * 로그아웃·탈퇴 정리(Workout 정리기)가 부른다. 세대를 올린 뒤 사본을 모두 지운다. 정리 전에 출발한 갱신·쓰기의 응답은 늦게 와도,
          * 같은 회원이 그사이 다시 로그인했어도 버려진다(S15P31E101-393 리뷰 C)
@@ -167,6 +208,46 @@ class DefaultRoutineRepository
             const val ROUTINE_NOT_FOUND = "WORKOUT_ROUTINE_NOT_FOUND"
         }
     }
+
+/** 계약에 부위가 늘면 컴파일되지 않게 `when`으로 옮긴다(리뷰 F5). 앱이 모르는 값을 건너뛰는 처리는 S15P31E101-518이 맡는다 */
+private fun RecommendedExerciseResponse.BodyPart.toBodyPart() =
+    when (this) {
+        RecommendedExerciseResponse.BodyPart.LOWER_BODY -> BodyPart.LOWER_BODY
+        RecommendedExerciseResponse.BodyPart.BACK -> BodyPart.BACK
+        RecommendedExerciseResponse.BodyPart.CHEST -> BodyPart.CHEST
+        RecommendedExerciseResponse.BodyPart.SHOULDER -> BodyPart.SHOULDER
+        RecommendedExerciseResponse.BodyPart.ARM -> BodyPart.ARM
+        RecommendedExerciseResponse.BodyPart.CORE -> BodyPart.CORE
+        RecommendedExerciseResponse.BodyPart.CARDIO -> BodyPart.CARDIO
+    }
+
+/** 생성 DTO를 화면용 모델로 바꾼다. enum은 `when`이 빠짐없이 대응한다 */
+private fun RoutineRecommendationResponse.toRecommendation() =
+    RoutineRecommendation(
+        style =
+            when (style) {
+                RoutineRecommendationResponse.Style.FULL_BODY -> WorkoutStyle.FULL_BODY
+                RoutineRecommendationResponse.Style.SPLIT -> WorkoutStyle.SPLIT
+            },
+        healthGoal =
+            when (healthGoal) {
+                RoutineRecommendationResponse.HealthGoal.LOSE -> HealthGoal.LOSE
+                RoutineRecommendationResponse.HealthGoal.MAINTAIN -> HealthGoal.MAINTAIN
+                RoutineRecommendationResponse.HealthGoal.GAIN -> HealthGoal.GAIN
+            },
+        routines =
+            routines.map { routine ->
+                RecommendedRoutine(
+                    key = routine.key,
+                    name = routine.name,
+                    timesPerWeek = routine.timesPerWeek,
+                    exercises =
+                        routine.exercises.map {
+                            RecommendedExercise(it.slot, it.exerciseId, it.nameKo, it.bodyPart.toBodyPart())
+                        },
+                )
+            },
+    )
 
 /** 생성 DTO를 화면용 모델로 바꾼다. enum은 `when`이 빠짐없이 대응하므로 계약에 값이 추가되면 컴파일되지 않는다 */
 private fun RoutineResponse.toRoutine() =

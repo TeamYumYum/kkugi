@@ -1,7 +1,9 @@
 package com.nyamnyam.feature.workout.ui.routinelist
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,6 +22,9 @@ import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GButtonTone
 import com.nyamnyam.designsystem.g.GCallout
+import com.nyamnyam.designsystem.g.GIcon
+import com.nyamnyam.designsystem.g.GSheet
+import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.ui.g.GWorkoutListItem
@@ -39,6 +44,9 @@ fun GRoutineListScreen(
     onGoalSelected: (Int) -> Unit = {},
     onGoalSave: () -> Unit = {},
     onGoalSheetDismissed: () -> Unit = {},
+    onOpenRecommend: () -> Unit = {},
+    onRecommendPromptAccept: () -> Unit = {},
+    onRecommendPromptDismiss: () -> Unit = {},
 ) {
     val spacing = GTheme.spacing
     Column(modifier = modifier.fillMaxSize().background(GTheme.colors.background)) {
@@ -76,6 +84,7 @@ fun GRoutineListScreen(
                                     RoutineListNotice.CONNECTION -> R.string.routine_list_connection_failed
                                     RoutineListNotice.REFRESH_FAILED -> R.string.routine_list_refresh_failed
                                     RoutineListNotice.GONE -> R.string.routine_list_gone
+                                    RoutineListNotice.RECOMMEND_SAVED -> R.string.routine_list_recommend_saved
                                 },
                             ),
                         modifier = Modifier.padding(horizontal = spacing.gutter, vertical = spacing.small),
@@ -111,6 +120,18 @@ fun GRoutineListScreen(
                         )
                     }
             }
+            // 목표를 읽은 뒤에만 보인다. 목표가 없으면 목표 시트를 먼저 연다(S15P31E101-490)
+            if (uiState.goal is GoalCard.Loaded) {
+                item(key = "recommend") {
+                    GWorkoutListItem(
+                        title = stringResource(R.string.routine_recommend_open),
+                        prefix = { GIcon("bolt", null, tint = GTheme.colors.primaryInk) },
+                        showChevron = true,
+                        onClick = onOpenRecommend,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
         }
         KkugiBottomCta {
             GButton(
@@ -123,6 +144,20 @@ fun GRoutineListScreen(
     }
     uiState.goalSheet?.let { sheet ->
         WeeklyGoalSheet(sheet = sheet, onSelect = onGoalSelected, onSave = onGoalSave, onDismiss = onGoalSheetDismissed)
+    }
+    uiState.recommendPrompt?.let { times ->
+        GSheet(onDismiss = onRecommendPromptDismiss, title = stringResource(R.string.routine_recommend_prompt_title, times)) {
+            GText(stringResource(R.string.routine_recommend_prompt_body), color = GTheme.colors.muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small)) {
+                GButton(
+                    stringResource(R.string.routine_recommend_prompt_later),
+                    onRecommendPromptDismiss,
+                    Modifier.weight(1f),
+                    tone = GButtonTone.Neutral,
+                )
+                GButton(stringResource(R.string.routine_recommend_prompt_accept), onRecommendPromptAccept, Modifier.weight(1f))
+            }
+        }
     }
 }
 

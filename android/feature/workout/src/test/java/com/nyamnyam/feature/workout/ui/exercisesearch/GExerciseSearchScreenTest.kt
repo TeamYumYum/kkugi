@@ -41,6 +41,32 @@ class GExerciseSearchScreenTest {
         assertEquals(listOf(42L), selected)
     }
 
+    /** 플랜 S15P31E101-490 T15. 부위가 고정이면 부위 칩이 없고 유산소 안내가 보인다 */
+    @Test
+    fun lockedBodyPartHidesChips() {
+        composeRule.setContent {
+            GTheme {
+                GExerciseSearchScreen(
+                    ExerciseSearchUiState(
+                        bodyPart = BodyPart.CARDIO,
+                        bodyPartLocked = true,
+                        isLoading = false,
+                        hasCatalog = true,
+                        exercises = emptyList(),
+                    ),
+                    onBack = {},
+                    onKeywordChanged = {},
+                    onBodyPartSelected = {},
+                    onRefresh = {},
+                    onExerciseSelected = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("전체").assertDoesNotExist()
+        composeRule.onNodeWithText("유산소").assertDoesNotExist()
+        composeRule.onNodeWithText("유산소 자리는 유산소 운동으로만 바꿀 수 있어요", substring = true).assertExists()
+    }
+
     /** 플랜 S15P31E101-487의 T10. 칩 줄은 가로로 넘기므로 끝에 있는 유산소 칩까지 넘겨서 누른다 */
     @Test
     fun cardioChipShown() {
