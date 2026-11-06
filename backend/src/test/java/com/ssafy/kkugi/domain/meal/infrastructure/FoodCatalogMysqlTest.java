@@ -64,12 +64,16 @@ class FoodCatalogMysqlTest {
         try (Connection connection =
                 DriverManager.getConnection(System.getenv("FOOD_CATALOG_MYSQL_URL"), "root", "")) {
             for (String keyword : List.of("닭가슴살", "목살", "달걀", "쌀밥")) {
+                String source = List.of("달걀", "쌀밥").contains(keyword) ? "MFDS_FOOD" : "RDA_FCT";
                 assertThat(
                                 scalar(
                                         connection,
                                         "SELECT COUNT(*) FROM food WHERE is_active=1 AND name LIKE '%"
                                                 + keyword
-                                                + "%' AND kcal_per_100g IS NOT NULL"
+                                                + "%' AND catalog_source='"
+                                                + source
+                                                + "'"
+                                                + " AND kcal_per_100g IS NOT NULL"
                                                 + " AND carbohydrate_g_per_100g IS NOT NULL"
                                                 + " AND protein_g_per_100g IS NOT NULL"
                                                 + " AND fat_g_per_100g IS NOT NULL"
@@ -77,6 +81,23 @@ class FoodCatalogMysqlTest {
                                                 + " AND protein_g_per_100g>=0 AND fat_g_per_100g>=0"))
                         .as("검색어 %s의 영양이 있는 음식", keyword)
                         .isPositive();
+            }
+            for (List<String> expected :
+                    List.of(
+                            List.of("닭가슴살", "I008000D029g"),
+                            List.of("닭가슴살", "I008000D029b"),
+                            List.of("목살", "I014000D139g"))) {
+                assertThat(
+                                scalar(
+                                        connection,
+                                        "SELECT COUNT(*) FROM food WHERE is_active=1 AND catalog_source='RDA_FCT'"
+                                                + " AND source_id='"
+                                                + expected.get(1)
+                                                + "' AND name LIKE '%"
+                                                + expected.get(0)
+                                                + "%'"))
+                        .as("새 국가표준 식품코드 %s의 검색", expected.get(1))
+                        .isEqualTo(1);
             }
             long mfdsCount =
                     scalar(
@@ -87,7 +108,7 @@ class FoodCatalogMysqlTest {
                             connection,
                             "SELECT COUNT(*) FROM food WHERE catalog_source='RDA_FCT' AND is_active=1");
             assertThat(mfdsCount).isEqualTo(2554);
-            assertThat(fctCount).isEqualTo(1909);
+            assertThat(fctCount).isEqualTo(1906);
             long initialCount = scalar(connection, "SELECT COUNT(*) FROM food WHERE is_active=1");
             assertThat(initialCount).isGreaterThan(0);
             long id =

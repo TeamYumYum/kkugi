@@ -94,6 +94,50 @@ class FoodRepositoryTest {
                 .containsExactly("밥0", "밥1", "밥2");
     }
 
+    @Test
+    void 국가표준은_두_추천_후보에서_제외하고_식약처와_출처_미지정은_남긴다() {
+        Food fct = foodRepository.save(food("FCT-TEST", "합성식품", true));
+        Food mfds = foodRepository.save(food("MFDS-TEST", "합성음식", true));
+        Food legacy = foodRepository.save(food("LEGACY-TEST", "기존음식", true));
+        entityManager.flush();
+        setSource(fct, "RDA_FCT");
+        setSource(mfds, "MFDS_FOOD");
+
+        assertThat(foodRepository.findNutritionCandidates(0, 1, 0, 50, PageRequest.of(0, 2)))
+                .extracting(Food::getId)
+                .containsExactly(mfds.getId(), legacy.getId());
+        assertThat(
+                        foodRepository.findBalancedCandidates(
+                                new BigDecimal("0.4"),
+                                new BigDecimal("0.3"),
+                                new BigDecimal("0.3"),
+                                50,
+                                PageRequest.of(0, 2)))
+                .extracting(Food::getId)
+                .containsExactly(mfds.getId(), legacy.getId());
+    }
+
+    @Test
+    void 국가표준도_검색과_사진_이름_매칭에서_계속_찾는다() {
+        Food fct = foodRepository.save(food("FCT-SEARCH", "합성닭가슴살", true));
+        entityManager.flush();
+        setSource(fct, "RDA_FCT");
+        assertThat(foodRepository.search("%닭가슴살%", PageRequest.of(0, 20)))
+                .extracting(Food::getId)
+                .containsExactly(fct.getId());
+        assertThat(foodRepository.findByActiveTrueAndNameIn(List.of(fct.getName())))
+                .extracting(Food::getId)
+                .containsExactly(fct.getId());
+    }
+
+    private void setSource(Food food, String source) {
+        entityManager
+                .createNativeQuery("UPDATE food SET catalog_source=:source WHERE id=:id")
+                .setParameter("source", source)
+                .setParameter("id", food.getId())
+                .executeUpdate();
+    }
+
     /** escaped는 이미 이스케이프한 소문자 검색어다. */
     private List<String> search(String escaped) {
         entityManager.flush();

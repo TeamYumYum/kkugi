@@ -187,17 +187,39 @@ def read_serving_rules(path: Path) -> list[dict]:
     return rows
 
 
-def food_state(name: str) -> str:
+def food_items(name: str) -> list[str]:
     while re.search(r"\([^()]*\)", name):
         name = re.sub(r"\([^()]*\)", "", name)
-    return name.split(",")[-1].strip()
+    return [part.strip() for part in name.split(",")]
+
+
+def food_state(name: str) -> str:
+    return food_items(name)[-1]
+
+
+def raw_fct_reason(name: str, group: str) -> str | None:
+    items = food_items(name)
+    cooked_states = {"삶은것", "데친것", "구운것", "찐것", "볶은것", "튀긴것", "밥", "죽",
+                     "부침", "부친것", "조리후", "끓인것", "중탕", "수란", "익힌것", "삶아서말린것"}
+    cooked = any(re.sub(r"\s", "", part) in cooked_states for part in items)
+    if not cooked and "냉동" in items and group in ("육류 및 그 제품", "어패류 및 그 제품"):
+        return "frozen_raw"
+    if not cooked and "생것" in items and group not in ("과일류", "채소류"):
+        return "raw_ingredient"
+    return None
 
 
 def apply_serving(item: dict, rules: list[dict], source: str) -> None:
+    if source == FCT_SOURCE and item.get("food_group") == "주류":
+        return
+    large_nonbrand = False
+    category_only = False
     if source == SOURCE:
         weight = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)g", item.get("source_weight", ""))
         number = Decimal(weight[1]) if weight else None
-        reference_100g = item["source_id"].startswith("D3") and number == 100
+        reference_100g = number == 100
+        large_nonbrand = number is not None and number > 1000 and not item["source_id"].startswith("D2")
+        category_only = reference_100g or large_nonbrand
         meal_kit = "간편조리세트" in item["name"]
         if number is not None and number > 1000 and item["source_id"].startswith("D2"):
             rounded = (number / 2).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
@@ -207,7 +229,7 @@ def apply_serving(item: dict, rules: list[dict], source: str) -> None:
             item["serving_basis"] = {"대상": BRAND_HALF_BASIS, "근거문서": "팀 가정(공식 근거 없음)",
                                      "근거위치": "2026-11-06 사용자 결정", "원본값": item["source_weight"]}
             return
-        if number is not None and not reference_100g and not meal_kit:
+        if number is not None and not reference_100g and not meal_kit and not large_nonbrand:
             if not 1 <= number <= 5000:
                 raise CatalogError("Source serving outside DB range: " + item["source_id"])
             rounded = number.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
@@ -222,7 +244,7 @@ def apply_serving(item: dict, rules: list[dict], source: str) -> None:
         exact = target == "FCT:code:" + item["source_id"]
         group = target == "FCT:group:" + item.get("food_group", "") + ":" + food_state(item.get("official_name", ""))
         prefix = target.startswith("MFDS:prefix:") and item["source_id"].startswith(target.split(":", 2)[2])
-        pattern = target.startswith("MFDS:name:") and re.search(target.split(":", 2)[2], item["name"]) is not None
+        pattern = not category_only and target.startswith("MFDS:name:") and re.search(target.split(":", 2)[2], item["name"]) is not None
         fct_pattern = False
         if target.startswith("FCT:pattern:"):
             _, _, food_group, expression = target.split(":", 3)
@@ -238,15 +260,20 @@ def apply_serving(item: dict, rules: list[dict], source: str) -> None:
         if rule["serving_grams"]:
             item["serving_grams"] = int(rule["serving_grams"])
             item["serving_basis"] = {k: v for k, v in rule.items() if k != "serving_grams" and v}
+            if large_nonbrand:
+                portions = int((number / item["serving_grams"]).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+                item["serving_basis"]["환산"] = (
+                    f"원본 {item['source_weight']}을 1인분 {item['serving_grams']}g으로 나눔(약 {portions}인분)")
+                item["serving_basis"]["원본값"] = item["source_weight"]
 
 
-def nutrition_anomalies(item: dict) -> list[str]:
+def nutrition_anomalies(item: dict, *, skip_energy_check: bool = False) -> list[str]:
     values = [Decimal(n) for n in item["nutrition"]]
     reasons = []
     if sum(values[1:]) > 100:
         reasons.append("macro_sum_over_100g")
     calculated = 4 * values[1] + 4 * values[2] + 9 * values[3]
-    if abs(values[0] - calculated) > max(Decimal(20), values[0] * Decimal("0.2")):
+    if not skip_energy_check and abs(values[0] - calculated) > max(Decimal(20), values[0] * Decimal("0.2")):
         reasons.append("energy_difference")
     return reasons
 
@@ -330,8 +357,8 @@ def process_fct(rows: list[dict], names: dict, existing_names: list[str], rules:
         reason = None
         if "가루" in name:
             reason = "powder"
-        elif food_state(name) == "생것" and not any(g in group for g in ("과일류", "채소류")):
-            reason = "raw_ingredient"
+        else:
+            reason = raw_fct_reason(name, group)
         display = mapping["화면이름"] if mapping else name
         if mapping:
             mapped += 1
@@ -342,7 +369,7 @@ def process_fct(rows: list[dict], names: dict, existing_names: list[str], rules:
         item, invalid = normalize(mock)
         reason = reason or invalid
         if not reason:
-            anomalies = nutrition_anomalies(item)
+            anomalies = nutrition_anomalies(item, skip_energy_check=group == "주류")
             if anomalies:
                 reason = "nutrition_anomaly"
                 warnings.extend({"source_id": row["source_id"], "reason": r} for r in anomalies)

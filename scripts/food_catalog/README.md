@@ -125,10 +125,13 @@ SELECT name FROM food WHERE catalog_source='MFDS_FOOD';
 국가표준 원본에는 다음 규칙을 적용한다.
 
 - 이름에 `가루`가 있으면 제외한다.
-- 괄호를 제거한 이름의 마지막 쉼표 항목이 `생것`이면 재료의 생것으로 판단한다.
+- 괄호를 제거한 이름 항목 중 하나라도 `생것`이고 조리 상태 항목이 없으면 재료의 생것으로 판단한다.
+- 삶은것·데친것·구운것·찐것·볶은것·튀긴것·밥·죽·부침·조리후·끓인것 등이 함께 있으면 유지한다.
+- 육류·어패류에 `냉동` 항목이 있고 조리 상태가 없으면 `frozen_raw`로 제외한다.
 - 과일류와 채소류의 생것은 포함한다. 버섯류와 해조류는 이 예외에 해당하지 않으므로 생것을 제외한다.
 - 말린것, 조미료, 유지류, 주류에는 별도의 제외 규칙을 적용하지 않는다.
-- 영양 결측과 이상치는 식약처와 같은 기준으로 제외한다. `Tr`, `-`, 괄호로 표시된 영양값은 수치로 추정하지 않는다.
+- 영양 결측과 이상치는 식약처와 같은 기준으로 제외한다. 주류는 열량 검산만 예외로 둔다.
+- 주류의 결측·범위·영양소 합계 검사는 유지한다. `Tr`, `-`, 괄호로 표시된 영양값은 수치로 추정하지 않는다.
 - 엑셀의 실수 저장 오차는 0.01 단위에서 차이가 `0.000000001` 이하일 때만 복원한다.
 
 품종·재배 변형은 식품코드와 공식 이름으로 묶는다. 대상은 곡류·감자·콩·견과·채소·버섯·과일이다.
@@ -149,18 +152,24 @@ SELECT name FROM food WHERE catalog_source='MFDS_FOOD';
 이름은 Unicode NFKC와 소문자로 정규화한 뒤 문자·숫자만 남겨 비교한다.
 기존 식약처 이름과 같으면 제외한다. 화면 이름은 Java 문자열 길이 기준 50자 이하로 제한한다.
 1단계 초안의 기존 음식 대응은 저장소 seed의 이름으로 확인했다. 로컬 DB와의 대조는 별도로 필요하다.
+이름 대응표에 있어도 영양 규칙으로 빠지는 행이 있다. 백미미음(`A012000A039a`)과 현미미음(`A012000A069a`)이 해당한다.
+두 행은 괄호로 표시된 영양값을 포함하므로 `invalid_nutrition`으로 제외한다. 이름 대응표는 그대로 보존한다.
 
 `serving_rules.csv`는 조사 초안에 사용자가 승인한 1인분 결정을 반영한 규칙표다.
 식약처 음식은 음식별 원본 `숫자g` 중량을 우선한다. 근거는 `serving_basis`에 `원본 식품중량`으로 남긴다.
 소수 중량은 정수 g으로 반올림하고 0.5는 올린다. 근거는 `원본 식품중량(반올림)`으로 남긴다.
 원본 문자열은 `source_metadata.source_weight`와 `serving_basis`의 `원본값`에 그대로 보존한다.
-외식 `D3xx`의 100g 행은 100g 기준 표기이므로 규칙표를 쓴다.
+식약처 모든 분류(D1·D2·D3)의 원본 중량이 100g이면 분류 대표값을 쓴다.
+이 경우에는 이름 규칙을 적용하지 않는다. 분류 대표값이 없으면 NULL로 둔다.
 이름에 `간편조리세트`가 있거나 원본 중량이 비었거나 g 단위가 아니어도 규칙표를 쓴다.
 브랜드 `D2xx`의 원본 중량이 1,000g을 넘으면 원본의 절반을 정수 g으로 반올림한다. 0.5는 올린다.
-이 규칙은 다른 1인분 규칙보다 먼저 적용한다. 1,000g 이하와 다른 분류에는 적용하지 않는다.
+브랜드 절반 규칙은 다른 1인분 규칙보다 먼저 적용한다. 1,000g 이하에는 이 절반 규칙을 적용하지 않는다.
 원본 문자열은 보존한다. 근거는 `원본 식품중량의 절반(팀 가정, 공식 근거 없음, 2026-11-06 결정)`으로 남긴다.
 이 값은 공식 제공량이 아니라 검토 후 승인한 팀 가정이다.
-면류에는 별도 상한을 두지 않는다. DB의 공통 범위는 1~5,000g이다.
+비브랜드의 원본 중량이 1,000g을 넘으면 이름 규칙 대신 분류 대표값을 쓴다.
+대표값이 없으면 NULL로 두고 원본 문자열만 남긴다.
+근거에는 `원본 {원본}g을 1인분 {대표값}g으로 나눔(약 {인분수}인분)`을 남긴다.
+인분 수는 원본 무게를 대표값으로 나눈 뒤 반올림하며 0.5는 올린다. DB의 공통 범위는 1~5,000g이다.
 
 분류 대표값은 국·탕 400g, 찌개·전골 300g, 죽 400g이다. 이 값은 가정식 한 그릇 기준이다.
 국가표준의 구운것·삶은것·튀긴것·찐것 등 조리된 고기·생선에는 200g을 적용한다.
@@ -172,7 +181,8 @@ SELECT name FROM food WHERE catalog_source='MFDS_FOOD';
 조사 초안의 근거 문서·위치·비고를 보존한다. 승인으로 바꾼 값에는 결정과 적용 이유를 적는다.
 `근거순위`는 표시기준 ①, 영양소 섭취기준 ②, 식약처 음식 중량 집계 ③을 뜻한다.
 `우선순위`는 규칙이 겹칠 때 적용할 순서이며 숫자가 작을수록 앞선다.
-원본 중량을 쓸 수 없으면 이름 규칙을 분류 규칙보다 우선한다.
+원본이 빈값·g 이외 단위이거나 간편조리세트이면 이름 규칙을 분류 규칙보다 우선한다.
+100g 표기와 1,000g 초과 비브랜드는 분류 규칙만 적용한다.
 국가표준에서는 조리된 고기·생선 규칙이 생고기 기준보다 우선한다.
 비어 있는 `serving_grams`는 해당 규칙의 대상을 NULL로 유지한다.
 테스트용 기존 4열 형식도 지원한다.
@@ -196,7 +206,7 @@ SELECT name FROM food WHERE catalog_source='MFDS_FOOD';
 식약처 원본을 지정하지 않은 국가표준 단독 실행은 검사 모드에서만 허용한다.
 이때는 `--existing-mfds-names`도 필수다. 두 번 생성한 SQL이 같은지 확인한 뒤 저장소 seed로 복사한다.
 
-아래 MySQL 실험에서는 두 원본을 합쳐 생성한 외부 폴더 이름을 `snapshot-544-stage3`로 사용한다.
+아래 MySQL 실험에서는 두 원본을 합쳐 생성한 외부 폴더 이름을 `snapshot-544-stage4-final`로 사용한다.
 식약처 단독 스냅샷은 두 출처를 검사하는 테스트에 사용할 수 없다.
 
 검토 결과는 저장소 밖 `C:/Users/SSAFY/food-catalog-work/review/`에 둔다.
@@ -211,7 +221,7 @@ SELECT name FROM food WHERE catalog_source='MFDS_FOOD';
 내용이 같으면 다시 적용하지 않는다. 로컬 compose MySQL도 다음 기동 때 같은 데이터가 들어간다.
 
 ```powershell
-Copy-Item "$catalogRoot/snapshot-544-stage3/R__meal_food_seed.sql" backend/src/main/resources/db/migration/R__meal_food_seed.sql
+Copy-Item "$catalogRoot/snapshot-544-stage4-final/R__meal_food_seed.sql" backend/src/main/resources/db/migration/R__meal_food_seed.sql
 ```
 
 S15P31E101-246 때 안내한 `--spring.flyway.locations=…,filesystem:<스냅샷>` 인자로 띄우던 환경은 그 인자를 뺀다.
@@ -250,29 +260,35 @@ python -m unittest scripts.food_catalog.test_preprocess -v
 ./backend/gradlew.bat -p backend build
 ```
 
+`FoodCatalogSeedTest`는 식약처 2,554행의 식품코드·이름·영양·업체명을 정렬한 SHA-256 지문을 검사한다.
+원본 행을 테스트 파일에 복사하지 않고 보존 범위를 확인한다. 1인분과 메타데이터는 이 지문에서 제외한다.
+
 MySQL 실험은 별도 컨테이너의 지정 DB에서만 실행한다. 기존 개발 DB를 지우지 않는다.
 
 ```powershell
-docker run --detach --name kkugi-food-catalog-544-stage3-mysql --publish 127.0.0.1:13346:3306 --env MYSQL_ALLOW_EMPTY_PASSWORD=yes --env MYSQL_DATABASE=food_catalog_246 mysql:8.4
+docker run --detach --name kkugi-food-catalog-544-stage4-mysql --publish 127.0.0.1:13346:3306 --env MYSQL_ALLOW_EMPTY_PASSWORD=yes --env MYSQL_DATABASE=food_catalog_246 mysql:8.4
 $env:FOOD_CATALOG_MYSQL_URL = 'jdbc:mysql://127.0.0.1:13346/food_catalog_246?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false'
 # FOOD_CATALOG_SQL을 비우면 커밋된 db/migration/R__meal_food_seed.sql로 실험한다. 새로 생성한 파일을 커밋 전에 볼 때만 지정한다.
-# $env:FOOD_CATALOG_SQL = "$catalogRoot/snapshot-544-stage3/R__meal_food_seed.sql"
+# $env:FOOD_CATALOG_SQL = "$catalogRoot/snapshot-544-stage4-final/R__meal_food_seed.sql"
 # 같은 원본에서 일반 김밥 행 한 개만 뺀 실험용 SQL을 별도로 만든다.
 @'
 import json, sys
 from pathlib import Path
 from scripts.food_catalog.preprocess import render_sql
 root = Path(sys.argv[1])
-rows = json.loads((root / 'snapshot-544-stage3/foods.json').read_text(encoding='utf-8'))
-report = json.loads((root / 'snapshot-544-stage3/report.json').read_text(encoding='utf-8'))
+rows = json.loads((root / 'snapshot-544-stage4-final/foods.json').read_text(encoding='utf-8'))
+report = json.loads((root / 'snapshot-544-stage4-final/report.json').read_text(encoding='utf-8'))
 rows = [r for r in rows if not (r['name'] == '\uae40\ubc25' and r['brand_name'] is None)]
-(root / 'snapshot-without-gimbap-stage3.sql').write_text(render_sql(rows, report['source_sha256'], report['fct']['source_sha256']), encoding='utf-8')
+(root / 'snapshot-without-gimbap-stage4.sql').write_text(render_sql(rows, report['source_sha256'], report['fct']['source_sha256']), encoding='utf-8')
 '@ | python - $catalogRoot
-$env:FOOD_CATALOG_NEXT_SQL = "$catalogRoot/snapshot-without-gimbap-stage3.sql"
+$env:FOOD_CATALOG_NEXT_SQL = "$catalogRoot/snapshot-without-gimbap-stage4.sql"
 ./backend/gradlew.bat -p backend test --tests '*FoodCatalogMysqlTest'
 ```
 
 실험은 빈 지정 DB에만 실행한다. 전체 적재·재적용·김밥 비활성화·식사 FK 보존·고의 제약 위반 롤백·복구를 검증한다.
 테스트는 커밋된 seed를 뺀 마이그레이션 사본에 실험용 seed 하나만 더해 Flyway를 돌린다. 같은 이름의 반복 마이그레이션이 둘이면 Flyway가 거부하기 때문이다.
 테스트 fixture에는 다운로드한 음식 데이터가 포함되지 않는다. 신규 후보의 양은 사진에서 추정하지 않는다.
-검증된 제공량이 없으면 계산 기준인 100g을 수정 가능한 입력 기본값으로 사용한다.
+음식 목록의 1인분이 없으면 계산 기준인 100g을 수정 가능한 입력 기본값으로 사용한다.
+
+추천 후보는 식약처(`MFDS_FOOD`)와 기존 출처 미지정 행만 사용한다. 국가표준의 단일 재료가 완성 음식 추천을 대체하지 않도록 한다.
+검색과 사진 인식 이름 매칭에서는 국가표준도 계속 제공한다.

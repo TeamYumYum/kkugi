@@ -267,8 +267,33 @@ class FctTest(unittest.TestCase):
                  ("해조류", "미역, 생것"), ("두류", "콩, 말린것"), ("어패류 및 그 제품", "생선, 생것, 소금첨가")]
         rows = [fct_food(str(i), name, group) for i, (group, name) in enumerate(cases)]
         selected, report = catalog.process_fct(rows, {}, [], [])
-        self.assertEqual({r["source_id"] for r in selected}, {"0", "1", "2", "3", "4", "7", "8", "11", "12"})
-        self.assertEqual(report["exclusions"], {"powder": 1, "raw_ingredient": 3})
+        self.assertEqual({r["source_id"] for r in selected}, {"0", "1", "2", "3", "4", "7", "8", "11"})
+        self.assertEqual(report["exclusions"], {"powder": 1, "raw_ingredient": 4})
+
+    def test_t2_raw_item_anywhere_and_frozen_raw_preserve_cooked_and_fruit_vegetable(self):
+        rows = [fct_food("R", "합성생선, 생것, 소금첨가", "어패류 및 그 제품"),
+                fct_food("F", "합성고기, 냉동", "육류 및 그 제품"),
+                fct_food("FF", "합성생선, 냉동", "어패류 및 그 제품"),
+                fct_food("C", "우동면, 생것, 삶은것", "곡류 및 그 제품"),
+                fct_food("FC", "합성고기, 냉동, 구운것(오븐)", "육류 및 그 제품"),
+                fct_food("V", "합성채소, 생것, 소금첨가", "채소류"),
+                fct_food("P", "합성과일, 생것, 냉동", "과일류"),
+                fct_food("N", "합성재료, 생것(냉장), 부침", "두류")]
+        selected, report = catalog.process_fct(rows, {}, [], [])
+        self.assertEqual({r["source_id"] for r in selected}, {"C", "FC", "V", "P", "N"})
+        self.assertEqual(report["exclusions"], {"raw_ingredient": 1, "frozen_raw": 2})
+
+    def test_alcohol_skips_only_energy_check_and_keeps_missing_range_and_mass_checks(self):
+        rows = [fct_food("A", "합성술", "주류", nutrition=["250", "0", "0", "0"]),
+                fct_food("M", "합성결측술", "주류", nutrition=["250", "", "0", "0"]),
+                fct_food("I", "합성음수술", "주류", nutrition=["250", "0", "-1", "0"]),
+                fct_food("O", "합성질량술", "주류", nutrition=["250", "101", "0", "0"]),
+                fct_food("N", "합성음료", "음료류", nutrition=["250", "0", "0", "0"])]
+        selected, report = catalog.process_fct(rows, {}, [], [])
+        self.assertEqual([r["source_id"] for r in selected], ["A"])
+        self.assertNotIn("serving_grams", selected[0])
+        self.assertEqual(report["exclusions"], {"missing_nutrition": 1, "invalid_nutrition": 1, "nutrition_anomaly": 2})
+        self.assertEqual([r["reason"] for r in report["warnings"] if r["source_id"] == "O"], ["macro_sum_over_100g"])
 
     def test_t3_names_metadata_and_stale_or_long_mapping(self):
         row = fct_food()
@@ -381,21 +406,31 @@ class ApprovedServingTest(unittest.TestCase):
             self.assertEqual(item["serving_grams"], 320)
             self.assertEqual(item["serving_basis"]["대상"], "원본 식품중량")
             self.assertEqual(item["serving_basis"]["원본값"], "320g")
-        self.assertEqual(self.mfds("D101-SYNTH", "합성 밥", "100g")["serving_grams"], 100)
-        self.assertEqual(self.mfds("D201-SYNTH", "합성 밥", "100g")["serving_grams"], 100)
+        self.assertEqual(self.mfds("D101-SYNTH", "합성 밥", "100g")["serving_grams"], 300)
+        self.assertNotIn("serving_grams", self.mfds("D201-SYNTH", "합성 밥", "100g"))
 
-    def test_only_restaurant_reference_100g_kit_or_missing_weight_uses_fallback(self):
+    def test_all_100g_references_use_rules_or_remain_unknown(self):
+        for code, expected in (("D101-SYNTH", 300), ("D201-SYNTH", None), ("D301-SYNTH", 400)):
+            with self.subTest(code=code):
+                item = self.mfds(code, "쌀밥", "100g")
+                self.assertEqual(item.get("serving_grams"), expected)
+                self.assertEqual(item["source_weight"], "100g")
+        for code in ("D199-SYNTH", "D299-SYNTH", "D399-SYNTH"):
+            self.assertNotIn("serving_grams", self.mfds(code, "합성미분류", "100g"))
+
+    def test_reference_100g_kit_or_missing_weight_uses_fallback(self):
         cases = [("D305-SYNTH", "합성국", "100g", 400),
                  ("D306-SYNTH", "합성찌개", "100g", 300),
                  ("D304-SYNTH", "합성죽", "100g", 400),
                  ("D105-SYNTH", "합성국_간편조리세트", "2000g", 400),
                  ("D303-SYNTH", "합성면", "", 775),
                  ("D103-SYNTH", "합성면", "500ml", 550),
-                 ("D305-SYNTH", "합성스프", "100g", 150)]
+                 ("D305-SYNTH", "합성스프", "100g", 400),
+                 ("D305-SYNTH", "합성스프", "", 150)]
         cases += [("D305-SYNTH", "합성만두국", "100g", 400),
                   ("D305-SYNTH", "합성만둣국", "100g", 400),
                   ("D306-SYNTH", "합성만두전골", "100g", 300),
-                  ("D303-SYNTH", "합성만두", "100g", 150)]
+                  ("D303-SYNTH", "합성만두", "100g", 775)]
         for code, name, weight, expected in cases:
             with self.subTest(code=code, name=name):
                 item = self.mfds(code, name, weight)
@@ -403,13 +438,24 @@ class ApprovedServingTest(unittest.TestCase):
                 self.assertTrue(item["serving_basis"]["근거문서"])
         self.assertNotIn("serving_grams", self.mfds("D320-SYNTH", "합성미분류", "100g"))
 
-    def test_brand_large_product_is_halved_and_noodle_bowl_is_not_capped(self):
+    def test_brand_large_product_is_halved_and_large_nonbrand_uses_category(self):
         item = self.mfds("D202-SYNTH", "합성피자", "1570g")
         self.assertEqual(item["serving_grams"], 785)
         self.assertEqual(item["source_weight"], "1570g")
         self.assertEqual(item["serving_basis"]["대상"], catalog.BRAND_HALF_BASIS)
         self.assertEqual(item["serving_basis"]["원본값"], "1570g")
-        self.assertEqual(self.mfds("D303-SYNTH", "합성면", "1300g")["serving_grams"], 1300)
+        large = self.mfds("D303-SYNTH", "합성면", "1300g")
+        self.assertEqual(large["serving_grams"], 775)
+        self.assertEqual(large["serving_basis"]["환산"], "원본 1300g을 1인분 775g으로 나눔(약 2인분)")
+
+    def test_large_nonbrand_category_precedes_name_and_records_rounded_portions(self):
+        item = self.mfds("D102-SYNTH", "합성피자", "1250g")
+        self.assertEqual(item["serving_grams"], 100)
+        self.assertEqual(item["serving_basis"]["환산"], "원본 1250g을 1인분 100g으로 나눔(약 13인분)")
+        self.assertEqual(item["source_weight"], "1250g")
+        unknown = self.mfds("D399-SYNTH", "합성피자", "1500g")
+        self.assertNotIn("serving_grams", unknown)
+        self.assertEqual(unknown["source_weight"], "1500g")
 
     def test_brand_half_threshold_uses_raw_weight_then_rounds_half_up(self):
         for weight, expected in (("1000g", 1000), ("1000.01g", 500),
@@ -421,19 +467,19 @@ class ApprovedServingTest(unittest.TestCase):
                 if weight != "1000g":
                     self.assertEqual(item["serving_basis"]["대상"], catalog.BRAND_HALF_BASIS)
         self.assertEqual(self.mfds("D202-SYNTH", "합성 간편조리세트", "1501g")["serving_grams"], 751)
-        self.assertEqual(self.mfds("D102-SYNTH", "합성제품", "1501g")["serving_grams"], 1501)
+        self.assertEqual(self.mfds("D102-SYNTH", "합성제품", "1501g")["serving_grams"], 100)
 
     def test_fractional_original_weight_rounds_half_up_and_preserves_provenance(self):
         for weight, expected in (("460.40g", 460), ("751.60g", 752),
                                  ("317.50g", 318), ("466.90g", 467),
-                                 ("100.50g", 101), ("100.00g", 100)):
+                                 ("100.50g", 101)):
             with self.subTest(weight=weight):
                 item = self.mfds("D202-SYNTH", "합성음식", weight)
                 self.assertEqual(item["serving_grams"], expected)
                 self.assertEqual(item["source_weight"], weight)
                 self.assertEqual(item["serving_basis"]["원본값"], weight)
-                self.assertEqual(item["serving_basis"]["대상"],
-                                 "원본 식품중량" if weight == "100.00g" else "원본 식품중량(반올림)")
+                self.assertEqual(item["serving_basis"]["대상"], "원본 식품중량(반올림)")
+        self.assertNotIn("serving_grams", self.mfds("D202-SYNTH", "합성음식", "100.00g"))
 
     def test_fct_cooked_meat_fish_liquids_and_alcohol(self):
         cases = [("육류 및 그 제품", "합성고기, 구운것(팬)", 200),
@@ -455,7 +501,8 @@ class ApprovedServingTest(unittest.TestCase):
                  ("유지류", "땅콩 버터, 합성종류", 5),
                  ("유지류", "버터, 합성종류", 5),
                  ("유지류", "닭기름", None),
-                 ("주류", "합성술", None)]
+                 ("주류", "합성술", None),
+                 ("주류", "누룽지향 합성술", None)]
         for group, name, expected in cases:
             with self.subTest(group=group, name=name):
                 item = {"source_id": "SYNTH", "name": "합성화면이름", "official_name": name, "food_group": group}

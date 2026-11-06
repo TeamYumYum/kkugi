@@ -6,6 +6,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
@@ -24,7 +27,11 @@ class FoodCatalogSeedTest {
     private static final String FCT_SHA256 =
             "271cc431f2991b3c0c049ec6e05fb59a040319e984ab71468184530de61dec50";
     private static final int MFDS_ROWS = 2554;
-    private static final int FCT_ROWS = 1909;
+    private static final int FCT_ROWS = 1906;
+    // 원본 SHA-256이 같은 식약처 2,554행의 코드·이름·영양·업체명만 정렬해 만든 지문이다.
+    // 원본 행을 테스트 fixture로 복사하지 않고 1인분·메타데이터 변경과 분리해 보존을 검사한다.
+    private static final String MFDS_PROTECTED_SHA256 =
+            "2eba100d4b5e34253fadf642503b47012d89f33ac0339741af83de5cb3e7a351";
     private static final Pattern ROW =
             Pattern.compile("^\\(CONVERT\\(X'([0-9a-f]+)' USING utf8mb4\\),");
 
@@ -92,5 +99,31 @@ class FoodCatalogSeedTest {
             assertThat(deactivate).isGreaterThan(begin).isLessThan(commit);
             assertThat(String.join("\n", lines)).contains("catalog_source <> '" + source + "'");
         }
+    }
+
+    @Test
+    void 식약처의_코드_이름_영양_업체명은_기존_값을_보존한다() throws Exception {
+        List<String> protectedRows = new ArrayList<>();
+        for (String line : Files.readAllLines(SEED, StandardCharsets.UTF_8)) {
+            if (!ROW.matcher(line).find()) {
+                continue;
+            }
+            String[] values = line.substring(1).split(",", 11);
+            assertThat(values).hasSize(11);
+            if (values[9].equals("'MFDS_FOOD'")) {
+                protectedRows.add(
+                        String.join(
+                                "\t", values[0], values[1], values[2], values[3], values[4],
+                                values[5], values[8]));
+            }
+        }
+        assertThat(protectedRows).hasSize(MFDS_ROWS);
+        Collections.sort(protectedRows);
+        byte[] digest =
+                MessageDigest.getInstance("SHA-256")
+                        .digest(
+                                (String.join("\n", protectedRows) + "\n")
+                                        .getBytes(StandardCharsets.UTF_8));
+        assertThat(HexFormat.of().formatHex(digest)).isEqualTo(MFDS_PROTECTED_SHA256);
     }
 }
