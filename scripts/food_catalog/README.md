@@ -3,6 +3,7 @@
 S15P31E101-246·329. Python 3.11 이상과 표준 라이브러리만 사용한다. 원본 CSV, 정규화 JSON,
 보고서는 저장소에 넣지 않는다. 생성 SQL만 `backend/src/main/resources/db/migration/R__meal_food_seed.sql`로
 커밋한다([스키마 규칙](../../docs/design/schema-rules.md) 7장 초기 데이터). DB에 쓰는 실행 주체는 Spring Flyway다.
+규칙을 그렇게 정한 이유와 처리 순서는 [음식 목록 데이터 정제 과정](../../docs/design/food-catalog-cleaning.md)에 있다.
 
 ```text
 S3 원본 CSV → preprocess.py(로컬) → R__meal_food_seed.sql 커밋 → main 병합·배포 → Spring 기동 시 Flyway 적용
