@@ -24,7 +24,8 @@ def generation_code_hash():
     repo = Path(__file__).resolve().parents[3]
     files = [*repo.glob('ai/app/services/rag_*.py'), repo / 'ai/app/services/claude_service.py',
              repo / 'ai/app/config.py', *repo.glob('ml/rag_generation/*.py')]
-    files.extend([Path(__file__), repo/'ai/app/services/rag_generation/__init__.py'])
+    files.extend([Path(__file__), repo/'ai/app/server_config.py',
+                  repo/'ai/app/services/rag_generation/__init__.py'])
     return digest({p.relative_to(repo).as_posix(): p.read_text(encoding='utf-8') for p in files})
 
 
