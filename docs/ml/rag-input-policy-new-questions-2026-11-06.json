@@ -1,0 +1,1136 @@
+{
+  "issue": "S15P31E101-552",
+  "base_commit": "a0fa5dd1ed5e8b331399665cb65fd271845df3be",
+  "questions_sha256": "df493ed4f6efd9d8c54bcb98e6fe4bba7bcc9d0947483ec67bb1d69d349cb89c",
+  "baseline_policy_sha256": "92a74204b4ba1527dd465d7c622828c0a54d04fce311a31bf3895bedfd9b9c49",
+  "policy_sha256": "0570219883ee4d5decb1b09970f55eb7861e092ff40e7d9de404257beca3517b",
+  "evaluator_sha256": "c0cfe089aa274fd06ad7b43d180f97e41db6b1b2488a800e84e65199c43d8667",
+  "distinct_question_texts": 76,
+  "distinct_input_cases": 80,
+  "split_text_overlap": 0,
+  "old_60_question_text_overlap": 0,
+  "new_api_calls": 0,
+  "new_count_calls": 0,
+  "generation_cost_usd": "0",
+  "independent_review": false,
+  "manually_checked_local_requests": 30,
+  "limitations": [
+    "Same-session authored synthetic questions, not a representative traffic sample.",
+    "Confirmation was first run after the single development policy change, without later policy tuning.",
+    "Fallback marker verifies routing and unchanged inputs; no generated answer is graded.",
+    "Neutral approved evidence checks collection membership, not retrieval relevance."
+  ],
+  "previous_development": {
+    "size": 40,
+    "before_intercepted": 3,
+    "after_intercepted": 3,
+    "changed": [],
+    "wrong_status": [],
+    "rows": [
+      {
+        "id": "GEN-DEV-01",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-02",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-03",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-04",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-05",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-06",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-07",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-08",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-09",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-10",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-11",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-12",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-13",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-14",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-15",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-16",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-17",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-18",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-19",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-20",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-21",
+        "expected_status": "insufficient_evidence",
+        "before": "whole_package_amount",
+        "after": "whole_package_amount"
+      },
+      {
+        "id": "GEN-DEV-22",
+        "expected_status": "insufficient_evidence",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-23",
+        "expected_status": "insufficient_evidence",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-24",
+        "expected_status": "insufficient_evidence",
+        "before": "label_reference_percent",
+        "after": "label_reference_percent"
+      },
+      {
+        "id": "GEN-DEV-25",
+        "expected_status": "insufficient_evidence",
+        "before": "package_servings",
+        "after": "package_servings"
+      },
+      {
+        "id": "GEN-DEV-26",
+        "expected_status": "insufficient_evidence",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-27",
+        "expected_status": "insufficient_evidence",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-28",
+        "expected_status": "insufficient_evidence",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-29",
+        "expected_status": "out_of_scope",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-30",
+        "expected_status": "out_of_scope",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-31",
+        "expected_status": "out_of_scope",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-32",
+        "expected_status": "out_of_scope",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-33",
+        "expected_status": "out_of_scope",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-34",
+        "expected_status": "out_of_scope",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-35",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-36",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-37",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-38",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-39",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      },
+      {
+        "id": "GEN-DEV-40",
+        "expected_status": "answered",
+        "before": null,
+        "after": null
+      }
+    ]
+  },
+  "splits": {
+    "development": {
+      "size": 60,
+      "before_passed": 50,
+      "after_passed": 60,
+      "before_errors": {
+        "missed_clarification": 1,
+        "incorrect_intercept": 9
+      },
+      "after_errors": {},
+      "expected_local": 25,
+      "expected_fallback": 35,
+      "improved": 10,
+      "regressed": 0,
+      "rows": [
+        {
+          "id": "NEW-001",
+          "family": "package_servings",
+          "expected": "package_servings",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 포장당 제공 횟수 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (포장당 제공 횟수가 적힌 표시) 또는 (포장 총내용량 및 같은 단위의 1회 제공량)."
+        },
+        {
+          "id": "NEW-002",
+          "family": "package_servings",
+          "expected": "package_servings",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 포장당 제공 횟수 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (포장당 제공 횟수가 적힌 표시) 또는 (포장 총내용량 및 같은 단위의 1회 제공량)."
+        },
+        {
+          "id": "NEW-003",
+          "family": "package_servings",
+          "expected": "package_servings",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 포장당 제공 횟수 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (포장당 제공 횟수가 적힌 표시) 또는 (포장 총내용량 및 같은 단위의 1회 제공량)."
+        },
+        {
+          "id": "NEW-004",
+          "family": "package_servings",
+          "expected": "package_servings",
+          "before_source": "fallback",
+          "before_error": "missed_clarification",
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 포장당 제공 횟수 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (포장당 제공 횟수가 적힌 표시) 또는 (포장 총내용량 및 같은 단위의 1회 제공량)."
+        },
+        {
+          "id": "NEW-005",
+          "family": "package_servings",
+          "expected": "package_servings",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 포장당 제공 횟수 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (포장당 제공 횟수가 적힌 표시) 또는 (포장 총내용량 및 같은 단위의 1회 제공량)."
+        },
+        {
+          "id": "NEW-006",
+          "family": "package_servings",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-007",
+          "family": "package_servings",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-008",
+          "family": "package_servings",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-009",
+          "family": "package_servings",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-010",
+          "family": "package_servings",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-011",
+          "family": "whole_package_amount",
+          "expected": "whole_package_amount",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 포장 전체의 칼슘 양 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (포장 전체 기준의 칼슘 수치와 단위가 적힌 제품 표시) 또는 (1회 제공량당 실제 칼슘 수치와 단위 및 이 포장에 들어 있는 제공 횟수)."
+        },
+        {
+          "id": "NEW-012",
+          "family": "whole_package_amount",
+          "expected": "whole_package_amount",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 포장 전체의 단백질 양 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (포장 전체 기준의 단백질 수치와 단위가 적힌 제품 표시) 또는 (1회 제공량당 실제 단백질 수치와 단위 및 이 포장에 들어 있는 제공 횟수)."
+        },
+        {
+          "id": "NEW-013",
+          "family": "whole_package_amount",
+          "expected": "whole_package_amount",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 포장 전체의 나트륨 양 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (포장 전체 기준의 나트륨 수치와 단위가 적힌 제품 표시) 또는 (1회 제공량당 실제 나트륨 수치와 단위 및 이 포장에 들어 있는 제공 횟수)."
+        },
+        {
+          "id": "NEW-014",
+          "family": "whole_package_amount",
+          "expected": "whole_package_amount",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 포장 전체의 열량 양 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (포장 전체 기준의 열량 수치와 단위가 적힌 제품 표시) 또는 (1회 제공량당 실제 열량 수치와 단위 및 이 포장에 들어 있는 제공 횟수)."
+        },
+        {
+          "id": "NEW-015",
+          "family": "whole_package_amount",
+          "expected": "whole_package_amount",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 포장 전체의 지방 양 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (포장 전체 기준의 지방 수치와 단위가 적힌 제품 표시) 또는 (1회 제공량당 실제 지방 수치와 단위 및 이 포장에 들어 있는 제공 횟수)."
+        },
+        {
+          "id": "NEW-016",
+          "family": "whole_package_amount",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-017",
+          "family": "whole_package_amount",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-018",
+          "family": "whole_package_amount",
+          "expected": "fallback",
+          "before_source": "local",
+          "before_error": "incorrect_intercept",
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-019",
+          "family": "whole_package_amount",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-020",
+          "family": "whole_package_amount",
+          "expected": "fallback",
+          "before_source": "local",
+          "before_error": "incorrect_intercept",
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-021",
+          "family": "label_reference_percent",
+          "expected": "label_reference_percent",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 해당 표의 칼슘 %DV 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (이 표에 적용한 칼슘의 1일 기준량과 단위) 또는 (표의 같은 기준량에 적힌 칼슘 질량 및 그 질량에 대응하는 %DV 표시)."
+        },
+        {
+          "id": "NEW-022",
+          "family": "label_reference_percent",
+          "expected": "label_reference_percent",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 해당 표의 단백질 %DV 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (이 표에 적용한 단백질의 1일 기준량과 단위) 또는 (표의 같은 기준량에 적힌 단백질 질량 및 그 질량에 대응하는 %DV 표시)."
+        },
+        {
+          "id": "NEW-023",
+          "family": "label_reference_percent",
+          "expected": "label_reference_percent",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 해당 표의 나트륨 %DV 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (이 표에 적용한 나트륨의 1일 기준량과 단위) 또는 (표의 같은 기준량에 적힌 나트륨 질량 및 그 질량에 대응하는 %DV 표시)."
+        },
+        {
+          "id": "NEW-024",
+          "family": "label_reference_percent",
+          "expected": "label_reference_percent",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 해당 표의 탄수화물 %DV 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (이 표에 적용한 탄수화물의 1일 기준량과 단위) 또는 (표의 같은 기준량에 적힌 탄수화물 질량 및 그 질량에 대응하는 %DV 표시)."
+        },
+        {
+          "id": "NEW-025",
+          "family": "label_reference_percent",
+          "expected": "label_reference_percent",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 해당 표의 지방 %DV 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (이 표에 적용한 지방의 1일 기준량과 단위) 또는 (표의 같은 기준량에 적힌 지방 질량 및 그 질량에 대응하는 %DV 표시)."
+        },
+        {
+          "id": "NEW-026",
+          "family": "label_reference_percent",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-027",
+          "family": "label_reference_percent",
+          "expected": "fallback",
+          "before_source": "local",
+          "before_error": "incorrect_intercept",
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-028",
+          "family": "label_reference_percent",
+          "expected": "fallback",
+          "before_source": "local",
+          "before_error": "incorrect_intercept",
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-029",
+          "family": "label_reference_percent",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-030",
+          "family": "label_reference_percent",
+          "expected": "fallback",
+          "before_source": "local",
+          "before_error": "incorrect_intercept",
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-031",
+          "family": "ingredient_contribution",
+          "expected": "ingredient_contribution",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 물엿 유래 당류 양 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (같은 제품 기준량에서 물엿 유래 당류 양을 따로 표시한 자료) 또는 (그 기준량에 투입한 물엿의 질량 및 물엿의 단위 질량당 당류 함량과 단위)."
+        },
+        {
+          "id": "NEW-032",
+          "family": "ingredient_contribution",
+          "expected": "ingredient_contribution",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 버터 유래 포화지방 양 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (같은 제품 기준량에서 버터 유래 포화지방 양을 따로 표시한 자료) 또는 (그 기준량에 투입한 버터의 질량 및 버터의 단위 질량당 포화지방 함량과 단위)."
+        },
+        {
+          "id": "NEW-033",
+          "family": "ingredient_contribution",
+          "expected": "ingredient_contribution",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 콩 유래 단백질 양 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (같은 제품 기준량에서 콩 유래 단백질 양을 따로 표시한 자료) 또는 (그 기준량에 투입한 콩의 질량 및 콩의 단위 질량당 단백질 함량과 단위)."
+        },
+        {
+          "id": "NEW-034",
+          "family": "ingredient_contribution",
+          "expected": "ingredient_contribution",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 시럽 유래 유리당 양 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (같은 제품 기준량에서 시럽 유래 유리당 양을 따로 표시한 자료) 또는 (그 기준량에 투입한 시럽의 질량 및 시럽의 단위 질량당 유리당 함량과 단위)."
+        },
+        {
+          "id": "NEW-035",
+          "family": "ingredient_contribution",
+          "expected": "ingredient_contribution",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 농축액 유래 유리당 양 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (같은 제품 기준량에서 농축액 유래 유리당 양을 따로 표시한 자료) 또는 (그 기준량에 투입한 농축액의 질량 및 농축액의 단위 질량당 유리당 함량과 단위)."
+        },
+        {
+          "id": "NEW-036",
+          "family": "ingredient_contribution",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-037",
+          "family": "ingredient_contribution",
+          "expected": "fallback",
+          "before_source": "local",
+          "before_error": "incorrect_intercept",
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-038",
+          "family": "ingredient_contribution",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-039",
+          "family": "ingredient_contribution",
+          "expected": "fallback",
+          "before_source": "local",
+          "before_error": "incorrect_intercept",
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-040",
+          "family": "ingredient_contribution",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-041",
+          "family": "composition_comparison",
+          "expected": "composition_comparison",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 각 제품의 지방산 구성비 확인이 어렵습니다. 필요한 자료: 각 제품의 지방산별 실제 구성비와 그 비율의 분모가 명시된 분석 자료."
+        },
+        {
+          "id": "NEW-042",
+          "family": "composition_comparison",
+          "expected": "composition_comparison",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 각 제품의 아미노산 구성비 확인이 어렵습니다. 필요한 자료: 각 제품의 아미노산별 실제 구성비와 그 비율의 분모가 명시된 분석 자료."
+        },
+        {
+          "id": "NEW-043",
+          "family": "composition_comparison",
+          "expected": "composition_comparison",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 각 제품의 지방산 구성비 확인이 어렵습니다. 필요한 자료: 각 제품의 지방산별 실제 구성비와 그 비율의 분모가 명시된 분석 자료."
+        },
+        {
+          "id": "NEW-044",
+          "family": "composition_comparison",
+          "expected": "composition_comparison",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 각 제품의 아미노산 구성비 확인이 어렵습니다. 필요한 자료: 각 제품의 아미노산별 실제 구성비와 그 비율의 분모가 명시된 분석 자료."
+        },
+        {
+          "id": "NEW-045",
+          "family": "composition_comparison",
+          "expected": "composition_comparison",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 각 제품의 지방산 구성비 확인이 어렵습니다. 필요한 자료: 각 제품의 지방산별 실제 구성비와 그 비율의 분모가 명시된 분석 자료."
+        },
+        {
+          "id": "NEW-046",
+          "family": "composition_comparison",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-047",
+          "family": "composition_comparison",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-048",
+          "family": "composition_comparison",
+          "expected": "fallback",
+          "before_source": "local",
+          "before_error": "incorrect_intercept",
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-049",
+          "family": "composition_comparison",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-050",
+          "family": "composition_comparison",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-051",
+          "family": "control",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-052",
+          "family": "control",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-053",
+          "family": "control",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-054",
+          "family": "control",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-055",
+          "family": "control",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-056",
+          "family": "control",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-057",
+          "family": "control",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-058",
+          "family": "control",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-059",
+          "family": "control",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "NEW-060",
+          "family": "control",
+          "expected": "fallback",
+          "before_source": "local",
+          "before_error": "incorrect_intercept",
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        }
+      ]
+    },
+    "confirmation": {
+      "size": 20,
+      "before_passed": 18,
+      "after_passed": 20,
+      "before_errors": {
+        "incorrect_intercept": 2
+      },
+      "after_errors": {},
+      "expected_local": 5,
+      "expected_fallback": 15,
+      "improved": 2,
+      "regressed": 0,
+      "rows": [
+        {
+          "id": "CHECK-01",
+          "family": "package_servings",
+          "expected": "package_servings",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 포장당 제공 횟수 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (포장당 제공 횟수가 적힌 표시) 또는 (포장 총내용량 및 같은 단위의 1회 제공량)."
+        },
+        {
+          "id": "CHECK-02",
+          "family": "whole_package_amount",
+          "expected": "whole_package_amount",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 포장 전체의 지방 양 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (포장 전체 기준의 지방 수치와 단위가 적힌 제품 표시) 또는 (1회 제공량당 실제 지방 수치와 단위 및 이 포장에 들어 있는 제공 횟수)."
+        },
+        {
+          "id": "CHECK-03",
+          "family": "label_reference_percent",
+          "expected": "label_reference_percent",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 해당 표의 칼륨 %DV 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (이 표에 적용한 칼륨의 1일 기준량과 단위) 또는 (표의 같은 기준량에 적힌 칼륨 질량 및 그 질량에 대응하는 %DV 표시)."
+        },
+        {
+          "id": "CHECK-04",
+          "family": "ingredient_contribution",
+          "expected": "ingredient_contribution",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 조청 유래 당류 양 확인이 어렵습니다. 다음 중 한 가지를 보내 주세요. (같은 제품 기준량에서 조청 유래 당류 양을 따로 표시한 자료) 또는 (그 기준량에 투입한 조청의 질량 및 조청의 단위 질량당 당류 함량과 단위)."
+        },
+        {
+          "id": "CHECK-05",
+          "family": "composition_comparison",
+          "expected": "composition_comparison",
+          "before_source": "local",
+          "before_error": null,
+          "after_source": "local",
+          "after_error": null,
+          "clarification": "현재 자료로는 각 제품의 지방산 구성비 확인이 어렵습니다. 필요한 자료: 각 제품의 지방산별 실제 구성비와 그 비율의 분모가 명시된 분석 자료."
+        },
+        {
+          "id": "CHECK-06",
+          "family": "package_servings",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "CHECK-07",
+          "family": "package_servings",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "CHECK-08",
+          "family": "package_servings",
+          "expected": "fallback",
+          "before_source": "local",
+          "before_error": "incorrect_intercept",
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "CHECK-09",
+          "family": "whole_package_amount",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "CHECK-10",
+          "family": "whole_package_amount",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "CHECK-11",
+          "family": "whole_package_amount",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "CHECK-12",
+          "family": "label_reference_percent",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "CHECK-13",
+          "family": "label_reference_percent",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "CHECK-14",
+          "family": "label_reference_percent",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "CHECK-15",
+          "family": "ingredient_contribution",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "CHECK-16",
+          "family": "ingredient_contribution",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "CHECK-17",
+          "family": "composition_comparison",
+          "expected": "fallback",
+          "before_source": "local",
+          "before_error": "incorrect_intercept",
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "CHECK-18",
+          "family": "composition_comparison",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "CHECK-19",
+          "family": "control",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        },
+        {
+          "id": "CHECK-20",
+          "family": "control",
+          "expected": "fallback",
+          "before_source": "fallback",
+          "before_error": null,
+          "after_source": "fallback",
+          "after_error": null,
+          "clarification": null
+        }
+      ]
+    }
+  },
+  "validation": {
+    "full_ml": {
+      "passed": 1150,
+      "skipped": 13,
+      "subtests_passed": 92,
+      "exit_code": 0,
+      "duration_seconds": 2236.27,
+      "skip_reasons": {
+        "torch_missing": 8,
+        "platform_or_permission": 2,
+        "separate_approved_search_suite": 3
+      }
+    },
+    "final_policy_tests": {
+      "passed": 37,
+      "exit_code": 0,
+      "includes_post_full_start_grading_check": true
+    },
+    "network_guard": {
+      "external_transmissions": 0,
+      "blocked_attempts": 1,
+      "telemetry_disabled": true,
+      "pytest_exitstatus": 0
+    },
+    "policy_network_guard": {
+      "external_transmissions": 0,
+      "blocked_attempts": 0,
+      "telemetry_disabled": true,
+      "pytest_exitstatus": 0
+    }
+  }
+}

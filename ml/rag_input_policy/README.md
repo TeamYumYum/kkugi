@@ -27,3 +27,15 @@ python -m ml.rag_input_policy.replay_v12 --output plans/input-policy-v12-reprodu
 [결과 보고서](../../docs/ml/rag-quality-diagnosis-2026-11-06.md)에 이전 답변과 달라진 점, 비용, 검증 범위를 기록했다.
 
 시험용 69개 자료 묶음은 위 pytest용이다. evaluate·replay_v12 CLI에는 기존 전체 실행 번들과 원래 승인 경로가 별도로 필요하다.
+
+## 신규 질문으로 정책 검사
+
+S15P31E101-552의 합성 입력 80건은 저장소의 고정 fixture를 사용한다.
+위 자료 준비 후 다음 명령으로 분기와 추가 자료 요청을 평가할 수 있다.
+
+```powershell
+python -m ml.rag_input_policy.evaluate_new_questions --split development --output plans/new-policy-development.json
+python -m ml.rag_input_policy.evaluate_new_questions --split confirmation --output plans/new-policy-confirmation.json
+```
+
+[전후 결과와 평가 범위](../../docs/ml/rag-input-policy-new-questions-2026-11-06.md)에 문항별 판정과 한계를 기록했다.
