@@ -1,15 +1,19 @@
 package com.ssafy.kkugi.domain.coaching.application;
 
+import com.ssafy.kkugi.domain.coaching.model.AdjustmentBasis;
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlan;
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlanRepository;
 import com.ssafy.kkugi.domain.coaching.model.DailyGoal;
 import com.ssafy.kkugi.domain.coaching.model.DailyGoalRepository;
 import com.ssafy.kkugi.domain.coaching.model.PlanInput;
+import com.ssafy.kkugi.domain.coaching.model.PlanSource;
 import com.ssafy.kkugi.domain.coaching.model.TargetCalculator;
+import com.ssafy.kkugi.global.error.BusinessException;
+import com.ssafy.kkugi.global.error.ErrorCode;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
-import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -53,31 +57,58 @@ public class CoachingPlanWriter {
     }
 
     /**
-     * 열린 버전을 오늘로 닫고 {@code input}이 주는 값으로 오늘 시작하는 새 버전을 연다. 오늘 하루 목표가 판정 전이면 새 값으로 바꾼다(D3·D4). 열린
-     * 계획이 없거나 입력이 비면(탈퇴로 지워진 경우) 아무것도 하지 않는다.
+     * 회원이 직접 고친 목표로 새 버전을 연다(REQ-COACH-14, S15P31E101-499 D5). 범위는 잠근 열린 버전의 추천값으로 검사한다. 오늘 하루 목표가
+     * 없으면 옛 값으로 먼저 만들고, 있으면 그대로 둔다. 그래서 새 값은 내일 하루 목표부터 적용된다(구현 기준 4.3). 열린 계획이 없으면(탈퇴로 지워진 경우) 비어
+     * 있다.
      *
-     * <p>입력(프로필, 최신 체중)은 잠근 뒤에 읽는다. 먼저 읽으면, 읽은 뒤에 커밋된 프로필 수정이 켠 대기를 이 닫기가 지우고 옛 프로필로 새 버전을 열어 바뀐
-     * 프로필이 사라진다. 잠근 뒤에 읽으면 그 수정은 이미 보이거나, 대기 켜기가 이 커밋을 기다렸다가 새 버전에 대기를 켠다.
+     * <p>잠금 순서는 오늘 하루 목표, 계획이다. 주간 재조정의 쓰기({@link PlanAdjustmentWriter})와 탈퇴 삭제의 순서와 같아 기다림이 순환하지
+     * 않는다. 닫기를 먼저 DB에 반영해야 새 버전이 열린 버전 유일 키에 걸리지 않는다. Hibernate는 flush 때 INSERT를 UPDATE보다 먼저 보내기
+     * 때문이다.
      *
-     * <p>잠금 순서는 오늘 하루 목표, 계획이다. 탈퇴 삭제({@link CoachingMemberEraser})의 순서와 같아 기다림이 순환하지 않는다. 닫기를 먼저
-     * DB에 반영해야 새 버전이 열린 버전 유일 키에 걸리지 않는다. Hibernate는 flush 때 INSERT를 UPDATE보다 먼저 보내기 때문이다.
+     * @throws BusinessException {@link ErrorCode#COACHING_TARGET_OUT_OF_RANGE} 범위 밖
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void replace(long memberId, Supplier<Optional<PlanInput>> input, LocalDate today) {
+    public Optional<CoachingPlan> setManualTarget(long memberId, int targetKcal, LocalDate today) {
         Optional<DailyGoal> todayGoal = dailyGoalRepository.findForUpdate(memberId, today);
-        Optional<CoachingPlan> open = repository.findOpenForUpdate(memberId);
-        if (open.isEmpty()) {
-            return;
+        Optional<CoachingPlan> locked = repository.findOpenForUpdate(memberId);
+        if (locked.isEmpty()) {
+            return Optional.empty();
         }
-        Optional<PlanInput> nextInput = input.get();
-        if (nextInput.isEmpty()) {
-            return;
+        CoachingPlan open = locked.get();
+        if (!open.manualRange().contains(targetKcal)) {
+            throw new BusinessException(ErrorCode.COACHING_TARGET_OUT_OF_RANGE);
         }
-        open.get().close(today);
+        BigDecimal target = BigDecimal.valueOf(targetKcal).setScale(1);
+        if (open.getSource() == PlanSource.MANUAL && open.getTargetKcal().compareTo(target) == 0) {
+            // 같은 값을 다시 보내면(두 번 누름 등) 새 버전을 만들지 않는다(리뷰)
+            return Optional.of(open);
+        }
+        // 오늘 하루 목표는 부르는 쪽이 잠그기 전에 옛 값으로 만들어 둔다. 여기서 없는 행에 넣으면 갭 락끼리 교착한다(리뷰). 그 사이 끼어든 쓰기로 아직 없다면
+        // 오늘 목표는 처음 조회할 때 새 값으로 만들어진다. 드문 경쟁이라 받아들인다
+        open.close(today);
         repository.flush();
-        CoachingPlan next =
+        return Optional.of(
                 repository.saveAndFlush(
-                        CoachingPlan.byFormula(memberId, nextInput.get(), CALCULATOR, today));
-        todayGoal.ifPresent(goal -> goal.retarget(next));
+                        CoachingPlan.manual(
+                                open,
+                                target,
+                                CALCULATOR.ratioFor(open.getCalcInput(), target),
+                                basisOf(open, today),
+                                today)));
+    }
+
+    /**
+     * 새 직접 수정 버전의 근거. 근거가 없는 옛 버전은 추천값(그 버전의 목표)만 담은 근거를 만든다. 비워 두면 다음 수정부터 회원 값이 추천값이 되어 범위가 계속
+     * 넓어진다(리뷰).
+     */
+    private static AdjustmentBasis basisOf(CoachingPlan open, LocalDate today) {
+        if (open.getBasis() != null) {
+            return open.getBasis();
+        }
+        double tdee =
+                open.getEstimate() != null
+                        ? open.getEstimate().tdeeKcal()
+                        : CALCULATOR.calculate(open.getCalcInput(), today).estimate().tdeeKcal();
+        return AdjustmentBasis.initial(tdee, open.recommendedKcal(), false);
     }
 }

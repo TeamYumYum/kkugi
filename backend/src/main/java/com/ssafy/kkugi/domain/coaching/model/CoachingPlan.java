@@ -144,6 +144,43 @@ public class CoachingPlan {
         return plan;
     }
 
+    /**
+     * 회원이 직접 고친 목표로 새 버전을 만든다(REQ-COACH-14, S15P31E101-499 D5). 오늘부터 열린다. 계산 입력과 추정 상태는 이전 버전 값을
+     * 잇고, 근거는 부르는 쪽이 이전 버전의 추천값을 담아 준다. 그래서 다음 주간 재조정은 회원 값이 아니라 지난 추천값에서 출발한다. 이전 버전 닫기는 부르는 쪽이 같은
+     * 트랜잭션에서 먼저 한다.
+     */
+    public static CoachingPlan manual(
+            CoachingPlan previous,
+            BigDecimal targetKcal,
+            MacroRatio ratio,
+            AdjustmentBasis basis,
+            LocalDate today) {
+        CoachingPlan plan = new CoachingPlan();
+        plan.memberId = previous.memberId;
+        plan.targetKcal = targetKcal;
+        plan.carbRatio = ratio.carbPercent();
+        plan.proteinRatio = ratio.proteinPercent();
+        plan.fatRatio = ratio.fatPercent();
+        plan.calcInput = previous.calcInput;
+        plan.source = PlanSource.MANUAL;
+        plan.estimate = previous.estimate;
+        plan.basis = basis;
+        plan.startedOn = today;
+        return plan;
+    }
+
+    /** 직접 수정 범위의 기준이 되는 추천값. 근거가 없는 옛 버전은 그 버전의 목표를 추천값으로 본다(D5). */
+    public BigDecimal recommendedKcal() {
+        return basis != null && basis.recommendedKcal() != null
+                ? basis.recommendedKcal()
+                : targetKcal;
+    }
+
+    /** 이 버전에서 회원이 목표를 직접 고칠 수 있는 범위. */
+    public ManualRange manualRange() {
+        return ManualRange.of(recommendedKcal(), calcInput.gender());
+    }
+
     /** 목표는 두고 추정 상태와 근거만 바꾼다. 기록이 부족해 유지했거나, 회원이 직접 고친 계획이라 추천값만 남길 때 쓴다(구현 기준 4.2). 열린 버전에만 쓴다. */
     public void refreshEstimate(PlanInput input, EstimateState estimate, AdjustmentBasis basis) {
         if (endedOn != null) {

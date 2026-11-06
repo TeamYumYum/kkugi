@@ -79,7 +79,12 @@ public enum ErrorCode {
     WORKOUT_SESSION_RANGE_INVALID(HttpStatus.BAD_REQUEST, "운동 기록 조회 기간이 올바르지 않다"),
 
     // Admin 검수(S15P31E101-204). 쌍 하나에 검수 결과 하나이고 바꾸지 않는다(Q-ADMIN-05)
-    ADMIN_ALREADY_REVIEWED(HttpStatus.CONFLICT, "이미 검수한 쌍이다");
+    ADMIN_ALREADY_REVIEWED(HttpStatus.CONFLICT, "이미 검수한 쌍이다"),
+
+    // 목표 칼로리 다시 계산·직접 수정(S15P31E101-499). 계산 서버가 실패하면 목표와 재계산 대기를 그대로 두므로 다시 보내면 된다(REQ-COACH-02)
+    COACHING_RECALC_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "목표 칼로리를 지금 다시 계산하지 못했다"),
+    COACHING_TARGET_OUT_OF_RANGE(
+            HttpStatus.BAD_REQUEST, "목표 칼로리는 추천값의 80% 이상 120% 이하이고 성별 하한 이상이어야 한다");
 
     private final HttpStatus status;
     private final String message;

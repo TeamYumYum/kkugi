@@ -403,6 +403,6 @@ class PlanAdjustmentServiceTest {
 
     private static AdjustmentBasis basis(String recommended, String holdReason) {
         return new AdjustmentBasis(
-                2000, 12, 7, -0.14, 2100.0, new BigDecimal(recommended), holdReason, false);
+                2000, 12, 7, -0.14, 2100.0, new BigDecimal(recommended), holdReason, false, null);
     }
 }

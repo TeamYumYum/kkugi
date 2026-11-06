@@ -30,7 +30,7 @@ public class AdjustmentSnapshotReader {
     private static final TargetCalculator CALCULATOR = new TargetCalculator();
 
     private final CoachingPlanRepository plans;
-    private final CoachingPlanService planService;
+    private final PlanInputSource inputs;
     private final MealQueryService meals;
     private final WeightRecordRepository weights;
 
@@ -38,7 +38,7 @@ public class AdjustmentSnapshotReader {
     @Transactional(readOnly = true)
     public Optional<AdjustmentSnapshot> read(long memberId, LocalDate today) {
         Optional<CoachingPlan> open = plans.findByMemberIdAndEndedOnIsNull(memberId);
-        Optional<PlanInput> input = planService.currentInput(memberId);
+        Optional<PlanInput> input = inputs.current(memberId);
         if (open.isEmpty() || input.isEmpty()) {
             return Optional.empty();
         }
@@ -82,6 +82,10 @@ public class AdjustmentSnapshotReader {
      * 직접 수정 범위(추천값 ±20%)의 기준이 매주 회원 쪽으로 밀린다.
      */
     private static BigDecimal previousTargetOf(CoachingPlan plan) {
+        // 다시 계산으로 연 버전은 그 다시 계산의 출발 목표를 잇는다. 그래서 연달아 눌러도 같은 출발점에서 계산한다(리뷰, 출발점 고정)
+        if (plan.getBasis() != null && plan.getBasis().anchorTargetKcal() != null) {
+            return plan.getBasis().anchorTargetKcal();
+        }
         boolean manual = plan.getSource() == PlanSource.MANUAL;
         if (manual && plan.getBasis() != null && plan.getBasis().recommendedKcal() != null) {
             return plan.getBasis().recommendedKcal();

@@ -214,6 +214,6 @@ class WeeklyAdjustmentConcurrencyIT {
                 new BigDecimal(target),
                 new EstimateState(2100.0, 70_000.0),
                 new AdjustmentBasis(
-                        2000, 12, 7, -0.14, 2100.0, new BigDecimal(target), null, false));
+                        2000, 12, 7, -0.14, 2100.0, new BigDecimal(target), null, false, null));
     }
 }

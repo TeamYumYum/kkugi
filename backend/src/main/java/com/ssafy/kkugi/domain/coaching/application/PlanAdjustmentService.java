@@ -1,6 +1,8 @@
 package com.ssafy.kkugi.domain.coaching.application;
 
 import com.ssafy.kkugi.domain.coaching.model.PlanAdjustmentRepository;
+import com.ssafy.kkugi.global.error.BusinessException;
+import com.ssafy.kkugi.global.error.ErrorCode;
 import java.time.LocalDate;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +30,31 @@ public class PlanAdjustmentService {
     private final PlanAdjuster adjuster;
     private final PlanAdjustmentWriter writer;
     private final CoachingToday today;
+
+    /**
+     * 회원이 고른 다시 계산(REQ-COACH-17, S15P31E101-499 D1·D2). 주간 재조정과 같은 세 단계를 지나고, 주간 조정 기록은 남기지 않는다. 열린
+     * 계획이 없거나 탈퇴했으면 아무것도 하지 않는다.
+     *
+     * @throws BusinessException 계산 서버가 실패하면 {@link ErrorCode#COACHING_RECALC_UNAVAILABLE}. 목표와 재계산
+     *     대기는 그대로다(REQ-COACH-02). 계산하는 사이 계획이 바뀌었으면 {@link ErrorCode#CONFLICT}
+     */
+    @Transactional(propagation = Propagation.NEVER)
+    public void recalculate(long memberId) {
+        LocalDate day = today.get();
+        Optional<AdjustmentSnapshot> snapshot = reader.read(memberId, day);
+        if (snapshot.isEmpty()) {
+            return;
+        }
+        AdjustOutcome outcome = adjuster.adjust(snapshot.get().request());
+        if (outcome instanceof AdjustOutcome.Failed failed) {
+            log.warn("다시 계산이 실패했다. memberId={}, reason={}", memberId, failed.reason());
+            throw new BusinessException(ErrorCode.COACHING_RECALC_UNAVAILABLE);
+        }
+        if (writer.applyRecalc(snapshot.get(), outcome, day)
+                == PlanAdjustmentWriter.RecalcWrite.STALE) {
+            throw new BusinessException(ErrorCode.CONFLICT);
+        }
+    }
 
     @Transactional(propagation = Propagation.NEVER)
     public WeeklyAdjustResult adjustWeekly(long memberId) {
