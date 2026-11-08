@@ -24,6 +24,13 @@ def food(code="D-1", name="테스트음식", origin="가정식(분석 함량)", 
     return row
 
 
+def empty_display_names(root):
+    """합성 원본에는 저장소 보정표의 식품코드가 없으므로 빈 보정표를 쓴다."""
+    path = root / "empty_display.csv"
+    path.write_text("출처,식품코드,원본이름,화면이름,근거\n", encoding="utf-8")
+    return path
+
+
 def raw_csv(rows):
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream, fieldnames=catalog.REQUIRED)
@@ -42,6 +49,7 @@ class PreprocessTest(unittest.TestCase):
         raw = raw_csv(rows)
         source = self.root / "source.csv"
         source.write_bytes(raw)
+        options.setdefault("display_names_path", empty_display_names(self.root))
         return catalog.generate(source, self.root / directory, len(rows),
                                 hashlib.sha256(raw).hexdigest(), **options)
 
@@ -356,7 +364,8 @@ class FctTest(unittest.TestCase):
         raw_fct = synthetic_xlsx([fct_food()]); fct.write_bytes(raw_fct)
         names = self.root / "names.csv"
         names.write_text('식품코드,공식이름,화면이름,기존음식과같음,근거\n', encoding="utf-8")
-        options = dict(fct_source=fct, fct_expected_rows=1, fct_expected_sha256=hashlib.sha256(raw_fct).hexdigest(), names_path=names)
+        options = dict(fct_source=fct, fct_expected_rows=1, fct_expected_sha256=hashlib.sha256(raw_fct).hexdigest(), names_path=names,
+                       display_names_path=empty_display_names(self.root))
         for directory in ("first", "second"):
             catalog.generate(source, self.root / directory, 1, hashlib.sha256(raw).hexdigest(), **options)
         sql = (self.root / "first/R__meal_food_seed.sql").read_text(encoding="utf-8")
@@ -371,7 +380,7 @@ class FctTest(unittest.TestCase):
         self.assertEqual(sql.count("COMMIT;"), 1)
         self.assertEqual(sql.count("GET_LOCK("), 1)
         self.assertIn("공공누리 제1유형", sql)
-        report = catalog.inspect_fct(fct, self.root / "inspection", 1, hashlib.sha256(raw_fct).hexdigest(), names, catalog.TABLE_ROOT / "serving_rules.csv", [])
+        report = catalog.inspect_fct(fct, self.root / "inspection", 1, hashlib.sha256(raw_fct).hexdigest(), names, catalog.TABLE_ROOT / "serving_rules.csv", [], empty_display_names(self.root))
         self.assertEqual(report["selected_rows"], 1)
         self.assertFalse((self.root / "inspection/R__meal_food_seed.sql").exists())
 
@@ -645,6 +654,36 @@ class DisplayNameTest(unittest.TestCase):
             catalog.process_fct(rows[:1], mapping, [], [], both)
         selected, report = catalog.process_fct(rows[:1], {}, ["냉이_데친것"], [])
         self.assertEqual(report["exclusions"], {"normalized_duplicate": 1})
+
+    def test_unknown_override_codes_fail_instead_of_being_ignored(self):
+        source = self.root / "mfds.csv"
+        raw = raw_csv([food("D-1", "김밥_소고기")])
+        source.write_bytes(raw)
+        typo = self.overrides(("MFDS_FOOD", "D-9", "김밥_소고기", "소고기 김밥 한 줄", "합성"))
+        with self.assertRaisesRegex(catalog.CatalogError, "unknown food codes: D-9"):
+            catalog.generate(source, self.root / "out", 1, hashlib.sha256(raw).hexdigest(), display_names_path=typo)
+
+    def test_external_names_still_exclude_fct_rows_matching_mfds_display_names(self):
+        source, fct = self.root / "mfds.csv", self.root / "fct.xlsx"
+        raw = raw_csv([food("D-1", "샐러드_감자")]); source.write_bytes(raw)
+        raw_fct = synthetic_xlsx([fct_food("B1", "감자 샐러드", "채소류")]); fct.write_bytes(raw_fct)
+        names = self.root / "names.csv"
+        names.write_text("식품코드,공식이름,화면이름,기존음식과같음,근거\n", encoding="utf-8")
+        report = catalog.generate(source, self.root / "out", 1, hashlib.sha256(raw).hexdigest(),
+                                  fct_source=fct, fct_expected_rows=1, fct_expected_sha256=hashlib.sha256(raw_fct).hexdigest(),
+                                  names_path=names, existing_names=["샐러드_감자"], display_names_path=self.overrides())
+        self.assertEqual(report["fct"]["exclusions"], {"normalized_duplicate": 1})
+
+    def test_fct_inspection_uses_the_given_display_names(self):
+        fct = self.root / "fct.xlsx"
+        raw_fct = synthetic_xlsx([fct_food("R2", "냉이, 데친것", "채소류")]); fct.write_bytes(raw_fct)
+        names = self.root / "names.csv"
+        names.write_text("식품코드,공식이름,화면이름,기존음식과같음,근거\n", encoding="utf-8")
+        path = self.overrides(("RDA_FCT", "R2", "냉이, 데친것", "데친 냉이 나물", "합성"))
+        catalog.inspect_fct(fct, self.root / "inspection", 1, hashlib.sha256(raw_fct).hexdigest(), names,
+                            catalog.TABLE_ROOT / "serving_rules.csv", [], path)
+        rows = json.loads((self.root / "inspection/foods.json").read_text(encoding="utf-8"))
+        self.assertEqual([r["name"] for r in rows], ["데친 냉이 나물"])
 
 
 if __name__ == "__main__":

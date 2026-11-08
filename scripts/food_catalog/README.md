@@ -114,8 +114,14 @@ python scripts/food_catalog/preprocess.py --source "$catalogRoot/mfds/foods.csv"
 그 파일을 `--existing-mfds-names <파일>`로 지정한다. 이 도구는 DB에 연결하지 않는다.
 
 ```sql
-SELECT name FROM food WHERE catalog_source='MFDS_FOOD';
+SELECT name FROM food WHERE catalog_source='MFDS_FOOD'
+UNION
+SELECT JSON_UNQUOTE(JSON_EXTRACT(source_metadata, '$.official_name')) FROM food
+WHERE catalog_source='MFDS_FOOD' AND JSON_EXTRACT(source_metadata, '$.official_name') IS NOT NULL;
 ```
+
+DB에는 배포 시점에 따라 원본 이름이나 화면 이름 중 하나만 `name`에 있다. 그래서 원본 이름도 함께 조회한다.
+식약처 원본을 함께 지정한 생성에서는 원본에서 만든 원본 이름과 화면 이름을 이 목록에 항상 더한다.
 
 검사 결과는 `foods.json`과 `report.json`이다. 검사 모드는 SQL을 쓰지 않는다.
 `report.json`의 기존 최상위 건수는 식약처 건수다. `total_selected_rows`는 두 출처의 합계다.
@@ -150,11 +156,12 @@ SELECT name FROM food WHERE catalog_source='MFDS_FOOD';
 `display_names.csv`는 두 출처의 화면 이름 보정표다. 열은 `출처`, `식품코드`, `원본이름`, `화면이름`, `근거`다.
 보정표에 없는 행은 이름 규칙(`rule_name_fct`, `rule_name_mfds`)으로 화면 이름을 만든다. 원본 이름은 `source_metadata.official_name`에 보존한다.
 보정표의 원본 이름이 원본과 다르면 생성이 실패한다. 밑줄 없는 식약처 이름은 사진 인식 매칭 때문에 보정표에 넣을 수 없다.
-같은 출처 안에서 화면 이름이 겹치면 생성이 실패한다. 포함되지 않은 행의 보정은 `report.json`의 `unused_display_names`에 남는다.
+같은 출처 안에서 화면 이름이 겹치면 생성이 실패한다. 원본에 없는 식품코드의 보정도 오타일 수 있으므로 생성이 실패한다.
+원본에는 있지만 포함되지 않은 행의 보정은 `report.json`의 `unused_display_names`에 남는다. 국가표준 단독 검사도 `--display-names`로 지정한 보정표를 쓴다.
 규칙과 보정의 이유는 [음식 목록 데이터 정제 과정](../../docs/design/food-catalog-cleaning.md) 5장에 있다.
 
 `fct_names.csv`는 사용자가 승인한 이름 대응표 100개다. 이 표는 공식 이름과 식품코드로 연결한다.
-공식 이름이 원본과 다르면 실패한다. 표에 없으면 공식 이름을 화면 이름으로 쓴다.
+공식 이름이 원본과 다르면 실패한다. 표에 없으면 보정표나 이름 규칙으로 화면 이름을 정한다.
 `기존음식과같음`에 값이 있으면 해당 새 행을 제외한다. 지정한 기존 이름이 없으면 실패한다.
 이름은 Unicode NFKC와 소문자로 정규화한 뒤 문자·숫자만 남겨 비교한다.
 기존 식약처 이름과 같으면 제외한다. 화면 이름은 Java 문자열 길이 기준 50자 이하로 제한한다.
@@ -267,8 +274,9 @@ python -m unittest scripts.food_catalog.test_preprocess -v
 ./backend/gradlew.bat -p backend build
 ```
 
-`FoodCatalogSeedTest`는 식약처 2,554행의 식품코드·이름·영양·업체명을 정렬한 SHA-256 지문을 검사한다.
-원본 행을 테스트 파일에 복사하지 않고 보존 범위를 확인한다. 1인분과 메타데이터는 이 지문에서 제외한다.
+`FoodCatalogSeedTest`는 식약처 2,554행의 식품코드·원본 이름·영양·업체명을 정렬한 SHA-256 지문을 검사한다.
+원본 이름은 화면 이름이 아니라 `source_metadata.official_name`에서 읽는다. 원본 행을 테스트 파일에 복사하지 않고 보존 범위를 확인한다.
+화면 이름, 1인분, 그 밖의 메타데이터는 이 지문에서 제외한다.
 
 MySQL 실험은 별도 컨테이너의 지정 DB에서만 실행한다. 기존 개발 DB를 지우지 않는다.
 

@@ -286,6 +286,13 @@ def display_name(source: str, code: str, original: str, overrides: dict, rule) -
     return rule(original), "rule"
 
 
+def raise_unknown_overrides(overrides: dict, known: set, sources: set) -> None:
+    """원본에 없는 식품코드의 보정은 오타일 수 있으므로 조용히 버리지 않고 실패시킨다."""
+    unknown = sorted(code for (source, code) in overrides if source in sources and (source, code) not in known)
+    if unknown:
+        raise CatalogError("Display name overrides for unknown food codes: " + ", ".join(unknown))
+
+
 def rename_mfds(rows: list[dict], overrides: dict) -> dict:
     basis = Counter()
     for row in rows:
@@ -717,6 +724,8 @@ def generate(source: Path, output: Path, expected_rows: int, expected_sha256: st
     overrides = read_display_names(display_names_path or TABLE_ROOT / "display_names.csv")
     official_names = [r["name"] for r in selected]
     name_basis = rename_mfds(selected, overrides)
+    # 외부 DB 이름 목록은 원본 이름이나 화면 이름 중 하나만 담으므로 원본에서 만든 두 이름을 항상 더한다
+    mfds_names = official_names + [r["name"] for r in selected]
     report = {
         "source_sha256": expected_sha256, "source_rows": len(rows),
         "reference_dates": sorted(set(r["데이터기준일자"] for r in rows)),
@@ -731,14 +740,17 @@ def generate(source: Path, output: Path, expected_rows: int, expected_sha256: st
         fct_rows = read_fct_source(fct_source.read_bytes(), fct_expected_rows, fct_expected_sha256)
         fct_selected, fct_report = process_fct(
             fct_rows, read_names(names_path or TABLE_ROOT / "fct_names.csv"),
-            existing_names if existing_names is not None else official_names + [r["name"] for r in selected],
-            rules, overrides)
+            (existing_names or []) + mfds_names, rules, overrides)
         fct_report["source_sha256"] = fct_expected_sha256
         report["fct"] = fct_report
         selected += fct_selected
         report["total_selected_rows"] = len(selected)
     elif fct_expected_rows is not None or fct_expected_sha256:
         raise CatalogError("FCT source is required")
+    known = {(SOURCE, r["식품코드"]) for r in rows}
+    if fct_source:
+        known |= {(FCT_SOURCE, r["source_id"]) for r in fct_rows}
+    raise_unknown_overrides(overrides, known, {SOURCE, FCT_SOURCE} if fct_source else {SOURCE})
     used = {(r.get("catalog_source", SOURCE), r["source_id"]) for r in selected}
     report["unused_display_names"] = sorted(code for (source, code) in overrides if (source, code) not in used)
     if unresolved and not inspect_only:
@@ -762,14 +774,16 @@ def generate(source: Path, output: Path, expected_rows: int, expected_sha256: st
 
 
 def inspect_fct(source: Path, output: Path, expected_rows: int, expected_sha256: str,
-                names_path: Path, serving_rules_path: Path, existing_names: list[str]) -> dict:
+                names_path: Path, serving_rules_path: Path, existing_names: list[str],
+                display_names_path: Path | None = None) -> dict:
     """Inspect FCT alone when the MFDS source is unavailable; never emit SQL."""
     if output.exists():
         raise CatalogError("Output directory already exists")
     rows = read_fct_source(source.read_bytes(), expected_rows, expected_sha256)
+    overrides = read_display_names(display_names_path or TABLE_ROOT / "display_names.csv")
+    raise_unknown_overrides(overrides, {(FCT_SOURCE, r["source_id"]) for r in rows}, {FCT_SOURCE})
     selected, report = process_fct(rows, read_names(names_path), existing_names,
-                                   read_serving_rules(serving_rules_path),
-                                   read_display_names(TABLE_ROOT / "display_names.csv"))
+                                   read_serving_rules(serving_rules_path), overrides)
     report.update(source_sha256=expected_sha256, inspect_only=True)
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = Path(tempfile.mkdtemp(prefix=".food-catalog-", dir=output.parent))
@@ -795,7 +809,7 @@ def main() -> int:
     parser.add_argument("--fct-names", type=Path, default=TABLE_ROOT / "fct_names.csv")
     parser.add_argument("--serving-rules", type=Path, default=TABLE_ROOT / "serving_rules.csv")
     parser.add_argument("--display-names", type=Path, default=TABLE_ROOT / "display_names.csv")
-    parser.add_argument("--existing-mfds-names", type=Path, help="External JSON array from SELECT name FROM food WHERE catalog_source='MFDS_FOOD'")
+    parser.add_argument("--existing-mfds-names", type=Path, help="External JSON array of MFDS display and official names from the DB (see README)")
     parser.add_argument("--tie-break", choices=("error", "source-id"), default="error")
     parser.add_argument("--inspect-only", action="store_true")
     args = parser.parse_args()
@@ -816,7 +830,8 @@ def main() -> int:
                               display_names_path=args.display_names)
         elif args.inspect_only and args.fct_source and args.fct_expected_rows and args.fct_expected_sha256 and existing is not None:
             report = inspect_fct(args.fct_source, args.output_dir, args.fct_expected_rows,
-                                 args.fct_expected_sha256, args.fct_names, args.serving_rules, existing)
+                                 args.fct_expected_sha256, args.fct_names, args.serving_rules, existing,
+                                 args.display_names)
         else:
             raise CatalogError("Supply MFDS source, or FCT inspection with expected identity and existing MFDS names")
     except (CatalogError, OSError, json.JSONDecodeError, csv.Error) as error:
