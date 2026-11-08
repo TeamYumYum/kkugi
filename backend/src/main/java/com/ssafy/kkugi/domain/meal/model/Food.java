@@ -42,12 +42,16 @@ public class Food {
 
     @Embedded private NutritionPer100g nutritionPer100g;
 
-    /** 검증된 1회 제공량. 모르면 null이며 원본 식품중량을 임의로 대입하지 않는다. */
+    /** 음식 목록의 1인분(serving_grams). 근거는 source_metadata.serving_basis에 보관하며, 모르면 null이다. */
     @Column(name = "serving_grams")
     private Integer servingGrams;
 
     @Column(name = "brand_name", length = 100)
     private String brandName;
+
+    /** Flyway가 적재한 출처를 읽는다. 앱의 저장·수정으로 출처를 바꾸지 않는다. */
+    @Column(name = "catalog_source", length = 30, insertable = false, updatable = false)
+    private String catalogSource;
 
     /** 제공 여부. 음식은 지우지 않고 제공을 멈춘다. 식사 항목이 가리키는 행이 남아야 하기 때문이다. */
     @Column(name = "is_active", nullable = false)
@@ -98,7 +102,7 @@ public class Food {
         return brandName == null ? name : name + " [" + brandName + "]";
     }
 
-    /** 양을 추정하지 않는다. 검증된 제공량이 없으면 영양 계산 기준인 100g을 입력 기본값으로 쓴다. */
+    /** 양을 추정하지 않는다. 음식 목록의 1인분이 없으면 영양 계산 기준인 100g을 입력 기본값으로 쓴다. */
     public int initialAmountGrams() {
         return servingGrams == null ? 100 : servingGrams;
     }

@@ -36,11 +36,15 @@ public interface FoodRepository extends Repository<Food, Long> {
             """)
     Page<Food> search(@Param("pattern") String pattern, Pageable pageable);
 
-    /** 제공 중이고 100g당 최소 칼로리 이상인 음식의 영양 밀도순 후보(S15P31E101-473). */
+    /**
+     * 제공 중이고 100g당 최소 칼로리 이상인 음식의 영양 밀도순 후보(S15P31E101-473). 국가표준의 단일 재료가 완성 음식 추천을 대체하지 않도록 식약처와
+     * 기존 출처 미지정 행만 쓴다(S15P31E101-544).
+     */
     @Query(
             """
             select f from Food f
             where f.active = true and f.nutritionPer100g.kcal >= :minKcal
+              and (f.catalogSource is null or f.catalogSource = 'MFDS_FOOD')
             order by ((f.nutritionPer100g.carbohydrateG * :carbohydrate
                      + f.nutritionPer100g.proteinG * :protein
                      + f.nutritionPer100g.fatG * :fat) / f.nutritionPer100g.kcal) desc, f.id asc
@@ -54,12 +58,13 @@ public interface FoodRepository extends Repository<Food, Long> {
 
     /**
      * 제공 중이고 100g당 최소 칼로리 이상인 음식을 탄·단·지 열량 비율이 목표 비율에 가까운 순으로 조회한다. 거리는 세 영양소 열량 비율 차이의 절댓값
-     * 합이다(S15P31E101-476).
+     * 합이다(S15P31E101-476). 국가표준 단일 재료의 추천 혼입을 막고 기존 후보를 유지하기 위해 식약처와 출처 미지정 행만 쓴다.
      */
     @Query(
             """
             select f from Food f
             where f.active = true and f.nutritionPer100g.kcal >= :minKcal
+              and (f.catalogSource is null or f.catalogSource = 'MFDS_FOOD')
             order by (abs(4 * f.nutritionPer100g.carbohydrateG / f.nutritionPer100g.kcal - :carbohydrate)
                      + abs(4 * f.nutritionPer100g.proteinG / f.nutritionPer100g.kcal - :protein)
                      + abs(9 * f.nutritionPer100g.fatG / f.nutritionPer100g.kcal - :fat)) asc, f.id asc
