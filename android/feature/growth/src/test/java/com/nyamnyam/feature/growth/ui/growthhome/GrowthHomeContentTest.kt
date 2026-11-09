@@ -355,4 +355,12 @@ class GrowthHomeContentTest {
         // 꾸기를 받기 전에도 값이 빠지지 않는다
         assertEquals(0, GrowthSamples.notStarted.toContent().dietLongestDays)
     }
+
+    @Test
+    fun keepsWorkoutLongestWeeksForNews() {
+        val sample = GrowthSamples.ongoing
+        val summary = sample.copy(workoutStreak = sample.workoutStreak.copy(longestWeeks = 12))
+        assertEquals(12, summary.toContent().workoutLongestWeeks)
+        assertEquals(12, summary.copy(started = false).toContent().workoutLongestWeeks)
+    }
 }

@@ -101,4 +101,70 @@ class GrowthEntranceTest {
         assertFalse(entranceOf(achieved, EntranceMemory(lastSeenOn = null, celebratedWeek = monday)).celebrate)
         assertFalse(entranceOf(ongoing, EntranceMemory(lastSeenOn = null, celebratedWeek = null)).celebrate)
     }
+
+    private fun seenWorkout(
+        weeks: Int?,
+        longest: Int?,
+    ) = EntranceMemory(
+        lastSeenOn = null,
+        celebratedWeek = null,
+        lastSeenWorkoutWeeks = weeks,
+        lastSeenWorkoutLongestWeeks = longest,
+    )
+
+    @Test
+    fun workoutStreakBrokenShowsConsolation() {
+        val content = ongoing.copy(workoutStreakWeeks = 0)
+        assertEquals(GrowthNews.WorkoutStreakBroken(3), entranceOf(content, seenWorkout(3, 3)).news)
+    }
+
+    @Test
+    fun workoutNewRecordShowsCelebration() {
+        val content = ongoing.copy(workoutStreakWeeks = 4, workoutLongestWeeks = 4)
+        assertEquals(GrowthNews.WorkoutNewRecord, entranceOf(content, seenWorkout(3, 3)).news)
+    }
+
+    @Test
+    fun workoutNewsWinsOverDietNews() {
+        val broken = diet(0, 9).copy(workoutStreakWeeks = 0)
+        val memory = seenWorkout(3, 3).copy(lastSeenDietDays = 9, lastSeenDietLongestDays = 9)
+        assertEquals(GrowthNews.WorkoutStreakBroken(3), entranceOf(broken, memory).news)
+        val records = diet(10, 10).copy(workoutStreakWeeks = 4, workoutLongestWeeks = 4)
+        assertEquals(GrowthNews.WorkoutNewRecord, entranceOf(records, memory).news)
+    }
+
+    @Test
+    fun celebrationWinsOverConsolation() {
+        val memory = seenWorkout(3, 3).copy(lastSeenDietDays = 9, lastSeenDietLongestDays = 9)
+        val workoutRecord = diet(0, 9).copy(workoutStreakWeeks = 4, workoutLongestWeeks = 4)
+        assertEquals(GrowthNews.WorkoutNewRecord, entranceOf(workoutRecord, memory).news)
+        val dietRecord = diet(10, 10).copy(workoutStreakWeeks = 0)
+        assertEquals(GrowthNews.DietNewRecord, entranceOf(dietRecord, memory).news)
+    }
+
+    @Test
+    fun firstVisitShowsNoWorkoutNews() {
+        assertNull(entranceOf(ongoing.copy(workoutStreakWeeks = 0), seenWorkout(null, null)).news)
+        assertNull(entranceOf(ongoing.copy(workoutStreakWeeks = 4, workoutLongestWeeks = 4), seenWorkout(null, null)).news)
+    }
+
+    @Test
+    fun neverWorkedOutShowsNoNews() {
+        assertNull(entranceOf(ongoing.copy(workoutStreakWeeks = 0), seenWorkout(0, 0)).news)
+    }
+
+    @Test
+    fun workoutRecordMustBeNewAndCurrent() {
+        val content = ongoing.copy(workoutStreakWeeks = 4, workoutLongestWeeks = 4)
+        assertNull(entranceOf(content, seenWorkout(4, 4)).news)
+        assertNull(entranceOf(content.copy(workoutStreakWeeks = 2), seenWorkout(2, 3)).news)
+    }
+
+    @Test
+    fun workoutRecordCoexistsWithWeeklyCelebration() {
+        val content = GrowthSamples.workoutAchievedThisWeek.toContent().copy(workoutStreakWeeks = 4, workoutLongestWeeks = 4)
+        val entrance = entranceOf(content, seenWorkout(3, 3))
+        assertTrue(entrance.celebrate)
+        assertEquals(GrowthNews.WorkoutNewRecord, entrance.news)
+    }
 }

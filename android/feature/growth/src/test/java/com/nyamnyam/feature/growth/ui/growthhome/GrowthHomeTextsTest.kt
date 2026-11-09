@@ -89,4 +89,23 @@ class GrowthHomeTextsTest {
         assertEquals("어제는 목표를 못 지켰어요", GrowthHomeTexts.newsTitle(news))
         assertEquals("9일 동안 이어 왔어요. 오늘 지키면 다시 1일부터 쌓여요.", GrowthHomeTexts.newsBody(news))
     }
+
+    @Test
+    fun workoutNewsUsesWeeklyWordingAndHidesBestRecordNumber() {
+        val broken = GrowthNews.WorkoutStreakBroken(3)
+        assertEquals("지난주는 운동 목표를 못 채웠어요", GrowthHomeTexts.newsTitle(broken))
+        assertEquals("3주 동안 이어 왔어요. 이번 주에 채우면 다시 1주부터 쌓여요.", GrowthHomeTexts.newsBody(broken))
+        assertEquals(
+            "새 소식. 지난주는 운동 목표를 못 채웠어요. 3주 동안 이어 왔어요. 이번 주에 채우면 다시 1주부터 쌓여요. 운동 스트릭 자세히 보기",
+            GrowthHomeTexts.newsDescription(broken),
+        )
+        val record = GrowthNews.WorkoutNewRecord
+        assertEquals("운동 최고 기록을 새로 썼어요", GrowthHomeTexts.newsTitle(record))
+        assertEquals("지금이 가장 긴 기록이에요. 스트릭 상세에서 볼 수 있어요.", GrowthHomeTexts.newsBody(record))
+        assertEquals(
+            "새 소식. 운동 최고 기록을 새로 썼어요. 지금이 가장 긴 기록이에요. 스트릭 상세에서 볼 수 있어요. 운동 스트릭 자세히 보기",
+            GrowthHomeTexts.newsDescription(record),
+        )
+        assertFalse(GrowthHomeTexts.newsDescription(record).any { it.isDigit() })
+    }
 }

@@ -240,6 +240,8 @@ class GrowthHomeViewModelTest {
                     lastSeenDietDays = 8,
                     lastSeenDietLongestDays = 8,
                     shownBadgeCodes = setOf("DIET_STREAK_3_DAYS", "DIET_STREAK_7_DAYS"),
+                    lastSeenWorkoutWeeks = 3,
+                    lastSeenWorkoutLongestWeeks = 3,
                 ),
                 repository.memory,
             )
@@ -413,4 +415,32 @@ class GrowthHomeViewModelTest {
             summary = GrowthSamples.ongoing,
             memory = EntranceMemory(lastSeenOn = LocalDate.of(2026, 10, 21), celebratedWeek = null, shownBadgeCodes = emptySet()),
         )
+
+    @Test
+    fun remembersBothWorkoutValuesAndDiscardsLowerPriorityNews() =
+        runTest {
+            val summary = GrowthSamples.ongoing
+            val updated =
+                summary.copy(
+                    dietStreak = summary.dietStreak.copy(days = 0),
+                    workoutStreak = summary.workoutStreak.copy(weeks = 4, longestWeeks = 4),
+                )
+            val repository =
+                FakeGrowthRepository(
+                    summary = updated,
+                    memory = EntranceMemory(null, null, lastSeenDietDays = 7, lastSeenWorkoutWeeks = 3, lastSeenWorkoutLongestWeeks = 3),
+                )
+            val first = GrowthHomeViewModel(repository)
+            advanceUntilIdle()
+            assertEquals(GrowthNews.WorkoutNewRecord, first.uiState.value.news)
+            assertEquals(4, repository.memory.lastSeenWorkoutWeeks)
+            assertEquals(4, repository.memory.lastSeenWorkoutLongestWeeks)
+            first.onNewsDismissed()
+            first.onRefresh()
+            advanceUntilIdle()
+            assertNull(first.uiState.value.news)
+            val next = GrowthHomeViewModel(repository)
+            advanceUntilIdle()
+            assertNull(next.uiState.value.news)
+        }
 }

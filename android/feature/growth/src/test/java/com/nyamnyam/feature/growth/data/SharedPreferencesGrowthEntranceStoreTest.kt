@@ -251,4 +251,26 @@ class SharedPreferencesGrowthEntranceStoreTest {
         const val MEMBER_A = 1L
         const val MEMBER_B = 2L
     }
+
+    @Test
+    fun readsBackSeenWorkoutValues() =
+        runTest {
+            val store = SharedPreferencesGrowthEntranceStore(context)
+            store.remember(MEMBER_A, LocalDate.of(2026, 11, 6), null, 7, 9, 3, 4)
+            val memory = SharedPreferencesGrowthEntranceStore(context).read(MEMBER_A)
+            assertEquals(3, memory.lastSeenWorkoutWeeks)
+            assertEquals(4, memory.lastSeenWorkoutLongestWeeks)
+            assertNull(store.read(MEMBER_A + 1).lastSeenWorkoutWeeks)
+            store.clearOnSignOut()
+            assertNull(store.read(MEMBER_A).lastSeenWorkoutLongestWeeks)
+        }
+
+    @Test
+    fun missingWorkoutKeysReadAsNull() =
+        runTest {
+            SharedPreferencesGrowthEntranceStore(context).remember(MEMBER_A, LocalDate.of(2026, 11, 6), null, 7, 9)
+            val memory = SharedPreferencesGrowthEntranceStore(context).read(MEMBER_A)
+            assertNull(memory.lastSeenWorkoutWeeks)
+            assertNull(memory.lastSeenWorkoutLongestWeeks)
+        }
 }

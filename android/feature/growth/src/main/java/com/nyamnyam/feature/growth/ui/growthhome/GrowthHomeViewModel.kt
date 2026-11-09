@@ -26,7 +26,7 @@ import javax.inject.Inject
  * 만들어질 때 한 번 불러오고, [onRefresh]로 다시 불러온다. 다시 불러오다 실패하면 이전 값은 그대로 두고 [GrowthHomeUiState.hasError]만 켠다.
  *
  * 처음 불러오기에 성공하면 들어올 때의 연출(걷기, 주간 운동 축하 컷신, 새 소식)을 한 번만 정하고, 정하자마자 본 날과 축하한 주와
- * 이번에 보여 준 식단 값을 기억한다. 다시 불러와도 연출을 다시 정하지 않는다
+ * 이번에 보여 준 식단과 운동 값을 기억한다. 다시 불러와도 연출을 다시 정하지 않는다
  * (플랜 S15P31E101-253 설계 결정 17·20, 플랜 S15P31E101-260 설계 결정 6).
  */
 @HiltViewModel
@@ -133,6 +133,8 @@ class GrowthHomeViewModel
                     celebratedWeek = monday.takeIf { entrance.celebrate },
                     dietDays = content.dietStreakDays,
                     dietLongestDays = content.dietLongestDays,
+                    workoutWeeks = content.workoutStreakWeeks,
+                    workoutLongestWeeks = content.workoutLongestWeeks,
                 )
             } catch (e: CancellationException) {
                 throw e

@@ -630,4 +630,31 @@ class GGrowthHomeScreenTest {
         composeRule.onNodeWithText("성장 기록을 불러오지 못했어요").assertExists()
         composeRule.onNodeWithText("다시 시도").assertExists()
     }
+
+    @Test
+    fun workoutNewsOpensWorkoutStreak() {
+        val news = mutableStateOf<GrowthNews?>(GrowthNews.WorkoutStreakBroken(3))
+        var workoutOpened = 0
+        var dietOpened = 0
+        var dismissed = 0
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(content = GrowthSamples.ongoing.toContent(), news = news.value),
+                    onRefresh = {},
+                    onOpenWorkoutStreak = { workoutOpened++ },
+                    onOpenDietStreak = { dietOpened++ },
+                    onNewsDismissed = { dismissed++ },
+                )
+            }
+        }
+        listOf(GrowthNews.WorkoutStreakBroken(3), GrowthNews.WorkoutNewRecord).forEach { item ->
+            composeRule.runOnIdle { news.value = item }
+            composeRule.onNodeWithTag("growth-news-workout", useUnmergedTree = true).assertExists()
+            composeRule.onNodeWithContentDescription(GrowthHomeTexts.newsDescription(item)).performScrollTo().performClick()
+        }
+        assertEquals(2, workoutOpened)
+        assertEquals(2, dismissed)
+        assertEquals(0, dietOpened)
+    }
 }

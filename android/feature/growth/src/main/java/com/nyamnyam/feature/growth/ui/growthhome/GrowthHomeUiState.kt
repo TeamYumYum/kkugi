@@ -36,6 +36,7 @@ data class GrowthHomeUiState(
  * @property pathStartsAtBeginning 길이 성장 시작일에서 시작하는지. 시작 날짜의 의미를 보존하는 값이며 깃발은 그리지 않는다(S15P31E101-300).
  * @property workoutAchievedThisWeek 이번 주 운동 목표를 이미 채웠는지. 채운 즉시 [workoutStreakWeeks]에 이번 주가 들어 있다(REQ-GROWTH-13)
  * @property dietLongestDays 식단 최고 기록 일수. 화면에 숫자로 쓰지 않는다. 새 소식 판단에만 쓴다(Q-GROWTH-05, 플랜 S15P31E101-260 설계 결정 5)
+ * @property workoutLongestWeeks 운동 최고 주수다. 화면에는 숫자로 쓰지 않고 소식 판단에만 쓴다(Q-GROWTH-05).
  * @property badges 서버가 준 뱃지 칸. 서버가 뱃지를 주지 않으면 빈 목록이고, 그때는 뱃지 줄을 그리지 않는다(S15P31E101-300 설계 결정 4)
  */
 data class GrowthHomeContent(
@@ -46,6 +47,7 @@ data class GrowthHomeContent(
     val workoutAchievedThisWeek: Boolean,
     val dietLongestDays: Int,
     val badges: List<BadgeItem> = emptyList(),
+    val workoutLongestWeeks: Int = 0,
 )
 
 /** 블럭 길의 블럭 하나. 하루가 블럭 하나다. */
@@ -113,6 +115,7 @@ internal fun GrowthSummary.toContent(): GrowthHomeContent {
             path = listOf(PathBlock(today, BlockKind.TODAY)),
             pathStartsAtBeginning = true,
             workoutStreakWeeks = workoutStreak.weeks,
+            workoutLongestWeeks = workoutStreak.longestWeeks,
             workoutAchievedThisWeek = false,
             dietLongestDays = dietStreak.longestDays,
             badges = toBadges(),
@@ -132,6 +135,7 @@ internal fun GrowthSummary.toContent(): GrowthHomeContent {
         path = past + PathBlock(today, BlockKind.TODAY, workoutMark(today)),
         pathStartsAtBeginning = startedOn != null && first == startedOn,
         workoutStreakWeeks = workoutStreak.weeks,
+        workoutLongestWeeks = workoutStreak.longestWeeks,
         workoutAchievedThisWeek = workoutAchieved,
         dietLongestDays = dietStreak.longestDays,
         badges = toBadges(),

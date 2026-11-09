@@ -45,6 +45,8 @@ class FakeGrowthRepository(
         celebratedWeek: LocalDate?,
         dietDays: Int,
         dietLongestDays: Int,
+        workoutWeeks: Int?,
+        workoutLongestWeeks: Int?,
     ) {
         rememberCount++
         memory =
@@ -53,6 +55,8 @@ class FakeGrowthRepository(
                 celebratedWeek = celebratedWeek ?: memory.celebratedWeek,
                 lastSeenDietDays = dietDays,
                 lastSeenDietLongestDays = dietLongestDays,
+                lastSeenWorkoutWeeks = workoutWeeks ?: memory.lastSeenWorkoutWeeks,
+                lastSeenWorkoutLongestWeeks = workoutLongestWeeks ?: memory.lastSeenWorkoutLongestWeeks,
             )
     }
 

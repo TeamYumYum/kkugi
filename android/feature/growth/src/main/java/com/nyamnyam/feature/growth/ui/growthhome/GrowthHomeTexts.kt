@@ -115,6 +115,8 @@ internal object GrowthHomeTexts {
         when (news) {
             is GrowthNews.DietStreakBroken -> "어제는 목표를 못 지켰어요"
             GrowthNews.DietNewRecord -> "식단 최고 기록을 새로 썼어요"
+            is GrowthNews.WorkoutStreakBroken -> "지난주는 운동 목표를 못 채웠어요"
+            GrowthNews.WorkoutNewRecord -> "운동 최고 기록을 새로 썼어요"
         }
 
     /**
@@ -124,9 +126,13 @@ internal object GrowthHomeTexts {
     fun newsBody(news: GrowthNews): String =
         when (news) {
             is GrowthNews.DietStreakBroken -> "${news.previousDays}일 동안 이어 왔어요. 오늘 지키면 다시 1일부터 쌓여요."
-            GrowthNews.DietNewRecord -> "지금이 가장 긴 기록이에요. 스트릭 상세에서 볼 수 있어요."
+            is GrowthNews.WorkoutStreakBroken -> "${news.previousWeeks}주 동안 이어 왔어요. 이번 주에 채우면 다시 1주부터 쌓여요."
+            GrowthNews.DietNewRecord, GrowthNews.WorkoutNewRecord -> "지금이 가장 긴 기록이에요. 스트릭 상세에서 볼 수 있어요."
         }
 
     /** 새 소식 카드를 한 문장으로 읽히는 설명. 눌렀을 때 가는 곳까지 알려 준다. */
-    fun newsDescription(news: GrowthNews): String = "$NEWS_SECTION_TITLE. ${newsTitle(news)}. ${newsBody(news)} 식단 스트릭 자세히 보기"
+    fun newsDescription(news: GrowthNews): String {
+        val category = if (news.isWorkout) "운동" else "식단"
+        return "$NEWS_SECTION_TITLE. ${newsTitle(news)}. ${newsBody(news)} $category 스트릭 자세히 보기"
+    }
 }

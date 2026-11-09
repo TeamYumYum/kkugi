@@ -121,7 +121,17 @@ class DefaultGrowthRepository internal constructor(
         celebratedWeek: LocalDate?,
         dietDays: Int,
         dietLongestDays: Int,
-    ) = entranceStore.remember(currentMember.currentMemberId(), seenOn, celebratedWeek, dietDays, dietLongestDays)
+        workoutWeeks: Int?,
+        workoutLongestWeeks: Int?,
+    ) = entranceStore.remember(
+        currentMember.currentMemberId(),
+        seenOn,
+        celebratedWeek,
+        dietDays,
+        dietLongestDays,
+        workoutWeeks,
+        workoutLongestWeeks,
+    )
 
     override suspend fun rememberShownBadges(codes: Set<String>) = entranceStore.rememberShownBadges(currentMember.currentMemberId(), codes)
 }
