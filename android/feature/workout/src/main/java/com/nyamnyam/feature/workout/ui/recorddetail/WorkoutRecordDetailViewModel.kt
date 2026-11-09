@@ -55,7 +55,8 @@ class WorkoutRecordDetailViewModel
                     }
                 _uiState.update {
                     when (result) {
-                        is WorkoutRecordDetail.Found -> it.copy(isLoading = false, session = result.session)
+                        is WorkoutRecordDetail.Found ->
+                            it.copy(isLoading = false, session = result.session, totalVolumeKg = result.totalVolumeKg)
                         WorkoutRecordDetail.NotFound -> it.copy(isLoading = false, failure = RecordDetailFailure.NOT_FOUND)
                         WorkoutRecordDetail.Offline -> it.copy(isLoading = false, failure = RecordDetailFailure.OFFLINE)
                         WorkoutRecordDetail.Failed -> it.copy(isLoading = false, failure = RecordDetailFailure.FAILED)

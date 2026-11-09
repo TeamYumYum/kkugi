@@ -12,6 +12,7 @@ data class WorkoutRecordDetailUiState(
     val session: WorkoutSession? = null,
     val failure: RecordDetailFailure? = null,
     val showPlan: Boolean = false,
+    val totalVolumeKg: Long? = null,
 ) {
     /** 자유 운동처럼 시작 구성이 비면 보기 전환을 그리지 않는다 */
     val canShowPlan: Boolean get() = session?.startExercises?.isNotEmpty() == true

@@ -15,6 +15,7 @@ import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import com.nyamnyam.feature.workout.data.model.applyRecord
 import com.nyamnyam.feature.workout.data.model.toDraft
+import com.nyamnyam.feature.workout.data.model.totalVolumeKg
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -238,6 +239,7 @@ internal fun WorkoutSession.toResult(): FinishResult? {
                 .filter { it.completedSets > 0 },
         uploadState = state,
         rejectCode = rejectCode,
+        totalVolumeKg = totalVolumeKg(performedExercises),
     )
 }
 
