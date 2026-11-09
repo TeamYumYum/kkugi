@@ -94,6 +94,37 @@ class TargetCalorieViewModel
             }
         }
 
+        /** 재계산 안내에서 "그대로 두기"를 골랐다. 목표는 그대로 두고 안내를 닫는다(S15P31E101-577 D3). */
+        fun onDismissRecalc() {
+            if (!_uiState.value.canRecalculate) return
+            _uiState.update { it.copy(isRecalculating = true) }
+            viewModelScope.launch {
+                val result = repository.dismissRecalc()
+                when (result) {
+                    // 닫았는데 다시 읽지 못했으면 안내 카드만 내린다. 목표는 그대로라 숫자는 맞다(리뷰 F1)
+                    RecalcResult.Done ->
+                        if (!load(resetInput = false)) {
+                            _uiState.update { state -> state.copy(target = state.target?.copy(recalcPending = false)) }
+                        }
+                    // 그사이 계획이 바뀌었다. 바뀐 계획을 다시 읽는다(서버 안내와 같다)
+                    RecalcResult.Conflict -> load(resetInput = false)
+                    RecalcResult.LoginRequired -> _uiState.update { it.copy(exit = TargetCalorieExit.LOGIN) }
+                    RecalcResult.OnboardingRequired -> _uiState.update { it.copy(exit = TargetCalorieExit.ONBOARDING) }
+                    else -> Unit
+                }
+                _uiState.update { it.copy(isRecalculating = false) }
+                val event =
+                    when (result) {
+                        RecalcResult.Done -> TargetCalorieEvent.RecalcDismissed
+                        RecalcResult.Conflict -> TargetCalorieEvent.RecalcConflict
+                        RecalcResult.Network -> TargetCalorieEvent.NetworkFailed
+                        RecalcResult.LoginRequired, RecalcResult.OnboardingRequired -> null
+                        RecalcResult.Unavailable, RecalcResult.Failure -> TargetCalorieEvent.Failed
+                    }
+                event?.let { _events.send(it) }
+            }
+        }
+
         fun onRecalculate() {
             if (!_uiState.value.canRecalculate) return
             _uiState.update { it.copy(isRecalculating = true) }

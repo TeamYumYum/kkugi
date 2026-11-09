@@ -94,4 +94,13 @@ class HomeTextsTest {
             HomeTexts.calorieCardDescription(calorieOf(intakeKcal = 1280)),
         )
     }
+
+    // S15P31E101-577 T7. 묻는 중이면 카드 설명에 안내를 넣는다
+    @Test
+    fun calorieCardDescriptionWithRecalcPending() {
+        assertEquals(
+            "칼로리, 프로필이 바뀌었어요. 목표를 다시 계산할지 골라 주세요, 820 kcal 남았어요, 목표 2,100 kcal 중 1,280 kcal 섭취, 목표 칼로리 근거 보기",
+            HomeTexts.calorieCardDescription(calorieOf(intakeKcal = 1280), recalcPending = true),
+        )
+    }
 }

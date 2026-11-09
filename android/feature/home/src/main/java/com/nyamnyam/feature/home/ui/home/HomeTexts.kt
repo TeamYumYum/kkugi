@@ -54,6 +54,9 @@ internal object HomeTexts {
     const val CALORIE_EATEN = "먹었어요"
     const val CALORIE_REMAINING = "남았어요"
 
+    /** 프로필이 바뀐 뒤 칼로리 카드의 안내(REQ-COACH-17, S15P31E101-577) */
+    const val RECALC_PENDING = "프로필이 바뀌었어요. 목표를 다시 계산할지 골라 주세요"
+
     /** 목표보다 더 먹었을 때 남은 칼로리 자리의 이름. 음수 대신 넘은 만큼을 보인다(D2) */
     const val CALORIE_OVER = "더 먹었어요"
 
@@ -165,9 +168,13 @@ internal object HomeTexts {
      * 칼로리 카드를 TalkBack이 한 문장으로 읽는 설명. 카드를 누르면 목표 칼로리 화면이 열린다(S15P31E101-500).
      * 예: `칼로리, 400 kcal 남았어요, 목표 1,600 kcal 중 1,200 kcal 섭취, 목표 칼로리 근거 보기`
      */
-    fun calorieCardDescription(calorie: TodayCalorie): String =
+    fun calorieCardDescription(
+        calorie: TodayCalorie,
+        recalcPending: Boolean = false,
+    ): String =
         listOfNotNull(
             "칼로리",
+            RECALC_PENDING.takeIf { recalcPending },
             "${remainingValue(calorie.remainingKcal)} kcal ${remainingLabel(calorie.remainingKcal)}",
             calorie.targetKcal?.let { "목표 ${kcal(it)} kcal 중 ${kcal(calorie.intakeKcal)} kcal 섭취" },
             "목표 칼로리 근거 보기",

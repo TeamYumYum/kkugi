@@ -52,6 +52,7 @@ fun TargetCalorieRoute(
                     TargetCalorieEvent.NetworkFailed -> TargetCalorieTexts.NETWORK_FAILED to KkugiSnackbarTone.Critical
                     TargetCalorieEvent.Failed -> TargetCalorieTexts.FAILED to KkugiSnackbarTone.Critical
                     TargetCalorieEvent.RecalcFailed -> TargetCalorieTexts.RECALC_FAILED to KkugiSnackbarTone.Critical
+                    TargetCalorieEvent.RecalcDismissed -> TargetCalorieTexts.RECALC_DISMISSED to KkugiSnackbarTone.Default
                     TargetCalorieEvent.RecalculatedReloadFailed ->
                         TargetCalorieTexts.RECALCULATED_RELOAD_FAILED to KkugiSnackbarTone.Default
                 }
@@ -79,6 +80,7 @@ fun TargetCalorieRoute(
                     onInputChange = viewModel::onInputChange,
                     onSave = viewModel::onSave,
                     onRecalculate = viewModel::onRecalculate,
+                    onDismissRecalc = viewModel::onDismissRecalc,
                 ),
             modifier = modifier,
             snackbarHostState = snackbarHostState,

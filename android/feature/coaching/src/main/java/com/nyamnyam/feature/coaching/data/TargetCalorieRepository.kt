@@ -17,4 +17,7 @@ interface TargetCalorieRepository {
 
     /** 주간 재조정과 같은 방법으로 다시 계산한다. 오늘 하루 목표도 바뀐다. */
     suspend fun recalculate(): RecalcResult
+
+    /** 재계산 안내에서 "그대로 두기"를 골랐다. 목표는 그대로이고 안내만 닫힌다(REQ-COACH-17, S15P31E101-577). */
+    suspend fun dismissRecalc(): RecalcResult
 }

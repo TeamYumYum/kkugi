@@ -73,6 +73,9 @@ sealed interface TargetCalorieEvent {
     /** 다시 계산은 됐지만 새 계획을 다시 읽지 못했다 */
     data object RecalculatedReloadFailed : TargetCalorieEvent
 
+    /** 재계산 안내를 닫았다. 목표는 그대로다 */
+    data object RecalcDismissed : TargetCalorieEvent
+
     /** 그 밖의 이유로 다시 계산하지 못했다 */
     data object RecalcFailed : TargetCalorieEvent
 

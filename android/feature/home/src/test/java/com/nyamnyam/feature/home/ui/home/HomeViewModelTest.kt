@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -52,6 +53,59 @@ class HomeViewModelTest {
         val portion = HomeMealNutrition(BigDecimal("350"), BigDecimal("50"), BigDecimal("12.5"), BigDecimal("10"))
         return HomeLastMeal(status, hidden, HomeLastMealFood(42, "김밥", 250, portion, per100), "부족한 영양 보충")
     }
+
+    // S15P31E101-577 T1. 프로필이 바뀌어 묻는 중이면 칼로리 카드에 안내한다
+    @Test
+    fun recalcPendingShowsPrompt() =
+        runTest {
+            val repository = FakeHomeRepository(recalcPending = true)
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.recalcPending)
+
+            // 목표 칼로리 화면에서 고른 뒤 돌아오면 다시 읽어 안내가 사라진다
+            repository.recalcPending = false
+            viewModel.onRefresh()
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.recalcPending)
+        }
+
+    // S15P31E101-577 리뷰 F3. 다시 읽다 실패하면 마지막 값을 둔다
+    @Test
+    fun recalcPendingKeepsLastValueOnFailure() =
+        runTest {
+            val repository = FakeHomeRepository(recalcPending = true)
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+
+            repository.recalcPendingError =
+                com.nyamnyam.core.network
+                    .ApiException(null, com.nyamnyam.core.network.ApiException.NETWORK, "x")
+            viewModel.onRefresh()
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.recalcPending)
+        }
+
+    // S15P31E101-577 T2. 대기 조회가 실패해도 홈의 다른 구역은 그대로다
+    @Test
+    fun recalcPendingFailureKeepsHome() =
+        runTest {
+            val repository =
+                FakeHomeRepository(
+                    recalcPendingError =
+                        com.nyamnyam.core.network
+                            .ApiException(500, "INTERNAL_ERROR", "x"),
+                )
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertFalse(state.recalcPending)
+            assertFalse(state.hasError)
+            assertFalse(state.calorieError)
+            assertNotNull(state.calorie)
+        }
 
     @Test
     fun lastMealRecommended() =

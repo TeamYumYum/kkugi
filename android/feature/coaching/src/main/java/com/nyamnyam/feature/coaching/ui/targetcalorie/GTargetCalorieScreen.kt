@@ -36,6 +36,7 @@ data class TargetCalorieActions(
     val onInputChange: (String) -> Unit,
     val onSave: () -> Unit,
     val onRecalculate: () -> Unit,
+    val onDismissRecalc: () -> Unit = {},
 )
 
 /** 목표 칼로리 화면(S15P31E101-500). 홈 칼로리 카드에서 들어온다. 지금 목표, 근거, 다시 계산, 직접 정하기를 차례로 보인다. */
@@ -92,6 +93,26 @@ private fun Loaded(
     target: TargetCalorie,
     actions: TargetCalorieActions,
 ) {
+    // 프로필이 바뀌어 묻는 중이면 맨 위에서 고르게 한다(REQ-COACH-17, S15P31E101-577)
+    if (target.recalcPending) {
+        GCard(Modifier.fillMaxWidth(), color = GTheme.colors.primarySoft) {
+            GText(TargetCalorieTexts.RECALC_PENDING_TITLE, style = GTheme.typography.section)
+            GText(TargetCalorieTexts.RECALC_PENDING_BODY)
+            GButton(
+                if (uiState.isRecalculating) TargetCalorieTexts.RECALCULATING else TargetCalorieTexts.RECALC,
+                actions.onRecalculate,
+                Modifier.fillMaxWidth(),
+                enabled = uiState.canRecalculate,
+            )
+            GButton(
+                TargetCalorieTexts.KEEP,
+                actions.onDismissRecalc,
+                Modifier.fillMaxWidth(),
+                enabled = uiState.canRecalculate,
+                tone = GButtonTone.Outline,
+            )
+        }
+    }
     GText(TargetCalorieTexts.kcal(target.targetKcal), style = GTheme.typography.display)
     if (uiState.appliesFromTomorrow) GText(TargetCalorieTexts.APPLIES_FROM_TOMORROW, color = GTheme.colors.muted)
     if (target.manualTarget) GText(TargetCalorieTexts.manualNotice(target.recommendedKcal), color = GTheme.colors.muted)

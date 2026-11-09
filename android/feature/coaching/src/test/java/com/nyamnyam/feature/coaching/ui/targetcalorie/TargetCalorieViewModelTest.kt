@@ -342,4 +342,93 @@ class TargetCalorieViewModelTest {
             assertEquals("1900", viewModel.uiState.value.input)
             assertEquals(TargetInputError.OUT_OF_RANGE, viewModel.uiState.value.inputError)
         }
+
+    // ---- S15P31E101-577 재계산 대기 ----
+
+    @Test
+    fun dismissRecalcClearsPending() =
+        runTest {
+            val repository =
+                FakeTargetCalorieRepository(
+                    loads = listOf(TargetCalorieLoad.Loaded(TARGET.copy(recalcPending = true)), TargetCalorieLoad.Loaded(TARGET)),
+                )
+            val viewModel = TargetCalorieViewModel(repository)
+            advanceUntilIdle()
+            assertTrue(
+                viewModel.uiState.value.target
+                    ?.recalcPending == true,
+            )
+
+            viewModel.onDismissRecalc()
+            advanceUntilIdle()
+
+            assertEquals(1, repository.dismissCount)
+            assertEquals(0, repository.recalcCount)
+            assertFalse(
+                viewModel.uiState.value.target
+                    ?.recalcPending == true,
+            )
+            assertEquals(TargetCalorieEvent.RecalcDismissed, viewModel.events.first())
+        }
+
+    @Test
+    fun dismissFailureTells() =
+        runTest {
+            val pending = TARGET.copy(recalcPending = true)
+            val repository = FakeTargetCalorieRepository(loads = listOf(TargetCalorieLoad.Loaded(pending)), dismiss = RecalcResult.Network)
+            val viewModel = TargetCalorieViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onDismissRecalc()
+            advanceUntilIdle()
+
+            assertTrue(
+                viewModel.uiState.value.target
+                    ?.recalcPending == true,
+            )
+            assertFalse(viewModel.uiState.value.isRecalculating)
+            assertEquals(TargetCalorieEvent.NetworkFailed, viewModel.events.first())
+        }
+
+    @Test
+    fun dismissConflictReloads() =
+        runTest {
+            val pending = TARGET.copy(recalcPending = true)
+            val changed = TARGET.copy(targetKcal = 1700)
+            val repository =
+                FakeTargetCalorieRepository(
+                    loads = listOf(TargetCalorieLoad.Loaded(pending), TargetCalorieLoad.Loaded(changed)),
+                    dismiss = RecalcResult.Conflict,
+                )
+            val viewModel = TargetCalorieViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onDismissRecalc()
+            advanceUntilIdle()
+
+            assertEquals(
+                1700,
+                viewModel.uiState.value.target
+                    ?.targetKcal,
+            )
+            assertEquals(TargetCalorieEvent.RecalcConflict, viewModel.events.first())
+        }
+
+    @Test
+    fun dismissedButReloadFailedHidesPrompt() =
+        runTest {
+            val pending = TARGET.copy(recalcPending = true)
+            val repository = FakeTargetCalorieRepository(loads = listOf(TargetCalorieLoad.Loaded(pending), TargetCalorieLoad.Network))
+            val viewModel = TargetCalorieViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onDismissRecalc()
+            advanceUntilIdle()
+
+            assertFalse(
+                viewModel.uiState.value.target
+                    ?.recalcPending == true,
+            )
+            assertEquals(TargetCalorieEvent.RecalcDismissed, viewModel.events.first())
+        }
 }

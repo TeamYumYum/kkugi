@@ -25,6 +25,8 @@ class FakeHomeRepository(
     var gate: CompletableDeferred<Unit>? = null,
     var lastMeal: com.nyamnyam.feature.home.data.model.HomeLastMeal? = null,
     var lastMealError: Exception? = null,
+    var recalcPending: Boolean? = false,
+    var recalcPendingError: Exception? = null,
 ) : HomeRepository {
     /** [loadStreaks]가 불린 횟수 */
     var calls: Int = 0
@@ -37,6 +39,11 @@ class FakeHomeRepository(
     override suspend fun loadLastMeal(): com.nyamnyam.feature.home.data.model.HomeLastMeal? {
         lastMealError?.let { throw it }
         return lastMeal
+    }
+
+    override suspend fun loadRecalcPending(): Boolean? {
+        recalcPendingError?.let { throw it }
+        return recalcPending
     }
 
     override suspend fun loadStreaks(): HomeStreaks {

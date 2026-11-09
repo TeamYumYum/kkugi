@@ -54,9 +54,13 @@ class DefaultTargetCalorieRepository
                 }
             }
 
-        override suspend fun recalculate(): RecalcResult =
+        override suspend fun recalculate(): RecalcResult = choose(recalculate = true)
+
+        override suspend fun dismissRecalc(): RecalcResult = choose(recalculate = false)
+
+        private suspend fun choose(recalculate: Boolean): RecalcResult =
             try {
-                apiCallUnit { service.chooseCoachingPlanRecalc(RecalcChoiceRequest(recalculate = true)) }
+                apiCallUnit { service.chooseCoachingPlanRecalc(RecalcChoiceRequest(recalculate = recalculate)) }
                 RecalcResult.Done
             } catch (e: ApiException) {
                 when (e.code) {
@@ -90,6 +94,7 @@ internal fun CoachingPlanResponse.toTargetCalorie(): TargetCalorie {
         manualTarget = manualTarget == true,
         range = if (min != null && max != null && min <= max) min..max else null,
         basis = basis?.toBasis(),
+        recalcPending = recalcPending,
     )
 }
 

@@ -18,6 +18,12 @@ interface HomeRepository {
 
     suspend fun loadWorkoutWeek(): HomeWorkoutWeek? = null
 
+    /**
+     * 프로필이 바뀌어 목표 칼로리를 다시 계산할지 묻는 중인가(계획 조회의 `recalcPending`, REQ-COACH-17). 읽기만 한다.
+     * 고르는 일은 Coaching의 목표 칼로리 화면이 한다(ADR-0028, S15P31E101-577). 알 수 없으면 null이다.
+     */
+    suspend fun loadRecalcPending(): Boolean? = null
+
     /** 식단·운동 스트릭의 현재 값을 가져온다. 실패하면 `ApiException`을 던진다. 연결 실패는 `ApiException.NETWORK`다 */
     suspend fun loadStreaks(): HomeStreaks
 

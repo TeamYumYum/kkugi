@@ -259,7 +259,7 @@ private fun GHomeCalorie(
                 .fillMaxWidth()
                 .semantics {
                     role = Role.Button
-                    contentDescription = HomeTexts.calorieCardDescription(calorie)
+                    contentDescription = HomeTexts.calorieCardDescription(calorie, state.recalcPending)
                 }
         } else {
             Modifier.fillMaxWidth()
@@ -271,6 +271,8 @@ private fun GHomeCalorie(
             GText("칼로리", Modifier.weight(1f), style = GTheme.typography.section, color = GTheme.colors.primaryInk)
             if (openable) GIcon("chev", null)
         }
+        // 안내는 카드를 열 수 있을 때만 보인다. 고르는 곳(목표 칼로리 화면)이 목표가 있을 때만 열리기 때문이다(S15P31E101-577 리뷰 F2)
+        if (openable && state.recalcPending) GText(HomeTexts.RECALC_PENDING, color = GTheme.colors.primaryInk)
         if (calorie == null) {
             GText(
                 when {
