@@ -10,10 +10,15 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.Executor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 회원의 폰으로 알림을 보내는 진입점(모델 문서 2.2 발송 구조, 컨텍스트 맵 {@code infrastructure/fcm}, S15P31E101-362 플랜 D5-D8).
@@ -24,6 +29,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  *
  * <p>업무 트랜잭션 안에서 부르면 커밋된 뒤에 보내고 롤백되면 보내지 않는다. 실제 발송은 전용 실행기에서 비동기로 한다. 실패는 회원 ID와 예외 종류만 로그로 남기고 다시
  * 보내지 않는다(Q-MEMBER-17). 토큰과 키는 로그에 남기지 않는다.
+ *
+ * <p>토큰은 부른 스레드에서 먼저 읽고, 기기가 없는 회원의 발송은 실행기 대기열에 넣지 않는다. 주간 리포트처럼 한꺼번에 많이 부르면 기기 없는 회원이 대기열을 채워 기기
+ * 있는 회원의 알림이 버려졌기 때문이다(S15P31E101-570). 발송은 먼저 읽은 토큰으로 한다. 토큰은 부른 쪽 트랜잭션과 따로 새 읽기 전용 트랜잭션에서 읽는다. 부른
+ * 쪽 트랜잭션에 참여하면 조회마다 자동 플러시가 그 트랜잭션이 관리하는 엔티티 전체를 더티 체크하고, 조회 예외가 부른 쪽 트랜잭션을 롤백 전용으로 만들기 때문이다.
  *
  * <p>결과는 토큰마다 카운터 {@value #DELIVERY_METRIC}(태그 {@code result}=success·failure, {@code error}=오류
  * 코드)로 낸다. 기동 때의 켜짐 게이지는 키를 읽었다는 뜻일 뿐이므로, 폐기된 키나 권한 없는 키는 이 카운터의 실패와 오류 코드로 알아본다(리뷰 V2).
@@ -41,24 +50,60 @@ public class FcmNotifier {
     private final MemberDevices memberDevices;
     private final Executor executor;
     private final MeterRegistry meterRegistry;
+    private final TransactionOperations tokenReads;
 
+    @Autowired
     FcmNotifier(
             FcmClient client,
             MemberDevices memberDevices,
             @Qualifier(FcmConfig.PUSH_EXECUTOR) Executor executor,
-            MeterRegistry meterRegistry) {
+            MeterRegistry meterRegistry,
+            PlatformTransactionManager transactionManager) {
+        this(client, memberDevices, executor, meterRegistry, newReadOnly(transactionManager));
+    }
+
+    FcmNotifier(
+            FcmClient client,
+            MemberDevices memberDevices,
+            Executor executor,
+            MeterRegistry meterRegistry,
+            TransactionOperations tokenReads) {
         this.client = client;
         this.memberDevices = memberDevices;
         this.executor = executor;
         this.meterRegistry = meterRegistry;
+        this.tokenReads = tokenReads;
     }
 
-    /** 그 회원이 등록한 모든 폰에 보낸다. 발송이 꺼져 있으면 아무것도 하지 않는다. 이 메서드는 예외를 던지지 않는다. */
+    /** 부른 쪽 트랜잭션을 잠시 멈추고 새로 여는 읽기 전용 트랜잭션(S15P31E101-570 D3). */
+    static TransactionOperations newReadOnly(PlatformTransactionManager transactionManager) {
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        template.setReadOnly(true);
+        return template;
+    }
+
+    /** 그 회원이 등록한 모든 폰에 보낸다. 발송이 꺼져 있거나 기기가 없으면 아무것도 하지 않는다. 이 메서드는 예외를 던지지 않는다. */
     public void send(Long memberId, PushMessage message) {
         if (!client.enabled()) {
             return;
         }
-        Runnable delivery = () -> executor.execute(() -> deliver(memberId, message));
+        List<String> tokens;
+        try {
+            // 부른 쪽 트랜잭션과 따로 읽는다. 커밋 전에 읽은 토큰으로 보낸다(S15P31E101-570 D2·D3)
+            tokens = List.copyOf(tokenReads.execute(status -> memberDevices.tokensOf(memberId)));
+        } catch (RuntimeException e) {
+            // 다시 보내지 않는다(Q-MEMBER-17). 예외 메시지에 토큰이 섞일 수 있어 종류만 남긴다
+            log.error(
+                    "알림 받을 기기를 읽지 못해 보내지 않았다. memberId={}, cause={}",
+                    memberId,
+                    e.getClass().getSimpleName());
+            return;
+        }
+        if (tokens.isEmpty()) {
+            return;
+        }
+        Runnable delivery = () -> executor.execute(() -> deliver(memberId, tokens, message));
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(
                     new TransactionSynchronization() {
@@ -72,12 +117,8 @@ public class FcmNotifier {
         delivery.run();
     }
 
-    void deliver(Long memberId, PushMessage message) {
+    void deliver(Long memberId, List<String> tokens, PushMessage message) {
         try {
-            List<String> tokens = memberDevices.tokensOf(memberId);
-            if (tokens.isEmpty()) {
-                return;
-            }
             List<FcmClient.Delivery> deliveries = client.send(tokens, data(memberId, message));
             List<String> rejected =
                     deliveries.stream()
