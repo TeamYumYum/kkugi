@@ -29,6 +29,9 @@ kkugi:
     weekly-adjust:
       # 서버가 뜰 때마다 도는 주간 재조정을 끈다. 테스트는 서비스를 직접 부른다(S15P31E101-498)
       batch-enabled: false
+    # 시작 때 한 번 도는 Coaching 작업(판정·리포트·탈퇴 정리)을 하루 뒤로 미룬다. 캐시된 컨텍스트에서 테스트 중에 돌면 다른 테스트의 행을 지운다(S15P31E101-579 리뷰 F1).
+    # 테스트는 onStartup을 직접 부른다
+    startup-delay-minutes: 1440
   auth:
     # 테스트 전용 서명 키. 실제 키가 아니며 운영에 쓰지 않는다
     jwt-secret: test-only-jwt-secret-not-for-production-0123456789
