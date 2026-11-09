@@ -1,15 +1,16 @@
 package com.ssafy.kkugi.domain.coaching.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.ssafy.kkugi.domain.coaching.model.CoachingPlan;
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlanRepository;
 import java.lang.reflect.Method;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -33,8 +34,19 @@ class WeeklyAdjustmentSchedulerTest {
 
     private final CoachingPlanRepository plans = mock(CoachingPlanRepository.class);
     private final PlanAdjustmentService service = mock(PlanAdjustmentService.class);
+    private final CoachingToday today = mock(CoachingToday.class);
     private final WeeklyAdjustmentScheduler scheduler =
-            new WeeklyAdjustmentScheduler(plans, service);
+            new WeeklyAdjustmentScheduler(plans, service, today);
+
+    // S15P31E101-586 T3. 이번 주를 모두 처리했으면 서비스를 부르지 않고 끝난다
+    @Test
+    void nothingToAdjustFinishesWithoutCalls() {
+        openPlans();
+
+        scheduler.run();
+
+        verify(service, times(0)).adjustWeekly(anyLong());
+    }
 
     @Test
     void cronIsEveryHourOnMondayInSeoul() throws Exception {
@@ -127,7 +139,7 @@ class WeeklyAdjustmentSchedulerTest {
             assertThat(tasksByMethod.get("weekly")).isInstanceOf(CronTask.class);
         }
         // 1분 지연이라 컨텍스트가 닫힐 때까지 돌지 않는다
-        verify(PLANS, times(0)).findByEndedOnIsNull();
+        verify(PLANS, times(0)).findMemberIdsToAdjust(any());
     }
 
     @Configuration
@@ -136,22 +148,18 @@ class WeeklyAdjustmentSchedulerTest {
 
         @Bean
         WeeklyAdjustmentScheduler scheduler() {
-            return new WeeklyAdjustmentScheduler(PLANS, mock(PlanAdjustmentService.class));
+            return new WeeklyAdjustmentScheduler(
+                    PLANS, mock(PlanAdjustmentService.class), mock(CoachingToday.class));
         }
     }
 
     private static final CoachingPlanRepository PLANS = mock(CoachingPlanRepository.class);
 
+    /** 이번 주(월요일) 재조정 대상 회원. 스케줄러는 이 목록만 돈다(S15P31E101-586). */
     private void openPlans(Long... memberIds) {
-        List<CoachingPlan> list =
-                java.util.Arrays.stream(memberIds)
-                        .map(
-                                id -> {
-                                    CoachingPlan plan = mock(CoachingPlan.class);
-                                    when(plan.getMemberId()).thenReturn(id);
-                                    return plan;
-                                })
-                        .toList();
-        when(plans.findByEndedOnIsNull()).thenReturn(list);
+        when(today.weekStart()).thenReturn(MONDAY);
+        when(plans.findMemberIdsToAdjust(MONDAY)).thenReturn(List.of(memberIds));
     }
+
+    private static final LocalDate MONDAY = LocalDate.of(2026, 11, 9);
 }

@@ -1,6 +1,5 @@
 package com.ssafy.kkugi.domain.coaching.application;
 
-import com.ssafy.kkugi.domain.coaching.model.CoachingPlan;
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlanRepository;
 import java.util.EnumMap;
 import java.util.Map;
@@ -54,6 +53,7 @@ public class WeeklyAdjustmentScheduler {
 
     private final CoachingPlanRepository plans;
     private final PlanAdjustmentService service;
+    private final CoachingToday today;
 
     @SchedulerLock(name = LOCK)
     @Scheduled(cron = CRON, zone = ZONE)
@@ -71,8 +71,9 @@ public class WeeklyAdjustmentScheduler {
         Map<WeeklyAdjustResult, Integer> counts = new EnumMap<>(WeeklyAdjustResult.class);
         int consecutiveFailures = 0;
         try {
-            for (CoachingPlan plan : plans.findByEndedOnIsNull()) {
-                WeeklyAdjustResult result = adjustOne(plan.getMemberId());
+            // 이번 주 기록이 없는 회원만 고른다. 이미 처리한 주에는 바로 끝난다(S15P31E101-586)
+            for (long memberId : plans.findMemberIdsToAdjust(today.weekStart())) {
+                WeeklyAdjustResult result = adjustOne(memberId);
                 counts.merge(result, 1, Integer::sum);
                 consecutiveFailures =
                         result == WeeklyAdjustResult.FAILED ? consecutiveFailures + 1 : 0;

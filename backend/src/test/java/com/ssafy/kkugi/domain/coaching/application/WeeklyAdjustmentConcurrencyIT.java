@@ -176,8 +176,11 @@ class WeeklyAdjustmentConcurrencyIT {
         assertThat(outcomes()).isEmpty();
         assertThat(versions()).isEqualTo(1);
 
+        assertThat(plans.findMemberIdsToAdjust(MONDAY)).contains(A);
         assertThat(service.adjustWeekly(A)).isEqualTo(WeeklyAdjustResult.ADJUSTED);
         assertThat(outcomes()).containsExactly(PlanAdjustmentOutcome.ADJUSTED.name());
+        // S15P31E101-586 리뷰 U2. 배치 대상 쿼리를 MySQL에서도 확인한다. 실패 뒤에는 대상이고, 기록이 남으면 빠진다
+        assertThat(plans.findMemberIdsToAdjust(MONDAY)).doesNotContain(A);
     }
 
     /** 다른 트랜잭션에서 열린 버전을 닫고 회원이 고친 새 버전을 연다. 직접 수정 API(S15P31E101-499)가 할 일을 흉내 낸다. */
