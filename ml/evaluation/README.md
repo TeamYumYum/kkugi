@@ -119,8 +119,43 @@ python -m evaluation.text_fusion.fusion run --classifier <분류기 점수.json>
 - 결합 결과를 W02 채점기(`food_scoring/`)로 채점할 때는 정의의 `dictionary`에 사전 v2의 모든 ID(1,075개)를 넣는다.
   W02는 사전에 없는 후보가 하나라도 있으면 그 영역의 후보 전체를 오류로 센다. 그래서 확장 ID가 5위에 들어간 영역이
   분류기 1위가 맞아도 실패가 된다(리뷰 F1). W02 코드는 바꾸지 않는다.
-- 텍스트 특징 계산은 이 패키지에 없다. 411과 같은 저장소 밖 SigLIP2 고정 런타임으로 계산한다(S15P31E101-437 Q-437-7).
+- `fusion run`은 텍스트 특징을 계산하지 않는다. 미리 계산한 점수 파일만 받는다.
 - 채택은 v2 val 정답 크롭에서 결합 Top5가 분류기 단독보다 0.5%p 넘게 떨어지지 않을 때다. 개발 21사진은 보고만 한다.
+
+### G2-S6 결합 비교 실행 (`s6_val.py`, S15P31E101-560)
+
+v2 val 정답 크롭에서 분류기 INT8 점수와 SigLIP2 텍스트 점수를 함께 내고, 위 결합 규칙으로 채택을 판정한다.
+val 행과 정답 크롭은 `training.w09a.eval_v2val`과 같다. 두 모델은 분류기 `preprocess.json` 크롭 규칙으로 자른 같은 영역을 받는다.
+텍스트 모델은 411과 같은 `google/siglip2-base-patch16-224`(revision `75de2d55`)이고, 파일 SHA는 코드에 고정했다.
+텍스트 입력 정책도 411과 같다(소문자, 64토큰, BOS 없음·EOS 있음, 오른쪽 패딩).
+실행 환경은 `ml/detection`의 OWLv2 overlay다. `transformers`·`tokenizers`·`torch` 버전이 `ml/detection/env-lock.json`과
+다르면 코드 2다. `transformers`는 텍스트 점수기를 만들 때만 불러오므로 `ml/requirements.txt`에는 없다.
+
+서버에서는 `guard.gpu_launch start` 아래에서 돌린다. 434 서버 실행 방식을 따른다.
+
+```bash
+export PYTHONPATH=<overlay>:$PWD HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES=0 \
+    OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 NUMEXPR_NUM_THREADS=4
+python -m guard.gpu_launch start --run-id <ID> --budget-stage S6 --timeout-seconds 3300 \
+    --manifest <434 묶음 manifest.json> --frozen-record <434 동결 기록> --config <설정> --ledger <원장.jsonl> --log <로그> -- \
+  python -m evaluation.text_fusion.s6_val --dataset <변환기 출력> --labels-sha <SHA> --image-root <union 폴더> \
+    --crop-source <crop_source.jsonl> --crop-source-sha <SHA> --model-dir <후보 INT8 폴더> \
+    --pin model.onnx=<SHA> --pin classes.json=<SHA> --pin preprocess.json=<SHA> \
+    --reference <434 후보 INT8 평가.json> --reference-sha <SHA> --text-model-dir <SigLIP2 폴더> \
+    --out <결과.json> --rows-out <행별.jsonl> --ledger <원장.jsonl> --run-id <ID>
+```
+
+- `--reference`는 같은 후보를 434 `eval_v2val`로 잰 INT8 결과다. 정밀도가 INT8이 아니거나 모델·labels·크롭 원천 SHA가
+  다르면 코드 4다. 분류기 정답 크롭 Top1·Top5는 그 결과의 `gt_top1`·`gt_top5`와 나란히 `reference_434`에 남는다.
+- 정밀도는 그래프로 확인하고 규칙 `w10.adoption.precision`(INT8)과 같아야 한다. 다르면 코드 2다.
+- CPU 스레드는 전처리 `--workers`(8, SigLIP2 픽셀 변환 포함) + onnxruntime `--ort-threads`(8) + torch `--torch-threads`(4)
+  + 수치 라이브러리 환경 변수의 최댓값(4)이다. 합계가 48을 넘거나, 네 환경 변수 중 하나라도 없으면 코드 2다.
+  tokenizers 스레드 풀은 도구가 `TOKENIZERS_PARALLELISM=false`, `RAYON_NUM_THREADS=1`로 막는다.
+- 시간: 434 S8 INT8 평가(정답·탐지 26,208크롭, 1,972초)로 보면 정답 크롭 13,971장의 분류기 계산은 약 18분이다.
+  SigLIP2 계산과 픽셀 변환이 더해지므로 실측 전 추정은 20~30분이다. S6 GPU 상한은 실행당·단계 합계 60분이라
+  재실행 여유가 거의 없다. 그래서 `--timeout-seconds`는 3,300초로 둔다.
+- 결과에는 분류기·텍스트·결합 Top1·Top5, 5위 교체 수, 확장 ID 교체 수, 얻은 것·잃은 것과 채택 판정이 남는다.
+  텍스트 런타임 버전·장치 이름과 lock SHA(`text_runtime_sha256`)도 남는다. 행별 출력에는 영역마다 세 Top5가 남는다.
 
 ## 품질 게이트 (`gate.py`, ADR-11, REQ-ADMIN-11·12)
 
