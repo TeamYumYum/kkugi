@@ -119,6 +119,8 @@ class DefaultHomeRepository internal constructor(
         )
     }
 
+    override suspend fun loadRecalcPending(): Boolean = apiCall({ coachingService.getCoachingPlan() }) { it.data }.recalcPending
+
     private companion object {
         val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
 

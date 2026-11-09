@@ -33,6 +33,8 @@ data class HomeUiState(
     val workoutWeek: HomeWorkoutWeek? = null,
     val weeklySummaryError: Boolean = false,
     val lastMeal: HomeLastMeal? = null,
+    /** 프로필이 바뀌어 다시 계산할지 묻는 중이다. 칼로리 카드에 안내하고, 누르면 목표 칼로리 화면으로 간다(S15P31E101-577) */
+    val recalcPending: Boolean = false,
 ) {
     /**
      * 오프라인 배너의 기준 시각. 오프라인이고 마지막 값이 있을 때만 있다. 값이 없으면 배너는 연결 없음 안내를 보인다.

@@ -297,6 +297,19 @@ class DefaultHomeRepositoryTest {
             assertEquals(List(8) { "2026-11-04" }, coaching.lastMealDates)
         }
 
+    // S15P31E101-577 T3. 계획 조회에서 재계산 대기만 읽는다
+    @Test
+    fun loadsRecalcPending() =
+        runTest {
+            val coaching = FakeCoachingService { error("부르지 않는다") }
+            coaching.planBody =
+                """{"success":true,"data":{"targetKcal":1600.0,"carbRatio":40.0,"proteinRatio":35.0,"fatRatio":25.0,
+                "startedOn":"2026-11-09","recalcPending":true}}"""
+            val repository = DefaultHomeRepository(FakeGrowthService { error("부르지 않는다") }, coaching, lunchTime)
+
+            assertEquals(true, repository.loadRecalcPending())
+        }
+
     /** 스트릭 테스트는 칼로리 요약을 부르지 않는다 */
     private val unusedCoaching = FakeCoachingService { error("부르지 않는다") }
 
@@ -323,6 +336,7 @@ class DefaultHomeRepositoryTest {
         val dates = mutableListOf<String>()
         var weeklyBody: String? = null
         var lastMealBody: String? = null
+        var planBody: String? = null
         val lastMealDates = mutableListOf<String>()
 
         override suspend fun getLastMealRecommendation(date: String): Response<ApiResponseLastMealRecommendationResponse> {
@@ -347,7 +361,8 @@ class DefaultHomeRepositoryTest {
 
         override suspend fun getLatestWeightRecord(): Response<ApiResponseLatestWeightResponse> = error("홈은 부르지 않는다")
 
-        override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> = error("홈은 부르지 않는다")
+        override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> =
+            Response.success(NetworkJson.decodeFromString(requireNotNull(planBody) { "홈은 재계산 대기 테스트에서만 부른다" }))
 
         override suspend fun changeCoachingPlanTarget(body: TargetChangeRequest): Response<ApiResponseCoachingPlanResponse> =
             error("홈은 부르지 않는다")

@@ -8,6 +8,7 @@ package com.nyamnyam.feature.coaching.data.model
  * @property manualTarget 회원이 직접 정한 목표인가. 주간 재조정이 바꾸지 않는다
  * @property range 직접 고칠 수 있는 범위(양 끝 포함). 옛 서버면 null이고 그때는 고칠 수 없다
  * @property basis 조정 근거. 근거가 없는 옛 계획이면 null
+ * @property recalcPending 프로필이 바뀌어 다시 계산할지 묻는 중이다(REQ-COACH-17)
  */
 data class TargetCalorie(
     val targetKcal: Int,
@@ -15,6 +16,7 @@ data class TargetCalorie(
     val manualTarget: Boolean,
     val range: IntRange?,
     val basis: TargetBasis?,
+    val recalcPending: Boolean = false,
 )
 
 /**

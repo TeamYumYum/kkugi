@@ -11,12 +11,14 @@ class FakeTargetCalorieRepository(
     loads: List<TargetCalorieLoad> = listOf(TargetCalorieLoad.Loaded(TARGET)),
     private val change: (Int) -> TargetChangeResult = { TargetChangeResult.Saved(TARGET.copy(targetKcal = it, manualTarget = true)) },
     private val recalc: RecalcResult = RecalcResult.Done,
+    private val dismiss: RecalcResult = RecalcResult.Done,
 ) : TargetCalorieRepository {
     private val loads = ArrayDeque(loads)
     private var lastLoad: TargetCalorieLoad = loads.last()
     var loadCount = 0
     val changed = mutableListOf<Int>()
     var recalcCount = 0
+    var dismissCount = 0
 
     override suspend fun load(): TargetCalorieLoad {
         loadCount++
@@ -32,6 +34,11 @@ class FakeTargetCalorieRepository(
     override suspend fun recalculate(): RecalcResult {
         recalcCount++
         return recalc
+    }
+
+    override suspend fun dismissRecalc(): RecalcResult {
+        dismissCount++
+        return dismiss
     }
 
     companion object {

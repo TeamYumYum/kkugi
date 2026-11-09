@@ -104,6 +104,19 @@ class DefaultTargetCalorieRepositoryTest {
             assertEquals(1700, saved.target.targetKcal)
         }
 
+    // S15P31E101-577 T6. 재계산 대기를 읽고, 그대로 두기는 recalculate=false를 보낸다
+    @Test
+    fun recalcPendingAndDismiss() =
+        runTest {
+            val pendingJson = PLAN_JSON.replace("\"recalcPending\":false", "\"recalcPending\":true")
+            val service = FakeService(plan = { ok(pendingJson) }, recalc = { ok("""{"success":true,"data":null}""") })
+            val repository = DefaultTargetCalorieRepository(service)
+
+            assertEquals(true, (repository.load() as TargetCalorieLoad.Loaded).target.recalcPending)
+            assertEquals(RecalcResult.Done, repository.dismissRecalc())
+            assertEquals(false, service.lastRecalc?.recalculate)
+        }
+
     @Test
     fun recalcSucceeds() =
         runTest {
