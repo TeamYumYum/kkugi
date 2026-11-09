@@ -2,6 +2,8 @@ package com.ssafy.kkugi.domain.workout.model;
 
 import static com.ssafy.kkugi.domain.workout.model.WorkoutRecordValues.require;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -20,6 +22,23 @@ public record WorkoutRecordData(
         List<ExerciseData> startComposition,
         List<ExerciseData> performedComposition) {
     public static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+
+    public long totalVolumeKg() {
+        BigDecimal total = BigDecimal.ZERO;
+        for (var exercise : performedComposition) {
+            for (var set : exercise.sets()) {
+                if (set.status() != WorkoutRecordSetStatus.COMPLETED) {
+                    continue;
+                }
+                var actual = set.actual();
+                if (actual.weightKg() == null || actual.reps() == null) {
+                    continue;
+                }
+                total = total.add(actual.weightKg().multiply(BigDecimal.valueOf(actual.reps())));
+            }
+        }
+        return total.setScale(0, RoundingMode.HALF_UP).longValueExact();
+    }
 
     public WorkoutRecordData {
         require(routineId == null || routineId > 0, "루틴 ID가 올바르지 않다");

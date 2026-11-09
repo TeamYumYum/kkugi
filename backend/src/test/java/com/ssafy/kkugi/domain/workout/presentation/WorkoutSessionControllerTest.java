@@ -110,6 +110,18 @@ class WorkoutSessionControllerTest {
     }
 
     @Test
+    void uploadReturnsTotalVolumeKg() throws Exception {
+        UUID uuid = UUID.randomUUID();
+        var body = freeWorkout(uuid);
+        upload(A, body)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.totalVolumeKg").value(385));
+        upload(A, body)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalVolumeKg").value(385));
+    }
+
+    @Test
     void createReturnsCreatedSession() throws Exception {
         UUID uuid = UUID.randomUUID();
         ResultActions result = upload(A, freeWorkout(uuid)).andExpect(status().isCreated());
@@ -613,7 +625,7 @@ class WorkoutSessionControllerTest {
         assertThat(strings(set.path("properties").path("status").path("enum")))
                 .containsExactly("PENDING", "COMPLETED", "SKIPPED");
         assertThat(strings(schemas.path("WorkoutSessionUploadResponse").path("required")))
-                .containsExactlyInAnyOrder("id", "clientUuid");
+                .containsExactlyInAnyOrder("id", "clientUuid", "totalVolumeKg");
     }
 
     private long exercise(String source, boolean active, ExerciseRecordType type) {
