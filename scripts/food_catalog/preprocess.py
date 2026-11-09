@@ -314,17 +314,17 @@ def raise_collisions(label: str, rows: list[dict], key) -> None:
         raise CatalogError(f"{label} display names collide ({len(collisions)}): " + "; ".join(collisions))
 
 
-def apply_serving(item: dict, rules: list[dict], source: str) -> None:
+def apply_serving(item: dict, rules: list[dict], source: str,
+                  decisions: list[dict] | None = None) -> None:
     if source == FCT_SOURCE and item.get("food_group") == "주류":
         return
     large_nonbrand = False
-    category_only = False
+    reference_100g = False
     if source == SOURCE:
         weight = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)g", item.get("source_weight", ""))
         number = Decimal(weight[1]) if weight else None
         reference_100g = number == 100
         large_nonbrand = number is not None and number > 1000 and not item["source_id"].startswith("D2")
-        category_only = reference_100g or large_nonbrand
         meal_kit = "간편조리세트" in item["name"]
         if number is not None and number > 1000 and item["source_id"].startswith("D2"):
             rounded = (number / 2).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
@@ -343,18 +343,27 @@ def apply_serving(item: dict, rules: list[dict], source: str) -> None:
             item["serving_basis"] = {"대상": basis, "근거문서": "식약처 음식 DB",
                                      "근거위치": "식품중량", "원본값": item["source_weight"]}
             return
-    matches = []
+    matches, candidates = [], []
     for rule in rules:
         target = rule["대상"]
         exact = target == "FCT:code:" + item["source_id"]
         group = target == "FCT:group:" + item.get("food_group", "") + ":" + food_state(item.get("official_name", ""))
         prefix = target.startswith("MFDS:prefix:") and item["source_id"].startswith(target.split(":", 2)[2])
-        pattern = not category_only and target.startswith("MFDS:name:") and re.search(target.split(":", 2)[2], item["name"]) is not None
+        pattern = target.startswith("MFDS:name:") and re.search(target.split(":", 2)[2], item["name"]) is not None
         fct_pattern = False
         if target.startswith("FCT:pattern:"):
             _, _, food_group, expression = target.split(":", 3)
             fct_pattern = food_group in ("*", item.get("food_group")) and re.search(expression, item.get("official_name", "")) is not None
         if (source == FCT_SOURCE and (exact or group or fct_pattern)) or (source == SOURCE and (prefix or pattern)):
+            blocked = None
+            if source == SOURCE and pattern:
+                if large_nonbrand:
+                    blocked = "1,000g 초과 비브랜드는 분류 대표값만 적용"
+                elif reference_100g and rule.get("근거순위") not in ("①", "②", "제품 표시값(팀 확인)", "팀 결정(비움)"):
+                    blocked = "100g 표기는 ①·② 또는 승인된 제품 표시값만 이름 규칙으로 적용"
+            candidates.append((rule, blocked))
+            if blocked:
+                continue
             matches.append((int(rule.get("우선순위", 0 if exact else 1)), rule))
     if matches:
         priority = min(p for p, _ in matches)
@@ -362,9 +371,15 @@ def apply_serving(item: dict, rules: list[dict], source: str) -> None:
         if len(chosen) != 1:
             raise CatalogError("Ambiguous serving rules: " + item["source_id"])
         rule = chosen[0]
+        if decisions is not None and len(candidates) > 1:
+            decisions.append({"source_id": item["source_id"], "name": item["name"],
+                              "selected": dict(rule),
+                              "discarded": [{"rule": dict(other), "reason": blocked or "선택 규칙의 우선순위가 앞섬"}
+                                            for other, blocked in candidates if other is not rule]})
+        if rule["serving_grams"] or rule.get("근거순위") == "팀 결정(비움)":
+            item["serving_basis"] = {k: v for k, v in rule.items() if k != "serving_grams" and v}
         if rule["serving_grams"]:
             item["serving_grams"] = int(rule["serving_grams"])
-            item["serving_basis"] = {k: v for k, v in rule.items() if k != "serving_grams" and v}
             if large_nonbrand:
                 portions = int((number / item["serving_grams"]).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
                 item["serving_basis"]["환산"] = (
@@ -456,6 +471,7 @@ def process_fct(rows: list[dict], names: dict, existing_names: list[str], rules:
     existing = {normalized_name(n) for n in existing_names}
     basis = Counter()
     accepted, rejected, warnings = [], [], []
+    serving_decisions = []
     mapped = 0
     for row in rows:
         name, group = row["official_name"], row["food_group"]
@@ -497,7 +513,7 @@ def process_fct(rows: list[dict], names: dict, existing_names: list[str], rules:
         item = {**row, "nutrition": item["nutrition"], "name": display, "brand_name": None,
                 "catalog_source": FCT_SOURCE, "db_version": "10.4", "license": "KOGL-1"}
         item["name_basis"] = how
-        apply_serving(item, rules, FCT_SOURCE)
+        apply_serving(item, rules, FCT_SOURCE, serving_decisions)
         accepted.append(item)
     accepted, cultivar_decisions = select_cultivars(rows, accepted, rejected)
     raise_collisions("FCT", accepted, lambda item: normalized_name(item["name"]))
@@ -507,6 +523,7 @@ def process_fct(rows: list[dict], names: dict, existing_names: list[str], rules:
         item.pop("name_basis", None)
     return sorted(accepted, key=lambda r: r["source_id"]), {
         "source_rows": len(rows), "selected_rows": len(accepted), "excluded_rows": len(rejected),
+        "serving_rule_decisions": [d for d in serving_decisions if d["source_id"] in {r["source_id"] for r in accepted}],
         "exclusions": dict(sorted(Counter(r["reason"] for r in rejected).items())),
         "mapped_rows": mapped, "selected_mapped_rows": sum(r["source_id"] in names for r in accepted),
         "duplicate_rows": sum(r["reason"] in ("mapped_duplicate", "normalized_duplicate") for r in rejected),
@@ -719,8 +736,9 @@ def generate(source: Path, output: Path, expected_rows: int, expected_sha256: st
         accepted.append(item)
     selected, decisions, unresolved = select(accepted, tie_break)
     rules = read_serving_rules(serving_rules_path or TABLE_ROOT / "serving_rules.csv")
+    serving_decisions = []
     for item in selected:
-        apply_serving(item, rules, SOURCE)
+        apply_serving(item, rules, SOURCE, serving_decisions)
     overrides = read_display_names(display_names_path or TABLE_ROOT / "display_names.csv")
     official_names = [r["name"] for r in selected]
     name_basis = rename_mfds(selected, overrides)
@@ -733,6 +751,7 @@ def generate(source: Path, output: Path, expected_rows: int, expected_sha256: st
         "exclusions": dict(sorted(exclusions.items())), "warnings": warnings,
         "tie_break": tie_break, "decisions": decisions, "unresolved": unresolved,
         "inspect_only": inspect_only, "name_basis": name_basis,
+        "serving_rule_decisions": serving_decisions,
     }
     if fct_source:
         if fct_expected_rows is None or not fct_expected_sha256:

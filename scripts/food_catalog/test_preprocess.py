@@ -77,6 +77,14 @@ class PreprocessTest(unittest.TestCase):
         self.assertEqual(report["selected_rows"], 1)
         self.assertEqual(report["exclusions"], {"catering": 3, "non_100g": 1})
 
+    def test_generated_report_keeps_name_and_category_rule_decisions(self):
+        report = self.generate([food("D301-SYNTH", name="쌀밥", **{"식품중량": "100g"})])
+        saved = json.loads((self.root / "output/report.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["serving_rule_decisions"], report["serving_rule_decisions"])
+        decision, = saved["serving_rule_decisions"]
+        self.assertEqual(decision["selected"]["serving_grams"], "210")
+        self.assertEqual(decision["discarded"][0]["rule"]["serving_grams"], "400")
+
     def test_noncanonical_dates_cannot_reverse_latest_record_selection(self):
         for value in ["20260101", "2026-W01-1", "2026-02-30"]:
             with self.subTest(value=value):
@@ -420,7 +428,7 @@ class ApprovedServingTest(unittest.TestCase):
         self.assertNotIn("serving_grams", self.mfds("D201-SYNTH", "합성 밥", "100g"))
 
     def test_all_100g_references_use_rules_or_remain_unknown(self):
-        for code, expected in (("D101-SYNTH", 300), ("D201-SYNTH", None), ("D301-SYNTH", 400)):
+        for code, expected in (("D101-SYNTH", 210), ("D201-SYNTH", 210), ("D301-SYNTH", 210)):
             with self.subTest(code=code):
                 item = self.mfds(code, "쌀밥", "100g")
                 self.assertEqual(item.get("serving_grams"), expected)
@@ -435,12 +443,12 @@ class ApprovedServingTest(unittest.TestCase):
                  ("D105-SYNTH", "합성국_간편조리세트", "2000g", 400),
                  ("D303-SYNTH", "합성면", "", 775),
                  ("D103-SYNTH", "합성면", "500ml", 550),
-                 ("D305-SYNTH", "합성스프", "100g", 400),
+                 ("D305-SYNTH", "합성스프", "100g", 150),
                  ("D305-SYNTH", "합성스프", "", 150)]
         cases += [("D305-SYNTH", "합성만두국", "100g", 400),
                   ("D305-SYNTH", "합성만둣국", "100g", 400),
                   ("D306-SYNTH", "합성만두전골", "100g", 300),
-                  ("D303-SYNTH", "합성만두", "100g", 775)]
+                  ("D303-SYNTH", "합성만두", "100g", 150)]
         for code, name, weight, expected in cases:
             with self.subTest(code=code, name=name):
                 item = self.mfds(code, name, weight)
@@ -490,6 +498,86 @@ class ApprovedServingTest(unittest.TestCase):
                 self.assertEqual(item["serving_basis"]["원본값"], weight)
                 self.assertEqual(item["serving_basis"]["대상"], "원본 식품중량(반올림)")
         self.assertNotIn("serving_grams", self.mfds("D202-SYNTH", "합성음식", "100.00g"))
+
+    def test_single_rice_names_are_210g_but_rice_dishes_use_category(self):
+        for name in ("쌀밥", "귀리밥", "강낭콩밥", "콩밥", "콩밥_강낭콩", "연잎밥"):
+            with self.subTest(name=name):
+                item = self.mfds("D301-SYNTH", name, "100g")
+                self.assertEqual(item["serving_grams"], 210)
+                self.assertEqual(item["serving_basis"]["근거순위"], "①")
+        for name in ("합성덮밥", "합성볶음밥", "귀리밥덮밥", "연잎밥_볶음밥", "합성밥"):
+            self.assertEqual(self.mfds("D301-SYNTH", name, "100g")["serving_grams"], 400)
+
+    def test_triangle_rice_uses_product_label_for_each_approved_flavor(self):
+        for flavor in ("고추장불고기", "숯불갈비"):
+            item = self.mfds("D301-SYNTH", "삼각김밥_" + flavor, "100g")
+            self.assertEqual(item["serving_grams"], 105)
+            self.assertEqual(item["serving_basis"]["근거순위"], "제품 표시값(팀 확인)")
+            self.assertIn("https://", item["serving_basis"]["근거문서"])
+        self.assertEqual(self.mfds("D301-SYNTH", "삼각김밥_합성맛", "100g")["serving_grams"], 400)
+
+    def test_100g_references_do_not_enable_rank_three_name_rules(self):
+        for name in ("간장_게장", "양념_게장"):
+            self.assertEqual(self.mfds("D316-SYNTH", name, "100g")["serving_grams"], 40)
+        rules = [{"대상": "MFDS:name:합성", "serving_grams": "75", "근거순위": "②", "우선순위": "10"},
+                 {"대상": "MFDS:prefix:D301", "serving_grams": "400", "근거순위": "③", "우선순위": "30"}]
+        item = {"source_id": "D301-SYNTH", "name": "합성", "source_weight": "100g"}
+        catalog.apply_serving(item, rules, catalog.SOURCE)
+        self.assertEqual(item["serving_grams"], 75)
+
+    def test_snack_gangjeong_does_not_capture_meat_fish_or_rice_cake(self):
+        for name in ("북어강정_고추장양념", "고추장양념 북어강정", "닭강정", "생선강정", "떡강정"):
+            self.assertEqual(self.mfds("D312-SYNTH", name, "100g")["serving_grams"], 200)
+        for name in ("강정", "쌀엿강정", "땅콩강정", "참깨 과자, 엿강정"):
+            self.assertEqual(self.mfds("D324-SYNTH", name, "100g")["serving_grams"], 30)
+
+    def test_dried_rice_rule_excludes_water_and_cooked_forms(self):
+        for name in ("누룽지_뜨거운물첨가", "뜨거운 물을 부은 누룽지", "누룽지_끓인것", "누룽지_밥알", "누룽지_국물"):
+            self.assertEqual(self.mfds("D301-SYNTH", name, "100g")["serving_grams"], 400)
+        for name in ("누룽지", "마른 누룽지"):
+            self.assertEqual(self.mfds("D301-SYNTH", name, "100g")["serving_grams"], 60)
+        for name in ("누룽지, 끓인것", "누룽지, 끓인것, 밥알", "누룽지, 끓인것, 국물", "즉석밥, 누룽지, 끓는물 부음"):
+            item = {"source_id": "SYNTH", "name": "합성누룽지", "official_name": name, "food_group": "곡류 및 그 제품"}
+            catalog.apply_serving(item, self.rules, catalog.FCT_SOURCE)
+            self.assertNotIn("serving_grams", item)
+        for code in ("A0130000089d", "A0130002839d", "A0130002849d", "A0140000089v"):
+            item = {"source_id": code, "name": "합성누룽지", "official_name": "누룽지, 끓인것", "food_group": "곡류 및 그 제품"}
+            catalog.apply_serving(item, self.rules, catalog.FCT_SOURCE)
+            self.assertEqual(item["serving_grams"], 60)
+            self.assertEqual(item["serving_basis"]["근거순위"], "팀 결정(기존값 유지)")
+
+    def test_noodle_soup_components_remain_null_with_reason(self):
+        for noodle in ("라면", "용기라면", "짜장라면", "우동"):
+            for component in ("스프", "분말 스프", "건더기 스프", "스프 조미유", "수프"):
+                name = noodle + ", " + component
+                with self.subTest(name=name):
+                    item = {"source_id": "SYNTH", "name": "합성재료", "official_name": name, "food_group": "조미료류"}
+                    catalog.apply_serving(item, self.rules, catalog.FCT_SOURCE)
+                    self.assertNotIn("serving_grams", item)
+                    self.assertIn("근거가 없어 비운다", item["serving_basis"]["비고"])
+                    self.assertNotIn("serving_grams", self.mfds("D304-SYNTH", name, "100g"))
+        self.assertEqual(self.mfds("D304-SYNTH", "합성 크림 스프", "100g")["serving_grams"], 150)
+
+    def test_report_records_selected_and_discarded_rules(self):
+        decisions = []
+        for name, weight in (("쌀밥", "100g"), ("쌀밥", "1500g"), ("게장", "100g")):
+            code = "D316-SYNTH" if name == "게장" else "D301-SYNTH"
+            item = {"source_id": code, "name": name, "source_weight": weight}
+            catalog.apply_serving(item, self.rules, catalog.SOURCE, decisions)
+        self.assertTrue(decisions[0]["selected"]["대상"].startswith("MFDS:name:"))
+        self.assertEqual(decisions[0]["discarded"][0]["rule"]["대상"], "MFDS:prefix:D301")
+        self.assertEqual(decisions[1]["selected"]["대상"], "MFDS:prefix:D301")
+        self.assertIn("1,000g 초과", decisions[1]["discarded"][0]["reason"])
+        self.assertEqual(decisions[2]["selected"]["대상"], "MFDS:prefix:D316")
+        self.assertIn("100g 표기", decisions[2]["discarded"][0]["reason"])
+
+    def test_fct_report_exposes_pizza_bread_overlap_without_changing_value(self):
+        selected, report = catalog.process_fct(
+            [fct_food("SYNTH", "합성 피자 찐빵", "곡류 및 그 제품")], {}, [], self.rules)
+        self.assertEqual(selected[0]["serving_grams"], 150)
+        decision, = report["serving_rule_decisions"]
+        self.assertIn("피자", decision["selected"]["대상"])
+        self.assertTrue(any("빵" in r["rule"]["대상"] for r in decision["discarded"]))
 
     def test_fct_cooked_meat_fish_liquids_and_alcohol(self):
         cases = [("육류 및 그 제품", "합성고기, 구운것(팬)", 200),
