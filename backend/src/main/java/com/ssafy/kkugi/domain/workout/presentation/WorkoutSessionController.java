@@ -71,10 +71,12 @@ public class WorkoutSessionController {
     public ResponseEntity<ApiResponse<WorkoutSessionUploadResponse>> upload(
             @Valid @RequestBody WorkoutSessionUploadRequest request,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
-        var result = service.store(member.memberId(), request.clientUuid(), request.toData());
+        var data = request.toData();
+        var result = service.store(member.memberId(), request.clientUuid(), data);
         var body =
                 ApiResponse.ok(
-                        new WorkoutSessionUploadResponse(result.sessionId(), request.clientUuid()));
+                        new WorkoutSessionUploadResponse(
+                                result.sessionId(), request.clientUuid(), data.totalVolumeKg()));
         return switch (result.status()) {
             case CREATED ->
                     ResponseEntity.created(

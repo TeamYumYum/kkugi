@@ -3402,9 +3402,14 @@
             "type" : "string",
             "format" : "uuid",
             "description" : "요청의 세션 ID"
+          },
+          "totalVolumeKg" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "총 볼륨(kg). 무게와 횟수로 기록한 종목의 완료 세트만 센 값이다. 실제 무게와 횟수의 곱을 합산한 뒤 소수 첫째 자리에서 반올림한다"
           }
         },
-        "required" : [ "clientUuid", "id" ]
+        "required" : [ "clientUuid", "id", "totalVolumeKg" ]
       },
       "WorkoutScheduleCreateRequest" : {
         "type" : "object",
@@ -4631,9 +4636,14 @@
             "items" : {
               "$ref" : "#/components/schemas/WorkoutRecordExerciseResponse"
             }
+          },
+          "totalVolumeKg" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "총 볼륨(kg). 무게와 횟수로 기록한 종목의 완료 세트만 센 값이다. 실제 무게와 횟수의 곱을 합산한 뒤 소수 첫째 자리에서 반올림한다"
           }
         },
-        "required" : [ "clientUuid", "endedAt", "id", "performedExercises", "routineId", "routineName", "scheduleId", "scheduledDate", "startExercises", "startedAt" ]
+        "required" : [ "clientUuid", "endedAt", "id", "performedExercises", "routineId", "routineName", "scheduleId", "scheduledDate", "startExercises", "startedAt", "totalVolumeKg" ]
       },
       "WorkoutRecordExerciseResponse" : {
         "type" : "object",

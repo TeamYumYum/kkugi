@@ -56,7 +56,12 @@ public record WorkoutRecordDetailResponse(
         @Schema(
                         description = "종료 당시 구성(추가·건너뜀·실제값 포함). 순번 오름차순",
                         requiredMode = Schema.RequiredMode.REQUIRED)
-                List<WorkoutRecordExerciseResponse> performedExercises) {
+                List<WorkoutRecordExerciseResponse> performedExercises,
+        @Schema(
+                        description =
+                                "총 볼륨(kg). 무게와 횟수로 기록한 종목의 완료 세트만 센 값이다. 실제 무게와 횟수의 곱을 합산한 뒤 소수 첫째 자리에서 반올림한다",
+                        requiredMode = Schema.RequiredMode.REQUIRED)
+                long totalVolumeKg) {
 
     public static WorkoutRecordDetailResponse from(WorkoutSession session) {
         WorkoutRecordData data = session.content();
@@ -72,7 +77,8 @@ public record WorkoutRecordDetailResponse(
                 data.startComposition().stream().map(WorkoutRecordExerciseResponse::from).toList(),
                 data.performedComposition().stream()
                         .map(WorkoutRecordExerciseResponse::from)
-                        .toList());
+                        .toList(),
+                data.totalVolumeKg());
     }
 
     public record WorkoutRecordExerciseResponse(

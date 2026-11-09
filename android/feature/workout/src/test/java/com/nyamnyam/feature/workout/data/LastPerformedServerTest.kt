@@ -277,7 +277,8 @@ class LastPerformedServerTest {
         return ServerSession(
             id,
             summaryJson(id, clientUuid, endedAt, startedAt = startedAt),
-            """{"id":$id,"clientUuid":"$clientUuid","routineId":null,"routineName":null,"scheduleId":null,"scheduledDate":null,""" +
+            """{"id":$id,"clientUuid":"$clientUuid","totalVolumeKg":480,""" +
+                """"routineId":null,"routineName":null,"scheduleId":null,"scheduledDate":null,""" +
                 """"startedAt":"$startedAt","endedAt":"$endedAt","startExercises":[],"performedExercises":[$exercise]}""",
         )
     }

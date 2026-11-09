@@ -253,7 +253,8 @@ class DefaultWorkoutRecordRepositoryTest {
                 """{"setNo":1,"originStartSetNo":null,"target":{"weightKg":null,"reps":null,"durationSeconds":60},""" +
                 """"actual":{"weightKg":null,"reps":null,"durationSeconds":75},"status":"COMPLETED","completedAt":"2026-10-27T19:40:00+09:00"}]}"""
         const val DETAIL_JSON =
-            """{"id":9,"clientUuid":"$C","routineId":1,"routineName":"상체 A","scheduleId":3,"scheduledDate":"2026-10-26",""" +
+            """{"id":9,"clientUuid":"$C","totalVolumeKg":600,""" +
+                """"routineId":1,"routineName":"상체 A","scheduleId":3,"scheduledDate":"2026-10-26",""" +
                 """"startedAt":"2026-10-27T19:02:00+09:00","endedAt":"2026-10-27T20:07:00+09:00",""" +
                 """"startExercises":[$PULL_UP_START],"performedExercises":[$PULL_UP_DONE,$PLANK_ADDED]}"""
     }

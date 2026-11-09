@@ -66,6 +66,19 @@ class WorkoutRecordControllerTest {
 
     private record Saved(long id, UUID uuid, WorkoutRecordData data) {}
 
+    @Test
+    void detailReturnsTotalVolumeKg() throws Exception {
+        LocalDateTime start = DAY.atTime(9, 0);
+        var saved =
+                store(
+                        A,
+                        performed(
+                                start, perf(1, exerciseId, true, done(1, "62.5", start), skip(2))));
+        call(get(BASE + "/" + saved.id()), A)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalVolumeKg").value(500));
+    }
+
     // 테스트 application.yml이 운영 파일을 가리므로 실제 운영 Jackson 설정만 가져온다.
     @DynamicPropertySource
     static void productionJacksonProperties(DynamicPropertyRegistry registry) throws IOException {
