@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.workout.application;
 
+import com.ssafy.kkugi.domain.workout.model.PersonalRecordRepository;
 import com.ssafy.kkugi.domain.workout.model.RoutineRepository;
 import com.ssafy.kkugi.domain.workout.model.WorkoutScheduleRepository;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSessionRepository;
@@ -28,6 +29,7 @@ public class WorkoutMemberDataEraser {
     private final WorkoutScheduleRepository schedules;
     private final WorkoutSessionRepository sessions;
     private final RoutineRepository routines;
+    private final PersonalRecordRepository personalRecords;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void erase(Long memberId) {
@@ -35,6 +37,8 @@ public class WorkoutMemberDataEraser {
             throw new IllegalArgumentException("회원 ID가 필요하다");
         }
         schedules.deleteAllOwnedBy(memberId);
+        // PR 행이 세션을 참조한다. 세션보다 먼저 지워야 외래 키에 막히지 않는다(S15P31E101-562 리뷰 R1 F1)
+        personalRecords.deleteAllOwnedBy(memberId);
         sessions.deleteRecordSetsOwnedBy(memberId);
         sessions.deleteRecordExercisesOwnedBy(memberId);
         sessions.deleteRecordsOwnedBy(memberId);

@@ -625,7 +625,7 @@ class WorkoutSessionControllerTest {
         assertThat(strings(set.path("properties").path("status").path("enum")))
                 .containsExactly("PENDING", "COMPLETED", "SKIPPED");
         assertThat(strings(schemas.path("WorkoutSessionUploadResponse").path("required")))
-                .containsExactlyInAnyOrder("id", "clientUuid", "totalVolumeKg");
+                .containsExactlyInAnyOrder("id", "clientUuid", "totalVolumeKg", "newRecords");
     }
 
     private long exercise(String source, boolean active, ExerciseRecordType type) {
