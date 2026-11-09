@@ -35,6 +35,7 @@ fun HomeRoute(
     onOpenWorkoutStreak: () -> Unit = {},
     onOpenGrowth: () -> Unit = {},
     onLastMeal: (HomeLastMealFood) -> Unit = {},
+    onOpenTargetCalorie: (() -> Unit)? = null,
     onCaptureActionChanged: ((() -> Unit)?, Boolean) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,6 +81,7 @@ fun HomeRoute(
             onOpenWorkoutStreak = onOpenWorkoutStreak,
             onOpenGrowth = onOpenGrowth,
             onLastMeal = onLastMeal,
+            onOpenTargetCalorie = onOpenTargetCalorie,
         )
     }
 }

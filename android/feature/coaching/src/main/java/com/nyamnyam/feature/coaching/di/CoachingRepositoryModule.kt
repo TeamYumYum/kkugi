@@ -3,12 +3,14 @@ package com.nyamnyam.feature.coaching.di
 import com.nyamnyam.core.auth.MemberLocalDataCleaner
 import com.nyamnyam.feature.coaching.data.CoachingRepository
 import com.nyamnyam.feature.coaching.data.DefaultCoachingRepository
+import com.nyamnyam.feature.coaching.data.DefaultTargetCalorieRepository
 import com.nyamnyam.feature.coaching.data.DefaultWeeklyReportRepository
 import com.nyamnyam.feature.coaching.data.DefaultWeightRecordRepository
 import com.nyamnyam.feature.coaching.data.HealthGoalSource
 import com.nyamnyam.feature.coaching.data.RemoteHealthGoalSource
 import com.nyamnyam.feature.coaching.data.RemoteWeeklyReportSource
 import com.nyamnyam.feature.coaching.data.SharedPreferencesWeeklyReportSeenStore
+import com.nyamnyam.feature.coaching.data.TargetCalorieRepository
 import com.nyamnyam.feature.coaching.data.WeeklyReportRepository
 import com.nyamnyam.feature.coaching.data.WeeklyReportSeenStore
 import com.nyamnyam.feature.coaching.data.WeeklyReportSource
@@ -31,6 +33,10 @@ abstract class CoachingRepositoryModule {
 
     @Binds
     abstract fun bindWeightRecordRepository(repository: DefaultWeightRecordRepository): WeightRecordRepository
+
+    /** 목표 칼로리 근거·직접 수정·다시 계산(S15P31E101-500) */
+    @Binds
+    abstract fun bindTargetCalorieRepository(repository: DefaultTargetCalorieRepository): TargetCalorieRepository
 
     @Binds
     abstract fun bindWeeklyReportRepository(repository: DefaultWeeklyReportRepository): WeeklyReportRepository

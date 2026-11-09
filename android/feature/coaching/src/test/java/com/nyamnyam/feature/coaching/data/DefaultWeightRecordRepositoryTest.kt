@@ -15,6 +15,8 @@ import com.nyamnyam.core.network.generated.model.MemberDeviceRequest
 import com.nyamnyam.core.network.generated.model.OnboardingRequest
 import com.nyamnyam.core.network.generated.model.ProfileAvatarRequest
 import com.nyamnyam.core.network.generated.model.ProfileUpdateRequest
+import com.nyamnyam.core.network.generated.model.RecalcChoiceRequest
+import com.nyamnyam.core.network.generated.model.TargetChangeRequest
 import com.nyamnyam.core.network.generated.model.WeeklyWorkoutGoalPutRequest
 import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
 import com.nyamnyam.core.network.service.CoachingService
@@ -207,6 +209,11 @@ class DefaultWeightRecordRepositoryTest {
         var lastPutBody: WeightRecordPutRequest? = null
 
         override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> = error("not used")
+
+        override suspend fun changeCoachingPlanTarget(body: TargetChangeRequest): Response<ApiResponseCoachingPlanResponse> =
+            error("not used")
+
+        override suspend fun chooseCoachingPlanRecalc(body: RecalcChoiceRequest): Response<ApiResponseVoid> = error("not used")
 
         override suspend fun dailySummary(date: String): Response<ApiResponseDailySummaryResponse> = error("not used")
 

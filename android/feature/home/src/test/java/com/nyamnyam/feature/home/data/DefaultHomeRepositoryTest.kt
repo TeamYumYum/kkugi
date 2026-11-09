@@ -7,10 +7,13 @@ import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseGrowthSummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLastMealRecommendationResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseVoid
 import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutGoalResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutHistoryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordResponse
+import com.nyamnyam.core.network.generated.model.RecalcChoiceRequest
+import com.nyamnyam.core.network.generated.model.TargetChangeRequest
 import com.nyamnyam.core.network.generated.model.WeeklyWorkoutGoalPutRequest
 import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
 import com.nyamnyam.core.network.service.CoachingService
@@ -345,6 +348,11 @@ class DefaultHomeRepositoryTest {
         override suspend fun getLatestWeightRecord(): Response<ApiResponseLatestWeightResponse> = error("홈은 부르지 않는다")
 
         override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> = error("홈은 부르지 않는다")
+
+        override suspend fun changeCoachingPlanTarget(body: TargetChangeRequest): Response<ApiResponseCoachingPlanResponse> =
+            error("홈은 부르지 않는다")
+
+        override suspend fun chooseCoachingPlanRecalc(body: RecalcChoiceRequest): Response<ApiResponseVoid> = error("홈은 부르지 않는다")
 
         override suspend fun getWeeklyWorkoutGoal(): Response<ApiResponseWeeklyWorkoutGoalResponse> =
             Response.success(NetworkJson.decodeFromString(requireNotNull(weeklyBody)))

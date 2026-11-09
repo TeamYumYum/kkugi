@@ -85,4 +85,13 @@ class HomeTextsTest {
     fun refreshActionLabel() {
         assertEquals("새로고침", HomeTexts.REFRESH_ACTION)
     }
+
+    // S15P31E101-500. 칼로리 카드는 눌리는 노드라 요약과 이동할 곳을 한 문장으로 읽는다
+    @Test
+    fun calorieCardDescription() {
+        assertEquals(
+            "칼로리, 820 kcal 남았어요, 목표 2,100 kcal 중 1,280 kcal 섭취, 목표 칼로리 근거 보기",
+            HomeTexts.calorieCardDescription(calorieOf(intakeKcal = 1280)),
+        )
+    }
 }

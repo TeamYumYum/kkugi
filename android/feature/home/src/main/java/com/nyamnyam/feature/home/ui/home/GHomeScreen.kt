@@ -69,6 +69,7 @@ fun GHomeScreen(
     onOpenWorkoutStreak: () -> Unit = {},
     onOpenGrowth: () -> Unit = {},
     onLastMeal: (HomeLastMealFood) -> Unit = {},
+    onOpenTargetCalorie: (() -> Unit)? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var errorDismissed by rememberSaveable { mutableStateOf(false) }
@@ -114,7 +115,7 @@ fun GHomeScreen(
                             GCallout("일부 기록을 불러오지 못했어요. 확인한 내용만 보여 드려요.")
                             GButton(HomeTexts.RETRY, actions.onRetry)
                         }
-                        GHomeCalorie(uiState)
+                        GHomeCalorie(uiState, onOpenTargetCalorie)
                         uiState.lastMeal?.let { GHomeLastMeal(it, onLastMeal) }
                         if (expanded) {
                             GHomeStreakSummary(uiState, onOpenGrowth, onOpenDietStreak, onOpenWorkoutStreak)
@@ -244,10 +245,32 @@ private fun GHomeLandscape(modifier: Modifier) {
 }
 
 @Composable
-private fun GHomeCalorie(state: HomeUiState) {
-    GCard(Modifier.fillMaxWidth()) {
-        GText("칼로리", style = GTheme.typography.section, color = GTheme.colors.primaryInk)
-        val calorie = state.calorie
+private fun GHomeCalorie(
+    state: HomeUiState,
+    onOpenTargetCalorie: (() -> Unit)?,
+) {
+    // 목표가 있으면 카드를 눌러 Coaching의 목표 칼로리 화면(근거, 직접 정하기)으로 간다(S15P31E101-500). 홈은 읽기만 한다(ADR-0028).
+    // 카드가 눌리는 노드라 안쪽 글자가 합쳐지므로 카드가 요약을 직접 읽어 준다(성장 카드와 같다)
+    val calorie = state.calorie
+    val openable = onOpenTargetCalorie != null && calorie?.goalReady == true && calorie.targetKcal != null
+    GCard(
+        if (openable && calorie != null) {
+            Modifier
+                .fillMaxWidth()
+                .semantics {
+                    role = Role.Button
+                    contentDescription = HomeTexts.calorieCardDescription(calorie)
+                }
+        } else {
+            Modifier.fillMaxWidth()
+        },
+        onClick = if (openable) onOpenTargetCalorie else null,
+    ) {
+        // 눌러서 열 수 있으면 성장 카드처럼 꺾쇠를 보인다(리뷰 U11). 꺾쇠는 장식이라 카드 설명이 대신 읽는다
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            GText("칼로리", Modifier.weight(1f), style = GTheme.typography.section, color = GTheme.colors.primaryInk)
+            if (openable) GIcon("chev", null)
+        }
         if (calorie == null) {
             GText(
                 when {

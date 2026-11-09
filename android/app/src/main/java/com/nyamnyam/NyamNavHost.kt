@@ -35,6 +35,7 @@ import com.nyamnyam.designsystem.component.KkugiTab
 import com.nyamnyam.designsystem.g.GBottomBar
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
+import com.nyamnyam.feature.coaching.ui.targetcalorie.TargetCalorieRoute
 import com.nyamnyam.feature.coaching.ui.weeklyreport.WeeklyReportCardRoute
 import com.nyamnyam.feature.coaching.ui.weeklyreport.WeeklyReportNavigation
 import com.nyamnyam.feature.coaching.ui.weeklyreport.WeeklyReportRoute
@@ -207,6 +208,7 @@ private fun NyamNavGraph(
                 onOpenDietStreak = { navController.navigateFrom(entry, StreakDetailNavigation.DIET_ROUTE) },
                 onOpenWorkoutStreak = { navController.navigateFrom(entry, StreakDetailNavigation.WORKOUT_ROUTE) },
                 onOpenGrowth = { navController.navigateFrom(entry, "growth-home") },
+                onOpenTargetCalorie = { navController.navigateFrom(entry, TARGET_CALORIE_ROUTE) },
                 onCaptureActionChanged = onHomeCaptureActionChanged,
                 onLastMeal = { food ->
                     val n = food.nutritionPer100g
@@ -622,6 +624,14 @@ private fun NyamNavGraph(
                 onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
             )
         }
+        // 목표 칼로리(REQ-COACH-14·17). 홈 칼로리 카드에서 들어온다(S15P31E101-500). 근거, 다시 계산, 직접 정하기를 Coaching이 맡는다(ADR-0028)
+        composable(route = TARGET_CALORIE_ROUTE) { entry ->
+            TargetCalorieRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onLoginRequired = { navController.navigateClearingBackStack("login") },
+                onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
+            )
+        }
         // nyamnyam:destinations
     }
 }
@@ -631,6 +641,9 @@ internal const val DEV_MENU_ROUTE = "dev-menu"
 
 /** 체중 기록 화면 경로(S15P31E101-71) */
 internal const val WEIGHT_RECORDS_ROUTE = "weight-records"
+
+/** 목표 칼로리 화면 경로(S15P31E101-500) */
+internal const val TARGET_CALORIE_ROUTE = "target-calorie"
 
 /** 탈퇴 안내 화면 경로(S15P31E101-286) */
 internal const val WITHDRAWAL_ROUTE = "withdrawal"

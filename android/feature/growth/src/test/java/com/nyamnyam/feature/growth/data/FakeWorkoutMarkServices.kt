@@ -18,7 +18,9 @@ import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutRecordListRes
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutScheduleListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutScheduleResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWorkoutSessionUploadResponse
+import com.nyamnyam.core.network.generated.model.RecalcChoiceRequest
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
+import com.nyamnyam.core.network.generated.model.TargetChangeRequest
 import com.nyamnyam.core.network.generated.model.WeeklyWorkoutGoalPutRequest
 import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleCreateRequest
@@ -71,6 +73,11 @@ abstract class CoachingServiceStub : com.nyamnyam.core.network.service.CoachingS
     override suspend fun getWeeklyWorkoutHistory(): Response<ApiResponseWeeklyWorkoutHistoryResponse> = error("성장은 부르지 않는다")
 
     override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> = error("성장은 부르지 않는다")
+
+    override suspend fun changeCoachingPlanTarget(body: TargetChangeRequest): Response<ApiResponseCoachingPlanResponse> =
+        error("성장은 부르지 않는다")
+
+    override suspend fun chooseCoachingPlanRecalc(body: RecalcChoiceRequest): Response<ApiResponseVoid> = error("성장은 부르지 않는다")
 
     override suspend fun dailySummary(date: String): Response<ApiResponseDailySummaryResponse> = error("성장은 부르지 않는다")
 
