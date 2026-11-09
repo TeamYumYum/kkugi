@@ -53,7 +53,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 실제 서비스 트랜잭션과 H2로 추천 API를 확인한다. 플랜 T10-T17. 운동은 추천 묶음의 원본 번호로 넣고 9001은 운영처럼 꺼 둔다. */
+/** 실제 서비스 트랜잭션과 H2로 추천 API를 확인한다. 플랜 T10-T17. 운동은 추천 묶음의 원본 번호로 넣고 9001은 꺼서 제공 중단 운동이 빠지는지 본다. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class RoutineRecommendationControllerTest {
