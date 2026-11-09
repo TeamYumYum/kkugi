@@ -29,10 +29,6 @@ class ExerciseCatalogSeedTest {
                 (id, values) -> assertThat(actual.get(id).subList(0, 5)).as(id).isEqualTo(values));
     }
 
-    // 새 앱 배포 전까지 꺼 둔 유산소 기구(S15P31E101-487). 옛 앱이 CARDIO를 받지 않게 한다. 켤 때 이 목록을 비운다
-    private static final Set<String> PENDING_RELEASE =
-            Set.of("9001", "9002", "9003", "9004", "9005");
-
     @Test
     void 모든_제공_종목에_유효한_매핑이_있다() throws IOException {
         Map<String, List<String>> actual = seedRows();
@@ -41,9 +37,7 @@ class ExerciseCatalogSeedTest {
         actual.forEach(
                 (id, row) -> {
                     assertThat(row).as(id).hasSize(10);
-                    assertThat(row.get(5))
-                            .as(id)
-                            .isEqualTo(PENDING_RELEASE.contains(id) ? "FALSE" : "TRUE");
+                    assertThat(row.get(5)).as(id).isEqualTo("TRUE");
                     assertThat(row.subList(6, 8)).as(id).isEqualTo(expected.get(id).subList(1, 3));
                     new ExerciseRecordingPolicy(
                             ExerciseRecordType.valueOf(row.get(6)),
