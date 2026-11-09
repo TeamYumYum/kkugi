@@ -17,13 +17,16 @@ public class FoodSearchService {
     private final FoodRepository foodRepository;
 
     /**
-     * 음식 검색(REQ-MEAL-06). 이름에 검색어가 들어 있는 제공 중인 음식을 이름순으로 페이지 조회한다. 대소문자와 앞뒤 공백을 무시한다.
+     * 음식 검색(REQ-MEAL-06). 이름이나 업체명에 검색어가 들어 있는 음식을 일치 정도순으로 조회한다. 대소문자와 공백을 무시한다.
      *
      * @param keyword 한 글자 이상. 비어 있는지는 presentation이 검사한다
      */
     public FoodSearchResult search(String keyword, int page, int size) {
-        String escaped = escapeLike(keyword.strip().toLowerCase(Locale.ROOT));
-        Page<Food> foods = foodRepository.search("%" + escaped + "%", PageRequest.of(page, size));
+        String normalized = keyword.replaceAll("(?U)\\s", "").toLowerCase(Locale.ROOT);
+        String escaped = escapeLike(normalized);
+        Page<Food> foods =
+                foodRepository.search(
+                        normalized, escaped + "%", "%" + escaped + "%", PageRequest.of(page, size));
         return new FoodSearchResult(
                 foods.getContent().stream()
                         .map(

@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 // 음식 검색 쿼리의 일치와 정렬(REQ-MEAL-06). H2에 음식을 직접 넣는다(테스트에서는 Flyway가 꺼져 있다).
 // 검색어는 FoodSearchService가 만드는 것과 같은 모양(소문자, ! 이스케이프)으로 넘긴다.
-// 정렬은 Jira S15P31E101-77의 기본값인 이름순이다. H2는 코드 포인트 순이고 운영 MySQL은 utf8mb4_0900_ai_ci 순이라
+// 같은 등급과 길이의 이름은 H2의 코드 포인트 순이고 운영 MySQL은 utf8mb4_0900_ai_ci 순이라
 // 기호가 섞인 이름은 순서가 다를 수 있으므로 여기서는 한글 이름만 쓴다.
 @SpringBootTest
 @Transactional
@@ -47,7 +47,7 @@ class FoodRepositoryTest {
     }
 
     @Test
-    void 검색어와_같거나_검색어로_시작하는_이름을_앞세우지_않고_이름순이다() {
+    void 검색어와_같거나_검색어로_시작하는_이름을_앞세운다() {
         save("참치김밥", true);
         save("김밥말이", true);
         save("김밥", true);
@@ -55,7 +55,7 @@ class FoodRepositoryTest {
         save("김밥구이", true);
         save("고추김밥", true);
 
-        assertThat(search("김밥")).containsExactly("고추김밥", "김밥", "김밥구이", "김밥말이", "꼬마김밥", "참치김밥");
+        assertThat(search("김밥")).containsExactly("김밥", "김밥구이", "김밥말이", "고추김밥", "꼬마김밥", "참치김밥");
     }
 
     @Test
@@ -64,7 +64,7 @@ class FoodRepositoryTest {
         Food second = foodRepository.save(food("S-2", "김밥", true));
         entityManager.flush();
 
-        assertThat(foodRepository.search("%김밥%", PageRequest.of(0, 20)).getContent())
+        assertThat(foodRepository.search("김밥", "김밥%", "%김밥%", PageRequest.of(0, 20)).getContent())
                 .extracting(Food::getId)
                 .containsExactly(first.getId(), second.getId());
     }
@@ -75,7 +75,7 @@ class FoodRepositoryTest {
         save("김밥", true);
         save("국수", true);
 
-        assertThat(search("밥")).containsExactly("김밥", "밥");
+        assertThat(search("밥")).containsExactly("밥", "김밥");
     }
 
     @Test
@@ -103,7 +103,7 @@ class FoodRepositoryTest {
         }
         entityManager.flush();
 
-        assertThat(foodRepository.search("%밥%", PageRequest.of(0, 3)).getContent())
+        assertThat(foodRepository.search("밥", "밥%", "%밥%", PageRequest.of(0, 3)).getContent())
                 .extracting(Food::getName)
                 .containsExactly("밥0", "밥1", "밥2");
     }
@@ -136,7 +136,7 @@ class FoodRepositoryTest {
         Food fct = foodRepository.save(food("FCT-SEARCH", "합성닭가슴살", true));
         entityManager.flush();
         setSource(fct, "RDA_FCT");
-        assertThat(foodRepository.search("%닭가슴살%", PageRequest.of(0, 20)))
+        assertThat(foodRepository.search("닭가슴살", "닭가슴살%", "%닭가슴살%", PageRequest.of(0, 20)))
                 .extracting(Food::getId)
                 .containsExactly(fct.getId());
         assertThat(foodRepository.findByActiveTrueAndNameIn(List.of(fct.getName())))
@@ -155,7 +155,10 @@ class FoodRepositoryTest {
     /** escaped는 이미 이스케이프한 소문자 검색어다. */
     private List<String> search(String escaped) {
         entityManager.flush();
-        return foodRepository.search("%" + escaped + "%", PageRequest.of(0, 20)).stream()
+        String keyword = escaped.replace("!_", "_").replace("!%", "%").replace("!!", "!");
+        return foodRepository
+                .search(keyword, escaped + "%", "%" + escaped + "%", PageRequest.of(0, 20))
+                .stream()
                 .map(Food::getName)
                 .toList();
     }

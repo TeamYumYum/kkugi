@@ -118,6 +118,11 @@ class FoodControllerTest {
     }
 
     @Test
+    void 유니코드_공백뿐인_검색어는_400이다() throws Exception {
+        expectInvalid(authorized(get(java.net.URI.create("/api/v1/foods?keyword=%C2%A0"))));
+    }
+
+    @Test
     void 토큰이_없으면_401이다() throws Exception {
         mockMvc.perform(get("/api/v1/foods").param("keyword", "김밥"))
                 .andExpect(status().isUnauthorized())

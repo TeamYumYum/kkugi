@@ -25,20 +25,40 @@ public interface FoodRepository extends Repository<Food, Long> {
     List<Food> findActiveByNameWithoutSpacesIn(@Param("keys") Collection<String> keys);
 
     /**
-     * 이름에 검색어가 들어 있는 제공 중인 음식을 이름순, ID순으로 찾는다. 이름순은 DB의 정렬 규칙을 따른다(운영 MySQL은 {@code food.name}의
-     * {@code utf8mb4_0900_ai_ci}). 정렬 기준이 정해지기 전까지 Jira S15P31E101-77이 정한 이름순 기본값이다(모델 문서 7장 미결).
+     * 공백과 대소문자를 무시하고 이름 또는 업체명으로 찾는다. 이름의 일치 정도를 우선하고 마지막 ID로 페이지 순서를 고정한다.
      *
-     * @param pattern 소문자로 바꾸고 {@code !}로 %·_·!를 이스케이프한 뒤 앞뒤에 %를 붙인 검색어
+     * @param keyword 공백을 지우고 소문자로 바꾼 검색어
+     * @param prefix {@code !}로 %·_·!를 이스케이프한 뒤 뒤에 %를 붙인 검색어
+     * @param pattern {@code !}로 %·_·!를 이스케이프한 뒤 앞뒤에 %를 붙인 검색어
      */
     @Query(
-            """
+            value =
+                    """
             select f from Food f
             where f.active = true
-              and (lower(f.name) like :pattern escape '!'
-                   or lower(f.brandName) like :pattern escape '!')
-            order by f.name asc, f.id asc
+              and (replace(lower(f.name), ' ', '') like :pattern escape '!'
+                   or replace(lower(f.brandName), ' ', '') like :pattern escape '!')
+            order by case
+                       when replace(lower(f.name), ' ', '') = :keyword then 0
+                       when replace(lower(f.name), ' ', '') like :prefix escape '!' then 1
+                       when replace(lower(f.name), ' ', '') like :pattern escape '!' then 2
+                       else 3
+                     end asc,
+                     case when f.brandName is null then 0 else 1 end asc,
+                     length(f.name) asc, f.name asc, f.id asc
+            """,
+            countQuery =
+                    """
+            select count(f) from Food f
+            where f.active = true
+              and (replace(lower(f.name), ' ', '') like :pattern escape '!'
+                   or replace(lower(f.brandName), ' ', '') like :pattern escape '!')
             """)
-    Page<Food> search(@Param("pattern") String pattern, Pageable pageable);
+    Page<Food> search(
+            @Param("keyword") String keyword,
+            @Param("prefix") String prefix,
+            @Param("pattern") String pattern,
+            Pageable pageable);
 
     /**
      * 제공 중이고 100g당 최소 칼로리 이상인 음식의 영양 밀도순 후보(S15P31E101-473). 국가표준의 단일 재료가 완성 음식 추천을 대체하지 않도록 식약처와
