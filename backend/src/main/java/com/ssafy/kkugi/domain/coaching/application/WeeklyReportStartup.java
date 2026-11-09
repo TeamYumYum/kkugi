@@ -1,11 +1,11 @@
 package com.ssafy.kkugi.domain.coaching.application;
 
 import java.time.LocalTime;
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
@@ -23,6 +23,9 @@ import org.springframework.stereotype.Component;
  *
  * <p>네 단계를 잠금 하나로 묶는다(S15P31E101-509). 단계마다 잠그면 다른 서버가 쥔 잠금 때문에 판정 단계만 건너뛰고 리포트를 먼저 만들 수 있어 순서가
  * 깨진다. 다른 서버의 정기 작업과 겹치는 경우는 판정 행 잠금과 알림 보냄 표시가 한 번만 남긴다.
+ *
+ * <p>서버 시작 실행은 시작 리스너가 아니라 1분 뒤 한 번 도는 {@code @Scheduled}다. 이유와 지연 설정은 {@link StartupJob}에
+ * 있다(S15P31E101-579).
  */
 @Slf4j
 @Component
@@ -42,7 +45,7 @@ public class WeeklyReportStartup {
     private final CoachingToday today;
 
     @SchedulerLock(name = LOCK)
-    @EventListener(ApplicationReadyEvent.class)
+    @Scheduled(initialDelayString = StartupJob.DELAY, timeUnit = TimeUnit.MINUTES)
     public void onStartup() {
         step("하루 목표 판정", dailyGoalJudgments::judgeUnjudgedDays);
         step("주간 운동 마감", weeklyWorkoutJudgments::closeUnjudgedWeeks);

@@ -9,17 +9,19 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.ssafy.kkugi.domain.member.application.WithdrawnMembers;
+import java.lang.reflect.Method;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentMatchers;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 
-// 플랜 S15P31E101-290 T16~T18. 매일 04:00(한국 시간)과 서버 시작 때 돌고, 한 회원의 실패나 대상 조회 실패가 작업 밖으로 나가지 않는다.
+// 플랜 S15P31E101-290 T16~T18. 매일 04:00(한국 시간)과 서버 시작 1분 뒤에 돌고, 한 회원의 실패나 대상 조회 실패가 작업 밖으로 나가지 않는다.
 @ExtendWith(OutputCaptureExtension.class)
 class CoachingWithdrawalCleanupSchedulerTest {
 
@@ -30,19 +32,33 @@ class CoachingWithdrawalCleanupSchedulerTest {
 
     // T16
     @Test
-    void 한국시간_4시와_서버_시작_때_돈다() throws Exception {
+    void 한국시간_4시에_돈다() throws Exception {
         Scheduled scheduled =
                 CoachingWithdrawalCleanupScheduler.class
                         .getMethod("daily")
                         .getAnnotation(Scheduled.class);
-        EventListener listener =
-                CoachingWithdrawalCleanupScheduler.class
-                        .getMethod("onStartup")
-                        .getAnnotation(EventListener.class);
 
         assertThat(scheduled.cron()).isEqualTo("0 0 4 * * *");
         assertThat(scheduled.zone()).isEqualTo("Asia/Seoul");
-        assertThat(listener.value()).containsExactly(ApplicationReadyEvent.class);
+    }
+
+    // S15P31E101-579 T1~T4. 시작 실행은 시작 리스너가 아니라 1분 뒤 한 번 도는 작업이다(readiness를 막지 않는다). 잠금 이름은 그대로다
+    @Test
+    void startupRunIsOneTimeScheduledTaskNotReadyListener() throws Exception {
+        Method onStartup = CoachingWithdrawalCleanupScheduler.class.getMethod("onStartup");
+        Scheduled scheduled = onStartup.getAnnotation(Scheduled.class);
+
+        assertThat(scheduled).isNotNull();
+        assertThat(scheduled.initialDelayString())
+                .isEqualTo("${kkugi.coaching.startup-delay-minutes:1}");
+        assertThat(scheduled.initialDelay()).isEqualTo(-1);
+        assertThat(scheduled.timeUnit()).isEqualTo(TimeUnit.MINUTES);
+        assertThat(scheduled.cron()).isEmpty();
+        assertThat(scheduled.fixedDelay()).isEqualTo(-1);
+        assertThat(scheduled.fixedRate()).isEqualTo(-1);
+        assertThat(onStartup.getAnnotation(EventListener.class)).isNull();
+        assertThat(onStartup.getAnnotation(SchedulerLock.class).name())
+                .isEqualTo("coaching.withdrawal-cleanup.startup");
     }
 
     // T17

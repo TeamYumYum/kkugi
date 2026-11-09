@@ -2,11 +2,10 @@ package com.ssafy.kkugi.domain.coaching.application;
 
 import com.ssafy.kkugi.domain.member.application.WithdrawnMembers;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -21,6 +20,9 @@ import org.springframework.stereotype.Component;
  * <p>매일 한국 시간 04:00과 서버 시작 때 돈다. 04:00은 판정 작업(00:00, 00:01)과 겹치지 않는 시각이고, 시작 때 실행은 04:00에 서버가 꺼져
  * 있었던 날을 바로 메운다. 이렇게 해서 "탈퇴 후 최대 2일"(REQ-NF-09)을 지킨다. 서버가 여러 대여도 작업 잠금(S15P31E101-509)이 한 대만 돌린다.
  * 겹쳐 돌아도 일을 두 번 할 뿐 결과는 같다.
+ *
+ * <p>서버 시작 실행은 시작 리스너가 아니라 1분 뒤 한 번 도는 {@code @Scheduled}다. 이유와 지연 설정은 {@link StartupJob}에
+ * 있다(S15P31E101-579).
  */
 @Slf4j
 @Component
@@ -49,7 +51,7 @@ public class CoachingWithdrawalCleanupScheduler {
     }
 
     @SchedulerLock(name = STARTUP_LOCK)
-    @EventListener(ApplicationReadyEvent.class)
+    @Scheduled(initialDelayString = StartupJob.DELAY, timeUnit = TimeUnit.MINUTES)
     public void onStartup() {
         run();
     }

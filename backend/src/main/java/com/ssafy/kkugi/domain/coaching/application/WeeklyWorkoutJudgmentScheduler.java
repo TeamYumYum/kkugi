@@ -1,10 +1,9 @@
 package com.ssafy.kkugi.domain.coaching.application;
 
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -16,6 +15,9 @@ import org.springframework.stereotype.Component;
  * <p>00:00 정각이 아니라 1분 뒤에 도는 이유는, 일요일 23:59대에 저장을 시작해 00:00을 몇 초 넘겨 커밋된 운동을 마감 조회가 놓치지 않게 하려는 것이다.
  * 판정 기준(서버 처음 저장 시각이 다음 월요일 00:00 전)은 그대로다. 이미 판정된 주는 건너뛰므로 여러 번 돌아도 결과가 같다. 시작 때 실행과 정기 실행이 겹쳐도 판정
  * 행의 유일 키가 한쪽만 남긴다.
+ *
+ * <p>서버 시작 실행은 시작 리스너가 아니라 1분 뒤 한 번 도는 {@code @Scheduled}다. 이유와 지연 설정은 {@link StartupJob}에
+ * 있다(S15P31E101-579).
  */
 @Slf4j
 @Component
@@ -43,7 +45,7 @@ public class WeeklyWorkoutJudgmentScheduler {
     }
 
     @SchedulerLock(name = STARTUP_LOCK)
-    @EventListener(ApplicationReadyEvent.class)
+    @Scheduled(initialDelayString = StartupJob.DELAY, timeUnit = TimeUnit.MINUTES)
     public void onStartup() {
         run();
     }
