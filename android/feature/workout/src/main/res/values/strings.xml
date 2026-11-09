@@ -400,4 +400,8 @@
     <string name="routine_recommend_prompt_accept">추천받기</string>
     <string name="routine_list_recommend_saved">추천 루틴을 내 루틴에 저장했어요.</string>
     <string name="exercise_search_locked_cardio">유산소 자리는 유산소 운동으로만 바꿀 수 있어요. 하기 싫으면 추천 화면에서 빼 주세요.</string>
+    <string name="workout_volume_label">총 볼륨</string>
+    <string name="workout_volume_value">%1$skg</string>
+    <string name="workout_volume_hint">무게 운동 기준 · 맨몸·시간 종목 제외</string>
+    <string name="workout_volume_description">총 볼륨 %1$s. 무게 운동 기준, 맨몸과 시간 종목 제외</string>
 </resources>

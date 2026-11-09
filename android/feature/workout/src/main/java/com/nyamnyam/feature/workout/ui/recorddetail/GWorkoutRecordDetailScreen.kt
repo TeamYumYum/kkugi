@@ -38,6 +38,7 @@ import com.nyamnyam.feature.workout.data.model.SessionSet
 import com.nyamnyam.feature.workout.data.model.SetStatus
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
+import com.nyamnyam.feature.workout.ui.g.GWorkoutVolumeCard
 import com.nyamnyam.feature.workout.ui.recordlist.RecordStateBadge
 import com.nyamnyam.feature.workout.ui.recordlist.recordDate
 import com.nyamnyam.feature.workout.ui.recordlist.recordDateTime
@@ -72,7 +73,7 @@ fun GWorkoutRecordDetailScreen(
             onBack = onBack,
         )
         when {
-            session != null -> gRecordBody(session, uiState.canShowPlan, uiState.showPlan, onShowPlan)
+            session != null -> gRecordBody(session, uiState.canShowPlan, uiState.showPlan, onShowPlan, uiState.totalVolumeKg)
             uiState.isLoading -> gLoadingCards()
             uiState.failure == RecordDetailFailure.OFFLINE ->
                 Column(
@@ -100,6 +101,7 @@ private fun gRecordBody(
     canShowPlan: Boolean,
     showPlan: Boolean,
     onShowPlan: (Boolean) -> Unit,
+    totalVolumeKg: Long?,
 ) {
     val exercises = if (showPlan) session.startExercises else session.performedExercises
     LazyColumn(
@@ -107,6 +109,7 @@ private fun gRecordBody(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { gInfoCard(session) }
+        totalVolumeKg?.let { item { GWorkoutVolumeCard(it, Modifier.padding(horizontal = 16.dp)) } }
         if (session.state == WorkoutSessionState.NEEDS_ATTENTION) {
             item {
                 GCallout(

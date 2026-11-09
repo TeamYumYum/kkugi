@@ -37,6 +37,7 @@ import com.nyamnyam.designsystem.icon.KkugiIcons
 import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import com.nyamnyam.feature.workout.ui.g.GWorkoutListItem
+import com.nyamnyam.feature.workout.ui.g.GWorkoutVolumeCard
 import com.nyamnyam.feature.workout.ui.recordlist.rejectReasonRes
 import java.time.Duration
 import java.time.ZoneId
@@ -146,6 +147,7 @@ private fun gResultContent(
                 color = colors.muted,
             )
         }
+        GWorkoutVolumeCard(result.totalVolumeKg, Modifier.padding(horizontal = spacing.gutter))
         streak?.let { gStreakCard(it) }
         Column {
             GSectionHeading(

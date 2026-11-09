@@ -21,6 +21,7 @@ import com.nyamnyam.feature.workout.data.model.WorkoutRecordList
 import com.nyamnyam.feature.workout.data.model.WorkoutRecordSummary
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
+import com.nyamnyam.feature.workout.data.model.totalVolumeKg
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
@@ -67,11 +68,16 @@ class DefaultWorkoutRecordRepository
             if (local != null) {
                 // 서버 ID가 있으면 목록 조회가 서버 저장을 확인한 기록이다. 폰 상태가 아직 갱신 전이어도 목록과 같이 저장 완료로 둔다(리뷰 F3)
                 val session = local.toSession()
-                return WorkoutRecordDetail.Found(if (serverId != null) session.copy(state = WorkoutSessionState.SAVED) else session)
+                // 폰 사본을 쓸 때는 서버를 부르지 않으므로 볼륨도 여기서 센다. 완료 화면과 같은 셈법이라 값이 같다
+                return WorkoutRecordDetail.Found(
+                    if (serverId != null) session.copy(state = WorkoutSessionState.SAVED) else session,
+                    totalVolumeKg = totalVolumeKg(session.performedExercises),
+                )
             }
             if (serverId == null) return WorkoutRecordDetail.NotFound
             return try {
-                WorkoutRecordDetail.Found(apiCall({ service.getSession(serverId) }) { it.data }.toSession())
+                val response = apiCall({ service.getSession(serverId) }) { it.data }
+                WorkoutRecordDetail.Found(response.toSession(), totalVolumeKg = response.totalVolumeKg)
             } catch (e: ApiException) {
                 when (e.code) {
                     ApiException.NETWORK -> WorkoutRecordDetail.Offline

@@ -55,8 +55,10 @@ import com.nyamnyam.feature.workout.ui.recordlist.rejectReasonRes
 import com.nyamnyam.feature.workout.ui.workoutsession.actualText
 import com.nyamnyam.feature.workout.ui.workoutsession.targetText
 import java.math.BigDecimal
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
+import java.util.Locale
 
 /**
  * 운동 기록 상세(시안 S15P31E101-117 3장). 수행 기록(종료 당시 구성)과 시작 당시 계획을 나눠 보이고, 예정일과 수행 시각을 다른 줄에 둔다.
@@ -79,7 +81,7 @@ fun WorkoutRecordDetailScreen(
     Column(modifier = modifier.fillMaxSize()) {
         KkugiAppBar(title = title, onBack = onBack)
         when {
-            session != null -> RecordBody(session, uiState.canShowPlan, uiState.showPlan, onShowPlan)
+            session != null -> RecordBody(session, uiState.canShowPlan, uiState.showPlan, onShowPlan, uiState.totalVolumeKg)
             uiState.isLoading -> LoadingCards()
             uiState.failure == RecordDetailFailure.OFFLINE ->
                 Column(
@@ -106,6 +108,7 @@ private fun RecordBody(
     canShowPlan: Boolean,
     showPlan: Boolean,
     onShowPlan: (Boolean) -> Unit,
+    totalVolumeKg: Long?,
 ) {
     val exercises = if (showPlan) session.startExercises else session.performedExercises
     LazyColumn(
@@ -113,6 +116,23 @@ private fun RecordBody(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { InfoCard(session) }
+        totalVolumeKg?.let {
+            item {
+                val volume = stringResource(R.string.workout_volume_value, NumberFormat.getIntegerInstance(Locale.KOREA).format(it))
+                val description = stringResource(R.string.workout_volume_description, volume)
+                KkugiCard(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .semantics(mergeDescendants = true) { contentDescription = description },
+                ) {
+                    Text(stringResource(R.string.workout_volume_label), style = KkugiTheme.typography.t4)
+                    Text(volume, style = KkugiTheme.typography.t9)
+                    Text(stringResource(R.string.workout_volume_hint), style = KkugiTheme.typography.t3)
+                }
+            }
+        }
         if (session.state == WorkoutSessionState.NEEDS_ATTENTION) {
             item {
                 KkugiCallout(

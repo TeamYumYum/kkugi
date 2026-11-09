@@ -39,6 +39,7 @@ sealed interface WorkoutRecordDetail {
     /** 폰 사본 또는 서버 기록. 서버 기록은 상태가 [WorkoutSessionState.SAVED]다 */
     data class Found(
         val session: WorkoutSession,
+        val totalVolumeKg: Long? = null,
     ) : WorkoutRecordDetail
 
     data object NotFound : WorkoutRecordDetail

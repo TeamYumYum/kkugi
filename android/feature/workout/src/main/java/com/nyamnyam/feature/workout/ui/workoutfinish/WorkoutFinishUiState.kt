@@ -63,6 +63,7 @@ data class FinishResult(
     val exercises: List<FinishedExercise>,
     val uploadState: WorkoutSessionState,
     val rejectCode: String? = null,
+    val totalVolumeKg: Long = 0,
 ) {
     val completedSets: Int get() = exercises.sumOf { it.completedSets }
 }

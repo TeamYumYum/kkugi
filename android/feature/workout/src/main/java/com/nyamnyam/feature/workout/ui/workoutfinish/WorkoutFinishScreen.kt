@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -37,10 +38,12 @@ import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import com.nyamnyam.feature.workout.ui.recordlist.rejectReasonRes
+import java.text.NumberFormat
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * 운동 완료 화면(시안 S15P31E101-102 1판). 상태와 콜백만 받는다(규칙 screen-no-viewmodel-param).
@@ -108,6 +111,20 @@ private fun ResultContent(
                 style = typography.t3.copy(fontFeatureSettings = "tnum"),
                 color = colors.fgNeutralMuted,
             )
+        }
+        val volume =
+            stringResource(R.string.workout_volume_value, NumberFormat.getIntegerInstance(Locale.KOREA).format(result.totalVolumeKg))
+        val description = stringResource(R.string.workout_volume_description, volume)
+        KkugiCard(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.globalGutter)
+                    .semantics(mergeDescendants = true) { contentDescription = description },
+        ) {
+            Text(stringResource(R.string.workout_volume_label), style = typography.t4.copy(fontWeight = FontWeight.Bold))
+            Text(volume, style = typography.t9.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+            Text(stringResource(R.string.workout_volume_hint), style = typography.t3, color = colors.fgNeutralMuted)
         }
         streak?.let { StreakCard(it) }
         Column {
