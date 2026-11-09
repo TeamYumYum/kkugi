@@ -243,7 +243,8 @@ private fun NyamNavGraph(
         // 마이(REQ-MEMBER-04·08). 프로필 요약, 프로필 수정 입구, 로그아웃. 로그아웃하면 [AuthRouteGuard]가 로그인으로 보낸다(S15P31E101-189)
         composable(route = "my") { entry ->
             MyRoute(
-                versionName = BuildConfig.VERSION_NAME,
+                // Play에 올리는 빌드는 versionName이 같고 versionCode만 달라, 설치된 빌드를 구분하도록 둘을 함께 보인다(S15P31E101-556)
+                versionName = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 onEditProfile = { navController.navigateFrom(entry, "profile") },
                 onOpenWeightRecords = { navController.navigateFrom(entry, WEIGHT_RECORDS_ROUTE) },
                 onWithdraw = { navController.navigateFrom(entry, WITHDRAWAL_ROUTE) },
