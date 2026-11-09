@@ -324,8 +324,10 @@ erDiagram
         bigint exercise_id FK
         decimal weight_kg
         int reps
+        varchar kind "BASELINE 또는 RECORD"
         bigint session_id FK
         datetime achieved_at
+        datetime created_at
     }
     adjustment {
         bigint id PK
@@ -355,7 +357,10 @@ erDiagram
 - 회원이 탈퇴하면(`MemberWithdrawn`) 그 회원의 `routine_schedule` → `workout_record_set` → `workout_record_exercise` → `workout_record` → `workout_session` → `routine_set_target` → `routine_exercise` → `routine`을 한 트랜잭션에서 물리 삭제한다. `workout_session`은 `deleted_at`이 있는 최소 표식 행까지 지우므로, 위의 "삭제된 UUID는 재생성하지 않는다"는 탈퇴 회원에게는 적용되지 않는다. `exercise`는 지우지 않는다. 연쇄 삭제는 쓰지 않는다(S15P31E101-284, Q-NF-04).
 - 세션은 항상 폰이 업로드한다. 워치 앱은 폐기했으므로 워치 전용 테이블은 없다([ADR-0031](../adr/0031-drop-watch-app-for-widget.md)).
 - `adjustment`는 루틴 조정 결정을 저장하려던 이전 초안이다. REQ-COACH-07과 루틴 조정은 폐기했다(2026-11-02, S15P31E101-444). 이 도식의 `adjustment`는 현행 구현 대상이 아니다.
-- `personal_record`·`adjustment`·심박·칼로리·볼륨 칸은 기존 MVP2 초안이다. 심박은 워치와 함께 폐기했다(2026-11-02). 세 가지 기록 방식에 맞는 PR·볼륨과 조정 계약을 이번 도식으로 확정하지 않는다(Q-WORKOUT-12·18·20·25). 실제 운동일의 집계 기준도 Q-WORKOUT-24에서 정한다.
+- `personal_record`는 같은 종목·횟수의 기준선과 PR을 추가만 하는 이력이다(S15P31E101-562, Q-WORKOUT-18·25). 처음 보는 조합은 `BASELINE`으로 남긴다. 이전 최고 무게를 넘으면 `RECORD`로 남긴다. `(member_id, exercise_id, reps, weight_kg)` 유일 키는 동시 저장의 중복을 막는다. 이 키는 회원별 조합의 최고 무게 조회에도 쓰인다.
+- 완료 세트의 실제 무게와 횟수가 모두 있을 때만 PR을 판정한다. 한 운동의 같은 조합은 가장 무거운 세트 하나만 남긴다. 무게는 입력값을 그대로 쓰며, `achieved_at`은 선택한 세트의 완료 시각이다. `created_at`은 서버의 행 생성 시각이다. 갱신하지 않으므로 `updated_at`은 없다.
+- 운동 최초 저장과 PR 저장은 같은 트랜잭션이다. 재전송·내용 충돌·소유자 불일치·삭제 표식 기록은 판정하지 않는다. 저장 응답의 `newRecords`에는 실제로 추가한 `RECORD`만 담는다. 기준선과 동시 저장의 중복은 담지 않는다. 현재 PR과 누적 횟수의 조회 API는 후속 범위다.
+- `adjustment`·심박·칼로리·볼륨 칸은 기존 MVP2 초안이다. 심박은 워치와 함께 폐기했다(2026-11-02). 볼륨과 조정 계약은 이 도식으로 확정하지 않는다. 실제 운동일의 집계 기준은 Q-WORKOUT-24에서 정한다.
 
 
 110은 exercise의 기록 기준 두 칸을 확장한다. 기존 미이관 비활성 행은 두 값 모두 null일 수 있으나, 등록된 운동(현재 267개)은 모두 유효한 조합을 가진다. CHECK는 두 값 모두 null 또는 무게·횟수와 일반/추가/보조, 횟수·시간과 중량 없음만 허용한다. 기본값·전체 NOT NULL·ID 변경은 없다. 두 칸은 별도 애그리거트가 아니라 종목 기록 기준 값 객체의 저장 표현이다.

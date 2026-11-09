@@ -2,6 +2,9 @@ package com.ssafy.kkugi.domain.workout.application;
 
 import com.ssafy.kkugi.domain.workout.event.WorkoutSessionCompleted;
 import com.ssafy.kkugi.domain.workout.model.ExerciseRepository;
+import com.ssafy.kkugi.domain.workout.model.PersonalRecord;
+import com.ssafy.kkugi.domain.workout.model.PersonalRecordJudge;
+import com.ssafy.kkugi.domain.workout.model.PersonalRecordRepository;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecordData;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSchedule;
 import com.ssafy.kkugi.domain.workout.model.WorkoutScheduleRepository;
@@ -12,6 +15,8 @@ import com.ssafy.kkugi.global.error.ErrorCode;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -23,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class WorkoutSessionService {
     private final WorkoutSessionRepository repository;
+    private final PersonalRecordRepository personalRecords;
     private final WorkoutScheduleRepository schedules;
     private final ExerciseRepository exercises;
     private final ApplicationEventPublisher events;
@@ -31,19 +37,28 @@ public class WorkoutSessionService {
     @Autowired
     public WorkoutSessionService(
             WorkoutSessionRepository repository,
+            PersonalRecordRepository personalRecords,
             WorkoutScheduleRepository schedules,
             ExerciseRepository exercises,
             ApplicationEventPublisher events) {
-        this(repository, schedules, exercises, events, Clock.system(WorkoutRecordData.SEOUL));
+        this(
+                repository,
+                personalRecords,
+                schedules,
+                exercises,
+                events,
+                Clock.system(WorkoutRecordData.SEOUL));
     }
 
     WorkoutSessionService(
             WorkoutSessionRepository repository,
+            PersonalRecordRepository personalRecords,
             WorkoutScheduleRepository schedules,
             ExerciseRepository exercises,
             ApplicationEventPublisher events,
             Clock clock) {
         this.repository = repository;
+        this.personalRecords = personalRecords;
         this.schedules = schedules;
         this.exercises = exercises;
         this.events = events;
@@ -90,9 +105,38 @@ public class WorkoutSessionService {
             schedule.completeWith(session.getId());
             schedules.flush();
         }
+        var newRecords = storePersonalRecords(memberId, session.getId(), data);
         events.publishEvent(new WorkoutSessionCompleted(memberId, session.getId(), data.endedAt()));
         return new WorkoutSessionStoreResult(
-                WorkoutSessionStoreResult.Status.CREATED, session.getId(), session.content());
+                WorkoutSessionStoreResult.Status.CREATED,
+                session.getId(),
+                session.content(),
+                newRecords);
+    }
+
+    private List<WorkoutSessionStoreResult.NewRecord> storePersonalRecords(
+            long memberId, long sessionId, WorkoutRecordData data) {
+        var keys =
+                PersonalRecordJudge.candidates(data.performedComposition()).stream()
+                        .map(PersonalRecordJudge.Candidate::key)
+                        .toList();
+        var previous = personalRecords.findHighestWeights(memberId, keys);
+        var judgment = PersonalRecordJudge.judge(previous, data.performedComposition());
+        for (var baseline : judgment.baselines()) {
+            personalRecords.insertPersonalRecordIfAbsent(
+                    memberId, sessionId, baseline, PersonalRecord.Kind.BASELINE);
+        }
+        var newRecords = new ArrayList<WorkoutSessionStoreResult.NewRecord>();
+        for (var record : judgment.newRecords()) {
+            if (personalRecords.insertPersonalRecordIfAbsent(
+                    memberId, sessionId, record, PersonalRecord.Kind.RECORD)) {
+                newRecords.add(
+                        new WorkoutSessionStoreResult.NewRecord(
+                                record.key().exerciseId(), record.exerciseName(),
+                                record.key().reps(), record.weightKg()));
+            }
+        }
+        return newRecords;
     }
 
     @Transactional

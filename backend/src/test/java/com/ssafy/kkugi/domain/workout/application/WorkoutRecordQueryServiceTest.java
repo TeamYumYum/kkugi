@@ -36,6 +36,7 @@ class WorkoutRecordQueryServiceTest {
     @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @Autowired WorkoutSessionService sessions;
     @Autowired WorkoutSessionRepository sessionRepository;
+    @Autowired PersonalRecordRepository personalRecords;
     @Autowired WorkoutScheduleRepository scheduleRepository;
     @Autowired ApplicationEventPublisher events;
     @Autowired TransactionTemplate transactionTemplate;
@@ -266,7 +267,12 @@ class WorkoutRecordQueryServiceTest {
         Clock fixed = Clock.fixed(Instant.parse("2025-03-19T01:30:00.123456Z"), ZoneOffset.UTC);
         var service =
                 new WorkoutSessionService(
-                        sessionRepository, scheduleRepository, catalog, events, fixed);
+                        sessionRepository,
+                        personalRecords,
+                        scheduleRepository,
+                        catalog,
+                        events,
+                        fixed);
         var data =
                 new WorkoutRecordData(
                         null, null, null, null, end, end, List.of(), List.of(oneCompleted(end)));
