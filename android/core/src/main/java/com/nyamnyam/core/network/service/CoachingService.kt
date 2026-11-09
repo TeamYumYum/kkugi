@@ -4,15 +4,19 @@ import com.nyamnyam.core.network.generated.model.ApiResponseCoachingPlanResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLastMealRecommendationResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
+import com.nyamnyam.core.network.generated.model.ApiResponseVoid
 import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutGoalResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutHistoryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordResponse
+import com.nyamnyam.core.network.generated.model.RecalcChoiceRequest
+import com.nyamnyam.core.network.generated.model.TargetChangeRequest
 import com.nyamnyam.core.network.generated.model.WeeklyWorkoutGoalPutRequest
 import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -30,6 +34,24 @@ interface CoachingService {
      */
     @GET("api/v1/coaching-plan/me")
     suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse>
+
+    /**
+     * 목표 칼로리를 직접 고친다. 값은 계획 조회의 `manualRange` 안이어야 하고, 새 값은 내일 하루 목표부터 적용된다(S15P31E101-499).
+     * 오류: COACHING_TARGET_OUT_OF_RANGE 400, INVALID_INPUT 400, UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403
+     */
+    @PUT("api/v1/coaching-plan/me/target")
+    suspend fun changeCoachingPlanTarget(
+        @Body body: TargetChangeRequest,
+    ): Response<ApiResponseCoachingPlanResponse>
+
+    /**
+     * 재계산 안내에서 고른 결과. `recalculate=true`면 주간 재조정과 같은 방법으로 다시 계산해 오늘부터 적용한다(S15P31E101-499).
+     * 오류: COACHING_RECALC_UNAVAILABLE 503(목표 그대로, 다시 보내면 된다), CONFLICT 409(계산 중 계획이 바뀜), INVALID_INPUT 400, 401, 403
+     */
+    @POST("api/v1/coaching-plan/me/recalc-choice")
+    suspend fun chooseCoachingPlanRecalc(
+        @Body body: RecalcChoiceRequest,
+    ): Response<ApiResponseVoid>
 
     /**
      * 그날 목표·섭취·남은 칼로리. 목표가 아직 없으면 오류 대신 `goalReady=false`다.

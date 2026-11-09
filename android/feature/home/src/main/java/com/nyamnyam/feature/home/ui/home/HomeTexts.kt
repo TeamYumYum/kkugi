@@ -161,6 +161,18 @@ internal object HomeTexts {
     /** 남은 칼로리 자리의 값. 목표가 없으면 [CALORIE_NO_VALUE], 음수면 넘은 만큼의 절댓값이다(D2) */
     fun remainingValue(remainingKcal: Int?): String = if (remainingKcal == null) CALORIE_NO_VALUE else kcal(kotlin.math.abs(remainingKcal))
 
+    /**
+     * 칼로리 카드를 TalkBack이 한 문장으로 읽는 설명. 카드를 누르면 목표 칼로리 화면이 열린다(S15P31E101-500).
+     * 예: `칼로리, 400 kcal 남았어요, 목표 1,600 kcal 중 1,200 kcal 섭취, 목표 칼로리 근거 보기`
+     */
+    fun calorieCardDescription(calorie: TodayCalorie): String =
+        listOfNotNull(
+            "칼로리",
+            "${remainingValue(calorie.remainingKcal)} kcal ${remainingLabel(calorie.remainingKcal)}",
+            calorie.targetKcal?.let { "목표 ${kcal(it)} kcal 중 ${kcal(calorie.intakeKcal)} kcal 섭취" },
+            "목표 칼로리 근거 보기",
+        ).joinToString(", ")
+
     /** 진행 막대 아래 오른쪽 문구. 예: "목표 2,100kcal" */
     fun goalLabel(targetKcal: Int?): String = if (targetKcal == null) GOAL_CALCULATING else "목표 ${kcal(targetKcal)}kcal"
 

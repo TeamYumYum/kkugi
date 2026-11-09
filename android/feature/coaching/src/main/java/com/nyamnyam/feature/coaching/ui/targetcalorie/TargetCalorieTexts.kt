@@ -1,0 +1,80 @@
+package com.nyamnyam.feature.coaching.ui.targetcalorie
+
+import com.nyamnyam.feature.coaching.data.model.HoldReason
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.abs
+
+/** 목표 칼로리 화면 문구(S15P31E101-500). 모든 문구는 해요체다. 숫자에 따라 달라지는 문장은 여기서 만들어 단위 테스트한다. */
+internal object TargetCalorieTexts {
+    const val TITLE = "목표 칼로리"
+    const val LOADING = "목표를 불러오는 중이에요"
+    const val LOAD_FAILED = "목표를 불러오지 못했어요"
+    const val RETRY = "다시 시도"
+    const val BASIS = "이렇게 정했어요"
+    const val NO_RECORDS_YET = "아직 기록이 쌓이지 않았어요. 기록이 쌓이면 매주 월요일에 다시 맞춰요."
+    const val GOAL_CHECK = "체중이 건강 범위의 끝에 가까워 유지 속도로 계산했어요. 건강 목표를 바꿀지 확인해 보세요."
+    const val EDIT = "직접 정하기"
+    const val INPUT_LABEL = "목표 칼로리"
+    const val UNIT = "kcal"
+    const val SAVE = "저장"
+    const val SAVING = "저장하는 중"
+    const val RECALC = "다시 계산"
+    const val RECALCULATING = "계산하는 중"
+    const val RECALC_HINT = "지난 2주 기록과 지금 프로필로 바로 다시 맞춰요. 오늘 목표부터 바뀌어요."
+    const val RECALCULATED = "목표를 다시 계산했어요"
+    const val RECALC_UNAVAILABLE = "지금은 다시 계산하지 못했어요. 잠시 후 다시 시도해 주세요"
+    const val RECALC_CONFLICT = "그사이 목표가 바뀌었어요. 바뀐 목표를 확인해 주세요"
+    const val NETWORK_FAILED = "연결을 확인해 주세요"
+    const val FAILED = "저장하지 못했어요. 다시 시도해 주세요"
+    const val EDIT_UNAVAILABLE = "지금은 목표를 직접 정할 수 없어요"
+    const val RECALC_OVERRIDES_MANUAL = "직접 정한 목표도 새로 계산한 값으로 바뀌어요"
+    const val RECALC_FAILED = "다시 계산하지 못했어요. 다시 시도해 주세요"
+    const val RECALCULATED_RELOAD_FAILED = "다시 계산했어요. 새 목표는 화면을 다시 열면 보여요"
+    const val APPLIES_FROM_TOMORROW = "오늘 목표는 그대로이고, 이 값은 내일부터 적용돼요"
+    const val INPUT_EMPTY = "숫자를 입력해 주세요"
+
+    private val number = NumberFormat.getIntegerInstance(Locale.KOREA)
+
+    /** `1,600 kcal` */
+    fun kcal(value: Int): String = "${number.format(value)} kcal"
+
+    /** 직접 정한 목표의 안내. 예: `직접 정한 목표예요. 추천값은 1,600 kcal예요` */
+    fun manualNotice(recommendedKcal: Int?): String =
+        if (recommendedKcal == null) "직접 정한 목표예요" else "직접 정한 목표예요. 추천값은 ${kcal(recommendedKcal)}예요"
+
+    /** 근거 줄. 값이 없는 줄은 만들지 않는다 */
+    fun avgIntake(
+        avgIntakeKcal: Int,
+        loggedDays: Int?,
+    ): String =
+        if (loggedDays == null) {
+            "지난 2주 평균 섭취 ${kcal(avgIntakeKcal)}"
+        } else {
+            "지난 2주 평균 섭취 ${kcal(avgIntakeKcal)} (${loggedDays}일 기록)"
+        }
+
+    /** 예: `체중 변화 주 -0.14kg`, `체중 변화 주 +0.20kg`, `체중 변화 거의 없음` */
+    fun weightChange(kgPerWeek: Double): String {
+        val rounded = Math.round(kgPerWeek * 100) / 100.0
+        if (abs(rounded) < 0.005) return "체중 변화 거의 없음"
+        val sign = if (rounded > 0) "+" else "-"
+        return "체중 변화 주 $sign${String.format(Locale.ROOT, "%.2f", abs(rounded))}kg"
+    }
+
+    fun estimatedTdee(kcal: Int): String = "하루 추정 소모 ${kcal(kcal)}"
+
+    fun holdReason(reason: HoldReason): String =
+        when (reason) {
+            HoldReason.NOT_ENOUGH_RECORDS -> "기록이 아직 적어서 이번에는 목표를 그대로 두었어요"
+            HoldReason.IMPLAUSIBLE_RECORDS -> "체중 기록이 갑자기 크게 바뀌어서 이번에는 목표를 그대로 두었어요"
+        }
+
+    /** 예: `1,280~1,920 kcal 사이로 정할 수 있어요` */
+    fun range(range: IntRange): String = "${number.format(range.first)}~${kcal(range.last)} 사이로 정할 수 있어요"
+
+    /** 예: `내일부터 1,700 kcal가 적용돼요` */
+    fun savedFromTomorrow(kcal: Int): String = "내일부터 ${kcal(kcal)}가 적용돼요"
+
+    fun outOfRange(range: IntRange?): String = range?.let { "${number.format(it.first)}~${kcal(it.last)} 사이로 입력해 주세요" } ?: FAILED
+}
