@@ -6,23 +6,30 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.ssafy.kkugi.domain.member.application.MemberDevices;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-// S15P31E101-362 플랜 T5-T12. 실행기는 바로 실행하는 것으로 바꿔 순서를 정해 둔다.
+// S15P31E101-362 플랜 T5-T12, S15P31E101-570 플랜 T1-T4. 실행기는 바로 실행하는 것으로 바꿔 순서를 정해 둔다(T3만 운영 실행기).
 @ExtendWith(OutputCaptureExtension.class)
 class FcmNotifierTest {
 
@@ -30,11 +37,14 @@ class FcmNotifierTest {
     private static final PushMessage MESSAGE =
             new PushMessage("MEAL_REMINDER:2026-10-30", "제목", "본문", Map.of("screen", "meal"));
 
+    private static final TransactionOperations NO_TRANSACTION =
+            TransactionOperations.withoutTransaction();
+
     private final FakeClient client = new FakeClient(true);
     private final MemberDevices memberDevices = mock(MemberDevices.class);
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
     private final FcmNotifier notifier =
-            new FcmNotifier(client, memberDevices, Runnable::run, registry);
+            new FcmNotifier(client, memberDevices, Runnable::run, registry, NO_TRANSACTION);
 
     @BeforeEach
     void tokens() {
@@ -141,7 +151,12 @@ class FcmNotifierTest {
     @Test
     void 꺼진_발송기는_토큰도_읽지_않는다() {
         FcmNotifier disabled =
-                new FcmNotifier(new FakeClient(false), memberDevices, Runnable::run, registry);
+                new FcmNotifier(
+                        new FakeClient(false),
+                        memberDevices,
+                        Runnable::run,
+                        registry,
+                        NO_TRANSACTION);
 
         disabled.send(MEMBER_ID, MESSAGE);
 
@@ -170,6 +185,95 @@ class FcmNotifierTest {
         assertThat(output.getAll()).contains("error=PERMISSION_DENIED");
     }
 
+    // S15P31E101-570 T1
+    @Test
+    void 토큰이_없는_회원은_대기열에_넣지_않는다() {
+        CountingExecutor executor = new CountingExecutor();
+        FcmNotifier counted =
+                new FcmNotifier(client, memberDevices, executor, registry, NO_TRANSACTION);
+        given(memberDevices.tokensOf(MEMBER_ID)).willReturn(List.of());
+
+        counted.send(MEMBER_ID, MESSAGE);
+
+        assertThat(executor.count).isZero();
+        assertThat(client.calls).isEmpty();
+    }
+
+    // S15P31E101-570 T2
+    @Test
+    void 트랜잭션_안에서는_토큰을_먼저_읽고_커밋_뒤에_넣는다() {
+        CountingExecutor executor = new CountingExecutor();
+        FcmNotifier counted =
+                new FcmNotifier(client, memberDevices, executor, registry, NO_TRANSACTION);
+        TransactionSynchronizationManager.initSynchronization();
+
+        counted.send(MEMBER_ID, MESSAGE);
+        verify(memberDevices, times(1)).tokensOf(MEMBER_ID);
+        assertThat(executor.count).isZero();
+
+        for (TransactionSynchronization each :
+                TransactionSynchronizationManager.getSynchronizations()) {
+            each.afterCommit();
+        }
+        assertThat(executor.count).isEqualTo(1);
+        assertThat(client.calls).hasSize(1);
+        assertThat(client.calls.getFirst().tokens()).containsExactly("token-a", "token-b");
+        verify(memberDevices, times(1)).tokensOf(MEMBER_ID);
+    }
+
+    // S15P31E101-570 T3. 운영 실행기 설정(스레드 2, 대기열 200)을 그대로 쓴다. 기기 있는 두 회원의 발송을 막아 두 스레드를 묶은 뒤
+    // 기기 없는 회원 1,000명과 기기 있는 회원 하나를 더 부른다. 예전에는 기기 없는 회원이 대기열을 채워 마지막 회원의 알림이 버려졌다
+    @Test
+    void 기기_없는_회원이_많아도_기기_등록_회원의_알림은_버려지지_않는다(CapturedOutput output) throws InterruptedException {
+        ThreadPoolTaskExecutor executor = new FcmConfig().pushExecutor();
+        executor.initialize();
+        BlockingClient blocking = new BlockingClient();
+        FcmNotifier real =
+                new FcmNotifier(blocking, memberDevices, executor, registry, NO_TRANSACTION);
+        given(memberDevices.tokensOf(anyLong())).willReturn(List.of());
+        given(memberDevices.tokensOf(1L)).willReturn(List.of("token-1"));
+        given(memberDevices.tokensOf(2L)).willReturn(List.of("token-2"));
+        given(memberDevices.tokensOf(3L)).willReturn(List.of("token-3"));
+        try {
+            real.send(1L, MESSAGE);
+            real.send(2L, MESSAGE);
+            assertThat(blocking.started.await(5, TimeUnit.SECONDS)).isTrue();
+            for (long memberId = 100; memberId < 1_100; memberId++) {
+                real.send(memberId, MESSAGE);
+            }
+            real.send(3L, MESSAGE);
+
+            blocking.release.countDown();
+            executor.shutdown();
+            assertThat(executor.getThreadPoolExecutor().awaitTermination(5, TimeUnit.SECONDS))
+                    .isTrue();
+        } finally {
+            blocking.release.countDown();
+            executor.shutdown();
+        }
+
+        assertThat(blocking.tokens).containsExactlyInAnyOrder("token-1", "token-2", "token-3");
+        assertThat(output.getAll()).doesNotContain("알림 대기열이 가득 차");
+    }
+
+    // S15P31E101-570 T4
+    @Test
+    void 토큰_조회가_실패하면_던지지_않고_보내지_않는다(CapturedOutput output) {
+        CountingExecutor executor = new CountingExecutor();
+        FcmNotifier counted =
+                new FcmNotifier(client, memberDevices, executor, registry, NO_TRANSACTION);
+        given(memberDevices.tokensOf(MEMBER_ID))
+                .willThrow(new IllegalStateException("token-a db down"));
+
+        assertThatCode(() -> counted.send(MEMBER_ID, MESSAGE)).doesNotThrowAnyException();
+
+        assertThat(executor.count).isZero();
+        assertThat(client.calls).isEmpty();
+        assertThat(output.getAll())
+                .contains("memberId=7, cause=IllegalStateException")
+                .doesNotContain("token-a");
+    }
+
     private double count(String result, String error) {
         return registry.get(FcmNotifier.DELIVERY_METRIC)
                 .tag("result", result)
@@ -179,6 +283,43 @@ class FcmNotifierTest {
     }
 
     record Call(List<String> tokens, Map<String, String> data) {}
+
+    /** 넘겨받은 작업을 바로 실행하고 몇 번 받았는지 센다. */
+    static final class CountingExecutor implements Executor {
+
+        int count;
+
+        @Override
+        public void execute(Runnable command) {
+            count++;
+            command.run();
+        }
+    }
+
+    /** 처음 두 발송을 {@link #release}가 열릴 때까지 막아 두는 발송기. 여러 발송 스레드가 부르므로 기록은 동기화한다. */
+    static final class BlockingClient implements FcmClient {
+
+        final CountDownLatch started = new CountDownLatch(2);
+        final CountDownLatch release = new CountDownLatch(1);
+        final List<String> tokens = Collections.synchronizedList(new ArrayList<>());
+
+        @Override
+        public boolean enabled() {
+            return true;
+        }
+
+        @Override
+        public List<Delivery> send(List<String> tokens, Map<String, String> data) {
+            started.countDown();
+            try {
+                release.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            this.tokens.addAll(tokens);
+            return tokens.stream().map(token -> new Delivery(token, null)).toList();
+        }
+    }
 
     static final class FakeClient implements FcmClient {
 
