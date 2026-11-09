@@ -119,16 +119,107 @@ class MealPhotoRecognitionServiceTest {
     }
 
     @Test
-    void 제공을_멈춘_음식과_글자가_다른_이름은_목록에_없는_음식이다() {
+    void 제공을_멈춘_음식과_공백_외_글자가_다른_이름은_목록에_없는_음식이다() {
         foodRepository.save(food("김치", 50, false));
         foodRepository.save(food("김치찌개", 300, true));
-        recognizes(food(1, "김치"), food(2, "김치 찌개"));
+        recognizes(food(1, "김치"), food(2, "돼지고기김치찌개"));
 
         MealPhotoRecognition recognition =
                 service.recognize(MEMBER, PhotoFixtures.png()).recognition();
 
         assertThat(recognition.getCandidates())
                 .allSatisfy(candidate -> assertThat(candidate.isListed()).isFalse());
+    }
+
+    @Test
+    void 공백_없는_인식은_목록의_띄어쓴_음식과_중량과_영양을_쓴다() {
+        Food listed = foodRepository.save(food("돼지고기 김치찌개", 300, true));
+        recognizes(food(1, "돼지고기김치찌개"));
+
+        RecognitionCandidate candidate =
+                service.recognize(MEMBER, PhotoFixtures.jpeg())
+                        .recognition()
+                        .getCandidates()
+                        .getFirst();
+
+        assertThat(candidate.getFoodId()).isEqualTo(listed.getId());
+        assertThat(candidate.getFoodName()).isEqualTo("돼지고기 김치찌개");
+        assertThat(candidate.getAmount()).isEqualTo(new FoodAmount(300));
+        assertThat(candidate.getNutritionPer100g()).isEqualTo(listed.getNutritionPer100g());
+        assertThat(candidate.nutrition().kcal()).isEqualByComparingTo("390");
+    }
+
+    @Test
+    void 인식_이름의_일반_공백과_탭과_전각_공백을_지워_찾는다() {
+        Food listed = foodRepository.save(food("김치찌개", 300, true));
+        for (String name : List.of("김치 찌개", "김치\t찌개", "김치\u3000찌개")) {
+            recognizes(food(1, name));
+            assertThat(
+                            service.recognize(MEMBER, PhotoFixtures.jpeg())
+                                    .recognition()
+                                    .getCandidates()
+                                    .getFirst()
+                                    .getFoodId())
+                    .isEqualTo(listed.getId());
+        }
+    }
+
+    @Test
+    void 정확히_같은_이름은_공백_제거_후보보다_우선한다() {
+        Food spaced = foodRepository.save(food("치즈 케이크", 100, true));
+        Food exact = foodRepository.save(food("치즈케이크", 200, true));
+        assertThat(spaced.getId()).isLessThan(exact.getId());
+        recognizes(food(1, "치즈케이크"), food(2, "알수없는음식"));
+
+        assertThat(
+                        service.recognize(MEMBER, PhotoFixtures.jpeg())
+                                .recognition()
+                                .getCandidates()
+                                .getFirst()
+                                .getFoodId())
+                .isEqualTo(exact.getId());
+    }
+
+    @Test
+    void 공백_제거_동률은_업체_없는_음식과_작은_ID를_반복해서_고른다() {
+        Food brand =
+                foodRepository.save(
+                        new Food(
+                                "BRAND-SPACED", "치 즈케이크", NutritionPer100g.ZERO, 100, true, "업체A"));
+        Food first =
+                foodRepository.save(
+                        new Food("GENERAL-SPACED-1", "치즈 케이크", NutritionPer100g.ZERO, 200, true));
+        Food second =
+                foodRepository.save(
+                        new Food("GENERAL-SPACED-2", "치즈케 이크", NutritionPer100g.ZERO, 300, true));
+        assertThat(brand.getId()).isLessThan(first.getId());
+        assertThat(first.getId()).isLessThan(second.getId());
+        recognizes(food(1, "치즈케이크"));
+
+        for (int i = 0; i < 2; i++) {
+            assertThat(
+                            service.recognize(MEMBER, PhotoFixtures.jpeg())
+                                    .recognition()
+                                    .getCandidates()
+                                    .getFirst()
+                                    .getFoodId())
+                    .isEqualTo(first.getId());
+        }
+    }
+
+    @Test
+    void 공백_제거로_같아도_비활성_음식은_목록에_없는_음식이다() {
+        foodRepository.save(food("김치 찌개", 300, false));
+        recognizes(food(1, "김치찌개"));
+
+        RecognitionCandidate candidate =
+                service.recognize(MEMBER, PhotoFixtures.jpeg())
+                        .recognition()
+                        .getCandidates()
+                        .getFirst();
+        assertThat(candidate.isListed()).isFalse();
+        assertThat(candidate.getAmount()).isEqualTo(FoodAmount.ZERO);
+        assertThat(candidate.getNutritionPer100g()).isEqualTo(NutritionPer100g.ZERO);
     }
 
     // S15P31E101-328 T5

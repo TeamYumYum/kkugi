@@ -23,6 +23,20 @@ class FoodRepositoryTest {
     @Autowired private EntityManager entityManager;
 
     @Test
+    void 공백을_지운_이름이_키와_같은_제공_중인_음식만_찾는다() {
+        save("김치 찌개", true);
+        save("김치찌개", true);
+        save("돼지고기 김치찌개", true);
+        save("치즈 케이크", false);
+        save("김치\t찌개", true);
+        entityManager.flush();
+
+        assertThat(foodRepository.findActiveByNameWithoutSpacesIn(List.of("김치찌개", "치즈케이크")))
+                .extracting(Food::getName)
+                .containsExactlyInAnyOrder("김치 찌개", "김치찌개");
+    }
+
+    @Test
     void 이름에_검색어가_들어_있는_제공_중인_음식만_찾는다() {
         save("김밥", true);
         save("참치김밥", true);

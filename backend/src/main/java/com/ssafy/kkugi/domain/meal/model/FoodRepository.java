@@ -20,6 +20,10 @@ public interface FoodRepository extends Repository<Food, Long> {
     /** 사진 인식 후보의 이름과 글자가 같은 제공 중인 음식. */
     List<Food> findByActiveTrueAndNameIn(Collection<String> names);
 
+    /** 정확히 같은 인식 이름이 없을 때 일반 공백을 지운 이름으로 제공 중인 음식을 찾는다. */
+    @Query("select f from Food f where f.active = true and replace(f.name, ' ', '') in :keys")
+    List<Food> findActiveByNameWithoutSpacesIn(@Param("keys") Collection<String> keys);
+
     /**
      * 이름에 검색어가 들어 있는 제공 중인 음식을 이름순, ID순으로 찾는다. 이름순은 DB의 정렬 규칙을 따른다(운영 MySQL은 {@code food.name}의
      * {@code utf8mb4_0900_ai_ci}). 정렬 기준이 정해지기 전까지 Jira S15P31E101-77이 정한 이름순 기본값이다(모델 문서 7장 미결).
