@@ -11,6 +11,7 @@ import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognitionRepository;
 import com.ssafy.kkugi.domain.meal.model.RecognitionCandidate;
 import com.ssafy.kkugi.domain.meal.model.RecognitionFailure;
 import com.ssafy.kkugi.domain.meal.model.RecognitionModel;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -67,19 +68,47 @@ public class MealPhotoRecognitionWriter {
         }
     }
 
-    /** 인식된 이름과 글자가 정확히 같은 제공 중인 음식(모델 1.1). 업체 없는 대표 음식을 우선하고, 남은 동률은 ID가 작은 쪽을 쓴다. */
+    /** 정확히 같은 이름을 우선하고, 없으면 공백을 지운 이름으로 제공 중인 음식을 찾는다(모델 1.1). */
     private Map<String, Food> catalog(List<RecognizedFood> foods) {
         List<String> names =
                 foods.stream().map(RecognizedFood::name).filter(Objects::nonNull).toList();
         if (names.isEmpty()) {
             return Map.of();
         }
-        return foodRepository.findByActiveTrueAndNameIn(names).stream()
-                .collect(
-                        Collectors.toMap(
-                                Food::getName,
-                                Function.identity(),
-                                MealPhotoRecognitionWriter::preferredFood));
+        Map<String, Food> catalog =
+                foodRepository.findByActiveTrueAndNameIn(names).stream()
+                        .collect(
+                                Collectors.toMap(
+                                        Food::getName,
+                                        Function.identity(),
+                                        MealPhotoRecognitionWriter::preferredFood,
+                                        HashMap::new));
+        List<String> unmatched = names.stream().filter(name -> !catalog.containsKey(name)).toList();
+        if (!unmatched.isEmpty()) {
+            List<String> keys =
+                    unmatched.stream()
+                            .map(MealPhotoRecognitionWriter::comparisonKey)
+                            .distinct()
+                            .toList();
+            Map<String, Food> fallback =
+                    foodRepository.findActiveByNameWithoutSpacesIn(keys).stream()
+                            .collect(
+                                    Collectors.toMap(
+                                            food -> food.getName().replace(" ", ""),
+                                            Function.identity(),
+                                            MealPhotoRecognitionWriter::preferredFood));
+            for (String name : unmatched) {
+                Food matched = fallback.get(comparisonKey(name));
+                if (matched != null) {
+                    catalog.put(name, matched);
+                }
+            }
+        }
+        return catalog;
+    }
+
+    private static String comparisonKey(String name) {
+        return name.replaceAll("(?U)\\s", "");
     }
 
     /** 일반 이름은 브랜드가 없는 대표 음식을 우선한다. 그 밖의 동률은 기존 ID순을 유지한다. */
