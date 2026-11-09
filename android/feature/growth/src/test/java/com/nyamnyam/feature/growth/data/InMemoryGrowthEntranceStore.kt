@@ -16,6 +16,8 @@ class InMemoryGrowthEntranceStore(
         celebratedWeek: LocalDate?,
         dietDays: Int,
         dietLongestDays: Int,
+        workoutWeeks: Int?,
+        workoutLongestWeeks: Int?,
     ) {
         memory =
             memory.copy(
@@ -23,6 +25,8 @@ class InMemoryGrowthEntranceStore(
                 celebratedWeek = celebratedWeek ?: memory.celebratedWeek,
                 lastSeenDietDays = dietDays,
                 lastSeenDietLongestDays = dietLongestDays,
+                lastSeenWorkoutWeeks = workoutWeeks ?: memory.lastSeenWorkoutWeeks,
+                lastSeenWorkoutLongestWeeks = workoutLongestWeeks ?: memory.lastSeenWorkoutLongestWeeks,
             )
     }
 

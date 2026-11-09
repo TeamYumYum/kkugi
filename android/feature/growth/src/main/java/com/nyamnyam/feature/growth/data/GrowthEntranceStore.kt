@@ -29,6 +29,8 @@ interface GrowthEntranceStore {
      * @param memberId 지금 로그인한 회원. 저장값의 주인으로 함께 적는다
      * @param dietDays 이번에 보여 준 식단 스트릭 일수
      * @param dietLongestDays 이번에 보여 준 식단 최고 기록 일수
+     * @param workoutWeeks 이번에 본 운동 주수다. 이전 호출과의 호환을 위해 null이면 저장하지 않는다.
+     * @param workoutLongestWeeks 이번에 본 운동 최고 주수다. null이면 저장하지 않는다.
      */
     suspend fun remember(
         memberId: Long?,
@@ -36,6 +38,8 @@ interface GrowthEntranceStore {
         celebratedWeek: LocalDate?,
         dietDays: Int,
         dietLongestDays: Int,
+        workoutWeeks: Int? = null,
+        workoutLongestWeeks: Int? = null,
     )
 
     /**
@@ -75,6 +79,8 @@ class SharedPreferencesGrowthEntranceStore
                     lastSeenDietDays = preferences.intOrNull(KEY_LAST_SEEN_DIET_DAYS),
                     lastSeenDietLongestDays = preferences.intOrNull(KEY_LAST_SEEN_DIET_LONGEST_DAYS),
                     shownBadgeCodes = preferences.stringSetOrNull(KEY_SHOWN_BADGE_CODES),
+                    lastSeenWorkoutWeeks = preferences.intOrNull(KEY_LAST_SEEN_WORKOUT_WEEKS),
+                    lastSeenWorkoutLongestWeeks = preferences.intOrNull(KEY_LAST_SEEN_WORKOUT_LONGEST_WEEKS),
                 )
             }
 
@@ -84,6 +90,8 @@ class SharedPreferencesGrowthEntranceStore
             celebratedWeek: LocalDate?,
             dietDays: Int,
             dietLongestDays: Int,
+            workoutWeeks: Int?,
+            workoutLongestWeeks: Int?,
         ) {
             if (memberId == null) return
             withContext(Dispatchers.IO) {
@@ -97,6 +105,8 @@ class SharedPreferencesGrowthEntranceStore
                         .putInt(KEY_LAST_SEEN_DIET_DAYS, dietDays)
                         .putInt(KEY_LAST_SEEN_DIET_LONGEST_DAYS, dietLongestDays)
                 if (celebratedWeek != null) editor.putString(KEY_CELEBRATED_WEEK, celebratedWeek.toString())
+                if (workoutWeeks != null) editor.putInt(KEY_LAST_SEEN_WORKOUT_WEEKS, workoutWeeks)
+                if (workoutLongestWeeks != null) editor.putInt(KEY_LAST_SEEN_WORKOUT_LONGEST_WEEKS, workoutLongestWeeks)
                 editor.apply()
             }
         }
@@ -167,6 +177,8 @@ class SharedPreferencesGrowthEntranceStore
             const val KEY_CELEBRATED_WEEK = "celebrated_week"
             const val KEY_LAST_SEEN_DIET_DAYS = "last_seen_diet_days"
             const val KEY_LAST_SEEN_DIET_LONGEST_DAYS = "last_seen_diet_longest_days"
+            const val KEY_LAST_SEEN_WORKOUT_WEEKS = "last_seen_workout_weeks"
+            const val KEY_LAST_SEEN_WORKOUT_LONGEST_WEEKS = "last_seen_workout_longest_weeks"
             const val KEY_SHOWN_BADGE_CODES = "shown_badge_codes"
         }
     }

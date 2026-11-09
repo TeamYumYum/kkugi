@@ -62,6 +62,7 @@ import com.nyamnyam.designsystem.component.KkugiButtonSize
 import com.nyamnyam.designsystem.component.KkugiCallout
 import com.nyamnyam.designsystem.component.KkugiSectionHeader
 import com.nyamnyam.designsystem.component.KkugiSkeleton
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.icon.KkugiIcon
 import com.nyamnyam.designsystem.icon.KkugiIcons
 import com.nyamnyam.designsystem.theme.KkugiTheme
@@ -284,7 +285,7 @@ private fun GrowthHomeBody(
                         news = news,
                         onOpen = {
                             onNewsDismissed()
-                            onOpenDietStreak()
+                            if (news.isWorkout) onOpenWorkoutStreak() else onOpenDietStreak()
                         },
                     )
                 }
@@ -491,7 +492,7 @@ private fun BadgeSection(
  * 새 소식 자리(플랜 S15P31E101-260 설계 결정 4~6). 알릴 일이 있을 때만 스트릭 카드 아래에 뜨고, 한 번 열면 사라진다.
  * 알릴 일이 없으면 이 Composable 자체를 부르지 않아 자리째 없다.
  *
- * 누르면 식단 스트릭 상세로 간다. 화면 읽기 도구에는 제목·본문·가는 곳이 한 문장으로 읽힌다(설계 결정 13).
+ * 누르면 해당 종류의 스트릭 상세로 간다. 화면 읽기 도구에는 제목·본문·가는 곳이 한 문장으로 읽힌다(설계 결정 13).
  * 최고 기록 숫자는 쓰지 않는다(Q-GROWTH-05, 설계 결정 5).
  */
 @Composable
@@ -507,16 +508,19 @@ private fun NewsSection(
         when (news) {
             is GrowthNews.DietStreakBroken -> KkugiIcons.leafFill
             GrowthNews.DietNewRecord -> KkugiIcons.trophyFill
+            is GrowthNews.WorkoutStreakBroken, GrowthNews.WorkoutNewRecord -> KkugiIcons.dumbbellFill
         }
     val iconTint =
         when (news) {
             is GrowthNews.DietStreakBroken -> colors.fgPositive
             GrowthNews.DietNewRecord -> colors.fgWarning
+            is GrowthNews.WorkoutStreakBroken, GrowthNews.WorkoutNewRecord -> GTheme.colors.pink
         }
     val iconBackground =
         when (news) {
             is GrowthNews.DietStreakBroken -> colors.bgPositiveWeak
             GrowthNews.DietNewRecord -> colors.bgWarningWeak
+            is GrowthNews.WorkoutStreakBroken, GrowthNews.WorkoutNewRecord -> GTheme.colors.pinkSoft
         }
     Column(modifier = modifier) {
         KkugiSectionHeader(

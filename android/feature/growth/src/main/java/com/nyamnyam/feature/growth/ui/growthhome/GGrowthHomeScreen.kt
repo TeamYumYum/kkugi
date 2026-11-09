@@ -393,7 +393,7 @@ fun GGrowthHomeScreen(
                             uiState.news?.let { news ->
                                 GNewsSection(news, onOpen = {
                                     onNewsDismissed()
-                                    onOpenDietStreak()
+                                    if (news.isWorkout) onOpenWorkoutStreak() else onOpenDietStreak()
                                 })
                             }
                             if (content.badges.isNotEmpty()) {
@@ -480,7 +480,7 @@ private fun GWeeklyCelebration(
     }
 }
 
-/** 새 소식의 제목과 소멸 안내를 보여 준다. 열면 기존 식단 스트릭 상세로 이동한다. */
+/** 새 소식의 제목과 소멸 안내를 보여 준다. 열면 해당 종류의 스트릭 상세로 이동한다. */
 @Composable
 private fun GNewsSection(
     news: GrowthNews,
@@ -506,13 +506,21 @@ private fun GNewsSection(
             val broken = news is GrowthNews.DietStreakBroken
             Box(
                 Modifier.size(38.dp).background(
-                    if (broken) GTheme.colors.neutral else GTheme.colors.trophySoft,
+                    if (news.isWorkout) {
+                        GTheme.colors.pinkSoft
+                    } else if (broken) {
+                        GTheme.colors.neutral
+                    } else {
+                        GTheme.colors.trophySoft
+                    },
                     RoundedCornerShape(GTheme.radius.field),
                 ),
                 contentAlignment = Alignment.Center,
             ) {
                 // 두 소식의 아이콘을 같은 G 체계와 같은 크기로 둔다. 끊김은 식단 카드와 색이 겹치지 않게 success를 쓴다(리뷰 F4·F5)
-                if (broken) {
+                if (news.isWorkout) {
+                    GIcon("dumb", null, Modifier.testTag("growth-news-workout"), tint = GTheme.colors.pink)
+                } else if (broken) {
                     GIcon("flame", null, Modifier.testTag("growth-news-leaf"), tint = GTheme.colors.success)
                 } else {
                     GIcon("trophy", null, Modifier.testTag("growth-news-trophy"), tint = GTheme.colors.trophyInk)
