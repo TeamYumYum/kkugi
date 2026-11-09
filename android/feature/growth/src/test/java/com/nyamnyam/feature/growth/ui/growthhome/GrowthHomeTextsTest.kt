@@ -2,8 +2,12 @@ package com.nyamnyam.feature.growth.ui.growthhome
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+
+/** 스트릭 카드 숫자 자리가 한 줄에 담을 수 있는 글자 수 */
+private const val MAX_CARD_VALUE_LENGTH = 6
 
 /** 성장 탭 문구가 숫자에 따라 바르게 바뀌는지 확인한다(REQ-GROWTH-06·13). */
 class GrowthHomeTextsTest {
@@ -11,9 +15,31 @@ class GrowthHomeTextsTest {
     fun cardValuesFollowStreaks() {
         // 플랜 S15P31E101-253 T11. 숫자 카드의 값
         assertEquals("7일째", GrowthHomeTexts.dietStreakValue(7))
-        assertEquals("오늘 시작", GrowthHomeTexts.dietStreakValue(0))
+        assertEquals("0일째", GrowthHomeTexts.dietStreakValue(0))
         assertEquals("2주째", GrowthHomeTexts.workoutStreakValue(2))
-        assertEquals("이번 주 시작", GrowthHomeTexts.workoutStreakValue(0))
+        assertEquals("0주째", GrowthHomeTexts.workoutStreakValue(0))
+    }
+
+    /**
+     * 숫자 자리 문구가 한 줄에 들어갈 모양인지 본다.
+     *
+     * <p>스트릭 카드는 가로 반 칸이라 띄어 쓴 말을 넣으면 그 자리에서 두 줄로 깨진다(S15P31E101-551).
+     * 줄바꿈 자체는 Robolectric이 실제 글꼴로 재지 않아 화면 테스트로 잡히지 않는다.
+     * 그래서 띄어쓰기가 없는지와 길이로 막는다.
+     */
+    @Test
+    fun cardValuesStayOnOneLine() {
+        val values =
+            listOf(
+                GrowthHomeTexts.dietStreakValue(0),
+                GrowthHomeTexts.dietStreakValue(100),
+                GrowthHomeTexts.workoutStreakValue(0),
+                GrowthHomeTexts.workoutStreakValue(26),
+            )
+        values.forEach {
+            assertFalse("숫자 자리에 띄어쓰기가 있으면 그 자리에서 줄이 바뀐다: $it", it.contains(" "))
+            assertTrue("숫자 자리가 너무 길다: $it", it.length <= MAX_CARD_VALUE_LENGTH)
+        }
     }
 
     @Test
@@ -62,7 +88,7 @@ class GrowthHomeTextsTest {
             )
         assertEquals("최근 기록 블럭 길. 식단 스트릭 7일째. 이번 주 운동 목표 달성", GrowthHomeTexts.pathDescription(content))
         assertEquals(
-            "최근 기록 블럭 길. 식단 스트릭 오늘 시작",
+            "최근 기록 블럭 길. 식단 스트릭 0일째",
             GrowthHomeTexts.pathDescription(content.copy(dietStreakDays = 0, workoutAchievedThisWeek = false)),
         )
         assertEquals("식단 스트릭 7일째, 자세히 보기", GrowthHomeTexts.cardDescription("식단 스트릭", "7일째"))
