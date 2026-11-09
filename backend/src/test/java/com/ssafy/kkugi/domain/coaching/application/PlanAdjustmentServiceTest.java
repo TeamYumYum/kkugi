@@ -353,6 +353,43 @@ class PlanAdjustmentServiceTest {
         assertThat(adjustments.existsByMemberIdAndWeekStartDate(A, MONDAY)).isFalse();
     }
 
+    @Test
+    void memberIdsToAdjustSkipsDoneAndClosed() {
+        // S15P31E101-586 T1. 열린 계획이 있고 이번 주 기록이 없는 회원만 고른다. 지난주 기록만 있는 회원은 이번 주 대상이다(리뷰 U1)
+        long done = A + 1;
+        long closed = A + 2;
+        long lastWeekOnly = A + 3;
+        seedPlan();
+        plans.saveAndFlush(CoachingPlan.byFormula(done, INPUT, new TargetCalculator(), STARTED));
+        plans.saveAndFlush(
+                CoachingPlan.byFormula(lastWeekOnly, INPUT, new TargetCalculator(), STARTED));
+        CoachingPlan old =
+                plans.saveAndFlush(
+                        CoachingPlan.byFormula(closed, INPUT, new TargetCalculator(), STARTED));
+        old.close(MONDAY);
+        plans.saveAndFlush(old);
+        adjustments.saveAndFlush(
+                PlanAdjustment.of(
+                        done, MONDAY, PlanAdjustmentOutcome.HELD, "NOT_ENOUGH_RECORDS", null));
+        adjustments.saveAndFlush(
+                PlanAdjustment.of(
+                        lastWeekOnly,
+                        MONDAY.minusWeeks(1),
+                        PlanAdjustmentOutcome.HELD,
+                        "NOT_ENOUGH_RECORDS",
+                        null));
+        try {
+            assertThat(plans.findMemberIdsToAdjust(MONDAY))
+                    .contains(A, lastWeekOnly)
+                    .doesNotContain(done, closed);
+        } finally {
+            jdbcTemplate.update(
+                    "delete from program where member_id in (?, ?, ?)", done, closed, lastWeekOnly);
+            jdbcTemplate.update(
+                    "delete from plan_adjustment where member_id in (?, ?)", done, lastWeekOnly);
+        }
+    }
+
     /** 다른 트랜잭션에서 열린 버전을 닫고 회원이 고친 새 버전을 연다. 직접 수정 API(S15P31E101-499)가 할 일을 흉내 낸다. */
     private void openManualVersion(CoachingPlan first, String targetKcal) {
         Long nextId =
