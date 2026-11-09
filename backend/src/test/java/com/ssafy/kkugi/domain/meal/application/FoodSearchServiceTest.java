@@ -24,6 +24,90 @@ class FoodSearchServiceTest {
     @Autowired private EntityManager entityManager;
 
     @Test
+    void 정확_일치와_앞부분_일치와_부분_일치_순이다() {
+        save("갓김치");
+        save("김치볶음밥");
+        save("김치");
+
+        assertThat(search("김치")).containsExactly("김치", "김치볶음밥", "갓김치");
+    }
+
+    @Test
+    void 이름의_세_등급_뒤에_업체명만_일치하는_음식이_온다() {
+        save("상품", "김치업체");
+        save("갓김치");
+        save("김치볶음밥", "업체");
+        save("김치", "업체");
+
+        assertThat(search("김치")).containsExactly("김치 [업체]", "김치볶음밥 [업체]", "갓김치", "상품 [김치업체]");
+    }
+
+    @Test
+    void 같은_등급은_업체_없음과_길이와_이름과_ID_순이다() {
+        save("김치국", "업체");
+        save("김치찌개");
+        save("김치밥");
+        save("김치국");
+        Food first = foodRepository.save(food("동명1", "김치국", null));
+        Food second = foodRepository.save(food("동명2", "김치국", null));
+        entityManager.flush();
+
+        FoodSearchResult result = foodSearchService.search("김치", 0, 20);
+        assertThat(result.items())
+                .extracting(FoodSearchResult.Item::name)
+                .containsExactly("김치국", "김치국", "김치국", "김치밥", "김치찌개", "김치국 [업체]");
+        assertThat(result.items().subList(1, 3))
+                .extracting(FoodSearchResult.Item::id)
+                .containsExactly(first.getId(), second.getId());
+    }
+
+    @Test
+    void 이름과_검색어의_공백을_무시하고_정확_일치를_앞세운다() {
+        save("돼지고기 김치찌개");
+        save("김치찌개");
+        save("김치찌개밥");
+
+        assertThat(search("돼지고기김치찌개")).containsExactly("돼지고기 김치찌개");
+        for (String keyword : List.of("김치 찌개", "김치\t찌개", "김치\n찌개", "김치\u00a0찌개", "김치\u3000찌개")) {
+            assertThat(search(keyword)).containsExactly("김치찌개", "김치찌개밥", "돼지고기 김치찌개");
+        }
+        save("김치 찌개");
+        assertThat(search("김치찌개")).containsExactly("김치찌개", "김치 찌개", "김치찌개밥", "돼지고기 김치찌개");
+    }
+
+    @Test
+    void 업체명의_공백과_대소문자를_무시한다() {
+        save("죽", "본 죽");
+        save("빵", "B LT");
+
+        assertThat(search("본죽")).containsExactly("죽 [본 죽]");
+        assertThat(search("b lt")).containsExactly("빵 [B LT]");
+    }
+
+    @Test
+    void 두_페이지는_중복과_누락이_없고_반복_조회_순서와_전체_건수가_같다() {
+        save("김치");
+        save("김치찌개");
+        save("갓김치");
+        IntStream.range(0, 22).forEach(i -> save("상품%02d".formatted(i), "김 치"));
+        entityManager.flush();
+
+        FoodSearchResult first = foodSearchService.search("김 치", 0, 20);
+        FoodSearchResult second = foodSearchService.search("김 치", 1, 20);
+        List<Long> ids =
+                java.util.stream.Stream.concat(first.items().stream(), second.items().stream())
+                        .map(FoodSearchResult.Item::id)
+                        .toList();
+        assertThat(first.items()).hasSize(20);
+        assertThat(second.items()).hasSize(5);
+        assertThat(first.totalElements()).isEqualTo(25);
+        assertThat(second.totalElements()).isEqualTo(25);
+        assertThat(ids).hasSize(25).doesNotHaveDuplicates();
+        assertThat(first).isEqualTo(foodSearchService.search("김 치", 0, 20));
+        assertThat(second).isEqualTo(foodSearchService.search("김 치", 1, 20));
+    }
+
+    @Test
     void 최대_20개를_돌려준다() {
         IntStream.rangeClosed(1, 25).forEach(i -> save("김밥%02d".formatted(i)));
 
@@ -91,6 +175,23 @@ class FoodSearchServiceTest {
     }
 
     @Test
+    void 기호_검색어도_정확_일치와_앞부분_일치와_부분_일치_순이다() {
+        for (String keyword : List.of("%", "_", "!")) {
+            save("가" + keyword);
+            save(keyword + "나");
+            save(keyword);
+            save("상품" + keyword, keyword);
+
+            assertThat(search(keyword))
+                    .containsExactly(
+                            keyword,
+                            keyword + "나",
+                            "가" + keyword,
+                            "상품" + keyword + " [" + keyword + "]");
+        }
+    }
+
+    @Test
     void 영문_검색어의_대소문자를_가리지_않는다() {
         save("BLT샌드위치");
         save("BLT");
@@ -106,16 +207,25 @@ class FoodSearchServiceTest {
     }
 
     private void save(String name) {
+        save(name, null);
+    }
+
+    private void save(String name, String brandName) {
         foodRepository.save(
-                new Food(
-                        "S-" + name,
-                        name,
-                        new NutritionPer100g(
-                                new BigDecimal("140"),
-                                new BigDecimal("19.98"),
-                                new BigDecimal("4.84"),
-                                new BigDecimal("4.55")),
-                        230,
-                        true));
+                food("S-" + name + (brandName == null ? "" : brandName), name, brandName));
+    }
+
+    private Food food(String sourceId, String name, String brandName) {
+        return new Food(
+                sourceId,
+                name,
+                new NutritionPer100g(
+                        new BigDecimal("140"),
+                        new BigDecimal("19.98"),
+                        new BigDecimal("4.84"),
+                        new BigDecimal("4.55")),
+                230,
+                true,
+                brandName);
     }
 }
