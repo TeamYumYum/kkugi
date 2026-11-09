@@ -25,7 +25,7 @@ class GrowthSampleScreenTest {
         showSample()
         composeRule.onNodeWithContentDescription("식단 스트릭 7일째, 자세히 보기").assertExists()
         choose("시작 직후")
-        composeRule.onNodeWithContentDescription("식단 스트릭 오늘 시작, 자세히 보기").assertExists()
+        composeRule.onNodeWithContentDescription("식단 스트릭 0일째, 자세히 보기").assertExists()
         choose("4개")
         composeRule.onNodeWithText(BadgeTexts.sectionTitle(4)).assertExists()
     }
@@ -58,7 +58,7 @@ class GrowthSampleScreenTest {
         choose("시작 직후")
         restoration.emulateSavedInstanceStateRestore()
         composeRule.onNodeWithText("시작 직후").assertIsSelected()
-        composeRule.onNodeWithContentDescription("식단 스트릭 오늘 시작, 자세히 보기").assertExists()
+        composeRule.onNodeWithContentDescription("식단 스트릭 0일째, 자세히 보기").assertExists()
     }
 
     private fun showSample() {

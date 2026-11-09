@@ -15,11 +15,16 @@ internal object GrowthHomeTexts {
     /** 주간 운동 축하 컷신 부제. 채운 즉시 늘어난 운동 스트릭 주수를 알려 준다. */
     fun celebrationSubtitle(weeks: Int): String = "운동 스트릭 ${weeks}주째가 됐어요"
 
-    /** 식단 숫자 카드의 값. 0일이면 아직 시작 전이라 "오늘 시작"으로 쓴다(플랜 S15P31E101-253 설계 결정 11). */
-    fun dietStreakValue(days: Int): String = if (days > 0) "${days}일째" else "오늘 시작"
+    /**
+     * 식단 숫자 카드의 값.
+     *
+     * <p>0일도 "0일째"로 쓴다. 스트릭 카드는 가로 반 칸이라 띄어 쓴 말을 넣으면 그 자리에서 두 줄로 깨져
+     * 카드를 넘친다(S15P31E101-551). 무엇을 해야 하는지는 카드 아래 캡션이 알려 준다.
+     */
+    fun dietStreakValue(days: Int): String = "${days}일째"
 
-    /** 운동 숫자 카드의 값. 0주이면 아직 시작 전이라 "이번 주 시작"으로 쓴다. */
-    fun workoutStreakValue(weeks: Int): String = if (weeks > 0) "${weeks}주째" else "이번 주 시작"
+    /** 운동 숫자 카드의 값. 0주도 [dietStreakValue]와 같은 까닭으로 "0주째"로 쓴다. */
+    fun workoutStreakValue(weeks: Int): String = "${weeks}주째"
 
     /** 식단 스트릭 캡션. 오늘 목표를 지켰을 때 내일 보게 될 일수를 알려 준다. */
     fun dietStreakCaption(days: Int): String =
