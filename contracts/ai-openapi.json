@@ -253,16 +253,36 @@
         }
       }
     },
-    "/ai/meal": {
+    "/ai/routine/recommendation": {
       "post": {
         "tags": [
-          "AI Meal"
+          "AI Routine"
         ],
-        "summary": "Not Implemented",
-        "operationId": "meal_not_implemented",
+        "summary": "설문과 후보 운동으로 한 주 루틴 추천",
+        "operationId": "recommend_ai_routine_recommendation_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiRoutineRecommendationRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "501": {
+          "200": {
             "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiRoutineRecommendationResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
             "content": {
               "application/json": {
                 "schema": {
@@ -270,17 +290,37 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
     },
-    "/ai/routine": {
+    "/ai/meal": {
       "post": {
         "tags": [
-          "AI Routine"
+          "AI Meal"
         ],
         "summary": "Not Implemented",
-        "operationId": "routine_not_implemented",
+        "operationId": "meal_not_implemented",
         "responses": {
           "501": {
             "description": "Successful Response",
@@ -401,6 +441,397 @@
           "goalCheckNeeded"
         ],
         "title": "AdjustmentBasis"
+      },
+      "AiRoutineActivityLevel": {
+        "type": "string",
+        "enum": [
+          "SEDENTARY",
+          "LIGHT",
+          "MODERATE",
+          "ACTIVE",
+          "VERY_ACTIVE"
+        ],
+        "title": "AiRoutineActivityLevel"
+      },
+      "AiRoutineBodyPart": {
+        "type": "string",
+        "enum": [
+          "CHEST",
+          "BACK",
+          "SHOULDER",
+          "ARM",
+          "LOWER_BODY",
+          "CORE",
+          "CARDIO"
+        ],
+        "title": "AiRoutineBodyPart"
+      },
+      "AiRoutineDiscomfortArea": {
+        "type": "string",
+        "enum": [
+          "NECK",
+          "SHOULDER",
+          "ELBOW",
+          "WRIST",
+          "LOWER_BACK",
+          "KNEE",
+          "ANKLE",
+          "CUSTOM"
+        ],
+        "title": "AiRoutineDiscomfortArea"
+      },
+      "AiRoutineExerciseCandidate": {
+        "properties": {
+          "exercise_id": {
+            "type": "integer",
+            "title": "Exercise Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "body_part": {
+            "$ref": "#/components/schemas/AiRoutineBodyPart"
+          },
+          "record_type": {
+            "$ref": "#/components/schemas/AiRoutineRecordType"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "exercise_id",
+          "name",
+          "body_part",
+          "record_type"
+        ],
+        "title": "AiRoutineExerciseCandidate"
+      },
+      "AiRoutineExperience": {
+        "type": "string",
+        "enum": [
+          "NONE",
+          "UNDER_6_MONTHS",
+          "FROM_6_MONTHS_TO_2_YEARS",
+          "OVER_2_YEARS"
+        ],
+        "title": "AiRoutineExperience"
+      },
+      "AiRoutineGender": {
+        "type": "string",
+        "enum": [
+          "MALE",
+          "FEMALE"
+        ],
+        "title": "AiRoutineGender"
+      },
+      "AiRoutineGoal": {
+        "type": "string",
+        "enum": [
+          "STRENGTH",
+          "WEIGHT_LOSS",
+          "ENDURANCE",
+          "HEALTH",
+          "CUSTOM"
+        ],
+        "title": "AiRoutineGoal"
+      },
+      "AiRoutineProfile": {
+        "properties": {
+          "gender": {
+            "$ref": "#/components/schemas/AiRoutineGender"
+          },
+          "weight_kg": {
+            "type": "number",
+            "maximum": 300.0,
+            "minimum": 20.0,
+            "title": "Weight Kg"
+          },
+          "activity_level": {
+            "$ref": "#/components/schemas/AiRoutineActivityLevel"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "gender",
+          "weight_kg",
+          "activity_level"
+        ],
+        "title": "AiRoutineProfile"
+      },
+      "AiRoutineRecommendationRequest": {
+        "properties": {
+          "survey": {
+            "$ref": "#/components/schemas/AiRoutineSurvey"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/AiRoutineProfile"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/AiRoutineExerciseCandidate"
+            },
+            "type": "array",
+            "maxItems": 400,
+            "minItems": 1,
+            "title": "Candidates"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "survey",
+          "profile",
+          "candidates"
+        ],
+        "title": "AiRoutineRecommendationRequest"
+      },
+      "AiRoutineRecommendationResponse": {
+        "properties": {
+          "routines": {
+            "items": {
+              "$ref": "#/components/schemas/AiRoutineRecommendedRoutine"
+            },
+            "type": "array",
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Routines"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Comment",
+            "description": "추천을 설명하는 한두 문장"
+          },
+          "needs_medical_notice": {
+            "type": "boolean",
+            "title": "Needs Medical Notice",
+            "description": "참이면 앱이 의료진 지시를 먼저 따르라는 고정 안내를 띄운다"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "routines",
+          "comment",
+          "needs_medical_notice",
+          "model"
+        ],
+        "title": "AiRoutineRecommendationResponse"
+      },
+      "AiRoutineRecommendedExercise": {
+        "properties": {
+          "exercise_id": {
+            "type": "integer",
+            "title": "Exercise Id"
+          },
+          "sets": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Sets"
+          },
+          "reps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reps",
+            "description": "시간 기록 종목이 아니면 값이 있다"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 86400.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds",
+            "description": "시간 기록 종목이면 값이 있다"
+          },
+          "rest_seconds": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "Rest Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "exercise_id",
+          "sets",
+          "rest_seconds"
+        ],
+        "title": "AiRoutineRecommendedExercise"
+      },
+      "AiRoutineRecommendedRoutine": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "times_per_week": {
+            "type": "integer",
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Times Per Week",
+            "description": "이 루틴을 한 주에 하는 횟수"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/AiRoutineRecommendedExercise"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Exercises"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "times_per_week",
+          "exercises"
+        ],
+        "title": "AiRoutineRecommendedRoutine"
+      },
+      "AiRoutineRecordType": {
+        "type": "string",
+        "enum": [
+          "WEIGHT_REPS",
+          "REPS",
+          "DURATION"
+        ],
+        "title": "AiRoutineRecordType"
+      },
+      "AiRoutineSessionLength": {
+        "type": "string",
+        "enum": [
+          "UP_TO_30",
+          "FROM_30_TO_45",
+          "FROM_45_TO_60",
+          "OVER_60"
+        ],
+        "title": "AiRoutineSessionLength"
+      },
+      "AiRoutineStyle": {
+        "type": "string",
+        "enum": [
+          "FULL_BODY",
+          "SPLIT",
+          "ANY"
+        ],
+        "title": "AiRoutineStyle"
+      },
+      "AiRoutineSurvey": {
+        "properties": {
+          "times_per_week": {
+            "type": "integer",
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Times Per Week"
+          },
+          "style": {
+            "$ref": "#/components/schemas/AiRoutineStyle"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/AiRoutineGoal"
+          },
+          "goal_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Note",
+            "description": "goal이 CUSTOM일 때 직접 입력"
+          },
+          "focus_body_parts": {
+            "items": {
+              "$ref": "#/components/schemas/AiRoutineBodyPart"
+            },
+            "type": "array",
+            "title": "Focus Body Parts"
+          },
+          "excluded_body_parts": {
+            "items": {
+              "$ref": "#/components/schemas/AiRoutineBodyPart"
+            },
+            "type": "array",
+            "title": "Excluded Body Parts"
+          },
+          "discomfort_areas": {
+            "items": {
+              "$ref": "#/components/schemas/AiRoutineDiscomfortArea"
+            },
+            "type": "array",
+            "title": "Discomfort Areas"
+          },
+          "discomfort_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discomfort Note",
+            "description": "discomfort_areas에 CUSTOM이 있을 때 직접 입력"
+          },
+          "session_length": {
+            "$ref": "#/components/schemas/AiRoutineSessionLength"
+          },
+          "experience": {
+            "$ref": "#/components/schemas/AiRoutineExperience"
+          },
+          "free_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "times_per_week",
+          "style",
+          "goal",
+          "session_length",
+          "experience"
+        ],
+        "title": "AiRoutineSurvey"
       },
       "Body_recognize_ai_vision_post": {
         "properties": {
