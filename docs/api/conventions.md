@@ -140,7 +140,8 @@
 
 - Spring은 내부 `POST /ai/chat`에 `question`, 요청 UUID와 남은 시간(최대 120초)을 보낸다. 질문은 양 끝 공백을 제거한 뒤 1~1,000자다.
 - FastAPI는 주장과 직접 인용을 검증한 뒤 `claim`을 전송한다. 정상 종료는 `done`, 일부 주장 전송 후 실패는 `error`다. 첫 유효 프레임 전 실패는 HTTP JSON 오류다. [내부 채팅 계약](ai-chat.md)을 따른다.
-- 경로: nginx는 `/api/chat/stream`에 `proxy_buffering off`를 걸어 두었다(infra/README). `/api/v1` 접두사와 어긋나므로 실제 경로를 `/api/v1/chat/stream`으로 통일하고 nginx 설정을 맞출지 인프라 담당과 백엔드 공통 담당이 정한다. **확인 필요.**
+- 회원용 경로는 `POST /api/v1/coaching/chat/stream`이다. 기존 Bearer 인증·온보딩 검사를 적용하며 question만 받는다. SSE는 JSON 공통 포장 대신 검증된 `claim`·`done`·`error` 프레임을 중계한다. 첫 프레임 전 오류는 공통 `ApiResponse` JSON이다. 상태 문자열은 내부 계약의 `answered`·`insufficient_evidence`·`out_of_scope`를 보존한다.
+- 응답은 `Cache-Control: no-store`, `X-Accel-Buffering: no`다. 기존 nginx의 `/api/chat/stream` 전용 location을 사용하지 않는다. 질문·대화 저장과 자동 재전송은 하지 않는다. 연결 단절이 Servlet I/O에서 확인되면 내부 호출을 취소하며, 응답 전 대기에서도 전체 120초 기한을 유지한다. 실제 프록시 경유 검증은 별도 배포 환경에서 수행한다.
 
 ## 10. FCM 페이로드
 
