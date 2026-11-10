@@ -25,4 +25,4 @@ def test_t4_mismatch_and_missing_artifacts_are_local_and_read_only(tmp_path):
     from app.main import app
     with TestClient(app) as client:
         assert client.get('/ai/health').status_code == 200
-        assert client.post('/ai/chat').status_code == 501
+        assert client.post('/ai/chat').status_code == 415

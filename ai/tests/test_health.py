@@ -31,7 +31,7 @@ def test_vision_says_model_not_loaded():
 
 def test_stub_endpoints_return_501():
     with TestClient(app) as client:
-        for path in ("/ai/meal", "/ai/chat"):
+        for path in ("/ai/meal",):
             response = client.post(path)
             assert response.status_code == 501, path
             assert "아직 구현되지 않았습니다" in response.json()["detail"]
