@@ -42,7 +42,7 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env ps
 |---|---|---|---|
 | 앱 8GB (Lightsail) | `docker-compose.app-server.yml` + `docker-compose.https.yml` | nginx, backend(두 자리 중 하나), ai, certbot, alloy, data-tunnel (과도기에는 data-tunnel 대신 mysql, redis, mlflow). 호스트에 배포 전용 GitLab Runner(CI 절) | `COMPOSE_FILE`, `COMPOSE_PROFILES`(`tunnel`, 과도기 `data`), `OBS_HOST`(관측 서버 프라이빗 IP), `APP_DOMAIN`, `DATA_TUNNEL_*`, `DB_HOST`·`REDIS_HOST`·`MLFLOW_TRACKING_URI`, 식사 사진 S3 키 `AWS_ACCESS_KEY_ID`·`AWS_SECRET_ACCESS_KEY`(없으면 `deploy.sh`가 배포 전에 멈춘다, S15P31E101-387), 배포 실패 알림 웹훅 `MM_DEPLOY_WEBHOOK_URL`(선택, CI 절) |
 | 데이터 16GB (SSAFY EC2) | `docker-compose.data-server.yml` | mysql, redis, mlflow, gitlab-runner, alloy | `COMPOSE_FILE`, MySQL·Redis 값(앱 서버와 같은 값), `INFRA_INGEST_URL`·`INFRA_INGEST_PASSWORD`·`MYSQL_MONITOR_PASSWORD`(관측 스택 절). Runner 토큰은 `.env`가 아니라 Runner 볼륨에 있다 |
-| 관측 4GB (Lightsail) | `docker-compose.observability-server.yml`(단독) | prometheus, loki, tempo, grafana, caddy, agentops-collector | `AGENTOPS_DOMAIN`, `INFRA_INGEST_HASH`, Grafana 계정(관측 스택 절) |
+| 관측 4GB (Lightsail) | `docker-compose.observability-server.yml`(단독) | prometheus, loki, tempo, grafana, caddy, agentops-collector | `AGENTOPS_DOMAIN`, `INFRA_INGEST_HASH`, 장애 알림 웹훅 `MM_ALERT_WEBHOOK_URL`(선택, 관측 스택 절), Grafana 계정(관측 스택 절) |
 
 - 앱 서버 overlay는 다음을 한다.
   - mysql·redis·mlflow를 `data` profile로 둔다.
@@ -114,7 +114,7 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env ps
 - 다른 서버 몫의 설정을 검사하려면 `-f`를 명시한다. `-f`가 `.env`의 `COMPOSE_FILE`보다 우선한다:
   `docker compose -f infra/docker-compose.yml -f infra/docker-compose.data-server.yml --env-file <env> config --quiet`
 - 재부팅: 서버의 모든 서비스가 `restart: unless-stopped`라 Docker가 뜨면 함께 뜬다. 손으로 `stop`·`down`한 것은 다시 뜨지 않는다.
-- Grafana는 관측 서버 `127.0.0.1:3000`에만 있다. `ssh -L 3000:127.0.0.1:3000 <관측 서버>`를 켜 두고 브라우저에서 `http://localhost:3000`을 연다.
+- Grafana는 관측 서버 `127.0.0.1:3000`에만 있다. `ssh -L 13000:127.0.0.1:3000 <관측 서버>`를 켜 두고 브라우저에서 `http://localhost:13000`을 연다. 장애 알림의 링크도 이 주소를 쓴다(관측 스택 절).
 
 ## 관측 스택(지표·로그·추적)
 
@@ -131,7 +131,7 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
 | `alloy` | `grafana/alloy:v1.20.1` | backend 관리 포트 `backend:8081/actuator/prometheus`를 15초마다 수집 → Prometheus, backend Docker 로그(두 자리, `slot` 라벨) → Loki, agent 추적(OTLP) → `url.query` 제거 → Tempo | `127.0.0.1:12345` | 없음 |
 | `loki` | `grafana/loki:3.7.8` | 로그. 라벨은 `service`·`env`·`version`·`level`, `trace_id`·`span_id`는 structured metadata. AI 에이전트 텔레메트리만 `service_name`·`session_id` 라벨(ADR-0026) | `127.0.0.1:3100` | 7일 |
 | `tempo` | `grafana/tempo:3.1.0` | 추적(HTTP·JDBC span) | `127.0.0.1:3200` | 7일 |
-| `grafana` | `grafana/grafana:13.2.3` | 데이터 소스·대시보드 파일 프로비저닝, 로그 ↔ 추적 이동 | `127.0.0.1:3000` | 볼륨 |
+| `grafana` | `grafana/grafana:13.2.3` | 데이터 소스·대시보드·장애 알림 파일 프로비저닝, 로그 ↔ 추적 이동 | `127.0.0.1:3000` | 볼륨 |
 
 - 지표, 로그, 추적은 모두 Alloy에서 저장소 쪽으로만 흐른다. 저장소는 backend에 요청하지 않으므로, 관측 저장소를 다른 서버로 옮겨도 backend 서버에 관측용 인바운드 포트를 열 필요가 없다([ADR-0020](../docs/adr/0020-observability-and-traffic-server.md)).
 - 설정 파일은 `observability/` 아래에 있다. Grafana에서 고친 데이터 소스·대시보드는 재기동하면 파일 내용으로 돌아간다.
@@ -228,13 +228,43 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
   ```
 
   수신 포트 9090(지표 remote write), 3100(로그), 4317(추적 OTLP gRPC)은 인증이 없다. 그래서 Lightsail 방화벽에서 앱 서버의 프라이빗 IP만 허용한다(같은 계정·리전이라 프라이빗 네트워크로 닿는다, ADR-0020).
-  공인 IP로는 닫아 둔다. Grafana는 `127.0.0.1:3000`에만 열려 있다. 그래서 SSH 터널(`ssh -L 3000:127.0.0.1:3000 …`)로 접속한다.
+  공인 IP로는 닫아 둔다. Grafana는 `127.0.0.1:3000`에만 열려 있다. 그래서 SSH 터널(`ssh -L 13000:127.0.0.1:3000 …`)로 접속한다.
   앱 서버의 Alloy는 앱 서버 overlay가 `OBS_HOST`(관측 서버 프라이빗 IP)로 만든 전송 주소로 보낸다(서버 배치 절).
 - 관측 서버는 AI 에이전트 텔레메트리(Claude Code·키트 기록)도 받는다([ADR-0026](../docs/adr/0026-agent-telemetry-ingest.md)).
   `caddy`가 80·443을 열어 TLS와 팀원 토큰을 검사한다. 포트를 열지 않는 `agentops-collector`(OTel Collector)가 지표는 Prometheus
   remote write로, 로그·이벤트는 Loki OTLP(`/otlp`)로 넣는다. 설정은 `observability/agentops/`(`Caddyfile`, `collector.yaml`)에 있다.
   토큰 → 팀원 이름 표 `members.caddy`는 서버에만 둔다(커밋하지 않는다, `members.caddy.example` 참고). 팀원 이름은 지표 레이블과 Loki
   structured metadata의 `member`로 붙는다. Loki 레이블은 OTLP의 `service_name`과 키트 기록의 `session_id`만 더한다. 이는 세션마다 스트림을 나눠 늦게 보낸 기록이 버려지지 않게 하기 위해서다. 띄우기·토큰 발급·회수·팀원 설정은 [AgentOps Runbook](../docs/operations/runbooks/agentops.md)을 본다.
+- 서버 장애 알림(S15P31E101-542): Grafana가 1분마다 아래 규칙을 보고, 지속 시간을 넘기면 Mattermost 장애 채널에 알린다.
+  회복되면 회복 알림을 보낸다. 같은 장애가 이어지면 4시간마다 다시 알린다. 규칙·연락 지점·정책은 `observability/grafana/provisioning/alerting/alerts.yaml`에 있고 UI에서는 고칠 수 없다.
+
+  | 규칙 | 조건 | 지속 |
+  |---|---|---|
+  | backend 응답 없음 | 앱 서버 Alloy가 backend 지표를 읽지 못한다(`up{job="backend"}` 0) | 2분 |
+  | 5xx 비율 높음 | 최근 5분 응답 중 5xx가 5% 초과. 요청이 분당 6건 미만이면 보지 않는다 | 5분 |
+  | MySQL 응답 없음 | `mysql_up` 0 | 2분 |
+  | Redis 응답 없음 | `redis_up` 0 | 2분 |
+  | 수집 끊김 | 앱 서버(`up{job="backend"}`)나 데이터 서버(`up{job="node"}`) 지표가 1분 넘게 안 들어온다 | 5분 |
+
+  - 메시지는 배포 실패 알림과 같은 모양이다. 첫 줄 `## <이모지> ERROR:|RESOLVED: <규칙>`, 다음 줄 `#### 내용`·`#### 대상`(수집 끊김만)·`#### 보기`. 이모지는 장애 시작 시각으로 셋 중 하나를 고른다(장애 `:chiikawa_crying:` `:hachiware_angry:` `:usagi_chainsaw:`, 회복 `:chiikawa_hachiware2:` `:chiikawa_candy:` `:dancing_usagi:`).
+  - 지표가 통째로 안 들어오면 "수집 끊김" 하나만 울린다. 나머지 규칙은 값이 없을 때 정상으로 본다.
+  - 컨테이너 재시작 지표는 없다. backend 재시작 반복은 "backend 응답 없음"으로, 배포 중 실패는 배포 실패 알림(CI 절)으로 잡는다.
+  - 웹훅 만들기: Mattermost에서 통합 → Incoming Webhooks → 추가로 들어가 장애 채널을 고른다. 받은 주소를 **관측 서버** `infra/.env`의 `MM_ALERT_WEBHOOK_URL=` 뒤에 따옴표 없이 넣는다. 주소는 Secret이라 채팅·저장소에 붙이지 않는다.
+  - 적용: 관측 서버는 CI가 배포하지 않는다. 관측 서버의 `~/kkugi-observability`는 git 저장소가 아니라 파일을 복사해 둔 폴더다. 그래서 규칙 파일이나 관측 compose가 바뀌면 그 파일을 같은 경로로 복사해 올린다. 올리기 전에 서버 파일과 `diff`로 비교해 서버에서만 고친 내용이 없는지 본다. 주소를 넣거나 파일을 올린 뒤 아래 명령을 돌린다.
+    Grafana는 알림 파일을 기동할 때만 읽는다. 그래서 `--force-recreate`를 붙인다. 붙이지 않으면 파일만 바뀐 경우 옛 규칙이 남는다.
+
+    ```bash
+    docker compose -f infra/docker-compose.observability-server.yml --env-file infra/.env up -d --force-recreate grafana
+    ```
+
+  - 시험: 터널을 연 채 Grafana의 Alerting → Contact points → `mattermost-incident` → Test를 누른다. 장애 채널에 시험 메시지가 와야 한다.
+  - 로컬 overlay(`docker-compose.observability.yml`)는 알림을 보내지 않는다. 로컬에는 데이터 서버 지표가 없어 "수집 끊김"이 늘 울리기 때문이다.
+  - 주소가 비어 있으면 compose가 닿지 않는 주소를 넣는다. Grafana와 대시보드는 그대로 뜨고 알림 전송만 실패로 기록된다.
+  - 전송이 실패하면 Grafana가 웹훅 주소 전체를 자기 로그에 적는다. 관측 서버 컨테이너 로그는 Loki로 수집하지 않으므로 서버 접속자만 본다. 로그를 밖에 붙일 때는 주소를 지운다. 새었다고 보이면 웹훅을 지우고 새로 만든다.
+  - 메시지 안 링크는 `http://localhost:13000`이다(`GF_SERVER_ROOT_URL`). 위 터널을 연 사람만 열린다. 다른 로컬 포트로 열면 Grafana 실시간 갱신이 막힌다.
+  - 한계: 관측 서버나 Grafana가 멈추면 알림도 멈춘다. 이 경우를 알리는 장치는 없다.
+  - 한계: 관측 서버 Prometheus 질의가 실패하면(재기동 등) 표에 없는 `DatasourceError` 알림이 온다. 관측 서버 상태를 본다.
+  - 한계: 5xx 알림이 울린 뒤 요청이 분당 6건 아래로 줄면 오류가 그대로여도 회복 알림이 온다. 비율을 볼 요청이 없기 때문이다. 인공 트래픽을 멈춘 뒤 온 회복 알림은 그대로 믿지 않는다.
 - 요청당 JDBC 실행 횟수는 Grafana Explore의 Tempo에서 TraceQL로 센다. 예: `{ span.http.route = "/api/meals" } >> { span.db.system = "mysql" } | count() > 10`
 
 ## HTTPS(서버 전용)

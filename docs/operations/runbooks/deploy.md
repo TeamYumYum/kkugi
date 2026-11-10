@@ -125,7 +125,7 @@ cd ~/kkugi && sh infra/deploy.sh <태그 또는 커밋>
    curl -s -o /dev/null -w '%{http_code}\n' https://<APP_DOMAIN>/api/v1/members/me   # 401 (인증 없이 호출)
    ```
 
-   관측: 관측 서버에 SSH 터널(`ssh -L 3000:127.0.0.1:3000 <관측 서버>`)을 켠다. 그다음 `http://localhost:3000` Explore에서 Loki `{service="kkugi-backend"}`에 방금 기동 로그가 보이는지 본다.
+   관측: 관측 서버에 SSH 터널(`ssh -L 13000:127.0.0.1:3000 <관측 서버>`)을 켠다. 그다음 `http://localhost:13000` Explore에서 Loki `{service="kkugi-backend"}`에 방금 기동 로그가 보이는지 본다.
    MLflow UI는 데이터 서비스가 있는 서버의 `127.0.0.1:5000`에서 연다(SSH 터널).
 
 8. **스모크**. 데모 계정으로 핵심 여정을 한 번 돈다. MVP 단계에 맞춰 늘린다.
