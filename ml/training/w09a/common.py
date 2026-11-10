@@ -83,7 +83,7 @@ def canonical(doc) -> bytes:
 
 
 def run(args: argparse.Namespace, stage: str, outputs: list[str | Path], paths: list,
-        compute: Callable[[dict], tuple[dict, list[tuple[Path, bytes]]]]) -> dict:
+        compute: Callable[[dict], tuple[dict, list[tuple[Path, bytes]]]], jira: str = JIRA) -> dict:
     """규칙을 대조한 뒤 `compute(rules)`가 돌려준 (결과 문서, 추가 출력)을 쓰고 원장 행을 남긴다.
 
     `outputs[0]`은 결과 JSON 경로다. 추가 출력은 결과 문서에 SHA로 이어진다. 거부하면 아무것도 쓰지 않는다.
@@ -102,11 +102,11 @@ def run(args: argparse.Namespace, stage: str, outputs: list[str | Path], paths: 
     except Stop as e:
         stop, doc, extra = e, e.doc, []
     commit, dirty = code_state()
-    doc = {"jira": JIRA, "stage": stage, "rules_sha256": info["rules_sha"], "rules_commit": info["rules_commit"],
+    doc = {"jira": jira, "stage": stage, "rules_sha256": info["rules_sha"], "rules_commit": info["rules_commit"],
            "code_commit": commit, "code_dirty": dirty, "stopped": str(stop) if stop else None,
            "outputs": {Path(p).name: sha256_bytes(data) for p, data in extra}, "runtime": runtime(), **doc}
     data = canonical(doc)
-    row = {"run_id": args.run_id, "jira": JIRA, "stage": stage, "started_at": started, "ended_at": now(),
+    row = {"run_id": args.run_id, "jira": jira, "stage": stage, "started_at": started, "ended_at": now(),
            "rules_sha": info["rules_sha"], "rules_commit": info["rules_commit"], "code_commit": commit,
            "inputs": doc.get("inputs"), "output_path": str(outputs[0]), "output_sha": sha256_bytes(data),
            "exit_code": stop.code if stop else 0,

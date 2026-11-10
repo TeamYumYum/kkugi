@@ -1,0 +1,28 @@
+# W09-b S7 신규 클래스 헤드 확장 학습(S15P31E101-436 플랜 2.7·2.9)
+# 434 최종 후보(A1-3:1 seed 42, w09a_a1_r31_w12_lr1e5.yaml)에서 시작한다(Q-436-8 A). 학습 매개변수는 그 팔과 같게 두고
+# init_extend_classes만 더했다. 기존 클래스 회귀를 줄이려고 434가 고른 설정을 바꾸지 않는다.
+# 데이터셋은 분할 v2에 AI Hub 242 신규 3클래스(N00001~N00003)를 더한 합본이다(datasets/aihub242_build.py compose).
+# 학습 매개변수는 첫 실행 전에 고정하고 결과를 본 뒤 고치지 않는다. 바꾸려면 새 파일을 쓴다.
+# 경로와 SHA(dataset_dir, image_root, dataset_labels_sha256, init_*, det_crop_source*)는 실행 때 --set으로 준다.
+# seed 반복은 --set seed=43으로만 바꾼다.
+name: w09b_s7_aihub242_a1r31_lr1e5
+model: convnext_base.clip_laion2b_augreg_ft_in12k_in1k_384
+pretrained: false
+img_size: 384
+epochs: 3
+batch_size: 128
+lr: 1.0e-5
+warmup_epochs: 0
+head_warmup_epochs: 0
+label_smoothing: 0.1
+exif_transpose: true
+num_workers: 12
+class_balance_power: 0.5
+seed: 42
+det_crop_prob: 0.25
+distill_weight: 0.0
+distill_temperature: 2.0
+arm_stop_permille: 10
+save_epoch_checkpoints: true
+torch_threads: 8
+init_extend_classes: true

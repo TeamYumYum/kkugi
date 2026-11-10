@@ -243,6 +243,41 @@ python -m datasets.d5_capture ... build --photos <D5 루트>/photos.jsonl --revi
 
 검증: `python -m pytest ml/datasets/tests/test_d5_capture.py -q`(합성 사진).
 
+## AI Hub 242 신규 클래스 합본 (`aihub242_build.py`, S15P31E101-436)
+
+AI Hub 242 "건강관리를 위한 음식 이미지"에서 1,017코드에 없는 신규 음식 사진을 가져와 분할 v2에 더한다(S7, W09-b).
+가져올 폴더는 `aihub242_mapping.csv`의 `adopt` 행이다. 결정은 폴더마다 표본 10장을 사람이 보고 정했고, 이유는 `reason` 열에 있다.
+지금 채택은 달걀후라이 → 계란후라이(`N00001`), 양상추샐러드·상추샐러드 → 그린샐러드(`N00002`), 사과(`N00003`)다.
+신규 코드는 `N` + 5자리 순번이고 이름 가나다순으로 붙인다(436 Q-436-7 A). 기존 클래스 이름과 같은 신규 이름은 거부한다.
+
+| 단계 | 하는 일 |
+| --- | --- |
+| `extract` | zip에서 채택 폴더의 jpg를 꺼내 원본 지문(봉인 식)과 작업본(EXIF 정방향, 긴 변 1024, JPEG 90, union과 같음)을 만든다. zip 안 이름은 UTF-8 표시가 없으면 CP949로 다시 디코드한다 |
+| `build` | 242 묶음(같은 SHA·정방향 픽셀·dHash 거리 4 이하)을 만든다. 클래스가 섞인 묶음, union 사진(분할 v2 전체, 평가 분할 포함)과 근접한 묶음, D5 학습 가능 지문과 근접한 묶음을 뺀다. 남은 묶음은 `assign_new_classes`로 클래스별 80/10/10을 받는다. train이 S7 하한(규칙 `stops.S7`) 미만인 이름은 뺀다. 분할 v2 동결 manifest의 묶음을 그대로 두고 242 묶음을 더한 후보 manifest를 쓴다 |
+| `freeze` | 원장에서 build → 차단 1회차 → 2회차(제거 0) 사슬을 확인한다. 차단에서 v2 묶음이 하나라도 빠졌으면 거부한다(코드 5) |
+| `compose` | 동결 manifest → 학습 데이터셋(`labels.csv`·`classes.json`·`stats.json`)과 사진 루트 `root/work1024/<코드>`(심볼릭 링크)를 만든다. test 묶음은 쓰지 않는다. 동결에서 빠진 이름은 `to_j`에 남긴다 |
+
+242 행에는 상자가 없어 전체 사진으로 학습·평가한다. 242에는 촬영 회차 정보가 없어서, 지문으로 묶이지 않은 같은 회차 사진이
+train과 val로 갈라질 수 있다. 그래서 신규 클래스 val 성능은 실제보다 높게 나올 수 있다.
+
+```bash
+cd ml
+python -m datasets.aihub242_build --ledger <원장> --run-id <ID> extract --zips-dir <242 zip 폴더> \
+  --existing-classes <union classes.json> --out <추출 폴더> --workers 8
+python -m datasets.aihub242_build --ledger <원장> --run-id <ID> build --rows <추출 폴더>/rows.jsonl --rows-sha <SHA> \
+  --v2-freeze datasets/splits/aihub-union-split-v2.freeze.json --v2-freeze-sha <SHA> --v2-manifest <v2 동결 manifest> \
+  --union-fingerprints <union_fingerprints_seal_v1.jsonl> --out <build 폴더>
+python -m guard.blocklist --manifest <build 폴더>/candidate.json ... --out block1.json --out-manifest m1.json  # 두 번
+python -m datasets.aihub242_build --ledger <원장> --run-id <ID> freeze --manifest m1.json --block-result block2.json \
+  --v2-freeze datasets/splits/aihub-union-split-v2.freeze.json --out <동결 기록> --approval-text-file <원문> --approval-ref <위치>
+python -m datasets.aihub242_build --ledger <원장> --run-id <ID> compose --freeze <동결 기록> --freeze-sha <SHA> \
+  --manifest m1.json --union-dir <union 빌드> --aihub242-dir <추출 폴더> --out <데이터셋 폴더>
+```
+
+동결 결과 `aihub-union-split-v2+aihub242-v1`(2026-11-10, `splits/aihub-union-split-v2-aihub242-v1.freeze.json`)는 다음과 같다.
+242 21,618장 중 union 근접 360묶음과 클래스 섞임 9묶음(1,311장)을 build가 뺐고, D6 지문과 같은 2묶음을 차단기가 뺐다.
+v2 묶음 426,781개는 그대로다. 신규 train·val·test는 N00001 4,573·566·571, N00002 6,190·774·777, N00003 5,445·699·710장이다.
+
 ## EXIF 방향 교정 v3 (S15P31E101-184)
 
 ```bash

@@ -194,6 +194,23 @@ python ml/training/train_classifier.py --config ml/training/configs/w09a_a1_r11_
     init_classes_json=<B run classes.json> det_crop_source=<crop_source.jsonl> "det_crop_source_sha256='<SHA>'"
 ```
 
+### 신규 클래스 헤드 확장 W09-b (S15P31E101-436)
+
+`init_extend_classes: true`이면 시작 가중치의 클래스가 학습 클래스의 앞부분과 같아야 한다. 뒤에 붙은 신규 클래스만큼
+분류 헤드를 늘리고, 기존 출력 행의 가중치·편향은 그대로 복사한다. 헤드가 아닌 텐서의 모양이 다르면 시작 전에 멈춘다.
+신규 코드(`N…`)는 정렬상 기존 코드 뒤에 오므로 순서가 유지된다. 이때 팔 중단 기준과 best.pt 선택은 기존 클래스 val만으로 한다.
+신규 클래스 val은 시작 가중치가 맞히지 못해 기준을 낮추기 때문이다. 전체 val은 `history.json`에 함께 남는다.
+
+설정은 `configs/w09b_s7_aihub242_a1r31_lr1e5.yaml`이고, 434 최종 팔 설정에 `init_extend_classes`만 더했다.
+판정 기준은 결과 전에 `configs/w09b_s7_criteria.json`에 고정했다. 평가와 판정 도구는 다음과 같다.
+
+- `python -m training.w09b.eval_new`: 신규 클래스 val의 이름별 Top1·Top5·n과 표본 부족 표시. 정답 상자가 없어 전체 사진을 넣는다.
+- `python -m training.w09b.s7_judge --criteria configs/w09b_s7_criteria.json --criteria-sha <SHA> --baseline <시작 가중치 v2 val 평가>
+  --candidate <후보 v2 val 평가> --new <후보 신규 평가>`: 기존 클래스 회귀(v2 val, 시작 가중치 대비 하락 상한)와 신규 클래스
+  하한을 정수로 판정한다. 기준 SHA, 시작 가중치 평가 SHA, 평가 입력·모델 일치를 대조한다.
+
+2026-11-10 결과: seed 42·43 모두 판정 통과다. seed 42의 v2 val은 gt_top1 12,007/13,971(기준선 11,997), det_top5 11,745/12,237(11,746)이다. 신규 Top1은 계란후라이 554/566, 그린샐러드 773/774, 사과 699/699다. 신규 val은 같은 242 원천에서 나왔으므로, 실제 사용자 사진 성능은 따로 확인해야 한다.
+
 할 일: 이전 `split.json` 이어받기(데이터셋 v2), 평가·게이트 연결(S15P31E101-87), 등록(S15P31E101-88).
 
 교정된 396종 재학습: `python ml/training/train_classifier.py --config ml/training/configs/convnext_t_384_v3.yaml --out C:/aihub/runs`.

@@ -1,0 +1,24 @@
+{
+ "version": 1,
+ "jira": "S15P31E101-436",
+ "stage": "S7",
+ "fixed_before_results": "2026-11-10 KST. S7 학습·평가를 한 번도 돌리기 전에 커밋한다. 결과를 본 뒤 바꾸지 않는다.",
+ "note": "Q-436-9 A는 이 기준을 g2-rules.json의 S7 키로 두기로 했다. 그 가드 변경은 가드 담당 후속 업무로 남기고, 이번 S7은 같은 값을 이 파일에 결과 전에 고정한다(436 플랜 7장 2026-11-10 행).",
+ "precision": "FP",
+ "baseline": {
+  "name": "434 최종 후보 A1-3:1 seed 42 FP(torch, best.pt), v2 val",
+  "run": "434-s4-a1r31lr5ev-20261106a",
+  "path": "~/runs/S15P31E101-427/434-s4-20261105/a1r31-lr1e5-fp.json",
+  "eval_sha256": "806ffa06a8bd3c52b103281352fd8e3eede95126523b583f525fa9bbac0f9351"
+ },
+ "regression": {
+  "existing396_top1": 5,
+  "det_top5": 5,
+  "gt_top5": 5,
+  "gt_top1": 5
+ },
+ "new_classes": {
+  "min_top1_permille": 700
+ },
+ "selection": "seed 42 실행 하나만 후보로 판정한다. seed 43은 변동 보고용이고 후보를 바꾸지 않는다."
+}
