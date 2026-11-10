@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.workout.infrastructure;
 
+import com.ssafy.kkugi.domain.workout.model.CurrentPersonalRecord;
 import com.ssafy.kkugi.domain.workout.model.PersonalRecord;
 import com.ssafy.kkugi.domain.workout.model.PersonalRecordJudge;
 import com.ssafy.kkugi.domain.workout.model.PersonalRecordRepository;
@@ -55,6 +56,47 @@ public class PersonalRecordRepositoryImpl implements PersonalRecordRepository {
                                         rs.getLong("exercise_id"), rs.getInt("reps")),
                                 rs.getBigDecimal("weight_kg")),
                 arguments.toArray());
+    }
+
+    /**
+     * 횟수마다 최대 무게 한 줄을 읽는다. 조회라 잠금을 걸지 않는다. 저장 경로의 {@code for update}는 판정과 삽입 사이를 막으려는 것이라 여기서는 흉내
+     * 내지 않는다.
+     *
+     * <p>{@code kind}로 거르지 않는다. 기준선도 그 횟수에서 가장 무거우면 현재 PR이기 때문이다. 유일 제약이 {@code (member_id,
+     * exercise_id, reps, weight_kg)}라 횟수마다 최대 무게 행은 하나다.
+     */
+    @Override
+    public List<CurrentPersonalRecord> findCurrentRecords(long memberId, long exerciseId) {
+        return jdbc.query(
+                "select p.reps, p.weight_kg, p.kind, p.achieved_at from personal_record p"
+                        + " join (select reps, max(weight_kg) as weight_kg from personal_record"
+                        + "       where member_id = ? and exercise_id = ? group by reps) best"
+                        + "   on best.reps = p.reps and best.weight_kg = p.weight_kg"
+                        + " where p.member_id = ? and p.exercise_id = ?"
+                        + " order by p.reps",
+                (rs, row) ->
+                        new CurrentPersonalRecord(
+                                rs.getInt("reps"),
+                                rs.getBigDecimal("weight_kg"),
+                                PersonalRecord.Kind.valueOf(rs.getString("kind")),
+                                rs.getTimestamp("achieved_at").toLocalDateTime()),
+                memberId,
+                exerciseId,
+                memberId,
+                exerciseId);
+    }
+
+    /** 기준선은 PR이 아니므로 {@code kind='RECORD'}만 센다(Q-GROWTH-07). 종목과 반복 횟수는 가리지 않는다. */
+    @Override
+    public long countRecordsOwnedBy(long memberId) {
+        Long count =
+                jdbc.queryForObject(
+                        "select count(*) from personal_record"
+                                + " where member_id = ? and kind = ?",
+                        Long.class,
+                        memberId,
+                        PersonalRecord.Kind.RECORD.name());
+        return count == null ? 0L : count;
     }
 
     @Override
