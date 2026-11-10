@@ -29,6 +29,8 @@ class FakeHomeRepository(
     var recalcPendingError: Exception? = null,
     var reportWeek: java.time.LocalDate? = null,
     var reportWeekError: Exception? = null,
+    var unreadCount: Long = 0,
+    var unreadError: Exception? = null,
 ) : HomeRepository {
     /** [loadStreaks]가 불린 횟수 */
     var calls: Int = 0
@@ -51,6 +53,11 @@ class FakeHomeRepository(
     override suspend fun loadLatestReportWeek(): java.time.LocalDate? {
         reportWeekError?.let { throw it }
         return reportWeek
+    }
+
+    override suspend fun loadUnreadNotificationCount(): Long {
+        unreadError?.let { throw it }
+        return unreadCount
     }
 
     override suspend fun loadStreaks(): HomeStreaks {

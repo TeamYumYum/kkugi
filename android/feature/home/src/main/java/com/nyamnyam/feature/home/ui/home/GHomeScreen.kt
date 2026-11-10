@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -60,6 +62,7 @@ import com.nyamnyam.designsystem.g.GCallout
 import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GFlame
 import com.nyamnyam.designsystem.g.GIcon
+import com.nyamnyam.designsystem.g.GIconButton
 import com.nyamnyam.designsystem.g.GOfflineBanner
 import com.nyamnyam.designsystem.g.GSheet
 import com.nyamnyam.designsystem.g.GText
@@ -79,6 +82,7 @@ import kotlin.math.roundToInt
  * @param onOpenDietStreak 상단 "N일차"와 식단 카드. H3 스트릭 시트(S15P31E101-602)가 생기면 바뀐다
  * @param onOpenGrowth 뱃지 카드. 홈에서 성장 길로 가는 입구다
  * @param onOpenWeeklyReport 시트 머리줄의 "지난주 리포트". 최신 리포트의 주 시작일을 넘긴다
+ * @param onOpenNotifications 상단 줄 종 아이콘. 알림함(H4)을 연다(S15P31E101-615)
  * @param clock 한국 시간 오늘과 지금 시. 말풍선 시간대와 뱃지 받은 날에 쓴다. 테스트가 고정한다
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,6 +98,7 @@ fun GHomeScreen(
     onLastMeal: (HomeLastMealFood) -> Unit = {},
     onOpenTargetCalorie: (() -> Unit)? = null,
     onOpenWeeklyReport: (LocalDate) -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
     clock: Clock = Clock.systemUTC(),
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -149,6 +154,7 @@ fun GHomeScreen(
                             }
                         },
                         onOpenDietStreak = onOpenDietStreak,
+                        onOpenNotifications = onOpenNotifications,
                         onOpenDevMenu = actions.onOpenDevMenu,
                         onExpandedTop = { expandedTop = it },
                         covered = expanded,
@@ -207,6 +213,7 @@ private fun GHomeTop(
     bubble: HomeBubble?,
     onBubble: (HomeBubble) -> Unit,
     onOpenDietStreak: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onOpenDevMenu: (() -> Unit)?,
     onExpandedTop: (Int) -> Unit,
     covered: Boolean = false,
@@ -246,6 +253,8 @@ private fun GHomeTop(
                             GIcon("chev", null, Modifier.size(GTheme.spacing.medium), tint = GTheme.colors.muted)
                         }
                     }
+                    Spacer(Modifier.weight(1f))
+                    GHomeBell(state.unreadNotificationCount > 0, onOpenNotifications)
                 }
                 if (state.isOffline) {
                     GOfflineBanner(Modifier.fillMaxWidth(), message = HomeTexts.offlineSceneBanner(state.offlineSince))
@@ -266,6 +275,27 @@ private fun GHomeTop(
                 if (!covered) bubble?.let { GHomeBubble(it, onBubble, Modifier.align(Alignment.End).padding(top = GTheme.spacing.small)) }
                 Spacer(Modifier.height(LANDSCAPE_MIN))
             }
+        }
+    }
+}
+
+/** 상단 줄 오른쪽 종 아이콘(시안 H1). 안 읽은 알림이 있으면 오른쪽 위에 분홍 점을 둔다(S15P31E101-615 D4) */
+@Composable
+private fun GHomeBell(
+    hasUnread: Boolean,
+    onClick: () -> Unit,
+) {
+    Box {
+        GIconButton("bell", HomeTexts.notificationBell(hasUnread), onClick, tint = GTheme.colors.muted)
+        if (hasUnread) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(GTheme.spacing.small)
+                    .size(BELL_DOT)
+                    .clip(CircleShape)
+                    .background(GTheme.colors.pink),
+            )
         }
     }
 }
@@ -381,3 +411,6 @@ private val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
 
 /** 꾸기와 중경이 서는 장면 아래쪽 최소 높이. 꾸기(140dp)와 땅·중경이 글자에 가리지 않는 높이다 */
 private val LANDSCAPE_MIN = 220.dp
+
+/** 종 아이콘의 안 읽음 점 지름(시안 H1의 7px) */
+private val BELL_DOT = 7.dp

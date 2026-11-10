@@ -103,6 +103,9 @@ internal object HomeTexts {
     /** 디버그 빌드에서 로고를 길게 누르면 여는 개발 메뉴의 낭독 이름(D10) */
     const val DEV_MENU = "개발 메뉴 열기"
 
+    /** 상단 줄 종 아이콘의 낭독(S15P31E101-615 D4). 안 읽은 알림이 있으면 덧붙인다 */
+    fun notificationBell(hasUnread: Boolean): String = if (hasUnread) "알림, 안 읽은 알림 있음" else "알림"
+
     /** 식단 스트릭 값. 0일이면 "오늘 시작"이다. */
     fun dietStreakValue(days: Int): String = if (days > 0) "${days}일째" else "오늘 시작"
 

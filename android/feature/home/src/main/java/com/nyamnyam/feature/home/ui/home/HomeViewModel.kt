@@ -47,6 +47,7 @@ class HomeViewModel
         private var lastMealJob: Job? = null
         private var recalcJob: Job? = null
         private var reportJob: Job? = null
+        private var unreadJob: Job? = null
 
         /** 만들어진 직후의 첫 RESUME은 [init]의 첫 불러오기와 겹치므로 건너뛴다 */
         private var resumedOnce = false
@@ -120,6 +121,20 @@ class HomeViewModel
             loadLastMeal()
             loadRecalcPending()
             loadLatestReportWeek()
+            loadUnreadNotificationCount()
+        }
+
+        /**
+         * 종 아이콘의 안 읽은 알림 수. 알림함에서 돌아오면 화면 복귀로 다시 읽어 점을 맞춘다.
+         * 실패하면 점을 숨기고 홈 오류로 번지지 않는다(S15P31E101-615 D5)
+         */
+        private fun loadUnreadNotificationCount() {
+            if (unreadJob?.isActive == true) return
+            unreadJob =
+                viewModelScope.launch {
+                    val count = (fetch { repository.loadUnreadNotificationCount() } as? Fetch.Loaded)?.value ?: 0
+                    _uiState.update { it.copy(unreadNotificationCount = count) }
+                }
         }
 
         /** 지난주 리포트 링크의 주. 실패하면 마지막 값을 두고 홈 오류로 번지지 않는다(S15P31E101-601 D9) */
