@@ -1,0 +1,42 @@
+{
+ "approval_ref": "plans/S15P31E101-436.md 7장 2026-11-09 436 자동 진행 위임 행",
+ "block_result_sha256": "5164e27b6dee67e80adf9ec05bb3e181e581939e056889829c92f155481458ae",
+ "bundles": 446298,
+ "generator": {
+  "commit": "bae01e429092a678b9c6d1f8fae49886355cfde5",
+  "script": "ml/datasets/aihub242_build.py",
+  "sha256": "67eccc30e8f22dcb9087dc2de3bc5e1738bfec235a6e09e8b532f59227bb5ad2"
+ },
+ "images": 919619,
+ "inputs": {
+  "rows": "a9ce9242ebb221d355302ee52c18fa28f73eb4917a08dcca3a57dd704d1021cd",
+  "union_fingerprints": "12929fdc2d9984d9fd81a0d4d4556145a30501ed90ab2983da545eef2ff6fc75",
+  "v2_freeze": "f9f5ecf7de49b51f67033add37c5d9a5977d47e82e20d227e50ef0d7b9ed92c4",
+  "v2_labels_csv": "e34a7b5e1e2fbe30f6a697064a0892f7c2f95226d915706946f874c5c6bd3e64",
+  "v2_manifest": "d3fea79a3efed92677f6ffd287fcf6742e754264bce1bc66be299de0146fe085"
+ },
+ "manifest_sha256": "6fa12fc094bc165710c4f284832316cba69f13d34adbd5529b098034df24505b",
+ "new_classes": {
+  "N00001": {
+   "bundles": 5609,
+   "test": 571,
+   "train": 4573,
+   "val": 566
+  },
+  "N00002": {
+   "bundles": 7555,
+   "test": 777,
+   "train": 6190,
+   "val": 774
+  },
+  "N00003": {
+   "bundles": 6353,
+   "test": 710,
+   "train": 5445,
+   "val": 699
+  }
+ },
+ "rules_sha256": "8001b127a227c11ca55e84e98439de8f76bf769c167751a2c6c9d4bbbc9b4d59",
+ "split_version": "aihub-union-split-v2+aihub242-v1",
+ "v2_split_version": "aihub-union-split-v2"
+}

@@ -80,6 +80,7 @@ DEFAULTS: dict = {
     "init_checkpoint": None,       # 시작 가중치(best.pt). SHA와 그 run의 classes.json이 함께 필요하다
     "init_checkpoint_sha256": None,
     "init_classes_json": None,
+    "init_extend_classes": False,  # W09-b(436): 시작 가중치 클래스 뒤에 신규 클래스를 붙여 헤드를 늘린다. 기존 행은 그대로 복사한다
     "det_crop_source": None,       # crop_source.jsonl(탐지 상자 대응 결과)
     "det_crop_source_sha256": None,
     "det_crop_prob": 0.0,          # 대응 상자가 있는 train 행이 탐지 크롭을 쓸 확률. 정답:탐지 1:1은 0.5, 3:1은 0.25
@@ -167,6 +168,10 @@ def validate_w09a(cfg: dict) -> None:
         need("dataset_labels_sha256")
     if cfg["init_checkpoint"]:
         need("init_checkpoint", "init_checkpoint_sha256", "init_classes_json")
+    if not isinstance(cfg["init_extend_classes"], bool):
+        raise ConfigError(f"init_extend_classes는 true·false다: {cfg['init_extend_classes']!r}")
+    if cfg["init_extend_classes"] and not cfg["init_checkpoint"]:
+        raise ConfigError("init_extend_classes는 시작 가중치(init_checkpoint)가 있어야 한다")
     prob = float(cfg["det_crop_prob"])
     if not 0.0 <= prob <= 1.0:
         raise ConfigError(f"det_crop_prob는 0과 1 사이여야 한다: {prob}")
@@ -592,16 +597,48 @@ def train(cfg: dict, out_root: Path) -> dict | None:
 
 
 def make_model(cfg: dict, codes: list[str]) -> nn.Module:
-    """학생 모델. 시작 가중치가 있으면 클래스 순서와 SHA를 대조한 뒤 그대로 싣는다(헤드 포함, strict)."""
+    """학생 모델. 시작 가중치가 있으면 클래스 순서와 SHA를 대조한 뒤 그대로 싣는다(헤드 포함, strict).
+
+    `init_extend_classes`면 시작 가중치 클래스가 학습 클래스의 앞부분과 같아야 하고, 뒤에 붙은 신규 클래스만큼 분류 헤드를
+    늘린다(436 T15). 기존 출력 행의 가중치·편향은 그대로 복사하고, 신규 행은 timm 기본 초기화(seed 고정)를 둔다.
+    """
     import timm
 
     model = timm.create_model(cfg["model"], pretrained=cfg.get("pretrained", True), num_classes=len(codes))
     if cfg["init_checkpoint"]:
-        if class_codes(cfg["init_classes_json"]) != codes:
+        init_codes = class_codes(cfg["init_classes_json"])
+        if cfg.get("init_extend_classes"):
+            if len(init_codes) >= len(codes) or codes[:len(init_codes)] != init_codes:
+                raise ConfigError("시작 가중치의 classes.json 순서가 학습 클래스의 앞부분과 다르거나 신규 클래스가 없다")
+        elif init_codes != codes:
             raise ConfigError("시작 가중치의 classes.json 순서가 학습 클래스와 다르다")
         ckpt = pinned(cfg["init_checkpoint"], cfg["init_checkpoint_sha256"], "시작 가중치")
-        model.load_state_dict(torch.load(ckpt, map_location="cpu", weights_only=True))
+        state = torch.load(ckpt, map_location="cpu", weights_only=True)
+        if cfg.get("init_extend_classes"):
+            state = extend_head(model, state, len(init_codes), len(codes))
+        model.load_state_dict(state)
     return model
+
+
+def extend_head(model: nn.Module, state: dict, n_old: int, n_new: int) -> dict:
+    """분류 헤드 텐서만 첫 차원을 n_old → n_new로 늘린 state를 돌려준다. 다른 텐서의 모양이 다르면 거부한다."""
+    head = model.pretrained_cfg.get("classifier") if hasattr(model, "pretrained_cfg") else None
+    if not head:
+        raise ConfigError("모델의 분류 헤드 이름을 알 수 없다(pretrained_cfg.classifier)")
+    current = model.state_dict()
+    out, grown = dict(state), []
+    for k, v in state.items():
+        if k not in current or current[k].shape == v.shape:
+            continue
+        if not k.startswith(head + ".") or v.shape[0] != n_old or current[k].shape[0] != n_new or v.shape[1:] != current[k].shape[1:]:
+            raise ConfigError(f"헤드가 아닌 텐서의 모양이 다르다: {k} {tuple(v.shape)} → {tuple(current[k].shape)}")
+        new = current[k].clone()
+        new[:n_old] = v
+        out[k] = new
+        grown.append(k)
+    if not grown:
+        raise ConfigError("늘릴 분류 헤드 텐서가 없다")
+    return out
 
 
 def _train(cfg: dict, out_root: Path, d: Dist, device: torch.device) -> dict | None:
@@ -698,6 +735,13 @@ def _train(cfg: dict, out_root: Path, d: Dist, device: torch.device) -> dict | N
     # 분할 v2 변환기 출력에는 test 행이 없다(평가 사진은 학습 도구가 받지 않는다). 그때는 test 평가를 건너뛴다
     has_test = bool(by_split["test"])
     val_loader = mk("val", False) if d.main else None
+    # 헤드 확장(436 리뷰 F1): 팔 중단과 best.pt 선택은 기존 클래스 val만 본다. 신규 클래스 val은 시작 가중치가 0점이라
+    # 섞으면 기준이 낮아져 기존 클래스 회귀로 멈추지 못한다. 전체 val은 기록만 한다
+    sel_loader = val_loader
+    if cfg["init_extend_classes"] and d.main:
+        init_set = set(class_codes(cfg["init_classes_json"]))
+        by_split["val_sel"] = [r for r in by_split["val"] if r.code in init_set]
+        sel_loader = mk("val_sel", False)
     test_loader = mk("test", False) if d.main and has_test else None
 
     def wrap() -> nn.Module:
@@ -718,7 +762,7 @@ def _train(cfg: dict, out_root: Path, d: Dist, device: torch.device) -> dict | N
     a0, stopped = None, None
     if cfg["arm_stop_permille"] is not None and d.main:
         # 시작 가중치 그대로의 val top-1이 팔 중단 기준(A0 FP)이다. 같은 loader라 분모가 같다
-        ev0 = evaluate(model, val_loader, device, amp)
+        ev0 = evaluate(model, sel_loader, device, amp)
         a0 = {"correct": ev0["correct1"], "n": ev0["n"], "top1": ev0["top1"]}
         log.info("시작 가중치 val top1 %.4f (%d/%d)", ev0["top1"], ev0["correct1"], ev0["n"])
     if cfg["arm_stop_permille"] is not None:
@@ -760,6 +804,9 @@ def _train(cfg: dict, out_root: Path, d: Dist, device: torch.device) -> dict | N
             ev = evaluate(model, val_loader, device, amp)
             rec.update({"val_top1": ev["top1"], "val_top5": ev["top5"]})
             rec["val_correct1"], rec["val_n"] = ev["correct1"], ev["n"]
+            if sel_loader is not val_loader:
+                ev = evaluate(model, sel_loader, device, amp)
+                rec.update({"val_existing_top1": ev["top1"], "val_existing_correct1": ev["correct1"], "val_existing_n": ev["n"]})
             if ev["top1"] > best["top1"]:
                 best = {"top1": ev["top1"], "epoch": epoch}
                 torch.save(model.state_dict(), out / "best.pt")
@@ -804,7 +851,8 @@ def _train(cfg: dict, out_root: Path, d: Dist, device: torch.device) -> dict | N
               "test_n": test["n"], "test_input": "label-box crop + margin", "onnx_max_abs_diff": onnx_diff,
               "elapsed_min": round((time.time() - t_start) / 60, 1), "confusion_top20": confusion, "dataset_version": dataset_version,
               "world_size": d.world_size, "global_batch_size": cfg["batch_size"] * d.world_size,
-              "a0_val": a0, "stopped": stopped, "pins": pins, "runtime": runtime}
+              "a0_val": a0, "stopped": stopped, "pins": pins, "runtime": runtime,
+              "init_new_codes": codes[len(class_codes(cfg["init_classes_json"])):] if cfg["init_extend_classes"] else []}
     (out / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     log.info("완료: val top1 %.4f (epoch %d) | test top1 %s top5 %s | onnx diff %.2e | %.1f분",
              best["top1"], best["epoch"], test["top1"], test["top5"], onnx_diff, result["elapsed_min"])
