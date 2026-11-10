@@ -17,6 +17,7 @@ import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -83,7 +84,9 @@ internal fun HomeWalkingScene(
     val moving = walking && !animationsOff && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
     val motion = rememberGardenMotion(moving, sleeping, cheer)
     val garden = ImageBitmap.imageResource(R.drawable.kkugi_garden_bg)
-    Box(modifier.fillMaxSize().clipToBounds()) {
+    BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
+        // 배경 원본의 길 중심에 맞춰 화면 높이가 달라도 발과 그림자가 길 위에 놓이게 한다.
+        val walkerBottom = maxHeight * GARDEN_HEIGHT * (1f - GARDEN_PATH_CENTER)
         Canvas(Modifier.fillMaxSize()) {
             val height = ceil(size.height * GARDEN_HEIGHT).toInt()
             // 한 벌이 장면보다 좁지 않게 해 두 벌만으로도 빈틈을 막는다.
@@ -98,7 +101,7 @@ internal fun HomeWalkingScene(
             drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = .78f), .65f to Color.Transparent))
         }
         Box(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = WALKER_BOTTOM).size(WALKER_SIZE),
+            Modifier.align(Alignment.BottomCenter).padding(bottom = walkerBottom).size(WALKER_SIZE),
         ) {
             Canvas(Modifier.align(Alignment.BottomCenter).offset(y = 3.dp).size(WALKER_SIZE, 10.dp)) {
                 val width = size.width * SHADOW_WIDTH
@@ -277,10 +280,10 @@ private fun rememberAnimationsOff(): Boolean {
 }
 
 private val WALKER_SIZE = 140.dp
-private val WALKER_BOTTOM = 30.dp
 private val SHADOW = Color(0x211F2328)
 private const val SHADOW_WIDTH = .51f
 private const val GARDEN_HEIGHT = 1.4f
+private const val GARDEN_PATH_CENTER = .8f
 private const val GARDEN_MS = 20_000
 private const val JUMP_UP_MS = 180
 private const val JUMP_DOWN_MS = 240
