@@ -209,6 +209,7 @@ private fun NyamNavGraph(
                 onOpenWorkoutStreak = { navController.navigateFrom(entry, StreakDetailNavigation.WORKOUT_ROUTE) },
                 onOpenGrowth = { navController.navigateFrom(entry, "growth-home") },
                 onOpenTargetCalorie = { navController.navigateFrom(entry, TARGET_CALORIE_ROUTE) },
+                onOpenWeeklyReport = { week -> navController.navigateFrom(entry, WeeklyReportNavigation.route(week.toString())) },
                 onCaptureActionChanged = onHomeCaptureActionChanged,
                 onLastMeal = { food ->
                     val n = food.nutritionPer100g

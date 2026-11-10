@@ -28,8 +28,8 @@ ADR-0033은 제안 상태이므로 팀 채택 기록은 확인 필요다.
 | S3 | 건강 목표 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/onboarding/GOnboardingScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/onboarding/GOnboardingScreen.kt) | 이관 | 실제 건강 목표 선택을 사용한다. | Member 관리자 |
 | S4 | 신체 정보 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/onboarding/GOnboardingScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/onboarding/GOnboardingScreen.kt) | 이관 | 출생연도 대신 생년월일을 받는다. 활동량을 포함하며 입력 시트는 스크롤된다. | Member 관리자 |
 | S5 | 꾸기와 첫 만남 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/onboarding/GOnboardingScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/onboarding/GOnboardingScreen.kt) | 일부 이관 | 예시 스트릭 숫자를 숨긴다. 서버 목표가 오기 전에는 계산 중으로 표시한다. | Member 관리자 |
-| H1 | 홈 | [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt) | 일부 이관 | Canvas 풍경과 캐릭터를 쓴다. 알림 아이콘·미확인 점을 숨긴다. 기존 촬영 버튼도 유지한다. | 확인 필요 |
-| H2 | 홈 · 요약 펼침 | [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt) | 일부 이관 | 버튼으로 펼친다. 새 뱃지·지난주 리포트·최근 운동일을 숨긴다. 목표 미설정·조회 실패이면 운동 횟수도 숨긴다. | 확인 필요 |
+| H1 | 홈 | [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt) | 일부 이관 | 걷는 장면을 `HomeWalkingScene`의 Canvas로 그린다(생성 영상으로 교체 예정). 촬영은 탭바 가운데 버튼만 쓴다. 말풍선은 마지막 끼니 추천이 있으면 추천, 없으면 상황별 준비 문구다. 알림 아이콘은 H4(S15P31E101-603)까지 숨긴다. N일차는 H3(602)까지 식단 스트릭 상세로 간다(S15P31E101-601). | 확인 필요 |
+| H2 | 홈 · 요약 펼침 | [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt) | 일부 이관 | 끌어올리거나 머리줄을 눌러 펼친다. 뱃지 카드는 최근 7일 안에 받은 뱃지가 없으면 받은 개수를 보인다. 칼로리 기록 시각과 최근 운동일은 데이터가 없어 숨긴다. 지난주 리포트는 리포트가 있을 때만 보인다(S15P31E101-601). | 확인 필요 |
 | H3 | 스트릭 시트 | [android/feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/streakdetail/GStreakDetailScreen.kt](feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/streakdetail/GStreakDetailScreen.kt) | 일부 이관 | 시트 대신 상세 화면이다. 다음 식단 뱃지만 표시한다. 운동의 남은 일수는 추정하지 않는다. | Growth 관리자 |
 | H4 | 알림 | 없음 | 미이관 | 알림함 API가 없다. 진입도 숨긴다. OS 권한 안내와는 별개다. | Member 관리자·Meal 관리자·Coaching 관리자 |
 | M1 | 촬영 | [android/feature/meal/src/main/java/com/nyamnyam/feature/meal/ui/mealphoto/GMealPhotoScreen.kt](feature/meal/src/main/java/com/nyamnyam/feature/meal/ui/mealphoto/GMealPhotoScreen.kt) | 일부 이관 | 시스템 카메라·앨범을 사용한다. 내부 뷰파인더·플래시는 제공하지 않는다. 사진 보내기 단계를 유지한다. | Meal 관리자 |
@@ -60,8 +60,8 @@ ADR-0033은 제안 상태이므로 팀 채택 기록은 확인 필요다.
 | Y2 | 프로필 고치기 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/profile/GProfileScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/profile/GProfileScreen.kt) | 이관 | 아바타·성별·생년월일·활동량 편집을 보존한다. 현재 체중 조회와 체중 기록 진입을 제공한다. | Member 관리자 |
 | Y3 | 목표 다시 계산 | 없음 | 미이관 | 재계산 선택 시트는 아직 없다. 기존 선택 API 연결과 새 목표 미리보기 계약을 구별해야 한다. | Coaching 관리자·확인 필요(홈 연결) |
 | Y4 | 탈퇴 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/withdrawal/GWithdrawalScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/withdrawal/GWithdrawalScreen.kt) | 이관 | 현행 보관 안내와 별도 탈퇴 재확인을 유지한다. | Member 관리자 |
-| E1 | 오프라인 홈 | [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt) | 이관 | 실제 마지막 조회 시각만 쓴다. 예시 시각은 넣지 않는다. 오프라인 촬영 차단을 유지한다. | 확인 필요 |
-| E2 | 일반 오류 | [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt) | 이관 | 오류 화면은 스크롤된다. 홈으로는 오류를 닫고 다시 조회한다. 확인되지 않은 기록 보존은 단정하지 않는다. | 확인 필요 |
+| E1 | 오프라인 홈 | [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt) | 이관 | `GOfflineBanner`에 실제 마지막 조회 시각만 쓴다. 장면을 멈추고 잠든 꾸기를 보이며 말풍선을 숨긴다. 오프라인 촬영 차단을 유지한다. | 확인 필요 |
+| E2 | 일반 오류 | [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt) | 이관 | 오류 화면은 스크롤되고 버튼은 아래에 둔다. 홈으로는 오류를 닫고 다시 조회한다. | 확인 필요 |
 | R1 | 루틴 고르기 | 없음 | 제외 | 워치 화면은 ADR-0031에 따라 제공하지 않는다. | Workout 관리자 |
 | R2 | 세트 | 없음 | 제외 | 워치 화면은 ADR-0031에 따라 제공하지 않는다. | Workout 관리자 |
 | R3 | 휴식 | 없음 | 제외 | 워치 화면은 ADR-0031에 따라 제공하지 않는다. | Workout 관리자 |
@@ -143,7 +143,7 @@ S15P31E101-301의 확인·재표시 정책을 유지한 상태로 외형을 G로
 | [android/feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/coachinghome/GCoachingHomeScreen.kt](feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/coachinghome/GCoachingHomeScreen.kt)의 인라인 로딩·빈 상태 | GLoadingState·GEmptyState | 미지원 코칭 기능을 완성된 것으로 표시하지 않는다. |
 | [android/feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt](feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt)의 조회 실패·빈 목록 | GErrorState·GEmptyState | 재시도와 입력 오류를 구별한다. |
 | [android/feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/badges/GBadgeCollectionScreen.kt](feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/badges/GBadgeCollectionScreen.kt)의 로딩·오류·빈 목록 | GLoadingState·GErrorState·GEmptyState | 서버 이름과 재시도를 유지한다. |
-| [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt)의 GHomeError·오프라인 안내 | GErrorState·GOfflineBanner | 실제 시각·홈 복귀·촬영 차단을 유지한다. |
+| [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt)의 GHomeError | GErrorState | 홈 복귀와 아래 버튼 배치를 유지한다. 오프라인 안내는 S15P31E101-601에서 GOfflineBanner로 바꿨다. |
 
 ## 4. 기존 코드 정리 안내(U8)
 

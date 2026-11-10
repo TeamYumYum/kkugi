@@ -16,6 +16,7 @@ import com.nyamnyam.designsystem.component.KkugiSnackbarVisuals
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.home.data.model.HomeLastMealFood
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /**
  * ViewModel 상태를 생명주기에 맞춰 수집해 [GHomeScreen]에 넘기고, 일회성 이벤트(촬영 이동, 안내)를 처리한다.
@@ -23,7 +24,8 @@ import kotlinx.coroutines.launch
  * ViewModel은 Hilt가 만든다(hiltViewModel, ADR-06). :app의 내비게이션 그래프가 이 Route를 홈 탭 경로에 등록한다(ADR-0028).
  *
  * @param onCapture 촬영 버튼을 눌렀고 기록할 수 있을 때. :app이 식사 사진 화면을 연다(D8, S15P31E101-209)
- * @param onOpenDevMenu 앱바 로고를 길게 눌렀을 때. null이면 길게 누르기를 달지 않는다. :app이 디버그 빌드에서만 넘긴다(D10)
+ * @param onOpenDevMenu 상단 "N일차" 줄을 길게 눌렀을 때. null이면 길게 누르기를 달지 않는다. :app이 디버그 빌드에서만 넘긴다(D10)
+ * @param onOpenWeeklyReport 요약 시트의 "지난주 리포트". 최신 리포트의 주 시작일을 넘긴다(S15P31E101-601)
  */
 @Composable
 fun HomeRoute(
@@ -36,6 +38,7 @@ fun HomeRoute(
     onOpenGrowth: () -> Unit = {},
     onLastMeal: (HomeLastMealFood) -> Unit = {},
     onOpenTargetCalorie: (() -> Unit)? = null,
+    onOpenWeeklyReport: (LocalDate) -> Unit = {},
     onCaptureActionChanged: ((() -> Unit)?, Boolean) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -82,6 +85,7 @@ fun HomeRoute(
             onOpenGrowth = onOpenGrowth,
             onLastMeal = onLastMeal,
             onOpenTargetCalorie = onOpenTargetCalorie,
+            onOpenWeeklyReport = onOpenWeeklyReport,
         )
     }
 }

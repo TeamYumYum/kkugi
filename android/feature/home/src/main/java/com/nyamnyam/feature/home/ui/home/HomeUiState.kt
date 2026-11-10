@@ -6,6 +6,7 @@ import com.nyamnyam.feature.home.data.model.HomeStreaks
 import com.nyamnyam.feature.home.data.model.HomeWorkoutWeek
 import com.nyamnyam.feature.home.data.model.TodayCalorie
 import java.time.Instant
+import java.time.LocalDate
 
 /**
  * [HomeScreen]이 그리는 불변 상태(플랜 S15P31E101-194 D4).
@@ -35,6 +36,8 @@ data class HomeUiState(
     val lastMeal: HomeLastMeal? = null,
     /** 프로필이 바뀌어 다시 계산할지 묻는 중이다. 칼로리 카드에 안내하고, 누르면 목표 칼로리 화면으로 간다(S15P31E101-577) */
     val recalcPending: Boolean = false,
+    /** 가장 최근 주간 리포트의 주 시작일. 있을 때만 요약 시트에 "지난주 리포트" 링크를 보인다(S15P31E101-601 D9) */
+    val latestReportWeek: LocalDate? = null,
 ) {
     /**
      * 오프라인 배너의 기준 시각. 오프라인이고 마지막 값이 있을 때만 있다. 값이 없으면 배너는 연결 없음 안내를 보인다.

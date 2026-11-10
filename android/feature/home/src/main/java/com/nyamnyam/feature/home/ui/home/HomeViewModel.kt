@@ -46,6 +46,7 @@ class HomeViewModel
         private var weekJob: Job? = null
         private var lastMealJob: Job? = null
         private var recalcJob: Job? = null
+        private var reportJob: Job? = null
 
         /** 만들어진 직후의 첫 RESUME은 [init]의 첫 불러오기와 겹치므로 건너뛴다 */
         private var resumedOnce = false
@@ -118,6 +119,17 @@ class HomeViewModel
             loadWeek()
             loadLastMeal()
             loadRecalcPending()
+            loadLatestReportWeek()
+        }
+
+        /** 지난주 리포트 링크의 주. 실패하면 마지막 값을 두고 홈 오류로 번지지 않는다(S15P31E101-601 D9) */
+        private fun loadLatestReportWeek() {
+            if (reportJob?.isActive == true) return
+            reportJob =
+                viewModelScope.launch {
+                    val result = fetch { repository.loadLatestReportWeek() } as? Fetch.Loaded ?: return@launch
+                    _uiState.update { it.copy(latestReportWeek = result.value) }
+                }
         }
 
         /** 재계산 대기 여부. 실패하면 마지막 값을 두고 홈의 다른 구역에 번지지 않는다(S15P31E101-577 D1). */

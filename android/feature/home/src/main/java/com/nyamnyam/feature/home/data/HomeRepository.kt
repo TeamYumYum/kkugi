@@ -5,6 +5,7 @@ import com.nyamnyam.feature.home.data.model.HomeLastMeal
 import com.nyamnyam.feature.home.data.model.HomeStreaks
 import com.nyamnyam.feature.home.data.model.HomeWorkoutWeek
 import com.nyamnyam.feature.home.data.model.TodayCalorie
+import java.time.LocalDate
 
 /**
  * ViewModel이 의존하는 유일한 데이터 창구(ADR-04, 규칙 viewmodel-repository-only).
@@ -23,6 +24,12 @@ interface HomeRepository {
      * 고르는 일은 Coaching의 목표 칼로리 화면이 한다(ADR-0028, S15P31E101-577). 알 수 없으면 null이다.
      */
     suspend fun loadRecalcPending(): Boolean? = null
+
+    /**
+     * 가장 최근 주간 리포트의 주 시작일(`GET /api/v1/weekly-reports/me/latest`). 홈 요약 시트의 "지난주 리포트" 링크가 쓴다.
+     * 리포트가 아직 없으면 null이다. 그 밖의 실패는 `ApiException`으로 던진다(S15P31E101-601 D9)
+     */
+    suspend fun loadLatestReportWeek(): LocalDate? = null
 
     /** 식단·운동 스트릭의 현재 값을 가져온다. 실패하면 `ApiException`을 던진다. 연결 실패는 `ApiException.NETWORK`다 */
     suspend fun loadStreaks(): HomeStreaks
