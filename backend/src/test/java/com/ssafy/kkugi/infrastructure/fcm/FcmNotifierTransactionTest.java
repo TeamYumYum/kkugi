@@ -8,10 +8,15 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.verify;
 
+import com.ssafy.kkugi.domain.member.model.Member;
 import com.ssafy.kkugi.domain.member.model.MemberDeviceRepository;
+import com.ssafy.kkugi.domain.member.model.MemberNotificationRepository;
+import com.ssafy.kkugi.domain.member.model.MemberRepository;
+import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +43,8 @@ class FcmNotifierTransactionTest {
     @Autowired private EntityManagerFactory entityManagerFactory;
     @MockitoBean private FcmClient client;
     @MockitoBean private MemberDeviceRepository memberDeviceRepository;
+    @Autowired private MemberRepository memberRepository;
+    @Autowired private MemberNotificationRepository notificationRepository;
 
     @BeforeEach
     void enable() {
@@ -94,5 +101,44 @@ class FcmNotifierTransactionTest {
 
         assertThat(rollbackOnly).isFalse();
         verify(client, after(200).never()).send(anyList(), anyMap());
+    }
+
+    // S15P31E101-603 플랜 T5. 부른 쪽 트랜잭션이 커밋되면 알림함에 남는다. 기기가 없어도 남는다
+    @Test
+    void 커밋되면_알림함에_남는다() {
+        Long memberId = saveMember();
+        given(memberDeviceRepository.findFcmTokensByMemberId(memberId)).willReturn(List.of());
+
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status -> notifier.send(memberId, MESSAGE));
+
+        assertThat(notificationRepository.findByMemberIdAndNotificationKey(memberId, MESSAGE.key()))
+                .isPresent();
+    }
+
+    // S15P31E101-603 플랜 T6. 부른 쪽 트랜잭션이 롤백되면 알림함에 남지 않고 보내지도 않는다
+    @Test
+    void 롤백되면_알림함에_남지_않는다() throws FcmClient.FcmException {
+        Long memberId = saveMember();
+        given(memberDeviceRepository.findFcmTokensByMemberId(memberId))
+                .willReturn(List.of("token-1"));
+
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(
+                        status -> {
+                            notifier.send(memberId, MESSAGE);
+                            status.setRollbackOnly();
+                        });
+
+        assertThat(notificationRepository.findByMemberIdAndNotificationKey(memberId, MESSAGE.key()))
+                .isEmpty();
+        verify(client, after(200).never()).send(anyList(), anyMap());
+    }
+
+    private Long saveMember() {
+        return memberRepository
+                .saveAndFlush(
+                        Member.register(SocialProvider.KAKAO, UUID.randomUUID().toString(), null))
+                .getId();
     }
 }

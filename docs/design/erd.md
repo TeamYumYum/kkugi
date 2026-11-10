@@ -39,6 +39,7 @@ erDiagram
     member ||--o{ social_account : "has"
     member ||--o| member_profile : "has"
     member ||--o{ member_device : "has"
+    member ||--o{ member_notification : "receives"
 
     member {
         bigint id PK
@@ -78,6 +79,19 @@ erDiagram
         datetime created_at
         datetime updated_at "주인이나 토큰이 마지막으로 바뀐 시각. 같은 값의 재등록은 갱신하지 않는다"
     }
+    member_notification {
+        bigint id PK
+        bigint member_id FK
+        varchar notification_key "알림 키. 회원별 유일"
+        varchar type "알림 키의 콜론 앞부분. LAST_MEAL, WEEKLY_REPORT"
+        varchar title
+        varchar body
+        json data "폰이 화면을 열 때 쓰는 추가 데이터"
+        datetime sent_at "마지막으로 보낸 시각"
+        datetime read_at "null이면 안 읽음"
+        datetime created_at
+        datetime updated_at
+    }
 ```
 
 - `social_account(provider, provider_user_id)` 유일. 한 회원에 provider당 하나.
@@ -87,6 +101,7 @@ erDiagram
 - 탈퇴(REQ-MEMBER-10)하면 `member`는 `DEACTIVATED`와 `deactivated_at`을 남기고 `nickname`·`onboarded_at`을 비운다. 같은 회원의 `member_profile`과 `social_account` 행은 지운다. 회원 행은 다른 도메인이 쓰는 회원 ID의 주인이라 지우지 않는다(S15P31E101-282).
 - `member.role`은 관리자 화면 접근(REQ-MEMBER-13, 관리자 별도 트랙)에 쓴다. 마이그레이션을 한 번으로 끝내기 위해 첫 테이블부터 둔다. 관리자 지정 방법은 Q-MEMBER-11에서 정한다.
 - `member_device`는 폰 하나에 행 하나다. `install_id`와 `fcm_token`이 각각 유일하고, 같은 폰의 새 등록은 주인과 토큰을 덮어쓴다. 탈퇴하면 그 회원의 행을 지운다(REQ-MEMBER-12, Q-MEMBER-15, [Member 모델](./models/member.md) 2.2절, S15P31E101-361).
+- `member_notification`은 회원에게 보낸 알림이다. `(member_id, notification_key)`가 유일하고, 같은 키를 다시 보내면 내용과 `sent_at`을 덮어쓰고 `read_at`을 비운다. 시험 알림(키 `TEST`)은 남기지 않는다. 탈퇴하면 그 회원의 행을 지운다. 오래된 행의 정리는 아직 없다([Member 모델](./models/member.md) 2.2절 받은 알림, S15P31E101-603).
 - 인증 토큰·블랙리스트는 Redis에 둔다 (가정). 테이블 없음.
 
 ## 3. Meal
