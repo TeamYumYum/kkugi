@@ -6,7 +6,7 @@
 # .env 값은 compose와 달리 원문 그대로 읽는다(따옴표·주석·$ 치환 없음). 서버 .env는 값을 따옴표 없이 한 줄로 적는다.
 set -eu
 
-# 실패로 끝나면 단계와 이유를 Mattermost로 보낸다(S15P31E101-541). 성공은 보내지 않는다.
+# 실패로 끝나면 단계와 이유를 Mattermost로 보낸다(S15P31E101-541). 성공은 보내지 않는다. 다만 기동이 느렸던 성공은 경고를 보낸다(아래 warn_slow_boot).
 # 이유는 die·abort가 남긴 문장이다. 명령이 갑자기 실패해 set -e로 끝나면 단계만 보낸다(backend 로그는 길고 개인정보가 섞여 보내지 않는다).
 STAGE="0. 사전 확인"; REASON=""
 stage() { STAGE="$1"; echo "## $1"; }
@@ -18,10 +18,21 @@ notify_failure() {
   rc=$?
   [ "$rc" -ne 0 ] || return 0
   [ -n "$NOTIFY_SH" ] || return 0
-  # 팀 커스텀 이모지 셋 중 하나를 보낸 시각(초)으로 고른다
-  case $(( $(date +%s) % 3 )) in 0) face=:chiikawa_crying: ;; 1) face=:hachiware_angry: ;; *) face=:usagi_chainsaw: ;; esac
+  pick_face
   sh -c "$NOTIFY_SH" notify-mattermost "$(printf '## %s 배포 실패 `%.12s`\n#### 단계: **%s**\n#### 이유: %s\n#### 작업 로그: %s' \
     "$face" "${REF:-?}" "$STAGE" "${REASON:-$STAGE에서 명령이 실패했다}" "${CI_JOB_URL:-서버에서 직접 실행}")" || true
+}
+# 팀 커스텀 이모지 셋 중 하나를 보낸 시각(초)으로 고른다
+pick_face() { case $(( $(date +%s) % 3 )) in 0) face=:chiikawa_crying: ;; 1) face=:hachiware_angry: ;; *) face=:usagi_chainsaw: ;; esac; }
+# backend 기동이 SLOW_BOOT초 이상 걸린 배포가 성공하면 경고를 한 번 보낸다(S15P31E101-595).
+# 기동 시간이 늘다가 health 제한(200초)에 닿으면 배포가 실패한다(S15P31E101-580). 그 전에 알기 위해서다
+SLOW_BOOT=120; BOOT=0
+warn_slow_boot() {
+  [ "$BOOT" -ge "$SLOW_BOOT" ] || return 0
+  [ -n "$NOTIFY_SH" ] || return 0
+  pick_face
+  sh -c "$NOTIFY_SH" notify-mattermost "$(printf '## %s 배포 느림 `%.12s`\n#### 기동: **%s초** (경고 %s초, 실패 200초)\n#### 결과: 배포는 성공, 시작 작업이 무거워졌는지 확인 필요\n#### 작업 로그: %s' \
+    "$face" "${REF:-?}" "$BOOT" "$SLOW_BOOT" "${CI_JOB_URL:-서버에서 직접 실행}")" || true
 }
 trap notify_failure EXIT
 
@@ -140,7 +151,7 @@ show
 
 stage "6·7. health"
 # 서비스가 응답할 때까지 5초마다 다시 묻는다. 요청마다 5초 제한, 전체는 서비스마다 경과 시간으로 잰다.
-# backend는 Spring이 뜰 때까지(보통 40초 안). 마이그레이션 실패면 재시작을 반복하므로 시간 안에 UP이 오지 않는다.
+# backend는 Spring이 뜰 때까지(S15P31E101-580 뒤 약 50초. 120초 이상이면 배포 성공 뒤 경고를 보낸다). 마이그레이션 실패면 재시작을 반복하므로 시간 안에 UP이 오지 않는다.
 # ai는 uvicorn이 포트를 열 때까지. ai만 다시 만든 배포는 backend 대기 없이 바로 물으므로 기다려야 한다(S15P31E101-272).
 wait_up() {  # <이름> <제한 초> <찾을 문자열> <health 명령…>. 제한 시간이 지나면 1을 돌려준다
   svc=$1; limit=$2; want=$3; shift 3
@@ -152,11 +163,13 @@ wait_up() {  # <이름> <제한 초> <찾을 문자열> <health 명령…>. 제�
     fi
     sleep 5
   done
-  echo "$svc UP ($(( $(date +%s) - start ))초) $out"
+  took=$(( $(date +%s) - start ))
+  echo "$svc UP (${took}초) $out"
 }
 # B는 별칭(backend)이 아니라 자리 이름으로 묻는다. 별칭은 A도 가리켜 B가 죽어도 A가 UP을 답한다
 wait_up "$B" 200 '"UP"' docker compose $E exec -T nginx wget -qO- -T 5 "http://$B:8081/actuator/health" \
   || abort "$B health가 UP이 아니다"
+BOOT=$took
 # health가 UP이어도 API가 깨졌을 수 있다. 인증 없는 요청이 401인지 B에 직접 묻는다(busybox wget은 401을 오류로 보고 상태 줄을 출력한다).
 # Spring은 설명 문구 없이 `HTTP/1.1 401`로 답하므로 상태 줄 끝까지 본다. 헤더의 401(Content-Length 등)에는 맞지 않는다
 B_API="$(docker compose $E exec -T nginx wget -q -S -O /dev/null -T 5 "http://$B:8080/api/v1/members/me" 2>&1 || true)"
@@ -183,3 +196,4 @@ curl -fsS -o /dev/null -w "웹 %{http_code}\n" "https://$DOMAIN/"
 CODE="$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/v1/members/me")"
 [ "$CODE" = "401" ] || die "/api/v1/members/me 가 401이 아니다: $CODE. 멈춘 자리(${A:-없음})가 있으면 rollback.md 절차 A0"
 echo "api 401 확인. 배포 완료: $(git rev-parse --short HEAD), 켜진 자리 $B"
+warn_slow_boot

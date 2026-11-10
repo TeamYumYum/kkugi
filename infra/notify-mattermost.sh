@@ -1,5 +1,5 @@
 #!/bin/sh
-# Mattermost로 문장 하나를 보낸다(S15P31E101-541). 저장소 루트에서 실행한다. deploy.sh가 실패로 끝날 때 부른다.
+# Mattermost로 문장 하나를 보낸다(S15P31E101-541). 저장소 루트에서 실행한다. deploy.sh가 실패로 끝날 때와 기동이 느렸던 배포가 성공할 때 부른다.
 #   sh infra/notify-mattermost.sh "<문장>"
 # 주소는 infra/.env의 MM_DEPLOY_WEBHOOK_URL이다. 비어 있으면 아무것도 하지 않는다(로컬·데이터 서버).
 # 알림 장애가 배포 결과를 바꾸지 않게 항상 0으로 끝난다. 주소는 Secret이라 출력하지 않는다(curl 오류 문구도 버린다).
