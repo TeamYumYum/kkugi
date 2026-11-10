@@ -1,5 +1,7 @@
 package com.nyamnyam.feature.workout.data
 
+import com.nyamnyam.core.network.generated.model.NewBadgeResponse
+import com.nyamnyam.core.network.generated.model.NewRecordResponse
 import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
@@ -86,6 +88,12 @@ class FakeWorkoutSessionRepository(
     override fun observeSession(clientId: String): Flow<WorkoutSession?> = observed.map { it[clientId] }
 
     override suspend fun getUnsentSessions(): List<WorkoutSession> = emptyList()
+
+    override suspend fun recordUploadResult(
+        clientId: String,
+        newRecords: List<NewRecordResponse>,
+        newBadges: List<NewBadgeResponse>,
+    ) = Unit
 
     override suspend fun setUploadState(
         clientId: String,

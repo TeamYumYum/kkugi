@@ -5,6 +5,8 @@ import com.nyamnyam.core.database.WorkoutSessionEntity
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.apiCall
+import com.nyamnyam.core.network.generated.model.NewBadgeResponse
+import com.nyamnyam.core.network.generated.model.NewRecordResponse
 import com.nyamnyam.core.network.generated.model.WorkoutSessionExerciseRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionSetRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionValuesRequest
@@ -109,6 +111,20 @@ class DefaultWorkoutSessionRepository
         override suspend fun getUnsentSessions(): List<WorkoutSession> {
             val memberId = currentMember.currentMemberId() ?: return emptyList()
             return dao.getUnsent(memberId).map { it.toSession() }
+        }
+
+        override suspend fun recordUploadResult(
+            clientId: String,
+            newRecords: List<NewRecordResponse>,
+            newBadges: List<NewBadgeResponse>,
+        ) {
+            val memberId = currentMember.currentMemberId() ?: return
+            dao.recordUploadResult(
+                memberId,
+                clientId,
+                NetworkJson.encodeToString(newRecords),
+                NetworkJson.encodeToString(newBadges),
+            )
         }
 
         override suspend fun setUploadState(
@@ -256,6 +272,8 @@ internal fun WorkoutSessionEntity.toSession(): WorkoutSession {
         state = WorkoutSessionState.valueOf(state),
         endedAt = endedAt?.toInstant(),
         rejectCode = rejectCode,
+        newRecords = newRecords?.let { NetworkJson.decodeFromString<List<NewRecordResponse>>(it) }.orEmpty(),
+        newBadges = newBadges?.let { NetworkJson.decodeFromString<List<NewBadgeResponse>>(it) }.orEmpty(),
     )
 }
 

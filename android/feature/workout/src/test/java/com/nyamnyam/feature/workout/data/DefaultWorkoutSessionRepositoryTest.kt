@@ -1,6 +1,8 @@
 package com.nyamnyam.feature.workout.data
 
 import com.nyamnyam.core.network.NetworkJson
+import com.nyamnyam.core.network.generated.model.NewBadgeResponse
+import com.nyamnyam.core.network.generated.model.NewRecordResponse
 import com.nyamnyam.core.network.generated.model.WorkoutSessionExerciseRequest
 import com.nyamnyam.core.network.generated.model.WorkoutSessionSetRequest
 import com.nyamnyam.feature.workout.data.model.RecordType
@@ -35,6 +37,55 @@ class DefaultWorkoutSessionRepositoryTest {
     private var memberId: Long? = 1
     private val dispatcher = RecordingDispatcher()
     private val repository = DefaultWorkoutSessionRepository(dao, FakeRecordWorkoutService(), { memberId }, Clock.systemUTC(), dispatcher)
+
+    @Test
+    fun `관찰이_남긴_새_기록과_새_뱃지를_낸다`() =
+        runTest {
+            repository.start(session())
+            repository.finish("s1", START.plusSeconds(600))
+            repository.recordUploadResult("s1", newRecords, newBadges)
+            repository.setUploadState("s1", WorkoutSessionState.SAVED)
+
+            val observed = checkNotNull(repository.observeSession("s1").first())
+
+            assertEquals(newRecords, observed.newRecords)
+            assertEquals(newBadges, observed.newBadges)
+        }
+
+    @Test
+    fun `결과가_없는_행은_빈_목록을_낸다`() =
+        runTest {
+            repository.start(session())
+            repository.finish("s1", START.plusSeconds(600))
+
+            val observed = checkNotNull(repository.observeSession("s1").first())
+
+            assertTrue(observed.newRecords.isEmpty())
+            assertTrue(observed.newBadges.isEmpty())
+        }
+
+    @Test
+    fun `다른_회원의_행에는_결과를_쓰지_않는다`() =
+        runTest {
+            repository.start(session())
+            repository.finish("s1", START.plusSeconds(600))
+            val before = dao.rows.getValue("s1")
+            memberId = 2
+
+            repository.recordUploadResult("s1", newRecords, newBadges)
+
+            assertEquals(before, dao.rows.getValue("s1"))
+        }
+
+    private val newRecords: List<NewRecordResponse> =
+        NetworkJson.decodeFromString(
+            """[{"exerciseId":42,"exerciseName":"벤치프레스","reps":10,"weightKg":60.25}]""",
+        )
+    private val newBadges: List<NewBadgeResponse> =
+        NetworkJson.decodeFromString(
+            """[{"code":"FIRST_WORKOUT","name":"첫 운동","description":"첫 운동 기록","category":"WORKOUT",
+                "conditionKind":"FIRST_RECORD","threshold":1,"earnedAt":"2026-11-10T10:00:00+09:00"}]""",
+        )
 
     /**
      * -326 리뷰 F2(1)·F1. 한 세션에 같은 종목이 sortOrder와 다른 저장 순서로 셋 있다. 가장 앞선 종목은 모두 건너뛰었으므로

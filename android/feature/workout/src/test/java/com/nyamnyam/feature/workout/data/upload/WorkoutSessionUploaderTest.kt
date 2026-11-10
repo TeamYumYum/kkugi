@@ -27,6 +27,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
@@ -43,6 +44,75 @@ class WorkoutSessionUploaderTest {
     private val repository = DefaultWorkoutSessionRepository(dao, FakeRecordWorkoutService()) { memberId }
     private val service = FakeUploadService()
     private val uploader = WorkoutSessionUploader(repository, { memberId }, service)
+
+    @Test
+    fun `업로드가_성공하면_응답의_새_기록과_새_뱃지를_남긴다`() =
+        runTest {
+            val id = finished(0)
+            val response = resultResponse(id)
+            val data = checkNotNull(response.data)
+            service.respond = { Response.success(200, response) }
+
+            assertEquals(UploadRun.DONE, uploader.uploadPending())
+
+            val row = dao.rows.getValue(id)
+            assertEquals(SAVED.name, row.state)
+            assertEquals(NetworkJson.encodeToString(data.newRecords), row.newRecords)
+            assertEquals(NetworkJson.encodeToString(data.newBadges), row.newBadges)
+        }
+
+    @Test
+    fun `같은_기록을_다시_보내_빈_목록을_받아도_먼저_남긴_값을_지우지_않는다`() =
+        runTest {
+            val id = finished(0)
+            service.respond = { Response.success(200, resultResponse(id)) }
+            uploader.uploadPending()
+            val first = dao.rows.getValue(id)
+            repository.setUploadState(id, PENDING_UPLOAD)
+            service.respond = { FakeUploadService.ok(it.clientUuid, 200) }
+
+            assertEquals(UploadRun.DONE, uploader.uploadPending())
+
+            assertEquals(first, dao.rows.getValue(id))
+            assertEquals(listOf(id, id), service.requests.map { it.clientUuid.toString() })
+        }
+
+    @Test
+    fun `전송이_실패하면_결과를_남기지_않는다`() =
+        runTest {
+            val id = finished(0)
+            service.respond = { FakeUploadService.failure(503, "INTERNAL_ERROR") }
+
+            assertEquals(UploadRun.RETRY, uploader.uploadPending())
+
+            val row = dao.rows.getValue(id)
+            assertEquals(PENDING_UPLOAD.name, row.state)
+            assertNull(row.newRecords)
+            assertNull(row.newBadges)
+        }
+
+    @Test
+    fun `확인_필요가_되면_결과를_남기지_않는다`() =
+        runTest {
+            val id = finished(0)
+            service.respond = { FakeUploadService.failure(409, "WORKOUT_SESSION_CONTENT_CONFLICT") }
+
+            assertEquals(UploadRun.DONE, uploader.uploadPending())
+
+            val row = dao.rows.getValue(id)
+            assertEquals(NEEDS_ATTENTION.name, row.state)
+            assertNull(row.newRecords)
+            assertNull(row.newBadges)
+        }
+
+    private fun resultResponse(id: String): ApiResponseWorkoutSessionUploadResponse =
+        NetworkJson.decodeFromString(
+            """{"success":true,"data":{"id":1,"clientUuid":"$id","totalVolumeKg":600,
+                "newRecords":[{"exerciseId":42,"exerciseName":"벤치프레스","reps":10,"weightKg":60.25}],
+                "newBadges":[{"code":"FIRST_WORKOUT","name":"첫 운동","description":"첫 운동 기록",
+                "category":"WORKOUT","conditionKind":"FIRST_RECORD","threshold":1,"earnedAt":"2026-11-10T10:00:00+09:00"}]},
+                "error":null}""",
+        )
 
     @Test
     fun createdMarksSaved() =

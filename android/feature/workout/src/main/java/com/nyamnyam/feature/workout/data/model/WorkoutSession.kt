@@ -1,5 +1,7 @@
 package com.nyamnyam.feature.workout.data.model
 
+import com.nyamnyam.core.network.generated.model.NewBadgeResponse
+import com.nyamnyam.core.network.generated.model.NewRecordResponse
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -12,6 +14,8 @@ import java.time.LocalDate
  * @property startExercises 시작 구성. 시작 뒤 바뀌지 않는다(D50). 자유 운동이면 빈 목록
  * @property performedExercises 현재(종료 뒤에는 종료 당시) 구성
  * @property rejectCode 확인 필요가 된 서버 오류 코드(D43). 그 밖의 상태이거나 코드를 모르면 null
+ * @property newRecords 업로드 성공으로 받은 새 기록 목록. 결과를 아직 받지 않았으면 빈 목록이다.
+ * @property newBadges 업로드 성공으로 받은 새 뱃지 목록. 결과를 아직 받지 않았으면 빈 목록이다.
  */
 data class WorkoutSession(
     val clientId: String,
@@ -24,6 +28,8 @@ data class WorkoutSession(
     val state: WorkoutSessionState = WorkoutSessionState.IN_PROGRESS,
     val endedAt: Instant? = null,
     val rejectCode: String? = null,
+    val newRecords: List<NewRecordResponse> = emptyList(),
+    val newBadges: List<NewBadgeResponse> = emptyList(),
 )
 
 /** 진행 중, 그리고 종료 뒤 전송 상태 넷(D42) */

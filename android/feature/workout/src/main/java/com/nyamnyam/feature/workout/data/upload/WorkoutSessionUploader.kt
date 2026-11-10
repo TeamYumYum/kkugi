@@ -63,7 +63,8 @@ class WorkoutSessionUploader
                 if (currentMember.currentMemberId() != memberId) return UploadRun.DONE
                 val (state, stop, rejectCode) =
                     try {
-                        apiCall({ service.uploadSession(request) }) { it.data }
+                        val response = apiCall({ service.uploadSession(request) }) { it.data }
+                        repository.recordUploadResult(session.clientId, response.newRecords, response.newBadges)
                         Triple(WorkoutSessionState.SAVED, null, null)
                     } catch (e: ApiException) {
                         e.outcome()

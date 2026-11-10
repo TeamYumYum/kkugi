@@ -17,11 +17,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RoutineCacheEntity::class,
         WorkoutScheduleCacheEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     // v5: 카탈로그 사본에 nullable 그림 URL 두 칸(S15P31E101-265). v6: 일정 사본 테이블(S15P31E101-119).
     // v7: 세션에 nullable 거절 코드 칸(S15P31E101-341). v8: 루틴 사본에 회원 ID 칸(S15P31E101-393, MIGRATION_7_8)
-    autoMigrations = [AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
+    // v9: 세션에 nullable 업로드 결과 JSON 두 칸을 더한다(S15P31E101-619).
+    autoMigrations = [
+        AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 8, to = 9),
+    ],
 )
 abstract class NyamDatabase : RoomDatabase() {
     abstract fun workoutScheduleCacheDao(): WorkoutScheduleCacheDao
