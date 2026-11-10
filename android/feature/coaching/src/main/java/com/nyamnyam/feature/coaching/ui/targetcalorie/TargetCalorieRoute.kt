@@ -23,6 +23,7 @@ import com.nyamnyam.designsystem.g.GTheme
  * @param onBack 앱바 뒤로. :app이 이전 화면으로 돌아간다
  * @param onLoginRequired 토큰이 통하지 않을 때. :app이 백스택을 지우고 로그인으로 간다
  * @param onOnboardingRequired 서버가 온보딩 전 회원으로 볼 때. :app이 백스택을 지우고 온보딩으로 간다
+ * @param onOpenWeightRecords 근거 아래 "체중 기록하기". 없으면 그 줄을 그리지 않는다(S15P31E101-604 D4)
  */
 @Composable
 fun TargetCalorieRoute(
@@ -30,6 +31,7 @@ fun TargetCalorieRoute(
     onLoginRequired: () -> Unit,
     onOnboardingRequired: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenWeightRecords: (() -> Unit)? = null,
     viewModel: TargetCalorieViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -81,6 +83,7 @@ fun TargetCalorieRoute(
                     onSave = viewModel::onSave,
                     onRecalculate = viewModel::onRecalculate,
                     onDismissRecalc = viewModel::onDismissRecalc,
+                    onOpenWeightRecords = onOpenWeightRecords?.let { open -> { if (!leaving) open() } },
                 ),
             modifier = modifier,
             snackbarHostState = snackbarHostState,

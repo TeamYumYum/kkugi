@@ -252,6 +252,8 @@ private fun NyamNavGraph(
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
                 onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
                 onOpenBadges = { navController.navigateFrom(entry, BadgeCollectionNavigation.ROUTE) },
+                // "목표 칼로리" 줄은 프로필 수정이 아니라 Coaching의 목표 칼로리 화면으로 간다(S15P31E101-604)
+                onOpenTargetCalorie = { navController.navigateFrom(entry, TARGET_CALORIE_ROUTE) },
             )
         }
         // 탈퇴 안내와 확인(REQ-MEMBER-10, S15P31E101-286). 마이 화면의 "탈퇴하기"에서 들어온다. 탭 루트가 아니라 탭 바가 숨는다.
@@ -583,6 +585,9 @@ private fun NyamNavGraph(
             WeeklyReportRoute(
                 weekStartDate = requireNotNull(entry.arguments?.getString(WeeklyReportNavigation.ARG_WEEK_START_DATE)),
                 onBack = { navController.popBackStackFrom(entry) },
+                // 리포트 끝의 할 일 줄(S15P31E101-604)
+                onOpenTargetCalorie = { navController.navigateFrom(entry, TARGET_CALORIE_ROUTE) },
+                onOpenWeightRecords = { navController.navigateFrom(entry, WEIGHT_RECORDS_ROUTE) },
             )
         }
         composable(route = BadgeCollectionNavigation.ROUTE) { entry ->
@@ -632,6 +637,8 @@ private fun NyamNavGraph(
                 onBack = { navController.popBackStackFrom(entry) },
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
                 onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
+                // 근거 아래 "체중 기록하기"(S15P31E101-604)
+                onOpenWeightRecords = { navController.navigateFrom(entry, WEIGHT_RECORDS_ROUTE) },
             )
         }
         // nyamnyam:destinations

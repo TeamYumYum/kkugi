@@ -60,6 +60,7 @@ class WeightRecordActions(
     val onEditingChange: (String) -> Unit = {},
     val onCommitEditing: () -> Unit = {},
     val onSave: () -> Unit = {},
+    val onSelectPeriod: (WeightPeriod) -> Unit = {},
 )
 
 /**

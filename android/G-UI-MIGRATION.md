@@ -51,12 +51,12 @@ ADR-0033은 제안 상태이므로 팀 채택 기록은 확인 필요다.
 | W8 | 운동 완료 | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutfinish/GWorkoutFinishScreen.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutfinish/GWorkoutFinishScreen.kt) | 일부 이관 | 스크롤되는 완료 시트다. 총 볼륨·PR·소모 kcal·심박·자동 증량을 숨긴다. 기존 뱃지 부품이 남았다. | Workout 관리자 |
 | W9 | 운동 기록 | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/recorddetail/GWorkoutRecordDetailScreen.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/recorddetail/GWorkoutRecordDetailScreen.kt) | 일부 이관 | 목표·실제 기록·시작 당시 계획을 유지한다. 총 볼륨·PR·소모 kcal·심박·워치 출처를 숨긴다. 기존 상태 부품이 남았다. | Workout 관리자 |
 | C1 | 주간 리포트 | 없음 | 미이관 | 리포트 API가 없다. 코칭 홈 골격은 별도 표에 기재한다. | Coaching 관리자 |
-| C2 | 체중 | [android/feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt](feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt) | 일부 이관 | 오늘 입력·최근 목록만 표시한다. 그래프·기간 변화량·Health Connect를 숨긴다. | Coaching 관리자 |
+| C2 | 체중 | [android/feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt](feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt) | 일부 이관 | 오늘 입력과 기간별(1개월·3개월·6개월·1년) 체중 변화 그래프를 표시한다. 지난 기록의 값은 그래프를 눌렀을 때만 보인다(S15P31E101-604). 기간 변화량·Health Connect를 숨긴다. | Coaching 관리자 |
 | C3 | 저녁 추천 | 없음 | 미이관 | 저녁 추천 API가 없다. 진입도 숨긴다. | Coaching 관리자 |
 | C4 | 영양 채팅 | 없음 | 미이관 | 채팅 API와 대화 보존 정책이 없다. 진입도 숨긴다. | Coaching 관리자 |
 | G1 | 뱃지 획득 | [android/feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/growthhome/BadgeEarnedSheet.kt](feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/growthhome/BadgeEarnedSheet.kt) | 이관 | GSheet와 시안의 꾸기 캐릭터를 쓰고 GrowthHomeRoute가 GTheme 안에서 띄운다. 받은 날짜를 남기고 주 버튼 문구는 "확인"을 유지한다. 시안의 "좋아요"를 따르지 않는다(S15P31E101-463). | Growth 관리자 |
 | G2 | 뱃지 모음 | [android/feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/badges/GBadgeCollectionScreen.kt](feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/badges/GBadgeCollectionScreen.kt) | 일부 이관 | 서버 이름·단계·획득일을 네 칸 격자로 표시한다. 메달은 식단 파란 불꽃, 운동 분홍 불꽃, 그 밖은 트로피이고 잠긴 것은 회색 자물쇠다(S15P31E101-469). 단계 값은 Q-GROWTH-14가 정한 식단 3·7·30·100일과 운동 1·4·12·26주를 쓰므로 시안의 운동 4·8·12·24주와 다르다. PR 분류와 서버가 주지 않은 예시 뱃지는 숨긴다. | Growth 관리자 |
-| Y1 | 마이 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/my/GMyScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/my/GMyScreen.kt) | 일부 이관 | 뱃지 개수 대신 모음 진입을 둔다. 주간 리포트·Health Connect·워치 연결 행을 숨긴다. | Member 관리자 |
+| Y1 | 마이 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/my/GMyScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/my/GMyScreen.kt) | 일부 이관 | 뱃지 개수 대신 모음 진입을 둔다. 주간 리포트·Health Connect·워치 연결 행을 숨긴다. 목표 칼로리 줄은 프로필 수정이 아니라 Coaching의 목표 칼로리 화면으로 간다(S15P31E101-604). | Member 관리자 |
 | Y2 | 프로필 고치기 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/profile/GProfileScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/profile/GProfileScreen.kt) | 이관 | 아바타·성별·생년월일·활동량 편집을 보존한다. 현재 체중 조회와 체중 기록 진입을 제공한다. | Member 관리자 |
 | Y3 | 목표 다시 계산 | 없음 | 미이관 | 재계산 선택 시트는 아직 없다. 기존 선택 API 연결과 새 목표 미리보기 계약을 구별해야 한다. | Coaching 관리자·확인 필요(홈 연결) |
 | Y4 | 탈퇴 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/withdrawal/GWithdrawalScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/withdrawal/GWithdrawalScreen.kt) | 이관 | 현행 보관 안내와 별도 탈퇴 재확인을 유지한다. | Member 관리자 |
@@ -130,7 +130,7 @@ S15P31E101-301의 확인·재표시 정책을 유지한 상태로 외형을 G로
 | 증감·직접 입력·범위가 있는 수량 조절 | workout | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/g/GWorkoutComponents.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/g/GWorkoutComponents.kt)의 GWorkoutQuantityPicker | 후속. 범위 끝·직접 입력·접근성 이름을 보존해 공통화한다. |
 | 제목·설명·보조 행동 목록 줄 | workout | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/g/GWorkoutComponents.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/g/GWorkoutComponents.kt)의 GWorkoutListItem | 후속. 큰 글씨에서 보조 행동을 별도 줄로 배치한다. |
 | 달성·미달성·기록 없음·판정 전·예정 날짜 표시 | growth | [android/feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/streakdetail/GStreakDetailScreen.kt](feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/streakdetail/GStreakDetailScreen.kt)의 주간 날짜 표시 | 후속. GStreakDays가 상태를 구별하도록 확장할지 합의한다. |
-| G 체중 조절기 | coaching | [android/feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt](feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt)의 GButton·GTextField와 WeightRecordActions | 후속. 값 범위·저장·오류 콜백을 보존해 공통화한다. |
+| G 체중 조절기 | coaching | [android/feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt](feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt)의 조절기(−/+ 버튼과 숫자 자리 편집)와 WeightRecordActions | 후속. 값 범위·저장·오류 콜백을 보존해 공통화한다. |
 
 ### 이미 있는 상태 부품의 적용 후보
 
@@ -141,7 +141,7 @@ S15P31E101-301의 확인·재표시 정책을 유지한 상태로 외형을 G로
 | --- | --- | --- |
 | [android/feature/meal/src/main/java/com/nyamnyam/feature/meal/ui/GMealParts.kt](feature/meal/src/main/java/com/nyamnyam/feature/meal/ui/GMealParts.kt)의 GMealLoading | GLoadingState | 실제 진행률을 새로 만들지 않는다. |
 | [android/feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/coachinghome/GCoachingHomeScreen.kt](feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/coachinghome/GCoachingHomeScreen.kt)의 인라인 로딩·빈 상태 | GLoadingState·GEmptyState | 미지원 코칭 기능을 완성된 것으로 표시하지 않는다. |
-| [android/feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt](feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt)의 조회 실패·빈 목록 | GErrorState·GEmptyState | 재시도와 입력 오류를 구별한다. |
+| [android/feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt](feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt)의 빈 그래프 안내 | GEmptyState | 조회 실패는 GErrorState로 바꿨다(S15P31E101-604). 기록이 없는 기간과 기록이 아예 없는 회원을 구별한다. |
 | [android/feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/badges/GBadgeCollectionScreen.kt](feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/badges/GBadgeCollectionScreen.kt)의 로딩·오류·빈 목록 | GLoadingState·GErrorState·GEmptyState | 서버 이름과 재시도를 유지한다. |
 | [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt)의 GHomeError | GErrorState | 홈 복귀와 아래 버튼 배치를 유지한다. 오프라인 안내는 S15P31E101-601에서 GOfflineBanner로 바꿨다. |
 
@@ -254,7 +254,7 @@ API는 화면과 서버 사이의 데이터·동작 계약이다.
 | W4 복수 선택 | 기존 검색 API로 가능하지만 app 결과 전달 형식의 합의가 필요하다. 현재는 단일 선택이다. | Workout 관리자·Android 공통 |
 | W8·W9 총 볼륨 | 시간식·횟수식·보조 중량을 포함할 합산 의미를 먼저 정한다. | Workout 관리자 |
 | W8·W9 PR·소모 kcal, G2 PR 뱃지 | PR은 개인 최고 기록이다. 확정 결과와 소모량 계약이 없다. Q-GROWTH-07 결정 전에는 PR 뱃지를 노출하지 않는다. | Workout 관리자·Growth 관리자·Coaching 관리자 |
-| C2 그래프·기간 변화량 | 최근 체중 API는 있다. 추세 보류 정책과 표시 범위를 먼저 확인한다. Health Connect는 폐기 범위다. | Coaching 관리자 |
+| C2 기간 변화량·추세 값 | 그래프는 기록 값을 그대로 이은 선으로 넣었다(S15P31E101-604). 기간 변화량과 계산한 추세 값의 표시는 추세 보류 정책(REQ-COACH-10)을 먼저 확인한다. Health Connect는 폐기 범위다. | Coaching 관리자 |
 | G1 획득 시트 | API 후속이 아니다. main에 병합된 301의 기존 테마 화면을 G로 옮긴다. | Growth 관리자 |
 | Y3 재계산 선택·미리보기 | GET /coaching-plan/me와 POST /recalc-choice는 있다. 선택 UI 연결이 남았다. 새 목표 미리보기 값은 계약에 없다. | Coaching 관리자·확인 필요(홈 연결) |
 | 홈 소유·성장 진입 안내 | 홈 담당 역할을 확정한다. 새 뱃지·리포트 노출 조건은 기능별로 합의한다. | 확인 필요·Android 공통 |

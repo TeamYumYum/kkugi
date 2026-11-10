@@ -9,7 +9,7 @@ import java.math.BigDecimal
  * 원격(:core의 Retrofit 서비스)과 DTO ↔ 모델 매핑은 구현([DefaultWeightRecordRepository])에 숨긴다. 실패는 예외가 아니라 결과 타입으로 돌려준다.
  */
 interface WeightRecordRepository {
-    /** 최근 30일 기록과, 기록이 없을 때 쓸 프로필 몸무게를 불러온다. */
+    /** 최근 1년 기록과, 기록이 없을 때 쓸 프로필 몸무게를 불러온다. */
     suspend fun load(): WeightRecordsLoad
 
     /** 오늘(한국 날짜) 체중을 기록한다. 오늘 기록이 있으면 바뀐다(Q-COACH-15). 값은 그대로 보내고 반올림은 서버가 한다. */

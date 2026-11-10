@@ -53,6 +53,8 @@ class WeeklyReportScreenTest {
         composeRule.onNodeWithText(WeeklyReportTexts.NO_RECORD).performScrollTo().assertExists()
         // 다른 섹션은 서버 값을 그대로 보인다
         composeRule.onNodeWithText("4 / 7일").assertExists()
+        // 한 주를 다 채운 리포트에는 기간 아래 "7일"을 쓰지 않는다(604 D5)
+        composeRule.onAllNodesWithText("7일").assertCountEquals(0)
         composeRule.onNodeWithText("3/4").performScrollTo().assertExists()
     }
 
@@ -138,10 +140,63 @@ class WeeklyReportScreenTest {
             }
         }
 
-        composeRule.onNodeWithText(WeeklyReportTexts.weekLabel(week)).assertExists()
+        // 화살표 사이에는 기간 제목이 온다. 같은 주를 주 이름으로 한 번 더 쓰지 않는다(S15P31E101-604 T5)
+        composeRule.onNodeWithText("11월 9일 - 11월 15일").assertExists()
+        composeRule.onAllNodesWithText(WeeklyReportTexts.weekLabel(week)).assertCountEquals(0)
         composeRule.onNodeWithContentDescription(WeeklyReportTexts.PREVIOUS_WEEK).assertIsEnabled().performClick()
         composeRule.onNodeWithContentDescription(WeeklyReportTexts.NEXT_WEEK).assertIsNotEnabled().performClick()
         assertEquals(1, previous)
         assertEquals(0, next)
+    }
+
+    /** 604 T5. 리포트가 없는 주는 기간을 모르므로 화살표 사이에 주 이름을 보인다 */
+    @Test
+    fun arrows_emptyWeekShowsWeekLabel() {
+        val week = LocalDate.of(2026, 11, 9)
+        composeRule.setContent {
+            GTheme {
+                GWeeklyReportScreen(
+                    uiState = WeeklyReportUiState.Empty,
+                    onBack = {},
+                    onRetry = {},
+                    navigation = WeekNavigation(week, previous = week.minusWeeks(1), next = null),
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(WeeklyReportTexts.weekLabel(week)).assertExists()
+        composeRule.onNodeWithText(WeeklyReportTexts.EMPTY).assertExists()
+    }
+
+    /** 604 T6. 리포트 끝의 할 일 두 줄이 각 콜백을 부른다. 콜백이 없으면 그 절을 그리지 않는다 */
+    @Test
+    fun footerLinks() {
+        var target = 0
+        var weight = 0
+        composeRule.setContent {
+            GTheme {
+                GWeeklyReportScreen(
+                    uiState = WeeklyReportUiState.Loaded(FakeWeeklyReportRepository.report().toContent()),
+                    onBack = {},
+                    onRetry = {},
+                    onOpenTargetCalorie = { target++ },
+                    onOpenWeightRecords = { weight++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(WeeklyReportTexts.OPEN_TARGET).performScrollTo().performClick()
+        composeRule.onNodeWithText(WeeklyReportTexts.OPEN_WEIGHT).performScrollTo().performClick()
+        assertEquals(1, target)
+        assertEquals(1, weight)
+    }
+
+    /** 604 T6 */
+    @Test
+    fun footerHiddenWithoutCallbacks() {
+        show(WeeklyReportUiState.Loaded(FakeWeeklyReportRepository.report().toContent()))
+
+        composeRule.onAllNodesWithText(WeeklyReportTexts.NEXT_STEPS).assertCountEquals(0)
+        composeRule.onAllNodesWithText(WeeklyReportTexts.OPEN_TARGET).assertCountEquals(0)
     }
 }

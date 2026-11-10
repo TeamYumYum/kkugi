@@ -21,6 +21,16 @@ enum class WeightRecordExit {
     ONBOARDING,
 }
 
+/** 그래프가 보여 주는 기간. [days]는 오늘을 포함한 일수다(S15P31E101-604). */
+enum class WeightPeriod(
+    val days: Long,
+) {
+    MONTH_1(30),
+    MONTH_3(90),
+    MONTH_6(180),
+    YEAR_1(365),
+}
+
 /** 숫자를 눌러 직접 입력하는 중인 상태. [error]는 확정을 눌렀는데 규칙을 통과하지 못했을 때만 있다. */
 data class WeightEditing(
     val text: String,
@@ -40,7 +50,8 @@ enum class WeightSaveError {
  * [WeightRecordScreen]이 그리는 불변 상태.
  *
  * @property today 한국 시간 기준 오늘. 불러오기 전에는 null
- * @property records 최근 30일 기록, 날짜 내림차순
+ * @property records 최근 1년 기록, 날짜 내림차순
+ * @property period 그래프가 보여 주는 기간
  * @property value 조절기의 값. 시작값은 오늘 기록 -> 최근 기록 -> 프로필 몸무게 순이고, 셋 다 없으면 null이라 기록할 수 없다
  * @property editing 숫자를 눌러 직접 입력하는 중이면 그 입력. null이면 조절기 모양이다
  * @property saveError 마지막 저장을 서버가 거절한 이유. 값을 바꾸면 지운다
@@ -51,12 +62,21 @@ data class WeightRecordUiState(
     val records: List<WeightRecord> = emptyList(),
     val value: BigDecimal? = null,
     val editing: WeightEditing? = null,
+    val period: WeightPeriod = WeightPeriod.MONTH_1,
     val saveError: WeightSaveError? = null,
     val isSaving: Boolean = false,
     val exit: WeightRecordExit? = null,
 ) {
     /** 오늘 기록. 있으면 "기록"이 그 값을 바꾼다(Q-COACH-15) */
     val todayRecord: WeightRecord? get() = today?.let { date -> records.firstOrNull { it.date == date } }
+
+    /** 그래프에 그릴 기록. 고른 기간 안의 기록을 날짜 오름차순으로 준다. 오늘을 모르면 비어 있다 */
+    val chartRecords: List<WeightRecord>
+        get() {
+            val end = today ?: return emptyList()
+            val start = end.minusDays(period.days - 1)
+            return records.filter { it.date in start..end }.sortedBy(WeightRecord::date)
+        }
 
     val canDecrease: Boolean get() = value?.let(WeightInput::canDecrease) == true && !isSaving
 

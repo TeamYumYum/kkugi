@@ -38,7 +38,7 @@ class DefaultWeightRecordRepository internal constructor(
         val records =
             try {
                 apiCall(
-                    { service.listWeightRecords(from = today.minusDays(RECENT_DAYS - 1L).toString(), to = today.toString()) },
+                    { service.listWeightRecords(from = today.minusDays(HISTORY_DAYS - 1L).toString(), to = today.toString()) },
                 ) { it.data }
                     .items
                     .map(WeightRecordResponse::toRecord)
@@ -91,8 +91,8 @@ class DefaultWeightRecordRepository internal constructor(
     private companion object {
         val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
 
-        /** 목록에 보여 줄 최근 일수. 오늘을 포함한다 */
-        const val RECENT_DAYS = 30
+        /** 그래프에 쓸 최근 일수. 오늘을 포함한다. 가장 긴 기간(1년)에 맞추고, 서버 한도(366일) 안이다(S15P31E101-604) */
+        const val HISTORY_DAYS = 365
         const val HTTP_CREATED = 201
         const val WEIGHT_OUT_OF_RANGE = "WEIGHT_OUT_OF_RANGE"
         const val WEIGHT_DATE_IN_FUTURE = "WEIGHT_DATE_IN_FUTURE"

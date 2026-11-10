@@ -5,6 +5,7 @@ import com.nyamnyam.feature.coaching.data.model.HoldReason
 import com.nyamnyam.feature.coaching.data.model.TargetBasis
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDate
 
 /** 플랜 S15P31E101-500 T9. 숫자에 따라 달라지는 문장과 근거 줄. */
 class TargetCalorieTextsTest {
@@ -49,5 +50,34 @@ class TargetCalorieTextsTest {
 
         assertEquals(listOf(TargetCalorieTexts.NO_RECORDS_YET, TargetCalorieTexts.GOAL_CHECK), basisLines(first))
         assertEquals(listOf(TargetCalorieTexts.NO_RECORDS_YET), basisLines(null))
+    }
+
+    /** 604 T1. 주간 재조정은 월요일에 돈다. 월요일 당일에는 이미 돌았으므로 다음 주 월요일이다 */
+    @Test
+    fun nextAdjustment() {
+        assertEquals("다음 자동 조정은 11월 16일 (월)이에요", TargetCalorieTexts.nextAdjustment(LocalDate.of(2026, 11, 10)))
+        assertEquals("다음 자동 조정은 11월 23일 (월)이에요", TargetCalorieTexts.nextAdjustment(LocalDate.of(2026, 11, 16)))
+        assertEquals("다음 자동 조정은 12월 7일 (월)이에요", TargetCalorieTexts.nextAdjustment(LocalDate.of(2026, 11, 30)))
+    }
+
+    /** 604 T2. 근거 표는 값이 있는 줄만 만든다. 기록 근거가 없으면 공식으로 낸 추정 소모도 보이지 않는다 */
+    @Test
+    fun basisRowsFromRecords() {
+        assertEquals(
+            listOf(
+                BasisRow("지난 2주 평균 섭취", "1,950 kcal", "12일 기록"),
+                BasisRow("체중 변화", "주 -0.14kg"),
+                BasisRow("하루 추정 소모", "2,100 kcal"),
+            ),
+            basisRows(BASIS),
+        )
+        assertEquals(
+            listOf(BasisRow("지난 2주 평균 섭취", "1,950 kcal"), BasisRow("하루 추정 소모", "2,100 kcal")),
+            basisRows(BASIS.copy(loggedDays = null, weightKgPerWeek = null)),
+        )
+        assertEquals(emptyList<BasisRow>(), basisRows(TargetBasis(null, null, null, null, 2000, null, goalCheckNeeded = false)))
+        assertEquals(emptyList<BasisRow>(), basisRows(null))
+        assertEquals("거의 없음", TargetCalorieTexts.weightPerWeek(0.004))
+        assertEquals("주 +0.20kg", TargetCalorieTexts.weightPerWeek(0.2))
     }
 }

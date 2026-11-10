@@ -65,10 +65,15 @@ private val AVATAR_SIZE = 64.dp
 /** 스낵바 좌우·아래 여백 */
 private val SNACKBAR_PADDING = 8.dp
 
-/** 마이 화면이 받는 사용자 동작. */
+/**
+ * 마이 화면이 받는 사용자 동작.
+ *
+ * @property onOpenTargetCalorie "목표 칼로리" 줄을 눌렀다. Coaching의 목표 칼로리 화면으로 간다. 없으면 그 줄은 값만 보이고 눌리지 않는다(S15P31E101-604)
+ */
 class MyActions(
     val onEditProfile: () -> Unit = {},
     val onOpenWeightRecords: () -> Unit = {},
+    val onOpenTargetCalorie: (() -> Unit)? = null,
     val onRetryLoad: () -> Unit = {},
     val onLogout: () -> Unit = {},
     val onWithdraw: () -> Unit = {},

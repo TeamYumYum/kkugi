@@ -1,14 +1,21 @@
 package com.nyamnyam.feature.coaching.ui.weeklyreport
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.g.GCard
+import com.nyamnyam.designsystem.g.GCharacter
+import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 
@@ -47,12 +54,22 @@ fun WeeklyReportCard(
                 onClick = { onOpen(state.weekStartDate.toString()) },
                 color = GTheme.colors.primarySoft,
             ) {
-                GText(WeeklyReportTexts.CARD_TITLE, style = GTheme.typography.section)
-                GText(WeeklyReportTexts.cardCaption(state.weekStartDate))
+                // 꾸기 얼굴을 앞에 두어 리포트가 코칭에서 온 것임을 알린다(S15P31E101-604)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.gap)) {
+                    GCharacter("f-spark", Modifier.size(GTheme.spacing.characterSmall), contentDescription = null)
+                    Column(Modifier.weight(1f)) {
+                        GText(WeeklyReportTexts.CARD_TITLE, style = GTheme.typography.section)
+                        GText(WeeklyReportTexts.cardCaption(state.weekStartDate), style = GTheme.typography.input)
+                    }
+                }
             }
         is WeeklyReportCardState.Entry ->
             GCard(modifier.fillMaxWidth(), onClick = { onOpen(state.weekStartDate.toString()) }) {
-                GText(WeeklyReportTexts.ENTRY_TITLE, style = GTheme.typography.label)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small)) {
+                    GIcon("chart", null, tint = GTheme.colors.primaryInk)
+                    GText(WeeklyReportTexts.ENTRY_TITLE, Modifier.weight(1f), style = GTheme.typography.button)
+                    GText(WeeklyReportTexts.weekLabel(state.weekStartDate), color = GTheme.colors.muted)
+                }
             }
     }
 }

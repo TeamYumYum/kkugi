@@ -43,6 +43,16 @@ internal object WeeklyReportTexts {
     const val PREVIOUS_WEEK = "이전 주 리포트"
     const val NEXT_WEEK = "다음 주 리포트"
 
+    /** 코멘트 말풍선의 이름 */
+    const val COACH_NAME = "꾸기"
+
+    /** 리포트 끝의 할 일(S15P31E101-604 D6) */
+    const val NEXT_STEPS = "이번 주도 이어가요"
+    const val OPEN_TARGET = "목표 칼로리 보기"
+    const val OPEN_TARGET_HINT = "이번 주 목표와 정한 이유를 확인해요"
+    const val OPEN_WEIGHT = "체중 기록하기"
+    const val OPEN_WEIGHT_HINT = "체중 기록은 다음 목표 조정에 쓰여요"
+
     /** 체중 칩의 색이 뜻하는 바를 화면 읽기에도 알린다(리뷰 X3) */
     const val WEIGHT_ON_TRACK = "목표에 맞는 변화예요"
 

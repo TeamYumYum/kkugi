@@ -61,14 +61,15 @@ class MyViewModel
             refreshOnReturn = true
         }
 
-        /** 진행 중인 하루 목표만 다시 읽기 */
+        /** 진행 중인 가벼운 다시 읽기(하루 목표와 현재 몸무게) */
         private var dailyTargetJob: Job? = null
 
         /**
          * 화면이 다시 보인다(RESUMED). 프로필 수정에서 돌아왔을 때만 전체를 다시 읽는다.
          * 읽는 중이었다면 그 요청은 수정 전에 보낸 것일 수 있으므로 버리고 새로 읽는다(S15P31E101-189 리뷰 F1).
-         * 그 밖에 탭 전환·앱 전환으로 다시 보일 때는 하루 목표만 다시 읽는다. 다른 화면(홈의 다시 계산 등)에서 목표가 바뀌어도
-         * 마이 탭이 최신 값을 보이게 하려는 것이다(S15P31E101-333 리뷰 F1). 실패하면 보이던 값을 둔다
+         * 그 밖에 탭 전환·앱 전환으로 다시 보일 때는 하루 목표와 현재 몸무게만 다시 읽는다. 다른 화면(홈의 다시 계산 등)에서 목표가 바뀌어도
+         * 마이 탭이 최신 값을 보이게 하려는 것이다(S15P31E101-333 리뷰 F1). 몸무게도 같다. 목표 칼로리 화면과 주간 리포트에서 체중 화면으로
+         * 가서 기록할 수 있기 때문이다(S15P31E101-604 리뷰 F2). 실패하면 보이던 값을 둔다
          */
         fun onResumed() {
             if (refreshOnReturn) {
@@ -79,8 +80,12 @@ class MyViewModel
             if (loadJob?.isActive == true || dailyTargetJob?.isActive == true) return
             dailyTargetJob =
                 viewModelScope.launch {
-                    val kcal = loadDailyTarget() ?: return@launch
-                    _uiState.update { it.copy(dailyTargetKcal = kcal) }
+                    val latest = async { loadLatestWeight() }
+                    val kcal = loadDailyTarget()
+                    val weightKg = (latest.await() as? LatestWeightResult.Loaded)?.weightKg
+                    _uiState.update {
+                        it.copy(dailyTargetKcal = kcal ?: it.dailyTargetKcal, latestWeightKg = weightKg ?: it.latestWeightKg)
+                    }
                 }
         }
 

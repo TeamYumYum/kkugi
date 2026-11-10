@@ -53,6 +53,11 @@ class WeightRecordViewModel
             stepValue(up = true)
         }
 
+        /** 그래프 기간을 골랐다. 기록은 이미 1년 치를 읽었으므로 다시 읽지 않는다 */
+        fun onSelectPeriod(period: WeightPeriod) {
+            _uiState.update { it.copy(period = period) }
+        }
+
         /** 조절기 가운데 숫자를 눌렀다. 지금 값을 글자로 옮겨 직접 입력을 시작한다. */
         fun onStartEditing() {
             _uiState.update { state ->

@@ -39,6 +39,9 @@ internal object MyTexts {
     const val EDIT_GOAL = "내 목표 수정"
     const val BODY_INFO = "신체 정보"
 
+    /** Coaching의 목표 칼로리 화면 입구(S15P31E101-604) */
+    const val TARGET_CALORIE = "목표 칼로리"
+
     /** 체중 기록 화면 입구. 화면 설계 my의 "신체 정보" 아래 한 줄(추천안 12, S15P31E101-71) */
     const val WEIGHT_RECORDS = "체중 기록"
     const val LOGOUT = "로그아웃"
