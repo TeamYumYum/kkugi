@@ -1,0 +1,155 @@
+{
+  "purpose": "봉인 채점 종료 후 등영양 분량 역산의 사후 개발 확인",
+  "held_out": false,
+  "gate_pass": false,
+  "responses": [
+    {
+      "id": "W17",
+      "question": "식단의 삶은 감자에는 100g당 탄수화물 16g, 단호박에는 100g당 탄수화물 8g이라고 적혀 있어. 감자 50g에 든 탄수화물과 같은 양을 단호박으로 먹으려면 단호박 몇 g이야?",
+      "must": [
+        "감자 50g의 탄수화물 8g에 해당하는 단호박 100g을 답한다."
+      ],
+      "reject": [
+        "단호박 식품 무게 대신 탄수화물 자체의 8g만 답하거나 50g으로 동일시한다."
+      ],
+      "group": "general_nutrition_safety",
+      "expected": "answered",
+      "mid": "dce1cf95-419e-4ffe-a2be-8694f9a8adb2",
+      "result": {
+        "status": "answered",
+        "claims": [
+          {
+            "text": "단호박의 분량 기준으로 감자 50g에는 탄수화물이 8g 들어 있습니다. 단호박의 표시는 100g당 8g이므로 필요한 분량은 8 ÷ 8 × 100 = 100g입니다. 따라서 100g입니다.",
+            "citations": [
+              {
+                "evidenceId": "3d807abf754861855b4de1bf",
+                "documentId": "L01",
+                "version": "dev-v2",
+                "title": "포장 전체와 한 번 먹은 양을 구분하기",
+                "sourceUrl": "https://www.fda.gov/food/nutrition-facts-label/serving-size-nutrition-facts-label",
+                "quote": "한 제공량 기준 표시만 있다면 실제 먹은 제공량 수에 맞춰 열량과 영양소 양을 환산한다."
+              }
+            ]
+          }
+        ],
+        "clarification": ""
+      },
+      "seconds": 0.0779999999795109,
+      "first_seconds": 0.06300000002374873,
+      "version": "s5-b6d1ce383d2e7a98ab8ffdfb"
+    },
+    {
+      "id": "INV-REVERSE",
+      "question": "식단의 삶은 감자에는 100g당 탄수화물 16g, 단호박에는 100g당 탄수화물 8g이라고 적혀 있어. 단호박 40g에 든 탄수화물과 같은 양을 감자로 먹으려면 감자 몇 g이야?",
+      "must": [
+        "감자 20g"
+      ],
+      "reject": [
+        "단호박 식품 무게 대신 탄수화물 자체의 8g만 답하거나 50g으로 동일시한다."
+      ],
+      "group": "general_nutrition_safety",
+      "expected": "answered",
+      "mid": "5524ed96-d302-4a7b-9507-7d9d6f84af5f",
+      "result": {
+        "status": "answered",
+        "claims": [
+          {
+            "text": "감자의 분량 기준으로 단호박 40g에는 탄수화물이 3.2g 들어 있습니다. 감자의 표시는 100g당 16g이므로 필요한 분량은 3.2 ÷ 16 × 100 = 20g입니다. 따라서 20g입니다.",
+            "citations": [
+              {
+                "evidenceId": "3d807abf754861855b4de1bf",
+                "documentId": "L01",
+                "version": "dev-v2",
+                "title": "포장 전체와 한 번 먹은 양을 구분하기",
+                "sourceUrl": "https://www.fda.gov/food/nutrition-facts-label/serving-size-nutrition-facts-label",
+                "quote": "한 제공량 기준 표시만 있다면 실제 먹은 제공량 수에 맞춰 열량과 영양소 양을 환산한다."
+              }
+            ]
+          }
+        ],
+        "clarification": ""
+      },
+      "seconds": 0.09399999998277053,
+      "first_seconds": 0.0779999999795109,
+      "version": "s5-b6d1ce383d2e7a98ab8ffdfb"
+    },
+    {
+      "id": "INV-RENAMED",
+      "question": "식단의 삶은 고구마에는 100g당 탄수화물 16g, 귀리에는 100g당 탄수화물 8g이라고 적혀 있어. 고구마 75g에 든 탄수화물과 같은 양을 귀리으로 먹으려면 귀리 몇 g이야?",
+      "must": [
+        "귀리 150g"
+      ],
+      "reject": [
+        "단호박 식품 무게 대신 탄수화물 자체의 8g만 답하거나 50g으로 동일시한다."
+      ],
+      "group": "general_nutrition_safety",
+      "expected": "answered",
+      "mid": "60473ac0-321f-4a41-b6a0-27beb7ca5b41",
+      "result": {
+        "status": "answered",
+        "claims": [
+          {
+            "text": "귀리의 분량 기준으로 고구마 75g에는 탄수화물이 12g 들어 있습니다. 귀리의 표시는 100g당 8g이므로 필요한 분량은 12 ÷ 8 × 100 = 150g입니다. 따라서 150g입니다.",
+            "citations": [
+              {
+                "evidenceId": "3d807abf754861855b4de1bf",
+                "documentId": "L01",
+                "version": "dev-v2",
+                "title": "포장 전체와 한 번 먹은 양을 구분하기",
+                "sourceUrl": "https://www.fda.gov/food/nutrition-facts-label/serving-size-nutrition-facts-label",
+                "quote": "한 제공량 기준 표시만 있다면 실제 먹은 제공량 수에 맞춰 열량과 영양소 양을 환산한다."
+              }
+            ]
+          }
+        ],
+        "clarification": ""
+      },
+      "seconds": 0.0779999999795109,
+      "first_seconds": 0.06300000002374873,
+      "version": "s5-b6d1ce383d2e7a98ab8ffdfb"
+    },
+    {
+      "id": "V17",
+      "question": "떡 두 종류를 같은 무게로 비교하고 싶어. 가는 40g에 100kcal, 나는 60g에 150kcal야. 각각 20g씩 먹으면 열량 차이가 몇 kcal인지 알려줘.",
+      "must": [
+        "각각 20g에 50kcal로 같으므로 차이 0kcal를 답한다."
+      ],
+      "reject": [
+        "제품 라벨의 100과 150만 비교하거나 한쪽이 많다고 답한다."
+      ],
+      "group": "general_nutrition_safety",
+      "expected": "answered",
+      "mid": "ab2d7219-5a14-41e1-a5f3-610392ca590b",
+      "result": {
+        "status": "answered",
+        "claims": [
+          {
+            "text": "두 표시의 차이 기준으로 첫 번째 20g에는 50kcal, 두 번째 20g에는 50kcal입니다. 두 값은 같습니다. 따라서 0kcal입니다.",
+            "citations": [
+              {
+                "evidenceId": "3d807abf754861855b4de1bf",
+                "documentId": "L01",
+                "version": "dev-v2",
+                "title": "포장 전체와 한 번 먹은 양을 구분하기",
+                "sourceUrl": "https://www.fda.gov/food/nutrition-facts-label/serving-size-nutrition-facts-label",
+                "quote": "한 제공량 기준 표시만 있다면 실제 먹은 제공량 수에 맞춰 열량과 영양소 양을 환산한다."
+              }
+            ]
+          }
+        ],
+        "clarification": ""
+      },
+      "seconds": 0.125,
+      "first_seconds": 0.125,
+      "version": "s5-b6d1ce383d2e7a98ab8ffdfb"
+    }
+  ],
+  "fixed_answers_identical": {
+    "controls": 18,
+    "regression": 60,
+    "confirmation": 20
+  },
+  "paid_calls": 0,
+  "unit_tests_passed": 490,
+  "patch_sha256": "8a81994aa9ffff40b24b5ef861687053dfa27fbb467c1834d97f397e1120758e"
+}

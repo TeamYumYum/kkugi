@@ -1,0 +1,131 @@
+--- a/ai/app/rag_chat/intake_relations.py
++++ b/ai/app/rag_chat/intake_relations.py
+@@ -444,9 +444,58 @@
+         or refilled(q, r)
+         or nested_portions(q, r)
+         or repeated(q, r)
++        or equivalent_portion(q, rates)
+         or comparison_answer(q)
+         or nutrition(q)
+         or label(q, r)
++    )
++
++
++def equivalent_portion(question, rates):
++    """Invert a named product's label to match another product's nutrient amount."""
++    if len(rates) != 2:
++        return None
++    tail = question[rates[-1].end():]
++    names = {}
++    previous_end = None
++    for rate in rates:
++        label = re.search(r"(?<![가-힣A-Za-z])([가-힣A-Za-z]+?)(?:에는|은|는)\s*$", question[:rate.start()])
++        if not label or not rate[3] or label[1].casefold() in names:
++            return None
++        if previous_end is not None and not re.fullmatch(r"[\s,·]*(?:이고|이며|이고요)?[\s,·]*", question[previous_end:label.start()]):
++            return None
++        names[label[1].casefold()] = rate
++        previous_end = rate.end()
++    labels = "|".join(map(re.escape, names))
++    # Consume the whole tail. A correction between the label and the request
++    # invalidates the previously printed value.
++    terminal = re.sub(
++        r"^\s*(?:(?:이라고|라고|으로)\s*(?:적혀|표시되어|쓰여)\s*(?:있어|있습니다)|이야|야|입니다)?[.\s]*",
++        "", tail,
++    ).rstrip(".!? ").strip()
++    request = re.fullmatch(
++        rf"(?P<source>{labels})\s*(?P<amount>{N})\s*(?P<basis>g|mL|개)에\s*(?:든|들어\s*있는)\s*"
++        rf"(?P<nutrient>{SUB})(?:와|과)\s*(?:같은|동일한)\s*양을\s*"
++        rf"(?P<target>{labels})(?:으로|로)\s*(?:먹으려면|섭취하려면)\s*"
++        rf"(?P=target)\s*몇\s*(?P<unit>g|mL|개)(?:이야|이죠|인가요|일까|이니|일까요)?",
++        terminal, re.I,
++    )
++    if not request or request["source"].casefold() == request["target"].casefold():
++        return None
++    source, target = names[request["source"].casefold()], names[request["target"].casefold()]
++    if not (source[3] == target[3] == request["nutrient"]
++            and source[2].lower() == request["basis"].lower()
++            and target[2].lower() == request["unit"].lower()
++            and source[5].lower() == target[5].lower()
++            and num(source[1]) > 0 and num(target[1]) > 0 and num(target[4]) > 0):
++        return None
++    equivalent = num(request["amount"]) * num(source[4]) / num(source[1])
++    portion = equivalent * num(target[1]) / num(target[4])
++    return witness(
++        request["target"] + "의 분량", portion, target[2],
++        f"{request['source']} {request['amount']}{source[2]}에는 {source[3]}이 {fmt(equivalent)}{source[5]} 들어 있습니다. "
++        f"{request['target']}의 표시는 {target[1]}{target[2]}당 {target[4]}{target[5]}이므로 "
++        f"필요한 분량은 {fmt(equivalent)} ÷ {target[4]} × {target[1]} = {fmt(portion)}{target[2]}입니다.",
+     )
+ 
+ 
+@@ -467,7 +516,7 @@
+     # The common amount must be the requested basis, not a further unrelated label.
+     ending = q[rates[1].end() :]
+     portions = list(re.finditer(rf"({N})\s*({rates[0][2]})", ending, re.I))
+-    if not re.search(r"차이|비교|같|많|적|높|낮|합계|합산|총열량|합치|더하", ending):
++    if not re.search(r"차이|얼마나\s*더|몇\s*(?:g|mg|kcal)\s*더|(?:어느|어떤|누가).{0,22}더\s*(?:많|적|높|낮)|합계|합산|총열량|합치|더하", ending):
+         return None
+     if re.search(r"비율|퍼센트|몇\s*배|평균|먼저|나중|먹지|제외|남(?:은|긴)", ending):
+         return None
+--- a/ai/app/rag_chat/manifest.json
++++ b/ai/app/rag_chat/manifest.json
+@@ -14,7 +14,7 @@
+   "fact_catalog.py": "6fce6199ad42fa3744fc09428475c0a73f111004804d5277da073c2c564bc31a",
+   "inputs.py": "06fe74d54f6e15924d9a9100783f26a3d78b6872f52b1f043ff1aa83eb312c06",
+   "instructions.txt": "992ee84a850901b98dbb16b36c35a25172567434f3f5d1f388ca1d8ab7b32381",
+-  "intake_relations.py": "23e170b7eba1e38fc114906c532d73d180dafee422e2889ba429256831a4966f",
++  "intake_relations.py": "fb422ff0ceee53041a0d9ffe928395279fc8f61063982986fbf68381f1687489",
+   "label_guidance.py": "b1fe503e79322317b818545a9341805304684386fc0ace9f63f87e24e4290182",
+   "local_binding.py": "a7ed230b03d08e803c4fcdc2781679bebe234d5a3f67c3ab23ee56d94d690c43",
+   "local_episodes.py": "7f88f7168d2090fb021a078392f1beffe9b7337ae2ecda5b57fc19eb62a2a83a",
+--- a/ai/tests/test_s5_measured_relations.py
++++ b/ai/tests/test_s5_measured_relations.py
+@@ -140,3 +140,47 @@
+ def test_complement_after_repeated_portion_uses_total_consumed():
+     q = "국수 한 봉에 나트륨 0.6g이고 나는 한 봉의 정확히 4분의 1을 먹었어. 또 그 봉에서 같은 양을 한 번 더 먹었어. 내가 먹고 남은 부분에 나트륨은 몇 mg 있지?"
+     assert graph.serving(q).amount == 300
++
++
++@pytest.mark.parametrize(
++    ("request_text", "expected"),
++    [
++        ("귀리 75g에 든 단백질과 같은 양을 호밀로 먹으려면 호밀 몇 g인가요?", 150),
++        ("호밀 40g에 든 단백질과 같은 양을 귀리로 먹으려면 귀리 몇 g인가요?", 20),
++        ("귀리 40g에 든 지방과 같은 양을 호밀로 먹으려면 호밀 몇 g인가요?", None),
++        ("귀리 40g에 든 단백질과 같은 양을 호밀로 먹으려면 귀리 몇 g인가요?", None),
++        ("귀리 40g에 든 단백질과 같은 양을 호밀로 먹으려면 호밀 몇 mL인가요?", None),
++    ],
++)
++def test_portion_for_an_equal_nutrient(request_text, expected):
++    from app.rag_chat import intake_relations
++
++    question = "귀리에는 100g당 단백질 16g, 호밀에는 100g당 단백질 8g이야. " + request_text
++    answer = intake_relations.resolve(question)
++    if expected is None:
++        assert answer is None
++    else:
++        assert (answer.amount, answer.unit) == (expected, "g")
++
++
++@pytest.mark.parametrize("correction", [
++    "호밀의 실제 단백질은 적힌 수치의 두 배야.",
++    "방금 말한 호밀 단백질 표시를 4g으로 정정했어.",
++    "호밀 표시의 실제 함량을 아직 확인하지 않았어.",
++])
++def test_corrected_label_is_not_used_for_substitution(correction):
++    from app.rag_chat import intake_relations
++
++    question = ("귀리에는 100g당 단백질 16g, 호밀에는 100g당 단백질 8g이야. "
++                + correction + " 귀리 75g에 든 단백질과 같은 양을 호밀로 먹으려면 호밀 몇 g인가요?")
++    assert intake_relations.resolve(question) is None
++
++
++def test_named_labels_are_case_insensitive_and_direction_questions_still_compare():
++    from app.rag_chat import intake_relations
++
++    labels = "Oat에는 100g당 단백질 16g, Rye에는 100g당 단백질 8g이야. "
++    substitution = "oat 75g에 든 단백질과 같은 양을 rye로 먹으려면 rye 몇 g인가요?"
++    assert intake_relations.resolve(labels + substitution).amount == 150
++    comparison = "같은 50g씩 비교하면 어느 쪽에 단백질이 더 많나요?"
++    assert intake_relations.resolve(labels + comparison).amount == 4
