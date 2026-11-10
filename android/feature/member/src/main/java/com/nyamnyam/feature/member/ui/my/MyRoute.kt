@@ -48,6 +48,7 @@ fun MyRoute(
     modifier: Modifier = Modifier,
     viewModel: MyViewModel = hiltViewModel(),
     onOpenBadges: () -> Unit = {},
+    onOpenNutritionChat: () -> Unit = {},
     onOpenTargetCalorie: (() -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -102,6 +103,7 @@ fun MyRoute(
     GTheme {
         GMyScreen(
             onOpenBadges = { if (!leaving) onOpenBadges() },
+            onOpenNutritionChat = { if (!leaving) onOpenNutritionChat() },
             uiState = uiState,
             versionName = versionName,
             actions =

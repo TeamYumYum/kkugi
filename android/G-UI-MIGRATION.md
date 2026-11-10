@@ -53,7 +53,7 @@ ADR-0033은 제안 상태이므로 팀 채택 기록은 확인 필요다.
 | C1 | 주간 리포트 | 없음 | 미이관 | 리포트 API가 없다. 코칭 홈 골격은 별도 표에 기재한다. | Coaching 관리자 |
 | C2 | 체중 | [android/feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt](feature/coaching/src/main/java/com/nyamnyam/feature/coaching/ui/weightrecord/GWeightRecordScreen.kt) | 일부 이관 | 오늘 입력과 기간별(1개월·3개월·6개월·1년) 체중 변화 그래프를 표시한다. 지난 기록의 값은 그래프를 눌렀을 때만 보인다(S15P31E101-604). 기간 변화량·Health Connect를 숨긴다. | Coaching 관리자 |
 | C3 | 저녁 추천 | 없음 | 미이관 | 저녁 추천 API가 없다. 진입도 숨긴다. | Coaching 관리자 |
-| C4 | 영양 채팅 | 없음 | 미이관 | 채팅 API와 대화 보존 정책이 없다. 진입도 숨긴다. | Coaching 관리자 |
+| C4 | 영양 채팅 | NutritionChatRoute | 연결 | 마이에서 꾸기에게 묻기로 진입한다. Spring 검증 SSE와 현재 화면 메모리 보존을 사용한다. | Coaching 관리자 |
 | G1 | 뱃지 획득 | [android/feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/growthhome/BadgeEarnedSheet.kt](feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/growthhome/BadgeEarnedSheet.kt) | 이관 | GSheet와 시안의 꾸기 캐릭터를 쓰고 GrowthHomeRoute가 GTheme 안에서 띄운다. 받은 날짜를 남기고 주 버튼 문구는 "확인"을 유지한다. 시안의 "좋아요"를 따르지 않는다(S15P31E101-463). | Growth 관리자 |
 | G2 | 뱃지 모음 | [android/feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/badges/GBadgeCollectionScreen.kt](feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/badges/GBadgeCollectionScreen.kt) | 일부 이관 | 서버 이름·단계·획득일을 네 칸 격자로 표시한다. 메달은 식단 파란 불꽃, 운동 분홍 불꽃, 그 밖은 트로피이고 잠긴 것은 회색 자물쇠다(S15P31E101-469). 단계 값은 Q-GROWTH-14가 정한 식단 3·7·30·100일과 운동 1·4·12·26주를 쓰므로 시안의 운동 4·8·12·24주와 다르다. PR 분류와 서버가 주지 않은 예시 뱃지는 숨긴다. | Growth 관리자 |
 | Y1 | 마이 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/my/GMyScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/my/GMyScreen.kt) | 일부 이관 | 뱃지 개수 대신 모음 진입을 둔다. 주간 리포트·Health Connect·워치 연결 행을 숨긴다. 목표 칼로리 줄은 프로필 수정이 아니라 Coaching의 목표 칼로리 화면으로 간다(S15P31E101-604). | Member 관리자 |
@@ -245,7 +245,7 @@ API는 화면과 서버 사이의 데이터·동작 계약이다.
 | W2 AI 루틴 | 추천·추천 이유·재추천 계약을 확정한다. 수동 루틴 저장은 추천이 아니다. | Workout 관리자 |
 | C1 리포트 | 본문·목록·기간 선택 계약을 확정한다. 마이 리포트 행도 그전에는 숨긴다. | Coaching 관리자·Member 관리자 |
 | C3 저녁 추천 | 음식·영양·이유·발행 조건을 확정한다. 예시 ±20%를 확정 정책으로 쓰지 않는다. | Coaching 관리자·Meal 관리자 |
-| C4 영양 채팅 | 대화·전송·오류·보존 정책과 API를 확정한다. | Coaching 관리자 |
+| C4 영양 채팅 | 로그인·온보딩 회원용 Spring SSE에 연결했다. 화면을 닫으면 대화를 지우며 영구 저장과 자동 재전송은 하지 않는다. | Coaching 관리자 |
 | M3·M4·M5·M8 표준 인분 | 1인분 중량·단위 이름 계약이 없다. 그전에는 g와 실제 영양을 사용한다. | Meal 관리자 |
 | M3 일치율·탐지 상자 | 회원 인식 응답에 값이 없다. 후보 순위나 관리자용 값으로 추정하지 않는다. | Meal 관리자·AI·ML 트랙 |
 | M2 진행률·남은 시간 | 계약에 없다. 불확정 진행 표시를 유지한다. | Meal 관리자 |

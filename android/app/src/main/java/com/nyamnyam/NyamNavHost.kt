@@ -35,6 +35,8 @@ import com.nyamnyam.designsystem.component.KkugiTab
 import com.nyamnyam.designsystem.g.GBottomBar
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
+import com.nyamnyam.feature.coaching.ui.nutritionchat.NutritionChatNavigation
+import com.nyamnyam.feature.coaching.ui.nutritionchat.NutritionChatRoute
 import com.nyamnyam.feature.coaching.ui.targetcalorie.TargetCalorieRoute
 import com.nyamnyam.feature.coaching.ui.weeklyreport.WeeklyReportCardRoute
 import com.nyamnyam.feature.coaching.ui.weeklyreport.WeeklyReportNavigation
@@ -264,6 +266,7 @@ private fun NyamNavGraph(
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
                 onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
                 onOpenBadges = { navController.navigateFrom(entry, BadgeCollectionNavigation.ROUTE) },
+                onOpenNutritionChat = { navController.navigateFrom(entry, NutritionChatNavigation.ROUTE) },
                 // "목표 칼로리" 줄은 프로필 수정이 아니라 Coaching의 목표 칼로리 화면으로 간다(S15P31E101-604)
                 onOpenTargetCalorie = { navController.navigateFrom(entry, TARGET_CALORIE_ROUTE) },
             )
@@ -569,6 +572,13 @@ private fun NyamNavGraph(
                     navController.previousBackStackEntry?.savedStateHandle?.set(ExerciseSearchNavigation.RESULT_KEY, id)
                     navController.popBackStack()
                 },
+            )
+        }
+        composable(route = NutritionChatNavigation.ROUTE) { entry ->
+            NutritionChatRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onLoginRequired = { navController.navigateClearingBackStack("login") },
+                onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
             )
         }
         composable(route = "coaching-home") {
