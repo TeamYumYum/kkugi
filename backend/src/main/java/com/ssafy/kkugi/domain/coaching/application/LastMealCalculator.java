@@ -2,8 +2,6 @@ package com.ssafy.kkugi.domain.coaching.application;
 
 import com.ssafy.kkugi.domain.coaching.model.*;
 import com.ssafy.kkugi.domain.meal.application.FoodNutritionQueryService;
-import com.ssafy.kkugi.domain.meal.application.FoodNutritionView;
-import com.ssafy.kkugi.domain.meal.application.Macro;
 import com.ssafy.kkugi.global.properties.LastMealProperties;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -20,6 +18,7 @@ public class LastMealCalculator {
     private final FoodNutritionQueryService foods;
     private final LastMealSuggester suggester;
     private final LastMealProperties properties;
+    private final LastMealFoodRoles roles;
 
     /** 현재 하루 목표와 섭취로 판단 근거를 만든다(S15P31E101-513 D3). */
     public LastMealBasis basis(
@@ -54,75 +53,103 @@ public class LastMealCalculator {
         return null;
     }
 
-    /** 본 음식을 제외한 후보에서 선택하고 양을 검증한다(S15P31E101-513 D3). */
+    /** 후보와 양은 서버가 계산하고 통과한 조합만 AI에 보낸다(S15P31E101-583). */
     public Suggestion suggest(LastMealBasis basis, HealthGoal healthGoal, Set<Long> excluded) {
-        Set<Macro> focus =
-                basis.recommendationFocus().stream()
-                        .map(m -> Macro.valueOf(m.name()))
-                        .collect(Collectors.toSet());
-        int minKcal =
-                basis.recommendableKcalRange()
-                        .lower()
-                        .multiply(BigDecimal.valueOf(100))
-                        .divide(BigDecimal.valueOf(2000), 0, RoundingMode.CEILING)
-                        .max(BigDecimal.valueOf(50))
-                        .intValueExact();
-        // 세 영양소가 모두 부족하면 목표 비율에 가까운 한 끼 음식을, 아니면 부족한 영양소가 많은 음식을 고른다
-        MacroRatio ratio = basis.getMacroRatio();
-        List<FoodNutritionView> candidates =
-                focus.size() == Macro.values().length
-                        ? foods.balancedCandidates(
-                                ratio.carbPercent(),
-                                ratio.proteinPercent(),
-                                ratio.fatPercent(),
-                                properties.candidateLimit(),
-                                minKcal)
-                        : foods.recommendationCandidates(
-                                focus, properties.candidateLimit(), minKcal);
-        candidates = candidates.stream().filter(c -> !excluded.contains(c.id())).toList();
-        if (candidates.isEmpty()) return new Suggestion(LastMealRefreshResult.NO_CANDIDATE, null);
-        LastMealSuggester.Result result =
-                suggester.suggest(
-                        new LastMealSuggester.Request(
-                                basis.recommendationFocus(),
-                                basis.recommendableKcalRange(),
-                                healthGoal,
-                                candidates.stream()
+        var bySource =
+                roles.entries().stream()
+                        .collect(Collectors.toMap(LastMealFoodRoles.Entry::sourceId, r -> r));
+        var candidates =
+                foods.findActiveFoodsBySourceIds(bySource.keySet()).stream()
+                        .map(f -> new LastMealComboPlanner.Candidate(bySource.get(f.sourceId()), f))
+                        .toList();
+        var plan =
+                new LastMealComboPlanner()
+                        .plan(
+                                new LastMealComboPlanner.Input(
+                                        basis, properties.lightDinnerKcal(), excluded, candidates));
+        if (plan.options().isEmpty())
+            return new Suggestion(LastMealRefreshResult.NO_CANDIDATE, null);
+        var chosen = plan.options().getFirst();
+        if (plan.sufficient()) {
+            var options = new java.util.ArrayList<LastMealSuggester.Option>();
+            for (int i = 0; i < plan.options().size(); i++) {
+                var option = plan.options().get(i);
+                options.add(
+                        new LastMealSuggester.Option(
+                                Integer.toString(i + 1),
+                                option.kcal().setScale(0, RoundingMode.HALF_UP).intValueExact(),
+                                option.foods().stream()
                                         .map(
-                                                c ->
-                                                        new LastMealSuggester.Candidate(
-                                                                c.id(),
-                                                                c.name(),
-                                                                c.kcal(),
-                                                                c.carbohydrateG(),
-                                                                c.proteinG(),
-                                                                c.fatG(),
-                                                                c.servingGrams()))
+                                                p ->
+                                                        new LastMealSuggester.Food(
+                                                                p.candidate().food().name(),
+                                                                p.grams(),
+                                                                p.count()))
                                         .toList()));
-        if (!(result instanceof LastMealSuggester.Suggested selected)
-                || candidates.stream().noneMatch(c -> c.id() == selected.foodId()))
-            return new Suggestion(LastMealRefreshResult.AI_FAILED, null);
-        var active = foods.findActiveFoods(List.of(selected.foodId()));
-        if (active.isEmpty()) return new Suggestion(LastMealRefreshResult.AI_FAILED, null);
-        var food = active.getFirst();
-        var grams = basis.adjustGrams(food.kcal(), selected.grams());
-        if (grams.isEmpty()) return new Suggestion(LastMealRefreshResult.AI_FAILED, null);
-        try {
-            return new Suggestion(
-                    LastMealRefreshResult.SUGGESTED,
-                    new LastMealItem(
-                            food.id(),
-                            food.name(),
-                            grams.getAsInt(),
-                            food.kcal(),
-                            food.carbohydrateG(),
-                            food.proteinG(),
-                            food.fatG(),
-                            selected.reason()));
-        } catch (com.ssafy.kkugi.global.error.BusinessException e) {
-            return new Suggestion(LastMealRefreshResult.AI_FAILED, null);
+            }
+            var result =
+                    suggester.suggest(
+                            new LastMealSuggester.Request(
+                                    basis.recommendationFocus(),
+                                    healthGoal,
+                                    plan.lightDinner(),
+                                    List.copyOf(options)));
+            if (!(result instanceof LastMealSuggester.Suggested selected))
+                return new Suggestion(LastMealRefreshResult.AI_FAILED, null);
+            if (selected.optionId() != null) {
+                int index = -1;
+                for (int i = 0; i < options.size(); i++)
+                    if (options.get(i).optionId().equals(selected.optionId())) index = i;
+                if (index < 0) return new Suggestion(LastMealRefreshResult.AI_FAILED, null);
+                chosen = plan.options().get(index);
+            }
         }
+        String reason =
+                !plan.sufficient()
+                        ? (plan.shortfalls().isEmpty() ? "열량" : names(plan.shortfalls().keySet()))
+                                + "이 목표까지 모자라지만 가장 가까운 구성이에요"
+                        : plan.lightDinner()
+                                ? "칼로리가 얼마 남지 않아 가벼운 음식을 추천해요"
+                                : "부족한 " + names(basis.recommendationFocus()) + "을 채우는 구성이에요";
+        var items =
+                chosen.foods().stream()
+                        .map(
+                                p -> {
+                                    var f = p.candidate().food();
+                                    return new LastMealItem(
+                                                    f.id(),
+                                                    f.name(),
+                                                    p.grams(),
+                                                    f.kcal(),
+                                                    f.carbohydrateG(),
+                                                    f.proteinG(),
+                                                    f.fatG(),
+                                                    reason)
+                                            .withCount(p.count());
+                                })
+                        .toList();
+        return new Suggestion(
+                LastMealRefreshResult.SUGGESTED,
+                new LastMealCombo(
+                        items, plan.lightDinner(), plan.shortfalls(), !plan.sufficient()));
     }
 
-    public record Suggestion(LastMealRefreshResult result, LastMealItem item) {}
+    private static String names(Set<LastMealMacro> macros) {
+        return macros.stream()
+                .sorted()
+                .map(
+                        m ->
+                                switch (m) {
+                                    case CARBOHYDRATE -> "탄수화물";
+                                    case PROTEIN -> "단백질";
+                                    case FAT -> "지방";
+                                })
+                .collect(Collectors.joining(", "));
+    }
+
+    public record Suggestion(LastMealRefreshResult result, LastMealCombo combo) {
+        public LastMealItem item() {
+            return combo == null ? null : combo.first();
+        }
+    }
 }

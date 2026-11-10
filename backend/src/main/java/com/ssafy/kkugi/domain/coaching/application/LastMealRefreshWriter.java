@@ -21,6 +21,7 @@ public class LastMealRefreshWriter {
     private final CoachingToday today;
     private final LastMealRecommendationQueryService queries;
     private final LastMealCalculator calculator;
+    private final LastMealComboStore combos;
 
     /** 하루 목표 다음 추천을 잠그고 요청을 접수한다(S15P31E101-513 D4-D6). */
     @Transactional
@@ -52,6 +53,22 @@ public class LastMealRefreshWriter {
             propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     public void finish(
             Request request, LastMealRefreshResult result, LastMealBasis basis, LastMealItem item) {
+        finishCombo(
+                request,
+                result,
+                basis,
+                item == null
+                        ? null
+                        : new LastMealCombo(java.util.List.of(item), false, java.util.Map.of()));
+    }
+
+    @Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public void finishCombo(
+            Request request,
+            LastMealRefreshResult result,
+            LastMealBasis basis,
+            LastMealCombo combo) {
         if (goals.findForUpdate(request.memberId(), request.date()).isEmpty()) return;
         var found = recommendations.findForUpdate(request.memberId(), request.date());
         if (found.isEmpty()) return;
@@ -63,7 +80,8 @@ public class LastMealRefreshWriter {
                 properties.refreshTimeout())) return;
         if (result == LastMealRefreshResult.SUGGESTED) {
             r.completeRetryAfterRefresh();
-            pages.save(new LastMealRefreshPage(r.getId(), r.getRefreshCount(), basis, item));
+            pages.save(LastMealRefreshPage.ofCombo(r.getId(), r.getRefreshCount(), basis, combo));
+            combos.save(r.getId(), r.getRefreshCount(), combo);
         }
     }
 

@@ -16,7 +16,7 @@ CONFIG_FAILURE_DETAIL = "마지막 끼니 추천 설정을 확인해 주세요."
     "",
     response_model=LastMealResponse,
     responses={502: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
-    summary="마지막 끼니: 후보 음식 하나와 양, 추천 이유",
+    summary="마지막 끼니: 서버가 계산한 구성 중 가장 자연스러운 선택지 ID",
 )
 async def recommend(request: LastMealRequest) -> LastMealResponse | JSONResponse:
     try:

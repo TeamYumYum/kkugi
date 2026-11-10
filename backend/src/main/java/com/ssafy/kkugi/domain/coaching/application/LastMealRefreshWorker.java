@@ -16,6 +16,7 @@ public class LastMealRefreshWorker {
     private final CoachingPlanRepository plans;
     private final LastMealRecommendationRepository recommendations;
     private final LastMealRefreshPageRepository pages;
+    private final LastMealComboStore combos;
     private final MealQueryService meals;
     private final LastMealCalculator calculator;
     private final LastMealRefreshWriter writer;
@@ -60,6 +61,9 @@ public class LastMealRefreshWorker {
                         new LastMealCalculator.Suggestion(LastMealRefreshResult.OVER_LIMIT, null);
             else {
                 var excluded = new HashSet<Long>();
+                combos.find(r.getId()).values().stream()
+                        .flatMap(java.util.Collection::stream)
+                        .forEach(i -> excluded.add(i.getFoodId()));
                 if (r.getItem() != null) excluded.add(r.getItem().getFoodId());
                 pages.findByRecommendationIdOrderByCreatedAtAscRefreshNoAsc(r.getId())
                         .forEach(p -> excluded.add(p.getItem().getFoodId()));
@@ -70,16 +74,16 @@ public class LastMealRefreshWorker {
             finish(request, LastMealRefreshResult.AI_FAILED, null, null);
             return;
         }
-        finish(request, suggestion.result(), basis, suggestion.item());
+        finish(request, suggestion.result(), basis, suggestion.combo());
     }
 
     private void finish(
             LastMealRefreshWriter.Request request,
             LastMealRefreshResult result,
             LastMealBasis basis,
-            LastMealItem item) {
+            LastMealCombo combo) {
         try {
-            writer.finish(request, result, basis, item);
+            writer.finishCombo(request, result, basis, combo);
         } catch (RuntimeException e) {
             log.warn(
                     "마지막 끼니 다시 추천 저장 실패. memberId={}, date={}",
@@ -87,7 +91,7 @@ public class LastMealRefreshWorker {
                     request.date(),
                     e);
             try {
-                writer.finish(request, LastMealRefreshResult.AI_FAILED, null, null);
+                writer.finishCombo(request, LastMealRefreshResult.AI_FAILED, null, null);
             } catch (RuntimeException cleanup) {
                 log.warn(
                         "마지막 끼니 다시 추천 실패 정리 실패. memberId={}, date={}",

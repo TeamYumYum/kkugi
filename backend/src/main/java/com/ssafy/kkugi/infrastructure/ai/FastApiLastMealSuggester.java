@@ -3,8 +3,6 @@ package com.ssafy.kkugi.infrastructure.ai;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ssafy.kkugi.domain.coaching.application.LastMealSuggester;
 import com.ssafy.kkugi.global.properties.AiProperties;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.net.http.HttpClient;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -39,29 +37,30 @@ public class FastApiLastMealSuggester implements LastMealSuggester {
     @Override
     public Result suggest(Request request) {
         try {
-            WireResponse response =
+            tools.jackson.databind.JsonNode response =
                     client.post()
                             .uri("/ai/last-meal")
                             .contentType(MediaType.APPLICATION_JSON)
                             .body(WireRequest.from(request))
                             .retrieve()
-                            .body(WireResponse.class);
+                            .body(tools.jackson.databind.JsonNode.class);
             if (response == null
-                    || response.foodId() == null
-                    || response.foodId() <= 0
-                    || response.grams() == null
-                    || response.grams() < 1
-                    || response.grams() > 5000
-                    || response.reason() == null
-                    || response.reason().isBlank()
-                    || response.reason().length() > 200
-                    || response.reason().codePoints().anyMatch(Character::isDigit)
-                    || response.model() == null
-                    || response.model().isBlank()) {
+                    || !response.isObject()
+                    || !response.has("option_id")
+                    || !response.has("model")
+                    || !response.get("model").isString()
+                    || response.get("model").asString().isBlank()
+                    || (!response.get("option_id").isNull()
+                            && !response.get("option_id").isString()))
                 return new Failed(Failure.INVALID_RESPONSE);
-            }
-            return new Suggested(
-                    response.foodId(), response.grams(), response.reason(), response.model());
+            String optionId =
+                    response.get("option_id").isNull()
+                            ? null
+                            : response.get("option_id").asString();
+            if (optionId != null
+                    && request.options().stream().noneMatch(o -> o.optionId().equals(optionId)))
+                return new Failed(Failure.INVALID_RESPONSE);
+            return new Suggested(optionId, response.get("model").asString());
         } catch (HttpStatusCodeException e) {
             log.warn("Last meal AI failed. status={}", e.getStatusCode().value());
             return new Failed(Failure.UNAVAILABLE);
@@ -84,40 +83,19 @@ public class FastApiLastMealSuggester implements LastMealSuggester {
 
     record WireRequest(
             @JsonProperty("deficient_nutrients") List<String> deficientNutrients,
-            @JsonProperty("kcal_min") int kcalMin,
-            @JsonProperty("kcal_max") int kcalMax,
             @JsonProperty("health_goal") String healthGoal,
-            List<WireCandidate> candidates) {
+            @JsonProperty("light_dinner") boolean lightDinner,
+            List<WireOption> options) {
         static WireRequest from(Request request) {
             return new WireRequest(
                     request.deficientNutrients().stream().map(Enum::name).sorted().toList(),
-                    request.kcalRange().lower().setScale(0, RoundingMode.CEILING).intValueExact(),
-                    request.kcalRange().upper().setScale(0, RoundingMode.FLOOR).intValueExact(),
                     request.healthGoal().name(),
-                    request.candidates().stream().map(WireCandidate::from).toList());
+                    request.lightDinner(),
+                    request.options().stream()
+                            .map(o -> new WireOption(o.optionId(), o.kcal(), o.foods()))
+                            .toList());
         }
     }
 
-    record WireCandidate(
-            @JsonProperty("food_id") long foodId,
-            String name,
-            @JsonProperty("kcal_per_100g") BigDecimal kcal,
-            @JsonProperty("carbohydrate_g_per_100g") BigDecimal carbohydrate,
-            @JsonProperty("protein_g_per_100g") BigDecimal protein,
-            @JsonProperty("fat_g_per_100g") BigDecimal fat,
-            @JsonProperty("serving_grams") Integer servingGrams) {
-        static WireCandidate from(Candidate c) {
-            return new WireCandidate(
-                    c.foodId(),
-                    c.name(),
-                    c.kcalPer100g(),
-                    c.carbohydrateGPer100g(),
-                    c.proteinGPer100g(),
-                    c.fatGPer100g(),
-                    c.servingGrams());
-        }
-    }
-
-    record WireResponse(
-            @JsonProperty("food_id") Long foodId, Integer grams, String reason, String model) {}
+    record WireOption(@JsonProperty("option_id") String optionId, int kcal, List<Food> foods) {}
 }

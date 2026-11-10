@@ -17,7 +17,8 @@ public record LastMealProperties(
         @DefaultValue("30") int candidateLimit,
         @DefaultValue("1000") int maxRemainingKcal,
         @DefaultValue("2") int maxRefreshes,
-        @DefaultValue("2m") Duration refreshTimeout) {
+        @DefaultValue("2m") Duration refreshTimeout,
+        @DefaultValue("300") int lightDinnerKcal) {
     public LastMealProperties(
             LocalTime startTime,
             Duration retryInterval,
@@ -34,6 +35,25 @@ public record LastMealProperties(
                 Duration.ofMinutes(2));
     }
 
+    public LastMealProperties(
+            LocalTime startTime,
+            Duration retryInterval,
+            int maxAttempts,
+            int candidateLimit,
+            int maxRemainingKcal,
+            int maxRefreshes,
+            Duration refreshTimeout) {
+        this(
+                startTime,
+                retryInterval,
+                maxAttempts,
+                candidateLimit,
+                maxRemainingKcal,
+                maxRefreshes,
+                refreshTimeout,
+                300);
+    }
+
     @org.springframework.boot.context.properties.bind.ConstructorBinding
     public LastMealProperties {
         if (startTime == null
@@ -44,6 +64,7 @@ public record LastMealProperties(
                 || candidateLimit < 1
                 || candidateLimit > 50
                 || maxRemainingKcal < 1
+                || lightDinnerKcal < 1
                 || maxRefreshes < 0
                 || refreshTimeout == null
                 || refreshTimeout.isZero()

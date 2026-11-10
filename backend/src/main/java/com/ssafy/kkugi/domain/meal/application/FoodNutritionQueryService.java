@@ -27,6 +27,28 @@ public class FoodNutritionQueryService {
                 .toList();
     }
 
+    /** 환경마다 다른 음식 ID를 역할 표의 원본 식품코드로 조회한다(S15P31E101-583). */
+    public List<LastMealFoodView> findActiveFoodsBySourceIds(Collection<String> sourceIds) {
+        if (sourceIds.isEmpty()) return List.of();
+        return foodRepository.findBySourceIdInAndActiveTrue(sourceIds).stream()
+                .sorted(java.util.Comparator.comparing(Food::getSourceId))
+                .map(
+                        food -> {
+                            var n = food.getNutritionPer100g();
+                            return new LastMealFoodView(
+                                    food.getId(),
+                                    food.getSourceId(),
+                                    food.getName(),
+                                    n.kcal(),
+                                    n.carbohydrateG(),
+                                    n.proteinG(),
+                                    n.fatG(),
+                                    food.getServingGrams(),
+                                    food.getBrandName() != null);
+                        })
+                .toList();
+    }
+
     /**
      * focus 영양소의 칼로리당 그램 순으로 조회한다. 100g당 최소 칼로리 미만 음식은 후보에서 뺀다. focus는 비어 있으면 안 된다(REQ-COACH-08,
      * S15P31E101-473).

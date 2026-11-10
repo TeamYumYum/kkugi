@@ -22,4 +22,17 @@ class FcmLastMealNotifierTest {
         assertThat(message.body()).isEqualTo("비빔밥 어때요?").doesNotContain("g", "그램");
         assertThat(message.extra()).isEqualTo(Map.of("type", "LAST_MEAL", "date", "2026-11-03"));
     }
+
+    @Test
+    void sendsComboNameOrLightDinnerNotice() {
+        FcmNotifier transport = mock(FcmNotifier.class);
+        var notifier = new FcmLastMealNotifier(transport);
+        var date = LocalDate.of(2026, 11, 9);
+        notifier.notifyRecommendation(1L, date, "쌀밥, 생선구이", false);
+        notifier.notifyRecommendation(1L, date, "달걀, 샐러드", true);
+        var sent = ArgumentCaptor.forClass(PushMessage.class);
+        verify(transport, times(2)).send(eq(1L), sent.capture());
+        assertThat(sent.getAllValues().get(0).body()).isEqualTo("쌀밥, 생선구이 어때요?");
+        assertThat(sent.getAllValues().get(1).body()).isEqualTo("칼로리가 얼마 남지 않아 가벼운 음식을 추천해요");
+    }
 }

@@ -20,6 +20,7 @@ public class LastMealWriter {
     private final LastMealNotifier notifier;
     private final LastMealProperties properties;
     private final CoachingToday today;
+    private final LastMealComboStore combos;
 
     @Transactional
     public void create(LastMealRecommendation recommendation) {
@@ -28,6 +29,8 @@ public class LastMealWriter {
         if (!date.equals(today.get()) || goals.findForUpdate(memberId, date).isEmpty()) return;
         if (recommendations.findForUpdate(memberId, date).isPresent()) return;
         recommendations.saveAndFlush(recommendation);
+        if (recommendation.getCombo() != null)
+            combos.save(recommendation.getId(), 0, recommendation.getCombo());
         if (properties.maxAttempts() == 1
                 && recommendation.getStatus() == LastMealRecommendationStatus.RETRY_PENDING) {
             recommendation.abandon(today.now().toLocalDateTime());
@@ -54,6 +57,15 @@ public class LastMealWriter {
     /** AI 호출 중 다른 실행이 처리했으면 응답을 버린다. */
     @Transactional
     public void finishRetry(Retry retry, LastMealItem item) {
+        finishRetryCombo(
+                retry,
+                item == null
+                        ? null
+                        : new LastMealCombo(java.util.List.of(item), false, java.util.Map.of()));
+    }
+
+    @Transactional
+    public void finishRetryCombo(Retry retry, LastMealCombo combo) {
         if (!retry.date().equals(today.get())
                 || goals.findForUpdate(retry.memberId(), retry.date()).isEmpty()) return;
         var found = recommendations.findForUpdate(retry.memberId(), retry.date());
@@ -63,13 +75,14 @@ public class LastMealWriter {
                 || found.get().getAttemptCount() != retry.attemptCount()) return;
         LastMealRecommendation r = found.get();
         if (hasEveningMeal(r)) r.abandon(now);
-        else if (item == null)
+        else if (combo == null)
             r.failRetry(
                     now,
                     retry.startedAt().plus(properties.retryInterval()),
                     properties.maxAttempts());
         else {
-            r.recommendOnRetry(item, now);
+            r.recommendComboOnRetry(combo, now);
+            combos.save(r.getId(), 0, combo);
             notifyIfEligible(r);
         }
     }
@@ -105,7 +118,14 @@ public class LastMealWriter {
                 && !hasEveningMeal(r)
                 && r.markNotified(today.now().toLocalDateTime())) {
             notifier.notifyRecommendation(
-                    r.getMemberId(), r.getRecommendationDate(), r.getItem().getFoodName());
+                    r.getMemberId(),
+                    r.getRecommendationDate(),
+                    r.getCombo() == null
+                            ? r.getItem().getFoodName()
+                            : r.getCombo().foods().stream()
+                                    .map(LastMealItem::getFoodName)
+                                    .collect(java.util.stream.Collectors.joining(", ")),
+                    r.getDetails() != null && r.getDetails().isLightDinner());
         }
     }
 

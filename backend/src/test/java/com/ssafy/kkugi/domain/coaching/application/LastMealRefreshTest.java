@@ -42,6 +42,8 @@ class LastMealRefreshTest {
     @Autowired DailyGoalRepository goals;
     @Autowired CoachingMemberEraser eraser;
     @Autowired LastMealBatch batch;
+    @Autowired LastMealRecommendationItemRepository comboItems;
+    @Autowired LastMealComboStore comboStore;
     @Autowired MockMvc mvc;
     @Autowired JwtTokenService tokens;
     @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
@@ -72,8 +74,21 @@ class LastMealRefreshTest {
                 id, "닭가슴살 볶음밥 " + id, 100, n(200), n(20), n(10), n(5), "부족한 영양소를 채우는 음식이에요.");
     }
 
-    FoodNutritionView food(long id) {
-        return new FoodNutritionView(id, "닭가슴살 볶음밥 " + id, n(200), n(20), n(10), n(5), 100);
+    LastMealFoodView food(long id) {
+        return new LastMealFoodView(
+                id,
+                switch ((int) id) {
+                    case 10 -> "D101-004160000-0001";
+                    case 20 -> "D101-004310000-0001";
+                    default -> "D101-004500000-0001";
+                },
+                "닭가슴살 볶음밥 " + id,
+                n(200),
+                n(200),
+                n(150),
+                n(70),
+                100,
+                true);
     }
 
     void at(int minute) {
@@ -138,13 +153,8 @@ class LastMealRefreshTest {
                         })
                 .when(executor)
                 .execute(any());
-        when(foods.balancedCandidates(any(), any(), any(), anyInt(), anyInt()))
+        when(foods.findActiveFoodsBySourceIds(anyCollection()))
                 .thenReturn(List.of(food(10), food(20), food(30)));
-        when(foods.recommendationCandidates(anySet(), anyInt(), anyInt()))
-                .thenReturn(List.of(food(10), food(20), food(30)));
-        when(foods.findActiveFoods(anyList()))
-                .thenAnswer(
-                        inv -> ((List<Long>) inv.getArgument(0)).stream().map(this::food).toList());
         when(suggester.suggest(any()))
                 .thenAnswer(
                         inv -> {
@@ -153,14 +163,12 @@ class LastMealRefreshTest {
                                                     .isActualTransactionActive())
                                     .isFalse();
                             LastMealSuggester.Request req = inv.getArgument(0);
-                            assertThat(req.candidates())
-                                    .extracting(LastMealSuggester.Candidate::foodId)
-                                    .doesNotContain(10L);
+                            assertThat(req.options())
+                                    .flatExtracting(LastMealSuggester.Option::foods)
+                                    .extracting(LastMealSuggester.Food::name)
+                                    .doesNotContain("닭가슴살 볶음밥 10");
                             return new LastMealSuggester.Suggested(
-                                    req.candidates().getFirst().foodId(),
-                                    100,
-                                    "부족한 영양소를 채우는 음식이에요.",
-                                    "test");
+                                    req.options().getFirst().optionId(), "test");
                         });
     }
 
@@ -169,6 +177,7 @@ class LastMealRefreshTest {
         new TransactionTemplate(transactions)
                 .executeWithoutResult(
                         s -> {
+                            comboItems.deleteAllOfMember(MEMBER);
                             pages.deleteAllOfMember(MEMBER);
                             recommendations.deleteAllOfMember(MEMBER);
                             goals.deleteAllOfMember(MEMBER);
@@ -209,14 +218,31 @@ class LastMealRefreshTest {
     }
 
     @Test
+    void T10_excludesEveryFoodFromBatchCombo() {
+        new TransactionTemplate(transactions)
+                .executeWithoutResult(
+                        tx ->
+                                comboStore.save(
+                                        saved().getId(),
+                                        0,
+                                        new LastMealCombo(
+                                                List.of(item(10), item(20)), false, Map.of())));
+        service.refresh(MEMBER, DAY);
+        complete();
+        assertThat(queries.get(MEMBER, DAY).pages().getLast().combo().foods())
+                .extracting(LastMealItem::getFoodId)
+                .containsExactly(30L);
+    }
+
+    @Test
     void processingTimeIntakeAndSeenFoods() {
         service.refresh(MEMBER, DAY);
-        intake(1700);
+        intake(1650);
         complete();
         var page =
                 pages.findByRecommendationIdOrderByCreatedAtAscRefreshNoAsc(saved().getId())
                         .getFirst();
-        assertThat(page.getBasis().getIntakeKcal()).isEqualTo(1700);
+        assertThat(page.getBasis().getIntakeKcal()).isEqualTo(1650);
         assertThat(page.getItem().getFoodId()).isEqualTo(20L);
         assertThat(saved().getRefreshCount()).isEqualTo(1);
         assertThat(saved().getRefreshRequestedAt()).isNull();
@@ -224,8 +250,7 @@ class LastMealRefreshTest {
 
     @Test
     void noCandidateConsumesOneWithoutAi() {
-        when(foods.balancedCandidates(any(), any(), any(), anyInt(), anyInt()))
-                .thenReturn(List.of(food(10)));
+        when(foods.findActiveFoodsBySourceIds(anyCollection())).thenReturn(List.of(food(10)));
         service.refresh(MEMBER, DAY);
         complete();
         assertThat(saved().getLastRefreshResult()).isEqualTo(LastMealRefreshResult.NO_CANDIDATE);
@@ -238,7 +263,7 @@ class LastMealRefreshTest {
         var results =
                 List.of(
                         new LastMealSuggester.Failed(LastMealSuggester.Failure.UNAVAILABLE),
-                        new LastMealSuggester.Suggested(999L, 100, "후보에 없는 음식이에요.", "test"));
+                        new LastMealSuggester.Suggested("999", "test"));
         for (LastMealSuggester.Result result : results) {
             doReturn(result).when(suggester).suggest(any());
             service.refresh(MEMBER, DAY);
@@ -392,8 +417,7 @@ class LastMealRefreshTest {
         doAnswer(
                         inv -> {
                             at(3);
-                            return new LastMealSuggester.Suggested(
-                                    20L, 100, "부족한 영양소를 채워요.", "test");
+                            return new LastMealSuggester.Suggested("1", "test");
                         })
                 .when(suggester)
                 .suggest(any());
@@ -403,13 +427,25 @@ class LastMealRefreshTest {
     }
 
     @Test
-    void adjustmentFailureDoesNotConsume() {
-        when(foods.findActiveFoods(anyList()))
+    void missingServingConsumesNoCandidate() {
+        when(foods.findActiveFoodsBySourceIds(anyCollection()))
                 .thenReturn(
-                        List.of(new FoodNutritionView(20L, "저열량 채소", n(1), n(0), n(0), n(0), 100)));
+                        List.of(
+                                new LastMealFoodView(
+                                        20L,
+                                        "D101-004310000-0001",
+                                        "저열량 채소",
+                                        n(1),
+                                        n(0),
+                                        n(0),
+                                        n(0),
+                                        null,
+                                        false)));
         service.refresh(MEMBER, DAY);
         complete();
-        assertFailedWithoutConsumption();
+        assertThat(saved().getLastRefreshResult()).isEqualTo(LastMealRefreshResult.NO_CANDIDATE);
+        assertThat(saved().getRefreshCount()).isEqualTo(1);
+        verifyNoInteractions(suggester);
     }
 
     @Test
@@ -426,19 +462,19 @@ class LastMealRefreshTest {
         doThrow(new RuntimeException("저장 실패"))
                 .doCallRealMethod()
                 .when(writer)
-                .finish(any(), any(), any(), any());
+                .finishCombo(any(), any(), any(), any());
         service.refresh(MEMBER, DAY);
         complete();
         assertFailedWithoutConsumption();
-        verify(writer).finish(any(), eq(LastMealRefreshResult.AI_FAILED), isNull(), isNull());
+        verify(writer).finishCombo(any(), eq(LastMealRefreshResult.AI_FAILED), isNull(), isNull());
     }
 
     @Test
     void cleanupFailureIsContained() {
-        doThrow(new RuntimeException("저장 실패")).when(writer).finish(any(), any(), any(), any());
+        doThrow(new RuntimeException("저장 실패")).when(writer).finishCombo(any(), any(), any(), any());
         service.refresh(MEMBER, DAY);
         assertThatCode(this::complete).doesNotThrowAnyException();
-        verify(writer, times(2)).finish(any(), any(), any(), any());
+        verify(writer, times(2)).finishCombo(any(), any(), any(), any());
         assertThat(saved().getRefreshCount()).isZero();
     }
 
@@ -479,9 +515,7 @@ class LastMealRefreshTest {
     @Test
     void refreshSuccessStopsSubsequentBatchRetry() {
         replaceWithPendingRetry();
-        doReturn(new LastMealSuggester.Suggested(20L, 100, "부족한 영양소를 채워요.", "test"))
-                .when(suggester)
-                .suggest(any());
+        doReturn(new LastMealSuggester.Suggested("2", "test")).when(suggester).suggest(any());
         service.refresh(MEMBER, DAY);
         complete();
         batch.run();
@@ -495,13 +529,11 @@ class LastMealRefreshTest {
         doAnswer(
                         inv -> {
                             service.refresh(MEMBER, DAY);
-                            doReturn(
-                                            new LastMealSuggester.Suggested(
-                                                    20L, 100, "부족한 영양소를 채워요.", "test"))
+                            doReturn(new LastMealSuggester.Suggested("2", "test"))
                                     .when(suggester)
                                     .suggest(any());
                             complete();
-                            return new LastMealSuggester.Suggested(10L, 100, "배치 추천이에요.", "test");
+                            return new LastMealSuggester.Suggested("1", "test");
                         })
                 .when(suggester)
                 .suggest(any());
