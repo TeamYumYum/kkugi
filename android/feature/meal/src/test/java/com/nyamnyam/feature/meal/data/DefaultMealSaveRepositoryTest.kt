@@ -144,6 +144,42 @@ class DefaultMealSaveRepositoryTest {
             )
         }
 
+    @Test
+    fun `저장_응답의_새_뱃지를_옮긴다`() =
+        runTest {
+            val saved =
+                saveWithBadges(
+                    """[{"code":"DIET_FIRST_RECORD","name":"첫 식사","description":"첫 식사를 기록했어요.",
+                    "category":"DIET","conditionKind":"FIRST_RECORD","threshold":1,
+                    "earnedAt":"2026-11-10T12:30:00+09:00"}]""",
+                )
+
+            assertEquals(
+                listOf(EarnedBadge("DIET_FIRST_RECORD", "첫 식사", "첫 식사를 기록했어요.", "2026-11-10T12:30:00+09:00")),
+                saved.newBadges,
+            )
+        }
+
+    @Test
+    fun `새_뱃지가_비면_빈_목록이다`() =
+        runTest {
+            assertTrue(saveWithBadges("[]").newBadges.isEmpty())
+        }
+
+    private suspend fun saveWithBadges(newBadges: String): SavedMeal {
+        val body =
+            """
+            {"success":true,"data":{"id":42,"clientUuid":"u","clientRevision":1,
+              "eatenAt":"2026-11-10T12:30:00+09:00","mealType":"LUNCH","items":[],
+              "totalNutrition":{"kcal":0,"carbohydrateG":0,"proteinG":0,"fatG":0},
+              "newBadges":$newBadges}}
+            """.trimIndent()
+        val service = FakeMealService(Response.success(NetworkJson.decodeFromString<ApiResponseMealResponse>(body)))
+        return DefaultMealSaveRepository(service).save(
+            MealSaveInput("u", 1, "2026-11-10T12:30:00+09:00", "LUNCH", listOf(MealSaveItem(foodName = "김밥"))),
+        )
+    }
+
     private class FakeMealService(
         private val response: Response<ApiResponseMealResponse>,
     ) : MealService {

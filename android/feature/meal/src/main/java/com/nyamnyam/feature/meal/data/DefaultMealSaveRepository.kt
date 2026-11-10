@@ -31,6 +31,7 @@ class DefaultMealSaveRepository
                 mealType = response.mealType.name,
                 foodNames = response.items.map { it.foodName },
                 totalKcal = response.totalNutrition.kcal,
+                newBadges = response.newBadges.map { EarnedBadge(it.code, it.name, it.description, it.earnedAt) },
             )
         }
     }

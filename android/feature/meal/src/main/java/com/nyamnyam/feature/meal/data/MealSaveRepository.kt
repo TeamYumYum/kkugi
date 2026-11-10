@@ -25,6 +25,15 @@ data class SavedMeal(
     val mealType: String,
     val foodNames: List<String>,
     val totalKcal: BigDecimal,
+    val newBadges: List<EarnedBadge> = emptyList(),
+)
+
+/** 이번 저장에서 받은 뱃지다. 표시명과 설명은 서버가 준 값을 쓴다. */
+data class EarnedBadge(
+    val code: String,
+    val name: String,
+    val description: String,
+    val earnedAt: String,
 )
 
 interface MealSaveRepository {
