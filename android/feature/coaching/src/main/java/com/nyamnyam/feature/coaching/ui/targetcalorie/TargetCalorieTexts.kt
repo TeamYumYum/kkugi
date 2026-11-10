@@ -2,6 +2,9 @@ package com.nyamnyam.feature.coaching.ui.targetcalorie
 
 import com.nyamnyam.feature.coaching.data.model.HoldReason
 import java.text.NumberFormat
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.abs
 
@@ -38,7 +41,40 @@ internal object TargetCalorieTexts {
     const val APPLIES_FROM_TOMORROW = "오늘 목표는 그대로이고, 이 값은 내일부터 적용돼요"
     const val INPUT_EMPTY = "숫자를 입력해 주세요"
 
+    /** 큰 숫자 위의 이름. 숫자만 있으면 무엇인지 알 수 없어서 둔다(S15P31E101-604 D1) */
+    const val GOAL_LABEL = "하루 목표"
+    const val AUTO_TAG = "매주 자동 조정"
+    const val BASIS_NOTE = "기록으로 추정한 하루 소모에 건강 목표 속도를 반영해 정해요"
+    const val BASIS_INTAKE = "지난 2주 평균 섭취"
+    const val BASIS_WEIGHT = "체중 변화"
+    const val BASIS_TDEE = "하루 추정 소모"
+    const val CHANGE = "목표 바꾸기"
+    const val RECALC_TITLE = "기록으로 다시 계산하기"
+    const val EDIT_HINT = "직접 정한 목표는 내일부터 적용되고, 주간 재조정이 바꾸지 않아요"
+    const val WEIGHT_LINK = "체중 기록하기"
+    const val WEIGHT_LINK_HINT = "체중을 자주 기록할수록 목표가 정확해져요"
+
     private val number = NumberFormat.getIntegerInstance(Locale.KOREA)
+
+    /**
+     * 다음 주간 재조정 날. 재조정은 매주 월요일 0시 10분에 돈다(REQ-COACH-14). 월요일 당일에는 이미 돌았으므로 다음 주 월요일이다.
+     * 예: `다음 자동 조정은 11월 16일 (월)이에요`
+     */
+    fun nextAdjustment(today: LocalDate): String {
+        val next = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+        return "다음 자동 조정은 ${next.monthValue}월 ${next.dayOfMonth}일 (월)이에요"
+    }
+
+    /** 근거 표의 체중 변화 값. 예: `주 -0.14kg`, `거의 없음` */
+    fun weightPerWeek(kgPerWeek: Double): String {
+        val rounded = Math.round(kgPerWeek * 100) / 100.0
+        if (abs(rounded) < 0.005) return "거의 없음"
+        val sign = if (rounded > 0) "+" else "-"
+        return "주 $sign${String.format(Locale.ROOT, "%.2f", abs(rounded))}kg"
+    }
+
+    /** 근거 표의 기록 일수. 예: `12일 기록` */
+    fun loggedDays(days: Int): String = "${days}일 기록"
 
     /** `1,600 kcal` */
     fun kcal(value: Int): String = "${number.format(value)} kcal"

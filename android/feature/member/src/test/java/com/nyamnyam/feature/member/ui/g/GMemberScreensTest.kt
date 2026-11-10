@@ -26,6 +26,7 @@ import com.nyamnyam.feature.member.data.model.ActivityLevel
 import com.nyamnyam.feature.member.data.model.BirthDateError
 import com.nyamnyam.feature.member.data.model.Gender
 import com.nyamnyam.feature.member.data.model.HealthGoal
+import com.nyamnyam.feature.member.data.model.MemberProfile
 import com.nyamnyam.feature.member.data.model.NicknameError
 import com.nyamnyam.feature.member.data.model.ProfileAvatar
 import com.nyamnyam.feature.member.data.model.SocialProvider
@@ -59,6 +60,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.math.BigDecimal
+import java.time.LocalDate
 
 /** 360dp 폭과 1.3배 글씨에서 실제 값·콜백·오류를 확인한다. */
 @RunWith(RobolectricTestRunner::class)
@@ -93,6 +95,43 @@ class GMemberScreensTest {
         compose.onNodeWithText("Health Connect", substring = true).assertDoesNotExist()
         compose.onNodeWithText("워치", substring = true).assertDoesNotExist()
         compose.onNodeWithText("주간 리포트").assertDoesNotExist()
+    }
+
+    /** S15P31E101-604. 내 정보의 세 줄은 값 하나씩을 보이고 서로 다른 화면으로 간다. 목표 칼로리는 프로필 수정으로 가지 않는다 */
+    @Test
+    fun myInfoRowsOpenDifferentScreens() {
+        val opened = mutableListOf<String>()
+        content {
+            GMyScreen(
+                MyUiState(
+                    status = MyStatus.READY,
+                    profile =
+                        MemberProfile(
+                            nickname = "지현",
+                            healthGoal = HealthGoal.LOSE,
+                            gender = Gender.FEMALE,
+                            birthDate = LocalDate.of(1998, 3, 14),
+                            heightCm = BigDecimal("163.00"),
+                            startWeightKg = BigDecimal("61.40"),
+                            activityLevel = ActivityLevel.MODERATE,
+                        ),
+                    latestWeightKg = BigDecimal("59.20"),
+                    dailyTargetKcal = 1488,
+                ),
+                "1.0",
+                MyActions(
+                    onEditProfile = { opened += "profile" },
+                    onOpenWeightRecords = { opened += "weight" },
+                    onOpenTargetCalorie = { opened += "target" },
+                ),
+            )
+        }
+        compose.onNodeWithText("1,488kcal").performScrollTo().performClick()
+        compose.onNodeWithText("163cm").performScrollTo().performClick()
+        compose.onNodeWithText("59.2kg").performScrollTo().performClick()
+        assertEquals(listOf("target", "profile", "weight"), opened)
+        // 몸무게는 체중 기록 줄에만 나온다
+        compose.onNodeWithText("163cm · 59.2kg").assertDoesNotExist()
     }
 
     @Test

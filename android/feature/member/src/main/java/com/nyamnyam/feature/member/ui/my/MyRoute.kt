@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
  * @param onWithdraw "탈퇴하기"를 눌렀을 때. :app이 탈퇴 안내 화면으로 간다(S15P31E101-286)
  * @param onLoginRequired 토큰이 통하지 않을 때. :app이 백스택을 지우고 로그인으로 간다
  * @param onOnboardingRequired 서버가 온보딩 전 회원으로 볼 때. :app이 백스택을 지우고 온보딩으로 간다
+ * @param onOpenTargetCalorie "목표 칼로리" 줄을 눌렀을 때. :app이 Coaching의 목표 칼로리 화면으로 간다. 없으면 그 줄은 눌리지 않는다(S15P31E101-604)
  */
 @Composable
 fun MyRoute(
@@ -47,6 +48,7 @@ fun MyRoute(
     modifier: Modifier = Modifier,
     viewModel: MyViewModel = hiltViewModel(),
     onOpenBadges: () -> Unit = {},
+    onOpenTargetCalorie: (() -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -116,6 +118,8 @@ fun MyRoute(
                             onOpenWeightRecords()
                         }
                     },
+                    // 목표는 화면이 다시 보일 때(RESUMED) 다시 읽으므로 따로 표시하지 않는다
+                    onOpenTargetCalorie = onOpenTargetCalorie?.let { open -> { if (!leaving) open() } },
                     onRetryLoad = viewModel::onRetryLoad,
                     onLogout = viewModel::onLogout,
                     onWithdraw = { if (!leaving) onWithdraw() },

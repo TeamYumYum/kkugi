@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.coaching.ui.weightrecord
 
+import com.nyamnyam.feature.coaching.data.model.WeightRecord
 import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -26,6 +27,68 @@ internal object WeightRecordTexts {
 
     /** 조절기 가운데 숫자를 눌렀을 때의 동작 이름 */
     const val TYPE_DIRECTLY = "직접 입력"
+
+    /** 화면 문구(S15P31E101-604 D7) */
+    const val LOADING = "체중 기록을 불러오는 중이에요"
+    const val TAG_DONE = "오늘 기록했어요"
+    const val TAG_TODO = "아직 기록 전"
+    const val TAP_TO_TYPE = "숫자를 눌러 직접 입력"
+    const val NO_VALUE = "숫자를 눌러 체중을 입력해 주세요"
+
+    /** 숫자 자리에서 바로 고치는 중일 때의 안내(S15P31E101-604) */
+    const val EDITING_HINT = "입력한 뒤 완료를 눌러 주세요"
+
+    /** 그래프 절(S15P31E101-604) */
+    const val TREND = "체중 변화"
+    const val CHART_HINT = "그래프를 누르면 그날 체중이 보여요"
+    const val CHART_EMPTY = "이 기간에는 기록이 없어요"
+    const val CHART_SINGLE = "기록이 더 쌓이면 변화가 선으로 보여요"
+
+    /** 화면 읽기가 그래프의 기록을 하나씩 넘겨 듣는 동작 이름 */
+    const val PREVIOUS_RECORD = "이전 기록 듣기"
+    const val NEXT_RECORD = "다음 기록 듣기"
+
+    const val SAVE = "오늘 체중 기록"
+    const val SAVE_REPLACE = "오늘 기록 바꾸기"
+    const val PURPOSE = "체중 기록은 매주 목표 칼로리를 맞추는 데 쓰여요"
+    const val TODAY = "오늘"
+
+    fun periodLabel(period: WeightPeriod): String =
+        when (period) {
+            WeightPeriod.MONTH_1 -> "1개월"
+            WeightPeriod.MONTH_3 -> "3개월"
+            WeightPeriod.MONTH_6 -> "6개월"
+            WeightPeriod.YEAR_1 -> "1년"
+        }
+
+    /** 화면 읽기가 그래프를 읽는 문장. 그래프는 눌러야 값을 보이므로, 화면 읽기에는 기간의 처음과 마지막 기록을 알려 준다 */
+    fun chartSpoken(
+        period: WeightPeriod,
+        records: List<WeightRecord>,
+    ): String {
+        val head = "$TREND 그래프, 최근 ${periodLabel(period)}"
+        val first = records.firstOrNull() ?: return "$head, 기록 없음"
+        val last = records.last()
+        if (records.size == 1) return "$head, 기록 1회, ${dateSpoken(first.date)} ${weightSpoken(first.weightKg)}"
+        return "$head, 기록 ${records.size}회, ${dateSpoken(first.date)} ${weightSpoken(first.weightKg)}에서 " +
+            "${dateSpoken(last.date)} ${weightSpoken(last.weightKg)}까지"
+    }
+
+    /** 화면 읽기가 고른 기록을 읽는 문장. `11월 10일 화요일, 62.4킬로그램` */
+    fun recordSpoken(record: WeightRecord): String = "${dateSpoken(record.date)}, ${weightSpoken(record.weightKg)}"
+
+    /** 그래프 왼쪽 끝의 날짜. `10월 12일`. 해가 다르면 `2025년 11월 11일` */
+    fun dateShort(
+        date: LocalDate,
+        today: LocalDate = date,
+    ): String =
+        if (date.year ==
+            today.year
+        ) {
+            "${date.monthValue}월 ${date.dayOfMonth}일"
+        } else {
+            "${date.year}년 ${date.monthValue}월 ${date.dayOfMonth}일"
+        }
 
     /** 오늘 기록이 있을 때 조절기 위에 보이는 안내(Q-COACH-15). 예: `오늘 기록 67.6kg을 바꿔요` */
     fun replaceNotice(todayKg: BigDecimal): String = "오늘 기록 ${weightKg(todayKg)}을 바꿔요"

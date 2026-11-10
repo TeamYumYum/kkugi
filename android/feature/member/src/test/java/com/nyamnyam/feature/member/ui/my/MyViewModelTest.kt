@@ -104,27 +104,41 @@ class MyViewModelTest {
             assertEquals(emptyList<MyEvent>(), events)
         }
 
-    /** S15P31E101-333 리뷰 F1. 탭 전환으로 다시 보이면 프로필은 두고 하루 목표만 다시 읽어 바뀐 값을 보인다 */
+    /**
+     * S15P31E101-333 리뷰 F1. 탭 전환으로 다시 보이면 프로필은 두고 하루 목표를 다시 읽어 바뀐 값을 보인다.
+     * 현재 몸무게도 함께 다시 읽는다. 목표 칼로리 화면이나 주간 리포트에서 체중을 기록하고 돌아올 수 있기 때문이다(S15P31E101-604 리뷰 F2)
+     */
     @Test
-    fun resumeRereadsOnlyDailyTarget() =
+    fun resumeRereadsDailyTargetAndLatestWeight() =
         runTest {
             val repository = repository(ProfileLoadResult.Loaded(PROFILE_A))
             repository.dailyTargetResults = listOf(1850, 2100, null)
+            repository.latestWeightResults =
+                listOf(
+                    LatestWeightResult.Loaded(BigDecimal("61.4")),
+                    LatestWeightResult.Loaded(BigDecimal("60.5")),
+                    LatestWeightResult.Failure,
+                )
             val viewModel = MyViewModel(repository)
+            val events = mutableListOf<MyEvent>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.toList(events) }
             advanceUntilIdle()
 
             viewModel.onResumed()
             advanceUntilIdle()
 
             assertEquals(2100, viewModel.uiState.value.dailyTargetKcal)
+            assertEquals(BigDecimal("60.5"), viewModel.uiState.value.latestWeightKg)
             assertEquals(1, repository.profileLoads)
-            assertEquals(1, repository.latestWeightLoads)
+            assertEquals(2, repository.latestWeightLoads)
 
-            // 다시 읽기에 실패하면 보이던 값을 둔다
+            // 다시 읽기에 실패하면 안내 없이 보이던 값을 둔다
             viewModel.onResumed()
             advanceUntilIdle()
 
             assertEquals(2100, viewModel.uiState.value.dailyTargetKcal)
+            assertEquals(BigDecimal("60.5"), viewModel.uiState.value.latestWeightKg)
+            assertEquals(emptyList<MyEvent>(), events)
         }
 
     /** S15P31E101-333 리뷰 F1. 처음 불러오는 중에 화면이 보이면 하루 목표를 두 번 읽지 않는다 */

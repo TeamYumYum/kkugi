@@ -51,14 +51,16 @@ internal fun GMyScreen(
                         GText("고치기", color = GTheme.colors.primaryInk)
                     }
                 }
+                // 줄마다 값 하나와 목적지 하나만 둔다. 목표 칼로리는 Coaching의 목표 화면, 신체 정보는 프로필 수정, 체중 기록은 체중 화면이다.
+                // 전에는 목표 칼로리와 신체 정보가 모두 프로필 수정으로 갔고, 몸무게가 두 줄에 나왔다(S15P31E101-604)
                 GCard(Modifier.fillMaxWidth()) {
-                    GMemberRow("목표 칼로리", MyTexts.dailyTargetKcal(uiState.dailyTargetKcal), enabled, actions.onEditProfile)
                     GMemberRow(
-                        MyTexts.BODY_INFO,
-                        MyTexts.bodySummary(profile.heightCm, uiState.latestWeightKg),
+                        MyTexts.TARGET_CALORIE,
+                        MyTexts.dailyTargetKcal(uiState.dailyTargetKcal),
                         enabled,
-                        actions.onEditProfile,
+                        actions.onOpenTargetCalorie,
                     )
+                    GMemberRow(MyTexts.BODY_INFO, MyTexts.heightCm(profile.heightCm), enabled, actions.onEditProfile)
                     GMemberRow(MyTexts.WEIGHT_RECORDS, MyTexts.weightKg(uiState.latestWeightKg), enabled, actions.onOpenWeightRecords)
                 }
             }

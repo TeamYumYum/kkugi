@@ -115,6 +115,22 @@ class WeightRecordViewModelTest {
             assertNull(without.uiState.value.todayRecord)
         }
 
+    /** 604 T11. 기간을 고르면 그래프에 쓸 기록만 바뀐다. 서버를 다시 부르지 않는다 */
+    @Test
+    fun selectPeriodFiltersChartRecords() =
+        runTest(dispatcher) {
+            val old = WeightRecord(TODAY.minusDays(100), BigDecimal("70.0"))
+            val repository = FakeWeightRecordRepository(loadResult = FakeWeightRecordRepository.loaded(today, yesterday, old))
+            val viewModel = WeightRecordViewModel(repository)
+            advanceUntilIdle()
+
+            assertEquals(listOf(yesterday, today), viewModel.uiState.value.chartRecords)
+            viewModel.onSelectPeriod(WeightPeriod.MONTH_6)
+
+            assertEquals(WeightPeriod.MONTH_6, viewModel.uiState.value.period)
+            assertEquals(listOf(old, yesterday, today), viewModel.uiState.value.chartRecords)
+        }
+
     @Test
     fun stepChangesValue() =
         runTest {

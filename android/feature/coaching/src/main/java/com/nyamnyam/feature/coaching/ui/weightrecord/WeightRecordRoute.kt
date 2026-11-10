@@ -75,6 +75,7 @@ fun WeightRecordRoute(
                     onEditingChange = viewModel::onEditingChange,
                     onCommitEditing = { viewModel.onCommitEditing() },
                     onSave = viewModel::onSave,
+                    onSelectPeriod = viewModel::onSelectPeriod,
                 ),
             modifier = modifier,
             snackbarHostState = snackbarHostState,

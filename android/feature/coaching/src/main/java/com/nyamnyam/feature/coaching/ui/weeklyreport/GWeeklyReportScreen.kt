@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GCard
+import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GEmptyState
 import com.nyamnyam.designsystem.g.GErrorState
 import com.nyamnyam.designsystem.g.GIcon
@@ -38,7 +39,7 @@ import com.nyamnyam.designsystem.g.GIconButton
 import com.nyamnyam.designsystem.g.GLoadingState
 import com.nyamnyam.designsystem.g.GProgressBar
 import com.nyamnyam.designsystem.g.GProgressRing
-import com.nyamnyam.designsystem.g.GSpeechBubble
+import com.nyamnyam.designsystem.g.GSectionHeading
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.coaching.data.model.DietLevel
@@ -48,6 +49,11 @@ import com.nyamnyam.feature.coaching.data.model.WeeklyReportNutrients
 import com.nyamnyam.feature.coaching.data.model.WeeklyReportWeight
 import com.nyamnyam.feature.coaching.data.model.WeeklyReportWorkout
 import com.nyamnyam.feature.coaching.data.model.WorkoutLevel
+import com.nyamnyam.feature.coaching.ui.common.CoachingDivider
+import com.nyamnyam.feature.coaching.ui.common.CoachingHint
+import com.nyamnyam.feature.coaching.ui.common.CoachingLinkRow
+import com.nyamnyam.feature.coaching.ui.common.CoachingTag
+import com.nyamnyam.feature.coaching.ui.common.wordWrap
 import java.math.BigDecimal
 
 /** 영양소 막대가 보여 주는 최대 달성률. 100% 선이 막대의 이 비율 위치에 온다 */
@@ -57,7 +63,6 @@ private val NAME_WIDTH = 56.dp
 private val RATE_WIDTH = 52.dp
 private val GOAL_LINE_WIDTH = 2.dp
 private val GOAL_LINE_HEIGHT = 14.dp
-private const val SOFT_ALPHA = 0.16f
 private const val GOAL_LINE_ALPHA = 0.35f
 
 /**
@@ -74,6 +79,8 @@ fun GWeeklyReportScreen(
     navigation: WeekNavigation? = null,
     onPrevious: () -> Unit = {},
     onNext: () -> Unit = {},
+    onOpenTargetCalorie: (() -> Unit)? = null,
+    onOpenWeightRecords: (() -> Unit)? = null,
 ) {
     Column(
         modifier
@@ -82,36 +89,108 @@ fun GWeeklyReportScreen(
             .verticalScroll(rememberScrollState()),
     ) {
         GAppBar(WeeklyReportTexts.TITLE, onBack = onBack)
-        navigation?.takeIf { it.previous != null || it.next != null }?.let { WeekSelector(it, onPrevious, onNext) }
+        val report = (uiState as? WeeklyReportUiState.Loaded)?.report
+        val nav = navigation?.takeIf { it.previous != null || it.next != null }
+        // 주차 화살표 사이에 기간 제목을 둔다. 같은 주를 두 번 쓰지 않기 위해서다(S15P31E101-604 D5)
+        if (nav != null) {
+            WeekSelector(nav, report, onPrevious, onNext)
+        } else if (report != null) {
+            PeriodTitle(report, Modifier.padding(horizontal = GTheme.spacing.gutter))
+        }
         when (uiState) {
             WeeklyReportUiState.Loading -> GLoadingState(message = WeeklyReportTexts.LOADING)
             WeeklyReportUiState.Empty -> GEmptyState(WeeklyReportTexts.EMPTY, message = WeeklyReportTexts.EMPTY_HINT)
             WeeklyReportUiState.Error ->
                 GErrorState(onRetry = onRetry, title = WeeklyReportTexts.ERROR, message = WeeklyReportTexts.ERROR_HINT)
-            is WeeklyReportUiState.Loaded -> ReportBody(uiState.report)
+            is WeeklyReportUiState.Loaded -> ReportBody(uiState.report, onOpenTargetCalorie, onOpenWeightRecords)
         }
     }
 }
 
 @Composable
-private fun ReportBody(report: WeeklyReportContent) {
-    Column(
-        Modifier.padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, bottom = GTheme.spacing.bottomSpace),
-        verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
-    ) {
-        Column {
-            GText(WeeklyReportTexts.period(report.periodStartDate, report.periodEndDate), style = GTheme.typography.title)
+private fun PeriodTitle(
+    report: WeeklyReportContent,
+    modifier: Modifier = Modifier,
+    centered: Boolean = false,
+) {
+    Column(modifier, horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
+        GText(WeeklyReportTexts.period(report.periodStartDate, report.periodEndDate), style = GTheme.typography.section)
+        // 한 주를 다 채운 리포트에서 "7일"은 새 정보가 없다. 온보딩한 주처럼 짧은 주에만 일수와 "첫 주"를 보인다
+        if (report.periodStartDate != report.weekStartDate) {
             GText(
                 WeeklyReportTexts.periodCaption(report.periodStartDate, report.periodEndDate, report.weekStartDate),
                 color = GTheme.colors.muted,
             )
         }
-        GSpeechBubble(report.comment, Modifier.fillMaxWidth())
+    }
+}
+
+/**
+ * 꾸기 코멘트 말풍선. 공용 `GSpeechBubble`과 모양이 같다. 다만 리포트에서 가장 먼저 읽는 문장이라 15sp로 키우고 어절 단위로 줄바꿈한다.
+ * 공용 부품은 글자 단위로 끊겨 "모자랐\n으니"처럼 보였다(S15P31E101-604).
+ */
+@Composable
+private fun CoachComment(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier, verticalAlignment = Alignment.Top) {
+        GCharacter("f-smile", Modifier.size(GTheme.spacing.characterSmall), contentDescription = null)
+        Spacer(Modifier.width(GTheme.spacing.small))
+        Column(
+            Modifier
+                .weight(1f)
+                .background(GTheme.colors.surface, RoundedCornerShape(GTheme.radius.card))
+                .padding(GTheme.spacing.cardPadding),
+            verticalArrangement = Arrangement.spacedBy(GTheme.spacing.tiny),
+        ) {
+            GText(WeeklyReportTexts.COACH_NAME, style = GTheme.typography.label, color = GTheme.colors.primaryInk)
+            GText(text, style = GTheme.typography.input.wordWrap())
+        }
+    }
+}
+
+@Composable
+private fun ReportBody(
+    report: WeeklyReportContent,
+    onOpenTargetCalorie: (() -> Unit)?,
+    onOpenWeightRecords: (() -> Unit)?,
+) {
+    Column(
+        Modifier.padding(
+            start = GTheme.spacing.gutter,
+            top = GTheme.spacing.gap,
+            end = GTheme.spacing.gutter,
+            bottom = GTheme.spacing.bottomSpace,
+        ),
+        verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
+    ) {
+        CoachComment(report.comment, Modifier.fillMaxWidth())
         DietCard(report.diet)
         NutrientCard(report.nutrients)
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.gap)) {
             WorkoutCard(report.workout, Modifier.weight(1f).fillMaxHeight())
             WeightCard(report.weight, report.weightOnTrack, Modifier.weight(1f).fillMaxHeight())
+        }
+        NextSteps(onOpenTargetCalorie, onOpenWeightRecords)
+    }
+}
+
+/** 리포트를 읽은 뒤 할 일(S15P31E101-604 D6). 콜백이 하나도 없으면 그리지 않는다 */
+@Composable
+private fun NextSteps(
+    onOpenTargetCalorie: (() -> Unit)?,
+    onOpenWeightRecords: (() -> Unit)?,
+) {
+    if (onOpenTargetCalorie == null && onOpenWeightRecords == null) return
+    GSectionHeading(WeeklyReportTexts.NEXT_STEPS, Modifier.padding(top = GTheme.spacing.small))
+    GCard(Modifier.fillMaxWidth()) {
+        if (onOpenTargetCalorie != null) {
+            CoachingLinkRow("flame", WeeklyReportTexts.OPEN_TARGET, onOpenTargetCalorie, description = WeeklyReportTexts.OPEN_TARGET_HINT)
+        }
+        if (onOpenTargetCalorie != null && onOpenWeightRecords != null) CoachingDivider()
+        if (onOpenWeightRecords != null) {
+            CoachingLinkRow("scale", WeeklyReportTexts.OPEN_WEIGHT, onOpenWeightRecords, description = WeeklyReportTexts.OPEN_WEIGHT_HINT)
         }
     }
 }
@@ -127,8 +206,8 @@ private fun DietCard(section: ReportSection<WeeklyReportDiet>) {
             GText(WeeklyReportTexts.dietAchieved(diet), style = GTheme.typography.number)
             GProgressBar(diet.achievedDays.toFloat() / diet.periodDays, Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                GText(WeeklyReportTexts.dietIntake(diet), style = GTheme.typography.caption, color = GTheme.colors.muted)
-                GText(WeeklyReportTexts.dietTarget(diet), style = GTheme.typography.caption, color = GTheme.colors.muted)
+                GText(WeeklyReportTexts.dietIntake(diet), color = GTheme.colors.muted)
+                GText(WeeklyReportTexts.dietTarget(diet), color = GTheme.colors.muted)
             }
         }
     }
@@ -143,7 +222,7 @@ private fun DietTag(level: DietLevel) {
             DietLevel.FAIR -> GTheme.colors.primary
             else -> GTheme.colors.pink
         }
-    StatusTag(text, tone)
+    CoachingTag(text, tone)
 }
 
 @Composable
@@ -151,7 +230,7 @@ private fun NutrientCard(section: ReportSection<WeeklyReportNutrients>) {
     GCard(Modifier.fillMaxWidth()) {
         val nutrients = (section as? ReportSection.Shown)?.value
         CardHeader(WeeklyReportTexts.NUTRIENTS) {
-            nutrients?.weakest?.let { StatusTag(WeeklyReportTexts.weakestTag(it), GTheme.colors.pink) }
+            nutrients?.weakest?.let { CoachingTag(WeeklyReportTexts.weakestTag(it), GTheme.colors.pink) }
         }
         if (nutrients == null) {
             NoRecord()
@@ -159,7 +238,7 @@ private fun NutrientCard(section: ReportSection<WeeklyReportNutrients>) {
             NutrientRow(Nutrient.CARB, nutrients.carbRate, GTheme.colors.carb)
             NutrientRow(Nutrient.PROTEIN, nutrients.proteinRate, GTheme.colors.protein)
             NutrientRow(Nutrient.FAT, nutrients.fatRate, GTheme.colors.fat)
-            GText(WeeklyReportTexts.NUTRIENT_GOAL_HINT, style = GTheme.typography.caption, color = GTheme.colors.muted)
+            CoachingHint(WeeklyReportTexts.NUTRIENT_GOAL_HINT)
         }
     }
 }
@@ -205,11 +284,11 @@ private fun WorkoutCard(
     modifier: Modifier,
 ) {
     GCard(modifier) {
-        GText(WeeklyReportTexts.WORKOUT, style = GTheme.typography.label, color = GTheme.colors.muted)
+        GText(WeeklyReportTexts.WORKOUT, style = GTheme.typography.button)
         val workout = (section as? ReportSection.Shown)?.value
         if (workout == null) {
             NoRecord()
-            GText(WeeklyReportTexts.WORKOUT_NO_GOAL, style = GTheme.typography.caption, color = GTheme.colors.muted)
+            CoachingHint(WeeklyReportTexts.WORKOUT_NO_GOAL)
         } else {
             // 고리와 칩은 칸 가운데에 둔다. 옆 체중 칸과 균형을 맞추기 위해서다(2026-11-03 사용자 결정)
             Box(Modifier.size(RING_SIZE).align(Alignment.CenterHorizontally), contentAlignment = Alignment.Center) {
@@ -219,7 +298,7 @@ private fun WorkoutCard(
                 GText(WeeklyReportTexts.workoutCount(workout), style = GTheme.typography.label)
             }
             WeeklyReportTexts.workoutTag(workout.level)?.let {
-                StatusTag(
+                CoachingTag(
                     it,
                     if (workout.level == WorkoutLevel.ACHIEVED) GTheme.colors.success else GTheme.colors.disabled,
                     Modifier.align(Alignment.CenterHorizontally),
@@ -236,7 +315,7 @@ private fun WeightCard(
     modifier: Modifier,
 ) {
     GCard(modifier) {
-        GText(WeeklyReportTexts.WEIGHT, style = GTheme.typography.label, color = GTheme.colors.muted)
+        GText(WeeklyReportTexts.WEIGHT, style = GTheme.typography.button)
         val weight = (section as? ReportSection.Shown)?.value
         if (weight == null) {
             NoRecord()
@@ -246,9 +325,9 @@ private fun WeightCard(
                 GText(WeeklyReportTexts.weightValue(weight), Modifier.weight(1f, fill = false), style = GTheme.typography.number)
                 GText("kg", Modifier.padding(start = GTheme.spacing.tiny, bottom = GTheme.spacing.tiny), color = GTheme.colors.muted)
             }
-            GText(WeeklyReportTexts.weightCaption(weight), style = GTheme.typography.caption, color = GTheme.colors.muted)
+            GText(WeeklyReportTexts.weightCaption(weight), color = GTheme.colors.muted)
             WeeklyReportTexts.weightTag(weight)?.let {
-                StatusTag(
+                CoachingTag(
                     it,
                     if (onTrack) GTheme.colors.success else GTheme.colors.disabled,
                     if (onTrack) Modifier.semantics { stateDescription = WeeklyReportTexts.WEIGHT_ON_TRACK } else Modifier,
@@ -264,7 +343,7 @@ private fun ColumnScope.CardHeader(
     tag: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        GText(title, Modifier.weight(1f), style = GTheme.typography.label, color = GTheme.colors.muted)
+        GText(title, Modifier.weight(1f), style = GTheme.typography.button)
         tag()
     }
 }
@@ -275,40 +354,29 @@ private fun NoRecord() {
 }
 
 /**
- * 누를 수 없는 상태 표시 칩. `GChip`은 선택용이라 따로 둔다. 글자는 본문 색으로 두고 배경만 [tone]을 옅게 깔아 대비를 지킨다.
- */
-@Composable
-private fun StatusTag(
-    text: String,
-    tone: Color,
-    modifier: Modifier = Modifier,
-) {
-    GText(
-        text,
-        modifier
-            .background(tone.copy(alpha = SOFT_ALPHA), RoundedCornerShape(GTheme.radius.chip))
-            .padding(horizontal = GTheme.spacing.small, vertical = GTheme.spacing.tiny),
-        style = GTheme.typography.label,
-    )
-}
-
-/**
  * 최근 4주 이전·다음 화살표(플랜 S15P31E101-525 D3). 상태와 관계없이 앱바 아래에 둔다. 리포트가 없거나 불러오지 못한 주에서도 옮겨 갈 수 있게 하기 위해서다.
  * 이웃한 주가 없으면 화살표를 흐리게 그리고 누를 수 없게 한다.
  */
 @Composable
 private fun WeekSelector(
     navigation: WeekNavigation,
+    report: WeeklyReportContent?,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = GTheme.spacing.small),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         WeekArrow("back", WeeklyReportTexts.PREVIOUS_WEEK, enabled = navigation.previous != null, onClick = onPrevious)
-        GText(WeeklyReportTexts.weekLabel(navigation.week), style = GTheme.typography.label, color = GTheme.colors.muted)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            // 리포트가 없거나 불러오지 못한 주는 기간을 모르므로 주 이름만 보인다
+            if (report != null) {
+                PeriodTitle(report, centered = true)
+            } else {
+                GText(WeeklyReportTexts.weekLabel(navigation.week), style = GTheme.typography.section)
+            }
+        }
         WeekArrow("chev", WeeklyReportTexts.NEXT_WEEK, enabled = navigation.next != null, onClick = onNext)
     }
 }

@@ -77,7 +77,7 @@ class DefaultWeightRecordRepositoryTest {
             )
             // 기록이 있으면 프로필은 읽지 않는다
             assertEquals(null, loaded.fallbackWeightKg)
-            assertEquals("2026-09-23" to "2026-10-22", coaching.lastRange)
+            assertEquals("2025-10-23" to "2026-10-22", coaching.lastRange)
         }
 
     @Test

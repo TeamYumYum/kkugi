@@ -13,12 +13,16 @@ import com.nyamnyam.designsystem.g.GTheme
  *
  * @param weekStartDate 경로 인자. 리포트의 주(월요일) ISO 날짜
  * @param onBack 앱바 뒤로. :app이 이전 화면으로 돌아간다
+ * @param onOpenTargetCalorie 리포트 끝 "목표 칼로리 보기". 없으면 그 줄을 그리지 않는다(S15P31E101-604 D6)
+ * @param onOpenWeightRecords 리포트 끝 "체중 기록하기". 없으면 그 줄을 그리지 않는다
  */
 @Composable
 fun WeeklyReportRoute(
     weekStartDate: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenTargetCalorie: (() -> Unit)? = null,
+    onOpenWeightRecords: (() -> Unit)? = null,
     viewModel: WeeklyReportViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(weekStartDate) { viewModel.open(weekStartDate) }
@@ -33,6 +37,8 @@ fun WeeklyReportRoute(
             navigation = navigation,
             onPrevious = viewModel::onPrevious,
             onNext = viewModel::onNext,
+            onOpenTargetCalorie = onOpenTargetCalorie,
+            onOpenWeightRecords = onOpenWeightRecords,
         )
     }
 }
