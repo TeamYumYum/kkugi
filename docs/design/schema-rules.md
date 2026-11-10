@@ -68,6 +68,7 @@
   - `uk_last_meal_item_recommendation_refresh_seq`(예외: 규칙대로 쓰면 65자로 MySQL 64자 제한을 넘어 줄였다. S15P31E101-583)
   - `uk_xp_log_source_type_source_id`
   - `uk_member_badge_member_id_badge_id`
+  - `uk_member_notification_member_id_notification_key`
   - `uk_correction_review_photo_recognition_id`
 - 조회 패턴에 맞는 인덱스를 함께 만든다. 최소: `(member_id, eaten_at)`, `(member_id, started_at)`, `(member_id, goal_date)`. 체중 기록의 회원별 조회는 유일 키 `(member_id, recorded_on)`이 맡는다.
 - 외래 키는 5장 규칙을 따른다.

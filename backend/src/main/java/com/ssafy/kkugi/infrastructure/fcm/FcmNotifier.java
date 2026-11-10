@@ -1,6 +1,7 @@
 package com.ssafy.kkugi.infrastructure.fcm;
 
 import com.ssafy.kkugi.domain.member.application.MemberDevices;
+import com.ssafy.kkugi.domain.member.application.MemberNotifications;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.HashMap;
@@ -36,6 +37,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>결과는 토큰마다 카운터 {@value #DELIVERY_METRIC}(태그 {@code result}=success·failure, {@code error}=오류
  * 코드)로 낸다. 기동 때의 켜짐 게이지는 키를 읽었다는 뜻일 뿐이므로, 폐기된 키나 권한 없는 키는 이 카운터의 실패와 오류 코드로 알아본다(리뷰 V2).
+ *
+ * <p>보낸 알림은 Member 공개 서비스로 알림함에 남긴다(S15P31E101-603 D2-D5). 발송과 같이 커밋된 뒤에 남기고 롤백되면 남기지 않는다. 기기가 없거나
+ * 발송이 꺼져 있어도 남긴다. 남기지 못하면 회원 ID와 예외 종류만 로그로 남기고 발송은 그대로 한다.
  */
 @Slf4j
 @Component
@@ -48,6 +52,7 @@ public class FcmNotifier {
 
     private final FcmClient client;
     private final MemberDevices memberDevices;
+    private final MemberNotifications memberNotifications;
     private final Executor executor;
     private final MeterRegistry meterRegistry;
     private final TransactionOperations tokenReads;
@@ -56,20 +61,29 @@ public class FcmNotifier {
     FcmNotifier(
             FcmClient client,
             MemberDevices memberDevices,
+            MemberNotifications memberNotifications,
             @Qualifier(FcmConfig.PUSH_EXECUTOR) Executor executor,
             MeterRegistry meterRegistry,
             PlatformTransactionManager transactionManager) {
-        this(client, memberDevices, executor, meterRegistry, newReadOnly(transactionManager));
+        this(
+                client,
+                memberDevices,
+                memberNotifications,
+                executor,
+                meterRegistry,
+                newReadOnly(transactionManager));
     }
 
     FcmNotifier(
             FcmClient client,
             MemberDevices memberDevices,
+            MemberNotifications memberNotifications,
             Executor executor,
             MeterRegistry meterRegistry,
             TransactionOperations tokenReads) {
         this.client = client;
         this.memberDevices = memberDevices;
+        this.memberNotifications = memberNotifications;
         this.executor = executor;
         this.meterRegistry = meterRegistry;
         this.tokenReads = tokenReads;
@@ -83,8 +97,9 @@ public class FcmNotifier {
         return template;
     }
 
-    /** 그 회원이 등록한 모든 폰에 보낸다. 발송이 꺼져 있거나 기기가 없으면 아무것도 하지 않는다. 이 메서드는 예외를 던지지 않는다. */
+    /** 알림함에 남기고 그 회원이 등록한 모든 폰에 보낸다. 발송이 꺼져 있거나 기기가 없으면 남기기만 한다. 이 메서드는 예외를 던지지 않는다. */
     public void send(Long memberId, PushMessage message) {
+        afterCommit(() -> record(memberId, message));
         if (!client.enabled()) {
             return;
         }
@@ -103,18 +118,34 @@ public class FcmNotifier {
         if (tokens.isEmpty()) {
             return;
         }
-        Runnable delivery = () -> executor.execute(() -> deliver(memberId, tokens, message));
+        afterCommit(() -> executor.execute(() -> deliver(memberId, tokens, message)));
+    }
+
+    /** 부른 쪽 트랜잭션이 있으면 커밋된 뒤에, 없으면 바로 실행한다. 롤백되면 실행하지 않는다. */
+    private static void afterCommit(Runnable action) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(
                     new TransactionSynchronization() {
                         @Override
                         public void afterCommit() {
-                            delivery.run();
+                            action.run();
                         }
                     });
             return;
         }
-        delivery.run();
+        action.run();
+    }
+
+    /** 알림함에 남긴다. 새 트랜잭션에서 쓰므로 커밋 뒤에도 부를 수 있다. 실패해도 발송을 막지 않는다(플랜 D4). */
+    void record(Long memberId, PushMessage message) {
+        try {
+            memberNotifications.record(
+                    memberId, message.key(), message.title(), message.body(), message.extra());
+        } catch (RuntimeException e) {
+            // 다시 남기지 않는다. 예외 메시지에 알림 내용이 섞일 수 있어 종류만 남긴다
+            log.error(
+                    "알림함에 남기지 못했다. memberId={}, cause={}", memberId, e.getClass().getSimpleName());
+        }
     }
 
     void deliver(Long memberId, List<String> tokens, PushMessage message) {

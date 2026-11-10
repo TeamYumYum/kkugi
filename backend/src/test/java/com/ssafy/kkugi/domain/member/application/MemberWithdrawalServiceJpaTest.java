@@ -30,6 +30,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -65,6 +66,7 @@ class MemberWithdrawalServiceJpaTest {
     @Autowired private MemberDeviceService memberDeviceService;
     @Autowired private MemberDevices memberDevices;
     @Autowired private MemberDeviceRepository memberDeviceRepository;
+    @Autowired private MemberNotifications memberNotifications;
 
     @BeforeEach
     void clearRecorder() {
@@ -226,6 +228,32 @@ class MemberWithdrawalServiceJpaTest {
 
         assertThat(count("member_device", memberId)).isZero();
         assertThat(memberDevices.tokensOf(otherId)).containsExactly(prefix + "-t3");
+    }
+
+    // S15P31E101-603 플랜 T16. 탈퇴하면 그 회원의 받은 알림만 지운다
+    @Test
+    void 탈퇴하면_받은_알림을_지운다() {
+        Long memberId = saveOnboarded();
+        Long otherId = saveOnboarded();
+        memberNotifications.record(memberId, "LAST_MEAL:2026-11-09", "제목", "본문", Map.of());
+        memberNotifications.record(memberId, "LAST_MEAL:2026-11-10", "제목", "본문", Map.of());
+        memberNotifications.record(otherId, "LAST_MEAL:2026-11-10", "제목", "본문", Map.of());
+
+        service.withdraw(memberId);
+
+        assertThat(count("member_notification", memberId)).isZero();
+        assertThat(count("member_notification", otherId)).isEqualTo(1);
+    }
+
+    // S15P31E101-603 D3. 탈퇴한 회원에게는 알림함 행을 만들지 않는다
+    @Test
+    void 탈퇴한_회원의_알림은_남기지_않는다() {
+        Long memberId = saveOnboarded();
+        service.withdraw(memberId);
+
+        memberNotifications.record(memberId, "LAST_MEAL:2026-11-10", "제목", "본문", Map.of());
+
+        assertThat(count("member_notification", memberId)).isZero();
     }
 
     // S15P31E101-361 플랜 T14. 이미 탈퇴한 회원을 다시 탈퇴시켜도 성공하고, 남은 기기를 지우며 이벤트는 다시 나가지 않는다

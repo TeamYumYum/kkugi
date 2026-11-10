@@ -3,6 +3,7 @@ package com.ssafy.kkugi.domain.member.application;
 import com.ssafy.kkugi.domain.member.event.MemberWithdrawn;
 import com.ssafy.kkugi.domain.member.model.Member;
 import com.ssafy.kkugi.domain.member.model.MemberDeviceRepository;
+import com.ssafy.kkugi.domain.member.model.MemberNotificationRepository;
 import com.ssafy.kkugi.domain.member.model.MemberRepository;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
@@ -24,6 +25,7 @@ public class MemberWithdrawer {
 
     private final MemberRepository memberRepository;
     private final MemberDeviceRepository memberDeviceRepository;
+    private final MemberNotificationRepository memberNotificationRepository;
     private final MemberClock clock;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -39,6 +41,8 @@ public class MemberWithdrawer {
                                 () -> new BusinessException(ErrorCode.NOT_FOUND, "회원을 찾을 수 없다"));
         boolean withdrawn = member.withdraw(clock.now());
         memberDeviceRepository.deleteAllByMemberId(member.getId());
+        // 받은 알림도 Member 것이라 같은 트랜잭션에서 지운다(S15P31E101-603 D10)
+        memberNotificationRepository.deleteAllByMemberId(member.getId());
         if (withdrawn) {
             eventPublisher.publishEvent(new MemberWithdrawn(member.getId()));
         }

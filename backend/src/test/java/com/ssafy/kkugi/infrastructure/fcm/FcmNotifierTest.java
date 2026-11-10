@@ -10,6 +10,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.ssafy.kkugi.domain.member.application.MemberDevices;
+import com.ssafy.kkugi.domain.member.application.MemberNotifications;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -42,9 +43,16 @@ class FcmNotifierTest {
 
     private final FakeClient client = new FakeClient(true);
     private final MemberDevices memberDevices = mock(MemberDevices.class);
+    private final MemberNotifications memberNotifications = mock(MemberNotifications.class);
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
     private final FcmNotifier notifier =
-            new FcmNotifier(client, memberDevices, Runnable::run, registry, NO_TRANSACTION);
+            new FcmNotifier(
+                    client,
+                    memberDevices,
+                    memberNotifications,
+                    Runnable::run,
+                    registry,
+                    NO_TRANSACTION);
 
     @BeforeEach
     void tokens() {
@@ -154,6 +162,7 @@ class FcmNotifierTest {
                 new FcmNotifier(
                         new FakeClient(false),
                         memberDevices,
+                        memberNotifications,
                         Runnable::run,
                         registry,
                         NO_TRANSACTION);
@@ -161,6 +170,57 @@ class FcmNotifierTest {
         disabled.send(MEMBER_ID, MESSAGE);
 
         verify(memberDevices, never()).tokensOf(anyLong());
+    }
+
+    // S15P31E101-603 T7. 기기가 없거나 발송이 꺼져 있어도 알림함에는 남긴다
+    @Test
+    void 기기가_없거나_발송이_꺼져도_알림함에_남긴다() {
+        given(memberDevices.tokensOf(MEMBER_ID)).willReturn(List.of());
+        FcmNotifier disabled =
+                new FcmNotifier(
+                        new FakeClient(false),
+                        memberDevices,
+                        memberNotifications,
+                        Runnable::run,
+                        registry,
+                        NO_TRANSACTION);
+
+        notifier.send(MEMBER_ID, MESSAGE);
+        disabled.send(MEMBER_ID, MESSAGE);
+
+        verify(memberNotifications, times(2))
+                .record(MEMBER_ID, MESSAGE.key(), MESSAGE.title(), MESSAGE.body(), MESSAGE.extra());
+        assertThat(client.calls).isEmpty();
+    }
+
+    // S15P31E101-603 T8. 알림함 저장이 실패해도 예외를 밖으로 내지 않고 발송은 한다. 로그에 내용을 남기지 않는다
+    @Test
+    void 알림함_저장이_실패해도_발송은_한다(CapturedOutput output) {
+        org.mockito.BDDMockito.willThrow(new IllegalStateException("본문 db down"))
+                .given(memberNotifications)
+                .record(MEMBER_ID, MESSAGE.key(), MESSAGE.title(), MESSAGE.body(), MESSAGE.extra());
+
+        assertThatCode(() -> notifier.send(MEMBER_ID, MESSAGE)).doesNotThrowAnyException();
+
+        assertThat(client.calls).hasSize(1);
+        assertThat(output).contains("알림함에 남기지 못했다").doesNotContain("본문 db down");
+    }
+
+    // S15P31E101-603 D3. 트랜잭션 안이면 커밋 뒤에 남기고, 롤백되면 남기지 않는다
+    @Test
+    void 트랜잭션_안에서는_커밋_뒤에_알림함에_남긴다() {
+        TransactionSynchronizationManager.initSynchronization();
+
+        notifier.send(MEMBER_ID, MESSAGE);
+        verify(memberNotifications, never())
+                .record(MEMBER_ID, MESSAGE.key(), MESSAGE.title(), MESSAGE.body(), MESSAGE.extra());
+
+        for (TransactionSynchronization each :
+                TransactionSynchronizationManager.getSynchronizations()) {
+            each.afterCommit();
+        }
+        verify(memberNotifications, times(1))
+                .record(MEMBER_ID, MESSAGE.key(), MESSAGE.title(), MESSAGE.body(), MESSAGE.extra());
     }
 
     // 리뷰 V2. 켜짐 게이지만으로는 폐기된 키를 알 수 없으므로, 토큰마다 결과와 오류 코드를 지표로 센다
@@ -190,7 +250,13 @@ class FcmNotifierTest {
     void 토큰이_없는_회원은_대기열에_넣지_않는다() {
         CountingExecutor executor = new CountingExecutor();
         FcmNotifier counted =
-                new FcmNotifier(client, memberDevices, executor, registry, NO_TRANSACTION);
+                new FcmNotifier(
+                        client,
+                        memberDevices,
+                        memberNotifications,
+                        executor,
+                        registry,
+                        NO_TRANSACTION);
         given(memberDevices.tokensOf(MEMBER_ID)).willReturn(List.of());
 
         counted.send(MEMBER_ID, MESSAGE);
@@ -204,7 +270,13 @@ class FcmNotifierTest {
     void 트랜잭션_안에서는_토큰을_먼저_읽고_커밋_뒤에_넣는다() {
         CountingExecutor executor = new CountingExecutor();
         FcmNotifier counted =
-                new FcmNotifier(client, memberDevices, executor, registry, NO_TRANSACTION);
+                new FcmNotifier(
+                        client,
+                        memberDevices,
+                        memberNotifications,
+                        executor,
+                        registry,
+                        NO_TRANSACTION);
         TransactionSynchronizationManager.initSynchronization();
 
         counted.send(MEMBER_ID, MESSAGE);
@@ -229,7 +301,13 @@ class FcmNotifierTest {
         executor.initialize();
         BlockingClient blocking = new BlockingClient();
         FcmNotifier real =
-                new FcmNotifier(blocking, memberDevices, executor, registry, NO_TRANSACTION);
+                new FcmNotifier(
+                        blocking,
+                        memberDevices,
+                        memberNotifications,
+                        executor,
+                        registry,
+                        NO_TRANSACTION);
         given(memberDevices.tokensOf(anyLong())).willReturn(List.of());
         given(memberDevices.tokensOf(1L)).willReturn(List.of("token-1"));
         given(memberDevices.tokensOf(2L)).willReturn(List.of("token-2"));
@@ -261,7 +339,13 @@ class FcmNotifierTest {
     void 토큰_조회가_실패하면_던지지_않고_보내지_않는다(CapturedOutput output) {
         CountingExecutor executor = new CountingExecutor();
         FcmNotifier counted =
-                new FcmNotifier(client, memberDevices, executor, registry, NO_TRANSACTION);
+                new FcmNotifier(
+                        client,
+                        memberDevices,
+                        memberNotifications,
+                        executor,
+                        registry,
+                        NO_TRANSACTION);
         given(memberDevices.tokensOf(MEMBER_ID))
                 .willThrow(new IllegalStateException("token-a db down"));
 
