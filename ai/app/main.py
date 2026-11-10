@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.model_loader import load_model
-from app.routers import health, last_meal, plan, stubs, vision, weekly_report
+from app.routers import health, last_meal, plan, routine_recommendation, stubs, vision, weekly_report
 from app.services import vision_service
 
 logging.basicConfig(level=logging.INFO)
@@ -43,5 +43,6 @@ app.include_router(vision.router)
 app.include_router(weekly_report.router)
 app.include_router(last_meal.router)
 app.include_router(plan.router)
+app.include_router(routine_recommendation.router)
 for stub_router in stubs.routers:
     app.include_router(stub_router)

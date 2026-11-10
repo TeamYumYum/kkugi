@@ -12,7 +12,6 @@ from app.schemas.common import ErrorResponse
 # (경로, 태그, 담당 스토리 설명)
 _STUBS = [
     ("/ai/meal", "AI Meal", "식사 분석·추천(Meal 스토리)"),
-    ("/ai/routine", "AI Routine", "루틴 생성·조정(Workout·Coaching 스토리)"),
     ("/ai/chat", "AI Chat", "RAG 채팅(최후순위, ADR-13 SSE)"),
 ]
 
