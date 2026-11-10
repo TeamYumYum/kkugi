@@ -1,9 +1,12 @@
 package com.ssafy.kkugi.domain.workout.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.ssafy.kkugi.domain.workout.model.*;
+import com.ssafy.kkugi.global.error.BusinessException;
+import com.ssafy.kkugi.global.error.ErrorCode;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
@@ -288,6 +291,42 @@ class WorkoutRecordQueryServiceTest {
                                         .isEqualTo(
                                                 LocalDateTime.of(
                                                         2025, 3, 19, 10, 30, 0, 123_456_000)));
+    }
+
+    // 플랜 S15P31E101-563 T5. 카탈로그에 없는 종목이면 INVALID_INPUT이다.
+    // 응답의 종목 이름이 필수 칸이라 이름 없이 돌려줄 수 없다(플랜 6장 기록).
+    @Test
+    void currentPersonalRecordsOfUnknownExerciseIsRejected() {
+        long unknown = Long.MAX_VALUE;
+
+        assertThatThrownBy(() -> queries.currentPersonalRecords(OWNER, unknown))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+    }
+
+    // 플랜 S15P31E101-563 T5-2. 있는 종목인데 아직 기록이 없으면 빈 목록이다
+    @Test
+    void currentPersonalRecordsOfExerciseWithoutRecordsIsEmpty() {
+        long other =
+                catalog.saveAndFlush(
+                                new Exercise(
+                                        "q101b",
+                                        "기록 없는 종목",
+                                        "q101b",
+                                        BodyPart.CHEST,
+                                        Equipment.BARBELL,
+                                        true,
+                                        new ExerciseRecordingPolicy(
+                                                ExerciseRecordType.WEIGHT_REPS,
+                                                ExerciseWeightType.EXTERNAL)))
+                        .getId();
+
+        ExercisePersonalRecords records = queries.currentPersonalRecords(OWNER, other);
+
+        assertThat(records.exerciseId()).isEqualTo(other);
+        assertThat(records.exerciseName()).isEqualTo("기록 없는 종목");
+        assertThat(records.records()).isEmpty();
     }
 
     private long storeRaw(

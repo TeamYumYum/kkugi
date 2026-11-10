@@ -15,6 +15,22 @@ public interface PersonalRecordRepository {
      */
     int deleteAllOwnedBy(long memberId);
 
+    /**
+     * 종목의 횟수별 현재 PR을 반복 횟수 오름차순으로 읽는다(REQ-WORKOUT-31).
+     *
+     * <p>{@code kind}를 가리지 않는다. 기준선(BASELINE)도 그 횟수에서 가장 무거운 기록이면 현재 PR로 본다. 누적 PR 횟수를 세는 {@link
+     * #countRecordsOwnedBy(long)}이 기준선을 빼는 것과 다르다.
+     */
+    List<CurrentPersonalRecord> findCurrentRecords(long memberId, long exerciseId);
+
+    /**
+     * 회원이 지금까지 세운 PR의 누적 횟수다(Q-GROWTH-07).
+     *
+     * <p>{@code kind='RECORD'}만 센다. 처음 보는 조합을 담은 기준선(BASELINE)은 PR이 아니라 세지 않는다. 종목과 반복 횟수를 가리지 않고
+     * 합산한다.
+     */
+    long countRecordsOwnedBy(long memberId);
+
     boolean insertPersonalRecordIfAbsent(
             long memberId,
             long sessionId,

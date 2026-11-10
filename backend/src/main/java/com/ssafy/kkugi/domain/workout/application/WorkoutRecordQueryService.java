@@ -2,6 +2,9 @@ package com.ssafy.kkugi.domain.workout.application;
 
 import static java.time.temporal.ChronoUnit.DAYS;
 
+import com.ssafy.kkugi.domain.workout.model.Exercise;
+import com.ssafy.kkugi.domain.workout.model.ExerciseRepository;
+import com.ssafy.kkugi.domain.workout.model.PersonalRecordRepository;
 import com.ssafy.kkugi.domain.workout.model.WorkoutExerciseSetTally;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecentCandidate;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecordComposition;
@@ -28,6 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class WorkoutRecordQueryService {
     static final int MAX_DAYS = 366;
     private final WorkoutSessionRepository sessions;
+    private final PersonalRecordRepository personalRecords;
+    private final ExerciseRepository exercises;
 
     /** 종료 시각의 한국 날짜가 양 끝을 포함한 기간 안인 본인 기록(Q-WORKOUT-24). 기간이 366일을 넘으면 거절한다. */
     public List<WorkoutRecordSummary> list(Long memberId, LocalDate from, LocalDate to) {
@@ -110,6 +115,38 @@ public class WorkoutRecordQueryService {
                                         c.endedAt(),
                                         loaded.get(c.recordExerciseId()).data()))
                 .toList();
+    }
+
+    /**
+     * 종목 하나의 현재 PR을 반복 횟수 오름차순으로 돌려준다(REQ-WORKOUT-31, Q-WORKOUT-18).
+     *
+     * <p>횟수마다 가장 무거운 기록 하나가 그 횟수의 현재 PR이다. 기준선(BASELINE)도 가장 무거우면 현재 PR로 보여 준다. 누적 PR 횟수를 세는 {@link
+     * #personalRecordCount(Long)}이 기준선을 빼는 것과 다르다. 종목 이름은 운동 카탈로그에서 읽는다.
+     *
+     * <p>아직 그 종목으로 세운 기록이 없으면 빈 목록이다. 카탈로그에 없는 종목이면 {@code INVALID_INPUT}이다. 응답의 종목 이름이 필수 칸이라 이름
+     * 없이 돌려줄 수 없고, 저장 경로도 없는 종목을 같은 코드로 막는다({@code WorkoutSessionService}).
+     */
+    public ExercisePersonalRecords currentPersonalRecords(Long memberId, Long exerciseId) {
+        String name =
+                exercises
+                        .findById(exerciseId)
+                        .map(Exercise::getNameKo)
+                        .orElseThrow(
+                                () ->
+                                        new BusinessException(
+                                                ErrorCode.INVALID_INPUT, "운동 종목을 찾을 수 없다"));
+        return new ExercisePersonalRecords(
+                exerciseId, name, personalRecords.findCurrentRecords(memberId, exerciseId));
+    }
+
+    /**
+     * Growth용 공개 조회. 회원이 지금까지 세운 PR의 누적 횟수를 돌려준다(Q-GROWTH-07).
+     *
+     * <p>{@code kind='RECORD'}만 센다. 기준선(BASELINE)으로만 보관한 첫 기록은 PR이 아니라 세지 않는다. 종목과 반복 횟수를 가리지 않고
+     * 합산한다.
+     */
+    public long personalRecordCount(Long memberId) {
+        return personalRecords.countRecordsOwnedBy(memberId);
     }
 
     /** 종목과 세트를 나눠 읽어 종목 수와 관계없이 쿼리 두 번으로 전체 구성을 읽는다. */
