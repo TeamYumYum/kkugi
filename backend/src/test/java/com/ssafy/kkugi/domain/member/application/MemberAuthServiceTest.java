@@ -17,9 +17,12 @@ import com.ssafy.kkugi.global.error.ErrorCode;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import com.ssafy.kkugi.global.security.MemberRole;
 import com.ssafy.kkugi.global.security.jwt.AuthTokenService;
+import com.ssafy.kkugi.global.security.jwt.InMemoryRefreshTokenStore;
+import com.ssafy.kkugi.global.security.jwt.JwtTestSupport;
 import com.ssafy.kkugi.global.security.jwt.JwtTokenService;
 import com.ssafy.kkugi.global.security.jwt.JwtTokenService.RefreshClaims;
 import com.ssafy.kkugi.global.security.jwt.TokenPair;
+import java.time.Clock;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -146,6 +149,32 @@ class MemberAuthServiceTest {
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.AUTH_REFRESH_INVALID);
         then(authTokenService).should(never()).logout(anyLong());
+    }
+
+    // S15P31E101-196 플랜 T6. 회전된 토큰이라도 탈퇴 회원이면 구제하지 않고 MEMBER_WITHDRAWN이며, 회전 기록까지 지운다
+    @Test
+    void 탈퇴한_회원의_회전된_토큰은_구제하지_않고_MEMBER_WITHDRAWN() {
+        JwtTokenService jwt = JwtTestSupport.tokenService(JwtTestSupport.SECRET, Clock.systemUTC());
+        InMemoryRefreshTokenStore store = new InMemoryRefreshTokenStore();
+        AuthTokenService tokens =
+                new AuthTokenService(jwt, store, JwtTestSupport.properties(JwtTestSupport.SECRET));
+        MemberAuthService realService =
+                new MemberAuthService(
+                        memberRepository,
+                        memberRegistrar,
+                        verifiers,
+                        tokens,
+                        jwt,
+                        JwtTestSupport.properties(JwtTestSupport.SECRET));
+        TokenPair first = tokens.issue(new AuthenticatedMember(7L, MemberRole.USER));
+        tokens.refresh(first.refreshToken());
+        given(memberRepository.existsByIdAndStatus(7L, MemberStatus.DEACTIVATED)).willReturn(true);
+
+        assertThatThrownBy(() -> realService.refresh(first.refreshToken()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.MEMBER_WITHDRAWN);
+        assertThat(store.countOf(7L)).isZero();
     }
 
     private static RefreshClaims claimsOf(long memberId) {
