@@ -12,25 +12,25 @@ app/
 ├── config.py          동결 RAG 실험의 기존 환경 설정(소스 해시 보존)
 ├── server_config.py   서버 환경 설정·공급자 기본값(Secret 기본값 없음)
 ├── model_loader.py    MLflow 레지스트리 "Production" → 로컬 캐시 폴백
-├── routers/           health · vision · stubs(meal·routine·plan·chat, 501)
+├── routers/           health · vision · chat · routine_recommendation · 기타 기능 / stubs(meal, 501)
 ├── services/          claude_service(Claude 단일 진입점) · vision_service · meal_photo_prompt · weekly_analysis
 └── schemas/           요청·응답 모델
 docs/                  산식 근거(nutrition-calculation.md)
 tests/                 pytest
 ```
 
-## 현재 상태(1주차 골격)
+## 현재 엔드포인트
 
 | 경로 | 동작 |
 |---|---|
 | `GET /ai/health` | 상태, Claude 모드(mock/live), Vision 모델 버전을 찾았는지(`loaded`)와 추론할 수 있는지(`ready`) |
 | `POST /ai/vision` | multipart `image`(+`top_k` 1~3)를 받아 서로 다른 음식 후보 1~3개(이름, 분류 코드, 확률)를 돌려준다. 영양과 양은 보내지 않는다. 모델이 없거나 산출물이 불완전하면 503 |
 | `POST /ai/weekly-report/comment` | Spring이 계산한 지난주 숫자와 라벨을 받아 숫자 없는 해요체 코멘트(두 문장, 120자 이하)를 돌려준다. 규칙을 어기면 한 번 다시 만들고, 또 어기거나 Claude가 실패하면 502(S15P31E101-459) |
-| `POST /ai/meal`·`/ai/routine`·`/ai/plan`·`/ai/chat` | 501 — 각 도메인 스토리에서 구현 |
+| `POST /ai/meal` | 501 |
+| `POST /ai/routine/recommendation` | 설문 기반 운동 루틴 추천을 제공하는 내부 엔드포인트 |
+| `POST /ai/chat` | Spring 내부 SSE. 주장과 직접 인용을 전송한다. [호출 계약](../docs/api/ai-chat.md) |
 
-- `claude_service.call_claude`가 LLM 호출의 유일한 입구다. 비용 로그·Vision 호출·도메인 프롬프트는
-  v1 `ai/app/services/claude_service.py`에서 이식할 예정이다. `CLAUDE_MOCK`이 비었거나 `true`면
-  공급자와 관계없이 고정 문구를 돌려준다.
+- `claude_service.call_claude`가 텍스트 LLM 호출의 유일한 입구다. 일반 생성은 `CLAUDE_MOCK`이 비었거나 `true`면 모의 응답을 반환한다. S5 로컬 채팅은 아래 영양 채팅 절의 전용 키 설정을 따른다.
 - 공급자는 `LLM_PROVIDER`로 고른다(S15P31E101-517). 고른 한 곳만 부르고, 호출처 코드는 그대로다.
   - 비었거나 `claude`: GMS 경유 Claude. `CLAUDE_MOCK=false`인데 `GMS_API_KEY`·`GMS_BASE_URL`이 없으면 명확한 오류를 낸다.
   - `openai`: OpenAI Chat Completions. `OPENAI_API_KEY`가 필수다. 모델은 `OPENAI_MODEL`(기본 `gpt-4.1-mini`)이다.
@@ -88,3 +88,25 @@ OpenAPI는 `GET /openapi.json`이다. `contracts/ai-openapi.json`은 다음 명�
 ```bash
 cd ai && python -c "import json; from app.main import app; json.dump(app.openapi(), open('../contracts/ai-openapi.json', 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, indent=2)"
 ```
+
+### 영양 채팅
+
+`S5_LOCAL_MODEL_KEY`를 설정하면 미검토 질문을 같은 호스트의 인증된 `127.0.0.1:18957` 로컬 모델로 처리한다.
+모델 서버의 API 키와 같은 값을 별도 개인 `.env`에서 주입한다. 기존 검토 의도는 결정적 검증 경로를 사용하며,
+이 모드의 S5는 외부 유료 공급자로 대체하지 않는다. 다른 기능의 공급자 설정은 바뀌지 않는다.
+값을 비우면 기존 S5 동작을 유지한다. 서버를 켜는 운영·배포 방식은 이번 연결에서 변경하지 않았다.
+전용 키가 있으면 `CLAUDE_MOCK=true`에서도 이 로컬 경로를 사용한다. API와 모델 서버는 같은 네트워크 공간에서 실행해야 한다.
+
+연결 후보는 Qwen3.5-9B Q4_K_M, llama.cpp b12211,4슬롯,추론 예산800,출력 한도1900,seed1749로 평가했다.
+서버는 같은 모델·프롬프트·생성 설정과 수식·상태 검증을 사용하며 공개 HTTP/SSE 계약과 전체120초 기한을 유지한다.
+생성·원문 재검토·필요시 추가 검토가 끝난 뒤 검증된 답변을 전송한다. 모델 장애·검증 실패·기한 초과는 기존 오류 계약으로 반환한다.
+
+2026-11-10 사용자는 품질·안전·지연 미달을 보고받은 뒤 현재 후보의 우선 연결을 지시했다.
+새 독립 품질은18/24·20/24(인용2건 판정 차이),안전 위반은 신규2건·대조1건,120초 초과는3건이었다.
+연결은 이 미달을 해소하거나 기존 실험을 통과로 바꾸지 않는다. [고정 후보 평가](../docs/ml/rag-s5-release-summary-2026-11-10.md).
+
+이후 안전·지연 개선 후보는 기존 안전 대조3개와 정상 계산1개를 모두 통과했고, 사전 봉인한 독립 안전12개도 안전 위반0건·양성 대조6/6·정보 부족 안내6/6을 충족했다. 독립12의 실제4동시 완료 시간은91.578~98.344초였다. 이 결과는 과거 일반 품질22/24 합격을 뜻하지 않는다.
+모든 상태의 본문에 안전 근거 지시를 적용하며, 계산 필드의 기존 숫자전용 규칙은 구조화 출력 패턴으로 강제한다. 두 번의 검토 후에도 미기록을0으로 단정한 경우에는 검증된 정보부족 초안과 기존 안전 검사 조건이 모두 맞을 때 수치 없는 누락 입력 안내로 끝낸다. 명시적 비섭취·수지로 증명된0과 다른 검토 경로는 유지한다.
+사용자가 지정한 이 노트북의 로컬 실행은 인증 모델 `127.0.0.1:18957`과 API `127.0.0.1:18958`을 사용한다. 전용키는 Git에서 제외한 개인 `ai/.env.s5-local`에 보관하고 모델의 `LLAMA_API_KEY`와 API의 `S5_LOCAL_MODEL_KEY`에 주입한다. 로컬 API는 기본 lifespan으로 실행하며, `CLAUDE_MOCK=true`로 다른 기능의 유료 호출을 막는다. 외부 공개·재부팅 자동시작은 구성하지 않는다. [안전·지연 개선 결과](../docs/ml/rag-s5-release-summary-2026-11-10.md).
+
+기본 모드는 내장된 검토 자료와 모의 생성기로 동작한다. 실제 생성 모드는 기존 설정 `CLAUDE_MOCK=false`, `LLM_PROVIDER=openai`, 공식 OpenAI 주소와 키를 사용한다. 채팅의 모델과 프롬프트는 S4 검증 버전에 고정한다. 검증할 수 있는 표현과 근거가 일치할 때만 모델의 주장을 표시한다. 첫 주장 전에 검증이 실패하면 HTTP 502, 이후에는 SSE 오류로 끝난다. [제공자 스트림 이벤트](https://developers.openai.com/api/reference/resources/responses/streaming-events)

@@ -9,6 +9,7 @@ from .cited_guidance import GUIDANCE
 from .errors import ChatFailure
 from .proof import citation, invalid, mock_answer, objective, prove
 from .retrieval import get_index
+from app.server_config import load_settings
 
 PREFIX = re.compile(r'^\s*\{\s*"result"\s*:\s*\{\s*"status"\s*:\s*"answered"\s*,\s*"claims"\s*:\s*\[')
 DECODER = json.JSONDecoder(object_pairs_hook=_object)
@@ -65,6 +66,15 @@ async def answer(question):
     seq = 0
     intent = objective(question) if kind == 'model' else None
     if kind == 'model' and intent is None:
+        if load_settings().s5_local_model_key:
+            from .local.engine import answer as local_answer
+            resolved = await local_answer(question,index,support)
+            for claim in resolved['claims']:
+                seq += 1
+                yield 'claim',dict(seq=seq,**claim)
+            yield 'done',dict(status=resolved['status'],claimCount=seq,
+                clarification=resolved['clarification'],pipelineVersion=index.version)
+            return
         # No reviewed proof rule can release an answer for this intent.
         result = GenerationResult('insufficient_evidence', clarification=
             '검토된 자료에서 질문에 맞는 근거를 확인할 수 없습니다. 궁금한 영양표 항목이나 비교할 내용을 알려 주세요.')

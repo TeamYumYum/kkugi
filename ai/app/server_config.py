@@ -24,6 +24,7 @@ class Settings(LegacySettings):
     openai_model: str = "gpt-4.1-mini"
     llm_provider: str = "claude"
     openai_base_url: str = "https://api.openai.com"
+    s5_local_model_key: str = field(default="", repr=False)
 
 
 def load_settings() -> Settings:
@@ -32,5 +33,6 @@ def load_settings() -> Settings:
         openai_model=_env_str("OPENAI_MODEL", "gpt-4.1-mini"),
         llm_provider=_env_str("LLM_PROVIDER", "claude").lower(),
         openai_base_url=_openai_base_url(_env_str("OPENAI_BASE_URL", "https://api.openai.com")),
+        s5_local_model_key=_env_str("S5_LOCAL_MODEL_KEY", ""),
     )
     return Settings(**values)

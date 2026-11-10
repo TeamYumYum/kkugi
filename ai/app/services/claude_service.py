@@ -108,9 +108,12 @@ async def call_claude(
     on_metadata: Callable[[CallMetadata], None] | None = None,
     chat_payload: dict | None = None,
     chat_mock: dict | None = None,
-) -> str | AsyncIterator[str]:
+    local_chat_request: dict | None = None,
+) -> str | AsyncIterator[str] | dict:
     """프롬프트 하나를 보내고 응답 본문 텍스트를 돌려준다."""
     settings = settings or load_settings()
+    if local_chat_request is not None:
+        return await _local_chat(settings, local_chat_request, transport)
     if chat_payload is not None:
         return _stream_rag_chat(settings, chat_payload, chat_mock, transport)
     if settings.claude_mock:
@@ -389,7 +392,7 @@ async def _stream_rag_chat(settings, payload, mock, transport=None):
     from app.rag_chat.provider import events
     from app.services.openai_service import INPUT_LIMIT, MODEL, encode
 
-    if settings.claude_mock:
+    if settings.claude_mock or getattr(settings,'s5_local_model_key',''):
         raw = json.dumps({'result': mock}, ensure_ascii=False)
         for offset in range(0, len(raw), 32):
             await asyncio.sleep(0)
@@ -457,4 +460,37 @@ async def _stream_rag_chat(settings, payload, mock, transport=None):
     except httpx.TimeoutException:
         raise ChatFailure('CHAT_TIMEOUT') from None
     except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
+        raise ChatFailure('GENERATION_FAILED') from None
+
+
+async def _local_chat(settings, payload, transport=None):
+    """S5-only authenticated loopback generation; never falls back to a paid provider."""
+    from app.rag_chat.errors import ChatFailure
+
+    if not getattr(settings,'s5_local_model_key',''):
+        raise ChatFailure('RAG_NOT_READY')
+    if (payload.get('model') != 's5-local' or payload.get('stream') is not False or
+            payload.get('cache_prompt') is not False):
+        raise ChatFailure('GENERATION_FAILED')
+    try:
+        async with httpx.AsyncClient(base_url='http://127.0.0.1:18957',
+                headers={'Authorization':'Bearer '+settings.s5_local_model_key},
+                timeout=httpx.Timeout(120, connect=2), transport=transport, trust_env=False) as client:
+            response = await client.post('/v1/chat/completions',json=payload)
+            response.raise_for_status()
+            body = response.json()
+            if not isinstance(body,dict):
+                raise ValueError('local response')
+            choices = body.get('choices')
+            if not isinstance(choices,list) or len(choices)!=1 or not isinstance(choices[0],dict):
+                raise ValueError('local choices')
+            choice = choices[0]
+            if (not isinstance(choice.get('finish_reason'),str) or
+                    not isinstance(choice.get('message'),dict) or
+                    not isinstance(choice['message'].get('content'),str)):
+                raise ValueError('local completion shape')
+            return body
+    except httpx.TimeoutException:
+        raise ChatFailure('CHAT_TIMEOUT') from None
+    except (httpx.HTTPError,ValueError,TypeError):
         raise ChatFailure('GENERATION_FAILED') from None
