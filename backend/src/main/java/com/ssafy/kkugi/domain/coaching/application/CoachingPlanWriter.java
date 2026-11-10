@@ -31,6 +31,7 @@ public class CoachingPlanWriter {
 
     private final CoachingPlanRepository repository;
     private final DailyGoalRepository dailyGoalRepository;
+    private final PlanLocks locks;
 
     /** 열린 계획이 있으면 그대로 두고, 없으면 기본 공식으로 만든다(온보딩 중복 수신 무시, 모델 문서 1.1). */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -69,8 +70,9 @@ public class CoachingPlanWriter {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<CoachingPlan> setManualTarget(long memberId, int targetKcal, LocalDate today) {
-        Optional<DailyGoal> todayGoal = dailyGoalRepository.findForUpdate(memberId, today);
-        Optional<CoachingPlan> locked = repository.findOpenForUpdate(memberId);
+        PlanLocks.Locked rows = locks.lock(memberId, today, PlanLocks.Path.MANUAL);
+        Optional<DailyGoal> todayGoal = rows.todayGoal();
+        Optional<CoachingPlan> locked = rows.plan();
         if (locked.isEmpty()) {
             return Optional.empty();
         }

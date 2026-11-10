@@ -23,9 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
  * CoachingPlanWriter}처럼 항상 새 트랜잭션을 연다. 끝난 트랜잭션에 참여하면 삭제가 반영되지 않는다.
  *
  * <p>진행 중인 하루 목표 판정이 행을 잠그고 있으면 그 커밋을 기다렸다가 판정된 행까지 지운다. 두 테이블에 쓰는 다시 계산·주간 재조정({@link
- * PlanAdjustmentWriter})과 직접 수정({@link CoachingPlanWriter#setManualTarget})은 하루 목표, 계획 순서로 잠가 이 삭제
- * 순서와 같다. 그래서 기다림이 순환하지 않는다(D5, S15P31E101-313, S15P31E101-499). 탈퇴 커밋 전에 시작한 쓰기가 이 삭제보다 늦게 커밋되면 그
- * 행은 남는다. 알려진 한계이며 매일 도는 {@link CoachingWithdrawalCleanupScheduler}가 지운다(D10).
+ * PlanAdjustmentWriter})과 직접 수정({@link CoachingPlanWriter#setManualTarget})은 {@link PlanLocks}로 하루
+ * 목표, 계획 순서로 잠가 이 삭제 순서와 같다. 그래서 기다림이 순환하지 않는다(D5, S15P31E101-313, S15P31E101-499). 탈퇴 커밋 전에 시작한
+ * 쓰기가 이 삭제보다 늦게 커밋되면 그 행은 남는다. 알려진 한계이며 매일 도는 {@link CoachingWithdrawalCleanupScheduler}가 지운다(D10).
  */
 @Service
 @RequiredArgsConstructor

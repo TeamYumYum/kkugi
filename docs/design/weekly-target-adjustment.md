@@ -175,3 +175,36 @@
 | T12 | 지난 날짜와 이미 판정된 하루 목표는 조정으로 바뀌지 않는다 |
 | T13 | 남은 칼로리는 목표 − 섭취이고 그날 운동 소모를 더하지 않는다 |
 | T14 | 로그에는 회원 ID, 실행 ID, 결과와 사유 코드만 남는다. 체중과 섭취 값은 남지 않는다 |
+
+## 6. 측정과 관측
+
+### 6.1 배치 중 회원 요청 응답 시간(X1)
+
+계산하는 동안 잠금을 쥐지 않는 구조(③)는 배치가 도는 동안에도 회원 요청의 응답 시간을 평소 수준으로 지켰다. 측정은 2026-11-05에 로컬에서 했다(S15P31E101-498). 재현 방법은 [측정 스크립트](../../scripts/load/weekly-adjust/README.md)에 있다.
+
+- 부하: Locust 16명이 계획 행을 잠그는 요청(`recalc-choice` false)을 계속 보냈다.
+- 배치: 회원 8명을 처리했다. 가짜 계산 서버는 회원마다 3초를 기다렸고, 배치는 약 25초 걸렸다.
+- 비교: ①은 태그 `j4-step1-single-tx`(한 트랜잭션 안에서 잠그고 계산 서버를 부름), ③은 `j4-step3-compare`(쓰기 때만 잠그고 버전을 비교함)다.
+
+| 구간 | p50 | p95 | p99 | 최대 | 처리 건수 |
+| --- | --- | --- | --- | --- | --- |
+| ① 배치 중 | 11ms | 2,609ms | 2,888ms | 5,557ms | 591 |
+| ③ 배치 중 | 9ms | 14ms | 27ms | 349ms | 1,720 |
+| ① 배치 없음 | 7ms | 10ms | 12ms | 22ms | 1,500 |
+| ③ 배치 없음 | 7ms | 10ms | 12ms | 16ms | 1,543 |
+
+①은 계산하는 3초 동안 행 잠금을 쥐어 같은 회원의 요청이 기다렸다. 그래서 p95가 평소의 약 260배가 됐고 처리 건수는 ③의 3분의 1이었다. 두 경우 모두 실패 응답은 없었고 8명 모두 조정됐다. 한계는 로컬 한 대의 측정이라는 점이다.
+
+같은 시나리오를 MySQL 통합 테스트(`WeeklyAdjustmentConcurrencyIT`)로도 고정했다. ①과 ②(잠금은 풀었지만 버전을 비교하지 않음)에서 실패하고 ③에서 통과한다.
+
+### 6.2 운영 관측
+
+| 보는 것 | 지표·로그 | 예시 |
+| --- | --- | --- |
+| 직접 수정 응답 시간 | `http_server_requests_seconds{uri="/api/v1/coaching-plan/me/target"}`(히스토그램) | `histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri="/api/v1/coaching-plan/me/target"}[5m])))` |
+| 재계산 안내 응답 시간 | `http_server_requests_seconds{uri="/api/v1/coaching-plan/me/recalc-choice"}`(히스토그램) | X1에서 배치 때문에 기다린 요청이 이것이다. 그대로 두기는 계획 행을 하나만 잠가 아래 잠금 대기 지표에는 잡히지 않는다 |
+| 계획 잠금 대기 시간 | `coaching_plan_lock_wait_seconds{path="weekly"\|"recalc"\|"manual"}`(히스토그램) | `histogram_quantile(0.95, sum by (le, path) (rate(coaching_plan_lock_wait_seconds_bucket[5m])))` |
+| 배치 결과 수 | `coaching_weekly_adjust_results_total{result}` | `increase(coaching_weekly_adjust_results_total[1h])` |
+| 한 번의 배치 실행 | 로그 필드 `adjust_run_id` | 같은 값으로 회원별 실패 로그와 "배치를 마쳤다" 로그를 묶는다 |
+
+지표 태그는 결과와 경로처럼 값이 정해진 것만 쓴다. 회원 ID는 태그로 쓰지 않는다. 로그에는 회원 ID, 실행 ID, 결과와 사유 코드만 남기고 체중과 섭취 값은 남기지 않는다(T14). 잠금 대기는 세 쓰기 경로가 함께 쓰는 `PlanLocks`가 잰다. 두 행을 잠그는 쿼리 시간 전체이고, 잠금 시간 초과나 교착으로 끝난 시도도 같은 시계열에 들어간다. 오늘 하루 목표와 열린 계획을 이 순서로 잠그는 규칙도 이 한 곳에 있다(S15P31E101-593).

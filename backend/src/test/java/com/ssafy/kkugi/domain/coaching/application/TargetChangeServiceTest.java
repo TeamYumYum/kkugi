@@ -62,6 +62,7 @@ class TargetChangeServiceTest {
     @Autowired private DailyGoalRepository dailyGoals;
     @Autowired private PlanAdjustmentRepository adjustments;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private io.micrometer.core.instrument.MeterRegistry meterRegistry;
     @MockitoBean private PlanAdjuster adjuster;
     @MockitoBean private CoachingToday today;
     @MockitoBean private MemberProfileQueryService memberProfiles;
@@ -303,6 +304,27 @@ class TargetChangeServiceTest {
         service.changeTarget(A, 1700);
 
         assertThat(todayTarget()).isEqualByComparingTo("1600.0");
+    }
+
+    // S15P31E101-593 T4. 다시 계산과 직접 수정이 잠금 대기 시간을 경로별로 남긴다
+    @Test
+    void recalcAndManualRecordLockWait() {
+        seedWeekly("1600.0");
+        when(adjuster.adjust(any())).thenReturn(adjusted("1700.0"));
+        long recalcBefore = lockWaits("recalc");
+        long manualBefore = lockWaits("manual");
+
+        service.choose(A, true);
+        service.changeTarget(A, 1650);
+
+        assertThat(lockWaits("recalc")).isEqualTo(recalcBefore + 1);
+        assertThat(lockWaits("manual")).isEqualTo(manualBefore + 1);
+    }
+
+    private long lockWaits(String path) {
+        io.micrometer.core.instrument.Timer timer =
+                meterRegistry.find(PlanLocks.METRIC).tag("path", path).timer();
+        return timer == null ? 0 : timer.count();
     }
 
     private void assertOutOfRange(int kcal) {
