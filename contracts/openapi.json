@@ -1225,6 +1225,56 @@
         }
       }
     },
+    "/api/v1/coaching/chat/stream" : {
+      "post" : {
+        "tags" : [ "Coaching" ],
+        "summary" : "영양 질문과 근거 답변 스트림",
+        "description" : "로그인·온보딩한 회원만 호출한다. claim·done·error SSE 이벤트다. 대화를 저장하지 않는다. 전체 기한 120초. 첫 프레임 전 오류: INVALID_INPUT(400), UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), RAG_NOT_READY(503), CHAT_TIMEOUT(504), STREAM_INTERRUPTED(502). 전송 시작 후 오류는 error 이벤트다. 입력과 답변을 자동 재전송하지 않는다.",
+        "operationId" : "streamNutritionChat",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NutritionChatRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "검증된 claim, 단일 done 또는 error",
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NutritionChatEvent"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "입력 오류",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "502" : {
+            "description" : "검증 또는 연결 실패",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/coaching-plan/me/recalc-choice" : {
       "post" : {
         "tags" : [ "Coaching" ],
@@ -4437,6 +4487,102 @@
           }
         },
         "required" : [ "candidates", "photoUrl", "recognitionId", "status" ]
+      },
+      "NutritionChatRequest" : {
+        "type" : "object",
+        "properties" : {
+          "question" : {
+            "type" : "string",
+            "description" : "영양 질문. 양 끝 공백 제거 후 1~1000 Unicode 문자",
+            "maxLength" : 1000,
+            "minLength" : 1
+          }
+        },
+        "required" : [ "question" ]
+      },
+      "NutritionChatCitation" : {
+        "type" : "object",
+        "properties" : {
+          "evidenceId" : {
+            "type" : "string"
+          },
+          "documentId" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          },
+          "quote" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "documentId", "evidenceId", "quote", "sourceUrl", "title", "version" ]
+      },
+      "NutritionChatEvent" : {
+        "type" : "object",
+        "description" : "SSE data. claim: seq/text/citations; done: status/claimCount/clarification/pipelineVersion; error: code/message/lastSeq. 이벤트별 나머지 필드는 생략된다.",
+        "properties" : {
+          "messageId" : {
+            "type" : "string"
+          },
+          "seq" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "claim 순번, 1부터 연속"
+          },
+          "text" : {
+            "type" : [ "string", "null" ]
+          },
+          "citations" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/NutritionChatCitation"
+            }
+          },
+          "status" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "answered", "insufficient_evidence", "out_of_scope" ]
+          },
+          "claimCount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "clarification" : {
+            "type" : [ "string", "null" ]
+          },
+          "pipelineVersion" : {
+            "type" : [ "string", "null" ]
+          },
+          "code" : {
+            "type" : [ "string", "null" ]
+          },
+          "message" : {
+            "type" : [ "string", "null" ]
+          },
+          "lastSeq" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "messageId" ]
+      },
+      "ApiResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : { },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
       },
       "RecalcChoiceRequest" : {
         "type" : "object",

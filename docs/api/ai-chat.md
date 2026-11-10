@@ -1,6 +1,14 @@
 # Spring → FastAPI 내부 영양 채팅 계약
 
-`POST /ai/chat`은 Spring 내부 소비자용 SSE API다. 폰·웹의 공개 경로는 이 계약에서 추가하지 않는다. 업무 DB 조회·쓰기와 개인 진단·처방을 수행하지 않는다.
+`POST /ai/chat`은 Spring 내부 소비자용 SSE API다. 폰은 아래 Spring 공개 경로만 호출한다. 업무 DB 조회·쓰기와 개인 진단·처방을 수행하지 않는다.
+
+## Android → Spring 공개 경로
+
+`POST /api/v1/coaching/chat/stream`은 기존 Bearer 로그인·온보딩 검사를 거친 회원용 API다. JSON 본문은 `question`이며, 공백 제거 후 1~1,000 Unicode 문자다. `Accept: text/event-stream`을 사용한다. 요청에 다른 회원 ID나 개인 기록을 넣지 않는다.
+
+Spring은 내부 호출의 UUID를 정하고 아래 claim·done·error를 검증한 뒤 그대로 중계한다. SSE 성공에는 공통 JSON 포장을 씌우지 않는다. 첫 프레임 전 실패는 공통 `{success:false,data:null,error:{code,message}}` JSON이며, 400 입력 오류, 401 인증 실패, 403 온보딩 전 회원, 502 생성·검증·스트림 실패, 503 자료 미준비, 504 전체 기한 초과다. 부분 응답 뒤에는 error 이벤트나 비정상 EOF로 실패를 알리며 done 없는 EOF는 성공이 아니다.
+
+대화는 서버에 저장하지 않고 자동 재전송하지 않는다. Android는 현재 화면 ViewModel의 메모리만 사용한다. `Cache-Control: no-store`와 `X-Accel-Buffering: no`를 보낸다. 서버가 Servlet I/O 단절을 관측하면 upstream을 취소한다. 첫 프레임을 기다리는 동안 단절 관측이 늦을 수 있으므로, 내부 호출의 전체 120초 기한도 항상 유지한다. 기존 인증 정책·DB·인프라 설정은 바꾸지 않는다.
 
 ## 요청
 
@@ -34,6 +42,6 @@ status는 answered,insufficient_evidence,out_of_scope다. answered에는 검증�
 
 연결·검색·생성·검증·전송은 같은 전체 예산을 사용하며 상한은120초다. 프레임마다 기한을 연장하지 않는다. 기한에 생산자와 공급자 연결을 취소한다. 기한 뒤 기존 오류 본문 전송만 최대50ms의 정리를 허용하며 생성·성공 응답의 예산은 늘리지 않는다. 클라이언트 연결 종료도 공급자 취소로 전파한다.
 
-Spring은 완전하고 검증된 프레임만 중계한다. 잘못된 순번·메시지 식별자·인용·종료·UTF-8·추가 데이터는 오류로 처리한다. 내부 소비자는 공개 Spring 컨트롤러와 별도로 구현하며 공개 경로·nginx 설정은 후속 통합에서 정한다.
+Spring은 완전하고 검증된 프레임만 중계한다. 잘못된 순번·메시지 식별자·인용·종료·UTF-8·추가 데이터는 오류로 처리한다. 내부 소비자와 공개 컨트롤러는 별도 계층으로 두며, Android가 내부 FastAPI 주소를 알지 않게 한다.
 
 모델 호출은 claude_service.call_claude 하나를 거친다. 기본은 모의 모드이며 실제 유료 호출 없이 계약을 검증한다. 선택적 로컬 모델 활성화는 별도 MR에서 연결한다. OpenAPI의 생성 원본은 실행하는 FastAPI app이고 contracts/ai-openapi.json은 재생성한다.
