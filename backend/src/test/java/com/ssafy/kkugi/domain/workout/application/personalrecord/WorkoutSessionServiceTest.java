@@ -112,7 +112,7 @@ class WorkoutSessionServiceTest {
                                 java.time.LocalDateTime.class,
                                 MEMBER))
                 .isEqualTo(START.plusMinutes(2));
-        assertThat(WorkoutSessionUploadResponse.from(result, uuid, 0L).newRecords())
+        assertThat(WorkoutSessionUploadResponse.from(result, uuid, 0L, List.of()).newRecords())
                 .singleElement()
                 .satisfies(r -> assertThat(r.weightKg()).isEqualByComparingTo("65"));
         verify(sessions, times(1)).findHighestWeights(eq(MEMBER), anyList());

@@ -1,5 +1,7 @@
 package com.ssafy.kkugi.domain.meal.presentation;
 
+import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeAwarder;
+import com.ssafy.kkugi.domain.growth.application.GrowthBadge;
 import com.ssafy.kkugi.domain.meal.application.MealCommandService;
 import com.ssafy.kkugi.domain.meal.application.MealSaveResult;
 import com.ssafy.kkugi.domain.meal.presentation.dto.request.MealSaveRequest;
@@ -11,7 +13,9 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 식사 기록(REQ-MEAL-06·07·13). 로그인한 회원 자신의 식사만 다룬다(REQ-NF-02). */
+@Slf4j
 @Tag(name = "Meal")
 @RestController
 @RequestMapping("/api/v1/meals")
@@ -27,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MealController {
 
     private final MealCommandService mealCommandService;
+    private final FirstRecordBadgeAwarder badgeAwarder;
 
     @Operation(
             operationId = "saveMeal",
@@ -38,7 +44,8 @@ public class MealController {
                             + " photo.corrected가 그 결과다(양만 바꾸면 false). 원본 인식 결과는 바뀌지 않는다. 새 clientUuid면"
                             + " 만들고 201이다. 같은 회원의 같은 clientUuid면 clientRevision으로 처리하고 200이다. 높은 순번은"
                             + " 오늘 식사를 그 내용으로 고치고, 같은 순번의 같은 내용과 늦게 온 낮은 순번은 현재 식사를 그대로"
-                            + " 돌려준다. clientUuid는 만들 때의 사진 인식에 묶인다. 정의하지 않은 필드는 무시한다. 오류:"
+                            + " 돌려준다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지 목록이고, 받은 것이 없거나 재전송이면"
+                            + " 빈 목록이다. clientUuid는 만들 때의 사진 인식에 묶인다. 정의하지 않은 필드는 무시한다. 오류:"
                             + " MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400)"
                             + " 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 순번이 1 미만, 이름이 공백 제거 뒤"
                             + " 1-50자가 아님, 없거나 제공하지 않는 foodId, foodId에 grams가 없거나 1-5000이 아님, 회원의 사진"
@@ -59,11 +66,29 @@ public class MealController {
             @Valid @RequestBody MealSaveRequest request,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
         MealSaveResult result = mealCommandService.save(request.toCommand(member.memberId()));
-        ApiResponse<MealResponse> body = ApiResponse.ok(MealResponse.from(result.meal()));
+        // 새로 만든 식사만 지급 대상이다. 재전송은 같은 기록이라 새로 줄 것이 없다
+        List<GrowthBadge> newBadges = result.created() ? awardBadges(member.memberId()) : List.of();
+        ApiResponse<MealResponse> body =
+                ApiResponse.ok(MealResponse.from(result.meal(), newBadges));
         if (result.created()) {
             return ResponseEntity.created(URI.create("/api/v1/meals/" + result.meal().id()))
                     .body(body);
         }
         return ResponseEntity.ok(body);
+    }
+
+    /**
+     * 저장 트랜잭션이 끝난 뒤에 지급기를 부른다. 지급기는 트랜잭션 밖 호출을 전제하므로 저장 서비스 안에서 부르지 않는다(ADR-0008).
+     *
+     * <p>지급이 실패해도 저장 응답은 정상으로 나간다. 식사는 이미 커밋됐으므로 뱃지 때문에 저장이 실패한 것처럼 보이면 안 된다. 놓친 지급은 성장 요약 조회가 다시
+     * 준다.
+     */
+    private List<GrowthBadge> awardBadges(Long memberId) {
+        try {
+            return badgeAwarder.award(memberId, "DIET");
+        } catch (RuntimeException e) {
+            log.error("식사를 저장한 뒤 뱃지 지급에 실패했다. 식사는 저장되어 있다. memberId={}", memberId, e);
+            return List.of();
+        }
     }
 }

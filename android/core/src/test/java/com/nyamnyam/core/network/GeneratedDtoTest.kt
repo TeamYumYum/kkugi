@@ -45,7 +45,7 @@ class GeneratedDtoTest {
     fun readsAndWritesUuidAsString() {
         val uuid = UUID.fromString("0b6c2f7e-3f1a-4c55-9a51-5c2d2f1d9e10")
         val body =
-            """{"success":true,"data":{"id":7,"clientUuid":"$uuid","totalVolumeKg":1825,"newRecords":[]},"error":null}"""
+            """{"success":true,"data":{"id":7,"clientUuid":"$uuid","totalVolumeKg":1825,"newRecords":[],"newBadges":[]},"error":null}"""
 
         val decoded = NetworkJson.decodeFromString<ApiResponseWorkoutSessionUploadResponse>(body)
 

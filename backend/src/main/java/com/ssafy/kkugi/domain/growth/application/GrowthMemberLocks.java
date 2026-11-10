@@ -3,6 +3,7 @@ package com.ssafy.kkugi.domain.growth.application;
 import com.ssafy.kkugi.domain.growth.model.GrowthMemberLock;
 import com.ssafy.kkugi.domain.growth.model.GrowthMemberLockRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,5 +32,24 @@ public class GrowthMemberLocks {
     @Transactional(readOnly = true)
     public boolean exists(Long memberId) {
         return repository.existsByMemberId(memberId);
+    }
+
+    /**
+     * 뱃지 지급 전에 잠금 행을 준비한다. 상대가 먼저 만들었으면 그것을 쓴다.
+     *
+     * <p>생성 경합에서 진 뒤 다시 읽었는데도 행이 없으면, 그 사이에 탈퇴 정리가 잠금 행까지 지운 것이다. 지급은 다른 요청(성장 조회, 기록 저장)에 얹혀 돌므로
+     * 여기서 예외를 올리면 탈퇴 경합 때문에 멀쩡한 요청이 실패한다. 그래서 줄 것이 없다고 보고 조용히 끝낸다(리뷰 R1 F1).
+     *
+     * <p>두 지급기({@link BadgeAwarder}, {@link FirstRecordBadgeAwarder})가 같은 규칙을 쓰므로 여기에 한 번만 둔다.
+     *
+     * @return 잠금 행이 준비됐으면 true
+     */
+    public boolean prepare(Long memberId) {
+        try {
+            create(memberId);
+            return true;
+        } catch (DataIntegrityViolationException e) {
+            return exists(memberId);
+        }
     }
 }

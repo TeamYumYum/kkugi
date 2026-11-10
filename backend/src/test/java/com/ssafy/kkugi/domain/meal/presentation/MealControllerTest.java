@@ -2,7 +2,11 @@ package com.ssafy.kkugi.domain.meal.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -11,6 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeAwarder;
+import com.ssafy.kkugi.domain.growth.application.GrowthBadge;
 import com.ssafy.kkugi.domain.meal.application.MealClock;
 import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
@@ -23,6 +29,8 @@ import com.ssafy.kkugi.global.security.jwt.JwtTokenService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -48,8 +56,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * 플랜 S15P31E101-151 T1~T15. 저장이 실제로 커밋되도록 테스트 메서드를 트랜잭션으로 감싸지 않고, 앞뒤로 Meal 테이블을 비운다. 그래서 재시도 응답은
- * DB에서 다시 읽은 값이다. 지금은 따로 적지 않으면 2026-10-20 13:00(한국 시간)이다.
+ * 플랜 S15P31E101-151 T1~T15와 플랜 S15P31E101-589 T5-T7·T11. 저장이 실제로 커밋되도록 테스트 메서드를 트랜잭션으로 감싸지 않고, 앞뒤로
+ * Meal 테이블을 비운다. 그래서 재시도 응답은 DB에서 다시 읽은 값이다. 지금은 따로 적지 않으면 2026-10-20 13:00(한국 시간)이다.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -67,6 +75,7 @@ class MealControllerTest {
     @Autowired private FoodRepository foodRepository;
     @MockitoBean private MealClock mealClock;
     @MockitoBean private MemberOnboardingStatus onboardingStatus;
+    @MockitoBean private FirstRecordBadgeAwarder badgeAwarder;
 
     @BeforeEach
     void setUp() {
@@ -75,6 +84,12 @@ class MealControllerTest {
                         invocation ->
                                 !Long.valueOf(NOT_ONBOARDED).equals(invocation.getArgument(0)));
         now(20, 13, 0);
+    }
+
+    /** 지급기는 저장 경로 밖의 규칙이므로 여기서는 고정한다. 지급 조건 자체는 BadgeAwarderTest가 본다. */
+    @BeforeEach
+    void stubBadgeAwarder() {
+        given(badgeAwarder.award(anyLong(), anyString())).willReturn(List.of());
     }
 
     @BeforeEach
@@ -819,6 +834,84 @@ class MealControllerTest {
                         .isEqualTo(property.equals("foodId") || property.equals("candidateRank"));
             }
         }
+    }
+
+    // T5
+    @Test
+    void 첫_식사를_저장하면_새로_받은_뱃지를_응답에_담는다() throws Exception {
+        given(badgeAwarder.award(eq(MEMBER), anyString())).willReturn(List.of(dietFirstRecord()));
+
+        save(MEMBER, body(U1, 1, "2026-10-20T12:30:00+09:00", "LUNCH", "만두"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.newBadges.length()").value(1))
+                .andExpect(jsonPath("$.data.newBadges[0].code").value("DIET_FIRST_RECORD"))
+                .andExpect(jsonPath("$.data.newBadges[0].name").value("식단 첫 기록"))
+                .andExpect(jsonPath("$.data.newBadges[0].description").value("첫 식사를 저장했다"))
+                .andExpect(jsonPath("$.data.newBadges[0].category").value("DIET"))
+                .andExpect(jsonPath("$.data.newBadges[0].conditionKind").value("FIRST_RECORD"))
+                .andExpect(jsonPath("$.data.newBadges[0].threshold").value(1))
+                .andExpect(
+                        jsonPath("$.data.newBadges[0].earnedAt")
+                                .value("2026-10-20T13:00:00+09:00"));
+    }
+
+    // T6
+    @Test
+    void 같은_clientUuid로_다시_보내면_뱃지를_지급하지_않는다() throws Exception {
+        String body = body(U1, 1, "2026-10-20T12:30:00+09:00", "LUNCH", "만두");
+        given(badgeAwarder.award(eq(MEMBER), anyString())).willReturn(List.of(dietFirstRecord()));
+        save(MEMBER, body).andExpect(status().isCreated());
+
+        save(MEMBER, body)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.newBadges.length()").value(0));
+
+        verify(badgeAwarder, times(1)).award(eq(MEMBER), anyString());
+    }
+
+    // T7. 지급기가 빈 목록을 돌려주면 응답도 빈 목록이다.
+    // 기본 스텁에 기대면 아무것도 막지 못하므로 이번 저장에 쓰는 값을 분명히 둔다(리뷰 R1 F10 · R2 F8).
+    // "이미 받은 회원은 정말 못 받는가"는 가짜 지급기로 확인할 수 없어
+    // MealBadgeAwardIntegrationTest가 실제 DB로 본다.
+    @Test
+    void 지급기가_빈_목록을_돌려주면_응답도_빈_목록이다() throws Exception {
+        given(badgeAwarder.award(eq(MEMBER), anyString())).willReturn(List.of());
+
+        save(MEMBER, body(U1, 1, "2026-10-20T12:30:00+09:00", "LUNCH", "만두"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.newBadges").isArray())
+                .andExpect(jsonPath("$.data.newBadges.length()").value(0));
+
+        verify(badgeAwarder, times(1)).award(eq(MEMBER), anyString());
+    }
+
+    // T11
+    @Test
+    void 지급기가_실패해도_식사는_저장되고_응답은_정상이다() throws Exception {
+        given(badgeAwarder.award(eq(MEMBER), anyString()))
+                .willThrow(new IllegalStateException("지급 실패"));
+
+        save(MEMBER, body(U1, 1, "2026-10-20T12:30:00+09:00", "LUNCH", "만두"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.clientUuid").value(U1))
+                .andExpect(jsonPath("$.data.newBadges.length()").value(0));
+
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "select count(*) from meal where client_uuid = ?", Long.class, U1))
+                .isEqualTo(1L);
+    }
+
+    private static GrowthBadge dietFirstRecord() {
+        return new GrowthBadge(
+                "DIET_FIRST_RECORD",
+                "식단 첫 기록",
+                "첫 식사를 저장했다",
+                "DIET",
+                "FIRST_RECORD",
+                1,
+                OffsetDateTime.of(2026, 10, 20, 13, 0, 0, 0, ZoneOffset.ofHours(9)));
     }
 
     private ResultActions save(long memberId, String body) throws Exception {

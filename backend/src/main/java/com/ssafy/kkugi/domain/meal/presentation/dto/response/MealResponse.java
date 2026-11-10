@@ -1,9 +1,11 @@
 package com.ssafy.kkugi.domain.meal.presentation.dto.response;
 
+import com.ssafy.kkugi.domain.growth.application.GrowthBadge;
 import com.ssafy.kkugi.domain.meal.application.MealView;
 import com.ssafy.kkugi.domain.meal.model.MealItem;
 import com.ssafy.kkugi.domain.meal.model.MealType;
 import com.ssafy.kkugi.domain.meal.model.Nutrition;
+import com.ssafy.kkugi.global.response.NewBadgeResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -42,11 +44,17 @@ public record MealResponse(
                                 "사진과 원본 인식. 사진으로 기록하지 않은 식사면 null이다. 응답에는 늘 들어 있지만, 생성 타입이 null을"
                                         + " 받도록 필수로 표시하지 않는다(springdoc이 참조 스키마의 nullable을 표현하지 못한다)",
                         requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-                MealPhotoResponse photo) {
+                MealPhotoResponse photo,
+        @Schema(
+                        description =
+                                "이번 저장으로 새로 받은 뱃지. 받은 것이 없거나 재전송이면 빈 목록이다. 칸의 모양은 성장 요약의 뱃지와 같다",
+                        nullable = false,
+                        requiredMode = Schema.RequiredMode.REQUIRED)
+                List<NewBadgeResponse> newBadges) {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
-    public static MealResponse from(MealView meal) {
+    public static MealResponse from(MealView meal, List<GrowthBadge> newBadges) {
         return new MealResponse(
                 meal.id(),
                 meal.clientUuid(),
@@ -55,7 +63,8 @@ public record MealResponse(
                 meal.mealType(),
                 meal.items().stream().map(MealItemResponse::from).toList(),
                 MealNutritionResponse.from(meal.totalNutrition()),
-                MealPhotoResponse.from(meal.photo()));
+                MealPhotoResponse.from(meal.photo()),
+                newBadges.stream().map(NewBadgeResponse::from).toList());
     }
 
     /** 음식 항목 하나. 음식 목록에 없는 음식은 음식 ID가 없고 양과 영양이 0이다. */

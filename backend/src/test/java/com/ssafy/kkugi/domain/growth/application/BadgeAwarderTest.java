@@ -23,6 +23,7 @@ import com.ssafy.kkugi.domain.workout.application.WorkoutRecordQueryService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -34,6 +35,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+/** 지급기가 새로 준 뱃지를 돌려주는지 본다. 플랜 S15P31E101-589 T1-T4. */
 @SpringBootTest
 class BadgeAwarderTest {
     private static final Long MEMBER = 454001L;
@@ -195,6 +197,69 @@ class BadgeAwarderTest {
         assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).isEmpty();
         assertThat(lockRepository.existsByMemberId(MEMBER)).isFalse();
         verify(earned, never()).saveAndFlush(any());
+    }
+
+    // T1
+    @Test
+    void 새로_준_식단_첫_기록_뱃지를_돌려준다() {
+        growthRecords.saveAndFlush(
+                GrowthRecord.start(MEMBER, TODAY.minusYears(2), List.of(), List.of()));
+        given(meals.dailyNutritionTotals(MEMBER, TODAY.minusDays(365), TODAY))
+                .willReturn(List.of(day(TODAY.minusDays(1), 1)));
+
+        List<GrowthBadge> awarded = awarder.awardIfEligible(MEMBER);
+
+        assertThat(awarded)
+                .singleElement()
+                .satisfies(
+                        b -> {
+                            assertThat(b.code()).isEqualTo("DIET_FIRST_RECORD");
+                            assertThat(b.name()).isEqualTo("First meal");
+                            assertThat(b.description()).isEqualTo("First meal");
+                            assertThat(b.category()).isEqualTo("DIET");
+                            assertThat(b.conditionKind()).isEqualTo("FIRST_RECORD");
+                            assertThat(b.threshold()).isEqualTo(1);
+                            assertThat(b.earnedAt())
+                                    .isEqualTo(AWARDED_AT.atOffset(ZoneOffset.ofHours(9)));
+                        });
+    }
+
+    // T2
+    @Test
+    void 이미_받은_회원에게는_빈_목록을_돌려준다() {
+        given(meals.dailyNutritionTotals(MEMBER, TODAY.minusDays(365), TODAY))
+                .willReturn(List.of(day(TODAY, 1)));
+        assertThat(awarder.awardIfEligible(MEMBER)).hasSize(1);
+
+        assertThat(awarder.awardIfEligible(MEMBER)).isEmpty();
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).hasSize(1);
+    }
+
+    // T3
+    @Test
+    void 조건을_못_채우면_빈_목록을_돌려주고_획득_사실도_남기지_않는다() {
+        given(meals.dailyNutritionTotals(MEMBER, TODAY.minusDays(365), TODAY))
+                .willReturn(List.of(day(TODAY, 0)));
+
+        assertThat(awarder.awardIfEligible(MEMBER)).isEmpty();
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).isEmpty();
+    }
+
+    // T4
+    @Test
+    void 남이_먼저_준_뱃지는_새로_받은_목록에_넣지_않는다() {
+        Badge diet = badge("DIET");
+        given(meals.dailyNutritionTotals(MEMBER, TODAY.minusDays(365), TODAY))
+                .willReturn(List.of(day(TODAY, 1)));
+        // 경합한 두 요청이 같은 미지급 목록을 읽은 상황을 재현한다. 두 번째 호출이 유일 제약에 걸린다.
+        doReturn(List.of(diet)).when(store).pending(MEMBER);
+        assertThat(awarder.awardIfEligible(MEMBER)).hasSize(1);
+
+        List<GrowthBadge> second = awarder.awardIfEligible(MEMBER);
+
+        assertThat(second).isEmpty();
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).hasSize(1);
+        verify(store).exists(MEMBER, diet.getId());
     }
 
     private Badge badge(String category) {

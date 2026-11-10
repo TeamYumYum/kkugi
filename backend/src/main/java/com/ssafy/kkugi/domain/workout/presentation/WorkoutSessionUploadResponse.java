@@ -1,12 +1,14 @@
 package com.ssafy.kkugi.domain.workout.presentation;
 
+import com.ssafy.kkugi.domain.growth.application.GrowthBadge;
 import com.ssafy.kkugi.domain.workout.application.WorkoutSessionStoreResult;
+import com.ssafy.kkugi.global.response.NewBadgeResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
-/** 업로드 결과와 총 볼륨, 이번 저장에서 세운 PR을 담는다. 기록 내용은 상세 조회가 제공한다. */
+/** 업로드 결과와 총 볼륨, 이번 저장에서 세운 PR과 새로 받은 뱃지를 담는다. 기록 내용은 상세 조회가 제공한다. */
 public record WorkoutSessionUploadResponse(
         @Schema(description = "서버 세션 ID", requiredMode = Schema.RequiredMode.REQUIRED) Long id,
         @Schema(description = "요청의 세션 ID", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -19,9 +21,17 @@ public record WorkoutSessionUploadResponse(
         @Schema(
                         description = "이번 저장에서 세운 PR. 기준선과 재전송은 빈 목록",
                         requiredMode = Schema.RequiredMode.REQUIRED)
-                List<NewRecordResponse> newRecords) {
+                List<NewRecordResponse> newRecords,
+        @Schema(
+                        description =
+                                "이번 저장으로 새로 받은 뱃지. PR인 newRecords와 다른 칸이다. 받은 것이 없거나 재전송이면 빈 목록",
+                        requiredMode = Schema.RequiredMode.REQUIRED)
+                List<NewBadgeResponse> newBadges) {
     public static WorkoutSessionUploadResponse from(
-            WorkoutSessionStoreResult result, UUID clientUuid, long totalVolumeKg) {
+            WorkoutSessionStoreResult result,
+            UUID clientUuid,
+            long totalVolumeKg,
+            List<GrowthBadge> newBadges) {
         return new WorkoutSessionUploadResponse(
                 result.sessionId(),
                 clientUuid,
@@ -34,7 +44,8 @@ public record WorkoutSessionUploadResponse(
                                                 record.exerciseName(),
                                                 record.reps(),
                                                 record.weightKg()))
-                        .toList());
+                        .toList(),
+                newBadges.stream().map(NewBadgeResponse::from).toList());
     }
 
     public record NewRecordResponse(

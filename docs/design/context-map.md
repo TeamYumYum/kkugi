@@ -41,6 +41,8 @@ flowchart LR
     Workout -- "소모 칼로리, 운동 기록 저장 사실, 주간 판정용 기록 조회" --> Coaching
     Coaching -- "하루·주간 목표 판정 결과" --> Growth
     Workout -- "PR 달성" --> Growth
+    Meal -- "첫 기록 뱃지 지급 요청" --> Growth
+    Workout -- "첫 기록 뱃지 지급 요청" --> Growth
     Meal -- "예측·수정 쌍 조회" --> Admin
     AI --> Meal
     AI --> Workout
@@ -79,6 +81,7 @@ flowchart LR
 | Workout → Coaching | 하루 소모 칼로리, 운동 기록 저장 사실, 주간 판정용 운동 기록(종료 시각, 서버 처음 저장 시각, 전체·완료 세트 수) | 저장 사실은 이벤트 `WorkoutSessionCompleted`로 알리고, 주간 판정용 기록은 공개 조회 `WorkoutRecordQueryService.weeklyActivities`로 읽는다(S15P31E101-259). 인정 횟수 계산은 Coaching이 한다. 소모 칼로리는 조회(미구현) | 고객-공급자 | REQ-COACH-06·16, REQ-WORKOUT-25, ADR-0008, ADR-0015 | 제안 |
 | Coaching → Growth | 하루 목표 판정 결과, 주간 운동 목표 판정 결과. 달성하지 못한 경우도 알린다 | 이벤트 | 순응자, 공표된 언어 | REQ-COACH-11·16, REQ-GROWTH-06·07·13, ADR-0015 | 결정 |
 | Workout → Growth | PR 달성 | 이벤트 | 순응자 | REQ-GROWTH-09 | 초안 |
+| Meal·Workout → Growth | 기록을 저장했다는 사실과 그 분류 | 저장 트랜잭션이 끝난 뒤 컨트롤러가 Growth 공개 서비스를 부른다. Growth는 되묻지 않고 그 분류의 첫 기록 뱃지를 준다 | 순응자 | REQ-GROWTH-08, ADR-0008, S15P31E101-589 | 결정 |
 | Member → Workout | 루틴 추천에 쓸 건강 목표 | 공개 조회 `MemberProfileQueryService.findProfile`로 읽는다(S15P31E101-489). Coaching을 거치지 않는다. Coaching이 이미 Workout을 읽어 순환이 생기기 때문이다. Workout은 건강 목표 문자열을 자기 `RecommendationGoal`로 바꾸고, 모르는 값이면 유지로 둔다 | 부패 방지 계층 | REQ-WORKOUT-32, D52 | 결정 |
 | Coaching → Workout | 다음 루틴의 점진적 과부하 조정 결정 | 미결 | 미결 | REQ-COACH-07, REQ-WORKOUT-26 | 폐기 (2026-11-02, 두 요구사항 폐기) |
 | Meal → Admin | 검수할 예측·수정 쌍(사진 인식, 모델의 예측, 회원의 최종값, 수정 여부)과 사진 | 조회. Admin이 Meal의 공개 조회를 부른다. Admin은 Meal 테이블을 직접 읽지 않는다 | 고객-공급자 | REQ-ADMIN-03·04·05, Q-ADMIN-15, ADR-0008, S15P31E101-201 | 제안 |
