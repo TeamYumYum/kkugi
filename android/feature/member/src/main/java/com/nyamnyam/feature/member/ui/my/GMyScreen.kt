@@ -34,6 +34,7 @@ internal fun GMyScreen(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onOpenBadges: () -> Unit = {},
+    onOpenNutritionChat: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val enabled = !uiState.isLoggingOut && !uiState.loggedOut && uiState.exit == null
@@ -72,6 +73,7 @@ internal fun GMyScreen(
             else -> CircularProgressIndicator()
         }
         GCard(Modifier.fillMaxWidth()) {
+            GMemberRow("꾸기에게 묻기", enabled = enabled, onClick = onOpenNutritionChat)
             GMemberRow("뱃지 모음", enabled = enabled, onClick = onOpenBadges)
             GMemberRow("알림 설정", enabled = enabled, onClick = {
                 context.startActivity(
