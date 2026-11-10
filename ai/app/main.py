@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.model_loader import load_model
-from app.routers import health, last_meal, plan, routine_recommendation, stubs, vision, weekly_report
+from app.routers import chat, health, last_meal, plan, routine_recommendation, stubs, vision, weekly_report
 from app.services import vision_service
 
 logging.basicConfig(level=logging.INFO)
@@ -38,6 +38,7 @@ async def validation_error(_: Request, exc: RequestValidationError) -> JSONRespo
     return JSONResponse(status_code=422, content={"detail": errors})
 
 
+app.include_router(chat.router)
 app.include_router(health.router)
 app.include_router(vision.router)
 app.include_router(weekly_report.router)

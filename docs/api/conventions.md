@@ -137,8 +137,8 @@
 
 ## 9. SSE (RAG 채팅만)
 
-- `Content-Type: text/event-stream`. Spring이 FastAPI 스트림을 그대로 중계한다(ADR-0013). 코드는 RAG 스토리 안에서만 작성한다.
-- 이벤트 이름 (가정): `token`(본문 조각), `done`(완료, 메시지 ID), `error`(코드). 각 `data`는 JSON.
+- Spring은 내부 `POST /ai/chat`에 `question`, 요청 UUID와 남은 시간(최대 120초)을 보낸다. 질문은 양 끝 공백을 제거한 뒤 1~1,000자다.
+- FastAPI는 주장과 직접 인용을 검증한 뒤 `claim`을 전송한다. 정상 종료는 `done`, 일부 주장 전송 후 실패는 `error`다. 첫 유효 프레임 전 실패는 HTTP JSON 오류다. [내부 채팅 계약](ai-chat.md)을 따른다.
 - 경로: nginx는 `/api/chat/stream`에 `proxy_buffering off`를 걸어 두었다(infra/README). `/api/v1` 접두사와 어긋나므로 실제 경로를 `/api/v1/chat/stream`으로 통일하고 nginx 설정을 맞출지 인프라 담당과 백엔드 공통 담당이 정한다. **확인 필요.**
 
 ## 10. FCM 페이로드

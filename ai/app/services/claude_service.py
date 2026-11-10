@@ -11,10 +11,11 @@ v1 `ai/app/services/claude_service.py`에서 이식했다. 도메인별 프롬�
 각 스토리에서 해당 router·service 쪽으로 옮긴다.
 """
 
+import asyncio
 import json
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 
 import httpx
@@ -105,9 +106,13 @@ async def call_claude(
     transport: httpx.AsyncBaseTransport | None = None,
     system: str | None = None,
     on_metadata: Callable[[CallMetadata], None] | None = None,
-) -> str:
+    chat_payload: dict | None = None,
+    chat_mock: dict | None = None,
+) -> str | AsyncIterator[str]:
     """프롬프트 하나를 보내고 응답 본문 텍스트를 돌려준다."""
     settings = settings or load_settings()
+    if chat_payload is not None:
+        return _stream_rag_chat(settings, chat_payload, chat_mock, transport)
     if settings.claude_mock:
         if on_metadata is not None:
             on_metadata(CallMetadata(model or settings.claude_model, True, None, None, "mock"))
@@ -377,3 +382,79 @@ def _log_claude_call(
     if log_context:
         payload.update({key: log_context[key] for key in _LOG_CONTEXT_KEYS if key in log_context})
     logger.info(json.dumps(payload, ensure_ascii=False))
+
+
+async def _stream_rag_chat(settings, payload, mock, transport=None):
+    from app.rag_chat.errors import ChatFailure
+    from app.rag_chat.provider import events
+    from app.services.openai_service import INPUT_LIMIT, MODEL, encode
+
+    if settings.claude_mock:
+        raw = json.dumps({'result': mock}, ensure_ascii=False)
+        for offset in range(0, len(raw), 32):
+            await asyncio.sleep(0)
+            yield raw[offset:offset+32]
+        return
+    if (settings.llm_provider != 'openai' or not settings.openai_api_key or
+            settings.openai_base_url != 'https://api.openai.com'):
+        raise ChatFailure('GENERATION_FAILED')
+    if len(encode({**payload,'stream':True})) > 12000:
+        raise ChatFailure('INPUT_LIMIT_EXCEEDED')
+    headers = {'Authorization': 'Bearer ' + settings.openai_api_key}
+    start = time.monotonic()
+    try:
+        async with httpx.AsyncClient(base_url=settings.openai_base_url, headers=headers,
+                timeout=httpx.Timeout(120, connect=2), transport=transport, trust_env=False) as client:
+            counted = await client.post('/v1/responses/input_tokens', json={
+                k:payload[k] for k in ('model','instructions','input','text','reasoning')})
+            counted.raise_for_status()
+            data = counted.json()
+            n = data['input_tokens']
+            if data.get('object') != 'response.input_tokens' or type(n) != int or n < 0:
+                raise ValueError('count')
+            if n > INPUT_LIMIT:
+                raise ChatFailure('INPUT_LIMIT_EXCEEDED')
+            async with client.stream('POST','/v1/responses',json={**payload,'stream':True}) as response:
+                response.raise_for_status()
+                if response.headers.get('Content-Type','').split(';')[0].strip().lower() != 'text/event-stream':
+                    raise ValueError('provider media type')
+                rid = item = None
+                text = ''
+                async for event in events(response):
+                    kind = event['type']
+                    if kind == 'response.created':
+                        body = event['response']
+                        if rid or body['model'] != MODEL or not body['id']:
+                            raise ValueError('identity')
+                        rid = body['id']
+                    elif kind == 'response.output_text.delta':
+                        if (not rid or event['output_index'] != 0 or event['content_index'] != 0 or
+                                not event['item_id'] or item and item != event['item_id']):
+                            raise ValueError('unexpected item')
+                        item = event['item_id']
+                        text += event['delta']
+                        if len(text.encode()) > 20000:
+                            raise ValueError('size')
+                        yield event['delta']
+                    elif kind == 'response.completed':
+                        body = event['response']
+                        msg, = body['output']
+                        content, = msg['content']
+                        if (not rid or body['id'] != rid or body['model'] != MODEL or
+                                body['status'] != 'completed' or body.get('error') or body.get('incomplete_details') or
+                                msg.get('status') != 'completed' or content.get('annotations') or
+                                msg['type'] != 'message' or msg['role'] != 'assistant' or
+                                msg['id'] != item or content['type'] != 'output_text' or content['text'] != text):
+                            raise ValueError('inconsistent completion')
+                        _log_claude_call(kind="rag_chat", model=MODEL, latency_ms=(time.monotonic()-start)*1000,
+                                        usage=body.get("usage"), error=None, log_context=None, provider="openai")
+                        return
+                    elif kind not in {'response.in_progress','response.output_item.added',
+                            'response.output_item.done','response.content_part.added',
+                            'response.content_part.done','response.output_text.done'}:
+                        raise ValueError('unexpected provider event')
+                raise ValueError('incomplete generation')
+    except httpx.TimeoutException:
+        raise ChatFailure('CHAT_TIMEOUT') from None
+    except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
+        raise ChatFailure('GENERATION_FAILED') from None
