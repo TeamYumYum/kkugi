@@ -35,8 +35,48 @@ class WeeklyAdjustmentSchedulerTest {
     private final CoachingPlanRepository plans = mock(CoachingPlanRepository.class);
     private final PlanAdjustmentService service = mock(PlanAdjustmentService.class);
     private final CoachingToday today = mock(CoachingToday.class);
+    private final io.micrometer.core.instrument.simple.SimpleMeterRegistry registry =
+            new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
     private final WeeklyAdjustmentScheduler scheduler =
-            new WeeklyAdjustmentScheduler(plans, service, today);
+            new WeeklyAdjustmentScheduler(plans, service, today, registry);
+
+    // S15P31E101-593 T1. 한 번의 실행 로그를 실행 ID로 묶는다. 실행 중에는 MDC에 같은 ID가 있고 끝나면 지운다
+    @Test
+    void runIdIsInMdcDuringRunAndClearedAfter() {
+        openPlans(1L, 2L);
+        java.util.List<String> seen = new java.util.ArrayList<>();
+        when(service.adjustWeekly(anyLong()))
+                .thenAnswer(
+                        call -> {
+                            seen.add(org.slf4j.MDC.get(WeeklyAdjustmentScheduler.RUN_ID));
+                            return WeeklyAdjustResult.ADJUSTED;
+                        });
+
+        scheduler.run();
+
+        assertThat(seen).hasSize(2).doesNotContainNull();
+        assertThat(seen.get(0)).isEqualTo(seen.get(1));
+        assertThat(org.slf4j.MDC.get(WeeklyAdjustmentScheduler.RUN_ID)).isNull();
+    }
+
+    // S15P31E101-593 T2. 회원별 결과를 결과 태그로 센다
+    @Test
+    void countsResults() {
+        openPlans(1L, 2L, 3L);
+        when(service.adjustWeekly(1L)).thenReturn(WeeklyAdjustResult.ADJUSTED);
+        when(service.adjustWeekly(2L)).thenReturn(WeeklyAdjustResult.HELD);
+        when(service.adjustWeekly(3L)).thenThrow(new IllegalStateException("boom"));
+
+        scheduler.run();
+
+        assertThat(count("ADJUSTED")).isEqualTo(1.0);
+        assertThat(count("HELD")).isEqualTo(1.0);
+        assertThat(count("FAILED")).isEqualTo(1.0);
+    }
+
+    private double count(String result) {
+        return registry.counter(WeeklyAdjustmentScheduler.RESULT_METRIC, "result", result).count();
+    }
 
     // S15P31E101-586 T3. 이번 주를 모두 처리했으면 서비스를 부르지 않고 끝난다
     @Test
@@ -149,7 +189,10 @@ class WeeklyAdjustmentSchedulerTest {
         @Bean
         WeeklyAdjustmentScheduler scheduler() {
             return new WeeklyAdjustmentScheduler(
-                    PLANS, mock(PlanAdjustmentService.class), mock(CoachingToday.class));
+                    PLANS,
+                    mock(PlanAdjustmentService.class),
+                    mock(CoachingToday.class),
+                    new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
         }
     }
 

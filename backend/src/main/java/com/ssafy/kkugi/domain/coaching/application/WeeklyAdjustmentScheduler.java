@@ -1,12 +1,15 @@
 package com.ssafy.kkugi.domain.coaching.application;
 
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlanRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -54,6 +57,13 @@ public class WeeklyAdjustmentScheduler {
     private final CoachingPlanRepository plans;
     private final PlanAdjustmentService service;
     private final CoachingToday today;
+    private final MeterRegistry registry;
+
+    /** 실행 ID의 MDC 키(S15P31E101-593). */
+    static final String RUN_ID = "adjust_run_id";
+
+    /** 회원별 결과 수. 태그 {@code result}는 {@link WeeklyAdjustResult} 여섯 값뿐이다(카디널리티 제한). */
+    static final String RESULT_METRIC = "coaching.weekly_adjust.results";
 
     @SchedulerLock(name = LOCK)
     @Scheduled(cron = CRON, zone = ZONE)
@@ -69,12 +79,23 @@ public class WeeklyAdjustmentScheduler {
 
     void run() {
         Map<WeeklyAdjustResult, Integer> counts = new EnumMap<>(WeeklyAdjustResult.class);
+        // 실행 ID로 한 번의 실행 로그(회원별 실패 포함)를 묶는다. JSON 로그에 최상위 필드로 나온다(구현 기준 T14, S15P31E101-593)
+        MDC.put(RUN_ID, UUID.randomUUID().toString().substring(0, 8));
+        try {
+            runEach(counts);
+        } finally {
+            MDC.remove(RUN_ID);
+        }
+    }
+
+    private void runEach(Map<WeeklyAdjustResult, Integer> counts) {
         int consecutiveFailures = 0;
         try {
             // 이번 주 기록이 없는 회원만 고른다. 이미 처리한 주에는 바로 끝난다(S15P31E101-586)
             for (long memberId : plans.findMemberIdsToAdjust(today.weekStart())) {
                 WeeklyAdjustResult result = adjustOne(memberId);
                 counts.merge(result, 1, Integer::sum);
+                registry.counter(RESULT_METRIC, "result", result.name()).increment();
                 consecutiveFailures =
                         result == WeeklyAdjustResult.FAILED ? consecutiveFailures + 1 : 0;
                 if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {

@@ -1,0 +1,6 @@
+*.jar
+*.log
+*.csv
+locust-*.txt
+run.out
+__pycache__/

@@ -69,6 +69,7 @@ class PlanAdjustmentServiceTest {
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private CoachingPlanWriter planWriter;
+    @Autowired private io.micrometer.core.instrument.MeterRegistry meterRegistry;
     @MockitoBean private PlanAdjuster adjuster;
     @MockitoBean private CoachingToday today;
     @MockitoBean private MemberProfileQueryService memberProfiles;
@@ -84,6 +85,24 @@ class PlanAdjustmentServiceTest {
         jdbcTemplate.update("delete from program where member_id = ?", A);
         jdbcTemplate.update("delete from daily_goal where member_id = ?", A);
         jdbcTemplate.update("delete from plan_adjustment where member_id = ?", A);
+    }
+
+    // S15P31E101-593 T3. 주간 쓰기가 잠금 대기 시간을 path=weekly로 남긴다
+    @Test
+    void weeklyWriteRecordsLockWait() {
+        seedPlan();
+        when(adjuster.adjust(any())).thenReturn(adjusted("1700.0"));
+        long before = lockWaits("weekly");
+
+        service.adjustWeekly(A);
+
+        assertThat(lockWaits("weekly")).isEqualTo(before + 1);
+    }
+
+    private long lockWaits(String path) {
+        io.micrometer.core.instrument.Timer timer =
+                meterRegistry.find(PlanLocks.METRIC).tag("path", path).timer();
+        return timer == null ? 0 : timer.count();
     }
 
     @Test

@@ -3,7 +3,6 @@ package com.ssafy.kkugi.domain.coaching.application;
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlan;
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlanRepository;
 import com.ssafy.kkugi.domain.coaching.model.DailyGoal;
-import com.ssafy.kkugi.domain.coaching.model.DailyGoalRepository;
 import com.ssafy.kkugi.domain.coaching.model.PlanAdjustment;
 import com.ssafy.kkugi.domain.coaching.model.PlanAdjustmentOutcome;
 import com.ssafy.kkugi.domain.coaching.model.PlanAdjustmentRepository;
@@ -33,15 +32,16 @@ public class PlanAdjustmentWriter {
     private static final TargetCalculator CALCULATOR = new TargetCalculator();
 
     private final CoachingPlanRepository plans;
-    private final DailyGoalRepository dailyGoals;
+    private final PlanLocks locks;
     private final PlanAdjustmentRepository adjustments;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public WeeklyAdjustResult apply(
             AdjustmentSnapshot snap, AdjustOutcome outcome, LocalDate day, LocalDate week) {
         long memberId = snap.memberId();
-        Optional<DailyGoal> todayGoal = dailyGoals.findForUpdate(memberId, day);
-        Optional<CoachingPlan> locked = plans.findOpenForUpdate(memberId);
+        PlanLocks.Locked rows = locks.lock(memberId, day, PlanLocks.Path.WEEKLY);
+        Optional<DailyGoal> todayGoal = rows.todayGoal();
+        Optional<CoachingPlan> locked = rows.plan();
         if (locked.isEmpty()) {
             return WeeklyAdjustResult.SKIPPED;
         }
@@ -101,8 +101,9 @@ public class PlanAdjustmentWriter {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public RecalcWrite applyRecalc(AdjustmentSnapshot snap, AdjustOutcome outcome, LocalDate day) {
         long memberId = snap.memberId();
-        Optional<DailyGoal> todayGoal = dailyGoals.findForUpdate(memberId, day);
-        Optional<CoachingPlan> locked = plans.findOpenForUpdate(memberId);
+        PlanLocks.Locked rows = locks.lock(memberId, day, PlanLocks.Path.RECALC);
+        Optional<DailyGoal> todayGoal = rows.todayGoal();
+        Optional<CoachingPlan> locked = rows.plan();
         if (locked.isEmpty()) {
             return RecalcWrite.GONE;
         }
