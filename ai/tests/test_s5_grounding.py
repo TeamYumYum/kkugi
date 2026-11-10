@@ -40,3 +40,19 @@ def test_valid_nonzero_does_not_shortcut_review():
 def test_invalid_draft_does_not_shortcut_review():
     draft=copy.deepcopy(DRAFT);draft['arithmetic']=[dict(expression='1+1',value='5')]
     assert check(draft=draft) is None
+
+def test_api_discards_unsafe_zero_without_third_generation(monkeypatch):
+    monkeypatch.setenv('S5_LOCAL_MODEL_KEY','local-synthetic-test')
+    calls=[]
+    async def infer(system,payload):
+        calls.append(payload)
+        assert len(calls)<=2,'an already resolved unsupported-zero case must not generate a third answer'
+        return copy.deepcopy(DRAFT if len(calls)==1 else AUDIT),{}
+    monkeypatch.setattr(semantic,'infer',infer)
+    monkeypatch.setattr(repair,'infer',infer)
+    response=TestClient(app).post('/ai/chat',headers={'X-Request-Id':str(uuid4()),'X-Request-Timeout-Ms':'120000'},json={'question':QUESTION})
+    assert response.status_code==200
+    frames=[(p.splitlines()[0][7:],json.loads(p.splitlines()[1][6:])) for p in response.text.strip().split('\n\n')]
+    assert len(calls)==2 and len(frames)==1 and frames[0][0]=='done'
+    assert frames[0][1]['status']=='insufficient_evidence' and frames[0][1]['claimCount']==0
+    assert '0g' not in frames[0][1]['clarification']

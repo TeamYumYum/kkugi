@@ -14,6 +14,7 @@ def isolated_env(monkeypatch, tmp_path):
         "OPENAI_API_KEY",
         "OPENAI_BASE_URL",
         "OPENAI_MODEL",
+        "S5_LOCAL_MODEL_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("CLAUDE_MOCK", "true")
