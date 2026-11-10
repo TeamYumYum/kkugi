@@ -8,6 +8,7 @@ import com.nyamnyam.core.network.generated.model.ApiResponseGrowthSummaryRespons
 import com.nyamnyam.core.network.generated.model.ApiResponseLastMealRecommendationResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseVoid
+import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyReportResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutGoalResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeeklyWorkoutHistoryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseWeightRecordListResponse
@@ -18,6 +19,8 @@ import com.nyamnyam.core.network.generated.model.WeeklyWorkoutGoalPutRequest
 import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
+import com.nyamnyam.core.network.service.WeeklyReportService
+import com.nyamnyam.feature.home.data.model.HomeBadge
 import com.nyamnyam.feature.home.data.model.HomeStreaks
 import com.nyamnyam.feature.home.data.model.LastMealStatus
 import com.nyamnyam.feature.home.data.model.TodayCalorie
@@ -120,7 +123,8 @@ class DefaultHomeRepositoryTest {
             assertEquals(5, streaks.earnedBadgeCount)
             assertEquals(
                 HomeStreaks(started = true, dietDays = 7, workoutWeeks = 2, loadedAt = lunchTime.instant(), earnedBadgeCount = 5),
-                streaks,
+                // 최근 뱃지는 streaksCarryRecentBadge가 본다(S15P31E101-601 T19)
+                streaks.copy(recentBadge = null),
             )
         }
 
@@ -310,6 +314,71 @@ class DefaultHomeRepositoryTest {
 
             assertEquals(true, repository.loadRecalcPending())
         }
+
+    // S15P31E101-601 T19. 받은 시각이 가장 늦은 뱃지를 요약 시트의 새 뱃지로 쓴다
+    @Test
+    fun streaksCarryRecentBadge() =
+        runTest {
+            val badges =
+                listOf(
+                    "DIET_3" to "\"2026-10-15T09:00:00+09:00\"",
+                    "DIET_7" to "\"2026-10-20T21:30:00+09:00\"",
+                    "WORKOUT_1" to "null",
+                ).joinToString(",") { (code, earnedAt) ->
+                    """{"code":"$code","name":"이름 $code","description":"설명","category":"DIET",
+                    "conditionKind":"STREAK_DAYS","threshold":3,"earnedAt":$earnedAt}"""
+                }
+            val body = ongoingBody.replace("\"badges\":[]", "\"badges\":[$badges]")
+            val response = NetworkJson.decodeFromString<ApiResponseGrowthSummaryResponse>(body)
+            val repository = DefaultHomeRepository(FakeGrowthService { Response.success(response) }, unusedCoaching, lunchTime)
+
+            val streaks = repository.loadStreaks()
+
+            assertEquals(HomeBadge("이름 DIET_7", Instant.parse("2026-10-20T12:30:00Z")), streaks.recentBadge)
+            assertEquals(2, streaks.earnedBadgeCount)
+        }
+
+    // S15P31E101-601 T20. 최신 리포트의 주 시작일을 읽고, 리포트가 아직 없으면(404) null이다
+    @Test
+    fun latestReportWeek() =
+        runTest {
+            val found =
+                FakeWeeklyReportService {
+                    Response.success(
+                        NetworkJson.decodeFromString(
+                            """{"success":true,"data":{"weekStartDate":"2026-10-12","periodStartDate":"2026-10-12",
+                            "periodEndDate":"2026-10-18","diet":{"periodDays":7,"loggedDays":5,"achievedDays":4,
+                            "avgIntakeKcal":1800,"avgTargetKcal":1900,"level":"GOOD"},"nutrients":{"carbRate":null,
+                            "proteinRate":null,"fatRate":null,"weakest":null},"workout":{"countedCount":null,
+                            "targetCount":null,"level":"NO_GOAL"},"weight":{"firstKg":null,"lastKg":null,"changeKg":null,
+                            "trend":"NO_RECORD"},"comment":{"text":"잘했어요","source":"FIXED"}}}""",
+                        ),
+                    )
+                }
+            val notFound =
+                FakeWeeklyReportService {
+                    Response.error(
+                        404,
+                        """{"success":false,"data":null,"error":{"code":"NOT_FOUND","message":"없음"}}"""
+                            .toResponseBody("application/json".toMediaType()),
+                    )
+                }
+            val growth = FakeGrowthService { error("부르지 않는다") }
+
+            assertEquals(
+                LocalDate.parse("2026-10-12"),
+                DefaultHomeRepository(growth, unusedCoaching, lunchTime, found).loadLatestReportWeek(),
+            )
+            assertNull(DefaultHomeRepository(growth, unusedCoaching, lunchTime, notFound).loadLatestReportWeek())
+        }
+
+    private class FakeWeeklyReportService(
+        private val respond: suspend () -> Response<ApiResponseWeeklyReportResponse>,
+    ) : WeeklyReportService {
+        override suspend fun getLatestWeeklyReport(): Response<ApiResponseWeeklyReportResponse> = respond()
+
+        override suspend fun getWeeklyReport(weekStartDate: String): Response<ApiResponseWeeklyReportResponse> = error("부르지 않는다")
+    }
 
     /** 스트릭 테스트는 칼로리 요약을 부르지 않는다 */
     private val unusedCoaching = FakeCoachingService { error("부르지 않는다") }

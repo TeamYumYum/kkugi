@@ -202,6 +202,97 @@ internal object HomeTexts {
         }
     }
 
+    // ───── 시안 G 홈(H1·H2·E1, S15P31E101-601) ─────
+
+    const val REMAINING_TITLE = "오늘 남은 칼로리"
+    const val OVER_TITLE = "오늘 목표보다 더 먹은 칼로리"
+    const val SUMMARY_TITLE = "오늘 요약"
+    const val SUMMARY_EXPANDED = "펼침"
+    const val SUMMARY_COLLAPSED = "접힘"
+    const val SUMMARY_EXPAND = "오늘 요약 펼치기"
+    const val SUMMARY_COLLAPSE = "오늘 요약 접기"
+    const val WEEKLY_REPORT = "지난주 리포트"
+    const val CARD_CALORIE = "칼로리"
+    const val CARD_DIET = "식단 기록"
+    const val CARD_WORKOUT = "운동"
+    const val CARD_NEW_BADGE = "새 뱃지"
+    const val CARD_BADGE = "뱃지"
+    const val NO_BADGE = "아직 받은 뱃지가 없어요"
+    const val WORKOUT_GOAL_UNKNOWN = "주간 목표를 정하면 횟수를 보여 드려요"
+    const val SLEEPING_KKUGI = "잠든 꾸기"
+    const val WALKING_KKUGI = "걷는 꾸기"
+    const val OPEN_LAST_MEAL = "마지막 끼니 추천 보기"
+    const val LOADING_SHORT = "기록을 불러오는 중이에요"
+    const val PARTIAL_ERROR = "일부 기록을 불러오지 못했어요. 확인한 내용만 보여 드려요."
+    const val WEEKLY_SUMMARY_ERROR = "주간 요약 일부를 불러오지 못했어요. 당겨서 다시 확인해 주세요."
+
+    /** 상단 줄의 식단 스트릭. 예: "12일차". 0일이면 "오늘 시작"이다 */
+    fun streakDay(days: Int): String = if (days > 0) "${days}일차" else "오늘 시작"
+
+    /** 상단 줄의 낭독 문구 */
+    fun streakRowDescription(days: Int): String = "식단 스트릭 ${dietStreakValue(days)}, 스트릭 보기"
+
+    fun dietDays(days: Int): String = "${days}일 연속"
+
+    fun workoutWeeks(weeks: Int): String = "${weeks}주 연속"
+
+    fun workoutThisWeek(
+        counted: Int,
+        target: Int,
+    ): String = "$counted / ${target}회 이번 주"
+
+    fun badgeEarned(name: String): String = "$name 뱃지를 받았어요"
+
+    fun badgeCount(count: Int): String = if (count > 0) "받은 뱃지 ${count}개" else NO_BADGE
+
+    /** 뱃지를 받은 날. 0일 전은 "오늘", 1일 전은 "어제"다 */
+    fun daysAgo(days: Long): String =
+        when (days) {
+            0L -> "오늘"
+            1L -> "어제"
+            else -> "${days}일 전"
+        }
+
+    /** E1 배너. 마지막 값이 있으면 그 시각(한국 시간)을, 없으면 연결 뒤에 불러온다고 알린다 */
+    fun offlineSceneBanner(loadedAt: Instant?): String =
+        if (loadedAt != null) {
+            "연결이 없어요. ${TIME.format(loadedAt.atZone(KOREA))}에 불러온 내용이에요"
+        } else {
+            "연결이 없어요. 연결되면 불러올게요"
+        }
+
+    /** 추천 말풍선. 꾸기의 말이라 시안처럼 반말이다 */
+    fun bubbleRecommendation(foodName: String): String = "저녁은 $foodName\n어때?"
+
+    /**
+     * 상황별 준비 문구. 기록 전과 넉넉함은 시간대(한국 시간 [hour])에 따라 고른다.
+     * 시안의 "점심 든든했겠다! 저녁은 가볍게 가자"를 넉넉함·낮 문구로 둔다.
+     */
+    fun bubblePool(
+        situation: BubbleSituation,
+        hour: Int,
+    ): List<String> =
+        when (situation) {
+            BubbleSituation.CALCULATING -> listOf("오늘 목표를\n계산하고 있어", "목표가 나오면\n같이 시작하자")
+            BubbleSituation.NOT_STARTED ->
+                when {
+                    hour < MORNING_END -> listOf("좋은 아침!\n아침은 뭐 먹을까?", "오늘 첫 끼를\n찍어서 보여 줘")
+                    hour < AFTERNOON_END -> listOf("점심 먹었어?\n찍어서 알려 줘", "배고프지 않아?\n첫 끼를 기록해 보자")
+                    else -> listOf("오늘 아직 기록이 없어\n한 끼만 찍어 볼까?", "저녁 먹었어?\n찍어서 보여 줘")
+                }
+            BubbleSituation.PLENTY ->
+                when {
+                    hour < MORNING_END -> listOf("아침 든든하게 시작!\n오늘도 같이 가자", "좋은 출발이야\n이대로 가 보자")
+                    hour < AFTERNOON_END -> listOf("점심 든든했겠다!\n저녁은 가볍게 가자", "잘 먹고 있어!\n이대로 가 보자")
+                    else -> listOf("오늘 잘 챙겨 먹었네\n남은 만큼 가볍게 가자", "좋아, 오늘도\n꾸준히 가고 있어")
+                }
+            BubbleSituation.ALMOST -> listOf("목표 거의 다 왔어!\n조금만 가볍게", "딱 좋게 먹고 있어\n오늘 잘했어")
+            BubbleSituation.OVER -> listOf("조금 넘었지만 괜찮아\n내일 다시 가자", "오늘은 넉넉했네\n내일은 가볍게 시작하자")
+        }
+
+    private const val MORNING_END = 11
+    private const val AFTERNOON_END = 17
+
     private val NUMBER: NumberFormat = NumberFormat.getIntegerInstance(Locale.KOREA)
 
     private val KOREA: ZoneId = ZoneId.of("Asia/Seoul")

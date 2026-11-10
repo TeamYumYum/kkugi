@@ -1,8 +1,11 @@
 package com.nyamnyam.feature.home.data
 
+import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.apiCall
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
+import com.nyamnyam.core.network.service.WeeklyReportService
+import com.nyamnyam.feature.home.data.model.HomeBadge
 import com.nyamnyam.feature.home.data.model.HomeDietWeek
 import com.nyamnyam.feature.home.data.model.HomeLastMeal
 import com.nyamnyam.feature.home.data.model.HomeLastMealFood
@@ -15,6 +18,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Clock
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import javax.inject.Inject
 
@@ -26,15 +30,21 @@ import javax.inject.Inject
  *
  * 실패는 모두 `ApiException`으로 던진다. 연결 실패는 `apiCall`이 `ApiException.NETWORK`로 바꾼다.
  *
+ * @param weeklyReportService 지난주 리포트 링크의 주 시작일을 읽는다. null이면 링크를 두지 않는다(테스트용)
  * @param clock 받은 시각([HomeStreaks.loadedAt], [TodayCalorie.loadedAt])과 칼로리 요약의 한국 시간 오늘을 정한다. 테스트가 고정한다
  */
 class DefaultHomeRepository internal constructor(
     private val service: GrowthService,
     private val coachingService: CoachingService,
     private val clock: Clock,
+    private val weeklyReportService: WeeklyReportService? = null,
 ) : HomeRepository {
     @Inject
-    constructor(service: GrowthService, coachingService: CoachingService) : this(service, coachingService, Clock.systemUTC())
+    constructor(
+        service: GrowthService,
+        coachingService: CoachingService,
+        weeklyReportService: WeeklyReportService,
+    ) : this(service, coachingService, Clock.systemUTC(), weeklyReportService)
 
     override suspend fun loadLastMeal(): HomeLastMeal {
         val today = LocalDate.now(clock.withZone(KOREA))
@@ -98,7 +108,21 @@ class DefaultHomeRepository internal constructor(
             workoutWeeks = response.workout.currentWeeks,
             loadedAt = clock.instant(),
             earnedBadgeCount = response.badges.count { it.earnedAt != null },
+            recentBadge =
+                response.badges
+                    .mapNotNull { badge -> badge.earnedAt?.let { HomeBadge(badge.name, OffsetDateTime.parse(it).toInstant()) } }
+                    .maxByOrNull { it.earnedAt },
         )
+    }
+
+    /** 리포트가 아직 없으면(404 NOT_FOUND) null이다. 코칭 모듈의 리포트 카드와 같은 기준이다 */
+    override suspend fun loadLatestReportWeek(): LocalDate? {
+        val reports = weeklyReportService ?: return null
+        return try {
+            LocalDate.parse(apiCall({ reports.getLatestWeeklyReport() }) { it.data }.weekStartDate)
+        } catch (e: ApiException) {
+            if (e.code == REPORT_NOT_FOUND) null else throw e
+        }
     }
 
     /**
@@ -123,6 +147,8 @@ class DefaultHomeRepository internal constructor(
 
     private companion object {
         val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
+
+        const val REPORT_NOT_FOUND = "NOT_FOUND"
 
         /** 소수 첫째 자리까지 오는 kcal를 반올림해 정수로 보인다(D6) */
         fun BigDecimal.toKcal(): Int = setScale(0, RoundingMode.HALF_UP).intValueExact()

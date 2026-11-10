@@ -18,6 +18,29 @@ class HomeTextsTest {
         assertEquals("식단 스트릭 7일째", HomeTexts.streakDescription(HomeTexts.DIET_STREAK_LABEL, HomeTexts.dietStreakValue(7)))
     }
 
+    // S15P31E101-601 T22
+    @Test
+    fun badgeAndOfflineSceneTexts() {
+        assertEquals("오늘", HomeTexts.daysAgo(0))
+        assertEquals("어제", HomeTexts.daysAgo(1))
+        assertEquals("3일 전", HomeTexts.daysAgo(3))
+        assertEquals("받은 뱃지 5개", HomeTexts.badgeCount(5))
+        assertEquals(HomeTexts.NO_BADGE, HomeTexts.badgeCount(0))
+        assertEquals("12일차", HomeTexts.streakDay(12))
+        assertEquals("오늘 시작", HomeTexts.streakDay(0))
+        val deviceZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+        try {
+            assertEquals(
+                "연결이 없어요. 18:12에 불러온 내용이에요",
+                HomeTexts.offlineSceneBanner(Instant.parse("2026-10-21T09:12:00Z")),
+            )
+        } finally {
+            TimeZone.setDefault(deviceZone)
+        }
+        assertEquals("연결이 없어요. 연결되면 불러올게요", HomeTexts.offlineSceneBanner(null))
+    }
+
     @Test
     fun offlineBanner() {
         // 기기 시간대를 UTC로 두어, 기기 시간대로 시각을 정하는 잘못된 구현이 한국 시간대 PC에서 우연히 통과하지 않게 한다

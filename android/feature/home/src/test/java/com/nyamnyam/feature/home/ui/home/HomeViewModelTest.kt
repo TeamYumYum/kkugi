@@ -87,6 +87,24 @@ class HomeViewModelTest {
             assertTrue(viewModel.uiState.value.recalcPending)
         }
 
+    // S15P31E101-601 T21. 지난주 리포트 주를 읽고, 실패해도 홈 오류로 번지지 않는다
+    @Test
+    fun reportWeekFailureDoesNotMarkError() =
+        runTest {
+            val repository = FakeHomeRepository(reportWeek = java.time.LocalDate.parse("2026-10-12"))
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+            assertEquals(java.time.LocalDate.parse("2026-10-12"), viewModel.uiState.value.latestReportWeek)
+
+            val failing = FakeHomeRepository(reportWeekError = serverError)
+            val failed = HomeViewModel(failing)
+            advanceUntilIdle()
+            val state = failed.uiState.value
+            assertNull(state.latestReportWeek)
+            assertFalse(state.hasError)
+            assertFalse(state.isOffline)
+        }
+
     // S15P31E101-577 T2. 대기 조회가 실패해도 홈의 다른 구역은 그대로다
     @Test
     fun recalcPendingFailureKeepsHome() =
