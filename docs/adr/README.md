@@ -41,7 +41,7 @@
 | [ADR-0005](0005-android-feature-modules.md) | Android 모듈은 :app · :wear · :core · :feature:{도메인}×5 | 채택 |
 | [ADR-0006](0006-di-hilt.md) | DI는 Hilt | 채택 |
 | [ADR-0007](0007-backend-feature-package.md) | 백엔드 패키지는 feelm식 기능 우선 + ArchUnit 규칙 3개 | ADR-0021으로 대체 |
-| [ADR-0008](0008-domain-events.md) | 도메인 간 통신은 도메인 이벤트 — 조회만 공개 서비스 호출 | 채택 |
+| [ADR-0008](0008-domain-events.md) | 도메인 간 통신은 도메인 이벤트 — 조회와 멱등 지급만 공개 서비스 호출 | 채택 |
 | [ADR-0009](0009-openapi-contract-generation.md) | API 계약은 OpenAPI 한 벌에서 웹·Android 클라이언트 타입을 생성한다 | 채택 |
 | [ADR-0010](0010-web-react-vite.md) | 웹은 React + Vite, feelm 폴더 구조 그대로 — Next.js·Vue 아님 | 채택 |
 | [ADR-0011](0011-mlflow-and-ai-ml-split.md) | 추론(ai/)과 학습(ml/)을 분리하고, ML 아티팩트는 MLflow에 | 채택 |

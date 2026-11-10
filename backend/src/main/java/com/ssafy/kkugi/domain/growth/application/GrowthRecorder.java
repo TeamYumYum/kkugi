@@ -49,13 +49,18 @@ public class GrowthRecorder {
     private final MemberBadgeRepository memberBadgeRepository;
     private final GrowthAwardTime awardTime;
 
-    /** 탈퇴 정리와 같은 잠금 안에서 확인해야 삭제된 획득 사실을 다시 만들지 않는다. */
+    /**
+     * 탈퇴 정리와 같은 잠금 안에서 확인해야 삭제된 획득 사실을 다시 만들지 않는다.
+     *
+     * @return 이 호출이 획득 사실을 저장했으면 true. 탈퇴한 회원이라 저장하지 않았으면 false
+     */
     @Transactional
-    public void awardFirstRecord(Long memberId, Badge badge, LocalDateTime earnedAt) {
+    public boolean awardFirstRecord(Long memberId, Badge badge, LocalDateTime earnedAt) {
         if (!lockActiveMember(memberId)) {
-            return;
+            return false;
         }
         memberBadgeRepository.saveAndFlush(MemberBadge.awardFirstRecord(memberId, badge, earnedAt));
+        return true;
     }
 
     /** 이미 성장 기록이 있으면 아무것도 바꾸지 않는다. 먼저 보관된 판정 기록이 있으면 그 기록으로 센다(규칙 1, 13). */

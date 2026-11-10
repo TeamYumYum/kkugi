@@ -42,7 +42,8 @@ class DefaultMealSaveRepositoryTest {
                         "candidateRank": null
                       }
                     ],
-                    "totalNutrition": {"kcal": 210, "carbohydrateG": 30, "proteinG": 7.5, "fatG": 6}
+                    "totalNutrition": {"kcal": 210, "carbohydrateG": 30, "proteinG": 7.5, "fatG": 6},
+                    "newBadges": []
                   }
                 }
                 """.trimIndent()
@@ -81,7 +82,8 @@ class DefaultMealSaveRepositoryTest {
                 """
                 {"success": true, "data": {"id": 9, "clientUuid": "photo-uuid", "clientRevision": 1,
                   "eatenAt": "2026-10-27T12:30:00+09:00", "mealType": "LUNCH", "items": [],
-                  "totalNutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0}}}
+                  "totalNutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0},
+                  "newBadges": []}}
                 """.trimIndent()
             val service = FakeMealService(Response.success(NetworkJson.decodeFromString<ApiResponseMealResponse>(body)))
             val input =
@@ -124,7 +126,8 @@ class DefaultMealSaveRepositoryTest {
                 """
                 {"success": true, "data": {"id": 9, "clientUuid": "u", "clientRevision": 1,
                   "eatenAt": "2026-10-27T12:30:00+09:00", "mealType": "LUNCH", "items": [],
-                  "totalNutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0}}}
+                  "totalNutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0},
+                  "newBadges": []}}
                 """.trimIndent()
             val service = FakeMealService(Response.success(NetworkJson.decodeFromString<ApiResponseMealResponse>(body)))
 

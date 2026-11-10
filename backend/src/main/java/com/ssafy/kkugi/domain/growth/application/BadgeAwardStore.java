@@ -24,6 +24,12 @@ public class BadgeAwardStore {
         return badges.findUnawardedFirstRecords(memberId);
     }
 
+    /** 방금 저장한 분류의 미지급 첫 기록 뱃지만 읽는다. 저장 시점 지급이 쓴다. */
+    @Transactional(readOnly = true)
+    public List<Badge> pendingInCategory(Long memberId, String category) {
+        return badges.findUnawardedFirstRecordsByCategory(memberId, category);
+    }
+
     /** 실패한 트랜잭션의 조회 결과 대신 새로 커밋된 획득 사실을 확인해야 한다. */
     @Transactional(readOnly = true)
     public boolean exists(Long memberId, Long badgeId) {

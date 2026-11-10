@@ -3,11 +3,17 @@ package com.ssafy.kkugi.domain.workout.presentation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeAwarder;
+import com.ssafy.kkugi.domain.growth.application.GrowthBadge;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.domain.workout.WorkoutRecordFixtures;
 import com.ssafy.kkugi.domain.workout.application.WorkoutSessionService;
@@ -25,6 +31,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -54,7 +61,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 실제 저장 트랜잭션을 거친 업로드 응답을 검증한다. 플랜 T1-T17. */
+/** 실제 저장 트랜잭션을 거친 업로드 응답을 검증한다. 플랜 T1-T17과 플랜 S15P31E101-589 T8-T10. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class WorkoutSessionControllerTest {
@@ -72,6 +79,7 @@ class WorkoutSessionControllerTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtTokenService tokens;
     @MockitoBean MemberOnboardingStatus onboarding;
+    @MockitoBean FirstRecordBadgeAwarder badgeAwarder;
     @MockitoSpyBean WorkoutSessionRepository sessions;
     private long exerciseId;
 
@@ -97,6 +105,76 @@ class WorkoutSessionControllerTest {
     void setup() {
         given(onboarding.isOnboarded(anyLong())).willReturn(true);
         exerciseId = exercise("s116", true, ExerciseRecordType.WEIGHT_REPS);
+    }
+
+    /** 지급기는 저장 경로 밖의 규칙이므로 여기서는 고정한다. 지급 조건 자체는 BadgeAwarderTest가 본다. */
+    @BeforeEach
+    void stubBadgeAwarder() {
+        given(badgeAwarder.award(anyLong(), anyString())).willReturn(List.of());
+    }
+
+    // T8
+    @Test
+    void 첫_완료_운동을_올리면_새로_받은_뱃지를_응답에_담는다() throws Exception {
+        given(badgeAwarder.award(eq(A), anyString())).willReturn(List.of(workoutFirstRecord()));
+
+        upload(A, freeWorkout(UUID.randomUUID()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.newBadges.length()").value(1))
+                .andExpect(jsonPath("$.data.newBadges[0].code").value("WORKOUT_FIRST_RECORD"))
+                .andExpect(jsonPath("$.data.newBadges[0].name").value("운동 첫 기록"))
+                .andExpect(jsonPath("$.data.newBadges[0].description").value("첫 완료 운동을 저장했다"))
+                .andExpect(jsonPath("$.data.newBadges[0].category").value("WORKOUT"))
+                .andExpect(jsonPath("$.data.newBadges[0].conditionKind").value("FIRST_RECORD"))
+                .andExpect(jsonPath("$.data.newBadges[0].threshold").value(1))
+                .andExpect(
+                        jsonPath("$.data.newBadges[0].earnedAt")
+                                .value("2026-10-20T19:00:00+09:00"));
+    }
+
+    // T9
+    @Test
+    void 같은_clientUuid로_다시_올리면_뱃지를_지급하지_않는다() throws Exception {
+        UUID uuid = UUID.randomUUID();
+        var body = freeWorkout(uuid);
+        given(badgeAwarder.award(eq(A), anyString())).willReturn(List.of(workoutFirstRecord()));
+        upload(A, body).andExpect(status().isCreated());
+
+        upload(A, body)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.newBadges.length()").value(0));
+
+        verify(badgeAwarder, times(1)).award(eq(A), anyString());
+    }
+
+    // T10
+    @Test
+    void PR과_뱃지는_서로_다른_칸으로_나간다() throws Exception {
+        upload(A, freeWorkout(UUID.randomUUID()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.newRecords.length()").value(0));
+        var heavier = freeWorkout(UUID.randomUUID());
+        values(performedSet(heavier), "actual").put("weightKg", 80);
+        given(badgeAwarder.award(eq(A), anyString())).willReturn(List.of(workoutFirstRecord()));
+
+        upload(A, heavier)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.newRecords.length()").value(1))
+                .andExpect(jsonPath("$.data.newRecords[0].exerciseId").value(exerciseId))
+                .andExpect(jsonPath("$.data.newRecords[0].weightKg").value(80))
+                .andExpect(jsonPath("$.data.newBadges.length()").value(1))
+                .andExpect(jsonPath("$.data.newBadges[0].code").value("WORKOUT_FIRST_RECORD"));
+    }
+
+    private static GrowthBadge workoutFirstRecord() {
+        return new GrowthBadge(
+                "WORKOUT_FIRST_RECORD",
+                "운동 첫 기록",
+                "첫 완료 운동을 저장했다",
+                "WORKOUT",
+                "FIRST_RECORD",
+                1,
+                OffsetDateTime.of(2026, 10, 20, 19, 0, 0, 0, ZoneOffset.ofHours(9)));
     }
 
     @AfterEach
@@ -625,7 +703,8 @@ class WorkoutSessionControllerTest {
         assertThat(strings(set.path("properties").path("status").path("enum")))
                 .containsExactly("PENDING", "COMPLETED", "SKIPPED");
         assertThat(strings(schemas.path("WorkoutSessionUploadResponse").path("required")))
-                .containsExactlyInAnyOrder("id", "clientUuid", "totalVolumeKg", "newRecords");
+                .containsExactlyInAnyOrder(
+                        "id", "clientUuid", "totalVolumeKg", "newRecords", "newBadges");
     }
 
     private long exercise(String source, boolean active, ExerciseRecordType type) {

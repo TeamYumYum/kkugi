@@ -39,7 +39,7 @@ class FakeUploadService : WorkoutService by FakeRoutineWorkoutService() {
                 status,
                 NetworkJson.decodeFromString<ApiResponseWorkoutSessionUploadResponse>(
                     """{"success":true,"data":{"id":1,"clientUuid":"$uuid",""" +
-                        """"totalVolumeKg":0,"newRecords":[]},"error":null}""",
+                        """"totalVolumeKg":0,"newRecords":[],"newBadges":[]},"error":null}""",
                 ),
             )
 
