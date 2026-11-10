@@ -1,9 +1,11 @@
 package com.nyamnyam.feature.meal.ui.mealentry
 
+import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.feature.meal.data.EarnedBadge
 import com.nyamnyam.feature.meal.data.MealSaveInput
 import com.nyamnyam.feature.meal.data.MealSaveItem
 import com.nyamnyam.feature.meal.data.MealSaveRepository
@@ -69,6 +71,15 @@ class MealEntryViewModel
                 mealType = requireNotNull(savedStateHandle[SAVED_MEAL_TYPE]),
                 foodNames = requireNotNull(savedStateHandle.get<ArrayList<String>>(SAVED_FOOD_NAMES)),
                 totalKcal = requireNotNull(savedStateHandle.get<String>(SAVED_TOTAL_KCAL)).toBigDecimal(),
+                newBadges =
+                    savedStateHandle.get<ArrayList<Bundle>>(SAVED_NEW_BADGES).orEmpty().map { badge ->
+                        EarnedBadge(
+                            code = requireNotNull(badge.getString("code")),
+                            name = requireNotNull(badge.getString("name")),
+                            description = requireNotNull(badge.getString("description")),
+                            earnedAt = requireNotNull(badge.getString("earnedAt")),
+                        )
+                    },
             )
         }
 
@@ -76,6 +87,17 @@ class MealEntryViewModel
             savedStateHandle[SAVED_MEAL_TYPE] = meal.mealType
             savedStateHandle[SAVED_FOOD_NAMES] = ArrayList(meal.foodNames)
             savedStateHandle[SAVED_TOTAL_KCAL] = meal.totalKcal.toPlainString()
+            savedStateHandle[SAVED_NEW_BADGES] =
+                ArrayList(
+                    meal.newBadges.map { badge ->
+                        Bundle().apply {
+                            putString("code", badge.code)
+                            putString("name", badge.name)
+                            putString("description", badge.description)
+                            putString("earnedAt", badge.earnedAt)
+                        }
+                    },
+                )
             savedStateHandle[SAVED_MEAL_ID] = meal.id
         }
 
@@ -208,6 +230,7 @@ class MealEntryViewModel
             const val SAVED_MEAL_TYPE = "mealEntry.savedMealType"
             const val SAVED_FOOD_NAMES = "mealEntry.savedFoodNames"
             const val SAVED_TOTAL_KCAL = "mealEntry.savedTotalKcal"
+            const val SAVED_NEW_BADGES = "mealEntry.savedNewBadges"
         }
     }
 

@@ -25,6 +25,7 @@ fun GCatalog(
     var nickname by rememberSaveable { mutableStateOf("튼튼이") }
     var selected by rememberSaveable { mutableStateOf(true) }
     var sheet by rememberSaveable { mutableStateOf(false) }
+    var badgeSheet by rememberSaveable { mutableStateOf(false) }
     val scroll = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
     Column(
         modifier.then(scroll).padding(GTheme.spacing.gutter),
@@ -66,6 +67,7 @@ fun GCatalog(
         GStreakDays(listOf(true, null, false, false, false, false, false))
         GProgressRing(0.67f, Modifier.size(GTheme.spacing.characterSmall))
         GButton("시트 열기", { sheet = true }, modifier = Modifier.fillMaxWidth())
+        GButton("뱃지 획득 시트 열기", { badgeSheet = true }, modifier = Modifier.fillMaxWidth())
         GSectionHeading("시안 G 아이콘 ${GAssets.icons.size}개")
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
@@ -77,6 +79,16 @@ fun GCatalog(
         FlowRow {
             GAssets.characters.keys.forEach { GCharacter(it, Modifier.size(GTheme.spacing.characterSmall)) }
         }
+    }
+    if (badgeSheet) {
+        GBadgeEarnedSheet(
+            title = "첫 식사 뱃지를 받았어요",
+            description = "첫 식사를 기록했어요.",
+            earnedOn = "11월 10일",
+            onDismiss = { badgeSheet = false },
+            secondaryLabel = "뱃지 모음 보기",
+            onSecondaryClick = { badgeSheet = false },
+        )
     }
     if (sheet) {
         GSheet({ sheet = false }, "시트 예시") {
