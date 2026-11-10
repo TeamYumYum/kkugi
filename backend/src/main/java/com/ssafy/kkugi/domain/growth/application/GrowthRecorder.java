@@ -32,6 +32,9 @@ import org.springframework.transaction.annotation.Transactional;
  * 먼저 잡아야 성장 기록이 아직 없는 순간에도 같은 회원의 처리가 겹치지 않는다. 잠금 뒤의 읽기·쓰기 순서는 경로마다 다르지만, 잠금이 회원별로 직렬화하므로 그 차이가 결과를
  * 바꾸지 않는다. 잠금 행은 {@link GrowthMemberLocks}가 미리 만들어 둔다.
  *
+ * <p>뱃지를 새로 저장하면 같은 트랜잭션에서 {@link BadgeNotifier}를 부른다. 알림은 커밋된 뒤에 나가므로 지급이 취소되면 알림도
+ * 없다(S15P31E101-616).
+ *
  * <p>잠금을 잡은 직후 그 회원이 탈퇴했는지 Member 공개 조회로 확인한다(플랜 S15P31E101-285 D8·D9). 탈퇴 회원이면 쓰지 않고 그 회원의 Growth
  * 행을 모두 지운다. 탈퇴 삭제가 끝난 뒤 늦게 도착한 판정이 잠금 행과 판정 기록을 다시 만들지 않게 하기 위해서다. 확인이 회원별 잠금 안에서 일어나므로, 판정이 먼저
  * 잠금을 잡으면 탈퇴 삭제가 그 판정의 행까지 지우고, 탈퇴 삭제가 먼저 잡으면 뒤의 판정은 이미 커밋된 탈퇴를 읽는다.
@@ -48,6 +51,7 @@ public class GrowthRecorder {
     private final BadgeRepository badgeRepository;
     private final MemberBadgeRepository memberBadgeRepository;
     private final GrowthAwardTime awardTime;
+    private final BadgeNotifier badgeNotifier;
 
     /**
      * 탈퇴 정리와 같은 잠금 안에서 확인해야 삭제된 획득 사실을 다시 만들지 않는다.
@@ -60,6 +64,10 @@ public class GrowthRecorder {
             return false;
         }
         memberBadgeRepository.saveAndFlush(MemberBadge.award(memberId, badge, earnedAt));
+        if ("FIRST_RECORD".equals(badge.getConditionKind())) {
+            // 같은 트랜잭션에서 부른다. 발송은 커밋된 뒤에 하고 롤백되면 하지 않는다(S15P31E101-616 D2)
+            badgeNotifier.notifyAwarded(memberId, badge.getId(), badge.getName());
+        }
         return true;
     }
 
@@ -236,6 +244,7 @@ public class GrowthRecorder {
                 memberBadgeRepository.saveAndFlush(
                         MemberBadge.awardStreak(
                                 record.getMemberId(), badge, kind, longest, earnedAt));
+                badgeNotifier.notifyAwarded(record.getMemberId(), badge.getId(), badge.getName());
             }
         }
     }

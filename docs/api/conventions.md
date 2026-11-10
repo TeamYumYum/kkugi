@@ -146,7 +146,7 @@
 ## 10. FCM 페이로드
 
 - data 메시지만 쓰고 페이로드는 최소: `type`(가정: `STREAK_REMINDER`, `LAST_MEAL`, `WEEKLY_REPORT`)과 관련 `id`. 본문 텍스트를 넣지 않고 클라이언트가 REST로 재조회한다(ADR-0013).
-- 마지막 끼니와 기존 알림은 서버가 제목·본문을 싣는다(S15P31E101-362·460·476).
+- 마지막 끼니와 기존 알림은 서버가 제목·본문을 싣는다(S15P31E101-362·460·476). 새 뱃지 알림은 키 `BADGE:<뱃지 ID>`, 본문은 뱃지 이름, 추가 데이터는 `badgeId`다(S15P31E101-616).
 - 보낸 알림은 서버가 알림함(`/api/v1/members/me/notifications`)에 남긴다. 폰은 알림함에서 같은 `type`과 추가 데이터로 화면을 연다(S15P31E101-603).
 - FCM 발송은 `infrastructure/fcm`이 맡는다. 발송 조건은 해당 알림을 소유한 컨텍스트가 판단한다. 23시 식사 기록 리마인드는 Meal이 맡는다([ADR-0022](../adr/0022-notification-trigger-by-data-owner.md)).
 

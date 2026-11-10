@@ -1,0 +1,134 @@
+package com.ssafy.kkugi.domain.growth.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.ssafy.kkugi.domain.growth.model.Badge;
+import com.ssafy.kkugi.domain.growth.model.BadgeRepository;
+import com.ssafy.kkugi.domain.member.model.ActivityLevel;
+import com.ssafy.kkugi.domain.member.model.BirthDate;
+import com.ssafy.kkugi.domain.member.model.BodyInfo;
+import com.ssafy.kkugi.domain.member.model.Gender;
+import com.ssafy.kkugi.domain.member.model.HealthGoal;
+import com.ssafy.kkugi.domain.member.model.HeightCm;
+import com.ssafy.kkugi.domain.member.model.Member;
+import com.ssafy.kkugi.domain.member.model.MemberRepository;
+import com.ssafy.kkugi.domain.member.model.MemberWeightKg;
+import com.ssafy.kkugi.domain.member.model.Nickname;
+import com.ssafy.kkugi.domain.member.model.SocialProvider;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * S15P31E101-616 플랜 T5·T6. 뱃지 지급부터 {@code FcmNotifier}를 거쳐 알림함(603)에 남기까지 실제 빈으로 본다. 테스트 설정에는 FCM
+ * 키가 없어 푸시는 나가지 않지만, 알림함 저장은 발송이 꺼져 있어도 일어난다(603 D5).
+ *
+ * <p>지급과 알림함 저장이 실제로 커밋되도록 테스트 메서드를 트랜잭션으로 감싸지 않고 앞뒤로 행을 지운다.
+ */
+@Sql("/growth/badge-definitions.sql")
+@SpringBootTest
+class BadgeNotificationIntegrationTest {
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 10, 13, 0);
+
+    @Autowired private GrowthRecorder recorder;
+    @Autowired private GrowthMemberLocks memberLocks;
+    @Autowired private BadgeRepository definitions;
+    @Autowired private MemberRepository memberRepository;
+    @Autowired private PlatformTransactionManager transactionManager;
+    @Autowired private JdbcTemplate jdbc;
+
+    private Long memberId;
+
+    @BeforeEach
+    void setUp() {
+        jdbc.update(
+                "insert into badge (code, name, description, category, condition_kind, threshold,"
+                        + " created_at, updated_at)"
+                        + " select 'DIET_FIRST_RECORD', '첫 식사', '첫 식사를 기록했어요', 'DIET',"
+                        + " 'FIRST_RECORD', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP"
+                        + " where not exists (select 1 from badge where code ="
+                        + " 'DIET_FIRST_RECORD')");
+        memberId = saveOnboarded();
+        assertThat(memberLocks.prepare(memberId)).isTrue();
+    }
+
+    @AfterEach
+    void clean() {
+        jdbc.update("delete from member_notification where member_id = ?", memberId);
+        jdbc.update("delete from member_badge where member_id = ?", memberId);
+        jdbc.update("delete from growth_member_lock where member_id = ?", memberId);
+    }
+
+    // T5
+    @Test
+    void 첫기록_지급하면_알림함에_남는다() {
+        Badge badge = firstDietRecord();
+
+        assertThat(recorder.award(memberId, badge, NOW)).isTrue();
+
+        assertThat(inbox()).containsExactly("BADGE:" + badge.getId() + "|BADGE|새 뱃지를 받았어요|첫 식사");
+    }
+
+    // T6
+    @Test
+    void 지급이_롤백되면_남지_않는다() {
+        Badge badge = firstDietRecord();
+
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(
+                        status -> {
+                            recorder.award(memberId, badge, NOW);
+                            status.setRollbackOnly();
+                        });
+
+        assertThat(inbox()).isEmpty();
+        assertThat(
+                        jdbc.queryForObject(
+                                "select count(*) from member_badge where member_id = ?",
+                                Integer.class,
+                                memberId))
+                .isZero();
+    }
+
+    private Badge firstDietRecord() {
+        return definitions.findAll().stream()
+                .filter(b -> "DIET".equals(b.getCategory()))
+                .filter(b -> "FIRST_RECORD".equals(b.getConditionKind()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private List<String> inbox() {
+        return jdbc.queryForList(
+                "select concat(notification_key, '|', type, '|', title, '|', body)"
+                        + " from member_notification where member_id = ?",
+                String.class,
+                memberId);
+    }
+
+    private Long saveOnboarded() {
+        Member member = Member.register(SocialProvider.KAKAO, UUID.randomUUID().toString(), null);
+        member.completeOnboarding(
+                Nickname.of("꾸기"),
+                BodyInfo.of(
+                        Gender.MALE,
+                        BirthDate.of(LocalDate.of(1995, 5, 5), LocalDate.of(2026, 10, 20)),
+                        HeightCm.of(new BigDecimal("175")),
+                        MemberWeightKg.of(new BigDecimal("70")),
+                        ActivityLevel.MODERATE),
+                HealthGoal.MAINTAIN,
+                LocalDateTime.of(2026, 10, 20, 9, 0));
+        return memberRepository.saveAndFlush(member).getId();
+    }
+}

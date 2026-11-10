@@ -50,6 +50,7 @@ flowchart LR
     Member -- "FCM 토큰 조회, 거절된 토큰 버리기" --> FCM
     FCM -- "발송 포트 구현" --> Meal
     FCM -- "발송 포트 구현" --> Coaching
+    FCM -- "발송 포트 구현" --> Growth
 ```
 
 화살표는 상류에서 하류로 향한다. 점선은 연결 방식이 아직 정해지지 않은 관계다. 모든 도메인은 Member의 회원 ID를 그대로 쓴다. 그림에서는 이 화살표를 생략했다.
@@ -86,7 +87,7 @@ flowchart LR
 | Coaching → Workout | 다음 루틴의 점진적 과부하 조정 결정 | 미결 | 미결 | REQ-COACH-07, REQ-WORKOUT-26 | 폐기 (2026-11-02, 두 요구사항 폐기) |
 | Meal → Admin | 검수할 예측·수정 쌍(사진 인식, 모델의 예측, 회원의 최종값, 수정 여부)과 사진 | 조회. Admin이 Meal의 공개 조회를 부른다. Admin은 Meal 테이블을 직접 읽지 않는다 | 고객-공급자 | REQ-ADMIN-03·04·05, Q-ADMIN-15, ADR-0008, S15P31E101-201 | 제안 |
 | Member → infrastructure/fcm | 회원의 FCM 토큰, FCM이 거절한 토큰 버리기 | `infrastructure/fcm`이 Member 공개 조회로 회원 ID의 토큰을 읽는다. 거절된 토큰은 Member 공개 서비스로 버린다 | 고객-공급자 | REQ-MEMBER-12, ADR-0013, ADR-0022 | 제안 |
-| infrastructure/fcm → Meal, Coaching | 회원에게 보내는 알림 | 알림을 보낼지 정하는 컨텍스트가 자기 `application`에 발송 포트를 둔다. `infrastructure/fcm`이 그 포트를 구현한다(ADR-0021). 그 컨텍스트는 FCM과 Member의 기기를 모른다 | 부패 방지 계층 | REQ-MEMBER-12, REQ-COACH-12, REQ-MEAL-14, ADR-0022 | 제안 |
+| infrastructure/fcm → Meal, Coaching, Growth | 회원에게 보내는 알림. Growth는 새 뱃지 알림(S15P31E101-616) | 알림을 보낼지 정하는 컨텍스트가 자기 `application`에 발송 포트를 둔다. `infrastructure/fcm`이 그 포트를 구현한다(ADR-0021). 그 컨텍스트는 FCM과 Member의 기기를 모른다 | 부패 방지 계층 | REQ-MEMBER-12, REQ-COACH-12, REQ-MEAL-14, ADR-0022 | 제안 |
 | infrastructure/ai → Meal, Workout, Coaching | 음식 인식, 루틴 추천(보류), 코칭 계획, 루틴 조정(폐기), 추천과 리포트 문장 | FastAPI의 응답을 Spring 쪽 모델로 바꾸는 번역 계층(부패 방지 계층)을 거친다. 다른 도메인은 FastAPI를 모른다 | 부패 방지 계층 | ADR-0007, ADR-0011 | 제안 |
 
 표 칸에 담지 못한 설명은 다음과 같다. 항목 이름은 표의 `상류 → 하류` 칸과 같다.
@@ -96,7 +97,7 @@ flowchart LR
 - Meal → Coaching: 추천에 필요한 공개 조회는 [Meal 모델](./models/meal.md) 6장에 있다. 관계는 제안 상태다(S15P31E101-472·473, 2026-11-03).
 - Meal → Admin: 쌍은 Meal이 조회할 때 조립한다. 검수 결과는 Admin이 사진 인식 ID로 저장한다. 회원 ID는 넘기지 않는다(Q-ADMIN-02). Admin이 이미 검수한 사진 인식 ID를 넘기면 Meal이 빼고 돌려준다([Meal 모델](./models/meal.md) 6장).
 - Member → infrastructure/fcm: 기기는 Member 것이다. Member 상태는 Member 서비스만 바꾼다([Member 모델](./models/member.md) 2.2절).
-- infrastructure/fcm → Meal, Coaching: 그 컨텍스트가 넘기는 것은 회원 ID와 알림 내용뿐이다. 같은 알림을 두 번 보내지 않는 일은 그 컨텍스트가 맡는다.
+- infrastructure/fcm → Meal, Coaching, Growth: 그 컨텍스트가 넘기는 것은 회원 ID와 알림 내용뿐이다. 같은 알림을 두 번 보내지 않는 일은 그 컨텍스트가 맡는다.
 - infrastructure/ai → Meal, Workout, Coaching: 음식 인식은 후보 음식의 이름과 신뢰도만 주고 영양과 양은 주지 않는다. 영양과 양은 Meal이 음식 목록에서 가져온다(Q-MEAL-05).
 
 ## 5. 공통 규칙
