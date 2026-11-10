@@ -1,0 +1,23 @@
+{
+  "__init__.py": "2e6979a38156f8574e74bb93eb805117054862d153240bf157a107e678d8e1ef",
+  "broth_guidance.py": "d421cdf83128cc2632c44054380865ea5e337dead9acc6e3ad2970244bdacfd6",
+  "candidate.py": "a0dda0cdef66ee27785fcabb6af37083d17259d029ae37d493dd6f3a4159ca32",
+  "cited_guidance.py": "1216710ba6fd8d6d2ae1dd653dc26bbfe059eac1108907d2e990939a49a326f6",
+  "corpus.json": "7ddccac93242697bee6bb96cd526b853f21059017fcf9327ffbce062ba42c869",
+  "errors.py": "33fba5355cab0abcf9363c302d3158cc54faf4ff489f4f1677174aca30c8df0e",
+  "fact_catalog.py": "ef763a4d96719b4d944cca6b6f703aab6ed8950a39ea10a31da83684bde351b9",
+  "inputs.py": "06fe74d54f6e15924d9a9100783f26a3d78b6872f52b1f043ff1aa83eb312c06",
+  "instructions.txt": "992ee84a850901b98dbb16b36c35a25172567434f3f5d1f388ca1d8ab7b32381",
+  "label_guidance.py": "67623a7b2f4bf892ddc72ec60be16f7b1b72892b22ebc4d858ef6d6b693f95c4",
+  "proof.py": "d7afd0ffa9e07a72a0ff4425cb679271313159e2f6c7f4269b6686e73a439a64",
+  "provider.py": "b10926d279953b54a627169b7cff55a085c2e185cd6a37dabd28c63e06bb8d80",
+  "quantity_and_fats.py": "b7870b91d4661906098f66ac6817b99836b4346b445b7c3871b73a5d64334ff7",
+  "request.py": "a85167dc6bddfffb2235ca6704bf43e6b3213073874ae860006c30413f914320",
+  "retrieval.py": "3734820a56f5a568eafb5c826810293ea5e3a577218067f897a939bebe7e0051",
+  "scope.py": "3dc543da490d179d186356aac673a95ef7495be3a2bd50e79ab51397e8f7ce46",
+  "snapshot.py": "692c2c89a197d7dc9e2e8b527539d8ee835b3cbe5301c569d89be4ae7ac17a50",
+  "../services/claude_service.py": "081bffc812f3474cfd994fb28e0290f25ca4911c4412ce75acb04521bf525c6b",
+  "../services/openai_service.py": "10614b29a919179162b43bff79d93a3d7c174ec21f85862347522bb06fdff74c",
+  "../services/rag_evidence.py": "ede8ffe3819ca57e612eca1b60a37dcfe69387f5ba698ddc0fee8a9e655891af",
+  "../services/rag_output.py": "c1c9a71d26aa33d36ab8969d3bbc12bf8c5ec49c81437de57d975bc7073af4e2"
+}
