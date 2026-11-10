@@ -55,11 +55,11 @@ public class GrowthRecorder {
      * @return 이 호출이 획득 사실을 저장했으면 true. 탈퇴한 회원이라 저장하지 않았으면 false
      */
     @Transactional
-    public boolean awardFirstRecord(Long memberId, Badge badge, LocalDateTime earnedAt) {
+    public boolean award(Long memberId, Badge badge, LocalDateTime earnedAt) {
         if (!lockActiveMember(memberId)) {
             return false;
         }
-        memberBadgeRepository.saveAndFlush(MemberBadge.awardFirstRecord(memberId, badge, earnedAt));
+        memberBadgeRepository.saveAndFlush(MemberBadge.award(memberId, badge, earnedAt));
         return true;
     }
 

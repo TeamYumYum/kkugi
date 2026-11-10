@@ -21,6 +21,13 @@ public interface BadgeRepository extends JpaRepository<Badge, Long> {
     List<Badge> findUnawardedFirstRecordsByCategory(
             @Param("memberId") Long memberId, @Param("category") String category);
 
+    @Query(
+            "select b from Badge b where b.conditionKind = :kind"
+                    + " and not exists (select e.id from MemberBadge e"
+                    + " where e.memberId = :memberId and e.badge = b)")
+    List<Badge> findUnawardedByConditionKind(
+            @Param("memberId") Long memberId, @Param("kind") String kind);
+
     List<Badge> findAllByOrderByCategoryAscThresholdAscCodeAsc();
 
     List<Badge> findAllByCategoryAndConditionKindOrderByThresholdAsc(

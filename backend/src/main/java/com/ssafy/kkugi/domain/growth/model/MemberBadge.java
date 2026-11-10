@@ -54,16 +54,14 @@ public class MemberBadge {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    /** 첫 기록은 스트릭 달성과 무관하므로 스트릭 근거를 0으로 남긴다. */
-    public static MemberBadge awardFirstRecord(Long memberId, Badge badge, LocalDateTime earnedAt) {
+    /** 첫 기록과 PR은 스트릭 달성과 무관하므로 스트릭 근거를 0으로 남긴다. */
+    public static MemberBadge award(Long memberId, Badge badge, LocalDateTime earnedAt) {
         if (memberId == null
                 || memberId <= 0
                 || badge == null
                 || earnedAt == null
-                || !"FIRST_RECORD".equals(badge.getConditionKind())
-                || badge.getThreshold() != 1
-                || !("DIET".equals(badge.getCategory()) || "WORKOUT".equals(badge.getCategory()))) {
-            throw new IllegalArgumentException("Invalid first record evidence");
+                || !(isFirstRecord(badge) || isPersonalRecord(badge))) {
+            throw new IllegalArgumentException("Invalid badge evidence");
         }
         MemberBadge earned = new MemberBadge();
         earned.memberId = memberId;
@@ -71,6 +69,18 @@ public class MemberBadge {
         earned.earnedAt = earnedAt;
         earned.evidenceStreakCount = 0;
         return earned;
+    }
+
+    private static boolean isFirstRecord(Badge badge) {
+        return "FIRST_RECORD".equals(badge.getConditionKind())
+                && badge.getThreshold() == 1
+                && ("DIET".equals(badge.getCategory()) || "WORKOUT".equals(badge.getCategory()));
+    }
+
+    private static boolean isPersonalRecord(Badge badge) {
+        return "PR_COUNT".equals(badge.getConditionKind())
+                && "WORKOUT".equals(badge.getCategory())
+                && badge.getThreshold() > 0;
     }
 
     /**

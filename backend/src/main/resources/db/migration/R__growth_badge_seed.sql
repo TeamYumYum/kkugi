@@ -10,7 +10,11 @@ VALUES
     ('WORKOUT_STREAK_1_WEEKS', '운동 1주', '주간 운동 목표를 1주 연속 달성했어요', 'WORKOUT', 'STREAK_WEEKS', 1),
     ('WORKOUT_STREAK_4_WEEKS', '운동 4주', '주간 운동 목표를 4주 연속 달성했어요', 'WORKOUT', 'STREAK_WEEKS', 4),
     ('WORKOUT_STREAK_12_WEEKS', '운동 12주', '주간 운동 목표를 12주 연속 달성했어요', 'WORKOUT', 'STREAK_WEEKS', 12),
-    ('WORKOUT_STREAK_26_WEEKS', '운동 26주', '주간 운동 목표를 26주 연속 달성했어요', 'WORKOUT', 'STREAK_WEEKS', 26)
+    ('WORKOUT_STREAK_26_WEEKS', '운동 26주', '주간 운동 목표를 26주 연속 달성했어요', 'WORKOUT', 'STREAK_WEEKS', 26),
+    ('WORKOUT_PR_1', '첫 PR', '처음으로 PR을 세웠어요', 'WORKOUT', 'PR_COUNT', 1),
+    ('WORKOUT_PR_5', 'PR 5회', 'PR을 5회 세웠어요', 'WORKOUT', 'PR_COUNT', 5),
+    ('WORKOUT_PR_20', 'PR 20회', 'PR을 20회 세웠어요', 'WORKOUT', 'PR_COUNT', 20),
+    ('WORKOUT_PR_50', 'PR 50회', 'PR을 50회 세웠어요', 'WORKOUT', 'PR_COUNT', 50)
 ON DUPLICATE KEY UPDATE
     name = VALUES(name),
     description = VALUES(description),
