@@ -1,0 +1,25 @@
+{
+  "schema": "s5-grid-v1",
+  "jira": "S15P31E101-435",
+  "note": "결과를 보기 전에 커밋으로 고정한다(427 플랜 2.6·2.7). 결과를 본 뒤에는 바꾸지 않고, 바꾸면 새 schema 버전으로 쓰고 '결과를 본 뒤 변경'이라고 적는다.",
+  "detect_threshold": 0.05,
+  "query_sets": {
+    "Q0": ["a bowl of food", "a plate of food", "a bowl of soup", "a bowl of rice", "a dish of side dish"],
+    "Q1": ["a bowl of food", "a plate of food", "a bowl of soup", "a bowl of rice", "a dish of side dish",
+           "food", "korean food", "a side dish"],
+    "Q2": ["food", "korean food", "a side dish", "soup", "rice", "meat", "vegetables", "noodles"]
+  },
+  "thresholds": [0.05, 0.08, 0.1, 0.12, 0.15, 0.2, 0.25, 0.3],
+  "margins": [-0.1, -0.05, 0.0, 0.05, 0.1],
+  "baseline": {"query_set": "Q0", "threshold": 0.15, "margin": 0.0},
+  "iou_min": 0.5,
+  "edge_px": 2,
+  "reproduction_max_mismatch_permille": 1,
+  "adoption": {
+    "metric": "v2_val_recall",
+    "max_false_positive_increase_per_photo": 2,
+    "order": ["recall_desc", "fp_per_photo_asc", "threshold_desc", "abs_margin_asc", "query_set_order"],
+    "must_beat_baseline": true
+  },
+  "w08_2_recall_below": 0.95
+}
