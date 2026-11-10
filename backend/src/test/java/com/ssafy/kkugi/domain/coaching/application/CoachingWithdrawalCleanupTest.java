@@ -142,21 +142,33 @@ class CoachingWithdrawalCleanupTest {
     }
 
     /** 각 대상 테이블에 그 회원의 행을 하나씩 만든다. 하루 목표는 판정까지 해 둔다. */
+    /** 회원별 추천 ID. 항목 테이블에는 member_id가 없어 부모 ID로 센다(S15P31E101-583 리뷰 U8). */
+    private final Map<Long, Long> recommendationIds = new java.util.HashMap<>();
+
     private void seed(long memberId) {
-        lastMealRecommendationRepository.saveAndFlush(
-                LastMealRecommendation.goalMet(
-                        memberId,
-                        DAY,
-                        new LastMealBasis(
-                                new BigDecimal("2000"),
-                                new MacroRatio(
-                                        new BigDecimal("40"),
-                                        new BigDecimal("30"),
-                                        new BigDecimal("30")),
-                                1800,
-                                new BigDecimal("185"),
-                                new BigDecimal("100"),
-                                new BigDecimal("45"))));
+        var recommendation =
+                lastMealRecommendationRepository.saveAndFlush(
+                        LastMealRecommendation.goalMet(
+                                memberId,
+                                DAY,
+                                new LastMealBasis(
+                                        new BigDecimal("2000"),
+                                        new MacroRatio(
+                                                new BigDecimal("40"),
+                                                new BigDecimal("30"),
+                                                new BigDecimal("30")),
+                                        1800,
+                                        new BigDecimal("185"),
+                                        new BigDecimal("100"),
+                                        new BigDecimal("45"))));
+        recommendationIds.put(memberId, recommendation.getId());
+        jdbc.update(
+                "insert into last_meal_recommendation_item (recommendation_id, refresh_no, seq,"
+                        + " food_id, food_name, grams, kcal_per_100g, carb_per_100g,"
+                        + " protein_per_100g, fat_per_100g, created_at)"
+                        + " values (?, 0, 1, 10, '음식', 100, 100, 10, 10, 1, ?)",
+                recommendation.getId(),
+                LocalDateTime.of(2026, 10, 20, 17, 0));
         CoachingPlan plan =
                 planRepository.saveAndFlush(
                         CoachingPlan.byFormula(
@@ -192,6 +204,12 @@ class CoachingWithdrawalCleanupTest {
                             Integer.class,
                             memberId));
         }
+        counts.put(
+                "last_meal_recommendation_item",
+                jdbc.queryForObject(
+                        "select count(*) from last_meal_recommendation_item where recommendation_id = ?",
+                        Integer.class,
+                        recommendationIds.get(memberId)));
         return counts;
     }
 }

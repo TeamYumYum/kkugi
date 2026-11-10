@@ -27,6 +27,7 @@ public class LastMealRefreshPage {
     private int refreshNo;
 
     @Embedded private LastMealBasis basis;
+    @Embedded private LastMealDetails details = new LastMealDetails();
 
     @Embedded
     @AttributeOverrides({
@@ -72,6 +73,26 @@ public class LastMealRefreshPage {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    /** 조합 합계와 미달 정보를 장에 보관한다(S15P31E101-583). */
+    public static LastMealRefreshPage ofCombo(
+            Long recommendationId, int refreshNo, LastMealBasis basis, LastMealCombo combo) {
+        if (recommendationId == null
+                || recommendationId < 1
+                || refreshNo < 1
+                || basis == null
+                || basis.isGoalMet()
+                || combo == null)
+            throw new com.ssafy.kkugi.global.error.BusinessException(
+                    com.ssafy.kkugi.global.error.ErrorCode.INVALID_INPUT);
+        var page = new LastMealRefreshPage();
+        page.recommendationId = recommendationId;
+        page.refreshNo = refreshNo;
+        page.basis = basis;
+        page.item = combo.first();
+        page.details = new LastMealDetails(combo);
+        return page;
+    }
 
     /** 항목의 열량 범위를 확인하고 성공한 장을 만든다(S15P31E101-513 D1). */
     public LastMealRefreshPage(

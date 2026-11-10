@@ -14,12 +14,18 @@ class FcmLastMealNotifier implements LastMealNotifier {
 
     @Override
     public void notifyRecommendation(Long memberId, LocalDate date, String foodName) {
+        notifyRecommendation(memberId, date, foodName, false);
+    }
+
+    @Override
+    public void notifyRecommendation(
+            Long memberId, LocalDate date, String foodName, boolean lightDinner) {
         notifier.send(
                 memberId,
                 new PushMessage(
                         "LAST_MEAL:" + date,
                         "오늘의 마지막 끼니",
-                        foodName + " 어때요?",
+                        lightDinner ? "칼로리가 얼마 남지 않아 가벼운 음식을 추천해요" : foodName + " 어때요?",
                         Map.of("type", "LAST_MEAL", "date", date.toString())));
     }
 }

@@ -39,6 +39,8 @@ public class LastMealItem {
     @Column(name = "reason", length = 200)
     private String reason;
 
+    @jakarta.persistence.Transient private Integer count;
+
     /** 음식과 권장 양, 100g당 영양, 이유를 보관한다(REQ-COACH-08, S15P31E101-474). */
     public LastMealItem(
             Long foodId,
@@ -55,7 +57,6 @@ public class LastMealItem {
                 || foodName.isBlank()
                 || foodName.length() > 255
                 || grams < 1
-                || grams > 5000
                 || invalid(kcalPer100g)
                 || invalid(carbPer100g)
                 || invalid(proteinPer100g)
@@ -73,6 +74,13 @@ public class LastMealItem {
         this.proteinPer100g = proteinPer100g;
         this.fatPer100g = fatPer100g;
         this.reason = reason;
+    }
+
+    /** 달걀 개수와 업체 제품 한 개를 시점 값에 포함한다(S15P31E101-583). */
+    public LastMealItem withCount(Integer count) {
+        if (count != null && count < 1) throw new BusinessException(ErrorCode.INVALID_INPUT);
+        this.count = count;
+        return this;
     }
 
     private static boolean invalid(BigDecimal value) {

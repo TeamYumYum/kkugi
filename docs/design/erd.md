@@ -471,6 +471,22 @@ erDiagram
         int refresh_count "다시 추천 사용 횟수"
         datetime refresh_requested_at "진행 표시와 작업 구분"
         varchar last_refresh_result "마지막 다시 추천 결과"
+        boolean light_dinner "가벼운 저녁 여부(S15P31E101-583)"
+        boolean insufficient "미달 추천 여부"
+        decimal short_carb_g "목표 90%까지 모자라는 g(세 칸), 미달일 때만"
+    }
+    last_meal_recommendation ||--o{ last_meal_recommendation_item : "recommendation_id"
+    last_meal_recommendation_item {
+        bigint id PK
+        bigint recommendation_id FK
+        int refresh_no "배치 0, 다시 추천은 장 번호"
+        int seq "조합 안의 순서"
+        bigint food_id "음식의 시점 값 전체를 보관"
+        varchar food_name
+        int grams
+        int count "달걀·업체 제품만"
+        decimal kcal_per_100g
+        datetime created_at
     }
     last_meal_recommendation ||--o{ last_meal_refresh_page : "recommendation_id"
     last_meal_refresh_page {
@@ -484,6 +500,9 @@ erDiagram
         int grams
         decimal kcal_per_100g
         varchar reason
+        boolean light_dinner "추천 행과 같은 조합 표시 열"
+        boolean insufficient
+        decimal short_carb_g
         datetime created_at
     }
 
@@ -506,9 +525,14 @@ erDiagram
 부모 추천 ID와 다시 추천 번호가 유일하다. 장은 불변이므로 갱신 시각이 없다.
 장과 추천 사이에는 도메인 내부 외래 키가 있다. 탈퇴 시 장을 먼저 지운다.
 
+마지막 끼니 조합의 음식은 `last_meal_recommendation_item`에 저장한다(S15P31E101-583).
+배치 조합은 `refresh_no` 0, 다시 추천 장의 조합은 그 장의 번호다. `(recommendation_id, refresh_no, seq)`가 유일하다.
+추천 행과 장의 기존 단일 음식 열은 조합의 첫 음식으로 계속 채운다. 이전 앱이 쓰는 `food` 응답을 유지하기 위한 확장이며, 열 삭제는 Android 조합 표시(S15P31E101-584) 배포 뒤 후속이다.
+항목 행도 부모 추천을 외래 키로 참조한다. 탈퇴 시 항목, 장, 추천 순서로 지운다.
+
 - 운동 소모 kcal는 저장하지 않고 조회 시점에 Workout 공개 조회 또는 이벤트 수신 값으로 계산한다 (가정, 미결).
 - RAG 채팅 이력 테이블은 RAG 스토리에서 결정한다.
-- 회원이 탈퇴하면(`MemberWithdrawn`) `program`, `daily_goal`, `weight_record`, `weekly_workout_goal`, `weekly_workout_judgment`, `weekly_report`(S15P31E101-460), `last_meal_recommendation`(S15P31E101-474), `last_meal_refresh_page`(S15P31E101-513), `plan_adjustment`(S15P31E101-497)에서 그 회원의 행을 모두 지운다. 아홉 테이블 가운데 외래 키는 `last_meal_refresh_page`가 부모 추천을 참조하는 하나뿐이다. 그래서 장을 부모보다 먼저 지운다. 장에는 `member_id`가 없으므로 부모 추천 ID로 지운다. 나머지 테이블은 모두 `member_id`로 시작하는 키가 있어 삭제가 인덱스로 그 회원의 범위만 찾는다. 다만 MySQL REPEATABLE READ에서는 삭제가 그 범위의 앞뒤 간격도 잠그므로, ID가 바로 이웃한 회원의 새 행 삽입이 삭제가 커밋될 때까지 잠깐 기다릴 수 있다(Q-NF-04, S15P31E101-285, [모델 문서](./models/coaching.md) 3장).
+- 회원이 탈퇴하면(`MemberWithdrawn`) `program`, `daily_goal`, `weight_record`, `weekly_workout_goal`, `weekly_workout_judgment`, `weekly_report`(S15P31E101-460), `last_meal_recommendation`(S15P31E101-474), `last_meal_refresh_page`(S15P31E101-513), `last_meal_recommendation_item`(S15P31E101-583), `plan_adjustment`(S15P31E101-497)에서 그 회원의 행을 모두 지운다. 열 테이블 가운데 외래 키는 `last_meal_refresh_page`와 `last_meal_recommendation_item`이 부모 추천을 참조하는 둘이다. 그래서 항목과 장을 부모보다 먼저 지운다. 두 테이블에는 `member_id`가 없으므로 부모 추천 ID로 지운다. 나머지 테이블은 모두 `member_id`로 시작하는 키가 있어 삭제가 인덱스로 그 회원의 범위만 찾는다. 다만 MySQL REPEATABLE READ에서는 삭제가 그 범위의 앞뒤 간격도 잠그므로, ID가 바로 이웃한 회원의 새 행 삽입이 삭제가 커밋될 때까지 잠깐 기다릴 수 있다(Q-NF-04, S15P31E101-285, [모델 문서](./models/coaching.md) 3장).
 
 ## 6. Growth
 

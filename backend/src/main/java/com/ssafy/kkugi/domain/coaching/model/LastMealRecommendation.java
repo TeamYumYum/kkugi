@@ -52,6 +52,8 @@ public class LastMealRecommendation {
 
     @Embedded private LastMealBasis basis;
     @Embedded private LastMealItem item;
+    @Embedded private LastMealDetails details = new LastMealDetails();
+    @jakarta.persistence.Transient private LastMealCombo combo;
 
     @Column(name = "attempt_count", nullable = false)
     private int attemptCount;
@@ -145,6 +147,31 @@ public class LastMealRecommendation {
         result.item = item;
         result.status = LastMealRecommendationStatus.RECOMMENDED;
         return result;
+    }
+
+    /** 조합 합계로 검사하고 기존 단일 열에는 첫 음식을 채운다(S15P31E101-583). */
+    public static LastMealRecommendation recommendedCombo(
+            Long memberId, LocalDate date, LastMealBasis basis, LastMealCombo combo) {
+        var result = new LastMealRecommendation(memberId, date, basis);
+        result.applyCombo(combo);
+        result.status = LastMealRecommendationStatus.RECOMMENDED;
+        return result;
+    }
+
+    private void applyCombo(LastMealCombo combo) {
+        if (basis.isGoalMet() || combo == null) invalid();
+        this.combo = combo;
+        this.item = combo.first();
+        this.details = new LastMealDetails(combo);
+    }
+
+    /** 재시도에서도 조합과 표시 값을 함께 확정한다(S15P31E101-583). */
+    public void recommendComboOnRetry(LastMealCombo combo, LocalDateTime now) {
+        requireRetry(now);
+        applyCombo(combo);
+        this.attemptCount++;
+        this.status = LastMealRecommendationStatus.RECOMMENDED;
+        this.nextAttemptAt = null;
     }
 
     /** 첫 실패를 기록하고 다음 시도를 예약한다(REQ-COACH-08, S15P31E101-474). */

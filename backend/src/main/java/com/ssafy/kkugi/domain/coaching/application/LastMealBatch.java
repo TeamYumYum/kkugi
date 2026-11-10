@@ -68,16 +68,16 @@ public class LastMealBatch {
         LastMealRecommendation result;
         if (basis.isGoalMet()) result = LastMealRecommendation.goalMet(memberId, date, basis);
         else {
-            LastMealItem item =
-                    calculator.suggest(basis, plan.getCalcInput().healthGoal(), Set.of()).item();
+            LastMealCombo combo =
+                    calculator.suggest(basis, plan.getCalcInput().healthGoal(), Set.of()).combo();
             result =
-                    item == null
+                    combo == null
                             ? LastMealRecommendation.firstAttemptFailed(
                                     memberId,
                                     date,
                                     basis,
                                     startedAt.plus(properties.retryInterval()))
-                            : LastMealRecommendation.recommended(memberId, date, basis, item);
+                            : LastMealRecommendation.recommendedCombo(memberId, date, basis, combo);
         }
         try {
             writer.create(result);
@@ -96,11 +96,11 @@ public class LastMealBatch {
         var prepared = writer.prepareRetry(memberId, date);
         if (prepared.isEmpty()) return;
         LastMealWriter.Retry retry = prepared.get();
-        writer.finishRetry(
+        writer.finishRetryCombo(
                 retry,
                 calculator
                         .suggest(retry.basis(), plan.get().getCalcInput().healthGoal(), Set.of())
-                        .item());
+                        .combo());
     }
 
     private void isolated(long memberId, Runnable action) {

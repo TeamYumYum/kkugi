@@ -17,9 +17,7 @@ import org.springframework.web.client.RestClient;
 class FastApiLastMealSuggesterTest {
     private MockRestServiceServer server;
     private FastApiLastMealSuggester client;
-    private static final Request REQUEST =
-            FakeLastMealSuggesterTest.request(
-                    List.of(FakeLastMealSuggesterTest.candidate(10, 150)));
+    private static final Request REQUEST = FakeLastMealSuggesterTest.request();
 
     @BeforeEach
     void setup() {
@@ -33,34 +31,37 @@ class FastApiLastMealSuggesterTest {
     }
 
     @Test
-    void successUsesExactSnakeCaseAndIntegerBounds() {
-        server.expect(requestTo("http://ai.test/ai/last-meal"))
-                .andExpect(method(HttpMethod.POST))
-                .andExpect(
-                        content()
-                                .json(
-                                        """
-                    {"deficient_nutrients":["PROTEIN"],"kcal_min":201,"kcal_max":600,"health_goal":"MAINTAIN",
-                     "candidates":[{"food_id":10,"name":"음식","kcal_per_100g":200,
-                     "carbohydrate_g_per_100g":20,"protein_g_per_100g":10,"fat_g_per_100g":5,"serving_grams":150}]}
+    void sendsOnlyServerOptionsAndAcceptsIdOrNull() {
+        for (String id : new String[] {"\"1\"", "null"}) {
+            server.reset();
+            server.expect(requestTo("http://ai.test/ai/last-meal"))
+                    .andExpect(method(HttpMethod.POST))
+                    .andExpect(
+                            content()
+                                    .json(
+                                            """
+                    {"deficient_nutrients":["PROTEIN"],"health_goal":"MAINTAIN","light_dinner":false,
+                     "options":[{"option_id":"1","kcal":300,"foods":[{"name":"음식","grams":150,"count":null}]}]}
                     """,
-                                        true))
-                .andExpect(
-                        content().string(org.hamcrest.Matchers.containsString("\"kcal_min\":201")))
-                .andExpect(
-                        content()
-                                .string(
-                                        org.hamcrest.Matchers.not(
-                                                org.hamcrest.Matchers.containsString("201.0"))))
+                                            true))
+                    .andRespond(
+                            withSuccess(
+                                    "{\"option_id\":" + id + ",\"model\":\"claude\"}",
+                                    MediaType.APPLICATION_JSON));
+            assertThat(client.suggest(REQUEST))
+                    .isEqualTo(new Suggested(id.equals("null") ? null : "1", "claude"));
+            server.verify();
+        }
+    }
+
+    @Test
+    void rejectsUnknownOption() {
+        server.expect(requestTo("http://ai.test/ai/last-meal"))
                 .andRespond(
                         withSuccess(
-                                """
-                    {"food_id":10,"grams":150,"reason":"영양을 채워 봐요.","model":"claude"}
-                    """,
+                                "{\"option_id\":\"99\",\"model\":\"claude\"}",
                                 MediaType.APPLICATION_JSON));
-        assertThat(client.suggest(REQUEST))
-                .isEqualTo(new Suggested(10, 150, "영양을 채워 봐요.", "claude"));
-        server.verify();
+        assertThat(client.suggest(REQUEST)).isEqualTo(new Failed(Failure.INVALID_RESPONSE));
     }
 
     @Test

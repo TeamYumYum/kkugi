@@ -65,6 +65,7 @@
   - `uk_weekly_report_member_id_week_start_date`
   - `uk_last_meal_recommendation_member_id_recommendation_date`
   - `uk_last_meal_refresh_page_recommendation_id_refresh_no`
+  - `uk_last_meal_item_recommendation_refresh_seq`(예외: 규칙대로 쓰면 65자로 MySQL 64자 제한을 넘어 줄였다. S15P31E101-583)
   - `uk_xp_log_source_type_source_id`
   - `uk_member_badge_member_id_badge_id`
   - `uk_correction_review_photo_recognition_id`
@@ -137,3 +138,10 @@
 외래 키 이름은 `fk_last_meal_refresh_page_last_meal_recommendation`이다. 삭제 시 cascade를 쓰지 않는다.
 회원 탈퇴 시 장을 먼저 지운다. 유일 키의 첫 열로 부모별 장 조회와 삭제를 수행한다.
 장은 바꾸지 않으므로 `updated_at`이 없다. 코드 롤백 시 추가한 열과 장 데이터는 남긴다.
+
+## 마지막 끼니 조합 추천의 확장
+
+`V202611091500__coaching_create_last_meal_recommendation_item.sql`은 조합 항목 테이블을 만들고, 추천과 장에 `light_dinner`, `insufficient`, `short_carb_g`, `short_protein_g`, `short_fat_g`를 더한다(S15P31E101-583).
+새 불리언 열은 기본 FALSE이고 미달 g 열은 null을 허용한다. 기존 단일 음식 열은 그대로 두고 첫 음식으로 채운다. 이전 서버와 이전 앱이 그대로 동작하는 확장이다.
+`recommendation_id`는 장과 같은 이유로 `{참조 테이블}_id` 규칙의 예외다. 외래 키 이름은 `fk_last_meal_recommendation_item_last_meal_recommendation`이고 cascade를 쓰지 않는다.
+항목은 바꾸지 않으므로 `updated_at`이 없다. 단일 음식 열 삭제는 Android 조합 표시 배포 뒤 별도 수축 마이그레이션에서 한다.

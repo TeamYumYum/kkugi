@@ -249,7 +249,7 @@ class DefaultHomeRepositoryTest {
             val clock = Clock.fixed(Instant.parse("2026-11-03T15:30:00Z"), ZoneOffset.UTC)
             val coaching = FakeCoachingService { error("daily summary is not called") }
             val repository = DefaultHomeRepository(FakeGrowthService { error("growth is not called") }, coaching, clock)
-            val food = """{"foodId":42,"foodName":"김밥","grams":250,
+            val food = """{"foodId":42,"foodName":"김밥","grams":250,"count":null,
             "nutrition":{"kcal":350,"carbohydrateG":50.0,"proteinG":12.5,"fatG":10.0},
             "nutritionPer100g":{"kcal":140.0,"carbohydrateG":20.0,"proteinG":5.0,"fatG":4.0}}"""
             for (status in LastMealStatus.entries) {
@@ -258,6 +258,7 @@ class DefaultHomeRepositoryTest {
                     coaching.lastMealBody = """{"success":true,"data":{"status":"$status","hidden":$hidden,
                     "food":${if (hasFood) food else "null"},"reason":${if (hasFood) "\"부족한 영양 보충\"" else "null"},
                     "basis":null,"asOf":"2026-11-04T00:30:00+09:00",
+                    "foods":${if (hasFood) "[$food]" else "[]"},"lightDinner":false,"shortfalls":[],"insufficient":false,
                     "pages":[],"refreshRemaining":2,"refreshing":false},"error":null}"""
                     val result = repository.loadLastMeal()
                     assertEquals(status, result.status)

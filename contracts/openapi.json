@@ -3998,6 +3998,11 @@
             "format" : "int32",
             "description" : "권장 양(g)"
           },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "명확한 개수. 해당 없으면 null"
+          },
           "nutrition" : {
             "$ref" : "#/components/schemas/NutritionResponse",
             "description" : "권장 양의 영양"
@@ -4007,14 +4012,14 @@
             "description" : "저장된 100g당 영양"
           }
         },
-        "required" : [ "foodId", "foodName", "grams", "nutrition", "nutritionPer100g" ]
+        "required" : [ "count", "foodId", "foodName", "grams", "nutrition", "nutritionPer100g" ]
       },
       "LastMealPage" : {
         "type" : "object",
         "properties" : {
           "food" : {
             "$ref" : "#/components/schemas/LastMealFood",
-            "description" : "장에 저장한 음식과 영양"
+            "description" : "장에 저장한 첫 음식과 영양. foods로 대체 예정"
           },
           "reason" : {
             "type" : "string",
@@ -4028,9 +4033,31 @@
             "type" : "string",
             "format" : "date-time",
             "description" : "장을 만든 한국 시각. 배치 장은 추천 행 생성 시각"
+          },
+          "foods" : {
+            "type" : "array",
+            "description" : "장에 저장한 음식 목록",
+            "items" : {
+              "$ref" : "#/components/schemas/LastMealFood"
+            }
+          },
+          "lightDinner" : {
+            "type" : "boolean",
+            "description" : "가벼운 저녁 여부"
+          },
+          "shortfalls" : {
+            "type" : "array",
+            "description" : "목표 90%까지 모자라는 영양소",
+            "items" : {
+              "$ref" : "#/components/schemas/LastMealShortfall"
+            }
+          },
+          "insufficient" : {
+            "type" : "boolean",
+            "description" : "미달 추천 여부"
           }
         },
-        "required" : [ "basis", "createdAt", "food", "reason" ]
+        "required" : [ "basis", "createdAt", "food", "foods", "insufficient", "lightDinner", "reason", "shortfalls" ]
       },
       "LastMealRecommendationResponse" : {
         "type" : "object",
@@ -4050,7 +4077,7 @@
             }, {
               "type" : "null"
             } ],
-            "description" : "추천 음식. 음식이 없으면 null"
+            "description" : "추천 첫 음식. foods로 대체 예정. 음식이 없으면 null"
           },
           "reason" : {
             "type" : [ "string", "null" ],
@@ -4094,9 +4121,46 @@
             "type" : [ "string", "null" ],
             "description" : "조회 시점 막힌 이유. 행이 없으면 null",
             "enum" : [ "NOT_TODAY", "NO_REMAINING", "GOAL_MET", "OVER_LIMIT" ]
+          },
+          "foods" : {
+            "type" : "array",
+            "description" : "추천 음식 목록",
+            "items" : {
+              "$ref" : "#/components/schemas/LastMealFood"
+            }
+          },
+          "lightDinner" : {
+            "type" : "boolean",
+            "description" : "가벼운 저녁 여부"
+          },
+          "shortfalls" : {
+            "type" : "array",
+            "description" : "목표 90%까지 모자라는 영양소",
+            "items" : {
+              "$ref" : "#/components/schemas/LastMealShortfall"
+            }
+          },
+          "insufficient" : {
+            "type" : "boolean",
+            "description" : "미달 추천 여부. 기준을 맞추는 구성이 없어 가장 가까운 구성을 추천했으면 true다. 열량만 모자라면 shortfalls는 비어 있다"
           }
         },
-        "required" : [ "asOf", "basis", "food", "hidden", "lastRefreshResult", "pages", "reason", "refreshBlockedReason", "refreshRemaining", "refreshing", "status" ]
+        "required" : [ "asOf", "basis", "food", "foods", "hidden", "insufficient", "lastRefreshResult", "lightDinner", "pages", "reason", "refreshBlockedReason", "refreshRemaining", "refreshing", "shortfalls", "status" ]
+      },
+      "LastMealShortfall" : {
+        "type" : "object",
+        "properties" : {
+          "nutrient" : {
+            "type" : "string",
+            "description" : "미달 영양소",
+            "enum" : [ "CARBOHYDRATE", "PROTEIN", "FAT" ]
+          },
+          "grams" : {
+            "type" : "number",
+            "description" : "목표 90%까지 모자라는 g"
+          }
+        },
+        "required" : [ "grams", "nutrient" ]
       },
       "ApiResponseMealPhotoRecognitionResponse" : {
         "type" : "object",

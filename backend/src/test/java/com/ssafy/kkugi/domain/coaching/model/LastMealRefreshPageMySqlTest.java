@@ -16,12 +16,14 @@ class LastMealRefreshPageMySqlTest {
     @Test
     void migrationMatchesEntitiesAndPersistsPagesWithUniqueKeyAndForeignKey() throws Exception {
         String url = System.getenv("KKUGI_REFRESH_MYSQL_URL");
-        String password = System.getenv("KKUGI_REFRESH_MYSQL_PASSWORD");
+        String password =
+                Optional.ofNullable(System.getenv("KKUGI_REFRESH_MYSQL_PASSWORD")).orElse("");
         try (var c = DriverManager.getConnection(url, "root", password)) {
             for (String file :
                     List.of(
                             "V202611031300__coaching_create_last_meal_recommendation.sql",
-                            "V202611041200__coaching_create_last_meal_refresh_page.sql")) {
+                            "V202611041200__coaching_create_last_meal_refresh_page.sql",
+                            "V202611091500__coaching_create_last_meal_recommendation_item.sql")) {
                 String sql =
                         Files.readString(Path.of("src/main/resources/db/migration", file))
                                 .replaceAll("(?m)^--.*$", "");
@@ -36,7 +38,7 @@ class LastMealRefreshPageMySqlTest {
                             st.executeQuery(
                                     "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='last_meal_refresh_page' AND is_nullable='YES'")) {
                 rs.next();
-                assertThat(rs.getInt(1)).isZero();
+                assertThat(rs.getInt(1)).isEqualTo(3);
             }
             try (var st = c.createStatement();
                     var rs =
@@ -49,7 +51,8 @@ class LastMealRefreshPageMySqlTest {
         var cfg =
                 new Configuration()
                         .addAnnotatedClass(LastMealRecommendation.class)
-                        .addAnnotatedClass(LastMealRefreshPage.class);
+                        .addAnnotatedClass(LastMealRefreshPage.class)
+                        .addAnnotatedClass(LastMealRecommendationItem.class);
         cfg.setProperty("hibernate.connection.url", url)
                 .setProperty("hibernate.connection.username", "root")
                 .setProperty("hibernate.connection.password", password)
@@ -90,6 +93,8 @@ class LastMealRefreshPageMySqlTest {
                 r.finishRefresh(
                         now, LastMealRefreshResult.SUGGESTED, now, java.time.Duration.ofMinutes(2));
                 session.persist(new LastMealRefreshPage(id, 1, basis, item));
+                session.persist(new LastMealRecommendationItem(id, 0, 0, item));
+                session.persist(new LastMealRecommendationItem(id, 1, 0, item.withCount(2)));
                 tx.commit();
             }
             try (var session = factory.openSession()) {
@@ -105,6 +110,36 @@ class LastMealRefreshPageMySqlTest {
                 assertThat(page.getBasis().getIntakeKcal()).isEqualTo(1600);
                 assertThat(page.getItem().getFoodName()).isEqualTo("음식");
                 assertThat(page.getCreatedAt()).isNotNull();
+                var items =
+                        session.createQuery(
+                                        "from LastMealRecommendationItem where recommendationId=:id order by refreshNo, seq",
+                                        LastMealRecommendationItem.class)
+                                .setParameter("id", id)
+                                .list();
+                assertThat(items).hasSize(2);
+                assertThat(items.get(1).getCount()).isEqualTo(2);
+            }
+            try (var session = factory.openSession()) {
+                var tx = session.beginTransaction();
+                assertThatThrownBy(
+                                () -> {
+                                    session.persist(new LastMealRecommendationItem(id, 0, 0, item));
+                                    session.flush();
+                                })
+                        .isInstanceOf(org.hibernate.exception.ConstraintViolationException.class);
+                tx.rollback();
+            }
+            try (var session = factory.openSession()) {
+                var tx = session.beginTransaction();
+                assertThatThrownBy(
+                                () -> {
+                                    session.persist(
+                                            new LastMealRecommendationItem(
+                                                    Long.MAX_VALUE, 0, 0, item));
+                                    session.flush();
+                                })
+                        .isInstanceOf(org.hibernate.exception.ConstraintViolationException.class);
+                tx.rollback();
             }
             try (var session = factory.openSession()) {
                 var tx = session.beginTransaction();
@@ -118,6 +153,10 @@ class LastMealRefreshPageMySqlTest {
             }
             try (var session = factory.openSession()) {
                 var tx = session.beginTransaction();
+                session.createMutationQuery(
+                                "delete from LastMealRecommendationItem where recommendationId=:id")
+                        .setParameter("id", id)
+                        .executeUpdate();
                 session.createMutationQuery(
                                 "delete from LastMealRefreshPage where recommendationId=:id")
                         .setParameter("id", id)

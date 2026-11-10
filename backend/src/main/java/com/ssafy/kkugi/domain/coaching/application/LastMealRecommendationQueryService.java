@@ -21,6 +21,7 @@ public class LastMealRecommendationQueryService {
     private final LastMealCalculator calculator;
     private final LastMealProperties properties;
     private final CoachingToday today;
+    private final LastMealComboStore combos;
 
     /** 기존 필드는 배치 추천으로 유지한다(S15P31E101-513 D9). */
     @Transactional(readOnly = true)
@@ -43,14 +44,23 @@ public class LastMealRecommendationQueryService {
                     null);
         var r = found.get();
         var resultPages = new ArrayList<LastMealView.Page>();
+        var stored = combos.find(r.getId());
+        var batchCombo = combo(stored.get(0), r.getItem(), r.getDetails());
         if (r.getItem() != null)
-            resultPages.add(new LastMealView.Page(r.getItem(), r.getBasis(), r.getCreatedAt()));
+            resultPages.add(
+                    new LastMealView.Page(r.getItem(), r.getBasis(), r.getCreatedAt(), batchCombo));
         pages.findByRecommendationIdOrderByCreatedAtAscRefreshNoAsc(r.getId())
                 .forEach(
                         p ->
                                 resultPages.add(
                                         new LastMealView.Page(
-                                                p.getItem(), p.getBasis(), p.getCreatedAt())));
+                                                p.getItem(),
+                                                p.getBasis(),
+                                                p.getCreatedAt(),
+                                                combo(
+                                                        stored.get(p.getRefreshNo()),
+                                                        p.getItem(),
+                                                        p.getDetails()))));
         boolean refreshing = r.refreshing(asOf.toLocalDateTime(), properties.refreshTimeout());
         var result =
                 r.getRefreshRequestedAt() != null && !refreshing
@@ -82,6 +92,17 @@ public class LastMealRecommendationQueryService {
                 remaining,
                 refreshing,
                 result,
-                blocked);
+                blocked,
+                batchCombo);
+    }
+
+    private static LastMealCombo combo(
+            List<LastMealItem> stored, LastMealItem first, LastMealDetails details) {
+        if (first == null) return null;
+        return new LastMealCombo(
+                stored == null || stored.isEmpty() ? List.of(first) : stored,
+                details != null && details.isLightDinner(),
+                details == null ? Map.of() : details.shortfalls(),
+                details != null && details.isInsufficient());
     }
 }

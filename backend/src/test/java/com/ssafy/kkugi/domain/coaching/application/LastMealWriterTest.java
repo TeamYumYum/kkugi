@@ -26,7 +26,15 @@ class LastMealWriterTest {
                 new CoachingToday(
                         Clock.fixed(
                                 now.atZone(ZoneId.of("Asia/Seoul")).toInstant(), ZoneOffset.UTC));
-        var writer = new LastMealWriter(goals, recommendations, meals, notifier, properties, today);
+        var writer =
+                new LastMealWriter(
+                        goals,
+                        recommendations,
+                        meals,
+                        notifier,
+                        properties,
+                        today,
+                        mock(LastMealComboStore.class));
         var basis =
                 new LastMealBasis(
                         new BigDecimal("2000"),
@@ -54,7 +62,7 @@ class LastMealWriterTest {
         writer.create(recommendation);
         verify(recommendations, times(2)).saveAndFlush(recommendation);
         verify(recommendation, times(2)).markNotified(now);
-        verify(notifier, times(1)).notifyRecommendation(1L, date, "추천 음식");
+        verify(notifier, times(1)).notifyRecommendation(1L, date, "추천 음식", false);
         assertThat(recommendation.getNotifiedAt()).isEqualTo(now);
     }
 }

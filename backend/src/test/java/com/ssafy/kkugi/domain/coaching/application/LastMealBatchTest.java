@@ -5,11 +5,9 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 import static org.mockito.Mockito.atLeastOnce;
-import static org.mockito.Mockito.never;
 
 import com.ssafy.kkugi.domain.coaching.model.*;
 import com.ssafy.kkugi.domain.meal.application.*;
-import com.ssafy.kkugi.domain.meal.application.Macro;
 import com.ssafy.kkugi.global.properties.LastMealProperties;
 import java.math.BigDecimal;
 import java.time.*;
@@ -30,6 +28,7 @@ class LastMealBatchTest {
     private static final LocalDate DATE = LocalDate.of(2026, 11, 3);
     @Autowired LastMealBatch batch;
     @Autowired LastMealWriter writer;
+    @Autowired LastMealRecommendationItemRepository comboItems;
     @Autowired LastMealRecommendationRepository recommendations;
     @Autowired DailyGoalRepository goals;
     @MockitoBean CoachingPlanRepository plans;
@@ -44,6 +43,7 @@ class LastMealBatchTest {
 
     @BeforeEach
     void setup() {
+        comboItems.deleteAll();
         recommendations.deleteAll();
         goals.deleteAll();
         at("17:00");
@@ -74,18 +74,17 @@ class LastMealBatchTest {
         when(dailyGoals.find(1L, DATE)).thenReturn(Optional.of(goal));
         intake(1600);
         var food =
-                new FoodNutritionView(
+                new LastMealFoodView(
                         10L,
+                        "D101-004160000-0001",
                         "추천 음식",
                         new BigDecimal("200"),
-                        new BigDecimal("20"),
-                        new BigDecimal("10"),
-                        new BigDecimal("5"),
-                        100);
-        when(foods.recommendationCandidates(anySet(), eq(30), anyInt())).thenReturn(List.of(food));
-        when(foods.balancedCandidates(any(), any(), any(), eq(30), anyInt()))
-                .thenReturn(List.of(food));
-        when(foods.findActiveFoods(List.of(10L))).thenReturn(List.of(food));
+                        new BigDecimal("200"),
+                        new BigDecimal("150"),
+                        new BigDecimal("70"),
+                        100,
+                        true);
+        when(foods.findActiveFoodsBySourceIds(anyCollection())).thenReturn(List.of(food));
         success(100);
     }
 
@@ -118,8 +117,7 @@ class LastMealBatchTest {
                                             TransactionSynchronizationManager
                                                     .isActualTransactionActive())
                                     .isFalse();
-                            return new LastMealSuggester.Suggested(
-                                    10L, grams, "영양을 채워 봐요.", "test");
+                            return new LastMealSuggester.Suggested("1", "test");
                         });
     }
 
@@ -199,7 +197,7 @@ class LastMealBatchTest {
         assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.RECOMMENDED);
         assertThat(recommendations.count()).isEqualTo(1);
         assertThat(saved().getNotifiedAt()).isEqualTo(DATE.atTime(17, 0));
-        verify(notifier, times(1)).notifyRecommendation(1L, DATE, "추천 음식");
+        verify(notifier, times(1)).notifyRecommendation(1L, DATE, "추천 음식", false);
         verify(suggester, times(1)).suggest(any());
     }
 
@@ -227,39 +225,31 @@ class LastMealBatchTest {
     }
 
     @Test
-    void adjustsGrams() {
-        success(400);
+    void serverKeepsBrandedServing() {
         batch.run();
-        assertThat(saved().getItem().getGrams()).isEqualTo(300);
-        assertThat(saved().getItem().kcal()).isEqualTo(600);
-        verify(foods).balancedCandidates(any(), any(), any(), eq(30), eq(50));
+        assertThat(saved().getItem().getGrams()).isEqualTo(100);
+        assertThat(saved().getItem().kcal()).isEqualTo(200);
+        verify(foods).findActiveFoodsBySourceIds(anyCollection());
     }
 
     @Test
-    void allMacrosDeficient_usesTargetRatioCandidates() {
+    void allMacrosDeficient_passesFocusToOptionSelector() {
         batch.run();
-        verify(foods)
-                .balancedCandidates(
-                        argThat(v -> v.compareTo(new BigDecimal("40")) == 0),
-                        argThat(v -> v.compareTo(new BigDecimal("30")) == 0),
-                        argThat(v -> v.compareTo(new BigDecimal("30")) == 0),
-                        eq(30),
-                        eq(50));
-        verify(foods, never()).recommendationCandidates(anySet(), anyInt(), anyInt());
+        verify(suggester).suggest(argThat(r -> r.deficientNutrients().size() == 3));
     }
 
     @Test
-    void someMacrosDeficient_usesFocusedCandidates() {
+    void someMacrosDeficient_passesOnlyDeficientFocus() {
         intake(1600, new BigDecimal("1000"), BigDecimal.ZERO, new BigDecimal("1000"));
         batch.run();
-        verify(foods).recommendationCandidates(eq(Set.of(Macro.PROTEIN)), eq(30), eq(50));
-        verify(foods, never()).balancedCandidates(any(), any(), any(), anyInt(), anyInt());
+        verify(suggester)
+                .suggest(
+                        argThat(r -> r.deficientNutrients().equals(Set.of(LastMealMacro.PROTEIN))));
     }
 
     @Test
     void rejectsFoodOutsideCandidates() {
-        when(suggester.suggest(any()))
-                .thenReturn(new LastMealSuggester.Suggested(99, 100, "이유", "test"));
+        when(suggester.suggest(any())).thenReturn(new LastMealSuggester.Suggested("99", "test"));
         batch.run();
         assertThat(saved().getStatus()).isEqualTo(LastMealRecommendationStatus.RETRY_PENDING);
         assertThat(saved().getNextAttemptAt()).isEqualTo(DATE.atTime(17, 10));
@@ -282,12 +272,10 @@ class LastMealBatchTest {
         assertThat(saved().getBasis().getIntakeKcal()).isEqualTo(1600);
         var requests = org.mockito.ArgumentCaptor.forClass(LastMealSuggester.Request.class);
         verify(suggester, times(2)).suggest(requests.capture());
-        var firstRange = requests.getAllValues().getFirst().kcalRange();
-        var retryRange = requests.getAllValues().get(1).kcalRange();
-        assertThat(retryRange.lower()).isEqualByComparingTo(firstRange.lower());
-        assertThat(retryRange.upper()).isEqualByComparingTo(firstRange.upper());
+        assertThat(requests.getAllValues().get(1).options())
+                .isEqualTo(requests.getAllValues().getFirst().options());
         verify(meals, times(1)).dailyNutritionTotals(1L, DATE, DATE);
-        verify(notifier, times(1)).notifyRecommendation(1L, DATE, "추천 음식");
+        verify(notifier, times(1)).notifyRecommendation(1L, DATE, "추천 음식", false);
     }
 
     @Test
@@ -421,24 +409,35 @@ class LastMealBatchTest {
         verifyNoInteractions(notifier);
     }
 
-    @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.CsvSource({"3000,115", "3001,116"})
-    void largeMealRaisesCandidateMinimumDensity(int targetKcal, int expectedMinimum) {
-        // 최소 열량 밀도 계산만 본다. 남은 열량 상한은 넉넉히 둔다
+    @Test
+    void largeMealUsesRoleCandidatesWithoutDensityFilter() {
+        // 조합 계산은 역할 표의 후보만 쓰고, 이전의 열량 밀도 후보 조회는 부르지 않는다(리뷰 U8)
         when(properties.maxRemainingKcal()).thenReturn(5000);
-        when(plan.getTargetKcal()).thenReturn(BigDecimal.valueOf(targetKcal));
+        when(plan.getTargetKcal()).thenReturn(BigDecimal.valueOf(3000));
         var goal = goals.findByMemberIdAndGoalDate(1L, DATE).orElseThrow();
         goal.retarget(plan);
         goals.saveAndFlush(goal);
         when(dailyGoals.find(1L, DATE)).thenReturn(Optional.of(goal));
         intake(400);
         batch.run();
-        verify(foods).balancedCandidates(any(), any(), any(), eq(30), eq(expectedMinimum));
+        verify(foods).findActiveFoodsBySourceIds(anyCollection());
+        verify(foods, org.mockito.Mockito.never())
+                .recommendationCandidates(
+                        any(),
+                        org.mockito.ArgumentMatchers.anyInt(),
+                        org.mockito.ArgumentMatchers.anyInt());
+        verify(foods, org.mockito.Mockito.never())
+                .balancedCandidates(
+                        any(),
+                        any(),
+                        any(),
+                        org.mockito.ArgumentMatchers.anyInt(),
+                        org.mockito.ArgumentMatchers.anyInt());
     }
 
     @Test
     void failureLogsStackTrace(org.springframework.boot.test.system.CapturedOutput output) {
-        when(foods.balancedCandidates(any(), any(), any(), eq(30), anyInt()))
+        when(foods.findActiveFoodsBySourceIds(anyCollection()))
                 .thenThrow(new IllegalStateException("batch test failure"));
         batch.run();
         assertThat(output)

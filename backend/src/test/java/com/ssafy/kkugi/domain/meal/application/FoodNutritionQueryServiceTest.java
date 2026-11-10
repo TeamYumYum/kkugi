@@ -22,6 +22,39 @@ class FoodNutritionQueryServiceTest {
     @Autowired private FoodRepository repository;
 
     @Test
+    void sourceIdsReturnOnlyActiveFoodsWithServingAndBrand() {
+        var nutrition =
+                new NutritionPer100g(
+                        new BigDecimal("120"), new BigDecimal("10"),
+                        new BigDecimal("15"), new BigDecimal("2"));
+        String prefix = UUID.randomUUID().toString().substring(0, 20);
+        Food branded =
+                repository.save(new Food(prefix + "-b", "업체 음식", nutrition, 200, true, "업체"));
+        Food plain = repository.save(new Food(prefix + "-a", "일반 음식", nutrition, null, true));
+        Food inactive = repository.save(new Food(prefix + "-c", "제공 중단", nutrition, 100, false));
+        var result =
+                service.findActiveFoodsBySourceIds(
+                        List.of(
+                                branded.getSourceId(),
+                                plain.getSourceId(),
+                                inactive.getSourceId(),
+                                "missing"));
+        assertThat(result)
+                .extracting(LastMealFoodView::sourceId)
+                .containsExactly(plain.getSourceId(), branded.getSourceId());
+        assertThat(result.getFirst().id()).isEqualTo(plain.getId());
+        assertThat(result.getFirst().servingGrams()).isNull();
+        assertThat(result.getFirst().branded()).isFalse();
+        assertThat(result.getLast().branded()).isTrue();
+        assertThat(result.getLast().servingGrams()).isEqualTo(200);
+        assertThat(result.getLast().kcal()).isEqualByComparingTo("120");
+        assertThat(result.getLast().carbohydrateG()).isEqualByComparingTo("10");
+        assertThat(result.getLast().proteinG()).isEqualByComparingTo("15");
+        assertThat(result.getLast().fatG()).isEqualByComparingTo("2");
+        assertThat(service.findActiveFoodsBySourceIds(List.of())).isEmpty();
+    }
+
+    @Test
     void findActiveFoods_skipsInactiveAndMissing() {
         Food active = save(100, 20, 10, 5, 150, true);
         Food inactive = save(100, 20, 10, 5, null, false);
