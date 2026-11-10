@@ -4,6 +4,7 @@ import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.apiCall
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
+import com.nyamnyam.core.network.service.MemberNotificationService
 import com.nyamnyam.core.network.service.WeeklyReportService
 import com.nyamnyam.feature.home.data.model.HomeBadge
 import com.nyamnyam.feature.home.data.model.HomeDietWeek
@@ -31,6 +32,7 @@ import javax.inject.Inject
  * 실패는 모두 `ApiException`으로 던진다. 연결 실패는 `apiCall`이 `ApiException.NETWORK`로 바꾼다.
  *
  * @param weeklyReportService 지난주 리포트 링크의 주 시작일을 읽는다. null이면 링크를 두지 않는다(테스트용)
+ * @param notificationService 종 아이콘의 안 읽은 알림 수를 읽는다. null이면 0이다(테스트용, S15P31E101-615)
  * @param clock 받은 시각([HomeStreaks.loadedAt], [TodayCalorie.loadedAt])과 칼로리 요약의 한국 시간 오늘을 정한다. 테스트가 고정한다
  */
 class DefaultHomeRepository internal constructor(
@@ -38,13 +40,15 @@ class DefaultHomeRepository internal constructor(
     private val coachingService: CoachingService,
     private val clock: Clock,
     private val weeklyReportService: WeeklyReportService? = null,
+    private val notificationService: MemberNotificationService? = null,
 ) : HomeRepository {
     @Inject
     constructor(
         service: GrowthService,
         coachingService: CoachingService,
         weeklyReportService: WeeklyReportService,
-    ) : this(service, coachingService, Clock.systemUTC(), weeklyReportService)
+        notificationService: MemberNotificationService,
+    ) : this(service, coachingService, Clock.systemUTC(), weeklyReportService, notificationService)
 
     override suspend fun loadLastMeal(): HomeLastMeal {
         val today = LocalDate.now(clock.withZone(KOREA))
@@ -141,6 +145,11 @@ class DefaultHomeRepository internal constructor(
             remainingKcal = if (target != null && response.remainingKcal != null) target - response.intakeKcal else null,
             loadedAt = clock.instant(),
         )
+    }
+
+    override suspend fun loadUnreadNotificationCount(): Long {
+        val notifications = notificationService ?: return 0
+        return apiCall({ notifications.getUnreadCount() }) { it.data }.unreadCount
     }
 
     override suspend fun loadRecalcPending(): Boolean = apiCall({ coachingService.getCoachingPlan() }) { it.data }.recalcPending

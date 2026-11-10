@@ -47,6 +47,8 @@ import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailNavigation
 import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailRoute
 import com.nyamnyam.feature.growth.ui.streakdetail.StreakType
 import com.nyamnyam.feature.home.ui.home.HomeRoute
+import com.nyamnyam.feature.home.ui.notification.NotificationInboxNavigation
+import com.nyamnyam.feature.home.ui.notification.NotificationInboxRoute
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchNavigation
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchRoute
 import com.nyamnyam.feature.meal.ui.mealdetail.MealDetailNavigation
@@ -210,6 +212,7 @@ private fun NyamNavGraph(
                 onOpenGrowth = { navController.navigateFrom(entry, "growth-home") },
                 onOpenTargetCalorie = { navController.navigateFrom(entry, TARGET_CALORIE_ROUTE) },
                 onOpenWeeklyReport = { week -> navController.navigateFrom(entry, WeeklyReportNavigation.route(week.toString())) },
+                onOpenNotifications = { navController.navigateFrom(entry, NotificationInboxNavigation.ROUTE) },
                 onCaptureActionChanged = onHomeCaptureActionChanged,
                 onLastMeal = { food ->
                     val n = food.nutritionPer100g
@@ -234,6 +237,15 @@ private fun NyamNavGraph(
             )
             // 홈 첫 진입의 알림 권한 안내(Q-MEMBER-16, S15P31E101-363 D8). 판단과 기록은 Member가 하고, 보일 때가 아니면 아무것도 그리지 않는다
             NotificationPermissionPromptRoute()
+        }
+        // 알림함(H4, S15P31E101-615). 홈 종 아이콘으로 연다. 주간 리포트 알림은 그 리포트를 알림함 위에 열고, 끼니 추천 알림은 홈으로 돌아간다. 뱃지 알림은 성장 탭을 연다
+        composable(route = NotificationInboxNavigation.ROUTE) { entry ->
+            NotificationInboxRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onOpenWeeklyReport = { week -> navController.navigateFrom(entry, WeeklyReportNavigation.route(week.toString())) },
+                onBackToHome = { navController.popBackStackFrom(entry) },
+                onOpenGrowth = { navController.navigateFrom(entry, "growth-home") },
+            )
         }
         // 개발 메뉴. 탭이 아닌 개발용 화면으로 가는 목록이다. 디버그 빌드에서 홈 로고를 길게 눌러 연다
         composable(route = DEV_MENU_ROUTE) {

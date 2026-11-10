@@ -22,6 +22,7 @@ import com.nyamnyam.core.network.networkConverterFactory
 import com.nyamnyam.core.network.service.AuthService
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
+import com.nyamnyam.core.network.service.MemberNotificationService
 import com.nyamnyam.core.network.service.MemberService
 import com.nyamnyam.core.network.service.WeeklyReportService
 import dagger.Module
@@ -130,6 +131,12 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideMemberService(retrofit: Retrofit): MemberService = retrofit.create(MemberService::class.java)
+
+    /** 홈(:feature:home)의 종 아이콘과 알림함이 쓴다(S15P31E101-615) */
+    @Provides
+    @Singleton
+    fun provideMemberNotificationService(retrofit: Retrofit): MemberNotificationService =
+        retrofit.create(MemberNotificationService::class.java)
 
     /** 성장 탭(:feature:growth)과 홈(:feature:home)이 함께 쓴다. 두 feature가 각각 만들면 중복 바인딩이 되므로 여기서 만든다(S15P31E101-194) */
     @Provides

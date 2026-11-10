@@ -38,6 +38,8 @@ data class HomeUiState(
     val recalcPending: Boolean = false,
     /** 가장 최근 주간 리포트의 주 시작일. 있을 때만 요약 시트에 "지난주 리포트" 링크를 보인다(S15P31E101-601 D9) */
     val latestReportWeek: LocalDate? = null,
+    /** 안 읽은 알림 수. 1 이상이면 종 아이콘에 점을 보인다. 읽지 못하면 0으로 둔다(S15P31E101-615 D5) */
+    val unreadNotificationCount: Long = 0,
 ) {
     /**
      * 오프라인 배너의 기준 시각. 오프라인이고 마지막 값이 있을 때만 있다. 값이 없으면 배너는 연결 없음 안내를 보인다.

@@ -3,6 +3,9 @@ package com.nyamnyam.feature.home.ui.home
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -74,6 +78,7 @@ class GHomeScreenTest {
         onLastMeal: (HomeLastMealFood) -> Unit = {},
         onOpenTargetCalorie: (() -> Unit)? = null,
         onOpenWeeklyReport: (LocalDate) -> Unit = {},
+        onOpenNotifications: () -> Unit = {},
     ) {
         compose.setContent {
             GTheme {
@@ -86,10 +91,28 @@ class GHomeScreenTest {
                     onLastMeal = onLastMeal,
                     onOpenTargetCalorie = onOpenTargetCalorie,
                     onOpenWeeklyReport = onOpenWeeklyReport,
+                    onOpenNotifications = onOpenNotifications,
                     clock = clock,
                 )
             }
         }
+    }
+
+    // S15P31E101-615 T12. 종 아이콘은 늘 있고 누르면 알림함을 연다. 안 읽은 알림이 있을 때만 그렇다고 낭독한다
+    @Test
+    fun bellOpensNotificationsAndAnnouncesUnread() {
+        var opened = 0
+        var uiState by mutableStateOf(state)
+        compose.setContent {
+            GTheme { GHomeScreen(uiState, HomeActions(), onOpenNotifications = { opened++ }, clock = clock) }
+        }
+        compose.onNodeWithContentDescription(HomeTexts.notificationBell(false)).assertExists().performClick()
+        assertEquals(1, opened)
+        compose.onAllNodesWithContentDescription(HomeTexts.notificationBell(true)).assertCountEquals(0)
+
+        uiState = state.copy(unreadNotificationCount = 2)
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(HomeTexts.notificationBell(true)).assertExists()
     }
 
     private fun toggleSheet() {

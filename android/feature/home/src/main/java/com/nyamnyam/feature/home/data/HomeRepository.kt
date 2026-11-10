@@ -31,6 +31,12 @@ interface HomeRepository {
      */
     suspend fun loadLatestReportWeek(): LocalDate? = null
 
+    /**
+     * 안 읽은 알림 수(`GET /api/v1/members/me/notifications/unread-count`). 홈 종 아이콘의 점이 쓴다(S15P31E101-615 D5).
+     * 실패는 `ApiException`으로 던진다. 홈은 실패하면 점을 숨긴다
+     */
+    suspend fun loadUnreadNotificationCount(): Long = 0
+
     /** 식단·운동 스트릭의 현재 값을 가져온다. 실패하면 `ApiException`을 던진다. 연결 실패는 `ApiException.NETWORK`다 */
     suspend fun loadStreaks(): HomeStreaks
 

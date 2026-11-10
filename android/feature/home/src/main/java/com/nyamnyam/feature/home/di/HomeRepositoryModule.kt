@@ -1,7 +1,9 @@
 package com.nyamnyam.feature.home.di
 
 import com.nyamnyam.feature.home.data.DefaultHomeRepository
+import com.nyamnyam.feature.home.data.DefaultNotificationRepository
 import com.nyamnyam.feature.home.data.HomeRepository
+import com.nyamnyam.feature.home.data.NotificationRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -16,4 +18,8 @@ import dagger.hilt.components.SingletonComponent
 abstract class HomeRepositoryModule {
     @Binds
     abstract fun bindHomeRepository(repository: DefaultHomeRepository): HomeRepository
+
+    /** 알림함 화면(H4)의 저장소(S15P31E101-615) */
+    @Binds
+    abstract fun bindNotificationRepository(repository: DefaultNotificationRepository): NotificationRepository
 }

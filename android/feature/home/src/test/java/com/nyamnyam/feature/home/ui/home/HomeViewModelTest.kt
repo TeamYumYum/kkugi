@@ -54,6 +54,23 @@ class HomeViewModelTest {
         return HomeLastMeal(status, hidden, HomeLastMealFood(42, "김밥", 250, portion, per100), "부족한 영양 보충")
     }
 
+    // S15P31E101-615 T11. 안 읽은 알림 수를 읽고, 실패하면 점을 숨기되 홈 오류로 보지 않는다
+    @Test
+    fun loadsUnreadNotificationCount() =
+        runTest {
+            val repository = FakeHomeRepository(unreadCount = 2)
+            val viewModel = HomeViewModel(repository)
+            advanceUntilIdle()
+            assertEquals(2L, viewModel.uiState.value.unreadNotificationCount)
+
+            repository.unreadError = serverError
+            viewModel.onRefresh()
+            advanceUntilIdle()
+            assertEquals(0L, viewModel.uiState.value.unreadNotificationCount)
+            assertFalse(viewModel.uiState.value.hasError)
+            assertFalse(viewModel.uiState.value.isOffline)
+        }
+
     // S15P31E101-577 T1. 프로필이 바뀌어 묻는 중이면 칼로리 카드에 안내한다
     @Test
     fun recalcPendingShowsPrompt() =
