@@ -54,7 +54,7 @@ public class FirstRecordBadgeAwarder {
                 }
                 LocalDateTime earnedAt = awardTime.now();
                 try {
-                    if (recorder.awardFirstRecord(memberId, badge, earnedAt)) {
+                    if (recorder.award(memberId, badge, earnedAt)) {
                         awarded.add(GrowthBadge.awarded(badge, earnedAt));
                     }
                 } catch (DataIntegrityViolationException e) {

@@ -20,6 +20,7 @@ import com.ssafy.kkugi.domain.growth.model.MemberBadgeRepository;
 import com.ssafy.kkugi.domain.meal.application.DailyNutritionView;
 import com.ssafy.kkugi.domain.meal.application.MealQueryService;
 import com.ssafy.kkugi.domain.workout.application.WorkoutRecordQueryService;
+import com.ssafy.kkugi.domain.workout.model.PersonalRecordRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -46,6 +47,7 @@ class BadgeAwarderTest {
     @Autowired private BadgeRepository badges;
     @Autowired private GrowthRecordRepository growthRecords;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private PersonalRecordRepository personalRecords;
     @MockitoSpyBean private BadgeAwardStore store;
     @MockitoSpyBean private GrowthRecorder recorder;
     @MockitoSpyBean private GrowthMemberLocks memberLocks;
@@ -71,14 +73,15 @@ class BadgeAwarderTest {
 
     @AfterEach
     void clean() {
+        jdbc.update("DELETE FROM personal_record WHERE member_id = ?", MEMBER);
         jdbc.update("DELETE FROM member_badge WHERE member_id = ?", MEMBER);
         jdbc.update("DELETE FROM growth_record WHERE member_id = ?", MEMBER);
         jdbc.update("DELETE FROM growth_member_lock WHERE member_id = ?", MEMBER);
         jdbc.update("DELETE FROM member WHERE id = ?", MEMBER);
         jdbc.update(
                 "DELETE FROM member_badge WHERE badge_id IN (SELECT id FROM badge WHERE"
-                        + " condition_kind = 'FIRST_RECORD')");
-        jdbc.update("DELETE FROM badge WHERE condition_kind = 'FIRST_RECORD'");
+                        + " condition_kind IN ('FIRST_RECORD', 'PR_COUNT'))");
+        jdbc.update("DELETE FROM badge WHERE condition_kind IN ('FIRST_RECORD', 'PR_COUNT')");
     }
 
     @Test
@@ -112,7 +115,7 @@ class BadgeAwarderTest {
 
         assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).isEmpty();
         verify(meals).dailyNutritionTotals(MEMBER, TODAY.minusDays(365), TODAY);
-        verify(recorder, never()).awardFirstRecord(anyLong(), any(), any());
+        verify(recorder, never()).award(anyLong(), any(), any());
         verifyNoInteractions(memberLocks, lockRepository);
     }
 
@@ -171,8 +174,8 @@ class BadgeAwarderTest {
     @Test
     void doesNotTakeLockWhenNothingToAward() {
         memberLocks.create(MEMBER);
-        recorder.awardFirstRecord(MEMBER, badge("DIET"), AWARDED_AT);
-        recorder.awardFirstRecord(MEMBER, badge("WORKOUT"), AWARDED_AT);
+        recorder.award(MEMBER, badge("DIET"), AWARDED_AT);
+        recorder.award(MEMBER, badge("WORKOUT"), AWARDED_AT);
         clearInvocations(store, recorder, memberLocks, lockRepository, earned, today, awardTime);
 
         awarder.awardIfEligible(MEMBER);
@@ -260,6 +263,111 @@ class BadgeAwarderTest {
         assertThat(second).isEmpty();
         assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).hasSize(1);
         verify(store).exists(MEMBER, diet.getId());
+    }
+
+    @Test
+    void PR_횟수가_임계값에_이르면_지급한다() {
+        seedPrBadges();
+        given(workouts.personalRecordCount(MEMBER)).willReturn(5L);
+
+        assertThat(awarder.awardIfEligible(MEMBER))
+                .extracting(GrowthBadge::name)
+                .containsExactlyInAnyOrder("첫 PR", "PR 5회");
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER))
+                .hasSize(2)
+                .allSatisfy(
+                        b -> {
+                            assertThat(b.getEarnedAt()).isEqualTo(AWARDED_AT);
+                            assertThat(b.getEvidenceStreakCount()).isZero();
+                        });
+        verify(workouts).personalRecordCount(MEMBER);
+    }
+
+    @Test
+    void PR_횟수가_모자라면_지급하지_않는다() {
+        seedPrBadges();
+        given(workouts.personalRecordCount(MEMBER)).willReturn(0L);
+
+        assertThat(awarder.awardIfEligible(MEMBER)).isEmpty();
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).isEmpty();
+        verify(workouts).personalRecordCount(MEMBER);
+    }
+
+    @Test
+    void 이미_받은_PR_뱃지는_다시_주지_않는다() {
+        seedPrBadges();
+        given(workouts.personalRecordCount(MEMBER)).willReturn(1L);
+        assertThat(awarder.awardIfEligible(MEMBER))
+                .extracting(GrowthBadge::name)
+                .containsExactly("첫 PR");
+        given(workouts.personalRecordCount(MEMBER)).willReturn(5L);
+        clearInvocations(workouts);
+
+        assertThat(awarder.awardIfEligible(MEMBER))
+                .extracting(GrowthBadge::name)
+                .containsExactly("PR 5회");
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).hasSize(2);
+        verify(workouts).personalRecordCount(MEMBER);
+    }
+
+    @Test
+    void 기준선만_있는_회원은_PR_뱃지를_받지_않는다() {
+        seedPrBadges();
+        jdbc.update(
+                "INSERT INTO personal_record (member_id, exercise_id, reps, weight_kg, kind,"
+                        + " session_id, achieved_at, created_at) VALUES (?, 1, 5, 50, 'BASELINE', 1,"
+                        + " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                MEMBER);
+        WorkoutRecordQueryService query =
+                new WorkoutRecordQueryService(null, personalRecords, null);
+        given(workouts.personalRecordCount(MEMBER))
+                .willAnswer(invocation -> query.personalRecordCount(MEMBER));
+
+        assertThat(query.personalRecordCount(MEMBER)).isZero();
+        assertThat(awarder.awardIfEligible(MEMBER)).isEmpty();
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).isEmpty();
+        verify(workouts).personalRecordCount(MEMBER);
+    }
+
+    @Test
+    void PR_뱃지가_모두_지급됐으면_횟수를_읽지_않는다() {
+        seedPrBadges();
+        given(workouts.personalRecordCount(MEMBER)).willReturn(50L);
+        assertThat(awarder.awardIfEligible(MEMBER)).hasSize(4);
+        clearInvocations(workouts);
+
+        assertThat(awarder.awardIfEligible(MEMBER)).isEmpty();
+        verify(workouts, never()).personalRecordCount(MEMBER);
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).hasSize(4);
+    }
+
+    @Test
+    void 유일_제약_경합은_새로_받은_목록에_넣지_않는다() {
+        seedPrBadges();
+        Badge first =
+                badges.findAllByCategoryAndConditionKindOrderByThresholdAsc("WORKOUT", "PR_COUNT")
+                        .getFirst();
+        doReturn(List.of(first)).when(store).pendingByConditionKind(MEMBER, "PR_COUNT");
+        given(workouts.personalRecordCount(MEMBER)).willReturn(1L);
+        assertThat(awarder.awardIfEligible(MEMBER)).hasSize(1);
+
+        assertThat(awarder.awardIfEligible(MEMBER)).isEmpty();
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).hasSize(1);
+        verify(store).exists(MEMBER, first.getId());
+    }
+
+    private void seedPrBadges() {
+        for (int threshold : List.of(1, 5, 20, 50)) {
+            String name = threshold == 1 ? "첫 PR" : "PR " + threshold + "회";
+            jdbc.update(
+                    "INSERT INTO badge (code, name, description, category, condition_kind,"
+                            + " threshold, created_at, updated_at) VALUES (?, ?, ?, 'WORKOUT', 'PR_COUNT',"
+                            + " ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                    "WORKOUT_PR_" + threshold,
+                    name,
+                    name,
+                    threshold);
+        }
     }
 
     private Badge badge(String category) {

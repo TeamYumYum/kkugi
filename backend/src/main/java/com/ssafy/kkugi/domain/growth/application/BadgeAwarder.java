@@ -37,10 +37,13 @@ public class BadgeAwarder {
      * @return 이 호출이 새로 지급한 뱃지. 준 것이 없으면 빈 목록
      */
     public List<GrowthBadge> awardIfEligible(Long memberId) {
-        List<Badge> pending = store.pending(memberId);
+        List<Badge> pending = new ArrayList<>(store.pending(memberId));
+        List<Badge> pendingPr = store.pendingByConditionKind(memberId, "PR_COUNT");
+        pending.addAll(pendingPr);
         if (pending.isEmpty()) {
             return List.of();
         }
+        long personalRecordCount = pendingPr.isEmpty() ? 0 : workouts.personalRecordCount(memberId);
         LocalDate to = today.get();
         // 성장 기록이 없는 회원도 어제까지의 첫 기록을 받아야 한다. 오늘로 좁히면 어제 남긴 기록을 영영 못 본다(리뷰 R1 F2 · R2 F2)
         LocalDate startedOn =
@@ -53,13 +56,15 @@ public class BadgeAwarder {
         List<GrowthBadge> awarded = new ArrayList<>();
         for (Badge badge : pending) {
             boolean eligible =
-                    switch (badge.getCategory()) {
-                        case "DIET" ->
-                                meals.dailyNutritionTotals(memberId, from, to).stream()
-                                        .anyMatch(day -> day.mealCount() > 0);
-                        case "WORKOUT" -> !workouts.list(memberId, from, to).isEmpty();
-                        default -> false;
-                    };
+                    "PR_COUNT".equals(badge.getConditionKind())
+                            ? personalRecordCount >= badge.getThreshold()
+                            : switch (badge.getCategory()) {
+                                case "DIET" ->
+                                        meals.dailyNutritionTotals(memberId, from, to).stream()
+                                                .anyMatch(day -> day.mealCount() > 0);
+                                case "WORKOUT" -> !workouts.list(memberId, from, to).isEmpty();
+                                default -> false;
+                            };
             if (!eligible) {
                 continue;
             }
@@ -69,7 +74,7 @@ public class BadgeAwarder {
             }
             LocalDateTime earnedAt = awardTime.now();
             try {
-                if (recorder.awardFirstRecord(memberId, badge, earnedAt)) {
+                if (recorder.award(memberId, badge, earnedAt)) {
                     awarded.add(GrowthBadge.awarded(badge, earnedAt));
                 }
             } catch (DataIntegrityViolationException e) {
