@@ -186,6 +186,8 @@ class MemberWithdrawalServiceJpaTest {
                 authTokenService.issue(new AuthenticatedMember(memberId, MemberRole.USER));
 
         TokenPair renewed = memberAuthService.refresh(tokens.refreshToken());
+        // 후계를 쓴 뒤의 재사용만 거절된다. 후계가 미사용이면 응답 유실로 보고 구제한다(S15P31E101-196)
+        memberAuthService.refresh(renewed.refreshToken());
 
         assertThat(renewed.refreshToken()).isNotEqualTo(tokens.refreshToken());
         assertErrorCode(
@@ -200,7 +202,9 @@ class MemberWithdrawalServiceJpaTest {
         AuthenticatedMember member = new AuthenticatedMember(memberId, MemberRole.USER);
         TokenPair first = authTokenService.issue(member);
         TokenPair second = authTokenService.issue(member);
-        memberAuthService.refresh(first.refreshToken());
+        TokenPair renewed = memberAuthService.refresh(first.refreshToken());
+        // 후계를 써야 이전 토큰이 거절된다(S15P31E101-196)
+        memberAuthService.refresh(renewed.refreshToken());
 
         assertErrorCode(
                 () -> memberAuthService.refresh(first.refreshToken()),
