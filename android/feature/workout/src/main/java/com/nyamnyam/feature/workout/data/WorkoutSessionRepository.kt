@@ -1,5 +1,7 @@
 package com.nyamnyam.feature.workout.data
 
+import com.nyamnyam.core.network.generated.model.NewBadgeResponse
+import com.nyamnyam.core.network.generated.model.NewRecordResponse
 import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
@@ -53,6 +55,13 @@ interface WorkoutSessionRepository {
         clientId: String,
         state: WorkoutSessionState,
         rejectCode: String? = null,
+    )
+
+    /** 현재 회원의 업로드 성공 결과를 남긴다. 이미 남긴 결과는 덮지 않는다. */
+    suspend fun recordUploadResult(
+        clientId: String,
+        newRecords: List<NewRecordResponse>,
+        newBadges: List<NewBadgeResponse>,
     )
 
     /**

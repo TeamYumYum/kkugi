@@ -151,6 +151,80 @@ class WorkoutSessionDaoTest {
             assertNull(dao.get(1, "a")!!.rejectCode)
         }
 
+    /** 결과가 없는 행에는 최초 응답의 새 기록과 새 뱃지를 함께 남긴다. */
+    @Test
+    fun recordUploadResultStoresFirstResponse() =
+        runBlocking {
+            dao.insert(session("a", memberId = 1, state = "UPLOADING"))
+            val before = dao.get(1, "a")!!
+            assertNull(before.newRecords)
+            assertNull(before.newBadges)
+
+            dao.recordUploadResult(1, "a", NEW_RECORDS_JSON, NEW_BADGES_JSON)
+
+            val stored = dao.get(1, "a")!!
+            assertEquals(NEW_RECORDS_JSON, stored.newRecords)
+            assertEquals(NEW_BADGES_JSON, stored.newBadges)
+        }
+
+    /** 재전송 응답이 빈 목록이어도 최초 응답의 두 값을 보존한다. */
+    @Test
+    fun recordUploadResultPreservesFirstResponseOnEmptyRetry() =
+        runBlocking {
+            dao.insert(session("a", memberId = 1, state = "UPLOADING"))
+            dao.recordUploadResult(1, "a", NEW_RECORDS_JSON, NEW_BADGES_JSON)
+
+            dao.recordUploadResult(1, "a", "[]", "[]")
+
+            val stored = dao.get(1, "a")!!
+            assertEquals(NEW_RECORDS_JSON, stored.newRecords)
+            assertEquals(NEW_BADGES_JSON, stored.newBadges)
+        }
+
+    /** 최초 응답의 뱃지가 빈 목록이어도 결과를 남기고 재전송에서 보존한다. */
+    @Test
+    fun recordUploadResultPreservesFirstResponseWithEmptyBadges() =
+        runBlocking {
+            dao.insert(session("a", memberId = 1, state = "UPLOADING"))
+
+            dao.recordUploadResult(1, "a", NEW_RECORDS_JSON, "[]")
+
+            val first = dao.get(1, "a")!!
+            assertEquals(NEW_RECORDS_JSON, first.newRecords)
+            assertEquals("[]", first.newBadges)
+
+            dao.recordUploadResult(1, "a", "[]", "[]")
+
+            assertEquals(first, dao.get(1, "a"))
+        }
+
+    /** 다른 회원 ID로 결과를 쓰면 소유 회원의 행 전체가 그대로 남는다. */
+    @Test
+    fun recordUploadResultDoesNotChangeOtherMembersSession() =
+        runBlocking {
+            val original = session("a", memberId = 1, state = "UPLOADING")
+            dao.insert(original)
+
+            dao.recordUploadResult(2, "a", NEW_RECORDS_JSON, NEW_BADGES_JSON)
+
+            assertEquals(original, dao.get(1, "a"))
+        }
+
+    /** 결과를 쓴 뒤 파일 DB를 닫고 다시 열어도 두 값을 보존한다. */
+    @Test
+    fun recordUploadResultSurvivesReopen() =
+        runBlocking {
+            dao.insert(session("a", memberId = 1, state = "UPLOADING"))
+            dao.recordUploadResult(1, "a", NEW_RECORDS_JSON, NEW_BADGES_JSON)
+
+            database.close()
+            database = open()
+
+            val restored = dao.get(1, "a")!!
+            assertEquals(NEW_RECORDS_JSON, restored.newRecords)
+            assertEquals(NEW_BADGES_JSON, restored.newBadges)
+        }
+
     @Test
     fun cancelDeletesOnlyInProgress() =
         runBlocking {
@@ -323,5 +397,7 @@ class WorkoutSessionDaoTest {
         const val DB_NAME = "workout-session-test.db"
         const val TIMEOUT_MILLIS = 5_000L
         const val COMPLETED_JSON = """[{"sortOrder":1,"sets":[{"setNo":1,"status":"COMPLETED"}]}]"""
+        const val NEW_RECORDS_JSON = """[{"exerciseId":1,"recordType":"MAX_WEIGHT","value":100}]"""
+        const val NEW_BADGES_JSON = """[{"code":"FIRST_WORKOUT"}]"""
     }
 }

@@ -26,6 +26,34 @@ class NyamDatabaseMigrationTest {
             .getDatabasePath("migration-test.db")
             .absolutePath
 
+    /** 플랜 S15P31E101-619. 자동 마이그레이션은 기존 행을 보존하고 결과 칸 두 개를 null로 둔다. */
+    @Test
+    fun migrate8To9AddsUploadResult() {
+        helper.createDatabase(dbPath, 8).use { db ->
+            db.execSQL(
+                "INSERT INTO workout_session (clientId, memberId, state, startedAt, endedAt, startExercises, performedExercises) " +
+                    "VALUES ('a', 1, 'PENDING_UPLOAD', '2026-10-26T10:00:00+09:00', '2026-10-26T11:00:00+09:00', '[]', '[]')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbPath, 9, true).use { db ->
+            db
+                .query(
+                    "SELECT memberId, state, endedAt, startExercises, performedExercises, newRecords, newBadges FROM workout_session",
+                ).use {
+                    assertEquals(1, it.count)
+                    assertTrue(it.moveToFirst())
+                    assertEquals(1L, it.getLong(0))
+                    assertEquals("PENDING_UPLOAD", it.getString(1))
+                    assertEquals("2026-10-26T11:00:00+09:00", it.getString(2))
+                    assertEquals("[]", it.getString(3))
+                    assertEquals("[]", it.getString(4))
+                    assertTrue(it.isNull(5))
+                    assertTrue(it.isNull(6))
+                }
+        }
+    }
+
     @Test
     fun migrate3To4KeepsCaches() {
         helper.createDatabase(dbPath, 3).use { db ->

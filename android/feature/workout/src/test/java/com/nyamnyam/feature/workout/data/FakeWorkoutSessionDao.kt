@@ -96,6 +96,16 @@ class FakeWorkoutSessionDao : WorkoutSessionDao {
         rows[clientId] = row.copy(state = state, rejectCode = rejectCode)
     }
 
+    override suspend fun recordUploadResult(
+        memberId: Long,
+        clientId: String,
+        newRecords: String,
+        newBadges: String,
+    ) {
+        val row = find(memberId, clientId)?.takeIf { it.newBadges == null } ?: return
+        rows[clientId] = row.copy(newRecords = newRecords, newBadges = newBadges)
+    }
+
     override suspend fun deleteInProgress(
         memberId: Long,
         clientId: String,

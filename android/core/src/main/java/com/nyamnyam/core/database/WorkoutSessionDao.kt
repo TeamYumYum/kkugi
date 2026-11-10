@@ -109,6 +109,18 @@ interface WorkoutSessionDao {
         rejectCode: String?,
     )
 
+    /** 현재 회원의 업로드 결과를 한 번만 남긴다. 재전송 응답이 처음 받은 결과를 덮지 않는다. */
+    @Query(
+        "UPDATE workout_session SET newRecords = :newRecords, newBadges = :newBadges " +
+            "WHERE memberId = :memberId AND clientId = :clientId AND newBadges IS NULL",
+    )
+    suspend fun recordUploadResult(
+        memberId: Long,
+        clientId: String,
+        newRecords: String,
+        newBadges: String,
+    )
+
     /** 진행 중 세션만 지운다(D41). 종료한 기록은 지우지 않는다(D46) */
     @Query("DELETE FROM workout_session WHERE memberId = :memberId AND clientId = :clientId AND state = 'IN_PROGRESS'")
     suspend fun deleteInProgress(
