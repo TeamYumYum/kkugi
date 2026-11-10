@@ -116,6 +116,7 @@ cd ~/kkugi && sh infra/deploy.sh <태그 또는 커밋>
 
 7. **health**. nginx 밖으로 노출되지 않은 서비스는 컨테이너 안에서 확인한다.
    스크립트는 backend와 ai를 각각 최대 200초 동안 5초마다 다시 물어 UP을 기다린다. 시간 안에 오지 않으면 그 서비스 로그 100줄을 남기고 실패한다.
+   backend는 50초쯤 걸린다(S15P31E101-580 반영 뒤 첫 배포 실측 48초). 120초 이상 걸리고 배포가 성공하면 배포 결과 채널에 "배포 느림" 경고가 온다(S15P31E101-595). 시작 작업이 무거워지는 중이라는 뜻이다.
 
    ```bash
    # backend·ai 이미지에는 curl이 없다. backend는 nginx 컨테이너에서 wget으로, ai는 자기 python으로 부른다
@@ -237,7 +238,7 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 
 - 실패와 중단이 0이어야 한다.
 - 데이터 서버 MySQL에서 `select count(*) from meal_photo where object_key is null`이 건너뛴 수(GPS 확인 불가)와 같아야 한다.
-- 실패나 중단이 있으면 로그의 원인(대개 S3 키·권한)을 고친다. 그 뒤 켜진 자리를 다시 시작하면 남은 사진만 이어서 옮긴다(`docker compose --env-file infra/.env restart <켜진 자리>`. 약 25초 끊긴다. 끊김이 싫으면 `sh infra/deploy.sh "$(git rev-parse HEAD)"`).
+- 실패나 중단이 있으면 로그의 원인(대개 S3 키·권한)을 고친다. 그 뒤 켜진 자리를 다시 시작하면 남은 사진만 이어서 옮긴다(`docker compose --env-file infra/.env restart <켜진 자리>`. 기동 시간(약 50초)만큼 끊긴다. 끊김이 싫으면 `sh infra/deploy.sh "$(git rev-parse HEAD)"`).
 - 가리키는 곳 없는 객체가 있으면 로그의 `key`를 기록해 둔다.
 - 옮길 사진이 없으면 로그가 남지 않는다.
 
