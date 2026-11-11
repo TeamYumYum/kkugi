@@ -8,9 +8,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -77,9 +79,13 @@ class GTargetCalorieScreenTest {
         composeRule.onNodeWithText("다음 자동 조정은 11월 16일 (월)이에요").assertIsDisplayed()
         // 근거 카드는 화면 읽기가 요약 한 문장으로 읽는다
         composeRule
-            .onNodeWithContentDescription("지난 2주 평균 섭취 1,950 kcal (12일 기록). 체중 변화 주 -0.14kg. 하루 추정 소모 2,100 kcal")
-            .performScrollTo()
+            .onNodeWithContentDescription(
+                "지난 2주 평균 섭취 1,950 kcal (12일 기록). 체중 변화 주 -0.14kg. 하루 추정 소모 2,100 kcal. " +
+                    "추천 목표 1,600 kcal, 추정 소모보다 500 kcal 적어요",
+            ).performScrollTo()
             .assertIsDisplayed()
+        // 626 T3. 직접 정하기 범위가 왜 그 값인지 입력칸 아래에 보인다
+        composeRule.onNodeWithText(TargetCalorieTexts.rangeReason(1600)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(TargetCalorieTexts.RECALC).performScrollTo().performClick()
         composeRule
             .onNodeWithText(TargetCalorieTexts.SAVE)
@@ -143,11 +149,14 @@ class GTargetCalorieScreenTest {
         }
 
         composeRule.onAllNodesWithText(TargetCalorieTexts.AUTO_TAG).assertCountEquals(0)
-        composeRule.onNodeWithText("직접 정한 목표예요. 추천값은 1,600 kcal예요").assertIsDisplayed()
+        composeRule.onNodeWithText("직접 정한 목표예요. 추천 목표는 1,600 kcal예요").assertIsDisplayed()
         composeRule.onNodeWithText(TargetCalorieTexts.RECALC_OVERRIDES_MANUAL).performScrollTo().assertIsDisplayed()
     }
 
-    /** 프로필이 바뀌어 묻는 중이면 다시 계산 버튼은 맨 위 안내에 하나만 있다(REQ-COACH-17) */
+    /**
+     * 프로필이 바뀌어 묻는 중이면 다시 계산 버튼은 맨 위 안내에 하나만 있다(REQ-COACH-17).
+     * 626 T7. "목표 바꾸기" 절의 다시 계산 카드는 사라지지 않고, 맨 위에서 묻고 있다고 알린다
+     */
     @Test
     fun recalcPendingShowsSingleRecalcButton() {
         var recalculated = 0
@@ -166,12 +175,52 @@ class GTargetCalorieScreenTest {
 
         composeRule.onNodeWithText(TargetCalorieTexts.RECALC_PENDING_TITLE).assertIsDisplayed()
         composeRule.onAllNodesWithText(TargetCalorieTexts.RECALC).assertCountEquals(1)
-        composeRule.onAllNodesWithText(TargetCalorieTexts.RECALC_TITLE).assertCountEquals(0)
+        composeRule.onAllNodesWithText(TargetCalorieTexts.RECALC_OVERRIDES_MANUAL).assertCountEquals(1)
         composeRule.onNodeWithText(TargetCalorieTexts.RECALC_OVERRIDES_MANUAL).assertIsDisplayed()
         composeRule.onNodeWithText(TargetCalorieTexts.RECALC).performClick()
         composeRule.onNodeWithText(TargetCalorieTexts.KEEP).performClick()
         assertEquals(1, recalculated)
         assertEquals(1, dismissed)
+        composeRule.onNodeWithText(TargetCalorieTexts.RECALC_TITLE).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(TargetCalorieTexts.RECALC_ASKED_ABOVE).performScrollTo().assertIsDisplayed()
+    }
+
+    /** 626 T7. 묻는 중이 아니면 맨 위를 가리키는 안내는 없고 다시 계산 버튼이 카드 안에 있다 */
+    @Test
+    fun recalcCardHasButtonWhenNotPending() {
+        composeRule.setContent {
+            GTheme {
+                GTargetCalorieScreen(uiState = loaded(), actions = actions(), snackbarHostState = SnackbarHostState(), today = today)
+            }
+        }
+
+        composeRule.onAllNodesWithText(TargetCalorieTexts.RECALC_ASKED_ABOVE).assertCountEquals(0)
+        composeRule.onNodeWithText(TargetCalorieTexts.RECALC).performScrollTo().assertIsDisplayed()
+    }
+
+    /** 626 T8. 앱바는 스크롤 영역 밖에 있다. 맨 아래 저장 버튼까지 내려도 뒤로 버튼과 제목이 보인다 */
+    @Test
+    fun appBarStaysWhenScrolled() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1.3f)) {
+                GTheme {
+                    GTargetCalorieScreen(
+                        uiState = loaded(input = "1700"),
+                        actions = actions(),
+                        snackbarHostState = SnackbarHostState(),
+                        modifier = Modifier.width(360.dp),
+                        today = today,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(TargetCalorieTexts.SAVE).performScrollTo().assertIsDisplayed()
+        // 맨 위 카드는 화면 밖으로 올라갔다. 스크롤이 실제로 일어났다는 뜻이다
+        composeRule.onNodeWithText(TargetCalorieTexts.GOAL_LABEL).assertIsNotDisplayed()
+        composeRule.onNodeWithContentDescription("뒤로").assertIsDisplayed()
+        // 제목은 입력칸 라벨과 글자가 같다. 앞에 있는 것이 앱바 제목이다
+        composeRule.onAllNodesWithText(TargetCalorieTexts.TITLE).onFirst().assertIsDisplayed()
     }
 
     /** 처음 읽지 못하면 안내와 다시 시도를 보인다 */
