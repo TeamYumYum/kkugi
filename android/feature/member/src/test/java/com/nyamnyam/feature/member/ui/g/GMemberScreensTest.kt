@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -57,12 +58,14 @@ import com.nyamnyam.feature.member.ui.profile.ProfileExit
 import com.nyamnyam.feature.member.ui.profile.ProfileForm
 import com.nyamnyam.feature.member.ui.profile.ProfileSection
 import com.nyamnyam.feature.member.ui.profile.ProfileStatus
+import com.nyamnyam.feature.member.ui.profile.ProfileTexts
 import com.nyamnyam.feature.member.ui.profile.ProfileUiState
 import com.nyamnyam.feature.member.ui.withdrawal.GWithdrawalScreen
 import com.nyamnyam.feature.member.ui.withdrawal.WithdrawalActions
 import com.nyamnyam.feature.member.ui.withdrawal.WithdrawalTexts
 import com.nyamnyam.feature.member.ui.withdrawal.WithdrawalUiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -257,6 +260,32 @@ class GMemberScreensTest {
         compose.onNodeWithText("윙크하는 꾸기").assertDoesNotExist()
         compose.onNodeWithContentDescription("윙크하는 꾸기").performScrollTo().performClick()
         assertEquals(ProfileAvatar.WINK, selected)
+    }
+
+    /** S15P31E101-630. 그림을 고르면 바로 사라지지 않고 시트가 내려가는 전환 뒤 닫힌다. 변경 요청은 한 번만 간다 */
+    @Test
+    fun avatarPickClosesSheetWithTransition() {
+        val selected = mutableListOf<ProfileAvatar>()
+        content {
+            GProfileScreen(
+                ProfileUiState(status = ProfileStatus.READY, form = form, avatar = ProfileAvatar.SMILE),
+                ProfileActions(onAvatarSelect = { selected += it }),
+                ProfileSection.IDENTITY,
+            )
+        }
+        compose.onNodeWithText("프로필 그림 바꾸기").performScrollTo().performClick()
+        compose.waitForIdle()
+        val openTop = compose.onNodeWithText(ProfileTexts.AVATAR_SHEET_TITLE).getBoundsInRoot().top
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("윙크하는 꾸기").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(SHEET_HALF_MILLIS)
+        // 전환 중에는 시트가 아직 있고, 열려 있던 자리보다 아래로 내려가 있다
+        val closingTop = compose.onNodeWithText(ProfileTexts.AVATAR_SHEET_TITLE).getBoundsInRoot().top
+        assertTrue(closingTop > openTop)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithText(ProfileTexts.AVATAR_SHEET_TITLE).assertDoesNotExist()
+        assertEquals(listOf(ProfileAvatar.WINK), selected)
     }
 
     /** 저장할 것이 없으면 저장 버튼이 꺼져 있고, 값을 바꾸면 켜진다(D9) */
@@ -623,5 +652,10 @@ class GMemberScreensTest {
         compose.onNodeWithContentDescription("닉네임").performScrollTo().performTextReplacement("새이름")
         compose.onNodeWithContentDescription("닉네임").assertExists()
         assertEquals("새이름", state.nickname)
+    }
+
+    private companion object {
+        /** GSheet 닫힘 전환(0.35초)의 중간. 이때는 시트가 아직 남아 있어야 한다 */
+        const val SHEET_HALF_MILLIS = 150L
     }
 }
