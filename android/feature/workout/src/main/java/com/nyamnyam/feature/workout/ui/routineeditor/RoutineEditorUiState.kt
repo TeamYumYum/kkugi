@@ -12,6 +12,7 @@ import com.nyamnyam.feature.workout.data.model.RoutineDraft
  * @property catalog 카탈로그 사본에서 찾은 종목. 초안의 exerciseId가 여기 없으면 제공 중단 종목으로 표시한다(D33)
  * @property loadFailed 기존 루틴을 읽지 못했다. 빈 초안으로 전체 교체하지 않도록 편집·저장을 막고 재시도만 둔다(리뷰 D)
  * @property result 저장·삭제가 끝났거나 루틴이 없어졌다(GONE). Route가 한 번 소비해 목록으로 돌아간다
+ * @property openedExerciseIndex 세트를 고치려고 연 종목의 순번. null이면 종목 목록을 보인다(W3, S15P31E101-645)
  */
 data class RoutineEditorUiState(
     val isNew: Boolean = true,
@@ -27,6 +28,7 @@ data class RoutineEditorUiState(
     val showDeleteDialog: Boolean = false,
     val notice: RoutineEditorNotice? = null,
     val result: RoutineEditorResult? = null,
+    val openedExerciseIndex: Int? = null,
 ) {
     fun error(
         field: DraftField,

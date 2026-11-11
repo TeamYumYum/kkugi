@@ -111,38 +111,66 @@ class RoutineEditorViewModel
             setIndex: Int,
         ) = updateDraft { it.removeSet(exerciseIndex, setIndex) }
 
-        fun onRemoveExercise(exerciseIndex: Int) = updateDraft { it.removeExercise(exerciseIndex) }
+        /** 종목을 빼면 열린 종목의 순번을 맞춘다. 연 종목을 뺐으면 목록으로 돌아간다 */
+        fun onRemoveExercise(exerciseIndex: Int) =
+            _uiState.update {
+                val opened = it.openedExerciseIndex
+                it.copy(
+                    draft = it.draft.removeExercise(exerciseIndex),
+                    openedExerciseIndex =
+                        when {
+                            opened == null || opened < exerciseIndex -> opened
+                            opened == exerciseIndex -> null
+                            else -> opened - 1
+                        },
+                )
+            }
 
-        /** 검색 화면(-95)이 돌려준 종목 ID. 카탈로그 사본의 기록 기준을 보존해 새 항목을 만든다(D24~D26). 사본에 없으면 추가하지 않는다 */
-        fun onExerciseSelected(id: Long) {
+        /** 종목 줄을 눌러 세트를 고친다(W3). 없는 순번이면 무시한다 */
+        fun onOpenExercise(exerciseIndex: Int) =
+            _uiState.update {
+                if (exerciseIndex in it.draft.exercises.indices) it.copy(openedExerciseIndex = exerciseIndex) else it
+            }
+
+        fun onCloseExercise() = _uiState.update { it.copy(openedExerciseIndex = null) }
+
+        /** 검색 화면(-95)이 돌려준 종목 ID 하나. [onExercisesSelected]와 같다 */
+        fun onExerciseSelected(id: Long) = onExercisesSelected(listOf(id))
+
+        /**
+         * 검색 화면이 돌려준 종목 ID들(W4 복수 선택, S15P31E101-645). 고른 순서대로 뒤에 더한다.
+         * 카탈로그 사본의 기록 기준을 보존해 새 항목을 만든다(D24~D26). 사본에 없는 ID는 빼고 안내한다
+         */
+        fun onExercisesSelected(ids: List<Long>) {
+            if (ids.isEmpty()) return
             viewModelScope.launch {
-                val exercise =
+                val catalog =
                     try {
-                        catalogRepository.searchExercises("", null).find { it.id == id }
+                        catalogRepository.searchExercises("", null).associateBy { it.id }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
-                        null
+                        emptyMap()
                     }
-                if (exercise == null) {
-                    _uiState.update { it.copy(notice = RoutineEditorNotice.EXERCISE_MISSING) }
-                    return@launch
-                }
+                val found = ids.mapNotNull { catalog[it] }
                 _uiState.update {
                     it.copy(
-                        catalog = it.catalog + (exercise.id to exercise),
+                        catalog = it.catalog + found.associateBy { exercise -> exercise.id },
                         draft =
                             it.draft.copy(
                                 exercises =
                                     it.draft.exercises +
-                                        RoutineExerciseDraft(
-                                            routineExerciseId = null,
-                                            exerciseId = exercise.id,
-                                            recordType = exercise.recordType,
-                                            weightType = exercise.weightType,
-                                        ),
+                                        found.map { exercise ->
+                                            RoutineExerciseDraft(
+                                                routineExerciseId = null,
+                                                exerciseId = exercise.id,
+                                                recordType = exercise.recordType,
+                                                weightType = exercise.weightType,
+                                            )
+                                        },
                             ),
-                        errors = it.errors.filter { error -> error.field != DraftField.EXERCISES },
+                        errors = if (found.isEmpty()) it.errors else it.errors.filter { error -> error.field != DraftField.EXERCISES },
+                        notice = if (found.size < ids.size) RoutineEditorNotice.EXERCISE_MISSING else it.notice,
                     )
                 }
             }

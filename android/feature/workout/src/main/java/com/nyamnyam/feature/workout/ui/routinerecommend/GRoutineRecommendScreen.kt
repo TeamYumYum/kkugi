@@ -20,14 +20,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.nyamnyam.designsystem.component.KkugiBottomCta
 import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GButtonTone
@@ -35,6 +38,8 @@ import com.nyamnyam.designsystem.g.GCallout
 import com.nyamnyam.designsystem.g.GCard
 import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GChip
+import com.nyamnyam.designsystem.g.GFootBar
+import com.nyamnyam.designsystem.g.GFootScope.flex
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GIconButton
 import com.nyamnyam.designsystem.g.GLoadingState
@@ -45,7 +50,11 @@ import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.HealthGoal
 import com.nyamnyam.feature.workout.data.model.WorkoutStyle
 
-/** 상태와 콜백만 받는 루틴 추천 화면(규칙 screen-no-viewmodel-param, 시안 S15P31E101-490) */
+/**
+ * 상태와 콜백만 받는 루틴 추천 화면(규칙 screen-no-viewmodel-param, 시안 S15P31E101-490).
+ * 외형은 시안 G의 W2를 따른다(S15P31E101-645). 꾸기와 한 줄 머리말, 키워드 칩, 번호 붙은 종목 목록, 아래 "다시 추천"과 저장 버튼이다.
+ * 추천에는 세트·횟수가 없어 종목 줄 아래에는 부위를 적고, 예상 시간 칩은 두지 않는다.
+ */
 @Composable
 fun GRoutineRecommendScreen(
     uiState: RoutineRecommendUiState,
@@ -72,6 +81,9 @@ fun GRoutineRecommendScreen(
             // 받지 못했으면 "골랐어요" 머리말 대신 오류 카드만 말한다(리뷰 F3)
             if (uiState.loadError == null) {
                 item(key = "heading") { Heading(uiState, Modifier.padding(horizontal = spacing.gutter)) }
+                uiState.healthGoal?.let { goal ->
+                    item(key = "keywords") { Keywords(uiState.timesPerWeek, goal, Modifier.padding(horizontal = spacing.gutter)) }
+                }
             }
             item(key = "style") {
                 StyleToggle(uiState, onStyleSelected, Modifier.padding(horizontal = spacing.gutter))
@@ -101,25 +113,31 @@ fun GRoutineRecommendScreen(
                     }
                     item(key = "guide") {
                         GText(
-                            stringResource(R.string.routine_recommend_guide),
+                            stringResource(R.string.routine_recommend_note),
                             Modifier.padding(horizontal = spacing.gutter, vertical = spacing.small),
-                            style = GTheme.typography.caption,
+                            style = GTheme.typography.lbl,
                             color = GTheme.colors.muted,
                         )
                     }
                 }
             }
         }
-        KkugiBottomCta {
+        GFootBar {
+            GButton(
+                text = stringResource(R.string.routine_recommend_again),
+                onClick = onRetry,
+                enabled = !uiState.isLoading && !uiState.isSaving,
+                tone = GButtonTone.Neutral,
+            )
             GButton(
                 text =
-                    if (uiState.selectedCount > 0) {
-                        stringResource(R.string.routine_recommend_save, uiState.selectedCount)
-                    } else {
-                        stringResource(R.string.routine_recommend_save_none)
+                    when (uiState.selectedCount) {
+                        0 -> stringResource(R.string.routine_recommend_save_none)
+                        1 -> stringResource(R.string.routine_recommend_save_one)
+                        else -> stringResource(R.string.routine_recommend_save_many, uiState.selectedCount)
                     },
                 onClick = onSave,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.flex(SAVE_FLEX),
                 enabled = uiState.canSave,
                 tone = GButtonTone.Dark,
             )
@@ -132,21 +150,48 @@ private fun Heading(
     uiState: RoutineRecommendUiState,
     modifier: Modifier,
 ) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        GCharacter("laptop", Modifier.size(GTheme.spacing.characterSmall), contentDescription = null)
+    // W2: 70 크기 꾸기(laptop)와 18px 머리말. 루틴이 여럿이면 한 주에 나눠 하라고 덧붙인다
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        GCharacter("laptop", Modifier.size(70.dp), contentDescription = null)
         Column(Modifier.weight(1f)) {
-            val goal = uiState.healthGoal
             GText(
-                if (goal == null) {
+                if (uiState.healthGoal == null) {
                     stringResource(R.string.routine_recommend_heading_loading, uiState.timesPerWeek)
                 } else {
-                    stringResource(R.string.routine_recommend_heading, uiState.timesPerWeek, goalLabel(goal))
+                    stringResource(R.string.routine_recommend_heading_g, uiState.routines.size)
                 },
-                style = GTheme.typography.title,
+                style = GTheme.typography.section,
             )
-            if (goal != null) GText(stringResource(R.string.routine_recommend_week_hint), color = GTheme.colors.muted)
+            if (uiState.routines.size > 1) {
+                GText(stringResource(R.string.routine_recommend_week_hint), style = GTheme.typography.lbl, color = GTheme.colors.muted)
+            }
         }
     }
+}
+
+/** W2 `.kw` 칩: 연한 파랑 바탕, 진한 파랑 12px 600. 추천 응답에 있는 값(주 횟수, 건강 목표)만 보인다 */
+@Composable
+private fun Keywords(
+    timesPerWeek: Int,
+    goal: HealthGoal,
+    modifier: Modifier,
+) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Keyword(stringResource(R.string.routine_recommend_times, timesPerWeek))
+        Keyword(goalLabel(goal))
+    }
+}
+
+@Composable
+private fun Keyword(text: String) {
+    GText(
+        text,
+        Modifier
+            .background(GTheme.colors.primarySoft, RoundedCornerShape(GTheme.radius.chip))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        style = GTheme.typography.tag,
+        color = GTheme.colors.primaryInk,
+    )
 }
 
 @Composable
@@ -345,18 +390,27 @@ private fun ExerciseRow(
     onRestore: () -> Unit,
 ) {
     val colors = GTheme.colors
-    Row(Modifier.fillMaxWidth().heightIn(min = GTheme.spacing.touchTarget), verticalAlignment = Alignment.CenterVertically) {
+    val line = colors.line
+    // W2 `.gl .it`: 위 구분선, 24 크기 번호 상자(연한 파랑, 모서리 8, 12px 700), 이름 14px 700, 아래 12px 흐림
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind { drawRect(line, Offset.Zero, Size(size.width, 1.dp.toPx())) }
+            .heightIn(min = GTheme.spacing.touchTarget)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(
             Modifier.size(24.dp).background(colors.primarySoft, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            GText("${index + 1}", style = GTheme.typography.caption, color = colors.primaryInk)
+            GText("${index + 1}", style = GTheme.typography.lbl.copy(fontWeight = FontWeight.Bold), color = colors.primaryInk)
         }
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             val muted = exercise.removed
             GText(
                 exercise.nameKo,
-                style = GTheme.typography.body,
+                style = GTheme.typography.option.copy(fontWeight = FontWeight.Bold),
                 color = if (muted) colors.muted else colors.text,
             )
             val detail =
@@ -366,7 +420,7 @@ private fun ExerciseRow(
                 }.joinToString(" · ")
             androidx.compose.material3.Text(
                 detail,
-                style = GTheme.typography.caption,
+                style = GTheme.typography.lbl,
                 color = colors.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -426,3 +480,6 @@ private fun bodyPartLabel(bodyPart: BodyPart): String =
             BodyPart.CARDIO -> R.string.exercise_body_cardio
         },
     )
+
+/** W2 `.foot`의 `.cta` flex 1.6 */
+private const val SAVE_FLEX = 1.6f

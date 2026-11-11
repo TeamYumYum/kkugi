@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -26,7 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** 플랜 S15P31E101-490의 T19·T20 */
+/** 플랜 S15P31E101-490의 T19·T20, S15P31E101-645의 T13 */
 @RunWith(RobolectricTestRunner::class)
 class GRoutineRecommendScreenTest {
     @get:Rule
@@ -58,7 +59,7 @@ class GRoutineRecommendScreenTest {
             .assertIsOff()
             .performClick()
         assertEquals(listOf(2), toggled)
-        composeRule.onNodeWithText("이걸로 시작 · 루틴 2개").assertExists()
+        composeRule.onNodeWithText("루틴 2개 저장").assertExists()
     }
 
     @Test
@@ -85,10 +86,26 @@ class GRoutineRecommendScreenTest {
         assertEquals(1, created)
     }
 
+    /** 플랜 S15P31E101-645 T13. W2 키워드 칩, 번호 붙은 종목, "이 루틴 저장", "다시 추천" */
+    @Test
+    fun w2Layout() {
+        var retried = 0
+        show(loaded(listOf(routine("FULL_A", "전신 A", "바벨 스쿼트"))), onRetry = { retried++ })
+
+        composeRule.onNodeWithText("주 3회").assertExists()
+        composeRule.onNodeWithText("체중 감량").assertExists()
+        composeRule.onNodeWithText("1").assertExists()
+        composeRule.onNodeWithText("하체").assertExists()
+        composeRule.onNodeWithText("이 루틴 저장").assertIsEnabled()
+        composeRule.onNodeWithText("다시 추천").performClick()
+        assertEquals(1, retried)
+    }
+
     private fun show(
         state: RoutineRecommendUiState,
         onToggle: (Int) -> Unit = {},
         onCreate: () -> Unit = {},
+        onRetry: () -> Unit = {},
     ) {
         composeRule.setContent {
             GTheme {
@@ -101,7 +118,7 @@ class GRoutineRecommendScreenTest {
                     onSwapExercise = { _, _ -> },
                     onRemoveExercise = { _, _ -> },
                     onRestoreExercise = { _, _ -> },
-                    onRetry = {},
+                    onRetry = onRetry,
                     onCreateRoutine = onCreate,
                     onOpenRoutines = {},
                     onSave = {},

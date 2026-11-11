@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 시안 G의 W2·W3·W4(S15P31E101-645) 문구. 다른 작업과 strings.xml 충돌을 피하려고 따로 둔다 -->
+<resources>
+    <!-- W4 운동 찾기 -->
+    <string name="exercise_search_add_title">종목 추가</string>
+    <string name="exercise_search_hint">운동 이름 (한국어, 영어)</string>
+    <string name="exercise_record_weight_reps">무게 · 횟수</string>
+    <string name="exercise_record_reps">횟수만</string>
+    <string name="exercise_record_duration">시간</string>
+    <string name="exercise_row_detail">%1$s · %2$s</string>
+    <string name="exercise_add_selected">%1$d개 추가</string>
+    <string name="exercise_add_none">추가할 종목을 골라 주세요</string>
+
+    <!-- W3 루틴 편집 -->
+    <string name="routine_estimate_label">예상 시간</string>
+    <string name="routine_estimate_value">약 %1$d분</string>
+    <string name="routine_estimate_none">종목을 추가하면 계산해요</string>
+    <string name="routine_section_exercises">종목</string>
+    <string name="routine_section_count">%1$d개</string>
+    <string name="routine_section_sets">%1$d세트</string>
+    <string name="routine_exercise_number">%1$02d</string>
+    <string name="routine_summary_sets">%1$d세트</string>
+    <string name="routine_summary_weight_reps">%1$s × %2$s회</string>
+    <string name="routine_summary_reps">%1$s회</string>
+    <string name="routine_summary_duration">%1$s초</string>
+    <string name="routine_summary_weight">%1$skg</string>
+    <string name="routine_summary_weight_additional">+%1$skg</string>
+    <string name="routine_summary_weight_assistance">보조 %1$skg</string>
+    <string name="routine_summary_bodyweight">맨몸</string>
+    <string name="routine_summary_join">%1$s · %2$s</string>
+    <string name="routine_summary_error">입력을 확인해 주세요</string>
+    <string name="routine_open_exercise">%1$s 세트 고치기</string>
+    <string name="routine_exercise_rest_label">세트 사이 휴식</string>
+    <string name="routine_exercise_remove_action">이 종목 빼기</string>
+    <string name="routine_exercise_done">완료</string>
+    <string name="routine_delete_action">루틴 삭제</string>
+    <string name="routine_delete_cancel">취소</string>
+    <string name="routine_set_remove_description">%1$d세트 삭제</string>
+    <string name="routine_set_copy_description">%1$d세트 복사</string>
+
+    <!-- W2 루틴 추천 -->
+    <string name="routine_recommend_heading_g">목표에 맞춰\n루틴 %1$d개를 골랐어요</string>
+    <string name="routine_recommend_note">세트와 횟수는 저장할 때 목표에 맞춰 채워요. 저장한 뒤에도 종목과 세트를 고칠 수 있어요</string>
+    <string name="routine_recommend_again">다시 추천</string>
+    <string name="routine_recommend_save_one">이 루틴 저장</string>
+    <string name="routine_recommend_save_many">루틴 %1$d개 저장</string>
+</resources>

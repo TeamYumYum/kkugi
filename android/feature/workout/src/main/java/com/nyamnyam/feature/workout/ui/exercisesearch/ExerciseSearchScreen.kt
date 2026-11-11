@@ -1,10 +1,12 @@
 package com.nyamnyam.feature.workout.ui.exercisesearch
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,11 +16,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,31 +29,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
-import com.nyamnyam.designsystem.component.KkugiAppBar
-import com.nyamnyam.designsystem.component.KkugiAppBarTextAction
-import com.nyamnyam.designsystem.component.KkugiCallout
-import com.nyamnyam.designsystem.component.KkugiChip
-import com.nyamnyam.designsystem.component.KkugiListItem
 import com.nyamnyam.designsystem.component.KkugiSkeleton
-import com.nyamnyam.designsystem.component.KkugiTextField
-import com.nyamnyam.designsystem.icon.KkugiIcon
-import com.nyamnyam.designsystem.icon.KkugiIcons
-import com.nyamnyam.designsystem.theme.KkugiTheme
+import com.nyamnyam.designsystem.g.GAppBar
+import com.nyamnyam.designsystem.g.GButton
+import com.nyamnyam.designsystem.g.GCallout
+import com.nyamnyam.designsystem.g.GChip
+import com.nyamnyam.designsystem.g.GFootBar
+import com.nyamnyam.designsystem.g.GIcon
+import com.nyamnyam.designsystem.g.GText
+import com.nyamnyam.designsystem.g.GTextField
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.BodyPart
-import com.nyamnyam.feature.workout.data.model.Equipment
 import com.nyamnyam.feature.workout.data.model.Exercise
 import com.nyamnyam.feature.workout.data.model.RecordType
-import com.nyamnyam.feature.workout.data.model.WeightType
+import com.nyamnyam.feature.workout.ui.g.GWorkoutListItem
 
+/**
+ * W4 운동 찾기(시안 G, S15P31E101-645). 검색창, 부위 칩, 운동 줄(한국어 이름, 영어 이름 · 기록 방식)로 구성한다.
+ * 복수 선택이면 줄 오른쪽에 둥근 체크를 두고 아래 "N개 추가"로 한 번에 돌려준다. 단일 선택이면 줄을 누르는 즉시 돌려준다.
+ */
 @Composable
 fun ExerciseSearchScreen(
     uiState: ExerciseSearchUiState,
@@ -61,55 +70,64 @@ fun ExerciseSearchScreen(
     onRefresh: () -> Unit,
     onExerciseSelected: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onExerciseToggled: (Long) -> Unit = {},
+    onAddSelected: () -> Unit = {},
 ) {
-    val spacing = KkugiTheme.spacing
-    Column(modifier = modifier.fillMaxSize().imePadding()) {
-        KkugiAppBar(
-            title = stringResource(R.string.exercise_search_title),
+    val spacing = GTheme.spacing
+    val returning = uiState.pendingSelectedExerciseId != null || uiState.pendingSelectedExerciseIds != null
+    Column(modifier = modifier.fillMaxSize().background(GTheme.colors.background).imePadding()) {
+        GAppBar(
+            title = stringResource(if (uiState.multiSelect) R.string.exercise_search_add_title else R.string.exercise_search_title),
             onBack = onBack,
-            actions = {
+            action = {
                 if (!uiState.isRefreshing && !uiState.isLoading) {
-                    KkugiAppBarTextAction(text = stringResource(R.string.exercise_refresh), onClick = onRefresh)
+                    GText(
+                        stringResource(R.string.exercise_refresh),
+                        Modifier.clickable(role = Role.Button, onClick = onRefresh).padding(horizontal = spacing.small),
+                        style = GTheme.typography.body.copy(fontWeight = FontWeight.SemiBold),
+                        color = GTheme.colors.primaryInk,
+                    )
                 }
             },
         )
-        KkugiTextField(
+        GTextField(
             value = uiState.keyword,
             onValueChange = onKeywordChanged,
             label = stringResource(R.string.exercise_search_label),
-            placeholder = stringResource(R.string.exercise_search_placeholder),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.globalGutter),
+            placeholder = stringResource(R.string.exercise_search_hint),
+            labelVisible = false,
+            leadingIcon = "search",
+            onClear = { onKeywordChanged("") },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.gutter, vertical = spacing.small),
         )
-        Row(
-            modifier =
-                Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .selectableGroup()
-                    .padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
-            horizontalArrangement = Arrangement.spacedBy(spacing.betweenChips),
-        ) {
-            (listOf<BodyPart?>(null) + BodyPart.entries).forEach { bodyPart ->
-                KkugiChip(
-                    text = bodyPartLabel(bodyPart),
-                    selected = uiState.bodyPart == bodyPart,
-                    onClick = { onBodyPartSelected(bodyPart) },
-                    role = Role.RadioButton,
-                )
+        if (uiState.bodyPartLocked) {
+            GText(
+                stringResource(R.string.exercise_search_locked_cardio),
+                Modifier.padding(horizontal = spacing.gutter, vertical = spacing.small),
+                color = GTheme.colors.muted,
+            )
+        } else {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().selectableGroup().padding(horizontal = spacing.gutter, vertical = spacing.small),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                CHIP_ORDER.forEach { bodyPart ->
+                    GChip(
+                        text = bodyPartLabel(bodyPart),
+                        selected = uiState.bodyPart == bodyPart,
+                        onClick = { onBodyPartSelected(bodyPart) },
+                    )
+                }
             }
         }
         LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (uiState.isRefreshing) {
-                item {
-                    Text(
-                        text = stringResource(R.string.exercise_refreshing),
-                        style = KkugiTheme.typography.t5,
-                        modifier = Modifier.padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
-                    )
-                }
+                item(key = "refreshing") { Hint(stringResource(R.string.exercise_refreshing)) }
             }
             uiState.notice?.let { notice ->
-                item {
-                    KkugiCallout(
+                item(key = "notice") {
+                    GCallout(
                         text =
                             stringResource(
                                 when (notice) {
@@ -118,10 +136,10 @@ fun ExerciseSearchScreen(
                                     CatalogNotice.REFRESH_FAILED -> R.string.exercise_refresh_failed
                                 },
                             ),
-                        modifier = Modifier.padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
+                        modifier = Modifier.padding(horizontal = spacing.gutter, vertical = spacing.small),
                     )
                     if (!uiState.isRefreshing) {
-                        KkugiListItem(
+                        GWorkoutListItem(
                             title = stringResource(R.string.exercise_retry),
                             onClick = onRefresh,
                             modifier = Modifier.heightIn(min = 48.dp),
@@ -131,71 +149,137 @@ fun ExerciseSearchScreen(
             }
             when {
                 uiState.isLoading && uiState.exercises.isEmpty() -> {
-                    item {
-                        Text(
-                            text = stringResource(R.string.exercise_loading),
-                            style = KkugiTheme.typography.t5,
-                            modifier = Modifier.padding(spacing.globalGutter),
-                        )
+                    item(key = "loading") {
+                        Hint(stringResource(R.string.exercise_loading))
                         Column(
-                            modifier = Modifier.padding(horizontal = spacing.globalGutter),
-                            verticalArrangement = Arrangement.spacedBy(spacing.x3),
+                            modifier = Modifier.padding(horizontal = spacing.gutter),
+                            verticalArrangement = Arrangement.spacedBy(spacing.gap),
                         ) {
-                            repeat(3) { KkugiSkeleton(modifier = Modifier.fillMaxWidth().height(spacing.x12)) }
+                            repeat(3) { KkugiSkeleton(modifier = Modifier.fillMaxWidth().height(spacing.touchTarget)) }
                         }
                     }
                 }
                 uiState.hasCatalog && uiState.exercises.isEmpty() -> {
-                    item {
-                        Text(
-                            text = stringResource(R.string.exercise_no_results),
-                            style = KkugiTheme.typography.t4,
-                            modifier = Modifier.padding(spacing.globalGutter),
-                        )
-                    }
+                    item(key = "empty") { Hint(stringResource(R.string.exercise_no_results)) }
                 }
                 uiState.hasCatalog -> {
-                    item {
-                        Text(
-                            text = stringResource(R.string.exercise_sort_order),
-                            style = KkugiTheme.typography.t5,
-                            color = KkugiTheme.colors.fgNeutralMuted,
-                            modifier = Modifier.padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
-                        )
-                    }
-                    items(uiState.exercises, key = { it.id }) { exercise ->
-                        KkugiListItem(
-                            title = exercise.nameKo,
-                            detail =
-                                stringResource(
-                                    R.string.exercise_detail,
-                                    exercise.nameEn,
-                                    bodyPartLabel(exercise.bodyPart),
-                                    equipmentLabel(exercise.equipment),
-                                ),
-                            prefix = { ExerciseThumbnail(exercise.startImageUrl) },
-                            enabled = !uiState.isLoading && uiState.pendingSelectedExerciseId == null,
-                            onClick = { onExerciseSelected(exercise.id) },
-                            modifier = Modifier.heightIn(min = 48.dp),
+                    item(key = "sort") { Hint(stringResource(R.string.exercise_sort_order)) }
+                    itemsIndexed(uiState.exercises, key = { _, exercise -> exercise.id }) { index, exercise ->
+                        ExerciseRow(
+                            exercise = exercise,
+                            first = index == 0,
+                            last = index == uiState.exercises.lastIndex,
+                            multiSelect = uiState.multiSelect,
+                            selected = exercise.id in uiState.selectedIds,
+                            enabled = !uiState.isLoading && !returning,
+                            onClick = {
+                                if (uiState.multiSelect) onExerciseToggled(exercise.id) else onExerciseSelected(exercise.id)
+                            },
                         )
                     }
                 }
             }
-            item {
-                Text(
-                    text = stringResource(R.string.exercise_attribution),
-                    style = KkugiTheme.typography.t5,
-                    color = KkugiTheme.colors.fgNeutralMuted,
-                    modifier = Modifier.padding(spacing.globalGutter),
+            item(key = "attribution") { Hint(stringResource(R.string.exercise_attribution)) }
+        }
+        if (uiState.multiSelect) {
+            val count = uiState.selectedIds.size
+            GFootBar {
+                GButton(
+                    text =
+                        if (count > 0) {
+                            stringResource(R.string.exercise_add_selected, count)
+                        } else {
+                            stringResource(R.string.exercise_add_none)
+                        },
+                    onClick = onAddSelected,
+                    enabled = count > 0 && !returning,
                 )
             }
         }
     }
 }
 
+/** `.gl .it`: 이름(14px 700), 영어 이름 · 기록 방식(11.5px 흐림), 복수 선택이면 26 크기 둥근 체크 */
+@Composable
+private fun ExerciseRow(
+    exercise: Exercise,
+    first: Boolean,
+    last: Boolean,
+    multiSelect: Boolean,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = GTheme.colors
+    val radius = GTheme.radius.card
+    val shape: Shape =
+        RoundedCornerShape(
+            topStart = if (first) radius else 0.dp,
+            topEnd = if (first) radius else 0.dp,
+            bottomStart = if (last) radius else 0.dp,
+            bottomEnd = if (last) radius else 0.dp,
+        )
+    val line = colors.line
+    val interaction =
+        if (multiSelect) {
+            Modifier.toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() })
+        } else {
+            Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        }
+    Row(
+        Modifier
+            .padding(horizontal = GTheme.spacing.gutter)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.surface)
+            .drawBehind {
+                if (!first) drawRect(line, Offset(14.dp.toPx(), 0f), Size(size.width - 28.dp.toPx(), 1.dp.toPx()))
+            }.then(interaction)
+            .heightIn(min = GTheme.spacing.touchTarget)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ExerciseThumbnail(exercise.startImageUrl)
+        Column(Modifier.weight(1f)) {
+            GText(
+                exercise.nameKo,
+                style = GTheme.typography.option.copy(fontWeight = FontWeight.Bold),
+                color = if (enabled) colors.text else colors.muted,
+            )
+            GText(
+                stringResource(R.string.exercise_row_detail, exercise.nameEn, recordTypeLabel(exercise.recordType)),
+                style = GTheme.typography.lbl,
+                color = colors.muted,
+            )
+        }
+        if (multiSelect) CheckMark(selected)
+    }
+}
+
+@Composable
+private fun CheckMark(selected: Boolean) {
+    val colors = GTheme.colors
+    Box(
+        Modifier
+            .size(26.dp)
+            .clip(CircleShape)
+            .then(
+                if (selected) {
+                    Modifier.background(colors.primary)
+                } else {
+                    Modifier.border(2.dp, colors.controlBorder, CircleShape)
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) GIcon("check", null, tint = colors.surface, size = 14.dp)
+    }
+}
+
 /**
  * 시작 자세 그림. S3 공개 URL에서 받고, 그림이 없거나 받는 중이거나 받지 못하면 덤벨 아이콘을 보인다(S15P31E101-265).
- * 아이콘은 [KkugiIcon]이라 행의 글자색(비활성 포함)을 따른다. 운동 이름이 바로 옆에 있어 장식으로 보고 설명을 붙이지 않는다
+ * 운동 이름이 바로 옆에 있어 장식으로 보고 설명을 붙이지 않는다
  */
 @Composable
 private fun ExerciseThumbnail(imageUrl: String?) {
@@ -203,9 +287,9 @@ private fun ExerciseThumbnail(imageUrl: String?) {
     Box(
         modifier =
             Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(KkugiTheme.radius.r2))
-                .background(KkugiTheme.colors.bgNeutralWeak)
+                .size(40.dp)
+                .clip(RoundedCornerShape(GTheme.radius.field))
+                .background(GTheme.colors.neutral)
                 .testTag(EXERCISE_THUMBNAIL_TAG),
         contentAlignment = Alignment.Center,
     ) {
@@ -216,11 +300,35 @@ private fun ExerciseThumbnail(imageUrl: String?) {
             onState = { loaded = it is AsyncImagePainter.State.Success },
             modifier = Modifier.fillMaxSize(),
         )
-        if (!loaded) KkugiIcon(icon = KkugiIcons.dumbbell, contentDescription = null, size = 22.dp)
+        if (!loaded) GIcon("dumb", null, tint = GTheme.colors.muted, size = 20.dp)
     }
 }
 
+@Composable
+private fun Hint(text: String) {
+    GText(
+        text,
+        Modifier.padding(horizontal = GTheme.spacing.gutter, vertical = GTheme.spacing.small),
+        style = GTheme.typography.lbl,
+        color = GTheme.colors.muted,
+    )
+}
+
 internal const val EXERCISE_THUMBNAIL_TAG = "exerciseThumbnail"
+
+/** 시안 W4 순서(전체·가슴·등·어깨·하체·팔·코어). 시안에 없는 유산소는 끝에 둔다(S15P31E101-487) */
+private val CHIP_ORDER: List<BodyPart?> =
+    listOf(null, BodyPart.CHEST, BodyPart.BACK, BodyPart.SHOULDER, BodyPart.LOWER_BODY, BodyPart.ARM, BodyPart.CORE, BodyPart.CARDIO)
+
+@Composable
+private fun recordTypeLabel(recordType: RecordType): String =
+    stringResource(
+        when (recordType) {
+            RecordType.WEIGHT_REPS -> R.string.exercise_record_weight_reps
+            RecordType.REPS -> R.string.exercise_record_reps
+            RecordType.DURATION -> R.string.exercise_record_duration
+        },
+    )
 
 @Composable
 private fun bodyPartLabel(bodyPart: BodyPart?): String =
@@ -235,65 +343,4 @@ private fun bodyPartLabel(bodyPart: BodyPart?): String =
             BodyPart.CORE -> R.string.exercise_body_core
             BodyPart.CARDIO -> R.string.exercise_body_cardio
         },
-    )
-
-@Composable
-private fun equipmentLabel(equipment: Equipment): String =
-    stringResource(
-        when (equipment) {
-            Equipment.BARBELL -> R.string.exercise_equipment_barbell
-            Equipment.DUMBBELL -> R.string.exercise_equipment_dumbbell
-            Equipment.CABLE -> R.string.exercise_equipment_cable
-            Equipment.MACHINE -> R.string.exercise_equipment_machine
-            Equipment.SMITH_MACHINE -> R.string.exercise_equipment_smith
-            Equipment.PLATE -> R.string.exercise_equipment_plate
-            Equipment.BODYWEIGHT -> R.string.exercise_equipment_bodyweight
-        },
-    )
-
-@Preview(showBackground = true)
-@Composable
-private fun ExerciseSearchContentPreview() =
-    ExerciseSearchPreview(ExerciseSearchUiState(hasCatalog = true, isLoading = false, exercises = previewExercises))
-
-@Preview(showBackground = true)
-@Composable
-private fun ExerciseSearchLoadingPreview() = ExerciseSearchPreview(ExerciseSearchUiState())
-
-@Preview(showBackground = true)
-@Composable
-private fun ExerciseSearchFirstConnectionPreview() =
-    ExerciseSearchPreview(ExerciseSearchUiState(isLoading = false, notice = CatalogNotice.FIRST_CONNECTION))
-
-@Preview(showBackground = true)
-@Composable
-private fun ExerciseSearchEmptyPreview() =
-    ExerciseSearchPreview(ExerciseSearchUiState(hasCatalog = true, isLoading = false, keyword = "없는 종목"))
-
-@Preview(showBackground = true)
-@Composable
-private fun ExerciseSearchConnectionPreview() =
-    ExerciseSearchPreview(
-        ExerciseSearchUiState(hasCatalog = true, isLoading = false, exercises = previewExercises, notice = CatalogNotice.CONNECTION),
-    )
-
-@Composable
-private fun ExerciseSearchPreview(state: ExerciseSearchUiState) {
-    KkugiTheme {
-        ExerciseSearchScreen(state, onBack = {}, onKeywordChanged = {}, onBodyPartSelected = {}, onRefresh = {}, onExerciseSelected = {})
-    }
-}
-
-private val previewExercises =
-    listOf(
-        Exercise(42, "바벨 벤치프레스", "Barbell Bench Press", BodyPart.CHEST, Equipment.BARBELL, RecordType.WEIGHT_REPS, WeightType.EXTERNAL),
-        Exercise(
-            3,
-            "머신 숄더 프레스",
-            "Seated Shoulder Press Machine",
-            BodyPart.SHOULDER,
-            Equipment.MACHINE,
-            RecordType.WEIGHT_REPS,
-            WeightType.EXTERNAL,
-        ),
     )

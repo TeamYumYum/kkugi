@@ -105,6 +105,53 @@ class RoutineEditorViewModelTest {
             assertEquals(RoutineEditorNotice.EXERCISE_MISSING, viewModel.uiState.value.notice)
         }
 
+    /** 플랜 S15P31E101-645 T4. 복수 선택 결과는 고른 순서대로 더하고, 사본에 없는 ID만 빼고 안내한다 */
+    @Test
+    fun multipleExercisesAddedInOrder() =
+        runTest {
+            val viewModel = viewModel(FakeRoutineRepository(), routineId = null)
+            advanceUntilIdle()
+
+            viewModel.onExercisesSelected(listOf(43, 42, 999))
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(listOf(43L, 42L), state.draft.exercises.map { it.exerciseId })
+            assertEquals(listOf(RecordType.REPS, RecordType.WEIGHT_REPS), state.draft.exercises.map { it.recordType })
+            assertTrue(state.draft.exercises.all { it.routineExerciseId == null })
+            assertEquals(RoutineEditorNotice.EXERCISE_MISSING, state.notice)
+        }
+
+    /** 플랜 S15P31E101-645 T5. 앞 종목을 빼면 열린 순번이 당겨지고, 열린 종목을 빼면 목록으로 돌아간다 */
+    @Test
+    fun openedExerciseFollowsRemoval() =
+        runTest {
+            val viewModel = viewModel(FakeRoutineRepository(routines = mutableListOf(storedRoutine())), routineId = 5)
+            advanceUntilIdle()
+
+            viewModel.onOpenExercise(5)
+            assertNull(viewModel.uiState.value.openedExerciseIndex)
+            viewModel.onOpenExercise(1)
+            assertEquals(1, viewModel.uiState.value.openedExerciseIndex)
+
+            viewModel.onRemoveExercise(0)
+            assertEquals(0, viewModel.uiState.value.openedExerciseIndex)
+            assertEquals(
+                listOf(999L),
+                viewModel.uiState.value.draft.exercises
+                    .map { it.exerciseId },
+            )
+
+            viewModel.onRemoveExercise(0)
+            assertNull(viewModel.uiState.value.openedExerciseIndex)
+
+            viewModel.onExercisesSelected(listOf(42))
+            advanceUntilIdle()
+            viewModel.onOpenExercise(0)
+            viewModel.onCloseExercise()
+            assertNull(viewModel.uiState.value.openedExerciseIndex)
+        }
+
     @Test
     fun saveInvalidDraftShowsFieldErrorsWithoutCall() =
         runTest {

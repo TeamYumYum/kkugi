@@ -19,16 +19,22 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 
+/**
+ * @param onExerciseSelected 단일 선택 결과(세션·홈·추천 바꾸기)
+ * @param onExercisesSelected 복수 선택 결과(루틴 편집). 고른 순서의 ID 목록이다(S15P31E101-645)
+ */
 @Composable
 fun ExerciseSearchRoute(
     onBack: () -> Unit,
     onExerciseSelected: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onExercisesSelected: (List<Long>) -> Unit = {},
     viewModel: ExerciseSearchViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnSelected by rememberUpdatedState(onExerciseSelected)
+    val currentOnSelectedList by rememberUpdatedState(onExercisesSelected)
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     BackHandler(enabled = !imeVisible, onBack = onBack)
     LaunchedEffect(viewModel, lifecycleOwner) {
@@ -43,14 +49,28 @@ fun ExerciseSearchRoute(
                 }
         }
     }
+    LaunchedEffect(viewModel, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            viewModel.uiState
+                .map { it.pendingSelectedExerciseIds }
+                .filterNotNull()
+                .distinctUntilChanged()
+                .collect { ids ->
+                    currentOnSelectedList(ids)
+                    viewModel.onSelectedExercisesConsumed()
+                }
+        }
+    }
     GTheme {
-        GExerciseSearchScreen(
+        ExerciseSearchScreen(
             uiState = uiState,
             onBack = onBack,
             onKeywordChanged = viewModel::onKeywordChanged,
             onBodyPartSelected = viewModel::onBodyPartSelected,
             onRefresh = viewModel::onRefresh,
             onExerciseSelected = viewModel::onExerciseSelected,
+            onExerciseToggled = viewModel::onExerciseToggled,
+            onAddSelected = viewModel::onAddSelected,
             modifier = modifier,
         )
     }
