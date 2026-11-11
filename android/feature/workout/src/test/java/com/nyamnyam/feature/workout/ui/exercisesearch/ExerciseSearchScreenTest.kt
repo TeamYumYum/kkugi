@@ -78,6 +78,9 @@ class ExerciseSearchScreenTest {
 
         composeRule.onNodeWithText("바벨 벤치프레스").assertIsDisplayed()
         composeRule.onNodeWithText("머신 숄더 프레스").assertIsDisplayed()
+        // REQ-WORKOUT-04: 줄마다 부위와 장비가 보인다(리뷰 F1)
+        composeRule.onNodeWithText("Bench Press: Barbell · 가슴 · 바벨 · 무게 · 횟수", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Seated Shoulder Press Machine · 어깨 · 머신 · 무게 · 횟수", useUnmergedTree = true).assertIsDisplayed()
         // 줄이 의미를 하나로 합치므로 썸네일은 합치기 전 트리에서 찾는다
         composeRule.onAllNodesWithTag(EXERCISE_THUMBNAIL_TAG, useUnmergedTree = true).assertCountEquals(2)
     }

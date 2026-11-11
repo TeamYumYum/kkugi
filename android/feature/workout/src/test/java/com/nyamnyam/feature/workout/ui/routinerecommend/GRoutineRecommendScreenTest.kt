@@ -1,5 +1,7 @@
 package com.nyamnyam.feature.workout.ui.routinerecommend
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -8,24 +10,31 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.HealthGoal
 import com.nyamnyam.feature.workout.data.model.RecommendedExercise
 import com.nyamnyam.feature.workout.data.model.WorkoutStyle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** 플랜 S15P31E101-490의 T19·T20, S15P31E101-645의 T13 */
 @RunWith(RobolectricTestRunner::class)
@@ -86,26 +95,62 @@ class GRoutineRecommendScreenTest {
         assertEquals(1, created)
     }
 
-    /** 플랜 S15P31E101-645 T13. W2 키워드 칩, 번호 붙은 종목, "이 루틴 저장", "다시 추천" */
+    /**
+     * 플랜 S15P31E101-645 T13. W2 키워드 칩, 번호 붙은 종목, "이 루틴 저장". 규칙 추천에는 "다시 추천"이 없다(리뷰 F2).
+     * 무게 시작 안내도 남아 있다(리뷰 F8)
+     */
     @Test
     fun w2Layout() {
-        var retried = 0
-        show(loaded(listOf(routine("FULL_A", "전신 A", "바벨 스쿼트"))), onRetry = { retried++ })
+        show(loaded(listOf(routine("FULL_A", "전신 A", "바벨 스쿼트"))))
 
         composeRule.onNodeWithText("주 3회").assertExists()
         composeRule.onNodeWithText("체중 감량").assertExists()
         composeRule.onNodeWithText("1").assertExists()
         composeRule.onNodeWithText("하체").assertExists()
         composeRule.onNodeWithText("이 루틴 저장").assertIsEnabled()
-        composeRule.onNodeWithText("다시 추천").performClick()
-        assertEquals(1, retried)
+        composeRule.onNodeWithText("다시 추천").assertDoesNotExist()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("10회를 겨우 할 수 있는 무게", substring = true))
+        composeRule.onNodeWithText("10회를 겨우 할 수 있는 무게", substring = true).assertExists()
+    }
+
+    /**
+     * 플랜 S15P31E101-645 T14(리뷰 F3). 360dp·글자 배율 1.3에서 저장 버튼이 아래 줄 폭 전체(360 − 좌우 18×2)를 쓴다.
+     * Robolectric은 글자 폭을 실제 글꼴로 재지 않으므로 잘림 대신 버튼이 두 칸으로 나뉘지 않고 폭 전체를 쓰는지 확인한다
+     */
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun saveButtonUsesFullWidthAtLargeFont() {
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
+                GTheme {
+                    GRoutineRecommendScreen(
+                        uiState = loaded(listOf(routine("FULL_A", "전신 A", "바벨 스쿼트", selected = false))),
+                        onBack = {},
+                        onStyleSelected = {},
+                        onExpand = {},
+                        onToggleRoutine = {},
+                        onSwapExercise = { _, _ -> },
+                        onRemoveExercise = { _, _ -> },
+                        onRestoreExercise = { _, _ -> },
+                        onRetry = {},
+                        onCreateRoutine = {},
+                        onOpenRoutines = {},
+                        onSave = {},
+                    )
+                }
+            }
+        }
+        // 경계는 GTheme 배율 안의 단위로 나오므로 같은 단위인 목록(화면 폭 전체)과 비교한다
+        val list = composeRule.onNode(hasScrollAction()).getBoundsInRoot()
+        val button = composeRule.onNodeWithText("저장할 루틴을 골라 주세요").getBoundsInRoot()
+        assertTrue(button.width >= list.width - 18.dp * 2 - 1.dp)
     }
 
     private fun show(
         state: RoutineRecommendUiState,
         onToggle: (Int) -> Unit = {},
         onCreate: () -> Unit = {},
-        onRetry: () -> Unit = {},
     ) {
         composeRule.setContent {
             GTheme {
@@ -118,7 +163,7 @@ class GRoutineRecommendScreenTest {
                     onSwapExercise = { _, _ -> },
                     onRemoveExercise = { _, _ -> },
                     onRestoreExercise = { _, _ -> },
-                    onRetry = onRetry,
+                    onRetry = {},
                     onCreateRoutine = onCreate,
                     onOpenRoutines = {},
                     onSave = {},

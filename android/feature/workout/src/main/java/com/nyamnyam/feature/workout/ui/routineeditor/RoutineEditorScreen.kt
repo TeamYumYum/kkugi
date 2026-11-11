@@ -204,10 +204,11 @@ private fun ColumnScope.RoutineOverview(
                     stringResource(R.string.routine_estimate_label),
                     divided = true,
                     value =
-                        if (minutes == null) {
-                            stringResource(R.string.routine_estimate_none)
-                        } else {
-                            stringResource(R.string.routine_estimate_value, minutes)
+                        when {
+                            minutes != null -> stringResource(R.string.routine_estimate_value, minutes)
+                            // 종목은 있는데 세트를 모두 지웠으면 세트를 더하라고 안내한다(리뷰 F6)
+                            exercises.isNotEmpty() -> stringResource(R.string.routine_estimate_no_sets)
+                            else -> stringResource(R.string.routine_estimate_none)
                         },
                 )
             }

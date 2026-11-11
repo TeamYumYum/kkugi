@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.data.model.BodyPart
+import com.nyamnyam.feature.workout.data.model.DraftError
+import com.nyamnyam.feature.workout.data.model.DraftField
 import com.nyamnyam.feature.workout.data.model.Equipment
 import com.nyamnyam.feature.workout.data.model.Exercise
 import com.nyamnyam.feature.workout.data.model.RecordType
@@ -112,6 +114,37 @@ class RoutineEditorScreenTest {
         composeRule.onNodeWithText("바벨 벤치프레스").performClick()
 
         assertEquals(listOf(0), opened)
+    }
+
+    /** 플랜 S15P31E101-645 T15(리뷰 F4). 오류가 있는 종목은 목록 줄에 단서를 보이고, 상세에서는 그 칸의 오류 문구를 보인다 */
+    @Test
+    fun exerciseErrorShowsInListRow() {
+        setEditor(state(routineId = 5).copy(errors = listOf(DraftError(DraftField.REPS, 0, 0))), onStartRoutine = null)
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("입력을 확인해 주세요"))
+        composeRule.onNodeWithText("입력을 확인해 주세요").assertExists()
+        composeRule.onNodeWithText("1세트 · 60kg × 8회").assertDoesNotExist()
+    }
+
+    @Test
+    fun exerciseErrorShowsFieldMessageInDetail() {
+        setEditor(
+            state(routineId = 5).copy(errors = listOf(DraftError(DraftField.REPS, 0, 0)), openedExerciseIndex = 0),
+            onStartRoutine = null,
+        )
+
+        composeRule.onNodeWithText("1부터 999회 사이 정수예요.").assertExists()
+        composeRule.onNodeWithText("0부터 1000kg, 소수 둘째 자리까지예요.").assertDoesNotExist()
+    }
+
+    /** 플랜 S15P31E101-645 T16(리뷰 F6). 종목은 있는데 세트가 없으면 세트를 더하라고 안내한다 */
+    @Test
+    fun estimateAsksForSetsWhenExerciseHasNone() {
+        val empty = RoutineExerciseDraft(51, 42, RecordType.WEIGHT_REPS, WeightType.EXTERNAL, "90", emptyList())
+        setEditor(state(routineId = 5, exercises = listOf(empty)), onStartRoutine = null)
+
+        composeRule.onNodeWithText("세트를 추가하면 계산해요").assertExists()
+        composeRule.onNodeWithText("종목을 추가하면 계산해요").assertDoesNotExist()
     }
 
     private fun assertWeightUnit(

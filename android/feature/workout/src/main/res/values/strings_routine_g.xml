@@ -7,7 +7,7 @@
     <string name="exercise_record_weight_reps">무게 · 횟수</string>
     <string name="exercise_record_reps">횟수만</string>
     <string name="exercise_record_duration">시간</string>
-    <string name="exercise_row_detail">%1$s · %2$s</string>
+    <string name="exercise_row_detail">%1$s · %2$s · %3$s · %4$s</string>
     <string name="exercise_add_selected">%1$d개 추가</string>
     <string name="exercise_add_none">추가할 종목을 골라 주세요</string>
 
@@ -15,6 +15,7 @@
     <string name="routine_estimate_label">예상 시간</string>
     <string name="routine_estimate_value">약 %1$d분</string>
     <string name="routine_estimate_none">종목을 추가하면 계산해요</string>
+    <string name="routine_estimate_no_sets">세트를 추가하면 계산해요</string>
     <string name="routine_section_exercises">종목</string>
     <string name="routine_section_count">%1$d개</string>
     <string name="routine_section_sets">%1$d세트</string>
@@ -40,8 +41,7 @@
 
     <!-- W2 루틴 추천 -->
     <string name="routine_recommend_heading_g">목표에 맞춰\n루틴 %1$d개를 골랐어요</string>
-    <string name="routine_recommend_note">세트와 횟수는 저장할 때 목표에 맞춰 채워요. 저장한 뒤에도 종목과 세트를 고칠 수 있어요</string>
-    <string name="routine_recommend_again">다시 추천</string>
+    <string name="routine_recommend_note">세트와 횟수는 저장할 때 목표에 맞춰 채워요. 무게는 10회를 겨우 할 수 있는 무게로 시작해 보세요. 저장한 뒤에도 종목과 세트를 고칠 수 있어요</string>
     <string name="routine_recommend_save_one">이 루틴 저장</string>
     <string name="routine_recommend_save_many">루틴 %1$d개 저장</string>
 </resources>

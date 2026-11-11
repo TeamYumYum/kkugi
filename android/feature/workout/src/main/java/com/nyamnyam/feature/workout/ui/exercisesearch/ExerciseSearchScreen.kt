@@ -53,6 +53,7 @@ import com.nyamnyam.designsystem.g.GTextField
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.BodyPart
+import com.nyamnyam.feature.workout.data.model.Equipment
 import com.nyamnyam.feature.workout.data.model.Exercise
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.ui.g.GWorkoutListItem
@@ -199,7 +200,10 @@ fun ExerciseSearchScreen(
     }
 }
 
-/** `.gl .it`: 이름(14px 700), 영어 이름 · 기록 방식(11.5px 흐림), 복수 선택이면 26 크기 둥근 체크 */
+/**
+ * `.gl .it`: 이름(14px 700), 영어 이름 · 부위 · 장비 · 기록 방식(11.5px 흐림), 복수 선택이면 26 크기 둥근 체크.
+ * 시안은 영어 이름과 기록 방식만 적지만, 확정 요구사항 REQ-WORKOUT-04(이름·부위·장비)를 따라 부위와 장비를 더한다
+ */
 @Composable
 private fun ExerciseRow(
     exercise: Exercise,
@@ -248,7 +252,13 @@ private fun ExerciseRow(
                 color = if (enabled) colors.text else colors.muted,
             )
             GText(
-                stringResource(R.string.exercise_row_detail, exercise.nameEn, recordTypeLabel(exercise.recordType)),
+                stringResource(
+                    R.string.exercise_row_detail,
+                    exercise.nameEn,
+                    bodyPartLabel(exercise.bodyPart),
+                    equipmentLabel(exercise.equipment),
+                    recordTypeLabel(exercise.recordType),
+                ),
                 style = GTheme.typography.lbl,
                 color = colors.muted,
             )
@@ -342,5 +352,19 @@ private fun bodyPartLabel(bodyPart: BodyPart?): String =
             BodyPart.ARM -> R.string.exercise_body_arm
             BodyPart.CORE -> R.string.exercise_body_core
             BodyPart.CARDIO -> R.string.exercise_body_cardio
+        },
+    )
+
+@Composable
+private fun equipmentLabel(equipment: Equipment): String =
+    stringResource(
+        when (equipment) {
+            Equipment.BARBELL -> R.string.exercise_equipment_barbell
+            Equipment.DUMBBELL -> R.string.exercise_equipment_dumbbell
+            Equipment.CABLE -> R.string.exercise_equipment_cable
+            Equipment.MACHINE -> R.string.exercise_equipment_machine
+            Equipment.SMITH_MACHINE -> R.string.exercise_equipment_smith
+            Equipment.PLATE -> R.string.exercise_equipment_plate
+            Equipment.BODYWEIGHT -> R.string.exercise_equipment_bodyweight
         },
     )

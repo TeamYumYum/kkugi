@@ -39,7 +39,6 @@ import com.nyamnyam.designsystem.g.GCard
 import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GChip
 import com.nyamnyam.designsystem.g.GFootBar
-import com.nyamnyam.designsystem.g.GFootScope.flex
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GIconButton
 import com.nyamnyam.designsystem.g.GLoadingState
@@ -52,7 +51,7 @@ import com.nyamnyam.feature.workout.data.model.WorkoutStyle
 
 /**
  * 상태와 콜백만 받는 루틴 추천 화면(규칙 screen-no-viewmodel-param, 시안 S15P31E101-490).
- * 외형은 시안 G의 W2를 따른다(S15P31E101-645). 꾸기와 한 줄 머리말, 키워드 칩, 번호 붙은 종목 목록, 아래 "다시 추천"과 저장 버튼이다.
+ * 외형은 시안 G의 W2를 따른다(S15P31E101-645). 꾸기와 한 줄 머리말, 키워드 칩, 번호 붙은 종목 목록, 아래 저장 버튼이다.
  * 추천에는 세트·횟수가 없어 종목 줄 아래에는 부위를 적고, 예상 시간 칩은 두지 않는다.
  */
 @Composable
@@ -122,13 +121,10 @@ fun GRoutineRecommendScreen(
                 }
             }
         }
+        // 시안 W2의 "다시 추천"은 두지 않는다. 규칙 추천은 같은 횟수·방식이면 같은 묶음을 돌려주므로 다시 받아도 결과가 같고,
+        // 고친 바꾸기·빼기만 지워진다(리뷰 F2). 결과가 달라지는 AI 재추천은 S15P31E101-575(!499)가 연결한다.
+        // 버튼이 하나라 저장 문구가 폭 전체를 써서 360dp·큰 글씨에서도 잘리지 않는다(리뷰 F3)
         GFootBar {
-            GButton(
-                text = stringResource(R.string.routine_recommend_again),
-                onClick = onRetry,
-                enabled = !uiState.isLoading && !uiState.isSaving,
-                tone = GButtonTone.Neutral,
-            )
             GButton(
                 text =
                     when (uiState.selectedCount) {
@@ -137,7 +133,6 @@ fun GRoutineRecommendScreen(
                         else -> stringResource(R.string.routine_recommend_save_many, uiState.selectedCount)
                     },
                 onClick = onSave,
-                modifier = Modifier.flex(SAVE_FLEX),
                 enabled = uiState.canSave,
                 tone = GButtonTone.Dark,
             )
@@ -480,6 +475,3 @@ private fun bodyPartLabel(bodyPart: BodyPart): String =
             BodyPart.CARDIO -> R.string.exercise_body_cardio
         },
     )
-
-/** W2 `.foot`의 `.cta` flex 1.6 */
-private const val SAVE_FLEX = 1.6f
