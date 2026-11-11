@@ -31,8 +31,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.math.BigDecimal
 
+/**
+ * 저장 뒤 받은 뱃지 알림(REQ-GROWTH-08). S15P31E101-590의 저장 완료 화면 테스트를 옮겼다.
+ * 시안에 저장 완료 화면이 없어(S15P31E101-567) 저장한 화면 위에 시트를 띄우고, 다 닫으면 다음 화면으로 떠난다.
+ */
 @RunWith(RobolectricTestRunner::class)
-class GMealSavedScreenTest {
+class MealSavedBadgesTest {
     @get:Rule
     val composeRule = createComposeRule()
 
@@ -48,35 +52,32 @@ class GMealSavedScreenTest {
     }
 
     @Test
-    fun `뱃지가_없으면_시트가_뜨지_않는다`() {
-        show(emptyList())
+    fun `뱃지가_없으면_시트_없이_바로_떠난다`() {
+        var finished = 0
+        show(emptyList(), onFinished = { finished++ })
 
         composeRule.onNodeWithText("새 뱃지").assertDoesNotExist()
         composeRule.onNode(isDialog()).assertDoesNotExist()
-        composeRule.onNodeWithText("점심 기록 완료!").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(1, finished) }
     }
 
     @Test
-    fun `시트를_닫아도_완료_화면은_남는다`() {
-        var done = 0
-        show(listOf(firstBadge), onDone = { done++ })
+    fun `시트를_닫아야_떠난다`() {
+        var finished = 0
+        show(listOf(firstBadge), onFinished = { finished++ })
 
+        composeRule.runOnIdle { assertEquals(0, finished) }
         sheetConfirm().performClick()
 
         composeRule.onNodeWithText("첫 식사 뱃지를 받았어요").assertDoesNotExist()
-        composeRule.onNodeWithText("새 뱃지").assertDoesNotExist()
-        composeRule.onNodeWithText("점심 기록 완료!").assertIsDisplayed()
-        composeRule.onNodeWithText("김밥, 집 반찬").assertIsDisplayed()
-        composeRule.onNodeWithText("210kcal").assertIsDisplayed()
-        assertEquals(0, done)
-        composeRule.onNodeWithText("확인").performClick()
-        assertEquals(1, done)
+        composeRule.runOnIdle { assertEquals(1, finished) }
     }
 
     @Test
-    fun `뱃지가_둘이면_차례로_띄운다`() {
+    fun `뱃지가_둘이면_차례로_띄우고_다_닫으면_떠난다`() {
+        var finished = 0
         val second = firstBadge.copy(code = "SECOND", name = "서버가 준 둘째 이름", description = "둘째 설명")
-        show(listOf(firstBadge, second))
+        show(listOf(firstBadge, second), onFinished = { finished++ })
 
         composeRule.onNodeWithText("첫 식사 뱃지를 받았어요").assertIsDisplayed()
         composeRule.onNodeWithText("${second.name} 뱃지를 받았어요").assertDoesNotExist()
@@ -84,9 +85,10 @@ class GMealSavedScreenTest {
         composeRule.onNodeWithText("첫 식사 뱃지를 받았어요").assertDoesNotExist()
         composeRule.onNodeWithText("${second.name} 뱃지를 받았어요").assertIsDisplayed()
         composeRule.onNodeWithText(second.description).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(0, finished) }
         sheetConfirm().performClick()
         composeRule.onNodeWithText("새 뱃지").assertDoesNotExist()
-        composeRule.onNodeWithText("점심 기록 완료!").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(1, finished) }
     }
 
     @Test
@@ -125,8 +127,6 @@ class GMealSavedScreenTest {
 
         composeRule.onNode(isDialog()).assertDoesNotExist()
         composeRule.onNodeWithText("새 뱃지").assertDoesNotExist()
-        composeRule.onNodeWithText("김밥").assertIsDisplayed()
-        composeRule.onNodeWithText("210kcal").assertIsDisplayed()
     }
 
     private fun restoreAfterDismissing(count: Int) {
@@ -152,7 +152,7 @@ class GMealSavedScreenTest {
             val currentViewModel = remember { viewModel }
             val uiState by currentViewModel.uiState.collectAsState()
             GTheme {
-                GMealSavedScreen(savedMeal = requireNotNull(uiState.savedMeal), onDone = {})
+                MealSavedBadges(savedMeal = requireNotNull(uiState.savedMeal), onFinished = {})
             }
         }
         repeat(count) { sheetConfirm().performClick() }
@@ -185,13 +185,13 @@ class GMealSavedScreenTest {
 
     private fun show(
         badges: List<EarnedBadge>,
-        onDone: () -> Unit = {},
+        onFinished: () -> Unit = {},
     ) {
         composeRule.setContent {
             GTheme {
-                GMealSavedScreen(
+                MealSavedBadges(
                     savedMeal = SavedMeal(42, "LUNCH", listOf("김밥", "집 반찬"), BigDecimal("210"), badges),
-                    onDone = onDone,
+                    onFinished = onFinished,
                 )
             }
         }

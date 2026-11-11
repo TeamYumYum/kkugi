@@ -1,57 +1,68 @@
 package com.nyamnyam.designsystem.g
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
+import com.nyamnyam.core.designsystem.KkugiGDimenTokens as D
 
 enum class GButtonTone { Primary, Neutral, Dark, Danger, Outline }
+
+/** `.cta`는 [Large](52, 15px), M5의 보조 버튼 `height:44px;font-size:13px`는 [Small]이다 */
+enum class GButtonSize { Large, Small }
+
+/** `.chip`은 [Neutral], `.chip.bl`은 [Blue]. 선택(`.chip.on`)은 톤보다 우선한다 */
+enum class GChipTone { Neutral, Blue }
 
 @Composable
 fun GText(
@@ -60,10 +71,60 @@ fun GText(
     style: TextStyle = GTheme.typography.body,
     color: Color = GTheme.colors.text,
     textAlign: TextAlign? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
 ) {
-    Text(text, modifier = modifier, style = style, color = color, textAlign = textAlign)
+    val lineHeightPx = with(LocalDensity.current) { style.resolvedLineHeightPx(this) }
+    Text(
+        text,
+        modifier = modifier.cssLineBox(lineHeightPx),
+        style = style,
+        color = color,
+        textAlign = textAlign,
+        maxLines = maxLines,
+        overflow = overflow,
+    )
 }
 
+/** 글자 스타일의 줄 높이(px). em이면 글자 크기에 곱한다. 정할 수 없으면 NaN이다 */
+private fun TextStyle.resolvedLineHeightPx(density: Density): Float =
+    with(density) {
+        when {
+            lineHeight.isEm && fontSize.isSp -> lineHeight.value * fontSize.toPx()
+            lineHeight.isSp -> lineHeight.toPx()
+            else -> Float.NaN
+        }
+    }
+
+/**
+ * CSS처럼 글자 상자의 높이를 `줄 수 × 줄 높이`로 맞춘다.
+ *
+ * Compose는 줄 높이가 글꼴 높이보다 작으면(예: `.h`의 1.35배 < Noto Sans KR의 약 1.45배) 줄 간격은 줄이지만,
+ * 글자가 잘리지 않게 첫 줄 위와 마지막 줄 아래에 줄인 만큼 여백을 다시 붙인다(ui-text `TextLayout.getLineHeightPaddings`).
+ * CSS는 줄 상자를 줄 높이대로 잡고 글자를 상자 밖으로 넘쳐 그리므로, 다시 붙은 여백만큼 높이를 줄이고 위아래로 반씩 넘쳐 그린다.
+ * 줄 높이가 글꼴 높이 이상이면 붙는 여백이 없어 높이가 그대로다.
+ */
+private fun Modifier.cssLineBox(lineHeightPx: Float): Modifier {
+    if (lineHeightPx.isNaN() || lineHeightPx <= 0f) return this
+    val line = ceil(lineHeightPx).toInt()
+    return layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        // 다시 붙는 여백은 한 줄 높이보다 훨씬 작다. 4분의 1줄을 더해 내림하면 줄 수가 된다
+        val lines = ((placeable.height + line / 4) / line).coerceAtLeast(1)
+        val target = (lines * line).coerceIn(constraints.minHeight, constraints.maxHeight)
+        if (target >= placeable.height) {
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        } else {
+            layout(placeable.width, target) { placeable.place(0, -((placeable.height - target) / 2)) }
+        }
+    }
+}
+
+/**
+ * `.cta`(Dark), `.cta2`(Neutral), `.cta.red`(Danger), `.cta.off`(비활성).
+ * 높이 52, 알약 모양, 15px 700, 아이콘과 글자 사이 8(Neutral은 6). 비활성은 #D5DAE0 바탕에 흰 글자다.
+ * Outline은 S1 Google 버튼(흰 바탕, 안쪽 1.5 #DDE2E8 테두리)이다.
+ */
 @Composable
 fun GButton(
     text: String,
@@ -74,6 +135,7 @@ fun GButton(
     containerColor: Color? = null,
     contentColor: Color? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
+    size: GButtonSize = GButtonSize.Large,
 ) {
     val colors = GTheme.colors
     val background =
@@ -85,61 +147,72 @@ fun GButton(
             GButtonTone.Outline -> colors.surface
         }
     val foreground = if (tone == GButtonTone.Neutral || tone == GButtonTone.Outline) colors.text else colors.surface
-    Button(
-        onClick = onClick,
-        modifier = modifier.defaultMinSize(minWidth = GTheme.spacing.touchTarget, minHeight = GTheme.spacing.buttonHeight),
-        enabled = enabled,
-        shape = RoundedCornerShape(GTheme.radius.button),
-        border = if (tone == GButtonTone.Outline) BorderStroke(GTheme.spacing.hairline, colors.line) else null,
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = containerColor ?: background,
-                contentColor = contentColor ?: foreground,
-                disabledContainerColor = colors.disabledButton,
-                disabledContentColor = colors.surface,
-            ),
+    val container = if (enabled) containerColor ?: background else colors.disabledButton
+    val content = if (enabled) contentColor ?: foreground else colors.surface
+    val shape = RoundedCornerShape(GTheme.radius.button)
+    val height = if (size == GButtonSize.Small) GTheme.spacing.buttonHeightSmall else GTheme.spacing.buttonHeight
+    val gap = if (tone == GButtonTone.Neutral) D.BUTTON_GAP_NEUTRAL.dp else D.BUTTON_GAP.dp
+    val style = if (size == GButtonSize.Small) GTheme.typography.buttonSmall else GTheme.typography.button
+    Row(
+        modifier =
+            modifier
+                .heightIn(min = height)
+                .clip(shape)
+                .background(container)
+                .then(
+                    if (tone == GButtonTone.Outline && enabled) Modifier.border(D.BUTTON_OUTLINE.dp, colors.outline, shape) else Modifier,
+                ).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                // CSS에는 좌우 여백이 없다(.cta는 블록이라 폭을 채운다). 폭을 채우지 않을 때 글자가 끝에 닿지 않게 둔다
+                .padding(horizontal = GTheme.spacing.large),
+        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (leadingIcon != null) {
-            leadingIcon()
-            Spacer(Modifier.width(GTheme.spacing.small))
+        CompositionLocalProvider(LocalContentColor provides content) {
+            leadingIcon?.invoke()
+            Text(text, style = style, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(text, style = GTheme.typography.button)
     }
 }
 
+/**
+ * `.card`: 흰 바탕, 모서리 16, 그림자 `0 1px 3px rgba(31,35,40,.05)`. CSS `.card`에는 안쪽 여백이 없고 화면마다
+ * 정한다(`padding:14px`, `10px 14px`, `12px 14px`). 기본값 14는 기존 호출을 위한 것이다.
+ * [shadow]가 false이면 `box-shadow:none` 변형이다.
+ */
 @Composable
 fun GCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     color: Color = GTheme.colors.surface,
+    contentPadding: PaddingValues = PaddingValues(GTheme.spacing.cardPadding),
+    verticalSpacing: Dp = GTheme.spacing.small,
+    shadow: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val clickModifier =
-        if (onClick !=
-            null
-        ) {
-            Modifier
-                .defaultMinSize(
-                    minWidth = GTheme.spacing.touchTarget,
-                    minHeight = GTheme.spacing.touchTarget,
-                ).clickable(onClick = onClick)
-        } else {
-            Modifier
-        }
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(GTheme.radius.card),
-        color = color,
-        shadowElevation = GTheme.spacing.hairline,
-    ) {
-        Column(
-            modifier = clickModifier.padding(GTheme.spacing.cardPadding),
-            verticalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
-            content = content,
-        )
-    }
+    val shape = RoundedCornerShape(GTheme.radius.card)
+    val shadowColor = GTheme.colors.cardShadow
+    Column(
+        modifier =
+            modifier
+                .then(
+                    if (shadow) {
+                        Modifier.gCssShadow(shape, GCssShadow(y = D.CARD_SHADOW_Y.dp, blur = D.CARD_SHADOW_BLUR.dp, color = shadowColor))
+                    } else {
+                        Modifier
+                    },
+                ).clip(shape)
+                .background(color)
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+        content = content,
+    )
 }
 
+/**
+ * `.field`: 흰 바탕, 모서리 14, 안쪽 여백 12·14, 15px, 안쪽 1.5 테두리(#E9ECEF, 초점일 때 `.field.on` #5AA5F0).
+ * [leadingIcon]은 18 크기, [onClear]를 주면 값이 있을 때 오른쪽에 16 크기 지우기(`x`) 아이콘을 보인다.
+ */
 @Composable
 fun GTextField(
     value: String,
@@ -155,41 +228,71 @@ fun GTextField(
     enabled: Boolean = true,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     labelVisible: Boolean = true,
+    leadingIcon: String? = null,
+    onClear: (() -> Unit)? = null,
+    clearContentDescription: String = "지우기",
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
+    val colors = GTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val ring =
+        when {
+            isError -> colors.danger
+            focused -> colors.primary
+            else -> colors.line
+        }
+    val shape = RoundedCornerShape(GTheme.radius.field)
+    val inputStyle = GTheme.typography.input.copy(color = if (enabled) colors.text else colors.muted)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(GTheme.spacing.small)) {
         // 라벨을 숨겨도 접근성 이름은 남긴다. 검색창처럼 자리표시 문구가 라벨을 대신하는 입력에 쓴다
         if (labelVisible) {
-            GText(label, modifier = Modifier.clearAndSetSemantics { }, style = GTheme.typography.label)
+            GText(label, modifier = Modifier.clearAndSetSemantics { }, style = GTheme.typography.lbl, color = colors.muted)
         }
-        OutlinedTextField(
+        BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth().heightIn(min = GTheme.spacing.inputHeight).semantics { contentDescription = label },
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
             enabled = enabled,
-            textStyle = GTheme.typography.input,
-            singleLine = singleLine,
-            isError = isError,
+            textStyle = inputStyle,
             keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            singleLine = singleLine,
             visualTransformation = visualTransformation,
-            placeholder = { GText(placeholder, color = GTheme.colors.muted) },
-            suffix = suffix?.let { { GText(it, color = GTheme.colors.muted) } },
-            supportingText =
-                supportingText?.let {
-                    { GText(it, style = GTheme.typography.caption, color = if (isError) GTheme.colors.danger else GTheme.colors.muted) }
-                },
-            shape = RoundedCornerShape(GTheme.radius.field),
-            colors =
-                OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = GTheme.colors.surface,
-                    unfocusedContainerColor = GTheme.colors.surface,
-                    focusedBorderColor = GTheme.colors.primary,
-                    unfocusedBorderColor = GTheme.colors.line,
-                    cursorColor = GTheme.colors.primaryInk,
-                ),
+            interactionSource = interactionSource,
+            cursorBrush = SolidColor(colors.primaryInk),
+            decorationBox = { innerTextField ->
+                Row(
+                    Modifier
+                        .clip(shape)
+                        .background(colors.surface)
+                        .border(D.FIELD_RING.dp, ring, shape)
+                        .padding(horizontal = D.FIELD_PADDING_H.dp, vertical = D.FIELD_PADDING_V.dp),
+                    horizontalArrangement = Arrangement.spacedBy(D.FIELD_GAP.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (leadingIcon != null) GIcon(leadingIcon, null, size = D.FIELD_LEADING_ICON.dp)
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty() && placeholder.isNotEmpty()) GText(placeholder, style = inputStyle, color = colors.muted)
+                        innerTextField()
+                    }
+                    if (suffix != null) GText(suffix, color = colors.muted)
+                    if (onClear != null && value.isNotEmpty() && enabled) {
+                        GIconButton("x", clearContentDescription, onClear, tint = colors.muted, size = D.FIELD_CLEAR_ICON.dp)
+                    }
+                }
+            },
         )
+        if (supportingText != null) {
+            GText(supportingText, style = GTheme.typography.lbl, color = if (isError) colors.danger else colors.muted)
+        }
     }
 }
 
+/**
+ * `.chip`: 높이 30, 좌우 12, 알약 모양, 12.5px 600, 회색 바탕. `.chip.on`은 잉크 바탕·흰 글자,
+ * `.chip.bl`은 연한 파랑 바탕·진한 파랑 글자다. [trailingIcon]은 14 크기(`down` 등)로 글자 오른쪽 4 간격에 둔다.
+ */
 @Composable
 fun GChip(
     text: String,
@@ -197,40 +300,58 @@ fun GChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    tone: GChipTone = GChipTone.Neutral,
+    trailingIcon: String? = null,
+    containerColor: Color? = null,
+    contentColor: Color? = null,
 ) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier.defaultMinSize(minWidth = GTheme.spacing.touchTarget, minHeight = GTheme.spacing.touchTarget),
-        enabled = enabled,
-        label = { Text(text, style = GTheme.typography.label) },
-        shape = RoundedCornerShape(GTheme.radius.chip),
-        border = null,
-        colors =
-            FilterChipDefaults.filterChipColors(
-                containerColor = GTheme.colors.neutral,
-                labelColor = GTheme.colors.text,
-                selectedContainerColor = GTheme.colors.ink,
-                selectedLabelColor = GTheme.colors.surface,
-            ),
-    )
+    val colors = GTheme.colors
+    val background =
+        when {
+            selected -> colors.ink
+            tone == GChipTone.Blue -> colors.primarySoft
+            else -> colors.neutral
+        }
+    val foreground =
+        when {
+            selected -> colors.surface
+            tone == GChipTone.Blue -> colors.primaryInk
+            else -> colors.text
+        }
+    val fg = contentColor ?: foreground
+    Row(
+        modifier =
+            modifier
+                .heightIn(min = GTheme.spacing.chipHeight)
+                .clip(CircleShape)
+                .background(containerColor ?: background)
+                .selectable(selected = selected, enabled = enabled, role = Role.Checkbox, onClick = onClick)
+                .padding(horizontal = D.CHIP_PADDING.dp),
+        horizontalArrangement = Arrangement.spacedBy(D.CHIP_GAP.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = GTheme.typography.chip, color = fg, maxLines = 1)
+        if (trailingIcon != null) GIcon(trailingIcon, null, tint = fg, size = D.CHIP_ICON.dp)
+    }
 }
 
+/** HTML `ic(name, size)`. 기본 크기는 22이며 [size]로 HTML의 크기 인자를 그대로 옮긴다 */
 @Composable
 fun GIcon(
     name: String,
     contentDescription: String?,
     modifier: Modifier = Modifier,
     tint: Color = GTheme.colors.text,
+    size: Dp = GTheme.spacing.icon,
 ) {
     if (name == "flame") {
-        GFlame(modifier, tint, contentDescription)
+        GFlame(modifier, tint, contentDescription, size)
         return
     }
     Icon(
         painter = painterResource(requireNotNull(GAssets.icons[name]) { "Unknown G icon: $name" }),
         contentDescription = contentDescription,
-        modifier = modifier.size(GTheme.spacing.icon),
+        modifier = modifier.size(size),
         tint = tint,
     )
 }
@@ -241,13 +362,13 @@ fun GFlame(
     modifier: Modifier = Modifier,
     color: Color = GTheme.colors.pink,
     contentDescription: String? = null,
+    size: Dp = GTheme.spacing.icon,
 ) {
-    val iconSize = GTheme.spacing.icon
     val white = GTheme.colors.surface
     val vector =
-        remember(color, white, iconSize) {
+        remember(color, white, size) {
             ImageVector
-                .Builder("GFlame", iconSize, iconSize, 24f, 24f)
+                .Builder("GFlame", size, size, 24f, 24f)
                 .apply {
                     addPath(
                         PathParser()
@@ -266,9 +387,13 @@ fun GFlame(
                     )
                 }.build()
         }
-    Icon(vector, contentDescription, modifier.size(iconSize), tint = Color.Unspecified)
+    Icon(vector, contentDescription, modifier.size(size), tint = Color.Unspecified)
 }
 
+/**
+ * 아이콘만 있는 버튼. 레이아웃은 아이콘 크기 그대로이고(HTML에 버튼 바탕이 없다), 누르는 영역은 Compose 히트 테스트가
+ * 48dp까지 넓힌다. 누르는 동안 아이콘 크기의 원 모양으로 덮는다.
+ */
 @Composable
 fun GIconButton(
     name: String,
@@ -276,12 +401,14 @@ fun GIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tint: Color = GTheme.colors.text,
+    size: Dp = GTheme.spacing.icon,
+    enabled: Boolean = true,
 ) {
-    IconButton(
-        onClick = onClick,
-        modifier = modifier.sizeIn(minWidth = GTheme.spacing.touchTarget, minHeight = GTheme.spacing.touchTarget),
+    Box(
+        modifier = modifier.clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        GIcon(name, contentDescription, tint = tint)
+        GIcon(name, contentDescription, tint = tint, size = size)
     }
 }
 
@@ -299,52 +426,38 @@ fun GCharacter(
     )
 }
 
+/**
+ * `.nv`: 높이 32, `grid-template-columns:1fr auto 1fr`. 왼쪽 칸은 22 크기 아이콘(`back`, 닫기는 `x`),
+ * 가운데는 15px 700 제목, 오른쪽 칸은 [action]이다. 제목은 늘 화면 가운데에 놓인다.
+ */
 @Composable
 fun GAppBar(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
+    navigationIcon: String = "back",
+    navigationContentDescription: String = if (navigationIcon == "x") "닫기" else "뒤로",
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth().heightIn(min = GTheme.spacing.touchTarget),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(GTheme.spacing.touchTarget)) {
-            if (onBack != null) GIconButton("back", "뒤로", onBack)
-        }
-        GText(title, Modifier.weight(1f), style = GTheme.typography.appBar, textAlign = TextAlign.Center)
-        Box(Modifier.defaultMinSize(minWidth = GTheme.spacing.touchTarget)) { action?.invoke() }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun GSheet(
-    onDismiss: () -> Unit,
-    title: String = "",
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = GTheme.colors.surface,
-        contentColor = GTheme.colors.text,
-        shape = RoundedCornerShape(topStart = GTheme.radius.sheet, topEnd = GTheme.radius.sheet),
-        scrimColor = GTheme.colors.scrim,
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(
-                        rememberScrollState(),
-                    ).padding(horizontal = GTheme.spacing.gutter)
-                    .padding(bottom = GTheme.spacing.bottomSpace),
-            verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
-        ) {
-            if (title.isNotBlank()) GText(title, style = GTheme.typography.section)
-            content()
+    Layout(
+        modifier = modifier.fillMaxWidth().heightIn(min = GTheme.spacing.appBarHeight),
+        content = {
+            Box { if (onBack != null) GIconButton(navigationIcon, navigationContentDescription, onBack) }
+            GText(title, style = GTheme.typography.appBar, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box { action?.invoke() }
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val start = measurables[0].measure(loose)
+        val end = measurables[2].measure(loose)
+        val side = maxOf(start.width, end.width)
+        val width = constraints.maxWidth
+        val title = measurables[1].measure(loose.copy(maxWidth = (width - side * 2).coerceAtLeast(0)))
+        val height = maxOf(constraints.minHeight, start.height, end.height, title.height)
+        layout(width, height) {
+            start.place(0, (height - start.height) / 2)
+            title.place((width - title.width) / 2, (height - title.height) / 2)
+            end.place(width - end.width, (height - end.height) / 2)
         }
     }
 }
@@ -365,20 +478,29 @@ fun GCallout(
     }
 }
 
+/**
+ * `say()`: 40 크기 꾸기와 말풍선(`.bub`) 사이 8. 말풍선은 회색 바탕, 모서리 14, 안쪽 10·12, 12.5px이며
+ * 첫 줄에 "꾸기"(12px 700 #2E6DB4)를 둔다. [white]가 true이면 `.say.wh`(흰 말풍선)이다.
+ */
 @Composable
 fun GSpeechBubble(
     text: String,
     modifier: Modifier = Modifier,
     pose: String = "f-smile",
+    white: Boolean = false,
 ) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small), verticalAlignment = Alignment.CenterVertically) {
         GCharacter(pose, Modifier.size(GTheme.spacing.characterSmall), contentDescription = null)
-        Spacer(Modifier.width(GTheme.spacing.small))
         Column(
-            Modifier.weight(1f).background(GTheme.colors.neutral, RoundedCornerShape(GTheme.radius.field)).padding(GTheme.spacing.gap),
+            Modifier
+                .weight(1f)
+                .background(
+                    if (white) GTheme.colors.surface else GTheme.colors.neutral,
+                    RoundedCornerShape(D.BUBBLE_RADIUS.dp),
+                ).padding(horizontal = D.BUBBLE_PADDING_H.dp, vertical = D.BUBBLE_PADDING_V.dp),
         ) {
-            GText("꾸기", style = GTheme.typography.label, color = GTheme.colors.primaryInk)
-            GText(text)
+            GText("꾸기", style = GTheme.typography.lbl.copy(fontWeight = FontWeight.Bold), color = GTheme.colors.primaryInk)
+            GText(text, style = GTheme.typography.bubble)
         }
     }
 }

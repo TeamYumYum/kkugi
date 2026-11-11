@@ -2,14 +2,13 @@ package com.nyamnyam.feature.meal.ui.mealhome
 
 import androidx.lifecycle.SavedStateHandle
 import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.feature.meal.data.FakeMealDetailRepository
 import com.nyamnyam.feature.meal.data.FakeMealRepository
 import com.nyamnyam.feature.meal.data.FakeMealRepository.Companion.meal
+import com.nyamnyam.feature.meal.ui.mealentry.MealType
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -25,6 +24,7 @@ import org.junit.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneOffset
 
 /**
@@ -65,8 +65,62 @@ class MealHomeViewModelTest {
             assertTrue(state.isToday)
             assertFalse(state.isLoading)
             assertEquals(listOf(1L, 2L), state.day!!.meals.map { it.id })
-            assertEquals(listOf("BREAKFAST", "LUNCH"), state.groups.map { it.mealType })
             assertEquals(listOf(today), repository.requests)
+        }
+
+    /** 목록 사진: 주소가 있는 식사만 받고, 실패한 식사는 기본 칸으로 두며, 다시 불러와도 받은 사진은 다시 받지 않는다 */
+    @Test
+    fun loadsThumbnailsOnlyForMealsWithPhotoAndOnce() =
+        runTest {
+            val photos = FakeMealDetailRepository()
+            photos.photos["https://photos.test/1.jpeg"] = byteArrayOf(1, 2, 3)
+            photos.photoFailures["https://photos.test/3.jpeg"] = ApiException(status = null, code = ApiException.NETWORK)
+            repository.meals[today] =
+                listOf(
+                    meal(1).copy(photoUrl = "https://photos.test/1.jpeg"),
+                    meal(2),
+                    meal(3).copy(photoUrl = "https://photos.test/3.jpeg"),
+                )
+
+            val viewModel = MealHomeViewModel(repository, SavedStateHandle(), clock, photos)
+            advanceUntilIdle()
+
+            val thumbnails = viewModel.uiState.value.thumbnails
+            assertEquals(setOf(1L), thumbnails.keys)
+            assertTrue(byteArrayOf(1, 2, 3).contentEquals(thumbnails.getValue(1L)))
+            assertEquals(listOf("https://photos.test/1.jpeg", "https://photos.test/3.jpeg"), photos.photoRequests.sorted())
+
+            // 첫 RESUME은 건너뛰므로 두 번 불러 한 번 다시 불러온다
+            viewModel.onResumed()
+            viewModel.onResumed()
+            advanceUntilIdle()
+            assertEquals(1, photos.photoRequests.count { it == "https://photos.test/1.jpeg" })
+            assertEquals(2, photos.photoRequests.count { it == "https://photos.test/3.jpeg" })
+        }
+
+    /** 리뷰 F2: 날짜를 바꾸면 앞 날짜의 사진을 버리고 그 날짜의 사진만 받는다 */
+    @Test
+    fun changingDateDropsPreviousThumbnails() =
+        runTest {
+            val past = LocalDate.of(2026, 10, 20)
+            val photos = FakeMealDetailRepository()
+            photos.photos["https://photos.test/1.jpeg"] = byteArrayOf(1)
+            photos.photos["https://photos.test/7.jpeg"] = byteArrayOf(7)
+            repository.meals[today] = listOf(meal(1).copy(photoUrl = "https://photos.test/1.jpeg"))
+            repository.meals[past] = listOf(meal(7).copy(photoUrl = "https://photos.test/7.jpeg"))
+
+            val viewModel = MealHomeViewModel(repository, SavedStateHandle(), clock, photos)
+            advanceUntilIdle()
+            assertEquals(setOf(1L), viewModel.uiState.value.thumbnails.keys)
+
+            viewModel.onDateSelected(past)
+            assertTrue(
+                "날짜를 바꾸는 즉시 앞 날짜의 사진을 버린다",
+                viewModel.uiState.value.thumbnails
+                    .isEmpty(),
+            )
+            advanceUntilIdle()
+            assertEquals(setOf(7L), viewModel.uiState.value.thumbnails.keys)
         }
 
     @Test
@@ -116,8 +170,8 @@ class MealHomeViewModelTest {
 
             // 10-25(일)의 다음 주 같은 요일은 11-01이지만 오늘(10-26)을 넘지 않는다
             assertEquals(today, viewModel.uiState.value.selectedDate)
-            viewModel.onPreviousWeek()
-            viewModel.onToday()
+            // 오늘이 든 주에서는 다음 주로 가지 않는다
+            viewModel.onNextWeek()
             assertEquals(today, viewModel.uiState.value.selectedDate)
         }
 
@@ -129,7 +183,6 @@ class MealHomeViewModelTest {
 
             val state = viewModel.uiState.value
             assertTrue(state.day!!.meals.isEmpty())
-            assertTrue(state.groups.isEmpty())
             assertNull(state.failure)
             assertEquals(
                 0,
@@ -235,10 +288,11 @@ class MealHomeViewModelTest {
             viewModel.onResumed()
             advanceUntilIdle()
 
+            // 다시 불러오기 실패는 알리지 않고(HTML에 스낵바가 없다) 보이던 목록을 그대로 둔 채 M9 배치로 바꾼다
             val state = viewModel.uiState.value
             assertEquals(listOf(1L), state.day!!.meals.map { it.id })
             assertNull(state.failure)
-            assertEquals(MealHomeEvent.RefreshFailed(MealHomeFailure.NETWORK), viewModel.events.first())
+            assertTrue(state.isOffline)
         }
 
     @Test
@@ -264,88 +318,67 @@ class MealHomeViewModelTest {
             assertEquals(today, restored.uiState.value.selectedDate)
         }
 
-    // 플랜 S15P31E101-402의 인수 테스트 T1에서 T6까지. 오프라인이면 "기록하기"를 막는다(REQ-MEAL-13)
+    // 플랜 S15P31E101-402의 인수 테스트 T1·T2·T3. 연결 실패만 오프라인(M9)으로 본다
 
     @Test
-    fun networkFailureMakesRecordUnavailable() =
+    fun networkFailureIsOffline() =
         runTest {
             repository.failures[today] = ApiException(status = null, code = ApiException.NETWORK)
             val viewModel = viewModel()
             advanceUntilIdle()
 
             assertTrue(viewModel.uiState.value.isOffline)
-            assertTrue(viewModel.uiState.value.isRecordUnavailable)
+            assertEquals(MealHomeFailure.NETWORK, viewModel.uiState.value.failure)
         }
 
     @Test
-    fun serverErrorKeepsRecordAvailable() =
+    fun serverErrorIsNotOffline() =
         runTest {
             repository.failures[today] = ApiException(status = 500, code = "INTERNAL_ERROR")
             val viewModel = viewModel()
             advanceUntilIdle()
 
             assertFalse(viewModel.uiState.value.isOffline)
-            assertFalse(viewModel.uiState.value.isRecordUnavailable)
         }
 
     @Test
-    fun reloadSuccessRestoresRecord() =
+    fun reloadSuccessLeavesOffline() =
         runTest {
             repository.failures[today] = ApiException(status = null, code = ApiException.NETWORK)
             val viewModel = viewModel()
             advanceUntilIdle()
-            assertTrue(viewModel.uiState.value.isRecordUnavailable)
+            assertTrue(viewModel.uiState.value.isOffline)
 
             repository.failures.clear()
             viewModel.onRetry()
             advanceUntilIdle()
 
             assertFalse(viewModel.uiState.value.isOffline)
-            assertFalse(viewModel.uiState.value.isRecordUnavailable)
         }
 
-    @Test
-    fun refreshNetworkFailureMakesRecordUnavailable() =
-        runTest {
-            repository.meals[today] = listOf(meal(1))
-            val viewModel = viewModel()
-            viewModel.onResumed()
-            advanceUntilIdle()
-            assertFalse(viewModel.uiState.value.isRecordUnavailable)
-
-            repository.failures[today] = ApiException(status = null, code = ApiException.NETWORK)
-            viewModel.onResumed()
-            advanceUntilIdle()
-
-            val state = viewModel.uiState.value
-            assertEquals(listOf(1L), state.day!!.meals.map { it.id })
-            assertTrue(state.isRecordUnavailable)
-        }
+    // 오늘의 빈 끼니 칸. 시계는 한국 시간 09:00이고 이때 기본 끼니는 간식이다(defaultMealType)
 
     @Test
-    fun recordClickWhileOfflineSendsReasonNotNavigation() =
+    fun captureSlotShowsUnrecordedDefaultMealTypeToday() =
         runTest {
-            repository.failures[today] = ApiException(status = null, code = ApiException.NETWORK)
+            repository.meals[today] = listOf(meal(1, "BREAKFAST"))
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onRecordClicked()
-
-            val events = mutableListOf<MealHomeEvent>()
-            val collector = launch { viewModel.events.toList(events) }
-            advanceUntilIdle()
-            collector.cancel()
-            assertEquals(listOf<MealHomeEvent>(MealHomeEvent.RecordUnavailable), events)
+            assertEquals(LocalTime.of(9, 0), viewModel.uiState.value.now)
+            assertEquals(MealType.SNACK, viewModel.uiState.value.captureSlot)
         }
 
     @Test
-    fun recordClickWhileOnlineNavigates() =
+    fun captureSlotHiddenWhenRecordedOrPastDay() =
         runTest {
+            repository.meals[today] = listOf(meal(1, "SNACK"))
             val viewModel = viewModel()
             advanceUntilIdle()
+            assertNull(viewModel.uiState.value.captureSlot)
 
-            viewModel.onRecordClicked()
-
-            assertEquals(MealHomeEvent.NavigateToSearch, viewModel.events.first())
+            viewModel.onDateSelected(LocalDate.of(2026, 10, 25))
+            advanceUntilIdle()
+            assertNull(viewModel.uiState.value.captureSlot)
         }
 }

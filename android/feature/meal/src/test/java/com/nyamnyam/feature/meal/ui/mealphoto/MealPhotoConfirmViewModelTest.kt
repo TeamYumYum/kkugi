@@ -2,6 +2,7 @@ package com.nyamnyam.feature.meal.ui.mealphoto
 
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.meal.data.MealPhotoRecognition
+import com.nyamnyam.feature.meal.data.MealRepository
 import com.nyamnyam.feature.meal.data.MealSaveInput
 import com.nyamnyam.feature.meal.data.MealSaveItem
 import com.nyamnyam.feature.meal.data.MealSaveRepository
@@ -12,6 +13,7 @@ import com.nyamnyam.feature.meal.data.model.Nutrition
 import com.nyamnyam.feature.meal.ui.mealedit.TestClock
 import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
 import com.nyamnyam.feature.meal.ui.mealentry.MealType
+import com.nyamnyam.feature.meal.ui.mealentry.TodayMealRepository
 import com.nyamnyam.feature.meal.ui.mealentry.forGrams
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -54,11 +56,12 @@ class MealPhotoConfirmViewModelTest {
     private fun viewModelTest(
         clock: TestClock = TestClock(noon),
         repository: FakeSaveRepository = FakeSaveRepository(),
+        mealRepository: MealRepository? = null,
         block: suspend TestScope.(MealPhotoConfirmViewModel, FakeSaveRepository, TestClock) -> Unit,
     ) = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
-            block(MealPhotoConfirmViewModel(repository, clock), repository, clock)
+            block(MealPhotoConfirmViewModel(repository, clock, mealRepository), repository, clock)
         } finally {
             Dispatchers.resetMain()
         }
@@ -77,6 +80,7 @@ class MealPhotoConfirmViewModelTest {
             val riceItem = state.foods[0]
             assertEquals(1203L, riceItem.catalogId)
             assertEquals("210", riceItem.gramsInput)
+            assertEquals("후보의 양이 1인분 기준 중량이다", 210, riceItem.baseGrams)
             // 후보 양 그대로면 100g당 값으로 계산한 영양이 서버가 준 추정 영양과 같다(Q-MEAL-19)
             assertEquals(rice.nutrition.toMeal(), riceItem.nutrition)
             val stewItem = state.foods[1]
@@ -148,6 +152,7 @@ class MealPhotoConfirmViewModelTest {
             assertEquals(55L, replaced.catalogId)
             assertEquals("현미밥", replaced.name)
             assertEquals("사진 속 양은 그대로 둔다", "250", replaced.gramsInput)
+            assertNull("검색 결과에는 1인분 중량이 없다", replaced.baseGrams)
             assertEquals(
                 MealNutrition(BigDecimal("150"), BigDecimal("32"), BigDecimal("3"), BigDecimal("1")).forGrams(250),
                 replaced.nutrition,
@@ -163,19 +168,28 @@ class MealPhotoConfirmViewModelTest {
         }
 
     @Test
-    fun onlyCandidateItemsCanBeReplaced() =
-        viewModelTest { viewModel, _, _ ->
+    fun addedFoodCanBeReplacedWithoutRank() =
+        viewModelTest { viewModel, repository, _ ->
             viewModel.start(recognized)
-            viewModel.onDirectNameChanged("김치")
-            viewModel.onDirectFoodAdded()
-
-            viewModel.onReplaceRequested(
+            viewModel.onSearchOpened()
+            viewModel.onFoodAdded(gimbap)
+            val added =
                 viewModel.uiState.value.foods
                     .last()
-                    .key,
-            )
 
-            assertFalse(viewModel.uiState.value.isSearching)
+            viewModel.onReplaceRequested(added.key)
+            assertTrue(viewModel.uiState.value.isSearching)
+            viewModel.onFoodReplaced(brownRice)
+            viewModel.save()
+            advanceUntilIdle()
+
+            assertEquals(
+                MealSaveItem(foodId = 55, grams = 100),
+                repository.inputs
+                    .single()
+                    .items
+                    .last(),
+            )
         }
 
     // T7
@@ -189,12 +203,11 @@ class MealPhotoConfirmViewModelTest {
             )
             viewModel.onSearchOpened()
             assertNull(viewModel.uiState.value.replacingKey)
+            viewModel.onFoodAdded(gimbap)
+            assertFalse("고르면 곧바로 M3로 돌아간다", viewModel.uiState.value.isSearching)
             // 이미 담긴 후보 음식(쌀밥 1203)을 다시 골라도 양과 순번을 지키려고 더하지 않는다
-            viewModel.onFoodsAdded(
-                listOf(gimbap, Food(1203, "쌀밥", BigDecimal("130"), BigDecimal("28.1"), BigDecimal("2.5"), BigDecimal("0.3"))),
-            )
-            viewModel.onDirectNameChanged("  집 반찬  ")
-            viewModel.onDirectFoodAdded()
+            viewModel.onSearchOpened()
+            viewModel.onFoodAdded(Food(1203, "쌀밥", BigDecimal("130"), BigDecimal("28.1"), BigDecimal("2.5"), BigDecimal("0.3")))
 
             viewModel.save()
             advanceUntilIdle()
@@ -207,7 +220,6 @@ class MealPhotoConfirmViewModelTest {
                 listOf(
                     MealSaveItem(foodId = 1203, grams = 210, candidateRank = 1),
                     MealSaveItem(foodId = 7, grams = 100),
-                    MealSaveItem(foodName = "집 반찬"),
                 ),
                 input.items,
             )
@@ -239,15 +251,14 @@ class MealPhotoConfirmViewModelTest {
             )
 
             viewModel.onSearchOpened()
-            viewModel.onFoodsAdded(listOf(gimbap))
-            viewModel.onDirectNameChanged("집 반찬")
+            viewModel.onFoodAdded(gimbap)
             viewModel.save()
             advanceUntilIdle()
 
             val input = repository.inputs.single()
             assertEquals("실패한 인식도 같은 사진의 ID를 보낸다", 7L, input.photoRecognitionId)
             assertTrue(input.items.all { it.candidateRank == null })
-            assertEquals(listOf(MealSaveItem(foodId = 7, grams = 100), MealSaveItem(foodName = "집 반찬")), input.items)
+            assertEquals(listOf(MealSaveItem(foodId = 7, grams = 100)), input.items)
         }
 
     // T9
@@ -328,6 +339,7 @@ class MealPhotoConfirmViewModelTest {
             viewModel.save()
             advanceUntilIdle()
             assertTrue(viewModel.uiState.value.showErrors)
+            assertEquals("버튼이 아무 반응 없이 끝나지 않는다", PhotoMealSaveError.NO_ITEMS, viewModel.uiState.value.saveError)
 
             viewModel.start(recognized)
             viewModel.onGramsChanged(
@@ -337,6 +349,7 @@ class MealPhotoConfirmViewModelTest {
             )
             viewModel.save()
             advanceUntilIdle()
+            assertEquals(PhotoMealSaveError.INVALID, viewModel.uiState.value.saveError)
 
             viewModel.onGramsChanged(
                 viewModel.uiState.value.foods[0]
@@ -346,6 +359,7 @@ class MealPhotoConfirmViewModelTest {
             viewModel.onTimeChanged("12:31")
             viewModel.save()
             advanceUntilIdle()
+            assertEquals(PhotoMealSaveError.TIME, viewModel.uiState.value.saveError)
 
             viewModel.onTimeChanged("12:3")
             viewModel.save()
@@ -397,18 +411,17 @@ class MealPhotoConfirmViewModelTest {
             viewModel.onGramsChanged(before.foods[0].key, "1")
             viewModel.onMealTypeChanged(MealType.SNACK)
             viewModel.onSearchOpened()
-            viewModel.onDirectNameChanged("라면")
+            viewModel.onReplaceRequested(before.foods[0].key)
 
             assertEquals(before, viewModel.uiState.value)
             assertFalse("응답을 기다리는 동안 나가지 않는다", viewModel.onBackRequested())
-            assertFalse(viewModel.uiState.value.showDiscardConfirm)
             gate.complete(Unit)
             advanceUntilIdle()
         }
 
     // T14
     @Test
-    fun backAsksBeforeDiscarding() =
+    fun backLeavesWithoutAsking() =
         viewModelTest { viewModel, _, _ ->
             assertTrue("확인을 시작하기 전에는 바로 나간다", viewModel.onBackRequested())
             viewModel.start(recognized)
@@ -416,12 +429,8 @@ class MealPhotoConfirmViewModelTest {
             viewModel.onSearchOpened()
             assertFalse(viewModel.onBackRequested())
             assertFalse("검색은 닫기만 한다", viewModel.uiState.value.isSearching)
-            assertFalse(viewModel.uiState.value.showDiscardConfirm)
 
-            assertFalse("고치지 않았어도 사진과 인식이 사라지므로 묻는다", viewModel.onBackRequested())
-            assertTrue(viewModel.uiState.value.showDiscardConfirm)
-            viewModel.onDiscardDismissed()
-            assertFalse(viewModel.uiState.value.showDiscardConfirm)
+            assertTrue("HTML에 버리기 확인이 없어 바로 떠난다", viewModel.onBackRequested())
             assertEquals(2, viewModel.uiState.value.foods.size)
         }
 
@@ -443,7 +452,7 @@ class MealPhotoConfirmViewModelTest {
             advanceUntilIdle()
             assertEquals(1, repository.inputs.size)
             assertEquals(2, viewModel.uiState.value.foods.size)
-            assertTrue("저장한 뒤에는 완료 화면이 뒤로 가기를 맡는다", viewModel.onBackRequested())
+            assertTrue("저장한 뒤에는 완료 화면 없이 떠난다", viewModel.onBackRequested())
         }
 
     // T16
@@ -463,6 +472,35 @@ class MealPhotoConfirmViewModelTest {
             viewModel.save()
             advanceUntilIdle()
             assertEquals("2026-10-28T00:01+09:00", repository.inputs.single().eatenAt)
+        }
+
+    @Test
+    fun startLoadsTodayGoal() =
+        viewModelTest(mealRepository = TodayMealRepository()) { viewModel, _, _ ->
+            viewModel.start(recognized)
+            advanceUntilIdle()
+
+            assertEquals(BigDecimal("1240"), viewModel.uiState.value.todayKcal)
+            assertEquals(BigDecimal("1850"), viewModel.uiState.value.targetKcal)
+        }
+
+    @Test
+    fun goalFailureKeepsConfirming() =
+        viewModelTest(mealRepository = TodayMealRepository(failure = ApiException(null, ApiException.NETWORK))) { viewModel, _, _ ->
+            viewModel.start(recognized)
+            advanceUntilIdle()
+
+            assertNull(viewModel.uiState.value.targetKcal)
+            assertEquals(2, viewModel.uiState.value.foods.size)
+        }
+
+    @Test
+    fun timeSheetAcceptsOnlyTodayUntilNow() =
+        viewModelTest { viewModel, _, _ ->
+            assertTrue(viewModel.isTimeValid("00:00"))
+            assertTrue(viewModel.isTimeValid("12:30"))
+            assertFalse(viewModel.isTimeValid("12:31"))
+            assertFalse(viewModel.isTimeValid("1230"))
         }
 
     private fun Nutrition.toMeal() = MealNutrition(kcal, carbohydrateG, proteinG, fatG)

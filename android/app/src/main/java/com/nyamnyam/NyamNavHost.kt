@@ -51,16 +51,12 @@ import com.nyamnyam.feature.growth.ui.streakdetail.StreakType
 import com.nyamnyam.feature.home.ui.home.HomeRoute
 import com.nyamnyam.feature.home.ui.notification.NotificationInboxNavigation
 import com.nyamnyam.feature.home.ui.notification.NotificationInboxRoute
-import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchNavigation
-import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchRoute
 import com.nyamnyam.feature.meal.ui.mealdetail.MealDetailNavigation
 import com.nyamnyam.feature.meal.ui.mealdetail.MealDetailRoute
 import com.nyamnyam.feature.meal.ui.mealedit.MealDeleteDialog
 import com.nyamnyam.feature.meal.ui.mealedit.MealEditNavigation
 import com.nyamnyam.feature.meal.ui.mealedit.MealEditRoute
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryFood
-import com.nyamnyam.feature.meal.ui.mealentry.MealEntryNavigation
-import com.nyamnyam.feature.meal.ui.mealentry.MealEntryRoute
 import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
 import com.nyamnyam.feature.meal.ui.mealentry.PrefilledMealEntryRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
@@ -278,7 +274,7 @@ private fun NyamNavGraph(
         }
         composable(route = "meal-home") { entry ->
             MealHomeRoute(
-                onSearchFoods = { navController.navigateFrom(entry, FoodSearchNavigation.ROUTE) },
+                onCapture = { navController.navigateFrom(entry, MealPhotoNavigation.ROUTE) },
                 onOpenMeal = { mealId -> navController.navigateFrom(entry, MealDetailNavigation.route(mealId)) },
             )
         }
@@ -318,14 +314,6 @@ private fun NyamNavGraph(
                 onGone = { navController.popBackStackFrom(entry, "meal-home") },
             )
         }
-        // 음식 검색·선택(REQ-MEAL-06). 식사 탭에서 들어온다(S15P31E101-236). 탭 루트가 아니라 탭 바가 숨는다
-        composable(route = FoodSearchNavigation.ROUTE) { entry ->
-            FoodSearchRoute(
-                onBack = { navController.popBackStackFrom(entry) },
-                onContinue = { navController.navigateFrom(entry, MealEntryNavigation.ROUTE) },
-                onDirectEntry = { navController.navigateFrom(entry, MealEntryNavigation.ROUTE) },
-            )
-        }
         composable(
             route = "last-meal-entry/{foodId}/{foodName}/{grams}/{kcal}/{carbohydrate}/{protein}/{fat}",
             arguments =
@@ -358,14 +346,6 @@ private fun NyamNavGraph(
                 grams = args.getInt("grams"),
                 onBack = { navController.popBackStackFrom(entry) },
                 onDone = { navController.navigateClearingBackStack("home") },
-            )
-        }
-        composable(route = MealEntryNavigation.ROUTE) { entry ->
-            val searchEntry = remember(entry) { navController.getBackStackEntry(FoodSearchNavigation.ROUTE) }
-            MealEntryRoute(
-                onBack = { navController.popBackStackFrom(entry) },
-                onDone = { navController.navigateClearingBackStack("home") },
-                viewModelStoreOwner = searchEntry,
             )
         }
         // 사진 촬영·선택·업로드(REQ-MEAL-01·02·13, S15P31E101-252). 지금은 개발 메뉴에서 열고, 홈 촬영 버튼은 S15P31E101-209가 이 경로로 연결한다.

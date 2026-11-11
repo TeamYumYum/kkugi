@@ -1,28 +1,30 @@
 package com.nyamnyam.feature.meal.ui.mealphoto
 
 import android.content.ActivityNotFoundException
-import android.graphics.Bitmap
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
 import com.nyamnyam.designsystem.g.GTheme
-import com.nyamnyam.feature.meal.data.MealPhotoRecognition
-import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchActions
-import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchScreen
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchViewModel
-import com.nyamnyam.feature.meal.ui.mealentry.MealSavedScreen
 
 /**
- * 시스템 카메라(원본 해상도를 앱 캐시 파일에 저장)와 시스템 사진 선택기로 사진을 받는다. 둘 다 앱의 권한 선언이나 요청이 필요 없다.
- * 썸네일만 돌려주는 TakePicturePreview는 인식에 쓸 해상도가 아니라 쓰지 않는다.
+ * 들어오면 곧바로 시스템 카메라(원본 해상도를 앱 캐시 파일에 저장)를 열고, 찍으면 읽어서 바로 인식에 보낸다.
+ * 카메라 인텐트라 앱의 권한 선언이나 요청이 필요 없다. 썸네일만 돌려주는 TakePicturePreview는 인식에 쓸 해상도가 아니라 쓰지 않는다.
+ * 읽고 보내는 동안은 M2 인식 중, 실패하면 오류 화면을 보인다. 카메라를 취소하면 목적지를 떠난다.
  *
  * 인식 결과가 오면 같은 목적지에서 확인 화면으로 넘어간다(S15P31E101-262). 후보와 미리보기를 내비게이션 인자로 넘기지 않고
  * 같은 백스택 항목의 두 ViewModel이 메모리로 주고받으므로, 이 목적지를 떠나면 사진·인식·초안이 함께 사라진다(ADR-0023).
@@ -39,139 +41,64 @@ fun MealPhotoRoute(
     foodSearchViewModel: FoodSearchViewModel = hiltViewModel(key = FOOD_SEARCH_KEY),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // 카메라를 취소했다. 결과는 화면이 RESUMED가 되기 전에 오고, :app의 뒤로 가기는 RESUMED일 때만 꺼내므로
+    // 그 자리에서 onBack을 부르면 무시되어 빈 바탕이 남는다. RESUMED가 된 뒤에 떠난다
+    var cameraCancelled by rememberSaveable { mutableStateOf(false) }
+    if (cameraCancelled) {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(Unit) { lifecycle.withResumed { onBack() } }
+    }
+    // 프로세스가 종료됐다 돌아와도 결과를 받도록 화면 상태와 상관없이 늘 등록한다
+    val camera =
+        rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+            viewModel.onCaptureResult(success)
+            if (!success) cameraCancelled = true
+        }
+    val openCamera = {
+        // 이미 촬영이 진행 중이거나(회전, 프로세스 복원) 읽고 보내는 중이면 null이라 카메라를 다시 열지 않는다
+        viewModel.startCapture()?.let { target ->
+            try {
+                camera.launch(target.toUri())
+            } catch (_: ActivityNotFoundException) {
+                viewModel.onCameraUnavailable()
+            } catch (_: SecurityException) {
+                // 다른 모듈이 CAMERA 권한을 선언하면 시스템이 카메라 인텐트를 막는다. 앱을 끝내지 않고 오류 화면을 보인다
+                viewModel.onCameraUnavailable()
+            }
+        }
+    }
     val recognition = uiState.recognition
-    if (recognition != null) {
-        GTheme {
-            GMealPhotoConfirmContent(
-                recognition,
-                uiState.preview,
-                onBack,
-                onSaved,
-                confirmViewModel,
-                foodSearchViewModel,
-                modifier,
-                viewModel::chooseAnotherPhoto,
-            )
-        }
-        return
-    }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), viewModel::onCaptureResult)
-    val picker =
-        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-            viewModel.onPhotoPicked(uri?.toString())
-        }
+    val message = uiState.message
     GTheme {
-        GMealPhotoScreen(
-            uiState = uiState,
-            actions =
-                MealPhotoActions(
-                    onBack = onBack,
-                    onTakePhoto = {
-                        viewModel.startCapture()?.let { target ->
-                            try {
-                                camera.launch(target.toUri())
-                            } catch (_: ActivityNotFoundException) {
-                                viewModel.onCameraUnavailable()
-                            } catch (_: SecurityException) {
-                                // 다른 모듈이 CAMERA 권한을 선언하면 시스템이 카메라 인텐트를 막는다. 앱을 끝내지 않고 앨범을 안내한다
-                                viewModel.onCameraUnavailable()
-                            }
-                        }
-                    },
-                    onPickPhoto = {
-                        // 선택기는 화면을 덮기 전까지 누름을 더 받는다. 이미 열었으면 다시 열지 않는다
-                        if (viewModel.startPick()) {
-                            try {
-                                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            } catch (_: ActivityNotFoundException) {
-                                viewModel.onPhotoPicked(null)
-                            }
-                        }
-                    },
-                    onSend = viewModel::send,
-                ),
-            modifier = modifier,
-        )
-    }
-}
-
-@Composable
-private fun MealPhotoConfirmContent(
-    recognition: MealPhotoRecognition,
-    preview: Bitmap?,
-    onBack: () -> Unit,
-    onSaved: () -> Unit,
-    viewModel: MealPhotoConfirmViewModel,
-    foodSearchViewModel: FoodSearchViewModel,
-    modifier: Modifier,
-) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    if (uiState.recognitionId != recognition.recognitionId) {
-        // 처음 한 번만 초안을 만든다. 회전 뒤에는 같은 인식이라 ViewModel이 무시한다
-        LaunchedEffect(recognition.recognitionId) { viewModel.start(recognition) }
-        return
-    }
-    uiState.savedMeal?.let { saved ->
-        BackHandler(onBack = onSaved)
-        MealSavedScreen(savedMeal = saved, onDone = onSaved, modifier = modifier)
-        return
-    }
-    if (uiState.isSearching) {
-        val searchState by foodSearchViewModel.uiState.collectAsStateWithLifecycle()
-        val replacing = uiState.replacingKey != null
-        // 검색을 닫을 때마다 고른 음식을 비운다. 남은 선택이 다음 검색(특히 바꾸기)에서 순번 없는 음식으로 더해지지 않게 한다
-        val clearSelection = { searchState.selectedFoods.forEach(foodSearchViewModel::onFoodToggled) }
-        val closeSearch = {
-            clearSelection()
-            viewModel.onSearchClosed()
+        when {
+            recognition != null ->
+                GMealPhotoConfirmContent(
+                    recognition,
+                    uiState.preview,
+                    onBack,
+                    onSaved,
+                    confirmViewModel,
+                    foodSearchViewModel,
+                    modifier,
+                    viewModel::retake,
+                )
+            message != null ->
+                MealPhotoErrorScreen(
+                    message = message,
+                    onRetry = viewModel::retry,
+                    onRetake = viewModel::retake,
+                    onClose = onBack,
+                    modifier = modifier,
+                )
+            uiState.status == MealPhotoStatus.READING || uiState.status == MealPhotoStatus.UPLOADING ->
+                MealPhotoRecognizingScreen(preview = uiState.preview, onClose = onBack, modifier = modifier)
+            else -> {
+                // 처음 들어왔거나 다시 찍기를 눌러 상태가 비었다. 카메라가 화면을 덮을 때까지 바탕만 둔다
+                if (uiState.needsCamera && !cameraCancelled) LaunchedEffect(Unit) { openCamera() }
+                Box(modifier.fillMaxSize().background(GTheme.colors.background))
+            }
         }
-        val finishAdding = {
-            viewModel.onFoodsAdded(searchState.selectedFoods)
-            clearSelection()
-        }
-        BackHandler(onBack = closeSearch)
-        FoodSearchScreen(
-            // 바꾸기는 음식 하나를 누르면 바로 끝나므로 담기 표시와 "계속" 버튼을 보이지 않는다
-            uiState = if (replacing) searchState.copy(selectedFoods = emptyList()) else searchState,
-            actions =
-                FoodSearchActions(
-                    onBack = closeSearch,
-                    onKeywordChanged = foodSearchViewModel::onKeywordChanged,
-                    onFoodToggled = if (replacing) viewModel::onFoodReplaced else foodSearchViewModel::onFoodToggled,
-                    onLoadMore = foodSearchViewModel::onLoadMore,
-                    onRetry = foodSearchViewModel::onRetry,
-                    onContinue = if (replacing) closeSearch else finishAdding,
-                    onDirectEntry = if (replacing) closeSearch else finishAdding,
-                ),
-            modifier = modifier,
-        )
-        return
     }
-    val requestBack = { if (viewModel.onBackRequested()) onBack() }
-    BackHandler(onBack = requestBack)
-    MealPhotoConfirmScreen(
-        uiState = uiState,
-        preview = preview,
-        actions =
-            MealPhotoConfirmActions(
-                onBack = requestBack,
-                onGramsChanged = viewModel::onGramsChanged,
-                onFoodRemoved = viewModel::onFoodRemoved,
-                onFoodReplace = viewModel::onReplaceRequested,
-                onSearchFoods = viewModel::onSearchOpened,
-                onDirectNameChanged = viewModel::onDirectNameChanged,
-                onDirectFoodAdded = viewModel::onDirectFoodAdded,
-                onMealTypeChanged = viewModel::onMealTypeChanged,
-                onTimeChanged = viewModel::onTimeChanged,
-                onSave = viewModel::save,
-                onDiscardConfirmed = {
-                    viewModel.onDiscardDismissed()
-                    onBack()
-                },
-                onDiscardDismissed = viewModel::onDiscardDismissed,
-            ),
-        modifier = modifier,
-    )
 }
 
 /** 확인 화면 전용 검색 ViewModel의 키. 같은 목적지에서 사진·확인 ViewModel과 따로 만든다 */

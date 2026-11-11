@@ -5,6 +5,7 @@ import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.meal.data.MealSaveInput
 import com.nyamnyam.feature.meal.data.MealSaveRepository
 import com.nyamnyam.feature.meal.data.SavedMeal
+import com.nyamnyam.feature.meal.data.model.Food
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -69,7 +70,8 @@ class MealEntryRestorationTest {
             restored.uiState.value.foods
                 .isEmpty(),
         )
-        assertNull(restored.readyDraft())
+        restored.save()
+        assertTrue("담긴 음식이 없어 보내지 않는다", repository.inputs.isEmpty())
         assertNull(restored.uiState.value.savedMeal)
     }
 
@@ -86,8 +88,12 @@ class MealEntryRestorationTest {
             val before = repository.inputs.single()
 
             val restored = MealEntryViewModel(repository, recreated(state))
-            restored.setCatalogFoods(listOf(food))
-            restored.onGramsChanged(food.key, "250")
+            restored.onSearchOpened()
+            restored.onFoodAdded(Food(1, "김밥", BigDecimal("140"), BigDecimal("20"), BigDecimal("5"), BigDecimal("4")))
+            val added =
+                restored.uiState.value.foods
+                    .single()
+            restored.onGramsChanged(added.key, "250")
             repository.fail = false
             restored.save()
             advanceUntilIdle()

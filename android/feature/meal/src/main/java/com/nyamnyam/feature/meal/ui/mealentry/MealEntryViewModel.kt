@@ -6,10 +6,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.meal.data.EarnedBadge
+import com.nyamnyam.feature.meal.data.MealRepository
 import com.nyamnyam.feature.meal.data.MealSaveInput
 import com.nyamnyam.feature.meal.data.MealSaveItem
 import com.nyamnyam.feature.meal.data.MealSaveRepository
 import com.nyamnyam.feature.meal.data.SavedMeal
+import com.nyamnyam.feature.meal.data.model.Food
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,214 +26,265 @@ import java.time.ZoneOffset
 import java.util.UUID
 import javax.inject.Inject
 
-/** 식사 편집 초안은 서버 저장 전까지 이 화면 범위에서만 유지한다(ADR-0023). */
+/**
+ * 추천 음식 기록(홈의 마지막 끼니 추천). 사진 없는 M3 배치로 음식·양·끼니·시각을 고쳐 저장한다.
+ * 식사 편집 초안은 서버 저장 전까지 이 화면 범위에서만 유지한다(ADR-0023).
+ *
+ * @param mealRepository 오늘 먹은 칼로리와 목표를 읽어 목표 문장을 만든다. null이면 읽지 않는다(단위 테스트)
+ */
 @HiltViewModel
-class MealEntryViewModel
+class MealEntryViewModel internal constructor(
+    private val saveRepository: MealSaveRepository,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    private val mealRepository: MealRepository? = null,
+    private val clock: Clock = Clock.system(ZoneId.of("Asia/Seoul")),
+) : ViewModel() {
     @Inject
     constructor(
-        private val saveRepository: MealSaveRepository,
-        private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
-    ) : ViewModel() {
-        private val clock = Clock.system(ZoneId.of("Asia/Seoul"))
-        private val initialTime = currentMealTime(clock)
-        private val _uiState =
-            MutableStateFlow(
-                MealEntryUiState(
-                    savedMeal = restoreSavedMeal(),
-                    foods = emptyList(),
-                    directNameInput = "",
-                    mealType = defaultMealType(initialTime.toLocalTime()),
-                    mealDate = initialTime.toLocalDate(),
-                    timeInput = formatMealTime(initialTime.toLocalTime()),
-                ),
-            )
-        val uiState: StateFlow<MealEntryUiState> = _uiState.asStateFlow()
-        private var nextDirectId = 0
-        private val clientUuid =
-            savedStateHandle.get<String>(CLIENT_UUID)
-                ?: UUID.randomUUID().toString().also { savedStateHandle[CLIENT_UUID] = it }
-        private var clientRevision: Int
-            get() = savedStateHandle[CLIENT_REVISION] ?: 0
-            set(value) {
-                savedStateHandle[CLIENT_REVISION] = value
-            }
-        private var lastSubmittedDraft: MealEntryDraft? = null
+        saveRepository: MealSaveRepository,
+        mealRepository: MealRepository,
+        savedStateHandle: SavedStateHandle,
+    ) : this(saveRepository, savedStateHandle, mealRepository)
 
-        private var prefilled: Boolean
-            get() = savedStateHandle[PREFILLED] ?: false
-            set(value) {
-                savedStateHandle[PREFILLED] = value
-            }
+    private val initialTime = currentMealTime(clock)
+    private val _uiState =
+        MutableStateFlow(
+            MealEntryUiState(
+                savedMeal = restoreSavedMeal(),
+                foods = emptyList(),
+                mealType = defaultMealType(initialTime.toLocalTime()),
+                mealDate = initialTime.toLocalDate(),
+                timeInput = formatMealTime(initialTime.toLocalTime()),
+            ),
+        )
+    val uiState: StateFlow<MealEntryUiState> = _uiState.asStateFlow()
+    private var nextKey = 0
+    private val clientUuid =
+        savedStateHandle.get<String>(CLIENT_UUID)
+            ?: UUID.randomUUID().toString().also { savedStateHandle[CLIENT_UUID] = it }
+    private var clientRevision: Int
+        get() = savedStateHandle[CLIENT_REVISION] ?: 0
+        set(value) {
+            savedStateHandle[CLIENT_REVISION] = value
+        }
+    private var lastSubmittedDraft: MealEntryDraft? = null
 
-        /** 저장 전 음식 초안은 보존하지 않고 서버가 확인한 완료 정보만 복원한다. */
-        private fun restoreSavedMeal(): SavedMeal? {
-            val id = savedStateHandle.get<Long>(SAVED_MEAL_ID) ?: return null
-            return SavedMeal(
-                id = id,
-                mealType = requireNotNull(savedStateHandle[SAVED_MEAL_TYPE]),
-                foodNames = requireNotNull(savedStateHandle.get<ArrayList<String>>(SAVED_FOOD_NAMES)),
-                totalKcal = requireNotNull(savedStateHandle.get<String>(SAVED_TOTAL_KCAL)).toBigDecimal(),
-                newBadges =
-                    savedStateHandle.get<ArrayList<Bundle>>(SAVED_NEW_BADGES).orEmpty().map { badge ->
-                        EarnedBadge(
-                            code = requireNotNull(badge.getString("code")),
-                            name = requireNotNull(badge.getString("name")),
-                            description = requireNotNull(badge.getString("description")),
-                            earnedAt = requireNotNull(badge.getString("earnedAt")),
-                        )
-                    },
-            )
+    private var prefilled: Boolean
+        get() = savedStateHandle[PREFILLED] ?: false
+        set(value) {
+            savedStateHandle[PREFILLED] = value
         }
 
-        private fun rememberSavedMeal(meal: SavedMeal) {
-            savedStateHandle[SAVED_MEAL_TYPE] = meal.mealType
-            savedStateHandle[SAVED_FOOD_NAMES] = ArrayList(meal.foodNames)
-            savedStateHandle[SAVED_TOTAL_KCAL] = meal.totalKcal.toPlainString()
-            savedStateHandle[SAVED_NEW_BADGES] =
-                ArrayList(
-                    meal.newBadges.map { badge ->
-                        Bundle().apply {
-                            putString("code", badge.code)
-                            putString("name", badge.name)
-                            putString("description", badge.description)
-                            putString("earnedAt", badge.earnedAt)
+    init {
+        loadToday()
+    }
+
+    /** 오늘 이미 먹은 칼로리와 목표. 못 읽으면 목표 문장 없이 영양 문장만 보인다 */
+    private fun loadToday() {
+        val repository = mealRepository ?: return
+        viewModelScope.launch {
+            try {
+                val day = repository.loadDay(initialTime.toLocalDate())
+                _uiState.update { it.copy(todayKcal = day.total.kcal, targetKcal = day.targetKcal) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 목표 문장은 보조 정보다. 실패해도 기록은 그대로 할 수 있다
+            }
+        }
+    }
+
+    /** 저장 전 음식 초안은 보존하지 않고 서버가 확인한 완료 정보만 복원한다. */
+    private fun restoreSavedMeal(): SavedMeal? {
+        val id = savedStateHandle.get<Long>(SAVED_MEAL_ID) ?: return null
+        return SavedMeal(
+            id = id,
+            mealType = requireNotNull(savedStateHandle[SAVED_MEAL_TYPE]),
+            foodNames = requireNotNull(savedStateHandle.get<ArrayList<String>>(SAVED_FOOD_NAMES)),
+            totalKcal = requireNotNull(savedStateHandle.get<String>(SAVED_TOTAL_KCAL)).toBigDecimal(),
+            newBadges =
+                savedStateHandle.get<ArrayList<Bundle>>(SAVED_NEW_BADGES).orEmpty().map { badge ->
+                    EarnedBadge(
+                        code = requireNotNull(badge.getString("code")),
+                        name = requireNotNull(badge.getString("name")),
+                        description = requireNotNull(badge.getString("description")),
+                        earnedAt = requireNotNull(badge.getString("earnedAt")),
+                    )
+                },
+        )
+    }
+
+    private fun rememberSavedMeal(meal: SavedMeal) {
+        savedStateHandle[SAVED_MEAL_TYPE] = meal.mealType
+        savedStateHandle[SAVED_FOOD_NAMES] = ArrayList(meal.foodNames)
+        savedStateHandle[SAVED_TOTAL_KCAL] = meal.totalKcal.toPlainString()
+        savedStateHandle[SAVED_NEW_BADGES] =
+            ArrayList(
+                meal.newBadges.map { badge ->
+                    Bundle().apply {
+                        putString("code", badge.code)
+                        putString("name", badge.name)
+                        putString("description", badge.description)
+                        putString("earnedAt", badge.earnedAt)
+                    }
+                },
+            )
+        savedStateHandle[SAVED_MEAL_ID] = meal.id
+    }
+
+    /** 화면 재생성 뒤에도 사용자가 고친 음식과 양을 초기값으로 덮어쓰지 않는다. */
+    fun setInitialFood(
+        food: MealEntryFood,
+        grams: Int,
+    ) {
+        if (prefilled) return
+        require(food.catalogId != null && grams in 1..5000)
+        prefilled = true
+        _uiState.update { it.copy(foods = listOf(food.copy(gramsInput = grams.toString()))) }
+    }
+
+    fun onGramsChanged(
+        key: String,
+        input: String,
+    ) = edit { state ->
+        state.copy(foods = state.foods.map { if (it.key == key && it.catalogId != null) it.copy(gramsInput = input) else it })
+    }
+
+    fun onFoodRemoved(key: String) = edit { state -> state.copy(foods = state.foods.filterNot { it.key == key }) }
+
+    fun onMealTypeChanged(mealType: MealType) = edit { it.copy(mealType = mealType) }
+
+    fun onTimeChanged(time: String) = edit { it.copy(timeInput = time) }
+
+    /** 끼니·시각 시트의 시각 입력이 오늘 00:00부터 지금까지인지 */
+    fun isTimeValid(input: String): Boolean {
+        val time = parseMealTime(input) ?: return false
+        return validMealDateTime(LocalDateTime.of(_uiState.value.mealDate, time), clock)
+    }
+
+    /** 음식을 더하려고 M5를 연다 */
+    fun onSearchOpened() = edit { it.copy(isSearching = true, replacingKey = null) }
+
+    /** 이 항목을 다른 음식으로 바꾸려고 M5를 연다 */
+    fun onReplaceRequested(key: String) =
+        edit { state -> if (state.foods.any { it.key == key }) state.copy(isSearching = true, replacingKey = key) else state }
+
+    fun onSearchClosed() = _uiState.update { it.copy(isSearching = false, replacingKey = null) }
+
+    /** M5에서 고른 음식을 목록 끝에 더한다. 이미 담긴 음식은 양을 지키려고 다시 더하지 않는다 */
+    fun onFoodAdded(food: Food) =
+        _uiState.update { state ->
+            val closed = state.copy(isSearching = false, replacingKey = null)
+            if (!canEdit(state) || state.foods.any { it.catalogId == food.id }) {
+                closed
+            } else {
+                closed.copy(foods = state.foods + addedFood("entry-item:${nextKey++}", food))
+            }
+        }
+
+    /** 바꾸려던 항목을 [food]로 바꾼다. 먹은 양은 지킨다 */
+    fun onFoodReplaced(food: Food) =
+        _uiState.update { state ->
+            val key = state.replacingKey
+            val closed = state.copy(isSearching = false, replacingKey = null)
+            if (!canEdit(state) || key == null) {
+                closed
+            } else {
+                closed.copy(foods = state.foods.map { if (it.key == key) replaceFood(it, food) else it })
+            }
+        }
+
+    /** 뒤로 가기. 바로 나가도 되면 true다. 저장 응답을 기다리는 동안은 나가지 않고, 검색 중이면 검색만 닫는다 */
+    fun onBackRequested(): Boolean {
+        val state = _uiState.value
+        return when {
+            state.isSaving -> false
+            state.isSearching -> {
+                onSearchClosed()
+                false
+            }
+            else -> true
+        }
+    }
+
+    private fun draftOf(state: MealEntryUiState): MealEntryDraft? {
+        val time = parseMealTime(state.timeInput) ?: return null
+        val eatenAt = LocalDateTime.of(state.mealDate, time)
+        if (state.foods.isEmpty() || state.hasInvalidGrams || !validMealDateTime(eatenAt, clock)) return null
+        return MealEntryDraft(state.foods, state.mealType, eatenAt)
+    }
+
+    /** 실패한 같은 입력은 같은 UUID·revision으로 재시도한다. 입력을 고치면 revision을 올린다. */
+    fun save() {
+        if (_uiState.value.isSaving || _uiState.value.savedMeal != null) return
+        _uiState.update { it.copy(showErrors = true, saveError = null) }
+        val draft =
+            draftOf(_uiState.value) ?: run {
+                _uiState.update { it.copy(saveError = localErrorOf(it)) }
+                return
+            }
+        if (draft != lastSubmittedDraft) {
+            clientRevision++
+            lastSubmittedDraft = draft
+        }
+        val input =
+            MealSaveInput(
+                clientUuid = clientUuid,
+                clientRevision = clientRevision,
+                eatenAt = draft.eatenAt.atOffset(ZoneOffset.ofHours(9)).toString(),
+                mealType = draft.mealType.name,
+                items =
+                    draft.foods.map { food ->
+                        if (food.catalogId == null) {
+                            MealSaveItem(foodName = food.name)
+                        } else {
+                            MealSaveItem(foodId = food.catalogId, grams = food.grams)
                         }
                     },
-                )
-            savedStateHandle[SAVED_MEAL_ID] = meal.id
-        }
-
-        /** 화면 재생성 뒤에도 사용자가 고친 음식과 양을 초기값으로 덮어쓰지 않는다. */
-        fun setInitialFood(
-            food: MealEntryFood,
-            grams: Int,
-        ) {
-            if (prefilled) return
-            require(food.catalogId != null && grams in 1..5000)
-            prefilled = true
-            _uiState.update { it.copy(foods = listOf(food.copy(gramsInput = grams.toString()))) }
-        }
-
-        /** 검색 화면으로 돌아와 선택을 고쳐도 기존 양과 직접 입력 항목을 보존한다. */
-        fun setCatalogFoods(foods: List<MealEntryFood>) {
-            _uiState.update { state ->
-                val existingById = state.foods.filter { it.catalogId != null }.associateBy { it.catalogId }
-                val selected =
-                    foods.distinctBy { it.catalogId }.map { selectedFood ->
-                        require(selectedFood.catalogId != null)
-                        existingById[selectedFood.catalogId]?.copy(
-                            name = selectedFood.name,
-                            nutritionPer100g = selectedFood.nutritionPer100g,
-                        ) ?: selectedFood.copy(gramsInput = "100")
-                    }
-                state.copy(foods = selected + state.foods.filter { it.catalogId == null })
-            }
-        }
-
-        fun onGramsChanged(
-            key: String,
-            input: String,
-        ) {
-            _uiState.update { state ->
-                state.copy(foods = state.foods.map { if (it.key == key && it.catalogId != null) it.copy(gramsInput = input) else it })
-            }
-        }
-
-        fun onDirectNameChanged(name: String) {
-            _uiState.update { it.copy(directNameInput = name.take(50)) }
-        }
-
-        fun onDirectFoodAdded() {
-            _uiState.update { state ->
-                val name = state.directNameInput.trim()
-                if (name.isEmpty()) {
-                    state
-                } else {
-                    state.copy(
-                        foods = state.foods + MealEntryFood(key = "direct:${++nextDirectId}", catalogId = null, name = name),
-                        directNameInput = "",
-                    )
+            )
+        _uiState.update { it.copy(isSaving = true) }
+        viewModelScope.launch {
+            try {
+                val saved = saveRepository.save(input)
+                if (draftOf(_uiState.value) == draft) rememberSavedMeal(saved)
+                _uiState.update { state ->
+                    if (draftOf(state) == draft) state.copy(isSaving = false, savedMeal = saved) else state.copy(isSaving = false)
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                _uiState.update { it.copy(isSaving = false, saveError = e.toSaveMessage()) }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isSaving = false, saveError = SAVE_FAILED) }
             }
         }
+    }
 
-        fun onFoodRemoved(key: String) {
-            _uiState.update { state -> state.copy(foods = state.foods.filterNot { it.key == key }) }
-        }
+    private fun canEdit(state: MealEntryUiState) = !state.isSaving && state.savedMeal == null
 
-        fun onMealTypeChanged(mealType: MealType) {
-            _uiState.update { it.copy(mealType = mealType) }
-        }
+    /** 저장 응답을 기다리지 않고 아직 저장하지 않았을 때만 초안을 바꾼다 */
+    private inline fun edit(crossinline change: (MealEntryUiState) -> MealEntryUiState) =
+        _uiState.update { state -> if (canEdit(state)) change(state) else state }
 
-        fun onTimeChanged(time: String) {
-            _uiState.update { it.copy(timeInput = time) }
-        }
+    private companion object {
+        const val CLIENT_UUID = "mealEntry.clientUuid"
+        const val CLIENT_REVISION = "mealEntry.clientRevision"
+        const val PREFILLED = "mealEntry.prefilled"
+        const val SAVED_MEAL_ID = "mealEntry.savedMealId"
+        const val SAVED_MEAL_TYPE = "mealEntry.savedMealType"
+        const val SAVED_FOOD_NAMES = "mealEntry.savedFoodNames"
+        const val SAVED_TOTAL_KCAL = "mealEntry.savedTotalKcal"
+        const val SAVED_NEW_BADGES = "mealEntry.savedNewBadges"
+        const val SAVE_FAILED = "식사를 저장하지 못했어요. 다시 시도해 주세요."
+    }
+}
 
-        /** 다음 단계가 생기면 이 검증을 통과한 초안만 넘긴다. */
-        fun readyDraft(): MealEntryDraft? {
-            _uiState.update { it.copy(showErrors = true) }
-            return draftOf(_uiState.value)
-        }
-
-        private fun draftOf(state: MealEntryUiState): MealEntryDraft? {
-            val time = parseMealTime(state.timeInput) ?: return null
-            val eatenAt = LocalDateTime.of(state.mealDate, time)
-            if (state.foods.isEmpty() || state.hasInvalidGrams || !validMealDateTime(eatenAt, clock)) return null
-            return MealEntryDraft(state.foods, state.mealType, eatenAt)
-        }
-
-        /** 실패한 같은 입력은 같은 UUID·revision으로 재시도한다. 입력을 고치면 revision을 올린다. */
-        fun save() {
-            if (_uiState.value.isSaving || _uiState.value.savedMeal != null) return
-            if (_uiState.value.directNameInput.isNotBlank()) onDirectFoodAdded()
-            val draft = readyDraft() ?: return
-            if (draft != lastSubmittedDraft) {
-                clientRevision++
-                lastSubmittedDraft = draft
-            }
-            val input =
-                MealSaveInput(
-                    clientUuid = clientUuid,
-                    clientRevision = clientRevision,
-                    eatenAt = draft.eatenAt.atOffset(ZoneOffset.ofHours(9)).toString(),
-                    mealType = draft.mealType.name,
-                    items =
-                        draft.foods.map { food ->
-                            if (food.catalogId == null) {
-                                MealSaveItem(foodName = food.name)
-                            } else {
-                                MealSaveItem(foodId = food.catalogId, grams = validGrams(food.gramsInput.orEmpty()))
-                            }
-                        },
-                )
-            _uiState.update { it.copy(isSaving = true, saveError = null) }
-            viewModelScope.launch {
-                try {
-                    val saved = saveRepository.save(input)
-                    if (draftOf(_uiState.value) == draft) rememberSavedMeal(saved)
-                    _uiState.update { state ->
-                        if (draftOf(state) == draft) state.copy(isSaving = false, savedMeal = saved) else state.copy(isSaving = false)
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: ApiException) {
-                    _uiState.update { it.copy(isSaving = false, saveError = e.toSaveMessage()) }
-                } catch (_: Exception) {
-                    _uiState.update { it.copy(isSaving = false, saveError = "식사를 저장하지 못했어요. 다시 시도해 주세요.") }
-                }
-            }
-        }
-
-        private companion object {
-            const val CLIENT_UUID = "mealEntry.clientUuid"
-            const val CLIENT_REVISION = "mealEntry.clientRevision"
-            const val PREFILLED = "mealEntry.prefilled"
-            const val SAVED_MEAL_ID = "mealEntry.savedMealId"
-            const val SAVED_MEAL_TYPE = "mealEntry.savedMealType"
-            const val SAVED_FOOD_NAMES = "mealEntry.savedFoodNames"
-            const val SAVED_TOTAL_KCAL = "mealEntry.savedTotalKcal"
-            const val SAVED_NEW_BADGES = "mealEntry.savedNewBadges"
-        }
+/** 보내기 전에 막힌 초안의 까닭. 저장 버튼이 아무 반응 없이 끝나지 않게 한다 */
+private fun localErrorOf(state: MealEntryUiState): String =
+    when {
+        state.foods.isEmpty() -> "음식을 한 개 이상 담아 주세요."
+        state.hasInvalidGrams -> "먹은 양을 1g에서 5,000g 사이로 정해 주세요."
+        else -> "식사 시각을 오늘의 현재 시각 이전으로 다시 정해 주세요."
     }
 
 private fun ApiException.toSaveMessage(): String =

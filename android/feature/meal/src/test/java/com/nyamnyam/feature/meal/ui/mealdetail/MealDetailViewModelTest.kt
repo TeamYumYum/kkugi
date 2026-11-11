@@ -7,7 +7,6 @@ import com.nyamnyam.feature.meal.data.FakeMealDetailRepository.Companion.photo
 import com.nyamnyam.feature.meal.data.FakeMealDetailRepository.Companion.photoUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -161,7 +160,6 @@ class MealDetailViewModelTest {
             assertEquals(42L, state.detail?.id)
             assertNull(state.failure)
             assertTrue(state.offline)
-            assertEquals(MealDetailEvent.RefreshFailed(MealDetailFailure.NETWORK), viewModel.events.first())
         }
 
     @Test

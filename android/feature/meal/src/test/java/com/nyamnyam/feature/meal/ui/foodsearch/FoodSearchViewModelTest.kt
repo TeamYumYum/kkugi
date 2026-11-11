@@ -210,22 +210,23 @@ class FoodSearchViewModelTest {
         }
 
     @Test
-    fun selectionToggledAndKeptAcrossSearches() =
+    fun clearingKeywordEmptiesResultsForNextOpen() =
         runTest {
             val gimbap = food(1, "김밥")
-            val ramen = food(2, "라면")
             val repository =
-                FakeFoodSearchRepository { _, page -> FoodPage(listOf(gimbap, ramen), page, 2) }
+                FakeFoodSearchRepository { _, page -> FoodPage(listOf(gimbap), page, 1) }
             val viewModel = FoodSearchViewModel(repository)
             viewModel.onKeywordChanged("김")
             advanceUntilIdle()
 
-            viewModel.onFoodToggled(gimbap)
-            viewModel.onFoodToggled(ramen)
-            viewModel.onFoodToggled(gimbap)
-            viewModel.onKeywordChanged("라")
+            // M5를 닫거나 음식을 고르면 화면이 검색어를 비운다. 다음에 열 때 빈 입력에서 시작한다
+            viewModel.onKeywordChanged("")
             advanceUntilIdle()
 
-            assertEquals(listOf(ramen), viewModel.uiState.value.selectedFoods)
+            val state = viewModel.uiState.value
+            assertEquals("", state.keyword)
+            assertNull(state.searchedKeyword)
+            assertTrue(state.foods.isEmpty())
+            assertEquals(listOf("김" to 0), repository.requests)
         }
 }

@@ -1,574 +1,1031 @@
 package com.nyamnyam.feature.meal.ui.mealhome
 
+import android.provider.Settings
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nyamnyam.designsystem.component.KkugiAppBar
-import com.nyamnyam.designsystem.component.KkugiAppBarTextAction
-import com.nyamnyam.designsystem.component.KkugiButton
-import com.nyamnyam.designsystem.component.KkugiButtonSize
-import com.nyamnyam.designsystem.component.KkugiButtonVariant
-import com.nyamnyam.designsystem.component.KkugiCard
-import com.nyamnyam.designsystem.component.KkugiCardStyle
-import com.nyamnyam.designsystem.component.KkugiFoodPhoto
-import com.nyamnyam.designsystem.component.KkugiIconButton
-import com.nyamnyam.designsystem.component.KkugiListHeader
-import com.nyamnyam.designsystem.component.KkugiSkeleton
-import com.nyamnyam.designsystem.component.KkugiSnackbarHost
-import com.nyamnyam.designsystem.icon.KkugiIcons
-import com.nyamnyam.designsystem.theme.KkugiRadius
-import com.nyamnyam.designsystem.theme.KkugiTheme
-import com.nyamnyam.designsystem.theme.tabularNumbers
-import com.nyamnyam.feature.meal.R
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import com.nyamnyam.designsystem.g.GCard
+import com.nyamnyam.designsystem.g.GCharacter
+import com.nyamnyam.designsystem.g.GCssShadow
+import com.nyamnyam.designsystem.g.GErrorState
+import com.nyamnyam.designsystem.g.GIcon
+import com.nyamnyam.designsystem.g.GKeyword
+import com.nyamnyam.designsystem.g.GLoadingState
+import com.nyamnyam.designsystem.g.GOfflineBanner
+import com.nyamnyam.designsystem.g.GText
+import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.designsystem.g.gCssShadow
+import com.nyamnyam.designsystem.g.gNum
 import com.nyamnyam.feature.meal.data.model.DailyMeals
+import com.nyamnyam.feature.meal.data.model.MealFoodSummary
 import com.nyamnyam.feature.meal.data.model.MealSummary
 import com.nyamnyam.feature.meal.data.model.Nutrition
-import com.nyamnyam.feature.meal.ui.mealentry.MealType
+import com.nyamnyam.feature.meal.ui.MEAL_THUMB_MAX_EDGE_PX
+import com.nyamnyam.feature.meal.ui.mealdetail.formatClock
+import com.nyamnyam.feature.meal.ui.mealdetail.formatGrams
+import com.nyamnyam.feature.meal.ui.mealdetail.formatKcal
+import com.nyamnyam.feature.meal.ui.mealdetail.mealName
+import com.nyamnyam.feature.meal.ui.mealdetail.mealTypeLabel
+import com.nyamnyam.feature.meal.ui.rememberDecodedMealPhoto
 import java.math.BigDecimal
-import java.math.RoundingMode
-import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
-import java.util.Locale
 
-// 아래 크기는 와이어프레임(meal-list)의 값이다. 규격 토큰에 없는 구성 요소 크기만 이름을 붙여 둔다.
-
-/** 날짜 띠 한 칸의 높이(`.ml-week button`) */
-private val DAY_CELL_HEIGHT = 60.dp
-
-/** 탄수화물·단백질·지방 앞의 색 점 */
-private val NUTRIENT_DOT_SIZE = 8.dp
-
-/** "기록하기" 떠 있는 버튼이 목록 끝을 가리지 않게 남기는 아래 여백 */
-private val RECORD_BUTTON_CLEARANCE = 88.dp
-
-/** 떠 있는 버튼 그림자 */
-private val RECORD_BUTTON_ELEVATION = 6.dp
-
-/** 비활성 모양 "기록하기"의 포커스 링. 공통 버튼의 포커스 링과 같은 굵기와 간격이다 */
-private val FOCUS_RING_WIDTH = 2.dp
-private val FOCUS_RING_GAP = 2.dp
-
-/** 불러오는 중에 보이는 식사 줄 수 */
-private const val SKELETON_ROWS = 3
-
-private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
-/** 식단 탭이 받는 콜백 묶음 */
+/** [MealHomeScreen]의 사용자 동작. :app은 [MealHomeRoute]로 연결한다 */
+@Immutable
 data class MealHomeActions(
     val onDateSelected: (LocalDate) -> Unit = {},
     val onPreviousWeek: () -> Unit = {},
     val onNextWeek: () -> Unit = {},
-    val onToday: () -> Unit = {},
     val onRetry: () -> Unit = {},
-    val onRecord: () -> Unit = {},
+    val onCapture: () -> Unit = {},
     val onOpenMeal: (Long) -> Unit = {},
 )
 
+/** 칼로리 막대(`.kb1`)의 테스트 태그. 진행률은 [ProgressBarRangeInfo]로 읽는다 */
+internal const val MEAL_KCAL_BAR_TAG = "mealKcalBar"
+
+/** 동심원 고리의 테스트 태그. 바깥부터 단백질, 탄수화물, 지방 */
+internal const val MEAL_RING_PROTEIN_TAG = "mealRingProtein"
+internal const val MEAL_RING_CARB_TAG = "mealRingCarb"
+internal const val MEAL_RING_FAT_TAG = "mealRingFat"
+
 /**
- * 상태와 콜백만 받는 무상태 식단 탭 화면. ViewModel은 받지 않는다(규칙 screen-no-viewmodel-param). 상태 수집은 [MealHomeRoute]가 맡는다.
- * 위에서부터 앱바, 주간 날짜 띠, 하루 합계, 끼니별 식사 목록이다(와이어프레임 meal-list). "기록하기"는 오늘을 볼 때만 떠 있다(D7).
- * 식사 줄을 누르면 그 식사의 상세로 간다(S15P31E101-255).
+ * 식사 탭(화면 설계 2 `mealScreen`, M7 오늘·M7-P 지난 날짜). 연결이 없으면([MealHomeUiState.isOffline]) M9 배치를 그린다.
+ * 하단 탭 바는 :app이 이 화면 아래에 붙인다(`.bd.tb`).
  */
 @Composable
 fun MealHomeScreen(
     uiState: MealHomeUiState,
     actions: MealHomeActions,
     modifier: Modifier = Modifier,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    Column(modifier = modifier.fillMaxSize().background(KkugiTheme.colors.bgLayerDefault)) {
-        KkugiAppBar(
-            title = stringResource(R.string.meal_home_title),
-            actions = {
-                if (!uiState.isToday) {
-                    KkugiAppBarTextAction(text = stringResource(R.string.meal_home_today), onClick = actions.onToday)
-                }
-            },
-        )
-        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = if (uiState.isToday) RECORD_BUTTON_CLEARANCE else KkugiTheme.spacing.screenBottom),
-            ) {
-                item(key = "week") { WeekStrip(uiState = uiState, actions = actions) }
-                val day = uiState.day
-                when {
-                    day != null -> dayContent(uiState = uiState, day = day, actions = actions)
-                    uiState.failure != null -> item(key = "failure") { FailureBlock(failure = uiState.failure, onRetry = actions.onRetry) }
-                    else -> item(key = "loading") { LoadingBlock() }
-                }
-            }
-            if (uiState.isToday) {
-                RecordButton(
-                    unavailable = uiState.isRecordUnavailable,
-                    onClick = actions.onRecord,
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(KkugiTheme.spacing.globalGutter)
-                            .shadow(RECORD_BUTTON_ELEVATION, RoundedCornerShape(KkugiRadius.r2)),
+    Box(modifier.fillMaxSize().background(GTheme.colors.background)) {
+        when {
+            uiState.isOffline -> OfflineContent(uiState)
+            uiState.day == null && uiState.failure != null ->
+                GErrorState(
+                    onRetry = actions.onRetry,
+                    modifier = Modifier.align(Alignment.Center),
+                    message = "기록은 그대로 있어요.\n잠시 뒤에 다시 시도해 주세요.",
                 )
+            else -> ListContent(uiState, actions)
+        }
+    }
+}
+
+/** `.bd`: 위 6, 좌우 18. 항목 간격은 화면마다 다르다(M7 8, M9 12) */
+@Composable
+private fun BodyColumn(
+    spacing: Dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = BODY_TOP, bottom = GTheme.spacing.gap),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
+}
+
+/** `mealScreen(day)`: 머리 행, 날짜 띠, 칼로리 카드, 영양 카드, 구역 제목, 세로 타임라인 */
+@Composable
+private fun ListContent(
+    state: MealHomeUiState,
+    actions: MealHomeActions,
+) {
+    val day = state.day?.takeIf { it.date == state.selectedDate }
+    BodyColumn(LIST_GAP) {
+        Header(dateText = headerDate(state.selectedDate))
+        WeekStrip(state, actions)
+        if (day == null) {
+            GLoadingState(message = null)
+        } else {
+            // 날짜가 바뀌면 게이지를 0부터 다시 채운다. 같은 날짜를 다시 불러오면 지금 값에서 이어서 움직인다
+            key(day.date) { DayContent(state, day, actions) }
+        }
+    }
+}
+
+@Composable
+private fun DayContent(
+    state: MealHomeUiState,
+    day: DailyMeals,
+    actions: MealHomeActions,
+) {
+    val past = !state.isToday
+    CalorieCard(day, past)
+    NutritionCard(day)
+    SectionTitle(
+        number = "01",
+        title = if (past) "이날 기록" else "오늘 기록",
+        total = "${formatKcal(day.total.kcal)}kcal",
+    )
+    val remaining = day.targetKcal?.minus(day.total.kcal)
+    val waiting = state.captureSlot?.takeIf { remaining != null && remaining.signum() > 0 }
+    if (day.meals.isNotEmpty() || waiting != null) {
+        Timeline {
+            day.meals.forEach { meal ->
+                TimelineItem(label = mealTypeLabel(meal.mealType), time = clock24(meal.eatenAt)) {
+                    MealCard(meal, state.thumbnails[meal.id], onClick = { actions.onOpenMeal(meal.id) })
+                }
             }
-            KkugiSnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
+            if (waiting != null && remaining != null) {
+                TimelineItem(label = mealTypeLabel(waiting.name), time = null) {
+                    WaitingRow(remaining, actions.onCapture)
+                }
+            }
+        }
+    }
+}
+
+/** 머리 행(높이 32): `식사` 20px 굵게 + `.t4` 12px 날짜 … 오른쪽 `.rb` 둥근 버튼. [dateText]가 없으면(M9) 제목만 둔다 */
+@Composable
+private fun Header(dateText: String?) {
+    Row(
+        Modifier.fillMaxWidth().height(HEADER_HEIGHT),
+        horizontalArrangement = Arrangement.spacedBy(ROW_GAP),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GText(
+            "식사",
+            Modifier.semantics { heading() },
+            style = GTheme.typography.body.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+        )
+        if (dateText != null) {
+            GText(dateText, style = GTheme.typography.body.copy(fontSize = 12.sp), color = GTheme.colors.muted)
+            Spacer(Modifier.weight(1f))
+            CalendarButton()
+        }
+    }
+}
+
+/** `.rb`: 36 원, 흰 바탕, `0 1px 3px rgba(31,35,40,.08)`, `cal` 18. 달력 기능이 없어 누름 동작은 없다 */
+@Composable
+private fun CalendarButton() {
+    Box(
+        Modifier
+            .size(36.dp)
+            .gCssShadow(CircleShape, GCssShadow(y = 1.dp, blur = 3.dp, color = GTheme.colors.text.copy(alpha = 0.08f)))
+            .clip(CircleShape)
+            .background(GTheme.colors.surface)
+            .semantics { contentDescription = "달력" },
+        contentAlignment = Alignment.Center,
+    ) {
+        GIcon("cal", null, size = 18.dp)
+    }
+}
+
+/** `dstrip(false, day)`: 7칸, 사이 2. 왼쪽·오른쪽으로 밀면 한 주씩 옮긴다 */
+@Composable
+private fun WeekStrip(
+    state: MealHomeUiState,
+    actions: MealHomeActions,
+) {
+    val current by rememberUpdatedState(actions)
+    val canGoNext by rememberUpdatedState(state.canGoNextWeek)
+    var dragged by remember { mutableFloatStateOf(0f) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                val threshold = SWIPE_THRESHOLD.toPx()
+                detectHorizontalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onDragEnd = {
+                        when {
+                            dragged > threshold -> current.onPreviousWeek()
+                            dragged < -threshold -> current.onNextWeek()
+                        }
+                        dragged = 0f
+                    },
+                    onDragCancel = { dragged = 0f },
+                    onHorizontalDrag = { change, amount ->
+                        change.consume()
+                        dragged += amount
+                    },
+                )
+            }.semantics {
+                customActions =
+                    listOfNotNull(
+                        CustomAccessibilityAction("이전 주") {
+                            current.onPreviousWeek()
+                            true
+                        },
+                        if (canGoNext) {
+                            CustomAccessibilityAction("다음 주") {
+                                current.onNextWeek()
+                                true
+                            }
+                        } else {
+                            null
+                        },
+                    )
+            },
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        state.week.forEach { date ->
+            DayCell(
+                date = date,
+                modifier = Modifier.weight(1f),
+                selected = date == state.selectedDate,
+                today = date == state.today,
+                future = date > state.today,
+                onClick = { actions.onDateSelected(date) },
+            )
         }
     }
 }
 
 /**
- * 떠 있는 "기록하기". 기록할 수 있으면 보통 버튼이다. 오프라인이면 비활성 모양으로 그리되 누름은 받아 이유를 알린다(REQ-MEAL-13).
- * 공통 버튼은 비활성일 때 누름과 포커스를 받지 않으므로, 홈 촬영 버튼처럼 안쪽 공통 버튼은 모양만 그리고 그 위에 덮은 투명한 면이
- * 누름, 키보드 포커스를 받는다(플랜 S15P31E101-402 D3). 화면 낭독기에는 "기록하기, 사용할 수 없음, 인터넷 연결 필요"로 읽힌다.
+ * `.dd`: 위아래 5, 모서리 12. 위 숫자 14px 500 #868E96(미래 #C5CCD3), 아래 요일 10px #ADB5BD(오늘이면 `오늘`).
+ * 고른 날은 #E7ECF2 알약, 숫자 #1F2328 700, 요일 #495057 500. 미래는 누를 수 없다
  */
-@Composable
-private fun RecordButton(
-    unavailable: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val label = stringResource(R.string.meal_home_record)
-    if (!unavailable) {
-        KkugiButton(text = label, onClick = onClick, modifier = modifier, size = KkugiButtonSize.Medium, prefixIcon = KkugiIcons.plus)
-        return
-    }
-    val unavailableState = stringResource(R.string.meal_home_record_unavailable_state)
-    val currentOnClick by rememberUpdatedState(onClick)
-    val interactionSource = remember { MutableInteractionSource() }
-    val focused by interactionSource.collectIsFocusedAsState()
-    val ringColor = KkugiTheme.colors.strokeFocusRing
-    val shape = RoundedCornerShape(KkugiRadius.r2)
-    Box(
-        modifier =
-            modifier.drawWithContent {
-                drawContent()
-                if (focused) {
-                    val stroke = FOCUS_RING_WIDTH.toPx()
-                    val inset = FOCUS_RING_GAP.toPx() + stroke / 2
-                    val outline = shape.createOutline(Size(size.width + inset * 2, size.height + inset * 2), layoutDirection, this)
-                    translate(left = -inset, top = -inset) {
-                        drawOutline(outline = outline, color = ringColor, style = Stroke(width = stroke))
-                    }
-                }
-            },
-    ) {
-        KkugiButton(
-            text = label,
-            onClick = {},
-            modifier = Modifier.clearAndSetSemantics {},
-            size = KkugiButtonSize.Medium,
-            enabled = false,
-            prefixIcon = KkugiIcons.plus,
-        )
-        // 안쪽 버튼보다 나중에 그려 위에 놓인다. 터치는 위에 놓인 이 면만 받고 안쪽 버튼에는 닿지 않는다
-        Box(
-            modifier =
-                Modifier
-                    .matchParentSize()
-                    .semantics {
-                        contentDescription = label
-                        stateDescription = unavailableState
-                    }.clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = { currentOnClick() },
-                    ),
-        )
-    }
-}
-
-private fun LazyListScope.dayContent(
-    uiState: MealHomeUiState,
-    day: DailyMeals,
-    actions: MealHomeActions,
-) {
-    item(key = "total") { DayTotal(date = uiState.selectedDate, isToday = uiState.isToday, total = day.total, targetKcal = day.targetKcal) }
-    val groups = uiState.groups
-    if (groups.isEmpty()) {
-        item(key = "empty") { EmptyBlock(isToday = uiState.isToday) }
-        return
-    }
-    groups.forEach { group ->
-        item(key = "header-${group.mealType}") {
-            KkugiListHeader(
-                text = MealType.entries.firstOrNull { it.name == group.mealType }?.label ?: group.mealType,
-                modifier = Modifier.padding(top = KkugiTheme.spacing.x2),
-                trailing = {
-                    Text(
-                        text = stringResource(R.string.meal_home_kcal, group.kcal.kcalText()),
-                        style = KkugiTheme.typography.t4.tabularNumbers(),
-                        color = KkugiTheme.colors.fgNeutralSubtle,
-                    )
-                },
-            )
-        }
-        items(group.meals, key = { "meal-${it.id}" }) { meal -> MealRow(meal = meal, onClick = { actions.onOpenMeal(meal.id) }) }
-    }
-}
-
-/** 이번 주 머리(연월, 앞뒤 주 이동)와 7일 날짜 띠. 오늘 뒤의 날짜는 비활성이다(D3) */
-@Composable
-private fun WeekStrip(
-    uiState: MealHomeUiState,
-    actions: MealHomeActions,
-) {
-    val spacing = KkugiTheme.spacing
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.globalGutter)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.meal_home_month, uiState.selectedDate.year, uiState.selectedDate.monthValue),
-                modifier = Modifier.weight(1f).semantics { heading() },
-                style = KkugiTheme.typography.t5.copy(fontWeight = FontWeight.Bold),
-                color = KkugiTheme.colors.fgNeutral,
-            )
-            KkugiIconButton(
-                icon = KkugiIcons.chevronLeft,
-                contentDescription = stringResource(R.string.meal_home_previous_week),
-                onClick = actions.onPreviousWeek,
-            )
-            KkugiIconButton(
-                icon = KkugiIcons.chevronRight,
-                contentDescription = stringResource(R.string.meal_home_next_week),
-                onClick = actions.onNextWeek,
-                enabled = uiState.canGoNextWeek,
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = spacing.x1).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.x1),
-        ) {
-            uiState.week.forEach { date ->
-                DayCell(
-                    date = date,
-                    selected = date == uiState.selectedDate,
-                    enabled = date <= uiState.today,
-                    onClick = { actions.onDateSelected(date) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun DayCell(
     date: LocalDate,
+    modifier: Modifier,
     selected: Boolean,
-    enabled: Boolean,
+    today: Boolean,
+    future: Boolean,
     onClick: () -> Unit,
+) {
+    val colors = GTheme.colors
+    Column(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) DAY_SELECTED else colors.transparent)
+            .selectable(selected = selected, enabled = !future, role = Role.Button, onClick = onClick)
+            .padding(vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        GText(
+            date.dayOfMonth.toString(),
+            style =
+                GTheme.typography.body
+                    .copy(fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, lineHeight = 1.3.em)
+                    .gNum(),
+            color =
+                when {
+                    selected -> colors.text
+                    future -> DAY_FUTURE
+                    else -> colors.muted
+                },
+        )
+        GText(
+            if (today) "오늘" else DAY_LABELS[date.dayOfWeek.value - 1],
+            style = GTheme.typography.body.copy(fontSize = 10.sp, fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal),
+            color = if (selected) TEXT_SECOND else colors.disabled,
+        )
+    }
+}
+
+/**
+ * `calCard`(안쪽 10·14·12). 오늘이면 남은 kcal과 `먹은 / 목표kcal`, 지난 날이면 먹은 kcal과 `/ 목표kcal`, 달성 딱지.
+ * 목표가 없으면 먹은 kcal과 `kcal 먹음`을 쓰고 막대는 바탕만, 딱지는 숨긴다. 오늘 목표를 넘으면 넘은 양과 `kcal 초과`를 쓴다
+ */
+@Composable
+private fun CalorieCard(
+    day: DailyMeals,
+    past: Boolean,
+) {
+    val colors = GTheme.colors
+    val eaten = day.total.kcal
+    val target = day.targetKcal
+    val left = target?.minus(eaten)
+    val (big, unit) =
+        when {
+            target == null -> formatKcal(eaten) to "kcal 먹음"
+            past -> formatKcal(eaten) to "/ ${formatKcal(target)}kcal"
+            left != null && left.signum() < 0 -> formatKcal(left.negate()) to "kcal 초과"
+            else -> formatKcal(left ?: BigDecimal.ZERO) to "kcal 남음"
+        }
+    MealSurface(contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(26.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            GText(big, Modifier.alignByBaseline(), style = t1(20), color = colors.text)
+            GText(unit, Modifier.alignByBaseline(), style = t4().copy(fontSize = 12.sp).gNum(), color = colors.muted)
+            Spacer(Modifier.weight(1f))
+            if (target != null) {
+                if (past) {
+                    GoalChip(eaten, target, Modifier.align(Alignment.CenterVertically))
+                } else {
+                    GText(
+                        "${formatKcal(eaten)} / ${formatKcal(target)}kcal",
+                        Modifier.alignByBaseline(),
+                        style = t4().gNum(),
+                        color = colors.muted,
+                    )
+                }
+            }
+        }
+        val ratio = if (target != null && target.signum() > 0) (eaten.toFloat() / target.toFloat()).coerceIn(0f, 1f) else 0f
+        KcalBar(animatedFill(ratio))
+    }
+}
+
+/** `.kb1`: 높이 6, 모서리 3, 바탕 #E9ECEF, 채움 #2E6DB4, 위 6 */
+@Composable
+private fun KcalBar(fill: Float) {
+    Box(
+        Modifier
+            .padding(top = 6.dp)
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(GTheme.colors.line)
+            .testTag(MEAL_KCAL_BAR_TAG)
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fill, 0f..1f) },
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(fill)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(3.dp))
+                .background(GTheme.colors.primaryInk),
+        )
+    }
+}
+
+/** `goalChip`: 목표의 ±10% 안이면 `check` + `목표 달성`(파랑), 넘으면 `N kcal 초과`(분홍), 모자라면 `N kcal 미달`(회색). 11.5px 600 */
+@Composable
+private fun GoalChip(
+    eaten: BigDecimal,
+    target: BigDecimal,
     modifier: Modifier = Modifier,
 ) {
-    val colors = KkugiTheme.colors
-    val contentColor =
+    val colors = GTheme.colors
+    val left = target - eaten
+    val ok = left.abs() <= target.multiply(GOAL_RANGE)
+    val (text, ink, background) =
         when {
-            selected -> colors.staticWhite
-            enabled -> colors.fgNeutral
-            else -> colors.fgDisabled
+            ok -> Triple("목표 달성", colors.primaryInk, colors.primarySoft)
+            left.signum() < 0 -> Triple("${formatKcal(left.negate())}kcal 초과", CHIP_OVER_INK, colors.pinkSoft)
+            else -> Triple("${formatKcal(left)}kcal 미달", TEXT_SECOND, colors.line)
         }
-    val description =
-        stringResource(
-            R.string.meal_home_day_description,
-            date.monthValue,
-            date.dayOfMonth,
-            date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.KOREAN),
-        )
-    Column(
-        modifier =
-            modifier
-                .height(DAY_CELL_HEIGHT)
-                .clip(RoundedCornerShape(KkugiRadius.r3))
-                .background(if (selected) colors.bgNeutralSolid else Color.Transparent)
-                .selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick)
-                .semantics { contentDescription = description },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.KOREAN),
-            style = KkugiTheme.typography.t2,
-            color =
-                if (selected) {
-                    contentColor
-                } else if (enabled) {
-                    colors.fgNeutralMuted
-                } else {
-                    colors.fgDisabled
-                },
-        )
-        Text(
-            text = date.dayOfMonth.toString(),
-            style =
-                KkugiTheme.typography.t5
-                    .copy(fontWeight = FontWeight.Bold)
-                    .tabularNumbers(),
-            color = contentColor,
-        )
-    }
-}
-
-/** 하루 합계(`.ml-sum`). 칼로리와 탄수화물·단백질·지방은 서버 합계 그대로다(Q-MEAL-19). 목표가 있으면 "먹은 / 목표kcal"로 보인다(REQ-COACH-03) */
-@Composable
-private fun DayTotal(
-    date: LocalDate,
-    isToday: Boolean,
-    total: Nutrition,
-    targetKcal: BigDecimal?,
-) {
-    val spacing = KkugiTheme.spacing
-    val colors = KkugiTheme.colors
-    KkugiCard(
-        modifier = Modifier.fillMaxWidth().padding(start = spacing.globalGutter, end = spacing.globalGutter, top = spacing.x4),
-        style = KkugiCardStyle.Weak,
-    ) {
-        Text(
-            text =
-                if (isToday) {
-                    stringResource(R.string.meal_home_total_today)
-                } else {
-                    stringResource(R.string.meal_home_total_date, date.monthValue, date.dayOfMonth)
-                },
-            style = KkugiTheme.typography.t4,
-            color = colors.fgNeutralMuted,
-        )
-        Text(
-            text =
-                if (targetKcal != null) {
-                    stringResource(R.string.meal_home_kcal_with_target, total.kcal.kcalText(), targetKcal.kcalText())
-                } else {
-                    stringResource(R.string.meal_home_kcal, total.kcal.kcalText())
-                },
-            modifier = Modifier.padding(top = spacing.x1),
-            style =
-                KkugiTheme.typography.t9
-                    .copy(fontWeight = FontWeight.Bold)
-                    .tabularNumbers(),
-            color = colors.fgNeutral,
-        )
-        Row(
-            modifier = Modifier.padding(top = spacing.x3),
-            horizontalArrangement = Arrangement.spacedBy(spacing.x4),
-        ) {
-            NutrientText(stringResource(R.string.meal_home_carbohydrate, total.carbohydrateG.gramText()), colors.nutrientCarb)
-            NutrientText(stringResource(R.string.meal_home_protein, total.proteinG.gramText()), colors.nutrientProtein)
-            NutrientText(stringResource(R.string.meal_home_fat, total.fatG.gramText()), colors.nutrientFat)
-        }
-    }
-}
-
-@Composable
-private fun NutrientText(
-    text: String,
-    dotColor: Color,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.size(NUTRIENT_DOT_SIZE).background(dotColor, CircleShape))
-        Spacer(modifier = Modifier.width(KkugiTheme.spacing.x1))
-        Text(text = text, style = KkugiTheme.typography.t3.tabularNumbers(), color = KkugiTheme.colors.fgNeutralMuted)
-    }
-}
-
-/** 식사 한 줄(`.ml-item`). 누르면 상세로 간다. 사진 표시는 이번 범위 밖이라 빈 음식 사진 칸을 둔다(D9) */
-@Composable
-private fun MealRow(
-    meal: MealSummary,
-    onClick: () -> Unit,
-) {
-    val spacing = KkugiTheme.spacing
-    val colors = KkugiTheme.colors
     Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = spacing.globalGutter, vertical = spacing.x2),
-        horizontalArrangement = Arrangement.spacedBy(spacing.x3),
+        modifier
+            .clip(CircleShape)
+            .background(background)
+            .padding(start = if (ok) 7.dp else 9.dp, end = 9.dp, top = 2.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        KkugiFoodPhoto()
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = meal.eatenAt.format(TIME_FORMAT), style = KkugiTheme.typography.t3.tabularNumbers(), color = colors.fgNeutralSubtle)
-            Text(
-                text = meal.foodNames.joinToString(", "),
-                style = KkugiTheme.typography.t5.copy(fontWeight = FontWeight.Bold),
-                color = colors.fgNeutral,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Text(
-            text = stringResource(R.string.meal_home_kcal, meal.nutrition.kcal.kcalText()),
-            style =
-                KkugiTheme.typography.t5
-                    .copy(fontWeight = FontWeight.Bold)
-                    .tabularNumbers(),
-            color = colors.fgNeutral,
-        )
+        if (ok) GIcon("check", null, tint = ink, size = 12.dp)
+        GText(text, style = GTheme.typography.body.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold), color = ink)
     }
 }
 
-/** 빈 상태(규격 4장): 점선 빈 칸과 한 줄 안내. 행동 버튼은 떠 있는 "기록하기"가 맡는다 */
-@Composable
-private fun EmptyBlock(isToday: Boolean) {
-    val spacing = KkugiTheme.spacing
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.globalGutter, vertical = spacing.x8),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(spacing.x3),
-    ) {
-        KkugiFoodPhoto()
-        Text(
-            text = stringResource(if (isToday) R.string.meal_home_empty_today else R.string.meal_home_empty_date),
-            style = KkugiTheme.typography.t5,
-            color = KkugiTheme.colors.fgNeutralMuted,
-        )
-    }
-}
-
-/** 보일 값 없이 실패했다. 이유와 다시 시도 버튼을 보인다(D6) */
-@Composable
-private fun FailureBlock(
-    failure: MealHomeFailure,
-    onRetry: () -> Unit,
+/** 영양소 하나의 섭취량, 목표, 색 */
+private data class MacroLine(
+    val name: String,
+    val intake: BigDecimal,
+    val goal: Int?,
+    val color: Color,
+    val tag: String,
 ) {
-    val spacing = KkugiTheme.spacing
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.globalGutter, vertical = spacing.x8),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(spacing.x3),
-    ) {
-        Text(
-            text = stringResource(if (failure == MealHomeFailure.NETWORK) R.string.meal_home_network_failed else R.string.meal_home_failed),
-            style = KkugiTheme.typography.t5,
-            color = KkugiTheme.colors.fgNeutralMuted,
-        )
-        KkugiButton(
-            text = stringResource(R.string.meal_home_retry),
-            onClick = onRetry,
-            size = KkugiButtonSize.Medium,
-            variant = KkugiButtonVariant.NeutralWeak,
-        )
-    }
+    val fill: Float
+        get() = if (goal != null && goal > 0) (intake.toFloat() / goal).coerceIn(0f, 1f) else 0f
 }
 
-/** 보일 값 없이 불러오는 중(규격 4장 스켈레톤). 읽어 줄 때는 한 문장으로 알린다 */
+/** `nutCard`(행, 안쪽 10·14, 사이 16): 왼쪽 동심원 `rings3(68, 6, 3)`, 오른쪽 범례(사이 6) */
 @Composable
-private fun LoadingBlock() {
-    val spacing = KkugiTheme.spacing
-    val description = stringResource(R.string.meal_home_loading)
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = spacing.globalGutter, vertical = spacing.x4)
-                .clearAndSetSemantics { contentDescription = description },
-        verticalArrangement = Arrangement.spacedBy(spacing.x4),
-    ) {
-        KkugiSkeleton(modifier = Modifier.fillMaxWidth().heightIn(min = 108.dp), shape = RoundedCornerShape(KkugiRadius.r4))
-        repeat(SKELETON_ROWS) {
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.x3), verticalAlignment = Alignment.CenterVertically) {
-                KkugiSkeleton(modifier = Modifier.size(56.dp), shape = RoundedCornerShape(KkugiRadius.r3))
-                KkugiSkeleton(modifier = Modifier.weight(1f).height(20.dp))
+private fun NutritionCard(day: DailyMeals) {
+    val colors = GTheme.colors
+    val goals = day.macroGoals
+    val lines =
+        listOf(
+            MacroLine("단백질", day.total.proteinG, goals?.proteinG, colors.protein, MEAL_RING_PROTEIN_TAG),
+            MacroLine("탄수화물", day.total.carbohydrateG, goals?.carbohydrateG, colors.carb, MEAL_RING_CARB_TAG),
+            MacroLine("지방", day.total.fatG, goals?.fatG, colors.fat, MEAL_RING_FAT_TAG),
+        )
+    val description =
+        lines.joinToString(" · ") { line ->
+            "${line.name} ${formatGrams(line.intake)}g" + (line.goal?.let { ", 목표 ${it}g" } ?: "")
+        }
+    MealSurface(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().semantics { contentDescription = description },
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MacroRings(lines)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                lines.forEach { MacroLegend(it) }
             }
         }
     }
 }
 
-/** 칼로리는 정수로 반올림해 천 단위 쉼표를 붙인다(REQ-MEAL-08) */
-private fun BigDecimal.kcalText(): String = NumberFormat.getIntegerInstance(Locale.KOREA).format(setScale(0, RoundingMode.HALF_UP))
-
-/** 그램은 소수 첫째 자리로 반올림하고 끝의 0은 지운다(REQ-MEAL-08) */
-private fun BigDecimal.gramText(): String = setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
-
-@Preview(showBackground = true, widthDp = 360)
+/**
+ * `rings3(68, 6, 3)`: 바깥부터 고리마다 같은 색 22% 바탕 고리 위에 목표 대비 비율만큼 둥근 끝 호(12시에서 시계 방향).
+ * 들어올 때 0에서 비율까지 차오르고, 고리마다 0.08초씩 늦게 시작한다
+ */
 @Composable
-private fun MealHomeScreenPreview() {
-    val today = LocalDate.of(2026, 10, 26)
-    val zero = Nutrition(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)
-    KkugiTheme {
-        MealHomeScreen(
-            uiState =
-                MealHomeUiState(
-                    today = today,
-                    day =
-                        DailyMeals(
-                            date = today,
-                            meals =
-                                listOf(
-                                    MealSummary(
-                                        1,
-                                        "BREAKFAST",
-                                        LocalTime.of(8, 12),
-                                        listOf("그릭요거트", "그래놀라"),
-                                        zero.copy(kcal = BigDecimal(420)),
-                                    ),
-                                    MealSummary(2, "LUNCH", LocalTime.of(12, 31), listOf("비빔밥"), zero.copy(kcal = BigDecimal(560))),
-                                ),
-                            total = Nutrition(BigDecimal(980), BigDecimal("134.5"), BigDecimal("34.2"), BigDecimal("25")),
-                        ),
-                ),
-            actions = MealHomeActions(),
+private fun MacroRings(lines: List<MacroLine>) {
+    Box(Modifier.size(RING_SIZE)) {
+        lines.forEachIndexed { index, line ->
+            val fill = animatedFill(line.fill, delayMillis = index * RING_STAGGER_MS)
+            Canvas(
+                Modifier
+                    .matchParentSize()
+                    .testTag(line.tag)
+                    .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fill, 0f..1f) },
+            ) {
+                val stroke = RING_STROKE.toPx()
+                val radius = (size.minDimension - stroke) / 2 - index * (stroke + RING_GAP.toPx())
+                drawCircle(line.color.copy(alpha = RING_TRACK_ALPHA), radius = radius, style = Stroke(stroke))
+                if (fill > 0f) {
+                    drawArc(
+                        color = line.color,
+                        startAngle = -90f,
+                        sweepAngle = 360f * fill,
+                        useCenter = false,
+                        topLeft = Offset(center.x - radius, center.y - radius),
+                        size = Size(radius * 2, radius * 2),
+                        style = Stroke(stroke, cap = StrokeCap.Round),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** `.rl`: 점 7 + 이름 10.5px #868E96 … 오른쪽 `72 / 110g` 12px 500 #495057. 목표를 모르면 섭취량만 쓴다 */
+@Composable
+private fun MacroLegend(line: MacroLine) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(7.dp).background(line.color, CircleShape))
+        GText(
+            line.name,
+            Modifier.weight(1f),
+            style = GTheme.typography.body.copy(fontSize = 10.5.sp),
+            color = GTheme.colors.muted,
+            maxLines = 1,
+        )
+        val intake = formatGrams(line.intake)
+        GText(
+            if (line.goal != null) "$intake / ${line.goal}g" else "${intake}g",
+            style =
+                GTheme.typography.body
+                    .copy(fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    .tnum(),
+            color = TEXT_SECOND,
         )
     }
 }
 
-@Preview(showBackground = true, widthDp = 360)
+/** `sec`(높이 20, 사이 7): 번호 알약 10.5px 600 + 제목 13px 600 #495057 … 오른쪽 11.5px `합계 ` + 500 #495057 숫자 */
 @Composable
-private fun MealHomeScreenOfflinePreview() {
-    val today = LocalDate.of(2026, 10, 26)
-    KkugiTheme {
-        MealHomeScreen(
-            uiState = MealHomeUiState(today = today, failure = MealHomeFailure.NETWORK, isOffline = true),
-            actions = MealHomeActions(),
+private fun SectionTitle(
+    number: String,
+    title: String,
+    total: String,
+) {
+    val colors = GTheme.colors
+    Row(
+        Modifier.fillMaxWidth().height(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GText(
+            number,
+            Modifier
+                .clip(RoundedCornerShape(7.dp))
+                .background(colors.primarySoft)
+                .padding(horizontal = 6.dp, vertical = 1.dp),
+            style =
+                GTheme.typography.body
+                    .copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                    .tnum(),
+            color = colors.primaryInk,
+        )
+        GText(
+            title,
+            Modifier.semantics { heading() },
+            style = GTheme.typography.body.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+            color = TEXT_SECOND,
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            buildAnnotatedString {
+                append("합계 ")
+                withStyle(SpanStyle(fontWeight = FontWeight.Medium, color = TEXT_SECOND)) { append(total) }
+            },
+            style = t4(),
+            color = colors.muted,
         )
     }
 }
+
+/** `.vt`: 왼쪽 50 띄움, 항목 사이 6. 세로 선은 왼쪽 39, 폭 2, #DDE3EA, 위아래 8 띄움 */
+@Composable
+private fun Timeline(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val inset = TIMELINE_LINE_INSET.toPx()
+                val width = TIMELINE_LINE_WIDTH.toPx()
+                if (size.height > inset * 2) {
+                    drawRoundRect(
+                        color = TIMELINE_LINE,
+                        topLeft = Offset(TIMELINE_LINE_X.toPx(), inset),
+                        size = Size(width, size.height - inset * 2),
+                        cornerRadius = CornerRadius(width / 2),
+                    )
+                }
+            }.padding(start = TIMELINE_INDENT),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        content = content,
+    )
+}
+
+/**
+ * `.vi`: 왼쪽 시각 칸(왼쪽 -50, 위 7, 폭 34)에 끼니 12px 600 #495057와 24시간제 시각 10px #868E96, 점 `.vdot` 9(왼쪽 -14.5, 위 13.5).
+ * [time]이 없으면 남은 끼니 줄(`.vi.wait`)이다. 끼니만 500 #868E96으로 세로 가운데에 두고, 점은 바탕색에 안쪽 2 #B8C4D0 고리다
+ */
+@Composable
+private fun TimelineItem(
+    label: String,
+    time: String?,
+    content: @Composable () -> Unit,
+) {
+    val colors = GTheme.colors
+    val waiting = time == null
+    Box(Modifier.fillMaxWidth()) {
+        content()
+        Column(
+            Modifier
+                .align(if (waiting) Alignment.CenterStart else Alignment.TopStart)
+                .offset(x = -TIMELINE_INDENT, y = if (waiting) 0.dp else 7.dp)
+                .width(34.dp),
+        ) {
+            GText(
+                label,
+                style =
+                    GTheme.typography.body.copy(
+                        fontSize = 12.sp,
+                        fontWeight = if (waiting) FontWeight.Medium else FontWeight.SemiBold,
+                        lineHeight = 1.3.em,
+                    ),
+                color = if (waiting) colors.muted else TEXT_SECOND,
+                maxLines = 1,
+            )
+            if (time != null) {
+                GText(
+                    time,
+                    style =
+                        GTheme.typography.body
+                            .copy(fontSize = 10.sp, lineHeight = 1.3.em)
+                            .tnum(),
+                    color = colors.muted,
+                    maxLines = 1,
+                )
+            }
+        }
+        val background = colors.background
+        val dot = colors.primary
+        Box(
+            Modifier
+                .align(if (waiting) Alignment.CenterStart else Alignment.TopStart)
+                .offset(x = DOT_X, y = if (waiting) 0.dp else 13.5.dp)
+                .size(DOT_SIZE)
+                .drawBehind {
+                    val radius = size.minDimension / 2
+                    drawCircle(background, radius = radius + DOT_HALO.toPx())
+                    if (waiting) {
+                        val ring = DOT_WAIT_RING.toPx()
+                        drawCircle(background, radius = radius)
+                        drawCircle(DOT_WAIT, radius = radius - ring / 2, style = Stroke(ring))
+                    } else {
+                        drawCircle(dot, radius = radius)
+                    }
+                },
+        )
+    }
+}
+
+/**
+ * `mealCard`(안쪽 8·12·9): `320`(15px 700) + `kcal` … 오른쪽 탄단지 비율 막대. 아래 음식 줄(사이 3, 위 5).
+ * 음식 줄의 사진은 식사 사진 하나뿐이라 첫 줄에만 쓰고, 나머지와 사진 없는 식사는 기본 칸을 둔다
+ */
+@Composable
+private fun MealCard(
+    meal: MealSummary,
+    photo: ByteArray?,
+    onClick: () -> Unit,
+) {
+    val foods = meal.foods.ifEmpty { meal.foodNames.map { MealFoodSummary(it, null) } }
+    val multi = foods.size > 1
+    MealSurface(onClick = onClick, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 9.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            GText(formatKcal(meal.nutrition.kcal), Modifier.alignByBaseline(), style = t1(15), color = GTheme.colors.text)
+            GText("kcal", Modifier.alignByBaseline(), style = t4(), color = GTheme.colors.muted)
+            Spacer(Modifier.weight(1f))
+            MacroRatioBar(meal.nutrition, Modifier.align(Alignment.CenterVertically))
+        }
+        Column(Modifier.padding(top = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            foods.forEachIndexed { index, food ->
+                FoodRow(food, photo = if (index == 0) photo else null, showKcal = multi)
+            }
+        }
+    }
+}
+
+/** `.frow`(최소 높이 21, 사이 8): 24 사진(모서리 7) + 이름 13px 500 #495057 … 음식이 둘 이상이면 그 음식 kcal 12px #868E96 */
+@Composable
+private fun FoodRow(
+    food: MealFoodSummary,
+    photo: ByteArray?,
+    showKcal: Boolean,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 21.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MealThumb(photo = photo, size = 24.dp, radius = 7.dp, iconSize = 14.dp)
+        GText(food.name, Modifier.weight(1f), style = t3(), color = TEXT_SECOND, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val kcal = food.kcal
+        if (showKcal && kcal != null) {
+            GText(
+                formatKcal(kcal),
+                style =
+                    GTheme.typography.body
+                        .copy(fontSize = 12.sp)
+                        .tnum(),
+                color = GTheme.colors.muted,
+            )
+        }
+    }
+}
+
+/** `rbar`: 폭 56, 높이 5, 모서리 3, 조각 사이 1.5. 단백질·탄수화물·지방 순서로 칼로리 기준(g×4/4/9) 비율만큼 */
+@Composable
+private fun MacroRatioBar(
+    nutrition: Nutrition,
+    modifier: Modifier = Modifier,
+) {
+    val colors = GTheme.colors
+    val parts =
+        listOf(
+            Triple("단백질", nutrition.proteinG.toFloat() * KCAL_PER_GRAM_PROTEIN_CARB, colors.protein),
+            Triple("탄수화물", nutrition.carbohydrateG.toFloat() * KCAL_PER_GRAM_PROTEIN_CARB, colors.carb),
+            Triple("지방", nutrition.fatG.toFloat() * KCAL_PER_GRAM_FAT, colors.fat),
+        )
+    val sum = parts.sumOf { it.second.toDouble() }.toFloat()
+    val description =
+        if (sum > 0f) parts.joinToString(", ") { (name, kcal, _) -> "$name ${(kcal / sum * 100).toInt()}%" } else ""
+    Row(
+        modifier
+            .width(56.dp)
+            .height(5.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .semantics { if (description.isNotEmpty()) contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+    ) {
+        parts.filter { it.second > 0f }.forEach { (_, kcal, color) ->
+            Box(Modifier.weight(kcal).fillMaxHeight().background(color))
+        }
+    }
+}
+
+/**
+ * 남은 끼니 줄(오늘만): 안쪽 7·12, 사이 8, 모서리 16, 안쪽 1.5 #D5DDE6 테두리, 투명 바탕.
+ * 꾸기 `laptop` 28 + `610kcal`(#2E6DB4 600) ` 남았어요` … `chev` 13 #ADB5BD. 누르면 촬영으로 간다
+ */
+@Composable
+private fun WaitingRow(
+    remaining: BigDecimal,
+    onCapture: () -> Unit,
+) {
+    val colors = GTheme.colors
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(1.5.dp, WAIT_OUTLINE, shape)
+            .clickable(role = Role.Button, onClick = onCapture)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GCharacter("laptop", Modifier.size(28.dp), contentDescription = null)
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = colors.primaryInk, fontWeight = FontWeight.SemiBold)) {
+                    append("${formatKcal(remaining)}kcal")
+                }
+                append(" 남았어요")
+            },
+            Modifier.weight(1f),
+            style = t3(),
+            color = TEXT_SECOND,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        GIcon("chev", null, tint = colors.disabled, size = 13.dp)
+    }
+}
+
+/** 식사 사진 칸. 사진이 없으면 #E7F2FE 바탕에 `meal` 아이콘 #2E6DB4 */
+@Composable
+private fun MealThumb(
+    photo: ByteArray?,
+    size: Dp,
+    radius: Dp,
+    iconSize: Dp,
+) {
+    val decoded = rememberDecodedMealPhoto(photo, MEAL_THUMB_MAX_EDGE_PX)
+    val bitmap = remember(decoded) { decoded?.asImageBitmap() }
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(radius)).background(GTheme.colors.primarySoft),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bitmap != null) {
+            Image(bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            GIcon("meal", null, tint = GTheme.colors.primaryInk, size = iconSize)
+        }
+    }
+}
+
+/** `.v3 .card`: 흰 바탕, 모서리 18, `0 1px 3px rgba(31,35,40,.05)`. G의 [GCard]는 모서리가 16으로 고정이라 이 화면 안에 둔다 */
+@Composable
+private fun MealSurface(
+    contentPadding: PaddingValues,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(CARD_RADIUS)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .gCssShadow(shape, GCssShadow(y = 1.dp, blur = 3.dp, color = GTheme.colors.cardShadow))
+            .clip(shape)
+            .background(GTheme.colors.surface)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(contentPadding),
+        content = content,
+    )
+}
+
+/**
+ * 게이지 채움 값. 처음 그릴 때 0에서 [target]까지 0.8초(`FastOutSlowInEasing`) 동안 차오르고, 값이 바뀌면 지금 값에서 이어서 움직인다.
+ * 0에서 시작할 때만 [delayMillis]만큼 늦게 시작한다. 기기의 애니메이션 끄기 설정이면 바로 최종 값이다
+ * (Compose도 그 설정을 `MotionDurationScale`로 받아 애니메이션을 바로 끝낸다).
+ */
+@Composable
+private fun animatedFill(
+    target: Float,
+    delayMillis: Int = 0,
+): Float {
+    val instant = rememberAnimationsDisabled()
+    val fill = remember { Animatable(if (instant) target else 0f) }
+    LaunchedEffect(target, instant) {
+        if (instant) {
+            fill.snapTo(target)
+        } else {
+            val delay = if (fill.value == 0f) delayMillis else 0
+            fill.animateTo(target, tween(durationMillis = FILL_DURATION_MS, delayMillis = delay, easing = FastOutSlowInEasing))
+        }
+    }
+    return fill.value
+}
+
+/** 개발자 옵션의 애니메이터 길이 배율이 0(애니메이션 끄기)인가 */
+@Composable
+private fun rememberAnimationsDisabled(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    return remember(resolver) { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+}
+
+@Composable
+private fun OfflineContent(state: MealHomeUiState) {
+    BodyColumn(GTheme.spacing.gap) {
+        Header(dateText = null)
+        GOfflineBanner(message = "네트워크 연결을 확인해 주세요")
+        state.pendingPhotos?.let { PendingPhotoCard(it) }
+        GText("오늘 기록", Modifier.padding(top = GTheme.spacing.tiny), style = GTheme.typography.lbl, color = GTheme.colors.muted)
+        state.day
+            ?.takeIf { it.date == state.today }
+            ?.meals
+            .orEmpty()
+            .forEach { meal -> OfflineMealCard(meal, state.thumbnails[meal.id]) }
+    }
+}
+
+/** M9의 작은 식사 카드: 사진 44(모서리 10), 끼니만, 이름 13.5px 굵게, kcal 굵게. chevron 없음 */
+@Composable
+private fun OfflineMealCard(
+    meal: MealSummary,
+    photo: ByteArray?,
+) {
+    GCard(contentPadding = CARD_ROW_PADDING, verticalSpacing = 0.dp) {
+        Row(horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.gap), verticalAlignment = Alignment.CenterVertically) {
+            MealThumb(photo = photo, size = 44.dp, radius = 10.dp, iconSize = GTheme.spacing.icon)
+            Column(Modifier.weight(1f)) {
+                GText(mealTypeLabel(meal.mealType), style = GTheme.typography.lbl, color = GTheme.colors.muted)
+                GText(
+                    mealName(meal.foodNames),
+                    style = GTheme.typography.body.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            GText("${formatKcal(meal.nutrition.kcal)}kcal", style = GTheme.typography.body.copy(fontWeight = FontWeight.Bold))
+        }
+    }
+}
+
+/**
+ * M9 "보관 중인 사진" 카드: 안쪽 1.5 #A9D3FB 테두리, 안쪽 12·14. 보관 데이터가 없어 지금은 그려지지 않는다.
+ */
+@Composable
+private fun PendingPhotoCard(pending: MealPendingPhotos) {
+    val colors = GTheme.colors
+    val shape = RoundedCornerShape(GTheme.radius.card)
+    GCard(
+        modifier = Modifier.fillMaxWidth().border(OUTLINE_WIDTH, colors.sky, shape),
+        contentPadding = PaddingValues(horizontal = GTheme.spacing.cardPadding, vertical = GTheme.spacing.gap),
+        verticalSpacing = 0.dp,
+        shadow = false,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GText("보관 중인 사진 ${pending.count}장", Modifier.weight(1f), style = GTheme.typography.body.copy(fontWeight = FontWeight.Bold))
+            GKeyword("연결 대기")
+        }
+        Row(
+            Modifier.padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MealThumb(photo = null, size = 56.dp, radius = 12.dp, iconSize = GTheme.spacing.icon)
+            Column(Modifier.weight(1f)) {
+                val small = GTheme.typography.body.copy(fontSize = 12.5.sp)
+                GText(
+                    "${formatClock(pending.takenAt)} · ${mealTypeLabel(pending.mealType)}",
+                    style = small.copy(fontWeight = FontWeight.Bold),
+                )
+                GText("연결되면 인식해서 바로 저장해요. 앱을 닫아도 남아 있어요", style = small, color = colors.muted)
+            }
+        }
+    }
+}
+
+/** `.t1`: 800 대신 화면의 인라인 700, 줄 높이 1.2, 고정폭 숫자, 자간 -0.02em */
+@Composable
+private fun t1(size: Int): TextStyle =
+    GTheme.typography.body
+        .copy(fontSize = size.sp, fontWeight = FontWeight.Bold, lineHeight = 1.2.em)
+        .gNum()
+
+/** `.t3`: 13px 500 #495057 */
+@Composable
+private fun t3(): TextStyle = GTheme.typography.body.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium)
+
+/** `.t4`: 11.5px 400 #868E96 */
+@Composable
+private fun t4(): TextStyle = GTheme.typography.body.copy(fontSize = 11.5.sp)
+
+/** `font-variant-numeric: tabular-nums`만. 자간은 그대로 둔다 */
+private fun TextStyle.tnum(): TextStyle = copy(fontFeatureSettings = "tnum")
+
+/** `10월 27일 화요일` */
+private fun headerDate(date: LocalDate): String = "${date.monthValue}월 ${date.dayOfMonth}일 ${DAY_LABELS[date.dayOfWeek.value - 1]}요일"
+
+/** 타임라인의 24시간제 시각. `8:10`, `19:10` */
+private fun clock24(time: LocalTime): String = "${time.hour}:${time.minute.toString().padStart(2, '0')}"
+
+private val BODY_TOP = 6.dp
+private val LIST_GAP = 8.dp
+private val HEADER_HEIGHT = 32.dp
+private val ROW_GAP = 10.dp
+private val CARD_RADIUS = 18.dp
+private val OUTLINE_WIDTH = 1.5.dp
+private val SWIPE_THRESHOLD = 48.dp
+private val CARD_ROW_PADDING = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+private val DAY_LABELS = listOf("월", "화", "수", "목", "금", "토", "일")
+
+private val RING_SIZE = 68.dp
+private val RING_STROKE = 6.dp
+private val RING_GAP = 3.dp
+private const val RING_TRACK_ALPHA = 0.22f
+private const val RING_STAGGER_MS = 80
+private const val FILL_DURATION_MS = 800
+
+private val TIMELINE_INDENT = 50.dp
+private val TIMELINE_LINE_X = 39.dp
+private val TIMELINE_LINE_WIDTH = 2.dp
+private val TIMELINE_LINE_INSET = 8.dp
+private val DOT_X = (-14.5).dp
+private val DOT_SIZE = 9.dp
+private val DOT_HALO = 3.dp
+private val DOT_WAIT_RING = 2.dp
+
+private const val KCAL_PER_GRAM_PROTEIN_CARB = 4f
+private const val KCAL_PER_GRAM_FAT = 9f
+
+/** 지난 날짜 달성 판정의 허용 범위(목표의 ±10%) */
+private val GOAL_RANGE = BigDecimal("0.1")
+
+/** #495057: 시안의 둘째 글자색. G 토큰에 없다 */
+private val TEXT_SECOND = Color(0xFF495057)
+
+/** `.dd.on` 바탕 */
+private val DAY_SELECTED = Color(0xFFE7ECF2)
+
+/** `.dd.fut b` */
+private val DAY_FUTURE = Color(0xFFC5CCD3)
+
+/** `.kchip.over` 글자 */
+private val CHIP_OVER_INK = Color(0xFFC2476A)
+
+/** `.vt::before` 선 */
+private val TIMELINE_LINE = Color(0xFFDDE3EA)
+
+/** `.vi.wait .vdot` 안쪽 고리 */
+private val DOT_WAIT = Color(0xFFB8C4D0)
+
+/** 남은 끼니 줄의 안쪽 테두리 */
+private val WAIT_OUTLINE = Color(0xFFD5DDE6)

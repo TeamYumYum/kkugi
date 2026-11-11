@@ -44,9 +44,9 @@ node android/designsystem/tools/extract-g-assets.cjs docs/ui/꾸기-화면-설�
 | 화면 ID | 설계 | 구현 | 이유와 근거 | 후속 조건 |
 | --- | --- | --- | --- | --- |
 | 공통 | HTML px와 고정 폰 프레임 | dp·sp, 시스템 글자 확대와 가변 화면 | Android 접근성과 사용자 플랜 D7 | 기능 단위 화면 비교에서 잘림 점검 |
-| 공통 | 클릭 영역이 작은 칩과 32px 앱바 | 48dp 이상 조작 영역 | 영역 규칙의 터치 영역 기준 | 화면 비교에서 여백 차이 확인 |
+| 공통 | 30px 칩, 32px 앱바, 22px 아이콘 버튼처럼 작은 조작 요소 | 보이는 크기와 레이아웃은 HTML 그대로다. `GTheme`이 Material의 48dp 레이아웃 확장(`LocalMinimumInteractiveComponentSize`)을 끄고, 누르는 영역만 Compose 히트 테스트(`ViewConfiguration.minimumTouchTargetSize` 48dp)가 레이아웃 밖으로 넓힌다 | 시안 모양과 영역 규칙의 48dp 터치 영역을 함께 지킨다 | 넓힌 영역이 부모의 clip에 잘리지 않는지, 이웃 요소와 겹칠 때 가까운 쪽이 눌리는지 화면 비교에서 확인 |
 | 공통 아이콘 | SVG path·circle·rect | 같은 좌표의 VectorDrawable path | Android 원본 벡터 지원 | 크기별 에뮬레이터 대조 |
-| 공통 카드 | CSS `0 1px 3px` 약한 그림자 | Compose 1dp elevation | 플랫폼 그림자 방식 차이 | 시각 대조 후 차이가 크면 커스텀 그림자로 조정 |
+| 공통 카드 | CSS `0 1px 3px rgba(31,35,40,.05)` 그림자 | elevation 없이 `Modifier.dropShadow`로 같은 값(아래 1, 흐림 3, 색 .05)을 그린다. CSS 흐림(표준편차 = 흐림/2)을 Android 흐림 반경(σ = 0.57735 × 반경 + 0.5)으로 환산한다(`GEffects.kt`) | Compose `Shadow.radius`는 CSS blur와 뜻이 달라 그대로 넣으면 더 흐려진다 | 브라우저와 에뮬레이터 나란히 대조 |
 | S2·S4·Y2 | 14px 둥근 HTML 입력 면 | 같은 모서리와 색의 Android 입력 부품 | 키보드와 접근성 지원 | 입력 높이·커서·큰 글씨 비교 |
 | R1~R4·W7 | 워치 UI와 아이콘 | 공통 자산에서 워치 아이콘 제외 | 사용자 지시 | 폰 화면의 워치 흔적도 제거 |
 
