@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
@@ -266,94 +267,33 @@ class BadgeAwarderTest {
     }
 
     @Test
-    void PR_횟수가_임계값에_이르면_지급한다() {
-        seedPrBadges();
-        given(workouts.personalRecordCount(MEMBER)).willReturn(5L);
-
-        assertThat(awarder.awardIfEligible(MEMBER))
-                .extracting(GrowthBadge::name)
-                .containsExactlyInAnyOrder("첫 PR", "PR 5회");
-        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER))
-                .hasSize(2)
-                .allSatisfy(
-                        b -> {
-                            assertThat(b.getEarnedAt()).isEqualTo(AWARDED_AT);
-                            assertThat(b.getEvidenceStreakCount()).isZero();
-                        });
-        verify(workouts).personalRecordCount(MEMBER);
-    }
-
-    @Test
-    void PR_횟수가_모자라면_지급하지_않는다() {
-        seedPrBadges();
-        given(workouts.personalRecordCount(MEMBER)).willReturn(0L);
-
-        assertThat(awarder.awardIfEligible(MEMBER)).isEmpty();
-        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).isEmpty();
-        verify(workouts).personalRecordCount(MEMBER);
-    }
-
-    @Test
-    void 이미_받은_PR_뱃지는_다시_주지_않는다() {
-        seedPrBadges();
-        given(workouts.personalRecordCount(MEMBER)).willReturn(1L);
-        assertThat(awarder.awardIfEligible(MEMBER))
-                .extracting(GrowthBadge::name)
-                .containsExactly("첫 PR");
-        given(workouts.personalRecordCount(MEMBER)).willReturn(5L);
-        clearInvocations(workouts);
-
-        assertThat(awarder.awardIfEligible(MEMBER))
-                .extracting(GrowthBadge::name)
-                .containsExactly("PR 5회");
-        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).hasSize(2);
-        verify(workouts).personalRecordCount(MEMBER);
-    }
-
-    @Test
-    void 기준선만_있는_회원은_PR_뱃지를_받지_않는다() {
-        seedPrBadges();
-        jdbc.update(
-                "INSERT INTO personal_record (member_id, exercise_id, reps, weight_kg, kind,"
-                        + " session_id, achieved_at, created_at) VALUES (?, 1, 5, 50, 'BASELINE', 1,"
-                        + " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
-                MEMBER);
-        WorkoutRecordQueryService query =
-                new WorkoutRecordQueryService(null, personalRecords, null);
-        given(workouts.personalRecordCount(MEMBER))
-                .willAnswer(invocation -> query.personalRecordCount(MEMBER));
-
-        assertThat(query.personalRecordCount(MEMBER)).isZero();
-        assertThat(awarder.awardIfEligible(MEMBER)).isEmpty();
-        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).isEmpty();
-        verify(workouts).personalRecordCount(MEMBER);
-    }
-
-    @Test
-    void PR_뱃지가_모두_지급됐으면_횟수를_읽지_않는다() {
+    void PR_뱃지를_더는_지급하지_않는다() {
+        // PR 뱃지 정의가 남아 있고 조건을 넘치게 채워도 지급하지 않는다.
+        // 운영 DB에서 마이그레이션이 지우기 전의 상태를 흉내 낸다.
+        // PR 횟수를 넉넉히 두고 운동 기록도 둬야, PR을 일반 WORKOUT 조건으로 잘못 주는 회귀까지 잡힌다(리뷰 R1 F3 · R2 F3)
         seedPrBadges();
         given(workouts.personalRecordCount(MEMBER)).willReturn(50L);
-        assertThat(awarder.awardIfEligible(MEMBER)).hasSize(4);
-        clearInvocations(workouts);
+        // 지급기는 반환된 기록의 존재만 보므로 다른 도메인의 모델을 만들지 않는다
+        given(workouts.list(eq(MEMBER), any(), any())).willReturn(Collections.singletonList(null));
 
-        assertThat(awarder.awardIfEligible(MEMBER)).isEmpty();
-        verify(workouts, never()).personalRecordCount(MEMBER);
-        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).hasSize(4);
+        // 운동 첫 기록 뱃지는 받지만 PR 뱃지는 하나도 받지 않는다
+        assertThat(awarder.awardIfEligible(MEMBER))
+                .extracting(GrowthBadge::conditionKind)
+                .containsOnly("FIRST_RECORD");
+        // 저장된 획득은 운동 첫 기록 하나뿐이고 PR 뱃지 ID를 가리키지 않는다
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER))
+                .singleElement()
+                .satisfies(
+                        b -> assertThat(b.getBadge().getId()).isEqualTo(badge("WORKOUT").getId()));
     }
 
     @Test
-    void 유일_제약_경합은_새로_받은_목록에_넣지_않는다() {
+    void PR_횟수를_읽지_않는다() {
         seedPrBadges();
-        Badge first =
-                badges.findAllByCategoryAndConditionKindOrderByThresholdAsc("WORKOUT", "PR_COUNT")
-                        .getFirst();
-        doReturn(List.of(first)).when(store).pendingByConditionKind(MEMBER, "PR_COUNT");
-        given(workouts.personalRecordCount(MEMBER)).willReturn(1L);
-        assertThat(awarder.awardIfEligible(MEMBER)).hasSize(1);
 
-        assertThat(awarder.awardIfEligible(MEMBER)).isEmpty();
-        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).hasSize(1);
-        verify(store).exists(MEMBER, first.getId());
+        awarder.awardIfEligible(MEMBER);
+
+        verify(workouts, never()).personalRecordCount(MEMBER);
     }
 
     private void seedPrBadges() {

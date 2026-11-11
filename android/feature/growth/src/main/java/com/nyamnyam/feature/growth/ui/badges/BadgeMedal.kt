@@ -56,7 +56,6 @@ internal fun BadgeMedal(
     val icon =
         when (medalKindOf(badge)) {
             BadgeMedalKind.LOCKED -> KkugiIcons.lockFill
-            BadgeMedalKind.PR -> KkugiIcons.starFill
             BadgeMedalKind.RECORD -> KkugiIcons.trophyFill
             BadgeMedalKind.DIET, BadgeMedalKind.WORKOUT -> if (badge.top) KkugiIcons.crownFill else KkugiIcons.flameFill
         }

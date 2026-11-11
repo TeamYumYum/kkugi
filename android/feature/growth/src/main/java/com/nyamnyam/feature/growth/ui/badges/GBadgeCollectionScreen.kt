@@ -30,7 +30,7 @@ private const val COLUMNS = 4
 /**
  * 뱃지 모음(G2). 서버가 정한 이름·획득일·조건을 그대로 그린다.
  *
- * 조건 종류에 따라 스트릭은 불꽃, 첫 기록은 트로피, PR은 별로 그린다.
+ * 조건 종류에 따라 스트릭은 불꽃, 첫 기록은 트로피로 그린다.
  * 획득 시트도 같은 규칙을 따라, 시트에서 본 메달과 여기서 보는 메달이 어긋나지 않게 한다.
  */
 @Composable
@@ -129,9 +129,6 @@ internal enum class BadgeMedalKind {
     /** 받은 운동 스트릭 뱃지. 분홍 불꽃이다 */
     WORKOUT,
 
-    /** 받은 PR 뱃지. 별이다 */
-    PR,
-
     /** 받았지만 스트릭 묶음이 아니다. 트로피다 */
     RECORD,
 }
@@ -142,7 +139,6 @@ internal fun medalKindOf(badge: BadgeItem): BadgeMedalKind =
         !badge.earned -> BadgeMedalKind.LOCKED
         badge.conditionKind == "STREAK_DAYS" -> BadgeMedalKind.DIET
         badge.conditionKind == "STREAK_WEEKS" -> BadgeMedalKind.WORKOUT
-        badge.conditionKind == "PR_COUNT" -> BadgeMedalKind.PR
         else -> BadgeMedalKind.RECORD
     }
 
@@ -151,6 +147,5 @@ private fun sectionName(conditionKind: String): String =
         "STREAK_DAYS" -> "식단 스트릭"
         "STREAK_WEEKS" -> "운동 스트릭"
         "FIRST_RECORD" -> "첫 기록"
-        "PR_COUNT" -> "개인 최고 기록"
         else -> "기록 뱃지"
     }

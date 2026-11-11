@@ -3,6 +3,9 @@ package com.nyamnyam.feature.growth.ui.badges
 import com.nyamnyam.feature.growth.data.model.GrowthBadge
 import java.time.LocalDate
 
+/** 걷어낸 PR 뱃지의 조건 종류. 서버 정의가 지워지기 전까지 화면이 거른다(Q-GROWTH-07 재결정) */
+private const val DROPPED_PR_CONDITION_KIND = "PR_COUNT"
+
 // 성장 탭 뱃지 줄과 뱃지 모음 화면이 같은 값을 쓴다. 그리는 코드와 떼어 두어야 값을 테스트할 수 있어서 @Composable이 아닌 함수로 둔다.
 // UseCase가 아니라 표시용 계산이라 domain/ 패키지를 만들지 않는다. feature에 첫 domain 패키지가 생기면 Konsist 계층 설정을 다시 생성해야 한다.
 
@@ -56,12 +59,17 @@ internal fun List<BadgeItem>.nextAfter(badge: BadgeItem): BadgeItem? =
  * @param dietStreakDays 지금 식단 스트릭 일수
  * @param workoutStreakWeeks 지금 운동 스트릭 주수
  */
+
 internal fun List<GrowthBadge>.toItems(
     dietStreakDays: Int,
     workoutStreakWeeks: Int,
 ): List<BadgeItem> {
-    val topThresholdByCategory = groupBy { it.category }.mapValues { (_, badges) -> badges.maxOf { it.threshold } }
-    return map { badge ->
+    // 서버에 PR 뱃지 정의가 아직 남아 있을 수 있다. 화면마다 거르면 한 곳을 빠뜨린다.
+    // 뱃지를 쓰는 모든 화면이 이 함수를 거치므로 여기서 한 번만 거른다(S15P31E101-635 리뷰 2번)
+    val shown = filterNot { it.conditionKind == DROPPED_PR_CONDITION_KIND }
+    val topThresholdByCategory =
+        shown.groupBy { it.category }.mapValues { (_, badges) -> badges.maxOf { it.threshold } }
+    return shown.map { badge ->
         val current =
             when {
                 badge.earnedOn != null -> null

@@ -87,28 +87,24 @@ class BadgeItemTest {
         }
     }
 
+    /** 서버에 PR 뱃지 정의가 남아 있어도 화면 모델로 내보내지 않는다(S15P31E101-635) */
     @Test
-    fun `PR_뱃지는_조건_종류를_남긴다`() {
-        val item = listOf(prBadge()).toItems(100, 100).single()
-        assertEquals("PR_COUNT", item.conditionKind)
-        assertNull(item.remaining)
-        assertNull(item.streakUnit)
-        assertFalse(item.awaitingJudgment)
+    fun `PR_뱃지는_화면_모델에서_빠진다`() {
+        assertTrue(listOf(prBadge(), prBadge(5)).toItems(100, 100).isEmpty())
     }
 
     @Test
-    fun `받은_개수에_PR_뱃지가_들어간다`() {
+    fun `받은_개수에_PR_뱃지가_들어가지_않는다`() {
         val items = listOf(workout, prBadge().copy(earnedOn = LocalDate.of(2026, 11, 10))).toItems(0, 0)
-        assertEquals(1, earnedCount(items))
+        assertEquals(0, earnedCount(items))
     }
 
     @Test
     fun `다음_단계는_같은_조건_종류에서_고른다`() {
-        val items = listOf(workout.copy(threshold = 1), prBadge().copy(earnedOn = LocalDate.of(2026, 11, 10)), prBadge(5)).toItems(0, 0)
-        val next = items.nextAfter(items[1])
-        assertEquals("PR 5회", next?.name)
-        assertEquals("첫 PR 뱃지를 받았어요", BadgeTexts.earnedTitle(items[1]))
-        assertEquals("조건\n다음은 PR 5회 뱃지예요.", BadgeTexts.earnedDescription(items[1], next))
+        val earned = workout.copy(code = "W1", name = "운동 1주", threshold = 1, earnedOn = LocalDate.of(2026, 11, 10))
+        val items = listOf(earned, workout).toItems(0, 0)
+        assertEquals("운동 12주", items.nextAfter(items[0])?.name)
+        assertEquals("운동 1주 뱃지를 받았어요", BadgeTexts.earnedTitle(items[0]))
     }
 
     @Test
