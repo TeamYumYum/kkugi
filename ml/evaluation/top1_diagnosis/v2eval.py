@@ -3,7 +3,7 @@
 입력은 SHA 사슬로 대조한다. 동결 기록은 호출자가 넘긴 기대 SHA, manifest는 동결 기록의 `manifest_sha256`,
 `labels.csv`는 동결 기록의 `inputs.labels_csv`와 같아야 한다. 다르면 코드 4다.
 
-고르지 않은 평가 묶음(P3이면 게이트 절반, P4면 test 전체)의 사진은 막힌 경로로 두고 열지 않는다. 여는 함수가
+고르지 않은 평가 묶음(P3이면 게이트 절반, 게이트 평가면 진단 절반, P4면 test 전체)의 사진은 막힌 경로로 두고 열지 않는다. 여는 함수가
 막힌 경로를 받으면 코드 2로 멈추고, 출력에는 열어 본 막힌 사진 수 0을 적는다.
 """
 
@@ -24,7 +24,8 @@ from guard.paths import reject_sealed
 
 from .s411 import sha256_file
 
-PARTS = ("diagnosis", "val")
+HALVES = ("diagnosis", "gate")  # 깨끗한 공통 test의 두 절반(427 플랜 2.3)
+PARTS = (*HALVES, "val")
 MODEL_FILES = ("classes.json", "model.onnx", "preprocess.json")
 
 
@@ -38,8 +39,8 @@ def _pin(path: Path, expected: str, what: str) -> None:
 
 
 def _selected(bundle: dict, part: str) -> bool:
-    if part == "diagnosis":
-        return bundle.get("split") == "test" and bundle.get("eval_half") == "diagnosis"
+    if part in HALVES:
+        return bundle.get("split") == "test" and bundle.get("eval_half") == part
     return bundle.get("split") == "val"
 
 
@@ -57,11 +58,11 @@ def load(freeze_path: str | Path, freeze_sha: str, manifest_path: str | Path, da
     rows, blocked = [], set()
     for b in bundles:
         if _selected(b, part):
-            if part == "diagnosis" and any(m["source"] != "aihub74" for m in b["members"]):
-                raise GuardError(INPUT_REJECTED, f"진단 절반에 74번이 아닌 사진이 있다: {b['bundle_id']}")
+            if part in HALVES and any(m["source"] != "aihub74" for m in b["members"]):
+                raise GuardError(INPUT_REJECTED, f"{part} 절반에 74번이 아닌 사진이 있다: {b['bundle_id']}")
             rows += [{"bundle_id": b["bundle_id"], "source": m["source"], "stem": m["stem"], "code": m["code"],
                       "work_path": m["work_path"]} for m in b["members"]]
-        elif b.get("split") == "test" or (part == "diagnosis" and b.get("split") == "val"):
+        elif b.get("split") == "test" or (part in HALVES and b.get("split") == "val"):
             blocked.update(m["work_path"] for m in b["members"])
     if not rows:
         raise GuardError(INPUT_REJECTED, f"평가 행이 없다: {part}")
@@ -104,8 +105,8 @@ class Model:
     logits: Callable[[np.ndarray], np.ndarray]
 
 
-def load_model(name: str, precision: str, folder: str | Path, pins: dict[str, str]) -> Model:
-    """모델 폴더의 세 파일(`MODEL_FILES`)을 핀과 대조하고 CPU onnxruntime 세션을 연다."""
+def load_model(name: str, precision: str, folder: str | Path, pins: dict[str, str], threads: int | None = None) -> Model:
+    """모델 폴더의 세 파일(`MODEL_FILES`)을 핀과 대조하고 CPU onnxruntime 세션을 연다. `threads`는 연산 스레드 수다."""
     from evaluation.classifier_runtime import Classifier
 
     folder = Path(folder)
@@ -114,9 +115,31 @@ def load_model(name: str, precision: str, folder: str | Path, pins: dict[str, st
         raise GuardError(INPUT_REJECTED, f"{name} 모델 핀에 {missing}가 없다. `Classifier`가 읽는 세 파일을 모두 고정한다")
     for file, expected in pins.items():
         _pin(folder / file, expected, f"{name} {file}")
-    clf = Classifier(folder)
-    return Model(name, precision, [c.code for c in clf.classes], clf.preprocess,
-                 lambda x: clf.session.run(None, {clf.input_name: x})[0])
+    if threads is None:
+        clf = Classifier(folder)
+        return Model(name, precision, [c.code for c in clf.classes], clf.preprocess,
+                     lambda x: clf.session.run(None, {clf.input_name: x})[0])
+    return _limited_model(name, precision, folder, threads)
+
+
+def _limited_model(name: str, precision: str, folder: Path, threads: int) -> Model:
+    """`Classifier`와 같은 전처리·클래스 순서로 열되, onnxruntime 연산 스레드를 `threads`로 막는다(627, 서버 CPU 48 규칙).
+
+    `classifier_runtime.py`는 해시로 고정된 평가 계약이라 고치지 않는다. 스레드를 정하지 않으면 물리 코어 수만큼 쓴다.
+    """
+    import onnxruntime as ort
+
+    from evaluation.classifier_runtime import Preprocess
+
+    raw = sorted(json.loads((folder / "classes.json").read_text(encoding="utf-8")), key=lambda c: c["index"])
+    if [c["index"] for c in raw] != list(range(len(raw))):
+        raise GuardError(INPUT_REJECTED, f"{name} classes.json의 index가 0부터 연속이 아니다")
+    preprocess = Preprocess.from_json(json.loads((folder / "preprocess.json").read_text(encoding="utf-8")))
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads, opts.inter_op_num_threads = threads, 1
+    session = ort.InferenceSession(str(folder / "model.onnx"), sess_options=opts, providers=["CPUExecutionProvider"])
+    input_name = session.get_inputs()[0].name
+    return Model(name, precision, [c["code"] for c in raw], preprocess, lambda x: session.run(None, {input_name: x})[0])
 
 
 class Opener:

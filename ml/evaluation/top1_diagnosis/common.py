@@ -46,7 +46,7 @@ def code_state() -> tuple[str | None, bool | None]:
     return head.decode().strip(), bool(dirty.strip())
 
 
-def run(args: argparse.Namespace, stage: str, extra_paths: list, compute: Callable[[dict], dict]) -> dict:
+def run(args: argparse.Namespace, stage: str, extra_paths: list, compute: Callable[[dict], dict], jira: str = JIRA) -> dict:
     """규칙을 대조한 뒤 `compute(rules)`의 결과를 `args.out`에 쓰고 원장 행을 남긴다. 거부하면 출력이 없다."""
     reject_sealed(*[p for p in (getattr(args, "s411", None), args.out, args.ledger, args.rules) if p], *extra_paths)
     if Path(args.out).exists():
@@ -56,10 +56,10 @@ def run(args: argparse.Namespace, stage: str, extra_paths: list, compute: Callab
     info = rules_mod.check(args.rules, ledger=ledger, run_id=args.run_id)
     doc = compute(info["rules"])
     commit, dirty = code_state()
-    doc = {"jira": JIRA, "stage": stage, "rules_sha256": info["rules_sha"], "rules_commit": info["rules_commit"],
+    doc = {"jira": jira, "stage": stage, "rules_sha256": info["rules_sha"], "rules_commit": info["rules_commit"],
            "code_commit": commit, "code_dirty": dirty, **doc}
     data = (json.dumps(doc, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8")
-    row = {"run_id": args.run_id, "jira": JIRA, "stage": stage, "started_at": started, "ended_at": now(),
+    row = {"run_id": args.run_id, "jira": jira, "stage": stage, "started_at": started, "ended_at": now(),
            "rules_sha": info["rules_sha"], "rules_commit": info["rules_commit"], "code_commit": commit,
            "inputs": doc["inputs"], "output_path": str(args.out), "output_sha": sha256_bytes(data), "exit_code": 0,
            "note": "ml/evaluation·ml/guard에 커밋되지 않은 변경 있음" if dirty else None}

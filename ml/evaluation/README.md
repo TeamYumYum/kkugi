@@ -99,6 +99,28 @@ python -m evaluation.top1_diagnosis.p4 --freeze <동결 기록> --freeze-sha <SH
     --out <결과.json> --ledger <원장.jsonl> --run-id <ID>
 ```
 
+### 게이트 절반 회귀 게이트 (`gate_half.py`, S15P31E101-627)
+
+427 플랜 2.7의 기존396 회귀 게이트다. 깨끗한 공통 test의 게이트 절반에서 S8을 통과한 후보 INT8, v3 FP32,
+Production FP32(통합 T fp32)의 기존396 Top1을 같은 행으로 잰다. 판정은 `guard.judge.regression`이다.
+통과는 후보가 v3 이상이고 Production 이상인 것이다. 5%p 넘게 떨어진 클래스 목록은 기준별로 n과 함께 내며 보고용이다.
+
+- 게이트 절반은 최종 후보 하나에 한 번만 쓴다(427 T28). 접근 원장은 D6과 같은 규칙 `d6.access_ledger` 하나이고,
+  다른 경로면 코드 6이다. 사진을 열기 전에 원장 잠금 안에서 `G2-gate-access` 행과 표지 파일(`<원장>.gate-anchor.json`)을
+  찾고, 있으면 코드 6으로 멈춘다. 없으면 둘을 먼저 쓰므로 계산이 실패해도 접근은 1회로 센다. 표지 뒤 원장이 잘리면 코드 10이다.
+- 후보 핀은 S8 `requant check` 출력(`--s8`, `--s8-sha`)의 `int8/` 파일 SHA, 후보 폴더 `requant.json`의 기록과 같아야 한다.
+  다르면 코드 4다. 원장에 그 S8 출력의 `S8-check` 행(종료 코드 0)이 없으면 코드 2다.
+- onnxruntime 스레드는 `--ort-threads`로 막는다. 전처리 `--workers`와 합이 48을 넘으면 코드 2다.
+- 진단 절반·나머지 test·val 사진은 막힌 경로이고 열지 않는다. 서버에서는 `gpu_launch --budget-stage S8`로 띄운다.
+- 2026-11-11 실행(434·436 합친 1,020클래스 후보 INT8, 한 번): 게이트 절반 2,663장의 기존396 Top1은 후보 2,440, Production 2,417, v3 2,303으로 통과했다.
+  클래스당 n이 4~12장이라 하락 클래스 목록은 한 장 차이에도 생긴다.
+
+```bash
+python -m evaluation.top1_diagnosis.gate_half --freeze <동결 기록> --freeze-sha <SHA256> --manifest <manifest> \
+    --dataset <aihub-union-build-v1> --candidate <후보 int8 폴더> --s8 <S8 check 출력> --s8-sha <SHA256> \
+    --v3 <v3 폴더> --production <Production 폴더> --pins <핀 JSON> --out <결과.json> --ledger <원장.jsonl> --run-id <ID>
+```
+
 ## 텍스트 사전과 순위 결합 (`text_fusion/`, S15P31E101-437)
 
 W10 경로다. 텍스트 사전 v2(`text-dictionary-v2.json`)는 사전 v1의 1,017코드 뒤에 W03 1군·2군 이름 58개를
