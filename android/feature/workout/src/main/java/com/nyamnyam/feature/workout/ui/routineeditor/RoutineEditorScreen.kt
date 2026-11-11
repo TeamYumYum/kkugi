@@ -54,6 +54,7 @@ import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.RoutineExerciseDraft
 import com.nyamnyam.feature.workout.data.model.SetTargetDraft
 import com.nyamnyam.feature.workout.data.model.WeightType
+import com.nyamnyam.feature.workout.data.model.estimatedMinutes
 
 /**
  * W3 루틴 편집(시안 G, S15P31E101-645). 상태와 콜백만 받는다(규칙 screen-no-viewmodel-param).
@@ -205,7 +206,7 @@ private fun ColumnScope.RoutineOverview(
                     divided = true,
                     value =
                         when {
-                            minutes != null -> stringResource(R.string.routine_estimate_value, minutes)
+                            minutes > 0 -> stringResource(R.string.routine_estimate_value, minutes)
                             // 종목은 있는데 세트를 모두 지웠으면 세트를 더하라고 안내한다(리뷰 F6)
                             exercises.isNotEmpty() -> stringResource(R.string.routine_estimate_no_sets)
                             else -> stringResource(R.string.routine_estimate_none)
