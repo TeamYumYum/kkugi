@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.meal.data.FoodSearchRepository
-import com.nyamnyam.feature.meal.data.model.Food
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -17,9 +16,10 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * 음식 검색과 담기(REQ-MEAL-06). 앞뒤 공백을 지운 검색어가 한 글자 이상이면 입력이 멈춘 뒤 첫 페이지를 읽고(Q-MEAL-06),
+ * 음식 검색(REQ-MEAL-06). M5에서 행을 누르면 화면이 곧바로 그 음식을 고르므로 여기서는 고른 음식을 들고 있지 않는다.
+ * 앞뒤 공백을 지운 검색어가 한 글자 이상이면 입력이 멈춘 뒤 첫 페이지를 읽고(Q-MEAL-06),
  * "더 보기"로 다음 페이지를 붙인다. 새 입력은 진행 중인 요청을 취소하므로 늦게 온 이전 검색어의 결과가 화면을 덮지 않는다.
- * 담은 음식은 이 화면에만 있고 기기에 보관하지 않는다(ADR-0023).
+ * 검색 결과는 이 화면에만 있고 기기에 보관하지 않는다(ADR-0023).
  */
 @HiltViewModel
 class FoodSearchViewModel
@@ -73,14 +73,6 @@ class FoodSearchViewModel
                 if (query.isNotEmpty()) searchFirstPage(query, debounce = false)
             } else {
                 onLoadMore()
-            }
-        }
-
-        fun onFoodToggled(food: Food) {
-            _uiState.update { state ->
-                val selected =
-                    if (state.isSelected(food)) state.selectedFoods.filterNot { it.id == food.id } else state.selectedFoods + food
-                state.copy(selectedFoods = selected)
             }
         }
 

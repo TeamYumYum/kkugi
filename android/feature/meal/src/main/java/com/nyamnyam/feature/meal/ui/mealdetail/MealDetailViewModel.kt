@@ -12,12 +12,9 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -55,11 +52,6 @@ class MealDetailViewModel internal constructor(
     private val _uiState = MutableStateFlow(MealDetailUiState(today = today()))
     val uiState: StateFlow<MealDetailUiState> = _uiState.asStateFlow()
 
-    private val _events = Channel<MealDetailEvent>(Channel.BUFFERED)
-
-    /** 화면이 한 번만 처리할 일(스낵바). 화면이 없을 때 생긴 일은 다음 수집 때 받는다 */
-    val events: Flow<MealDetailEvent> = _events.receiveAsFlow()
-
     private var loadJob: Job? = null
     private var photoJob: Job? = null
 
@@ -83,12 +75,12 @@ class MealDetailViewModel internal constructor(
         load()
     }
 
-    /** 처음 불러오기 실패의 "다시 시도"와 스낵바의 "다시 시도" */
+    /** 처음 불러오기 실패의 "다시 시도" */
     fun onRetry() {
         load()
     }
 
-    /** 사진만 받지 못했을 때의 "다시 시도" */
+    /** 사진만 받지 못했을 때 사진 자리를 누름 */
     fun onRetryPhoto() {
         _uiState.value.detail
             ?.photo
@@ -98,7 +90,7 @@ class MealDetailViewModel internal constructor(
 
     /**
      * 상세를 불러온다. 보이는 상세가 있으면 그대로 둔 채 뒤에서 불러온다(D5).
-     * 실패하면 보이는 값이 없을 때만 실패 상태로 바꾸고, 값이 있으면 두고 [MealDetailEvent.RefreshFailed]를 보낸다.
+     * 실패하면 보이는 값이 없을 때만 실패 상태로 바꾸고, 값이 있으면 그대로 둔다.
      * 서버가 없는 식사라고 답하면 값이 있었더라도 없어진 기록으로 바꾼다.
      */
     private fun load() {
@@ -133,7 +125,6 @@ class MealDetailViewModel internal constructor(
                             _uiState.update { it.copy(isLoading = false, failure = result.reason, offline = offline) }
                         } else {
                             _uiState.update { it.copy(isLoading = false, offline = offline) }
-                            _events.trySend(MealDetailEvent.RefreshFailed(result.reason))
                         }
                     }
                 }

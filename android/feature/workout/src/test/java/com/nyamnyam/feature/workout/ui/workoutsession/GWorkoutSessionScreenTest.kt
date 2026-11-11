@@ -115,8 +115,11 @@ class GWorkoutSessionScreenTest {
         assertRestVisible("1:00")
         composeRule.onAllNodesWithText("2세트")[0].assertIsDisplayed()
         println("rest layout: card=${restCard().boundsInRoot.height / testDensity}dp, listAfterSystemInsets=${listHeight().value - 48f}dp")
-        assertTrue("휴식 카드 높이", restCard().boundsInRoot.height / testDensity <= 208f)
-        assertTrue("시스템 여백 48dp를 뺀 목록 높이", listHeight().value - 48f >= 224f)
+        // 높이 예산(리뷰 S15P31E101-485 D5)을 G 테마의 1.2배율(G_DESIGN_SCALE, S15P31E101-567)에 맞춘다.
+        // 카드 예산 208dp는 G 단위 그대로 1.2배(250dp)다. 화면 안이 모두 1.2배가 되어 목록 순높이는 약 164dp로 줄어든다.
+        // 다음 세트 줄이 보이는지는 위의 "2세트" 표시 검사가 지킨다
+        assertTrue("휴식 카드 높이", restCard().boundsInRoot.height / testDensity <= 250f)
+        assertTrue("시스템 여백 48dp를 뺀 목록 높이", listHeight().value - 48f >= 150f)
     }
 
     @Test

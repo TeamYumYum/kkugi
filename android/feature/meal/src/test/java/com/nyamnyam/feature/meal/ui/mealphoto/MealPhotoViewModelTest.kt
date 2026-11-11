@@ -56,38 +56,50 @@ class MealPhotoViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun cancelledPickerAndCameraKeepState() =
+    fun captureIsReadAndSentWithoutSendStep() =
         runTest(dispatcher) {
-            val viewModel = readyViewModel("content://picked/1")
-            val before = viewModel.uiState.value
+            val viewModel = viewModel()
+            val gate = CompletableDeferred<Unit>().also { repository.recognizeGate = it }
+            repository.recognizeResults += { MealPhotoRecognition(42, recognized = true, foods = listOf(rice, side)) }
 
-            viewModel.onPhotoPicked(null)
             val capture = viewModel.startCapture()!!
+            viewModel.onCaptureResult(true)
+            assertEquals(MealPhotoStatus.READING, viewModel.uiState.value.status)
+            advanceUntilIdle()
+            assertEquals("읽자마자 보낸다", MealPhotoStatus.UPLOADING, viewModel.uiState.value.status)
+            assertNotNull("보내는 동안 사진을 보여 준다", viewModel.uiState.value.preview)
+            assertFalse(viewModel.uiState.value.canChoosePhoto)
+            assertEquals("읽은 뒤 촬영 파일을 지운다", listOf(capture), repository.discarded)
+
+            viewModel.retry()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals("보내는 중의 다시 시도는 무시한다", 1, repository.recognized.size)
+            val state = viewModel.uiState.value
+            assertEquals(MealPhotoStatus.RECOGNIZED, state.status)
+            assertEquals(MealPhotoRecognition(42, recognized = true, foods = listOf(rice, side)), state.recognition)
+            assertNotNull("결과와 함께 사진을 보여 준다", state.preview)
+            assertNull(state.message)
+            viewModel.retry()
+            advanceUntilIdle()
+            assertEquals("결과가 온 사진은 다시 보내지 않는다", 1, repository.recognized.size)
+        }
+
+    @Test
+    fun cancelledCameraDiscardsFileWithoutChangingState() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            val before = viewModel.uiState.value
+            val capture = viewModel.startCapture()!!
+
             viewModel.onCaptureResult(false)
             advanceUntilIdle()
 
             assertSame(before, viewModel.uiState.value)
             assertEquals(listOf(capture), repository.discarded)
-            assertEquals(listOf("content://picked/1"), repository.loaded)
+            assertTrue(repository.loaded.isEmpty())
             assertNotNull("다음 촬영을 다시 시작할 수 있다", viewModel.startCapture())
-        }
-
-    /** 앨범을 연타해도 선택기를 한 번만 연다. 여러 겹 쌓여 뒤로 가도 선택기가 계속 뜨던 결함(S15P31E101-209)의 회귀를 막는다 */
-    @Test
-    fun repeatedPickOpensPickerOnce() =
-        runTest(dispatcher) {
-            val viewModel = viewModel()
-
-            assertTrue(viewModel.startPick())
-            assertFalse("선택기가 열려 있으면 다시 열지 않는다", viewModel.startPick())
-            assertNull("선택기가 열려 있으면 카메라도 열지 않는다", viewModel.startCapture())
-
-            viewModel.onPhotoPicked(null)
-            assertTrue("취소하고 돌아오면 다시 열 수 있다", viewModel.startPick())
-            viewModel.onPhotoPicked(null)
-
-            viewModel.startCapture()!!
-            assertFalse("카메라가 열려 있으면 선택기를 열지 않는다", viewModel.startPick())
         }
 
     @Test
@@ -101,109 +113,137 @@ class MealPhotoViewModelTest {
                 )
             val viewModel = viewModel()
             cases.forEach { (problem, message) ->
-                val uri = "content://picked/${problem.name}"
+                viewModel.retake()
+                val uri = viewModel.startCapture()!!
                 repository.loadProblems[uri] = problem
-                viewModel.onPhotoPicked(uri)
+                viewModel.onCaptureResult(true)
                 assertEquals(MealPhotoStatus.READING, viewModel.uiState.value.status)
                 advanceUntilIdle()
                 val state = viewModel.uiState.value
                 assertEquals(MealPhotoStatus.EMPTY, state.status)
                 assertEquals(message, state.message)
                 assertNull(state.preview)
-                viewModel.send()
+                assertFalse("오류를 보이는 동안 카메라를 저절로 열지 않는다", state.needsCamera)
+                viewModel.retry()
                 advanceUntilIdle()
                 assertTrue("사진이 없으면 보내지 않는다", repository.recognized.isEmpty())
             }
         }
 
     @Test
-    fun sendIgnoresDuplicateTapsAndShowsResult() =
-        runTest(dispatcher) {
-            val viewModel = readyViewModel("content://picked/1")
-            val gate = CompletableDeferred<Unit>().also { repository.recognizeGate = it }
-            repository.recognizeResults += { MealPhotoRecognition(42, recognized = true, foods = listOf(rice, side)) }
-
-            viewModel.send()
-            viewModel.send()
-            advanceUntilIdle()
-            assertEquals(MealPhotoStatus.UPLOADING, viewModel.uiState.value.status)
-            assertFalse(viewModel.uiState.value.canChoosePhoto)
-            viewModel.send()
-            gate.complete(Unit)
-            advanceUntilIdle()
-
-            assertEquals(1, repository.recognized.size)
-            val state = viewModel.uiState.value
-            assertEquals(MealPhotoStatus.RECOGNIZED, state.status)
-            assertEquals(MealPhotoRecognition(42, recognized = true, foods = listOf(rice, side)), state.recognition)
-            assertNotNull("결과와 함께 사진을 보여 준다", state.preview)
-            assertNull(state.message)
-            viewModel.send()
-            advanceUntilIdle()
-            assertEquals("결과가 온 사진은 다시 보내지 않는다", 1, repository.recognized.size)
-        }
-
-    @Test
     fun failedRecognitionIsDistinctFromUploadFailure() =
         runTest(dispatcher) {
-            val viewModel = readyViewModel("content://picked/1")
+            val viewModel = viewModel()
             repository.recognizeResults += { MealPhotoRecognition(7, recognized = false, foods = emptyList()) }
 
-            viewModel.send()
-            advanceUntilIdle()
+            capture(viewModel)
 
             val state = viewModel.uiState.value
             assertEquals(MealPhotoStatus.NOT_RECOGNIZED, state.status)
             assertNull(state.message)
-            // 실패한 인식도 ID를 남겨 같은 사진으로 검색·직접 입력해 저장한다(S15P31E101-262)
+            // 실패한 인식도 ID를 남겨 같은 사진으로 검색해 저장한다(S15P31E101-262)
             assertEquals(MealPhotoRecognition(7, recognized = false, foods = emptyList()), state.recognition)
-            assertTrue("다른 사진을 고를 수 있다", state.canChoosePhoto)
+            assertTrue("다시 찍을 수 있다", state.canChoosePhoto)
         }
 
     @Test
-    fun networkFailureKeepsPhotoAndRetrySucceeds() =
+    fun sendFailuresKeepPhotoAndRetrySendsSamePhoto() =
         runTest(dispatcher) {
-            val viewModel = readyViewModel("content://picked/1")
+            val viewModel = viewModel()
             repository.recognizeResults += { throw ApiException(status = null, code = ApiException.NETWORK) }
             repository.recognizeResults += { throw ApiException(status = 500, code = "INTERNAL_ERROR") }
+            repository.recognizeResults += { throw ApiException(status = 409, code = "MEMBER_NOT_ONBOARDED") }
             repository.recognizeResults += { MealPhotoRecognition(42, recognized = true, foods = listOf(rice)) }
 
-            viewModel.send()
-            advanceUntilIdle()
+            capture(viewModel)
             assertEquals(MealPhotoStatus.READY, viewModel.uiState.value.status)
             assertEquals(MealPhotoMessage.NETWORK, viewModel.uiState.value.message)
             assertNotNull(viewModel.uiState.value.preview)
 
-            viewModel.send()
+            viewModel.retry()
+            assertNull("다시 보내는 동안 오류를 지운다", viewModel.uiState.value.message)
             advanceUntilIdle()
             assertEquals(MealPhotoMessage.UPLOAD_FAILED, viewModel.uiState.value.message)
 
-            viewModel.send()
+            viewModel.retry()
+            advanceUntilIdle()
+            assertEquals(MealPhotoMessage.NOT_ONBOARDED, viewModel.uiState.value.message)
+            assertEquals(MealPhotoStatus.READY, viewModel.uiState.value.status)
+
+            viewModel.retry()
             advanceUntilIdle()
             assertEquals(MealPhotoStatus.RECOGNIZED, viewModel.uiState.value.status)
-            assertEquals(3, repository.recognized.size)
+            assertEquals(4, repository.recognized.size)
             assertTrue("같은 사진으로 다시 보낸다", repository.recognized.all { it === repository.recognized.first() })
         }
 
     @Test
-    fun rejectedPhotoAsksForAnotherPhoto() =
+    fun rejectedPhotoAsksForRetake() =
         runTest(dispatcher) {
             val cases =
-                mapOf(
+                listOf(
                     "UNSUPPORTED_MEDIA_TYPE" to MealPhotoMessage.PHOTO_REJECTED,
                     "INVALID_INPUT" to MealPhotoMessage.PHOTO_REJECTED,
                     "CONTENT_TOO_LARGE" to MealPhotoMessage.TOO_LARGE,
                 )
-            cases.forEach { (code, message) ->
-                val viewModel = readyViewModel("content://picked/$code")
+            cases.forEachIndexed { index, (code, message) ->
+                val viewModel = viewModel()
                 repository.recognizeResults += { throw ApiException(status = 415, code = code) }
-                viewModel.send()
-                advanceUntilIdle()
+                capture(viewModel)
                 val state = viewModel.uiState.value
                 assertEquals(MealPhotoStatus.EMPTY, state.status)
                 assertEquals(message, state.message)
                 assertNull(state.preview)
+                viewModel.retry()
+                advanceUntilIdle()
+                assertEquals("버린 사진은 다시 보내지 않는다", index + 1, repository.recognized.size)
             }
+        }
+
+    /** M6의 다시 찍기와 오류 화면의 다시 찍기. 상태를 비워 Route가 카메라를 다시 열게 한다 */
+    @Test
+    fun retakeClearsPhotoAndAsksForCamera() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            assertTrue("처음 들어오면 카메라를 연다", viewModel.uiState.value.needsCamera)
+            repository.recognizeResults += { MealPhotoRecognition(1, recognized = true, foods = listOf(rice)) }
+            repository.recognizeResults += { throw ApiException(status = null, code = ApiException.NETWORK) }
+            repository.recognizeResults += { MealPhotoRecognition(2, recognized = false, foods = emptyList()) }
+
+            capture(viewModel)
+            assertFalse(viewModel.uiState.value.needsCamera)
+            viewModel.retake()
+            assertEquals(MealPhotoUiState(), viewModel.uiState.value)
+            assertTrue(viewModel.uiState.value.needsCamera)
+
+            capture(viewModel)
+            assertEquals(MealPhotoMessage.NETWORK, viewModel.uiState.value.message)
+            viewModel.retake()
+            assertTrue("보내지 못한 사진도 버리고 다시 찍는다", viewModel.uiState.value.needsCamera)
+            viewModel.retry()
+            advanceUntilIdle()
+            assertEquals("버린 사진은 다시 보내지 않는다", 2, repository.recognized.size)
+
+            capture(viewModel)
+            assertEquals(MealPhotoRecognition(2, recognized = false, foods = emptyList()), viewModel.uiState.value.recognition)
+            assertEquals(3, repository.recognized.size)
+        }
+
+    @Test
+    fun retakeIsIgnoredWhileReadingOrSending() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            repository.recognizeGate = CompletableDeferred()
+            repository.recognizeResults += { MealPhotoRecognition(1, recognized = true, foods = listOf(rice)) }
+            viewModel.startCapture()!!
+            viewModel.onCaptureResult(true)
+
+            viewModel.retake()
+            assertEquals(MealPhotoStatus.READING, viewModel.uiState.value.status)
+            advanceUntilIdle()
+            viewModel.retake()
+            assertEquals(MealPhotoStatus.UPLOADING, viewModel.uiState.value.status)
+            assertNull("보내는 중에는 카메라를 열지 않는다", viewModel.startCapture())
         }
 
     @Test
@@ -213,20 +253,22 @@ class MealPhotoViewModelTest {
             val first = MealPhotoViewModel(repository, handle)
             val target = first.startCapture()!!
             assertEquals(target, handle.get<String>(MealPhotoViewModel.PENDING_CAPTURE_KEY))
+            repository.recognizeResults += { MealPhotoRecognition(42, recognized = true, foods = listOf(rice)) }
 
             // 카메라가 열린 동안 프로세스가 종료되고 저장된 상태로 다시 만들어진다
             val restored = MealPhotoViewModel(repository, SavedStateHandle(mapOf(MealPhotoViewModel.PENDING_CAPTURE_KEY to target)))
+            assertNull("돌아올 촬영이 있으면 카메라를 다시 열지 않는다", restored.startCapture())
             restored.onCaptureResult(true)
             advanceUntilIdle()
 
             assertEquals(listOf(target), repository.loaded)
-            assertEquals(MealPhotoStatus.READY, restored.uiState.value.status)
+            assertEquals(MealPhotoStatus.RECOGNIZED, restored.uiState.value.status)
             assertEquals("읽은 뒤 촬영 파일을 지운다", listOf(target), repository.discarded)
             assertEquals("돌아올 촬영이 있으면 정리하지 않는다", 1, repository.clearCount)
         }
 
     @Test
-    fun duplicateCaptureAndBusyStateAreIgnored() =
+    fun duplicateCaptureAndUnavailableCamera() =
         runTest(dispatcher) {
             val viewModel = viewModel()
             val target = viewModel.startCapture()
@@ -234,37 +276,9 @@ class MealPhotoViewModelTest {
             assertNull("촬영이 진행 중이면 카메라를 다시 열지 않는다", viewModel.startCapture())
             viewModel.onCameraUnavailable()
             assertEquals(MealPhotoMessage.CAMERA_UNAVAILABLE, viewModel.uiState.value.message)
+            assertFalse(viewModel.uiState.value.needsCamera)
             assertEquals(listOf(target), repository.discarded)
             assertNotNull(viewModel.startCapture())
-            viewModel.onCaptureResult(false)
-
-            viewModel.onPhotoPicked("content://picked/1")
-            advanceUntilIdle()
-            repository.recognizeGate = CompletableDeferred()
-            repository.recognizeResults += { MealPhotoRecognition(1, recognized = true, foods = listOf(rice)) }
-            viewModel.send()
-            advanceUntilIdle()
-
-            viewModel.onPhotoPicked("content://picked/2")
-            assertNull("보내는 중에는 카메라를 열지 않는다", viewModel.startCapture())
-            advanceUntilIdle()
-            assertEquals(MealPhotoStatus.UPLOADING, viewModel.uiState.value.status)
-            assertEquals(listOf("content://picked/1"), repository.loaded)
-        }
-
-    @Test
-    fun pickWhileReadingIsIgnoredAndCaptureFileIsRemoved() =
-        runTest(dispatcher) {
-            val viewModel = viewModel()
-            val capture = viewModel.startCapture()!!
-            viewModel.onCaptureResult(true)
-            assertEquals(MealPhotoStatus.READING, viewModel.uiState.value.status)
-            viewModel.onPhotoPicked("content://picked/2")
-            advanceUntilIdle()
-
-            assertEquals(listOf(capture), repository.loaded)
-            assertEquals(MealPhotoStatus.READY, viewModel.uiState.value.status)
-            assertEquals("읽은 뒤 촬영 파일을 지운다", listOf(capture), repository.discarded)
         }
 
     @Test
@@ -298,10 +312,10 @@ class MealPhotoViewModelTest {
 
     private fun viewModel() = MealPhotoViewModel(repository, SavedStateHandle())
 
-    private fun TestScope.readyViewModel(uri: String): MealPhotoViewModel =
-        viewModel().also {
-            it.onPhotoPicked(uri)
-            advanceUntilIdle()
-            assertEquals(MealPhotoStatus.READY, it.uiState.value.status)
-        }
+    /** 찍고 돌아와 읽기와 보내기가 끝날 때까지 진행한다 */
+    private fun TestScope.capture(viewModel: MealPhotoViewModel) {
+        viewModel.startCapture()!!
+        viewModel.onCaptureResult(true)
+        advanceUntilIdle()
+    }
 }

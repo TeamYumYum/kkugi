@@ -12,13 +12,14 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** M6 `다시 찍기`([MealPhotoViewModel.retake])가 앞 인식 결과를 다시 쓰지 않고 새 촬영부터 시작하는지 */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class GMealPhotoRetakeTest {
@@ -36,9 +37,9 @@ class GMealPhotoRetakeTest {
             val repository = FakeMealPhotoRepository()
             val viewModel = MealPhotoViewModel(repository, SavedStateHandle())
             repository.recognizeResults += { MealPhotoRecognition(42, false, emptyList()) }
-            viewModel.onPhotoPicked("content://first")
-            advanceUntilIdle()
-            viewModel.send()
+            repository.recognizeResults += { MealPhotoRecognition(43, false, emptyList()) }
+            assertNotNull(viewModel.startCapture())
+            viewModel.onCaptureResult(true)
             advanceUntilIdle()
             assertEquals(
                 42L,
@@ -46,15 +47,19 @@ class GMealPhotoRetakeTest {
                     ?.recognitionId,
             )
 
-            viewModel.chooseAnotherPhoto()
+            viewModel.retake()
 
             assertEquals(MealPhotoStatus.EMPTY, viewModel.uiState.value.status)
             assertNull(viewModel.uiState.value.preview)
             assertNull(viewModel.uiState.value.recognition)
-            assertTrue(viewModel.startPick())
-            viewModel.onPhotoPicked("content://second")
+            assertNotNull(viewModel.startCapture())
+            viewModel.onCaptureResult(true)
             advanceUntilIdle()
-            assertEquals(MealPhotoStatus.READY, viewModel.uiState.value.status)
-            assertEquals(1, repository.recognized.size)
+            assertEquals(
+                43L,
+                viewModel.uiState.value.recognition
+                    ?.recognitionId,
+            )
+            assertEquals(2, repository.recognized.size)
         }
 }

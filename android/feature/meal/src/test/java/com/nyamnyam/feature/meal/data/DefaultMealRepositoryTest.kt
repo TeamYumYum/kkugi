@@ -20,6 +20,7 @@ import com.nyamnyam.core.network.generated.model.WeeklyWorkoutGoalPutRequest
 import com.nyamnyam.core.network.generated.model.WeightRecordPutRequest
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.MealService
+import com.nyamnyam.feature.meal.data.model.MacroGoals
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -32,7 +33,10 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** 플랜 S15P31E101-249의 인수 테스트 T1·T2와 S15P31E101-383의 T1·T2·T3. 서버 응답은 계약 모양의 JSON 문자열을 [NetworkJson]으로 읽어 만든다. */
+/**
+ * 플랜 S15P31E101-249의 인수 테스트 T1·T2와 S15P31E101-383의 T1·T2·T3, 식사 목록 화면 설계 2의 음식별 kcal과 영양소 목표.
+ * 서버 응답은 계약 모양의 JSON 문자열을 [NetworkJson]으로 읽어 만든다.
+ */
 class DefaultMealRepositoryTest {
     @Test
     fun loadDayMapsResponse() =
@@ -93,6 +97,10 @@ class DefaultMealRepositoryTest {
             assertEquals(listOf("BREAKFAST", "LUNCH"), day.meals.map { it.mealType })
             assertEquals(LocalTime.of(8, 12), day.meals[0].eatenAt)
             assertEquals(listOf("김밥", "집 반찬"), day.meals[0].foodNames)
+            // 음식 목록에 없는 음식(listed=false)은 kcal이 없다
+            assertEquals(listOf("김밥", "집 반찬"), day.meals[0].foods.map { it.name })
+            assertEquals(0, BigDecimal("210").compareTo(day.meals[0].foods[0].kcal))
+            assertNull(day.meals[0].foods[1].kcal)
             assertEquals(0, BigDecimal("560").compareTo(day.meals[1].nutrition.kcal))
             assertEquals(0, BigDecimal("770").compareTo(day.total.kcal))
             assertEquals(0, BigDecimal("116").compareTo(day.total.carbohydrateG))
@@ -152,6 +160,62 @@ class DefaultMealRepositoryTest {
             assertEquals(LocalDate.of(2026, 10, 20), day.date)
         }
 
+    @Test
+    fun loadDayComputesMacroGoalsFromPlanRatios() =
+        runTest {
+            val coaching =
+                FakeCoachingService(respondPlan = { plan(targetKcal = "2000", carb = "50", protein = "25", fat = "25") }) {
+                    summary(goalReady = true, targetKcal = "1850")
+                }
+
+            val day = DefaultMealRepository(emptyDayService(), coaching).loadDay(LocalDate.of(2026, 10, 20))
+
+            // 그날 목표 1850kcal: 탄수화물 1850×0.5÷4 = 231.25 → 231, 단백질 1850×0.25÷4 = 115.6 → 116, 지방 1850×0.25÷9 = 51.4 → 51
+            assertEquals(MacroGoals(carbohydrateG = 231, proteinG = 116, fatG = 51), day.macroGoals)
+        }
+
+    @Test
+    fun macroGoalsUsePlanTargetWithoutDayGoal() =
+        runTest {
+            val coaching =
+                FakeCoachingService(respondPlan = { plan(targetKcal = "2000", carb = "50", protein = "25", fat = "25") }) {
+                    summary(goalReady = false, targetKcal = null)
+                }
+
+            val day = DefaultMealRepository(emptyDayService(), coaching).loadDay(LocalDate.of(2026, 10, 20))
+
+            assertNull(day.targetKcal)
+            assertEquals(MacroGoals(carbohydrateG = 250, proteinG = 125, fatG = 56), day.macroGoals)
+        }
+
+    @Test
+    fun planFailureKeepsMealsWithoutMacroGoals() =
+        runTest {
+            val coaching =
+                FakeCoachingService(respondPlan = { throw ApiException(null, ApiException.NETWORK) }) {
+                    summary(goalReady = true, targetKcal = "1850")
+                }
+
+            val day = DefaultMealRepository(emptyDayService(), coaching).loadDay(LocalDate.of(2026, 10, 20))
+
+            assertNull(day.macroGoals)
+            assertEquals(0, BigDecimal("1850").compareTo(day.targetKcal))
+        }
+
+    private fun plan(
+        targetKcal: String,
+        carb: String,
+        protein: String,
+        fat: String,
+    ): Response<ApiResponseCoachingPlanResponse> {
+        val body =
+            """
+            {"success": true, "data": {"targetKcal": $targetKcal, "carbRatio": $carb, "proteinRatio": $protein, "fatRatio": $fat,
+              "startedOn": "2026-10-01", "recalcPending": false}}
+            """.trimIndent()
+        return Response.success(NetworkJson.decodeFromString<ApiResponseCoachingPlanResponse>(body))
+    }
+
     private fun emptyDayService() =
         FakeMealService {
             val body =
@@ -176,6 +240,7 @@ class DefaultMealRepositoryTest {
 
     /** 부른 날짜를 [dates]에 남긴다 */
     private class FakeCoachingService(
+        private val respondPlan: suspend () -> Response<ApiResponseCoachingPlanResponse> = { error("계획 응답을 정하지 않았다") },
         private val respond: suspend () -> Response<ApiResponseDailySummaryResponse>,
     ) : CoachingService {
         override suspend fun getLastMealRecommendation(
@@ -201,7 +266,7 @@ class DefaultMealRepositoryTest {
 
         override suspend fun getLatestWeightRecord(): Response<ApiResponseLatestWeightResponse> = error("식사 탭은 부르지 않는다")
 
-        override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> = error("식사 탭은 부르지 않는다")
+        override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> = respondPlan()
 
         override suspend fun changeCoachingPlanTarget(body: TargetChangeRequest): Response<ApiResponseCoachingPlanResponse> =
             error("식사 탭은 부르지 않는다")

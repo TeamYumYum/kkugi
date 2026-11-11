@@ -10,18 +10,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.g.GTheme
-import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchActions
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchScreen
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchViewModel
-import com.nyamnyam.feature.meal.ui.foodsearch.GFoodSearchScreen
+import com.nyamnyam.feature.meal.ui.mealentry.MealConfirmActions
 
 /**
- * ViewModel 상태를 수집해 [MealEditScreen]을 그린다. :app의 내비게이션 그래프가 [MealEditNavigation.ROUTE]에 등록한다(ADR-05).
- * "음식 검색해서 담기"는 같은 화면 안에서 [FoodSearchScreen]을 연다. 검색 ViewModel은 이 화면 전용이라 만들기 흐름의 선택과 섞이지 않는다.
+ * 식사 수정 화면. :app의 내비게이션 그래프가 [MealEditNavigation.ROUTE]에 등록한다(ADR-05).
+ * M3 배치([MealEditScreen])와 같은 화면 안의 M5(음식 검색)를 오간다. 다시 보일 때마다 오늘 식사인지 확인한다.
  *
- * @param onBack 뒤로 가기. 바뀐 초안이 있으면 그만둘지 물은 뒤에 부른다
+ * @param onBack 뒤로 가기. 저장 응답을 기다리는 동안은 나가지 않는다
  * @param onSaved 서버가 수정을 받아들인 뒤. 식사 상세로 돌아가며 상세가 다시 읽는다
- * @param onGone 식사가 없거나 이미 지워졌을 때 회원이 목록으로 가기를 고르면
+ * @param onGone 식사가 없거나 이미 지워졌을 때 회원이 `목록으로`를 누르면
  */
 @Composable
 fun MealEditRoute(
@@ -35,58 +34,52 @@ fun MealEditRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
     LaunchedEffect(uiState.saved) { if (uiState.saved) onSaved() }
-
-    if (uiState.isSearching) {
-        val searchState by foodSearchViewModel.uiState.collectAsStateWithLifecycle()
-        val finishSearch = {
-            viewModel.onFoodsAdded(searchState.selectedFoods)
-            // 다음에 검색을 열 때 이번에 담은 음식이 다시 선택되어 있지 않게 비운다
-            searchState.selectedFoods.forEach(foodSearchViewModel::onFoodToggled)
-        }
-        BackHandler(onBack = viewModel::onSearchClosed)
-        GTheme {
-            GFoodSearchScreen(
+    GTheme {
+        if (uiState.isSearching) {
+            val searchState by foodSearchViewModel.uiState.collectAsStateWithLifecycle()
+            val replacingKey = uiState.replacingKey
+            // 검색을 닫을 때마다 검색어를 비워 다음에 열 때 빈 입력에서 시작한다
+            val closeSearch = {
+                viewModel.onSearchClosed()
+                foodSearchViewModel.onKeywordChanged("")
+            }
+            BackHandler(onBack = closeSearch)
+            FoodSearchScreen(
+                title = if (replacingKey != null) "음식 바꾸기" else "다른 음식 찾기",
                 uiState = searchState,
-                actions =
-                    FoodSearchActions(
-                        onBack = viewModel::onSearchClosed,
-                        onKeywordChanged = foodSearchViewModel::onKeywordChanged,
-                        onFoodToggled = foodSearchViewModel::onFoodToggled,
-                        onLoadMore = foodSearchViewModel::onLoadMore,
-                        onRetry = foodSearchViewModel::onRetry,
-                        onContinue = finishSearch,
-                        onDirectEntry = finishSearch,
-                    ),
+                currentFoodId = uiState.items.firstOrNull { it.key == replacingKey }?.foodId,
+                onBack = closeSearch,
+                onKeywordChanged = foodSearchViewModel::onKeywordChanged,
+                onFoodPicked = { food ->
+                    if (replacingKey != null) viewModel.onFoodReplaced(food) else viewModel.onFoodsAdded(listOf(food))
+                    foodSearchViewModel.onKeywordChanged("")
+                },
+                onLoadMore = foodSearchViewModel::onLoadMore,
+                onRetry = foodSearchViewModel::onRetry,
                 modifier = modifier,
             )
+            return@GTheme
         }
-        return
-    }
-
-    val requestBack = { if (viewModel.onBackRequested()) onBack() }
-    BackHandler(onBack = requestBack)
-    GTheme {
-        GMealEditScreen(
+        val requestBack = { if (viewModel.onBackRequested()) onBack() }
+        BackHandler(onBack = requestBack)
+        MealEditScreen(
             uiState = uiState,
             actions =
-                MealEditActions(
+                MealConfirmActions(
                     onBack = requestBack,
-                    onGone = onGone,
-                    onRetryLoad = viewModel::onRetryLoad,
-                    onGramsChanged = viewModel::onGramsChanged,
-                    onFoodRemoved = viewModel::onFoodRemoved,
-                    onSearchFoods = viewModel::onSearchOpened,
-                    onDirectNameChanged = viewModel::onDirectNameChanged,
-                    onDirectFoodAdded = viewModel::onDirectFoodAdded,
-                    onMealTypeChanged = viewModel::onMealTypeChanged,
-                    onTimeChanged = viewModel::onTimeChanged,
-                    onSave = viewModel::save,
-                    onDiscardConfirmed = {
-                        viewModel.onDiscardDismissed()
-                        onBack()
+                    onMealTimeApplied = { type, time ->
+                        viewModel.onMealTypeChanged(type)
+                        viewModel.onTimeChanged(time)
                     },
-                    onDiscardDismissed = viewModel::onDiscardDismissed,
+                    isTimeValid = viewModel::isTimeValid,
+                    onGramsApplied = { key, grams -> viewModel.onGramsChanged(key, grams.toString()) },
+                    onFoodRemoved = viewModel::onFoodRemoved,
+                    onFoodReplace = viewModel::onReplaceRequested,
+                    onFindFood = viewModel::onSearchOpened,
+                    onSave = viewModel::save,
                 ),
+            onRetry = viewModel::onRetryLoad,
+            onGone = onGone,
             modifier = modifier,
         )
     }

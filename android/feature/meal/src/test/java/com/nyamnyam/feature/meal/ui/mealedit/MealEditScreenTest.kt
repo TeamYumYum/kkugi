@@ -3,11 +3,14 @@ package com.nyamnyam.feature.meal.ui.mealedit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import com.nyamnyam.designsystem.theme.KkugiTheme
+import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.feature.meal.ui.mealentry.MealConfirmActions
 import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
 import com.nyamnyam.feature.meal.ui.mealentry.MealType
 import org.junit.Assert.assertEquals
@@ -15,84 +18,136 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.math.BigDecimal
 
+/** 식사 수정 화면. 상태 없는 [MealEditScreen]을 상태별로 그려 보이는 글자와 부른 동작을 확인한다 */
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w360dp-h800dp")
 class MealEditScreenTest {
     @get:Rule val composeRule = createComposeRule()
 
-    private val saved =
+    private val rice =
         MealEditItem(
             key = "item:0",
-            foodId = 7,
-            name = "비빔밥",
+            foodId = 1203,
+            name = "쌀밥",
             candidateRank = 1,
-            gramsInput = "300",
-            savedGrams = 300,
-            savedNutrition = MealNutrition(BigDecimal("560"), BigDecimal("80.1"), BigDecimal("18"), BigDecimal("15")),
+            gramsInput = "210",
+            nutritionPer100g = MealNutrition(BigDecimal("130"), BigDecimal("28.1"), BigDecimal("2.5"), BigDecimal("0.3")),
+            baseGrams = 210,
         )
-    private val direct = MealEditItem(key = "item:1", foodId = null, name = "집 반찬")
+    private val side = MealEditItem(key = "item:1", foodId = null, name = "집 반찬")
+    private val editing =
+        MealEditUiState(status = MealEditStatus.EDITING, items = listOf(rice, side), mealType = MealType.LUNCH, timeInput = "12:30")
+            .let { it.copy(original = it.snapshot()) }
+    private val calls = mutableListOf<String>()
+    private var state by mutableStateOf(editing)
 
-    private fun editing(items: List<MealEditItem>) =
-        MealEditUiState(
-            status = MealEditStatus.EDITING,
-            items = items,
-            mealType = MealType.LUNCH,
-            mealDate = TEST_NOW.toLocalDate(),
-            timeInput = "12:30",
-        )
-
-    private fun setScreen(
-        state: MealEditUiState,
-        actions: MealEditActions = MealEditActions(),
-    ) = composeRule.setContent { KkugiTheme { MealEditScreen(uiState = state, actions = actions, now = TEST_NOW) } }
-
-    @Test
-    fun savedNutritionShowsUntilGramsChange() {
-        setScreen(editing(listOf(saved)))
-
-        composeRule.onNodeWithText("560kcal · 탄수화물 80.1g").assertExists()
-        composeRule.onNodeWithText("단백질 18g · 지방 15g").assertExists()
-    }
-
-    @Test
-    fun showsHelperForChangedGramsAndNoNutritionForDirect() {
-        setScreen(editing(listOf(saved.copy(gramsInput = "350"), direct)))
-
-        composeRule.onNodeWithText("양을 바꿨어요. 저장하면 바뀐 양으로 영양을 다시 계산해요.").assertExists()
-        composeRule.onNodeWithText("560kcal · 탄수화물 80.1g").assertDoesNotExist()
-        composeRule.onNodeWithText("영양 정보 없음").assertExists()
-        // 불러온 직후와 같은 초안이 없으므로(미리보기 상태) 저장 버튼은 꺼져 있다
-        composeRule.onNodeWithText("저장하기").assertIsNotEnabled()
-    }
-
-    @Test
-    fun readOnlyAndGoneStates() {
-        var backs = 0
-        var gone = 0
-        var state by mutableStateOf(MealEditUiState(status = MealEditStatus.LOCKED))
+    private fun setScreen() {
         composeRule.setContent {
-            KkugiTheme {
-                MealEditScreen(uiState = state, actions = MealEditActions(onBack = { backs++ }, onGone = { gone++ }), now = TEST_NOW)
+            GTheme {
+                MealEditScreen(
+                    uiState = state,
+                    actions =
+                        MealConfirmActions(
+                            onBack = { calls += "back" },
+                            onMealTimeApplied = { type, time -> calls += "time:$type:$time" },
+                            isTimeValid = { true },
+                            onGramsApplied = { key, grams -> calls += "grams:$key:$grams" },
+                            onFoodRemoved = { calls += "remove:$it" },
+                            onFoodReplace = { calls += "replace:$it" },
+                            onFindFood = { calls += "find" },
+                            onSave = { calls += "save" },
+                        ),
+                    onRetry = { calls += "retry" },
+                    onGone = { calls += "gone" },
+                )
             }
         }
-
-        composeRule.onNodeWithText("지난 날짜의 식사는 고칠 수 없어요").assertExists()
-        composeRule.onNodeWithText("저장하기").assertDoesNotExist()
-        composeRule.onNodeWithText("돌아가기").performClick()
-        assertEquals(1, backs)
-
-        state = MealEditUiState(status = MealEditStatus.GONE)
-        composeRule.onNodeWithText("이미 지웠거나 찾을 수 없는 기록이에요").assertExists()
-        composeRule.onNodeWithText("식사 목록으로").performClick()
-        assertEquals(1, gone)
     }
 
     @Test
-    fun saveErrorIsShownWithDraft() {
-        setScreen(editing(listOf(saved)).copy(saveError = "다른 변경과 겹쳐 저장하지 못했어요. 바뀐 것은 없으니 다시 시도해 주세요."))
+    fun editingShowsConfirmLayoutAndSaveOnlyWhenDirty() {
+        state = editing.copy(todayKcalWithoutMeal = BigDecimal("1000"), targetKcal = BigDecimal("1850"))
+        setScreen()
 
+        composeRule.onNodeWithText("기록한 음식").assertExists()
+        composeRule.onNodeWithText("쌀밥과 집 반찬이 맞나요?").assertExists()
+        composeRule.onNodeWithText("점심 · 오후 12:30").assertExists()
+        composeRule.onNodeWithText("1인분 · 210g").assertExists()
+        composeRule.onNodeWithText("영양 정보 없음").assertExists()
+        composeRule.onNodeWithText("탄수화물 59g · 단백질 5g · 지방 1g. 저장하면 오늘 목표까지 577kcal 남아요.").assertExists()
+        // 사진이 없는 식사는 사진 영역이 없다
+        composeRule.onNodeWithContentDescription("식사 사진").assertDoesNotExist()
+        composeRule.onNodeWithText("저장하기").assertIsNotEnabled()
+
+        state = editing.copy(items = listOf(rice.copy(gramsInput = "105"), side))
+        composeRule.onNodeWithText("½인분 · 105g").assertExists()
+        composeRule.onNodeWithText("저장하기").assertIsEnabled().performClick()
+        composeRule.onNodeWithText("다른 음식 찾기").performClick()
+        assertEquals(listOf("save", "find"), calls)
+    }
+
+    @Test
+    fun noGoalSentenceWithoutTodayKcal() {
+        setScreen()
+
+        composeRule.onNodeWithText("탄수화물 59g · 단백질 5g · 지방 1g.").assertExists()
+    }
+
+    @Test
+    fun savingKeepsTextAndShowsFailureBanner() {
+        state = editing.copy(items = listOf(rice), isSaving = true)
+        setScreen()
+        composeRule.onNodeWithText("저장하기").assertIsNotEnabled()
+
+        state = editing.copy(items = listOf(rice), saveError = "다른 변경과 겹쳐 저장하지 못했어요. 바뀐 것은 없으니 다시 시도해 주세요.")
         composeRule.onNodeWithText("다른 변경과 겹쳐 저장하지 못했어요. 바뀐 것은 없으니 다시 시도해 주세요.").assertExists()
-        composeRule.onNodeWithText("비빔밥").assertExists()
+        composeRule.onNodeWithText("저장하기").assertIsEnabled()
+    }
+
+    @Test
+    fun photoMealShowsHeroEvenBeforeBytesArrive() {
+        state = editing.copy(photo = MealEditPhoto())
+        setScreen()
+
+        // 사진 바이트가 아직 없으면 같은 자리에 모눈 바탕만 있다
+        composeRule.onNodeWithText("기록한 음식").assertExists()
+        composeRule.onNodeWithContentDescription("식사 사진").assertDoesNotExist()
+    }
+
+    @Test
+    fun loadFailureOffersRetryAndBack() {
+        state = MealEditUiState(status = MealEditStatus.LOAD_FAILED, loadFailedByNetwork = true)
+        setScreen()
+
+        composeRule.onNodeWithText("잠깐 문제가 생겼어요").assertExists()
+        composeRule.onNodeWithText("기록은 그대로 있어요.\n인터넷 연결을 확인한 뒤 다시 시도해 주세요.").assertExists()
+        composeRule.onNodeWithText("다시 시도").performClick()
+        composeRule.onNodeWithText("돌아가기").performClick()
+        assertEquals(listOf("retry", "back"), calls)
+    }
+
+    @Test
+    fun goneOffersList() {
+        state = MealEditUiState(status = MealEditStatus.GONE)
+        setScreen()
+
+        composeRule.onNodeWithText("이미 지웠거나 찾을 수 없는 기록이에요.").assertExists()
+        composeRule.onNodeWithText("다시 시도").assertDoesNotExist()
+        composeRule.onNodeWithText("목록으로").performClick()
+        assertEquals(listOf("gone"), calls)
+    }
+
+    @Test
+    fun lockedOffersBackOnly() {
+        state = editing.copy(status = MealEditStatus.LOCKED)
+        setScreen()
+
+        composeRule.onNodeWithText("오늘 기록만 고칠 수 있어요").assertExists()
+        composeRule.onNodeWithText("저장하기").assertDoesNotExist()
+        composeRule.onNodeWithText("돌아가기").performClick()
+        assertEquals(listOf("back"), calls)
     }
 }

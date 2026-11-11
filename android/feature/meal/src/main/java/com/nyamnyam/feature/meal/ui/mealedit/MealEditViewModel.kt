@@ -3,16 +3,18 @@ package com.nyamnyam.feature.meal.ui.mealedit
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nyamnyam.feature.meal.data.MealDetailRepository
 import com.nyamnyam.feature.meal.data.MealMutationRepository
+import com.nyamnyam.feature.meal.data.MealRepository
 import com.nyamnyam.feature.meal.data.model.EditableMeal
 import com.nyamnyam.feature.meal.data.model.EditableMealItem
 import com.nyamnyam.feature.meal.data.model.Food
 import com.nyamnyam.feature.meal.data.model.MealChangeInput
 import com.nyamnyam.feature.meal.data.model.MealChangeItem
-import com.nyamnyam.feature.meal.data.model.Nutrition
 import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
 import com.nyamnyam.feature.meal.ui.mealentry.MealType
 import com.nyamnyam.feature.meal.ui.mealentry.formatMealTime
+import com.nyamnyam.feature.meal.ui.mealentry.nutritionPer100g
 import com.nyamnyam.feature.meal.ui.mealentry.parseMealTime
 import com.nyamnyam.feature.meal.ui.mealentry.validGrams
 import com.nyamnyam.feature.meal.ui.mealentry.validMealDateTime
@@ -23,7 +25,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.Clock
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import javax.inject.Inject
@@ -33,18 +38,25 @@ import javax.inject.Inject
  * 오늘인지는 다시 보일 때와 저장 직전마다 한국 시간으로 확인하고, 최종 판단은 서버 오류 코드를 따른다.
  * 실패하면 초안을 두고 안내만 하며, 자동으로 다시 보내거나 기기에 쌓아 두지 않는다(ADR-0023).
  * 만들기 흐름(`MealEntryViewModel`)과 상태를 나누지 않는다.
+ *
+ * @param detailRepository 사진과 인식 후보(인분 기준 중량)를 읽는다. 못 읽어도 고칠 수 있다. null이면 읽지 않는다(단위 테스트)
+ * @param mealRepository 오늘 먹은 칼로리와 목표를 읽어 목표 문장을 만든다. null이면 읽지 않는다(단위 테스트)
  */
 @HiltViewModel
 class MealEditViewModel internal constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: MealMutationRepository,
     private val clock: Clock,
+    private val detailRepository: MealDetailRepository? = null,
+    private val mealRepository: MealRepository? = null,
 ) : ViewModel() {
     @Inject
     constructor(
         savedStateHandle: SavedStateHandle,
         repository: MealMutationRepository,
-    ) : this(savedStateHandle, repository, Clock.system(KOREA))
+        detailRepository: MealDetailRepository,
+        mealRepository: MealRepository,
+    ) : this(savedStateHandle, repository, Clock.system(KOREA), detailRepository, mealRepository)
 
     private val mealId: Long = checkNotNull(savedStateHandle.get<Long>(MealEditNavigation.ARG_MEAL_ID)) { "식사 ID가 없다" }
     private val _uiState = MutableStateFlow(MealEditUiState())
@@ -53,9 +65,15 @@ class MealEditViewModel internal constructor(
 
     /**
      * 불러온 식사의 목록 음식을 음식 ID별로 남긴 것. 같은 ID가 여럿이면 처음 것이다. 서버도 수정할 때 기존 ID는 이 저장 당시 이름과
-     * 영양을 쓰므로(MealMutationWriter), 빼었다가 검색으로 다시 담은 원래 음식은 현재 목록의 100g당 값 대신 이 값을 보여 준다. 메모리에만 둔다.
+     * 영양을 쓰므로(MealMutationWriter), 빼었다가 검색으로 다시 담은 원래 음식은 현재 목록의 100g당 값 대신 이 값으로 계산한다. 메모리에만 둔다.
      */
     private var originalItems: Map<Long, EditableMealItem> = emptyMap()
+
+    /** 불러온 항목의 키별 음식 ID. 인분 기준 중량은 항목이 처음 음식 그대로일 때만 붙인다 */
+    private var originalFoodIds: Map<String, Long?> = emptyMap()
+
+    /** 인식 후보 순번별 추정 양(인분의 기준 중량). 상세를 읽지 못했으면 비어 있다 */
+    private var candidateGrams: Map<Int, Int> = emptyMap()
     private var nextKey = 0
 
     init {
@@ -71,6 +89,7 @@ class MealEditViewModel internal constructor(
         if (_uiState.value.status == MealEditStatus.EDITING && !isToday()) lock()
     }
 
+    /** M4 `적용`. 목록에 있는 음식만 양을 받는다 */
     fun onGramsChanged(
         key: String,
         input: String,
@@ -84,29 +103,30 @@ class MealEditViewModel internal constructor(
 
     fun onTimeChanged(time: String) = edit { it.copy(timeInput = time) }
 
-    fun onDirectNameChanged(name: String) = edit { it.copy(directNameInput = name.take(MAX_NAME_LENGTH)) }
+    /** 끼니·시각 시트의 시각 입력이 식사 날짜의 00:00부터 지금까지인지 */
+    fun isTimeValid(input: String): Boolean {
+        val date = _uiState.value.mealDate ?: return false
+        val time = parseMealTime(input) ?: return false
+        return validMealDateTime(LocalDateTime.of(date, time), koreaNow(clock))
+    }
 
-    fun onDirectFoodAdded() =
-        edit { state ->
-            val name = state.directNameInput.trim()
-            if (name.isEmpty()) {
-                state
-            } else {
-                state.copy(items = state.items + MealEditItem(key = newKey(), foodId = null, name = name), directNameInput = "")
-            }
-        }
+    /** 음식을 더하려고 M5를 연다 */
+    fun onSearchOpened() = edit { it.copy(isSearching = true, replacingKey = null) }
 
-    fun onSearchOpened() = edit { it.copy(isSearching = true) }
+    /** 이 항목을 다른 음식으로 바꾸려고 M5를 연다 */
+    fun onReplaceRequested(key: String) =
+        edit { state -> if (state.items.any { it.key == key }) state.copy(isSearching = true, replacingKey = key) else state }
 
-    fun onSearchClosed() = _uiState.update { it.copy(isSearching = false) }
+    fun onSearchClosed() = _uiState.update { it.copy(isSearching = false, replacingKey = null) }
 
     /**
      * 검색에서 고른 음식을 뒤에 더한다. 이미 담긴 음식은 기존 양과 후보 순번을 지키려고 다시 더하지 않는다.
-     * 빼었다가 다시 담은 원래 음식은 저장 당시 스냅숏을 되살리고, 처음 담는 음식만 현재 목록의 100g당 값으로 미리 계산한다.
+     * 빼었다가 다시 담은 원래 음식은 저장 당시 양과 영양을 되살리고, 처음 담는 음식만 현재 목록의 100g당 값으로 계산한다.
      */
     fun onFoodsAdded(foods: List<Food>) {
         _uiState.update { state ->
-            if (state.status != MealEditStatus.EDITING) return@update state.copy(isSearching = false)
+            val closed = state.copy(isSearching = false, replacingKey = null)
+            if (!canEdit(state)) return@update closed
             val existing = state.items.mapNotNull { it.foodId }.toSet()
             val added =
                 foods.distinctBy { it.id }.filterNot { it.id in existing }.map { food ->
@@ -118,9 +138,8 @@ class MealEditViewModel internal constructor(
                             key = newKey(),
                             foodId = food.id,
                             name = original.foodName,
-                            gramsInput = original.grams?.toString(),
-                            savedGrams = original.grams,
-                            savedNutrition = original.nutrition?.toMealNutrition(),
+                            gramsInput = original.grams?.toString() ?: DEFAULT_GRAMS,
+                            nutritionPer100g = original.savedPer100g() ?: food.nutritionPer100g(),
                         )
                     } else {
                         MealEditItem(
@@ -128,39 +147,56 @@ class MealEditViewModel internal constructor(
                             foodId = food.id,
                             name = food.name,
                             gramsInput = DEFAULT_GRAMS,
-                            nutritionPer100g =
-                                MealNutrition(food.kcalPer100g, food.carbohydrateGPer100g, food.proteinGPer100g, food.fatGPer100g),
+                            nutritionPer100g = food.nutritionPer100g(),
                         )
                     }
                 }
-            state.copy(items = state.items + added, isSearching = false)
+            closed.copy(items = state.items + added)
         }
     }
 
-    /** 뒤로 가기. 바뀐 초안이 있으면 그만둘지 먼저 묻는다. 저장 중에는 응답을 기다린다. 바로 나가도 되면 true다 */
+    /**
+     * 바꾸려던 항목을 [food]로 바꾼다. 키와 후보 순번은 그대로 두어 서버가 "후보의 음식을 바꿨다"로 기록하고, 먹은 양은 지킨다.
+     * 원래 있던 음식으로 바꾸면 저장 당시 이름과 영양으로 계산한다. 새 음식의 1인분 중량은 계약에 없어 기준 중량을 지운다.
+     */
+    fun onFoodReplaced(food: Food) =
+        _uiState.update { state ->
+            val key = state.replacingKey
+            val closed = state.copy(isSearching = false, replacingKey = null)
+            if (!canEdit(state) || key == null) {
+                closed
+            } else {
+                closed.copy(items = state.items.map { if (it.key == key) replaced(it, food) else it })
+            }
+        }
+
+    /** 뒤로 가기. 바로 나가도 되면 true다. 저장 응답을 기다리는 동안은 나가지 않고, 검색 중이면 검색만 닫는다 */
     fun onBackRequested(): Boolean {
         val state = _uiState.value
-        if (state.isSaving) return false
-        if (state.status == MealEditStatus.EDITING && state.isDirty) {
-            _uiState.update { it.copy(showDiscardConfirm = true) }
-            return false
+        return when {
+            state.isSaving -> false
+            state.isSearching -> {
+                onSearchClosed()
+                false
+            }
+            else -> true
         }
-        return true
     }
-
-    fun onDiscardDismissed() = _uiState.update { it.copy(showDiscardConfirm = false) }
 
     fun save() {
         val current = _uiState.value
         if (current.status != MealEditStatus.EDITING || current.isSaving || current.saved) return
-        if (current.directNameInput.isNotBlank()) onDirectFoodAdded()
-        _uiState.update { it.copy(showErrors = true, saveError = null) }
+        _uiState.update { it.copy(saveError = null) }
         if (!isToday()) {
             lock()
             return
         }
         val state = _uiState.value
-        val input = changeInputOf(state) ?: return
+        val input =
+            changeInputOf(state) ?: run {
+                _uiState.update { it.copy(saveError = localErrorOf(it)) }
+                return
+            }
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
@@ -173,7 +209,7 @@ class MealEditViewModel internal constructor(
                 _uiState.update { it.copy(isSaving = false) }
                 when (failure) {
                     MealMutationFailure.LOCKED -> lock()
-                    MealMutationFailure.GONE -> _uiState.update { it.copy(status = MealEditStatus.GONE, showDiscardConfirm = false) }
+                    MealMutationFailure.GONE -> _uiState.update { it.copy(status = MealEditStatus.GONE) }
                     else -> _uiState.update { it.copy(saveError = failure.message("저장")) }
                 }
             }
@@ -214,13 +250,19 @@ class MealEditViewModel internal constructor(
                 loaded = LoadedMeal(meal.id, meal.eatenAt)
                 originalItems = buildMap { meal.items.forEach { item -> item.foodId?.let { id -> putIfAbsent(id, item) } } }
                 val today = koreaNow(clock).toLocalDate()
+                val isToday = meal.eatenAt.toLocalDate() == today
                 _uiState.update {
                     draftOf(meal).let { draft ->
                         draft.copy(
-                            status = if (meal.eatenAt.toLocalDate() == today) MealEditStatus.EDITING else MealEditStatus.LOCKED,
+                            status = if (isToday) MealEditStatus.EDITING else MealEditStatus.LOCKED,
                             original = draft.snapshot(),
                         )
                     }
+                }
+                originalFoodIds = _uiState.value.items.associate { it.key to it.foodId }
+                if (isToday) {
+                    loadDetail()
+                    loadToday(today)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -237,6 +279,84 @@ class MealEditViewModel internal constructor(
         }
     }
 
+    /**
+     * 사진과 인식 후보를 식사 상세에서 읽는다. 후보의 추정 양을 처음 음식 그대로인 항목의 인분 기준 중량으로 붙인다.
+     * 보조 정보라 실패해도 안내하지 않는다. 사진이 있는데 받지 못하면 같은 크기의 모눈 바탕만 보인다.
+     */
+    private fun loadDetail() {
+        val details = detailRepository ?: return
+        viewModelScope.launch {
+            val detail =
+                try {
+                    details.loadMeal(mealId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    return@launch
+                }
+            val photo = detail.photo
+            candidateGrams =
+                buildMap { photo?.candidates?.forEach { candidate -> candidate.grams?.let { grams -> put(candidate.rank, grams) } } }
+            _uiState.update { state ->
+                state.copy(
+                    items = state.items.map { it.copy(baseGrams = it.baseGrams ?: baseGramsOf(it.key, it.foodId, it.candidateRank)) },
+                    photo = photo?.let { MealEditPhoto() },
+                )
+            }
+            val url = photo?.photoUrl ?: return@launch
+            try {
+                val bytes = details.loadPhoto(url)
+                _uiState.update { it.copy(photo = MealEditPhoto(bytes)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 사진은 보조 정보다. 모눈 바탕을 그대로 둔다
+            }
+        }
+    }
+
+    /** 오늘 먹은 칼로리에서 이 식사를 뺀 값과 목표. 목록에서 이 식사를 찾지 못하면 계산하지 않아 영양 문장만 보인다 */
+    private fun loadToday(date: LocalDate) {
+        val meals = mealRepository ?: return
+        viewModelScope.launch {
+            try {
+                val day = meals.loadDay(date)
+                val mine = day.meals.firstOrNull { it.id == mealId } ?: return@launch
+                _uiState.update { it.copy(todayKcalWithoutMeal = day.total.kcal - mine.nutrition.kcal, targetKcal = day.targetKcal) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 목표 문장은 보조 정보다. 실패해도 고칠 수 있다
+            }
+        }
+    }
+
+    /** 처음 불러온 항목이 처음 음식 그대로이고 인식 후보에서 왔으면 그 후보의 추정 양 */
+    private fun baseGramsOf(
+        key: String,
+        foodId: Long?,
+        candidateRank: Int?,
+    ): Int? {
+        if (foodId == null || candidateRank == null || originalFoodIds[key] != foodId) return null
+        return candidateGrams[candidateRank]
+    }
+
+    private fun replaced(
+        item: MealEditItem,
+        food: Food,
+    ): MealEditItem {
+        if (item.foodId == food.id) return item
+        val original = originalItems[food.id]
+        val grams = validGrams(item.gramsInput.orEmpty())?.toString() ?: original?.grams?.toString() ?: DEFAULT_GRAMS
+        return item.copy(
+            foodId = food.id,
+            name = original?.foodName ?: food.name,
+            gramsInput = grams,
+            nutritionPer100g = original?.savedPer100g() ?: food.nutritionPer100g(),
+            baseGrams = baseGramsOf(item.key, food.id, item.candidateRank),
+        )
+    }
+
     private fun draftOf(meal: EditableMeal) =
         MealEditUiState(
             items =
@@ -247,8 +367,7 @@ class MealEditViewModel internal constructor(
                         name = item.foodName,
                         candidateRank = item.candidateRank,
                         gramsInput = item.grams?.toString(),
-                        savedGrams = item.grams,
-                        savedNutrition = item.nutrition?.toMealNutrition(),
+                        nutritionPer100g = if (item.foodId == null) null else item.savedPer100g() ?: MealNutrition.ZERO,
                     )
                 },
             mealType = MealType.entries.firstOrNull { it.name == meal.mealType } ?: MealType.SNACK,
@@ -260,21 +379,42 @@ class MealEditViewModel internal constructor(
 
     /** 고치지 못하게 바꾼다. 초안은 지우지 않는다 */
     private fun lock() =
-        _uiState.update { it.copy(status = MealEditStatus.LOCKED, isSearching = false, showDiscardConfirm = false, saveError = null) }
+        _uiState.update { it.copy(status = MealEditStatus.LOCKED, isSearching = false, replacingKey = null, saveError = null) }
+
+    private fun canEdit(state: MealEditUiState) = state.status == MealEditStatus.EDITING && !state.isSaving && !state.saved
 
     /** 고치는 중이고 저장 응답을 기다리지 않을 때만 초안을 바꾼다 */
     private inline fun edit(crossinline change: (MealEditUiState) -> MealEditUiState) =
-        _uiState.update { state ->
-            if (state.status == MealEditStatus.EDITING && !state.isSaving && !state.saved) change(state) else state
-        }
+        _uiState.update { state -> if (canEdit(state)) change(state) else state }
 
     private fun newKey() = "item:${nextKey++}"
 
     private companion object {
         val KOREA_OFFSET: ZoneOffset = ZoneOffset.ofHours(9)
-        const val MAX_NAME_LENGTH = 50
         const val DEFAULT_GRAMS = "100"
     }
 }
 
-private fun Nutrition.toMealNutrition() = MealNutrition(kcal, carbohydrateG, proteinG, fatG)
+/** 보내기 전에 막힌 초안의 까닭. `저장하기`가 아무 반응 없이 끝나지 않게 한다 */
+private fun localErrorOf(state: MealEditUiState): String =
+    when {
+        state.items.isEmpty() -> MealMutationFailure.NO_ITEMS.message("저장")
+        state.hasInvalidGrams -> "먹은 양을 1g에서 5,000g 사이로 정해 주세요."
+        else -> MealMutationFailure.TIME.message("저장")
+    }
+
+/**
+ * 저장 당시 영양을 저장 당시 양으로 나눈 100g당 값. 같은 양이면 저장 당시 값과 같게 나오도록 소수 8자리까지 둔다.
+ * 영양이나 양이 없으면 null이다.
+ */
+private fun EditableMealItem.savedPer100g(): MealNutrition? {
+    val saved = nutrition ?: return null
+    val savedGrams = grams?.takeIf { it > 0 } ?: return null
+    val divisor = BigDecimal(savedGrams)
+
+    fun per100g(value: BigDecimal) = value.multiply(HUNDRED).divide(divisor, PER_100G_SCALE, RoundingMode.HALF_UP)
+    return MealNutrition(per100g(saved.kcal), per100g(saved.carbohydrateG), per100g(saved.proteinG), per100g(saved.fatG))
+}
+
+private val HUNDRED = BigDecimal(100)
+private const val PER_100G_SCALE = 8

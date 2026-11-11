@@ -3,182 +3,315 @@ package com.nyamnyam.feature.meal.ui.mealhome
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
-import com.nyamnyam.designsystem.theme.KkugiTheme
-import com.nyamnyam.feature.meal.R
-import com.nyamnyam.feature.meal.data.FakeMealRepository.Companion.ZERO
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.data.FakeMealRepository.Companion.meal
 import com.nyamnyam.feature.meal.data.model.DailyMeals
+import com.nyamnyam.feature.meal.data.model.MacroGoals
+import com.nyamnyam.feature.meal.data.model.MealFoodSummary
+import com.nyamnyam.feature.meal.data.model.MealSummary
 import com.nyamnyam.feature.meal.data.model.Nutrition
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** 플랜 S15P31E101-249의 인수 테스트 T12에서 T15까지와 S15P31E101-383의 T4·T5 */
+/** 식사 탭 M7(오늘)·M7-P(지난 날짜)와 M9(연결 없음)의 배치·동작, 들어올 때 게이지가 차는 효과 */
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w360dp-h800dp")
 class MealHomeScreenTest {
     @get:Rule val composeRule = createComposeRule()
 
-    private val today = LocalDate.of(2026, 10, 26)
+    /** 2026-10-27(화) */
+    private val today = LocalDate.of(2026, 10, 27)
 
-    private fun string(
-        id: Int,
-        vararg args: Any,
-    ): String = RuntimeEnvironment.getApplication().getString(id, *args)
+    private val breakfast =
+        meal(1, "BREAKFAST", LocalTime.of(8, 10), listOf("그릭요거트볼"), kcal = 320)
+            .copy(foods = listOf(MealFoodSummary("그릭요거트볼", BigDecimal(320))))
+    private val lunch =
+        meal(2, "LUNCH", LocalTime.of(12, 31), listOf("제육볶음", "공깃밥", "집 반찬"), kcal = 920).copy(
+            foods =
+                listOf(
+                    MealFoodSummary("제육볶음", BigDecimal(480)),
+                    MealFoodSummary("공깃밥", BigDecimal(300)),
+                    // 음식 목록에 없는 음식은 kcal을 쓰지 않는다
+                    MealFoodSummary("집 반찬", null),
+                ),
+        )
+
+    private val weekStrip = SemanticsMatcher("요일 띠") { it.config.contains(SemanticsActions.CustomActions) }
+
+    private fun day(
+        meals: List<MealSummary>,
+        targetKcal: Int? = 1850,
+        date: LocalDate = today,
+        eaten: Int = meals.sumOf { it.nutrition.kcal.toInt() },
+        macroGoals: MacroGoals? = MacroGoals(carbohydrateG = 230, proteinG = 110, fatG = 60),
+    ) = DailyMeals(
+        date = date,
+        meals = meals,
+        total = Nutrition(BigDecimal(eaten), carbohydrateG = BigDecimal(148), proteinG = BigDecimal(72), fatG = BigDecimal(38)),
+        targetKcal = targetKcal?.let { BigDecimal(it) },
+        macroGoals = macroGoals,
+    )
 
     private fun setScreen(
         state: MealHomeUiState,
         actions: MealHomeActions = MealHomeActions(),
     ) {
-        composeRule.setContent { KkugiTheme { MealHomeScreen(uiState = state, actions = actions) } }
+        composeRule.setContent { GTheme { MealHomeScreen(uiState = state, actions = actions) } }
     }
 
-    @Test
-    fun showsGroupedMealsAndTotals() {
-        val meals =
-            listOf(
-                meal(1, "BREAKFAST", LocalTime.of(8, 12), listOf("그릭요거트", "그래놀라"), kcal = 420),
-                meal(2, "LUNCH", LocalTime.of(12, 31), listOf("비빔밥"), kcal = 560),
-            )
-        val total = Nutrition(BigDecimal(1840), BigDecimal("234.04"), BigDecimal("84.5"), BigDecimal("55"))
-        setScreen(MealHomeUiState(today = today, day = DailyMeals(today, meals, total)))
+    /** 바뀐 상태를 다시 그리는 프레임과 애니메이션이 시작하는 프레임까지 보낸다 */
+    private fun advanceNewStateFirstFrame() {
+        Snapshot.sendApplyNotifications()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+    }
 
-        composeRule.onNodeWithText(string(R.string.meal_home_total_today)).assertExists()
-        composeRule.onNodeWithText("1,840kcal").assertExists()
-        composeRule.onNodeWithText("탄수화물 234g").assertExists()
-        composeRule.onNodeWithText("단백질 84.5g").assertExists()
-        composeRule.onNodeWithText("지방 55g").assertExists()
+    private fun progress(tag: String): Float =
+        composeRule
+            .onNodeWithTag(tag, useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.ProgressBarRangeInfo]
+            .current
+
+    @Test
+    fun todayShowsHeaderCardsAndTimeline() {
+        setScreen(MealHomeUiState(today = today, now = LocalTime.of(13, 0), day = day(listOf(breakfast, lunch))))
+
+        composeRule.onNodeWithText("식사").assertExists()
+        composeRule.onNodeWithText("10월 27일 화요일").assertExists()
+        composeRule.onNodeWithContentDescription("달력").assertExists()
+        composeRule.onNodeWithText("오늘", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("610").assertExists()
+        composeRule.onNodeWithText("kcal 남음").assertExists()
+        composeRule.onNodeWithText("1,240 / 1,850kcal").assertExists()
+        // 범례는 단백질, 탄수화물, 지방 순서로 섭취량 / 목표
+        composeRule.onNodeWithText("72 / 110g").assertExists()
+        composeRule.onNodeWithText("148 / 230g").assertExists()
+        composeRule.onNodeWithText("38 / 60g").assertExists()
+        composeRule.onNodeWithText("오늘 기록").assertExists()
+        composeRule.onNodeWithText("합계 1,240kcal").assertExists()
+        // 타임라인 시각은 24시간제
         composeRule.onNodeWithText("아침").assertExists()
-        composeRule.onNodeWithText("그릭요거트, 그래놀라").assertExists()
-        composeRule.onNodeWithText("08:12").assertExists()
-        // 테스트 창이 작아 아래 항목은 스크롤해야 그려진다
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("비빔밥"))
-        composeRule.onNodeWithText("점심").assertExists()
-        // 점심 묶음 머리의 합계와 식사 줄의 칼로리
-        composeRule.onAllNodesWithText("560kcal").assertCountEquals(2)
+        composeRule.onNodeWithText("8:10").assertExists()
+        composeRule.onNodeWithText("12:31").assertExists()
+        composeRule.onNodeWithText("그릭요거트볼", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("제육볶음", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("480", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("집 반찬", useUnmergedTree = true).assertExists()
+        // 음식이 하나뿐인 식사는 음식 kcal을 따로 쓰지 않는다(카드의 큰 숫자 하나뿐)
+        composeRule.onAllNodesWithText("320", useUnmergedTree = true).assertCountEquals(1)
+        // 13:00의 기본 끼니(점심)는 기록했으므로 남은 끼니 줄이 없다
+        composeRule.onNodeWithText("남았어요", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
-    fun totalShowsTarget() {
-        val total = ZERO.copy(kcal = BigDecimal(1620))
-        setScreen(MealHomeUiState(today = today, day = DailyMeals(today, emptyList(), total, targetKcal = BigDecimal("1850.4"))))
+    fun pastDayShowsEatenAndGoalChip() {
+        val yesterday = today.minusDays(1)
+        var state by mutableStateOf(
+            MealHomeUiState(today = today, selectedDate = yesterday, day = day(listOf(breakfast), date = yesterday, eaten = 1790)),
+        )
+        composeRule.setContent { GTheme { MealHomeScreen(uiState = state, actions = MealHomeActions()) } }
 
-        composeRule.onNodeWithText("1,620 / 1,850kcal").assertExists()
+        composeRule.onNodeWithText("10월 26일 월요일").assertExists()
+        composeRule.onNodeWithText("1,790").assertExists()
+        composeRule.onNodeWithText("/ 1,850kcal").assertExists()
+        composeRule.onNodeWithText("목표 달성").assertExists()
+        composeRule.onNodeWithText("이날 기록").assertExists()
+
+        state = state.copy(day = day(listOf(breakfast), date = yesterday, eaten = 2150))
+        composeRule.onNodeWithText("300kcal 초과").assertExists()
+
+        state = state.copy(day = day(listOf(breakfast), date = yesterday, eaten = 1500))
+        composeRule.onNodeWithText("350kcal 미달").assertExists()
+        composeRule.onNodeWithText("목표 달성").assertDoesNotExist()
     }
 
     @Test
-    fun totalWithoutTarget() {
-        val total = ZERO.copy(kcal = BigDecimal(1620))
-        setScreen(MealHomeUiState(today = today, day = DailyMeals(today, emptyList(), total)))
+    fun withoutTargetOrPlanShowsEatenOnly() {
+        setScreen(MealHomeUiState(today = today, day = day(listOf(lunch), targetKcal = null, macroGoals = null)))
 
-        composeRule.onNodeWithText("1,620kcal").assertExists()
-        composeRule.onAllNodesWithText("/", substring = true).assertCountEquals(0)
+        // 큰 숫자(먹은 kcal)와 끼니 카드의 kcal
+        composeRule.onAllNodesWithText("920", useUnmergedTree = true).assertCountEquals(2)
+        composeRule.onNodeWithText("kcal 먹음").assertExists()
+        composeRule.onNodeWithText("kcal 남음").assertDoesNotExist()
+        composeRule.onNodeWithText("/ ", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("72g").assertExists()
     }
 
     @Test
-    fun recordButtonOnlyToday() {
-        var recorded = 0
-        var state by mutableStateOf(MealHomeUiState(today = today, day = DailyMeals(today, emptyList(), ZERO)))
-        composeRule.setContent { KkugiTheme { MealHomeScreen(uiState = state, actions = MealHomeActions(onRecord = { recorded++ })) } }
+    fun mealCardOpensDetail() {
+        val opened = mutableListOf<Long>()
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast))), MealHomeActions(onOpenMeal = { opened += it }))
 
-        composeRule.onNodeWithText(string(R.string.meal_home_record)).performClick()
-        assertEquals(1, recorded)
+        composeRule.onNodeWithText("그릭요거트볼", substring = true).performClick()
 
-        val past = LocalDate.of(2026, 10, 20)
-        state = MealHomeUiState(today = today, selectedDate = past, day = DailyMeals(past, emptyList(), ZERO))
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText(string(R.string.meal_home_record)).assertDoesNotExist()
-        composeRule.onNodeWithText(string(R.string.meal_home_total_date, 10, 20)).assertExists()
+        assertEquals(listOf(1L), opened)
     }
 
     @Test
-    fun failureShowsRetry() {
+    fun waitingRowShowsRemainingAndOpensCapture() {
+        var captured = 0
+        // 18:00의 기본 끼니는 저녁이다
+        setScreen(
+            MealHomeUiState(today = today, now = LocalTime.of(18, 0), day = day(listOf(breakfast, lunch))),
+            MealHomeActions(onCapture = { captured++ }),
+        )
+
+        composeRule.onNodeWithText("저녁").assertExists()
+        composeRule.onNodeWithText("610kcal 남았어요").performClick()
+
+        assertEquals(1, captured)
+    }
+
+    @Test
+    fun waitingRowHiddenOnPastDayOrWithoutRemaining() {
+        val yesterday = today.minusDays(1)
+        var state by mutableStateOf(
+            MealHomeUiState(
+                today = today,
+                now = LocalTime.of(18, 0),
+                selectedDate = yesterday,
+                day = day(listOf(breakfast), date = yesterday),
+            ),
+        )
+        composeRule.setContent { GTheme { MealHomeScreen(uiState = state, actions = MealHomeActions()) } }
+        composeRule.onNodeWithText("남았어요", substring = true, useUnmergedTree = true).assertDoesNotExist()
+
+        // 오늘이어도 목표를 다 채웠거나 목표가 없으면 없다
+        state = MealHomeUiState(today = today, now = LocalTime.of(18, 0), day = day(listOf(breakfast), eaten = 1900))
+        composeRule.onNodeWithText("남았어요", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        state = MealHomeUiState(today = today, now = LocalTime.of(18, 0), day = day(listOf(breakfast), targetKcal = null))
+        composeRule.onNodeWithText("남았어요", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun pastDaySelectsAndFutureDayIsDisabled() {
+        val selected = mutableListOf<LocalDate>()
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast))), MealHomeActions(onDateSelected = { selected += it }))
+
+        composeRule.onNodeWithText("26", substring = true).performClick()
+        composeRule.onNodeWithText("28", substring = true).assertIsNotEnabled()
+
+        assertEquals(listOf(LocalDate.of(2026, 10, 26)), selected)
+    }
+
+    @Test
+    fun swipingWeekStripMovesWeeks() {
+        val moves = mutableListOf<String>()
+        setScreen(
+            MealHomeUiState(today = today.plusWeeks(1), selectedDate = today, day = day(listOf(breakfast))),
+            MealHomeActions(onPreviousWeek = { moves += "prev" }, onNextWeek = { moves += "next" }),
+        )
+
+        composeRule.onNode(weekStrip).performTouchInput { swipeRight() }
+        composeRule.onNode(weekStrip).performTouchInput { swipeLeft() }
+
+        assertEquals(listOf("prev", "next"), moves)
+    }
+
+    @Test
+    fun gaugesStartEmptyAndFillToFinalValues() {
+        composeRule.mainClock.autoAdvance = false
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast, lunch))))
+        composeRule.mainClock.advanceTimeByFrame()
+
+        assertTrue(progress(MEAL_KCAL_BAR_TAG) < 0.05f)
+        assertTrue(progress(MEAL_RING_PROTEIN_TAG) < 0.05f)
+        assertTrue(progress(MEAL_RING_CARB_TAG) < 0.05f)
+        assertTrue(progress(MEAL_RING_FAT_TAG) < 0.05f)
+
+        composeRule.mainClock.advanceTimeBy(FILL_DONE_MS)
+
+        assertEquals(1240f / 1850f, progress(MEAL_KCAL_BAR_TAG), 0.001f)
+        assertEquals(72f / 110f, progress(MEAL_RING_PROTEIN_TAG), 0.001f)
+        assertEquals(148f / 230f, progress(MEAL_RING_CARB_TAG), 0.001f)
+        assertEquals(38f / 60f, progress(MEAL_RING_FAT_TAG), 0.001f)
+    }
+
+    @Test
+    fun gaugesRefillOnNewDateAndContinueOnReload() {
+        composeRule.mainClock.autoAdvance = false
+        var state by mutableStateOf(MealHomeUiState(today = today, day = day(listOf(breakfast, lunch))))
+        composeRule.setContent { GTheme { MealHomeScreen(uiState = state, actions = MealHomeActions()) } }
+        composeRule.mainClock.advanceTimeBy(FILL_DONE_MS)
+        assertEquals(1240f / 1850f, progress(MEAL_KCAL_BAR_TAG), 0.001f)
+
+        // 같은 날짜를 다시 불러와 값만 바뀌면 0으로 돌아가지 않고 지금 값에서 이어서 움직인다
+        state = state.copy(day = day(listOf(breakfast, lunch), eaten = 1300))
+        advanceNewStateFirstFrame()
+        assertTrue(progress(MEAL_KCAL_BAR_TAG) > 0.6f)
+        composeRule.mainClock.advanceTimeBy(FILL_DONE_MS)
+        assertEquals(1300f / 1850f, progress(MEAL_KCAL_BAR_TAG), 0.001f)
+
+        // 다른 날짜의 값이 들어오면 0에서 다시 찬다
+        val yesterday = today.minusDays(1)
+        state = state.copy(selectedDate = yesterday, day = day(listOf(breakfast), date = yesterday, eaten = 1790))
+        advanceNewStateFirstFrame()
+        assertTrue(progress(MEAL_KCAL_BAR_TAG) < 0.05f)
+        composeRule.mainClock.advanceTimeBy(FILL_DONE_MS)
+        assertEquals(1790f / 1850f, progress(MEAL_KCAL_BAR_TAG), 0.001f)
+    }
+
+    @Test
+    fun loadFailureShowsErrorAndRetries() {
         var retried = 0
-        setScreen(MealHomeUiState(today = today, failure = MealHomeFailure.NETWORK), MealHomeActions(onRetry = { retried++ }))
+        setScreen(MealHomeUiState(today = today, failure = MealHomeFailure.OTHER), MealHomeActions(onRetry = { retried++ }))
 
-        composeRule.onNodeWithText(string(R.string.meal_home_network_failed)).assertExists()
-        composeRule.onNodeWithText(string(R.string.meal_home_retry)).performClick()
+        composeRule.onNodeWithText("잠깐 문제가 생겼어요").assertExists()
+        composeRule.onNodeWithText("다시 시도").performClick()
+
         assertEquals(1, retried)
     }
 
     @Test
-    fun emptyShowsMessage() {
-        setScreen(MealHomeUiState(today = today, day = DailyMeals(today, emptyList(), ZERO)))
+    fun offlineShowsM9WithLastLoadedTodayMeals() {
+        setScreen(MealHomeUiState(today = today, now = LocalTime.of(18, 0), day = day(listOf(breakfast)), isOffline = true))
 
-        composeRule.onNodeWithText(string(R.string.meal_home_empty_today)).assertExists()
-        composeRule.onNodeWithText("0kcal").assertExists()
+        composeRule.onNodeWithText("네트워크 연결을 확인해 주세요").assertExists()
+        composeRule.onNodeWithText("지하철이었나 봐요! 연결되면 제가 마저 할게요").assertDoesNotExist()
+        composeRule.onNodeWithText("오늘 기록").assertExists()
+        composeRule.onNodeWithText("그릭요거트볼", useUnmergedTree = true).assertExists()
+        // M9에는 날짜, 달력, 합계, 남은 끼니 줄, 보관 중인 사진 카드(데이터 없음)가 없다
+        composeRule.onNodeWithText("10월", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("달력").assertDoesNotExist()
+        composeRule.onNodeWithText("320", substring = true).assertExists()
+        composeRule.onNodeWithText("남았어요", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText("연결 대기").assertDoesNotExist()
     }
 
     @Test
-    fun loadingIsAnnounced() {
-        setScreen(MealHomeUiState(today = today, isLoading = true))
+    fun offlineWithoutLoadedDayShowsOnlyLabel() {
+        setScreen(MealHomeUiState(today = today, failure = MealHomeFailure.NETWORK, isOffline = true))
 
-        composeRule.onNodeWithContentDescription(string(R.string.meal_home_loading)).assertExists()
+        composeRule.onNodeWithText("오늘 기록").assertExists()
+        composeRule.onNodeWithText("잠깐 문제가 생겼어요").assertDoesNotExist()
     }
 
-    @Test
-    fun selectingDayCallsCallback() {
-        val selected = mutableListOf<LocalDate>()
-        setScreen(MealHomeUiState(today = today, isLoading = true), MealHomeActions(onDateSelected = { selected += it }))
-
-        // 오늘은 2026-10-26(월)이라 같은 주의 화요일(10-27)은 미래다
-        composeRule.onNodeWithContentDescription("10월 27일 화요일").assertIsNotEnabled()
-        composeRule.onNodeWithContentDescription(string(R.string.meal_home_next_week)).assertIsNotEnabled()
-        composeRule.onNodeWithContentDescription(string(R.string.meal_home_previous_week)).performClick()
-        composeRule.onNodeWithContentDescription("10월 26일 월요일").performClick()
-        assertEquals(listOf(today), selected)
-    }
-
-    /** 플랜 S15P31E101-255의 인수 테스트 T17. 식사 줄을 누르면 그 식사 ID로 상세를 연다 */
-    @Test
-    fun mealRowOpensDetail() {
-        val opened = mutableListOf<Long>()
-        val meals = listOf(meal(41, "BREAKFAST", LocalTime.of(8, 12), listOf("김밥"), kcal = 210))
-        setScreen(MealHomeUiState(today = today, day = DailyMeals(today, meals, ZERO)), MealHomeActions(onOpenMeal = { opened += it }))
-
-        composeRule.onNodeWithText("김밥").performClick()
-
-        assertEquals(listOf(41L), opened)
-    }
-
-    /**
-     * 플랜 S15P31E101-402의 인수 테스트 T7. 오프라인이면 "기록하기"가 사용할 수 없다고 읽히되 누름은 받는다.
-     * 누름을 받아야 ViewModel이 이유를 알릴 수 있다(REQ-MEAL-13)
-     */
-    @Test
-    fun offlineRecordButtonLooksUnavailableAndStillClickable() {
-        var recorded = 0
-        setScreen(
-            MealHomeUiState(today = today, day = DailyMeals(today, emptyList(), ZERO), isOffline = true),
-            MealHomeActions(onRecord = { recorded++ }),
-        )
-
-        val record = composeRule.onNode(hasContentDescription(string(R.string.meal_home_record)) and hasClickAction())
-        record.assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, string(R.string.meal_home_record_unavailable_state)),
-        )
-        record.performClick()
-
-        assertEquals(1, recorded)
+    private companion object {
+        /** 0.8초 + 마지막 고리의 0.16초 지연보다 넉넉히 */
+        const val FILL_DONE_MS = 1_500L
     }
 }

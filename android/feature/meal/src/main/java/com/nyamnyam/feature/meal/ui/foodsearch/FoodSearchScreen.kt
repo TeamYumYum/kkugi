@@ -1,236 +1,164 @@
 package com.nyamnyam.feature.meal.ui.foodsearch
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.tooling.preview.Preview
-import com.nyamnyam.designsystem.component.KkugiAppBar
-import com.nyamnyam.designsystem.component.KkugiBottomCta
-import com.nyamnyam.designsystem.component.KkugiBottomCtaStyle
-import com.nyamnyam.designsystem.component.KkugiButton
-import com.nyamnyam.designsystem.component.KkugiButtonVariant
-import com.nyamnyam.designsystem.component.KkugiCallout
-import com.nyamnyam.designsystem.component.KkugiCalloutTone
-import com.nyamnyam.designsystem.component.KkugiCheckboxMark
-import com.nyamnyam.designsystem.component.KkugiListHeader
-import com.nyamnyam.designsystem.component.KkugiListItem
-import com.nyamnyam.designsystem.component.KkugiSkeleton
-import com.nyamnyam.designsystem.component.KkugiTextField
-import com.nyamnyam.designsystem.theme.KkugiTheme
-import com.nyamnyam.feature.meal.R
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.nyamnyam.designsystem.g.GAppBar
+import com.nyamnyam.designsystem.g.GButton
+import com.nyamnyam.designsystem.g.GButtonSize
+import com.nyamnyam.designsystem.g.GButtonTone
+import com.nyamnyam.designsystem.g.GErrorState
+import com.nyamnyam.designsystem.g.GIcon
+import com.nyamnyam.designsystem.g.GListCard
+import com.nyamnyam.designsystem.g.GLoadingState
+import com.nyamnyam.designsystem.g.GText
+import com.nyamnyam.designsystem.g.GTextField
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.data.model.Food
-import java.math.BigDecimal
-import java.math.RoundingMode
+import com.nyamnyam.feature.meal.ui.mealentry.formatKcal
 
-/** [FoodSearchScreen]의 콜백 묶음 */
-data class FoodSearchActions(
-    val onBack: () -> Unit = {},
-    val onKeywordChanged: (String) -> Unit = {},
-    val onFoodToggled: (Food) -> Unit = {},
-    val onLoadMore: () -> Unit = {},
-    val onRetry: () -> Unit = {},
-    val onContinue: () -> Unit = {},
-    val onDirectEntry: () -> Unit = {},
-)
+/** `.bd`의 위 여백 6 */
+private val BodyTopPadding = 6.dp
+
+/** 지금 음식 표시 `check` 18 */
+private val CheckSize = 18.dp
+
+/** 계약에 1인분 중량이 없어 결과의 아래 줄과 kcal은 100g 기준이다 */
+private const val RESULT_AMOUNT = "100g"
 
 /**
- * 음식 검색·선택 화면(와이어프레임 `meal-search`). 상태와 콜백만 받는 무상태 화면이다(규칙 screen-no-viewmodel-param).
- * 줄을 누르면 담기와 빼기가 바뀌고, 담은 음식은 아래에 개수와 이름으로 보인다. 양 입력과 저장은 다음 단계가 맡는다.
+ * M5 다른 음식 찾기. 상단 바와 제목, 검색 입력, `검색 결과 N개`, 결과 카드, `결과 더 보기`.
+ * 행을 누르면 곧바로 그 음식 하나를 고른다. 바꾸기 모드는 [currentFoodId]와 같은 음식에 `check`를 붙인다.
+ * 사용: `FoodSearchScreen(title = "음식 바꾸기"(바꾸기) 또는 "다른 음식 찾기"(담기), uiState, currentFoodId, onBack, onKeywordChanged,
+ * onFoodPicked, onLoadMore, onRetry)`. 상태는 [FoodSearchViewModel]이 만든다.
  */
 @Composable
-fun FoodSearchScreen(
+internal fun FoodSearchScreen(
+    title: String,
     uiState: FoodSearchUiState,
-    actions: FoodSearchActions,
+    onBack: () -> Unit,
+    onKeywordChanged: (String) -> Unit,
+    onFoodPicked: (Food) -> Unit,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    currentFoodId: Long? = null,
 ) {
-    val spacing = KkugiTheme.spacing
-    Column(modifier = modifier.fillMaxSize().imePadding()) {
-        KkugiAppBar(title = stringResource(R.string.food_search_title), onBack = actions.onBack)
-        KkugiTextField(
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(GTheme.colors.background)
+            .verticalScroll(rememberScrollState())
+            .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = BodyTopPadding, bottom = GTheme.spacing.large),
+        verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
+    ) {
+        GAppBar(title = title, onBack = onBack)
+        GTextField(
             value = uiState.keyword,
-            onValueChange = actions.onKeywordChanged,
-            label = stringResource(R.string.food_search_label),
-            placeholder = stringResource(R.string.food_search_placeholder),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.globalGutter),
+            onValueChange = onKeywordChanged,
+            label = "음식 이름",
+            modifier = Modifier.focusRequester(focus),
+            labelVisible = false,
+            leadingIcon = "search",
+            onClear = { onKeywordChanged("") },
         )
-        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            val failure = uiState.failure
-            when {
-                failure != null && failure.page == 0 -> item { FailureNotice(failure, actions.onRetry) }
-                uiState.isLoading -> item { LoadingNotice() }
-                uiState.searchedKeyword == null -> item { Guide(stringResource(R.string.food_search_hint)) }
-                uiState.foods.isEmpty() -> item { Guide(stringResource(R.string.food_search_no_results, uiState.searchedKeyword)) }
-                else -> results(uiState, actions)
-            }
-            item {
-                KkugiButton(
-                    text = stringResource(R.string.food_search_direct_entry),
-                    onClick = actions.onDirectEntry,
-                    variant = KkugiButtonVariant.NeutralWeak,
-                    modifier = Modifier.fillMaxWidth().padding(spacing.globalGutter),
-                )
-            }
-        }
-        if (uiState.selectedFoods.isNotEmpty()) {
-            KkugiBottomCta(style = KkugiBottomCtaStyle.Line) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.food_search_selected_count, uiState.selectedFoods.size),
-                        style = KkugiTheme.typography.t5,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = uiState.selectedFoods.joinToString(", ") { it.name },
-                        style = KkugiTheme.typography.t4,
-                        color = KkugiTheme.colors.fgNeutralMuted,
-                    )
-                }
-                KkugiButton(
-                    text = stringResource(R.string.food_search_continue),
-                    onClick = actions.onContinue,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-private fun LazyListScope.results(
-    uiState: FoodSearchUiState,
-    actions: FoodSearchActions,
-) {
-    item { KkugiListHeader(text = stringResource(R.string.food_search_result_count, uiState.totalCount)) }
-    items(uiState.foods, key = { it.id }) { food ->
-        val selected = uiState.isSelected(food)
-        KkugiListItem(
-            title = food.name,
-            detail = stringResource(R.string.food_search_kcal_per_100g, food.kcalPer100g.toKcalText()),
-            checked = selected,
-            role = Role.Checkbox,
-            onClick = { actions.onFoodToggled(food) },
-            suffix = { KkugiCheckboxMark(checked = selected) },
-        )
-    }
-    item {
+        if (uiState.keyword.isBlank()) return@Column
         val failure = uiState.failure
         when {
-            uiState.isLoadingMore -> Guide(stringResource(R.string.food_search_loading_more))
-            failure != null -> FailureNotice(failure, actions.onRetry)
-            uiState.hasMore ->
-                KkugiButton(
-                    text = stringResource(R.string.food_search_load_more),
-                    onClick = actions.onLoadMore,
-                    variant = KkugiButtonVariant.NeutralWeak,
-                    modifier = Modifier.fillMaxWidth().padding(KkugiTheme.spacing.globalGutter),
-                )
+            uiState.isLoading -> GLoadingState(message = null)
+            failure != null && failure.page == 0 -> SearchError(failure, onRetry)
+            uiState.searchedKeyword != null -> {
+                GText("검색 결과 ${uiState.totalCount}개", style = GTheme.typography.lbl, color = GTheme.colors.muted)
+                if (uiState.foods.isNotEmpty()) {
+                    ResultCard(uiState.foods, uiState.searchedKeyword, currentFoodId, onFoodPicked)
+                }
+                when {
+                    failure != null -> SearchError(failure, onRetry)
+                    uiState.isLoadingMore -> GLoadingState(message = null)
+                    uiState.hasMore ->
+                        GButton(
+                            "결과 더 보기",
+                            onLoadMore,
+                            Modifier.fillMaxWidth(),
+                            tone = GButtonTone.Neutral,
+                            size = GButtonSize.Small,
+                        )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun FailureNotice(
+private fun ResultCard(
+    foods: List<Food>,
+    keyword: String,
+    currentFoodId: Long?,
+    onFoodPicked: (Food) -> Unit,
+) {
+    val colors = GTheme.colors
+    val type = GTheme.typography
+    val nameStyle = type.option.copy(fontWeight = FontWeight.Bold)
+    GListCard(Modifier.fillMaxWidth()) {
+        foods.forEach { food ->
+            item(onClick = { onFoodPicked(food) }) {
+                Column(Modifier.weight(1f)) {
+                    Text(highlighted(food.name, keyword, colors.primaryInk), style = nameStyle, color = colors.text)
+                    GText(RESULT_AMOUNT, style = type.small, color = colors.muted)
+                }
+                GText(formatKcal(food.kcalPer100g), color = colors.muted)
+                if (food.id == currentFoodId) GIcon("check", "지금 음식", tint = colors.primary, size = CheckSize)
+            }
+        }
+    }
+}
+
+/** E2 모양의 오류. 첫 페이지 실패는 결과 자리에, 다음 페이지 실패는 결과 아래에 둔다 */
+@Composable
+private fun SearchError(
     failure: FoodSearchFailure,
     onRetry: () -> Unit,
 ) {
-    val spacing = KkugiTheme.spacing
-    Column(
-        modifier = Modifier.padding(spacing.globalGutter),
-        verticalArrangement = Arrangement.spacedBy(spacing.x3),
-    ) {
-        KkugiCallout(
-            text =
-                stringResource(
-                    when (failure.reason) {
-                        FoodSearchFailureReason.NETWORK -> R.string.food_search_network_failed
-                        FoodSearchFailureReason.OTHER -> R.string.food_search_failed
-                    },
-                ),
-            tone = KkugiCalloutTone.Warning,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        KkugiButton(
-            text = stringResource(R.string.food_search_retry),
-            onClick = onRetry,
-            variant = KkugiButtonVariant.NeutralWeak,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    val message =
+        when (failure.reason) {
+            FoodSearchFailureReason.NETWORK -> "인터넷 연결을 확인한 뒤 다시 시도해 주세요."
+            FoodSearchFailureReason.OTHER -> "잠시 뒤에 다시 시도해 주세요."
+        }
+    GErrorState(onRetry = onRetry, message = message)
 }
 
-@Composable
-private fun LoadingNotice() {
-    val spacing = KkugiTheme.spacing
-    Column(
-        modifier = Modifier.padding(spacing.globalGutter),
-        verticalArrangement = Arrangement.spacedBy(spacing.x3),
-    ) {
-        Text(text = stringResource(R.string.food_search_loading), style = KkugiTheme.typography.t5)
-        repeat(3) { KkugiSkeleton(modifier = Modifier.fillMaxWidth().height(spacing.x12)) }
-    }
-}
-
-@Composable
-private fun Guide(text: String) {
-    Text(
-        text = text,
-        style = KkugiTheme.typography.t5,
-        color = KkugiTheme.colors.fgNeutralMuted,
-        modifier = Modifier.padding(KkugiTheme.spacing.globalGutter).semantics { liveRegion = LiveRegionMode.Polite },
-    )
-}
-
-/** 칼로리는 정수로 반올림해 보인다(0.5는 올린다, Q-MEAL-19) */
-private fun BigDecimal.toKcalText(): String = setScale(0, RoundingMode.HALF_UP).toPlainString()
-
-@Preview(showBackground = true)
-@Composable
-private fun FoodSearchResultsPreview() {
-    val foods =
-        listOf(
-            Food(1, "김밥", BigDecimal("140.0"), BigDecimal("19.98"), BigDecimal("4.84"), BigDecimal("4.55")),
-            Food(2, "김치찌개", BigDecimal("45.5"), BigDecimal("3.1"), BigDecimal("3.4"), BigDecimal("2.2")),
-        )
-    KkugiTheme {
-        FoodSearchScreen(
-            uiState =
-                FoodSearchUiState(
-                    keyword = "김",
-                    searchedKeyword = "김",
-                    foods = foods,
-                    totalCount = 24,
-                    selectedFoods = foods.take(1),
-                ),
-            actions = FoodSearchActions(),
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun FoodSearchNetworkFailurePreview() {
-    KkugiTheme {
-        FoodSearchScreen(
-            uiState = FoodSearchUiState(keyword = "김", failure = FoodSearchFailure(FoodSearchFailureReason.NETWORK, page = 0)),
-            actions = FoodSearchActions(),
-        )
+/** HTML처럼 검색어와 같은 첫 부분만 진한 파랑으로 칠한다 */
+internal fun highlighted(
+    name: String,
+    keyword: String,
+    color: Color,
+): AnnotatedString {
+    val start = if (keyword.isBlank()) -1 else name.indexOf(keyword, ignoreCase = true)
+    if (start < 0) return AnnotatedString(name)
+    return buildAnnotatedString {
+        append(name.substring(0, start))
+        withStyle(SpanStyle(color = color)) { append(name.substring(start, start + keyword.length)) }
+        append(name.substring(start + keyword.length))
     }
 }

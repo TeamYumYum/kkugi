@@ -1,170 +1,166 @@
 package com.nyamnyam.feature.meal.ui.mealphoto
 
-import android.os.Looper
+import android.app.Activity
+import android.content.Intent
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
-import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
-import com.nyamnyam.designsystem.theme.KkugiTheme
-import com.nyamnyam.feature.meal.R
+import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.meal.data.FakeFoodSearchRepository
 import com.nyamnyam.feature.meal.data.FakeMealPhotoRepository
+import com.nyamnyam.feature.meal.data.MealPhotoProblem
 import com.nyamnyam.feature.meal.data.MealPhotoRecognition
-import com.nyamnyam.feature.meal.data.RecognizedFood
 import com.nyamnyam.feature.meal.data.model.FoodPage
-import com.nyamnyam.feature.meal.data.model.Nutrition
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchViewModel
 import com.nyamnyam.feature.meal.ui.mealedit.TestClock
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.math.BigDecimal
-import java.time.Duration
 import java.time.LocalDateTime
 
 /**
- * Route가 사진·확인·검색 ViewModel을 잇는 부분(S15P31E101-262 리뷰 F1·F2). 서버가 지금 인식 실패만 돌려주어
- * 실기기에서 확인할 수 없는 후보 바꾸기와, 검색 선택이 남아 바꾸기가 더하기로 바뀌는 경우를 실제 ViewModel로 확인한다.
+ * 촬영 흐름: 들어오면 곧바로 시스템 카메라를 열고, 찍으면 M2 인식 중을 거쳐 확인 화면으로 넘긴다.
+ * 카메라 결과는 Robolectric이 기록한 카메라 인텐트에 결과를 돌려주어 실제 런처 경로로 확인한다.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h2400dp")
+@Config(qualifiers = "w360dp-h800dp")
 class MealPhotoRouteTest {
     @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private val zero = Nutrition(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)
-    private val rice =
-        RecognizedFood(
-            1,
-            1203,
-            "쌀밥",
-            210,
-            Nutrition(BigDecimal("273"), BigDecimal("59.0"), BigDecimal("5.3"), BigDecimal("0.6")),
-            Nutrition(BigDecimal("130"), BigDecimal("28.1"), BigDecimal("2.5"), BigDecimal("0.3")),
-        )
-    private val stew = RecognizedFood(2, null, "돼지고기김치찌개", 0, zero, zero)
     private val photoRepository = FakeMealPhotoRepository()
-    private val saveRepository = MealPhotoConfirmViewModelTest.FakeSaveRepository()
-    private val searchRepository =
-        FakeFoodSearchRepository { _, page ->
-            FoodPage(listOf(FakeFoodSearchRepository.food(55, "현미밥"), FakeFoodSearchRepository.food(7, "김밥")), page, 2)
-        }
-    private val confirmViewModel = MealPhotoConfirmViewModel(saveRepository, TestClock(LocalDateTime.of(2026, 10, 27, 12, 30)))
-    private val searchViewModel = FoodSearchViewModel(searchRepository)
+    private val photoViewModel = MealPhotoViewModel(photoRepository, SavedStateHandle())
+    private val confirmViewModel =
+        MealPhotoConfirmViewModel(MealPhotoConfirmViewModelTest.FakeSaveRepository(), TestClock(LocalDateTime.of(2026, 10, 27, 12, 30)))
+    private val searchViewModel = FoodSearchViewModel(FakeFoodSearchRepository { _, page -> FoodPage(emptyList(), page, 0) })
     private var backs = 0
-    private var saved = 0
 
-    private fun showRecognized() {
-        val photoViewModel = MealPhotoViewModel(photoRepository, SavedStateHandle())
-        photoRepository.recognizeResults += { MealPhotoRecognition(42, recognized = true, foods = listOf(rice, stew)) }
+    private fun show() {
         composeRule.setContent {
-            KkugiTheme {
-                MealPhotoRoute(
-                    onBack = { backs++ },
-                    onSaved = { saved++ },
-                    viewModel = photoViewModel,
-                    confirmViewModel = confirmViewModel,
-                    foodSearchViewModel = searchViewModel,
-                )
-            }
+            MealPhotoRoute(
+                onBack = { backs++ },
+                onSaved = {},
+                viewModel = photoViewModel,
+                confirmViewModel = confirmViewModel,
+                foodSearchViewModel = searchViewModel,
+            )
         }
-        photoViewModel.onPhotoPicked("content://picked/1")
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText(text(R.string.meal_photo_send)).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText(text(R.string.meal_photo_confirm_title)).assertExists()
-    }
-
-    /** 검색은 입력이 멈춘 뒤 읽으므로 메인 루퍼의 시간을 넘긴다 */
-    private fun search(keyword: String) {
-        searchViewModel.onKeywordChanged(keyword)
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
         composeRule.waitForIdle()
     }
 
-    private fun pressBack() {
-        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+    /** 이번에 연 카메라 인텐트. 없으면 null */
+    private fun nextCamera(): Intent? =
+        shadowOf(composeRule.activity).nextStartedActivityForResult?.intent?.also {
+            assertEquals(MediaStore.ACTION_IMAGE_CAPTURE, it.action)
+        }
+
+    private fun returnFromCamera(
+        camera: Intent,
+        taken: Boolean,
+    ) {
+        composeRule.runOnUiThread {
+            shadowOf(composeRule.activity).receiveResult(camera, if (taken) Activity.RESULT_OK else Activity.RESULT_CANCELED, null)
+        }
         composeRule.waitForIdle()
-    }
-
-    @Test
-    fun replacingCandidateKeepsRankEvenAfterAbandonedAddSearch() {
-        showRecognized()
-
-        // 더하려고 음식을 골랐다가 뒤로 닫는다. 이 선택은 남지 않아야 한다
-        composeRule.onNodeWithText(text(R.string.meal_photo_confirm_search)).performClick()
-        search("밥")
-        composeRule.onNodeWithText("현미밥").performClick()
-        composeRule.onNodeWithText(text(R.string.food_search_continue)).assertExists()
-        pressBack()
-        composeRule.onNodeWithText(text(R.string.meal_photo_confirm_title)).assertExists()
-        assertEquals(2, confirmViewModel.uiState.value.foods.size)
-        assertEquals("닫으면 고른 음식을 비운다", emptyList<Any>(), searchViewModel.uiState.value.selectedFoods)
-
-        // 쌀밥 후보를 바꾼다. 바꾸기 검색에는 담기 표시와 "계속"이 없고, 누르면 바로 바뀐다
-        composeRule.onAllNodesWithText("바꾸기")[0].performClick()
-        search("현미")
-        composeRule.onAllNodesWithText(text(R.string.food_search_continue)).assertCountEquals(0)
-        composeRule.onNodeWithText("현미밥").performClick()
-
-        val foods = confirmViewModel.uiState.value.foods
-        assertEquals(listOf("현미밥", "돼지고기김치찌개"), foods.map { it.name })
-        assertEquals(listOf(1, 2), foods.map { it.candidateRank })
-        assertEquals(55L, foods[0].catalogId)
-        composeRule.onNodeWithText(text(R.string.meal_photo_confirm_title)).assertExists()
     }
 
     @Test
-    fun addedFoodsComeWithoutRankAndSaveLeadsToMealTab() {
-        showRecognized()
+    fun entryOpensCameraOnceAndCancelLeaves() {
+        show()
 
-        composeRule.onNodeWithText(text(R.string.meal_photo_confirm_search)).performClick()
-        search("김")
-        composeRule.onNodeWithText("김밥").performClick()
-        composeRule.onNodeWithText(text(R.string.food_search_continue)).performClick()
-        composeRule.onNodeWithText(text(R.string.meal_photo_confirm_save)).performClick()
-        composeRule.waitForIdle()
+        val camera = nextCamera()!!
+        assertNull("카메라가 열려 있으면 다시 열지 않는다", nextCamera())
+        returnFromCamera(camera, taken = false)
 
-        val input = saveRepository.inputs.single()
-        assertEquals(42L, input.photoRecognitionId)
-        assertEquals(listOf(1, 2, null), input.items.map { it.candidateRank })
-        assertEquals(7L, input.items[2].foodId)
-        composeRule.onNodeWithText("점심 기록 완료!").assertExists()
-        // 완료 화면의 뒤로 가기와 확인 모두 식단 탭으로 보낸다
-        pressBack()
-        composeRule.onNodeWithText("확인").performClick()
-        assertEquals(2, saved)
-        assertEquals(0, backs)
-    }
-
-    @Test
-    fun backAsksBeforeLeavingAndSearchBackOnlyClosesSearch() {
-        showRecognized()
-
-        composeRule.onNodeWithText(text(R.string.meal_photo_confirm_search)).performClick()
-        pressBack()
-        composeRule.onNodeWithText(text(R.string.meal_photo_confirm_title)).assertExists()
-        assertFalse(confirmViewModel.uiState.value.isSearching)
-
-        pressBack()
-        composeRule.onNodeWithText(text(R.string.meal_photo_discard_dismiss)).performClick()
-        assertEquals(0, backs)
-        pressBack()
-        composeRule.onNodeWithText(text(R.string.meal_photo_discard_confirm)).performClick()
         assertEquals(1, backs)
-        assertEquals(0, saved)
-        assertEquals(0, saveRepository.inputs.size)
+        assertEquals(listOf("content://test/meal_photo/capture-1.jpg"), photoRepository.discarded)
+        assertEquals(0, photoRepository.loaded.size)
     }
 
-    private fun text(
-        @StringRes id: Int,
-    ): String = composeRule.activity.getString(id)
+    @Test
+    fun captureShowsRecognizingThenHandsOverResult() {
+        val gate = CompletableDeferred<Unit>().also { photoRepository.recognizeGate = it }
+        photoRepository.recognizeResults += { MealPhotoRecognition(42, recognized = false, foods = emptyList()) }
+        show()
+
+        returnFromCamera(nextCamera()!!, taken = true)
+        composeRule.onNodeWithText("꾸기가 음식을\n살펴보는 중이에요").assertExists()
+        assertEquals("보내기 단계 없이 바로 보낸다", 1, photoRepository.recognized.size)
+
+        gate.complete(Unit)
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("꾸기가 음식을\n살펴보는 중이에요").assertCountEquals(0)
+        assertEquals(MealPhotoStatus.NOT_RECOGNIZED, photoViewModel.uiState.value.status)
+        assertNull("결과가 온 뒤에는 카메라를 열지 않는다", nextCamera())
+        assertEquals(0, backs)
+    }
+
+    @Test
+    fun closingWhileRecognizingLeaves() {
+        photoRepository.recognizeGate = CompletableDeferred()
+        show()
+        returnFromCamera(nextCamera()!!, taken = true)
+
+        composeRule.onNodeWithContentDescription("닫기").performClick()
+
+        assertEquals(1, backs)
+    }
+
+    @Test
+    fun sendFailureRetriesSamePhotoAndRetakeReopensCamera() {
+        photoRepository.recognizeResults += { throw ApiException(status = null, code = ApiException.NETWORK) }
+        photoRepository.recognizeResults += { throw ApiException(status = 500, code = "INTERNAL_ERROR") }
+        show()
+        returnFromCamera(nextCamera()!!, taken = true)
+
+        composeRule.onNodeWithText("잠깐 문제가 생겼어요").assertExists()
+        composeRule.onNodeWithText("다시 시도").performClick()
+        composeRule.waitForIdle()
+        assertEquals(2, photoRepository.recognized.size)
+        assertSame("같은 사진으로 다시 보낸다", photoRepository.recognized[0], photoRepository.recognized[1])
+        composeRule.onNodeWithText("잠깐 문제가 생겼어요").assertExists()
+
+        composeRule.onNodeWithText("다시 찍기").performClick()
+        composeRule.waitForIdle()
+        val again = nextCamera()!!
+        returnFromCamera(again, taken = false)
+        assertEquals("다시 찍기에서 카메라를 취소하면 떠난다", 1, backs)
+    }
+
+    @Test
+    fun photoProblemOffersRetakeAndClose() {
+        photoRepository.loadProblems["content://test/meal_photo/capture-1.jpg"] = MealPhotoProblem.TOO_LARGE
+        show()
+        returnFromCamera(nextCamera()!!, taken = true)
+
+        composeRule.onNodeWithText("잠깐 문제가 생겼어요").assertExists()
+        composeRule.onAllNodesWithText("다시 시도").assertCountEquals(0)
+        composeRule.onNodeWithText("다시 찍기").performClick()
+        composeRule.waitForIdle()
+        nextCamera()!!
+    }
+
+    @Test
+    fun unavailableCameraShowsCloseOnly() {
+        show()
+        nextCamera()!!
+        composeRule.runOnUiThread { photoViewModel.onCameraUnavailable() }
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithText("다시 찍기").assertCountEquals(0)
+        composeRule.onNodeWithText("닫기").performClick()
+        assertEquals(1, backs)
+    }
 }

@@ -26,15 +26,18 @@ data class MealDetailUiState(
     /** 식사한 한국 날짜가 오늘인지. 지난 날짜의 식사는 볼 수만 있다 */
     val isTodayMeal: Boolean get() = detail?.eatenAt?.toLocalDate() == today
 
-    /** 수정·삭제를 누를 수 있는지. 오늘 식사이고, 다시 불러오는 중이 아니며, 연결이 끊기지 않았을 때다(D7) */
-    val canChange: Boolean get() = detail != null && isTodayMeal && !isLoading && !offline
+    /** 고치기를 켜고 휴지통을 보일지. 오늘 식사이고 연결이 끊기지 않았을 때다(D7). 다시 불러오는 중에도 모양은 그대로 둔다 */
+    val isEditable: Boolean get() = detail != null && isTodayMeal && !offline
+
+    /** 수정·삭제를 누를 수 있는지. [isEditable]이고 다시 불러오는 중이 아닐 때다(D7) */
+    val canChange: Boolean get() = isEditable && !isLoading
 }
 
 /** 사진 바이트를 받는 상태. 사진 없는 식사는 [None]이다 */
 sealed interface MealPhotoState {
     data object None : MealPhotoState
 
-    /** 사진은 있지만 주소가 없는 옛 사진(S3로 옮기기 전, `photoUrl` null)이다. 요청하지 않고 안내만 보인다(S15P31E101-388 D4) */
+    /** 사진은 있지만 주소가 없는 옛 사진(S3로 옮기기 전, `photoUrl` null)이다. 요청하지 않고 모눈 바탕만 보인다(S15P31E101-388 D4) */
     data object Preparing : MealPhotoState
 
     data object Loading : MealPhotoState
@@ -50,11 +53,3 @@ sealed interface MealPhotoState {
 
 /** 불러오기 실패 이유. 연결 실패(`ApiException.NETWORK`)만 따로 안내한다 */
 enum class MealDetailFailure { NETWORK, OTHER }
-
-/** 화면이 한 번만 처리하는 일. [MealDetailViewModel.events]로 나간다 */
-sealed interface MealDetailEvent {
-    /** 보이는 상세를 다시 부르다 실패했다. 상세는 그대로 두고 스낵바와 다시 시도로 알린다 */
-    data class RefreshFailed(
-        val reason: MealDetailFailure,
-    ) : MealDetailEvent
-}

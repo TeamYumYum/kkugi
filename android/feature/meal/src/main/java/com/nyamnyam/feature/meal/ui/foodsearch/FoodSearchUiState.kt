@@ -3,13 +3,12 @@ package com.nyamnyam.feature.meal.ui.foodsearch
 import com.nyamnyam.feature.meal.data.model.Food
 
 /**
- * [FoodSearchScreen]이 그리는 불변 상태.
+ * [FoodSearchScreen](M5 다른 음식 찾기)이 그리는 불변 상태.
  *
  * @property keyword 입력창의 글자 그대로
  * @property searchedKeyword [foods]를 찾은 검색어. 아직 결과를 받지 않았으면 null
  * @property isLoading 첫 페이지를 읽는 중
  * @property isLoadingMore 다음 페이지를 읽는 중
- * @property selectedFoods 담은 음식. 검색어가 바뀌어도 유지한다(Q-MEAL-16)
  */
 data class FoodSearchUiState(
     val keyword: String = "",
@@ -19,11 +18,8 @@ data class FoodSearchUiState(
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
     val failure: FoodSearchFailure? = null,
-    val selectedFoods: List<Food> = emptyList(),
 ) {
     val hasMore: Boolean get() = foods.size < totalCount
-
-    fun isSelected(food: Food): Boolean = selectedFoods.any { it.id == food.id }
 }
 
 /**

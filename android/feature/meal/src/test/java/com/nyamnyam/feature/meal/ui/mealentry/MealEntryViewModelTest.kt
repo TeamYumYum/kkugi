@@ -4,181 +4,214 @@ import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.meal.data.MealSaveInput
 import com.nyamnyam.feature.meal.data.MealSaveRepository
 import com.nyamnyam.feature.meal.data.SavedMeal
+import com.nyamnyam.feature.meal.data.model.Food
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MealEntryViewModelTest {
     private val gimbap =
         MealEntryFood("catalog:1", 1, "김밥", MealNutrition(BigDecimal("140"), BigDecimal("20"), BigDecimal("5"), BigDecimal("4")))
-    private val soup =
-        MealEntryFood("catalog:2", 2, "국", MealNutrition(BigDecimal("50"), BigDecimal("3"), BigDecimal("4"), BigDecimal("2")))
+    private val soup = Food(2, "국", BigDecimal("50"), BigDecimal("3"), BigDecimal("4"), BigDecimal("2"))
+    private val ramen = Food(3, "라면", BigDecimal("450"), BigDecimal("60"), BigDecimal("10"), BigDecimal("16"))
 
-    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun mainTest(block: suspend TestScope.() -> Unit) =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                block()
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
     @Test
     fun startsWithPrefilledFood() =
-        runTest {
-            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-            try {
-                val repository = FakeSaveRepository()
-                val viewModel = MealEntryViewModel(repository)
-                viewModel.setInitialFood(gimbap, 250)
-                assertEquals(listOf(gimbap.copy(gramsInput = "250")), viewModel.uiState.value.foods)
-                assertEquals(BigDecimal("350"), viewModel.uiState.value.totalNutrition.kcal)
-                viewModel.onGramsChanged(gimbap.key, "300")
-                viewModel.setInitialFood(gimbap, 250)
-                assertEquals(
-                    "300",
-                    viewModel.uiState.value.foods
-                        .single()
-                        .gramsInput,
-                )
-                viewModel.onGramsChanged(gimbap.key, "250")
-                viewModel.save()
-                advanceUntilIdle()
-                assertEquals(
-                    1L,
-                    repository.inputs
-                        .single()
-                        .items
-                        .single()
-                        .foodId,
-                )
-                assertEquals(
-                    250,
-                    repository.inputs
-                        .single()
-                        .items
-                        .single()
-                        .grams,
-                )
-                assertTrue(viewModel.uiState.value.savedMeal != null)
-            } finally {
-                Dispatchers.resetMain()
-            }
+        mainTest {
+            val repository = FakeSaveRepository()
+            val viewModel = MealEntryViewModel(repository)
+            viewModel.setInitialFood(gimbap, 250)
+            assertEquals(listOf(gimbap.copy(gramsInput = "250")), viewModel.uiState.value.foods)
+            assertEquals(BigDecimal("350"), viewModel.uiState.value.totalNutrition.kcal)
+            viewModel.onGramsChanged(gimbap.key, "300")
+            viewModel.setInitialFood(gimbap, 250)
+            assertEquals(
+                "300",
+                viewModel.uiState.value.foods
+                    .single()
+                    .gramsInput,
+            )
+            viewModel.onGramsChanged(gimbap.key, "250")
+            viewModel.save()
+            advanceUntilIdle()
+            val item =
+                repository.inputs
+                    .single()
+                    .items
+                    .single()
+            assertEquals(1L, item.foodId)
+            assertEquals(250, item.grams)
+            assertNotNull(viewModel.uiState.value.savedMeal)
         }
 
     @Test
-    fun selectedFoodsAndDirectEntryKeepTheirKinds() {
+    fun searchAddsAndReplacesFoods() {
         val viewModel = MealEntryViewModel(FakeSaveRepository())
-        viewModel.setCatalogFoods(listOf(gimbap, soup))
-        viewModel.onGramsChanged(gimbap.key, "150")
-        viewModel.onDirectNameChanged("  집 반찬  ")
-        viewModel.onDirectFoodAdded()
+        viewModel.setInitialFood(gimbap, 250)
 
-        val state = viewModel.uiState.value
-        assertEquals(listOf("김밥", "국", "집 반찬"), state.foods.map { it.name })
-        assertEquals("150", state.foods.first().gramsInput)
-        assertNull(state.foods.last().gramsInput)
-        assertEquals(MealNutrition.ZERO, state.foods.last().nutrition)
-        assertEquals("", state.directNameInput)
-        viewModel.onDirectNameChanged("가".repeat(51))
-        assertEquals(50, viewModel.uiState.value.directNameInput.length)
-        viewModel.onFoodRemoved(state.foods.last().key)
-        assertEquals(2, viewModel.uiState.value.foods.size)
+        viewModel.onSearchOpened()
+        assertTrue(viewModel.uiState.value.isSearching)
+        viewModel.onFoodAdded(soup)
+        assertFalse(viewModel.uiState.value.isSearching)
+        viewModel.onSearchOpened()
+        viewModel.onFoodAdded(soup)
+        assertEquals(
+            "이미 담긴 음식은 다시 더하지 않는다",
+            listOf("김밥", "국"),
+            viewModel.uiState.value.foods
+                .map { it.name },
+        )
+        assertEquals(
+            "100",
+            viewModel.uiState.value.foods
+                .last()
+                .gramsInput,
+        )
+
+        viewModel.onReplaceRequested(gimbap.key)
+        assertEquals(gimbap.key, viewModel.uiState.value.replacingKey)
+        viewModel.onFoodReplaced(ramen)
+        val replaced =
+            viewModel.uiState.value.foods
+                .first()
+        assertEquals(3L, replaced.catalogId)
+        assertEquals("라면", replaced.name)
+        assertEquals("먹은 양은 지킨다", "250", replaced.gramsInput)
+        assertNull(viewModel.uiState.value.replacingKey)
+
+        viewModel.onFoodRemoved(replaced.key)
+        assertEquals(
+            listOf("국"),
+            viewModel.uiState.value.foods
+                .map { it.name },
+        )
     }
 
     @Test
-    fun returningFromSearchKeepsEditsAndAppliesSelectionChanges() {
+    fun backClosesSearchFirst() {
         val viewModel = MealEntryViewModel(FakeSaveRepository())
-        viewModel.setCatalogFoods(listOf(gimbap, soup))
-        viewModel.onGramsChanged(gimbap.key, "250")
-        viewModel.onMealTypeChanged(MealType.SNACK)
-        val time = viewModel.uiState.value.timeInput
-        viewModel.setCatalogFoods(listOf(gimbap))
+        viewModel.setInitialFood(gimbap, 250)
+        viewModel.onSearchOpened()
 
-        val state = viewModel.uiState.value
-        assertEquals(listOf("김밥"), state.foods.map { it.name })
-        assertEquals("250", state.foods.single().gramsInput)
-        assertEquals(MealType.SNACK, state.mealType)
-        assertEquals(time, state.timeInput)
+        assertFalse(viewModel.onBackRequested())
+        assertFalse(viewModel.uiState.value.isSearching)
+        assertTrue("묻지 않고 바로 떠난다", viewModel.onBackRequested())
     }
 
     @Test
-    fun invalidGramsBlockReadyDraft() {
-        val viewModel = MealEntryViewModel(FakeSaveRepository())
-        viewModel.setCatalogFoods(listOf(gimbap))
+    fun invalidDraftShowsReasonWithoutSending() {
+        val repository = FakeSaveRepository()
+        val viewModel = MealEntryViewModel(repository)
+        viewModel.save()
+        assertEquals("음식을 한 개 이상 담아 주세요.", viewModel.uiState.value.saveError)
+
+        viewModel.setInitialFood(gimbap, 250)
         viewModel.onGramsChanged(gimbap.key, "5001")
-        assertNull(viewModel.readyDraft())
+        viewModel.save()
         assertTrue(viewModel.uiState.value.showErrors)
+        assertTrue(viewModel.uiState.value.hasInvalidGrams)
+        assertEquals("먹은 양을 1g에서 5,000g 사이로 정해 주세요.", viewModel.uiState.value.saveError)
         viewModel.onGramsChanged(gimbap.key, "1")
         assertFalse(viewModel.uiState.value.hasInvalidGrams)
+        assertTrue(repository.inputs.isEmpty())
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun saveRetryAndCompletion() =
-        runTest {
-            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-            try {
-                val repository = FakeSaveRepository(failFirst = true)
-                val viewModel = MealEntryViewModel(repository)
-                viewModel.onDirectNameChanged("집 반찬")
-                viewModel.save()
-                advanceUntilIdle()
-                assertEquals(1, repository.inputs.size)
-                assertNull(viewModel.uiState.value.savedMeal)
-                assertTrue(viewModel.uiState.value.saveError != null)
-                assertEquals(
-                    "집 반찬",
-                    viewModel.uiState.value.foods
-                        .single()
-                        .name,
-                )
+        mainTest {
+            val repository = FakeSaveRepository(failFirst = true)
+            val viewModel = MealEntryViewModel(repository)
+            viewModel.setInitialFood(gimbap, 250)
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(1, repository.inputs.size)
+            assertNull(viewModel.uiState.value.savedMeal)
+            assertEquals("인터넷 연결을 확인한 뒤 다시 시도해 주세요.", viewModel.uiState.value.saveError)
+            assertEquals(
+                "김밥",
+                viewModel.uiState.value.foods
+                    .single()
+                    .name,
+            )
 
-                viewModel.save()
-                advanceUntilIdle()
-                assertEquals(2, repository.inputs.size)
-                assertEquals(repository.inputs[0].clientUuid, repository.inputs[1].clientUuid)
-                assertEquals(repository.inputs[0].clientRevision, repository.inputs[1].clientRevision)
-                assertEquals(
-                    42L,
-                    viewModel.uiState.value.savedMeal
-                        ?.id,
-                )
-            } finally {
-                Dispatchers.resetMain()
-            }
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(2, repository.inputs.size)
+            assertEquals(repository.inputs[0].clientUuid, repository.inputs[1].clientUuid)
+            assertEquals(repository.inputs[0].clientRevision, repository.inputs[1].clientRevision)
+            assertEquals(
+                42L,
+                viewModel.uiState.value.savedMeal
+                    ?.id,
+            )
         }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun changedDraftIncrementsRevision() =
-        runTest {
-            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-            try {
-                val repository = FakeSaveRepository(failFirst = true)
-                val viewModel = MealEntryViewModel(repository)
-                viewModel.setCatalogFoods(listOf(gimbap))
-                viewModel.save()
-                advanceUntilIdle()
-                viewModel.onGramsChanged(gimbap.key, "250")
-                viewModel.save()
-                advanceUntilIdle()
+        mainTest {
+            val repository = FakeSaveRepository(failFirst = true)
+            val viewModel = MealEntryViewModel(repository)
+            viewModel.setInitialFood(gimbap, 200)
+            viewModel.save()
+            advanceUntilIdle()
+            viewModel.onGramsChanged(gimbap.key, "250")
+            viewModel.save()
+            advanceUntilIdle()
 
-                assertEquals(2, repository.inputs.size)
-                assertEquals(repository.inputs[0].clientUuid, repository.inputs[1].clientUuid)
-                assertEquals(repository.inputs[0].clientRevision + 1, repository.inputs[1].clientRevision)
-                assertEquals(
-                    250,
-                    repository.inputs[1]
-                        .items
-                        .single()
-                        .grams,
-                )
-            } finally {
-                Dispatchers.resetMain()
-            }
+            assertEquals(2, repository.inputs.size)
+            assertEquals(repository.inputs[0].clientUuid, repository.inputs[1].clientUuid)
+            assertEquals(repository.inputs[0].clientRevision + 1, repository.inputs[1].clientRevision)
+            assertEquals(
+                250,
+                repository.inputs[1]
+                    .items
+                    .single()
+                    .grams,
+            )
+        }
+
+    @Test
+    fun loadsTodayKcalAndTarget() =
+        mainTest {
+            val viewModel = MealEntryViewModel(FakeSaveRepository(), mealRepository = TodayMealRepository())
+            advanceUntilIdle()
+
+            assertEquals(BigDecimal("1240"), viewModel.uiState.value.todayKcal)
+            assertEquals(BigDecimal("1850"), viewModel.uiState.value.targetKcal)
+        }
+
+    @Test
+    fun goalFailureLeavesGoalEmpty() =
+        mainTest {
+            val failing = TodayMealRepository(failure = ApiException(null, ApiException.NETWORK))
+            val viewModel = MealEntryViewModel(FakeSaveRepository(), mealRepository = failing)
+            advanceUntilIdle()
+
+            assertNull(viewModel.uiState.value.todayKcal)
+            assertNull(viewModel.uiState.value.targetKcal)
         }
 
     private class FakeSaveRepository(

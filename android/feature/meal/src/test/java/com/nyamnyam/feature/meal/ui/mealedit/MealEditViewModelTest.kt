@@ -2,10 +2,15 @@ package com.nyamnyam.feature.meal.ui.mealedit
 
 import androidx.lifecycle.SavedStateHandle
 import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.feature.meal.data.FakeMealDetailRepository
+import com.nyamnyam.feature.meal.data.MealRepository
+import com.nyamnyam.feature.meal.data.model.DailyMeals
 import com.nyamnyam.feature.meal.data.model.EditableMealItem
 import com.nyamnyam.feature.meal.data.model.Food
 import com.nyamnyam.feature.meal.data.model.MealChangeItem
+import com.nyamnyam.feature.meal.data.model.MealSummary
 import com.nyamnyam.feature.meal.data.model.Nutrition
+import com.nyamnyam.feature.meal.data.model.RecognitionCandidate
 import com.nyamnyam.feature.meal.ui.mealentry.MealType
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +21,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -23,7 +29,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MealEditViewModelTest {
@@ -32,7 +40,15 @@ class MealEditViewModelTest {
     private fun viewModel(
         repository: FakeMealMutationRepository,
         clock: TestClock = TestClock(),
-    ) = MealEditViewModel(SavedStateHandle(mapOf(MealEditNavigation.ARG_MEAL_ID to 42L)), repository, clock)
+        detailRepository: FakeMealDetailRepository? = null,
+        mealRepository: MealRepository? = null,
+    ) = MealEditViewModel(
+        SavedStateHandle(mapOf(MealEditNavigation.ARG_MEAL_ID to 42L)),
+        repository,
+        clock,
+        detailRepository,
+        mealRepository,
+    )
 
     private fun test(block: suspend TestScope.() -> Unit) =
         runTest {
@@ -99,7 +115,6 @@ class MealEditViewModelTest {
             viewModel.onGramsChanged(keys[2], "250")
             viewModel.onSearchOpened()
             viewModel.onFoodsAdded(listOf(kimbap, kimbap))
-            viewModel.onDirectNameChanged("  할머니 손만두  ")
             viewModel.onTimeChanged("12:00")
             viewModel.save()
             advanceUntilIdle()
@@ -110,7 +125,6 @@ class MealEditViewModelTest {
                     MealChangeItem(foodId = 7, grams = 300, candidateRank = 1),
                     MealChangeItem(foodId = 9, grams = 250, candidateRank = 2),
                     MealChangeItem(foodId = 11, grams = 100),
-                    MealChangeItem(foodName = "할머니 손만두"),
                 ),
                 request.items,
             )
@@ -134,7 +148,7 @@ class MealEditViewModelTest {
         }
 
     @Test
-    fun validationBlocksSave() =
+    fun validationBlocksSaveWithMessage() =
         test {
             val repository = FakeMealMutationRepository()
             val viewModel = viewModel(repository)
@@ -146,10 +160,12 @@ class MealEditViewModelTest {
             for (grams in listOf("0", "5001", "150.5", "")) {
                 viewModel.onGramsChanged(keys[0], grams)
                 viewModel.save()
+                assertEquals("먹은 양을 1g에서 5,000g 사이로 정해 주세요.", viewModel.uiState.value.saveError)
             }
             viewModel.onGramsChanged(keys[0], "150")
             viewModel.onTimeChanged("12:35")
             viewModel.save()
+            assertEquals("식사 시각을 오늘의 현재 시각 이전으로 다시 정해 주세요.", viewModel.uiState.value.saveError)
             viewModel.onTimeChanged("12:3")
             viewModel.save()
             viewModel.onTimeChanged("12:34")
@@ -158,11 +174,24 @@ class MealEditViewModelTest {
             advanceUntilIdle()
 
             assertTrue(repository.changes.isEmpty())
-            assertTrue(viewModel.uiState.value.showErrors)
+            assertEquals("음식을 한 개 이상 담아 주세요.", viewModel.uiState.value.saveError)
             assertTrue(
                 viewModel.uiState.value.items
                     .isEmpty(),
             )
+        }
+
+    @Test
+    fun timeSheetAcceptsOnlyTodayUntilNow() =
+        test {
+            val viewModel = viewModel(FakeMealMutationRepository())
+            advanceUntilIdle()
+
+            assertTrue(viewModel.isTimeValid("00:00"))
+            assertTrue(viewModel.isTimeValid("12:34"))
+            assertFalse(viewModel.isTimeValid("12:35"))
+            assertFalse(viewModel.isTimeValid("12:3"))
+            assertFalse(viewModel.isTimeValid("25:00"))
         }
 
     @Test
@@ -226,6 +255,7 @@ class MealEditViewModelTest {
             advanceUntilIdle()
             assertEquals(MealEditStatus.LOCKED, viewModel.uiState.value.status)
             assertEquals(MealType.DINNER, viewModel.uiState.value.mealType)
+            assertNull(viewModel.uiState.value.saveError)
 
             val deleted = FakeMealMutationRepository().apply { change = { throw ApiException(409, "MEAL_ALREADY_DELETED") } }
             val other = viewModel(deleted)
@@ -235,6 +265,32 @@ class MealEditViewModelTest {
             advanceUntilIdle()
             assertEquals(MealEditStatus.GONE, other.uiState.value.status)
             assertEquals(3, repository.changes.size)
+        }
+
+    @Test
+    fun savedItemsShowSavedNutritionThroughPer100g() =
+        test {
+            val viewModel = viewModel(FakeMealMutationRepository())
+            advanceUntilIdle()
+
+            val (bibimbap, side, soup) = viewModel.uiState.value.foods
+            // 저장 당시 영양(560kcal/300g)을 100g당으로 되돌려도 같은 양이면 같은 값이다
+            assertEquals(0, BigDecimal("560").compareTo(bibimbap.nutrition.kcal))
+            assertEquals(0, BigDecimal("80.1").compareTo(bibimbap.nutrition.carbohydrateG))
+            assertNull(side.catalogId)
+            assertNull(side.gramsInput)
+            assertEquals(0, BigDecimal("80").compareTo(soup.nutrition.kcal))
+
+            // 양을 바꾸면 화면은 100g당 영양으로 계산한다. 저장하면 서버가 다시 계산한다
+            viewModel.onGramsChanged(bibimbap.key, "150")
+            assertEquals(
+                0,
+                BigDecimal("280").compareTo(
+                    viewModel.uiState.value.foods
+                        .first()
+                        .nutrition.kcal,
+                ),
+            )
         }
 
     @Test
@@ -265,21 +321,23 @@ class MealEditViewModelTest {
             viewModel.onFoodsAdded(listOf(currentCatalog, kimbap))
 
             val (readded, added) =
-                viewModel.uiState.value.items
+                viewModel.uiState.value.foods
                     .drop(1)
             assertEquals("커피(저장 당시)", readded.name)
             assertEquals("100", readded.gramsInput)
-            assertNull(readded.nutritionPer100g)
             assertNull(readded.candidateRank)
-            assertEquals(BigDecimal("51"), readded.shownNutrition!!.kcal)
-            assertFalse(readded.needsRecalculation)
-            // 처음 담는 음식만 현재 목록의 100g당 값으로 미리 계산한다
-            assertEquals(BigDecimal("140"), added.shownNutrition!!.kcal)
+            assertEquals(0, BigDecimal("51").compareTo(readded.nutrition.kcal))
+            // 처음 담는 음식만 현재 목록의 100g당 값으로 계산한다
+            assertEquals(0, BigDecimal("140").compareTo(added.nutrition.kcal))
 
             viewModel.onGramsChanged(readded.key, "250")
-            val changed = viewModel.uiState.value.items[1]
-            assertTrue(changed.needsRecalculation)
-            assertNull(changed.shownNutrition)
+            assertEquals(
+                0,
+                BigDecimal("128").compareTo(
+                    viewModel.uiState.value.foods[1]
+                        .nutrition.kcal,
+                ),
+            )
 
             viewModel.save()
             advanceUntilIdle()
@@ -291,6 +349,147 @@ class MealEditViewModelTest {
                 ),
                 repository.changes.single().items,
             )
+        }
+
+    @Test
+    fun replaceKeepsKeyRankAndGrams() =
+        test {
+            val repository = FakeMealMutationRepository()
+            val viewModel = viewModel(repository)
+            advanceUntilIdle()
+            val (bibimbap, side, soup) = viewModel.uiState.value.items
+
+            viewModel.onReplaceRequested(bibimbap.key)
+            assertTrue(viewModel.uiState.value.isSearching)
+            assertEquals(bibimbap.key, viewModel.uiState.value.replacingKey)
+            viewModel.onFoodReplaced(kimbap)
+
+            val replaced =
+                viewModel.uiState.value.items
+                    .first()
+            assertEquals(bibimbap.key, replaced.key)
+            assertEquals(11L, replaced.foodId)
+            assertEquals("김밥", replaced.name)
+            assertEquals("300", replaced.gramsInput)
+            assertEquals(1, replaced.candidateRank)
+            assertFalse(viewModel.uiState.value.isSearching)
+            assertNull(viewModel.uiState.value.replacingKey)
+
+            // 목록에 없는 음식을 바꾸면 100g으로 시작한다. 원래 음식(된장국)으로 바꾸면 저장 당시 이름과 영양을 쓴다
+            viewModel.onReplaceRequested(side.key)
+            viewModel.onFoodReplaced(Food(9, "된장국(현재)", BigDecimal("99"), BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE))
+            val restored = viewModel.uiState.value.items[1]
+            assertEquals("된장국", restored.name)
+            assertEquals("200", restored.gramsInput)
+            assertEquals(
+                0,
+                BigDecimal("80").compareTo(
+                    restored.toEntryFood().nutrition.kcal,
+                ),
+            )
+
+            viewModel.onFoodRemoved(soup.key)
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(
+                listOf(
+                    MealChangeItem(foodId = 11, grams = 300, candidateRank = 1),
+                    MealChangeItem(foodId = 9, grams = 200),
+                ),
+                repository.changes.single().items,
+            )
+        }
+
+    @Test
+    fun detailGivesPhotoAndCandidateBaseGrams() =
+        test {
+            val details =
+                FakeMealDetailRepository().apply {
+                    meal =
+                        FakeMealDetailRepository.detail(
+                            photo =
+                                FakeMealDetailRepository.photo().copy(
+                                    candidates =
+                                        listOf(
+                                            RecognitionCandidate(1, "비빔밥", 300, null),
+                                            RecognitionCandidate(2, "된장국", 400, null),
+                                        ),
+                                ),
+                        )
+                    photos[FakeMealDetailRepository.photoUrl()] = byteArrayOf(1, 2, 3)
+                }
+            val viewModel = viewModel(FakeMealMutationRepository(), detailRepository = details)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            val (bibimbap, side, soup) = state.foods
+            assertEquals(300, bibimbap.baseGrams)
+            assertNull(side.baseGrams)
+            assertEquals(400, soup.baseGrams)
+            assertArrayEquals(byteArrayOf(1, 2, 3), state.photo!!.bytes)
+            // 기준 중량은 바뀜 판단에 들지 않는다
+            assertFalse(state.isDirty)
+
+            // 다른 음식으로 바꾼 항목은 그 후보의 1인분 기준을 쓰지 않는다
+            viewModel.onReplaceRequested(bibimbap.key)
+            viewModel.onFoodReplaced(kimbap)
+            assertNull(
+                viewModel.uiState.value.items
+                    .first()
+                    .baseGrams,
+            )
+        }
+
+    @Test
+    fun photoFailureKeepsGridAndNoPhotoMeansNoHero() =
+        test {
+            val details =
+                FakeMealDetailRepository().apply {
+                    meal = FakeMealDetailRepository.detail(photo = FakeMealDetailRepository.photo())
+                    photoFailure = ApiException(null, ApiException.NETWORK)
+                }
+            val withPhoto = viewModel(FakeMealMutationRepository(), detailRepository = details)
+            advanceUntilIdle()
+            assertNotNull(withPhoto.uiState.value.photo)
+            assertNull(
+                withPhoto.uiState.value.photo!!
+                    .bytes,
+            )
+
+            details.meal = FakeMealDetailRepository.detail(photo = null)
+            val withoutPhoto = viewModel(FakeMealMutationRepository(), detailRepository = details)
+            advanceUntilIdle()
+            assertNull(withoutPhoto.uiState.value.photo)
+
+            details.mealFailure = ApiException(null, ApiException.NETWORK)
+            val failed = viewModel(FakeMealMutationRepository(), detailRepository = details)
+            advanceUntilIdle()
+            assertEquals(MealEditStatus.EDITING, failed.uiState.value.status)
+            assertNull(failed.uiState.value.photo)
+        }
+
+    @Test
+    fun todayKcalExcludesThisMeal() =
+        test {
+            val day =
+                DayRepository(
+                    DailyMeals(
+                        date = LocalDate.parse("2026-10-26"),
+                        meals = listOf(summary(41, 500), summary(42, 640)),
+                        total = nutrition(1140),
+                        targetKcal = BigDecimal("1850"),
+                    ),
+                )
+            val viewModel = viewModel(FakeMealMutationRepository(), mealRepository = day)
+            advanceUntilIdle()
+            assertEquals(0, BigDecimal("500").compareTo(viewModel.uiState.value.todayKcalWithoutMeal))
+            assertEquals(BigDecimal("1850"), viewModel.uiState.value.targetKcal)
+
+            // 목록에서 이 식사를 찾지 못하면 계산하지 않는다
+            val missing = DayRepository(day.day.copy(meals = listOf(summary(41, 500)), total = nutrition(500)))
+            val other = viewModel(FakeMealMutationRepository(), mealRepository = missing)
+            advanceUntilIdle()
+            assertNull(other.uiState.value.todayKcalWithoutMeal)
         }
 
     @Test
@@ -321,8 +520,7 @@ class MealEditViewModelTest {
         test {
             val viewModel = viewModel(FakeMealMutationRepository())
             advanceUntilIdle()
-            val state = viewModel.uiState.value
-            assertFalse(state.isDirty)
+            assertFalse(viewModel.uiState.value.isDirty)
             assertTrue(viewModel.onBackRequested())
 
             // 이미 담긴 음식(된장국)은 다시 더하지 않아 양과 후보 순번이 그대로다
@@ -335,37 +533,34 @@ class MealEditViewModelTest {
             viewModel.onTimeChanged("12:30")
             assertFalse(viewModel.uiState.value.isDirty)
 
-            viewModel.onDirectNameChanged("가".repeat(51))
-            assertEquals(50, viewModel.uiState.value.directNameInput.length)
-            assertTrue(viewModel.uiState.value.isDirty)
-            assertFalse(viewModel.onBackRequested())
-            assertTrue(viewModel.uiState.value.showDiscardConfirm)
-            viewModel.onDiscardDismissed()
-
-            viewModel.onDirectNameChanged("   ")
-            viewModel.onDirectFoodAdded()
-            assertEquals(3, viewModel.uiState.value.items.size)
-
             val first =
                 viewModel.uiState.value.items
                     .first()
             viewModel.onGramsChanged(first.key, "350")
-            val changed =
-                viewModel.uiState.value.items
-                    .first()
-            assertTrue(changed.needsRecalculation)
-            assertNull(changed.shownNutrition)
+            assertTrue(viewModel.uiState.value.isDirty)
+            viewModel.onGramsChanged(first.key, "300")
+            assertFalse(viewModel.uiState.value.isDirty)
 
+            // 바뀐 초안이 있어도 묻지 않고 나간다. 검색 중의 뒤로는 검색만 닫는다
             viewModel.onFoodsAdded(listOf(kimbap))
-            val added =
-                viewModel.uiState.value.items
-                    .last()
-            assertEquals("100", added.gramsInput)
-            assertNotNull(added.shownNutrition)
-            assertEquals(BigDecimal("140"), added.shownNutrition!!.kcal)
-            assertNull(
-                viewModel.uiState.value.items[1]
-                    .shownNutrition,
-            )
+            assertTrue(viewModel.uiState.value.isDirty)
+            viewModel.onSearchOpened()
+            assertFalse(viewModel.onBackRequested())
+            assertFalse(viewModel.uiState.value.isSearching)
+            assertTrue(viewModel.onBackRequested())
         }
+
+    private fun nutrition(kcal: Int) = Nutrition(BigDecimal(kcal), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)
+
+    private fun summary(
+        id: Long,
+        kcal: Int,
+    ) = MealSummary(id, "LUNCH", LocalTime.NOON, listOf("비빔밥"), nutrition(kcal))
+
+    /** 하루 식사 응답을 정해 둔 대역. 목표 칼로리를 줄 수 있다 */
+    private class DayRepository(
+        val day: DailyMeals,
+    ) : MealRepository {
+        override suspend fun loadDay(date: LocalDate): DailyMeals = day
+    }
 }
