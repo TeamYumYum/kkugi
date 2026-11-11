@@ -229,6 +229,20 @@ class MemberProfileControllerTest {
                 .andExpect(jsonPath("$.data.avatar").value("FRONT"));
     }
 
+    // S15P31E101-631. 숫자는 enum 순서로 해석하지 않고 거절한다. 계약은 그림 이름 문자열만 받는다
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"avatar\":2}", "{\"avatar\":0}", "{\"avatar\":\"2\"}"})
+    void 숫자_그림_값은_400이고_그림은_그대로다(String json) throws Exception {
+        Long memberId = onboarded();
+
+        changeAvatar(memberId, json)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+
+        mockMvc.perform(as(get("/api/v1/members/me/profile"), memberId))
+                .andExpect(jsonPath("$.data.avatar").value("FRONT"));
+    }
+
     // S15P31E101-336 플랜 T7
     @Test
     void 온보딩_전_회원의_그림_변경은_403이다() throws Exception {
