@@ -20,6 +20,10 @@ class FirebasePushTokenSource
 
         override suspend fun token(): String = FirebaseMessaging.getInstance().token.await()
 
+        override suspend fun deleteToken() {
+            FirebaseMessaging.getInstance().deleteToken().await()
+        }
+
         private suspend fun <T> Task<T>.await(): T =
             suspendCancellableCoroutine { continuation ->
                 addOnCompleteListener { task ->

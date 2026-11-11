@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.nyamnyam.core.auth.AuthSession
 import com.nyamnyam.core.auth.CurrentMemberProvider
+import com.nyamnyam.core.auth.MemberLocalDataCleaner
 import com.nyamnyam.core.auth.MemberSessionStore
 import com.nyamnyam.core.network.service.MemberService
 import com.nyamnyam.core.push.DataStoreNotificationPromptStore
@@ -16,12 +17,14 @@ import com.nyamnyam.core.push.PushDeviceRegistrar
 import com.nyamnyam.core.push.PushDeviceSync
 import com.nyamnyam.core.push.PushMessagePresenter
 import com.nyamnyam.core.push.PushNotificationPoster
+import com.nyamnyam.core.push.PushTokenCleaner
 import com.nyamnyam.core.push.PushTokenSource
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -57,6 +60,11 @@ object PushModule {
 
     @Provides
     fun providePushDeviceRegistrar(sync: PushDeviceSync): PushDeviceRegistrar = sync
+
+    /** 로그아웃·만료·탈퇴 때 이 폰의 FCM 토큰을 지운다(S15P31E101-632). 삭제는 등록과 같은 잠금 안에서 시작만 하고 기다리지 않는다 */
+    @Provides
+    @IntoSet
+    fun providePushTokenCleaner(sync: PushDeviceSync): MemberLocalDataCleaner = PushTokenCleaner(sync::deleteTokenInBackground)
 
     @Provides
     fun providePushMessagePresenter(

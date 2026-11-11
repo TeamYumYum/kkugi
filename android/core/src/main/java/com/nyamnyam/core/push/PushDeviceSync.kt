@@ -78,6 +78,27 @@ class PushDeviceSync(
     }
 
     /**
+     * 이 폰의 FCM 토큰 삭제를 시작하고 기다리지 않는다(S15P31E101-632). 등록과 같은 잠금 안에서 지워, 삭제 중에 들어온 등록은
+     * 삭제가 끝난 뒤에 돈다. Firebase는 서버 삭제를 마친 뒤에야 폰의 토큰을 지우므로, 그 사이 등록이 돌면 곧 무효가 될 옛 토큰을 새 회원
+     * 이름으로 보낸다(리뷰 R2 F1). 삭제가 끝나면 한 번 더 동기화한다. 그 사이 다른 회원이 로그인했으면 새 토큰으로 등록된다.
+     * 삭제 실패는 [onFailure]로만 알린다
+     */
+    fun deleteTokenInBackground() {
+        scope.launch {
+            running.withLock {
+                try {
+                    tokenSource.deleteToken()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    onFailure("FCM 토큰을 지우지 못했다", e)
+                }
+            }
+            sync()
+        }
+    }
+
+    /**
      * 로그인 상태를 따른다. 로그인 상태가 되면(앱 재실행 때 저장된 토큰 확인, 세션 복구 포함) 등록한다. 앱이 프로세스 동안 한 번 부르며
      * 돌아오지 않는다
      */
