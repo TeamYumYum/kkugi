@@ -22,6 +22,9 @@ fun WorkoutRecordDetailRoute(
             onBack = onBack,
             onRetry = viewModel::onRetry,
             onShowPlan = viewModel::onShowPlan,
+            onExerciseClick = viewModel::onExerciseClick,
+            onPersonalRecordsDismiss = viewModel::onPersonalRecordsDismiss,
+            onPersonalRecordsRetry = viewModel::onPersonalRecordsRetry,
         )
     }
 }

@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.workout.ui.recorddetail
 
+import com.nyamnyam.core.network.generated.model.PersonalRecordResponse
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 
 /**
@@ -13,6 +14,7 @@ data class WorkoutRecordDetailUiState(
     val failure: RecordDetailFailure? = null,
     val showPlan: Boolean = false,
     val totalVolumeKg: Long? = null,
+    val personalRecords: PersonalRecordsSheet? = null,
 ) {
     /** 자유 운동처럼 시작 구성이 비면 보기 전환을 그리지 않는다 */
     val canShowPlan: Boolean get() = session?.startExercises?.isNotEmpty() == true
@@ -25,3 +27,12 @@ enum class RecordDetailFailure {
     OFFLINE,
     FAILED,
 }
+
+/** 조회 중과 실패를 빈 기록과 구별한다. null이면 시트가 닫혀 있다. */
+data class PersonalRecordsSheet(
+    val exerciseId: Long,
+    val exerciseName: String,
+    val isLoading: Boolean = true,
+    val failed: Boolean = false,
+    val records: List<PersonalRecordResponse> = emptyList(),
+)

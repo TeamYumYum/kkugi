@@ -5,6 +5,7 @@ import com.nyamnyam.core.database.ExerciseCatalogEntity
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
+import com.nyamnyam.core.network.generated.model.ApiResponsePersonalRecordListResponse
 import com.nyamnyam.core.network.generated.model.RoutineRecommendationSaveRequest
 import com.nyamnyam.core.network.generated.model.RoutineSaveRequest
 import com.nyamnyam.core.network.generated.model.WorkoutScheduleCreateRequest
@@ -271,6 +272,9 @@ class DefaultExerciseCatalogRepositoryTest {
         private val pages: List<suspend () -> Response<ApiResponseExercisePageResponse>>,
     ) : WorkoutService {
         val requests = mutableListOf<Pair<Int, Int>>()
+
+        override suspend fun getPersonalRecords(exerciseId: Long): retrofit2.Response<ApiResponsePersonalRecordListResponse> =
+            error("사용하지 않는 조회")
 
         override suspend fun search(
             page: Int,
