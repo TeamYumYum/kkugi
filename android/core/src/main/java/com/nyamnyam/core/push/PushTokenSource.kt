@@ -10,4 +10,10 @@ interface PushTokenSource {
 
     /** FCM이 이 설치에 발급한 토큰 */
     suspend fun token(): String
+
+    /**
+     * 이 설치의 FCM 토큰을 무효로 만든다(S15P31E101-632). 지운 토큰으로 보낸 알림은 FCM이 거절하고, 서버는 그 기기를 지운다.
+     * 다음 [token]은 새 토큰을 돌려준다. 설치 ID는 그대로 둔다. 지우지 못하면 예외를 던진다
+     */
+    suspend fun deleteToken()
 }

@@ -266,10 +266,47 @@ class PushDeviceSyncTest {
             assertEquals(listOf("PUT", "DELETE"), takeAll().map { it.method })
         }
 
+    /** S15P31E101-632 리뷰 R1·R2 F1. 삭제 중에 다른 회원이 로그인해도 등록은 삭제가 끝난 뒤 새 토큰으로 나간다 */
+    @Test
+    fun registrationWaitsForTokenDeletionAndUsesNewToken() =
+        runTest(UnconfinedTestDispatcher()) {
+            val gate = CompletableDeferred<Unit>()
+            tokenSource.beforeDelete = { gate.await() }
+            server.enqueue(ok())
+            val sync = sync(this)
+
+            sync.deleteTokenInBackground()
+            sync.sync()
+            assertEquals(0, server.requestCount)
+            gate.complete(Unit)
+
+            // 등록은 OkHttp 스레드에서 나가므로 도착을 기다린다
+            val request = server.takeRequest(5, TimeUnit.SECONDS)!!
+            assertEquals("PUT", request.method)
+            assertEquals("""{"fcmToken":"t2"}""", request.body.readUtf8())
+            assertEquals(1, server.requestCount)
+        }
+
+    /** S15P31E101-632. 삭제가 실패해도 던지지 않고 실패만 알린다. 로그아웃 상태면 뒤이은 동기화는 아무것도 보내지 않는다 */
+    @Test
+    fun tokenDeletionFailureIsReported() =
+        runTest(UnconfinedTestDispatcher()) {
+            authState.value = AuthState.SignedOut(SignOutReason.LOGGED_OUT)
+            tokenSource.failDelete = true
+
+            sync(this).deleteTokenInBackground()
+
+            assertEquals(listOf("FCM 토큰을 지우지 못했다"), failures)
+            assertEquals(0, server.requestCount)
+        }
+
     private class FakeTokenSource : PushTokenSource {
         var reads = 0
         var failToken = false
         var beforeToken: suspend () -> Unit = {}
+        var beforeDelete: suspend () -> Unit = {}
+        var failDelete = false
+        private var current = "t1"
 
         override suspend fun installId(): String = "fid-1"
 
@@ -277,7 +314,14 @@ class PushDeviceSyncTest {
             reads += 1
             beforeToken()
             check(!failToken) { "Firebase 초기화 전" }
-            return "t1"
+            return current
+        }
+
+        /** Firebase처럼 지운 뒤 다음 [token]은 새 값을 준다 */
+        override suspend fun deleteToken() {
+            beforeDelete()
+            check(!failDelete) { "Firebase 오프라인" }
+            current = "t2"
         }
     }
 }
