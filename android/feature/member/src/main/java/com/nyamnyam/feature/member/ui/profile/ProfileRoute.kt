@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
  * @param onBack 앱바의 뒤로. :app이 이전 화면으로 돌아간다
  * @param onLoginRequired 토큰이 통하지 않을 때. :app이 백스택을 지우고 로그인으로 간다
  * @param onOnboardingRequired 서버가 온보딩 전 회원으로 볼 때. :app이 백스택을 지우고 온보딩으로 간다
+ * @param section 보일 구역. 그림·닉네임 또는 건강 목표·신체 정보다(S15P31E101-624 D5)
  */
 @Composable
 fun ProfileRoute(
@@ -38,6 +39,7 @@ fun ProfileRoute(
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = hiltViewModel(),
     onOpenWeightRecords: () -> Unit = {},
+    section: ProfileSection = ProfileSection.IDENTITY,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val latestWeightKg by viewModel.gLatestWeight.collectAsStateWithLifecycle()
@@ -112,6 +114,7 @@ fun ProfileRoute(
             latestWeightKg = latestWeightKg,
             onOpenWeightRecords = { if (!leaving) onOpenWeightRecords() },
             uiState = uiState,
+            section = section,
             actions =
                 ProfileActions(
                     onNicknameChange = viewModel::onNicknameChange,

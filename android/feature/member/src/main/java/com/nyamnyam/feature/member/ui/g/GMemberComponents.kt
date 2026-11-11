@@ -13,11 +13,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,7 +30,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
@@ -68,11 +80,17 @@ internal fun GMemberPage(
     }
 }
 
+/**
+ * 이름과 값 한 줄.
+ *
+ * @param showChevron 다른 화면으로 가는 줄에만 화살표를 둔다. 바로 실행되는 동작(로그아웃)은 끈다
+ */
 @Composable
 internal fun GMemberRow(
     label: String,
     value: String = "",
     enabled: Boolean = true,
+    showChevron: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
     Row(
@@ -86,7 +104,7 @@ internal fun GMemberRow(
     ) {
         GText(label, Modifier.weight(1f), style = GTheme.typography.label)
         if (value.isNotEmpty()) GText(value, Modifier.weight(1f), color = GTheme.colors.muted)
-        if (onClick != null) GIcon("chev", null, tint = GTheme.colors.muted)
+        if (showChevron && onClick != null) GIcon("chev", null, tint = GTheme.colors.muted)
     }
 }
 
@@ -118,7 +136,14 @@ internal fun GMemberField(
     )
 }
 
-/** 시안의 요약 행을 누르면 입력 시트를 열어 실제 폼 값을 고친다. */
+/**
+ * 시안의 요약 행을 누르면 입력 시트를 열어 폼 값을 고친다.
+ * 시트 안의 입력은 초안이다. "확인"이나 키보드의 완료를 눌러야 폼에 들어가고, 시트를 그냥 닫으면 버린다.
+ * 전에는 글자를 칠 때마다 폼이 바뀌어, 바깥을 눌러 닫아도 치던 값이 남았다(S15P31E101-624 D9).
+ * 시트를 열면 입력 칸에 초점을 주고 커서를 값 끝에 둔다. 빈 값으로는 확인할 수 없다.
+ *
+ * @param sanitize 폼이 받는 글자만 남기는 함수. 초안도 같은 규칙으로 거른다
+ */
 @Composable
 internal fun GMemberEditableRow(
     label: String,
@@ -130,25 +155,88 @@ internal fun GMemberEditableRow(
     suffix: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    sanitize: (String) -> String = { it },
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     GMemberRow(label, display.ifEmpty { "입력해 주세요" }, enabled) { open = true }
     if (error != null) GText(error, color = GTheme.colors.danger)
     if (open) {
         GSheet({ open = false }, label) {
-            GMemberField(
-                label,
-                value,
-                onValueChange,
+            var draft by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+                mutableStateOf(TextFieldValue(value, TextRange(value.length)))
+            }
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            val canCommit = enabled && draft.text.isNotBlank()
+            val commit = {
+                if (canCommit) {
+                    // 바꾼 것이 없으면 폼에 알리지 않는다. 알리면 고치지 않은 값의 오류 문구가 지워진다(리뷰 F10)
+                    if (draft.text != value) onValueChange(draft.text)
+                    open = false
+                }
+            }
+            GSheetField(
+                label = label,
+                value = draft,
+                onValueChange = { next ->
+                    val clean = sanitize(next.text)
+                    // 걸러 낸 글자가 있으면 커서를 끝에 둔다. 걸러지기 전의 자리는 맞지 않는다
+                    draft = if (clean == next.text) next else TextFieldValue(clean, TextRange(clean.length))
+                },
+                modifier = Modifier.focusRequester(focus),
                 enabled = enabled,
-                error = error,
+                // 저장할 때 난 오류는 그 값을 그대로 둔 동안만 보인다
+                error = error.takeIf { draft.text == value },
                 suffix = suffix,
-                keyboardOptions = keyboardOptions,
+                keyboardOptions = keyboardOptions.copy(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { commit() }),
                 visualTransformation = visualTransformation,
             )
-            GButton("확인", { open = false }, Modifier.fillMaxWidth())
+            GButton("확인", commit, Modifier.fillMaxWidth(), enabled = canCommit)
         }
     }
+}
+
+/**
+ * 입력 시트의 입력 칸. 커서 자리를 정하려고 [TextFieldValue]를 받는다. 모양은 `GTextField`와 같다.
+ * 시트 제목이 이미 이름을 보이므로 라벨은 그리지 않고 화면 읽기에만 알린다
+ */
+@Composable
+private fun GSheetField(
+    label: String,
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    error: String?,
+    suffix: String?,
+    keyboardOptions: KeyboardOptions,
+    keyboardActions: KeyboardActions,
+    visualTransformation: VisualTransformation,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth().heightIn(min = GTheme.spacing.inputHeight).semantics { contentDescription = label },
+        enabled = enabled,
+        textStyle = GTheme.typography.input,
+        singleLine = true,
+        isError = error != null,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        visualTransformation = visualTransformation,
+        suffix = suffix?.let { { GText(it, color = GTheme.colors.muted) } },
+        supportingText = error?.let { { GText(it, style = GTheme.typography.caption, color = GTheme.colors.danger) } },
+        shape = RoundedCornerShape(GTheme.radius.field),
+        colors =
+            OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = GTheme.colors.surface,
+                unfocusedContainerColor = GTheme.colors.surface,
+                focusedBorderColor = GTheme.colors.primary,
+                unfocusedBorderColor = GTheme.colors.line,
+                cursorColor = GTheme.colors.primaryInk,
+            ),
+    )
 }
 
 internal fun ProfileAvatar.gPose(): String =

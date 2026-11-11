@@ -19,6 +19,18 @@ enum class ProfileStatus {
     READY,
 }
 
+/**
+ * 프로필 수정 화면이 보이는 구역(S15P31E101-624 D5). 마이 화면의 입구마다 하나씩 대응한다.
+ * 두 구역은 같은 프로필을 같은 API로 저장한다. 화면에 보이는 항목만 다르다.
+ */
+enum class ProfileSection {
+    /** 프로필 그림과 닉네임 */
+    IDENTITY,
+
+    /** 건강 목표와 신체 정보(성별, 생년월일, 키, 활동량). 몸무게는 체중 기록으로 가는 줄만 둔다 */
+    BODY,
+}
+
 /** 프로필 화면을 떠나 다른 흐름으로 가야 하는 이유. */
 enum class ProfileExit {
     /** 토큰이 통하지 않는다. 안내한 뒤 로그인으로 간다 */
@@ -55,6 +67,7 @@ data class ProfileErrors(
  * [ProfileScreen]이 그리는 불변 상태.
  *
  * @property form 서버에서 읽은 뒤의 입력. 읽기 전에는 null이다
+ * @property savedForm 서버에 저장되어 있는 값. 읽거나 저장할 때 맞춘다. 프로세스가 다시 만들어져 알 수 없으면 null이다
  * @property isSaving 프로필을 서버에 저장하는 중
  * @property avatar 지금 프로필 그림. 고르면 "저장하기"와 별개로 바로 저장하므로 [form] 밖에 둔다(S15P31E101-337)
  * @property isChangingAvatar 고른 그림을 서버에 저장하는 중. 그동안 다시 고를 수 없다
@@ -68,7 +81,14 @@ data class ProfileUiState(
     val avatar: ProfileAvatar = ProfileAvatar.FRONT,
     val isChangingAvatar: Boolean = false,
     val exit: ProfileExit? = null,
-)
+    val savedForm: ProfileForm? = null,
+) {
+    /**
+     * 저장하지 않은 입력이 있는지(S15P31E101-624 D9). 저장 버튼을 켜고, 나갈 때 물어볼지 정한다.
+     * 저장된 값을 모르면 있다고 본다. 고친 내용을 조용히 버리는 쪽보다 한 번 더 묻는 쪽이 안전하다
+     */
+    val isDirty: Boolean get() = form != null && form != savedForm
+}
 
 /** 화면이 한 번만 처리하는 일. */
 sealed interface ProfileEvent {

@@ -128,6 +128,7 @@ internal fun GOnboardingScreen(
                         error = uiState.errors.birthDate?.let(OnboardingTexts::birthDateError),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         visualTransformation = BirthDateVisualTransformation,
+                        sanitize = ::birthDateInput,
                     )
                     GMemberEditableRow(
                         "키",
@@ -141,6 +142,7 @@ internal fun GOnboardingScreen(
                         suffix = "cm",
                         error = uiState.errors.height?.let(OnboardingTexts::heightError),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        sanitize = ::decimalInput,
                     )
                     GMemberEditableRow(
                         "몸무게",
@@ -154,6 +156,7 @@ internal fun GOnboardingScreen(
                         suffix = "kg",
                         error = uiState.errors.weight?.let(OnboardingTexts::weightError),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        sanitize = ::decimalInput,
                     )
                     GActivityRow(uiState.activityLevel, actions.onActivityLevelSelect, !busy)
                     if (uiState.errors.activityLevelMissing) GText(OnboardingTexts.ACTIVITY_LEVEL_MISSING, color = GTheme.colors.danger)

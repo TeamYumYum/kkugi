@@ -68,12 +68,15 @@ private val SNACKBAR_PADDING = 8.dp
 /**
  * 마이 화면이 받는 사용자 동작.
  *
+ * @property onEditProfile 머리 카드를 눌렀다. 그림·닉네임 수정으로 간다
+ * @property onEditBody "목표·신체 정보" 카드를 눌렀다. 건강 목표와 신체 정보 수정으로 간다. 없으면 그 카드는 값만 보이고 눌리지 않는다(S15P31E101-624)
  * @property onOpenTargetCalorie "목표 칼로리" 줄을 눌렀다. Coaching의 목표 칼로리 화면으로 간다. 없으면 그 줄은 값만 보이고 눌리지 않는다(S15P31E101-604)
  */
 class MyActions(
     val onEditProfile: () -> Unit = {},
     val onOpenWeightRecords: () -> Unit = {},
     val onOpenTargetCalorie: (() -> Unit)? = null,
+    val onEditBody: (() -> Unit)? = null,
     val onRetryLoad: () -> Unit = {},
     val onLogout: () -> Unit = {},
     val onWithdraw: () -> Unit = {},

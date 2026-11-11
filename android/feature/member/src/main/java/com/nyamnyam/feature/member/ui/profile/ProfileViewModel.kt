@@ -168,7 +168,8 @@ class ProfileViewModel internal constructor(
             when (result) {
                 is ProfileUpdateResult.Updated -> {
                     keep(result.profile)
-                    update { it.copy(form = formOf(result.profile), isSaving = false, avatar = result.profile.avatar) }
+                    val saved = formOf(result.profile)
+                    update { it.copy(form = saved, savedForm = saved, isSaving = false, avatar = result.profile.avatar) }
                     _events.send(ProfileEvent.Saved)
                 }
                 is ProfileUpdateResult.Rejected ->
@@ -238,6 +239,7 @@ class ProfileViewModel internal constructor(
                         it.copy(
                             status = ProfileStatus.READY,
                             form = formOf(result.profile),
+                            savedForm = formOf(result.profile),
                             errors = ProfileErrors(),
                             avatar = result.profile.avatar,
                         )

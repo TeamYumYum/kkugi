@@ -44,6 +44,7 @@ import com.nyamnyam.feature.coaching.ui.weeklyreport.WeeklyReportRoute
 import com.nyamnyam.feature.coaching.ui.weightrecord.WeightRecordRoute
 import com.nyamnyam.feature.growth.ui.badges.BadgeCollectionNavigation
 import com.nyamnyam.feature.growth.ui.badges.BadgeCollectionRoute
+import com.nyamnyam.feature.growth.ui.badges.BadgeShelfRoute
 import com.nyamnyam.feature.growth.ui.growthhome.GrowthHomeRoute
 import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailNavigation
 import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailRoute
@@ -72,6 +73,7 @@ import com.nyamnyam.feature.member.ui.my.MyRoute
 import com.nyamnyam.feature.member.ui.notification.NotificationPermissionPromptRoute
 import com.nyamnyam.feature.member.ui.onboarding.OnboardingRoute
 import com.nyamnyam.feature.member.ui.profile.ProfileRoute
+import com.nyamnyam.feature.member.ui.profile.ProfileSection
 import com.nyamnyam.feature.member.ui.start.StartRoute
 import com.nyamnyam.feature.member.ui.withdrawal.WithdrawalRoute
 import com.nyamnyam.feature.workout.ui.exercisesearch.ExerciseSearchNavigation
@@ -269,6 +271,16 @@ private fun NyamNavGraph(
                 onOpenNutritionChat = { navController.navigateFrom(entry, NutritionChatNavigation.ROUTE) },
                 // "목표 칼로리" 줄은 프로필 수정이 아니라 Coaching의 목표 칼로리 화면으로 간다(S15P31E101-604)
                 onOpenTargetCalorie = { navController.navigateFrom(entry, TARGET_CALORIE_ROUTE) },
+                // 머리 카드는 그림·닉네임, "목표·신체 정보" 카드는 건강 목표와 신체 정보 수정으로 간다(S15P31E101-624)
+                onEditBody = { navController.navigateFrom(entry, PROFILE_BODY_ROUTE) },
+                // 뱃지 선반은 growth 것이다. member는 자리만 두고 :app이 꽂는다(S15P31E101-624)
+                badgeShelf = { shelfModifier, shelfEnabled ->
+                    BadgeShelfRoute(
+                        onOpen = { navController.navigateFrom(entry, BadgeCollectionNavigation.ROUTE) },
+                        modifier = shelfModifier,
+                        enabled = shelfEnabled,
+                    )
+                },
             )
         }
         // 탈퇴 안내와 확인(REQ-MEMBER-10, S15P31E101-286). 마이 화면의 "탈퇴하기"에서 들어온다. 탭 루트가 아니라 탭 바가 숨는다.
@@ -643,6 +655,17 @@ private fun NyamNavGraph(
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
                 onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
                 onOpenWeightRecords = { navController.navigateFrom(entry, WEIGHT_RECORDS_ROUTE) },
+                section = ProfileSection.IDENTITY,
+            )
+        }
+        // 건강 목표·신체 정보 수정(REQ-MEMBER-08). 마이 화면의 "목표·신체 정보" 카드에서 들어온다. 같은 프로필 화면의 다른 구역이다(S15P31E101-624)
+        composable(route = PROFILE_BODY_ROUTE) { entry ->
+            ProfileRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onLoginRequired = { navController.navigateClearingBackStack("login") },
+                onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
+                onOpenWeightRecords = { navController.navigateFrom(entry, WEIGHT_RECORDS_ROUTE) },
+                section = ProfileSection.BODY,
             )
         }
         // 체중 기록(REQ-COACH-10). 마이 화면의 "체중 기록" 줄에서 들어온다(S15P31E101-71·334). 탭 루트가 아니라 탭 바가 숨는다
@@ -672,6 +695,9 @@ internal const val DEV_MENU_ROUTE = "dev-menu"
 
 /** 체중 기록 화면 경로(S15P31E101-71) */
 internal const val WEIGHT_RECORDS_ROUTE = "weight-records"
+
+/** 건강 목표·신체 정보 수정 화면의 경로(S15P31E101-624) */
+internal const val PROFILE_BODY_ROUTE = "profile-body"
 
 /** 목표 칼로리 화면 경로(S15P31E101-500) */
 internal const val TARGET_CALORIE_ROUTE = "target-calorie"
