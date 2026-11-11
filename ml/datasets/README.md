@@ -65,11 +65,12 @@ python ml/datasets/aihub74_derive.py --base C:/aihub/datasets/aihub74-val-v1 --v
 ## 74번 전체와 71564번 통합 빌드 (`aihub_union_build.py`, S15P31E101-234)
 
 74번 TRAIN·VAL 전체(약 72만 장)와 71564번 TRAIN·VAL(음료 제외 약 20만 장)을 한 클래스 체계(1,017종)로 합친다.
+74 원천데이터 폴더에는 양추정 이미지 zip도 있으므로 음식분류 zip만 고른다(TRAIN 50개, VAL 7개).
 71564 TS는 분할 zip(`TS.z01`~`TS.zip`)이라 Python으로 열 수 없다. 그래서 먼저 `7z x TS.zip`, `7z x VS.zip`으로 푼 디렉터리를 넘긴다.
 
 ```bash
 python ml/datasets/aihub_union_build.py \
-    --aihub74-images "<74>/1.Training/원천데이터/*.zip" "<74>/2.Validation/원천데이터/*.zip" \
+    --aihub74-images "<74>/1.Training/원천데이터/*음식분류_이미지_TRAIN*.zip" "<74>/2.Validation/원천데이터/[0-9]*.zip" \
     --aihub74-train-labels "<74>/1.Training/라벨링데이터/음식분류/음식분류_라벨링_TRAIN_1223_add.zip" \
     --aihub74-val-labels "<74>/2.Validation/라벨링데이터/음식분류_라벨링_VAL_1223_add.zip" \
     --aihub74-v3 <datasets>/aihub74-val-v3 \
