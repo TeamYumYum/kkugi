@@ -23,6 +23,43 @@ python ml/registry/register.py --run-id <run_id> --gate-json ...
 
 검증: `python -m pytest ml/registry/tests -q` (sqlite 백엔드로 서버 없이 돈다).
 
+### G2 회귀 게이트 결과로 등록 (S15P31E101-637)
+
+- `--gate-json`은 `gate.py` 결과(`passed`) 외에 G2 회귀 게이트 출력(`evaluation.top1_diagnosis.gate_half`, `stage` `G2-gate`)도 받는다.
+  통과 여부는 `regression.pass`이고, 사유 태그에 기존396 Top1 정답 수와 분모가 들어간다.
+- G2-gate 결과에는 후보 핀(세 파일 SHA)이 있어야 한다. 핀이 `--run-dir`의 파일과 다르면 MLflow에 손대기 전에 종료 코드 2로 멈춘다.
+  핀이 있는 게이트 결과는 파일을 대조할 수 있는 `--run-dir`로만 등록한다.
+- `--tag KEY=VALUE`는 모델 버전 태그다(여러 번). `registered_by`·`gate_passed`·`gate_reason`은 덮어쓰지 못한다.
+- `--evidence PATH`는 판정 근거 파일을 run의 `evidence/`에 올린다(여러 번). 추론 서버가 받는 `model/`에는 들어가지 않는다.
+
+```bash
+python ml/registry/register.py --run-dir <INT8 폴더> --gate-json gate.json \
+    --tag candidate_model_sha256=<sha> --tag rules=g2-rules-v5:<sha> \
+    --evidence manifest.json --evidence gate.json
+```
+
+## 교체와 되돌리기
+
+추론 서버는 기동할 때 `VISION_MODEL_STAGE`(기본 `Production`) stage의 **가장 높은 버전**을 받는다. 그래서 stage 전환 뒤에는 ai 컨테이너를 재기동해야 반영된다.
+
+1. **교체 전 확인(Staging):** 별도 ai 인스턴스를 `VISION_MODEL_STAGE=Staging`으로 띄운다. `/ai/health`의 `vision_model.version`이 새 버전이고 `ready`가 true인지,
+   샘플 사진이 200으로 응답하는지 본다. 운영 ai는 그대로 둔다.
+   이 인스턴스는 **운영과 다른 모델 캐시**(별도 볼륨이나 `MODEL_CACHE_DIR`)를 쓴다. 캐시는 모델 이름으로만 나뉘고 stage를 구분하지 않는다.
+   그래서 운영 볼륨 `ai-model-cache`를 함께 쓰면, 레지스트리 장애 중 운영 ai가 재기동할 때 승인 전 Staging 모델로 뜬다.
+2. **승격(사람):** 새 버전을 Production으로 올리면서 기존 Production을 보관한다(`archive_existing_versions=True`). 승인자를 버전 태그 `approved_by`에 남긴다.
+3. **반영:** 운영 ai 컨테이너를 재기동하고 `/ai/health`의 버전이 새 버전인지 본다.
+4. **되돌리기:** 이전 버전을 `archive_existing_versions=True`로 Production에 올린다(새 버전은 Archived가 된다). 그 뒤 ai를 재기동하고 health 버전을 본다.
+   보관 옵션 없이 이전 버전만 올리면 두 버전이 함께 Production이 되고, 로더는 더 높은 새 버전을 받는다(S15P31E101-637 로컬 재현).
+
+```python
+from mlflow import MlflowClient
+c = MlflowClient()  # MLFLOW_TRACKING_URI는 데이터 서버 터널
+c.transition_model_version_stage("nyamnyam-vision", "<이전 버전>", "Production", archive_existing_versions=True)
+```
+
+- 레지스트리에 닿지 못하면 ai는 마지막 로컬 캐시(마지막으로 받은 버전)로 기동한다. 되돌리기는 레지스트리가 살아 있을 때 재기동해야 반영된다.
+- 응답의 `model.version`이 모든 인식 결과에 남으므로(REQ-ADMIN-16), 교체 전후 결과는 버전으로 나눠 볼 수 있다.
+
 참고: MLflow 3은 stage 대신 alias(`@production` 등)를 권장한다. stage API는 폐기 예정 경고를 낸다.
 ADR-11 문구대로 stage로 시작한다. alias로 전환할지는 결정이 필요한 항목이다.
 MLflow 3에서는 파일 저장소(`./mlruns`)가 막혀 있다. 그래서 sqlite 이상을 쓴다.
