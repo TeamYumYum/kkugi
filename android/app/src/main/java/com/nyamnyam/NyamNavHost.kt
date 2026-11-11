@@ -385,6 +385,11 @@ private fun NyamNavGraph(
                 onOpenRoutine = { id -> navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(id)) },
                 onStartSchedule = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForSchedule(id)) },
                 onOpenRecommend = { times -> navController.navigateFrom(entry, RoutineRecommendNavigation.routeFor(times)) },
+                consumeRecommendResult = {
+                    entry.savedStateHandle.remove<String>(RoutineRecommendNavigation.RESULT_KEY)?.let { name ->
+                        RoutineRecommendResult.entries.find { it.name == name }
+                    }
+                },
             )
         }
         // 운동 기록 목록과 상세(REQ-WORKOUT-28, S15P31E101-117). 조회만 한다(REQ-WORKOUT-30)

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.feature.workout.data.FakeWeeklyWorkoutRepository
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +36,7 @@ class WorkoutHomeScreenTest {
             onCancelSession = { calls += "cancel:$it" },
             onRecommend = { calls += "recommend" },
             onGoalSelected = { calls += "goal:$it" },
+            onOpenGoalSheet = { calls += "goalSheet" },
         )
 
     private val main =
@@ -121,6 +123,43 @@ class WorkoutHomeScreenTest {
         show(main)
 
         composeRule.onNodeWithText("3주 연속").assertIsDisplayed()
+    }
+
+    /** 리뷰 F1: 2~5회 밖의 횟수는 "다른 횟수" 칩으로 1~7회 시트를 연다. 고른 값이 칩 밖이면 그 값을 칩에 보인다 */
+    @Test
+    fun otherCountChipOpensGoalSheet() {
+        show(WorkoutHomeUiState(isLoading = false, isFirstRun = true, weekly = WeeklyCard.Unset))
+
+        composeRule.onNodeWithText("다른 횟수").performScrollTo().performClick()
+
+        assertEquals(listOf("goalSheet"), calls)
+    }
+
+    @Test
+    fun otherCountChipShowsChosenValue() {
+        val goal = FakeWeeklyWorkoutRepository.configured(thisWeek = 7, nextWeek = 7)
+        show(WorkoutHomeUiState(isLoading = false, isFirstRun = true, goal = goal, weekly = weeklyCard(goal)))
+
+        composeRule.onNodeWithText("7회").assertIsDisplayed()
+        composeRule.onNodeWithText("다른 횟수").assertDoesNotExist()
+    }
+
+    /** 리뷰 F2: 처음 정한 주와 다음 주 적용을 진행 카드 아래에 기존 문구로 알린다 */
+    @Test
+    fun progressCardExplainsFirstWeekAndNextWeek() {
+        val first = FakeWeeklyWorkoutRepository.configured(thisWeek = 1, nextWeek = 4, firstWeek = true)
+        show(main.copy(goal = first, weekly = weeklyCard(first)))
+
+        composeRule.onNodeWithText("첫 주는 1회만 운동해도 달성이에요.").assertIsDisplayed()
+        composeRule.onNodeWithText("다음 주부터 주 4회").assertIsDisplayed()
+    }
+
+    /** 리뷰 F6: 추천 화면에서 저장하고 돌아오면 루틴 목록과 같은 안내를 보인다 */
+    @Test
+    fun recommendSavedNoticeShown() {
+        show(main.copy(recommendSaved = true))
+
+        composeRule.onNodeWithText("추천 루틴을 내 루틴에 저장했어요.").assertIsDisplayed()
     }
 
     @Test

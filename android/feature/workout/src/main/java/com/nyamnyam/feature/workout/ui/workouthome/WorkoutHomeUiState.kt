@@ -2,6 +2,7 @@ package com.nyamnyam.feature.workout.ui.workouthome
 
 import com.nyamnyam.feature.workout.data.model.WeeklyGoal
 import com.nyamnyam.feature.workout.ui.routinelist.GoalSaveError
+import com.nyamnyam.feature.workout.ui.routinelist.GoalSheet
 import java.time.LocalDate
 
 /**
@@ -16,6 +17,8 @@ import java.time.LocalDate
  * @property isFirstRun 루틴이 없고 진행 중 세션도 없다. W14를 그린다
  * @property goalNeeded 추천을 누를 때 목표가 없어 이동하지 않았다. 칩을 먼저 고르라고 안내한다
  * @property openRecommend 추천 화면으로 가라는 한 번짜리 이벤트. 값은 주당 횟수다
+ * @property goalSheet "다른 횟수"로 연 1~7회 목표 시트. null이면 닫혀 있다(리뷰 F1)
+ * @property recommendSaved 추천 화면에서 루틴을 저장하고 돌아왔다. 다음 화면 표시까지 안내를 띄운다(리뷰 F6)
  */
 data class WorkoutHomeUiState(
     val isLoading: Boolean = true,
@@ -32,6 +35,8 @@ data class WorkoutHomeUiState(
     val goalError: GoalSaveError? = null,
     val goalNeeded: Boolean = false,
     val openRecommend: Int? = null,
+    val goalSheet: GoalSheet? = null,
+    val recommendSaved: Boolean = false,
 )
 
 /** 맨 위 카드. [Unset]이면 "주 몇 번 운동할까요?" 칩 카드를 그린다 */

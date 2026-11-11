@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GButtonSize
 import com.nyamnyam.designsystem.g.GButtonTone
+import com.nyamnyam.designsystem.g.GCallout
 import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GCssShadow
 import com.nyamnyam.designsystem.g.GErrorState
@@ -58,7 +59,9 @@ import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.gCssShadow
 import com.nyamnyam.feature.workout.R
+import com.nyamnyam.feature.workout.data.model.WeeklyGoal
 import com.nyamnyam.feature.workout.ui.routinelist.GoalSaveError
+import com.nyamnyam.feature.workout.ui.routinelist.WeeklyGoalSheet
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -79,6 +82,10 @@ data class WorkoutHomeActions(
     val onCancelSession: (String) -> Unit = {},
     val onRecommend: () -> Unit = {},
     val onGoalSelected: (Int) -> Unit = {},
+    val onOpenGoalSheet: () -> Unit = {},
+    val onGoalSheetSelected: (Int) -> Unit = {},
+    val onGoalSheetSave: () -> Unit = {},
+    val onGoalSheetDismissed: () -> Unit = {},
     val onRetry: () -> Unit = {},
 )
 
@@ -110,11 +117,20 @@ fun WorkoutHomeScreen(
         ) {
             Header(actions.onOpenRecords)
             if (uiState.isOffline) GOfflineBanner(message = stringResource(R.string.g_workout_offline))
+            if (uiState.recommendSaved) GCallout(stringResource(R.string.routine_list_recommend_saved))
             when {
                 uiState.isLoading -> GLoadingState(message = null)
                 uiState.isFirstRun -> FirstRunContent(uiState, actions)
                 else -> MainContent(uiState, actions)
             }
+        }
+        uiState.goalSheet?.let { sheet ->
+            WeeklyGoalSheet(
+                sheet = sheet,
+                onSelect = actions.onGoalSheetSelected,
+                onSave = actions.onGoalSheetSave,
+                onDismiss = actions.onGoalSheetDismissed,
+            )
         }
     }
 }
@@ -126,8 +142,8 @@ private fun MainContent(
     actions: WorkoutHomeActions,
 ) {
     when (val weekly = state.weekly) {
-        WeeklyCard.Unset -> GoalChoiceCard(state, actions.onGoalSelected)
-        is WeeklyCard.Progress -> WeeklyProgressCard(weekly, state.streakWeeks)
+        WeeklyCard.Unset -> GoalChoiceCard(state, actions)
+        is WeeklyCard.Progress -> WeeklyProgressCard(weekly, state.streakWeeks, state.goal)
         WeeklyCard.Unknown -> UnknownWeeklyCard()
     }
     SectionRow("01", stringResource(R.string.g_workout_section_today), stringResource(R.string.schedule_open), actions.onOpenSchedule)
@@ -168,7 +184,7 @@ private fun FirstRunContent(
     state: WorkoutHomeUiState,
     actions: WorkoutHomeActions,
 ) {
-    GoalChoiceCard(state, actions.onGoalSelected)
+    GoalChoiceCard(state, actions)
     Box(
         Modifier
             .fillMaxWidth()
@@ -243,6 +259,7 @@ private fun RoundButton(
 private fun WeeklyProgressCard(
     weekly: WeeklyCard.Progress,
     streakWeeks: Int?,
+    goal: WeeklyGoal?,
 ) {
     val count = weekly.count
     val description =
@@ -286,6 +303,10 @@ private fun WeeklyProgressCard(
             }
         }
         if (streakWeeks != null) StreakPill(streakWeeks)
+        // 처음 정한 주는 서버가 이번 주를 1회로 준다. 고른 값과 다르게 보이는 이유를 기존 문구로 알린다(리뷰 F2)
+        if (goal?.thisWeek?.firstWeek == true && goal.progress?.achieved != true) Hint(stringResource(R.string.weekly_goal_first_week))
+        val next = goal?.nextWeek?.targetCount
+        if (next != null && next != weekly.target) Hint(stringResource(R.string.weekly_goal_next_week, next))
     }
 }
 
@@ -338,7 +359,7 @@ private fun WeeklyCardBox(
 @Composable
 private fun GoalChoiceCard(
     state: WorkoutHomeUiState,
-    onGoalSelected: (Int) -> Unit,
+    actions: WorkoutHomeActions,
 ) {
     val goal = state.goal?.takeIf { it.configured }
     val selected = goal?.nextWeek?.targetCount ?: goal?.thisWeek?.targetCount
@@ -350,11 +371,19 @@ private fun GoalChoiceCard(
                     stringResource(R.string.weekly_goal_count_option, count),
                     selected = count == selected,
                     enabled = !state.goalSaving,
-                    onClick = { onGoalSelected(count) },
+                    onClick = { actions.onGoalSelected(count) },
                     modifier = Modifier.weight(1f),
                 )
             }
         }
+        // 시안의 2~5회 칩에 더해 1~7회 시트를 여는 칩을 둔다(REQ-COACH-16, 리뷰 F1). 고른 값이 칩 밖이면 그 값을 보인다
+        val other = selected?.takeIf { it !in GOAL_OPTIONS }
+        FChip(
+            if (other != null) stringResource(R.string.weekly_goal_count_option, other) else stringResource(R.string.g_workout_goal_other),
+            selected = other != null,
+            enabled = !state.goalSaving,
+            onClick = actions.onOpenGoalSheet,
+        )
         val error = state.goalError
         when {
             error != null ->
