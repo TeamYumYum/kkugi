@@ -372,8 +372,8 @@ private fun NyamNavGraph(
             )
         }
         composable(route = "workout-home") { entry ->
+            // 운동 탭(시안 G W1·W14, S15P31E101-641). 달력은 운동 기록, 오늘 구역 링크와 이번 주 타일은 날짜별 일정, "루틴 N개"는 루틴 목록으로 간다
             WorkoutHomeRoute(
-                onSearchExercises = { navController.navigate(ExerciseSearchNavigation.ROUTE) { launchSingleTop = true } },
                 onOpenRoutines = { navController.navigateFrom(entry, RoutineListNavigation.ROUTE) },
                 onOpenSchedule = { navController.navigateFrom(entry, WorkoutScheduleNavigation.ROUTE) },
                 onStartFree = { navController.navigateFrom(entry, WorkoutSessionNavigation.FREE_ROUTE) },
@@ -381,10 +381,10 @@ private fun NyamNavGraph(
                 onFinishSession = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.finishRoute(id)) },
                 onCancelSession = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.cancelRoute(id)) },
                 onOpenRecords = { navController.navigateFrom(entry, WorkoutRecordListNavigation.ROUTE) },
-                consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
                 onCreateRoutine = { navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(null)) },
                 onOpenRoutine = { id -> navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(id)) },
                 onStartSchedule = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForSchedule(id)) },
+                onOpenRecommend = { times -> navController.navigateFrom(entry, RoutineRecommendNavigation.routeFor(times)) },
             )
         }
         // 운동 기록 목록과 상세(REQ-WORKOUT-28, S15P31E101-117). 조회만 한다(REQ-WORKOUT-30)
