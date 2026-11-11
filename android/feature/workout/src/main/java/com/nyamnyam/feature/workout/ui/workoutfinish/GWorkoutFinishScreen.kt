@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -24,6 +29,7 @@ import com.nyamnyam.designsystem.component.KkugiAlertDialog
 import com.nyamnyam.designsystem.component.KkugiBadge
 import com.nyamnyam.designsystem.component.KkugiBadgeSize
 import com.nyamnyam.designsystem.component.KkugiBadgeTone
+import com.nyamnyam.designsystem.g.GBadgeEarnedSheet
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GButtonTone
 import com.nyamnyam.designsystem.g.GCallout
@@ -40,8 +46,10 @@ import com.nyamnyam.feature.workout.ui.g.GWorkoutListItem
 import com.nyamnyam.feature.workout.ui.g.GWorkoutVolumeCard
 import com.nyamnyam.feature.workout.ui.recordlist.rejectReasonRes
 import java.time.Duration
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * 운동 완료 화면(시안 S15P31E101-102 1판). 상태와 콜백만 받는다(규칙 screen-no-viewmodel-param).
@@ -83,6 +91,19 @@ fun GWorkoutFinishScreen(
             confirmText = stringResource(R.string.finish_apply_confirm),
             onConfirm = onApplyConfirmed,
         )
+    }
+    uiState.result?.let { result ->
+        var badgeIndex by rememberSaveable(result.clientId) { mutableIntStateOf(0) }
+        result.newBadges.getOrNull(badgeIndex)?.let { badge ->
+            key(badgeIndex) {
+                GBadgeEarnedSheet(
+                    title = "${badge.name} 뱃지를 받았어요",
+                    description = badge.description,
+                    earnedOn = OffsetDateTime.parse(badge.earnedAt).format(DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN)),
+                    onDismiss = { badgeIndex++ },
+                )
+            }
+        }
     }
 }
 

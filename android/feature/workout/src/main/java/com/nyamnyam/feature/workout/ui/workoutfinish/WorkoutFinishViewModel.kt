@@ -240,6 +240,8 @@ internal fun WorkoutSession.toResult(): FinishResult? {
         uploadState = state,
         rejectCode = rejectCode,
         totalVolumeKg = totalVolumeKg(performedExercises),
+        clientId = clientId,
+        newBadges = newBadges,
     )
 }
 
