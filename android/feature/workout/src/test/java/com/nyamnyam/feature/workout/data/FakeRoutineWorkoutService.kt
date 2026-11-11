@@ -2,6 +2,7 @@ package com.nyamnyam.feature.workout.data
 
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
+import com.nyamnyam.core.network.generated.model.ApiResponsePersonalRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineRecommendationResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineResponse
@@ -36,6 +37,9 @@ class FakeRoutineWorkoutService : WorkoutService {
     val createBodies = mutableListOf<RoutineSaveRequest>()
     val replaceBodies = mutableListOf<Pair<Long, RoutineSaveRequest>>()
     val deleteIds = mutableListOf<Long>()
+
+    override suspend fun getPersonalRecords(exerciseId: Long): retrofit2.Response<ApiResponsePersonalRecordListResponse> =
+        error("사용하지 않는 조회")
 
     override suspend fun search(
         page: Int,

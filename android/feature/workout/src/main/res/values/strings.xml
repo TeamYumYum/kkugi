@@ -404,4 +404,16 @@
     <string name="workout_volume_value">%1$skg</string>
     <string name="workout_volume_hint">무게 운동 기준 · 맨몸·시간 종목 제외</string>
     <string name="workout_volume_description">총 볼륨 %1$s. 무게 운동 기준, 맨몸과 시간 종목 제외</string>
+    <string name="finish_new_records">새 기록!</string>
+    <string name="personal_record_value">%1$d회 · %2$s kg</string>
+    <string name="personal_record_description">%1$s, %2$d회, %3$s킬로그램의 새 기록을 세웠어요.</string>
+    <string name="personal_records_title">횟수별 최고 기록</string>
+    <string name="personal_records_loading">기록을 불러오고 있어요</string>
+    <string name="personal_records_empty">아직 기록이 없어요</string>
+    <string name="personal_records_failed">기록을 불러오지 못했어요. 다시 시도해 주세요.</string>
+    <string name="personal_record_broken">이전 최고 무게를 넘은 기록이에요</string>
+    <string name="personal_record_baseline">처음 든 무게를 기준선으로 보관했어요. 이전 기록을 깬 것은 아니에요.</string>
+    <string name="personal_record_current_description">%1$s, %2$d회, %3$s킬로그램으로 이전 최고 무게를 넘었어요.</string>
+    <string name="personal_record_baseline_description">%1$s, %2$d회, %3$s킬로그램은 처음 든 무게를 보관한 기준선이며 이전 기록을 깬 것은 아니에요.</string>
+    <string name="personal_records_close">닫기</string>
 </resources>

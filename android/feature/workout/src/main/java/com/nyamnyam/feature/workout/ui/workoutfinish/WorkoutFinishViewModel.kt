@@ -242,6 +242,7 @@ internal fun WorkoutSession.toResult(): FinishResult? {
         totalVolumeKg = totalVolumeKg(performedExercises),
         clientId = clientId,
         newBadges = newBadges,
+        newRecords = newRecords,
     )
 }
 

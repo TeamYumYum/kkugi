@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.NewBadgeResponse
+import com.nyamnyam.core.network.generated.model.NewRecordResponse
 import com.nyamnyam.feature.workout.data.DefaultWeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.FakeRoutineRepository
 import com.nyamnyam.feature.workout.data.FakeWeeklyCoachingService
@@ -62,6 +63,36 @@ class WorkoutFinishViewModelTest {
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `세션_행의_새_기록을_화면_모델로_낸다`() =
+        runTest {
+            val records =
+                listOf(
+                    NewRecordResponse(42, "벤치프레스", 8, BigDecimal("110.00")),
+                    NewRecordResponse(43, "스쿼트", 10, BigDecimal("120")),
+                )
+            sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.PENDING_UPLOAD))
+            val vm = viewModel(ID)
+            sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.SAVED).copy(newRecords = records))
+            assertEquals(
+                records,
+                vm.uiState.value.result!!
+                    .newRecords,
+            )
+        }
+
+    @Test
+    fun `결과가_없으면_새_기록이_비어_있다`() =
+        runTest {
+            sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.PENDING_UPLOAD))
+            assertTrue(
+                viewModel(ID)
+                    .uiState.value.result!!
+                    .newRecords
+                    .isEmpty(),
+            )
+        }
 
     @Test
     fun `세션_행의_새_뱃지를_화면_모델로_낸다`() =

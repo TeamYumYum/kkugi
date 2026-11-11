@@ -6,6 +6,7 @@ import com.nyamnyam.core.network.service.WorkoutService
 import com.nyamnyam.core.workout.TodayWorkoutReader
 import com.nyamnyam.feature.workout.data.CurrentMemberIdProvider
 import com.nyamnyam.feature.workout.data.DefaultExerciseCatalogRepository
+import com.nyamnyam.feature.workout.data.DefaultPersonalRecordRepository
 import com.nyamnyam.feature.workout.data.DefaultRoutineRepository
 import com.nyamnyam.feature.workout.data.DefaultTodayWorkoutReader
 import com.nyamnyam.feature.workout.data.DefaultWeeklyWorkoutRepository
@@ -14,6 +15,7 @@ import com.nyamnyam.feature.workout.data.DefaultWorkoutRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
+import com.nyamnyam.feature.workout.data.PersonalRecordRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.WorkoutLocalDataCleaner
@@ -43,6 +45,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class WorkoutRepositoryModule {
+    @Binds
+    abstract fun bindPersonalRecordRepository(repository: DefaultPersonalRecordRepository): PersonalRecordRepository
+
     @Binds
     abstract fun bindWorkoutRepository(repository: DefaultWorkoutRepository): WorkoutRepository
 

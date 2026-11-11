@@ -18,10 +18,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nyamnyam.core.network.generated.model.PersonalRecordResponse
 import com.nyamnyam.designsystem.component.KkugiBadge
 import com.nyamnyam.designsystem.component.KkugiBadgeTone
 import com.nyamnyam.designsystem.component.KkugiSegmentedButton
@@ -31,6 +33,7 @@ import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GButtonTone
 import com.nyamnyam.designsystem.g.GCallout
 import com.nyamnyam.designsystem.g.GCard
+import com.nyamnyam.designsystem.g.GSheet
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.SessionExercise
@@ -60,6 +63,9 @@ fun GWorkoutRecordDetailScreen(
     onBack: () -> Unit = {},
     onRetry: () -> Unit = {},
     onShowPlan: (Boolean) -> Unit = {},
+    onExerciseClick: (Long, String) -> Unit = { _, _ -> },
+    onPersonalRecordsDismiss: () -> Unit = {},
+    onPersonalRecordsRetry: () -> Unit = {},
 ) {
     val session = uiState.session
     val title =
@@ -73,7 +79,15 @@ fun GWorkoutRecordDetailScreen(
             onBack = onBack,
         )
         when {
-            session != null -> gRecordBody(session, uiState.canShowPlan, uiState.showPlan, onShowPlan, uiState.totalVolumeKg)
+            session != null ->
+                gRecordBody(
+                    session,
+                    uiState.canShowPlan,
+                    uiState.showPlan,
+                    onShowPlan,
+                    uiState.totalVolumeKg,
+                    onExerciseClick,
+                )
             uiState.isLoading -> gLoadingCards()
             uiState.failure == RecordDetailFailure.OFFLINE ->
                 Column(
@@ -93,6 +107,51 @@ fun GWorkoutRecordDetailScreen(
             else -> FailedNotice(stringResource(R.string.record_load_failed), onRetry)
         }
     }
+    uiState.personalRecords?.let { sheet ->
+        GSheet(onDismiss = onPersonalRecordsDismiss, title = sheet.exerciseName) {
+            Text(stringResource(R.string.personal_records_title), style = GTheme.typography.section)
+            when {
+                sheet.isLoading -> Text(stringResource(R.string.personal_records_loading), style = GTheme.typography.body)
+                sheet.failed -> {
+                    GCallout(text = stringResource(R.string.personal_records_failed))
+                    GButton(stringResource(R.string.record_retry), onPersonalRecordsRetry)
+                }
+                sheet.records.isEmpty() -> Text(stringResource(R.string.personal_records_empty), style = GTheme.typography.body)
+                else ->
+                    sheet.records.forEach { record ->
+                        val description =
+                            stringResource(
+                                when (record.kind) {
+                                    PersonalRecordResponse.Kind.RECORD -> R.string.personal_record_current_description
+                                    PersonalRecordResponse.Kind.BASELINE -> R.string.personal_record_baseline_description
+                                },
+                                sheet.exerciseName,
+                                record.reps,
+                                record.weightKg.toString(),
+                            )
+                        GCard(
+                            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
+                        ) {
+                            Text(
+                                stringResource(R.string.personal_record_value, record.reps, record.weightKg.toString()),
+                                style = GTheme.typography.section,
+                            )
+                            Text(
+                                stringResource(
+                                    when (record.kind) {
+                                        PersonalRecordResponse.Kind.RECORD -> R.string.personal_record_broken
+                                        PersonalRecordResponse.Kind.BASELINE -> R.string.personal_record_baseline
+                                    },
+                                ),
+                                style = GTheme.typography.body,
+                                color = GTheme.colors.muted,
+                            )
+                        }
+                    }
+            }
+            GButton(stringResource(R.string.personal_records_close), { dismiss() }, Modifier.fillMaxWidth())
+        }
+    }
 }
 
 @Composable
@@ -102,6 +161,7 @@ private fun gRecordBody(
     showPlan: Boolean,
     onShowPlan: (Boolean) -> Unit,
     totalVolumeKg: Long?,
+    onExerciseClick: (Long, String) -> Unit,
 ) {
     val exercises = if (showPlan) session.startExercises else session.performedExercises
     LazyColumn(
@@ -131,6 +191,7 @@ private fun gRecordBody(
         items(exercises, key = { "${if (showPlan) "plan" else "done"}-${it.sortOrder}" }) { exercise ->
             gExerciseCard(
                 exercise = exercise,
+                onClick = { onExerciseClick(exercise.exerciseId, exercise.exerciseName) },
                 plan = showPlan,
                 added = !showPlan && canShowPlan && exercise.originStartOrder == null,
             )
@@ -191,9 +252,11 @@ private fun gExerciseCard(
     exercise: SessionExercise,
     plan: Boolean,
     added: Boolean,
+    onClick: () -> Unit,
 ) {
     GCard(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        onClick = onClick,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

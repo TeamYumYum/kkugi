@@ -6,6 +6,7 @@ import com.nyamnyam.core.network.generated.model.ApiResponseDailySummaryResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseExercisePageResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLastMealRecommendationResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseLatestWeightResponse
+import com.nyamnyam.core.network.generated.model.ApiResponsePersonalRecordListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineListResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseRoutineResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseVoid
@@ -103,6 +104,9 @@ abstract class CoachingServiceStub : com.nyamnyam.core.network.service.CoachingS
 
 /** 성장 탭이 쓰는 메서드만 열어 두는 밑바탕. 나머지는 부르면 깨진다 */
 abstract class WorkoutServiceStub : com.nyamnyam.core.network.service.WorkoutService {
+    override suspend fun getPersonalRecords(exerciseId: Long): retrofit2.Response<ApiResponsePersonalRecordListResponse> =
+        error("사용하지 않는 조회")
+
     override suspend fun listSessions(
         from: String,
         to: String,

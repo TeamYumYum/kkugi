@@ -3,10 +3,13 @@ package com.nyamnyam.feature.workout.ui.recorddetail
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.feature.workout.data.PersonalRecordRepository
 import com.nyamnyam.feature.workout.data.WorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.model.WorkoutRecordDetail
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +24,7 @@ class WorkoutRecordDetailViewModel
     constructor(
         private val repository: WorkoutRecordRepository,
         savedStateHandle: SavedStateHandle,
+        private val personalRecordRepository: PersonalRecordRepository,
     ) : ViewModel() {
         private val clientId: String = checkNotNull(savedStateHandle[WorkoutRecordDetailNavigation.ARG_CLIENT_ID])
         private val serverId: Long? =
@@ -29,6 +33,8 @@ class WorkoutRecordDetailViewModel
                 ?.takeIf { it != WorkoutRecordDetailNavigation.NO_SERVER_ID }
         private val _uiState = MutableStateFlow(WorkoutRecordDetailUiState())
         val uiState: StateFlow<WorkoutRecordDetailUiState> = _uiState.asStateFlow()
+
+        private var personalRecordsJob: Job? = null
 
         init {
             load()
@@ -41,6 +47,50 @@ class WorkoutRecordDetailViewModel
 
         fun onShowPlan(showPlan: Boolean) {
             _uiState.update { it.copy(showPlan = showPlan && it.canShowPlan) }
+        }
+
+        fun onExerciseClick(
+            exerciseId: Long,
+            exerciseName: String,
+        ) {
+            personalRecordsJob?.cancel()
+            _uiState.update { it.copy(personalRecords = PersonalRecordsSheet(exerciseId, exerciseName)) }
+            personalRecordsJob =
+                viewModelScope.launch {
+                    try {
+                        val result = personalRecordRepository.getRecords(exerciseId)
+                        _uiState.update {
+                            it.copy(
+                                personalRecords =
+                                    PersonalRecordsSheet(
+                                        exerciseId,
+                                        result.exerciseName,
+                                        isLoading = false,
+                                        records =
+                                            result.records.sortedBy { record ->
+                                                record.reps
+                                            },
+                                    ),
+                            )
+                        }
+                    } catch (e: ApiException) {
+                        _uiState.update {
+                            it.copy(
+                                personalRecords = PersonalRecordsSheet(exerciseId, exerciseName, isLoading = false, failed = true),
+                            )
+                        }
+                    }
+                }
+        }
+
+        fun onPersonalRecordsRetry() {
+            val sheet = _uiState.value.personalRecords ?: return
+            onExerciseClick(sheet.exerciseId, sheet.exerciseName)
+        }
+
+        fun onPersonalRecordsDismiss() {
+            personalRecordsJob?.cancel()
+            _uiState.update { it.copy(personalRecords = null) }
         }
 
         private fun load() {

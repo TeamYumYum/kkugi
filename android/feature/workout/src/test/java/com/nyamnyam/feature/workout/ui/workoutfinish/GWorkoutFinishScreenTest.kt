@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.NewBadgeResponse
+import com.nyamnyam.core.network.generated.model.NewRecordResponse
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import org.junit.Assert.assertEquals
@@ -39,6 +40,47 @@ class GWorkoutFinishScreenTest {
             """{"code":"FIRST_WORKOUT","name":"서버가 준 첫 운동 이름","description":"첫 운동 기록","category":"WORKOUT",
                 "conditionKind":"FIRST_RECORD","threshold":1,"earnedAt":"2026-11-10T10:00:00+09:00"}""",
         )
+
+    private val newRecord =
+        NewRecordResponse(42, "스쿼트", 8, java.math.BigDecimal("110.00"))
+
+    @Test
+    fun `새_기록이_있으면_종목과_횟수와_무게를_보인다`() {
+        composeRule.setContent {
+            GTheme {
+                GWorkoutFinishScreen(
+                    WorkoutFinishUiState(isLoading = false, result = RESULT.copy(newRecords = listOf(newRecord))),
+                    onDone = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("새 기록!").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("스쿼트", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("8회 · 110.00 kg", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `새_기록이_없으면_그_칸을_그리지_않는다`() {
+        show(emptyList())
+        composeRule.onNodeWithText("새 기록!").assertDoesNotExist()
+    }
+
+    @Test
+    fun `새_기록을_한_문장으로_읽어_준다`() {
+        composeRule.setContent {
+            GTheme {
+                GWorkoutFinishScreen(
+                    WorkoutFinishUiState(isLoading = false, result = RESULT.copy(newRecords = listOf(newRecord))),
+                    onDone = {},
+                )
+            }
+        }
+        composeRule
+            .onNode(
+                SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("스쿼트, 8회, 110.00킬로그램의 새 기록을 세웠어요.")),
+            ).performScrollTo()
+            .assertIsDisplayed()
+    }
 
     @Test
     fun `첫_운동을_완료하면_뱃지_시트가_뜬다`() {

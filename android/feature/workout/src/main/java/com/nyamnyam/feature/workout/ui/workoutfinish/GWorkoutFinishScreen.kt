@@ -21,6 +21,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -169,6 +171,24 @@ private fun gResultContent(
             )
         }
         GWorkoutVolumeCard(result.totalVolumeKg, Modifier.padding(horizontal = spacing.gutter))
+        if (result.newRecords.isNotEmpty()) {
+            GSectionHeading(title = stringResource(R.string.finish_new_records))
+            result.newRecords.forEach { record ->
+                val description =
+                    stringResource(R.string.personal_record_description, record.exerciseName, record.reps, record.weightKg.toString())
+                GCard(
+                    modifier =
+                        Modifier.fillMaxWidth().padding(horizontal = spacing.gutter).clearAndSetSemantics {
+                            contentDescription =
+                                description
+                        },
+                    color = colors.primarySoft,
+                ) {
+                    Text(record.exerciseName, style = typography.section)
+                    Text(stringResource(R.string.personal_record_value, record.reps, record.weightKg.toString()), style = typography.body)
+                }
+            }
+        }
         streak?.let { gStreakCard(it) }
         Column {
             GSectionHeading(
