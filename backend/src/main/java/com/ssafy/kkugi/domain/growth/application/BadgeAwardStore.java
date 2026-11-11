@@ -11,7 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 지급에 필요한 읽기를 짧은 트랜잭션으로 연다.
  *
- * <p>바깥에 트랜잭션이 없는 자리에서 부르므로 한 번에 연결 하나만 쥔다. 미지급 조회에는 회원별 쓰기 잠금이 필요하지 않다.
+ * <p>바깥에 트랜잭션이 있으면 그 트랜잭션에 참여하고, 없으면 짧은 트랜잭션을 연다. 성장 조회는 {@link GrowthSummaryService}의 읽기 트랜잭션 안에서
+ * 부른다(S15P31E101-638). 어느 경우에도 새 트랜잭션을 따로 열지 않으므로 한 번에 연결 하나만 쥔다. 미지급 조회에는 회원별 쓰기 잠금이 필요하지 않다.
  */
 @Service
 @RequiredArgsConstructor
