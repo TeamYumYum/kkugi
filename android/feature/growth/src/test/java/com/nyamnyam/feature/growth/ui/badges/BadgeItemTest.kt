@@ -86,4 +86,37 @@ class BadgeItemTest {
             assertEquals("주", items.single().streakUnit)
         }
     }
+
+    @Test
+    fun `PR_뱃지는_조건_종류를_남긴다`() {
+        val item = listOf(prBadge()).toItems(100, 100).single()
+        assertEquals("PR_COUNT", item.conditionKind)
+        assertNull(item.remaining)
+        assertNull(item.streakUnit)
+        assertFalse(item.awaitingJudgment)
+    }
+
+    @Test
+    fun `받은_개수에_PR_뱃지가_들어간다`() {
+        val items = listOf(workout, prBadge().copy(earnedOn = LocalDate.of(2026, 11, 10))).toItems(0, 0)
+        assertEquals(1, earnedCount(items))
+    }
+
+    @Test
+    fun `다음_단계는_같은_조건_종류에서_고른다`() {
+        val items = listOf(workout.copy(threshold = 1), prBadge().copy(earnedOn = LocalDate.of(2026, 11, 10)), prBadge(5)).toItems(0, 0)
+        val next = items.nextAfter(items[1])
+        assertEquals("PR 5회", next?.name)
+        assertEquals("첫 PR 뱃지를 받았어요", BadgeTexts.earnedTitle(items[1]))
+        assertEquals("조건\n다음은 PR 5회 뱃지예요.", BadgeTexts.earnedDescription(items[1], next))
+    }
+
+    @Test
+    fun `스트릭_뱃지의_다음_단계에_PR이_끼지_않는다`() {
+        val items = listOf(workout.copy(threshold = 4, earnedOn = LocalDate.of(2026, 11, 10)), prBadge(), workout).toItems(0, 0)
+        assertEquals("운동 12주", items.nextAfter(items[0])?.name)
+    }
+
+    private fun prBadge(threshold: Int = 1) =
+        GrowthBadge("PR_$threshold", if (threshold == 1) "첫 PR" else "PR ${threshold}회", "조건", "WORKOUT", "PR_COUNT", threshold, null)
 }

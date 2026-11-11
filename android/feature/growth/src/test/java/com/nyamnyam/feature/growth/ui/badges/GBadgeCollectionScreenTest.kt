@@ -9,12 +9,17 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.feature.growth.data.model.GrowthBadge
 import com.nyamnyam.feature.growth.data.model.GrowthSamples
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -134,6 +139,72 @@ class GBadgeCollectionScreenTest {
         assertEquals(1, refreshed)
     }
 
+    @Test
+    fun `PR_뱃지가_운동_스트릭_칸에_섞이지_않는다`() {
+        showBadges(streaks + prs)
+        val counts = composeRule.onAllNodesWithText("0 / 4").assertCountEquals(2)
+        val title = composeRule.onNodeWithText("운동 스트릭").getBoundsInRoot()
+        val count = counts[0].getBoundsInRoot()
+        assertTrue(kotlin.math.abs((title.top - count.top).value) < (title.bottom - title.top).value)
+        prs.forEach { composeRule.onNodeWithContentDescription(BadgeTexts.description(it, true)).assertExists() }
+    }
+
+    @Test
+    fun `PR_뱃지를_개인_최고_기록_칸에_보여_준다`() {
+        showBadges(prs)
+        composeRule.onNodeWithText("개인 최고 기록").assertIsDisplayed()
+        composeRule.onNode(hasText("0 / 4") and hasAnySibling(hasText("개인 최고 기록"))).assertIsDisplayed()
+        prs.forEach { composeRule.onNodeWithContentDescription(BadgeTexts.description(it, true)).assertExists() }
+    }
+
+    @Test
+    fun `PR_뱃지가_없으면_그_칸을_그리지_않는다`() {
+        showBadges(streaks)
+        composeRule.onNodeWithText("개인 최고 기록").assertDoesNotExist()
+    }
+
+    @Test
+    fun `받은_PR_뱃지는_받은_날짜를_보여_준다`() {
+        showBadges(listOf(prs.first().copy(earnedOn = LocalDate.of(2026, 11, 10))))
+        composeRule.onNodeWithContentDescription("첫 PR 뱃지, 11월 10일에 받았어요").assertIsDisplayed()
+        composeRule.onNodeWithText("11월 10일", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `잠긴_PR_뱃지는_아직이에요로_보인다`() {
+        showBadges(prs)
+        prs.forEach { composeRule.onNodeWithContentDescription("${it.name} 뱃지, 아직이에요").assertExists() }
+        composeRule.onAllNodesWithContentDescription("뱃지, 아직이에요", substring = true).assertCountEquals(4)
+    }
+
+    @Test
+    fun `첫_기록_뱃지가_스트릭_칸에_섞이지_않는다`() {
+        val first = GrowthBadge("FIRST", "첫 운동", "조건", "WORKOUT", "FIRST_RECORD", 1, LocalDate.of(2026, 11, 10))
+        showBadges(listOf(first).toItems(0, 0) + streaks + listOf(prs.first().copy(earnedOn = first.earnedOn)))
+        composeRule.onNodeWithText("첫 기록").assertIsDisplayed()
+        composeRule.onNode(hasText("0 / 4") and hasAnySibling(hasText("운동 스트릭"))).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("첫 운동 뱃지, 11월 10일에 받았어요").assertExists()
+        composeRule.onNodeWithText("뱃지 2개 받았어요").assertIsDisplayed()
+    }
+
+    private val streaks =
+        listOf(1, 4, 12, 26)
+            .map {
+                GrowthBadge("W$it", "운동 ${it}주", "조건", "WORKOUT", "STREAK_WEEKS", it, null)
+            }.toItems(0, 0)
+
+    private val prs =
+        listOf(1, 5, 20, 50)
+            .map {
+                GrowthBadge("PR$it", if (it == 1) "첫 PR" else "PR ${it}회", "조건", "WORKOUT", "PR_COUNT", it, null)
+            }.toItems(0, 0)
+
+    private fun showBadges(badges: List<BadgeItem>) {
+        composeRule.setContent {
+            GTheme { GBadgeCollectionScreen(BadgeCollectionUiState(false, badges), {}, {}) }
+        }
+    }
+
     private var serial = 0
 
     // 받은 날짜가 화면에 보이는 것은 단위 테스트로 못 잡는다. BadgeCell이 clearAndSetSemantics로
@@ -148,5 +219,11 @@ class GBadgeCollectionScreenTest {
         remaining = null,
         top = false,
         category = category,
+        conditionKind =
+            when (category) {
+                "DIET" -> "STREAK_DAYS"
+                "WORKOUT" -> "STREAK_WEEKS"
+                else -> "FIRST_RECORD"
+            },
     )
 }

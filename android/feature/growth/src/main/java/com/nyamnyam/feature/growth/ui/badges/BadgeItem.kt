@@ -15,7 +15,8 @@ import java.time.LocalDate
  * @property code 종류 식별자. 목록에서 칸을 가르는 열쇠다
  * @property name 표시명. 서버가 준 이름을 그대로 쓴다
  * @property description 설명. 서버가 준 문장을 그대로 쓴다. 획득 시트가 보여 준다(S15P31E101-301 설계 결정 7)
- * @property category 묶음(식단·운동). 같은 묶음 안에서 다음 뱃지를 고를 때 쓴다
+ * @property category 식단·운동 구분이다
+ * @property conditionKind 조건 종류. 모음 분류와 다음 단계, 메달을 고르는 기준이다
  * @property earnedOn 받은 날(한국 시간). 아직 받지 못했으면 null이다
  * @property remaining 조건까지 남은 양. 받았거나 판정 대기 중이거나 스트릭 뱃지가 아니면 null이다
  * @property streakUnit 식단은 "일", 운동은 "주"다. 받았거나 스트릭 뱃지가 아니면 null이다
@@ -33,6 +34,7 @@ data class BadgeItem(
     val category: String = "",
     val awaitingJudgment: Boolean = false,
     val streakUnit: String? = null,
+    val conditionKind: String = "",
 ) {
     /** 받았는지 */
     val earned: Boolean get() = earnedOn != null
@@ -42,7 +44,8 @@ data class BadgeItem(
  * [badge] 다음으로 받을 뱃지. 같은 묶음에서 아직 받지 못한 것 가운데 서버가 준 순서가 가장 앞선 것이다.
  * 서버가 묶음·조건 오름차순으로 주므로(설계 모델 6.1) 그 순서가 곧 다음 단계다. 남은 것이 없으면 null이다.
  */
-internal fun List<BadgeItem>.nextAfter(badge: BadgeItem): BadgeItem? = firstOrNull { it.category == badge.category && !it.earned }
+internal fun List<BadgeItem>.nextAfter(badge: BadgeItem): BadgeItem? =
+    firstOrNull { it.category == badge.category && it.conditionKind == badge.conditionKind && !it.earned }
 
 /**
  * 서버 뱃지 목록을 화면이 그릴 칸으로 바꾼다. 순서는 서버가 준 순서(묶음 → 조건 값)를 그대로 둔다.
@@ -71,6 +74,7 @@ internal fun List<GrowthBadge>.toItems(
             name = badge.name,
             description = badge.description,
             category = badge.category,
+            conditionKind = badge.conditionKind,
             earnedOn = badge.earnedOn,
             remaining = current?.let { (badge.threshold - it).takeIf { remaining -> remaining > 0 } },
             streakUnit =

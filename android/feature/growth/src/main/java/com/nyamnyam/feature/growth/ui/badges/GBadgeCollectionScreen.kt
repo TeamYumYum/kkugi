@@ -30,7 +30,7 @@ private const val COLUMNS = 4
 /**
  * 뱃지 모음(G2). 서버가 정한 이름·획득일·조건을 그대로 그린다.
  *
- * 메달은 묶음마다 색을 가른다. 식단은 파랑, 운동은 분홍, 그 밖은 트로피 금색이다(S15P31E101-469 설계 결정 1·3).
+ * 조건 종류에 따라 스트릭은 불꽃, 첫 기록은 트로피, PR은 별로 그린다.
  * 획득 시트도 같은 규칙을 따라, 시트에서 본 메달과 여기서 보는 메달이 어긋나지 않게 한다.
  */
 @Composable
@@ -50,16 +50,15 @@ fun GBadgeCollectionScreen(
     ) {
         // 앱바에 heading을 걸면 뒤로가기 버튼이 제목에 합쳐져 따로 누를 수 없다(설계 결정 8 이탈)
         GAppBar(BadgeTexts.COLLECTION_TITLE, onBack = onBack)
-        // PR 뱃지는 종류가 보류라 아직 보여 주지 않는다(Q-GROWTH-07)
-        val badges = uiState.badges?.filter { it.category != "PR" }
+        val badges = uiState.badges
         if (badges == null) {
             if (uiState.hasError) GText("뱃지를 불러오지 못했어요.") else CircularProgressIndicator()
         } else {
             if (uiState.hasError) GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요. 새로고침으로 다시 확인해 주세요.")
             GText(BadgeTexts.sectionTitle(earnedCount(badges)), Modifier.semantics { heading() }, style = GTheme.typography.section)
             if (badges.isEmpty()) GText(BadgeTexts.COLLECTION_EMPTY)
-            badges.groupBy { it.category }.forEach { (category, group) ->
-                BadgeSection(category = category, group = group)
+            badges.groupBy { it.conditionKind }.forEach { (conditionKind, group) ->
+                BadgeSection(conditionKind = conditionKind, group = group)
             }
             GText("뱃지는 이렇게 받아요", Modifier.semantics { heading() }, style = GTheme.typography.section)
             GCallout(BadgeTexts.COLLECTION_HINT)
@@ -71,11 +70,11 @@ fun GBadgeCollectionScreen(
 /** 묶음 하나. 제목과 받은 개수를 같은 줄에 두고 그 아래 네 칸 격자를 놓는다(설계 결정 4·5) */
 @Composable
 private fun BadgeSection(
-    category: String,
+    conditionKind: String,
     group: List<BadgeItem>,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        GText(sectionName(category), style = GTheme.typography.section, modifier = Modifier.weight(1f).semantics { heading() })
+        GText(sectionName(conditionKind), style = GTheme.typography.section, modifier = Modifier.weight(1f).semantics { heading() })
         GText("${earnedCount(group)} / ${group.size}", style = GTheme.typography.caption, color = GTheme.colors.muted)
     }
     group.chunked(COLUMNS).forEach { row ->
@@ -130,6 +129,9 @@ internal enum class BadgeMedalKind {
     /** 받은 운동 스트릭 뱃지. 분홍 불꽃이다 */
     WORKOUT,
 
+    /** 받은 PR 뱃지. 별이다 */
+    PR,
+
     /** 받았지만 스트릭 묶음이 아니다. 트로피다 */
     RECORD,
 }
@@ -138,14 +140,17 @@ internal enum class BadgeMedalKind {
 internal fun medalKindOf(badge: BadgeItem): BadgeMedalKind =
     when {
         !badge.earned -> BadgeMedalKind.LOCKED
-        badge.category == "DIET" -> BadgeMedalKind.DIET
-        badge.category == "WORKOUT" -> BadgeMedalKind.WORKOUT
+        badge.conditionKind == "STREAK_DAYS" -> BadgeMedalKind.DIET
+        badge.conditionKind == "STREAK_WEEKS" -> BadgeMedalKind.WORKOUT
+        badge.conditionKind == "PR_COUNT" -> BadgeMedalKind.PR
         else -> BadgeMedalKind.RECORD
     }
 
-private fun sectionName(category: String): String =
-    when (category) {
-        "DIET" -> "식단 스트릭"
-        "WORKOUT" -> "운동 스트릭"
+private fun sectionName(conditionKind: String): String =
+    when (conditionKind) {
+        "STREAK_DAYS" -> "식단 스트릭"
+        "STREAK_WEEKS" -> "운동 스트릭"
+        "FIRST_RECORD" -> "첫 기록"
+        "PR_COUNT" -> "개인 최고 기록"
         else -> "기록 뱃지"
     }

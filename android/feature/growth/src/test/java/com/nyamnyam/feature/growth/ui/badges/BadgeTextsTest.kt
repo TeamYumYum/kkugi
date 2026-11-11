@@ -2,6 +2,8 @@ package com.nyamnyam.feature.growth.ui.badges
 
 import com.nyamnyam.feature.growth.data.model.GrowthBadge
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BadgeTextsTest {
@@ -15,5 +17,13 @@ class BadgeTextsTest {
 
         assertEquals("23일 남았어요", BadgeTexts.status(badges[0]))
         assertEquals("8주 남았어요", BadgeTexts.status(badges[1]))
+    }
+
+    @Test
+    fun `모음_안내가_PR_뱃지를_말한다`() {
+        assertTrue(BadgeTexts.COLLECTION_HINT.contains("PR"))
+        assertTrue(BadgeTexts.COLLECTION_HINT.contains("첫 식사"))
+        assertTrue(BadgeTexts.COLLECTION_HINT.contains("첫 운동"))
+        assertFalse(BadgeTexts.COLLECTION_HINT.any { it.isDigit() })
     }
 }
