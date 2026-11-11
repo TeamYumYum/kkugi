@@ -26,6 +26,24 @@ internal object BadgeTexts {
     /** 성장 탭 뱃지 줄 제목. 받은 개수를 함께 알려 준다 */
     fun sectionTitle(earned: Int): String = if (earned > 0) "뱃지 ${earned}개 받았어요" else "뱃지"
 
+    /** 마이 화면 뱃지 선반 제목(S15P31E101-624). 받은 것이 없으면 화면 이름을 그대로 쓴다 */
+    fun shelfTitle(earned: Int): String = if (earned > 0) "뱃지 ${earned}개 받았어요" else COLLECTION_TITLE
+
+    /** 선반 제목 옆의 받은 수와 전체 수. 예: `1/10` */
+    fun shelfCount(
+        earned: Int,
+        total: Int,
+    ): String = "$earned/$total"
+
+    /** 선반에 다 놓지 못한 뱃지 수. 예: `+6` */
+    fun shelfMore(count: Int): String = "+$count"
+
+    /** 남은 수를 화면 읽기가 읽는 말. 더하기 기호를 읽지 않게 풀어 쓴다 */
+    fun shelfMoreSpoken(count: Int): String = "그 밖에 ${count}개"
+
+    /** 선반의 메달 줄을 화면 읽기가 읽는 말. 메달을 하나씩 읽지 않는다 */
+    fun shelfSpoken(total: Int): String = "모을 수 있는 뱃지 ${total}개"
+
     /** 뱃지 이름. 서버가 준 표시명을 그대로 쓴다. 예: "식단 7일" */
     fun label(badge: BadgeItem): String = badge.name
 

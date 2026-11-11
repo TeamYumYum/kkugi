@@ -1,8 +1,12 @@
 package com.nyamnyam.feature.member.ui.my
 
+import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.ProfileAvatar
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.Period
 import java.util.Locale
 
 /**
@@ -69,5 +73,123 @@ internal object MyTexts {
         weight: BigDecimal?,
     ): String = "${heightCm(height)} · ${weightKg(weight)}"
 
+    /** 머리 카드 연필 버튼의 화면 읽기 이름(S15P31E101-624) */
+    const val EDIT_PROFILE_SPOKEN = "프로필 그림과 닉네임 고치기"
+
+    /** 신체 정보 카드 제목. 건강 목표도 이 카드에서 보고 고친다(S15P31E101-624 D4) */
+    const val BODY_CARD = "목표·신체 정보"
+    const val BODY_CARD_EDIT = "목표와 신체 정보 고치기"
+    const val HEALTH_GOAL = "건강 목표"
+    const val HEIGHT = "키"
+    const val AGE = "나이"
+    const val ACTIVITY = "활동량"
+
+    /** Coaching의 영양 채팅 입구(S15P31E101-623) */
+    const val ASK_KKUGI = "꾸기에게 묻기"
+
+    /** 뱃지 자리를 :app이 꽂지 않았을 때의 줄 */
+    const val BADGES = "뱃지 모음"
+    const val NOTIFICATION_SETTINGS = "알림 설정"
+
+    /** 체중 타일의 이름. 값은 가장 최근 체중 기록이다(REQ-MEMBER-08) */
+    const val WEIGHT_NOW = "지금 체중"
+    const val SAME_AS_START = "가입 때와 같아요"
+
+    /** 큰 숫자 옆에 작게 붙는 단위 */
+    const val KCAL = "kcal"
+    const val KG = "kg"
+
+    /** 타일의 큰 숫자. 단위는 따로 작게 그린다. 예: `1,488` */
+    fun kcalNumber(value: Int?): String = value?.let { NumberFormat.getIntegerInstance(Locale.KOREA).format(it) } ?: NOT_READY_VALUE
+
+    /** 타일의 큰 숫자. 예: `62.4` */
+    fun weightNumber(value: BigDecimal?): String = value?.let(::plain) ?: NOT_READY_VALUE
+
+    /** 만 나이. 예: `만 28세` */
+    fun age(
+        birthDate: LocalDate,
+        today: LocalDate,
+    ): String = "만 ${Period.between(birthDate, today).years}세"
+
+    /**
+     * 시작 체중에서 지금 체중까지의 변화(S15P31E101-624 D3). 지금 체중을 읽지 못했으면 null이다.
+     * 0.1kg보다 작은 차이는 같은 것으로 본다. 화면이 소수 한 자리까지만 보이기 때문이다
+     */
+    fun weightChange(
+        startKg: BigDecimal,
+        latestKg: BigDecimal?,
+    ): WeightChange? {
+        if (latestKg == null) return null
+        val diff = (latestKg - startKg).setScale(1, RoundingMode.HALF_UP)
+        return WeightChange(
+            diffKg = diff,
+            direction =
+                when (diff.signum()) {
+                    -1 -> WeightDirection.DOWN
+                    1 -> WeightDirection.UP
+                    else -> WeightDirection.FLAT
+                },
+        )
+    }
+
+    /**
+     * 변화 한 줄. 예: `−0.6kg`, `+1.2kg`, `가입 때와 같아요`. 기준은 아래 [startWeight] 줄이 알린다.
+     * "시작"이라고만 쓰면 언제인지 알 수 없어 "가입 때"라고 쓴다(S15P31E101-624 D9)
+     */
+    fun weightChangeLabel(change: WeightChange): String =
+        when (change.direction) {
+            WeightDirection.DOWN -> "−${plain(change.diffKg.abs())}kg"
+            WeightDirection.UP -> "+${plain(change.diffKg.abs())}kg"
+            WeightDirection.FLAT -> SAME_AS_START
+        }
+
+    /** 변화 한 줄을 화면 읽기가 읽는 문장. 빼기 기호를 읽지 않게 풀어 쓴다 */
+    fun weightChangeSpoken(change: WeightChange): String {
+        val diff = "${plain(change.diffKg.abs())}킬로그램"
+        return when (change.direction) {
+            WeightDirection.DOWN -> "가입 때보다 $diff 줄었어요"
+            WeightDirection.UP -> "가입 때보다 $diff 늘었어요"
+            WeightDirection.FLAT -> SAME_AS_START
+        }
+    }
+
+    /** 변화의 기준. 예: `가입 때 63kg` */
+    fun startWeight(startKg: BigDecimal): String = "가입 때 ${plain(startKg)}kg"
+
+    /**
+     * 알림 줄의 값. 이 줄은 앱이 아니라 기기의 알림 설정을 연다. 그래서 어디로 가는지와 지금 상태를 함께 쓴다(S15P31E101-624 D9).
+     * 상태를 모르면 가는 곳만 쓴다
+     */
+    fun notificationState(enabled: Boolean?): String =
+        when (enabled) {
+            true -> "기기 설정 · 켜짐"
+            false -> "기기 설정 · 꺼짐"
+            null -> "기기 설정"
+        }
+
+    /** 변화가 건강 목표의 방향과 맞는지. 감량은 줄어야, 근력 키우기는 늘어야, 유지는 그대로여야 맞다 */
+    fun onTrack(
+        goal: HealthGoal,
+        direction: WeightDirection,
+    ): Boolean =
+        when (goal) {
+            HealthGoal.LOSE -> direction == WeightDirection.DOWN
+            HealthGoal.MAINTAIN -> direction == WeightDirection.FLAT
+            HealthGoal.GAIN -> direction == WeightDirection.UP
+        }
+
     private fun plain(value: BigDecimal): String = value.stripTrailingZeros().toPlainString()
 }
+
+/** 시작 체중에서 지금 체중까지 어느 쪽으로 움직였는지 */
+internal enum class WeightDirection { DOWN, FLAT, UP }
+
+/**
+ * 시작 체중 대비 변화.
+ *
+ * @property diffKg 지금 체중에서 시작 체중을 뺀 값. 소수 한 자리다
+ */
+internal data class WeightChange(
+    val diffKg: BigDecimal,
+    val direction: WeightDirection,
+)

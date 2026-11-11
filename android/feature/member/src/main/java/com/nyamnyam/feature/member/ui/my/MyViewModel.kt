@@ -22,7 +22,7 @@ import javax.inject.Inject
 
 /**
  * 마이 화면(REQ-MEMBER-04·08). 서버에서 프로필과 현재 몸무게를 읽어 요약을 보여 주고, 이 폰에서 로그아웃한다.
- * 현재 몸무게는 Coaching 체중 기록에서, 하루 목표는 Coaching 계획에서 따로 읽는다(S15P31E101-333). 프로필의 몸무게는 시작 체중이라 보여 주지 않는다(S15P31E101-237).
+ * 현재 몸무게는 Coaching 체중 기록에서, 하루 목표는 Coaching 계획에서 따로 읽는다(S15P31E101-333). 프로필의 몸무게는 시작 체중이라 현재 몸무게 자리에 쓰지 않는다(S15P31E101-237). 화면은 시작 체중을 변화의 기준으로만 보인다(S15P31E101-624).
  * 의존성은 Repository 인터페이스만 생성자로 받는다(규칙 viewmodel-repository-only). 안드로이드 UI 타입은 참조하지 않는다.
  *
  * 프로필은 서버 값이라 [androidx.lifecycle.SavedStateHandle]에 남기지 않는다. 화면 회전에는 이 ViewModel이 살아 있어 다시 읽지 않고,

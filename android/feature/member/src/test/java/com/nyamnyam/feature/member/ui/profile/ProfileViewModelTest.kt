@@ -72,6 +72,94 @@ class ProfileViewModelTest {
 
     private val ProfileViewModel.form: ProfileForm get() = uiState.value.form!!
 
+    /** S15P31E101-624 D9. 읽은 직후에는 저장할 것이 없고, 고치면 생기고, 저장하면 다시 없어진다 */
+    @Test
+    fun dirtyFollowsEditsAndSave() =
+        runTest {
+            val repository = repository()
+            repository.profileUpdateResults = listOf(ProfileUpdateResult.Updated(SERVER_PROFILE.copy(nickname = "새이름")))
+            val viewModel = viewModel(repository)
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isDirty)
+
+            viewModel.onNicknameChange("새이름")
+            assertTrue(viewModel.uiState.value.isDirty)
+
+            viewModel.onSave()
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isDirty)
+
+            // 원래 값으로 되돌리면 저장된 값과 달라지므로 다시 저장할 것이 생긴다
+            viewModel.onNicknameChange(SERVER_PROFILE.nickname)
+            assertTrue(viewModel.uiState.value.isDirty)
+        }
+
+    /** 그림은 고르는 즉시 따로 저장한다. 그림만 바꿨으면 저장할 것이 생기지 않는다(리뷰 F6) */
+    @Test
+    fun avatarChangeDoesNotMakeDirty() =
+        runTest {
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            viewModel.onAvatarSelect(ProfileAvatar.WINK)
+            advanceUntilIdle()
+
+            assertEquals(ProfileAvatar.WINK, viewModel.uiState.value.avatar)
+            assertFalse(viewModel.uiState.value.isDirty)
+        }
+
+    /** 저장에 실패하거나 서버가 거절하면 저장할 것이 그대로 남는다(리뷰 F6) */
+    @Test
+    fun failedSaveStaysDirty() =
+        runTest {
+            val repository = repository()
+            repository.profileUpdateResults = listOf(ProfileUpdateResult.Failure)
+            val viewModel = viewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onNicknameChange("새이름")
+            viewModel.onSave()
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isSaving)
+            assertTrue(viewModel.uiState.value.isDirty)
+        }
+
+    /** 프로세스가 다시 만들어져 저장된 값을 모르면 저장할 것이 있다고 본다. 고친 내용을 조용히 버리지 않으려는 것이다 */
+    @Test
+    fun restoredStateIsDirtyUntilSaved() =
+        runTest {
+            val handle = SavedStateHandle()
+            val first = viewModel(savedStateHandle = handle)
+            advanceUntilIdle()
+            first.onNicknameChange("고치던중")
+
+            val restored = viewModel(savedStateHandle = handle)
+            advanceUntilIdle()
+
+            assertEquals("고치던중", restored.form.nickname)
+            assertTrue(restored.uiState.value.isDirty)
+        }
+
+    /** 복원한 뒤 저장하면 저장된 값을 알게 되어 저장할 것이 없어진다(리뷰 F6) */
+    @Test
+    fun restoredStateIsCleanAfterSave() =
+        runTest {
+            val handle = SavedStateHandle()
+            val first = viewModel(savedStateHandle = handle)
+            advanceUntilIdle()
+            first.onNicknameChange("고치던중")
+            val repository = repository()
+            repository.profileUpdateResults = listOf(ProfileUpdateResult.Updated(SERVER_PROFILE.copy(nickname = "고치던중")))
+            val restored = viewModel(repository, handle)
+            advanceUntilIdle()
+
+            restored.onSave()
+            advanceUntilIdle()
+
+            assertFalse(restored.uiState.value.isDirty)
+        }
+
     @Test
     fun loadFillsForm() =
         runTest {
