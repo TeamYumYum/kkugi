@@ -71,6 +71,7 @@ private val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
 /**
  * 목표 칼로리 화면(S15P31E101-500). 홈 칼로리 카드에서 들어온다.
  * 위에서부터 하루 목표 카드, 근거("이렇게 정했어요"), 목표 바꾸기(다시 계산·직접 정하기)를 차례로 보인다(S15P31E101-604 D1~D3).
+ * 앱바는 스크롤 영역 밖에 두어 아래로 내려도 제목과 뒤로가 남는다(S15P31E101-626 D8).
  *
  * @param today 다음 자동 조정일을 계산할 한국 날짜. 테스트가 고정한다
  */
@@ -100,20 +101,22 @@ private fun Content(
     actions: TargetCalorieActions,
     today: LocalDate,
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize()) {
         GAppBar(TargetCalorieTexts.TITLE, onBack = actions.onBack)
-        val target = uiState.target
-        when {
-            target != null ->
-                Column(
-                    Modifier.padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, bottom = GTheme.spacing.bottomSpace),
-                    verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
-                ) {
-                    Loaded(uiState, target, actions, today)
-                }
-            uiState.status == TargetCalorieStatus.LOAD_FAILED ->
-                GErrorState(onRetry = actions.onRetryLoad, title = TargetCalorieTexts.LOAD_FAILED)
-            else -> GLoadingState(message = TargetCalorieTexts.LOADING)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            val target = uiState.target
+            when {
+                target != null ->
+                    Column(
+                        Modifier.padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, bottom = GTheme.spacing.bottomSpace),
+                        verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
+                    ) {
+                        Loaded(uiState, target, actions, today)
+                    }
+                uiState.status == TargetCalorieStatus.LOAD_FAILED ->
+                    GErrorState(onRetry = actions.onRetryLoad, title = TargetCalorieTexts.LOAD_FAILED)
+                else -> GLoadingState(message = TargetCalorieTexts.LOADING)
+            }
         }
     }
 }
@@ -130,11 +133,10 @@ private fun Loaded(
     GoalCard(uiState, target, today)
 
     GSectionHeading(TargetCalorieTexts.BASIS, Modifier.padding(top = GTheme.spacing.small))
-    BasisCard(target.basis, actions.onOpenWeightRecords)
+    BasisCard(target.basis, target.recommendedKcal, actions.onOpenWeightRecords)
 
     GSectionHeading(TargetCalorieTexts.CHANGE, Modifier.padding(top = GTheme.spacing.small))
-    // 맨 위 안내가 같은 다시 계산을 묻고 있으면 버튼을 한 번 더 두지 않는다
-    if (!target.recalcPending) RecalcCard(uiState, target, actions)
+    RecalcCard(uiState, target, actions)
     EditCard(uiState, target, actions)
 }
 
@@ -147,7 +149,7 @@ private fun RecalcPendingCard(
     GCard(Modifier.fillMaxWidth(), color = GTheme.colors.primarySoft) {
         GText(TargetCalorieTexts.RECALC_PENDING_TITLE, style = GTheme.typography.section)
         GText(TargetCalorieTexts.RECALC_PENDING_BODY, style = GTheme.typography.input.wordWrap())
-        // 다시 계산은 직접 정한 목표도 바꾼다(REQ-COACH-14). 아래 다시 계산 카드를 숨기므로 여기서 알린다
+        // 다시 계산은 직접 정한 목표도 바꾼다(REQ-COACH-14). 묻는 동안 아래 다시 계산 카드에는 버튼과 이 경고가 없으므로 여기서 알린다
         if (target.manualTarget) CoachingHint(TargetCalorieTexts.RECALC_OVERRIDES_MANUAL, color = GTheme.colors.danger)
         GButton(
             if (uiState.isRecalculating) TargetCalorieTexts.RECALCULATING else TargetCalorieTexts.RECALC,
@@ -191,21 +193,23 @@ private fun GoalCard(
 
 /**
  * 근거 카드(D2). 유지 사유를 먼저 안내하고, 값은 라벨·값 줄로 보인다. 화면 읽기는 표 대신 [basisLines] 요약을 한 번에 읽는다.
+ * 마지막 줄은 추천 목표와 그 값이 하루 추정 소모와 얼마나 다른지다(S15P31E101-626 D1).
  * 체중 기록으로 가는 줄(D4)은 요약과 따로 눌러야 하므로 요약 밖에 둔다.
  */
 @Composable
 private fun BasisCard(
     basis: TargetBasis?,
+    recommendedKcal: Int?,
     onOpenWeightRecords: (() -> Unit)?,
 ) {
     GCard(Modifier.fillMaxWidth()) {
-        val summary = basisLines(basis).joinToString(". ")
+        val summary = basisLines(basis, recommendedKcal).joinToString(". ")
         Column(
             Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = summary },
             verticalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
         ) {
             basis?.holdReason?.let { GCallout(TargetCalorieTexts.holdReason(it), Modifier.fillMaxWidth(), icon = "clock") }
-            val rows = basisRows(basis)
+            val rows = basisRows(basis, recommendedKcal)
             if (rows.isEmpty()) {
                 GText(TargetCalorieTexts.NO_RECORDS_YET, style = GTheme.typography.input.wordWrap())
             } else {
@@ -229,7 +233,11 @@ private fun BasisCard(
     }
 }
 
-/** 다시 계산 카드(D3). 무엇이 바뀌는지 먼저 읽고 누르게 설명을 버튼 앞에 둔다 */
+/**
+ * 다시 계산 카드(D3). 무엇이 바뀌는지 먼저 읽고 누르게 설명을 버튼 앞에 둔다.
+ * 맨 위 안내가 같은 다시 계산을 묻는 중이면 버튼을 한 번 더 두지 않고, 맨 위에서 묻고 있다고만 알린다.
+ * 카드를 통째로 숨기면 아래에서 보던 회원이 다시 계산이 없어진 것으로 읽는다(S15P31E101-626 D6).
+ */
 @Composable
 private fun RecalcCard(
     uiState: TargetCalorieUiState,
@@ -238,6 +246,10 @@ private fun RecalcCard(
 ) {
     GCard(Modifier.fillMaxWidth()) {
         GText(TargetCalorieTexts.RECALC_TITLE, style = GTheme.typography.button)
+        if (target.recalcPending) {
+            CoachingHint(TargetCalorieTexts.RECALC_ASKED_ABOVE)
+            return@GCard
+        }
         CoachingHint(TargetCalorieTexts.RECALC_HINT)
         // 다시 계산은 직접 정한 목표도 바꾼다(REQ-COACH-14). 누르기 전에 알 수 있게 한다(리뷰 U3)
         if (target.manualTarget) CoachingHint(TargetCalorieTexts.RECALC_OVERRIDES_MANUAL, color = GTheme.colors.danger)
@@ -253,8 +265,9 @@ private fun RecalcCard(
 }
 
 /**
- * 직접 정하기 카드(D3). 범위 안내는 입력칸 아래에 둔다.
- * 입력칸을 눌러 키보드가 올라오면 카드 전체를 화면 안으로 끌어온다. 입력칸만 보이면 바로 아래 저장 버튼이 키보드에 가려지기 때문이다.
+ * 직접 정하기 카드(D3). 범위 안내는 입력칸 아래에 두고, 그 아래에 범위가 왜 그 값인지 쓴다(S15P31E101-626 D4).
+ * 입력칸을 눌러 키보드가 올라오면 입력칸부터 저장 버튼까지를 화면 안으로 끌어온다. 입력칸만 보이면 바로 아래 저장 버튼이 키보드에 가려지기 때문이다.
+ * 카드 전체를 끌어오지 않는 까닭은, 작은 화면과 큰 글자에서는 카드가 키보드 위 영역보다 커서 저장 버튼이 다시 가려지기 때문이다(S15P31E101-626 리뷰 F7).
  */
 @Composable
 private fun EditCard(
@@ -267,7 +280,7 @@ private fun EditCard(
     val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
     // 키보드가 올라오는 동안 높이가 바뀔 때마다 다시 맞춘다
     LaunchedEffect(focused, imeBottom) { if (focused && imeBottom > 0) bringIntoView.bringIntoView() }
-    GCard(Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView).onFocusChanged { focused = it.hasFocus }) {
+    GCard(Modifier.fillMaxWidth().onFocusChanged { focused = it.hasFocus }) {
         GText(TargetCalorieTexts.EDIT, style = GTheme.typography.button)
         val range = target.range
         if (range == null) {
@@ -275,26 +288,33 @@ private fun EditCard(
             return@GCard
         }
         CoachingHint(TargetCalorieTexts.EDIT_HINT)
-        GTextField(
-            value = uiState.input,
-            onValueChange = actions.onInputChange,
-            label = TargetCalorieTexts.INPUT_LABEL,
-            suffix = TargetCalorieTexts.UNIT,
-            isError = uiState.inputError != null,
-            supportingText =
-                when (uiState.inputError) {
-                    TargetInputError.EMPTY -> TargetCalorieTexts.INPUT_EMPTY
-                    TargetInputError.OUT_OF_RANGE -> TargetCalorieTexts.outOfRange(range)
-                    null -> TargetCalorieTexts.range(range)
-                },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        )
-        GButton(
-            if (uiState.isSaving) TargetCalorieTexts.SAVING else TargetCalorieTexts.SAVE,
-            actions.onSave,
-            Modifier.fillMaxWidth(),
-            enabled = uiState.canSave,
-        )
+        // 카드 안의 다른 줄과 같은 간격으로 둔다
+        Column(
+            Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView),
+            verticalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+        ) {
+            GTextField(
+                value = uiState.input,
+                onValueChange = actions.onInputChange,
+                label = TargetCalorieTexts.INPUT_LABEL,
+                suffix = TargetCalorieTexts.UNIT,
+                isError = uiState.inputError != null,
+                supportingText =
+                    when (uiState.inputError) {
+                        TargetInputError.EMPTY -> TargetCalorieTexts.INPUT_EMPTY
+                        TargetInputError.OUT_OF_RANGE -> TargetCalorieTexts.outOfRange(range)
+                        null -> TargetCalorieTexts.range(range)
+                    },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+            CoachingHint(TargetCalorieTexts.rangeReason(target.recommendedKcal))
+            GButton(
+                if (uiState.isSaving) TargetCalorieTexts.SAVING else TargetCalorieTexts.SAVE,
+                actions.onSave,
+                Modifier.fillMaxWidth(),
+                enabled = uiState.canSave,
+            )
+        }
     }
 }
 
@@ -308,8 +328,14 @@ internal data class BasisRow(
 /** 기록에서 나온 근거가 있는가. 첫 목표처럼 하나도 없으면 공식으로 낸 추정 소모를 기록 근거로 오해하지 않게 보이지 않는다 */
 private fun TargetBasis?.fromRecords(): Boolean = this != null && (holdReason != null || avgIntakeKcal != null || weightKgPerWeek != null)
 
-/** 근거 표 줄(D2). 값이 있는 줄만 만든다. 기록 근거가 없으면 빈 목록이다 */
-internal fun basisRows(basis: TargetBasis?): List<BasisRow> {
+/**
+ * 근거 표 줄(D2). 값이 있는 줄만 만든다. 기록 근거가 없으면 빈 목록이다.
+ * 추천 목표 줄은 [recommendedKcal]과 추정 소모가 둘 다 있을 때만 만든다. 없는 값을 계산해 채우지 않는다(S15P31E101-626 D1).
+ */
+internal fun basisRows(
+    basis: TargetBasis?,
+    recommendedKcal: Int?,
+): List<BasisRow> {
     if (basis == null || !basis.fromRecords()) return emptyList()
     return buildList {
         basis.avgIntakeKcal?.let {
@@ -322,7 +348,18 @@ internal fun basisRows(basis: TargetBasis?): List<BasisRow> {
             )
         }
         basis.weightKgPerWeek?.let { add(BasisRow(TargetCalorieTexts.BASIS_WEIGHT, TargetCalorieTexts.weightPerWeek(it))) }
-        basis.estimatedTdeeKcal?.let { add(BasisRow(TargetCalorieTexts.BASIS_TDEE, TargetCalorieTexts.kcal(it))) }
+        basis.estimatedTdeeKcal?.let { tdee ->
+            add(BasisRow(TargetCalorieTexts.BASIS_TDEE, TargetCalorieTexts.kcal(tdee)))
+            if (recommendedKcal != null) {
+                add(
+                    BasisRow(
+                        TargetCalorieTexts.BASIS_RECOMMENDED,
+                        TargetCalorieTexts.kcal(recommendedKcal),
+                        TargetCalorieTexts.gapFromTdee(recommendedKcal, tdee),
+                    ),
+                )
+            }
+        }
     }
 }
 
@@ -330,7 +367,10 @@ internal fun basisRows(basis: TargetBasis?): List<BasisRow> {
  * 근거 줄. 값이 있는 줄만 만든다. 첫 목표처럼 기록에서 나온 값이 하나도 없으면 "아직 기록이 쌓이지 않았어요"로 시작하고,
  * 공식으로 낸 추정 소모는 보이지 않는다(기록 근거로 오해하지 않게). 화면 읽기가 근거 카드를 이 순서로 읽는다.
  */
-internal fun basisLines(basis: TargetBasis?): List<String> =
+internal fun basisLines(
+    basis: TargetBasis?,
+    recommendedKcal: Int?,
+): List<String> =
     buildList {
         if (basis == null || !basis.fromRecords()) {
             add(TargetCalorieTexts.NO_RECORDS_YET)
@@ -338,7 +378,10 @@ internal fun basisLines(basis: TargetBasis?): List<String> =
             basis.holdReason?.let { add(TargetCalorieTexts.holdReason(it)) }
             basis.avgIntakeKcal?.let { add(TargetCalorieTexts.avgIntake(it, basis.loggedDays)) }
             basis.weightKgPerWeek?.let { add(TargetCalorieTexts.weightChange(it)) }
-            basis.estimatedTdeeKcal?.let { add(TargetCalorieTexts.estimatedTdee(it)) }
+            basis.estimatedTdeeKcal?.let { tdee ->
+                add(TargetCalorieTexts.estimatedTdee(tdee))
+                if (recommendedKcal != null) add(TargetCalorieTexts.recommended(recommendedKcal, tdee))
+            }
         }
         if (basis?.goalCheckNeeded == true) add(TargetCalorieTexts.GOAL_CHECK)
     }

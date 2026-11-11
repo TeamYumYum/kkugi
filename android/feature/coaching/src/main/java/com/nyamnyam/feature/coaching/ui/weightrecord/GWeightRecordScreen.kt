@@ -71,6 +71,7 @@ private val EDIT_MIN_WIDTH = 40.dp
  * C2 체중 화면. 저장과 입력 검증은 기존 Actions가 처리한다.
  * 오늘 기록 카드(조절기와 기록 버튼)와 체중 변화 그래프를 차례로 둔다(S15P31E101-604 D7).
  * 지난 기록의 값은 목록으로 나열하지 않고, 그래프를 눌렀을 때만 보인다.
+ * 앱바는 스크롤 영역 밖에 두어 아래로 내려도 제목과 뒤로가 남는다(S15P31E101-626 D8).
  */
 @Composable
 fun GWeightRecordScreen(
@@ -86,26 +87,32 @@ fun GWeightRecordScreen(
             .background(GTheme.colors.background)
             .imePadding(),
     ) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize()) {
             GAppBar(WeightRecordTexts.TITLE, onBack = actions.onBack)
-            when (uiState.status) {
-                WeightRecordStatus.LOADING -> GLoadingState(message = WeightRecordTexts.LOADING)
-                WeightRecordStatus.LOAD_FAILED -> GErrorState(onRetry = actions.onRetryLoad, title = WeightRecordTexts.LOAD_FAILED)
-                WeightRecordStatus.LOADED ->
-                    Column(
-                        Modifier.padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, bottom = GTheme.spacing.bottomSpace),
-                        verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
-                    ) {
-                        TodayCard(uiState, actions)
-                        GSectionHeading(WeightRecordTexts.TREND, Modifier.padding(top = GTheme.spacing.small))
-                        WeightTrendCard(
-                            records = uiState.chartRecords,
-                            period = uiState.period,
-                            today = uiState.today,
-                            hasAnyRecord = uiState.records.isNotEmpty(),
-                            onSelectPeriod = actions.onSelectPeriod,
-                        )
-                    }
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                when (uiState.status) {
+                    WeightRecordStatus.LOADING -> GLoadingState(message = WeightRecordTexts.LOADING)
+                    WeightRecordStatus.LOAD_FAILED -> GErrorState(onRetry = actions.onRetryLoad, title = WeightRecordTexts.LOAD_FAILED)
+                    WeightRecordStatus.LOADED ->
+                        Column(
+                            Modifier.padding(
+                                start = GTheme.spacing.gutter,
+                                end = GTheme.spacing.gutter,
+                                bottom = GTheme.spacing.bottomSpace,
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
+                        ) {
+                            TodayCard(uiState, actions)
+                            GSectionHeading(WeightRecordTexts.TREND, Modifier.padding(top = GTheme.spacing.small))
+                            WeightTrendCard(
+                                records = uiState.chartRecords,
+                                period = uiState.period,
+                                today = uiState.today,
+                                hasAnyRecord = uiState.records.isNotEmpty(),
+                                onSelectPeriod = actions.onSelectPeriod,
+                            )
+                        }
+                }
             }
         }
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
@@ -270,7 +277,13 @@ private fun ColumnScope.EditingValue(
             textAlign = TextAlign.Center,
         )
     } else {
-        GText(WeightRecordTexts.EDITING_HINT, style = GTheme.typography.label, color = GTheme.colors.muted)
+        // 글자 배율이 커서 두 줄이 되어도 낱말 가운데서 끊기지 않게 한다
+        GText(
+            WeightRecordTexts.EDITING_HINT,
+            style = GTheme.typography.label.wordWrap(),
+            color = GTheme.colors.muted,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

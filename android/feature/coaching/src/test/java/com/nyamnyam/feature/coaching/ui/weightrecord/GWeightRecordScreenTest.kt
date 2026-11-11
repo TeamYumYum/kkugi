@@ -21,13 +21,16 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
@@ -36,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.coaching.data.model.WeightRecord
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,6 +51,11 @@ import java.time.LocalDate
 class GWeightRecordScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    private companion object {
+        /** 앱바 최소 높이(터치 영역 48dp). 테스트는 밀도 1로 그리므로 px와 같다 */
+        const val APP_BAR_HEIGHT_PX = 48f
+    }
 
     @Test
     fun inputAndSaveAtLargeFont() {
@@ -234,6 +243,32 @@ class GWeightRecordScreenTest {
         composeRule.onNodeWithText("3개월").performScrollTo().performClick()
         composeRule.onNodeWithText("1년").performClick()
         assertEquals(listOf(WeightPeriod.MONTH_3, WeightPeriod.YEAR_1), picked)
+    }
+
+    /** 626 T9. 앱바는 스크롤 영역 밖에 있다. 스크롤 영역을 끝까지 내려도 뒤로 버튼과 제목이 보인다 */
+    @Test
+    fun appBarStaysWhenScrolled() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1.3f)) {
+                GTheme {
+                    GWeightRecordScreen(
+                        WeightRecordUiState(status = WeightRecordStatus.LOADED, value = BigDecimal("64.0")),
+                        WeightRecordActions(),
+                        SnackbarHostState(),
+                        modifier = Modifier.width(360.dp),
+                    )
+                }
+            }
+        }
+
+        val scroll = composeRule.onAllNodes(hasScrollAction()).onFirst()
+        scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, Float.MAX_VALUE) }
+        composeRule.waitForIdle()
+        val range = scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        // 앱바 높이보다 많이 내려갔다. 앱바가 스크롤 영역 안에 있었다면 화면 밖으로 나갔을 거리다
+        assertTrue("scrolled ${range.value()}", range.value() > APP_BAR_HEIGHT_PX)
+        composeRule.onNodeWithContentDescription("뒤로").assertIsDisplayed()
+        composeRule.onNodeWithText(WeightRecordTexts.TITLE).assertIsDisplayed()
     }
 
     /** 604 T12. 숫자 자리에서 바로 고친다. 고치는 동안 −/+는 꺼지고, 키보드 완료가 확정을 부른다. 입력칸과 "입력 확인" 버튼으로 바뀌지 않는다 */

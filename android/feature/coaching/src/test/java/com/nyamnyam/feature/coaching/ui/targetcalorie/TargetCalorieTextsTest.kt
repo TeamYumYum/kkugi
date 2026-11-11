@@ -4,6 +4,8 @@ import com.nyamnyam.feature.coaching.data.FakeTargetCalorieRepository.Companion.
 import com.nyamnyam.feature.coaching.data.model.HoldReason
 import com.nyamnyam.feature.coaching.data.model.TargetBasis
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -21,14 +23,72 @@ class TargetCalorieTextsTest {
         assertEquals("1,280~1,920 kcal 사이로 정할 수 있어요", TargetCalorieTexts.range(1280..1920))
         assertEquals("1,280~1,920 kcal 사이로 입력해 주세요", TargetCalorieTexts.outOfRange(1280..1920))
         assertEquals("내일부터 1,700 kcal가 적용돼요", TargetCalorieTexts.savedFromTomorrow(1700))
-        assertEquals("직접 정한 목표예요. 추천값은 1,600 kcal예요", TargetCalorieTexts.manualNotice(1600))
+        assertEquals("직접 정한 목표예요. 추천 목표는 1,600 kcal예요", TargetCalorieTexts.manualNotice(1600))
+        assertEquals("직접 정한 목표예요", TargetCalorieTexts.manualNotice(null))
+    }
+
+    /** 626 T1. 추천 목표와 하루 추정 소모의 차이는 두 값의 뺄셈만 쓴다 */
+    @Test
+    fun gapFromTdee() {
+        assertEquals("추정 소모보다 318 kcal 적어요", TargetCalorieTexts.gapFromTdee(1488, 1806))
+        assertEquals("추정 소모보다 200 kcal 많아요", TargetCalorieTexts.gapFromTdee(2300, 2100))
+        assertEquals("추정 소모보다 1,020 kcal 적어요", TargetCalorieTexts.gapFromTdee(1500, 2520))
+        assertEquals("추정 소모와 같아요", TargetCalorieTexts.gapFromTdee(2100, 2100))
+    }
+
+    /** 626 T4. 범위의 이유는 추천 목표를 가리킨다. 추천값이 없으면 숫자를 지어내지 않는다 */
+    @Test
+    fun rangeReason() {
+        assertEquals(
+            "범위는 추천 목표 1,488 kcal를 기준으로 정해져요. 건강을 위해 너무 낮은 값은 고를 수 없어요.",
+            TargetCalorieTexts.rangeReason(1488),
+        )
+        assertEquals("범위는 추천 목표를 기준으로 정해져요. 건강을 위해 너무 낮은 값은 고를 수 없어요.", TargetCalorieTexts.rangeReason(null))
+    }
+
+    /** 626 T5. 매주 목표를 다시 맞추는 일은 화면에서 "자동 조정" 한 가지로만 부른다 */
+    @Test
+    fun oneTermForWeeklyAdjustment() {
+        val texts =
+            listOf(
+                TargetCalorieTexts.AUTO_TAG,
+                TargetCalorieTexts.NO_RECORDS_YET,
+                TargetCalorieTexts.RECALC_HINT,
+                TargetCalorieTexts.RECALC_PENDING_BODY,
+                TargetCalorieTexts.RECALC_ASKED_ABOVE,
+                TargetCalorieTexts.EDIT_HINT,
+                TargetCalorieTexts.BASIS_NOTE,
+                TargetCalorieTexts.GOAL_CHECK,
+                TargetCalorieTexts.RECALC_OVERRIDES_MANUAL,
+                TargetCalorieTexts.nextAdjustment(LocalDate.of(2026, 11, 10)),
+                TargetCalorieTexts.manualNotice(1600),
+                TargetCalorieTexts.manualNotice(null),
+                TargetCalorieTexts.rangeReason(1600),
+                TargetCalorieTexts.rangeReason(null),
+                TargetCalorieTexts.range(1280..1920),
+                TargetCalorieTexts.outOfRange(1280..1920),
+                TargetCalorieTexts.savedFromTomorrow(1700),
+                TargetCalorieTexts.recommended(1600, 2100),
+            ) + HoldReason.entries.map(TargetCalorieTexts::holdReason)
+
+        texts.forEach { assertFalse(it, it.contains("재조정")) }
+        // 추천 목표도 한 가지 이름으로만 부른다
+        texts.forEach { assertFalse(it, it.contains("추천값")) }
+        assertTrue(TargetCalorieTexts.NO_RECORDS_YET.contains("자동 조정"))
+        assertTrue(TargetCalorieTexts.RECALC_PENDING_BODY.contains("다음 자동 조정"))
+        assertTrue(TargetCalorieTexts.EDIT_HINT.contains("매주 자동 조정"))
     }
 
     @Test
     fun basisLinesFromRecords() {
         assertEquals(
             listOf("지난 2주 평균 섭취 1,950 kcal (12일 기록)", "체중 변화 주 -0.14kg", "하루 추정 소모 2,100 kcal"),
-            basisLines(BASIS),
+            basisLines(BASIS, null),
+        )
+        // 626 T2. 추천 목표가 있으면 추정 소모와의 차이를 마지막 줄로 읽는다
+        assertEquals(
+            "추천 목표 1,600 kcal, 추정 소모보다 500 kcal 적어요",
+            basisLines(BASIS, 1600).last(),
         )
     }
 
@@ -36,11 +96,11 @@ class TargetCalorieTextsTest {
     fun holdReasonsComeFirst() {
         assertEquals(
             "기록이 아직 적어서 이번에는 목표를 그대로 두었어요",
-            basisLines(BASIS.copy(holdReason = HoldReason.NOT_ENOUGH_RECORDS)).first(),
+            basisLines(BASIS.copy(holdReason = HoldReason.NOT_ENOUGH_RECORDS), 1600).first(),
         )
         assertEquals(
             "체중 기록이 갑자기 크게 바뀌어서 이번에는 목표를 그대로 두었어요",
-            basisLines(BASIS.copy(holdReason = HoldReason.IMPLAUSIBLE_RECORDS)).first(),
+            basisLines(BASIS.copy(holdReason = HoldReason.IMPLAUSIBLE_RECORDS), 1600).first(),
         )
     }
 
@@ -48,8 +108,9 @@ class TargetCalorieTextsTest {
     fun firstTargetHasNoRecordsYet() {
         val first = TargetBasis(null, null, null, null, 2000, null, goalCheckNeeded = true)
 
-        assertEquals(listOf(TargetCalorieTexts.NO_RECORDS_YET, TargetCalorieTexts.GOAL_CHECK), basisLines(first))
-        assertEquals(listOf(TargetCalorieTexts.NO_RECORDS_YET), basisLines(null))
+        // 기록 근거가 없으면 추천 목표가 있어도 차이 줄을 만들지 않는다. 공식으로 낸 추정 소모를 보이지 않기 때문이다
+        assertEquals(listOf(TargetCalorieTexts.NO_RECORDS_YET, TargetCalorieTexts.GOAL_CHECK), basisLines(first, 1700))
+        assertEquals(listOf(TargetCalorieTexts.NO_RECORDS_YET), basisLines(null, 1700))
     }
 
     /** 604 T1. 주간 재조정은 월요일에 돈다. 월요일 당일에는 이미 돌았으므로 다음 주 월요일이다 */
@@ -69,15 +130,37 @@ class TargetCalorieTextsTest {
                 BasisRow("체중 변화", "주 -0.14kg"),
                 BasisRow("하루 추정 소모", "2,100 kcal"),
             ),
-            basisRows(BASIS),
+            basisRows(BASIS, null),
         )
         assertEquals(
             listOf(BasisRow("지난 2주 평균 섭취", "1,950 kcal"), BasisRow("하루 추정 소모", "2,100 kcal")),
-            basisRows(BASIS.copy(loggedDays = null, weightKgPerWeek = null)),
+            basisRows(BASIS.copy(loggedDays = null, weightKgPerWeek = null), null),
         )
-        assertEquals(emptyList<BasisRow>(), basisRows(TargetBasis(null, null, null, null, 2000, null, goalCheckNeeded = false)))
-        assertEquals(emptyList<BasisRow>(), basisRows(null))
+        assertEquals(emptyList<BasisRow>(), basisRows(TargetBasis(null, null, null, null, 2000, null, goalCheckNeeded = false), 1700))
+        assertEquals(emptyList<BasisRow>(), basisRows(null, 1700))
         assertEquals("거의 없음", TargetCalorieTexts.weightPerWeek(0.004))
         assertEquals("주 +0.20kg", TargetCalorieTexts.weightPerWeek(0.2))
+    }
+
+    /** 626 T2. 추천 목표 줄은 추천값과 추정 소모가 둘 다 있을 때만 생기고, 값 아래에 추정 소모와의 차이를 쓴다 */
+    @Test
+    fun basisRowsShowRecommendedGap() {
+        assertEquals(
+            BasisRow("추천 목표", "1,600 kcal", "추정 소모보다 500 kcal 적어요"),
+            basisRows(BASIS, 1600).last(),
+        )
+        assertEquals(4, basisRows(BASIS, 1600).size)
+        // 추정 소모가 없으면 차이를 낼 수 없으므로 추천 목표 줄도 만들지 않는다
+        assertEquals(
+            listOf(BasisRow("지난 2주 평균 섭취", "1,950 kcal", "12일 기록"), BasisRow("체중 변화", "주 -0.14kg")),
+            basisRows(BASIS.copy(estimatedTdeeKcal = null), 1600),
+        )
+        assertEquals(
+            listOf("지난 2주 평균 섭취 1,950 kcal (12일 기록)", "체중 변화 주 -0.14kg"),
+            basisLines(BASIS.copy(estimatedTdeeKcal = null), 1600),
+        )
+        // 표와 화면 읽기 요약은 같은 줄을 같은 순서로 담는다
+        assertEquals(basisRows(BASIS, 1600).size, basisLines(BASIS, 1600).size)
+        assertEquals(basisRows(BASIS, null).size, basisLines(BASIS, null).size)
     }
 }

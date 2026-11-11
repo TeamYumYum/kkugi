@@ -1,6 +1,7 @@
 package com.nyamnyam.feature.coaching.ui.weightrecord
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -23,5 +24,13 @@ class WeightRecordTextsTest {
         assertEquals("체중을 입력해 주세요", WeightRecordTexts.inputError(WeightError.REQUIRED))
         assertEquals(WeightRecordTexts.inputError(WeightError.OUT_OF_RANGE), WeightRecordTexts.saveError(WeightSaveError.OUT_OF_RANGE))
         assertEquals("기기 날짜가 맞는지 확인해 주세요. 오늘 날짜로만 기록할 수 있어요", WeightRecordTexts.saveError(WeightSaveError.DATE_IN_FUTURE))
+    }
+
+    /** 626 T10. 화면에는 완료 버튼이 없다. 숫자 편집 안내는 키보드의 완료 키를 가리킨다 */
+    @Test
+    fun editingHintPointsAtKeyboard() {
+        assertEquals("키보드의 완료(✓)를 눌러요", WeightRecordTexts.EDITING_HINT)
+        // 두 줄이 되면 기록 버튼이 밀린다. 예전 안내("입력한 뒤 완료를 눌러 주세요", 16자)보다 길어지지 않게 한다
+        assertTrue(WeightRecordTexts.EDITING_HINT.length <= 16)
     }
 }

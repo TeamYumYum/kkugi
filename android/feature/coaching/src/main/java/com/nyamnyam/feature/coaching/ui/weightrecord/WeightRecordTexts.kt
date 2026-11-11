@@ -35,8 +35,11 @@ internal object WeightRecordTexts {
     const val TAP_TO_TYPE = "숫자를 눌러 직접 입력"
     const val NO_VALUE = "숫자를 눌러 체중을 입력해 주세요"
 
-    /** 숫자 자리에서 바로 고치는 중일 때의 안내(S15P31E101-604) */
-    const val EDITING_HINT = "입력한 뒤 완료를 눌러 주세요"
+    /**
+     * 숫자 자리에서 바로 고치는 중일 때의 안내(S15P31E101-604). 화면에는 완료 버튼이 없으므로 키보드의 키라고 밝힌다(S15P31E101-626 D7).
+     * 이 줄이 두 줄이 되면 기록 버튼이 밀린다. 그래서 보는 중의 안내([TAP_TO_TYPE])와 비슷한 길이로 짧게 쓴다.
+     */
+    const val EDITING_HINT = "키보드의 완료(✓)를 눌러요"
 
     /** 그래프 절(S15P31E101-604) */
     const val TREND = "체중 변화"
