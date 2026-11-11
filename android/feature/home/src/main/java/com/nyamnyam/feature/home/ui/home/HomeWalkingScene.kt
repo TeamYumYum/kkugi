@@ -167,6 +167,9 @@ internal val LocalGardenWalkDecoder =
         }
     }
 
+internal val LocalGardenWalkSupported =
+    staticCompositionLocalOf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.P }
+
 @RequiresApi(Build.VERSION_CODES.P)
 private fun decodeGardenWalk(context: Context): AnimatedImageDrawable? =
     ImageDecoder.decodeDrawable(ImageDecoder.createSource(context.resources, R.raw.kkugi_garden_walk_loop)) as? AnimatedImageDrawable
@@ -179,9 +182,10 @@ private fun GardenWalker(
 ) {
     val context = LocalContext.current
     val decoder = LocalGardenWalkDecoder.current
-    val drawable by produceState<Drawable?>(null, context, decoder, animationsOff) {
+    val supported = LocalGardenWalkSupported.current
+    val drawable by produceState<Drawable?>(null, context, decoder, animationsOff, supported) {
         value = null
-        if (!animationsOff && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        if (!animationsOff && supported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             value =
                 try {
                     withContext(Dispatchers.IO) { decoder(context) }
@@ -194,7 +198,7 @@ private fun GardenWalker(
     }
     Box(modifier.semantics { contentDescription = HomeTexts.WALKING_KKUGI }) {
         val animation = drawable
-        if (!animationsOff && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && animation is AnimatedImageDrawable) {
+        if (!animationsOff && supported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && animation is AnimatedImageDrawable) {
             AnimatedGardenWalker(animation, moving)
         } else {
             StillGardenWalker()
