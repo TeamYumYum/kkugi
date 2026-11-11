@@ -28,10 +28,10 @@ ADR-0033은 제안 상태이므로 팀 채택 기록은 확인 필요다.
 | S3 | 건강 목표 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/onboarding/GOnboardingScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/onboarding/GOnboardingScreen.kt) | 이관 | 실제 건강 목표 선택을 사용한다. | Member 관리자 |
 | S4 | 신체 정보 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/onboarding/GOnboardingScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/onboarding/GOnboardingScreen.kt) | 이관 | 출생연도 대신 생년월일을 받는다. 활동량을 포함하며 입력 시트는 스크롤된다. | Member 관리자 |
 | S5 | 꾸기와 첫 만남 | [android/feature/member/src/main/java/com/nyamnyam/feature/member/ui/onboarding/GOnboardingScreen.kt](feature/member/src/main/java/com/nyamnyam/feature/member/ui/onboarding/GOnboardingScreen.kt) | 일부 이관 | 예시 스트릭 숫자를 숨긴다. 서버 목표가 오기 전에는 계산 중으로 표시한다. | Member 관리자 |
-| H1 | 홈 | [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt) | 일부 이관 | 걷는 장면을 `HomeWalkingScene`의 Canvas로 그린다(생성 영상으로 교체 예정). 촬영은 탭바 가운데 버튼만 쓴다. 말풍선은 마지막 끼니 추천이 있으면 추천, 없으면 상황별 준비 문구다. 알림 아이콘은 H4(S15P31E101-603)까지 숨긴다. N일차는 H3(602)까지 식단 스트릭 상세로 간다(S15P31E101-601). | 확인 필요 |
+| H1 | 홈 | [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt) | 일부 이관 | 걷는 장면을 `HomeWalkingScene`의 Canvas로 그린다(생성 영상으로 교체 예정). 촬영은 탭바 가운데 버튼만 쓴다. 말풍선은 마지막 끼니 추천이 있으면 추천, 없으면 상황별 준비 문구다. 알림 아이콘은 H4 알림함을 열고, 안 읽은 알림이 있으면 점을 단다(S15P31E101-615). N일차는 홈 위에 H3 스트릭 시트를 띄운다(S15P31E101-602). | 확인 필요 |
 | H2 | 홈 · 요약 펼침 | [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeScreen.kt) | 일부 이관 | 끌어올리거나 머리줄을 눌러 펼친다. 뱃지 카드는 최근 7일 안에 받은 뱃지가 없으면 받은 개수를 보인다. 칼로리 기록 시각과 최근 운동일은 데이터가 없어 숨긴다. 지난주 리포트는 리포트가 있을 때만 보인다(S15P31E101-601). | 확인 필요 |
-| H3 | 스트릭 시트 | [android/feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/streakdetail/GStreakDetailScreen.kt](feature/growth/src/main/java/com/nyamnyam/feature/growth/ui/streakdetail/GStreakDetailScreen.kt) | 일부 이관 | 시트 대신 상세 화면이다. 다음 식단 뱃지만 표시한다. 운동의 남은 일수는 추정하지 않는다. | Growth 관리자 |
-| H4 | 알림 | 없음 | 미이관 | 알림함 API가 없다. 진입도 숨긴다. OS 권한 안내와는 별개다. | Member 관리자·Meal 관리자·Coaching 관리자 |
+| H3 | 스트릭 시트 | [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeStreakSheet.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/home/GHomeStreakSheet.kt) | 이관 | 상단 "N일차"로 연다. 다음 뱃지는 식단 스트릭 뱃지만 보이고, 남은 일수는 홈이 성장 조회 응답으로 센다. 지급 대기면 남은 일수를, 모두 받았으면 줄을 숨긴다. 요약 시트의 식단 카드는 스트릭 상세 화면으로 간다. | 확인 필요 |
+| H4 | 알림 | [android/feature/home/src/main/java/com/nyamnyam/feature/home/ui/notification/NotificationInboxScreen.kt](feature/home/src/main/java/com/nyamnyam/feature/home/ui/notification/NotificationInboxScreen.kt) | 이관 | 홈 종 아이콘으로 연다. 알림함 API(`/api/v1/members/me/notifications`, S15P31E101-603)를 "오늘", "이번 주", "이전"으로 묶어 보이고, 누르면 읽음 처리 뒤 대상 화면으로 간다(S15P31E101-615). OS 권한 안내와는 별개다. | Member 관리자·Meal 관리자·Coaching 관리자 |
 | M1 | 촬영 | [android/feature/meal/src/main/java/com/nyamnyam/feature/meal/ui/mealphoto/GMealPhotoScreen.kt](feature/meal/src/main/java/com/nyamnyam/feature/meal/ui/mealphoto/GMealPhotoScreen.kt) | 일부 이관 | 시스템 카메라·앨범을 사용한다. 내부 뷰파인더·플래시는 제공하지 않는다. 사진 보내기 단계를 유지한다. | Meal 관리자 |
 | M2 | 인식 중 | [android/feature/meal/src/main/java/com/nyamnyam/feature/meal/ui/mealphoto/GMealPhotoScreen.kt](feature/meal/src/main/java/com/nyamnyam/feature/meal/ui/mealphoto/GMealPhotoScreen.kt) | 일부 이관 | 불확정 진행 표시를 쓴다. 계약에 없는 진행률·남은 시간을 숨긴다. | Meal 관리자 |
 | M3 | 인식 결과 | [android/feature/meal/src/main/java/com/nyamnyam/feature/meal/ui/mealphoto/GMealPhotoConfirmScreen.kt](feature/meal/src/main/java/com/nyamnyam/feature/meal/ui/mealphoto/GMealPhotoConfirmScreen.kt) | 일부 이관 | 실제 g·영양을 표시한다. 일치율·탐지 상자·표준 인분을 숨긴다. 음식 바꾸기 버튼을 별도로 유지한다. | Meal 관리자 |
@@ -241,7 +241,7 @@ API는 화면과 서버 사이의 데이터·동작 계약이다.
 
 | 항목 | 현재 처리·후속 조건 | 담당 역할 |
 | --- | --- | --- |
-| H4 알림함 | 목록·읽음·대상 화면 API가 없다. 기기 등록·OS 권한 안내로 대체하지 않는다. 알림 통합 책임은 확인 필요다. | Member 관리자·Meal 관리자·Coaching 관리자·Android 공통 |
+| H4 알림함 | 목록·읽음 API(S15P31E101-603)에 연결했다(S15P31E101-615). 기기 등록·OS 권한 안내로 대체하지 않는다. 알림 통합 책임은 확인 필요다. | Member 관리자·Meal 관리자·Coaching 관리자·Android 공통 |
 | W2 AI 루틴 | 추천·추천 이유·재추천 계약을 확정한다. 수동 루틴 저장은 추천이 아니다. | Workout 관리자 |
 | C1 리포트 | 본문·목록·기간 선택 계약을 확정한다. 마이 리포트 행도 그전에는 숨긴다. | Coaching 관리자·Member 관리자 |
 | C3 저녁 추천 | 음식·영양·이유·발행 조건을 확정한다. 예시 ±20%를 확정 정책으로 쓰지 않는다. | Coaching 관리자·Meal 관리자 |

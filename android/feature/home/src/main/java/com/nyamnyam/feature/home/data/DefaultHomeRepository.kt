@@ -2,6 +2,7 @@ package com.nyamnyam.feature.home.data
 
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.apiCall
+import com.nyamnyam.core.network.generated.model.GrowthBadgeResponse
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
 import com.nyamnyam.core.network.service.MemberNotificationService
@@ -11,6 +12,7 @@ import com.nyamnyam.feature.home.data.model.HomeDietWeek
 import com.nyamnyam.feature.home.data.model.HomeLastMeal
 import com.nyamnyam.feature.home.data.model.HomeLastMealFood
 import com.nyamnyam.feature.home.data.model.HomeMealNutrition
+import com.nyamnyam.feature.home.data.model.HomeNextBadge
 import com.nyamnyam.feature.home.data.model.HomeStreaks
 import com.nyamnyam.feature.home.data.model.HomeWorkoutWeek
 import com.nyamnyam.feature.home.data.model.LastMealStatus
@@ -116,8 +118,23 @@ class DefaultHomeRepository internal constructor(
                 response.badges
                     .mapNotNull { badge -> badge.earnedAt?.let { HomeBadge(badge.name, OffsetDateTime.parse(it).toInstant()) } }
                     .maxByOrNull { it.earnedAt },
+            nextDietBadge = nextDietBadge(response.badges, response.diet.currentDays),
         )
     }
+
+    /**
+     * 받지 않은 식단 스트릭 뱃지 가운데 문턱이 가장 낮은 것(S15P31E101-602 D2~D4). 서버 정렬에 기대지 않고 문턱으로 고른다.
+     * 서버는 최장 스트릭이 문턱에 닿으면 주고 최장은 현재 스트릭이 문턱까지 올라야 늘므로, 문턱에서 현재 일수를 뺀 값이 남은 날이다.
+     * 0 이하이면 지급을 기다리는 중이라 남은 날을 두지 않는다.
+     */
+    private fun nextDietBadge(
+        badges: List<GrowthBadgeResponse>,
+        currentDays: Int,
+    ): HomeNextBadge? =
+        badges
+            .filter { it.category == DIET && it.conditionKind == STREAK_DAYS && it.earnedAt == null }
+            .minByOrNull { it.threshold }
+            ?.let { badge -> HomeNextBadge(badge.name, (badge.threshold - currentDays).takeIf { it > 0 }) }
 
     /** 리포트가 아직 없으면(404 NOT_FOUND) null이다. 코칭 모듈의 리포트 카드와 같은 기준이다 */
     override suspend fun loadLatestReportWeek(): LocalDate? {
@@ -158,6 +175,10 @@ class DefaultHomeRepository internal constructor(
         val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
 
         const val REPORT_NOT_FOUND = "NOT_FOUND"
+
+        /** 식단 스트릭 뱃지의 분류와 조건 종류. 서버 계약 `GrowthBadgeResponse`의 현재 값이다 */
+        const val DIET = "DIET"
+        const val STREAK_DAYS = "STREAK_DAYS"
 
         /** 소수 첫째 자리까지 오는 kcal를 반올림해 정수로 보인다(D6) */
         fun BigDecimal.toKcal(): Int = setScale(0, RoundingMode.HALF_UP).intValueExact()

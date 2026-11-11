@@ -229,6 +229,19 @@ internal object HomeTexts {
     const val PARTIAL_ERROR = "일부 기록을 불러오지 못했어요. 확인한 내용만 보여 드려요."
     const val WEEKLY_SUMMARY_ERROR = "주간 요약 일부를 불러오지 못했어요. 당겨서 다시 확인해 주세요."
 
+    const val STREAK_SHEET_WORKOUT = "운동 스트릭"
+    const val STREAK_SHEET_NEXT_BADGE = "다음 뱃지"
+    const val STREAK_SHEET_CLOSE = "닫기"
+
+    /** 스트릭 시트의 한 줄 문구(S15P31E101-602 D8). 0일이면 오늘 지켜서 1일이 되는 것을 알린다 */
+    fun streakSheetHeadline(days: Int): String = if (days > 0) "${days}일째 하루 목표를 지키고 있어요" else "오늘 목표를 지키면 1일이 돼요"
+
+    /** 스트릭 시트의 운동 스트릭 값. 예: "3주" */
+    fun streakSheetWeeks(weeks: Int): String = "${weeks}주"
+
+    /** 다음 뱃지까지 남은 날. 예: "18일 남음" */
+    fun streakSheetRemaining(days: Int): String = "${days}일 남음"
+
     /** 상단 줄의 식단 스트릭. 예: "12일차". 0일이면 "오늘 시작"이다 */
     fun streakDay(days: Int): String = if (days > 0) "${days}일차" else "오늘 시작"
 

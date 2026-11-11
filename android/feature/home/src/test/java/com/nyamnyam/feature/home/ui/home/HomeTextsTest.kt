@@ -18,6 +18,15 @@ class HomeTextsTest {
         assertEquals("식단 스트릭 7일째", HomeTexts.streakDescription(HomeTexts.DIET_STREAK_LABEL, HomeTexts.dietStreakValue(7)))
     }
 
+    // S15P31E101-602 T12
+    @Test
+    fun streakSheetTexts() {
+        assertEquals("12일째 하루 목표를 지키고 있어요", HomeTexts.streakSheetHeadline(12))
+        assertEquals("오늘 목표를 지키면 1일이 돼요", HomeTexts.streakSheetHeadline(0))
+        assertEquals("3주", HomeTexts.streakSheetWeeks(3))
+        assertEquals("18일 남음", HomeTexts.streakSheetRemaining(18))
+    }
+
     // S15P31E101-601 T22
     @Test
     fun badgeAndOfflineSceneTexts() {
