@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.component.KkugiChip
 import com.nyamnyam.designsystem.theme.KkugiTheme
@@ -109,3 +110,38 @@ internal fun weeklyPathPreview(completed: Boolean): List<PathBlock> =
                 },
         )
     }
+
+@Preview(showBackground = true, widthDp = 400)
+@Composable
+private fun GrowthPathBlockCombinationsPreview() {
+    KkugiTheme {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("식단 판정별 운동 기록 조합", style = KkugiTheme.typography.t4, fontWeight = FontWeight.Bold)
+            Text("면 색은 식단 판정이고, 덤벨은 운동 기록이에요. 주간 목표를 채운 날만 황금색이에요.", style = KkugiTheme.typography.t3)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                BlockKind.entries.forEachIndexed { index, kind ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            when (kind) {
+                                BlockKind.DONE -> "달성"
+                                BlockKind.MISSED -> "미달성"
+                                BlockKind.UNKNOWN -> "판정 없음"
+                                BlockKind.TODAY -> "오늘"
+                            },
+                            style = KkugiTheme.typography.t2,
+                        )
+                        WorkoutBlockMark.entries.forEach { workout ->
+                            GrowthPathBlock(
+                                block = PathBlock(LocalDate.of(2026, 10, 19).plusDays(index.toLong()), kind, workout),
+                                onClick = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
