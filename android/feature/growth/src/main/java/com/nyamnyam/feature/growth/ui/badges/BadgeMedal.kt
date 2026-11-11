@@ -53,7 +53,13 @@ internal fun BadgeMedal(
     val spacing = KkugiTheme.spacing
     val colors = KkugiTheme.colors
     val description = BadgeTexts.description(badge, withDate = withDate)
-    val icon = if (badge.top) KkugiIcons.crownFill else KkugiIcons.flameFill
+    val icon =
+        when (medalKindOf(badge)) {
+            BadgeMedalKind.LOCKED -> KkugiIcons.lockFill
+            BadgeMedalKind.PR -> KkugiIcons.starFill
+            BadgeMedalKind.RECORD -> KkugiIcons.trophyFill
+            BadgeMedalKind.DIET, BadgeMedalKind.WORKOUT -> if (badge.top) KkugiIcons.crownFill else KkugiIcons.flameFill
+        }
     val background =
         when {
             !badge.earned -> colors.bgNeutralWeak

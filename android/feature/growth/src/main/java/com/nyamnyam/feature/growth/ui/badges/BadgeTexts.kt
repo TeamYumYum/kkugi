@@ -16,7 +16,9 @@ internal object BadgeTexts {
     const val SECTION_LINK = "전체 보기"
 
     /** 뱃지 모음 화면 아래 안내. 최고 기록 숫자는 쓰지 않는다(Q-GROWTH-05) */
-    const val COLLECTION_HINT = "식단이나 운동 스트릭이 마일스톤에 이르면 뱃지를 받아요. 한 번 받은 뱃지는 스트릭이 끊겨도 사라지지 않아요."
+    const val COLLECTION_HINT =
+        "첫 식사나 첫 운동을 기록하면 뱃지를 받아요. 식단이나 운동 스트릭이 마일스톤에 이르면 뱃지를 받아요. " +
+            "이전 운동 기록을 넘어 PR을 세워도 뱃지를 받아요. 한 번 받은 뱃지는 스트릭이 끊겨도 사라지지 않아요."
 
     /** 서버가 뱃지를 하나도 주지 않았을 때 뱃지 모음에 띄우는 안내 */
     const val COLLECTION_EMPTY = "아직 받을 수 있는 뱃지가 없어요."

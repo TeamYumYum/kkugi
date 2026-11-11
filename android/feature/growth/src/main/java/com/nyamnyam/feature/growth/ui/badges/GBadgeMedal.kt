@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GFlame
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.designsystem.icon.KkugiIcon
+import com.nyamnyam.designsystem.icon.KkugiIcons
 
 /** 메달 원 지름. 쓰는 쪽이 칸 너비를 맞출 때도 이 값을 본다(S15P31E101-302 리뷰 F3) */
 internal val G_BADGE_MEDAL_SIZE = 62.dp
@@ -33,13 +35,14 @@ internal fun GBadgeMedal(
     }
 }
 
-/** 받은 뱃지의 표식. 스트릭 묶음은 불꽃, 그 밖은 트로피다 */
+/** 받은 뱃지의 표식. 스트릭은 불꽃, PR은 별, 첫 기록은 트로피다 */
 @Composable
 private fun MedalMark(kind: BadgeMedalKind) {
     when (kind) {
         BadgeMedalKind.LOCKED -> GIcon("lock", contentDescription = null, tint = GTheme.colors.disabled)
         BadgeMedalKind.DIET -> GFlame(color = GTheme.colors.primary)
         BadgeMedalKind.WORKOUT -> GFlame(color = GTheme.colors.pink)
+        BadgeMedalKind.PR -> KkugiIcon(KkugiIcons.starFill, contentDescription = null, tint = GTheme.colors.trophyInk)
         BadgeMedalKind.RECORD -> GIcon("trophy", contentDescription = null, tint = GTheme.colors.trophyInk)
     }
 }
@@ -51,5 +54,6 @@ private fun medalBackground(kind: BadgeMedalKind): Color =
         BadgeMedalKind.LOCKED -> GTheme.colors.line
         BadgeMedalKind.DIET -> GTheme.colors.primarySoft
         BadgeMedalKind.WORKOUT -> GTheme.colors.pinkSoft
+        BadgeMedalKind.PR -> GTheme.colors.trophySoft
         BadgeMedalKind.RECORD -> GTheme.colors.trophySoft
     }
