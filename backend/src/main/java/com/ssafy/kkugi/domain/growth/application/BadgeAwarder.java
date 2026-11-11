@@ -12,6 +12,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 @RequiredArgsConstructor
@@ -26,10 +27,10 @@ public class BadgeAwarder {
     private final GrowthAwardTime awardTime;
 
     /**
-     * 조율만 한다. 여기에 트랜잭션을 두지 않는다.
+     * 지금 줄 수 있는 뱃지를 고르고 준다. 여기에 트랜잭션을 두지 않는다. {@link #eligible}과 {@link #award}를 이어 부른다.
      *
      * <p>트랜잭션을 두면 성장 조회의 읽기 트랜잭션 안에서 새 트랜잭션이 열려 한 요청이 연결을 둘 이상 쥔다. 연결 풀 크기만큼의 요청이 겹치면 바깥 연결을 반환하지
-     * 못한 채 안쪽 연결을 기다려 모두 멈춘다(리뷰 R1 F1 · R2 F1). 그래서 트랜잭션이 없는 자리(컨트롤러)에서 부르고, 실제 읽기와 쓰기는 {@link
+     * 못한 채 안쪽 연결을 기다려 모두 멈춘다(리뷰 R1 F1 · R2 F1). 그래서 트랜잭션이 없는 자리에서 부르고, 실제 읽기와 쓰기는 {@link
      * BadgeAwardStore}와 {@link GrowthRecorder}가 짧게 연다. 잠금 행 준비도 지급 전에 별도 트랜잭션으로 끝낸다.
      *
      * <p>저장 응답에 담을 수 있도록 이 호출이 새로 준 뱃지만 돌려준다. 다른 요청이 먼저 준 뱃지는 담지 않는다. 그래야 두 요청이 겹쳐도 한쪽만 알린다.
@@ -37,6 +38,18 @@ public class BadgeAwarder {
      * @return 이 호출이 새로 지급한 뱃지. 준 것이 없으면 빈 목록
      */
     public List<GrowthBadge> awardIfEligible(Long memberId) {
+        return award(memberId, eligible(memberId));
+    }
+
+    /**
+     * 아직 받지 않았고 조건을 채운 뱃지를 고른다. 읽기만 하고 트랜잭션 애너테이션을 두지 않는다.
+     *
+     * <p>성장 조회는 이 확인과 요약 조회를 한 읽기 트랜잭션에서 부른다. 그러면 안의 읽기가 그 트랜잭션에 참여해 커넥션 하나로 끝난다(S15P31E101-638).
+     * 바깥 트랜잭션 없이 부르면 지금처럼 읽기마다 짧은 트랜잭션이 열린다.
+     *
+     * @return 지금 줄 수 있는 뱃지. 없으면 빈 목록
+     */
+    public List<Badge> eligible(Long memberId) {
         List<Badge> pending = store.pending(memberId);
         if (pending.isEmpty()) {
             return List.of();
@@ -50,9 +63,9 @@ public class BadgeAwarder {
                         .orElse(to.minusDays(365));
         // 운동 조회가 양 끝을 포함해 최대 366일만 허용하므로 시작일을 제한한다.
         LocalDate from = startedOn.isAfter(to.minusDays(365)) ? startedOn : to.minusDays(365);
-        List<GrowthBadge> awarded = new ArrayList<>();
+        List<Badge> eligible = new ArrayList<>();
         for (Badge badge : pending) {
-            boolean eligible =
+            boolean met =
                     switch (badge.getCategory()) {
                         case "DIET" ->
                                 meals.dailyNutritionTotals(memberId, from, to).stream()
@@ -60,9 +73,31 @@ public class BadgeAwarder {
                         case "WORKOUT" -> !workouts.list(memberId, from, to).isEmpty();
                         default -> false;
                     };
-            if (!eligible) {
-                continue;
+            if (met) {
+                eligible.add(badge);
             }
+        }
+        return List.copyOf(eligible);
+    }
+
+    /**
+     * {@link #eligible}이 고른 뱃지를 준다. 바깥 트랜잭션 안에서 부르지 않는다.
+     *
+     * <p>잠금 행 준비와 지급은 각자 짧은 트랜잭션을 연다. 둘 다 유일 제약 경합을 예외로 받아 넘기는데, 그 예외는 트랜잭션을 롤백 전용으로 만든다. 바깥 트랜잭션
+     * 안에서 나면 바깥 트랜잭션까지 실패하고, 안에서 새 트랜잭션을 열면 한 요청이 커넥션을 둘 쥔다(S15P31E101-454 결함 1). 그래서 트랜잭션이 열려 있으면
+     * 바로 실패한다.
+     *
+     * @return 이 호출이 새로 지급한 뱃지. 준 것이 없으면 빈 목록
+     */
+    public List<GrowthBadge> award(Long memberId, List<Badge> badges) {
+        if (badges.isEmpty()) {
+            return List.of();
+        }
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("뱃지 지급은 바깥 트랜잭션 없이 불러야 한다. memberId=" + memberId);
+        }
+        List<GrowthBadge> awarded = new ArrayList<>();
+        for (Badge badge : badges) {
             if (!memberLocks.prepare(memberId)) {
                 // 잠금 행이 사라졌다면 그 회원의 Growth 자료가 정리된 뒤다. 더 줄 것이 없다
                 return List.copyOf(awarded);

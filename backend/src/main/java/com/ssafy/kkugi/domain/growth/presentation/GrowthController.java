@@ -1,7 +1,6 @@
 package com.ssafy.kkugi.domain.growth.presentation;
 
-import com.ssafy.kkugi.domain.growth.application.BadgeAwarder;
-import com.ssafy.kkugi.domain.growth.application.GrowthQueryService;
+import com.ssafy.kkugi.domain.growth.application.GrowthSummaryService;
 import com.ssafy.kkugi.domain.growth.presentation.dto.response.GrowthSummaryResponse;
 import com.ssafy.kkugi.global.response.ApiResponse;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
@@ -22,8 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class GrowthController {
 
-    private final GrowthQueryService growthQueryService;
-    private final BadgeAwarder badgeAwarder;
+    private final GrowthSummaryService growthSummaryService;
 
     @Operation(
             summary = "내 성장 결과 조회",
@@ -36,10 +34,9 @@ public class GrowthController {
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<GrowthSummaryResponse>> me(
             @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
-        // 지급기를 조회 트랜잭션 밖에서 먼저 부른다. 안에서 부르면 한 요청이 연결을 둘 이상 쥔다(리뷰 R1 F1 · R2 F1)
-        badgeAwarder.awardIfEligible(member.memberId());
+        // 지급 확인과 요약 조회를 한 읽기 트랜잭션에서 하고, 줄 뱃지가 있을 때만 그 밖에서 지급한다(S15P31E101-638)
         GrowthSummaryResponse response =
-                GrowthSummaryResponse.from(growthQueryService.summary(member.memberId()));
+                GrowthSummaryResponse.from(growthSummaryService.summary(member.memberId()));
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
 }

@@ -223,7 +223,7 @@ class GrowthBadgePathQueryTest {
         try {
             assertThat(queries.summary(1L).badges()).hasSize(8);
             // 성장·식단·획득·정의·주간 판정의 다섯 번이며 뱃지별 추가 조회나 쓰기가 없다.
-            // 뱃지 지급기는 이 조회 밖(컨트롤러)에서 돌므로 여기에 한 번도 끼어들지 않는다(S15P31E101-454).
+            // 이 테스트는 요약 조회만 직접 부른다. 지급 확인은 GrowthSummaryService가 같은 트랜잭션에서 따로 부른다(S15P31E101-638).
             assertThat(statistics.getPrepareStatementCount()).isEqualTo(5);
             assertThat(statistics.getEntityInsertCount()).isZero();
             assertThat(statistics.getEntityUpdateCount()).isZero();
