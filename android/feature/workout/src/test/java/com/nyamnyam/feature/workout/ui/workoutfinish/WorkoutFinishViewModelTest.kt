@@ -2,6 +2,8 @@ package com.nyamnyam.feature.workout.ui.workoutfinish
 
 import androidx.lifecycle.SavedStateHandle
 import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.core.network.NetworkJson
+import com.nyamnyam.core.network.generated.model.NewBadgeResponse
 import com.nyamnyam.feature.workout.data.DefaultWeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.FakeRoutineRepository
 import com.nyamnyam.feature.workout.data.FakeWeeklyCoachingService
@@ -60,6 +62,51 @@ class WorkoutFinishViewModelTest {
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `세션_행의_새_뱃지를_화면_모델로_낸다`() =
+        runTest {
+            sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.SAVED).copy(newBadges = newBadges))
+
+            val result = viewModel(ID).uiState.value.result!!
+
+            assertEquals(ID, result.clientId)
+            assertEquals(newBadges, result.newBadges)
+        }
+
+    @Test
+    fun `결과가_없으면_새_뱃지가_비어_있다`() =
+        runTest {
+            sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.PENDING_UPLOAD))
+
+            assertEquals(
+                emptyList<NewBadgeResponse>(),
+                viewModel(ID)
+                    .uiState.value.result!!
+                    .newBadges,
+            )
+        }
+
+    @Test
+    fun `전송이_끝나면_새_뱃지가_들어온다`() =
+        runTest {
+            sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.PENDING_UPLOAD))
+            val vm = viewModel(ID)
+            assertTrue(
+                vm.uiState.value.result!!
+                    .newBadges
+                    .isEmpty(),
+            )
+
+            sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.UPLOADING))
+            sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.SAVED).copy(newBadges = newBadges))
+
+            assertEquals(
+                newBadges,
+                vm.uiState.value.result!!
+                    .newBadges,
+            )
+        }
 
     /** T1 */
     @Test
@@ -692,6 +739,11 @@ class WorkoutFinishViewModelTest {
     )
 
     private companion object {
+        val newBadges: List<NewBadgeResponse> =
+            NetworkJson.decodeFromString(
+                """[{"code":"FIRST_WORKOUT","name":"첫 운동","description":"첫 운동 기록","category":"WORKOUT",
+                    "conditionKind":"FIRST_RECORD","threshold":1,"earnedAt":"2026-11-10T10:00:00+09:00"}]""",
+            )
         const val ID = "finished"
         val LAST_MONDAY = FakeWeeklyWorkoutRepository.THIS_MONDAY.minusWeeks(1)
         val START: Instant = Instant.parse("2026-10-28T01:00:00Z")
