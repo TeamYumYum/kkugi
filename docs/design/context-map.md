@@ -83,12 +83,12 @@ flowchart LR
 | Coaching → Growth | 하루 목표 판정 결과, 주간 운동 목표 판정 결과. 달성하지 못한 경우도 알린다 | 이벤트 | 순응자, 공표된 언어 | REQ-COACH-11·16, REQ-GROWTH-06·07·13, ADR-0015 | 결정 |
 | Workout → Growth | PR 달성 | 이벤트 | 순응자 | REQ-GROWTH-09 | 초안 |
 | Meal·Workout → Growth | 기록을 저장했다는 사실과 그 분류 | 저장 트랜잭션이 끝난 뒤 컨트롤러가 Growth 공개 서비스를 부른다. Growth는 되묻지 않고 그 분류의 첫 기록 뱃지를 준다 | 순응자 | REQ-GROWTH-08, ADR-0008, S15P31E101-589 | 결정 |
-| Member → Workout | 루틴 추천에 쓸 건강 목표 | 공개 조회 `MemberProfileQueryService.findProfile`로 읽는다(S15P31E101-489). Coaching을 거치지 않는다. Coaching이 이미 Workout을 읽어 순환이 생기기 때문이다. Workout은 건강 목표 문자열을 자기 `RecommendationGoal`로 바꾸고, 모르는 값이면 유지로 둔다 | 부패 방지 계층 | REQ-WORKOUT-32, D52 | 결정 |
+| Member → Workout | 루틴 추천에 쓸 건강 목표, AI 루틴 추천에 쓸 성별·활동량·시작 체중 | 공개 조회 `MemberProfileQueryService.findProfile`로 읽는다(S15P31E101-489·573). Coaching을 거치지 않는다. Coaching이 이미 Workout을 읽어 순환이 생기기 때문이다. Workout은 건강 목표 문자열을 자기 `RecommendationGoal`로 바꾸고, 모르는 값이면 유지로 둔다. 현재 체중은 Coaching이 가지므로 AI 추천 요청에 앱이 보낸다. 보내지 않으면 시작 체중을 쓴다(S15P31E101-573) | 부패 방지 계층 | REQ-WORKOUT-01·32, D52·D54 | 결정 |
 | Coaching → Workout | 다음 루틴의 점진적 과부하 조정 결정 | 미결 | 미결 | REQ-COACH-07, REQ-WORKOUT-26 | 폐기 (2026-11-02, 두 요구사항 폐기) |
 | Meal → Admin | 검수할 예측·수정 쌍(사진 인식, 모델의 예측, 회원의 최종값, 수정 여부)과 사진 | 조회. Admin이 Meal의 공개 조회를 부른다. Admin은 Meal 테이블을 직접 읽지 않는다 | 고객-공급자 | REQ-ADMIN-03·04·05, Q-ADMIN-15, ADR-0008, S15P31E101-201 | 제안 |
 | Member → infrastructure/fcm | 회원의 FCM 토큰, FCM이 거절한 토큰 버리기 | `infrastructure/fcm`이 Member 공개 조회로 회원 ID의 토큰을 읽는다. 거절된 토큰은 Member 공개 서비스로 버린다 | 고객-공급자 | REQ-MEMBER-12, ADR-0013, ADR-0022 | 제안 |
 | infrastructure/fcm → Meal, Coaching, Growth | 회원에게 보내는 알림. Growth는 새 뱃지 알림(S15P31E101-616) | 알림을 보낼지 정하는 컨텍스트가 자기 `application`에 발송 포트를 둔다. `infrastructure/fcm`이 그 포트를 구현한다(ADR-0021). 그 컨텍스트는 FCM과 Member의 기기를 모른다 | 부패 방지 계층 | REQ-MEMBER-12, REQ-COACH-12, REQ-MEAL-14, ADR-0022 | 제안 |
-| infrastructure/ai → Meal, Workout, Coaching | 음식 인식, 루틴 추천(보류), 코칭 계획, 루틴 조정(폐기), 추천과 리포트 문장 | FastAPI의 응답을 Spring 쪽 모델로 바꾸는 번역 계층(부패 방지 계층)을 거친다. 다른 도메인은 FastAPI를 모른다 | 부패 방지 계층 | ADR-0007, ADR-0011 | 제안 |
+| infrastructure/ai → Meal, Workout, Coaching | 음식 인식, AI 루틴 추천(S15P31E101-573), 코칭 계획, 루틴 조정(폐기), 추천과 리포트 문장 | FastAPI의 응답을 Spring 쪽 모델로 바꾸는 번역 계층(부패 방지 계층)을 거친다. 다른 도메인은 FastAPI를 모른다 | 부패 방지 계층 | ADR-0007, ADR-0011 | 제안 |
 
 표 칸에 담지 못한 설명은 다음과 같다. 항목 이름은 표의 `상류 → 하류` 칸과 같다.
 

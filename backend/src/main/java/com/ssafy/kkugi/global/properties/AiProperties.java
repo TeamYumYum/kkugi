@@ -12,18 +12,36 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param connectTimeout 연결 타임아웃. 기본 2초
  * @param visionReadTimeout 사진 인식 응답 타임아웃. 기본 10초(규약 12장 가정, Q-NF-01 미결). 지나면 인식 실패로 남기고 늦게 온 결과는 읽지
  *     않는다(Q-MEAL-18)
+ * @param routineRecommendationReadTimeout AI 루틴 추천 응답 타임아웃. 기본 55초(S15P31E101-573). 55초 < nginx
+ *     {@code /api/} proxy_read_timeout 60초 < 앱 70초다. Spring이 늘 먼저 포기하므로, 앱이 시간 초과를 본 요청은 행을 남기거나
+ *     횟수를 세지 않는다. 더 늦게 온 AI 결과는 버리고 503으로 답하며 세지 않는다
  */
 @ConfigurationProperties(prefix = "kkugi.ai")
 public record AiProperties(
         @DefaultValue("http://localhost:8000") String baseUrl,
         @DefaultValue("2s") Duration connectTimeout,
         @DefaultValue("10s") Duration visionReadTimeout,
-        @DefaultValue("30s") Duration lastMealReadTimeout) {
+        @DefaultValue("30s") Duration lastMealReadTimeout,
+        @DefaultValue("55s") Duration routineRecommendationReadTimeout) {
     @org.springframework.boot.context.properties.bind.ConstructorBinding
     public AiProperties {}
 
     /** 기존 사진 인식 호출자의 생성 방식을 유지한다. */
     public AiProperties(String baseUrl, Duration connectTimeout, Duration visionReadTimeout) {
         this(baseUrl, connectTimeout, visionReadTimeout, Duration.ofSeconds(30));
+    }
+
+    /** 기존 마지막 끼니 호출자의 생성 방식을 유지한다. */
+    public AiProperties(
+            String baseUrl,
+            Duration connectTimeout,
+            Duration visionReadTimeout,
+            Duration lastMealReadTimeout) {
+        this(
+                baseUrl,
+                connectTimeout,
+                visionReadTimeout,
+                lastMealReadTimeout,
+                Duration.ofSeconds(55));
     }
 }

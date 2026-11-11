@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.workout.application;
 
+import com.ssafy.kkugi.domain.workout.model.AiRoutineRecommendationRepository;
 import com.ssafy.kkugi.domain.workout.model.PersonalRecordRepository;
 import com.ssafy.kkugi.domain.workout.model.RoutineRepository;
 import com.ssafy.kkugi.domain.workout.model.WorkoutScheduleRepository;
@@ -10,8 +11,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 탈퇴한 회원의 운동 데이터를 모두 지운다(REQ-MEMBER-10, Q-NF-04, S15P31E101-284). 일정, 완료 기록(삭제 표식 세션 포함), 루틴을 지우고
- * 공용 운동 카탈로그는 지우지 않는다.
+ * 탈퇴한 회원의 운동 데이터를 모두 지운다(REQ-MEMBER-10, Q-NF-04, S15P31E101-284). 일정, 완료 기록(삭제 표식 세션 포함), 루틴, AI 추천
+ * 결과를 지우고 공용 운동 카탈로그는 지우지 않는다.
  *
  * <p>순서는 외래 키를 따른다. 일정이 루틴과 세션을 함께 참조하므로 먼저 지우고, 기록 계층(세트 → 종목 → 기록 → 세션)과 루틴 계층(목표 → 종목 → 루틴)을
  * 지운다. 일정은 회원 ID로만 고른다. 일정은 본인 루틴과 본인 세션만 가리키므로 다른 회원의 일정이 이 회원의 행을 참조하지 않는다(플랜 D3).
@@ -30,6 +31,7 @@ public class WorkoutMemberDataEraser {
     private final WorkoutSessionRepository sessions;
     private final RoutineRepository routines;
     private final PersonalRecordRepository personalRecords;
+    private final AiRoutineRecommendationRepository aiRecommendations;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void erase(Long memberId) {
@@ -46,5 +48,7 @@ public class WorkoutMemberDataEraser {
         routines.deleteTargetsOwnedBy(memberId);
         routines.deleteExercisesOwnedBy(memberId);
         routines.deleteAllOwnedBy(memberId);
+        // AI 추천 결과는 다른 행이 참조하지 않는다(S15P31E101-573)
+        aiRecommendations.deleteAllOwnedBy(memberId);
     }
 }

@@ -5,16 +5,26 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 import com.ssafy.kkugi.domain.workout.WorkoutWithdrawalFixtures;
+import com.ssafy.kkugi.domain.workout.model.AiRoutineRecommendation;
+import com.ssafy.kkugi.domain.workout.model.AiRoutineRecommendationRepository;
+import com.ssafy.kkugi.domain.workout.model.BodyPart;
+import com.ssafy.kkugi.domain.workout.model.ExerciseRecordType;
 import com.ssafy.kkugi.domain.workout.model.RoutineRepository;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecordSummary;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSchedule;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
-/** 플랜 S15P31E101-284 인수 테스트 T1~T8. 실제 H2에 쓰고 지운다. */
+/** 플랜 S15P31E101-284 인수 테스트 T1~T8과 S15P31E101-573 T18. 실제 H2에 쓰고 지운다. */
 class WorkoutMemberDataEraserTest extends WorkoutWithdrawalFixtures {
 
     @MockitoSpyBean RoutineRepository routineRepository;
+    @Autowired AiRoutineRecommendationRepository aiRecommendations;
 
     @Test
     void 탈퇴_회원의_운동_데이터가_여덟_테이블에서_모두_지워진다() {
@@ -50,6 +60,45 @@ class WorkoutMemberDataEraserTest extends WorkoutWithdrawalFixtures {
         assertThat(recordIds(MEMBER_B)).isEqualTo(recordsBefore);
         assertThat(recordQueries.get(MEMBER_B, recordsBefore.getFirst()).content())
                 .isEqualTo(detailBefore);
+    }
+
+    @Test
+    void 탈퇴_회원의_AI_추천_결과도_지운다() {
+        LocalDate week = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        for (long member : new long[] {MEMBER_A, MEMBER_B}) {
+            aiRecommendations.saveAndFlush(
+                    AiRoutineRecommendation.create(
+                            member,
+                            week,
+                            1,
+                            List.of(
+                                    new AiRoutineRecommendation.StoredRoutine(
+                                            "가슴",
+                                            1,
+                                            List.of(
+                                                    new AiRoutineRecommendation.StoredExercise(
+                                                            exerciseId,
+                                                            BodyPart.CHEST,
+                                                            ExerciseRecordType.WEIGHT_REPS,
+                                                            3,
+                                                            10,
+                                                            null,
+                                                            90)))),
+                            false,
+                            week.atStartOfDay()));
+        }
+
+        eraser.erase(MEMBER_A);
+
+        assertThat(aiRecommendationCount(MEMBER_A)).isZero();
+        assertThat(aiRecommendationCount(MEMBER_B)).isEqualTo(1);
+    }
+
+    private long aiRecommendationCount(long member) {
+        return jdbc.queryForObject(
+                "select count(*) from ai_routine_recommendation where member_id = ?",
+                Long.class,
+                member);
     }
 
     @Test

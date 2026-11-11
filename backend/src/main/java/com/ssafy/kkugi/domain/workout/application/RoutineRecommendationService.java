@@ -20,7 +20,9 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -83,6 +85,18 @@ public class RoutineRecommendationService {
      */
     @Transactional
     public List<Routine> save(Long memberId, List<SaveRoutine> selected) {
+        return save(memberId, selected, RoutineRecommender::routine);
+    }
+
+    /**
+     * 위와 같은 규칙으로 저장하되 키에 맞는 추천 루틴을 {@code templateOf}에서 찾는다. AI 추천 저장이 같은 규칙을 쓰려고
+     * 연다(REQ-WORKOUT-01, S15P31E101-573).
+     */
+    @Transactional
+    public List<Routine> save(
+            Long memberId,
+            List<SaveRoutine> selected,
+            BiFunction<String, RecommendationGoal, Optional<RecommendedRoutine>> templateOf) {
         if (selected == null || selected.isEmpty()) {
             throw invalid();
         }
@@ -97,7 +111,7 @@ public class RoutineRecommendationService {
                 throw invalid();
             }
             RecommendedRoutine template =
-                    RoutineRecommender.routine(routine.key(), goal).orElseThrow(this::invalid);
+                    templateOf.apply(routine.key(), goal).orElseThrow(this::invalid);
             Set<Integer> slots = new HashSet<>();
             for (SaveExercise exercise : routine.exercises()) {
                 if (exercise == null

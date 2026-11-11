@@ -78,6 +78,12 @@ public enum ErrorCode {
     WORKOUT_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "운동 기록을 찾을 수 없다"),
     WORKOUT_SESSION_RANGE_INVALID(HttpStatus.BAD_REQUEST, "운동 기록 조회 기간이 올바르지 않다"),
 
+    // Workout AI 루틴 추천(S15P31E101-573). 실패한 추천은 주 5회에 세지 않는다. 다른 회원의 추천도 없는 추천처럼 처리한다
+    WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "이번 주 AI 추천을 모두 받았다"),
+    WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AI 추천을 지금 만들지 못했다"),
+    WORKOUT_AI_RECOMMENDATION_NOT_FOUND(HttpStatus.NOT_FOUND, "AI 추천을 찾을 수 없다"),
+    WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(HttpStatus.CONFLICT, "이미 진행 중인 AI 루틴 추천이 있다"),
+
     // Admin 검수(S15P31E101-204). 쌍 하나에 검수 결과 하나이고 바꾸지 않는다(Q-ADMIN-05)
     ADMIN_ALREADY_REVIEWED(HttpStatus.CONFLICT, "이미 검수한 쌍이다"),
 
