@@ -13,7 +13,6 @@ import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -139,52 +138,31 @@ class GBadgeCollectionScreenTest {
         assertEquals(1, refreshed)
     }
 
+    /** 서버에 PR 뱃지 정의가 남아 있어도 화면에서 걷어낸다(S15P31E101-635) */
     @Test
-    fun `PR_뱃지가_운동_스트릭_칸에_섞이지_않는다`() {
+    fun `PR_뱃지를_보여_주지_않는다`() {
         showBadges(streaks + prs)
-        val counts = composeRule.onAllNodesWithText("0 / 4").assertCountEquals(2)
-        val title = composeRule.onNodeWithText("운동 스트릭").getBoundsInRoot()
-        val count = counts[0].getBoundsInRoot()
-        assertTrue(kotlin.math.abs((title.top - count.top).value) < (title.bottom - title.top).value)
-        prs.forEach { composeRule.onNodeWithContentDescription(BadgeTexts.description(it, true)).assertExists() }
-    }
-
-    @Test
-    fun `PR_뱃지를_개인_최고_기록_칸에_보여_준다`() {
-        showBadges(prs)
-        composeRule.onNodeWithText("개인 최고 기록").assertIsDisplayed()
-        composeRule.onNode(hasText("0 / 4") and hasAnySibling(hasText("개인 최고 기록"))).assertIsDisplayed()
-        prs.forEach { composeRule.onNodeWithContentDescription(BadgeTexts.description(it, true)).assertExists() }
-    }
-
-    @Test
-    fun `PR_뱃지가_없으면_그_칸을_그리지_않는다`() {
-        showBadges(streaks)
         composeRule.onNodeWithText("개인 최고 기록").assertDoesNotExist()
+        prs.forEach {
+            composeRule.onNodeWithContentDescription(BadgeTexts.description(it, true)).assertDoesNotExist()
+        }
     }
 
     @Test
-    fun `받은_PR_뱃지는_받은_날짜를_보여_준다`() {
-        showBadges(listOf(prs.first().copy(earnedOn = LocalDate.of(2026, 11, 10))))
-        composeRule.onNodeWithContentDescription("첫 PR 뱃지, 11월 10일에 받았어요").assertIsDisplayed()
-        composeRule.onNodeWithText("11월 10일", useUnmergedTree = true).assertIsDisplayed()
-    }
-
-    @Test
-    fun `잠긴_PR_뱃지는_아직이에요로_보인다`() {
-        showBadges(prs)
-        prs.forEach { composeRule.onNodeWithContentDescription("${it.name} 뱃지, 아직이에요").assertExists() }
-        composeRule.onAllNodesWithContentDescription("뱃지, 아직이에요", substring = true).assertCountEquals(4)
+    fun `PR_뱃지는_받은_개수에도_들어가지_않는다`() {
+        // prs는 toItems가 이미 걸러 낸 뒤라 비어 있다. 받은 것이 없으면 제목이 개수를 말하지 않는다
+        showBadges(streaks)
+        composeRule.onNodeWithText("뱃지").assertIsDisplayed()
     }
 
     @Test
     fun `첫_기록_뱃지가_스트릭_칸에_섞이지_않는다`() {
         val first = GrowthBadge("FIRST", "첫 운동", "조건", "WORKOUT", "FIRST_RECORD", 1, LocalDate.of(2026, 11, 10))
-        showBadges(listOf(first).toItems(0, 0) + streaks + listOf(prs.first().copy(earnedOn = first.earnedOn)))
+        showBadges(listOf(first).toItems(0, 0) + streaks)
         composeRule.onNodeWithText("첫 기록").assertIsDisplayed()
         composeRule.onNode(hasText("0 / 4") and hasAnySibling(hasText("운동 스트릭"))).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("첫 운동 뱃지, 11월 10일에 받았어요").assertExists()
-        composeRule.onNodeWithText("뱃지 2개 받았어요").assertIsDisplayed()
+        composeRule.onNodeWithText("뱃지 1개 받았어요").assertIsDisplayed()
     }
 
     private val streaks =
