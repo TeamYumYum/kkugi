@@ -244,8 +244,9 @@ internal fun GProfileScreen(
         GSheet({ avatarSheet = false }, ProfileTexts.AVATAR_SHEET_TITLE) {
             GText(ProfileTexts.AVATAR_SHEET_DESCRIPTION)
             GAvatarGrid(uiState.avatar, enabled = enabled && !uiState.isChangingAvatar) { avatar ->
-                avatarSheet = false
                 actions.onAvatarSelect(avatar)
+                // 상태만 끄면 시트가 전환 없이 사라진다. 덮개 탭과 같은 내려가는 전환 뒤 닫는다(S15P31E101-630)
+                dismiss()
             }
         }
     }
