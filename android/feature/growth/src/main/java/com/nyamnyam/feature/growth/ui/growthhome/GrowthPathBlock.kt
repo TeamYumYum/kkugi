@@ -40,7 +40,10 @@ internal val PATH_BLOCK_WIDTH = 56.dp
 internal val PATH_BLOCK_FACE_HEIGHT = 46.dp
 private val BLOCK_SIDE = 8.dp
 
-/** 운동은 윗면을 사용하고 식단 결과는 날짜 설명에 그대로 보존한다(S15P31E101-300). */
+/**
+ * 면 색은 식단 판정을 나타낸다. 덤벨은 운동을 나타낸다.
+ * 주간 목표를 채운 날만 황금색으로 덮는다.
+ */
 @Composable
 internal fun GrowthPathBlock(
     block: PathBlock,
@@ -68,7 +71,7 @@ internal fun GrowthPathBlock(
                 drawOval(style.side, topLeft = Offset(0f, BLOCK_SIDE.toPx()), size = face)
                 drawOval(style.face, size = face)
                 style.outline?.let { drawOval(it, size = face, style = Stroke(1.5.dp.toPx())) }
-                if (block.workout != WorkoutBlockMark.NONE) {
+                if (style.hasHighlight) {
                     val oval = Path().apply { addOval(Rect(Offset.Zero, face)) }
                     clipPath(oval) {
                         drawLine(highlight.copy(alpha = 0.18f), Offset(0f, face.height), Offset(face.width * 0.65f, 0f), 9.dp.toPx())
@@ -119,6 +122,7 @@ internal data class PathBlockStyle(
     val outline: Color? = null,
     @param:DrawableRes val icon: Int? = null,
     val iconTint: Color = Color.Unspecified,
+    val hasHighlight: Boolean = false,
 )
 
 /** 황금 블럭의 금색. G 토큰에 없어 값으로 둔다(S15P31E101-483) */
@@ -130,33 +134,23 @@ private val GOLD_ICON = Color(0xFFAC7711)
 @Composable
 internal fun pathBlockStyle(block: PathBlock): PathBlockStyle {
     val colors = GTheme.colors
+    val mealStyle =
+        when (block.kind) {
+            BlockKind.DONE -> PathBlockStyle(colors.primary, colors.primaryInk)
+            BlockKind.MISSED -> PathBlockStyle(colors.neutral, colors.line)
+            // 판정 없는 날을 미달성으로 단정하지 않는다. 오늘은 날짜 글자와 꾸기로 구별한다.
+            BlockKind.UNKNOWN, BlockKind.TODAY -> PathBlockStyle(colors.primarySoft, colors.primary)
+        }
     return when (block.workout) {
-        // 주간 목표를 채운 블럭만 황금이다. 시안 G에는 성장 길 화면이 없고 G 토큰에도 채도가 높은 금색이 없어,
-        // 쓰던 금색을 그대로 적는다. 다른 블럭은 모두 토큰을 쓴다(S15P31E101-483)
+        // 주간 보상만 식단 판정을 덮는다. G 토큰에 없는 기존 금색을 유지한다.
         WorkoutBlockMark.WEEKLY_GOAL ->
-            PathBlockStyle(GOLD_FACE, GOLD_SIDE, GOLD_EDGE, KkugiIcons.dumbbellFill, GOLD_ICON)
+            PathBlockStyle(GOLD_FACE, GOLD_SIDE, GOLD_EDGE, KkugiIcons.dumbbellFill, GOLD_ICON, hasHighlight = true)
         WorkoutBlockMark.RECORDED ->
-            PathBlockStyle(colors.primary, colors.primaryInk, colors.primaryInk, KkugiIcons.dumbbellFill, colors.surface)
-        WorkoutBlockMark.NONE ->
-            when (block.kind) {
-                BlockKind.DONE ->
-                    PathBlockStyle(
-                        colors.primary,
-                        colors.primaryInk,
-                        icon = KkugiIcons.checkmarkFat,
-                        iconTint = colors.surface,
-                    )
-                BlockKind.TODAY -> PathBlockStyle(colors.primarySoft, colors.primary)
-                BlockKind.MISSED ->
-                    PathBlockStyle(
-                        colors.neutral,
-                        colors.line,
-                        icon = KkugiIcons.xmark,
-                        iconTint = colors.muted.copy(alpha = 0.4f),
-                    )
-                // 판정이 없는 날은 면을 흰색으로 둬 미달성과 구분한다. 아이콘이 없어 면 색이 유일한 단서다(리뷰 F1)
-                BlockKind.UNKNOWN -> PathBlockStyle(colors.surface, colors.line, outline = colors.line)
-            }
+            mealStyle.copy(
+                icon = KkugiIcons.dumbbellFill,
+                iconTint = if (block.kind == BlockKind.DONE) colors.surface else colors.primaryInk,
+            )
+        WorkoutBlockMark.NONE -> mealStyle
     }
 }
 
