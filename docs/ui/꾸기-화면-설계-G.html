@@ -139,19 +139,259 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:16px;color:v
 .tab a{display:grid;justify-items:center;gap:3px;color:#868E96;min-width:48px;text-decoration:none}
 .tab a.on{color:#fff}
 .tab .cam{width:54px;height:54px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;margin-top:-26px;box-shadow:0 0 0 5px #F5F7FA,0 10px 20px -8px rgba(46,109,180,.6)}
-/* 워치 */
-.wt{width:320px;max-width:100%;height:680px;display:grid;place-items:center}
-.wt .case{width:262px;height:262px;border-radius:50%;padding:12px;background:linear-gradient(145deg,#4a4d52,#1c1d20);box-shadow:0 20px 40px -18px rgba(0,0,0,.6);position:relative}
-.wt .case::after{content:"";position:absolute;right:-9px;top:46%;width:12px;height:30px;border-radius:5px;background:#3a3c40}
-.wt .face{width:100%;height:100%;border-radius:50%;background:#000;color:#fff;position:relative;overflow:hidden;display:grid;place-items:center;text-align:center;font-family:"Noto Sans KR",sans-serif}
-.wt .ring{position:absolute;inset:0}
-.wt .in{display:grid;gap:3px;justify-items:center;width:78%}
-@media (prefers-reduced-motion:no-preference){.ph,.wt{animation:rise .5s ease both}@keyframes rise{from{transform:translateY(8px)}to{transform:none}}}
+@media (prefers-reduced-motion:no-preference){.ph{animation:rise .5s ease both}@keyframes rise{from{transform:translateY(8px)}to{transform:none}}}
+/* 화면 설계 2에서 옮긴 스타일(2026-11-11). 겹치는 이름은 옮긴 화면(.v3, .v4, .r2) 안에서만 바뀐다 */
+:is(.v3,.v4,.r2) header.top{display:grid;gap:10px;max-width:900px;margin-bottom:12px}
+:is(.v3,.v4,.r2) header.top p{margin:0;color:var(--sub);max-width:72ch}
+:is(.v3,.v4,.r2) section.flow{padding-top:28px}
+:is(.v3,.v4,.r2) section.flow>h2{font-size:22px;margin:0 0 4px;letter-spacing:-.01em;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+:is(.v3,.v4,.r2) section.flow>p{margin:0 0 18px;color:var(--sub);max-width:78ch;font-size:14px}
+:is(.v3,.v4,.r2) table.chk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
+:is(.v3,.v4,.r2) footer{margin-top:48px;border-top:1px solid var(--line);padding-top:16px;color:var(--sub);font-size:13px;display:grid;gap:6px;max-width:90ch}
+:is(.v3,.v4,.r2) .scr{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:#F5F7FA;color:#1F2328;font-family:"Noto Sans KR",sans-serif;font-size:13px;line-height:1.45;letter-spacing:-.01em;
+  --tx:#1F2328;--sub:#868E96;--ln:#E9ECEF;--blue:#5AA5F0;--blue-d:#2E6DB4;--blue-l:#E7F2FE;--sky:#A9D3FB;--ink:#26292E;--gray:#F0F2F5}
+:where(.scr button){font:inherit;color:inherit;border:0;padding:0;margin:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:inherit;letter-spacing:inherit}
+.scr button:focus-visible,.scr [tabindex]:focus-visible{outline:2px solid var(--blue-d);outline-offset:2px}
+.dim2{position:absolute;inset:0;background:rgba(31,35,40,.45);z-index:10;opacity:0;pointer-events:none;transition:opacity .25s}
+.dim2.on{opacity:1;pointer-events:auto}
+.sheet.sh2{transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s .32s;visibility:hidden}
+.sheet.sh2.on{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.kdisp{display:flex;align-items:baseline;justify-content:center;gap:2px;background:var(--gray);border-radius:16px;padding:10px 14px;font-size:40px;font-weight:800;line-height:1.2;flex:none}
+.kdisp small{font-size:17px;font-weight:700;margin-left:4px}
+.caret{display:inline-block;width:2px;height:30px;background:var(--blue-d);margin-left:2px;align-self:center;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.ph-t{opacity:.3}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;flex:none}
+.kp button{height:44px;border-radius:12px;background:var(--gray);font-size:19px;font-weight:700;display:grid;place-items:center}
+.kp button:active{background:#DDE3EA}
+.whl{position:relative;height:138px;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;flex:1;min-width:0;-webkit-mask-image:linear-gradient(transparent,#000 32%,#000 68%,transparent);mask-image:linear-gradient(transparent,#000 32%,#000 68%,transparent)}
+.whl:active{cursor:grabbing}
+.whl .trk{position:absolute;left:0;right:0;top:50%;will-change:transform}
+.whl .trk div{position:absolute;left:0;right:0;height:46px;display:flex;align-items:center;justify-content:flex-end;padding-right:2px;font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;transform-origin:right center;opacity:.3;transform:scale(.7)}
+.wu{position:relative;font-size:15px;font-weight:700;margin:0 8px 0 2px}
+.wx{height:138px;display:grid;place-items:center;font-size:18px;color:#ADB5BD;font-weight:700;flex:none;padding:0 2px}
+.chips{display:flex;gap:4px;justify-content:center}
+.schip{height:24px;padding:0 7px;border-radius:999px;background:#E9ECEF;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;color:#495057}
+.schip.on{background:var(--ink);color:#fff}
+.dif{color:var(--blue-d);font-weight:700;white-space:nowrap}
+.t1{font-weight:800;letter-spacing:-.02em;line-height:1.2;color:var(--tx);font-variant-numeric:tabular-nums}
+.t3{font-size:13px;font-weight:500;color:#495057}
+.t4{font-size:11.5px;font-weight:400;color:var(--sub)}
+.ds{display:flex;gap:2px;flex:none}
+.dd{flex:1;display:grid;justify-items:center;gap:0;padding:5px 0;border-radius:12px;color:#ADB5BD}
+.dd b{font-size:14px;font-weight:500;line-height:1.3;color:#868E96}
+.dd span{font-size:10px;font-weight:400}
+.dd i{display:flex;gap:2px;height:4px;margin-top:2px}
+.dd u{width:4px;height:4px;border-radius:50%;display:block}
+.lg u{width:5px;height:5px;border-radius:50%;display:block}
+.dd.fut b{color:#C5CCD3}
+.dd.on{background:#E7ECF2}
+.dd.on b{color:#1F2328;font-weight:700}
+.dd.on span{color:#495057;font-weight:500}
+.vt{position:relative;display:grid;gap:8px;padding-left:50px;flex:none}
+.vt::before{content:"";position:absolute;left:39px;top:8px;bottom:8px;width:2px;border-radius:1px;background:#DDE3EA}
+.vi{position:relative}
+.vtm{position:absolute;left:-50px;top:7px;width:34px;text-align:left;font-variant-numeric:tabular-nums;font-size:10px;line-height:1.3;color:var(--sub);font-weight:400;white-space:nowrap}
+.vtm b{display:block;font-size:12px;font-weight:600;color:#495057}
+.vdot{position:absolute;left:-14.5px;top:13.5px;width:9px;height:9px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px #F5F7FA}
+.vi.wait .vtm{top:50%;transform:translateY(-50%)}
+.vi.wait .vtm b{font-weight:500;color:var(--sub)}
+.vi.wait .vdot{top:50%;margin-top:-4.5px;background:#F5F7FA;box-shadow:inset 0 0 0 2px #B8C4D0,0 0 0 3px #F5F7FA}
+.rbar{display:flex;gap:1.5px;width:56px;height:5px;border-radius:3px;overflow:hidden;flex:none;align-self:center}
+.rbar i{display:block;height:100%}
+.frows{display:grid;gap:3px;margin-top:5px}
+.frow{display:flex;align-items:center;gap:8px;min-height:21px}
+.frow .fk{font-size:12px;font-weight:400;color:var(--sub);font-variant-numeric:tabular-nums}
+.gz{position:relative;flex:none}
+.gz svg{display:block}
+.gc{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;line-height:1.15}
+.rleg{flex:1;min-width:0;display:grid;gap:7px;align-content:center;justify-items:start}
+.rtop{height:20px;display:flex;align-items:center}
+.rl{display:flex;align-items:center;gap:5px;width:100%;font-size:10.5px;color:var(--sub);white-space:nowrap}
+.rl u{width:7px;height:7px;border-radius:50%;flex:none;display:block}
+.rl em{margin-left:auto;font-style:normal;font-size:12px;font-weight:500;color:#495057;font-variant-numeric:tabular-nums}
+.kchip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 9px 2px 7px;white-space:nowrap}
+.kchip.ok{color:var(--blue-d);background:var(--blue-l)}
+.kchip.over{color:#C2476A;background:var(--pink-l);padding-left:9px}
+.kchip.under{color:#495057;background:#E9ECEF;padding-left:9px}
+.sec .st b{font-weight:500;color:#495057;font-size:11.5px}
+:is(.v3,.v4,.r2) .food .b1{width:58%;aspect-ratio:1;left:21%;top:21%}
+:is(.v3,.v4,.r2) .food.yog .b1::after{content:"";position:absolute;inset:26%;border-radius:50%;background:radial-gradient(circle at 40% 40%,#7c3aed 0 8%,transparent 9%),radial-gradient(circle at 60% 45%,#d13a5a 0 9%,transparent 10%),radial-gradient(circle at 50% 66%,#e8b04b 0 9%,transparent 10%)}
+.food.bap .b1{background:radial-gradient(circle,#fdfcf8 0 44%,#eeeae0 52%,#cfcabf 60%,#e9e5dd 62% 74%,#bdb8ad 75%)}
+.food.pork .b1{background:radial-gradient(circle,#b5452a 0 34%,#8f2f1c 46%,#f2e9d8 48% 74%,#cfc9bb 75%)}
+.food.soup .b1{background:radial-gradient(circle,#b98a4a 0 40%,#9a6f38 52%,#3a2a20 56% 74%,#241a14 75%)}
+.food.egg .b1{background:radial-gradient(circle,#f6c544 0 30%,#fbf3d6 34% 52%,#ece7da 56% 74%,#c9c4b8 75%)}
+.v4 .sec .sn{font-weight:600}
+.v4 .sec b{font-size:13px;font-weight:600;color:#495057}
+.v4 .sec .st{font-weight:400}
+.kb1{height:6px;border-radius:3px;background:#E9ECEF;overflow:hidden;margin-top:6px}
+.kb1 i{display:block;height:100%;border-radius:3px;background:var(--blue-d)}
+.v3{--pink:#FF7E9D;--pink-l:#FFE3EA}
+.v3 .bd{gap:10px}
+.v3 .card{border-radius:18px}
+.v3 .nv b{font-size:15px}
+.rb{width:36px;height:36px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none;box-shadow:0 1px 3px rgba(31,35,40,.08);position:relative}
+.rb.sm{width:30px;height:30px}
+.ml{font-size:11.5px;color:var(--sub);font-weight:600}
+.mv{display:flex;align-items:baseline;gap:3px;white-space:nowrap}
+.mv b{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.35}
+.mv span{font-size:11.5px;color:var(--sub);font-weight:600}
+.cells{display:flex;flex-wrap:wrap;gap:2px}
+.cells i{width:6px;height:6px;border-radius:2px;background:#DCE3EA;display:block}
+.cells i.f{background:var(--blue-d)}
+.sec{display:flex;align-items:center;gap:7px;flex:none;height:20px}
+.sec .sn{font-size:10.5px;font-weight:800;color:var(--blue-d);background:var(--blue-l);border-radius:7px;padding:1px 6px;font-variant-numeric:tabular-nums}
+.sec b{font-size:14.5px}
+.sec .st{font-size:11.5px;color:var(--sub);font-weight:600}
+.tile{position:relative;overflow:hidden;border-radius:24px;padding:14px;background:#fff;flex:none;box-shadow:0 1px 3px rgba(31,35,40,.05)}
+.tile.act{background-color:var(--sky);background-image:linear-gradient(rgba(255,255,255,.38) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.38) 1px,transparent 1px);background-size:14px 14px;box-shadow:none}
+.tile.dash{background:none;box-shadow:inset 0 0 0 1.5px #CFD8E3;display:grid;place-items:center;text-align:center;color:var(--blue-d);font-weight:700;font-size:12.5px}
+.tp{font-size:12px;color:#3F5368;font-weight:600}
+.tile:not(.act) .tp{color:var(--sub)}
+.lv{display:flex;align-items:center;gap:10px;height:44px;font-size:13.5px}
+.lv+.lv{border-top:1px solid var(--ln)}
+.lv .vd{width:1.5px;height:14px;background:#DDE3EA;border-radius:1px;flex:none}
+.lv b{font-weight:700}
+.lv .no{font-size:11px;font-weight:800;color:var(--blue-d);font-variant-numeric:tabular-nums;width:18px}
+.hl{font-size:12.5px;color:#3F5368;font-weight:600}
+.sq{width:38px;height:38px;border-radius:12px;background:#F0F2F5;display:grid;place-items:center;flex:none}
+.sq:active{background:#E3E8EE}
+.rn{display:inline-block}
+.ru{animation:ru .16s ease-out}
+.rd{animation:rd .16s ease-out}
+@keyframes ru{from{transform:translateY(38%);opacity:.25}}
+@keyframes rd{from{transform:translateY(-38%);opacity:.25}}
+.mpill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 12px;border-radius:999px;background:#fff;font-size:12.5px;font-weight:600;box-shadow:0 1px 3px rgba(31,35,40,.08)}
+.mpill i{width:6px;height:6px;border-radius:50%;background:var(--ink);display:block}
+.hd{display:flex;align-items:center;gap:10px;border-radius:18px;padding:0 12px 0 14px;flex:none}
+.hd.off{height:36px;background:#EBEEF2;color:#868E96;font-size:12.5px}
+.hd.on{min-height:48px;padding-top:7px;padding-bottom:7px;background:#fff;box-shadow:0 1px 3px rgba(31,35,40,.05)}
+.hd .agn b{font-size:22px}
+.hd.today .agn b,.hr.today .agn b{color:var(--tx);font-weight:600}
+.hd.off .agn b{font-size:18px;color:#C5CCD3}
+.hn{font-size:13.5px;font-weight:600}
+.hm{font-size:11.5px;color:var(--sub);font-weight:400;white-space:nowrap}
+.pr{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:#B5740A;background:#FFF2DA;border-radius:999px;padding:1px 7px;white-space:nowrap}
+.wkh{height:24px;gap:6px;flex:none}
+.wkh b{font-size:13px;font-weight:600;color:#495057}
+.wkc{font-size:12px;font-weight:500;color:#495057;font-variant-numeric:tabular-nums}
+.wkc.ok{display:inline-flex;align-items:center;gap:3px;color:var(--blue-d);font-weight:600}
+.hr{display:flex;align-items:center;gap:10px;height:48px}
+.hr+.hr{border-top:1px solid var(--ln)}
+.hr .agn b{font-size:22px}
+.card.old{background:#EDF0F4;box-shadow:none}
+.card.old .hn{color:#495057;font-weight:500}
+.tbtn{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:600;color:var(--blue-d);white-space:nowrap;flex:none}
+.now{font-size:10px;font-weight:600;color:var(--blue-d);background:var(--blue-l);border-radius:999px;padding:1px 7px;white-space:nowrap;flex:none}
+.srow{display:flex;align-items:center;gap:10px;height:36px;padding:0 14px;font-size:13px}
+.srow .agn b{font-size:18px;font-weight:500}
+.srow .st{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;flex:none}
+.srow.dn{color:#495057;font-weight:500}
+.srow.dn .agn b{color:#868E96}
+.srow.dn .st{background:var(--blue);color:#fff}
+.srow.nx{color:#ADB5BD;font-weight:400}
+.srow.nx .agn b{color:#C5CCD3}
+.srow.nx .st{box-shadow:inset 0 0 0 1.5px #D5DCE4}
+.srow.cu{background:#fff;border-radius:14px;color:var(--tx);font-weight:600;box-shadow:0 6px 16px -10px rgba(40,80,120,.45),0 1px 3px rgba(31,35,40,.06)}
+.srow.cu .agn b{color:var(--tx);font-weight:600}
+.srow.cu .st{box-shadow:inset 0 0 0 2px var(--blue)}
+.scard{display:flex;align-items:flex-start;gap:10px;background:#fff;border-radius:20px;padding:12px 14px;box-shadow:0 10px 22px -12px rgba(40,80,120,.5),0 1px 3px rgba(31,35,40,.06)}
+.scard .agn b{font-size:22px;font-weight:600;color:var(--tx);line-height:20px}
+.scard .agn span{margin-top:2px}
+.inbox{position:relative;display:flex;align-items:center;height:116px;border-radius:16px;background:var(--gray);padding:0 8px;overflow:hidden;flex:none}
+.inband{position:absolute;left:6px;right:6px;top:50%;height:46px;margin-top:-23px;border-radius:12px;background:var(--blue-l);box-shadow:inset 0 0 0 1px #CFE3F8,0 1px 3px rgba(46,109,180,.14)}
+.inbox .whl{height:116px}
+.inbox .whl .trk div{font-size:28px;font-weight:700}
+.inbox .wu{margin:0 4px 0 2px}
+.inbox .wx{position:relative;height:auto;padding:0 3px;font-size:15px}
+.r2 .qbar i{background:var(--blue-d)}
+.r2 .tbtn.r2t{height:34px;padding:0 2px;margin:0 -2px}
+.r2 .srow.dn .st{background:var(--blue-d)}
+.r2 .srow.nx{color:var(--sub)}
+.r2 .srow.nx .agn b{color:#ADB5BD}
+.r2 .scard{display:grid;gap:6px;padding:8px 14px 12px;box-shadow:0 1px 3px rgba(31,35,40,.05)}
+.r2 .inbox{height:104px;background:none;padding:0 8px;-webkit-mask-image:linear-gradient(rgba(0,0,0,.3),#000 22%,#000 82%,rgba(0,0,0,.3));mask-image:linear-gradient(rgba(0,0,0,.3),#000 22%,#000 82%,rgba(0,0,0,.3))}
+.r2 .inbox .whl{height:104px}
+.r2 .inband{display:none}
+.r2 .inbox .whl .trk div{font-weight:400}
+.r2 .inbox .whl .trk div.wc{font-weight:700}
+.r2ch{display:flex;align-items:baseline;gap:6px;height:32px;white-space:nowrap;min-width:0}
+.r2ch b{font-size:22px;font-weight:600;line-height:32px;color:var(--tx);font-variant-numeric:tabular-nums}
+.r2ch .r2sl{font-size:12px;color:var(--sub)}
+.r2ch .r2last{font-size:11.5px;color:var(--sub);min-width:0;overflow:hidden;text-overflow:ellipsis}
+.r2ch .r2dif{font-size:11.5px;font-weight:600;color:#495057;font-variant-numeric:tabular-nums}
+.r2 .inbox .wu{font-size:12px;font-weight:400;color:var(--sub);margin:0 6px 0 3px}
+.r2 .inbox .wx{font-size:13px;font-weight:400;color:var(--sub);padding:0 4px}
+.r2ft{display:flex;align-items:center;gap:6px;height:34px;flex:none}
+.r2ft .r2hint{font-size:11px;color:var(--sub);white-space:nowrap}
+.r2seg{position:relative;display:flex;height:34px;margin:0 -8px 0 auto}
+.r2 .schip{position:relative;z-index:1;flex:none;height:34px;min-width:0;padding:0 8px;background:none;display:grid;place-items:center;font-size:12px;font-weight:500;color:var(--sub);border-radius:0;transition:color .2s}
+.r2 .schip span{display:block}
+.r2pill{position:absolute;left:0;top:3px;height:28px;width:0;border-radius:9px;background:var(--gray);pointer-events:none;transition:transform .32s cubic-bezier(.3,.9,.3,1.15),width .32s cubic-bezier(.3,.9,.3,1.15)}
+.r2 .schip.on{background:none;color:var(--tx);font-weight:600}
+.r2fin{display:grid;grid-template-rows:1fr auto;background:#fff;border-radius:20px;padding:0 14px;height:174px;flex:none;box-shadow:0 1px 3px rgba(31,35,40,.05)}
+.r2fh{display:flex;align-items:center;gap:12px}
+.r2fm{font-size:15px;font-weight:600;color:var(--tx)}
+.r2fs{font-size:11.5px;color:var(--sub);white-space:nowrap}
+.r2nx{display:flex;align-items:center;gap:12px;height:52px;border-top:1px solid var(--ln)}
+.r2nl{font-size:11.5px;color:var(--sub);width:48px;flex:none}
+.r2nn{font-size:13px;font-weight:600;color:#495057}
+.r2 .sheet .cta2{background:none;color:var(--blue-d)}
+.r2 .kdisp{font-size:28px;font-weight:700;padding:17px 14px}
+.r2 .kdisp .caret{height:24px}
+.r2 .kdisp small{font-size:13px;font-weight:400;color:var(--sub)}
+.ags{display:grid;gap:6px;flex:none}
+.agn{width:34px;flex:none;display:grid}
+.agn b{font-size:24px;font-weight:400;line-height:1.1;color:#ADB5BD;font-variant-numeric:tabular-nums}
+.agn span{font-size:10.5px;color:var(--sub);font-weight:400}
+.agd{width:8px;height:8px;border-radius:50%;background:#CED4DA;flex:none}
+@media (prefers-reduced-motion:reduce){.caret,.ru,.rd{animation:none}.sheet.sh2,.dim2{transition:none}}
+.ftoast{position:absolute;left:18px;right:18px;bottom:96px;z-index:9;display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 14px;border-radius:14px;background:#fff;color:var(--tx);font-size:12.5px;font-weight:500;box-shadow:0 8px 20px -8px rgba(40,80,120,.35),0 1px 3px rgba(31,35,40,.08)}
+.fck{width:18px;height:18px;border-radius:50%;background:var(--blue-d);color:#fff;display:grid;place-items:center;flex:none}
+.fsearch{height:44px;padding:0 14px;border-radius:14px;background:#fff;box-shadow:0 1px 3px rgba(31,35,40,.05);color:var(--sub);gap:8px;flex:none}
+.fsearch.on{box-shadow:inset 0 0 0 1.5px var(--blue-d);gap:2px}
+.fadd{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;color:var(--blue-d);box-shadow:inset 0 0 0 1.5px #DDE3EA}
+.fadd.on{background:var(--blue-d);color:#fff;box-shadow:none}
+.fchip{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px;border-radius:999px;font:inherit;font-size:13px;font-weight:500;color:#495057;background:none;border:0;box-shadow:inset 0 0 0 1px #DDE3EA;white-space:nowrap}
+.fchip.on{background:var(--gray);box-shadow:none;color:var(--tx);font-weight:600}
+.fcal{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px;text-align:center}
+.fcw{font-size:10.5px;color:var(--sub);height:20px;line-height:20px}
+.fcd{display:grid;justify-items:center;align-content:center;gap:2px;height:34px;border-radius:10px}
+.fcd b{font-size:12.5px;font-weight:500;color:#495057;font-variant-numeric:tabular-nums;line-height:1.2}
+.fcd i{width:4px;height:4px;border-radius:50%;display:block}
+.fcd.on{background:#E7ECF2}
+.fcd.on b{color:var(--tx);font-weight:700}
+.fcd.fut b{color:#C5CCD3}
+.flg{width:6px;height:6px;border-radius:50%;display:block}
+.fnvdel{height:34px;padding:0 2px;border:0;background:none;font:inherit;font-size:13px;font-weight:600;color:#C2476A}
+.cta3{display:flex;align-items:center;justify-content:center;height:52px;border-radius:999px;background:#fff;border:0;font:inherit;font-weight:700;font-size:15px;color:var(--tx);box-shadow:inset 0 0 0 1.5px #CED4DA;flex:none}
+.inbox.cw{justify-content:center}
+.inbox.cw .whl{flex:none!important;width:72px}
+.inbox.cw .whl.wr,.inbox.cw .whl[data-r="wr"]{width:40px}
+.r2add{display:flex;align-items:center;gap:4px;height:34px;padding:0 14px;margin-top:-6px;border:0;background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--blue-d);flex:none;align-self:flex-start}
+.fswipe{position:relative;border-radius:12px;overflow:hidden}
+.fswbg{position:absolute;inset:0;background:#E5484D;color:#fff;display:flex;justify-content:flex-end;align-items:center;padding-right:23px}
+.fswipe .srow{position:relative;background:#F5F7FA;transform:translateX(-68px)}
+.fbtn{display:flex;align-items:center;justify-content:center;gap:6px;height:40px;border-radius:999px;background:#fff;border:0;font:inherit;font-size:14px;font-weight:600;color:var(--tx);box-shadow:inset 0 0 0 1px #DDE3EA;flex:none}
+.fgoi{display:flex;color:#ADB5BD;margin-left:4px;align-self:center}
+.fph{position:relative;margin:-10px -18px 0;height:170px;overflow:hidden;border-radius:26px 26px 0 0;display:grid;place-items:center;flex:none}
+.fph .food{border-radius:0}
+.fgrip{position:absolute;top:8px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:rgba(255,255,255,.75)}
+.fphx{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.92)}
+.fqty{height:52px;padding:0 12px;border-radius:14px;box-shadow:inset 0 0 0 1px #E9ECEF;gap:6px}
+.fsb{width:34px;height:34px;border-radius:50%;border:0;background:var(--gray);color:var(--tx);display:grid;place-items:center;flex:none}
+.fdlg{position:absolute;left:26px;right:26px;top:50%;transform:translateY(-50%);z-index:13;word-break:keep-all;background:#fff;border-radius:22px;padding:22px 18px 16px;display:grid;gap:6px;text-align:center;box-shadow:0 20px 40px -16px rgba(0,0,0,.35)}
+.whl.fl .trk div{justify-content:flex-start;padding:0 0 0 2px;transform-origin:left center}
+.sk{display:block;border-radius:6px;background:#E9ECEF;flex:none}
+.fnewrow{background:#EEF1F5;border-radius:12px}
+.food.poke .b1{background:radial-gradient(circle at 38% 40%,#f08a5d 0 20%,transparent 21%),radial-gradient(circle at 64% 58%,#7cc36b 0 18%,transparent 19%),radial-gradient(circle at 45% 68%,#f5d36b 0 12%,transparent 13%),radial-gradient(circle,#fdfcf8 0 60%,#e9e5dd 62% 74%,#bdb8ad 75%)}
+:is(.v3,.v4,.r2) .food .b1::after{content:none}
+:is(.v3,.v4,.r2) .food.yog .b1::after{content:"";position:absolute;inset:26%;border-radius:50%;background:radial-gradient(circle at 40% 40%,#7c3aed 0 8%,transparent 9%),radial-gradient(circle at 60% 45%,#d13a5a 0 9%,transparent 10%),radial-gradient(circle at 50% 66%,#e8b04b 0 9%,transparent 10%)}
 </style>
 
 <div class="wrap">
   <header class="top">
-    <div class="eyebrow">Kkugi · 시안 G 채택 · 화면 설계 v1 · 2026-10-28</div>
+    <div class="eyebrow">Kkugi · 시안 G 채택 · 화면 설계 v1 · 2026-10-28 · 설계 2 반영 2026-11-11</div>
     <h1>꾸기 화면 설계</h1>
     <p>비교 시안 중 G(모눈 노트)를 채택해 앱 전체 화면을 흐름별로 구성했습니다. 홈은 꾸기가 걷는 장면을 주인공으로 두고, 요약은 아래 시트를 끌어올려 봅니다. 화면마다 연결된 요구사항 ID와 탭 수를 적었고, 마지막 두 표에 흐름 점검과 가시성 점검 결과를 정리했습니다.</p>
   </header>
@@ -172,7 +412,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:16px;color:v
   <footer>
     <div>예시 데이터: 2026년 10월 27일(화) 저녁, 목표 1,850kcal 중 1,240kcal 섭취, 식단 스트릭 12일, 운동 스트릭 3주(이번 주 2/3회), 푸시 데이 벤치프레스 82.5kg × 8회.</div>
     <div>요구사항의 미결 항목(Q-*)에 걸린 값(건강 목표 종류, 활동량 단계, 허용 범위, 뱃지 종류)은 화면 배치를 보이기 위한 예시입니다. 결정되면 문구와 값을 바꿉니다.</div>
-    <div>경험치, 레벨, 꾸기 외형 변화, 일일 미션, 워치 타일은 현재 범위 밖이라 넣지 않았습니다.</div>
+    <div>경험치, 레벨, 꾸기 외형 변화, 일일 미션은 현재 범위 밖이라 넣지 않았습니다. 워치는 지원하지 않기로 해서 워치 흐름을 지웠습니다(2026-11-11).</div>
   </footer>
 </div>
 
@@ -204,7 +444,6 @@ const P={
  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
  cal:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
- watch:'<rect x="6" y="6" width="12" height="12" rx="4"/><path d="M9 6l1-3h4l1 3M9 18l1 3h4l1-3"/>',
  chat:'<path d="M4 5h16v11H9l-5 4z"/>',
  sync:'<path d="M20 11a8 8 0 0 0-14-5l-2 2M4 13a8 8 0 0 0 14 5l2-2"/><path d="M4 4v4h4M20 20v-4h-4"/>',
  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
@@ -264,6 +503,288 @@ function homeSheet(open){
 }
 
 /* ───── 화면 정의 ───── */
+/* ═════ 화면 설계 2에서 옮긴 화면(2026-11-11) ═════
+   설계 2의 그리는 함수를 이 안에 그대로 두어 v1의 같은 이름 함수(food, tab, sb 등)와 섞이지 않게 한다.
+   옮긴 화면의 .scr에는 설계 2와 같은 클래스(v3, v4, r2)를 붙이고, 설계 2의 스타일은 그 클래스 안에서만 바뀐다 */
+const D2=(()=>{
+const P={
+ x:'<path d="M6 6l12 12M18 6L6 18"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',
+ home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ meal:'<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>',
+ dumb:'<path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+ cam:'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+ chev:'<path d="M9 5l7 7-7 7"/>',back:'<path d="M15 5l-7 7 7 7"/>',
+ bolt:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+ trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4c0 3 2 5 4 5M16 6h4c0 3-2 5-4 5M12 13v4M8 20h8"/>',
+ tune:'<path d="M4 7h9M18.5 7H20M4 17h1.5M11 17h9"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8" cy="17" r="2.3"/>',
+ cal:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+ check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+ pin:'<path d="M9 3h6l-1 5 3 3H7l3-3zM12 11v10"/>',
+ sync:'<path d="M20 11a8 8 0 0 0-14-5l-2 2M4 13a8 8 0 0 0 14 5l2-2"/><path d="M4 4v4h4M20 20v-4h-4"/>',
+ edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+ del:'<path d="M9 6h11v12H9l-6-6z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/>',
+ search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+ trash:'<path d="M4 7h16M10 7V4.5h4V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>'
+};
+const ic=(n,s=20,w=2)=>`<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+const sb=()=>`<div class="island"></div><div class="sb"><span>9:41</span><span class="r"><svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="16" height="8" rx="2" fill="currentColor"/><rect x="23" y="4" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".45"/></svg></span></div>`;
+const nav=(l,t,r='')=>`<div class="nv"><span>${l}</span><b>${t}</b><span>${r}</span></div>`;
+const kk=(p,w,extra='')=>`<img src="${K[p]}" alt="꾸기" width="${w}" height="${w}" style="width:${w}px;height:${w}px;object-fit:contain;${extra}">`;
+const flameF=(c,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="flex:none" aria-hidden="true"><path d="M12 2c1 4 7 6.5 7 12.5A7 7 0 0 1 5 14.5c0-3.5 2.5-5 2.5-8 2.5 1.5 3.5 3.5 3.5 6 1.5-2.5 1.5-7 1-10.5z" fill="${c}"/><path d="M12 13c.6 2 3 3 3 5.5a3 3 0 0 1-6 0c0-1.5 1-2.3 1.5-3.3.6.8 1 1.5 1 2.3.4-1.2.7-2.8.5-4.5z" fill="#fff" opacity=".55"/></svg>`;
+const playT=`<svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M1 1l8 5-8 5z" fill="currentColor"/></svg>`;
+const tab=on=>{const it=(n,l,k)=>`<a class="${k===on?'on':''}">${ic(n,22)}<span>${l}</span></a>`;return `<nav class="tab" aria-label="주 메뉴">${it('home','홈','home')}${it('meal','식사','meal')}<a aria-label="식사 촬영"><span class="cam">${ic('cam',24,2.2)}</span></a>${it('dumb','운동','work')}${it('user','마이','my')}</nav>`;};
+const BACK=ic('back',22);
+const cells=(n,f)=>`<span class="cells" aria-hidden="true">${Array.from({length:n},(_,i)=>`<i class="${i<f?'f':''}"></i>`).join('')}</span>`;
+const gauge=(w,sw,pct,col,track='#E9ECEF')=>{const r=(w-sw)/2,cy=r+sw/2,len=Math.PI*r,d=`M${sw/2} ${cy}A${r} ${r} 0 0 1 ${w-sw/2} ${cy}`;return `<svg width="${w}" height="${cy+sw/2}" viewBox="0 0 ${w} ${cy+sw/2}" style="flex:none;display:block" aria-hidden="true"><path d="${d}" fill="none" stroke="${track}" stroke-width="${sw}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${len*pct} ${len}"/></svg>`;};
+const sec=(no,t,right='')=>`<div class="sec"><span class="sn">${no}</span><b>${t}</b><span class="sp"></span><span class="st">${right}</span></div>`;
+const fmt=v=>String(+(+v).toFixed(2));
+const setRow=(x,i,cur)=>`<div class="srow ${x.d?'dn':cur?'cu':'nx'}" role="listitem"><div class="agn"><b>${i+1}</b></div><span class="num">${fmt(x.w)}kg × ${x.r}회</span>${cur?'<span class="now">지금</span>':''}<span class="sp"></span><span class="st" aria-label="${x.d?'끝남':cur?'지금':'남음'}">${x.d?ic('check',11,3.2):''}</span></div>`;
+const WEEK=[['월',26,'mws'],['화',27,'ms'],['수',28,'p'],['목',29,''],['금',30,'p'],['토',31,''],['일',1,'']];
+const TODAY=1;
+const DOT={m:'background:#5AA5F0',w:'background:#FF7E9D',s:'background:#26292E',p:'box-shadow:inset 0 0 0 1.5px #FF7E9D'};
+const dstrip=(dots=true,sel=TODAY)=>`<div class="ds" role="group" aria-label="날짜 고르기">${WEEK.map(([d,n,k],i)=>`<button class="dd${i===sel?' on':''}${i>TODAY?' fut':''}" data-d="${i}" aria-pressed="${i===sel}" aria-label="${n}일 ${d}요일"><b class="num">${n}</b><span>${i===TODAY?'오늘':d}</span>${dots?`<i>${[...k].map(c=>`<u style="${DOT[c]}"></u>`).join('')}</i>`:''}</button>`).join('')}</div>`;
+const dateText=i=>{const [d,n]=WEEK[i];return `${n===1?11:10}월 ${n}일 ${d}요일`;};
+const food=(h,kind)=>`<div class="food ${kind}" style="height:${h}px;width:${h}px"><div class="bowl b1"></div></div>`;
+const MACRO=[['탄수화물',230,'#7DB9F5',4],['단백질',110,'#FF8FAB',4],['지방',60,'#F5C26B',9]];  /* 이름, 목표 g, 색, g당 kcal */
+const NORDER=[1,0,2];  /* 보여 주는 순서: 단백질, 탄수화물, 지방 */
+const KGOAL=1850, RANGE=.1;  /* 하루 목표와 허용 범위(±10%, 예시) */
+const DAYDATA={
+ 0:{macro:[215,96,54],meals:[
+   {t:'아침',tm:'7:50',k:380,m:[42,20,14],f:[['토스트와 달걀',380,'egg']]},
+   {t:'점심',tm:'12:20',k:800,m:[95,38,28],f:[['돈가스 정식',800,'pork']]},
+   {t:'저녁',tm:'19:10',k:610,m:[78,38,12],f:[['김치찌개',310,'soup'],['공깃밥',300,'bap']]}]},
+ 1:{macro:[148,72,38],wait:'저녁',meals:[
+   {t:'아침',tm:'8:10',k:320,m:[30,24,12],f:[['그릭요거트볼',320,'yog']]},
+   {t:'점심',tm:'12:31',k:920,m:[118,48,26],f:[['제육볶음',480,'pork'],['공깃밥',300,'bap'],['된장국',140,'soup']]}]}
+};
+const nf=n=>n.toLocaleString('en-US');
+const rbar=m=>{const k=m.map((g,i)=>g*MACRO[i][3]),sum=k[0]+k[1]+k[2];return `<span class="rbar" role="img" aria-label="${NORDER.map(i=>`${MACRO[i][0]} ${Math.round(k[i]/sum*100)}%`).join(', ')}">${NORDER.map(i=>`<i style="width:${k[i]/sum*100}%;background:${MACRO[i][2]}"></i>`).join('')}</span>`;};
+function mealCard(x,go){
+  const multi=x.f.length>1;
+  return `<div class="card" style="padding:8px 12px 9px"><div class="row" style="gap:3px;align-items:baseline"><span class="t1" style="font-size:15px;font-weight:700">${x.k}</span><span class="t4">kcal</span><span class="sp"></span>${rbar(x.m)}${go?`<span class="fgoi">${ic('chev',13,2.4)}</span>`:''}</div><div class="frows"${go?' style="padding-right:17px"':''}>${x.f.map(([n,k,f])=>`<div class="frow"><span style="border-radius:7px;overflow:hidden;flex:none">${food(24,f)}</span><span class="t3">${n}</span><span class="sp"></span>${multi?`<span class="fk">${k}</span>`:''}</div>`).join('')}</div></div>`;
+}
+const rings3=(size,sw,gap,items)=>`<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">${items.map(([pct,col],j)=>{const r=(size-sw)/2-j*(sw+gap),c=2*Math.PI*r,h=size/2;return `<circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="${col}" stroke-opacity=".22" stroke-width="${sw}"/>${pct<=0?'':`<circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${c*Math.min(1,pct)} ${c}" transform="rotate(-90 ${h} ${h})"/>`}`;}).join('')}</svg>`;
+function goalChip(eaten){
+  const left=KGOAL-eaten;
+  if(Math.abs(left)<=KGOAL*RANGE)return `<span class="kchip ok">${ic('check',12,3)}목표 달성</span>`;
+  return left<0?`<span class="kchip over">${nf(-left)}kcal 초과</span>`:`<span class="kchip under">${nf(left)}kcal 미달</span>`;
+}
+function calCard(past,eaten){
+  const left=KGOAL-eaten;
+  return `<div class="card" style="padding:10px 14px 12px">
+    <div class="row" style="gap:4px;align-items:baseline;height:26px"><span class="t1" style="font-size:20px;font-weight:700">${nf(past?eaten:left)}</span><span class="t4 num" style="font-size:12px">${past?`/ ${nf(KGOAL)}kcal`:'kcal 남음'}</span><span class="sp"></span>${past?`<span style="align-self:center">${goalChip(eaten)}</span>`:`<span class="t4 num">${nf(eaten)} / ${nf(KGOAL)}kcal</span>`}</div>
+    <div class="kb1"><i style="width:${Math.min(100,eaten/KGOAL*100)}%"></i></div></div>`;
+}
+function nutCard(D){
+  const mac=NORDER.map(i=>({n:MACRO[i][0],g:D.macro[i],goal:MACRO[i][1],col:MACRO[i][2]}));
+  return `<div class="card row" style="padding:10px 14px;gap:16px" role="group" aria-label="${mac.map(m=>`${m.n} ${m.g}g, 목표 ${m.goal}g`).join(' · ')}"><div class="gz">${rings3(68,6,3,mac.map(m=>[m.g/m.goal,m.col]))}</div><div class="rleg" style="gap:6px">${mac.map(m=>`<div class="rl"><u style="background:${m.col}"></u><span>${m.n}</span><em>${m.g} / ${m.goal}g</em></div>`).join('')}</div></div>`;
+}
+function mealScreen(day,o={}){
+  const D=o.D||DAYDATA[day],past=day<TODAY,eaten=D.meals.reduce((a,x)=>a+x.k,0),left=KGOAL-eaten;
+  return `${sb()}<div class="bd tb" style="gap:8px">
+  <div class="row" style="height:32px;flex:none"><b style="font-size:20px">식사</b><span class="t4" style="font-size:12px">${dateText(day)}</span><span class="sp"></span>${o.search?`<span class="rb" aria-label="음식 검색으로 기록">${ic('search',18)}</span>`:''}<span class="rb" aria-label="달력">${ic('cal',18)}</span></div>
+  ${dstrip(false,day)}
+  ${calCard(past,eaten).replace('<div class="card" style="','<div class="card" style="margin-top:4px;')}
+  ${nutCard(D).replace('<div class="card row" style="','<div class="card row" style="margin-top:2px;')}
+  ${!D.meals.length&&o.empty?o.empty.replace('<div class="card" style="','<div class="card" style="margin-top:8px;'):`<div class="vt" style="gap:6px;margin-top:8px">
+    ${D.meals.map(x=>`<div class="vi"><span class="vtm"><b>${x.t}</b>${x.tm}</span><i class="vdot"></i>${mealCard(x,1)}</div>`).join('')}
+    ${D.wait?`<div class="vi wait"><span class="vtm"><b>${D.wait}</b></span><i class="vdot"></i><div class="row" style="padding:7px 12px;gap:8px;border-radius:16px;box-shadow:inset 0 0 0 1.5px #D5DDE6">${kk('laptop',28)}<span class="t3" style="flex:1;white-space:nowrap"><span style="color:var(--blue-d);font-weight:600">${nf(left)}kcal</span> 남았어요</span><span style="color:#ADB5BD">${ic('chev',13)}</span></div></div>`:''}
+  </div>`}
+</div>${o.toast||''}`;
+}
+const ADOPTED=[
+ {c:'W1',n:'운동 탭',tab:'work',h:()=>`${sb()}<div class="bd tb">
+  <div class="row" style="height:32px;flex:none"><b style="font-size:20px">운동</b><span class="sp"></span><span class="rb" aria-label="달력">${ic('cal',18)}</span></div>
+  <div class="card row" style="padding:14px 16px;border-radius:22px;gap:8px">
+    <div><div class="ml">이번 주 운동</div><div class="mv"><b style="font-size:34px;line-height:1.2">2</b><span style="font-size:14px">/ 3회</span></div>
+      <span style="display:inline-flex;gap:4px;align-items:center;background:var(--pink-l);color:#C2476A;border-radius:999px;padding:3px 9px;font-size:11.5px;font-weight:700;margin-top:2px">${flameF('#FF7E9D',13)}3주 연속</span></div>
+    <span class="sp"></span>
+    <div style="position:relative;flex:none">${gauge(124,13,2/3,'#FF7E9D')}${kk('f-smile',46,'position:absolute;left:39px;bottom:-4px')}</div>
+  </div>
+  ${sec('01','오늘','오후 7:00 예정')}
+  <div class="tile act" style="height:128px">
+    <div style="position:relative;z-index:1"><b style="font-size:18px">푸시 데이</b><div class="tp">0 / 5 종목 · 약 50분</div></div>
+    <span class="rb" style="position:absolute;right:12px;top:12px;z-index:2">${ic('chev',16,2.4)}</span>
+    <div class="row" style="position:absolute;left:14px;bottom:14px;gap:6px;z-index:2"><span class="pillbtn">시작하기 ${playT}</span></div>
+    ${kk('hiking',92,'position:absolute;right:38px;bottom:-14px')}
+  </div>
+  ${sec('02','이번 주','루틴 2개')}
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none">
+    <div class="tile" style="height:100px"><b style="font-size:15px">풀 데이</b><div class="tp">금 · 4종목</div><span class="rb sm" style="position:absolute;right:10px;top:10px;background:var(--gray);box-shadow:none">${ic('chev',14,2.4)}</span><div class="row" style="position:absolute;left:14px;bottom:14px;gap:6px;font-size:11.5px;font-weight:700" >${cells(4,0)}<span class="mut">0 / 4</span></div></div>
+    <div class="tile dash" style="height:100px"><div><span style="display:grid;place-items:center;margin-bottom:4px">${ic('bolt',20)}</span>꾸기에게<br>루틴 추천받기</div></div>
+  </div>
+</div>`,
+  note:'<b>v1의 W1을 대신합니다.</b> 맨 위 카드에서 이번 주 횟수를 반원 게이지와 큰 숫자로 먼저 보여 줍니다. 구역 제목에 번호를 붙였고, 오늘 할 루틴만 하늘색 모눈 타일로 띄워 나머지 루틴과 색으로 나눴습니다.'},
+ {c:'W3',n:'루틴 편집',h:()=>`${sb()}<div class="bd">
+  ${nav(BACK,'루틴 편집','<span style="color:#2E6DB4;font-weight:700">저장</span>')}
+  <div class="field">푸시 데이</div>
+  <div class="card" style="padding:0 14px">
+    ${[['반복 요일','월 · 수',1],['세트 사이 휴식','1분 30초',1],['예상 시간','약 50분',0]].map(([a,b,go])=>`<div class="lv"><span>${a}</span><span class="sp"></span><i class="vd"></i><b>${b}</b>${go?`<span style="color:#ADB5BD">${ic('chev',13)}</span>`:'<span style="width:13px"></span>'}</div>`).join('')}
+  </div>
+  ${sec('종목','5개','17세트')}
+  <div class="card" style="padding:0 14px">
+    ${[['벤치프레스','5세트 · 82.5kg × 8'],['인클라인 덤벨 프레스','3세트 · 24kg × 10'],['숄더 프레스','3세트 · 30kg × 10'],['딥스','3세트 · 맨몸 × 10'],['덤벨 플라이','3세트 · 12kg × 12']].map(([a,b],i)=>`<div class="lv" style="height:47px"><span class="no">0${i+1}</span><div style="min-width:0;line-height:1.3"><div style="font-weight:600">${a}</div><div class="mut num" style="font-size:11.5px">${b}</div></div><span class="sp"></span><span style="color:#ADB5BD">${ic('chev',13)}</span></div>`).join('')}
+  </div>
+</div><div class="foot"><div class="cta2">${ic('plus',18)}종목 추가</div></div>`,
+  note:'<b>v1의 W3을 대신합니다.</b> 반복 요일, 휴식 시간, 예상 시간을 이름과 값이 마주 보는 행으로 한 카드에 묶었습니다. 종목은 번호로 순서를 보여 주고, 세트 수와 무게는 이름 아래에 작게 적었습니다. 세트별 값은 종목을 눌러 들어가서 고칩니다.'},
+ {c:'M7',n:'식사 목록 · 오늘',tab:'meal',meal:1,h:()=>mealScreen(1),
+  note:'<b>v1의 M7을 대신합니다.</b> 끼니 카드 오른쪽 위의 &gt; 표시는 눌러서 식사 상세(M8)로 간다는 뜻입니다. 칼로리와 영양을 서로 다른 카드로 나눴습니다. 칼로리 카드는 홈과 같은 "남은 칼로리 610"과 먹은 만큼을 보여 주는 막대만 담고, 영양 카드는 동심원 세 겹(바깥부터 단백질, 탄수화물, 지방)과 영양소별 g만 담습니다. 아래 기록은 얇은 세로 선을 따라 끼니와 시각, 칼로리와 탄단지 비율 막대, 그 아래 음식 순서로 읽습니다. 근육 늘리기가 목표면 문구만 "kcal 채울 양", "610kcal 더 채워요"로 바뀝니다.'},
+ {c:'M7-P',n:'식사 목록 · 지난 날짜',tab:'meal',meal:1,h:()=>mealScreen(0),
+  note:'<b>지난 날짜 상태입니다.</b> 칼로리 카드의 숫자가 먹은 칼로리로 바뀌고, 오른쪽에 그날 목표를 지켰는지 알리는 딱지가 붙습니다. 지켰으면 체크와 함께 "목표 달성"(파랑), 넘었으면 "300kcal 초과"(분홍), 모자랐으면 "350kcal 미달"(회색)입니다. 오늘 상태와 카드 높이가 같습니다. 달성 기준은 목표의 ±10%로 가정했습니다(확인 필요).'}
+];
+const HIST=[
+ {t:'이번 주',r:'10월 26일 ~ 11월 1일',goal:3,days:[[27,'화','푸시 데이','52분 · 5종목','벤치프레스 82.5kg'],[26,'월','풀 데이','47분 · 4종목']]},
+ {t:'지난주',r:'10월 19일 ~ 25일',goal:3,days:[[23,'금','풀 데이','45분 · 4종목'],[21,'수','푸시 데이','50분 · 5종목'],[19,'월','푸시 데이','49분 · 5종목']]},
+ {t:'2주 전',r:'10월 12일 ~ 18일',goal:3,days:[[16,'금','풀 데이','48분 · 4종목'],[14,'수','푸시 데이','51분 · 5종목'],[12,'월','푸시 데이','50분 · 5종목']]}
+];
+const HTODAY=27, WD=['일','월','화','수','목','금','토'];
+const chevG=`<span style="color:#ADB5BD">${ic('chev',13)}</span>`;
+const prBadge=`<span class="pr">${ic('trophy',11,2.2)}새 기록</span>`;
+function viewH2(){
+  return `${sb()}<div class="bd" style="gap:6px">${nav(BACK,'운동 기록')}
+  ${HIST.map((w,i)=>{const ok=w.days.length>=w.goal;return `<div class="row wkh" style="${i?'margin-top:6px':''}"><b>${w.t}</b><span class="hm">${w.r}</span><span class="sp"></span><span class="wkc${ok?' ok':''}">${ok?ic('check',12,3):''}${w.days.length} / ${w.goal}회</span></div>
+   <div class="card${i?' old':''}" style="padding:0 12px 0 14px">${w.days.map(d=>`<div class="hr${d[0]===HTODAY?' today':''}"><div class="agn"><b>${d[0]}</b><span>${d[1]}</span></div><div style="flex:1;min-width:0"><div class="row" style="gap:6px"><span class="hn">${d[2]}</span>${d[4]?prBadge:''}</div><div class="hm">${d[3]}</div></div>${chevG}</div>`).join('')}</div>`;}).join('')}</div>`;
+}
+const r2Pill=(scr,anim)=>{const on=scr.querySelector('.r2seg .schip.on'),p=scr.querySelector('.r2pill');if(!on||!p)return;
+  if(!anim)p.style.transition='none';p.style.width=on.offsetWidth+'px';p.style.transform=`translateX(${on.offsetLeft}px)`;if(!anim){void p.offsetWidth;p.style.transition='';}};
+const r2PillAll=()=>document.querySelectorAll('.scr.r2').forEach(s=>r2Pill(s,false));
+const thumb=(f,s=36)=>`<span style="border-radius:${s>30?11:7}px;overflow:hidden;flex:none">${food(s,f)}</span>`;
+const fphone=(inner,cls='v3 v4')=>({inner,cls});  /* v1에서는 phone()이 틀을 씌우므로 내용과 클래스만 넘긴다 */
+const fdim=`<div class="dim2 on"></div>`;
+const ftoast=(t,top=false)=>`<div class="ftoast${top?' top':''}" role="status"><span class="fck">${ic('check',12,3)}</span>${t}</div>`;
+const swheel=(a,b,c,flex=1.6)=>`<div class="whl" style="flex:${flex}"><div class="trk"><div style="top:-69px;transform:scale(.76);opacity:.53">${a}</div><div class="wc" style="top:-23px;transform:none;opacity:1">${b}</div><div style="top:23px;transform:scale(.76);opacity:.53">${c}</div></div></div>`;
+const sbox=inner=>`<div class="inbox">${inner}</div>`;
+function mealForm({title,label,when,items,macro,note,cta,del}){
+  const sum=items.reduce((a,x)=>a+x[1],0);
+  return `${sb()}<div class="bd" style="gap:10px">${nav(BACK,title,del?'<button class="fnvdel">지우기</button>':'')}
+  <div class="card" style="padding:0 14px"><div class="lv"><span class="t4" style="font-size:12.5px;width:34px">언제</span><b style="font-weight:600">${when}</b><span class="sp"></span>${chevG}</div></div>
+  <div class="row" style="height:20px;flex:none"><span class="t3" style="font-weight:600">${label}</span><span class="t4">${items.length}개</span><span class="sp"></span><button class="tbtn" style="height:34px;margin:-7px 0">${ic('plus',14,2.4)}음식 더하기</button></div>
+  <div class="card" style="padding:0 12px 0 10px">${items.map(([n,k,f,q])=>`<div class="lv" style="height:56px;gap:10px">${thumb(f)}<div style="min-width:0;flex:1;line-height:1.35"><div style="font-weight:600">${n}</div><div class="t4">${q||'1인분'}</div></div><span class="num" style="font-weight:600">${k}<span class="t4"> kcal</span></span>${chevG}</div>`).join('')}</div>
+  <div class="card" style="padding:10px 14px"><div class="row" style="gap:4px;align-items:baseline"><span class="t4">합계</span><span class="sp"></span><span class="t1" style="font-size:17px;font-weight:700">${nf(sum)}</span><span class="t4">kcal</span></div>${macro?`<div class="row" style="gap:8px;margin-top:6px">${rbar(macro)}<span class="sp"></span><span class="t4 num" style="font-size:11px;white-space:nowrap">단백질 ${macro[1]} · 탄수화물 ${macro[0]} · 지방 ${macro[2]}g</span></div>`:''}</div>
+  ${note?`<div class="t4" style="text-align:center;font-size:12px">${note}</div>`:''}
+  </div><div class="foot"><button class="cta">${cta}</button></div>`;
+}
+const D10={macro:[226,110,50],meals:[...DAYDATA[1].meals,{t:'저녁',tm:'18:42',k:610,m:[78,38,12],f:[['김치찌개',310,'soup'],['공깃밥',300,'bap']]}]};
+const D0={macro:[0,0,0],meals:[]};
+const emptyMeal=`<div class="card" style="padding:16px 14px;display:grid;justify-items:center;gap:6px;text-align:center">${kk('camera',72)}<b style="font-size:14px;font-weight:600">아직 오늘 기록이 없어요</b><span class="t4" style="font-size:12px">촬영 단추로 찍거나 검색으로 기록해요</span></div>`;
+function monthGrid(){
+  const head=['월','화','수','목','금','토','일'].map(d=>`<span class="fcw">${d}</span>`).join('');
+  let cells='<span></span><span></span><span></span>';
+  for(let d=1;d<=31;d++){const ok=d>=15&&d<=26,today=d===27,fut=d>27;
+    cells+=`<span class="fcd${today?' on':''}${fut?' fut':''}"><b>${d}</b><i style="${ok?'background:var(--blue-d)':''}"></i></span>`;}
+  return `<div class="fcal">${head}${cells}</div>`;
+}
+const cw=a=>Math.max(...a.map(s=>s.length))*16+6;
+function r2Static({no='1 / 5 종목',ex='벤치프레스',sets,cur,last='지난번 80kg × 8회',dif='+2.5kg',w=['80','82.5','85'],r=['7','8','9'],bar=40,extra='',toast=''}){
+  const ed=`<div class="scard"><div class="r2ch"><b>${cur+1}</b><span class="r2sl">세트</span><span class="sp"></span><span class="r2last">${last}</span><span class="r2dif">${dif}</span></div>
+    ${sbox(`${swheel(...w).replace('style="flex:1.6"',`style="width:${cw(w)}px"`)}<span class="wu">kg</span><span class="wx">×</span>${swheel(...r,.8).replace('style="flex:0.8"',`style="width:${cw(r)}px"`)}<span class="wu">회</span>`).replace('class="inbox"','class="inbox cw"')}
+    <div class="r2ft"><div class="r2seg"><i class="r2pill"></i>${[1.25,2.5,5,10].map(v=>`<button class="schip${v===2.5?' on':''}" data-st="${v}"><span>${v}kg</span></button>`).join('')}</div></div></div>`;
+  return `${sb()}<div class="bd" style="gap:12px">${nav(ic('x',22),'<span style="font-size:13px;font-weight:500;color:#868E96">푸시 데이 · 18:21</span>','<span style="color:#2E6DB4;font-size:13px;font-weight:600">종료</span>')}
+  <div class="qbar"><i style="width:${bar}%"></i></div>
+  <div class="row"><div style="min-width:0"><div class="lbl">${no}</div><b style="font-size:22px;line-height:1.3;word-break:keep-all;display:block">${ex}</b></div></div>
+  <div class="ags" role="list">${sets.map((x,i)=>i===cur?ed:x.sw?`<div class="fswipe"><div class="fswbg" aria-label="${i+1}세트 지우기">${ic('trash',18,2.2)}</div>${setRow(x,i,false)}</div>`:setRow(x,i,false).replace('class="srow','class="srow'+(x.nw?' fnewrow':''))).join('')}</div><button class="r2add">${ic('plus',14,2.4)}세트 추가</button>${extra}</div>
+  ${toast}<div class="foot"><button class="cta">${ic('check',18,2.6)}${cur+1}세트 완료</button></div>`;
+}
+const S5=[{w:80,r:8,d:1},{w:80,r:8,d:1},{w:82.5,r:8,d:0},{w:82.5,r:8,d:0},{w:82.5,r:8,d:0}];
+const foodSheet=()=>`<div class="sheet" style="gap:12px">
+  <div class="fph">${food(330,'pork')}<span class="fgrip"></span><span class="rb sm fphx" aria-label="닫기">${ic('x',15,2.4)}</span></div>
+  <div class="row"><div style="min-width:0"><span class="t4">점심 · 기록한 음식</span><b style="font-size:19px;display:block;line-height:1.3">제육볶음</b></div><span class="sp"></span><button class="tbtn" style="height:34px">${ic('sync',14,2.2)}다른 음식으로</button></div>
+  <div class="t3" style="font-weight:600">얼마나 먹었나요?</div>
+  <div class="row" style="gap:6px">${['½인분','1인분','1½인분','2인분'].map(v=>`<button class="fchip${v==='1인분'?' on':''}" style="flex:1;padding:0">${v}</button>`).join('')}</div>
+  <div class="row fqty"><span class="t4" style="width:30px">무게</span><button class="fsb" aria-label="10g 줄이기">${ic('minus',16,2.4)}</button><span class="num" style="min-width:50px;text-align:center"><b style="font-size:17px">200</b><span class="t4"> g</span></span><button class="fsb" aria-label="10g 늘리기">${ic('plus',16,2.4)}</button><span class="sp"></span><span class="num"><b style="font-size:17px">480</b><span class="t4"> kcal</span></span></div>
+  <div class="row" style="gap:8px;margin-top:2px"><button class="cta2" style="flex:1">삭제</button><button class="cta" style="flex:1.6">확인</button></div>
+</div>`;
+const m12=()=>mealForm({title:'식사 고치기',label:'기록한 음식',when:'점심 · 12:31',items:[['제육볶음',480,'pork'],['공깃밥',300,'bap'],['된장국',140,'soup']],macro:[118,48,26],cta:'저장하기',del:1});
+function foodSearch({query='',head,right,items,cta}){
+  const hl=n=>query?n.replace(query,`<span style="color:var(--blue-d)">${query}</span>`):n;
+  return `${sb()}<div class="bd" style="gap:10px">${nav(BACK,'음식 찾기')}
+  <div class="row fsearch${query?' on':''}">${ic('search',18)}${query?`<span style="font-size:14px;color:var(--tx)">${query}</span><span class="caret" style="height:18px"></span><span class="sp"></span><span style="color:#ADB5BD" aria-label="검색어 지우기">${ic('x',16,2.4)}</span>`:'<span class="t4" style="font-size:13.5px">음식 이름</span>'}</div>
+  <div class="row" style="height:20px;flex:none"><span class="t3" style="font-weight:600">${head}</span><span class="sp"></span><span class="t4">${right}</span></div>
+  <div class="card" style="padding:0 10px">${items.map(([n,sv,k,f,on])=>`<div class="lv" style="height:50px">${thumb(f,30)}<div style="min-width:0;flex:1;line-height:1.35"><div style="font-weight:600">${hl(n)}</div><div class="t4">${sv} · ${k}kcal</div></div><span class="fadd${on?' on':''}">${on?ic('check',15,3):ic('plus',15,2.4)}</span></div>`).join('')}</div>
+  <button class="tbtn" style="justify-self:start;height:34px">목록에 없는 음식 직접 적기${ic('chev',12,2.4)}</button>
+  </div><div class="foot"><button class="cta">${cta}</button></div>`;
+}
+const FILL=[
+ {c:'M10',n:'식사 저장 직후',h:()=>fphone(mealScreen(1,{D:D10,search:1,go:1,toast:ftoast('저녁을 기록했어요. 오늘 목표를 채웠어요')})+tab('meal')),
+  note:'<b>저장하면 식사 목록으로 돌아옵니다.</b> 끼니 카드 오른쪽의 &gt; 표시는 눌러서 식사 상세(M8)로 간다는 뜻입니다. 따로 "저장 완료" 화면을 두지 않고, 방금 기록한 끼니가 목록에 들어간 모습을 바로 보여 줍니다. 탭바 위에 짧은 알림이 잠깐 떴다 사라집니다. 예시는 v1의 인식 결과(김치찌개와 공깃밥 610kcal)를 저녁으로 저장해 하루 목표 1,850kcal를 채운 상태입니다. 위 오른쪽의 검색 단추는 사진 없이 기록하는 입구(M15)입니다.'},
+ {c:'M11',n:'저장 직후 · 새 뱃지',h:()=>fphone(mealScreen(1,{D:D10,search:1,go:1})+tab('meal')+fdim+`<div class="sheet" style="align-items:center;text-align:center;gap:6px;padding-top:10px"><div class="grip"></div>${kk('heart',104)}<span class="t4">새 뱃지</span><b style="font-size:18px">식단 7일 연속</b><span class="t3" style="font-weight:400">일주일 동안 하루 목표를 지켰어요.<br>다음 뱃지는 30일이에요.</span><div class="row" style="width:100%;margin-top:10px;gap:8px"><button class="tbtn" style="height:52px;padding:0 16px">뱃지 모음</button><button class="cta" style="flex:1">좋아요</button></div></div>`),
+  note:'<b>뱃지는 식사 목록 위의 시트로 알립니다.</b> 저장 직후 화면(M10)이 따로 없으므로, 새 뱃지(S15P31E101-590)는 돌아온 식사 목록 위에 시트로 띄웁니다. 문구는 v1의 G1을 그대로 썼습니다. 주요 행동은 "좋아요" 하나이고, 뱃지 모음은 글자 단추로 둡니다.'},
+ {c:'M12',n:'식사 고치기',h:()=>fphone(m12()),
+  note:'<b>식사 상세(M8)의 고치기 단추로 들어옵니다.</b> 지금 앱은 인식 결과 화면(M3)의 배치를 빌려 쓰고 있어서, 고치는 화면을 따로 정했습니다. 위에서부터 끼니와 시각, 기록한 음식, 합계 순서입니다. 끼니 줄을 누르면 끼니·시각 시트(M14)가 열리고, 음식 줄을 누르면 음식 고치기 창(M21)이 열립니다. "음식 더하기"는 음식 찾기(M15)로 갑니다. 식사 전체를 지우려면 위 오른쪽의 "지우기"를 누릅니다(M13). 오늘 기록만 고칠 수 있습니다.'},
+ {c:'M21',n:'음식 고치기 창',h:()=>fphone(m12()+fdim+foodSheet()),
+  note:'<b>식사 고치기(M12)에서 음식 줄을 누르면 열립니다.</b> 위에는 음식 사진을 크게 두어 무엇을 고치는지 바로 알게 하고, 아래에는 고칠 수 있는 것만 둡니다. 음식 자체는 "다른 음식으로"(음식 찾기 M15로 이동), 양은 인분 칸이나 무게 ±(10g씩)로 바꾸고, 칼로리는 따라서 다시 계산됩니다. 음식을 고치는 곳은 모두 이 창을 씁니다. 인식 결과(M3), 음식 찾기에서 담은 음식(M15), 추천받은 음식(M17)도 같고, v1의 양 고치기(M4)를 대신합니다. 사진은 식사마다 한 장이라 같은 끼니의 음식은 같은 사진을 보여 줍니다. 200g은 예시입니다.'},
+ {c:'M22',n:'음식 지우기 확인',h:()=>fphone(m12()+fdim+foodSheet()+`<div class="dim2 on" style="z-index:12;background:rgba(31,35,40,.38)"></div><div class="fdlg" role="alertdialog"><b style="font-size:16px">제육볶음을 지울까요?</b><span class="t3" style="font-weight:400">이 점심 기록에서 480kcal가 빠져요.</span><div class="row" style="gap:8px;margin-top:8px"><button class="cta2" style="flex:1;height:46px">취소</button><button class="cta" style="flex:1;height:46px">지우기</button></div></div>`),
+  note:'<b>음식 고치기 창(M21)에서 "삭제"를 누르면 그 위에 한 번 더 묻습니다.</b> 창 뒤를 한 단계 더 어둡게 해서 지금은 이 질문에만 답하면 된다는 것을 보여 줍니다. 지우는 것은 음식 하나이고, 식사 전체를 지우는 것은 식사 상세의 지우기 확인(M13)입니다. 끼니에 음식이 하나뿐이면 문구를 "점심 기록을 지울까요?"로 바꿔 M13과 같게 묻습니다.'},
+ {c:'M13',n:'식사 지우기 확인',h:()=>fphone(m12()+fdim+`<div class="fdlg" role="alertdialog"><b style="font-size:16px">점심 기록을 지울까요?</b><span class="t3" style="font-weight:400">제육볶음, 공깃밥, 된장국 920kcal가 오늘 기록에서 빠져요. 지우면 되돌릴 수 없어요.</span><div class="row" style="gap:8px;margin-top:8px"><button class="cta2" style="flex:1;height:46px">취소</button><button class="cta" style="flex:1;height:46px">지우기</button></div></div>`,'v3 v4'),
+  note:'<b>식사 고치기(M12) 위 오른쪽의 "지우기"로 엽니다.</b> 되돌릴 수 없는 동작이라 화면 가운데에 작은 창을 띄워 한 번 더 묻습니다. 음식 하나를 지울 때(M22)와 같은 모양입니다. 무엇이 사라지는지 음식 이름과 칼로리로 적고, 지우는 동안에는 창이 닫히지 않습니다. 식사 상세(M8)는 보기만 하는 화면으로 두고, 고치기와 지우기는 모두 M12에서 합니다.'},
+ {c:'M14',n:'끼니 · 시각 고르기',h:()=>fphone(m12()+fdim+`<div class="sheet"><div class="grip"></div><b style="font-size:17px">언제 먹었나요?</b><div class="row" style="gap:6px">${['아침','점심','저녁','간식'].map(t=>`<button class="fchip${t==='점심'?' on':''}">${t}</button>`).join('')}</div>${sbox(`<span style="flex:1"></span>${swheel('11','12','13',.6)}<span class="wx" style="font-size:22px;font-weight:600;color:var(--tx);padding:0 6px">:</span>${swheel('30','31','32',.6).replace('class="whl"','class="whl fl"')}<span style="flex:1"></span>`)}<div class="row" style="gap:8px"><button class="tbtn" style="height:52px;padding:0 18px;flex:none">취소</button><button class="cta" style="flex:1">적용</button></div></div>`,'v3 v4 r2'),
+  note:'<b>끼니와 시각을 한 시트에서 고릅니다.</b> 지금 앱은 인식 결과(M3)의 끼니 칩을 누르면 이 시트를 띄우지만 시안이 없었습니다. 끼니는 네 칸 중 하나를 고르고, 시각은 세트 기록(R-2)과 같은 휠로 시와 분을 돌립니다. 고른 끼니는 회색 칸이고, 검정은 "적용" 하나입니다.'},
+ {c:'M15',n:'음식 찾기 · 사진 없이 기록',h:()=>fphone(foodSearch({head:'최근 기록한 음식',right:'저녁에 담아요',cta:'김치찌개 담음 · 기록하기',
+    items:[['김치찌개','1인분',310,'soup',1],['공깃밥','1인분',300,'bap'],['제육볶음','1인분',480,'pork'],['그릭요거트볼','1인분',320,'yog'],['돈가스 정식','1인분',800,'pork']]})),
+  note:'<b>사진 없이 기록하는 입구입니다.</b> 이미 먹어서 사진을 못 찍었을 때 씁니다. 식사 목록 위 오른쪽의 검색 단추(M10)로 들어옵니다. 처음에는 최근에 기록한 음식을 보여 주고, 이름을 치면 검색 결과(M5)로 바뀝니다. 줄 오른쪽의 동그라미를 눌러 담고, 아래 단추로 기록 확인(M12와 같은 양식)으로 넘어갑니다. 인식 결과의 음식을 바꿀 때도 이 화면을 씁니다. 목록은 이 목업의 식사 예시에서 가져왔습니다.'},
+ {c:'M5',n:'음식 찾기 · 검색 결과',h:()=>fphone(foodSearch({query:'김치',head:'검색 결과 34개',right:'김치찌개를 바꿔요',cta:'돼지고기 김치찌개로 바꾸기',
+    items:[['김치찌개','1인분 400g',310,'soup'],['돼지고기 김치찌개','1인분 450g',390,'soup',1],['참치 김치찌개','1인분 420g',350,'soup'],['김치볶음밥','1인분 350g',560,'rice'],['김치전','1장 150g',290,'egg']]})),
+  note:'<b>음식 찾기(M15)와 같은 화면에서 이름을 친 상태입니다.</b> 인식 결과(M3)의 "다른 음식 찾기", 인식 실패(M6)의 "이름으로 찾기", 음식 고치기 창(M21)의 "다른 음식으로"로 들어오면 음식을 바꾸는 데 씁니다. 이때는 하나만 고를 수 있고, 아래 단추가 "…로 바꾸기"가 됩니다. 검색어는 파랗게 표시됩니다. 검색어와 결과는 v1 M5의 예시입니다.'},
+ {c:'M16',n:'목록에 없는 음식 적기',h:()=>fphone(`${sb()}<div class="bd" style="gap:10px">${nav(BACK,'직접 적기')}
+  <div class="t3" style="font-weight:600">음식 이름</div>
+  <div class="row fsearch on"><span style="font-size:14px;color:var(--tx)">엄마표 잡채</span><span class="caret" style="height:18px"></span></div>
+  <div class="t3" style="font-weight:600;margin-top:4px">얼마나 먹었나요?</div>
+  <div class="row" style="gap:6px">${['½인분','1인분','1½인분','2인분'].map(t=>`<button class="fchip${t==='1인분'?' on':''}" style="flex:1;padding:0">${t}</button>`).join('')}</div>
+  <div class="card row" style="padding:12px 14px;gap:10px;margin-top:4px">${kk('f-q',36)}<span class="t3" style="font-weight:400;font-size:12.5px">음식 목록에 없어서 칼로리를 알 수 없어요. 0kcal로 기록되고, 오늘 합계에는 더해지지 않아요.</span></div>
+  </div><div class="foot"><button class="cta">담기</button></div>`,'v3 v4'),
+  note:'<b>검색해도 없는 음식을 이름만으로 담습니다.</b> 서버는 목록에 없는 음식의 영양을 0으로 기록합니다(#142). 그래서 칼로리를 묻지 않고, 0kcal로 남는다는 것을 꾸기가 미리 알려 줍니다. 칼로리를 직접 적게 할지는 확인 필요입니다. "엄마표 잡채"는 입력 예시입니다.'},
+ {c:'M17',n:'추천받은 음식 기록',h:()=>fphone(mealForm({title:'저녁 기록',label:'추천받은 음식',when:'저녁 · 18:42',items:[['연어 포케',560,'poke']],note:'저장하면 오늘 목표까지 50kcal 남아요',cta:'저장하기'})),
+  note:'<b>저녁 추천(C3)에서 고른 음식을 사진 없이 기록합니다.</b> 지금 앱은 사진 없는 인식 결과 배치를 빌려 쓰고 있어서, 고치기(M12)와 같은 양식으로 맞췄습니다. 이름표만 "추천받은 음식"으로 바뀝니다. 예시는 v1 C3의 "꾸기 추천" 연어 포케 560kcal입니다. 추천에는 탄단지가 없어서 합계 아래 비율 막대를 그리지 않았습니다.'},
+ {c:'M18',n:'식사 달력',h:()=>fphone(mealScreen(1,{search:1,go:1})+tab('meal')+fdim+`<div class="sheet" style="gap:8px"><div class="grip"></div><div class="row"><span class="rb sm" aria-label="이전 달">${BACK.replace('width="22" height="22"','width="16" height="16"')}</span><span class="sp"></span><b style="font-size:16px">2026년 10월</b><span class="sp"></span><span class="rb sm" aria-label="다음 달">${ic('chev',16)}</span></div>${monthGrid()}<div class="row t4" style="justify-content:center;gap:12px"><span class="row" style="gap:4px"><i class="flg" style="background:var(--blue-d)"></i>목표 달성</span><span class="row" style="gap:4px"><i class="flg" style="background:var(--pink)"></i>초과</span><span class="row" style="gap:4px"><i class="flg" style="background:#ADB5BD"></i>미달</span></div></div>`),
+  note:'<b>식사 목록 위 오른쪽의 달력 단추로 엽니다.</b> 지금 앱에서는 단추만 있고 눌러도 아무 일이 없습니다. 한 달을 한 번에 보여 주고, 날짜 아래 점으로 그날 목표를 지켰는지 알립니다. 날짜를 누르면 시트가 닫히고 식사 목록이 그날로 바뀝니다. 15~26일의 점은 v1 예시의 식단 스트릭 12일에 맞춘 것이고, 1~14일은 비워 두었습니다.'},
+ {c:'M19',n:'기록이 없는 날',h:()=>fphone(mealScreen(1,{D:D0,search:1,empty:emptyMeal})+tab('meal')),
+  note:'<b>오늘 아직 아무것도 기록하지 않은 상태입니다.</b> 칼로리 카드와 영양 카드는 그대로 두고 값만 비어 있어서, 기록이 생겨도 위쪽 배치가 바뀌지 않습니다. 아래 타임라인 자리에는 꾸기와 함께 두 입구(촬영, 검색)를 알려 줍니다. 지금 앱은 이 상태의 문구를 지웠습니다.'},
+ {c:'M20',n:'불러오는 중',h:()=>fphone(`${sb()}<div class="bd tb" style="gap:8px"><div class="row" style="height:32px;flex:none"><b style="font-size:20px">식사</b><span class="sk" style="width:96px;height:12px"></span><span class="sp"></span><span class="rb" aria-label="음식 검색으로 기록">${ic('search',18)}</span><span class="rb" aria-label="달력">${ic('cal',18)}</span></div>${dstrip(false,TODAY)}<div class="card" style="margin-top:4px;padding:12px 14px;display:grid;gap:10px"><span class="sk" style="width:120px;height:18px"></span><span class="sk" style="height:6px"></span></div><div class="card" style="margin-top:2px;padding:12px 14px;display:flex;gap:16px;align-items:center"><span class="sk" style="width:68px;height:68px;border-radius:50%"></span><div style="flex:1;display:grid;gap:10px"><span class="sk" style="height:10px"></span><span class="sk" style="height:10px"></span><span class="sk" style="height:10px"></span></div></div><div class="card" style="margin-top:8px;padding:12px 14px;display:grid;gap:8px"><span class="sk" style="width:60px;height:14px"></span><span class="sk" style="height:10px;width:70%"></span></div></div>`+tab('meal')),
+  note:'<b>목록을 불러오는 동안 같은 자리에 회색 상자를 둡니다.</b> 날짜 띠와 단추는 바로 보이고, 숫자와 기록이 들어갈 자리만 비어 있습니다. 불러온 뒤에도 카드 위치가 그대로라 화면이 흔들리지 않습니다.'},
+ {c:'W11',n:'세트 추가',h:()=>fphone(r2Static({sets:[...S5,{w:82.5,r:8,d:0,nw:1}],cur:2}),'r2'),
+  note:'<b>목록 맨 아래의 "세트 추가"를 누르면 그 위에 한 줄이 생깁니다.</b> 새 세트는 마지막 세트와 같은 값으로 채워지고, 지금 세트는 그대로 둡니다. 새 줄은 잠깐 옅은 바탕으로 표시됩니다. 목록이 화면보다 길어지면 아래 단추 뒤로 스크롤됩니다.'},
+ {c:'W16',n:'세트 지우기 · 밀기',h:()=>fphone(r2Static({sets:[...S5.slice(0,4),{w:82.5,r:8,d:0,sw:1}],cur:2}),'r2'),
+  note:'<b>세트 줄을 오른쪽에서 왼쪽으로 밀면 오른쪽에 빨간 휴지통이 나옵니다.</b> 휴지통을 누르거나 줄을 끝까지 한 번 더 밀면 그 세트가 지워지고, 아래 세트의 번호가 하나씩 당겨집니다. 다른 곳을 누르면 줄이 제자리로 돌아갑니다. 끝난 세트와 남은 세트 줄에서 쓸 수 있고, 지금 세트 카드는 밀리지 않습니다. 버튼이 보이지 않는 조작이라 처음 한 번은 짧은 안내가 필요합니다(확인 필요).'},
+ {c:'W12',n:'운동 끝내기 확인',h:()=>fphone(r2Static({sets:S5,cur:2})+fdim+`<div class="sheet"><div class="grip"></div><b style="font-size:17px">운동을 끝낼까요?</b><span class="t3" style="font-weight:400">끝낸 2세트까지만 기록해요. 벤치프레스의 남은 3세트와 다른 종목 4개는 기록하지 않아요.</span><div class="row" style="gap:8px;margin-top:4px"><button class="cta3" style="flex:1">계속하기</button><button class="cta" style="flex:1">끝내기</button></div></div>`,'r2'),
+  note:'<b>남은 세트가 있을 때 "종료"를 누르면 한 번 묻습니다.</b> 무엇이 기록되고 무엇이 빠지는지 숫자로 적습니다. 끝내면 운동 완료(W8)로 갑니다. 모든 세트를 마친 뒤의 "종료"는 묻지 않고 바로 넘어갑니다.'},
+ {c:'W13',n:'다음 종목으로 넘어감',h:()=>fphone(r2Static({no:'2 / 5 종목',ex:'인클라인 덤벨 프레스',sets:[{w:24,r:10,d:0},{w:24,r:10,d:0},{w:24,r:10,d:0}],cur:0,last:'지난번 24kg × 10회',dif:'같아요',w:['22','24','26'],r:['9','10','11'],bar:22,toast:ftoast('벤치프레스 5세트를 마쳤어요')}),'r2'),
+  note:'<b>한 종목을 다 마치면 다음 종목의 1세트로 바로 넘어갑니다.</b> 위쪽에 짧은 알림이 잠깐 뜨고, 종목 이름과 "2 / 5 종목", 세트 목록이 새 종목으로 바뀝니다. 종목과 목표 값은 루틴 편집(W3)의 두 번째 종목(3세트 · 24kg × 10)에서 가져왔고, 지난번 값은 예시입니다.'},
+ {c:'W14',n:'루틴이 없는 처음',h:()=>fphone(`${sb()}<div class="bd tb">
+  <div class="row" style="height:32px;flex:none"><b style="font-size:20px">운동</b><span class="sp"></span><span class="rb" aria-label="달력">${ic('cal',18)}</span></div>
+  <div class="card" style="padding:14px 16px;border-radius:22px;display:grid;gap:8px"><b style="font-size:14px;font-weight:600">주 몇 번 운동할까요?</b><div class="row" style="gap:6px">${['2회','3회','4회','5회'].map(t=>`<button class="fchip${t==='3회'?' on':''}" style="flex:1">${t}</button>`).join('')}</div><span class="t4">나중에 운동 탭에서 바꿀 수 있어요</span></div>
+  <div class="tile act" style="height:150px"><div style="position:relative;z-index:1;max-width:64%;word-break:keep-all"><b style="font-size:18px">첫 루틴을 만들어요</b><div class="tp" style="font-size:12px;margin-top:2px">목표와 몸 정보로<br>꾸기가 짜 드려요</div></div>
+    <div class="row" style="position:absolute;left:14px;bottom:14px;z-index:2"><span class="pillbtn">${ic('bolt',14,2.4)}꾸기에게 추천받기</span></div>${kk('hiking',120,'position:absolute;right:-12px;bottom:-14px')}</div>
+  <button class="fbtn">${ic('plus',16,2.4)}직접 만들기</button>
+  </div>`+tab('work')),
+  note:'<b>가입 직후 운동 탭입니다.</b> 온보딩의 건강 목표 화면(S3)이 "주 몇 번 운동할지는 운동 탭에서 정해요"라고 안내하므로, 그 질문을 맨 위에 둡니다. 아래 모눈 카드는 오늘 할 일 자리이고, 루틴이 없을 때는 꾸기 추천(W2)으로 이어집니다. 직접 만들기는 빈 루틴 편집(W3)으로 갑니다. 횟수 칸은 예시입니다.'},
+ {c:'W15',n:'운동 기록이 없음',h:()=>fphone(`${sb()}<div class="bd" style="gap:6px">${nav(BACK,'운동 기록')}<div style="flex:1;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;padding-bottom:80px">${kk('sleep',110)}<b style="font-size:15px;font-weight:600">아직 운동 기록이 없어요</b><span class="t4" style="font-size:12px">운동을 마치면 날짜별로 여기에 쌓여요</span></div></div>`,'v3 v4'),
+  note:'<b>운동 기록 목록(W10)의 빈 상태입니다.</b> 처음 쓰는 사람이 운동 탭의 달력 단추를 눌렀을 때 보입니다. 할 수 있는 일이 없으므로 단추 없이 안내만 둡니다.'},
+ {c:'C5',n:'체중 적기',h:()=>fphone(`${sb()}<div class="bd" style="gap:10px">${nav(BACK,'체중')}<div class="card" style="padding:14px 16px"><span class="t4">지난번 · 10월 26일</span><div class="row" style="gap:4px;align-items:baseline"><span class="t1" style="font-size:24px;font-weight:700">72.0</span><span class="t4">kg</span></div></div></div>`+fdim+`<div class="sheet"><div class="grip"></div><div class="row"><b style="font-size:17px">오늘 체중</b><span class="sp"></span><span class="t4">10월 27일 아침</span></div>${sbox(`<span style="flex:1"></span>${swheel('71.8','71.9','72.0',1)}<span class="wu">kg</span><span style="flex:1"></span>`)}<span class="t4" style="text-align:center">지난번보다 0.1kg 줄었어요</span><div class="row" style="gap:8px"><button class="tbtn" style="height:52px;padding:0 18px;flex:none">취소</button><button class="cta" style="flex:1">저장</button></div></div>`,'v3 v4 r2'),
+  note:'<b>체중 화면(C2)의 "오늘 체중 기록" 단추로 엽니다.</b> 세트 기록과 같은 휠로 0.1kg씩 돌리고, 지난번 값에서 시작합니다. 가운데 숫자를 누르면 키패드로 직접 칩니다. 오늘 값 71.9kg은 v1 C2의 예시이고, 지난번 72.0kg은 예시입니다.'}
+];
+const F=Object.fromEntries(FILL.map(s=>[s.c,s])), A=Object.fromEntries(ADOPTED.map(s=>[s.c,s]));
+const NOTE_SET='<b>카드는 지금 세트 하나</b> · 처음 보는 사람의 시선이 종목 이름, 지금 세트의 값, 아래 완료 버튼 순서로 가도록 짰습니다. 끝난 세트와 남은 세트는 상자 없이 줄로만 두었습니다. 끝난 세트는 진한 글자와 파란 체크, 남은 세트는 옅은 글자와 빈 고리라서 색을 몰라도 상태가 구분됩니다. 카드의 세트 번호는 목록의 번호와 같은 세로줄에 두고, 지난번 기록과 차이는 번호 옆 머리줄에 모았습니다. 그래서 휠 상자가 카드 폭을 다 씁니다. 무게와 횟수만 굵은 숫자이고 kg, ×, 회는 작은 회색 글자입니다. 무게 단위는 휠 바로 아래에 늘 보이는 나눔 단추로 두어, 누르지 않아도 지금 단위가 보이고 한 번에 바꿉니다. 단위를 고르면 회색 칸이 고른 단위로 미끄러져 갑니다. 색은 줄였습니다. 파랑은 한 가지(체크, 진행 막대, 누를 수 있는 글자)만 쓰고, 카드 안에는 회색 상자나 고른 값 띠를 두지 않습니다. 휠의 고른 값은 굵은 숫자로만 구분하고, 위아래 숫자는 얇고 옅게 사라지게 해서 따로 안내 문구 없이도 굴릴 수 있다는 것을 알립니다. 카드는 그림자 없이 평평하게 두어 다른 부분과 같은 질감입니다. 검정은 완료 버튼 하나에만 씁니다. 다섯 세트를 모두 마치면 지금 세트 카드 자리에 꾸기와 함께 "5세트를 모두 마쳤어요"와 다음 종목(W3 루틴의 인클라인 덤벨 프레스)을 보여 주고, 완료 버튼은 "다음 종목"이 됩니다. 목업에서는 이 버튼을 누르면 처음 상태로 돌아갑니다.', NOTE_HIST='<b>주 3회 목표에 맞춘 판</b> · 운동한 날만 줄로 만들고 주마다 묶었습니다. 주 제목 옆의 "2 / 3회"가 그 주 목표를 지켰는지 알려 주고, 지킨 주에는 체크가 붙습니다. 이번 주 카드만 흰색이고 지난 주는 흐립니다. 한 화면에 3주가 들어가고 스트릭(몇 주 연속)을 세기 쉽습니다. 대신 며칠을 쉬었는지는 날짜 숫자를 보고 짐작해야 합니다.';
+return {
+  fill:c=>{const s=F[c];return {c:s.c,n:s.n,h:()=>s.h().inner,cls:s.h().cls,note:s.note};},
+  adopted:c=>{const s=A[c];return {c:s.c,n:s.n,h:()=>s.h()+tab(s.tab),cls:'v3'+(s.meal?' v4 mealx':''),note:s.note};},
+  set:()=>({h:()=>r2Static({sets:S5,cur:2}),cls:'r2',note:NOTE_SET}),
+  hist:()=>({h:viewH2,cls:'v3 v4',note:NOTE_HIST+' 이 판은 더 다듬을 예정입니다.'}),
+  mealScreen,tab,r2Pill,r2PillAll
+};
+})();
+/* 식사 목록: 날짜 띠에서 기록이 있는 날을 누르면 그날 상태로 바뀐다 */
+document.addEventListener('click',ev=>{
+  const d=ev.target.closest('.mealx .dd');if(!d)return;
+  const i=+d.dataset.d,scr=d.closest('.scr');if(scr&&[0,1].includes(i))scr.innerHTML=D2.mealScreen(i)+D2.tab('meal')+'<div class="home-ind"></div>';
+});
+/* 세트 기록: 무게 단위를 고르면 회색 칸이 고른 단위로 미끄러져 간다 */
+document.addEventListener('click',ev=>{
+  const c=ev.target.closest('.r2 .schip');if(!c)return;
+  c.parentNode.querySelectorAll('.schip').forEach(x=>x.classList.toggle('on',x===c));D2.r2Pill(c.closest('.scr'),true);
+});
+
 const FLOWS=[
 {id:'start',t:'시작',en:'로그인 · 온보딩',d:'처음 연 사람이 꾸기를 만나 목표 칼로리를 받기까지입니다. 온보딩은 한 번만 하고, 도중에 앱을 닫으면 이어서 시작합니다.',s:[
  {c:'S1',n:'로그인',r:'REQ-MEMBER-01·02·04',tap:'1탭',h:()=>`${sb()}<div class="bd" style="gap:14px">
@@ -330,110 +851,75 @@ const FLOWS=[
    <div class="card gl">${[['김치찌개','1인분 · 400g · 일치 92%','310'],['공깃밥','1공기 · 210g · 일치 97%','300']].map(([n,s,k])=>`<div class="it"><div><b style="font-size:14px">${n}</b><div class="mut" style="font-size:12px">${s}</div></div><span class="sp"></span><b>${k}kcal</b><span class="mut">${ic('chev',13)}</span></div>`).join('')}<div class="it link">${ic('plus',16)}다른 음식 찾기</div><div class="it">합계<span class="sp"></span><b class="num" style="font-size:15px">610kcal</b></div></div>
    <div class="mut" style="font-size:12px;padding:0 4px">탄수화물 78g · 단백질 27g · 지방 20g. 저장하면 오늘 목표 1,850kcal를 채워요.</div></div>
    <div class="foot"><div class="cta">저장하기</div></div>`},
- {c:'M4',n:'양 고치기',r:'REQ-MEAL-03',tap:'2탭',h:()=>`${sb()}<div class="bd" style="gap:12px">${nav(BACK,'')}<p class="h" style="font-size:20px">김치찌개와 공깃밥이 맞나요?</p><div class="hero" style="padding:10px">${food(120,true)}</div></div>
-   <div class="dim"></div><div class="sheet"><div class="grip"></div>
-   <div class="row"><b style="font-size:17px">김치찌개</b><span class="sp"></span><span class="it link row" style="gap:4px;font-size:13px;color:#2E6DB4;font-weight:600">${ic('search',15)}다른 음식으로</span></div>
-   <div class="lbl">얼마나 먹었나요?</div>
-   <div class="row" style="gap:6px">${['½인분','1인분','1½인분','2인분'].map((a,i)=>`<span class="chip ${i===2?'on':''}" style="flex:1;justify-content:center">${a}</span>`).join('')}</div>
-   <div class="card" style="background:#F5F7FA;box-shadow:none;padding:12px 14px" ><div class="row"><span class="mut">무게</span><span class="sp"></span><span class="row" style="gap:12px"><span style="width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center">${ic('minus',16)}</span><b class="num" style="font-size:18px">600g</b><span style="width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center">${ic('plus',16)}</span></span></div><div class="row" style="margin-top:8px"><span class="mut">칼로리</span><span class="sp"></span><b>465kcal</b><span class="mut" style="text-decoration:line-through;font-size:12px">310</span></div></div>
-   <div class="row" style="gap:8px"><div class="cta2" style="flex:1">삭제</div><div class="cta" style="flex:2">적용</div></div></div>`},
- {c:'M5',n:'다른 음식 찾기',r:'REQ-MEAL-03·06',tap:'입력 후 1탭',h:()=>`${sb()}<div class="bd" style="gap:12px">${nav(BACK,'음식 바꾸기')}
-   <div class="field on">${ic('search',18)}김치<span class="sp"></span><span class="mut">${ic('x',16)}</span></div>
-   <div class="lbl">검색 결과 34개</div>
-   <div class="card gl">${[['김치찌개','1인분 400g','310',true],['돼지고기 김치찌개','1인분 450g','390'],['참치 김치찌개','1인분 420g','350'],['김치볶음밥','1인분 350g','560'],['김치전','1장 150g','290'],['부대찌개','1인분 500g','520']].map(([n,s,k,on])=>`<div class="it"><div><b style="font-size:14px">${n.replace('김치','<span style="color:#2E6DB4">김치</span>')}</b><div class="mut" style="font-size:12px">${s}</div></div><span class="sp"></span><span class="mut">${k}kcal</span>${on?`<span style="color:#5AA5F0">${ic('check',18,3)}</span>`:''}</div>`).join('')}</div>
-   <div class="cta2" style="height:44px;font-size:13px;flex:none">결과 더 보기</div></div>`},
+ {...D2.fill('M21'),tap:'음식 줄 1탭',r:'REQ-MEAL-03'},
+ {...D2.fill('M22'),tap:'삭제 1탭'},
+ {...D2.fill('M5'),tap:'입력 후 1탭',r:'REQ-MEAL-03·06'},
  {c:'M6',n:'인식 실패',r:'REQ-MEAL-02·06',tap:'1탭',h:()=>`${sb()}<div class="bd" style="gap:16px;text-align:center">${nav(X,'')}
    <div class="hero" style="padding:10px;opacity:.9">${food(170,false,'yog')}</div>
    <div style="display:grid;justify-items:center;gap:8px">${kk('f-q',84)}<p class="h" style="font-size:20px">어떤 음식인지 못 찾았어요</p><div class="mut" style="font-size:13px">음식 이름으로 찾으면 이 사진에 붙여서 저장할게요</div></div></div>
    <div class="foot" style="flex-direction:column"><div class="cta" style="flex:none">${ic('search',18,2.4)}이름으로 찾기</div><div class="cta2" style="flex:none">다시 찍기</div></div>`},
- {c:'M7',n:'식사 목록',r:'REQ-MEAL-08·09 · REQ-COACH-03·04',tap:'식사 탭 1탭',h:()=>`${sb()}<div class="bd tb" style="gap:12px">
-   <div class="row" style="height:32px"><b style="font-size:20px">식사</b><span class="sp"></span><span class="row mut" style="gap:4px;font-size:13px">${ic('cal',16)}10월</span></div>
-   <div class="row" style="justify-content:space-between">${[['월','26'],['화','27'],['수','28'],['목','29'],['금','30'],['토','31'],['일','1']].map(([d,n],i)=>`<span style="display:grid;justify-items:center;gap:3px;width:36px;padding:6px 0;border-radius:12px;font-size:11px;${i===1?'background:#26292E;color:#fff':i>1?'color:#CED4DA':'color:#868E96'}">${d}<b style="font-size:14px">${n}</b><i style="width:5px;height:5px;border-radius:50%;background:${i===0?'#5AA5F0':i===1?'#fff':'transparent'}"></i></span>`).join('')}</div>
-   <div class="card" style="padding:12px 14px"><div class="row" style="align-items:baseline"><b class="num" style="font-size:22px">1,240</b><span class="mut">/ 1,850kcal</span><span class="sp"></span><span class="kw">610 남음</span></div>
-     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px">${[['탄수화물','148','230','#7DB9F5'],['단백질','72','110','#FF8FAB'],['지방','38','60','#F5C26B']].map(([l,a,b,c])=>`<div><div class="mut" style="font-size:11px">${l}</div><div style="height:5px;border-radius:3px;background:#E9ECEF;margin:4px 0"><i style="display:block;height:100%;width:${a/b*100}%;border-radius:3px;background:${c}"></i></div><div style="font-size:11.5px"><b>${a}</b><span class="mut">/${b}g</span></div></div>`).join('')}</div></div>
-   ${[['아침','오전 8:10','그릭요거트볼','320','yog'],['점심','오후 12:31','제육덮밥','920','rice']].map(([t,tm,n,k,f])=>`<div class="card row" style="padding:10px 12px;gap:12px"><span style="width:52px;height:52px;border-radius:12px;overflow:hidden;flex:none">${food(52,false,f)}</span><div style="flex:1"><div class="lbl">${t} · ${tm}</div><b style="font-size:14px">${n}</b></div><b>${k}kcal</b><span class="mut">${ic('chev',13)}</span></div>`).join('')}
-   <div class="card row" style="padding:10px 12px;gap:12px;box-shadow:inset 0 0 0 1.5px #DDE2E8;background:transparent"><span style="width:52px;height:52px;border-radius:12px;background:#E7F2FE;color:#2E6DB4;display:grid;place-items:center">${ic('cam',22)}</span><div style="flex:1"><div class="lbl">저녁</div><b style="font-size:14px;color:#2E6DB4">찍어서 기록하기</b></div></div></div>`,tab:'meal'},
+ {...D2.fill('M10'),tap:'저장하기 뒤 자동'},
+ {...D2.fill('M11'),tap:'저장하기 뒤 자동 · 뱃지를 받은 날',r:'REQ-GROWTH-08·11'},
+ {...D2.adopted('M7'),r:'REQ-MEAL-08·09 · REQ-COACH-03·04',tap:'식사 탭 1탭'},
+ {...D2.adopted('M7-P'),r:'REQ-MEAL-08·09',tap:'날짜 띠에서 지난 날 1탭'},
+ {...D2.fill('M19'),tap:'오늘 기록이 없을 때'},
+ {...D2.fill('M20'),tap:'불러오는 동안'},
+ {...D2.fill('M18'),tap:'달력 1탭'},
  {c:'M8',n:'식사 상세',r:'REQ-MEAL-08·09·12 · REQ-NF-09',tap:'1탭',h:()=>`<div style="position:absolute;left:0;right:0;top:0;height:300px">${food(300,false,'rice')}</div>${sb()}<div class="bd" style="gap:12px">
-   <div class="row" style="height:32px;color:#fff"><span style="width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.35);display:grid;place-items:center">${BACK}</span><span class="sp"></span><span style="width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.35);display:grid;place-items:center">${ic('trash',18)}</span></div></div>
+   <div class="row" style="height:32px;color:#fff"><span style="width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.35);display:grid;place-items:center">${BACK}</span><span class="sp"></span></div></div>
    <div class="sheet" style="top:270px;background:#F5F7FA;gap:12px"><div><div class="lbl">점심 · 오늘 오후 12:31</div><div class="row"><p class="h" style="font-size:22px">제육덮밥</p><span class="sp"></span><b class="num" style="font-size:20px">920<span style="font-size:13px">kcal</span></b></div></div>
    <div class="card" style="padding:12px 14px;display:grid;grid-template-columns:repeat(3,1fr);text-align:center">${[['탄수화물','118g'],['단백질','38g'],['지방','30g']].map(([a,b])=>`<div><div class="mut" style="font-size:11.5px">${a}</div><b style="font-size:16px">${b}</b></div>`).join('')}</div>
    <div class="card gl"><div class="it">제육덮밥<span class="sp"></span><span class="mut">1인분 · 450g</span></div><div class="it" style="font-size:12.5px;color:#868E96">사진 인식으로 기록 · 양을 1인분으로 고침</div></div>
    <div class="row" style="gap:8px;margin-top:auto"><div class="cta2" style="flex:1">${ic('edit',18)}고치기</div></div>
    <div class="lbl" style="text-align:center">오늘 기록만 고치거나 지울 수 있어요</div></div>`},
- {c:'M9',n:'연결 없이 촬영',r:'REQ-MEAL-11·13 · REQ-NF-01',tap:'자동 저장',h:()=>`${sb()}<div class="bd tb" style="gap:12px">
-   <div class="row" style="height:32px"><b style="font-size:20px">식사</b><span class="sp"></span></div>
-   <div class="banner">${ic('wifi',16)}연결이 없어요. 사진은 보관해 둘게요</div>
-   <div class="card" style="padding:12px 14px;box-shadow:inset 0 0 0 1.5px #A9D3FB"><div class="row"><b>보관 중인 사진 1장</b><span class="sp"></span><span class="kw">연결 대기</span></div>
-     <div class="row" style="margin-top:10px;gap:10px"><span style="width:56px;height:56px;border-radius:12px;overflow:hidden">${food(56,false)}</span><div style="font-size:12.5px"><b>오후 6:42 · 저녁</b><div class="mut">연결되면 인식해서 바로 저장해요. 앱을 닫아도 남아 있어요</div></div></div></div>
-   ${say('f-calm','지하철이었나 봐요! 연결되면 제가 마저 할게요','wh')}
-   <div class="lbl" style="margin-top:4px">오늘 기록</div>
-   ${[['아침','그릭요거트볼','320','yog'],['점심','제육덮밥','920','rice']].map(([t,n,k,f])=>`<div class="card row" style="padding:10px 12px;gap:12px"><span style="width:44px;height:44px;border-radius:10px;overflow:hidden;flex:none">${food(44,false,f)}</span><div style="flex:1"><div class="lbl">${t}</div><b style="font-size:13.5px">${n}</b></div><b>${k}kcal</b></div>`).join('')}</div>`,tab:'meal'}
+ {...D2.fill('M12'),tap:'고치기 1탭',r:'REQ-MEAL-09'},
+ {...D2.fill('M14'),tap:'끼니 줄 1탭'},
+ {...D2.fill('M13'),tap:'지우기 1탭',r:'REQ-MEAL-09'},
+ {...D2.fill('M15'),tap:'검색 1탭',r:'REQ-MEAL-06'},
+ {...D2.fill('M16'),tap:'직접 적기 1탭'},
 ]},
-{id:'workout',t:'운동',en:'루틴 → 기록 → 결과',d:'앱을 열고 세 번 안에 운동을 시작합니다. 세트 화면에서는 지난 기록이 항상 보이고, 무게는 한 번에 2.5kg씩 바꿉니다. 워치로 시작한 운동은 폰에서 보기만 합니다.',s:[
- {c:'W1',n:'운동 탭',r:'REQ-WORKOUT-03·09 · REQ-COACH-16',tap:'운동 탭 1탭',h:()=>`${sb()}<div class="bd tb" style="gap:12px">
-   <div class="row" style="height:32px"><b style="font-size:20px">운동</b><span class="sp"></span><span class="mut">${ic('cal',20)}</span></div>
-   <div class="card" style="padding:12px 14px"><div class="row" style="margin-bottom:10px"><b>이번 주 2 / 3회</b><span class="sp"></span><span class="row" style="gap:4px;font-size:12px;color:#D6406A;font-weight:600">${flameF('#FF7E9D',14)}3주 연속</span></div>${days(['v','t','s','','s','',''],'#FF7E9D',28)}</div>
-   <div class="hero" style="height:166px"><div style="position:relative;z-index:1"><div style="font-size:12.5px;color:#3F5368;font-weight:600">오늘 오후 7:00</div><b style="font-size:19px">푸시 데이</b><div style="font-size:12.5px;color:#3F5368">5종목 · 약 50분</div></div>
-     <div class="row" style="position:absolute;left:16px;bottom:16px;gap:6px;z-index:1"><span class="pillbtn">시작하기 ${playT}</span><span class="pillbtn" style="background:rgba(255,255,255,.75);color:#1F2328">${ic('watch',15)}워치로</span></div>${kk('hiking',112,'position:absolute;right:-14px;top:6px')}</div>
-   <div class="row"><b style="font-size:16px">내 루틴</b><span class="sp"></span><span style="color:#2E6DB4;font-size:13px;font-weight:600">+ 새 루틴</span></div>
-   <div class="card gl">${[['푸시 데이','월 · 수','5종목'],['풀 데이','금','4종목']].map(([a,b,c])=>`<div class="it"><b style="font-size:14px">${a}</b><span class="mut" style="font-size:12px">${b} · ${c}</span><span class="sp"></span><span class="mut">${ic('chev',13)}</span></div>`).join('')}<div class="it link">${ic('bolt',16)}꾸기에게 루틴 추천받기</div></div></div>`,tab:'work'},
+{id:'workout',t:'운동',en:'루틴 → 기록 → 결과',d:'앱을 열고 세 번 안에 운동을 시작합니다. 세트 화면에서는 지난 기록이 항상 보이고, 무게와 횟수는 휠로 바꿉니다.',s:[
+ {...D2.adopted('W1'),r:'REQ-WORKOUT-03·09 · REQ-COACH-16',tap:'운동 탭 1탭'},
+ {...D2.fill('W14'),tap:'루틴이 없을 때'},
  {c:'W2',n:'AI 루틴 추천',r:'REQ-WORKOUT-01',tap:'1탭',h:()=>`${sb()}<div class="bd" style="gap:12px">${nav(BACK,'루틴 추천')}
    <div class="row" style="gap:10px">${kk('laptop',70)}<p class="h" style="font-size:18px">목표와 최근 기록으로<br>하체 데이를 짰어요</p></div>
    <div class="row" style="gap:6px"><span class="kw">주 3회</span><span class="kw">체중 줄이기</span><span class="kw">약 45분</span></div>
    <div class="card gl">${[['스쿼트','4세트 · 60kg × 10회'],['루마니안 데드리프트','3세트 · 50kg × 10회'],['레그 프레스','3세트 · 100kg × 12회'],['런지','3세트 · 맨몸 × 12회'],['플랭크','3세트 · 45초']].map(([a,b],i)=>`<div class="it"><span style="width:24px;height:24px;border-radius:8px;background:#E7F2FE;color:#2E6DB4;font-size:12px;font-weight:700;display:grid;place-items:center">${i+1}</span><div style="flex:1"><b style="font-size:14px">${a}</b><div class="mut" style="font-size:12px">${b}</div></div></div>`).join('')}</div>
    <div class="lbl">저장한 뒤에도 종목과 세트를 고칠 수 있어요</div></div>
    <div class="foot"><div class="cta2" style="flex:1">다시 추천</div><div class="cta" style="flex:1.6">이 루틴 저장</div></div>`},
- {c:'W3',n:'루틴 편집',r:'REQ-WORKOUT-02·03',tap:'—',h:()=>`${sb()}<div class="bd" style="gap:12px">${nav(BACK,'루틴 편집','<span style="color:#2E6DB4;font-weight:700">저장</span>')}
-   <div class="field">푸시 데이</div>
-   <div class="lbl">반복할 요일</div>
-   <div class="row" style="gap:5px">${['월','화','수','목','금','토','일'].map((d,i)=>`<span class="chip ${i===0||i===2?'on':''}" style="flex:1;justify-content:center;padding:0">${d}</span>`).join('')}</div>
-   <div class="row lbl"><span>종목 5개</span><span class="sp"></span><span>휴식 1분 30초 ${ic('chev',12)}</span></div>
-   <div class="card" style="padding:12px 14px"><div class="row"><b>벤치프레스</b><span class="sp"></span><span class="mut" style="font-size:12px">무게 · 횟수</span></div>
-     ${[[1,'80','8'],[2,'80','8'],[3,'82.5','8']].map(([a,b,c])=>`<div class="row" style="margin-top:8px;font-size:13px"><span class="mut" style="width:44px">${a}세트</span><span class="field" style="padding:6px 10px;font-size:13px;flex:1">${b}kg</span><span class="field" style="padding:6px 10px;font-size:13px;flex:1">${c}회</span><span class="mut">${ic('x',16)}</span></div>`).join('')}
-     <div class="it link row" style="margin-top:10px;gap:4px;font-size:13px">${ic('plus',15)}세트 추가</div></div>
-   ${[['인클라인 덤벨 프레스','3세트'],['숄더 프레스','3세트']].map(([a,b])=>`<div class="card row" style="padding:12px 14px"><b>${a}</b><span class="sp"></span><span class="mut" style="font-size:12px">${b}</span><span class="mut">${ic('chev',13)}</span></div>`).join('')}</div>
-   <div class="foot"><div class="cta2">${ic('plus',18)}종목 추가</div></div>`},
+ {...D2.adopted('W3'),r:'REQ-WORKOUT-02·03',tap:'—'},
  {c:'W4',n:'운동 찾기',r:'REQ-WORKOUT-04',tap:'—',h:()=>`${sb()}<div class="bd" style="gap:12px">${nav(BACK,'종목 추가')}
    <div class="field">${ic('search',18)}<span class="mut">운동 이름 (한국어, 영어)</span></div>
    <div class="row" style="gap:6px;flex-wrap:wrap">${['전체','가슴','등','어깨','하체','팔','코어'].map((a,i)=>`<span class="chip ${i===1?'on':''}">${a}</span>`).join('')}</div>
    <div class="card gl">${[['벤치프레스','Bench Press','무게 · 횟수',true],['인클라인 벤치프레스','Incline Bench Press','무게 · 횟수'],['덤벨 플라이','Dumbbell Fly','무게 · 횟수'],['푸시업','Push-up','횟수만'],['딥스','Dips','횟수만'],['플랭크 푸시업','Plank Push-up','시간']].map(([a,b,c,on])=>`<div class="it"><div style="flex:1"><b style="font-size:14px">${a}</b><div class="mut" style="font-size:11.5px">${b} · ${c}</div></div><span style="width:26px;height:26px;border-radius:50%;display:grid;place-items:center;${on?'background:#5AA5F0;color:#fff':'box-shadow:inset 0 0 0 2px #CED4DA'}">${on?ic('check',14,3):''}</span></div>`).join('')}</div></div>
    <div class="foot"><div class="cta">1개 추가</div></div>`},
- {c:'W5',n:'세트 기록',r:'REQ-WORKOUT-09·12·13·15',tap:'완료 1탭 · 무게 1탭',h:()=>`${sb()}<div class="bd" style="gap:12px">${nav(X,'<span style="font-size:13px;font-weight:500;color:#868E96">푸시 데이 · 18:21</span>','<span style="color:#2E6DB4;font-size:13px;font-weight:600">종료</span>')}
-   <div class="qbar"><i style="width:40%"></i></div>
-   <div class="row"><div><div class="lbl">1 / 5 종목 · 세트 3 / 5</div><b style="font-size:22px">벤치프레스</b></div><span class="sp"></span><span class="chip">${ic('plus',14)}세트</span></div>
-   <div class="hero" style="height:118px"><div style="position:relative;z-index:1"><div style="font-size:12.5px;color:#3F5368;font-weight:600">오늘 목표</div><div class="num" style="font-size:34px;font-weight:800;line-height:1.15">82.5<span style="font-size:15px">kg</span> × 8<span style="font-size:15px">회</span></div></div>${kk('hiking',104,'position:absolute;right:-10px;bottom:-18px')}</div>
-   <div class="row" style="gap:8px">${[['무게','2.5kg'],['횟수','1회']].map(([l,u])=>`<div class="card row" style="flex:1;padding:6px;justify-content:space-between"><span style="width:38px;height:38px;border-radius:12px;background:#F0F2F5;display:grid;place-items:center" aria-label="${l} 줄이기">${ic('minus',16)}</span><b style="font-size:13px">${l}</b><span style="width:38px;height:38px;border-radius:12px;background:#F0F2F5;display:grid;place-items:center" aria-label="${l} 늘리기">${ic('plus',16)}</span></div>`).join('')}</div>
-   <div class="card row" style="padding:12px 14px"><span style="color:#5AA5F0">${ic('pin',18,2.2)}</span><span style="font-size:13px">지난번 80kg × 8회</span><span class="sp"></span><b style="color:#2E6DB4">오늘 +2.5kg</b></div>
-   <div class="row" style="justify-content:space-between;padding:0 6px">${[1,2,3,4,5].map(n=>`<span style="display:grid;justify-items:center;gap:4px;font-size:11px" class="mut"><span style="width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;${n<3?'background:#5AA5F0;color:#fff':n===3?'background:#fff;color:#1F2328;box-shadow:inset 0 0 0 2px #26292E':'background:#E9ECEF;color:#868E96'}">${n<3?ic('check',15,3):n}</span>${n}세트</span>`).join('')}</div></div>
-   <div class="foot"><div class="cta">${ic('check',18,2.6)}3세트 완료</div></div>`},
+ {c:'W5',n:'세트 기록',r:'REQ-WORKOUT-09·12·13·15',tap:'완료 1탭 · 값은 휠을 밀거나 숫자를 눌러 입력',...D2.set()},
+ {...D2.fill('W11'),tap:'세트 추가 1탭'},
+ {...D2.fill('W16'),tap:'줄을 왼쪽으로 밀기'},
+ {...D2.fill('W13'),tap:'종목의 마지막 세트 완료 뒤 자동'},
+ {...D2.fill('W12'),tap:'종료 1탭'},
  {c:'W6',n:'휴식',r:'REQ-WORKOUT-14',tap:'자동',h:()=>`${sb()}<div class="bd" style="gap:16px;align-items:center;text-align:center">${nav(X,'<span style="font-size:13px;font-weight:500;color:#868E96">푸시 데이 · 19:24</span>','')}
    <div class="lbl" style="margin-top:6px">휴식</div>
    <div class="k" style="width:220px;height:220px">${ring(220,14,.8,'#5AA5F0','#E3EDF8')}<div style="position:absolute;inset:0;display:grid;place-items:center"><div><b class="num" style="font-size:52px;font-weight:800;line-height:1">01:12</b><div class="mut">1분 30초 중</div></div></div></div>
    <div class="row" style="gap:8px"><span class="chip">−15초</span><span class="chip">+15초</span></div>
    <div class="card row" style="padding:12px 14px;align-self:stretch;text-align:left"><div style="flex:1"><div class="lbl">다음 · 4세트</div><b>벤치프레스 82.5kg × 8회</b></div><span class="mut" style="font-size:12px">지난번 80 × 7</span></div></div>
    <div class="foot"><div class="cta2">휴식 건너뛰기</div></div>`},
- {c:'W7',n:'워치로 운동 중',r:'REQ-WORKOUT-10·19',tap:'보기 전용',h:()=>`${sb()}<div class="bd tb" style="gap:12px">
-   <div class="row" style="height:32px"><b style="font-size:20px">운동</b></div>
-   <div class="banner">${ic('watch',16)}워치에서 운동 중이에요. 폰은 보기만 해요</div>
-   <div class="card" style="padding:14px"><div class="row"><div><div class="lbl">푸시 데이 · 32분째</div><b style="font-size:18px">숄더 프레스</b></div><span class="sp"></span><span class="row" style="gap:4px;color:#E5484D;font-weight:700">${ic('heart',16,2.4)}132</span></div>
-     <div class="qbar" style="margin:12px 0 4px"><i style="width:60%"></i></div><div class="lbl">3 / 5 종목 · 세트 10 / 17</div></div>
-   <div class="card gl">${[['벤치프레스','82.5kg × 8 · 5세트',true],['인클라인 덤벨 프레스','24kg × 10 · 3세트',true],['숄더 프레스','30kg × 10 · 2/3세트',false]].map(([a,b,d])=>`<div class="it"><span style="width:24px;height:24px;border-radius:50%;display:grid;place-items:center;${d?'background:#5AA5F0;color:#fff':'box-shadow:inset 0 0 0 2px #26292E'}">${d?ic('check',13,3):''}</span><div style="flex:1"><b style="font-size:13.5px">${a}</b><div class="mut" style="font-size:12px">${b}</div></div></div>`).join('')}</div>
-   <div class="lbl" style="text-align:center">운동이 끝나면 워치 기록이 폰으로 넘어와요</div></div>`,tab:'work'},
  {c:'W8',n:'운동 완료',r:'REQ-WORKOUT-16·17·23 · REQ-COACH-07 · REQ-GROWTH-13',tap:'1탭',h:()=>`${sb()}<div class="bd" style="gap:12px;filter:blur(1.5px)"><div class="hero" style="height:150px;margin-top:40px"></div></div><div class="dim"></div>
    <div class="sheet" style="top:120px;align-items:center;text-align:center;gap:11px"><div class="grip"></div>
     <div class="k" style="height:92px;width:110px;margin-top:4px">${flameF('#FF8FAB',80).replace('style="flex:none"','style="position:absolute;left:15px;top:0"')}<b class="num" style="position:absolute;left:0;right:0;bottom:-6px;font-size:38px;font-weight:900">4</b></div>
     <div style="font-size:14.5px;margin-top:4px"><b>4주째</b> 꾸준히 운동하고 있어요!</div>
     <div class="row" style="gap:10px">${['9/29','10/6','10/13','10/20','10/27'].map((d,i)=>`<span style="display:grid;justify-items:center;gap:4px;font-size:10.5px" class="mut"><span style="width:30px;height:30px;border-radius:50%;display:grid;place-items:center;${i?'background:#FF8FAB;color:#fff':'background:#E9ECEF'}">${i===4?flameF('#fff',16):i?ic('check',14,3):''}</span>${d}</span>`).join('')}</div>
-    <div class="card" style="align-self:stretch;background:#F5F7FA;box-shadow:none;padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;text-align:left">${[['운동 시간','52분'],['총 볼륨','8,250kg'],['소모','410kcal'],['평균 심박','128bpm']].map(([a,b])=>`<div><div class="mut" style="font-size:11.5px">${a}</div><b style="font-size:15px">${b}</b></div>`).join('')}</div>
+    <div class="card" style="align-self:stretch;background:#F5F7FA;box-shadow:none;padding:12px 14px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 12px;text-align:left">${[['운동 시간','52분'],['총 볼륨','8,250kg'],['소모','410kcal']].map(([a,b])=>`<div><div class="mut" style="font-size:11.5px">${a}</div><b style="font-size:15px">${b}</b></div>`).join('')}</div>
     <div class="card row" style="align-self:stretch;padding:10px 12px;text-align:left;gap:10px;box-shadow:inset 0 0 0 1.5px #FFD0DC">${kk('heart',44)}<div style="font-size:12.5px"><b>벤치프레스 새 기록 82.5kg</b><div class="mut">다음엔 85kg로 올려 둘게요</div></div></div>
     <div class="cta" style="align-self:stretch">확인</div></div>`},
  {c:'W9',n:'운동 기록',r:'REQ-WORKOUT-16·17·23',tap:'—',h:()=>`${sb()}<div class="bd" style="gap:12px">${nav(BACK,'운동 기록')}
    <div><div class="lbl">10월 27일 화요일 · 오후 7:02 – 7:54</div><p class="h">푸시 데이</p></div>
-   <div class="card" style="padding:12px 14px;display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:4px">${[['시간','52분'],['볼륨','8,250'],['kcal','410'],['심박','128']].map(([a,b])=>`<div><div class="mut" style="font-size:11px">${a}</div><b style="font-size:14.5px">${b}</b></div>`).join('')}</div>
+   <div class="card" style="padding:12px 14px;display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:4px">${[['시간','52분'],['볼륨','8,250'],['kcal','410']].map(([a,b])=>`<div><div class="mut" style="font-size:11px">${a}</div><b style="font-size:14.5px">${b}</b></div>`).join('')}</div>
    <div class="card" style="padding:12px 14px"><div class="row"><b>벤치프레스</b><span class="sp"></span><span class="kw" style="background:#FFE3EA;color:#C2255C">새 기록</span></div>
      <div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 14px;margin-top:8px;font-size:13px"><span class="mut">세트</span><span class="mut">무게</span><span class="mut">횟수</span>${[[1,'82.5','8'],[2,'82.5','8'],[3,'82.5','8'],[4,'82.5','8'],[5,'80','8']].map(([a,b,c])=>`<span>${a}</span><b>${b}kg</b><span>${c}회</span>`).join('')}</div></div>
-   ${[['인클라인 덤벨 프레스','24kg × 10 · 3세트'],['숄더 프레스','30kg × 10 · 3세트']].map(([a,b])=>`<div class="card row" style="padding:12px 14px"><b>${a}</b><span class="sp"></span><span class="mut" style="font-size:12px">${b}</span></div>`).join('')}
-   <div class="lbl" style="text-align:center">워치로 기록 · 최대 심박 164bpm</div></div>`}
+   ${[['인클라인 덤벨 프레스','24kg × 10 · 3세트'],['숄더 프레스','30kg × 10 · 3세트']].map(([a,b])=>`<div class="card row" style="padding:12px 14px"><b>${a}</b><span class="sp"></span><span class="mut" style="font-size:12px">${b}</span></div>`).join('')}</div>`},
+ {c:'W10',n:'운동 기록 목록',tap:'운동 탭 달력 1탭',...D2.hist()},
+ {...D2.fill('W15'),tap:'기록이 없을 때'},
 ]},
 {id:'coach',t:'코칭',en:'리포트 · 체중 · 추천 · 채팅',d:'꾸기가 먼저 정리해 두고 사용자는 확인만 합니다. 리포트는 매주 월요일, 저녁 추천은 17시 이후 남은 끼니가 하나일 때 도착합니다.',s:[
  {c:'C1',n:'주간 리포트',r:'REQ-COACH-09',tap:'홈 시트 · 알림 · 마이에서 1탭',h:()=>`${sb()}<div class="bd" style="gap:10px"><div class="row" style="height:32px;gap:6px">${BACK}<b style="font-size:17px">리포트</b><span class="sp"></span><span class="row mut" style="gap:2px;font-size:13px">${ic('back',14)}10.19 – 10.25${ic('chev',14)}</span></div>
@@ -450,11 +936,13 @@ const FLOWS=[
    <div class="card gl"><div class="it"><span style="width:30px;height:30px;border-radius:10px;background:#E7F2FE;color:#2E6DB4;display:grid;place-items:center">${ic('sync',16)}</span><div style="flex:1"><b style="font-size:13.5px">Health Connect</b><div class="mut" style="font-size:12px">체중을 자동으로 가져와요</div></div><span style="width:44px;height:26px;border-radius:13px;background:#5AA5F0;position:relative"><i style="position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff"></i></span></div>
      ${[['10월 27일','71.9kg','Health Connect'],['10월 24일','72.0kg','직접 입력'],['10월 21일','72.1kg','Health Connect']].map(([a,b,c])=>`<div class="it"><span style="font-size:13px">${a}</span><span class="mut" style="font-size:11.5px">${c}</span><span class="sp"></span><b>${b}</b></div>`).join('')}</div></div>
    <div class="foot"><div class="cta">${ic('plus',18,2.4)}오늘 체중 기록</div></div>`},
+ {...D2.fill('C5'),tap:'오늘 체중 기록 1탭',r:'REQ-COACH-10'},
  {c:'C3',n:'저녁 추천',r:'REQ-COACH-08',tap:'알림 1탭',h:()=>`${sb()}<div class="bd" style="gap:12px">${nav(BACK,'')}
    <div class="row" style="gap:10px">${kk('phone',76)}<div><div class="lbl">남은 610kcal 기준</div><p class="h" style="font-size:19px">오늘 저녁은<br>이렇게 어때요?</p></div></div>
    ${[['연어 포케','560kcal','단백질 32g · 가볍게 든든',true],['닭가슴살 샐러드와 고구마','520kcal','단백질 38g · 가장 가벼워요'],['순두부찌개 정식','640kcal','따뜻한 국물이 당길 때']].map(([a,b,c,best])=>`<div class="card" style="padding:12px 14px;${best?'box-shadow:inset 0 0 0 1.5px #5AA5F0':''}"><div class="row"><b style="font-size:15px">${a}</b>${best?'<span class="kw" style="padding:3px 8px;font-size:11px">꾸기 추천</span>':''}<span class="sp"></span><b>${b}</b></div><div class="mut" style="font-size:12px;margin-top:2px">${c}</div></div>`).join('')}
    <div class="lbl">남은 칼로리의 ±20%(490–730kcal) 안에서 골랐어요</div></div>
    <div class="foot"><div class="cta">${ic('cam',18)}먹고 나서 찍기</div></div>`},
+ {...D2.fill('M17'),tap:'추천 음식 고르기 1탭',r:'REQ-COACH-08'},
  {c:'C4',n:'영양 채팅',r:'REQ-COACH-13',tap:'—',h:()=>`${sb()}<div class="bd" style="gap:12px;bottom:84px">${nav(BACK,'꾸기에게 묻기')}
    <div style="align-self:flex-end;max-width:78%;background:#26292E;color:#fff;border-radius:16px 16px 4px 16px;padding:10px 12px;font-size:13px">저녁에 단백질을 더 먹으려면 뭐가 좋아?</div>
    <div class="row" style="align-items:flex-start;gap:8px">${kk('f-smile',36)}<div style="background:#fff;border-radius:16px 16px 16px 4px;padding:10px 12px;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.05)">남은 610kcal 안이라면 이런 걸 추천해요.<br><br>· 두부 반 모(150g): 단백질 14g, 120kcal<br>· 삶은 달걀 2개: 단백질 12g, 140kcal<br>· 닭가슴살 100g: 단백질 23g, 110kcal<br><br>찌개를 먹는다면 두부를 더 넣는 게 가장 쉬워요.</div></div>
@@ -479,7 +967,7 @@ const FLOWS=[
  {c:'Y1',n:'마이',r:'REQ-MEMBER-04·08·10',tap:'마이 탭 1탭',tab:'my',h:()=>`${sb()}<div class="bd tb" style="gap:12px"><div class="row" style="height:32px"><b style="font-size:20px">마이</b></div>
    <div class="card row" style="padding:14px;gap:12px"><span style="width:56px;height:56px;border-radius:50%;background:#E7F2FE;overflow:hidden;display:grid;place-items:center">${kk('f-idle',56)}</span><div style="flex:1"><b style="font-size:17px">튼튼이</b><div class="mut" style="font-size:12px">체중 줄이기</div></div><span class="chip">고치기</span></div>
    <div class="card gl">${[['목표 칼로리','1,850kcal'],['주간 리포트','10.19 – 10.25'],['체중','71.9kg'],['뱃지','4개']].map(([a,b])=>`<div class="it">${a}<span class="sp"></span><span class="mut">${b}</span><span class="mut">${ic('chev',13)}</span></div>`).join('')}</div>
-   <div class="card gl">${[['알림 설정',''],['연결된 기기','Health Connect · 워치']].map(([a,b])=>`<div class="it">${a}<span class="sp"></span><span class="mut">${b}</span><span class="mut">${ic('chev',13)}</span></div>`).join('')}</div>
+   <div class="card gl">${[['알림 설정',''],['연결된 기기','Health Connect']].map(([a,b])=>`<div class="it">${a}<span class="sp"></span><span class="mut">${b}</span><span class="mut">${ic('chev',13)}</span></div>`).join('')}</div>
    <div class="card gl"><div class="it">로그아웃</div><div class="it" style="color:#868E96">탈퇴하기</div></div></div>`},
  {c:'Y2',n:'프로필 고치기',r:'REQ-MEMBER-08·09',tap:'—',h:()=>`${sb()}<div class="bd" style="gap:12px">${nav(BACK,'프로필 고치기')}
    <div class="lbl">닉네임</div><div class="field on" style="margin-top:-6px">튼튼이<span class="sp"></span><span class="mut" style="font-size:12px">3/12</span></div>
@@ -505,29 +993,20 @@ const FLOWS=[
  {c:'E2',n:'일반 오류',r:'REQ-NF-04',tap:'1탭',h:()=>`${sb()}<div class="bd" style="gap:14px;align-items:center;text-align:center;justify-content:center;bottom:120px">
    ${kk('f-wow',120)}<p class="h">잠깐 문제가 생겼어요</p><div class="mut" style="font-size:13.5px">기록은 그대로 있어요.<br>잠시 뒤에 다시 시도해 주세요.</div></div>
    <div class="foot" style="flex-direction:column"><div class="cta" style="flex:none">다시 시도</div><div class="cta2" style="flex:none">홈으로</div></div>`}
-]},
-{id:'watch',t:'워치',en:'폰은 사물함에',d:'워치는 일주일 루틴을 들고 다니며 폰 없이 운동을 기록합니다. 세트 완료는 한 번, 기록은 워치에 먼저 남고 폰이 가까워지면 넘어갑니다.',watch:true,s:[
- {c:'R1',n:'루틴 고르기',r:'REQ-WORKOUT-07·08',tap:'시작까지 2탭',w:()=>`<div class="in" style="gap:6px"><div style="font-size:12px;color:#7DB9F5;font-weight:700">이번 주 루틴</div>
-   <div style="width:100%;background:#1E2A38;border-radius:18px;padding:9px 12px;text-align:left;box-shadow:inset 0 0 0 1.5px #7DB9F5"><div style="font-size:10.5px;color:#7DB9F5">오늘</div><b style="font-size:15px">푸시 데이</b><div style="font-size:10.5px;opacity:.7">5종목 · 약 50분</div></div>
-   <div style="width:100%;background:#1A1C20;border-radius:18px;padding:8px 12px;text-align:left"><div style="font-size:10.5px;opacity:.6">금요일</div><b style="font-size:14px">풀 데이</b></div></div>`},
- {c:'R2',n:'세트',r:'REQ-WORKOUT-11·12·13·18',tap:'완료 1탭',w:()=>`<svg class="ring" viewBox="0 0 238 238"><circle cx="119" cy="119" r="115" fill="none" stroke="#222" stroke-width="6"/><circle cx="119" cy="119" r="115" fill="none" stroke="#7DB9F5" stroke-width="6" stroke-linecap="round" stroke-dasharray="${2*Math.PI*115*.4} 999" transform="rotate(-90 119 119)"/></svg>
-   <div class="in"><div style="font-size:12px;font-weight:700">18:21</div><div style="font-size:12px;opacity:.75">벤치프레스 · 3/5</div><div style="font-size:34px;font-weight:800;line-height:1.05">82.5<small style="font-size:14px;opacity:.8">kg</small> × 8</div><div style="font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.12)">지난번 80 × 8</div><div style="margin-top:6px;width:78px;height:40px;border-radius:20px;display:grid;place-items:center;background:#7DB9F5;color:#1F2328">${ic('check',24,2.8)}</div><div style="font-size:11px;display:flex;gap:4px;align-items:center;opacity:.85"><span style="color:#FF7E9D">${ic('heart',12,2.4)}</span>132</div></div>`},
- {c:'R3',n:'휴식',r:'REQ-WORKOUT-14',tap:'자동',w:()=>`<svg class="ring" viewBox="0 0 238 238"><circle cx="119" cy="119" r="112" fill="none" stroke="#222" stroke-width="10"/><circle cx="119" cy="119" r="112" fill="none" stroke="#FF7E9D" stroke-width="10" stroke-linecap="round" stroke-dasharray="${2*Math.PI*112*.8} 999" transform="rotate(-90 119 119)"/></svg>
-   <div class="in"><div style="font-size:12px;opacity:.75">휴식</div><div style="font-size:44px;font-weight:800;line-height:1">01:12</div><div style="font-size:11.5px;opacity:.8">다음 · 4세트 82.5 × 8</div><div class="row" style="gap:6px;margin-top:6px"><span style="padding:6px 10px;border-radius:14px;background:#1A1C20;font-size:12px">+15초</span><span style="padding:6px 10px;border-radius:14px;background:#1A1C20;font-size:12px">건너뛰기</span></div></div>`},
- {c:'R4',n:'운동 끝',r:'REQ-WORKOUT-16·17·19',tap:'1탭',w:()=>`<div class="in" style="gap:4px">${kk('heart',64)}<b style="font-size:16px">운동 끝!</b><div style="font-size:11.5px;opacity:.8">52분 · 410kcal · 평균 128bpm</div><div style="font-size:11px;color:#7DB9F5;display:flex;gap:4px;align-items:center">${ic('sync',13)}폰이 가까워지면 보낼게요</div><div style="margin-top:4px;width:84px;height:36px;border-radius:18px;display:grid;place-items:center;background:#7DB9F5;color:#1F2328;font-weight:700;font-size:13px">확인</div></div>`}
 ]}
 ];
 
 /* ───── 점검 표 ───── */
-const FLOWCHK=[["식사 사진으로 기록", "홈 → 탭바 촬영(M1) → 셔터 → 인식 결과(M3) → 저장하기", "3탭", "촬영 → 저장 3탭 이하", "통과", "인식은 자동으로 진행돼 탭으로 세지 않는다. 비교 시안에서 빠졌던 홈 촬영 진입점을 탭바 가운데 버튼으로 되살렸다(REQ-HOME-04)."], ["인식이 틀렸을 때 고치기", "M3 음식 행 → 양 시트(M4)에서 인분 선택 → 적용, 또는 다른 음식으로 → 검색(M5) → 선택", "양 2탭 · 음식 바꾸기 입력 후 2탭", "기준 없음", "통과", "고친 화면에서 그대로 저장한다. 고친 값과 모델 예측은 함께 남는다(REQ-MEAL-04)."], ["인식 실패", "M2 → M6 → 이름으로 찾기 → M5", "1탭", "실패도 사용자가 겪는 결과로 안내", "통과", "같은 사진에 붙여 저장한다고 먼저 알려 다시 찍을지 바로 고를 수 있다."], ["연결 없이 촬영", "M1 → 보관 → 식사 탭(M9)에 연결 대기 카드", "추가 탭 없음", "네트워크 없이도 기록 보존", "통과", "배너와 카드 두 곳에서 상태를 알린다. 앱을 닫아도 남는다는 문구를 넣었다(REQ-MEAL-11)."], ["폰으로 운동 시작", "앱 실행(홈) → 운동 탭(W1) → 시작하기", "2탭", "앱 실행 → 운동 시작 3탭 이하", "통과", "오늘 일정이 운동 탭 첫 카드라서 고를 필요가 없다."], ["워치로 운동 시작", "워치 앱(R1) → 오늘 루틴 → 시작", "2탭", "3탭 이하", "통과", "오늘 루틴이 맨 위에 테두리로 강조되어 있다."], ["세트 완료", "W5 세트 완료 · R2 체크 버튼", "1탭", "워치 1탭", "통과", "완료하면 휴식(W6, R3)이 자동으로 시작된다."], ["무게 바꾸기", "W5 무게 + 또는 −", "1탭", "2탭 이하", "고침", "처음 배치에서는 꾸기가 횟수 + 버튼을 가렸다. 스테퍼를 모눈 카드 밖으로 빼고 버튼을 38px로 키웠다."], ["이전 기록 확인", "W5 지난번 줄 · R2 지난번 배지 · W6 다음 세트 카드", "0탭", "세트 화면에 항상 표시", "통과", "스크롤 없이 첫 화면에 보인다."], ["워치 운동을 폰에서 보기", "운동 탭(W7)", "0탭", "다른 기기에서는 보기만", "통과", "폰에서 조작할 수 없는 이유를 배너로 먼저 알린다(REQ-WORKOUT-10)."], ["운동 결과 확인", "운동 종료 → W8 시트 → 운동 기록(W9)", "1탭", "볼륨·PR·시간·심박 확인", "통과", "다음 루틴 조정(85kg)을 결과 시트에서 바로 알린다(REQ-COACH-07)."], ["오늘 요약 보기", "홈 시트 끌어올리기(H2)", "1동작", "홈에서 스트릭·칼로리 확인", "통과", "접힌 상태에서도 큰 숫자로 남은 칼로리를 보여 준다. 시트가 첫 카드를 반쯤 가리던 문제는 고쳤다(가시성 표 H1)."], ["주간 리포트 보기", "홈 시트 지난주 리포트 · 알림 · 마이", "1~2탭", "기준 없음", "고침", "리포트를 탭에서 빼면서 홈 시트 머리, 알림, 마이 세 곳에 입구를 두었다."], ["체중 기록", "마이 → 체중(C2) → 오늘 체중 기록 → 입력 → 저장", "4탭 이상", "기준 없음", "통과", "Health Connect를 켜면 자동으로 들어와 대부분은 탭이 필요 없다. 직접 입력이 잦다면 홈 요약 카드에 체중을 더하는 안을 후속으로 검토한다."], ["건강 목표 바꾸기", "마이 → 고치기(Y2) → 저장 → 홈 → 다시 계산(Y3)", "4탭", "돌아오면 다시 계산할지 고름", "통과", "현재 값과 새 값을 나란히 보여 줘 비교 후 고를 수 있다."], ["탈퇴", "마이 탭(Y1) → 탈퇴하기 → 확인 체크 → 탈퇴하기(Y4)", "3탭", "마이 탭에서 안내 후 한 번 더 확인", "고침", "처음에는 마이가 홈 프로필 뒤에 있어 요구사항의 마이 탭과 달랐다. 탭바를 홈·식사·촬영·운동·마이로 바꿨다."], ["처음 시작", "로그인(S1) → 닉네임 → 목표 → 신체 정보 → 꾸기와 첫 만남", "입력 포함 6탭", "온보딩 한 번", "통과", "단계 표시(1/3)와 진행 막대가 함께 있다. 활동량 단계 같은 값은 Q-MEMBER-04 결정 전 예시다."]];
-const VISCHK=[["S1 로그인", "아래 두 버튼은 화면 폭을 꽉 채우고 홈 표시줄과 겹치지 않는다. 위로 올라가면 한 줄 설명과 큰 제목, 꾸기 순이라 첫 시선이 꾸기에서 버튼으로 내려온다.", "통과", "—"], ["S2 닉네임", "다음 버튼 위로 넓은 빈 공간이 있어 키보드가 올라와도 입력칸이 가려지지 않는다. 글자 수 표시가 입력칸 안에 있다.", "통과", "—"], ["S3 건강 목표", "선택지 세 개는 높이가 같고, 고른 항목만 파란 테두리와 체크가 있다.", "통과", "—"], ["S4 신체 정보", "목록 아래 개인정보 안내가 잠금 아이콘과 함께 작게 붙어 있다. 성별 선택은 칩 두 개로 바로 보인다.", "통과", "—"], ["S5 첫 만남", "홈으로 버튼 위에 하루 목표 카드가 있고 숫자가 가장 크다.", "통과", "—"], ["H1 홈", "탭바 위로 접힌 시트가 첫 카드의 숫자를 반쯤 드러내 잘린 글자처럼 보였다.", "고침", "시트를 낮춰 손잡이와 오늘 요약 제목만 보이게 했다. 프로필 아이콘은 마이 탭으로 옮기고 알림만 남겼다."], ["H2 요약 펼침", "마지막 카드가 탭바 위에서 끝나고, 위쪽 큰 숫자는 시트에 가려진다. 펼친 상태에서는 요약이 주인공이라 의도한 동작이다.", "통과", "—"], ["H3 스트릭 시트", "닫기 버튼 위로 운동 스트릭과 다음 뱃지가 회색 상자에 묶여 있다. 오늘 동그라미는 테두리로 구분된다.", "통과", "—"], ["H4 알림", "시각과 안 읽음 점이 오른쪽 자리를 차지해 제목이 한두 글자씩 다음 줄로 넘어갔다.", "고침", "시각을 설명 줄 끝으로 옮기고 문구를 줄였다."], ["M1 촬영", "셔터는 76px로 가장 크고, 양옆 앨범과 플래시는 글자와 함께 있다. 안내 문구는 어두운 바탕 위 흰 글씨다.", "통과", "—"], ["M2 인식 중", "진행 막대 아래에 기다리는 시간과 사진이 보관되었다는 안내가 있어 화면을 떠나도 되는지 알 수 있다.", "통과", "—"], ["M3 인식 결과", "저장하기 위로 영양 성분 한 줄, 그 위로 음식 카드 하나가 있다. 합계가 카드 안 마지막 줄이라 버튼 직전에 확인된다.", "통과", "—"], ["M4 양 고치기", "적용이 삭제보다 넓고 진하다. 바뀐 칼로리 옆에 원래 값이 취소선으로 남아 변화가 보인다.", "통과", "—"], ["M5 다른 음식 찾기", "결과 더 보기 버튼이 카드 아래에 따로 있어 목록 끝을 알 수 있다. 검색어는 파랑으로 강조된다.", "통과", "—"], ["M6 인식 실패", "주 버튼(이름으로 찾기)이 위, 보조 버튼(다시 찍기)이 아래다.", "통과", "—"], ["M7 식사 목록", "저녁 빈칸이 점선 테두리 카드로 남아 다음 할 일이 보인다. 미래 날짜는 흐리게 표시해 누를 수 없음을 알린다.", "통과", "—"], ["M8 식사 상세", "고치기 아래에 오늘 기록만 고칠 수 있다는 안내가 있다. 삭제는 사진 위 오른쪽 아이콘으로 떼어 실수로 누르기 어렵다.", "통과", "—"], ["M9 연결 없이 촬영", "배너 문구가 한 글자씩 다음 줄로 넘어갔다.", "고침", "배너 문구를 한 줄로 줄였다."], ["W1 운동 탭", "주간 동그라미 일곱 개 중 마지막이 카드 밖으로 잘렸고, 꾸기 날개가 워치로 버튼 일부를 가렸다.", "고침", "동그라미를 28px로 줄이고 꾸기를 위로 올려 버튼과 떼었다."], ["W2 AI 루틴 추천", "다시 추천보다 저장이 넓다. 종목 번호 배지가 순서를 보여 준다.", "통과", "—"], ["W3 루틴 편집", "하단 종목 추가가 보조 버튼이라 상단 저장과 헷갈리지 않는다.", "통과", "—"], ["W4 운동 찾기", "부위 칩이 두 줄로 넘어가지만 모두 보인다. 고른 종목 수가 버튼 문구에 들어 있다.", "통과", "—"], ["W5 세트 기록", "꾸기가 횟수 + 버튼을 덮었고, 스테퍼 버튼이 32px로 작았다.", "고침", "스테퍼를 카드 밖 두 칸으로 나누고 버튼을 38px로 키웠다. 지난 기록 줄에 오늘 +2.5kg를 붙였다."], ["W6 휴식", "건너뛰기가 보조 버튼이라 실수로 휴식을 끝내기 어렵다. 다음 세트 카드에 지난 기록이 있다.", "통과", "—"], ["W7 워치로 운동 중", "배너 문구가 한 글자씩 넘어갔다.", "고침", "배너 문구를 줄였다."], ["W8 운동 완료", "확인 위로 새 기록 카드가 분홍 테두리로 강조되고, 그 위 지표 네 개가 한 상자에 묶였다.", "통과", "—"], ["W9 운동 기록", "맨 아래 워치 기록 출처가 작게 붙어 있다. 새 기록 배지가 종목 이름 옆에 있다.", "통과", "—"], ["C1 주간 리포트", "리포트가 탭에서 빠지며 뒤로 가기가 없었다.", "고침", "제목 옆에 뒤로 가기를 넣었다. 차트 아래 범례로 색의 뜻을 적었다."], ["C2 체중", "기록 버튼 위로 최근 기록 세 줄과 출처(Health Connect, 직접 입력)가 보인다.", "통과", "—"], ["C3 저녁 추천", "버튼 위에 추천 범위 기준(±20%)이 적혀 있다. 꾸기 추천 카드만 파란 테두리다.", "통과", "—"], ["C4 영양 채팅", "입력창이 홈 표시줄 위에 떠 있고, 추천 질문 칩이 입력창 바로 위에 있다.", "통과", "—"], ["G1 뱃지 획득", "주 버튼(좋아요)이 뱃지 모음보다 넓다.", "통과", "—"], ["G2 뱃지 모음", "잠긴 뱃지는 회색과 자물쇠로 구분된다. 미결 안내가 맨 아래에 있다.", "통과", "—"], ["Y1 마이", "탈퇴하기 줄이 탭바 촬영 버튼에 걸렸다. 프로필 부제가 한 글자씩 넘어갔다.", "고침", "연결 항목을 한 줄로 합치고 부제를 줄였다. 탈퇴는 회색 글씨로 두어 로그아웃과 구분했다."], ["Y2 프로필 고치기", "저장 위로 목록이 끝나고 빈 공간이 있다. 건강 목표는 칩 세 개로 한 줄에 들어간다.", "통과", "—"], ["Y3 목표 다시 계산", "내일부터 바뀐다는 문구가 요구사항에 없는 내용이었다.", "고침", "기록과 스트릭이 남는다는 사실만 적었다."], ["Y4 탈퇴", "빨간 탈퇴 버튼 위에 확인 체크가 있다. 남는 데이터 문구가 정해지지 않은 정책(익명화)을 단정했다.", "고침", "남는 데이터는 인식 결과와 고친 값으로만 적고, 보관 범위는 Q-NF-04 결정 전 예시로 표시했다."], ["E1 오프라인 홈", "배너가 한 줄을 넘었다. 꾸기는 잠든 포즈라 멈춘 상태가 바로 읽힌다.", "고침", "배너 문구를 줄였다."], ["E2 일반 오류", "다시 시도가 주 버튼이고, 기록이 남아 있다는 안내가 먼저 나온다. 내부 오류 정보는 없다.", "통과", "—"], ["R1~R4 워치", "둥근 화면 가장자리에 글자가 닿지 않게 안쪽 78% 폭만 쓴다. 완료 버튼은 화면 아래 가운데 한 곳이다.", "통과", "—"]];
+const FLOWCHK=[["식사 사진으로 기록", "홈 → 탭바 촬영(M1) → 셔터 → 인식 결과(M3) → 저장하기", "3탭", "촬영 → 저장 3탭 이하", "통과", "인식은 자동으로 진행돼 탭으로 세지 않는다. 비교 시안에서 빠졌던 홈 촬영 진입점을 탭바 가운데 버튼으로 되살렸다(REQ-HOME-04)."], ["인식이 틀렸을 때 고치기", "M3 음식 줄 → 음식 고치기 창(M21)에서 인분이나 무게 → 확인, 또는 다른 음식으로 → 검색(M5) → 선택", "양 2탭 · 음식 바꾸기 입력 후 2탭", "기준 없음", "통과", "고친 화면에서 그대로 저장한다. 고친 값과 모델 예측은 함께 남는다(REQ-MEAL-04)."], ["인식 실패", "M2 → M6 → 이름으로 찾기 → M5", "1탭", "실패도 사용자가 겪는 결과로 안내", "통과", "같은 사진에 붙여 저장한다고 먼저 알려 다시 찍을지 바로 고를 수 있다."], ["폰으로 운동 시작", "앱 실행(홈) → 운동 탭(W1) → 시작하기", "2탭", "앱 실행 → 운동 시작 3탭 이하", "통과", "오늘 일정이 운동 탭 첫 카드라서 고를 필요가 없다."], ["세트 완료", "W5 세트 완료 버튼", "1탭", "1탭", "통과", "완료하면 휴식(W6)이 자동으로 시작된다."], ["무게 바꾸기", "W5 휠을 위아래로 밀기, 또는 숫자를 눌러 직접 입력", "1동작", "2탭 이하", "통과", "2026-11-11 세트 기록을 휠 화면(설계 2의 R-2)으로 바꿨다. 무게 단위(1.25 · 2.5 · 5 · 10kg)는 휠 바로 아래에서 고른다."], ["이전 기록 확인", "W5 지금 세트 카드의 머리줄 · W6 다음 세트 카드", "0탭", "세트 화면에 항상 표시", "통과", "스크롤 없이 첫 화면에 보인다."], ["운동 결과 확인", "운동 종료 → W8 시트 → 운동 기록(W9)", "1탭", "볼륨·PR·시간 확인", "통과", "다음 루틴 조정(85kg)을 결과 시트에서 바로 알린다(REQ-COACH-07)."], ["오늘 요약 보기", "홈 시트 끌어올리기(H2)", "1동작", "홈에서 스트릭·칼로리 확인", "통과", "접힌 상태에서도 큰 숫자로 남은 칼로리를 보여 준다. 시트가 첫 카드를 반쯤 가리던 문제는 고쳤다(가시성 표 H1)."], ["주간 리포트 보기", "홈 시트 지난주 리포트 · 알림 · 마이", "1~2탭", "기준 없음", "고침", "리포트를 탭에서 빼면서 홈 시트 머리, 알림, 마이 세 곳에 입구를 두었다."], ["체중 기록", "마이 → 체중(C2) → 오늘 체중 기록 → 입력 → 저장", "4탭 이상", "기준 없음", "통과", "Health Connect를 켜면 자동으로 들어와 대부분은 탭이 필요 없다. 직접 입력이 잦다면 홈 요약 카드에 체중을 더하는 안을 후속으로 검토한다."], ["건강 목표 바꾸기", "마이 → 고치기(Y2) → 저장 → 홈 → 다시 계산(Y3)", "4탭", "돌아오면 다시 계산할지 고름", "통과", "현재 값과 새 값을 나란히 보여 줘 비교 후 고를 수 있다."], ["탈퇴", "마이 탭(Y1) → 탈퇴하기 → 확인 체크 → 탈퇴하기(Y4)", "3탭", "마이 탭에서 안내 후 한 번 더 확인", "고침", "처음에는 마이가 홈 프로필 뒤에 있어 요구사항의 마이 탭과 달랐다. 탭바를 홈·식사·촬영·운동·마이로 바꿨다."], ["처음 시작", "로그인(S1) → 닉네임 → 목표 → 신체 정보 → 꾸기와 첫 만남", "입력 포함 6탭", "온보딩 한 번", "통과", "단계 표시(1/3)와 진행 막대가 함께 있다. 활동량 단계 같은 값은 Q-MEMBER-04 결정 전 예시다."], ["사진 없이 기록", "식사 탭(M7) 검색 → 음식 찾기(M15)에서 담기 → 기록하기", "3탭", "기준 없음", "통과", "2026-11-11 추가. 목록에 없는 음식은 이름만으로 담는다(M16)."], ["식사 고치기 · 지우기", "M7 끼니 카드 → 식사 상세(M8) → 고치기(M12) → 음식 줄(M21) 또는 위 오른쪽 지우기(M13)", "3탭", "오늘 기록만", "통과", "2026-11-11 추가. 음식 하나는 M21의 삭제(M22), 식사 전체는 M13에서 지운다."]];
+const VISCHK=[["S1 로그인", "아래 두 버튼은 화면 폭을 꽉 채우고 홈 표시줄과 겹치지 않는다. 위로 올라가면 한 줄 설명과 큰 제목, 꾸기 순이라 첫 시선이 꾸기에서 버튼으로 내려온다.", "통과", "—"], ["S2 닉네임", "다음 버튼 위로 넓은 빈 공간이 있어 키보드가 올라와도 입력칸이 가려지지 않는다. 글자 수 표시가 입력칸 안에 있다.", "통과", "—"], ["S3 건강 목표", "선택지 세 개는 높이가 같고, 고른 항목만 파란 테두리와 체크가 있다.", "통과", "—"], ["S4 신체 정보", "목록 아래 개인정보 안내가 잠금 아이콘과 함께 작게 붙어 있다. 성별 선택은 칩 두 개로 바로 보인다.", "통과", "—"], ["S5 첫 만남", "홈으로 버튼 위에 하루 목표 카드가 있고 숫자가 가장 크다.", "통과", "—"], ["H1 홈", "탭바 위로 접힌 시트가 첫 카드의 숫자를 반쯤 드러내 잘린 글자처럼 보였다.", "고침", "시트를 낮춰 손잡이와 오늘 요약 제목만 보이게 했다. 프로필 아이콘은 마이 탭으로 옮기고 알림만 남겼다."], ["H2 요약 펼침", "마지막 카드가 탭바 위에서 끝나고, 위쪽 큰 숫자는 시트에 가려진다. 펼친 상태에서는 요약이 주인공이라 의도한 동작이다.", "통과", "—"], ["H3 스트릭 시트", "닫기 버튼 위로 운동 스트릭과 다음 뱃지가 회색 상자에 묶여 있다. 오늘 동그라미는 테두리로 구분된다.", "통과", "—"], ["H4 알림", "시각과 안 읽음 점이 오른쪽 자리를 차지해 제목이 한두 글자씩 다음 줄로 넘어갔다.", "고침", "시각을 설명 줄 끝으로 옮기고 문구를 줄였다."], ["M1 촬영", "셔터는 76px로 가장 크고, 양옆 앨범과 플래시는 글자와 함께 있다. 안내 문구는 어두운 바탕 위 흰 글씨다.", "통과", "—"], ["M2 인식 중", "진행 막대 아래에 기다리는 시간과 사진이 보관되었다는 안내가 있어 화면을 떠나도 되는지 알 수 있다.", "통과", "—"], ["M3 인식 결과", "저장하기 위로 영양 성분 한 줄, 그 위로 음식 카드 하나가 있다. 합계가 카드 안 마지막 줄이라 버튼 직전에 확인된다.", "통과", "—"], ["M6 인식 실패", "주 버튼(이름으로 찾기)이 위, 보조 버튼(다시 찍기)이 아래다.", "통과", "—"], ["M8 식사 상세", "고치기 아래에 오늘 기록만 고칠 수 있다는 안내가 있다. 지우기는 식사 고치기(M12) 위 오른쪽으로 옮겨, 상세는 보기만 하는 화면이 되었다(2026-11-11).", "통과", "—"], ["W2 AI 루틴 추천", "다시 추천보다 저장이 넓다. 종목 번호 배지가 순서를 보여 준다.", "통과", "—"], ["W4 운동 찾기", "부위 칩이 두 줄로 넘어가지만 모두 보인다. 고른 종목 수가 버튼 문구에 들어 있다.", "통과", "—"], ["W6 휴식", "건너뛰기가 보조 버튼이라 실수로 휴식을 끝내기 어렵다. 다음 세트 카드에 지난 기록이 있다.", "통과", "—"], ["W8 운동 완료", "확인 위로 새 기록 카드가 분홍 테두리로 강조되고, 그 위 지표 네 개가 한 상자에 묶였다.", "통과", "—"], ["W9 운동 기록", "새 기록 배지가 종목 이름 옆에 있다. 워치 기록 출처 줄은 워치를 지원하지 않게 되어 지웠다(2026-11-11).", "통과", "—"], ["C1 주간 리포트", "리포트가 탭에서 빠지며 뒤로 가기가 없었다.", "고침", "제목 옆에 뒤로 가기를 넣었다. 차트 아래 범례로 색의 뜻을 적었다."], ["C2 체중", "기록 버튼 위로 최근 기록 세 줄과 출처(Health Connect, 직접 입력)가 보인다.", "통과", "—"], ["C3 저녁 추천", "버튼 위에 추천 범위 기준(±20%)이 적혀 있다. 꾸기 추천 카드만 파란 테두리다.", "통과", "—"], ["C4 영양 채팅", "입력창이 홈 표시줄 위에 떠 있고, 추천 질문 칩이 입력창 바로 위에 있다.", "통과", "—"], ["G1 뱃지 획득", "주 버튼(좋아요)이 뱃지 모음보다 넓다.", "통과", "—"], ["G2 뱃지 모음", "잠긴 뱃지는 회색과 자물쇠로 구분된다. 미결 안내가 맨 아래에 있다.", "통과", "—"], ["Y1 마이", "탈퇴하기 줄이 탭바 촬영 버튼에 걸렸다. 프로필 부제가 한 글자씩 넘어갔다.", "고침", "연결 항목을 한 줄로 합치고 부제를 줄였다. 탈퇴는 회색 글씨로 두어 로그아웃과 구분했다."], ["Y2 프로필 고치기", "저장 위로 목록이 끝나고 빈 공간이 있다. 건강 목표는 칩 세 개로 한 줄에 들어간다.", "통과", "—"], ["Y3 목표 다시 계산", "내일부터 바뀐다는 문구가 요구사항에 없는 내용이었다.", "고침", "기록과 스트릭이 남는다는 사실만 적었다."], ["Y4 탈퇴", "빨간 탈퇴 버튼 위에 확인 체크가 있다. 남는 데이터 문구가 정해지지 않은 정책(익명화)을 단정했다.", "고침", "남는 데이터는 인식 결과와 고친 값으로만 적고, 보관 범위는 Q-NF-04 결정 전 예시로 표시했다."], ["E1 오프라인 홈", "배너가 한 줄을 넘었다. 꾸기는 잠든 포즈라 멈춘 상태가 바로 읽힌다.", "고침", "배너 문구를 줄였다."], ["E2 일반 오류", "다시 시도가 주 버튼이고, 기록이 남아 있다는 안내가 먼저 나온다. 내부 오류 정보는 없다.", "통과", "—"], ["설계 2에서 옮긴 화면", "M5, M7 · M7-P, M10~M22, W1, W3, W5, W10~W16, C5는 화면 설계 2에서 캡처해 아래 여유, 가로 여백 침범, 작은 터치 영역을 쟀다. 목록이 긴 M10과 W11은 아래 버튼 뒤로 스크롤된다.", "통과", "2026-11-11"]];
 
 /* ───── 그리기 ───── */
-const phone=(s)=>s.w?`<div class="wt"><div class="case"><div class="face">${s.w()}</div></div></div>`:`<div class="ph"><div class="scr ${s.dk?'dk':''}">${s.h()}${s.tab?tab(s.tab):''}<div class="home-ind"></div></div></div>`;
+const phone=(s)=>`<div class="ph"><div class="scr ${s.dk?'dk':''} ${s.cls||''}">${s.h()}${s.tab?tab(s.tab):''}<div class="home-ind"></div></div></div>`;
 document.getElementById('toc').innerHTML=FLOWS.map(f=>`<a href="#${f.id}">${f.t}</a>`).join('')+'<a href="#usability">흐름 점검</a><a href="#visibility">가시성 점검</a>';
-document.getElementById('flows').innerHTML=FLOWS.map(f=>`<section class="flow" id="${f.id}"><h2>${f.t}<small>${f.en} · ${f.s.length}개 화면</small></h2><p>${f.d}</p><div class="grid">${f.s.map(s=>`<div class="cell"><div class="lab"><code>${s.c}</code>${s.n}</div>${phone(s)}<p class="note"><b>${s.tap}</b> · ${s.r}</p></div>`).join('')}</div></section>`).join('');
+document.getElementById('flows').innerHTML=FLOWS.map(f=>`<section class="flow" id="${f.id}"><h2>${f.t}<small>${f.en} · ${f.s.length}개 화면</small></h2><p>${f.d}</p><div class="grid">${f.s.map(s=>`<div class="cell"><div class="lab"><code>${s.c}</code>${s.n}</div>${phone(s)}<p class="note"><b>${s.tap}</b>${s.r?' · '+s.r:''}${s.note?`<br>${s.note}`:''}</p></div>`).join('')}</div></section>`).join('');
 const pill=v=>`<span class="pill ${v==='통과'?'ok':v==='고침'?'fix':'open'}">${v}</span>`;
 document.getElementById('t-flow').innerHTML='<thead><tr><th>과업</th><th>경로</th><th>탭 수</th><th>기준</th><th>결과</th><th>메모</th></tr></thead><tbody>'+FLOWCHK.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${pill(r[4])}</td><td>${r[5]}</td></tr>`).join('')+'</tbody>';
+D2.r2PillAll();if(document.fonts)document.fonts.ready.then(D2.r2PillAll);
 document.getElementById('t-vis').innerHTML='<thead><tr><th>화면</th><th>아래에서 위로 읽은 결과</th><th>결과</th><th>조치</th></tr></thead><tbody>'+VISCHK.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${pill(r[2])}</td><td>${r[3]}</td></tr>`).join('')+'</tbody>';
 
 /* 홈 요약 시트: 끌어올리거나 눌러서 연다 */
