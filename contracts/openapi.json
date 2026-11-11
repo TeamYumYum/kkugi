@@ -966,6 +966,213 @@
         }
       }
     },
+    "/api/v1/routine-recommendations/ai" : {
+      "get" : {
+        "tags" : [ "Workout" ],
+        "summary" : "AI 루틴 추천 사용 현황",
+        "description" : "이번 주(한국 시간 월-일)에 받은 횟수, 남은 횟수, 다음 초기화 시각, 이번 주 추천 목록을 준다. 남은 횟수가 0이면 버튼을 막는다. 추천 받기 응답을 못 받았으면 목록의 마지막 추천을 다시 보기로 연다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).",
+        "operationId" : "getAiRoutineRecommendationUsage",
+        "responses" : {
+          "401" : {
+            "description" : "UNAUTHORIZED: 인증 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "MEMBER_NOT_ONBOARDED: 온보딩 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "사용 현황",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAiRoutineRecommendationUsageResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Workout" ],
+        "summary" : "AI 루틴 추천 받기",
+        "description" : "설문과 회원 프로필(성별, 체중, 활동량)로 AI 추천을 만든다. 서버는 AI를 최대 55초 기다리고, 넘으면 503으로 답하며 횟수를 세지 않는다. 앱은 이 요청만 읽기 제한을 70초로 둔다. 추천을 받았을 때만 주 5회에 센다. 종목 이름만 주고 세트·횟수·휴식은 주지 않는다. 멱등이 아니므로 자동 재시도하지 않는다. 응답을 못 받았으면 사용 현황의 마지막 추천을 다시 본다. 오류: INVALID_INPUT(400) 범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 같은 회원의 추천이 진행 중(자동 재시도하지 않고 사용 현황으로 결과를 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 5회 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) AI 실패·시간 초과·결과 확인 실패(횟수를 세지 않는다).",
+        "operationId" : "createAiRoutineRecommendation",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AiRoutineRecommendationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "400" : {
+            "description" : "INVALID_INPUT: 설문 규칙 위반",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "WORKOUT_AI_RECOMMENDATION_IN_PROGRESS: 같은 회원의 추천이 진행 중이다",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED: 이번 주 5회를 다 썼다",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "WORKOUT_AI_RECOMMENDATION_UNAVAILABLE: 추천을 만들지 못했다. 횟수는 그대로다",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "추천 결과",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAiRoutineRecommendationResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHORIZED: 인증 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "MEMBER_NOT_ONBOARDED: 온보딩 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/routine-recommendations/ai/{recommendationId}/routines" : {
+      "post" : {
+        "tags" : [ "Workout" ],
+        "summary" : "AI 추천 루틴 저장",
+        "description" : "고른 AI 추천 루틴을 내 루틴에 새로 저장한다. 본문은 규칙 추천 저장과 같다. 세트·횟수·휴식은 AI 값이고, 종류(유산소 여부·기록 방식)가 다른 운동으로 바꾼 자리는 건강 목표의 보조 운동 기본값이다. 목표 무게는 0kg이다. 같은 추천을 다시 저장하면 루틴을 더한다. 모두 저장하거나 하나도 저장하지 않는다. 멱등 키가 없으므로 자동 재시도하지 않는다. 오류: INVALID_INPUT(400) 본문 구조·개수, WORKOUT_ROUTINE_INVALID(400) 모르는 키·같은 키·없는 자리·같은 자리·유산소 자리에 유산소가 아닌 운동, WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE(400) 없거나 꺼진 운동, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_AI_RECOMMENDATION_NOT_FOUND(404) 없거나 다른 회원의 추천.",
+        "operationId" : "saveAiRecommendedRoutines",
+        "parameters" : [ {
+          "name" : "recommendationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoutineRecommendationSaveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "400" : {
+            "description" : "INVALID_INPUT 또는 WORKOUT_ROUTINE_INVALID 또는 WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "WORKOUT_AI_RECOMMENDATION_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "저장한 루틴 목록. 요청 순서와 같다",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRoutineListResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHORIZED: 인증 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "MEMBER_NOT_ONBOARDED: 온보딩 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/members/me/onboarding" : {
       "post" : {
         "tags" : [ "Member" ],
@@ -2107,6 +2314,65 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseRoutineRecommendationResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "UNAUTHORIZED: 인증 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "MEMBER_NOT_ONBOARDED: 온보딩 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/routine-recommendations/ai/{recommendationId}" : {
+      "get" : {
+        "tags" : [ "Workout" ],
+        "summary" : "AI 루틴 추천 다시 보기",
+        "description" : "만든 추천을 다시 본다. 설명(comment)은 저장하지 않아 null이다. 횟수를 쓰지 않는다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_AI_RECOMMENDATION_NOT_FOUND(404) 없거나 다른 회원의 추천.",
+        "operationId" : "getAiRoutineRecommendation",
+        "parameters" : [ {
+          "name" : "recommendationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "404" : {
+            "description" : "WORKOUT_AI_RECOMMENDATION_NOT_FOUND",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "추천 결과",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAiRoutineRecommendationResponse"
                 }
               }
             }
@@ -3855,6 +4121,189 @@
           }
         },
         "required" : [ "items" ]
+      },
+      "AiRoutineRecommendationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "timesPerWeek" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "주당 운동 횟수. 1-7",
+            "maximum" : 7,
+            "minimum" : 1
+          },
+          "style" : {
+            "type" : "string",
+            "description" : "운동 방식. ANY는 상관없음",
+            "enum" : [ "FULL_BODY", "SPLIT", "ANY" ]
+          },
+          "goal" : {
+            "type" : "string",
+            "description" : "목표. CUSTOM이면 goalNote가 있다",
+            "enum" : [ "STRENGTH", "WEIGHT_LOSS", "ENDURANCE", "HEALTH", "CUSTOM" ]
+          },
+          "goalNote" : {
+            "type" : [ "string", "null" ],
+            "description" : "목표 직접 입력. 30자. goal이 CUSTOM일 때만 공백이 아닌 값을 보낸다",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "focusBodyParts" : {
+            "type" : [ "array", "null" ],
+            "description" : "집중할 부위. 없으면 빈 배열이나 생략. 같은 부위를 두 번 보내지 않는다",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "LOWER_BODY", "BACK", "CHEST", "SHOULDER", "ARM", "CORE", "CARDIO" ]
+            }
+          },
+          "excludedBodyParts" : {
+            "type" : [ "array", "null" ],
+            "description" : "빼고 싶은 부위. 집중할 부위와 겹치지 않는다",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "LOWER_BODY", "BACK", "CHEST", "SHOULDER", "ARM", "CORE", "CARDIO" ]
+            }
+          },
+          "discomfortAreas" : {
+            "type" : [ "array", "null" ],
+            "description" : "통증이나 불편한 곳. CUSTOM이면 discomfortNote가 있다",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "NECK", "SHOULDER", "ELBOW", "WRIST", "LOWER_BACK", "KNEE", "ANKLE", "CUSTOM" ]
+            }
+          },
+          "discomfortNote" : {
+            "type" : [ "string", "null" ],
+            "description" : "불편한 곳 직접 입력. 30자. discomfortAreas에 CUSTOM이 있을 때만 공백이 아닌 값을 보낸다",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "sessionLength" : {
+            "type" : "string",
+            "description" : "한 번의 운동 시간",
+            "enum" : [ "UP_TO_30", "FROM_30_TO_45", "FROM_45_TO_60", "OVER_60" ]
+          },
+          "experience" : {
+            "type" : "string",
+            "description" : "운동 경력",
+            "enum" : [ "NONE", "UNDER_6_MONTHS", "FROM_6_MONTHS_TO_2_YEARS", "OVER_2_YEARS" ]
+          },
+          "freeText" : {
+            "type" : [ "string", "null" ],
+            "description" : "자유 입력. 200자",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "weightKg" : {
+            "type" : [ "number", "null" ],
+            "description" : "현재 체중(kg). 20-300. 앱이 최근 체중을 넣고, 없으면 생략해 프로필의 시작 체중을 쓴다",
+            "maximum" : 300,
+            "minimum" : 20
+          }
+        },
+        "required" : [ "experience", "goal", "sessionLength", "style", "timesPerWeek" ]
+      },
+      "AiRoutineRecommendationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "recommendationId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "추천 ID. 다시 보기와 저장 경로에 쓴다"
+          },
+          "needsMedicalNotice" : {
+            "type" : "boolean",
+            "description" : "참이면 결과 위에 의료진의 지시를 먼저 따르라는 고정 안내를 띄운다"
+          },
+          "comment" : {
+            "type" : [ "string", "null" ],
+            "description" : "AI 설명 한두 문장. 추천 받기 응답에만 있고 다시 보기에서는 null이다. 저장하지 않는다"
+          },
+          "remainingCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "이번 주에 남은 AI 추천 횟수"
+          },
+          "routines" : {
+            "type" : "array",
+            "description" : "추천 루틴. 키는 AI_1, AI_2…이고 저장 요청에 그대로 보낸다. 꺼진 운동의 자리와 빈 루틴은 빠진다",
+            "items" : {
+              "$ref" : "#/components/schemas/RecommendedRoutineResponse"
+            }
+          }
+        },
+        "required" : [ "comment", "needsMedicalNotice", "recommendationId", "remainingCount", "routines" ]
+      },
+      "ApiResponseAiRoutineRecommendationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AiRoutineRecommendationResponse"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
+      "RecommendedExerciseResponse" : {
+        "type" : "object",
+        "properties" : {
+          "slot" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "루틴 안의 자리 번호. 1부터. 빠진 자리가 있으면 연속하지 않는다"
+          },
+          "exerciseId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "카탈로그 종목 ID"
+          },
+          "nameKo" : {
+            "type" : "string",
+            "description" : "한국어 이름"
+          },
+          "bodyPart" : {
+            "type" : "string",
+            "description" : "부위. CARDIO 자리는 유산소 운동으로만 바꿀 수 있다",
+            "enum" : [ "LOWER_BODY", "BACK", "CHEST", "SHOULDER", "ARM", "CORE", "CARDIO" ]
+          },
+          "recordType" : {
+            "type" : "string",
+            "description" : "기록 방식",
+            "enum" : [ "WEIGHT_REPS", "REPS", "DURATION" ]
+          }
+        },
+        "required" : [ "bodyPart", "exerciseId", "nameKo", "recordType", "slot" ]
+      },
+      "RecommendedRoutineResponse" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string",
+            "description" : "추천 루틴 키. 저장 요청에 그대로 보낸다. 값이 늘 수 있으니 열거형으로 다루지 않는다",
+            "example" : "FULL_A"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "루틴 이름"
+          },
+          "timesPerWeek" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "주당 권장 횟수"
+          },
+          "exercises" : {
+            "type" : "array",
+            "description" : "종목. 세트·횟수·휴식은 주지 않는다. 꺼진 운동의 자리는 빠진다",
+            "items" : {
+              "$ref" : "#/components/schemas/RecommendedExerciseResponse"
+            }
+          }
+        },
+        "required" : [ "exercises", "key", "name", "timesPerWeek" ]
       },
       "OnboardingRequest" : {
         "type" : "object",
@@ -5626,63 +6075,6 @@
           }
         }
       },
-      "RecommendedExerciseResponse" : {
-        "type" : "object",
-        "properties" : {
-          "slot" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "루틴 안의 자리 번호. 1부터. 빠진 자리가 있으면 연속하지 않는다"
-          },
-          "exerciseId" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "카탈로그 종목 ID"
-          },
-          "nameKo" : {
-            "type" : "string",
-            "description" : "한국어 이름"
-          },
-          "bodyPart" : {
-            "type" : "string",
-            "description" : "부위. CARDIO 자리는 유산소 운동으로만 바꿀 수 있다",
-            "enum" : [ "LOWER_BODY", "BACK", "CHEST", "SHOULDER", "ARM", "CORE", "CARDIO" ]
-          },
-          "recordType" : {
-            "type" : "string",
-            "description" : "기록 방식",
-            "enum" : [ "WEIGHT_REPS", "REPS", "DURATION" ]
-          }
-        },
-        "required" : [ "bodyPart", "exerciseId", "nameKo", "recordType", "slot" ]
-      },
-      "RecommendedRoutineResponse" : {
-        "type" : "object",
-        "properties" : {
-          "key" : {
-            "type" : "string",
-            "description" : "추천 루틴 키. 저장 요청에 그대로 보낸다. 값이 늘 수 있으니 열거형으로 다루지 않는다",
-            "example" : "FULL_A"
-          },
-          "name" : {
-            "type" : "string",
-            "description" : "루틴 이름"
-          },
-          "timesPerWeek" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "주당 권장 횟수"
-          },
-          "exercises" : {
-            "type" : "array",
-            "description" : "종목. 세트·횟수·휴식은 주지 않는다. 꺼진 운동의 자리는 빠진다",
-            "items" : {
-              "$ref" : "#/components/schemas/RecommendedExerciseResponse"
-            }
-          }
-        },
-        "required" : [ "exercises", "key", "name", "timesPerWeek" ]
-      },
       "RoutineRecommendationResponse" : {
         "type" : "object",
         "properties" : {
@@ -5705,6 +6097,64 @@
           }
         },
         "required" : [ "healthGoal", "routines", "style" ]
+      },
+      "AiRoutineRecommendationUsageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "usedCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "이번 주에 받은 횟수"
+          },
+          "remainingCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "이번 주에 남은 횟수. 0이면 버튼을 막는다"
+          },
+          "resetsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "횟수가 다시 채워지는 시각. 다음 월요일 0시(+09:00)"
+          },
+          "recommendations" : {
+            "type" : "array",
+            "description" : "이번 주에 받은 추천. 받은 순서다. 응답을 못 받은 추천은 마지막 항목을 다시 보기로 연다",
+            "items" : {
+              "$ref" : "#/components/schemas/AiRoutineRecommendationUsedItem"
+            }
+          }
+        },
+        "required" : [ "recommendations", "remainingCount", "resetsAt", "usedCount" ]
+      },
+      "AiRoutineRecommendationUsedItem" : {
+        "type" : "object",
+        "properties" : {
+          "recommendationId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "추천 ID"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "받은 시각(+09:00)"
+          }
+        },
+        "required" : [ "createdAt", "recommendationId" ]
+      },
+      "ApiResponseAiRoutineRecommendationUsageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AiRoutineRecommendationUsageResponse"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
       },
       "ApiResponsePersonalRecordListResponse" : {
         "type" : "object",

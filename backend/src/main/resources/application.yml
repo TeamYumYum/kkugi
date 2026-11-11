@@ -64,6 +64,9 @@ kkugi:
     # 주간 리포트 코멘트 응답 타임아웃(S15P31E101-460 D6·리뷰 V6, API 규약 12장). FastAPI가 숫자 위반 때 Claude를 한 번 더 부르므로 30초×2+여유. 지나면 정해 둔 문구로 저장한다
     weekly-report-read-timeout: 65s
     last-meal-read-timeout: 30s
+    # AI 루틴 추천 응답 타임아웃(S15P31E101-573). 55초 < nginx /api/ proxy_read_timeout 60초 < 앱 70초.
+    # 이보다 늦게 온 AI 결과는 버리고 503으로 답하며 횟수를 세지 않는다. 앱이 시간 초과를 본 요청이 행을 남기지 않는다
+    routine-recommendation-read-timeout: 55s
   coaching:
     weekly-report:
       # 관리자 수동 실행 API(POST /api/v1/admin/weekly-reports/run)를 켠다. 운영 겸용 서버라 확인하는 동안만 true로 두고 바로 끈다(S15P31E101-520, 배포 Runbook)

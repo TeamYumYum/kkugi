@@ -32,4 +32,7 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
 
     /** 원본 번호로 운동을 찾는다. 꺼진 운동도 돌려준다. 추천 묶음의 종목을 운동 ID로 바꿀 때 쓴다(S15P31E101-489). */
     List<Exercise> findAllBySourceIdIn(Collection<String> sourceIds);
+
+    /** 제공 중인 운동 전체를 ID순으로 읽는다. AI 루틴 추천의 후보다(S15P31E101-573). */
+    List<Exercise> findAllByActiveTrueOrderByIdAsc();
 }
