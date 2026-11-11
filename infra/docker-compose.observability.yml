@@ -124,9 +124,6 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
-      # 장애 알림(S15P31E101-542)은 관측 서버에서만 보낸다. 로컬은 .env 값을 읽지 않고 닿지 않는 주소로 고정한다.
-      # 로컬에는 데이터 서버 지표가 없어 "수집 끊김"이 늘 울리기 때문이다. 주소가 비면 Grafana가 뜨지 않으므로 값은 둔다
-      MM_ALERT_WEBHOOK_URL: http://127.0.0.1:9/local-overlay-sends-no-alerts
     volumes:
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
