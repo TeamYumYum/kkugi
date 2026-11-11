@@ -22,7 +22,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -159,12 +158,11 @@ class HomeWalkingSceneTest {
     }
 
     @Test
-    @Config(sdk = [26])
     fun unsupportedApiUsesStill() {
         val decodes = AtomicInteger()
-        show(decoder = {
+        show(supported = false, decoder = {
             decodes.incrementAndGet()
-            error("API 26 must not decode")
+            error("미지원 상태에서는 해독하면 안 된다")
         })
         assertStill()
         assertEquals(0, decodes.get())
@@ -182,10 +180,14 @@ class HomeWalkingSceneTest {
 
     private fun show(
         sleeping: Boolean = false,
+        supported: Boolean = true,
         decoder: (Context) -> AnimatedImageDrawable?,
     ) {
         compose.setContent {
-            CompositionLocalProvider(LocalGardenWalkDecoder provides decoder) {
+            CompositionLocalProvider(
+                LocalGardenWalkDecoder provides decoder,
+                LocalGardenWalkSupported provides supported,
+            ) {
                 HomeWalkingScene(true, sleeping, 0, Modifier.size(360.dp, 420.dp))
             }
         }

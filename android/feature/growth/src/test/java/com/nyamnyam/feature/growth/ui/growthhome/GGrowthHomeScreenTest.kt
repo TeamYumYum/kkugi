@@ -44,6 +44,9 @@ import kotlin.math.abs
 /** 850ms 걸은 뒤 출발 칸에서 최소한 이만큼은 떨어져 있어야 한다(dp). 한 칸 간격의 4분의 1보다 작게 잡았다. */
 private const val MIN_WALK_DP = 10f
 
+/** 선택 걷기를 기다리는 시계 상한. 가장 먼 칸까지 걷는 시간보다 넉넉히 둔다 */
+private const val WALK_TIMEOUT_MILLIS = 30_000L
+
 /** S15P31E101-504의 T1~T7은 실제 G 화면을 그려 복원한 요소와 이동을 확인한다. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -105,16 +108,44 @@ class GGrowthHomeScreenTest {
     }
 
     /**
-     * 선택 걷기가 끝날 때까지 시계를 나눠서 돌린다.
+     * 꾸기가 [index]번 칸에 설 때까지 시계를 조금씩 돌린다.
      *
-     * <p>한 번에 7초를 점프시키면 걷기 애니메이션이 진행되지 않고 출발 칸에 머문다. 프레임을 작게 여러 번 보내야
-     * `Animatable`이 목적지까지 간다. 40번 × 200ms면 가장 먼 칸까지도 넉넉하다.
+     * <p>이 테스트는 `mainClock.autoAdvance = false`라 시계가 저절로 가지 않는다. 그래서 `waitUntil`을 쓰면 멈춘
+     * 시계를 기다리다 시간이 넘는다. 대신 시계를 200ms씩 밀면서 도착했는지 본다. 한 번에 크게 점프시키면 걷기
+     * 애니메이션이 진행되지 않고 출발 칸에 머문다.
+     *
+     * <p>고정 횟수로 돌리면 걷는 거리가 길 때 도착 전에 빠져나온다(S15P31E101-628). 걷는 꾸기가 사라졌는지만
+     * 보는 것도 모자라다. 부르는 순간 아직 걷기가 시작되지 않았으면 시계를 한 번도 밀지 않고 빠져나온다.
+     * 그래서 도착 칸을 받아 그 칸에 설 때까지 기다린다.
+     *
+     * <p>이미 그 칸에 서 있으면 바로 돌아온다. 같은 칸을 다시 눌러 걷기가 일어나지 않는 경우다.
      */
-    private fun finishSelectionWalk() {
-        repeat(40) {
+    private fun finishSelectionWalk(index: Int) {
+        val deadline = composeRule.mainClock.currentTime + WALK_TIMEOUT_MILLIS
+        while (!isStandingOn(index)) {
+            assertTrue(
+                "시계로 ${WALK_TIMEOUT_MILLIS}ms가 지나도 꾸기가 ${index}번 칸에 서지 않았다",
+                composeRule.mainClock.currentTime < deadline,
+            )
             composeRule.mainClock.advanceTimeBy(200)
             advanceFrames()
         }
+        advanceFrames()
+    }
+
+    /**
+     * 걷기가 끝났고 선 꾸기가 [index]번 칸에 가장 가까운지. 아직 걷는 중이면 거짓이다.
+     *
+     * <p>축하 덮개가 떠 있으면 칸 위치를 잴 수 없다. 덮개가 길을 가려 블럭이 화면 노드에서 사라지기 때문이다.
+     * 덮개는 도착한 뒤에만 뜨므로 이때는 걷기가 끝난 것으로 본다.
+     */
+    private fun isStandingOn(index: Int): Boolean {
+        val walking = composeRule.onAllNodesWithTag("growth-path-walking-kkugi", useUnmergedTree = true)
+        if (walking.fetchSemanticsNodes().isNotEmpty()) return false
+        if (composeRule.onAllNodesWithTag("growth-celebration-overlay").fetchSemanticsNodes().isNotEmpty()) return true
+        val standing = composeRule.onAllNodesWithTag("growth-path-kkugi", useUnmergedTree = true)
+        if (standing.fetchSemanticsNodes().isEmpty()) return false
+        return nearestBlockToKkugi() == index
     }
 
     /**
@@ -123,30 +154,33 @@ class GGrowthHomeScreenTest {
      * Every block remains in the comparison, so arriving at another block still fails.
      */
     private fun assertStandingOn(index: Int) {
+        assertEquals(index, nearestBlockToKkugi())
+        composeRule.onAllNodesWithTag("growth-path-walking-kkugi", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    /** 선 꾸기에게 가장 가까운 칸. 잘린 경계는 스크롤 영역 밖에서 0이 되므로 잘리지 않은 배치 중심으로 잰다 */
+    private fun nearestBlockToKkugi(): Int? {
         val kkugi = composeRule.onNodeWithTag("growth-path-kkugi", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val kkugiCenterX = (kkugi.left.value + kkugi.right.value) / 2f
-        val nearest =
-            walkContent.path.indices.minByOrNull { i ->
-                val b =
-                    composeRule
-                        .onNodeWithContentDescription(
-                            GrowthHomeTexts.blockDescription(walkContent.path[i]),
-                        ).getUnclippedBoundsInRoot()
-                abs(kkugiCenterX - (b.left.value + b.right.value) / 2f)
-            }
-        assertEquals(index, nearest)
-        composeRule.onAllNodesWithTag("growth-path-walking-kkugi", useUnmergedTree = true).assertCountEquals(0)
+        return walkContent.path.indices.minByOrNull { i ->
+            val b =
+                composeRule
+                    .onNodeWithContentDescription(
+                        GrowthHomeTexts.blockDescription(walkContent.path[i]),
+                    ).getUnclippedBoundsInRoot()
+            abs(kkugiCenterX - (b.left.value + b.right.value) / 2f)
+        }
     }
 
     @Test
     fun tappingBlockMovesKkugiThere() {
         showWalk()
         tapBlock(0)
-        finishSelectionWalk()
+        finishSelectionWalk(0)
         assertStandingOn(0)
         tapBlock(2)
         composeRule.onNodeWithTag("growth-path-walking-kkugi", useUnmergedTree = true).assertExists()
-        finishSelectionWalk()
+        finishSelectionWalk(2)
         assertStandingOn(2)
     }
 
@@ -158,7 +192,7 @@ class GGrowthHomeScreenTest {
         composeRule.mainClock.advanceTimeBy(850)
         val moving = composeRule.onNodeWithTag("growth-path-walking-kkugi", useUnmergedTree = true).getBoundsInRoot().left
         assertTrue(moving < start)
-        finishSelectionWalk()
+        finishSelectionWalk(0)
         assertStandingOn(0)
     }
 
@@ -196,7 +230,7 @@ class GGrowthHomeScreenTest {
     /** [index]번 칸까지 걸어가 선 꾸기의 가로 중심. */
     private fun standingCenterX(index: Int): Float {
         tapBlock(index)
-        finishSelectionWalk()
+        finishSelectionWalk(index)
         val b = composeRule.onNodeWithTag("growth-path-kkugi", useUnmergedTree = true).getUnclippedBoundsInRoot()
         return (b.left.value + b.right.value) / 2f
     }
@@ -227,7 +261,7 @@ class GGrowthHomeScreenTest {
                 composeRule.onNodeWithTag("growth-path-walking-kkugi", useUnmergedTree = true).assertExists()
                 composeRule.onAllNodesWithTag("growth-celebration-overlay").assertCountEquals(0)
             }
-            finishSelectionWalk()
+            finishSelectionWalk(1)
             composeRule.onNodeWithTag("growth-celebration-overlay").performClick()
             advanceFrames()
             composeRule.onAllNodesWithTag("growth-celebration-overlay").assertCountEquals(0)
@@ -239,7 +273,7 @@ class GGrowthHomeScreenTest {
         var dismissed = 0
         showWalk(onCelebrationDismissed = { dismissed++ })
         tapBlock(1)
-        finishSelectionWalk()
+        finishSelectionWalk(1)
         composeRule.onNodeWithTag("growth-celebration-overlay").performClick()
         advanceFrames()
         composeRule.onAllNodesWithTag("growth-celebration-overlay").assertCountEquals(0)
@@ -251,7 +285,7 @@ class GGrowthHomeScreenTest {
     fun plainBlockDoesNotReplayCelebration() {
         showWalk()
         tapBlock(0)
-        finishSelectionWalk()
+        finishSelectionWalk(0)
         assertStandingOn(0)
         composeRule.onAllNodesWithTag("growth-celebration-overlay").assertCountEquals(0)
     }
