@@ -21,6 +21,7 @@ import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
 import com.nyamnyam.core.network.service.WeeklyReportService
 import com.nyamnyam.feature.home.data.model.HomeBadge
+import com.nyamnyam.feature.home.data.model.HomeNextBadge
 import com.nyamnyam.feature.home.data.model.HomeStreaks
 import com.nyamnyam.feature.home.data.model.LastMealStatus
 import com.nyamnyam.feature.home.data.model.TodayCalorie
@@ -123,8 +124,8 @@ class DefaultHomeRepositoryTest {
             assertEquals(5, streaks.earnedBadgeCount)
             assertEquals(
                 HomeStreaks(started = true, dietDays = 7, workoutWeeks = 2, loadedAt = lunchTime.instant(), earnedBadgeCount = 5),
-                // 최근 뱃지는 streaksCarryRecentBadge가 본다(S15P31E101-601 T19)
-                streaks.copy(recentBadge = null),
+                // 최근 뱃지는 streaksCarryRecentBadge가, 다음 뱃지는 nextDietBadge*가 본다(S15P31E101-601 T19, 602 T1~T5)
+                streaks.copy(recentBadge = null, nextDietBadge = null),
             )
         }
 
@@ -336,6 +337,100 @@ class DefaultHomeRepositoryTest {
 
             assertEquals(HomeBadge("이름 DIET_7", Instant.parse("2026-10-20T12:30:00Z")), streaks.recentBadge)
             assertEquals(2, streaks.earnedBadgeCount)
+        }
+
+    /** 서버 뱃지 한 개의 JSON. [earned]이면 받은 시각을 넣는다 */
+    private fun badgeJson(
+        code: String,
+        category: String,
+        conditionKind: String,
+        threshold: Int,
+        earned: Boolean,
+    ): String {
+        val earnedAt = if (earned) "\"2026-10-15T09:00:00+09:00\"" else "null"
+        return """{"code":"$code","name":"이름 $code","description":"설명","category":"$category",
+            "conditionKind":"$conditionKind","threshold":$threshold,"earnedAt":$earnedAt}"""
+    }
+
+    private fun dietStreak(
+        threshold: Int,
+        earned: Boolean,
+    ) = badgeJson("DIET_STREAK_$threshold", "DIET", "STREAK_DAYS", threshold, earned)
+
+    private suspend fun streaksWith(
+        dietDays: Int,
+        badges: List<String>,
+    ): HomeStreaks {
+        val body =
+            ongoingBody
+                .replace("\"currentDays\":7", "\"currentDays\":$dietDays")
+                .replace("\"badges\":[]", "\"badges\":[${badges.joinToString(",")}]")
+        val response = NetworkJson.decodeFromString<ApiResponseGrowthSummaryResponse>(body)
+        return DefaultHomeRepository(FakeGrowthService { Response.success(response) }, unusedCoaching, lunchTime).loadStreaks()
+    }
+
+    // S15P31E101-602 T1. 받지 않은 식단 스트릭 뱃지 가운데 문턱이 가장 낮은 것과 남은 날. 첫 식사 뱃지는 고르지 않는다
+    @Test
+    fun nextDietBadgeIsLowestUnearnedStreak() =
+        runTest {
+            val streaks =
+                streaksWith(
+                    12,
+                    listOf(
+                        badgeJson("DIET_FIRST_RECORD", "DIET", "FIRST_RECORD", 1, earned = false),
+                        dietStreak(3, earned = true),
+                        dietStreak(7, earned = true),
+                        dietStreak(30, earned = false),
+                        dietStreak(100, earned = false),
+                    ),
+                )
+
+            assertEquals(HomeNextBadge("이름 DIET_STREAK_30", 18), streaks.nextDietBadge)
+        }
+
+    // S15P31E101-602 T2. 문턱에 닿았지만 아직 받지 않았으면 지급 대기라 남은 날을 두지 않는다
+    @Test
+    fun nextDietBadgeWaitingForAwardHasNoRemaining() =
+        runTest {
+            val streaks = streaksWith(30, listOf(dietStreak(7, earned = true), dietStreak(30, earned = false)))
+
+            assertEquals(HomeNextBadge("이름 DIET_STREAK_30", null), streaks.nextDietBadge)
+        }
+
+    // S15P31E101-602 T3. 식단 스트릭 뱃지를 모두 받았으면 다음 뱃지가 없다
+    @Test
+    fun nextDietBadgeAbsentWhenAllEarned() =
+        runTest {
+            val streaks = streaksWith(104, listOf(3, 7, 30, 100).map { dietStreak(it, earned = true) })
+
+            assertNull(streaks.nextDietBadge)
+        }
+
+    // S15P31E101-602 T4. 첫 기록·운동·PR 뱃지는 받지 않았어도 다음 식단 뱃지가 아니다
+    @Test
+    fun nextDietBadgeIgnoresOtherBadges() =
+        runTest {
+            val streaks =
+                streaksWith(
+                    5,
+                    listOf(
+                        dietStreak(3, earned = true),
+                        badgeJson("DIET_FIRST_RECORD", "DIET", "FIRST_RECORD", 1, earned = false),
+                        badgeJson("WORKOUT_STREAK_1_WEEKS", "WORKOUT", "STREAK_WEEKS", 1, earned = false),
+                        badgeJson("WORKOUT_PR_1", "WORKOUT", "PR_COUNT", 1, earned = false),
+                    ),
+                )
+
+            assertNull(streaks.nextDietBadge)
+        }
+
+    // S15P31E101-602 T5. 서버 순서가 바뀌어도 문턱이 가장 낮은 뱃지를 고른다
+    @Test
+    fun nextDietBadgeDoesNotRelyOnServerOrder() =
+        runTest {
+            val streaks = streaksWith(5, listOf(100, 30, 7).map { dietStreak(it, earned = false) })
+
+            assertEquals(HomeNextBadge("이름 DIET_STREAK_7", 2), streaks.nextDietBadge)
         }
 
     // S15P31E101-601 T20. 최신 리포트의 주 시작일을 읽고, 리포트가 아직 없으면(404) null이다

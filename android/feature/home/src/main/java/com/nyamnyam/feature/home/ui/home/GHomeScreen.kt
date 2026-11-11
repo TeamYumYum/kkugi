@@ -79,7 +79,7 @@ import kotlin.math.roundToInt
  * 위는 걷는 장면 위에 상단 줄·남은 칼로리·말풍선을 겹치고, 아래는 끌어올리는 오늘 요약 시트다. 촬영은 탭바 가운데 버튼이 맡는다.
  * 시트 열림 상태는 화면을 다시 만들어도 남는다.
  *
- * @param onOpenDietStreak 상단 "N일차"와 식단 카드. H3 스트릭 시트(S15P31E101-602)가 생기면 바뀐다
+ * @param onOpenDietStreak 요약 시트의 식단 카드. 스트릭 상세로 간다. 상단 "N일차"는 홈 위에 스트릭 시트(H3)를 띄운다(S15P31E101-602 D5)
  * @param onOpenGrowth 뱃지 카드. 홈에서 성장 길로 가는 입구다
  * @param onOpenWeeklyReport 시트 머리줄의 "지난주 리포트". 최신 리포트의 주 시작일을 넘긴다
  * @param onOpenNotifications 상단 줄 종 아이콘. 알림함(H4)을 연다(S15P31E101-615)
@@ -104,6 +104,7 @@ fun GHomeScreen(
     var expanded by rememberSaveable { mutableStateOf(false) }
     var errorDismissed by rememberSaveable { mutableStateOf(false) }
     var lastMealOpen by rememberSaveable { mutableStateOf(false) }
+    var streakOpen by rememberSaveable { mutableStateOf(false) }
     val now = ZonedDateTime.now(clock.withZone(KOREA))
     val fullError =
         !uiState.isOffline &&
@@ -153,7 +154,7 @@ fun GHomeScreen(
                                 is HomeBubble.Canned -> expanded = true
                             }
                         },
-                        onOpenDietStreak = onOpenDietStreak,
+                        onOpenDietStreak = { streakOpen = true },
                         onOpenNotifications = onOpenNotifications,
                         onOpenDevMenu = actions.onOpenDevMenu,
                         onExpandedTop = { expandedTop = it },
@@ -189,6 +190,10 @@ fun GHomeScreen(
     val recommendation = bubble as? HomeBubble.Recommendation
     // 추천이 사라지면 열림도 지운다. 남겨 두면 다음 추천이 생길 때 시트가 저절로 열린다(리뷰 F5)
     LaunchedEffect(recommendation == null) { if (recommendation == null) lastMealOpen = false }
+    val streaks = uiState.streaks
+    if (streakOpen && streaks != null) {
+        GHomeStreakSheet(streaks, uiState.dietWeek, onDismiss = { streakOpen = false })
+    }
     if (lastMealOpen && recommendation != null) {
         GSheet(onDismiss = { lastMealOpen = false }) {
             GHomeLastMeal(recommendation.lastMeal) { food ->

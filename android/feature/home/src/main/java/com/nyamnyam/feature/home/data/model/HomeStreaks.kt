@@ -12,6 +12,7 @@ import java.time.Instant
  * @property loadedAt 이 값을 서버에서 받은 시각. 오프라인 배너의 "HH:mm 기준"에 쓰고, 표시할 때 한국 시간으로 바꾼다(REQ-HOME-06, REQ-NF-06)
  * @property earnedBadgeCount 홈에는 개수만 필요하므로, 서버가 지급 시각을 준 뱃지 수만 담는다(ADR-0028).
  * @property recentBadge 받은 시각이 가장 늦은 뱃지. 요약 시트의 뱃지 카드가 쓴다. 받은 뱃지가 없으면 null이다(REQ-GROWTH-11, S15P31E101-601 D9)
+ * @property nextDietBadge 다음에 받을 식단 스트릭 뱃지. 스트릭 시트가 쓴다. 더 받을 것이 없으면 null이다(S15P31E101-602 D2·D4)
  */
 data class HomeStreaks(
     val started: Boolean,
@@ -20,10 +21,22 @@ data class HomeStreaks(
     val loadedAt: Instant,
     val earnedBadgeCount: Int = 0,
     val recentBadge: HomeBadge? = null,
+    val nextDietBadge: HomeNextBadge? = null,
 )
 
 /** 받은 뱃지 하나. 이름은 서버가 준 그대로 쓴다 */
 data class HomeBadge(
     val name: String,
     val earnedAt: Instant,
+)
+
+/**
+ * 다음에 받을 식단 스트릭 뱃지(S15P31E101-602 D2·D3). 서버가 주지 않는 값이라 홈이 같은 성장 조회 응답으로 센다.
+ *
+ * @property name 서버가 준 뱃지 이름
+ * @property remainingDays 뱃지까지 더 지켜야 하는 날. 문턱에 이미 닿아 서버의 지급을 기다리는 중이면 null이다
+ */
+data class HomeNextBadge(
+    val name: String,
+    val remainingDays: Int?,
 )

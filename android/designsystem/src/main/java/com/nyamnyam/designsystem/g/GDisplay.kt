@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nyamnyam.core.designsystem.KkugiGDimenTokens as D
+import com.nyamnyam.core.designsystem.KkugiGTypeTokens as T
 
 /**
  * Original 14px notebook grid, drawn in dp without fixing the screen dimensions.
@@ -191,6 +193,8 @@ fun GSelectionCard(
  * Seven days; true means completed, null means current day, false means empty.
  * HTML `days()`: 32 원, 완료는 [color] 바탕에 흰 체크 14, 오늘은 흰 바탕과 안쪽 2 [color] 고리에 "오늘",
  * 빈 날은 #E9ECEF. 요일은 11px 회색이며 원과 4 간격이다.
+ * 원은 dp로 고정이므로 원 안의 "오늘"도 11dp로 고정한다. 글자 크기 설정을 따르면 큰 글씨에서 고리에 닿는다.
+ * 낭독은 원에 단 설명 문구가 맡으므로 글자 크기를 고정해도 읽는 내용은 같다.
  */
 @Composable
 fun GStreakDays(
@@ -201,6 +205,7 @@ fun GStreakDays(
     require(marks.size == 7) { "A week requires seven day states" }
     val labels = listOf("월", "화", "수", "목", "금", "토", "일")
     val colors = GTheme.colors
+    val todayStyle = GTheme.typography.caption.copy(fontSize = with(LocalDensity.current) { T.CAPTION.dp.toSp() })
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         labels.forEachIndexed { index, label ->
             val mark = marks[index]
@@ -227,7 +232,7 @@ fun GStreakDays(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (mark == true) GIcon("check", null, tint = colors.surface, size = D.DAY_CHECK_ICON.dp)
-                    if (mark == null) GText("오늘", style = GTheme.typography.caption, color = color)
+                    if (mark == null) GText("오늘", style = todayStyle, color = color)
                 }
                 GText(label, style = GTheme.typography.caption, color = colors.muted)
             }

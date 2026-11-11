@@ -1,6 +1,7 @@
 package com.nyamnyam.feature.home.ui.home
 
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -34,6 +35,7 @@ import com.nyamnyam.feature.home.data.model.HomeDietWeek
 import com.nyamnyam.feature.home.data.model.HomeLastMeal
 import com.nyamnyam.feature.home.data.model.HomeLastMealFood
 import com.nyamnyam.feature.home.data.model.HomeMealNutrition
+import com.nyamnyam.feature.home.data.model.HomeNextBadge
 import com.nyamnyam.feature.home.data.model.HomeWorkoutWeek
 import com.nyamnyam.feature.home.data.model.LastMealStatus
 import org.junit.Assert.assertEquals
@@ -44,6 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
@@ -297,16 +300,104 @@ class GHomeScreenTest {
         compose.onNodeWithText(HomeTexts.NO_BADGE, useUnmergedTree = true).assertExists()
     }
 
-    // T14
+    // T14, S15P31E101-602 T6. "N일차"는 스트릭 상세로 가지 않고 홈 위에 시트를 띄운다. 길게 누르면 개발 메뉴다
     @Test
-    fun streakRowOpensDietStreakAndDevMenu() {
+    fun streakRowOpensStreakSheetAndDevMenu() {
         var diet = 0
         var devMenu = 0
         show(actions = HomeActions(onOpenDevMenu = { devMenu++ }), onOpenDietStreak = { diet++ })
         val row = compose.onNodeWithContentDescription(HomeTexts.streakRowDescription(7))
-        row.performClick()
         row.performTouchInput { longClick() }
-        assertEquals(listOf(1, 1), listOf(diet, devMenu))
+        row.performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(0, 1), listOf(diet, devMenu))
+        compose.onNodeWithText(HomeTexts.streakSheetHeadline(7)).assertExists()
+    }
+
+    private val sheetStreaks =
+        streaksAt(12, 3, at.toString()).copy(nextDietBadge = HomeNextBadge("식단 30일", 18))
+
+    private fun openStreakSheet(uiState: HomeUiState = state.copy(streaks = sheetStreaks)) {
+        show(uiState)
+        compose.onNodeWithContentDescription(HomeTexts.streakRowDescription(requireNotNull(uiState.streaks).dietDays)).performClick()
+        compose.waitForIdle()
+    }
+
+    // S15P31E101-602 T6. 시트가 식단 일수, 운동 스트릭, 다음 뱃지와 남은 날을 보인다
+    @Test
+    fun streakSheetShowsStreaksAndNextBadge() {
+        openStreakSheet()
+        listOf(
+            HomeTexts.streakSheetHeadline(12),
+            HomeTexts.STREAK_SHEET_WORKOUT,
+            "3주",
+            HomeTexts.STREAK_SHEET_NEXT_BADGE,
+            "식단 30일",
+            "18일 남음",
+        ).forEach { compose.onNodeWithText(it).assertExists() }
+    }
+
+    // S15P31E101-602 T7. 닫기 버튼으로 홈에 돌아온다
+    @Test
+    fun streakSheetClosesWithButton() {
+        openStreakSheet()
+        compose.onNodeWithText(HomeTexts.STREAK_SHEET_CLOSE).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(HomeTexts.streakSheetHeadline(12)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(HomeTexts.streakRowDescription(12)).assertExists()
+    }
+
+    // S15P31E101-602 T8. 뒤로 가기는 앱을 떠나지 않고 시트만 닫는다
+    @Test
+    fun streakSheetClosesWithBack() {
+        openStreakSheet()
+        compose.runOnIdle { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithText(HomeTexts.streakSheetHeadline(12)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(HomeTexts.streakRowDescription(12)).assertExists()
+    }
+
+    // S15P31E101-602 T9. 다음 뱃지가 없으면 그 줄이 없다
+    @Test
+    fun streakSheetHidesNextBadgeWhenAbsent() {
+        openStreakSheet(state.copy(streaks = sheetStreaks.copy(nextDietBadge = null)))
+        compose.onNodeWithText(HomeTexts.STREAK_SHEET_NEXT_BADGE).assertDoesNotExist()
+        compose.onNodeWithText(HomeTexts.STREAK_SHEET_WORKOUT).assertExists()
+    }
+
+    // S15P31E101-602 T9. 지급 대기면 뱃지 이름만 보이고 남은 날은 없다
+    @Test
+    fun streakSheetWaitingBadgeHasNoRemaining() {
+        openStreakSheet(state.copy(streaks = sheetStreaks.copy(nextDietBadge = HomeNextBadge("식단 30일", null))))
+        compose.onNodeWithText("식단 30일").assertExists()
+        compose.onNodeWithText("남음", substring = true).assertDoesNotExist()
+    }
+
+    // S15P31E101-602 T10. 이번 주 판정을 받지 못했으면 요일 칸을 그리지 않는다
+    @Test
+    fun streakSheetWithoutWeekHasNoDays() {
+        openStreakSheet(state.copy(streaks = sheetStreaks, dietWeek = null))
+        compose.onNodeWithText(HomeTexts.streakSheetHeadline(12)).assertExists()
+        compose.onAllNodesWithContentDescription("이번 주 식단", substring = true).assertCountEquals(0)
+    }
+
+    // S15P31E101-602 T10 대조, 리뷰 F1. 판정이 있으면 요일 칸을 그리고, 판정 없는 날과 앞날을 미달성으로 읽지 않는다
+    @Test
+    fun streakSheetDaysReadOnlyServerJudgments() {
+        // 2026-10-21은 수요일. 월요일 판정 없음, 화요일 미달성, 수요일 오늘, 목~일 예정
+        openStreakSheet(state.copy(streaks = sheetStreaks, dietWeek = HomeDietWeek(today, mapOf(today.minusDays(1) to false), at)))
+        compose
+            .onNodeWithContentDescription(
+                "이번 주 식단, 월 판정 없음, 화 미달성, 수 오늘, 목 예정, 금 예정, 토 예정, 일 예정",
+            ).assertExists()
+        compose.onAllNodesWithContentDescription("미완료", substring = true).assertCountEquals(0)
+    }
+
+    // S15P31E101-602 T10 대조. 달성한 날을 달성으로 읽는다
+    @Test
+    fun streakSheetDaysReadAchieved() {
+        openStreakSheet()
+        compose.onNodeWithContentDescription("월 달성, 화 미달성, 수 오늘", substring = true).assertExists()
     }
 
     // T14
