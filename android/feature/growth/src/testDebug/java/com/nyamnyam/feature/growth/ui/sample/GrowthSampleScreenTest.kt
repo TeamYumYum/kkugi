@@ -1,9 +1,11 @@
 package com.nyamnyam.feature.growth.ui.sample
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -34,7 +36,7 @@ class GrowthSampleScreenTest {
     fun detailsAndBadgesStayInsideSample() {
         showSample()
         composeRule.onNodeWithContentDescription("식단 스트릭 7일째, 자세히 보기").performScrollTo().performClick()
-        composeRule.onNodeWithText("최고 기록").assertExists()
+        composeRule.onAllNodesWithText("최고 기록").assertCountEquals(2)
         composeRule.onAllNodesWithContentDescription("뒤로")[0].performClick()
         composeRule.onNodeWithText(BadgeTexts.SECTION_LINK).performScrollTo().performClick()
         composeRule.onNodeWithText(BadgeTexts.COLLECTION_TITLE).assertExists()

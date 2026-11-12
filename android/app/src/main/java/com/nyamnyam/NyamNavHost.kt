@@ -48,7 +48,6 @@ import com.nyamnyam.feature.growth.ui.badges.BadgeShelfRoute
 import com.nyamnyam.feature.growth.ui.growthhome.GrowthHomeRoute
 import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailNavigation
 import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailRoute
-import com.nyamnyam.feature.growth.ui.streakdetail.StreakType
 import com.nyamnyam.feature.home.ui.home.HomeRoute
 import com.nyamnyam.feature.home.ui.notification.NotificationInboxNavigation
 import com.nyamnyam.feature.home.ui.notification.NotificationInboxRoute
@@ -217,8 +216,8 @@ private fun NyamNavGraph(
         composable(route = "home") { entry ->
             HomeRoute(
                 onCapture = { navController.navigateFrom(entry, MealPhotoNavigation.ROUTE) },
-                onOpenDietStreak = { navController.navigateFrom(entry, StreakDetailNavigation.DIET_ROUTE) },
-                onOpenWorkoutStreak = { navController.navigateFrom(entry, StreakDetailNavigation.WORKOUT_ROUTE) },
+                onOpenDietStreak = { navController.navigateFrom(entry, StreakDetailNavigation.ROUTE) },
+                onOpenWorkoutStreak = { navController.navigateFrom(entry, StreakDetailNavigation.ROUTE) },
                 // 성장은 탭 루트가 됐다. 탭을 눌러 간 것과 같은 백스택을 만들도록 탭 이동으로 간다(S15P31E101-654)
                 onOpenGrowth = { navController.navigateToTab(KkugiTab.Growth) },
                 onOpenTargetCalorie = { navController.navigateFrom(entry, TARGET_CALORIE_ROUTE) },
@@ -843,8 +842,7 @@ private fun NyamNavGraph(
         }
         composable(route = "growth-home") { entry ->
             GrowthHomeRoute(
-                onOpenDietStreak = { navController.navigateFrom(entry, StreakDetailNavigation.DIET_ROUTE) },
-                onOpenWorkoutStreak = { navController.navigateFrom(entry, StreakDetailNavigation.WORKOUT_ROUTE) },
+                onOpenStreak = { navController.navigateFrom(entry, StreakDetailNavigation.ROUTE) },
                 onOpenBadges = { navController.navigateFrom(entry, BadgeCollectionNavigation.ROUTE) },
                 // 성장은 탭 루트라 뒤로가기를 두지 않는다. 시스템 뒤로가기는 홈 탭으로 간다(S15P31E101-654)
                 // 주간 리포트 카드는 coaching 것이다. growth는 자리만 두고 :app이 꽂는다(S15P31E101-461 D2·D3)
@@ -872,11 +870,8 @@ private fun NyamNavGraph(
         composable(route = BadgeCollectionNavigation.ROUTE) { entry ->
             BadgeCollectionRoute(onBack = { navController.popBackStackFrom(entry) })
         }
-        composable(route = StreakDetailNavigation.DIET_ROUTE) { entry ->
-            StreakDetailRoute(initialType = StreakType.DIET, onBack = { navController.popBackStackFrom(entry) })
-        }
-        composable(route = StreakDetailNavigation.WORKOUT_ROUTE) { entry ->
-            StreakDetailRoute(initialType = StreakType.WORKOUT, onBack = { navController.popBackStackFrom(entry) })
+        composable(route = StreakDetailNavigation.ROUTE) { entry ->
+            StreakDetailRoute(onBack = { navController.popBackStackFrom(entry) })
         }
         // 공통 부품 확인용 카탈로그. 개발 메뉴에서 연다
         composable(route = "design-catalog") {

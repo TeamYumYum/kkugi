@@ -36,7 +36,6 @@ import com.nyamnyam.feature.growth.ui.growthhome.GrowthNews
 import com.nyamnyam.feature.growth.ui.growthhome.toContent
 import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailScreen
 import com.nyamnyam.feature.growth.ui.streakdetail.StreakDetailUiState
-import com.nyamnyam.feature.growth.ui.streakdetail.StreakType
 import com.nyamnyam.feature.growth.ui.streakdetail.toDetailContent
 import java.time.DayOfWeek
 import java.time.temporal.TemporalAdjusters
@@ -52,7 +51,6 @@ fun GrowthSampleScreen(
     var effect by rememberSaveable { mutableStateOf(SampleEffect.NONE) }
     var replay by rememberSaveable { mutableStateOf(0) }
     var page by rememberSaveable { mutableStateOf(SamplePage.HOME) }
-    var streakType by rememberSaveable { mutableStateOf(StreakType.DIET) }
     val summary = preset.summary().withBadgeCount(badgeCount)
     val goHome = { page = SamplePage.HOME }
     BackHandler(enabled = page != SamplePage.HOME, onBack = goHome)
@@ -131,11 +129,9 @@ fun GrowthSampleScreen(
                             ),
                         onRefresh = retry,
                         onOpenDietStreak = {
-                            streakType = StreakType.DIET
                             page = SamplePage.DETAIL
                         },
                         onOpenWorkoutStreak = {
-                            streakType = StreakType.WORKOUT
                             page = SamplePage.DETAIL
                         },
                         onOpenBadges = {
@@ -156,8 +152,6 @@ fun GrowthSampleScreen(
                 SamplePage.DETAIL ->
                     StreakDetailScreen(
                         uiState = StreakDetailUiState(isLoading = false, content = summary.toDetailContent()),
-                        selectedType = streakType,
-                        onSelect = { streakType = it },
                         onBack = goHome,
                         onRefresh = {},
                     )

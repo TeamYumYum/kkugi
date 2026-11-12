@@ -9,30 +9,29 @@ import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.g.GTheme
+import java.time.YearMonth
 
-/** app은 두 경로를 각각 등록하고 식단·운동 자세히에서 해당 경로로 이동한다. */
+/** 홈과 성장 탭에서 같은 통합 달력을 연다. */
 object StreakDetailNavigation {
-    const val DIET_ROUTE = "growth-streak-diet"
-    const val WORKOUT_ROUTE = "growth-streak-workout"
+    const val ROUTE = "growth-streak"
 }
 
 @Composable
 fun StreakDetailRoute(
-    initialType: StreakType,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: StreakDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var selected by rememberSaveable { mutableStateOf(initialType.name) }
+    var selectedMonth by rememberSaveable { mutableStateOf<String?>(null) }
     GTheme {
         GStreakDetailScreen(
             uiState = state,
-            selectedType = StreakType.valueOf(selected),
-            onSelect = { selected = it.name },
             onBack = onBack,
             onRefresh = viewModel::onRefresh,
             modifier = modifier,
+            selectedMonth = selectedMonth?.let(YearMonth::parse),
+            onMonthChange = { selectedMonth = it.toString() },
         )
     }
 }
