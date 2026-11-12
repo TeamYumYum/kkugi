@@ -1,10 +1,7 @@
 package com.nyamnyam.feature.workout.ui.recorddetail
 
 import androidx.lifecycle.SavedStateHandle
-import com.nyamnyam.core.network.ApiException
-import com.nyamnyam.core.network.generated.model.PersonalRecordListResponse
 import com.nyamnyam.feature.workout.data.FakeWorkoutRecordRepository
-import com.nyamnyam.feature.workout.data.PersonalRecordRepository
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.SessionSource
@@ -21,7 +18,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -56,84 +52,7 @@ class WorkoutRecordDetailViewModelTest {
     }
 
     @Test
-    fun `종목을_누르면_그_종목의_기록만_읽는다`() =
-        runTest {
-            val calls = mutableListOf<Long>()
-            val personal =
-                PersonalRecordRepository { id ->
-                    calls += id
-                    PersonalRecordListResponse(id, "서버 종목 이름", emptyList())
-                }
-            val session =
-                routineRecord.copy(
-                    performedExercises = listOf(pullUp, pullUp.copy(exerciseId = 42, exerciseName = "벤치프레스", sortOrder = 2)),
-                )
-            val vm =
-                WorkoutRecordDetailViewModel(
-                    FakeWorkoutRecordRepository(detail = WorkoutRecordDetail.Found(session)),
-                    SavedStateHandle(
-                        mapOf(
-                            WorkoutRecordDetailNavigation.ARG_CLIENT_ID to "a",
-                        ),
-                    ),
-                    personal,
-                )
-            advanceUntilIdle()
-            assertTrue(calls.isEmpty())
-            vm.onExerciseClick(42, "벤치프레스")
-            assertTrue(
-                vm.uiState.value.personalRecords!!
-                    .isLoading,
-            )
-            advanceUntilIdle()
-            assertEquals(listOf(42L), calls)
-            assertEquals(
-                "서버 종목 이름",
-                vm.uiState.value.personalRecords!!
-                    .exerciseName,
-            )
-            assertFalse(
-                vm.uiState.value.personalRecords!!
-                    .failed,
-            )
-            assertFalse(
-                vm.uiState.value.personalRecords!!
-                    .isLoading,
-            )
-        }
-
-    @Test
-    fun `조회에_실패하면_실패를_알린다`() =
-        runTest {
-            val personal =
-                PersonalRecordRepository {
-                    throw ApiException(500, "UNKNOWN", "서버 오류")
-                }
-            val vm =
-                WorkoutRecordDetailViewModel(
-                    FakeWorkoutRecordRepository(detail = WorkoutRecordDetail.Found(routineRecord)),
-                    SavedStateHandle(
-                        mapOf(
-                            WorkoutRecordDetailNavigation.ARG_CLIENT_ID to "a",
-                        ),
-                    ),
-                    personal,
-                )
-            advanceUntilIdle()
-            vm.onExerciseClick(5, "풀업")
-            advanceUntilIdle()
-            assertTrue(
-                vm.uiState.value.personalRecords!!
-                    .failed,
-            )
-            assertFalse(
-                vm.uiState.value.personalRecords!!
-                    .isLoading,
-            )
-        }
-
-    @Test
-    fun routineRecordSeparatesScheduleAndPerformedAndCanShowPlan() =
+    fun routineRecordSeparatesScheduleAndPerformed() =
         runTest {
             val repository = FakeWorkoutRecordRepository(detail = WorkoutRecordDetail.Found(routineRecord))
             val viewModel = viewModel(repository, serverId = 9)
@@ -149,14 +68,10 @@ class WorkoutRecordDetailViewModelTest {
                     .single()
                     .skipped,
             )
-            assertTrue(state.canShowPlan)
-
-            viewModel.onShowPlan(true)
-            assertTrue(viewModel.uiState.value.showPlan)
         }
 
     @Test
-    fun freeWorkoutCannotShowPlan() =
+    fun freeWorkoutReadsLocalOnly() =
         runTest {
             val free = routineRecord.copy(source = null, startExercises = emptyList())
             val repository = FakeWorkoutRecordRepository(detail = WorkoutRecordDetail.Found(free))
@@ -164,9 +79,11 @@ class WorkoutRecordDetailViewModelTest {
             advanceUntilIdle()
 
             assertEquals(listOf("a" to null), repository.detailCalls)
-            assertFalse(viewModel.uiState.value.canShowPlan)
-            viewModel.onShowPlan(true)
-            assertFalse(viewModel.uiState.value.showPlan)
+            assertEquals(
+                null,
+                viewModel.uiState.value.session
+                    ?.source,
+            )
         }
 
     @Test
@@ -183,6 +100,24 @@ class WorkoutRecordDetailViewModelTest {
             assertEquals(routineRecord, viewModel.uiState.value.session)
         }
 
+    /**
+     * D25·D26. 서버는 무게 의미와 관계없이 무거울수록 새 PR로 판정한다. 보조 무게 종목의 새 PR은 더 쉬운 세트라 "새 기록"에서 빼고,
+     * 일반 무게와 맨몸 추가 종목은 그대로 둔다
+     */
+    @Test
+    fun assistanceNewRecordIsNotShown() =
+        runTest {
+            val bench = pullUp.copy(sortOrder = 2, exerciseId = 6, exerciseName = "벤치프레스", weightType = WeightType.EXTERNAL)
+            val dips = pullUp.copy(sortOrder = 3, exerciseId = 7, exerciseName = "딥스", weightType = WeightType.ADDITIONAL)
+            val record = routineRecord.copy(performedExercises = listOf(pullUp, bench, dips))
+            val repository =
+                FakeWorkoutRecordRepository(detail = WorkoutRecordDetail.Found(record, newRecordExerciseIds = setOf(5L, 6L, 7L)))
+            val viewModel = viewModel(repository, serverId = 9)
+            advanceUntilIdle()
+
+            assertEquals(setOf(6L, 7L), viewModel.uiState.value.newRecordExerciseIds)
+        }
+
     private fun viewModel(
         repository: FakeWorkoutRecordRepository,
         serverId: Long,
@@ -191,6 +126,5 @@ class WorkoutRecordDetailViewModelTest {
         SavedStateHandle(
             mapOf(WorkoutRecordDetailNavigation.ARG_CLIENT_ID to "a", WorkoutRecordDetailNavigation.ARG_SERVER_ID to serverId),
         ),
-        PersonalRecordRepository { error("사용하지 않는 조회") },
     )
 }

@@ -10,6 +10,8 @@ import com.nyamnyam.feature.workout.data.model.WorkoutSchedule
 import com.nyamnyam.feature.workout.data.model.WorkoutStreak
 import com.nyamnyam.feature.workout.ui.routinelist.GoalSaveError
 import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineRecommendResult
+import com.nyamnyam.feature.workout.ui.workoutstart.PendingStart
+import com.nyamnyam.feature.workout.ui.workoutstart.RoutineChoice
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,6 +27,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
 
 /**
  * ViewModel 단위 테스트는 Hilt 없이 생성자로 만든다(ADR-06). 오늘은 [WEDNESDAY_CLOCK]으로 고정한다.
@@ -75,7 +78,7 @@ class WorkoutHomeViewModelTest {
 
             assertEquals(1, routines.refreshCount)
             assertEquals(1, schedules.refreshCount)
-            assertEquals(1, viewModel.uiState.value.routineCount)
+            assertFalse(viewModel.uiState.value.isFirstRun)
             assertFalse(viewModel.uiState.value.isLoading)
         }
 
@@ -98,8 +101,10 @@ class WorkoutHomeViewModelTest {
 
             val state = viewModel.uiState.value
             assertEquals(TodayTile.Scheduled(3, 1, "푸시 데이", 5, 25), state.today)
-            assertEquals(listOf(2L, 4L), state.weekTiles.map { it.scheduleId })
-            assertEquals(2, state.routineCount)
+            // 지난 날짜(월요일)의 일정은 운동 탭에 보이지 않는다(시안 W1′-2). 오늘 일정을 더해 이번 주 남은 일정은 2개다
+            assertEquals(listOf(4L), state.weekTiles.map { it.scheduleId })
+            assertEquals(2, state.weekRoutineCount)
+            assertEquals(NextSchedule(SUNDAY, "풀 데이"), state.nextSchedule)
             assertFalse(state.isFirstRun)
         }
 
@@ -121,7 +126,10 @@ class WorkoutHomeViewModelTest {
             advanceUntilIdle()
 
             assertFalse(viewModel.uiState.value.isFirstRun)
-            assertEquals(TodayTile.Active("active", null, 0, 2), viewModel.uiState.value.today)
+            assertEquals(
+                TodayTile.Active("active", null, 0, 2, startedAt = Instant.EPOCH, completedSets = 0),
+                viewModel.uiState.value.today,
+            )
         }
 
     @Test
@@ -271,7 +279,6 @@ class WorkoutHomeViewModelTest {
 
             assertFalse(viewModel.uiState.value.isLoading)
             assertFalse(viewModel.uiState.value.isFirstRun)
-            assertEquals(1, viewModel.uiState.value.routineCount)
         }
 
     @Test
@@ -343,7 +350,7 @@ class WorkoutHomeViewModelTest {
             advanceUntilIdle()
 
             assertFalse(viewModel.uiState.value.loadFailed)
-            assertEquals(1, viewModel.uiState.value.routineCount)
+            assertFalse(viewModel.uiState.value.isFirstRun)
 
             // 한 번 읽은 뒤의 읽기 실패는 마지막 사본을 그대로 보인다
             val before = viewModel.uiState.value
@@ -353,6 +360,79 @@ class WorkoutHomeViewModelTest {
 
             assertFalse(viewModel.uiState.value.loadFailed)
             assertEquals(before.today, viewModel.uiState.value.today)
-            assertEquals(before.routineCount, viewModel.uiState.value.routineCount)
+            assertEquals(before.isFirstRun, viewModel.uiState.value.isFirstRun)
+        }
+
+    /** W29: 마지막 세트에서 3시간이 지난 진행 중 운동은 운동 탭이 보일 때 한 번만 알린다 */
+    @Test
+    fun unfinishedWorkoutPromptsOnce() =
+        runTest {
+            routines.routines += routine(1, "푸시 데이", 5)
+            // fixture의 세트 완료 시각은 1970년이라 오래 둔 운동이다
+            sessions.active = session("old", exercises = 5, done = 2)
+            val viewModel = viewModel()
+
+            viewModel.onResume()
+            advanceUntilIdle()
+            val prompt = viewModel.uiState.value.unfinished
+            assertEquals("old", prompt?.clientId)
+            assertEquals(2, prompt?.completedSets)
+            assertEquals(Instant.EPOCH, prompt?.lastSetAt)
+
+            viewModel.onUnfinishedDismissed()
+            viewModel.onResume()
+            advanceUntilIdle()
+            assertNull(viewModel.uiState.value.unfinished)
+        }
+
+    /** 마지막 세트가 방금이면 W29를 띄우지 않는다 */
+    @Test
+    fun recentWorkoutDoesNotPrompt() =
+        runTest {
+            val now = WEDNESDAY_CLOCK.instant()
+            assertNull(session("a", exercises = 2, done = 1).copy(startedAt = now).withSetsAt(now).unfinishedPrompt(now.plusSeconds(3600)))
+            assertEquals(
+                "a",
+                session("a", exercises = 2, done = 1).withSetsAt(now).unfinishedPrompt(now.plus(UNFINISHED_AFTER))?.clientId,
+            )
+        }
+
+    /** W27 뒤 운동 탭으로 돌아왔을 때 진행 중 운동이 없으면 고른 새 운동을 열고, 남아 있으면 버린다 */
+    @Test
+    fun pendingStartOpensOnlyWithoutActive() =
+        runTest {
+            routines.routines += routine(1, "푸시 데이", 5)
+            sessions.active = session("a", exercises = 1, done = 0)
+            val viewModel = viewModel()
+
+            viewModel.onResume(PendingStart.Routine(2))
+            advanceUntilIdle()
+            assertNull(viewModel.uiState.value.startPending)
+
+            sessions.active = null
+            viewModel.onResume(PendingStart.Schedule(7))
+            advanceUntilIdle()
+            assertEquals(PendingStart.Schedule(7), viewModel.uiState.value.startPending)
+
+            viewModel.onPendingStartOpened()
+            assertNull(viewModel.uiState.value.startPending)
+        }
+
+    /** W1′-1: 오늘 일정이 없으면 저장한 루틴과 오늘 뒤의 첫 예정 일정을 보인다. 다음 일정의 루틴이 맨 앞이다 */
+    @Test
+    fun freeDayListsRoutinesAndNextSchedule() =
+        runTest {
+            routines.routines += listOf(routine(1, "푸시 데이", 5), routine(2, "풀 데이", 4))
+            schedules.schedules += WorkoutSchedule(9, 2, WEDNESDAY.plusDays(9), false)
+            val viewModel = viewModel()
+
+            viewModel.onResume()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(TodayTile.Free, state.today)
+            assertEquals(WEDNESDAY, state.date)
+            assertEquals(listOf(RoutineChoice(2, "풀 데이", 4, 12), RoutineChoice(1, "푸시 데이", 5, 15)), state.routines)
+            assertEquals(NextSchedule(WEDNESDAY.plusDays(9), "풀 데이"), state.nextSchedule)
         }
 }

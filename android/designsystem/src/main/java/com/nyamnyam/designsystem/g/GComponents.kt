@@ -137,6 +137,7 @@ fun GButton(
     contentColor: Color? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
     size: GButtonSize = GButtonSize.Large,
+    horizontalPadding: Dp = GTheme.spacing.large,
 ) {
     val colors = GTheme.colors
     val background =
@@ -170,8 +171,9 @@ fun GButton(
                 .then(
                     if (ring != null && enabled) Modifier.border(D.BUTTON_OUTLINE.dp, ring, shape) else Modifier,
                 ).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                // CSS에는 좌우 여백이 없다(.cta는 블록이라 폭을 채운다). 폭을 채우지 않을 때 글자가 끝에 닿지 않게 둔다
-                .padding(horizontal = GTheme.spacing.large),
+                // CSS에는 좌우 여백이 없다(.cta는 블록이라 폭을 채운다). 폭을 채우지 않을 때 글자가 끝에 닿지 않게 둔다.
+                // 확인 창처럼 좁은 단추를 나란히 둘 때는 [horizontalPadding]을 줄여 글자가 잘리지 않게 한다
+                .padding(horizontal = horizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

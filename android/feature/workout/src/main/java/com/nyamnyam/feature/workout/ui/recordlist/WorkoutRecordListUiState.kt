@@ -12,6 +12,7 @@ import java.time.LocalDate
  * @property server 첫 구간의 서버 기록을 읽었는지. 오프라인 배너와 실패 안내를 정한다(S15P31E101-117 결정 6)
  * @property canLoadMore 더 앞 구간을 읽을 수 있는지. 기록을 둘 수 있는 가장 이른 날까지 읽었으면 거짓이다
  * @property moreFailed 앞 구간의 서버 기록을 읽지 못했다. 버튼 위에 안내를 보이고 같은 구간을 다시 읽는다
+ * @property scheduledDates 세션 ID별 예정일. 수행한 날과 다르면 줄에 예정일을 적는다(화면 설계 2 W10′a)
  */
 data class WorkoutRecordListUiState(
     val today: LocalDate,
@@ -22,6 +23,7 @@ data class WorkoutRecordListUiState(
     val canLoadMore: Boolean = false,
     val isLoadingMore: Boolean = false,
     val moreFailed: Boolean = false,
+    val scheduledDates: Map<String, LocalDate> = emptyMap(),
 ) {
     val weeks: List<RecordWeek> by lazy { items.groupByWeek(today, goals) }
 

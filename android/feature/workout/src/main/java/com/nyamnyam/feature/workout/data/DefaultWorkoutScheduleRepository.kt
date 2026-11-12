@@ -171,6 +171,7 @@ class DefaultWorkoutScheduleRepository internal constructor(
             routineId = routineId,
             scheduledDate = LocalDate.parse(scheduledDate),
             completedOnServer = completedSessionId != null,
+            completedSessionId = completedSessionId,
         )
 }
 

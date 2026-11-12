@@ -14,10 +14,12 @@ import com.nyamnyam.feature.workout.data.model.WorkoutSchedule
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutStreak
 import com.nyamnyam.feature.workout.data.model.scheduleToday
+import com.nyamnyam.feature.workout.data.model.scheduleWindow
 import com.nyamnyam.feature.workout.ui.routinelist.GoalSaveError
 import com.nyamnyam.feature.workout.ui.routinelist.GoalSheet
 import com.nyamnyam.feature.workout.ui.routinelist.recommendTimes
 import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineRecommendResult
+import com.nyamnyam.feature.workout.ui.workoutstart.PendingStart
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -68,6 +70,9 @@ class WorkoutHomeViewModel internal constructor(
     /** 루틴·일정 갱신을 한 번이라도 시도했다. 그 전에는 빈 사본을 W14로 보이지 않는다(리뷰 F4) */
     private var refreshAttempted = false
 
+    /** W29를 이미 띄운 세션. 닫거나 고른 뒤에는 같은 세션으로 다시 띄우지 않는다 */
+    private val promptedSessions = mutableSetOf<String>()
+
     init {
         // 진입 때 카탈로그 사본을 조용히 갱신한다(D31). 실패하면 기존 사본을 쓴다.
         // 완료 화면이 저장 전에 보일 마지막 서버 스트릭도 받아 둔다(S15P31E101-358 리뷰 F6)
@@ -80,13 +85,19 @@ class WorkoutHomeViewModel internal constructor(
     /**
      * 화면이 보일 때마다 부른다. 사본을 먼저 읽어 그린 뒤 루틴·일정 사본을 서버에서 갱신하고 다시 읽는다(D32, 결정 14).
      * 갱신 실패(오프라인·저장 실패)는 무시한다. 목표·스트릭은 함께 받는다.
+     *
+     * @param pending W27에서 고른 "끝내거나 버린 뒤 시작할 운동". 첫 사본 읽기에서 진행 중 운동이 없으면 열고,
+     * 남아 있으면(확인에서 물러섰다) 버린다
      */
-    fun onResume() {
+    fun onResume(pending: PendingStart? = null) {
         loadJob?.cancel()
         _uiState.update { it.copy(recommendSaved = false) }
         loadJob =
             viewModelScope.launch {
                 readLocal()
+                if (pending != null && local?.let { it.active == null } == true) {
+                    _uiState.update { it.copy(startPending = pending) }
+                }
                 launch { loadGoal() }
                 ignoringFailure { routineRepository.refreshRoutines() }
                 ignoringFailure { scheduleRepository.refreshSchedules() }
@@ -169,15 +180,23 @@ class WorkoutHomeViewModel internal constructor(
 
     fun onRecommendOpened() = _uiState.update { it.copy(openRecommend = null) }
 
+    fun onPendingStartOpened() = _uiState.update { it.copy(startPending = null) }
+
+    /** W29를 닫거나 고른 뒤 부른다. 같은 세션으로는 다시 띄우지 않는다 */
+    fun onUnfinishedDismissed() = _uiState.update { it.copy(unfinished = null) }
+
     private suspend fun readLocal() {
         try {
             val today = clock.scheduleToday()
             val week = weekOf(today)
             val routines = routineRepository.getRoutines()
-            val schedules = scheduleRepository.getSchedules(week.start, week.endInclusive)
+            // 이번 주 일정과 그 뒤의 다음 일정을 함께 읽는다. 사본은 받는 기간 끝까지만 있다
+            val until = maxOf(week.endInclusive, scheduleWindow(today).endInclusive)
+            val schedules = scheduleRepository.getSchedules(week.start, until)
             val sessions = sessionRepository.getScheduleSessions()
             val active = sessionRepository.getActiveSession()
             local = LocalCopy(routines, schedules, sessions, active)
+            promptUnfinished(active)
             // 사본이 비었으면 첫 갱신 시도가 끝날 때까지 불러오는 중으로 둔다. 서버에 루틴이 있는 회원에게 W14가 잠깐 보이지 않게 한다(리뷰 F4)
             val waiting = routines.isEmpty() && active == null && !refreshAttempted
             _uiState.update { it.copy(isLoading = waiting, loadFailed = false) }
@@ -224,15 +243,34 @@ class WorkoutHomeViewModel internal constructor(
         _uiState.update { state ->
             val base = state.copy(goal = goal, weekly = weeklyCard(goal), streakWeeks = streakWeeks(streak))
             if (copy == null) return@update base
-            val tile = todayTile(copy.active, copy.routines, copy.schedules, copy.sessions, today)
-            val shown = shownTodayScheduleId(tile, copy.active, copy.schedules, copy.sessions, today)
+            val week = weekOf(today)
+            val weekSchedules = copy.schedules.filter { it.scheduledDate in week }
+            val tile = todayTile(copy.active, copy.routines, weekSchedules, copy.sessions, today)
+            val shown = shownTodayScheduleId(tile, copy.active, weekSchedules, copy.sessions, today)
+            val upcoming = weekTiles(copy.routines, weekSchedules, copy.sessions, today, shown).upcoming(today)
+            val todayCounts = (tile as? TodayTile.Active)?.scheduleId != null || tile is TodayTile.Scheduled
             base.copy(
                 today = tile,
-                weekTiles = weekTiles(copy.routines, copy.schedules, copy.sessions, today, shown),
-                routineCount = copy.routines.size,
+                weekTiles = upcoming,
                 isFirstRun = copy.routines.isEmpty() && copy.active == null,
+                date = today,
+                routines = todayRoutines(copy.routines, copy.schedules, copy.sessions, today),
+                nextSchedule = nextSchedule(copy.routines, copy.schedules, copy.sessions, today),
+                weekRoutineCount = upcoming.size + if (todayCounts) 1 else 0,
             )
         }
+    }
+
+    /** 오래 둔 진행 중 운동이면 W29를 한 번 띄운다. 이미 띄운 세션이면 넘어간다 */
+    private fun promptUnfinished(active: WorkoutSession?) {
+        if (active == null) {
+            _uiState.update { it.copy(unfinished = null) }
+            return
+        }
+        if (active.clientId in promptedSessions) return
+        val prompt = active.unfinishedPrompt(clock.instant()) ?: return
+        promptedSessions += active.clientId
+        _uiState.update { it.copy(unfinished = prompt) }
     }
 
     private suspend fun ignoringFailure(block: suspend () -> Unit) {

@@ -2,6 +2,7 @@ package com.nyamnyam.feature.workout.data
 
 import com.nyamnyam.feature.workout.data.model.WorkoutRecordDetail
 import com.nyamnyam.feature.workout.data.model.WorkoutRecordList
+import com.nyamnyam.feature.workout.data.model.WorkoutRecordPage
 import java.time.LocalDate
 
 /**
@@ -14,6 +15,12 @@ interface WorkoutRecordRepository {
         from: LocalDate,
         to: LocalDate,
     ): WorkoutRecordList
+
+    /** [getRecords]와 같은 기록에 기록별 예정일을 더한다(W10′a). 예정일을 모르는 구현은 빈 지도를 돌려준다 */
+    suspend fun getRecordPage(
+        from: LocalDate,
+        to: LocalDate,
+    ): WorkoutRecordPage = WorkoutRecordPage(getRecords(from, to))
 
     /** 폰 사본이 있으면 그것을, 없으면 [serverId]로 서버 상세를 읽는다. [serverId]가 있으면 폰 사본도 서버 저장 완료로 돌려준다 */
     suspend fun getRecord(

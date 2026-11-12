@@ -47,6 +47,7 @@ import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.ServerRecordStatus
 import com.nyamnyam.feature.workout.data.model.WorkoutRecordSummary
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
+import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -63,9 +64,15 @@ fun WorkoutRecordListScreen(
     onRetry: () -> Unit = {},
     onLoadMore: () -> Unit = {},
     onOpenRecord: (WorkoutRecordSummary) -> Unit = {},
+    onOpenExerciseStats: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxSize().background(GTheme.colors.background)) {
-        GAppBar(title = stringResource(R.string.record_open), onBack = onBack)
+        GAppBar(
+            title = stringResource(R.string.record_open),
+            modifier = Modifier.padding(horizontal = GTheme.spacing.gutter),
+            onBack = onBack,
+            action = onOpenExerciseStats?.let { { recordStatsAction(it) } },
+        )
         if (uiState.server == ServerRecordStatus.OFFLINE && uiState.items.isNotEmpty()) {
             GOfflineBanner(Modifier.padding(horizontal = GTheme.spacing.gutter), message = stringResource(R.string.record_offline_text))
         }
@@ -165,28 +172,69 @@ private fun recordWeekCard(
     val current = week.weeksAgo == 0
     GCard(
         modifier = Modifier.fillMaxWidth(),
-        color = if (current) GTheme.colors.surface else GTheme.colors.neutral,
+        color = if (current) GTheme.colors.surface else RecordOldCard,
         shadow = current,
         contentPadding = PaddingValues(start = 14.dp, end = 12.dp),
         verticalSpacing = 0.dp,
     ) {
+        val perDay = week.records.groupingBy { it.endedAt.koreaDate() }.eachCount()
         week.records.forEachIndexed { index, record ->
+            val date = record.endedAt.koreaDate()
             if (index > 0) HorizontalDivider(thickness = GTheme.spacing.hairline, color = GTheme.colors.line)
-            recordRow(record, isToday = record.endedAt.koreaDate() == uiState.today, current = current) { onOpenRecord(record) }
+            recordRow(
+                record = record,
+                isToday = date == uiState.today,
+                current = current,
+                // 같은 날 두 번째 줄부터는 날짜를 비운다(W10′a)
+                showDate = index == 0 || week.records[index - 1].endedAt.koreaDate() != date,
+                showTime = (perDay[date] ?: 0) > 1,
+                scheduled = uiState.scheduledDates[record.clientId]?.takeIf { it != date },
+            ) { onOpenRecord(record) }
         }
     }
 }
 
+/** 위 오른쪽 "운동별"(W10′a). 운동 고르기(W53)로 간다 */
+@Composable
+private fun recordStatsAction(onClick: () -> Unit) {
+    val ink = GTheme.colors.primaryInk
+    Row(
+        Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GIcon("chart", null, tint = ink, size = 14.dp)
+        GText(
+            stringResource(R.string.w_record_by_exercise),
+            style = GTheme.typography.body.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+            color = ink,
+        )
+    }
+}
+
+/**
+ * 기록 줄(W10′a): 날짜와 요일, 루틴 이름과 상태 칩, "52분 · 5종목". 하루에 두 번 이상 했으면 시작 시각을 앞에 붙이고,
+ * 예정일과 다른 날 했으면 "일정은 25일(일)"을 뒤에 붙인다. 서버 저장 완료는 칩이 없다
+ */
 @Composable
 private fun recordRow(
     record: WorkoutRecordSummary,
     isToday: Boolean,
     current: Boolean,
+    showDate: Boolean,
+    showTime: Boolean,
+    scheduled: LocalDate?,
     onClick: () -> Unit,
 ) {
     val colors = GTheme.colors
     val date = record.endedAt.koreaDate()
     val weekday = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.KOREAN)
+    val detail =
+        listOfNotNull(
+            if (showTime) record.startedAt.recordAmPmTime() else null,
+            stringResource(R.string.record_row_detail, recordDuration(record.startedAt, record.endedAt), record.exerciseCount),
+            scheduled?.let { stringResource(R.string.w_record_row_scheduled, it.recordScheduledShort()) },
+        ).joinToString(" · ")
     Row(
         Modifier
             .fillMaxWidth()
@@ -197,15 +245,20 @@ private fun recordRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.width(34.dp)) {
-            GText(
-                date.dayOfMonth.toString(),
-                style =
-                    GTheme.typography.body
-                        .copy(fontSize = 22.sp, fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal, lineHeight = 22.sp)
-                        .gNum(),
-                color = if (isToday) colors.text else colors.muted,
-            )
-            GText(weekday, style = GTheme.typography.caption.copy(fontSize = 10.5.sp), color = colors.muted)
+            if (showDate) {
+                GText(
+                    date.dayOfMonth.toString(),
+                    style =
+                        GTheme.typography.body
+                            .copy(
+                                fontSize = 22.sp,
+                                fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
+                                lineHeight = 22.sp,
+                            ).gNum(),
+                    color = if (isToday) colors.text else RecordFaint,
+                )
+                GText(weekday, style = GTheme.typography.caption.copy(fontSize = 10.5.sp), color = colors.muted)
+            }
         }
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -222,17 +275,18 @@ private fun recordRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (record.newRecordExercises.isNotEmpty()) RecordPrBadge(record.newRecordExercises, Modifier.weight(1f, fill = false))
+                // 서버에 저장된 기록은 칩 없이 둔다. 폰에만 있는 기록은 전송 상태를 글자 칩으로 알린다(D42, 안 A)
+                if (record.state != WorkoutSessionState.SAVED) RecordStatusChip(record.state)
             }
             GText(
-                stringResource(R.string.record_row_detail, recordDuration(record.startedAt, record.endedAt), record.exerciseCount),
+                detail,
                 style = GTheme.typography.body.copy(fontSize = 11.5.sp),
                 color = colors.muted,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        // 서버에 저장된 기록은 상태를 따로 적지 않는다. 폰에만 있는 기록은 전송 상태를 글자로 알린다(D42)
-        if (record.state != WorkoutSessionState.SAVED) RecordStateBadge(record.state)
-        GIcon("chev", null, tint = colors.muted, size = 13.dp)
+        GIcon("chev", null, tint = RecordFaint, size = 13.dp)
     }
 }
 

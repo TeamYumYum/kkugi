@@ -3,6 +3,7 @@ package com.nyamnyam.feature.workout.ui.recordlist
 import com.nyamnyam.feature.workout.data.model.WeeklyGoal
 import com.nyamnyam.feature.workout.data.model.WeeklyGoalHistory
 import com.nyamnyam.feature.workout.data.model.WorkoutRecordSummary
+import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -34,8 +35,11 @@ data class RecordWeek(
     val goal: RecordWeekGoal?,
     val records: List<WorkoutRecordSummary>,
 ) {
-    /** 목록에 있는 그 주의 기록 수. 서버가 센 인정 횟수가 아니다(결정 11) */
-    val count: Int get() = records.size
+    /**
+     * 그 주에 서버에 저장된 기록 수(화면 설계 2 W10′a). 전송 중·대기·확인 필요 기록은 저장된 뒤에 센다.
+     * 서버가 센 인정 횟수가 아니다(결정 11)
+     */
+    val count: Int get() = records.count { it.state == WorkoutSessionState.SAVED }
 
     val target: Int? get() = goal?.target
 

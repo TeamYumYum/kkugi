@@ -6,7 +6,12 @@ import com.nyamnyam.feature.workout.data.FakeRoutineRepository
 import com.nyamnyam.feature.workout.data.FakeWeeklyCoachingService
 import com.nyamnyam.feature.workout.data.FakeWeeklyGrowthService
 import com.nyamnyam.feature.workout.data.FakeWeeklyWorkoutRepository
+import com.nyamnyam.feature.workout.data.FakeWorkoutScheduleRepository
+import com.nyamnyam.feature.workout.data.RoutineRepository
+import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
+import com.nyamnyam.feature.workout.data.WorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.model.Routine
+import com.nyamnyam.feature.workout.data.model.WorkoutSchedule
 import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineRecommendResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +29,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 /** 플랜 S15P31E101-114의 T13-T15. 목록은 사본을 먼저 보이고 수동 새로고침만 서버를 부른다 */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -47,7 +56,7 @@ class RoutineListViewModelTest {
             val gate = CompletableDeferred<Unit>()
             repository.beforeRefresh = { gate.await() }
 
-            val viewModel = RoutineListViewModel(repository, FakeWeeklyWorkoutRepository())
+            val viewModel = listViewModel(repository, FakeWeeklyWorkoutRepository())
             advanceUntilIdle()
 
             assertEquals(
@@ -72,7 +81,7 @@ class RoutineListViewModelTest {
                 val repository = FakeRoutineRepository(routines = mutableListOf(routine(3)), refreshError = failure)
                 val gate = CompletableDeferred<Unit>()
                 repository.beforeRefresh = { gate.await() }
-                val viewModel = RoutineListViewModel(repository, FakeWeeklyWorkoutRepository())
+                val viewModel = listViewModel(repository, FakeWeeklyWorkoutRepository())
                 advanceUntilIdle()
 
                 viewModel.onRefresh()
@@ -98,7 +107,7 @@ class RoutineListViewModelTest {
         runTest {
             val repository = FakeRoutineRepository(routines = mutableListOf(routine(3)))
             repository.refreshedRoutines = listOf(routine(8), routine(5))
-            val viewModel = RoutineListViewModel(repository, FakeWeeklyWorkoutRepository())
+            val viewModel = listViewModel(repository, FakeWeeklyWorkoutRepository())
             advanceUntilIdle()
 
             viewModel.onRefresh()
@@ -117,7 +126,7 @@ class RoutineListViewModelTest {
     fun resumeReloadsCopyAfterEditing() =
         runTest {
             val repository = FakeRoutineRepository(routines = mutableListOf(routine(3)))
-            val viewModel = RoutineListViewModel(repository, FakeWeeklyWorkoutRepository())
+            val viewModel = listViewModel(repository, FakeWeeklyWorkoutRepository())
             advanceUntilIdle()
             repository.routines += routine(4)
 
@@ -136,7 +145,7 @@ class RoutineListViewModelTest {
     @Test
     fun goneNoticeShowsAfterEditorLeft() =
         runTest {
-            val viewModel = RoutineListViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), FakeWeeklyWorkoutRepository())
+            val viewModel = listViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), FakeWeeklyWorkoutRepository())
             advanceUntilIdle()
 
             viewModel.onRoutineGone()
@@ -289,7 +298,7 @@ class RoutineListViewModelTest {
     fun createdRoutineOpensSheetOnlyForFirstRoutine() =
         runTest {
             val viewModel =
-                RoutineListViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3), routine(4))), FakeWeeklyWorkoutRepository())
+                listViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3), routine(4))), FakeWeeklyWorkoutRepository())
 
             viewModel.onRoutineCreated()
             advanceUntilIdle()
@@ -340,7 +349,7 @@ class RoutineListViewModelTest {
             val coaching = FakeWeeklyCoachingService()
             val repository = DefaultWeeklyWorkoutRepository(coaching, FakeWeeklyGrowthService()) { 1L }
             coaching.get = { FakeWeeklyCoachingService.goalResponse(FakeWeeklyCoachingService.goalJson(3, 3)) }
-            val viewModel = RoutineListViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), repository)
+            val viewModel = listViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), repository)
             viewModel.onResume()
             advanceUntilIdle()
 
@@ -375,7 +384,7 @@ class RoutineListViewModelTest {
         runTest {
             val growth = FakeWeeklyGrowthService(weeks = 2)
             val repository = DefaultWeeklyWorkoutRepository(FakeWeeklyCoachingService(), growth) { 1L }
-            val viewModel = RoutineListViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), repository)
+            val viewModel = listViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), repository)
 
             viewModel.onResume()
             advanceUntilIdle()
@@ -451,7 +460,7 @@ class RoutineListViewModelTest {
     fun recommendResultConsumed() =
         runTest {
             val repository = FakeRoutineRepository(routines = mutableListOf(routine(3)))
-            val vm = RoutineListViewModel(repository, FakeWeeklyWorkoutRepository())
+            val vm = listViewModel(repository, FakeWeeklyWorkoutRepository())
             advanceUntilIdle()
             repository.routines += routine(21)
 
@@ -471,7 +480,155 @@ class RoutineListViewModelTest {
         }
 
     private fun goalViewModel(weekly: FakeWeeklyWorkoutRepository) =
-        RoutineListViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), weekly)
+        listViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), weekly)
+
+    /** 오늘은 2026-10-27(화, 한국 날짜)이다 */
+    private val clock: Clock = Clock.fixed(Instant.parse("2026-10-27T01:00:00Z"), ZoneOffset.UTC)
+
+    private fun listViewModel(
+        routines: RoutineRepository,
+        weekly: WeeklyWorkoutRepository,
+        schedules: WorkoutScheduleRepository = FakeWorkoutScheduleRepository(),
+    ) = RoutineListViewModel(routines, weekly, schedules, clock)
+
+    /** W18. 루틴마다 아직 하지 않은 일정의 첫 날을 다음 일정으로 둔다. 지난 일정과 서버 완료 일정은 빼고 날짜순으로 모은다 */
+    @Test
+    fun upcomingSchedulesPerRoutine() =
+        runTest {
+            val schedules =
+                FakeWorkoutScheduleRepository(
+                    mutableListOf(
+                        WorkoutSchedule(1, 3, LocalDate.parse("2026-11-06"), false),
+                        WorkoutSchedule(2, 3, LocalDate.parse("2026-10-30"), false),
+                        WorkoutSchedule(3, 3, LocalDate.parse("2026-10-26"), false),
+                        WorkoutSchedule(4, 3, LocalDate.parse("2026-10-28"), true),
+                        WorkoutSchedule(5, 4, LocalDate.parse("2026-10-27"), false),
+                    ),
+                )
+            val viewModel =
+                listViewModel(
+                    FakeRoutineRepository(routines = mutableListOf(routine(3), routine(4))),
+                    FakeWeeklyWorkoutRepository(),
+                    schedules,
+                )
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(LocalDate.parse("2026-10-27"), state.today)
+            assertEquals(listOf(LocalDate.parse("2026-10-30"), LocalDate.parse("2026-11-06")), state.upcoming[3L])
+            assertEquals(listOf(LocalDate.parse("2026-10-27")), state.upcoming[4L])
+        }
+
+    /** W19 → W20. 메뉴의 삭제는 확인 창을 열고, 확인하면 지운 뒤 일정 사본을 다시 받고 안내한다 */
+    @Test
+    fun menuDeleteConfirmsThenDeletes() =
+        runTest {
+            val routines = FakeRoutineRepository(routines = mutableListOf(routine(3), routine(4)))
+            val schedules = FakeWorkoutScheduleRepository()
+            val viewModel = listViewModel(routines, FakeWeeklyWorkoutRepository(), schedules)
+            advanceUntilIdle()
+
+            viewModel.onOpenMenu(3)
+            assertEquals(3L, viewModel.uiState.value.menuRoutineId)
+            viewModel.onDeleteRequested(3)
+            assertNull(viewModel.uiState.value.menuRoutineId)
+            assertEquals(3L, viewModel.uiState.value.deleteRoutineId)
+            viewModel.onDeleteDismissed()
+            assertNull(viewModel.uiState.value.deleteRoutineId)
+            assertEquals(0, routines.deleteCount)
+
+            viewModel.onDeleteRequested(3)
+            viewModel.onDeleteConfirmed()
+            advanceUntilIdle()
+
+            assertEquals(1, routines.deleteCount)
+            assertEquals(1, schedules.refreshCount)
+            assertEquals(RoutineListNotice.DELETED, viewModel.uiState.value.notice)
+            assertEquals(
+                listOf(4L),
+                viewModel.uiState.value.routines
+                    .map { it.id },
+            )
+        }
+
+    /** W20. 연결이 없으면 지우지 않고 "연결되면 삭제할 수 있어요"를 안내한다 */
+    @Test
+    fun deleteOfflineKeepsRoutine() =
+        runTest {
+            val routines =
+                FakeRoutineRepository(routines = mutableListOf(routine(3)), writeError = ApiException(null, ApiException.NETWORK))
+            val viewModel = listViewModel(routines, FakeWeeklyWorkoutRepository())
+            advanceUntilIdle()
+
+            viewModel.onDeleteRequested(3)
+            viewModel.onDeleteConfirmed()
+            advanceUntilIdle()
+
+            assertEquals(RoutineListNotice.DELETE_CONNECTION, viewModel.uiState.value.notice)
+            assertEquals(
+                listOf(3L),
+                viewModel.uiState.value.routines
+                    .map { it.id },
+            )
+        }
+
+    /** W22c. 이미 넣은 날을 표시하고, 오늘 이전은 고를 수 없으며, 고른 날마다 일정을 만든다 */
+    @Test
+    fun datesSheetCreatesSchedulesForSelectedDays() =
+        runTest {
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(1, 3, LocalDate.parse("2026-10-30"), false)))
+            val viewModel =
+                listViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), FakeWeeklyWorkoutRepository(), schedules)
+            advanceUntilIdle()
+
+            viewModel.onOpenDates(3)
+            advanceUntilIdle()
+            val sheet = viewModel.uiState.value.dates!!
+            assertEquals(setOf(LocalDate.parse("2026-10-30")), sheet.existing)
+            assertEquals(LocalDate.parse("2026-10-26"), sheet.firstDay)
+            assertEquals(28, sheet.days.size)
+
+            viewModel.onToggleDate(LocalDate.parse("2026-10-26"))
+            viewModel.onToggleDate(LocalDate.parse("2026-11-13"))
+            viewModel.onToggleDate(LocalDate.parse("2026-11-09"))
+            assertEquals(
+                setOf(LocalDate.parse("2026-11-09"), LocalDate.parse("2026-11-13")),
+                viewModel.uiState.value.dates
+                    ?.selected,
+            )
+
+            viewModel.onConfirmDates()
+            advanceUntilIdle()
+
+            assertEquals(listOf("create 3 2026-11-09", "create 3 2026-11-13"), schedules.writes)
+            assertNull(viewModel.uiState.value.dates)
+            assertEquals(listOf(LocalDate.parse("2026-11-09"), LocalDate.parse("2026-11-13")), viewModel.uiState.value.scheduledDates)
+            assertEquals(
+                listOf(LocalDate.parse("2026-10-30"), LocalDate.parse("2026-11-09"), LocalDate.parse("2026-11-13")),
+                viewModel.uiState.value.upcoming[3L],
+            )
+        }
+
+    /** W22c. 연결이 끊기면 시트를 남기고 이유를 적는다. 고른 날은 그대로다 */
+    @Test
+    fun datesSheetKeepsSelectionOnConnectionFailure() =
+        runTest {
+            val schedules = FakeWorkoutScheduleRepository().apply { writeError = ApiException(null, ApiException.NETWORK) }
+            val viewModel =
+                listViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), FakeWeeklyWorkoutRepository(), schedules)
+            advanceUntilIdle()
+
+            viewModel.onOpenDates(3)
+            advanceUntilIdle()
+            viewModel.onToggleDate(LocalDate.parse("2026-11-09"))
+            viewModel.onConfirmDates()
+            advanceUntilIdle()
+
+            val sheet = viewModel.uiState.value.dates!!
+            assertEquals(com.nyamnyam.feature.workout.ui.routineeditor.RoutineDatesError.CONNECTION, sheet.error)
+            assertEquals(setOf(LocalDate.parse("2026-11-09")), sheet.selected)
+            assertFalse(sheet.isSaving)
+        }
 
     private fun routine(id: Long) = Routine(id = id, name = "루틴$id", exercises = emptyList())
 }

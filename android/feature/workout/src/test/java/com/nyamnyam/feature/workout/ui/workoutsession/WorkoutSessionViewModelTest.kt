@@ -432,9 +432,9 @@ class WorkoutSessionViewModelTest {
                 vm.uiState.value.session!!
                     .rest,
             )
-            vm.onRestAdjust(up = true)
+            vm.onRestExtend()
             assertEquals(
-                now.plusSeconds(105),
+                now.plusSeconds(120),
                 vm.uiState.value.session!!
                     .rest!!
                     .endsAt,
@@ -460,7 +460,7 @@ class WorkoutSessionViewModelTest {
                     .rest!!
                     .endsAt,
             )
-            vm.onRestAdjust(up = true)
+            vm.onRestExtend()
             assertEquals(
                 now.plusSeconds(3600),
                 vm.uiState.value.session!!
@@ -576,6 +576,8 @@ class WorkoutSessionViewModelTest {
                     .rest,
             )
             assertNull(endedVm.uiState.value.notice)
+            assertEquals(now.minusSeconds(1), endedVm.uiState.value.restEnded)
+            assertNull(runningVm.uiState.value.restEnded)
             assertTrue(endedRepo.started.isEmpty() && endedRepo.updates.isEmpty())
             assertTrue(runningRepo.started.isEmpty() && runningRepo.updates.isEmpty())
         }
@@ -598,8 +600,9 @@ class WorkoutSessionViewModelTest {
         }
 
     @Test
-    fun restFinishedInForeground_showsOverWithoutSaving() =
-        // 리뷰 F3: 화면이 앞에 있는 동안 휴식이 끝나면 끝 안내를 보이고 저장하지 않는다. 다음 상태 변경 때 안내가 사라진다
+    fun restFinishedInForeground_showsOverAndSavesClearedRest() =
+        // 리뷰 F3: 화면이 앞에 있는 동안 휴식이 끝나면 끝 안내를 보인다. 다음 상태 변경 때 안내가 사라진다.
+        // 끝난 휴식을 지운 세션은 저장한다. 다시 열 때 떠나 있던 사이 끝난 휴식으로 보지 않게 하기 위해서다
         runTest {
             val sessions = FakeWorkoutSessionRepository()
             val vm = viewModel(sessions, routines = listOf(upperA), routineId = 1)
@@ -614,7 +617,8 @@ class WorkoutSessionViewModelTest {
                 vm.uiState.value.session!!
                     .rest,
             )
-            assertEquals(1, sessions.updates.size)
+            assertEquals(2, sessions.updates.size)
+            assertNull(sessions.updates.last().rest)
 
             vm.onCompleteSet(SessionPosition(1, 2))
             assertFalse(vm.uiState.value.restOver)
@@ -694,7 +698,7 @@ class WorkoutSessionViewModelTest {
             assertEquals("active", vm.uiState.value.finishedClientId)
         }
 
-    /** 플랜 S15P31E101-365 T6·T8. 완료 세트가 없으면 끝내기·취소 모두 빈 기록 확인이다(Q-WORKOUT-13) */
+    /** 플랜 S15P31E101-365 T6·T8. 완료 세트가 없으면 끝내기는 W30, 취소는 버릴 기록이 없다는 확인이다(Q-WORKOUT-13) */
     @Test
     fun actions_withoutCompletedSet_openEmptyDialog() =
         runTest {
@@ -723,7 +727,7 @@ class WorkoutSessionViewModelTest {
 
             assertEquals(CancelDialog.EMPTY, finishVm.uiState.value.cancelDialog)
             assertNull(finishVm.uiState.value.finishSheet)
-            assertEquals(CancelDialog.EMPTY, cancelVm.uiState.value.cancelDialog)
+            assertEquals(CancelDialog.EMPTY_CANCEL, cancelVm.uiState.value.cancelDialog)
         }
 
     /** 플랜 S15P31E101-365 T7. 완료 세트가 있는 취소는 폐기 확인이고, 확정하면 지우고 운동 홈으로 나간다(D41) */
@@ -794,8 +798,7 @@ class WorkoutSessionViewModelTest {
 
             vm.onFinishRequest()
 
-            vm.onEndConfirm()
-            vm.onEndTimeLastSet()
+            vm.onEndTimeSelected(now.minusSeconds(60))
             vm.onFinishConfirm()
             vm.onFinishConfirm()
             advanceUntilIdle()
@@ -823,7 +826,6 @@ class WorkoutSessionViewModelTest {
 
             vm.onFinishRequest()
 
-            vm.onEndConfirm()
             vm.onFinishConfirm()
             advanceUntilIdle()
 
@@ -845,7 +847,6 @@ class WorkoutSessionViewModelTest {
 
             vm.onFinishRequest()
 
-            vm.onEndConfirm()
             sessions.updateError = IOException("disk")
             vm.onFinishConfirm()
             advanceUntilIdle()
@@ -871,12 +872,10 @@ class WorkoutSessionViewModelTest {
 
             vm.onFinishRequest()
 
-            vm.onEndConfirm()
             vm.onFinishConfirm()
             runCurrent()
             assertTrue(vm.uiState.value.busy)
-            vm.onEndTimeStep(up = false)
-            vm.onEndTimeLastSet()
+            vm.onEndTimeSelected(now.minusSeconds(60))
             assertEquals(
                 now,
                 vm.uiState.value.finishSheet
@@ -898,22 +897,25 @@ class WorkoutSessionViewModelTest {
             advanceUntilIdle()
 
             vm.onFinishRequest()
-
-            vm.onEndConfirm()
+            vm.onEndTimePicker(true)
             vm.onFinishConfirm()
             runCurrent()
+            assertFalse(
+                vm.uiState.value.finishSheet!!
+                    .endTimePicker,
+            )
             vm.onFinishDismiss()
-            assertEquals(
-                1,
-                vm.uiState.value.finishSheet
-                    ?.reopened,
+            vm.onEndTimePicker(true)
+            assertNotNull(vm.uiState.value.finishSheet)
+            assertFalse(
+                vm.uiState.value.finishSheet!!
+                    .endTimePicker,
             )
 
             gate.complete(Unit)
             advanceUntilIdle()
             val sheet = vm.uiState.value.finishSheet!!
             assertTrue(sheet.failed)
-            assertEquals(1, sheet.reopened)
             assertFalse(vm.uiState.value.busy)
             assertEquals(0, uploads.count)
 
@@ -921,8 +923,9 @@ class WorkoutSessionViewModelTest {
             assertNull(vm.uiState.value.finishSheet)
         }
 
+    /** W32. 휠로 고른 시각은 범위 밖이어도 그대로 두어 창이 이유를 적는다. 확정은 범위를 다시 보고 거절한다 */
     @Test
-    fun endTimeStepper_clampsToRange() =
+    fun endTimeSelected_keepsChoiceAndConfirmChecksRange() =
         runTest {
             val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(completedAt = now.minusSeconds(180)))
             val vm = viewModel(sessions, resume = true)
@@ -930,34 +933,29 @@ class WorkoutSessionViewModelTest {
 
             vm.onFinishRequest()
 
-            vm.onEndConfirm()
             assertEquals(FinishSheet(openedAt = now, endedAt = now), vm.uiState.value.finishSheet)
-            vm.onEndTimeStep(up = false)
+            vm.onEndTimeSelected(now.minusSeconds(240))
             assertEquals(
-                now.minusSeconds(180),
+                now.minusSeconds(240),
                 vm.uiState.value.finishSheet
                     ?.endedAt,
             )
-            vm.onEndTimeStep(up = false)
-            assertEquals(
-                now.minusSeconds(180),
-                vm.uiState.value.finishSheet
-                    ?.endedAt,
-            )
-            vm.onEndTimeStep(up = true)
-            assertEquals(
-                now,
-                vm.uiState.value.finishSheet
-                    ?.endedAt,
-            )
-            vm.onEndTimeLastSet()
-            assertEquals(
-                now.minusSeconds(180),
-                vm.uiState.value.finishSheet
-                    ?.endedAt,
-            )
+            vm.onFinishConfirm()
             advanceUntilIdle()
-            assertTrue(sessions.calls.isEmpty())
+            assertTrue(
+                vm.uiState.value.finishSheet!!
+                    .invalid,
+            )
+            assertTrue(sessions.finished.isEmpty())
+
+            vm.onEndTimeSelected(now.minusSeconds(180))
+            assertFalse(
+                vm.uiState.value.finishSheet!!
+                    .invalid,
+            )
+            vm.onFinishConfirm()
+            advanceUntilIdle()
+            assertEquals(listOf("active" to now.minusSeconds(180)), sessions.finished)
         }
 
     @Test
@@ -968,8 +966,6 @@ class WorkoutSessionViewModelTest {
             advanceUntilIdle()
 
             vm.onFinishRequest()
-
-            vm.onEndConfirm()
 
             assertEquals(CancelDialog.EMPTY, vm.uiState.value.cancelDialog)
             assertNull(vm.uiState.value.finishSheet)
@@ -985,8 +981,7 @@ class WorkoutSessionViewModelTest {
             val vm = viewModel(FakeWorkoutSessionRepository(active = sessionWithBench()), resume = true)
             advanceUntilIdle()
             vm.onFinishRequest()
-            vm.onEndConfirm()
-            vm.onEndTimeLastSet()
+            vm.onEndTimeSelected(now.minusSeconds(60))
             vm.onFinishConfirm()
             advanceUntilIdle()
 
@@ -1001,7 +996,6 @@ class WorkoutSessionViewModelTest {
             val emptyVm = viewModel(FakeWorkoutSessionRepository(active = sessionWithoutCompleted()), resume = true)
             advanceUntilIdle()
             emptyVm.onFinishRequest()
-            emptyVm.onEndConfirm()
             emptyVm.onCancelConfirm()
             advanceUntilIdle()
             assertTrue(emptyVm.uiState.value.exited)
@@ -1010,7 +1004,6 @@ class WorkoutSessionViewModelTest {
             val doneVm = viewModel(FakeWorkoutSessionRepository(active = sessionWithBench()), resume = true)
             advanceUntilIdle()
             doneVm.onFinishRequest()
-            doneVm.onEndConfirm()
             doneVm.onDiscardRequest()
             doneVm.onCancelConfirm()
             advanceUntilIdle()
@@ -1025,7 +1018,6 @@ class WorkoutSessionViewModelTest {
             val emptyVm = viewModel(empty, resume = true)
             advanceUntilIdle()
             emptyVm.onFinishRequest()
-            emptyVm.onEndConfirm()
             emptyVm.onCancelConfirm()
             advanceUntilIdle()
             assertEquals(listOf("active"), empty.cancelled)
@@ -1036,7 +1028,6 @@ class WorkoutSessionViewModelTest {
             advanceUntilIdle()
             doneVm.onCompleteSet(SessionPosition(1, 2))
             doneVm.onFinishRequest()
-            doneVm.onEndConfirm()
             doneVm.onDiscardRequest()
             assertEquals(CancelDialog.DISCARD, doneVm.uiState.value.cancelDialog)
             assertNull(doneVm.uiState.value.finishSheet)
@@ -1051,7 +1042,6 @@ class WorkoutSessionViewModelTest {
             val backVm = viewModel(back, resume = true)
             advanceUntilIdle()
             backVm.onFinishRequest()
-            backVm.onEndConfirm()
             backVm.onDiscardRequest()
             backVm.onCancelDialogDismiss()
             advanceUntilIdle()
@@ -1093,27 +1083,23 @@ class WorkoutSessionViewModelTest {
             // 다 끝난 벤치를 보며 세트를 더하면 새 세트가 지금 세트가 된다(S15P31E101-515)
             vm.onViewExercise(1)
             vm.onAddSet(1)
-            vm.onExerciseSheet(2)
             vm.onSkipExercise(2)
-            assertNull(vm.uiState.value.exerciseSheet)
             assertEquals(
                 SessionPosition(1, 3),
                 vm.uiState.value.session
                     ?.position,
             )
             vm.onUnskipExercise(2)
-            vm.onMoveExercise(1, up = false)
             advanceUntilIdle()
 
-            assertEquals(5, sessions.updates.size)
-            assertEquals(
-                listOf("플랭크", "바벨 벤치프레스"),
+            assertEquals(4, sessions.updates.size)
+            assertFalse(
                 sessions.updates
                     .last()
-                    .performedExercises
-                    .map { it.exerciseName },
+                    .performedExercises[1]
+                    .skipped,
             )
-            assertEquals(SessionPosition(2, 3), sessions.updates.last().position)
+            assertEquals(SessionPosition(1, 3), sessions.updates.last().position)
         }
 
     /** 플랜 S15P31E101-326 T6. 지난 세션의 같은 순번(2세트) 실제값을 당시 종목과 함께 보인다 */
@@ -1326,7 +1312,7 @@ class WorkoutSessionViewModelTest {
             assertEquals(PreviousRecord.Value(benchBefore, values("57.5", 8)), vm.uiState.value.previousRecord)
         }
 
-    /** 플랜 S15P31E101-327 T1·T2·T3. 세트 완료는 휴식 종료 시각으로 예약하고, ±15초(S15P31E101-642)는 다시 예약하며, 건너뛰기는 취소한다 */
+    /** 플랜 S15P31E101-327 T1·T2·T3. 세트 완료는 휴식 종료 시각으로 예약하고, +30초(W6′-1)는 다시 예약하며, 건너뛰기는 취소한다 */
     @Test
     fun restAlarm_completeExtendSkip() =
         runTest {
@@ -1337,13 +1323,9 @@ class WorkoutSessionViewModelTest {
             advanceUntilIdle()
             assertEquals(now.plusSeconds(120), alarms.calls.last())
 
-            vm.onRestAdjust(up = true)
+            vm.onRestExtend()
             advanceUntilIdle()
-            assertEquals(now.plusSeconds(135), alarms.calls.last())
-
-            vm.onRestAdjust(up = false)
-            advanceUntilIdle()
-            assertEquals(now.plusSeconds(120), alarms.calls.last())
+            assertEquals(now.plusSeconds(150), alarms.calls.last())
 
             vm.onRestSkip()
             advanceUntilIdle()
@@ -1411,7 +1393,6 @@ class WorkoutSessionViewModelTest {
             val failingVm = viewModel(failing, resume = true)
             advanceUntilIdle()
             failingVm.onFinishRequest()
-            failingVm.onEndConfirm()
             failingVm.onFinishConfirm()
             advanceUntilIdle()
             assertEquals(now.plusSeconds(60), alarms.calls.last())
@@ -1419,7 +1400,6 @@ class WorkoutSessionViewModelTest {
             val vm = viewModel(FakeWorkoutSessionRepository(active = sessionWithBench(rest = rest)), resume = true)
             advanceUntilIdle()
             vm.onFinishRequest()
-            vm.onEndConfirm()
             vm.onFinishConfirm()
             advanceUntilIdle()
 
@@ -1437,7 +1417,6 @@ class WorkoutSessionViewModelTest {
 
             vm.onFinishRequest()
 
-            vm.onEndConfirm()
             vm.onDiscardRequest()
             vm.onCancelConfirm()
             advanceUntilIdle()
@@ -1472,7 +1451,7 @@ class WorkoutSessionViewModelTest {
             assertEquals(listOf(now.plusSeconds(60)), alarms.calls)
 
             sessions.updateError = IOException("disk")
-            vm.onRestAdjust(up = true)
+            vm.onRestExtend()
             advanceUntilIdle()
             assertTrue(vm.uiState.value.saveFailed)
             assertEquals(listOf(now.plusSeconds(60)), alarms.calls)
@@ -1480,7 +1459,7 @@ class WorkoutSessionViewModelTest {
             sessions.updateError = null
             vm.onRetrySave()
             advanceUntilIdle()
-            assertEquals(now.plusSeconds(75), alarms.calls.last())
+            assertEquals(now.plusSeconds(90), alarms.calls.last())
         }
 
     /** 리뷰 C. 화면 복귀 때 권한 상태가 바뀌면 지금 예약을 다시 건다 */
@@ -1632,9 +1611,9 @@ class WorkoutSessionViewModelTest {
             assertNull(alarms.calls.last())
         }
 
-    /** 플랜 S15P31E101-642 T8. 남은 세트가 있으면 "종료"가 끝내기 확인을 먼저 열고, 계속하기는 닫기만, 끝내기는 종료 시트를 연다 */
+    /** 시안 W31. 남은 세트가 있어도 "끝내기"는 바로 끝내기 전 확인 화면을 연다. 끝난 시각 창을 열고 닫고, 뒤로는 운동으로 돌아간다 */
     @Test
-    fun finishRequest_withPendingSets_confirmsFirst() =
+    fun finishRequest_opensReviewDirectly() =
         runTest {
             val plank =
                 SessionExercise(
@@ -1649,53 +1628,331 @@ class WorkoutSessionViewModelTest {
                     listOf(SessionSet(1, 1, SetValues(durationSeconds = 30), null, SetStatus.PENDING, null)),
                 )
             val active = sessionWithBench().let { it.copy(performedExercises = it.performedExercises + plank) }
-            val vm = viewModel(FakeWorkoutSessionRepository(active = active), resume = true)
+            val sessions = FakeWorkoutSessionRepository(active = active)
+            val vm = viewModel(sessions, resume = true)
             advanceUntilIdle()
 
+            vm.onExerciseList(true)
             vm.onFinishRequest()
-            assertTrue(vm.uiState.value.endConfirm)
-            assertNull(vm.uiState.value.finishSheet)
-            assertEquals(
-                EndSummary(completed = 1, exerciseName = "바벨 벤치프레스", exercisePending = 1, otherExercises = 1),
-                vm.uiState.value.endSummary,
-            )
-
-            vm.onEndConfirmDismiss()
-            assertFalse(vm.uiState.value.endConfirm)
-            assertNull(vm.uiState.value.finishSheet)
-
-            vm.onFinishRequest()
-            vm.onEndConfirm()
-            assertFalse(vm.uiState.value.endConfirm)
             assertEquals(FinishSheet(openedAt = now, endedAt = now), vm.uiState.value.finishSheet)
+            assertFalse(vm.uiState.value.exerciseList)
+            assertNull(vm.uiState.value.cancelDialog)
 
-            // 모든 세트를 마친 뒤에는 묻지 않고 종료 시트를 연다
-            val doneVm = viewModel(FakeWorkoutSessionRepository(active = sessionWithBench()), resume = true)
+            vm.onEndTimePicker(true)
+            assertTrue(
+                vm.uiState.value.finishSheet!!
+                    .endTimePicker,
+            )
+            vm.onEndTimePicker(false)
+            assertFalse(
+                vm.uiState.value.finishSheet!!
+                    .endTimePicker,
+            )
+            vm.onFinishDismiss()
+            assertNull(vm.uiState.value.finishSheet)
             advanceUntilIdle()
-            doneVm.onCompleteSet(SessionPosition(1, 2))
-            doneVm.onFinishRequest()
-            assertFalse(doneVm.uiState.value.endConfirm)
-            assertNotNull(doneVm.uiState.value.finishSheet)
+            assertTrue(sessions.updates.isEmpty() && sessions.finished.isEmpty())
         }
 
-    /** 플랜 S15P31E101-642 T9. −15초는 남은 시간이 15초 이하면 바뀌지 않고, +15초는 남은 3,600초에서 멈춘다(D27·D37) */
+    /** 시안 W31·W30. 확인 화면에서 마지막 끝낸 세트의 완료를 취소하고 끝내면 저장하지 않고 빈 기록 확인을 연다 */
     @Test
-    fun restAdjust_boundsAndSkip() =
+    fun finishConfirm_afterUncompletingAll_opensEmptyDialog() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench())
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+
+            vm.onFinishRequest()
+            vm.onSetSelected(SessionPosition(1, 1))
+            vm.onUncomplete(SessionPosition(1, 1))
+            vm.onFinishConfirm()
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.finishSheet)
+            assertEquals(CancelDialog.EMPTY, vm.uiState.value.cancelDialog)
+            assertTrue(sessions.finished.isEmpty())
+            assertEquals(0, uploads.count)
+        }
+
+    /** 시안 W5′-2(D36). 끝낸 세트를 누르면 그 실제값으로 고치기 창이 열리고, 저장은 그 세트에만 적용된다. 범위 밖 값은 저장하지 않는다 */
+    @Test
+    fun editCompletedSet_savesOnlyThatSet() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench())
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+            val input = vm.uiState.value.input
+
+            vm.onSetSelected(SessionPosition(1, 1))
+            assertEquals(SetEdit(SessionPosition(1, 1), SetInput("62.5", "7")), vm.uiState.value.editingSet)
+            vm.onEditInputChanged(InputField.REPS, "0")
+            assertFalse(vm.uiState.value.canSaveEdit)
+            vm.onEditSave()
+            assertNotNull(vm.uiState.value.editingSet)
+            vm.onEditInputChanged(InputField.REPS, "8")
+            vm.onEditInputChanged(InputField.WEIGHT, "65")
+            vm.onEditSave()
+            advanceUntilIdle()
+
+            val session = vm.uiState.value.session!!
+            assertNull(vm.uiState.value.editingSet)
+            assertEquals(values("65", 8), session.setAt(SessionPosition(1, 1))!!.actual)
+            assertEquals(SetStatus.COMPLETED, session.setAt(SessionPosition(1, 1))!!.status)
+            assertEquals(values("60", 8), session.setAt(SessionPosition(1, 2))!!.target)
+            assertEquals(SessionPosition(1, 2), session.position)
+            assertEquals(input, vm.uiState.value.input)
+            assertEquals(1, sessions.updates.size)
+
+            vm.onSetSelected(SessionPosition(1, 1))
+            vm.onEditInputChanged(InputField.WEIGHT, "70")
+            vm.onEditDismiss()
+            advanceUntilIdle()
+            assertNull(vm.uiState.value.editingSet)
+            assertEquals(1, sessions.updates.size)
+        }
+
+    /** 시안 W5′-2·W5′-3(D39). 고치기 창의 "완료 취소"는 창을 닫고, 그 세트가 시작한 휴식도 멈췄다는 알림을 남긴다 */
+    @Test
+    fun editSheetUncomplete_closesAndAnnounces() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(rest = SessionRest(now.plusSeconds(60), 1, 1)))
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+
+            vm.onSetSelected(SessionPosition(1, 1))
+            vm.onUncomplete(SessionPosition(1, 1))
+
+            val state = vm.uiState.value
+            assertNull(state.editingSet)
+            assertNull(state.session!!.rest)
+            assertEquals(SetStatus.PENDING, state.session!!.setAt(SessionPosition(1, 1))!!.status)
+            assertEquals(SessionPosition(1, 1), state.position)
+            assertEquals(SetInput("62.5", "7"), state.input)
+            val toast = state.toast as SessionToast.Uncompleted
+            assertEquals(1, toast.setNumber)
+            assertTrue(toast.restStopped)
+
+            vm.onToastShown(toast.id + 1)
+            assertEquals(toast, vm.uiState.value.toast)
+            vm.onToastShown(toast.id)
+            assertNull(vm.uiState.value.toast)
+        }
+
+    /** 시안 W6′-1(D39). 휴식 화면의 "방금 끝낸 N세트 완료 취소"는 휴식을 시작한 세트를 되돌리고 휴식을 멈춘다 */
+    @Test
+    fun restUndo_uncompletesRestSetAndStopsRest() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val vm = viewModel(sessions, routines = listOf(upperA), routineId = 1)
+            advanceUntilIdle()
+            vm.onCompleteSet(SessionPosition(1, 1))
+            assertNotNull(
+                vm.uiState.value.session!!
+                    .rest,
+            )
+
+            vm.onRestUndo()
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertNull(state.session!!.rest)
+            assertEquals(SetStatus.PENDING, state.session!!.setAt(SessionPosition(1, 1))!!.status)
+            assertEquals(SessionPosition(1, 1), state.position)
+            assertEquals(SessionToast.Uncompleted(0, 1, restStopped = true), state.toast)
+            assertNull(alarms.calls.last())
+        }
+
+    /** 시안 W5′-4(D40). 끝낸 세트가 있는 종목은 먼저 묻고, 끝낸 세트가 없는 종목은 바로 건너뛰고 되돌리기 알림을 남긴다 */
+    @Test
+    fun skipExercise_confirmsOnlyWithCompletedSets() =
+        runTest {
+            val plank =
+                SessionExercise(
+                    2,
+                    2,
+                    7,
+                    "플랭크",
+                    RecordType.DURATION,
+                    WeightType.NONE,
+                    0,
+                    false,
+                    listOf(SessionSet(1, 1, SetValues(durationSeconds = 30), null, SetStatus.PENDING, null)),
+                )
+            val active = sessionWithBench().let { it.copy(performedExercises = it.performedExercises + plank) }
+            val sessions = FakeWorkoutSessionRepository(active = active)
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+
+            vm.onExerciseList(true)
+            vm.onSkipExercise(1)
+            assertEquals(1, vm.uiState.value.skipConfirm)
+            assertEquals(SkipSummary("바벨 벤치프레스", completed = 1, pending = 1, nextExerciseName = "플랭크"), vm.uiState.value.skipSummary)
+            assertTrue(vm.uiState.value.exerciseList)
+            vm.onSkipDismiss()
+            assertNull(vm.uiState.value.skipConfirm)
+            assertFalse(
+                vm.uiState.value.session!!
+                    .performedExercises[0]
+                    .skipped,
+            )
+
+            vm.onSkipExercise(1)
+            vm.onSkipConfirm()
+            val skipped = vm.uiState.value
+            assertNull(skipped.skipConfirm)
+            assertFalse(skipped.exerciseList)
+            assertTrue(skipped.session!!.performedExercises[0].skipped)
+            assertEquals(SetStatus.COMPLETED, skipped.session!!.setAt(SessionPosition(1, 1))!!.status)
+            assertEquals(SessionPosition(2, 1), skipped.position)
+
+            vm.onSkipExercise(2)
+            val toast = vm.uiState.value.toast as SessionToast.Skipped
+            assertEquals(SessionToast.Skipped(toast.id, 2, "플랭크", previousPosition = SessionPosition(2, 1)), toast)
+            assertNull(vm.uiState.value.skipConfirm)
+            assertTrue(
+                vm.uiState.value.session!!
+                    .performedExercises[1]
+                    .skipped,
+            )
+            vm.onUnskipExercise(2)
+            assertNull(vm.uiState.value.toast)
+            assertFalse(
+                vm.uiState.value.session!!
+                    .performedExercises[1]
+                    .skipped,
+            )
+            advanceUntilIdle()
+            assertEquals(3, sessions.updates.size)
+        }
+
+    /** 시안 W6′-2. 떠나 있던 사이 끝난 휴식은 끝난 시각과 함께 휴식 끝 화면으로 보이고, "N세트 하러 가기"로 닫는다 */
+    @Test
+    fun restEndedWhileAway_showsEndedState() =
+        runTest {
+            val away = FakeWorkoutSessionRepository(active = sessionWithBench(rest = SessionRest(now.minusSeconds(30), 1, 1)))
+            val reopened = viewModel(away, resume = true)
+            advanceUntilIdle()
+            assertEquals(now.minusSeconds(30), reopened.uiState.value.restEnded)
+            reopened.onRestEndedDismiss()
+            advanceUntilIdle()
+            assertNull(reopened.uiState.value.restEnded)
+            // 닫으면 끝난 휴식을 지운 세션을 저장해 다시 열어도 휴식 끝 화면이 되풀이되지 않는다(리뷰 지적 1)
+            assertNull(away.updates.last().rest)
+            val again = viewModel(away, resume = true)
+            advanceUntilIdle()
+            assertNull(again.uiState.value.restEnded)
+
+            val time = MutableClock(now)
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(rest = SessionRest(now.plusSeconds(60), 1, 1)))
+            val vm = viewModel(sessions, resume = true, clock = time)
+            advanceUntilIdle()
+            time.now = now.plusSeconds(300)
+            vm.onRestFinished()
+            assertEquals(now.plusSeconds(60), vm.uiState.value.restEnded)
+            assertFalse(vm.uiState.value.restOver)
+            assertNull(
+                vm.uiState.value.session!!
+                    .rest,
+            )
+            vm.onCompleteSet(SessionPosition(1, 2))
+            assertNull(vm.uiState.value.restEnded)
+            advanceUntilIdle()
+            // 휴식이 끝난 상태 저장 한 번과 세트 완료 한 번이다
+            assertEquals(2, sessions.updates.size)
+        }
+
+    /** 리뷰 지적 4. 지금 종목을 바로 건너뛴 뒤 알림의 되돌리기를 누르면 그 종목의 세트로 돌아온다 */
+    @Test
+    fun undoSkipFromToast_returnsToSkippedExercise() =
+        runTest {
+            val vm = viewModel(FakeWorkoutSessionRepository(), routines = listOf(upperA), routineId = 1)
+            advanceUntilIdle()
+
+            vm.onSkipExercise(1)
+            assertEquals(
+                SessionPosition(2, 1),
+                vm.uiState.value.session
+                    ?.position,
+            )
+            vm.onUnskipExercise(1)
+
+            assertEquals(
+                SessionPosition(1, 1),
+                vm.uiState.value.session
+                    ?.position,
+            )
+            assertEquals(SetInput(weightKg = "60", reps = "8"), vm.uiState.value.input)
+        }
+
+    /** 사용자 요청. 1세트짜리 종목에서 70kg × 8회로 끝낸 뒤 세트를 더하면 새 세트가 그 값으로 지금 세트가 된다 */
+    @Test
+    fun addSet_afterCompletingCopiesValuesToInput() =
+        runTest {
+            val routine =
+                Routine(
+                    6,
+                    "한 세트",
+                    listOf(
+                        RoutineExercise(1, 42, 1, 90, RecordType.WEIGHT_REPS, WeightType.EXTERNAL, listOf(weightTarget(1, "60", 10))),
+                    ),
+                )
+            val vm = viewModel(FakeWorkoutSessionRepository(), routines = listOf(routine), routineId = 6)
+            advanceUntilIdle()
+            vm.onInputChanged(InputField.WEIGHT, "70")
+            vm.onInputChanged(InputField.REPS, "8")
+            vm.onCompleteSet(SessionPosition(1, 1))
+            assertNull(vm.uiState.value.position)
+
+            vm.onAddSet(1)
+
+            val state = vm.uiState.value
+            assertEquals(SessionPosition(1, 2), state.position)
+            assertEquals(values("70", 8), state.currentSet!!.target)
+            assertEquals(SetInput("70", "8"), state.input)
+            assertTrue(state.canComplete)
+        }
+
+    /** 회귀 방지. 루틴의 세트 목표가 세션 입력의 처음 값이다. 62.50은 "62.5"로 보인다 */
+    @Test
+    fun routineTargets_fillSessionInput() =
+        runTest {
+            val routine =
+                Routine(
+                    7,
+                    "목표",
+                    listOf(
+                        RoutineExercise(
+                            1,
+                            42,
+                            1,
+                            0,
+                            RecordType.WEIGHT_REPS,
+                            WeightType.EXTERNAL,
+                            listOf(weightTarget(1, "70", 8), weightTarget(2, "62.50", 8)),
+                        ),
+                    ),
+                )
+            val vm = viewModel(FakeWorkoutSessionRepository(), routines = listOf(routine), routineId = 7)
+            advanceUntilIdle()
+            assertEquals(SetInput("70", "8"), vm.uiState.value.input)
+
+            vm.onCompleteSet(SessionPosition(1, 1))
+
+            assertEquals(SessionPosition(1, 2), vm.uiState.value.position)
+            assertEquals(SetInput("62.5", "8"), vm.uiState.value.input)
+        }
+
+    /** 시안 W6′-1(D37). +30초는 남은 3,600초에서 멈추고, 바뀌지 않으면 저장하지 않는다 */
+    @Test
+    fun restExtend_boundsAndSkip() =
         runTest {
             val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(rest = SessionRest(now.plusSeconds(20), 1, 1)))
             val vm = viewModel(sessions, resume = true)
             advanceUntilIdle()
 
-            vm.onRestAdjust(up = false)
+            vm.onRestExtend()
             assertEquals(
-                now.plusSeconds(5),
-                vm.uiState.value.session!!
-                    .rest!!
-                    .endsAt,
-            )
-            vm.onRestAdjust(up = false)
-            assertEquals(
-                now.plusSeconds(5),
+                now.plusSeconds(50),
                 vm.uiState.value.session!!
                     .rest!!
                     .endsAt,
@@ -1706,14 +1963,14 @@ class WorkoutSessionViewModelTest {
             val longRest = FakeWorkoutSessionRepository(active = sessionWithBench(rest = SessionRest(now.plusSeconds(3595), 1, 1)))
             val longVm = viewModel(longRest, resume = true)
             advanceUntilIdle()
-            longVm.onRestAdjust(up = true)
+            longVm.onRestExtend()
             assertEquals(
                 now.plusSeconds(3600),
                 longVm.uiState.value.session!!
                     .rest!!
                     .endsAt,
             )
-            longVm.onRestAdjust(up = true)
+            longVm.onRestExtend()
             advanceUntilIdle()
             assertEquals(1, longRest.updates.size)
 
@@ -1799,6 +2056,7 @@ class WorkoutSessionViewModelTest {
         schedules: FakeWorkoutScheduleRepository = FakeWorkoutScheduleRepository(),
         routineRepository: FakeRoutineRepository = FakeRoutineRepository(routines.toMutableList()),
         savedStateHandle: SavedStateHandle = handle(routineId, resume, scheduleId),
+        clock: Clock = this@WorkoutSessionViewModelTest.clock,
     ) = WorkoutSessionViewModel(
         sessionRepository = sessions,
         routineRepository = routineRepository,
@@ -1883,6 +2141,17 @@ class WorkoutSessionViewModelTest {
         recordType: RecordType,
         weightType: WeightType,
     ) = Exercise(id, name, name, BodyPart.CHEST, Equipment.BARBELL, recordType, weightType)
+}
+
+/** 테스트가 옮길 수 있는 시계. 화면을 떠나 있던 사이 휴식이 끝난 경우를 만든다 */
+private class MutableClock(
+    var now: Instant,
+) : Clock() {
+    override fun getZone(): ZoneOffset = ZoneOffset.UTC
+
+    override fun withZone(zone: java.time.ZoneId?): Clock = this
+
+    override fun instant(): Instant = now
 }
 
 /** 업로드 요청 횟수를 세고 [calls]에 남긴다(플랜 결정 15, 리뷰 F3) */

@@ -55,7 +55,7 @@ class DefaultWorkoutScheduleRepositoryTest {
             assertEquals(
                 listOf(
                     WorkoutSchedule(1, 7, LocalDate.of(2026, 10, 26), completedOnServer = false),
-                    WorkoutSchedule(2, null, LocalDate.of(2026, 10, 28), completedOnServer = true),
+                    WorkoutSchedule(2, null, LocalDate.of(2026, 10, 28), completedOnServer = true, completedSessionId = 30),
                 ),
                 repository.getSchedules(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 31)),
             )

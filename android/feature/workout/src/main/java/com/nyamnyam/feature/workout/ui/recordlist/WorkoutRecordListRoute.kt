@@ -16,6 +16,7 @@ fun WorkoutRecordListRoute(
     onBack: () -> Unit,
     onOpenRecord: (WorkoutRecordSummary) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenExerciseStats: (() -> Unit)? = null,
     viewModel: WorkoutRecordListViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -28,6 +29,7 @@ fun WorkoutRecordListRoute(
             onRetry = viewModel::onRetry,
             onLoadMore = viewModel::onLoadMore,
             onOpenRecord = onOpenRecord,
+            onOpenExerciseStats = onOpenExerciseStats,
         )
     }
 }

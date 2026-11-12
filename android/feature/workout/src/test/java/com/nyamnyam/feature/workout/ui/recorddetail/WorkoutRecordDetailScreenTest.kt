@@ -1,9 +1,5 @@
 package com.nyamnyam.feature.workout.ui.recorddetail
 
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -13,15 +9,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import androidx.lifecycle.SavedStateHandle
-import com.nyamnyam.core.network.ApiException
-import com.nyamnyam.core.network.generated.model.PersonalRecordListResponse
-import com.nyamnyam.core.network.generated.model.PersonalRecordResponse
 import com.nyamnyam.designsystem.g.GTheme
-import com.nyamnyam.feature.workout.data.FakeWorkoutRecordRepository
-import com.nyamnyam.feature.workout.data.PersonalRecordRepository
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.SessionSet
@@ -29,267 +18,169 @@ import com.nyamnyam.feature.workout.data.model.SessionSource
 import com.nyamnyam.feature.workout.data.model.SetStatus
 import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WeightType
-import com.nyamnyam.feature.workout.data.model.WorkoutRecordDetail
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 
-/** 횟수별 최고 기록 시트와 플랜 S15P31E101-644 T17-T19(시안 W9) */
-@OptIn(ExperimentalCoroutinesApi::class)
+/** 화면 설계 2 W9′-1·W9′-2·W9′a. 예정일과 실제 시각, 목표와 실제, 부분 수행·건너뜀, 고칠 수 없는 이유와 이동 */
 @RunWith(RobolectricTestRunner::class)
 class WorkoutRecordDetailScreenTest {
     @get:Rule val composeRule = createComposeRule()
-    private val records =
-        listOf(
-            PersonalRecordResponse(12, BigDecimal("90"), PersonalRecordResponse.Kind.RECORD, "2026-11-11T10:00:00+09:00", 7L),
-            PersonalRecordResponse(8, BigDecimal("110.00"), PersonalRecordResponse.Kind.BASELINE, "2026-11-11T10:00:00+09:00", 7L),
-            PersonalRecordResponse(10, BigDecimal("100"), PersonalRecordResponse.Kind.RECORD, "2026-11-11T10:00:00+09:00", 7L),
-        )
-    private val session =
-        WorkoutSession(
-            clientId = "record",
-            startedAt = Instant.parse("2026-11-11T01:00:00Z"),
-            source = null,
-            startExercises = emptyList(),
-            performedExercises =
-                listOf(
-                    SessionExercise(1, null, 42, "벤치프레스", RecordType.WEIGHT_REPS, WeightType.EXTERNAL, 90, false, emptyList()),
-                ),
-            state = WorkoutSessionState.SAVED,
-            endedAt = Instant.parse("2026-11-11T02:00:00Z"),
-        )
 
-    @Before fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-    }
-
-    @After fun tearDown() {
-        Dispatchers.resetMain()
-    }
-
+    /** 머리: 날짜와 "저장됨" 칩, 루틴 이름, 예정일과 실제 수행 두 칸, 완료 세트·총 볼륨·새 기록. kcal은 없다 */
     @Test
-    fun `종목을_누르면_횟수별_기록이_뜬다`() {
-        var requested: Long? = null
-        show(
-            PersonalRecordRepository { id ->
-                requested = id
-                PersonalRecordListResponse(id, "벤치프레스", records)
-            },
-        )
-        composeRule.onNodeWithText("횟수별 최고 기록").assertDoesNotExist()
-        composeRule.onNodeWithText("벤치프레스").performScrollTo().performClick()
-        assertEquals(42L, requested)
-        val positions =
-            listOf("8회 · 110.00 kg", "10회 · 100 kg", "12회 · 90 kg").map {
-                composeRule
-                    .onNodeWithText(it, useUnmergedTree = true)
-                    .performScrollTo()
-                    .assertIsDisplayed()
-                    .fetchSemanticsNode()
-                    .positionInRoot.y
-            }
-        assertTrue(positions.zipWithNext().all { (a, b) -> a < b })
-    }
+    fun headerShowsScheduleAndPerformed() {
+        show(pushDay())
 
-    @Test
-    fun `기준선은_깬_기록과_다르게_보인다`() {
-        showRecords(records.take(2))
-        composeRule.onNodeWithText("이전 최고 무게를 넘은 기록이에요", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        composeRule
-            .onNodeWithText("처음 든 무게를 기준선으로 보관했어요. 이전 기록을 깬 것은 아니에요.", useUnmergedTree = true)
-            .performScrollTo()
-            .assertIsDisplayed()
-    }
-
-    @Test
-    fun `깬_기록을_서버_종목과_횟수와_무게가_담긴_한_문장으로_읽어_준다`() {
-        show(PersonalRecordRepository { PersonalRecordListResponse(it, "서버의 벤치프레스", records.take(1)) })
-        composeRule.onNodeWithText("벤치프레스").performScrollTo().performClick()
-        composeRule
-            .onNode(
-                SemanticsMatcher.expectValue(
-                    SemanticsProperties.ContentDescription,
-                    listOf("서버의 벤치프레스, 12회, 90킬로그램으로 이전 최고 무게를 넘었어요."),
-                ),
-            ).performScrollTo()
-            .assertIsDisplayed()
-        composeRule.onAllNodesWithText("12회 · 90 kg").assertCountEquals(0)
-        composeRule.onAllNodesWithText("이전 최고 무게를 넘은 기록이에요").assertCountEquals(0)
-    }
-
-    @Test
-    fun `기준선을_서버_종목과_횟수와_무게가_담긴_한_문장으로_읽어_준다`() {
-        show(PersonalRecordRepository { PersonalRecordListResponse(it, "서버의 벤치프레스", listOf(records[1])) })
-        composeRule.onNodeWithText("벤치프레스").performScrollTo().performClick()
-        composeRule
-            .onNode(
-                SemanticsMatcher.expectValue(
-                    SemanticsProperties.ContentDescription,
-                    listOf("서버의 벤치프레스, 8회, 110.00킬로그램은 처음 든 무게를 보관한 기준선이며 이전 기록을 깬 것은 아니에요."),
-                ),
-            ).performScrollTo()
-            .assertIsDisplayed()
-        composeRule.onAllNodesWithText("8회 · 110.00 kg").assertCountEquals(0)
-        composeRule.onAllNodesWithText("처음 든 무게를 기준선으로 보관했어요. 이전 기록을 깬 것은 아니에요.").assertCountEquals(0)
-    }
-
-    @Test
-    fun `기록이_없으면_안내를_보인다`() {
-        showRecords(emptyList())
-        composeRule.onNodeWithText("아직 기록이 없어요").assertIsDisplayed()
-        composeRule.onNodeWithText("다시 시도").assertDoesNotExist()
-    }
-
-    @Test
-    fun `통신이_실패하면_다시_시도를_안내한다`() {
-        var calls = 0
-        show(
-            PersonalRecordRepository {
-                calls++
-                if (calls == 1) throw ApiException(500, "UNKNOWN", "서버 오류")
-                PersonalRecordListResponse(it, "벤치프레스", records.take(1))
-            },
-        )
-        composeRule.onNodeWithText("벤치프레스").performScrollTo().performClick()
-        composeRule.onNodeWithText("기록을 불러오지 못했어요. 다시 시도해 주세요.").assertIsDisplayed()
-        composeRule.onNodeWithText("아직 기록이 없어요").assertDoesNotExist()
-        composeRule.onNodeWithText("다시 시도").performClick()
-        composeRule.onNodeWithText("12회 · 90 kg", useUnmergedTree = true).assertIsDisplayed()
-        assertEquals(2, calls)
-    }
-
-    @Test
-    fun `시트를_닫아도_종목_카드와_총_볼륨이_남는다`() {
-        showRecords(emptyList())
-        composeRule.onNodeWithText("닫기").performClick()
-        composeRule.onNodeWithText("횟수별 최고 기록").assertDoesNotExist()
-        composeRule.onNodeWithText("벤치프레스").assertIsDisplayed()
-        composeRule.onNodeWithText("600kg", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-    }
-
-    /** 플랜 S15P31E101-644 T17. 머리에 "10월 27일 화요일 · 오후 7:02 – 7:54"와 루틴 이름, 수치 칸은 시간·볼륨뿐이다 */
-    @Test
-    fun headerShowsDateTimeRangeAndRoutine() {
-        showState(pushDay())
-
-        composeRule.onNodeWithText("10월 27일 화요일 · 오후 7:02 – 7:54").assertIsDisplayed()
+        composeRule.onNodeWithText("10월 27일 화요일").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("저장됨").assertIsDisplayed()
         composeRule.onNodeWithText("푸시 데이").assertIsDisplayed()
-        composeRule.onNodeWithText("52분", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithText("8,250kg", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("예정일 10월 27일 (화)").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("실제 수행 오후 7:02 – 7:54 · 52분").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("완료 세트 6 / 9").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("총 볼륨 1,850kg. 무게 운동 기준, 맨몸과 시간 종목 제외").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("새 기록 1개").assertIsDisplayed()
+        composeRule.onNodeWithText("끝낸 운동은 고치거나 지울 수 없어요").assertIsDisplayed()
         composeRule.onAllNodesWithText("kcal", substring = true, useUnmergedTree = true).assertCountEquals(0)
-        composeRule.onAllNodesWithText("서버 저장 완료", useUnmergedTree = true).assertCountEquals(0)
     }
 
-    /** T18. 값이 다른 세트가 있는 종목은 세트·무게·횟수 표, 모든 세트가 같은 종목은 한 줄 요약이다 */
+    /** 세트마다 목표와 실제를 나란히 두고, 다르면 차이를 붙인다. 하지 않은 세트는 "건너뜀"이다 */
     @Test
-    fun uniformSetsCollapseAndVariedSetsShowTable() {
-        showState(pushDay())
+    fun setRowsShowTargetActualAndDiff() {
+        show(pushDay())
 
-        // 표의 줄은 보조기술이 "세트, 무게, 횟수" 한 문장으로 읽는다
-        composeRule.onNodeWithContentDescription("1세트, 82.5kg, 8회").assertExists()
-        composeRule.onNodeWithContentDescription("5세트, 80kg, 8회").assertExists()
-        composeRule.onAllNodesWithText("82.5kg × 8 · 5세트", useUnmergedTree = true).assertCountEquals(0)
-        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("숄더 프레스"))
-        composeRule.onNodeWithText("30kg × 10 · 3세트", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("1세트, 목표 80 × 8, 80kg × 8회").assertExists()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("부분 수행 2/3"))
+        composeRule.onNodeWithContentDescription("2세트, 목표 24 × 10, 26kg × 8회, +2kg −2회").assertExists()
+        composeRule.onNodeWithContentDescription("3세트, 목표 24 × 10, 건너뜀").assertExists()
     }
 
-    /** T19. 새 PR을 세운 종목에만 "새 기록"이 붙고, 계획 보기에는 붙지 않는다 */
+    /** 새 PR을 세운 종목에만 "새 기록" 알약이 붙고, 통째로 건너뛴 종목은 목표만 적는다 */
     @Test
-    fun newRecordBadgeOnlyOnPrExercise() {
-        showState(pushDay())
+    fun badgesAndSkippedExercise() {
+        show(pushDay())
 
-        composeRule.onAllNodesWithText("새 기록", useUnmergedTree = true).assertCountEquals(1)
-        val bench =
-            composeRule
-                .onNodeWithText("벤치프레스", useUnmergedTree = true)
-                .fetchSemanticsNode()
-                .positionInRoot.y
-        val badge =
-            composeRule
-                .onNodeWithText("새 기록", useUnmergedTree = true)
-                .fetchSemanticsNode()
-                .positionInRoot.y
-        assertTrue(kotlin.math.abs(bench - badge) < 40f)
-
-        showPlan.value = true
-        composeRule.onAllNodesWithText("새 기록", useUnmergedTree = true).assertCountEquals(0)
+        // 수치 칸의 "새 기록" 이름과 벤치프레스의 알약
+        composeRule.onAllNodesWithText("새 기록", useUnmergedTree = true).assertCountEquals(2)
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("덤벨 플라이"))
+        composeRule.onNodeWithText("목표 2세트 · 12kg × 12회", useUnmergedTree = true).assertIsDisplayed()
     }
 
-    private val showPlan = mutableStateOf(false)
+    /** 종목 이름 줄은 그 운동의 변화로, 맨 아래 "푸시 데이 편집하기"는 루틴 편집으로 간다 */
+    @Test
+    fun navigatesToExerciseAndRoutine() {
+        var exercise: Long? = null
+        var routine: Long? = null
+        show(pushDay(), onOpenExercise = { exercise = it }, onOpenRoutine = { routine = it })
 
-    private fun showState(state: WorkoutRecordDetailUiState) {
-        composeRule.setContent { GTheme { WorkoutRecordDetailScreen(state.copy(showPlan = showPlan.value)) } }
+        composeRule.onNodeWithText("벤치프레스").performClick()
+        assertEquals(1L, exercise)
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("푸시 데이 편집하기"))
+        composeRule.onNodeWithText("푸시 데이 편집하기").performClick()
+        assertEquals(7L, routine)
+    }
+
+    /** W9′a: 확인 필요 자유 운동은 거절 이유 카드, 목표 열 없이 실제만, 새 기록은 "—"이다 */
+    @Test
+    fun rejectedFreeWorkout() {
+        val free =
+            pushDay().session!!.copy(
+                source = null,
+                state = WorkoutSessionState.NEEDS_ATTENTION,
+                rejectCode = "INVALID_INPUT",
+                performedExercises = listOf(exercise(1, 1, "레그 프레스", listOf(done(1, "60", 12, "60", 12)))),
+            )
+        show(WorkoutRecordDetailUiState(isLoading = false, session = free, totalVolumeKg = 720))
+
+        composeRule.onNodeWithText("서버에 올리지 못했어요").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("확인 필요").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("예정일 일정 없음").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("새 기록 —").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("자유 운동이라 목표 없이 실제 값만 있어요"))
+        composeRule.onNodeWithText("자유 운동이라 목표 없이 실제 값만 있어요").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("1세트, 60kg × 12회").assertExists()
+        composeRule.onAllNodesWithText("끝낸 운동은 고치거나 지울 수 없어요").assertCountEquals(0)
+    }
+
+    private fun show(
+        state: WorkoutRecordDetailUiState,
+        onOpenExercise: (Long) -> Unit = {},
+        onOpenRoutine: (Long) -> Unit = {},
+    ) {
+        composeRule.setContent {
+            GTheme { WorkoutRecordDetailScreen(state, onOpenExercise = onOpenExercise, onOpenRoutine = onOpenRoutine) }
+        }
     }
 
     private fun pushDay(): WorkoutRecordDetailUiState {
-        val bench =
+        val bench = exercise(1, 1, "벤치프레스", listOf(done(1, "80", 8, "80", 8), done(2, "80", 8, "80", 8), done(3, "82.5", 8, "82.5", 8)))
+        val incline =
+            exercise(
+                2,
+                2,
+                "인클라인 덤벨 프레스",
+                listOf(done(1, "24", 10, "24", 10), done(2, "24", 10, "26", 8), skipped(3, "24", 10)),
+                skipped = true,
+            )
+        val fly = exercise(3, 3, "덤벨 플라이", listOf(skipped(1, "12", 12), skipped(2, "12", 12)), skipped = true)
+        val dips =
             SessionExercise(
-                1,
-                1,
-                42,
-                "벤치프레스",
-                RecordType.WEIGHT_REPS,
-                WeightType.EXTERNAL,
+                4,
+                4,
+                4,
+                "딥스",
+                RecordType.REPS,
+                WeightType.NONE,
                 90,
                 false,
-                listOf("82.5", "82.5", "82.5", "82.5", "80").mapIndexed { index, kg -> done(index + 1, kg, 8) },
+                listOf(SessionSet(1, 1, SetValues(reps = 10), SetValues(reps = 10), SetStatus.COMPLETED, null)),
             )
-        val shoulder =
-            SessionExercise(2, 2, 7, "숄더 프레스", RecordType.WEIGHT_REPS, WeightType.EXTERNAL, 90, false, (1..3).map { done(it, "30", 10) })
-        val pushSession =
+        val session =
             WorkoutSession(
                 clientId = "push",
                 startedAt = Instant.parse("2026-10-27T10:02:00Z"),
-                source = SessionSource(1, "푸시 데이"),
-                startExercises = listOf(bench, shoulder),
-                performedExercises = listOf(bench, shoulder),
+                source = SessionSource(7, "푸시 데이", scheduledDate = LocalDate.parse("2026-10-27")),
+                startExercises = emptyList(),
+                performedExercises = listOf(bench, incline, fly, dips),
                 state = WorkoutSessionState.SAVED,
                 endedAt = Instant.parse("2026-10-27T10:54:00Z"),
             )
-        return WorkoutRecordDetailUiState(isLoading = false, session = pushSession, totalVolumeKg = 8250, newRecordExerciseIds = setOf(42L))
+        return WorkoutRecordDetailUiState(isLoading = false, session = session, totalVolumeKg = 1850, newRecordExerciseIds = setOf(1L))
     }
+
+    private fun exercise(
+        order: Int,
+        id: Long,
+        name: String,
+        sets: List<SessionSet>,
+        skipped: Boolean = false,
+    ) = SessionExercise(order, order, id, name, RecordType.WEIGHT_REPS, WeightType.EXTERNAL, 90, skipped, sets)
 
     private fun done(
         setNo: Int,
+        targetKg: String,
+        targetReps: Int,
         kg: String,
         reps: Int,
-    ) = SessionSet(setNo, setNo, SetValues(BigDecimal(kg), reps), SetValues(BigDecimal(kg), reps), SetStatus.COMPLETED, Instant.EPOCH)
+    ) = SessionSet(
+        setNo,
+        setNo,
+        SetValues(BigDecimal(targetKg), targetReps),
+        SetValues(BigDecimal(kg), reps),
+        SetStatus.COMPLETED,
+        Instant.EPOCH,
+    )
 
-    private fun showRecords(records: List<PersonalRecordResponse>) {
-        show(PersonalRecordRepository { PersonalRecordListResponse(it, "벤치프레스", records) })
-        composeRule.onNodeWithText("벤치프레스").performScrollTo().performClick()
-    }
-
-    private fun show(personal: PersonalRecordRepository) {
-        val vm =
-            WorkoutRecordDetailViewModel(
-                FakeWorkoutRecordRepository(detail = WorkoutRecordDetail.Found(session, totalVolumeKg = 600)),
-                SavedStateHandle(mapOf(WorkoutRecordDetailNavigation.ARG_CLIENT_ID to "record")),
-                personal,
-            )
-        composeRule.setContent {
-            GTheme {
-                WorkoutRecordDetailScreen(
-                    vm.uiState.collectAsState().value,
-                    onExerciseClick = vm::onExerciseClick,
-                    onPersonalRecordsDismiss = vm::onPersonalRecordsDismiss,
-                    onPersonalRecordsRetry = vm::onPersonalRecordsRetry,
-                )
-            }
-        }
-    }
+    private fun skipped(
+        setNo: Int,
+        targetKg: String,
+        targetReps: Int,
+    ) = SessionSet(setNo, setNo, SetValues(BigDecimal(targetKg), targetReps), null, SetStatus.SKIPPED, null)
 }

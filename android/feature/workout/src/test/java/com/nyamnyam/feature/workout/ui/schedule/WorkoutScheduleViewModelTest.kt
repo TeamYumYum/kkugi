@@ -2,15 +2,19 @@ package com.nyamnyam.feature.workout.ui.schedule
 
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.workout.data.FakeRoutineRepository
+import com.nyamnyam.feature.workout.data.FakeWorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.Routine
 import com.nyamnyam.feature.workout.data.model.RoutineExercise
 import com.nyamnyam.feature.workout.data.model.ScheduleStatus
+import com.nyamnyam.feature.workout.data.model.ServerRecordStatus
 import com.nyamnyam.feature.workout.data.model.SessionSource
 import com.nyamnyam.feature.workout.data.model.SetTarget
 import com.nyamnyam.feature.workout.data.model.WeightType
+import com.nyamnyam.feature.workout.data.model.WorkoutRecordList
+import com.nyamnyam.feature.workout.data.model.WorkoutRecordSummary
 import com.nyamnyam.feature.workout.data.model.WorkoutSchedule
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
@@ -36,6 +40,7 @@ import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -80,7 +85,195 @@ class WorkoutScheduleViewModelTest {
         routines: List<Routine> = listOf(upperA),
         sessions: FakeWorkoutSessionRepository = FakeWorkoutSessionRepository(),
         clock: Clock = this@WorkoutScheduleViewModelTest.clock,
-    ) = WorkoutScheduleViewModel(schedules, FakeRoutineRepository(routines.toMutableList()), sessions, clock)
+        records: FakeWorkoutRecordRepository = FakeWorkoutRecordRepository(),
+    ) = WorkoutScheduleViewModel(schedules, FakeRoutineRepository(routines.toMutableList()), sessions, records, clock)
+
+    private fun record(
+        clientId: String,
+        endedAt: String,
+        routineName: String? = null,
+        serverId: Long? = null,
+    ) = WorkoutRecordSummary(
+        clientId = clientId,
+        serverId = serverId,
+        routineName = routineName,
+        startedAt = Instant.parse(endedAt).minusSeconds(1800),
+        endedAt = Instant.parse(endedAt),
+        state = WorkoutSessionState.SAVED,
+        exerciseCount = 3,
+    )
+
+    /**
+     * 시안 W22b 메모: 분홍 점은 그날 한 운동이다. 일정 없이 한 운동은 점과 그날 목록에 더하고, 일정에서 시작한 기록
+     * (예정일이 있거나 이 폰의 일정 세션)은 일정 줄이 이미 "완료"로 보이므로 빼서 두 번 세지 않는다
+     */
+    @Test
+    fun unscheduledRecordsAddDotsAndRows() =
+        runTest {
+            val monday = LocalDate.of(2026, 10, 26)
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(2, 1, monday, false)))
+            val sessions = FakeWorkoutSessionRepository()
+            sessions.finishedScheduleSessions =
+                listOf(session("d", scheduleId = 2, WorkoutSessionState.SAVED, Instant.parse("2026-10-26T02:00:00Z")))
+            val records =
+                FakeWorkoutRecordRepository(
+                    records = { _, _ ->
+                        WorkoutRecordList(
+                            listOf(
+                                // 한국 10월 28일 저녁 자유 운동, 27일 루틴 바로 시작, 26일 일정 세션(이 폰), 25일 다른 기기의 일정 기록
+                                record("free", "2026-10-28T11:00:00Z"),
+                                record("routine", "2026-10-27T11:00:00Z", routineName = "상체 A", serverId = 9),
+                                record("d", "2026-10-26T02:00:00Z", routineName = "상체 A"),
+                                record("other", "2026-10-25T02:00:00Z", routineName = "상체 A", serverId = 8),
+                            ),
+                            ServerRecordStatus.LOADED,
+                        )
+                    },
+                    scheduledDates = mapOf("other" to LocalDate.of(2026, 10, 25)),
+                )
+            val vm = viewModel(schedules, sessions = sessions, records = records)
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(listOf("free"), state.visibleRecords.map { it.clientId })
+            assertEquals(listOf(ScheduleStatus.COMPLETED), state.marks[today])
+            assertEquals(listOf(ScheduleStatus.COMPLETED), state.marks[LocalDate.of(2026, 10, 27)])
+            assertEquals(listOf(ScheduleStatus.COMPLETED), state.marks[monday])
+            assertNull(state.marks[LocalDate.of(2026, 10, 25)])
+
+            // 같은 달의 다른 날짜는 받아 둔 기록으로 보이고 다시 부르지 않는다
+            vm.onDateSelected(LocalDate.of(2026, 10, 27))
+            advanceUntilIdle()
+            assertEquals(
+                listOf("routine" to 9L),
+                vm.uiState.value.visibleRecords
+                    .map { it.clientId to it.serverId },
+            )
+            // 이 달 일정을 다른 달에 한 기록도 찾도록 앞뒤 한 달을 함께 받는다
+            assertEquals(listOf(LocalDate.of(2026, 9, 1) to LocalDate.of(2026, 11, 30)), records.ranges)
+        }
+
+    /**
+     * REQ-WORKOUT-03, 시안 W22b(분홍 점은 그날 한 운동)와 W24. 10월 24일 일정을 26일에 늦게 했으면 분홍 점과 기록 줄은 26일에 있고,
+     * 24일에는 점 없이 일정 줄만 "완료"로 남아 26일에 했다고 적는다. 같은 운동이 두 날에 두 번 보이지 않는다
+     */
+    @Test
+    fun lateScheduleShowsOnPerformedDate() =
+        runTest {
+            val planned = LocalDate.of(2026, 10, 24)
+            val performed = LocalDate.of(2026, 10, 26)
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(2, 1, planned, false)))
+            val sessions = FakeWorkoutSessionRepository()
+            sessions.finishedScheduleSessions =
+                listOf(
+                    session("late", scheduleId = 2, WorkoutSessionState.PENDING_UPLOAD, Instant.parse("2026-10-26T02:00:00Z"))
+                        .copy(source = SessionSource(1, "상체 A", 2, planned)),
+                )
+            // 폰에만 있는 기록이라 기록 Repository는 예정일을 모른다. 이 폰의 일정 세션으로 안다
+            val records =
+                FakeWorkoutRecordRepository(
+                    records = { _, _ ->
+                        WorkoutRecordList(listOf(record("late", "2026-10-26T02:00:00Z", routineName = "상체 A")), ServerRecordStatus.LOADED)
+                    },
+                )
+            val vm = viewModel(schedules, sessions = sessions, records = records)
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.marks[planned])
+            assertEquals(listOf(ScheduleStatus.COMPLETED), vm.uiState.value.marks[performed])
+
+            vm.onDateSelected(performed)
+            advanceUntilIdle()
+            val record =
+                vm.uiState.value.visibleRecords
+                    .single()
+            assertEquals("late" to planned, record.clientId to record.scheduledDate)
+            assertTrue(
+                vm.uiState.value.visibleItems
+                    .isEmpty(),
+            )
+
+            vm.onDateSelected(planned)
+            advanceUntilIdle()
+            val item =
+                vm.uiState.value.visibleItems
+                    .single()
+            assertEquals(ScheduleStatus.COMPLETED, item.status)
+            assertEquals(performed, item.performedOn)
+            assertEquals("late", item.sessionClientId)
+            assertTrue(
+                vm.uiState.value.visibleRecords
+                    .isEmpty(),
+            )
+        }
+
+    /**
+     * 이 폰에 세션이 없는 서버 완료 일정은 서버가 연결한 완료 세션으로 기록을 찾는다. 다음 달에 했어도 앞뒤 달을 받아 실제로 한 날을 알고,
+     * 일정 줄을 누르면 그 기록을 연다. 기록을 찾지 못한 서버 완료 일정은 지금처럼 예정일에 완료 점이다
+     */
+    @Test
+    fun serverCompletedScheduleFindsPerformedDateInNextMonth() =
+        runTest {
+            val planned = LocalDate.of(2026, 10, 30)
+            val performed = LocalDate.of(2026, 11, 2)
+            val unknown = LocalDate.of(2026, 10, 27)
+            val schedules =
+                FakeWorkoutScheduleRepository(
+                    mutableListOf(
+                        WorkoutSchedule(5, 1, planned, completedOnServer = true, completedSessionId = 77),
+                        WorkoutSchedule(6, 1, unknown, completedOnServer = true, completedSessionId = 78),
+                    ),
+                )
+            val records =
+                FakeWorkoutRecordRepository(
+                    records = { from, to ->
+                        val late = record("srv", "2026-11-02T02:00:00Z", routineName = "상체 A", serverId = 77)
+                        WorkoutRecordList(
+                            listOf(late).filter { it.endedAt.atZone(ZoneId.of("Asia/Seoul")).toLocalDate() in from..to },
+                            ServerRecordStatus.LOADED,
+                        )
+                    },
+                    scheduledDates = mapOf("srv" to planned),
+                )
+            val vm = viewModel(schedules, records = records)
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.marks[planned])
+            assertEquals(listOf(ScheduleStatus.COMPLETED), vm.uiState.value.marks[unknown])
+
+            vm.onDateSelected(planned)
+            advanceUntilIdle()
+            val item =
+                vm.uiState.value.visibleItems
+                    .single()
+            assertEquals(performed, item.performedOn)
+            assertEquals("srv" to 77L, item.sessionClientId to item.sessionServerId)
+
+            vm.onNextMonth()
+            vm.onDateSelected(performed)
+            advanceUntilIdle()
+            assertEquals(listOf(ScheduleStatus.COMPLETED), vm.uiState.value.marks[performed])
+            val record =
+                vm.uiState.value.visibleRecords
+                    .single()
+            assertEquals(Triple("srv", 77L, planned), Triple(record.clientId, record.serverId, record.scheduledDate))
+        }
+
+    /** 기록을 읽지 못해도 달력과 일정 목록은 그대로 보이고, 갱신 실패 안내도 띄우지 않는다 */
+    @Test
+    fun recordFailureKeepsCalendar() =
+        runTest {
+            val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(1, 1, today, false)))
+            val records = FakeWorkoutRecordRepository(records = { _, _ -> throw IllegalStateException("db") })
+            val vm = viewModel(schedules, records = records)
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(listOf(1L), state.items.map { it.scheduleId })
+            assertEquals(listOf(ScheduleStatus.PLANNED), state.marks[today])
+            assertTrue(state.visibleRecords.isEmpty())
+            assertFalse(state.refreshFailed)
+        }
 
     /** 리뷰 C. 한국 자정 직전에 연 화면을 자정 뒤에 다시 보면 오늘·받는 기간·미수행 판단이 새 날짜를 따른다 */
     @Test
@@ -175,7 +368,7 @@ class WorkoutScheduleViewModelTest {
 
             val items = vm.uiState.value.items
             assertEquals(listOf(1L, 2L), items.map { it.scheduleId })
-            assertEquals(ScheduleItem(1, "상체 A", 2, 4, ScheduleStatus.PLANNED, null), items[0])
+            assertEquals(ScheduleItem(1, "상체 A", 2, 4, ScheduleStatus.PLANNED, null, routineId = 1), items[0])
             assertEquals(null, items[1].routineName)
             assertTrue(items[0].canStart)
             assertFalse(items[1].canStart)
@@ -211,40 +404,43 @@ class WorkoutScheduleViewModelTest {
             assertFalse(items[1].canStart || items[2].canStart)
         }
 
-    /** T9. 주 이동은 받는 기간 안에서만 되고, 새로고침이 실패하면 안내하고 기존 목록을 둔다 */
+    /** T9(W22b). 달 이동은 받는 기간에 걸친 달까지만 되고, 새로고침이 실패하면 안내하고 기존 목록을 둔다 */
     @Test
-    fun weekNavigationAndRefreshFailure() =
+    fun monthNavigationAndRefreshFailure() =
         runTest {
             val schedules = FakeWorkoutScheduleRepository(mutableListOf(WorkoutSchedule(1, 1, today, false)))
             val vm = viewModel(schedules)
             advanceUntilIdle()
-            assertEquals(LocalDate.of(2026, 10, 26), vm.uiState.value.weekStart)
+            assertEquals(YearMonth.of(2026, 10), vm.uiState.value.month)
+            assertEquals(listOf(ScheduleStatus.PLANNED), vm.uiState.value.marks[today])
 
-            vm.onNextWeek()
+            vm.onNextMonth()
             advanceUntilIdle()
-            assertEquals(LocalDate.of(2026, 11, 2), vm.uiState.value.weekStart)
-            assertEquals(LocalDate.of(2026, 11, 2), vm.uiState.value.selectedDate)
+            assertEquals(YearMonth.of(2026, 11), vm.uiState.value.month)
+            assertEquals(LocalDate.of(2026, 11, 1), vm.uiState.value.selectedDate)
             assertTrue(
                 vm.uiState.value.items
                     .isEmpty(),
             )
 
-            // 기간 시작(09-30)이 든 주까지만 뒤로 간다
-            repeat(10) { vm.onPreviousWeek() }
+            // 기간 시작(09-30)이 든 달까지만 뒤로 간다
+            repeat(10) { vm.onPreviousMonth() }
             advanceUntilIdle()
-            assertEquals(LocalDate.of(2026, 9, 28), vm.uiState.value.weekStart)
+            assertEquals(YearMonth.of(2026, 9), vm.uiState.value.month)
             assertFalse(vm.uiState.value.canGoPrevious)
 
-            // 기간 끝(2027-09-30)이 든 주까지만 앞으로 간다
-            repeat(60) { vm.onNextWeek() }
+            // 기간 끝이 든 달까지만 앞으로 간다
+            repeat(20) { vm.onNextMonth() }
             advanceUntilIdle()
-            assertEquals(LocalDate.of(2027, 9, 27), vm.uiState.value.weekStart)
+            assertEquals(YearMonth.from(vm.uiState.value.window.endInclusive), vm.uiState.value.month)
             assertFalse(vm.uiState.value.canGoNext)
 
+            // 날짜를 고르면 그 달로 돌아온다
             vm.onDateSelected(today)
             schedules.refreshError = IOException("끊김")
             vm.onRefresh()
             advanceUntilIdle()
+            assertEquals(YearMonth.of(2026, 10), vm.uiState.value.month)
             assertTrue(vm.uiState.value.refreshFailed)
             assertEquals(
                 listOf(1L),
@@ -267,6 +463,9 @@ class WorkoutScheduleViewModelTest {
             assertEquals(listOf(RoutineOption(1, "상체 A", 2, 4)), sheet.routines)
 
             vm.onRoutinePicked(1)
+            assertEquals(1L, (vm.uiState.value.sheet as ScheduleSheet.Add).selected)
+            assertTrue(schedules.writes.isEmpty())
+            vm.onAddConfirm()
             advanceUntilIdle()
 
             assertEquals(listOf("create 1 $today"), schedules.writes)
@@ -294,6 +493,7 @@ class WorkoutScheduleViewModelTest {
             assertFalse(vm.uiState.value.canAdd)
             assertNull(vm.uiState.value.sheet)
             vm.onRoutinePicked(1)
+            vm.onAddConfirm()
             advanceUntilIdle()
             assertTrue(schedules.writes.isEmpty())
         }
@@ -308,13 +508,14 @@ class WorkoutScheduleViewModelTest {
             advanceUntilIdle()
 
             startMoving(vm, 1, monday)
-            vm.onDateSelected(today)
-            advanceUntilIdle()
+            vm.onMoveDateSelected(today)
             vm.onMoveConfirm()
             advanceUntilIdle()
 
             assertEquals(listOf("move 1 $today"), schedules.writes)
-            assertNull(vm.uiState.value.moving)
+            assertNull(vm.uiState.value.sheet)
+            vm.onDateSelected(today)
+            advanceUntilIdle()
             assertEquals(
                 listOf(1L),
                 vm.uiState.value.visibleItems
@@ -334,7 +535,11 @@ class WorkoutScheduleViewModelTest {
             assertFalse(vm.uiState.value.canConfirmMove)
             vm.onMoveConfirm()
 
-            vm.onDateSelected(
+            // 원래 날짜, 오늘 이전, 받는 기간 밖은 고르지 못한다(D49)
+            vm.onMoveDateSelected(today)
+            assertFalse(vm.uiState.value.canConfirmMove)
+            vm.onMoveDateSelected(today.minusDays(1))
+            vm.onMoveDateSelected(
                 vm.uiState.value.window.start
                     .minusDays(1),
             )
@@ -345,7 +550,8 @@ class WorkoutScheduleViewModelTest {
             assertTrue(schedules.writes.isEmpty())
             assertEquals(
                 1L,
-                vm.uiState.value.moving
+                (vm.uiState.value.sheet as? ScheduleSheet.Move)
+                    ?.item
                     ?.scheduleId,
             )
         }
@@ -392,17 +598,18 @@ class WorkoutScheduleViewModelTest {
                 vm.onAddClick()
                 advanceUntilIdle()
                 vm.onRoutinePicked(1)
+                vm.onAddConfirm()
                 advanceUntilIdle()
                 // 예약의 연결 오류는 응답만 잃었을 수 있어 따로 안내한다(리뷰 F6)
                 assertEquals(if (notice == ScheduleNotice.OFFLINE) ScheduleNotice.CREATE_UNCONFIRMED else notice, vm.uiState.value.notice)
 
                 vm.onNoticeDismissed()
                 startMoving(vm, 1, today)
-                vm.onDateSelected(today.plusDays(1))
+                vm.onMoveDateSelected(today.plusDays(1))
                 vm.onMoveConfirm()
                 advanceUntilIdle()
                 assertEquals(notice, vm.uiState.value.notice)
-                assertNull(vm.uiState.value.moving)
+                assertNull(vm.uiState.value.sheet)
 
                 vm.onDateSelected(today)
                 advanceUntilIdle()
@@ -449,7 +656,7 @@ class WorkoutScheduleViewModelTest {
             // 옮기기 모드에 들어간 뒤 이 폰에서 시작했다
             startMoving(vm, 3, today)
             sessions.active = session("q", scheduleId = 3, WorkoutSessionState.IN_PROGRESS, null)
-            vm.onDateSelected(today.plusDays(1))
+            vm.onMoveDateSelected(today.plusDays(1))
             vm.onMoveConfirm()
             advanceUntilIdle()
 
@@ -495,7 +702,8 @@ class WorkoutScheduleViewModelTest {
             vm.onAddClick()
             advanceUntilIdle()
             vm.onRoutinePicked(1)
-            vm.onRoutinePicked(1)
+            vm.onAddConfirm()
+            vm.onAddConfirm()
             assertTrue(vm.uiState.value.isSubmitting)
             vm.onScheduleClick(1)
             assertNull(vm.uiState.value.sheet)
@@ -507,7 +715,7 @@ class WorkoutScheduleViewModelTest {
 
             schedules.writeGate = CompletableDeferred()
             startMoving(vm, 1, today)
-            vm.onDateSelected(today.plusDays(1))
+            vm.onMoveDateSelected(today.plusDays(1))
             vm.onMoveConfirm()
             assertFalse(vm.uiState.value.canConfirmMove)
             vm.onMoveConfirm()
@@ -538,11 +746,11 @@ class WorkoutScheduleViewModelTest {
             advanceUntilIdle()
 
             startMoving(vm, 1, today)
-            vm.onDateSelected(today.plusDays(1))
+            vm.onMoveDateSelected(today.plusDays(1))
             vm.onMoveCancel()
             advanceUntilIdle()
 
-            assertNull(vm.uiState.value.moving)
+            assertNull(vm.uiState.value.sheet)
             assertTrue(schedules.writes.isEmpty())
         }
 
@@ -592,6 +800,7 @@ class WorkoutScheduleViewModelTest {
             assertTrue(vm.uiState.value.sheet is ScheduleSheet.Add)
             clock.now = Instant.parse("2026-10-28T15:01:00Z")
             vm.onRoutinePicked(1)
+            vm.onAddConfirm()
             advanceUntilIdle()
 
             assertTrue(schedules.writes.isEmpty())
@@ -601,7 +810,7 @@ class WorkoutScheduleViewModelTest {
             // 새 오늘 기준 기간의 첫날 하루 전(옛 기간의 첫날)으로는 옮기지 않는다
             startMoving(vm, 1, today)
             val oldWindowStart = scheduleWindow(today).start
-            vm.onDateSelected(oldWindowStart)
+            vm.onMoveDateSelected(oldWindowStart)
             clock.now = Instant.parse("2026-10-28T15:02:00Z")
             vm.onMoveConfirm()
             advanceUntilIdle()
@@ -618,7 +827,7 @@ class WorkoutScheduleViewModelTest {
 
             startMoving(vm, 1, today)
             schedules.schedules[0] = WorkoutSchedule(1, 1, today, true)
-            vm.onDateSelected(today.plusDays(1))
+            vm.onMoveDateSelected(today.plusDays(1))
             vm.onMoveConfirm()
             advanceUntilIdle()
             assertEquals(ScheduleNotice.COMPLETED, vm.uiState.value.notice)
@@ -649,6 +858,7 @@ class WorkoutScheduleViewModelTest {
             vm.onAddClick()
             advanceUntilIdle()
             vm.onRoutinePicked(1)
+            vm.onAddConfirm()
             advanceUntilIdle()
             assertEquals(ScheduleNotice.CREATE_UNCONFIRMED, vm.uiState.value.notice)
 
@@ -664,7 +874,7 @@ class WorkoutScheduleViewModelTest {
             )
         }
 
-    /** [date]에서 일정 줄을 눌러 옮기기 모드에 들어간다 */
+    /** [date]에서 일정 줄을 눌러 날짜 옮기기 시트(W25)를 연다 */
     private fun TestScope.startMoving(
         vm: WorkoutScheduleViewModel,
         id: Long,
@@ -676,7 +886,8 @@ class WorkoutScheduleViewModelTest {
         vm.onMoveClick()
         assertEquals(
             id,
-            vm.uiState.value.moving
+            (vm.uiState.value.sheet as? ScheduleSheet.Move)
+                ?.item
                 ?.scheduleId,
         )
     }

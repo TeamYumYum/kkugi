@@ -11,7 +11,6 @@ import com.nyamnyam.feature.workout.data.DefaultWorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.FakeRecordWorkoutService
 import com.nyamnyam.feature.workout.data.FakeWorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutSessionDao
-import com.nyamnyam.feature.workout.data.PersonalRecordRepository
 import com.nyamnyam.feature.workout.data.model.WorkoutRecordDetail
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import kotlinx.coroutines.Dispatchers
@@ -124,7 +123,6 @@ class WorkoutRecordVolumeTest {
                         WorkoutRecordDetailNavigation.ARG_SERVER_ID to 9L,
                     ),
                 ),
-                PersonalRecordRepository { error("사용하지 않는 조회") },
             ).uiState.value
         } finally {
             Dispatchers.resetMain()

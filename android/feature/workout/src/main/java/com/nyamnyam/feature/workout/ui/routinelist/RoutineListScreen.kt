@@ -79,6 +79,9 @@ fun RoutineListScreen(
                                     RoutineListNotice.REFRESH_FAILED -> R.string.routine_list_refresh_failed
                                     RoutineListNotice.GONE -> R.string.routine_list_gone
                                     RoutineListNotice.RECOMMEND_SAVED -> R.string.routine_list_recommend_saved
+                                    RoutineListNotice.DELETED -> R.string.w_routine_deleted
+                                    RoutineListNotice.DELETE_CONNECTION -> R.string.w_routine_delete_offline
+                                    RoutineListNotice.DELETE_FAILED -> R.string.w_routine_delete_failed_other
                                 },
                             ),
                         modifier = Modifier.padding(horizontal = spacing.globalGutter, vertical = spacing.x2),

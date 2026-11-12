@@ -32,15 +32,27 @@ data class FinishWeek(
 enum class FinishWeekState { DONE, MISSED, NONE, CURRENT }
 
 /**
- * "루틴에 반영하기"(D51, S15P31E101-491 결정 7-10). [visible]은 루틴으로 시작했고 완료 세트가 있으며 루틴이 삭제되지 않았을 때다.
- * [enabled]는 반영 중·확인 창·성공 뒤에 거짓이다. [confirming]이면 시작 뒤 바뀐 루틴을 덮어쓸지 묻는다
+ * "루틴에 반영하기"(D51, S15P31E101-491 결정 7-10, 화면 설계 2 W8′·W40-W42). [visible]은 루틴으로 시작했고 완료 세트가 있을 때다.
+ * [enabled]는 반영 중·확인 창·성공 뒤·막힘에 거짓이다. [confirming]이면 시작 뒤 바뀐 루틴을 덮어쓸지 묻는다(W41).
+ *
+ * @property routineName 줄과 시트 문구의 루틴 이름
+ * @property blocked 누를 수 없는 이유. 줄을 회색으로 막고 이유를 줄 안에 적는다(W8′-2·W42)
+ * @property confirmChanges 덮어쓰기 확인 창에 적을 바뀌는 목표
+ * @property applied 반영한 결과. 시트(W40)가 열려 있는 동안만 있다
  */
 data class RoutineApply(
     val visible: Boolean = false,
     val enabled: Boolean = false,
     val confirming: Boolean = false,
     val notice: RoutineApplyNotice? = null,
+    val routineName: String = "",
+    val blocked: RoutineApplyBlock? = null,
+    val confirmChanges: List<RoutineChange> = emptyList(),
+    val applied: RoutineApplyPlan? = null,
 )
+
+/** OFFLINE 연결이 없어 반영할 수 없음(D51), DELETED 운동하는 동안 루틴이 삭제됨(D50) */
+enum class RoutineApplyBlock { OFFLINE, DELETED }
 
 /**
  * APPLIED 반영함, SAME 이미 루틴과 같음, NO_MATCH 대응 종목 없음, GONE 루틴이 삭제됨(D50),
@@ -74,9 +86,11 @@ enum class StreakStatus { WAITING, REFLECTING, SHOWN }
  * @property clientId 뱃지 소비 순번을 보존할 때 쓰는 세션 식별자다.
  * @property newBadges 업로드 성공으로 받은 새 뱃지다. 결과를 아직 받지 않았으면 빈 목록이다.
  * @property newRecords 업로드 성공으로 받은 새 기록이다. 결과를 아직 받지 않았으면 빈 목록이다.
+ * @property totalSets 건너뛴 세트와 종목을 포함한 전체 세트 수. "완료 세트 13 / 17"의 분모다(W8′-1)
  */
 data class FinishResult(
     val routineName: String?,
+    val routineId: Long? = null,
     val startedAt: Instant,
     val endedAt: Instant,
     val elapsed: Duration,
@@ -87,6 +101,7 @@ data class FinishResult(
     val clientId: String = "",
     val newBadges: List<NewBadgeResponse> = emptyList(),
     val newRecords: List<NewRecordResponse> = emptyList(),
+    val totalSets: Int = 0,
 ) {
     val completedSets: Int get() = exercises.sumOf { it.completedSets }
 }

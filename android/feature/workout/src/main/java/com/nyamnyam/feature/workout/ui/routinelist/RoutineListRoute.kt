@@ -6,15 +6,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.designsystem.g.rememberGToastState
+import com.nyamnyam.feature.workout.R
+import com.nyamnyam.feature.workout.ui.routineeditor.datesLabel
+import com.nyamnyam.feature.workout.ui.routineeditor.rememberIsOnline
 import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineRecommendResult
 
 /**
- * 상태를 생명주기에 맞춰 수집해 [RoutineListScreen]에 넘긴다. 편집 화면에서 돌아오면 사본을 다시 읽는다.
+ * 상태를 생명주기에 맞춰 수집해 [GRoutineListScreen]에 넘긴다. 편집 화면에서 돌아오면 사본을 다시 읽는다.
+ * 안내(삭제함, 일정 넣음 등)는 잠깐 보이는 알림으로 띄우고 바로 소비한다. 기기의 연결 상태를 보고 메뉴의 쓰기 동작을 막는다(W19).
  *
  * @param consumeRoutineGone 편집 화면이 "없는 루틴"으로 돌아왔는지 한 번 소비한다. :app이 SavedStateHandle로 연결한다
  * @param consumeRecommendResult 추천 화면이 남긴 결과를 한 번 소비한다(S15P31E101-490)
@@ -51,23 +57,66 @@ fun RoutineListRoute(
             currentOnOpenRecommend(it)
         }
     }
+    val isOnline = rememberIsOnline()
+    val toastState = rememberGToastState()
+    val noticeText = uiState.notice?.let { stringResource(it.message()) }
+    LaunchedEffect(uiState.notice) {
+        if (noticeText != null) {
+            toastState.show(noticeText)
+            viewModel.onNoticeDismissed()
+        }
+    }
+    val scheduledText =
+        uiState.scheduledDates?.let { dates ->
+            stringResource(R.string.w_routine_dates_done, datesLabel(dates) ?: stringResource(R.string.w_routine_dates_count, dates.size))
+        }
+    LaunchedEffect(uiState.scheduledDates) {
+        if (scheduledText != null) {
+            toastState.show(scheduledText)
+            viewModel.onScheduledConsumed()
+        }
+    }
     GTheme {
         GRoutineListScreen(
             uiState = uiState,
-            onBack = onBack,
-            onRefresh = viewModel::onRefresh,
-            onOpenRoutine = onOpenRoutine,
-            onCreateRoutine = onCreateRoutine,
-            onStartRoutine = onStartRoutine,
-            onOpenGoalSheet = viewModel::onOpenGoalSheet,
-            onRetryGoal = viewModel::onRetryGoal,
-            onGoalSelected = viewModel::onGoalSelected,
-            onGoalSave = viewModel::onGoalSave,
-            onGoalSheetDismissed = viewModel::onGoalSheetDismissed,
-            onOpenRecommend = viewModel::onOpenRecommend,
-            onRecommendPromptAccept = viewModel::onRecommendPromptAccepted,
-            onRecommendPromptDismiss = viewModel::onRecommendPromptDismissed,
+            actions =
+                RoutineListActions(
+                    onBack = onBack,
+                    onRefresh = viewModel::onRefresh,
+                    onOpenRoutine = onOpenRoutine,
+                    onCreateRoutine = onCreateRoutine,
+                    onStartRoutine = onStartRoutine,
+                    onOpenRecommend = viewModel::onOpenRecommend,
+                    onGoalSelected = viewModel::onGoalSelected,
+                    onGoalSave = viewModel::onGoalSave,
+                    onGoalSheetDismissed = viewModel::onGoalSheetDismissed,
+                    onRecommendPromptAccept = viewModel::onRecommendPromptAccepted,
+                    onRecommendPromptDismiss = viewModel::onRecommendPromptDismissed,
+                    onOpenMenu = viewModel::onOpenMenu,
+                    onMenuDismissed = viewModel::onMenuDismissed,
+                    onOpenDates = viewModel::onOpenDates,
+                    onDeleteRequested = viewModel::onDeleteRequested,
+                    onDeleteDismissed = viewModel::onDeleteDismissed,
+                    onDeleteConfirmed = viewModel::onDeleteConfirmed,
+                    onToggleDate = viewModel::onToggleDate,
+                    onConfirmDates = viewModel::onConfirmDates,
+                    onDatesDismissed = viewModel::onDatesDismissed,
+                ),
             modifier = modifier,
+            isOnline = isOnline,
+            toastState = toastState,
         )
     }
 }
+
+/** 목록 안내 문구. 잠깐 보이는 알림으로 띄운다 */
+private fun RoutineListNotice.message(): Int =
+    when (this) {
+        RoutineListNotice.CONNECTION -> R.string.routine_list_connection_failed
+        RoutineListNotice.REFRESH_FAILED -> R.string.routine_list_refresh_failed
+        RoutineListNotice.GONE -> R.string.routine_list_gone
+        RoutineListNotice.RECOMMEND_SAVED -> R.string.routine_list_recommend_saved
+        RoutineListNotice.DELETED -> R.string.w_routine_deleted
+        RoutineListNotice.DELETE_CONNECTION -> R.string.w_routine_delete_offline
+        RoutineListNotice.DELETE_FAILED -> R.string.w_routine_delete_failed_other
+    }

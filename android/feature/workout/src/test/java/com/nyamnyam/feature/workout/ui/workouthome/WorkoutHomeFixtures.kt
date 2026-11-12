@@ -88,3 +88,12 @@ internal fun session(
         },
     state = state,
 )
+
+/** 완료한 세트의 시각을 [at]으로 바꾼다 */
+internal fun WorkoutSession.withSetsAt(at: Instant) =
+    copy(
+        performedExercises =
+            performedExercises.map { exercise ->
+                exercise.copy(sets = exercise.sets.map { if (it.completedAt != null) it.copy(completedAt = at) else it })
+            },
+    )

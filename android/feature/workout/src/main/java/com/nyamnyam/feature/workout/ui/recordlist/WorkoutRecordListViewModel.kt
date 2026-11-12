@@ -6,6 +6,7 @@ import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.WorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.model.ServerRecordStatus
 import com.nyamnyam.feature.workout.data.model.WorkoutRecordList
+import com.nyamnyam.feature.workout.data.model.WorkoutRecordPage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -64,7 +65,8 @@ class WorkoutRecordListViewModel internal constructor(
         _uiState.update { it.copy(isLoadingMore = true, moreFailed = false) }
         moreJob =
             viewModelScope.launch {
-                val result = records(from, to)
+                val page = records(from, to)
+                val result = page.list
                 if (result.server != ServerRecordStatus.LOADED) {
                     _uiState.update { it.copy(isLoadingMore = false, moreFailed = true) }
                     return@launch
@@ -74,6 +76,7 @@ class WorkoutRecordListViewModel internal constructor(
                     val known = it.items.mapTo(mutableSetOf()) { item -> item.clientId }
                     it.copy(
                         items = it.items + result.items.filter { record -> record.clientId !in known },
+                        scheduledDates = it.scheduledDates + page.scheduledDates,
                         isLoadingMore = false,
                         canLoadMore = canLoadMore(),
                     )
@@ -97,13 +100,15 @@ class WorkoutRecordListViewModel internal constructor(
         loadJob =
             viewModelScope.launch {
                 val goals = async { goals() }
-                val result = records(from, to)
+                val page = records(from, to)
+                val result = page.list
                 _uiState.update {
                     // 더 읽은 앞 구간(날이 바뀌어 첫 구간에서 빠진 날 포함)은 첫 구간과 겹치지 않으므로 그대로 붙인다
                     val older = it.items.filter { record -> record.endedAt.koreaDate() < from }
                     it.copy(
                         isLoading = false,
                         items = result.items + older,
+                        scheduledDates = it.scheduledDates + page.scheduledDates,
                         server = result.server,
                         canLoadMore = canLoadMore(),
                     )
@@ -115,14 +120,14 @@ class WorkoutRecordListViewModel internal constructor(
     private suspend fun records(
         from: LocalDate,
         to: LocalDate,
-    ): WorkoutRecordList =
+    ): WorkoutRecordPage =
         try {
-            repository.getRecords(from, to)
+            repository.getRecordPage(from, to)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             // 폰 저장소 읽기 실패. 서버 실패와 같이 다시 시도를 보인다
-            WorkoutRecordList(emptyList(), ServerRecordStatus.FAILED)
+            WorkoutRecordPage(WorkoutRecordList(emptyList(), ServerRecordStatus.FAILED))
         }
 
     /** 판정 이력과 이번 주 목표. 둘 다 실패하면 null이라 이전 값을 그대로 둔다 */

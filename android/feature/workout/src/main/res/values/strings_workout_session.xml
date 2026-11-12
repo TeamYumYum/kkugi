@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 운동 진행 화면 시안 2판(W5′·W6′·W28·W30-W32)의 문구. 이전 판 문구는 strings.xml에 있다 -->
+<resources>
+    <!-- 머리줄(W5′-1) -->
+    <string name="session_collapse">운동 화면 접기</string>
+    <string name="session_elapsed_minutes">운동 %1$d분째</string>
+    <string name="session_elapsed_hours">운동 %1$d시간 %2$d분째</string>
+    <string name="session_exercise_list_button">종목 목록</string>
+    <string name="session_set_edit">세트 고치기</string>
+
+    <!-- 끝낸 세트 고치기(W5′-2)와 완료 취소 알림(W5′-3) -->
+    <string name="session_edit_title">%1$d세트 고치기</string>
+    <string name="session_edit_locked">운동을 끝낸 뒤에는 기록을 고칠 수 없어요.</string>
+    <string name="session_edit_save">저장</string>
+    <string name="session_uncompleted_toast">%1$d세트 완료를 취소했어요.</string>
+    <string name="session_uncompleted_rest_toast">%1$d세트 완료를 취소했어요. 진행 중이던 휴식도 멈췄어요.</string>
+
+    <!-- 종목 목록(W5′b) -->
+    <string name="session_list_title">종목 %1$d개</string>
+    <string name="session_done_sets">끝낸 세트 %1$d / %2$d</string>
+    <string name="session_list_progress">%1$d / %2$d세트</string>
+    <string name="session_list_now">지금</string>
+    <string name="session_list_skip">건너뛰기</string>
+    <string name="session_list_unskip">되돌리기</string>
+    <string name="session_list_cancel">운동 취소 · 기록 버리기</string>
+
+    <!-- 건너뛰기(W5′-4) -->
+    <string name="session_skipped_toast">%1$s 종목을 건너뛰었어요.</string>
+
+    <!-- 운동 취소(W28)와 끝낸 세트가 없을 때(W30) -->
+    <string name="session_empty_finish_title">끝낸 세트가 없어 저장되지 않아요</string>
+    <string name="session_empty_finish_message">이대로 끝내면 이 운동은 기록에 남지 않고 취소돼요.</string>
+    <string name="session_empty_finish_confirm">그냥 끝내기</string>
+    <string name="session_cancel_title">운동을 취소할까요?</string>
+    <string name="session_empty_cancel_message">끝낸 세트가 없어 남는 기록이 없어요.</string>
+    <string name="session_discard_message">끝낸 %1$d세트를 포함해 이 운동의 기록이 모두 사라지고 되돌릴 수 없어요. 기록을 남기려면 위의 \"끝내기\"를 눌러 주세요.</string>
+
+    <!-- 휴식(W6′-1·W6′-2) -->
+    <string name="session_rest_extend">+30초</string>
+    <string name="session_rest_undo">방금 끝낸 %1$d세트 완료 취소</string>
+    <string name="session_rest_ended_label">휴식 끝</string>
+    <string name="session_rest_ended_title">휴식이 끝났어요</string>
+    <string name="session_rest_ended_at">%1$s에 끝났어요</string>
+    <string name="session_rest_go_set">%1$d세트 하러 가기</string>
+
+    <!-- 끝내기 전 확인(W31)과 끝난 시각 고치기(W32) -->
+    <string name="session_review_started">%1$s 시작</string>
+    <string name="session_review_status_done">완료</string>
+    <string name="session_review_started_at">시작한 시각</string>
+    <string name="session_review_now">지금</string>
+    <string name="session_review_earlier">앞당기기</string>
+    <string name="session_review_confirm">운동 끝내기 · %1$s</string>
+    <string name="session_duration_hours">%1$d시간</string>
+    <string name="session_duration_hours_minutes">%1$d시간 %2$d분</string>
+    <string name="session_end_time_title">끝난 시각 고치기</string>
+</resources>

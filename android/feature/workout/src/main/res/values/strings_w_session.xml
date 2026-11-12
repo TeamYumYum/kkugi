@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 운동 진행 화면을 시안 2판 그림(W5′·W6′·W26·W28·W30-W32)에 맞춘 문구 -->
+<resources>
+    <!-- 세트 화면 머리(W5′-5·W5′-6) -->
+    <string name="session_exercise_progress_scheduled">%1$d / %2$d 종목 · %3$s 일정</string>
+    <string name="session_record_reps_bodyweight">맨몸 · 횟수만 기록해요</string>
+    <string name="session_record_reps">횟수만 기록해요</string>
+    <string name="session_record_duration">시간으로 기록해요</string>
+
+    <!-- 시간 세트(W5′-6) -->
+    <string name="session_duration_target">목표</string>
+    <string name="session_duration_clock">%1$d:%2$02d</string>
+    <string name="session_duration_timer_hint">타이머는 없어요. 직접 잰 시간을 확인하고 완료를 눌러 주세요.</string>
+    <string name="session_duration_complete">%1$s 했어요 · %2$d세트 완료</string>
+
+    <!-- 빈 운동(W26) -->
+    <string name="session_empty_title">어떤 운동부터 할까요?</string>
+    <string name="session_empty_body">종목을 추가하면 바로 세트를 기록할 수 있어요</string>
+    <string name="session_empty_offline">처음 한 번은 인터넷 연결이 필요해요</string>
+
+    <!-- 끝낸 세트 고치기(W5′-2) -->
+    <string name="session_edit_subtitle">끝낸 세트 · 고친 값은 이 세트에만 적용돼요</string>
+
+    <!-- 종목 건너뛰기 확인(W5′-4). 종목 이름의 받침에 따라 조사를 고른다 -->
+    <string name="session_skip_ask_final">%1$s을 건너뛸까요?</string>
+    <string name="session_skip_ask">%1$s를 건너뛸까요?</string>
+    <string name="session_skip_body">끝낸 %1$d세트는 기록에 남고, 남은 %2$d세트만 건너뛰어요.</string>
+    <string name="session_skip_body_next_final">끝낸 %1$d세트는 기록에 남고, 남은 %2$d세트만 건너뛰어요. 다음은 %3$s이에요.</string>
+    <string name="session_skip_body_next">끝낸 %1$d세트는 기록에 남고, 남은 %2$d세트만 건너뛰어요. 다음은 %3$s예요.</string>
+    <string name="session_skip_dismiss">취소</string>
+
+    <!-- 휴식 끝(W6′-2) -->
+    <string name="session_rest_ended_closed">앱을 닫아 둔 사이에 휴식이 끝났어요.</string>
+    <string name="session_rest_ended_vibrated">끝날 때 진동으로 알려 드렸어요.</string>
+
+    <!-- 끝내기 전 확인(W31) -->
+    <string name="session_nav_back">뒤로</string>
+    <string name="session_review_done_label">끝낸 세트</string>
+    <string name="session_review_done_total">" / %1$d"</string>
+    <string name="session_review_compact_weight">%1$s%2$s×%3$d</string>
+    <string name="session_review_skipped_sets">%1$d세트 건너뜀</string>
+    <!-- W31 아직 하지 않은 세트·종목. 회원이 건너뛴 것("건너뜀")과 구별한다 -->
+    <string name="session_review_pending_sets">%1$d세트 남음</string>
+    <string name="session_review_status_not_done">안 함</string>
+    <string name="session_review_target_sets">목표 %1$d세트</string>
+    <string name="session_review_hint">줄을 누르면 세트를 고칠 수 있어요. 끝낸 뒤에는 고칠 수 없어요.</string>
+    <string name="session_review_expand">세트 펼치기</string>
+    <string name="session_review_collapse">세트 접기</string>
+
+    <!-- 끝난 시각 고치기(W32) -->
+    <string name="session_end_time_range_last">%1$s(마지막 세트) ~ %2$s(지금) 사이로 골라요</string>
+    <string name="session_end_time_range_start">%1$s(시작) ~ %2$s(지금) 사이로 골라요</string>
+    <string name="session_end_time_before_last">마지막 세트를 끝낸 %1$s보다 이를 수 없어요</string>
+    <string name="session_end_time_before_start">시작한 %1$s보다 이를 수 없어요</string>
+    <string name="session_end_time_apply">%1$s로 끝내기</string>
+    <string name="session_end_time_am">오전</string>
+    <string name="session_end_time_pm">오후</string>
+    <string name="session_end_time_period_label">오전 오후</string>
+    <string name="session_end_time_hour_label">시</string>
+    <string name="session_end_time_minute_label">분</string>
+
+    <!-- 세트 값 키패드(W5′-1 메모: 휠 가운데 숫자를 눌러 직접 입력) -->
+    <string name="session_keypad_title">%1$d세트 %2$s</string>
+    <string name="session_keypad_open">%1$s 직접 입력</string>
+    <string name="session_keypad_apply">적용</string>
+    <string name="session_keypad_cancel">취소</string>
+    <string name="session_keypad_delete">한 글자 지우기</string>
+    <string name="session_keypad_weight_hint">0~1,000kg · 소수 둘째 자리까지</string>
+    <string name="session_keypad_reps_hint">1~999회</string>
+    <string name="session_keypad_duration_hint">1~86,400초</string>
+    <string name="session_keypad_weight_error">0kg부터 1,000kg까지, 소수 둘째 자리까지 적을 수 있어요</string>
+    <string name="session_keypad_reps_error">1회부터 999회까지 적을 수 있어요</string>
+    <string name="session_keypad_duration_error">1초부터 86,400초까지 적을 수 있어요</string>
+</resources>

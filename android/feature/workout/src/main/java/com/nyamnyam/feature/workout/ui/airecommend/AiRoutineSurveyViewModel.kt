@@ -34,7 +34,14 @@ class AiRoutineSurveyViewModel
         private val savedStateHandle: SavedStateHandle,
         private val repository: AiRoutineRecommendationRepository,
     ) : ViewModel() {
-        private val _uiState = MutableStateFlow(AiRoutineSurveyUiState(input = restore() ?: initialInput()))
+        private val _uiState =
+            MutableStateFlow(
+                AiRoutineSurveyUiState(
+                    input = restore() ?: initialInput(),
+                    weeklyTimes = savedStateHandle.get<Int>(AiRoutineSurveyNavigation.ARG_TIMES_PER_WEEK)?.coerceIn(MIN_TIMES, MAX_TIMES),
+                    profileGoal = profileGoal(),
+                ),
+            )
         val uiState: StateFlow<AiRoutineSurveyUiState> = _uiState.asStateFlow()
 
         init {
@@ -72,6 +79,9 @@ class AiRoutineSurveyViewModel
         fun onDiscomfortToggled(area: DiscomfortArea) =
             edit { it.copy(discomfort = if (area in it.discomfort) it.discomfort - area else it.discomfort + area) }
 
+        /** "없음". 고른 곳과 직접 입력을 모두 푼다 */
+        fun onDiscomfortCleared() = edit { it.copy(discomfort = emptySet(), discomfortNote = "") }
+
         fun onDiscomfortNoteChanged(note: String) = edit { it.copy(discomfortNote = note.take(NOTE_MAX)) }
 
         fun onSessionLengthSelected(length: SessionLength) = edit { it.copy(sessionLength = length) }
@@ -103,6 +113,11 @@ class AiRoutineSurveyViewModel
         }
 
         fun onResultOpened() = _uiState.update { it.copy(openRecommendationId = null) }
+
+        /** 실패 화면(시안 W51)에서 뒤로 가면 설문으로 돌아간다. 입력은 그대로다 */
+        fun onFailureDismissed() {
+            if (_uiState.value.phase == SurveyPhase.FAILED) _uiState.update { it.copy(phase = SurveyPhase.EDITING) }
+        }
 
         /**
          * 이전 요청의 결과를 먼저 찾고, 없을 때만 새로 보낸다. 보내기 직전의 사용 현황으로 알던 추천 ID를 남겨
@@ -242,14 +257,17 @@ class AiRoutineSurveyViewModel
                 timesPerWeek =
                     (savedStateHandle.get<Int>(AiRoutineSurveyNavigation.ARG_TIMES_PER_WEEK) ?: DEFAULT_TIMES)
                         .coerceIn(MIN_TIMES, MAX_TIMES),
-                goal =
-                    when (savedStateHandle.get<String>(AiRoutineSurveyNavigation.ARG_HEALTH_GOAL).toEnum<HealthGoal>()) {
-                        HealthGoal.LOSE -> AiGoal.WEIGHT_LOSS
-                        HealthGoal.GAIN -> AiGoal.STRENGTH
-                        HealthGoal.MAINTAIN -> AiGoal.HEALTH
-                        null -> null
-                    },
+                goal = profileGoal(),
             )
+
+        /** 건강 목표를 설문 목표로 옮긴다. 감량은 체중 감량, 증량은 근력 키우기, 유지는 건강 유지다(REQ-WORKOUT-01) */
+        private fun profileGoal(): AiGoal? =
+            when (savedStateHandle.get<String>(AiRoutineSurveyNavigation.ARG_HEALTH_GOAL).toEnum<HealthGoal>()) {
+                HealthGoal.LOSE -> AiGoal.WEIGHT_LOSS
+                HealthGoal.GAIN -> AiGoal.STRENGTH
+                HealthGoal.MAINTAIN -> AiGoal.HEALTH
+                null -> null
+            }
 
         private companion object {
             const val MIN_TIMES = 1

@@ -1,14 +1,15 @@
 package com.nyamnyam.feature.workout.ui.routineeditor
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.DraftError
@@ -39,7 +40,7 @@ class RoutineEditorScreenTest {
     fun startButtonHiddenWithoutCallback() {
         setEditor(state(routineId = 5), onStartRoutine = null)
 
-        composeRule.onAllNodesWithText("이 루틴으로 시작").assertCountEquals(0)
+        composeRule.onAllNodesWithText("바로 시작").assertCountEquals(0)
     }
 
     @Test
@@ -47,7 +48,7 @@ class RoutineEditorScreenTest {
         var started: Long? = null
         setEditor(state(routineId = 5), onStartRoutine = { started = it })
 
-        composeRule.onNodeWithText("이 루틴으로 시작").performClick()
+        composeRule.onNodeWithText("바로 시작").performClick()
 
         assertEquals(5L, started)
     }
@@ -56,18 +57,18 @@ class RoutineEditorScreenTest {
     fun startButtonHiddenForNewRoutine() {
         setEditor(state(routineId = null), onStartRoutine = {})
 
-        composeRule.onAllNodesWithText("이 루틴으로 시작").assertCountEquals(0)
+        composeRule.onAllNodesWithText("바로 시작").assertCountEquals(0)
     }
 
-    /** 리뷰 C. 중량 의미는 종목 상세의 단위로 구분한다 */
+    /** 리뷰 C. 중량 의미는 세트 목표 화면(W21)의 무게 칸 이름으로 구분한다(W21-2 메모의 "추가 무게") */
     @Test
-    fun externalWeightShowsPlainUnit() = assertWeightUnit(WeightType.EXTERNAL, "kg")
+    fun externalWeightShowsPlainUnit() = assertWeightUnit(WeightType.EXTERNAL, "무게")
 
     @Test
-    fun additionalWeightShowsAdditionalUnit() = assertWeightUnit(WeightType.ADDITIONAL, "추가 kg")
+    fun additionalWeightShowsAdditionalUnit() = assertWeightUnit(WeightType.ADDITIONAL, "추가 무게")
 
     @Test
-    fun assistanceWeightShowsAssistanceUnit() = assertWeightUnit(WeightType.ASSISTANCE, "보조 kg")
+    fun assistanceWeightShowsAssistanceUnit() = assertWeightUnit(WeightType.ASSISTANCE, "보조 무게")
 
     /** 플랜 S15P31E101-491 T25. "최근 기록 불러오기"가 콜백을 한 번 부른다 */
     @Test
@@ -75,12 +76,13 @@ class RoutineEditorScreenTest {
         var loaded = 0
         setEditor(state(routineId = 5), onStartRoutine = null, onLoadRecent = { loaded++ })
 
-        composeRule.onNodeWithText("최근 기록 불러오기").performClick()
+        // 아래 단추 줄이 화면 위에 겹쳐 있어 누르기 대신 의미 동작으로 부른다
+        composeRule.onNodeWithText("최근 기록 불러오기").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals(1, loaded)
     }
 
-    /** 플랜 S15P31E101-645 T7. 번호 붙은 종목과 요약, 예상 시간을 보이고 반복 요일·루틴 단위 휴식은 숨긴다 */
+    /** 플랜 S15P31E101-645 T7. 번호 붙은 종목과 요약, 종목마다 휴식을 보이고 반복 요일·루틴 단위 휴식·예상 시간은 숨긴다(W3′-1) */
     @Test
     fun listShowsNumberedExercisesAndEstimate() {
         val exercises =
@@ -90,18 +92,16 @@ class RoutineEditorScreenTest {
             )
         setEditor(state(routineId = 5, exercises = exercises), onStartRoutine = null)
 
-        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("02"))
         composeRule.onNodeWithText("01").assertExists()
         composeRule.onNodeWithText("02").assertExists()
         composeRule.onNodeWithText("바벨 벤치프레스").assertExists()
-        composeRule.onNodeWithText("3세트 · 60kg × 8회").assertExists()
+        composeRule.onNodeWithText("3세트 · 60kg × 8").assertExists()
         composeRule.onNodeWithText("1세트 · 45초").assertExists()
-        composeRule.onNodeWithText("예상 시간").assertExists()
-        // 3 × (40 + 90) + 1 × (40 + 30) = 460초 → 7.7분 → 10분
-        composeRule.onNodeWithText("약 10분").assertExists()
+        composeRule.onNodeWithText("1분 30초").assertExists()
+        composeRule.onNodeWithText("30초").assertExists()
+        composeRule.onNodeWithText("예상 시간").assertDoesNotExist()
         composeRule.onNodeWithText("반복 요일").assertDoesNotExist()
         composeRule.onNodeWithText("세트 사이 휴식").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("세트 사이 휴식").assertDoesNotExist()
     }
 
     /** 플랜 S15P31E101-645 T8. 종목 줄을 누르면 그 순번으로 상세를 연다 */
@@ -110,20 +110,18 @@ class RoutineEditorScreenTest {
         val opened = mutableListOf<Int>()
         setEditor(state(routineId = 5), onStartRoutine = null, onOpenExercise = { opened += it })
 
-        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("바벨 벤치프레스"))
-        composeRule.onNodeWithText("바벨 벤치프레스").performClick()
+        composeRule.onNodeWithText("바벨 벤치프레스").performScrollTo().performClick()
 
         assertEquals(listOf(0), opened)
     }
 
-    /** 플랜 S15P31E101-645 T15(리뷰 F4). 오류가 있는 종목은 목록 줄에 단서를 보이고, 상세에서는 그 칸의 오류 문구를 보인다 */
+    /** 플랜 S15P31E101-645 T15(리뷰 F4). 오류가 있는 종목은 줄 아래에 빨간 이유를 적고(W3′-2 메모), 세트 목표 화면에서는 그 칸의 오류 문구를 보인다 */
     @Test
     fun exerciseErrorShowsInListRow() {
         setEditor(state(routineId = 5).copy(errors = listOf(DraftError(DraftField.REPS, 0, 0))), onStartRoutine = null)
 
-        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("입력을 확인해 주세요"))
-        composeRule.onNodeWithText("입력을 확인해 주세요").assertExists()
-        composeRule.onNodeWithText("1세트 · 60kg × 8회").assertDoesNotExist()
+        composeRule.onNodeWithText("1세트: 1부터 999회 사이 정수예요.").assertExists()
+        composeRule.onNodeWithText("1세트 · 60kg × 8").assertExists()
     }
 
     @Test
@@ -133,18 +131,44 @@ class RoutineEditorScreenTest {
             onStartRoutine = null,
         )
 
-        composeRule.onNodeWithText("1부터 999회 사이 정수예요.").assertExists()
-        composeRule.onNodeWithText("0부터 1000kg, 소수 둘째 자리까지예요.").assertDoesNotExist()
+        composeRule.onNodeWithText("1세트: 1부터 999회 사이 정수예요.").assertExists()
+        composeRule.onNodeWithText("1세트: 0부터 1000kg, 소수 둘째 자리까지예요.").assertDoesNotExist()
     }
 
-    /** 플랜 S15P31E101-645 T16(리뷰 F6). 종목은 있는데 세트가 없으면 세트를 더하라고 안내한다 */
+    /** 새 루틴 만들기(빈 루틴 편집). 제목은 "새 루틴", 삭제가 없고 일정은 저장한 뒤 넣는다 */
     @Test
-    fun estimateAsksForSetsWhenExerciseHasNone() {
-        val empty = RoutineExerciseDraft(51, 42, RecordType.WEIGHT_REPS, WeightType.EXTERNAL, "90", emptyList())
-        setEditor(state(routineId = 5, exercises = listOf(empty)), onStartRoutine = null)
+    fun newRoutineShowsEmptyEditor() {
+        setEditor(state(routineId = null, exercises = emptyList()).copy(draft = RoutineDraft()), onStartRoutine = {})
 
-        composeRule.onNodeWithText("세트를 추가하면 계산해요").assertExists()
-        composeRule.onNodeWithText("종목을 추가하면 계산해요").assertDoesNotExist()
+        composeRule.onNodeWithText("새 루틴").assertExists()
+        composeRule.onNodeWithText("삭제").assertDoesNotExist()
+        composeRule.onNodeWithText("저장한 뒤 넣을 수 있어요").assertExists()
+        composeRule.onNodeWithText("아래에서 운동을 찾아 종목을 추가해 주세요").assertExists()
+        composeRule.onNodeWithText("최근 기록 불러오기").assertDoesNotExist()
+        composeRule.onNodeWithText("저장하기").assertExists()
+    }
+
+    /** W3′-3. 연결이 없으면 띠로 알리고 저장·삭제를 막는다. 시작은 남는다 */
+    @Test
+    fun offlineBlocksEditingButKeepsStart() {
+        var started: Long? = null
+        setEditor(state(routineId = 5), onStartRoutine = { started = it }, isOnline = false)
+
+        composeRule.onNodeWithText("인터넷에 연결되지 않았어요", substring = true).assertExists()
+        composeRule.onNodeWithText("연결되면 저장").assertIsNotEnabled()
+        composeRule.onNodeWithText("삭제").assertIsNotEnabled()
+        composeRule.onNodeWithText("바로 시작").performClick()
+        assertEquals(5L, started)
+    }
+
+    /** W3′-2. 연결 문제로 저장하지 못하면 알림을 띄우고 단추가 "다시 저장하기"가 된다 */
+    @Test
+    fun saveFailureShowsRetry() {
+        setEditor(state(routineId = 5).copy(notice = RoutineEditorNotice.CONNECTION), onStartRoutine = null)
+
+        composeRule.onNodeWithText("저장하지 못했어요").assertExists()
+        composeRule.onNodeWithText("연결이 불안정해요. 고친 내용은 이 화면에 그대로 있어요.").assertExists()
+        composeRule.onNodeWithText("다시 저장하기").assertIsEnabled()
     }
 
     private fun assertWeightUnit(
@@ -156,7 +180,7 @@ class RoutineEditorScreenTest {
             onStartRoutine = null,
         )
 
-        composeRule.onNodeWithContentDescription("세트 사이 휴식").assertExists()
+        composeRule.onNodeWithText("세트 사이 휴식").assertExists()
         composeRule.onAllNodesWithText(unit, useUnmergedTree = true).assertCountEquals(1)
     }
 
@@ -165,6 +189,7 @@ class RoutineEditorScreenTest {
         onStartRoutine: ((Long) -> Unit)?,
         onLoadRecent: () -> Unit = {},
         onOpenExercise: (Int) -> Unit = {},
+        isOnline: Boolean = true,
     ) {
         composeRule.setContent {
             GTheme {
@@ -187,6 +212,7 @@ class RoutineEditorScreenTest {
                     onStartRoutine = onStartRoutine,
                     onLoadRecent = onLoadRecent,
                     onOpenExercise = onOpenExercise,
+                    isOnline = isOnline,
                 )
             }
         }

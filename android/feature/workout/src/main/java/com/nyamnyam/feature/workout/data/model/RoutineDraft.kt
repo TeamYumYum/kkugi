@@ -152,7 +152,7 @@ fun RoutineDraft.toRequest(): RoutineSaveRequest =
             },
     )
 
-/** 사본의 루틴을 편집 입력으로 바꾼다. 중량은 지수 표기 없이 적는다 */
+/** 사본의 루틴을 편집 입력으로 바꾼다. 중량은 지수 표기와 뒤의 0 없이 적는다(서버의 60.00은 60) */
 fun Routine.toDraft(): RoutineDraft =
     RoutineDraft(
         name = name,
@@ -167,7 +167,11 @@ fun Routine.toDraft(): RoutineDraft =
                     targets =
                         exercise.targets.map { target ->
                             SetTargetDraft(
-                                weightKg = target.weightKg?.toPlainString().orEmpty(),
+                                weightKg =
+                                    target.weightKg
+                                        ?.stripTrailingZeros()
+                                        ?.toPlainString()
+                                        .orEmpty(),
                                 reps = target.reps?.toString().orEmpty(),
                                 durationSeconds = target.durationSeconds?.toString().orEmpty(),
                             )
@@ -193,7 +197,13 @@ fun RoutineExerciseDraft.applyRecord(
     val (matched, unmatched) = completed.partition { setKey(it) in 1..targets.size }
     val weightOf = { set: SessionSet, target: SetTargetDraft ->
         val weight = set.actual?.weightKg
-        if (recordType == RecordType.WEIGHT_REPS && weight != null) target.copy(weightKg = weight.toPlainString()) else target
+        if (recordType == RecordType.WEIGHT_REPS &&
+            weight != null
+        ) {
+            target.copy(weightKg = weight.stripTrailingZeros().toPlainString())
+        } else {
+            target
+        }
     }
     val updated = targets.toMutableList()
     matched.forEach { set -> setKey(set)?.let { updated[it - 1] = weightOf(set, updated[it - 1]) } }

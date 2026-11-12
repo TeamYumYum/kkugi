@@ -78,6 +78,9 @@ import com.nyamnyam.feature.workout.ui.airecommend.AiRoutineSurveyNavigation
 import com.nyamnyam.feature.workout.ui.airecommend.AiRoutineSurveyRoute
 import com.nyamnyam.feature.workout.ui.exercisesearch.ExerciseSearchNavigation
 import com.nyamnyam.feature.workout.ui.exercisesearch.ExerciseSearchRoute
+import com.nyamnyam.feature.workout.ui.exercisestats.ExercisePickRoute
+import com.nyamnyam.feature.workout.ui.exercisestats.ExerciseStatsNavigation
+import com.nyamnyam.feature.workout.ui.exercisestats.ExerciseStatsRoute
 import com.nyamnyam.feature.workout.ui.recorddetail.WorkoutRecordDetailNavigation
 import com.nyamnyam.feature.workout.ui.recorddetail.WorkoutRecordDetailRoute
 import com.nyamnyam.feature.workout.ui.recordlist.WorkoutRecordListNavigation
@@ -97,6 +100,8 @@ import com.nyamnyam.feature.workout.ui.workoutfinish.WorkoutFinishRoute
 import com.nyamnyam.feature.workout.ui.workouthome.WorkoutHomeRoute
 import com.nyamnyam.feature.workout.ui.workoutsession.WorkoutSessionNavigation
 import com.nyamnyam.feature.workout.ui.workoutsession.WorkoutSessionRoute
+import com.nyamnyam.feature.workout.ui.workoutstart.WorkoutStartNavigation
+import com.nyamnyam.feature.workout.ui.workoutstart.WorkoutStartRoute
 
 /**
  * 폰 내비게이션 그래프. ADR-05: 화면 간 이동은 :app이 맡고, feature 사이에는 의존이 없다.
@@ -389,15 +394,18 @@ private fun NyamNavGraph(
             )
         }
         composable(route = "workout-home") { entry ->
-            // 운동 탭(시안 G W1·W14, S15P31E101-641). 달력은 운동 기록, 오늘 구역 링크와 이번 주 타일은 날짜별 일정, "루틴 N개"는 루틴 목록으로 간다
+            // 운동 탭(시안 W1′·W14·W17·W29). 달력과 이번 주 타일은 한 달 일정(W22b), "내 루틴 전체 보기"는 내 루틴,
+            // 오늘 일정이 있는 날의 "다른 운동으로 시작"은 운동 시작 화면으로 간다. W29의 끝내기·버리기는 운동 화면의 확인으로 연다.
+            // W27에서 고른 새 운동은 이 항목에 남아 있다가 운동 탭으로 돌아왔을 때 진행 중 운동이 없으면 시작한다
             WorkoutHomeRoute(
                 onOpenRoutines = { navController.navigateFrom(entry, RoutineListNavigation.ROUTE) },
                 onOpenSchedule = { navController.navigateFrom(entry, WorkoutScheduleNavigation.ROUTE) },
+                onOpenStart = { navController.navigateFrom(entry, WorkoutStartNavigation.ROUTE) },
+                onStartRoutine = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForRoutine(id)) },
                 onStartFree = { navController.navigateFrom(entry, WorkoutSessionNavigation.FREE_ROUTE) },
                 onResumeSession = { navController.navigateFrom(entry, WorkoutSessionNavigation.RESUME_ROUTE) },
                 onFinishSession = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.finishRoute(id)) },
                 onCancelSession = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.cancelRoute(id)) },
-                onOpenRecords = { navController.navigateFrom(entry, WorkoutRecordListNavigation.ROUTE) },
                 onCreateRoutine = { navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(null)) },
                 onOpenRoutine = { id -> navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(id)) },
                 onStartSchedule = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForSchedule(id)) },
@@ -406,6 +414,45 @@ private fun NyamNavGraph(
                     entry.savedStateHandle.remove<String>(RoutineRecommendNavigation.RESULT_KEY)?.let { name ->
                         RoutineRecommendResult.entries.find { it.name == name }
                     }
+                },
+                consumePendingStart = {
+                    com.nyamnyam.feature.workout.ui.workoutstart.PendingStart.decode(
+                        entry.savedStateHandle.remove<String>(WorkoutStartNavigation.PENDING_START_KEY),
+                    )
+                },
+            )
+        }
+        // 운동 시작: 오늘 일정, 저장한 루틴, 빈 운동 중에서 고른다. 운동을 시작하거나 진행 중 운동으로 돌아가면 이 화면을 백스택에서 빼서
+        // 운동 화면에서 뒤로 가면 운동 탭으로 돌아온다. 루틴 만들기는 이 화면 위에 열어 저장하고 돌아오면 목록에 바로 보인다.
+        // W27 "저장하고/버리고 … 시작"은 새 운동을 운동 탭 항목에 남기고 진행 중 운동의 끝내기·취소 확인을 연다
+        composable(route = WorkoutStartNavigation.ROUTE) { entry ->
+            val openSession = { route: String ->
+                if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                    navController.navigate(route) {
+                        popUpTo(WorkoutStartNavigation.ROUTE) { inclusive = true }
+                    }
+                }
+            }
+            WorkoutStartRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onStartRoutine = { id -> openSession(WorkoutSessionNavigation.routeForRoutine(id)) },
+                onStartSchedule = { id -> openSession(WorkoutSessionNavigation.routeForSchedule(id)) },
+                onStartFree = { openSession(WorkoutSessionNavigation.FREE_ROUTE) },
+                onCreateRoutine = { navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(null)) },
+                onResumeSession = { openSession(WorkoutSessionNavigation.RESUME_ROUTE) },
+                onSaveAndStart = { clientId, next ->
+                    runCatching { navController.getBackStackEntry("workout-home") }
+                        .getOrNull()
+                        ?.savedStateHandle
+                        ?.set(WorkoutStartNavigation.PENDING_START_KEY, next.encode())
+                    openSession(WorkoutSessionNavigation.finishRoute(clientId))
+                },
+                onDiscardAndStart = { clientId, next ->
+                    runCatching { navController.getBackStackEntry("workout-home") }
+                        .getOrNull()
+                        ?.savedStateHandle
+                        ?.set(WorkoutStartNavigation.PENDING_START_KEY, next.encode())
+                    openSession(WorkoutSessionNavigation.cancelRoute(clientId))
                 },
             )
         }
@@ -416,6 +463,8 @@ private fun NyamNavGraph(
                 onOpenRecord = { record ->
                     navController.navigateFrom(entry, WorkoutRecordDetailNavigation.route(record.clientId, record.serverId))
                 },
+                // 위 오른쪽 "운동별"은 운동 고르기(W53)로 간다(화면 설계 2 W10′a)
+                onOpenExerciseStats = { navController.navigateFrom(entry, ExerciseStatsNavigation.PICK_ROUTE) },
             )
         }
         composable(
@@ -429,16 +478,59 @@ private fun NyamNavGraph(
                     },
                 ),
         ) { entry ->
-            WorkoutRecordDetailRoute(onBack = { navController.popBackStackFrom(entry) })
+            WorkoutRecordDetailRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                // 종목 이름 줄은 그 운동의 변화와 PR(W54·W57)로, 맨 아래 "{루틴} 편집하기"는 루틴 편집(W3)으로 간다(화면 설계 2 W9′)
+                onOpenExercise = { id -> navController.navigateFrom(entry, ExerciseStatsNavigation.route(id)) },
+                onOpenRoutine = { id -> navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(id)) },
+            )
         }
-        // 날짜별 일정과 늦은 시작(REQ-WORKOUT-03, S15P31E101-119). 진행 중 일정은 이어 하기·끝내기·취소 중에 고른다(D48, S15P31E101-365)
+        // 운동별 기록(REQ-WORKOUT-29·31, 화면 설계 2 W53-W57). 고르기에서 운동 하나의 변화와 현재 PR로, 날짜·PR 줄에서 기록 상세로 간다
+        composable(route = ExerciseStatsNavigation.PICK_ROUTE) { entry ->
+            ExercisePickRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onOpenExercise = { id -> navController.navigateFrom(entry, ExerciseStatsNavigation.route(id)) },
+            )
+        }
+        composable(
+            route = ExerciseStatsNavigation.ROUTE,
+            arguments = listOf(navArgument(ExerciseStatsNavigation.ARG_EXERCISE_ID) { type = NavType.LongType }),
+        ) { entry ->
+            ExerciseStatsRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onOpenRecord = { clientId, serverId ->
+                    navController.navigateFrom(entry, WorkoutRecordDetailNavigation.route(clientId, serverId))
+                },
+            )
+        }
+        // 한 달 일정(시안 W22b·W23·W24·W25, REQ-WORKOUT-03, S15P31E101-119). 오른쪽 위 "기록 목록"은 운동 기록 목록으로 간다.
+        // 진행 중 일정은 이어 하기·끝내기·취소 중에 고른다(D48, S15P31E101-365). W27은 운동 시작 화면과 같은 방식으로 새 일정을 남긴다
         composable(route = WorkoutScheduleNavigation.ROUTE) { entry ->
+            val keepNext = { next: String ->
+                runCatching { navController.getBackStackEntry("workout-home") }
+                    .getOrNull()
+                    ?.savedStateHandle
+                    ?.set(WorkoutStartNavigation.PENDING_START_KEY, next)
+            }
             WorkoutScheduleRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onStartSchedule = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForSchedule(id)) },
                 onResumeSession = { navController.navigateFrom(entry, WorkoutSessionNavigation.RESUME_ROUTE) },
                 onFinishSession = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.finishRoute(id)) },
                 onCancelSession = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.cancelRoute(id)) },
+                onOpenRecords = { navController.navigateFrom(entry, WorkoutRecordListNavigation.ROUTE) },
+                onOpenRecord = { clientId, serverId ->
+                    navController.navigateFrom(entry, WorkoutRecordDetailNavigation.route(clientId, serverId))
+                },
+                onCreateRoutine = { navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(null)) },
+                onSaveAndStart = { clientId, next ->
+                    keepNext(next.encode())
+                    navController.navigateFrom(entry, WorkoutSessionNavigation.finishRoute(clientId))
+                },
+                onDiscardAndStart = { clientId, next ->
+                    keepNext(next.encode())
+                    navController.navigateFrom(entry, WorkoutSessionNavigation.cancelRoute(clientId))
+                },
             )
         }
         // 루틴 목록과 편집(REQ-WORKOUT-02, S15P31E101-114). 편집에서 종목 추가는 검색 화면으로 가고 결과를 편집 항목에 돌려받는다
@@ -458,16 +550,28 @@ private fun NyamNavGraph(
                 },
             )
         }
-        // 루틴 추천(REQ-WORKOUT-32, S15P31E101-490). 운동 바꾸기는 검색 화면을 처음 부위·부위 고정과 함께 열고 결과를 이 항목에 돌려받는다.
-        // 끝나면 결과를 내 루틴 항목에 남기고 돌아간다. "직접 루틴 만들기"는 이 화면을 빼고 새 루틴 편집을 연다
+        // 루틴 추천(REQ-WORKOUT-32, S15P31E101-490, 시안 W43~W47). 운동 바꾸기는 검색 화면을 처음 부위·부위 고정과 함께 열고 결과를 이 항목에 돌려받는다.
+        // 저장 뒤 화면(W46)에서 뒤로 가면 결과를 연 화면에 남기고 돌아간다. "내 루틴 보기"는 연 화면이 내 루틴이 아니면 내 루틴을 새로 연다.
+        // "세부 설정"은 저장한 루틴의 편집을, "일정 잡기"는 운동 일정을 이 화면 위에 연다. "루틴 직접 만들기"는 이 화면을 빼고 새 루틴 편집을 연다
         composable(
             route = RoutineRecommendNavigation.ROUTE,
             arguments = listOf(navArgument(RoutineRecommendNavigation.ARG_TIMES_PER_WEEK) { type = NavType.IntType }),
         ) { entry ->
             RoutineRecommendRoute(
                 onBack = { navController.popBackStackFrom(entry) },
-                onSearchExercise = { bodyPart, lock ->
-                    navController.navigateFrom(entry, ExerciseSearchNavigation.routeFor(bodyPart, lock))
+                // 추천의 "다른 종목으로 바꾸기"는 운동 찾기의 바꾸기 모드(W45)를 연다
+                onSearchExercise = { swap ->
+                    val route =
+                        swap.currentExerciseId?.let { id ->
+                            ExerciseSearchNavigation.swapRouteFor(
+                                swap.bodyPart,
+                                swap.lockBodyPart,
+                                swap.routineName,
+                                id,
+                                swap.currentExerciseName,
+                            )
+                        } ?: ExerciseSearchNavigation.routeFor(swap.bodyPart, swap.lockBodyPart)
+                    navController.navigateFrom(entry, route)
                 },
                 consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
                 onCreateRoutine = {
@@ -481,10 +585,25 @@ private fun NyamNavGraph(
                     navController.previousBackStackEntry?.savedStateHandle?.set(RoutineRecommendNavigation.RESULT_KEY, result.name)
                     navController.popBackStackFrom(entry)
                 },
+                onOpenRoutineList = { result ->
+                    val previous = navController.previousBackStackEntry
+                    previous?.savedStateHandle?.set(RoutineRecommendNavigation.RESULT_KEY, result.name)
+                    if (previous?.destination?.route == RoutineListNavigation.ROUTE) {
+                        navController.popBackStackFrom(entry)
+                    } else if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                        navController.navigate(RoutineListNavigation.ROUTE) {
+                            popUpTo(RoutineRecommendNavigation.ROUTE) { inclusive = true }
+                        }
+                        navController.currentBackStackEntry?.savedStateHandle?.set(RoutineRecommendNavigation.RESULT_KEY, result.name)
+                    }
+                },
+                onOpenRoutine = { id -> navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(id)) },
+                onOpenSchedule = { navController.navigateFrom(entry, WorkoutScheduleNavigation.ROUTE) },
                 onOpenAiSurvey = { times, goal -> navController.navigateFrom(entry, AiRoutineSurveyNavigation.routeFor(times, goal)) },
             )
         }
-        // AI 추천 설문(REQ-WORKOUT-01, S15P31E101-575). 결과를 받으면 설문을 뒤에 남기고 결과를 연다
+        // AI 추천 설문(REQ-WORKOUT-01, S15P31E101-575, 시안 W48a·W50·W51). 결과를 받으면 설문을 뒤에 남기고 결과를 연다.
+        // 실패 화면의 "루틴 직접 만들기"는 추천 흐름을 빼고 새 루틴 편집을 연다
         composable(
             route = AiRoutineSurveyNavigation.ROUTE,
             arguments =
@@ -499,17 +618,36 @@ private fun NyamNavGraph(
             AiRoutineSurveyRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onOpenResult = { id -> navController.navigateFrom(entry, AiRoutineResultNavigation.routeFor(id)) },
+                onCreateRoutine = {
+                    if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                        navController.navigate(RoutineEditorNavigation.routeFor(null)) {
+                            popUpTo(RoutineRecommendNavigation.ROUTE) { inclusive = true }
+                        }
+                    }
+                },
             )
         }
-        // AI 추천 결과. 뒤로 가면 설문으로, 저장하면 결과를 내 루틴에 남기고 규칙 추천까지 닫는다
+        // AI 추천 결과(시안 W52). 뒤로 가면 설문으로 간다. 저장하면 저장 뒤 화면(W46)을 보이고, 거기서 나가면 결과를 남기고 규칙 추천까지 닫는다.
+        // "내 루틴 보기"는 규칙 추천을 연 화면이 내 루틴이 아니면 내 루틴을 새로 연다
         composable(
             route = AiRoutineResultNavigation.ROUTE,
             arguments = listOf(navArgument(AiRoutineResultNavigation.ARG_RECOMMENDATION_ID) { type = NavType.LongType }),
         ) { entry ->
             AiRoutineResultRoute(
                 onBack = { navController.popBackStackFrom(entry) },
-                onSearchExercise = { bodyPart, lock ->
-                    navController.navigateFrom(entry, ExerciseSearchNavigation.routeFor(bodyPart, lock))
+                // 추천의 "다른 종목으로 바꾸기"는 운동 찾기의 바꾸기 모드(W45)를 연다
+                onSearchExercise = { swap ->
+                    val route =
+                        swap.currentExerciseId?.let { id ->
+                            ExerciseSearchNavigation.swapRouteFor(
+                                swap.bodyPart,
+                                swap.lockBodyPart,
+                                swap.routineName,
+                                id,
+                                swap.currentExerciseName,
+                            )
+                        } ?: ExerciseSearchNavigation.routeFor(swap.bodyPart, swap.lockBodyPart)
+                    navController.navigateFrom(entry, route)
                 },
                 consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
                 onFinished = { result ->
@@ -517,6 +655,26 @@ private fun NyamNavGraph(
                         navController.popBackStack(RoutineRecommendNavigation.ROUTE, inclusive = true)
                     ) {
                         navController.currentBackStackEntry?.savedStateHandle?.set(RoutineRecommendNavigation.RESULT_KEY, result.name)
+                    }
+                },
+                onOpenRoutineList = { result ->
+                    if (entry.lifecycle.currentState == Lifecycle.State.RESUMED &&
+                        navController.popBackStack(RoutineRecommendNavigation.ROUTE, inclusive = true)
+                    ) {
+                        navController.currentBackStackEntry?.savedStateHandle?.set(RoutineRecommendNavigation.RESULT_KEY, result.name)
+                        if (navController.currentBackStackEntry?.destination?.route != RoutineListNavigation.ROUTE) {
+                            navController.navigate(RoutineListNavigation.ROUTE)
+                            navController.currentBackStackEntry?.savedStateHandle?.set(RoutineRecommendNavigation.RESULT_KEY, result.name)
+                        }
+                    }
+                },
+                onOpenRoutine = { id -> navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(id)) },
+                onOpenSchedule = { navController.navigateFrom(entry, WorkoutScheduleNavigation.ROUTE) },
+                onCreateRoutine = {
+                    if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                        navController.navigate(RoutineEditorNavigation.routeFor(null)) {
+                            popUpTo(RoutineRecommendNavigation.ROUTE) { inclusive = true }
+                        }
                     }
                 },
             )
@@ -550,8 +708,8 @@ private fun NyamNavGraph(
                 consumeSelectedExerciseIds = {
                     entry.savedStateHandle.remove<LongArray>(ExerciseSearchNavigation.RESULT_IDS_KEY)?.toList()
                 },
+                // "일정" 줄은 화면 안의 날짜 고르기 시트(W22c)로 연다
                 onStartRoutine = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForRoutine(id)) },
-                onOpenSchedule = { navController.navigateFrom(entry, WorkoutScheduleNavigation.ROUTE) },
             )
         }
         // 운동 시작·세트 입력·휴식(REQ-WORKOUT-09·12·14, S15P31E101-98). 진행 중 세션이 있으면 어느 진입이든 그 세션을 연다(D19).
@@ -604,7 +762,28 @@ private fun NyamNavGraph(
             route = WorkoutFinishNavigation.ROUTE,
             arguments = listOf(navArgument(WorkoutFinishNavigation.ARG_CLIENT_ID) { type = NavType.StringType }),
         ) { entry ->
-            WorkoutFinishRoute(onDone = { navController.popBackStackFrom(entry, "workout-home") })
+            WorkoutFinishRoute(
+                onDone = { navController.popBackStackFrom(entry, "workout-home") },
+                // "기록 보기"는 확인과 같이 운동 탭까지 꺼낸 뒤 상세를 연다. 상세에서 뒤로 가면 운동 탭이다(W8′-1).
+                // 일정·루틴 화면에서 시작했어도 그 화면으로 돌아가지 않는다. 운동 탭이 백스택에 없으면 완료 화면만 뺀다
+                onOpenRecord = { clientId ->
+                    if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                        val home = runCatching { navController.getBackStackEntry("workout-home") }.isSuccess
+                        navController.navigate(WorkoutRecordDetailNavigation.route(clientId, null)) {
+                            if (home) popUpTo("workout-home") else popUpTo(WorkoutFinishNavigation.ROUTE) { inclusive = true }
+                        }
+                    }
+                },
+                // 반영 결과 시트(W40)의 "루틴 보기"는 기록 보기와 같이 운동 탭까지 꺼낸 뒤 루틴 편집(W3)을 연다
+                onOpenRoutine = { routineId ->
+                    if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                        val home = runCatching { navController.getBackStackEntry("workout-home") }.isSuccess
+                        navController.navigate(RoutineEditorNavigation.routeFor(routineId)) {
+                            if (home) popUpTo("workout-home") else popUpTo(WorkoutFinishNavigation.ROUTE) { inclusive = true }
+                        }
+                    }
+                },
+            )
         }
         composable(
             route = ExerciseSearchNavigation.PATTERN,
@@ -622,6 +801,21 @@ private fun NyamNavGraph(
                     navArgument(ExerciseSearchNavigation.ARG_MULTI_SELECT) {
                         type = NavType.BoolType
                         defaultValue = false
+                    },
+                    // 바꾸기 모드(W45). 셋 다 선택이라 기존 경로는 그대로 열린다
+                    navArgument(ExerciseSearchNavigation.ARG_ROUTINE_NAME) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                    navArgument(ExerciseSearchNavigation.ARG_CURRENT_EXERCISE_ID) {
+                        type = NavType.LongType
+                        defaultValue = ExerciseSearchNavigation.NO_EXERCISE_ID
+                    },
+                    navArgument(ExerciseSearchNavigation.ARG_CURRENT_EXERCISE_NAME) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
                     },
                 ),
         ) {

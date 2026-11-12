@@ -4,19 +4,18 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.core.network.generated.model.NewRecordResponse
 import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.model.Routine
-import com.nyamnyam.feature.workout.data.model.RoutineDraft
 import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.SetStatus
 import com.nyamnyam.feature.workout.data.model.WeeklyGoalHistory
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
-import com.nyamnyam.feature.workout.data.model.applyRecord
-import com.nyamnyam.feature.workout.data.model.toDraft
 import com.nyamnyam.feature.workout.data.model.totalVolumeKg
+import com.nyamnyam.feature.workout.data.withoutAssistance
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -35,7 +34,6 @@ import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.temporal.TemporalAdjusters
@@ -71,6 +69,7 @@ class WorkoutFinishViewModel
         /** 주 표시용 판정 이력(플랜 S15P31E101-644 결정 2). 받기 전이거나 실패하면 null이다 */
         private val history = MutableStateFlow<WeeklyGoalHistory?>(null)
         private var historyJob: Job? = null
+        private var goneChecked = false
 
         val uiState: StateFlow<WorkoutFinishUiState> =
             session
@@ -104,13 +103,17 @@ class WorkoutFinishViewModel
         fun onStart() {
             visible.value = true
             loadHistory()
+            checkRoutine()
         }
 
         fun onStop() {
             visible.value = false
         }
 
-        /** 루틴을 새로 받아 시작 구성과 비교한다. 바뀌었으면 덮어쓸지 묻고, 같으면 바로 쓴다(결정 7) */
+        /**
+         * 루틴을 새로 받아 반영 계획을 세운다(결정 7, W40·W41). 바뀌는 무게가 없으면 쓰지 않고 알린다.
+         * 시작 뒤 루틴이 바뀌었으면 무엇이 바뀌는지 적어 덮어쓸지 묻고, 같으면 바로 쓰고 결과 시트를 연다
+         */
         fun onApplyToRoutine() {
             if (!apply.value.idle()) return
             apply.update { it.copy(running = true, notice = null) }
@@ -119,11 +122,16 @@ class WorkoutFinishViewModel
                     val routineId = session.source?.routineId ?: return@runApply null
                     routineRepository.refreshRoutines()
                     val routine = routineRepository.getRoutine(routineId) ?: return@runApply RoutineApplyNotice.GONE
-                    if (routine.shape() != session.startExercises.startShape()) {
-                        apply.update { it.copy(pending = routine) }
-                        return@runApply null
+                    val plan = planRoutineApply(routine, session)
+                    when {
+                        plan.matched == 0 -> RoutineApplyNotice.NO_MATCH
+                        plan.same -> RoutineApplyNotice.SAME
+                        routine.shape() != session.startExercises.startShape() -> {
+                            apply.update { it.copy(pending = routine, plan = plan) }
+                            null
+                        }
+                        else -> write(routine.id, plan)
                     }
-                    write(routine, session)
                 }
             }
         }
@@ -131,11 +139,15 @@ class WorkoutFinishViewModel
         /** 덮어쓰기를 확인했다. 새로 받은 루틴 위에 대응 종목만 반영한다(결정 7) */
         fun onApplyConfirmed() {
             val routine = apply.value.pending ?: return
+            val plan = apply.value.plan ?: return
             apply.update { it.copy(pending = null, running = true) }
-            viewModelScope.launch { runApply { write(routine, it) } }
+            viewModelScope.launch { runApply { write(routine.id, plan) } }
         }
 
-        fun onApplyDismissed() = apply.update { it.copy(pending = null) }
+        fun onApplyDismissed() = apply.update { it.copy(pending = null, plan = null) }
+
+        /** 반영 결과 시트(W40)를 닫는다. 반영한 루틴은 그대로다 */
+        fun onAppliedSheetDismissed() = apply.update { it.copy(sheet = false) }
 
         /** 반영 한 번의 공통 처리. [block]이 돌려준 안내를 보이고, 오류는 편집 화면과 같은 기준으로 나눈다(결정 11) */
         private suspend fun runApply(block: suspend (WorkoutSession) -> RoutineApplyNotice?) {
@@ -151,41 +163,44 @@ class WorkoutFinishViewModel
                         else -> RoutineApplyNotice.FAILED
                     }
                 }
-            apply.update { it.copy(running = false, notice = notice) }
+            apply.update { it.copy(running = false, notice = notice, sheet = notice == RoutineApplyNotice.APPLIED) }
         }
 
-        /** 새로 받은 루틴 위에 (순서, 운동 ID)가 같은 수행 종목만 반영한다. 바뀐 값이 없으면 쓰지 않는다(결정 6·9) */
+        /** 계획대로 쓴다. 바뀐 값이 없는 계획은 여기 오지 않는다(결정 6·9) */
         private suspend fun write(
-            routine: Routine,
-            session: WorkoutSession,
+            routineId: Long,
+            plan: RoutineApplyPlan,
         ): RoutineApplyNotice {
-            val draft = routine.toDraft()
-            var matched = 0
-            val applied =
-                draft.copy(
-                    exercises =
-                        routine.exercises.zip(draft.exercises) { exercise, target ->
-                            // 운동 중 추가한 종목은 originStartOrder가 null이라 대응하지 않는다
-                            val performed =
-                                session.performedExercises.find {
-                                    it.originStartOrder == exercise.sortOrder && it.exerciseId == exercise.exerciseId
-                                }
-                            // 건너뛴 종목은 반영하지 않으므로 대응 종목으로 세지 않는다(D51)
-                            if (performed == null || performed.skipped) {
-                                target
-                            } else {
-                                matched++
-                                target.applyRecord(performed) { it.originStartSetNo }
-                            }
-                        },
-                )
-            return when {
-                matched == 0 -> RoutineApplyNotice.NO_MATCH
-                applied.sameValues(draft) -> RoutineApplyNotice.SAME
-                else -> {
-                    routineRepository.replaceRoutine(routine.id, applied)
-                    RoutineApplyNotice.APPLIED
-                }
+            routineRepository.replaceRoutine(routineId, plan.applied)
+            apply.update { it.copy(plan = plan) }
+            return RoutineApplyNotice.APPLIED
+        }
+
+        /**
+         * 운동하는 동안 루틴이 삭제됐으면 누르기 전에 줄을 막는다(W42). 시작할 때 사본에서 루틴을 복사했으므로
+         * 지금 사본에 없으면 그 사이 지워진 것이다. 서버는 부르지 않는다
+         */
+        private fun checkRoutine() {
+            if (goneChecked) return
+            goneChecked = true
+            viewModelScope.launch {
+                val routineId =
+                    try {
+                        session.first()?.source?.routineId
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    } ?: return@launch
+                val gone =
+                    try {
+                        routineRepository.getRoutine(routineId) == null
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        false
+                    }
+                if (gone) apply.update { if (it.notice == null) it.copy(notice = RoutineApplyNotice.GONE) else it }
             }
         }
 
@@ -256,6 +271,7 @@ internal fun WorkoutSession.toResult(): FinishResult? {
     if (state == WorkoutSessionState.IN_PROGRESS) return null
     return FinishResult(
         routineName = source?.routineName,
+        routineId = source?.routineId,
         startedAt = startedAt,
         endedAt = ended,
         elapsed = Duration.between(startedAt, ended),
@@ -269,7 +285,9 @@ internal fun WorkoutSession.toResult(): FinishResult? {
         totalVolumeKg = totalVolumeKg(performedExercises),
         clientId = clientId,
         newBadges = newBadges,
-        newRecords = newRecords,
+        // 보조 무게 종목은 서버가 보조가 큰(더 쉬운) 세트를 새 PR로 판정하므로 성취로 보이지 않는다(D26, Q-WORKOUT-25)
+        newRecords = newRecords.withoutAssistance(performedExercises),
+        totalSets = performedExercises.sumOf { it.sets.size },
     )
 }
 
@@ -293,22 +311,36 @@ internal fun WeeklyGoalHistory.toFinishWeeks(): List<FinishWeek> {
 /** 시안 W8의 주 표시 개수 */
 private const val FINISH_WEEKS = 5
 
-/** 루틴 반영의 VM 안 상태. 화면에는 [toUi]로 바꿔 보인다 */
+/** 루틴 반영의 VM 안 상태. 화면에는 [toUi]로 바꿔 보인다. [plan]은 확인을 기다리거나 반영한 계획이다 */
 private data class ApplyRun(
     val running: Boolean = false,
     val pending: Routine? = null,
+    val plan: RoutineApplyPlan? = null,
     val notice: RoutineApplyNotice? = null,
+    val sheet: Boolean = false,
 ) {
     /** 반영 중·확인 대기·성공·삭제 뒤에는 다시 누를 수 없다(결정 10) */
     fun idle() = !running && pending == null && notice != RoutineApplyNotice.APPLIED && notice != RoutineApplyNotice.GONE
 
-    fun toUi(result: FinishResult?) =
-        RoutineApply(
-            visible = result?.routineName != null && result.completedSets > 0 && notice != RoutineApplyNotice.GONE,
-            enabled = idle(),
+    fun toUi(result: FinishResult?): RoutineApply {
+        val blocked =
+            when {
+                notice == RoutineApplyNotice.GONE -> RoutineApplyBlock.DELETED
+                // 연결이 없어 전송을 기다리는 동안은 반영할 수 없다(W8′-2, D51). 연결 실패 안내 뒤에도 전송이 진행되면 다시 누를 수 있다
+                result?.uploadState == WorkoutSessionState.PENDING_UPLOAD -> RoutineApplyBlock.OFFLINE
+                else -> null
+            }
+        return RoutineApply(
+            visible = result?.routineName != null && result.completedSets > 0,
+            enabled = idle() && blocked == null,
             confirming = pending != null,
             notice = notice,
+            routineName = result?.routineName.orEmpty(),
+            blocked = blocked,
+            confirmChanges = if (pending != null) plan?.changes.orEmpty() else emptyList(),
+            applied = plan?.takeIf { sheet && notice == RoutineApplyNotice.APPLIED },
         )
+    }
 }
 
 /** 시작 뒤 루틴이 바뀌었는지 보는 값. (순서, 운동 ID, 세트 번호 순 목표)이고 무게는 자릿수와 무관하게 비교한다(결정 8) */
@@ -332,11 +364,8 @@ private fun List<SessionExercise>.startShape() =
         )
     }
 
-/** 반영 결과가 지금 루틴과 같은가. 반영은 무게와 세트 추가만 바꾸므로 세트 수와 무게 값(40 = 40.0)을 본다(결정 8) */
-private fun RoutineDraft.sameValues(other: RoutineDraft): Boolean =
-    exercises.zip(other.exercises).all { (a, b) ->
-        a.targets.size == b.targets.size &&
-            a.targets.zip(b.targets).all { (x, y) -> x.weightKg.weightValue() == y.weightKg.weightValue() }
-    }
-
-private fun String.weightValue(): BigDecimal? = toBigDecimalOrNull()?.stripTrailingZeros()
+/** 보조 무게 종목의 새 PR을 뺀다. 판정 기준은 [withoutAssistance](종목 ID 집합)와 같다 */
+private fun List<NewRecordResponse>.withoutAssistance(exercises: List<SessionExercise>): List<NewRecordResponse> {
+    val kept = mapTo(mutableSetOf()) { it.exerciseId }.withoutAssistance(exercises)
+    return filter { it.exerciseId in kept }
+}

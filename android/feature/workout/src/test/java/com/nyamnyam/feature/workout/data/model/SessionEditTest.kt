@@ -8,7 +8,7 @@ import org.junit.Test
 import java.math.BigDecimal
 import java.time.Instant
 
-/** 플랜 S15P31E101-99의 T1-T8. 진행 중 변경(건너뜀·되돌리기·순서)과 종료 시각 범위의 순수 함수 */
+/** 플랜 S15P31E101-99의 T1-T8. 진행 중 변경(건너뜀·되돌리기·순서·휴식 연장·세트 고치기)과 종료 시각 범위의 순수 함수 */
 class SessionEditTest {
     private val start = Instant.parse("2026-10-28T10:00:00Z")
     private val firstDone = start.plusSeconds(60)
@@ -173,21 +173,67 @@ class SessionEditTest {
         assertNull(oneLeft.removeSet(SessionPosition(1, 2)))
     }
 
-    /** 플랜 S15P31E101-642 T9. 휴식은 15초씩 바뀌고, 0초 이하로 줄지 않으며 남은 3,600초를 넘지 않는다 */
+    /** 시안 W6′-1(D37). 휴식은 +30초씩 늘고 남은 3,600초를 넘지 않는다. 휴식이 없거나 이미 끝났으면 그대로다 */
     @Test
-    fun adjustRest_stepsAndBounds() {
+    fun extendRest_stepsAndBounds() {
         val now = firstDone
         val session = session(bench, position = SessionPosition(1, 2), rest = SessionRest(now.plusSeconds(20), 1, 1))
 
-        val shorter = session.adjustRest(up = false, now = now)
-        assertEquals(now.plusSeconds(5), shorter.rest!!.endsAt)
-        assertFalse(shorter.rest!!.canShorten(now))
-        assertEquals(shorter, shorter.adjustRest(up = false, now = now))
-        assertEquals(now.plusSeconds(35), session.adjustRest(up = true, now = now).rest!!.endsAt)
+        assertEquals(now.plusSeconds(50), session.extendRest(now).rest!!.endsAt)
 
-        val long = session.copy(rest = SessionRest(now.plusSeconds(3595), 1, 1)).adjustRest(up = true, now = now)
+        val long = session.copy(rest = SessionRest(now.plusSeconds(3590), 1, 1)).extendRest(now)
         assertEquals(now.plusSeconds(3600), long.rest!!.endsAt)
         assertFalse(long.rest!!.canExtend(now))
+        assertEquals(long, long.extendRest(now))
+
+        val noRest = session.copy(rest = null)
+        assertEquals(noRest, noRest.extendRest(now))
+        val over = session.copy(rest = SessionRest(now.minusSeconds(60), 1, 1))
+        assertEquals(over, over.extendRest(now))
+    }
+
+    /** 시안 W5′-2(D36). 끝낸 세트의 실제값만 바꾸고 완료 시각·상태·휴식·다음 세트 목표는 그대로다. 기록 방식에 맞는 값만 남는다 */
+    @Test
+    fun editCompletedSet_changesOnlyThatSet() {
+        val session = session(bench, shoulder, position = SessionPosition(1, 2), rest = rest)
+
+        val edited = session.editCompletedSet(SessionPosition(1, 1), SetValues(BigDecimal("80"), 7, durationSeconds = 30))!!
+
+        val sets = edited.performedExercises[0].sets
+        assertEquals(SetValues(BigDecimal("80"), 7), sets[0].actual)
+        assertEquals(SetStatus.COMPLETED, sets[0].status)
+        assertEquals(firstDone, sets[0].completedAt)
+        assertEquals(bench.sets[0].target, sets[0].target)
+        assertEquals(bench.sets.drop(1), sets.drop(1))
+        assertEquals(session.performedExercises[1], edited.performedExercises[1])
+        assertEquals(session.position, edited.position)
+        assertEquals(rest, edited.rest)
+        assertEquals(session.startExercises, edited.startExercises)
+    }
+
+    /** 끝낸 세트가 아니면(미완료·건너뜀·없는 세트) 고치지 않는다 */
+    @Test
+    fun editCompletedSet_rejectsNotCompleted() {
+        val session = session(bench, shoulder, position = SessionPosition(1, 2))
+        val values = SetValues(BigDecimal("80"), 7)
+
+        assertNull(session.editCompletedSet(SessionPosition(1, 2), values))
+        assertNull(session.editCompletedSet(SessionPosition(1, 9), values))
+        assertNull(session.editCompletedSet(SessionPosition(9, 1), values))
+        assertNull(session.skipSet(SessionPosition(1, 2))!!.editCompletedSet(SessionPosition(1, 2), values))
+    }
+
+    /** 사용자 요청. 세트를 더하면 새 세트 목표는 마지막 세트의 실제값(끝냈으면)이나 목표다 */
+    @Test
+    fun addSet_copiesLastSetValues() {
+        val oneDone = session(exercise(1, set(1, SetStatus.COMPLETED, firstDone)), position = SessionPosition(1, 1))
+
+        val added = oneDone.addSet(1)
+
+        assertEquals(SetValues(BigDecimal("62.5"), 7), added.setAt(SessionPosition(1, 2))!!.target)
+        assertEquals(SessionPosition(1, 2), added.position)
+        val pendingLast = session(bench, position = SessionPosition(1, 2)).addSet(1)
+        assertEquals(bench.sets[2].target, pendingLast.setAt(SessionPosition(1, 4))!!.target)
     }
 
     private fun session(

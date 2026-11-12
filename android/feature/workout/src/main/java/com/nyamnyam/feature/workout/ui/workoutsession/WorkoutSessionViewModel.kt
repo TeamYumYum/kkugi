@@ -14,13 +14,13 @@ import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.addExercise
 import com.nyamnyam.feature.workout.data.model.addSet
-import com.nyamnyam.feature.workout.data.model.adjustRest
 import com.nyamnyam.feature.workout.data.model.completeSet
 import com.nyamnyam.feature.workout.data.model.completedCount
+import com.nyamnyam.feature.workout.data.model.editCompletedSet
 import com.nyamnyam.feature.workout.data.model.endTimeRange
 import com.nyamnyam.feature.workout.data.model.exerciseAt
+import com.nyamnyam.feature.workout.data.model.extendRest
 import com.nyamnyam.feature.workout.data.model.freeSession
-import com.nyamnyam.feature.workout.data.model.moveExercise
 import com.nyamnyam.feature.workout.data.model.moveTo
 import com.nyamnyam.feature.workout.data.model.pendingPositions
 import com.nyamnyam.feature.workout.data.model.removeSet
@@ -55,7 +55,8 @@ import javax.inject.Inject
  * 진행 규칙은 모델(`SessionProgress.kt`)이 지키고 ViewModel은 부른 뒤 상태가 바뀔 때마다 [WorkoutSessionRepository.updateActive]로 저장한다.
  * 휠·직접 입력으로 바꾼 입력값은 저장하지 않는다(플랜 결정 19). 의존성은 Repository 인터페이스와 업로드 요청만 받는다.
  * 화면은 종목 하나씩 보인다. 무게 휠 폭은 SavedStateHandle에 두어 프로세스 재생성 뒤에도 남는다(S15P31E101-642).
- * 진행 중 변경(건너뜀·순서)과 종료·취소는 S15P31E101-99다. 종료는 최신 세션 저장 → `finish` → 업로드 요청 한 번 순서다.
+ * 진행 중 변경(건너뜀)과 종료·취소는 S15P31E101-99다. 종료는 최신 세션 저장 → `finish` → 업로드 요청 한 번 순서다.
+ * 끝낸 세트 고치기(W5′-2), 건너뛰기 확인(W5′-4), +30초 휴식(W6′-1), 끝내기 전 확인 화면(W31)은 시안 2판 흐름이다.
  */
 @HiltViewModel
 class WorkoutSessionViewModel internal constructor(
@@ -106,6 +107,7 @@ class WorkoutSessionViewModel internal constructor(
             ),
         )
     private var exerciseDoneId = 0L
+    private var toastId = 0L
     val uiState: StateFlow<WorkoutSessionUiState> = _uiState.asStateFlow()
 
     // 빠른 연속 동작에서 앞선 쓰기가 늦게 끝나 최신 상태를 덮지 않도록 한 번에 하나씩, 잡은 시점의 최신 세션을 쓴다(플랜 결정 20)
@@ -158,16 +160,9 @@ class WorkoutSessionViewModel internal constructor(
         savedStateHandle[ACTION_HANDLED_KEY] = true
         when {
             actionSessionId != session.clientId -> _uiState.update { it.copy(notice = WorkoutSessionNotice.SESSION_CHANGED) }
-            // 홈·일정에서 이미 끝내기를 골랐으므로 W12 확인 없이 종료 시트를 연다
-            action == WorkoutSessionNavigation.ACTION_FINISH ->
-                if (session.completedCount() == 0) {
-                    _uiState.update { it.copy(cancelDialog = CancelDialog.EMPTY, cancelFailed = false) }
-                } else {
-                    openFinishSheet()
-                }
-            action != WorkoutSessionNavigation.ACTION_CANCEL -> Unit
-            session.completedCount() == 0 -> _uiState.update { it.copy(cancelDialog = CancelDialog.EMPTY, cancelFailed = false) }
-            else -> onDiscardRequest()
+            // 앱바 "끝내기"와 같다. 끝낸 세트가 없으면 빈 기록 확인(W30), 있으면 끝내기 전 확인 화면(W31)이다
+            action == WorkoutSessionNavigation.ACTION_FINISH -> onFinishRequest()
+            action == WorkoutSessionNavigation.ACTION_CANCEL -> onDiscardRequest()
         }
     }
 
@@ -206,17 +201,54 @@ class WorkoutSessionViewModel internal constructor(
 
     /**
      * 복귀 때 이미 지난 휴식은 끝난 상태로 보고 다시 시작하지 않는다(REQ-WORKOUT-20). 저장된 값은 그대로 둔다.
+     * 할 세트가 남아 있으면 휴식 끝 화면(W6′-2)에 끝난 시각을 보인다.
      * 남은 휴식은 알람을 다시 예약한다. 재부팅·강제 종료로 알람이 지워졌어도 화면을 열면 돌아온다(S15P31E101-327 결정 9)
      */
     private fun show(
         session: WorkoutSession,
         notice: WorkoutSessionNotice?,
     ) {
-        val visible = if (session.rest?.isOver(clock.instant()) == true) session.copy(rest = null) else session
+        val ended = session.rest?.takeIf { it.isOver(clock.instant()) }
+        val visible = if (ended != null) session.copy(rest = null) else session
         restAlarm.schedule(visible.rest?.endsAt)
-        _uiState.update { it.copy(isLoading = false, session = visible, input = inputFor(visible), notice = notice) }
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                session = visible,
+                input = inputFor(visible),
+                notice = notice,
+                restEnded = ended?.endsAt?.takeIf { visible.hasPendingPosition() },
+            )
+        }
         loadPrevious(visible)
+        if (visible.performedExercises.isEmpty()) checkCatalog()
     }
+
+    /**
+     * 빈 운동(W26)의 "종목 추가"는 운동 목록 사본에서 고른다. 사본이 한 번도 없으면 받아 보고, 못 받으면(오프라인 등)
+     * 최초 연결이 필요하다고 알려 단추를 막는다(D34). 받는 중이나 확인 전에는 막지 않는다
+     */
+    private fun checkCatalog() {
+        viewModelScope.launch {
+            val missing =
+                try {
+                    if (catalogRepository.hasCatalog()) {
+                        false
+                    } else {
+                        catalogRepository.refreshCatalog()
+                        !catalogRepository.hasCatalog()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    true
+                }
+            _uiState.update { it.copy(catalogMissing = missing) }
+        }
+    }
+
+    /** 빈 운동의 "다시 시도". 운동 목록을 다시 받아 본다 */
+    fun onCatalogRetry() = checkCatalog()
 
     /**
      * 아직 조회하지 않은 종목의 이전 기록을 읽는다(D30, 플랜 S15P31E101-326 결정 7). 표시만 하며 목표와 입력은 바꾸지 않는다.
@@ -260,16 +292,7 @@ class WorkoutSessionViewModel internal constructor(
     fun onInputChanged(
         field: InputField,
         text: String,
-    ) = _uiState.update { state ->
-        state.copy(
-            input =
-                when (field) {
-                    InputField.WEIGHT -> state.input.copy(weightKg = text)
-                    InputField.REPS -> state.input.copy(reps = text)
-                    InputField.DURATION -> state.input.copy(durationSeconds = text)
-                },
-        )
-    }
+    ) = _uiState.update { state -> state.copy(input = state.input.with(field, text)) }
 
     /**
      * [position]의 세트를 지금 입력값으로 완료한다. 화면이 그릴 때의 위치를 넘기므로, 연타해도 이미 완료한 세트는 모델이 거절해 다음 세트가 완료되지 않는다.
@@ -279,7 +302,7 @@ class WorkoutSessionViewModel internal constructor(
         val state = _uiState.value
         val session = state.session ?: return
         if (state.position != position || !state.canComplete) return
-        val completed = session.completeSet(position, state.input.toValues(), clock.instant()) ?: return
+        val completed = session.completeSet(position, state.input.toValues(state.currentExercise?.recordType), clock.instant()) ?: return
         replace(completed)
         announceExerciseDone(position.exerciseOrder, completed)
     }
@@ -299,24 +322,61 @@ class WorkoutSessionViewModel internal constructor(
     /** 화면이 종목 완료 알림을 띄웠다 */
     fun onExerciseDoneShown() = _uiState.update { it.copy(exerciseDone = null) }
 
-    /** 미완료 세트를 누르면 그 세트로 옮기고, 완료 세트는 "완료 취소"를, 건너뛰지 않은 종목의 건너뛴 세트는 "되돌리기"를 보인다(D16) */
+    /** 미완료 세트를 누르면 그 세트로 옮기고, 끝낸 세트를 누르면 그 세트의 실제값으로 고치기 창을 연다(W5′-2) */
     fun onSetSelected(position: SessionPosition) {
         val session = _uiState.value.session ?: return
-        val toggle = { _uiState.update { it.copy(selectedCompleted = if (it.selectedCompleted == position) null else position) } }
-        when (session.setAt(position)?.status) {
+        val set = session.setAt(position) ?: return
+        when (set.status) {
             SetStatus.PENDING -> if (session.position != position) replace(session.moveTo(position))
-            SetStatus.COMPLETED -> toggle()
-            SetStatus.SKIPPED -> if (session.exerciseAt(position.exerciseOrder)?.skipped == false) toggle()
-            null -> Unit
+            SetStatus.COMPLETED ->
+                _uiState.update { it.copy(editingSet = SetEdit(position, (set.actual ?: set.target).toInput())) }
+            SetStatus.SKIPPED -> Unit
         }
     }
 
-    /** 완료를 취소하고 이전 실제값을 입력 칸에 남긴다. 그 세트가 시작한 휴식도 지운다(D16·D39). 건너뛴 종목이면 위치가 그대로라 입력도 그대로다 */
+    /** 고치기 창의 휠·직접 입력. 저장하기 전에는 세션을 바꾸지 않는다 */
+    fun onEditInputChanged(
+        field: InputField,
+        text: String,
+    ) = _uiState.update { state ->
+        val edit = state.editingSet ?: return@update state
+        state.copy(editingSet = edit.copy(input = edit.input.with(field, text)))
+    }
+
+    /** 고치기 창의 "저장". 고친 값은 그 세트에만 적용한다(D36). 범위 밖 값이면 아무것도 하지 않는다(D27) */
+    fun onEditSave() {
+        val state = _uiState.value
+        val session = state.session ?: return
+        val edit = state.editingSet ?: return
+        if (!state.canSaveEdit || state.busy || state.exited) return
+        val edited = session.editCompletedSet(edit.position, edit.input.toValues(state.editingExercise?.recordType))
+        _uiState.update { it.copy(editingSet = null) }
+        if (edited != null && edited != session) replace(edited, keepView = true)
+    }
+
+    /** 고치기 창을 닫는다. 고친 값은 버린다 */
+    fun onEditDismiss() = _uiState.update { it.copy(editingSet = null) }
+
+    /**
+     * 완료를 취소하고 이전 실제값을 입력 칸에 남긴다. 그 세트가 시작한 휴식도 지운다(D16·D39). 건너뛴 종목이면 위치가 그대로라 입력도 그대로다.
+     * 고치기 창을 닫고 "N세트 완료를 취소했어요" 알림을 남긴다(W5′-3)
+     */
     fun onUncomplete(position: SessionPosition) {
-        val session = _uiState.value.session ?: return
+        val state = _uiState.value
+        val session = state.session ?: return
+        if (state.busy || state.exited) return
         val previous = session.setAt(position)?.actual ?: return
         val reverted = session.uncompleteSet(position) ?: return
+        val number =
+            session
+                .exerciseAt(position.exerciseOrder)
+                ?.visibleSets()
+                ?.firstOrNull { it.value.setNo == position.setNo }
+                ?.index ?: position.setNo
+        val restStopped = session.rest != null && reverted.rest == null
+        _uiState.update { it.copy(editingSet = null) }
         replace(reverted, input = previous.toInput().takeIf { reverted.position == position })
+        _uiState.update { it.copy(toast = SessionToast.Uncompleted(toastId++, number, restStopped)) }
     }
 
     /**
@@ -343,38 +403,76 @@ class WorkoutSessionViewModel internal constructor(
                 replace(session.moveTo(first))
             }
             session.exerciseAt(exerciseOrder) != null ->
-                _uiState.update { it.copy(viewedExercise = exerciseOrder, exerciseList = false, selectedCompleted = null) }
+                _uiState.update { it.copy(viewedExercise = exerciseOrder, exerciseList = false) }
         }
     }
 
     /** 종목 목록 시트를 열거나 닫는다 */
     fun onExerciseList(open: Boolean) = _uiState.update { it.copy(exerciseList = open) }
 
-    /** 종목의 "변경" 시트를 열거나(순번) 닫는다(null) */
-    fun onExerciseSheet(exerciseOrder: Int?) = _uiState.update { it.copy(exerciseSheet = exerciseOrder) }
-
-    fun onSkipExercise(exerciseOrder: Int) = editExercise { it.skipExercise(exerciseOrder) }
-
-    fun onUnskipExercise(exerciseOrder: Int) = editExercise { it.unskipExercise(exerciseOrder) }
-
-    fun onMoveExercise(
-        exerciseOrder: Int,
-        up: Boolean,
-    ) = editExercise { session -> session.moveExercise(exerciseOrder, up).takeIf { it != session } }
-
-    /** 시트의 동작은 시트를 닫고, 바뀐 것이 있을 때만 저장한다 */
-    private fun editExercise(edit: (WorkoutSession) -> WorkoutSession?) {
-        val session = _uiState.value.session ?: return
-        _uiState.update { it.copy(exerciseSheet = null) }
-        replace(edit(session) ?: return)
+    /**
+     * 종목 건너뛰기(D40). 끝낸 세트가 있으면 남는 것과 빠지는 것을 먼저 묻는다(W5′-4).
+     * 끝낸 세트가 없으면 묻지 않고 건너뛰고 "되돌리기"가 있는 알림을 남긴다
+     */
+    fun onSkipExercise(exerciseOrder: Int) {
+        val state = _uiState.value
+        val session = state.session ?: return
+        if (state.busy || state.exited) return
+        val exercise = session.exerciseAt(exerciseOrder) ?: return
+        val skipped = session.skipExercise(exerciseOrder) ?: return
+        if (exercise.sets.any { it.status == SetStatus.COMPLETED }) {
+            _uiState.update { it.copy(skipConfirm = exerciseOrder) }
+            return
+        }
+        _uiState.update { it.copy(exerciseList = false) }
+        replace(skipped)
+        val previous = session.position?.takeIf { it.exerciseOrder == exerciseOrder }
+        _uiState.update { it.copy(toast = SessionToast.Skipped(toastId++, exerciseOrder, exercise.exerciseName, previous)) }
     }
 
-    /** 휴식을 15초 늘리거나 줄인다(D37). 범위 끝이면 그대로라 저장하지 않는다 */
-    fun onRestAdjust(up: Boolean) {
+    /** 건너뛰기 확인의 "건너뛰기". 확인과 종목 목록을 닫는다 */
+    fun onSkipConfirm() {
+        val state = _uiState.value
+        val order = state.skipConfirm ?: return
+        val session = state.session ?: return
+        _uiState.update { it.copy(skipConfirm = null, exerciseList = false) }
+        replace(session.skipExercise(order) ?: return)
+    }
+
+    /** 건너뛰기 확인을 닫는다 */
+    fun onSkipDismiss() = _uiState.update { it.copy(skipConfirm = null) }
+
+    /** 건너뛴 종목을 되돌린다. 종목 목록의 "되돌리기"와 건너뛴 알림의 "되돌리기"가 부른다 */
+    fun onUnskipExercise(exerciseOrder: Int) {
+        val session = _uiState.value.session ?: return
+        val reverted = session.unskipExercise(exerciseOrder) ?: return
+        // 지금 하던 종목을 방금 건너뛰었으면(알림이 떠 있는 동안) 건너뛰며 다음 종목으로 옮긴 위치도 되돌린다
+        val previous =
+            (_uiState.value.toast as? SessionToast.Skipped)
+                ?.takeIf { it.exerciseOrder == exerciseOrder }
+                ?.previousPosition
+        _uiState.update { state ->
+            val toast = state.toast
+            state.copy(toast = toast.takeUnless { it is SessionToast.Skipped && it.exerciseOrder == exerciseOrder })
+        }
+        replace(previous?.let(reverted::moveTo) ?: reverted)
+    }
+
+    /** 화면이 알림을 띄웠거나(완료 취소) 표시 시간이 지났다(건너뜀). 그 사이 새 알림이 왔으면 그대로 둔다 */
+    fun onToastShown(id: Long) = _uiState.update { if (it.toast?.id == id) it.copy(toast = null) else it }
+
+    /** 휴식을 30초 늘린다(D37). 상한이면 그대로라 저장하지 않는다 */
+    fun onRestExtend() {
         val session = _uiState.value.session ?: return
         if (session.rest == null) return
-        val adjusted = session.adjustRest(up, clock.instant())
-        if (adjusted != session) replace(adjusted)
+        val extended = session.extendRest(clock.instant())
+        if (extended != session) replace(extended)
+    }
+
+    /** 휴식 화면의 "방금 끝낸 N세트 완료 취소". 휴식을 시작한 세트의 완료를 취소해 휴식도 멈춘다(D39, W6′-1) */
+    fun onRestUndo() {
+        val rest = _uiState.value.session?.rest ?: return
+        onUncomplete(SessionPosition(rest.exerciseOrder, rest.setNo))
     }
 
     fun onRestSkip() {
@@ -383,11 +481,33 @@ class WorkoutSessionViewModel internal constructor(
         replace(session.skipRest())
     }
 
-    /** 화면이 앞에 있는 동안 휴식이 0초가 됐다. 안내만 바꾸고 저장하지 않는다. 다시 열면 지난 휴식으로 처리된다 */
-    fun onRestFinished() =
+    /**
+     * 휴식이 0초가 됐다. 끝난 휴식을 지운 세션을 저장한다.
+     * 저장하지 않으면 다시 열 때마다 지난 휴식으로 보고 휴식 끝 화면(W6′-2)을 또 띄우기 때문이다.
+     * 화면이 앞에 있는 동안 끝났으면 세트 화면에 짧은 안내를, 화면을 떠나 있던 사이 끝났으면 휴식 끝 화면을 보인다
+     */
+    fun onRestFinished() {
+        if (_uiState.value.session?.rest == null) return
         _uiState.update { state ->
-            if (state.session?.rest == null) state else state.copy(session = state.session.copy(rest = null), restOver = true)
+            val rest = state.session?.rest ?: return@update state
+            val away = Duration.between(rest.endsAt, clock.instant()) >= REST_AWAY
+            state.copy(
+                session = state.session.copy(rest = null),
+                restOver = !away,
+                restEnded = rest.endsAt.takeIf { away && state.session.hasPendingPosition() },
+            )
         }
+        persist()
+    }
+
+    /**
+     * 휴식 끝 화면의 "N세트 하러 가기". 세트 화면으로 돌아간다.
+     * 다시 열면 앱을 닫아 둔 사이 끝난 휴식이 저장돼 있으므로, 화면에서 지운 상태를 저장해 휴식 끝 화면이 되풀이되지 않게 한다
+     */
+    fun onRestEndedDismiss() {
+        _uiState.update { it.copy(restEnded = null) }
+        persist()
+    }
 
     /** 화면 복귀 때 알림 권한 상태가 바뀌었다. 정확한 알람을 허용했으면 남은 휴식이 정확한 알람으로 바뀐다(S15P31E101-327 리뷰 C) */
     fun onAlertPermissionChanged() = restAlarm.refresh()
@@ -433,44 +553,33 @@ class WorkoutSessionViewModel internal constructor(
     fun onRetrySave() = persist()
 
     /**
-     * "종료"·"운동 끝내기". 완료 세트가 없으면 빈 기록 확인을 연다(D20). 남은 세트가 있으면 무엇이 빠지는지 먼저 묻고(W12),
-     * 없으면 종료 시트를 연다(플랜 결정 9·10). 종료 시트는 끝난 시각을 고르게 한다(REQ-WORKOUT-17)
+     * 앱바 "끝내기"·하단 "운동 끝내기". 끝낸 세트가 없으면 저장되지 않는다는 확인을 연다(D20, W30).
+     * 있으면 끝내기 전 확인 화면(W31)을 연다. 그 화면에서 세트를 고치고 끝난 시각을 고른다(REQ-WORKOUT-17)
      */
     fun onFinishRequest() {
         val state = _uiState.value
         val session = state.session ?: return
         if (state.busy) return
-        when {
-            session.completedCount() == 0 -> _uiState.update { it.copy(cancelDialog = CancelDialog.EMPTY, cancelFailed = false) }
-            session.pendingPositions().isNotEmpty() -> _uiState.update { it.copy(endConfirm = true) }
-            else -> openFinishSheet()
+        if (session.completedCount() == 0) {
+            _uiState.update { it.copy(exerciseList = false, cancelDialog = CancelDialog.EMPTY, cancelFailed = false) }
+        } else {
+            val now = clock.instant()
+            _uiState.update { it.copy(exerciseList = false, finishSheet = FinishSheet(openedAt = now, endedAt = now)) }
         }
     }
 
-    /** 끝내기 확인(W12)의 "끝내기". 확인을 닫고 종료 시트를 연다 */
-    fun onEndConfirm() {
-        if (!_uiState.value.endConfirm) return
-        _uiState.update { it.copy(endConfirm = false) }
-        openFinishSheet()
-    }
-
-    /** 끝내기 확인의 "계속하기"나 닫기 */
-    fun onEndConfirmDismiss() = _uiState.update { it.copy(endConfirm = false) }
-
-    private fun openFinishSheet() {
-        val now = clock.instant()
-        _uiState.update { it.copy(finishSheet = FinishSheet(openedAt = now, endedAt = now)) }
-    }
-
-    /** 종료 시각을 5분씩 바꾼다. 범위 끝에서 멈춘다(D23, 플랜 결정 11) */
-    fun onEndTimeStep(up: Boolean) =
-        updateEndTime { sheet, range ->
-            val step = if (up) END_TIME_STEP else END_TIME_STEP.negated()
-            sheet.endedAt.plus(step).coerceIn(range)
+    /** 끝난 시각 고르기 창(W32)을 열거나 닫는다. 저장 중에는 열지 않는다 */
+    fun onEndTimePicker(open: Boolean) =
+        _uiState.update { state ->
+            val sheet = state.finishSheet ?: return@update state
+            if (open && state.busy) state else state.copy(finishSheet = sheet.copy(endTimePicker = open))
         }
 
-    /** "마지막 세트 끝난 시각으로" */
-    fun onEndTimeLastSet() = updateEndTime { _, range -> range.start }
+    /**
+     * 끝난 시각 휠(W32)에서 고른 시각. 범위 밖이어도 그대로 두어 창이 이유를 적고 "끝내기"를 끈다.
+     * 확정할 때 [onFinishConfirm]이 범위를 다시 본다(D23)
+     */
+    fun onEndTimeSelected(endedAt: Instant) = updateEndTime { _, _ -> endedAt }
 
     /** 종료를 저장하는 중에는 바꾸지 않는다. 확정한 시각이 그대로 저장되기 때문이다(리뷰 F1) */
     private fun updateEndTime(pick: (FinishSheet, ClosedRange<Instant>) -> Instant) =
@@ -481,15 +590,8 @@ class WorkoutSessionViewModel internal constructor(
             state.copy(finishSheet = sheet.copy(endedAt = pick(sheet, session.endTimeRange(sheet.openedAt)), invalid = false))
         }
 
-    /**
-     * 시트를 닫는다. 저장 중에는 시트가 이미 내려간 뒤 불리므로 상태를 지우지 않고 다시 그리게 한다.
-     * 실패 안내와 다시 시도가 숨지 않게 하기 위해서다(리뷰 F2)
-     */
-    fun onFinishDismiss() =
-        _uiState.update { state ->
-            val sheet = state.finishSheet ?: return@update state
-            state.copy(finishSheet = if (state.busy) sheet.copy(reopened = sheet.reopened + 1) else null)
-        }
+    /** 끝내기 전 확인 화면을 닫고 운동으로 돌아간다. 저장 중에는 닫지 않아 실패 안내와 다시 시도가 남는다(리뷰 F2) */
+    fun onFinishDismiss() = _uiState.update { if (it.busy) it else it.copy(finishSheet = null) }
 
     /**
      * 종료를 확정한다. 확정 시점의 시계로 범위를 다시 보고(플랜 결정 12), 쓰기 잠금 안에서 최신 세션 저장 → `finish` → 업로드 요청 한 번이다(결정 13).
@@ -500,11 +602,16 @@ class WorkoutSessionViewModel internal constructor(
         val session = state.session ?: return
         val sheet = state.finishSheet ?: return
         if (state.busy) return
+        // 확인 화면에서 마지막 끝낸 세트의 완료를 취소했으면 저장할 기록이 없다(W30)
+        if (session.completedCount() == 0) {
+            _uiState.update { it.copy(finishSheet = null, cancelDialog = CancelDialog.EMPTY, cancelFailed = false) }
+            return
+        }
         if (!session.validEndTime(sheet.endedAt, clock.instant())) {
             _uiState.update { it.copy(finishSheet = sheet.copy(invalid = true)) }
             return
         }
-        _uiState.update { it.copy(busy = true, finishSheet = sheet.copy(failed = false)) }
+        _uiState.update { it.copy(busy = true, finishSheet = sheet.copy(failed = false, endTimePicker = false)) }
         viewModelScope.launch {
             val done =
                 writeLock.withLock {
@@ -523,9 +630,15 @@ class WorkoutSessionViewModel internal constructor(
         }
     }
 
-    /** 종료 시트의 "기록 버리기". 시트를 닫고 폐기 확인을 연다(D41) */
+    /**
+     * 종목 목록의 "운동 취소 · 기록 버리기". 목록을 닫고 폐기 확인을 연다(D41, W28). 끝낸 세트가 없으면 버릴 기록이 없다는 확인이다
+     */
     fun onDiscardRequest() =
-        _uiState.update { if (it.busy) it else it.copy(finishSheet = null, cancelDialog = CancelDialog.DISCARD, cancelFailed = false) }
+        _uiState.update {
+            if (it.busy) return@update it
+            val dialog = if ((it.session?.completedCount() ?: 0) == 0) CancelDialog.EMPTY_CANCEL else CancelDialog.DISCARD
+            it.copy(exerciseList = false, finishSheet = null, cancelDialog = dialog, cancelFailed = false)
+        }
 
     fun onCancelDialogDismiss() = _uiState.update { if (it.busy) it else it.copy(cancelDialog = null) }
 
@@ -571,8 +684,8 @@ class WorkoutSessionViewModel internal constructor(
                 session = session,
                 input = input ?: if (moved) inputFor(session) else state.input,
                 viewedExercise = state.viewedExercise.takeIf { keepView && it != session.position?.exerciseOrder },
-                selectedCompleted = null,
                 restOver = false,
+                restEnded = null,
                 addedSet = null,
             )
         }
@@ -606,22 +719,34 @@ class WorkoutSessionViewModel internal constructor(
             ?.target
             ?.toInput() ?: SetInput()
 
-    private fun SetInput.toValues(): SetValues {
-        val recordType = _uiState.value.currentExercise?.recordType
-        return SetValues(
+    private fun SetInput.toValues(recordType: RecordType?): SetValues =
+        SetValues(
             weightKg = if (recordType == RecordType.WEIGHT_REPS) weightKg.toBigDecimal() else null,
             reps = if (recordType != RecordType.DURATION) reps.toInt() else null,
             durationSeconds = if (recordType == RecordType.DURATION) durationSeconds.toInt() else null,
         )
-    }
+
+    private fun WorkoutSession.hasPendingPosition(): Boolean = position?.let { setAt(it)?.status == SetStatus.PENDING } == true
 
     private companion object {
         const val STARTED_ID_KEY = "workout.startedSessionId"
         const val ACTION_HANDLED_KEY = "workout.actionHandled"
         const val WEIGHT_STEP_KEY = "workout.weightStep"
-        val END_TIME_STEP: Duration = Duration.ofMinutes(5)
+
+        /** 휴식 끝을 이만큼 지나서 알아챘으면 화면을 떠나 있던 사이 끝난 것으로 본다(W6′-2) */
+        val REST_AWAY: Duration = Duration.ofSeconds(2)
     }
 }
+
+private fun SetInput.with(
+    field: InputField,
+    text: String,
+): SetInput =
+    when (field) {
+        InputField.WEIGHT -> copy(weightKg = text)
+        InputField.REPS -> copy(reps = text)
+        InputField.DURATION -> copy(durationSeconds = text)
+    }
 
 private fun SetValues.toInput() =
     SetInput(
