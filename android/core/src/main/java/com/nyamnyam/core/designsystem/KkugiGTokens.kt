@@ -62,6 +62,24 @@ object KkugiGColorTokens {
 
     /** `.card` 그림자 rgba(31,35,40,.05)의 투명도 */
     const val CARD_SHADOW_ALPHA: Float = 0.05f
+
+    /** `.t3` 본문, `.fdlg` 설명, `.r2dif` 글자 #495057 */
+    const val SUBTLE_TEXT: Long = 0xFF495057
+
+    /** `.cells i` 빈 칸 */
+    const val CELL_EMPTY: Long = 0xFFDCE3EA
+
+    /** W8 주 표시 원의 채움 #FF8FAB */
+    const val WEEK_MARK: Long = 0xFFFF8FAB
+
+    /** `.ftoast` 그림자 `0 8px 20px -8px rgba(40,80,120,.35)` */
+    const val TOAST_SHADOW: Long = 0x59285078
+
+    /** `.ftoast` 두 번째 그림자 `0 1px 3px rgba(31,35,40,.08)` */
+    const val TOAST_SHADOW_NEAR: Long = 0x141F2328
+
+    /** `.fdlg` 그림자 `0 20px 40px -16px rgba(0,0,0,.35)` */
+    const val DIALOG_SHADOW: Long = 0x59000000
 }
 
 object KkugiGDimenTokens {
@@ -193,6 +211,97 @@ object KkugiGDimenTokens {
     const val CAPTURE_SHADOW_BLUR: Int = 20
     const val CAPTURE_SHADOW_SPREAD: Int = -8
 
+    // .whl, .r2 .inbox(높이 104, 항목 46, 이웃은 .76배와 .53 투명도), .r2 mask-image(.3 → 22% → 82% → .3)
+    const val WHEEL_HEIGHT: Int = 104
+    const val WHEEL_ITEM_HEIGHT: Int = 46
+    const val WHEEL_PADDING_END: Int = 2
+    const val WHEEL_SIDE_SCALE: Float = 0.76f
+    const val WHEEL_SIDE_ALPHA: Float = 0.53f
+    const val WHEEL_FADE_ALPHA: Float = 0.3f
+    const val WHEEL_FADE_START: Float = 0.22f
+    const val WHEEL_FADE_END: Float = 0.82f
+
+    /** 직접 입력칸 모서리(`.inband` 12) */
+    const val WHEEL_INPUT_RADIUS: Int = 12
+
+    // gauge(124, 13, …)
+    const val GAUGE_WIDTH: Int = 124
+    const val GAUGE_STROKE: Int = 13
+
+    // .r2seg, .r2 .schip, .r2pill
+    const val SEGMENT_HEIGHT: Int = 34
+    const val SEGMENT_PADDING_H: Int = 8
+    const val SEGMENT_PILL_TOP: Int = 3
+    const val SEGMENT_PILL_HEIGHT: Int = 28
+    const val SEGMENT_PILL_RADIUS: Int = 9
+
+    /** `.r2pill` transition .32s cubic-bezier(.3,.9,.3,1.15) */
+    const val SEGMENT_DURATION_MS: Int = 320
+    const val SEGMENT_EASING_X1: Float = 0.3f
+    const val SEGMENT_EASING_Y1: Float = 0.9f
+    const val SEGMENT_EASING_X2: Float = 0.3f
+    const val SEGMENT_EASING_Y2: Float = 1.15f
+
+    /** `.r2 .schip` transition: color .2s */
+    const val SEGMENT_COLOR_DURATION_MS: Int = 200
+
+    // .fswipe, .fswbg, .fswipe .srow translateX(-68px)
+    const val SWIPE_RADIUS: Int = 12
+    const val SWIPE_REVEAL: Int = 68
+    const val SWIPE_ICON: Int = 18
+    const val SWIPE_ICON_END: Int = 23
+
+    // .ftoast, .fck
+    const val TOAST_RADIUS: Int = 14
+    const val TOAST_MIN_HEIGHT: Int = 40
+    const val TOAST_PADDING_V: Int = 8
+    const val TOAST_PADDING_H: Int = 14
+    const val TOAST_GAP: Int = 8
+    const val TOAST_CHECK: Int = 18
+    const val TOAST_CHECK_ICON: Int = 12
+    const val TOAST_BOTTOM: Int = 96
+    const val TOAST_SHADOW_Y: Int = 8
+    const val TOAST_SHADOW_BLUR: Int = 20
+    const val TOAST_SHADOW_SPREAD: Int = -8
+
+    /** `.dim2` transition: opacity .25s. 토스트가 나타나고 사라질 때도 쓴다 */
+    const val FADE_DURATION_MS: Int = 250
+
+    // .fdlg
+    const val DIALOG_MARGIN_H: Int = 26
+    const val DIALOG_RADIUS: Int = 22
+    const val DIALOG_PADDING_TOP: Int = 22
+    const val DIALOG_PADDING_H: Int = 18
+    const val DIALOG_PADDING_BOTTOM: Int = 16
+    const val DIALOG_GAP: Int = 6
+    const val DIALOG_ACTIONS_TOP: Int = 8
+    const val DIALOG_BUTTON_HEIGHT: Int = 46
+    const val DIALOG_SHADOW_Y: Int = 20
+    const val DIALOG_SHADOW_BLUR: Int = 40
+    const val DIALOG_SHADOW_SPREAD: Int = -16
+
+    /** W12 시트의 버튼 줄 `margin-top:4px` */
+    const val CONFIRM_SHEET_ACTIONS_TOP: Int = 4
+
+    // .sec, .sec .sn
+    const val SECTION_ROW_HEIGHT: Int = 20
+    const val SECTION_ROW_GAP: Int = 7
+    const val SECTION_NO_RADIUS: Int = 7
+    const val SECTION_NO_PADDING_V: Int = 1
+    const val SECTION_NO_PADDING_H: Int = 6
+
+    // .cells i
+    const val CELL_SIZE: Int = 6
+    const val CELL_RADIUS: Int = 2
+    const val CELL_GAP: Int = 2
+
+    // W8 주 표시 원
+    const val WEEK_MARK: Int = 30
+    const val WEEK_MARK_GAP: Int = 10
+    const val WEEK_LABEL_GAP: Int = 4
+    const val WEEK_CHECK_ICON: Int = 14
+    const val WEEK_FLAME: Int = 16
+
     /** `.gsh` transition: transform .35s cubic-bezier(.2,.8,.2,1) */
     const val SHEET_DURATION_MS: Int = 350
     const val SHEET_EASING_X1: Float = 0.2f
@@ -229,4 +338,27 @@ object KkugiGTypeTokens {
 
     /** `.num`, `.h` letter-spacing -.02em */
     const val TIGHT_LETTER_SPACING: Float = -0.02f
+
+    /** `.inbox .whl .trk div` 28px */
+    const val WHEEL: Int = 28
+
+    /** `.r2 .schip` 12px 500 */
+    const val SEGMENT: Int = 12
+
+    /** `.ftoast` 12.5px 500 */
+    const val TOAST: Float = 12.5f
+
+    /** `.fdlg` 제목 16px */
+    const val DIALOG_TITLE: Int = 16
+
+    /** W12 시트 제목 17px */
+    const val CONFIRM_SHEET_TITLE: Int = 17
+
+    /** `.sec .sn` 10.5px 800, `.sec b` 14.5px, `.sec .st` 11.5px 600 */
+    const val SECTION_NO: Float = 10.5f
+    const val SECTION_TITLE: Float = 14.5f
+    const val SECTION_TRAILING: Float = 11.5f
+
+    /** W8 주 표시 원 아래 날짜 10.5px */
+    const val WEEK_LABEL: Float = 10.5f
 }

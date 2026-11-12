@@ -56,7 +56,8 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
 import com.nyamnyam.core.designsystem.KkugiGDimenTokens as D
 
-enum class GButtonTone { Primary, Neutral, Dark, Danger, Outline }
+/** [Line]은 `.cta3`(흰 바탕, 안쪽 1.5 #CED4DA 테두리)이다. W12 `계속하기`에 쓴다 */
+enum class GButtonTone { Primary, Neutral, Dark, Danger, Outline, Line }
 
 /** `.cta`는 [Large](52, 15px), M5의 보조 버튼 `height:44px;font-size:13px`는 [Small]이다 */
 enum class GButtonSize { Large, Small }
@@ -123,7 +124,7 @@ private fun Modifier.cssLineBox(lineHeightPx: Float): Modifier {
 /**
  * `.cta`(Dark), `.cta2`(Neutral), `.cta.red`(Danger), `.cta.off`(비활성).
  * 높이 52, 알약 모양, 15px 700, 아이콘과 글자 사이 8(Neutral은 6). 비활성은 #D5DAE0 바탕에 흰 글자다.
- * Outline은 S1 Google 버튼(흰 바탕, 안쪽 1.5 #DDE2E8 테두리)이다.
+ * Outline은 S1 Google 버튼(흰 바탕, 안쪽 1.5 #DDE2E8 테두리)이다. Line은 `.cta3`(흰 바탕, 안쪽 1.5 #CED4DA 테두리)이다.
  */
 @Composable
 fun GButton(
@@ -144,9 +145,16 @@ fun GButton(
             GButtonTone.Neutral -> colors.neutral
             GButtonTone.Dark -> colors.ink
             GButtonTone.Danger -> colors.danger
-            GButtonTone.Outline -> colors.surface
+            GButtonTone.Outline, GButtonTone.Line -> colors.surface
         }
-    val foreground = if (tone == GButtonTone.Neutral || tone == GButtonTone.Outline) colors.text else colors.surface
+    val foreground =
+        if (tone == GButtonTone.Neutral || tone == GButtonTone.Outline || tone == GButtonTone.Line) colors.text else colors.surface
+    val ring =
+        when (tone) {
+            GButtonTone.Outline -> colors.outline
+            GButtonTone.Line -> colors.controlBorder
+            else -> null
+        }
     val container = if (enabled) containerColor ?: background else colors.disabledButton
     val content = if (enabled) contentColor ?: foreground else colors.surface
     val shape = RoundedCornerShape(GTheme.radius.button)
@@ -160,7 +168,7 @@ fun GButton(
                 .clip(shape)
                 .background(container)
                 .then(
-                    if (tone == GButtonTone.Outline && enabled) Modifier.border(D.BUTTON_OUTLINE.dp, colors.outline, shape) else Modifier,
+                    if (ring != null && enabled) Modifier.border(D.BUTTON_OUTLINE.dp, ring, shape) else Modifier,
                 ).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 // CSS에는 좌우 여백이 없다(.cta는 블록이라 폭을 채운다). 폭을 채우지 않을 때 글자가 끝에 닿지 않게 둔다
                 .padding(horizontal = GTheme.spacing.large),
