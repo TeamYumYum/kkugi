@@ -172,6 +172,7 @@ data class WorkoutSessionUiState(
  * @property invalid 확정 때 범위를 벗어나 종료하지 않았다
  * @property failed 기기에 종료를 저장하지 못했다. 화면을 연 채 다시 시도한다
  * @property endTimePicker 끝난 시각을 고르는 창(W32)이 열려 있다
+ * @property pickerFrom 창을 열 때의 끝난 시각. 창을 그냥 닫으면 이 값으로 되돌린다(S15P31E101-663)
  */
 data class FinishSheet(
     val openedAt: Instant,
@@ -179,6 +180,7 @@ data class FinishSheet(
     val invalid: Boolean = false,
     val failed: Boolean = false,
     val endTimePicker: Boolean = false,
+    val pickerFrom: Instant? = null,
 )
 
 /** 끝낸 세트를 고치는 창(W5′-2). [input]은 그 세트의 실제값으로 채워 열고 휠로 바꾼다 */
