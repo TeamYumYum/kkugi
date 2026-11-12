@@ -186,7 +186,7 @@ class MealCommandServiceTest {
         assertThat(items.get(0).nutrition().kcal()).isEqualByComparingTo("273");
         assertThat(items.get(2).nutrition().kcal()).isEqualByComparingTo("130");
         assertThat(result.meal().totalNutrition().kcal()).isEqualByComparingTo("403");
-        verify(foodRepository).findByIdInAndActiveTrue(Set.of(rice));
+        verify(foodRepository).findUsableByIdIn(Set.of(rice), 1L);
     }
 
     // S15P31E101-179 C12. 151 T19의 엇갈린 커밋을 목록 음식으로 재현한다
@@ -226,6 +226,72 @@ class MealCommandServiceTest {
 
         verify(mealRepository, never()).saveAndFlush(any(Meal.class));
         assertThat(mealCount()).isZero();
+    }
+
+    // T12 (S15P31E101-656)
+    @Test
+    void 자기_개인_음식으로_저장하면_영양이_합계에_들어간다() {
+        long mandu = memberFood(1L);
+
+        MealSaveResult result =
+                service.save(command(1L, 1, List.of(new MealItemCommand(mandu, 200, null))));
+
+        assertThat(result.meal().items()).extracting(MealItem::getFoodId).containsExactly(mandu);
+        assertThat(result.meal().items().getFirst().getFoodName()).isEqualTo("할머니 손만두");
+        assertThat(result.meal().totalNutrition().kcal()).isEqualByComparingTo("450");
+    }
+
+    // T13
+    @Test
+    void 다른_회원의_개인_음식으로는_저장하지_않는다() {
+        long others = memberFood(2L);
+
+        assertThatThrownBy(
+                        () ->
+                                service.save(
+                                        command(
+                                                1L,
+                                                1,
+                                                List.of(new MealItemCommand(others, 200, null)))))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+        assertThat(mealCount()).isZero();
+    }
+
+    // T15
+    @Test
+    void 개인_음식을_숨겨도_지난_식사의_이름과_영양은_그대로다() {
+        long mandu = memberFood(1L);
+        service.save(command(1L, 1, List.of(new MealItemCommand(mandu, 200, null))));
+
+        Food food = foodRepository.findById(mandu).orElseThrow();
+        food.hideBy(1L);
+        foodRepository.save(food);
+
+        Map<String, Object> item =
+                jdbcTemplate.queryForMap(
+                        "select food_id, food_name, kcal_per_100g, grams from meal_item");
+        assertThat(((Number) item.get("food_id")).longValue()).isEqualTo(mandu);
+        assertThat(item.get("food_name")).isEqualTo("할머니 손만두");
+        assertThat((BigDecimal) item.get("kcal_per_100g")).isEqualByComparingTo("225");
+        assertThat(((Number) item.get("grams")).intValue()).isEqualTo(200);
+        assertThat(foodRepository.findById(mandu).orElseThrow().isActive()).isFalse();
+    }
+
+    private long memberFood(long owner) {
+        return foodRepository
+                .save(
+                        Food.memberOwned(
+                                owner,
+                                java.util.UUID.randomUUID(),
+                                "할머니 손만두",
+                                200,
+                                450,
+                                null,
+                                null,
+                                null))
+                .getId();
     }
 
     private long rice() {

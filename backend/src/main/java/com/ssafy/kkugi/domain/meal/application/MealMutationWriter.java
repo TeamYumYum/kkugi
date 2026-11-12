@@ -43,12 +43,13 @@ public class MealMutationWriter {
             LocalDateTime now) {
         Meal meal = findOwn(memberId, mealId);
         meal.requireChangeAllowed(now);
-        meal.change(eatenAt, mealType, resolveItems(meal.getItems(), items), now);
+        meal.change(eatenAt, mealType, resolveItems(memberId, meal.getItems(), items), now);
         return ChangedMeal.from(meal, photoLookup.photoOf(meal));
     }
 
     /** 기존 음식 ID는 저장 당시의 이름과 영양을 유지하고, 새 ID만 현재 목록에서 읽는다. */
-    private List<MealItem> resolveItems(List<MealItem> previous, List<MealItemCommand> commands) {
+    private List<MealItem> resolveItems(
+            long memberId, List<MealItem> previous, List<MealItemCommand> commands) {
         Map<Long, MealItem> snapshots = new LinkedHashMap<>();
         for (MealItem item : previous) {
             if (item.isListed()) {
@@ -64,7 +65,7 @@ public class MealMutationWriter {
         Map<Long, Food> foods =
                 newIds.isEmpty()
                         ? Map.of()
-                        : foodRepository.findByIdInAndActiveTrue(newIds).stream()
+                        : foodRepository.findUsableByIdIn(newIds, memberId).stream()
                                 .collect(Collectors.toMap(Food::getId, Function.identity()));
         if (foods.size() != newIds.size()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "음식 목록에서 제공하지 않는 음식 ID다");

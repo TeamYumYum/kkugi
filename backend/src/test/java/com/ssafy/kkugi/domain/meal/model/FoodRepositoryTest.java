@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -64,7 +65,10 @@ class FoodRepositoryTest {
         Food second = foodRepository.save(food("S-2", "김밥", true));
         entityManager.flush();
 
-        assertThat(foodRepository.search("김밥", "김밥%", "%김밥%", PageRequest.of(0, 20)).getContent())
+        assertThat(
+                        foodRepository
+                                .search(1L, "김밥", "김밥%", "%김밥%", PageRequest.of(0, 20))
+                                .getContent())
                 .extracting(Food::getId)
                 .containsExactly(first.getId(), second.getId());
     }
@@ -103,7 +107,7 @@ class FoodRepositoryTest {
         }
         entityManager.flush();
 
-        assertThat(foodRepository.search("밥", "밥%", "%밥%", PageRequest.of(0, 3)).getContent())
+        assertThat(foodRepository.search(1L, "밥", "밥%", "%밥%", PageRequest.of(0, 3)).getContent())
                 .extracting(Food::getName)
                 .containsExactly("밥0", "밥1", "밥2");
     }
@@ -136,12 +140,111 @@ class FoodRepositoryTest {
         Food fct = foodRepository.save(food("FCT-SEARCH", "합성닭가슴살", true));
         entityManager.flush();
         setSource(fct, "RDA_FCT");
-        assertThat(foodRepository.search("닭가슴살", "닭가슴살%", "%닭가슴살%", PageRequest.of(0, 20)))
+        assertThat(foodRepository.search(1L, "닭가슴살", "닭가슴살%", "%닭가슴살%", PageRequest.of(0, 20)))
                 .extracting(Food::getId)
                 .containsExactly(fct.getId());
         assertThat(foodRepository.findByActiveTrueAndNameIn(List.of(fct.getName())))
                 .extracting(Food::getId)
                 .containsExactly(fct.getId());
+    }
+
+    // ---- 개인 음식(S15P31E101-656) ----
+
+    /** 100g당 영양이 공용 음식보다 훨씬 좋아 추천 정렬에서 맨 앞에 올 개인 음식. */
+    private Food memberFood(long owner, String name) {
+        return foodRepository.save(
+                Food.memberOwned(
+                        owner,
+                        UUID.randomUUID(),
+                        name,
+                        100,
+                        100,
+                        new BigDecimal("0"),
+                        new BigDecimal("25"),
+                        new BigDecimal("0")));
+    }
+
+    // T13의 조회 조건
+    @Test
+    void 식사에_쓸_수_있는_음식은_공용과_자기_개인_음식이다() {
+        Food catalog = foodRepository.save(food("CAT-USABLE", "공용밥", true));
+        Food mine = memberFood(1L, "내만두");
+        Food others = memberFood(2L, "남의만두");
+        Food hidden = memberFood(1L, "숨긴만두");
+        hidden.hideBy(1L);
+        entityManager.flush();
+
+        assertThat(
+                        foodRepository.findUsableByIdIn(
+                                List.of(
+                                        catalog.getId(),
+                                        mine.getId(),
+                                        others.getId(),
+                                        hidden.getId()),
+                                1L))
+                .extracting(Food::getId)
+                .containsExactlyInAnyOrder(catalog.getId(), mine.getId());
+    }
+
+    // T11
+    @Test
+    void 사진_이름_매칭은_개인_음식을_쓰지_않는다() {
+        memberFood(1L, "할머니 손만두");
+        entityManager.flush();
+
+        assertThat(foodRepository.findByActiveTrueAndNameIn(List.of("할머니 손만두"))).isEmpty();
+        assertThat(foodRepository.findActiveByNameWithoutSpacesIn(List.of("할머니손만두"))).isEmpty();
+    }
+
+    // T16
+    @Test
+    void 마지막_끼니_추천_후보에_개인_음식이_나오지_않는다() {
+        Food legacy = foodRepository.save(food("LEGACY-REC", "기존음식", true));
+        memberFood(1L, "단백질만두");
+        entityManager.flush();
+
+        assertThat(foodRepository.findNutritionCandidates(0, 1, 0, 50, PageRequest.of(0, 5)))
+                .extracting(Food::getId)
+                .containsExactly(legacy.getId());
+        assertThat(
+                        foodRepository.findBalancedCandidates(
+                                BigDecimal.ZERO,
+                                BigDecimal.ONE,
+                                BigDecimal.ZERO,
+                                50,
+                                PageRequest.of(0, 5)))
+                .extracting(Food::getId)
+                .containsExactly(legacy.getId());
+    }
+
+    // 리뷰 뒤 보강. Coaching이 쓰는 ID 조회와 역할 표의 원본 코드 조회도 공용 음식만 돌려준다
+    @Test
+    void 공용_전용_조회는_개인_음식을_돌려주지_않는다() {
+        Food catalog = foodRepository.save(food("CAT-PUBLIC", "공용밥", true));
+        Food mine = memberFood(1L, "내만두");
+        entityManager.flush();
+
+        assertThat(foodRepository.findByIdInAndActiveTrue(List.of(catalog.getId(), mine.getId())))
+                .extracting(Food::getId)
+                .containsExactly(catalog.getId());
+        assertThat(
+                        foodRepository.findBySourceIdInAndActiveTrue(
+                                List.of(catalog.getSourceId(), mine.getSourceId())))
+                .extracting(Food::getId)
+                .containsExactly(catalog.getId());
+    }
+
+    // T9의 조회 조건
+    @Test
+    void 검색은_공용과_검색한_회원의_개인_음식만_찾는다() {
+        Food catalog = foodRepository.save(food("CAT-MANDU", "만두", true));
+        Food mine = memberFood(1L, "할머니 손만두");
+        memberFood(2L, "할머니 손만두");
+        entityManager.flush();
+
+        assertThat(foodRepository.search(1L, "만두", "만두%", "%만두%", PageRequest.of(0, 20)))
+                .extracting(Food::getId)
+                .containsExactly(catalog.getId(), mine.getId());
     }
 
     private void setSource(Food food, String source) {
@@ -157,7 +260,7 @@ class FoodRepositoryTest {
         entityManager.flush();
         String keyword = escaped.replace("!_", "_").replace("!%", "%").replace("!!", "!");
         return foodRepository
-                .search(keyword, escaped + "%", "%" + escaped + "%", PageRequest.of(0, 20))
+                .search(1L, keyword, escaped + "%", "%" + escaped + "%", PageRequest.of(0, 20))
                 .stream()
                 .map(Food::getName)
                 .toList();

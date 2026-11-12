@@ -128,6 +128,34 @@ class MealMutationServiceTest {
         verify(writer, times(1)).delete(eq(MEMBER_ID), eq(MEAL_ID), any());
     }
 
+    // S15P31E101-656 T14. 새 음식 ID는 그 회원이 쓸 수 있는 음식에서만 읽는다. 다른 회원의 개인 음식은 결과에 없어 거절된다
+    @Test
+    void 다른_회원의_개인_음식으로_고치지_못한다() {
+        Meal meal = recorded(LocalDateTime.of(2026, 10, 16, 8, 0));
+        given(repository.findOwnForUpdate(MEAL_ID, MEMBER_ID)).willReturn(Optional.of(meal));
+        FoodRepository foods = mock(FoodRepository.class);
+        given(foods.findUsableByIdIn(java.util.Set.of(99L), MEMBER_ID)).willReturn(List.of());
+        MealMutationService service =
+                new MealMutationService(
+                        new MealMutationWriter(repository, foods, mock(MealPhotoLookup.class)),
+                        clockAt("2026-10-16T03:00:00Z"));
+
+        assertThatThrownBy(
+                        () ->
+                                service.change(
+                                        new MealChangeCommand(
+                                                MEMBER_ID,
+                                                MEAL_ID,
+                                                OffsetDateTime.parse("2026-10-16T12:00:00+09:00"),
+                                                MealType.LUNCH,
+                                                List.of(new MealItemCommand(99L, 200, null)))))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
+        verify(foods).findUsableByIdIn(java.util.Set.of(99L), MEMBER_ID);
+        assertThat(meal.getItems()).extracting(MealItem::getFoodId).containsExactly(7L);
+    }
+
     private MealMutationService serviceAt(String instant) {
         return new MealMutationService(
                 new MealMutationWriter(

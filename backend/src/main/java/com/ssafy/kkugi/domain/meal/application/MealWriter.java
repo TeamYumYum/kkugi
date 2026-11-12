@@ -70,13 +70,13 @@ public class MealWriter {
                         clientRevision,
                         eatenAt,
                         mealType,
-                        resolveItems(commands),
+                        resolveItems(memberId, commands),
                         photoRecognitionId,
                         now);
             }
             return result(repository.saveAndFlush(existing), false);
         }
-        List<MealItem> items = resolveItems(commands);
+        List<MealItem> items = resolveItems(memberId, commands);
         Meal meal =
                 Meal.record(
                         clientUuid,
@@ -90,8 +90,8 @@ public class MealWriter {
         return result(repository.saveAndFlush(meal), true);
     }
 
-    /** 새 기록이나 높은 저장 순번에만 현재 음식 목록의 이름과 영양을 적용한다. */
-    private List<MealItem> resolveItems(List<MealItemCommand> commands) {
+    /** 새 기록이나 높은 저장 순번에만 현재 음식 목록의 이름과 영양을 적용한다. 다른 회원의 개인 음식은 없는 음식과 같이 거절한다. */
+    private List<MealItem> resolveItems(long memberId, List<MealItemCommand> commands) {
         Set<Long> foodIds =
                 commands.stream()
                         .map(MealItemCommand::foodId)
@@ -100,7 +100,7 @@ public class MealWriter {
         Map<Long, Food> foods =
                 foodIds.isEmpty()
                         ? Map.of()
-                        : foodRepository.findByIdInAndActiveTrue(foodIds).stream()
+                        : foodRepository.findUsableByIdIn(foodIds, memberId).stream()
                                 .collect(Collectors.toMap(Food::getId, Function.identity()));
         if (foods.size() != foodIds.size()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "음식 목록에서 제공하지 않는 음식 ID다");

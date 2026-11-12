@@ -19,8 +19,10 @@ class DefaultFoodSearchRepositoryTest {
         runTest {
             val body =
                 """{"success":true,"data":{"items":[""" +
-                    """{"id":7,"name":"김밥","nutritionPer100g":{"kcal":140.0,"carbohydrateG":19.98,"proteinG":4.84,"fatG":4.55}},""" +
-                    """{"id":9,"name":"김치","nutritionPer100g":{"kcal":18,"carbohydrateG":3.1,"proteinG":1.4,"fatG":0.5}}""" +
+                    """{"id":7,"name":"김밥","nutritionPer100g":{"kcal":140.0,"carbohydrateG":19.98,"proteinG":4.84,"fatG":4.55},""" +
+                    """"servingGrams":230,"owned":false},""" +
+                    """{"id":9,"name":"김치","nutritionPer100g":{"kcal":18,"carbohydrateG":3.1,"proteinG":1.4,"fatG":0.5},""" +
+                    """"servingGrams":null,"owned":true}""" +
                     """],"page":0,"size":20,"totalElements":45}}"""
             val service = FakeMealService { Response.success(NetworkJson.decodeFromString<ApiResponseFoodSearchResponse>(body)) }
 
