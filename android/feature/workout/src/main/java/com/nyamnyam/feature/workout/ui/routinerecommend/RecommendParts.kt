@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -24,6 +25,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,18 +43,29 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GButtonTone
@@ -68,7 +85,7 @@ import java.util.Locale
 
 /*
  * 규칙 추천(W43)과 AI 추천 결과(W52)가 함께 쓰는 조각. 크기는 시안 px 숫자 그대로다(GTheme이 배율을 곱한다).
- * 루틴 카드(`rcard`), 종목 칩(`xchip`), 바꾸기·빼기 시트(`exSheet`), 저장 뒤 화면(`savedScr`), 실패 화면(`failScr`).
+ * 고르기 머리말과 도움말, 루틴 카드(`rcard`), 종목 칩(`xchip`), 바꾸기·빼기 시트(`exSheet`), 가져오기 단추, 실패 화면(`failScr`).
  */
 
 /** `.t4` 11.5px 400 #868E96 */
@@ -148,23 +165,142 @@ internal fun FChip(
     }
 }
 
-/** "저장할 루틴" 줄. 오른쪽에 종목을 누르면 바꾸거나 뺀다는 안내를 둔다 */
+/**
+ * 고르는 화면의 머리말 "가져올 루틴을 골라요"(17px 700)와 도움말 단추. 종목을 눌러 바꾸거나 뺄 수 있다는 것은
+ * 문장으로 늘 보이지 않고 도움말 말풍선으로만 연다. 규칙 추천(W43)과 AI 추천 결과(W52)가 함께 쓴다.
+ */
 @Composable
-internal fun RoutineSectionHeader(modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().height(18.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun PickHeading(modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         GText(
-            stringResource(R.string.w_rec_section),
-            Modifier.weight(1f),
-            style = t3Style().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
-            color = GTheme.colors.subtleText,
+            stringResource(R.string.w_rec_pick_heading),
+            style = GTheme.typography.body.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
         )
-        GText(stringResource(R.string.w_rec_section_hint), style = t4Style(), color = GTheme.colors.muted)
+        InfoTip(stringResource(R.string.w_rec_pick_tip), stringResource(R.string.w_rec_pick_tip_open))
+    }
+}
+
+/** 묶음 이름(14px 700 #495057)과, 주 횟수에 맞는 묶음이면 작은 "추천" 표시(파란 알약 10.5px 700) */
+@Composable
+internal fun SectionTitle(
+    title: String,
+    recommended: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = GTheme.colors
+    Row(
+        modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GText(title, style = t3Style().copy(fontSize = 14.sp, fontWeight = FontWeight.Bold), color = colors.subtleText)
+        if (recommended) {
+            GText(
+                stringResource(R.string.w_rec_section_recommended),
+                Modifier
+                    .background(colors.primarySoft, CircleShape)
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                style = GTheme.typography.body.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
+                color = colors.primaryInk,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** 아래 고정 단추. 고른 수만큼 "루틴 N개 가져오기"이고, 아무것도 고르지 않으면 "루틴 가져오기"로 막혀 있다 */
+@Composable
+internal fun ImportButton(
+    selectedCount: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    GButton(
+        text =
+            if (selectedCount > 0) {
+                stringResource(R.string.w_rec_import, selectedCount)
+            } else {
+                stringResource(R.string.w_rec_import_none)
+            },
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        tone = GButtonTone.Dark,
+    )
+}
+
+/**
+ * 가져온 뒤 추천을 연 화면이 띄우는 알림 문구 "루틴 N개를 가져왔어요".
+ * 연 화면은 [RoutineRecommendNavigation.RESULT_COUNT_KEY]의 수로 이 문구를 만들어 `GToastState.show`에 넘긴다.
+ */
+@Composable
+fun recommendImportedMessage(count: Int): String = stringResource(R.string.w_rec_imported, count)
+
+/**
+ * 원 안의 i(16, 흐림) 단추. 누르면 아래에 진한 말풍선(최대 폭 300, 12.5px 흰 글자)을 띄우고, 바깥을 누르거나 뒤로 가면 닫는다.
+ * 설명이 꼭 필요할 때만 쓴다. 화면에 늘 보이는 문장을 늘리지 않기 위해서다.
+ */
+@Composable
+internal fun InfoTip(
+    text: String,
+    description: String,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val colors = GTheme.colors
+    Box {
+        Box(
+            Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Button) { open = !open }
+                .semantics { contentDescription = description },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(InfoIcon, null, Modifier.size(16.dp), tint = colors.muted)
+        }
+        if (open) {
+            val margin = with(LocalDensity.current) { GTheme.spacing.gutter.roundToPx() }
+            Popup(
+                popupPositionProvider = remember(margin) { BelowAnchor(margin) },
+                onDismissRequest = { open = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                GText(
+                    text,
+                    Modifier
+                        .widthIn(max = 300.dp)
+                        .background(colors.ink, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    style = GTheme.typography.body.copy(fontSize = 12.5.sp, lineHeight = 1.45.em),
+                    color = colors.surface,
+                )
+            }
+        }
+    }
+}
+
+/** 단추 바로 아래, 가운데를 맞추되 화면 가장자리에서 [margin]만큼 안쪽에 둔다 */
+private class BelowAnchor(
+    private val margin: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val centered = anchorBounds.center.x - popupContentSize.width / 2
+        val maxX = (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)
+        return IntOffset(centered.coerceIn(margin, maxX), anchorBounds.bottom)
     }
 }
 
 /**
  * `rcard`: 체크, 루틴 이름(14px 700), 종목 수, 그 아래 종목 칩. 종목 이름만 보이고 세트·횟수·무게는 보이지 않는다(REQ-WORKOUT-32).
- * 체크 줄 전체가 checkbox다. 종목을 모두 뺀 루틴은 고를 수 없다.
+ * 카드 전체가 checkbox라 아무 곳이나 눌러 고른다. 고르면 진한 테두리(2)와 채운 체크로 바뀐다. 종목 칩은 따로 눌러 시트를 연다.
+ * 종목을 모두 뺀 루틴은 고를 수 없다.
  */
 @Composable
 internal fun RecommendRoutineCard(
@@ -175,23 +311,21 @@ internal fun RecommendRoutineCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = GTheme.colors
+    val shape = RoundedCornerShape(CARD_RADIUS.dp)
     Column(
         modifier
             .fillMaxWidth()
             .recCard()
-            .padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 11.dp),
+            .then(if (routine.isSelected) Modifier.border(2.dp, colors.ink, shape) else Modifier)
+            .toggleable(
+                value = routine.isSelected,
+                enabled = enabled && routine.canSelect,
+                role = Role.Checkbox,
+                onValueChange = { onToggle() },
+            ).padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 12.dp),
     ) {
-        val selectLabel = stringResource(R.string.routine_recommend_select, routine.name)
         Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 26.dp)
-                .toggleable(
-                    value = routine.isSelected,
-                    enabled = enabled && routine.canSelect,
-                    role = Role.Checkbox,
-                    onValueChange = { onToggle() },
-                ).semantics { contentDescription = selectLabel },
+            Modifier.fillMaxWidth().heightIn(min = 26.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -207,7 +341,7 @@ internal fun RecommendRoutineCard(
             }
         }
         FlowRow(
-            Modifier.fillMaxWidth().padding(top = 7.dp),
+            Modifier.fillMaxWidth().padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -311,7 +445,7 @@ private fun ExerciseChip(
 }
 
 /**
- * W44 `exSheet`: 루틴 이름과 몇 번째 종목인지, 종목 이름(19px 700), 두 동작(바꾸기·빼기)을 담은 회색 카드, 아래 안내와 "닫기".
+ * W44 `exSheet`: 루틴 이름과 몇 번째 종목인지, 종목 이름(19px 700), 두 동작(바꾸기·빼기)을 담은 회색 카드, 아래 "닫기".
  * 빼기는 결과(종목 수)를 함께 적고 확인 창 없이 바로 뺀다.
  */
 @Composable
@@ -347,12 +481,8 @@ internal fun ExerciseActionSheet(
                 iconTint = colors.text,
                 title = stringResource(R.string.w_rec_sheet_swap),
                 titleColor = colors.text,
-                hint =
-                    if (exercise.isCardioSlot) {
-                        stringResource(R.string.w_rec_sheet_swap_hint_cardio)
-                    } else {
-                        stringResource(R.string.w_rec_sheet_swap_hint, bodyPartLabel(exercise.original.bodyPart))
-                    },
+                // 유산소 자리는 유산소만 고를 수 있다는 제약만 적는다. 근력 자리는 설명 없이 검색을 연다
+                hint = if (exercise.isCardioSlot) stringResource(R.string.w_rec_sheet_swap_hint_cardio) else null,
                 divided = false,
                 chevron = true,
                 onClick = onSwap,
@@ -374,13 +504,6 @@ internal fun ExerciseActionSheet(
                 onClick = onRemove,
             )
         }
-        GText(
-            stringResource(R.string.w_rec_sheet_note),
-            Modifier.fillMaxWidth(),
-            style = t4Style(),
-            color = colors.muted,
-            textAlign = TextAlign.Center,
-        )
         GButton(stringResource(R.string.w_rec_sheet_close), { dismiss() }, Modifier.fillMaxWidth(), tone = GButtonTone.Neutral)
     }
 }
@@ -392,7 +515,7 @@ private fun SheetAction(
     iconTint: Color,
     title: String,
     titleColor: Color,
-    hint: String,
+    hint: String?,
     divided: Boolean,
     chevron: Boolean,
     onClick: () -> Unit,
@@ -419,7 +542,7 @@ private fun SheetAction(
                 style = GTheme.typography.body.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Bold, lineHeight = 1.35.em),
                 color = titleColor,
             )
-            GText(hint, style = t4Style().copy(lineHeight = 1.35.em), color = colors.muted)
+            if (hint != null) GText(hint, style = t4Style().copy(lineHeight = 1.35.em), color = colors.muted)
         }
         if (chevron) GIcon("chev", null, tint = colors.disabled, size = 13.dp)
     }
@@ -491,118 +614,6 @@ internal fun TextLink(
     ) {
         GText(text, style = GTheme.typography.chip, color = ink, maxLines = 1)
         GIcon("chev", null, tint = ink, size = 12.dp)
-    }
-}
-
-/**
- * W46 `savedScr`: 꾸기 `f-smile` 60과 "루틴 N개를 내 루틴에 저장했어요"(18px 700), 무게 0kg 안내, 루틴마다 "세부 설정",
- * 일정은 따로 정한다는 회색 카드와 "일정 잡기", 아래 "내 루틴 보기".
- */
-@Composable
-internal fun RecommendSavedContent(
-    saved: List<SavedRoutineUi>,
-    onBack: () -> Unit,
-    onOpenRoutine: (Long) -> Unit,
-    onOpenSchedule: () -> Unit,
-    onOpenRoutines: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = GTheme.colors
-    Box(modifier.fillMaxSize().background(colors.background)) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = 6.dp, bottom = FOOT_SPACE.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            GAppBar(title = stringResource(R.string.routine_recommend_title), onBack = onBack)
-            Row(
-                Modifier.padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GCharacter("f-smile", Modifier.size(60.dp), contentDescription = null)
-                GText(
-                    stringResource(R.string.w_rec_saved_title, saved.size),
-                    style = GTheme.typography.body.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 1.35.em),
-                )
-            }
-            GText(
-                stringResource(R.string.w_rec_saved_body),
-                style = GTheme.typography.body.copy(fontSize = 12.5.sp, lineHeight = 1.55.em),
-                color = colors.subtleText,
-            )
-            Column(Modifier.fillMaxWidth().recCard().padding(start = 14.dp, end = 12.dp)) {
-                saved.forEachIndexed { index, routine ->
-                    SavedRow(routine, divided = index > 0) { onOpenRoutine(routine.id) }
-                }
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .recCard(color = colors.neutral, shadow = false)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GIcon("cal", null, size = 18.dp)
-                GText(
-                    stringResource(R.string.w_rec_saved_schedule_note),
-                    Modifier.weight(1f),
-                    style = GTheme.typography.body.copy(fontSize = 12.sp, lineHeight = 1.4.em),
-                    color = colors.subtleText,
-                )
-                TextLink(stringResource(R.string.w_rec_saved_schedule), onOpenSchedule)
-            }
-        }
-        GFootBar(Modifier.align(Alignment.BottomCenter)) {
-            GButton(stringResource(R.string.w_rec_open_routines), onOpenRoutines)
-        }
-    }
-}
-
-/** `.lv` 높이 52: 루틴 이름(13.5px 700)과 종목 수·무게, 오른쪽 회색 알약 "세부 설정 >"(높이 32) */
-@Composable
-private fun SavedRow(
-    routine: SavedRoutineUi,
-    divided: Boolean,
-    onDetail: () -> Unit,
-) {
-    val colors = GTheme.colors
-    val line = colors.line
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .then(if (divided) Modifier.drawBehind { drawRect(line, Offset.Zero, Size(size.width, 1.dp.toPx())) } else Modifier),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            GText(
-                routine.name,
-                style = GTheme.typography.body.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Bold, lineHeight = 1.35.em),
-            )
-            GText(
-                if (routine.zeroWeight) {
-                    stringResource(R.string.w_rec_saved_meta_zero, routine.exerciseCount)
-                } else {
-                    stringResource(R.string.w_rec_exercise_count, routine.exerciseCount)
-                },
-                style = t4Style().copy(lineHeight = 1.35.em),
-                color = colors.muted,
-            )
-        }
-        TextLink(
-            stringResource(R.string.w_rec_saved_detail),
-            onDetail,
-            Modifier
-                .height(32.dp)
-                .background(colors.neutral, CircleShape)
-                .padding(horizontal = 10.dp),
-            description = stringResource(R.string.w_rec_saved_detail_description, routine.name),
-        )
     }
 }
 

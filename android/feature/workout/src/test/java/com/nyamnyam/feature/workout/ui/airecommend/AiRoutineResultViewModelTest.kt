@@ -2,6 +2,7 @@ package com.nyamnyam.feature.workout.ui.airecommend
 
 import androidx.lifecycle.SavedStateHandle
 import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.feature.workout.data.AiRoutineRecommendationRepository
 import com.nyamnyam.feature.workout.data.FakeAiRoutineRecommendationRepository
 import com.nyamnyam.feature.workout.data.FakeExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.FakeRoutineRepository
@@ -27,6 +28,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
@@ -68,12 +71,17 @@ class AiRoutineResultViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    /** T10. 루틴 2개 중 1개 고름, 1자리 바꿈 → 고른 키와 자리·운동 ID */
+    /**
+     * T10. 루틴 2개 중 1개 고름, 1자리 바꿈 → 고른 키와 자리·운동 ID.
+     * 처음에는 아무것도 고르지 않았고, 가져오면 저장 뒤 화면 없이 결과와 가져온 수를 넘긴다
+     */
     @Test
     fun `저장`() =
         runTest {
             val vm = loaded()
-            vm.onToggleRoutine(1)
+            assertEquals(0, vm.uiState.value.selectedCount)
+            assertFalse(vm.uiState.value.canSave)
+            vm.onToggleRoutine(0)
             vm.onSwapExercise(0, 0)
             vm.onSwapRequestConsumed()
             vm.onExerciseSelected(43)
@@ -86,6 +94,41 @@ class AiRoutineResultViewModelTest {
                 repository.saves,
             )
             assertEquals(RoutineRecommendResult.SAVED, vm.uiState.value.result)
+            assertEquals(1, vm.uiState.value.savedCount)
+            vm.onResultConsumed()
+            assertNull(vm.uiState.value.result)
+            assertEquals(0, vm.uiState.value.savedCount)
+        }
+
+    /** 저장했지만 사본을 새로 받지 못했으면 UNKNOWN으로 넘겨 내 루틴이 서버 목록을 받게 하고, 가져온 수는 그대로 넘긴다 */
+    @Test
+    fun `사본을_못_받으면_UNKNOWN과_가져온_수`() =
+        runTest {
+            val notRefreshed =
+                object : AiRoutineRecommendationRepository by repository {
+                    override suspend fun saveRoutines(
+                        id: Long,
+                        choices: List<RecommendedRoutineChoice>,
+                    ): Boolean {
+                        repository.saveRoutines(id, choices)
+                        return false
+                    }
+                }
+            val vm =
+                AiRoutineResultViewModel(
+                    SavedStateHandle(mapOf(AiRoutineResultNavigation.ARG_RECOMMENDATION_ID to 7L)),
+                    notRefreshed,
+                    FakeRoutineRepository(),
+                    catalog,
+                )
+            advanceUntilIdle()
+            vm.onToggleRoutine(0)
+            vm.onToggleRoutine(1)
+            vm.onSave()
+            advanceUntilIdle()
+
+            assertEquals(RoutineRecommendResult.UNKNOWN, vm.uiState.value.result)
+            assertEquals(2, vm.uiState.value.savedCount)
         }
 
     @Test
@@ -93,12 +136,14 @@ class AiRoutineResultViewModelTest {
         runTest {
             repository.saveError = ApiException(status = null, code = ApiException.NETWORK)
             val vm = loaded()
+            vm.onToggleRoutine(0)
             vm.onSave()
             advanceUntilIdle()
 
             assertEquals(RecommendNotice.SAVE_UNKNOWN, vm.uiState.value.notice)
             assertEquals(false, vm.onBack())
             assertEquals(RoutineRecommendResult.UNKNOWN, vm.uiState.value.result)
+            assertEquals(0, vm.uiState.value.savedCount)
         }
 
     private fun TestScope.loaded() =

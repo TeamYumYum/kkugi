@@ -17,10 +17,9 @@ import com.nyamnyam.feature.workout.data.model.HealthGoal
  * 루틴 추천 화면을 생명주기에 맞춰 연결한다. 운동 바꾸기는 검색 화면으로 가고, 돌아오면 고른 운동 ID를 한 번 소비한다.
  *
  * @param onSearchExercise 검색 화면을 연다. 처음 부위와 부위 고정을 넘긴다
- * @param onFinished 저장 뒤 화면이나 저장됐는지 모르는 화면에서 뒤로 갔다. :app이 결과를 연 화면에 넘기고 돌아간다
- * @param onOpenRoutineList "내 루틴 보기"를 눌렀다. :app이 결과를 넘기고 내 루틴 목록으로 간다
- * @param onOpenRoutine 저장 뒤 화면(W46)의 "세부 설정". 저장한 루틴의 편집을 연다
- * @param onOpenSchedule 저장 뒤 화면의 "일정 잡기". 추천은 일정을 만들지 않는다
+ * @param onFinished 가져왔거나(SAVED와 가져온 수) 저장됐는지 모르는 화면에서 뒤로 갔다(UNKNOWN과 0).
+ *   :app이 결과와 수를 연 화면에 넘기고 돌아간다. 연 화면이 "루틴 N개를 가져왔어요" 알림을 띄운다
+ * @param onOpenRoutineList 저장됐는지 모를 때 "내 루틴 보기"를 눌렀다. :app이 결과를 넘기고 내 루틴 목록으로 간다
  * @param onOpenAiSurvey AI 설문을 연다. 주 횟수와 건강 목표(받기 전이면 null)를 처음 값으로 넘긴다(S15P31E101-575)
  */
 @Composable
@@ -29,10 +28,8 @@ fun RoutineRecommendRoute(
     onSearchExercise: (SwapRequest) -> Unit,
     consumeSelectedExerciseId: () -> Long?,
     onCreateRoutine: () -> Unit,
-    onFinished: (RoutineRecommendResult) -> Unit,
+    onFinished: (RoutineRecommendResult, Int) -> Unit,
     onOpenRoutineList: (RoutineRecommendResult) -> Unit,
-    onOpenRoutine: (Long) -> Unit,
-    onOpenSchedule: () -> Unit,
     onOpenAiSurvey: (Int, HealthGoal?) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: RoutineRecommendViewModel = hiltViewModel(),
@@ -56,8 +53,9 @@ fun RoutineRecommendRoute(
     LaunchedEffect(uiState.result) {
         uiState.result?.let {
             val toList = uiState.openRoutineList
+            val count = uiState.savedCount
             viewModel.onResultConsumed()
-            if (toList) currentOnOpenRoutineList(it) else currentOnFinished(it)
+            if (toList) currentOnOpenRoutineList(it) else currentOnFinished(it, count)
         }
     }
     GTheme {
@@ -66,17 +64,15 @@ fun RoutineRecommendRoute(
             actions =
                 RoutineRecommendActions(
                     onBack = back,
-                    onStyleSelected = viewModel::onStyleSelected,
                     onToggleRoutine = viewModel::onToggleRoutine,
                     onExerciseClick = viewModel::onExerciseClick,
                     onSheetDismissed = viewModel::onSheetDismissed,
                     onSwapExercise = viewModel::onSwapExercise,
                     onRemoveExercise = viewModel::onRemoveExercise,
                     onRetry = viewModel::onRetry,
+                    onRetrySection = viewModel::onRetrySection,
                     onCreateRoutine = onCreateRoutine,
                     onOpenRoutines = viewModel::onOpenRoutines,
-                    onOpenRoutine = onOpenRoutine,
-                    onOpenSchedule = onOpenSchedule,
                     onSave = viewModel::onSave,
                     onOpenAiSurvey = { onOpenAiSurvey(uiState.timesPerWeek, uiState.healthGoal) },
                     onAiRetry = viewModel::loadAiUsage,

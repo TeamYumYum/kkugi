@@ -550,8 +550,8 @@ private fun NyamNavGraph(
             )
         }
         // 루틴 추천(REQ-WORKOUT-32, S15P31E101-490, 시안 W43~W47). 운동 바꾸기는 검색 화면을 처음 부위·부위 고정과 함께 열고 결과를 이 항목에 돌려받는다.
-        // 저장 뒤 화면(W46)에서 뒤로 가면 결과를 연 화면에 남기고 돌아간다. "내 루틴 보기"는 연 화면이 내 루틴이 아니면 내 루틴을 새로 연다.
-        // "세부 설정"은 저장한 루틴의 편집을, "일정 잡기"는 운동 일정을 이 화면 위에 연다. "루틴 직접 만들기"는 이 화면을 빼고 새 루틴 편집을 연다
+        // 가져오면 결과와 가져온 수를 연 화면에 남기고 돌아간다. 연 화면이 "루틴 N개를 가져왔어요" 알림을 띄운다.
+        // 저장됐는지 모를 때의 "내 루틴 보기"는 연 화면이 내 루틴이 아니면 내 루틴을 새로 연다. "루틴 직접 만들기"는 이 화면을 빼고 새 루틴 편집을 연다
         composable(
             route = RoutineRecommendNavigation.ROUTE,
             arguments = listOf(navArgument(RoutineRecommendNavigation.ARG_TIMES_PER_WEEK) { type = NavType.IntType }),
@@ -580,8 +580,11 @@ private fun NyamNavGraph(
                         }
                     }
                 },
-                onFinished = { result ->
-                    navController.previousBackStackEntry?.savedStateHandle?.set(RoutineRecommendNavigation.RESULT_KEY, result.name)
+                onFinished = { result, count ->
+                    navController.previousBackStackEntry?.savedStateHandle?.let { handle ->
+                        handle[RoutineRecommendNavigation.RESULT_KEY] = result.name
+                        if (count > 0) handle[RoutineRecommendNavigation.RESULT_COUNT_KEY] = count
+                    }
                     navController.popBackStackFrom(entry)
                 },
                 onOpenRoutineList = { result ->
@@ -596,8 +599,6 @@ private fun NyamNavGraph(
                         navController.currentBackStackEntry?.savedStateHandle?.set(RoutineRecommendNavigation.RESULT_KEY, result.name)
                     }
                 },
-                onOpenRoutine = { id -> navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(id)) },
-                onOpenSchedule = { navController.navigateFrom(entry, WorkoutScheduleNavigation.ROUTE) },
                 onOpenAiSurvey = { times, goal -> navController.navigateFrom(entry, AiRoutineSurveyNavigation.routeFor(times, goal)) },
             )
         }
@@ -626,8 +627,8 @@ private fun NyamNavGraph(
                 },
             )
         }
-        // AI 추천 결과(시안 W52). 뒤로 가면 설문으로 간다. 저장하면 저장 뒤 화면(W46)을 보이고, 거기서 나가면 결과를 남기고 규칙 추천까지 닫는다.
-        // "내 루틴 보기"는 규칙 추천을 연 화면이 내 루틴이 아니면 내 루틴을 새로 연다
+        // AI 추천 결과(시안 W52). 뒤로 가면 설문으로 간다. 가져오면 규칙 추천까지 닫고 추천을 연 화면에 결과와 가져온 수를 남긴다.
+        // 저장됐는지 모를 때의 "내 루틴 보기"는 규칙 추천을 연 화면이 내 루틴이 아니면 내 루틴을 새로 연다
         composable(
             route = AiRoutineResultNavigation.ROUTE,
             arguments = listOf(navArgument(AiRoutineResultNavigation.ARG_RECOMMENDATION_ID) { type = NavType.LongType }),
@@ -649,11 +650,14 @@ private fun NyamNavGraph(
                     navController.navigateFrom(entry, route)
                 },
                 consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
-                onFinished = { result ->
+                onFinished = { result, count ->
                     if (entry.lifecycle.currentState == Lifecycle.State.RESUMED &&
                         navController.popBackStack(RoutineRecommendNavigation.ROUTE, inclusive = true)
                     ) {
-                        navController.currentBackStackEntry?.savedStateHandle?.set(RoutineRecommendNavigation.RESULT_KEY, result.name)
+                        navController.currentBackStackEntry?.savedStateHandle?.let { handle ->
+                            handle[RoutineRecommendNavigation.RESULT_KEY] = result.name
+                            if (count > 0) handle[RoutineRecommendNavigation.RESULT_COUNT_KEY] = count
+                        }
                     }
                 },
                 onOpenRoutineList = { result ->
@@ -667,8 +671,6 @@ private fun NyamNavGraph(
                         }
                     }
                 },
-                onOpenRoutine = { id -> navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(id)) },
-                onOpenSchedule = { navController.navigateFrom(entry, WorkoutScheduleNavigation.ROUTE) },
                 onCreateRoutine = {
                     if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
                         navController.navigate(RoutineEditorNavigation.routeFor(null)) {

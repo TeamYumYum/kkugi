@@ -1,46 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 꾸기에게 추천받기(시안 화면 설계 2 W43~W52). 규칙 추천, 종목 시트, 저장 뒤, 실패, AI 설문·기다림·실패·결과 -->
+<!-- 꾸기에게 추천받기(시안 화면 설계 2 W43~W52). 규칙 추천, 종목 시트, 실패, AI 설문·기다림·실패·결과 -->
 <resources>
-    <!-- W43 규칙 추천 -->
-    <string name="w_rec_heading">주 %1$d회에 맞춘\n루틴 %2$d개예요</string>
-    <string name="w_rec_heading_loading">주 %1$d회에 맞춘\n루틴을 고르고 있어요</string>
-    <string name="w_rec_heading_hint">한 주에 하나씩 나눠서 해요</string>
-    <string name="w_rec_style_default_full">주 3회 이하는\n전신이 기본이에요</string>
-    <string name="w_rec_style_default_split">주 4회 이상은\n분할이 기본이에요</string>
-    <string name="w_rec_style_changed">주 %1$d회는 분할을\n골라도 전신이 나와요</string>
+    <!-- W43 규칙 추천: 가져올 루틴 고르기 -->
+    <string name="w_rec_pick_heading">가져올 루틴을 골라요</string>
+    <string name="w_rec_pick_tip">종목을 누르면 다른 종목으로 바꾸거나 뺄 수 있어요</string>
+    <string name="w_rec_pick_tip_open">도움말</string>
+    <string name="w_rec_section_full">전신 루틴</string>
+    <string name="w_rec_section_split">분할 루틴</string>
+    <string name="w_rec_section_recommended">추천</string>
+    <string name="w_rec_section_failed">불러오지 못했어요</string>
+    <string name="w_rec_import">루틴 %1$d개 가져오기</string>
+    <string name="w_rec_import_none">루틴 가져오기</string>
+    <!-- 가져온 뒤 추천을 연 화면(운동 탭, 내 루틴)이 띄우는 알림 -->
+    <string name="w_rec_imported">루틴 %1$d개를 가져왔어요</string>
     <string name="w_rec_ai_open">AI로 추천받기</string>
     <string name="w_rec_ai_remaining">이번 주 %1$d번 남음</string>
     <string name="w_rec_ai_usage_retry">남은 횟수 다시 확인</string>
     <string name="w_rec_ai_exhausted_title">AI 추천을 이번 주에 다 받았어요</string>
     <string name="w_rec_ai_exhausted_body">%1$s부터 다시 받을 수 있어요</string>
-    <string name="w_rec_section">저장할 루틴</string>
-    <string name="w_rec_section_hint">종목을 누르면 바꾸거나 빼요</string>
     <string name="w_rec_exercise_count">%1$d종목</string>
     <string name="w_rec_name_taken">같은 이름 있음</string>
     <string name="w_rec_chip_action">바꾸거나 빼기</string>
     <string name="w_rec_chip_removed">%1$s, 뺀 종목</string>
     <string name="w_rec_chip_restore">다시 넣기</string>
-    <string name="w_rec_save">고른 루틴 %1$d개 저장</string>
 
     <!-- W44 종목 바꾸기·빼기 시트 -->
     <string name="w_rec_sheet_position">%1$s · %2$d번째 종목</string>
     <string name="w_rec_sheet_swap">다른 종목으로 바꾸기</string>
-    <string name="w_rec_sheet_swap_hint">처음엔 같은 부위(%1$s) 운동을 보여 줘요</string>
     <string name="w_rec_sheet_swap_hint_cardio">유산소 자리라 유산소 운동만 고를 수 있어요</string>
     <string name="w_rec_sheet_remove">이 루틴에서 빼기</string>
     <string name="w_rec_sheet_remove_hint">%1$s%2$s %3$d종목이 돼요</string>
-    <string name="w_rec_sheet_remove_last">빼면 %1$s%2$s 저장할 수 없어요</string>
-    <string name="w_rec_sheet_note">세트와 횟수는 저장할 때 꾸기가 정해요</string>
+    <string name="w_rec_sheet_remove_last">빼면 %1$s%2$s 가져올 수 없어요</string>
     <string name="w_rec_sheet_close">닫기</string>
 
-    <!-- W46 저장 뒤 -->
-    <string name="w_rec_saved_title">루틴 %1$d개를\n내 루틴에 저장했어요</string>
-    <string name="w_rec_saved_body">세트, 횟수, 휴식은 꾸기가 채워 뒀어요. 무게는 0kg에서 시작해요. 처음 운동한 뒤 완료 화면의 \"루틴에 반영하기\"로 든 무게를 채울 수 있어요.</string>
-    <string name="w_rec_saved_meta_zero">%1$d종목 · 무게 0kg</string>
-    <string name="w_rec_saved_detail">세부 설정</string>
-    <string name="w_rec_saved_detail_description">%1$s 세부 설정</string>
-    <string name="w_rec_saved_schedule_note">추천은 일정을 만들지 않아요. 할 날짜는 따로 정해요.</string>
-    <string name="w_rec_saved_schedule">일정 잡기</string>
+    <!-- 저장됐는지 모를 때의 이동 -->
     <string name="w_rec_open_routines">내 루틴 보기</string>
 
     <!-- W47 규칙 추천 실패 -->
@@ -48,10 +41,10 @@
     <string name="w_rec_fail_body">연결을 확인하고 다시 시도해 주세요.\n루틴은 직접 만들 수도 있어요.</string>
     <string name="w_rec_empty_title">지금은 추천할 루틴이 없어요</string>
     <string name="w_rec_empty_body">다시 시도하거나\n루틴을 직접 만들 수 있어요.</string>
-    <string name="w_rec_save_failed_title">루틴을 저장하지 못했어요</string>
-    <string name="w_rec_save_failed_body">고른 루틴은 하나도 저장되지 않았어요.\n연결을 확인하고 다시 시도해 주세요.</string>
-    <string name="w_rec_save_unknown_title">저장됐는지 확인하지 못했어요</string>
-    <string name="w_rec_save_unknown_body">연결이 끊겨 저장됐는지 알 수 없어요.\n다시 저장하기 전에 내 루틴에서 먼저 확인해 주세요.</string>
+    <string name="w_rec_save_failed_title">루틴을 가져오지 못했어요</string>
+    <string name="w_rec_save_failed_body">고른 루틴은 하나도 가져오지 않았어요.\n연결을 확인하고 다시 시도해 주세요.</string>
+    <string name="w_rec_save_unknown_title">가져왔는지 확인하지 못했어요</string>
+    <string name="w_rec_save_unknown_body">연결이 끊겨 가져왔는지 알 수 없어요.\n다시 가져오기 전에 내 루틴에서 먼저 확인해 주세요.</string>
     <string name="w_rec_retry">다시 시도</string>
     <string name="w_rec_manual">루틴 직접 만들기</string>
 

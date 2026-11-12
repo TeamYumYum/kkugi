@@ -13,8 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,12 +24,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import com.nyamnyam.designsystem.g.GAppBar
-import com.nyamnyam.designsystem.g.GButton
-import com.nyamnyam.designsystem.g.GButtonTone
 import com.nyamnyam.designsystem.g.GCallout
-import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GFootBar
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GLoadingState
@@ -42,26 +37,25 @@ import com.nyamnyam.feature.workout.data.model.WorkoutStyle
 /** 규칙 추천 화면의 콜백. 기본값은 아무것도 하지 않는다(미리보기와 테스트용) */
 data class RoutineRecommendActions(
     val onBack: () -> Unit = {},
-    val onStyleSelected: (WorkoutStyle) -> Unit = {},
     val onToggleRoutine: (Int) -> Unit = {},
     val onExerciseClick: (Int, Int) -> Unit = { _, _ -> },
     val onSheetDismissed: () -> Unit = {},
     val onSwapExercise: (Int, Int) -> Unit = { _, _ -> },
     val onRemoveExercise: (Int, Int) -> Unit = { _, _ -> },
     val onRetry: () -> Unit = {},
+    val onRetrySection: (WorkoutStyle) -> Unit = {},
     val onCreateRoutine: () -> Unit = {},
     val onOpenRoutines: () -> Unit = {},
-    val onOpenRoutine: (Long) -> Unit = {},
-    val onOpenSchedule: () -> Unit = {},
     val onSave: () -> Unit = {},
     val onOpenAiSurvey: () -> Unit = {},
     val onAiRetry: () -> Unit = {},
 )
 
 /**
- * 상태와 콜백만 받는 규칙 추천 화면(REQ-WORKOUT-32, 시안 화면 설계 2 W43·W44·W46·W47·W49).
- * 꾸기와 "주 N회에 맞춘 루틴 N개예요", 전신·분할 칩, AI 추천 줄, 체크로 고르는 루틴 카드(종목 이름 칩만), 아래 "고른 루틴 N개 저장".
- * 종목 칩을 누르면 바꾸기·빼기 시트(W44)가 뜬다. 저장하면 저장 뒤 화면(W46), 받지 못하거나 저장하지 못하면 실패 화면(W47)이다.
+ * 상태와 콜백만 받는 규칙 추천 화면(REQ-WORKOUT-32, 시안 화면 설계 2 W43·W44·W47·W49).
+ * "가져올 루틴을 골라요" 아래에 AI 추천 줄, 전신·분할 두 묶음을 나란히 둔다. 주 횟수에 맞는 묶음이 앞이고 "추천" 표시가 붙는다.
+ * 카드 전체를 눌러 고르고, 종목 칩을 누르면 바꾸기·빼기 시트(W44)가 뜬다. 아래 단추는 고른 수만큼 "루틴 N개 가져오기"다.
+ * 가져오면 이 화면을 닫고 연 화면이 알림을 띄운다. 받지 못하거나 저장하지 못하면 실패 화면(W47)이다.
  */
 @Composable
 fun GRoutineRecommendScreen(
@@ -69,19 +63,10 @@ fun GRoutineRecommendScreen(
     actions: RoutineRecommendActions,
     modifier: Modifier = Modifier,
 ) {
-    val saved = uiState.saved
+    val loadError = uiState.loadError
     when {
-        saved != null ->
-            RecommendSavedContent(
-                saved = saved,
-                onBack = actions.onBack,
-                onOpenRoutine = actions.onOpenRoutine,
-                onOpenSchedule = actions.onOpenSchedule,
-                onOpenRoutines = actions.onOpenRoutines,
-                modifier = modifier,
-            )
-        uiState.loadError != null -> {
-            val failed = uiState.loadError == RecommendLoadError.FAILED
+        loadError != null -> {
+            val failed = loadError == RecommendLoadError.FAILED
             RecommendFailContent(
                 title = stringResource(if (failed) R.string.w_rec_fail_title else R.string.w_rec_empty_title),
                 body = stringResource(if (failed) R.string.w_rec_fail_body else R.string.w_rec_empty_body),
@@ -149,109 +134,84 @@ private fun Picker(
             )
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(start = gutter, end = gutter, top = 9.dp, bottom = FOOT_SPACE.dp),
+                contentPadding = PaddingValues(start = gutter, end = gutter, top = 4.dp, bottom = FOOT_SPACE.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp),
             ) {
-                item(key = "heading") { Heading(uiState) }
-                item(key = "style") { StyleRow(uiState, actions.onStyleSelected) }
                 item(key = "ai") { AiRow(uiState.aiCard, actions.onOpenAiSurvey, actions.onAiRetry) }
+                item(key = "heading") { PickHeading(Modifier.padding(top = 8.dp)) }
                 if (uiState.notice == RecommendNotice.RELOADED) {
                     item(key = "notice") { GCallout(stringResource(R.string.routine_recommend_reloaded), Modifier.fillMaxWidth()) }
                 }
-                item(key = "section") { RoutineSectionHeader() }
                 if (uiState.isLoading) {
                     item(key = "loading") { GLoadingState(message = stringResource(R.string.routine_recommend_loading)) }
                 } else {
-                    itemsIndexed(uiState.routines, key = { _, routine -> routine.key }) { index, routine ->
-                        RecommendRoutineCard(
-                            routine = routine,
-                            enabled = !uiState.isSaving,
-                            onToggle = { actions.onToggleRoutine(index) },
-                            onExerciseClick = { actions.onExerciseClick(index, it) },
-                        )
-                    }
+                    uiState.sections.forEach { section -> section(uiState, section, actions) }
                 }
             }
         }
         GFootBar(Modifier.align(Alignment.BottomCenter)) {
-            GButton(
-                text =
-                    if (uiState.selectedCount > 0) {
-                        stringResource(R.string.w_rec_save, uiState.selectedCount)
-                    } else {
-                        stringResource(R.string.routine_recommend_save_none)
-                    },
-                onClick = actions.onSave,
-                enabled = uiState.canSave,
-                tone = GButtonTone.Dark,
-            )
+            ImportButton(uiState.selectedCount, uiState.canSave, actions.onSave)
         }
     }
 }
 
-/** `recTop` 머리: 꾸기 `laptop` 56, 17px 700 두 줄, 아래 `.t4` "한 주에 하나씩 나눠서 해요" */
-@Composable
-private fun Heading(uiState: RoutineRecommendUiState) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        GCharacter("laptop", Modifier.size(56.dp), contentDescription = null)
-        Column(Modifier.weight(1f)) {
-            GText(
-                if (uiState.isLoading) {
-                    stringResource(R.string.w_rec_heading_loading, uiState.timesPerWeek)
-                } else {
-                    stringResource(R.string.w_rec_heading, uiState.timesPerWeek, uiState.routines.size)
-                },
-                style = GTheme.typography.body.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 1.35.em),
-            )
-            if (uiState.routines.size > 1) {
-                GText(
-                    stringResource(R.string.w_rec_heading_hint),
-                    Modifier.padding(top = 2.dp),
-                    style = t4Style().copy(lineHeight = 1.35.em),
-                    color = GTheme.colors.muted,
-                )
-            }
-        }
-    }
-}
-
-/** `seg2`: 전신·분할 `.fchip`(높이 32, 좌우 16)과 기본값 안내. 서버가 방식을 바꿨으면(주 1회 분할) 그 이유를 적는다 */
-@Composable
-private fun StyleRow(
+/**
+ * 묶음 하나: 이름("전신 루틴")과 추천 표시, 그 아래 카드. 불러오는 중이거나 실패했으면 카드 대신 한 줄을 둔다.
+ * 보일 루틴이 없으면(서버가 같은 묶음을 줬거나 앞 묶음과 모두 겹침) 묶음째 숨긴다.
+ */
+private fun LazyListScope.section(
     uiState: RoutineRecommendUiState,
-    onStyleSelected: (WorkoutStyle) -> Unit,
+    section: RecommendSection,
+    actions: RoutineRecommendActions,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            WorkoutStyle.entries.forEach { style ->
-                FChip(
-                    text =
-                        stringResource(
-                            if (style == WorkoutStyle.FULL_BODY) {
-                                R.string.routine_recommend_style_full_body
-                            } else {
-                                R.string.routine_recommend_style_split
-                            },
-                        ),
-                    selected = uiState.shownStyle == style,
-                    onClick = { onStyleSelected(style) },
-                    enabled = !uiState.isSaving,
-                    height = 32.dp,
-                    horizontalPadding = 16.dp,
-                    role = Role.RadioButton,
-                )
-            }
-        }
-        GText(
-            when {
-                uiState.styleChangedByServer -> stringResource(R.string.w_rec_style_changed, uiState.timesPerWeek)
-                uiState.timesPerWeek >= SPLIT_FROM -> stringResource(R.string.w_rec_style_default_split)
-                else -> stringResource(R.string.w_rec_style_default_full)
-            },
-            Modifier.padding(start = 2.dp),
-            style = t4Style().copy(lineHeight = 1.35.em),
-            color = GTheme.colors.muted,
+    val style = section.style
+    val indexed = uiState.routines.withIndex().filter { it.value.style == style }
+    if (section.status == SectionStatus.LOADED && indexed.isEmpty()) return
+    item(key = "section-$style") {
+        SectionTitle(
+            title = stringResource(if (style == WorkoutStyle.FULL_BODY) R.string.w_rec_section_full else R.string.w_rec_section_split),
+            recommended = style == uiState.recommendedStyle,
+            modifier = Modifier.padding(top = 10.dp),
         )
+    }
+    when (section.status) {
+        SectionStatus.LOADING ->
+            item(key = "loading-$style") { SectionStatusRow(stringResource(R.string.routine_recommend_loading), null) }
+        SectionStatus.FAILED ->
+            item(key = "failed-$style") {
+                SectionStatusRow(stringResource(R.string.w_rec_section_failed)) { actions.onRetrySection(style) }
+            }
+        SectionStatus.LOADED ->
+            indexed.forEach { (index, routine) ->
+                item(key = routine.key) {
+                    RecommendRoutineCard(
+                        routine = routine,
+                        enabled = !uiState.isSaving,
+                        onToggle = { actions.onToggleRoutine(index) },
+                        onExerciseClick = { actions.onExerciseClick(index, it) },
+                    )
+                }
+            }
+    }
+}
+
+/** 묶음 안의 한 줄 상태: 불러오는 중, 또는 실패와 "다시 시도" */
+@Composable
+private fun SectionStatusRow(
+    text: String,
+    onRetry: (() -> Unit)?,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 46.dp)
+            .recCard(color = GTheme.colors.neutral, shadow = false)
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GText(text, Modifier.weight(1f), style = t3Style(), color = GTheme.colors.subtleText)
+        if (onRetry != null) TextLink(stringResource(R.string.w_rec_retry), onRetry, Modifier.heightIn(min = 32.dp))
     }
 }
 
@@ -334,9 +294,6 @@ private fun BoltCircle(
         GIcon("bolt", null, tint = tint, size = 15.dp)
     }
 }
-
-/** 주 4회부터 분할이 기본이다(REQ-WORKOUT-32) */
-private const val SPLIT_FROM = 4
 
 /** 다 쓴 AI 줄 바탕 #EDF0F4와 번개 원 #E2E6EB */
 private val EXHAUSTED_CARD = Color(0xFFEDF0F4)
