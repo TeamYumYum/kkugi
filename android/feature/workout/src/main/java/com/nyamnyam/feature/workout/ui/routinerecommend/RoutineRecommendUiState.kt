@@ -4,6 +4,7 @@ import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.HealthGoal
 import com.nyamnyam.feature.workout.data.model.RecommendedExercise
 import com.nyamnyam.feature.workout.data.model.WorkoutStyle
+import java.time.LocalDate
 
 /**
  * 루틴 추천 화면 상태(REQ-WORKOUT-32).
@@ -12,6 +13,7 @@ import com.nyamnyam.feature.workout.data.model.WorkoutStyle
  * @property expandedIndex 펼친 루틴. 하나만 펼친다. -1이면 모두 접혀 있다(플랜 결정 4)
  * @property swapRequest 운동 검색 화면으로 가라는 한 번짜리 이벤트. Route가 이동한 뒤 소비한다
  * @property result 화면을 닫으라는 한 번짜리 이벤트
+ * @property aiCard 안내 문구 아래의 AI 추천 카드(S15P31E101-575 결정 6). 못 읽어도 규칙 추천은 그대로 쓴다
  */
 data class RoutineRecommendUiState(
     val timesPerWeek: Int,
@@ -26,6 +28,7 @@ data class RoutineRecommendUiState(
     val notice: RecommendNotice? = null,
     val swapRequest: SwapRequest? = null,
     val result: RoutineRecommendResult? = null,
+    val aiCard: AiCardState = AiCardState.Loading,
 ) {
     val shownStyle: WorkoutStyle get() = appliedStyle ?: requestedStyle
     val styleChangedByServer: Boolean get() = appliedStyle != null && appliedStyle != requestedStyle
@@ -77,3 +80,18 @@ data class SwapRequest(
     val bodyPart: BodyPart,
     val lockBodyPart: Boolean,
 )
+
+/** AI 카드. [Available]이면 남은 횟수, [Exhausted]면 막고 다시 받을 수 있는 날을 보인다. [Failed]면 카드만 다시 시도로 바뀐다 */
+sealed interface AiCardState {
+    data object Loading : AiCardState
+
+    data class Available(
+        val remainingCount: Int,
+    ) : AiCardState
+
+    data class Exhausted(
+        val resetsOn: LocalDate,
+    ) : AiCardState
+
+    data object Failed : AiCardState
+}

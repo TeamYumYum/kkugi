@@ -72,6 +72,10 @@ import com.nyamnyam.feature.member.ui.profile.ProfileRoute
 import com.nyamnyam.feature.member.ui.profile.ProfileSection
 import com.nyamnyam.feature.member.ui.start.StartRoute
 import com.nyamnyam.feature.member.ui.withdrawal.WithdrawalRoute
+import com.nyamnyam.feature.workout.ui.airecommend.AiRoutineResultNavigation
+import com.nyamnyam.feature.workout.ui.airecommend.AiRoutineResultRoute
+import com.nyamnyam.feature.workout.ui.airecommend.AiRoutineSurveyNavigation
+import com.nyamnyam.feature.workout.ui.airecommend.AiRoutineSurveyRoute
 import com.nyamnyam.feature.workout.ui.exercisesearch.ExerciseSearchNavigation
 import com.nyamnyam.feature.workout.ui.exercisesearch.ExerciseSearchRoute
 import com.nyamnyam.feature.workout.ui.recorddetail.WorkoutRecordDetailNavigation
@@ -463,6 +467,44 @@ private fun NyamNavGraph(
                 onFinished = { result ->
                     navController.previousBackStackEntry?.savedStateHandle?.set(RoutineRecommendNavigation.RESULT_KEY, result.name)
                     navController.popBackStackFrom(entry)
+                },
+                onOpenAiSurvey = { times, goal -> navController.navigateFrom(entry, AiRoutineSurveyNavigation.routeFor(times, goal)) },
+            )
+        }
+        // AI 추천 설문(REQ-WORKOUT-01, S15P31E101-575). 결과를 받으면 설문을 뒤에 남기고 결과를 연다
+        composable(
+            route = AiRoutineSurveyNavigation.ROUTE,
+            arguments =
+                listOf(
+                    navArgument(AiRoutineSurveyNavigation.ARG_TIMES_PER_WEEK) { type = NavType.IntType },
+                    navArgument(AiRoutineSurveyNavigation.ARG_HEALTH_GOAL) {
+                        type = NavType.StringType
+                        nullable = true
+                    },
+                ),
+        ) { entry ->
+            AiRoutineSurveyRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onOpenResult = { id -> navController.navigateFrom(entry, AiRoutineResultNavigation.routeFor(id)) },
+            )
+        }
+        // AI 추천 결과. 뒤로 가면 설문으로, 저장하면 결과를 내 루틴에 남기고 규칙 추천까지 닫는다
+        composable(
+            route = AiRoutineResultNavigation.ROUTE,
+            arguments = listOf(navArgument(AiRoutineResultNavigation.ARG_RECOMMENDATION_ID) { type = NavType.LongType }),
+        ) { entry ->
+            AiRoutineResultRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onSearchExercise = { bodyPart, lock ->
+                    navController.navigateFrom(entry, ExerciseSearchNavigation.routeFor(bodyPart, lock))
+                },
+                consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
+                onFinished = { result ->
+                    if (entry.lifecycle.currentState == Lifecycle.State.RESUMED &&
+                        navController.popBackStack(RoutineRecommendNavigation.ROUTE, inclusive = true)
+                    ) {
+                        navController.currentBackStackEntry?.savedStateHandle?.set(RoutineRecommendNavigation.RESULT_KEY, result.name)
+                    }
                 },
             )
         }

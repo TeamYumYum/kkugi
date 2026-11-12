@@ -2,9 +2,12 @@ package com.nyamnyam.feature.workout.di
 
 import com.nyamnyam.core.auth.CurrentMemberProvider
 import com.nyamnyam.core.auth.MemberLocalDataCleaner
+import com.nyamnyam.core.network.service.AiRoutineRecommendationService
 import com.nyamnyam.core.network.service.WorkoutService
 import com.nyamnyam.core.workout.TodayWorkoutReader
+import com.nyamnyam.feature.workout.data.AiRoutineRecommendationRepository
 import com.nyamnyam.feature.workout.data.CurrentMemberIdProvider
+import com.nyamnyam.feature.workout.data.DefaultAiRoutineRecommendationRepository
 import com.nyamnyam.feature.workout.data.DefaultExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.DefaultPersonalRecordRepository
 import com.nyamnyam.feature.workout.data.DefaultRoutineRepository
@@ -33,8 +36,12 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import retrofit2.Invocation
 import retrofit2.Retrofit
 import retrofit2.create
+import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
 /**
@@ -87,6 +94,13 @@ abstract class WorkoutRepositoryModule {
     @Binds
     abstract fun bindWorkoutUploadScheduler(scheduler: WorkManagerUploadScheduler): WorkoutUploadScheduler
 
+    /** 받기 응답의 설명 문장을 결과 화면까지 들고 있으려고 하나만 둔다(S15P31E101-575) */
+    @Binds
+    @Singleton
+    abstract fun bindAiRoutineRecommendationRepository(
+        repository: DefaultAiRoutineRecommendationRepository,
+    ): AiRoutineRecommendationRepository
+
     /** 휴식 끝 알람(S15P31E101-327) */
     @Binds
     abstract fun bindRestAlarmScheduler(scheduler: AlarmManagerRestScheduler): RestAlarmScheduler
@@ -100,5 +114,46 @@ abstract class WorkoutRepositoryModule {
         @Provides
         @Singleton
         fun provideWorkoutService(retrofit: Retrofit): WorkoutService = retrofit.create()
+
+        /**
+         * AI 추천 서비스(S15P31E101-575 결정 2). `MealPhotoModule`처럼 공용 클라이언트를 복제한다. 인증 헤더, 토큰 재발급, 연결 풀은 같다.
+         * 추천 받기 POST만 읽기 대기를 늘린다([AiRecommendReadTimeout]). 멱등이 아니므로 OkHttp의 연결 실패 재전송도 끈다(리뷰 F10).
+         * 대기 인터셉터는 맨 앞에 두어 공용 인터셉터가 무엇이든 그 뒤의 호출에 늘린 대기가 걸린다
+         */
+        @Provides
+        @Singleton
+        fun provideAiRoutineRecommendationService(
+            retrofit: Retrofit,
+            client: OkHttpClient,
+        ): AiRoutineRecommendationService =
+            retrofit
+                .newBuilder()
+                .client(
+                    client
+                        .newBuilder()
+                        .retryOnConnectionFailure(false)
+                        .apply { interceptors().add(0, AiRecommendReadTimeout) }
+                        .build(),
+                ).build()
+                .create()
+    }
+}
+
+/**
+ * 추천 받기 POST만 읽기 대기를 70초로 늘린다. 서버가 AI를 55초까지 기다리고 nginx가 60초에 끊는다.
+ * Retrofit이 요청에 붙이는 [Invocation]으로 호출한 메서드를 가린다. 이름은 메서드 참조로 얻어 바꾸면 컴파일이 깨진다
+ */
+internal object AiRecommendReadTimeout : Interceptor {
+    const val SECONDS = 70
+
+    override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
+        val method =
+            chain
+                .request()
+                .tag(Invocation::class.java)
+                ?.method()
+                ?.name
+        val next = if (method == AiRoutineRecommendationService::recommend.name) chain.withReadTimeout(SECONDS, TimeUnit.SECONDS) else chain
+        return next.proceed(chain.request())
     }
 }

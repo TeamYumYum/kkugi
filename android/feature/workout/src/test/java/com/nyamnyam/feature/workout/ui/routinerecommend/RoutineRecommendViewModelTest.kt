@@ -2,6 +2,7 @@ package com.nyamnyam.feature.workout.ui.routinerecommend
 
 import androidx.lifecycle.SavedStateHandle
 import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.feature.workout.data.FakeAiRoutineRecommendationRepository
 import com.nyamnyam.feature.workout.data.FakeExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.FakeRoutineRepository
 import com.nyamnyam.feature.workout.data.model.BodyPart
@@ -34,6 +35,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.LocalDate
 
 /** 플랜 S15P31E101-490의 T1-T12. 저장소와 카탈로그는 대역이다 */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -52,8 +54,35 @@ class RoutineRecommendViewModelTest {
                 ),
         )
 
+    private val ai = FakeAiRoutineRecommendationRepository()
+
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
+
+    /** S15P31E101-575 T11. 남음 4 / 0 / 조회 실패 → 버튼 활성 / 비활성과 날짜 / 다시 시도. 실패해도 규칙 추천은 그대로다 */
+    @Test
+    fun `AI_카드_상태`() =
+        runTest {
+            routines.recommendation = recommendation(WorkoutStyle.FULL_BODY)
+            val vm = loaded()
+            assertEquals(AiCardState.Loading, vm.uiState.value.aiCard)
+
+            vm.loadAiUsage()
+            advanceUntilIdle()
+            assertEquals(AiCardState.Available(4), vm.uiState.value.aiCard)
+
+            ai.usage = ai.usage!!.copy(remainingCount = 0)
+            vm.loadAiUsage()
+            advanceUntilIdle()
+            assertEquals(AiCardState.Exhausted(LocalDate.of(2026, 11, 16)), vm.uiState.value.aiCard)
+
+            ai.usage = null
+            vm.loadAiUsage()
+            advanceUntilIdle()
+            assertEquals(AiCardState.Failed, vm.uiState.value.aiCard)
+            assertEquals(2, vm.uiState.value.routines.size)
+            assertNull(vm.uiState.value.loadError)
+        }
 
     @After
     fun tearDown() = Dispatchers.resetMain()
@@ -293,7 +322,7 @@ class RoutineRecommendViewModelTest {
             for (code in listOf("WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE", "WORKOUT_ROUTINE_INVALID")) {
                 val repository = FakeRoutineRepository()
                 repository.recommendation = recommendation(WorkoutStyle.FULL_BODY)
-                val vm = RoutineRecommendViewModel(handle(3), repository, catalog)
+                val vm = RoutineRecommendViewModel(handle(3), repository, catalog, ai)
                 advanceUntilIdle()
                 vm.onRemoveExercise(0, 0)
                 repository.saveRecommendedError = ApiException(status = 400, code = code)
@@ -378,7 +407,7 @@ class RoutineRecommendViewModelTest {
 
     private fun TestScope.loaded(times: Int = 3): RoutineRecommendViewModel = viewModel(times).also { advanceUntilIdle() }
 
-    private fun viewModel(times: Int) = RoutineRecommendViewModel(handle(times), routines, catalog)
+    private fun viewModel(times: Int) = RoutineRecommendViewModel(handle(times), routines, catalog, ai)
 
     private fun handle(times: Int) = SavedStateHandle(mapOf(RoutineRecommendNavigation.ARG_TIMES_PER_WEEK to times))
 
