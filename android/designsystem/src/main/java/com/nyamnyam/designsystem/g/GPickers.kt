@@ -103,6 +103,9 @@ private fun LazyListState.centerItemIndex(): Int? = layoutInfo.visibleItemsInfo.
  * 적은 문자열을 넘긴다. 키보드를 닫은 뒤 뒤로 가기를 누르면 입력을 취소하고 휠로 돌아간다. 입력 중인 값은 화면 회전에도 남는다.
  * 값 해석과 범위 판단은 호출자가 하고, 결과를 [selectedIndex]나 [values]로 돌려준다.
  *
+ * [viewportHeight]는 글자 크기 1배일 때 휠 창의 높이다. 기본은 `.r2 .inbox`의 104이고, 위아래 이웃 값을 온전히 보이려면 세 줄인 138(`.whl`)을 준다.
+ * [minWidthFromNeighbors]가 참이면 최소 폭을 목록 전체의 가장 긴 값 대신 지금 값과 위아래 이웃 값으로 잰다(시안 `cw()`). 짧은 값이 넓은 칸 오른쪽에 붙어 보이지 않게 한다.
+ *
  * 보조기술은 휠을 한 덩어리로 읽는다. [contentDescription]과 현재 값(`값+단위`)을 읽고, 범위 조절(위·아래 쓸기)과
  * "올리기"·"내리기" 작업으로 한 칸씩 바꾼다.
  */
@@ -119,6 +122,8 @@ fun GWheelPicker(
     increaseLabel: String = "올리기",
     decreaseLabel: String = "내리기",
     directInputLabel: String = "직접 입력",
+    viewportHeight: Dp = D.WHEEL_HEIGHT.dp,
+    minWidthFromNeighbors: Boolean = false,
 ) {
     require(values.isNotEmpty()) { "GWheelPicker requires at least one value" }
     val index = selectedIndex.coerceIn(values.indices)
@@ -153,20 +158,22 @@ fun GWheelPicker(
     val density = LocalDensity.current
     // 가장 긴 값을 재어 최소 폭과 항목 높이를 정한다. 글자 크기 설정(fontScale)이 커지면 함께 커진다
     val (minWidth, itemHeight) =
-        remember(values, style, density) {
-            val longest = values.maxOf { it.length }
-            val sizes =
-                values
-                    .filter { it.length == longest }
-                    .take(MEASURE_LIMIT)
-                    .map { measurer.measure(it, style, softWrap = false).size }
+        remember(values, style, density, if (minWidthFromNeighbors) index else -1) {
+            val measured =
+                if (minWidthFromNeighbors) {
+                    values.subList((index - 1).coerceAtLeast(0), (index + 1).coerceAtMost(last) + 1)
+                } else {
+                    val longest = values.maxOf { it.length }
+                    values.filter { it.length == longest }.take(MEASURE_LIMIT)
+                }
+            val sizes = measured.map { measurer.measure(it, style, softWrap = false).size }
             with(density) {
                 val width = sizes.maxOf { it.width }.toDp() + D.WHEEL_PADDING_END.dp
                 val height = maxOf(D.WHEEL_ITEM_HEIGHT.dp, sizes.maxOf { it.height }.toDp())
                 width to height
             }
         }
-    val height = D.WHEEL_HEIGHT.dp * (itemHeight / D.WHEEL_ITEM_HEIGHT.dp)
+    val height = viewportHeight * (itemHeight / D.WHEEL_ITEM_HEIGHT.dp)
     val fade = Color.Black.copy(alpha = D.WHEEL_FADE_ALPHA)
     Box(
         // 최소 폭을 호출자의 폭보다 바깥에 두어, 호출자의 폭이 좁으면 최소 폭이 이긴다

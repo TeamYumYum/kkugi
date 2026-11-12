@@ -7,32 +7,29 @@ import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.WorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
-import com.nyamnyam.feature.workout.data.model.DURATION_RANGE
-import com.nyamnyam.feature.workout.data.model.REPS_RANGE
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.SessionPosition
 import com.nyamnyam.feature.workout.data.model.SetStatus
 import com.nyamnyam.feature.workout.data.model.SetValues
-import com.nyamnyam.feature.workout.data.model.WEIGHT_MAX
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.addExercise
 import com.nyamnyam.feature.workout.data.model.addSet
+import com.nyamnyam.feature.workout.data.model.adjustRest
 import com.nyamnyam.feature.workout.data.model.completeSet
 import com.nyamnyam.feature.workout.data.model.completedCount
 import com.nyamnyam.feature.workout.data.model.endTimeRange
 import com.nyamnyam.feature.workout.data.model.exerciseAt
-import com.nyamnyam.feature.workout.data.model.extendRest
 import com.nyamnyam.feature.workout.data.model.freeSession
 import com.nyamnyam.feature.workout.data.model.moveExercise
 import com.nyamnyam.feature.workout.data.model.moveTo
+import com.nyamnyam.feature.workout.data.model.pendingPositions
+import com.nyamnyam.feature.workout.data.model.removeSet
 import com.nyamnyam.feature.workout.data.model.setAt
 import com.nyamnyam.feature.workout.data.model.skipExercise
 import com.nyamnyam.feature.workout.data.model.skipRest
-import com.nyamnyam.feature.workout.data.model.skipSet
 import com.nyamnyam.feature.workout.data.model.toSession
 import com.nyamnyam.feature.workout.data.model.uncompleteSet
 import com.nyamnyam.feature.workout.data.model.unskipExercise
-import com.nyamnyam.feature.workout.data.model.unskipSet
 import com.nyamnyam.feature.workout.data.model.validEndTime
 import com.nyamnyam.feature.workout.data.rest.RestAlarmScheduler
 import com.nyamnyam.feature.workout.data.upload.WorkoutUploadScheduler
@@ -56,7 +53,8 @@ import javax.inject.Inject
 /**
  * 운동 시작·세트 입력·휴식(REQ-WORKOUT-09·12·14·15·20). 열 때 진행 중 세션을 먼저 읽고, 없을 때만 루틴이나 자유 운동으로 시작한다(D19).
  * 진행 규칙은 모델(`SessionProgress.kt`)이 지키고 ViewModel은 부른 뒤 상태가 바뀔 때마다 [WorkoutSessionRepository.updateActive]로 저장한다.
- * 입력 칸의 증감과 직접 입력은 저장하지 않는다(플랜 결정 19). 의존성은 Repository 인터페이스와 업로드 요청만 받는다.
+ * 휠·직접 입력으로 바꾼 입력값은 저장하지 않는다(플랜 결정 19). 의존성은 Repository 인터페이스와 업로드 요청만 받는다.
+ * 화면은 종목 하나씩 보인다. 무게 휠 폭은 SavedStateHandle에 두어 프로세스 재생성 뒤에도 남는다(S15P31E101-642).
  * 진행 중 변경(건너뜀·순서)과 종료·취소는 S15P31E101-99다. 종료는 최신 세션 저장 → `finish` → 업로드 요청 한 번 순서다.
  */
 @HiltViewModel
@@ -97,7 +95,17 @@ class WorkoutSessionViewModel internal constructor(
     private val resume: Boolean = savedStateHandle.get<Boolean>(WorkoutSessionNavigation.ARG_RESUME) == true || action != null
     private val scheduleId: Long? =
         savedStateHandle.get<Long>(WorkoutSessionNavigation.ARG_SCHEDULE_ID)?.takeIf { it != WorkoutSessionNavigation.NO_SCHEDULE_ID }
-    private val _uiState = MutableStateFlow(WorkoutSessionUiState())
+    private val _uiState =
+        MutableStateFlow(
+            WorkoutSessionUiState(
+                weightStep =
+                    savedStateHandle
+                        .get<String>(WEIGHT_STEP_KEY)
+                        ?.toBigDecimalOrNull()
+                        ?.let { step -> WEIGHT_STEPS.firstOrNull { it.compareTo(step) == 0 } } ?: DEFAULT_WEIGHT_STEP,
+            ),
+        )
+    private var exerciseDoneId = 0L
     val uiState: StateFlow<WorkoutSessionUiState> = _uiState.asStateFlow()
 
     // 빠른 연속 동작에서 앞선 쓰기가 늦게 끝나 최신 상태를 덮지 않도록 한 번에 하나씩, 잡은 시점의 최신 세션을 쓴다(플랜 결정 20)
@@ -150,7 +158,13 @@ class WorkoutSessionViewModel internal constructor(
         savedStateHandle[ACTION_HANDLED_KEY] = true
         when {
             actionSessionId != session.clientId -> _uiState.update { it.copy(notice = WorkoutSessionNotice.SESSION_CHANGED) }
-            action == WorkoutSessionNavigation.ACTION_FINISH -> onFinishRequest()
+            // 홈·일정에서 이미 끝내기를 골랐으므로 W12 확인 없이 종료 시트를 연다
+            action == WorkoutSessionNavigation.ACTION_FINISH ->
+                if (session.completedCount() == 0) {
+                    _uiState.update { it.copy(cancelDialog = CancelDialog.EMPTY, cancelFailed = false) }
+                } else {
+                    openFinishSheet()
+                }
             action != WorkoutSessionNavigation.ACTION_CANCEL -> Unit
             session.completedCount() == 0 -> _uiState.update { it.copy(cancelDialog = CancelDialog.EMPTY, cancelFailed = false) }
             else -> onDiscardRequest()
@@ -236,19 +250,11 @@ class WorkoutSessionViewModel internal constructor(
 
     private fun fail(notice: WorkoutSessionNotice) = _uiState.update { it.copy(isLoading = false, notice = notice) }
 
-    fun onStep(
-        field: InputField,
-        up: Boolean,
-    ) = _uiState.update { state ->
-        val input = state.input
-        state.copy(
-            input =
-                when (field) {
-                    InputField.WEIGHT -> input.copy(weightKg = stepWeight(input.weightKg, up))
-                    InputField.REPS -> input.copy(reps = stepInt(input.reps, up, REPS_STEP, REPS_RANGE))
-                    InputField.DURATION -> input.copy(durationSeconds = stepInt(input.durationSeconds, up, DURATION_STEP, DURATION_RANGE))
-                },
-        )
+    /** 무게 휠 한 칸의 폭을 바꾼다. 입력값은 그대로 둔다(D28, S15P31E101-642) */
+    fun onWeightStep(step: BigDecimal) {
+        val known = WEIGHT_STEPS.firstOrNull { it.compareTo(step) == 0 } ?: return
+        savedStateHandle[WEIGHT_STEP_KEY] = known.toPlainString()
+        _uiState.update { it.copy(weightStep = known) }
     }
 
     fun onInputChanged(
@@ -265,9 +271,6 @@ class WorkoutSessionViewModel internal constructor(
         )
     }
 
-    /** 수량 선택의 값을 눌러 그 칸을 직접 입력으로 바꾼다 */
-    fun onEditField(field: InputField) = _uiState.update { it.copy(editing = it.editing + field) }
-
     /**
      * [position]의 세트를 지금 입력값으로 완료한다. 화면이 그릴 때의 위치를 넘기므로, 연타해도 이미 완료한 세트는 모델이 거절해 다음 세트가 완료되지 않는다.
      * 입력이 범위 밖이면 아무것도 하지 않는다(D27).
@@ -278,7 +281,23 @@ class WorkoutSessionViewModel internal constructor(
         if (state.position != position || !state.canComplete) return
         val completed = session.completeSet(position, state.input.toValues(), clock.instant()) ?: return
         replace(completed)
+        announceExerciseDone(position.exerciseOrder, completed)
     }
+
+    /** 종목의 마지막 남은 세트를 마쳐 다른 종목의 세트로 넘어갔으면 알림을 남긴다(W13) */
+    private fun announceExerciseDone(
+        exerciseOrder: Int,
+        session: WorkoutSession,
+    ) {
+        val exercise = session.exerciseAt(exerciseOrder) ?: return
+        val next = session.position?.takeIf { session.setAt(it)?.status == SetStatus.PENDING } ?: return
+        if (next.exerciseOrder == exerciseOrder || exercise.sets.any { it.status == SetStatus.PENDING }) return
+        val done = ExerciseDone(exerciseDoneId++, exercise.exerciseName, exercise.sets.count { it.status == SetStatus.COMPLETED })
+        _uiState.update { it.copy(exerciseDone = done) }
+    }
+
+    /** 화면이 종목 완료 알림을 띄웠다 */
+    fun onExerciseDoneShown() = _uiState.update { it.copy(exerciseDone = null) }
 
     /** 미완료 세트를 누르면 그 세트로 옮기고, 완료 세트는 "완료 취소"를, 건너뛰지 않은 종목의 건너뛴 세트는 "되돌리기"를 보인다(D16) */
     fun onSetSelected(position: SessionPosition) {
@@ -300,15 +319,36 @@ class WorkoutSessionViewModel internal constructor(
         replace(reverted, input = previous.toInput().takeIf { reverted.position == position })
     }
 
-    fun onSkipSet(position: SessionPosition) {
+    /**
+     * 세트 줄을 밀어 지운다(W16). 루틴에서 온 세트는 건너뜀으로 남고 운동 중 더한 세트는 빠진다(모델 [removeSet]).
+     * 지울 수 없는 세트(종목에 하나 남은 세트 등)면 아무것도 하지 않는다
+     */
+    fun onRemoveSet(position: SessionPosition) {
         val session = _uiState.value.session ?: return
-        replace(session.skipSet(position) ?: return)
+        replace(session.removeSet(position) ?: return, keepView = true)
     }
 
-    fun onUnskipSet(position: SessionPosition) {
+    /**
+     * 종목 목록에서 고른 종목을 보인다. 미완료 세트가 있으면 그 첫 세트로 진행 위치를 옮기고,
+     * 없으면(다 끝냈거나 건너뜀) 진행 위치는 두고 보기만 한다. null이면 진행 위치의 종목으로 돌아온다
+     */
+    fun onViewExercise(exerciseOrder: Int?) {
         val session = _uiState.value.session ?: return
-        replace(session.unskipSet(position) ?: return)
+        val first = session.pendingPositions().firstOrNull { it.exerciseOrder == exerciseOrder }
+        when {
+            exerciseOrder == null || exerciseOrder == session.position?.exerciseOrder ->
+                _uiState.update { it.copy(viewedExercise = null, exerciseList = false) }
+            first != null -> {
+                _uiState.update { it.copy(exerciseList = false) }
+                replace(session.moveTo(first))
+            }
+            session.exerciseAt(exerciseOrder) != null ->
+                _uiState.update { it.copy(viewedExercise = exerciseOrder, exerciseList = false, selectedCompleted = null) }
+        }
     }
+
+    /** 종목 목록 시트를 열거나 닫는다 */
+    fun onExerciseList(open: Boolean) = _uiState.update { it.copy(exerciseList = open) }
 
     /** 종목의 "변경" 시트를 열거나(순번) 닫는다(null) */
     fun onExerciseSheet(exerciseOrder: Int?) = _uiState.update { it.copy(exerciseSheet = exerciseOrder) }
@@ -329,10 +369,12 @@ class WorkoutSessionViewModel internal constructor(
         replace(edit(session) ?: return)
     }
 
-    fun onRestExtend() {
+    /** 휴식을 15초 늘리거나 줄인다(D37). 범위 끝이면 그대로라 저장하지 않는다 */
+    fun onRestAdjust(up: Boolean) {
         val session = _uiState.value.session ?: return
         if (session.rest == null) return
-        replace(session.extendRest(clock.instant()))
+        val adjusted = session.adjustRest(up, clock.instant())
+        if (adjusted != session) replace(adjusted)
     }
 
     fun onRestSkip() {
@@ -350,9 +392,23 @@ class WorkoutSessionViewModel internal constructor(
     /** 화면 복귀 때 알림 권한 상태가 바뀌었다. 정확한 알람을 허용했으면 남은 휴식이 정확한 알람으로 바뀐다(S15P31E101-327 리뷰 C) */
     fun onAlertPermissionChanged() = restAlarm.refresh()
 
+    /**
+     * 보이는 종목 끝에 세트를 더한다(W11). 지금 세트가 같은 종목에 있으면 그대로 둔다.
+     * 다른 종목을 보던 중이었으면 새 세트로 진행 위치를 옮긴다. "세트 완료"가 보이지 않는 다른 종목의 세트를 완료하지 않게 하기 위해서다(S15P31E101-515)
+     */
     fun onAddSet(exerciseOrder: Int) {
         val session = _uiState.value.session ?: return
-        replace(session.addSet(exerciseOrder))
+        val added = session.addSet(exerciseOrder)
+        if (added == session) return
+        val newSet =
+            added
+                .exerciseAt(exerciseOrder)
+                ?.sets
+                ?.maxByOrNull { it.setNo }
+                ?.let { SessionPosition(exerciseOrder, it.setNo) }
+        val moved = if (session.position?.exerciseOrder != exerciseOrder && newSet != null) added.moveTo(newSet) else added
+        replace(moved)
+        _uiState.update { it.copy(addedSet = newSet) }
     }
 
     /** 검색 화면(-95)이 돌려준 종목 ID. 카탈로그 사본에 있을 때만 종료 당시 구성 끝에 붙인다(Q1) */
@@ -376,17 +432,34 @@ class WorkoutSessionViewModel internal constructor(
     /** 스낵바의 다시 시도. 지금 화면의 최신 상태를 다시 쓴다 */
     fun onRetrySave() = persist()
 
-    /** "종료"·"운동 끝내기". 완료 세트가 없으면 빈 기록 확인을, 있으면 종료 시트를 연다(D20, 플랜 결정 9·10) */
+    /**
+     * "종료"·"운동 끝내기". 완료 세트가 없으면 빈 기록 확인을 연다(D20). 남은 세트가 있으면 무엇이 빠지는지 먼저 묻고(W12),
+     * 없으면 종료 시트를 연다(플랜 결정 9·10). 종료 시트는 끝난 시각을 고르게 한다(REQ-WORKOUT-17)
+     */
     fun onFinishRequest() {
         val state = _uiState.value
         val session = state.session ?: return
         if (state.busy) return
-        if (session.completedCount() == 0) {
-            _uiState.update { it.copy(cancelDialog = CancelDialog.EMPTY, cancelFailed = false) }
-        } else {
-            val now = clock.instant()
-            _uiState.update { it.copy(finishSheet = FinishSheet(openedAt = now, endedAt = now)) }
+        when {
+            session.completedCount() == 0 -> _uiState.update { it.copy(cancelDialog = CancelDialog.EMPTY, cancelFailed = false) }
+            session.pendingPositions().isNotEmpty() -> _uiState.update { it.copy(endConfirm = true) }
+            else -> openFinishSheet()
         }
+    }
+
+    /** 끝내기 확인(W12)의 "끝내기". 확인을 닫고 종료 시트를 연다 */
+    fun onEndConfirm() {
+        if (!_uiState.value.endConfirm) return
+        _uiState.update { it.copy(endConfirm = false) }
+        openFinishSheet()
+    }
+
+    /** 끝내기 확인의 "계속하기"나 닫기 */
+    fun onEndConfirmDismiss() = _uiState.update { it.copy(endConfirm = false) }
+
+    private fun openFinishSheet() {
+        val now = clock.instant()
+        _uiState.update { it.copy(finishSheet = FinishSheet(openedAt = now, endedAt = now)) }
     }
 
     /** 종료 시각을 5분씩 바꾼다. 범위 끝에서 멈춘다(D23, 플랜 결정 11) */
@@ -481,10 +554,14 @@ class WorkoutSessionViewModel internal constructor(
             false
         }
 
-    /** 세션을 바꾸고 저장한다. 위치가 바뀌었으면 입력을 새 세트의 목표로 채운다 */
+    /**
+     * 세션을 바꾸고 저장한다. 위치가 바뀌었으면 입력을 새 세트의 목표로 채운다.
+     * [keepView]가 아니면 다른 종목 보기를 끝내고 진행 위치의 종목으로 돌아온다
+     */
     private fun replace(
         session: WorkoutSession,
         input: SetInput? = null,
+        keepView: Boolean = false,
     ) {
         // 종료·취소를 저장하는 중이거나 마친 뒤에는 바꾸지 않는다
         if (_uiState.value.let { it.busy || it.exited }) return
@@ -493,9 +570,10 @@ class WorkoutSessionViewModel internal constructor(
             state.copy(
                 session = session,
                 input = input ?: if (moved) inputFor(session) else state.input,
-                editing = if (moved || input != null) emptySet() else state.editing,
+                viewedExercise = state.viewedExercise.takeIf { keepView && it != session.position?.exerciseOrder },
                 selectedCompleted = null,
                 restOver = false,
+                addedSet = null,
             )
         }
         persist()
@@ -540,8 +618,7 @@ class WorkoutSessionViewModel internal constructor(
     private companion object {
         const val STARTED_ID_KEY = "workout.startedSessionId"
         const val ACTION_HANDLED_KEY = "workout.actionHandled"
-        const val REPS_STEP = 1
-        const val DURATION_STEP = 5
+        const val WEIGHT_STEP_KEY = "workout.weightStep"
         val END_TIME_STEP: Duration = Duration.ofMinutes(5)
     }
 }
@@ -552,27 +629,6 @@ private fun SetValues.toInput() =
         reps = reps?.toString().orEmpty(),
         durationSeconds = durationSeconds?.toString().orEmpty(),
     )
-
-/** 증감 버튼(D28)은 범위 끝에서 멈춘다. 읽을 수 없는 값이면 0에서 출발한다 */
-private fun stepWeight(
-    text: String,
-    up: Boolean,
-): String {
-    val step = BigDecimal("2.5")
-    val current = text.toBigDecimalOrNull() ?: BigDecimal.ZERO
-    val next = if (up) current + step else current - step
-    return next.coerceIn(BigDecimal.ZERO, WEIGHT_MAX).toWeightText()
-}
-
-private fun stepInt(
-    text: String,
-    up: Boolean,
-    step: Int,
-    range: IntRange,
-): String {
-    val current = text.toIntOrNull() ?: range.first
-    return (if (up) current + step else current - step).coerceIn(range).toString()
-}
 
 /** 지수 표기와 뒤의 0 없이 적는다. 예: 60.0 -> "60", 62.50 -> "62.5" */
 internal fun BigDecimal.toWeightText(): String = stripTrailingZeros().toPlainString()

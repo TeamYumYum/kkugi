@@ -45,8 +45,8 @@ ADR-0033은 제안 상태이므로 팀 채택 기록은 확인 필요다.
 | W2 | AI 루틴 추천 | 없음 | 미이관 | AI 추천 API가 없다. 진입도 숨긴다. | Workout 관리자 |
 | W3 | 루틴 편집 | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/routineeditor/GRoutineEditorScreen.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/routineeditor/GRoutineEditorScreen.kt) | 일부 이관 | 반복 요일 대신 날짜별 일정에 연결한다. 입력은 세로 배치다. 기존 확인 대화상자를 재사용한다. | Workout 관리자 |
 | W4 | 운동 찾기 | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/exercisesearch/GExerciseSearchScreen.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/exercisesearch/GExerciseSearchScreen.kt) | 일부 이관 | 기존 단일 종목 선택을 유지한다. 복수 선택·선택 개수 버튼은 없다. 기존 로딩 부품이 남았다. | Workout 관리자 |
-| W5 | 세트 기록 | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutsession/GWorkoutSessionScreen.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutsession/GWorkoutSessionScreen.kt) | 일부 이관 | 세트 번호·목표·입력을 세로로 나눈다. 기존 종료·취소·종목 편집 시트와 일부 상태 부품을 재사용한다. | Workout 관리자 |
-| W6 | 휴식 | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutsession/GWorkoutSessionScreen.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutsession/GWorkoutSessionScreen.kt) | 일부 이관 | 휴식 연장은 +30초다. 원형 타이머는 스크롤된다. 기존 권한 안내와 일부 상태 부품을 유지한다. | Workout 관리자 |
+| W5 | 세트 기록 | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutsession/WorkoutSessionScreen.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutsession/WorkoutSessionScreen.kt) | 일부 이관 | 종목 하나씩 보이고 지금 세트만 휠 카드로 펼친다(S15P31E101-642). W11·W16·W13·W12도 같은 화면이다. 종목 목록 시트와 끝난 시각을 고르는 종료 시트(REQ-WORKOUT-17)는 시안 밖이다. 종목 편집·취소 시트는 기존 부품을 재사용한다. | Workout 관리자 |
+| W6 | 휴식 | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutsession/WorkoutSessionRest.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutsession/WorkoutSessionRest.kt) | 이관 | 휴식 중에는 세트 화면 대신 전체 화면으로 보인다. −15초·+15초(D37)와 다음 세트 카드를 둔다. 권한 안내는 기존 문구를 유지한다. | Workout 관리자 |
 | W7 | 워치로 운동 중 | 없음 | 제외 | 워치와 폰·워치 연동은 폐기했다. | Workout 관리자 |
 | W8 | 운동 완료 | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutfinish/GWorkoutFinishScreen.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutfinish/GWorkoutFinishScreen.kt) | 일부 이관 | 스크롤되는 완료 시트다. 총 볼륨·PR·소모 kcal·심박·자동 증량을 숨긴다. 기존 뱃지 부품이 남았다. | Workout 관리자 |
 | W9 | 운동 기록 | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/recorddetail/GWorkoutRecordDetailScreen.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/recorddetail/GWorkoutRecordDetailScreen.kt) | 일부 이관 | 목표·실제 기록·시작 당시 계획을 유지한다. 총 볼륨·PR·소모 kcal·심박·워치 출처를 숨긴다. 기존 상태 부품이 남았다. | Workout 관리자 |
@@ -107,7 +107,6 @@ S15P31E101-301의 확인·재표시 정책을 유지한 상태로 외형을 G로
    계약 변경은 [Android 규칙](AGENTS.md#3-엄격-트리거)에 따라 합의와 엄격 절차를 거친다.
 4. 시안과 현행 요구사항이 다르면 현행 요구사항을 적용한다.
    [회원 요구사항](../docs/requirements/member.md)은 출생연도 대신 생년월일을 받는다.
-   [운동 요구사항](../docs/requirements/workout.md)은 휴식을 +30초 연장한다.
    [성장 요구사항](../docs/requirements/growth.md)은 운동 마일스톤을 1·4·12·26주로 정한다.
    시안의 숫자를 저장·판정 정책으로 복사하지 않는다.
 5. 접근성을 화면 단위로 확인한다.
@@ -188,7 +187,6 @@ StartScreen은 StartRoute.kt 안에 있으며 현재 G 배경을 사용하므로
 | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/schedule/WorkoutScheduleScreen.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/schedule/WorkoutScheduleScreen.kt) | 직접 호출 없음 | 없음 | [WorkoutScheduleScreenTest.kt](feature/workout/src/test/java/com/nyamnyam/feature/workout/ui/schedule/WorkoutScheduleScreenTest.kt) |
 | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutfinish/WorkoutFinishScreen.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutfinish/WorkoutFinishScreen.kt) | 직접 호출 없음 | 없음 | [WorkoutFinishScreenTest.kt](feature/workout/src/test/java/com/nyamnyam/feature/workout/ui/workoutfinish/WorkoutFinishScreenTest.kt) |
 | [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workouthome/WorkoutHomeScreen.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workouthome/WorkoutHomeScreen.kt) | 직접 호출 없음 | 없음 | [WorkoutHomeScreenTest.kt](feature/workout/src/test/java/com/nyamnyam/feature/workout/ui/workouthome/WorkoutHomeScreenTest.kt) |
-| [android/feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutsession/WorkoutSessionScreen.kt](feature/workout/src/main/java/com/nyamnyam/feature/workout/ui/workoutsession/WorkoutSessionScreen.kt) | 직접 호출 없음 | SessionEditActions(G 화면·Route), targetText·actualText(GWorkoutRecordDetailScreen). | [GWorkoutSessionScreenTest.kt](feature/workout/src/test/java/com/nyamnyam/feature/workout/ui/workoutsession/GWorkoutSessionScreenTest.kt) (공유 타입)<br>[WorkoutSessionScreenTest.kt](feature/workout/src/test/java/com/nyamnyam/feature/workout/ui/workoutsession/WorkoutSessionScreenTest.kt) |
 
 ### Screen 밖에서 먼저 확인할 코드
 

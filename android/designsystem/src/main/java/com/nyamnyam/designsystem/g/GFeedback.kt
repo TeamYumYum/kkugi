@@ -108,7 +108,12 @@ fun GSwipeRow(
                     )
             },
     ) {
-        Box(Modifier.matchParentSize().background(GTheme.colors.danger), contentAlignment = Alignment.CenterEnd) {
+        // 닫혀 있을 때는 빨간 바탕을 그리지 않는다. 둥근 모서리의 반투명 경계가 줄 둘레에 옅은 테두리로 비치기 때문이다
+        val moved = offset.value < 0f
+        Box(
+            Modifier.matchParentSize().then(if (moved) Modifier.background(GTheme.colors.danger) else Modifier),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
             Box(
                 Modifier
                     .width(D.SWIPE_REVEAL.dp)
@@ -124,7 +129,7 @@ fun GSwipeRow(
                     ).padding(end = D.SWIPE_ICON_END.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                GIcon("trash", null, tint = GTheme.colors.surface, size = D.SWIPE_ICON.dp)
+                if (moved) GIcon("trash", null, tint = GTheme.colors.surface, size = D.SWIPE_ICON.dp)
             }
         }
         Box(

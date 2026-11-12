@@ -7,8 +7,8 @@ import java.time.Instant
 // 진행 중 세션의 규칙(REQ-WORKOUT-09·12·14·15·20, D02·D16·D36-D39·D50). 모두 새 세션을 돌려주는 순수 함수이며 저장은 호출하는 쪽이 한다.
 // 진행 위치·휴식·세트는 종료 당시 구성(`performedExercises`)을 기준으로 한다. 시작 구성은 바꾸지 않는다.
 
-/** 휴식 연장 폭과 남은 휴식 상한(D27·D37) */
-private val REST_EXTEND: Duration = Duration.ofSeconds(30)
+/** 휴식 조절 폭과 남은 휴식 상한(D27·D37). 조절 폭은 시안 G의 −15초·+15초다(S15P31E101-642) */
+private val REST_STEP: Duration = Duration.ofSeconds(15)
 private val REST_MAX: Duration = Duration.ofSeconds(3600)
 
 fun WorkoutSession.exerciseAt(order: Int): SessionExercise? = performedExercises.find { it.sortOrder == order }
@@ -71,12 +71,25 @@ fun WorkoutSession.uncompleteSet(position: SessionPosition): WorkoutSession? {
         .copy(position = if (skipped) this.position else position, rest = if (startedRest) null else rest)
 }
 
-/** 휴식을 30초 늘린다. 남은 시간은 3,600초를 넘지 않는다(D27·D37) */
-fun WorkoutSession.extendRest(now: Instant): WorkoutSession {
+/**
+ * 휴식을 15초 늘리거나([up]) 줄인다(D37). 남은 시간은 3,600초를 넘지 않는다(D27).
+ * 줄여서 남은 시간이 0초 이하가 되면 그대로다. 휴식을 끝내려면 건너뛰기를 쓴다.
+ */
+fun WorkoutSession.adjustRest(
+    up: Boolean,
+    now: Instant,
+): WorkoutSession {
     val current = rest ?: return this
-    val endsAt = minOf(current.endsAt.plus(REST_EXTEND), now.plus(REST_MAX))
+    val endsAt = if (up) minOf(current.endsAt.plus(REST_STEP), now.plus(REST_MAX)) else current.endsAt.minus(REST_STEP)
+    if (!endsAt.isAfter(now)) return this
     return copy(rest = current.copy(endsAt = endsAt))
 }
+
+/** 15초 줄여도 휴식이 남는가 */
+fun SessionRest.canShorten(now: Instant): Boolean = endsAt.minus(REST_STEP).isAfter(now)
+
+/** 남은 시간이 상한(3,600초)보다 짧아 더 늘릴 수 있는가 */
+fun SessionRest.canExtend(now: Instant): Boolean = endsAt.isBefore(now.plus(REST_MAX))
 
 fun WorkoutSession.skipRest(): WorkoutSession = copy(rest = null)
 
@@ -115,6 +128,26 @@ fun WorkoutSession.addSet(exerciseOrder: Int): WorkoutSession {
         performedExercises =
             performedExercises.map { if (it.sortOrder == exerciseOrder) it.copy(sets = it.sets + newSet(setNo, target)) else it },
     ).withPendingPosition(SessionPosition(exerciseOrder, setNo))
+}
+
+/**
+ * 세트 줄을 밀어 지운다(W16, S15P31E101-642). 루틴에서 온 세트(시작 구성과 대응이 있는 세트)는 원래 목표를 남기려고
+ * [SetStatus.SKIPPED]로 바꾸고(REQ-WORKOUT-15, 종목 건너뛰기 D40과 같은 목표 보존), 운동 중 더한 세트는 구성에서 뺀다. 세트 순번은 다시 매기지 않는다.
+ * 완료 세트였으면 수행값을 지우고, 그 세트가 시작한 휴식도 지운다(D39). 지운 세트가 진행 위치면 다음 미완료 세트로 옮긴다.
+ * 건너뛴 종목, 건너뛴 세트, 종목에 남은(건너뛰지 않은) 세트가 하나뿐인 경우는 null이다.
+ */
+fun WorkoutSession.removeSet(position: SessionPosition): WorkoutSession? {
+    val exercise = exerciseAt(position.exerciseOrder)?.takeIf { !it.skipped } ?: return null
+    val set = exercise.sets.find { it.setNo == position.setNo }?.takeIf { it.status != SetStatus.SKIPPED } ?: return null
+    if (exercise.sets.count { it.status != SetStatus.SKIPPED } <= 1) return null
+    val removed =
+        if (set.originStartSetNo != null) {
+            updateSet(position) { it.copy(status = SetStatus.SKIPPED, actual = null, completedAt = null) }
+        } else {
+            updateExercise(position.exerciseOrder) { it.copy(sets = it.sets.filter { s -> s.setNo != position.setNo }) }
+        }
+    val startedRest = rest?.let { it.exerciseOrder == position.exerciseOrder && it.setNo == position.setNo } == true
+    return (if (startedRest) removed.copy(rest = null) else removed).afterSkip()
 }
 
 /** [position]의 미완료 세트를 건너뛴다(REQ-WORKOUT-15). 목표는 그대로다. 미완료 세트가 아니면 null이다 */
