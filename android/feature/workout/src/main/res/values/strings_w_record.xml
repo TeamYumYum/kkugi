@@ -42,6 +42,7 @@
     <string name="w_finish_streak_done">%1$s 운동했어요!</string>
     <string name="w_finish_streak_ongoing">%1$s 운동하고 있어요</string>
     <string name="w_finish_streak_last_known">마지막으로 확인한 스트릭</string>
+    <string name="w_finish_streak_last_known_at">마지막으로 확인한 스트릭 · %1$s</string>
     <string name="w_finish_goal_filled_today">이번 주 목표 %1$d회를 오늘 채웠어요</string>
     <string name="w_finish_goal_filled">이번 주 목표 %1$d회를 채웠어요</string>
     <string name="w_finish_week_checking">확인 중</string>

@@ -49,9 +49,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 /**
  * 플랜 S15P31E101-102 T1-T6. 가짜 Repository만 넘기므로 네트워크 대역이 없다. 운동 시간은 저장된 두 시각으로만 계산하므로 시계를 받지 않는다(플랜 결정 2).
@@ -282,6 +284,19 @@ class WorkoutFinishViewModelTest {
             assertEquals(0, weekly.getStreakCount)
         }
 
+    /** 플랜 S15P31E101-668 T2: 저장 전 마지막 서버 값에는 그 값을 받은 시각을 함께 넘긴다(W8′-2) */
+    @Test
+    fun pendingUploadCarriesStreakCheckedAt() =
+        runTest {
+            val checkedAt = Instant.parse("2026-10-27T09:12:00Z")
+            weekly.lastStreakValue = WorkoutStreak(3, LAST_MONDAY, checkedAt)
+            sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.PENDING_UPLOAD))
+            val vm = viewModel(ID)
+            advanceUntilIdle()
+
+            assertEquals(FinishStreak(3, null, StreakStatus.WAITING, checkedAt), vm.uiState.value.streak)
+        }
+
     /** T14: 저장 완료가 되면 다시 조회해 서버의 새 값을 보인다 */
     @Test
     fun savedRefetchesStreak() =
@@ -410,7 +425,9 @@ class WorkoutFinishViewModelTest {
     fun streakFetchedOnRoutineListIsShownWhilePending() =
         runTest {
             val growth = FakeWeeklyGrowthService(weeks = 2)
-            val repository = DefaultWeeklyWorkoutRepository(FakeWeeklyCoachingService(), growth) { 1L }
+            val checkedAt = Instant.parse("2026-10-27T09:12:00Z")
+            val repository =
+                DefaultWeeklyWorkoutRepository(FakeWeeklyCoachingService(), growth, Clock.fixed(checkedAt, ZoneOffset.UTC)) { 1L }
             RoutineListViewModel(FakeRoutineRepository(), repository, FakeWorkoutScheduleRepository()).onResume()
             advanceUntilIdle()
 
@@ -418,7 +435,7 @@ class WorkoutFinishViewModelTest {
             val vm = viewModel(ID, repository)
             advanceUntilIdle()
 
-            assertEquals(FinishStreak(2, FakeWeeklyWorkoutRepository.UNSET, StreakStatus.WAITING), vm.uiState.value.streak)
+            assertEquals(FinishStreak(2, FakeWeeklyWorkoutRepository.UNSET, StreakStatus.WAITING, checkedAt), vm.uiState.value.streak)
             assertEquals(1, growth.calls)
         }
 

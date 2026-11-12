@@ -19,14 +19,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Test
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 /** 플랜 S15P31E101-358 T1-T3과 리뷰 F1·F3. 응답을 붙잡아 두는 대역으로 요청 중 회원 전환과 조회·저장 순서 역전을 만든다 */
 class DefaultWeeklyWorkoutRepositoryTest {
     private var memberId: Long? = 1L
     private val coaching = FakeWeeklyCoachingService()
     private val growth = FakeWeeklyGrowthService()
-    private val repository = DefaultWeeklyWorkoutRepository(coaching, growth) { memberId }
+    private val checkedAt = Instant.parse("2026-10-27T09:12:00Z")
+    private val repository = DefaultWeeklyWorkoutRepository(coaching, growth, Clock.fixed(checkedAt, ZoneOffset.UTC)) { memberId }
 
     /** T1: 처음 정하면 이번 주 1회(첫 주), 다음 주 고른 횟수다. 보낸 본문과 보관 값을 본다 */
     @Test
@@ -85,14 +89,14 @@ class DefaultWeeklyWorkoutRepositoryTest {
             assertNull(before.progress)
         }
 
-    /** T3: 마지막 스트릭은 받은 회원에게만 보인다. 계정이 바뀌거나 로그아웃하면 null이다 */
+    /** T3: 마지막 스트릭은 받은 회원에게만 보인다. 계정이 바뀌거나 로그아웃하면 null이다. 받은 시각을 함께 둔다(S15P31E101-668 T1) */
     @Test
     fun streakKeepsLastServerValuePerMember() =
         runTest {
             assertNull(repository.lastStreak())
 
-            assertEquals(WorkoutStreak(3, LocalDate.parse("2026-10-19")), repository.getStreak())
-            assertEquals(WorkoutStreak(3, LocalDate.parse("2026-10-19")), repository.lastStreak())
+            assertEquals(WorkoutStreak(3, LocalDate.parse("2026-10-19"), checkedAt), repository.getStreak())
+            assertEquals(WorkoutStreak(3, LocalDate.parse("2026-10-19"), checkedAt), repository.lastStreak())
 
             memberId = 2L
             assertNull(repository.lastStreak())

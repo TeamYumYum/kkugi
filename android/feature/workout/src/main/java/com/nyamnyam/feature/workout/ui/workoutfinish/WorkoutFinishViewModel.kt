@@ -253,7 +253,9 @@ class WorkoutFinishViewModel
         }
 
         private suspend fun lastKnown(status: StreakStatus) =
-            FinishStreak(weeklyRepository.lastStreak()?.currentWeeks, weeklyRepository.lastGoal(), status)
+            weeklyRepository.lastStreak().let { last ->
+                FinishStreak(last?.currentWeeks, weeklyRepository.lastGoal(), status, last?.checkedAt)
+            }
 
         private companion object {
             const val STOP_TIMEOUT_MILLIS = 5_000L

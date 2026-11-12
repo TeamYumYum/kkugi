@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.workout.data.model
 
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -27,10 +28,14 @@ data class GoalProgress(
     val achieved: Boolean,
 )
 
-/** 운동 스트릭(`growth/me`의 `workout`). [lastWeekStartDate]는 가장 늦게 판정된 주의 월요일이다 */
+/**
+ * 운동 스트릭(`growth/me`의 `workout`). [lastWeekStartDate]는 가장 늦게 판정된 주의 월요일이다.
+ * [checkedAt]은 이 값을 서버에서 받은 시각이다. 연결이 없을 때 "마지막으로 확인한 스트릭 · 오후 6:12"에 쓴다(S15P31E101-668)
+ */
 data class WorkoutStreak(
     val currentWeeks: Int,
     val lastWeekStartDate: LocalDate?,
+    val checkedAt: Instant? = null,
 )
 
 /**

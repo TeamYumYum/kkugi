@@ -76,7 +76,10 @@ import com.nyamnyam.feature.workout.ui.workouthome.WorkoutLength
 import com.nyamnyam.feature.workout.ui.workouthome.workoutLength
 import java.math.BigDecimal
 import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -162,6 +165,21 @@ fun WorkoutFinishScreen(
         }
     }
 }
+
+/**
+ * 스트릭을 받은 시각(W8′-2 "· 오후 6:12"). 오늘 받았으면 시각만, 다른 날이면 "11월 12일 오후 6:12"처럼 날짜를 붙인다(S15P31E101-668)
+ */
+internal fun checkedAtText(
+    checkedAt: Instant,
+    zone: ZoneId = ZoneId.systemDefault(),
+    today: LocalDate = LocalDate.now(zone),
+): String {
+    val local = checkedAt.atZone(zone)
+    return (if (local.toLocalDate() == today) CHECKED_TIME else CHECKED_DATE_TIME).format(local)
+}
+
+private val CHECKED_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("a h:mm", Locale.KOREAN)
+private val CHECKED_DATE_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("M월 d일 a h:mm", Locale.KOREAN)
 
 /** 확인한 서버 스트릭인가. 대기·반영 중이면 회색 불꽃과 "확인 중"으로 보인다(W8′-2) */
 private val FinishStreak?.confirmed: Boolean get() = this?.status == StreakStatus.SHOWN
@@ -264,7 +282,11 @@ private fun finishStreakHero(streak: FinishStreak?) {
 private fun finishStreakNote(streak: FinishStreak): String? =
     when (streak.status) {
         StreakStatus.WAITING ->
-            stringResource(if (streak.weeks == null) R.string.finish_streak_unknown else R.string.w_finish_streak_last_known)
+            when {
+                streak.weeks == null -> stringResource(R.string.finish_streak_unknown)
+                streak.checkedAt != null -> stringResource(R.string.w_finish_streak_last_known_at, checkedAtText(streak.checkedAt))
+                else -> stringResource(R.string.w_finish_streak_last_known)
+            }
         StreakStatus.REFLECTING -> stringResource(R.string.finish_streak_reflecting_description)
         StreakStatus.SHOWN -> finishShownGoal(streak)
     }
