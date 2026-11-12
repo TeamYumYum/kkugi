@@ -46,6 +46,7 @@ fun WorkoutHomeRoute(
     onStartSchedule: (Long) -> Unit = {},
     onOpenRecommend: (Int) -> Unit = {},
     consumeRecommendResult: () -> RoutineRecommendResult? = { null },
+    consumeRecommendCount: () -> Int? = { null },
     consumePendingStart: () -> PendingStart? = { null },
     viewModel: WorkoutHomeViewModel = hiltViewModel(),
 ) {
@@ -58,8 +59,9 @@ fun WorkoutHomeRoute(
     val now = rememberMinuteClock((uiState.today as? TodayTile.Active)?.startedAt)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val recommendResult = consumeRecommendResult()
+        val recommendCount = consumeRecommendCount()
         viewModel.onResume(consumePendingStart())
-        recommendResult?.let(viewModel::onRecommendResult)
+        recommendResult?.let { viewModel.onRecommendResult(it, recommendCount) }
     }
     LaunchedEffect(uiState.openRecommend) {
         uiState.openRecommend?.let { times ->

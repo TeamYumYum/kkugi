@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -127,7 +128,8 @@ class ExerciseSearchScreenTest {
         composeRule.onNodeWithText("전체").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("유산소, 고정됨").assertExists()
         composeRule.onNodeWithContentDescription("가슴, 고를 수 없음").assertExists()
-        composeRule.onNodeWithText("유산소 자리라서 유산소 운동만 고를 수 있어요").assertExists()
+        // 부위 고정은 자물쇠 칩이 보여 주고 이유 문장은 두지 않는다
+        composeRule.onAllNodesWithText("자리라서", substring = true).assertCountEquals(0)
     }
 
     /** W45 바꾸기 모드. 제목과 맥락 줄, 지금 종목 표시, 하나를 고른 뒤 "…으로 바꾸기" */

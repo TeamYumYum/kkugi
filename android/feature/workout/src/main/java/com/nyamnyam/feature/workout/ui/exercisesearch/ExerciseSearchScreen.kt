@@ -425,7 +425,7 @@ private fun CheckMark(
     }
 }
 
-/** W45 맥락 줄: 흐린 "전신 A · 러닝머신 대신"과, 부위가 고정이면 그 이유("유산소 자리라서 유산소 운동만 고를 수 있어요") */
+/** W45 맥락 줄: 흐린 "전신 A · 러닝머신 대신". 부위 고정은 자물쇠 칩이 보여 주므로 이유 문장을 두지 않는다 */
 @Composable
 private fun SwapContext(
     uiState: ExerciseSearchUiState,
@@ -435,17 +435,8 @@ private fun SwapContext(
     val currentName = uiState.exercises.find { it.id == uiState.currentExerciseId }?.nameKo ?: uiState.currentExerciseName
     val instead = currentName?.let { stringResource(R.string.w_routine_swap_instead, it) }
     val context = listOfNotNull(uiState.routineName, instead).joinToString(" · ")
-    val bodyPart = uiState.bodyPart
     Column(modifier) {
         if (context.isNotEmpty()) GText(context, style = GTheme.typography.caption.copy(fontSize = 11.5.sp), color = colors.muted)
-        if (uiState.bodyPartLocked && bodyPart != null) {
-            val part = bodyPartLabel(bodyPart)
-            GText(
-                stringResource(R.string.w_routine_swap_locked_reason, part, part),
-                style = GTheme.typography.body.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
-                color = colors.subtleText,
-            )
-        }
     }
 }
 

@@ -17,6 +17,7 @@ import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.ui.routineeditor.datesLabel
 import com.nyamnyam.feature.workout.ui.routineeditor.rememberIsOnline
 import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineRecommendResult
+import com.nyamnyam.feature.workout.ui.routinerecommend.recommendImportedMessage
 
 /**
  * 상태를 생명주기에 맞춰 수집해 [GRoutineListScreen]에 넘긴다. 편집 화면에서 돌아오면 사본을 다시 읽는다.
@@ -37,6 +38,7 @@ fun RoutineListRoute(
     consumeRoutineCreated: () -> Boolean = { false },
     onOpenRecommend: (Int) -> Unit = {},
     consumeRecommendResult: () -> RoutineRecommendResult? = { null },
+    consumeRecommendCount: () -> Int? = { null },
     viewModel: RoutineListViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -44,10 +46,11 @@ fun RoutineListRoute(
     BackHandler(onBack = onBack)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val recommendResult = consumeRecommendResult()
+        val recommendCount = consumeRecommendCount()
         when {
             consumeRoutineGone() -> viewModel.onRoutineGone()
             consumeRoutineCreated() -> viewModel.onRoutineCreated()
-            recommendResult != null -> viewModel.onRecommendResult(recommendResult)
+            recommendResult != null -> viewModel.onRecommendResult(recommendResult, recommendCount)
             else -> viewModel.onResume()
         }
     }
@@ -59,7 +62,17 @@ fun RoutineListRoute(
     }
     val isOnline = rememberIsOnline()
     val toastState = rememberGToastState()
-    val noticeText = uiState.notice?.let { stringResource(it.message()) }
+    val noticeText =
+        uiState.notice?.let { notice ->
+            val count = uiState.importedCount
+            if (notice == RoutineListNotice.RECOMMEND_SAVED &&
+                count != null
+            ) {
+                recommendImportedMessage(count)
+            } else {
+                stringResource(notice.message())
+            }
+        }
     LaunchedEffect(uiState.notice) {
         if (noticeText != null) {
             toastState.show(noticeText)

@@ -58,6 +58,7 @@ import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.WeeklyGoal
 import com.nyamnyam.feature.workout.ui.routinelist.GoalSaveError
 import com.nyamnyam.feature.workout.ui.routinelist.WeeklyGoalSheet
+import com.nyamnyam.feature.workout.ui.routinerecommend.recommendImportedMessage
 import com.nyamnyam.feature.workout.ui.workoutstart.RoutineRow
 import java.time.Instant
 import java.time.format.DateTimeFormatter
@@ -128,7 +129,15 @@ fun WorkoutHomeScreen(
         ) {
             Header(actions.onOpenSchedule)
             if (uiState.isOffline) GOfflineBanner(message = stringResource(R.string.g_workout_offline))
-            if (uiState.recommendSaved) GCallout(stringResource(R.string.routine_list_recommend_saved))
+            if (uiState.recommendSaved) {
+                GCallout(
+                    uiState.recommendImported?.let {
+                        recommendImportedMessage(
+                            it,
+                        )
+                    } ?: stringResource(R.string.routine_list_recommend_saved),
+                )
+            }
             when {
                 uiState.isLoading -> GLoadingState(message = null)
                 uiState.isFirstRun -> FirstRunContent(uiState, actions)

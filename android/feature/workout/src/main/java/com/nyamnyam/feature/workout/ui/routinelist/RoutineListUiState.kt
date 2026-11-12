@@ -24,6 +24,8 @@ data class RoutineListUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val notice: RoutineListNotice? = null,
+    /** 추천에서 가져온 루틴 수. 있으면 RECOMMEND_SAVED 알림을 "루틴 N개를 가져왔어요"로 띄운다 */
+    val importedCount: Int? = null,
     val goal: GoalCard = GoalCard.Loading,
     val goalSheet: GoalSheet? = null,
     val recommendPrompt: Int? = null,

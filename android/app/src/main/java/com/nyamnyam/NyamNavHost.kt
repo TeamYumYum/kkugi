@@ -414,6 +414,7 @@ private fun NyamNavGraph(
                         RoutineRecommendResult.entries.find { it.name == name }
                     }
                 },
+                consumeRecommendCount = { entry.savedStateHandle.remove<Int>(RoutineRecommendNavigation.RESULT_COUNT_KEY) },
                 consumePendingStart = {
                     com.nyamnyam.feature.workout.ui.workoutstart.PendingStart.decode(
                         entry.savedStateHandle.remove<String>(WorkoutStartNavigation.PENDING_START_KEY),
@@ -547,6 +548,7 @@ private fun NyamNavGraph(
                         RoutineRecommendResult.entries.find { it.name == name }
                     }
                 },
+                consumeRecommendCount = { entry.savedStateHandle.remove<Int>(RoutineRecommendNavigation.RESULT_COUNT_KEY) },
             )
         }
         // 루틴 추천(REQ-WORKOUT-32, S15P31E101-490, 시안 W43~W47). 운동 바꾸기는 검색 화면을 처음 부위·부위 고정과 함께 열고 결과를 이 항목에 돌려받는다.
