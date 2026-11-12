@@ -40,6 +40,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GConfirmDialog
@@ -347,6 +350,36 @@ class GWorkoutDesignSystemTest {
         composeRule.onNodeWithText("계속하기").performClick()
         assertEquals(1, confirmed)
         assertEquals(1, dismissed)
+    }
+
+    /** 플랜 S15P31E101-667 T1. 확인 창 제목과 본문은 어절 단위로 줄을 바꾼다(한국어 고정) */
+    @Test
+    fun confirmDialogTextWrapsByWord() {
+        val message = "끝낸 2세트를 포함해 이 운동의 기록이 모두 사라지고 되돌릴 수 없어요."
+        composeRule.setContent {
+            GTheme {
+                GConfirmDialog(
+                    title = "운동을 취소할까요?",
+                    message = message,
+                    confirmLabel = "기록 버리기",
+                    onConfirm = {},
+                    dismissLabel = "계속하기",
+                    onDismiss = {},
+                )
+            }
+        }
+        listOf("운동을 취소할까요?", message).forEach { text ->
+            val style = textLayoutOf(text).layoutInput.style
+            assertEquals(text, LineBreak.WordBreak.Phrase, style.lineBreak.wordBreak)
+            assertEquals(text, LocaleList("ko-KR"), style.localeList)
+        }
+    }
+
+    private fun textLayoutOf(text: String): TextLayoutResult {
+        val node = composeRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+        val results = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        return results.single()
     }
 
     @Test

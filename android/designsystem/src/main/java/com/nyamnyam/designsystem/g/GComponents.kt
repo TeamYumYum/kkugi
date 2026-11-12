@@ -48,6 +48,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -86,6 +88,16 @@ fun GText(
         overflow = overflow,
     )
 }
+
+/**
+ * 한국어 문장을 어절(띄어쓰기) 단위로 줄바꿈한다. 기본값은 글자 단위라 "취소돼/요."처럼 낱말 가운데서 끊긴다(S15P31E101-667).
+ * 여러 줄로 넘어갈 수 있는 안내 문장과 확인 창 문구에 쓴다. 어절 줄바꿈은 Android 13(API 33)부터 적용되고, 그 아래에서는 글자 단위 그대로다.
+ * 규칙은 글자의 언어가 한국어일 때 적용되므로, 기기 언어가 영어여도 같게 보이도록 언어를 고정한다
+ */
+fun TextStyle.gWordWrap(): TextStyle =
+    copy(lineBreak = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase), localeList = KOREAN)
+
+private val KOREAN = LocaleList("ko-KR")
 
 /** 글자 스타일의 줄 높이(px). em이면 글자 크기에 곱한다. 정할 수 없으면 NaN이다 */
 private fun TextStyle.resolvedLineHeightPx(density: Density): Float =

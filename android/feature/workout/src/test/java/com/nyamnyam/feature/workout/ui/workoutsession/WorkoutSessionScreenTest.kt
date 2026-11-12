@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.nyamnyam.designsystem.g.GTheme
@@ -671,6 +672,15 @@ class WorkoutSessionScreenTest {
             assertTrue("글꼴 $scale 휠은 화면 안에 있다", reps.right.value <= 360f)
             composeRule.onNodeWithText("2세트 완료").assertIsDisplayed()
         }
+    }
+
+    /** 플랜 S15P31E101-667 T2(W5′-6). 시간 세트의 타이머 안내는 어절 단위로 줄을 바꾼다 */
+    @Test
+    fun durationHint_wrapsByWord() {
+        show(state(session(listOf(plank()), SessionPosition(2, 1))))
+
+        val style = textLayout("타이머는 없어요. 직접 잰 시간을 확인하고 완료를 눌러 주세요.").layoutInput.style
+        assertEquals(LineBreak.WordBreak.Phrase, style.lineBreak.wordBreak)
     }
 
     private fun keypadKey(key: String) = hasText(key) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
