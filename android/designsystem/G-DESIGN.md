@@ -60,7 +60,7 @@ node android/designsystem/tools/extract-g-assets.cjs docs/ui/꾸기-화면-설�
 
 ### 예상 시간
 
-운동 화면은 루틴의 예상 시간을 표시한다(W1 "약 50분", W3 "예상 시간"). 서버 값이 아니라 기기에서 `세트 수 × (40초 + 세트 사이 휴식)`으로 계산하고 5분 단위로 반올림한다. 2026-11-11 사용자 결정이다. 계산은 `:feature:workout`의 `Routine.estimatedMinutes()`(`data/model/RoutineDuration.kt`)에 있다(S15P31E101-641). 세트가 없으면 0분이라 표시하지 않고, 0보다 크지만 반올림이 0분이면 5분으로 둔다.
+운동 화면은 루틴의 예상 시간을 표시한다(W1 "약 50분", W3 "예상 시간"). 서버 값이 아니라 기기에서 `세트 수 × (40초 + 세트 사이 휴식)`으로 계산하고 5분 단위로 반올림한다. 2026-11-11 사용자 결정이다. 계산은 `:feature:workout`의 `data/model/RoutineDuration.kt`에 한 함수로 있고, W1은 `Routine.estimatedMinutes()`(S15P31E101-641), W3 편집 초안은 `RoutineDraft.estimatedMinutes()`(S15P31E101-645)로 부른다. 초안의 빈 휴식이나 범위 밖 휴식은 기본 90초(D37)로 센다. 세트가 없으면 0분이라 표시하지 않고, 0보다 크지만 반올림이 0분이면 5분으로 둔다.
 
 ## 원본과의 의도적 차이
 

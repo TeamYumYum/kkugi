@@ -17,7 +17,8 @@ import com.nyamnyam.designsystem.g.GTheme
 
 /**
  * 상태를 수집해 [RoutineEditorScreen]에 넘기고, 저장·삭제가 끝나거나 루틴이 없어지면(GONE) [onFinished]를 한 번 부른다.
- * 종목 추가 결과는 검색 화면이 이 화면 항목의 SavedStateHandle에 둔 ID를 복귀 때 [consumeSelectedExerciseId]로 한 번 받는다(-95 Q1).
+ * 종목 추가 결과는 검색 화면이 이 화면 항목의 SavedStateHandle에 둔 ID 목록을 복귀 때 [consumeSelectedExerciseIds]로 한 번 받는다
+ * (-95 Q1, W4 복수 선택 S15P31E101-645). 종목 상세가 열려 있으면 뒤로 가기는 상세만 닫는다.
  *
  * @param onStartRoutine "이 루틴으로 시작" 진입점. null이면 버튼을 그리지 않는다. 시작 화면(-98)이 생기면 :app이 연결한다
  */
@@ -26,7 +27,7 @@ fun RoutineEditorRoute(
     onBack: () -> Unit,
     onFinished: (RoutineEditorResult) -> Unit,
     onAddExercise: () -> Unit,
-    consumeSelectedExerciseId: () -> Long?,
+    consumeSelectedExerciseIds: () -> List<Long>?,
     modifier: Modifier = Modifier,
     onStartRoutine: ((Long) -> Unit)? = null,
     viewModel: RoutineEditorViewModel = hiltViewModel(),
@@ -35,9 +36,10 @@ fun RoutineEditorRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnFinished by rememberUpdatedState(onFinished)
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    BackHandler(enabled = !imeVisible, onBack = onBack)
+    val back = { if (uiState.openedExerciseIndex != null) viewModel.onCloseExercise() else onBack() }
+    BackHandler(enabled = !imeVisible, onBack = back)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        consumeSelectedExerciseId()?.let(viewModel::onExerciseSelected)
+        consumeSelectedExerciseIds()?.let(viewModel::onExercisesSelected)
     }
     LaunchedEffect(uiState.result) {
         uiState.result?.let { result ->
@@ -46,10 +48,10 @@ fun RoutineEditorRoute(
         }
     }
     GTheme {
-        GRoutineEditorScreen(
+        RoutineEditorScreen(
             uiState = uiState,
             onOpenSchedule = onOpenSchedule,
-            onBack = onBack,
+            onBack = back,
             onNameChanged = viewModel::onNameChanged,
             onRestChanged = viewModel::onRestChanged,
             onTargetChanged = viewModel::onTargetChanged,
@@ -57,6 +59,7 @@ fun RoutineEditorRoute(
             onCopySet = viewModel::onCopySet,
             onRemoveSet = viewModel::onRemoveSet,
             onRemoveExercise = viewModel::onRemoveExercise,
+            onOpenExercise = viewModel::onOpenExercise,
             onAddExercise = onAddExercise,
             onSave = viewModel::onSave,
             onDeleteRequested = viewModel::onDeleteRequested,

@@ -477,6 +477,69 @@ class ExerciseSearchViewModelTest {
             assertEquals(43L, viewModel.uiState.value.pendingSelectedExerciseId)
         }
 
+    /** 플랜 S15P31E101-645 T1. 복수 선택은 고른 순서를 지키고, "N개 추가"로 한 번에 돌려준 뒤 소비하면 비운다 */
+    @Test
+    fun multiSelectTogglesInOrder() =
+        runTest {
+            val viewModel =
+                multiSelectViewModel(androidx.lifecycle.SavedStateHandle(mapOf(ExerciseSearchNavigation.ARG_MULTI_SELECT to true)))
+            advanceUntilIdle()
+            viewModel.onExerciseToggled(42)
+            viewModel.onExerciseToggled(43)
+            viewModel.onExerciseToggled(42)
+            viewModel.onExerciseToggled(42)
+            viewModel.onExerciseToggled(999)
+            assertEquals(listOf(43L, 42L), viewModel.uiState.value.selectedIds)
+            assertNull(viewModel.uiState.value.pendingSelectedExerciseId)
+
+            viewModel.onAddSelected()
+            assertEquals(listOf(43L, 42L), viewModel.uiState.value.pendingSelectedExerciseIds)
+            viewModel.onSelectedExercisesConsumed()
+            assertNull(viewModel.uiState.value.pendingSelectedExerciseIds)
+        }
+
+    /** 플랜 S15P31E101-645 T2. 부위를 바꿔도 선택이 남고, 같은 SavedStateHandle로 다시 만들면 선택을 되살린다 */
+    @Test
+    fun multiSelectKeepsSelectionAcrossFilterAndRestores() =
+        runTest {
+            val handle = androidx.lifecycle.SavedStateHandle(mapOf(ExerciseSearchNavigation.ARG_MULTI_SELECT to true))
+            val viewModel = multiSelectViewModel(handle)
+            advanceUntilIdle()
+            viewModel.onExerciseToggled(42)
+            viewModel.onBodyPartSelected(BodyPart.LOWER_BODY)
+            advanceUntilIdle()
+            viewModel.onExerciseToggled(43)
+            assertEquals(listOf(42L, 43L), viewModel.uiState.value.selectedIds)
+
+            val restored = multiSelectViewModel(handle)
+            advanceUntilIdle()
+            assertTrue(restored.uiState.value.multiSelect)
+            assertEquals(listOf(42L, 43L), restored.uiState.value.selectedIds)
+        }
+
+    /** 플랜 S15P31E101-645 T3. 고른 것이 없으면 돌려주지 않고, 단일 선택 화면은 줄 선택을 복수 선택으로 받지 않는다 */
+    @Test
+    fun addSelectedIgnoredWhenEmpty() =
+        runTest {
+            val viewModel =
+                multiSelectViewModel(androidx.lifecycle.SavedStateHandle(mapOf(ExerciseSearchNavigation.ARG_MULTI_SELECT to true)))
+            advanceUntilIdle()
+            viewModel.onAddSelected()
+            assertNull(viewModel.uiState.value.pendingSelectedExerciseIds)
+
+            val single = ExerciseSearchViewModel(catalog())
+            advanceUntilIdle()
+            single.onExerciseToggled(42)
+            single.onAddSelected()
+            assertTrue(
+                single.uiState.value.selectedIds
+                    .isEmpty(),
+            )
+            assertNull(single.uiState.value.pendingSelectedExerciseIds)
+        }
+
+    private fun multiSelectViewModel(handle: androidx.lifecycle.SavedStateHandle) = ExerciseSearchViewModel(catalog(), handle)
+
     private fun catalog() = FakeExerciseCatalogRepository(exercises = listOf(bench, shoulder, squat))
 
     private fun networkFailure() = ApiException(status = null, code = ApiException.NETWORK)

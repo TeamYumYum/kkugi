@@ -490,8 +490,11 @@ private fun NyamNavGraph(
                     }
                     navController.popBackStackFrom(entry)
                 },
-                onAddExercise = { navController.navigateFrom(entry, ExerciseSearchNavigation.ROUTE) },
-                consumeSelectedExerciseId = { entry.savedStateHandle.remove<Long>(ExerciseSearchNavigation.RESULT_KEY) },
+                // 종목은 여러 개를 한 번에 고른다(W4, S15P31E101-645)
+                onAddExercise = { navController.navigateFrom(entry, ExerciseSearchNavigation.MULTI_ROUTE) },
+                consumeSelectedExerciseIds = {
+                    entry.savedStateHandle.remove<LongArray>(ExerciseSearchNavigation.RESULT_IDS_KEY)?.toList()
+                },
                 onStartRoutine = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForRoutine(id)) },
                 onOpenSchedule = { navController.navigateFrom(entry, WorkoutScheduleNavigation.ROUTE) },
             )
@@ -561,12 +564,20 @@ private fun NyamNavGraph(
                         type = NavType.BoolType
                         defaultValue = false
                     },
+                    navArgument(ExerciseSearchNavigation.ARG_MULTI_SELECT) {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
                 ),
         ) {
             ExerciseSearchRoute(
                 onBack = { navController.popBackStack() },
                 onExerciseSelected = { id ->
                     navController.previousBackStackEntry?.savedStateHandle?.set(ExerciseSearchNavigation.RESULT_KEY, id)
+                    navController.popBackStack()
+                },
+                onExercisesSelected = { ids ->
+                    navController.previousBackStackEntry?.savedStateHandle?.set(ExerciseSearchNavigation.RESULT_IDS_KEY, ids.toLongArray())
                     navController.popBackStack()
                 },
             )

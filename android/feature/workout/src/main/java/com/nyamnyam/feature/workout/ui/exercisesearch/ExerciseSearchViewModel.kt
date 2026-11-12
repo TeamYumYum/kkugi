@@ -20,7 +20,7 @@ class ExerciseSearchViewModel
     @Inject
     constructor(
         private val catalogRepository: ExerciseCatalogRepository,
-        savedStateHandle: SavedStateHandle = SavedStateHandle(),
+        private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
     ) : ViewModel() {
         private val _uiState =
             MutableStateFlow(
@@ -30,6 +30,8 @@ class ExerciseSearchViewModel
                             .get<String>(ExerciseSearchNavigation.ARG_BODY_PART)
                             ?.let { name -> BodyPart.entries.find { it.name == name } },
                     bodyPartLocked = savedStateHandle.get<Boolean>(ExerciseSearchNavigation.ARG_LOCK_BODY_PART) == true,
+                    multiSelect = savedStateHandle.get<Boolean>(ExerciseSearchNavigation.ARG_MULTI_SELECT) == true,
+                    selectedIds = savedStateHandle.get<LongArray>(KEY_SELECTED)?.toList().orEmpty(),
                 ),
             )
         val uiState = _uiState.asStateFlow()
@@ -109,6 +111,37 @@ class ExerciseSearchViewModel
             _uiState.update { it.copy(pendingSelectedExerciseId = null) }
         }
 
+        /**
+         * 복수 선택에서 줄을 누름. 고르지 않은 운동은 지금 목록에 있을 때만 더하고, 고른 운동은 언제든 뺀다.
+         * 고른 순서를 SavedStateHandle에 둬 회전과 프로세스 종료 뒤에도 남긴다(S15P31E101-645 결정 9)
+         */
+        fun onExerciseToggled(id: Long) {
+            _uiState.update {
+                when {
+                    !it.multiSelect || it.pendingSelectedExerciseIds != null -> it
+                    id in it.selectedIds -> it.copy(selectedIds = it.selectedIds - id)
+                    it.exercises.any { exercise -> exercise.id == id } -> it.copy(selectedIds = it.selectedIds + id)
+                    else -> it
+                }
+            }
+            savedStateHandle[KEY_SELECTED] = _uiState.value.selectedIds.toLongArray()
+        }
+
+        /** "N개 추가". 고른 것이 없으면 아무것도 돌려주지 않는다 */
+        fun onAddSelected() {
+            _uiState.update {
+                if (it.multiSelect && it.selectedIds.isNotEmpty() && it.pendingSelectedExerciseIds == null) {
+                    it.copy(pendingSelectedExerciseIds = it.selectedIds)
+                } else {
+                    it
+                }
+            }
+        }
+
+        fun onSelectedExercisesConsumed() {
+            _uiState.update { it.copy(pendingSelectedExerciseIds = null) }
+        }
+
         private fun search() {
             if (!initialized || !_uiState.value.hasCatalog) return
             val version = ++searchVersion
@@ -128,5 +161,9 @@ class ExerciseSearchViewModel
                         }
                     }
                 }
+        }
+
+        private companion object {
+            const val KEY_SELECTED = "selectedExerciseIds"
         }
     }
