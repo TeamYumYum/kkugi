@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.member.data.model.ActivityLevel
 import com.nyamnyam.feature.member.data.model.Gender
@@ -27,6 +28,24 @@ import java.time.LocalDate
 class MyScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    /** S15P31E101-654. 마이가 탭에서 빠져 쌓이는 화면이 됐다. 뒤로가기가 있어야 나갈 수 있다 */
+    @Test
+    fun backArrowShowsOnlyWhenGiven() {
+        var back = 0
+        composeRule.setContent {
+            GTheme {
+                GMyScreen(
+                    uiState = MyUiState(status = MyStatus.READY, profile = PROFILE),
+                    versionName = "0.1.0",
+                    actions = MyActions(),
+                    onBack = { back++ },
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("뒤로").assertExists().performClick()
+        assertEquals(1, back)
+    }
 
     /** S15P31E101-333 플랜 T5. 하루 목표가 있으면 값을, 없으면 줄표와 "아직 준비 중이에요"를 보인다 */
     @Test

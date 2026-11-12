@@ -18,7 +18,7 @@ internal object MainTabs {
             KkugiTab.Home to HOME_ROUTE,
             KkugiTab.Meal to "meal-home",
             KkugiTab.Workout to "workout-home",
-            KkugiTab.My to "my",
+            KkugiTab.Growth to "growth-home",
         )
 
     val tabs: Set<KkugiTab> = ROUTES.keys

@@ -106,7 +106,8 @@ import com.nyamnyam.feature.workout.ui.workoutsession.WorkoutSessionRoute
  * 앱은 `start`에서 시작해 로그인 여부와 온보딩 여부로 로그인·온보딩·홈 중 하나로 간다(REQ-MEMBER-07, S15P31E101-133).
  * 그 사이 화면(시작, 로그인, 온보딩)은 넘어갈 때 백스택에서 모두 지워, 홈에서 뒤로 가도 돌아오지 않는다.
  *
- * 탭 루트 화면 5개(홈, 식사, 운동, 성장, 마이, [MainTabs])에만 아래에 하단 탭 바를 그린다(S15P31E101-190). 그 밖의 화면은 등록만 하면 탭 바가 숨는다.
+ * 탭 루트 화면 4개(홈, 식사, 운동, 성장, [MainTabs])에만 아래에 하단 탭 바를 그린다(S15P31E101-190). 그 밖의 화면은 등록만 하면 탭 바가 숨는다.
+ * 마이는 2026-11-12에 탭에서 빠져 홈 상단 줄의 꾸기 그림 단추로 들어간다(S15P31E101-654).
  * 탭 이동은 홈까지 꺼내며 탭마다 백스택을 저장·복원하므로, 탭 아래 화면에서 뒤로 가면 그 탭 루트로, 홈이 아닌 탭 루트에서는 홈으로, 홈에서는 앱을 닫는다.
  * 홈 탭(home)은 :feature:home의 홈 화면이다(ADR-0028, S15P31E101-194). 개발용 경로 목록은 개발 메뉴(dev-menu)로 옮겼고,
  * 디버그 빌드에서 홈 로고를 길게 눌러 연다. 개발 메뉴는 탭 루트가 아니므로 탭 바가 숨는다.
@@ -213,10 +214,13 @@ private fun NyamNavGraph(
                 onCapture = { navController.navigateFrom(entry, MealPhotoNavigation.ROUTE) },
                 onOpenDietStreak = { navController.navigateFrom(entry, StreakDetailNavigation.DIET_ROUTE) },
                 onOpenWorkoutStreak = { navController.navigateFrom(entry, StreakDetailNavigation.WORKOUT_ROUTE) },
-                onOpenGrowth = { navController.navigateFrom(entry, "growth-home") },
+                // 성장은 탭 루트가 됐다. 탭을 눌러 간 것과 같은 백스택을 만들도록 탭 이동으로 간다(S15P31E101-654)
+                onOpenGrowth = { navController.navigateToTab(KkugiTab.Growth) },
                 onOpenTargetCalorie = { navController.navigateFrom(entry, TARGET_CALORIE_ROUTE) },
                 onOpenWeeklyReport = { week -> navController.navigateFrom(entry, WeeklyReportNavigation.route(week.toString())) },
                 onOpenNotifications = { navController.navigateFrom(entry, NotificationInboxNavigation.ROUTE) },
+                // 마이는 탭에서 빠져 홈 상단 줄로 들어온다. 쌓이는 화면이라 탭 바가 숨는다(S15P31E101-654)
+                onOpenMy = { navController.navigateFrom(entry, "my") },
                 onCaptureActionChanged = onHomeCaptureActionChanged,
                 onLastMeal = { food ->
                     val n = food.nutritionPer100g
@@ -248,7 +252,14 @@ private fun NyamNavGraph(
                 onBack = { navController.popBackStackFrom(entry) },
                 onOpenWeeklyReport = { week -> navController.navigateFrom(entry, WeeklyReportNavigation.route(week.toString())) },
                 onBackToHome = { navController.popBackStackFrom(entry) },
-                onOpenGrowth = { navController.navigateFrom(entry, "growth-home") },
+                // 성장이 탭 루트가 되어 탭 이동으로 연다(S15P31E101-654).
+                // 알림함을 남긴 채 탭으로 가면 navigateToTab의 saveState가 알림함까지 저장한다.
+                // 그러면 나중에 홈 탭을 눌렀을 때 restoreState가 알림함을 되살려 홈 대신 알림함이 보인다(리뷰 F1).
+                // 그래서 알림함을 먼저 꺼내고 탭으로 간다. 다른 탭의 상태 보존은 그대로다
+                onOpenGrowth = {
+                    navController.popBackStackFrom(entry)
+                    navController.navigateToTab(KkugiTab.Growth)
+                },
             )
         }
         // 개발 메뉴. 탭이 아닌 개발용 화면으로 가는 목록이다. 디버그 빌드에서 홈 로고를 길게 눌러 연다
@@ -262,6 +273,8 @@ private fun NyamNavGraph(
             MyRoute(
                 // Play에 올리는 빌드는 versionName이 같고 versionCode만 달라, 설치된 빌드를 구분하도록 둘을 함께 보인다(S15P31E101-556)
                 versionName = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                // 마이는 탭이 아니라 홈에서 쌓여 열린다. 뒤로가기가 있어야 나갈 수 있다(S15P31E101-654)
+                onBack = { navController.popBackStackFrom(entry) },
                 onEditProfile = { navController.navigateFrom(entry, "profile") },
                 onOpenWeightRecords = { navController.navigateFrom(entry, WEIGHT_RECORDS_ROUTE) },
                 onWithdraw = { navController.navigateFrom(entry, WITHDRAWAL_ROUTE) },
@@ -639,7 +652,7 @@ private fun NyamNavGraph(
                 onOpenDietStreak = { navController.navigateFrom(entry, StreakDetailNavigation.DIET_ROUTE) },
                 onOpenWorkoutStreak = { navController.navigateFrom(entry, StreakDetailNavigation.WORKOUT_ROUTE) },
                 onOpenBadges = { navController.navigateFrom(entry, BadgeCollectionNavigation.ROUTE) },
-                onBack = { navController.popBackStackFrom(entry) },
+                // 성장은 탭 루트라 뒤로가기를 두지 않는다. 시스템 뒤로가기는 홈 탭으로 간다(S15P31E101-654)
                 // 주간 리포트 카드는 coaching 것이다. growth는 자리만 두고 :app이 꽂는다(S15P31E101-461 D2·D3)
                 topCard = { cardModifier ->
                     WeeklyReportCardRoute(

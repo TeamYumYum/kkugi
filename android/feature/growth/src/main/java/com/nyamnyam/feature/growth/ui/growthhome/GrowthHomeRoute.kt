@@ -23,7 +23,8 @@ fun GrowthHomeRoute(
     onOpenWorkoutStreak: () -> Unit = {},
     onOpenBadges: () -> Unit = {},
     viewModel: GrowthHomeViewModel = hiltViewModel(),
-    onBack: () -> Unit = {},
+    // 탭 루트로 열리면 null이다. 기본값을 {}로 되돌리면 성장 탭에 뒤로가기가 생긴다(S15P31E101-654 리뷰 F2)
+    onBack: (() -> Unit)? = null,
     // 성장 홈 위쪽 카드 자리. 받은 Modifier(좌우 여백)를 카드에 그대로 쓴다. 그릴 것이 없으면 아무것도 내지 않는다(S15P31E101-461 D2, 리뷰 W2)
     topCard: @Composable (Modifier) -> Unit = {},
 ) {

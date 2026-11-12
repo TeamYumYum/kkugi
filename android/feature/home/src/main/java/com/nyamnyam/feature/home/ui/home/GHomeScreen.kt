@@ -79,10 +79,11 @@ import kotlin.math.roundToInt
  * 위는 걷는 장면 위에 상단 줄·남은 칼로리·말풍선을 겹치고, 아래는 끌어올리는 오늘 요약 시트다. 촬영은 탭바 가운데 버튼이 맡는다.
  * 시트 열림 상태는 화면을 다시 만들어도 남는다.
  *
- * @param onOpenDietStreak 요약 시트의 식단 카드. 스트릭 상세로 간다. 상단 "N일차"는 홈 위에 스트릭 시트(H3)를 띄운다(S15P31E101-602 D5)
+ * @param onOpenDietStreak 요약 시트의 식단 카드. 스트릭 상세로 간다. 상단 "N일 연속"은 홈 위에 스트릭 시트(H3)를 띄운다(S15P31E101-602 D5)
  * @param onOpenGrowth 뱃지 카드. 홈에서 성장 길로 가는 입구다
  * @param onOpenWeeklyReport 시트 머리줄의 "지난주 리포트". 최신 리포트의 주 시작일을 넘긴다
  * @param onOpenNotifications 상단 줄 종 아이콘. 알림함(H4)을 연다(S15P31E101-615)
+ * @param onOpenMy 상단 줄 꾸기 그림 단추. 마이를 연다. 마이가 탭에서 빠지면서 생긴 입구다(S15P31E101-654)
  * @param clock 한국 시간 오늘과 지금 시. 말풍선 시간대와 뱃지 받은 날에 쓴다. 테스트가 고정한다
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,6 +100,7 @@ fun GHomeScreen(
     onOpenTargetCalorie: (() -> Unit)? = null,
     onOpenWeeklyReport: (LocalDate) -> Unit = {},
     onOpenNotifications: () -> Unit = {},
+    onOpenMy: () -> Unit = {},
     clock: Clock = Clock.systemUTC(),
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -156,6 +158,7 @@ fun GHomeScreen(
                         },
                         onOpenDietStreak = { streakOpen = true },
                         onOpenNotifications = onOpenNotifications,
+                        onOpenMy = onOpenMy,
                         onOpenDevMenu = actions.onOpenDevMenu,
                         onExpandedTop = { expandedTop = it },
                         covered = expanded,
@@ -219,6 +222,7 @@ private fun GHomeTop(
     onBubble: (HomeBubble) -> Unit,
     onOpenDietStreak: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenMy: () -> Unit,
     onOpenDevMenu: (() -> Unit)?,
     onExpandedTop: (Int) -> Unit,
     covered: Boolean = false,
@@ -259,6 +263,8 @@ private fun GHomeTop(
                         }
                     }
                     Spacer(Modifier.weight(1f))
+                    // 마이는 탭에서 빠져 여기로 들어온다(S15P31E101-654). 알림이 오른쪽 끝에 남도록 종 왼쪽에 둔다
+                    GHomeMy(onOpenMy)
                     GHomeBell(state.unreadNotificationCount > 0, onOpenNotifications)
                 }
                 if (state.isOffline) {
@@ -281,6 +287,25 @@ private fun GHomeTop(
                 Spacer(Modifier.height(LANDSCAPE_MIN))
             }
         }
+    }
+}
+
+/**
+ * 상단 줄 꾸기 그림 단추(시안 2판 H1′a의 `avatar()`). 마이로 간다.
+ * 마이가 하단 탭에서 빠지면서 생긴 입구다(S15P31E101-654).
+ */
+@Composable
+private fun GHomeMy(onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(MY_BUTTON)
+            .clip(CircleShape)
+            .background(GTheme.colors.primarySoft)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = HomeTexts.MY_BUTTON },
+        contentAlignment = Alignment.Center,
+    ) {
+        GCharacter("f-idle", Modifier.size(MY_CHARACTER), contentDescription = null)
     }
 }
 
@@ -419,3 +444,9 @@ private val LANDSCAPE_MIN = 220.dp
 
 /** 종 아이콘의 안 읽음 점 지름(시안 H1의 7px) */
 private val BELL_DOT = 7.dp
+
+/** 상단 줄 마이 단추의 지름. 종 아이콘(규격 11의 터치 자리)과 눈높이를 맞춘다 */
+private val MY_BUTTON = 32.dp
+
+/** 마이 단추 안 꾸기 그림. 원 안에 여백이 남도록 지름보다 작게 둔다 */
+private val MY_CHARACTER = 26.dp

@@ -118,6 +118,32 @@ class GHomeScreenTest {
         compose.onNodeWithContentDescription(HomeTexts.notificationBell(true)).assertExists()
     }
 
+    // S15P31E101-654 T7·T8. 마이가 탭에서 빠져 상단 줄 꾸기 그림 단추로 들어온다. 종과 따로 눌린다
+    @Test
+    fun myButtonOpensMyAndDoesNotSwallowTheBell() {
+        var my = 0
+        var bell = 0
+        compose.setContent {
+            GTheme {
+                GHomeScreen(
+                    state,
+                    HomeActions(),
+                    onOpenNotifications = { bell++ },
+                    onOpenMy = { my++ },
+                    clock = clock,
+                )
+            }
+        }
+        compose.onNodeWithContentDescription(HomeTexts.MY_BUTTON).assertExists().performClick()
+        assertEquals(1, my)
+        assertEquals(0, bell)
+
+        // 마이 단추를 더해도 종이 가려지지 않는다
+        compose.onNodeWithContentDescription(HomeTexts.notificationBell(false)).assertExists().performClick()
+        assertEquals(1, bell)
+        assertEquals(1, my)
+    }
+
     private fun toggleSheet() {
         compose.onNodeWithText(HomeTexts.SUMMARY_TITLE).performClick()
         compose.waitForIdle()
@@ -300,7 +326,7 @@ class GHomeScreenTest {
         compose.onNodeWithText(HomeTexts.NO_BADGE, useUnmergedTree = true).assertExists()
     }
 
-    // T14, S15P31E101-602 T6. "N일차"는 스트릭 상세로 가지 않고 홈 위에 시트를 띄운다. 길게 누르면 개발 메뉴다
+    // T14, S15P31E101-602 T6. "N일 연속"은 스트릭 상세로 가지 않고 홈 위에 시트를 띄운다. 길게 누르면 개발 메뉴다
     @Test
     fun streakRowOpensStreakSheetAndDevMenu() {
         var diet = 0

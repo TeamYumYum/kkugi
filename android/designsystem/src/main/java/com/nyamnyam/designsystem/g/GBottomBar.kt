@@ -56,7 +56,7 @@ fun GBottomBar(
         horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.Top,
     ) {
-        listOf(KkugiTab.Home, KkugiTab.Meal, null, KkugiTab.Workout, KkugiTab.My).forEach { tab ->
+        listOf(KkugiTab.Home, KkugiTab.Meal, null, KkugiTab.Workout, KkugiTab.Growth).forEach { tab ->
             if (tab == null) {
                 GCaptureButton(onCapture, captureAvailable)
             } else {
@@ -65,7 +65,8 @@ fun GBottomBar(
                         KkugiTab.Home -> "home" to "홈"
                         KkugiTab.Meal -> "meal" to "식사"
                         KkugiTab.Workout -> "dumb" to "운동"
-                        else -> "user" to "마이"
+                        // 성장 칸은 시안 2판(안 A)의 badge 아이콘을 쓴다. KkugiTab.Growth가 든 leaf는 구 디자인 자산이라 G 아이콘 세트에 없다
+                        else -> "badge" to "성장"
                     }
                 val color = if (selected == tab) colors.surface else colors.muted
                 Column(

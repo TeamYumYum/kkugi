@@ -58,6 +58,8 @@ fun MyRoute(
     onOpenNutritionChat: () -> Unit = {},
     onOpenTargetCalorie: (() -> Unit)? = null,
     onEditBody: (() -> Unit)? = null,
+    // 마이가 탭에서 빠져 쌓이는 화면이 됐다. :app이 뒤로가기를 넘긴다(S15P31E101-654)
+    onBack: (() -> Unit)? = null,
     badgeShelf: (@Composable (Modifier, Boolean) -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -117,6 +119,7 @@ fun MyRoute(
 
     GTheme {
         GMyScreen(
+            onBack = onBack?.let { back -> { if (!leaving) back() } },
             onOpenBadges = { if (!leaving) onOpenBadges() },
             onOpenNutritionChat = { if (!leaving) onOpenNutritionChat() },
             badgeShelf = badgeShelf,
