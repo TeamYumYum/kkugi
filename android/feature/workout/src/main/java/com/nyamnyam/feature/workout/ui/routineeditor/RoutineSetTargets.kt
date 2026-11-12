@@ -1,8 +1,19 @@
 package com.nyamnyam.feature.workout.ui.routineeditor
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +40,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,10 +50,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -54,13 +69,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GButtonTone
 import com.nyamnyam.designsystem.g.GCard
 import com.nyamnyam.designsystem.g.GFootBar
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GSheet
+import com.nyamnyam.designsystem.g.GSheetGrip
 import com.nyamnyam.designsystem.g.GSwipeRow
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
@@ -69,14 +84,14 @@ import com.nyamnyam.designsystem.g.gNum
 import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.DraftField
-import com.nyamnyam.feature.workout.data.model.Equipment
 import com.nyamnyam.feature.workout.data.model.Exercise
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.RoutineExerciseDraft
 import com.nyamnyam.feature.workout.data.model.SetTargetDraft
 import com.nyamnyam.feature.workout.data.model.WeightType
+import kotlinx.coroutines.launch
 
-/** W21 세트 목표 화면이 부르는 동작 묶음 */
+/** W21 세트 목표 시트가 부르는 동작 묶음. [onClose]는 완료·덮개·뒤로 가기·아래로 끌기가 모두 부르며 초안은 그대로 둔다 */
 internal class SetTargetActions(
     val onClose: () -> Unit,
     val onRestChanged: (Int, String) -> Unit,
@@ -87,57 +102,167 @@ internal class SetTargetActions(
     val onRemoveExercise: (Int) -> Unit,
 )
 
+/** 시트 높이: 화면의 80% */
+internal const val SET_SHEET_HEIGHT_FRACTION = 0.8f
+
+private const val SHEET_ANIMATION_MS = 350
+private const val DISMISS_DRAG_FRACTION = 0.3f
+
+/** [GSheet]과 같은 cubic-bezier(.2,.8,.2,1). 디자인 시스템의 값은 internal이라 같은 숫자를 둔다 */
+private val SheetEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
+
+/** 닫히는 동안에도 마지막으로 연 종목을 그리려고 붙잡아 둔다. 상태가 아니라 그리기용 기억이다 */
+private class OpenedSnapshot {
+    var index: Int = -1
+    var exercise: RoutineExerciseDraft? = null
+    var catalogExercise: Exercise? = null
+}
+
 /**
- * W21-1·2·3 종목 세트 목표. 기록 방식 칩과 장비·부위, 이 종목만의 "세트 사이 휴식"(D53), 세트 표, "+ 세트 추가", 아래 "종목 빼기"·"완료".
- * 칸은 기록 방식에 맞는 것만 보인다(D24): 무게·횟수, 횟수만, 시간(분:초). 오른쪽 복사 단추는 그 세트를 바로 아래에 복사한다(D15).
- * 세트를 지우는 입구는 시안이 정하지 않아 줄을 왼쪽으로 밀어 지운다(보조기술은 작업 메뉴). 제공 중단 종목도 고칠 수 있다(D33).
+ * W21-1·2·3을 루틴 편집 위에 덮는 바텀시트. 높이는 화면의 80%이고 위 모서리·덮개·손잡이·열고 닫는 전환은 [GSheet]과 같다.
+ * [GSheet]은 높이를 정할 수 없어(내용 높이만큼) 이 화면에서 같은 모양으로 그린다. 시트는 편집 화면과 같은 회색 바탕이라 흰 카드가 구분된다.
+ * 덮개를 누르거나 손잡이 줄을 아래로 끌면 [SetTargetActions.onClose]를 부른다. 뒤로 가기는 Route가 같은 동작으로 묶는다.
+ * 자판이 올라오면 시트 안쪽만 그만큼 줄어 "종목 빼기"·"완료"가 자판 위에 남고, 고르는 칸은 스크롤로 보인다.
+ *
+ * @param openedIndex 연 종목 순번. null이면 닫는다(닫히는 동안 마지막 종목을 그린다)
+ * @param sheetHeight 시트 높이. 자판과 상관없는 화면 높이의 80%를 넘긴다
  */
 @Composable
-internal fun ExerciseSetTargets(
+internal fun ExerciseSetTargetsSheet(
+    openedIndex: Int?,
+    uiState: RoutineEditorUiState,
+    editable: Boolean,
+    sheetHeight: Dp,
+    actions: SetTargetActions,
+    modifier: Modifier = Modifier,
+) {
+    val snapshot = remember { OpenedSnapshot() }
+    if (openedIndex != null) {
+        snapshot.index = openedIndex
+        snapshot.exercise = uiState.draft.exercises[openedIndex]
+        snapshot.catalogExercise = uiState.catalog[uiState.draft.exercises[openedIndex].exerciseId]
+    }
+    val visible = openedIndex != null
+    val scope = rememberCoroutineScope()
+    val drag = remember { Animatable(0f) }
+    val density = LocalDensity.current
+    val heightPx = with(density) { sheetHeight.toPx() }
+    LaunchedEffect(openedIndex) { drag.snapTo(0f) }
+    Box(modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(SHEET_ANIMATION_MS, easing = SheetEasing)),
+            exit = fadeOut(tween(SHEET_ANIMATION_MS, easing = SheetEasing)),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(GTheme.colors.scrim)
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClickLabel = stringResource(R.string.w_routine_sheet_close),
+                        onClick = actions.onClose,
+                    ),
+            )
+        }
+        AnimatedVisibility(
+            visible = visible,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(tween(SHEET_ANIMATION_MS, easing = SheetEasing)) { it },
+            exit = slideOutVertically(tween(SHEET_ANIMATION_MS, easing = SheetEasing)) { it },
+        ) {
+            val exercise = snapshot.exercise ?: return@AnimatedVisibility
+            val shape = RoundedCornerShape(topStart = GTheme.radius.sheet, topEnd = GTheme.radius.sheet)
+            val dragState = rememberDraggableState { delta -> scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) } }
+            ExerciseSetTargets(
+                exerciseIndex = snapshot.index,
+                exercise = exercise,
+                catalogExercise = snapshot.catalogExercise,
+                uiState = uiState,
+                editable = editable,
+                actions = actions,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(sheetHeight)
+                        .graphicsLayer { translationY = drag.value }
+                        .clip(shape)
+                        .background(GTheme.colors.background),
+                headerModifier =
+                    Modifier.draggable(
+                        state = dragState,
+                        orientation = Orientation.Vertical,
+                        onDragStopped = {
+                            if (drag.value > heightPx * DISMISS_DRAG_FRACTION) {
+                                actions.onClose()
+                            } else {
+                                drag.animateTo(0f, tween(SHEET_ANIMATION_MS, easing = SheetEasing))
+                            }
+                        },
+                    ),
+            )
+        }
+    }
+}
+
+/**
+ * W21-1·2·3 종목 세트 목표. 손잡이와 종목 이름, 기록 방식 칩과 장비·부위, 이 종목만의 "세트 사이 휴식"(D53), 세트 표,
+ * "+ 세트 추가", 아래 "종목 빼기"·"완료". 칸은 기록 방식에 맞는 것만 보인다(D24): 무게·횟수, 횟수만, 시간(분:초).
+ * 오른쪽 복사 단추는 그 세트를 바로 아래에 복사한다(D15). 세트를 지우는 입구는 시안이 정하지 않아 줄을 왼쪽으로 밀어 지운다
+ * (보조기술은 작업 메뉴). 제공 중단 종목도 고칠 수 있다(D33).
+ */
+@Composable
+private fun ExerciseSetTargets(
     exerciseIndex: Int,
     exercise: RoutineExerciseDraft,
     catalogExercise: Exercise?,
     uiState: RoutineEditorUiState,
     editable: Boolean,
     actions: SetTargetActions,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
+    headerModifier: Modifier,
 ) {
     val colors = GTheme.colors
     var restSheet by rememberSaveable { mutableStateOf(false) }
-    Box(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            GAppBar(
-                title = catalogExercise?.nameKo ?: stringResource(R.string.routine_exercise_discontinued),
-                onBack = actions.onClose,
-                modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp),
+    Column(modifier) {
+        Column(
+            headerModifier
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            GSheetGrip(Modifier.align(Alignment.CenterHorizontally))
+            GText(
+                catalogExercise?.nameKo ?: stringResource(R.string.routine_exercise_discontinued),
+                Modifier.semantics { heading() },
+                style = GTheme.typography.section.copy(fontSize = 17.sp),
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                KindChip(recordKindLabel(exercise.recordType))
+                GText(
+                    catalogExercise?.let {
+                        stringResource(R.string.w_routine_join, equipmentText(it.equipment), bodyPartText(it.bodyPart))
+                    }
+                        ?: stringResource(R.string.routine_exercise_discontinued_detail),
+                    style = t4Style(),
+                    color = colors.muted,
+                )
+            }
+        }
+        // 자판이 올라오면 이 영역만 줄어든다. 단추 줄은 스크롤 영역 아래에 따로 두어 고르는 칸을 가리지 않는다
+        Column(Modifier.weight(1f).fillMaxWidth().imePadding()) {
             Column(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = FOOT_SPACE),
+                    .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    KindChip(recordKindLabel(exercise.recordType))
-                    GText(
-                        catalogExercise?.let {
-                            stringResource(
-                                R.string.w_routine_join,
-                                equipmentText(it.equipment),
-                                bodyPartText(it.bodyPart),
-                            )
-                        }
-                            ?: stringResource(R.string.routine_exercise_discontinued_detail),
-                        style = t4Style(),
-                        color = colors.muted,
-                    )
-                }
                 LvCard {
                     LvValueRow(
                         label = stringResource(R.string.routine_exercise_rest_label),
-                        note = stringResource(R.string.w_routine_rest_only_this),
                         value = restText(exercise.restSeconds),
                         onClick = { restSheet = true },
                         enabled = editable,
@@ -147,16 +272,6 @@ internal fun ExerciseSetTargets(
                 SecHeading(
                     number = stringResource(R.string.w_routine_section_sets),
                     title = stringResource(R.string.routine_section_count, exercise.targets.size),
-                    trailing = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            VectorIcon(CopyIcon, colors.primaryInk, 12.dp)
-                            GText(
-                                stringResource(R.string.w_routine_copy_hint),
-                                style = t4Style().copy(fontWeight = FontWeight.Normal),
-                                color = colors.primaryInk,
-                            )
-                        }
-                    },
                 )
                 SetTable(exerciseIndex, exercise, uiState, editable, actions)
                 if (uiState.error(DraftField.TARGETS, exerciseIndex)) ErrorLine(stringResource(R.string.routine_targets_error))
@@ -177,19 +292,18 @@ internal fun ExerciseSetTargets(
                         color = tint,
                     )
                 }
-                setHint(exercise, catalogExercise)?.let { GText(it, Modifier.padding(top = 0.dp), style = t4Style(), color = colors.muted) }
             }
-        }
-        GFootBar(Modifier.align(Alignment.BottomCenter)) {
-            GButton(
-                text = stringResource(R.string.w_routine_remove_exercise),
-                onClick = { actions.onRemoveExercise(exerciseIndex) },
-                modifier = Modifier.flex(1f),
-                enabled = editable,
-                tone = GButtonTone.Neutral,
-                contentColor = colors.danger,
-            )
-            GButton(text = stringResource(R.string.routine_exercise_done), onClick = actions.onClose, modifier = Modifier.flex(1.4f))
+            GFootBar {
+                GButton(
+                    text = stringResource(R.string.w_routine_remove_exercise),
+                    onClick = { actions.onRemoveExercise(exerciseIndex) },
+                    modifier = Modifier.flex(1f),
+                    enabled = editable,
+                    tone = GButtonTone.Neutral,
+                    contentColor = colors.danger,
+                )
+                GButton(text = stringResource(R.string.routine_exercise_done), onClick = actions.onClose, modifier = Modifier.flex(1.4f))
+            }
         }
     }
     if (restSheet) {
@@ -507,7 +621,6 @@ private fun RestSheet(
     var index by remember(options) { mutableIntStateOf(options.indexOf(currentSeconds)) }
     val labels = options.map { durationText(it) }
     GSheet(onDismiss = onDismiss, title = stringResource(R.string.routine_exercise_rest_label)) {
-        GText(stringResource(R.string.w_routine_rest_sheet_body), color = GTheme.colors.muted)
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             GWheelPicker(
                 values = labels,
@@ -538,27 +651,6 @@ private fun weightHeader(weightType: WeightType): Int =
         WeightType.ADDITIONAL -> R.string.w_routine_col_weight_additional
         WeightType.ASSISTANCE -> R.string.w_routine_col_weight_assistance
         WeightType.EXTERNAL, WeightType.NONE -> R.string.w_routine_col_weight
-    }
-
-@Composable
-private fun setHint(
-    exercise: RoutineExerciseDraft,
-    catalogExercise: Exercise?,
-): String? =
-    when (exercise.recordType) {
-        RecordType.REPS ->
-            if (catalogExercise?.equipment == Equipment.BODYWEIGHT || exercise.weightType == WeightType.NONE) {
-                stringResource(R.string.w_routine_hint_bodyweight_reps)
-            } else {
-                stringResource(R.string.w_routine_hint_reps)
-            }
-        RecordType.DURATION -> stringResource(R.string.w_routine_hint_duration)
-        RecordType.WEIGHT_REPS ->
-            when (exercise.weightType) {
-                WeightType.ADDITIONAL -> stringResource(R.string.w_routine_hint_additional)
-                WeightType.ASSISTANCE -> stringResource(R.string.w_routine_hint_assistance)
-                else -> null
-            }
     }
 
 @Composable

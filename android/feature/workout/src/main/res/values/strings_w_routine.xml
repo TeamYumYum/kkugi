@@ -15,23 +15,19 @@
 
     <!-- W18 내 루틴 -->
     <string name="w_routine_list_count">저장한 루틴 %1$d개</string>
-    <string name="w_routine_list_tap_hint">루틴을 눌러 고쳐요</string>
     <string name="w_routine_list_summary">%1$d종목 · %2$d세트</string>
     <string name="w_routine_next">다음 일정 · %1$s</string>
     <string name="w_routine_next_none">다음 일정 없음</string>
-    <string name="w_routine_list_create">새 루틴 직접 만들기</string>
     <string name="w_routine_menu_description">%1$s 메뉴</string>
+    <string name="w_routine_card_dates_description">%1$s 날짜에 넣기</string>
     <string name="w_routine_deleted">루틴을 삭제했어요</string>
     <string name="w_routine_delete_offline">연결되면 삭제할 수 있어요</string>
 
     <!-- W19 루틴 메뉴 -->
     <string name="w_routine_menu_summary">%1$s · 다음 일정 %2$s</string>
-    <string name="w_routine_menu_start">바로 시작하기</string>
-    <string name="w_routine_menu_start_body">일정 없이 지금 시작해요</string>
+    <string name="w_routine_menu_start">시작하기</string>
     <string name="w_routine_menu_dates">날짜에 넣기</string>
-    <string name="w_routine_menu_dates_body">여러 날짜를 한 번에 골라요</string>
     <string name="w_routine_menu_edit">고치기</string>
-    <string name="w_routine_menu_edit_body">종목과 세트, 휴식을 바꿔요</string>
     <string name="w_routine_menu_delete">루틴 삭제</string>
     <string name="w_routine_menu_offline">연결되면 쓸 수 있어요</string>
 
@@ -62,8 +58,6 @@
     <string name="w_routine_schedule_today">오늘, %1$s</string>
     <string name="w_routine_schedule_none">날짜를 골라 넣어요</string>
     <string name="w_routine_schedule_after_save">저장한 뒤 넣을 수 있어요</string>
-    <string name="w_routine_exercises_empty">아래에서 운동을 찾아 종목을 추가해 주세요</string>
-    <string name="w_routine_recent_note">지난 무게로 채워요</string>
     <string name="w_routine_recent_loaded">최근 기록으로 무게를 채웠어요. 저장해야 반영돼요.</string>
     <string name="w_routine_sets">%1$d세트</string>
     <string name="w_routine_weight_reps">%1$skg × %2$s</string>
@@ -94,11 +88,9 @@
     <string name="w_routine_kind_weight_reps">무게 · 횟수</string>
     <string name="w_routine_kind_reps">횟수만</string>
     <string name="w_routine_kind_duration">시간만</string>
-    <string name="w_routine_rest_only_this">이 종목만</string>
-    <string name="w_routine_rest_sheet_body">이 종목에만 적용돼요.</string>
     <string name="w_routine_rest_apply">적용</string>
+    <string name="w_routine_sheet_close">닫기</string>
     <string name="w_routine_section_sets">세트</string>
-    <string name="w_routine_copy_hint">누르면 아래에 복사</string>
     <string name="w_routine_col_set">세트</string>
     <string name="w_routine_col_weight">무게</string>
     <string name="w_routine_col_weight_additional">추가 무게</string>
@@ -108,11 +100,6 @@
     <string name="w_routine_weight_description">%1$d세트 %2$s, kg</string>
     <string name="w_routine_reps_description">%1$d세트 횟수, 회</string>
     <string name="w_routine_duration_description">%1$d세트 시간, 분과 초</string>
-    <string name="w_routine_hint_bodyweight_reps">맨몸 운동이라 횟수만 적어요.</string>
-    <string name="w_routine_hint_reps">횟수만 적는 종목이에요.</string>
-    <string name="w_routine_hint_duration">분:초로 적어요. 운동 중에 실제로 한 시간을 확인하고 완료해요.</string>
-    <string name="w_routine_hint_additional">맨몸에 더하는 무게예요. 없으면 0kg으로 적어요.</string>
-    <string name="w_routine_hint_assistance">머신이 덜어 주는 무게예요.</string>
     <string name="w_routine_remove_exercise">종목 빼기</string>
 
     <!-- W4 운동 찾기 -->
