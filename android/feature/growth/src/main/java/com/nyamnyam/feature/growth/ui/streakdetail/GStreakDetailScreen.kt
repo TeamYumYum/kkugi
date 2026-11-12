@@ -6,12 +6,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -32,7 +36,6 @@ import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GCallout
 import com.nyamnyam.designsystem.g.GCard
-import com.nyamnyam.designsystem.g.GFlame
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
@@ -80,24 +83,7 @@ fun GStreakDetailScreen(
             }
         } else {
             if (uiState.hasError) GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요. 새로고침으로 다시 확인해 주세요.")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small)) {
-                StreakHeadCard(
-                    label = "식단 스트릭",
-                    value = content.dietCurrent,
-                    unit = "일",
-                    best = "최고 ${content.dietBest}일",
-                    soft = GTheme.colors.primarySoft,
-                    modifier = Modifier.weight(1f),
-                ) { GFlame(size = 22.dp, color = GTheme.colors.primary) }
-                StreakHeadCard(
-                    label = "운동 스트릭",
-                    value = content.workoutCurrent,
-                    unit = "주",
-                    best = "최고 ${content.workoutBest}주",
-                    soft = GTheme.colors.pinkSoft,
-                    modifier = Modifier.weight(1f),
-                ) { GIcon("dumb", null, tint = GTheme.colors.pink, size = 22.dp) }
-            }
+            StreakSummaryStrip(content)
             val month = (selectedMonth ?: content.currentMonth).coerceIn(content.firstMonth, content.currentMonth)
             GCard(Modifier.fillMaxWidth(), verticalSpacing = GTheme.spacing.tiny) {
                 StreakCalendar(content, month, onMonthChange)
@@ -128,31 +114,73 @@ fun GStreakDetailScreen(
     }
 }
 
+/** 식단·운동 스트릭을 흰 띠 하나에 반씩 나눠 보인다. 그림은 달력·성장 길과 같은 포크·덤벨이다 */
 @Composable
-private fun StreakHeadCard(
+private fun StreakSummaryStrip(content: StreakDetailContent) {
+    GCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = GTheme.spacing.small)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            StreakSummaryHalf(
+                label = "식단 스트릭",
+                short = "식단",
+                value = content.dietCurrent,
+                unit = "일",
+                best = content.dietBest,
+                mark = StreakMark.DIET,
+                soft = GTheme.colors.primarySoft,
+                ink = GTheme.colors.primaryInk,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .padding(vertical = 4.dp)
+                    .width(1.dp)
+                    .background(GTheme.colors.line),
+            )
+            StreakSummaryHalf(
+                label = "운동 스트릭",
+                short = "운동",
+                value = content.workoutCurrent,
+                unit = "주",
+                best = content.workoutBest,
+                mark = StreakMark.WORKOUT,
+                soft = GTheme.colors.pinkSoft,
+                ink = GTheme.colors.pink,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StreakSummaryHalf(
     label: String,
+    short: String,
     value: Int,
     unit: String,
-    best: String,
+    best: Int,
+    mark: StreakMark,
     soft: Color,
+    ink: Color,
     modifier: Modifier = Modifier,
-    icon: @Composable () -> Unit,
 ) {
-    GCard(
-        modifier.clearAndSetSemantics { contentDescription = "$label $value$unit 연속, $best" },
-        color = soft,
-        shadow = false,
-        verticalSpacing = GTheme.spacing.tiny,
+    Row(
+        modifier
+            .padding(horizontal = GTheme.spacing.small)
+            .clearAndSetSemantics { contentDescription = "$label $value$unit 연속, 최고 $best$unit" },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.tiny)) {
-            icon()
-            GText(label, style = GTheme.typography.label)
+        Box(Modifier.size(40.dp).background(soft, CircleShape), contentAlignment = Alignment.Center) {
+            StreakMarkIcon(mark, 22.dp, ink)
         }
-        Row(verticalAlignment = Alignment.Bottom) {
-            GText("$value", style = GTheme.typography.display)
-            GText("$unit 연속", Modifier.padding(start = 4.dp, bottom = 6.dp), style = GTheme.typography.label, color = GTheme.colors.muted)
+        Column {
+            Row(verticalAlignment = Alignment.Bottom) {
+                GText("$value", style = GTheme.typography.number)
+                GText(unit, Modifier.padding(start = 2.dp, bottom = 3.dp), style = GTheme.typography.label, color = GTheme.colors.muted)
+            }
+            GText("$short · 최고 $best$unit", style = GTheme.typography.caption, color = GTheme.colors.muted)
         }
-        GText(best, style = GTheme.typography.caption, color = GTheme.colors.muted)
     }
 }
 
