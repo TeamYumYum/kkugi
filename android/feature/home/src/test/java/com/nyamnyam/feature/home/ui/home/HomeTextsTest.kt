@@ -20,11 +20,10 @@ class HomeTextsTest {
 
     // S15P31E101-602 T12
     @Test
-    fun streakSheetTexts() {
-        assertEquals("12일째 하루 목표를 지키고 있어요", HomeTexts.streakSheetHeadline(12))
-        assertEquals("오늘 목표를 지키면 1일이 돼요", HomeTexts.streakSheetHeadline(0))
-        assertEquals("3주", HomeTexts.streakSheetWeeks(3))
-        assertEquals("18일 남음", HomeTexts.streakSheetRemaining(18))
+    fun streakChipTexts() {
+        assertEquals("35일", HomeTexts.chipDays(35))
+        assertEquals("13주", HomeTexts.chipWeeks(13))
+        assertEquals("식단 스트릭 35일째, 운동 스트릭 13주째, 스트릭 보기", HomeTexts.streakRowDescription(35, 13))
     }
 
     // S15P31E101-601 T22

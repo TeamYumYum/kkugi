@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcherOwner
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -67,6 +69,9 @@ import com.nyamnyam.designsystem.g.GOfflineBanner
 import com.nyamnyam.designsystem.g.GSheet
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.designsystem.icon.KkugiIcon
+import com.nyamnyam.designsystem.icon.KkugiIcons
+import com.nyamnyam.feature.home.R
 import com.nyamnyam.feature.home.data.model.HomeLastMealFood
 import java.time.Clock
 import java.time.LocalDate
@@ -106,7 +111,6 @@ fun GHomeScreen(
     var expanded by rememberSaveable { mutableStateOf(false) }
     var errorDismissed by rememberSaveable { mutableStateOf(false) }
     var lastMealOpen by rememberSaveable { mutableStateOf(false) }
-    var streakOpen by rememberSaveable { mutableStateOf(false) }
     val now = ZonedDateTime.now(clock.withZone(KOREA))
     val fullError =
         !uiState.isOffline &&
@@ -156,7 +160,7 @@ fun GHomeScreen(
                                 is HomeBubble.Canned -> expanded = true
                             }
                         },
-                        onOpenDietStreak = { streakOpen = true },
+                        onOpenDietStreak = onOpenDietStreak,
                         onOpenNotifications = onOpenNotifications,
                         onOpenMy = onOpenMy,
                         onOpenDevMenu = actions.onOpenDevMenu,
@@ -193,10 +197,6 @@ fun GHomeScreen(
     val recommendation = bubble as? HomeBubble.Recommendation
     // 추천이 사라지면 열림도 지운다. 남겨 두면 다음 추천이 생길 때 시트가 저절로 열린다(리뷰 F5)
     LaunchedEffect(recommendation == null) { if (recommendation == null) lastMealOpen = false }
-    val streaks = uiState.streaks
-    if (streakOpen && streaks != null) {
-        GHomeStreakSheet(streaks, uiState.dietWeek, onDismiss = { streakOpen = false })
-    }
     if (lastMealOpen && recommendation != null) {
         GSheet(onDismiss = { lastMealOpen = false }) {
             GHomeLastMeal(recommendation.lastMeal) { food ->
@@ -250,16 +250,19 @@ private fun GHomeTop(
                                     onLongClickLabel = onOpenDevMenu?.let { HomeTexts.DEV_MENU },
                                     onLongClick = onOpenDevMenu,
                                     onClick = onOpenDietStreak,
-                                ).semantics(mergeDescendants = true) {
+                                ).clearAndSetSemantics {
                                     role = Role.Button
-                                    contentDescription = HomeTexts.streakRowDescription(streaks.dietDays)
+                                    contentDescription = HomeTexts.streakRowDescription(streaks.dietDays, streaks.workoutWeeks)
                                 },
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.tiny),
+                            horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
                         ) {
-                            GFlame(Modifier.size(GTheme.spacing.icon), GTheme.colors.primary)
-                            GText(HomeTexts.streakDay(streaks.dietDays), style = GTheme.typography.section)
-                            GIcon("chev", null, Modifier.size(GTheme.spacing.medium), tint = GTheme.colors.muted)
+                            GHomeStreakChip(
+                                R.drawable.home_ic_fork_diagonal,
+                                HomeTexts.chipDays(streaks.dietDays),
+                                GTheme.colors.primaryInk,
+                            )
+                            GHomeStreakChip(KkugiIcons.dumbbellFill, HomeTexts.chipWeeks(streaks.workoutWeeks), GTheme.colors.pink)
                         }
                     }
                     Spacer(Modifier.weight(1f))
@@ -287,6 +290,25 @@ private fun GHomeTop(
                 Spacer(Modifier.height(LANDSCAPE_MIN))
             }
         }
+    }
+}
+
+/** 상단 스트릭 칩. 그림은 성장 길·스트릭 달력과 같은 포크(식단)·덤벨(운동)이다(S15P31E101-664) */
+@Composable
+private fun GHomeStreakChip(
+    @DrawableRes icon: Int,
+    text: String,
+    tint: Color,
+) {
+    Row(
+        Modifier
+            .background(GTheme.colors.surface.copy(alpha = 0.86f), CircleShape)
+            .padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        KkugiIcon(icon = icon, contentDescription = null, size = 18.dp, tint = tint)
+        GText(text, style = GTheme.typography.label, color = tint)
     }
 }
 
