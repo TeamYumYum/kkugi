@@ -56,7 +56,10 @@ class FakeWeeklyCoachingService : CoachingService {
         body: WeightRecordPutRequest,
     ): Response<ApiResponseWeightRecordResponse> = error("운동은 부르지 않는다")
 
-    override suspend fun getLatestWeightRecord(): Response<ApiResponseLatestWeightResponse> = error("운동은 부르지 않는다")
+    /** AI 추천이 최근 체중을 읽는다(S15P31E101-575). 기본은 부르면 실패한다 */
+    var latestWeight: suspend () -> Response<ApiResponseLatestWeightResponse> = { error("최근 체중 응답 미설정") }
+
+    override suspend fun getLatestWeightRecord(): Response<ApiResponseLatestWeightResponse> = latestWeight()
 
     override suspend fun listWeightRecords(
         from: String,

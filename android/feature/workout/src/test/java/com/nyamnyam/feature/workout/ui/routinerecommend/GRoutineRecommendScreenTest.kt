@@ -137,6 +137,8 @@ class GRoutineRecommendScreenTest {
                         onCreateRoutine = {},
                         onOpenRoutines = {},
                         onSave = {},
+                        onOpenAiSurvey = {},
+                        onAiRetry = {},
                     )
                 }
             }
@@ -167,6 +169,8 @@ class GRoutineRecommendScreenTest {
                     onCreateRoutine = onCreate,
                     onOpenRoutines = {},
                     onSave = {},
+                    onOpenAiSurvey = {},
+                    onAiRetry = {},
                 )
             }
         }

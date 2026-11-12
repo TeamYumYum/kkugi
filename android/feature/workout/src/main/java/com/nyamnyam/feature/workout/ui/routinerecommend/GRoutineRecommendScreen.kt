@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GAppBar
@@ -48,6 +49,9 @@ import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.HealthGoal
 import com.nyamnyam.feature.workout.data.model.WorkoutStyle
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * 상태와 콜백만 받는 루틴 추천 화면(규칙 screen-no-viewmodel-param, 시안 S15P31E101-490).
@@ -68,6 +72,8 @@ fun GRoutineRecommendScreen(
     onCreateRoutine: () -> Unit,
     onOpenRoutines: () -> Unit,
     onSave: () -> Unit,
+    onOpenAiSurvey: () -> Unit,
+    onAiRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = GTheme.spacing
@@ -120,6 +126,8 @@ fun GRoutineRecommendScreen(
                     }
                 }
             }
+            // 규칙 추천을 못 받아도 AI 추천으로 갈 수 있게 늘 둔다(S15P31E101-575 결정 6)
+            item(key = "ai") { AiCard(uiState.aiCard, onOpenAiSurvey, onAiRetry, Modifier.padding(horizontal = spacing.gutter)) }
         }
         // 시안 W2의 "다시 추천"은 두지 않는다. 규칙 추천은 같은 횟수·방식이면 같은 묶음을 돌려주므로 다시 받아도 결과가 같고,
         // 고친 바꾸기·빼기만 지워진다(리뷰 F2). 결과가 달라지는 AI 재추천은 S15P31E101-575(!499)가 연결한다.
@@ -227,7 +235,7 @@ private fun StyleToggle(
 }
 
 @Composable
-private fun Notice(
+internal fun Notice(
     notice: RecommendNotice,
     onOpenRoutines: () -> Unit,
     modifier: Modifier,
@@ -290,7 +298,7 @@ private fun LoadError(
 }
 
 @Composable
-private fun RoutineCard(
+internal fun RoutineCard(
     routine: RoutineChoiceUi,
     expanded: Boolean,
     enabled: Boolean,
@@ -451,6 +459,68 @@ private fun Tag(
         color = if (warning) colors.trophyInk else colors.primaryInk,
     )
 }
+
+/** 안내 문구 아래의 AI 추천 카드(S15P31E101-575 결정 6, 시안 1·5) */
+@Composable
+private fun AiCard(
+    state: AiCardState,
+    onOpen: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier,
+) {
+    val exhausted = state is AiCardState.Exhausted
+    GCard(modifier.fillMaxWidth(), color = if (exhausted) GTheme.colors.surface else GTheme.colors.primarySoft, shadow = exhausted) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GCharacter(if (exhausted) "heart" else "wave", Modifier.size(48.dp), contentDescription = null)
+            Column(Modifier.weight(1f)) {
+                GText(
+                    stringResource(if (exhausted) R.string.ai_card_exhausted_title else R.string.ai_card_title),
+                    style = GTheme.typography.section,
+                )
+                GText(
+                    stringResource(if (exhausted) R.string.ai_card_exhausted_body else R.string.ai_card_body),
+                    color = GTheme.colors.muted,
+                )
+            }
+        }
+        when (state) {
+            AiCardState.Failed -> {
+                GText(stringResource(R.string.ai_card_usage_failed), style = GTheme.typography.caption, color = GTheme.colors.muted)
+                GButton(stringResource(R.string.routine_recommend_retry), onRetry, Modifier.fillMaxWidth(), tone = GButtonTone.Outline)
+            }
+            is AiCardState.Exhausted ->
+                GButton(
+                    stringResource(R.string.ai_card_resets_on, resetDateLabel(state.resetsOn)),
+                    {},
+                    Modifier.fillMaxWidth(),
+                    enabled = false,
+                )
+            else -> {
+                GButton(
+                    stringResource(R.string.ai_card_open),
+                    onOpen,
+                    Modifier.fillMaxWidth(),
+                    enabled = state is AiCardState.Available,
+                    tone = GButtonTone.Outline,
+                )
+                if (state is AiCardState.Available) {
+                    GText(
+                        stringResource(R.string.ai_card_remaining, state.remainingCount),
+                        Modifier.fillMaxWidth(),
+                        style = GTheme.typography.caption,
+                        color = GTheme.colors.primaryInk,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** "11월 16일(월)". 서버가 준 +09:00 날짜 그대로다. 앱이 한국어만 내므로 요일도 한국어로 쓴다 */
+@Composable
+internal fun resetDateLabel(date: LocalDate): String =
+    date.format(DateTimeFormatter.ofPattern(stringResource(R.string.ai_reset_date_pattern), Locale.KOREAN))
 
 @Composable
 private fun goalLabel(goal: HealthGoal): String =

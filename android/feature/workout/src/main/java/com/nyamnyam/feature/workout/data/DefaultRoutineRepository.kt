@@ -8,6 +8,7 @@ import com.nyamnyam.core.network.apiCall
 import com.nyamnyam.core.network.apiCallUnit
 import com.nyamnyam.core.network.generated.model.RecommendedExerciseResponse
 import com.nyamnyam.core.network.generated.model.RecommendedExerciseSaveRequest
+import com.nyamnyam.core.network.generated.model.RecommendedRoutineResponse
 import com.nyamnyam.core.network.generated.model.RecommendedRoutineSaveRequest
 import com.nyamnyam.core.network.generated.model.RoutineExerciseResponse
 import com.nyamnyam.core.network.generated.model.RoutineRecommendationResponse
@@ -235,18 +236,16 @@ private fun RoutineRecommendationResponse.toRecommendation() =
                 RoutineRecommendationResponse.HealthGoal.MAINTAIN -> HealthGoal.MAINTAIN
                 RoutineRecommendationResponse.HealthGoal.GAIN -> HealthGoal.GAIN
             },
-        routines =
-            routines.map { routine ->
-                RecommendedRoutine(
-                    key = routine.key,
-                    name = routine.name,
-                    timesPerWeek = routine.timesPerWeek,
-                    exercises =
-                        routine.exercises.map {
-                            RecommendedExercise(it.slot, it.exerciseId, it.nameKo, it.bodyPart.toBodyPart())
-                        },
-                )
-            },
+        routines = routines.map { it.toRecommendedRoutine() },
+    )
+
+/** 규칙 추천과 AI 추천(S15P31E101-575)이 같은 루틴 모양을 쓴다 */
+internal fun RecommendedRoutineResponse.toRecommendedRoutine() =
+    RecommendedRoutine(
+        key = key,
+        name = name,
+        timesPerWeek = timesPerWeek,
+        exercises = exercises.map { RecommendedExercise(it.slot, it.exerciseId, it.nameKo, it.bodyPart.toBodyPart()) },
     )
 
 /** 생성 DTO를 화면용 모델로 바꾼다. enum은 `when`이 빠짐없이 대응하므로 계약에 값이 추가되면 컴파일되지 않는다 */

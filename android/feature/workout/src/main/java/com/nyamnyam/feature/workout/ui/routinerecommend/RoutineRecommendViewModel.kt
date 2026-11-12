@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.core.network.ApiException
+import com.nyamnyam.feature.workout.data.AiRoutineRecommendationRepository
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.model.BodyPart
@@ -32,6 +33,7 @@ class RoutineRecommendViewModel
         private val savedStateHandle: SavedStateHandle,
         private val routineRepository: RoutineRepository,
         private val catalogRepository: ExerciseCatalogRepository,
+        private val aiRepository: AiRoutineRecommendationRepository,
     ) : ViewModel() {
         private val timesPerWeek: Int =
             (savedStateHandle.get<Int>(RoutineRecommendNavigation.ARG_TIMES_PER_WEEK) ?: 1).coerceIn(MIN_TIMES, MAX_TIMES)
@@ -50,6 +52,7 @@ class RoutineRecommendViewModel
         /** 검색 화면에서 돌아올 결과를 받을 자리(루틴 순번, 종목 순번) */
         private var swapTarget: Pair<Int, Int>? = null
         private var loadJob: Job? = null
+        private var aiUsageJob: Job? = null
 
         init {
             load()
@@ -64,6 +67,32 @@ class RoutineRecommendViewModel
         }
 
         fun onRetry() = load()
+
+        /**
+         * AI 카드의 남은 횟수를 읽는다. 화면에 돌아올 때마다(Route의 ON_RESUME) 다시 읽어 설문에서 쓴 횟수를 반영한다.
+         * 실패해도 규칙 추천은 그대로 둔다(S15P31E101-575 결정 6)
+         */
+        fun loadAiUsage() {
+            aiUsageJob?.cancel()
+            if (_uiState.value.aiCard is AiCardState.Failed) _uiState.update { it.copy(aiCard = AiCardState.Loading) }
+            aiUsageJob =
+                viewModelScope.launch {
+                    val card =
+                        try {
+                            val usage = aiRepository.getUsage()
+                            if (usage.remainingCount > 0) {
+                                AiCardState.Available(usage.remainingCount)
+                            } else {
+                                AiCardState.Exhausted(usage.resetsAt.toLocalDate())
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            AiCardState.Failed
+                        }
+                    _uiState.update { it.copy(aiCard = card) }
+                }
+        }
 
         fun onExpand(index: Int) = _uiState.update { it.copy(expandedIndex = if (it.expandedIndex == index) -1 else index) }
 
