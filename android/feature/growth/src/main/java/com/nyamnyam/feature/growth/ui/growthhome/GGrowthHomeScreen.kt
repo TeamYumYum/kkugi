@@ -214,8 +214,7 @@ fun GGrowthHomeScreen(
     uiState: GrowthHomeUiState,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenDietStreak: () -> Unit = {},
-    onOpenWorkoutStreak: () -> Unit = {},
+    onOpenStreak: () -> Unit = {},
     onWalkFinished: () -> Unit = {},
     onCelebrationDismissed: () -> Unit = {},
     onNewsDismissed: () -> Unit = {},
@@ -325,57 +324,27 @@ fun GGrowthHomeScreen(
                                     GrowthHomeTexts.blockDescription(it),
                                 )
                             }
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
+                            GCard(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .testTag("growth-streak-card")
+                                    .clickable(role = Role.Button, onClick = onOpenStreak),
+                                color = GTheme.colors.primarySoft,
                             ) {
-                                GCard(
-                                    Modifier
-                                        .weight(1f)
-                                        .clickable(role = Role.Button, onClick = onOpenDietStreak)
-                                        .clearAndSetSemantics {
-                                            role = Role.Button
-                                            contentDescription =
-                                                GrowthHomeTexts.cardDescription(
-                                                    "식단 스트릭",
-                                                    GrowthHomeTexts.dietStreakValue(content.dietStreakDays),
-                                                )
-                                        },
-                                    color = GTheme.colors.primarySoft,
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.tiny),
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
-                                    ) {
-                                        GFlame(Modifier.testTag("growth-diet-flame"), color = GTheme.colors.primary)
-                                        GText("식단 스트릭", style = GTheme.typography.label)
-                                    }
-                                    GText(GrowthHomeTexts.dietStreakValue(content.dietStreakDays), style = GTheme.typography.streak)
-                                    GText("자세히 보기 ›")
-                                }
-                                GCard(
-                                    Modifier
-                                        .weight(1f)
-                                        .clickable(role = Role.Button, onClick = onOpenWorkoutStreak)
-                                        .clearAndSetSemantics {
-                                            role = Role.Button
-                                            contentDescription =
-                                                GrowthHomeTexts.cardDescription(
-                                                    "운동 스트릭",
-                                                    GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks),
-                                                )
-                                        },
-                                    color = GTheme.colors.pinkSoft,
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
-                                    ) {
-                                        GIcon("dumb", null, Modifier.testTag("growth-workout-dumb"), tint = GTheme.colors.pink)
-                                        GText("운동 스트릭", style = GTheme.typography.label)
-                                    }
-                                    GText(GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks), style = GTheme.typography.streak)
-                                    GText("자세히 보기 ›")
+                                    GFlame(size = 20.dp, color = GTheme.colors.primary)
+                                    GIcon("dumb", null, tint = GTheme.colors.pink, size = 20.dp)
+                                    GText(
+                                        "식단 ${content.dietStreakDays}일 · 운동 ${content.workoutStreakWeeks}주",
+                                        Modifier.weight(1f).padding(start = 4.dp),
+                                        style = GTheme.typography.label,
+                                        maxLines = 1,
+                                    )
+                                    GText("스트릭 달력 보기 ›", style = GTheme.typography.caption, color = GTheme.colors.primaryInk)
                                 }
                             }
                             // 목표 안내를 따로 읽을 수 있도록 카드 밖에 모은다.
@@ -394,7 +363,7 @@ fun GGrowthHomeScreen(
                             uiState.news?.let { news ->
                                 GNewsSection(news, onOpen = {
                                     onNewsDismissed()
-                                    if (news.isWorkout) onOpenWorkoutStreak() else onOpenDietStreak()
+                                    onOpenStreak()
                                 })
                             }
                             if (content.badges.isNotEmpty()) {
@@ -481,7 +450,7 @@ private fun GWeeklyCelebration(
     }
 }
 
-/** 새 소식의 제목과 소멸 안내를 보여 준다. 열면 해당 종류의 스트릭 상세로 이동한다. */
+/** 새 소식의 제목과 소멸 안내를 보여 준다. 열면 통합 스트릭 상세로 이동한다. */
 @Composable
 private fun GNewsSection(
     news: GrowthNews,
@@ -625,7 +594,7 @@ private fun GGrowthHomeLoading() {
             Modifier.fillMaxWidth().padding(horizontal = GTheme.spacing.gutter),
             horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
         ) {
-            repeat(2) {
+            repeat(1) {
                 Box(
                     Modifier
                         .weight(

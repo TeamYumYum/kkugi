@@ -19,8 +19,7 @@ import com.nyamnyam.feature.growth.ui.badges.nextAfter
 @Composable
 fun GrowthHomeRoute(
     modifier: Modifier = Modifier,
-    onOpenDietStreak: () -> Unit = {},
-    onOpenWorkoutStreak: () -> Unit = {},
+    onOpenStreak: () -> Unit = {},
     onOpenBadges: () -> Unit = {},
     viewModel: GrowthHomeViewModel = hiltViewModel(),
     // 탭 루트로 열리면 null이다. 기본값을 {}로 되돌리면 성장 탭에 뒤로가기가 생긴다(S15P31E101-654 리뷰 F2)
@@ -37,8 +36,7 @@ fun GrowthHomeRoute(
         GGrowthHomeScreen(
             uiState = uiState,
             onRefresh = viewModel::onRefresh,
-            onOpenDietStreak = onOpenDietStreak,
-            onOpenWorkoutStreak = onOpenWorkoutStreak,
+            onOpenStreak = onOpenStreak,
             onOpenBadges = openBadges,
             onWalkFinished = viewModel::onWalkFinished,
             onCelebrationDismissed = viewModel::onCelebrationDismissed,

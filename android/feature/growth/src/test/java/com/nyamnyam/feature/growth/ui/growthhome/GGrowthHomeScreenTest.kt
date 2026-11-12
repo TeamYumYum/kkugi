@@ -13,6 +13,9 @@ import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -31,7 +34,6 @@ import com.nyamnyam.feature.growth.ui.badges.BadgeItem
 import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -315,7 +317,7 @@ class GGrowthHomeScreenTest {
         composeRule.setContent { GTheme { GGrowthHomeScreen(GrowthHomeUiState(isLoading = true), {}) } }
         composeRule.onNodeWithTag("growth-loading-path").assertIsDisplayed()
         composeRule.onAllNodesWithTag("growth-loading-block").assertCountEquals(4)
-        composeRule.onAllNodesWithTag("growth-loading-card").assertCountEquals(2)
+        composeRule.onAllNodesWithTag("growth-loading-card").assertCountEquals(1)
         composeRule.onAllNodesWithTag("growth-loading-caption").assertCountEquals(2)
         composeRule.onAllNodesWithText("성장 기록을 불러오는 중이에요").assertCountEquals(0)
     }
@@ -403,42 +405,15 @@ class GGrowthHomeScreenTest {
 
     @Test
     fun cardsAnnounceAsButtons() {
-        val news = GrowthNews.DietStreakBroken(previousDays = 9)
-        var dietOpened = 0
-        var workoutOpened = 0
-        var newsDismissed = 0
-        val content = GrowthSamples.ongoing.toContent()
-        composeRule.setContent {
-            GTheme {
-                GGrowthHomeScreen(
-                    GrowthHomeUiState(content = content, news = news),
-                    onRefresh = {},
-                    onOpenDietStreak = { dietOpened++ },
-                    onOpenWorkoutStreak = { workoutOpened++ },
-                    onNewsDismissed = { newsDismissed++ },
-                )
-            }
-        }
-        listOf(
-            GrowthHomeTexts.cardDescription(
-                "식단 스트릭",
-                GrowthHomeTexts.dietStreakValue(content.dietStreakDays),
-            ),
-            GrowthHomeTexts.cardDescription(
-                "운동 스트릭",
-                GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks),
-            ),
-            GrowthHomeTexts.newsDescription(news),
-        ).forEach { description ->
-            composeRule
-                .onNodeWithContentDescription(description)
-                .performScrollTo()
-                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-                .performClick()
-        }
-        assertEquals(2, dietOpened)
-        assertEquals(1, workoutOpened)
-        assertEquals(1, newsDismissed)
+        var opened = 0
+        show(onOpenStreak = { opened++ })
+        composeRule.onAllNodesWithTag("growth-streak-card").assertCountEquals(1)
+        composeRule
+            .onNodeWithTag("growth-streak-card")
+            .performScrollTo()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .performClick()
+        assertEquals(1, opened)
     }
 
     private val badges =
@@ -453,7 +428,7 @@ class GGrowthHomeScreenTest {
         items: List<BadgeItem> = badges,
         news: GrowthNews? = null,
         onOpenBadges: () -> Unit = {},
-        onOpenDietStreak: () -> Unit = {},
+        onOpenStreak: () -> Unit = {},
         onNewsDismissed: () -> Unit = {},
     ) {
         composeRule.setContent {
@@ -462,7 +437,7 @@ class GGrowthHomeScreenTest {
                     GrowthHomeUiState(content = GrowthSamples.ongoing.toContent().copy(badges = items), news = news),
                     onRefresh = {},
                     onOpenBadges = onOpenBadges,
-                    onOpenDietStreak = onOpenDietStreak,
+                    onOpenStreak = onOpenStreak,
                     onNewsDismissed = onNewsDismissed,
                 )
             }
@@ -558,7 +533,7 @@ class GGrowthHomeScreenTest {
         val news = GrowthNews.DietStreakBroken(previousDays = 9)
         var opened = 0
         var dismissed = 0
-        show(news = news, onOpenDietStreak = { opened++ }, onNewsDismissed = { dismissed++ })
+        show(news = news, onOpenStreak = { opened++ }, onNewsDismissed = { dismissed++ })
         composeRule.onNodeWithText(GrowthHomeTexts.NEWS_SECTION_TITLE).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(GrowthHomeTexts.NEWS_SECTION_HINT).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription(GrowthHomeTexts.newsDescription(news)).performScrollTo().performClick()
@@ -587,32 +562,16 @@ class GGrowthHomeScreenTest {
     @Test
     fun streakCardsSitSideBySide() {
         show()
-        val content = GrowthSamples.ongoing.toContent()
-        val diet =
-            composeRule.onNodeWithContentDescription(
-                GrowthHomeTexts.cardDescription("식단 스트릭", GrowthHomeTexts.dietStreakValue(content.dietStreakDays)),
-            )
-        val workout =
-            composeRule.onNodeWithContentDescription(
-                GrowthHomeTexts.cardDescription("운동 스트릭", GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks)),
-            )
-        diet.performScrollTo().assertIsDisplayed()
-        workout.assertIsDisplayed()
-        val dietBounds = diet.getBoundsInRoot()
-        val workoutBounds = workout.getBoundsInRoot()
-        assertEquals(dietBounds.top, workoutBounds.top)
-        assertTrue(dietBounds.left < workoutBounds.left)
-        assertTrue(dietBounds.right < workoutBounds.left)
-        // DpRect에는 width가 없다. 오른쪽에서 왼쪽을 빼서 두 칸이 같은 너비인지 본다
-        assertEquals(dietBounds.right - dietBounds.left, workoutBounds.right - workoutBounds.left)
+        composeRule.onAllNodesWithTag("growth-streak-card").assertCountEquals(1)
+        composeRule.onNodeWithTag("growth-streak-card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("식단 7일 · 운동 2주").assertIsDisplayed()
+        composeRule.onNodeWithText("스트릭 달력 보기 ›").assertIsDisplayed()
     }
 
     @Test
     fun captionAppearsOnceOutsideCards() {
         show()
         val content = GrowthSamples.ongoing.toContent()
-        val dietDescription = GrowthHomeTexts.cardDescription("식단 스트릭", GrowthHomeTexts.dietStreakValue(content.dietStreakDays))
-        val workoutDescription = GrowthHomeTexts.cardDescription("운동 스트릭", GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks))
         listOf(
             GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
             GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
@@ -621,8 +580,7 @@ class GGrowthHomeScreenTest {
             val node = composeRule.onNodeWithText(caption)
             node.performScrollTo().assertIsDisplayed()
             val captionBounds = node.getBoundsInRoot()
-            assertTrue(captionBounds.top >= composeRule.onNodeWithContentDescription(dietDescription).getBoundsInRoot().bottom)
-            assertTrue(captionBounds.top >= composeRule.onNodeWithContentDescription(workoutDescription).getBoundsInRoot().bottom)
+            assertTrue(captionBounds.top >= composeRule.onNodeWithTag("growth-streak-card").getBoundsInRoot().bottom)
         }
     }
 
@@ -630,47 +588,19 @@ class GGrowthHomeScreenTest {
     fun cardDescriptionDoesNotRepeatCaption() {
         show()
         val content = GrowthSamples.ongoing.toContent()
-        val captions =
-            listOf(
-                GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
-                GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
-            )
         listOf(
-            GrowthHomeTexts.cardDescription("식단 스트릭", GrowthHomeTexts.dietStreakValue(content.dietStreakDays)),
-            GrowthHomeTexts.cardDescription("운동 스트릭", GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks)),
-        ).forEach { expectedDescription ->
-            val descriptions =
-                composeRule
-                    .onNodeWithContentDescription(expectedDescription)
-                    .fetchSemanticsNode()
-                    .config[SemanticsProperties.ContentDescription]
-            assertEquals(listOf(expectedDescription), descriptions)
-            captions.forEach { caption ->
-                assertFalse(descriptions.any { it.contains(caption) })
-            }
+            GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
+            GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
+        ).forEach { caption ->
+            composeRule.onAllNodes(hasText(caption) and hasAnyAncestor(hasTestTag("growth-streak-card"))).assertCountEquals(0)
         }
     }
 
     @Test
     fun streakCardsDescribeTheirValues() {
         show()
-        val content = GrowthSamples.ongoing.toContent()
-        composeRule
-            .onNodeWithContentDescription(
-                GrowthHomeTexts.cardDescription(
-                    "식단 스트릭",
-                    GrowthHomeTexts.dietStreakValue(content.dietStreakDays),
-                ),
-            ).performScrollTo()
-            .assertIsDisplayed()
-        composeRule
-            .onNodeWithContentDescription(
-                GrowthHomeTexts.cardDescription(
-                    "운동 스트릭",
-                    GrowthHomeTexts.workoutStreakValue(content.workoutStreakWeeks),
-                ),
-            ).performScrollTo()
-            .assertIsDisplayed()
+        composeRule.onNodeWithText("식단 7일 · 운동 2주").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("스트릭 달력 보기 ›").assertIsDisplayed()
     }
 
     // 리뷰 F1. 서버가 주는 뱃지는 여덟 개다. 한 줄에 다 놓으면 칸이 40dp가 되므로 네 개씩 끊는다
@@ -714,15 +644,13 @@ class GGrowthHomeScreenTest {
     fun workoutNewsOpensWorkoutStreak() {
         val news = mutableStateOf<GrowthNews?>(GrowthNews.WorkoutStreakBroken(3))
         var workoutOpened = 0
-        var dietOpened = 0
         var dismissed = 0
         composeRule.setContent {
             GTheme {
                 GGrowthHomeScreen(
                     GrowthHomeUiState(content = GrowthSamples.ongoing.toContent(), news = news.value),
                     onRefresh = {},
-                    onOpenWorkoutStreak = { workoutOpened++ },
-                    onOpenDietStreak = { dietOpened++ },
+                    onOpenStreak = { workoutOpened++ },
                     onNewsDismissed = { dismissed++ },
                 )
             }
@@ -734,6 +662,5 @@ class GGrowthHomeScreenTest {
         }
         assertEquals(2, workoutOpened)
         assertEquals(2, dismissed)
-        assertEquals(0, dietOpened)
     }
 }

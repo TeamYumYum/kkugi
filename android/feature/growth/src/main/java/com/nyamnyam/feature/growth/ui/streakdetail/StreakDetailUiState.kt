@@ -4,18 +4,10 @@ import com.nyamnyam.feature.growth.data.model.DayResult
 import com.nyamnyam.feature.growth.data.model.GrowthSummary
 import com.nyamnyam.feature.growth.ui.badges.BadgeItem
 import com.nyamnyam.feature.growth.ui.badges.toItems
-import java.time.DayOfWeek
+import com.nyamnyam.feature.growth.ui.growthhome.GrowthHomeTexts
+import com.nyamnyam.feature.growth.ui.growthhome.StreakMark
 import java.time.LocalDate
-import java.time.temporal.TemporalAdjusters
-
-/** 상세 화면에서 선택하는 스트릭. 선택은 Route가 회전·프로세스 복원에 보존한다. */
-enum class StreakType(
-    val label: String,
-    val unit: String,
-) {
-    DIET("식단 · 일", "일"),
-    WORKOUT("운동 · 주", "주"),
-}
+import java.time.YearMonth
 
 data class StreakDetailUiState(
     val isLoading: Boolean = true,
@@ -28,29 +20,63 @@ data class StreakDetailContent(
     val dietBest: Int,
     val workoutCurrent: Int,
     val workoutBest: Int,
-    val week: List<StreakDay>,
+    val summary: GrowthSummary,
     val dietMilestones: List<BadgeItem> = emptyList(),
     val workoutMilestones: List<BadgeItem> = emptyList(),
 )
 
-data class StreakDay(
+/** 빈 날짜는 달력 앞뒤의 정렬 칸이다. 기간 밖 날짜는 판정을 추측하지 않는다. */
+data class StreakCalendarDay(
     val date: LocalDate,
-    val status: StreakDayStatus,
-)
-
-enum class StreakDayStatus(
-    val label: String,
+    val mark: StreakMark,
+    val dietDescription: String,
+    val workedOut: Boolean,
+    val weeklyGoal: Boolean,
+    val isToday: Boolean,
+    val isDimmed: Boolean,
 ) {
-    ACHIEVED("달성"),
-    MISSED("미달성"),
-    UNJUDGED("기록 없음"),
-    TODAY("판정 전"),
-    FUTURE("예정"),
+    val description: String
+        get() =
+            "${date.monthValue}월 ${date.dayOfMonth}일 ${GrowthHomeTexts.dayShortName(date.dayOfWeek)}, " +
+                dietDescription + ", " + (if (workedOut) "운동 기록" else "운동 기록 없음") +
+                (if (weeklyGoal) ", 주간 목표 채운 날" else "") + (if (isToday) ", 오늘" else "")
 }
 
-/** 판정이 없는 과거 날짜를 실패로 추측하지 않는다. 오늘과 미래의 판정도 표시하지 않는다. */
+internal val StreakDetailContent.currentMonth: YearMonth get() = YearMonth.from(summary.today)
+internal val StreakDetailContent.firstMonth: YearMonth
+    get() = if (summary.started) YearMonth.from(summary.path.from ?: summary.today).coerceAtMost(currentMonth) else currentMonth
+
+/** 서버가 알려 준 기간만 표시한다. 오늘은 식단 판정 대신 운동 기록만 표시한다. */
+internal fun GrowthSummary.calendarDays(month: YearMonth): List<StreakCalendarDay?> {
+    val leading = month.atDay(1).dayOfWeek.value - 1
+    val days =
+        (1..month.lengthOfMonth()).map { number ->
+            val date = month.atDay(number)
+            val known = started && path.from?.let { date >= it && date <= today } == true
+            val result = if (known && date < today) path.days[date] else null
+            val workout = known && date in workoutDates
+            StreakCalendarDay(
+                date = date,
+                mark = StreakMark.of(result == DayResult.ACHIEVED, workout),
+                dietDescription =
+                    when {
+                        date > today -> "예정"
+                        date == today -> "판정 전"
+                        result == DayResult.ACHIEVED -> "식단 달성"
+                        result == DayResult.MISSED -> "식단 미달성"
+                        else -> "식단 판정 없음"
+                    },
+                workedOut = workout,
+                weeklyGoal = known && date in weeklyGoalDates,
+                isToday = date == today,
+                isDimmed = !known,
+            )
+        }
+    val trailing = (7 - (leading + days.size) % 7) % 7
+    return List(leading) { null } + days + List(trailing) { null }
+}
+
 internal fun GrowthSummary.toDetailContent(): StreakDetailContent {
-    val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val dietDays = if (started) dietStreak.days else 0
     val workoutWeeks = if (started) workoutStreak.weeks else 0
     return StreakDetailContent(
@@ -60,19 +86,6 @@ internal fun GrowthSummary.toDetailContent(): StreakDetailContent {
         dietBest = if (started) dietStreak.longestDays else 0,
         workoutCurrent = if (started) workoutStreak.weeks else 0,
         workoutBest = if (started) workoutStreak.longestWeeks else 0,
-        week =
-            (0L..6L).map { offset ->
-                val date = monday.plusDays(offset)
-                val result = if (started) dietStreak.thisWeek[date] else null
-                val status =
-                    when {
-                        date == today -> StreakDayStatus.TODAY
-                        date.isAfter(today) -> StreakDayStatus.FUTURE
-                        result == DayResult.ACHIEVED -> StreakDayStatus.ACHIEVED
-                        result == DayResult.MISSED -> StreakDayStatus.MISSED
-                        else -> StreakDayStatus.UNJUDGED
-                    }
-                StreakDay(date, status)
-            },
+        summary = this,
     )
 }

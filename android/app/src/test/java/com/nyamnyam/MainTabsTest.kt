@@ -35,8 +35,7 @@ class MainTabsTest {
                 "exercise-search",
                 // 마이는 탭에서 빠져 홈 상단 줄로 들어간다(S15P31E101-654)
                 "my",
-                "growth-streak-diet",
-                "growth-streak-workout",
+                "growth-streak",
                 "coaching-home",
                 "design-catalog",
                 "home-sample",
