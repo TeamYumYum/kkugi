@@ -7,9 +7,11 @@ import com.nyamnyam.core.network.generated.model.WeeklyWorkoutGoalResponse
 import com.nyamnyam.core.network.generated.model.WeeklyWorkoutGoalWeek
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
+import com.nyamnyam.feature.workout.data.model.GoalHistoryWeek
 import com.nyamnyam.feature.workout.data.model.GoalProgress
 import com.nyamnyam.feature.workout.data.model.GoalWeek
 import com.nyamnyam.feature.workout.data.model.WeeklyGoal
+import com.nyamnyam.feature.workout.data.model.WeeklyGoalHistory
 import com.nyamnyam.feature.workout.data.model.WorkoutStreak
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
@@ -61,6 +63,14 @@ class DefaultWeeklyWorkoutRepository
             streak = memberId to value
             return value
         }
+
+        override suspend fun getHistory(): WeeklyGoalHistory =
+            forMember { apiCall({ coaching.getWeeklyWorkoutHistory() }) { it.data } }.second.let { response ->
+                WeeklyGoalHistory(
+                    to = LocalDate.parse(response.to),
+                    weeks = response.weeks.map { GoalHistoryWeek(LocalDate.parse(it.weekStartDate), it.achieved, it.targetCount) },
+                )
+            }
 
         override suspend fun lastGoal(): WeeklyGoal? = goal.ofCurrentMember()
 

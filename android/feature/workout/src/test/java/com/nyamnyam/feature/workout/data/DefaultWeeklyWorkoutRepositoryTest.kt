@@ -5,6 +5,8 @@ import com.nyamnyam.core.network.generated.model.WeeklyWorkoutGoalPutRequest
 import com.nyamnyam.feature.workout.data.FakeWeeklyCoachingService.Companion.goalError
 import com.nyamnyam.feature.workout.data.FakeWeeklyCoachingService.Companion.goalJson
 import com.nyamnyam.feature.workout.data.FakeWeeklyCoachingService.Companion.goalResponse
+import com.nyamnyam.feature.workout.data.FakeWeeklyCoachingService.Companion.historyResponse
+import com.nyamnyam.feature.workout.data.model.GoalHistoryWeek
 import com.nyamnyam.feature.workout.data.model.GoalProgress
 import com.nyamnyam.feature.workout.data.model.GoalWeek
 import com.nyamnyam.feature.workout.data.model.WeeklyGoal
@@ -44,6 +46,30 @@ class DefaultWeeklyWorkoutRepositoryTest {
             assertEquals(expected, goal)
             assertEquals(listOf(WeeklyWorkoutGoalPutRequest(4)), coaching.putBodies)
             assertEquals(expected, repository.lastGoal())
+        }
+
+    /** 플랜 S15P31E101-644 T9: 이력의 주별 목표와 달성 여부를 그대로 옮기고, 판정이 없는 주는 null이다 */
+    @Test
+    fun historyMapsTargetCount() =
+        runTest {
+            coaching.history = {
+                historyResponse(
+                    """{"from":"2026-09-28","to":"2026-10-28","weeks":[""" +
+                        """{"weekStartDate":"2026-10-19","achieved":true,"achievedOn":"2026-10-23","targetCount":3},""" +
+                        """{"weekStartDate":"2026-10-26","achieved":null,"achievedOn":null,"targetCount":null}]}""",
+                )
+            }
+
+            val history = repository.getHistory()
+
+            assertEquals(LocalDate.parse("2026-10-28"), history.to)
+            assertEquals(
+                listOf(
+                    GoalHistoryWeek(LocalDate.parse("2026-10-19"), achieved = true, targetCount = 3),
+                    GoalHistoryWeek(LocalDate.parse("2026-10-26"), achieved = null, targetCount = null),
+                ),
+                history.weeks,
+            )
         }
 
     /** T2: 범위 오류 코드를 그대로 던지고 보관 값은 바꾸지 않는다 */

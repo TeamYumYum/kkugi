@@ -22,8 +22,9 @@ import com.nyamnyam.feature.workout.data.model.WorkoutRecordSummary
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import com.nyamnyam.feature.workout.data.model.totalVolumeKg
+import java.time.Instant
 import java.time.LocalDate
-import java.time.YearMonth
+import java.time.ZoneId
 import javax.inject.Inject
 
 /**
@@ -37,14 +38,15 @@ class DefaultWorkoutRecordRepository
         private val service: WorkoutService,
         private val currentMember: CurrentMemberIdProvider,
     ) : WorkoutRecordRepository {
-        override suspend fun getRecords(month: YearMonth): WorkoutRecordList {
-            val from = month.atDay(1).toString()
-            val to = month.atEndOfMonth().toString()
-            val local = currentMember.currentMemberId()?.let { dao.getFinishedBetween(it, from, to) }.orEmpty()
+        override suspend fun getRecords(
+            from: LocalDate,
+            to: LocalDate,
+        ): WorkoutRecordList {
+            val local = currentMember.currentMemberId()?.let { dao.getFinishedBetween(it, from.toString(), to.toString()) }.orEmpty()
             var status = ServerRecordStatus.LOADED
             val remote =
                 try {
-                    apiCall({ service.listSessions(from, to) }) { it.data }.items
+                    apiCall({ service.listSessions(from.toString(), to.toString()) }) { it.data }.items
                 } catch (e: ApiException) {
                     status = if (e.code == ApiException.NETWORK) ServerRecordStatus.OFFLINE else ServerRecordStatus.FAILED
                     emptyList()
@@ -72,12 +74,17 @@ class DefaultWorkoutRecordRepository
                 return WorkoutRecordDetail.Found(
                     if (serverId != null) session.copy(state = WorkoutSessionState.SAVED) else session,
                     totalVolumeKg = totalVolumeKg(session.performedExercises),
+                    newRecordExerciseIds = localNewRecordIds(session, serverId),
                 )
             }
             if (serverId == null) return WorkoutRecordDetail.NotFound
             return try {
                 val response = apiCall({ service.getSession(serverId) }) { it.data }
-                WorkoutRecordDetail.Found(response.toSession(), totalVolumeKg = response.totalVolumeKg)
+                WorkoutRecordDetail.Found(
+                    response.toSession(),
+                    totalVolumeKg = response.totalVolumeKg,
+                    newRecordExerciseIds = newRecordExerciseIds(serverId, response.endedAt.toInstant()),
+                )
             } catch (e: ApiException) {
                 when (e.code) {
                     ApiException.NETWORK -> WorkoutRecordDetail.Offline
@@ -87,7 +94,42 @@ class DefaultWorkoutRecordRepository
             }
         }
 
+        /**
+         * 폰 사본의 새 기록은 업로드 응답 사본이다. 재전송(200)으로 저장된 기록은 응답의 새 기록이 비어 있으므로,
+         * 사본이 비었고 서버 ID가 있으면 서버 전용 기록과 같은 하루 목록 조회로 채운다(리뷰 R1 F4)
+         */
+        private suspend fun localNewRecordIds(
+            session: WorkoutSession,
+            serverId: Long?,
+        ): Set<Long> {
+            if (session.newRecords.isNotEmpty()) return session.newRecords.mapTo(mutableSetOf()) { it.exerciseId }
+            val endedAt = session.endedAt ?: return emptySet()
+            return serverId?.let { newRecordExerciseIds(it, endedAt) }.orEmpty()
+        }
+
+        /**
+         * 상세 응답에는 새 PR 종목이 없다. 그 기록의 종료 날짜 하루로 목록을 읽어 같은 세션의 PR 종목을 쓴다(플랜 결정 9).
+         * 이 보조 조회가 실패해도 상세는 보이고 표시만 빠진다
+         */
+        private suspend fun newRecordExerciseIds(
+            serverId: Long,
+            endedAt: Instant,
+        ): Set<Long> {
+            val day = endedAt.atZone(SEOUL).toLocalDate().toString()
+            return try {
+                apiCall({ service.listSessions(day, day) }) { it.data }
+                    .items
+                    .firstOrNull { it.id == serverId }
+                    ?.newRecordExercises
+                    ?.mapTo(mutableSetOf()) { it.exerciseId }
+                    .orEmpty()
+            } catch (e: ApiException) {
+                emptySet()
+            }
+        }
+
         private companion object {
+            val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
             const val SESSION_NOT_FOUND = "WORKOUT_SESSION_NOT_FOUND"
         }
     }
@@ -101,6 +143,12 @@ private fun WorkoutSession.toSummary() =
         // 종료 기록만 읽으므로 종료 시각이 있다. 없더라도 목록이 죽지 않게 시작 시각으로 둔다
         endedAt = endedAt ?: startedAt,
         state = state,
+        exerciseCount =
+            performedExercises
+                .filter { exercise -> exercise.sets.any { it.status == SetStatus.COMPLETED } }
+                .distinctBy { it.exerciseId }
+                .size,
+        newRecordExercises = newRecords.map { it.exerciseName }.distinct(),
     )
 
 private fun WorkoutRecordSummaryResponse.toSummary() =
@@ -111,6 +159,8 @@ private fun WorkoutRecordSummaryResponse.toSummary() =
         startedAt = startedAt.toInstant(),
         endedAt = endedAt.toInstant(),
         state = WorkoutSessionState.SAVED,
+        exerciseCount = exerciseCount,
+        newRecordExercises = newRecordExercises.map { it.exerciseName },
     )
 
 private fun WorkoutRecordDetailResponse.toSession(): WorkoutSession {

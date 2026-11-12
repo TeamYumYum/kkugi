@@ -42,7 +42,7 @@ class WorkoutRecordVolumeTest {
         assertEquals(600L, result.totalVolumeKg)
         val state = loadState(result)
         assertEquals(600L, state.totalVolumeKg)
-        composeRule.setContent { GTheme { GWorkoutRecordDetailScreen(state) } }
+        composeRule.setContent { GTheme { WorkoutRecordDetailScreen(state) } }
         composeRule.onNodeWithText("600kg", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
     }
 
