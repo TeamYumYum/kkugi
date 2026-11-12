@@ -23,7 +23,13 @@ public record WeeklyWorkoutHistoryResponse(
                 history.from(),
                 history.to(),
                 history.weeks().stream()
-                        .map(w -> new Week(w.weekStartDate(), w.achieved(), w.achievedOn()))
+                        .map(
+                                w ->
+                                        new Week(
+                                                w.weekStartDate(),
+                                                w.achieved(),
+                                                w.achievedOn(),
+                                                w.targetCount()))
                         .toList());
     }
 
@@ -42,5 +48,11 @@ public record WeeklyWorkoutHistoryResponse(
                                     "저장 목표에 인정 운동의 날짜순 누계가 처음 도달한 한국 종료 날짜. 확정 달성이 아니거나 근거가 부족하면 null. 판정 처리일·업로드일·복구일로 추측하지 않는다. 표시 범위 밖이어도 해당 주 안이면 반환한다",
                             nullable = true,
                             requiredMode = Schema.RequiredMode.REQUIRED)
-                    LocalDate achievedOn) {}
+                    LocalDate achievedOn,
+            @Schema(
+                            description =
+                                    "저장된 판정에 적용된 목표 횟수(1~7). 판정이 없으면 null. 지금 설정한 목표로 다시 계산하지 않는다. 판정 때 센 인정 횟수는 화면에 쓰지 않는 값이라 내보내지 않는다(S15P31E101-279)",
+                            nullable = true,
+                            requiredMode = Schema.RequiredMode.REQUIRED)
+                    Integer targetCount) {}
 }

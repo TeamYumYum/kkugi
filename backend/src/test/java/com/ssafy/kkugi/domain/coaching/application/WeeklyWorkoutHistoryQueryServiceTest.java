@@ -41,7 +41,7 @@ class WeeklyWorkoutHistoryQueryServiceTest extends WeeklyWorkoutJudgmentTestSupp
         var result = queries.get(MEMBER);
 
         assertThat(currentWeek(result))
-                .isEqualTo(new WeeklyWorkoutHistory.Week(W1, true, W1.plusDays(4)));
+                .isEqualTo(new WeeklyWorkoutHistory.Week(W1, true, W1.plusDays(4), 3));
         // 판정 때 고정된 3회를 사용하며, 현재 목표 7회로 다시 판정하지 않는다.
         assertThat(goalService.get(MEMBER).thisWeek().targetCount()).isEqualTo(7);
         assertThat(judgmentsOf(MEMBER)).hasSize(1);
@@ -67,7 +67,8 @@ class WeeklyWorkoutHistoryQueryServiceTest extends WeeklyWorkoutJudgmentTestSupp
         var result = queries.get(MEMBER);
 
         assertThat(goalService.get(MEMBER).progress().achieved()).isTrue();
-        assertThat(currentWeek(result)).isEqualTo(new WeeklyWorkoutHistory.Week(W1, null, null));
+        assertThat(currentWeek(result))
+                .isEqualTo(new WeeklyWorkoutHistory.Week(W1, null, null, null));
         assertThat(judgmentsOf(MEMBER)).isEmpty();
     }
 
@@ -76,7 +77,7 @@ class WeeklyWorkoutHistoryQueryServiceTest extends WeeklyWorkoutJudgmentTestSupp
         saveJudgment(MEMBER, W1, 2, 3);
 
         assertThat(currentWeek(queries.get(MEMBER)))
-                .isEqualTo(new WeeklyWorkoutHistory.Week(W1, false, null));
+                .isEqualTo(new WeeklyWorkoutHistory.Week(W1, false, null, 3));
         verify(workouts, never()).weeklyActivities(eq(MEMBER), any());
     }
 
@@ -86,7 +87,7 @@ class WeeklyWorkoutHistoryQueryServiceTest extends WeeklyWorkoutJudgmentTestSupp
         workoutsIn(MEMBER, W1, W1.atTime(9, 0));
 
         assertThat(currentWeek(queries.get(MEMBER)))
-                .isEqualTo(new WeeklyWorkoutHistory.Week(W1, true, null));
+                .isEqualTo(new WeeklyWorkoutHistory.Week(W1, true, null, 3));
     }
 
     @Test
@@ -101,8 +102,44 @@ class WeeklyWorkoutHistoryQueryServiceTest extends WeeklyWorkoutJudgmentTestSupp
                         w -> {
                             assertThat(w.achieved()).isNull();
                             assertThat(w.achievedOn()).isNull();
+                            // 플랜 S15P31E101-643 T12. 다른 회원의 판정 목표가 섞이지 않는다
+                            assertThat(w.targetCount()).isNull();
                         });
         verify(workouts, never()).weeklyActivities(eq(MEMBER), any());
+    }
+
+    // 플랜 S15P31E101-643 T10. 판정 행의 목표 횟수를 그대로 준다. 지금 목표로 다시 계산하지 않는다
+    @Test
+    void judgedWeekCarriesStoredCounts() {
+        goalFrom(MEMBER, W1.minusWeeks(1), 7);
+        saveJudgment(MEMBER, W1.minusWeeks(1), 4, 2);
+        saveJudgment(MEMBER, W1, 1, 3);
+
+        var weeks = queries.get(MEMBER).weeks();
+
+        assertThat(weeks)
+                .filteredOn(w -> w.weekStartDate().equals(W1.minusWeeks(1)))
+                .singleElement()
+                .satisfies(
+                        w -> {
+                            assertThat(w.achieved()).isTrue();
+                            assertThat(w.targetCount()).isEqualTo(2);
+                        });
+        assertThat(currentWeek(queries.get(MEMBER)))
+                .isEqualTo(new WeeklyWorkoutHistory.Week(W1, false, null, 3));
+    }
+
+    // 플랜 S15P31E101-643 T11. 판정이 없는 주는 진행 중 달성이어도 세 칸이 모두 null이다
+    @Test
+    void unjudgedWeekHasNullCounts() {
+        goalFrom(MEMBER, W1.minusWeeks(1), 1);
+        workoutsIn(MEMBER, W1, W1.atTime(9, 0));
+
+        var week = currentWeek(queries.get(MEMBER));
+
+        assertThat(week.achieved()).isNull();
+        assertThat(week.achievedOn()).isNull();
+        assertThat(week.targetCount()).isNull();
     }
 
     @Test

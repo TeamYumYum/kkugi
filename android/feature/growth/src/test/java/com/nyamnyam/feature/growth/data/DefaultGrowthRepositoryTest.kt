@@ -405,7 +405,7 @@ class DefaultGrowthRepositoryTest {
                 endedAt.mapIndexed { index, at ->
                     """{"id":${index + 1},"clientUuid":"00000000-0000-0000-0000-00000000000${index + 1}",""" +
                         """"routineId":null,"routineName":null,"scheduledDate":null,""" +
-                        """"startedAt":"$at","endedAt":"$at"}"""
+                        """"startedAt":"$at","endedAt":"$at","exerciseCount":1,"newRecordExercises":[]}"""
                 }
             return """{"success":true,"data":{"items":[${items.joinToString(",")}]},"error":null}"""
         }

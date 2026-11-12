@@ -1,7 +1,9 @@
 package com.ssafy.kkugi.domain.coaching.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -219,6 +221,29 @@ class WeeklyWorkoutGoalControllerTest {
                 .andExpect(jsonPath("$.data.weeks").isArray());
 
         verify(workouts, never()).weeklyActivities(anyLong(), any());
+    }
+
+    // 플랜 S15P31E101-643 T13. 판정이 있는 주는 판정의 목표 횟수를, 없는 주는 null을 준다. 판정의 인정 횟수는 내보내지 않는다
+    @Test
+    void historyReturnsCounts() throws Exception {
+        LocalDate lastWeek = THIS_WEEK.minusWeeks(1);
+        judgments.saveAndFlush(
+                WeeklyWorkoutJudgment.of(
+                        MEMBER_A, lastWeek, 1, 3, lastWeek.plusWeeks(1).atTime(0, 1)));
+        judgments.saveAndFlush(
+                WeeklyWorkoutJudgment.of(
+                        MEMBER_B, THIS_WEEK, 5, 5, THIS_WEEK.plusDays(1).atTime(9, 0)));
+
+        String judged = "$.data.weeks[?(@.weekStartDate == '" + lastWeek + "')]";
+        String current = "$.data.weeks[?(@.weekStartDate == '" + THIS_WEEK + "')]";
+        mockMvc.perform(authorized(get(HISTORY_PATH), MEMBER_A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(judged + ".achieved").value(false))
+                .andExpect(jsonPath(judged).value(contains(not(hasKey("countedCount")))))
+                .andExpect(jsonPath(judged + ".targetCount").value(3))
+                .andExpect(jsonPath(current).value(contains(hasKey("targetCount"))))
+                .andExpect(jsonPath(current + ".achieved").value(contains(nullValue())))
+                .andExpect(jsonPath(current + ".targetCount").value(contains(nullValue())));
     }
 
     @Test

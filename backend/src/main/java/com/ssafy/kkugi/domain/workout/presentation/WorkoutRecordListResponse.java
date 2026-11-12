@@ -1,6 +1,6 @@
 package com.ssafy.kkugi.domain.workout.presentation;
 
-import com.ssafy.kkugi.domain.workout.model.WorkoutRecordSummary;
+import com.ssafy.kkugi.domain.workout.application.WorkoutRecordListItem;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -10,8 +10,8 @@ public record WorkoutRecordListResponse(
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 List<WorkoutRecordSummaryResponse> items) {
 
-    public static WorkoutRecordListResponse from(List<WorkoutRecordSummary> summaries) {
+    public static WorkoutRecordListResponse from(List<WorkoutRecordListItem> items) {
         return new WorkoutRecordListResponse(
-                summaries.stream().map(WorkoutRecordSummaryResponse::from).toList());
+                items.stream().map(WorkoutRecordSummaryResponse::from).toList());
     }
 }

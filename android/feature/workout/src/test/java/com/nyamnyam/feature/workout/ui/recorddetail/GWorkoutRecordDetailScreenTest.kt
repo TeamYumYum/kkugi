@@ -45,9 +45,9 @@ class GWorkoutRecordDetailScreenTest {
     @get:Rule val composeRule = createComposeRule()
     private val records =
         listOf(
-            PersonalRecordResponse(12, BigDecimal("90"), PersonalRecordResponse.Kind.RECORD, "2026-11-11T10:00:00+09:00"),
-            PersonalRecordResponse(8, BigDecimal("110.00"), PersonalRecordResponse.Kind.BASELINE, "2026-11-11T10:00:00+09:00"),
-            PersonalRecordResponse(10, BigDecimal("100"), PersonalRecordResponse.Kind.RECORD, "2026-11-11T10:00:00+09:00"),
+            PersonalRecordResponse(12, BigDecimal("90"), PersonalRecordResponse.Kind.RECORD, "2026-11-11T10:00:00+09:00", 7L),
+            PersonalRecordResponse(8, BigDecimal("110.00"), PersonalRecordResponse.Kind.BASELINE, "2026-11-11T10:00:00+09:00", 7L),
+            PersonalRecordResponse(10, BigDecimal("100"), PersonalRecordResponse.Kind.RECORD, "2026-11-11T10:00:00+09:00", 7L),
         )
     private val session =
         WorkoutSession(

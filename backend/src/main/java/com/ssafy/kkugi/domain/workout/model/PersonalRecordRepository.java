@@ -31,6 +31,14 @@ public interface PersonalRecordRepository {
      */
     long countRecordsOwnedBy(long memberId);
 
+    /**
+     * 기록 목록용으로 회원의 여러 세션이 세운 PR 행을 읽는다(S15P31E101-643).
+     *
+     * <p>{@code kind='RECORD'}만 읽는다. 기준선(BASELINE)은 PR이 아니기 때문이다(Q-GROWTH-07). 세션 수와 관계없이 쿼리 한 번이다.
+     * 세션 ID와 함께 회원 ID로도 거른다. 세션 목록이 비어 있으면 쿼리 없이 빈 목록이다.
+     */
+    List<SessionNewRecord> findRecordsOfSessions(long memberId, List<Long> sessionIds);
+
     boolean insertPersonalRecordIfAbsent(
             long memberId,
             long sessionId,
