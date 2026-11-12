@@ -19,7 +19,6 @@
     <string name="w_routine_next">다음 일정 · %1$s</string>
     <string name="w_routine_next_none">다음 일정 없음</string>
     <string name="w_routine_menu_description">%1$s 메뉴</string>
-    <string name="w_routine_card_dates_description">%1$s 날짜에 넣기</string>
     <string name="w_routine_deleted">루틴을 삭제했어요</string>
     <string name="w_routine_delete_offline">연결되면 삭제할 수 있어요</string>
 
@@ -56,7 +55,7 @@
     <string name="w_routine_name_placeholder">루틴 이름 (예: 푸시 데이)</string>
     <string name="w_routine_schedule_label">일정</string>
     <string name="w_routine_schedule_today">오늘, %1$s</string>
-    <string name="w_routine_schedule_none">날짜를 골라 넣어요</string>
+    <string name="w_routine_schedule_none">없음</string>
     <string name="w_routine_schedule_after_save">저장한 뒤 넣을 수 있어요</string>
     <string name="w_routine_recent_loaded">최근 기록으로 무게를 채웠어요. 저장해야 반영돼요.</string>
     <string name="w_routine_sets">%1$d세트</string>

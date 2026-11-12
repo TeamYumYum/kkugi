@@ -21,7 +21,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 /**
- * W18 내 루틴의 입구. 새 루틴 만들기와 추천받기는 앱 바 아이콘이고, 카드의 시작·메뉴·편집 입구는 [RoutineCardStyle]마다 다르다.
+ * W18 내 루틴의 입구. 새 루틴 만들기와 추천받기는 앱 바 아이콘이고, 카드를 누르면 시작·날짜에 넣기·고치기·삭제가 있는 메뉴가 열린다.
  * 테스트마다 setContent는 한 번이다.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -45,7 +45,7 @@ class GRoutineListScreenTest {
 
     @Test
     fun appBarIconsCreateAndRecommend() {
-        show(RoutineCardStyle.MENU)
+        show()
 
         composeRule.onNodeWithContentDescription("새 루틴 만들기").performClick()
         composeRule.onNodeWithContentDescription("꾸기에게 루틴 추천받기").performClick()
@@ -55,10 +55,10 @@ class GRoutineListScreenTest {
         composeRule.onNodeWithText("루틴을 눌러 고쳐요").assertDoesNotExist()
     }
 
-    /** A: 카드에 시작 단추가 없고 카드를 누르면 메뉴가 열린다 */
+    /** 카드에 시작 단추가 없고 카드를 누르면 메뉴가 열린다 */
     @Test
-    fun menuStyleCardOpensMenu() {
-        show(RoutineCardStyle.MENU)
+    fun cardOpensMenu() {
+        show()
 
         composeRule.onNodeWithContentDescription("푸시 데이 시작").assertDoesNotExist()
         composeRule.onNodeWithText("푸시 데이").performClick()
@@ -66,20 +66,20 @@ class GRoutineListScreenTest {
         assertEquals(listOf("menu:1"), events)
     }
 
-    /** A: 메뉴 맨 위의 "시작하기"가 메뉴를 닫고 시작한다 */
+    /** 메뉴 맨 위의 "시작하기"가 메뉴를 닫고 시작한다 */
     @Test
-    fun menuStyleSheetStarts() {
-        show(RoutineCardStyle.MENU, menuRoutineId = 1)
+    fun menuSheetStarts() {
+        show(menuRoutineId = 1)
 
         composeRule.onNodeWithText("시작하기").performClick()
 
         assertEquals(listOf("dismiss", "start:1"), events)
     }
 
-    /** A·C: 연결이 없으면 메뉴의 날짜에 넣기·고치기·삭제를 막고 시작은 남긴다 */
+    /** 연결이 없으면 메뉴의 날짜에 넣기·고치기·삭제를 막고 시작은 남긴다 */
     @Test
     fun menuOfflineKeepsOnlyStart() {
-        show(RoutineCardStyle.MENU, menuRoutineId = 1, isOnline = false)
+        show(menuRoutineId = 1, isOnline = false)
 
         composeRule.onNodeWithText("시작하기").assertIsEnabled()
         composeRule.onNodeWithText("날짜에 넣기").assertIsNotEnabled()
@@ -87,51 +87,7 @@ class GRoutineListScreenTest {
         composeRule.onNodeWithText("루틴 삭제").assertIsNotEnabled()
     }
 
-    /** B: 카드를 누르면 편집, 카드의 시작과 달력 단추. 메뉴는 열리지 않는다 */
-    @Test
-    fun buttonsStyleCardActions() {
-        show(RoutineCardStyle.BUTTONS, menuRoutineId = 1)
-
-        composeRule.onNodeWithText("시작하기").assertDoesNotExist()
-        composeRule.onNodeWithText("푸시 데이").performClick()
-        composeRule.onNodeWithContentDescription("푸시 데이 시작").performClick()
-        composeRule.onNodeWithContentDescription("푸시 데이 날짜에 넣기").performClick()
-
-        assertEquals(listOf("open:1", "start:1", "dates:1"), events)
-    }
-
-    /** B: 연결이 없으면 달력 단추를 막고 시작은 남긴다 */
-    @Test
-    fun buttonsStyleOfflineBlocksDates() {
-        show(RoutineCardStyle.BUTTONS, isOnline = false)
-
-        composeRule.onNodeWithContentDescription("푸시 데이 날짜에 넣기").assertIsNotEnabled()
-        composeRule.onNodeWithContentDescription("푸시 데이 시작").assertIsEnabled()
-    }
-
-    /** C: 카드의 시작은 바로 시작하고, 카드를 누르면 시작이 없는 메뉴가 열린다 */
-    @Test
-    fun startAndMenuStyle() {
-        show(RoutineCardStyle.START_AND_MENU)
-
-        composeRule.onNodeWithContentDescription("푸시 데이 시작").performClick()
-        composeRule.onNodeWithText("푸시 데이").performClick()
-
-        assertEquals(listOf("start:1", "menu:1"), events)
-    }
-
-    @Test
-    fun startAndMenuSheetHasNoStart() {
-        show(RoutineCardStyle.START_AND_MENU, menuRoutineId = 1)
-
-        composeRule.onNodeWithText("시작하기").assertDoesNotExist()
-        composeRule.onNodeWithText("루틴 삭제").performClick()
-
-        assertEquals(listOf("delete:1"), events)
-    }
-
     private fun show(
-        style: RoutineCardStyle,
         menuRoutineId: Long? = null,
         isOnline: Boolean = true,
     ) {
@@ -148,7 +104,6 @@ class GRoutineListScreenTest {
                         ),
                     actions = actions,
                     isOnline = isOnline,
-                    cardStyle = style,
                 )
             }
         }
