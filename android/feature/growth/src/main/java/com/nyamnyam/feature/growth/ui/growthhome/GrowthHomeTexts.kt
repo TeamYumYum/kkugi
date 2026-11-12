@@ -70,8 +70,8 @@ internal object GrowthHomeTexts {
         val workout =
             when (block.workout) {
                 WorkoutBlockMark.NONE -> "운동 표시 없음"
-                WorkoutBlockMark.RECORDED -> "일반 운동 블럭, 덤벨 운동 기록"
-                WorkoutBlockMark.WEEKLY_GOAL -> "황금 운동 블럭, 주간 운동 목표 달성"
+                WorkoutBlockMark.RECORDED -> "덤벨 운동 기록"
+                WorkoutBlockMark.WEEKLY_GOAL -> "황금 블럭, 주간 운동 목표 달성"
             }
         return "${block.date.monthValue}/${block.date.dayOfMonth} ${dayShortName(block.date.dayOfWeek)}, $meal, $workout"
     }

@@ -1,6 +1,5 @@
 package com.nyamnyam.feature.growth.ui.growthhome
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -32,8 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GTheme
-import com.nyamnyam.designsystem.icon.KkugiIcon
-import com.nyamnyam.designsystem.icon.KkugiIcons
 import com.nyamnyam.designsystem.theme.KkugiTheme
 
 internal val PATH_BLOCK_WIDTH = 56.dp
@@ -41,7 +38,7 @@ internal val PATH_BLOCK_FACE_HEIGHT = 46.dp
 private val BLOCK_SIDE = 8.dp
 
 /**
- * 면 색은 식단 판정을 나타낸다. 덤벨은 운동을 나타낸다.
+ * 일반 블럭은 같은 색을 쓴다. 식단 달성은 포크, 운동 기록은 덤벨로 나타낸다.
  * 주간 목표를 채운 날만 황금색으로 덮는다.
  */
 @Composable
@@ -87,22 +84,8 @@ internal fun GrowthPathBlock(
                     }
                 }
             }
-            style.icon?.let { icon ->
-                Box(Modifier.size(width = PATH_BLOCK_WIDTH, height = PATH_BLOCK_FACE_HEIGHT), contentAlignment = Alignment.Center) {
-                    KkugiIcon(
-                        icon = icon,
-                        contentDescription = null,
-                        size =
-                            if (block.workout ==
-                                WorkoutBlockMark.NONE
-                            ) {
-                                20.dp
-                            } else {
-                                30.dp
-                            },
-                        tint = style.iconTint,
-                    )
-                }
+            Box(Modifier.size(width = PATH_BLOCK_WIDTH, height = PATH_BLOCK_FACE_HEIGHT), contentAlignment = Alignment.Center) {
+                StreakMarkIcon(mark = style.icon, size = 30.dp, tint = style.iconTint)
             }
         }
         Text(
@@ -120,7 +103,7 @@ internal data class PathBlockStyle(
     val face: Color,
     val side: Color,
     val outline: Color? = null,
-    @param:DrawableRes val icon: Int? = null,
+    val icon: StreakMark = StreakMark.NONE,
     val iconTint: Color = Color.Unspecified,
     val hasHighlight: Boolean = false,
 )
@@ -134,23 +117,12 @@ private val GOLD_ICON = Color(0xFFAC7711)
 @Composable
 internal fun pathBlockStyle(block: PathBlock): PathBlockStyle {
     val colors = GTheme.colors
-    val mealStyle =
-        when (block.kind) {
-            BlockKind.DONE -> PathBlockStyle(colors.primary, colors.primaryInk)
-            BlockKind.MISSED -> PathBlockStyle(colors.neutral, colors.line)
-            // 판정 없는 날을 미달성으로 단정하지 않는다. 오늘은 날짜 글자와 꾸기로 구별한다.
-            BlockKind.UNKNOWN, BlockKind.TODAY -> PathBlockStyle(colors.primarySoft, colors.primary)
-        }
-    return when (block.workout) {
-        // 주간 보상만 식단 판정을 덮는다. G 토큰에 없는 기존 금색을 유지한다.
-        WorkoutBlockMark.WEEKLY_GOAL ->
-            PathBlockStyle(GOLD_FACE, GOLD_SIDE, GOLD_EDGE, KkugiIcons.dumbbellFill, GOLD_ICON, hasHighlight = true)
-        WorkoutBlockMark.RECORDED ->
-            mealStyle.copy(
-                icon = KkugiIcons.dumbbellFill,
-                iconTint = if (block.kind == BlockKind.DONE) colors.surface else colors.primaryInk,
-            )
-        WorkoutBlockMark.NONE -> mealStyle
+    val mark = StreakMark.of(dietAchieved = block.kind == BlockKind.DONE, workedOut = block.workout != WorkoutBlockMark.NONE)
+    return if (block.workout == WorkoutBlockMark.WEEKLY_GOAL) {
+        // 주간 보상은 기존 금색 면과 장식을 유지한다. 그림은 식단과 운동을 함께 나타낸다.
+        PathBlockStyle(GOLD_FACE, GOLD_SIDE, GOLD_EDGE, mark, GOLD_ICON, hasHighlight = true)
+    } else {
+        PathBlockStyle(colors.primarySoft, colors.primary, icon = mark, iconTint = colors.primaryInk)
     }
 }
 
