@@ -20,12 +20,12 @@ class GrowthPathPreviewTest {
     @Test
     fun weeklyGoalChangesOnlyFridayBlock() {
         composeRule.setContent { KkugiTheme { GrowthPathPreview() } }
-        composeRule.onNodeWithContentDescription("10/23 금, 식단 판정 전, 황금 운동 블럭, 주간 운동 목표 달성").assertExists()
-        composeRule.onAllNodesWithContentDescription("황금 운동 블럭", substring = true).assertCountEquals(1)
-        composeRule.onAllNodesWithContentDescription("일반 운동 블럭", substring = true).assertCountEquals(2)
+        composeRule.onNodeWithContentDescription("10/23 금, 식단 판정 전, 황금 블럭, 주간 운동 목표 달성").assertExists()
+        composeRule.onAllNodesWithContentDescription("황금 블럭", substring = true).assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription("덤벨 운동 기록", substring = true).assertCountEquals(2)
         composeRule.onNodeWithText("달성 전 (2/3)").performClick()
-        composeRule.onAllNodesWithContentDescription("황금 운동 블럭", substring = true).assertCountEquals(0)
-        composeRule.onAllNodesWithContentDescription("일반 운동 블럭", substring = true).assertCountEquals(2)
+        composeRule.onAllNodesWithContentDescription("황금 블럭", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithContentDescription("덤벨 운동 기록", substring = true).assertCountEquals(2)
         composeRule.onNodeWithContentDescription("10/23 금, 식단 판정 전, 운동 표시 없음").assertExists()
     }
 

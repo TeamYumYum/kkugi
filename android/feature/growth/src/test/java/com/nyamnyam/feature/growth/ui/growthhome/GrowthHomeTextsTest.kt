@@ -72,6 +72,24 @@ class GrowthHomeTextsTest {
     }
 
     @Test
+    fun blockDescriptionsDistinguishMissedFromUnknownForEveryWorkoutMark() {
+        val block = PathBlock(LocalDate.of(2026, 10, 21), BlockKind.MISSED)
+        val workouts =
+            mapOf(
+                WorkoutBlockMark.NONE to "운동 표시 없음",
+                WorkoutBlockMark.RECORDED to "덤벨 운동 기록",
+                WorkoutBlockMark.WEEKLY_GOAL to "황금 블럭, 주간 운동 목표 달성",
+            )
+        workouts.forEach { (workout, description) ->
+            assertEquals("10/21 수, 식단 미달성, $description", GrowthHomeTexts.blockDescription(block.copy(workout = workout)))
+            assertEquals(
+                "10/21 수, 식단 판정 없음, $description",
+                GrowthHomeTexts.blockDescription(block.copy(kind = BlockKind.UNKNOWN, workout = workout)),
+            )
+        }
+    }
+
+    @Test
     fun blockLabelsAndPathDescription() {
         assertEquals("10/21", GrowthHomeTexts.blockLabel(PathBlock(LocalDate.of(2026, 10, 21), BlockKind.DONE)))
         assertEquals("오늘", GrowthHomeTexts.blockLabel(PathBlock(LocalDate.of(2026, 10, 22), BlockKind.TODAY)))

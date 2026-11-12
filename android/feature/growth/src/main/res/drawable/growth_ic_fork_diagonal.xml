@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SEED monochrome icon ForkSpoonFill의 포크만 떼어 가운데로 옮기고 -45도 눕혔다. Apache-2.0, Copyright Danggeun Market Inc. third_party/seed-icon 참고.
+     덤벨(kkugi_ic_dumbbell_fill)과 반대 대각선이라 둘을 겹치면 X자가 된다(S15P31E101-658). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:pivotX="12"
+        android:pivotY="12"
+        android:rotation="-45">
+        <group android:translateX="5.9">
+            <path
+                android:fillColor="#FF000000"
+                android:pathData="M10.0906 2.19531C9.43062 2.19531 8.89062 2.73531 8.89062 3.39531V8.24531C8.89062 8.68531 8.53062 9.04531 8.09062 9.04531C7.65062 9.04531 7.29063 8.68531 7.29063 8.24531V3.39531C7.29063 2.73531 6.76062 2.19531 6.10063 2.19531C5.44063 2.19531 4.90063 2.73531 4.90063 3.39531V8.24531C4.90063 8.68531 4.54063 9.04531 4.10063 9.04531C3.66062 9.04531 3.30063 8.68531 3.30063 8.24531V3.39531C3.30063 2.73531 2.76063 2.19531 2.10063 2.19531C1.44063 2.19531 0.890625 2.72531 0.890625 3.39531V8.68531C0.890625 11.1753 2.46063 12.7453 4.37063 13.3353V20.8853C4.37063 21.8353 5.14062 22.5953 6.08063 22.5953C7.02063 22.5953 7.79063 21.8253 7.79063 20.8853V13.3453C9.71062 12.7653 11.2906 11.1953 11.2906 8.69531V3.39531C11.2906 2.73531 10.7506 2.19531 10.0906 2.19531Z" />
+        </group>
+    </group>
+</vector>
