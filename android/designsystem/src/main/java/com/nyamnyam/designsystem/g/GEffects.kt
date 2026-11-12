@@ -1,9 +1,12 @@
 package com.nyamnyam.designsystem.g
 
+import android.provider.Settings
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
@@ -15,6 +18,7 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -108,3 +112,13 @@ fun Modifier.gCssShadow(
         offset = Offset(shadow.x.toPx(), shadow.y.toPx())
         color = shadow.color
     }
+
+/**
+ * 기기 설정의 애니메이션 배율(`ANIMATOR_DURATION_SCALE`)이 0이면 true다. 홈 걷기 장면과 같은 기준으로 움직임 줄이기를 판단한다.
+ * true이면 G 부품은 전환 없이 바로 옮긴다(시안 `prefers-reduced-motion:reduce`).
+ */
+@Composable
+internal fun rememberGReducedMotion(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    return remember(resolver) { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+}

@@ -37,7 +37,30 @@ node android/designsystem/tools/extract-g-assets.cjs docs/ui/꾸기-화면-설�
 - 시트는 처음부터 펼쳐 열린다. 내용은 스크롤할 수 있어 작은 화면과 큰 글씨에서도 아래 확인 버튼에 접근할 수 있다. W8의 초기 반열림에서 버튼이 잘리는 에뮬레이터 결함을 수정한 결과다.
 - 외부 라벨은 편집 필드의 접근성 이름으로 연결한다. 보조기술 초점에서 라벨과 현재 편집값을 함께 확인할 수 있게 하며, 시각적 라벨을 중복 낭독하지 않는다.
 
-공개 부품은 `com.nyamnyam.designsystem.g`에 있다. `GText`, `GButton`, `GCard`, `GTextField`, `GChip`, `GIcon`, `GIconButton`, `GCharacter`, `GAppBar`, `GSheet`, `GCallout`, `GSpeechBubble`, `GGridBackground`, `GProgressBar`, `GProgressRing`, `GSectionHeading`, `GSelectionCard`, `GStreakDays`를 조합한다. `GCatalog`에는 각 부품, 원본 자산과 로컬 조작 예시가 있다. 기존 `KkugiCatalog`에서도 별도 G 절을 통해 확인한다.
+공개 부품은 `com.nyamnyam.designsystem.g`에 있다. `GText`, `GButton`, `GCard`, `GTextField`, `GChip`, `GIcon`, `GIconButton`, `GCharacter`, `GAppBar`, `GSheet`, `GCallout`, `GSpeechBubble`, `GGridBackground`, `GProgressBar`, `GProgressRing`, `GSectionHeading`, `GSelectionCard`, `GStreakDays`를 조합한다. 운동 화면용 부품은 아래 "운동 화면 부품" 절에 있다. `GCatalog`에는 각 부품, 원본 자산과 로컬 조작 예시가 있다. 기존 `KkugiCatalog`에서도 별도 G 절을 통해 확인한다.
+
+## 운동 화면 부품
+
+운동 흐름(W1·W3·W5·W8·W11~W16)을 옮기기 위해 다음 부품을 더했다(S15P31E101-640). 값은 시안 HTML의 CSS와 도우미 함수에서 옮겼고 `KkugiG*Tokens`에 있다.
+
+| 부품 | 시안 | 요점 |
+| --- | --- | --- |
+| `GWheelPicker` | `swheel()`, `.r2 .inbox` | 높이 104, 항목 46, 가운데 28sp 700과 이웃 400·0.76배·0.53 투명도다. 손을 떼면 가까운 값에 멈추고 멈춘 뒤 값을 알린다. 바깥에서 값이 바뀌면 그 값으로 굴러가고, 값 목록이 바뀌면(단위 변경) 굴리지 않고 바로 옮긴다. 폭은 호출자가 정하지만 가장 긴 값보다 좁아지지 않고, 큰 글씨에서는 항목과 휠 높이가 함께 커진다. 가운데 숫자를 누르면 숫자 키보드로 직접 적는다. 완료나 초점 이탈은 적은 문자열을 넘기고, 키보드를 닫은 뒤의 뒤로 가기는 입력을 취소한다. 입력 중인 값은 화면 회전에도 남는다. 보조기술은 휠을 한 덩어리로 읽고, 범위 조절과 "올리기"·"내리기" 작업으로 한 칸씩 바꾼다. |
+| `GHalfGauge` | `gauge(124,13,…)` | 위쪽 반원 진행이다. 높이는 폭의 절반에 선 두께의 절반을 더한 값이고, 안쪽 내용은 슬롯으로 받는다. |
+| `GSegmented` | `.r2seg`, `.r2pill` | 높이 34 나눔 단추다. 회색 칸이 0.32초 cubic-bezier(.3,.9,.3,1.15)로 고른 칸까지 미끄러진다. |
+| `GSwipeRow` | `.fswipe`, W16 | 왼쪽으로 68 밀면 빨간 바탕의 휴지통이 드러나고, 휴지통을 누르면 지운다. 보조기술에는 줄 전체를 한 덩어리로 읽히고 그 덩어리에 "삭제" 작업을 준다. |
+| `GToast`, `GToastHost`, `GToastState` | `.ftoast`, W13 | 흰 알림과 진한 파랑 체크다. 화면은 `show`만 부르고 표시 시간(기본 3초, 보조기술이 켜지면 기기 권장 시간)은 호스트가 맡는다. 위치는 화면 아래 96이며 호출 화면이 붙인다. |
+| `GConfirmDialog` | `.fdlg`, M13·M22 | 화면 가운데 확인 창이다. 버튼은 높이 46의 `.cta2`와 `.cta`다. 시안은 "지우기"도 `.cta`(Dark)로 그린다. |
+| `GConfirmSheet` | W12 | 시트 안의 확인이다. 버튼은 `.cta3`(`GButtonTone.Line`)과 `.cta`다. |
+| `GNumberedHeading` | `sec(no, t, right)` | 번호 딱지, 제목, 오른쪽 보조 글자로 된 구역 제목이며 머리글 하나로 읽힌다. |
+| `GProgressCells` | `cells(n, f)` | 6 크기의 작은 칸으로 진행을 보인다. 옆 글자가 같은 내용을 말하므로 기본은 보조기술에 숨긴다. |
+| `GWeekMarks` | W8 주 표시 | 주마다 원 30과 날짜를 둔다. 빈 주, 지킨 주(체크), 이번 주(불꽃)를 구별한다. 요일 7칸 고정인 `GStreakDays`는 그대로 둔다. |
+
+움직임은 기기의 애니메이션 배율(`ANIMATOR_DURATION_SCALE`)이 0이면 줄인다. 나눔 단추의 미끄럼, 밀린 줄의 복귀, 휠의 바깥 값 이동, 토스트의 나타남은 그때 전환 없이 바로 바뀐다. 시안의 `prefers-reduced-motion:reduce`에 해당한다.
+
+### 예상 시간
+
+운동 화면은 루틴의 예상 시간을 표시한다(W1 "약 50분", W3 "예상 시간"). 서버 값이 아니라 기기에서 `세트 수 × (40초 + 세트 사이 휴식)`으로 계산하고 5분 단위로 반올림한다. 2026-11-11 사용자 결정이며 계산은 운동 화면 작업에서 구현한다.
 
 ## 원본과의 의도적 차이
 
@@ -48,6 +71,7 @@ node android/designsystem/tools/extract-g-assets.cjs docs/ui/꾸기-화면-설�
 | 공통 아이콘 | SVG path·circle·rect | 같은 좌표의 VectorDrawable path | Android 원본 벡터 지원 | 크기별 에뮬레이터 대조 |
 | 공통 카드 | CSS `0 1px 3px rgba(31,35,40,.05)` 그림자 | elevation 없이 `Modifier.dropShadow`로 같은 값(아래 1, 흐림 3, 색 .05)을 그린다. CSS 흐림(표준편차 = 흐림/2)을 Android 흐림 반경(σ = 0.57735 × 반경 + 0.5)으로 환산한다(`GEffects.kt`) | Compose `Shadow.radius`는 CSS blur와 뜻이 달라 그대로 넣으면 더 흐려진다 | 브라우저와 에뮬레이터 나란히 대조 |
 | S2·S4·Y2 | 14px 둥근 HTML 입력 면 | 같은 모서리와 색의 Android 입력 부품 | 키보드와 접근성 지원 | 입력 높이·커서·큰 글씨 비교 |
+| W5 | 휠 숫자를 누르면 키패드 표시(`.kdisp`) | 휠 가운데 자리에 시스템 숫자 키보드의 입력칸을 연다 | Android 키보드와 접근성 입력을 그대로 쓴다 | 큰 글씨와 TalkBack에서 입력·완료 확인 |
 | R1~R4·W7 | 워치 UI와 아이콘 | 공통 자산에서 워치 아이콘 제외 | 사용자 지시 | 폰 화면의 워치 흔적도 제거 |
 
 ## 생산 상태와 접근성
@@ -68,4 +92,5 @@ E2 오류 부품은 재시도 콜백을 받는다. 홈 이동은 목적지가 �
 초기 시제품은 API 후속 화면 M2~M6, M9, W2, W7, C3, C4, Y3, R1~R4를 기반 부품의 사용 대상에서 제외했다.
 이는 당시 범위의 기록이다. 생산 이관 범위는 사용자 결정과 현재 계약을 따른다.
 현재 H4·W2·C1·C3·C4는 API 후속으로 남기며 진입 버튼도 제공하지 않는다.
-워치·Health Connect와 계약에 없는 인식 일치율·탐지 상자·표준 인분·PR·소모 kcal·예상 시간·심박은 표시하지 않는다.
+워치·Health Connect와 계약에 없는 인식 일치율·탐지 상자·표준 인분·PR·소모 kcal·심박은 표시하지 않는다.
+예상 시간은 위 "예상 시간" 절의 규칙으로 기기에서 계산해 표시한다.

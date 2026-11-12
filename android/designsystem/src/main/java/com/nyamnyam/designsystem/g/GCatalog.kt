@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,6 +31,8 @@ import com.nyamnyam.designsystem.component.KkugiTab
 import kotlinx.coroutines.delay
 
 private const val CATALOG_DELETE_MS = 1500L
+private val CATALOG_WEIGHTS = listOf("80", "82.5", "85", "87.5", "90")
+private val CATALOG_REPS = (1..20).map { it.toString() }
 
 /** G components with local input, selection, and a dismissible sheet. No repositories or API calls. */
 @Composable
@@ -44,6 +48,12 @@ fun GCatalog(
     var deleteSheet by rememberSaveable { mutableStateOf(false) }
     var tab by remember { mutableStateOf(KkugiTab.Meal) }
     var badgeSheet by rememberSaveable { mutableStateOf(false) }
+    var weightIndex by rememberSaveable { mutableStateOf(1) }
+    var repsIndex by rememberSaveable { mutableStateOf(1) }
+    var step by rememberSaveable { mutableStateOf(2.5f) }
+    var finishDialog by rememberSaveable { mutableStateOf(false) }
+    var finishSheet by rememberSaveable { mutableStateOf(false) }
+    val toast = rememberGToastState()
     val scroll = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
     Column(
         modifier.then(scroll).padding(GTheme.spacing.gutter),
@@ -159,6 +169,67 @@ fun GCatalog(
         GButton("시트 열기", { sheet = true }, modifier = Modifier.fillMaxWidth())
         GButton("삭제 시트 열기", { deleteSheet = true }, Modifier.fillMaxWidth(), tone = GButtonTone.Neutral)
         GButton("뱃지 획득 시트 열기", { badgeSheet = true }, modifier = Modifier.fillMaxWidth())
+        GSectionHeading("운동 부품")
+        GNumberedHeading("01", "오늘", trailing = "오후 7:00 예정")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GText("이번 주 운동 2 / 3회", Modifier.weight(1f))
+            GHalfGauge(2f / 3f) {
+                GCharacter("f-smile", Modifier.align(Alignment.BottomCenter).size(46.dp), contentDescription = null)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small), verticalAlignment = Alignment.CenterVertically) {
+            GProgressCells(4, 1)
+            GText("1 / 4", style = GTheme.typography.small, color = GTheme.colors.muted)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            val weights = CATALOG_WEIGHTS
+            GWheelPicker(
+                weights,
+                weightIndex,
+                { weightIndex = it },
+                "무게",
+                Modifier.width(72.dp),
+                unit = "kg",
+                onDirectInput = { text -> weights.indexOf(text).takeIf { it >= 0 }?.let { weightIndex = it } },
+            )
+            GText("kg", style = GTheme.typography.small, color = GTheme.colors.muted)
+            GText("×", Modifier.padding(horizontal = 4.dp), color = GTheme.colors.muted)
+            GWheelPicker(
+                values = CATALOG_REPS,
+                selectedIndex = repsIndex,
+                onSelectedIndexChange = { repsIndex = it },
+                contentDescription = "횟수",
+                modifier = Modifier.width(40.dp),
+                unit = "회",
+                keyboardType = KeyboardType.Number,
+            )
+            GText("회", style = GTheme.typography.small, color = GTheme.colors.muted)
+        }
+        GSegmented(
+            options = listOf(1.25f, 2.5f, 5f, 10f),
+            selected = step,
+            onSelect = { step = it },
+            modifier = Modifier.align(Alignment.End),
+            label = { "${it.toString().removeSuffix(".0")}kg" },
+        )
+        GSwipeRow(onDelete = { toast.show("5세트를 지웠어요") }, Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                GText("5세트 · 82.5kg × 8회 · 왼쪽으로 밀기")
+            }
+        }
+        GWeekMarks(
+            listOf(
+                GWeekMark("9/29", GWeekMarkState.Empty),
+                GWeekMark("10/6", GWeekMarkState.Done),
+                GWeekMark("10/13", GWeekMarkState.Done),
+                GWeekMark("10/20", GWeekMarkState.Done),
+                GWeekMark("10/27", GWeekMarkState.Current),
+            ),
+        )
+        GButton("토스트 띄우기", { toast.show("벤치프레스 5세트를 마쳤어요") }, Modifier.fillMaxWidth(), tone = GButtonTone.Neutral)
+        GButton("확인 창 열기", { finishDialog = true }, Modifier.fillMaxWidth(), tone = GButtonTone.Line)
+        GButton("확인 시트 열기", { finishSheet = true }, Modifier.fillMaxWidth(), tone = GButtonTone.Line)
+        GToastHost(toast)
         GSectionHeading("하단 고정 영역과 탭 바")
         Box(Modifier.fillMaxWidth()) {
             GFootBar {
@@ -192,6 +263,26 @@ fun GCatalog(
             onDismiss = { badgeSheet = false },
             secondaryLabel = "뱃지 모음 보기",
             onSecondaryClick = { badgeSheet = false },
+        )
+    }
+    if (finishDialog) {
+        GConfirmDialog(
+            title = "점심 기록을 지울까요?",
+            message = "제육볶음, 공깃밥, 된장국 920kcal가 오늘 기록에서 빠져요. 지우면 되돌릴 수 없어요.",
+            confirmLabel = "지우기",
+            onConfirm = { finishDialog = false },
+            dismissLabel = "취소",
+            onDismiss = { finishDialog = false },
+        )
+    }
+    if (finishSheet) {
+        GConfirmSheet(
+            title = "운동을 끝낼까요?",
+            message = "끝낸 2세트까지만 기록해요. 벤치프레스의 남은 3세트와 다른 종목 4개는 기록하지 않아요.",
+            confirmLabel = "끝내기",
+            onConfirm = { finishSheet = false },
+            dismissLabel = "계속하기",
+            onDismiss = { finishSheet = false },
         )
     }
     if (sheet) {

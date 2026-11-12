@@ -69,6 +69,15 @@ class GColors {
     val captureShadow = Color(C.CAPTURE_SHADOW)
     val pressOverlay = Color(C.TEXT).copy(alpha = C.PRESS_ALPHA)
     val cardShadow = Color(C.TEXT).copy(alpha = C.CARD_SHADOW_ALPHA)
+
+    /** `.t3` #495057 */
+    val subtleText = Color(C.SUBTLE_TEXT)
+
+    /** `.cells i` 빈 칸 #DCE3EA */
+    val cellEmpty = Color(C.CELL_EMPTY)
+
+    /** W8 주 표시 원 #FF8FAB */
+    val weekMark = Color(C.WEEK_MARK)
 }
 
 @Immutable
