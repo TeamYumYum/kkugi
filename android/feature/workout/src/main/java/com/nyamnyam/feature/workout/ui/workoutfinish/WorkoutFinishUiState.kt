@@ -65,11 +65,13 @@ enum class RoutineApplyNotice { APPLIED, SAME, NO_MATCH, GONE, CONNECTION, FAILE
  *
  * @property weeks `growth/me`의 `currentWeeks`. 앱이 뜬 뒤 한 번도 받지 못했으면 null
  * @property goal 이번 주 목표와 진행. 받지 못했으면 null
+ * @property checkedAt [weeks]를 서버에서 받은 시각. 모르면 null이다(S15P31E101-668)
  */
 data class FinishStreak(
     val weeks: Int?,
     val goal: WeeklyGoal?,
     val status: StreakStatus,
+    val checkedAt: Instant? = null,
 )
 
 /** WAITING 기록이 서버에 아직 없다(전송 대기·전송 중·재조회 실패), REFLECTING 달성했지만 스트릭에 아직 반영되지 않았다, SHOWN 확인한 서버 값 */

@@ -164,6 +164,35 @@ class WorkoutFinishScreenTest {
         composeRule.onNodeWithContentDescription("이번 주").assertDoesNotExist()
     }
 
+    /** 플랜 S15P31E101-668 T3(W8′-2). 연결이 없으면 마지막으로 확인한 스트릭에 받은 시각을 붙인다 */
+    @Test
+    fun `대기_중_스트릭은_확인한_시각을_적는다`() {
+        val checkedAt = Instant.now()
+        composeRule.setContent {
+            GTheme {
+                WorkoutFinishScreen(
+                    WorkoutFinishUiState(
+                        isLoading = false,
+                        result = RESULT,
+                        streak = FinishStreak(3, null, StreakStatus.WAITING, checkedAt),
+                    ),
+                    onDone = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("마지막으로 확인한 스트릭 · ${checkedAtText(checkedAt)}").assertIsDisplayed()
+    }
+
+    /** 플랜 S15P31E101-668 T4. 오늘 받은 값은 시각만, 다른 날 받은 값은 날짜와 시각을 적는다 */
+    @Test
+    fun `확인한_시각은_오늘이면_시각만_적는다`() {
+        val zone = java.time.ZoneId.of("Asia/Seoul")
+        val checkedAt = Instant.parse("2026-10-27T09:12:00Z")
+        assertEquals("오후 6:12", checkedAtText(checkedAt, zone, LocalDate.parse("2026-10-27")))
+        assertEquals("10월 27일 오후 6:12", checkedAtText(checkedAt, zone, LocalDate.parse("2026-10-28")))
+    }
+
     /** T15, 화면 설계 2 W8′-2. 연결 없음 띠와 전송 대기 칩, 연결되면 할 일이 보인다 */
     @Test
     fun `전송_상태가_보인다`() {
