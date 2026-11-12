@@ -58,6 +58,7 @@ class WorkoutRecordControllerTest {
     @Autowired WorkoutSessionService sessions;
     @Autowired ExerciseRepository catalog;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PersonalRecordRepository personalRecords;
     @Autowired PlatformTransactionManager transactions;
     @Autowired JwtTokenService tokens;
     @MockitoBean MemberOnboardingStatus onboarding;
@@ -132,6 +133,8 @@ class WorkoutRecordControllerTest {
         new TransactionTemplate(transactions)
                 .executeWithoutResult(
                         status -> {
+                            jdbc.update(
+                                    "delete from personal_record where member_id in (?, ?)", A, B);
                             String sessionsOf =
                                     "select id from workout_session where member_id in (?, ?)";
                             String recordsOf =
@@ -200,7 +203,9 @@ class WorkoutRecordControllerTest {
                         "routineName",
                         "scheduledDate",
                         "startedAt",
-                        "endedAt");
+                        "endedAt",
+                        "exerciseCount",
+                        "newRecordExercises");
         assertThat(first.path("routineId").asLong()).isEqualTo(98765L);
         assertThat(first.path("routineName").asText()).isEqualTo("상체");
         assertThat(first.path("scheduledDate").asText()).isEqualTo(DAY.toString());
@@ -211,6 +216,195 @@ class WorkoutRecordControllerTest {
         for (String field : List.of("routineId", "routineName", "scheduledDate")) {
             assertThat(second.has(field) && second.path(field).isNull()).as(field).isTrue();
         }
+    }
+
+    // 플랜 S15P31E101-643 T1. 수행 종목 수와 이 기록이 세운 새 PR 종목이 온다. 기준선뿐인 기록은 빈 배열이다
+    @Test
+    void listReturnsExerciseCountAndNewRecords() throws Exception {
+        LocalDateTime first = DAY.atTime(9, 0);
+        LocalDateTime second = DAY.atTime(12, 0);
+        long baseline =
+                store(A, performed(first, perf(1, exerciseId, false, done(1, "60", first)))).id();
+        long record =
+                store(
+                                A,
+                                performed(
+                                        second,
+                                        perf(1, exerciseId, false, done(1, "62.5", second)),
+                                        exercise(
+                                                2,
+                                                null,
+                                                ExerciseRecordType.REPS,
+                                                ExerciseWeightType.NONE,
+                                                false,
+                                                List.of(
+                                                        new WorkoutRecordData.SetData(
+                                                                1,
+                                                                null,
+                                                                reps(10),
+                                                                reps(10),
+                                                                WorkoutRecordSetStatus.COMPLETED,
+                                                                second.plusMinutes(20))))))
+                        .id();
+
+        JsonNode items = data(list(A, DAY, DAY)).path("items");
+
+        assertThat(ids(items)).containsExactly(baseline, record);
+        assertThat(items.get(0).path("exerciseCount").asInt()).isEqualTo(1);
+        assertThat(items.get(0).path("newRecordExercises").isArray()).isTrue();
+        assertThat(items.get(0).path("newRecordExercises").isEmpty()).isTrue();
+        assertThat(items.get(1).path("exerciseCount").asInt()).isEqualTo(2);
+        JsonNode records = items.get(1).path("newRecordExercises");
+        assertThat(records.size()).isEqualTo(1);
+        assertThat(fieldNames(records.get(0)))
+                .containsExactlyInAnyOrder("exerciseId", "exerciseName", "reps", "weightKg");
+        assertThat(records.get(0).path("exerciseId").asLong()).isEqualTo(exerciseId);
+        assertThat(records.get(0).path("exerciseName").asText()).isEqualTo("종목1");
+        assertThat(records.get(0).path("reps").asInt()).isEqualTo(8);
+        assertThat(records.get(0).path("weightKg").asText()).isEqualTo("62.5");
+    }
+
+    // 플랜 S15P31E101-643 T2. 완료 세트가 있는 서로 다른 종목만 센다. 전부 건너뛴 종목과 시작 구성은 세지 않는다
+    @Test
+    void listCountsOnlyPerformedExercisesWithCompletedSets() throws Exception {
+        LocalDateTime start = DAY.atTime(9, 0);
+        var data =
+                new WorkoutRecordData(
+                        null,
+                        null,
+                        null,
+                        null,
+                        start,
+                        start.plusHours(1),
+                        List.of(
+                                perf(1, otherExerciseId, false, pending(1, weight("40", 8))),
+                                perf(2, exerciseId, false, pending(1, weight("40", 8)))),
+                        List.of(
+                                perf(1, otherExerciseId, true),
+                                perf(2, exerciseId, false, done(1, "40", start)),
+                                perf(3, exerciseId, false, done(1, "40", start), skip(2))));
+        store(A, data);
+
+        JsonNode item = data(list(A, DAY, DAY)).path("items").get(0);
+
+        assertThat(item.path("exerciseCount").asInt()).isEqualTo(1);
+    }
+
+    // 플랜 S15P31E101-643 T3. 한 종목에서 PR이 여럿이면 가장 무거운 한 줄만 준다
+    @Test
+    void listNewRecordsPicksHeaviestPerExercise() throws Exception {
+        LocalDateTime first = DAY.atTime(9, 0);
+        LocalDateTime second = DAY.atTime(12, 0);
+        store(
+                A,
+                performed(
+                        first,
+                        perf(
+                                1,
+                                exerciseId,
+                                false,
+                                set(1, "40", 8, first),
+                                set(2, "60", 5, first))));
+        long record =
+                store(
+                                A,
+                                performed(
+                                        second,
+                                        perf(
+                                                1,
+                                                exerciseId,
+                                                false,
+                                                set(1, "50", 8, second),
+                                                set(2, "70", 5, second))))
+                        .id();
+
+        JsonNode items = data(list(A, DAY, DAY)).path("items");
+        JsonNode records = items.get(1).path("newRecordExercises");
+
+        assertThat(items.get(1).path("id").asLong()).isEqualTo(record);
+        assertThat(records.size()).isEqualTo(1);
+        assertThat(records.get(0).path("reps").asInt()).isEqualTo(5);
+        assertThat(records.get(0).path("weightKg").asText()).isEqualTo("70");
+    }
+
+    // 플랜 S15P31E101-643 T3-2(리뷰 R1 F1). 같은 종목에서 같은 무게로 두 횟수의 PR을 세우면 횟수가 많은 줄을 준다
+    @Test
+    void listNewRecordsPicksMoreRepsOnEqualWeight() throws Exception {
+        LocalDateTime first = DAY.atTime(9, 0);
+        LocalDateTime second = DAY.atTime(12, 0);
+        store(
+                A,
+                performed(
+                        first,
+                        perf(
+                                1,
+                                exerciseId,
+                                false,
+                                set(1, "60", 5, first),
+                                set(2, "60", 8, first))));
+        store(
+                A,
+                performed(
+                        second,
+                        perf(
+                                1,
+                                exerciseId,
+                                false,
+                                set(1, "65", 5, second),
+                                set(2, "65", 8, second))));
+
+        JsonNode records = data(list(A, DAY, DAY)).path("items").get(1).path("newRecordExercises");
+
+        assertThat(records.size()).isEqualTo(1);
+        assertThat(records.get(0).path("weightKg").asText()).isEqualTo("65");
+        assertThat(records.get(0).path("reps").asInt()).isEqualTo(8);
+    }
+
+    // 플랜 S15P31E101-643 T2-2(리뷰 R2 F3). 세트가 있지만 모두 건너뛴 종목은 세지 않는다
+    @Test
+    void listDoesNotCountExerciseWhoseSetsAreAllSkipped() throws Exception {
+        LocalDateTime start = DAY.atTime(9, 0);
+        store(
+                A,
+                performed(
+                        start,
+                        perf(1, exerciseId, false, done(1, "40", start)),
+                        perf(2, otherExerciseId, true, skip(1), skip(2))));
+
+        JsonNode item = data(list(A, DAY, DAY)).path("items").get(0);
+
+        assertThat(item.path("exerciseCount").asInt()).isEqualTo(1);
+    }
+
+    // 플랜 S15P31E101-643 T4. 다른 회원이 같은 종목·횟수로 더 무거운 PR을 세워도 섞이지 않는다
+    @Test
+    void listNewRecordsExcludeOtherMember() throws Exception {
+        LocalDateTime first = DAY.atTime(9, 0);
+        LocalDateTime second = DAY.atTime(12, 0);
+        store(A, performed(first, perf(1, exerciseId, false, done(1, "60", first))));
+        long record =
+                store(A, performed(second, perf(1, exerciseId, false, done(1, "62.5", second))))
+                        .id();
+        store(B, performed(first, perf(1, exerciseId, false, done(1, "90", first))));
+        store(B, performed(second, perf(1, exerciseId, false, done(1, "100", second))));
+        // 리뷰 R1 F2. B의 PR 행이 A의 세션 ID를 가리켜도 섞이지 않는다. PR 조회의 회원 ID 조건이 빠지면 200kg이 이긴다
+        personalRecords.insertPersonalRecordIfAbsent(
+                B,
+                record,
+                new PersonalRecordJudge.Candidate(
+                        new PersonalRecordJudge.Key(exerciseId, 8),
+                        "종목1",
+                        new BigDecimal("200"),
+                        second.plusMinutes(10)),
+                PersonalRecord.Kind.RECORD);
+
+        JsonNode items = data(list(A, DAY, DAY)).path("items");
+
+        assertThat(items.size()).isEqualTo(2);
+        assertThat(items.get(0).path("newRecordExercises").isEmpty()).isTrue();
+        JsonNode records = items.get(1).path("newRecordExercises");
+        assertThat(records.size()).isEqualTo(1);
+        assertThat(records.get(0).path("weightKg").asText()).isEqualTo("62.5");
     }
 
     @Test
@@ -490,8 +684,15 @@ class WorkoutRecordControllerTest {
                         "routineName",
                         "scheduledDate",
                         "startedAt",
-                        "endedAt");
+                        "endedAt",
+                        "exerciseCount",
+                        "newRecordExercises");
         assertNullable(summary, List.of("routineId", "routineName", "scheduledDate"));
+        // 플랜 S15P31E101-643 T7. 새 PR 종목 칸은 배열이고 항목의 네 칸은 모두 필수다
+        assertThat(summary.path("properties").path("newRecordExercises").path("type").asText())
+                .isEqualTo("array");
+        assertThat(strings(schemas.path("NewRecordExerciseResponse").path("required")))
+                .containsExactlyInAnyOrder("exerciseId", "exerciseName", "reps", "weightKg");
         assertThat(summary.path("properties").has("memberId")).isFalse();
         JsonNode detail = schemas.path("WorkoutRecordDetailResponse");
         assertNullable(detail, List.of("routineId", "routineName", "scheduleId", "scheduledDate"));
@@ -863,6 +1064,16 @@ class WorkoutRecordControllerTest {
                 90,
                 skipped,
                 List.of(sets));
+    }
+
+    private static WorkoutRecordData.SetData set(int no, String kg, int reps, LocalDateTime start) {
+        return new WorkoutRecordData.SetData(
+                no,
+                null,
+                weight(kg, reps),
+                weight(kg, reps),
+                WorkoutRecordSetStatus.COMPLETED,
+                start.plusMinutes(10));
     }
 
     private static WorkoutRecordData.SetData done(int no, String kg, LocalDateTime start) {

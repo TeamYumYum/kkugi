@@ -516,7 +516,7 @@
       "get" : {
         "tags" : [ "Workout" ],
         "summary" : "기간별 운동 기록 목록",
-        "description" : "운동 종료 시각의 한국 날짜가 양 끝을 포함한 기간 안인 본인 완료 기록을 종료 시각·세션 ID 오름차순으로 모두 돌려준다. 기간 상한이 크기를 제한하므로 페이징하지 않는다. 자정을 넘긴 운동은 종료한 날짜에 속한다. 자유 운동·루틴이 삭제된 기록도 포함하고 삭제 표식이 있는 기록은 제외한다. 오류: INVALID_INPUT(400) from·to 누락·형식 오류·from이 to보다 늦음, WORKOUT_SESSION_RANGE_INVALID(400) 기간이 366일을 넘음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).",
+        "description" : "운동 종료 시각의 한국 날짜가 양 끝을 포함한 기간 안인 본인 완료 기록을 종료 시각·세션 ID 오름차순으로 모두 돌려준다. 기간 상한이 크기를 제한하므로 페이징하지 않는다. 자정을 넘긴 운동은 종료한 날짜에 속한다. 자유 운동·루틴이 삭제된 기록도 포함하고 삭제 표식이 있는 기록은 제외한다. 항목마다 수행 종목 수(exerciseCount)와 그 기록이 세운 새 PR 종목(newRecordExercises)을 함께 준다. 오류: INVALID_INPUT(400) from·to 누락·형식 오류·from이 to보다 늦음, WORKOUT_SESSION_RANGE_INVALID(400) 기간이 366일을 넘음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).",
         "operationId" : "listWorkoutSessions",
         "parameters" : [ {
           "name" : "from",
@@ -2199,7 +2199,7 @@
       "get" : {
         "tags" : [ "Coaching" ],
         "summary" : "주간 운동 목표 판정 이력",
-        "description" : "한국 시간 최근 30일 전부터 오늘까지와 겹치는 주의 확정 판정과 최초 목표 도달 운동 날짜를 돌려준다. achievedOn은 저장 목표에 인정 운동 누계가 처음 도달한 종료 날짜이며 판정 처리일이 아니다. 근거가 없거나 미판정이면 null이다. 목표·현재 진행은 조회하지 않는다. 이력 원천 조회 실패는 공통 오류로 전파하며 기존 목표 조회에 영향을 주지 않는다. 오류: MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원",
+        "description" : "한국 시간 최근 30일 전부터 오늘까지와 겹치는 주의 확정 판정과 최초 목표 도달 운동 날짜를 돌려준다. targetCount는 저장된 판정에 적용된 목표 횟수이며 미판정이면 null이다. achievedOn은 저장 목표에 인정 운동 누계가 처음 도달한 종료 날짜이며 판정 처리일이 아니다. 근거가 없거나 미판정이면 null이다. 목표·현재 진행은 조회하지 않는다. 이력 원천 조회 실패는 공통 오류로 전파하며 기존 목표 조회에 영향을 주지 않는다. 오류: MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원",
         "operationId" : "getWeeklyWorkoutHistory",
         "responses" : {
           "200" : {
@@ -5437,6 +5437,30 @@
           }
         }
       },
+      "NewRecordExerciseResponse" : {
+        "type" : "object",
+        "properties" : {
+          "exerciseId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "종목 ID"
+          },
+          "exerciseName" : {
+            "type" : "string",
+            "description" : "수행 당시 종목 이름"
+          },
+          "reps" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "그 PR의 반복 횟수"
+          },
+          "weightKg" : {
+            "type" : "number",
+            "description" : "그 PR의 무게(kg)"
+          }
+        },
+        "required" : [ "exerciseId", "exerciseName", "reps", "weightKg" ]
+      },
       "WorkoutRecordListResponse" : {
         "type" : "object",
         "properties" : {
@@ -5486,9 +5510,21 @@
             "type" : "string",
             "format" : "date-time",
             "description" : "운동 종료 시각(+09:00). 이 시각의 한국 날짜가 기록의 귀속일이다"
+          },
+          "exerciseCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "수행 종목 수. 종료 당시 구성에서 완료 세트가 하나 이상인 서로 다른 종목 수다. 전부 건너뛴 종목과 시작 구성은 세지 않는다"
+          },
+          "newRecordExercises" : {
+            "type" : "array",
+            "description" : "이 기록에서 새로 세운 PR을 종목마다 한 줄로 묶은 것. 종목 순번 순서다. 기준선으로 보관한 첫 기록은 PR이 아니라 넣지 않는다(Q-GROWTH-07). 없으면 빈 배열",
+            "items" : {
+              "$ref" : "#/components/schemas/NewRecordExerciseResponse"
+            }
           }
         },
-        "required" : [ "clientUuid", "endedAt", "id", "routineId", "routineName", "scheduledDate", "startedAt" ]
+        "required" : [ "clientUuid", "endedAt", "exerciseCount", "id", "newRecordExercises", "routineId", "routineName", "scheduledDate", "startedAt" ]
       },
       "ApiResponseWorkoutRecordDetailResponse" : {
         "type" : "object",
@@ -5849,9 +5885,14 @@
             "type" : [ "string", "null" ],
             "format" : "date",
             "description" : "저장 목표에 인정 운동의 날짜순 누계가 처음 도달한 한국 종료 날짜. 확정 달성이 아니거나 근거가 부족하면 null. 판정 처리일·업로드일·복구일로 추측하지 않는다. 표시 범위 밖이어도 해당 주 안이면 반환한다"
+          },
+          "targetCount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "저장된 판정에 적용된 목표 횟수(1~7). 판정이 없으면 null. 지금 설정한 목표로 다시 계산하지 않는다. 판정 때 센 인정 횟수는 화면에 쓰지 않는 값이라 내보내지 않는다(S15P31E101-279)"
           }
         },
-        "required" : [ "achieved", "achievedOn", "weekStartDate" ]
+        "required" : [ "achieved", "achievedOn", "targetCount", "weekStartDate" ]
       },
       "WeeklyWorkoutHistoryResponse" : {
         "type" : "object",
@@ -6213,9 +6254,14 @@
             "type" : "string",
             "format" : "date-time",
             "description" : "그 기록을 세운 세트의 완료 시각(+09:00)"
+          },
+          "sessionId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "그 기록을 세운 운동 세션 ID. 기록 상세 경로의 sessionId다. 그 세션에 삭제 표식이 있으면 상세 조회는 WORKOUT_SESSION_NOT_FOUND(404)다"
           }
         },
-        "required" : [ "achievedAt", "kind", "reps", "weightKg" ]
+        "required" : [ "achievedAt", "kind", "reps", "sessionId", "weightKg" ]
       },
       "ApiResponseMemberNotificationPageResponse" : {
         "type" : "object",

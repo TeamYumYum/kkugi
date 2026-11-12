@@ -4,7 +4,9 @@ import com.ssafy.kkugi.domain.workout.model.CurrentPersonalRecord;
 import com.ssafy.kkugi.domain.workout.model.PersonalRecord;
 import com.ssafy.kkugi.domain.workout.model.PersonalRecordJudge;
 import com.ssafy.kkugi.domain.workout.model.PersonalRecordRepository;
+import com.ssafy.kkugi.domain.workout.model.SessionNewRecord;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -68,7 +70,7 @@ public class PersonalRecordRepositoryImpl implements PersonalRecordRepository {
     @Override
     public List<CurrentPersonalRecord> findCurrentRecords(long memberId, long exerciseId) {
         return jdbc.query(
-                "select p.reps, p.weight_kg, p.kind, p.achieved_at from personal_record p"
+                "select p.reps, p.weight_kg, p.kind, p.achieved_at, p.session_id from personal_record p"
                         + " join (select reps, max(weight_kg) as weight_kg from personal_record"
                         + "       where member_id = ? and exercise_id = ? group by reps) best"
                         + "   on best.reps = p.reps and best.weight_kg = p.weight_kg"
@@ -79,7 +81,8 @@ public class PersonalRecordRepositoryImpl implements PersonalRecordRepository {
                                 rs.getInt("reps"),
                                 rs.getBigDecimal("weight_kg"),
                                 PersonalRecord.Kind.valueOf(rs.getString("kind")),
-                                rs.getTimestamp("achieved_at").toLocalDateTime()),
+                                rs.getTimestamp("achieved_at").toLocalDateTime(),
+                                rs.getLong("session_id")),
                 memberId,
                 exerciseId,
                 memberId,
@@ -97,6 +100,30 @@ public class PersonalRecordRepositoryImpl implements PersonalRecordRepository {
                         memberId,
                         PersonalRecord.Kind.RECORD.name());
         return count == null ? 0L : count;
+    }
+
+    @Override
+    public List<SessionNewRecord> findRecordsOfSessions(long memberId, List<Long> sessionIds) {
+        if (sessionIds.isEmpty()) {
+            return List.of();
+        }
+        var arguments = new ArrayList<Object>();
+        arguments.add(memberId);
+        arguments.add(PersonalRecord.Kind.RECORD.name());
+        arguments.addAll(sessionIds);
+        String placeholders = String.join(", ", Collections.nCopies(sessionIds.size(), "?"));
+        return jdbc.query(
+                "select session_id, exercise_id, reps, weight_kg from personal_record"
+                        + " where member_id = ? and kind = ? and session_id in ("
+                        + placeholders
+                        + ")",
+                (rs, row) ->
+                        new SessionNewRecord(
+                                rs.getLong("session_id"),
+                                rs.getLong("exercise_id"),
+                                rs.getInt("reps"),
+                                rs.getBigDecimal("weight_kg")),
+                arguments.toArray());
     }
 
     @Override

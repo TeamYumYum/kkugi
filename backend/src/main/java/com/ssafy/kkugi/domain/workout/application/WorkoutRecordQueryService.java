@@ -5,10 +5,12 @@ import static java.time.temporal.ChronoUnit.DAYS;
 import com.ssafy.kkugi.domain.workout.model.Exercise;
 import com.ssafy.kkugi.domain.workout.model.ExerciseRepository;
 import com.ssafy.kkugi.domain.workout.model.PersonalRecordRepository;
+import com.ssafy.kkugi.domain.workout.model.SessionNewRecord;
 import com.ssafy.kkugi.domain.workout.model.WorkoutExerciseSetTally;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecentCandidate;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecordComposition;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecordExercise;
+import com.ssafy.kkugi.domain.workout.model.WorkoutRecordPerformedExercise;
 import com.ssafy.kkugi.domain.workout.model.WorkoutRecordSummary;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSession;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSessionRepository;
@@ -16,10 +18,13 @@ import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +46,81 @@ public class WorkoutRecordQueryService {
         }
         return sessions.findOwnedSummaries(
                 memberId, from.atStartOfDay(), to.plusDays(1).atStartOfDay());
+    }
+
+    /**
+     * 기록 목록 화면용 조회(S15P31E101-643). {@link #list}의 요약에 수행 종목 수와 새 PR 종목을 더한다. 기록 수와 관계없이 쿼리는 요약·수행
+     * 종목(JPA)과 PR({@link PersonalRecordRepository}, JDBC)의 세 번이고, 기록이 없으면 요약 한 번이다.
+     *
+     * <p>수행 종목 수는 종료 당시 구성에서 완료 세트가 하나 이상인 서로 다른 종목 ID 수다(최근 수행 기록의 "수행"과 같다). 새 PR 종목은 그 세션의
+     * {@code kind=RECORD} PR을 종목마다 가장 무거운 것(같으면 횟수가 많은 것) 하나로 묶는다.
+     */
+    public List<WorkoutRecordListItem> listItems(Long memberId, LocalDate from, LocalDate to) {
+        List<WorkoutRecordSummary> summaries = list(memberId, from, to);
+        if (summaries.isEmpty()) {
+            return List.of();
+        }
+        List<Long> sessionIds = summaries.stream().map(WorkoutRecordSummary::sessionId).toList();
+
+        Map<Long, Map<Long, WorkoutRecordPerformedExercise>> performedBySession = new HashMap<>();
+        Map<Long, Set<Long>> countedBySession = new HashMap<>();
+        for (WorkoutRecordPerformedExercise e :
+                sessions.findOwnedPerformedExercises(memberId, sessionIds)) {
+            // 순번 오름차순으로 오므로 같은 종목이 둘이면 앞선 것의 이름·순번을 쓴다
+            performedBySession
+                    .computeIfAbsent(e.sessionId(), id -> new LinkedHashMap<>())
+                    .putIfAbsent(e.exerciseId(), e);
+            if (e.completedSets() != null && e.completedSets() > 0) {
+                countedBySession
+                        .computeIfAbsent(e.sessionId(), id -> new HashSet<>())
+                        .add(e.exerciseId());
+            }
+        }
+
+        Map<Long, Map<Long, SessionNewRecord>> bestBySession = new HashMap<>();
+        for (SessionNewRecord r : personalRecords.findRecordsOfSessions(memberId, sessionIds)) {
+            bestBySession
+                    .computeIfAbsent(r.sessionId(), id -> new HashMap<>())
+                    .merge(r.exerciseId(), r, WorkoutRecordQueryService::heavier);
+        }
+
+        return summaries.stream()
+                .map(
+                        s ->
+                                new WorkoutRecordListItem(
+                                        s,
+                                        countedBySession
+                                                .getOrDefault(s.sessionId(), Set.of())
+                                                .size(),
+                                        newRecordExercises(
+                                                performedBySession.getOrDefault(
+                                                        s.sessionId(), Map.of()),
+                                                bestBySession.getOrDefault(
+                                                        s.sessionId(), Map.of()))))
+                .toList();
+    }
+
+    private static List<WorkoutRecordListItem.NewRecordExercise> newRecordExercises(
+            Map<Long, WorkoutRecordPerformedExercise> performed, Map<Long, SessionNewRecord> best) {
+        // PR은 완료 세트에서만 나오므로 그 종목은 수행 구성에 있다. 없는 경우는 이름을 낼 수 없어 뺀다
+        return performed.values().stream()
+                .filter(e -> best.containsKey(e.exerciseId()))
+                .sorted(Comparator.comparing(WorkoutRecordPerformedExercise::sortOrder))
+                .map(
+                        e -> {
+                            SessionNewRecord r = best.get(e.exerciseId());
+                            return new WorkoutRecordListItem.NewRecordExercise(
+                                    e.exerciseId(), e.exerciseName(), r.reps(), r.weightKg());
+                        })
+                .toList();
+    }
+
+    private static SessionNewRecord heavier(SessionNewRecord left, SessionNewRecord right) {
+        int byWeight = left.weightKg().compareTo(right.weightKg());
+        if (byWeight != 0) {
+            return byWeight > 0 ? left : right;
+        }
+        return left.reps() >= right.reps() ? left : right;
     }
 
     /**

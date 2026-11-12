@@ -134,7 +134,10 @@ class PersonalRecordControllerTest {
         JsonNode records = body.path("records");
         assertThat(records.size()).isEqualTo(2);
         assertThat(fieldNames(records.get(0)))
-                .containsExactlyInAnyOrder("reps", "weightKg", "kind", "achievedAt");
+                .containsExactlyInAnyOrder("reps", "weightKg", "kind", "achievedAt", "sessionId");
+        // 플랜 S15P31E101-643 T8. 그 PR을 세운 세션 ID가 온다
+        assertThat(records.get(0).path("sessionId").asLong()).isEqualTo(sessionId);
+        assertThat(records.get(1).path("sessionId").asLong()).isEqualTo(sessionId);
         assertThat(records.get(0).path("reps").asInt()).isEqualTo(5);
         assertThat(records.get(0).path("weightKg").decimalValue()).isEqualByComparingTo("110");
         // 업로드 응답과 같은 모양이어야 한다. DECIMAL(8,2)라 꼬리 0을 떼지 않으면 110.00이 나간다(리뷰 R2)
@@ -146,6 +149,26 @@ class PersonalRecordControllerTest {
         assertThat(records.get(1).path("weightKg").decimalValue()).isEqualByComparingTo("80");
         assertThat(records.get(1).path("weightKg").asText()).isEqualTo("80");
         assertThat(records.get(1).path("kind").asText()).isEqualTo("BASELINE");
+    }
+
+    // 플랜 S15P31E101-643 T9. 같은 횟수의 PR을 두 세션에서 세우면 현재 PR의 세션 ID는 더 무거운 기록의 세션이다
+    @Test
+    void sessionIdPointsToTheRecordSession() throws Exception {
+        long later =
+                sessions.saveAndFlush(
+                                WorkoutSession.complete(
+                                        A, UUID.randomUUID(), data(exerciseId), NOW))
+                        .getId();
+        insert(A, sessionId, 5, "100", PersonalRecord.Kind.BASELINE, END);
+        insert(A, later, 5, "105", PersonalRecord.Kind.RECORD, END.plusDays(1));
+
+        JsonNode records =
+                payload(call(get(BASE).param("exerciseId", String.valueOf(exerciseId)), A))
+                        .path("records");
+
+        assertThat(records.size()).isEqualTo(1);
+        assertThat(records.get(0).path("weightKg").asText()).isEqualTo("105");
+        assertThat(records.get(0).path("sessionId").asLong()).isEqualTo(later);
     }
 
     // 플랜 T6. PR이 하나도 없으면 빈 배열로 200이다
@@ -218,9 +241,19 @@ class PersonalRecordControllerTest {
 
     private void insert(
             long member, int reps, String weight, PersonalRecord.Kind kind, LocalDateTime at) {
+        insert(member, sessionId, reps, weight, kind, at);
+    }
+
+    private void insert(
+            long member,
+            long session,
+            int reps,
+            String weight,
+            PersonalRecord.Kind kind,
+            LocalDateTime at) {
         personalRecords.insertPersonalRecordIfAbsent(
                 member,
-                sessionId,
+                session,
                 new PersonalRecordJudge.Candidate(
                         new PersonalRecordJudge.Key(exerciseId, reps),
                         "벤치프레스",

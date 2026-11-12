@@ -27,6 +27,21 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
             @Param("to") LocalDateTime to);
 
     /**
+     * 기록 목록용으로 본인 세션들의 종료 당시 구성 종목과 종목마다 완료 세트 수를 읽는다(S15P31E101-643). 세션 수와 관계없이 쿼리 한 번이다. 세션 ID는
+     * 목록 요약에서 온 것이지만 회원 ID로도 한 번 더 거른다.
+     */
+    @Query(
+            "select new com.ssafy.kkugi.domain.workout.model.WorkoutRecordPerformedExercise(s.id, e.exerciseId, e.exerciseName, e.sortOrder,"
+                    + " sum(case when st.status = com.ssafy.kkugi.domain.workout.model.WorkoutRecordSetStatus.COMPLETED then 1L else 0L end))"
+                    + " from WorkoutRecordExercise e join e.record r join r.session s left join e.sets st"
+                    + " where s.memberId = :memberId and s.id in :sessionIds"
+                    + " and e.composition = com.ssafy.kkugi.domain.workout.model.WorkoutRecordComposition.PERFORMED"
+                    + " group by s.id, e.id, e.exerciseId, e.exerciseName, e.sortOrder"
+                    + " order by s.id, e.sortOrder")
+    List<WorkoutRecordPerformedExercise> findOwnedPerformedExercises(
+            @Param("memberId") Long memberId, @Param("sessionIds") List<Long> sessionIds);
+
+    /**
      * 종료 시각이 [from, to)인 본인의 삭제되지 않은 기록을 종목마다 세트 수로 집계한다. 기록·종목 수와 관계없이 쿼리 한 번이다. 저장된 기록에는 완료 세트가
      * 있는 수행 종목이 반드시 있으므로 기록이 결과에서 빠지지 않는다.
      */

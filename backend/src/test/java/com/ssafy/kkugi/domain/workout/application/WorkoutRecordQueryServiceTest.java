@@ -3,6 +3,14 @@ package com.ssafy.kkugi.domain.workout.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import com.ssafy.kkugi.domain.workout.model.*;
 import com.ssafy.kkugi.global.error.BusinessException;
@@ -28,6 +36,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** 기록·종목·세트 수가 늘어도 조회 쿼리 수가 고정이어야 한다(플랜 T16·T17). */
@@ -39,7 +48,7 @@ class WorkoutRecordQueryServiceTest {
     @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @Autowired WorkoutSessionService sessions;
     @Autowired WorkoutSessionRepository sessionRepository;
-    @Autowired PersonalRecordRepository personalRecords;
+    @MockitoSpyBean PersonalRecordRepository personalRecords;
     @Autowired WorkoutScheduleRepository scheduleRepository;
     @Autowired ApplicationEventPublisher events;
     @Autowired TransactionTemplate transactionTemplate;
@@ -73,6 +82,7 @@ class WorkoutRecordQueryServiceTest {
     @AfterEach
     void cleanup() {
         statistics.setStatisticsEnabled(statisticsEnabled);
+        jdbc.update("delete from personal_record where member_id = ?", OWNER);
         jdbc.update("delete from workout_record_set");
         jdbc.update("delete from workout_record_exercise");
         jdbc.update("delete from workout_record");
@@ -88,6 +98,27 @@ class WorkoutRecordQueryServiceTest {
         List<WorkoutRecordSummary> summaries = queries.list(OWNER, DAY, DAY);
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
         assertThat(summaries).hasSize(3).extracting(WorkoutRecordSummary::endedAt).isSorted();
+    }
+
+    // 플랜 S15P31E101-643 T6. 화면용 목록은 기록·종목 수와 관계없이 요약·수행 종목(JPA 2번)과 PR(JDBC 1번)의 세 쿼리다.
+    // 기록이 없으면 요약 한 번이다. PR 조회는 JdbcTemplate이라 Hibernate 통계에 잡히지 않아 호출 횟수로 센다(리뷰 R1 F3)
+    @Test
+    void listItemsUseThreeQueries() {
+        for (int hour = 6; hour < 9; hour++) store(DAY.atTime(hour, 0));
+        EventExecutorIdle.waitFor(eventExecutor);
+        statistics.clear();
+        clearInvocations(personalRecords);
+        List<WorkoutRecordListItem> items = queries.listItems(OWNER, DAY, DAY);
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+        verify(personalRecords, times(1))
+                .findRecordsOfSessions(eq(OWNER), argThat(ids -> ids.size() == 3));
+        assertThat(items).hasSize(3).allSatisfy(i -> assertThat(i.exerciseCount()).isEqualTo(1));
+
+        statistics.clear();
+        clearInvocations(personalRecords);
+        assertThat(queries.listItems(OWNER, DAY.minusDays(1), DAY.minusDays(1))).isEmpty();
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+        verify(personalRecords, never()).findRecordsOfSessions(anyLong(), any());
     }
 
     @Test

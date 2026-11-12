@@ -11,6 +11,12 @@ import java.time.LocalDateTime;
  *
  * <p>{@code kind}는 그 기록이 이전 최고를 넘어 세운 것인지({@code RECORD}) 그 조합을 처음 들어 기준선으로 보관한 것인지({@code
  * BASELINE}) 알려 준다. 둘 다 그 횟수의 현재 최고 무게라 함께 돌려주되, 뱃지가 세는 누적 PR 횟수는 {@code RECORD}만 센다(Q-GROWTH-07).
+ *
+ * <p>{@code sessionId}는 그 기록을 세운 운동 세션 ID다(S15P31E101-643).
  */
 public record CurrentPersonalRecord(
-        int reps, BigDecimal weightKg, PersonalRecord.Kind kind, LocalDateTime achievedAt) {}
+        int reps,
+        BigDecimal weightKg,
+        PersonalRecord.Kind kind,
+        LocalDateTime achievedAt,
+        long sessionId) {}

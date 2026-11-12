@@ -45,7 +45,7 @@ public class WorkoutRecordController {
             operationId = "listWorkoutSessions",
             summary = "기간별 운동 기록 목록",
             description =
-                    "운동 종료 시각의 한국 날짜가 양 끝을 포함한 기간 안인 본인 완료 기록을 종료 시각·세션 ID 오름차순으로 모두 돌려준다. 기간 상한이 크기를 제한하므로 페이징하지 않는다. 자정을 넘긴 운동은 종료한 날짜에 속한다. 자유 운동·루틴이 삭제된 기록도 포함하고 삭제 표식이 있는 기록은 제외한다. 오류: INVALID_INPUT(400) from·to 누락·형식 오류·from이 to보다 늦음, WORKOUT_SESSION_RANGE_INVALID(400) 기간이 366일을 넘음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).")
+                    "운동 종료 시각의 한국 날짜가 양 끝을 포함한 기간 안인 본인 완료 기록을 종료 시각·세션 ID 오름차순으로 모두 돌려준다. 기간 상한이 크기를 제한하므로 페이징하지 않는다. 자정을 넘긴 운동은 종료한 날짜에 속한다. 자유 운동·루틴이 삭제된 기록도 포함하고 삭제 표식이 있는 기록은 제외한다. 항목마다 수행 종목 수(exerciseCount)와 그 기록이 세운 새 PR 종목(newRecordExercises)을 함께 준다. 오류: INVALID_INPUT(400) from·to 누락·형식 오류·from이 to보다 늦음, WORKOUT_SESSION_RANGE_INVALID(400) 기간이 366일을 넘음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "200",
             description = "기간 안의 본인 완료 기록 전체",
@@ -64,7 +64,8 @@ public class WorkoutRecordController {
         return ResponseEntity.ok(
                 ApiResponse.ok(
                         WorkoutRecordListResponse.from(
-                                queries.list(member.memberId(), request.from(), request.to()))));
+                                queries.listItems(
+                                        member.memberId(), request.from(), request.to()))));
     }
 
     @Operation(

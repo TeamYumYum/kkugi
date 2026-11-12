@@ -42,6 +42,7 @@
 - `GET /api/v1/weekly-workout-goal/me`는 기존 `WeeklyWorkoutGoalResponse`의 configured·thisWeek·nextWeek·progress만 반환한다. 운동 원천 조회가 실패해도 목표를 반환한다. 이때 progress만 null로 둔다 (S15P31E101-279). 과거 이력은 계산하지도 조회하지도 않는다.
 - `GET /api/v1/weekly-workout-goal/me/history`는 별도로 `from`, `to`, `weeks`만 반환한다. `from`은 한국 시간 오늘의 30일 전이고 `to`는 오늘이다. 범위는 양 끝을 포함한다. `weeks`는 이 범위와 겹치는 최대 6개 주를 월요일 오름차순으로 담는다. 목표·현재 progress는 계산하지 않는다.
 - 각 주는 `weekStartDate`, nullable `achieved`, nullable `achievedOn`이다. `achieved`는 저장된 판정 true/false다. 판정 행이 없으면 null이다. `achieved`는 현재 원천으로 계산한 진행인 `progress.achieved`와 다르다. 조회가 새 판정을 만들지 않는다.
+- 각 주는 nullable `targetCount`도 담는다. 이 값은 저장된 판정 행의 `target_count`다. 판정 행이 없으면 null이다. 조회가 지금 목표로 다시 계산하지 않는다. 판정 행의 `counted_count`는 판정 때 센 값이라 화면에 쓰지 않는다는 결정(S15P31E101-279)에 따라 내보내지 않는다. 폰은 그 주에 한 운동 수를 운동 기록 목록에서 센다 (2026-11-11, S15P31E101-643).
 - `achievedOn`은 확정 달성 주에서 저장된 `target_count`에 기존 인정 규칙의 날짜순 누계가 처음 도달한 운동 종료 날짜다. 기존 40%·중복 제거·하루 최대 2회·그 주 안의 서버 최초 저장 조건을 재사용한다. 일부 주만 표시 범위에 걸쳐도 해당 주 전체 기록으로 날짜를 계산한다.
 - 판정 시각 `judged_at`, 업로드 날짜, 주 시작일 또는 복구 처리일을 목표 도달일로 대신하지 않는다. 첫 목표 설정 전에 같은 주에 한 운동도 첫 주 목표 1회에 포함한다. 제때 저장된 운동의 판정 처리가 다음 주로 늦어져도 종료 날짜를 사용한다.
 - 달성 판정이 있어도 인정 원천이 부족하면 날짜는 null이다. Growth의 문의 복구와 Coaching 초기 판정이 다르거나 정확한 날짜가 없으면 폰은 복구 성공을 유지한다. 이때 황금 블럭 날짜를 추측하지 않는다. 세 HTTP의 미반영·부분 실패를 미달성으로 바꾸지 않는다.

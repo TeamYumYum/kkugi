@@ -48,7 +48,8 @@ public class WeeklyWorkoutHistoryQueryService {
                             judgment == null ? null : judgment.isAchieved(),
                             judgment != null && judgment.isAchieved()
                                     ? achievedOn(memberId, judgment)
-                                    : null));
+                                    : null,
+                            judgment == null ? null : judgment.getTargetCount()));
         }
         return new WeeklyWorkoutHistory(from, to, weeks);
     }
