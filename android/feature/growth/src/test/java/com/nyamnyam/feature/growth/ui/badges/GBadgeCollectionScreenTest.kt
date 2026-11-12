@@ -183,6 +183,92 @@ class GBadgeCollectionScreenTest {
         }
     }
 
+    @Test
+    fun cumulativeSectionsAreSeparateAndOrdered() {
+        showBadges(collectionBadges.reversed())
+        val titles = listOf("첫 기록", "식단 스트릭", "운동 스트릭", "운동 볼륨", "단백질")
+        // 스크롤 전 좌표로 순서를 비교한다. Column은 화면 밖의 칸도 구성한다.
+        val positions =
+            titles.map {
+                composeRule
+                    .onNodeWithText(it)
+                    .fetchSemanticsNode()
+                    .positionInRoot.y
+            }
+        assertEquals(positions.sorted(), positions)
+        titles.forEach { composeRule.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
+        composeRule.onNodeWithText("기록 뱃지").assertDoesNotExist()
+        collectionBadges.forEach {
+            composeRule.onNodeWithContentDescription(BadgeTexts.description(it, true)).assertExists()
+        }
+    }
+
+    @Test
+    fun eachSectionCountsOnlyItsEarnedBadges() {
+        showBadges(collectionBadges)
+        listOf("첫 기록" to "1 / 2", "식단 스트릭" to "1 / 1", "운동 스트릭" to "0 / 1", "운동 볼륨" to "2 / 4", "단백질" to "3 / 4")
+            .forEach { (title, count) ->
+                composeRule.onNode(hasText(count) and hasAnySibling(hasText(title))).performScrollTo().assertIsDisplayed()
+            }
+        composeRule.onNodeWithText("뱃지 7개 받았어요").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun absentKindsHaveNoSection() {
+        var badges by mutableStateOf(collectionBadges.filter { it.conditionKind == "VOLUME_KG" })
+        composeRule.setContent {
+            GTheme { GBadgeCollectionScreen(BadgeCollectionUiState(false, badges), {}, {}) }
+        }
+        composeRule.onNodeWithText("운동 볼륨").assertIsDisplayed()
+        listOf("첫 기록", "식단 스트릭", "운동 스트릭", "단백질").forEach {
+            composeRule.onNodeWithText(it).assertDoesNotExist()
+        }
+        composeRule.runOnIdle { badges = emptyList() }
+        composeRule.onNodeWithText("운동 볼륨").assertDoesNotExist()
+        composeRule.onNodeWithText(BadgeTexts.COLLECTION_EMPTY).assertIsDisplayed()
+    }
+
+    private val collectionBadges: List<BadgeItem>
+        get() =
+            listOf(
+                GrowthBadge("DIET_FIRST_RECORD", "첫 식사", "조건", "DIET", "FIRST_RECORD", 1, LocalDate.of(2026, 11, 12)),
+                GrowthBadge("DIET_STREAK_3_DAYS", "식단 3일", "조건", "DIET", "STREAK_DAYS", 3, LocalDate.of(2026, 11, 12)),
+                GrowthBadge("WORKOUT_FIRST_RECORD", "첫 운동", "조건", "WORKOUT", "FIRST_RECORD", 1, null),
+                GrowthBadge("WORKOUT_STREAK_1_WEEKS", "운동 1주", "조건", "WORKOUT", "STREAK_WEEKS", 1, null),
+            ).toItems(0, 0) +
+                listOf("기린 한 마리", "코끼리 한 마리", "비행기 한 대", "빌딩 한 채").mapIndexed { index, name ->
+                    BadgeItem(
+                        "V$index",
+                        name,
+                        if (index <
+                            2
+                        ) {
+                            LocalDate.of(2026, 11, 12)
+                        } else {
+                            null
+                        },
+                        null,
+                        false,
+                        conditionKind = "VOLUME_KG",
+                    )
+                } +
+                listOf("첫 닭가슴살", "닭가슴살 러버", "닭가슴살 장인", "닭가슴살 농장주").mapIndexed { index, name ->
+                    BadgeItem(
+                        "P$index",
+                        name,
+                        if (index <
+                            3
+                        ) {
+                            LocalDate.of(2026, 11, 12)
+                        } else {
+                            null
+                        },
+                        null,
+                        false,
+                        conditionKind = "PROTEIN_G",
+                    )
+                }
+
     private var serial = 0
 
     // 받은 날짜가 화면에 보이는 것은 단위 테스트로 못 잡는다. BadgeCell이 clearAndSetSemantics로

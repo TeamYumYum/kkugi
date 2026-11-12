@@ -27,6 +27,9 @@ import com.nyamnyam.designsystem.g.GTheme
 /** 한 줄에 놓는 뱃지 수. 시안 G와 G 이관 전 우리 화면이 모두 네 칸이다 */
 private const val COLUMNS = 4
 
+// 첫 기록에서 시작해 연속 성과와 누적 성과 순서로 읽도록 서버의 묶음 순서와 분리한다.
+private val SECTION_ORDER = listOf("FIRST_RECORD", "STREAK_DAYS", "STREAK_WEEKS", "VOLUME_KG", "PROTEIN_G")
+
 /**
  * 뱃지 모음(G2). 서버가 정한 이름·획득일·조건을 그대로 그린다.
  *
@@ -57,9 +60,14 @@ fun GBadgeCollectionScreen(
             if (uiState.hasError) GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요. 새로고침으로 다시 확인해 주세요.")
             GText(BadgeTexts.sectionTitle(earnedCount(badges)), Modifier.semantics { heading() }, style = GTheme.typography.section)
             if (badges.isEmpty()) GText(BadgeTexts.COLLECTION_EMPTY)
-            badges.groupBy { it.conditionKind }.forEach { (conditionKind, group) ->
-                BadgeSection(conditionKind = conditionKind, group = group)
-            }
+            badges
+                .groupBy { it.conditionKind }
+                .entries
+                .sortedBy { (kind, _) ->
+                    SECTION_ORDER.indexOf(kind).takeIf { it >= 0 } ?: SECTION_ORDER.size
+                }.forEach { (conditionKind, group) ->
+                    BadgeSection(conditionKind = conditionKind, group = group)
+                }
             GText("뱃지는 이렇게 받아요", Modifier.semantics { heading() }, style = GTheme.typography.section)
             GCallout(BadgeTexts.COLLECTION_HINT)
         }
@@ -139,6 +147,7 @@ internal fun medalKindOf(badge: BadgeItem): BadgeMedalKind =
         !badge.earned -> BadgeMedalKind.LOCKED
         badge.conditionKind == "STREAK_DAYS" -> BadgeMedalKind.DIET
         badge.conditionKind == "STREAK_WEEKS" -> BadgeMedalKind.WORKOUT
+        // 누적 성과는 연속 달성의 불꽃 대신 트로피를 쓴다. 코드별 그림이 있으면 그림이 먼저 보인다.
         else -> BadgeMedalKind.RECORD
     }
 
@@ -147,5 +156,7 @@ private fun sectionName(conditionKind: String): String =
         "STREAK_DAYS" -> "식단 스트릭"
         "STREAK_WEEKS" -> "운동 스트릭"
         "FIRST_RECORD" -> "첫 기록"
+        "VOLUME_KG" -> "운동 볼륨"
+        "PROTEIN_G" -> "단백질"
         else -> "기록 뱃지"
     }
