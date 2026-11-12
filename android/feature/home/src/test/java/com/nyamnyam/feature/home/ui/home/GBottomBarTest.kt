@@ -38,9 +38,10 @@ class GBottomBarTest {
         var captures = 0
         val selected = mutableListOf<KkugiTab>()
         compose.setContent { GTheme { GBottomBar(KkugiTab.Home, selected::add, { captures++ }) } }
-        listOf("홈", "식사", "운동", "마이").forEach { compose.onNodeWithText(it).performClick() }
-        assertEquals(listOf(KkugiTab.Home, KkugiTab.Meal, KkugiTab.Workout, KkugiTab.My), selected)
+        // 2026-11-12에 다섯째 칸을 마이에서 성장으로 바꿨다(S15P31E101-654)
+        listOf("홈", "식사", "운동", "성장").forEach { compose.onNodeWithText(it).performClick() }
+        assertEquals(listOf(KkugiTab.Home, KkugiTab.Meal, KkugiTab.Workout, KkugiTab.Growth), selected)
         assertEquals(0, captures)
-        compose.onNodeWithText("성장").assertDoesNotExist()
+        compose.onNodeWithText("마이").assertDoesNotExist()
     }
 }

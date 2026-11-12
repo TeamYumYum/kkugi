@@ -14,6 +14,9 @@ import java.util.Locale
  * 칼로리 문구는 화면 설계 `home`의 `hm-hero`·`kcalBlock`과 `home-new`를 따른다(REQ-HOME-03, 플랜 S15P31E101-208).
  */
 internal object HomeTexts {
+    /** 상단 줄 꾸기 그림 단추. 마이를 연다(S15P31E101-654) */
+    const val MY_BUTTON: String = "마이"
+
     const val LAST_MEAL_TITLE = "오늘의 마지막 끼니"
     const val LAST_MEAL_GOAL_MET = "오늘 목표 칼로리 채움"
     const val LAST_MEAL_UNAVAILABLE = "마지막 끼니 추천을 만들지 못했어요"
@@ -242,8 +245,13 @@ internal object HomeTexts {
     /** 다음 뱃지까지 남은 날. 예: "18일 남음" */
     fun streakSheetRemaining(days: Int): String = "${days}일 남음"
 
-    /** 상단 줄의 식단 스트릭. 예: "12일차". 0일이면 "오늘 시작"이다 */
-    fun streakDay(days: Int): String = if (days > 0) "${days}일차" else "오늘 시작"
+    /**
+     * 상단 줄의 식단 스트릭. 예: "12일 연속". 0일이면 "오늘 시작"이다.
+     *
+     * <p>같은 홈 화면의 요약 시트가 [dietDays]로 "12일 연속"을 쓰는데 여기만 "12일차"여서 두 표현이 갈렸다.
+     * 사용성 평가에서 둘을 헷갈린다고 해 "N일 연속" 하나로 맞췄다(화면 설계 2판 H3′, S15P31E101-654).
+     */
+    fun streakDay(days: Int): String = if (days > 0) dietDays(days) else "오늘 시작"
 
     /** 상단 줄의 낭독 문구 */
     fun streakRowDescription(days: Int): String = "식단 스트릭 ${dietStreakValue(days)}, 스트릭 보기"

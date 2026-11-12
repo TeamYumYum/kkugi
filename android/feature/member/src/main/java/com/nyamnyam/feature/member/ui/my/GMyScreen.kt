@@ -87,10 +87,12 @@ internal fun GMyScreen(
     today: LocalDate = remember { LocalDate.now(SEOUL) },
     badgeShelf: (@Composable (Modifier, Boolean) -> Unit)? = null,
     notificationsEnabled: Boolean? = null,
+    // 마이는 2026-11-12에 탭에서 빠져 홈에서 쌓여 열린다. 나갈 길이 있어야 한다(S15P31E101-654)
+    onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val enabled = !uiState.isLoggingOut && !uiState.loggedOut && uiState.exit == null
-    GMemberPage(modifier, title = MyTexts.TITLE, snackbarHostState = snackbarHostState) {
+    GMemberPage(modifier, title = MyTexts.TITLE, onBack = onBack, snackbarHostState = snackbarHostState) {
         val profile = uiState.profile
         when {
             profile != null -> {

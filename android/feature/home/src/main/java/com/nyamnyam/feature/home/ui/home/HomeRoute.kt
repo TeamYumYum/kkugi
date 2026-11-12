@@ -24,9 +24,10 @@ import java.time.LocalDate
  * ViewModel은 Hilt가 만든다(hiltViewModel, ADR-06). :app의 내비게이션 그래프가 이 Route를 홈 탭 경로에 등록한다(ADR-0028).
  *
  * @param onCapture 촬영 버튼을 눌렀고 기록할 수 있을 때. :app이 식사 사진 화면을 연다(D8, S15P31E101-209)
- * @param onOpenDevMenu 상단 "N일차" 줄을 길게 눌렀을 때. null이면 길게 누르기를 달지 않는다. :app이 디버그 빌드에서만 넘긴다(D10)
+ * @param onOpenDevMenu 상단 "N일 연속" 줄을 길게 눌렀을 때. null이면 길게 누르기를 달지 않는다. :app이 디버그 빌드에서만 넘긴다(D10)
  * @param onOpenWeeklyReport 요약 시트의 "지난주 리포트". 최신 리포트의 주 시작일을 넘긴다(S15P31E101-601)
  * @param onOpenNotifications 상단 줄 종 아이콘. :app이 알림함(H4)을 연다(S15P31E101-615)
+ * @param onOpenMy 상단 줄 꾸기 그림 단추. :app이 마이를 연다(S15P31E101-654)
  */
 @Composable
 fun HomeRoute(
@@ -41,6 +42,7 @@ fun HomeRoute(
     onOpenTargetCalorie: (() -> Unit)? = null,
     onOpenWeeklyReport: (LocalDate) -> Unit = {},
     onOpenNotifications: () -> Unit = {},
+    onOpenMy: () -> Unit = {},
     onCaptureActionChanged: ((() -> Unit)?, Boolean) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -89,6 +91,7 @@ fun HomeRoute(
             onOpenTargetCalorie = onOpenTargetCalorie,
             onOpenWeeklyReport = onOpenWeeklyReport,
             onOpenNotifications = onOpenNotifications,
+            onOpenMy = onOpenMy,
         )
     }
 }

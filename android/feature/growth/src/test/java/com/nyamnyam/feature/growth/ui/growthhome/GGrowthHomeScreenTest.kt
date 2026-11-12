@@ -469,6 +469,51 @@ class GGrowthHomeScreenTest {
         }
     }
 
+    // S15P31E101-654 T9·T10. 탭 루트로 열리면 앱바에 뒤로가기를 두지 않는다. 쌓인 화면으로 열면 그대로 남는다
+    @Test
+    fun backArrowOnlyShowsWhenStacked() {
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()),
+                    onRefresh = {},
+                    onBack = null,
+                )
+            }
+        }
+        composeRule.onAllNodesWithContentDescription("뒤로").assertCountEquals(0)
+    }
+
+    // 리뷰 F2. onBack을 생략해도 화살표가 없어야 한다. 기본값을 {}로 되돌리면 이 검사가 실패한다
+    @Test
+    fun backArrowIsAbsentWhenOnBackOmitted() {
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()),
+                    onRefresh = {},
+                )
+            }
+        }
+        composeRule.onAllNodesWithContentDescription("뒤로").assertCountEquals(0)
+    }
+
+    @Test
+    fun backArrowCallsBackWhenStacked() {
+        var back = 0
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()),
+                    onRefresh = {},
+                    onBack = { back++ },
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("뒤로").assertExists().performClick()
+        assertEquals(1, back)
+    }
+
     @Test
     fun badgeRowShowsMedalsNotBanner() {
         show()

@@ -18,7 +18,8 @@ class MainTabsTest {
                 "home" to KkugiTab.Home,
                 "meal-home" to KkugiTab.Meal,
                 "workout-home" to KkugiTab.Workout,
-                "my" to KkugiTab.My,
+                // 2026-11-12에 마이 자리를 성장으로 바꿨다(S15P31E101-654)
+                "growth-home" to KkugiTab.Growth,
             )
         expected.forEach { (route, tab) -> assertEquals(route, tab, MainTabs.tabOf(route)) }
     }
@@ -32,7 +33,8 @@ class MainTabsTest {
                 "onboarding",
                 "profile",
                 "exercise-search",
-                "growth-home",
+                // 마이는 탭에서 빠져 홈 상단 줄로 들어간다(S15P31E101-654)
+                "my",
                 "growth-streak-diet",
                 "growth-streak-workout",
                 "coaching-home",
@@ -59,6 +61,15 @@ class MainTabsTest {
         SignOutReason.entries.map { AuthState.SignedOut(it) }.forEach { signedOut ->
             assertTrue("$signedOut", AuthRouteGuard.redirectsToLogin(signedOut, MealPhotoNavigation.ROUTE))
         }
+    }
+
+    @Test
+    fun growthIsATabRootAndMyIsNot() {
+        // 성장 길을 탭 하나로 연다. 마이는 쌓이는 화면이라 탭 바가 숨는다(S15P31E101-654)
+        assertEquals("growth-home", MainTabs.routeOf(KkugiTab.Growth))
+        assertEquals(KkugiTab.Growth, MainTabs.tabOf("growth-home"))
+        assertNull(MainTabs.tabOf("my"))
+        assertEquals(setOf(KkugiTab.Home, KkugiTab.Meal, KkugiTab.Workout, KkugiTab.Growth), MainTabs.tabs)
     }
 
     @Test

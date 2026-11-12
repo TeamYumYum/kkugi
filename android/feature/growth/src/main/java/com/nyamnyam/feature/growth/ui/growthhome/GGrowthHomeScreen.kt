@@ -220,7 +220,8 @@ fun GGrowthHomeScreen(
     onCelebrationDismissed: () -> Unit = {},
     onNewsDismissed: () -> Unit = {},
     onOpenBadges: () -> Unit = {},
-    onBack: () -> Unit = {},
+    // 탭 루트로 열리면 null이다. 그때는 앱바에 뒤로가기를 두지 않는다(S15P31E101-654)
+    onBack: (() -> Unit)? = null,
     topCard: @Composable (Modifier) -> Unit = {},
 ) {
     var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
