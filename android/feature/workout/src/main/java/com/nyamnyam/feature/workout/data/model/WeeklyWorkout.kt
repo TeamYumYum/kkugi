@@ -32,3 +32,21 @@ data class WorkoutStreak(
     val currentWeeks: Int,
     val lastWeekStartDate: LocalDate?,
 )
+
+/**
+ * 주간 목표 판정 이력(`GET /weekly-workout-goal/me/history`). 서버 값 그대로이며 폰에서 판정하지 않는다.
+ *
+ * @property to 범위 종료일(한국 오늘). 이 날짜가 든 주가 이번 주다
+ * @property weeks 주 시작일 오름차순
+ */
+data class WeeklyGoalHistory(
+    val to: LocalDate,
+    val weeks: List<GoalHistoryWeek>,
+)
+
+/** @property achieved 저장된 판정의 달성 여부. 판정이 없으면 null @property targetCount 그 판정에 적용된 목표. 판정이 없으면 null */
+data class GoalHistoryWeek(
+    val weekStartDate: LocalDate,
+    val achieved: Boolean?,
+    val targetCount: Int?,
+)

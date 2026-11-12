@@ -29,6 +29,7 @@ class FakeWeeklyCoachingService : CoachingService {
     var get: suspend () -> Response<ApiResponseWeeklyWorkoutGoalResponse> = { goalResponse(UNSET_GOAL_JSON) }
     var put: suspend () -> Response<ApiResponseWeeklyWorkoutGoalResponse> = { error("put 응답 미설정") }
     val putBodies = mutableListOf<WeeklyWorkoutGoalPutRequest>()
+    var history: suspend () -> Response<ApiResponseWeeklyWorkoutHistoryResponse> = { error("history 응답 미설정") }
 
     override suspend fun getWeeklyWorkoutGoal(): Response<ApiResponseWeeklyWorkoutGoalResponse> = get()
 
@@ -37,7 +38,7 @@ class FakeWeeklyCoachingService : CoachingService {
         return put()
     }
 
-    override suspend fun getWeeklyWorkoutHistory(): Response<ApiResponseWeeklyWorkoutHistoryResponse> = error("운동은 부르지 않는다")
+    override suspend fun getWeeklyWorkoutHistory(): Response<ApiResponseWeeklyWorkoutHistoryResponse> = history()
 
     override suspend fun getCoachingPlan(): Response<ApiResponseCoachingPlanResponse> = error("운동은 부르지 않는다")
 
@@ -74,6 +75,11 @@ class FakeWeeklyCoachingService : CoachingService {
         ) = """{"configured":true,"thisWeek":{"weekStartDate":"2026-10-26","targetCount":$thisWeek,"firstWeek":$firstWeek},""" +
             """"nextWeek":{"weekStartDate":"2026-11-02","targetCount":$nextWeek,"firstWeek":false},""" +
             """"progress":{"countedCount":$counted,"achieved":${counted >= thisWeek}}}"""
+
+        fun historyResponse(data: String): Response<ApiResponseWeeklyWorkoutHistoryResponse> =
+            Response.success(
+                NetworkJson.decodeFromString<ApiResponseWeeklyWorkoutHistoryResponse>("""{"success":true,"data":$data,"error":null}"""),
+            )
 
         fun goalResponse(data: String): Response<ApiResponseWeeklyWorkoutGoalResponse> =
             Response.success(

@@ -16,7 +16,7 @@ fun WorkoutRecordDetailRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     GTheme {
-        GWorkoutRecordDetailScreen(
+        WorkoutRecordDetailScreen(
             uiState = uiState,
             modifier = modifier,
             onBack = onBack,

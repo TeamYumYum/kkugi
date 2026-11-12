@@ -3,6 +3,7 @@ package com.nyamnyam.feature.workout.data
 import com.nyamnyam.feature.workout.data.model.GoalProgress
 import com.nyamnyam.feature.workout.data.model.GoalWeek
 import com.nyamnyam.feature.workout.data.model.WeeklyGoal
+import com.nyamnyam.feature.workout.data.model.WeeklyGoalHistory
 import com.nyamnyam.feature.workout.data.model.WorkoutStreak
 import java.time.LocalDate
 
@@ -13,7 +14,9 @@ class FakeWeeklyWorkoutRepository(
     var streak: suspend () -> WorkoutStreak = { WorkoutStreak(0, null) },
     var last: WeeklyGoal? = null,
     var lastStreakValue: WorkoutStreak? = null,
+    var history: suspend () -> WeeklyGoalHistory = { WeeklyGoalHistory(THIS_MONDAY.plusDays(2), emptyList()) },
 ) : WeeklyWorkoutRepository {
+    var getHistoryCount = 0
     var getGoalCount = 0
     var getStreakCount = 0
     val putCounts = mutableListOf<Int>()
@@ -31,6 +34,11 @@ class FakeWeeklyWorkoutRepository(
     override suspend fun getStreak(): WorkoutStreak {
         getStreakCount++
         return streak()
+    }
+
+    override suspend fun getHistory(): WeeklyGoalHistory {
+        getHistoryCount++
+        return history()
     }
 
     override suspend fun lastGoal(): WeeklyGoal? = last

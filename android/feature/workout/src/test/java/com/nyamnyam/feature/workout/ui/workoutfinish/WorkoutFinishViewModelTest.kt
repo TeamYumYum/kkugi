@@ -12,6 +12,7 @@ import com.nyamnyam.feature.workout.data.FakeWeeklyGrowthService
 import com.nyamnyam.feature.workout.data.FakeWeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
+import com.nyamnyam.feature.workout.data.model.GoalHistoryWeek
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.Routine
 import com.nyamnyam.feature.workout.data.model.RoutineExercise
@@ -21,6 +22,7 @@ import com.nyamnyam.feature.workout.data.model.SessionSource
 import com.nyamnyam.feature.workout.data.model.SetStatus
 import com.nyamnyam.feature.workout.data.model.SetTarget
 import com.nyamnyam.feature.workout.data.model.SetValues
+import com.nyamnyam.feature.workout.data.model.WeeklyGoalHistory
 import com.nyamnyam.feature.workout.data.model.WeightType
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
@@ -48,6 +50,7 @@ import org.junit.Test
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 
 /**
  * 플랜 S15P31E101-102 T1-T6. 가짜 Repository만 넘기므로 네트워크 대역이 없다. 운동 시간은 저장된 두 시각으로만 계산하므로 시계를 받지 않는다(플랜 결정 2).
@@ -80,6 +83,31 @@ class WorkoutFinishViewModelTest {
                 vm.uiState.value.result!!
                     .newRecords,
             )
+        }
+
+    /** 플랜 S15P31E101-644 T11. 화면이 보이면 판정 이력을 한 번 받아 주 표시를 내고, 실패하면 주 표시가 없으며 다시 보일 때 다시 받는다 */
+    @Test
+    fun `이력을_받아_주_표시를_내고_실패하면_비운다`() =
+        runTest {
+            sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.PENDING_UPLOAD))
+            weekly.history = { WeeklyGoalHistory(LocalDate.parse("2026-10-28"), listOf(GoalHistoryWeek(LAST_MONDAY, true, 3))) }
+
+            val vm = viewModel(ID)
+            vm.onStop()
+            vm.onStart()
+
+            val weeks = vm.uiState.value.weeks!!
+            assertEquals(5, weeks.size)
+            assertEquals(FinishWeekState.DONE, weeks[3].state)
+            assertEquals(FinishWeekState.CURRENT, weeks[4].state)
+            assertEquals(1, weekly.getHistoryCount)
+
+            val failing = FakeWeeklyWorkoutRepository(history = { throw ApiException(null, ApiException.NETWORK, "offline") })
+            val offline = viewModel(ID, failing)
+            assertNull(offline.uiState.value.weeks)
+            offline.onStop()
+            offline.onStart()
+            assertEquals(2, failing.getHistoryCount)
         }
 
     @Test

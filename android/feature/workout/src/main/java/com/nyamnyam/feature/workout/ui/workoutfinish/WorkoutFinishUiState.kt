@@ -6,6 +6,7 @@ import com.nyamnyam.feature.workout.data.model.WeeklyGoal
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 
 /**
  * [WorkoutFinishScreen]이 그리는 불변 상태. 로딩이 끝났는데 [result]가 null이면 세션을 찾을 수 없다(플랜 결정 8).
@@ -15,7 +16,20 @@ data class WorkoutFinishUiState(
     val result: FinishResult? = null,
     val streak: FinishStreak? = null,
     val routineApply: RoutineApply = RoutineApply(),
+    val weeks: List<FinishWeek>? = null,
 )
+
+/**
+ * 완료 화면의 주 표시 하나(시안 W8, 플랜 S15P31E101-644 결정 2). 판정 이력의 마지막 5주이고 마지막이 이번 주다.
+ * 이력을 받지 못했으면 [WorkoutFinishUiState.weeks]가 null이고 줄을 그리지 않는다
+ */
+data class FinishWeek(
+    val weekStartDate: LocalDate,
+    val state: FinishWeekState,
+)
+
+/** DONE 판정이 달성인 지난 주, MISSED 판정이 미달성인 지난 주, NONE 판정이 없는 지난 주(빈 원), CURRENT 이번 주 */
+enum class FinishWeekState { DONE, MISSED, NONE, CURRENT }
 
 /**
  * "루틴에 반영하기"(D51, S15P31E101-491 결정 7-10). [visible]은 루틴으로 시작했고 완료 세트가 있으며 루틴이 삭제되지 않았을 때다.

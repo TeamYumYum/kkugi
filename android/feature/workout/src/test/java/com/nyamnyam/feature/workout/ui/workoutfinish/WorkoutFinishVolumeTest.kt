@@ -34,7 +34,8 @@ class WorkoutFinishVolumeTest {
         show(result)
         composeRule.onNodeWithText("총 볼륨", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("5,220kg", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("무게 운동 기준 · 맨몸·시간 종목 제외", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        // 시안 W8의 수치 칸에는 안내 줄이 없다. 기준은 보조기술 설명으로 남긴다(플랜 S15P31E101-644 결정 3)
+        composeRule.onNodeWithText("무게 운동 기준 · 맨몸·시간 종목 제외", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("총 볼륨 5,220kg. 무게 운동 기준, 맨몸과 시간 종목 제외").assertExists()
     }
 
@@ -47,7 +48,7 @@ class WorkoutFinishVolumeTest {
 
     private fun show(result: FinishResult) {
         composeRule.setContent {
-            GTheme { GWorkoutFinishScreen(WorkoutFinishUiState(isLoading = false, result = result), onDone = {}) }
+            GTheme { WorkoutFinishScreen(WorkoutFinishUiState(isLoading = false, result = result), onDone = {}) }
         }
     }
 

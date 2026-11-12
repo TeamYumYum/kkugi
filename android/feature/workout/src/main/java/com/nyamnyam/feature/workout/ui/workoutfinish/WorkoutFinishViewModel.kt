@@ -11,6 +11,7 @@ import com.nyamnyam.feature.workout.data.model.Routine
 import com.nyamnyam.feature.workout.data.model.RoutineDraft
 import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.SetStatus
+import com.nyamnyam.feature.workout.data.model.WeeklyGoalHistory
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import com.nyamnyam.feature.workout.data.model.applyRecord
@@ -18,6 +19,7 @@ import com.nyamnyam.feature.workout.data.model.toDraft
 import com.nyamnyam.feature.workout.data.model.totalVolumeKg
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,7 +36,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
+import java.time.DayOfWeek
 import java.time.Duration
+import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 
 /**
@@ -64,6 +68,10 @@ class WorkoutFinishViewModel
         /** 루틴 반영 진행. [ApplyRun.pending]은 덮어쓰기 확인을 기다리는 새로 받은 루틴이다 */
         private val apply = MutableStateFlow(ApplyRun())
 
+        /** 주 표시용 판정 이력(플랜 S15P31E101-644 결정 2). 받기 전이거나 실패하면 null이다 */
+        private val history = MutableStateFlow<WeeklyGoalHistory?>(null)
+        private var historyJob: Job? = null
+
         val uiState: StateFlow<WorkoutFinishUiState> =
             session
                 .map { WorkoutFinishUiState(isLoading = false, result = it?.toResult()) }
@@ -74,7 +82,9 @@ class WorkoutFinishViewModel
                     val matched = streak?.takeIf { it.first == state.result?.uploadState }?.second
                     state.copy(streak = (matched ?: previous.streak).takeIf { state.result != null })
                 }.combine(apply) { state, run -> state.copy(routineApply = run.toUi(state.result)) }
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), WorkoutFinishUiState())
+                .combine(history) { state, history ->
+                    state.copy(weeks = history?.takeIf { state.result != null }?.toFinishWeeks())
+                }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), WorkoutFinishUiState())
 
         /** 화면이 보이는 동안(STARTED 이상)만 스트릭을 조회한다. Route가 생명주기에 맞춰 바꾼다(리뷰 F4) */
         private val visible = MutableStateFlow(false)
@@ -93,6 +103,7 @@ class WorkoutFinishViewModel
 
         fun onStart() {
             visible.value = true
+            loadHistory()
         }
 
         fun onStop() {
@@ -178,6 +189,22 @@ class WorkoutFinishViewModel
             }
         }
 
+        /** 이력은 이번 기록의 전송과 관계없는 지난 주 판정이라 한 번만 받는다. 실패하면 다음에 보일 때 다시 받는다 */
+        private fun loadHistory() {
+            if (history.value != null || historyJob?.isActive == true) return
+            historyJob =
+                viewModelScope.launch {
+                    history.value =
+                        try {
+                            weeklyRepository.getHistory()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            null
+                        }
+                }
+        }
+
         private suspend fun updateStreak(state: WorkoutSessionState) {
             when (state) {
                 // 이미 확인한 서버 값을 보이고 있으면 다시 부르지 않는다. 대기·반영 중이면 복귀 때 다시 조회한다
@@ -245,6 +272,26 @@ internal fun WorkoutSession.toResult(): FinishResult? {
         newRecords = newRecords,
     )
 }
+
+/** 판정 이력의 마지막 [FINISH_WEEKS]주. 응답의 `to`가 든 주가 이번 주이고, 달성·미달성 판정이 있으면 그대로 쓰고 판정이 없는 주는 판정 없음이다(결정 2, 리뷰 R2 F6) */
+internal fun WeeklyGoalHistory.toFinishWeeks(): List<FinishWeek> {
+    val current = to.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val judged = weeks.filter { it.achieved != null }.associate { it.weekStartDate to it.achieved }
+    return (FINISH_WEEKS - 1 downTo 0).map { back ->
+        val start = current.minusWeeks(back.toLong())
+        val state =
+            when {
+                back == 0 -> FinishWeekState.CURRENT
+                judged[start] == true -> FinishWeekState.DONE
+                judged[start] == false -> FinishWeekState.MISSED
+                else -> FinishWeekState.NONE
+            }
+        FinishWeek(start, state)
+    }
+}
+
+/** 시안 W8의 주 표시 개수 */
+private const val FINISH_WEEKS = 5
 
 /** 루틴 반영의 VM 안 상태. 화면에는 [toUi]로 바꿔 보인다 */
 private data class ApplyRun(

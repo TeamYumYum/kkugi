@@ -49,8 +49,17 @@ class FakeRecordWorkoutService : WorkoutService by FakeRoutineWorkoutService() {
             endedAt: String,
             routineName: String? = null,
             startedAt: String = "2026-10-20T10:00:00+09:00",
+            exerciseCount: Int = 1,
+            newRecordExercises: String = "",
         ) = """{"id":$id,"clientUuid":"$clientUuid","routineId":${if (routineName == null) "null" else "1"},""" +
             """"routineName":${routineName?.let { "\"$it\"" } ?: "null"},"scheduledDate":null,""" +
-            """"startedAt":"$startedAt","endedAt":"$endedAt","exerciseCount":1,"newRecordExercises":[]}"""
+            """"startedAt":"$startedAt","endedAt":"$endedAt","exerciseCount":$exerciseCount,""" +
+            """"newRecordExercises":[$newRecordExercises]}"""
+
+        /** `newRecordExercises` 항목 하나 */
+        fun newRecordExerciseJson(
+            exerciseId: Long,
+            exerciseName: String,
+        ) = """{"exerciseId":$exerciseId,"exerciseName":"$exerciseName","reps":8,"weightKg":82.5}"""
     }
 }

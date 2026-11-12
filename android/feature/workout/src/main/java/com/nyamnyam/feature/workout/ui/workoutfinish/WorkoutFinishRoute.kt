@@ -27,7 +27,7 @@ fun WorkoutFinishRoute(
         onStopOrDispose { viewModel.onStop() }
     }
     GTheme {
-        GWorkoutFinishScreen(
+        WorkoutFinishScreen(
             uiState = uiState,
             onDone = onDone,
             modifier = modifier,

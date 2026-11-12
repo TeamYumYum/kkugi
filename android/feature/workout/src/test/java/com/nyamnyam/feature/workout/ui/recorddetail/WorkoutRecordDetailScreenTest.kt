@@ -1,15 +1,20 @@
 package com.nyamnyam.feature.workout.ui.recorddetail
 
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.SavedStateHandle
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.generated.model.PersonalRecordListResponse
@@ -19,6 +24,10 @@ import com.nyamnyam.feature.workout.data.FakeWorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.PersonalRecordRepository
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.SessionExercise
+import com.nyamnyam.feature.workout.data.model.SessionSet
+import com.nyamnyam.feature.workout.data.model.SessionSource
+import com.nyamnyam.feature.workout.data.model.SetStatus
+import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WeightType
 import com.nyamnyam.feature.workout.data.model.WorkoutRecordDetail
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
@@ -39,9 +48,10 @@ import org.robolectric.RobolectricTestRunner
 import java.math.BigDecimal
 import java.time.Instant
 
+/** 횟수별 최고 기록 시트와 플랜 S15P31E101-644 T17-T19(시안 W9) */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-class GWorkoutRecordDetailScreenTest {
+class WorkoutRecordDetailScreenTest {
     @get:Rule val composeRule = createComposeRule()
     private val records =
         listOf(
@@ -171,6 +181,94 @@ class GWorkoutRecordDetailScreenTest {
         composeRule.onNodeWithText("600kg", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
     }
 
+    /** 플랜 S15P31E101-644 T17. 머리에 "10월 27일 화요일 · 오후 7:02 – 7:54"와 루틴 이름, 수치 칸은 시간·볼륨뿐이다 */
+    @Test
+    fun headerShowsDateTimeRangeAndRoutine() {
+        showState(pushDay())
+
+        composeRule.onNodeWithText("10월 27일 화요일 · 오후 7:02 – 7:54").assertIsDisplayed()
+        composeRule.onNodeWithText("푸시 데이").assertIsDisplayed()
+        composeRule.onNodeWithText("52분", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("8,250kg", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onAllNodesWithText("kcal", substring = true, useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("서버 저장 완료", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    /** T18. 값이 다른 세트가 있는 종목은 세트·무게·횟수 표, 모든 세트가 같은 종목은 한 줄 요약이다 */
+    @Test
+    fun uniformSetsCollapseAndVariedSetsShowTable() {
+        showState(pushDay())
+
+        // 표의 줄은 보조기술이 "세트, 무게, 횟수" 한 문장으로 읽는다
+        composeRule.onNodeWithContentDescription("1세트, 82.5kg, 8회").assertExists()
+        composeRule.onNodeWithContentDescription("5세트, 80kg, 8회").assertExists()
+        composeRule.onAllNodesWithText("82.5kg × 8 · 5세트", useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("숄더 프레스"))
+        composeRule.onNodeWithText("30kg × 10 · 3세트", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    /** T19. 새 PR을 세운 종목에만 "새 기록"이 붙고, 계획 보기에는 붙지 않는다 */
+    @Test
+    fun newRecordBadgeOnlyOnPrExercise() {
+        showState(pushDay())
+
+        composeRule.onAllNodesWithText("새 기록", useUnmergedTree = true).assertCountEquals(1)
+        val bench =
+            composeRule
+                .onNodeWithText("벤치프레스", useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .positionInRoot.y
+        val badge =
+            composeRule
+                .onNodeWithText("새 기록", useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .positionInRoot.y
+        assertTrue(kotlin.math.abs(bench - badge) < 40f)
+
+        showPlan.value = true
+        composeRule.onAllNodesWithText("새 기록", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    private val showPlan = mutableStateOf(false)
+
+    private fun showState(state: WorkoutRecordDetailUiState) {
+        composeRule.setContent { GTheme { WorkoutRecordDetailScreen(state.copy(showPlan = showPlan.value)) } }
+    }
+
+    private fun pushDay(): WorkoutRecordDetailUiState {
+        val bench =
+            SessionExercise(
+                1,
+                1,
+                42,
+                "벤치프레스",
+                RecordType.WEIGHT_REPS,
+                WeightType.EXTERNAL,
+                90,
+                false,
+                listOf("82.5", "82.5", "82.5", "82.5", "80").mapIndexed { index, kg -> done(index + 1, kg, 8) },
+            )
+        val shoulder =
+            SessionExercise(2, 2, 7, "숄더 프레스", RecordType.WEIGHT_REPS, WeightType.EXTERNAL, 90, false, (1..3).map { done(it, "30", 10) })
+        val pushSession =
+            WorkoutSession(
+                clientId = "push",
+                startedAt = Instant.parse("2026-10-27T10:02:00Z"),
+                source = SessionSource(1, "푸시 데이"),
+                startExercises = listOf(bench, shoulder),
+                performedExercises = listOf(bench, shoulder),
+                state = WorkoutSessionState.SAVED,
+                endedAt = Instant.parse("2026-10-27T10:54:00Z"),
+            )
+        return WorkoutRecordDetailUiState(isLoading = false, session = pushSession, totalVolumeKg = 8250, newRecordExerciseIds = setOf(42L))
+    }
+
+    private fun done(
+        setNo: Int,
+        kg: String,
+        reps: Int,
+    ) = SessionSet(setNo, setNo, SetValues(BigDecimal(kg), reps), SetValues(BigDecimal(kg), reps), SetStatus.COMPLETED, Instant.EPOCH)
+
     private fun showRecords(records: List<PersonalRecordResponse>) {
         show(PersonalRecordRepository { PersonalRecordListResponse(it, "벤치프레스", records) })
         composeRule.onNodeWithText("벤치프레스").performScrollTo().performClick()
@@ -185,7 +283,7 @@ class GWorkoutRecordDetailScreenTest {
             )
         composeRule.setContent {
             GTheme {
-                GWorkoutRecordDetailScreen(
+                WorkoutRecordDetailScreen(
                     vm.uiState.collectAsState().value,
                     onExerciseClick = vm::onExerciseClick,
                     onPersonalRecordsDismiss = vm::onPersonalRecordsDismiss,

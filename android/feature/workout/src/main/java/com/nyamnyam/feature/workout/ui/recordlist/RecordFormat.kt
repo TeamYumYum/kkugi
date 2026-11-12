@@ -20,6 +20,12 @@ private val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
 private val DATE_TIME = DateTimeFormatter.ofPattern("M월 d일 (E) HH:mm", Locale.KOREAN)
 private val DATE = DateTimeFormatter.ofPattern("M월 d일 (E)", Locale.KOREAN)
 private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.KOREAN)
+private val MONTH_DAY = DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN)
+private val DAY = DateTimeFormatter.ofPattern("d일", Locale.KOREAN)
+private val FULL_DATE = DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KOREAN)
+private val AMPM_TIME = DateTimeFormatter.ofPattern("a h:mm", Locale.KOREAN)
+private val CLOCK = DateTimeFormatter.ofPattern("h:mm", Locale.KOREAN)
+private const val NOON = 12
 
 internal fun Instant.recordDateTime(): String = DATE_TIME.format(atZone(SEOUL))
 
@@ -40,6 +46,39 @@ internal fun recordPerformedEnd(
     } else {
         endedAt.recordDateTime()
     }
+
+/** 보조기술용 "10월 26일" */
+internal fun LocalDate.recordMonthDay(): String = MONTH_DAY.format(this)
+
+/** 주 머리의 날짜 범위. 같은 달이면 "10월 19일 ~ 25일", 달이 바뀌면 "10월 26일 ~ 11월 1일"이다(시안 W10) */
+internal fun recordWeekRange(
+    start: LocalDate,
+    end: LocalDate,
+): String =
+    if (start.month == end.month) {
+        "${MONTH_DAY.format(start)} ~ ${DAY.format(end)}"
+    } else {
+        "${MONTH_DAY.format(start)} ~ ${MONTH_DAY.format(end)}"
+    }
+
+/**
+ * 기록 상세 머리의 수행 시각(시안 W9). "10월 27일 화요일 · 오후 7:02 – 7:54"이다.
+ * 끝 시각은 오전·오후가 같으면 시각만, 다르면 오전·오후를 붙이고, 자정을 넘기면 날짜까지 쓴다(REQ-WORKOUT-28)
+ */
+internal fun recordDetailPerformed(
+    startedAt: Instant,
+    endedAt: Instant,
+): String {
+    val start = startedAt.atZone(SEOUL)
+    val end = endedAt.atZone(SEOUL)
+    val endText =
+        when {
+            start.toLocalDate() != end.toLocalDate() -> "${MONTH_DAY.format(end)} ${AMPM_TIME.format(end)}"
+            (start.hour < NOON) == (end.hour < NOON) -> CLOCK.format(end)
+            else -> AMPM_TIME.format(end)
+        }
+    return "${FULL_DATE.format(start)} · ${AMPM_TIME.format(start)} – $endText"
+}
 
 /** 운동 시간. 1시간 미만 "N분", 이상 "N시간 M분", 0분이면 "N시간" */
 @Composable
