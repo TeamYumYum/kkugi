@@ -5,6 +5,7 @@ import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
 import com.ssafy.kkugi.domain.meal.application.MealQueryService;
 import com.ssafy.kkugi.domain.workout.application.WorkoutRecordQueryService;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -50,10 +51,17 @@ public class BadgeAwarder {
      * @return 지금 줄 수 있는 뱃지. 없으면 빈 목록
      */
     public List<Badge> eligible(Long memberId) {
-        List<Badge> pending = store.pending(memberId);
+        List<Badge> pending = new ArrayList<>(store.pending(memberId));
+        List<Badge> pendingVolume = store.pendingByConditionKind(memberId, "VOLUME_KG");
+        List<Badge> pendingProtein = store.pendingByConditionKind(memberId, "PROTEIN_G");
+        pending.addAll(pendingVolume);
+        pending.addAll(pendingProtein);
         if (pending.isEmpty()) {
             return List.of();
         }
+        long totalVolumeKg = pendingVolume.isEmpty() ? 0 : workouts.totalVolumeKg(memberId);
+        BigDecimal totalProteinG =
+                pendingProtein.isEmpty() ? BigDecimal.ZERO : meals.totalProteinG(memberId);
         LocalDate to = today.get();
         // 성장 기록이 없는 회원도 어제까지의 첫 기록을 받아야 한다. 오늘로 좁히면 어제 남긴 기록을 영영 못 본다(리뷰 R1 F2 · R2 F2)
         LocalDate startedOn =
@@ -66,12 +74,19 @@ public class BadgeAwarder {
         List<Badge> eligible = new ArrayList<>();
         for (Badge badge : pending) {
             boolean met =
-                    switch (badge.getCategory()) {
-                        case "DIET" ->
-                                meals.dailyNutritionTotals(memberId, from, to).stream()
-                                        .anyMatch(day -> day.mealCount() > 0);
-                        case "WORKOUT" -> !workouts.list(memberId, from, to).isEmpty();
-                        default -> false;
+                    switch (badge.getConditionKind()) {
+                        case "VOLUME_KG" -> totalVolumeKg >= badge.getThreshold();
+                        case "PROTEIN_G" ->
+                                totalProteinG.compareTo(BigDecimal.valueOf(badge.getThreshold()))
+                                        >= 0;
+                        default ->
+                                switch (badge.getCategory()) {
+                                    case "DIET" ->
+                                            meals.dailyNutritionTotals(memberId, from, to).stream()
+                                                    .anyMatch(day -> day.mealCount() > 0);
+                                    case "WORKOUT" -> !workouts.list(memberId, from, to).isEmpty();
+                                    default -> false;
+                                };
                     };
             if (met) {
                 eligible.add(badge);

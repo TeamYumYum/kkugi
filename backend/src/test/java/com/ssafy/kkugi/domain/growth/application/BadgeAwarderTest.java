@@ -81,8 +81,9 @@ class BadgeAwarderTest {
         jdbc.update("DELETE FROM member WHERE id = ?", MEMBER);
         jdbc.update(
                 "DELETE FROM member_badge WHERE badge_id IN (SELECT id FROM badge WHERE"
-                        + " condition_kind IN ('FIRST_RECORD', 'PR_COUNT'))");
-        jdbc.update("DELETE FROM badge WHERE condition_kind IN ('FIRST_RECORD', 'PR_COUNT')");
+                        + " condition_kind IN ('FIRST_RECORD', 'PR_COUNT', 'VOLUME_KG', 'PROTEIN_G'))");
+        jdbc.update(
+                "DELETE FROM badge WHERE condition_kind IN ('FIRST_RECORD', 'PR_COUNT', 'VOLUME_KG', 'PROTEIN_G')");
     }
 
     @Test
@@ -294,6 +295,135 @@ class BadgeAwarderTest {
         awarder.awardIfEligible(MEMBER);
 
         verify(workouts, never()).personalRecordCount(MEMBER);
+    }
+
+    @Test
+    void 누적_볼륨이_임계값에_이르면_지급한다() {
+        seedCumulativeBadges();
+        given(workouts.totalVolumeKg(MEMBER)).willReturn(5000L);
+        given(meals.totalProteinG(MEMBER)).willReturn(BigDecimal.ZERO);
+
+        assertThat(awarder.awardIfEligible(MEMBER))
+                .extracting(GrowthBadge::name)
+                .containsExactlyInAnyOrder("기린 한 마리", "코끼리 한 마리");
+        verify(workouts).totalVolumeKg(MEMBER);
+    }
+
+    @Test
+    void 누적_볼륨이_모자라면_지급하지_않는다() {
+        seedCumulativeBadges();
+        given(workouts.totalVolumeKg(MEMBER)).willReturn(900L);
+        given(meals.totalProteinG(MEMBER)).willReturn(BigDecimal.ZERO);
+
+        assertThat(awarder.awardIfEligible(MEMBER)).isEmpty();
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).isEmpty();
+    }
+
+    @Test
+    void 누적_단백질이_임계값에_이르면_지급한다() {
+        seedCumulativeBadges();
+        given(meals.totalProteinG(MEMBER)).willReturn(new BigDecimal("3000"));
+
+        assertThat(awarder.awardIfEligible(MEMBER))
+                .extracting(GrowthBadge::name)
+                .containsExactlyInAnyOrder("첫 닭가슴살", "닭가슴살 러버");
+        verify(meals).totalProteinG(MEMBER);
+    }
+
+    @Test
+    void 누적_단백질이_모자라면_지급하지_않는다() {
+        seedCumulativeBadges();
+        given(meals.totalProteinG(MEMBER)).willReturn(new BigDecimal("400"));
+
+        assertThat(awarder.awardIfEligible(MEMBER)).isEmpty();
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).isEmpty();
+    }
+
+    @Test
+    void 이미_받은_누적_뱃지는_다시_주지_않는다() {
+        seedCumulativeBadges();
+        given(meals.totalProteinG(MEMBER)).willReturn(BigDecimal.ZERO);
+        given(workouts.totalVolumeKg(MEMBER)).willReturn(1000L);
+        assertThat(awarder.awardIfEligible(MEMBER))
+                .extracting(GrowthBadge::name)
+                .containsExactly("기린 한 마리");
+        given(workouts.totalVolumeKg(MEMBER)).willReturn(5000L);
+
+        assertThat(awarder.awardIfEligible(MEMBER))
+                .extracting(GrowthBadge::name)
+                .containsExactly("코끼리 한 마리");
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).hasSize(2);
+    }
+
+    @Test
+    void 볼륨_뱃지가_모두_지급됐으면_볼륨_합계를_읽지_않는다() {
+        seedCumulativeBadges();
+        given(meals.totalProteinG(MEMBER)).willReturn(BigDecimal.ZERO);
+        given(workouts.totalVolumeKg(MEMBER)).willReturn(500000L);
+        assertThat(awarder.awardIfEligible(MEMBER)).hasSize(4);
+        clearInvocations(workouts, meals);
+        given(meals.totalProteinG(MEMBER)).willReturn(new BigDecimal("3000"));
+
+        assertThat(awarder.awardIfEligible(MEMBER)).hasSize(2);
+        verify(workouts, never()).totalVolumeKg(MEMBER);
+        verify(meals).totalProteinG(MEMBER);
+    }
+
+    @Test
+    void 단백질_뱃지가_모두_지급됐으면_단백질_합계를_읽지_않는다() {
+        seedCumulativeBadges();
+        given(meals.totalProteinG(MEMBER)).willReturn(new BigDecimal("50000"));
+        assertThat(awarder.awardIfEligible(MEMBER)).hasSize(4);
+        clearInvocations(workouts, meals);
+        given(workouts.totalVolumeKg(MEMBER)).willReturn(5000L);
+
+        assertThat(awarder.awardIfEligible(MEMBER)).hasSize(2);
+        verify(meals, never()).totalProteinG(MEMBER);
+        verify(workouts).totalVolumeKg(MEMBER);
+    }
+
+    @Test
+    void 누적_뱃지의_유일_제약_경합도_새로_받은_목록에_넣지_않는다() {
+        seedCumulativeBadges();
+        Badge first =
+                badges.findAllByCategoryAndConditionKindOrderByThresholdAsc("WORKOUT", "VOLUME_KG")
+                        .getFirst();
+        doReturn(List.of(first)).when(store).pendingByConditionKind(MEMBER, "VOLUME_KG");
+        given(workouts.totalVolumeKg(MEMBER)).willReturn(1000L);
+        given(meals.totalProteinG(MEMBER)).willReturn(BigDecimal.ZERO);
+        assertThat(awarder.awardIfEligible(MEMBER)).hasSize(1);
+
+        assertThat(awarder.awardIfEligible(MEMBER)).isEmpty();
+        verify(store).exists(MEMBER, first.getId());
+        assertThat(earned.findAllByMemberIdOrderByIdAsc(MEMBER)).hasSize(1);
+    }
+
+    private void seedCumulativeBadges() {
+        seedCumulativeKind(
+                "WORKOUT",
+                "VOLUME_KG",
+                new int[] {1000, 5000, 50000, 500000},
+                List.of("기린 한 마리", "코끼리 한 마리", "비행기 한 대", "빌딩 한 채"));
+        seedCumulativeKind(
+                "DIET",
+                "PROTEIN_G",
+                new int[] {500, 3000, 15000, 50000},
+                List.of("첫 닭가슴살", "닭가슴살 러버", "닭가슴살 장인", "닭가슴살 농장주"));
+    }
+
+    private void seedCumulativeKind(
+            String category, String kind, int[] thresholds, List<String> names) {
+        for (int i = 0; i < thresholds.length; i++) {
+            String prefix = kind.equals("VOLUME_KG") ? "WORKOUT_VOLUME_" : "DIET_PROTEIN_";
+            jdbc.update(
+                    "INSERT INTO badge (code, name, description, category, condition_kind, threshold, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                    prefix + thresholds[i],
+                    names.get(i),
+                    names.get(i),
+                    category,
+                    kind,
+                    thresholds[i]);
+        }
     }
 
     private void seedPrBadges() {

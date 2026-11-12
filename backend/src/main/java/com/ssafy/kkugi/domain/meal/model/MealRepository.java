@@ -14,6 +14,11 @@ import org.springframework.data.repository.query.Param;
 /** 식사 기록 저장소. 쓰는 메서드만 연다. */
 public interface MealRepository extends Repository<Meal, Long> {
 
+    /** 본인의 지우지 않은 모든 식사를 항목과 함께 읽는다. 누적 영양 합계에 쓴다. */
+    @EntityGraph(attributePaths = "items")
+    @Query("select m from Meal m where m.memberId = :memberId and m.deletedAt is null")
+    List<Meal> findActiveByMemberId(@Param("memberId") long memberId);
+
     Meal save(Meal meal);
 
     /** 쓰기 트랜잭션 안에서 유일 제약과 낙관적 잠금의 실패를 바로 드러낸다. */

@@ -54,13 +54,13 @@ public class MemberBadge {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    /** 첫 기록과 PR은 스트릭 달성과 무관하므로 스트릭 근거를 0으로 남긴다. */
+    /** 첫 기록·PR·누적 성과는 스트릭 달성과 무관하므로 스트릭 근거를 0으로 남긴다. */
     public static MemberBadge award(Long memberId, Badge badge, LocalDateTime earnedAt) {
         if (memberId == null
                 || memberId <= 0
                 || badge == null
                 || earnedAt == null
-                || !(isFirstRecord(badge) || isPersonalRecord(badge))) {
+                || !(isFirstRecord(badge) || isPersonalRecord(badge) || isCumulative(badge))) {
             throw new IllegalArgumentException("Invalid badge evidence");
         }
         MemberBadge earned = new MemberBadge();
@@ -81,6 +81,14 @@ public class MemberBadge {
         return "PR_COUNT".equals(badge.getConditionKind())
                 && "WORKOUT".equals(badge.getCategory())
                 && badge.getThreshold() > 0;
+    }
+
+    private static boolean isCumulative(Badge badge) {
+        return badge.getThreshold() > 0
+                && (("VOLUME_KG".equals(badge.getConditionKind())
+                                && "WORKOUT".equals(badge.getCategory()))
+                        || ("PROTEIN_G".equals(badge.getConditionKind())
+                                && "DIET".equals(badge.getCategory())));
     }
 
     /**

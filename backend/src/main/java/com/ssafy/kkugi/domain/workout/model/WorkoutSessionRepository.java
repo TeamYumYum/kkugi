@@ -1,6 +1,7 @@
 package com.ssafy.kkugi.domain.workout.model;
 
 import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -11,6 +12,17 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, Long> {
+    /** 본인의 삭제되지 않은 수행 기록에서 완료 세트의 볼륨을 기록별로 합산한다. */
+    @Query(
+            "select sum(st.weightKg * st.reps)"
+                    + " from WorkoutRecordSet st join st.exercise e join e.record r join r.session s"
+                    + " where s.memberId = :memberId and s.deletedAt is null"
+                    + " and e.composition = com.ssafy.kkugi.domain.workout.model.WorkoutRecordComposition.PERFORMED"
+                    + " and st.status = com.ssafy.kkugi.domain.workout.model.WorkoutRecordSetStatus.COMPLETED"
+                    + " and st.weightKg is not null and st.reps is not null"
+                    + " group by r.id")
+    List<BigDecimal> findOwnedVolumeTotals(@Param("memberId") Long memberId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from WorkoutSession s where s.clientUuid = :uuid")
     Optional<WorkoutSession> findLockedByClientUuid(@Param("uuid") String uuid);

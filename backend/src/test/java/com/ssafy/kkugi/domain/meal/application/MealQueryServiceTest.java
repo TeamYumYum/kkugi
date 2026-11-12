@@ -309,6 +309,21 @@ class MealQueryServiceTest {
         assertThat(service.hasMealEatenAtOrAfter(MEMBER_ID, at(17, 0))).isFalse();
     }
 
+    @Test
+    void 저장한_식사의_단백질을_합산한다() {
+        save(at(8, 0), food("100", "5.34"), MealItem.unlisted("목록 밖 음식"));
+        save(DAY.minusYears(2).atTime(12, 0), food("100", "0.84"));
+        markDeleted(save(at(13, 0), food("100", "50")));
+
+        assertThat(service.totalProteinG(MEMBER_ID)).isEqualByComparingTo("6.1");
+        assertThat(service.totalProteinG(MEMBER_ID + 1)).isZero();
+    }
+
+    @Test
+    void 식사가_없으면_단백질이_0이다() {
+        assertThat(service.totalProteinG(MEMBER_ID)).isZero();
+    }
+
     private void markDeleted(Meal meal) {
         new TransactionTemplate(transactionManager)
                 .executeWithoutResult(

@@ -360,6 +360,107 @@ class WorkoutRecordQueryServiceTest {
         assertThat(records.records()).isEmpty();
     }
 
+    @Test
+    void 완료하지_않은_세트는_볼륨에_넣지_않는다() {
+        LocalDateTime at = DAY.atTime(10, 0);
+        storeRaw(
+                OWNER,
+                at,
+                List.of(),
+                List.of(
+                        exerciseData(
+                                1,
+                                null,
+                                true,
+                                sets(
+                                        at,
+                                        WorkoutRecordSetStatus.COMPLETED,
+                                        WorkoutRecordSetStatus.SKIPPED))));
+
+        assertThat(queries.totalVolumeKg(OWNER)).isEqualTo(400L);
+        assertThat(queries.totalVolumeKg(OWNER + 1)).isZero();
+    }
+
+    @Test
+    void 무게가_없는_세트는_볼륨에_넣지_않는다() {
+        LocalDateTime at = DAY.atTime(10, 0);
+        var bodyweight = new WorkoutRecordValues(null, 10, null);
+        var timed = new WorkoutRecordValues(null, null, 60);
+        var performed =
+                List.of(
+                        new WorkoutRecordData.ExerciseData(
+                                1,
+                                null,
+                                exerciseId,
+                                "맨몸",
+                                ExerciseRecordType.REPS,
+                                ExerciseWeightType.NONE,
+                                90,
+                                false,
+                                List.of(
+                                        new WorkoutRecordData.SetData(
+                                                1,
+                                                null,
+                                                bodyweight,
+                                                bodyweight,
+                                                WorkoutRecordSetStatus.COMPLETED,
+                                                at))),
+                        new WorkoutRecordData.ExerciseData(
+                                2,
+                                null,
+                                exerciseId,
+                                "시간",
+                                ExerciseRecordType.DURATION,
+                                ExerciseWeightType.NONE,
+                                90,
+                                false,
+                                List.of(
+                                        new WorkoutRecordData.SetData(
+                                                1,
+                                                null,
+                                                timed,
+                                                timed,
+                                                WorkoutRecordSetStatus.COMPLETED,
+                                                at))));
+        var data = new WorkoutRecordData(null, null, null, null, at, at, List.of(), performed);
+        sessions.store(OWNER, UUID.randomUUID(), data);
+
+        assertThat(queries.totalVolumeKg(OWNER)).isEqualTo(data.totalVolumeKg()).isZero();
+    }
+
+    @Test
+    void 기록이_없으면_볼륨이_0이다() {
+        assertThat(queries.totalVolumeKg(OWNER)).isZero();
+    }
+
+    @Test
+    void 누적_볼륨은_화면의_기록별_반올림_합계와_같다() {
+        LocalDateTime at = DAY.atTime(10, 0);
+        var value = new WorkoutRecordValues(new BigDecimal("40.25"), 2, null);
+        var performed =
+                List.of(
+                        exerciseData(
+                                1,
+                                null,
+                                false,
+                                List.of(
+                                        new WorkoutRecordData.SetData(
+                                                1,
+                                                null,
+                                                value,
+                                                value,
+                                                WorkoutRecordSetStatus.COMPLETED,
+                                                at))));
+        var data = new WorkoutRecordData(null, null, null, null, at, at, List.of(), performed);
+        storeRaw(OWNER, at, List.of(exerciseData(1, null, false, pending(1))), performed);
+        assertThat(queries.totalVolumeKg(OWNER)).isEqualTo(data.totalVolumeKg()).isEqualTo(81L);
+        storeRaw(OWNER, at, List.of(), performed);
+        long deleted = storeRaw(OWNER, at, List.of(), performed);
+        jdbc.update("update workout_session set deleted_at = ? where id = ?", at, deleted);
+
+        assertThat(queries.totalVolumeKg(OWNER)).isEqualTo(2 * data.totalVolumeKg());
+    }
+
     private long storeRaw(
             long member,
             LocalDateTime end,

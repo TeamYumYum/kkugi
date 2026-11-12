@@ -16,6 +16,7 @@ import com.ssafy.kkugi.domain.workout.model.WorkoutSession;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSessionRepository;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -38,6 +39,16 @@ public class WorkoutRecordQueryService {
     private final WorkoutSessionRepository sessions;
     private final PersonalRecordRepository personalRecords;
     private final ExerciseRepository exercises;
+
+    /**
+     * Growth용 공개 조회다. 삭제되지 않은 완료 기록의 볼륨을 kg으로 돌려준다. 기록별 완료 세트의 무게와 횟수를 곱한다. 화면의 총 볼륨과 같도록 기록마다 정수로
+     * 반올림한 뒤 더한다.
+     */
+    public long totalVolumeKg(Long memberId) {
+        return sessions.findOwnedVolumeTotals(memberId).stream()
+                .map(volume -> volume.setScale(0, RoundingMode.HALF_UP).longValueExact())
+                .reduce(0L, Math::addExact);
+    }
 
     /** 종료 시각의 한국 날짜가 양 끝을 포함한 기간 안인 본인 기록(Q-WORKOUT-24). 기간이 366일을 넘으면 거절한다. */
     public List<WorkoutRecordSummary> list(Long memberId, LocalDate from, LocalDate to) {
