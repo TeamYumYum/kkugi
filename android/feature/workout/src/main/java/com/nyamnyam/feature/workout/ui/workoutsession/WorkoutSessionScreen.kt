@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nyamnyam.designsystem.component.KkugiSkeleton
@@ -158,9 +159,11 @@ fun WorkoutSessionScreen(
     val doneText =
         uiState.exerciseDone?.let { stringResource(R.string.session_exercise_done_toast, it.exerciseName, it.completedSets) }
     val onDoneShown by rememberUpdatedState(actions.onExerciseDoneShown)
+    // 종목을 마친 뒤 휴식이 시작됐으면 휴식 화면이 "N세트를 마쳤어요"를 휴식 내내 적으므로 짧은 알림은 띄우지 않는다(S15P31E101-663)
+    val restShowsDone = uiState.session?.rest?.let { finishedExercise(uiState.session, it) } != null
     LaunchedEffect(uiState.exerciseDone?.id) {
         if (doneText != null) {
-            toast.show(doneText)
+            if (!restShowsDone) toast.show(doneText)
             onDoneShown()
         }
     }
@@ -665,7 +668,8 @@ private fun CurrentSetCard(
 
 /**
  * 기록 방식에 맞는 휠 묶음(높이 104, 가운데 맞춤), 범위 밖 안내, 무게면 오른쪽 아래 칸 폭 단추(`.r2ft`).
- * 지금 세트 카드(W5′-1)와 고치기 창(W5′-2)이 같이 쓴다. 휠 가운데 숫자를 누르면 [onOpenKeypad]로 키패드를 연다
+ * 지금 세트 카드(W5′-1)와 고치기 창(W5′-2)이 같이 쓴다. 휠 가운데 숫자를 누르면 [onOpenKeypad]로 키패드를 연다.
+ * [stepOffset]은 칸 폭 단추를 오른쪽으로 미는 거리다. 카드는 안쪽 여백만큼 밀고, 시트는 다른 단추와 오른쪽 끝을 맞추려고 밀지 않는다
  */
 @Composable
 internal fun SetWheels(
@@ -676,6 +680,7 @@ internal fun SetWheels(
     onInput: (InputField, String) -> Unit,
     onWeightStep: (BigDecimal) -> Unit,
     onOpenKeypad: (InputField) -> Unit,
+    stepOffset: Dp = CARD_STEP_OFFSET,
 ) {
     val fields = exercise.recordType.fields()
     Row(
@@ -701,7 +706,7 @@ internal fun SetWheels(
                 selected = WEIGHT_STEPS.firstOrNull { it.compareTo(weightStep) == 0 } ?: DEFAULT_WEIGHT_STEP,
                 onSelect = onWeightStep,
                 label = { weightStepText(it) },
-                modifier = Modifier.offset(x = 8.dp),
+                modifier = Modifier.offset(x = stepOffset),
             )
         }
     }
@@ -1083,6 +1088,9 @@ private const val WHEEL_FONT_SIZE = 28f
 
 /** 휠 창 높이. `.r2 .inbox`의 104다. 위아래 이웃 값은 반쯤 잘리고 흐려진다(W5′-1 그림) */
 private val WHEEL_VIEWPORT = 104.dp
+
+/** 카드 안 칸 폭 단추를 오른쪽 여백 쪽으로 미는 거리(`.r2ft`) */
+private val CARD_STEP_OFFSET = 8.dp
 
 /** 휠 한 줄 높이(46). 가운데 줄을 눌렀는지 가릴 때 쓴다 */
 private val WHEEL_ITEM_HEIGHT = 46.dp

@@ -517,8 +517,14 @@ class WorkoutSessionViewModel internal constructor(
      * 다른 종목을 보던 중이었으면 새 세트로 진행 위치를 옮긴다. "세트 완료"가 보이지 않는 다른 종목의 세트를 완료하지 않게 하기 위해서다(S15P31E101-515)
      */
     fun onAddSet(exerciseOrder: Int) {
-        val session = _uiState.value.session ?: return
-        val added = session.addSet(exerciseOrder)
+        val state = _uiState.value
+        val session = state.session ?: return
+        // 마지막 세트를 휠로 고르는 중이면 그 값을 복사한다. 범위 밖 값이면 저장된 목표를 쓴다(S15P31E101-663)
+        val lastSet = session.exerciseAt(exerciseOrder)?.sets?.maxByOrNull { it.setNo }
+        val choosing =
+            state.position?.takeIf { it.exerciseOrder == exerciseOrder && it.setNo == lastSet?.setNo && state.canComplete }
+        val lastInput = choosing?.let { state.input.toValues(state.currentExercise?.recordType) }
+        val added = session.addSet(exerciseOrder, lastInput)
         if (added == session) return
         val newSet =
             added
@@ -568,11 +574,22 @@ class WorkoutSessionViewModel internal constructor(
         }
     }
 
-    /** 끝난 시각 고르기 창(W32)을 열거나 닫는다. 저장 중에는 열지 않는다 */
+    /**
+     * 끝난 시각 고르기 창(W32)을 열거나 닫는다. 저장 중에는 열지 않는다.
+     * 창의 "끝내기" 없이 닫으면 휠로 고르던 시각을 버리고 창을 열 때의 시각으로 되돌린다(S15P31E101-663)
+     */
     fun onEndTimePicker(open: Boolean) =
         _uiState.update { state ->
             val sheet = state.finishSheet ?: return@update state
-            if (open && state.busy) state else state.copy(finishSheet = sheet.copy(endTimePicker = open))
+            when {
+                open && state.busy -> state
+                open -> state.copy(finishSheet = sheet.copy(endTimePicker = true, pickerFrom = sheet.endedAt))
+                state.busy || sheet.pickerFrom == null -> state.copy(finishSheet = sheet.copy(endTimePicker = false))
+                else ->
+                    state.copy(
+                        finishSheet = sheet.copy(endTimePicker = false, endedAt = sheet.pickerFrom, pickerFrom = null, invalid = false),
+                    )
+            }
         }
 
     /**
@@ -611,7 +628,7 @@ class WorkoutSessionViewModel internal constructor(
             _uiState.update { it.copy(finishSheet = sheet.copy(invalid = true)) }
             return
         }
-        _uiState.update { it.copy(busy = true, finishSheet = sheet.copy(failed = false, endTimePicker = false)) }
+        _uiState.update { it.copy(busy = true, finishSheet = sheet.copy(failed = false, endTimePicker = false, pickerFrom = null)) }
         viewModelScope.launch {
             val done =
                 writeLock.withLock {

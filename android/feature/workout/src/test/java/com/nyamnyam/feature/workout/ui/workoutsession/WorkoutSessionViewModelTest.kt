@@ -958,6 +958,40 @@ class WorkoutSessionViewModelTest {
             assertEquals(listOf("active" to now.minusSeconds(180)), sessions.finished)
         }
 
+    /** 플랜 S15P31E101-663 T3. 끝난 시각 창(W32)을 "끝내기" 없이 닫으면 휠로 고르던 시각을 버리고 연 때의 시각으로 돌아간다 */
+    @Test
+    fun endTimePickerDismiss_restoresPreviousEndTime() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(completedAt = now.minusSeconds(180)))
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+            vm.onFinishRequest()
+
+            vm.onEndTimePicker(true)
+            vm.onEndTimeSelected(now.minusSeconds(240))
+            vm.onEndTimePicker(false)
+
+            assertEquals(FinishSheet(openedAt = now, endedAt = now), vm.uiState.value.finishSheet)
+        }
+
+    /** 플랜 S15P31E101-663 T4. 창의 "끝내기"로 확정한 시각은 그대로 저장한다 */
+    @Test
+    fun endTimePickerFinish_savesPickedEndTime() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository(active = sessionWithBench(completedAt = now.minusSeconds(180)))
+            val vm = viewModel(sessions, resume = true)
+            advanceUntilIdle()
+            vm.onFinishRequest()
+
+            vm.onEndTimePicker(true)
+            vm.onEndTimeSelected(now.minusSeconds(120))
+            vm.onFinishConfirm()
+            vm.onEndTimePicker(false)
+            advanceUntilIdle()
+
+            assertEquals(listOf("active" to now.minusSeconds(120)), sessions.finished)
+        }
+
     @Test
     fun finishWithoutCompleted_opensEmptyCancel() =
         runTest {
@@ -1559,6 +1593,41 @@ class WorkoutSessionViewModelTest {
             val done = vm.uiState.value.session!!
             assertEquals(SetStatus.COMPLETED, done.setAt(SessionPosition(1, 4))!!.status)
             assertEquals(SetStatus.PENDING, done.setAt(SessionPosition(2, 1))!!.status)
+        }
+
+    /** 플랜 S15P31E101-663 T1. 마지막 세트를 휠로 고르는 중에 세트를 더하면 저장된 목표가 아니라 보이는 값을 복사한다(W11) */
+    @Test
+    fun addSet_whileChoosingLastSet_copiesShownInput() =
+        runTest {
+            val vm = viewModel(FakeWorkoutSessionRepository(active = sessionWithBench()), resume = true)
+            advanceUntilIdle()
+            vm.onInputChanged(InputField.WEIGHT, "70")
+
+            vm.onAddSet(1)
+
+            val session = vm.uiState.value.session!!
+            assertEquals(values("70", 8), session.setAt(SessionPosition(1, 3))!!.target)
+            assertEquals(values("60", 8), session.setAt(SessionPosition(1, 2))!!.target)
+            assertEquals(SessionPosition(1, 2), vm.uiState.value.position)
+            assertEquals("70", vm.uiState.value.input.weightKg)
+        }
+
+    /** 플랜 S15P31E101-663 T2. 보이는 값이 범위 밖이면 복사하지 않고 마지막 세트의 저장된 목표를 쓴다 */
+    @Test
+    fun addSet_withInvalidInput_copiesStoredTarget() =
+        runTest {
+            val vm = viewModel(FakeWorkoutSessionRepository(active = sessionWithBench()), resume = true)
+            advanceUntilIdle()
+            vm.onInputChanged(InputField.WEIGHT, "5000")
+
+            vm.onAddSet(1)
+
+            assertEquals(
+                values("60", 8),
+                vm.uiState.value.session!!
+                    .setAt(SessionPosition(1, 3))!!
+                    .target,
+            )
         }
 
     /** 플랜 S15P31E101-642 T6. 루틴 세트를 밀어 지우면 목표를 남긴 채 건너뜀이 되고, 더한 세트는 빠지며, 보이는 번호가 다시 매겨진다 */

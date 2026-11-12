@@ -122,12 +122,20 @@ fun WorkoutSession.addExercise(exercise: Exercise): WorkoutSession {
     return copy(performedExercises = performedExercises + added).withPendingPosition(SessionPosition(order, 1))
 }
 
-/** [exerciseOrder] 종목 끝에 세트를 더한다. 목표는 마지막 세트의 값(완료면 실제값, 아니면 목표)이다. 건너뛴 종목이면 그대로다 */
-fun WorkoutSession.addSet(exerciseOrder: Int): WorkoutSession {
+/**
+ * [exerciseOrder] 종목 끝에 세트를 더한다. 목표는 마지막 세트의 값(완료면 실제값, 아니면 목표)이다(W11). 건너뛴 종목이면 그대로다.
+ * 마지막 세트가 지금 고르고 있는 세트면 화면이 [lastInput]으로 그 세트의 휠 값을 넘긴다. 저장된 목표 대신 회원이 보고 있는 값을 복사한다(S15P31E101-663)
+ */
+fun WorkoutSession.addSet(
+    exerciseOrder: Int,
+    lastInput: SetValues? = null,
+): WorkoutSession {
     val exercise = exerciseAt(exerciseOrder)?.takeIf { !it.skipped } ?: return this
     val last = exercise.sets.maxByOrNull { it.setNo }
     val setNo = (last?.setNo ?: 0) + 1
-    val target = last?.let { it.actual ?: it.target } ?: defaultTarget(exercise.recordType)
+    val target =
+        last?.let { it.actual ?: lastInput?.takeIf { _ -> it.status == SetStatus.PENDING }?.onlyFor(exercise.recordType) ?: it.target }
+            ?: defaultTarget(exercise.recordType)
     return copy(
         performedExercises =
             performedExercises.map { if (it.sortOrder == exerciseOrder) it.copy(sets = it.sets + newSet(setNo, target)) else it },

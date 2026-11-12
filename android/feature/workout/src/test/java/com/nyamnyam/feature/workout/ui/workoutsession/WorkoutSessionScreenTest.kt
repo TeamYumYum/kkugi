@@ -534,6 +534,25 @@ class WorkoutSessionScreenTest {
         assertEquals(listOf("rest +30", "restUndo", "restSkip"), calls)
     }
 
+    /** 플랜 S15P31E101-663 T6(W13). 종목을 다 마친 뒤의 휴식은 "N세트를 마쳤어요"와 다음 종목을 함께 보인다 */
+    @Test
+    fun rest_afterLastSetOfExercise_showsExerciseDone() {
+        val bench = bench(SetStatus.COMPLETED, SetStatus.COMPLETED, completedAt = now.minusSeconds(30))
+        show(state(session(listOf(bench, plank()), SessionPosition(2, 1), SessionRest(now.plusSeconds(60), 1, 2))))
+
+        composeRule.onNodeWithText("바벨 벤치프레스 2세트를 마쳤어요").assertIsDisplayed()
+        composeRule.onNodeWithText("다음 · 1세트").assertIsDisplayed()
+    }
+
+    /** 플랜 S15P31E101-663 T7. 종목 안의 세트 사이 휴식에는 마친 줄이 없다 */
+    @Test
+    fun rest_betweenSets_hasNoExerciseDone() {
+        val bench = bench(SetStatus.COMPLETED, SetStatus.PENDING, completedAt = now.minusSeconds(30))
+        show(state(session(listOf(bench, plank()), SessionPosition(1, 2), SessionRest(now.plusSeconds(60), 1, 1))))
+
+        composeRule.onNodeWithText("마쳤어요", substring = true).assertDoesNotExist()
+    }
+
     /** T9. 남은 시간이 3,600초면 +30초를 막는다 */
     @Test
     fun rest_adjustBounds() {

@@ -1,6 +1,7 @@
 package com.nyamnyam.feature.workout.ui.workoutsession
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -100,6 +102,7 @@ internal fun RestContent(
                 modifier = Modifier.heightIn(min = 34.dp),
                 enabled = rest.canExtend(now),
             )
+            finishedExercise(session, rest)?.let { (name, sets) -> ExerciseDoneLine(name, sets) }
             NextSetCard(uiState)
             restSetNumber(session, rest)?.let { number ->
                 Row(
@@ -128,6 +131,37 @@ internal fun RestContent(
                 tone = GButtonTone.Neutral,
             )
         }
+    }
+}
+
+/**
+ * 이 휴식이 한 종목을 다 마친 뒤의 휴식이면 그 종목 이름과 끝낸 세트 수다(W13). 아니면 null이다.
+ * 종목 사이에도 휴식을 둔다(D38). 그래서 "N세트를 마쳤어요"를 짧은 알림 대신 휴식 화면에 휴식 내내 남긴다(S15P31E101-663)
+ */
+internal fun finishedExercise(
+    session: WorkoutSession,
+    rest: SessionRest,
+): Pair<String, Int>? {
+    val exercise = session.exerciseAt(rest.exerciseOrder) ?: return null
+    if (exercise.sets.any { it.status == SetStatus.PENDING }) return null
+    val completed = exercise.sets.count { it.status == SetStatus.COMPLETED }
+    return if (completed > 0) exercise.exerciseName to completed else null
+}
+
+/** 파란 체크와 "벤치프레스 5세트를 마쳤어요" 한 줄 */
+@Composable
+private fun ExerciseDoneLine(
+    name: String,
+    sets: Int,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(18.dp).background(GTheme.colors.primaryInk, CircleShape), contentAlignment = Alignment.Center) {
+            GIcon("check", null, tint = GTheme.colors.surface, size = 11.dp)
+        }
+        GText(
+            stringResource(R.string.session_exercise_done_toast, name, sets),
+            style = GTheme.typography.body.copy(fontWeight = FontWeight.SemiBold),
+        )
     }
 }
 
@@ -242,14 +276,15 @@ private fun RestRing(
             val inset = stroke / 2
             val area = Size(size.width - stroke, size.height - stroke)
             drawArc(SessionColors.restTrack, 0f, 360f, false, Offset(inset, inset), area, style = Stroke(stroke))
+            val sweep = fraction.coerceIn(0f, 1f) * 360f
             drawArc(
                 colors.primary,
                 -90f,
-                fraction.coerceIn(0f, 1f) * 360f,
+                sweep,
                 false,
                 Offset(inset, inset),
                 area,
-                style = Stroke(stroke, cap = StrokeCap.Round),
+                style = Stroke(stroke, cap = restRingCap(sweep, stroke, area.width / 2)),
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -265,6 +300,20 @@ private fun RestRing(
             )
         }
     }
+}
+
+/**
+ * 남은 고리의 끝 모양. 둥근 끝은 양쪽으로 굵기의 절반씩 튀어나온다. 그래서 남은 빈틈이 굵기보다 좁으면 두 끝이 겹쳐 12시 자리에 홈이 생긴다.
+ * 그때는 평평한 끝으로 그린다(S15P31E101-663)
+ */
+internal fun restRingCap(
+    sweepDegrees: Float,
+    stroke: Float,
+    radius: Float,
+): StrokeCap {
+    if (radius <= 0f) return StrokeCap.Round
+    val gapLength = Math.toRadians((360f - sweepDegrees).toDouble()) * radius
+    return if (gapLength < stroke) StrokeCap.Butt else StrokeCap.Round
 }
 
 /** 예: 1분 30초, 2분, 45초 */
