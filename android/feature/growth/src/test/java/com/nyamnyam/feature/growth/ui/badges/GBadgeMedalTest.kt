@@ -7,6 +7,15 @@ import java.time.LocalDate
 
 class GBadgeMedalTest {
     @Test
+    fun cumulativeBadgesUseTrophyFallback() {
+        listOf("VOLUME_KG", "PROTEIN_G").forEach { kind ->
+            val badge = BadgeItem("UNKNOWN_$kind", "서버 표시명", LocalDate.of(2026, 11, 12), null, false, conditionKind = kind)
+            assertEquals(BadgeMedalKind.RECORD, medalKindOf(badge))
+            assertEquals(BadgeMedalKind.LOCKED, medalKindOf(badge.copy(earnedOn = null)))
+        }
+    }
+
+    @Test
     fun `첫_기록과_식단_스트릭과_운동_스트릭의_메달이_서로_다르다`() {
         val badges =
             listOf("FIRST_RECORD" to "WORKOUT", "STREAK_DAYS" to "DIET", "STREAK_WEEKS" to "WORKOUT")

@@ -8,6 +8,35 @@ import org.junit.Test
 
 class BadgeTextsTest {
     @Test
+    fun cumulativeRemainingUsesUnitsAndGrouping() {
+        listOf("VOLUME_KG" to "1,000kg 남았어요", "PROTEIN_G" to "1,000g 남았어요").forEach { (kind, expected) ->
+            val badge = BadgeItem(kind, "표시명", null, 1000, false, conditionKind = kind)
+            assertEquals(expected, BadgeTexts.status(badge))
+            assertEquals("아직이에요", BadgeTexts.status(badge.copy(remaining = null)))
+            assertEquals("받았어요", BadgeTexts.status(badge.copy(earnedOn = java.time.LocalDate.of(2026, 11, 12))))
+            assertEquals(BadgeTexts.AWAITING_JUDGMENT, BadgeTexts.status(badge.copy(awaitingJudgment = true)))
+        }
+        val protein = BadgeItem("P", "단백질", null, 15000, false, conditionKind = "PROTEIN_G")
+        assertEquals("15,000g 남았어요", BadgeTexts.status(protein))
+    }
+
+    @Test
+    fun cumulativeProgressIsNotInvented() {
+        listOf("VOLUME_KG" to "WORKOUT", "PROTEIN_G" to "DIET").forEach { (kind, category) ->
+            val badge = listOf(GrowthBadge(kind, "서버 표시명", "조건", category, kind, 1000, null)).toItems(100, 100).single()
+            assertEquals(null, badge.remaining)
+            assertEquals("아직이에요", BadgeTexts.status(badge))
+        }
+    }
+
+    @Test
+    fun collectionHintIncludesCumulativeBadges() {
+        assertTrue(BadgeTexts.COLLECTION_HINT.contains("누적 운동 볼륨"))
+        assertTrue(BadgeTexts.COLLECTION_HINT.contains("단백질"))
+        assertFalse(BadgeTexts.COLLECTION_HINT.contains("PR"))
+    }
+
+    @Test
     fun statusUsesStreakUnit() {
         val badges =
             listOf(
