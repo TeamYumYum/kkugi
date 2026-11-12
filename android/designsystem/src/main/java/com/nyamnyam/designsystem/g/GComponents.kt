@@ -427,6 +427,30 @@ fun GCharacter(
 }
 
 /**
+ * 뱃지 그림(S15P31E101-636). [code]에 맞는 그림이 있으면 그리고, 없으면 `false`를 돌려준다.
+ *
+ * 부르는 쪽은 `false`일 때 묶음 기본 메달로 떨어뜨린다. 그림 파일이 하나도 없어도 화면이 지금과 같다.
+ * 그림은 장식이라 낭독하지 않는다. 뱃지 이름과 상태는 바깥 칸이 읽어 준다.
+ *
+ * @return 그림을 그렸으면 true
+ */
+@Composable
+fun GBadgeArt(
+    code: String,
+    modifier: Modifier = Modifier,
+    locked: Boolean = false,
+): Boolean {
+    val art = if (locked) GBadgeAssets.locked else GBadgeAssets.art[code] ?: return false
+    Image(
+        painter = painterResource(art),
+        contentDescription = null,
+        modifier = modifier,
+        contentScale = ContentScale.Fit,
+    )
+    return true
+}
+
+/**
  * `.nv`: 높이 32, `grid-template-columns:1fr auto 1fr`. 왼쪽 칸은 22 크기 아이콘(`back`, 닫기는 `x`),
  * 가운데는 15px 700 제목, 오른쪽 칸은 [action]이다. 제목은 늘 화면 가운데에 놓인다.
  */
