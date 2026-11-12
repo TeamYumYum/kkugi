@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.workout.data.FakeExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.FakeRoutineRepository
+import com.nyamnyam.feature.workout.data.FakeWorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.MemberChangedException
 import com.nyamnyam.feature.workout.data.model.BodyPart
@@ -21,6 +22,7 @@ import com.nyamnyam.feature.workout.data.model.SetTarget
 import com.nyamnyam.feature.workout.data.model.SetTargetDraft
 import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WeightType
+import com.nyamnyam.feature.workout.data.model.WorkoutSchedule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +40,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.math.BigDecimal
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 /** 플랜 S15P31E101-114의 T16-T21. 편집 입력·카탈로그 결합·저장·삭제·오류 안내를 본다 */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -48,6 +54,10 @@ class RoutineEditorViewModelTest {
     private val pullUp = Exercise(43, "풀업", "Pull Up", BodyPart.BACK, Equipment.BODYWEIGHT, RecordType.REPS, WeightType.NONE)
     private val catalog = FakeExerciseCatalogRepository(exercises = listOf(bench, pullUp))
     private val sessions = FakeWorkoutSessionRepository()
+    private val schedules = FakeWorkoutScheduleRepository()
+
+    /** 오늘은 2026-10-27(화, 한국 날짜)이다 */
+    private val clock: Clock = Clock.fixed(Instant.parse("2026-10-27T01:00:00Z"), ZoneOffset.UTC)
 
     @Before
     fun setUp() {
@@ -341,7 +351,7 @@ class RoutineEditorViewModelTest {
             offlineViewModel.onDeleteConfirmed()
             advanceUntilIdle()
             assertNull(offlineViewModel.uiState.value.result)
-            assertEquals(RoutineEditorNotice.CONNECTION, offlineViewModel.uiState.value.notice)
+            assertEquals(RoutineEditorNotice.DELETE_CONNECTION, offlineViewModel.uiState.value.notice)
         }
 
     @Test
@@ -416,7 +426,8 @@ class RoutineEditorViewModelTest {
                     .targets,
             )
             assertEquals(setOf(42L, 999L), sessions.previousQueries.single())
-            assertNull(viewModel.uiState.value.notice)
+            // 채운 뒤 저장해야 반영된다고 알린다(W3′, 이전에는 안내가 없었다)
+            assertEquals(RoutineEditorNotice.RECENT_LOADED, viewModel.uiState.value.notice)
             assertEquals(0, routines.replaceCount)
         }
 
@@ -569,6 +580,190 @@ class RoutineEditorViewModelTest {
                 },
         )
 
+    /** 고친 목표를 저장하지 않고 시작해 운동에 빠지던 문제. 시작은 먼저 저장하고, 저장한 값으로 시작 이벤트를 낸다 */
+    @Test
+    fun startWithUnsavedEditsSavesFirst() =
+        runTest {
+            val routines = FakeRoutineRepository(routines = mutableListOf(benchRoutine(BigDecimal("60.00"))))
+            val viewModel = viewModel(routines, routineId = 7)
+            advanceUntilIdle()
+            assertEquals(
+                "60",
+                viewModel.uiState.value.draft.exercises[0]
+                    .targets[0]
+                    .weightKg,
+            )
+            assertFalse(viewModel.uiState.value.isDirty)
+
+            viewModel.onTargetChanged(0, 0, DraftField.WEIGHT, "70")
+            assertTrue(viewModel.uiState.value.isDirty)
+            viewModel.onStartRequested()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(1, routines.replaceCount)
+            assertEquals(
+                0,
+                BigDecimal("70").compareTo(
+                    routines.routines
+                        .single()
+                        .exercises[0]
+                        .targets[0]
+                        .weightKg,
+                ),
+            )
+            assertEquals(7L, state.startRoutine)
+            assertNull(state.result)
+            assertFalse(state.isDirty)
+        }
+
+    @Test
+    fun startWithoutEditsDoesNotSave() =
+        runTest {
+            val routines = FakeRoutineRepository(routines = mutableListOf(benchRoutine(BigDecimal("60"))))
+            val viewModel = viewModel(routines, routineId = 7)
+            advanceUntilIdle()
+
+            viewModel.onStartRequested()
+            advanceUntilIdle()
+
+            assertEquals(0, routines.replaceCount)
+            assertEquals(7L, viewModel.uiState.value.startRoutine)
+            viewModel.onStartConsumed()
+            assertNull(viewModel.uiState.value.startRoutine)
+        }
+
+    /** 연결이 없어 저장하지 못하면 바로 시작하지 않고, 저장된 루틴으로 시작할지 묻는다 */
+    @Test
+    fun startDoesNotHappenWhenSaveFails() =
+        runTest {
+            val routines =
+                FakeRoutineRepository(routines = mutableListOf(benchRoutine(BigDecimal("60")))).apply {
+                    writeError = ApiException(status = null, code = ApiException.NETWORK)
+                }
+            val viewModel = viewModel(routines, routineId = 7)
+            advanceUntilIdle()
+
+            viewModel.onTargetChanged(0, 0, DraftField.REPS, "10")
+            viewModel.onStartRequested()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertNull(state.startRoutine)
+            assertTrue(state.showOfflineStartDialog)
+            assertTrue(state.isDirty)
+
+            // 연결이 없어도 운동은 시작된다. 저장된 루틴으로 시작하고 고친 내용은 남는다(REQ-WORKOUT-20)
+            viewModel.onOfflineStartConfirmed()
+            assertEquals(7L, viewModel.uiState.value.startRoutine)
+            assertFalse(viewModel.uiState.value.showOfflineStartDialog)
+            assertTrue(viewModel.uiState.value.isDirty)
+        }
+
+    @Test
+    fun discardDialogOpensAndCloses() =
+        runTest {
+            val viewModel = viewModel(FakeRoutineRepository(routines = mutableListOf(benchRoutine(BigDecimal("60")))), routineId = 7)
+            advanceUntilIdle()
+
+            viewModel.onDiscardRequested()
+            assertTrue(viewModel.uiState.value.showDiscardDialog)
+            viewModel.onDiscardDismissed()
+            assertFalse(viewModel.uiState.value.showDiscardDialog)
+        }
+
+    /** W3′-1 "일정" 줄. 이 루틴의 아직 하지 않은 일정만 날짜순으로 읽는다 */
+    @Test
+    fun loadsUpcomingSchedulesOfRoutine() =
+        runTest {
+            schedules.schedules +=
+                listOf(
+                    WorkoutSchedule(1, 5, LocalDate.parse("2026-11-06"), false),
+                    WorkoutSchedule(2, 5, LocalDate.parse("2026-10-27"), false),
+                    WorkoutSchedule(3, 5, LocalDate.parse("2026-10-20"), false),
+                    WorkoutSchedule(4, 6, LocalDate.parse("2026-10-28"), false),
+                )
+            val viewModel = viewModel(FakeRoutineRepository(routines = mutableListOf(storedRoutine())), routineId = 5)
+            advanceUntilIdle()
+
+            assertEquals(listOf(LocalDate.parse("2026-10-27"), LocalDate.parse("2026-11-06")), viewModel.uiState.value.upcomingDates)
+            assertEquals(LocalDate.parse("2026-10-27"), viewModel.uiState.value.today)
+        }
+
+    /** W3′-1 → W22c. 새 루틴은 날짜에 넣을 수 없고, 저장한 루틴은 고른 날마다 일정을 만든다 */
+    @Test
+    fun datesSheetFromEditor() =
+        runTest {
+            val newViewModel = viewModel(FakeRoutineRepository(), routineId = null)
+            advanceUntilIdle()
+            newViewModel.onOpenDates()
+            advanceUntilIdle()
+            assertNull(newViewModel.uiState.value.dates)
+
+            val viewModel = viewModel(FakeRoutineRepository(routines = mutableListOf(storedRoutine())), routineId = 5)
+            advanceUntilIdle()
+            viewModel.onOpenDates()
+            advanceUntilIdle()
+            assertEquals(
+                "상체 A",
+                viewModel.uiState.value.dates
+                    ?.routineName,
+            )
+            viewModel.onToggleDate(LocalDate.parse("2026-10-28"))
+            viewModel.onConfirmDates()
+            advanceUntilIdle()
+
+            assertEquals(listOf("create 5 2026-10-28"), schedules.writes)
+            assertNull(viewModel.uiState.value.dates)
+            assertEquals(listOf(LocalDate.parse("2026-10-28")), viewModel.uiState.value.scheduledDates)
+            assertEquals(listOf(LocalDate.parse("2026-10-28")), viewModel.uiState.value.upcomingDates)
+        }
+
+    /** W21 "종목 빼기". 뺀 종목을 남겨 되돌리면 원래 자리에 돌아온다 */
+    @Test
+    fun removedExerciseCanBeUndone() =
+        runTest {
+            val viewModel = viewModel(FakeRoutineRepository(routines = mutableListOf(storedRoutine())), routineId = 5)
+            advanceUntilIdle()
+
+            viewModel.onRemoveExercise(0)
+            assertEquals(
+                listOf(999L),
+                viewModel.uiState.value.draft.exercises
+                    .map { it.exerciseId },
+            )
+            assertEquals(
+                42L,
+                viewModel.uiState.value.removed
+                    ?.exercise
+                    ?.exerciseId,
+            )
+
+            viewModel.onUndoRemove()
+            assertEquals(
+                listOf(42L, 999L),
+                viewModel.uiState.value.draft.exercises
+                    .map { it.exerciseId },
+            )
+            assertNull(viewModel.uiState.value.removed)
+            assertFalse(viewModel.uiState.value.isDirty)
+        }
+
+    /** 루틴을 지우면 서버가 지운 일정이 사본에 남지 않도록 일정 사본을 다시 받는다 */
+    @Test
+    fun deleteRefreshesScheduleCopy() =
+        runTest {
+            val viewModel = viewModel(FakeRoutineRepository(routines = mutableListOf(storedRoutine())), routineId = 5)
+            advanceUntilIdle()
+
+            viewModel.onDeleteRequested()
+            viewModel.onDeleteConfirmed()
+            advanceUntilIdle()
+
+            assertEquals(RoutineEditorResult.DELETED, viewModel.uiState.value.result)
+            assertEquals(1, schedules.refreshCount)
+        }
+
     private fun viewModel(
         routines: FakeRoutineRepository,
         routineId: Long?,
@@ -576,6 +771,8 @@ class RoutineEditorViewModelTest {
         routineRepository = routines,
         catalogRepository = catalog,
         sessionRepository = sessions,
+        scheduleRepository = schedules,
+        clock = clock,
         savedStateHandle =
             SavedStateHandle(
                 if (routineId ==
@@ -612,6 +809,24 @@ class RoutineEditorViewModelTest {
                         recordType = RecordType.DURATION,
                         weightType = WeightType.NONE,
                         targets = listOf(SetTarget(1, null, null, 45)),
+                    ),
+                ),
+        )
+
+    private fun benchRoutine(weight: BigDecimal) =
+        Routine(
+            id = 7,
+            name = "푸시 데이",
+            exercises =
+                listOf(
+                    RoutineExercise(
+                        routineExerciseId = 71,
+                        exerciseId = 42,
+                        sortOrder = 1,
+                        restSeconds = 90,
+                        recordType = RecordType.WEIGHT_REPS,
+                        weightType = WeightType.EXTERNAL,
+                        targets = listOf(SetTarget(1, weight, 8, null)),
                     ),
                 ),
         )

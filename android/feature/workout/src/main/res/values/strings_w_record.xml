@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 운동 완료·기록 목록·기록 상세·운동별 기록(화면 설계 2 W8′·W9′·W10′a·W15·W40-W42·W53-W57) -->
+<resources>
+    <!-- 기록 목록 W10′a -->
+    <string name="w_record_state_saved">저장됨</string>
+    <string name="w_record_by_exercise">운동별</string>
+    <string name="w_record_row_scheduled">일정은 %1$s</string>
+
+    <!-- 기록 상세 W9′ -->
+    <string name="w_record_reject_title">서버에 올리지 못했어요</string>
+    <string name="w_record_reject_note">끝낸 운동은 고칠 수 없어서 다시 보내지 않고, 주간 횟수에도 들어가지 않아요.</string>
+    <string name="w_record_no_schedule">일정 없음</string>
+    <string name="w_record_performed">실제 수행</string>
+    <string name="w_record_locked">끝낸 운동은 고치거나 지울 수 없어요</string>
+    <string name="w_record_why">왜요?</string>
+    <string name="w_record_locked_reason">이 기록으로 주간 횟수와 스트릭을 판정해서 그대로 보관해요. 다음 운동의 목표를 바꾸려면 루틴 편집에서 "최근 기록 불러오기"를 써요.</string>
+    <string name="w_record_edit_routine">%1$s 편집하기</string>
+    <string name="w_record_none">—</string>
+    <string name="w_record_new_count">%1$d개</string>
+    <string name="w_record_completed_sets">완료 세트</string>
+    <string name="w_record_sets_value">%1$d / %2$d</string>
+    <string name="w_record_summary_local">이 폰에서 센 값이에요. 새 기록은 올린 뒤에 정해져요</string>
+    <string name="w_record_summary_weight_only">총 볼륨은 무게 운동만 센 값이에요</string>
+    <string name="w_record_summary_excluded">총 볼륨은 무게 운동만 센 값이에요. %1$s 빠져요</string>
+    <string name="w_record_partial">부분 수행 %1$d/%2$d</string>
+    <string name="w_record_free_note">자유 운동이라 목표 없이 실제 값만 있어요</string>
+    <string name="w_record_reps_note">횟수 기록이라 볼륨에 들어가지 않아요</string>
+    <string name="w_record_duration_note">시간 기록이라 볼륨에 들어가지 않아요</string>
+    <string name="w_record_goal_summary">목표 %1$d세트 · %2$s</string>
+    <string name="w_record_goal_sets">목표 %1$d세트</string>
+    <string name="w_record_column_target">목표</string>
+    <string name="w_record_column_actual">실제</string>
+    <string name="w_record_target_description">목표 %1$s</string>
+    <string name="w_record_target_weight_reps">%1$s × %2$d</string>
+    <string name="w_record_actual_weight_reps">%1$skg × %2$d회</string>
+    <string name="w_record_diff_kg">%1$skg</string>
+    <string name="w_record_diff_reps">%1$s회</string>
+    <string name="w_record_diff_seconds">%1$s초</string>
+
+    <!-- 운동 완료 W8′·W40-W42 -->
+    <string name="w_finish_offline_banner">연결이 없어요. 기록은 이 폰에 저장했어요</string>
+    <string name="w_finish_streak_done">%1$s 운동했어요!</string>
+    <string name="w_finish_streak_ongoing">%1$s 운동하고 있어요</string>
+    <string name="w_finish_streak_last_known">마지막으로 확인한 스트릭</string>
+    <string name="w_finish_goal_filled_today">이번 주 목표 %1$d회를 오늘 채웠어요</string>
+    <string name="w_finish_goal_filled">이번 주 목표 %1$d회를 채웠어요</string>
+    <string name="w_finish_week_checking">확인 중</string>
+    <string name="w_finish_week_checking_description">이번 주, 목표 확인 중</string>
+    <string name="w_finish_waiting_pending">연결되면 자동으로 올리고, 이번 주 목표를 다시 확인해요</string>
+    <string name="w_finish_waiting_uploading">기록을 올리고 있어요. 올린 뒤 이번 주 목표를 다시 확인해요</string>
+    <string name="w_finish_new_records">새 기록 %1$d개</string>
+    <string name="w_finish_new_record_line">%1$s %2$skg × %3$d회</string>
+    <string name="w_finish_new_records_waiting">새 기록은 기록을 올린 뒤에 알려 드려요</string>
+    <string name="w_finish_apply_title">%1$s에 반영하기</string>
+    <string name="w_finish_apply_subtitle">이번에 든 무게를 다음 목표로 저장해요</string>
+    <string name="w_finish_apply_offline">연결되면 반영할 수 있어요</string>
+    <string name="w_finish_apply_blocked_title">루틴에 반영할 수 없어요</string>
+    <string name="w_finish_apply_deleted">운동하는 동안 %1$s 삭제됐어요</string>
+    <string name="w_finish_applied_title">%1$s에 반영했어요</string>
+    <string name="w_finish_applied_subtitle">다음 %1$s부터 이 목표로 시작해요</string>
+    <string name="w_finish_changed_targets">바뀐 목표</string>
+    <string name="w_finish_change_set">%1$s %2$d세트</string>
+    <string name="w_finish_change_sets">%1$s %2$s세트</string>
+    <string name="w_finish_change_value">%1$s → %2$skg</string>
+    <string name="w_finish_change_added">%1$skg 세트 추가</string>
+    <string name="w_finish_note_kept_reps">횟수와 휴식은 그대로예요.</string>
+    <string name="w_finish_note_skipped">건너뛴 %1$s도 그대로 두었어요.</string>
+    <string name="w_finish_note_added">운동 중에 더한 종목은 반영하지 않았어요.</string>
+    <string name="w_finish_note_unchanged">다른 종목은 목표와 같은 무게를 들어서 바뀌지 않았어요.</string>
+    <string name="w_finish_open_routine">루틴 보기</string>
+    <string name="w_finish_confirm_title">%1$s 그사이 바뀌었어요</string>
+    <string name="w_finish_confirm_apply">그래도 반영</string>
+    <string name="w_finish_confirm_single">운동하는 동안 루틴이 수정됐어요. 반영하면 지금 루틴의 %1$s %2$s세트 무게가 %3$skg으로 바뀌어요.</string>
+    <string name="w_finish_confirm_many">운동하는 동안 루틴이 수정됐어요. 반영하면 지금 루틴의 %1$s 무게가 바뀌어요.</string>
+
+    <!-- 운동별 기록 W53-W57 -->
+    <string name="w_stats_title">운동별 기록</string>
+    <string name="w_stats_search">한 운동 찾기</string>
+    <string name="w_stats_recent">최근에 한 운동</string>
+    <string name="w_stats_current_pr">현재 PR</string>
+    <string name="w_stats_no_match">찾는 운동이 없어요</string>
+    <string name="w_stats_reps_record">횟수 기록</string>
+    <string name="w_stats_duration_record">시간 기록</string>
+    <string name="w_stats_pr_short">%1$d회 %2$s</string>
+    <string name="w_stats_empty_message">운동을 마치면 운동마다 변화를 볼 수 있어요</string>
+    <string name="w_stats_limit_offline">연결이 없어 이 폰에 있는 기록만 셌어요</string>
+    <string name="w_stats_limit_truncated">서버 기록이 많아 최근 기록만 셌어요</string>
+    <string name="w_stats_type_weight_reps">무게와 횟수</string>
+    <string name="w_stats_type_reps">횟수만</string>
+    <string name="w_stats_type_duration">시간만</string>
+    <string name="w_stats_tab_change">변화</string>
+    <string name="w_stats_tab_pr">현재 PR</string>
+    <string name="w_stats_max_weight">최고 무게</string>
+    <string name="w_stats_volume">볼륨</string>
+    <string name="w_stats_kg">kg</string>
+    <string name="w_stats_kg_value">%1$skg</string>
+    <string name="w_stats_selected_day">%1$s · 운동한 날마다</string>
+    <string name="w_stats_no_days">아직 이 운동의 기록이 없어요</string>
+    <string name="w_stats_volume_note">볼륨은 그날 끝낸 세트의 무게 × 횟수를 더한 값이에요</string>
+    <string name="w_stats_by_day">날짜별</string>
+    <string name="w_stats_weight_and_volume">최고 무게 · 볼륨</string>
+    <string name="w_stats_per_set_reps">세트별 횟수</string>
+    <string name="w_stats_per_set_seconds">세트별 시간</string>
+    <string name="w_stats_reps_unit">회</string>
+    <string name="w_stats_seconds_unit">초</string>
+    <string name="w_stats_line_description">%1$s 날마다 최고 무게, %2$s부터 %3$s까지. 고른 날 %4$skg</string>
+    <string name="w_stats_bar_description">%1$s 날마다 볼륨. %2$s %3$skg</string>
+    <string name="w_stats_pr_rule">반복 횟수마다 가장 무거운 기록이에요. 같은 횟수끼리만 비교해요.</string>
+    <string name="w_stats_one_rep_max">추정 최대 1회 %1$skg</string>
+    <string name="w_stats_one_rep_max_note">%1$skg × %2$d회로 계산한 참고 값이에요</string>
+    <string name="w_stats_pr_scope">맨몸과 시간으로 기록하는 운동은 아직 PR을 세지 않아요.</string>
+    <string name="w_stats_no_weight_title">무게 변화와 PR이 없는 운동이에요</string>
+    <string name="w_stats_no_weight_reps">%1$s 횟수로 기록해서 최고 무게와 볼륨을 세지 않아요. 날짜별 기록은 아래에서 볼 수 있어요.</string>
+    <string name="w_stats_no_weight_duration">%1$s 시간으로 기록해서 최고 무게와 볼륨을 세지 않아요. 날짜별 기록은 아래에서 볼 수 있어요.</string>
+    <!-- 무게 의미별 PR(D25·D26, Q-WORKOUT-25): 맨몸 추가는 더한 무게만, 보조 무게는 아직 세지 않는다 -->
+    <string name="w_stats_bodyweight">맨몸</string>
+    <string name="w_stats_added_kg_value">+%1$skg</string>
+    <string name="w_stats_pr_scope_additional">맨몸 운동은 더한 무게끼리 비교해요. 몸무게는 더하지 않아요.</string>
+    <string name="w_stats_pr_assistance">보조 무게 운동은 아직 기록을 세지 않아요</string>
+    <string name="w_stats_pr_assistance_reason">보조가 클수록 쉬워져서, 무거운 기록이 좋은 기록이라고 할 수 없어요.</string>
+</resources>

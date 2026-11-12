@@ -9,6 +9,7 @@ import com.nyamnyam.feature.workout.data.AiRoutineRecommendationRepository
 import com.nyamnyam.feature.workout.data.CurrentMemberIdProvider
 import com.nyamnyam.feature.workout.data.DefaultAiRoutineRecommendationRepository
 import com.nyamnyam.feature.workout.data.DefaultExerciseCatalogRepository
+import com.nyamnyam.feature.workout.data.DefaultExerciseHistoryRepository
 import com.nyamnyam.feature.workout.data.DefaultPersonalRecordRepository
 import com.nyamnyam.feature.workout.data.DefaultRoutineRepository
 import com.nyamnyam.feature.workout.data.DefaultTodayWorkoutReader
@@ -18,6 +19,7 @@ import com.nyamnyam.feature.workout.data.DefaultWorkoutRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
+import com.nyamnyam.feature.workout.data.ExerciseHistoryRepository
 import com.nyamnyam.feature.workout.data.PersonalRecordRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
@@ -86,6 +88,11 @@ abstract class WorkoutRepositoryModule {
 
     @Binds
     abstract fun bindWorkoutRecordRepository(repository: DefaultWorkoutRecordRepository): WorkoutRecordRepository
+
+    /** 운동별 기록(W53-W57). 읽은 서버 상세를 화면 사이에 나눠 쓰려고 하나만 둔다 */
+    @Binds
+    @Singleton
+    abstract fun bindExerciseHistoryRepository(repository: DefaultExerciseHistoryRepository): ExerciseHistoryRepository
 
     /** 폰 홈 화면 위젯의 운동 칸이 읽는다(S15P31E101-449 D1). 위젯은 `:core` 인터페이스만 안다 */
     @Binds

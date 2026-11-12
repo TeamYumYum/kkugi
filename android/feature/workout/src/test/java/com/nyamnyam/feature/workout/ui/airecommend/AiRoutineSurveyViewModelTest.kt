@@ -53,6 +53,54 @@ class AiRoutineSurveyViewModelTest {
             assertNull("경력은 처음 값이 없다", input.experience)
         }
 
+    /** 시안 W48a-1. 주 횟수와 목표가 가져온 값과 같을 때만 "가져왔어요"를 적는다 */
+    @Test
+    fun `가져온_값과_같은지`() =
+        runTest {
+            val vm = viewModel()
+            assertEquals(3, vm.uiState.value.weeklyTimes)
+            assertEquals(AiGoal.WEIGHT_LOSS, vm.uiState.value.profileGoal)
+
+            vm.onTimesSelected(4)
+            vm.onGoalSelected(AiGoal.STRENGTH)
+            assertEquals(3, vm.uiState.value.weeklyTimes)
+            assertEquals(4, vm.uiState.value.input.timesPerWeek)
+            assertEquals(AiGoal.WEIGHT_LOSS, vm.uiState.value.profileGoal)
+        }
+
+    /** 시안 W48a-2. "없음"은 고른 곳과 직접 입력을 모두 푼다 */
+    @Test
+    fun `불편한_곳_없음`() =
+        runTest {
+            val vm = viewModel()
+            vm.onDiscomfortToggled(DiscomfortArea.KNEE)
+            vm.onDiscomfortToggled(DiscomfortArea.CUSTOM)
+            vm.onDiscomfortNoteChanged("골반")
+
+            vm.onDiscomfortCleared()
+
+            assertTrue(
+                vm.uiState.value.input.discomfort
+                    .isEmpty(),
+            )
+            assertEquals("", vm.uiState.value.input.discomfortNote)
+        }
+
+    /** 시안 W51. 실패 화면에서 뒤로 가면 입력을 그대로 둔 설문으로 돌아간다 */
+    @Test
+    fun `실패_화면에서_설문으로`() =
+        runTest {
+            repository.outcome = AiRecommendOutcome.Failed(notCounted = true)
+            val vm = submitted()
+            assertEquals(SurveyPhase.FAILED, vm.uiState.value.phase)
+
+            vm.onFailureDismissed()
+
+            assertEquals(SurveyPhase.EDITING, vm.uiState.value.phase)
+            assertEquals(Experience.NONE, vm.uiState.value.input.experience)
+            assertTrue(vm.uiState.value.canSubmit)
+        }
+
     /** T6 */
     @Test
     fun `겹치는_부위는_고를_수_없다`() =

@@ -107,7 +107,7 @@ class RoutineRecommendViewModelTest {
         runTest {
             routines.recommendation = recommendation(WorkoutStyle.FULL_BODY)
             val vm = loaded(times = 3)
-            vm.onExpand(1)
+            vm.onExerciseClick(0, 1)
             vm.onRemoveExercise(0, 0)
             vm.onSwapExercise(0, 1)
             routines.recommendation = recommendation(WorkoutStyle.SPLIT)
@@ -121,7 +121,7 @@ class RoutineRecommendViewModelTest {
             val state = vm.uiState.value
             assertEquals(3 to WorkoutStyle.SPLIT, routines.recommendationCalls.last())
             assertEquals(WorkoutStyle.SPLIT, state.shownStyle)
-            assertEquals(0, state.expandedIndex)
+            assertNull(state.exerciseSheet)
             assertTrue(state.routines.all { routine -> routine.exercises.none { it.removed || it.changed } })
         }
 
@@ -182,6 +182,45 @@ class RoutineRecommendViewModelTest {
             assertTrue(routines.savedChoices.isEmpty())
         }
 
+    /** 시안 W44. 칩을 누르면 시트가 열리고, 빼기·바꾸기는 시트를 닫는다. 뺀 칩을 누르면 시트 없이 되돌린다 */
+    @Test
+    fun exerciseSheetOpensAndRemovedChipRestores() =
+        runTest {
+            routines.recommendation = recommendation(WorkoutStyle.FULL_BODY)
+            val vm = loaded()
+
+            vm.onExerciseClick(0, 1)
+            assertEquals(ExerciseSheetTarget(0, 1), vm.uiState.value.exerciseSheet)
+            vm.onSheetDismissed()
+            assertNull(vm.uiState.value.exerciseSheet)
+
+            vm.onExerciseClick(0, 0)
+            vm.onRemoveExercise(0, 0)
+            assertNull(vm.uiState.value.exerciseSheet)
+            assertTrue(
+                vm.uiState.value.routines[0]
+                    .exercises[0]
+                    .removed,
+            )
+
+            vm.onExerciseClick(0, 0)
+            assertNull(vm.uiState.value.exerciseSheet)
+            assertFalse(
+                vm.uiState.value.routines[0]
+                    .exercises[0]
+                    .removed,
+            )
+
+            vm.onExerciseClick(0, 1)
+            vm.onSwapExercise(0, 1)
+            assertNull(vm.uiState.value.exerciseSheet)
+            assertEquals(
+                BodyPart.CHEST to false,
+                vm.uiState.value.swapRequest
+                    ?.let { it.bodyPart to it.lockBodyPart },
+            )
+        }
+
     /** T5 */
     @Test
     fun swapResultReplacesOnlyThatSlot() =
@@ -235,12 +274,26 @@ class RoutineRecommendViewModelTest {
             val vm = loaded()
 
             vm.onSwapExercise(0, 0)
-            assertEquals(SwapRequest(BodyPart.LOWER_BODY, lockBodyPart = false), vm.uiState.value.swapRequest)
+            assertEquals(
+                BodyPart.LOWER_BODY to false,
+                vm.uiState.value.swapRequest
+                    ?.let { it.bodyPart to it.lockBodyPart },
+            )
+            // W45 바꾸기 화면에 루틴 이름과 지금 종목을 넘긴다
+            val first = vm.uiState.value.routines[0]
+            val request = vm.uiState.value.swapRequest!!
+            assertEquals(first.name, request.routineName)
+            assertEquals(first.exercises[0].exerciseId, request.currentExerciseId)
+            assertEquals(first.exercises[0].nameKo, request.currentExerciseName)
             vm.onSwapRequestConsumed()
             assertNull(vm.uiState.value.swapRequest)
 
             vm.onSwapExercise(0, 2)
-            assertEquals(SwapRequest(BodyPart.CARDIO, lockBodyPart = true), vm.uiState.value.swapRequest)
+            assertEquals(
+                BodyPart.CARDIO to true,
+                vm.uiState.value.swapRequest
+                    ?.let { it.bodyPart to it.lockBodyPart },
+            )
             // 유산소 자리에 근력 운동이 와도 바꾸지 않는다
             vm.onExerciseSelected(127)
             advanceUntilIdle()
@@ -305,14 +358,30 @@ class RoutineRecommendViewModelTest {
             advanceUntilIdle()
 
             assertEquals(1, routines.savedChoices.size)
-            assertEquals(RoutineRecommendResult.SAVED, vm.uiState.value.result)
+            // 저장 뒤 화면(W46)을 보이고, 아직 닫지 않는다
+            assertEquals(
+                listOf("FULL_A", "FULL_B"),
+                vm.uiState.value.saved
+                    ?.map { it.name },
+            )
+            assertNull(vm.uiState.value.result)
             assertFalse(
                 vm.uiState.value.routines[0]
                     .exercises[0]
                     .removed,
             )
+
+            // 뒤로 가면 결과만 넘기고, "내 루틴 보기"는 내 루틴 목록을 연다
+            assertFalse(vm.onBack())
+            assertEquals(RoutineRecommendResult.SAVED, vm.uiState.value.result)
+            assertFalse(vm.uiState.value.openRoutineList)
             vm.onResultConsumed()
             assertNull(vm.uiState.value.result)
+            vm.onOpenRoutines()
+            assertEquals(RoutineRecommendResult.SAVED, vm.uiState.value.result)
+            assertTrue(vm.uiState.value.openRoutineList)
+            vm.onResultConsumed()
+            assertFalse(vm.uiState.value.openRoutineList)
         }
 
     /** T9 */
@@ -355,11 +424,13 @@ class RoutineRecommendViewModelTest {
             assertNull(vm.uiState.value.result)
             vm.onOpenRoutines()
             assertEquals(RoutineRecommendResult.UNKNOWN, vm.uiState.value.result)
+            assertTrue(vm.uiState.value.openRoutineList)
 
             // 저장됐는지 모를 때 뒤로가기도 내 루틴이 새로 받게 결과를 넘긴다(리뷰 F1)
             vm.onResultConsumed()
             assertFalse(vm.onBack())
             assertEquals(RoutineRecommendResult.UNKNOWN, vm.uiState.value.result)
+            assertFalse(vm.uiState.value.openRoutineList)
         }
 
     /** T11 */

@@ -1,214 +1,140 @@
 package com.nyamnyam.feature.workout.ui.workoutsession
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import com.nyamnyam.designsystem.component.KkugiAlertDialog
-import com.nyamnyam.designsystem.component.KkugiBottomSheet
-import com.nyamnyam.designsystem.component.KkugiButton
-import com.nyamnyam.designsystem.component.KkugiButtonSize
-import com.nyamnyam.designsystem.component.KkugiButtonVariant
-import com.nyamnyam.designsystem.component.KkugiDialogLossList
-import com.nyamnyam.designsystem.component.KkugiListItem
-import com.nyamnyam.designsystem.component.KkugiQuantityPicker
-import com.nyamnyam.designsystem.component.KkugiQuantityPickerSize
-import com.nyamnyam.designsystem.icon.KkugiIcons
-import com.nyamnyam.designsystem.theme.KkugiTheme
-import com.nyamnyam.designsystem.theme.tabularNumbers
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nyamnyam.designsystem.g.GButton
+import com.nyamnyam.designsystem.g.GButtonTone
+import com.nyamnyam.designsystem.g.GConfirmDialog
+import com.nyamnyam.designsystem.g.GIcon
+import com.nyamnyam.designsystem.g.GSheet
+import com.nyamnyam.designsystem.g.GText
+import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.designsystem.g.GWheelPicker
 import com.nyamnyam.feature.workout.R
-import com.nyamnyam.feature.workout.data.model.SetStatus
+import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
-import com.nyamnyam.feature.workout.data.model.completedCount
 import com.nyamnyam.feature.workout.data.model.endTimeRange
-import com.nyamnyam.feature.workout.data.model.exerciseAt
 import com.nyamnyam.feature.workout.data.model.lastCompletedAt
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-// 진행 중 변경과 종료의 시트·대화상자(S15P31E101-99). 배치는 시안 1판(plans/S15P31E101-99-screens.html) 2·3·4장이다
+// 진행 중 시트와 확인 창. 배치는 시안 2판의 W5′-2(세트 고치기), W5′-4(건너뛰기), W28·W30(취소), W32(끝난 시각)이다
 
-/** 종목 "변경" 시트(시안 2-1·2-5). 옮길 수 없는 방향은 비활성이다 */
+/**
+ * 끝낸 세트 고치기 창(W5′-2). 제목 "2세트 고치기"와 "끝남" 표시, 지금 세트와 같은 휠, 잠김 안내, "완료 취소"와 "저장"이다.
+ * "저장"은 그 세트에만 적용하고(D36), "완료 취소"는 그 세트를 끝나지 않은 세트로 되돌린다(D39)
+ */
 @Composable
-internal fun ExerciseEditSheet(
-    session: WorkoutSession,
-    exerciseOrder: Int,
-    onDismiss: () -> Unit,
-    onMove: (Int, Boolean) -> Unit,
-    onSkip: (Int) -> Unit,
-    onUnskip: (Int) -> Unit,
+internal fun SetEditSheet(
+    uiState: WorkoutSessionUiState,
+    edit: SetEdit,
+    exercise: SessionExercise,
+    actions: WorkoutSessionActions,
+    openKeypad: (KeypadTarget) -> Unit,
 ) {
-    val exercise = session.exerciseAt(exerciseOrder) ?: return
-    val orders = session.performedExercises.map { it.sortOrder }
-    val completed = exercise.sets.count { it.status == SetStatus.COMPLETED }
-    val planned = if (exercise.skipped) exercise.sets.size else exercise.sets.count { it.status != SetStatus.SKIPPED }
-    KkugiBottomSheet(
-        onDismissRequest = onDismiss,
-        title = exercise.exerciseName,
-        description =
-            stringResource(
-                if (exercise.skipped) R.string.session_exercise_sheet_progress_skipped else R.string.session_exercise_sheet_progress,
-                completed,
-                planned,
-            ),
-    ) {
-        KkugiListItem(
-            title = stringResource(R.string.session_exercise_move_up),
-            onClick = { onMove(exerciseOrder, true) },
-            enabled = orders.first() != exerciseOrder,
+    val number = exercise.visibleSets().firstOrNull { it.value.setNo == edit.position.setNo }?.index ?: edit.position.setNo
+    GSheet(onDismiss = actions.onEditDismiss) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                GText(
+                    stringResource(R.string.session_edit_title, number),
+                    Modifier.semantics { heading() },
+                    style = SheetTitle,
+                )
+                GText(
+                    stringResource(R.string.session_edit_subtitle),
+                    style = GTheme.typography.small.copy(fontSize = 11.5.sp),
+                    color = GTheme.colors.muted,
+                )
+            }
+            StatusChip(stringResource(R.string.session_set_done_state), GTheme.colors.primarySoft, GTheme.colors.primaryInk)
+        }
+        SetWheels(
+            exercise = exercise,
+            input = edit.input,
+            weightStep = uiState.weightStep,
+            error = uiState::editError,
+            onInput = actions.onEditInputChanged,
+            onWeightStep = actions.onWeightStep,
+            onOpenKeypad = { openKeypad(KeypadTarget(edit = true, field = it)) },
         )
-        KkugiListItem(
-            title = stringResource(R.string.session_exercise_move_down),
-            onClick = { onMove(exerciseOrder, false) },
-            enabled = orders.last() != exerciseOrder,
+        GText(
+            stringResource(R.string.session_edit_locked),
+            style = GTheme.typography.small.copy(fontSize = 11.5.sp),
+            color = GTheme.colors.muted,
         )
-        if (exercise.skipped) {
-            KkugiListItem(title = stringResource(R.string.session_exercise_unskip), onClick = { onUnskip(exerciseOrder) })
-        } else {
-            KkugiListItem(
-                title = stringResource(R.string.session_exercise_skip),
-                detail = if (completed > 0) stringResource(R.string.session_exercise_skip_keeps, completed) else null,
-                onClick = { onSkip(exerciseOrder) },
-                enabled = exercise.sets.any { it.status == SetStatus.PENDING },
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GButton(
+                stringResource(R.string.session_set_uncomplete),
+                { actions.onUncomplete(edit.position) },
+                Modifier.weight(1f),
+                tone = GButtonTone.Line,
+            )
+            GButton(
+                stringResource(R.string.session_edit_save),
+                actions.onEditSave,
+                Modifier.weight(1.4f),
+                enabled = uiState.canSaveEdit,
             )
         }
     }
 }
 
-/** 종료 시트(시안 3-1-3-3). 끝난 시각은 5분씩 바꾸며 범위 끝에서 멈춘다(D23) */
+/**
+ * 끝낸 세트가 있는 종목 건너뛰기 확인(W5′-4). "벤치프레스를 건너뛸까요?"와 남는 세트·빠지는 세트·다음 종목을 적는다(D40).
+ * 종목 이름의 받침에 따라 "을/를", "이에요/예요"를 고른다
+ */
 @Composable
-internal fun FinishSheetContent(
-    session: WorkoutSession,
-    sheet: FinishSheet,
-    busy: Boolean,
-    onDismiss: () -> Unit,
-    onStep: (Boolean) -> Unit,
-    onLastSet: () -> Unit,
+internal fun SkipConfirmDialog(
+    summary: SkipSummary,
     onConfirm: () -> Unit,
-    onDiscard: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    val range = session.endTimeRange(sheet.openedAt)
-    val lastCompleted = session.lastCompletedAt()
-    val minutes = Duration.between(session.startedAt, sheet.endedAt).toMinutes().coerceAtLeast(0)
-    val endTime = timeText(sheet.endedAt)
-    val atFloor = sheet.endedAt <= range.start
-    KkugiBottomSheet(
-        onDismissRequest = onDismiss,
-        title = stringResource(R.string.session_finish_title),
-        description = stringResource(R.string.session_finish_description),
-        footer = {
-            Column(verticalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x2)) {
-                KkugiButton(
-                    text = stringResource(R.string.session_finish_workout),
-                    onClick = onConfirm,
-                    loading = busy,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                KkugiButton(
-                    text = stringResource(R.string.session_discard),
-                    onClick = onDiscard,
-                    enabled = !busy,
-                    size = KkugiButtonSize.Medium,
-                    variant = KkugiButtonVariant.Ghost,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(KkugiTheme.spacing.x3)) {
-            SummaryRow(
-                stringResource(R.string.session_finish_duration),
-                stringResource(R.string.session_finish_duration_value, minutes / 60, minutes % 60),
-            )
-            SummaryRow(
-                stringResource(R.string.session_finish_completed),
-                stringResource(R.string.session_finish_completed_value, session.completedCount()),
-            )
-            Text(text = stringResource(R.string.session_finish_end_time), style = KkugiTheme.typography.t5)
-            KkugiQuantityPicker(
-                value = endTime,
-                onDecrease = { onStep(false) },
-                onIncrease = { onStep(true) },
-                size = KkugiQuantityPickerSize.Large,
-                // 저장 중에는 시각을 바꿀 수 없다(리뷰 F1)
-                enabled = !busy,
-                decreaseEnabled = !atFloor,
-                increaseEnabled = sheet.endedAt < range.endInclusive,
-                isError = sheet.invalid,
-                decreaseLabel = stringResource(R.string.session_finish_end_time_decrease),
-                increaseLabel = stringResource(R.string.session_finish_end_time_increase),
-                valueContentDescription = "${stringResource(R.string.session_finish_end_time)}, $endTime",
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (lastCompleted != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.session_finish_last_set, timeText(lastCompleted)),
-                        style = KkugiTheme.typography.t4,
-                        color = KkugiTheme.colors.fgNeutralMuted,
-                        modifier = Modifier.weight(1f),
-                    )
-                    KkugiButton(
-                        text = stringResource(R.string.session_finish_use_last_set),
-                        onClick = onLastSet,
-                        enabled = !busy,
-                        size = KkugiButtonSize.XSmall,
-                        variant = KkugiButtonVariant.NeutralOutline,
-                    )
-                }
-            }
-            val message =
-                when {
-                    sheet.failed -> R.string.session_finish_failed
-                    sheet.invalid -> R.string.session_finish_end_time_invalid
-                    atFloor && lastCompleted != null && lastCompleted == range.start -> R.string.session_finish_end_time_floor
-                    else -> null
-                }
-            message?.let {
-                Text(
-                    text = stringResource(it),
-                    style = KkugiTheme.typography.t4,
-                    color =
-                        if (it ==
-                            R.string.session_finish_end_time_floor
-                        ) {
-                            KkugiTheme.colors.fgNeutralMuted
-                        } else {
-                            KkugiTheme.colors.fgCritical
-                        },
-                )
-            }
-        }
-    }
+    val name = summary.exerciseName
+    val next = summary.nextExerciseName
+    GConfirmDialog(
+        title = stringResource(if (name.particle("을", "를") == "을") R.string.session_skip_ask_final else R.string.session_skip_ask, name),
+        message =
+            when {
+                next == null -> stringResource(R.string.session_skip_body, summary.completed, summary.pending)
+                next.particle("이", "") == "이" ->
+                    stringResource(R.string.session_skip_body_next_final, summary.completed, summary.pending, next)
+                else -> stringResource(R.string.session_skip_body_next, summary.completed, summary.pending, next)
+            },
+        confirmLabel = stringResource(R.string.session_list_skip),
+        onConfirm = onConfirm,
+        dismissLabel = stringResource(R.string.session_skip_dismiss),
+        onDismiss = onDismiss,
+    )
 }
 
-@Composable
-private fun SummaryRow(
-    label: String,
-    value: String,
-) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Text(text = label, style = KkugiTheme.typography.t5, color = KkugiTheme.colors.fgNeutralMuted, modifier = Modifier.weight(1f))
-        Text(
-            text = value,
-            style =
-                KkugiTheme.typography.t5
-                    .copy(fontWeight = FontWeight.Bold)
-                    .tabularNumbers(),
-        )
-    }
-}
-
-/** 빈 기록 취소(시안 4-1)와 폐기(4-2) 확인. 취소 버튼은 운동 취소와 헷갈리지 않게 "돌아가기"다 */
+/**
+ * 취소 확인. EMPTY는 끝낸 세트 없이 끝내기를 누른 경우(W30)이고 버릴 기록이 없어 빨간 단추를 쓰지 않는다.
+ * DISCARD는 끝낸 세트가 있는 운동을 버리는 경우(W28, D41)이며 사라지는 것을 숫자로 적고 저장하려면 "끝내기"를 누르라고 안내한다
+ */
 @Composable
 internal fun CancelConfirmDialog(
     dialog: CancelDialog,
@@ -216,32 +142,247 @@ internal fun CancelConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val keep = stringResource(R.string.session_continue)
     when (dialog) {
         CancelDialog.EMPTY ->
-            KkugiAlertDialog(
-                title = stringResource(R.string.session_cancel_empty_title),
-                description = stringResource(R.string.session_cancel_empty_description),
-                onDismissRequest = onDismiss,
-                confirmText = stringResource(R.string.session_cancel_empty_confirm),
+            GConfirmDialog(
+                title = stringResource(R.string.session_empty_finish_title),
+                message = stringResource(R.string.session_empty_finish_message),
+                confirmLabel = stringResource(R.string.session_empty_finish_confirm),
                 onConfirm = onConfirm,
-                dismissText = stringResource(R.string.session_back),
-                destructive = false,
+                dismissLabel = keep,
+                onDismiss = onDismiss,
+            )
+        CancelDialog.EMPTY_CANCEL ->
+            GConfirmDialog(
+                title = stringResource(R.string.session_cancel_title),
+                message = stringResource(R.string.session_empty_cancel_message),
+                confirmLabel = stringResource(R.string.session_cancel_empty_confirm),
+                onConfirm = onConfirm,
+                dismissLabel = keep,
+                onDismiss = onDismiss,
             )
         CancelDialog.DISCARD ->
-            KkugiAlertDialog(
-                title = stringResource(R.string.session_discard_title),
-                description = stringResource(R.string.session_discard_description),
-                onDismissRequest = onDismiss,
-                confirmText = stringResource(R.string.session_discard),
+            GConfirmDialog(
+                title = stringResource(R.string.session_cancel_title),
+                message = stringResource(R.string.session_discard_message, completed),
+                confirmLabel = stringResource(R.string.session_discard),
                 onConfirm = onConfirm,
-                dismissText = stringResource(R.string.session_back),
-            ) {
-                KkugiDialogLossList(listOf(KkugiIcons.dumbbell to stringResource(R.string.session_discard_loss, completed)))
-            }
+                dismissLabel = keep,
+                onDismiss = onDismiss,
+                confirmTone = GButtonTone.Danger,
+            )
     }
 }
 
+/**
+ * 끝난 시각 고치기(W32). 고를 수 있는 범위를 먼저 적고, 오전·오후, 시, 분 휠로 고른다. 지금보다 늦은 시각은 휠에 없다.
+ * 마지막 세트(또는 시작)보다 이르면 휠 아래에 빨간 글자로 이유를 적고 단추를 끈다(REQ-WORKOUT-17).
+ * 아래 "오후 7:54로 끝내기"는 고른 시각으로 운동을 끝낸다
+ */
+@Composable
+internal fun EndTimeSheet(
+    session: WorkoutSession,
+    sheet: FinishSheet,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onSelect: (Instant) -> Unit,
+    onFinish: () -> Unit,
+) {
+    val zone = ZoneId.systemDefault()
+    val range = session.endTimeRange(sheet.openedAt)
+    val lastCompleted = session.lastCompletedAt()
+    val afterLastSet = lastCompleted != null && lastCompleted >= session.startedAt
+    val choices =
+        remember(
+            session.startedAt,
+            sheet.openedAt,
+            range.start,
+            zone,
+        ) { EndTimeChoices(session.startedAt, sheet.openedAt, range.start, zone) }
+    val selected = choices.indexOf(sheet.endedAt)
+    val valid = sheet.endedAt in range
+    val am = stringResource(R.string.session_end_time_am)
+    val pm = stringResource(R.string.session_end_time_pm)
+    GSheet(onDismiss = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            GText(stringResource(R.string.session_end_time_title), Modifier.semantics { heading() }, style = SheetTitle)
+            GText(
+                stringResource(
+                    if (afterLastSet) R.string.session_end_time_range_last else R.string.session_end_time_range_start,
+                    timeText(range.start),
+                    timeText(range.endInclusive),
+                ),
+                color = GTheme.colors.subtleText,
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(116.dp)
+                .background(GTheme.colors.neutral, RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            // `.inband`: 가운데 줄을 파란 띠로 표시한다
+            Box(
+                Modifier
+                    .padding(horizontal = 6.dp)
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .background(GTheme.colors.primarySoft, RoundedCornerShape(12.dp))
+                    .border(1.dp, SessionColors.restEnded, RoundedCornerShape(12.dp)),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val periods = choices.periods()
+                val period = choices.periodOf(selected)
+                GWheelPicker(
+                    values = periods.map { if (it == 0) am else pm },
+                    selectedIndex = periods.indexOf(period),
+                    onSelectedIndexChange = { onSelect(choices.pick(periods[it], choices.hourOf(selected), choices.minuteOf(selected))) },
+                    contentDescription = stringResource(R.string.session_end_time_period_label),
+                    modifier = Modifier.width(56.dp),
+                    viewportHeight = 116.dp,
+                )
+                Spacer(Modifier.width(14.dp))
+                val hours = choices.hours(period)
+                GWheelPicker(
+                    values = hours.map { it.toString() },
+                    selectedIndex = hours.indexOf(choices.hourOf(selected)),
+                    onSelectedIndexChange = { onSelect(choices.pick(period, hours[it], choices.minuteOf(selected))) },
+                    contentDescription = stringResource(R.string.session_end_time_hour_label),
+                    modifier = Modifier.width(40.dp),
+                    viewportHeight = 116.dp,
+                )
+                GText(
+                    ":",
+                    Modifier.padding(horizontal = 2.dp),
+                    style = GTheme.typography.body.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                    color = GTheme.colors.disabled,
+                )
+                val minutes = choices.minutes(period, choices.hourOf(selected))
+                GWheelPicker(
+                    values = minutes.map { "%02d".format(it) },
+                    selectedIndex = minutes.indexOf(choices.minuteOf(selected)),
+                    onSelectedIndexChange = { onSelect(choices.pick(period, choices.hourOf(selected), minutes[it])) },
+                    contentDescription = stringResource(R.string.session_end_time_minute_label),
+                    modifier = Modifier.width(48.dp),
+                    viewportHeight = 116.dp,
+                )
+            }
+        }
+        if (!valid) {
+            val floor = if (afterLastSet && lastCompleted != null) lastCompleted else session.startedAt
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GIcon("x", null, tint = GTheme.colors.danger, size = 14.dp)
+                GText(
+                    stringResource(
+                        if (afterLastSet && sheet.endedAt >= session.startedAt) {
+                            R.string.session_end_time_before_last
+                        } else {
+                            R.string.session_end_time_before_start
+                        },
+                        timeText(if (sheet.endedAt >= session.startedAt) floor else session.startedAt),
+                    ),
+                    style = GTheme.typography.small.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                    color = GTheme.colors.danger,
+                )
+            }
+        }
+        GButton(
+            stringResource(R.string.session_end_time_apply, timeText(sheet.endedAt)),
+            onFinish,
+            Modifier.fillMaxWidth(),
+            enabled = valid && !busy,
+        )
+    }
+}
+
+/**
+ * 끝난 시각 휠의 후보. 시작 시각이 든 분부터 확인 화면을 연 시각이 든 분까지 1분 간격이다(하루 넘게 이어진 운동은 마지막 24시간).
+ * 같은 분 안에서는 범위 아래 끝([floor])과 지금의 초까지 살린다. 그래서 "오후 7:51"을 고르면 7:51:23에 끝낸 마지막 세트와 같은 시각이 된다
+ */
+internal class EndTimeChoices(
+    startedAt: Instant,
+    private val openedAt: Instant,
+    private val floor: Instant,
+    private val zone: ZoneId,
+) {
+    private val first = maxOf(startedAt, openedAt.minusSeconds(DAY_SECONDS)).truncatedTo(ChronoUnit.MINUTES)
+    private val last = openedAt.truncatedTo(ChronoUnit.MINUTES)
+    val minutes: List<Instant> =
+        generateSequence(first) { it.plusSeconds(MINUTE_SECONDS) }.takeWhile { it <= last }.toList().ifEmpty { listOf(last) }
+
+    /** 고른 시각이 든 분의 자리. 범위 밖이면 가장 가까운 끝이다 */
+    fun indexOf(instant: Instant): Int {
+        val minute = instant.truncatedTo(ChronoUnit.MINUTES)
+        return minutes.indexOf(minute).takeIf { it >= 0 } ?: if (minute < minutes.first()) 0 else minutes.lastIndex
+    }
+
+    private fun local(index: Int) = minutes[index.coerceIn(minutes.indices)].atZone(zone)
+
+    /** 0 오전, 1 오후 */
+    fun periodOf(index: Int): Int = local(index).hour / HALF_DAY
+
+    fun hourOf(index: Int): Int = (local(index).hour % HALF_DAY).let { if (it == 0) HALF_DAY else it }
+
+    fun minuteOf(index: Int): Int = local(index).minute
+
+    fun periods(): List<Int> = minutes.indices.map { periodOf(it) }.distinct()
+
+    fun hours(period: Int): List<Int> =
+        minutes.indices
+            .filter { periodOf(it) == period }
+            .map { hourOf(it) }
+            .distinct()
+
+    fun minutes(
+        period: Int,
+        hour: Int,
+    ): List<Int> =
+        minutes.indices
+            .filter { periodOf(it) == period && hourOf(it) == hour }
+            .map { minuteOf(it) }
+            .distinct()
+
+    /** 고른 오전·오후, 시, 분에 맞는 가장 늦은 후보. 없으면 그 오전·오후(와 시) 안에서 가장 가까운 것이다 */
+    fun pick(
+        period: Int,
+        hour: Int,
+        minute: Int,
+    ): Instant {
+        val inPeriod = minutes.indices.filter { periodOf(it) == period }.ifEmpty { minutes.indices.toList() }
+        val inHour =
+            inPeriod.filter { hourOf(it) == hour }.ifEmpty {
+                listOf(
+                    inPeriod.minBy {
+                        kotlin.math.abs(
+                            hourOf(it) % HALF_DAY - hour % HALF_DAY,
+                        )
+                    },
+                )
+            }
+        val sameHour = inPeriod.filter { hourOf(it) == hourOf(inHour.first()) }
+        val index = sameHour.lastOrNull { minuteOf(it) == minute } ?: sameHour.minBy { kotlin.math.abs(minuteOf(it) - minute) }
+        val chosen = minutes[index]
+        return when {
+            chosen == last -> openedAt
+            chosen < floor && chosen.plusSeconds(MINUTE_SECONDS) > floor -> floor
+            else -> chosen
+        }
+    }
+
+    private companion object {
+        const val HALF_DAY = 12
+        const val MINUTE_SECONDS = 60L
+        const val DAY_SECONDS = 86_400L
+    }
+}
+
+/** `.sheet` 안의 제목 `<b style="font-size:17px">` */
+private val SheetTitle
+    @Composable get() = GTheme.typography.body.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold)
+
 /** 예: 오후 10:42 */
-private fun timeText(instant: Instant): String = TIME_FORMAT.format(instant.atZone(ZoneId.systemDefault()))
+internal fun timeText(instant: Instant): String = TIME_FORMAT.format(instant.atZone(ZoneId.systemDefault()))
 
 private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("a h:mm", Locale.KOREAN)

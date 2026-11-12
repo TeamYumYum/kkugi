@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 화면 설계 2의 내 루틴(W18~W20), 일정 안 C(W22c), 루틴 편집(W3′), 세트 목표(W21), 운동 찾기(W4) 문구 -->
+<resources>
+    <!-- 날짜 -->
+    <string name="w_routine_date_md">%1$d월 %2$d일</string>
+    <string name="w_routine_date_d">%1$d일</string>
+    <string name="w_routine_date_md_dow">%1$d월 %2$d일(%3$s)</string>
+    <string name="w_routine_date_md_dow_plain">%1$d월 %2$d일 %3$s</string>
+    <string name="w_routine_date_cell">%1$d월 %2$d일 %3$s요일</string>
+    <string name="w_routine_date_today">오늘</string>
+    <string name="w_routine_hours">%1$d시간</string>
+    <string name="w_routine_minutes">%1$d분</string>
+    <string name="w_routine_seconds">%1$d초</string>
+    <string name="w_routine_join">%1$s · %2$s</string>
+
+    <!-- W18 내 루틴 -->
+    <string name="w_routine_list_count">저장한 루틴 %1$d개</string>
+    <string name="w_routine_list_tap_hint">루틴을 눌러 고쳐요</string>
+    <string name="w_routine_list_summary">%1$d종목 · %2$d세트</string>
+    <string name="w_routine_next">다음 일정 · %1$s</string>
+    <string name="w_routine_next_none">다음 일정 없음</string>
+    <string name="w_routine_list_create">새 루틴 직접 만들기</string>
+    <string name="w_routine_menu_description">%1$s 메뉴</string>
+    <string name="w_routine_deleted">루틴을 삭제했어요</string>
+    <string name="w_routine_delete_offline">연결되면 삭제할 수 있어요</string>
+
+    <!-- W19 루틴 메뉴 -->
+    <string name="w_routine_menu_summary">%1$s · 다음 일정 %2$s</string>
+    <string name="w_routine_menu_start">바로 시작하기</string>
+    <string name="w_routine_menu_start_body">일정 없이 지금 시작해요</string>
+    <string name="w_routine_menu_dates">날짜에 넣기</string>
+    <string name="w_routine_menu_dates_body">여러 날짜를 한 번에 골라요</string>
+    <string name="w_routine_menu_edit">고치기</string>
+    <string name="w_routine_menu_edit_body">종목과 세트, 휴식을 바꿔요</string>
+    <string name="w_routine_menu_delete">루틴 삭제</string>
+    <string name="w_routine_menu_offline">연결되면 쓸 수 있어요</string>
+
+    <!-- W20 루틴 삭제 확인 -->
+    <string name="w_routine_delete_title">%1$s 삭제할까요?</string>
+    <string name="w_routine_delete_body">아직 하지 않은 일정 %1$d개(%2$s)도 함께 지워져요. 지금까지 한 운동 기록은 그대로 남아요. 삭제하면 되돌릴 수 없어요.</string>
+    <string name="w_routine_delete_body_no_schedule">지금까지 한 운동 기록은 그대로 남아요. 삭제하면 되돌릴 수 없어요.</string>
+    <string name="w_routine_delete_dates_more">%1$s 외 %2$d개</string>
+
+    <!-- W22c 넣을 날짜 고르기 -->
+    <string name="w_routine_dates_title">%1$s 넣을 날짜</string>
+    <string name="w_routine_dates_subtitle">여러 날을 고를 수 있어요 · 오늘부터 고를 수 있어요</string>
+    <string name="w_routine_dates_legend_has">이미 넣은 날</string>
+    <string name="w_routine_dates_legend_selected">고른 날</string>
+    <string name="w_routine_dates_cta">%1$s에 넣기</string>
+    <string name="w_routine_dates_cta_many">날짜 %1$d개에 넣기</string>
+    <string name="w_routine_dates_cta_none">넣을 날짜를 골라 주세요</string>
+    <string name="w_routine_dates_saving">넣고 있어요</string>
+    <string name="w_routine_dates_count">날짜 %1$d개</string>
+    <string name="w_routine_dates_done">%1$s에 넣었어요</string>
+    <string name="w_routine_dates_error_connection">연결되지 않아 넣지 못했어요. 연결된 뒤 다시 넣어 주세요.</string>
+    <string name="w_routine_dates_error_failed">일정을 넣지 못했어요. 잠시 뒤 다시 시도해 주세요.</string>
+
+    <!-- W3′ 루틴 편집, 새 루틴 만들기 -->
+    <string name="w_routine_new_title">새 루틴</string>
+    <string name="w_routine_name_placeholder">루틴 이름 (예: 푸시 데이)</string>
+    <string name="w_routine_schedule_label">일정</string>
+    <string name="w_routine_schedule_today">오늘, %1$s</string>
+    <string name="w_routine_schedule_none">날짜를 골라 넣어요</string>
+    <string name="w_routine_schedule_after_save">저장한 뒤 넣을 수 있어요</string>
+    <string name="w_routine_exercises_empty">아래에서 운동을 찾아 종목을 추가해 주세요</string>
+    <string name="w_routine_recent_note">지난 무게로 채워요</string>
+    <string name="w_routine_recent_loaded">최근 기록으로 무게를 채웠어요. 저장해야 반영돼요.</string>
+    <string name="w_routine_sets">%1$d세트</string>
+    <string name="w_routine_weight_reps">%1$skg × %2$s</string>
+    <string name="w_routine_additional_reps">+%1$skg × %2$s</string>
+    <string name="w_routine_assistance_reps">보조 %1$skg × %2$s</string>
+    <string name="w_routine_bodyweight_reps">맨몸 × %1$s</string>
+    <string name="w_routine_weight">%1$skg</string>
+    <string name="w_routine_reps">%1$s회</string>
+    <string name="w_routine_set_error">%1$d세트: %2$s</string>
+    <string name="w_routine_offline_banner">인터넷에 연결되지 않았어요. 루틴은 연결된 뒤에 고칠 수 있어요. 운동 시작은 지금도 돼요.</string>
+    <string name="w_routine_offline_banner_new">인터넷에 연결되지 않았어요. 루틴은 연결된 뒤에 만들 수 있어요.</string>
+    <string name="w_routine_start_now">바로 시작</string>
+    <string name="w_routine_save">저장하기</string>
+    <string name="w_routine_saving">저장하고 있어요</string>
+    <string name="w_routine_save_retry">다시 저장하기</string>
+    <string name="w_routine_save_offline">연결되면 저장할 수 있어요</string>
+    <string name="w_routine_save_offline_short">연결되면 저장</string>
+    <string name="w_routine_save_failed_title">저장하지 못했어요</string>
+    <string name="w_routine_save_failed_connection">연결이 불안정해요. 고친 내용은 이 화면에 그대로 있어요.</string>
+    <string name="w_routine_save_failed_other">잠시 뒤 다시 저장해 주세요. 고친 내용은 이 화면에 그대로 있어요.</string>
+    <string name="w_routine_delete_failed_title">삭제하지 못했어요</string>
+    <string name="w_routine_delete_failed_connection">연결되면 삭제할 수 있어요.</string>
+    <string name="w_routine_delete_failed_other">루틴을 삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.</string>
+    <string name="w_routine_removed">%1$s 뺐어요</string>
+    <string name="w_routine_undo">되돌리기</string>
+
+    <!-- W21 종목 세트 목표 -->
+    <string name="w_routine_kind_weight_reps">무게 · 횟수</string>
+    <string name="w_routine_kind_reps">횟수만</string>
+    <string name="w_routine_kind_duration">시간만</string>
+    <string name="w_routine_rest_only_this">이 종목만</string>
+    <string name="w_routine_rest_sheet_body">이 종목에만 적용돼요.</string>
+    <string name="w_routine_rest_apply">적용</string>
+    <string name="w_routine_section_sets">세트</string>
+    <string name="w_routine_copy_hint">누르면 아래에 복사</string>
+    <string name="w_routine_col_set">세트</string>
+    <string name="w_routine_col_weight">무게</string>
+    <string name="w_routine_col_weight_additional">추가 무게</string>
+    <string name="w_routine_col_weight_assistance">보조 무게</string>
+    <string name="w_routine_col_reps">횟수</string>
+    <string name="w_routine_col_duration">시간</string>
+    <string name="w_routine_weight_description">%1$d세트 %2$s, kg</string>
+    <string name="w_routine_reps_description">%1$d세트 횟수, 회</string>
+    <string name="w_routine_duration_description">%1$d세트 시간, 분과 초</string>
+    <string name="w_routine_hint_bodyweight_reps">맨몸 운동이라 횟수만 적어요.</string>
+    <string name="w_routine_hint_reps">횟수만 적는 종목이에요.</string>
+    <string name="w_routine_hint_duration">분:초로 적어요. 운동 중에 실제로 한 시간을 확인하고 완료해요.</string>
+    <string name="w_routine_hint_additional">맨몸에 더하는 무게예요. 없으면 0kg으로 적어요.</string>
+    <string name="w_routine_hint_assistance">머신이 덜어 주는 무게예요.</string>
+    <string name="w_routine_remove_exercise">종목 빼기</string>
+
+    <!-- W4 운동 찾기 -->
+    <string name="w_routine_exercise_row">%1$s · %2$s</string>
+
+    <!-- W45 종목 바꾸기(운동 찾기의 바꾸기 모드) -->
+    <string name="w_routine_swap_title">종목 바꾸기</string>
+    <string name="w_routine_swap_instead">%1$s 대신</string>
+    <string name="w_routine_swap_locked_reason">%1$s 자리라서 %2$s 운동만 고를 수 있어요</string>
+    <string name="w_routine_swap_locked_chip">%1$s, 고정됨</string>
+    <string name="w_routine_swap_blocked_chip">%1$s, 고를 수 없음</string>
+    <string name="w_routine_swap_current">지금</string>
+    <string name="w_routine_swap_row">%1$s · %2$s · %3$s</string>
+    <string name="w_routine_swap_confirm">%1$s 바꾸기</string>
+    <string name="w_routine_swap_none">바꿀 종목을 골라 주세요</string>
+</resources>

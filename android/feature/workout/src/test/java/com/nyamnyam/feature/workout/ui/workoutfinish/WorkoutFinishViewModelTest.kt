@@ -10,6 +10,7 @@ import com.nyamnyam.feature.workout.data.FakeRoutineRepository
 import com.nyamnyam.feature.workout.data.FakeWeeklyCoachingService
 import com.nyamnyam.feature.workout.data.FakeWeeklyGrowthService
 import com.nyamnyam.feature.workout.data.FakeWeeklyWorkoutRepository
+import com.nyamnyam.feature.workout.data.FakeWorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.model.GoalHistoryWeek
@@ -410,7 +411,7 @@ class WorkoutFinishViewModelTest {
         runTest {
             val growth = FakeWeeklyGrowthService(weeks = 2)
             val repository = DefaultWeeklyWorkoutRepository(FakeWeeklyCoachingService(), growth) { 1L }
-            RoutineListViewModel(FakeRoutineRepository(), repository).onResume()
+            RoutineListViewModel(FakeRoutineRepository(), repository, FakeWorkoutScheduleRepository()).onResume()
             advanceUntilIdle()
 
             sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.PENDING_UPLOAD))
@@ -467,6 +468,26 @@ class WorkoutFinishViewModelTest {
             assertEquals(RoutineApplyNotice.APPLIED, apply.notice)
             assertTrue(apply.visible)
             assertFalse(apply.enabled)
+            // 결과 시트(W40)에 바뀐 목표를 줄마다 보이고, 닫으면 시트만 사라진다
+            assertEquals(listOf(RoutineChange("운동", 1, "0", "40")), apply.applied?.changes)
+            vm.onAppliedSheetDismissed()
+            assertEquals(null, vm.uiState.value.routineApply.applied)
+            assertEquals(RoutineApplyNotice.APPLIED, vm.uiState.value.routineApply.notice)
+        }
+
+    /** 화면 설계 2 W8′-2: 연결이 없어 전송을 기다리는 동안은 반영 줄을 막는다 */
+    @Test
+    fun pendingUploadBlocksApply() =
+        runTest {
+            routines.routines = mutableListOf(benchRoutine())
+            sessions.observed.value =
+                mapOf(ID to routineSession(benchRoutine(), 1 to listOf(1 to "40")).copy(state = WorkoutSessionState.PENDING_UPLOAD))
+            val vm = viewModel(ID)
+
+            val apply = vm.uiState.value.routineApply
+            assertTrue(apply.visible)
+            assertFalse(apply.enabled)
+            assertEquals(RoutineApplyBlock.OFFLINE, apply.blocked)
         }
 
     /** T10 */
@@ -517,6 +538,8 @@ class WorkoutFinishViewModelTest {
 
             vm.onApplyToRoutine()
             assertTrue(vm.uiState.value.routineApply.confirming)
+            // 확인 창은 무엇이 바뀌는지 종목·세트·값으로 적는다(W41)
+            assertEquals(listOf(RoutineChange("운동", 1, "0", "40")), vm.uiState.value.routineApply.confirmChanges)
             vm.onApplyDismissed()
             assertFalse(vm.uiState.value.routineApply.confirming)
             assertEquals(0, routines.replaceCount)
@@ -548,7 +571,10 @@ class WorkoutFinishViewModelTest {
 
             val apply = vm.uiState.value.routineApply
             assertEquals(RoutineApplyNotice.GONE, apply.notice)
-            assertFalse(apply.visible)
+            // 줄은 남기고 회색으로 막아 이유를 적는다(화면 설계 2 W42)
+            assertTrue(apply.visible)
+            assertFalse(apply.enabled)
+            assertEquals(RoutineApplyBlock.DELETED, apply.blocked)
             assertEquals(0, routines.replaceCount)
         }
 
@@ -565,7 +591,10 @@ class WorkoutFinishViewModelTest {
 
             val apply = vm.uiState.value.routineApply
             assertEquals(RoutineApplyNotice.GONE, apply.notice)
-            assertFalse(apply.visible)
+            // 줄은 남기고 회색으로 막아 이유를 적는다(화면 설계 2 W42)
+            assertTrue(apply.visible)
+            assertFalse(apply.enabled)
+            assertEquals(RoutineApplyBlock.DELETED, apply.blocked)
             assertEquals(1, routines.replaceCount)
         }
 
@@ -725,7 +754,8 @@ class WorkoutFinishViewModelTest {
                             },
                     )
                 },
-            state = WorkoutSessionState.PENDING_UPLOAD,
+            // 반영은 연결된 상태(전송 중)에서 누른다. 전송 대기면 줄이 막힌다(W8′-2)
+            state = WorkoutSessionState.UPLOADING,
             endedAt = START.plus(Duration.ofMinutes(30)),
         )
     }

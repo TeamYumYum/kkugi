@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 꾸기에게 추천받기(시안 화면 설계 2 W43~W52). 규칙 추천, 종목 시트, 저장 뒤, 실패, AI 설문·기다림·실패·결과 -->
+<resources>
+    <!-- W43 규칙 추천 -->
+    <string name="w_rec_heading">주 %1$d회에 맞춘\n루틴 %2$d개예요</string>
+    <string name="w_rec_heading_loading">주 %1$d회에 맞춘\n루틴을 고르고 있어요</string>
+    <string name="w_rec_heading_hint">한 주에 하나씩 나눠서 해요</string>
+    <string name="w_rec_style_default_full">주 3회 이하는\n전신이 기본이에요</string>
+    <string name="w_rec_style_default_split">주 4회 이상은\n분할이 기본이에요</string>
+    <string name="w_rec_style_changed">주 %1$d회는 분할을\n골라도 전신이 나와요</string>
+    <string name="w_rec_ai_open">AI로 추천받기</string>
+    <string name="w_rec_ai_remaining">이번 주 %1$d번 남음</string>
+    <string name="w_rec_ai_usage_retry">남은 횟수 다시 확인</string>
+    <string name="w_rec_ai_exhausted_title">AI 추천을 이번 주에 다 받았어요</string>
+    <string name="w_rec_ai_exhausted_body">%1$s부터 다시 받을 수 있어요</string>
+    <string name="w_rec_section">저장할 루틴</string>
+    <string name="w_rec_section_hint">종목을 누르면 바꾸거나 빼요</string>
+    <string name="w_rec_exercise_count">%1$d종목</string>
+    <string name="w_rec_name_taken">같은 이름 있음</string>
+    <string name="w_rec_chip_action">바꾸거나 빼기</string>
+    <string name="w_rec_chip_removed">%1$s, 뺀 종목</string>
+    <string name="w_rec_chip_restore">다시 넣기</string>
+    <string name="w_rec_save">고른 루틴 %1$d개 저장</string>
+
+    <!-- W44 종목 바꾸기·빼기 시트 -->
+    <string name="w_rec_sheet_position">%1$s · %2$d번째 종목</string>
+    <string name="w_rec_sheet_swap">다른 종목으로 바꾸기</string>
+    <string name="w_rec_sheet_swap_hint">처음엔 같은 부위(%1$s) 운동을 보여 줘요</string>
+    <string name="w_rec_sheet_swap_hint_cardio">유산소 자리라 유산소 운동만 고를 수 있어요</string>
+    <string name="w_rec_sheet_remove">이 루틴에서 빼기</string>
+    <string name="w_rec_sheet_remove_hint">%1$s%2$s %3$d종목이 돼요</string>
+    <string name="w_rec_sheet_remove_last">빼면 %1$s%2$s 저장할 수 없어요</string>
+    <string name="w_rec_sheet_note">세트와 횟수는 저장할 때 꾸기가 정해요</string>
+    <string name="w_rec_sheet_close">닫기</string>
+
+    <!-- W46 저장 뒤 -->
+    <string name="w_rec_saved_title">루틴 %1$d개를\n내 루틴에 저장했어요</string>
+    <string name="w_rec_saved_body">세트, 횟수, 휴식은 꾸기가 채워 뒀어요. 무게는 0kg에서 시작해요. 처음 운동한 뒤 완료 화면의 \"루틴에 반영하기\"로 든 무게를 채울 수 있어요.</string>
+    <string name="w_rec_saved_meta_zero">%1$d종목 · 무게 0kg</string>
+    <string name="w_rec_saved_detail">세부 설정</string>
+    <string name="w_rec_saved_detail_description">%1$s 세부 설정</string>
+    <string name="w_rec_saved_schedule_note">추천은 일정을 만들지 않아요. 할 날짜는 따로 정해요.</string>
+    <string name="w_rec_saved_schedule">일정 잡기</string>
+    <string name="w_rec_open_routines">내 루틴 보기</string>
+
+    <!-- W47 규칙 추천 실패 -->
+    <string name="w_rec_fail_title">추천을 불러오지 못했어요</string>
+    <string name="w_rec_fail_body">연결을 확인하고 다시 시도해 주세요.\n루틴은 직접 만들 수도 있어요.</string>
+    <string name="w_rec_empty_title">지금은 추천할 루틴이 없어요</string>
+    <string name="w_rec_empty_body">다시 시도하거나\n루틴을 직접 만들 수 있어요.</string>
+    <string name="w_rec_save_failed_title">루틴을 저장하지 못했어요</string>
+    <string name="w_rec_save_failed_body">고른 루틴은 하나도 저장되지 않았어요.\n연결을 확인하고 다시 시도해 주세요.</string>
+    <string name="w_rec_save_unknown_title">저장됐는지 확인하지 못했어요</string>
+    <string name="w_rec_save_unknown_body">연결이 끊겨 저장됐는지 알 수 없어요.\n다시 저장하기 전에 내 루틴에서 먼저 확인해 주세요.</string>
+    <string name="w_rec_retry">다시 시도</string>
+    <string name="w_rec_manual">루틴 직접 만들기</string>
+
+    <!-- W48a AI 설문(안 A 긴 폼) -->
+    <string name="w_rec_ai_title">AI 추천</string>
+    <string name="w_rec_survey_intro">성별, 체중, 활동량은 프로필에서 가져와요. 아래만 골라 주세요.</string>
+    <string name="w_rec_q_required">필수</string>
+    <string name="w_rec_q_optional">선택</string>
+    <string name="w_rec_q_multi">여러 개</string>
+    <string name="w_rec_q_times">주당 운동 횟수</string>
+    <string name="w_rec_q_times_from">주간 목표에서 가져왔어요</string>
+    <string name="w_rec_q_style">운동 방식</string>
+    <string name="w_rec_q_goal">목표</string>
+    <string name="w_rec_q_goal_from">건강 목표에서 가져왔어요</string>
+    <string name="w_rec_q_focus">집중할 부위</string>
+    <string name="w_rec_q_excluded">빼고 싶은 부위</string>
+    <string name="w_rec_q_excluded_blocked">%1$s%2$s 집중할 부위로 골라서 뺄 수 없어요</string>
+    <string name="w_rec_q_discomfort">통증이나 불편한 곳</string>
+    <string name="w_rec_q_discomfort_none">없음</string>
+    <string name="w_rec_q_session">한 번의 운동 시간</string>
+    <string name="w_rec_q_experience">운동 경력</string>
+    <string name="w_rec_q_experience_none">처음</string>
+    <string name="w_rec_q_free">자유 입력</string>
+    <string name="w_rec_q_free_hint">수술 이력이나 원하는 운동을 적어도 돼요</string>
+    <string name="w_rec_q_count">%1$d / %2$d자</string>
+    <string name="w_rec_submit">추천받기</string>
+    <string name="w_rec_submit_remaining">추천받기 · %1$d번 남음</string>
+    <string name="w_rec_submit_hint">추천을 받으면 이번 주 남은 횟수가 1번 줄어요</string>
+    <string name="w_rec_submit_need_goal">목표를 골라야 추천받을 수 있어요</string>
+    <string name="w_rec_submit_need_goal_note">목표를 직접 적어야 추천받을 수 있어요</string>
+    <string name="w_rec_submit_need_discomfort_note">불편한 곳을 직접 적어야 추천받을 수 있어요</string>
+    <string name="w_rec_submit_need_experience">운동 경력을 골라야 추천받을 수 있어요</string>
+    <string name="w_rec_submit_limit">이번 주 횟수를 다 썼어요. %1$s부터 다시 받을 수 있어요</string>
+    <string name="w_rec_submit_limit_no_date">이번 주 횟수를 다 썼어요. 다음 주 월요일부터 다시 받을 수 있어요</string>
+
+    <!-- W50 AI 추천 기다리는 중 -->
+    <string name="w_rec_wait_title">꾸기가 루틴을 짜고 있어요</string>
+    <string name="w_rec_wait_time">길면 1분쯤 걸려요</string>
+    <string name="w_rec_wait_picked">고른 내용</string>
+    <string name="w_rec_wait_note">추천을 받았을 때만 이번 주 횟수에서 1번 빠져요.\n만들지 못하면 횟수는 그대로예요.</string>
+    <string name="w_rec_pick_times">주 %1$d회</string>
+    <string name="w_rec_pick_focus">집중 %1$s</string>
+    <string name="w_rec_pick_excluded">제외 %1$s</string>
+    <string name="w_rec_pick_discomfort">%1$s 불편</string>
+
+    <!-- W51 AI 추천 실패, 409 이미 만드는 중 -->
+    <string name="w_rec_ai_fail_title">이번엔 루틴을 짜지 못했어요</string>
+    <string name="w_rec_ai_fail_body">이번 주 횟수는 그대로예요(%1$d번 남음).\n다시 받거나, 규칙 추천을 쓸 수 있어요.</string>
+    <string name="w_rec_ai_fail_body_no_count">이번 주 횟수는 그대로예요.\n다시 받거나, 규칙 추천을 쓸 수 있어요.</string>
+    <string name="w_rec_ai_unconfirmed_title">추천을 받았는지 확인하지 못했어요</string>
+    <string name="w_rec_ai_unconfirmed_body">연결이 끊겨 확인하지 못했어요.\n다시 시도하면 먼저 만들어진 추천을 찾아볼게요.</string>
+    <string name="w_rec_ai_in_progress_title">이미 추천을 만들고 있어요</string>
+    <string name="w_rec_ai_in_progress_body">다른 기기에서 추천을 받고 있어요.\n다 만들어지면 그 추천을 열어 드려요.</string>
+    <string name="w_rec_ai_in_progress_retry">다시 확인</string>
+    <string name="w_rec_ai_to_rule">규칙 추천 보기</string>
+
+    <!-- W52 AI 추천 결과 -->
+    <string name="w_rec_ai_result_title">AI 추천 루틴</string>
+    <string name="w_rec_ai_result_retake">다시 받기</string>
+    <string name="w_rec_ai_result_medical">불편한 곳이 있다면 운동하기 전에 의료진의 지시를 먼저 따라 주세요.</string>
+    <string name="w_rec_ai_result_remaining">이번 주 AI 추천 %1$d번 남음</string>
+    <string name="w_rec_ai_result_fail_body">연결을 확인하고 다시 시도해 주세요.\n설문을 다시 해서 새로 받을 수도 있어요.</string>
+</resources>

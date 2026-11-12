@@ -1,8 +1,11 @@
 package com.nyamnyam.feature.workout.ui.airecommend
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,107 +14,172 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.nyamnyam.designsystem.component.KkugiBottomCta
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GButtonTone
+import com.nyamnyam.designsystem.g.GCallout
 import com.nyamnyam.designsystem.g.GCharacter
-import com.nyamnyam.designsystem.g.GErrorState
 import com.nyamnyam.designsystem.g.GLoadingState
-import com.nyamnyam.designsystem.g.GSpeechBubble
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.R
-import com.nyamnyam.feature.workout.ui.routinerecommend.Notice
-import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineCard
+import com.nyamnyam.feature.workout.ui.routinerecommend.ExerciseActionSheet
+import com.nyamnyam.feature.workout.ui.routinerecommend.HintFoot
+import com.nyamnyam.feature.workout.ui.routinerecommend.InfoIcon
+import com.nyamnyam.feature.workout.ui.routinerecommend.RecommendFailContent
+import com.nyamnyam.feature.workout.ui.routinerecommend.RecommendNotice
+import com.nyamnyam.feature.workout.ui.routinerecommend.RecommendRoutineCard
+import com.nyamnyam.feature.workout.ui.routinerecommend.RecommendSavedContent
+import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineSectionHeader
 
-/** AI 추천 결과 화면(시안 4, 결정 9). 카드는 규칙 추천 화면의 컴포저블을 그대로 쓴다 */
+/** AI 추천 결과 화면의 콜백. 기본값은 아무것도 하지 않는다 */
+data class AiRoutineResultActions(
+    val onBack: () -> Unit = {},
+    val onToggleRoutine: (Int) -> Unit = {},
+    val onExerciseClick: (Int, Int) -> Unit = { _, _ -> },
+    val onSheetDismissed: () -> Unit = {},
+    val onSwapExercise: (Int, Int) -> Unit = { _, _ -> },
+    val onRemoveExercise: (Int, Int) -> Unit = { _, _ -> },
+    val onRetry: () -> Unit = {},
+    val onOpenRoutines: () -> Unit = {},
+    val onOpenRoutine: (Long) -> Unit = {},
+    val onOpenSchedule: () -> Unit = {},
+    val onCreateRoutine: () -> Unit = {},
+    val onRetakeSurvey: () -> Unit = {},
+    val onSave: () -> Unit = {},
+)
+
+/**
+ * AI 추천 결과 화면(REQ-WORKOUT-01·32, 시안 화면 설계 2 W52). 위 오른쪽 "다시 받기"는 설문으로 돌아간다.
+ * 통증을 골랐으면 맨 위에 의료진 지시를 먼저 따르라는 진한 띠를 고정으로 두고, 꾸기 말풍선(AI 설명 문장)을 보인다.
+ * 루틴 카드·종목 칩·바꾸기·빼기 시트·저장 뒤 화면은 규칙 추천(W43·W44·W46)과 같다.
+ */
 @Composable
 fun GAiRoutineResultScreen(
     uiState: AiRoutineResultUiState,
-    onBack: () -> Unit,
-    onExpand: (Int) -> Unit,
-    onToggleRoutine: (Int) -> Unit,
-    onSwapExercise: (Int, Int) -> Unit,
-    onRemoveExercise: (Int, Int) -> Unit,
-    onRestoreExercise: (Int, Int) -> Unit,
-    onRetry: () -> Unit,
-    onOpenRoutines: () -> Unit,
-    onRetakeSurvey: () -> Unit,
-    onSave: () -> Unit,
+    actions: AiRoutineResultActions,
     modifier: Modifier = Modifier,
 ) {
-    val spacing = GTheme.spacing
-    val inset = Modifier.padding(horizontal = spacing.gutter)
-    Column(modifier.fillMaxSize().background(GTheme.colors.background)) {
-        GAppBar(title = stringResource(R.string.ai_result_title), onBack = onBack)
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.gap)) {
-            when {
-                uiState.isLoading -> item(key = "loading") { GLoadingState(message = stringResource(R.string.routine_recommend_loading)) }
-                uiState.loadFailed ->
-                    item(key = "error") {
-                        GErrorState(
-                            onRetry = onRetry,
-                            title = stringResource(R.string.ai_result_load_failed_title),
-                            message = stringResource(R.string.ai_result_load_failed_message),
-                            retryLabel = stringResource(R.string.routine_recommend_retry),
-                            secondaryLabel = stringResource(R.string.ai_result_retake),
-                            onSecondary = onRetakeSurvey,
-                        )
+    val saved = uiState.saved
+    when {
+        saved != null ->
+            RecommendSavedContent(
+                saved = saved,
+                onBack = actions.onBack,
+                onOpenRoutine = actions.onOpenRoutine,
+                onOpenSchedule = actions.onOpenSchedule,
+                onOpenRoutines = actions.onOpenRoutines,
+                modifier = modifier,
+            )
+        uiState.loadFailed ->
+            RecommendFailContent(
+                title = stringResource(R.string.w_rec_fail_title),
+                body = stringResource(R.string.w_rec_ai_result_fail_body),
+                primaryLabel = stringResource(R.string.w_rec_retry),
+                onPrimary = actions.onRetry,
+                onBack = actions.onBack,
+                secondaryLabel = stringResource(R.string.w_rec_ai_result_retake),
+                onSecondary = actions.onRetakeSurvey,
+                modifier = modifier,
+            )
+        uiState.notice == RecommendNotice.SAVE_FAILED ->
+            RecommendFailContent(
+                title = stringResource(R.string.w_rec_save_failed_title),
+                body = stringResource(R.string.w_rec_save_failed_body),
+                primaryLabel = stringResource(R.string.w_rec_retry),
+                onPrimary = actions.onSave,
+                onBack = actions.onBack,
+                secondaryLabel = stringResource(R.string.w_rec_manual),
+                onSecondary = actions.onCreateRoutine,
+                modifier = modifier,
+            )
+        uiState.notice == RecommendNotice.SAVE_UNKNOWN ->
+            RecommendFailContent(
+                title = stringResource(R.string.w_rec_save_unknown_title),
+                body = stringResource(R.string.w_rec_save_unknown_body),
+                primaryLabel = stringResource(R.string.w_rec_open_routines),
+                onPrimary = actions.onOpenRoutines,
+                onBack = actions.onBack,
+                modifier = modifier,
+            )
+        else -> Result(uiState, actions, modifier)
+    }
+    val sheet = uiState.exerciseSheet
+    val sheetRoutine = sheet?.let { uiState.routines.getOrNull(it.routineIndex) }
+    if (sheet != null && sheetRoutine != null) {
+        ExerciseActionSheet(
+            routine = sheetRoutine,
+            exerciseIndex = sheet.exerciseIndex,
+            onSwap = { actions.onSwapExercise(sheet.routineIndex, sheet.exerciseIndex) },
+            onRemove = { actions.onRemoveExercise(sheet.routineIndex, sheet.exerciseIndex) },
+            onDismiss = actions.onSheetDismissed,
+        )
+    }
+}
+
+@Composable
+private fun Result(
+    uiState: AiRoutineResultUiState,
+    actions: AiRoutineResultActions,
+    modifier: Modifier,
+) {
+    val gutter = GTheme.spacing.gutter
+    Box(modifier.fillMaxSize().background(GTheme.colors.background)) {
+        Column(Modifier.fillMaxSize()) {
+            GAppBar(
+                title = stringResource(R.string.w_rec_ai_result_title),
+                onBack = actions.onBack,
+                action = { RetakeLink(enabled = !uiState.isSaving, onClick = actions.onRetakeSurvey) },
+                modifier = Modifier.padding(start = gutter, end = gutter, top = 6.dp),
+            )
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(start = gutter, end = gutter, top = 9.dp, bottom = AI_FOOT_SPACE.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                if (uiState.isLoading) {
+                    item(key = "loading") { GLoadingState(message = stringResource(R.string.routine_recommend_loading)) }
+                } else {
+                    if (uiState.needsMedicalNotice) item(key = "medical") { MedicalNotice() }
+                    uiState.comment?.let { comment -> item(key = "comment") { Comment(comment) } }
+                    if (uiState.notice == RecommendNotice.RELOADED) {
+                        item(key = "notice") { GCallout(stringResource(R.string.routine_recommend_reloaded), Modifier.fillMaxWidth()) }
                     }
-                else -> {
-                    item(key = "heading") { Heading(uiState.remainingCount, inset) }
-                    if (uiState.needsMedicalNotice) item(key = "medical") { MedicalNotice(inset) }
-                    uiState.comment?.let { comment -> item(key = "comment") { GSpeechBubble(comment, inset.fillMaxWidth()) } }
-                    uiState.notice?.let { notice -> item(key = "notice") { Notice(notice, onOpenRoutines, inset) } }
+                    item(key = "section") { RoutineSectionHeader() }
                     itemsIndexed(uiState.routines, key = { _, routine -> routine.key }) { index, routine ->
-                        RoutineCard(
+                        RecommendRoutineCard(
                             routine = routine,
-                            expanded = uiState.expandedIndex == index,
                             enabled = !uiState.isSaving,
-                            onExpand = { onExpand(index) },
-                            onToggle = { onToggleRoutine(index) },
-                            onSwap = { onSwapExercise(index, it) },
-                            onRemove = { onRemoveExercise(index, it) },
-                            onRestore = { onRestoreExercise(index, it) },
-                            modifier = inset,
-                        )
-                    }
-                    item(key = "guide") {
-                        GText(
-                            stringResource(R.string.ai_result_guide),
-                            inset.padding(vertical = spacing.small),
-                            style = GTheme.typography.caption,
-                            color = GTheme.colors.muted,
-                        )
-                    }
-                    item(key = "retake") {
-                        GButton(
-                            stringResource(R.string.ai_result_retake),
-                            onRetakeSurvey,
-                            inset.fillMaxWidth(),
-                            enabled = !uiState.isSaving,
-                            tone = GButtonTone.Outline,
+                            onToggle = { actions.onToggleRoutine(index) },
+                            onExerciseClick = { actions.onExerciseClick(index, it) },
                         )
                     }
                 }
             }
         }
-        KkugiBottomCta {
+        // 시안 `aiRes` 아래: 남은 횟수(`.t4` 가운데)와 저장 단추를 세로로 쌓는다
+        HintFoot(
+            uiState.remainingCount?.let { stringResource(R.string.w_rec_ai_result_remaining, it) },
+            Modifier.align(Alignment.BottomCenter),
+        ) {
             GButton(
                 text =
                     if (uiState.selectedCount > 0) {
-                        stringResource(R.string.routine_recommend_save, uiState.selectedCount)
+                        stringResource(R.string.w_rec_save, uiState.selectedCount)
                     } else {
                         stringResource(R.string.routine_recommend_save_none)
                     },
-                onClick = onSave,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = actions.onSave,
                 enabled = uiState.canSave,
                 tone = GButtonTone.Dark,
             )
@@ -119,29 +187,57 @@ fun GAiRoutineResultScreen(
     }
 }
 
+/** 위 오른쪽 `.tbtn` "다시 받기": 12.5px 600 #2E6DB4. 설문(W48)으로 돌아간다 */
 @Composable
-private fun Heading(
-    remainingCount: Int?,
-    modifier: Modifier,
+private fun RetakeLink(
+    enabled: Boolean,
+    onClick: () -> Unit,
 ) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        GCharacter("front", Modifier.size(GTheme.spacing.characterSmall), contentDescription = null)
-        Column(Modifier.weight(1f)) {
-            GText(stringResource(R.string.ai_result_heading), style = GTheme.typography.title)
-            if (remainingCount != null) GText(stringResource(R.string.ai_result_remaining, remainingCount), color = GTheme.colors.muted)
-        }
+    GText(
+        stringResource(R.string.w_rec_ai_result_retake),
+        Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        style = GTheme.typography.chip,
+        color = if (enabled) GTheme.colors.primaryInk else GTheme.colors.disabled,
+        maxLines = 1,
+    )
+}
+
+/** 고정 의료 안내(REQ-WORKOUT-01): 진한 띠(#26292E), 흰 `info` 16과 12px 글자. 치료·재활·진단을 말하지 않는다 */
+@Composable
+private fun MedicalNotice() {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(GTheme.colors.ink, RoundedCornerShape(18.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(InfoIcon, null, Modifier.padding(top = 1.dp).size(16.dp), tint = GTheme.colors.surface)
+        GText(
+            stringResource(R.string.w_rec_ai_result_medical),
+            Modifier.weight(1f),
+            style = GTheme.typography.body.copy(fontSize = 12.sp, lineHeight = 1.5.em),
+            color = GTheme.colors.surface,
+        )
     }
 }
 
-/** 고정 의료 안내(REQ-WORKOUT-01). 치료·재활·진단을 말하지 않는다 */
+/** `say`: 꾸기 `laptop` 40과 흰 말풍선(`.bub`, 12.5px, 줄 높이 1.5). AI 설명 문장이며 다시 보기에서는 없다 */
 @Composable
-private fun MedicalNotice(modifier: Modifier) {
-    GText(
-        stringResource(R.string.ai_result_medical_notice),
-        modifier
-            .fillMaxWidth()
-            .background(GTheme.colors.trophySoft, RoundedCornerShape(GTheme.radius.field))
-            .padding(12.dp),
-        color = GTheme.colors.text,
-    )
+private fun Comment(comment: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        GCharacter("laptop", Modifier.size(40.dp), contentDescription = null)
+        GText(
+            comment,
+            Modifier
+                .weight(1f)
+                .background(GTheme.colors.surface, RoundedCornerShape(14.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            style = GTheme.typography.bubble.copy(lineHeight = 1.5.em),
+        )
+    }
 }
+
+/** 아래 고정 영역(위 26 + 안내 한 줄 + 6 + 단추 52 + 26)에 가리지 않는 여백 */
+private const val AI_FOOT_SPACE = 130

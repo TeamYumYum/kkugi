@@ -25,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -114,64 +116,68 @@ fun GSheet(
             scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) }
         }
 
+    // Dialog 창의 뷰는 LocalDensity를 새로 제공해 GTheme의 시안 배율(G_DESIGN_SCALE)이 빠진다. 바깥 값을 다시 넣는다
+    val density = LocalDensity.current
     Dialog(
         onDismissRequest = userClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            // 창 자체의 어둡게 하기와 등장 애니메이션을 끄고 덮개와 시트 전환을 직접 그린다
-            window?.setDimAmount(0f)
-            window?.setWindowAnimations(android.R.style.Animation)
-        }
-        Box(Modifier.fillMaxSize()) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = shown.value }
-                    .background(GTheme.colors.scrim)
-                    .clickable(
-                        enabled = dismissible,
-                        interactionSource = null,
-                        indication = null,
-                        onClickLabel = "닫기",
-                        onClick = close,
-                    ),
-            )
-            Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.BottomCenter) {
-                val shape = RoundedCornerShape(topStart = GTheme.radius.sheet, topEnd = GTheme.radius.sheet)
-                Column(
+        CompositionLocalProvider(LocalDensity provides density) {
+            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            SideEffect {
+                // 창 자체의 어둡게 하기와 등장 애니메이션을 끄고 덮개와 시트 전환을 직접 그린다
+                window?.setDimAmount(0f)
+                window?.setWindowAnimations(android.R.style.Animation)
+            }
+            Box(Modifier.fillMaxSize()) {
+                Box(
                     Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { sheetHeight = it.height }
-                        .graphicsLayer { translationY = (1f - shown.value) * size.height + drag.value }
-                        .clip(shape)
-                        .background(GTheme.colors.surface)
-                        .draggable(
-                            state = dragState,
-                            orientation = Orientation.Vertical,
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = shown.value }
+                        .background(GTheme.colors.scrim)
+                        .clickable(
                             enabled = dismissible,
-                            onDragStopped = {
-                                if (drag.value > sheetHeight * DISMISS_DRAG_FRACTION) close() else drag.animateTo(0f, spec)
-                            },
-                        ).navigationBarsPadding()
-                        .imePadding()
-                        .padding(
-                            start = GTheme.spacing.gutter,
-                            end = GTheme.spacing.gutter,
-                            top = D.SHEET_PADDING_TOP.dp,
-                            bottom = D.SHEET_PADDING_BOTTOM.dp,
+                            interactionSource = null,
+                            indication = null,
+                            onClickLabel = "닫기",
+                            onClick = close,
                         ),
-                ) {
-                    GSheetGrip(Modifier.align(Alignment.CenterHorizontally))
-                    Spacer(Modifier.height(GTheme.spacing.gap))
+                )
+                Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.BottomCenter) {
+                    val shape = RoundedCornerShape(topStart = GTheme.radius.sheet, topEnd = GTheme.radius.sheet)
                     Column(
-                        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
+                        Modifier
+                            .fillMaxWidth()
+                            .onSizeChanged { sheetHeight = it.height }
+                            .graphicsLayer { translationY = (1f - shown.value) * size.height + drag.value }
+                            .clip(shape)
+                            .background(GTheme.colors.surface)
+                            .draggable(
+                                state = dragState,
+                                orientation = Orientation.Vertical,
+                                enabled = dismissible,
+                                onDragStopped = {
+                                    if (drag.value > sheetHeight * DISMISS_DRAG_FRACTION) close() else drag.animateTo(0f, spec)
+                                },
+                            ).navigationBarsPadding()
+                            .imePadding()
+                            .padding(
+                                start = GTheme.spacing.gutter,
+                                end = GTheme.spacing.gutter,
+                                top = D.SHEET_PADDING_TOP.dp,
+                                bottom = D.SHEET_PADDING_BOTTOM.dp,
+                            ),
                     ) {
-                        val sheetScope = remember(this) { GSheetScopeImpl(this, close) }
-                        if (title.isNotBlank()) GText(title, style = GTheme.typography.section)
-                        sheetScope.content()
+                        GSheetGrip(Modifier.align(Alignment.CenterHorizontally))
+                        Spacer(Modifier.height(GTheme.spacing.gap))
+                        Column(
+                            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
+                        ) {
+                            val sheetScope = remember(this) { GSheetScopeImpl(this, close) }
+                            if (title.isNotBlank()) GText(title, style = GTheme.typography.section)
+                            sheetScope.content()
+                        }
                     }
                 }
             }

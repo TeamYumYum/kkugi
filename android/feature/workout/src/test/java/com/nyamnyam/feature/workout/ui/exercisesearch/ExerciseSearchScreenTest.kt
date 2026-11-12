@@ -6,7 +6,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -15,7 +14,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -72,26 +71,20 @@ class ExerciseSearchScreenTest {
     @After
     fun resetImageLoader() = SingletonImageLoader.reset()
 
+    /**
+     * 화면 설계 2의 W4. 줄에는 영어 이름과 기록 방식만 적고 그림은 두지 않는다. 그래서 시작 자세 그림을 요청하지 않는다.
+     * (이전 S15P31E101-265의 썸네일과 REQ-WORKOUT-04의 부위·장비 표시는 시안을 따라 뺐다)
+     */
     @Test
-    fun showsThumbnailForEachExercise() {
+    fun rowShowsEnglishNameAndRecordTypeWithoutImage() {
         setScreen()
 
         composeRule.onNodeWithText("바벨 벤치프레스").assertIsDisplayed()
         composeRule.onNodeWithText("머신 숄더 프레스").assertIsDisplayed()
-        // REQ-WORKOUT-04: 줄마다 부위와 장비가 보인다(리뷰 F1)
-        composeRule.onNodeWithText("Bench Press: Barbell · 가슴 · 바벨 · 무게 · 횟수", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Seated Shoulder Press Machine · 어깨 · 머신 · 무게 · 횟수", useUnmergedTree = true).assertIsDisplayed()
-        // 줄이 의미를 하나로 합치므로 썸네일은 합치기 전 트리에서 찾는다
-        composeRule.onAllNodesWithTag(EXERCISE_THUMBNAIL_TAG, useUnmergedTree = true).assertCountEquals(2)
-    }
-
-    @Test
-    fun requestsStartImageUrlOnly() {
-        setScreen()
-
-        composeRule.waitUntil(timeoutMillis = 5_000) { requested.any { it is String } }
-
-        assertEquals(listOf(START_IMAGE_URL), requested.filterIsInstance<String>())
+        composeRule.onNodeWithText("Bench Press: Barbell · 무게 · 횟수", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Seated Shoulder Press Machine · 무게 · 횟수", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.waitForIdle()
+        assertEquals(emptyList<String>(), requested.filterIsInstance<String>())
     }
 
     @Test
@@ -116,10 +109,53 @@ class ExerciseSearchScreenTest {
     /** 플랜 S15P31E101-490 T15. 부위가 고정이면 부위 칩이 없고 유산소 안내가 보인다 */
     @Test
     fun lockedBodyPartHidesChips() {
+        // W45: 칩 줄은 남기고 고정 부위에 자물쇠, 나머지는 막는다. 누를 수 있는 "전체" 칩은 없다
         show(ExerciseSearchUiState(bodyPart = BodyPart.CARDIO, bodyPartLocked = true, isLoading = false, hasCatalog = true))
         composeRule.onNodeWithText("전체").assertDoesNotExist()
-        composeRule.onNodeWithText("유산소").assertDoesNotExist()
-        composeRule.onNodeWithText("유산소 자리는 유산소 운동으로만 바꿀 수 있어요", substring = true).assertExists()
+        composeRule.onNodeWithContentDescription("유산소, 고정됨").assertExists()
+        composeRule.onNodeWithContentDescription("가슴, 고를 수 없음").assertExists()
+        composeRule.onNodeWithText("유산소 자리라서 유산소 운동만 고를 수 있어요").assertExists()
+    }
+
+    /** W45 바꾸기 모드. 제목과 맥락 줄, 지금 종목 표시, 하나를 고른 뒤 "…으로 바꾸기" */
+    @Test
+    fun swapModeShowsContextAndConfirm() {
+        val picked = mutableListOf<Long>()
+        var confirmed = 0
+        composeRule.setContent {
+            GTheme {
+                ExerciseSearchScreen(
+                    uiState =
+                        ExerciseSearchUiState(
+                            isLoading = false,
+                            hasCatalog = true,
+                            exercises = exercises,
+                            currentExerciseId = 3,
+                            routineName = "전신 A",
+                            swapSelectedId = 42,
+                        ),
+                    onBack = {},
+                    onKeywordChanged = {},
+                    onBodyPartSelected = {},
+                    onRefresh = {},
+                    onExerciseSelected = { error("바꾸기 모드는 바로 돌려주지 않는다") },
+                    onSwapPicked = { picked += it },
+                    onSwapConfirmed = { confirmed++ },
+                )
+            }
+        }
+        composeRule.onNodeWithText("종목 바꾸기").assertExists()
+        composeRule.onNodeWithText("전신 A · 머신 숄더 프레스 대신").assertExists()
+        composeRule.onNodeWithText("지금", useUnmergedTree = true).assertExists()
+        composeRule
+            .onNode(hasText("머신 숄더 프레스") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .assertIsNotEnabled()
+        composeRule
+            .onNode(hasText("바벨 벤치프레스") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .performClick()
+        assertEquals(listOf(42L), picked)
+        composeRule.onNodeWithText("바벨 벤치프레스로 바꾸기").performClick()
+        assertEquals(1, confirmed)
     }
 
     /** 플랜 S15P31E101-487의 T10. 칩은 시안처럼 줄을 바꿔 쌓으므로 끝의 유산소 칩도 바로 누른다 */

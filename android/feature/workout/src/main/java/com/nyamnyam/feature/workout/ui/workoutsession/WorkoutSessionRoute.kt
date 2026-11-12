@@ -48,6 +48,7 @@ import java.time.Instant
  * 복귀할 때마다 알림 권한을 다시 읽고, 바뀌었으면 남은 휴식을 다시 예약한다(리뷰 C).
  * 종목 추가 결과는 검색 화면이 이 화면 항목의 SavedStateHandle에 둔 ID를 복귀 때 [consumeSelectedExerciseId]로 한 번 받는다.
  * 운동을 끝내면 [onFinished]를 끝낸 세션 ID로(S15P31E101-102), 취소하면 [onExit]를 한 번 부른다(S15P31E101-99).
+ * 왼쪽 위 ⌄와 뒤로 가기는 [onBack]으로 화면만 접는다. 운동은 계속된다(W5′-1). 끝내기 전 확인 화면에서는 운동으로 돌아간다.
  */
 @Composable
 fun WorkoutSessionRoute(
@@ -62,6 +63,8 @@ fun WorkoutSessionRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     BackHandler(enabled = !imeVisible, onBack = onBack)
+    // 끝내기 전 확인 화면(W31)에서 뒤로 가면 운동 화면을 나가지 않고 운동으로 돌아간다
+    BackHandler(enabled = !imeVisible && uiState.finishSheet != null, onBack = viewModel::onFinishDismiss)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         consumeSelectedExerciseId()?.let(viewModel::onExerciseSelected)
     }
@@ -144,25 +147,31 @@ fun WorkoutSessionRoute(
                 onCompleteSet = viewModel::onCompleteSet,
                 onSetSelected = viewModel::onSetSelected,
                 onUncomplete = viewModel::onUncomplete,
+                onEditInputChanged = viewModel::onEditInputChanged,
+                onEditSave = viewModel::onEditSave,
+                onEditDismiss = viewModel::onEditDismiss,
                 onRemoveSet = viewModel::onRemoveSet,
                 onAddSet = viewModel::onAddSet,
                 onAddExercise = onAddExercise,
+                onCatalogRetry = viewModel::onCatalogRetry,
                 onViewExercise = viewModel::onViewExercise,
                 onExerciseList = viewModel::onExerciseList,
                 onExerciseDoneShown = viewModel::onExerciseDoneShown,
-                onRestAdjust = viewModel::onRestAdjust,
+                onToastShown = viewModel::onToastShown,
+                onRestExtend = viewModel::onRestExtend,
+                onRestUndo = viewModel::onRestUndo,
                 onRestSkip = viewModel::onRestSkip,
+                onRestEndedDismiss = viewModel::onRestEndedDismiss,
                 onRetrySave = viewModel::onRetrySave,
                 onRestAlertPermission = { currentPermissionAction() },
-                onExerciseSheet = viewModel::onExerciseSheet,
-                onMoveExercise = viewModel::onMoveExercise,
                 onSkipExercise = viewModel::onSkipExercise,
+                onSkipConfirm = viewModel::onSkipConfirm,
+                onSkipDismiss = viewModel::onSkipDismiss,
                 onUnskipExercise = viewModel::onUnskipExercise,
                 onFinishRequest = viewModel::onFinishRequest,
-                onEndConfirm = viewModel::onEndConfirm,
-                onEndConfirmDismiss = viewModel::onEndConfirmDismiss,
-                onEndTimeStep = viewModel::onEndTimeStep,
-                onEndTimeLastSet = viewModel::onEndTimeLastSet,
+                onEndTimePicker = viewModel::onEndTimePicker,
+                onEndTimeSelected = viewModel::onEndTimeSelected,
+                onEndTimeFinish = viewModel::onFinishConfirm,
                 onFinishDismiss = viewModel::onFinishDismiss,
                 onFinishConfirm = viewModel::onFinishConfirm,
                 onDiscardRequest = viewModel::onDiscardRequest,

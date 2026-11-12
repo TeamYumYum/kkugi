@@ -538,6 +538,50 @@ class ExerciseSearchViewModelTest {
             assertNull(single.uiState.value.pendingSelectedExerciseIds)
         }
 
+    /** W45 바꾸기 모드. 지금 종목은 고를 수 없고, 고른 뒤 "바꾸기"를 눌러야 단일 결과로 돌려준다 */
+    @Test
+    fun swapModePicksThenConfirms() =
+        runTest {
+            val viewModel =
+                ExerciseSearchViewModel(
+                    catalog(),
+                    androidx.lifecycle.SavedStateHandle(
+                        mapOf(
+                            ExerciseSearchNavigation.ARG_CURRENT_EXERCISE_ID to 42L,
+                            ExerciseSearchNavigation.ARG_ROUTINE_NAME to "전신 A",
+                            ExerciseSearchNavigation.ARG_CURRENT_EXERCISE_NAME to "바벨 벤치프레스",
+                        ),
+                    ),
+                )
+            advanceUntilIdle()
+            val state = viewModel.uiState.value
+            assertTrue(state.swapMode)
+            assertEquals("전신 A", state.routineName)
+
+            viewModel.onSwapConfirmed()
+            assertNull(viewModel.uiState.value.pendingSelectedExerciseId)
+            viewModel.onSwapPicked(42)
+            assertNull(viewModel.uiState.value.swapSelectedId)
+            viewModel.onSwapPicked(44)
+            viewModel.onSwapPicked(43)
+            assertEquals(43L, viewModel.uiState.value.swapSelectedId)
+            assertNull(viewModel.uiState.value.pendingSelectedExerciseId)
+
+            viewModel.onSwapConfirmed()
+            assertEquals(43L, viewModel.uiState.value.pendingSelectedExerciseId)
+        }
+
+    /** 바꾸기 인자가 없으면 지금처럼 단일 선택이다(기존 호출 호환) */
+    @Test
+    fun withoutSwapArgsIsNotSwapMode() =
+        runTest {
+            val viewModel = ExerciseSearchViewModel(catalog())
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.swapMode)
+            viewModel.onSwapPicked(43)
+            assertNull(viewModel.uiState.value.swapSelectedId)
+        }
+
     private fun multiSelectViewModel(handle: androidx.lifecycle.SavedStateHandle) = ExerciseSearchViewModel(catalog(), handle)
 
     private fun catalog() = FakeExerciseCatalogRepository(exercises = listOf(bench, shoulder, squat))

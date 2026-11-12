@@ -94,15 +94,38 @@ class RoutineRecommendViewModel
                 }
         }
 
-        fun onExpand(index: Int) = _uiState.update { it.copy(expandedIndex = if (it.expandedIndex == index) -1 else index) }
-
         fun onToggleRoutine(index: Int) =
             updateRoutine(index) { routine -> if (routine.canSelect) routine.copy(selected = !routine.selected) else routine }
 
+        /** 종목 칩을 누르면 바꾸기·빼기 시트를 연다(시안 W44). 뺀 종목은 시트 없이 칩을 눌러 되돌린다 */
+        fun onExerciseClick(
+            routineIndex: Int,
+            exerciseIndex: Int,
+        ) {
+            val state = _uiState.value
+            val exercise =
+                state.routines
+                    .getOrNull(routineIndex)
+                    ?.exercises
+                    ?.getOrNull(exerciseIndex) ?: return
+            if (state.isSaving) return
+            if (exercise.removed) {
+                onRestoreExercise(routineIndex, exerciseIndex)
+            } else {
+                _uiState.update { it.copy(exerciseSheet = ExerciseSheetTarget(routineIndex, exerciseIndex)) }
+            }
+        }
+
+        fun onSheetDismissed() = _uiState.update { it.copy(exerciseSheet = null) }
+
+        /** 확인 창 없이 바로 뺀다. 저장 전이라 칩을 다시 눌러 되돌릴 수 있다(시안 W44) */
         fun onRemoveExercise(
             routineIndex: Int,
             exerciseIndex: Int,
-        ) = updateExercise(routineIndex, exerciseIndex) { it.copy(removed = true) }
+        ) {
+            _uiState.update { it.copy(exerciseSheet = null) }
+            updateExercise(routineIndex, exerciseIndex) { it.copy(removed = true) }
+        }
 
         /** 다 빼서 선택이 풀렸던 루틴만 되돌리면 다시 고른다. 회원이 직접 끈 선택은 그대로 둔다(리뷰 F2) */
         fun onRestoreExercise(
@@ -130,7 +153,8 @@ class RoutineRecommendViewModel
 
         /**
          * 뒤로가기. 저장 중에는 나가지 않는다. 나가면 요청이 취소돼 결과를 알 수 없기 때문이다.
-         * 저장됐는지 모르는 상태면 결과를 UNKNOWN으로 넘겨 내 루틴이 서버 목록을 새로 받게 한다(리뷰 F1).
+         * 저장했으면 SAVED, 저장됐는지 모르는 상태면 UNKNOWN을 넘겨 내 루틴이 서버 목록을 새로 받게 한다(리뷰 F1).
+         * 저장 실패 화면(시안 W47)에서는 고르던 묶음으로 돌아간다.
          *
          * @return 그냥 나가도 되면 true
          */
@@ -138,8 +162,16 @@ class RoutineRecommendViewModel
             val state = _uiState.value
             return when {
                 state.isSaving -> false
+                state.saved != null -> {
+                    finish(RoutineRecommendResult.SAVED, openRoutineList = false)
+                    false
+                }
                 state.notice == RecommendNotice.SAVE_UNKNOWN -> {
-                    onOpenRoutines()
+                    finish(RoutineRecommendResult.UNKNOWN, openRoutineList = false)
+                    false
+                }
+                state.notice == RecommendNotice.SAVE_FAILED -> {
+                    onNoticeDismissed()
                     false
                 }
                 else -> true
@@ -158,7 +190,19 @@ class RoutineRecommendViewModel
                     ?.getOrNull(exerciseIndex) ?: return
             if (exercise.removed || _uiState.value.isSaving) return
             swapTarget = routineIndex to exerciseIndex
-            _uiState.update { it.copy(swapRequest = SwapRequest(exercise.original.bodyPart, lockBodyPart = exercise.isCardioSlot)) }
+            _uiState.update {
+                it.copy(
+                    exerciseSheet = null,
+                    swapRequest =
+                        SwapRequest(
+                            exercise.original.bodyPart,
+                            lockBodyPart = exercise.isCardioSlot,
+                            routineName = _uiState.value.routines[routineIndex].name,
+                            currentExerciseId = exercise.exerciseId,
+                            currentExerciseName = exercise.nameKo,
+                        ),
+                )
+            }
         }
 
         fun onSwapRequestConsumed() = _uiState.update { it.copy(swapRequest = null) }
@@ -188,10 +232,22 @@ class RoutineRecommendViewModel
 
         fun onNoticeDismissed() = _uiState.update { it.copy(notice = null) }
 
-        /** 저장됐는지 모를 때 "내 루틴 보기". 내 루틴이 서버 목록을 새로 받는다(플랜 결정 9) */
-        fun onOpenRoutines() = _uiState.update { it.copy(result = RoutineRecommendResult.UNKNOWN) }
+        /**
+         * "내 루틴 보기". 저장 뒤 화면(시안 W46)이면 SAVED, 저장됐는지 모를 때면 UNKNOWN이다.
+         * UNKNOWN이면 내 루틴이 서버 목록을 새로 받는다(플랜 결정 9)
+         */
+        fun onOpenRoutines() =
+            finish(
+                if (_uiState.value.saved != null) RoutineRecommendResult.SAVED else RoutineRecommendResult.UNKNOWN,
+                openRoutineList = true,
+            )
 
-        fun onResultConsumed() = _uiState.update { it.copy(result = null) }
+        fun onResultConsumed() = _uiState.update { it.copy(result = null, openRoutineList = false) }
+
+        private fun finish(
+            result: RoutineRecommendResult,
+            openRoutineList: Boolean,
+        ) = _uiState.update { it.copy(result = result, openRoutineList = openRoutineList) }
 
         /** 자동 재시도하지 않는다(API 규약 7장). 저장 중에는 다시 보내지 않는다 */
         fun onSave() {
@@ -204,11 +260,18 @@ class RoutineRecommendViewModel
                         exercises = routine.remaining.sortedBy { it.slot }.map { SlotChoice(it.slot, it.exerciseId) },
                     )
                 }
-            _uiState.update { it.copy(isSaving = true, notice = null) }
+            _uiState.update { it.copy(isSaving = true, notice = null, exerciseSheet = null) }
             viewModelScope.launch {
                 try {
-                    routineRepository.saveRecommendedRoutines(choices)
-                    _uiState.update { it.copy(isSaving = false, result = RoutineRecommendResult.SAVED) }
+                    val saved = routineRepository.saveRecommendedRoutines(choices).map { it.toSavedUi() }
+                    // 저장 뒤 화면(W46)을 보인다. 응답에 루틴이 없으면 보일 것이 없어 바로 닫는다
+                    _uiState.update {
+                        if (saved.isEmpty()) {
+                            it.copy(isSaving = false, result = RoutineRecommendResult.SAVED)
+                        } else {
+                            it.copy(isSaving = false, saved = saved)
+                        }
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -224,13 +287,20 @@ class RoutineRecommendViewModel
             }
         }
 
-        /** 다시 받으면 바꾸기·빼기·펼침을 처음으로 돌린다 */
+        /** 다시 받으면 바꾸기·빼기를 처음으로 돌린다 */
         private fun load(notice: RecommendNotice? = null) {
             loadJob?.cancel()
             swapTarget = null
             val style = _uiState.value.requestedStyle
             _uiState.update {
-                it.copy(isLoading = true, loadError = null, notice = notice, routines = emptyList(), appliedStyle = null, expandedIndex = 0)
+                it.copy(
+                    isLoading = true,
+                    loadError = null,
+                    notice = notice,
+                    routines = emptyList(),
+                    appliedStyle = null,
+                    exerciseSheet = null,
+                )
             }
             loadJob =
                 viewModelScope.launch {

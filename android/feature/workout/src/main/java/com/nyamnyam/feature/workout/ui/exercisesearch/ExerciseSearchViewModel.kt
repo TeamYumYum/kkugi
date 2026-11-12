@@ -32,6 +32,13 @@ class ExerciseSearchViewModel
                     bodyPartLocked = savedStateHandle.get<Boolean>(ExerciseSearchNavigation.ARG_LOCK_BODY_PART) == true,
                     multiSelect = savedStateHandle.get<Boolean>(ExerciseSearchNavigation.ARG_MULTI_SELECT) == true,
                     selectedIds = savedStateHandle.get<LongArray>(KEY_SELECTED)?.toList().orEmpty(),
+                    currentExerciseId =
+                        savedStateHandle
+                            .get<Long>(ExerciseSearchNavigation.ARG_CURRENT_EXERCISE_ID)
+                            ?.takeIf { it != ExerciseSearchNavigation.NO_EXERCISE_ID },
+                    currentExerciseName = savedStateHandle.get<String>(ExerciseSearchNavigation.ARG_CURRENT_EXERCISE_NAME),
+                    routineName = savedStateHandle.get<String>(ExerciseSearchNavigation.ARG_ROUTINE_NAME),
+                    swapSelectedId = savedStateHandle.get<Long>(KEY_SWAP_SELECTED),
                 ),
             )
         val uiState = _uiState.asStateFlow()
@@ -107,6 +114,30 @@ class ExerciseSearchViewModel
             }
         }
 
+        /** 바꾸기 모드(W45)에서 줄을 고른다. 지금 종목과 목록에 없는 종목은 고를 수 없다 */
+        fun onSwapPicked(id: Long) {
+            _uiState.update {
+                if (it.swapMode &&
+                    id != it.currentExerciseId &&
+                    it.pendingSelectedExerciseId == null &&
+                    it.exercises.any { exercise -> exercise.id == id }
+                ) {
+                    it.copy(swapSelectedId = id)
+                } else {
+                    it
+                }
+            }
+            savedStateHandle[KEY_SWAP_SELECTED] = _uiState.value.swapSelectedId
+        }
+
+        /** "{이름}으로 바꾸기". 고른 종목을 단일 선택 결과로 돌려준다 */
+        fun onSwapConfirmed() {
+            _uiState.update {
+                val id = it.swapSelectedId
+                if (it.swapMode && id != null && it.pendingSelectedExerciseId == null) it.copy(pendingSelectedExerciseId = id) else it
+            }
+        }
+
         fun onSelectionConsumed() {
             _uiState.update { it.copy(pendingSelectedExerciseId = null) }
         }
@@ -165,5 +196,6 @@ class ExerciseSearchViewModel
 
         private companion object {
             const val KEY_SELECTED = "selectedExerciseIds"
+            const val KEY_SWAP_SELECTED = "swapSelectedExerciseId"
         }
     }

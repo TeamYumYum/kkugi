@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -270,63 +271,68 @@ fun GConfirmDialog(
     message: String? = null,
     confirmTone: GButtonTone = GButtonTone.Dark,
 ) {
+    // Dialog 창의 뷰는 LocalDensity를 새로 제공해 GTheme의 시안 배율이 빠진다. 바깥 값을 다시 넣는다(GSheet와 같다)
+    val density = LocalDensity.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            // GSheet처럼 창의 어둡게 하기를 끄고 시안 덮개를 직접 그린다
-            window?.setDimAmount(0f)
-        }
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(GTheme.colors.scrim)
-                    .clickable(interactionSource = null, indication = null, onClickLabel = dismissLabel, onClick = onDismiss),
-            )
-            val shape = RoundedCornerShape(D.DIALOG_RADIUS.dp)
-            Column(
-                Modifier
-                    .padding(horizontal = D.DIALOG_MARGIN_H.dp)
-                    .fillMaxWidth()
-                    .gCssShadow(
-                        shape,
-                        GCssShadow(
-                            y = D.DIALOG_SHADOW_Y.dp,
-                            blur = D.DIALOG_SHADOW_BLUR.dp,
-                            spread = D.DIALOG_SHADOW_SPREAD.dp,
-                            color = Color(C.DIALOG_SHADOW),
-                        ),
-                    ).clip(shape)
-                    .background(GTheme.colors.surface)
-                    .semantics { paneTitle = title }
-                    .padding(
-                        start = D.DIALOG_PADDING_H.dp,
-                        end = D.DIALOG_PADDING_H.dp,
-                        top = D.DIALOG_PADDING_TOP.dp,
-                        bottom = D.DIALOG_PADDING_BOTTOM.dp,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(D.DIALOG_GAP.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                GText(
-                    title,
-                    Modifier.semantics { heading() },
-                    style = gTextStyle(T.DIALOG_TITLE.toFloat(), FontWeight.Bold),
-                    textAlign = TextAlign.Center,
+        CompositionLocalProvider(LocalDensity provides density) {
+            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            SideEffect {
+                // GSheet처럼 창의 어둡게 하기를 끄고 시안 덮개를 직접 그린다
+                window?.setDimAmount(0f)
+            }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(GTheme.colors.scrim)
+                        .clickable(interactionSource = null, indication = null, onClickLabel = dismissLabel, onClick = onDismiss),
                 )
-                if (message != null) {
-                    GText(message, color = GTheme.colors.subtleText, textAlign = TextAlign.Center)
-                }
-                Row(
-                    Modifier.padding(top = D.DIALOG_ACTIONS_TOP.dp).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(D.BUTTON_GAP.dp),
+                val shape = RoundedCornerShape(D.DIALOG_RADIUS.dp)
+                Column(
+                    Modifier
+                        .padding(horizontal = D.DIALOG_MARGIN_H.dp)
+                        .fillMaxWidth()
+                        .gCssShadow(
+                            shape,
+                            GCssShadow(
+                                y = D.DIALOG_SHADOW_Y.dp,
+                                blur = D.DIALOG_SHADOW_BLUR.dp,
+                                spread = D.DIALOG_SHADOW_SPREAD.dp,
+                                color = Color(C.DIALOG_SHADOW),
+                            ),
+                        ).clip(shape)
+                        .background(GTheme.colors.surface)
+                        .semantics { paneTitle = title }
+                        .padding(
+                            start = D.DIALOG_PADDING_H.dp,
+                            end = D.DIALOG_PADDING_H.dp,
+                            top = D.DIALOG_PADDING_TOP.dp,
+                            bottom = D.DIALOG_PADDING_BOTTOM.dp,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(D.DIALOG_GAP.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val button = Modifier.weight(1f).height(D.DIALOG_BUTTON_HEIGHT.dp)
-                    GButton(dismissLabel, onDismiss, button, tone = GButtonTone.Neutral)
-                    GButton(confirmLabel, onConfirm, button, tone = confirmTone)
+                    GText(
+                        title,
+                        Modifier.semantics { heading() },
+                        style = gTextStyle(T.DIALOG_TITLE.toFloat(), FontWeight.Bold),
+                        textAlign = TextAlign.Center,
+                    )
+                    if (message != null) {
+                        GText(message, color = GTheme.colors.subtleText, textAlign = TextAlign.Center)
+                    }
+                    Row(
+                        Modifier.padding(top = D.DIALOG_ACTIONS_TOP.dp).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(D.BUTTON_GAP.dp),
+                    ) {
+                        val button = Modifier.weight(1f).height(D.DIALOG_BUTTON_HEIGHT.dp)
+                        // 두 단추가 창 폭을 나눠 좁으므로 안쪽 여백을 줄여 "기록 버리기" 같은 문구가 잘리지 않게 한다
+                        GButton(dismissLabel, onDismiss, button, tone = GButtonTone.Neutral, horizontalPadding = PAIRED_BUTTON_PADDING)
+                        GButton(confirmLabel, onConfirm, button, tone = confirmTone, horizontalPadding = PAIRED_BUTTON_PADDING)
+                    }
                 }
             }
         }
@@ -360,8 +366,17 @@ fun GConfirmSheet(
             Modifier.padding(top = D.CONFIRM_SHEET_ACTIONS_TOP.dp).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(D.BUTTON_GAP.dp),
         ) {
-            GButton(dismissLabel, { sheet.dismiss() }, Modifier.weight(1f), tone = GButtonTone.Line)
-            GButton(confirmLabel, onConfirm, Modifier.weight(1f), tone = confirmTone)
+            GButton(
+                dismissLabel,
+                { sheet.dismiss() },
+                Modifier.weight(1f),
+                tone = GButtonTone.Line,
+                horizontalPadding = PAIRED_BUTTON_PADDING,
+            )
+            GButton(confirmLabel, onConfirm, Modifier.weight(1f), tone = confirmTone, horizontalPadding = PAIRED_BUTTON_PADDING)
         }
     }
 }
+
+/** 나란히 놓인 확인 단추의 좌우 안쪽 여백. 시안 `.cta`는 좌우 여백 없이 가운데 정렬이다 */
+private val PAIRED_BUTTON_PADDING = 6.dp

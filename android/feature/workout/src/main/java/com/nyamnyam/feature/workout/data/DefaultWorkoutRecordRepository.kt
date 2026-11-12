@@ -18,6 +18,7 @@ import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WeightType
 import com.nyamnyam.feature.workout.data.model.WorkoutRecordDetail
 import com.nyamnyam.feature.workout.data.model.WorkoutRecordList
+import com.nyamnyam.feature.workout.data.model.WorkoutRecordPage
 import com.nyamnyam.feature.workout.data.model.WorkoutRecordSummary
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
@@ -41,8 +42,18 @@ class DefaultWorkoutRecordRepository
         override suspend fun getRecords(
             from: LocalDate,
             to: LocalDate,
-        ): WorkoutRecordList {
-            val local = currentMember.currentMemberId()?.let { dao.getFinishedBetween(it, from.toString(), to.toString()) }.orEmpty()
+        ): WorkoutRecordList = getRecordPage(from, to).list
+
+        override suspend fun getRecordPage(
+            from: LocalDate,
+            to: LocalDate,
+        ): WorkoutRecordPage {
+            val local =
+                currentMember
+                    .currentMemberId()
+                    ?.let { dao.getFinishedBetween(it, from.toString(), to.toString()) }
+                    .orEmpty()
+                    .map { it.toSession() }
             var status = ServerRecordStatus.LOADED
             val remote =
                 try {
@@ -52,10 +63,12 @@ class DefaultWorkoutRecordRepository
                     emptyList()
                 }
             val remoteIds = remote.map { it.clientUuid.toString().lowercase() }.toSet()
-            val merged =
-                remote.map { it.toSummary() } +
-                    local.filter { it.clientId.lowercase() !in remoteIds }.map { it.toSession().toSummary() }
-            return WorkoutRecordList(merged.sortedByDescending { it.endedAt }, status)
+            val localOnly = local.filter { it.clientId.lowercase() !in remoteIds }
+            val merged = remote.map { it.toSummary() } + localOnly.map { it.toSummary() }
+            val scheduled =
+                remote.mapNotNull { summary -> summary.scheduledDate?.let { summary.clientUuid.toString() to LocalDate.parse(it) } } +
+                    localOnly.mapNotNull { session -> session.source?.scheduledDate?.let { session.clientId to it } }
+            return WorkoutRecordPage(WorkoutRecordList(merged.sortedByDescending { it.endedAt }, status), scheduled.toMap())
         }
 
         override suspend fun getRecord(

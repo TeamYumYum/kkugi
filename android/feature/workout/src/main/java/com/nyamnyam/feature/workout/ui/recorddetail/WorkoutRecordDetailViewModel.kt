@@ -3,13 +3,11 @@ package com.nyamnyam.feature.workout.ui.recorddetail
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.nyamnyam.core.network.ApiException
-import com.nyamnyam.feature.workout.data.PersonalRecordRepository
 import com.nyamnyam.feature.workout.data.WorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.model.WorkoutRecordDetail
+import com.nyamnyam.feature.workout.data.withoutAssistance
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,14 +15,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** 운동 기록 상세(REQ-WORKOUT-28, 플랜 S15P31E101-117 결정 7-10). 조회만 한다 */
+/**
+ * 운동 기록 상세(REQ-WORKOUT-28, 플랜 S15P31E101-117 결정 7-10). 조회만 한다.
+ * 종목별 변화와 현재 PR은 종목 이름 줄에서 운동별 기록 화면(W54·W56)으로 가서 본다(화면 설계 2 W9′-1)
+ */
 @HiltViewModel
 class WorkoutRecordDetailViewModel
     @Inject
     constructor(
         private val repository: WorkoutRecordRepository,
         savedStateHandle: SavedStateHandle,
-        private val personalRecordRepository: PersonalRecordRepository,
     ) : ViewModel() {
         private val clientId: String = checkNotNull(savedStateHandle[WorkoutRecordDetailNavigation.ARG_CLIENT_ID])
         private val serverId: Long? =
@@ -34,8 +34,6 @@ class WorkoutRecordDetailViewModel
         private val _uiState = MutableStateFlow(WorkoutRecordDetailUiState())
         val uiState: StateFlow<WorkoutRecordDetailUiState> = _uiState.asStateFlow()
 
-        private var personalRecordsJob: Job? = null
-
         init {
             load()
         }
@@ -43,54 +41,6 @@ class WorkoutRecordDetailViewModel
         fun onRetry() {
             _uiState.update { it.copy(isLoading = true, failure = null) }
             load()
-        }
-
-        fun onShowPlan(showPlan: Boolean) {
-            _uiState.update { it.copy(showPlan = showPlan && it.canShowPlan) }
-        }
-
-        fun onExerciseClick(
-            exerciseId: Long,
-            exerciseName: String,
-        ) {
-            personalRecordsJob?.cancel()
-            _uiState.update { it.copy(personalRecords = PersonalRecordsSheet(exerciseId, exerciseName)) }
-            personalRecordsJob =
-                viewModelScope.launch {
-                    try {
-                        val result = personalRecordRepository.getRecords(exerciseId)
-                        _uiState.update {
-                            it.copy(
-                                personalRecords =
-                                    PersonalRecordsSheet(
-                                        exerciseId,
-                                        result.exerciseName,
-                                        isLoading = false,
-                                        records =
-                                            result.records.sortedBy { record ->
-                                                record.reps
-                                            },
-                                    ),
-                            )
-                        }
-                    } catch (e: ApiException) {
-                        _uiState.update {
-                            it.copy(
-                                personalRecords = PersonalRecordsSheet(exerciseId, exerciseName, isLoading = false, failed = true),
-                            )
-                        }
-                    }
-                }
-        }
-
-        fun onPersonalRecordsRetry() {
-            val sheet = _uiState.value.personalRecords ?: return
-            onExerciseClick(sheet.exerciseId, sheet.exerciseName)
-        }
-
-        fun onPersonalRecordsDismiss() {
-            personalRecordsJob?.cancel()
-            _uiState.update { it.copy(personalRecords = null) }
         }
 
         private fun load() {
@@ -110,7 +60,8 @@ class WorkoutRecordDetailViewModel
                                 isLoading = false,
                                 session = result.session,
                                 totalVolumeKg = result.totalVolumeKg,
-                                newRecordExerciseIds = result.newRecordExerciseIds,
+                                // 보조 무게 종목의 새 PR은 더 쉬운 세트라 "새 기록"으로 보이지 않는다(D26)
+                                newRecordExerciseIds = result.newRecordExerciseIds.withoutAssistance(result.session.performedExercises),
                             )
                         WorkoutRecordDetail.NotFound -> it.copy(isLoading = false, failure = RecordDetailFailure.NOT_FOUND)
                         WorkoutRecordDetail.Offline -> it.copy(isLoading = false, failure = RecordDetailFailure.OFFLINE)

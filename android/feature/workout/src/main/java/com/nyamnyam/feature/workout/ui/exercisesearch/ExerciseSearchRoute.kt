@@ -71,6 +71,8 @@ fun ExerciseSearchRoute(
             onExerciseSelected = viewModel::onExerciseSelected,
             onExerciseToggled = viewModel::onExerciseToggled,
             onAddSelected = viewModel::onAddSelected,
+            onSwapPicked = viewModel::onSwapPicked,
+            onSwapConfirmed = viewModel::onSwapConfirmed,
             modifier = modifier,
         )
     }

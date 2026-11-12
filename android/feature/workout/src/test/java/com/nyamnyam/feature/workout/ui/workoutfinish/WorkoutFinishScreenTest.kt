@@ -21,6 +21,7 @@ import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.NewBadgeResponse
 import com.nyamnyam.core.network.generated.model.NewRecordResponse
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.feature.workout.data.model.RoutineDraft
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -55,20 +56,50 @@ class WorkoutFinishScreenTest {
         composeRule.setContent {
             GTheme {
                 WorkoutFinishScreen(
-                    WorkoutFinishUiState(isLoading = false, result = RESULT.copy(newRecords = listOf(newRecord))),
+                    WorkoutFinishUiState(isLoading = false, result = SAVED.copy(newRecords = listOf(newRecord))),
                     onDone = {},
                 )
             }
         }
-        composeRule.onNodeWithText("벤치프레스 새 기록 82.5kg", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("8회로 세운 기록이에요", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("새 기록 1개", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("벤치프레스 82.5kg × 8회", useUnmergedTree = true).assertExists()
         composeRule.onAllNodesWithText("올려 둘게요", substring = true, useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    /** 화면 설계 2 W8′-1. 결과가 있으면 "기록 보기"로 이번 세션 상세를 연다 */
+    @Test
+    fun `기록_보기를_누르면_이번_세션_ID를_넘긴다`() {
+        var opened: String? = null
+        composeRule.setContent {
+            GTheme {
+                WorkoutFinishScreen(
+                    WorkoutFinishUiState(isLoading = false, result = RESULT.copy(clientId = "session-1")),
+                    onDone = {},
+                    onOpenRecord = { opened = it },
+                )
+            }
+        }
+        composeRule.onNodeWithText("기록 보기").performScrollTo().performClick()
+        assertEquals("session-1", opened)
+    }
+
+    @Test
+    fun `기록_보기_진입점이_없으면_단추를_그리지_않는다`() {
+        show(emptyList())
+        composeRule.onAllNodesWithText("기록 보기").assertCountEquals(0)
     }
 
     @Test
     fun `새_기록이_없으면_그_칸을_그리지_않는다`() {
-        show(emptyList())
+        composeRule.setContent { GTheme { WorkoutFinishScreen(WorkoutFinishUiState(isLoading = false, result = SAVED), onDone = {}) } }
         composeRule.onAllNodesWithText("새 기록", substring = true, useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    /** 화면 설계 2 W8′-2. 올리기 전에는 새 기록 대신 올린 뒤에 알린다는 줄이다 */
+    @Test
+    fun `올리기_전에는_새_기록을_기다린다`() {
+        show(emptyList())
+        composeRule.onNodeWithText("새 기록은 기록을 올린 뒤에 알려 드려요", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
     }
 
     /** T12. 불꽃 숫자와 "N주째" 문장, 최근 5주 표시, 운동 시간·총 볼륨만 보이고 소모 칼로리는 없다 */
@@ -92,7 +123,7 @@ class WorkoutFinishScreenTest {
                 WorkoutFinishScreen(
                     WorkoutFinishUiState(
                         isLoading = false,
-                        result = RESULT.copy(totalVolumeKg = 8250, elapsed = Duration.ofMinutes(52)),
+                        result = SAVED.copy(totalVolumeKg = 8250, elapsed = Duration.ofMinutes(52), totalSets = 4),
                         streak = FinishStreak(4, null, StreakStatus.SHOWN),
                         weeks = weeks,
                     ),
@@ -101,7 +132,7 @@ class WorkoutFinishScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("4주째 꾸준히 운동하고 있어요!").assertIsDisplayed()
+        composeRule.onNodeWithText("4주 연속 운동했어요!").assertIsDisplayed()
         composeRule.onNodeWithText("9/28", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("10/26", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("9월 28일 주, 목표 미달성").assertExists()
@@ -110,6 +141,7 @@ class WorkoutFinishScreenTest {
         composeRule.onNodeWithContentDescription("이번 주").assertExists()
         composeRule.onNodeWithText("52분", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("8,250kg", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("완료 세트 3 / 4").assertExists()
         composeRule.onAllNodesWithText("kcal", substring = true, useUnmergedTree = true).assertCountEquals(0)
         composeRule.onAllNodesWithText("소모", substring = true, useUnmergedTree = true).assertCountEquals(0)
     }
@@ -128,17 +160,95 @@ class WorkoutFinishScreenTest {
 
         composeRule.onNodeWithText("운동을 마쳤어요").assertIsDisplayed()
         composeRule.onNodeWithText("연결되면 스트릭을 확인할 수 있어요.").assertIsDisplayed()
-        composeRule.onAllNodesWithText("주째", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("주 연속", substring = true).assertCountEquals(0)
         composeRule.onNodeWithContentDescription("이번 주").assertDoesNotExist()
     }
 
-    /** T15. 전송 대기 상태와 안내가 남아 있다 */
+    /** T15, 화면 설계 2 W8′-2. 연결 없음 띠와 전송 대기 칩, 연결되면 할 일이 보인다 */
     @Test
     fun `전송_상태가_보인다`() {
         show(emptyList())
 
-        composeRule.onNodeWithText("서버 전송 · 전송 대기", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("연결되면 자동으로 올려요. 기록은 폰에 남아 있어요.", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("연결이 없어요. 기록은 이 폰에 저장했어요", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithContentDescription("전송 대기").assertExists()
+        composeRule.onNodeWithText(PENDING_NOTE, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+    }
+
+    /** 화면 설계 2 W8′-2·W42. 막힌 반영 줄은 이유를 줄 안에 적고 누를 수 없다 */
+    @Test
+    fun `막힌_반영_줄은_이유를_적는다`() {
+        var applied = 0
+        val state =
+            mutableStateOf(
+                WorkoutFinishUiState(
+                    isLoading = false,
+                    result = RESULT,
+                    routineApply = RoutineApply(visible = true, routineName = "상체 A", blocked = RoutineApplyBlock.OFFLINE),
+                ),
+            )
+        composeRule.setContent { GTheme { WorkoutFinishScreen(uiState = state.value, onDone = {}, onApplyToRoutine = { applied++ }) } }
+
+        composeRule.onNodeWithText("연결되면 반영할 수 있어요", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("루틴에 반영하기", useUnmergedTree = true).performClick()
+        assertEquals(0, applied)
+
+        composeRule.runOnIdle {
+            state.value =
+                state.value.copy(
+                    routineApply =
+                        RoutineApply(
+                            visible = true,
+                            routineName = "상체 A",
+                            notice = RoutineApplyNotice.GONE,
+                            blocked = RoutineApplyBlock.DELETED,
+                        ),
+                )
+        }
+        composeRule.onNodeWithText("루틴에 반영할 수 없어요", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("운동하는 동안 상체 A가 삭제됐어요", useUnmergedTree = true).assertExists()
+    }
+
+    /** 화면 설계 2 W41·W40. 덮어쓰기 확인은 바뀌는 세트와 값을 적고, 반영 뒤 시트는 바뀐 목표와 그대로 둔 것을 적는다 */
+    @Test
+    fun `확인_창과_반영_결과_시트`() {
+        val changes = listOf(RoutineChange("인클라인 덤벨 프레스", 2, "24", "26"), RoutineChange("인클라인 덤벨 프레스", 3, "24", "26"))
+        val state =
+            mutableStateOf(
+                WorkoutFinishUiState(
+                    isLoading = false,
+                    result = SAVED.copy(routineName = "푸시 데이"),
+                    routineApply = RoutineApply(visible = true, routineName = "푸시 데이", confirming = true, confirmChanges = changes),
+                ),
+            )
+        composeRule.setContent { GTheme { WorkoutFinishScreen(uiState = state.value, onDone = {}) } }
+
+        composeRule.onNodeWithText("푸시 데이가 그사이 바뀌었어요").assertIsDisplayed()
+        composeRule
+            .onNodeWithText("운동하는 동안 루틴이 수정됐어요. 반영하면 지금 루틴의 인클라인 덤벨 프레스 2·3세트 무게가 26kg으로 바뀌어요.")
+            .assertIsDisplayed()
+
+        val plan =
+            RoutineApplyPlan(
+                RoutineDraft(),
+                RoutineDraft(),
+                1,
+                changes,
+                listOf(RoutineKept("숄더 프레스", listOf(3)), RoutineKept("덤벨 플라이", emptyList())),
+                unchangedOthers = true,
+                addedExercises = false,
+            )
+        composeRule.runOnIdle {
+            state.value =
+                state.value.copy(
+                    routineApply = RoutineApply(visible = true, routineName = "푸시 데이", notice = RoutineApplyNotice.APPLIED, applied = plan),
+                )
+        }
+        composeRule.onNodeWithText("바뀐 목표").assertExists()
+        composeRule.onNodeWithText("인클라인 덤벨 프레스 3세트").assertExists()
+        composeRule
+            .onNodeWithText(
+                "횟수와 휴식은 그대로예요. 건너뛴 숄더 프레스 3세트와 덤벨 플라이도 그대로 두었어요. 다른 종목은 목표와 같은 무게를 들어서 바뀌지 않았어요.",
+            ).assertExists()
     }
 
     /** S15P31E101-102 T7. "확인"과 찾을 수 없음의 "운동 홈으로"가 모두 onDone을 한 번 부른다 */
@@ -162,7 +272,7 @@ class WorkoutFinishScreenTest {
         composeRule.setContent {
             GTheme {
                 WorkoutFinishScreen(
-                    WorkoutFinishUiState(isLoading = false, result = RESULT.copy(newRecords = listOf(newRecord))),
+                    WorkoutFinishUiState(isLoading = false, result = SAVED.copy(newRecords = listOf(newRecord))),
                     onDone = {},
                 )
             }
@@ -207,7 +317,7 @@ class WorkoutFinishScreenTest {
 
         composeRule.onNodeWithText("새 뱃지").assertDoesNotExist()
         composeRule.onNodeWithText("운동을 마쳤어요").assertIsDisplayed()
-        composeRule.onNodeWithText("서버 전송 · 전송 대기", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(PENDING_NOTE, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         assertEquals(0, done)
     }
 
@@ -246,7 +356,7 @@ class WorkoutFinishScreenTest {
         restoration.emulateSavedInstanceStateRestore()
 
         composeRule.onNodeWithText("새 뱃지").assertDoesNotExist()
-        composeRule.onNodeWithText("1주째 꾸준히 운동하고 있어요!").assertIsDisplayed()
+        composeRule.onNodeWithText("1주 연속 운동했어요!").assertIsDisplayed()
 
         // 세션이 바뀌면 이전 세션의 소비 순번을 쓰지 않는다.
         composeRule.runOnIdle { state.value = state.value.copy(result = RESULT.copy(clientId = "another-session", newBadges = badges)) }
@@ -271,11 +381,11 @@ class WorkoutFinishScreenTest {
             WorkoutFinishUiState(
                 isLoading = false,
                 result = RESULT,
-                routineApply = RoutineApply(visible = true, enabled = true),
+                routineApply = RoutineApply(visible = true, enabled = true, routineName = "상체 A"),
             )
         composeRule.setContent { GTheme { WorkoutFinishScreen(uiState = state, onDone = {}, onApplyToRoutine = { applied++ }) } }
 
-        composeRule.onNodeWithText("루틴에 반영하기").performScrollTo().performClick()
+        composeRule.onNodeWithText("상체 A에 반영하기", useUnmergedTree = true).performScrollTo().performClick()
 
         assertEquals(1, applied)
     }
@@ -309,5 +419,7 @@ class WorkoutFinishScreenTest {
                 uploadState = WorkoutSessionState.PENDING_UPLOAD,
                 clientId = "finished",
             )
+        val SAVED = RESULT.copy(uploadState = WorkoutSessionState.SAVED)
+        const val PENDING_NOTE = "연결되면 자동으로 올리고, 이번 주 목표를 다시 확인해요"
     }
 }

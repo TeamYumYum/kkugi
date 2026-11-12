@@ -6,12 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
+import com.nyamnyam.feature.workout.data.WorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.model.DraftField
 import com.nyamnyam.feature.workout.data.model.RoutineDraft
 import com.nyamnyam.feature.workout.data.model.RoutineExerciseDraft
 import com.nyamnyam.feature.workout.data.model.SetTargetDraft
 import com.nyamnyam.feature.workout.data.model.applyRecord
+import com.nyamnyam.feature.workout.data.model.scheduleToday
 import com.nyamnyam.feature.workout.data.model.toDraft
 import com.nyamnyam.feature.workout.data.model.validate
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,6 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDate
 import javax.inject.Inject
 
 /**
@@ -29,16 +33,26 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class RoutineEditorViewModel
-    @Inject
-    constructor(
+    internal constructor(
         private val routineRepository: RoutineRepository,
         private val catalogRepository: ExerciseCatalogRepository,
         private val sessionRepository: WorkoutSessionRepository,
+        private val scheduleRepository: WorkoutScheduleRepository,
         savedStateHandle: SavedStateHandle,
+        private val clock: Clock,
     ) : ViewModel() {
+        @Inject
+        constructor(
+            routineRepository: RoutineRepository,
+            catalogRepository: ExerciseCatalogRepository,
+            sessionRepository: WorkoutSessionRepository,
+            scheduleRepository: WorkoutScheduleRepository,
+            savedStateHandle: SavedStateHandle,
+        ) : this(routineRepository, catalogRepository, sessionRepository, scheduleRepository, savedStateHandle, Clock.systemUTC())
+
         private val routineId: Long? =
             savedStateHandle.get<Long>(RoutineEditorNavigation.ARG_ROUTINE_ID)?.takeIf { it != RoutineEditorNavigation.NEW_ROUTINE_ID }
-        private val _uiState = MutableStateFlow(RoutineEditorUiState(isNew = routineId == null))
+        private val _uiState = MutableStateFlow(RoutineEditorUiState(isNew = routineId == null, today = clock.scheduleToday()))
         val uiState: StateFlow<RoutineEditorUiState> = _uiState.asStateFlow()
 
         init {
@@ -62,9 +76,13 @@ class RoutineEditorViewModel
                             routineId == null -> it.copy(catalog = catalog, isLoading = false)
                             // 사본에 없는 루틴은 이 기기에서 이미 삭제가 확인된 것이다(D50). 목록으로 돌아가 안내한다
                             routine == null -> it.copy(catalog = catalog, isLoading = false, result = RoutineEditorResult.GONE)
-                            else -> it.copy(catalog = catalog, draft = routine.toDraft(), routineId = routine.id, isLoading = false)
+                            else -> {
+                                val draft = routine.toDraft()
+                                it.copy(catalog = catalog, draft = draft, savedDraft = draft, routineId = routine.id, isLoading = false)
+                            }
                         }
                     }
+                    if (routine != null) loadUpcoming(routine.id)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -111,11 +129,16 @@ class RoutineEditorViewModel
             setIndex: Int,
         ) = updateDraft { it.removeSet(exerciseIndex, setIndex) }
 
-        /** 종목을 빼면 열린 종목의 순번을 맞춘다. 연 종목을 뺐으면 목록으로 돌아간다 */
+        /**
+         * 종목을 빼면 열린 종목의 순번을 맞춘다. 연 종목을 뺐으면 목록으로 돌아간다.
+         * 뺀 종목은 "되돌리기"를 위해 남긴다. 루틴을 저장해야 반영된다(W21 "종목 빼기")
+         */
         fun onRemoveExercise(exerciseIndex: Int) =
             _uiState.update {
                 val opened = it.openedExerciseIndex
+                val removed = it.draft.exercises.getOrNull(exerciseIndex) ?: return@update it
                 it.copy(
+                    removed = RemovedExercise(exerciseIndex, removed),
                     draft = it.draft.removeExercise(exerciseIndex),
                     openedExerciseIndex =
                         when {
@@ -133,6 +156,17 @@ class RoutineEditorViewModel
             }
 
         fun onCloseExercise() = _uiState.update { it.copy(openedExerciseIndex = null) }
+
+        /** 방금 뺀 종목을 원래 자리에 다시 넣는다 */
+        fun onUndoRemove() =
+            _uiState.update {
+                val removed = it.removed ?: return@update it
+                val exercises = it.draft.exercises.toMutableList()
+                exercises.add(removed.index.coerceIn(0, exercises.size), removed.exercise)
+                it.copy(draft = it.draft.copy(exercises = exercises), removed = null)
+            }
+
+        fun onRemovedDismissed() = _uiState.update { it.copy(removed = null) }
 
         /** 검색 화면(-95)이 돌려준 종목 ID 하나. [onExercisesSelected]와 같다 */
         fun onExerciseSelected(id: Long) = onExercisesSelected(listOf(id))
@@ -176,18 +210,33 @@ class RoutineEditorViewModel
             }
         }
 
-        fun onSave() {
+        fun onSave() = save(startAfter = false)
+
+        /**
+         * "이 루틴으로 시작". 저장하지 않은 수정이 있으면 먼저 저장하고, 저장이 끝나야 시작한다.
+         * 운동은 사본의 루틴으로 시작하므로, 저장하지 않고 시작하면 고친 무게와 횟수가 운동에 빠진다
+         */
+        fun onStartRequested() {
             val state = _uiState.value
-            // 최근 기록을 불러오는 중이면 채우기 전 초안을 저장하지 않도록 막는다(S15P31E101-491)
-            if (state.isLoading ||
-                state.loadFailed ||
-                state.isSaving ||
-                state.isDeleting ||
-                state.isLoadingRecent ||
-                state.result != null
-            ) {
-                return
-            }
+            val id = state.routineId ?: return
+            if (state.isBusy()) return
+            if (state.isDirty) save(startAfter = true) else _uiState.update { it.copy(startRoutine = id) }
+        }
+
+        fun onStartConsumed() = _uiState.update { it.copy(startRoutine = null) }
+
+        /** 저장하지 않은 수정이 있는 채 목록 화면에서 뒤로 가려 한다. 버릴지 묻는다 */
+        fun onDiscardRequested() = _uiState.update { it.copy(showDiscardDialog = true) }
+
+        fun onDiscardDismissed() = _uiState.update { it.copy(showDiscardDialog = false) }
+
+        // 최근 기록을 불러오는 중이면 채우기 전 초안을 저장하지 않도록 막는다(S15P31E101-491)
+        private fun RoutineEditorUiState.isBusy() = isLoading || loadFailed || isSaving || isDeleting || isLoadingRecent || result != null
+
+        /** 검증한 뒤 저장한다. [startAfter]면 저장한 초안을 기준으로 삼고 화면에 남아 시작 이벤트를 낸다 */
+        private fun save(startAfter: Boolean) {
+            val state = _uiState.value
+            if (state.isBusy()) return
             val errors = state.draft.validate()
             if (errors.isNotEmpty()) {
                 _uiState.update { it.copy(errors = errors) }
@@ -203,7 +252,13 @@ class RoutineEditorViewModel
                     } else {
                         routineRepository.replaceRoutine(routineId, state.draft)
                     }
-                    _uiState.update { it.copy(result = RoutineEditorResult.SAVED) }
+                    _uiState.update {
+                        if (startAfter && routineId != null) {
+                            it.copy(savedDraft = state.draft, startRoutine = routineId)
+                        } else {
+                            it.copy(result = RoutineEditorResult.SAVED)
+                        }
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -211,13 +266,22 @@ class RoutineEditorViewModel
                     if (e.isNotFound()) {
                         _uiState.update { it.copy(result = RoutineEditorResult.GONE) }
                     } else {
-                        _uiState.update { it.copy(notice = noticeOf(e)) }
+                        val notice = noticeOf(e)
+                        // 운동은 오프라인에서도 시작된다(REQ-WORKOUT-20). 연결이 없어 저장하지 못했으면 저장된 루틴으로 시작할지 묻는다
+                        val offlineStart = startAfter && notice == RoutineEditorNotice.CONNECTION
+                        _uiState.update { it.copy(notice = notice.takeUnless { offlineStart }, showOfflineStartDialog = offlineStart) }
                     }
                 } finally {
                     _uiState.update { it.copy(isSaving = false) }
                 }
             }
         }
+
+        /** 연결이 없어 저장하지 못한 채 저장된 루틴으로 시작한다. 고친 내용은 이 화면에 그대로 남는다 */
+        fun onOfflineStartConfirmed() =
+            _uiState.update { state -> state.copy(showOfflineStartDialog = false, startRoutine = state.routineId) }
+
+        fun onOfflineStartDismissed() = _uiState.update { it.copy(showOfflineStartDialog = false) }
 
         /**
          * 종목마다 마지막으로 수행한 세션(D30)의 기록으로 초안의 무게와 세트를 채운다(D51, S15P31E101-491 결정 12). 저장하지 않는다.
@@ -262,7 +326,8 @@ class RoutineEditorViewModel
                                                     ?: exercise
                                             },
                                     ),
-                                notice = if (last.serverChecked) null else RoutineEditorNotice.RECENT_PHONE_ONLY,
+                                notice =
+                                    if (last.serverChecked) RoutineEditorNotice.RECENT_LOADED else RoutineEditorNotice.RECENT_PHONE_ONLY,
                             )
                         }
                     }
@@ -299,6 +364,7 @@ class RoutineEditorViewModel
             viewModelScope.launch {
                 try {
                     routineRepository.deleteRoutine(id)
+                    refreshSchedulesQuietly()
                     _uiState.update { it.copy(result = RoutineEditorResult.DELETED) }
                 } catch (e: CancellationException) {
                     throw e
@@ -306,7 +372,13 @@ class RoutineEditorViewModel
                     if (e.isNotFound()) {
                         _uiState.update { it.copy(result = RoutineEditorResult.DELETED) }
                     } else {
-                        _uiState.update { it.copy(notice = noticeOf(e)) }
+                        val notice =
+                            if (e is ApiException && e.code == ApiException.NETWORK) {
+                                RoutineEditorNotice.DELETE_CONNECTION
+                            } else {
+                                RoutineEditorNotice.DELETE_FAILED
+                            }
+                        _uiState.update { it.copy(notice = notice) }
                     }
                 } finally {
                     _uiState.update { it.copy(isDeleting = false) }
@@ -315,6 +387,90 @@ class RoutineEditorViewModel
         }
 
         fun onNoticeDismissed() = _uiState.update { it.copy(notice = null) }
+
+        /** "일정" 줄(W3′-1 → W22c). 저장한 루틴만 날짜에 넣을 수 있다. 이 루틴이 이미 들어간 날을 표시한다 */
+        fun onOpenDates() {
+            val state = _uiState.value
+            val id = state.routineId ?: return
+            if (state.isLoading || state.loadFailed || state.dates != null) return
+            val today = clock.scheduleToday()
+            viewModelScope.launch {
+                val existing =
+                    readSchedules(today)
+                        ?.filter { it.routineId == id }
+                        ?.map { it.scheduledDate }
+                        ?.toSet()
+                        .orEmpty()
+                _uiState.update {
+                    it.copy(
+                        today = today,
+                        dates = RoutineDatesState(routineId = id, routineName = it.savedDraft.name, today = today, existing = existing),
+                    )
+                }
+            }
+        }
+
+        fun onToggleDate(date: LocalDate) = _uiState.update { it.copy(dates = it.dates?.toggle(date)) }
+
+        fun onDatesDismissed() = _uiState.update { if (it.dates?.isSaving == true) it else it.copy(dates = null) }
+
+        /** 고른 날짜마다 일정을 만든다. 일부만 만들어졌으면 만든 날을 "이미 넣은 날"로 옮기고 나머지를 남긴다 */
+        fun onConfirmDates() {
+            val sheet = _uiState.value.dates ?: return
+            if (sheet.isSaving || sheet.selected.isEmpty()) return
+            _uiState.update { it.copy(dates = sheet.copy(isSaving = true, error = null)) }
+            viewModelScope.launch {
+                val result = scheduleRepository.createAll(sheet.routineId, sheet.selected)
+                val error = result.error
+                when {
+                    error == null -> _uiState.update { it.copy(dates = null, scheduledDates = result.created) }
+                    error.isRoutineNotFound() -> _uiState.update { it.copy(dates = null, result = RoutineEditorResult.GONE) }
+                    else ->
+                        _uiState.update {
+                            it.copy(
+                                dates =
+                                    sheet.copy(
+                                        existing = sheet.existing + result.created,
+                                        selected = sheet.selected - result.created.toSet(),
+                                        error = error.toDatesError(),
+                                    ),
+                                scheduledDates = result.created.takeIf { created -> created.isNotEmpty() },
+                            )
+                        }
+                }
+                loadUpcoming(sheet.routineId)
+            }
+        }
+
+        fun onScheduledConsumed() = _uiState.update { it.copy(scheduledDates = null) }
+
+        /** 이 루틴의 아직 하지 않은 일정을 사본에서 읽는다. 읽지 못하면 일정 줄을 그대로 둔다 */
+        private fun loadUpcoming(id: Long) {
+            viewModelScope.launch {
+                val today = clock.scheduleToday()
+                val upcoming = readSchedules(today)?.upcomingDatesOf(id, today) ?: return@launch
+                _uiState.update { it.copy(today = today, upcomingDates = upcoming) }
+            }
+        }
+
+        private suspend fun readSchedules(today: LocalDate) =
+            try {
+                scheduleRepository.getSchedules(today.minusDays(DATES_WEEKS * WEEK_DAYS), today.plusDays(UPCOMING_DAYS))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+
+        /** 루틴을 지우면 서버가 아직 하지 않은 일정도 지운다. 일정 사본이 지운 일정을 계속 보이지 않게 조용히 다시 받는다 */
+        private suspend fun refreshSchedulesQuietly() {
+            try {
+                scheduleRepository.refreshSchedules()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
 
         fun onResultConsumed() = _uiState.update { it.copy(result = null) }
 
@@ -333,6 +489,7 @@ class RoutineEditorViewModel
             }
 
         private companion object {
+            const val WEEK_DAYS = 7L
             const val BAD_REQUEST = 400
             const val ROUTINE_NOT_FOUND = "WORKOUT_ROUTINE_NOT_FOUND"
             const val EXERCISE_UNAVAILABLE = "WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE"

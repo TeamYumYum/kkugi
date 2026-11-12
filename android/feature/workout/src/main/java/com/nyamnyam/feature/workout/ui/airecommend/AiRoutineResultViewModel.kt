@@ -11,10 +11,13 @@ import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.RecommendedRoutineChoice
 import com.nyamnyam.feature.workout.data.model.SlotChoice
 import com.nyamnyam.feature.workout.ui.routinerecommend.ExerciseChoiceUi
+import com.nyamnyam.feature.workout.ui.routinerecommend.ExerciseSheetTarget
 import com.nyamnyam.feature.workout.ui.routinerecommend.RecommendNotice
 import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineChoiceUi
 import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineRecommendResult
+import com.nyamnyam.feature.workout.ui.routinerecommend.SavedRoutineUi
 import com.nyamnyam.feature.workout.ui.routinerecommend.SwapRequest
+import com.nyamnyam.feature.workout.ui.routinerecommend.toSavedUi
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -29,10 +32,11 @@ import javax.inject.Inject
  * AI 추천 결과 화면 상태(결정 9). 루틴 카드·바꾸기·빼기·저장은 규칙 추천([RoutineChoiceUi])과 같다.
  *
  * @property comment 꾸기 말풍선. 이 앱이 방금 받은 추천에만 있다
+ * @property saved 저장한 루틴(시안 W46). null이 아니면 저장 뒤 화면을 보인다
+ * @property openRoutineList [result]와 함께 내 루틴 목록을 열라는 표시("내 루틴 보기")
  */
 data class AiRoutineResultUiState(
     val routines: List<RoutineChoiceUi> = emptyList(),
-    val expandedIndex: Int = 0,
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
     val needsMedicalNotice: Boolean = false,
@@ -40,8 +44,11 @@ data class AiRoutineResultUiState(
     val remainingCount: Int? = null,
     val isSaving: Boolean = false,
     val notice: RecommendNotice? = null,
+    val exerciseSheet: ExerciseSheetTarget? = null,
     val swapRequest: SwapRequest? = null,
+    val saved: List<SavedRoutineUi>? = null,
     val result: RoutineRecommendResult? = null,
+    val openRoutineList: Boolean = false,
 ) {
     val selectedCount: Int get() = routines.count { it.isSelected }
     val canSave: Boolean get() = !isLoading && !isSaving && !loadFailed && selectedCount > 0
@@ -74,15 +81,37 @@ class AiRoutineResultViewModel
 
         fun onRetry() = load()
 
-        fun onExpand(index: Int) = _uiState.update { it.copy(expandedIndex = if (it.expandedIndex == index) -1 else index) }
-
         fun onToggleRoutine(index: Int) =
             updateRoutine(index) { routine -> if (routine.canSelect) routine.copy(selected = !routine.selected) else routine }
+
+        /** 종목 칩을 누르면 바꾸기·빼기 시트를 연다. 뺀 종목은 칩을 눌러 되돌린다. 규칙 추천과 같다(시안 W44·W52) */
+        fun onExerciseClick(
+            routineIndex: Int,
+            exerciseIndex: Int,
+        ) {
+            val state = _uiState.value
+            val exercise =
+                state.routines
+                    .getOrNull(routineIndex)
+                    ?.exercises
+                    ?.getOrNull(exerciseIndex) ?: return
+            if (state.isSaving) return
+            if (exercise.removed) {
+                onRestoreExercise(routineIndex, exerciseIndex)
+            } else {
+                _uiState.update { it.copy(exerciseSheet = ExerciseSheetTarget(routineIndex, exerciseIndex)) }
+            }
+        }
+
+        fun onSheetDismissed() = _uiState.update { it.copy(exerciseSheet = null) }
 
         fun onRemoveExercise(
             routineIndex: Int,
             exerciseIndex: Int,
-        ) = updateExercise(routineIndex, exerciseIndex) { it.copy(removed = true) }
+        ) {
+            _uiState.update { it.copy(exerciseSheet = null) }
+            updateExercise(routineIndex, exerciseIndex) { it.copy(removed = true) }
+        }
 
         /** 다 빼서 선택이 풀렸던 루틴만 되돌리면 다시 고른다. 규칙 추천과 같다 */
         fun onRestoreExercise(
@@ -99,13 +128,24 @@ class AiRoutineResultViewModel
             }
         }
 
-        /** 저장 중에는 나가지 않는다. 저장됐는지 모르면 내 루틴이 서버 목록을 새로 받게 한다. @return 그냥 나가도 되면 true */
+        /**
+         * 저장 중에는 나가지 않는다. 저장했으면 SAVED, 저장됐는지 모르면 UNKNOWN을 넘겨 내 루틴이 서버 목록을 새로 받게 한다.
+         * 저장 실패 화면에서는 고르던 루틴으로 돌아간다. @return 그냥 나가도 되면 true
+         */
         fun onBack(): Boolean {
             val state = _uiState.value
             return when {
                 state.isSaving -> false
+                state.saved != null -> {
+                    finish(RoutineRecommendResult.SAVED, openRoutineList = false)
+                    false
+                }
                 state.notice == RecommendNotice.SAVE_UNKNOWN -> {
-                    onOpenRoutines()
+                    finish(RoutineRecommendResult.UNKNOWN, openRoutineList = false)
+                    false
+                }
+                state.notice == RecommendNotice.SAVE_FAILED -> {
+                    _uiState.update { it.copy(notice = null) }
                     false
                 }
                 else -> true
@@ -124,7 +164,19 @@ class AiRoutineResultViewModel
                     ?.getOrNull(exerciseIndex) ?: return
             if (exercise.removed || _uiState.value.isSaving) return
             swapTarget = routineIndex to exerciseIndex
-            _uiState.update { it.copy(swapRequest = SwapRequest(exercise.original.bodyPart, lockBodyPart = exercise.isCardioSlot)) }
+            _uiState.update {
+                it.copy(
+                    exerciseSheet = null,
+                    swapRequest =
+                        SwapRequest(
+                            exercise.original.bodyPart,
+                            lockBodyPart = exercise.isCardioSlot,
+                            routineName = _uiState.value.routines[routineIndex].name,
+                            currentExerciseId = exercise.exerciseId,
+                            currentExerciseName = exercise.nameKo,
+                        ),
+                )
+            }
         }
 
         fun onSwapRequestConsumed() = _uiState.update { it.copy(swapRequest = null) }
@@ -151,9 +203,19 @@ class AiRoutineResultViewModel
             }
         }
 
-        fun onOpenRoutines() = _uiState.update { it.copy(result = RoutineRecommendResult.UNKNOWN) }
+        /** "내 루틴 보기". 저장 뒤 화면이면 SAVED, 저장됐는지 모를 때면 UNKNOWN이다 */
+        fun onOpenRoutines() =
+            finish(
+                if (_uiState.value.saved != null) RoutineRecommendResult.SAVED else RoutineRecommendResult.UNKNOWN,
+                openRoutineList = true,
+            )
 
-        fun onResultConsumed() = _uiState.update { it.copy(result = null) }
+        fun onResultConsumed() = _uiState.update { it.copy(result = null, openRoutineList = false) }
+
+        private fun finish(
+            result: RoutineRecommendResult,
+            openRoutineList: Boolean,
+        ) = _uiState.update { it.copy(result = result, openRoutineList = openRoutineList) }
 
         /** 자동 재시도하지 않는다. 성공·실패·확인 불가 처리는 규칙 저장과 같다(결정 9) */
         fun onSave() {
@@ -166,13 +228,21 @@ class AiRoutineResultViewModel
                         exercises = routine.remaining.sortedBy { it.slot }.map { SlotChoice(it.slot, it.exerciseId) },
                     )
                 }
-            _uiState.update { it.copy(isSaving = true, notice = null) }
+            _uiState.update { it.copy(isSaving = true, notice = null, exerciseSheet = null) }
             viewModelScope.launch {
                 try {
+                    val before = routineIds()
                     val copyRefreshed = aiRepository.saveRoutines(recommendationId, choices)
-                    // 사본을 못 받았으면 내 루틴이 서버 목록을 새로 받게 한다
-                    val result = if (copyRefreshed) RoutineRecommendResult.SAVED else RoutineRecommendResult.UNKNOWN
-                    _uiState.update { it.copy(isSaving = false, result = result) }
+                    // 저장 응답에는 만든 루틴이 없다. 새로 받은 사본에서 저장 전에 없던 루틴을 찾아 저장 뒤 화면(W46)을 보인다.
+                    // 사본을 못 받았거나 찾지 못하면 저장 뒤 화면 없이 닫고, 사본을 못 받았으면 내 루틴이 서버 목록을 새로 받게 한다
+                    val saved = if (copyRefreshed && before != null) newRoutines(before) else emptyList()
+                    _uiState.update {
+                        when {
+                            saved.isNotEmpty() -> it.copy(isSaving = false, saved = saved)
+                            copyRefreshed -> it.copy(isSaving = false, result = RoutineRecommendResult.SAVED)
+                            else -> it.copy(isSaving = false, result = RoutineRecommendResult.UNKNOWN)
+                        }
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -191,7 +261,7 @@ class AiRoutineResultViewModel
         private fun load(notice: RecommendNotice? = null) {
             loadJob?.cancel()
             swapTarget = null
-            _uiState.update { it.copy(isLoading = true, loadFailed = false, notice = notice, routines = emptyList(), expandedIndex = 0) }
+            _uiState.update { it.copy(isLoading = true, loadFailed = false, notice = notice, routines = emptyList(), exerciseSheet = null) }
             loadJob =
                 viewModelScope.launch {
                     try {
@@ -224,6 +294,26 @@ class AiRoutineResultViewModel
                     }
                 }
         }
+
+        /** 저장 전 사본의 루틴 ID. 읽지 못하면 null이라 저장 뒤 화면을 건너뛴다 */
+        private suspend fun routineIds(): Set<Long>? =
+            try {
+                routineRepository.getRoutines().map { it.id }.toSet()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+
+        /** 저장 전에 없던 루틴. 사본은 ID 오름차순이라 만든 순서다 */
+        private suspend fun newRoutines(before: Set<Long>): List<SavedRoutineUi> =
+            try {
+                routineRepository.getRoutines().filter { it.id !in before }.map { it.toSavedUi() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
 
         private suspend fun takenNames(): Set<String> =
             try {

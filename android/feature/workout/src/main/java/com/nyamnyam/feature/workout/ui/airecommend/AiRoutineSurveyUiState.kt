@@ -81,9 +81,13 @@ enum class SurveyFailure { NOT_COUNTED, UNCONFIRMED, IN_PROGRESS }
  * @property limitReached 이번 주 횟수를 다 썼다. 제출을 막고 [resetsOn]을 안내한다(결정 10). 날짜를 모르면 [resetsOn]은 null이다
  * @property openRecommendationId 결과 화면으로 가라는 한 번짜리 이벤트
  * @property invalid 서버가 400으로 거절했다. 다시 보내도 같으므로 설문을 고치라고 안내한다(리뷰 F5). 입력을 바꾸면 사라진다
+ * @property weeklyTimes 주간 목표에서 가져온 주 횟수. 지금 값과 같으면 "주간 목표에서 가져왔어요"를 적는다(시안 W48a-1)
+ * @property profileGoal 건강 목표에서 가져온 목표. 지금 값과 같으면 "건강 목표에서 가져왔어요"를 적는다
  */
 data class AiRoutineSurveyUiState(
     val input: AiSurveyInput,
+    val weeklyTimes: Int? = null,
+    val profileGoal: AiGoal? = null,
     val phase: SurveyPhase = SurveyPhase.EDITING,
     val failure: SurveyFailure = SurveyFailure.NOT_COUNTED,
     val invalid: Boolean = false,

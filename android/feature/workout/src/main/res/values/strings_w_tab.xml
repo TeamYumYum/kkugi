@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 운동 탭 개편(시안 W1′-1·W1′-2·W14·W17·W22b·W23·W24·W25·W27·W29)과 운동 시작 화면 문구. 다른 작업과 충돌을 피하려고 따로 둔다 -->
+<resources>
+    <!-- W1′ 운동 탭 -->
+    <string name="w_tab_calendar">일정 달력</string>
+    <string name="w_tab_today_title">오늘 · %1$s</string>
+    <string name="w_tab_all_routines_link">내 루틴 전체 보기 ›</string>
+    <string name="w_tab_today_free">오늘은 잡힌 일정이 없어요.</string>
+    <string name="w_tab_today_done">오늘 일정을 마쳤어요.</string>
+    <string name="w_tab_next_schedule">다음 일정은 %1$s %2$s예요.</string>
+    <string name="w_tab_first_body">목표와 몸 정보로\n꾸기가 짜 드려요</string>
+    <string name="w_tab_free_start">빈 운동으로 시작</string>
+    <string name="w_tab_more_routines">루틴 %1$d개 더 보기 ›</string>
+    <string name="w_tab_free_name">빈 운동</string>
+    <string name="w_tab_other_start">다른 운동으로 시작</string>
+    <string name="w_tab_routine_count">루틴 %1$d개</string>
+    <string name="w_tab_all_routines_tile">내 루틴 %1$d개\n전체 보기</string>
+    <string name="w_tab_goal_label">주간 목표</string>
+    <string name="w_tab_goal_value">주 %1$d회</string>
+    <string name="w_tab_goal_change">바꾸기</string>
+    <string name="w_tab_my_routines">내 루틴</string>
+    <string name="w_tab_start_guide">어떤 운동을 할까요? 루틴을 골라 바로 시작하거나 빈 운동으로 시작해요.</string>
+    <string name="w_tab_start_empty">저장한 루틴이 없어요. 루틴을 만들면 여기서 바로 시작할 수 있어요.</string>
+
+    <!-- W17 주간 목표 바꾸기 -->
+    <string name="w_tab_goal_sheet_title">주간 운동 목표</string>
+    <string name="w_tab_goal_sheet_question">한 주(월–일)에 몇 번 운동할까요?</string>
+    <string name="w_tab_goal_sheet_question_now">한 주(월–일)에 몇 번 운동할까요? 지금은 주 %1$d회예요.</string>
+    <string name="w_tab_goal_unit">회</string>
+    <string name="w_tab_goal_sheet_apply_prefix">바꾼 목표는 </string>
+    <string name="w_tab_goal_sheet_apply_date">다음 주 월요일(%1$s)</string>
+    <string name="w_tab_goal_sheet_apply_suffix">부터 적용돼요. 이번 주는 주 %1$d회 그대로 세요.</string>
+    <string name="w_tab_goal_sheet_set">주 %1$d회로 정하기</string>
+
+    <!-- W27 다른 운동을 시작하려 할 때 -->
+    <string name="w_tab_second_resume">%1$s 돌아가기</string>
+    <string name="w_tab_second_save">%1$s 저장하고 %2$s 시작</string>
+    <string name="w_tab_second_discard">%1$s 버리고 %2$s 시작</string>
+    <string name="w_tab_close">닫기</string>
+
+    <!-- W29 끝내지 않은 운동 -->
+    <string name="w_tab_unfinished_title">끝내지 않은 운동이 있어요</string>
+    <string name="w_tab_unfinished_body">이어서 하거나, 지금 끝내거나, 버릴 수 있어요</string>
+    <string name="w_tab_unfinished_sets">끝낸 세트 %1$d개</string>
+    <string name="w_tab_unfinished_started">시작</string>
+    <string name="w_tab_unfinished_last_set">마지막 세트</string>
+    <string name="w_tab_unfinished_no_set">아직 없어요</string>
+    <string name="w_tab_unfinished_finish">끝내고 저장하기</string>
+    <string name="w_tab_unfinished_discard">기록 버리기</string>
+    <string name="w_tab_day_today">오늘 %1$s</string>
+    <string name="w_tab_day_yesterday">어제 %1$s</string>
+    <string name="w_tab_day_yesterday_full">어제(%1$s) %2$s</string>
+    <string name="w_tab_day_other">%1$s %2$s</string>
+
+    <!-- W22b 일정 -->
+    <string name="w_tab_schedule_title">일정</string>
+    <string name="w_tab_records">기록 목록</string>
+    <string name="w_tab_prev_month">이전 달</string>
+    <string name="w_tab_next_month">다음 달</string>
+    <string name="w_tab_legend_done">완료</string>
+    <string name="w_tab_legend_planned">예정</string>
+    <string name="w_tab_legend_missed">하지 않음</string>
+    <string name="w_tab_status_in_progress">진행 중</string>
+    <string name="w_tab_schedule_count">일정 %1$d개</string>
+    <string name="w_tab_past_schedule">지난 일정</string>
+    <string name="w_tab_add_to_date">%1$s에 루틴 넣기</string>
+    <string name="w_tab_loading">일정을 읽고 있어요.</string>
+
+    <!-- W23 날짜에 넣을 루틴 -->
+    <string name="w_tab_add_title">%1$s에 넣을 루틴</string>
+    <string name="w_tab_add_exists">이미 있어요</string>
+    <string name="w_tab_add_hint">같은 날에 루틴을 여러 개 넣을 수 있어요.</string>
+    <string name="w_tab_add_confirm">%1$s 넣기</string>
+    <string name="w_tab_add_confirm_none">루틴을 골라 주세요</string>
+    <string name="w_tab_add_empty_title">루틴을 먼저 만들어요</string>
+    <string name="w_tab_add_empty_body">저장한 루틴이 있어야 날짜에 넣을 수 있어요</string>
+
+    <!-- W24 하지 않은 지난 일정, 예정 일정 -->
+    <string name="w_tab_missed_label">%1$s · 하지 않음</string>
+    <string name="w_tab_missed_body">지난 일정은 그 날짜에 그대로 남아요. 지금 해도 되고, 다른 날로 옮겨도 돼요.</string>
+    <string name="w_tab_start_late">지금 늦게 시작하기</string>
+    <string name="w_tab_missed_foot">늦게 하면 기록에 예정일과 실제로 한 날이 함께 적혀요</string>
+    <string name="w_tab_planned_label">%1$s · 예정</string>
+    <string name="w_tab_planned_body">예정한 날에 시작하거나, 다른 날로 옮길 수 있어요.</string>
+    <string name="w_tab_start_now">지금 시작하기</string>
+    <string name="w_tab_delete_schedule">일정 지우기</string>
+
+    <!-- W25 일정 날짜 옮기기 -->
+    <string name="w_tab_move_title">%1$s 옮길 날짜</string>
+    <string name="w_tab_move_original">원래 날짜</string>
+    <string name="w_tab_move_busy">다른 일정이 있는 날</string>
+    <string name="w_tab_move_confirm">%1$s로 옮기기</string>
+    <string name="w_tab_move_pick">옮길 날짜를 골라 주세요</string>
+
+    <!-- W22b 예정일과 다른 날 한 일정(REQ-WORKOUT-03): 예정일 줄과 실제로 한 날의 기록 줄 -->
+    <string name="w_tab_done_on_other_day">%1$s에 했어요</string>
+    <string name="w_tab_record_scheduled_for">%1$s 일정 · %2$s</string>
+</resources>

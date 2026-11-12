@@ -7,8 +7,8 @@ import java.time.Instant
 // 진행 중 세션의 규칙(REQ-WORKOUT-09·12·14·15·20, D02·D16·D36-D39·D50). 모두 새 세션을 돌려주는 순수 함수이며 저장은 호출하는 쪽이 한다.
 // 진행 위치·휴식·세트는 종료 당시 구성(`performedExercises`)을 기준으로 한다. 시작 구성은 바꾸지 않는다.
 
-/** 휴식 조절 폭과 남은 휴식 상한(D27·D37). 조절 폭은 시안 G의 −15초·+15초다(S15P31E101-642) */
-private val REST_STEP: Duration = Duration.ofSeconds(15)
+/** 휴식 연장 폭과 남은 휴식 상한(D27·D37). 연장은 +30초 하나다(시안 W6′-1) */
+private val REST_STEP: Duration = Duration.ofSeconds(30)
 private val REST_MAX: Duration = Duration.ofSeconds(3600)
 
 fun WorkoutSession.exerciseAt(order: Int): SessionExercise? = performedExercises.find { it.sortOrder == order }
@@ -72,21 +72,25 @@ fun WorkoutSession.uncompleteSet(position: SessionPosition): WorkoutSession? {
 }
 
 /**
- * 휴식을 15초 늘리거나([up]) 줄인다(D37). 남은 시간은 3,600초를 넘지 않는다(D27).
- * 줄여서 남은 시간이 0초 이하가 되면 그대로다. 휴식을 끝내려면 건너뛰기를 쓴다.
+ * [position]의 완료 세트 실제값을 [actual]로 고친다(D36). 고친 값은 그 세트에만 적용하고 다음 세트의 목표는 그대로다.
+ * 실제값은 기록 방식에 맞는 값만 남기고 완료 시각과 휴식은 바꾸지 않는다. 완료 세트가 아니면 null이다(시안 W5′-2).
  */
-fun WorkoutSession.adjustRest(
-    up: Boolean,
-    now: Instant,
-): WorkoutSession {
-    val current = rest ?: return this
-    val endsAt = if (up) minOf(current.endsAt.plus(REST_STEP), now.plus(REST_MAX)) else current.endsAt.minus(REST_STEP)
-    if (!endsAt.isAfter(now)) return this
-    return copy(rest = current.copy(endsAt = endsAt))
+fun WorkoutSession.editCompletedSet(
+    position: SessionPosition,
+    actual: SetValues,
+): WorkoutSession? {
+    val exercise = exerciseAt(position.exerciseOrder) ?: return null
+    if (setAt(position)?.status != SetStatus.COMPLETED) return null
+    return updateSet(position) { it.copy(actual = actual.onlyFor(exercise.recordType)) }
 }
 
-/** 15초 줄여도 휴식이 남는가 */
-fun SessionRest.canShorten(now: Instant): Boolean = endsAt.minus(REST_STEP).isAfter(now)
+/** 휴식을 30초 늘린다(D37). 남은 시간은 3,600초를 넘지 않는다(D27). 휴식이 없거나 이미 끝났으면 그대로다 */
+fun WorkoutSession.extendRest(now: Instant): WorkoutSession {
+    val current = rest ?: return this
+    val endsAt = minOf(current.endsAt.plus(REST_STEP), now.plus(REST_MAX))
+    if (!endsAt.isAfter(current.endsAt) || !endsAt.isAfter(now)) return this
+    return copy(rest = current.copy(endsAt = endsAt))
+}
 
 /** 남은 시간이 상한(3,600초)보다 짧아 더 늘릴 수 있는가 */
 fun SessionRest.canExtend(now: Instant): Boolean = endsAt.isBefore(now.plus(REST_MAX))
