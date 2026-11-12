@@ -230,7 +230,7 @@ class RoutineListViewModel
     }
 
 /** 추천에 쓸 횟수. 처음 정한 주는 이번 주 목표가 1회라 회원이 고른 다음 주 값을 먼저 본다(S15P31E101-490 결정 1) */
-private fun WeeklyGoal.recommendTimes(): Int? = if (configured) nextWeek?.targetCount ?: thisWeek?.targetCount else null
+internal fun WeeklyGoal.recommendTimes(): Int? = if (configured) nextWeek?.targetCount ?: thisWeek?.targetCount else null
 
 private fun WeeklyGoal?.toSheet(): GoalSheet =
     if (this?.configured == true) {
