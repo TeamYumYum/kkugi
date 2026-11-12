@@ -119,10 +119,11 @@ erDiagram
 
     food {
         bigint id PK
-        varchar source_id "원본 식품코드, 유일"
+        varchar source_id "원본 식품코드, 유일. 개인 음식은 MEMBER:UUID"
         varchar name "원본 이름, 업체별 동명 상품 허용"
         varchar brand_name "업체 없는 일반 음식은 null"
-        varchar catalog_source "적재 출처, MFDS_FOOD 또는 RDA_FCT"
+        varchar catalog_source "적재 출처, MFDS_FOOD 또는 RDA_FCT. 개인 음식은 MEMBER"
+        bigint owner_member_id "개인 음식을 만든 회원, 공용과 탈퇴 회원은 null"
         json source_metadata "공식 이름, 식품군, 원본 출처, 이용 조건, 1인분 근거"
         decimal kcal_per_100g
         decimal carbohydrate_g_per_100g

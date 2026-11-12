@@ -8,6 +8,7 @@ import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,7 +53,7 @@ class FoodSearchServiceTest {
         Food second = foodRepository.save(food("동명2", "김치국", null));
         entityManager.flush();
 
-        FoodSearchResult result = foodSearchService.search("김치", 0, 20);
+        FoodSearchResult result = foodSearchService.search(1L, "김치", 0, 20);
         assertThat(result.items())
                 .extracting(FoodSearchResult.Item::name)
                 .containsExactly("김치국", "김치국", "김치국", "김치밥", "김치찌개", "김치국 [업체]");
@@ -92,8 +93,8 @@ class FoodSearchServiceTest {
         IntStream.range(0, 22).forEach(i -> save("상품%02d".formatted(i), "김 치"));
         entityManager.flush();
 
-        FoodSearchResult first = foodSearchService.search("김 치", 0, 20);
-        FoodSearchResult second = foodSearchService.search("김 치", 1, 20);
+        FoodSearchResult first = foodSearchService.search(1L, "김 치", 0, 20);
+        FoodSearchResult second = foodSearchService.search(1L, "김 치", 1, 20);
         List<Long> ids =
                 java.util.stream.Stream.concat(first.items().stream(), second.items().stream())
                         .map(FoodSearchResult.Item::id)
@@ -103,8 +104,8 @@ class FoodSearchServiceTest {
         assertThat(first.totalElements()).isEqualTo(25);
         assertThat(second.totalElements()).isEqualTo(25);
         assertThat(ids).hasSize(25).doesNotHaveDuplicates();
-        assertThat(first).isEqualTo(foodSearchService.search("김 치", 0, 20));
-        assertThat(second).isEqualTo(foodSearchService.search("김 치", 1, 20));
+        assertThat(first).isEqualTo(foodSearchService.search(1L, "김 치", 0, 20));
+        assertThat(second).isEqualTo(foodSearchService.search(1L, "김 치", 1, 20));
     }
 
     @Test
@@ -130,7 +131,7 @@ class FoodSearchServiceTest {
         IntStream.rangeClosed(1, 25).forEach(i -> save("김밥%02d".formatted(i)));
         entityManager.flush();
 
-        FoodSearchResult result = foodSearchService.search("김밥", 1, 20);
+        FoodSearchResult result = foodSearchService.search(1L, "김밥", 1, 20);
         entityManager.clear();
 
         assertThat(result.page()).isEqualTo(1);
@@ -148,7 +149,7 @@ class FoodSearchServiceTest {
                                 new BigDecimal("4.84"),
                                 new BigDecimal("4.55")));
 
-        FoodSearchResult empty = foodSearchService.search("김밥", 2, 20);
+        FoodSearchResult empty = foodSearchService.search(1L, "김밥", 2, 20);
         assertThat(empty.items()).isEmpty();
         assertThat(empty.page()).isEqualTo(2);
         assertThat(empty.size()).isEqualTo(20);
@@ -199,9 +200,44 @@ class FoodSearchServiceTest {
         assertThat(search("blt")).containsExactly("BLT", "BLT샌드위치");
     }
 
+    // T9 (S15P31E101-656)
+    @Test
+    void 개인_음식은_만든_회원의_검색에만_나오고_표시된다() {
+        save("만두");
+        Food mine = memberFood(1L, "할머니 손만두");
+        memberFood(2L, "할머니 손만두");
+        entityManager.flush();
+
+        FoodSearchResult result = foodSearchService.search(1L, "만두", 0, 20);
+        assertThat(result.items())
+                .extracting(FoodSearchResult.Item::name, FoodSearchResult.Item::owned)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("만두", false),
+                        org.assertj.core.groups.Tuple.tuple("할머니 손만두", true));
+        assertThat(result.items().get(1).id()).isEqualTo(mine.getId());
+        assertThat(result.items().get(1).servingGrams()).isEqualTo(200);
+        assertThat(result.totalElements()).isEqualTo(2);
+
+        assertThat(foodSearchService.search(3L, "손만두", 0, 20).items()).isEmpty();
+    }
+
+    // T10
+    @Test
+    void 숨긴_개인_음식은_검색에_나오지_않는다() {
+        Food mine = memberFood(1L, "할머니 손만두");
+        mine.hideBy(1L);
+
+        assertThat(search("손만두")).isEmpty();
+    }
+
+    private Food memberFood(long owner, String name) {
+        return foodRepository.save(
+                Food.memberOwned(owner, UUID.randomUUID(), name, 200, 450, null, null, null));
+    }
+
     private List<String> search(String keyword) {
         entityManager.flush();
-        return foodSearchService.search(keyword, 0, 20).items().stream()
+        return foodSearchService.search(1L, keyword, 0, 20).items().stream()
                 .map(FoodSearchResult.Item::name)
                 .toList();
     }

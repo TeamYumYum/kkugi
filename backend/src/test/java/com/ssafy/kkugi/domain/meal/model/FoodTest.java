@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import java.math.BigDecimal;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -88,5 +89,120 @@ class FoodTest {
                 .isInstanceOfSatisfying(
                         BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
+    }
+
+    // ---- 개인 음식(S15P31E101-656) ----
+
+    private static final UUID CLIENT = UUID.fromString("0b7c4a52-8f3e-4d1a-9c6b-2e5f7a8d9c10");
+
+    private static Food member(
+            Integer grams, Integer kcal, String carb, String protein, String fat) {
+        return Food.memberOwned(
+                1L,
+                CLIENT,
+                "할머니 손만두",
+                grams,
+                kcal,
+                carb == null ? null : new BigDecimal(carb),
+                protein == null ? null : new BigDecimal(protein),
+                fat == null ? null : new BigDecimal(fat));
+    }
+
+    // T1
+    @Test
+    void 개인_음식은_1회분_영양을_100그램당으로_바꾸고_1회_섭취량을_기준_중량으로_둔다() {
+        Food food = member(200, 450, "55.5", null, null);
+
+        assertThat(food.getNutritionPer100g())
+                .isEqualTo(
+                        new NutritionPer100g(
+                                new BigDecimal("225"),
+                                new BigDecimal("27.75"),
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO));
+        assertThat(food.getServingGrams()).isEqualTo(200);
+        assertThat(food.initialAmountGrams()).isEqualTo(200);
+        assertThat(food.getCatalogSource()).isEqualTo(Food.MEMBER_SOURCE);
+        assertThat(food.getSourceId()).isEqualTo("MEMBER:" + CLIENT);
+        assertThat(food.getOwnerMemberId()).isEqualTo(1L);
+        assertThat(food.isOwnedBy(1L)).isTrue();
+        assertThat(food.isOwnedBy(2L)).isFalse();
+        assertThat(food.isActive()).isTrue();
+    }
+
+    // T1. 칼로리 0은 받는다(블랙커피)
+    @Test
+    void 칼로리_0인_개인_음식을_만든다() {
+        assertThat(member(355, 0, null, null, null).getNutritionPer100g())
+                .isEqualTo(NutritionPer100g.ZERO);
+    }
+
+    // T2
+    @Test
+    void 개인_음식의_필수_값과_범위를_지킨다() {
+        assertInvalid(() -> member(200, null, null, null, null));
+        assertInvalid(() -> member(null, 450, null, null, null));
+        assertInvalid(() -> member(0, 0, null, null, null));
+        assertInvalid(() -> member(5001, 450, null, null, null));
+        assertInvalid(() -> member(200, -1, null, null, null));
+        assertInvalid(() -> member(200, 450, "-0.1", null, null));
+        assertInvalid(() -> Food.memberOwned(1L, null, "만두", 200, 450, null, null, null));
+        assertInvalid(() -> Food.memberOwned(1L, CLIENT, "   ", 200, 450, null, null, null));
+        assertInvalid(() -> Food.memberOwned(1L, CLIENT, null, 200, 450, null, null, null));
+        assertInvalid(
+                () -> Food.memberOwned(1L, CLIENT, "가".repeat(51), 200, 450, null, null, null));
+        assertThat(member(5000, 450, null, null, null).getServingGrams()).isEqualTo(5000);
+    }
+
+    // T3
+    @Test
+    void 물리적으로_불가능한_영양은_거절하고_경계값은_받는다() {
+        assertInvalid(() -> member(100, 1000, null, null, null));
+        assertInvalid(() -> member(50, 100, "40", null, "20"));
+        assertThat(member(100, 900, null, null, null).getNutritionPer100g().kcal())
+                .isEqualByComparingTo("900");
+        assertThat(member(100, 400, "50", "30", "20").getServingGrams()).isEqualTo(100);
+    }
+
+    // 리뷰 U1. 지수 표기의 아주 큰 값과 아주 긴 소수는 반올림 전에 바로 거절한다
+    @Test
+    void 지수_표기의_극단값은_반올림_전에_바로_거절한다() {
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                java.time.Duration.ofSeconds(1),
+                () -> {
+                    assertInvalid(() -> member(200, 450, "1E+50000000", null, null));
+                    assertInvalid(() -> member(200, 450, null, "1E-50000000", null));
+                    assertInvalid(() -> member(200, 450, null, null, "0.0000001"));
+                });
+        assertThat(member(200, 450, "0.000001", null, null).getNutritionPer100g().carbohydrateG())
+                .isEqualByComparingTo("0");
+    }
+
+    // T4
+    @Test
+    void 개인_음식_이름은_앞뒤_공백을_뺀다() {
+        assertThat(Food.memberOwned(1L, CLIENT, "  만두  ", 200, 450, null, null, null).getName())
+                .isEqualTo("만두");
+    }
+
+    // T5
+    @Test
+    void 자기_개인_음식만_숨기고_다시_숨겨도_그대로다() {
+        Food food = member(200, 450, null, null, null);
+
+        food.hideBy(1L);
+        food.hideBy(1L);
+        assertThat(food.isActive()).isFalse();
+
+        Food others = member(200, 450, null, null, null);
+        assertThatThrownBy(() -> others.hideBy(2L))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+        assertThat(others.isActive()).isTrue();
+
+        Food catalog = new Food("D101-1", "김밥", GIMBAP, 230, true);
+        assertThatThrownBy(() -> catalog.hideBy(1L)).isInstanceOf(BusinessException.class);
+        assertThat(catalog.isActive()).isTrue();
     }
 }

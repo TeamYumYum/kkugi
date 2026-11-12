@@ -3,7 +3,9 @@ package com.ssafy.kkugi.domain.meal.presentation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -27,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -202,10 +205,107 @@ class FoodControllerTest {
         JsonNode schemas = root.path("components").path("schemas");
         assertRequiredAndNotNullable(
                 schemas.path("FoodSearchResponse"), "items", "page", "size", "totalElements");
-        assertRequiredAndNotNullable(
-                schemas.path("FoodResponse"), "id", "name", "nutritionPer100g");
+        assertThat(strings(schemas.path("FoodResponse").path("required")))
+                .containsExactlyInAnyOrder(
+                        "id", "name", "nutritionPer100g", "servingGrams", "owned");
+        // OpenAPI 3.1은 nullable 대신 type 배열에 null을 넣는다
+        assertThat(strings(schemas.at("/FoodResponse/properties/servingGrams/type")))
+                .containsExactlyInAnyOrder("integer", "null");
+        assertThat(schemas.at("/FoodResponse/properties/owned/nullable").asBoolean()).isFalse();
+        assertThat(root.at("/paths/~1api~1v1~1foods/post/operationId").asText())
+                .isEqualTo("createMemberFood");
+        assertThat(root.at("/paths/~1api~1v1~1foods~1{foodId}/delete/operationId").asText())
+                .isEqualTo("hideMemberFood");
         assertRequiredAndNotNullable(
                 schemas.path("FoodNutritionResponse"), "kcal", "carbohydrateG", "proteinG", "fatG");
+    }
+
+    // ---- 개인 음식(S15P31E101-656) ----
+
+    private static final String CLIENT = "7a1e9c3b-2d4f-4b6a-8c0e-1f3a5b7d9e20";
+
+    private static String createBody(String clientUuid, String kcal) {
+        return """
+                {"clientUuid":"%s","name":"  할머니 손만두 ","servingGrams":200,"kcal":%s,"carbohydrateG":55.5}
+                """
+                .formatted(clientUuid, kcal);
+    }
+
+    private MockHttpServletRequestBuilder createRequest(long memberId, String body) {
+        return authorized(
+                post("/api/v1/foods").contentType(MediaType.APPLICATION_JSON).content(body),
+                memberId);
+    }
+
+    // T18
+    @Test
+    void 개인_음식을_만들면_201이고_같은_UUID를_다시_보내면_200이다() throws Exception {
+        String body =
+                mockMvc.perform(createRequest(1L, createBody(CLIENT, "450")))
+                        .andExpect(status().isCreated())
+                        .andExpect(
+                                org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                                        .header()
+                                        .string(
+                                                HttpHeaders.LOCATION,
+                                                org.hamcrest.Matchers.matchesPattern(
+                                                        "/api/v1/foods/[0-9]+")))
+                        .andExpect(jsonPath("$.data.name").value("할머니 손만두"))
+                        .andExpect(jsonPath("$.data.owned").value(true))
+                        .andExpect(jsonPath("$.data.servingGrams").value(200))
+                        .andExpect(jsonPath("$.data.nutritionPer100g.kcal").value(225))
+                        .andExpect(jsonPath("$.data.nutritionPer100g.carbohydrateG").value(27.75))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(StandardCharsets.UTF_8);
+        long id = JsonMapper.builder().build().readTree(body).at("/data/id").asLong();
+
+        mockMvc.perform(createRequest(1L, createBody(CLIENT, "450")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(id));
+        mockMvc.perform(createRequest(2L, createBody(CLIENT, "450")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("CONFLICT"));
+        expectInvalid(createRequest(1L, createBody(UUID.randomUUID().toString(), "null")));
+        expectInvalid(createRequest(1L, createBody(UUID.randomUUID().toString(), "2000")));
+    }
+
+    // T19
+    @Test
+    void 자기_개인_음식은_숨기고_남의_음식은_404다() throws Exception {
+        long id = memberFood(1L);
+
+        mockMvc.perform(authorized(delete("/api/v1/foods/" + id), 2L))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+        mockMvc.perform(authorized(delete("/api/v1/foods/" + id), 1L)).andExpect(status().isOk());
+        mockMvc.perform(authorized(delete("/api/v1/foods/" + id), 1L)).andExpect(status().isOk());
+        assertThat(foodRepository.findById(id).orElseThrow().isActive()).isFalse();
+    }
+
+    // T20
+    @Test
+    void 검색_응답에_기준_중량과_개인_음식_표시가_있다() throws Exception {
+        save("만두");
+        memberFood(1L);
+
+        mockMvc.perform(authorized(get("/api/v1/foods").param("keyword", "만두"), 1L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(2))
+                .andExpect(jsonPath("$.data.items[0].owned").value(false))
+                .andExpect(jsonPath("$.data.items[0].servingGrams").value(230))
+                .andExpect(jsonPath("$.data.items[1].owned").value(true))
+                .andExpect(jsonPath("$.data.items[1].servingGrams").value(200));
+        mockMvc.perform(authorized(get("/api/v1/foods").param("keyword", "만두"), 2L))
+                .andExpect(jsonPath("$.data.items.length()").value(1));
+    }
+
+    private long memberFood(long owner) {
+        return foodRepository
+                .save(
+                        Food.memberOwned(
+                                owner, UUID.randomUUID(), "할머니 손만두", 200, 450, null, null, null))
+                .getId();
     }
 
     private static void assertRequiredAndNotNullable(JsonNode schema, String... fields) {
@@ -232,9 +332,15 @@ class FoodControllerTest {
     }
 
     private MockHttpServletRequestBuilder authorized(MockHttpServletRequestBuilder request) {
+        return authorized(request, 1L);
+    }
+
+    private MockHttpServletRequestBuilder authorized(
+            MockHttpServletRequestBuilder request, long memberId) {
         String token =
                 jwtTokenService.createAccessToken(
-                        new AuthenticatedMember(1L, MemberRole.USER), UUID.randomUUID().toString());
+                        new AuthenticatedMember(memberId, MemberRole.USER),
+                        UUID.randomUUID().toString());
         return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
     }
 
