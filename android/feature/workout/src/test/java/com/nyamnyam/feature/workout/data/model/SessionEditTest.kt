@@ -143,6 +143,53 @@ class SessionEditTest {
         assertTrue(session.validEndTime(now, now))
     }
 
+    /** 플랜 S15P31E101-642 T6. 루틴 세트는 목표를 남긴 건너뜀, 더한 세트는 제거, 마지막 남은 세트와 건너뛴 세트는 거절이다 */
+    @Test
+    fun removeSet_keepsPlannedTargetAndDropsAdded() {
+        val added = SessionSet(4, null, SetValues(BigDecimal("60"), 8), null, SetStatus.PENDING, null)
+        val session = session(bench.copy(sets = bench.sets + added), position = SessionPosition(1, 2), rest = rest)
+
+        val dropped = session.removeSet(SessionPosition(1, 4))!!
+        assertEquals(
+            listOf(1, 2, 3),
+            dropped.performedExercises
+                .single()
+                .sets
+                .map { it.setNo },
+        )
+        assertEquals(rest, dropped.rest)
+
+        val skipped = dropped.removeSet(SessionPosition(1, 1))!!
+        val first = skipped.performedExercises.single().sets[0]
+        assertEquals(SetStatus.SKIPPED, first.status)
+        assertEquals(bench.sets[0].target, first.target)
+        assertNull(first.actual)
+        assertNull(skipped.rest)
+        assertEquals(SessionPosition(1, 2), skipped.position)
+        assertEquals(session.startExercises, skipped.startExercises)
+
+        assertNull(skipped.removeSet(SessionPosition(1, 1)))
+        val oneLeft = skipped.removeSet(SessionPosition(1, 3))!!
+        assertNull(oneLeft.removeSet(SessionPosition(1, 2)))
+    }
+
+    /** 플랜 S15P31E101-642 T9. 휴식은 15초씩 바뀌고, 0초 이하로 줄지 않으며 남은 3,600초를 넘지 않는다 */
+    @Test
+    fun adjustRest_stepsAndBounds() {
+        val now = firstDone
+        val session = session(bench, position = SessionPosition(1, 2), rest = SessionRest(now.plusSeconds(20), 1, 1))
+
+        val shorter = session.adjustRest(up = false, now = now)
+        assertEquals(now.plusSeconds(5), shorter.rest!!.endsAt)
+        assertFalse(shorter.rest!!.canShorten(now))
+        assertEquals(shorter, shorter.adjustRest(up = false, now = now))
+        assertEquals(now.plusSeconds(35), session.adjustRest(up = true, now = now).rest!!.endsAt)
+
+        val long = session.copy(rest = SessionRest(now.plusSeconds(3595), 1, 1)).adjustRest(up = true, now = now)
+        assertEquals(now.plusSeconds(3600), long.rest!!.endsAt)
+        assertFalse(long.rest!!.canExtend(now))
+    }
+
     private fun session(
         vararg exercises: SessionExercise,
         position: SessionPosition? = null,

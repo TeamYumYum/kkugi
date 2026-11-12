@@ -9,10 +9,14 @@ import com.nyamnyam.feature.workout.data.model.SessionSet
 import com.nyamnyam.feature.workout.data.model.SetStatus
 import com.nyamnyam.feature.workout.data.model.SetValues
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
+import com.nyamnyam.feature.workout.data.model.completedCount
 import com.nyamnyam.feature.workout.data.model.exerciseAt
+import com.nyamnyam.feature.workout.data.model.pendingPositions
+import com.nyamnyam.feature.workout.data.model.plannedCount
 import com.nyamnyam.feature.workout.data.model.setAt
 import com.nyamnyam.feature.workout.data.model.validInt
 import com.nyamnyam.feature.workout.data.model.validWeight
+import java.math.BigDecimal
 import java.time.Instant
 
 /**
@@ -20,7 +24,12 @@ import java.time.Instant
  *
  * @property session 진행 중 세션. 시작할 수 없었으면 null이고 [notice]가 이유다
  * @property input 현재 세트의 입력값. 메모리에만 두고 세트를 완료할 때 실제값으로 저장한다(플랜 결정 19)
- * @property editing 값을 눌러 직접 입력 중인 칸
+ * @property weightStep 무게 휠 한 칸의 폭(D28). 휠 아래 나눔 단추로 고른다(S15P31E101-642)
+ * @property viewedExercise 진행 위치가 아닌 종목을 보는 중이면 그 순번. null이면 진행 위치의 종목을 보인다
+ * @property exerciseList 종목 목록 시트가 열려 있다
+ * @property endConfirm 남은 세트가 있을 때 "종료"를 눌러 연 끝내기 확인(W12)
+ * @property exerciseDone 한 종목을 다 마쳐 다음 종목으로 넘어갔다는 알림(W13). 화면이 띄운 뒤 지운다
+ * @property addedSet 방금 더한 세트. 화면이 잠깐 옅은 바탕으로 표시한다(W11)
  * @property selectedCompleted 눌러서 "완료 취소"(완료 세트)나 "되돌리기"(건너뛴 세트)를 보이는 세트
  * @property restOver 화면이 앞에 있는 동안 휴식이 끝났다. 다음 상태 변경 때 사라진다
  * @property saveFailed 진행 상태를 기기에 저장하지 못했다. 스낵바의 다시 시도로 최신 상태를 다시 쓴다
@@ -38,7 +47,12 @@ data class WorkoutSessionUiState(
     val isLoading: Boolean = true,
     val session: WorkoutSession? = null,
     val input: SetInput = SetInput(),
-    val editing: Set<InputField> = emptySet(),
+    val weightStep: BigDecimal = DEFAULT_WEIGHT_STEP,
+    val viewedExercise: Int? = null,
+    val exerciseList: Boolean = false,
+    val endConfirm: Boolean = false,
+    val exerciseDone: ExerciseDone? = null,
+    val addedSet: SessionPosition? = null,
     val selectedCompleted: SessionPosition? = null,
     val restOver: Boolean = false,
     val notice: WorkoutSessionNotice? = null,
@@ -58,6 +72,53 @@ data class WorkoutSessionUiState(
     val currentExercise: SessionExercise? get() = session?.position?.let { session.exerciseAt(it.exerciseOrder) }
 
     val currentSet: SessionSet? get() = session?.position?.let { session.setAt(it) }
+
+    /** 화면에 보이는 종목. 다른 종목을 보는 중이 아니면 진행 위치의 종목이다(S15P31E101-642) */
+    val displayedExercise: SessionExercise?
+        get() = viewedExercise?.let { order -> session?.exerciseAt(order) } ?: currentExercise
+
+    /** 진행 위치가 아닌 종목을 보는 중이다. 이때는 세트를 완료하지 않는다(S15P31E101-515) */
+    val viewingOther: Boolean get() = displayedExercise != null && displayedExercise?.sortOrder != currentExercise?.sortOrder
+
+    /** 완료 세트 수 / 예정 세트 수(건너뛴 세트 제외). 진행 막대에 쓴다 */
+    val progress: Float
+        get() {
+            val planned = session?.plannedCount() ?: 0
+            return if (planned == 0) 0f else (session?.completedCount() ?: 0).toFloat() / planned
+        }
+
+    /** W12 문구에 쓰는 남은 것들. 남은 미완료 세트가 없으면 null이다 */
+    val endSummary: EndSummary?
+        get() {
+            val session = session ?: return null
+            val pending = session.pendingPositions()
+            if (pending.isEmpty()) return null
+            val current = currentExercise?.takeIf { !it.skipped }
+            return EndSummary(
+                completed = session.completedCount(),
+                exerciseName = current?.exerciseName,
+                exercisePending = pending.count { it.exerciseOrder == current?.sortOrder },
+                otherExercises = pending.map { it.exerciseOrder }.toSet().count { it != current?.sortOrder },
+            )
+        }
+
+    /** 지금 세트 입력과 지난 기록의 차이. 지난 값이 없거나 입력이 범위 밖이면 null이다 */
+    val previousDiff: RecordDiff?
+        get() {
+            val record = previousRecord as? PreviousRecord.Value ?: return null
+            val exercise = currentExercise ?: return null
+            if (record.exercise.recordType != exercise.recordType || InputField.entries.any { error(it) }) return null
+            val previous = record.values
+            val weight = input.weightKg.toBigDecimalOrNull()?.let { now -> previous.weightKg?.let { now - it } }
+            val reps = input.reps.toIntOrNull()?.let { now -> previous.reps?.let { now - it } }
+            val duration = input.durationSeconds.toIntOrNull()?.let { now -> previous.durationSeconds?.let { now - it } }
+            val fields = exercise.recordType.fields()
+            return RecordDiff(
+                weightKg = weight?.takeIf { InputField.WEIGHT in fields && it.signum() != 0 },
+                reps = reps?.takeIf { InputField.REPS in fields && it != 0 },
+                durationSeconds = duration?.takeIf { InputField.DURATION in fields && it != 0 },
+            )
+        }
 
     /** 현재 세트에 보일 이전 기록(D30, 플랜 S15P31E101-326 결정 3·4·7). 조회 전이나 실패면 null이라 줄을 그리지 않는다 */
     val previousRecord: PreviousRecord?
@@ -120,6 +181,42 @@ sealed interface PreviousRecord {
 
     data object First : PreviousRecord
 }
+
+/** 화면에 보이는 세트(건너뛴 세트 제외)와 1부터 다시 매긴 번호(W16) */
+fun SessionExercise.visibleSets(): List<IndexedValue<SessionSet>> =
+    sets
+        .filter { it.status != SetStatus.SKIPPED }
+        .sortedBy { it.setNo }
+        .withIndex()
+        .map { IndexedValue(it.index + 1, it.value) }
+
+/** W12 "끝낸 N세트까지만 기록해요"의 숫자들. [exerciseName]은 지금 종목에 남은 세트가 있을 때만 쓴다 */
+data class EndSummary(
+    val completed: Int,
+    val exerciseName: String?,
+    val exercisePending: Int,
+    val otherExercises: Int,
+)
+
+/** 지난 기록 대비 차이. 모두 null이면 "같아요"다 */
+data class RecordDiff(
+    val weightKg: BigDecimal? = null,
+    val reps: Int? = null,
+    val durationSeconds: Int? = null,
+) {
+    val same: Boolean get() = weightKg == null && reps == null && durationSeconds == null
+}
+
+/** W13 "벤치프레스 5세트를 마쳤어요". [id]가 달라야 같은 문구도 다시 띄운다 */
+data class ExerciseDone(
+    val id: Long,
+    val exerciseName: String,
+    val completedSets: Int,
+)
+
+/** 무게 휠 한 칸의 폭(D28, S15P31E101-642) */
+val WEIGHT_STEPS: List<BigDecimal> = listOf(BigDecimal("1.25"), BigDecimal("2.5"), BigDecimal("5"), BigDecimal("10"))
+val DEFAULT_WEIGHT_STEP: BigDecimal = BigDecimal("2.5")
 
 /** EMPTY 완료 세트가 없어 기록 없이 취소한다(D20). DISCARD 완료 세트가 있는 진행 중 운동을 버린다(D41) */
 enum class CancelDialog { EMPTY, DISCARD }

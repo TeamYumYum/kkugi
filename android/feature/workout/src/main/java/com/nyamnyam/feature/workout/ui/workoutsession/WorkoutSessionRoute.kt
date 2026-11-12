@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -41,7 +42,7 @@ import kotlinx.coroutines.delay
 import java.time.Instant
 
 /**
- * 상태를 수집해 [WorkoutSessionScreen]에 넘긴다. 휴식 중에는 1초마다 지금 시각을 갱신해 남은 시간을 다시 계산한다(플랜 결정 18).
+ * 상태를 수집해 [WorkoutSessionScreen]에 넘긴다. 화면이 보이는 동안 1초마다 지금 시각을 갱신해 경과 시간과 남은 휴식을 다시 계산한다(플랜 결정 18).
  * 화면이 앞에 있는 동안 휴식이 끝나면 권한이 필요 없는 화면 햅틱을 한 번 준다(Q3). 화면이 보이지 않을 때는 알람이 알림을 보낸다.
  * 화면이 RESUMED인 동안은 [RestAlertState.sessionScreenVisible]을 켜 알림을 막고, 한 휴식은 알림과 햅틱 중 먼저 차지한 쪽만 알린다(S15P31E101-327 리뷰 E).
  * 복귀할 때마다 알림 권한을 다시 읽고, 바뀌었으면 남은 휴식을 다시 예약한다(리뷰 C).
@@ -91,73 +92,90 @@ fun WorkoutSessionRoute(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(rest, lifecycle) {
         if (rest == null) return@LaunchedEffect
-        runRestCountdown(lifecycle, rest, Instant::now, onTick = { now = it }) {
+        // 화면 시각은 아래 경과 시간 루프 하나만 갱신한다. 이 루프는 휴식 끝만 알아챈다(리뷰 F5)
+        runRestCountdown(lifecycle, rest, Instant::now, onTick = {}) {
             // 화면이 보이지 않던 사이(회전·백그라운드) 알림이 이미 알렸으면 햅틱을 주지 않는다(리뷰 E)
             if (RestAlertState.claimForScreen(rest.endsAt.toEpochMilli())) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             viewModel.onRestFinished()
         }
     }
+    // 앱바의 경과 시간을 초마다 다시 그린다. 화면이 RESUMED인 동안만 돈다(S15P31E101-642)
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                val current = Instant.now()
+                now = current
+                delay(MILLIS_PER_SECOND - current.toEpochMilli() % MILLIS_PER_SECOND)
+            }
+        }
+    }
+    val onRestAlertPermission = {
+        when (restAlert) {
+            RestAlertPermission.NOTIFICATION_OFF ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    context.openNotificationSettings()
+                }
+            RestAlertPermission.CHANNEL_OFF ->
+                context.startActivity(
+                    Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, RestEndNotifier.CHANNEL_ID),
+                )
+            RestAlertPermission.EXACT_ALARM_OFF ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    context.startActivity(
+                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")),
+                    )
+                }
+            RestAlertPermission.GRANTED -> Unit
+        }
+    }
+    val currentPermissionAction by rememberUpdatedState(onRestAlertPermission)
+    val actions =
+        remember(viewModel, onBack, onAddExercise) {
+            WorkoutSessionActions(
+                onBack = onBack,
+                onInputChanged = viewModel::onInputChanged,
+                onWeightStep = viewModel::onWeightStep,
+                onCompleteSet = viewModel::onCompleteSet,
+                onSetSelected = viewModel::onSetSelected,
+                onUncomplete = viewModel::onUncomplete,
+                onRemoveSet = viewModel::onRemoveSet,
+                onAddSet = viewModel::onAddSet,
+                onAddExercise = onAddExercise,
+                onViewExercise = viewModel::onViewExercise,
+                onExerciseList = viewModel::onExerciseList,
+                onExerciseDoneShown = viewModel::onExerciseDoneShown,
+                onRestAdjust = viewModel::onRestAdjust,
+                onRestSkip = viewModel::onRestSkip,
+                onRetrySave = viewModel::onRetrySave,
+                onRestAlertPermission = { currentPermissionAction() },
+                onExerciseSheet = viewModel::onExerciseSheet,
+                onMoveExercise = viewModel::onMoveExercise,
+                onSkipExercise = viewModel::onSkipExercise,
+                onUnskipExercise = viewModel::onUnskipExercise,
+                onFinishRequest = viewModel::onFinishRequest,
+                onEndConfirm = viewModel::onEndConfirm,
+                onEndConfirmDismiss = viewModel::onEndConfirmDismiss,
+                onEndTimeStep = viewModel::onEndTimeStep,
+                onEndTimeLastSet = viewModel::onEndTimeLastSet,
+                onFinishDismiss = viewModel::onFinishDismiss,
+                onFinishConfirm = viewModel::onFinishConfirm,
+                onDiscardRequest = viewModel::onDiscardRequest,
+                onCancelDialogDismiss = viewModel::onCancelDialogDismiss,
+                onCancelConfirm = viewModel::onCancelConfirm,
+            )
+        }
     GTheme {
-        GWorkoutSessionScreen(
+        WorkoutSessionScreen(
             uiState = uiState,
             now = now,
-            onBack = onBack,
-            onStep = viewModel::onStep,
-            onInputChanged = viewModel::onInputChanged,
-            onEditField = viewModel::onEditField,
-            onCompleteSet = viewModel::onCompleteSet,
-            onSetSelected = viewModel::onSetSelected,
-            onUncomplete = viewModel::onUncomplete,
-            onRestExtend = viewModel::onRestExtend,
-            onRestSkip = viewModel::onRestSkip,
-            onAddSet = viewModel::onAddSet,
-            onAddExercise = onAddExercise,
-            onRetrySave = viewModel::onRetrySave,
             restAlert = restAlert,
-            onRestAlertPermission = {
-                when (restAlert) {
-                    RestAlertPermission.NOTIFICATION_OFF ->
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                        ) {
-                            notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            context.openNotificationSettings()
-                        }
-                    RestAlertPermission.CHANNEL_OFF ->
-                        context.startActivity(
-                            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                .putExtra(Settings.EXTRA_CHANNEL_ID, RestEndNotifier.CHANNEL_ID),
-                        )
-                    RestAlertPermission.EXACT_ALARM_OFF ->
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            context.startActivity(
-                                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")),
-                            )
-                        }
-                    RestAlertPermission.GRANTED -> Unit
-                }
-            },
-            editActions =
-                remember(viewModel) {
-                    SessionEditActions(
-                        onSkipSet = viewModel::onSkipSet,
-                        onUnskipSet = viewModel::onUnskipSet,
-                        onExerciseSheet = viewModel::onExerciseSheet,
-                        onMoveExercise = viewModel::onMoveExercise,
-                        onSkipExercise = viewModel::onSkipExercise,
-                        onUnskipExercise = viewModel::onUnskipExercise,
-                        onFinishRequest = viewModel::onFinishRequest,
-                        onEndTimeStep = viewModel::onEndTimeStep,
-                        onEndTimeLastSet = viewModel::onEndTimeLastSet,
-                        onFinishDismiss = viewModel::onFinishDismiss,
-                        onFinishConfirm = viewModel::onFinishConfirm,
-                        onDiscardRequest = viewModel::onDiscardRequest,
-                        onCancelDialogDismiss = viewModel::onCancelDialogDismiss,
-                        onCancelConfirm = viewModel::onCancelConfirm,
-                    )
-                },
+            actions = actions,
             modifier = modifier,
         )
     }
