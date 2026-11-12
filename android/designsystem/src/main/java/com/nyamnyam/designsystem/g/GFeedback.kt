@@ -318,11 +318,17 @@ fun GConfirmDialog(
                     GText(
                         title,
                         Modifier.semantics { heading() },
-                        style = gTextStyle(T.DIALOG_TITLE.toFloat(), FontWeight.Bold),
+                        style = gTextStyle(T.DIALOG_TITLE.toFloat(), FontWeight.Bold).gWordWrap(),
                         textAlign = TextAlign.Center,
                     )
                     if (message != null) {
-                        GText(message, color = GTheme.colors.subtleText, textAlign = TextAlign.Center)
+                        // 가운데 정렬 문장이 "취소돼/요."처럼 낱말 가운데서 끊기지 않게 어절 단위로 줄을 바꾼다(S15P31E101-667)
+                        GText(
+                            message,
+                            style = GTheme.typography.body.gWordWrap(),
+                            color = GTheme.colors.subtleText,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                     Row(
                         Modifier.padding(top = D.DIALOG_ACTIONS_TOP.dp).fillMaxWidth(),

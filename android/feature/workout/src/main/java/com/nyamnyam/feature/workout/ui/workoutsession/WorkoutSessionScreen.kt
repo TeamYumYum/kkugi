@@ -69,6 +69,7 @@ import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.GToastHost
 import com.nyamnyam.designsystem.g.GWheelPicker
 import com.nyamnyam.designsystem.g.gNum
+import com.nyamnyam.designsystem.g.gWordWrap
 import com.nyamnyam.designsystem.g.rememberGToastState
 import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.DURATION_RANGE
@@ -656,7 +657,10 @@ private fun CurrentSetCard(
         if (exercise.recordType == RecordType.DURATION) {
             GText(
                 stringResource(R.string.session_duration_timer_hint),
-                style = GTheme.typography.small.copy(fontSize = 11.5.sp),
+                style =
+                    GTheme.typography.small
+                        .copy(fontSize = 11.5.sp)
+                        .gWordWrap(),
                 color = GTheme.colors.muted,
             )
         }
