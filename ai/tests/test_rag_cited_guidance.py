@@ -4,8 +4,8 @@ import pytest
 
 from rag_reference_cases import context
 from rag_reference_cases import reference_setup
-from app.rag_chat.broth_guidance import BrothGuidanceCatalog
-from app.rag_chat.cited_guidance import CitedGuidanceCatalog
+from legacy_rag.broth_guidance import BrothGuidanceCatalog
+from legacy_rag.cited_guidance import CitedGuidanceCatalog
 
 PARAPHRASES = {
     '02':'미국 영양표에서 나트륨과 식이섬유가 모두 20%DV면 둘 다 많이 먹어야 하나요? 5%와 20% 기준을 알려 주세요.',

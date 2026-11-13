@@ -4,7 +4,9 @@ import json
 from pathlib import Path
 import re
 
-from app.rag_chat.direct import engine
+from app.rag_chat.direct import response
+from app.rag_chat.direct.response import calculation, finish
+from unified_helpers import root
 from app.rag_chat.direct.verification import calculate
 
 
@@ -24,7 +26,7 @@ OWNER = ('9시부터 10시까지 저는 실제로 물 30mL를 마셨다. '
 @pytest.mark.parametrize('question', [FOOD, OWNER])
 @pytest.mark.parametrize('refs', [[1], []])
 def test_clock_coverage_cannot_promote_semantically_missing_records(question, refs):
-    final, citations = engine.validate(question, {**MISSING, 'refs': refs}, HITS)
+    final, citations = calculation(question, {**MISSING, 'refs': refs, 'need':'amount'}, HITS)
     assert final['status'] == 'insufficient_evidence'
     assert '70' not in final['text']
 
@@ -33,7 +35,12 @@ def test_clock_coverage_cannot_promote_semantically_missing_records(question, re
 def test_clock_coverage_does_not_replace_selected_person_or_food(question):
     obj = dict(target='본인의 물', basis=['물 직접 실측 30mL'], missing=[],
                status='answered', expression='30', unit='mL', need='', refs=[1])
-    final, citations = engine.validate(question, obj, HITS)
+    with pytest.raises(ValueError):
+        calculation(question, obj, HITS)
+    # The user approved preserving the unknown 10–11 interval rather than
+    # treating it as zero. A 9–10 request supplies the positive control.
+    selected=question.rsplit('9시부터 11시까지',1)[0]+'9시부터 10시까지 제가 물을 얼마나 마셨나요?'
+    final, citations = calculation(selected, obj, HITS)
     assert final['status'] == 'answered'
     assert '30mL입니다' in final['text']
     assert '70' not in final['text']
@@ -67,10 +74,10 @@ def test_dividing_one_total_into_portions_does_not_multiply_it(split):
 
 
 def test_rendered_answer_must_still_have_citations(monkeypatch):
-    monkeypatch.setattr(engine, 'render', lambda *args: dict(
+    monkeypatch.setattr(response, 'render', lambda *args: dict(
         status='answered', text='30mL입니다.', refs=[]))
     with pytest.raises(ValueError, match='uncited answer'):
-        engine.validate(OWNER, MISSING, HITS)
+        calculation(OWNER, {**MISSING,'need':'amount'}, HITS)
 
 
 RECORDED = json.loads((Path(__file__).resolve().parents[2] /

@@ -35,8 +35,8 @@ def reset_equation(question, target, unit, measure, units):
         # Role words must be after the last punctuation or amount, not in an
         # earlier sentence describing a different measurement event.
         left=re.split(r"[.!?。,\n;]",left)[-1]
-        value=Fraction(match[1])*factor/scale
-        if re.search(r"(?:초기화|리셋)(?:하기)?\s*(?:직전|전)",left):
+        value=Fraction(match[1].replace(',',''))*factor/scale
+        if re.search(r"(?:초기화|리셋)(?:하기)?\s*(?:직전|전)|(?:초기화|리셋).{0,12}(?:바로\s*)?직전",left):
             before.append((value,match[0]))
         elif re.search(r"시작|개시|처음|입실|착수",left):
             start.append((value,match[0]))

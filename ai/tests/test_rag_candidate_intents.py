@@ -1,7 +1,7 @@
 
 import pytest
 
-from app.rag_chat.candidate import missing_values, route
+from legacy_rag.candidate import missing_values, route
 
 
 @pytest.mark.parametrize('question,kind', [

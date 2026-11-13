@@ -59,7 +59,7 @@ def source_gap(question, expression, unit, measure, units):
             amount=Fraction(tokens[0])
             direct_total=any(re.search(r"전체|전\s*구간",s) and re.search(r"직접|실측|별도",s)
                              and not re.search(r"일부|부분",s) and not UNKNOWN.search(s)
-                             and any(Fraction(n)*units[u.lower()][1]/scale==amount
+                             and any(Fraction(n.replace(',',''))*units[u.lower()][1]/scale==amount
                                      for n,u in measure.findall(s) if units[u.lower()][0]==family)
                              for s in parts)
         if not direct_total:
@@ -74,7 +74,7 @@ def source_gap(question, expression, unit, measure, units):
             amount=Fraction(tokens[0])
             complete=any(re.search(r"전체|전\s*구간",s) and re.search(r"직접|실측|별도",s)
                          and not UNKNOWN.search(s) and not re.search(r"부분|일부",s)
-                         and any(Fraction(n)*units[u.lower()][1]/scale==amount
+                         and any(Fraction(n.replace(',',''))*units[u.lower()][1]/scale==amount
                                  for n,u in measure.findall(s) if units[u.lower()][0]==family)
                          for s in parts)
         if unresolved and not complete:
@@ -89,11 +89,11 @@ def source_gap(question, expression, unit, measure, units):
     if not unknown_tares or not unit:
         return ""
     family, scale = units[unit.lower()]
-    operands = {Fraction(n) for n in tokens}
+    operands = {Fraction(n.replace(',','')) for n in tokens}
     closing_gross = False
     opening_net = False
     for s in parts:
-        if not any(Fraction(n)*units[u.lower()][1]/scale in operands
+        if not any(Fraction(n.replace(',',''))*units[u.lower()][1]/scale in operands
                    for n,u in measure.findall(s) if units[u.lower()][0]==family):
             continue
         closing_gross |= bool(CLOSING.search(s) and GROSS.search(s))

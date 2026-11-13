@@ -10,10 +10,11 @@ import httpx
 import uvicorn
 
 from app.main import app
-from app.rag_chat.proof import mock_answer, objective
-from app.rag_chat.retrieval import get_index
+from app.rag_chat.direct import engine
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from legacy_rag.retrieval import get_index
 from app.services import claude_service
-from app.services.openai_service import MODEL
+from app.rag_chat.direct.verification import MODEL
 from app.server_config import load_settings
 
 
@@ -28,12 +29,24 @@ class Delayed(httpx.AsyncByteStream):
         self.question=question
 
     async def __aiter__(self):
-        def packet(kind,**kwargs):
-            return ('event: '+kind+'\ndata: '+json.dumps({'type':kind,**kwargs})+'\n\n').encode()
-        body={'id':'resp-test','model':MODEL,'status':'in_progress','service_tier':'default'}
-        yield packet('response.created',response=body)
-        answer=mock_answer(objective(self.question),get_index().retrieve(self.question))
-        raw=json.dumps({'result':answer},ensure_ascii=False)
+        def packet(delta=None,finish=None):
+            body=dict(id='resp-test',model=MODEL,object='chat.completion.chunk',
+                choices=[dict(index=0,delta={} if delta is None else {'content':delta},finish_reason=finish)])
+            return ('data: '+json.dumps(body)+'\n\n').encode()
+        hits=get_index().retrieve(self.question)
+        from app.rag_chat.direct.response import guidance
+        material=Index().retrieve(self.question)
+        first=None
+        for i,hit in enumerate(material,1):
+            import re
+            for match in re.finditer(r'[^.!?]+[.!?](?=\s|$)',hit['text']):
+                candidate=dict(text=match[0].strip(),refs=[i])
+                try:guidance(candidate,material)
+                except ValueError:continue
+                first=candidate;break
+            if first:break
+        assert first is not None
+        raw=json.dumps(dict(status='answered',claims=[first,first],calculation=None,clarification=[]),ensure_ascii=False)
         split=raw.index('},',raw.index('"claims"'))+1
         for i,delta in enumerate((raw[:split],raw[split:])):
             if not i and (directory/'block_first').exists():
@@ -42,22 +55,21 @@ class Delayed(httpx.AsyncByteStream):
             if i:
                 while not (directory/'continue').exists():
                     await asyncio.sleep(.01)
-            yield packet('response.output_text.delta',output_index=0,content_index=0,item_id='msg',delta=delta)
-        body.update(status='completed',incomplete_details=None,output=[dict(type='message',id='msg',
-            status='completed',role='assistant',content=[dict(type='output_text',text=raw,annotations=[])])])
-        yield packet('response.completed',response=body)
+            yield packet(delta)
+        yield packet(finish='stop')
+        yield b'data: [DONE]\n\n'
 
     async def aclose(self):
         (directory/'closed').touch()
 
 
 def provider(request):
-    if request.url.path.endswith('input_tokens'):
-        with (directory/'counts').open('a') as f: f.write('1\n')
-        return httpx.Response(200,json={'object':'response.input_tokens','input_tokens':400})
-    assert request.url.path=='/v1/responses'
-    with (directory/'generations').open('a') as f: f.write('1\n')
-    q=json.loads(json.loads(request.content)['input'])['question']
+    assert request.url.path=='/v1/chat/completions'
+    # Both files count the one actual generation request. Retain fixture filenames
+    # used by the Spring test; there is no separate token-count API call.
+    for name in ('counts','generations'):
+        with (directory/name).open('a') as f: f.write('1\n')
+    q=json.loads(json.loads(request.content)['messages'][1]['content'])['question']
     return httpx.Response(200,headers={'Content-Type':'text/event-stream'},stream=Delayed(q))
 
 
@@ -65,7 +77,16 @@ async def gateway(*args,**kwargs):
     return await call(*args,**kwargs,settings=settings,transport=httpx.MockTransport(provider))
 
 
+class Index:
+    version='loopback-test-double'
+    def retrieve(self,q):
+        return [dict(id=e.id,doc_id=e.doc_id,title=e.title,source_url=e.source_url,version=e.version,
+                     start=e.start,text=e.text,document_text=get_index().docs[e.doc_id]['text']) for e in get_index().retrieve(q)]
+
+
 if __name__=='__main__':
+    engine.load_settings=lambda:settings
+    engine.get_embedding_index=lambda:Index()
     claude_service.call_claude=gateway
     sock=socket.socket()
     sock.bind(('127.0.0.1',0))

@@ -44,4 +44,6 @@ status는 answered,insufficient_evidence,out_of_scope다. answered에는 검증�
 
 Spring은 완전하고 검증된 프레임만 중계한다. 잘못된 순번·메시지 식별자·인용·종료·UTF-8·추가 데이터는 오류로 처리한다. 내부 소비자와 공개 컨트롤러는 별도 계층으로 두며, Android가 내부 FastAPI 주소를 알지 않게 한다.
 
-모델 호출은 claude_service.call_claude 하나를 거친다. 기본은 모의 모드이며 실제 유료 호출 없이 계약을 검증한다. 선택적 로컬 모델 활성화는 별도 MR에서 연결한다. OpenAPI의 생성 원본은 실행하는 FastAPI app이고 contracts/ai-openapi.json은 재생성한다.
+모델 호출은 claude_service.call_claude 하나를 거친다. 기본은 모의 모드이며 실제 유료 호출 없이 계약을 검증한다. 모든 유효 실호출은 E5 임베딩 검색과 외부 스트리밍 생성 1회를 사용한다. 범위·정보 부족도 같은 생성에서 판단하고, 질문별 규칙으로 생성을 우회하지 않는다. 별도 분류·계수·재검토 호출과 재시도는 없다. 로컬 생성 경로는 사용하지 않는다. OpenAPI의 생성 원본은 실행하는 FastAPI app이고 contracts/ai-openapi.json은 재생성한다.
+
+일반 안내 claim은 실제 검색 원문의 완결된 문장과 대조한 뒤 순차 전송한다. 계산 claim은 관측·단위·계산을 검증한 뒤 전송한다. 모델이 출력한 범위 밖/입력 부족 설명도 형식과 수치 노출을 검사하며, 오류를 정상적인 정보 부족으로 숨기지 않는다.

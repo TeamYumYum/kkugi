@@ -8,7 +8,7 @@ import re
 
 from app.services.rag_evidence import evidence_from_chunk
 from .cited_guidance import CitedGuidanceCatalog
-from .errors import ChatFailure
+from app.rag_chat.errors import ChatFailure
 from .request import instructions
 from .snapshot import SCOPE_REPLY
 
@@ -51,10 +51,7 @@ def get_index():
         import hashlib
         directory = Path(__file__).parent
         manifest = json.loads((directory / 'manifest.json').read_bytes())
-        required = ('__init__.py', 'broth_guidance.py', 'candidate.py', 'cited_guidance.py', 'corpus.json', 'errors.py', 'fact_catalog.py', 'inputs.py', 'instructions.txt', 'label_guidance.py', 'pipeline.py', 'proof.py', 'provider.py', 'quantity_and_fats.py', 'request.py', 'retrieval.py', 'scope.py', 'snapshot.py', '../services/claude_service.py', '../services/openai_service.py', '../services/rag_evidence.py', '../services/rag_output.py')
-        required += ('../server_config.py', 'direct/__init__.py', 'direct/embedding.py',
-                     'direct/engine.py', 'direct/verification.py', 'direct/observation_checks.py',
-                     'direct/counter_checks.py', 'direct/interval_checks.py')
+        required = ('broth_guidance.py', 'candidate.py', 'cited_guidance.py', 'fact_catalog.py', 'inputs.py', 'label_guidance.py', 'quantity_and_fats.py', 'scope.py', 'proof.py', 'retrieval.py', 'request.py', 'snapshot.py', 'corpus.json', 'instructions.txt')
         if set(manifest) != set(required):
             raise ValueError('incomplete manifest')
         for path, expected in manifest.items():

@@ -113,7 +113,7 @@ async def call_claude(
     """프롬프트 하나를 보내고 응답 본문 텍스트를 돌려준다."""
     settings = settings or load_settings()
     if verified_chat_request is not None:
-        return await _verified_chat(settings, verified_chat_request, transport, on_metadata)
+        return _verified_chat(settings, verified_chat_request, transport, on_metadata, chat_mock)
     if chat_payload is not None:
         return _stream_rag_chat(settings, chat_payload, chat_mock, transport)
     if settings.claude_mock:
@@ -387,18 +387,26 @@ def _log_claude_call(
     logger.info(json.dumps(payload, ensure_ascii=False))
 
 
-async def _verified_chat(settings, payload, transport=None, on_metadata=None):
-    """Pinned, non-retrying single generation for the verified intake path."""
+async def _verified_chat(settings, payload, transport=None, on_metadata=None, mock=None):
+    """One streamed generation for every nutrition question; no counting or retry."""
     from app.rag_chat.errors import ChatFailure
-    from app.rag_chat.direct.verification import MODEL, SCHEMA, SYSTEM
+    from app.rag_chat.direct.verification import MODEL
+    from app.rag_chat.direct.response import SCHEMA, SYSTEM
+    from app.rag_chat.provider import events
 
     if settings.claude_mock:
-        raise ChatFailure('RAG_NOT_READY')
+        raw = json.dumps(mock, ensure_ascii=False)
+        for offset in range(0, len(raw), 32):
+            await asyncio.sleep(0)
+            yield raw[offset:offset+32]
+        return
     if (settings.llm_provider != 'openai' or not settings.openai_api_key or
             settings.openai_base_url != 'https://api.openai.com' or
             payload.get('model') != MODEL or payload.get('reasoning_effort') != 'none' or
-            payload.get('max_completion_tokens') != 650 or
-            set(payload) != {'model','reasoning_effort','max_completion_tokens','messages','response_format'} or
+            payload.get('max_completion_tokens') != 650 or payload.get('stream') is not True or
+            payload.get('stream_options') != {'include_usage':True} or
+            set(payload) != {'model','reasoning_effort','max_completion_tokens','messages',
+                             'response_format','stream','stream_options'} or
             payload['response_format'] != {'type':'json_schema','json_schema':
                 {'name':'rag_answer','strict':True,'schema':SCHEMA}} or
             not isinstance(payload.get('messages'), list) or len(payload['messages']) != 2 or
@@ -413,36 +421,70 @@ async def _verified_chat(settings, payload, transport=None, on_metadata=None):
     try:
         async with httpx.AsyncClient(base_url=settings.openai_base_url,
                 headers={'Authorization':'Bearer '+settings.openai_api_key},
-                timeout=httpx.Timeout(120, connect=2), transport=transport, trust_env=False) as client:
-            # No token-count call, second solver, retry, fallback, or local generator.
+                timeout=httpx.Timeout(120, connect=10), transport=transport, trust_env=False) as client:
             async with client.stream('POST', '/v1/chat/completions', json=payload) as response:
                 response.raise_for_status()
-                raw = bytearray()
-                async for part in response.aiter_bytes():
-                    raw.extend(part)
-                    if len(raw) > 32000:
-                        raise ValueError('response size')
-                body = json.loads(raw)
-        choice, = body['choices']
-        if (body.get('model') != MODEL or choice['finish_reason'] != 'stop' or
-                choice['message'].get('refusal') or not isinstance(choice['message'].get('content'), str)):
-            raise ValueError('completion identity')
-        usage = body.get('usage') or {}
+                if response.headers.get('content-type','').split(';')[0].strip().lower() != 'text/event-stream':
+                    raise ValueError('provider media type')
+                identity = None
+                finished = done = False
+                length = 0
+                async for body in events(response, allow_done=True):
+                    if done:
+                        raise ValueError('data after done')
+                    if body == '[DONE]':
+                        if not finished:
+                            raise ValueError('premature done')
+                        done = True
+                        continue
+                    if (not isinstance(body, dict) or body.get('model') != MODEL or
+                            body.get('object') != 'chat.completion.chunk' or not body.get('id')):
+                        raise ValueError('completion identity')
+                    if identity is not None and identity != body['id']:
+                        raise ValueError('changed completion')
+                    identity = body['id']
+                    if body['choices'] == []:
+                        if not finished or usage is not None or not isinstance(body.get('usage'), dict):
+                            raise ValueError('usage position')
+                        usage = body['usage']
+                        continue
+                    if finished:
+                        raise ValueError('data after finish')
+                    choice, = body['choices']
+                    delta = choice['delta']
+                    if (type(choice.get('index')) is not int or choice['index'] != 0 or
+                            not isinstance(delta, dict) or set(delta) - {'role','content','refusal'} or
+                            delta.get('role', 'assistant') != 'assistant' or delta.get('refusal')):
+                        raise ValueError('unexpected delta')
+                    text = delta.get('content')
+                    if text is not None:
+                        if not isinstance(text, str):
+                            raise ValueError('content type')
+                        length += len(text.encode())
+                        if length > 20000:
+                            raise ValueError('response size')
+                        yield text
+                    reason = choice.get('finish_reason')
+                    if reason is not None:
+                        if reason != 'stop':
+                            raise ValueError('incomplete generation')
+                        finished = True
+                if not done or not length:
+                    raise ValueError('incomplete stream')
         if on_metadata is not None:
-            on_metadata(CallMetadata(MODEL, False, _token_count(usage,'prompt_tokens'),
-                                     _token_count(usage,'completion_tokens'), 'stop'))
+            on_metadata(CallMetadata(MODEL, False, _token_count(usage or {},'prompt_tokens'),
+                                     _token_count(usage or {},'completion_tokens'), 'stop'))
         error = None
-        return body
     except httpx.TimeoutException:
         error = 'CHAT_TIMEOUT'
         raise ChatFailure(error) from None
     except asyncio.CancelledError:
         error = 'cancelled'
         raise
-    except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
+    except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError, UnicodeError):
         raise ChatFailure('GENERATION_FAILED') from None
     finally:
-        _log_claude_call(kind='verified_intake', model=MODEL, latency_ms=(time.monotonic()-start)*1000,
+        _log_claude_call(kind='verified_nutrition_chat', model=MODEL, latency_ms=(time.monotonic()-start)*1000,
                         usage={'input_tokens':_token_count(usage or {},'prompt_tokens') or 0,
                                'output_tokens':_token_count(usage or {},'completion_tokens') or 0},
                         error=error, provider='openai')

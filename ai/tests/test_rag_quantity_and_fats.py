@@ -4,8 +4,8 @@ import pytest
 
 from rag_reference_cases import context
 from rag_reference_cases import reference_setup
-from app.rag_chat.inputs import ReferenceIndex
-from app.rag_chat.quantity_and_fats import route
+from legacy_rag.inputs import ReferenceIndex
+from legacy_rag.quantity_and_fats import route
 
 
 @pytest.fixture(scope='module')

@@ -4,7 +4,7 @@ import json
 from app.services.rag_output import _object
 
 
-async def events(response):
+async def events(response, *, allow_done=False):
     pending = b''
     data = []
     size = 0
@@ -20,7 +20,8 @@ async def events(response):
                 data.append(line[5:].lstrip(b' '))
             elif not line:
                 if data:
-                    yield json.loads(b'\n'.join(data), object_pairs_hook=_object)
+                    payload = b'\n'.join(data)
+                    yield '[DONE]' if allow_done and payload == b'[DONE]' else json.loads(payload, object_pairs_hook=_object)
                     data.clear()
                 size = 0
         if len(pending) + size > 100000:

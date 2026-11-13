@@ -4,7 +4,7 @@ import json
 import pytest
 
 from app.rag_chat.provider import events
-from app.rag_chat.request import split_segments, schema_for
+from legacy_rag.request import split_segments, schema_for
 
 class Response:
     def __init__(self,chunks):self.chunks=chunks
