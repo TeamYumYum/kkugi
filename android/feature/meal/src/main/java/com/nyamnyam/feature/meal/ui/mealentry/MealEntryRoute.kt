@@ -11,6 +11,12 @@ import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchScreen
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchViewModel
 
+/** 사진 없이 기록하는 화면의 경로 */
+object MealEntryNavigation {
+    /** 식단 탭의 "음식 이름으로 찾기". 음식 없이 검색 화면부터 연다 */
+    const val SEARCH_ROUTE = "meal-search-entry"
+}
+
 /**
  * 추천 음식 기록. 홈의 마지막 끼니 추천에서 들어온다. HTML에 이 화면은 없어 사진 없는 M3 배치를 그대로 쓴다.
  * 음식 행은 M4 시트를, `다른 음식 찾기`와 `다른 음식으로`는 같은 화면 안의 M5를 연다. 저장이 끝나면 완료 화면 없이 [onDone]을 부른다.
@@ -24,9 +30,36 @@ fun PrefilledMealEntryRoute(
     modifier: Modifier = Modifier,
     viewModel: MealEntryViewModel = hiltViewModel(),
 ) {
+    LaunchedEffect(viewModel, food, grams) { viewModel.setInitialFood(food, grams) }
+    MealEntryContent("추천받은 음식", viewModel, onBack, onDone, modifier)
+}
+
+/**
+ * 검색으로 기록(REQ-MEAL-06, 시안 M24). 식단 탭의 기록 메뉴 "음식 이름으로 찾기"에서 들어온다.
+ * 음식 찾기(M5)부터 열고, 담으면 사진 없는 확인 화면으로 간다. 아무것도 담지 않고 검색을 닫으면 떠난다.
+ */
+@Composable
+fun SearchMealEntryRoute(
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: MealEntryViewModel = hiltViewModel(),
+) {
+    LaunchedEffect(viewModel) { viewModel.startWithSearch() }
+    MealEntryContent("담은 음식", viewModel, onBack, onDone, modifier)
+}
+
+/** 사진 없는 기록의 검색 화면(M5)과 확인 화면(M3 배치) */
+@Composable
+private fun MealEntryContent(
+    label: String,
+    viewModel: MealEntryViewModel,
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier,
+) {
     // 이 화면 전용 검색 ViewModel. 같은 목적지에서 기록 ViewModel과 따로 만든다
     val foodSearchViewModel: FoodSearchViewModel = hiltViewModel(key = FOOD_SEARCH_KEY)
-    LaunchedEffect(viewModel, food, grams) { viewModel.setInitialFood(food, grams) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // 저장했으면 받은 뱃지를 이 화면 위에서 알리고, 다 닫으면(없으면 바로) 떠난다
     uiState.savedMeal?.let { saved -> MealSavedBadges(saved, onFinished = onDone) }
@@ -35,8 +68,12 @@ fun PrefilledMealEntryRoute(
             val searchState by foodSearchViewModel.uiState.collectAsStateWithLifecycle()
             val replacingKey = uiState.replacingKey
             val closeSearch = {
-                viewModel.onSearchClosed()
-                foodSearchViewModel.onKeywordChanged("")
+                if (viewModel.leavesOnSearchClose()) {
+                    onBack()
+                } else {
+                    viewModel.onSearchClosed()
+                    foodSearchViewModel.onKeywordChanged("")
+                }
             }
             BackHandler(onBack = closeSearch)
             FoodSearchScreen(
@@ -58,7 +95,7 @@ fun PrefilledMealEntryRoute(
         val requestBack = { if (viewModel.onBackRequested()) onBack() }
         BackHandler(onBack = requestBack)
         MealConfirmScreen(
-            label = "추천받은 음식",
+            label = label,
             foods = uiState.foods,
             mealType = uiState.mealType,
             timeInput = uiState.timeInput,
@@ -85,5 +122,5 @@ fun PrefilledMealEntryRoute(
     }
 }
 
-/** 추천 음식 기록 전용 검색 ViewModel의 키 */
+/** 사진 없는 기록 전용 검색 ViewModel의 키 */
 private const val FOOD_SEARCH_KEY = "prefilled-meal-food-search"

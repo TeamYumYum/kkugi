@@ -86,18 +86,6 @@ class MealHomeViewModel internal constructor(
         load()
     }
 
-    /** 요일 띠를 오른쪽으로 밀었다. 이전 주의 같은 요일로 간다 */
-    fun onPreviousWeek() {
-        onDateSelected(_uiState.value.selectedDate.minusWeeks(1))
-    }
-
-    /** 요일 띠를 왼쪽으로 밀었다. 다음 주의 같은 요일로 가되 오늘을 넘지 않는다. 오늘이 든 주에서는 무시한다 */
-    fun onNextWeek() {
-        val state = _uiState.value
-        if (!state.canGoNextWeek) return
-        onDateSelected(minOf(state.selectedDate.plusWeeks(1), state.today))
-    }
-
     /** 처음 불러오기 실패의 "다시 시도" */
     fun onRetry() {
         load()

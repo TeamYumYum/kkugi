@@ -52,6 +52,19 @@ class MealPhotoViewModel
             if (success) load(uri) else repository.discardCapture(uri)
         }
 
+        /** 사진 선택기를 열어도 되는지. 읽거나 보내는 중이거나 이미 선택기가 열려 있으면 false다. */
+        fun startPick(): Boolean {
+            if (!_uiState.value.canChoosePhoto || savedStateHandle.get<Boolean>(PENDING_PICK_KEY) == true) return false
+            savedStateHandle[PENDING_PICK_KEY] = true
+            return true
+        }
+
+        /** 사진 선택기가 돌아왔다. 골랐으면 읽어서 바로 보내고, 취소했으면 아무것도 하지 않는다(화면은 Route가 닫는다). */
+        fun onPickResult(uri: String?) {
+            savedStateHandle.remove<Boolean>(PENDING_PICK_KEY)
+            if (uri != null) load(uri)
+        }
+
         /** 카메라 앱이 없거나 열지 못했다. */
         fun onCameraUnavailable() {
             savedStateHandle.remove<String>(PENDING_CAPTURE_KEY)?.let(repository::discardCapture)
@@ -136,6 +149,7 @@ class MealPhotoViewModel
 
         companion object {
             internal const val PENDING_CAPTURE_KEY = "meal_photo_pending_capture"
+            internal const val PENDING_PICK_KEY = "meal_photo_pending_pick"
         }
     }
 

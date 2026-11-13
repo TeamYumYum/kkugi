@@ -149,30 +149,10 @@ class MealHomeViewModelTest {
             advanceUntilIdle()
 
             viewModel.onDateSelected(today.plusDays(1))
-            viewModel.onNextWeek()
             advanceUntilIdle()
 
             assertEquals(today, viewModel.uiState.value.selectedDate)
-            assertFalse(viewModel.uiState.value.canGoNextWeek)
             assertEquals(listOf(today), repository.requests)
-        }
-
-    @Test
-    fun weekNavigationStopsAtToday() =
-        runTest {
-            val viewModel = viewModel()
-            advanceUntilIdle()
-
-            viewModel.onPreviousWeek()
-            assertEquals(LocalDate.of(2026, 10, 19), viewModel.uiState.value.selectedDate)
-            viewModel.onDateSelected(LocalDate.of(2026, 10, 25))
-            viewModel.onNextWeek()
-
-            // 10-25(일)의 다음 주 같은 요일은 11-01이지만 오늘(10-26)을 넘지 않는다
-            assertEquals(today, viewModel.uiState.value.selectedDate)
-            // 오늘이 든 주에서는 다음 주로 가지 않는다
-            viewModel.onNextWeek()
-            assertEquals(today, viewModel.uiState.value.selectedDate)
         }
 
     @Test

@@ -1,15 +1,19 @@
 package com.nyamnyam.feature.meal.ui.mealhome
 
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,8 +30,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,9 +41,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,15 +57,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -71,9 +74,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.nyamnyam.designsystem.g.GCard
 import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GCssShadow
@@ -97,23 +103,28 @@ import com.nyamnyam.feature.meal.ui.mealdetail.formatKcal
 import com.nyamnyam.feature.meal.ui.mealdetail.mealName
 import com.nyamnyam.feature.meal.ui.mealdetail.mealTypeLabel
 import com.nyamnyam.feature.meal.ui.rememberDecodedMealPhoto
+import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 
 /** [MealHomeScreen]의 사용자 동작. :app은 [MealHomeRoute]로 연결한다 */
 @Immutable
 data class MealHomeActions(
     val onDateSelected: (LocalDate) -> Unit = {},
-    val onPreviousWeek: () -> Unit = {},
-    val onNextWeek: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onCapture: () -> Unit = {},
+    val onPickPhoto: () -> Unit = {},
+    val onSearchFood: () -> Unit = {},
     val onOpenMeal: (Long) -> Unit = {},
 )
 
 /** 칼로리 막대(`.kb1`)의 테스트 태그. 진행률은 [ProgressBarRangeInfo]로 읽는다 */
 internal const val MEAL_KCAL_BAR_TAG = "mealKcalBar"
+
+/** 식사 카드 꺾쇠의 테스트 태그 */
+internal const val MEAL_CARD_CHEVRON_TAG = "mealCardChevron"
 
 /** 동심원 고리의 테스트 태그. 바깥부터 단백질, 탄수화물, 지방 */
 internal const val MEAL_RING_PROTEIN_TAG = "mealRingProtein"
@@ -167,9 +178,34 @@ private fun ListContent(
     actions: MealHomeActions,
 ) {
     val day = state.day?.takeIf { it.date == state.selectedDate }
+    val scope = rememberCoroutineScope()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val week = rememberPagerState(initialPage = weekPageOf(state.today, state.selectedDate)) { MealDatePagerState.WEEK_PAGES }
+    val month = rememberPagerState(initialPage = MealDatePagerState.MONTH_PAGES - 1) { MealDatePagerState.MONTH_PAGES }
+    val pagers = remember(state.today, week, month) { MealDatePagerState(state.today, week, month) }
+    // 펼칠 때마다 고른 날짜가 든 달부터 보인다
+    LaunchedEffect(expanded) { if (expanded) month.scrollToPage(pagers.monthPageOf(state.selectedDate)) }
+    val away =
+        state.selectedDate != state.today ||
+            if (expanded) month.currentPage != pagers.lastMonthPage else week.currentPage != pagers.lastWeekPage
     BodyColumn(LIST_GAP) {
-        Header(dateText = headerDate(state.selectedDate))
-        WeekStrip(state, actions)
+        Header(
+            dateText = headerDate(state.selectedDate),
+            showToday = away,
+            onToday = {
+                expanded = false
+                actions.onDateSelected(state.today)
+                scope.launch { week.animateScrollToPage(pagers.lastWeekPage) }
+            },
+            addMenu = if (state.isToday) actions else null,
+        )
+        MealDateStrip(
+            selectedDate = state.selectedDate,
+            pagers = pagers,
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            onDateSelected = actions.onDateSelected,
+        )
         if (day == null) {
             GLoadingState(message = null)
         } else {
@@ -178,6 +214,14 @@ private fun ListContent(
         }
     }
 }
+
+/** 처음 그릴 때 날짜 띠가 보일 페이지. 오늘이 든 주가 마지막 페이지다 */
+private fun weekPageOf(
+    today: LocalDate,
+    date: LocalDate,
+): Int =
+    (MealDatePagerState.WEEK_PAGES - 1 - ChronoUnit.WEEKS.between(mondayOf(date), mondayOf(today)).toInt())
+        .coerceIn(0, MealDatePagerState.WEEK_PAGES - 1)
 
 @Composable
 private fun DayContent(
@@ -211,9 +255,17 @@ private fun DayContent(
     }
 }
 
-/** 머리 행(높이 32): `식사` 20px 굵게 + `.t4` 12px 날짜 … 오른쪽 `.rb` 둥근 버튼. [dateText]가 없으면(M9) 제목만 둔다 */
+/**
+ * 머리 행(높이 32): `식사` 20px 굵게 + `.t4` 12px 날짜 … 오른쪽에 [showToday]면 `오늘` 알약, [addMenu]가 있으면(오늘) `.rb` + 단추.
+ * [dateText]가 없으면(M9) 제목만 둔다
+ */
 @Composable
-private fun Header(dateText: String?) {
+private fun Header(
+    dateText: String?,
+    showToday: Boolean = false,
+    onToday: () -> Unit = {},
+    addMenu: MealHomeActions? = null,
+) {
     Row(
         Modifier.fillMaxWidth().height(HEADER_HEIGHT),
         horizontalArrangement = Arrangement.spacedBy(ROW_GAP),
@@ -227,128 +279,111 @@ private fun Header(dateText: String?) {
         if (dateText != null) {
             GText(dateText, style = GTheme.typography.body.copy(fontSize = 12.sp), color = GTheme.colors.muted)
             Spacer(Modifier.weight(1f))
-            CalendarButton()
+            AnimatedVisibility(
+                visible = showToday,
+                enter = fadeIn() + scaleIn(initialScale = CHIP_SCALE),
+                exit = fadeOut() + scaleOut(targetScale = CHIP_SCALE),
+            ) {
+                TodayChip(onToday)
+            }
+            if (addMenu != null) AddButton(addMenu)
         }
     }
 }
 
-/** `.rb`: 36 원, 흰 바탕, `0 1px 3px rgba(31,35,40,.08)`, `cal` 18. 달력 기능이 없어 누름 동작은 없다 */
+/** `오늘` 알약: 높이 26, #E7F2FE 바탕, #2E6DB4 12px 700. 누르면 오늘로 돌아간다 */
 @Composable
-private fun CalendarButton() {
+private fun TodayChip(onClick: () -> Unit) {
     Box(
         Modifier
-            .size(36.dp)
-            .gCssShadow(CircleShape, GCssShadow(y = 1.dp, blur = 3.dp, color = GTheme.colors.text.copy(alpha = 0.08f)))
+            .height(26.dp)
             .clip(CircleShape)
-            .background(GTheme.colors.surface)
-            .semantics { contentDescription = "달력" },
+            .background(GTheme.colors.primarySoft)
+            .clickable(role = Role.Button, onClickLabel = "오늘로 가기", onClick = onClick)
+            .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        GIcon("cal", null, size = 18.dp)
-    }
-}
-
-/** `dstrip(false, day)`: 7칸, 사이 2. 왼쪽·오른쪽으로 밀면 한 주씩 옮긴다 */
-@Composable
-private fun WeekStrip(
-    state: MealHomeUiState,
-    actions: MealHomeActions,
-) {
-    val current by rememberUpdatedState(actions)
-    val canGoNext by rememberUpdatedState(state.canGoNextWeek)
-    var dragged by remember { mutableFloatStateOf(0f) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .pointerInput(Unit) {
-                val threshold = SWIPE_THRESHOLD.toPx()
-                detectHorizontalDragGestures(
-                    onDragStart = { dragged = 0f },
-                    onDragEnd = {
-                        when {
-                            dragged > threshold -> current.onPreviousWeek()
-                            dragged < -threshold -> current.onNextWeek()
-                        }
-                        dragged = 0f
-                    },
-                    onDragCancel = { dragged = 0f },
-                    onHorizontalDrag = { change, amount ->
-                        change.consume()
-                        dragged += amount
-                    },
-                )
-            }.semantics {
-                customActions =
-                    listOfNotNull(
-                        CustomAccessibilityAction("이전 주") {
-                            current.onPreviousWeek()
-                            true
-                        },
-                        if (canGoNext) {
-                            CustomAccessibilityAction("다음 주") {
-                                current.onNextWeek()
-                                true
-                            }
-                        } else {
-                            null
-                        },
-                    )
-            },
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        state.week.forEach { date ->
-            DayCell(
-                date = date,
-                modifier = Modifier.weight(1f),
-                selected = date == state.selectedDate,
-                today = date == state.today,
-                future = date > state.today,
-                onClick = { actions.onDateSelected(date) },
-            )
-        }
+        GText("오늘", style = GTheme.typography.body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = GTheme.colors.primaryInk)
     }
 }
 
 /**
- * `.dd`: 위아래 5, 모서리 12. 위 숫자 14px 500 #868E96(미래 #C5CCD3), 아래 요일 10px #ADB5BD(오늘이면 `오늘`).
- * 고른 날은 #E7ECF2 알약, 숫자 #1F2328 700, 요일 #495057 500. 미래는 누를 수 없다
+ * `.rb` 36 원 + 단추(`plus` 18). 누르면 단추 아래에 기록 방법 메뉴(사진 찍기·앨범에서 고르기·음식 이름으로 찾기)가 열린다.
+ * 메뉴를 고르면 닫고 그 동작을 부른다. 바깥을 누르거나 뒤로 가면 닫힌다
  */
 @Composable
-private fun DayCell(
-    date: LocalDate,
-    modifier: Modifier,
-    selected: Boolean,
-    today: Boolean,
-    future: Boolean,
-    onClick: () -> Unit,
+private fun AddButton(actions: MealHomeActions) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        Box(
+            Modifier
+                .size(36.dp)
+                .gCssShadow(CircleShape, GCssShadow(y = 1.dp, blur = 3.dp, color = GTheme.colors.text.copy(alpha = 0.08f)))
+                .clip(CircleShape)
+                .background(GTheme.colors.surface)
+                .clickable(role = Role.Button, onClick = { open = true })
+                .semantics { contentDescription = "식사 기록하기" },
+            contentAlignment = Alignment.Center,
+        ) {
+            GIcon("plus", null, size = 18.dp)
+        }
+        if (open) {
+            val gap = with(LocalDensity.current) { MENU_OFFSET.roundToPx() }
+            Popup(
+                alignment = Alignment.TopEnd,
+                offset = IntOffset(0, gap),
+                onDismissRequest = { open = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                val choose: (() -> Unit) -> Unit = { action ->
+                    open = false
+                    action()
+                }
+                AddMenu(
+                    onCapture = { choose(actions.onCapture) },
+                    onPickPhoto = { choose(actions.onPickPhoto) },
+                    onSearchFood = { choose(actions.onSearchFood) },
+                )
+            }
+        }
+    }
+}
+
+/** 기록 방법 메뉴: 흰 카드(모서리 16, 그림자), 줄 높이 42, 아이콘 18 #2E6DB4 + 13.5px 500, 줄 사이 선 */
+@Composable
+private fun AddMenu(
+    onCapture: () -> Unit,
+    onPickPhoto: () -> Unit,
+    onSearchFood: () -> Unit,
 ) {
-    val colors = GTheme.colors
+    val shape = RoundedCornerShape(16.dp)
     Column(
-        modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) DAY_SELECTED else colors.transparent)
-            .selectable(selected = selected, enabled = !future, role = Role.Button, onClick = onClick)
-            .padding(vertical = 5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        Modifier
+            .width(MENU_WIDTH)
+            .gCssShadow(shape, GCssShadow(y = 12.dp, blur = 28.dp, color = GTheme.colors.text.copy(alpha = 0.2f)))
+            .clip(shape)
+            .background(GTheme.colors.surface)
+            .padding(vertical = 4.dp),
     ) {
-        GText(
-            date.dayOfMonth.toString(),
-            style =
-                GTheme.typography.body
-                    .copy(fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, lineHeight = 1.3.em)
-                    .gNum(),
-            color =
-                when {
-                    selected -> colors.text
-                    future -> DAY_FUTURE
-                    else -> colors.muted
-                },
-        )
-        GText(
-            if (today) "오늘" else DAY_LABELS[date.dayOfWeek.value - 1],
-            style = GTheme.typography.body.copy(fontSize = 10.sp, fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal),
-            color = if (selected) TEXT_SECOND else colors.disabled,
-        )
+        listOf(
+            Triple("cam", "사진 찍기", onCapture),
+            Triple("img", "앨범에서 고르기", onPickPhoto),
+            Triple("search", "음식 이름으로 찾기", onSearchFood),
+        ).forEachIndexed { index, (icon, label, onClick) ->
+            if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(GTheme.colors.line))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(42.dp)
+                    .clickable(role = Role.Button, onClick = onClick)
+                    .padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GIcon(icon, null, tint = GTheme.colors.primaryInk, size = 18.dp)
+                GText(label, style = GTheme.typography.body.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium))
+            }
+        }
     }
 }
 
@@ -685,7 +720,7 @@ private fun TimelineItem(
 }
 
 /**
- * `mealCard`(안쪽 8·12·9): `320`(15px 700) + `kcal` … 오른쪽 탄단지 비율 막대. 아래 음식 줄(사이 3, 위 5).
+ * `mealCard`(안쪽 8·12·9): `320`(15px 700) + `kcal` … 오른쪽 탄단지 비율 막대와 꺾쇠. 아래 음식 줄(사이 3, 위 5).
  * 음식 줄의 사진은 식사 사진 하나뿐이라 첫 줄에만 쓰고, 나머지와 사진 없는 식사는 기본 칸을 둔다
  */
 @Composable
@@ -702,6 +737,14 @@ private fun MealCard(
             GText("kcal", Modifier.alignByBaseline(), style = t4(), color = GTheme.colors.muted)
             Spacer(Modifier.weight(1f))
             MacroRatioBar(meal.nutrition, Modifier.align(Alignment.CenterVertically))
+            // 카드가 상세로 가는 자리임을 알리는 꺾쇠(`.fgoi`). 음식 줄의 kcal은 꺾쇠 아래 오른쪽 끝까지 붙인다
+            GIcon(
+                "chev",
+                null,
+                Modifier.align(Alignment.CenterVertically).padding(start = 4.dp).testTag(MEAL_CARD_CHEVRON_TAG),
+                tint = GTheme.colors.disabled,
+                size = 13.dp,
+            )
         }
         Column(Modifier.padding(top = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             foods.forEachIndexed { index, food ->
@@ -983,9 +1026,10 @@ private val HEADER_HEIGHT = 32.dp
 private val ROW_GAP = 10.dp
 private val CARD_RADIUS = 18.dp
 private val OUTLINE_WIDTH = 1.5.dp
-private val SWIPE_THRESHOLD = 48.dp
+private val MENU_OFFSET = 42.dp
+private val MENU_WIDTH = 188.dp
+private const val CHIP_SCALE = 0.85f
 private val CARD_ROW_PADDING = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-private val DAY_LABELS = listOf("월", "화", "수", "목", "금", "토", "일")
 
 private val RING_SIZE = 68.dp
 private val RING_STROKE = 6.dp
@@ -1010,13 +1054,7 @@ private const val KCAL_PER_GRAM_FAT = 9f
 private val GOAL_RANGE = BigDecimal("0.1")
 
 /** #495057: 시안의 둘째 글자색. G 토큰에 없다 */
-private val TEXT_SECOND = Color(0xFF495057)
-
-/** `.dd.on` 바탕 */
-private val DAY_SELECTED = Color(0xFFE7ECF2)
-
-/** `.dd.fut b` */
-private val DAY_FUTURE = Color(0xFFC5CCD3)
+internal val TEXT_SECOND = Color(0xFF495057)
 
 /** `.kchip.over` 글자 */
 private val CHIP_OVER_INK = Color(0xFFC2476A)

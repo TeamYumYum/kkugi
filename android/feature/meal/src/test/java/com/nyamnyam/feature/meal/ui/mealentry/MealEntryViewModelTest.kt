@@ -68,6 +68,47 @@ class MealEntryViewModelTest {
         }
 
     @Test
+    fun searchStartOpensSearchWithNoFoods() {
+        val viewModel = MealEntryViewModel(FakeSaveRepository())
+
+        viewModel.startWithSearch()
+        assertTrue(viewModel.uiState.value.isSearching)
+        assertTrue(
+            viewModel.uiState.value.foods
+                .isEmpty(),
+        )
+
+        // 담고 확인 화면으로 간 뒤 다시 불려도(화면 회전) 검색을 다시 열지 않는다
+        viewModel.onFoodAdded(soup)
+        viewModel.startWithSearch()
+        assertFalse(viewModel.uiState.value.isSearching)
+        assertEquals(
+            listOf("국"),
+            viewModel.uiState.value.foods
+                .map { it.name },
+        )
+    }
+
+    @Test
+    fun closingFirstSearchWithoutFoodsLeaves() {
+        val viewModel = MealEntryViewModel(FakeSaveRepository())
+        viewModel.startWithSearch()
+
+        assertTrue("담은 음식이 없으면 검색을 닫을 때 떠난다", viewModel.leavesOnSearchClose())
+
+        viewModel.onFoodAdded(soup)
+        viewModel.onSearchOpened()
+        assertFalse("담은 음식이 있으면 검색만 닫는다", viewModel.leavesOnSearchClose())
+
+        // 추천 음식으로 시작한 화면은 검색을 닫아도 떠나지 않는다
+        val prefilled = MealEntryViewModel(FakeSaveRepository())
+        prefilled.setInitialFood(gimbap, 250)
+        prefilled.onFoodRemoved(gimbap.key)
+        prefilled.onSearchOpened()
+        assertFalse(prefilled.leavesOnSearchClose())
+    }
+
+    @Test
     fun searchAddsAndReplacesFoods() {
         val viewModel = MealEntryViewModel(FakeSaveRepository())
         viewModel.setInitialFood(gimbap, 250)

@@ -2,6 +2,7 @@ package com.nyamnyam.feature.meal.ui.mealphoto
 
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -29,13 +30,17 @@ import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchViewModel
  * 인식 결과가 오면 같은 목적지에서 확인 화면으로 넘어간다(S15P31E101-262). 후보와 미리보기를 내비게이션 인자로 넘기지 않고
  * 같은 백스택 항목의 두 ViewModel이 메모리로 주고받으므로, 이 목적지를 떠나면 사진·인식·초안이 함께 사라진다(ADR-0023).
  *
+ * 앨범([MealPhotoSource.GALLERY])이면 카메라 대신 시스템 사진 선택기를 열고, 고른 사진을 같은 흐름으로 읽어 보낸다.
+ *
  * @param onSaved 저장 완료 화면에서 확인을 누르거나 뒤로 가면. 식단 탭으로 간다
+ * @param source 사진을 가져올 곳. 다시 고르기도 같은 곳을 다시 연다
  */
 @Composable
 fun MealPhotoRoute(
     onBack: () -> Unit,
     onSaved: () -> Unit,
     modifier: Modifier = Modifier,
+    source: MealPhotoSource = MealPhotoSource.CAMERA,
     viewModel: MealPhotoViewModel = hiltViewModel(),
     confirmViewModel: MealPhotoConfirmViewModel = hiltViewModel(),
     foodSearchViewModel: FoodSearchViewModel = hiltViewModel(key = FOOD_SEARCH_KEY),
@@ -67,6 +72,21 @@ fun MealPhotoRoute(
             }
         }
     }
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            viewModel.onPickResult(uri?.toString())
+            if (uri == null) cameraCancelled = true
+        }
+    val openPicker = {
+        if (viewModel.startPick()) {
+            try {
+                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            } catch (_: ActivityNotFoundException) {
+                viewModel.onPickResult(null)
+                cameraCancelled = true
+            }
+        }
+    }
     val recognition = uiState.recognition
     val message = uiState.message
     GTheme {
@@ -94,7 +114,9 @@ fun MealPhotoRoute(
                 MealPhotoRecognizingScreen(preview = uiState.preview, onClose = onBack, modifier = modifier)
             else -> {
                 // 처음 들어왔거나 다시 찍기를 눌러 상태가 비었다. 카메라가 화면을 덮을 때까지 바탕만 둔다
-                if (uiState.needsCamera && !cameraCancelled) LaunchedEffect(Unit) { openCamera() }
+                if (uiState.needsCamera && !cameraCancelled) {
+                    LaunchedEffect(Unit) { if (source == MealPhotoSource.GALLERY) openPicker() else openCamera() }
+                }
                 Box(modifier.fillMaxSize().background(GTheme.colors.background))
             }
         }

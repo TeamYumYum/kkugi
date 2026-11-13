@@ -10,6 +10,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -61,6 +62,10 @@ class MealHomeScreenTest {
 
     private val weekStrip = SemanticsMatcher("요일 띠") { it.config.contains(SemanticsActions.CustomActions) }
 
+    /** 머리 행의 오늘 알약. 날짜 띠의 `오늘` 글자와 구분하려고 누름 설명으로 찾는다 */
+    private val todayChip =
+        SemanticsMatcher("오늘 알약") { it.config.getOrElseNullable(SemanticsActions.OnClick) { null }?.label == "오늘로 가기" }
+
     private fun day(
         meals: List<MealSummary>,
         targetKcal: Int? = 1850,
@@ -102,8 +107,12 @@ class MealHomeScreenTest {
 
         composeRule.onNodeWithText("식사").assertExists()
         composeRule.onNodeWithText("10월 27일 화요일").assertExists()
-        composeRule.onNodeWithContentDescription("달력").assertExists()
+        // 달력 단추는 없고, 날짜 띠 아래 펼치기 단추와 오늘의 기록 단추가 있다(T3)
+        composeRule.onNodeWithContentDescription("달력").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("달력 펼치기").assertExists()
+        composeRule.onNodeWithContentDescription("식사 기록하기").assertExists()
         composeRule.onNodeWithText("오늘", useUnmergedTree = true).assertExists()
+        composeRule.onNode(todayChip).assertDoesNotExist()
         composeRule.onNodeWithText("610").assertExists()
         composeRule.onNodeWithText("kcal 남음").assertExists()
         composeRule.onNodeWithText("1,240 / 1,850kcal").assertExists()
@@ -219,17 +228,110 @@ class MealHomeScreenTest {
     }
 
     @Test
-    fun swipingWeekStripMovesWeeks() {
-        val moves = mutableListOf<String>()
+    fun todayShowsAddButtonAndMenuOpensThreeWays() {
+        val calls = mutableListOf<String>()
         setScreen(
-            MealHomeUiState(today = today.plusWeeks(1), selectedDate = today, day = day(listOf(breakfast))),
-            MealHomeActions(onPreviousWeek = { moves += "prev" }, onNextWeek = { moves += "next" }),
+            MealHomeUiState(today = today, day = day(listOf(breakfast))),
+            MealHomeActions(
+                onCapture = { calls += "camera" },
+                onPickPhoto = { calls += "gallery" },
+                onSearchFood = { calls += "search" },
+            ),
         )
 
-        composeRule.onNode(weekStrip).performTouchInput { swipeRight() }
-        composeRule.onNode(weekStrip).performTouchInput { swipeLeft() }
+        composeRule.onNodeWithContentDescription("식사 기록하기").performClick()
+        composeRule.onNodeWithText("사진 찍기").assertExists()
+        composeRule.onNodeWithText("앨범에서 고르기").assertExists()
+        composeRule.onNodeWithText("음식 이름으로 찾기").performClick()
+        // 고르면 메뉴가 닫힌다
+        composeRule.onNodeWithText("사진 찍기").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("식사 기록하기").performClick()
+        composeRule.onNodeWithText("앨범에서 고르기").performClick()
+        composeRule.onNodeWithContentDescription("식사 기록하기").performClick()
+        composeRule.onNodeWithText("사진 찍기").performClick()
 
-        assertEquals(listOf("prev", "next"), moves)
+        assertEquals(listOf("search", "gallery", "camera"), calls)
+    }
+
+    @Test
+    fun pastDayHidesAddButton() {
+        val yesterday = today.minusDays(1)
+        setScreen(MealHomeUiState(today = today, selectedDate = yesterday, day = day(listOf(breakfast), date = yesterday)))
+
+        composeRule.onNodeWithContentDescription("식사 기록하기").assertDoesNotExist()
+    }
+
+    @Test
+    fun mealCardShowsChevron() {
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast, lunch))))
+
+        composeRule.onAllNodesWithTag(MEAL_CARD_CHEVRON_TAG, useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    @Test
+    fun swipingWeekKeepsSelectedDate() {
+        val selected = mutableListOf<LocalDate>()
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast))), MealHomeActions(onDateSelected = { selected += it }))
+
+        composeRule.onNode(weekStrip).performTouchInput { swipeRight() }
+
+        // 지난주(10-19~25)가 보이지만 고른 날짜와 기록은 그대로다
+        composeRule.onNodeWithText("20", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("10월 27일 화요일").assertExists()
+        composeRule.onNodeWithText("그릭요거트볼", useUnmergedTree = true).assertExists()
+        assertTrue(selected.isEmpty())
+        // 보이는 주에 오늘이 없으므로 오늘 알약이 보인다
+        composeRule.onNode(todayChip).assertExists()
+        // 오늘이 든 주보다 뒤로는 넘어가지 않는다
+        composeRule.onNode(weekStrip).performTouchInput { swipeLeft() }
+        composeRule.onNode(weekStrip).performTouchInput { swipeLeft() }
+        composeRule.onNodeWithText("28", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun tappingDayInOtherWeekSelectsIt() {
+        val selected = mutableListOf<LocalDate>()
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast))), MealHomeActions(onDateSelected = { selected += it }))
+
+        composeRule.onNode(weekStrip).performTouchInput { swipeRight() }
+        composeRule.onNodeWithText("20", useUnmergedTree = true).performClick()
+
+        assertEquals(listOf(LocalDate.of(2026, 10, 20)), selected)
+    }
+
+    @Test
+    fun todayChipShowsAwayFromTodayAndReturns() {
+        val selected = mutableListOf<LocalDate>()
+        val yesterday = today.minusDays(1)
+        setScreen(
+            MealHomeUiState(today = today, selectedDate = yesterday, day = day(listOf(breakfast), date = yesterday)),
+            MealHomeActions(onDateSelected = { selected += it }),
+        )
+
+        composeRule.onNode(todayChip).performClick()
+
+        assertEquals(listOf(today), selected)
+    }
+
+    @Test
+    fun expandShowsMonthAndPickingCollapses() {
+        val selected = mutableListOf<LocalDate>()
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast))), MealHomeActions(onDateSelected = { selected += it }))
+
+        composeRule.onNodeWithContentDescription("달력 펼치기").performClick()
+        composeRule.onNodeWithTag(MEAL_MONTH_CALENDAR_TAG).assertExists()
+        composeRule.onNodeWithText("2026년 10월").assertExists()
+        // 미래 날짜는 누를 수 없고, 오늘이 든 달이라 다음 달로 가지 않는다
+        composeRule.onNodeWithContentDescription("10월 28일").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("다음 달").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("이전 달").performClick()
+        composeRule.onNodeWithText("2026년 9월").assertExists()
+        composeRule.onNodeWithContentDescription("9월 15일").performClick()
+
+        assertEquals(listOf(LocalDate.of(2026, 9, 15)), selected)
+        // 고르면 다시 접힌다
+        composeRule.onNodeWithTag(MEAL_MONTH_CALENDAR_TAG).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("달력 펼치기").assertExists()
     }
 
     @Test
