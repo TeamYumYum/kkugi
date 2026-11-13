@@ -14,3 +14,6 @@ python-multipart==0.0.32
 
 # 테스트
 pytest==9.1.1
+
+# E5 오프라인 tokenizer; 생성 모델 의존성은 추가하지 않는다.
+tokenizers==0.23.1

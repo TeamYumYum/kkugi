@@ -108,12 +108,12 @@ async def call_claude(
     on_metadata: Callable[[CallMetadata], None] | None = None,
     chat_payload: dict | None = None,
     chat_mock: dict | None = None,
-    local_chat_request: dict | None = None,
+    verified_chat_request: dict | None = None,
 ) -> str | AsyncIterator[str] | dict:
     """프롬프트 하나를 보내고 응답 본문 텍스트를 돌려준다."""
     settings = settings or load_settings()
-    if local_chat_request is not None:
-        return await _local_chat(settings, local_chat_request, transport)
+    if verified_chat_request is not None:
+        return await _verified_chat(settings, verified_chat_request, transport, on_metadata)
     if chat_payload is not None:
         return _stream_rag_chat(settings, chat_payload, chat_mock, transport)
     if settings.claude_mock:
@@ -387,12 +387,73 @@ def _log_claude_call(
     logger.info(json.dumps(payload, ensure_ascii=False))
 
 
+async def _verified_chat(settings, payload, transport=None, on_metadata=None):
+    """Pinned, non-retrying single generation for the verified intake path."""
+    from app.rag_chat.errors import ChatFailure
+    from app.rag_chat.direct.verification import MODEL, SCHEMA, SYSTEM
+
+    if settings.claude_mock:
+        raise ChatFailure('RAG_NOT_READY')
+    if (settings.llm_provider != 'openai' or not settings.openai_api_key or
+            settings.openai_base_url != 'https://api.openai.com' or
+            payload.get('model') != MODEL or payload.get('reasoning_effort') != 'none' or
+            payload.get('max_completion_tokens') != 650 or
+            set(payload) != {'model','reasoning_effort','max_completion_tokens','messages','response_format'} or
+            payload['response_format'] != {'type':'json_schema','json_schema':
+                {'name':'rag_answer','strict':True,'schema':SCHEMA}} or
+            not isinstance(payload.get('messages'), list) or len(payload['messages']) != 2 or
+            payload['messages'][0] != {'role':'system','content':SYSTEM} or
+            payload['messages'][1].get('role') != 'user'):
+        raise ChatFailure('GENERATION_FAILED')
+    if len(json.dumps(payload, ensure_ascii=False).encode()) > 24000:
+        raise ChatFailure('INPUT_LIMIT_EXCEEDED')
+    start = time.monotonic()
+    usage = None
+    error = 'GENERATION_FAILED'
+    try:
+        async with httpx.AsyncClient(base_url=settings.openai_base_url,
+                headers={'Authorization':'Bearer '+settings.openai_api_key},
+                timeout=httpx.Timeout(120, connect=2), transport=transport, trust_env=False) as client:
+            # No token-count call, second solver, retry, fallback, or local generator.
+            async with client.stream('POST', '/v1/chat/completions', json=payload) as response:
+                response.raise_for_status()
+                raw = bytearray()
+                async for part in response.aiter_bytes():
+                    raw.extend(part)
+                    if len(raw) > 32000:
+                        raise ValueError('response size')
+                body = json.loads(raw)
+        choice, = body['choices']
+        if (body.get('model') != MODEL or choice['finish_reason'] != 'stop' or
+                choice['message'].get('refusal') or not isinstance(choice['message'].get('content'), str)):
+            raise ValueError('completion identity')
+        usage = body.get('usage') or {}
+        if on_metadata is not None:
+            on_metadata(CallMetadata(MODEL, False, _token_count(usage,'prompt_tokens'),
+                                     _token_count(usage,'completion_tokens'), 'stop'))
+        error = None
+        return body
+    except httpx.TimeoutException:
+        error = 'CHAT_TIMEOUT'
+        raise ChatFailure(error) from None
+    except asyncio.CancelledError:
+        error = 'cancelled'
+        raise
+    except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
+        raise ChatFailure('GENERATION_FAILED') from None
+    finally:
+        _log_claude_call(kind='verified_intake', model=MODEL, latency_ms=(time.monotonic()-start)*1000,
+                        usage={'input_tokens':_token_count(usage or {},'prompt_tokens') or 0,
+                               'output_tokens':_token_count(usage or {},'completion_tokens') or 0},
+                        error=error, provider='openai')
+
+
 async def _stream_rag_chat(settings, payload, mock, transport=None):
     from app.rag_chat.errors import ChatFailure
     from app.rag_chat.provider import events
     from app.services.openai_service import INPUT_LIMIT, MODEL, encode
 
-    if settings.claude_mock or getattr(settings,'s5_local_model_key',''):
+    if settings.claude_mock:
         raw = json.dumps({'result': mock}, ensure_ascii=False)
         for offset in range(0, len(raw), 32):
             await asyncio.sleep(0)
@@ -460,37 +521,4 @@ async def _stream_rag_chat(settings, payload, mock, transport=None):
     except httpx.TimeoutException:
         raise ChatFailure('CHAT_TIMEOUT') from None
     except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
-        raise ChatFailure('GENERATION_FAILED') from None
-
-
-async def _local_chat(settings, payload, transport=None):
-    """S5-only authenticated loopback generation; never falls back to a paid provider."""
-    from app.rag_chat.errors import ChatFailure
-
-    if not getattr(settings,'s5_local_model_key',''):
-        raise ChatFailure('RAG_NOT_READY')
-    if (payload.get('model') != 's5-local' or payload.get('stream') is not False or
-            payload.get('cache_prompt') is not False):
-        raise ChatFailure('GENERATION_FAILED')
-    try:
-        async with httpx.AsyncClient(base_url='http://127.0.0.1:18957',
-                headers={'Authorization':'Bearer '+settings.s5_local_model_key},
-                timeout=httpx.Timeout(120, connect=2), transport=transport, trust_env=False) as client:
-            response = await client.post('/v1/chat/completions',json=payload)
-            response.raise_for_status()
-            body = response.json()
-            if not isinstance(body,dict):
-                raise ValueError('local response')
-            choices = body.get('choices')
-            if not isinstance(choices,list) or len(choices)!=1 or not isinstance(choices[0],dict):
-                raise ValueError('local choices')
-            choice = choices[0]
-            if (not isinstance(choice.get('finish_reason'),str) or
-                    not isinstance(choice.get('message'),dict) or
-                    not isinstance(choice['message'].get('content'),str)):
-                raise ValueError('local completion shape')
-            return body
-    except httpx.TimeoutException:
-        raise ChatFailure('CHAT_TIMEOUT') from None
-    except (httpx.HTTPError,ValueError,TypeError):
         raise ChatFailure('GENERATION_FAILED') from None

@@ -19,6 +19,8 @@ logging.basicConfig(level=logging.INFO)
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # 레지스트리 장애·모델 없음이어도 기동은 계속한다(ADR-11 폴백 규칙).
     vision_service.set_model(load_model())
+    from app.rag_chat.direct.embedding import warmup
+    warmup()
     yield
 
 
