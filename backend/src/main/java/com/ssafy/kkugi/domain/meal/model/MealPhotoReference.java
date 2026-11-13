@@ -34,7 +34,7 @@ public record MealPhotoReference(
                 && rank <= regionCandidateCounts.get(regionNo - 1);
     }
 
-    /** 모든 영역의 후보 수 합. 식사의 {@code photo_candidate_count}에 롤백 호환용으로 남긴다. */
+    /** 모든 영역의 후보 수 합. 식사의 {@code photo_candidate_count}를 지우기 전까지 채운다(S15P31E101-661에서 정한다). */
     public int candidateCount() {
         return regionCandidateCounts.stream().mapToInt(Integer::intValue).sum();
     }

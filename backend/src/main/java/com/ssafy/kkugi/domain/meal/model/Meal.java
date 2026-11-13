@@ -85,8 +85,8 @@ public class Meal {
     private Long photoRecognitionId;
 
     /**
-     * 가리키는 사진 인식의 모든 영역 후보 수 합. 항목 확인에는 쓰지 않고 이 열을 읽는 이전 코드로 되돌릴 때를 위해 남긴다(S15P31E101-660 플랜 Q2).
-     * 사진이 없거나 인식에 실패한 식사는 0이다.
+     * 가리키는 사진 인식의 모든 영역 후보 수 합. 항목 확인에는 쓰지 않는다. 열을 지우는 일은 S15P31E101-661에서 정하므로 그때까지 값을 채운다(플랜 Q2).
+     * 옛 후보를 영역으로 옮긴 뒤에는 옛 코드로 되돌릴 수 없어 롤백용이 아니다. 사진이 없거나 인식에 실패한 식사는 0이다.
      */
     @Column(name = "photo_candidate_count", nullable = false)
     private int photoCandidateCount;

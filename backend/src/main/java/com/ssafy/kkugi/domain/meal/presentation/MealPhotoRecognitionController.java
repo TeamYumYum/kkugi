@@ -41,7 +41,8 @@ public class MealPhotoRecognitionController {
             operationId = "recognizeMealPhoto",
             summary = "식사 사진 인식",
             description =
-                    "사진을 인식해 사진에서 찾은 서로 다른 음식 후보를 최대 3개 돌려주고, 사진과 결과를 보관한다."
+                    "사진을 인식해 음식이 있는 영역과 영역마다 그 음식의 대안 후보를 최대 3개 돌려주고, 사진과 결과를 보관한다."
+                            + " 지금은 사진 전체가 영역 하나다."
                             + " 인식이 실패하거나 시간이 지나도 201이며 status가 FAILED이고 후보가 없다. 이때 회원은 음식을 검색해 기록하고 사진은 그 식사에 남는다."
                             + " 사진은 multipart/form-data의 image 파트로 보낸다. JPEG·PNG·WebP, 10MB 이하."
                             + " 사진에 든 촬영 위치(GPS)는 지우고 보관한다. 회전 정보는 EXIF를 해석할 수 있으면 남기고, 해석할 수 없으면 EXIF 블록과 함께 빠진다."

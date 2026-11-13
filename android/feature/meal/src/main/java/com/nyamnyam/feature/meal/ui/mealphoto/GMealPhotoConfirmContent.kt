@@ -112,7 +112,8 @@ internal fun GMealPhotoConfirmContent(
         uiState.regionOf(food)?.let { region ->
             MealCandidateSheet(
                 region = region,
-                selectedRank = food.candidateRank,
+                // 검색으로 바꾼 행은 순번을 지키지만 그 후보의 음식이 아니므로 선택 표시를 하지 않는다
+                selectedRank = region.candidates.firstOrNull { it.rank == food.candidateRank && it.name == food.name }?.rank,
                 onChoose = viewModel::onCandidateChosen,
                 onSearch = viewModel::onSearchFromCandidates,
                 onDismiss = viewModel::onCandidatesClosed,

@@ -18,7 +18,7 @@ import com.nyamnyam.feature.meal.ui.mealentry.formatKcal
  * 한 영역의 대안 후보를 고르는 시트(S15P31E101-660). 후보는 순위 차례이고 지금 고른 순위가 선택되어 보인다.
  * 맞는 후보가 없으면 맨 아래 `직접 검색`으로 바꾸기 모드의 M5를 연다.
  *
- * @param selectedRank 그 행이 지금 가리키는 순위. 검색으로 바꾼 행도 순위를 지키므로 그 순위가 선택되어 보인다
+ * @param selectedRank 그 행이 지금 담은 후보의 순위. 검색으로 다른 음식을 담은 행이면 null이라 아무 후보도 선택되어 보이지 않는다
  */
 @Composable
 internal fun MealCandidateSheet(
