@@ -94,7 +94,6 @@ class GMemberScreensTest {
     @Test
     fun badgesAndSettingsRemainWithoutUnsupportedRows() {
         var badges = 0
-        var chats = 0
         var logouts = 0
         var withdrawals = 0
         content {
@@ -103,14 +102,12 @@ class GMemberScreensTest {
                 "1.0",
                 MyActions(onLogout = { logouts++ }, onWithdraw = { withdrawals++ }),
                 onOpenBadges = { badges++ },
-                onOpenNutritionChat = { chats++ },
             )
         }
         compose.onNodeWithText("뱃지 모음").performScrollTo().performClick()
         assertEquals(1, badges)
-        // 영양 채팅 입구는 새 구성에서도 남는다(S15P31E101-623)
-        compose.onNodeWithText("꾸기에게 묻기").performScrollTo().performClick()
-        assertEquals(1, chats)
+        // 영양 채팅 입구는 마이에 두지 않는다. 채팅은 홈에서 연다(S15P31E101-682, 화면 설계 2 Y1′)
+        compose.onNodeWithText("꾸기에게 묻기").assertDoesNotExist()
         compose.onNodeWithText("알림 설정").performScrollTo().performClick()
         assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity.action)
         // 로그아웃은 확인 없이 한 번에 실행되고, 탈퇴 입구는 안내 화면으로 간다(S15P31E101-624 D7)
