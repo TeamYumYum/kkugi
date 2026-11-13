@@ -88,6 +88,8 @@ class MealConfirmScreenTest {
         composeRule.onNodeWithText("지방").assertExists()
         composeRule.onAllNodesWithTag(MEAL_MACRO_BAR_TAG, useUnmergedTree = true).assertCountEquals(1)
         composeRule.onNodeWithText("1인분", substring = true).assertDoesNotExist()
+        // 음식 kcal은 숫자와 단위를 한 글자로 쓴다. 단위만 따로 남은 글자가 없다
+        composeRule.onNodeWithText("kcal", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onAllNodesWithText("273kcal").assertCountEquals(2)
         composeRule.onNodeWithText("영양 정보 없음").assertExists()
         composeRule.onNodeWithText("합계").assertExists()

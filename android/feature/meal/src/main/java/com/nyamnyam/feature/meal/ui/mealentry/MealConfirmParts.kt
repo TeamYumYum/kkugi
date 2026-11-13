@@ -99,7 +99,7 @@ private val LinkGap = 4.dp
 /** `.row` 간격 10 */
 private val RowGap = 10.dp
 
-/** 음식 목록: 범례와 카드 사이 6, 음식 행 두 줄 사이 6, kcal 숫자와 단위 사이 3 */
+/** 음식 목록: 범례와 카드 사이 6, 음식 행 두 줄 사이 6, 이름과 kcal 사이 3 */
 private val LegendGap = 6.dp
 private val FoodRowGap = 6.dp
 private val KcalGap = 3.dp
@@ -333,9 +333,9 @@ internal fun MealFoodCard(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FoodRowGap)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(KcalGap), verticalAlignment = Alignment.CenterVertically) {
                             GText(food.name, Modifier.weight(1f), style = type.option.copy(fontWeight = FontWeight.Bold))
+                            // formatKcal은 단위까지 쓴다(`632kcal`)
                             if (food.catalogId != null) {
                                 GText(formatKcal(food.nutrition.kcal), style = type.body.copy(fontWeight = FontWeight.Bold).gNum())
-                                GText("kcal", style = type.small, color = colors.muted)
                             }
                         }
                         if (food.catalogId == null) {
