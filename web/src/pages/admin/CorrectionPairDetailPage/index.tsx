@@ -169,6 +169,10 @@ function DetailBody({
   reviewForm: ReactNode;
 }) {
   const { pair, review } = detail;
+  // 옛 후보를 영역별 1순위로 옮긴 쌍(S15P31E101-660 Q4 안 B)처럼 영역이 여럿이면 영역 번호를 함께 보인다
+  const multiRegion = new Set(pair.candidates.map((candidate) => candidate.regionNo)).size > 1;
+  const candidateLabel = (regionNo: number, rank: number) =>
+    multiRegion ? `영역 ${regionNo} · ${rank}순위` : `${rank}순위`;
 
   return (
     <div className={styles.body}>
@@ -218,8 +222,12 @@ function DetailBody({
           </thead>
           <tbody>
             {pair.candidates.map((candidate) => (
-              <tr key={candidate.rank}>
-                <td>{candidate.rank}</td>
+              <tr key={`${candidate.regionNo}-${candidate.rank}`}>
+                <td>
+                  {multiRegion
+                    ? candidateLabel(candidate.regionNo, candidate.rank)
+                    : candidate.rank}
+                </td>
                 <td>{candidate.foodName}</td>
                 <td>{candidate.grams}</td>
                 <td>{formatPercent(candidate.confidence)}</td>
@@ -245,7 +253,11 @@ function DetailBody({
               <tr key={`${item.foodName}-${index}`}>
                 <td>{item.foodName}</td>
                 <td>{item.grams}</td>
-                <td>{item.candidateRank === null ? '직접 입력' : `${item.candidateRank}순위`}</td>
+                <td>
+                  {item.candidateRegionNo === null || item.candidateRank === null
+                    ? '직접 입력'
+                    : candidateLabel(item.candidateRegionNo, item.candidateRank)}
+                </td>
               </tr>
             ))}
           </tbody>
