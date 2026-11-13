@@ -117,7 +117,7 @@ class NotificationInboxViewModel
          * 기다리지 않으면 화면이 닫히며 요청이 취소되거나, 홈이 먼저 안 읽은 수를 읽어 점이 남는다(리뷰 F1)
          */
         fun onClick(item: HomeNotification) {
-            val destination = destinationOf(item)
+            val destination = notificationDestination(item)
             val read =
                 if (item.read) {
                     null
@@ -166,21 +166,6 @@ class NotificationInboxViewModel
                 }
         }
 
-        private fun destinationOf(item: HomeNotification): NotificationInboxEvent? =
-            when (item.type) {
-                HomeNotification.TYPE_WEEKLY_REPORT ->
-                    item.data[HomeNotification.DATA_WEEK_START_DATE]?.let { week ->
-                        try {
-                            NotificationInboxEvent.OpenWeeklyReport(LocalDate.parse(week))
-                        } catch (e: DateTimeParseException) {
-                            null
-                        }
-                    }
-                HomeNotification.TYPE_LAST_MEAL -> NotificationInboxEvent.BackToHome
-                HomeNotification.TYPE_BADGE -> NotificationInboxEvent.OpenGrowth
-                else -> null
-            }
-
         companion object {
             /** 한 번에 받는 알림 수 */
             const val PAGE_SIZE = 20
@@ -188,4 +173,19 @@ class NotificationInboxViewModel
             /** 홈으로 돌아가기 전에 읽음 요청을 기다리는 최대 시간. 느린 연결에서도 이동이 오래 막히지 않게 짧게 둔다 */
             const val READ_WAIT_MILLIS = 1_500L
         }
+    }
+
+internal fun notificationDestination(item: HomeNotification): NotificationInboxEvent? =
+    when (item.type) {
+        HomeNotification.TYPE_WEEKLY_REPORT ->
+            item.data[HomeNotification.DATA_WEEK_START_DATE]?.let { week ->
+                try {
+                    NotificationInboxEvent.OpenWeeklyReport(LocalDate.parse(week))
+                } catch (e: DateTimeParseException) {
+                    null
+                }
+            }
+        HomeNotification.TYPE_LAST_MEAL -> NotificationInboxEvent.BackToHome
+        HomeNotification.TYPE_BADGE -> NotificationInboxEvent.OpenGrowth
+        else -> null
     }

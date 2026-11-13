@@ -4,8 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.home.data.HomeRepository
+import com.nyamnyam.feature.home.data.NotificationRepository
+import com.nyamnyam.feature.home.data.model.HomeNotification
 import com.nyamnyam.feature.home.data.model.LastMealStatus
 import com.nyamnyam.feature.home.data.model.TodayCalorie
+import com.nyamnyam.feature.home.ui.notification.notificationDestination
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -33,6 +36,7 @@ class HomeViewModel
     @Inject
     constructor(
         private val repository: HomeRepository,
+        private val notificationRepository: NotificationRepository,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(HomeUiState(isLoading = true))
         val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -48,6 +52,7 @@ class HomeViewModel
         private var recalcJob: Job? = null
         private var reportJob: Job? = null
         private var unreadJob: Job? = null
+        private var notificationsJob: Job? = null
 
         /** 만들어진 직후의 첫 RESUME은 [init]의 첫 불러오기와 겹치므로 건너뛴다 */
         private var resumedOnce = false
@@ -122,6 +127,41 @@ class HomeViewModel
             loadRecalcPending()
             loadLatestReportWeek()
             loadUnreadNotificationCount()
+            loadNotifications()
+        }
+
+        /** 최근 알림 열 건. 실패해도 홈의 다른 영역은 유지한다. */
+        private fun loadNotifications() {
+            if (notificationsJob?.isActive == true) return
+            notificationsJob =
+                viewModelScope.launch {
+                    val page = (fetch { notificationRepository.loadPage(0, 10) } as? Fetch.Loaded)?.value
+                    _uiState.update {
+                        it.copy(
+                            notifications =
+                                page
+                                    ?.items
+                                    .orEmpty()
+                                    .sortedByDescending { item ->
+                                        item.sentAt.toInstant()
+                                    }.take(10),
+                        )
+                    }
+                }
+        }
+
+        fun onNotificationClicked(item: HomeNotification) {
+            val current = _uiState.value.notifications.find { it.id == item.id } ?: return
+            if (!current.read) {
+                _uiState.update { state ->
+                    state.copy(
+                        notifications = state.notifications.map { if (it.id == item.id) it.copy(read = true) else it },
+                        unreadNotificationCount = (state.unreadNotificationCount - 1).coerceAtLeast(0),
+                    )
+                }
+                viewModelScope.launch { fetch { notificationRepository.markRead(item.id) } }
+            }
+            notificationDestination(current)?.let { _events.trySend(HomeEvent.OpenNotification(it)) }
         }
 
         /**

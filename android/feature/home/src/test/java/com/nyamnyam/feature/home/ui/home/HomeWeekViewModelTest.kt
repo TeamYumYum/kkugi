@@ -4,6 +4,7 @@ import com.nyamnyam.feature.home.data.FakeHomeRepository
 import com.nyamnyam.feature.home.data.HomeRepository
 import com.nyamnyam.feature.home.data.model.HomeDietWeek
 import com.nyamnyam.feature.home.data.model.HomeWorkoutWeek
+import com.nyamnyam.feature.home.ui.notification.FakeNotificationRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,7 +47,7 @@ class HomeWeekViewModelTest {
 
                     override suspend fun loadWorkoutWeek() = HomeWorkoutWeek(today.minusDays(2), 2, 3, at)
                 }
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             assertEquals(
                 2,
@@ -71,7 +72,7 @@ class HomeWeekViewModelTest {
 
                     override suspend fun loadWorkoutWeek() = HomeWorkoutWeek(today.minusDays(2), 2, 3, at)
                 }
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             val state = viewModel.uiState.value
             assertEquals(7, state.streaks?.dietDays)
@@ -94,7 +95,7 @@ class HomeWeekViewModelTest {
                         return HomeDietWeek(today, emptyMap(), at)
                     }
                 }
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             assertFalse(viewModel.uiState.value.isLoading)
             assertEquals(
@@ -127,7 +128,7 @@ class HomeWeekViewModelTest {
                         return HomeDietWeek(today, emptyMap(), at)
                     }
                 }
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             assertEquals(1, streakCalls)
 

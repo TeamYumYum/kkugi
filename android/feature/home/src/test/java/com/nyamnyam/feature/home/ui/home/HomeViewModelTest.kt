@@ -8,6 +8,8 @@ import com.nyamnyam.feature.home.data.model.HomeLastMeal
 import com.nyamnyam.feature.home.data.model.HomeLastMealFood
 import com.nyamnyam.feature.home.data.model.HomeMealNutrition
 import com.nyamnyam.feature.home.data.model.LastMealStatus
+import com.nyamnyam.feature.home.ui.notification.FakeNotificationRepository
+import com.nyamnyam.feature.home.ui.notification.NotificationInboxEvent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -54,12 +56,67 @@ class HomeViewModelTest {
         return HomeLastMeal(status, hidden, HomeLastMealFood(42, "김밥", 250, portion, per100), "부족한 영양 보충")
     }
 
+    @Test
+    fun notificationFailureDoesNotFailHome() =
+        runTest {
+            val notifications = FakeNotificationRepository(pageError = networkError)
+            val vm = HomeViewModel(FakeHomeRepository(), notifications)
+            advanceUntilIdle()
+            assertTrue(
+                vm.uiState.value.notifications
+                    .isEmpty(),
+            )
+            assertFalse(vm.uiState.value.hasError)
+            assertFalse(vm.uiState.value.isOffline)
+            assertNotNull(vm.uiState.value.calorie)
+            assertNotNull(vm.uiState.value.streaks)
+        }
+
+    @Test
+    fun notificationClickReusesInboxDestinationAndMarksReadOnce() =
+        runTest {
+            val item =
+                com.nyamnyam.feature.home.ui.notification
+                    .notification(42, "2026-11-12T12:00:00+09:00", type = "BADGE")
+            val notifications =
+                FakeNotificationRepository(
+                    pages =
+                        mapOf(
+                            0 to
+                                com.nyamnyam.feature.home.data.model
+                                    .HomeNotificationPage(listOf(item), 0, false),
+                        ),
+                    readError = serverError,
+                )
+            val vm = HomeViewModel(FakeHomeRepository(), notifications)
+            val events = mutableListOf<HomeEvent>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.events.collect { events += it } }
+            advanceUntilIdle()
+            vm.onNotificationClicked(item)
+            vm.onNotificationClicked(item)
+            advanceUntilIdle()
+            assertTrue(
+                vm.uiState.value.notifications
+                    .single()
+                    .read,
+            )
+            assertEquals(listOf(42L), notifications.readCalls)
+            assertEquals(
+                List(2) {
+                    HomeEvent.OpenNotification(
+                        NotificationInboxEvent.OpenGrowth,
+                    )
+                },
+                events,
+            )
+        }
+
     // S15P31E101-615 T11. 안 읽은 알림 수를 읽고, 실패하면 점을 숨기되 홈 오류로 보지 않는다
     @Test
     fun loadsUnreadNotificationCount() =
         runTest {
             val repository = FakeHomeRepository(unreadCount = 2)
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             assertEquals(2L, viewModel.uiState.value.unreadNotificationCount)
 
@@ -76,7 +133,7 @@ class HomeViewModelTest {
     fun recalcPendingShowsPrompt() =
         runTest {
             val repository = FakeHomeRepository(recalcPending = true)
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             assertTrue(viewModel.uiState.value.recalcPending)
 
@@ -92,7 +149,7 @@ class HomeViewModelTest {
     fun recalcPendingKeepsLastValueOnFailure() =
         runTest {
             val repository = FakeHomeRepository(recalcPending = true)
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
 
             repository.recalcPendingError =
@@ -109,12 +166,12 @@ class HomeViewModelTest {
     fun reportWeekFailureDoesNotMarkError() =
         runTest {
             val repository = FakeHomeRepository(reportWeek = java.time.LocalDate.parse("2026-10-12"))
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             assertEquals(java.time.LocalDate.parse("2026-10-12"), viewModel.uiState.value.latestReportWeek)
 
             val failing = FakeHomeRepository(reportWeekError = serverError)
-            val failed = HomeViewModel(failing)
+            val failed = HomeViewModel(failing, FakeNotificationRepository())
             advanceUntilIdle()
             val state = failed.uiState.value
             assertNull(state.latestReportWeek)
@@ -132,7 +189,7 @@ class HomeViewModelTest {
                         com.nyamnyam.core.network
                             .ApiException(500, "INTERNAL_ERROR", "x"),
                 )
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -147,7 +204,7 @@ class HomeViewModelTest {
         runTest {
             val recommendation = lastMeal()
             val repository = FakeHomeRepository(lastMeal = recommendation)
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             assertEquals(recommendation, viewModel.uiState.value.lastMeal)
             assertEquals(
@@ -184,7 +241,7 @@ class HomeViewModelTest {
     fun lastMealHiddenOrNotReady() =
         runTest {
             val repository = FakeHomeRepository(lastMeal = lastMeal(hidden = true))
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             assertNull(viewModel.uiState.value.lastMeal)
             repository.lastMeal = lastMeal(LastMealStatus.NOT_READY)
@@ -197,7 +254,7 @@ class HomeViewModelTest {
     fun lastMealGoalMetAndUnavailable() =
         runTest {
             val repository = FakeHomeRepository(lastMeal = lastMeal(LastMealStatus.GOAL_MET))
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             assertEquals(HomeTexts.LAST_MEAL_GOAL_MET, HomeTexts.lastMealMessage(requireNotNull(viewModel.uiState.value.lastMeal).status))
             repository.lastMeal = lastMeal(LastMealStatus.UNAVAILABLE)
@@ -213,7 +270,7 @@ class HomeViewModelTest {
     fun lastMealFailureDoesNotBreakHome() =
         runTest {
             val repository = FakeHomeRepository(lastMeal = lastMeal())
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             for (error in listOf(serverError, networkError)) {
                 repository.lastMealError = error
@@ -243,7 +300,8 @@ class HomeViewModelTest {
     @Test
     fun loadsStreaksOnStart() =
         runTest {
-            val viewModel = HomeViewModel(FakeHomeRepository(streaks = streaksAt(7, 2, "2026-10-21T03:05:00Z")))
+            val viewModel =
+                HomeViewModel(FakeHomeRepository(streaks = streaksAt(7, 2, "2026-10-21T03:05:00Z")), FakeNotificationRepository())
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -258,7 +316,7 @@ class HomeViewModelTest {
     fun keepsLastValueWhenOffline() =
         runTest {
             val repository = FakeHomeRepository(streaks = streaksAt(7, 2, "2026-10-21T03:05:00Z"))
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
 
             repository.error = networkError
@@ -276,7 +334,7 @@ class HomeViewModelTest {
     @Test
     fun offlineOnFirstLoad() =
         runTest {
-            val viewModel = HomeViewModel(FakeHomeRepository(error = networkError))
+            val viewModel = HomeViewModel(FakeHomeRepository(error = networkError), FakeNotificationRepository())
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -291,7 +349,7 @@ class HomeViewModelTest {
     fun serverErrorIsNotOffline() =
         runTest {
             val repository = FakeHomeRepository()
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
 
             repository.error = serverError
@@ -309,7 +367,7 @@ class HomeViewModelTest {
     fun recoversWhenOnlineAgain() =
         runTest {
             val repository = FakeHomeRepository(error = networkError)
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             assertTrue(viewModel.uiState.value.isOffline)
 
@@ -330,7 +388,7 @@ class HomeViewModelTest {
     fun resumeReloadsOnce() =
         runTest {
             val repository = FakeHomeRepository()
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
 
             // 만들어진 직후의 첫 RESUME은 첫 불러오기와 겹치므로 다시 부르지 않는다
@@ -348,7 +406,7 @@ class HomeViewModelTest {
     fun pullRefreshEndsOnSuccessAndFailure() =
         runTest {
             val repository = FakeHomeRepository()
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
 
             val success = CompletableDeferred<Unit>()
@@ -385,7 +443,7 @@ class HomeViewModelTest {
             // 첫 불러오기를 붙잡아 둔 채 당긴다(돌아왔을 때의 불러오기 도중 당기는 경우와 같은 분기)
             val gate = CompletableDeferred<Unit>()
             val repository = FakeHomeRepository(gate = gate)
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             assertFalse(viewModel.uiState.value.isRefreshing)
 
@@ -407,7 +465,7 @@ class HomeViewModelTest {
     fun firstLoadErrorThenRetrySucceeds() =
         runTest {
             val repository = FakeHomeRepository(error = serverError)
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
 
             val failed = viewModel.uiState.value
@@ -431,7 +489,7 @@ class HomeViewModelTest {
     @Test
     fun nonApiExceptionIsErrorNotOffline() =
         runTest {
-            val viewModel = HomeViewModel(FakeHomeRepository(error = IllegalStateException("응답 해석 실패")))
+            val viewModel = HomeViewModel(FakeHomeRepository(error = IllegalStateException("응답 해석 실패")), FakeNotificationRepository())
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -445,7 +503,7 @@ class HomeViewModelTest {
     @Test
     fun captureOnlineNavigates() =
         runTest {
-            val viewModel = HomeViewModel(FakeHomeRepository())
+            val viewModel = HomeViewModel(FakeHomeRepository(), FakeNotificationRepository())
             advanceUntilIdle()
             val events = collectEvents(viewModel)
 
@@ -458,7 +516,7 @@ class HomeViewModelTest {
     @Test
     fun captureOfflineShowsReason() =
         runTest {
-            val viewModel = HomeViewModel(FakeHomeRepository(error = networkError))
+            val viewModel = HomeViewModel(FakeHomeRepository(error = networkError), FakeNotificationRepository())
             advanceUntilIdle()
             val events = collectEvents(viewModel)
 
@@ -471,7 +529,7 @@ class HomeViewModelTest {
     @Test
     fun loadsStreaksAndCalorieOnStart() =
         runTest {
-            val viewModel = HomeViewModel(FakeHomeRepository(calorie = calorieOf(intakeKcal = 1280)))
+            val viewModel = HomeViewModel(FakeHomeRepository(calorie = calorieOf(intakeKcal = 1280)), FakeNotificationRepository())
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -487,7 +545,7 @@ class HomeViewModelTest {
     @Test
     fun calorieFailureKeepsStreaks() =
         runTest {
-            val viewModel = HomeViewModel(FakeHomeRepository(calorieError = serverError))
+            val viewModel = HomeViewModel(FakeHomeRepository(calorieError = serverError), FakeNotificationRepository())
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -502,7 +560,7 @@ class HomeViewModelTest {
     @Test
     fun streakFailureKeepsCalorie() =
         runTest {
-            val viewModel = HomeViewModel(FakeHomeRepository(streakError = serverError))
+            val viewModel = HomeViewModel(FakeHomeRepository(streakError = serverError), FakeNotificationRepository())
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -517,7 +575,7 @@ class HomeViewModelTest {
     fun offlineKeepsLastCalorie() =
         runTest {
             val repository = FakeHomeRepository()
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
 
             repository.error = networkError
@@ -535,7 +593,7 @@ class HomeViewModelTest {
     fun oneSideOfflineUsesOlderStamp() =
         runTest {
             val repository = FakeHomeRepository()
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
 
             // 칼로리만 연결 실패. 스트릭은 12:40 값으로 새로 받지만 화면의 칼로리는 12:05 값이다
@@ -560,7 +618,7 @@ class HomeViewModelTest {
     fun intakeIncreaseCheersOnce() =
         runTest {
             val repository = FakeHomeRepository(calorie = calorieOf(intakeKcal = 650))
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             // 처음 불러오기는 늘어난 것으로 보지 않는다
             assertEquals(0, viewModel.uiState.value.kkugiCheer)
@@ -581,7 +639,7 @@ class HomeViewModelTest {
     fun noCheerWithoutIncrease() =
         runTest {
             val repository = FakeHomeRepository(calorie = calorieOf(intakeKcal = 1280))
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
 
             // 같은 값
@@ -612,7 +670,7 @@ class HomeViewModelTest {
     fun retryReloadsCalorie() =
         runTest {
             val repository = FakeHomeRepository(calorieError = serverError)
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, FakeNotificationRepository())
             advanceUntilIdle()
             assertTrue(viewModel.uiState.value.calorieError)
 
