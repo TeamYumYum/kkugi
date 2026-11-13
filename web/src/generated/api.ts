@@ -164,6 +164,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/coaching/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 회원 기록을 반영한 채팅 답변
+         * @description 온보딩한 회원의 질문에 answer 한 편을 보내고 done으로 종료한다. 자료나 설명이 필요하면 done만 보낼 수 있다. 전체 기한은 120초다.
+         */
+        post: operations["streamPersonalChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workout-sessions": {
         parameters: {
             query?: never;
@@ -1612,6 +1632,46 @@ export interface components {
              */
             maxKcal?: number;
         };
+        PersonalChatRequest: {
+            /** @description 양 끝 공백을 제거한 현재 질문 */
+            question: string;
+            /** @description 같은 화면의 직전 질문 한 건 */
+            previousQuestion?: string | null;
+        };
+        NutritionChatCitation: {
+            evidenceId: string;
+            documentId: string;
+            version: string;
+            title: string;
+            sourceUrl: string;
+            quote: string;
+        };
+        /** @description SSE data. answer: seq/text/citations; done: status/claimCount/clarification/pipelineVersion; error: code/message/lastSeq. 이벤트별 나머지 필드는 생략된다. */
+        PersonalChatEvent: {
+            messageId: string;
+            /**
+             * Format: int32
+             * @description answer 순번은 1
+             */
+            seq?: number | null;
+            text?: string | null;
+            citations?: components["schemas"]["NutritionChatCitation"][] | null;
+            /** @enum {string|null} */
+            status?: "answered" | "insufficient_evidence" | "out_of_scope" | null;
+            /** Format: int32 */
+            claimCount?: number | null;
+            clarification?: string | null;
+            pipelineVersion?: string | null;
+            code?: string | null;
+            message?: string | null;
+            /** Format: int32 */
+            lastSeq?: number | null;
+        };
+        ApiResponse: {
+            success?: boolean;
+            data?: unknown;
+            error?: components["schemas"]["ErrorDetail"];
+        };
         WorkoutSessionExerciseRequest: {
             /**
              * Format: int32
@@ -2500,14 +2560,6 @@ export interface components {
             /** @description 영양 질문. 양 끝 공백 제거 후 1~1000 Unicode 문자 */
             question: string;
         };
-        NutritionChatCitation: {
-            evidenceId: string;
-            documentId: string;
-            version: string;
-            title: string;
-            sourceUrl: string;
-            quote: string;
-        };
         /** @description SSE data. claim: seq/text/citations; done: status/claimCount/clarification/pipelineVersion; error: code/message/lastSeq. 이벤트별 나머지 필드는 생략된다. */
         NutritionChatEvent: {
             messageId: string;
@@ -2528,11 +2580,6 @@ export interface components {
             message?: string | null;
             /** Format: int32 */
             lastSeq?: number | null;
-        };
-        ApiResponse: {
-            success?: boolean;
-            data?: unknown;
-            error?: components["schemas"]["ErrorDetail"];
         };
         RecalcChoiceRequest: {
             /**
@@ -4478,6 +4525,84 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseCoachingPlanResponse"];
+                };
+            };
+        };
+    };
+    streamPersonalChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalChatRequest"];
+            };
+        };
+        responses: {
+            /** @description answer, done, error 이벤트 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["PersonalChatEvent"];
+                };
+            };
+            /** @description 잘못된 질문 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse"];
+                };
+            };
+            /** @description 인증 실패 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse"];
+                };
+            };
+            /** @description 온보딩 필요 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse"];
+                };
+            };
+            /** @description 생성 또는 스트림 검증 실패 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse"];
+                };
+            };
+            /** @description 자료 미준비 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse"];
+                };
+            };
+            /** @description 전체 기한 초과 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse"];
                 };
             };
         };

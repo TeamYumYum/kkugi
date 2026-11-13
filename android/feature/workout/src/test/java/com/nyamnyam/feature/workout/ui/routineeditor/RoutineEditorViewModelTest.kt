@@ -107,7 +107,7 @@ class RoutineEditorViewModelTest {
             assertEquals(RecordType.REPS, added.recordType)
             assertEquals(WeightType.NONE, added.weightType)
             assertEquals("90", added.restSeconds)
-            assertEquals(listOf(SetTargetDraft()), added.targets)
+            assertEquals(listOf(SetTargetDraft(reps = "10")), added.targets)
 
             viewModel.onExerciseSelected(7)
             advanceUntilIdle()
@@ -130,6 +130,57 @@ class RoutineEditorViewModelTest {
             assertEquals(listOf(RecordType.REPS, RecordType.WEIGHT_REPS), state.draft.exercises.map { it.recordType })
             assertTrue(state.draft.exercises.all { it.routineExerciseId == null })
             assertEquals(RoutineEditorNotice.EXERCISE_MISSING, state.notice)
+        }
+
+    /** 플랜 S15P31E101-677 T3. 새 종목은 횟수 10회, 유산소 10분을 채우고 무게는 비워 둔다. 세트가 없을 때 더한 세트도 같다 */
+    @Test
+    fun selectedExerciseGetsDefaultTargets() =
+        runTest {
+            val treadmill =
+                Exercise(7, "트레드밀", "Treadmill", BodyPart.CARDIO, Equipment.MACHINE, RecordType.DURATION, WeightType.NONE)
+            val viewModel =
+                RoutineEditorViewModel(
+                    routineRepository = FakeRoutineRepository(),
+                    catalogRepository = FakeExerciseCatalogRepository(exercises = listOf(bench, treadmill)),
+                    sessionRepository = sessions,
+                    scheduleRepository = schedules,
+                    clock = clock,
+                    savedStateHandle = SavedStateHandle(),
+                )
+            advanceUntilIdle()
+
+            viewModel.onExercisesSelected(listOf(42, 7))
+            advanceUntilIdle()
+
+            val exercises = viewModel.uiState.value.draft.exercises
+            assertEquals(listOf(SetTargetDraft(reps = "10")), exercises[0].targets)
+            assertEquals(listOf(SetTargetDraft(durationSeconds = "600")), exercises[1].targets)
+            viewModel.onRemoveSet(1, 0)
+            viewModel.onAddSet(1)
+            assertEquals(
+                listOf(SetTargetDraft(durationSeconds = "600")),
+                viewModel.uiState.value.draft.exercises[1]
+                    .targets,
+            )
+        }
+
+    /** 플랜 S15P31E101-677 T4. 값을 고치지 않은 새 루틴도 저장된다. 비운 무게는 0kg으로 보낸다 */
+    @Test
+    fun newRoutineWithBlankWeightSaves() =
+        runTest {
+            val routines = FakeRoutineRepository()
+            val viewModel = viewModel(routines, routineId = null)
+            advanceUntilIdle()
+            viewModel.onNameChanged("새 루틴")
+            viewModel.onExerciseSelected(42)
+            advanceUntilIdle()
+
+            viewModel.onSave()
+            advanceUntilIdle()
+
+            assertEquals(emptyList<DraftError>(), viewModel.uiState.value.errors)
+            assertEquals(1, routines.createCount)
+            assertEquals(RoutineEditorResult.SAVED, viewModel.uiState.value.result)
         }
 
     /** 플랜 S15P31E101-645 T5. 앞 종목을 빼면 열린 순번이 당겨지고, 열린 종목을 빼면 목록으로 돌아간다 */

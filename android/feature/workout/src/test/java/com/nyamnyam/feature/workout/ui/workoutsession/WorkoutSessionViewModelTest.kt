@@ -346,9 +346,11 @@ class WorkoutSessionViewModelTest {
             assertEquals(SetValues(weightKg = BigDecimal("62.5"), reps = 7), done.actual)
             assertEquals(SetStatus.COMPLETED, done.status)
             assertEquals(now, done.completedAt)
-            assertEquals(SetValues(weightKg = BigDecimal("60"), reps = 8), session.setAt(SessionPosition(1, 2))!!.target)
+            // 바꾼 무게로 끝내면 목표 무게가 같은 남은 세트의 이번 운동 목표도 그 무게가 된다(S15P31E101-676, D36 변경). 횟수는 그대로다
+            assertEquals(SetValues(weightKg = BigDecimal("62.5"), reps = 8), session.setAt(SessionPosition(1, 2))!!.target)
             assertEquals(SessionPosition(1, 2), session.position)
-            assertEquals("60", vm.uiState.value.input.weightKg)
+            // 목표 무게가 같은 다음 세트는 방금 끝낸 무게를 이어받는다(S15P31E101-676 결정 1)
+            assertEquals("62.5", vm.uiState.value.input.weightKg)
             assertEquals(1, sessions.updates.size)
 
             vm.onCompleteSet(SessionPosition(1, 2))
@@ -1226,9 +1228,9 @@ class WorkoutSessionViewModelTest {
             )
         }
 
-    /** T10. 이전 기록은 표시만 한다. 입력 처음 값과 목표는 그대로다 */
+    /** T10(S15P31E101-676 플랜 6장에서 기대값 변경). 이전 기록은 입력 처음 값을 채우고 목표는 그대로다 */
     @Test
-    fun previous_doesNotChangeTargetOrInput() =
+    fun previous_fillsInputButKeepsTarget() =
         runTest {
             val active = sessionWithBench()
             val sessions =
@@ -1239,7 +1241,7 @@ class WorkoutSessionViewModelTest {
             val vm = viewModel(sessions)
             advanceUntilIdle()
 
-            assertEquals(SetInput(weightKg = "60", reps = "8"), vm.uiState.value.input)
+            assertEquals(SetInput(weightKg = "57.5", reps = "8"), vm.uiState.value.input)
             assertEquals(active, vm.uiState.value.session)
             assertTrue(sessions.updates.isEmpty())
         }
@@ -2061,6 +2063,12 @@ class WorkoutSessionViewModelTest {
             val vm = viewModel(sessions, resume = true)
             advanceUntilIdle()
 
+            // 입력 처음 값이 지난 기록이라 처음엔 "같아요"다(S15P31E101-676 결정 2)
+            assertTrue(
+                vm.uiState.value.previousDiff!!
+                    .same,
+            )
+            vm.onInputChanged(InputField.WEIGHT, "60")
             assertEquals(RecordDiff(weightKg = BigDecimal("2.5")), vm.uiState.value.previousDiff)
             vm.onInputChanged(InputField.WEIGHT, "57.5")
             assertTrue(
@@ -2071,6 +2079,212 @@ class WorkoutSessionViewModelTest {
             assertEquals(RecordDiff(reps = -1), vm.uiState.value.previousDiff)
             vm.onInputChanged(InputField.REPS, "0")
             assertNull(vm.uiState.value.previousDiff)
+        }
+
+    /** 플랜 S15P31E101-676 T1. 같은 종목에서 다른 세트를 고르면 휠의 무게를 이어받고 횟수는 그 세트의 처음 값이다 */
+    @Test
+    fun selectSet_carriesWeight() =
+        runTest {
+            val vm = startBench(weightTarget(1, "20", 10), weightTarget(2, "20", 10), weightTarget(3, "20", 12))
+
+            vm.onInputChanged(InputField.WEIGHT, "25")
+            vm.onInputChanged(InputField.REPS, "6")
+            vm.onSetSelected(SessionPosition(1, 3))
+
+            assertEquals(SessionPosition(1, 3), vm.uiState.value.position)
+            assertEquals(SetInput("25", "12"), vm.uiState.value.input)
+        }
+
+    /** 플랜 S15P31E101-676 T8(기기 확인 뒤 추가). 휠을 건드리지 않고 세트를 옮기면 새 세트의 지난 기록을 덮지 않는다 */
+    @Test
+    fun selectSet_untouchedKeepsOwnPrevious() =
+        runTest {
+            val base = sessionWithBench()
+            val bench = base.performedExercises[0]
+            val third = SessionSet(3, 3, values("60", 8), null, SetStatus.PENDING, null)
+            val start = base.startExercises[0]
+            val active =
+                base.copy(
+                    startExercises =
+                        listOf(start.copy(sets = start.sets + third.copy(originStartSetNo = null))) + base.startExercises.drop(1),
+                    performedExercises = listOf(bench.copy(sets = bench.sets + third)) + base.performedExercises.drop(1),
+                )
+            val before = previousBench(SetStatus.COMPLETED, SetStatus.COMPLETED, SetStatus.COMPLETED)
+            val previous =
+                before.copy(
+                    sets =
+                        before.sets.mapIndexed { i, set ->
+                            if (i ==
+                                2
+                            ) {
+                                set.copy(actual = values("22.5", 8))
+                            } else {
+                                set
+                            }
+                        },
+                )
+            val vm = viewModel(FakeWorkoutSessionRepository(active = active).apply { this.previous = mapOf(42L to previous) })
+            advanceUntilIdle()
+            assertEquals(SetInput(weightKg = "57.5", reps = "8"), vm.uiState.value.input)
+
+            vm.onSetSelected(SessionPosition(1, 3))
+
+            assertEquals(SetInput(weightKg = "22.5", reps = "8"), vm.uiState.value.input)
+        }
+
+    /** 리뷰 F1. 운동 중에 더한 세트는 고른 값을 그대로 쓰고 지난 기록의 같은 번호 세트로 덮지 않는다 */
+    @Test
+    fun addedSet_keepsCopiedValueOverPrevious() =
+        runTest {
+            val previous = previousBench(SetStatus.COMPLETED, SetStatus.COMPLETED, SetStatus.COMPLETED)
+            val vm = viewModel(FakeWorkoutSessionRepository(active = sessionWithBench()).apply { this.previous = mapOf(42L to previous) })
+            advanceUntilIdle()
+
+            vm.onInputChanged(InputField.WEIGHT, "70")
+            vm.onAddSet(1)
+            vm.onSetSelected(SessionPosition(1, 3))
+
+            assertEquals("70", vm.uiState.value.input.weightKg)
+        }
+
+    /** 플랜 S15P31E101-676 T2. 세트를 끝내면 다음 세트가 방금 끝낸 무게를 이어받는다(목표 0kg 추천 루틴) */
+    @Test
+    fun completeSet_carriesWeightToNextSet() =
+        runTest {
+            val vm = startBench(weightTarget(1, "0", 10), weightTarget(2, "0", 10), weightTarget(3, "0", 10))
+
+            vm.onInputChanged(InputField.WEIGHT, "40")
+            vm.onCompleteSet(SessionPosition(1, 1))
+
+            assertEquals(SessionPosition(1, 2), vm.uiState.value.position)
+            assertEquals(SetInput("40", "10"), vm.uiState.value.input)
+        }
+
+    /** 플랜 S15P31E101-676 T10(기기 확인 뒤 추가). 바꾼 무게로 끝내면 남은 세트의 이번 운동 목표도 그 무게가 되어 화면을 다시 열어도 유지된다 */
+    @Test
+    fun completeSet_spreadsWeightAndSurvivesReopen() =
+        runTest {
+            val vm = startBench(weightTarget(1, "0", 10), weightTarget(2, "0", 10), weightTarget(3, "0", 10))
+
+            vm.onInputChanged(InputField.WEIGHT, "7.5")
+            vm.onCompleteSet(SessionPosition(1, 1))
+
+            val session = vm.uiState.value.session!!
+            assertEquals(
+                listOf("0", "7.5", "7.5"),
+                session.performedExercises[0].sets.map {
+                    it.target.weightKg
+                        ?.stripTrailingZeros()
+                        ?.toPlainString()
+                },
+            )
+            val reopened = viewModel(FakeWorkoutSessionRepository(active = session))
+            advanceUntilIdle()
+            assertEquals("7.5", reopened.uiState.value.input.weightKg)
+        }
+
+    /** 플랜 S15P31E101-676 T3. 목표 무게가 앞 세트와 다른 세트는 이어받지 않고 그 세트의 처음 값이다 */
+    @Test
+    fun completeSet_differentTargetWeightNotCarried() =
+        runTest {
+            val vm = startBench(weightTarget(1, "80", 5), weightTarget(2, "80", 5), weightTarget(3, "82.5", 5))
+
+            vm.onCompleteSet(SessionPosition(1, 1))
+            vm.onInputChanged(InputField.WEIGHT, "85")
+            vm.onCompleteSet(SessionPosition(1, 2))
+
+            assertEquals(SessionPosition(1, 3), vm.uiState.value.position)
+            assertEquals(SetInput("82.5", "5"), vm.uiState.value.input)
+        }
+
+    /** 플랜 S15P31E101-676 T4. 종목의 마지막 세트를 끝내 다른 종목으로 넘어가면 이어받지 않는다 */
+    @Test
+    fun completeSet_otherExerciseNotCarried() =
+        runTest {
+            val routine =
+                Routine(
+                    8,
+                    "두 종목",
+                    listOf(
+                        RoutineExercise(1, 42, 1, 0, RecordType.WEIGHT_REPS, WeightType.EXTERNAL, listOf(weightTarget(1, "40", 8))),
+                        RoutineExercise(2, 42, 2, 0, RecordType.WEIGHT_REPS, WeightType.EXTERNAL, listOf(weightTarget(1, "40", 8))),
+                    ),
+                )
+            val vm = viewModel(FakeWorkoutSessionRepository(), routines = listOf(routine), routineId = 8)
+            advanceUntilIdle()
+
+            vm.onInputChanged(InputField.WEIGHT, "50")
+            vm.onCompleteSet(SessionPosition(1, 1))
+
+            assertEquals(SessionPosition(2, 1), vm.uiState.value.position)
+            assertEquals(SetInput("40", "8"), vm.uiState.value.input)
+        }
+
+    /** 플랜 S15P31E101-676 T5. 지난번 같은 세트 번호의 완료 기록이 입력 처음 값이고 세션 목표는 그대로다 */
+    @Test
+    fun previous_fillsInitialInputOnStart() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository().apply { previous = mapOf(42L to previousBench2250()) }
+            val vm = startBench(weightTarget(1, "20", 10), sessions = sessions)
+
+            assertEquals(SetInput("22.5", "8"), vm.uiState.value.input)
+            assertEquals(
+                values("20", 10),
+                vm.uiState.value.currentSet!!
+                    .target,
+            )
+            assertEquals(
+                values("20", 10),
+                sessions.started
+                    .single()
+                    .performedExercises[0]
+                    .sets[0]
+                    .target,
+            )
+        }
+
+    /** 플랜 S15P31E101-676 T6. 지난 기록이 늦게 오면 건드리지 않은 입력만 채운다 */
+    @Test
+    fun previous_lateArrivalKeepsTouchedInput() =
+        runTest {
+            val touchedGate = CompletableDeferred<Unit>()
+            val untouchedGate = CompletableDeferred<Unit>()
+            val touched = startBench(weightTarget(1, "20", 10), sessions = gatedPrevious(touchedGate))
+            val untouched = startBench(weightTarget(1, "20", 10), sessions = gatedPrevious(untouchedGate))
+            assertEquals(SetInput("20", "10"), untouched.uiState.value.input)
+
+            touched.onInputChanged(InputField.WEIGHT, "30")
+            touchedGate.complete(Unit)
+            untouchedGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(SetInput("30", "10"), touched.uiState.value.input)
+            assertEquals(SetInput("22.5", "8"), untouched.uiState.value.input)
+        }
+
+    /** 벤치 한 종목 루틴으로 운동을 시작한다(S15P31E101-676) */
+    private fun TestScope.startBench(
+        vararg targets: SetTarget,
+        sessions: FakeWorkoutSessionRepository = FakeWorkoutSessionRepository(),
+    ): WorkoutSessionViewModel {
+        val routine =
+            Routine(9, "벤치", listOf(RoutineExercise(1, 42, 1, 0, RecordType.WEIGHT_REPS, WeightType.EXTERNAL, targets.toList())))
+        val vm = viewModel(sessions, routines = listOf(routine), routineId = 9)
+        advanceUntilIdle()
+        return vm
+    }
+
+    /** 지난 세션의 벤치 1세트를 22.5kg × 8회로 끝낸 기록 */
+    private fun previousBench2250(): SessionExercise {
+        val before = previousBench(SetStatus.COMPLETED)
+        return before.copy(sets = listOf(before.sets[0].copy(actual = values("22.5", 8))))
+    }
+
+    /** [gate]가 완료될 때까지 지난 기록(22.5kg × 8회) 응답을 보류하는 저장소 */
+    private fun gatedPrevious(gate: CompletableDeferred<Unit>) =
+        FakeWorkoutSessionRepository().apply {
+            previous = mapOf(42L to previousBench2250())
+            previousGate = gate
         }
 
     /** 지난 세션의 벤치. 세트마다 [statuses] 상태이고, 완료 세트의 실제값은 57.5kg × 8회다 */

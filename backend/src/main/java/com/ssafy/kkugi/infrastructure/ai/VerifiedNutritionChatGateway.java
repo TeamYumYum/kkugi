@@ -1,7 +1,9 @@
 package com.ssafy.kkugi.infrastructure.ai;
 
 import com.ssafy.kkugi.domain.coaching.application.NutritionChatGateway;
+import com.ssafy.kkugi.domain.coaching.application.PersonalChatContextService;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import org.springframework.stereotype.Component;
@@ -10,26 +12,45 @@ import org.springframework.stereotype.Component;
 public final class VerifiedNutritionChatGateway implements NutritionChatGateway {
     private final VerifiedChatClient client;
 
-    public VerifiedNutritionChatGateway(VerifiedChatClient client) {
+    private final PersonalChatContextService contexts;
+
+    public VerifiedNutritionChatGateway(
+            VerifiedChatClient client, PersonalChatContextService contexts) {
+        this.contexts = contexts;
         this.client = client;
     }
 
     @Override
     public Call relay(String question, Sink sink) {
-        var upstream =
-                client.relay(
-                        question,
-                        new VerifiedChatClient.Sink() {
-                            @Override
-                            public void write(byte[] frame) throws IOException {
-                                sink.write(frame);
-                            }
+        return adapt(client.relay(question, adapt(sink)));
+    }
 
-                            @Override
-                            public void abort() {
-                                sink.abort();
-                            }
-                        });
+    @Override
+    public Call relayPersonal(long memberId, String question, String previousQuestion, Sink sink) {
+        return adapt(
+                client.relayPersonal(
+                        question,
+                        previousQuestion,
+                        route -> contexts.summarize(memberId, route),
+                        adapt(sink),
+                        Duration.ofSeconds(120)));
+    }
+
+    private static VerifiedChatClient.Sink adapt(Sink sink) {
+        return new VerifiedChatClient.Sink() {
+            @Override
+            public void write(byte[] frame) throws IOException {
+                sink.write(frame);
+            }
+
+            @Override
+            public void abort() {
+                sink.abort();
+            }
+        };
+    }
+
+    private static Call adapt(VerifiedChatClient.Call upstream) {
         var result = new CompletableFuture<Void>();
         upstream.completion()
                 .whenComplete(

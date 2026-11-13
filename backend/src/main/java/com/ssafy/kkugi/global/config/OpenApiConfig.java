@@ -79,6 +79,19 @@ public class OpenApiConfig {
                 .description(property.getDescription());
     }
 
+    /** v2 질문의 선언된 필드만 허용한다. 3.1의 propertyNames는 Kotlin 생성기가 DTO를 Map으로 해석하지 않는다. */
+    @Bean
+    public OpenApiCustomizer personalChatRequestProperties() {
+        return openApi -> {
+            var request = openApi.getComponents().getSchemas().get("PersonalChatRequest");
+            if (request != null) {
+                var names = new io.swagger.v3.oas.models.media.StringSchema();
+                names.setEnum(List.of("question", "previousQuestion"));
+                request.setPropertyNames(names);
+            }
+        };
+    }
+
     private static boolean isNullable(Schema<?> property) {
         return "null".equals(property.getType())
                 || (property.getTypes() != null && property.getTypes().contains("null"))

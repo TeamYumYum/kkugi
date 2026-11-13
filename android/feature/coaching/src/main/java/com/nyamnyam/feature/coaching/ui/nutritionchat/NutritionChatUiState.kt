@@ -1,13 +1,13 @@
 package com.nyamnyam.feature.coaching.ui.nutritionchat
 
-import com.nyamnyam.feature.coaching.data.model.ChatClaim
+import com.nyamnyam.feature.coaching.data.model.ChatAnswer
 
 enum class ChatReplyState { Generating, Completed, Stopped, Failed }
 
 data class ChatTurn(
     val id: Long,
     val question: String,
-    val claims: List<ChatClaim> = emptyList(),
+    val answer: ChatAnswer? = null,
     val clarification: String = "",
     val state: ChatReplyState = ChatReplyState.Generating,
     val notice: String = "",

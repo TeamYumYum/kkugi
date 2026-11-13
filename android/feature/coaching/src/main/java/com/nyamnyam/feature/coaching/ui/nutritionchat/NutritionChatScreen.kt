@@ -47,7 +47,7 @@ fun NutritionChatScreen(
     modifier: Modifier = Modifier,
 ) {
     val list = rememberLazyListState()
-    LaunchedEffect(uiState.turns.size) {
+    LaunchedEffect(uiState.turns.lastOrNull()?.id) {
         if (uiState.turns.isNotEmpty()) list.animateScrollToItem(uiState.turns.size)
     }
     Column(
@@ -67,8 +67,8 @@ fun NutritionChatScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small)) {
                     GCharacter("f-smile", Modifier.size(44.dp), contentDescription = null)
                     Column {
-                        GText("영양에 대해 물어보세요", style = GTheme.typography.section)
-                        GText("영양표와 먹은 양을 함께 적어 주세요.", color = GTheme.colors.muted)
+                        GText("식단과 운동에 대해 물어보세요", style = GTheme.typography.section)
+                        GText("오늘의 기록이나 지난주 기록을 함께 살펴볼 수 있어요.", color = GTheme.colors.muted)
                     }
                 }
                 GText("이 화면을 닫으면 대화가 사라져요.", style = GTheme.typography.caption, color = GTheme.colors.muted)
@@ -86,9 +86,9 @@ fun NutritionChatScreen(
                     )
                     GCard(Modifier.fillMaxWidth()) {
                         GText("꾸기", style = GTheme.typography.label, color = GTheme.colors.primaryInk)
-                        turn.claims.forEach { claim ->
-                            GText(claim.text)
-                            claim.citations.forEach { Citation(it) }
+                        turn.answer?.let { answer ->
+                            GText(answer.text)
+                            if (answer.citations.isNotEmpty()) Citations(answer.citations)
                         }
                         if (turn.clarification.isNotBlank()) GText(turn.clarification)
                         if (turn.state == ChatReplyState.Generating) {
@@ -117,8 +117,8 @@ fun NutritionChatScreen(
             GTextField(
                 uiState.draft,
                 onDraftChanged,
-                "영양 질문",
-                placeholder = "영양에 대해 물어보세요",
+                "코칭 질문",
+                placeholder = "식단과 운동에 대해 물어보세요",
                 labelVisible = false,
                 enabled = !uiState.isSending,
                 suffix = "$length/1,000",
@@ -135,22 +135,27 @@ fun NutritionChatScreen(
 }
 
 @Composable
+private fun Citations(citations: List<ChatCitation>) {
+    var expanded by remember(citations) { mutableStateOf(false) }
+    val label = if (expanded) "출처 접기" else "출처 보기"
+    TextButton({ expanded = !expanded }) {
+        GText("$label · ${citations.size}개", color = GTheme.colors.primaryInk, style = GTheme.typography.caption)
+    }
+    if (expanded) citations.forEach { Citation(it) }
+}
+
+@Composable
 private fun Citation(citation: ChatCitation) {
-    var expanded by remember(citation) { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     var failedToOpen by remember(citation) { mutableStateOf(false) }
-    TextButton({
-        expanded = !expanded
-    }) { GText("근거 보기 · ${citation.title}", color = GTheme.colors.primaryInk, style = GTheme.typography.caption) }
-    if (expanded) {
-        GText(citation.quote, style = GTheme.typography.caption)
-        val safeUrl =
-            runCatching { URI(citation.sourceUrl) }.getOrNull()?.let { it.scheme in setOf("https", "http") && it.host != null } == true
-        if (safeUrl) {
-            TextButton({
-                failedToOpen = runCatching { uriHandler.openUri(citation.sourceUrl) }.isFailure
-            }) { GText("출처 원문 열기", color = GTheme.colors.primaryInk) }
-        }
-        if (failedToOpen) GText("출처를 열지 못했어요.", color = GTheme.colors.muted)
+    GText(citation.title, style = GTheme.typography.label)
+    GText(citation.quote, style = GTheme.typography.caption)
+    val safeUrl =
+        runCatching { URI(citation.sourceUrl) }.getOrNull()?.let { it.scheme in setOf("https", "http") && it.host != null } == true
+    if (safeUrl) {
+        TextButton({
+            failedToOpen = runCatching { uriHandler.openUri(citation.sourceUrl) }.isFailure
+        }) { GText("출처 원문 열기", color = GTheme.colors.primaryInk) }
     }
+    if (failedToOpen) GText("출처를 열지 못했어요.", color = GTheme.colors.muted)
 }

@@ -15,10 +15,10 @@ class NutritionChatReaderTest {
         "title":"자료","sourceUrl":"https://example.org","quote":"원문"}
         """.trimIndent().replace("\n", "")
 
-    private fun claim(
+    private fun answer(
         seq: Int = 1,
         id: String = "id",
-    ) = "event: claim\ndata: {\"messageId\":\"$id\",\"seq\":$seq,\"text\":\"검증한 설명\",\"citations\":[$citation]}\n\n"
+    ) = "event: answer\ndata: {\"messageId\":\"$id\",\"seq\":$seq,\"text\":\"검증한 설명\",\"citations\":[$citation]}\n\n"
 
     private fun done(count: Int = 1) =
         "event: done\ndata: {\"messageId\":\"id\",\"status\":\"answered\",\"claimCount\":$count,\"clarification\":\"\",\"pipelineVersion\":\"v1\"}\n\n"
@@ -26,7 +26,7 @@ class NutritionChatReaderTest {
     private fun reader(value: String) = NutritionChatReader(ByteArrayInputStream(value.toByteArray()))
 
     @Test fun koreanByteBoundariesAndTerminal() {
-        val bytes = (claim() + done()).toByteArray()
+        val bytes = (answer() + done()).toByteArray()
         val fragmented =
             object : InputStream() {
                 var pos = 0
@@ -37,6 +37,16 @@ class NutritionChatReaderTest {
         assertEquals("검증한 설명", reader.next()!!.data.text)
         assertEquals("done", reader.next()!!.event)
         assertNull(reader.next())
+    }
+
+    @Test fun zeroAndMultipleCitations() {
+        for (entries in listOf("", citation, "$citation,$citation,$citation")) {
+            val r = reader(answer().replace("[$citation]", "[$entries]") + done())
+            assertEquals("answer", r.next()!!.event)
+            assertEquals("done", r.next()!!.event)
+        }
+        val four = List(4) { citation }.joinToString(",")
+        assertThrows(IOException::class.java) { reader(answer().replace("[$citation]", "[$four]")).next() }
     }
 
     @Test fun clarificationAndError() {
@@ -50,7 +60,15 @@ class NutritionChatReaderTest {
     }
 
     @Test fun sequenceIdentityEarlyEofAndTrailingDataFail() {
-        for (raw in listOf(claim(2), claim() + claim(2, "other"), claim(), claim() + done(2), claim() + done() + done())) {
+        for (raw in listOf(
+            answer() + answer(),
+            answer().replace("event: answer", "event: claim"),
+            answer(2),
+            answer() + answer(2, "other"),
+            answer(),
+            answer() + done(2),
+            answer() + done() + done(),
+        )) {
             val r = reader(raw)
             assertThrows(IOException::class.java) { while (r.next() != null) Unit }
         }

@@ -106,31 +106,3 @@ internal fun equipmentText(equipment: Equipment): String =
             Equipment.BODYWEIGHT -> R.string.exercise_equipment_bodyweight
         },
     )
-
-/** 시간 칸의 숫자 자리. 뒤의 두 자리가 초, 앞이 분이다("130" → 1분 30초). 휴대폰 숫자 자판으로 분:초를 적게 한다 */
-internal fun secondsToDigits(seconds: String): String {
-    val value = seconds.trim().toIntOrNull() ?: return ""
-    if (value <= 0) return ""
-    val minutes = value / SECONDS_PER_MINUTE
-    val rest = value % SECONDS_PER_MINUTE
-    return if (minutes == 0) rest.toString() else "$minutes${rest.toString().padStart(2, '0')}"
-}
-
-/** [secondsToDigits]의 반대. 비어 있으면 빈 문자열이다 */
-internal fun digitsToSeconds(digits: String): String {
-    if (digits.isEmpty()) return ""
-    val number = digits.toLongOrNull() ?: return digits
-    val minutes = number / DIGITS_MINUTE
-    val rest = number % DIGITS_MINUTE
-    return (minutes * SECONDS_PER_MINUTE + rest).toString()
-}
-
-/** "0:45", "1:30", "25:00". [digits]는 [secondsToDigits]의 숫자 자리다 */
-internal fun digitsToClock(digits: String): String =
-    when {
-        digits.isEmpty() -> ""
-        digits.length <= 2 -> "0:" + digits.padStart(2, '0')
-        else -> digits.dropLast(2) + ":" + digits.takeLast(2)
-    }
-
-private const val DIGITS_MINUTE = 100L

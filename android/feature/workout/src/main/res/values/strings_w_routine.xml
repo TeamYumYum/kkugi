@@ -99,6 +99,15 @@
     <string name="w_routine_reps_description">%1$d세트 횟수, 회</string>
     <string name="w_routine_duration_description">%1$d세트 시간, 분과 초</string>
     <string name="w_routine_remove_exercise">종목 빼기</string>
+    <!-- W21 무게·시간 휠 시트(S15P31E101-677) -->
+    <string name="w_routine_weight_sheet_title">%1$d세트 %2$s</string>
+    <string name="w_routine_duration_sheet_title">%1$d세트 시간</string>
+    <string name="w_routine_minute_unit">분</string>
+    <string name="w_routine_second_unit">초</string>
+    <string name="w_routine_quick_minutes">%1$d분</string>
+    <string name="w_routine_weight_wheel_error">0부터 500kg까지, 소수 둘째 자리까지 적을 수 있어요.</string>
+    <string name="w_routine_duration_zero">1초 이상으로 정해 주세요.</string>
+    <string name="w_routine_blank_weight_notice">무게를 비운 세트는 0kg으로 저장돼요.</string>
 
     <!-- W4 운동 찾기 -->
     <string name="w_routine_exercise_row">%1$s · %2$s</string>

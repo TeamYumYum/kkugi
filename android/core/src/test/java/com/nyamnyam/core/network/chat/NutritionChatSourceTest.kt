@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -75,7 +76,7 @@ class NutritionChatSourceTest {
                         ),
                 )
                 val source = NutritionChatSource(OkHttpClient(), server.url("/").toString())
-                val frames = source.ask("영양 질문").toList()
+                val frames = source.ask("영양 질문", "직전 질문").toList()
                 assertEquals(
                     "out_of_scope",
                     frames
@@ -85,9 +86,13 @@ class NutritionChatSourceTest {
                 )
                 val request = server.takeRequest()
                 assertEquals("POST", request.method)
-                assertEquals("/api/v1/coaching/chat/stream", request.path)
+                assertEquals("/api/v2/coaching/chat/stream", request.path)
                 assertEquals("text/event-stream", request.getHeader("Accept"))
-                assertTrue(request.body.readUtf8().contains("영양 질문"))
+                val body = Json.parseToJsonElement(request.body.readUtf8())
+                assertEquals(
+                    Json.parseToJsonElement("""{"question":"영양 질문","previousQuestion":"직전 질문"}"""),
+                    body,
+                )
             }
         }
 

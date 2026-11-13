@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -188,6 +189,62 @@ class RoutineEditorScreenTest {
         composeRule.onNodeWithText("완료").assertDoesNotExist()
     }
 
+    /** 플랜 S15P31E101-677 T7. 시간 칸을 누르면 분·초 휠 시트가 열리고 "20분"을 골라 적용하면 1,200초가 들어간다 */
+    @Test
+    fun durationSheetQuickPicks() {
+        val changes = mutableListOf<List<Any>>()
+        val plank = RoutineExerciseDraft(52, 7, RecordType.DURATION, WeightType.NONE, "60", listOf(SetTargetDraft(durationSeconds = "45")))
+        setEditor(
+            state(routineId = 5, exercises = listOf(plank)).copy(openedExerciseIndex = 0),
+            onTargetChanged = { e, s, f, v -> changes += listOf(e, s, f, v) },
+        )
+
+        composeRule.onNodeWithText("0:45").assertExists()
+        composeRule.onNodeWithContentDescription("1세트 시간, 분과 초").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithText("1세트 시간").assertExists()
+        composeRule.onNodeWithText("20분").performClick()
+        composeRule.onNodeWithText("적용").performClick()
+
+        assertEquals(listOf(listOf(0, 0, DraftField.DURATION, "1200")), changes)
+    }
+
+    /** 리뷰 F1. 0분 0초는 적용할 수 없고 이유를 보인다(D27 1초 이상) */
+    @Test
+    fun durationSheetBlocksZero() {
+        val changes = mutableListOf<List<Any>>()
+        val plank = RoutineExerciseDraft(52, 7, RecordType.DURATION, WeightType.NONE, "60", listOf(SetTargetDraft(durationSeconds = "")))
+        setEditor(
+            state(routineId = 5, exercises = listOf(plank)).copy(openedExerciseIndex = 0),
+            onTargetChanged = { e, s, f, v -> changes += listOf(e, s, f, v) },
+        )
+
+        composeRule.onNodeWithContentDescription("1세트 시간, 분과 초").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithText("1초 이상으로 정해 주세요.").assertExists()
+        composeRule.onNodeWithText("적용").assertIsNotEnabled()
+        composeRule.onNodeWithText("10분").performClick()
+        composeRule.onNodeWithText("1초 이상으로 정해 주세요.").assertDoesNotExist()
+        composeRule.onNodeWithText("적용").performClick()
+
+        assertEquals(listOf(listOf(0, 0, DraftField.DURATION, "600")), changes)
+    }
+
+    /** 플랜 S15P31E101-677 T8. 무게를 비운 세트가 있으면 0kg으로 저장된다고 알린다 */
+    @Test
+    fun blankWeightShowsZeroNotice() {
+        val blank = RoutineExerciseDraft(51, 42, RecordType.WEIGHT_REPS, WeightType.EXTERNAL, "90", listOf(SetTargetDraft("", "10")))
+        setEditor(state(routineId = 5, exercises = listOf(blank)).copy(openedExerciseIndex = 0))
+
+        composeRule.onNodeWithText("무게를 비운 세트는 0kg으로 저장돼요.").assertExists()
+    }
+
+    /** 무게를 모두 적었으면 안내가 없다 */
+    @Test
+    fun filledWeightHasNoZeroNotice() {
+        setEditor(state(routineId = 5).copy(openedExerciseIndex = 0))
+
+        composeRule.onNodeWithText("무게를 비운 세트는 0kg으로 저장돼요.").assertDoesNotExist()
+    }
+
     private fun assertWeightUnit(
         weightType: WeightType,
         unit: String,
@@ -206,6 +263,7 @@ class RoutineEditorScreenTest {
         onOpenExercise: (Int) -> Unit = {},
         isOnline: Boolean = true,
         onBack: () -> Unit = {},
+        onTargetChanged: (Int, Int, DraftField, String) -> Unit = { _, _, _, _ -> },
     ) {
         composeRule.setContent {
             GTheme {
@@ -214,7 +272,7 @@ class RoutineEditorScreenTest {
                     onBack = onBack,
                     onNameChanged = {},
                     onRestChanged = { _, _ -> },
-                    onTargetChanged = { _, _, _, _ -> },
+                    onTargetChanged = onTargetChanged,
                     onAddSet = {},
                     onCopySet = { _, _ -> },
                     onRemoveSet = { _, _ -> },

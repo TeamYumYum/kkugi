@@ -59,13 +59,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -374,6 +370,13 @@ private fun SetTable(
     if (messages.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { messages.forEach { ErrorLine(it) } }
     }
+    if (exercise.recordType == RecordType.WEIGHT_REPS && exercise.targets.any { it.weightKg.isBlank() }) {
+        GText(
+            stringResource(R.string.w_routine_blank_weight_notice),
+            style = t4Style().copy(fontSize = 12.sp),
+            color = colors.muted,
+        )
+    }
 }
 
 @Composable
@@ -404,6 +407,8 @@ private fun SetRow(
     val colors = GTheme.colors
     val line = colors.line
     val setNo = setIndex + 1
+    var wheel by rememberSaveable { mutableStateOf<DraftField?>(null) }
+    val weightName = stringResource(weightHeader(exercise.weightType))
     Row(
         Modifier
             .fillMaxWidth()
@@ -424,20 +429,15 @@ private fun SetRow(
         val change = { field: DraftField -> { value: String -> actions.onTargetChanged(exerciseIndex, setIndex, field, value) } }
         when (exercise.recordType) {
             RecordType.WEIGHT_REPS -> {
-                TargetBox(
-                    value = target.weightKg,
+                PickerBox(
+                    text = target.weightKg.trim().ifEmpty { null },
+                    placeholder = "0",
                     unit = stringResource(R.string.routine_weight_unit),
                     width = 72.dp,
-                    keyboardType = KeyboardType.Decimal,
                     enabled = editable,
                     isError = uiState.error(DraftField.WEIGHT, exerciseIndex, setIndex),
-                    description =
-                        stringResource(
-                            R.string.w_routine_weight_description,
-                            setNo,
-                            stringResource(weightHeader(exercise.weightType)),
-                        ),
-                    onValueChange = change(DraftField.WEIGHT),
+                    description = stringResource(R.string.w_routine_weight_description, setNo, weightName),
+                    onClick = { wheel = DraftField.WEIGHT },
                 )
                 GText(
                     "×",
@@ -469,12 +469,15 @@ private fun SetRow(
                     onValueChange = change(DraftField.REPS),
                 )
             RecordType.DURATION ->
-                DurationBox(
-                    seconds = target.durationSeconds,
+                PickerBox(
+                    text = clockText(target.durationSeconds),
+                    placeholder = "0:00",
+                    unit = "",
+                    width = 72.dp,
                     enabled = editable,
                     isError = uiState.error(DraftField.DURATION, exerciseIndex, setIndex),
                     description = stringResource(R.string.w_routine_duration_description, setNo),
-                    onSecondsChange = change(DraftField.DURATION),
+                    onClick = { wheel = DraftField.DURATION },
                 )
         }
         Spacer(Modifier.weight(1f))
@@ -486,6 +489,24 @@ private fun SetRow(
             tint = colors.primaryInk,
             enabled = editable,
         )
+    }
+    val change = { field: DraftField -> { value: String -> actions.onTargetChanged(exerciseIndex, setIndex, field, value) } }
+    when (wheel) {
+        DraftField.WEIGHT ->
+            WeightWheelSheet(
+                title = stringResource(R.string.w_routine_weight_sheet_title, setNo, weightName),
+                current = target.weightKg,
+                onApply = change(DraftField.WEIGHT),
+                onDismiss = { wheel = null },
+            )
+        DraftField.DURATION ->
+            DurationWheelSheet(
+                title = stringResource(R.string.w_routine_duration_sheet_title, setNo),
+                current = target.durationSeconds,
+                onApply = change(DraftField.DURATION),
+                onDismiss = { wheel = null },
+            )
+        else -> Unit
     }
 }
 
@@ -500,8 +521,6 @@ private fun TargetBox(
     isError: Boolean,
     description: String,
     onValueChange: (String) -> Unit,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
-    placeholder: String? = null,
 ) {
     val colors = GTheme.colors
     val interaction = remember { MutableInteractionSource() }
@@ -520,11 +539,10 @@ private fun TargetBox(
     // 값과 단위를 함께 가운데 두려고 입력칸 폭을 보이는 글자 폭에 맞춘다
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val shown = visualTransformation.filter(AnnotatedString(value.ifEmpty { placeholder.orEmpty() })).text
     val textWidth =
         with(density) {
             measurer
-                .measure(shown, style)
+                .measure(value, style)
                 .size.width
                 .toDp()
         } + 2.dp
@@ -536,7 +554,6 @@ private fun TargetBox(
         singleLine = true,
         textStyle = style,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
-        visualTransformation = visualTransformation,
         interactionSource = interaction,
         cursorBrush = SolidColor(colors.primaryInk),
         decorationBox = { inner ->
@@ -551,78 +568,12 @@ private fun TargetBox(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.width(textWidth), contentAlignment = Alignment.Center) {
-                    if (value.isEmpty() && placeholder != null) GText(placeholder, style = style, color = colors.disabled)
                     inner()
                 }
                 if (unit.isNotEmpty()) GText(unit, Modifier.padding(start = 2.dp), style = t4Style(), color = colors.muted)
             }
         },
     )
-}
-
-/**
- * 시간 칸. 숫자 자판으로 적은 숫자를 뒤에서부터 초 두 자리, 앞을 분으로 읽어 "0:45"처럼 보인다(W21-3 "분:초로 적어요").
- * 초안에는 초로 넘긴다
- */
-@Composable
-private fun DurationBox(
-    seconds: String,
-    enabled: Boolean,
-    isError: Boolean,
-    description: String,
-    onSecondsChange: (String) -> Unit,
-) {
-    var digits by remember { mutableStateOf(secondsToDigits(seconds)) }
-    LaunchedEffect(seconds) {
-        if (digitsToSeconds(digits) != seconds.trim()) digits = secondsToDigits(seconds)
-    }
-    TargetBox(
-        value = digits,
-        unit = "",
-        width = 72.dp,
-        keyboardType = KeyboardType.Number,
-        enabled = enabled,
-        isError = isError,
-        description = description,
-        onValueChange = { typed ->
-            val next = typed.filter { it.isDigit() }.trimStart('0').take(MAX_DURATION_DIGITS)
-            digits = next
-            onSecondsChange(digitsToSeconds(next))
-        },
-        visualTransformation = ClockTransformation,
-        placeholder = "0:00",
-    )
-}
-
-private const val MAX_DURATION_DIGITS = 6
-
-/** 숫자 자리를 "분:초"로 보이게 한다. 커서는 같은 숫자 뒤에 놓인다 */
-private object ClockTransformation : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        val digits = text.text
-        val shown = digitsToClock(digits)
-        val n = digits.length
-        val prefix = shown.length - n
-        val mapping =
-            object : OffsetMapping {
-                override fun originalToTransformed(offset: Int): Int =
-                    when {
-                        n == 0 -> 0
-                        n <= 2 -> offset + prefix
-                        offset <= n - 2 -> offset
-                        else -> offset + 1
-                    }
-
-                override fun transformedToOriginal(offset: Int): Int =
-                    when {
-                        n == 0 -> 0
-                        n <= 2 -> (offset - prefix).coerceIn(0, n)
-                        offset <= n - 2 -> offset
-                        else -> (offset - 1).coerceIn(0, n)
-                    }
-            }
-        return TransformedText(AnnotatedString(shown), mapping)
-    }
 }
 
 /** 휴식 고르기. 15초 간격 휠이고 지금 값이 간격 밖이면 그 값도 넣는다. 이 종목에만 적용된다(D53) */

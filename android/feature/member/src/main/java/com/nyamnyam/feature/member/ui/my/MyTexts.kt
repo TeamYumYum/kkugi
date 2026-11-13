@@ -84,9 +84,6 @@ internal object MyTexts {
     const val AGE = "나이"
     const val ACTIVITY = "활동량"
 
-    /** Coaching의 영양 채팅 입구(S15P31E101-623) */
-    const val ASK_KKUGI = "꾸기에게 묻기"
-
     /** 뱃지 자리를 :app이 꽂지 않았을 때의 줄 */
     const val BADGES = "뱃지 모음"
     const val NOTIFICATION_SETTINGS = "알림 설정"

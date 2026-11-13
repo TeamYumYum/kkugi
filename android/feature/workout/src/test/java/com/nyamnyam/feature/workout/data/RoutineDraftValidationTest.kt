@@ -12,6 +12,7 @@ import com.nyamnyam.feature.workout.data.model.validate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.math.BigDecimal
 
 /** 플랜 S15P31E101-114의 T11·T12. 폰이 서버와 같은 예시(D27, -113 승인 Q4)로 편집 입력을 즉시 검증하는지 본다 */
 class RoutineDraftValidationTest {
@@ -26,7 +27,6 @@ class RoutineDraftValidationTest {
                 weightDraft(weight = "-0.01") to DraftError(DraftField.WEIGHT, 0, 0),
                 weightDraft(weight = "1000.01") to DraftError(DraftField.WEIGHT, 0, 0),
                 weightDraft(weight = "0.125") to DraftError(DraftField.WEIGHT, 0, 0),
-                weightDraft(weight = "") to DraftError(DraftField.WEIGHT, 0, 0),
                 weightDraft(reps = "0") to DraftError(DraftField.REPS, 0, 0),
                 weightDraft(reps = "1000") to DraftError(DraftField.REPS, 0, 0),
                 weightDraft(reps = "a") to DraftError(DraftField.REPS, 0, 0),
@@ -82,6 +82,34 @@ class RoutineDraftValidationTest {
                 .exercises
                 .single()
                 .restSeconds,
+        )
+    }
+
+    /** 플랜 S15P31E101-677 T1. 무게·횟수 방식의 빈 무게는 통과하고 0kg으로 보낸다. 다른 방식의 무게 칸은 여전히 보내지 않는다 */
+    @Test
+    fun blankWeightSavesAsZero() {
+        val draft = weightDraft(weight = "")
+
+        assertEquals(emptyList<DraftError>(), draft.validate())
+        assertEquals(
+            BigDecimal.ZERO,
+            draft
+                .toRequest()
+                .exercises
+                .single()
+                .targets
+                .single()
+                .targetWeightKg,
+        )
+        assertEquals(
+            null,
+            repsDraft()
+                .toRequest()
+                .exercises
+                .single()
+                .targets
+                .single()
+                .targetWeightKg,
         )
     }
 

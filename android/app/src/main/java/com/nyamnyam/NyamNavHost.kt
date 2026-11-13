@@ -280,7 +280,6 @@ private fun NyamNavGraph(
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
                 onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
                 onOpenBadges = { navController.navigateFrom(entry, BadgeCollectionNavigation.ROUTE) },
-                onOpenNutritionChat = { navController.navigateFrom(entry, NutritionChatNavigation.ROUTE) },
                 // "목표 칼로리" 줄은 프로필 수정이 아니라 Coaching의 목표 칼로리 화면으로 간다(S15P31E101-604)
                 onOpenTargetCalorie = { navController.navigateFrom(entry, TARGET_CALORIE_ROUTE) },
                 // 머리 카드는 그림·닉네임, "목표·신체 정보" 카드는 건강 목표와 신체 정보 수정으로 간다(S15P31E101-624)

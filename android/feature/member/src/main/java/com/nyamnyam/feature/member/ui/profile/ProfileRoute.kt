@@ -21,12 +21,13 @@ import com.nyamnyam.feature.member.ui.onboarding.OnboardingTexts
 import kotlinx.coroutines.launch
 
 /**
- * ViewModel 상태를 생명주기에 맞춰 수집해 [ProfileScreen]에 넘기고, 일회성 이벤트(저장과 그림 변경의 완료·실패 안내)를 처리한다.
+ * ViewModel 상태를 생명주기에 맞춰 수집해 [ProfileScreen]에 넘기고, 일회성 이벤트를 처리한다.
+ * 저장에 성공하면 이전 화면으로 돌아가고, 저장 실패와 그림 변경의 완료·실패는 안내한다.
  * 다시 로그인해야 하면 안내한 뒤 로그인으로, 온보딩 전 회원이면 온보딩으로 간다. 이것은 상태라서 화면이 다시 만들어져도 다시 처리한다.
  * 이동을 기다리는 동안에는 시스템 뒤로와 앱바 뒤로를 막아, 끊긴 세션으로 이전 화면에 남지 않게 한다(리뷰 F4).
  * ViewModel은 Hilt가 만든다(hiltViewModel, ADR-06). :app의 내비게이션 그래프가 이 Route를 등록한다(ADR-05).
  *
- * @param onBack 앱바의 뒤로. :app이 이전 화면으로 돌아간다
+ * @param onBack 앱바의 뒤로와 저장 성공. :app이 이전 화면으로 돌아간다
  * @param onLoginRequired 토큰이 통하지 않을 때. :app이 백스택을 지우고 로그인으로 간다
  * @param onOnboardingRequired 서버가 온보딩 전 회원으로 볼 때. :app이 백스택을 지우고 온보딩으로 간다
  * @param section 보일 구역. 그림·닉네임 또는 건강 목표·신체 정보다(S15P31E101-624 D5)
@@ -45,6 +46,7 @@ fun ProfileRoute(
     val latestWeightKg by viewModel.gLatestWeight.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onGResumed() }
     val snackbarHostState = remember { SnackbarHostState() }
+    val currentOnBack by rememberUpdatedState(onBack)
     val currentOnLoginRequired by rememberUpdatedState(onLoginRequired)
     val currentOnOnboardingRequired by rememberUpdatedState(onOnboardingRequired)
     val leaving = uiState.exit != null
@@ -55,12 +57,8 @@ fun ProfileRoute(
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                ProfileEvent.Saved ->
-                    launch {
-                        snackbarHostState.showSnackbar(
-                            KkugiSnackbarVisuals(message = ProfileTexts.SAVED, tone = KkugiSnackbarTone.Positive),
-                        )
-                    }
+                // 저장하면 고치기를 마친 것이라 이전 화면(마이)으로 돌아간다. 마이가 돌아올 때 다시 읽어 바뀐 값을 보이므로 안내를 띄우지 않는다(S15P31E101-682)
+                ProfileEvent.Saved -> currentOnBack()
                 ProfileEvent.SaveFailed ->
                     launch {
                         val result =

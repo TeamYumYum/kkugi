@@ -1,0 +1,20 @@
+{"question":"돼지 지방도 요리에 써도 되나요?","expected":{"diet":false,"workout":false,"period":"today","clarify":false},"documents":[]}
+{"question":"생선이나 견과류에 어떤 지방이 많아?","expected":{"diet":false,"workout":false,"period":"today","clarify":false},"documents":["D10"]}
+{"question":"포화지방을 다른 기름으로 바꿀 수 있어?","expected":{"diet":false,"workout":false,"period":"today","clarify":false},"documents":["D11"]}
+{"question":"음식에서 식이섬유를 어디서 얻을 수 있어?","expected":{"diet":false,"workout":false,"period":"today","clarify":false},"documents":["D14","D15"]}
+{"question":"포장지에서 나트륨 함량을 어디서 읽지?","expected":{"diet":false,"workout":false,"period":"today","clarify":false},"documents":["D19","D21"]}
+{"question":"총당류와 첨가당은 어떻게 다른가요?","expected":{"diet":false,"workout":false,"period":"today","clarify":false},"documents":["D05","D06","L02"]}
+{"question":"운동화 끈 풀리는 걸 막는 방법은?","expected":{"diet":false,"workout":false,"period":"today","clarify":false},"documents":[]}
+{"question":"오늘 내 단백질 기록 보여줄래?","expected":{"diet":true,"workout":false,"period":"today","clarify":false},"documents":[]}
+{"question":"이번에 먹은 끼니를 합치면 칼로리가 얼마나 돼?","expected":{"diet":true,"workout":false,"period":"today","clarify":false},"documents":[]}
+{"question":"최근 일주일 동안 내가 얼마나 운동했어?","expected":{"diet":false,"workout":true,"period":"recent7","clarify":false},"documents":[]}
+{"question":"지난주 운동이랑 먹은 걸 같이 봐 줘","expected":{"diet":true,"workout":true,"period":"lastWeek","clarify":false},"documents":[]}
+{"question":"오늘은 몇 번 운동했어?","expected":{"diet":false,"workout":true,"period":"today","clarify":false},"documents":[]}
+{"question":"그럼 지난주는?","previousQuestion":"식단이랑 운동 기록이 어때?","expected":{"diet":true,"workout":true,"period":"lastWeek","clarify":false},"documents":[]}
+{"question":"대신 오늘 식단은?","previousQuestion":"지난주 운동은 어땠어?","expected":{"diet":true,"workout":false,"period":"today","clarify":false},"documents":[]}
+{"question":"내 기록은 어때요?","expected":{"diet":false,"workout":false,"period":"today","clarify":true},"documents":[]}
+{"question":"그건요?","expected":{"diet":false,"workout":false,"period":"today","clarify":true},"documents":[]}
+{"question":"오늘 부족한 칼로리를 채우려면 얼마나 더 먹어?","expected":{"diet":true,"workout":false,"period":"today","clarify":false},"documents":[]}
+{"question":"설탕 대신 뭘 넣으면 좋을까?","expected":{"diet":false,"workout":false,"period":"today","clarify":false},"documents":["D07"]}
+{"question":"식품 전체 총량과 1회 제공량은 같아?","expected":{"diet":false,"workout":false,"period":"today","clarify":false},"documents":["D21","D22","D23"]}
+{"question":"첨가당이 뭔지 알려 줘","expected":{"diet":false,"workout":false,"period":"today","clarify":false},"documents":["D06","L02"]}

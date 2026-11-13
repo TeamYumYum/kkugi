@@ -6,7 +6,7 @@ data class ChatCitation(
     val sourceUrl: String,
 )
 
-data class ChatClaim(
+data class ChatAnswer(
     val text: String,
     val citations: List<ChatCitation>,
 )
@@ -14,8 +14,8 @@ data class ChatClaim(
 enum class ChatFailure { Network, Timeout, NotReady, Login, Onboarding, Other }
 
 sealed interface ChatUpdate {
-    data class Claim(
-        val claim: ChatClaim,
+    data class Answer(
+        val answer: ChatAnswer,
     ) : ChatUpdate
 
     data class Done(

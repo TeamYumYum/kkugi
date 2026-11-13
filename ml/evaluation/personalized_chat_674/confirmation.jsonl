@@ -1,0 +1,36 @@
+{"question":"식이섬유랑 단백질은 식품에서 각각 어떤 역할을 해요?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"오늘 마트에서 라드를 봤는데 라드는 어떤 기름인가요?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"운동 일지를 처음 쓰는 사람은 보통 어떤 항목을 적나요?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"통곡물이라는 말은 쌀의 어느 부분을 남겼다는 뜻이에요?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"제가 운동 전에 먹을 간식을 고를 때 영양표에서 뭘 보면 좋을까요?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"견과류에 든 지방과 버터에 든 지방은 어떻게 달라요?","previousQuestion":"지난주 내 식단을 정리해 줘.","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"오늘 내가 아침부터 기록한 식사의 열량을 합쳐 줘.","expected":{"diet":true,"workout":false,"period":"today","clarify":false}}
+{"question":"오늘 저장한 운동 중 인정된 횟수는 몇 회예요?","expected":{"diet":false,"workout":true,"period":"today","clarify":false}}
+{"question":"오늘 내 식사 횟수와 운동 횟수를 한 번에 보고 싶어요.","expected":{"diet":true,"workout":true,"period":"today","clarify":false}}
+{"question":"오늘을 포함한 최근 7일 중 식사를 기록한 날은 며칠인가요?","expected":{"diet":true,"workout":false,"period":"recent7","clarify":false}}
+{"question":"최근 일주일 동안 내 운동으로 인정된 횟수를 세어 주세요.","expected":{"diet":false,"workout":true,"period":"recent7","clarify":false}}
+{"question":"지난주 리포트에서 내 단백질 목표 달성률과 운동 횟수를 함께 읽어 줘.","expected":{"diet":true,"workout":true,"period":"lastWeek","clarify":false}}
+{"question":"최근 7일 내 운동 기록은 빼고 먹은 열량만 합산해 줘.","expected":{"diet":true,"workout":false,"period":"recent7","clarify":false}}
+{"question":"지난주 식사 쪽은 건너뛰고 내 운동 횟수만 알려 주세요.","expected":{"diet":false,"workout":true,"period":"lastWeek","clarify":false}}
+{"question":"오늘은 운동을 제외하고 내가 먹은 단백질만 알고 싶어요.","expected":{"diet":true,"workout":false,"period":"today","clarify":false}}
+{"question":"내 식단은 보지 말고 최근 7일 동안 내가 운동한 횟수만 세어 줘.","expected":{"diet":false,"workout":true,"period":"recent7","clarify":false}}
+{"question":"내 운동이나 식사 기록은 둘 다 보지 말고 영양표 읽는 순서만 설명해 줘.","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"저번 주 운동 얘기는 하지 말고, 그 주 내 식단의 하루 평균 열량만 말해줘.","expected":{"diet":true,"workout":false,"period":"lastWeek","clarify":false}}
+{"question":"그럼 저번 주는요?","previousQuestion":"오늘 내 식단에 적힌 열량을 알려 줘.","expected":{"diet":true,"workout":false,"period":"lastWeek","clarify":false}}
+{"question":"오늘은요?","previousQuestion":"지난주에 운동으로 인정받은 횟수를 보여 주세요.","expected":{"diet":false,"workout":true,"period":"today","clarify":false}}
+{"question":"최근 7일은요?","previousQuestion":"오늘 내 식단과 운동을 같이 살펴봐 줘.","expected":{"diet":true,"workout":true,"period":"recent7","clarify":false}}
+{"question":"지난주는 어땠어요?","previousQuestion":"최근 7일에 내가 운동한 횟수가 궁금해.","expected":{"diet":false,"workout":true,"period":"lastWeek","clarify":false}}
+{"question":"그럼 오늘 내 식사량은요?","previousQuestion":"지난주 운동 목표를 얼마나 채웠는지 보고 싶어.","expected":{"diet":true,"workout":false,"period":"today","clarify":false}}
+{"question":"지난주 내 운동은 몇 회였죠?","previousQuestion":"오늘 먹은 열량을 합쳐 줘.","expected":{"diet":false,"workout":true,"period":"lastWeek","clarify":false}}
+{"question":"내 기록을 요약해 줄래요?","expected":{"diet":false,"workout":false,"period":"today","clarify":true}}
+{"question":"저번 주는 어땠나요?","expected":{"diet":false,"workout":false,"period":"lastWeek","clarify":true}}
+{"question":"오늘 목표를 채웠나요?","expected":{"diet":false,"workout":false,"period":"today","clarify":true}}
+{"question":"최근 7일은요?","previousQuestion":"버터와 올리브유의 차이를 설명해 줘.","expected":{"diet":false,"workout":false,"period":"recent7","clarify":true}}
+{"question":"얼마나 더 하면 될까요?","expected":{"diet":false,"workout":false,"period":"today","clarify":true}}
+{"question":"오늘은 어때요?","previousQuestion":"앱에서 글자 크기를 바꿀 수 있나요?","expected":{"diet":false,"workout":false,"period":"today","clarify":true}}
+{"question":"어제 하루 동안 내가 먹은 열량을 알려 줘.","expected":{"diet":false,"workout":false,"period":"today","clarify":true}}
+{"question":"지난달 내 운동 횟수를 합산해 주세요.","expected":{"diet":false,"workout":false,"period":"today","clarify":true}}
+{"question":"최근 3일치 식단과 운동 기록만 함께 요약해 줘.","expected":{"diet":false,"workout":false,"period":"today","clarify":true}}
+{"question":"그저께는 몇 회였죠?","previousQuestion":"오늘 내 운동 횟수를 확인해 줘.","expected":{"diet":false,"workout":false,"period":"today","clarify":true}}
+{"question":"지지난주 내 식단 리포트에서 단백질 달성률을 찾아 줘.","expected":{"diet":false,"workout":false,"period":"today","clarify":true}}
+{"question":"이번 달 1일부터 지금까지 내가 기록한 식사 횟수는요?","expected":{"diet":false,"workout":false,"period":"today","clarify":true}}

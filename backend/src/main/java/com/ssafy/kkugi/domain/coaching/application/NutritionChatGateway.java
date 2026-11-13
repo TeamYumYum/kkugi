@@ -28,4 +28,6 @@ public interface NutritionChatGateway {
     }
 
     Call relay(String question, Sink sink);
+
+    Call relayPersonal(long memberId, String question, String previousQuestion, Sink sink);
 }

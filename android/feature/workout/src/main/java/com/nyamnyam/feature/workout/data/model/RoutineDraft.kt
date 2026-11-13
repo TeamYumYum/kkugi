@@ -81,7 +81,19 @@ data class SetTargetDraft(
     val weightKg: String = "",
     val reps: String = "",
     val durationSeconds: String = "",
-)
+) {
+    companion object {
+        /** 새 종목의 첫 목표(S15P31E101-677): 횟수 10회, 시간 10분. 무게는 비워 두고 저장할 때 0kg으로 보낸다 */
+        fun defaultFor(recordType: RecordType): SetTargetDraft =
+            when (recordType) {
+                RecordType.WEIGHT_REPS, RecordType.REPS -> SetTargetDraft(reps = DEFAULT_REPS.toString())
+                RecordType.DURATION -> SetTargetDraft(durationSeconds = DEFAULT_DURATION_SECONDS.toString())
+            }
+
+        private const val DEFAULT_REPS = 10
+        private const val DEFAULT_DURATION_SECONDS = 600
+    }
+}
 
 /** 검증에 실패한 칸. [exerciseIndex]·[setIndex]는 해당하지 않으면 -1이다 */
 data class DraftError(
@@ -95,7 +107,7 @@ enum class DraftField { NAME, EXERCISES, REST, TARGETS, WEIGHT, REPS, DURATION }
 /**
  * 서버와 같은 예시로 즉시 검증한다(ADR-0016의 최종 기준은 서버다).
  * 이름 1-50 코드 포인트·공백만 금지, 종목·세트 1개 이상, 중량 0-1,000kg 소수 둘째 자리, 횟수 1-999, 시간 1-86,400초, 휴식 0-3,600초(빈 값 허용).
- * 기록 방식에 맞지 않는 칸에 값이 있으면 그 칸의 오류다.
+ * 기록 방식에 맞지 않는 칸에 값이 있으면 그 칸의 오류다. 무게·횟수 방식의 빈 무게는 0kg으로 보내므로 통과한다(S15P31E101-677).
  */
 fun RoutineDraft.validate(): List<DraftError> {
     val errors = mutableListOf<DraftError>()
@@ -108,7 +120,8 @@ fun RoutineDraft.validate(): List<DraftError> {
             val usesWeight = exercise.recordType == RecordType.WEIGHT_REPS
             val usesReps = exercise.recordType != RecordType.DURATION
             val usesDuration = exercise.recordType == RecordType.DURATION
-            if (!validWeight(target.weightKg, required = usesWeight)) errors += DraftError(DraftField.WEIGHT, i, j)
+            val blankWeight = usesWeight && target.weightKg.isBlank()
+            if (!blankWeight && !validWeight(target.weightKg, required = usesWeight)) errors += DraftError(DraftField.WEIGHT, i, j)
             if (!validInt(target.reps, REPS_RANGE, required = usesReps)) errors += DraftError(DraftField.REPS, i, j)
             if (!validInt(target.durationSeconds, DURATION_RANGE, required = usesDuration)) errors += DraftError(DraftField.DURATION, i, j)
         }
@@ -116,7 +129,7 @@ fun RoutineDraft.validate(): List<DraftError> {
     return errors
 }
 
-/** [validate]를 통과한 입력을 계약 요청으로 바꾼다. 방식에 맞지 않는 칸은 보내지 않는다 */
+/** [validate]를 통과한 입력을 계약 요청으로 바꾼다. 방식에 맞지 않는 칸은 보내지 않고, 빈 무게는 0kg으로 보낸다 */
 fun RoutineDraft.toRequest(): RoutineSaveRequest =
     RoutineSaveRequest(
         name = name,
@@ -133,7 +146,7 @@ fun RoutineDraft.toRequest(): RoutineSaveRequest =
                                     if (exercise.recordType ==
                                         RecordType.WEIGHT_REPS
                                     ) {
-                                        target.weightKg.toBigDecimalOrNull()
+                                        target.weightKg.toBigDecimalOrNull() ?: BigDecimal.ZERO
                                     } else {
                                         null
                                     },

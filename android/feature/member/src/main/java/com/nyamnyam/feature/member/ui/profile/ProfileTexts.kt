@@ -35,7 +35,6 @@ internal object ProfileTexts {
     const val LOADING = "프로필을 불러오는 중이에요"
     const val LOAD_FAILED = "프로필을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요"
     const val RETRY = "다시 시도"
-    const val SAVED = "저장했어요"
     const val SAVE_FAILED = "저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요"
 
     /** 그림 단추의 낭독 문구. 하는 일과 지금 그림을 함께 읽는다 */
