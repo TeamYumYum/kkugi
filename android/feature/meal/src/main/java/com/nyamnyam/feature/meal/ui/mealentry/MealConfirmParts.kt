@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -64,6 +66,9 @@ import java.math.BigDecimal
 private val PhotoHeight = 120.dp
 private val PhotoRadius = 12.dp
 private val PhotoHeroPadding = 10.dp
+
+/** 사진 전체를 보여 줄 때의 최대 높이. 360 폭 화면에서 4:3 가로 사진이 줄지 않는 값이다(S15P31E101-689, 시안의 고정 120에서 이탈) */
+internal val PhotoMaxHeight = 240.dp
 
 /** `.bd`의 위 여백 6. 좌우 18은 [GTheme.spacing.gutter]다 */
 private val BodyTopPadding = 6.dp
@@ -235,7 +240,7 @@ internal fun MealConfirmHeading(
 
 /**
  * `.hero` 안쪽 10에 사진(높이 [height], 모서리 12)을 둔다. 사진이 없으면 같은 크기로 모눈 바탕만 보인다.
- * 사용: M3 `MealPhotoHero { 사진 }`, M6 `MealPhotoHero(height = 170.dp, alpha = .9f) { 사진 }`.
+ * 사용: M3 사진 없음 `MealPhotoHero()`, M6 `MealPhotoHero(height = 170.dp, alpha = .9f) { 사진 }`. M3 사진은 [MealConfirmPhoto]가 비율대로 그린다.
  */
 @Composable
 internal fun MealPhotoHero(
@@ -251,8 +256,10 @@ internal fun MealPhotoHero(
 }
 
 /**
- * M3 사진 영역. 촬영 미리보기를 잘라 넣는다. [detections](인식 이름표·탐지 상자)는 데이터가 생기면 넘기며 지금은 그리지 않는다.
- * 사용: `MealConfirmPhoto(bitmap)`.
+ * M3 사진 영역. 사진을 자르지 않고 전체를 보여 준다(S15P31E101-689). 사진 틀은 사진과 같은 비율이며, hero 안쪽 폭을 채우고
+ * 높이가 [PhotoMaxHeight]를 넘으면 높이를 맞추고 가운데에 둔다. 틀과 사진의 비율이 같으므로 틀 안의 점은
+ * `정규화 좌표 × 틀 크기`로 사진 좌표에 대응한다. [detections](인식 이름표·탐지 상자)는 데이터가 생기면 넘기며 지금은 그리지 않는다.
+ * 사진이 없으면 기존 120 높이의 빈 틀을 둔다. 사용: `MealConfirmPhoto(bitmap)`.
  */
 @Composable
 internal fun MealConfirmPhoto(
@@ -260,7 +267,25 @@ internal fun MealConfirmPhoto(
     modifier: Modifier = Modifier,
     @Suppress("UNUSED_PARAMETER") detections: List<MealPhotoDetection>? = null,
 ) {
-    MealPhotoHero(modifier, photo = preview?.let { bitmap -> { frame -> BitmapPhoto(bitmap, frame) } })
+    if (preview == null || preview.width <= 0 || preview.height <= 0) {
+        MealPhotoHero(modifier)
+        return
+    }
+    GHero(modifier.fillMaxWidth(), contentPadding = PaddingValues(PhotoHeroPadding)) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Image(
+                preview.asImageBitmap(),
+                contentDescription = "식사 사진",
+                modifier =
+                    Modifier
+                        .heightIn(max = PhotoMaxHeight)
+                        .aspectRatio(preview.width.toFloat() / preview.height)
+                        .clip(RoundedCornerShape(PhotoRadius)),
+                // 틀의 비율이 사진과 같으므로 FillBounds는 자르지도 늘이지도 않고 틀과 사진 좌표를 일치시킨다
+                contentScale = ContentScale.FillBounds,
+            )
+        }
+    }
 }
 
 @Composable
