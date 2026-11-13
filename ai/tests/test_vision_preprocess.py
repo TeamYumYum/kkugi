@@ -1,8 +1,11 @@
-"""vision_preprocess: ml/evaluation/classifier_runtime.py(-87)와 같은 입력·기대값으로 전처리를 고정한다."""
+"""vision_preprocess: ml/evaluation/classifier_runtime.py(-87)와 같은 입력·기대값으로 전처리를 고정한다.
+JPEG 축소 디코드와 리사이즈 뒤 EXIF 회전(S15P31E101-669)은 전체 디코드 기준값과 가까운지만 본다."""
+
+import io
 
 import numpy as np
 import pytest
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.services.vision_preprocess import Preprocess
 
@@ -52,3 +55,71 @@ def test_crop_offset_is_rounded_not_floored():
     # 리사이즈를 건너뛰도록 이미 91×73인 이미지를 넣는다(짧은 변 73 → 그대로)
     out = pre(resized)[0]
     assert out[:, 0, 0].mean() > 0.9 and out[:, 0, 1].mean() < 0.1 and out[:, 1, 0].mean() < 0.1
+
+
+def _full_decode_reference(data: bytes, pre: Preprocess) -> np.ndarray:
+    """축소 디코드 없이 원본을 다 풀고, EXIF 회전 → 리사이즈 → 크롭 순서로 만든 0~255 HWC 기준값(669 이전 서빙)."""
+    with Image.open(io.BytesIO(data)) as im:
+        im.load()
+        return _reference(ImageOps.exif_transpose(im), pre)
+
+
+def _smooth(size: tuple[int, int]) -> Image.Image:
+    """사진처럼 이웃 픽셀이 비슷한 무늬. 축소 디코드는 고주파를 잃으므로 격자 대신 쓴다."""
+    w, h = size
+    x = np.linspace(0, 1, w, dtype=np.float32)[None, :]
+    y = np.linspace(0, 1, h, dtype=np.float32)[:, None]
+    rgb = np.stack([128 + 100 * np.sin(6 * x + 3 * y), 128 + 100 * np.cos(4 * y - 2 * x), 255 * x * y], axis=-1)
+    return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8))
+
+
+def _encode(im: Image.Image, fmt: str, orientation: int | None = None) -> bytes:
+    buf = io.BytesIO()
+    kwargs = {}
+    if orientation is not None:
+        exif = Image.Exif()
+        exif[0x0112] = orientation
+        kwargs["exif"] = exif.tobytes()
+    im.save(buf, fmt, **({"quality": 95} if fmt == "JPEG" else {}), **kwargs)
+    return buf.getvalue()
+
+
+def _serve(data: bytes, pre: Preprocess) -> tuple[np.ndarray, tuple[int, int]]:
+    """서빙(vision_service.predict)처럼 연 이미지를 그대로 넘긴다. 돌려준 크기는 디코드된 크기다."""
+    with Image.open(io.BytesIO(data)) as im:
+        x = pre(im)
+        return x[0].transpose(1, 2, 0) * 255.0, im.size
+
+
+EXIF_PRE = {**PRE, "mean": [0, 0, 0], "std": [1, 1, 1], "exif_transpose": True}
+
+
+def test_large_jpeg_is_draft_decoded_close_to_full_decode():
+    """2000×1500 JPEG, resize_short 73 → 1/8 배율(250×188, 올림)로 풀린다. 짧은 변은 73 아래로 내려가지 않는다."""
+    pre = Preprocess.from_json(EXIF_PRE)
+    data = _encode(_smooth((2000, 1500)), "JPEG")
+    got, decoded = _serve(data, pre)
+    assert decoded == (250, 188) and min(decoded) >= pre.resize_short
+    assert np.abs(got - _full_decode_reference(data, pre)).mean() / 255.0 <= 0.02
+
+
+@pytest.mark.parametrize("orientation", range(1, 9))
+def test_exif_orientation_applied_after_resize_matches_transpose_first(orientation):
+    """PNG는 축소 디코드가 없으므로 순서만 바뀐다. 기하는 같고 픽셀은 반올림 차이(2/255) 안이다."""
+    pre = Preprocess.from_json(EXIF_PRE)
+    data = _encode(_smooth((301, 150)), "PNG", orientation)
+    got, _ = _serve(data, pre)
+    np.testing.assert_allclose(got, _full_decode_reference(data, pre), atol=2.0)
+
+
+def test_jpeg_orientation_6_rotates_quadrants():
+    """방향 6(시계 방향 90° 돌려 보기): 저장된 사진의 왼쪽 위가 결과의 오른쪽 위로 간다."""
+    pre = Preprocess.from_json({**EXIF_PRE, "resize_short": 64})
+    stored = Image.new("RGB", (1600, 1200), (0, 0, 255))
+    stored.paste((255, 0, 0), (0, 0, 800, 600))  # 왼쪽 위 빨강
+    stored.paste((0, 255, 0), (800, 0, 1600, 600))  # 오른쪽 위 초록
+    got, decoded = _serve(_encode(stored, "JPEG", 6), pre)
+    assert decoded == (200, 150)
+    top_right, bottom_right = got[8, -8], got[-8, -8]
+    assert top_right[0] > 200 and top_right[1] < 60  # 빨강
+    assert bottom_right[1] > 200 and bottom_right[0] < 60  # 초록
