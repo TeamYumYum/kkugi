@@ -57,14 +57,14 @@ class DefaultMealPhotoRepositoryTest {
                 FakeMealPhotoService(
                     """
                     {"success": true, "data": {"recognitionId": 42, "status": "RECOGNIZED", "photoUrl": "/api/v1/food-recognitions/42/photo",
-                      "candidates": [
+                      "regions": [{"regionNo": 1, "box": null, "candidates": [
                         {"rank": 2, "foodId": null, "foodName": "집 반찬", "grams": 0,
                          "nutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0},
                          "nutritionPer100g": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0}},
                         {"rank": 1, "foodId": 1203, "foodName": "쌀밥", "grams": 210,
                          "nutrition": {"kcal": 273, "carbohydrateG": 59.0, "proteinG": 5.3, "fatG": 0.6},
                          "nutritionPer100g": {"kcal": 130, "carbohydrateG": 28.1, "proteinG": 2.5, "fatG": 0.3}}
-                      ]}}
+                      ]}]}}
                     """.trimIndent(),
                 )
             val photo = repository(service).load(fileUri(encodedPng(32, 32)))
@@ -80,8 +80,11 @@ class DefaultMealPhotoRepositoryTest {
 
             assertTrue(result.recognized)
             assertEquals(42L, result.recognitionId)
-            assertEquals(listOf("쌀밥", "집 반찬"), result.foods.map { it.name })
-            val rice = result.foods.first()
+            // S15P31E101-660 T17. 영역 하나 안의 후보를 순위대로 옮긴다
+            val region = result.regions.single()
+            assertEquals(1, region.regionNo)
+            assertEquals(listOf("쌀밥", "집 반찬"), region.candidates.map { it.name })
+            val rice = region.candidates.first()
             assertTrue(rice.listed)
             assertEquals(1, rice.rank)
             assertEquals(1203L, rice.foodId)
@@ -89,7 +92,7 @@ class DefaultMealPhotoRepositoryTest {
             assertEquals(Nutrition(BigDecimal("273"), BigDecimal("59.0"), BigDecimal("5.3"), BigDecimal("0.6")), rice.nutrition)
             // 양을 바꾸면 다시 계산하려고 100g당 영양도 잃지 않고 옮긴다(S15P31E101-262)
             assertEquals(Nutrition(BigDecimal("130"), BigDecimal("28.1"), BigDecimal("2.5"), BigDecimal("0.3")), rice.nutritionPer100g)
-            val side = result.foods.last()
+            val side = region.candidates.last()
             assertFalse(side.listed)
             assertEquals(2, side.rank)
             assertNull(side.foodId)
@@ -100,18 +103,18 @@ class DefaultMealPhotoRepositoryTest {
         runTest {
             val failed =
                 FakeMealPhotoService(
-                    """{"success": true, "data": {"recognitionId": 7, "status": "FAILED", "candidates": [], "photoUrl": "/p"}}""",
+                    """{"success": true, "data": {"recognitionId": 7, "status": "FAILED", "regions": [], "photoUrl": "/p"}}""",
                 )
             val emptyRecognized =
                 FakeMealPhotoService(
-                    """{"success": true, "data": {"recognitionId": 8, "status": "RECOGNIZED", "candidates": [], "photoUrl": "/p"}}""",
+                    """{"success": true, "data": {"recognitionId": 8, "status": "RECOGNIZED", "regions": [], "photoUrl": "/p"}}""",
                 )
             val photo = repository().load(fileUri(encodedPng(8, 8)))
 
             assertFalse(repository(failed).recognize(photo).recognized)
             val second = repository(emptyRecognized).recognize(photo)
             assertFalse(second.recognized)
-            assertTrue(second.foods.isEmpty())
+            assertTrue(second.regions.isEmpty())
         }
 
     /**

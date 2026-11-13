@@ -72,8 +72,8 @@ class MealEditViewModel internal constructor(
     /** 불러온 항목의 키별 음식 ID. 인분 기준 중량은 항목이 처음 음식 그대로일 때만 붙인다 */
     private var originalFoodIds: Map<String, Long?> = emptyMap()
 
-    /** 인식 후보 순번별 추정 양(인분의 기준 중량). 상세를 읽지 못했으면 비어 있다 */
-    private var candidateGrams: Map<Int, Int> = emptyMap()
+    /** 인식 후보 (영역 번호, 순번)별 추정 양(인분의 기준 중량). 상세를 읽지 못했으면 비어 있다 */
+    private var candidateGrams: Map<Pair<Int, Int>, Int> = emptyMap()
     private var nextKey = 0
 
     init {
@@ -230,11 +230,16 @@ class MealEditViewModel internal constructor(
             items =
                 state.items.map { item ->
                     if (item.isDirect) {
-                        MealChangeItem(foodName = item.name, candidateRank = item.candidateRank)
+                        MealChangeItem(
+                            foodName = item.name,
+                            candidateRegionNo = item.candidateRegionNo,
+                            candidateRank = item.candidateRank,
+                        )
                     } else {
                         MealChangeItem(
                             foodId = item.foodId,
                             grams = validGrams(item.gramsInput.orEmpty()),
+                            candidateRegionNo = item.candidateRegionNo,
                             candidateRank = item.candidateRank,
                         )
                     }
@@ -296,10 +301,14 @@ class MealEditViewModel internal constructor(
                 }
             val photo = detail.photo
             candidateGrams =
-                buildMap { photo?.candidates?.forEach { candidate -> candidate.grams?.let { grams -> put(candidate.rank, grams) } } }
+                buildMap {
+                    photo?.candidates?.forEach { candidate ->
+                        candidate.grams?.let { grams -> put(candidate.regionNo to candidate.rank, grams) }
+                    }
+                }
             _uiState.update { state ->
                 state.copy(
-                    items = state.items.map { it.copy(baseGrams = it.baseGrams ?: baseGramsOf(it.key, it.foodId, it.candidateRank)) },
+                    items = state.items.map { it.copy(baseGrams = it.baseGrams ?: baseGramsOf(it.key, it.foodId, it.candidate)) },
                     photo = photo?.let { MealEditPhoto() },
                 )
             }
@@ -335,10 +344,10 @@ class MealEditViewModel internal constructor(
     private fun baseGramsOf(
         key: String,
         foodId: Long?,
-        candidateRank: Int?,
+        candidate: Pair<Int, Int>?,
     ): Int? {
-        if (foodId == null || candidateRank == null || originalFoodIds[key] != foodId) return null
-        return candidateGrams[candidateRank]
+        if (foodId == null || candidate == null || originalFoodIds[key] != foodId) return null
+        return candidateGrams[candidate]
     }
 
     private fun replaced(
@@ -353,7 +362,7 @@ class MealEditViewModel internal constructor(
             name = original?.foodName ?: food.name,
             gramsInput = grams,
             nutritionPer100g = original?.savedPer100g() ?: food.nutritionPer100g(),
-            baseGrams = baseGramsOf(item.key, food.id, item.candidateRank),
+            baseGrams = baseGramsOf(item.key, food.id, item.candidate),
         )
     }
 
@@ -365,6 +374,7 @@ class MealEditViewModel internal constructor(
                         key = newKey(),
                         foodId = item.foodId,
                         name = item.foodName,
+                        candidateRegionNo = item.candidateRegionNo,
                         candidateRank = item.candidateRank,
                         gramsInput = item.grams?.toString(),
                         nutritionPer100g = if (item.foodId == null) null else item.savedPer100g() ?: MealNutrition.ZERO,

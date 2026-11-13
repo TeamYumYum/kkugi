@@ -4,13 +4,13 @@ import com.ssafy.kkugi.domain.meal.model.RecognitionCandidate;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * 인식 후보 하나(REQ-MEAL-02). 사진에서 찾은 서로 다른 음식 가운데 하나다. 신뢰도는 보내지 않는다(Q-MEAL-02).
+ * 인식 후보 하나(REQ-MEAL-02). 한 인식 영역에 있는 음식의 대안 가운데 하나다. 신뢰도는 보내지 않는다(Q-MEAL-02).
  *
  * <p>음식 ID가 없으면 음식 목록에 없는 음식이라 양과 영양이 0이고, 화면에 "영양 정보 없음" 표시가 붙는다.
  */
 public record RecognitionCandidateResponse(
         @Schema(
-                        description = "후보 순번 1~3. 식사를 저장할 때 항목이 어느 후보에서 왔는지 이 값으로 보낸다",
+                        description = "영역 안의 후보 순번 1~3. 식사를 저장할 때 영역 번호와 함께 항목이 어느 후보에서 왔는지 보낸다",
                         nullable = false,
                         requiredMode = Schema.RequiredMode.REQUIRED,
                         example = "1")

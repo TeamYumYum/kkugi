@@ -24,13 +24,15 @@ data class EditableMeal(
  * @property foodId 음식 목록의 음식 ID. 목록에 없는 음식(직접 입력)이면 null이다
  * @property grams 목록 음식의 양. 직접 입력이면 null이다
  * @property nutrition 서버가 저장 당시 영양으로 계산해 반올림한 이 항목의 값. 100g당 값이 아니다(Q-MEAL-19). 직접 입력이면 null이다
- * @property candidateRank 사진 인식 후보에서 온 항목의 순번. 수정 요청에 그대로 다시 보내야 사진 연결이 유지된다
+ * @property candidateRegionNo 사진 인식 후보에서 온 항목의 영역 번호. [candidateRank]와 함께 수정 요청에 그대로 다시 보낸다
+ * @property candidateRank 사진 인식 후보에서 온 항목의 영역 안 순번. 수정 요청에 그대로 다시 보내야 사진 연결이 유지된다
  */
 data class EditableMealItem(
     val foodId: Long?,
     val foodName: String,
     val grams: Int?,
     val nutrition: Nutrition?,
+    val candidateRegionNo: Int?,
     val candidateRank: Int?,
 )
 
@@ -45,10 +47,14 @@ data class MealChangeInput(
     val items: List<MealChangeItem>,
 )
 
-/** 목록 음식은 [foodId]와 [grams]만, 직접 입력은 [foodName]만 채운다. [candidateRank]는 사진 후보에서 온 항목에만 있다. */
+/**
+ * 목록 음식은 [foodId]와 [grams]만, 직접 입력은 [foodName]만 채운다.
+ * [candidateRegionNo]와 [candidateRank]는 사진 후보에서 온 항목에만 있고 함께 보낸다.
+ */
 data class MealChangeItem(
     val foodId: Long? = null,
     val grams: Int? = null,
     val foodName: String? = null,
+    val candidateRegionNo: Int? = null,
     val candidateRank: Int? = null,
 )

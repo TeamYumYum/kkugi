@@ -25,12 +25,14 @@ data class MealDetail(
  *
  * @property grams 음식 목록의 양(그램). 목록에 없는 음식은 양이 없어 null이다
  * @property nutrition 서버가 반올림한 항목 영양. 목록에 없는 음식은 영양을 모르므로 0 대신 null이다
- * @property candidateRank 이 항목이 온 인식 후보의 순번. 후보에서 오지 않은 항목은 null이다
+ * @property candidateRegionNo 이 항목이 온 인식 후보의 영역 번호. 후보에서 오지 않은 항목은 null이다
+ * @property candidateRank 이 항목이 온 인식 후보의 영역 안 순번. 후보에서 오지 않은 항목은 null이다
  */
 data class MealDetailItem(
     val name: String,
     val grams: Int?,
     val nutrition: Nutrition?,
+    val candidateRegionNo: Int?,
     val candidateRank: Int?,
 )
 
@@ -40,7 +42,7 @@ data class MealDetailItem(
  * @property recognitionId 사진 인식 ID. 상세를 다시 받았을 때 같은 사진인지 가른다
  * @property photoUrl 사진을 받는 주소(S3 GET presigned URL, 10분 유효). 인증 헤더 없이 받는다. S3로 옮기기 전의 옛 사진이면 null이다
  * @property corrected 회원이 인식된 음식을 고쳤는지(Q-MEAL-17). 인식에 실패했으면 null이다
- * @property candidates 모델이 인식한 원본 후보, 순번 오름차순. 인식에 실패했으면 비어 있다
+ * @property candidates 모델이 인식한 원본 후보. 영역 번호, 순번 차례이며 인식에 실패했으면 비어 있다
  */
 data class MealPhoto(
     val recognitionId: Long,
@@ -55,10 +57,13 @@ enum class RecognitionStatus { RECOGNIZED, FAILED }
 /**
  * 모델이 인식한 원본 후보 하나. 회원이 고치기 전의 값이다(REQ-MEAL-04).
  *
+ * @property regionNo 후보가 속한 인식 영역의 번호(S15P31E101-660)
+ * @property rank 영역 안의 순번
  * @property grams 추정한 양. 목록에 없는 음식이면 null이다
  * @property nutrition 추정한 양의 영양. 목록에 없는 음식이면 null이다
  */
 data class RecognitionCandidate(
+    val regionNo: Int,
     val rank: Int,
     val name: String,
     val grams: Int?,

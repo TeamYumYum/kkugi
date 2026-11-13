@@ -169,17 +169,17 @@ class MealCorrectionPairQueryServiceTest {
         LocalDateTime at = YESTERDAY.atTime(12, 0);
         // 양만 바꿨다 -> 고치지 않았다
         MealPhotoRecognition amountOnly = recognition("3", listed(1, rice, "0.9"));
-        meal(amountOnly, at, item(rice, 500).fromCandidate(1));
+        meal(amountOnly, at, item(rice, 500).fromCandidate(1, 1));
         // 음식을 바꿨다
         MealPhotoRecognition changed = recognition("3", listed(1, rice, "0.9"));
-        meal(changed, at.plusMinutes(1), item(kimchi, 100).fromCandidate(1));
+        meal(changed, at.plusMinutes(1), item(kimchi, 100).fromCandidate(1, 1));
         // 고르지 않은 후보가 있다
         MealPhotoRecognition dropped =
                 recognition("3", listed(1, rice, "0.9"), listed(2, kimchi, "0.05"));
-        meal(dropped, at.plusMinutes(2), item(rice, 210).fromCandidate(1));
+        meal(dropped, at.plusMinutes(2), item(rice, 210).fromCandidate(1, 1));
         // 후보에 없는 음식을 더했다
         MealPhotoRecognition added = recognition("3", listed(1, rice, "0.9"));
-        meal(added, at.plusMinutes(3), item(rice, 210).fromCandidate(1), MealItem.unlisted("물"));
+        meal(added, at.plusMinutes(3), item(rice, 210).fromCandidate(1, 1), MealItem.unlisted("물"));
         flush();
 
         assertThat(ids(service.findPairs(filter(true), Set.of(), 0, 20)))
@@ -201,7 +201,7 @@ class MealCorrectionPairQueryServiceTest {
         MealPhotoRecognition inItem = recognition("3", candidate(1, "된장국", "0.9"));
         meal(inItem, at.plusMinutes(1), MealItem.unlisted("김치찌개"));
         MealPhotoRecognition english = recognition("3", candidate(1, "Kimbap", "0.9"));
-        meal(english, at.plusMinutes(2), MealItem.unlisted("Kimbap").fromCandidate(1));
+        meal(english, at.plusMinutes(2), MealItem.unlisted("Kimbap").fromCandidate(1, 1));
         keptPair(at.plusMinutes(3));
         flush();
 
@@ -216,9 +216,9 @@ class MealCorrectionPairQueryServiceTest {
     void 모델_버전이_같은_쌍만_남는다() {
         LocalDateTime at = YESTERDAY.atTime(12, 0);
         MealPhotoRecognition v1 = recognition("v1", candidate(1, "쌀밥", "0.9"));
-        meal(v1, at, MealItem.unlisted("쌀밥").fromCandidate(1));
+        meal(v1, at, MealItem.unlisted("쌀밥").fromCandidate(1, 1));
         MealPhotoRecognition v2 = recognition("v2", candidate(1, "쌀밥", "0.9"));
-        meal(v2, at.plusMinutes(1), MealItem.unlisted("쌀밥").fromCandidate(1));
+        meal(v2, at.plusMinutes(1), MealItem.unlisted("쌀밥").fromCandidate(1, 1));
         flush();
 
         CorrectionPairFilter filter =
@@ -292,7 +292,7 @@ class MealCorrectionPairQueryServiceTest {
         meal(
                 target,
                 YESTERDAY.atTime(12, 30),
-                item(rice, 300).fromCandidate(1),
+                item(rice, 300).fromCandidate(1, 1),
                 MealItem.unlisted("물"));
         long today = keptPair(TODAY.atTime(8, 0));
         MealPhotoRecognition failed =
@@ -309,13 +309,13 @@ class MealCorrectionPairQueryServiceTest {
         assertThat(pair.candidates())
                 .containsExactly(
                         new CorrectionPairView.Candidate(
-                                1, "쌀밥", rice.getId(), 210, new BigDecimal("0.8100")),
+                                1, 1, "쌀밥", rice.getId(), 210, new BigDecimal("0.8100")),
                         new CorrectionPairView.Candidate(
-                                2, "할머니 손만두", null, 0, new BigDecimal("0.1000")));
+                                2, 1, "할머니 손만두", null, 0, new BigDecimal("0.1000")));
         assertThat(pair.items())
                 .containsExactly(
-                        new CorrectionPairView.Item("쌀밥", rice.getId(), 300, 1),
-                        new CorrectionPairView.Item("물", null, 0, null));
+                        new CorrectionPairView.Item("쌀밥", rice.getId(), 300, 1, 1),
+                        new CorrectionPairView.Item("물", null, 0, null, null));
         assertThat(pair.corrected()).isTrue();
         assertThat(pair.eatenAt()).isEqualTo(YESTERDAY.atTime(12, 30));
         assertThat(pair.mealType()).isEqualTo("LUNCH");
@@ -330,20 +330,20 @@ class MealCorrectionPairQueryServiceTest {
     void 쌍의_사진_주소는_키가_있으면_저장소_주소이고_옛_사진이면_없다() {
         MealPhotoRecognition stored =
                 recognitionRepository.save(
-                        MealPhotoRecognition.recognized(
+                        PhotoFixtures.separateFoods(
                                 MEMBER,
                                 MealPhoto.of(PhotoFixtures.jpeg()),
                                 model("3"),
                                 List.of(candidate(1, "쌀밥", "0.9"))));
-        meal(stored, YESTERDAY.atTime(12, 0), MealItem.unlisted("쌀밥").fromCandidate(1));
+        meal(stored, YESTERDAY.atTime(12, 0), MealItem.unlisted("쌀밥").fromCandidate(1, 1));
         MealPhotoRecognition legacy =
                 recognitionRepository.save(
-                        MealPhotoRecognition.recognized(
+                        PhotoFixtures.separateFoods(
                                 MEMBER,
                                 PhotoFixtures.legacy(),
                                 model("3"),
                                 List.of(candidate(1, "쌀밥", "0.9"))));
-        meal(legacy, YESTERDAY.atTime(13, 0), MealItem.unlisted("쌀밥").fromCandidate(1));
+        meal(legacy, YESTERDAY.atTime(13, 0), MealItem.unlisted("쌀밥").fromCandidate(1, 1));
         flush();
         String key = stored.getPhoto().getObjectKey();
 
@@ -378,12 +378,12 @@ class MealCorrectionPairQueryServiceTest {
     void 탈퇴한_회원의_쌍도_상세와_사진을_돌려준다() {
         MealPhotoRecognition target =
                 recognitionRepository.save(
-                        MealPhotoRecognition.recognized(
+                        PhotoFixtures.separateFoods(
                                 MEMBER,
                                 MealPhoto.of(PhotoFixtures.jpeg()),
                                 model("3"),
                                 List.of(candidate(1, "쌀밥", "0.9"))));
-        meal(target, YESTERDAY.atTime(12, 0), MealItem.unlisted("김밥").fromCandidate(1));
+        meal(target, YESTERDAY.atTime(12, 0), MealItem.unlisted("김밥").fromCandidate(1, 1));
         flush();
         CorrectionPairView before = service.findPair(target.getId()).orElseThrow();
 
@@ -425,7 +425,7 @@ class MealCorrectionPairQueryServiceTest {
 
     private long keptPair(LocalDateTime eatenAt) {
         MealPhotoRecognition recognition = recognition("3", candidate(1, "쌀밥", "0.9"));
-        meal(recognition, eatenAt, MealItem.unlisted("쌀밥").fromCandidate(1));
+        meal(recognition, eatenAt, MealItem.unlisted("쌀밥").fromCandidate(1, 1));
         return recognition.getId();
     }
 
@@ -435,15 +435,14 @@ class MealCorrectionPairQueryServiceTest {
         meal(
                 recognition,
                 eatenAt,
-                MealItem.unlisted("쌀밥").fromCandidate(1),
-                MealItem.unlisted("김치").fromCandidate(2));
+                MealItem.unlisted("쌀밥").fromCandidate(1, 1),
+                MealItem.unlisted("김치").fromCandidate(2, 1));
         return recognition.getId();
     }
 
     private MealPhotoRecognition recognition(String version, RecognitionCandidate... candidates) {
         return recognitionRepository.save(
-                MealPhotoRecognition.recognized(
-                        MEMBER, photo(), model(version), List.of(candidates)));
+                PhotoFixtures.separateFoods(MEMBER, photo(), model(version), List.of(candidates)));
     }
 
     private Meal meal(MealPhotoRecognition recognition, LocalDateTime eatenAt, MealItem... items) {

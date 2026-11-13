@@ -122,8 +122,8 @@ class MealEditViewModelTest {
             val request = repository.changes.single()
             assertEquals(
                 listOf(
-                    MealChangeItem(foodId = 7, grams = 300, candidateRank = 1),
-                    MealChangeItem(foodId = 9, grams = 250, candidateRank = 2),
+                    MealChangeItem(foodId = 7, grams = 300, candidateRegionNo = 1, candidateRank = 1),
+                    MealChangeItem(foodId = 9, grams = 250, candidateRegionNo = 2, candidateRank = 1),
                     MealChangeItem(foodId = 11, grams = 100),
                 ),
                 request.items,
@@ -303,10 +303,11 @@ class MealEditViewModelTest {
                     100,
                     Nutrition(BigDecimal("51"), BigDecimal("10.1"), BigDecimal("0.4"), BigDecimal("1")),
                     1,
+                    1,
                 )
             val repository =
                 FakeMealMutationRepository(
-                    todayMeal().copy(items = listOf(coffee, EditableMealItem(null, "집 반찬", null, null, null))),
+                    todayMeal().copy(items = listOf(coffee, EditableMealItem(null, "집 반찬", null, null, null, null))),
                 )
             val viewModel = viewModel(repository)
             advanceUntilIdle()
@@ -371,6 +372,7 @@ class MealEditViewModelTest {
             assertEquals(11L, replaced.foodId)
             assertEquals("김밥", replaced.name)
             assertEquals("300", replaced.gramsInput)
+            assertEquals(1, replaced.candidateRegionNo)
             assertEquals(1, replaced.candidateRank)
             assertFalse(viewModel.uiState.value.isSearching)
             assertNull(viewModel.uiState.value.replacingKey)
@@ -393,7 +395,7 @@ class MealEditViewModelTest {
             advanceUntilIdle()
             assertEquals(
                 listOf(
-                    MealChangeItem(foodId = 11, grams = 300, candidateRank = 1),
+                    MealChangeItem(foodId = 11, grams = 300, candidateRegionNo = 1, candidateRank = 1),
                     MealChangeItem(foodId = 9, grams = 200),
                 ),
                 repository.changes.single().items,
@@ -411,8 +413,8 @@ class MealEditViewModelTest {
                                 FakeMealDetailRepository.photo().copy(
                                     candidates =
                                         listOf(
-                                            RecognitionCandidate(1, "비빔밥", 300, null),
-                                            RecognitionCandidate(2, "된장국", 400, null),
+                                            RecognitionCandidate(1, 1, "비빔밥", 300, null),
+                                            RecognitionCandidate(2, 1, "된장국", 400, null),
                                         ),
                                 ),
                         )

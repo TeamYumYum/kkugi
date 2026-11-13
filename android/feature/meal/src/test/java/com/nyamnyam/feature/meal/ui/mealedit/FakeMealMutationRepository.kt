@@ -53,9 +53,9 @@ fun todayMeal(eatenAt: LocalDateTime = LocalDateTime.parse("2026-10-26T12:30:15"
         mealType = "LUNCH",
         items =
             listOf(
-                EditableMealItem(7, "비빔밥", 300, Nutrition(BigDecimal("560"), BigDecimal("80.1"), BigDecimal("18"), BigDecimal("15")), 1),
-                EditableMealItem(null, "집 반찬", null, null, null),
-                EditableMealItem(9, "된장국", 200, Nutrition(BigDecimal("80"), BigDecimal("6"), BigDecimal("5"), BigDecimal("3")), 2),
+                EditableMealItem(7, "비빔밥", 300, Nutrition(BigDecimal("560"), BigDecimal("80.1"), BigDecimal("18"), BigDecimal("15")), 1, 1),
+                EditableMealItem(null, "집 반찬", null, null, null, null),
+                EditableMealItem(9, "된장국", 200, Nutrition(BigDecimal("80"), BigDecimal("6"), BigDecimal("5"), BigDecimal("3")), 2, 1),
             ),
         totalKcal = BigDecimal("640"),
     )

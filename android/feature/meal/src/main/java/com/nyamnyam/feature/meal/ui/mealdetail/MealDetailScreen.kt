@@ -312,10 +312,11 @@ private fun baseGrams(
     item: MealDetailItem,
     detail: MealDetail,
 ): Int? {
+    val regionNo = item.candidateRegionNo ?: return null
     val rank = item.candidateRank ?: return null
     return detail.photo
         ?.candidates
-        ?.firstOrNull { it.rank == rank }
+        ?.firstOrNull { it.regionNo == regionNo && it.rank == rank }
         ?.grams
 }
 

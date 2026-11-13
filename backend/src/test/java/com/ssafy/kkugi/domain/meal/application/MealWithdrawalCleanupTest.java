@@ -83,7 +83,8 @@ class MealWithdrawalCleanupTest {
                     MealPhotoRecognition recognition = recognized(A);
                     lateRecognition = recognition.getId();
                     latePhotoMeal =
-                            meal(A, recognition, MealItem.unlisted("쌀밥").fromCandidate(1)).getId();
+                            meal(A, recognition, MealItem.unlisted("쌀밥").fromCandidate(1, 1))
+                                    .getId();
                     lateSearchMeal = meal(A, null, searched()).getId();
                     outsideWindowMeal = meal(C, null, searched()).getId();
 
@@ -91,7 +92,7 @@ class MealWithdrawalCleanupTest {
                     otherRecognition = other.getId();
                     otherMeals =
                             List.of(
-                                    meal(B, other, MealItem.unlisted("쌀밥").fromCandidate(1))
+                                    meal(B, other, MealItem.unlisted("쌀밥").fromCandidate(1, 1))
                                             .getId(),
                                     meal(B, null, searched()).getId());
                 });
@@ -219,7 +220,7 @@ class MealWithdrawalCleanupTest {
     private MealPhotoRecognition recognized(long memberId) {
         MealPhotoRecognition saved =
                 recognitionRepository.save(
-                        MealPhotoRecognition.recognized(
+                        PhotoFixtures.separateFoods(
                                 memberId,
                                 MealPhoto.of(PhotoFixtures.jpeg()),
                                 PhotoFixtures.model(),

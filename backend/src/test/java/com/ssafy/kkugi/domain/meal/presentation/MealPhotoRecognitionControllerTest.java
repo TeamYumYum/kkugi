@@ -20,6 +20,7 @@ import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.Failed;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.Recognized;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.RecognizedFood;
+import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.RecognizedRegion;
 import com.ssafy.kkugi.domain.meal.model.ExifFixtures;
 import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
@@ -94,10 +95,18 @@ class MealPhotoRecognitionControllerTest {
                                 "3",
                                 "Production",
                                 List.of(
-                                        new RecognizedFood(
-                                                1, "01011001", "쌀밥", new BigDecimal("0.81")),
-                                        new RecognizedFood(
-                                                2, "02011001", "할머니 손만두", new BigDecimal("0.1")))));
+                                        RecognizedRegion.wholePhoto(
+                                                List.of(
+                                                        new RecognizedFood(
+                                                                1,
+                                                                "01011001",
+                                                                "쌀밥",
+                                                                new BigDecimal("0.81")),
+                                                        new RecognizedFood(
+                                                                2,
+                                                                "02011001",
+                                                                "할머니 손만두",
+                                                                new BigDecimal("0.1")))))));
 
         MvcResult result =
                 mockMvc.perform(upload(MEMBER, image(PhotoFixtures.jpeg())))
@@ -105,25 +114,45 @@ class MealPhotoRecognitionControllerTest {
                         .andExpect(jsonPath("$.success").value(true))
                         .andExpect(jsonPath("$.error").isEmpty())
                         .andExpect(jsonPath("$.data.status").value("RECOGNIZED"))
-                        .andExpect(jsonPath("$.data.candidates.length()").value(2))
-                        .andExpect(jsonPath("$.data.candidates[0].rank").value(1))
-                        .andExpect(jsonPath("$.data.candidates[0].foodId").value(rice.getId()))
-                        .andExpect(jsonPath("$.data.candidates[0].foodName").value("쌀밥"))
-                        .andExpect(jsonPath("$.data.candidates[0].grams").value(210))
-                        .andExpect(jsonPath("$.data.candidates[0].nutrition.kcal").value(273))
+                        .andExpect(jsonPath("$.data.candidates").doesNotExist())
+                        .andExpect(jsonPath("$.data.regions.length()").value(1))
+                        .andExpect(jsonPath("$.data.regions[0].regionNo").value(1))
+                        .andExpect(jsonPath("$.data.regions[0].box").value(nullValue()))
+                        .andExpect(jsonPath("$.data.regions[0].candidates.length()").value(2))
+                        .andExpect(jsonPath("$.data.regions[0].candidates[0].rank").value(1))
                         .andExpect(
-                                jsonPath("$.data.candidates[0].nutrition.carbohydrateG")
+                                jsonPath("$.data.regions[0].candidates[0].foodId")
+                                        .value(rice.getId()))
+                        .andExpect(jsonPath("$.data.regions[0].candidates[0].foodName").value("쌀밥"))
+                        .andExpect(jsonPath("$.data.regions[0].candidates[0].grams").value(210))
+                        .andExpect(
+                                jsonPath("$.data.regions[0].candidates[0].nutrition.kcal")
+                                        .value(273))
+                        .andExpect(
+                                jsonPath("$.data.regions[0].candidates[0].nutrition.carbohydrateG")
                                         .value(59.0))
-                        .andExpect(jsonPath("$.data.candidates[0].nutrition.proteinG").value(5.3))
-                        .andExpect(jsonPath("$.data.candidates[0].nutrition.fatG").value(0.6))
                         .andExpect(
-                                jsonPath("$.data.candidates[0].nutritionPer100g.kcal").value(130))
-                        .andExpect(jsonPath("$.data.candidates[0].confidence").doesNotExist())
-                        .andExpect(jsonPath("$.data.candidates[1].rank").value(2))
-                        .andExpect(jsonPath("$.data.candidates[1].foodId").value(nullValue()))
-                        .andExpect(jsonPath("$.data.candidates[1].foodName").value("할머니 손만두"))
-                        .andExpect(jsonPath("$.data.candidates[1].grams").value(0))
-                        .andExpect(jsonPath("$.data.candidates[1].nutrition.kcal").value(0))
+                                jsonPath("$.data.regions[0].candidates[0].nutrition.proteinG")
+                                        .value(5.3))
+                        .andExpect(
+                                jsonPath("$.data.regions[0].candidates[0].nutrition.fatG")
+                                        .value(0.6))
+                        .andExpect(
+                                jsonPath("$.data.regions[0].candidates[0].nutritionPer100g.kcal")
+                                        .value(130))
+                        .andExpect(
+                                jsonPath("$.data.regions[0].candidates[0].confidence")
+                                        .doesNotExist())
+                        .andExpect(jsonPath("$.data.regions[0].candidates[1].rank").value(2))
+                        .andExpect(
+                                jsonPath("$.data.regions[0].candidates[1].foodId")
+                                        .value(nullValue()))
+                        .andExpect(
+                                jsonPath("$.data.regions[0].candidates[1].foodName")
+                                        .value("할머니 손만두"))
+                        .andExpect(jsonPath("$.data.regions[0].candidates[1].grams").value(0))
+                        .andExpect(
+                                jsonPath("$.data.regions[0].candidates[1].nutrition.kcal").value(0))
                         .andReturn();
 
         long id = recognitionId(result);
@@ -142,8 +171,8 @@ class MealPhotoRecognitionControllerTest {
                 mockMvc.perform(upload(MEMBER, image(PhotoFixtures.png())))
                         .andExpect(status().isCreated())
                         .andExpect(jsonPath("$.data.status").value("FAILED"))
-                        .andExpect(jsonPath("$.data.candidates").isArray())
-                        .andExpect(jsonPath("$.data.candidates.length()").value(0))
+                        .andExpect(jsonPath("$.data.regions").isArray())
+                        .andExpect(jsonPath("$.data.regions.length()").value(0))
                         .andReturn();
 
         mockMvc.perform(photo(result))

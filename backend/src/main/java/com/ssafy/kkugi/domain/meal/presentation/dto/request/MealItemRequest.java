@@ -20,7 +20,16 @@ import java.math.BigDecimal;
  */
 public record MealItemRequest(
         @Schema(
-                        description = "사진 식사에서 이 항목이 온 후보 순번. 후보에 없던 항목이면 생략한다",
+                        description =
+                                "사진 식사에서 이 항목이 온 후보의 영역 번호. candidateRank와 함께 보내고, 후보에 없던 항목이면 둘 다 생략한다",
+                        implementation = Integer.class,
+                        nullable = true,
+                        minimum = "1",
+                        example = "1")
+                @Min(1)
+                BigDecimal candidateRegionNo,
+        @Schema(
+                        description = "사진 식사에서 이 항목이 온 영역 안의 후보 순번. 후보에 없던 항목이면 생략한다",
                         implementation = Integer.class,
                         nullable = true,
                         minimum = "1",
@@ -66,11 +75,21 @@ public record MealItemRequest(
                 : grams == null && foodName != null;
     }
 
-    @AssertTrue(message = "음식 ID와 양과 후보 순번은 정수여야 한다")
+    @AssertTrue(message = "인식 후보의 영역 번호와 순번은 함께 보내거나 함께 생략해야 한다")
+    @JsonIgnore
+    @Schema(hidden = true)
+    public boolean isCandidatePaired() {
+        return (candidateRegionNo == null) == (candidateRank == null);
+    }
+
+    @AssertTrue(message = "음식 ID와 양과 후보 영역 번호·순번은 정수여야 한다")
     @JsonIgnore
     @Schema(hidden = true)
     public boolean isIntegralValues() {
-        return isIntegral(foodId) && isIntegral(grams) && isIntegral(candidateRank);
+        return isIntegral(foodId)
+                && isIntegral(grams)
+                && isIntegral(candidateRegionNo)
+                && isIntegral(candidateRank);
     }
 
     private static boolean isIntegral(BigDecimal value) {
@@ -79,6 +98,7 @@ public record MealItemRequest(
 
     public MealItemCommand toCommand() {
         return new MealItemCommand(
+                candidateRegionNo == null ? null : exactRank(candidateRegionNo),
                 candidateRank == null ? null : exactRank(candidateRank),
                 foodId == null ? null : exactLong(foodId),
                 grams == null ? null : exactInt(grams),
@@ -105,7 +125,7 @@ public record MealItemRequest(
         try {
             return value.intValueExact();
         } catch (ArithmeticException e) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "인식 후보 순번은 정수여야 한다");
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "인식 후보의 영역 번호와 순번은 정수여야 한다");
         }
     }
 }

@@ -167,6 +167,52 @@ class CorrectionPairControllerTest {
     }
 
     // T24
+    // S15P31E101-660 T14. 한 영역의 2순위를 고른 쌍은 고친 것이고, 후보와 항목에 영역 번호가 있다
+    @Test
+    void 한_영역의_2순위를_고른_쌍은_영역_번호와_함께_고친_것으로_보인다() throws Exception {
+        LocalDateTime eatenAt = DAY.atTime(12, 0);
+        MealPhotoRecognition recognition =
+                recognitionRepository.save(
+                        MealPhotoRecognition.recognized(
+                                MEMBER,
+                                MealPhoto.of(PhotoFixtures.jpeg()),
+                                new RecognitionModel("nyamnyam-vision", "3", "Production"),
+                                List.of(
+                                        com.ssafy.kkugi.domain.meal.model.RecognitionRegion
+                                                .wholePhoto(
+                                                        List.of(
+                                                                RecognitionCandidate.unlisted(
+                                                                        1,
+                                                                        "01",
+                                                                        new BigDecimal("0.6"),
+                                                                        "쌀밥"),
+                                                                RecognitionCandidate.unlisted(
+                                                                        2,
+                                                                        "02",
+                                                                        new BigDecimal("0.3"),
+                                                                        "김밥"))))));
+        mealRepository.save(
+                Meal.record(
+                        UUID.randomUUID().toString(),
+                        MEMBER,
+                        1,
+                        eatenAt,
+                        MealType.LUNCH,
+                        List.of(MealItem.unlisted("김밥").fromCandidate(1, 2)),
+                        MealPhotoReference.of(recognition),
+                        eatenAt));
+        flush();
+
+        mockMvc.perform(admin(get(PATH + "/" + recognition.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pair.candidates.length()").value(2))
+                .andExpect(jsonPath("$.data.pair.candidates[1].regionNo").value(1))
+                .andExpect(jsonPath("$.data.pair.candidates[1].rank").value(2))
+                .andExpect(jsonPath("$.data.pair.items[0].candidateRegionNo").value(1))
+                .andExpect(jsonPath("$.data.pair.items[0].candidateRank").value(2))
+                .andExpect(jsonPath("$.data.pair.corrected").value(true));
+    }
+
     @Test
     void 상세는_지운_식사와_검수_결과를_보여_주고_대상이_아니면_404다() throws Exception {
         long deleted = pair(DAY.atTime(12, 0), MealPhoto.of(PhotoFixtures.jpeg()));
@@ -306,7 +352,7 @@ class CorrectionPairControllerTest {
     private long pair(LocalDateTime eatenAt, MealPhoto photo) {
         MealPhotoRecognition recognition =
                 recognitionRepository.save(
-                        MealPhotoRecognition.recognized(
+                        PhotoFixtures.separateFoods(
                                 MEMBER,
                                 photo,
                                 new RecognitionModel("nyamnyam-vision", "3", "Production"),
@@ -320,7 +366,7 @@ class CorrectionPairControllerTest {
                         1,
                         eatenAt,
                         MealType.LUNCH,
-                        List.of(MealItem.unlisted("쌀밥").fromCandidate(1)),
+                        List.of(MealItem.unlisted("쌀밥").fromCandidate(1, 1)),
                         MealPhotoReference.of(recognition),
                         eatenAt));
         return recognition.getId();

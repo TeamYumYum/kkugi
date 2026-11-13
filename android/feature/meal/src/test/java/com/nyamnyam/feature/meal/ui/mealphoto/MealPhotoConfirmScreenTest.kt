@@ -11,6 +11,7 @@ import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.data.FakeFoodSearchRepository
 import com.nyamnyam.feature.meal.data.MealPhotoRecognition
 import com.nyamnyam.feature.meal.data.RecognizedFood
+import com.nyamnyam.feature.meal.data.RecognizedRegion
 import com.nyamnyam.feature.meal.data.model.Nutrition
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchViewModel
 import com.nyamnyam.feature.meal.ui.mealedit.TestClock
@@ -63,7 +64,7 @@ class MealPhotoConfirmScreenTest {
 
     @Test
     fun failedRecognitionShowsM6AndOpensSearch() {
-        setContent(MealPhotoRecognition(7, recognized = false, foods = emptyList()))
+        setContent(MealPhotoRecognition(7, recognized = false, regions = emptyList()))
 
         composeRule.onNodeWithText("어떤 음식인지 못 찾았어요").assertExists()
         composeRule.onNodeWithText("음식 이름으로 찾으면 이 사진에 붙여서 저장할게요").assertExists()
@@ -80,7 +81,7 @@ class MealPhotoConfirmScreenTest {
 
     @Test
     fun recognizedShowsM3AndLeavesRightAfterSave() {
-        setContent(MealPhotoRecognition(42, recognized = true, foods = listOf(rice)))
+        setContent(MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice)))))
 
         composeRule.onNodeWithText("사진에서 찾은 음식").assertExists()
         composeRule.onNodeWithText("공깃밥이 맞나요?").assertExists()
@@ -95,12 +96,46 @@ class MealPhotoConfirmScreenTest {
 
     @Test
     fun replaceOpensSearchWithReplaceTitle() {
-        setContent(MealPhotoRecognition(42, recognized = true, foods = listOf(rice)))
+        setContent(MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice)))))
 
         composeRule.onNodeWithText("공깃밥").performClick()
         composeRule.onNodeWithText("다른 음식으로").performClick()
 
         composeRule.onNodeWithText("음식 바꾸기").assertExists()
         assertEquals("photo-item:0", viewModel.uiState.value.replacingKey)
+    }
+
+    // S15P31E101-660 T21. 대안이 있는 행의 `다른 음식으로`는 후보 시트를 열고, 고른 후보로 행을 바꾼다
+    @Test
+    fun replaceOnRegionWithAlternativesOpensCandidateSheet() {
+        val zero = Nutrition(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)
+        val tofu = RecognizedFood(rank = 2, foodId = 88, name = "순두부찌개", grams = 400, nutrition = zero, nutritionPer100g = zero)
+        val soybean = RecognizedFood(rank = 3, foodId = null, name = "된장찌개", grams = 0, nutrition = zero, nutritionPer100g = zero)
+        setContent(MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice, tofu, soybean)))))
+
+        composeRule.onNodeWithText("공깃밥").performClick()
+        composeRule.onNodeWithText("다른 음식으로").performClick()
+
+        composeRule.onNodeWithText(CandidateSheetTexts.TITLE).assertExists()
+        composeRule.onNodeWithText("순두부찌개").assertExists()
+        composeRule.onNodeWithText("된장찌개").assertExists()
+        composeRule.onNodeWithText("영양 정보 없음").assertExists()
+        composeRule.onNodeWithText(CandidateSheetTexts.SEARCH).assertExists()
+        composeRule.onNodeWithText("순두부찌개").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(null, viewModel.uiState.value.choosingKey)
+        assertEquals(
+            "순두부찌개",
+            viewModel.uiState.value.foods
+                .single()
+                .name,
+        )
+        assertEquals(
+            2,
+            viewModel.uiState.value.foods
+                .single()
+                .candidateRank,
+        )
     }
 }

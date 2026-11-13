@@ -16,8 +16,8 @@ import lombok.NoArgsConstructor;
  * <p>음식 목록에 있는 음식은 음식 ID와 저장할 때의 이름·100그램당 영양을 보관한다. 목록에 없는 음식은 회원이 입력한 이름만 받고, 양과 100그램당 영양은
  * 0이다(Q-MEAL-07). 화면의 "영양 정보 없음" 표시는 값이 아니라 {@link #isListed()}로 구분한다.
  *
- * <p>사진 식사에서 인식 후보로부터 온 항목은 그 후보 순번을 남긴다. 후보에 없던 음식을 더한 항목에는 순번이 없다(모델 1.2). 순번이 그 식사의 사진 인식에 있는
- * 후보인지는 식사가 확인한다.
+ * <p>사진 식사에서 인식 후보로부터 온 항목은 그 후보의 영역 번호와 순번을 남긴다. 후보에 없던 음식을 더한 항목에는 둘 다 없다(모델 1.2). 그 후보가 식사의 사진
+ * 인식에 있는지는 식사가 확인한다.
  */
 @Embeddable
 @Getter
@@ -36,7 +36,11 @@ public class MealItem {
 
     @Embedded private NutritionPer100g nutritionPer100g;
 
-    /** 이 항목이 온 인식 후보의 순번. 후보에서 오지 않았으면 없다. */
+    /** 이 항목이 온 인식 후보의 영역 번호. 후보 순번과 함께 있거나 함께 없다(S15P31E101-660). */
+    @Column(name = "candidate_region_no")
+    private Integer candidateRegionNo;
+
+    /** 이 항목이 온 인식 후보의 영역 안 순번. 후보에서 오지 않았으면 없다. */
     @Column(name = "candidate_rank")
     private Integer candidateRank;
 
@@ -66,9 +70,12 @@ public class MealItem {
         return new MealItem(null, foodName, FoodAmount.ZERO, NutritionPer100g.ZERO);
     }
 
-    /** 같은 음식과 양으로, 인식 후보 {@code rank}에서 온 항목. 순번이 그 식사의 후보에 있는지는 식사가 확인한다. */
-    public MealItem fromCandidate(int rank) {
+    /**
+     * 같은 음식과 양으로, 영역 {@code regionNo}의 인식 후보 {@code rank}에서 온 항목. 그 후보가 식사의 사진 인식에 있는지는 식사가 확인한다.
+     */
+    public MealItem fromCandidate(int regionNo, int rank) {
         MealItem item = new MealItem(foodId, foodName, amount, nutritionPer100g);
+        item.candidateRegionNo = regionNo;
         item.candidateRank = rank;
         return item;
     }
@@ -76,6 +83,11 @@ public class MealItem {
     /** 이 항목의 영양. 음식 목록에 없는 음식은 0이다. */
     public Nutrition nutrition() {
         return nutritionPer100g.amountFor(amount);
+    }
+
+    /** 인식 후보에서 온 항목인지. */
+    public boolean isFromCandidate() {
+        return candidateRank != null;
     }
 
     /** 음식 목록에 있는 음식인지. 아니면 화면에 "영양 정보 없음" 표시가 붙는다. */
@@ -104,11 +116,13 @@ public class MealItem {
                 && Objects.equals(foodName, other.foodName)
                 && Objects.equals(amount, other.amount)
                 && Objects.equals(nutritionPer100g, other.nutritionPer100g)
+                && Objects.equals(candidateRegionNo, other.candidateRegionNo)
                 && Objects.equals(candidateRank, other.candidateRank);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(foodId, foodName, amount, nutritionPer100g, candidateRank);
+        return Objects.hash(
+                foodId, foodName, amount, nutritionPer100g, candidateRegionNo, candidateRank);
     }
 }

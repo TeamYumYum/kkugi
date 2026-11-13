@@ -103,8 +103,8 @@ class MealWithdrawalHandlerTest {
                     failed = r3.getId();
                     recognizedForDeletedMeal = r4.getId();
 
-                    photoMeal = meal(A, r1, MealItem.unlisted("쌀밥").fromCandidate(1)).getId();
-                    Meal deletedPhoto = meal(A, r4, MealItem.unlisted("김밥").fromCandidate(1));
+                    photoMeal = meal(A, r1, MealItem.unlisted("쌀밥").fromCandidate(1, 1)).getId();
+                    Meal deletedPhoto = meal(A, r4, MealItem.unlisted("김밥").fromCandidate(1, 1));
                     deletedPhoto.delete(NOW);
                     deletedPhotoMeal = deletedPhoto.getId();
                     failedPhotoMeal = meal(A, r3, searched()).getId();
@@ -116,7 +116,8 @@ class MealWithdrawalHandlerTest {
 
                     MealPhotoRecognition rb = recognized(B);
                     otherRecognition = rb.getId();
-                    otherPhotoMeal = meal(B, rb, MealItem.unlisted("쌀밥").fromCandidate(1)).getId();
+                    otherPhotoMeal =
+                            meal(B, rb, MealItem.unlisted("쌀밥").fromCandidate(1, 1)).getId();
                     otherSearchMeal = meal(B, null, searched()).getId();
                 });
     }
@@ -387,7 +388,7 @@ class MealWithdrawalHandlerTest {
 
     private MealPhotoRecognition recognized(long memberId) {
         return save(
-                MealPhotoRecognition.recognized(
+                PhotoFixtures.separateFoods(
                         memberId,
                         MealPhoto.of(PhotoFixtures.jpeg()),
                         PhotoFixtures.model(),

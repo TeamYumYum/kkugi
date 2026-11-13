@@ -64,7 +64,8 @@ public class FakeFoodPhotoRecognizer implements FoodPhotoRecognizer {
                     new RecognizedFood(
                             rank, "fake-" + rank, properties.foods().get(i), CONFIDENCES.get(i)));
         }
-        return new Recognized(MODEL_NAME, MODEL_VERSION, null, foods);
+        return new Recognized(
+                MODEL_NAME, MODEL_VERSION, null, List.of(RecognizedRegion.wholePhoto(foods)));
     }
 
     private void waitDelay() {

@@ -10,7 +10,8 @@ import java.time.LocalDateTime
  * 기록할 음식 하나.
  *
  * @property gramsInput 먹은 양(g). 음식 목록에 없는 음식(`catalogId == null`)은 양을 받지 않아 null이다
- * @property candidateRank 사진 인식 후보에서 온 항목의 순번. 사진 식사 확인(S15P31E101-262)에서만 쓰며 저장 요청에 그대로 보낸다
+ * @property candidateRegionNo 사진 인식 후보에서 온 항목의 영역 번호. [candidateRank]와 함께 있고 저장 요청에 그대로 보낸다(S15P31E101-660)
+ * @property candidateRank 사진 인식 후보에서 온 항목의 영역 안 순번. 사진 식사 확인(S15P31E101-262)에서만 쓰며 저장 요청에 그대로 보낸다
  * @property baseGrams 인분의 기준 중량(인식 후보의 `grams`). 검색으로 담았거나 바꾼 음식은 계약에 1인분 중량이 없어 null이다
  */
 data class MealEntryFood(
@@ -19,6 +20,7 @@ data class MealEntryFood(
     val name: String,
     val nutritionPer100g: MealNutrition = MealNutrition.ZERO,
     val gramsInput: String? = if (catalogId == null) null else "100",
+    val candidateRegionNo: Int? = null,
     val candidateRank: Int? = null,
     val baseGrams: Int? = null,
 ) {

@@ -24,7 +24,13 @@ class DefaultMealSaveRepository
                     mealType = MealSaveRequest.MealType.valueOf(input.mealType),
                     items =
                         input.items.map {
-                            MealItemRequest(candidateRank = it.candidateRank, foodId = it.foodId, grams = it.grams, foodName = it.foodName)
+                            MealItemRequest(
+                                candidateRegionNo = it.candidateRegionNo,
+                                candidateRank = it.candidateRank,
+                                foodId = it.foodId,
+                                grams = it.grams,
+                                foodName = it.foodName,
+                            )
                         },
                     photoRecognitionId = input.photoRecognitionId,
                 )

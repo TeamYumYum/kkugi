@@ -27,15 +27,15 @@ public record MealPhotoResponse(
                 String photoUrl,
         @Schema(
                         description =
-                                "회원이 인식 결과의 음식을 고쳤는지. 후보의 음식을 바꿨거나, 고르지 않은 후보가 있거나, 후보에 없는 음식을"
+                                "회원이 인식 결과의 음식을 고쳤는지. 영역의 순위 1과 다른 음식을 골랐거나, 영역을 뺐거나, 후보에 없는 음식을"
                                         + " 더했으면 true다. 양만 바꿨으면 false다. 지금 항목으로 계산한다. 인식에 실패한 사진이면 null",
                         nullable = true,
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 Boolean corrected,
         @Schema(
-                        description = "모델이 인식한 원본 후보. 사진 인식 응답과 같은 값이며, 인식에 실패했으면 빈 배열",
+                        description = "모델이 인식한 원본 영역과 후보. 사진 인식 응답과 같은 값이며, 인식에 실패했으면 빈 배열",
                         requiredMode = Schema.RequiredMode.REQUIRED)
-                List<RecognitionCandidateResponse> candidates) {
+                List<RecognitionRegionResponse> regions) {
 
     /** 사진 없는 식사면 null이다. */
     public static MealPhotoResponse from(MealPhotoView photo) {
@@ -47,6 +47,6 @@ public record MealPhotoResponse(
                 photo.status(),
                 photo.photoUrl(),
                 photo.corrected(),
-                photo.candidates().stream().map(RecognitionCandidateResponse::from).toList());
+                photo.regions().stream().map(RecognitionRegionResponse::from).toList());
     }
 }

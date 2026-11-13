@@ -24,6 +24,7 @@ import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
 import com.ssafy.kkugi.domain.meal.model.PhotoFixtures;
 import com.ssafy.kkugi.domain.meal.model.RecognitionCandidate;
 import com.ssafy.kkugi.domain.meal.model.RecognitionFailure;
+import com.ssafy.kkugi.domain.meal.model.RecognitionRegion;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import com.ssafy.kkugi.global.security.MemberRole;
@@ -111,7 +112,7 @@ class MealPhotoSaveControllerTest {
     void 인식_후보를_고르고_양만_바꾸면_수정_없음으로_저장한다() throws Exception {
         long recognitionId = recognized(MEMBER);
         String items =
-                "[{\"candidateRank\":1,\"foodId\":%d,\"grams\":250},{\"candidateRank\":2,\"foodName\":\"돼지고기김치찌개\"}]"
+                "[{\"candidateRegionNo\":1,\"candidateRank\":1,\"foodId\":%d,\"grams\":250},{\"candidateRegionNo\":2,\"candidateRank\":1,\"foodName\":\"돼지고기김치찌개\"}]"
                         .formatted(rice.getId());
 
         ResultActions result = save(MEMBER, body(U1, 1, recognitionId, items));
@@ -123,7 +124,7 @@ class MealPhotoSaveControllerTest {
                 .andExpect(jsonPath("$.data.items[0].foodName").value("쌀밥"))
                 .andExpect(jsonPath("$.data.items[0].grams").value(250))
                 .andExpect(jsonPath("$.data.items[0].listed").value(true))
-                .andExpect(jsonPath("$.data.items[0].candidateRank").value(1))
+                .andExpect(jsonPath("$.data.items[0].candidateRegionNo").value(1))
                 .andExpect(jsonPath("$.data.items[0].nutrition.kcal").value(number("325")))
                 .andExpect(
                         jsonPath("$.data.items[0].nutrition.carbohydrateG").value(number("70.3")))
@@ -131,18 +132,23 @@ class MealPhotoSaveControllerTest {
                 .andExpect(jsonPath("$.data.items[0].nutrition.fatG").value(number("0.8")))
                 .andExpect(jsonPath("$.data.items[1].foodId").value(nullValue()))
                 .andExpect(jsonPath("$.data.items[1].listed").value(false))
-                .andExpect(jsonPath("$.data.items[1].candidateRank").value(2))
+                .andExpect(jsonPath("$.data.items[1].candidateRegionNo").value(2))
                 .andExpect(jsonPath("$.data.totalNutrition.kcal").value(number("325")))
                 .andExpect(jsonPath("$.data.photo.recognitionId").value(recognitionId))
                 .andExpect(jsonPath("$.data.photo.status").value("RECOGNIZED"))
                 .andExpect(jsonPath("$.data.photo.photoUrl").value(startsWith(LOCAL_PHOTO_URL)))
                 .andExpect(jsonPath("$.data.photo.corrected").value(false))
-                .andExpect(jsonPath("$.data.photo.candidates.length()").value(2))
-                .andExpect(jsonPath("$.data.photo.candidates[0].rank").value(1))
-                .andExpect(jsonPath("$.data.photo.candidates[0].foodId").value(rice.getId()))
-                .andExpect(jsonPath("$.data.photo.candidates[0].grams").value(210))
-                .andExpect(jsonPath("$.data.photo.candidates[0].confidence").doesNotExist())
-                .andExpect(jsonPath("$.data.photo.candidates[1].foodName").value("돼지고기김치찌개"));
+                .andExpect(jsonPath("$.data.photo.regions.length()").value(2))
+                .andExpect(jsonPath("$.data.photo.regions[0].candidates[0].rank").value(1))
+                .andExpect(
+                        jsonPath("$.data.photo.regions[0].candidates[0].foodId")
+                                .value(rice.getId()))
+                .andExpect(jsonPath("$.data.photo.regions[0].candidates[0].grams").value(210))
+                .andExpect(
+                        jsonPath("$.data.photo.regions[0].candidates[0].confidence").doesNotExist())
+                .andExpect(
+                        jsonPath("$.data.photo.regions[1].candidates[0].foodName")
+                                .value("돼지고기김치찌개"));
 
         Map<String, Object> meal =
                 jdbcTemplate.queryForMap(
@@ -159,7 +165,7 @@ class MealPhotoSaveControllerTest {
     void 후보의_음식을_바꾸고_빼고_더하면_고친_식사다() throws Exception {
         long recognitionId = recognized(MEMBER);
         String items =
-                "[{\"candidateRank\":2,\"foodId\":%d,\"grams\":300},{\"foodName\":\"김밥\"}]"
+                "[{\"candidateRegionNo\":2,\"candidateRank\":1,\"foodId\":%d,\"grams\":300},{\"foodName\":\"김밥\"}]"
                         .formatted(stew.getId());
 
         ResultActions result = save(MEMBER, body(U1, 1, recognitionId, items));
@@ -167,14 +173,69 @@ class MealPhotoSaveControllerTest {
         result.andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.photo.corrected").value(true))
                 .andExpect(jsonPath("$.data.items[0].foodName").value("김치찌개"))
-                .andExpect(jsonPath("$.data.items[0].candidateRank").value(2))
+                .andExpect(jsonPath("$.data.items[0].candidateRegionNo").value(2))
                 .andExpect(jsonPath("$.data.items[0].nutrition.kcal").value(number("180")))
                 .andExpect(jsonPath("$.data.items[1].candidateRank").value(nullValue()))
                 .andExpect(jsonPath("$.data.totalNutrition.kcal").value(number("180")))
-                .andExpect(jsonPath("$.data.photo.candidates[0].foodName").value("쌀밥"))
-                .andExpect(jsonPath("$.data.photo.candidates[1].foodName").value("돼지고기김치찌개"))
-                .andExpect(jsonPath("$.data.photo.candidates[1].foodId").value(nullValue()));
+                .andExpect(jsonPath("$.data.photo.regions[0].candidates[0].foodName").value("쌀밥"))
+                .andExpect(
+                        jsonPath("$.data.photo.regions[1].candidates[0].foodName")
+                                .value("돼지고기김치찌개"))
+                .andExpect(
+                        jsonPath("$.data.photo.regions[1].candidates[0].foodId")
+                                .value(nullValue()));
         assertOriginalCandidates(recognitionId);
+    }
+
+    // S15P31E101-660 T12·T13. 한 영역의 2순위를 고르면 고친 식사이고, 다시 1순위로 고치면 고치지 않은 식사다
+    @Test
+    void 한_영역에서_2순위를_고르면_고친_식사이고_1순위로_되돌리면_아니다() throws Exception {
+        LocalDateTime now = LocalDateTime.now(SEOUL);
+        given(mealClock.now()).willReturn(now);
+        String today = LocalDate.now(SEOUL) + "T00:00:00+09:00";
+        long recognitionId = alternatives(MEMBER);
+        String rank2 = "[{\"candidateRegionNo\":1,\"candidateRank\":2,\"foodName\":\"돼지고기김치찌개\"}]";
+        long id =
+                createdId(
+                        save(
+                                        MEMBER,
+                                        body(U1, 1, recognitionId, rank2)
+                                                .replace("2026-10-20T12:30:00+09:00", today))
+                                .andExpect(jsonPath("$.data.items[0].candidateRegionNo").value(1))
+                                .andExpect(jsonPath("$.data.items[0].candidateRank").value(2))
+                                .andExpect(jsonPath("$.data.photo.corrected").value(true))
+                                .andExpect(jsonPath("$.data.photo.regions.length()").value(1))
+                                .andExpect(
+                                        jsonPath("$.data.photo.regions[0].candidates.length()")
+                                                .value(2)));
+
+        mockMvc.perform(
+                        authorized(patch("/api/v1/meals/" + id), MEMBER)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        ("{\"eatenAt\":\"%s\",\"mealType\":\"LUNCH\",\"items\":[{\"candidateRegionNo\":1,"
+                                                        + "\"candidateRank\":1,\"foodId\":%d,\"grams\":300}]}")
+                                                .formatted(today, rice.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].candidateRank").value(1))
+                .andExpect(jsonPath("$.data.photo.corrected").value(false));
+    }
+
+    // S15P31E101-660 T9·T10·T11. 한 영역 두 항목, 없는 후보, 짝 없는 순번은 저장하지 않는다
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "[{\"candidateRegionNo\":1,\"candidateRank\":1,\"foodName\":\"김밥\"},{\"candidateRegionNo\":1,\"candidateRank\":2,\"foodName\":\"라면\"}]",
+                "[{\"candidateRegionNo\":2,\"candidateRank\":1,\"foodName\":\"김밥\"}]",
+                "[{\"candidateRegionNo\":1,\"candidateRank\":4,\"foodName\":\"김밥\"}]",
+                "[{\"candidateRank\":1,\"foodName\":\"김밥\"}]",
+                "[{\"candidateRegionNo\":1,\"foodName\":\"김밥\"}]"
+            })
+    void 영역_후보가_맞지_않으면_400이다(String items) throws Exception {
+        long recognitionId = alternatives(MEMBER);
+
+        assertError(save(MEMBER, body(U1, 1, recognitionId, items)), 400, "INVALID_INPUT");
+        assertThat(mealCount()).isZero();
     }
 
     // T8
@@ -189,7 +250,7 @@ class MealPhotoSaveControllerTest {
                 .andExpect(jsonPath("$.data.photo.recognitionId").value(recognitionId))
                 .andExpect(jsonPath("$.data.photo.status").value("FAILED"))
                 .andExpect(jsonPath("$.data.photo.corrected").value(nullValue()))
-                .andExpect(jsonPath("$.data.photo.candidates.length()").value(0))
+                .andExpect(jsonPath("$.data.photo.regions.length()").value(0))
                 .andExpect(jsonPath("$.data.photo.photoUrl").value(startsWith(LOCAL_PHOTO_URL)));
     }
 
@@ -212,7 +273,7 @@ class MealPhotoSaveControllerTest {
     void 사진_인식_하나로는_식사를_하나만_만든다() throws Exception {
         long recognitionId = recognized(MEMBER);
         long otherRecognitionId = recognized(MEMBER);
-        String items = "[{\"candidateRank\":2,\"foodName\":\"돼지고기김치찌개\"}]";
+        String items = "[{\"candidateRegionNo\":2,\"candidateRank\":1,\"foodName\":\"돼지고기김치찌개\"}]";
         long id = createdId(save(MEMBER, body(U1, 1, recognitionId, items)));
 
         assertError(
@@ -243,7 +304,7 @@ class MealPhotoSaveControllerTest {
     @Test
     void 지운_사진_식사의_사진_인식도_다시_쓰지_못한다() throws Exception {
         long recognitionId = recognized(MEMBER);
-        String items = "[{\"candidateRank\":2,\"foodName\":\"돼지고기김치찌개\"}]";
+        String items = "[{\"candidateRegionNo\":2,\"candidateRank\":1,\"foodName\":\"돼지고기김치찌개\"}]";
         long id = createdId(save(MEMBER, body(U1, 1, recognitionId, items)));
         jdbcTemplate.update(
                 "update meal set deleted_at = ? where id = ?",
@@ -260,9 +321,9 @@ class MealPhotoSaveControllerTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "[{\"candidateRank\":3,\"foodName\":\"김밥\"}]",
-                "[{\"candidateRank\":1.5,\"foodName\":\"김밥\"}]",
-                "[{\"candidateRank\":1,\"foodName\":\"김밥\"},{\"candidateRank\":1,\"foodName\":\"라면\"}]",
+                "[{\"candidateRegionNo\":3,\"candidateRank\":1,\"foodName\":\"김밥\"}]",
+                "[{\"candidateRegionNo\":1.5,\"candidateRank\":1,\"foodName\":\"김밥\"}]",
+                "[{\"candidateRegionNo\":1,\"candidateRank\":1,\"foodName\":\"김밥\"},{\"candidateRegionNo\":1,\"candidateRank\":1,\"foodName\":\"라면\"}]",
                 "NO_PHOTO",
                 "[{\"foodId\":RICE}]",
                 "[{\"foodId\":RICE,\"grams\":0}]",
@@ -276,7 +337,11 @@ class MealPhotoSaveControllerTest {
         Food stopped = food("단종음식", "100", "1", "1", "1", 100, false);
         String body =
                 items.equals("NO_PHOTO")
-                        ? body(U1, 1, null, "[{\"candidateRank\":1,\"foodName\":\"김밥\"}]")
+                        ? body(
+                                U1,
+                                1,
+                                null,
+                                "[{\"candidateRegionNo\":1,\"candidateRank\":1,\"foodName\":\"김밥\"}]")
                         : body(
                                 U1,
                                 1,
@@ -306,7 +371,7 @@ class MealPhotoSaveControllerTest {
     @Test
     void 같은_순번의_재시도는_후보_순번까지_같아야_한다() throws Exception {
         long recognitionId = recognized(MEMBER);
-        String items = "[{\"candidateRank\":2,\"foodName\":\"돼지고기김치찌개\"}]";
+        String items = "[{\"candidateRegionNo\":2,\"candidateRank\":1,\"foodName\":\"돼지고기김치찌개\"}]";
         long id = createdId(save(MEMBER, body(U1, 1, recognitionId, items)));
 
         save(MEMBER, body(U1, 1, recognitionId, items))
@@ -323,11 +388,11 @@ class MealPhotoSaveControllerTest {
     void 높은_순번으로_고치면_수정_여부를_다시_계산하고_원본은_그대로다() throws Exception {
         long recognitionId = recognized(MEMBER);
         String original =
-                "[{\"candidateRank\":1,\"foodId\":%d,\"grams\":210},{\"candidateRank\":2,\"foodName\":\"돼지고기김치찌개\"}]"
+                "[{\"candidateRegionNo\":1,\"candidateRank\":1,\"foodId\":%d,\"grams\":210},{\"candidateRegionNo\":2,\"candidateRank\":1,\"foodName\":\"돼지고기김치찌개\"}]"
                         .formatted(rice.getId());
         long id = createdId(save(MEMBER, body(U1, 1, recognitionId, original)));
         String changed =
-                "[{\"candidateRank\":1,\"foodId\":%d,\"grams\":210},{\"candidateRank\":2,\"foodName\":\"돼지고기김치찌개\"}]"
+                "[{\"candidateRegionNo\":1,\"candidateRank\":1,\"foodId\":%d,\"grams\":210},{\"candidateRegionNo\":2,\"candidateRank\":1,\"foodName\":\"돼지고기김치찌개\"}]"
                         .formatted(brownRice.getId());
 
         save(MEMBER, body(U1, 2, recognitionId, changed))
@@ -337,7 +402,7 @@ class MealPhotoSaveControllerTest {
                 .andExpect(jsonPath("$.data.items[0].foodName").value("현미밥"))
                 .andExpect(jsonPath("$.data.items[0].nutrition.kcal").value(number("315")))
                 .andExpect(jsonPath("$.data.photo.corrected").value(true))
-                .andExpect(jsonPath("$.data.photo.candidates[0].foodName").value("쌀밥"));
+                .andExpect(jsonPath("$.data.photo.regions[0].candidates[0].foodName").value("쌀밥"));
         assertOriginalCandidates(recognitionId);
     }
 
@@ -351,7 +416,7 @@ class MealPhotoSaveControllerTest {
                                         U1,
                                         1,
                                         recognitionId,
-                                        "[{\"candidateRank\":1,\"foodId\":%d,\"grams\":210,\"nutrition\":{\"kcal\":9999},\"confidence\":1}]"
+                                        "[{\"candidateRegionNo\":1,\"candidateRank\":1,\"foodId\":%d,\"grams\":210,\"nutrition\":{\"kcal\":9999},\"confidence\":1}]"
                                                 .formatted(rice.getId()))
                                 .substring(1);
 
@@ -375,18 +440,18 @@ class MealPhotoSaveControllerTest {
                                         U1,
                                         1,
                                         recognitionId,
-                                        "[{\"candidateRank\":1,\"foodId\":%d,\"grams\":250},{\"foodName\":\"김밥\"}]"
+                                        "[{\"candidateRegionNo\":1,\"candidateRank\":1,\"foodId\":%d,\"grams\":250},{\"foodName\":\"김밥\"}]"
                                                 .formatted(rice.getId()))));
         long plainMealId = createdId(save(MEMBER, body(U2, 1, null, "[{\"foodName\":\"라면\"}]")));
 
         mockMvc.perform(authorized(get("/api/v1/meals/" + photoMealId), MEMBER))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items[0].candidateRank").value(1))
+                .andExpect(jsonPath("$.data.items[0].candidateRegionNo").value(1))
                 .andExpect(jsonPath("$.data.items[1].candidateRank").value(nullValue()))
                 .andExpect(jsonPath("$.data.photo.recognitionId").value(recognitionId))
                 .andExpect(jsonPath("$.data.photo.corrected").value(true))
-                .andExpect(jsonPath("$.data.photo.candidates.length()").value(2))
-                .andExpect(jsonPath("$.data.photo.candidates[0].grams").value(210));
+                .andExpect(jsonPath("$.data.photo.regions.length()").value(2))
+                .andExpect(jsonPath("$.data.photo.regions[0].candidates[0].grams").value(210));
         mockMvc.perform(authorized(get("/api/v1/meals/" + plainMealId), MEMBER))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.photo").value(nullValue()));
@@ -396,8 +461,10 @@ class MealPhotoSaveControllerTest {
                 .andExpect(jsonPath("$.data.meals.length()").value(2))
                 .andExpect(jsonPath("$.data.meals[0].id").value(photoMealId))
                 .andExpect(jsonPath("$.data.meals[0].photo.corrected").value(true))
-                .andExpect(jsonPath("$.data.meals[0].photo.candidates[0].foodName").value("쌀밥"))
-                .andExpect(jsonPath("$.data.meals[0].items[0].candidateRank").value(1))
+                .andExpect(
+                        jsonPath("$.data.meals[0].photo.regions[0].candidates[0].foodName")
+                                .value("쌀밥"))
+                .andExpect(jsonPath("$.data.meals[0].items[0].candidateRegionNo").value(1))
                 .andExpect(jsonPath("$.data.meals[1].id").value(plainMealId))
                 .andExpect(jsonPath("$.data.meals[1].photo").value(nullValue()));
     }
@@ -457,28 +524,32 @@ class MealPhotoSaveControllerTest {
                                                 U1,
                                                 1,
                                                 recognitionId,
-                                                "[{\"candidateRank\":2,\"foodName\":\"돼지고기김치찌개\"}]")
+                                                "[{\"candidateRegionNo\":2,\"candidateRank\":1,\"foodName\":\"돼지고기김치찌개\"}]")
                                         .replace("2026-10-20T12:30:00+09:00", today)));
 
         mockMvc.perform(
                         authorized(patch("/api/v1/meals/" + id), MEMBER)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
-                                        "{\"eatenAt\":\"%s\",\"mealType\":\"LUNCH\",\"items\":[{\"candidateRank\":2,\"foodName\":\"김밥\"}]}"
+                                        "{\"eatenAt\":\"%s\",\"mealType\":\"LUNCH\",\"items\":[{\"candidateRegionNo\":2,\"candidateRank\":1,\"foodName\":\"김밥\"}]}"
                                                 .formatted(today)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items[0].candidateRank").value(2))
+                .andExpect(jsonPath("$.data.items[0].candidateRegionNo").value(2))
                 .andExpect(jsonPath("$.data.photo.recognitionId").value(recognitionId))
                 .andExpect(jsonPath("$.data.photo.corrected").value(true))
-                .andExpect(jsonPath("$.data.photo.candidates[1].foodName").value("돼지고기김치찌개"));
+                .andExpect(
+                        jsonPath("$.data.photo.regions[1].candidates[0].foodName")
+                                .value("돼지고기김치찌개"));
 
         mockMvc.perform(authorized(get("/api/v1/meals/" + id), MEMBER))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].foodName").value("김밥"))
-                .andExpect(jsonPath("$.data.items[0].candidateRank").value(2))
+                .andExpect(jsonPath("$.data.items[0].candidateRegionNo").value(2))
                 .andExpect(jsonPath("$.data.photo.recognitionId").value(recognitionId))
                 .andExpect(jsonPath("$.data.photo.corrected").value(true))
-                .andExpect(jsonPath("$.data.photo.candidates[1].foodName").value("돼지고기김치찌개"));
+                .andExpect(
+                        jsonPath("$.data.photo.regions[1].candidates[0].foodName")
+                                .value("돼지고기김치찌개"));
         assertOriginalCandidates(recognitionId);
     }
 
@@ -498,7 +569,8 @@ class MealPhotoSaveControllerTest {
         assertThat(texts(schemas.path("MealSaveRequest").path("required")))
                 .doesNotContain("photoRecognitionId");
         JsonNode item = schemas.path("MealItemRequest").path("properties");
-        for (String field : List.of("candidateRank", "foodId", "grams", "foodName")) {
+        for (String field :
+                List.of("candidateRegionNo", "candidateRank", "foodId", "grams", "foodName")) {
             assertThat(item.path(field).path("type").toString()).as(field).contains("null");
         }
 
@@ -508,18 +580,20 @@ class MealPhotoSaveControllerTest {
             assertThat(texts(schemas.path(schema).path("required"))).doesNotContain("photo");
         }
         for (String schema : List.of("MealItemResponse", "MealDetailItemResponse")) {
-            JsonNode rank = schemas.path(schema).path("properties").path("candidateRank");
-            assertThat(rank.path("type").toString()).as(schema).contains("null");
-            assertThat(texts(schemas.path(schema).path("required"))).contains("candidateRank");
+            for (String field : List.of("candidateRegionNo", "candidateRank")) {
+                JsonNode property = schemas.path(schema).path("properties").path(field);
+                assertThat(property.path("type").toString()).as(schema).contains("null");
+                assertThat(texts(schemas.path(schema).path("required"))).contains(field);
+            }
         }
         JsonNode photo = schemas.path("MealPhotoResponse");
         assertThat(texts(photo.path("required")))
                 .containsExactlyInAnyOrder(
-                        "recognitionId", "status", "photoUrl", "corrected", "candidates");
+                        "recognitionId", "status", "photoUrl", "corrected", "regions");
         assertThat(photo.path("properties").path("corrected").path("type").toString())
                 .contains("null");
-        assertThat(photo.path("properties").path("candidates").path("items").path("$ref").asText())
-                .isEqualTo("#/components/schemas/RecognitionCandidateResponse");
+        assertThat(photo.path("properties").path("regions").path("items").path("$ref").asText())
+                .isEqualTo("#/components/schemas/RecognitionRegionResponse");
     }
 
     private ResultActions save(long memberId, String body) throws Exception {
@@ -565,8 +639,8 @@ class MealPhotoSaveControllerTest {
     private void assertOriginalCandidates(long recognitionId) {
         List<Map<String, Object>> rows =
                 jdbcTemplate.queryForList(
-                        "select candidate_rank, food_id, food_name, grams from meal_photo_recognition_candidate"
-                                + " where recognition_id = ? order by candidate_rank",
+                        "select region_no, candidate_rank, food_id, food_name, grams from meal_photo_recognition_candidate"
+                                + " where recognition_id = ? order by region_no, candidate_rank",
                         recognitionId);
         assertThat(rows).hasSize(2);
         assertThat(((Number) rows.get(0).get("food_id")).longValue()).isEqualTo(rice.getId());
@@ -584,7 +658,7 @@ class MealPhotoSaveControllerTest {
     private long recognized(long memberId) {
         return recognitionRepository
                 .save(
-                        MealPhotoRecognition.recognized(
+                        PhotoFixtures.separateFoods(
                                 memberId,
                                 MealPhoto.of(PhotoFixtures.jpeg()),
                                 PhotoFixtures.model(),
@@ -592,6 +666,26 @@ class MealPhotoSaveControllerTest {
                                         RecognitionCandidate.listed(
                                                 1, "01", new BigDecimal("0.8"), rice),
                                         PhotoFixtures.unlisted(2, "돼지고기김치찌개"))))
+                .getId();
+    }
+
+    /** 사진 전체 영역 하나에 대안 후보 [1: 쌀밥, 2: 돼지고기김치찌개]. */
+    private long alternatives(long memberId) {
+        return recognitionRepository
+                .save(
+                        MealPhotoRecognition.recognized(
+                                memberId,
+                                MealPhoto.of(PhotoFixtures.jpeg()),
+                                PhotoFixtures.model(),
+                                List.of(
+                                        RecognitionRegion.wholePhoto(
+                                                List.of(
+                                                        RecognitionCandidate.listed(
+                                                                1,
+                                                                "01",
+                                                                new BigDecimal("0.8"),
+                                                                rice),
+                                                        PhotoFixtures.unlisted(2, "돼지고기김치찌개"))))))
                 .getId();
     }
 

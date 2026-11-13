@@ -9,6 +9,7 @@ import com.nyamnyam.feature.meal.data.FakeMealPhotoRepository
 import com.nyamnyam.feature.meal.data.MealPhotoProblem
 import com.nyamnyam.feature.meal.data.MealPhotoRecognition
 import com.nyamnyam.feature.meal.data.RecognizedFood
+import com.nyamnyam.feature.meal.data.RecognizedRegion
 import com.nyamnyam.feature.meal.data.model.Nutrition
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -60,7 +61,8 @@ class MealPhotoViewModelTest {
         runTest(dispatcher) {
             val viewModel = viewModel()
             val gate = CompletableDeferred<Unit>().also { repository.recognizeGate = it }
-            repository.recognizeResults += { MealPhotoRecognition(42, recognized = true, foods = listOf(rice, side)) }
+            repository.recognizeResults +=
+                { MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice, side)))) }
 
             val capture = viewModel.startCapture()!!
             viewModel.onCaptureResult(true)
@@ -78,7 +80,10 @@ class MealPhotoViewModelTest {
             assertEquals("보내는 중의 다시 시도는 무시한다", 1, repository.recognized.size)
             val state = viewModel.uiState.value
             assertEquals(MealPhotoStatus.RECOGNIZED, state.status)
-            assertEquals(MealPhotoRecognition(42, recognized = true, foods = listOf(rice, side)), state.recognition)
+            assertEquals(
+                MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice, side)))),
+                state.recognition,
+            )
             assertNotNull("결과와 함께 사진을 보여 준다", state.preview)
             assertNull(state.message)
             viewModel.retry()
@@ -134,7 +139,7 @@ class MealPhotoViewModelTest {
     fun failedRecognitionIsDistinctFromUploadFailure() =
         runTest(dispatcher) {
             val viewModel = viewModel()
-            repository.recognizeResults += { MealPhotoRecognition(7, recognized = false, foods = emptyList()) }
+            repository.recognizeResults += { MealPhotoRecognition(7, recognized = false, regions = emptyList()) }
 
             capture(viewModel)
 
@@ -142,7 +147,7 @@ class MealPhotoViewModelTest {
             assertEquals(MealPhotoStatus.NOT_RECOGNIZED, state.status)
             assertNull(state.message)
             // 실패한 인식도 ID를 남겨 같은 사진으로 검색해 저장한다(S15P31E101-262)
-            assertEquals(MealPhotoRecognition(7, recognized = false, foods = emptyList()), state.recognition)
+            assertEquals(MealPhotoRecognition(7, recognized = false, regions = emptyList()), state.recognition)
             assertTrue("다시 찍을 수 있다", state.canChoosePhoto)
         }
 
@@ -153,7 +158,8 @@ class MealPhotoViewModelTest {
             repository.recognizeResults += { throw ApiException(status = null, code = ApiException.NETWORK) }
             repository.recognizeResults += { throw ApiException(status = 500, code = "INTERNAL_ERROR") }
             repository.recognizeResults += { throw ApiException(status = 409, code = "MEMBER_NOT_ONBOARDED") }
-            repository.recognizeResults += { MealPhotoRecognition(42, recognized = true, foods = listOf(rice)) }
+            repository.recognizeResults +=
+                { MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice)))) }
 
             capture(viewModel)
             assertEquals(MealPhotoStatus.READY, viewModel.uiState.value.status)
@@ -206,9 +212,10 @@ class MealPhotoViewModelTest {
         runTest(dispatcher) {
             val viewModel = viewModel()
             assertTrue("처음 들어오면 카메라를 연다", viewModel.uiState.value.needsCamera)
-            repository.recognizeResults += { MealPhotoRecognition(1, recognized = true, foods = listOf(rice)) }
+            repository.recognizeResults +=
+                { MealPhotoRecognition(1, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice)))) }
             repository.recognizeResults += { throw ApiException(status = null, code = ApiException.NETWORK) }
-            repository.recognizeResults += { MealPhotoRecognition(2, recognized = false, foods = emptyList()) }
+            repository.recognizeResults += { MealPhotoRecognition(2, recognized = false, regions = emptyList()) }
 
             capture(viewModel)
             assertFalse(viewModel.uiState.value.needsCamera)
@@ -225,7 +232,7 @@ class MealPhotoViewModelTest {
             assertEquals("버린 사진은 다시 보내지 않는다", 2, repository.recognized.size)
 
             capture(viewModel)
-            assertEquals(MealPhotoRecognition(2, recognized = false, foods = emptyList()), viewModel.uiState.value.recognition)
+            assertEquals(MealPhotoRecognition(2, recognized = false, regions = emptyList()), viewModel.uiState.value.recognition)
             assertEquals(3, repository.recognized.size)
         }
 
@@ -234,7 +241,8 @@ class MealPhotoViewModelTest {
         runTest(dispatcher) {
             val viewModel = viewModel()
             repository.recognizeGate = CompletableDeferred()
-            repository.recognizeResults += { MealPhotoRecognition(1, recognized = true, foods = listOf(rice)) }
+            repository.recognizeResults +=
+                { MealPhotoRecognition(1, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice)))) }
             viewModel.startCapture()!!
             viewModel.onCaptureResult(true)
 
@@ -253,7 +261,8 @@ class MealPhotoViewModelTest {
             val first = MealPhotoViewModel(repository, handle)
             val target = first.startCapture()!!
             assertEquals(target, handle.get<String>(MealPhotoViewModel.PENDING_CAPTURE_KEY))
-            repository.recognizeResults += { MealPhotoRecognition(42, recognized = true, foods = listOf(rice)) }
+            repository.recognizeResults +=
+                { MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice)))) }
 
             // 카메라가 열린 동안 프로세스가 종료되고 저장된 상태로 다시 만들어진다
             val restored = MealPhotoViewModel(repository, SavedStateHandle(mapOf(MealPhotoViewModel.PENDING_CAPTURE_KEY to target)))

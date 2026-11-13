@@ -32,16 +32,25 @@ class MealPhotoException(
 
 /**
  * 사진 인식 응답. [recognized]가 false면 HTTP 201이어도 인식 실패다(status FAILED).
- * [foods]는 같은 음식의 대안이 아니라 사진에서 찾은 서로 다른 음식이다(REQ-MEAL-02). 이 응답은 식사 저장이 아니다.
+ * [regions]는 음식이 있는 영역이고, 지금은 사진 전체 영역 하나다(REQ-MEAL-02, S15P31E101-660). 이 응답은 식사 저장이 아니다.
  */
 data class MealPhotoRecognition(
     val recognitionId: Long,
     val recognized: Boolean,
-    val foods: List<RecognizedFood>,
+    val regions: List<RecognizedRegion>,
 )
 
 /**
- * 인식한 음식 하나(`RecognitionCandidateResponse`). 저장할 때 항목이 어느 후보에서 왔는지 [rank]로 보낸다.
+ * 음식 하나가 있는 영역(`RecognitionRegionResponse`). [candidates]는 그 음식의 대안 1~3개이고 순위 차례다.
+ * 확인 화면은 영역마다 1순위를 기본으로 담는다. 영역 상자는 탐지 상자를 그리는 S15P31E101-661에서 옮긴다.
+ */
+data class RecognizedRegion(
+    val regionNo: Int,
+    val candidates: List<RecognizedFood>,
+)
+
+/**
+ * 영역 안의 후보 하나(`RecognitionCandidateResponse`). 저장할 때 항목이 어느 후보에서 왔는지 영역 번호와 [rank]로 보낸다.
  *
  * @property foodId 음식 목록의 음식 ID. 목록에 없는 음식이면 null이고 양과 영양이 0이다
  * @property grams 추정한 양. 음식 목록의 기준 중량이다

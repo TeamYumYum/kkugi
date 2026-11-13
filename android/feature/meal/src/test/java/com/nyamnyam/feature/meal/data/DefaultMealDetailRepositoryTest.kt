@@ -39,18 +39,18 @@ class DefaultMealDetailRepositoryTest {
                       {
                         "foodId": 9, "foodName": "비빔밥", "grams": 300, "listed": true,
                         "nutrition": {"kcal": 560, "carbohydrateG": 86, "proteinG": 22, "fatG": 14.3},
-                        "candidateRank": 1
+                        "candidateRegionNo": 1, "candidateRank": 1
                       },
                       {
                         "foodId": null, "foodName": "집 반찬", "grams": 0, "listed": false,
                         "nutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0},
-                        "candidateRank": null
+                        "candidateRegionNo": null, "candidateRank": null
                       }
                     ],
                     "totalNutrition": {"kcal": 560, "carbohydrateG": 86, "proteinG": 22, "fatG": 14.3},
                     "photo": {
                       "recognitionId": 7, "status": "RECOGNIZED", "photoUrl": "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/a.jpeg?X-Amz-Signature=abc", "corrected": true,
-                      "candidates": [
+                      "regions": [{"regionNo": 1, "box": null, "candidates": [
                         {
                           "rank": 2, "foodId": null, "foodName": "모르는 국", "grams": 0,
                           "nutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0},
@@ -61,7 +61,7 @@ class DefaultMealDetailRepositoryTest {
                           "nutrition": {"kcal": 620, "carbohydrateG": 90, "proteinG": 20, "fatG": 18},
                           "nutritionPer100g": {"kcal": 206.67, "carbohydrateG": 30, "proteinG": 6.67, "fatG": 6}
                         }
-                      ]
+                      ]}]
                     }
                   }
                 }
@@ -189,7 +189,7 @@ class DefaultMealDetailRepositoryTest {
                     "id": 42, "clientUuid": "b", "eatenAt": "2026-10-26T12:31:00+09:00", "mealType": "LUNCH",
                     "items": [],
                     "totalNutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0},
-                    "photo": {"recognitionId": 7, "status": "FAILED", "photoUrl": $photoUrl, "corrected": null, "candidates": []}
+                    "photo": {"recognitionId": 7, "status": "FAILED", "photoUrl": $photoUrl, "corrected": null, "regions": []}
                   }
                 }
                 """.trimIndent(),

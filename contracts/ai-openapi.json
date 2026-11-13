@@ -178,7 +178,7 @@
         "tags": [
           "AI Vision"
         ],
-        "summary": "음식 사진 인식: 서로 다른 음식 후보 1~3개",
+        "summary": "음식 사진 인식: 사진 전체 음식의 대안 후보 1~3개",
         "description": "사진 한 장을 받아 음식 후보를 확률 내림차순으로 돌려준다(REQ-MEAL-02). 모델이 없으면 입력과 무관하게 503.",
         "operationId": "recognize_ai_vision_post",
         "requestBody": {
@@ -1488,7 +1488,7 @@
             "maxItems": 3,
             "minItems": 1,
             "title": "Candidates",
-            "description": "확률 내림차순. 사진 속 서로 다른 음식이며 같은 음식이 반복되지 않는다"
+            "description": "확률 내림차순. 사진 전체 한 음식의 대안이며 같은 음식이 반복되지 않는다"
           }
         },
         "type": "object",

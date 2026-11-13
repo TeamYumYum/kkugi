@@ -33,7 +33,13 @@ class DefaultMealMutationRepository
                     mealType = MealChangeRequest.MealType.valueOf(input.mealType),
                     items =
                         input.items.map {
-                            MealItemRequest(candidateRank = it.candidateRank, foodId = it.foodId, grams = it.grams, foodName = it.foodName)
+                            MealItemRequest(
+                                candidateRegionNo = it.candidateRegionNo,
+                                candidateRank = it.candidateRank,
+                                foodId = it.foodId,
+                                grams = it.grams,
+                                foodName = it.foodName,
+                            )
                         },
                 )
             apiCall({ service.changeMeal(mealId, request) }) { it.data }
@@ -70,6 +76,7 @@ private fun MealDetailItemResponse.toEditableItem(): EditableMealItem {
             } else {
                 Nutrition(nutrition.kcal, nutrition.carbohydrateG, nutrition.proteinG, nutrition.fatG)
             },
+        candidateRegionNo = candidateRegionNo,
         candidateRank = candidateRank,
     )
 }

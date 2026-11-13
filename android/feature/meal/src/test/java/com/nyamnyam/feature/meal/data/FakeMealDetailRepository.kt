@@ -46,7 +46,7 @@ class FakeMealDetailRepository : MealDetailRepository {
         fun detail(
             id: Long = 42,
             eatenAt: LocalDateTime = LocalDateTime.of(2026, 10, 26, 12, 31),
-            items: List<MealDetailItem> = listOf(MealDetailItem("비빔밥", 300, NUTRITION, candidateRank = null)),
+            items: List<MealDetailItem> = listOf(MealDetailItem("비빔밥", 300, NUTRITION, candidateRegionNo = null, candidateRank = null)),
             photo: MealPhoto? = null,
         ) = MealDetail(id = id, mealType = "LUNCH", eatenAt = eatenAt, items = items, total = NUTRITION, photo = photo)
 

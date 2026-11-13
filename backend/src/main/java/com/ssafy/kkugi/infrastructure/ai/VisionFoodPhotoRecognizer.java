@@ -49,10 +49,10 @@ public class VisionFoodPhotoRecognizer implements FoodPhotoRecognizer {
     static final String PATH = "/ai/vision";
 
     /**
-     * 한 번에 받는 후보 수. 계약은 사진에서 찾은 서로 다른 음식 최대 3개지만(Q-MEAL-01), 지금 모델은 사진 전체를 한 음식으로 분류해 2·3순위가 같은 음식의
-     * 대안이다. 그래서 1순위만 받는다(S15P31E101-385). 사진 속 서로 다른 음식을 찾는 모델로 바꾸면 이 값을 다시 정한다.
+     * 한 번에 받는 후보 수. 지금 모델은 사진 전체를 한 음식으로 분류하므로 후보는 그 음식의 대안이고, 회원이 2·3순위를 고를 수 있게 3개를
+     * 받는다(Q-MEAL-01, S15P31E101-660).
      */
-    static final int MAX_CANDIDATES = 1;
+    static final int MAX_CANDIDATES = 3;
 
     private final RestClient client;
 
@@ -117,7 +117,12 @@ public class VisionFoodPhotoRecognizer implements FoodPhotoRecognizer {
                             candidate.confidence()));
         }
         VisionModel model = response.model();
-        return new Recognized(model.name(), model.version(), model.stage(), foods);
+        // FastAPI는 사진 전체를 분류하므로 후보를 사진 전체 영역 하나에 묶는다. 탐지 영역은 S15P31E101-661에서 받는다
+        return new Recognized(
+                model.name(),
+                model.version(),
+                model.stage(),
+                List.of(RecognizedRegion.wholePhoto(foods)));
     }
 
     private static RecognitionFailure failureOf(int status) {

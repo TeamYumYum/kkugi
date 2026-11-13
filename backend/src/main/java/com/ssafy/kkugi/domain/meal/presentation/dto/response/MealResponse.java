@@ -91,8 +91,14 @@ public record MealResponse(
             @Schema(description = "이 항목의 영양", requiredMode = Schema.RequiredMode.REQUIRED)
                     MealNutritionResponse nutrition,
             @Schema(
+                            description = "이 항목이 온 인식 후보의 영역 번호. candidateRank와 함께 있거나 함께 null이다",
+                            nullable = true,
+                            requiredMode = Schema.RequiredMode.REQUIRED,
+                            example = "1")
+                    Integer candidateRegionNo,
+            @Schema(
                             description =
-                                    "이 항목이 온 인식 후보의 순번. 사진 식사에서 후보를 고르거나 고친 항목만 있고, 더한 음식이나 사진 없는 식사는 null",
+                                    "이 항목이 온 인식 후보의 영역 안 순번. 사진 식사에서 후보를 고르거나 고친 항목만 있고, 더한 음식이나 사진 없는 식사는 null",
                             nullable = true,
                             requiredMode = Schema.RequiredMode.REQUIRED,
                             example = "1")
@@ -105,6 +111,7 @@ public record MealResponse(
                     item.getAmount().grams(),
                     item.isListed(),
                     MealNutritionResponse.from(item.nutrition()),
+                    item.getCandidateRegionNo(),
                     item.getCandidateRank());
         }
     }

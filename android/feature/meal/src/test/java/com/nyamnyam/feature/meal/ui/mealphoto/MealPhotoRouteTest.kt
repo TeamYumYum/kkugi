@@ -92,7 +92,7 @@ class MealPhotoRouteTest {
     @Test
     fun captureShowsRecognizingThenHandsOverResult() {
         val gate = CompletableDeferred<Unit>().also { photoRepository.recognizeGate = it }
-        photoRepository.recognizeResults += { MealPhotoRecognition(42, recognized = false, foods = emptyList()) }
+        photoRepository.recognizeResults += { MealPhotoRecognition(42, recognized = false, regions = emptyList()) }
         show()
 
         returnFromCamera(nextCamera()!!, taken = true)

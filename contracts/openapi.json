@@ -1289,7 +1289,7 @@
       "post" : {
         "tags" : [ "Meal" ],
         "summary" : "식사 저장(사진, 음식 목록, 직접 입력)",
-        "description" : "오늘 먹은 식사를 저장한다. 항목은 음식 목록의 음식(foodId와 grams)이나 목록에 없는 음식(foodName, 양과 영양 0)이고, 영양은 서버가 음식 목록으로 계산한다. 사진으로 기록하면 photoRecognitionId와 항목의 candidateRank를 보낸다. 인식 후보의 음식을 바꾸거나 빼거나 후보에 없는 음식을 더할 수 있고, 응답의 photo.corrected가 그 결과다(양만 바꾸면 false). 원본 인식 결과는 바뀌지 않는다. 새 clientUuid면 만들고 201이다. 같은 회원의 같은 clientUuid면 clientRevision으로 처리하고 200이다. 높은 순번은 오늘 식사를 그 내용으로 고치고, 같은 순번의 같은 내용과 늦게 온 낮은 순번은 현재 식사를 그대로 돌려준다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지 목록이고, 받은 것이 없거나 재전송이면 빈 목록이다. clientUuid는 만들 때의 사진 인식에 묶인다. 정의하지 않은 필드는 무시한다. 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 순번이 1 미만, 이름이 공백 제거 뒤 1-50자가 아님, 없거나 제공하지 않는 foodId, foodId에 grams가 없거나 1-5000이 아님, 회원의 사진 인식이 아님, 사진 인식에 없는 candidateRank나 같은 순번 두 번, MEAL_PAST_DAY_LOCKED(409) 높은 순번으로 지난 날짜의 식사를 고침, MEAL_CLIENT_UUID_CONFLICT(409) 다른 회원이 쓴 clientUuid, MEAL_CLIENT_REVISION_CONFLICT(409) 같은 순번에 다른 내용, MEAL_PHOTO_RECOGNITION_CONFLICT(409) 다른 식사가 이미 쓴 사진 인식이거나 같은 clientUuid에 다른 사진 인식, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원",
+        "description" : "오늘 먹은 식사를 저장한다. 항목은 음식 목록의 음식(foodId와 grams)이나 목록에 없는 음식(foodName, 양과 영양 0)이고, 영양은 서버가 음식 목록으로 계산한다. 사진으로 기록하면 photoRecognitionId와 항목의 candidateRegionNo와 candidateRank를 함께 보낸다. 영역의 1순위를 2·3순위나 다른 음식으로 바꾸거나 빼거나 후보에 없는 음식을 더할 수 있고, 응답의 photo.corrected가 그 결과다(양만 바꾸면 false). 원본 인식 결과는 바뀌지 않는다. 새 clientUuid면 만들고 201이다. 같은 회원의 같은 clientUuid면 clientRevision으로 처리하고 200이다. 높은 순번은 오늘 식사를 그 내용으로 고치고, 같은 순번의 같은 내용과 늦게 온 낮은 순번은 현재 식사를 그대로 돌려준다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지 목록이고, 받은 것이 없거나 재전송이면 빈 목록이다. clientUuid는 만들 때의 사진 인식에 묶인다. 정의하지 않은 필드는 무시한다. 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 영역 번호나 순번이 1 미만, 둘 중 하나만 보냄, 이름이 공백 제거 뒤 1-50자가 아님, 없거나 제공하지 않는 foodId, foodId에 grams가 없거나 1-5000이 아님, 회원의 사진 인식이 아님, 사진 인식에 없는 (candidateRegionNo, candidateRank)나 한 영역에서 항목 둘, MEAL_PAST_DAY_LOCKED(409) 높은 순번으로 지난 날짜의 식사를 고침, MEAL_CLIENT_UUID_CONFLICT(409) 다른 회원이 쓴 clientUuid, MEAL_CLIENT_REVISION_CONFLICT(409) 같은 순번에 다른 내용, MEAL_PHOTO_RECOGNITION_CONFLICT(409) 다른 식사가 이미 쓴 사진 인식이거나 같은 clientUuid에 다른 사진 인식, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원",
         "operationId" : "saveMeal",
         "requestBody" : {
           "content" : {
@@ -1497,7 +1497,7 @@
       "post" : {
         "tags" : [ "Meal" ],
         "summary" : "식사 사진 인식",
-        "description" : "사진을 인식해 사진에서 찾은 서로 다른 음식 후보를 최대 3개 돌려주고, 사진과 결과를 보관한다. 인식이 실패하거나 시간이 지나도 201이며 status가 FAILED이고 후보가 없다. 이때 회원은 음식을 검색해 기록하고 사진은 그 식사에 남는다. 사진은 multipart/form-data의 image 파트로 보낸다. JPEG·PNG·WebP, 10MB 이하. 사진에 든 촬영 위치(GPS)는 지우고 보관한다. 회전 정보는 EXIF를 해석할 수 있으면 남기고, 해석할 수 없으면 EXIF 블록과 함께 빠진다. 오류: INVALID_INPUT(400) image 파트가 없거나 빈 파일, CONTENT_TOO_LARGE(413) 10MB 초과, UNSUPPORTED_MEDIA_TYPE(415) JPEG·PNG·WebP가 아니거나 파일 구조를 읽을 수 없는 사진, multipart가 아닌 요청, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, MEAL_PHOTO_STORAGE_UNAVAILABLE(503) 사진 저장소에 쓰지 못함. 사진 인식이 남지 않으므로 다시 보낸다",
+        "description" : "사진을 인식해 음식이 있는 영역과 영역마다 그 음식의 대안 후보를 최대 3개 돌려주고, 사진과 결과를 보관한다. 지금은 사진 전체가 영역 하나다. 인식이 실패하거나 시간이 지나도 201이며 status가 FAILED이고 후보가 없다. 이때 회원은 음식을 검색해 기록하고 사진은 그 식사에 남는다. 사진은 multipart/form-data의 image 파트로 보낸다. JPEG·PNG·WebP, 10MB 이하. 사진에 든 촬영 위치(GPS)는 지우고 보관한다. 회전 정보는 EXIF를 해석할 수 있으면 남기고, 해석할 수 없으면 EXIF 블록과 함께 빠진다. 오류: INVALID_INPUT(400) image 파트가 없거나 빈 파일, CONTENT_TOO_LARGE(413) 10MB 초과, UNSUPPORTED_MEDIA_TYPE(415) JPEG·PNG·WebP가 아니거나 파일 구조를 읽을 수 없는 사진, multipart가 아닌 요청, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, MEAL_PHOTO_STORAGE_UNAVAILABLE(503) 사진 저장소에 쓰지 못함. 사진 인식이 남지 않으므로 다시 보낸다",
         "operationId" : "recognizeMealPhoto",
         "requestBody" : {
           "content" : {
@@ -2098,7 +2098,7 @@
       "patch" : {
         "tags" : [ "Meal" ],
         "summary" : "오늘 식사 수정",
-        "description" : "한국 시간으로 오늘 먹은 자기 식사의 시각, 식사 구분, 음식 전체를 바꾼다. 항목 목록은 보낸 것으로 통째로 바뀐다. 음식 목록의 음식은 foodId와 grams를, 직접 입력한 음식은 foodName만 보낸다. 같은 음식 ID의 양을 바꾸면 원래 이름과 영양을 유지한다. 새 음식 ID는 현재 제공 중인 목록에서 읽는다. 같은 본문을 다시 보내도 결과가 같다. 정의하지 않은 필드는 무시한다. 사진 식사는 기존 사진 연결을 유지한다. 후보에서 온 항목에는 candidateRank를 보내며, 응답에 사진과 원본 인식 및 수정 여부가 들어 있다. 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 이름이 공백 제거 뒤 1-50자가 아님, 음식 필드 조합·ID·양 오류, 제공하지 않는 새 음식 ID, eatenAt이 1000-01-01부터 9999-12-30까지의 시각이 아님, NOT_FOUND(404) 없는 식사이거나 다른 회원의 식사, MEAL_PAST_DAY_LOCKED(409) 지난 날짜의 식사, MEAL_ALREADY_DELETED(409) 지운 식사, CONFLICT(409) 같은 식사의 다른 변경과 겹쳐 적용하지 못함(바뀐 것은 없으며 다시 보낸다), MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음. 같은 식사의 수정·삭제는 서버에서 한 줄로 적용되며, 마지막으로 적용된 요청의 내용이 남는다",
+        "description" : "한국 시간으로 오늘 먹은 자기 식사의 시각, 식사 구분, 음식 전체를 바꾼다. 항목 목록은 보낸 것으로 통째로 바뀐다. 음식 목록의 음식은 foodId와 grams를, 직접 입력한 음식은 foodName만 보낸다. 같은 음식 ID의 양을 바꾸면 원래 이름과 영양을 유지한다. 새 음식 ID는 현재 제공 중인 목록에서 읽는다. 같은 본문을 다시 보내도 결과가 같다. 정의하지 않은 필드는 무시한다. 사진 식사는 기존 사진 연결을 유지한다. 후보에서 온 항목에는 candidateRegionNo와 candidateRank를 함께 다시 보내며, 응답에 사진과 원본 인식 및 수정 여부가 들어 있다. 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 이름이 공백 제거 뒤 1-50자가 아님, 음식 필드 조합·ID·양 오류, 제공하지 않는 새 음식 ID, eatenAt이 1000-01-01부터 9999-12-30까지의 시각이 아님, NOT_FOUND(404) 없는 식사이거나 다른 회원의 식사, MEAL_PAST_DAY_LOCKED(409) 지난 날짜의 식사, MEAL_ALREADY_DELETED(409) 지운 식사, CONFLICT(409) 같은 식사의 다른 변경과 겹쳐 적용하지 못함(바뀐 것은 없으며 다시 보낸다), MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음. 같은 식사의 수정·삭제는 서버에서 한 줄로 적용되며, 마지막으로 적용된 요청의 내용이 남는다",
         "operationId" : "changeMeal",
         "parameters" : [ {
           "name" : "mealId",
@@ -4480,10 +4480,17 @@
       "MealItemRequest" : {
         "type" : "object",
         "properties" : {
+          "candidateRegionNo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "사진 식사에서 이 항목이 온 후보의 영역 번호. candidateRank와 함께 보내고, 후보에 없던 항목이면 둘 다 생략한다",
+            "example" : 1,
+            "minimum" : 1
+          },
           "candidateRank" : {
             "type" : [ "integer", "null" ],
             "format" : "int32",
-            "description" : "사진 식사에서 이 항목이 온 후보 순번. 후보에 없던 항목이면 생략한다",
+            "description" : "사진 식사에서 이 항목이 온 영역 안의 후보 순번. 후보에 없던 항목이면 생략한다",
             "example" : 1,
             "maximum" : 3,
             "minimum" : 1
@@ -4618,14 +4625,20 @@
             "$ref" : "#/components/schemas/MealNutritionResponse",
             "description" : "이 항목의 영양"
           },
+          "candidateRegionNo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "이 항목이 온 인식 후보의 영역 번호. candidateRank와 함께 있거나 함께 null이다",
+            "example" : 1
+          },
           "candidateRank" : {
             "type" : [ "integer", "null" ],
             "format" : "int32",
-            "description" : "이 항목이 온 인식 후보의 순번. 사진 식사에서 후보를 고르거나 고친 항목만 있고, 더한 음식이나 사진 없는 식사는 null",
+            "description" : "이 항목이 온 인식 후보의 영역 안 순번. 사진 식사에서 후보를 고르거나 고친 항목만 있고, 더한 음식이나 사진 없는 식사는 null",
             "example" : 1
           }
         },
-        "required" : [ "candidateRank", "foodId", "foodName", "grams", "listed", "nutrition" ]
+        "required" : [ "candidateRank", "candidateRegionNo", "foodId", "foodName", "grams", "listed", "nutrition" ]
       },
       "MealNutritionResponse" : {
         "type" : "object",
@@ -4674,17 +4687,17 @@
           },
           "corrected" : {
             "type" : [ "boolean", "null" ],
-            "description" : "회원이 인식 결과의 음식을 고쳤는지. 후보의 음식을 바꿨거나, 고르지 않은 후보가 있거나, 후보에 없는 음식을 더했으면 true다. 양만 바꿨으면 false다. 지금 항목으로 계산한다. 인식에 실패한 사진이면 null"
+            "description" : "회원이 인식 결과의 음식을 고쳤는지. 영역의 순위 1과 다른 음식을 골랐거나, 영역을 뺐거나, 후보에 없는 음식을 더했으면 true다. 양만 바꿨으면 false다. 지금 항목으로 계산한다. 인식에 실패한 사진이면 null"
           },
-          "candidates" : {
+          "regions" : {
             "type" : "array",
-            "description" : "모델이 인식한 원본 후보. 사진 인식 응답과 같은 값이며, 인식에 실패했으면 빈 배열",
+            "description" : "모델이 인식한 원본 영역과 후보. 사진 인식 응답과 같은 값이며, 인식에 실패했으면 빈 배열",
             "items" : {
-              "$ref" : "#/components/schemas/RecognitionCandidateResponse"
+              "$ref" : "#/components/schemas/RecognitionRegionResponse"
             }
           }
         },
-        "required" : [ "candidates", "corrected", "photoUrl", "recognitionId", "status" ]
+        "required" : [ "corrected", "photoUrl", "recognitionId", "regions", "status" ]
       },
       "MealResponse" : {
         "type" : "object",
@@ -4774,7 +4787,7 @@
           "rank" : {
             "type" : "integer",
             "format" : "int32",
-            "description" : "후보 순번 1~3. 식사를 저장할 때 항목이 어느 후보에서 왔는지 이 값으로 보낸다",
+            "description" : "영역 안의 후보 순번 1~3. 식사를 저장할 때 영역 번호와 함께 항목이 어느 후보에서 왔는지 보낸다",
             "example" : 1
           },
           "foodId" : {
@@ -4804,6 +4817,59 @@
           }
         },
         "required" : [ "foodId", "foodName", "grams", "nutrition", "nutritionPer100g", "rank" ]
+      },
+      "RecognitionRegionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "regionNo" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "영역 번호. 1부터 이어진다. 식사를 저장할 때 항목이 어느 영역의 후보에서 왔는지 이 값으로 보낸다",
+            "example" : 1
+          },
+          "box" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RegionBoxResponse"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "영역의 상자. 사진 전체를 한 음식으로 인식했으면 null이다. 지금은 늘 null이고, 탐지 상자는 이후에 채운다"
+          },
+          "candidates" : {
+            "type" : "array",
+            "description" : "이 영역 음식의 대안 후보. 순위 1부터 1~3개이고 같은 음식이 반복되지 않는다",
+            "items" : {
+              "$ref" : "#/components/schemas/RecognitionCandidateResponse"
+            }
+          }
+        },
+        "required" : [ "box", "candidates", "regionNo" ]
+      },
+      "RegionBoxResponse" : {
+        "type" : "object",
+        "properties" : {
+          "x" : {
+            "type" : "number",
+            "description" : "왼쪽 끝 x. 0-1",
+            "example" : 0.12
+          },
+          "y" : {
+            "type" : "number",
+            "description" : "위쪽 끝 y. 0-1",
+            "example" : 0.3
+          },
+          "width" : {
+            "type" : "number",
+            "description" : "너비. 0-1",
+            "example" : 0.4
+          },
+          "height" : {
+            "type" : "number",
+            "description" : "높이. 0-1",
+            "example" : 0.35
+          }
+        },
+        "required" : [ "height", "width", "x", "y" ]
       },
       "ApiResponseLastMealRecommendationResponse" : {
         "type" : "object",
@@ -5137,11 +5203,11 @@
             "description" : "인식 결과. FAILED면 후보가 없고, 회원은 음식을 검색해 기록하며 사진은 그 식사에 남는다",
             "enum" : [ "RECOGNIZED", "FAILED" ]
           },
-          "candidates" : {
+          "regions" : {
             "type" : "array",
-            "description" : "인식 후보. RECOGNIZED면 순번 1부터 1~3개, FAILED면 빈 배열",
+            "description" : "인식 영역. RECOGNIZED면 영역 번호 1부터 1개 이상이고 영역마다 후보가 1~3개다. 지금은 사진 전체 영역 하나다. FAILED면 빈 배열",
             "items" : {
-              "$ref" : "#/components/schemas/RecognitionCandidateResponse"
+              "$ref" : "#/components/schemas/RecognitionRegionResponse"
             }
           },
           "photoUrl" : {
@@ -5150,7 +5216,7 @@
             "example" : "https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=..."
           }
         },
-        "required" : [ "candidates", "photoUrl", "recognitionId", "status" ]
+        "required" : [ "photoUrl", "recognitionId", "regions", "status" ]
       },
       "NutritionChatRequest" : {
         "type" : "object",
@@ -5649,13 +5715,18 @@
             "$ref" : "#/components/schemas/ChangedMealNutritionResponse",
             "description" : "이 항목의 영양"
           },
+          "candidateRegionNo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "인식 후보의 영역 번호. 후보에서 온 항목만 있다"
+          },
           "candidateRank" : {
             "type" : [ "integer", "null" ],
             "format" : "int32",
-            "description" : "인식 후보 순번. 후보에서 온 항목만 있다"
+            "description" : "인식 후보의 영역 안 순번. 후보에서 온 항목만 있다"
           }
         },
-        "required" : [ "candidateRank", "foodId", "foodName", "grams", "listed", "nutrition" ]
+        "required" : [ "candidateRank", "candidateRegionNo", "foodId", "foodName", "grams", "listed", "nutrition" ]
       },
       "ChangedMealNutritionResponse" : {
         "type" : "object",
@@ -6753,14 +6824,20 @@
             "$ref" : "#/components/schemas/MealNutritionValueResponse",
             "description" : "이 항목의 영양"
           },
+          "candidateRegionNo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "이 항목이 온 인식 후보의 영역 번호. candidateRank와 함께 있거나 함께 null이다",
+            "example" : 1
+          },
           "candidateRank" : {
             "type" : [ "integer", "null" ],
             "format" : "int32",
-            "description" : "이 항목이 온 인식 후보의 순번. 사진 식사에서 후보를 고르거나 고친 항목만 있고, 더한 음식이나 사진 없는 식사는 null",
+            "description" : "이 항목이 온 인식 후보의 영역 안 순번. 사진 식사에서 후보를 고르거나 고친 항목만 있고, 더한 음식이나 사진 없는 식사는 null",
             "example" : 1
           }
         },
-        "required" : [ "candidateRank", "foodId", "foodName", "grams", "listed", "nutrition" ]
+        "required" : [ "candidateRank", "candidateRegionNo", "foodId", "foodName", "grams", "listed", "nutrition" ]
       },
       "MealDetailResponse" : {
         "type" : "object",
@@ -7372,10 +7449,16 @@
       "CorrectionPairCandidateResponse" : {
         "type" : "object",
         "properties" : {
+          "regionNo" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "후보가 속한 인식 영역 번호. 지금은 사진 전체 영역 1이다",
+            "example" : 1
+          },
           "rank" : {
             "type" : "integer",
             "format" : "int32",
-            "description" : "순위. 1이 가장 높다"
+            "description" : "영역 안의 순위. 1이 가장 높다"
           },
           "foodName" : {
             "type" : "string",
@@ -7397,7 +7480,7 @@
             "example" : 0.81
           }
         },
-        "required" : [ "confidence", "foodId", "foodName", "grams", "rank" ]
+        "required" : [ "confidence", "foodId", "foodName", "grams", "rank", "regionNo" ]
       },
       "CorrectionPairItemResponse" : {
         "type" : "object",
@@ -7416,13 +7499,18 @@
             "format" : "int32",
             "description" : "양(그램). 목록에 없는 음식은 0"
           },
+          "candidateRegionNo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "이 항목이 온 후보의 영역 번호. 후보에 없던 음식이면 null"
+          },
           "candidateRank" : {
             "type" : [ "integer", "null" ],
             "format" : "int32",
-            "description" : "이 항목이 온 후보의 순위. 후보에 없던 음식이면 null"
+            "description" : "이 항목이 온 후보의 영역 안 순위. 후보에 없던 음식이면 null"
           }
         },
-        "required" : [ "candidateRank", "foodId", "foodName", "grams" ]
+        "required" : [ "candidateRank", "candidateRegionNo", "foodId", "foodName", "grams" ]
       },
       "CorrectionPairModelResponse" : {
         "type" : "object",

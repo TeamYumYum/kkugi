@@ -32,12 +32,12 @@ class DefaultMealMutationRepositoryTest {
               {
                 "foodId": 7, "foodName": "비빔밥", "grams": 300, "listed": true,
                 "nutrition": {"kcal": 560, "carbohydrateG": 80.1, "proteinG": 18, "fatG": 15},
-                "candidateRank": 2
+                "candidateRegionNo": 1, "candidateRank": 2
               },
               {
                 "foodId": null, "foodName": "집 반찬", "grams": 0, "listed": false,
                 "nutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0},
-                "candidateRank": 1
+                "candidateRegionNo": 1, "candidateRank": 1
               }
             ],
             "totalNutrition": {"kcal": 560, "carbohydrateG": 80.1, "proteinG": 18, "fatG": 15},
@@ -57,6 +57,7 @@ class DefaultMealMutationRepositoryTest {
             val (listed, direct) = meal.items
             assertEquals(7L, listed.foodId)
             assertEquals(300, listed.grams)
+            assertEquals(1, listed.candidateRegionNo)
             assertEquals(2, listed.candidateRank)
             assertEquals(BigDecimal("80.1"), listed.nutrition!!.carbohydrateG)
             assertNull(direct.foodId)
@@ -82,7 +83,7 @@ class DefaultMealMutationRepositoryTest {
                     mealType = "DINNER",
                     items =
                         listOf(
-                            MealChangeItem(foodId = 7, grams = 250, candidateRank = 2),
+                            MealChangeItem(foodId = 7, grams = 250, candidateRegionNo = 1, candidateRank = 2),
                             MealChangeItem(foodName = "집 반찬"),
                             MealChangeItem(foodId = 11, grams = 100),
                         ),
@@ -96,7 +97,7 @@ class DefaultMealMutationRepositoryTest {
             val items = NetworkJson.encodeToJsonElement(MealChangeRequest.serializer(), request).jsonObject["items"]!!.jsonArray
 
             fun keys(index: Int) = items[index].jsonObject.filterValues { it.toString() != "null" }.keys
-            assertEquals(setOf("foodId", "grams", "candidateRank"), keys(0))
+            assertEquals(setOf("foodId", "grams", "candidateRegionNo", "candidateRank"), keys(0))
             assertEquals(setOf("foodName"), keys(1))
             assertEquals(setOf("foodId", "grams"), keys(2))
         }

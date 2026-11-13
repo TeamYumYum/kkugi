@@ -107,6 +107,19 @@ internal fun GMealPhotoConfirmContent(
         modifier = modifier,
         photo = { MealConfirmPhoto(preview) },
     )
+    // M4 `다른 음식으로`가 대안 후보가 있는 행에서 눌리면 후보 시트를 연다(S15P31E101-660)
+    uiState.choosingFood?.let { food ->
+        uiState.regionOf(food)?.let { region ->
+            MealCandidateSheet(
+                region = region,
+                // 검색으로 바꾼 행은 순번을 지키지만 그 후보의 음식이 아니므로 선택 표시를 하지 않는다
+                selectedRank = region.candidates.firstOrNull { it.rank == food.candidateRank && it.name == food.name }?.rank,
+                onChoose = viewModel::onCandidateChosen,
+                onSearch = viewModel::onSearchFromCandidates,
+                onDismiss = viewModel::onCandidatesClosed,
+            )
+        }
+    }
 }
 
 private fun PhotoMealSaveError.messageRes(): Int =

@@ -171,7 +171,7 @@ class CorrectionReviewConcurrentCommandTest {
                 status -> {
                     MealPhotoRecognition recognition =
                             recognitionRepository.save(
-                                    MealPhotoRecognition.recognized(
+                                    PhotoFixtures.separateFoods(
                                             MEMBER,
                                             MealPhoto.of(PhotoFixtures.jpeg()),
                                             new RecognitionModel(
@@ -189,7 +189,7 @@ class CorrectionReviewConcurrentCommandTest {
                                     1,
                                     eatenAt,
                                     MealType.LUNCH,
-                                    List.of(MealItem.unlisted("쌀밥").fromCandidate(1)),
+                                    List.of(MealItem.unlisted("쌀밥").fromCandidate(1, 1)),
                                     MealPhotoReference.of(recognition),
                                     eatenAt));
                     return recognition.getId();

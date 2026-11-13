@@ -9,6 +9,7 @@ import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import com.nyamnyam.core.network.apiCall
 import com.nyamnyam.core.network.generated.model.MealPhotoRecognitionResponse
+import com.nyamnyam.core.network.generated.model.RecognitionCandidateResponse
 import com.nyamnyam.core.network.service.MealPhotoService
 import com.nyamnyam.feature.meal.data.model.Nutrition
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -136,20 +137,30 @@ class DefaultMealPhotoRepository
     }
 
 internal fun MealPhotoRecognitionResponse.toRecognition(): MealPhotoRecognition {
-    val foods =
-        candidates.sortedBy { it.rank }.map { candidate ->
-            RecognizedFood(
-                rank = candidate.rank,
-                foodId = candidate.foodId,
-                name = candidate.foodName,
-                grams = candidate.grams,
-                nutrition =
-                    candidate.nutrition.let { Nutrition(it.kcal, it.carbohydrateG, it.proteinG, it.fatG) },
-                nutritionPer100g =
-                    candidate.nutritionPer100g.let { Nutrition(it.kcal, it.carbohydrateG, it.proteinG, it.fatG) },
-            )
-        }
+    val recognizedRegions =
+        regions
+            .sortedBy { it.regionNo }
+            .map { region ->
+                RecognizedRegion(
+                    regionNo = region.regionNo,
+                    candidates = region.candidates.sortedBy { it.rank }.map { it.toFood() },
+                )
+            }.filter { it.candidates.isNotEmpty() }
     // RECOGNIZED인데 후보가 비면 회원이 고를 음식이 없으므로 인식 실패와 같게 다룬다
-    val recognized = status == MealPhotoRecognitionResponse.Status.RECOGNIZED && foods.isNotEmpty()
-    return MealPhotoRecognition(recognitionId = recognitionId, recognized = recognized, foods = if (recognized) foods else emptyList())
+    val recognized = status == MealPhotoRecognitionResponse.Status.RECOGNIZED && recognizedRegions.isNotEmpty()
+    return MealPhotoRecognition(
+        recognitionId = recognitionId,
+        recognized = recognized,
+        regions = if (recognized) recognizedRegions else emptyList(),
+    )
 }
+
+private fun RecognitionCandidateResponse.toFood() =
+    RecognizedFood(
+        rank = rank,
+        foodId = foodId,
+        name = foodName,
+        grams = grams,
+        nutrition = nutrition.let { Nutrition(it.kcal, it.carbohydrateG, it.proteinG, it.fatG) },
+        nutritionPer100g = nutritionPer100g.let { Nutrition(it.kcal, it.carbohydrateG, it.proteinG, it.fatG) },
+    )

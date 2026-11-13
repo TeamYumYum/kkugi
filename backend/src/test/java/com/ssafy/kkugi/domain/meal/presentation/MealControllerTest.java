@@ -802,7 +802,8 @@ class MealControllerTest {
         JsonNode item = schemas.path("MealItemRequest");
         JsonNode itemProperties = item.path("properties");
         assertThat(names(itemProperties))
-                .containsExactlyInAnyOrder("candidateRank", "foodId", "grams", "foodName");
+                .containsExactlyInAnyOrder(
+                        "candidateRegionNo", "candidateRank", "foodId", "grams", "foodName");
         assertThat(item.has("required")).isFalse();
         assertThat(texts(itemProperties.path("foodId").path("type"))).contains("integer");
         assertThat(itemProperties.path("foodId").path("format").asText()).isEqualTo("int64");
@@ -831,7 +832,10 @@ class MealControllerTest {
                 }
                 assertThat(nullable(properties.path(property)))
                         .as(schema + "." + property)
-                        .isEqualTo(property.equals("foodId") || property.equals("candidateRank"));
+                        .isEqualTo(
+                                property.equals("foodId")
+                                        || property.equals("candidateRank")
+                                        || property.equals("candidateRegionNo"));
             }
         }
     }
