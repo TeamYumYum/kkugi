@@ -207,6 +207,102 @@ class MealPhotoRecognitionServiceTest {
         }
     }
 
+    // S15P31E101-688 T1~T4b. 이름이 다른 라벨은 실제 리소스 대응표(meal/photo-label-foods.csv)로 음식을 찾는다.
+    @Test
+    void 이름이_다른_라벨은_대응표의_음식과_영양으로_연결된다() {
+        Food salad = foodRepository.save(listed("D114-640320000-0001", "채소 샐러드", 150, true));
+        recognizes(food(1, "그린샐러드"));
+
+        RecognitionCandidate candidate = firstCandidate();
+
+        assertThat(candidate.getFoodId()).isEqualTo(salad.getId());
+        assertThat(candidate.getFoodName()).isEqualTo("채소 샐러드");
+        assertThat(candidate.getAmount()).isEqualTo(new FoodAmount(150));
+        assertThat(candidate.getNutritionPer100g()).isEqualTo(salad.getNutritionPer100g());
+        assertThat(candidate.nutrition().kcal()).isEqualByComparingTo("195");
+    }
+
+    @Test
+    void 대응표에_없는_라벨은_음식_없이_온다() {
+        foodRepository.save(listed("D114-640320000-0001", "채소 샐러드", 150, true));
+        recognizes(food(1, "대응표에없는음식"));
+
+        RecognitionCandidate candidate = firstCandidate();
+
+        assertThat(candidate.isListed()).isFalse();
+        assertThat(candidate.getFoodId()).isNull();
+        assertThat(candidate.getFoodName()).isEqualTo("대응표에없는음식");
+        assertThat(candidate.getAmount()).isEqualTo(FoodAmount.ZERO);
+    }
+
+    @Test
+    void 대응표_음식이_제공을_멈췄으면_연결하지_않는다() {
+        foodRepository.save(listed("D114-640320000-0001", "채소 샐러드", 150, false));
+        recognizes(food(1, "그린샐러드"));
+
+        assertThat(firstCandidate().isListed()).isFalse();
+    }
+
+    @Test
+    void 이름이_같은_음식이_있으면_대응표보다_우선한다() {
+        foodRepository.save(listed("D114-640320000-0001", "채소 샐러드", 150, true));
+        Food exact = foodRepository.save(listed("S-GREEN", "그린샐러드", 200, true));
+        recognizes(food(1, "그린샐러드"));
+
+        assertThat(firstCandidate().getFoodId()).isEqualTo(exact.getId());
+    }
+
+    @Test
+    void 공백만_다른_음식이_있으면_대응표보다_우선한다() {
+        foodRepository.save(listed("D114-640320000-0001", "채소 샐러드", 150, true));
+        Food spaced = foodRepository.save(listed("S-GREEN", "그린 샐러드", 200, true));
+        recognizes(food(1, "그린샐러드"));
+
+        assertThat(firstCandidate().getFoodId()).isEqualTo(spaced.getId());
+    }
+
+    // S15P31E101-688 T7·T8(리뷰 R1 F1, R2 F1). 여러 라벨이 한 음식을 가리켜도 인식이 실패하지 않는다.
+    @Test
+    void 같은_음식에_대응한_두_라벨은_앞_순위_후보만_남는다() {
+        Food pizza = foodRepository.save(listed("D302-120000000-0001", "고구마피자 (밀키트)", 300, true));
+        recognizes(food(1, "고구마피자(씬)"), food(2, "고구마피자(팬)"), food(3, "대응표에없는음식"));
+
+        MealPhotoRecognition recognition =
+                service.recognize(MEMBER, PhotoFixtures.jpeg()).recognition();
+
+        assertThat(recognition.getStatus()).isEqualTo(RecognitionStatus.RECOGNIZED);
+        assertThat(recognition.getCandidates())
+                .extracting(RecognitionCandidate::getRank, RecognitionCandidate::getFoodId)
+                .containsExactly(tuple(1, pizza.getId()), tuple(2, null));
+    }
+
+    @Test
+    void 대응_라벨_뒤에_같은_음식_이름이_와도_인식이_실패하지_않는다() {
+        Food kimbap = foodRepository.save(listed("D101-007000000-0001", "김밥", 250, true));
+        recognizes(food(1, "꼬마김밥"), food(2, "김밥"));
+
+        MealPhotoRecognition recognition =
+                service.recognize(MEMBER, PhotoFixtures.jpeg()).recognition();
+
+        assertThat(recognition.getStatus()).isEqualTo(RecognitionStatus.RECOGNIZED);
+        assertThat(recognition.getCandidates())
+                .extracting(RecognitionCandidate::getRank, RecognitionCandidate::getFoodId)
+                .containsExactly(tuple(1, kimbap.getId()));
+    }
+
+    // S15P31E101-688 T9(리뷰 R2 재확인). 대응으로 빠질 후보의 계약 위반도 가려지지 않는다.
+    @Test
+    void 빠질_후보의_순위가_어긋나도_INVALID_RESPONSE_실패다() {
+        foodRepository.save(listed("D302-120000000-0001", "고구마피자 (밀키트)", 300, true));
+        recognizes(food(1, "고구마피자(씬)"), food(3, "고구마피자(팬)"));
+
+        MealPhotoRecognition recognition =
+                service.recognize(MEMBER, PhotoFixtures.jpeg()).recognition();
+
+        assertThat(recognition.getStatus()).isEqualTo(RecognitionStatus.FAILED);
+        assertThat(recognition.getFailureReason()).isEqualTo(RecognitionFailure.INVALID_RESPONSE);
+    }
+
     @Test
     void 공백_제거로_같아도_비활성_음식은_목록에_없는_음식이다() {
         foodRepository.save(food("김치 찌개", 300, false));
@@ -409,9 +505,20 @@ class MealPhotoRecognitionServiceTest {
         return new RecognizedFood(rank, "0" + rank, name, new BigDecimal("0.4"));
     }
 
+    private RecognitionCandidate firstCandidate() {
+        return service.recognize(MEMBER, PhotoFixtures.jpeg())
+                .recognition()
+                .getCandidates()
+                .getFirst();
+    }
+
     private static Food food(String name, int servingGrams, boolean active) {
+        return listed("S-" + name, name, servingGrams, active);
+    }
+
+    private static Food listed(String sourceId, String name, int servingGrams, boolean active) {
         return new Food(
-                "S-" + name,
+                sourceId,
                 name,
                 new NutritionPer100g(
                         new BigDecimal("130"),

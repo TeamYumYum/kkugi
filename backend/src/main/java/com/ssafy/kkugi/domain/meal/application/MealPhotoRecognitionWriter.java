@@ -15,10 +15,13 @@ import com.ssafy.kkugi.domain.meal.model.RecognitionFailure;
 import com.ssafy.kkugi.domain.meal.model.RecognitionModel;
 import com.ssafy.kkugi.domain.meal.model.RecognitionRegion;
 import com.ssafy.kkugi.domain.meal.model.RegionBox;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +40,7 @@ public class MealPhotoRecognitionWriter {
 
     private final FoodRepository foodRepository;
     private final MealPhotoRecognitionRepository repository;
+    private final PhotoLabelFoods labelFoods;
 
     /**
      * 사진과 인식 결과를 함께 저장한다. 인식 결과가 계약(영역 번호 1..n, 영역마다 후보 1~3개와 순위 1..n, 서로 다른 이름 등)을 어기면 사진은 남기고
@@ -56,14 +60,16 @@ public class MealPhotoRecognitionWriter {
 
     private MealPhotoRecognition recognized(long memberId, MealPhoto photo, Recognized result) {
         try {
-            Map<String, Food> catalog =
-                    catalog(result.regions().stream().flatMap(r -> r.foods().stream()).toList());
-            List<RecognitionRegion> regions =
-                    result.regions().stream().map(region -> region(region, catalog)).toList();
             RecognitionModel model =
                     new RecognitionModel(
                             result.modelName(), result.modelVersion(), result.modelStage());
-            return MealPhotoRecognition.recognized(memberId, photo, model, regions);
+            // 대응으로 뒤 후보를 빼기 전에 인식 서버가 보낸 이름 그대로 계약을 검사한다. 빠지는 후보의 위반이 가려지지 않게 하기 위해서다.
+            MealPhotoRecognition.recognized(
+                    memberId, photo, model, regions(result, new HashMap<>()));
+            Map<String, Food> catalog =
+                    catalog(result.regions().stream().flatMap(r -> r.foods().stream()).toList());
+            return MealPhotoRecognition.recognized(
+                    memberId, photo, model, regions(result, catalog));
         } catch (IllegalArgumentException e) {
             log.warn("사진 인식 응답이 계약에 맞지 않는다: {}", e.getMessage());
             return MealPhotoRecognition.failed(
@@ -71,7 +77,10 @@ public class MealPhotoRecognitionWriter {
         }
     }
 
-    /** 정확히 같은 이름을 우선하고, 없으면 공백을 지운 이름으로 제공 중인 음식을 찾는다(모델 1.1). */
+    /**
+     * 정확히 같은 이름을 우선하고, 없으면 공백을 지운 이름으로 제공 중인 음식을 찾는다(모델 1.1). 그래도 없으면 라벨 대응표의 같은 뜻 음식을 쓴다
+     * (S15P31E101-688).
+     */
     private Map<String, Food> catalog(List<RecognizedFood> foods) {
         List<String> names =
                 foods.stream().map(RecognizedFood::name).filter(Objects::nonNull).toList();
@@ -107,11 +116,37 @@ public class MealPhotoRecognitionWriter {
                 }
             }
         }
+        mapLabels(names, catalog);
         return catalog;
     }
 
+    /** 이름으로 찾지 못한 인식 이름을 대응표의 원본 식품코드로 제공 중인 공용 음식에 잇는다. */
+    private void mapLabels(List<String> names, Map<String, Food> catalog) {
+        Map<String, String> sourceIds = new HashMap<>();
+        for (String name : names) {
+            if (!catalog.containsKey(name)) {
+                labelFoods.sourceIdOf(name).ifPresent(sourceId -> sourceIds.put(name, sourceId));
+            }
+        }
+        if (sourceIds.isEmpty()) {
+            return;
+        }
+        Map<String, Food> bySourceId =
+                foodRepository
+                        .findBySourceIdInAndActiveTrue(Set.copyOf(sourceIds.values()))
+                        .stream()
+                        .collect(Collectors.toMap(Food::getSourceId, Function.identity()));
+        sourceIds.forEach(
+                (name, sourceId) -> {
+                    Food mapped = bySourceId.get(sourceId);
+                    if (mapped != null) {
+                        catalog.put(name, mapped);
+                    }
+                });
+    }
+
     private static String comparisonKey(String name) {
-        return name.replaceAll("(?U)\\s", "");
+        return PhotoLabelFoods.comparisonKey(name);
     }
 
     /** 일반 이름은 브랜드가 없는 대표 음식을 우선한다. 그 밖의 동률은 기존 ID순을 유지한다. */
@@ -122,21 +157,46 @@ public class MealPhotoRecognitionWriter {
         return a.getId() < b.getId() ? a : b;
     }
 
+    private static List<RecognitionRegion> regions(Recognized result, Map<String, Food> catalog) {
+        return result.regions().stream().map(region -> region(region, catalog)).toList();
+    }
+
     private static RecognitionRegion region(RecognizedRegion region, Map<String, Food> catalog) {
         Box box = region.box();
         return new RecognitionRegion(
                 region.regionNo(),
                 box == null ? null : RegionBox.of(box.x(), box.y(), box.width(), box.height()),
-                region.foods().stream()
-                        .map(food -> candidate(food, catalog.get(food.name())))
-                        .toList());
+                candidates(region.foods(), catalog));
     }
 
-    private static RecognitionCandidate candidate(RecognizedFood food, Food listed) {
-        if (listed == null) {
-            return RecognitionCandidate.unlisted(
-                    food.rank(), food.code(), food.confidence(), food.name());
+    /**
+     * 서로 다른 인식 이름이 대응 끝에 앞 순위 후보와 같은 음식 이름이 되면 뒤 후보를 빼고 순위를 당긴다(S15P31E101-688). 대응표는 여러 라벨이 한 음식을
+     * 가리킬 수 있어서, 빼지 않으면 한 영역의 후보 이름 중복으로 인식 전체가 실패하기 때문이다. 모델이 같은 이름을 두 번 보낸 응답은 그대로 두어 계약 위반으로
+     * 남긴다.
+     */
+    private static List<RecognitionCandidate> candidates(
+            List<RecognizedFood> foods, Map<String, Food> catalog) {
+        Set<String> recognizedNames = new HashSet<>();
+        Set<String> candidateNames = new HashSet<>();
+        List<RecognitionCandidate> candidates = new ArrayList<>();
+        int skipped = 0;
+        for (RecognizedFood food : foods) {
+            Food listed = catalog.get(food.name());
+            String candidateName = listed == null ? food.name() : listed.getName();
+            boolean newName = recognizedNames.add(food.name());
+            if (newName && !candidateNames.add(candidateName)) {
+                skipped++;
+                continue;
+            }
+            candidates.add(candidate(food, food.rank() - skipped, listed));
         }
-        return RecognitionCandidate.listed(food.rank(), food.code(), food.confidence(), listed);
+        return candidates;
+    }
+
+    private static RecognitionCandidate candidate(RecognizedFood food, int rank, Food listed) {
+        if (listed == null) {
+            return RecognitionCandidate.unlisted(rank, food.code(), food.confidence(), food.name());
+        }
+        return RecognitionCandidate.listed(rank, food.code(), food.confidence(), listed);
     }
 }
