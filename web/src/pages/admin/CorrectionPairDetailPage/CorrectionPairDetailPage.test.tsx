@@ -128,6 +128,48 @@ describe('CorrectionPairDetailPage', () => {
     expect(screen.getByText('아직 검수하지 않았어요.')).toBeTruthy();
   });
 
+  // 플랜 S15P31E101-681 T2
+  it('영역이 여럿인 쌍은 후보와 고른 후보를 영역 번호와 순위로 구분한다', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const base = detail();
+    vi.mocked(getCorrectionPair).mockResolvedValue({
+      ...base,
+      pair: {
+        ...base.pair,
+        candidates: [
+          { regionNo: 1, rank: 1, foodName: '김치찌개', foodId: 1, grams: 300, confidence: 0.876 },
+          { regionNo: 2, rank: 1, foodName: '된장찌개', foodId: 2, grams: 280, confidence: 0.1 },
+          { regionNo: 3, rank: 1, foodName: '공기밥', foodId: 3, grams: 210, confidence: 0.02 },
+        ],
+        items: [
+          { foodName: '된장찌개', foodId: 2, grams: 250, candidateRegionNo: 2, candidateRank: 1 },
+          {
+            foodName: '깍두기',
+            foodId: null,
+            grams: 50,
+            candidateRegionNo: null,
+            candidateRank: null,
+          },
+        ],
+      },
+    });
+
+    renderAt('/admin/correction-pairs/7');
+
+    expect(await screen.findByRole('heading', { name: '모델의 예측' })).toBeTruthy();
+    expect(rows('예측 후보')).toEqual([
+      ['영역 1 · 1순위', '김치찌개', '300', '88%'],
+      ['영역 2 · 1순위', '된장찌개', '280', '10%'],
+      ['영역 3 · 1순위', '공기밥', '210', '2%'],
+    ]);
+    expect(rows('저장한 음식')).toEqual([
+      ['된장찌개', '250', '영역 2 · 1순위'],
+      ['깍두기', '50', '직접 입력'],
+    ]);
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
   // T13
   it('검수한 쌍은 판정, 반려 사유, 검수 시각을 보인다', async () => {
     vi.mocked(getCorrectionPair).mockResolvedValue(
