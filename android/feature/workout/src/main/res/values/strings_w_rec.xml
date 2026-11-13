@@ -71,7 +71,7 @@
     <string name="w_rec_q_free_hint">수술 이력이나 원하는 운동을 적어도 돼요</string>
     <string name="w_rec_q_count">%1$d / %2$d자</string>
     <string name="w_rec_submit">추천받기</string>
-    <string name="w_rec_submit_remaining">추천받기 · %1$d번 남음</string>
+    <string name="w_rec_submit_remaining">추천받기(이번 주 %1$d번 남음)</string>
     <string name="w_rec_submit_hint">추천을 받으면 이번 주 남은 횟수가 1번 줄어요</string>
     <string name="w_rec_submit_need_goal">목표를 골라야 추천받을 수 있어요</string>
     <string name="w_rec_submit_need_goal_note">목표를 직접 적어야 추천받을 수 있어요</string>

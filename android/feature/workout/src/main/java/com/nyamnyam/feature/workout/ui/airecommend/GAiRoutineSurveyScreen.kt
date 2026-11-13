@@ -855,7 +855,7 @@ enum class GuideStep { EXPERIENCE, SCHEDULE, GOAL, MORE }
 /**
  * 안내 카드: 운동 경력 → 운동 일정(횟수·시간) → 운동 목표(방식·목표) → 더 자세히 알려 주기(선택) 카드를 쌓는다.
  * 한 번에 한 카드만 진한 테두리로 펼친다. 경력은 고르면, 나머지는 카드 안 "다음"·"완료"를 누르면 체크와 값만 있는 한 줄로 접히고
- * 강조가 아직 지나가지 않은 다음 카드로 넘어간다. 접힌 카드를 누르면 그 카드를 다시 펼친다.
+ * 강조가 아직 지나가지 않은 다음 필수 카드로 넘어간다. 선택 카드로는 넘어가지 않아, 목표까지 마치면 모두 접히고 추천받기만 남는다. 접힌 카드를 누르면 그 카드를 다시 펼친다.
  * 더 자세히 알려 주기 카드는 항목 네 줄을 두고 누른 줄 아래에만 칩을 펼친다([MoreRows]).
  * 단계는 안내일 뿐이라, 필수 값이 다 있으면 단계를 다 지나지 않아도 추천받기를 누를 수 있다
  */
@@ -867,10 +867,11 @@ private fun GuidedCards(
     val input = uiState.input
     var active by rememberSaveable { mutableStateOf(firstGuideStep(input)) }
     var done by rememberSaveable { mutableStateOf(emptySet<GuideStep>()) }
+    // 강조는 필수 카드로만 넘어간다. 선택 카드는 회원이 눌렀을 때만 펼쳐, 목표까지 마치면 바로 추천받기로 이어지게 한다
     val complete: (GuideStep) -> Unit = { step ->
         done = done + step
-        active = GuideStep.entries.firstOrNull { it.ordinal > step.ordinal && it !in done }
-            ?: GuideStep.entries.firstOrNull { it !in done }
+        val required = GuideStep.entries.filter { it != GuideStep.MORE && it !in done }
+        active = required.firstOrNull { it.ordinal > step.ordinal } ?: required.firstOrNull()
     }
     GuideStep.entries.forEach { step ->
         GuideCard(
@@ -1069,10 +1070,15 @@ private fun GuideRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (done) {
-            PopCheck()
-        } else {
-            Box(Modifier.size(20.dp).border(1.5.dp, colors.line, CircleShape))
+        when {
+            done -> PopCheck()
+            // 선택 카드는 할 일 표시(빈 원) 대신 더할 수 있다는 +를 둔다
+            tag != null ->
+                Box(
+                    Modifier.size(20.dp),
+                    contentAlignment = Alignment.Center,
+                ) { GIcon("plus", null, tint = colors.muted, size = 16.dp) }
+            else -> Box(Modifier.size(20.dp).border(1.5.dp, colors.line, CircleShape))
         }
         GText(title, style = GTheme.typography.body.copy(fontWeight = FontWeight.Bold), maxLines = 1)
         if (tag != null) GText(tag, style = t4Style(), color = colors.muted)

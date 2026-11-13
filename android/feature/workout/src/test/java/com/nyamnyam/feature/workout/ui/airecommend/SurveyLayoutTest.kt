@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -87,7 +88,7 @@ class SurveyLayoutTest {
         composeRule.onNodeWithText("처음").assertExists()
     }
 
-    /** 안내 카드: 경력을 고르면 접히고 강조가 일정으로, "다음"을 누르면 목표로, 다시 "다음"이면 선택 카드로 넘어간다 */
+    /** 안내 카드: 경력을 고르면 접히고 강조가 일정으로, "다음"을 누르면 목표로 넘어간다. 목표의 "다음"이면 선택 카드는 열지 않고 모두 접힌다 */
     @Test
     fun guidedMovesFocusThroughCards() {
         composeRule.setContent {
@@ -112,12 +113,13 @@ class SurveyLayoutTest {
         composeRule.onNodeWithText("7회").assertDoesNotExist()
         composeRule.onNodeWithText("체중 감량").assertExists()
 
+        // 목표에서 "다음"을 누르면 선택 카드로 넘어가지 않고 모두 접힌다
         composeRule.onNodeWithText("다음").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.onNodeWithText("집중할 부위").assertExists()
-        composeRule.onNodeWithText("완료").performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithText("체중 감량").assertDoesNotExist()
         composeRule.onNodeWithText("집중할 부위").assertDoesNotExist()
+        composeRule.onNodeWithText("다음").assertDoesNotExist()
+        composeRule.onNodeWithText("추천받기(이번 주 5번 남음)").assertIsEnabled()
     }
 
     /** 안내 카드: 접힌 카드를 누르면 그 카드가 다시 펼쳐진다 */

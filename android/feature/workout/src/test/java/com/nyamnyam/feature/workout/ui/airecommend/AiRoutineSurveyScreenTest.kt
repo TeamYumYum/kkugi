@@ -76,7 +76,7 @@ class AiRoutineSurveyScreenTest {
 
         update(AiRoutineSurveyUiState(input = input.copy(experience = Experience.FROM_6_MONTHS_TO_2_YEARS), remainingCount = 3))
         composeRule.onNodeWithText("추천을 받으면 이번 주 남은 횟수가 1번 줄어요").assertExists()
-        composeRule.onNodeWithText("추천받기 · 3번 남음").assertIsEnabled()
+        composeRule.onNodeWithText("추천받기(이번 주 3번 남음)").assertIsEnabled()
 
         update(
             AiRoutineSurveyUiState(
