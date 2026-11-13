@@ -351,6 +351,45 @@ class MealHomeScreenTest {
         composeRule.onNodeWithText("28", useUnmergedTree = true).assertExists()
     }
 
+    /** 날짜 띠의 접근성 사용자 지정 동작 이름들. 보이는 주가 바뀌면 함께 바뀌어야 한다 */
+    private fun weekActionLabels(): List<String> =
+        composeRule
+            .onNode(weekStrip)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.CustomActions]
+            .map { it.label }
+
+    /** TalkBack이 하듯 이름으로 사용자 지정 동작을 꺼내 실행하고 넘김이 끝날 때까지 기다린다 */
+    private fun runWeekAction(label: String) {
+        val action =
+            composeRule
+                .onNode(weekStrip)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions]
+                .first { it.label == label }
+        composeRule.runOnIdle { assertTrue(action.action()) }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun weekAccessibilityActionsFollowVisibleWeek() {
+        val selected = mutableListOf<LocalDate>()
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast))), MealHomeActions(onDateSelected = { selected += it }))
+
+        // 오늘이 든 주는 마지막 페이지라 다음 주로는 갈 수 없다
+        assertEquals(listOf("이전 주"), weekActionLabels())
+
+        runWeekAction("이전 주")
+        // 지난주(10-19~25)가 보이고, 이제 다음 주로 돌아갈 수 있다. 고른 날짜는 그대로다
+        composeRule.onNodeWithText("20", useUnmergedTree = true).assertExists()
+        assertEquals(listOf("이전 주", "다음 주"), weekActionLabels())
+        assertTrue(selected.isEmpty())
+
+        runWeekAction("다음 주")
+        composeRule.onNodeWithText("28", useUnmergedTree = true).assertExists()
+        assertEquals(listOf("이전 주"), weekActionLabels())
+    }
+
     @Test
     fun tappingDayInOtherWeekSelectsIt() {
         val selected = mutableListOf<LocalDate>()

@@ -24,7 +24,8 @@ import com.nyamnyam.feature.meal.ui.mealentry.rememberMealConfirmStateKeeper
  * 음식 시트의 `다른 음식 검색`으로 M5에 갔다가 뒤로 돌아오면 같은 시트가 고른 후보와 친 그램째 다시 열린다. M5에서 음식을 고르면 행을 바꾸고 시트 없이 M3로 돌아온다.
  *
  * @param onBack 이 목적지를 떠난다. 묻지 않고 바로 떠나며, 검색 중의 뒤로는 검색만 닫는다
- * @param onRetake M6 `다시 찍기`
+ * @param onRetake M6 `다시 찍기`(앨범이면 `다시 고르기`)
+ * @param source 사진을 가져온 곳. M6 다시 가져오기 버튼의 문구를 정한다
  */
 @Composable
 internal fun GMealPhotoConfirmContent(
@@ -36,6 +37,7 @@ internal fun GMealPhotoConfirmContent(
     foodSearchViewModel: FoodSearchViewModel,
     modifier: Modifier,
     onRetake: () -> Unit = {},
+    source: MealPhotoSource = MealPhotoSource.CAMERA,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val confirmState = rememberMealConfirmStateKeeper()
@@ -88,6 +90,7 @@ internal fun GMealPhotoConfirmContent(
             onSearch = viewModel::onSearchOpened,
             onRetake = onRetake,
             modifier = modifier,
+            source = source,
         )
         return
     }

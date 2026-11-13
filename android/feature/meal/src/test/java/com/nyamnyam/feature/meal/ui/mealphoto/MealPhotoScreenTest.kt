@@ -59,6 +59,7 @@ class MealPhotoScreenTest {
             composeRule.onNodeWithText("잠깐 문제가 생겼어요").assertExists()
             composeRule.onAllNodesWithText("닫기").assertCountEquals(0)
             composeRule.onNodeWithText("다시 시도").performClick()
+            composeRule.onAllNodesWithText("다시 고르기").assertCountEquals(0)
             composeRule.onNodeWithText("다시 찍기").performClick()
             assertEquals("$message", listOf("retry", "retake"), calls)
         }
@@ -81,6 +82,21 @@ class MealPhotoScreenTest {
     }
 
     @Test
+    fun galleryErrorsOfferRepickInsteadOfRetake() {
+        sourceState.value = MealPhotoSource.GALLERY
+        val retryable = showError(MealPhotoMessage.NETWORK)
+        composeRule.onAllNodesWithText("다시 찍기").assertCountEquals(0)
+        composeRule.onNodeWithText("다시 고르기").performClick()
+        assertEquals(listOf("retake"), retryable)
+
+        val problem = showError(MealPhotoMessage.PHOTO_REJECTED)
+        composeRule.onAllNodesWithText("다시 찍기").assertCountEquals(0)
+        composeRule.onNodeWithText("다시 고르기").performClick()
+        composeRule.onNodeWithText("닫기").performClick()
+        assertEquals(listOf("retake", "close"), problem)
+    }
+
+    @Test
     fun unavailableCameraOffersCloseOnly() {
         val calls = showError(MealPhotoMessage.CAMERA_UNAVAILABLE)
 
@@ -91,6 +107,7 @@ class MealPhotoScreenTest {
     }
 
     private val messageState = mutableStateOf(MealPhotoMessage.NETWORK)
+    private val sourceState = mutableStateOf(MealPhotoSource.CAMERA)
     private val calls = mutableListOf<String>()
     private var shown = false
 
@@ -107,6 +124,7 @@ class MealPhotoScreenTest {
                         onRetry = { calls += "retry" },
                         onRetake = { calls += "retake" },
                         onClose = { calls += "close" },
+                        source = sourceState.value,
                     )
                 }
             }

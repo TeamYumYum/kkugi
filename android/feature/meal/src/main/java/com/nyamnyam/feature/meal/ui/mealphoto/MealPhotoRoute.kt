@@ -101,6 +101,7 @@ fun MealPhotoRoute(
                     foodSearchViewModel,
                     modifier,
                     viewModel::retake,
+                    source,
                 )
             message != null ->
                 MealPhotoErrorScreen(
@@ -109,6 +110,7 @@ fun MealPhotoRoute(
                     onRetake = viewModel::retake,
                     onClose = onBack,
                     modifier = modifier,
+                    source = source,
                 )
             uiState.status == MealPhotoStatus.READING || uiState.status == MealPhotoStatus.UPLOADING ->
                 MealPhotoRecognizingScreen(preview = uiState.preview, onClose = onBack, modifier = modifier)

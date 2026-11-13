@@ -55,7 +55,10 @@ class MealPhotoConfirmScreenTest {
             nutritionPer100g = Nutrition(BigDecimal("130"), BigDecimal("28.1"), BigDecimal("2.5"), BigDecimal("0.3")),
         )
 
-    private fun setContent(recognition: MealPhotoRecognition) {
+    private fun setContent(
+        recognition: MealPhotoRecognition,
+        source: MealPhotoSource = MealPhotoSource.CAMERA,
+    ) {
         composeRule.setContent {
             GTheme {
                 GMealPhotoConfirmContent(
@@ -67,6 +70,7 @@ class MealPhotoConfirmScreenTest {
                     foodSearchViewModel = searchViewModel,
                     modifier = Modifier,
                     onRetake = { calls += "retake" },
+                    source = source,
                 )
             }
         }
@@ -78,6 +82,7 @@ class MealPhotoConfirmScreenTest {
 
         composeRule.onNodeWithText("어떤 음식인지 못 찾았어요").assertExists()
         composeRule.onNodeWithText("음식 이름으로 찾으면 이 사진에 붙여서 저장할게요").assertExists()
+        composeRule.onAllNodesWithText("다시 고르기").assertCountEquals(0)
         composeRule.onNodeWithText("다시 찍기").performClick()
         composeRule.onNodeWithContentDescription("닫기").performClick()
         composeRule.onNodeWithText("이름으로 찾기").performClick()
@@ -87,6 +92,16 @@ class MealPhotoConfirmScreenTest {
         composeRule.onNodeWithContentDescription("뒤로").performClick()
         composeRule.onNodeWithText("어떤 음식인지 못 찾았어요").assertExists()
         assertEquals(listOf("retake", "back"), calls)
+    }
+
+    @Test
+    fun failedRecognitionFromGalleryOffersRepickInsteadOfRetake() {
+        setContent(MealPhotoRecognition(7, recognized = false, regions = emptyList()), MealPhotoSource.GALLERY)
+
+        composeRule.onNodeWithText("어떤 음식인지 못 찾았어요").assertExists()
+        composeRule.onAllNodesWithText("다시 찍기").assertCountEquals(0)
+        composeRule.onNodeWithText("다시 고르기").performClick()
+        assertEquals(listOf("retake"), calls)
     }
 
     @Test

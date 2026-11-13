@@ -45,6 +45,7 @@ private const val PHOTO_ALPHA = 0.9f
 
 /**
  * M6 인식 실패. 닫기(`x`), 흐린 사진(170), 꾸기 `f-q`와 제목·설명, 아래 `이름으로 찾기`(M5 담기)와 `다시 찍기`.
+ * 앨범([MealPhotoSource.GALLERY])으로 들어왔으면 `다시 찍기` 대신 `다시 고르기`라고 쓴다.
  */
 @Composable
 internal fun MealPhotoFailedScreen(
@@ -53,6 +54,7 @@ internal fun MealPhotoFailedScreen(
     onSearch: () -> Unit,
     onRetake: () -> Unit,
     modifier: Modifier = Modifier,
+    source: MealPhotoSource = MealPhotoSource.CAMERA,
 ) {
     var footHeight by remember { mutableIntStateOf(0) }
     val footHeightDp = with(LocalDensity.current) { footHeight.toDp() }
@@ -95,7 +97,7 @@ internal fun MealPhotoFailedScreen(
                 onSearch,
                 leadingIcon = { GIcon("search", null, tint = GTheme.colors.surface, size = SearchIconSize) },
             )
-            GButton("다시 찍기", onRetake, tone = GButtonTone.Neutral)
+            GButton(source.retakeLabel(), onRetake, tone = GButtonTone.Neutral)
         }
     }
 }
