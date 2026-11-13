@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -37,6 +35,7 @@ import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.gNum
+import com.nyamnyam.designsystem.g.gWordWrap
 import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.SessionExercise
@@ -66,13 +65,12 @@ import com.nyamnyam.feature.workout.ui.recordlist.recordPerformedRange
 import com.nyamnyam.feature.workout.ui.recordlist.recordThousands
 import com.nyamnyam.feature.workout.ui.recordlist.rejectReasonRes
 import com.nyamnyam.feature.workout.ui.recordlist.withJosa
-import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.Instant
 import com.nyamnyam.feature.workout.ui.recordlist.gFailedNotice as FailedNotice
 
 /**
- * 운동 기록 상세(화면 설계 2 W9′-1·W9′-2·W9′a). 제목과 전송 상태 칩, 예정일과 실제 수행 시각, 고칠 수 없다는 줄,
+ * 운동 기록 상세(화면 설계 2 W9′-1·W9′-2·W9′a). 제목과 전송 상태 칩, 예정일과 실제 수행 시각,
  * 완료 세트·총 볼륨·새 기록, 종목마다 목표와 실제를 나란히 둔 세트 표, 맨 아래 고칠 수 없는 이유와 루틴 편집으로 가는 길을 보인다.
  * 조회만 하며 고치기·지우기 버튼은 두지 않는다(REQ-WORKOUT-30, D46). 상태와 콜백만 받는다(규칙 screen-no-viewmodel-param).
  *
@@ -112,15 +110,12 @@ private fun detailBody(
     onOpenExercise: ((Long) -> Unit)?,
     onOpenRoutine: ((Long) -> Unit)?,
 ) {
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     val endedAt = session.endedAt ?: session.startedAt
     val rejected = session.state == WorkoutSessionState.NEEDS_ATTENTION
     // 자유 운동은 목표가 없어 실제 값만 보인다(W9′a)
     val free = session.source == null
     val exercises = session.performedExercises.sortedBy { it.sortOrder }
     LazyColumn(
-        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = 6.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
@@ -128,11 +123,6 @@ private fun detailBody(
         item(key = "head") { detailTitle(session) }
         if (rejected) item(key = "reject") { detailRejectCard(session.rejectCode) }
         item(key = "meta") { detailMetaCard(session, endedAt) }
-        if (!rejected) {
-            item(key = "lock") {
-                detailLockLine { scope.launch { listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1) } }
-            }
-        }
         item(key = "summary") { detailSummary(session, uiState) }
         items(exercises, key = { "ex-${it.sortOrder}" }) { exercise ->
             detailExerciseCard(
@@ -228,36 +218,14 @@ private fun detailMetaCell(
 ) {
     Column(modifier.clearAndSetSemantics { contentDescription = "$label $value" }) {
         GText(label, style = GTheme.typography.caption.copy(fontSize = 11.5.sp), color = GTheme.colors.muted)
+        // "1분 미/만"처럼 낱말 가운데서 끊기지 않게 어절 단위로 줄을 바꾼다(S15P31E101-667의 gWordWrap)
         GText(
             value,
             style =
                 GTheme.typography.body
                     .copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    .gNum(),
-        )
-    }
-}
-
-/** 시안 `lockLine`: 끝낸 기록은 고치거나 지울 수 없다는 것을 먼저 알리고, "왜요?"로 맨 아래 설명으로 내려간다(D46) */
-@Composable
-private fun detailLockLine(onWhy: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 0.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        GIcon("lock", null, tint = GTheme.colors.muted, size = 13.dp)
-        GText(
-            stringResource(R.string.w_record_locked),
-            Modifier.weight(1f),
-            style = GTheme.typography.caption.copy(fontSize = 11.5.sp),
-            color = GTheme.colors.muted,
-        )
-        GText(
-            stringResource(R.string.w_record_why),
-            Modifier.clickable(role = Role.Button, onClick = onWhy).padding(vertical = 2.dp),
-            style = GTheme.typography.caption.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
-            color = GTheme.colors.primaryInk,
+                    .gNum()
+                    .gWordWrap(),
         )
     }
 }
@@ -423,7 +391,8 @@ private fun detailSetTable(
             val actual = set.actual?.takeIf { set.status == SetStatus.COMPLETED }
             val target = exercise.targetText(set.target)
             val actualText = actual?.let { exercise.actualText(it) }
-            val diff = actual?.let { exercise.diffText(set, it) }
+            // 자유 운동의 목표는 계약상 채워 둔 입력 시작값(0kg × 10회 등)이라 목표가 아니다. 그 값과 견주면 "+5kg"처럼 없는 차이가 생긴다
+            val diff = actual?.takeIf { showTarget }?.let { exercise.diffText(set, it) }
             val skipped = stringResource(R.string.record_exercise_skipped)
             val description =
                 listOfNotNull(
@@ -484,7 +453,10 @@ private fun detailLockCard(
         }
         GText(
             stringResource(R.string.w_record_locked_reason),
-            style = GTheme.typography.body.copy(fontSize = 12.sp, lineHeight = 18.sp),
+            style =
+                GTheme.typography.body
+                    .copy(fontSize = 12.sp, lineHeight = 18.sp)
+                    .gWordWrap(),
             color = GTheme.colors.subtleText,
         )
         val source = session.source

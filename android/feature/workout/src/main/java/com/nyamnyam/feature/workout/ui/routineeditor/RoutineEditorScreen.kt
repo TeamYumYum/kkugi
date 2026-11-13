@@ -52,12 +52,12 @@ import java.time.LocalDate
  * W3′ 루틴 편집과 새 루틴 만들기. 상태와 콜백만 받는다(규칙 screen-no-viewmodel-param).
  * 이름 칸, "일정" 줄(누르면 날짜 고르기 W22c), 번호 붙은 종목 목록과 끝의 "+ 종목 추가", "최근 기록 불러오기"(D51), 아래 "저장하기".
  * 삭제는 오른쪽 위 빨간 글자다. 종목을 누르면 세트 목표 시트(W21, 화면 높이의 80%)가 편집 화면 위에 열린다. 반복 요일·루틴 단위 휴식·예상 시간은 시안대로 두지 않는다.
- * 연결이 없으면(W3′-3) 위에 어두운 띠로 이유를 알리고 칸을 흐리게 해 읽기만 한다. 운동 시작은 연결 없이도 된다(REQ-WORKOUT-20).
+ * 연결이 없으면(W3′-3) 위에 어두운 띠로 이유를 알리고 칸을 흐리게 해 읽기만 한다.
+ * 루틴으로 운동을 시작하는 곳은 운동 탭의 "오늘" 카드 하나라서 이 화면에는 시작 단추가 없다.
  * 저장이 실패하면(W3′-2) 고친 내용을 그대로 두고 아래 단추 위에 알림을 띄우며 단추 문구가 "다시 저장하기"로 바뀐다.
  * 입력이 규칙에 맞지 않으면 그 종목 줄 아래에 빨간 글자로 이유를 적고 그 종목으로 스크롤한다.
  *
  * @param isOnline 기기가 연결돼 있는지. 거짓이면 W3′-3 상태다
- * @param onStartRoutine "바로 시작" 진입점. null이면 버튼을 그리지 않는다
  */
 @Composable
 fun RoutineEditorScreen(
@@ -78,14 +78,11 @@ fun RoutineEditorScreen(
     onRetryLoad: () -> Unit,
     modifier: Modifier = Modifier,
     isOnline: Boolean = true,
-    onStartRoutine: ((Long) -> Unit)? = null,
     onOpenSchedule: () -> Unit = {},
     onLoadRecent: () -> Unit = {},
     onOpenExercise: (Int) -> Unit = {},
     onDiscardConfirmed: () -> Unit = {},
     onDiscardDismissed: () -> Unit = {},
-    onOfflineStartConfirmed: () -> Unit = {},
-    onOfflineStartDismissed: () -> Unit = {},
     onNoticeDismissed: () -> Unit = {},
     onUndoRemove: () -> Unit = {},
     onRemovedDismissed: () -> Unit = {},
@@ -119,7 +116,6 @@ fun RoutineEditorScreen(
                         onSave = onSave,
                         onDeleteRequested = onDeleteRequested,
                         onRetryLoad = onRetryLoad,
-                        onStartRoutine = onStartRoutine,
                         onOpenSchedule = onOpenSchedule,
                         onLoadRecent = onLoadRecent,
                         onOpenExercise = onOpenExercise,
@@ -168,16 +164,6 @@ fun RoutineEditorScreen(
             onDismiss = onDiscardDismissed,
         )
     }
-    if (uiState.showOfflineStartDialog) {
-        GConfirmDialog(
-            title = stringResource(R.string.routine_offline_start_title),
-            message = stringResource(R.string.routine_offline_start_description),
-            confirmLabel = stringResource(R.string.routine_offline_start_confirm),
-            onConfirm = onOfflineStartConfirmed,
-            dismissLabel = stringResource(R.string.routine_discard_keep),
-            onDismiss = onOfflineStartDismissed,
-        )
-    }
     uiState.dates?.let { dates ->
         RoutineDatesSheet(state = dates, onToggle = onToggleDate, onConfirm = onConfirmDates, onDismiss = onDatesDismissed)
     }
@@ -211,7 +197,6 @@ private class OverviewActions(
     val onSave: () -> Unit,
     val onDeleteRequested: () -> Unit,
     val onRetryLoad: () -> Unit,
-    val onStartRoutine: ((Long) -> Unit)?,
     val onOpenSchedule: () -> Unit,
     val onLoadRecent: () -> Unit,
     val onOpenExercise: (Int) -> Unit,
@@ -516,25 +501,12 @@ private fun BottomArea(
     Column(modifier.fillMaxWidth()) {
         EditorToast(uiState, actions, Modifier.padding(horizontal = 18.dp).padding(bottom = 4.dp))
         if (!uiState.loadFailed && !uiState.isLoading) {
-            val routineId = uiState.routineId
-            val showStart = actions.onStartRoutine != null && routineId != null
             val retry = uiState.notice == RoutineEditorNotice.CONNECTION || uiState.notice == RoutineEditorNotice.SAVE_FAILED
             GFootBar {
-                if (showStart && routineId != null) {
-                    // 수정이 있으면 먼저 저장한 뒤 시작한다. 연결이 없어도 저장된 루틴으로 시작할 수 있다(REQ-WORKOUT-20)
-                    GButton(
-                        text = stringResource(R.string.w_routine_start_now),
-                        onClick = { actions.onStartRoutine?.invoke(routineId) },
-                        modifier = Modifier.flex(1f),
-                        enabled = !uiState.isSaving && !uiState.isDeleting && !uiState.isLoadingRecent,
-                        tone = GButtonTone.Neutral,
-                    )
-                }
                 GButton(
                     text =
                         stringResource(
                             when {
-                                !isOnline && showStart -> R.string.w_routine_save_offline_short
                                 !isOnline -> R.string.w_routine_save_offline
                                 uiState.isSaving -> R.string.w_routine_saving
                                 retry -> R.string.w_routine_save_retry
@@ -542,7 +514,7 @@ private fun BottomArea(
                             },
                         ),
                     onClick = actions.onSave,
-                    modifier = Modifier.flex(if (showStart) 1.2f else 1f),
+                    modifier = Modifier.flex(1f),
                     enabled = editable,
                 )
             }

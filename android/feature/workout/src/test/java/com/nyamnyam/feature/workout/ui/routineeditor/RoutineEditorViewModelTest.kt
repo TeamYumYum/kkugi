@@ -354,6 +354,25 @@ class RoutineEditorViewModelTest {
             assertEquals(RoutineEditorNotice.DELETE_CONNECTION, offlineViewModel.uiState.value.notice)
         }
 
+    /** "+ 세트 추가"는 마지막 세트의 무게·횟수를 이어받는다 */
+    @Test
+    fun addSetCopiesLastSet() =
+        runTest {
+            val viewModel = viewModel(FakeRoutineRepository(routines = mutableListOf(storedRoutine())), routineId = 5)
+            advanceUntilIdle()
+            val before =
+                viewModel.uiState.value.draft.exercises[0]
+                    .targets
+
+            viewModel.onAddSet(0)
+
+            val after =
+                viewModel.uiState.value.draft.exercises[0]
+                    .targets
+            assertEquals(before.size + 1, after.size)
+            assertEquals(before.last(), after.last())
+        }
+
     @Test
     fun setActionsEditCopyAndRemove() =
         runTest {
@@ -579,86 +598,6 @@ class RoutineEditorViewModelTest {
                     SessionSet(it, null, SetValues(BigDecimal.ZERO, 10), SetValues(BigDecimal("40"), 10), SetStatus.COMPLETED, null)
                 },
         )
-
-    /** 고친 목표를 저장하지 않고 시작해 운동에 빠지던 문제. 시작은 먼저 저장하고, 저장한 값으로 시작 이벤트를 낸다 */
-    @Test
-    fun startWithUnsavedEditsSavesFirst() =
-        runTest {
-            val routines = FakeRoutineRepository(routines = mutableListOf(benchRoutine(BigDecimal("60.00"))))
-            val viewModel = viewModel(routines, routineId = 7)
-            advanceUntilIdle()
-            assertEquals(
-                "60",
-                viewModel.uiState.value.draft.exercises[0]
-                    .targets[0]
-                    .weightKg,
-            )
-            assertFalse(viewModel.uiState.value.isDirty)
-
-            viewModel.onTargetChanged(0, 0, DraftField.WEIGHT, "70")
-            assertTrue(viewModel.uiState.value.isDirty)
-            viewModel.onStartRequested()
-            advanceUntilIdle()
-
-            val state = viewModel.uiState.value
-            assertEquals(1, routines.replaceCount)
-            assertEquals(
-                0,
-                BigDecimal("70").compareTo(
-                    routines.routines
-                        .single()
-                        .exercises[0]
-                        .targets[0]
-                        .weightKg,
-                ),
-            )
-            assertEquals(7L, state.startRoutine)
-            assertNull(state.result)
-            assertFalse(state.isDirty)
-        }
-
-    @Test
-    fun startWithoutEditsDoesNotSave() =
-        runTest {
-            val routines = FakeRoutineRepository(routines = mutableListOf(benchRoutine(BigDecimal("60"))))
-            val viewModel = viewModel(routines, routineId = 7)
-            advanceUntilIdle()
-
-            viewModel.onStartRequested()
-            advanceUntilIdle()
-
-            assertEquals(0, routines.replaceCount)
-            assertEquals(7L, viewModel.uiState.value.startRoutine)
-            viewModel.onStartConsumed()
-            assertNull(viewModel.uiState.value.startRoutine)
-        }
-
-    /** 연결이 없어 저장하지 못하면 바로 시작하지 않고, 저장된 루틴으로 시작할지 묻는다 */
-    @Test
-    fun startDoesNotHappenWhenSaveFails() =
-        runTest {
-            val routines =
-                FakeRoutineRepository(routines = mutableListOf(benchRoutine(BigDecimal("60")))).apply {
-                    writeError = ApiException(status = null, code = ApiException.NETWORK)
-                }
-            val viewModel = viewModel(routines, routineId = 7)
-            advanceUntilIdle()
-
-            viewModel.onTargetChanged(0, 0, DraftField.REPS, "10")
-            viewModel.onStartRequested()
-            advanceUntilIdle()
-
-            val state = viewModel.uiState.value
-            assertNull(state.startRoutine)
-            assertTrue(state.showOfflineStartDialog)
-            assertTrue(state.isDirty)
-
-            // 연결이 없어도 운동은 시작된다. 저장된 루틴으로 시작하고 고친 내용은 남는다(REQ-WORKOUT-20)
-            viewModel.onOfflineStartConfirmed()
-            assertEquals(7L, viewModel.uiState.value.startRoutine)
-            assertFalse(viewModel.uiState.value.showOfflineStartDialog)
-            assertTrue(viewModel.uiState.value.isDirty)
-        }
 
     @Test
     fun discardDialogOpensAndCloses() =

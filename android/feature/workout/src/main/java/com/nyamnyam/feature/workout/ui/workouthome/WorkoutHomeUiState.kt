@@ -22,7 +22,7 @@ import java.time.LocalDate
  * @property goalSheet "다른 횟수"로 연 1~7회 목표 시트. null이면 닫혀 있다(리뷰 F1)
  * @property recommendSaved 추천 화면에서 루틴을 저장하고 돌아왔다. 다음 화면 표시까지 안내를 띄운다(리뷰 F6)
  * @property date 오늘(한국 날짜). "01 오늘 · 10월 28일 수요일"과 다음 일정 날짜를 적는다
- * @property routines 저장한 루틴. 다음 일정의 루틴이 맨 앞이다. 일정이 없는 날(W1′-1)에 앞의 [TODAY_ROUTINE_LIMIT]개만 "시작"을 둔다
+ * @property routines 저장한 루틴. 다음 일정의 루틴이 맨 앞이다. "오늘" 카드에 모두 "시작"을 둔다
  * @property nextSchedule 오늘 뒤의 가장 이른 예정 일정. W1′-1 안내 "다음 일정은 30일(금) 풀 데이예요."에 쓴다
  * @property weekRoutineCount "02 이번 주" 오른쪽 "루틴 N개". 오늘부터 이번 주 일요일까지 끝내지 않은 일정 수다
  * @property unfinished 오래 둔 진행 중 운동(W29). 앱을 다시 열어 운동 탭이 보일 때 한 번 띄운다
@@ -89,7 +89,7 @@ sealed interface WeeklyCard {
 
 /** "01 오늘"의 하늘색 모눈 타일 */
 sealed interface TodayTile {
-    /** 오늘 예정한 일정이 없다. "운동 시작"으로 운동 시작 화면을 연다 */
+    /** 오늘 예정한 일정이 없다. "오늘" 카드에 루틴마다 "시작"을 둔다(W1′-1) */
     data object Free : TodayTile
 
     /**
@@ -112,7 +112,7 @@ sealed interface TodayTile {
         val scheduleId: Long? = null,
     ) : TodayTile
 
-    /** 오늘 예정한 루틴 일정. "시작하기"로 일정을 시작한다 */
+    /** 오늘 예정한 루틴 일정. "오늘" 카드 맨 위 "오늘 일정" 줄의 "시작"으로 일정을 시작한다(W1′-3) */
     data class Scheduled(
         val scheduleId: Long,
         val routineId: Long,

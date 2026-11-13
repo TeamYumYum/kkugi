@@ -27,7 +27,4 @@
     <string name="routine_discard_description">저장하지 않고 나가면 이번에 고친 종목과 세트 목표가 사라져요.</string>
     <string name="routine_discard_confirm">버리고 나가기</string>
     <string name="routine_discard_keep">계속 고치기</string>
-    <string name="routine_offline_start_title">고친 내용을 저장하지 못했어요</string>
-    <string name="routine_offline_start_description">연결이 없어요. 저장된 루틴으로 시작하면 이번에 고친 목표는 이 운동에 들어가지 않아요. 고친 내용은 이 화면에 남아요.</string>
-    <string name="routine_offline_start_confirm">저장된 루틴으로 시작</string>
 </resources>

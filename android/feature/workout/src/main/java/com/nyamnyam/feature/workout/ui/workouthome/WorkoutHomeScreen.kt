@@ -59,7 +59,6 @@ import com.nyamnyam.feature.workout.data.model.WeeklyGoal
 import com.nyamnyam.feature.workout.ui.routinelist.GoalSaveError
 import com.nyamnyam.feature.workout.ui.routinelist.WeeklyGoalSheet
 import com.nyamnyam.feature.workout.ui.routinerecommend.recommendImportedMessage
-import com.nyamnyam.feature.workout.ui.workoutstart.RoutineRow
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -69,8 +68,9 @@ import java.util.Locale
  * 운동 탭의 콜백 묶음. 화면은 상태와 이 콜백만 받는다(규칙 screen-no-viewmodel-param).
  *
  * @property onOpenSchedule 오른쪽 위 달력 단추와 이번 주 일정 타일. 한 달 일정 화면(W22b)을 연다
- * @property onOpenStart 오늘 일정이 있는 날의 "다른 운동으로 시작". 루틴이나 빈 운동을 고르는 운동 시작 화면을 연다
- * @property onStartRoutine 일정이 없는 날(W1′-1) 루틴 줄의 "시작". 그 루틴으로 바로 시작한다
+ * @property onOpenRecords 달력 왼쪽의 기록 단추. 운동 기록 목록(W10)을 연다
+ * @property onStartSchedule "오늘" 카드 맨 위 오늘 일정 줄의 "시작". 그 일정으로 시작한다(W1′-3)
+ * @property onStartRoutine "오늘" 카드 루틴 줄의 "시작". 그 루틴으로 일정 없이 바로 시작한다
  * @property onStartFree "빈 운동으로 시작"(W26)
  * @property onResumeSession 진행 중 카드의 "돌아가기"와 W29 "이어 하기"
  * @property onFinishSession W29 "끝내고 저장하기". 진행 중 세션을 끝내기 전 확인(W31)으로 연다
@@ -78,13 +78,12 @@ import java.util.Locale
  */
 data class WorkoutHomeActions(
     val onOpenSchedule: () -> Unit = {},
+    val onOpenRecords: () -> Unit = {},
     val onOpenRoutines: () -> Unit = {},
-    val onOpenRoutine: (Long) -> Unit = {},
     val onCreateRoutine: () -> Unit = {},
     val onStartSchedule: (Long) -> Unit = {},
     val onStartRoutine: (Long) -> Unit = {},
     val onStartFree: () -> Unit = {},
-    val onOpenStart: () -> Unit = {},
     val onResumeSession: () -> Unit = {},
     val onFinishSession: (clientId: String) -> Unit = {},
     val onCancelSession: (clientId: String) -> Unit = {},
@@ -99,7 +98,7 @@ data class WorkoutHomeActions(
 )
 
 /**
- * 운동 탭(시안 W1′-1 일정이 없는 날, W1′-2 진행 중, W14 루틴이 없는 처음, W17 목표 시트, W29 끝내지 않은 운동).
+ * 운동 탭(시안 W1′-1 일정이 없는 날, W1′-3 오늘 일정이 있는 날, W1′-2 진행 중, W14 루틴이 없는 처음, W17 목표 시트, W29 끝내지 않은 운동).
  * 하단 탭 바는 :app이 이 화면 아래에 붙인다(`.bd.tb`). 상태 수집은 [WorkoutHomeRoute]가 맡는다.
  *
  * @param now 진행 중 카드의 "운동 N분째"를 계산할 현재 시각. Route가 분마다 바꿔 넘긴다
@@ -127,7 +126,7 @@ fun WorkoutHomeScreen(
                 .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = BODY_TOP, bottom = GTheme.spacing.gap),
             verticalArrangement = Arrangement.spacedBy(if (uiState.isFirstRun) FIRST_RUN_GAP else BODY_GAP),
         ) {
-            Header(actions.onOpenSchedule)
+            Header(actions.onOpenRecords, actions.onOpenSchedule)
             if (uiState.isOffline) GOfflineBanner(message = stringResource(R.string.g_workout_offline))
             if (uiState.recommendSaved) {
                 GCallout(
@@ -171,8 +170,8 @@ fun WorkoutHomeScreen(
 }
 
 /**
- * 목표 카드 아래의 본문. 진행 중이면 W1′-2(진행 중 카드와 이번 주), 오늘 일정이 있으면 W1(오늘 일정 타일과 이번 주),
- * 일정이 없거나 끝낸 날은 W1′-1(저장한 루틴마다 "시작"과 "빈 운동으로 시작")이다
+ * 목표 카드 아래의 본문. 진행 중이면 W1′-2(진행 중 카드와 이번 주)이고, 그 밖에는 일정 유무와 관계없이 같은 "오늘" 카드다.
+ * 오늘 일정이 있으면 W1′-3(그 루틴 줄이 맨 위), 일정이 없거나 끝낸 날은 W1′-1이다. 목표 카드는 모든 상태에서 작은 판과 "바꾸기" 줄이다
  */
 @Composable
 private fun MainContent(
@@ -181,11 +180,10 @@ private fun MainContent(
     now: Instant,
 ) {
     val today = state.today
-    val active = today is TodayTile.Active
     when (val weekly = state.weekly) {
         WeeklyCard.Unset -> GoalChoiceCard(state, actions)
         is WeeklyCard.Progress ->
-            WeeklyProgressCard(weekly, state.streakWeeks, state.goal, small = !active, onEdit = actions.onOpenGoalSheet.takeIf { !active })
+            WeeklyProgressCard(weekly, state.streakWeeks, state.goal, small = true, onEdit = actions.onOpenGoalSheet)
         WeeklyCard.Unknown -> UnknownWeeklyCard()
     }
     if (state.goalNeeded && state.weekly != WeeklyCard.Unset) GoalNeededText(state)
@@ -202,13 +200,7 @@ private fun MainContent(
             ActiveTileView(today, now, actions.onResumeSession)
             WeekSection(state, actions)
         }
-        is TodayTile.Scheduled -> {
-            TabSection("01", dayTitle, stringResource(R.string.w_tab_all_routines_link), actions.onOpenRoutines)
-            ScheduledTileView(today, actions)
-            FButton(stringResource(R.string.w_tab_other_start), actions.onOpenStart, small = true)
-            WeekSection(state, actions)
-        }
-        is TodayTile.Done, TodayTile.Free -> {
+        is TodayTile.Scheduled, is TodayTile.Done, TodayTile.Free -> {
             TabSection("01", dayTitle, stringResource(R.string.w_tab_all_routines_link), actions.onOpenRoutines)
             TodayRoutinesCard(state, actions)
         }
@@ -216,74 +208,111 @@ private fun MainContent(
 }
 
 /**
- * W1′-1 "오늘" 카드: 꾸기 `f-calm` 34와 안내, 앞의 루틴 [TODAY_ROUTINE_LIMIT]개마다 "시작 ▶"(높이 40, 위 선),
- * 루틴이 더 있으면 "루틴 N개 더 보기 ›"(루틴 목록), 아래 "빈 운동으로 시작"
+ * W1′-1·W1′-3 "오늘" 카드: 꾸기 `f-calm` 34와 안내, 저장한 루틴마다 "시작 ▶"(높이 40, 위 선), 아래 "빈 운동으로 시작".
+ * 오늘 일정이 있으면 그 루틴 줄을 "오늘 일정" 칩과 큰 시작으로 맨 위에 두고, 그 시작은 일정 시작이다.
+ * 일정의 루틴이 사본에 없어도(지운 루틴) 일정 타일의 이름·종목 수로 그 줄을 그린다. 루틴은 개수 제한 없이 모두 둔다
  */
 @Composable
 private fun TodayRoutinesCard(
     state: WorkoutHomeUiState,
     actions: WorkoutHomeActions,
 ) {
-    val first =
-        stringResource(if (state.today is TodayTile.Done) R.string.w_tab_today_done else R.string.w_tab_today_free)
-    val next =
-        state.nextSchedule?.let { schedule ->
-            val date = state.date
-            val day =
-                if (date != null && date.month == schedule.date.month && date.year == schedule.date.year) {
-                    NEXT_DAY.format(schedule.date)
-                } else {
-                    NEXT_MONTH_DAY.format(schedule.date)
+    val scheduled = state.today as? TodayTile.Scheduled
+    val intro =
+        if (scheduled != null) {
+            stringResource(R.string.w_tab_today_scheduled, scheduled.name)
+        } else {
+            val first =
+                stringResource(if (state.today is TodayTile.Done) R.string.w_tab_today_done else R.string.w_tab_today_free)
+            val next =
+                state.nextSchedule?.let { schedule ->
+                    val date = state.date
+                    val day =
+                        if (date != null && date.month == schedule.date.month && date.year == schedule.date.year) {
+                            NEXT_DAY.format(schedule.date)
+                        } else {
+                            NEXT_MONTH_DAY.format(schedule.date)
+                        }
+                    stringResource(R.string.w_tab_next_schedule, day, schedule.routineName)
                 }
-            stringResource(R.string.w_tab_next_schedule, day, schedule.routineName)
+            if (next != null) "$first $next" else first
         }
     TabCard {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             GCharacter("f-calm", Modifier.size(34.dp), contentDescription = null)
-            GText(
-                if (next != null) "$first $next" else first,
-                Modifier.weight(1f),
-                style = t3(),
-                color = GTheme.colors.subtleText,
+            GText(intro, Modifier.weight(1f), style = t3(), color = GTheme.colors.subtleText)
+        }
+        if (scheduled != null) {
+            val routine = state.routines.find { it.id == scheduled.routineId }
+            RoutineRow(
+                name = scheduled.name,
+                detail =
+                    if (routine != null) {
+                        stringResource(R.string.workout_start_routine_summary, routine.exerciseCount, routine.setCount)
+                    } else {
+                        stringResource(R.string.workout_start_schedule_summary_short, scheduled.totalExercises)
+                    },
+                onStart = { actions.onStartSchedule(scheduled.scheduleId) },
+                today = true,
             )
         }
-        state.routines.take(TODAY_ROUTINE_LIMIT).forEach { routine ->
+        state.routines.filter { it.id != scheduled?.routineId }.forEach { routine ->
             RoutineRow(
                 name = routine.name,
                 detail = stringResource(R.string.workout_start_routine_summary, routine.exerciseCount, routine.setCount),
-                divider = true,
                 onStart = { actions.onStartRoutine(routine.id) },
             )
         }
-        val hidden = state.routines.size - TODAY_ROUTINE_LIMIT
-        if (hidden > 0) MoreRoutinesRow(hidden, actions.onOpenRoutines)
         FButton(stringResource(R.string.w_tab_free_start), actions.onStartFree, small = true)
     }
 }
 
-/** "루틴 N개 더 보기 ›": 루틴 줄과 같은 높이 40·위 선, 진한 파랑 13px 600. "내 루틴 전체 보기"와 같은 루틴 목록을 연다 */
+/**
+ * "오늘" 카드의 루틴 줄: 높이 40, 위 1px 선, 이름 14px 700과 `.t4` 요약, 오른쪽 "시작 ▶".
+ * [today]면 이름 앞에 "오늘 일정" 칩을 두고 시작 알약을 크게 그린다(W1′-3)
+ */
 @Composable
-private fun MoreRoutinesRow(
-    hidden: Int,
-    onOpenRoutines: () -> Unit,
+private fun RoutineRow(
+    name: String,
+    detail: String,
+    onStart: () -> Unit,
+    today: Boolean = false,
 ) {
     Column {
         Box(Modifier.fillMaxWidth().height(1.dp).background(GTheme.colors.line))
         Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 40.dp)
-                .clickable(role = Role.Button, onClick = onOpenRoutines),
+            Modifier.fillMaxWidth().heightIn(min = 40.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GText(
-                stringResource(R.string.w_tab_more_routines, hidden),
-                style = tabText(13f, FontWeight.SemiBold),
-                color = GTheme.colors.primaryInk,
-                maxLines = 1,
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (today) TodayChip()
+                GText(name, Modifier.weight(1f, fill = false), style = tabText(14f, FontWeight.Bold), maxLines = 1)
+                GText(detail, style = t4(), color = GTheme.colors.muted, maxLines = 1)
+            }
+            StartPill(
+                stringResource(R.string.workout_start_action),
+                stringResource(R.string.workout_start_action_description, name),
+                onStart,
+                large = today,
             )
         }
     }
+}
+
+/** "오늘 일정" 칩: 연한 파랑 알약, 진한 파랑 11px 700 */
+@Composable
+private fun TodayChip() {
+    GText(
+        stringResource(R.string.workout_start_today),
+        Modifier
+            .clip(CircleShape)
+            .background(GTheme.colors.primarySoft)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+        style = tabText(11f, FontWeight.Bold),
+        color = GTheme.colors.primaryInk,
+        maxLines = 1,
+    )
 }
 
 /** W14: 목표 칩(1~7회), 첫 루틴 모눈 타일, 직접 만들기. 루틴 없이도 운동할 수 있게 아래에 "빈 운동으로 시작" 글자 단추를 둔다 */
@@ -332,9 +361,12 @@ private fun FirstRunContent(
     }
 }
 
-/** 머리 행(높이 32): `운동` 20px 굵게 … 오른쪽 `.rb` 달력 단추. 달력은 한 달 일정(W22b)을 연다 */
+/** 머리 행(높이 32): `운동` 20px 굵게 … 오른쪽 `.rb` 기록 단추와 달력 단추(간격 8). 기록은 기록 목록(W10), 달력은 한 달 일정(W22b)을 연다 */
 @Composable
-private fun Header(onOpenSchedule: () -> Unit) {
+private fun Header(
+    onOpenRecords: () -> Unit,
+    onOpenSchedule: () -> Unit,
+) {
     Row(Modifier.fillMaxWidth().height(HEADER_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
         GText(
             stringResource(R.string.workout_title),
@@ -342,6 +374,9 @@ private fun Header(onOpenSchedule: () -> Unit) {
             style = GTheme.typography.body.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
         )
         Spacer(Modifier.weight(1f))
+        // 디자인 시스템에 목록 아이콘이 없어 시계(지난 기록)를 쓴다
+        RoundButton("clock", stringResource(R.string.w_tab_records_button), onOpenRecords, ROUND_BUTTON, 18)
+        Spacer(Modifier.size(8.dp))
         RoundButton("cal", stringResource(R.string.w_tab_calendar), onOpenSchedule, ROUND_BUTTON, 18)
     }
 }
@@ -624,59 +659,6 @@ private fun FChip(
 }
 
 /**
- * 오늘 일정 타일(W1 `.tile.act`): 하늘색 모눈, 모서리 24, 안쪽 14, 높이 128. 오른쪽 위 `.rb` 루틴 열기, 아래 "시작하기 ▶",
- * 오른쪽 아래에 꾸기 `hiking` 92
- */
-@Composable
-private fun ScheduledTileView(
-    tile: TodayTile.Scheduled,
-    actions: WorkoutHomeActions,
-) {
-    val detail =
-        if (tile.estimatedMinutes > 0) {
-            stringResource(R.string.g_workout_exercise_progress_minutes, 0, tile.totalExercises, tile.estimatedMinutes)
-        } else {
-            stringResource(R.string.g_workout_exercise_progress, 0, tile.totalExercises)
-        }
-    Box(Modifier.fillMaxWidth().heightIn(min = TODAY_TILE_HEIGHT).clip(TILE_SHAPE)) {
-        GGridBackground(Modifier.matchParentSize(), color = GTheme.colors.sky, gridColor = GTheme.colors.heroGrid) {}
-        GCharacter(
-            "hiking",
-            Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = (-38).dp, y = 14.dp)
-                .size(TODAY_CHARACTER),
-            contentDescription = null,
-        )
-        Column(
-            Modifier.fillMaxWidth().heightIn(min = TODAY_TILE_HEIGHT).padding(TILE_PADDING),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(Modifier.padding(end = ROUND_BUTTON)) {
-                GText(tile.name, style = tileTitle(18))
-                GText(detail, style = tileDetail(), color = TILE_TEXT)
-            }
-            Spacer(Modifier.height(TILE_GAP))
-            StartPill(
-                stringResource(R.string.g_workout_start),
-                stringResource(R.string.workout_start_action_description, tile.name),
-                { actions.onStartSchedule(tile.scheduleId) },
-                large = true,
-            )
-        }
-        Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
-            RoundButton(
-                "chev",
-                stringResource(R.string.g_workout_open_routine, tile.name),
-                { actions.onOpenRoutine(tile.routineId) },
-                ROUND_BUTTON,
-                16,
-            )
-        }
-    }
-}
-
-/**
  * W1′-2 진행 중 카드: 하늘색 모눈 타일(높이 132)에 진한 파랑 "● 운동 N분째", 루틴 이름 18px, "k / n 종목 · 끝낸 세트 m개",
  * 아래에 "돌아가기" 알약 하나. 오른쪽 아래에 꾸기 `hiking` 92
  */
@@ -867,7 +849,6 @@ private val WEEKLY_SHAPE = RoundedCornerShape(22.dp)
 private val TILE_SHAPE = RoundedCornerShape(24.dp)
 private val TILE_PADDING = 14.dp
 private val TILE_GAP = 8.dp
-private val TODAY_TILE_HEIGHT = 128.dp
 private val ACTIVE_TILE_HEIGHT = 132.dp
 private val LIVE_DOT = 7.dp
 private val TODAY_CHARACTER = 92.dp

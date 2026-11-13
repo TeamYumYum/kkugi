@@ -21,7 +21,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 /**
- * W18 내 루틴의 입구. 새 루틴 만들기와 추천받기는 앱 바 아이콘이고, 카드를 누르면 시작·날짜에 넣기·고치기·삭제가 있는 메뉴가 열린다.
+ * W18 내 루틴의 입구. 새 루틴 만들기와 추천받기는 앱 바 아이콘이고, 카드를 누르면 날짜에 넣기·고치기·삭제가 있는 메뉴가 열린다. 시작은 운동 탭에서만 한다(S15P31E101-670).
  * 테스트마다 setContent는 한 번이다.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -36,7 +36,6 @@ class GRoutineListScreenTest {
             onCreateRoutine = { events += "create" },
             onOpenRecommend = { events += "recommend" },
             onOpenRoutine = { events += "open:$it" },
-            onStartRoutine = { events += "start:$it" },
             onOpenMenu = { events += "menu:$it" },
             onMenuDismissed = { events += "dismiss" },
             onOpenDates = { events += "dates:$it" },
@@ -66,22 +65,20 @@ class GRoutineListScreenTest {
         assertEquals(listOf("menu:1"), events)
     }
 
-    /** 메뉴 맨 위의 "시작하기"가 메뉴를 닫고 시작한다 */
+    /** 메뉴에는 시작이 없다. 루틴으로 시작하는 곳은 운동 탭 "오늘" 카드 하나다(S15P31E101-670) */
     @Test
-    fun menuSheetStarts() {
+    fun menuSheetHasNoStart() {
         show(menuRoutineId = 1)
 
-        composeRule.onNodeWithText("시작하기").performClick()
-
-        assertEquals(listOf("dismiss", "start:1"), events)
+        composeRule.onNodeWithText("시작하기").assertDoesNotExist()
+        composeRule.onNodeWithText("날짜에 넣기").assertIsEnabled()
     }
 
-    /** 연결이 없으면 메뉴의 날짜에 넣기·고치기·삭제를 막고 시작은 남긴다 */
+    /** 연결이 없으면 메뉴의 날짜에 넣기·고치기·삭제를 모두 막는다 */
     @Test
-    fun menuOfflineKeepsOnlyStart() {
+    fun menuOfflineBlocksAll() {
         show(menuRoutineId = 1, isOnline = false)
 
-        composeRule.onNodeWithText("시작하기").assertIsEnabled()
         composeRule.onNodeWithText("날짜에 넣기").assertIsNotEnabled()
         composeRule.onNodeWithText("고치기").assertIsNotEnabled()
         composeRule.onNodeWithText("루틴 삭제").assertIsNotEnabled()

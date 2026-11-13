@@ -10,15 +10,11 @@
     <string name="workout_home_active_empty">아직 고른 종목이 없어요</string>
 
     <!-- 운동 시작 화면 -->
-    <string name="workout_start_title">운동 시작</string>
     <string name="workout_start_today">오늘 일정</string>
     <string name="workout_start_routine_summary">%1$d종목 · %2$d세트</string>
-    <string name="workout_start_schedule_summary">%1$d종목 · 약 %2$d분</string>
     <string name="workout_start_schedule_summary_short">%1$d종목</string>
     <string name="workout_start_action">시작</string>
     <string name="workout_start_action_description">%1$s 시작</string>
-    <string name="workout_start_create_routine">루틴 만들기</string>
-    <string name="workout_start_load_failed">루틴을 불러오지 못했어요</string>
     <string name="workout_start_active_title">진행 중인 운동이 있어요</string>
     <string name="workout_start_active_body">운동은 한 번에 하나만 할 수 있어요</string>
     <string name="workout_start_active_detail">%1$s 시작 · 운동 %2$d분째 · 끝낸 세트 %3$d개</string>

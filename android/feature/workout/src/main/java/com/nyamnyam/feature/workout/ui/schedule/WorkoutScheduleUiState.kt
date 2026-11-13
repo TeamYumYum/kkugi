@@ -95,7 +95,10 @@ data class ScheduleItem(
 
 /** 일정 화면 위에 뜨는 시트와 대화상자 */
 sealed interface ScheduleSheet {
-    /** 줄을 눌러 연 시트. 하지 않은 일정이면 W24(늦게 시작·날짜 옮기기), 예정 일정이면 시작·옮기기·지우기다. [date]는 그 일정의 예정일이다 */
+    /**
+     * 줄을 눌러 연 시트. [date]는 그 일정의 예정일이다. 하지 않은 지난 일정이면 W24(늦게 시작·옮기기), 오늘 일정이면 W24c(시작·옮기기·지우기),
+     * 앞으로의 일정이면 W24b(옮기기·지우기, 시작 없음)다
+     */
     data class Edit(
         val item: ScheduleItem,
         val date: LocalDate,

@@ -3,24 +3,20 @@
 <resources>
     <!-- W1′ 운동 탭 -->
     <string name="w_tab_calendar">일정 달력</string>
+    <string name="w_tab_records_button">운동 기록</string>
     <string name="w_tab_today_title">오늘 · %1$s</string>
     <string name="w_tab_all_routines_link">내 루틴 전체 보기 ›</string>
     <string name="w_tab_today_free">오늘은 잡힌 일정이 없어요.</string>
     <string name="w_tab_today_done">오늘 일정을 마쳤어요.</string>
+    <string name="w_tab_today_scheduled">오늘은 %1$s 일정이 있어요.</string>
     <string name="w_tab_next_schedule">다음 일정은 %1$s %2$s예요.</string>
     <string name="w_tab_first_body">목표와 몸 정보로\n꾸기가 짜 드려요</string>
     <string name="w_tab_free_start">빈 운동으로 시작</string>
-    <string name="w_tab_more_routines">루틴 %1$d개 더 보기 ›</string>
-    <string name="w_tab_free_name">빈 운동</string>
-    <string name="w_tab_other_start">다른 운동으로 시작</string>
     <string name="w_tab_routine_count">루틴 %1$d개</string>
     <string name="w_tab_all_routines_tile">내 루틴 %1$d개\n전체 보기</string>
     <string name="w_tab_goal_label">주간 목표</string>
     <string name="w_tab_goal_value">주 %1$d회</string>
     <string name="w_tab_goal_change">바꾸기</string>
-    <string name="w_tab_my_routines">내 루틴</string>
-    <string name="w_tab_start_guide">어떤 운동을 할까요? 루틴을 골라 바로 시작하거나 빈 운동으로 시작해요.</string>
-    <string name="w_tab_start_empty">저장한 루틴이 없어요. 루틴을 만들면 여기서 바로 시작할 수 있어요.</string>
 
     <!-- W17 주간 목표 바꾸기 -->
     <string name="w_tab_goal_sheet_title">주간 운동 목표</string>
@@ -82,6 +78,7 @@
     <string name="w_tab_missed_foot">늦게 하면 기록에 예정일과 실제로 한 날이 함께 적혀요</string>
     <string name="w_tab_planned_label">%1$s · 예정</string>
     <string name="w_tab_planned_body">예정한 날에 시작하거나, 다른 날로 옮길 수 있어요.</string>
+    <string name="w_tab_future_body">그날이 되면 운동 탭에서 시작할 수 있어요. 다른 날로 옮기거나 지울 수도 있어요.</string>
     <string name="w_tab_start_now">지금 시작하기</string>
     <string name="w_tab_delete_schedule">일정 지우기</string>
 
