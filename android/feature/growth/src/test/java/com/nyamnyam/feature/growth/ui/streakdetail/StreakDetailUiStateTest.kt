@@ -115,17 +115,27 @@ class StreakDetailUiStateTest {
     }
 
     @Test
-    fun t6MonthRangeStartsAtKnownPeriodAndOpensCurrentMonth() {
+    fun t6MonthRangeIsTwelveMonthsAroundCurrentMonth() {
+        // 서버 기간(최근 30일)과 관계없이 앞뒤 12개월을 넘겨 볼 수 있다(S15P31E101-686)
         val content = summary.toDetailContent()
-        assertEquals(YearMonth.of(2026, 10), content.firstMonth)
+        assertEquals(YearMonth.of(2025, 11), content.firstMonth)
         assertEquals(month, content.currentMonth)
+        assertEquals(YearMonth.of(2027, 11), content.lastMonth)
     }
 
     @Test
-    fun t7NotStartedShowsOnlyCurrentMonthAndZeroRecords() {
+    fun t8MonthsOutsideServerPeriodShowOnlyDimmedDays() {
+        val past = YearMonth.of(2026, 3)
+        val future = YearMonth.of(2027, 2)
+        listOf(past, future).forEach { m ->
+            assertTrue(summary.calendarDays(m).all { it.isDimmed && it.mark == StreakMark.NONE && !it.weeklyGoal })
+        }
+    }
+
+    @Test
+    fun t7NotStartedShowsZeroRecords() {
         val stopped = summary.copy(started = false)
         val content = stopped.toDetailContent()
-        assertEquals(month, content.firstMonth)
         assertEquals(month, content.currentMonth)
         assertEquals(listOf(0, 0, 0, 0), listOf(content.dietCurrent, content.dietBest, content.workoutCurrent, content.workoutBest))
         assertTrue(stopped.calendarDays(month).all { it.mark == StreakMark.NONE && !it.weeklyGoal && it.isDimmed })

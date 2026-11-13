@@ -85,7 +85,7 @@ fun GStreakDetailScreen(
         } else {
             if (uiState.hasError) GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요. 아래 다시 시도로 확인해 주세요.")
             StreakSummaryStrip(content)
-            val month = (selectedMonth ?: content.currentMonth).coerceIn(content.firstMonth, content.currentMonth)
+            val month = (selectedMonth ?: content.currentMonth).coerceIn(content.firstMonth, content.lastMonth)
             GCard(Modifier.fillMaxWidth(), verticalSpacing = GTheme.spacing.tiny) {
                 StreakCalendar(content, month, onMonthChange)
                 Box(
@@ -193,7 +193,7 @@ private fun StreakCalendar(
     onMonth: (YearMonth) -> Unit,
 ) {
     val canPrev = month > content.firstMonth
-    val canNext = month < content.currentMonth
+    val canNext = month < content.lastMonth
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         GText("${month.year}년 ${month.monthValue}월", Modifier.weight(1f).semantics { heading() }, style = GTheme.typography.section)
         IconButton(
