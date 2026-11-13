@@ -34,7 +34,9 @@ class LastMealWriterTest {
                         notifier,
                         properties,
                         today,
-                        mock(LastMealComboStore.class));
+                        mock(LastMealComboStore.class),
+                        mock(LastMealRecommendationItemRepository.class),
+                        mock(LastMealRefreshPageRepository.class));
         var basis =
                 new LastMealBasis(
                         new BigDecimal("2000"),

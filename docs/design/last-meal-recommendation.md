@@ -259,6 +259,7 @@ AI의 없음은 실패가 아니다. 서버의 첫 선택지로 성공 처리한
 로컬에서는 `local` 프로필이 가짜 추천기(`kkugi.ai.last-meal.fake.enabled`)를 켠다. 예: `./gradlew bootRun --args='--spring.profiles.active=local --kkugi.coaching.last-meal.start-time=10:00'`.
 시간을 제공하는 시계를 주입해 테스트에서 한국 날짜와 현재 시각을 고정한다.
 테스트 환경에서는 기준 시각을 앞당겨 배치·숨김·재시작을 확인한다.
+실서버에서 기준 시각 전에 확인하거나 발표에서 시연할 때는 관리자 수동 실행(`POST /api/v1/admin/last-meal-recommendations/run`, 설정 `kkugi.coaching.last-meal.manual-run-enabled`, 기본 false)을 쓴다. 기준 시각만 건너뛰고 나머지 조건과 과정은 배치와 같으며, 오늘 추천이 있으면 지우고 다시 만든다. 켜고 부르는 법은 배포 Runbook "마지막 끼니 추천 수동 실행" 절에 있다(S15P31E101-671).
 기준 시각과 10분 간격 재시도는 같은 시계를 기준으로 검증한다.
 
 ## 4. 추후 개선 사항

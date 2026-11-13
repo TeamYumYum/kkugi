@@ -14,4 +14,9 @@ public interface LastMealRecommendationItemRepository
     @Query(
             "delete from LastMealRecommendationItem i where i.recommendationId in (select r.id from LastMealRecommendation r where r.memberId = :memberId)")
     int deleteAllOfMember(@Param("memberId") Long memberId);
+
+    /** 관리자 수동 실행이 다시 만들기 전에 추천 하나의 것을 지운다(S15P31E101-671 D5). */
+    @Modifying
+    @Query("delete from LastMealRecommendationItem i where i.recommendationId = :recommendationId")
+    int deleteByRecommendation(@Param("recommendationId") Long recommendationId);
 }

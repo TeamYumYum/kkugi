@@ -109,6 +109,7 @@
 - 온보딩을 마치지 않은 회원은 인증 경로, 온보딩 API, 탈퇴 API, 관리자 API 말고는 부를 수 없다. 관리자 API는 ADMIN만 부르므로 관리자만 면제된다(S15P31E101-266). 실패는 403 `MEMBER_NOT_ONBOARDED`다. 탈퇴한 회원은 관리자 API를 포함해 401 `MEMBER_WITHDRAWN`이다(S15P31E101-282). 예외 경로와 동작은 [인증 설계 4장](../design/auth.md)에 있다.
 - 개발용 이메일 로그인 `POST /api/v1/auth/login/dev`는 설정으로 켠 환경에서만 존재하고, 꺼진 환경에서는 404다. 운영에서는 인공 트래픽용으로 켠다([인증 설계](../design/auth.md) 5.5절 6항).
 - 주간 리포트 관리자 수동 실행 `POST /api/v1/admin/weekly-reports/run`도 설정(`WEEKLY_REPORT_MANUAL_RUN_ENABLED`)으로 켠 동안만 존재하고 꺼지면 404다. 관리자 API라 대상 회원 ID를 본문에 받는다. 이 점이 2장 "memberId는 토큰에서 얻는다"의 예외다. 시험용이라 계약 파일에 넣지 않는다(S15P31E101-520, 배포 Runbook).
+- 마지막 끼니 추천 관리자 수동 실행 `POST /api/v1/admin/last-meal-recommendations/run`도 같다. 설정(`LAST_MEAL_MANUAL_RUN_ENABLED`)으로 켠 동안만 존재하고, 대상 회원 ID를 본문에 받으며, 계약 파일에 넣지 않는다(S15P31E101-671, 배포 Runbook).
 - 웹은 공통 클라이언트 `web/src/api/client.ts`가 로그인·재발급 요청을 뺀 요청에 헤더를 붙이고 쿠키를 보내지 않는다. 401이면 재발급을 한 번 하고 원래 요청을 한 번 다시 보내며, 재발급이 거절되면 세션을 지우고 로그인 화면으로 보낸다(S15P31E101-266). Android는 `:core`의 `BearerInterceptor`가 서버 주소 호스트의 요청 가운데 로그인·재발급 경로를 뺀 요청에 헤더를 붙인다(S15P31E101-150). 그 요청이 401 `UNAUTHORIZED`·`AUTH_TOKEN_EXPIRED`를 받으면 `TokenAuthenticator`가 재발급을 한 번 하고 원래 요청을 한 번 다시 보낸다. 재발급이 거절되면 토큰을 지우고 로그인 화면으로 보낸다(S15P31E101-134, [인증 설계 8장](../design/auth.md)).
 
 ## 7. 멱등과 재시도

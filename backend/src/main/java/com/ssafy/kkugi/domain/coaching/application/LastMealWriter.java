@@ -21,6 +21,8 @@ public class LastMealWriter {
     private final LastMealProperties properties;
     private final CoachingToday today;
     private final LastMealComboStore combos;
+    private final LastMealRecommendationItemRepository comboItems;
+    private final LastMealRefreshPageRepository refreshPages;
 
     @Transactional
     public void create(LastMealRecommendation recommendation) {
@@ -36,6 +38,24 @@ public class LastMealWriter {
             recommendation.abandon(today.now().toLocalDateTime());
         }
         notifyIfEligible(recommendation);
+    }
+
+    /**
+     * 관리자 수동 실행이 다시 만들기 전에 오늘 추천과 그 항목·다시 추천 장을 지운다(S15P31E101-671 D5). 잠금 순서는 하루 목표 다음 추천이다. 다시
+     * 추천이 진행 중이면 지우지 않고 false를 돌려준다(D9). 추천이 없으면 지울 것이 없으므로 true다.
+     */
+    @Transactional
+    public boolean deleteForRerun(long memberId, LocalDate date) {
+        goals.findForUpdate(memberId, date);
+        var found = recommendations.findForUpdate(memberId, date);
+        if (found.isEmpty()) return true;
+        LastMealRecommendation r = found.get();
+        if (r.refreshing(today.now().toLocalDateTime(), properties.refreshTimeout())) return false;
+        comboItems.deleteByRecommendation(r.getId());
+        refreshPages.deleteByRecommendation(r.getId());
+        recommendations.delete(r);
+        recommendations.flush();
+        return true;
     }
 
     /** 잠금 아래에서 재시도 가능 여부와 식사를 확인한다. 반환 뒤에는 잠금을 놓는다. */

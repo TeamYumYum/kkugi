@@ -5,6 +5,7 @@ import com.ssafy.kkugi.domain.meal.application.MealQueryService;
 import com.ssafy.kkugi.global.properties.LastMealProperties;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,24 +48,29 @@ public class LastMealBatch {
         }
     }
 
-    private void first(CoachingPlan plan, LocalDate date) {
-        if (!date.equals(today.get())) return;
+    /** 첫 생성을 만들지 않은 이유(S15P31E101-671 D4·D7). 배치는 무시하고 다음 분에 다시 보고, 관리자 수동 실행은 409로 알린다. */
+    public enum Skip {
+        NOT_TODAY,
+        ALREADY_EXISTS,
+        NO_DAILY_GOAL,
+        NO_MEAL_TODAY,
+        EVENING_MEAL_EATEN,
+        OVER_LIMIT
+    }
+
+    /**
+     * 그 회원의 오늘 첫 추천을 만든다. 기준 시각은 보지 않는다. 배치는 기준 시각이 지난 뒤에만 부르고, 관리자 수동 실행은 시각과 관계없이 부른다
+     * (S15P31E101-671 D4). 만들지 않았으면 이유를 돌려준다.
+     */
+    public Optional<Skip> first(CoachingPlan plan, LocalDate date) {
+        if (!date.equals(today.get())) return Optional.of(Skip.NOT_TODAY);
         LocalDateTime startedAt = today.now().toLocalDateTime();
         long memberId = plan.getMemberId();
-        if (recommendations.existsByMemberIdAndRecommendationDate(memberId, date)) return;
-        var goal = dailyGoals.find(memberId, date);
-        if (goal.isEmpty()) return;
-        var intake = meals.dailyNutritionTotals(memberId, date, date).getFirst();
-        if (intake.mealCount() == 0) return;
-        // 저녁을 이미 먹었으면 카드가 바로 숨겨지므로 AI를 부르지 않는다(S15P31E101-510 리뷰)
-        if (meals.hasMealEatenAtOrAfter(memberId, date.atTime(properties.startTime()))) return;
-        LastMealBasis basis =
-                calculator.basis(
-                        goal.get(),
-                        new MacroRatio(
-                                plan.getCarbRatio(), plan.getProteinRatio(), plan.getFatRatio()),
-                        intake);
-        if (!basis.isGoalMet() && calculator.overLimit(basis)) return;
+        if (recommendations.existsByMemberIdAndRecommendationDate(memberId, date))
+            return Optional.of(Skip.ALREADY_EXISTS);
+        Prepared prepared = prepare(plan, date);
+        if (prepared.skip() != null) return Optional.of(prepared.skip());
+        LastMealBasis basis = prepared.basis();
         LastMealRecommendation result;
         if (basis.isGoalMet()) result = LastMealRecommendation.goalMet(memberId, date, basis);
         else {
@@ -84,7 +90,37 @@ public class LastMealBatch {
         } catch (DataIntegrityViolationException e) {
             if (recommendations.findByMemberIdAndRecommendationDate(memberId, date).isEmpty())
                 throw e;
+            return Optional.of(Skip.ALREADY_EXISTS);
         }
+        return Optional.empty();
+    }
+
+    /** 저장하지 않고 첫 생성 조건만 본다. 관리자 수동 실행이 기존 추천을 지우기 전에 부른다(S15P31E101-671 D5). */
+    public Optional<Skip> check(CoachingPlan plan, LocalDate date) {
+        return Optional.ofNullable(prepare(plan, date).skip());
+    }
+
+    private record Prepared(Skip skip, LastMealBasis basis) {}
+
+    private Prepared prepare(CoachingPlan plan, LocalDate date) {
+        if (!date.equals(today.get())) return new Prepared(Skip.NOT_TODAY, null);
+        long memberId = plan.getMemberId();
+        var goal = dailyGoals.find(memberId, date);
+        if (goal.isEmpty()) return new Prepared(Skip.NO_DAILY_GOAL, null);
+        var intake = meals.dailyNutritionTotals(memberId, date, date).getFirst();
+        if (intake.mealCount() == 0) return new Prepared(Skip.NO_MEAL_TODAY, null);
+        // 저녁을 이미 먹었으면 카드가 바로 숨겨지므로 AI를 부르지 않는다(S15P31E101-510 리뷰)
+        if (meals.hasMealEatenAtOrAfter(memberId, date.atTime(properties.startTime())))
+            return new Prepared(Skip.EVENING_MEAL_EATEN, null);
+        LastMealBasis basis =
+                calculator.basis(
+                        goal.get(),
+                        new MacroRatio(
+                                plan.getCarbRatio(), plan.getProteinRatio(), plan.getFatRatio()),
+                        intake);
+        if (!basis.isGoalMet() && calculator.overLimit(basis))
+            return new Prepared(Skip.OVER_LIMIT, null);
+        return new Prepared(null, basis);
     }
 
     private void retry(long memberId, LocalDate date) {
