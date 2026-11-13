@@ -69,8 +69,8 @@ internal fun RestContent(
     actions: WorkoutSessionActions,
 ) {
     val remainingMillis = Duration.between(now, rest.endsAt).toMillis().coerceAtLeast(0)
-    val remaining = ((remainingMillis + REST_MILLIS_PER_SECOND - 1) / REST_MILLIS_PER_SECOND).toInt()
     val startedAt = session.setAt(SessionPosition(rest.exerciseOrder, rest.setNo))?.completedAt
+    val remaining = restRemainingSeconds(now, startedAt, rest.endsAt)
     val totalMillis = startedAt?.let { Duration.between(it, rest.endsAt).toMillis() } ?: remainingMillis
     val totalSeconds = ((totalMillis + REST_MILLIS_PER_SECOND / 2) / REST_MILLIS_PER_SECOND).toInt()
     Column(Modifier.fillMaxSize()) {
@@ -325,18 +325,20 @@ private fun durationText(seconds: Int): String =
         else -> stringResource(R.string.session_duration_minutes_seconds, seconds / 60, seconds % 60)
     }
 
-/** 휴식 뒤에 할 세트: "다음 · 4세트", 종목과 목표, 지난번 값 */
+/** 휴식 뒤에 할 세트: "다음 · 4세트", 종목과 시작할 값(휠의 처음 값과 같다), 지난번 값 */
 @Composable
 private fun NextSetCard(uiState: WorkoutSessionUiState) {
     val exercise = uiState.currentExercise ?: return
     val set = uiState.currentSet?.takeIf { it.status == SetStatus.PENDING } ?: return
     val number = exercise.visibleSets().firstOrNull { it.value.setNo == set.setNo }?.index ?: set.setNo
+    // 휠이 시작할 값과 같게 보인다(지난 기록이 있으면 그 값, S15P31E101-676)
+    val start = uiState.session?.let { startValues(it, uiState.previous) } ?: set.target
     GCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 GText(stringResource(R.string.session_rest_next, number), style = GTheme.typography.lbl, color = GTheme.colors.muted)
                 GText(
-                    stringResource(R.string.session_rest_next_value, exercise.exerciseName, actualText(exercise, set.target)),
+                    stringResource(R.string.session_rest_next_value, exercise.exerciseName, actualText(exercise, start)),
                     style = GTheme.typography.body.copy(fontWeight = FontWeight.Bold),
                 )
             }
@@ -370,6 +372,20 @@ private fun RestAlertNotice(
 }
 
 private const val REST_MILLIS_PER_SECOND = 1000L
+
+/**
+ * 휴식의 남은 초(올림). 끝났으면 0이다. 남은 시간은 휴식 길이([startedAt]~[endsAt])보다 길게 보지 않는다.
+ * 화면의 현재 시각은 초 단위로만 바뀌어 완료 직후엔 완료보다 최대 1초 이르다. 자르지 않으면 올림이 겹쳐 120초 휴식이 2:01로 보였다(S15P31E101-676)
+ */
+internal fun restRemainingSeconds(
+    now: Instant,
+    startedAt: Instant?,
+    endsAt: Instant,
+): Int {
+    val remaining = Duration.between(now, endsAt).toMillis().coerceAtLeast(0)
+    val total = startedAt?.let { Duration.between(it, endsAt).toMillis().coerceAtLeast(0) } ?: remaining
+    return ((minOf(remaining, total) + REST_MILLIS_PER_SECOND - 1) / REST_MILLIS_PER_SECOND).toInt()
+}
 
 /** `ring(210, 14, …)` */
 private val RING_SIZE = 210.dp
