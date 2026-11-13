@@ -1,7 +1,13 @@
 package com.nyamnyam.feature.workout.ui.airecommend
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,12 +26,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -80,6 +89,7 @@ import com.nyamnyam.feature.workout.ui.routinerecommend.resetDateLabel
 import com.nyamnyam.feature.workout.ui.routinerecommend.t3Style
 import com.nyamnyam.feature.workout.ui.routinerecommend.t4Style
 import com.nyamnyam.feature.workout.ui.routinerecommend.topicParticle
+import kotlinx.coroutines.delay
 
 /** AI 설문 화면의 콜백. 기본값은 아무것도 하지 않는다 */
 data class AiRoutineSurveyActions(
@@ -128,7 +138,7 @@ fun GAiRoutineSurveyScreen(
  * - [FORM]: 아홉 항목을 한 화면에 쌓는다(시안 W48a 안 A).
  * - [SUMMARY_FIRST]: 처음 값이 있는 필수 항목은 한 줄 요약으로 접고 누르면 그 자리에서 펼친다. 비어 있는 운동 경력만 펼친다. 선택 항목은 접는다.
  * - [SUMMARY_CHIPS]: [SUMMARY_FIRST]의 요약 줄 대신 값을 알약 칩으로 한 줄에 모은다. 칩을 누르면 칩 줄 아래에서 고른다.
- * - [EMPTY_FIRST]: 비어 있는 필수 항목을 맨 위 강조 카드에 둔다. 고르면 그 항목은 아래 요약 카드의 한 줄로 들어간다.
+ * - [EMPTY_FIRST]: 비어 있는 필수 항목을 맨 위 강조 카드에 둔다. 고르면 카드가 체크와 고른 값만 있는 한 줄로 접힌다.
  * - [LIST_SHEETS]: 아홉 항목을 필수 카드와 선택 카드에 한 줄씩 담고, 줄을 누르면 바텀시트에서 고른다.
  */
 enum class SurveyLayout { FORM, SUMMARY_FIRST, SUMMARY_CHIPS, EMPTY_FIRST, LIST_SHEETS }
@@ -182,9 +192,10 @@ private fun Form(
                 MoreSection(input, actions)
             }
             SurveyLayout.EMPTY_FIRST -> {
-                val missing = REQUIRED_KEYS.filter { input.isMissing(it) }
-                if (missing.isNotEmpty()) EmptyCard(input, missing, actions)
-                SummaryCard(input, REQUIRED_KEYS - missing.toSet(), actions)
+                // 처음 열었을 때 비어 있던 항목은 고른 뒤에도 위 카드에 남는다(접혀서 체크와 값만 보인다)
+                val focusKeys = rememberSaveable { ArrayList(REQUIRED_KEYS.filter { input.isMissing(it) }) }
+                FocusCard(input, focusKeys, actions)
+                SummaryCard(input, REQUIRED_KEYS - focusKeys.toSet(), actions)
                 MoreSection(input, actions)
             }
             SurveyLayout.LIST_SHEETS -> ListWithSheets(input, actions)
@@ -528,26 +539,118 @@ private fun ValuePill(
     }
 }
 
-/** C-2: 비어 있는 필수 항목을 진한 테두리 카드에 펼쳐 둔다. 고르면 이 카드에서 빠지고 요약 카드로 간다 */
+/**
+ * C-2: 처음 열었을 때 비어 있던 필수 항목을 맨 위 진한 테두리 카드에 펼쳐 둔다.
+ * 다 고르면 고른 칩을 잠깐 보인 뒤 카드가 줄어들어 체크와 고른 값만 있는 한 줄이 된다(테두리도 보통 굵기로).
+ * 접힌 줄을 누르면 다시 펼치고, 값을 바꾸면 같은 방식으로 다시 접힌다
+ */
 @Composable
-private fun EmptyCard(
+private fun FocusCard(
     input: AiSurveyInput,
     keys: List<SurveyKey>,
     actions: AiRoutineSurveyActions,
 ) {
+    if (keys.isEmpty()) return
     val colors = GTheme.colors
+    val answered = keys.none { input.isMissing(it) }
+    val values = keys.map { keyValue(it, input) }
+    var expanded by rememberSaveable { mutableStateOf(!answered) }
+    // 펼친 뒤 같은 값을 다시 골라도 접히도록 고른 횟수를 함께 본다
+    var picks by rememberSaveable { mutableIntStateOf(0) }
+    val counting =
+        actions.copy(
+            onGoalSelected = {
+                actions.onGoalSelected(it)
+                picks++
+            },
+            onExperienceSelected = {
+                actions.onExperienceSelected(it)
+                picks++
+            },
+        )
+    LaunchedEffect(values, picks) {
+        if (keys.none { input.isMissing(it) }) {
+            delay(FOCUS_COLLAPSE_DELAY_MS)
+            expanded = false
+        } else {
+            expanded = true
+        }
+    }
+    val shape = RoundedCornerShape(FOCUS_CARD_RADIUS)
+    val borderWidth by animateDpAsState(if (expanded) 2.dp else 1.dp, tween(FOCUS_ANIMATION_MS), label = "focusBorderWidth")
+    val borderColor by animateColorAsState(if (expanded) colors.ink else colors.line, tween(FOCUS_ANIMATION_MS), label = "focusBorderColor")
+    // 내용은 바로 바꾸고 카드 높이만 줄이거나 늘린다. 접고 펴는 줄을 서로 겹쳐 그리면 누른 자국이 남아 카드가 회색으로 덮였다
     Column(
         Modifier
             .fillMaxWidth()
             .recCard()
-            .border(2.dp, colors.ink, RoundedCornerShape(EMPTY_CARD_RADIUS))
-            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+            .border(borderWidth, borderColor, shape)
+            .animateContentSize(tween(FOCUS_ANIMATION_MS, easing = FastOutSlowInEasing)),
     ) {
-        keys.forEach { key ->
-            Question(keyTitle(key), required = true)
-            KeyChips(key, input, actions)
+        if (expanded) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                keys.forEach { key ->
+                    Question(keyTitle(key), required = true)
+                    KeyChips(key, input, counting)
+                }
+            }
+        } else {
+            DoneRow(
+                title = keys.map { keyTitle(it) }.joinToString(" · "),
+                value = values.joinToString(" · "),
+                onClick = { expanded = true },
+            )
         }
+    }
+}
+
+/** 접힌 강조 카드: 파란 원 안의 흰 체크(20), 항목 이름(700), 오른쪽 고른 값과 아래 꺾쇠 */
+@Composable
+private fun DoneRow(
+    title: String,
+    value: String,
+    onClick: () -> Unit,
+) {
+    val colors = GTheme.colors
+    val state = stringResource(R.string.w_rec_collapsed)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 14.dp)
+            .semantics(mergeDescendants = true) { stateDescription = state },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 접히면서 체크가 작게 시작해 살짝 튀며 커진다
+        val pop = remember { Animatable(CHECK_POP_START) }
+        LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy)) }
+        Box(
+            Modifier
+                .size(20.dp)
+                .graphicsLayer {
+                    scaleX = pop.value
+                    scaleY = pop.value
+                }.background(colors.primary, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            GIcon("check", null, tint = colors.surface, size = 12.dp)
+        }
+        GText(title, style = GTheme.typography.body.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+        GText(
+            value,
+            Modifier.weight(1f),
+            style = GTheme.typography.body.copy(fontWeight = FontWeight.Bold),
+            color = colors.primaryInk,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        GIcon("chev", null, Modifier.rotate(90f), tint = colors.disabled, size = 13.dp)
     }
 }
 
@@ -855,7 +958,10 @@ private val AiSurveyInput.optionalCount: Int
 private val REQUIRED_KEYS = SurveyKey.entries.toList()
 private val PREFILLED_KEYS = listOf(SurveyKey.TIMES, SurveyKey.STYLE, SurveyKey.GOAL, SurveyKey.SESSION)
 private val OPTIONAL_KEYS = OptionalKey.entries.toList()
-private val EMPTY_CARD_RADIUS = 18.dp
+private val FOCUS_CARD_RADIUS = 18.dp
+private const val FOCUS_COLLAPSE_DELAY_MS = 350L
+private const val FOCUS_ANIMATION_MS = 300
+private const val CHECK_POP_START = 0.3f
 
 /** 단추 위 한 줄. 막힌 이유가 있으면 그것을, 없으면 받으면 횟수가 1번 준다는 것을 적는다 */
 @Composable

@@ -39,6 +39,7 @@ fun AiRoutineSurveyRoute(
     GTheme {
         GAiRoutineSurveyScreen(
             uiState = uiState,
+            layout = SurveyLayout.EMPTY_FIRST,
             actions =
                 AiRoutineSurveyActions(
                     onBack = onBack,

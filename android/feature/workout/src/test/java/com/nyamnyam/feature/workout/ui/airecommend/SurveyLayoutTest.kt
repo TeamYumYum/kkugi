@@ -1,5 +1,9 @@
 package com.nyamnyam.feature.workout.ui.airecommend
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -45,19 +49,37 @@ class SurveyLayoutTest {
         composeRule.onNodeWithText("7회").assertExists()
     }
 
-    /** C-2: 비어 있는 경력은 위 카드에 칩으로 펼치고, 고른 뒤에는 요약 줄로 들어간다 */
+    /** C-2: 비어 있던 경력은 위 강조 카드에서 고르고, 고른 뒤 잠시 있다가 체크와 값만 있는 한 줄로 접힌다. 누르면 다시 펼친다 */
     @Test
-    fun emptyFirstMovesAnsweredIntoSummary() {
-        show(SurveyLayout.EMPTY_FIRST)
-        composeRule.onNodeWithText("처음").assertExists()
+    fun emptyFirstCollapsesAfterPick() {
+        composeRule.setContent {
+            var input by remember { mutableStateOf(AiSurveyInput(timesPerWeek = 3, goal = AiGoal.STRENGTH)) }
+            GTheme {
+                GAiRoutineSurveyScreen(
+                    uiState = AiRoutineSurveyUiState(input = input, remainingCount = 5),
+                    actions = AiRoutineSurveyActions(onExperienceSelected = { input = input.copy(experience = it) }),
+                    layout = SurveyLayout.EMPTY_FIRST,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("6개월~2년").performClick()
+        composeRule.onNodeWithText("2년 이상").assertExists()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithText("2년 이상").assertDoesNotExist()
+        composeRule.onNodeWithText("6개월~2년").assertExists()
+
+        composeRule.onNodeWithText("운동 경력").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithText("2년 이상").assertExists()
     }
 
+    /** C-2: 처음부터 비어 있는 필수 항목이 없으면 강조 카드 없이 요약만 있다 */
     @Test
-    fun emptyFirstAnsweredShowsSummaryRow() {
+    fun emptyFirstWithoutMissingHasNoFocusCard() {
         show(SurveyLayout.EMPTY_FIRST, experience = Experience.NONE)
 
         composeRule.onNodeWithText("2년 이상").assertDoesNotExist()
-        composeRule.onNodeWithText("운동 경력").assertExists()
         composeRule.onNodeWithText("처음").assertExists()
     }
 
