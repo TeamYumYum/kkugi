@@ -10,6 +10,9 @@ from __future__ import annotations
 import io
 import json
 import logging
+import threading
+import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,7 +20,9 @@ import numpy as np
 from PIL import Image, UnidentifiedImageError
 
 from app.model_loader import LoadedModel
-from app.services.vision_preprocess import Preprocess
+from app.services import vision_detect
+from app.services.vision_detect import Detector
+from app.services.vision_preprocess import _ORIENTATION, _TRANSPOSE, Preprocess
 
 logger = logging.getLogger("ai.vision_service")
 
@@ -28,6 +33,18 @@ MAX_CANDIDATES = 3
 MIN_SIDE_PX = 32
 MAX_ASPECT_RATIO = 8.0
 MAX_PIXELS = 50_000_000
+
+# 탐지 경로의 시간 예산(S15P31E101-661). Spring의 vision 읽기 제한은 10초이고 제품 기준도 서버 p95 10초다.
+# 업로드·저장·음식 연결 몫 3초를 남긴다. 크롭을 더 분류하면 마감을 넘을 것 같을 때 남은 상자를 버린다.
+# 마감은 크롭을 더 시작할지 정하는 기준이다. 탐지 자체가 느리거나 폴백 분류가 붙으면 응답은 마감을 넘을 수 있다.
+DEADLINE_SECONDS = 7.0
+INITIAL_CROP_SECONDS = 1.0
+CROP_ESTIMATE_FACTOR = 1.2
+DETECT_DECODE_SIDE = 1536
+_UNDO_TRANSPOSE = {
+    Image.Transpose.ROTATE_90: Image.Transpose.ROTATE_270,
+    Image.Transpose.ROTATE_270: Image.Transpose.ROTATE_90,
+}
 
 
 class ImageDecodeError(ValueError):
@@ -63,6 +80,26 @@ class Candidate:
     confidence: float
 
 
+@dataclass
+class Region:
+    """인식 영역 하나. `box`는 정방향 사진 기준 (x, y, width, height) 0~1이고, 사진 전체 영역이면 없다."""
+
+    box: tuple[float, float, float, float] | None
+    candidates: list[Candidate]
+
+
+@contextmanager
+def _decode_errors():
+    try:
+        yield
+    except ImageDimensionError:
+        raise
+    except Image.DecompressionBombError as exc:
+        raise ImageDimensionError(f"이미지가 너무 큽니다. {MAX_PIXELS // 1_000_000}MP 이하여야 합니다.") from exc
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise ImageDecodeError(str(exc)) from exc
+
+
 class VisionModel:
     """모델 폴더 하나를 연 추론기."""
 
@@ -82,7 +119,10 @@ class VisionModel:
             raise ValueError("classes.json에 같은 음식 이름이 둘 이상 있다")
         if any(s == 0 for s in self.preprocess.std):
             raise ValueError("preprocess.json의 std에 0이 있다")
-        self.session = ort.InferenceSession(str(folder / "model.onnx"), providers=["CPUExecutionProvider"])
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = vision_detect.INTRA_OP_THREADS
+        options.inter_op_num_threads = 1
+        self.session = ort.InferenceSession(str(folder / "model.onnx"), sess_options=options, providers=["CPUExecutionProvider"])
         self.input_name = self.session.get_inputs()[0].name
         out_shape = self.session.get_outputs()[0].shape  # 예: [None, 400] 또는 ['batch', 400]
         n_out = out_shape[-1] if out_shape and isinstance(out_shape[-1], int) else None
@@ -90,16 +130,16 @@ class VisionModel:
             raise ValueError(f"모델 출력 {n_out}개와 classes.json {len(self.classes)}개가 다르다")
 
     def predict(self, image_bytes: bytes, top_k: int = MAX_CANDIDATES) -> list[Candidate]:
-        try:
-            with Image.open(io.BytesIO(image_bytes)) as im:
-                check_dimensions(*im.size)  # 디코드(resize) 전에 치수부터 거른다
-                x = self.preprocess(im)
-        except ImageDimensionError:
-            raise
-        except Image.DecompressionBombError as exc:
-            raise ImageDimensionError(f"이미지가 너무 큽니다. {MAX_PIXELS // 1_000_000}MP 이하여야 합니다.") from exc
-        except (UnidentifiedImageError, OSError, ValueError) as exc:
-            raise ImageDecodeError(str(exc)) from exc
+        with _decode_errors(), Image.open(io.BytesIO(image_bytes)) as im:
+            check_dimensions(*im.size)  # 디코드(resize) 전에 치수부터 거른다
+            x = self.preprocess(im)
+        return self._rank(x, top_k)
+
+    def classify(self, im: Image.Image, top_k: int = MAX_CANDIDATES) -> list[Candidate]:
+        """이미 연 사진이나 크롭을 분류한다."""
+        return self._rank(self.preprocess(im), top_k)
+
+    def _rank(self, x: np.ndarray, top_k: int) -> list[Candidate]:
         logits = self.session.run(None, {self.input_name: x})[0][0].astype(np.float64)
         logits -= logits.max()
         proba = np.exp(logits)
@@ -174,3 +214,126 @@ def predict(image_bytes: bytes, top_k: int) -> list[Candidate]:
     if _vision is None:
         raise RuntimeError(not_ready_reason())
     return _vision.predict(image_bytes, top_k)
+
+
+_detector_model: LoadedModel | None = None
+_detector: Detector | None = None
+# 탐지 경로는 2 vCPU에서 수 초를 쓴다. 둘이 겹치면 둘 다 Spring의 읽기 제한을 넘으므로 한 번에 하나만 돌린다.
+_detect_lock = threading.Lock()
+_clock = time.monotonic
+
+
+def set_detector(model: LoadedModel | None) -> None:
+    """기동 시 호출. 탐지 모델이 없거나 깨져도 분류는 그대로 서빙한다."""
+    global _detector_model, _detector
+    _detector_model, _detector = model, None
+    if model is None:
+        return
+    folder = next(
+        (d for d in _candidate_dirs(Path(model.path)) if all((d / f).exists() for f in vision_detect.ARTIFACT_FILES)), None
+    )
+    if folder is None:
+        logger.warning("%s: 탐지 모델 아티팩트가 불완전하다. 탐지를 끈다.", model.path)
+        return
+    try:
+        _detector = Detector(folder)
+        logger.info("탐지 모델 준비: %s v%s, 임계 %.2f, 상한 %d", model.name, model.version, _detector.config.threshold,
+                    _detector.config.max_boxes)
+    except Exception:  # noqa: BLE001 - 깨진 탐지 모델이 서버 기동을 막지 않게 한다
+        logger.exception("탐지 모델 로드 실패. 탐지를 끈다.")
+
+
+def current_detector() -> LoadedModel | None:
+    return _detector_model
+
+
+def detector_ready() -> bool:
+    return _detector is not None
+
+
+def _open_upright(image_bytes: bytes) -> tuple[Image.Image, Image.Transpose | None]:
+    """정방향 RGB 사진과, 크롭을 분류기가 보는 방향으로 되돌릴 변환(필요 없으면 None)."""
+    assert _vision is not None
+    with _decode_errors(), Image.open(io.BytesIO(image_bytes)) as im:
+        check_dimensions(*im.size)
+        transpose = _TRANSPOSE.get(im.getexif().get(_ORIENTATION, 1))
+        # draft는 두 변이 모두 요청 크기 이상으로 남는 축소만 고른다. 긴 변 기준으로 맞춘 크기를 요청해야 12MP 사진이 줄어든다
+        scale = DETECT_DECODE_SIDE / max(im.size)
+        im.draft("RGB", (max(1, int(im.width * scale)), max(1, int(im.height * scale))))
+        decoded = im.convert("RGB")
+    # EXIF를 떼어 낸 새 사진으로 옮긴다. 방향 값이 남으면 크롭을 받은 분류기 전처리가 한 번 더 돌린다
+    upright = Image.new("RGB", decoded.size)
+    upright.paste(decoded)
+    if transpose is None:
+        return upright, None
+    upright = upright.transpose(transpose)
+    # 분류기가 EXIF를 적용하지 않고 학습됐으면 크롭도 원본 방향으로 넣어야 사진 전체 분류와 같은 방향이 된다
+    undo = None if _vision.preprocess.exif_transpose else _UNDO_TRANSPOSE.get(transpose, transpose)
+    return upright, undo
+
+
+def _detected_regions(image_bytes: bytes, top_k: int, started: float) -> tuple[list[Region], dict]:
+    assert _vision is not None and _detector is not None
+    t0 = _clock()
+    upright, undo = _open_upright(image_bytes)
+    dets = _detector.detect(upright)
+    # detect_ms에는 사진 디코드가 들어 있다
+    stats = {"boxes": len(dets), "detect_ms": round((_clock() - t0) * 1000), "classify_ms": 0, "fallback": None}
+    if len(dets) <= 1:  # 음식 하나짜리 사진은 지금처럼 사진 전체를 분류한다
+        stats["fallback"] = "boxes_le_1"
+        return [], stats
+    regions: list[Region] = []
+    slowest = 0.0
+    for det in dets:
+        estimate = max(INITIAL_CROP_SECONDS, slowest * CROP_ESTIMATE_FACTOR)
+        if _clock() - started + estimate > DEADLINE_SECONDS:
+            stats["fallback"] = "deadline"
+            break
+        t1 = _clock()
+        try:
+            crop = upright.crop(vision_detect.crop_rect(det, upright.size, _detector.config.crop_margin))
+            if undo is not None:
+                crop = crop.transpose(undo)
+            candidates = _vision.classify(crop, top_k)
+        except Exception:  # noqa: BLE001 - 크롭 하나의 실패로 다른 영역을 버리지 않는다
+            logger.warning("크롭 분류 실패. 그 영역만 뺀다.", exc_info=True)
+            continue
+        finally:
+            slowest = max(slowest, _clock() - t1)
+        regions.append(Region(vision_detect.normalized_box(det, upright.size), candidates))
+    stats["classify_ms"] = round((_clock() - t0) * 1000) - stats["detect_ms"]
+    if len(regions) < 2:  # 마감이나 크롭 실패로 하나만 남으면 상자 하나짜리 결과가 된다. 그때도 사진 전체를 분류한다
+        stats["fallback"] = stats["fallback"] or "crops_failed"
+        return [], stats
+    return regions, stats
+
+
+def recognize(image_bytes: bytes, top_k: int, detect: bool) -> list[Region]:
+    """영역 목록을 돌려준다. 탐지를 쓰지 않았거나 쓸 수 없으면 사진 전체 영역 하나다."""
+    if _vision is None:
+        raise RuntimeError(not_ready_reason())
+    started = _clock()
+    regions: list[Region] = []
+    stats: dict = {"boxes": 0, "detect_ms": 0, "classify_ms": 0, "fallback": None}
+    if detect and _detector is not None:
+        if _detect_lock.acquire(blocking=False):
+            try:
+                regions, stats = _detected_regions(image_bytes, top_k, started)
+            except (ImageDimensionError, ImageDecodeError):
+                raise
+            except Exception:  # noqa: BLE001 - 탐지 실패는 사진 전체 분류로 받아 낸다
+                logger.exception("탐지 실패. 사진 전체 영역으로 폴백한다.")
+                stats["fallback"] = "detector_error"
+            finally:
+                _detect_lock.release()
+        else:
+            stats["fallback"] = "busy"
+    elif detect:
+        stats["fallback"] = "no_detector"
+    if not regions:
+        regions = [Region(None, _vision.predict(image_bytes, top_k))]
+    if detect:
+        # 운영 지연을 로그로 확인한다. 사진과 음식 이름은 남기지 않는다
+        logger.info("vision detect boxes=%d regions=%d detect_ms=%d classify_ms=%d total_ms=%d fallback=%s", stats["boxes"],
+                    len(regions), stats["detect_ms"], stats["classify_ms"], round((_clock() - started) * 1000), stats["fallback"])
+    return regions

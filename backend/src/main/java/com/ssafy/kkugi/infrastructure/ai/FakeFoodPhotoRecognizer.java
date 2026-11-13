@@ -1,6 +1,7 @@
 package com.ssafy.kkugi.infrastructure.ai;
 
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer;
+import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognition;
 import com.ssafy.kkugi.domain.meal.model.PhotoFormat;
 import com.ssafy.kkugi.domain.meal.model.RecognitionFailure;
 import com.ssafy.kkugi.global.properties.FakeVisionProperties;
@@ -33,11 +34,14 @@ public class FakeFoodPhotoRecognizer implements FoodPhotoRecognizer {
     /** 후보 음식 이름 상한. 사진 인식 후보가 받는 이름 길이({@code MealItem.NAME_MAX_LENGTH})와 같다. */
     static final int MAX_NAME_LENGTH = 50;
 
+    static final int MAX_REGIONS = MealPhotoRecognition.MAX_REGIONS;
+
     private final FakeVisionProperties properties;
 
     public FakeFoodPhotoRecognizer(FakeVisionProperties properties) {
         if (properties.mode() == FakeVisionProperties.Mode.RECOGNIZED) {
             validateFoods(properties.foods());
+            validateRegions(properties.regions());
         }
         this.properties = properties;
         log.warn(
@@ -57,15 +61,45 @@ public class FakeFoodPhotoRecognizer implements FoodPhotoRecognizer {
     }
 
     private Recognized recognized() {
+        if (properties.regions() == 1) {
+            return new Recognized(
+                    MODEL_NAME,
+                    MODEL_VERSION,
+                    null,
+                    List.of(RecognizedRegion.wholePhoto(foodsFrom(0))));
+        }
+        List<RecognizedRegion> regions = new ArrayList<>();
+        for (int i = 0; i < properties.regions(); i++) {
+            regions.add(new RecognizedRegion(i + 1, boxOf(i), foodsFrom(i)));
+        }
+        return new Recognized(MODEL_NAME, MODEL_VERSION, null, regions);
+    }
+
+    /** 영역마다 같은 음식 목록을 {@code shift}칸 돌려 서로 다른 후보를 만든다. */
+    private List<RecognizedFood> foodsFrom(int shift) {
+        List<String> names = properties.foods();
         List<RecognizedFood> foods = new ArrayList<>();
-        for (int i = 0; i < properties.foods().size(); i++) {
+        for (int i = 0; i < names.size(); i++) {
             int rank = i + 1;
             foods.add(
                     new RecognizedFood(
-                            rank, "fake-" + rank, properties.foods().get(i), CONFIDENCES.get(i)));
+                            rank,
+                            "fake-" + rank,
+                            names.get((i + shift) % names.size()),
+                            CONFIDENCES.get(i)));
         }
-        return new Recognized(
-                MODEL_NAME, MODEL_VERSION, null, List.of(RecognizedRegion.wholePhoto(foods)));
+        return foods;
+    }
+
+    /** 3열 격자에 겹치지 않게 놓은 상자. */
+    private static Box boxOf(int index) {
+        BigDecimal x =
+                new BigDecimal("0.05")
+                        .add(new BigDecimal("0.3").multiply(BigDecimal.valueOf(index % 3)));
+        BigDecimal y =
+                new BigDecimal("0.05")
+                        .add(new BigDecimal("0.45").multiply(BigDecimal.valueOf(index / 3)));
+        return new Box(x, y, new BigDecimal("0.25"), new BigDecimal("0.4"));
     }
 
     private void waitDelay() {
@@ -76,6 +110,13 @@ public class FakeFoodPhotoRecognizer implements FoodPhotoRecognizer {
             Thread.sleep(properties.delay());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    private static void validateRegions(int regions) {
+        if (regions < 1 || regions > MAX_REGIONS) {
+            throw new IllegalArgumentException(
+                    "kkugi.ai.vision.fake.regions는 1~" + MAX_REGIONS + "이어야 한다: " + regions);
         }
     }
 

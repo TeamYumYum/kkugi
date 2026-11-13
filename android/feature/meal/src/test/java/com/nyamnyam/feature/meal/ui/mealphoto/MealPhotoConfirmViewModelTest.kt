@@ -8,6 +8,7 @@ import com.nyamnyam.feature.meal.data.MealSaveItem
 import com.nyamnyam.feature.meal.data.MealSaveRepository
 import com.nyamnyam.feature.meal.data.RecognizedFood
 import com.nyamnyam.feature.meal.data.RecognizedRegion
+import com.nyamnyam.feature.meal.data.RegionBox
 import com.nyamnyam.feature.meal.data.SavedMeal
 import com.nyamnyam.feature.meal.data.model.Food
 import com.nyamnyam.feature.meal.data.model.Nutrition
@@ -662,6 +663,123 @@ class MealPhotoConfirmViewModelTest {
             assertTrue(viewModel.isTimeValid("12:30"))
             assertFalse(viewModel.isTimeValid("12:31"))
             assertFalse(viewModel.isTimeValid("1230"))
+        }
+
+    private val gimbapFood = RecognizedFood(rank = 1, foodId = 7, name = "김밥", grams = 200, nutrition = zero, nutritionPer100g = zero)
+
+    private fun boxed(
+        no: Int,
+        food: RecognizedFood,
+        alternative: RecognizedFood? = null,
+    ) = RecognizedRegion(no, listOfNotNull(food, alternative), RegionBox(0.1f * no, 0.2f, 0.2f, 0.3f))
+
+    private val threeBoxed =
+        MealPhotoRecognition(
+            recognitionId = 61,
+            recognized = true,
+            regions = listOf(boxed(1, rice), boxed(2, stew, tofuStew), boxed(3, gimbapFood)),
+        )
+
+    // S15P31E101-661 T33. 상자를 누르면 확인 화면이 그 키의 음식 시트를 연다. 상자의 키가 그 영역의 행과 후보로 이어지는지 본다
+    @Test
+    fun boxTapOpensCandidateSheetForRegion() =
+        viewModelTest { viewModel, _, _ ->
+            viewModel.start(threeBoxed)
+            val second = viewModel.uiState.value.detections[1]
+
+            val state = viewModel.uiState.value
+            val food = state.foods.single { it.key == second.key }
+            assertEquals(2, state.regionOf(food)?.regionNo)
+            assertEquals(listOf("돼지고기김치찌개", "순두부찌개"), state.candidatesOf(food).map { it.name })
+            assertEquals("고른 상자는 시트를 여는 화면이 정한다", listOf(false, false, false), state.detections.map { it.active })
+        }
+
+    // S15P31E101-661 T34
+    @Test
+    fun removingRowRemovesItsBox() =
+        viewModelTest { viewModel, repository, _ ->
+            viewModel.start(threeBoxed)
+            val second = viewModel.uiState.value.foods[1]
+
+            viewModel.onFoodRemoved(second.key)
+
+            val state = viewModel.uiState.value
+            assertEquals(2, state.foods.size)
+            assertEquals(listOf("쌀밥", "김밥"), state.detections.map { it.label })
+            assertEquals("번호는 남은 행 차례로 당겨진다", listOf(1, 2), state.detections.map { it.number })
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(
+                listOf(1, 3),
+                repository.inputs
+                    .single()
+                    .items
+                    .map { it.candidateRegionNo },
+            )
+        }
+
+    // S15P31E101-661 T34. 음식 시트에서 다른 후보로 바꾼 영역도 시트의 `빼기`로 빼면 행과 상자가 함께 빠진다
+    @Test
+    fun removeFromSheetRemovesRegion() =
+        viewModelTest { viewModel, repository, _ ->
+            viewModel.start(threeBoxed)
+            val key =
+                viewModel.uiState.value.foods[1]
+                    .key
+            viewModel.onFoodConfirmed(key, MealFoodChoice(rank = 2, grams = 400))
+            assertEquals(
+                "순두부찌개",
+                viewModel.uiState.value.detections[1]
+                    .label,
+            )
+
+            viewModel.onFoodRemoved(key)
+
+            val state = viewModel.uiState.value
+            assertEquals(2, state.foods.size)
+            assertEquals(2, state.detections.size)
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(
+                listOf(1, 3),
+                repository.inputs
+                    .single()
+                    .items
+                    .map { it.candidateRegionNo },
+            )
+        }
+
+    // S15P31E101-661 T35a
+    @Test
+    fun addingFoodAlongsideBoxedRegionsSavesIt() =
+        viewModelTest { viewModel, repository, _ ->
+            viewModel.start(threeBoxed)
+
+            viewModel.onSearchOpened()
+            viewModel.onFoodAdded(brownRice)
+
+            assertEquals("상자 셋은 그대로다", 3, viewModel.uiState.value.detections.size)
+            viewModel.save()
+            advanceUntilIdle()
+            val added =
+                repository.inputs
+                    .single()
+                    .items
+                    .last()
+            assertEquals(MealSaveItem(foodId = 55, grams = 100), added)
+            assertNull(added.candidateRegionNo)
+            assertNull(added.candidateRank)
+        }
+
+    @Test
+    fun regionWithoutBoxHasNoDetection() =
+        viewModelTest { viewModel, _, _ ->
+            viewModel.start(recognized)
+
+            assertTrue(
+                viewModel.uiState.value.detections
+                    .isEmpty(),
+            )
         }
 
     private fun Nutrition.toMeal() = MealNutrition(kcal, carbohydrateG, proteinG, fatG)

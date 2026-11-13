@@ -1,0 +1,39 @@
+{
+  "schema": "detection-serving-criteria-g1-v1",
+  "jira": "S15P31E101-661",
+  "note": "탐지 크롭을 분류했을 때의 정확도 게이트다. 측정 전에 커밋으로 고정한다. 미달이면 탐지 모델을 승격하지 않는다. 이 기준에는 예외를 두지 않는다(오케스트레이터 지시 2026-11-14).",
+  "written_at": "2026-11-14",
+  "detector": {
+    "model": "OWL-ViT base patch32 fp32 ONNX, 768 입력, 질의 Q1",
+    "model_sha256": "5cb203aee328e3597c79cd44db90b6f22713697430474ffe2be70bd003f060e0",
+    "threshold": 0.10,
+    "postprocess": "P3",
+    "max_boxes": 5,
+    "also_measured": "P0 (같은 모델·임계값·상한). 2026-11-14 오케스트레이터 지시로 더했다. 후처리가 P0과 P3 중 무엇으로 결정되어도 쓸 수 있게 둘 다 잰다. P3은 이 추가 전에 이미 쟀고(results/g1.json), P0은 이 커밋 뒤에 잰다(results/g1-p0.json). 두 구성에 아래 기준을 똑같이 쓰고, 결과를 보고 기준을 바꾸지 않는다. 여백은 구성마다 margin_choice 규칙으로 고른다"
+  },
+  "classifier": {
+    "name": "nyamnyam-vision v2 (Production, G3 INT8)",
+    "model_sha256": "81ae6aa6395f859b",
+    "model_sha256_note": "앞 16자다. classes.json 9b559d26692e3612, preprocess.json d0df399e5ae124af",
+    "preprocess": "ai/app/services/vision_preprocess.py의 Preprocess를 그대로 쓴다"
+  },
+  "data": {
+    "sample": "v2 val seed 662 표본 600장(ml/evaluation/detection_serving/sample_val2.py). work1024 사진과 정답 food 상자·코드",
+    "subset": "탐지 구성의 상자(상한 적용 뒤) 중 정답을 덮는 상자가 있는 사진만 쓴다. 덮는다는 것은 정답과 IoU 0.5 이상이거나, 정답 면적의 0.8 이상을 포함하면서 면적이 정답의 4배 이하인 것이다(criteria-v2의 M1 정의). 정답 코드가 classes.json에 없는 사진은 빼고 수를 보고한다",
+    "box_choice": "덮는 상자가 여럿이면 탐지 점수가 가장 높은 상자를 쓴다",
+    "limit": "표본이 음식 하나짜리 사진이다. 상차림의 작은 반찬 크롭은 이 게이트로 재지 못한다"
+  },
+  "measure": {
+    "a_whole": "같은 부분집합의 사진 전체를 분류한 top-1·top-3(지금 서빙 동작)",
+    "b_crop": "고른 상자의 크롭을 분류한 top-1·top-3",
+    "margins": [0.0, 0.05, 0.10],
+    "margin_note": "플랜 초안은 0과 +5%였다. 측정 전에 +10%를 더했다. 분류기 preprocess.json의 training_crop.margin이 0.1이기 때문이다. 여백은 상자의 너비·높이에 대한 비율이고 사진 밖은 자른다",
+    "margin_choice": "크롭 top-3가 가장 높은 여백을 쓴다. 같으면 작은 여백을 쓴다. 고른 여백을 detector.json의 crop_margin에 적는다"
+  },
+  "pass": {
+    "top3": "고른 여백의 크롭 top-3 >= 사진 전체 top-3 - 0.030",
+    "top1": "고른 여백의 크롭 top-1 >= 사진 전체 top-1 - 0.050",
+    "both_required": true
+  },
+  "if_fail": "탐지 모델을 등록·승격하지 않고 수치를 보고한다"
+}

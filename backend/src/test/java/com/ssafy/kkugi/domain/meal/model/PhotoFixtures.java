@@ -113,7 +113,11 @@ public final class PhotoFixtures {
     /**
      * 후보마다 서로 다른 음식인 사진 인식. 후보 순위 n을 영역 n의 순위 1 후보로 둔다. 기존 데이터 이전(S15P31E101-660 플랜 Q4 안 B)과 같은
      * 모양이라, 음식 여러 개를 담은 사진 식사를 만드는 테스트가 쓴다. 그 항목은 {@code fromCandidate(n, 1)}로 만든다.
+     *
+     * <p>이전된 행은 상자 없는 영역이 여러 개이다. 인식 결과로는 더는 받지 않는 모양이므로(S15P31E101-661), 첫 영역만 {@code recognized}로
+     * 만들고 나머지 후보 행은 이전 데이터처럼 그대로 붙인다.
      */
+    @SuppressWarnings("unchecked")
     public static MealPhotoRecognition separateFoods(
             long memberId,
             MealPhoto photo,
@@ -126,7 +130,13 @@ public final class PhotoFixtures {
             ReflectionTestUtils.setField(top, "rank", 1);
             regions.add(new RecognitionRegion(regionNo, null, List.of(top)));
         }
-        return MealPhotoRecognition.recognized(memberId, photo, model, regions);
+        MealPhotoRecognition recognition =
+                MealPhotoRecognition.recognized(memberId, photo, model, regions.subList(0, 1));
+        List<RecognitionCandidate> rows =
+                (List<RecognitionCandidate>)
+                        ReflectionTestUtils.getField(recognition, "candidates");
+        regions.stream().skip(1).forEach(region -> rows.addAll(region.candidates()));
+        return recognition;
     }
 
     private static void pngChunk(ByteBuffer b, String type, byte[] data) {

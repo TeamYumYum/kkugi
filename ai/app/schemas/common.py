@@ -19,6 +19,7 @@ class HealthResponse(BaseModel):
     service: str
     claude_mode: Literal["mock", "live"]
     vision_model: VisionModelStatus
+    vision_detector: VisionModelStatus = Field(description="음식 상자 탐지 모델. 없어도 /ai/vision은 사진 전체를 분류한다")
 
 
 class ErrorResponse(BaseModel):

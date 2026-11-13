@@ -1,27 +1,39 @@
 package com.nyamnyam.feature.meal.ui.mealphoto
 
+import android.graphics.Bitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.percentOffset
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.data.FakeFoodSearchRepository
 import com.nyamnyam.feature.meal.data.MealPhotoRecognition
 import com.nyamnyam.feature.meal.data.MealSaveItem
 import com.nyamnyam.feature.meal.data.RecognizedFood
 import com.nyamnyam.feature.meal.data.RecognizedRegion
+import com.nyamnyam.feature.meal.data.RegionBox
 import com.nyamnyam.feature.meal.data.model.Nutrition
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchViewModel
 import com.nyamnyam.feature.meal.ui.mealedit.TestClock
+import com.nyamnyam.feature.meal.ui.mealentry.PHOTO_BOX_BADGE_TAG
+import com.nyamnyam.feature.meal.ui.mealentry.PHOTO_BOX_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -58,12 +70,13 @@ class MealPhotoConfirmScreenTest {
     private fun setContent(
         recognition: MealPhotoRecognition,
         source: MealPhotoSource = MealPhotoSource.CAMERA,
+        preview: Bitmap? = null,
     ) {
         composeRule.setContent {
             GTheme {
                 GMealPhotoConfirmContent(
                     recognition = recognition,
-                    preview = null,
+                    preview = preview,
                     onBack = { calls += "back" },
                     onSaved = { calls += "saved" },
                     viewModel = viewModel,
@@ -164,6 +177,116 @@ class MealPhotoConfirmScreenTest {
             listOf(MealSaveItem(foodId = 88, grams = 400, candidateRegionNo = 1, candidateRank = 2)),
             saveRepository.inputs.single().items,
         )
+    }
+
+    private val zeroNutrition = Nutrition(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)
+    private val photo = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
+
+    private fun food(
+        rank: Int,
+        name: String,
+    ) = RecognizedFood(
+        rank = rank,
+        foodId = 100L + rank,
+        name = name,
+        grams = 100,
+        nutrition = zeroNutrition,
+        nutritionPer100g = zeroNutrition,
+    )
+
+    private val boxedRecognition =
+        MealPhotoRecognition(
+            recognitionId = 71,
+            recognized = true,
+            regions =
+                listOf(
+                    RecognizedRegion(1, listOf(food(1, "공깃밥")), RegionBox(0.05f, 0.1f, 0.3f, 0.4f)),
+                    RecognizedRegion(2, listOf(food(1, "김치찌개"), food(2, "된장찌개")), RegionBox(0.5f, 0.1f, 0.4f, 0.4f)),
+                    RecognizedRegion(3, listOf(food(1, "계란말이")), RegionBox(0.1f, 0.6f, 0.3f, 0.3f)),
+                ),
+        )
+
+    // S15P31E101-661 T35
+    @Test
+    fun boxlessRecognitionLooksAsBefore() {
+        setContent(MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice)))), preview = photo)
+
+        composeRule.onNodeWithContentDescription("식사 사진").assertIsDisplayed()
+        composeRule.onAllNodesWithTag(PHOTO_BOX_TAG).assertCountEquals(0)
+        composeRule.onAllNodesWithTag(PHOTO_BOX_BADGE_TAG, useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("1", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    // S15P31E101-661 T36
+    @Test
+    fun boxesHaveNumberBadgesAndDescriptions() {
+        setContent(boxedRecognition, preview = photo)
+
+        composeRule.onAllNodesWithTag(PHOTO_BOX_TAG).assertCountEquals(3)
+        composeRule.onAllNodesWithTag(PHOTO_BOX_BADGE_TAG, useUnmergedTree = true).assertCountEquals(3)
+        listOf("1번 음식, 공깃밥", "2번 음식, 김치찌개", "3번 음식, 계란말이").forEach {
+            composeRule.onNodeWithContentDescription(it).assertExists()
+        }
+        // 상자 배지와 음식 행 배지에 같은 번호가 하나씩 있다
+        listOf("1", "2", "3").forEach { composeRule.onAllNodesWithText(it, useUnmergedTree = true).assertCountEquals(2) }
+    }
+
+    // S15P31E101-661 T33
+    @Test
+    fun tappingPhotoInsideBoxOpensThatRegionsCandidateSheet() {
+        setContent(boxedRecognition, preview = photo)
+
+        composeRule.onNodeWithContentDescription("식사 사진").performTouchInput { click(percentOffset(0.7f, 0.3f)) }
+        composeRule.waitForIdle()
+
+        // 그 영역 행을 누른 것과 같은 음식 시트가 그 영역의 후보와 함께 열리고, 그 상자만 고른 상태다
+        composeRule.onNodeWithText("다른 음식 검색").assertExists()
+        composeRule.onNode(hasText("된장찌개") and isSelectable()).assertExists()
+        composeRule.onNodeWithContentDescription("2번 음식, 김치찌개").assertIsSelected()
+        composeRule.onNodeWithContentDescription("1번 음식, 공깃밥").assertIsNotSelected()
+    }
+
+    // S15P31E101-661 T33. 화면 읽기 도구가 누르는 동작도 같은 행으로 이어진다
+    @Test
+    fun boxSemanticClickOpensCandidateSheet() {
+        setContent(boxedRecognition, preview = photo)
+
+        composeRule.onNodeWithContentDescription("2번 음식, 김치찌개").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("다른 음식 검색").assertExists()
+        composeRule.onNode(hasText("된장찌개") and isSelectable()).assertExists()
+    }
+
+    // S15P31E101-661 T34
+    @Test
+    fun removeFromCandidateSheetRemovesRowAndBox() {
+        setContent(boxedRecognition, preview = photo)
+        composeRule.onNodeWithContentDescription("2번 음식, 김치찌개").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("빼기").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithTag(PHOTO_BOX_TAG).assertCountEquals(2)
+        composeRule.onAllNodesWithContentDescription("2번 음식, 계란말이").assertCountEquals(1)
+        assertEquals(
+            listOf("공깃밥", "계란말이"),
+            viewModel.uiState.value.foods
+                .map { it.name },
+        )
+    }
+
+    // S15P31E101-661 T35a
+    @Test
+    fun findFoodIsAvailableWithBoxes() {
+        setContent(boxedRecognition, preview = photo)
+
+        composeRule.onNodeWithText("다른 음식 찾기").performClick()
+
+        assertTrue(viewModel.uiState.value.isSearching)
+        assertEquals(null, viewModel.uiState.value.replacingKey)
+        composeRule.onNodeWithText("다른 음식 찾기").assertExists()
     }
 
     @Test

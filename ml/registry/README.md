@@ -38,6 +38,37 @@ python ml/registry/register.py --run-dir <INT8 폴더> --gate-json gate.json \
     --evidence manifest.json --evidence gate.json
 ```
 
+### 탐지 모델 등록 (`--kind detector`, S15P31E101-661)
+
+음식 상자 탐지 모델은 이름 `nyamnyam-vision-detector`로 따로 등록한다. 분류 모델과 버전·승격·되돌리기가 서로 영향을 주지 않는다.
+
+```bash
+python ml/registry/register.py --kind detector --run-dir <model.onnx·detector.json 폴더> \
+    --score-v1 ml/evaluation/detection_serving/results/score-v1-fp32.json \
+    --g1 ml/evaluation/detection_serving/results/g1.json \
+    --exceptions ml/evaluation/detection_serving/exceptions.json
+```
+
+- 게이트 입력 셋이 모두 있어야 한다. 하나라도 없거나 미달이면 종료 코드 1이고 MLflow에 손대지 않는다.
+  - 1차 기준 C2·C3: `score-v1`에서 fp32·임계 0.10·P0·`detector.json`의 상한 행이 재현율 0.85 이상, 과검출 평균 1.0 이하, 3개 이상 10% 이하다.
+  - G1: 크롭 분류 게이트가 통과했고, 잰 모델 SHA와 `detector.json`이 올릴 파일과 같다. `crop_margin`은 G1이 고른 값이어야 한다.
+  - 예외 기록: 필요한 예외는 측정값이 정한다. `C4`는 늘 필요하다. G1 결과의 IoU 재현율이 0.85 미만이면 `C2-serving`, 상자 2개 이상 비율이 10%를 넘으면 `M2`가 필요하다. 필요한 항목마다 승인자(`approved_by`)가 적혀 있어야 한다. 기록에서 항목을 지워도 통과하지 못한다.
+  - 탐지 모델 이름은 `--kind detector`로만 등록한다. `--run-id`나 분류 경로로는 등록할 수 없고, 탐지 모델을 분류 모델 이름으로도 올릴 수 없다.
+- 세 파일은 run의 `evidence/`에 올라간다. 버전은 Staging으로 등록된다.
+- 승격은 관리자 웹 화면이 아니라 아래 스크립트로 한다(관리자 화면은 분류 모델만 다룬다. `docs/requirements/admin-ml.md` Q-ADMIN-12).
+  승격할 때 `approved_by`·`approved_at`·`approved_via=script` 태그를 남긴다.
+- 탐지 끄기: 탐지 모델 버전을 Archived로 내리고 ai를 재기동한다. ai는 레지스트리에 Production 버전이 없으면 탐지 캐시를 지우고 사진 전체를 분류한다.
+  레지스트리 장애 중이면 ai의 `VISION_DETECTOR_ENABLED=false`나 backend의 `AI_VISION_DETECT_ENABLED=false`로 끈다.
+- Staging 확인용 ai는 `VISION_DETECTOR_STAGE=Staging`으로 띄운다. 탐지 캐시는 stage가 같을 때만 쓰이므로 운영 캐시와 섞여도 다른 stage의 모델이 뜨지 않는다.
+
+```python
+from mlflow import MlflowClient
+c = MlflowClient()
+c.transition_model_version_stage("nyamnyam-vision-detector", "<버전>", "Production", archive_existing_versions=True)
+for k, v in {"approved_by": "<승인자>", "approved_at": "<시각>", "approved_via": "script"}.items():
+    c.set_model_version_tag("nyamnyam-vision-detector", "<버전>", k, v)
+```
+
 ## 교체와 되돌리기
 
 추론 서버는 기동할 때 `VISION_MODEL_STAGE`(기본 `Production`) stage의 **가장 높은 버전**을 받는다. 그래서 stage 전환 뒤에는 ai 컨테이너를 재기동해야 반영된다.

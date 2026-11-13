@@ -3,7 +3,7 @@
 이 디렉터리는 음식 탐지기 OWLv2의 실행 환경과 실행기를 고정한다(S15P31E101-429). 탐지 크롭 학습(S15P31E101-434)과
 탐지 임계값 조정(S15P31E101-435)이 이 환경을 쓴다. 이 디렉터리는 429가 단일 편집 책임을 진다. 다른 업무는 소비만 하고,
 질의와 임계값은 실행 인자로 바꾼다. 배치 크기는 S15P31E101-453의 처리량 측정(V5)과 결정성 확인(V3) 뒤 lock에 1로
-고정했다. 고정된 뒤에는 처리량 측정 인자로만 다른 값을 쓴다. 실행은 GPU 서버의 0번 GPU에서만 한다. 서빙(`ai/`)에는 들어가지 않는다.
+고정했다. 고정된 뒤에는 처리량 측정 인자로만 다른 값을 쓴다. 실행은 GPU 서버의 0번 GPU에서만 한다. OWLv2는 서빙(`ai/`)에 들어가지 않는다. 서빙용 탐지 모델은 아래 "서빙용 내보내기" 절의 OWL-ViT다.
 
 ## 파일
 
@@ -86,6 +86,26 @@ python -m detection.reproduce --new <출력.json> --old det_w27.json [--names <�
   수로 두었을 때, 프로세스 8개에서 전체 장당 약 0.070초였다. 조각 분할은 결과를 바꾸지 않는다(101·99장 분할의 출력과
   raw 텐서가 한 번에 돈 결과와 같았다).
 - 거부 코드는 `guard`와 같다. 스키마·인자·봉인 경로·오프라인 변수·경로 충돌은 2, 핀 불일치는 4, GPU 변수는 7이다.
+
+## 서빙용 내보내기 (`serving/`, S15P31E101-661)
+
+앱 서버(2 vCPU)에서는 OWLv2 960이 지연 예산을 넘는다. 그래서 서빙에는 OWL-ViT base patch32를 쓴다(측정은 `ml/evaluation/detection_serving/results.md`).
+`serving/export.py`는 이미지 경로만 ONNX fp32로 내보내고 질의 임베딩을 상수로 넣는다. 서빙에는 토크나이저와 텍스트 모델이 필요 없다.
+
+| 파일 | 내용 |
+| --- | --- |
+| `serving/lock.json` | 모델 id·revision·파일 SHA·라이선스(Apache-2.0), 질의 8개, 탐지 매개변수(임계 0.10, 후처리 P3, 상한 5) |
+| `serving/export.py` | snapshot의 SHA를 lock과 대조한 뒤 `model.onnx`와 `detector.json`을 새 폴더에 쓴다 |
+
+```bash
+cd ml && HF_HUB_OFFLINE=1 python -m detection.serving.export --snapshot <HF snapshot 폴더> --out <새 폴더> [--max-boxes N] [--crop-margin M]
+```
+
+- torch와 transformers 4.46.3이 필요하다(`requirements-owlv2.txt`와 같은 버전). `ai/`에는 필요 없다.
+- `detector.json`이 탐지 매개변수의 유일한 출처다. `ai/`는 이 파일만 읽는다. 상한이나 여백을 바꾸려면 다시 내보내 새 버전으로 등록한다.
+- snapshot 파일의 SHA가 lock과 다르면 종료 코드 4이고 아무것도 쓰지 않는다. 출력 폴더가 이미 있으면 코드 2다.
+- ONNX 파일의 bytes는 내보낼 때마다 달라질 수 있다. 측정에 쓴 파일(SHA `5cb203ae…`)과 이 도구로 다시 내보낸 파일은 같은 입력에서 출력 차이가 0이었다. 등록하는 파일은 G1을 잰 그 파일이어야 한다(등록 게이트가 SHA를 대조한다).
+- 등록은 `ml/registry/README.md`의 "탐지 모델" 절을 따른다.
 
 ## 테스트
 

@@ -19,10 +19,12 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from app.config import _env_bool, _env_str
 from app.server_config import Settings, load_settings
 
 logger = logging.getLogger("ai.model_loader")
 
+DETECTOR_MODEL_NAME = "nyamnyam-vision-detector"
 _META_FILE = "meta.json"
 _CURRENT_DIR = "current"
 
@@ -46,11 +48,17 @@ def _fetch_from_mlflow(tracking_uri: str, name: str, stage: str, dst_dir: Path) 
     os.environ.setdefault("MLFLOW_HTTP_REQUEST_TIMEOUT", "5")
 
     from mlflow import MlflowClient
+    from mlflow.exceptions import MlflowException
     from mlflow.artifacts import download_artifacts
 
     client = MlflowClient(tracking_uri=tracking_uri, registry_uri=tracking_uri)
     # 결정 필요: MLflow 3은 stage 대신 alias를 권장한다. ADR-11 문구대로 stage를 쓴다.
-    versions = client.get_latest_versions(name, stages=[stage])
+    try:
+        versions = client.get_latest_versions(name, stages=[stage])
+    except MlflowException as exc:
+        if exc.error_code == "RESOURCE_DOES_NOT_EXIST":  # 등록 모델 자체가 없다. 장애가 아니라 "버전 없음"이다
+            return None
+        raise
     if not versions:
         return None
     version = str(versions[0].version)
@@ -98,14 +106,13 @@ def _write_cache(cache_dir: Path, name: str, version: str, stage: str, downloade
     return current
 
 
-def load_model(
-    settings: Settings | None = None,
-    fetch: RegistryFetch = _fetch_from_mlflow,
-) -> LoadedModel | None:
-    """레지스트리 → 로컬 캐시 순으로 시도한다. 실패해도 예외를 던지지 않는다."""
-    settings = settings or load_settings()
+def _load(settings: Settings, fetch: RegistryFetch, name: str, stage: str, *, registry_decides: bool) -> LoadedModel | None:
+    """레지스트리 → 로컬 캐시 순으로 시도한다. 실패해도 예외를 던지지 않는다.
+
+    `registry_decides`가 참이면 레지스트리의 stage가 켜고 끄는 스위치다. 레지스트리가 "버전 없음"이라고 답하면
+    캐시를 지우고 `None`을 돌려주고, 장애일 때도 stage가 같은 캐시만 쓴다.
+    """
     cache_dir = Path(settings.model_cache_dir)
-    name, stage = settings.vision_model_name, settings.vision_model_stage
 
     if settings.mlflow_tracking_uri:
         try:
@@ -118,16 +125,51 @@ def load_model(
                     path = _write_cache(cache_dir, name, version, stage, staging)
                     logger.info("레지스트리에서 모델을 받았다: %s v%s (%s)", name, version, stage)
                     return LoadedModel(name, version, stage, str(path), "registry")
-                logger.warning("레지스트리에 %s(%s) 버전이 없다. 로컬 캐시를 본다.", name, stage)
+            if registry_decides:
+                shutil.rmtree(_model_dir(cache_dir, name), ignore_errors=True)
+                logger.info("레지스트리에 %s(%s) 버전이 없다. 캐시를 지우고 쓰지 않는다.", name, stage)
+                return None
+            logger.warning("레지스트리에 %s(%s) 버전이 없다. 로컬 캐시를 본다.", name, stage)
         except Exception as exc:  # noqa: BLE001 — 레지스트리 장애는 기동을 막지 않는다
             logger.warning("MLflow 레지스트리 조회 실패, 로컬 캐시로 폴백한다: %s", exc)
     else:
         logger.info("MLFLOW_TRACKING_URI가 비어 있어 레지스트리를 건너뛴다.")
 
     cached = _read_cache(cache_dir, name)
+    if cached is not None and registry_decides and cached.stage != stage:
+        logger.warning("%s 캐시의 stage(%s)가 요청(%s)과 달라 쓰지 않는다.", name, cached.stage, stage)
+        return None
     if cached is None:
-        logger.warning("사용할 Vision 모델이 없다(레지스트리·캐시 모두 없음).")
+        logger.warning("사용할 %s 모델이 없다(레지스트리·캐시 모두 없음).", name)
     return cached
+
+
+def load_model(
+    settings: Settings | None = None,
+    fetch: RegistryFetch = _fetch_from_mlflow,
+) -> LoadedModel | None:
+    """분류 모델. 레지스트리에 버전이 없거나 닿지 못하면 마지막 캐시로 기동한다(ADR-11)."""
+    settings = settings or load_settings()
+    return _load(settings, fetch, settings.vision_model_name, settings.vision_model_stage, registry_decides=False)
+
+
+def load_detector(
+    settings: Settings | None = None,
+    fetch: RegistryFetch = _fetch_from_mlflow,
+) -> LoadedModel | None:
+    """탐지 모델(S15P31E101-661). 분류 모델과 달리 내린 버전이 캐시로 되살아나지 않는다.
+
+    탐지는 끄면 사진 전체 분류로 돌아가는 덧붙은 기능이다. 그래서 Production에서 내리는 것이 끄기 수단이어야 한다.
+    """
+    settings = settings or load_settings()
+    # 탐지 설정은 여기서 환경 변수로 읽는다. `server_config.py`는 채팅 파이프라인이 해시로 고정한 파일이라
+    # (rag_chat/manifest.json) 필드를 더하면 채팅이 503이 된다.
+    if not _env_bool("VISION_DETECTOR_ENABLED", True):
+        logger.info("VISION_DETECTOR_ENABLED가 꺼져 있어 탐지 모델을 읽지 않는다.")
+        return None
+    name = _env_str("VISION_DETECTOR_MODEL_NAME", DETECTOR_MODEL_NAME)
+    stage = _env_str("VISION_DETECTOR_STAGE", "Production")
+    return _load(settings, fetch, name, stage, registry_decides=True)
 
 
 def describe(model: LoadedModel | None) -> dict:

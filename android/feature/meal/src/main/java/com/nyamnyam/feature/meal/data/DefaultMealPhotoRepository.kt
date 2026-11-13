@@ -3,7 +3,6 @@ package com.nyamnyam.feature.meal.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Matrix
 import android.media.ExifInterface
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
@@ -101,29 +100,15 @@ class DefaultMealPhotoRepository
                 } catch (e: OutOfMemoryError) {
                     throw MealPhotoException(MealPhotoProblem.UNREADABLE, e)
                 } ?: throw MealPhotoException(MealPhotoProblem.UNREADABLE)
-            return bitmap.rotatedBy(exifRotation(bytes))
+            return bitmap.orientedBy(exifOrientation(bytes))
         }
 
-        /** 폰 카메라는 세로 사진을 가로로 저장하고 EXIF에 회전을 적는 경우가 많다. 읽지 못하면 회전하지 않는다. */
-        private fun exifRotation(bytes: ByteArray): Float =
+        /** 폰 카메라는 세로 사진을 가로로 저장하고 EXIF에 방향을 적는 경우가 많다. 읽지 못하면 방향을 바꾸지 않는다. */
+        private fun exifOrientation(bytes: ByteArray): Int =
             runCatching {
-                when (
-                    ExifInterface(ByteArrayInputStream(bytes))
-                        .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-                ) {
-                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                    else -> 0f
-                }
-            }.getOrDefault(0f)
-
-        private fun Bitmap.rotatedBy(degrees: Float): Bitmap {
-            if (degrees == 0f) return this
-            val rotated = Bitmap.createBitmap(this, 0, 0, width, height, Matrix().apply { postRotate(degrees) }, true)
-            if (rotated !== this) recycle()
-            return rotated
-        }
+                ExifInterface(ByteArrayInputStream(bytes))
+                    .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
 
         companion object {
             const val IMAGE_PART = "image"
@@ -144,6 +129,7 @@ internal fun MealPhotoRecognitionResponse.toRecognition(): MealPhotoRecognition 
                 RecognizedRegion(
                     regionNo = region.regionNo,
                     candidates = region.candidates.sortedBy { it.rank }.map { it.toFood() },
+                    box = region.box?.let { RegionBox(it.x.toFloat(), it.y.toFloat(), it.width.toFloat(), it.height.toFloat()) },
                 )
             }.filter { it.candidates.isNotEmpty() }
     // RECOGNIZED인데 후보가 비면 회원이 고를 음식이 없으므로 인식 실패와 같게 다룬다

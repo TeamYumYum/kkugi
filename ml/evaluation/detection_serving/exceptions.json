@@ -1,0 +1,35 @@
+{
+  "schema": "detection-serving-exceptions-v1",
+  "jira": "S15P31E101-661",
+  "note": "사전 고정 기준에 못 미친 채로 출시하는 항목의 기록이다. 수치를 통과로 고쳐 쓰지 않는다. 승인자가 빈 항목이 있으면 register.py가 탐지 모델 등록을 거부한다.",
+  "adopted": "OWL-ViT base patch32 fp32, 임계 0.10, 후처리 P3, 상한 5",
+  "exceptions": [
+    {
+      "criterion": "C4",
+      "source": "criteria.json (1차)",
+      "threshold": "상차림 예시 그릇의 70% 이상",
+      "measured": "87/140 (62%, 상한 6·P3로 센 값). 상한 5는 세지 않았고 이론 최댓값이 74/140 (53%)이다",
+      "reason": "지연 예산에서 나오는 상자 상한 때문에 어떤 탐지기도 도달할 수 없다(상한 6의 최댓값 62%, 상한 7도 69%). 대신 앱에서 빠진 음식을 '다른 음식 찾기'로 더할 수 있어야 한다",
+      "approved_by": "오케스트레이터(사용자 위임, 2026-11-14 결정 1)",
+      "approved_at": "2026-11-14"
+    },
+    {
+      "criterion": "M2",
+      "source": "criteria-v2.json (2차, 결과를 본 뒤 작성)",
+      "threshold": "음식 하나짜리 사진에서 상자 2개 이상 <= 10%",
+      "measured": "11.0% (66/600, seed 662 표본, fp32·0.10·P3·상한 6)",
+      "reason": "후처리 P3은 결과를 본 뒤 만든 사후 선택이다. P0은 같은 사진의 45%를 상자 2개 이상으로 쪼개 사용성이 더 나쁘다",
+      "approved_by": "오케스트레이터(사용자 위임, 2026-11-14 결정 3)",
+      "approved_at": "2026-11-14"
+    },
+    {
+      "criterion": "C2-serving",
+      "source": "criteria.json (1차)",
+      "threshold": "재현율(IoU 0.5) >= 0.85",
+      "measured": "0.770 (seed 662 표본, 서빙 구성 fp32·0.10·P3). 1차 격자 구성(P0)은 0.903으로 통과한다",
+      "reason": "P3이 그릇 상자와 음식 상자 중 바깥 것을 남겨 IoU가 낮아진다. 정답을 덮는 상자 비율(M1)은 0.882다. P3 사용(결정 3)에 딸린 미달이다",
+      "approved_by": "",
+      "approved_at": ""
+    }
+  ]
+}

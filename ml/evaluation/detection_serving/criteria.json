@@ -1,0 +1,62 @@
+{
+  "schema": "detection-serving-criteria-v1",
+  "jira": "S15P31E101-661",
+  "note": "결과를 보기 전에 커밋으로 고정한다. 결과를 본 뒤에는 바꾸지 않는다. 바꾸면 새 schema 버전으로 쓰고 '결과를 본 뒤 변경'이라고 적는다.",
+  "written_at": "2026-11-13",
+  "budget": {
+    "product_server_p95_seconds": 10.0,
+    "ai_vision_p95_seconds": 7.0,
+    "ai_vision_note": "서버 p95 10초(Q-NF-01)에서 backend 업로드·저장·음식 매칭·망 왕복 몫 3초를 뺀 값이다. 순차 요청 한 건 기준이다.",
+    "classifier_per_crop_p95_seconds": 0.96,
+    "classifier_note": "2026-11-13 운영 재측정 값(12MP 순차 60회 HTTP p95 0.964초)이다. 크롭마다 이 값을 그대로 쓴다. 보수적 가정이다.",
+    "detector_p95_formula": "detector_p95 <= ai_vision_p95 - max_boxes * classifier_per_crop_p95",
+    "max_boxes_min": 4,
+    "max_boxes_max": 8,
+    "max_boxes_rule": "기준을 모두 만족하는 구성에서 식을 만족하는 가장 큰 정수를 max_boxes로 한다. 4 미만이면 그 구성은 탈락이다."
+  },
+  "latency_protocol": {
+    "threads": "intra-op 2, inter-op 1, 프로세스 선호도를 논리 CPU 2개(한 물리 코어의 두 하이퍼스레드)로 고정",
+    "input": "v2 val work1024 사진(디코드된 RGB에서 시작). 디코드는 분류기와 공유하므로 탐지기 시간에 넣지 않는다",
+    "scope": "탐지기 전처리 + 추론 + 후처리",
+    "warmup": 3,
+    "n": 30,
+    "stats": ["p50", "p95"],
+    "screening": "로컬 측정값은 후보를 거르는 데만 쓴다. 채택 판정의 지연은 운영 앱 서버 컨테이너에서 같은 방법으로 잰 값이다",
+    "production_run": "채택 후보 1~2개만, 부하가 낮을 때, 순차 30회 이내"
+  },
+  "quality_protocol": {
+    "data": "AI Hub 분할 v2 val(434 S3 stage.json의 val 조각)에서 seed 661로 뽑은 600장(출처별 비례)",
+    "forbidden": ["vision-sealed", "D6", "gate-half", "test"],
+    "matching": "435와 같다. 정답 food 상자와 IoU 0.5 이상인 탐지 중 IoU가 가장 큰 것 하나를 대응시킨다",
+    "recall": "대응된 사진 수 / 600",
+    "over_detection": "사진의 탐지 수에서 대응된 1개를 뺀 수(max_boxes 상한을 적용한 뒤)",
+    "reference": "같은 600장의 435 저장 결과(OWLv2 fp32 GPU, Q1, 0.10)를 같은 채점기로 채점해 함께 적는다",
+    "pipeline": "채점하는 탐지 결과는 서빙에 넣을 전처리·모델 파일·후처리 그대로여야 한다"
+  },
+  "selection_grid": {
+    "thresholds": [0.10, 0.12, 0.15, 0.20, 0.25, 0.30],
+    "postprocess": {
+      "P0": "lock 규칙: 클래스 무관 NMS IoU 0.5, 한 변 16px 미만 제거, 면적 95% 초과 제거",
+      "P1": "P0 + 겹침 억제: 점수 내림차순으로 보며, 이미 남긴 상자와 교집합/작은 쪽 면적이 0.8 이상이면 버린다",
+      "P2": "P1 앞에 묶음 상자 제거: 다른 탐지 2개 이상을 각각 그 탐지 면적의 0.8 이상 포함하는 상자를 점수와 무관하게 버린다"
+    },
+    "cap": "후처리 뒤 점수 상위 max_boxes개만 남긴다"
+  },
+  "adoption": {
+    "all_required": {
+      "C1_latency": "운영 서버 측정 detector_p95가 budget 식을 max_boxes >= 4로 만족한다",
+      "C2_recall": "v2 val 600장 재현율 >= 0.85",
+      "C3_over_detection": "사진당 과검출 평균 <= 1.0 이고, 과검출 3개 이상인 사진 비율 <= 0.10",
+      "C4_multi_dish": "여러 음식 사진 예시(v2 val multi_food=1 사진과 공개 한식 상차림 사진, 합쳐 10장 이상)를 눈으로 보아, 보이는 그릇의 70% 이상이 그릇 단위 상자를 갖고, 상 전체를 덮는 상자가 남은 사진이 20% 이하다. 정성 판정이며 판정한 사진과 그릇 수를 기록한다"
+    },
+    "choose": "C1~C4를 만족하는 (모델 구성, 임계값, 후처리) 중 재현율이 가장 높은 것. 같으면 과검출이 적은 것, 임계값이 높은 것, 후처리가 단순한 것(P0 < P1 < P2), 지연이 짧은 것 순서다",
+    "if_none": "만족하는 구성이 없으면 서빙 탐지를 채택하지 않는다. 가장 가까운 구성과 부족한 기준을 보고하고, 대안(가벼운 탐지기 학습 등)을 후속으로 제안한다"
+  },
+  "candidates": {
+    "A": "OWLv2 base patch16 ensemble, 960 입력, PyTorch fp32 (435 구성 그대로)",
+    "B": "A의 이미지 경로만 ONNX로 내보낸 것(질의 임베딩은 상수). fp32와 동적 INT8",
+    "C": "B를 낮은 입력 해상도(위치 임베딩 보간)로 내보낸 것",
+    "D": "더 가벼운 열린 어휘 탐지기(OWL-ViT base patch32 등). 라이선스가 Apache-2.0·MIT·BSD인 것만",
+    "license_rule": "AGPL·GPL·비상업 라이선스 모델과 코드는 후보에서 뺀다(Ultralytics YOLO, YOLO-World 등)"
+  }
+}

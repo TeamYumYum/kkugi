@@ -47,6 +47,31 @@ class FakeFoodPhotoRecognizerTest {
                 .isGreaterThan(recognized.regions().getFirst().foods().get(2).confidence());
     }
 
+    // S15P31E101-661 D22
+    @Test
+    void twoRegionsReturnBoxesAndKeepWholePhotoByDefault() {
+        Recognized wholePhoto =
+                (Recognized) recognizer(Mode.RECOGNIZED, FOODS).recognize(PHOTO, PhotoFormat.JPEG);
+        assertThat(wholePhoto.regions()).hasSize(1);
+        assertThat(wholePhoto.regions().getFirst().box()).isNull();
+
+        FakeFoodPhotoRecognizer two =
+                new FakeFoodPhotoRecognizer(
+                        new FakeVisionProperties(true, Mode.RECOGNIZED, FOODS, 2, Duration.ZERO));
+        Recognized recognized = (Recognized) two.recognize(PHOTO, PhotoFormat.JPEG);
+
+        assertThat(recognized.regions()).hasSize(2);
+        assertThat(recognized.regions()).allSatisfy(region -> assertThat(region.box()).isNotNull());
+        assertThat(recognized.regions().get(1).regionNo()).isEqualTo(2);
+        assertThat(recognized.regions().get(1).foods().getFirst().name()).isEqualTo("비빔밥");
+        assertThatThrownBy(
+                        () ->
+                                new FakeFoodPhotoRecognizer(
+                                        new FakeVisionProperties(
+                                                true, Mode.RECOGNIZED, FOODS, 7, Duration.ZERO)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     // T2
     @Test
     void failedModeReturnsUnavailable() {

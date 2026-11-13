@@ -1,8 +1,10 @@
 package com.ssafy.kkugi.domain.meal.presentation.dto.response;
 
 import com.ssafy.kkugi.domain.meal.application.MealPhotoView;
+import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognition;
 import com.ssafy.kkugi.domain.meal.model.RecognitionStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /** 사진 식사의 사진과 모델이 인식한 원본 결과(REQ-MEAL-04·08·12). 원본 결과는 회원이 고쳐도 바뀌지 않는다. */
@@ -35,6 +37,7 @@ public record MealPhotoResponse(
         @Schema(
                         description = "모델이 인식한 원본 영역과 후보. 사진 인식 응답과 같은 값이며, 인식에 실패했으면 빈 배열",
                         requiredMode = Schema.RequiredMode.REQUIRED)
+                @Size(max = MealPhotoRecognition.MAX_REGIONS)
                 List<RecognitionRegionResponse> regions) {
 
     /** 사진 없는 식사면 null이다. */

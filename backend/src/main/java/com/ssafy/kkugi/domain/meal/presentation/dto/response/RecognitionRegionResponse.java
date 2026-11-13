@@ -16,7 +16,7 @@ public record RecognitionRegionResponse(
                 int regionNo,
         @Schema(
                         description =
-                                "영역의 상자. 사진 전체를 한 음식으로 인식했으면 null이다. 지금은 늘 null이고, 탐지 상자는 이후에 채운다",
+                                "영역의 상자(똑바로 세운 사진 기준). 사진 전체를 한 음식으로 인식했으면 null이다. 탐지한 영역은 모두 상자가 있다. 2026-11-13 이전의 인식 결과는 영역이 여럿이어도 상자가 없다",
                         nullable = true,
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 RegionBoxResponse box,

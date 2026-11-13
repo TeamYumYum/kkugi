@@ -47,7 +47,13 @@ class MealPhotoRecognitionTest {
                         new BigDecimal("0.4"));
         RecognitionRegion first =
                 new RecognitionRegion(1, box, List.of(unlisted(1, "김밥"), unlisted(2, "김치")));
-        RecognitionRegion second = new RecognitionRegion(2, null, List.of(unlisted(1, "김밥")));
+        RegionBox secondBox =
+                RegionBox.of(
+                        new BigDecimal("0.5"),
+                        new BigDecimal("0.5"),
+                        new BigDecimal("0.4"),
+                        new BigDecimal("0.4"));
+        RecognitionRegion second = new RecognitionRegion(2, secondBox, List.of(unlisted(1, "김밥")));
 
         MealPhotoRecognition recognition =
                 MealPhotoRecognition.recognized(10L, PHOTO, model(), List.of(first, second));
@@ -56,7 +62,7 @@ class MealPhotoRecognitionTest {
                 .extracting(RecognitionRegion::regionNo, RecognitionRegion::box)
                 .containsExactly(
                         org.assertj.core.groups.Tuple.tuple(1, box),
-                        org.assertj.core.groups.Tuple.tuple(2, null));
+                        org.assertj.core.groups.Tuple.tuple(2, secondBox));
         assertThat(recognition.getRegions().getFirst().candidates())
                 .extracting(RecognitionCandidate::getFoodName)
                 .containsExactly("김밥", "김치");
@@ -65,7 +71,66 @@ class MealPhotoRecognitionTest {
                 .containsExactly(
                         org.assertj.core.groups.Tuple.tuple(1, box),
                         org.assertj.core.groups.Tuple.tuple(1, box),
-                        org.assertj.core.groups.Tuple.tuple(2, null));
+                        org.assertj.core.groups.Tuple.tuple(2, secondBox));
+    }
+
+    // S15P31E101-661 T23
+    @Test
+    void rejectsBoxlessRegionAmongMany() {
+        RecognitionRegion boxed = new RecognitionRegion(1, box(), List.of(unlisted(1, "김밥")));
+        RecognitionRegion boxless = new RecognitionRegion(2, null, List.of(unlisted(1, "김치")));
+
+        assertInvalidRegions(List.of(boxed, boxless));
+        assertInvalidRegions(List.of(boxless, boxed));
+    }
+
+    // S15P31E101-661 T24
+    @Test
+    void rejectsMoreThanSixRegions() {
+        assertThat(MealPhotoRecognition.MAX_REGIONS).isEqualTo(6);
+        assertThat(
+                        MealPhotoRecognition.recognized(10L, PHOTO, model(), boxedRegions(6))
+                                .getRegions())
+                .hasSize(6);
+
+        assertInvalidRegions(boxedRegions(7));
+    }
+
+    // S15P31E101-661 T24
+    @Test
+    void rejectsDifferentBoxInOneRegion() {
+        RecognitionCandidate first = unlisted(1, "김밥").placedIn(1, box());
+        RecognitionCandidate second =
+                unlisted(2, "김치")
+                        .placedIn(
+                                1,
+                                RegionBox.of(
+                                        new BigDecimal("0.5"),
+                                        new BigDecimal("0.5"),
+                                        new BigDecimal("0.4"),
+                                        new BigDecimal("0.4")));
+
+        assertThatThrownBy(() -> RecognitionRegion.ofRows(1, List.of(first, second)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(
+                        RecognitionRegion.ofRows(
+                                        1, List.of(first, unlisted(2, "김치").placedIn(1, box())))
+                                .box())
+                .isEqualTo(box());
+    }
+
+    private static RegionBox box() {
+        return RegionBox.of(
+                new BigDecimal("0.1"),
+                new BigDecimal("0.2"),
+                new BigDecimal("0.3"),
+                new BigDecimal("0.4"));
+    }
+
+    private static List<RecognitionRegion> boxedRegions(int count) {
+        return java.util.stream.IntStream.rangeClosed(1, count)
+                .mapToObj(no -> new RecognitionRegion(no, box(), List.of(unlisted(1, "음식" + no))))
+                .toList();
     }
 
     @Test

@@ -61,6 +61,8 @@ kkugi:
   ai:
     # FastAPI 주소. compose가 AI_BASE_URL로 넘긴다. 타임아웃은 kkugi.ai.connect-timeout·vision-read-timeout(기본 2s·10s)
     base-url: ${AI_BASE_URL:http://localhost:8000}
+    # 켜면 사진 인식 요청에 detect=true를 보내 음식 상자별 영역을 받는다(S15P31E101-661). 운영 지연을 확인한 뒤에만 켠다
+    vision-detect-enabled: ${AI_VISION_DETECT_ENABLED:false}
     # 주간 리포트 코멘트 응답 타임아웃(S15P31E101-460 D6·리뷰 V6, API 규약 12장). FastAPI가 숫자 위반 때 Claude를 한 번 더 부르므로 30초×2+여유. 지나면 정해 둔 문구로 저장한다
     weekly-report-read-timeout: 65s
     last-meal-read-timeout: 30s
