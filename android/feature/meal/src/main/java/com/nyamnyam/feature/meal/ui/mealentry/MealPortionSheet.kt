@@ -64,7 +64,8 @@ internal const val MEAL_GRAM_CARD_TAG = "mealGramCard"
 /**
  * 음식 하나를 고치는 시트(A안). 위에서부터 머리 행(이름·kcal), 후보 목록과 `다른 음식 검색`, 그램 카드, 키패드, 단추다.
  * 후보를 고르거나 그램을 쳐도 시트 안에서만 바뀌고, `확인`을 눌러야 [onConfirm]으로 목록에 반영된다. 바깥을 눌러 닫으면 아무것도 바뀌지 않는다.
- * 화면을 바꾸는 동작(빼기, 검색, 담기)은 시트가 내려간 뒤 실행한다.
+ * 빼기와 담기는 시트가 내려간 뒤 실행한다. `다른 음식 검색`은 시트를 닫지 않고 곧바로 [onSearch]를 부른다.
+ * 그래서 화면이 음식 찾기로 바뀌어도 시트는 열린 채로 남고, 경로가 맡겨 둔 상태([MealConfirmStateKeeper])로 뒤로 돌아오면 고른 후보와 친 그램째 다시 열린다.
  *
  * @param candidates 이 음식이 온 사진 인식 영역의 후보. 사진 후보가 없는 음식이면 비어 있고 `다른 음식 검색`만 보인다
  * @param onSearch `다른 음식 검색`. 바꾸기 모드의 음식 찾기를 연다
@@ -110,10 +111,7 @@ internal fun MealPortionSheet(
                 candidates = candidates,
                 selectedRank = chosenRank ?: initialRank,
                 onChoose = choose,
-                onSearch = {
-                    afterClose = onSearch
-                    sheet.dismiss()
-                },
+                onSearch = onSearch,
             )
         }
         GramCard(text, showError, nutrition, known)

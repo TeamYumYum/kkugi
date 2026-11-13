@@ -29,9 +29,10 @@ fun PrefilledMealEntryRoute(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MealEntryViewModel = hiltViewModel(),
+    foodSearchViewModel: FoodSearchViewModel = hiltViewModel(key = FOOD_SEARCH_KEY),
 ) {
     LaunchedEffect(viewModel, food, grams) { viewModel.setInitialFood(food, grams) }
-    MealEntryContent("추천받은 음식", viewModel, onBack, onDone, modifier)
+    MealEntryContent("추천받은 음식", viewModel, foodSearchViewModel, onBack, onDone, modifier)
 }
 
 /**
@@ -44,23 +45,29 @@ fun SearchMealEntryRoute(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MealEntryViewModel = hiltViewModel(),
+    foodSearchViewModel: FoodSearchViewModel = hiltViewModel(key = FOOD_SEARCH_KEY),
 ) {
     LaunchedEffect(viewModel) { viewModel.startWithSearch() }
-    MealEntryContent("담은 음식", viewModel, onBack, onDone, modifier)
+    MealEntryContent("담은 음식", viewModel, foodSearchViewModel, onBack, onDone, modifier)
 }
 
-/** 사진 없는 기록의 검색 화면(M5)과 확인 화면(M3 배치) */
+/**
+ * 사진 없는 기록의 검색 화면(M5)과 확인 화면(M3 배치).
+ * 음식 시트의 `다른 음식 검색`으로 M5에 갔다가 뒤로 돌아오면 같은 시트가 친 그램째 다시 열린다. M5에서 음식을 고르면 행을 바꾸고 시트 없이 돌아온다.
+ *
+ * @param foodSearchViewModel 이 화면 전용 검색 ViewModel. 같은 목적지에서 기록 ViewModel과 따로 만든다
+ */
 @Composable
 private fun MealEntryContent(
     label: String,
     viewModel: MealEntryViewModel,
+    foodSearchViewModel: FoodSearchViewModel,
     onBack: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier,
 ) {
-    // 이 화면 전용 검색 ViewModel. 같은 목적지에서 기록 ViewModel과 따로 만든다
-    val foodSearchViewModel: FoodSearchViewModel = hiltViewModel(key = FOOD_SEARCH_KEY)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val confirmState = rememberMealConfirmStateKeeper()
     // 저장했으면 받은 뱃지를 이 화면 위에서 알리고, 다 닫으면(없으면 바로) 떠난다
     uiState.savedMeal?.let { saved -> MealSavedBadges(saved, onFinished = onDone) }
     GTheme {
@@ -92,10 +99,12 @@ private fun MealEntryContent(
                 onFoodAdded = { food, grams ->
                     viewModel.onFoodAdded(food, grams)
                     foodSearchViewModel.onKeywordChanged("")
+                    confirmState.reset()
                 },
                 onFoodPicked = { picked ->
                     viewModel.onFoodReplaced(picked)
                     foodSearchViewModel.onKeywordChanged("")
+                    confirmState.reset()
                 },
                 onLoadMore = foodSearchViewModel::onLoadMore,
                 onRetry = foodSearchViewModel::onRetry,
@@ -105,29 +114,31 @@ private fun MealEntryContent(
         }
         val requestBack = { if (viewModel.onBackRequested()) onBack() }
         BackHandler(onBack = requestBack)
-        MealConfirmScreen(
-            label = label,
-            foods = uiState.foods,
-            mealType = uiState.mealType,
-            timeInput = uiState.timeInput,
-            isSaving = uiState.isSaving,
-            saveError = uiState.saveError,
-            actions =
-                MealConfirmActions(
-                    onBack = requestBack,
-                    onMealTimeApplied = { type, time ->
-                        viewModel.onMealTypeChanged(type)
-                        viewModel.onTimeChanged(time)
-                    },
-                    isTimeValid = viewModel::isTimeValid,
-                    onFoodConfirmed = { key, choice -> choice.grams?.let { viewModel.onGramsChanged(key, it.toString()) } },
-                    onFoodRemoved = viewModel::onFoodRemoved,
-                    onFoodReplace = viewModel::onReplaceRequested,
-                    onFindFood = viewModel::onSearchOpened,
-                    onSave = viewModel::save,
-                ),
-            modifier = modifier,
-        )
+        confirmState.Keep {
+            MealConfirmScreen(
+                label = label,
+                foods = uiState.foods,
+                mealType = uiState.mealType,
+                timeInput = uiState.timeInput,
+                isSaving = uiState.isSaving,
+                saveError = uiState.saveError,
+                actions =
+                    MealConfirmActions(
+                        onBack = requestBack,
+                        onMealTimeApplied = { type, time ->
+                            viewModel.onMealTypeChanged(type)
+                            viewModel.onTimeChanged(time)
+                        },
+                        isTimeValid = viewModel::isTimeValid,
+                        onFoodConfirmed = { key, choice -> choice.grams?.let { viewModel.onGramsChanged(key, it.toString()) } },
+                        onFoodRemoved = viewModel::onFoodRemoved,
+                        onFoodReplace = viewModel::onReplaceRequested,
+                        onFindFood = viewModel::onSearchOpened,
+                        onSave = viewModel::save,
+                    ),
+                modifier = modifier,
+            )
+        }
     }
 }
 

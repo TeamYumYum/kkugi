@@ -7,7 +7,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,7 +16,6 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -226,6 +224,11 @@ class MealConfirmScreenTest {
         // 사진 후보를 주지 않은 화면은 후보 없이 `다른 음식 검색` 줄만 있다
         composeRule.onNodeWithText("다른 음식 검색").performClick()
         composeRule.waitForIdle()
+        // 검색은 시트를 닫지 않고 곧바로 부른다. 경로가 화면을 음식 찾기로 바꾸며, 이 화면에서는 시트가 남아 있어 바깥을 눌러 닫는다
+        assertEquals(listOf("replace:photo-item:0"), calls)
+        composeRule.onNodeWithText("다른 음식 검색").assertExists()
+        composeRule.onNode(clickLabel("닫기")).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
         // 영양 정보가 없는 음식도 같은 시트가 열리고, 그램 카드와 키패드만 꺼진다
         composeRule.onNodeWithText("영양 정보 없음", useUnmergedTree = true).performClick()
         composeRule.onNodeWithText("빼기").assertExists()
@@ -279,23 +282,6 @@ class MealConfirmScreenTest {
         composeRule.onNodeWithText("돼지고기김치찌개").performClick()
         composeRule.onNodeWithText("빼기").assertExists()
         assertTrue(calls.isEmpty())
-    }
-
-    @Test
-    fun reviewMarkSitsRightOfNameAndHasDescription() {
-        foods = listOf(rice.copy(review = MealFoodReview.UNREAD), stew)
-        setScreen()
-
-        composeRule.onAllNodesWithContentDescription("확인 전", useUnmergedTree = true).assertCountEquals(1)
-        composeRule.onNodeWithContentDescription("확인함", useUnmergedTree = true).assertDoesNotExist()
-        val name = composeRule.onNodeWithText("쌀밥", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val dot = composeRule.onNodeWithTag(MEAL_UNREAD_MARK_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue("빨간 점은 이름 오른쪽에 붙는다", name.right <= dot.left)
-
-        foods = listOf(rice.copy(review = MealFoodReview.CHECKED), stew)
-        composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertDoesNotExist()
-        composeRule.onNodeWithTag(MEAL_CHECKED_MARK_TAG, useUnmergedTree = true).assertContentDescriptionEquals("확인함")
     }
 
     private fun clickLabel(label: String) =

@@ -37,8 +37,7 @@ enum class PhotoMealSaveError {
  * @property recognitionId 저장 요청에 보낼 사진 인식 ID. 확인을 시작하기 전에는 null이다
  * @property recognized 인식에 성공했는지. 실패면 후보 없이 검색으로 담는다
  * @property regions 인식한 영역과 영역별 대안 후보. 음식 시트의 후보 목록이 쓴다. 인식에 실패했으면 비어 있다
- * @property foods 담은 음식. 영역마다 1순위로 시작하고, 후보에서 온 항목은 `candidateRegionNo`와 `candidateRank`가 있다.
- *   확인 표시(`review`)도 여기에 있어 화면을 돌려도 ViewModel과 함께 남는다
+ * @property foods 담은 음식. 영역마다 1순위로 시작하고, 후보에서 온 항목은 `candidateRegionNo`와 `candidateRank`가 있다
  * @property isSearching 화면 안에서 M5(다른 음식 찾기)를 열었는지
  * @property replacingKey M5가 이 항목을 바꾸려고 열렸으면 그 키. 더하려고 열렸으면 null이다
  * @property saveError 저장 실패. 초안은 그대로 두고 회원이 다시 누를 때만 다시 보낸다

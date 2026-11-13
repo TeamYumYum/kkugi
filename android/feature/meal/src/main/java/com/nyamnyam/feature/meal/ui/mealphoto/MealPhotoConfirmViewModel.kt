@@ -15,7 +15,6 @@ import com.nyamnyam.feature.meal.ui.mealedit.KOREA
 import com.nyamnyam.feature.meal.ui.mealedit.koreaNow
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryFood
 import com.nyamnyam.feature.meal.ui.mealentry.MealFoodChoice
-import com.nyamnyam.feature.meal.ui.mealentry.MealFoodReview
 import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
 import com.nyamnyam.feature.meal.ui.mealentry.MealType
 import com.nyamnyam.feature.meal.ui.mealentry.addedFood
@@ -84,7 +83,6 @@ class MealPhotoConfirmViewModel internal constructor(
                         it.candidates
                             .first()
                             .toEntryFood(newKey(), it.regionNo)
-                            .copy(review = MealFoodReview.UNREAD)
                     },
                 mealType = defaultMealType(now.toLocalTime()),
                 mealDate = now.toLocalDate(),
@@ -142,7 +140,6 @@ class MealPhotoConfirmViewModel internal constructor(
 
     /**
      * 음식 시트의 `확인`. 시트에서 다른 후보를 골랐으면 그 후보의 음식, 영양, 순번으로 행을 바꾸고, 시트의 그램을 반영한다.
-     * 사진 인식이 담은 행이면 빨간 점이 초록 체크로 바뀐다. 후보도 그램도 바꾸지 않았어도 체크가 된다.
      */
     fun onFoodConfirmed(
         key: String,
@@ -152,11 +149,7 @@ class MealPhotoConfirmViewModel internal constructor(
         val regionNo = food.candidateRegionNo
         val candidate = choice.rank?.let { rank -> state.regionOf(food)?.candidates?.firstOrNull { it.rank == rank } }
         val base = if (candidate != null && regionNo != null) candidate.toEntryFood(key, regionNo) else food
-        val confirmed =
-            base.copy(
-                gramsInput = if (base.catalogId == null) null else choice.grams?.toString() ?: base.gramsInput,
-                review = food.review?.let { MealFoodReview.CHECKED },
-            )
+        val confirmed = base.copy(gramsInput = if (base.catalogId == null) null else choice.grams?.toString() ?: base.gramsInput)
         state.copy(foods = state.foods.map { if (it.key == key) confirmed else it })
     }
 
@@ -188,8 +181,7 @@ class MealPhotoConfirmViewModel internal constructor(
             if (!canEdit(state) || key == null) {
                 closed
             } else {
-                // 검색에서 회원이 직접 고른 음식이라 확인 표시를 두지 않는다
-                closed.copy(foods = state.foods.map { if (it.key == key) replaceFood(it, food).copy(review = null) else it })
+                closed.copy(foods = state.foods.map { if (it.key == key) replaceFood(it, food) else it })
             }
         }
     }

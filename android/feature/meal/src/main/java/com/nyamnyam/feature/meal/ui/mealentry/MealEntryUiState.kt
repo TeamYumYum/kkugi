@@ -13,7 +13,6 @@ import java.time.LocalDateTime
  * @property candidateRegionNo 사진 인식 후보에서 온 항목의 영역 번호. [candidateRank]와 함께 있고 저장 요청에 그대로 보낸다(S15P31E101-660)
  * @property candidateRank 사진 인식 후보에서 온 항목의 영역 안 순번. 사진 식사 확인(S15P31E101-262)에서만 쓰며 저장 요청에 그대로 보낸다
  * @property baseGrams 인분의 기준 중량(인식 후보의 `grams`). 검색으로 담았거나 바꾼 음식은 계약에 1인분 중량이 없어 null이다
- * @property review 사진 인식이 담은 행의 확인 표시. 회원이 고른 음식은 처음부터 null이라 아무 표시도 없다
  */
 data class MealEntryFood(
     val key: String,
@@ -24,22 +23,12 @@ data class MealEntryFood(
     val candidateRegionNo: Int? = null,
     val candidateRank: Int? = null,
     val baseGrams: Int? = null,
-    val review: MealFoodReview? = null,
 ) {
     val nutrition: MealNutrition
         get() = grams?.let(nutritionPer100g::forGrams) ?: MealNutrition.ZERO
 
     /** 올바른 양(1~5000g). 없거나 잘못됐으면 null */
     val grams: Int? get() = validGrams(gramsInput.orEmpty())
-}
-
-/** 사진 인식이 담은 행의 확인 표시. 시트에서 `확인`을 누르면 [UNREAD]가 [CHECKED]로 바뀐다 */
-enum class MealFoodReview {
-    /** 아직 시트에서 확인하지 않았다. 이름 옆 빨간 점 */
-    UNREAD,
-
-    /** 시트에서 확인했다. 이름 옆 초록 체크 */
-    CHECKED,
 }
 
 /**

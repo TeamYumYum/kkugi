@@ -13,7 +13,6 @@ import com.nyamnyam.feature.meal.data.model.Food
 import com.nyamnyam.feature.meal.data.model.Nutrition
 import com.nyamnyam.feature.meal.ui.mealedit.TestClock
 import com.nyamnyam.feature.meal.ui.mealentry.MealFoodChoice
-import com.nyamnyam.feature.meal.ui.mealentry.MealFoodReview
 import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
 import com.nyamnyam.feature.meal.ui.mealentry.MealType
 import com.nyamnyam.feature.meal.ui.mealentry.TodayMealRepository
@@ -114,7 +113,6 @@ class MealPhotoConfirmViewModelTest {
             assertEquals("쌀밥", state.foods[0].name)
             assertEquals(1, state.foods[0].candidateRegionNo)
             assertEquals(1, state.foods[0].candidateRank)
-            assertEquals("사진 인식이 담은 행은 빨간 점으로 시작한다", MealFoodReview.UNREAD, state.foods[0].review)
         }
 
     // S15P31E101-660 T19
@@ -137,7 +135,6 @@ class MealPhotoConfirmViewModelTest {
             assertEquals(88L, chosen.catalogId)
             assertEquals("400", chosen.gramsInput)
             assertEquals(2, chosen.candidateRank)
-            assertEquals(MealFoodReview.CHECKED, chosen.review)
 
             viewModel.save()
             advanceUntilIdle()
@@ -166,11 +163,6 @@ class MealPhotoConfirmViewModelTest {
             assertTrue(viewModel.uiState.value.isSearching)
             assertEquals(key, viewModel.uiState.value.replacingKey)
             viewModel.onFoodReplaced(gimbap)
-            assertNull(
-                "검색으로 직접 고른 음식은 확인 표시가 없다",
-                viewModel.uiState.value.foods[0]
-                    .review,
-            )
 
             viewModel.save()
             advanceUntilIdle()
@@ -194,7 +186,7 @@ class MealPhotoConfirmViewModelTest {
         }
 
     @Test
-    fun confirmWithoutChangesChecksOnlyThatRow() =
+    fun confirmWithoutChangesChangesOnlyThatRow() =
         viewModelTest { viewModel, _, _ ->
             viewModel.start(recognized)
             val (riceRow, stewRow) = viewModel.uiState.value.foods
@@ -204,12 +196,12 @@ class MealPhotoConfirmViewModelTest {
             viewModel.onFoodConfirmed(riceRow.key, MealFoodChoice(rank = null, grams = 150))
 
             val (riceAfter, stewAfter) = viewModel.uiState.value.foods
-            assertEquals(riceRow.copy(gramsInput = "150", review = MealFoodReview.CHECKED), riceAfter)
-            assertEquals(stewRow.copy(review = MealFoodReview.CHECKED), stewAfter)
+            assertEquals(riceRow.copy(gramsInput = "150"), riceAfter)
+            assertEquals(stewRow, stewAfter)
         }
 
     @Test
-    fun searchAddedFoodHasNoReviewMark() =
+    fun searchAddedFoodHasNoCandidates() =
         viewModelTest { viewModel, _, _ ->
             viewModel.start(recognized)
             viewModel.onFoodAdded(gimbap, 120)
@@ -217,13 +209,11 @@ class MealPhotoConfirmViewModelTest {
                 viewModel.uiState.value.foods
                     .last()
 
-            assertNull(added.review)
             viewModel.onFoodConfirmed(added.key, MealFoodChoice(rank = null, grams = 120))
-            assertNull(
-                "회원이 고른 음식은 확인해도 표시가 생기지 않는다",
+            assertEquals(
+                added,
                 viewModel.uiState.value.foods
-                    .last()
-                    .review,
+                    .last(),
             )
             assertTrue(
                 viewModel.uiState.value

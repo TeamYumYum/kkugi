@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -79,15 +78,7 @@ private val FoodRowGap = 6.dp
 private val GramSize = 13.sp
 private val ChevronSize = 16.dp
 
-/** 이름 오른쪽 확인 표시. 시안(점 8, 체크 16 원)보다 작게 둔다(사용자 지시) */
-private val UnreadDotSize = 6.dp
-private val CheckedIconSize = 12.dp
-private val ReviewMarkGap = 4.dp
 private const val FOOD_CLICK_LABEL = "음식 고치기"
-
-/** 음식 행 확인 표시의 테스트 태그 */
-internal const val MEAL_UNREAD_MARK_TAG = "mealUnreadMark"
-internal const val MEAL_CHECKED_MARK_TAG = "mealCheckedMark"
 private val MacroBarHeight = 6.dp
 private val MacroBarRadius = 3.dp
 private val MacroBarGap = 2.dp
@@ -103,7 +94,8 @@ internal const val MEAL_MACRO_BAR_TAG = "mealMacroBar"
  * @property onMealTimeApplied 끼니·시각 시트의 `적용`. 시각은 `HH:mm`이다
  * @property isTimeValid 시트의 시각 입력이 오늘 00:00부터 지금까지인지. 아니면 `적용`이 꺼진다
  * @property onFoodConfirmed 음식 시트의 `확인`. 시트에서 고른 후보와 그램을 이때 목록에 반영한다
- * @property onFoodReplace 음식 시트의 `다른 음식 검색`. 바꾸기 모드의 M5를 연다
+ * @property onFoodReplace 음식 시트의 `다른 음식 검색`. 바꾸기 모드의 M5를 연다. 시트는 열린 채로 두므로, 경로가 확인 화면을
+ *   [MealConfirmStateKeeper]로 감싸면 M5에서 뒤로 돌아올 때 같은 시트가 다시 열린다
  * @property onFindFood `다른 음식 찾기`. 담기 모드의 M5를 연다
  */
 internal class MealConfirmActions(
@@ -290,7 +282,7 @@ internal fun BitmapPhoto(
 }
 
 /**
- * 순서는 합계, 음식 행들, `다른 음식 찾기`다. 음식 행 첫 줄은 이름(한 줄 말줄임)과 확인 표시, 오른쪽에 그램·kcal·꺾쇠다.
+ * 순서는 합계, 음식 행들, `다른 음식 찾기`다. 음식 행 첫 줄은 이름(한 줄 말줄임), 오른쪽에 그램·kcal·꺾쇠다.
  * 둘째 줄은 얇은 탄단지 막대와 숫자 줄이고, 영양 정보가 없으면 `영양 정보 없음`이다. 행 어디를 눌러도 [onFoodClick]으로 같은 음식 시트가 열린다.
  */
 @Composable
@@ -322,19 +314,13 @@ internal fun MealFoodCard(
                     verticalArrangement = Arrangement.spacedBy(FoodRowGap),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            GText(
-                                food.name,
-                                Modifier.weight(1f, fill = false),
-                                style = type.option.copy(fontWeight = FontWeight.Bold),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            food.review?.let { review ->
-                                Spacer(Modifier.width(ReviewMarkGap))
-                                FoodReviewMark(review)
-                            }
-                        }
+                        GText(
+                            food.name,
+                            Modifier.weight(1f),
+                            style = type.option.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         if (food.catalogId != null) {
                             GText(
                                 foodAmountText(food.grams) ?: "양을 정해 주세요",
@@ -362,26 +348,6 @@ internal fun MealFoodCard(
             }
         }
         link("다른 음식 찾기", onClick = { if (enabled) onFindFood() }, icon = "plus")
-    }
-}
-
-/** 이름 오른쪽의 확인 표시. 확인 전은 빨간 점, 확인함은 초록 체크다 */
-@Composable
-private fun FoodReviewMark(review: MealFoodReview) {
-    val colors = GTheme.colors
-    when (review) {
-        MealFoodReview.UNREAD ->
-            Box(
-                Modifier
-                    .size(UnreadDotSize)
-                    .background(colors.danger, CircleShape)
-                    .testTag(MEAL_UNREAD_MARK_TAG)
-                    .semantics { contentDescription = "확인 전" },
-            )
-        MealFoodReview.CHECKED ->
-            Box(Modifier.testTag(MEAL_CHECKED_MARK_TAG).semantics { contentDescription = "확인함" }) {
-                GIcon("check", null, tint = colors.success, size = CheckedIconSize)
-            }
     }
 }
 

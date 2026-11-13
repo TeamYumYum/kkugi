@@ -7,7 +7,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -20,11 +19,9 @@ import com.nyamnyam.feature.meal.data.MealPhotoRecognition
 import com.nyamnyam.feature.meal.data.MealSaveItem
 import com.nyamnyam.feature.meal.data.RecognizedFood
 import com.nyamnyam.feature.meal.data.RecognizedRegion
-import com.nyamnyam.feature.meal.data.model.Food
 import com.nyamnyam.feature.meal.data.model.Nutrition
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchViewModel
 import com.nyamnyam.feature.meal.ui.mealedit.TestClock
-import com.nyamnyam.feature.meal.ui.mealentry.MealFoodReview
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -146,7 +143,6 @@ class MealPhotoConfirmScreenTest {
                 .single()
         assertEquals("순두부찌개", food.name)
         assertEquals(2, food.candidateRank)
-        assertEquals(MealFoodReview.CHECKED, food.review)
         composeRule.onNodeWithText("저장하기").performClick()
         composeRule.waitForIdle()
         assertEquals(
@@ -156,10 +152,9 @@ class MealPhotoConfirmScreenTest {
     }
 
     @Test
-    fun outsideCloseKeepsCandidateAndDot() {
+    fun outsideCloseKeepsCandidate() {
         setContent(MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice, tofu, soybean)))))
 
-        composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("공깃밥").performClick()
         composeRule.onNode(hasText("순두부찌개") and isSelectable()).performClick()
         composeRule.onNode(clickLabel("닫기")).performSemanticsAction(SemanticsActions.OnClick)
@@ -170,40 +165,19 @@ class MealPhotoConfirmScreenTest {
             viewModel.uiState.value.foods
                 .single()
         assertEquals("바깥을 눌러 닫으면 아무것도 바뀌지 않는다", "공깃밥", food.name)
-        assertEquals(MealFoodReview.UNREAD, food.review)
-        composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertExists()
     }
 
+    // 확인 전 표시(빨간 점·초록 체크)는 쓰지 않는다. 사진 인식이 담은 행에도, 시트에서 확인한 뒤에도 표시가 없다
     @Test
-    fun confirmTurnsDotIntoCheckThatSurvivesRotation() {
-        val restoration = StateRestorationTester(composeRule)
-        val recognition = MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice))))
-        restoration.setContent {
-            GTheme {
-                GMealPhotoConfirmContent(recognition, null, {}, {}, viewModel, searchViewModel, Modifier)
-            }
-        }
+    fun recognizedRowHasNoReviewMarkBeforeOrAfterConfirm() {
+        setContent(MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice)))))
 
-        composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithText("공깃밥").performClick()
-        // 후보도 그램도 바꾸지 않고 확인한다
         composeRule.onNodeWithText("확인").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("확인함", useUnmergedTree = true).assertExists()
 
-        restoration.emulateSavedInstanceStateRestore()
-        composeRule.onNodeWithContentDescription("확인함", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun searchAddedFoodHasNoMark() {
-        setContent(MealPhotoRecognition(7, recognized = false, regions = emptyList()))
-        viewModel.onFoodAdded(Food(7, "김밥", BigDecimal("140"), BigDecimal("20"), BigDecimal("5"), BigDecimal("4")), 100)
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithText("김밥").assertExists()
+        composeRule.onNodeWithText("공깃밥").assertExists()
         composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("확인함", useUnmergedTree = true).assertDoesNotExist()
     }
