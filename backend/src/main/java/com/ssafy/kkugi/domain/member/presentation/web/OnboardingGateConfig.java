@@ -24,7 +24,7 @@ public class OnboardingGateConfig {
     @Bean
     MappedInterceptor onboardingGate(MemberOnboardingStatus onboardingStatus) {
         return new MappedInterceptor(
-                new String[] {"/api/v1/**"},
+                new String[] {"/api/v1/**", "/api/v2/coaching/chat/stream"},
                 EXCLUDED_PATHS,
                 new OnboardingGateInterceptor(onboardingStatus, true));
     }

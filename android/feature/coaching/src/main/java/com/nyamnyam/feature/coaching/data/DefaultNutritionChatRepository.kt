@@ -2,8 +2,8 @@ package com.nyamnyam.feature.coaching.data
 
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.chat.NutritionChatSource
+import com.nyamnyam.feature.coaching.data.model.ChatAnswer
 import com.nyamnyam.feature.coaching.data.model.ChatCitation
-import com.nyamnyam.feature.coaching.data.model.ChatClaim
 import com.nyamnyam.feature.coaching.data.model.ChatFailure
 import com.nyamnyam.feature.coaching.data.model.ChatUpdate
 import kotlinx.coroutines.flow.Flow
@@ -16,17 +16,20 @@ class DefaultNutritionChatRepository
     constructor(
         private val source: NutritionChatSource,
     ) : NutritionChatRepository {
-        override fun ask(question: String): Flow<ChatUpdate> =
+        override fun ask(
+            question: String,
+            previousQuestion: String?,
+        ): Flow<ChatUpdate> =
             source
-                .ask(question)
+                .ask(question, previousQuestion)
                 .map { frame ->
                     val data = frame.data
                     when (frame.event) {
-                        "claim" ->
-                            ChatUpdate.Claim(
-                                ChatClaim(
+                        "answer" ->
+                            ChatUpdate.Answer(
+                                ChatAnswer(
                                     requireNotNull(data.text),
-                                    requireNotNull(data.citations).map {
+                                    requireNotNull(data.citations).distinctBy { it.evidenceId }.map {
                                         ChatCitation(it.title, it.quote, it.sourceUrl)
                                     },
                                 ),

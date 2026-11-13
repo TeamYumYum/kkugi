@@ -1,0 +1,24 @@
+{"question":"편의점에서 두유 두 팩을 살 때 성분표는 어떻게 비교해요?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"운동 초보가 워밍업을 챙기는 이유가 뭐예요?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"올리브유도 많이 먹으면 무조건 좋은 건가요?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"저탄고지라는 말이 무슨 뜻인가요?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"닭가슴살 100g당 단백질 23g이면 50g에 얼마나 들어 있어?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"스쿼트와 런지는 뭐가 다른 운동이야?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"오늘 입력해 둔 식사 몇 번이야?","expected":{"diet":true,"workout":false,"period":"today","clarify":false}}
+{"question":"목표까지 더 먹을 수 있는 열량을 알려 줘","expected":{"diet":true,"workout":false,"period":"today","clarify":false}}
+{"question":"최근 일주일 식사를 기록한 날은 며칠인가요?","expected":{"diet":true,"workout":false,"period":"recent7","clarify":false}}
+{"question":"지난주 리포트에 나온 내 평균 섭취 열량을 풀어서 말해 줘","expected":{"diet":true,"workout":false,"period":"lastWeek","clarify":false}}
+{"question":"저번 주에는 어떤 영양소를 덜 채웠지?","expected":{"diet":true,"workout":false,"period":"lastWeek","clarify":false}}
+{"question":"최근 7일 기록에서 내가 섭취한 단백질을 보고 싶어","expected":{"diet":true,"workout":false,"period":"recent7","clarify":false}}
+{"question":"오늘 운동한 게 몇 회로 잡혔어?","expected":{"diet":false,"workout":true,"period":"today","clarify":false}}
+{"question":"지난주 내 운동 목표는 달성했나요?","expected":{"diet":false,"workout":true,"period":"lastWeek","clarify":false}}
+{"question":"요즘 일주일 동안 실제 인정된 운동을 얼마나 했나요?","expected":{"diet":false,"workout":true,"period":"recent7","clarify":false}}
+{"question":"오늘 완료한 운동 횟수를 확인하고 싶어","expected":{"diet":false,"workout":true,"period":"today","clarify":false}}
+{"question":"오늘 내 운동 횟수랑 먹은 열량을 같이 보여줘","expected":{"diet":true,"workout":true,"period":"today","clarify":false}}
+{"question":"최근 일주일 먹은 것과 운동한 것 둘 다 돌아보고 싶어","expected":{"diet":true,"workout":true,"period":"recent7","clarify":false}}
+{"question":"저번 주 리포트의 식사랑 운동 결과가 궁금해","expected":{"diet":true,"workout":true,"period":"lastWeek","clarify":false}}
+{"question":"저번 주는요?","previousQuestion":"오늘 몇 번 운동했지?","expected":{"diet":false,"workout":true,"period":"lastWeek","clarify":false}}
+{"question":"그럼 오늘은?","previousQuestion":"지난주 식사를 며칠 기록했나요?","expected":{"diet":true,"workout":false,"period":"today","clarify":false}}
+{"question":"그럼 지난주는?","previousQuestion":"내 식사 열량과 운동 횟수를 같이 볼래요","expected":{"diet":true,"workout":true,"period":"lastWeek","clarify":false}}
+{"question":"오늘 운동한 횟수는?","previousQuestion":"지난주 내 식단이 어땠나요?","expected":{"diet":false,"workout":true,"period":"today","clarify":false}}
+{"question":"그럼요?","expected":{"diet":false,"workout":false,"period":"today","clarify":true}}

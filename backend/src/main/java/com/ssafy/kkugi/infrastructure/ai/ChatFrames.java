@@ -51,16 +51,22 @@ final class ChatFrames {
                     "CHAT_TIMEOUT",
                     "INTERNAL_ERROR");
     private final String id;
+    private final boolean personal;
     private final Map<String, String> sources = new HashMap<>();
     int seq;
 
     ChatFrames(String id) {
+        this(id, false);
+    }
+
+    ChatFrames(String id, boolean personal) {
+        this.personal = personal;
         this.id = id;
     }
 
     record Frame(String event, String data) {
         boolean terminal() {
-            return !event.equals("claim");
+            return event.equals("done") || event.equals("error");
         }
 
         public byte[] bytes() {
@@ -94,11 +100,18 @@ final class ChatFrames {
         JsonNode obj = JSON.readTree(data);
         require(obj != null && obj.isObject() && text(obj, "messageId", 36).equals(id));
         switch (event) {
-            case "claim" -> {
-                require(obj.size() == 4 && seq < 5 && number(obj, "seq") == seq + 1);
-                text(obj, "text", 500);
+            case "claim", "answer" -> {
+                require(event.equals(personal ? "answer" : "claim"));
+                require(
+                        obj.size() == 4
+                                && seq < (personal ? 1 : 5)
+                                && number(obj, "seq") == seq + 1);
+                text(obj, "text", personal ? 16384 : 500);
                 var refs = obj.path("citations");
-                require(refs.isArray() && refs.size() >= 1 && refs.size() <= 5);
+                require(
+                        refs.isArray()
+                                && refs.size() >= (personal ? 0 : 1)
+                                && refs.size() <= (personal ? 3 : 5));
                 for (var ref : refs) {
                     require(ref.isObject() && ref.size() == 6);
                     var key = text(ref, "evidenceId", 256);
@@ -112,7 +125,7 @@ final class ChatFrames {
                                             text(ref, "title", 1024),
                                             source.toString()));
                     var old = sources.putIfAbsent(key, identity);
-                    require(old == null || old.equals(identity));
+                    require(old == null || (!personal && old.equals(identity)));
                     text(ref, "quote", 4096);
                 }
             }

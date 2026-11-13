@@ -1,0 +1,35 @@
+{
+  "router_sha256": "aaae4d940fedcad5adf3ca03dd7e3caa29b8c1446818b179b31910011c9d4c87",
+  "evaluation": "post-review regression; labels previously examined",
+  "datasets": {
+    "confirmation": {
+      "sha256": "2bf11174d84032c4a0ad8b6ef32f34f7fe56287eeae60651b501ae40d00e5cc5",
+      "total": 36,
+      "exact": 34,
+      "unnecessary": 0,
+      "failed_indices": [
+        7,
+        33
+      ],
+      "unnecessary_indices": [],
+      "median_ms": 32.47,
+      "p95_ms": 117.57,
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    "holdout": {
+      "sha256": "05f825c71250f3dcc47095397fae1e8241d71018facee619ee07387d80a88d29",
+      "total": 29,
+      "exact": 28,
+      "unnecessary": 0,
+      "failed_indices": [
+        11
+      ],
+      "unnecessary_indices": [],
+      "median_ms": 30.51,
+      "p95_ms": 70.17,
+      "input_tokens": 0,
+      "output_tokens": 0
+    }
+  }
+}

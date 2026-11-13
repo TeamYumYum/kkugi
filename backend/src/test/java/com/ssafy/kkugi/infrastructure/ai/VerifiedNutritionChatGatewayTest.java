@@ -19,7 +19,11 @@ class VerifiedNutritionChatGatewayTest {
         when(upstream.completion()).thenReturn(result.minimalCompletionStage());
         when(client.relay(anyString(), any())).thenReturn(upstream);
         var call =
-                new VerifiedNutritionChatGateway(client)
+                new VerifiedNutritionChatGateway(
+                                client,
+                                mock(
+                                        com.ssafy.kkugi.domain.coaching.application
+                                                .PersonalChatContextService.class))
                         .relay("질문", mock(NutritionChatGateway.Sink.class));
         result.completeExceptionally(new VerifiedChatClient.Failure(status, code));
         var error =

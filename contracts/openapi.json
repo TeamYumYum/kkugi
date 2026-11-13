@@ -512,6 +512,96 @@
         }
       }
     },
+    "/api/v2/coaching/chat/stream" : {
+      "post" : {
+        "tags" : [ "Coaching" ],
+        "summary" : "회원 기록을 반영한 채팅 답변",
+        "description" : "온보딩한 회원의 질문에 answer 한 편을 보내고 done으로 종료한다. 자료나 설명이 필요하면 done만 보낼 수 있다. 전체 기한은 120초다.",
+        "operationId" : "streamPersonalChat",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PersonalChatRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "answer, done, error 이벤트",
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PersonalChatEvent"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "잘못된 질문",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "인증 실패",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "온보딩 필요",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "502" : {
+            "description" : "생성 또는 스트림 검증 실패",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "자료 미준비",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "504" : {
+            "description" : "전체 기한 초과",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workout-sessions" : {
       "get" : {
         "tags" : [ "Workout" ],
@@ -3841,6 +3931,112 @@
           }
         }
       },
+      "PersonalChatRequest" : {
+        "type" : "object",
+        "properties" : {
+          "question" : {
+            "type" : "string",
+            "description" : "양 끝 공백을 제거한 현재 질문",
+            "maxLength" : 1000,
+            "minLength" : 1
+          },
+          "previousQuestion" : {
+            "type" : [ "string", "null" ],
+            "description" : "같은 화면의 직전 질문 한 건",
+            "maxLength" : 1000,
+            "minLength" : 1
+          }
+        },
+        "propertyNames" : {
+          "type" : "string",
+          "enum" : [ "question", "previousQuestion" ]
+        },
+        "required" : [ "question" ]
+      },
+      "NutritionChatCitation" : {
+        "type" : "object",
+        "properties" : {
+          "evidenceId" : {
+            "type" : "string"
+          },
+          "documentId" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          },
+          "quote" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "documentId", "evidenceId", "quote", "sourceUrl", "title", "version" ]
+      },
+      "PersonalChatEvent" : {
+        "type" : "object",
+        "description" : "SSE data. answer: seq/text/citations; done: status/claimCount/clarification/pipelineVersion; error: code/message/lastSeq. 이벤트별 나머지 필드는 생략된다.",
+        "properties" : {
+          "messageId" : {
+            "type" : "string"
+          },
+          "seq" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "answer 순번은 1"
+          },
+          "text" : {
+            "type" : [ "string", "null" ]
+          },
+          "citations" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/NutritionChatCitation"
+            }
+          },
+          "status" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "answered", "insufficient_evidence", "out_of_scope" ]
+          },
+          "claimCount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "clarification" : {
+            "type" : [ "string", "null" ]
+          },
+          "pipelineVersion" : {
+            "type" : [ "string", "null" ]
+          },
+          "code" : {
+            "type" : [ "string", "null" ]
+          },
+          "message" : {
+            "type" : [ "string", "null" ]
+          },
+          "lastSeq" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "messageId" ]
+      },
+      "ApiResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : { },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
       "WorkoutSessionExerciseRequest" : {
         "type" : "object",
         "properties" : {
@@ -5230,30 +5426,6 @@
         },
         "required" : [ "question" ]
       },
-      "NutritionChatCitation" : {
-        "type" : "object",
-        "properties" : {
-          "evidenceId" : {
-            "type" : "string"
-          },
-          "documentId" : {
-            "type" : "string"
-          },
-          "version" : {
-            "type" : "string"
-          },
-          "title" : {
-            "type" : "string"
-          },
-          "sourceUrl" : {
-            "type" : "string"
-          },
-          "quote" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "documentId", "evidenceId", "quote", "sourceUrl", "title", "version" ]
-      },
       "NutritionChatEvent" : {
         "type" : "object",
         "description" : "SSE data. claim: seq/text/citations; done: status/claimCount/clarification/pipelineVersion; error: code/message/lastSeq. 이벤트별 나머지 필드는 생략된다.",
@@ -5301,18 +5473,6 @@
           }
         },
         "required" : [ "messageId" ]
-      },
-      "ApiResponse" : {
-        "type" : "object",
-        "properties" : {
-          "success" : {
-            "type" : "boolean"
-          },
-          "data" : { },
-          "error" : {
-            "$ref" : "#/components/schemas/ErrorDetail"
-          }
-        }
       },
       "RecalcChoiceRequest" : {
         "type" : "object",

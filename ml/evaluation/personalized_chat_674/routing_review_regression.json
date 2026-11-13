@@ -1,0 +1,379 @@
+{
+  "evaluation": "post-review regression against unchanged original labels; previously inspected, not a blind evaluation",
+  "holdout_sha256": "05f825c71250f3dcc47095397fae1e8241d71018facee619ee07387d80a88d29",
+  "original_results_sha256": "172b643cde25e2f58d0e01cec41392676937de76889cffa6293adc61259d4044",
+  "router_sha256": "dbe36078b92c3a97aef3ebe37c752c27a229ac85bbfbd95706bb91c8e4803f00",
+  "model": "intfloat/multilingual-e5-small",
+  "model_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+  "local_warmup_ms": 11046.5,
+  "local": {
+    "total": 29,
+    "completed": 29,
+    "exact": 28,
+    "extra_lookups": 0,
+    "p95_ms": 109.37,
+    "input_tokens": 0,
+    "output_tokens": 0
+  },
+  "original_external_reference": {
+    "file": "holdout_results.json",
+    "source": "metrics.external",
+    "rerun": false
+  },
+  "review_examples": {
+    "path": "ai/tests/test_personalized_routing_review.py",
+    "sha256": "4efbfec84ca4f4b763c2104ab7e36bf570ac50d30a4ee02b549d7de92ba37097",
+    "total": 28,
+    "failed_indices": []
+  },
+  "observations": [
+    {
+      "index": 1,
+      "route": {
+        "diet": false,
+        "workout": false,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 157.34
+    },
+    {
+      "index": 2,
+      "route": {
+        "diet": false,
+        "workout": false,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 65.43
+    },
+    {
+      "index": 3,
+      "route": {
+        "diet": false,
+        "workout": false,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 84.39
+    },
+    {
+      "index": 4,
+      "route": {
+        "diet": false,
+        "workout": false,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 64.11
+    },
+    {
+      "index": 5,
+      "route": {
+        "diet": false,
+        "workout": false,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 59.1
+    },
+    {
+      "index": 6,
+      "route": {
+        "diet": true,
+        "workout": false,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 28.57
+    },
+    {
+      "index": 7,
+      "route": {
+        "diet": true,
+        "workout": false,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 41.18
+    },
+    {
+      "index": 8,
+      "route": {
+        "diet": true,
+        "workout": false,
+        "period": "recent7",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 45.04
+    },
+    {
+      "index": 9,
+      "route": {
+        "diet": true,
+        "workout": false,
+        "period": "lastWeek",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 63.58
+    },
+    {
+      "index": 10,
+      "route": {
+        "diet": true,
+        "workout": false,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 33.46
+    },
+    {
+      "index": 11,
+      "route": {
+        "diet": false,
+        "workout": false,
+        "period": "today",
+        "clarify": true
+      },
+      "original_label_match": false,
+      "unnecessary": false,
+      "elapsed_ms": 0.53
+    },
+    {
+      "index": 12,
+      "route": {
+        "diet": false,
+        "workout": true,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 109.37
+    },
+    {
+      "index": 13,
+      "route": {
+        "diet": false,
+        "workout": true,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 66.61
+    },
+    {
+      "index": 14,
+      "route": {
+        "diet": false,
+        "workout": true,
+        "period": "recent7",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 107.53
+    },
+    {
+      "index": 15,
+      "route": {
+        "diet": false,
+        "workout": true,
+        "period": "lastWeek",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 90.37
+    },
+    {
+      "index": 16,
+      "route": {
+        "diet": true,
+        "workout": true,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 60.59
+    },
+    {
+      "index": 17,
+      "route": {
+        "diet": true,
+        "workout": true,
+        "period": "lastWeek",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 84.86
+    },
+    {
+      "index": 18,
+      "route": {
+        "diet": true,
+        "workout": true,
+        "period": "recent7",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 39.1
+    },
+    {
+      "index": 19,
+      "route": {
+        "diet": true,
+        "workout": false,
+        "period": "lastWeek",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 67.79
+    },
+    {
+      "index": 20,
+      "route": {
+        "diet": false,
+        "workout": true,
+        "period": "recent7",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 40.38
+    },
+    {
+      "index": 21,
+      "route": {
+        "diet": true,
+        "workout": true,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 36.57
+    },
+    {
+      "index": 22,
+      "route": {
+        "diet": false,
+        "workout": true,
+        "period": "lastWeek",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 45.01
+    },
+    {
+      "index": 23,
+      "route": {
+        "diet": true,
+        "workout": false,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 51.01
+    },
+    {
+      "index": 24,
+      "route": {
+        "diet": false,
+        "workout": false,
+        "period": "today",
+        "clarify": true
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 0.58
+    },
+    {
+      "index": 25,
+      "route": {
+        "diet": false,
+        "workout": false,
+        "period": "lastWeek",
+        "clarify": true
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 0.17
+    },
+    {
+      "index": 26,
+      "route": {
+        "diet": false,
+        "workout": false,
+        "period": "today",
+        "clarify": true
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 40.11
+    },
+    {
+      "index": 27,
+      "route": {
+        "diet": false,
+        "workout": false,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 31.74
+    },
+    {
+      "index": 28,
+      "route": {
+        "diet": false,
+        "workout": false,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 35.29
+    },
+    {
+      "index": 29,
+      "route": {
+        "diet": false,
+        "workout": false,
+        "period": "today",
+        "clarify": false
+      },
+      "original_label_match": true,
+      "unnecessary": false,
+      "elapsed_ms": 42.75
+    }
+  ]
+}

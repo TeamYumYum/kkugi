@@ -60,12 +60,18 @@ class NutritionChatControllerTest {
     }
 
     HttpRequest request(String body, boolean authenticated) {
+        return request("v1", body, authenticated);
+    }
+
+    HttpRequest request(String version, String body, boolean authenticated) {
         var b =
                 HttpRequest.newBuilder(
                                 URI.create(
                                         "http://127.0.0.1:"
                                                 + port
-                                                + "/api/v1/coaching/chat/stream"))
+                                                + "/api/"
+                                                + version
+                                                + "/coaching/chat/stream"))
                         .timeout(Duration.ofSeconds(8))
                         .header("Content-Type", "application/json")
                         .header("Accept", "text/event-stream");
@@ -106,6 +112,67 @@ class NutritionChatControllerTest {
             assertEquals(400, response.statusCode());
         }
         verifyNoInteractions(gateway);
+    }
+
+    @Test
+    void personalChatRequiresOnboardedMember() throws Exception {
+        when(onboarding.isOnboarded(990_623L)).thenReturn(false);
+        String body = "{\"question\":\"질문\"}";
+        assertEquals(
+                401,
+                http.send(request("v2", body, false), HttpResponse.BodyHandlers.ofString())
+                        .statusCode());
+        assertEquals(
+                403,
+                http.send(request("v2", body, true), HttpResponse.BodyHandlers.ofString())
+                        .statusCode());
+        verifyNoInteractions(gateway);
+    }
+
+    @Test
+    void personalChatRejectsMalformedAndUntrustedFields() throws Exception {
+        for (String body :
+                java.util.List.of(
+                        "{\"question\":\"q\",\"memberId\":1}",
+                        "{\"question\":true}",
+                        "{\"question\":\"q\",\"question\":\"x\"}",
+                        "{\"question\":\"q\",\"previousQuestion\":null,\"previousQuestion\":null}",
+                        "{\"previousQuestion\":\"x\"}",
+                        "{\"question\":\"q\",\"previousQuestion\":\"  \"}",
+                        "{\"question\":\"q\",\"previousQuestion\":\"" + "가".repeat(1001) + "\"}")) {
+            assertEquals(
+                    400,
+                    http.send(request("v2", body, true), HttpResponse.BodyHandlers.ofString())
+                            .statusCode());
+        }
+        verifyNoInteractions(gateway);
+    }
+
+    @Test
+    void personalChatUsesTokenMemberAndOptionalPreviousQuestion() throws Exception {
+        when(gateway.relayPersonal(anyLong(), anyString(), nullable(String.class), any()))
+                .thenAnswer(
+                        args -> {
+                            NutritionChatGateway.Sink sink = args.getArgument(3);
+                            sink.write(
+                                    "event: done\ndata: {}\n\n".getBytes(StandardCharsets.UTF_8));
+                            var call = mock(NutritionChatGateway.Call.class);
+                            when(call.completion())
+                                    .thenReturn(CompletableFuture.completedFuture(null));
+                            return call;
+                        });
+        for (String extra :
+                java.util.List.of(
+                        "", ",\"previousQuestion\":null", ",\"previousQuestion\":\"  지난 질문  \"")) {
+            var response =
+                    http.send(
+                            request("v2", "{\"question\":\"  지금  \"" + extra + "}", true),
+                            HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, response.statusCode());
+            assertEquals("no-store", response.headers().firstValue("Cache-Control").orElseThrow());
+        }
+        verify(gateway, times(2)).relayPersonal(eq(990_623L), eq("지금"), isNull(), any());
+        verify(gateway).relayPersonal(eq(990_623L), eq("지금"), eq("지난 질문"), any());
     }
 
     @Test
