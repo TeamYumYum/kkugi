@@ -61,6 +61,8 @@ enum class RecognitionStatus { RECOGNIZED, FAILED }
  * @property rank 영역 안의 순번
  * @property grams 추정한 양. 목록에 없는 음식이면 null이다
  * @property nutrition 추정한 양의 영양. 목록에 없는 음식이면 null이다
+ * @property foodId 음식 목록의 음식 ID. 목록에 없는 음식이면 null이다. 식사 고치기의 음식 시트가 이 후보로 바꿀 때 쓴다
+ * @property nutritionPer100g 100그램당 영양. 목록에 없는 음식이면 null이다
  */
 data class RecognitionCandidate(
     val regionNo: Int,
@@ -68,4 +70,6 @@ data class RecognitionCandidate(
     val name: String,
     val grams: Int?,
     val nutrition: Nutrition?,
+    val foodId: Long? = null,
+    val nutritionPer100g: Nutrition? = null,
 )

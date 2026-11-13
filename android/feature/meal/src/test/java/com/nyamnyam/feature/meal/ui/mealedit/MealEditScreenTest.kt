@@ -54,7 +54,7 @@ class MealEditScreenTest {
                             onBack = { calls += "back" },
                             onMealTimeApplied = { type, time -> calls += "time:$type:$time" },
                             isTimeValid = { true },
-                            onGramsApplied = { key, grams -> calls += "grams:$key:$grams" },
+                            onFoodConfirmed = { key, choice -> calls += "confirm:$key:${choice.rank}:${choice.grams}" },
                             onFoodRemoved = { calls += "remove:$it" },
                             onFoodReplace = { calls += "replace:$it" },
                             onFindFood = { calls += "find" },
@@ -77,6 +77,9 @@ class MealEditScreenTest {
         composeRule.onNodeWithText("점심 · 오후 12:30").assertExists()
         composeRule.onNodeWithText("210g").assertExists()
         composeRule.onNodeWithText("영양 정보 없음").assertExists()
+        // 이미 확인해 저장한 기록이라 확인 표시가 없다
+        composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("확인함", useUnmergedTree = true).assertDoesNotExist()
         // 오늘 합계와 목표를 읽어도 카드 아래 설명 문장은 쓰지 않는다
         composeRule.onNodeWithText("저장하면", substring = true).assertDoesNotExist()
         // 사진이 없는 식사는 사진 영역이 없다

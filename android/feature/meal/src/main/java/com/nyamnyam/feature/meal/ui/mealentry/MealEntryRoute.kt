@@ -19,7 +19,7 @@ object MealEntryNavigation {
 
 /**
  * 추천 음식 기록. 홈의 마지막 끼니 추천에서 들어온다. HTML에 이 화면은 없어 사진 없는 M3 배치를 그대로 쓴다.
- * 음식 행은 M4 시트를, `다른 음식 찾기`와 `다른 음식으로`는 같은 화면 안의 M5를 연다. 저장이 끝나면 완료 화면 없이 [onDone]을 부른다.
+ * 음식 행은 음식 시트를, `다른 음식 찾기`와 시트의 `다른 음식 검색`은 같은 화면 안의 M5를 연다. 저장이 끝나면 완료 화면 없이 [onDone]을 부른다.
  */
 @Composable
 fun PrefilledMealEntryRoute(
@@ -120,7 +120,7 @@ private fun MealEntryContent(
                         viewModel.onTimeChanged(time)
                     },
                     isTimeValid = viewModel::isTimeValid,
-                    onGramsApplied = { key, value -> viewModel.onGramsChanged(key, value.toString()) },
+                    onFoodConfirmed = { key, choice -> choice.grams?.let { viewModel.onGramsChanged(key, it.toString()) } },
                     onFoodRemoved = viewModel::onFoodRemoved,
                     onFoodReplace = viewModel::onReplaceRequested,
                     onFindFood = viewModel::onSearchOpened,

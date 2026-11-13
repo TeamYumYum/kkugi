@@ -2,6 +2,7 @@ package com.nyamnyam.feature.meal.data
 
 import com.nyamnyam.core.network.PhotoDownloader
 import com.nyamnyam.core.network.apiCall
+import com.nyamnyam.core.network.generated.model.FoodNutritionResponse
 import com.nyamnyam.core.network.generated.model.MealDetailItemResponse
 import com.nyamnyam.core.network.generated.model.MealDetailResponse
 import com.nyamnyam.core.network.generated.model.MealNutritionValueResponse
@@ -82,10 +83,15 @@ private fun RecognitionCandidateResponse.toCandidate(regionNo: Int): Recognition
         name = foodName,
         grams = grams.takeIf { listed },
         nutrition = nutrition.toNutrition().takeIf { listed },
+        foodId = foodId,
+        nutritionPer100g = nutritionPer100g.toNutrition().takeIf { listed },
     )
 }
 
 private fun MealNutritionValueResponse.toNutrition(): Nutrition =
+    Nutrition(kcal = kcal, carbohydrateG = carbohydrateG, proteinG = proteinG, fatG = fatG)
+
+private fun FoodNutritionResponse.toNutrition(): Nutrition =
     Nutrition(kcal = kcal, carbohydrateG = carbohydrateG, proteinG = proteinG, fatG = fatG)
 
 private fun NutritionResponse.toNutrition(): Nutrition =

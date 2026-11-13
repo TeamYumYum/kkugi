@@ -18,7 +18,7 @@ import com.nyamnyam.feature.meal.ui.mealentry.MealConfirmScreen
 import com.nyamnyam.feature.meal.ui.mealentry.MealSavedBadges
 
 /**
- * 사진 인식 결과 확인. 인식 실패이고 담은 음식이 없으면 M6, 검색 중이면 M5, 그 밖에는 M3(양 고치기는 M3 위의 M4 시트)를 그린다.
+ * 사진 인식 결과 확인. 인식 실패이고 담은 음식이 없으면 M6, 검색 중이면 M5, 그 밖에는 M3(음식 고치기는 M3 위의 음식 시트)를 그린다.
  * 저장이 끝나면 완료 화면 없이 곧바로 [onSaved]를 부른다.
  *
  * @param onBack 이 목적지를 떠난다. 묻지 않고 바로 떠나며, 검색 중의 뒤로는 검색만 닫는다
@@ -101,7 +101,7 @@ internal fun GMealPhotoConfirmContent(
                     viewModel.onTimeChanged(time)
                 },
                 isTimeValid = viewModel::isTimeValid,
-                onGramsApplied = { key, grams -> viewModel.onGramsChanged(key, grams.toString()) },
+                onFoodConfirmed = viewModel::onFoodConfirmed,
                 onFoodRemoved = viewModel::onFoodRemoved,
                 onFoodReplace = viewModel::onReplaceRequested,
                 onFindFood = viewModel::onSearchOpened,
@@ -109,20 +109,8 @@ internal fun GMealPhotoConfirmContent(
             ),
         modifier = modifier,
         photo = { MealConfirmPhoto(preview) },
+        candidatesOf = uiState::candidatesOf,
     )
-    // M4 `다른 음식으로`가 대안 후보가 있는 행에서 눌리면 후보 시트를 연다(S15P31E101-660)
-    uiState.choosingFood?.let { food ->
-        uiState.regionOf(food)?.let { region ->
-            MealCandidateSheet(
-                region = region,
-                // 검색으로 바꾼 행은 순번을 지키지만 그 후보의 음식이 아니므로 선택 표시를 하지 않는다
-                selectedRank = region.candidates.firstOrNull { it.rank == food.candidateRank && it.name == food.name }?.rank,
-                onChoose = viewModel::onCandidateChosen,
-                onSearch = viewModel::onSearchFromCandidates,
-                onDismiss = viewModel::onCandidatesClosed,
-            )
-        }
-    }
 }
 
 private fun PhotoMealSaveError.messageRes(): Int =

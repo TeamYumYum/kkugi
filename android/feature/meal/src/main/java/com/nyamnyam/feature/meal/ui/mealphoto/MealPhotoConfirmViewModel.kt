@@ -14,6 +14,8 @@ import com.nyamnyam.feature.meal.data.model.Nutrition
 import com.nyamnyam.feature.meal.ui.mealedit.KOREA
 import com.nyamnyam.feature.meal.ui.mealedit.koreaNow
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryFood
+import com.nyamnyam.feature.meal.ui.mealentry.MealFoodChoice
+import com.nyamnyam.feature.meal.ui.mealentry.MealFoodReview
 import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
 import com.nyamnyam.feature.meal.ui.mealentry.MealType
 import com.nyamnyam.feature.meal.ui.mealentry.addedFood
@@ -38,7 +40,7 @@ import javax.inject.Inject
 
 /**
  * 사진 인식 결과를 확인하고 고쳐 사진 식사로 저장한다(REQ-MEAL-02·03·04, S15P31E101-262).
- * 영역마다 1순위 후보로 음식 행 하나를 만든다. 행은 (영역 번호, 순번)을 들고 다닌다. 후보 시트에서 2·3순위를 고르면 그 순번으로,
+ * 영역마다 1순위 후보로 음식 행 하나를 만든다. 행은 (영역 번호, 순번)을 들고 다닌다. 음식 시트에서 2·3순위를 고르면 그 순번으로,
  * 검색으로 바꾸면 순번을 지킨 채, 더한 음식은 둘 다 없이 보낸다. 뺀 영역은 보내지 않는다.
  * 서버가 이 값으로 원본 인식과 최종 결과를 잇고 수정 여부를 계산한다(Q-MEAL-17, S15P31E101-660).
  * 인식과 초안은 메모리에만 있다. 화면을 떠나거나 프로세스가 다시 만들어지면 사라지며, 기기에 쌓아 두거나 자동으로 다시 보내지 않는다(ADR-0023).
@@ -77,7 +79,13 @@ class MealPhotoConfirmViewModel internal constructor(
                 recognitionId = recognition.recognitionId,
                 recognized = recognition.recognized,
                 regions = recognition.regions,
-                foods = recognition.regions.map { it.candidates.first().toEntryFood(newKey(), it.regionNo) },
+                foods =
+                    recognition.regions.map {
+                        it.candidates
+                            .first()
+                            .toEntryFood(newKey(), it.regionNo)
+                            .copy(review = MealFoodReview.UNREAD)
+                    },
                 mealType = defaultMealType(now.toLocalTime()),
                 mealDate = now.toLocalDate(),
                 timeInput = formatMealTime(now.toLocalTime()),
@@ -128,41 +136,29 @@ class MealPhotoConfirmViewModel internal constructor(
     /** 음식을 더하려고 M5를 연다 */
     fun onSearchOpened() = edit { it.copy(isSearching = true, replacingKey = null) }
 
-    /**
-     * M4 `다른 음식으로`. 대안 후보가 둘 이상인 영역의 항목이면 후보 시트를 열고, 아니면 바꾸기 모드의 M5를 연다.
-     * 후보 항목은 검색으로 바꿔도 영역 번호와 순번을 지킨다.
-     */
+    /** 음식 시트의 `다른 음식 검색`. 그 행을 바꾸기 모드의 M5로 연다. 후보 항목은 검색으로 바꿔도 영역 번호와 순번을 지킨다 */
     fun onReplaceRequested(key: String) =
-        edit { state ->
-            val food = state.foods.firstOrNull { it.key == key }
-            when {
-                food == null -> state
-                (state.regionOf(food)?.candidates?.size ?: 0) > 1 -> state.copy(choosingKey = key)
-                else -> state.copy(isSearching = true, replacingKey = key)
-            }
-        }
+        edit { state -> if (state.foods.any { it.key == key }) state.copy(isSearching = true, replacingKey = key) else state }
 
-    /** 후보 시트에서 [rank]순위를 고른다. 그 후보의 음식, 양, 영양으로 행을 바꾸고 순번을 [rank]로 바꾼다 */
-    fun onCandidateChosen(rank: Int) =
-        edit { state ->
-            val food = state.choosingFood
-            val candidate = food?.let(state::regionOf)?.candidates?.firstOrNull { it.rank == rank }
-            if (food == null || candidate == null) {
-                state.copy(choosingKey = null)
-            } else {
-                val chosen = candidate.toEntryFood(food.key, food.candidateRegionNo ?: return@edit state)
-                state.copy(choosingKey = null, foods = state.foods.map { if (it.key == food.key) chosen else it })
-            }
-        }
-
-    /** 후보 시트의 `직접 검색`. 시트를 닫고 그 행을 바꾸기 모드의 M5로 연다 */
-    fun onSearchFromCandidates() =
-        edit { state ->
-            val key = state.choosingKey
-            if (key == null) state else state.copy(choosingKey = null, isSearching = true, replacingKey = key)
-        }
-
-    fun onCandidatesClosed() = _uiState.update { it.copy(choosingKey = null) }
+    /**
+     * 음식 시트의 `확인`. 시트에서 다른 후보를 골랐으면 그 후보의 음식, 영양, 순번으로 행을 바꾸고, 시트의 그램을 반영한다.
+     * 사진 인식이 담은 행이면 빨간 점이 초록 체크로 바뀐다. 후보도 그램도 바꾸지 않았어도 체크가 된다.
+     */
+    fun onFoodConfirmed(
+        key: String,
+        choice: MealFoodChoice,
+    ) = edit { state ->
+        val food = state.foods.firstOrNull { it.key == key } ?: return@edit state
+        val regionNo = food.candidateRegionNo
+        val candidate = choice.rank?.let { rank -> state.regionOf(food)?.candidates?.firstOrNull { it.rank == rank } }
+        val base = if (candidate != null && regionNo != null) candidate.toEntryFood(key, regionNo) else food
+        val confirmed =
+            base.copy(
+                gramsInput = if (base.catalogId == null) null else choice.grams?.toString() ?: base.gramsInput,
+                review = food.review?.let { MealFoodReview.CHECKED },
+            )
+        state.copy(foods = state.foods.map { if (it.key == key) confirmed else it })
+    }
 
     fun onSearchClosed() = _uiState.update { it.copy(isSearching = false, replacingKey = null) }
 
@@ -192,7 +188,8 @@ class MealPhotoConfirmViewModel internal constructor(
             if (!canEdit(state) || key == null) {
                 closed
             } else {
-                closed.copy(foods = state.foods.map { if (it.key == key) replaceFood(it, food) else it })
+                // 검색에서 회원이 직접 고른 음식이라 확인 표시를 두지 않는다
+                closed.copy(foods = state.foods.map { if (it.key == key) replaceFood(it, food).copy(review = null) else it })
             }
         }
     }
@@ -207,10 +204,6 @@ class MealPhotoConfirmViewModel internal constructor(
             state.isSaving -> false
             state.isSearching -> {
                 onSearchClosed()
-                false
-            }
-            state.choosingKey != null -> {
-                onCandidatesClosed()
                 false
             }
             else -> true

@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,9 +13,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,8 +38,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -77,15 +76,18 @@ private val MealTimeChipBorder = 1.dp
 private val TotalSize = 15.sp
 private val ChipGap = 6.dp
 private val FoodRowGap = 6.dp
-private val GramChipHeight = 22.dp
-private val GramChipRadius = 7.dp
-private val GramChipPadding = 9.dp
-private val GramChipGap = 3.dp
-private val GramSize = 12.5.sp
-private val GramIconSize = 11.dp
+private val GramSize = 13.sp
+private val ChevronSize = 16.dp
 
-/** 이름 영역의 최소 터치 높이 */
-private val FoodNameMinHeight = 44.dp
+/** 이름 오른쪽 확인 표시. 시안(점 8, 체크 16 원)보다 작게 둔다(사용자 지시) */
+private val UnreadDotSize = 6.dp
+private val CheckedIconSize = 12.dp
+private val ReviewMarkGap = 4.dp
+private const val FOOD_CLICK_LABEL = "음식 고치기"
+
+/** 음식 행 확인 표시의 테스트 태그 */
+internal const val MEAL_UNREAD_MARK_TAG = "mealUnreadMark"
+internal const val MEAL_CHECKED_MARK_TAG = "mealCheckedMark"
 private val MacroBarHeight = 6.dp
 private val MacroBarRadius = 3.dp
 private val MacroBarGap = 2.dp
@@ -100,15 +102,15 @@ internal const val MEAL_MACRO_BAR_TAG = "mealMacroBar"
  *
  * @property onMealTimeApplied 끼니·시각 시트의 `적용`. 시각은 `HH:mm`이다
  * @property isTimeValid 시트의 시각 입력이 오늘 00:00부터 지금까지인지. 아니면 `적용`이 꺼진다
- * @property onGramsApplied M4 `적용`. 목록에 있는 음식만 부른다
- * @property onFoodReplace 음식 이름과 M4 `다른 음식으로`. 바꾸기 모드의 M5를 연다
+ * @property onFoodConfirmed 음식 시트의 `확인`. 시트에서 고른 후보와 그램을 이때 목록에 반영한다
+ * @property onFoodReplace 음식 시트의 `다른 음식 검색`. 바꾸기 모드의 M5를 연다
  * @property onFindFood `다른 음식 찾기`. 담기 모드의 M5를 연다
  */
 internal class MealConfirmActions(
     val onBack: () -> Unit,
     val onMealTimeApplied: (MealType, String) -> Unit,
     val isTimeValid: (String) -> Boolean,
-    val onGramsApplied: (key: String, grams: Int) -> Unit,
+    val onFoodConfirmed: (key: String, choice: MealFoodChoice) -> Unit,
     val onFoodRemoved: (key: String) -> Unit,
     val onFoodReplace: (key: String) -> Unit,
     val onFindFood: () -> Unit,
@@ -128,10 +130,11 @@ internal data class MealPhotoDetection(
 
 /**
  * M3 배치 전체: 상단 바와 끼니·시각 칩, 라벨과 제목, 사진, 음식 카드, 저장 실패 배너, `저장하기`.
- * 음식 행을 누르면 M4 시트를, 칩을 누르면 끼니·시각 시트를 이 안에서 연다.
+ * 음식 행을 누르면 음식 시트를, 칩을 누르면 끼니·시각 시트를 이 안에서 연다.
  * 사용: `MealConfirmScreen(label = "사진에서 찾은 음식", foods, mealType, timeInput, isSaving, saveError, actions,
  * photo = { MealConfirmPhoto(bitmap) })`. 사진이 없는 화면은 [photo]를 주지 않는다.
  * [canSave]는 `저장하기`를 켤 조건이다. 기본은 담은 음식이 있을 때이며, 식사 수정은 바뀐 것이 있을 때만 켠다.
+ * [candidatesOf]는 음식 시트에 보일 사진 인식 후보다. 사진 후보가 없는 화면은 주지 않는다.
  */
 @Composable
 internal fun MealConfirmScreen(
@@ -145,6 +148,7 @@ internal fun MealConfirmScreen(
     modifier: Modifier = Modifier,
     photo: (@Composable () -> Unit)? = null,
     canSave: Boolean = foods.isNotEmpty(),
+    candidatesOf: (MealEntryFood) -> List<MealCandidateOption> = { emptyList() },
 ) {
     var sheetFoodKey by rememberSaveable { mutableStateOf<String?>(null) }
     var timeSheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -164,7 +168,6 @@ internal fun MealConfirmScreen(
             MealFoodCard(
                 foods,
                 onFoodClick = { sheetFoodKey = it },
-                onFoodReplace = actions.onFoodReplace,
                 onFindFood = actions.onFindFood,
                 enabled = !isSaving,
             )
@@ -182,13 +185,11 @@ internal fun MealConfirmScreen(
         val close = { sheetFoodKey = null }
         MealPortionSheet(
             food = sheetFood,
-            onReplace = {
-                close()
-                actions.onFoodReplace(sheetFood.key)
-            },
-            onApply = { grams -> actions.onGramsApplied(sheetFood.key, grams) },
+            onConfirm = { choice -> actions.onFoodConfirmed(sheetFood.key, choice) },
             onDelete = { actions.onFoodRemoved(sheetFood.key) },
             onDismiss = close,
+            onSearch = { actions.onFoodReplace(sheetFood.key) },
+            candidates = candidatesOf(sheetFood),
         )
     }
     if (timeSheetOpen && !isSaving) {
@@ -289,14 +290,13 @@ internal fun BitmapPhoto(
 }
 
 /**
- * 순서는 합계, 음식 행들, `다른 음식 찾기`다. 음식 이름만 한 줄로 줄이고, 그램 칸과 kcal은 고정한다.
- * 영양 정보는 얇은 막대와 숫자로 나눈다. 이름과 연필을 누르면 [onFoodReplace]를, 그램 칸과 행의 나머지를 누르면 [onFoodClick]을 부른다.
+ * 순서는 합계, 음식 행들, `다른 음식 찾기`다. 음식 행 첫 줄은 이름(한 줄 말줄임)과 확인 표시, 오른쪽에 그램·kcal·꺾쇠다.
+ * 둘째 줄은 얇은 탄단지 막대와 숫자 줄이고, 영양 정보가 없으면 `영양 정보 없음`이다. 행 어디를 눌러도 [onFoodClick]으로 같은 음식 시트가 열린다.
  */
 @Composable
 internal fun MealFoodCard(
     foods: List<MealEntryFood>,
     onFoodClick: (key: String) -> Unit,
-    onFoodReplace: (key: String) -> Unit,
     onFindFood: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -313,19 +313,42 @@ internal fun MealFoodCard(
         }
         foods.forEach { food ->
             item(onClick = if (enabled) ({ onFoodClick(food.key) }) else null) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FoodRowGap)) {
+                // 행의 누름 동작은 목록 카드가 단다. 누름 설명은 병합될 때 자식의 것을 쓰므로 여기서 붙인다.
+                // 눌리지 않을 때(저장 중) 붙이면 누를 수 있는 행으로 읽히므로 붙이지 않는다
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .then(if (enabled) Modifier.semantics { onClick(label = FOOD_CLICK_LABEL, action = null) } else Modifier),
+                    verticalArrangement = Arrangement.spacedBy(FoodRowGap),
+                ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            FoodName(food.name, enabled, onClick = { onFoodReplace(food.key) })
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            GText(
+                                food.name,
+                                Modifier.weight(1f, fill = false),
+                                style = type.option.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            food.review?.let { review ->
+                                Spacer(Modifier.width(ReviewMarkGap))
+                                FoodReviewMark(review)
+                            }
                         }
                         if (food.catalogId != null) {
-                            GramChip(foodAmountText(food.grams) ?: "양을 정해 주세요", enabled, onClick = { onFoodClick(food.key) })
+                            GText(
+                                foodAmountText(food.grams) ?: "양을 정해 주세요",
+                                style = type.body.copy(fontSize = GramSize, fontWeight = FontWeight.Medium).gNum(),
+                                color = colors.subtleText,
+                                maxLines = 1,
+                            )
                             GText(
                                 formatKcal(food.nutrition.kcal),
                                 style = type.body.copy(fontWeight = FontWeight.Bold).gNum(),
                                 maxLines = 1,
                             )
                         }
+                        GIcon("chev", null, tint = colors.controlBorder, size = ChevronSize)
                     }
                     if (food.catalogId == null) {
                         GText("영양 정보 없음", style = type.small, color = colors.muted)
@@ -342,55 +365,23 @@ internal fun MealFoodCard(
     }
 }
 
-/** 이름이 길면 이름만 줄이고 연필은 늘 보인다. 터치 영역은 높이 [FoodNameMinHeight] 이상이다. */
+/** 이름 오른쪽의 확인 표시. 확인 전은 빨간 점, 확인함은 초록 체크다 */
 @Composable
-private fun FoodName(
-    name: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier
-            .heightIn(min = FoodNameMinHeight)
-            .clickable(enabled = enabled, onClickLabel = "음식 바꾸기", role = Role.Button, onClick = onClick),
-        horizontalArrangement = Arrangement.spacedBy(GramChipGap),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        GText(
-            name,
-            Modifier.weight(1f, fill = false),
-            style = GTheme.typography.option.copy(fontWeight = FontWeight.Bold),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        GIcon("edit", null, tint = GTheme.colors.muted, size = GramIconSize)
-    }
-}
-
-@Composable
-private fun GramChip(
-    text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier
-            .height(GramChipHeight)
-            .clip(RoundedCornerShape(GramChipRadius))
-            .background(GTheme.colors.neutral)
-            .clickable(enabled = enabled, onClickLabel = "양 고치기", role = Role.Button, onClick = onClick)
-            .padding(horizontal = GramChipPadding),
-        horizontalArrangement = Arrangement.spacedBy(GramChipGap),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        GText(
-            text,
-            style =
-                GTheme.typography.body
-                    .copy(fontSize = GramSize, fontWeight = FontWeight.SemiBold)
-                    .gNum(),
-        )
-        GIcon("edit", null, tint = GTheme.colors.muted, size = GramIconSize)
+private fun FoodReviewMark(review: MealFoodReview) {
+    val colors = GTheme.colors
+    when (review) {
+        MealFoodReview.UNREAD ->
+            Box(
+                Modifier
+                    .size(UnreadDotSize)
+                    .background(colors.danger, CircleShape)
+                    .testTag(MEAL_UNREAD_MARK_TAG)
+                    .semantics { contentDescription = "확인 전" },
+            )
+        MealFoodReview.CHECKED ->
+            Box(Modifier.testTag(MEAL_CHECKED_MARK_TAG).semantics { contentDescription = "확인함" }) {
+                GIcon("check", null, tint = colors.success, size = CheckedIconSize)
+            }
     }
 }
 

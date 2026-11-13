@@ -77,7 +77,7 @@ fun MealEditRoute(
                         viewModel.onTimeChanged(time)
                     },
                     isTimeValid = viewModel::isTimeValid,
-                    onGramsApplied = { key, grams -> viewModel.onGramsChanged(key, grams.toString()) },
+                    onFoodConfirmed = viewModel::onFoodConfirmed,
                     onFoodRemoved = viewModel::onFoodRemoved,
                     onFoodReplace = viewModel::onReplaceRequested,
                     onFindFood = viewModel::onSearchOpened,

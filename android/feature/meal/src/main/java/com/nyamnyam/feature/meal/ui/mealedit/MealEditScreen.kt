@@ -89,6 +89,7 @@ private fun EditingContent(
                 }
             },
         canSave = foods.isNotEmpty() && uiState.isDirty,
+        candidatesOf = uiState::candidatesOf,
     )
 }
 

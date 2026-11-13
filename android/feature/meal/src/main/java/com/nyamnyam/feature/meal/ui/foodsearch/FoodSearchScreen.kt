@@ -76,9 +76,8 @@ internal fun FoodSearchScreen(
     if (pending != null) {
         MealPortionSheet(
             food = addedFood("search:${pending.id}", pending),
-            onReplace = {},
+            onConfirm = { choice -> choice.grams?.let { onFoodAdded(pending, it) } },
             onDelete = {},
-            onApply = { grams -> onFoodAdded(pending, grams) },
             onDismiss = { pendingId = null },
             adding = true,
         )

@@ -11,6 +11,7 @@ import com.nyamnyam.feature.meal.data.model.MealChangeItem
 import com.nyamnyam.feature.meal.data.model.MealSummary
 import com.nyamnyam.feature.meal.data.model.Nutrition
 import com.nyamnyam.feature.meal.data.model.RecognitionCandidate
+import com.nyamnyam.feature.meal.ui.mealentry.MealFoodChoice
 import com.nyamnyam.feature.meal.ui.mealentry.MealType
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -453,6 +454,74 @@ class MealEditViewModelTest {
                 viewModel.uiState.value.items
                     .first()
                     .baseGrams,
+            )
+        }
+
+    @Test
+    fun sheetShowsDetailCandidatesAndConfirmSavesChosenRank() =
+        test {
+            val per100g = Nutrition(BigDecimal("150"), BigDecimal("30"), BigDecimal("4"), BigDecimal("2"))
+            val details =
+                FakeMealDetailRepository().apply {
+                    meal =
+                        FakeMealDetailRepository.detail(
+                            photo =
+                                FakeMealDetailRepository.photo().copy(
+                                    candidates =
+                                        listOf(
+                                            RecognitionCandidate(1, 1, "비빔밥", 300, null, foodId = 7, nutritionPer100g = per100g),
+                                            RecognitionCandidate(1, 2, "돌솥비빔밥", 350, null, foodId = 12, nutritionPer100g = per100g),
+                                            RecognitionCandidate(1, 3, "산채비빔밥", null, null),
+                                        ),
+                                ),
+                        )
+                    photos[FakeMealDetailRepository.photoUrl()] = byteArrayOf(1)
+                }
+            val repository = FakeMealMutationRepository()
+            val viewModel = viewModel(repository, detailRepository = details)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            val (bibimbap, side, soup) = state.foods
+            val options = state.candidatesOf(bibimbap)
+            assertEquals(listOf("비빔밥", "돌솥비빔밥", "산채비빔밥"), options.map { it.name })
+            assertEquals(listOf(300, 350, null), options.map { it.grams })
+            assertTrue("후보에서 오지 않은 항목은 `다른 음식 검색`만 보인다", state.candidatesOf(side).isEmpty())
+            assertTrue("상세가 그 영역의 후보를 주지 않았으면 후보가 없다", state.candidatesOf(soup).isEmpty())
+
+            viewModel.onFoodConfirmed(bibimbap.key, MealFoodChoice(rank = 2, grams = 250))
+            val chosen = viewModel.uiState.value.items[0]
+            assertEquals(12L, chosen.foodId)
+            assertEquals("돌솥비빔밥", chosen.name)
+            assertEquals(2, chosen.candidateRank)
+            assertEquals("250", chosen.gramsInput)
+            assertTrue(viewModel.uiState.value.isDirty)
+
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(
+                MealChangeItem(foodId = 12, grams = 250, candidateRegionNo = 1, candidateRank = 2),
+                repository.changes
+                    .single()
+                    .items
+                    .first(),
+            )
+        }
+
+    @Test
+    fun confirmWithoutChangesKeepsDraftClean() =
+        test {
+            val viewModel = viewModel(FakeMealMutationRepository())
+            advanceUntilIdle()
+            val item = viewModel.uiState.value.items[0]
+
+            viewModel.onFoodConfirmed(item.key, MealFoodChoice(rank = null, grams = item.gramsInput!!.toInt()))
+            assertFalse(viewModel.uiState.value.isDirty)
+            assertTrue(
+                "상세를 읽지 않았으면 후보가 없다",
+                viewModel.uiState.value
+                    .let { it.candidatesOf(it.foods[0]) }
+                    .isEmpty(),
             )
         }
 

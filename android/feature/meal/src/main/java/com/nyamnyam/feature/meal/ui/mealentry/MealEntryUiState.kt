@@ -13,6 +13,7 @@ import java.time.LocalDateTime
  * @property candidateRegionNo 사진 인식 후보에서 온 항목의 영역 번호. [candidateRank]와 함께 있고 저장 요청에 그대로 보낸다(S15P31E101-660)
  * @property candidateRank 사진 인식 후보에서 온 항목의 영역 안 순번. 사진 식사 확인(S15P31E101-262)에서만 쓰며 저장 요청에 그대로 보낸다
  * @property baseGrams 인분의 기준 중량(인식 후보의 `grams`). 검색으로 담았거나 바꾼 음식은 계약에 1인분 중량이 없어 null이다
+ * @property review 사진 인식이 담은 행의 확인 표시. 회원이 고른 음식은 처음부터 null이라 아무 표시도 없다
  */
 data class MealEntryFood(
     val key: String,
@@ -23,6 +24,7 @@ data class MealEntryFood(
     val candidateRegionNo: Int? = null,
     val candidateRank: Int? = null,
     val baseGrams: Int? = null,
+    val review: MealFoodReview? = null,
 ) {
     val nutrition: MealNutrition
         get() = grams?.let(nutritionPer100g::forGrams) ?: MealNutrition.ZERO
@@ -30,6 +32,44 @@ data class MealEntryFood(
     /** 올바른 양(1~5000g). 없거나 잘못됐으면 null */
     val grams: Int? get() = validGrams(gramsInput.orEmpty())
 }
+
+/** 사진 인식이 담은 행의 확인 표시. 시트에서 `확인`을 누르면 [UNREAD]가 [CHECKED]로 바뀐다 */
+enum class MealFoodReview {
+    /** 아직 시트에서 확인하지 않았다. 이름 옆 빨간 점 */
+    UNREAD,
+
+    /** 시트에서 확인했다. 이름 옆 초록 체크 */
+    CHECKED,
+}
+
+/**
+ * 음식 시트의 후보 한 줄. 사진 인식 영역의 후보다.
+ *
+ * @property catalogId 음식 목록의 음식 ID. 목록에 없는 후보면 null이고, 고르면 그램 카드와 키패드가 꺼진다
+ * @property grams 그 후보의 AI 추정 그램. 목록에 없는 후보면 null이다
+ */
+data class MealCandidateOption(
+    val rank: Int,
+    val name: String,
+    val catalogId: Long?,
+    val nutritionPer100g: MealNutrition,
+    val grams: Int?,
+)
+
+/**
+ * 음식 시트의 `확인`. 목록에는 이때만 반영된다.
+ *
+ * @property rank 시트에서 다른 후보를 골랐으면 그 순번. 고르지 않았으면 null이다
+ * @property grams 목록 음식의 양. 영양 정보 없는 음식이면 null이다
+ */
+data class MealFoodChoice(
+    val rank: Int?,
+    val grams: Int?,
+)
+
+/** [food]가 온 영역의 후보 가운데 [food]와 같은 음식인 후보의 순번. 검색으로 바꾼 행은 순번을 지켜도 그 후보의 음식이 아니라 null이다 */
+internal fun List<MealCandidateOption>.selectedRankOf(food: MealEntryFood): Int? =
+    firstOrNull { it.rank == food.candidateRank && it.catalogId == food.catalogId && (it.catalogId != null || it.name == food.name) }?.rank
 
 /**
  * 추천 음식 기록(홈의 마지막 끼니 추천) 화면 상태.

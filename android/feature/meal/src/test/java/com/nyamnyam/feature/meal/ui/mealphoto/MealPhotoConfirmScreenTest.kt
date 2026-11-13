@@ -1,20 +1,30 @@
 package com.nyamnyam.feature.meal.ui.mealphoto
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.data.FakeFoodSearchRepository
 import com.nyamnyam.feature.meal.data.MealPhotoRecognition
+import com.nyamnyam.feature.meal.data.MealSaveItem
 import com.nyamnyam.feature.meal.data.RecognizedFood
 import com.nyamnyam.feature.meal.data.RecognizedRegion
+import com.nyamnyam.feature.meal.data.model.Food
 import com.nyamnyam.feature.meal.data.model.Nutrition
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchViewModel
 import com.nyamnyam.feature.meal.ui.mealedit.TestClock
+import com.nyamnyam.feature.meal.ui.mealentry.MealFoodReview
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -35,6 +45,9 @@ class MealPhotoConfirmScreenTest {
     private val viewModel = MealPhotoConfirmViewModel(saveRepository, TestClock(LocalDateTime.of(2026, 10, 27, 12, 30)))
     private val searchViewModel = FoodSearchViewModel(FakeFoodSearchRepository())
     private val calls = mutableListOf<String>()
+    private val zero = Nutrition(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)
+    private val tofu = RecognizedFood(rank = 2, foodId = 88, name = "순두부찌개", grams = 400, nutrition = zero, nutritionPer100g = zero)
+    private val soybean = RecognizedFood(rank = 3, foodId = null, name = "된장찌개", grams = 0, nutrition = zero, nutritionPer100g = zero)
     private val rice =
         RecognizedFood(
             rank = 1,
@@ -95,47 +108,106 @@ class MealPhotoConfirmScreenTest {
     }
 
     @Test
-    fun replaceOpensSearchWithReplaceTitle() {
+    fun sheetSearchRowOpensSearchWithReplaceTitle() {
         setContent(MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice)))))
 
-        // 이름을 누르면 시트를 거치지 않고 바꾸기가 열린다
+        // 이름을 눌러도 바꾸기가 바로 열리지 않고 음식 시트가 열린다. 시트의 `다른 음식 검색`이 바꾸기를 연다
         composeRule.onNodeWithText("공깃밥").performClick()
+        composeRule.onNodeWithText("다른 음식 검색").performClick()
+        composeRule.waitForIdle()
 
         composeRule.onNodeWithText("음식 바꾸기").assertExists()
         assertEquals("photo-item:0", viewModel.uiState.value.replacingKey)
     }
 
-    // S15P31E101-660 T21. 대안이 있는 행의 `다른 음식으로`는 후보 시트를 열고, 고른 후보로 행을 바꾼다
+    // S15P31E101-660 T21. 대안이 있는 행의 시트에서 후보를 고르고 `확인`하면 그 후보로 행을 바꾼다
     @Test
-    fun replaceOnRegionWithAlternativesOpensCandidateSheet() {
-        val zero = Nutrition(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO)
-        val tofu = RecognizedFood(rank = 2, foodId = 88, name = "순두부찌개", grams = 400, nutrition = zero, nutritionPer100g = zero)
-        val soybean = RecognizedFood(rank = 3, foodId = null, name = "된장찌개", grams = 0, nutrition = zero, nutritionPer100g = zero)
+    fun choosingCandidateInSheetReplacesRowOnlyAfterConfirm() {
         setContent(MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice, tofu, soybean)))))
 
-        // 이름을 누르면 시트를 거치지 않고 바꾸기가 열린다
         composeRule.onNodeWithText("공깃밥").performClick()
-
-        composeRule.onNodeWithText(CandidateSheetTexts.TITLE).assertExists()
-        composeRule.onNodeWithText("순두부찌개").assertExists()
-        composeRule.onNodeWithText("된장찌개").assertExists()
-        composeRule.onNodeWithText("영양 정보 없음").assertExists()
-        composeRule.onNodeWithText(CandidateSheetTexts.SEARCH).assertExists()
-        composeRule.onNodeWithText("순두부찌개").performClick()
-        composeRule.waitForIdle()
-
-        assertEquals(null, viewModel.uiState.value.choosingKey)
+        composeRule.onNodeWithText("100g당 130kcal", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("영양 정보 없음", useUnmergedTree = true).assertExists()
+        composeRule.onNode(hasText("순두부찌개") and isSelectable()).performClick()
+        // 시트 안 이름·그램만 바뀌고 목록은 그대로다
+        composeRule.onNodeWithText("400").assertExists()
         assertEquals(
-            "순두부찌개",
+            "공깃밥",
             viewModel.uiState.value.foods
                 .single()
                 .name,
         )
-        assertEquals(
-            2,
+
+        composeRule.onNodeWithText("확인").performClick()
+        composeRule.waitForIdle()
+
+        val food =
             viewModel.uiState.value.foods
                 .single()
-                .candidateRank,
+        assertEquals("순두부찌개", food.name)
+        assertEquals(2, food.candidateRank)
+        assertEquals(MealFoodReview.CHECKED, food.review)
+        composeRule.onNodeWithText("저장하기").performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            listOf(MealSaveItem(foodId = 88, grams = 400, candidateRegionNo = 1, candidateRank = 2)),
+            saveRepository.inputs.single().items,
         )
     }
+
+    @Test
+    fun outsideCloseKeepsCandidateAndDot() {
+        setContent(MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice, tofu, soybean)))))
+
+        composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("공깃밥").performClick()
+        composeRule.onNode(hasText("순두부찌개") and isSelectable()).performClick()
+        composeRule.onNode(clickLabel("닫기")).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("다른 음식 검색").assertDoesNotExist()
+        val food =
+            viewModel.uiState.value.foods
+                .single()
+        assertEquals("바깥을 눌러 닫으면 아무것도 바뀌지 않는다", "공깃밥", food.name)
+        assertEquals(MealFoodReview.UNREAD, food.review)
+        composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun confirmTurnsDotIntoCheckThatSurvivesRotation() {
+        val restoration = StateRestorationTester(composeRule)
+        val recognition = MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice))))
+        restoration.setContent {
+            GTheme {
+                GMealPhotoConfirmContent(recognition, null, {}, {}, viewModel, searchViewModel, Modifier)
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("공깃밥").performClick()
+        // 후보도 그램도 바꾸지 않고 확인한다
+        composeRule.onNodeWithText("확인").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("확인함", useUnmergedTree = true).assertExists()
+
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.onNodeWithContentDescription("확인함", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun searchAddedFoodHasNoMark() {
+        setContent(MealPhotoRecognition(7, recognized = false, regions = emptyList()))
+        viewModel.onFoodAdded(Food(7, "김밥", BigDecimal("140"), BigDecimal("20"), BigDecimal("5"), BigDecimal("4")), 100)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("김밥").assertExists()
+        composeRule.onNodeWithContentDescription("확인 전", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("확인함", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun clickLabel(label: String) =
+        SemanticsMatcher("누름 설명 $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 }

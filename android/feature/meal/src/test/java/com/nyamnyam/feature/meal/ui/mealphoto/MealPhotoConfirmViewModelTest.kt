@@ -12,6 +12,8 @@ import com.nyamnyam.feature.meal.data.SavedMeal
 import com.nyamnyam.feature.meal.data.model.Food
 import com.nyamnyam.feature.meal.data.model.Nutrition
 import com.nyamnyam.feature.meal.ui.mealedit.TestClock
+import com.nyamnyam.feature.meal.ui.mealentry.MealFoodChoice
+import com.nyamnyam.feature.meal.ui.mealentry.MealFoodReview
 import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
 import com.nyamnyam.feature.meal.ui.mealentry.MealType
 import com.nyamnyam.feature.meal.ui.mealentry.TodayMealRepository
@@ -112,30 +114,30 @@ class MealPhotoConfirmViewModelTest {
             assertEquals("쌀밥", state.foods[0].name)
             assertEquals(1, state.foods[0].candidateRegionNo)
             assertEquals(1, state.foods[0].candidateRank)
-            assertNull(state.choosingKey)
+            assertEquals("사진 인식이 담은 행은 빨간 점으로 시작한다", MealFoodReview.UNREAD, state.foods[0].review)
         }
 
     // S15P31E101-660 T19
     @Test
-    fun choosingSecondCandidateReplacesRowAndSavesItsRank() =
+    fun confirmingSecondCandidateReplacesRowAndSavesItsRank() =
         viewModelTest { viewModel, repository, _ ->
             viewModel.start(alternatives)
             val key =
                 viewModel.uiState.value.foods[0]
                     .key
+            val options = viewModel.uiState.value.let { it.candidatesOf(it.foods[0]) }
+            assertEquals(listOf(1, 2, 3), options.map { it.rank })
+            assertEquals(listOf(210, 400, null), options.map { it.grams })
 
-            viewModel.onReplaceRequested(key)
-            assertEquals("대안이 있으면 검색 대신 후보 시트를 연다", key, viewModel.uiState.value.choosingKey)
-            assertFalse(viewModel.uiState.value.isSearching)
-            viewModel.onCandidateChosen(2)
+            viewModel.onFoodConfirmed(key, MealFoodChoice(rank = 2, grams = 400))
 
             val chosen = viewModel.uiState.value.foods[0]
-            assertNull(viewModel.uiState.value.choosingKey)
             assertEquals(key, chosen.key)
             assertEquals("순두부찌개", chosen.name)
             assertEquals(88L, chosen.catalogId)
             assertEquals("400", chosen.gramsInput)
             assertEquals(2, chosen.candidateRank)
+            assertEquals(MealFoodReview.CHECKED, chosen.review)
 
             viewModel.save()
             advanceUntilIdle()
@@ -147,21 +149,28 @@ class MealPhotoConfirmViewModelTest {
 
     // S15P31E101-660 T20
     @Test
-    fun searchingFromCandidateSheetKeepsRegionAndRank() =
+    fun searchingAfterChoosingCandidateKeepsRegionAndRank() =
         viewModelTest { viewModel, repository, _ ->
             viewModel.start(alternatives)
             val key =
                 viewModel.uiState.value.foods[0]
                     .key
-            viewModel.onReplaceRequested(key)
-            viewModel.onCandidateChosen(3)
+            viewModel.onFoodConfirmed(key, MealFoodChoice(rank = 3, grams = null))
+            assertNull(
+                "영양 정보 없는 후보는 양이 없다",
+                viewModel.uiState.value.foods[0]
+                    .gramsInput,
+            )
 
             viewModel.onReplaceRequested(key)
-            viewModel.onSearchFromCandidates()
-            assertNull(viewModel.uiState.value.choosingKey)
             assertTrue(viewModel.uiState.value.isSearching)
             assertEquals(key, viewModel.uiState.value.replacingKey)
             viewModel.onFoodReplaced(gimbap)
+            assertNull(
+                "검색으로 직접 고른 음식은 확인 표시가 없다",
+                viewModel.uiState.value.foods[0]
+                    .review,
+            )
 
             viewModel.save()
             advanceUntilIdle()
@@ -172,24 +181,55 @@ class MealPhotoConfirmViewModelTest {
         }
 
     @Test
-    fun singleCandidateRowOpensSearchAndBackClosesCandidateSheet() =
+    fun replaceRequestOpensSearchForEveryRowAndBackClosesIt() =
         viewModelTest { viewModel, _, _ ->
-            viewModel.start(recognized)
-            val riceKey =
-                viewModel.uiState.value.foods[0]
-                    .key
-            viewModel.onReplaceRequested(riceKey)
-            assertNull("대안이 하나뿐이면 시트를 열지 않는다", viewModel.uiState.value.choosingKey)
-            assertTrue(viewModel.uiState.value.isSearching)
-            viewModel.onSearchClosed()
-
             viewModel.start(alternatives)
             viewModel.onReplaceRequested(
                 viewModel.uiState.value.foods[0]
                     .key,
             )
-            assertFalse("뒤로 가기는 시트만 닫는다", viewModel.onBackRequested())
-            assertNull(viewModel.uiState.value.choosingKey)
+            assertTrue("대안이 있어도 시트의 `다른 음식 검색`은 검색을 연다", viewModel.uiState.value.isSearching)
+            assertFalse("뒤로 가기는 검색만 닫는다", viewModel.onBackRequested())
+            assertFalse(viewModel.uiState.value.isSearching)
+        }
+
+    @Test
+    fun confirmWithoutChangesChecksOnlyThatRow() =
+        viewModelTest { viewModel, _, _ ->
+            viewModel.start(recognized)
+            val (riceRow, stewRow) = viewModel.uiState.value.foods
+
+            viewModel.onFoodConfirmed(riceRow.key, MealFoodChoice(rank = null, grams = 210))
+            viewModel.onFoodConfirmed(stewRow.key, MealFoodChoice(rank = null, grams = null))
+            viewModel.onFoodConfirmed(riceRow.key, MealFoodChoice(rank = null, grams = 150))
+
+            val (riceAfter, stewAfter) = viewModel.uiState.value.foods
+            assertEquals(riceRow.copy(gramsInput = "150", review = MealFoodReview.CHECKED), riceAfter)
+            assertEquals(stewRow.copy(review = MealFoodReview.CHECKED), stewAfter)
+        }
+
+    @Test
+    fun searchAddedFoodHasNoReviewMark() =
+        viewModelTest { viewModel, _, _ ->
+            viewModel.start(recognized)
+            viewModel.onFoodAdded(gimbap, 120)
+            val added =
+                viewModel.uiState.value.foods
+                    .last()
+
+            assertNull(added.review)
+            viewModel.onFoodConfirmed(added.key, MealFoodChoice(rank = null, grams = 120))
+            assertNull(
+                "회원이 고른 음식은 확인해도 표시가 생기지 않는다",
+                viewModel.uiState.value.foods
+                    .last()
+                    .review,
+            )
+            assertTrue(
+                viewModel.uiState.value
+                    .let { it.candidatesOf(it.foods.last()) }
+                    .isEmpty(),
+            )
         }
 
     // T3
