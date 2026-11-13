@@ -64,12 +64,12 @@ private val SLOPE_HEIGHT = 14.dp
 private val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
 
 /**
- * Y1. 위에서부터 나(그림·닉네임), 내 목표(하루 목표·체중), 목표·신체 정보, 꾸기에게 묻기, 뱃지, 설정 순서로 둔다(S15P31E101-624).
+ * Y1. 위에서부터 나(그림·닉네임), 내 목표(하루 목표·체중), 목표·신체 정보, 뱃지, 설정 순서로 둔다(S15P31E101-624).
+ * 영양 채팅 입구는 마이에 두지 않는다. 화면 설계 2의 Y1′을 따르고, 채팅은 홈에서 연다(S15P31E101-682).
  * 카드마다 목적지가 하나다. 머리 카드는 그림·닉네임 수정, 타일은 Coaching의 목표 칼로리와 체중 화면, 신체 정보 카드는 목표·신체 정보 수정이다.
  * 연필은 고치는 화면, 화살표는 보는 화면으로 간다는 뜻으로만 쓴다. 바로 실행되는 로그아웃에는 둘 다 붙이지 않는다.
  * 실제 조회값만 표시하며 미지원 리포트·기기 연결은 노출하지 않는다.
  *
- * @param onOpenNutritionChat "꾸기에게 묻기"를 눌렀다. Coaching의 영양 채팅으로 간다(S15P31E101-623)
  * @param today 만 나이를 세는 기준 날짜. 테스트가 고정한다
  * @param badgeShelf 받은 뱃지 미리보기 자리. Growth 것이라 :app이 꽂는다. 없으면 "뱃지 모음" 줄을 둔다.
  *   둘째 인자는 이 화면의 다른 줄과 같은 잠금 상태다. 로그아웃 중이거나 떠나는 중에는 거짓이다(리뷰 F2)
@@ -83,7 +83,6 @@ internal fun GMyScreen(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onOpenBadges: () -> Unit = {},
-    onOpenNutritionChat: () -> Unit = {},
     today: LocalDate = remember { LocalDate.now(SEOUL) },
     badgeShelf: (@Composable (Modifier, Boolean) -> Unit)? = null,
     notificationsEnabled: Boolean? = null,
@@ -113,7 +112,6 @@ internal fun GMyScreen(
                 }
             else -> CircularProgressIndicator()
         }
-        AskKkugiCard(enabled, onOpenNutritionChat)
         if (badgeShelf != null) {
             badgeShelf(Modifier.fillMaxWidth(), enabled)
         } else {
@@ -171,21 +169,6 @@ private fun MyHero(
                 GText(profile.nickname, Modifier.weight(1f), style = GTheme.typography.title)
                 IconBubble("edit", GTheme.colors.primaryInk, GTheme.colors.surface, MyTexts.EDIT_PROFILE_SPOKEN)
             }
-        }
-    }
-}
-
-/** 영양 채팅 입구(S15P31E101-623). 설정 줄이 아니라 기능이라 꾸기 얼굴과 함께 따로 둔다 */
-@Composable
-private fun AskKkugiCard(
-    enabled: Boolean,
-    onOpen: () -> Unit,
-) {
-    GCard(Modifier.fillMaxWidth(), onClick = onOpen.takeIf { enabled }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.gap), verticalAlignment = Alignment.CenterVertically) {
-            GCharacter("f-smile", Modifier.size(GTheme.spacing.characterSmall), contentDescription = null)
-            GText(MyTexts.ASK_KKUGI, Modifier.weight(1f), style = GTheme.typography.button)
-            GIcon("chev", null, tint = GTheme.colors.muted)
         }
     }
 }
