@@ -8,8 +8,10 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -17,9 +19,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.data.FakeMealRepository.Companion.meal
 import com.nyamnyam.feature.meal.data.model.DailyMeals
@@ -28,12 +33,14 @@ import com.nyamnyam.feature.meal.data.model.MealFoodSummary
 import com.nyamnyam.feature.meal.data.model.MealSummary
 import com.nyamnyam.feature.meal.data.model.Nutrition
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalTime
@@ -259,6 +266,26 @@ class MealHomeScreenTest {
         composeRule.onNodeWithText("사진 찍기").performClick()
 
         assertEquals(listOf("search", "gallery", "camera"), calls)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun addMenuRowsAreTallAndFitNarrowScreen() {
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast))))
+
+        composeRule.onNodeWithContentDescription("식사 기록하기").performClick()
+        listOf("사진 찍기", "앨범에서 고르기", "음식 이름으로 찾기").forEach { label ->
+            val row = composeRule.onNodeWithText(label)
+            row.assertHeightIsAtLeast(48.dp)
+            val bounds = row.getUnclippedBoundsInRoot()
+            assertTrue("$label 줄이 360dp 화면 안에 있어야 한다", bounds.left >= 0.dp && bounds.right <= 360.dp)
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule
+                .onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals("$label 글자는 한 줄이다", 1, layouts.single().lineCount)
+            assertFalse(layouts.single().isLineEllipsized(0))
+        }
     }
 
     @Test

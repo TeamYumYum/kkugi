@@ -4,8 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -19,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -147,7 +152,7 @@ class MealConfirmScreenTest {
     @Test
     fun portionSheetFirstDigitReplacesAndDeleteEdits() {
         setScreen()
-        composeRule.onNodeWithText("쌀밥").performClick()
+        composeRule.onNodeWithText("210g").performClick()
         composeRule.onNodeWithText("210").assertExists()
         composeRule.onNodeWithText("4").performClick()
         composeRule.onNodeWithText("2").performClick()
@@ -163,7 +168,7 @@ class MealConfirmScreenTest {
     @Test
     fun zeroAndOverLimitDisableApplyAndEmptyHasNoError() {
         setScreen()
-        composeRule.onNodeWithText("쌀밥").performClick()
+        composeRule.onNodeWithText("210g").performClick()
         composeRule.onNodeWithText("0").performClick()
         composeRule.onNodeWithText("1~5000g 사이로 입력해 주세요").assertExists()
         composeRule.onNodeWithText("적용").assertIsNotEnabled()
@@ -204,7 +209,7 @@ class MealConfirmScreenTest {
     @Test
     fun knownFoodCanBeRemovedAfterClosing() {
         setScreen()
-        composeRule.onNodeWithText("쌀밥").performClick()
+        composeRule.onNodeWithText("210g").performClick()
         composeRule.onNodeWithText("이 음식 빼기").performClick()
         composeRule.waitForIdle()
         assertEquals(listOf("remove:photo-item:0"), calls)
@@ -214,10 +219,14 @@ class MealConfirmScreenTest {
     fun portionSheetReplacesAndDeletes() {
         setScreen()
 
-        composeRule.onNodeWithText("쌀밥").performClick()
+        composeRule.onNodeWithText("210g").performClick()
         composeRule.onNodeWithText("다른 음식으로").performClick()
-        composeRule.onNodeWithText("돼지고기김치찌개").performClick()
-        composeRule.onNodeWithText("영양 정보가 없어 양은 따로 받지 않아요").assertExists()
+        // 영양 정보가 없는 음식은 이름 밖의 행을 누르면 시트가 열린다
+        composeRule.onNodeWithText("영양 정보 없음", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithText("이 음식 빼기").assertExists()
+        // 시트는 이름과 두 단추만으로 읽힌다. 설명 문장과 kcal이 없다
+        composeRule.onNodeWithText("영양 정보가 없어", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText(" kcal", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("그램 지우기").assertDoesNotExist()
         composeRule.onNodeWithText("적용").assertDoesNotExist()
         composeRule.onNodeWithText("이 음식 빼기").performClick()
@@ -226,6 +235,48 @@ class MealConfirmScreenTest {
 
         assertEquals(listOf("replace:photo-item:0", "remove:photo-item:1"), calls)
     }
+
+    @Test
+    fun nameOpensReplaceAndGramChipOpensSheet() {
+        setScreen()
+
+        composeRule
+            .onNodeWithText("쌀밥")
+            .assertHeightIsAtLeast(44.dp)
+            .assert(clickLabel("음식 바꾸기"))
+            .performClick()
+        composeRule.onNodeWithText("적용").assertDoesNotExist()
+        assertEquals(listOf("replace:photo-item:0"), calls)
+
+        composeRule
+            .onNodeWithText("210g")
+            .assert(clickLabel("양 고치기"))
+            .performClick()
+        composeRule.onNodeWithText("적용").assertExists()
+        assertEquals(listOf("replace:photo-item:0"), calls)
+    }
+
+    @Test
+    fun restOfRowOpensSheet() {
+        setScreen()
+
+        // 첫째는 합계 행이고, 둘째가 쌀밥 행의 kcal이다
+        composeRule.onAllNodesWithText("273kcal", useUnmergedTree = true)[1].performClick()
+        composeRule.onNodeWithText("적용").assertExists()
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun foodWithoutNutritionOpensReplaceByName() {
+        setScreen()
+
+        composeRule.onNodeWithText("돼지고기김치찌개").assertHeightIsAtLeast(44.dp).performClick()
+        composeRule.onNodeWithText("이 음식 빼기").assertDoesNotExist()
+        assertEquals(listOf("replace:photo-item:1"), calls)
+    }
+
+    private fun clickLabel(label: String) =
+        SemanticsMatcher("누름 설명 $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 
     @Test
     fun mealTimeSheetAppliesTypeAndTime() {

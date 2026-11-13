@@ -127,8 +127,6 @@ internal fun MealPortionSheet(
                     MealMacroNumbers(nutrition, detailed = true)
                 }
             }
-        } else {
-            GText("영양 정보가 없어 양은 따로 받지 않아요", style = type.small, color = colors.muted)
         }
         if (!adding) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

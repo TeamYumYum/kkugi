@@ -98,8 +98,8 @@ class MealPhotoConfirmScreenTest {
     fun replaceOpensSearchWithReplaceTitle() {
         setContent(MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice)))))
 
+        // 이름을 누르면 시트를 거치지 않고 바꾸기가 열린다
         composeRule.onNodeWithText("공깃밥").performClick()
-        composeRule.onNodeWithText("다른 음식으로").performClick()
 
         composeRule.onNodeWithText("음식 바꾸기").assertExists()
         assertEquals("photo-item:0", viewModel.uiState.value.replacingKey)
@@ -113,8 +113,8 @@ class MealPhotoConfirmScreenTest {
         val soybean = RecognizedFood(rank = 3, foodId = null, name = "된장찌개", grams = 0, nutrition = zero, nutritionPer100g = zero)
         setContent(MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice, tofu, soybean)))))
 
+        // 이름을 누르면 시트를 거치지 않고 바꾸기가 열린다
         composeRule.onNodeWithText("공깃밥").performClick()
-        composeRule.onNodeWithText("다른 음식으로").performClick()
 
         composeRule.onNodeWithText(CandidateSheetTexts.TITLE).assertExists()
         composeRule.onNodeWithText("순두부찌개").assertExists()

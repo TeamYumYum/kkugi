@@ -451,7 +451,7 @@ private object AnchorTopLeft : PopupPositionProvider {
     ): IntOffset = anchorBounds.topLeft
 }
 
-/** 기록 방법 메뉴: 흰 카드(모서리 16, 그림자), 줄 높이 42, 아이콘 18 #2E6DB4 + 13.5px 500, 줄 사이 선 */
+/** 기록 방법 메뉴: 흰 카드(모서리 18, 그림자), 줄 높이 52, 아이콘 20 #2E6DB4 + 15sp 500, 줄 사이 선 */
 @Composable
 private fun AddMenu(
     modifier: Modifier,
@@ -459,14 +459,14 @@ private fun AddMenu(
     onPickPhoto: () -> Unit,
     onSearchFood: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(MENU_RADIUS)
     Column(
         modifier
             .width(MENU_WIDTH)
             .gCssShadow(shape, GCssShadow(y = 12.dp, blur = 28.dp, color = GTheme.colors.text.copy(alpha = 0.2f)))
             .clip(shape)
             .background(GTheme.colors.surface)
-            .padding(vertical = 4.dp),
+            .padding(vertical = MENU_PADDING),
     ) {
         listOf(
             Triple("cam", "사진 찍기", onCapture),
@@ -477,14 +477,14 @@ private fun AddMenu(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(42.dp)
+                    .height(MENU_ROW_HEIGHT)
                     .clickable(role = Role.Button, onClick = onClick)
                     .padding(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GIcon(icon, null, tint = GTheme.colors.primaryInk, size = 18.dp)
-                GText(label, style = GTheme.typography.body.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium))
+                GIcon(icon, null, tint = GTheme.colors.primaryInk, size = MENU_ICON)
+                GText(label, style = GTheme.typography.body.copy(fontSize = MENU_TEXT, fontWeight = FontWeight.Medium))
             }
         }
     }
@@ -1115,7 +1115,12 @@ private val ROW_GAP = 10.dp
 private val CARD_RADIUS = 18.dp
 private val OUTLINE_WIDTH = 1.5.dp
 private val MENU_OFFSET = 42.dp
-private val MENU_WIDTH = 188.dp
+private val MENU_WIDTH = 240.dp
+private val MENU_ROW_HEIGHT = 52.dp
+private val MENU_ICON = 20.dp
+private val MENU_TEXT = 15.sp
+private val MENU_RADIUS = 18.dp
+private val MENU_PADDING = 6.dp
 private val ADD_OPEN_BORDER = 1.5.dp
 
 /** 기록 방법 메뉴 뒤 덮개: #1F2328 18% */
