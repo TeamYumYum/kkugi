@@ -3,25 +3,30 @@ package com.nyamnyam.feature.meal.ui.mealentry
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
 import com.nyamnyam.designsystem.g.GTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.math.BigDecimal
 
 /** M3 배치와 M4 시트, 끼니·시각 시트. 상태 없는 [MealConfirmScreen]을 그려 누르고 부른 동작을 확인한다 */
@@ -82,10 +87,15 @@ class MealConfirmScreenTest {
         composeRule.onNodeWithText("쌀밥과 돼지고기김치찌개가 맞나요?").assertExists()
         composeRule.onNodeWithText("점심 · 오후 12:30").assertExists()
         composeRule.onNodeWithText("210g").assertExists()
-        // 목록 위 범례와 음식마다 탄단지 막대가 있고, 인분은 쓰지 않는다(T13)
-        composeRule.onNodeWithText("탄수화물").assertExists()
-        composeRule.onNodeWithText("단백질").assertExists()
-        composeRule.onNodeWithText("지방").assertExists()
+        // 범례 대신 음식마다 숫자 줄과 탄단지 막대가 있다.
+        composeRule.onNodeWithText("탄수화물").assertDoesNotExist()
+        composeRule.onNodeWithText("단백질").assertDoesNotExist()
+        composeRule.onNodeWithText("지방").assertDoesNotExist()
+        composeRule.onNodeWithText("탄").assertExists()
+        composeRule.onNodeWithText("단").assertExists()
+        composeRule.onNodeWithText("지").assertExists()
+        composeRule.onNodeWithText("59g").assertExists()
+        composeRule.onNodeWithContentDescription("탄수화물 59g, 단백질 5g, 지방 1g", useUnmergedTree = true).assertExists()
         composeRule.onAllNodesWithTag(MEAL_MACRO_BAR_TAG, useUnmergedTree = true).assertCountEquals(1)
         composeRule.onNodeWithText("1인분", substring = true).assertDoesNotExist()
         // 음식 kcal은 숫자와 단위를 한 글자로 쓴다. 단위만 따로 남은 글자가 없다
@@ -103,22 +113,69 @@ class MealConfirmScreenTest {
     }
 
     @Test
-    fun portionSheetChangesGramsByChipAndStep() {
+    fun portionSheetFirstDigitReplacesAndDeleteEdits() {
         setScreen()
-
         composeRule.onNodeWithText("쌀밥").performClick()
-        composeRule.onNodeWithText("얼마나 먹었나요?").assertExists()
-        composeRule.onNodeWithText("1인분").assertIsSelected()
-        composeRule.onNodeWithContentDescription("10g 늘리기").performClick()
-        composeRule.onNodeWithText("220g").assertExists()
-        composeRule.onNodeWithText("286kcal").assertExists()
-        composeRule.onNodeWithText("273").assertExists()
-        composeRule.onNodeWithText("1인분").assertIsNotSelected()
-        composeRule.onNodeWithText("2인분").performClick()
-        composeRule.onNodeWithText("420g").assertExists()
+        composeRule.onNodeWithText("210").assertExists()
+        composeRule.onNodeWithText("4").performClick()
+        composeRule.onNodeWithText("2").performClick()
+        composeRule.onNodeWithText("0").performClick()
+        composeRule.onNodeWithText("420").assertExists()
+        composeRule.onNodeWithText("546").assertExists()
+        composeRule.onNodeWithContentDescription("그램 지우기").performClick()
+        composeRule.onNodeWithText("42").assertExists()
         composeRule.onNodeWithText("적용").performClick()
+        assertEquals(listOf("grams:photo-item:0:42"), calls)
+    }
 
-        assertEquals(listOf("grams:photo-item:0:420"), calls)
+    @Test
+    fun zeroAndOverLimitDisableApplyAndEmptyHasNoError() {
+        setScreen()
+        composeRule.onNodeWithText("쌀밥").performClick()
+        composeRule.onNodeWithText("0").performClick()
+        composeRule.onNodeWithText("1~5000g 사이로 입력해 주세요").assertExists()
+        composeRule.onNodeWithText("적용").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("그램 지우기").performClick()
+        composeRule.onNodeWithText("1~5000g 사이로 입력해 주세요").assertDoesNotExist()
+        composeRule.onNodeWithText("적용").assertIsNotEnabled()
+        "5001".forEach { composeRule.onNodeWithText(it.toString()).performClick() }
+        composeRule.onNodeWithText("5001").assertExists()
+        composeRule.onNodeWithText("1~5000g 사이로 입력해 주세요").assertExists()
+        composeRule.onNodeWithText("적용").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("그램 지우기").performClick()
+        composeRule.onNodeWithText("적용").assertIsEnabled()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun longNameKeepsGramsAndKcalVisible() {
+        foods = listOf(rice.copy(name = "돼지고기 김치찌개와 계란말이 정식 이름이 아주 긴 음식"))
+        setScreen()
+        composeRule.onNodeWithText("210g", useUnmergedTree = true).assertIsDisplayed()
+        val kcal = composeRule.onAllNodesWithText("273kcal", useUnmergedTree = true)[0]
+        kcal.assertIsDisplayed()
+        listOf(composeRule.onNodeWithText("210g", useUnmergedTree = true), kcal).forEach { node ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertEquals(1, layout.lineCount)
+            assertTrue("그램과 kcal의 글자 끝이 칸 안에 있어야 한다", layout.getLineRight(0) <= layout.size.width)
+            assertFalse(layouts.single().isLineEllipsized(0))
+        }
+        val nameLayouts = mutableListOf<TextLayoutResult>()
+        composeRule
+            .onNodeWithText(foods.single().name, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(nameLayouts) }
+        assertTrue(nameLayouts.single().isLineEllipsized(0))
+    }
+
+    @Test
+    fun knownFoodCanBeRemovedAfterClosing() {
+        setScreen()
+        composeRule.onNodeWithText("쌀밥").performClick()
+        composeRule.onNodeWithText("이 음식 빼기").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf("remove:photo-item:0"), calls)
     }
 
     @Test
@@ -128,11 +185,10 @@ class MealConfirmScreenTest {
         composeRule.onNodeWithText("쌀밥").performClick()
         composeRule.onNodeWithText("다른 음식으로").performClick()
         composeRule.onNodeWithText("돼지고기김치찌개").performClick()
-        // 목록에 없는 음식은 양을 받지 않아 무게 카드가 없고 인분 칩은 눌러도 고르지 않는다
-        composeRule.onAllNodesWithText("무게").assertCountEquals(0)
-        composeRule.onNodeWithText("1인분").performClick()
-        composeRule.onNodeWithText("1인분").assertIsNotSelected()
-        composeRule.onNodeWithText("삭제").performClick()
+        composeRule.onNodeWithText("영양 정보가 없어 양은 따로 받지 않아요").assertExists()
+        composeRule.onNodeWithContentDescription("그램 지우기").assertDoesNotExist()
+        composeRule.onNodeWithText("적용").assertDoesNotExist()
+        composeRule.onNodeWithText("이 음식 빼기").performClick()
         // 삭제는 시트가 내려가는 전환(0.35초)을 마친 뒤에 반영된다
         composeRule.waitForIdle()
 

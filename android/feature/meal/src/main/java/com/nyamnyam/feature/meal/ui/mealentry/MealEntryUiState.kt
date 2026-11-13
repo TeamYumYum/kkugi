@@ -86,11 +86,18 @@ internal fun replaceFood(
         baseGrams = null,
     )
 
-/** 검색에서 고른 음식을 100g으로 담는다. 후보에 없던 음식이라 순번이 없다 */
+/** 검색에서 고른 음식을 정한 그램으로 담는다. 후보에 없던 음식이라 순번이 없다 */
 internal fun addedFood(
     key: String,
     food: Food,
+    grams: Int = 100,
 ): MealEntryFood =
-    MealEntryFood(key = key, catalogId = food.id, name = food.name, nutritionPer100g = food.nutritionPer100g(), gramsInput = DEFAULT_GRAMS)
+    MealEntryFood(
+        key = key,
+        catalogId = food.id,
+        name = food.name,
+        nutritionPer100g = food.nutritionPer100g(),
+        gramsInput = grams.toString(),
+    )
 
 private const val DEFAULT_GRAMS = "100"

@@ -59,8 +59,13 @@ internal fun GMealPhotoConfirmContent(
             currentFoodId = uiState.foods.firstOrNull { it.key == replacingKey }?.catalogId,
             onBack = closeSearch,
             onKeywordChanged = foodSearchViewModel::onKeywordChanged,
+            replacing = replacingKey != null,
+            onFoodAdded = { food, grams ->
+                viewModel.onFoodAdded(food, grams)
+                foodSearchViewModel.onKeywordChanged("")
+            },
             onFoodPicked = { food ->
-                if (replacingKey != null) viewModel.onFoodReplaced(food) else viewModel.onFoodAdded(food)
+                viewModel.onFoodReplaced(food)
                 foodSearchViewModel.onKeywordChanged("")
             },
             onLoadMore = foodSearchViewModel::onLoadMore,

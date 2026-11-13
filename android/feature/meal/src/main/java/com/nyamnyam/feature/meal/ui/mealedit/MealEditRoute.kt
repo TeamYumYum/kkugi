@@ -50,8 +50,13 @@ fun MealEditRoute(
                 currentFoodId = uiState.items.firstOrNull { it.key == replacingKey }?.foodId,
                 onBack = closeSearch,
                 onKeywordChanged = foodSearchViewModel::onKeywordChanged,
+                replacing = replacingKey != null,
+                onFoodAdded = { food, grams ->
+                    viewModel.onFoodAdded(food, grams)
+                    foodSearchViewModel.onKeywordChanged("")
+                },
                 onFoodPicked = { food ->
-                    if (replacingKey != null) viewModel.onFoodReplaced(food) else viewModel.onFoodsAdded(listOf(food))
+                    viewModel.onFoodReplaced(food)
                     foodSearchViewModel.onKeywordChanged("")
                 },
                 onLoadMore = foodSearchViewModel::onLoadMore,

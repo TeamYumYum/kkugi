@@ -109,6 +109,21 @@ class MealEntryViewModelTest {
     }
 
     @Test
+    fun searchAddsChosenGramsAndKeepsDuplicateAmount() {
+        val viewModel = MealEntryViewModel(FakeSaveRepository())
+        viewModel.startWithSearch()
+        viewModel.onFoodAdded(soup, 250)
+        viewModel.onFoodAdded(soup, 120)
+        assertEquals(1, viewModel.uiState.value.foods.size)
+        assertEquals(
+            250,
+            viewModel.uiState.value.foods
+                .single()
+                .grams,
+        )
+    }
+
+    @Test
     fun searchAddsAndReplacesFoods() {
         val viewModel = MealEntryViewModel(FakeSaveRepository())
         viewModel.setInitialFood(gimbap, 250)

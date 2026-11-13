@@ -188,15 +188,17 @@ class MealEntryViewModel internal constructor(
     fun onSearchClosed() = _uiState.update { it.copy(isSearching = false, replacingKey = null) }
 
     /** M5에서 고른 음식을 목록 끝에 더한다. 이미 담긴 음식은 양을 지키려고 다시 더하지 않는다 */
-    fun onFoodAdded(food: Food) =
-        _uiState.update { state ->
-            val closed = state.copy(isSearching = false, replacingKey = null)
-            if (!canEdit(state) || state.foods.any { it.catalogId == food.id }) {
-                closed
-            } else {
-                closed.copy(foods = state.foods + addedFood("entry-item:${nextKey++}", food))
-            }
+    fun onFoodAdded(
+        food: Food,
+        grams: Int = 100,
+    ) = _uiState.update { state ->
+        val closed = state.copy(isSearching = false, replacingKey = null)
+        if (!canEdit(state) || state.foods.any { it.catalogId == food.id }) {
+            closed
+        } else {
+            closed.copy(foods = state.foods + addedFood("entry-item:${nextKey++}", food, grams))
         }
+    }
 
     /** 바꾸려던 항목을 [food]로 바꾼다. 먹은 양은 지킨다 */
     fun onFoodReplaced(food: Food) =

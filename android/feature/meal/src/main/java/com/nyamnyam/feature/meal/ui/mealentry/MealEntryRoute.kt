@@ -88,8 +88,13 @@ private fun MealEntryContent(
                 currentFoodId = uiState.foods.firstOrNull { it.key == replacingKey }?.catalogId,
                 onBack = closeSearch,
                 onKeywordChanged = foodSearchViewModel::onKeywordChanged,
+                replacing = replacingKey != null,
+                onFoodAdded = { food, grams ->
+                    viewModel.onFoodAdded(food, grams)
+                    foodSearchViewModel.onKeywordChanged("")
+                },
                 onFoodPicked = { picked ->
-                    if (replacingKey != null) viewModel.onFoodReplaced(picked) else viewModel.onFoodAdded(picked)
+                    viewModel.onFoodReplaced(picked)
                     foodSearchViewModel.onKeywordChanged("")
                 },
                 onLoadMore = foodSearchViewModel::onLoadMore,

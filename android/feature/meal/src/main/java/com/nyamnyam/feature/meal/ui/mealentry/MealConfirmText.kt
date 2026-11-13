@@ -4,7 +4,6 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalTime
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /** 한글 음절의 첫 글자 '가'와 받침 갈래 수. 음절 번호를 28로 나눈 나머지가 0이면 받침이 없다 */
 private const val HANGUL_FIRST = '가'
@@ -36,30 +35,6 @@ internal fun mealConfirmTitle(names: List<String>): String? =
         2 -> "${withParticle(names[0], "과", "와")} ${withParticle(names[1], "이", "가")} 맞나요?"
         else -> "${names[0]} 외 ${names.size - 1}개가 맞나요?"
     }
-
-/** M4의 인분 칩. 1인분은 기준 중량(인식 후보의 `grams`)이다 */
-internal enum class MealPortion(
-    val label: String,
-    private val halves: Int,
-) {
-    HALF("½인분", 1),
-    ONE("1인분", 2),
-    ONE_AND_HALF("1½인분", 3),
-    TWO("2인분", 4),
-    ;
-
-    /** 이 인분의 그램. 기준 중량이 홀수면 ½인분 등은 반올림한다 */
-    fun grams(baseGrams: Int): Int = (baseGrams * halves / 2.0).roundToInt()
-}
-
-/** [grams]가 기준 중량의 ½·1·1½·2배와 같으면 그 인분, 아니면 null(common.md 3장 인분 표기 규칙) */
-internal fun portionOf(
-    grams: Int?,
-    baseGrams: Int?,
-): MealPortion? {
-    if (grams == null || baseGrams == null || baseGrams <= 0) return null
-    return MealPortion.entries.firstOrNull { it.grams(baseGrams) == grams }
-}
 
 /** 음식 행의 그램 칸. 인분은 쓰지 않는다(Q-MEAL-03). `400g`, 양이 없으면 null */
 internal fun foodAmountText(grams: Int?): String? = grams?.let { "${it}g" }

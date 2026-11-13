@@ -3,7 +3,6 @@ package com.nyamnyam.feature.meal.ui.mealentry
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,20 +37,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GBanner
 import com.nyamnyam.designsystem.g.GButton
-import com.nyamnyam.designsystem.g.GButtonTone
-import com.nyamnyam.designsystem.g.GCard
 import com.nyamnyam.designsystem.g.GChip
 import com.nyamnyam.designsystem.g.GFootBar
 import com.nyamnyam.designsystem.g.GHero
@@ -63,7 +58,6 @@ import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTextField
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.gNum
-import com.nyamnyam.feature.meal.ui.mealdetail.formatGrams
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -80,50 +74,18 @@ private val ConfirmTitleSize = 20.sp
 private val SheetNameSize = 17.sp
 private val SentencePadding = 4.dp
 
-/** M4 회색 카드 안쪽 `12px 14px`, 행 사이 `margin-top:8px`, 무게 버튼 34, 아이콘 16, 간격 12 */
-private val AmountCardPaddingV = 12.dp
-private val AmountCardPaddingH = 14.dp
-private val AmountRowGap = 8.dp
-private val StepButtonSize = 34.dp
-private val StepIconSize = 16.dp
-private val StepGap = 12.dp
-private val WeightSize = 18.sp
 private val TotalSize = 15.sp
-
-/** M4 칩 사이 6, 버튼 사이 8, `다른 음식으로` 아이콘 15와 간격 4 */
 private val ChipGap = 6.dp
-private val ButtonGap = 8.dp
-private val LinkIconSize = 15.dp
-private val LinkGap = 4.dp
-
-/** `.row` 간격 10 */
-private val RowGap = 10.dp
-
-/** 음식 목록: 범례와 카드 사이 6, 음식 행 두 줄 사이 6, 이름과 kcal 사이 3 */
-private val LegendGap = 6.dp
 private val FoodRowGap = 6.dp
-private val KcalGap = 3.dp
-
-/** 범례: 항목 사이 8, 점 6과 이름 사이 3, 10.5px */
-private val LegendItemGap = 8.dp
-private val LegendDotGap = 3.dp
-private val LegendDot = 6.dp
-private val LegendSize = 10.5.sp
-
-/** 그램 칸: 높이 24, 모서리 8, 좌우 9, 글자와 연필 사이 3, 12.5px, 연필 11 */
-private val GramChipHeight = 24.dp
-private val GramChipRadius = 8.dp
+private val GramChipHeight = 22.dp
+private val GramChipRadius = 7.dp
 private val GramChipPadding = 9.dp
 private val GramChipGap = 3.dp
 private val GramSize = 12.5.sp
 private val GramIconSize = 11.dp
-
-/** 탄단지 막대: 높이 16, 모서리 5, 조각 사이 2, 글자 9.5px. 조각이 전체의 16%보다 좁으면 그램을 숨긴다 */
-private val MacroBarHeight = 16.dp
-private val MacroBarRadius = 5.dp
+private val MacroBarHeight = 6.dp
+private val MacroBarRadius = 3.dp
 private val MacroBarGap = 2.dp
-private val MacroBarTextSize = 9.5.sp
-private const val LABEL_MIN_SHARE = 0.16f
 private const val KCAL_PER_GRAM_CARB_PROTEIN = 4f
 private const val KCAL_PER_GRAM_FAT = 9f
 
@@ -308,12 +270,7 @@ internal fun BitmapPhoto(
     Image(bitmap.asImageBitmap(), contentDescription = "식사 사진", modifier = modifier, contentScale = ContentScale.Crop)
 }
 
-/**
- * M3 `.card.gl`(시안 M24 모양): 카드 위 오른쪽에 탄수화물·단백질·지방 범례를 한 번 두고, 음식 행은 두 줄이다.
- * 첫 줄은 이름(14/700)과 kcal, 둘째 줄은 그램 칸(`200g ✎`)과 탄단지 비율 막대다. 영양 정보가 없는 음식은 둘째 줄에 `영양 정보 없음`을 쓴다.
- * 그 아래 `+ 다른 음식 찾기`와 `합계`. 음식 행을 누르면 양 고치기 시트를 연다. 인분은 쓰지 않는다(Q-MEAL-03).
- * 사용: `MealFoodCard(foods, onFoodClick = { key -> M4 열기 }, onFindFood = { M5 담기 })`.
- */
+/** 음식 이름만 한 줄로 줄이고, 그램 칸과 kcal은 고정한다. 영양 정보는 얇은 막대와 숫자로 나눈다. */
 @Composable
 internal fun MealFoodCard(
     foods: List<MealEntryFood>,
@@ -324,54 +281,50 @@ internal fun MealFoodCard(
 ) {
     val colors = GTheme.colors
     val type = GTheme.typography
-    val total = foods.totalNutrition()
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LegendGap)) {
-        if (foods.any { it.catalogId != null }) MacroLegend(Modifier.align(Alignment.End))
-        GListCard(Modifier.fillMaxWidth()) {
-            foods.forEach { food ->
-                item(onClick = if (enabled) ({ onFoodClick(food.key) }) else null) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FoodRowGap)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(KcalGap), verticalAlignment = Alignment.CenterVertically) {
-                            GText(food.name, Modifier.weight(1f), style = type.option.copy(fontWeight = FontWeight.Bold))
-                            // formatKcal은 단위까지 쓴다(`632kcal`)
-                            if (food.catalogId != null) {
-                                GText(formatKcal(food.nutrition.kcal), style = type.body.copy(fontWeight = FontWeight.Bold).gNum())
-                            }
+    GListCard(modifier.fillMaxWidth()) {
+        foods.forEach { food ->
+            item(onClick = if (enabled) ({ onFoodClick(food.key) }) else null) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FoodRowGap)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        GText(
+                            food.name,
+                            Modifier.weight(1f),
+                            style = type.option.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (food.catalogId != null) {
+                            GramChip(foodAmountText(food.grams) ?: "양을 정해 주세요")
+                            GText(
+                                formatKcal(food.nutrition.kcal),
+                                style = type.body.copy(fontWeight = FontWeight.Bold).gNum(),
+                                maxLines = 1,
+                            )
                         }
-                        if (food.catalogId == null) {
-                            GText("영양 정보 없음", style = type.small, color = colors.muted)
-                        } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(RowGap), verticalAlignment = Alignment.CenterVertically) {
-                                GramChip(foodAmountText(food.grams) ?: "양을 정해 주세요")
-                                MacroBar(food.nutrition, Modifier.weight(1f))
-                            }
+                    }
+                    if (food.catalogId == null) {
+                        GText("영양 정보 없음", style = type.small, color = colors.muted)
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            MacroBar(food.nutrition, Modifier.fillMaxWidth())
+                            MealMacroNumbers(food.nutrition)
                         }
                     }
                 }
             }
-            link("다른 음식 찾기", onClick = { if (enabled) onFindFood() }, icon = "plus")
-            item {
-                GText("합계", Modifier.weight(1f))
-                GText(formatKcal(total.kcal), style = type.body.copy(fontSize = TotalSize, fontWeight = FontWeight.Bold).gNum())
-            }
+        }
+        link("다른 음식 찾기", onClick = { if (enabled) onFindFood() }, icon = "plus")
+        item {
+            GText("합계", Modifier.weight(1f))
+            GText(
+                formatKcal(foods.totalNutrition().kcal),
+                style = type.body.copy(fontSize = TotalSize, fontWeight = FontWeight.Bold).gNum(),
+            )
         }
     }
 }
 
-/** 탄수화물·단백질·지방 범례: 점 6 + 10.5px 회색 이름, 사이 8 */
-@Composable
-private fun MacroLegend(modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(LegendItemGap), verticalAlignment = Alignment.CenterVertically) {
-        macroParts().forEach { (name, color) ->
-            Row(horizontalArrangement = Arrangement.spacedBy(LegendDotGap), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(LegendDot).background(color, CircleShape))
-                GText(name, style = GTheme.typography.small.copy(fontSize = LegendSize), color = GTheme.colors.muted)
-            }
-        }
-    }
-}
-
-/** 그램 칸: 높이 24, 모서리 8, 회색 바탕, `200g` 12.5px 600과 `edit` 11. 누르는 자리는 음식 행 전체다 */
+/** 그램 칸은 음식 행 전체와 함께 눌린다. */
 @Composable
 private fun GramChip(text: String) {
     Row(
@@ -394,10 +347,7 @@ private fun GramChip(text: String) {
     }
 }
 
-/**
- * 탄단지 비율 막대: 높이 16, 모서리 5, 조각 사이 2. 조각 너비는 칼로리 비율(탄·단 4, 지 9kcal/g)이고,
- * 조각 안에 그 영양소의 그램을 흰 글씨로 쓴다. 조각이 [LABEL_MIN_SHARE]보다 좁으면 숫자를 숨긴다. 0g인 조각은 그리지 않는다.
- */
+/** 조각의 너비는 칼로리 비율이다. 0g은 생략하고, 숫자는 막대 아래에서 읽는다. */
 @Composable
 internal fun MacroBar(
     nutrition: MealNutrition,
@@ -407,7 +357,7 @@ internal fun MacroBar(
     val kcal = grams.mapIndexed { index, g -> g.toFloat() * if (index == 2) KCAL_PER_GRAM_FAT else KCAL_PER_GRAM_CARB_PROTEIN }
     val sum = kcal.sum()
     val parts = macroParts()
-    val description = parts.indices.joinToString(", ") { "${parts[it].first} ${formatGrams(grams[it])}g" }
+    val description = parts.indices.joinToString(", ") { "${parts[it].first} ${grams[it].setScale(0, RoundingMode.HALF_UP)}g" }
     Row(
         modifier
             .height(MacroBarHeight)
@@ -419,29 +369,34 @@ internal fun MacroBar(
     ) {
         if (sum > 0f) {
             parts.indices.filter { kcal[it] > 0f }.forEach { index ->
-                val share = kcal[index] / sum
-                Box(
-                    Modifier.weight(share).fillMaxHeight().background(parts[index].second),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (share >= LABEL_MIN_SHARE) {
-                        GText(
-                            "${grams[index].setScale(0, RoundingMode.HALF_UP).toPlainString()}g",
-                            style =
-                                GTheme.typography.body
-                                    .copy(fontSize = MacroBarTextSize, fontWeight = FontWeight.Bold)
-                                    .gNum(),
-                            color = GTheme.colors.surface,
-                            maxLines = 1,
-                        )
-                    }
-                }
+                Box(Modifier.weight(kcal[index] / sum).fillMaxHeight().background(parts[index].second))
             }
         }
     }
 }
 
-/** 범례와 막대가 같은 순서·색을 쓰도록 한 곳에 둔다 */
+/** 목록은 정수와 짧은 이름을, 입력 시트는 소수 한 자리와 전체 이름을 쓴다. */
+@Composable
+internal fun MealMacroNumbers(
+    nutrition: MealNutrition,
+    detailed: Boolean = false,
+) {
+    val grams = listOf(nutrition.carbohydrateG, nutrition.proteinG, nutrition.fatG)
+    val parts = macroParts()
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        parts.forEachIndexed { index, (name, color) ->
+            val value = grams[index].setScale(if (detailed) 1 else 0, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(if (detailed) 6.dp else 5.dp).background(color, CircleShape))
+                val style = GTheme.typography.small.copy(fontSize = 11.sp)
+                GText(if (detailed) name else listOf("탄", "단", "지")[index], style = style, color = GTheme.colors.muted)
+                GText("${value}g", style = style.copy(fontWeight = FontWeight.SemiBold).gNum(), color = GTheme.colors.subtleText)
+            }
+        }
+    }
+}
+
+/** 숫자 줄과 막대가 같은 순서·색을 쓰도록 한 곳에 둔다 */
 @Composable
 private fun macroParts(): List<Pair<String, Color>> =
     listOf("탄수화물" to GTheme.colors.carb, "단백질" to GTheme.colors.protein, "지방" to GTheme.colors.fat)
@@ -479,145 +434,6 @@ internal fun MealConfirmFoot(
         GFootBar {
             GButton(text, onSave, enabled = !saving && canSave)
         }
-    }
-}
-
-/**
- * M4 양 고치기 시트. 이름과 `다른 음식으로`, `얼마나 먹었나요?`, 인분 칩 4개, 무게(10g씩 1~5000g)와 칼로리, `삭제`·`적용`.
- * 기준 중량이 없는 음식은 칩을 보이되 고르지 않고 눌러도 바뀌지 않는다. 목록에 없는 음식은 양을 받지 않아 회색 카드를 두지 않는다.
- * 시트를 닫으면(덮개·뒤로) 바꾼 값은 버린다. 버튼으로 닫을 때도 시트가 내려가는 전환을 보인다. `적용`은 값을 먼저 반영하고 닫는다.
- * `삭제`와 `다른 음식으로`는 시트가 다 내려간 뒤에 [onDelete]·[onReplace]를 부른다. 먼저 부르면 음식이 목록에서 빠지거나
- * 검색 화면으로 바뀌면서 시트가 전환 없이 사라진다. 사용: `MealPortionSheet(food, onReplace, onApply = { g -> }, onDelete, onDismiss)`.
- */
-@Composable
-internal fun MealPortionSheet(
-    food: MealEntryFood,
-    onReplace: () -> Unit,
-    onApply: (grams: Int) -> Unit,
-    onDelete: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = GTheme.colors
-    val type = GTheme.typography
-    val startGrams = food.grams
-    var grams by rememberSaveable(food.key) { mutableIntStateOf(startGrams ?: 0) }
-    var afterClose by remember { mutableStateOf<(() -> Unit)?>(null) }
-    GSheet(
-        onDismiss = {
-            afterClose?.invoke()
-            onDismiss()
-        },
-    ) {
-        // 아래 Row 안에서는 시트 범위의 dismiss를 바로 부를 수 없어 여기서 잡아 둔다
-        val sheet = this
-        Row(horizontalArrangement = Arrangement.spacedBy(RowGap), verticalAlignment = Alignment.CenterVertically) {
-            GText(food.name, Modifier.weight(1f), style = type.body.copy(fontSize = SheetNameSize, fontWeight = FontWeight.Bold))
-            Row(
-                Modifier.clickable(role = Role.Button) {
-                    afterClose = onReplace
-                    sheet.dismiss()
-                },
-                horizontalArrangement = Arrangement.spacedBy(LinkGap),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GIcon("search", null, tint = colors.primaryInk, size = LinkIconSize)
-                GText("다른 음식으로", style = type.body.copy(fontWeight = FontWeight.SemiBold), color = colors.primaryInk)
-            }
-        }
-        GText("얼마나 먹었나요?", style = type.lbl, color = colors.muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(ChipGap)) {
-            val base = food.baseGrams
-            val selected = portionOf(startGrams?.let { grams }, base)
-            MealPortion.entries.forEach { portion ->
-                GChip(
-                    text = portion.label,
-                    selected = portion == selected,
-                    onClick = { if (base != null && startGrams != null) grams = portion.grams(base) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-        if (startGrams != null) {
-            AmountCard(
-                grams = grams,
-                kcal = food.nutritionPer100g.forGrams(grams).kcal,
-                startKcal = food.nutrition.kcal,
-                onGramsChange = { grams = it },
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGap)) {
-            GButton(
-                "삭제",
-                onClick = {
-                    afterClose = onDelete
-                    sheet.dismiss()
-                },
-                modifier = Modifier.weight(1f),
-                tone = GButtonTone.Neutral,
-            )
-            GButton(
-                "적용",
-                onClick = {
-                    if (startGrams != null) onApply(grams)
-                    sheet.dismiss()
-                },
-                modifier = Modifier.weight(2f),
-            )
-        }
-    }
-}
-
-/** M4 회색 카드(`background:#F5F7FA; box-shadow:none; padding 12 14`). 무게 행과 칼로리 행 */
-@Composable
-private fun AmountCard(
-    grams: Int,
-    kcal: BigDecimal,
-    startKcal: BigDecimal,
-    onGramsChange: (Int) -> Unit,
-) {
-    val colors = GTheme.colors
-    val type = GTheme.typography
-    GCard(
-        Modifier.fillMaxWidth(),
-        color = colors.background,
-        contentPadding = PaddingValues(horizontal = AmountCardPaddingH, vertical = AmountCardPaddingV),
-        verticalSpacing = AmountRowGap,
-        shadow = false,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(RowGap), verticalAlignment = Alignment.CenterVertically) {
-            GText("무게", Modifier.weight(1f), color = colors.muted)
-            Row(horizontalArrangement = Arrangement.spacedBy(StepGap), verticalAlignment = Alignment.CenterVertically) {
-                StepButton("minus", "10g 줄이기") { onGramsChange(stepGrams(grams, -GRAMS_STEP)) }
-                GText("${grams}g", style = type.body.copy(fontSize = WeightSize, fontWeight = FontWeight.Bold).gNum())
-                StepButton("plus", "10g 늘리기") { onGramsChange(stepGrams(grams, GRAMS_STEP)) }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(RowGap), verticalAlignment = Alignment.CenterVertically) {
-            GText("칼로리", Modifier.weight(1f), color = colors.muted)
-            GText(formatKcal(kcal), style = type.body.copy(fontWeight = FontWeight.Bold))
-            if (kcal.compareTo(startKcal) != 0) {
-                GText(formatNumber(startKcal), style = type.small.copy(textDecoration = TextDecoration.LineThrough), color = colors.muted)
-            }
-        }
-    }
-}
-
-/** M4 무게 `-`·`+`: 지름 34 흰 원, 아이콘 16 */
-@Composable
-private fun StepButton(
-    icon: String,
-    description: String,
-    onClick: () -> Unit,
-) {
-    Box(
-        Modifier
-            .size(StepButtonSize)
-            .clip(CircleShape)
-            .background(GTheme.colors.surface)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        GIcon(icon, description, size = StepIconSize)
     }
 }
 
@@ -665,16 +481,7 @@ internal fun MealTimeSheet(
     }
 }
 
-private const val GRAMS_STEP = 10
-private const val MIN_GRAMS = 1
-private const val MAX_GRAMS = 5000
 private const val TIME_DIGITS = 4
-
-/** M4 `-`·`+`: [grams]에 [delta]를 더하되 저장할 수 있는 1~5000g(`validGrams`) 안에 둔다 */
-internal fun stepGrams(
-    grams: Int,
-    delta: Int,
-): Int = (grams + delta).coerceIn(MIN_GRAMS, MAX_GRAMS)
 
 /** 시각 입력칸 값: 숫자만 4자리까지 모으고, 3자리 이상이면 둘째 자리 뒤에 `:`를 넣는다. 예: `1930` → `19:30`, `19:3` → `19:3` */
 internal fun formatTimeInput(input: String): String {

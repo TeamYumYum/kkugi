@@ -61,6 +61,20 @@ class MealEditViewModelTest {
         }
 
     @Test
+    fun searchAddsChosenGramsAndKeepsDuplicateAmount() =
+        test {
+            val viewModel = viewModel(FakeMealMutationRepository())
+            advanceUntilIdle()
+            viewModel.onFoodAdded(kimbap, 250)
+            viewModel.onFoodAdded(kimbap, 120)
+            val added =
+                viewModel.uiState.value.items
+                    .filter { it.foodId == kimbap.id }
+            assertEquals(1, added.size)
+            assertEquals("250", added.single().gramsInput)
+        }
+
+    @Test
     fun pastDayMealIsReadOnly() =
         test {
             val repository = FakeMealMutationRepository(todayMeal(LocalDateTime.parse("2026-10-25T20:00:00")))

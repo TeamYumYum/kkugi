@@ -84,6 +84,23 @@ class MealPhotoConfirmViewModelTest {
             regions = listOf(RecognizedRegion(1, listOf(rice, tofuStew, soybeanStew))),
         )
 
+    @Test
+    fun searchAddsChosenGramsAndKeepsDuplicateAmount() =
+        viewModelTest { viewModel, repository, _ ->
+            viewModel.start(failed)
+            viewModel.onFoodAdded(gimbap, 250)
+            viewModel.onFoodAdded(gimbap, 120)
+            assertEquals(
+                250,
+                viewModel.uiState.value.foods
+                    .single()
+                    .grams,
+            )
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(listOf(MealSaveItem(foodId = 7, grams = 250)), repository.inputs.single().items)
+        }
+
     // S15P31E101-660 T18
     @Test
     fun startBuildsOneRowPerRegionWithTopCandidate() =

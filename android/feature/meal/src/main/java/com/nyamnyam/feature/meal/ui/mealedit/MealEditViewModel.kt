@@ -121,9 +121,17 @@ class MealEditViewModel internal constructor(
 
     /**
      * 검색에서 고른 음식을 뒤에 더한다. 이미 담긴 음식은 기존 양과 후보 순번을 지키려고 다시 더하지 않는다.
-     * 빼었다가 다시 담은 원래 음식은 저장 당시 양과 영양을 되살리고, 처음 담는 음식만 현재 목록의 100g당 값으로 계산한다.
+     * 빼었다가 다시 담은 음식은 저장 당시 영양을 쓴다. 양은 새로 고른 값을 쓰고, 지정하지 않았으면 기존 양을 되살린다.
      */
-    fun onFoodsAdded(foods: List<Food>) {
+    fun onFoodAdded(
+        food: Food,
+        grams: Int,
+    ) = onFoodsAdded(listOf(food), grams)
+
+    fun onFoodsAdded(
+        foods: List<Food>,
+        grams: Int? = null,
+    ) {
         _uiState.update { state ->
             val closed = state.copy(isSearching = false, replacingKey = null)
             if (!canEdit(state)) return@update closed
@@ -132,13 +140,13 @@ class MealEditViewModel internal constructor(
                 foods.distinctBy { it.id }.filterNot { it.id in existing }.map { food ->
                     val original = originalItems[food.id]
                     if (original != null) {
-                        // 원래 있던 음식을 다시 담았다. 서버는 저장 당시 스냅숏으로 계산하므로 그 양과 영양을 되살린다.
+                        // 원래 있던 음식을 다시 담았다. 서버는 저장 당시 스냅숏으로 계산하므로 그 영양을 되살린다. 양을 새로 정했으면 그 값을 쓴다.
                         // 후보 순번은 회원이 직접 다시 담은 것이므로 붙이지 않는다
                         MealEditItem(
                             key = newKey(),
                             foodId = food.id,
                             name = original.foodName,
-                            gramsInput = original.grams?.toString() ?: DEFAULT_GRAMS,
+                            gramsInput = grams?.toString() ?: original.grams?.toString() ?: DEFAULT_GRAMS,
                             nutritionPer100g = original.savedPer100g() ?: food.nutritionPer100g(),
                         )
                     } else {
@@ -146,7 +154,7 @@ class MealEditViewModel internal constructor(
                             key = newKey(),
                             foodId = food.id,
                             name = food.name,
-                            gramsInput = DEFAULT_GRAMS,
+                            gramsInput = grams?.toString() ?: DEFAULT_GRAMS,
                             nutritionPer100g = food.nutritionPer100g(),
                         )
                     }
