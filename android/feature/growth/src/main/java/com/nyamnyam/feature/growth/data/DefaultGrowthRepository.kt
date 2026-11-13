@@ -1,6 +1,7 @@
 package com.nyamnyam.feature.growth.data
 
 import com.nyamnyam.core.auth.CurrentMemberProvider
+import com.nyamnyam.core.badge.ShownBadgeStore
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.apiCall
 import com.nyamnyam.core.network.generated.model.GrowthSummaryResponse
@@ -47,6 +48,7 @@ class DefaultGrowthRepository internal constructor(
     private val coachingService: CoachingService,
     private val workoutService: WorkoutService,
     private val entranceStore: GrowthEntranceStore,
+    private val shownBadges: ShownBadgeStore,
     private val currentMember: CurrentMemberProvider,
     private val clock: Clock,
 ) : GrowthRepository {
@@ -56,8 +58,9 @@ class DefaultGrowthRepository internal constructor(
         coachingService: CoachingService,
         workoutService: WorkoutService,
         entranceStore: GrowthEntranceStore,
+        shownBadges: ShownBadgeStore,
         currentMember: CurrentMemberProvider,
-    ) : this(service, coachingService, workoutService, entranceStore, currentMember, Clock.systemUTC())
+    ) : this(service, coachingService, workoutService, entranceStore, shownBadges, currentMember, Clock.systemUTC())
 
     override suspend fun loadSummary(): GrowthSummary =
         coroutineScope {
@@ -114,7 +117,9 @@ class DefaultGrowthRepository internal constructor(
             emptySet()
         }
 
-    override suspend fun entranceMemory(): EntranceMemory = entranceStore.read(currentMember.currentMemberId())
+    /** 보여 준 뱃지는 식사·운동 화면과 함께 쓰는 :core 기록에서 읽는다(S15P31E101-675) */
+    override suspend fun entranceMemory(): EntranceMemory =
+        entranceStore.read(currentMember.currentMemberId()).copy(shownBadgeCodes = shownBadges.read())
 
     override suspend fun rememberEntrance(
         seenOn: LocalDate,
@@ -133,7 +138,7 @@ class DefaultGrowthRepository internal constructor(
         workoutLongestWeeks,
     )
 
-    override suspend fun rememberShownBadges(codes: Set<String>) = entranceStore.rememberShownBadges(currentMember.currentMemberId(), codes)
+    override suspend fun rememberShownBadges(codes: Set<String>) = shownBadges.remember(codes)
 }
 
 private fun GrowthSummaryResponse.toSummary(today: LocalDate): GrowthSummary =

@@ -14,6 +14,7 @@ import com.nyamnyam.feature.workout.data.DefaultPersonalRecordRepository
 import com.nyamnyam.feature.workout.data.DefaultRoutineRepository
 import com.nyamnyam.feature.workout.data.DefaultTodayWorkoutReader
 import com.nyamnyam.feature.workout.data.DefaultWeeklyWorkoutRepository
+import com.nyamnyam.feature.workout.data.DefaultWorkoutBadgeRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutRepository
 import com.nyamnyam.feature.workout.data.DefaultWorkoutScheduleRepository
@@ -23,6 +24,7 @@ import com.nyamnyam.feature.workout.data.ExerciseHistoryRepository
 import com.nyamnyam.feature.workout.data.PersonalRecordRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
+import com.nyamnyam.feature.workout.data.WorkoutBadgeRepository
 import com.nyamnyam.feature.workout.data.WorkoutLocalDataCleaner
 import com.nyamnyam.feature.workout.data.WorkoutRecordRepository
 import com.nyamnyam.feature.workout.data.WorkoutRepository
@@ -70,6 +72,9 @@ abstract class WorkoutRepositoryModule {
 
     @Binds
     abstract fun bindWorkoutSessionRepository(repository: DefaultWorkoutSessionRepository): WorkoutSessionRepository
+
+    @Binds
+    abstract fun bindWorkoutBadgeRepository(repository: DefaultWorkoutBadgeRepository): WorkoutBadgeRepository
 
     /** 홈·일정 화면이 같은 인스턴스를 써야 요청 순번이 늦은 갱신 응답을 가린다(S15P31E101-119 리뷰 B) */
     @Binds

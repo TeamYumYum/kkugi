@@ -189,6 +189,7 @@ class DefaultGrowthRepositoryTest {
                         FakeWorkoutHistoryCoachingService { success(NO_WEEKS) },
                         FakeSessionWorkoutService { success(NO_SESSIONS) },
                         InMemoryGrowthEntranceStore(),
+                        FakeShownBadgeStore(),
                         FakeCurrentMember(),
                         wednesdayMorning,
                     ).loadSummary()
@@ -210,6 +211,7 @@ class DefaultGrowthRepositoryTest {
                         FakeWorkoutHistoryCoachingService { success(NO_WEEKS) },
                         FakeSessionWorkoutService { success(NO_SESSIONS) },
                         InMemoryGrowthEntranceStore(),
+                        FakeShownBadgeStore(),
                         FakeCurrentMember(),
                         wednesdayMorning,
                     ).loadSummary()
@@ -390,6 +392,7 @@ class DefaultGrowthRepositoryTest {
             coaching,
             workout,
             InMemoryGrowthEntranceStore(),
+            FakeShownBadgeStore(),
             FakeCurrentMember(),
             clock,
         )

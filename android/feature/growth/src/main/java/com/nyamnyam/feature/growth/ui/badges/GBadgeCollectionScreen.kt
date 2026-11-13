@@ -57,7 +57,7 @@ fun GBadgeCollectionScreen(
         if (badges == null) {
             if (uiState.hasError) GText("뱃지를 불러오지 못했어요.") else CircularProgressIndicator()
         } else {
-            if (uiState.hasError) GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요. 새로고침으로 다시 확인해 주세요.")
+            if (uiState.hasError) GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요. 아래 다시 시도로 확인해 주세요.")
             GText(BadgeTexts.sectionTitle(earnedCount(badges)), Modifier.semantics { heading() }, style = GTheme.typography.section)
             if (badges.isEmpty()) GText(BadgeTexts.COLLECTION_EMPTY)
             badges
@@ -71,7 +71,8 @@ fun GBadgeCollectionScreen(
             GText("뱃지는 이렇게 받아요", Modifier.semantics { heading() }, style = GTheme.typography.section)
             GCallout(BadgeTexts.COLLECTION_HINT)
         }
-        GButton(if (uiState.hasError) "다시 시도" else "새로고침", onRefresh, enabled = !uiState.isLoading)
+        // 새로고침 단추는 두지 않는다. 불러오기에 실패했을 때만 다시 시도를 보인다(S15P31E101-675)
+        if (uiState.hasError) GButton("다시 시도", onRefresh, enabled = !uiState.isLoading)
     }
 }
 

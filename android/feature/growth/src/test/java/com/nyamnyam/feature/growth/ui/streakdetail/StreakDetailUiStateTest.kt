@@ -49,7 +49,7 @@ class StreakDetailUiStateTest {
 
     @Test
     fun t1MarksUsePathResultsAndWorkoutDates() {
-        val days = summary.calendarDays(month).filterNotNull().associateBy { it.date }
+        val days = summary.calendarDays(month).associateBy { it.date }
         assertEquals(
             listOf(StreakMark.BOTH, StreakMark.DIET, StreakMark.WORKOUT, StreakMark.NONE),
             (4L downTo 1L).map { days.getValue(today.minusDays(it)).mark },
@@ -62,7 +62,6 @@ class StreakDetailUiStateTest {
             listOf(today.minusDays(4)),
             summary
                 .calendarDays(month)
-                .filterNotNull()
                 .filter { it.weeklyGoal }
                 .map { it.date },
         )
@@ -79,7 +78,7 @@ class StreakDetailUiStateTest {
                 weeklyGoalDates = summary.weeklyGoalDates + outside + future,
             )
         listOf(outside, future).forEach { date ->
-            val cell = dirty.calendarDays(YearMonth.from(date)).filterNotNull().single { it.date == date }
+            val cell = dirty.calendarDays(YearMonth.from(date)).single { it.date == date }
             assertTrue(cell.isDimmed)
             assertEquals(StreakMark.NONE, cell.mark)
             assertFalse(cell.weeklyGoal)
@@ -88,7 +87,6 @@ class StreakDetailUiStateTest {
             "예정",
             dirty
                 .calendarDays(YearMonth.from(future))
-                .filterNotNull()
                 .single { it.date == future }
                 .dietDescription,
         )
@@ -96,7 +94,7 @@ class StreakDetailUiStateTest {
 
     @Test
     fun t4TodayKeepsWorkoutButIgnoresDietJudgment() {
-        val cell = summary.calendarDays(month).filterNotNull().single { it.date == today }
+        val cell = summary.calendarDays(month).single { it.date == today }
         assertTrue(cell.isToday)
         assertFalse(cell.isDimmed)
         assertEquals(StreakMark.WORKOUT, cell.mark)
@@ -104,11 +102,15 @@ class StreakDetailUiStateTest {
     }
 
     @Test
-    fun t5NovemberStartsWithSixEmptyMondayBasedCells() {
+    fun t5NovemberFillsMondayBasedRowsWithAdjacentMonthDays() {
         val cells = summary.calendarDays(month)
-        assertEquals(List<StreakCalendarDay?>(6) { null }, cells.take(6))
-        assertEquals(month.atDay(1), cells[6]?.date)
-        assertEquals(30, cells.filterNotNull().size)
+        // 2026년 11월 1일은 일요일이라 첫 줄 앞 여섯 칸은 10월 26~31일이다(S15P31E101-675)
+        assertEquals((26..31).map { LocalDate.of(2026, 10, it) }, cells.take(6).map { it.date })
+        assertTrue(cells.take(6).none { it.inMonth })
+        assertEquals(month.atDay(1), cells[6].date)
+        assertEquals(30, cells.count { it.inMonth })
+        // 마지막 줄은 11월 30일(월) 뒤로 12월 1~6일이 채운다
+        assertEquals((1..6).map { LocalDate.of(2026, 12, it) }, cells.takeLast(6).map { it.date })
         assertEquals(0, cells.size % 7)
     }
 
@@ -126,6 +128,6 @@ class StreakDetailUiStateTest {
         assertEquals(month, content.firstMonth)
         assertEquals(month, content.currentMonth)
         assertEquals(listOf(0, 0, 0, 0), listOf(content.dietCurrent, content.dietBest, content.workoutCurrent, content.workoutBest))
-        assertTrue(stopped.calendarDays(month).filterNotNull().all { it.mark == StreakMark.NONE && !it.weeklyGoal && it.isDimmed })
+        assertTrue(stopped.calendarDays(month).all { it.mark == StreakMark.NONE && !it.weeklyGoal && it.isDimmed })
     }
 }

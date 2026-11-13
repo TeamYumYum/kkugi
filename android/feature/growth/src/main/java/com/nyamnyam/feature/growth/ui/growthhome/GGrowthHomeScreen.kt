@@ -509,7 +509,10 @@ private fun GNewsSection(
 /** 한 줄에 놓는 뱃지 수. 뱃지 모음과 같게 둔다 */
 private const val BADGES_PER_ROW = 4
 
-/** 서버 목록 전체를 같은 너비로 보여 준다. 메달과 링크는 모두 뱃지 모음으로 이동한다. */
+/**
+ * 받은 뱃지만 같은 너비로 보여 준다. 못 받은 뱃지까지 모두 보려면 "전체 보기"로 뱃지 모음에 간다(S15P31E101-675).
+ * 메달과 링크는 모두 뱃지 모음으로 이동한다.
+ */
 @Composable
 private fun GHomeBadgeSection(
     badges: List<BadgeItem>,
@@ -535,8 +538,12 @@ private fun GHomeBadgeSection(
                 GIcon("chev", null, Modifier.size(16.dp), tint = GTheme.colors.muted)
             }
         }
-        // 서버가 주는 뱃지가 여덟 개라 한 줄에 다 놓으면 칸이 40dp가 된다. 옛 화면이 넷일 때의 너비를 지키려고 네 개씩 끊는다(리뷰 F1)
-        badges.chunked(BADGES_PER_ROW).forEach { row ->
+        val earned = badges.filter { it.earned }
+        if (earned.isEmpty()) {
+            GText(BadgeTexts.HOME_NONE_EARNED, style = GTheme.typography.caption, color = GTheme.colors.muted)
+        }
+        // 한 줄에 다 놓으면 칸이 좁아진다. 옛 화면이 넷일 때의 너비를 지키려고 네 개씩 끊는다(리뷰 F1)
+        earned.chunked(BADGES_PER_ROW).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small)) {
                 row.forEach { badge ->
                     Column(

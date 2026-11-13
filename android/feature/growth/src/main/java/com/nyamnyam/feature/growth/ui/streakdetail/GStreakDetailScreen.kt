@@ -25,6 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -82,7 +83,7 @@ fun GStreakDetailScreen(
                 )
             }
         } else {
-            if (uiState.hasError) GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요. 새로고침으로 다시 확인해 주세요.")
+            if (uiState.hasError) GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요. 아래 다시 시도로 확인해 주세요.")
             StreakSummaryStrip(content)
             val month = (selectedMonth ?: content.currentMonth).coerceIn(content.firstMonth, content.currentMonth)
             GCard(Modifier.fillMaxWidth(), verticalSpacing = GTheme.spacing.tiny) {
@@ -109,7 +110,8 @@ fun GStreakDetailScreen(
                     "운동은 주간 목표를 채우면 바로 1주가 쌓이고, 못 채운 주가 끝나면 0주가 돼요. 최고 기록은 그대로 남아요.",
             )
         }
-        GButton(if (uiState.hasError && content == null) "다시 시도" else "새로고침", onRefresh, enabled = !uiState.isLoading)
+        // 새로고침 단추는 두지 않는다. 불러오기에 실패했을 때만 다시 시도를 보인다(S15P31E101-675)
+        if (uiState.hasError) GButton("다시 시도", onRefresh, enabled = !uiState.isLoading)
         GButton("닫기", onBack, Modifier.fillMaxWidth())
     }
 }
@@ -216,14 +218,14 @@ private fun StreakCalendar(
         Row(Modifier.fillMaxWidth()) {
             week.forEach { day ->
                 Box(Modifier.weight(1f).height(CALENDAR_CELL), contentAlignment = Alignment.Center) {
-                    if (day != null) CalendarDay(day)
+                    CalendarDay(day)
                 }
             }
         }
     }
 }
 
-/** 표시가 있는 날만 동그라미를 채운다. 날짜 숫자는 동그라미 위에 작게 둔다 */
+/** 표시가 있는 날만 동그라미를 채운다. 날짜 숫자는 동그라미 위에 작게 둔다. 이전·다음 달 날짜는 흐리게 그린다(S15P31E101-675) */
 @Composable
 private fun CalendarDay(day: StreakCalendarDay) {
     val colors = GTheme.colors
@@ -235,7 +237,9 @@ private fun CalendarDay(day: StreakCalendarDay) {
             else -> Color.Transparent
         }
     Column(
-        Modifier.clearAndSetSemantics { contentDescription = day.description },
+        Modifier
+            .alpha(if (day.inMonth) 1f else OTHER_MONTH_ALPHA)
+            .clearAndSetSemantics { contentDescription = day.description },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         GText(
@@ -287,6 +291,9 @@ private fun StreakLegend() {
 }
 
 private val CALENDAR_CELL = 58.dp
+
+/** 이전·다음 달 날짜 칸의 불투명도. 이번 달 날짜와 구별되면서 기록 표시는 알아볼 수 있는 값이다 */
+private const val OTHER_MONTH_ALPHA = 0.35f
 private val CALENDAR_DOT = 36.dp
 private val CALENDAR_ICON = 22.dp
 

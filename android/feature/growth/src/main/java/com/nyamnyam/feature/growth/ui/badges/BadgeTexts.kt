@@ -15,6 +15,9 @@ internal object BadgeTexts {
     /** 성장 탭 뱃지 줄 오른쪽 링크 */
     const val SECTION_LINK = "전체 보기"
 
+    /** 성장 탭에서 받은 뱃지가 아직 없을 때. 전체 보기로 받을 수 있는 뱃지를 본다(S15P31E101-675) */
+    const val HOME_NONE_EARNED = "아직 받은 뱃지가 없어요. 전체 보기에서 받을 수 있는 뱃지를 볼 수 있어요."
+
     /** 뱃지 모음 화면 아래 안내. 최고 기록 숫자는 쓰지 않는다(Q-GROWTH-05) */
     const val COLLECTION_HINT =
         "첫 식사나 첫 운동을 기록하면 뱃지를 받아요. 식단이나 운동 스트릭이 마일스톤에 이르면 뱃지를 받아요. " +

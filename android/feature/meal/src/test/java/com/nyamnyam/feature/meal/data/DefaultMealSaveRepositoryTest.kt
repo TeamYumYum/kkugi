@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.meal.data
 
+import com.nyamnyam.core.badge.ShownBadgeStore
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseFoodSearchResponse
 import com.nyamnyam.core.network.generated.model.ApiResponseMealResponse
@@ -57,7 +58,7 @@ class DefaultMealSaveRepositoryTest {
                     items = listOf(MealSaveItem(foodId = 7, grams = 150), MealSaveItem(foodName = "집 반찬")),
                 )
 
-            val saved = DefaultMealSaveRepository(service).save(input)
+            val saved = DefaultMealSaveRepository(service, shownBadges).save(input)
             val request = service.request!!
             assertEquals("demo-uuid", request.clientUuid)
             assertEquals(1, request.clientRevision)
@@ -101,7 +102,7 @@ class DefaultMealSaveRepositoryTest {
                     photoRecognitionId = 42,
                 )
 
-            DefaultMealSaveRepository(service).save(input)
+            DefaultMealSaveRepository(service, shownBadges).save(input)
 
             val json =
                 NetworkJson
@@ -133,6 +134,7 @@ class DefaultMealSaveRepositoryTest {
 
             DefaultMealSaveRepository(
                 service,
+                shownBadges,
             ).save(MealSaveInput("u", 1, "2026-10-27T12:30+09:00", "LUNCH", listOf(MealSaveItem(foodName = "김밥"))))
 
             assertNull(service.request!!.photoRecognitionId)
@@ -160,6 +162,26 @@ class DefaultMealSaveRepositoryTest {
             )
         }
 
+    // S15P31E101-675. 저장 직후 시트로 띄울 뱃지를 본 것으로 적는다. 성장 탭이 같은 뱃지를 다시 띄우지 않게 하기 위해서다
+    @Test
+    fun `새_뱃지를_본_뱃지로_적는다`() =
+        runTest {
+            saveWithBadges(
+                """[{"code":"DIET_FIRST_RECORD","name":"첫 식사","description":"첫 식사를 기록했어요.",
+                "category":"DIET","conditionKind":"FIRST_RECORD","threshold":1,
+                "earnedAt":"2026-11-10T12:30:00+09:00"}]""",
+            )
+
+            assertEquals(listOf(setOf("DIET_FIRST_RECORD")), shownBadges.marked)
+        }
+
+    @Test
+    fun `새_뱃지가_없으면_적지_않는다`() =
+        runTest {
+            saveWithBadges("[]")
+            assertTrue(shownBadges.marked.isEmpty())
+        }
+
     @Test
     fun `새_뱃지가_비면_빈_목록이다`() =
         runTest {
@@ -175,9 +197,24 @@ class DefaultMealSaveRepositoryTest {
               "newBadges":$newBadges}}
             """.trimIndent()
         val service = FakeMealService(Response.success(NetworkJson.decodeFromString<ApiResponseMealResponse>(body)))
-        return DefaultMealSaveRepository(service).save(
+        return DefaultMealSaveRepository(service, shownBadges).save(
             MealSaveInput("u", 1, "2026-11-10T12:30:00+09:00", "LUNCH", listOf(MealSaveItem(foodName = "김밥"))),
         )
+    }
+
+    private val shownBadges = FakeShownBadgeStore()
+
+    /** 식사 저장소가 부르는 [ShownBadgeStore.rememberIfStarted]만 기록한다 */
+    private class FakeShownBadgeStore : ShownBadgeStore {
+        val marked = mutableListOf<Set<String>>()
+
+        override suspend fun read(): Set<String>? = null
+
+        override suspend fun remember(codes: Set<String>) = Unit
+
+        override suspend fun rememberIfStarted(codes: Set<String>) {
+            marked += codes
+        }
     }
 
     private class FakeMealService(
