@@ -110,9 +110,10 @@
     <!-- W48a 설문 배치 비교(SurveyLayout) -->
     <string name="w_rec_more_title">더 자세히 알려 주기</string>
     <string name="w_rec_more_count">%1$d개 골랐어요</string>
-    <string name="w_rec_next">다음</string>
-    <string name="w_rec_step">%1$d / %2$d</string>
-    <string name="w_rec_step_optional">%1$d / %2$d · 선택</string>
     <string name="w_rec_expanded">펼침</string>
     <string name="w_rec_collapsed">접힘</string>
+    <string name="w_rec_pick">골라 주세요</string>
+    <string name="w_rec_done">완료</string>
+    <string name="w_rec_pill_times">주 %1$d회</string>
+    <string name="w_rec_pill_style">방식 %1$s</string>
 </resources>

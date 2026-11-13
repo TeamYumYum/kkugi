@@ -1,6 +1,5 @@
 package com.nyamnyam.feature.workout.ui.airecommend
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -27,17 +26,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -56,6 +57,7 @@ import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GHero
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GProgressBar
+import com.nyamnyam.designsystem.g.GSheet
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.R
@@ -122,13 +124,14 @@ fun GAiRoutineSurveyScreen(
 }
 
 /**
- * 설문 입력 화면의 배치. 사용자 검토용으로 넷을 두고 기본은 [FORM]이다.
+ * 설문 입력 화면의 배치. 사용자 검토용으로 다섯을 두고 기본은 [FORM]이다.
  * - [FORM]: 아홉 항목을 한 화면에 쌓는다(시안 W48a 안 A).
- * - [ESSENTIALS_FIRST]: 필수 다섯 항목을 펼치고, 선택 네 항목은 "더 자세히 알려 주기" 아래에 접는다.
- * - [SUMMARY_FIRST]: 처음 값이 있는 필수 항목은 한 줄 요약으로 접고 누르면 펼친다. 비어 있는 운동 경력만 펼친다. 선택 항목은 접는다.
- * - [STEPS]: 1단계에 필수, 2단계에 선택 항목을 둔다.
+ * - [SUMMARY_FIRST]: 처음 값이 있는 필수 항목은 한 줄 요약으로 접고 누르면 그 자리에서 펼친다. 비어 있는 운동 경력만 펼친다. 선택 항목은 접는다.
+ * - [SUMMARY_CHIPS]: [SUMMARY_FIRST]의 요약 줄 대신 값을 알약 칩으로 한 줄에 모은다. 칩을 누르면 칩 줄 아래에서 고른다.
+ * - [EMPTY_FIRST]: 비어 있는 필수 항목을 맨 위 강조 카드에 둔다. 고르면 그 항목은 아래 요약 카드의 한 줄로 들어간다.
+ * - [LIST_SHEETS]: 아홉 항목을 필수 카드와 선택 카드에 한 줄씩 담고, 줄을 누르면 바텀시트에서 고른다.
  */
-enum class SurveyLayout { FORM, ESSENTIALS_FIRST, SUMMARY_FIRST, STEPS }
+enum class SurveyLayout { FORM, SUMMARY_FIRST, SUMMARY_CHIPS, EMPTY_FIRST, LIST_SHEETS }
 
 @Composable
 private fun Form(
@@ -137,37 +140,27 @@ private fun Form(
     layout: SurveyLayout,
     modifier: Modifier,
 ) {
-    var step by rememberSaveable { mutableIntStateOf(1) }
-    val secondStep = layout == SurveyLayout.STEPS && step == 2
-    BackHandler(enabled = secondStep) { step = 1 }
     val remaining = uiState.remainingCount?.takeIf { !uiState.limitReached }
-    val lastStep = layout != SurveyLayout.STEPS || step == 2
     FormScaffold(
         uiState = uiState,
-        onBack = if (secondStep) ({ step = 1 }) else actions.onBack,
+        onBack = actions.onBack,
         modifier = modifier,
         foot = { footModifier ->
-            if (lastStep) {
-                HintFoot(submitHint(uiState), footModifier) {
-                    GButton(
-                        if (uiState.canSubmit && remaining != null) {
-                            stringResource(R.string.w_rec_submit_remaining, remaining)
-                        } else {
-                            stringResource(R.string.w_rec_submit)
-                        },
-                        actions.onSubmit,
-                        Modifier.fillMaxWidth(),
-                        enabled = uiState.canSubmit,
-                    )
-                }
-            } else {
-                val ready = uiState.input.requiredReady
-                HintFoot(if (ready) null else submitHint(uiState), footModifier) {
-                    GButton(stringResource(R.string.w_rec_next), { step = 2 }, Modifier.fillMaxWidth(), enabled = ready)
-                }
+            HintFoot(submitHint(uiState), footModifier) {
+                GButton(
+                    if (uiState.canSubmit && remaining != null) {
+                        stringResource(R.string.w_rec_submit_remaining, remaining)
+                    } else {
+                        stringResource(R.string.w_rec_submit)
+                    },
+                    actions.onSubmit,
+                    Modifier.fillMaxWidth(),
+                    enabled = uiState.canSubmit,
+                )
             }
         },
     ) {
+        val input = uiState.input
         when (layout) {
             SurveyLayout.FORM -> {
                 GText(
@@ -176,21 +169,25 @@ private fun Form(
                     color = GTheme.colors.muted,
                 )
                 RequiredQuestions(uiState, actions)
-                OptionalQuestions(uiState.input, actions)
-            }
-            SurveyLayout.ESSENTIALS_FIRST -> {
-                RequiredQuestions(uiState, actions)
-                MoreSection(uiState.input, actions)
+                OptionalQuestions(input, actions)
             }
             SurveyLayout.SUMMARY_FIRST -> {
-                SummaryCard(uiState, actions)
-                ExperienceQuestion(uiState.input, actions)
-                MoreSection(uiState.input, actions)
+                SummaryCard(input, PREFILLED_KEYS, actions)
+                ExperienceQuestion(input, actions)
+                MoreSection(input, actions)
             }
-            SurveyLayout.STEPS -> {
-                StepLabel(step)
-                if (step == 1) RequiredQuestions(uiState, actions) else OptionalQuestions(uiState.input, actions)
+            SurveyLayout.SUMMARY_CHIPS -> {
+                SummaryPills(input, actions)
+                ExperienceQuestion(input, actions)
+                MoreSection(input, actions)
             }
+            SurveyLayout.EMPTY_FIRST -> {
+                val missing = REQUIRED_KEYS.filter { input.isMissing(it) }
+                if (missing.isNotEmpty()) EmptyCard(input, missing, actions)
+                SummaryCard(input, REQUIRED_KEYS - missing.toSet(), actions)
+                MoreSection(input, actions)
+            }
+            SurveyLayout.LIST_SHEETS -> ListWithSheets(input, actions)
         }
     }
 }
@@ -264,16 +261,29 @@ private fun OptionalQuestions(
     input: AiSurveyInput,
     actions: AiRoutineSurveyActions,
 ) {
-    val colors = GTheme.colors
     PartGroup.entries.forEach { group -> Parts(input, group, actions) }
-    if (input.focus.isNotEmpty()) {
-        val blocked = partsLabel(input.focus)
-        GText(
-            stringResource(R.string.w_rec_q_excluded_blocked, blocked, topicParticle(blocked)),
-            style = t4Style(),
-            color = colors.muted,
-        )
-    }
+    BlockedNote(input)
+    DiscomfortQuestion(input, actions)
+    FreeTextQuestion(input, actions)
+}
+
+/** 집중할 부위로 고른 부위는 뺄 수 없다는 한 줄. 집중할 부위가 없으면 그리지 않는다 */
+@Composable
+private fun BlockedNote(input: AiSurveyInput) {
+    if (input.focus.isEmpty()) return
+    val blocked = partsLabel(input.focus)
+    GText(
+        stringResource(R.string.w_rec_q_excluded_blocked, blocked, topicParticle(blocked)),
+        style = t4Style(),
+        color = GTheme.colors.muted,
+    )
+}
+
+@Composable
+private fun DiscomfortQuestion(
+    input: AiSurveyInput,
+    actions: AiRoutineSurveyActions,
+) {
     Question(stringResource(R.string.w_rec_q_discomfort), required = false, sub = stringResource(R.string.w_rec_q_multi))
     Chips {
         SurveyChip(
@@ -289,6 +299,13 @@ private fun OptionalQuestions(
     if (DiscomfortArea.CUSTOM in input.discomfort) {
         NoteField(input.discomfortNote, actions.onDiscomfortNoteChanged, stringResource(R.string.ai_survey_discomfort_note))
     }
+}
+
+@Composable
+private fun FreeTextQuestion(
+    input: AiSurveyInput,
+    actions: AiRoutineSurveyActions,
+) {
     Question(
         stringResource(R.string.w_rec_q_free),
         required = false,
@@ -301,7 +318,7 @@ private fun OptionalQuestions(
         singleLine = false,
         modifier = Modifier.heightIn(min = 62.dp),
     )
-    GText(stringResource(R.string.w_rec_q_free_hint), style = t4Style().copy(lineHeight = 1.45.em), color = colors.muted)
+    GText(stringResource(R.string.w_rec_q_free_hint), style = t4Style().copy(lineHeight = 1.45.em), color = GTheme.colors.muted)
 }
 
 @Composable
@@ -310,11 +327,7 @@ private fun ExperienceQuestion(
     actions: AiRoutineSurveyActions,
 ) {
     Question(stringResource(R.string.w_rec_q_experience), required = true)
-    Chips {
-        Experience.entries.forEach { experience ->
-            SurveyChip(experienceLabel(experience), input.experience == experience, { actions.onExperienceSelected(experience) })
-        }
-    }
+    ExperienceChips(input, actions)
 }
 
 @Composable
@@ -371,6 +384,34 @@ private fun SessionChips(
     }
 }
 
+@Composable
+private fun ExperienceChips(
+    input: AiSurveyInput,
+    actions: AiRoutineSurveyActions,
+) {
+    Chips {
+        Experience.entries.forEach { experience ->
+            SurveyChip(experienceLabel(experience), input.experience == experience, { actions.onExperienceSelected(experience) })
+        }
+    }
+}
+
+/** 필수 항목 하나의 고르는 칩 */
+@Composable
+private fun KeyChips(
+    key: SurveyKey,
+    input: AiSurveyInput,
+    actions: AiRoutineSurveyActions,
+) {
+    when (key) {
+        SurveyKey.TIMES -> TimesChips(input, actions)
+        SurveyKey.STYLE -> StyleChips(input, actions)
+        SurveyKey.GOAL -> GoalChips(input, actions)
+        SurveyKey.SESSION -> SessionChips(input, actions)
+        SurveyKey.EXPERIENCE -> ExperienceChips(input, actions)
+    }
+}
+
 /**
  * "더 자세히 알려 주기 · 선택" 접는 줄. 고른 선택 항목이 있으면 그 수를 오른쪽에 적는다.
  * 처음에는 접혀 있고, 고른 것이 있으면 펼친 채로 시작해 무엇을 골랐는지 보인다
@@ -393,50 +434,238 @@ private fun MoreSection(
     if (open) OptionalQuestions(input, actions)
 }
 
-/** 처음 값이 있는 필수 항목의 요약 카드. 한 줄에 항목 이름과 지금 값을 적고, 누르면 그 줄 아래에 칩을 펼친다. 한 번에 한 줄만 펼친다 */
+/** 필수 항목의 요약 카드([keys] 순서). 한 줄에 항목 이름과 지금 값을 적고, 누르면 그 줄 아래에 칩을 펼친다. 한 번에 한 줄만 펼친다 */
 @Composable
 private fun SummaryCard(
-    uiState: AiRoutineSurveyUiState,
+    input: AiSurveyInput,
+    keys: List<SurveyKey>,
     actions: AiRoutineSurveyActions,
 ) {
-    val input = uiState.input
-    var openRow by rememberSaveable { mutableStateOf<String?>(null) }
-    val rows =
-        listOf(
-            SummaryItem(
-                SUMMARY_TIMES,
-                stringResource(R.string.w_rec_q_times),
-                stringResource(R.string.ai_survey_times_option, input.timesPerWeek),
-            ),
-            SummaryItem(SUMMARY_STYLE, stringResource(R.string.w_rec_q_style), styleLabel(input.style)),
-            SummaryItem(SUMMARY_GOAL, stringResource(R.string.w_rec_q_goal), input.goal?.let { goalLabel(it) }.orEmpty()),
-            SummaryItem(SUMMARY_SESSION, stringResource(R.string.w_rec_q_session), sessionLabel(input.sessionLength)),
-        )
+    if (keys.isEmpty()) return
+    var openKey by rememberSaveable { mutableStateOf<SurveyKey?>(null) }
     Column(Modifier.fillMaxWidth().recCard().padding(horizontal = 14.dp, vertical = 2.dp)) {
-        rows.forEachIndexed { index, item ->
-            val open = openRow == item.key
-            SummaryRow(item.title, item.value, open, divided = index > 0, onClick = { openRow = if (open) null else item.key })
+        keys.forEachIndexed { index, key ->
+            val open = openKey == key
+            SummaryRow(
+                title = keyTitle(key),
+                value = keyValue(key, input),
+                open = open,
+                divided = index > 0,
+                onClick = { openKey = if (open) null else key },
+            )
             if (open) {
                 Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    when (item.key) {
-                        SUMMARY_TIMES -> TimesChips(input, actions)
-                        SUMMARY_STYLE -> StyleChips(input, actions)
-                        SUMMARY_GOAL -> GoalChips(input, actions)
-                        else -> SessionChips(input, actions)
-                    }
+                    KeyChips(key, input, actions)
                 }
             }
         }
     }
 }
 
-private data class SummaryItem(
-    val key: String,
-    val title: String,
-    val value: String,
-)
+/**
+ * C-1: 채워진 필수 값을 알약 칩으로 한 줄에 모은다(주 3회 · 방식 상관없음 · 근력 키우기 · 45~60분).
+ * 칩을 누르면 칩 줄 아래에 그 항목의 고르는 칩이 열리고, 연 칩은 진하게 바뀐다
+ */
+@Composable
+private fun SummaryPills(
+    input: AiSurveyInput,
+    actions: AiRoutineSurveyActions,
+) {
+    var openKey by rememberSaveable { mutableStateOf<SurveyKey?>(null) }
+    Chips {
+        PREFILLED_KEYS.forEach { key ->
+            ValuePill(
+                text = pillText(key, input),
+                description = keyTitle(key),
+                open = openKey == key,
+                onClick = { openKey = if (openKey == key) null else key },
+            )
+        }
+    }
+    openKey?.let { key ->
+        Column(
+            Modifier.fillMaxWidth().recCard().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            GText(keyTitle(key), style = t4Style(), color = GTheme.colors.muted)
+            KeyChips(key, input, actions)
+        }
+    }
+}
 
-/** 요약 카드의 한 줄: 흐린 항목 이름, 오른쪽 진한 값과 꺾쇠(펼치면 위, 접으면 아래) */
+/** 값 알약: 흰 바탕, 진한 글자, 오른쪽 작은 꺾쇠. 열면 잉크 바탕에 흰 글자 */
+@Composable
+private fun ValuePill(
+    text: String,
+    description: String,
+    open: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = GTheme.colors
+    val state = stringResource(if (open) R.string.w_rec_expanded else R.string.w_rec_collapsed)
+    val shape = RoundedCornerShape(999.dp)
+    Row(
+        Modifier
+            .clip(shape)
+            .background(if (open) colors.ink else colors.surface)
+            .border(1.dp, if (open) colors.ink else colors.line, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 36.dp)
+            .padding(start = 13.dp, end = 10.dp)
+            .semantics {
+                contentDescription = "$description, $text"
+                stateDescription = state
+            },
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GText(
+            text,
+            style = GTheme.typography.body.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+            color = if (open) colors.surface else colors.text,
+        )
+        GIcon("chev", null, Modifier.rotate(if (open) -90f else 90f), tint = if (open) colors.surface else colors.disabled, size = 11.dp)
+    }
+}
+
+/** C-2: 비어 있는 필수 항목을 진한 테두리 카드에 펼쳐 둔다. 고르면 이 카드에서 빠지고 요약 카드로 간다 */
+@Composable
+private fun EmptyCard(
+    input: AiSurveyInput,
+    keys: List<SurveyKey>,
+    actions: AiRoutineSurveyActions,
+) {
+    val colors = GTheme.colors
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .recCard()
+            .border(2.dp, colors.ink, RoundedCornerShape(EMPTY_CARD_RADIUS))
+            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        keys.forEach { key ->
+            Question(keyTitle(key), required = true)
+            KeyChips(key, input, actions)
+        }
+    }
+}
+
+/**
+ * C-3: 필수 카드(다섯 줄)와 "더 자세히 알려 주기 · 선택" 카드(네 줄). 줄마다 지금 값을 적고, 누르면 바텀시트에서 고른다.
+ * 비어 있는 필수 항목은 값 자리에 진한 파랑 "골라 주세요"를 적는다. 하나만 고르는 항목은 고르면 시트가 닫힌다
+ */
+@Composable
+private fun ListWithSheets(
+    input: AiSurveyInput,
+    actions: AiRoutineSurveyActions,
+) {
+    var sheet by rememberSaveable { mutableStateOf<SheetKey?>(null) }
+    ListCard {
+        REQUIRED_KEYS.forEachIndexed { index, key ->
+            val missing = input.isMissing(key)
+            SummaryRow(
+                title = keyTitle(key),
+                value = if (missing) stringResource(R.string.w_rec_pick) else keyValue(key, input),
+                open = false,
+                divided = index > 0,
+                onClick = { sheet = SheetKey.Required(key) },
+                valueColor = if (missing) GTheme.colors.primaryInk else null,
+                chevronRight = true,
+            )
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(top = 12.dp, start = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GText(stringResource(R.string.w_rec_more_title), style = GTheme.typography.body.copy(fontWeight = FontWeight.Bold))
+        GText(stringResource(R.string.w_rec_q_optional), style = t4Style(), color = GTheme.colors.muted)
+    }
+    ListCard {
+        OPTIONAL_KEYS.forEachIndexed { index, key ->
+            SummaryRow(
+                title = optionalTitle(key),
+                value = optionalValue(key, input),
+                open = false,
+                divided = index > 0,
+                onClick = { sheet = SheetKey.Optional(key) },
+                chevronRight = true,
+            )
+        }
+    }
+    sheet?.let { key -> SurveySheet(key, input, actions, onDismiss = { sheet = null }) }
+}
+
+@Composable
+private fun ListCard(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().recCard().padding(horizontal = 14.dp, vertical = 2.dp)) { content() }
+}
+
+/** C-3의 바텀시트. 하나만 고르는 항목은 고르면 닫히고, 여러 개를 고르거나 적는 항목은 "완료"로 닫는다 */
+@Composable
+private fun SurveySheet(
+    key: SheetKey,
+    input: AiSurveyInput,
+    actions: AiRoutineSurveyActions,
+    onDismiss: () -> Unit,
+) {
+    val title =
+        when (key) {
+            is SheetKey.Required -> keyTitle(key.key)
+            // 선택 항목은 질문 머리(이름·선택·여러 개)를 시트 안에 그리므로 시트 제목을 따로 두지 않는다
+            is SheetKey.Optional -> ""
+        }
+    GSheet(onDismiss = onDismiss, title = title) {
+        when (key) {
+            is SheetKey.Required -> {
+                // 하나만 고르면 끝나는 항목은 고르는 즉시 닫는다. 목표의 "직접 입력"은 메모를 적어야 하므로 닫지 않는다
+                val closing =
+                    actions.copy(
+                        onTimesSelected = {
+                            actions.onTimesSelected(it)
+                            dismiss()
+                        },
+                        onStyleSelected = {
+                            actions.onStyleSelected(it)
+                            dismiss()
+                        },
+                        onGoalSelected = {
+                            actions.onGoalSelected(it)
+                            if (it != AiGoal.CUSTOM) dismiss()
+                        },
+                        onSessionLengthSelected = {
+                            actions.onSessionLengthSelected(it)
+                            dismiss()
+                        },
+                        onExperienceSelected = {
+                            actions.onExperienceSelected(it)
+                            dismiss()
+                        },
+                    )
+                KeyChips(key.key, input, closing)
+                if (key.key == SurveyKey.GOAL && input.goal == AiGoal.CUSTOM) {
+                    GButton(stringResource(R.string.w_rec_done), { dismiss() }, Modifier.fillMaxWidth())
+                }
+            }
+            is SheetKey.Optional -> {
+                when (key.key) {
+                    OptionalKey.FOCUS -> Parts(input, PartGroup.FOCUS, actions)
+                    OptionalKey.EXCLUDED -> {
+                        Parts(input, PartGroup.EXCLUDED, actions)
+                        BlockedNote(input)
+                    }
+                    OptionalKey.DISCOMFORT -> DiscomfortQuestion(input, actions)
+                    OptionalKey.FREE -> FreeTextQuestion(input, actions)
+                }
+                GButton(stringResource(R.string.w_rec_done), { dismiss() }, Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+/** 요약 한 줄: 흐린 항목 이름, 오른쪽 진한 값과 꺾쇠. [chevronRight]면 꺾쇠가 오른쪽(시트가 열림)을, 아니면 펼침(위)·접힘(아래)을 가리킨다 */
 @Composable
 private fun SummaryRow(
     title: String,
@@ -444,6 +673,8 @@ private fun SummaryRow(
     open: Boolean,
     divided: Boolean,
     onClick: () -> Unit,
+    valueColor: Color? = null,
+    chevronRight: Boolean = false,
 ) {
     val colors = GTheme.colors
     val line = colors.line
@@ -454,13 +685,29 @@ private fun SummaryRow(
             .drawBehind { if (divided) drawRect(line, Offset.Zero, Size(size.width, 1.dp.toPx())) }
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
-            .semantics { stateDescription = state },
+            .semantics { if (!chevronRight) stateDescription = state },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GText(title, Modifier.weight(1f), style = GTheme.typography.body, color = colors.muted)
-        GText(value, style = GTheme.typography.body.copy(fontWeight = FontWeight.Bold))
-        Chevron(open)
+        GText(title, style = GTheme.typography.body, color = colors.muted, maxLines = 1)
+        GText(
+            value,
+            Modifier.weight(1f),
+            style = GTheme.typography.body.copy(fontWeight = FontWeight.Bold),
+            color = valueColor ?: colors.text,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val angle =
+            if (chevronRight) {
+                0f
+            } else if (open) {
+                -90f
+            } else {
+                90f
+            }
+        GIcon("chev", null, Modifier.rotate(angle), tint = colors.disabled, size = 13.dp)
     }
 }
 
@@ -491,35 +738,124 @@ private fun ExpandRow(
         GText(tag, style = t4Style(), color = colors.muted)
         Box(Modifier.weight(1f))
         if (value != null) GText(value, style = t4Style(), color = colors.primaryInk)
-        Chevron(open)
+        GIcon("chev", null, Modifier.rotate(if (open) -90f else 90f), tint = colors.disabled, size = 13.dp)
     }
 }
 
-/** 오른쪽 꺾쇠를 돌려 펼침(위)과 접힘(아래)을 보인다 */
-@Composable
-private fun Chevron(open: Boolean) {
-    GIcon("chev", null, Modifier.rotate(if (open) -90f else 90f), tint = GTheme.colors.disabled, size = 13.dp)
+/** 필수 항목 */
+enum class SurveyKey { TIMES, STYLE, GOAL, SESSION, EXPERIENCE }
+
+/** 선택 항목 */
+enum class OptionalKey { FOCUS, EXCLUDED, DISCOMFORT, FREE }
+
+/** C-3에서 연 시트. 화면을 돌려도 남도록 저장 가능한 값으로 둔다 */
+sealed interface SheetKey : java.io.Serializable {
+    data class Required(
+        val key: SurveyKey,
+    ) : SheetKey
+
+    data class Optional(
+        val key: OptionalKey,
+    ) : SheetKey
 }
 
-/** 단계 배치의 위쪽 "1 / 2", 2단계는 "2 / 2 · 선택" */
 @Composable
-private fun StepLabel(step: Int) {
-    val text = if (step == 1) stringResource(R.string.w_rec_step, 1, 2) else stringResource(R.string.w_rec_step_optional, 2, 2)
-    GText(text, style = t4Style(), color = GTheme.colors.muted)
+private fun keyTitle(key: SurveyKey): String =
+    stringResource(
+        when (key) {
+            SurveyKey.TIMES -> R.string.w_rec_q_times
+            SurveyKey.STYLE -> R.string.w_rec_q_style
+            SurveyKey.GOAL -> R.string.w_rec_q_goal
+            SurveyKey.SESSION -> R.string.w_rec_q_session
+            SurveyKey.EXPERIENCE -> R.string.w_rec_q_experience
+        },
+    )
+
+@Composable
+private fun keyValue(
+    key: SurveyKey,
+    input: AiSurveyInput,
+): String =
+    when (key) {
+        SurveyKey.TIMES -> stringResource(R.string.ai_survey_times_option, input.timesPerWeek)
+        SurveyKey.STYLE -> styleLabel(input.style)
+        SurveyKey.GOAL ->
+            input.goal
+                ?.let { goal ->
+                    if (goal == AiGoal.CUSTOM &&
+                        input.goalNote.isNotBlank()
+                    ) {
+                        input.goalNote
+                    } else {
+                        goalLabel(goal)
+                    }
+                }.orEmpty()
+        SurveyKey.SESSION -> sessionLabel(input.sessionLength)
+        SurveyKey.EXPERIENCE -> input.experience?.let { experienceLabel(it) }.orEmpty()
+    }
+
+/** C-1 알약 문구. 횟수는 "주 3회", 방식은 "방식 상관없음"처럼 이름을 붙여 혼자서도 뜻이 통하게 한다 */
+@Composable
+private fun pillText(
+    key: SurveyKey,
+    input: AiSurveyInput,
+): String =
+    when (key) {
+        SurveyKey.TIMES -> stringResource(R.string.w_rec_pill_times, input.timesPerWeek)
+        SurveyKey.STYLE -> stringResource(R.string.w_rec_pill_style, styleLabel(input.style))
+        else -> keyValue(key, input)
+    }
+
+@Composable
+private fun optionalTitle(key: OptionalKey): String =
+    stringResource(
+        when (key) {
+            OptionalKey.FOCUS -> R.string.w_rec_q_focus
+            OptionalKey.EXCLUDED -> R.string.w_rec_q_excluded
+            OptionalKey.DISCOMFORT -> R.string.w_rec_q_discomfort
+            OptionalKey.FREE -> R.string.w_rec_q_free
+        },
+    )
+
+@Composable
+private fun optionalValue(
+    key: OptionalKey,
+    input: AiSurveyInput,
+): String {
+    val none = stringResource(R.string.w_rec_q_discomfort_none)
+    return when (key) {
+        OptionalKey.FOCUS -> input.focus.takeIf { it.isNotEmpty() }?.let { partsLabel(it) } ?: none
+        OptionalKey.EXCLUDED -> input.excluded.takeIf { it.isNotEmpty() }?.let { partsLabel(it) } ?: none
+        OptionalKey.DISCOMFORT ->
+            if (input.discomfort.isEmpty()) {
+                none
+            } else {
+                DiscomfortArea.entries
+                    .filter {
+                        it in input.discomfort
+                    }.map { discomfortLabel(it) }
+                    .joinToString(", ")
+            }
+        OptionalKey.FREE -> input.freeText.ifBlank { none }
+    }
 }
+
+/** 이 필수 항목이 아직 비어 있는가. 목표와 경력만 비어 있을 수 있다 */
+private fun AiSurveyInput.isMissing(key: SurveyKey): Boolean =
+    when (key) {
+        SurveyKey.GOAL -> goal == null
+        SurveyKey.EXPERIENCE -> experience == null
+        else -> false
+    }
 
 /** 선택 항목 가운데 고른 것의 수. 집중할 부위·빼고 싶은 부위·통증·자유 입력을 하나씩 센다 */
 private val AiSurveyInput.optionalCount: Int
     get() = listOf(focus.isNotEmpty(), excluded.isNotEmpty(), discomfort.isNotEmpty(), freeText.isNotBlank()).count { it }
 
-/** 필수 항목만 다 채웠는가. 단계 배치의 "다음" 단추가 쓴다 */
-private val AiSurveyInput.requiredReady: Boolean
-    get() = goal != null && experience != null && !(goal == AiGoal.CUSTOM && goalNote.isServerBlank())
-
-private const val SUMMARY_TIMES = "times"
-private const val SUMMARY_STYLE = "style"
-private const val SUMMARY_GOAL = "goal"
-private const val SUMMARY_SESSION = "session"
+private val REQUIRED_KEYS = SurveyKey.entries.toList()
+private val PREFILLED_KEYS = listOf(SurveyKey.TIMES, SurveyKey.STYLE, SurveyKey.GOAL, SurveyKey.SESSION)
+private val OPTIONAL_KEYS = OptionalKey.entries.toList()
+private val EMPTY_CARD_RADIUS = 18.dp
 
 /** 단추 위 한 줄. 막힌 이유가 있으면 그것을, 없으면 받으면 횟수가 1번 준다는 것을 적는다 */
 @Composable
