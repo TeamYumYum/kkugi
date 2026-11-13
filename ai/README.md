@@ -29,6 +29,8 @@ tests/                 pytest
 | `POST /ai/meal` | 501 |
 | `POST /ai/routine/recommendation` | 설문 기반 운동 루틴 추천을 제공하는 내부 엔드포인트 |
 | `POST /ai/chat` | Spring 내부 SSE. 주장과 직접 인용을 전송한다. [호출 계약](../docs/api/ai-chat.md) |
+| `POST /ai/chat/v2/route` | 현재 질문과 선택적인 직전 질문을 받아 식단·운동 기록의 필요 여부, 조회 기간, 재질문 여부를 JSON으로 반환한다. |
+| `POST /ai/chat/v2` | Spring이 전달한 집계값과 관련 문서로 답변 한 편을 만든다. `answer`와 `done`을 SSE로 전송한다. |
 
 - `claude_service.call_claude`가 텍스트 LLM 호출의 유일한 입구다. 일반 생성은 `CLAUDE_MOCK`이 비었거나 `true`면 모의 응답을 반환한다. S5 로컬 채팅은 아래 영양 채팅 절의 전용 키 설정을 따른다.
 - 공급자는 `LLM_PROVIDER`로 고른다(S15P31E101-517). 고른 한 곳만 부르고, 호출처 코드는 그대로다.
@@ -91,7 +93,9 @@ cd ai && python -c "import json; from app.main import app; json.dump(app.openapi
 
 ### 영양 채팅
 
-`POST /ai/chat`은 기존 Spring 내부 SSE 계약을 유지한다. 모든 유효 실호출은 질문 E5 임베딩 → 상위 5개 자료 검색 → 외부 스트리밍 생성 1회 → 근거·관측·수식 검증 → claim/done으로 처리한다. 생성은 `claude_service.call_claude`를 통한다. 별도 풀이·초안 재검토·재시도·로컬 생성은 없다. 일반 영양 안내·범위 밖 안내·입력 부족 재질문도 같은 검색과 생성에서 판단한다. 질문별 정규식 분류, BM25 선행 검색, 고정 답변 선택은 서비스에서 제거했다.
+`POST /ai/chat/v2/route`는 로컬 E5로 필요한 기록을 선택한다. Spring은 선택된 주제와 기간에 맞는 집계값만 `POST /ai/chat/v2`에 전달한다. 일반 질문에는 빈 `context`를 보낸다. AI는 관련 문서를 최대 세 개까지 사용하며, 집계값만으로 답할 때는 빈 인용 목록을 보낼 수 있다. 응답 형식과 기간 정의는 [내부 채팅 계약](../docs/api/ai-chat.md)에 있다.
+
+`POST /ai/chat`은 기존 Spring 내부 SSE 계약을 유지한다. v1의 모든 유효 실호출은 질문 E5 임베딩 → 상위 5개 자료 검색 → 외부 스트리밍 생성 1회 → 근거·관측·수식 검증 → claim/done으로 처리한다. 생성은 `claude_service.call_claude`를 통한다. 별도 풀이·초안 재검토·재시도·로컬 생성은 없다. 일반 영양 안내·범위 밖 안내·입력 부족 재질문도 같은 검색과 생성에서 판단한다. 질문별 정규식 분류, BM25 선행 검색, 고정 답변 선택은 서비스에서 제거했다.
 
 기본 `CLAUDE_MOCK=true`에서는 외부 호출과 E5 로딩을 하지 않는다. 실제 영양 채팅은 `CLAUDE_MOCK=false`, `LLM_PROVIDER=openai`, `OPENAI_API_KEY`, 공식 OpenAI 주소가 필요하다. 이 경로는 검증한 `gpt-5.4-2026-03-05`, reasoning none, 출력 650토큰으로 고정한다. `OPENAI_MODEL`은 다른 기능의 설정이며 이 고정 모델을 바꾸지 않는다.
 

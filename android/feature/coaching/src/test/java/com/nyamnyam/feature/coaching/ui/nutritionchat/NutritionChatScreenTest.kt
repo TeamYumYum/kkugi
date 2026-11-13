@@ -9,8 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.feature.coaching.data.model.ChatAnswer
 import com.nyamnyam.feature.coaching.data.model.ChatCitation
-import com.nyamnyam.feature.coaching.data.model.ChatClaim
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -41,7 +41,7 @@ class NutritionChatScreenTest {
                 )
             }
         }
-        compose.onNodeWithContentDescription("영양 질문").performTextInput("추가")
+        compose.onNodeWithContentDescription("코칭 질문").performTextInput("추가")
         compose.onNodeWithText("질문 보내기").performClick()
         compose.onNodeWithContentDescription("뒤로").performClick()
         assertEquals(1, sent)
@@ -62,7 +62,7 @@ class NutritionChatScreenTest {
                 )
             }
         }
-        compose.onNodeWithContentDescription("영양 질문").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("코칭 질문").assertIsNotEnabled()
         compose.onNodeWithText("답변 생성 멈추기").performClick()
         assertEquals(1, cancelled)
     }
@@ -72,14 +72,18 @@ class NutritionChatScreenTest {
             ChatTurn(
                 1,
                 "질문",
-                claims = listOf(ChatClaim("검증된 답변", listOf(ChatCitation("자료 제목", "실제 발췌", "https://example.org")))),
+                answer = ChatAnswer("검증된 답변", listOf(ChatCitation("자료 제목", "실제 발췌", "https://example.org"))),
                 state = ChatReplyState.Completed,
             )
         compose.setContent { GTheme { NutritionChatScreen(NutritionChatUiState(turns = listOf(turn)), {}, {}, {}, {}) } }
         compose.onNodeWithText("검증된 답변").assertIsDisplayed()
-        compose.onNodeWithText("근거 보기 · 자료 제목").performClick()
+        compose.onNodeWithText("실제 발췌").assertDoesNotExist()
+        compose.onNodeWithText("출처 보기 · 1개").performClick()
+        compose.onNodeWithText("자료 제목").assertExists()
         compose.onNodeWithText("실제 발췌").assertExists()
         compose.onNodeWithText("출처 원문 열기").assertExists()
+        compose.onNodeWithText("출처 접기 · 1개").performClick()
+        compose.onNodeWithText("실제 발췌").assertDoesNotExist()
     }
 
     @Test fun failedPartialRemainsIncomplete() {

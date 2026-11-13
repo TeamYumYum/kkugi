@@ -20,6 +20,15 @@ class WeeklyWorkoutJudgmentServiceTest extends WeeklyWorkoutJudgmentTestSupport 
     private static final LocalDateTime THU = W1.plusDays(3).atTime(9, 0);
     private static final LocalDateTime SUN = W1.plusDays(6).atTime(22, 0);
 
+    @Test
+    void sevenDayChatCountUsesReportRulesAcrossMonday() {
+        var nextMonday = MON.plusWeeks(1);
+        workoutsIn(MEMBER, W1, MON, TUE, SUN, SUN.plusMinutes(10), SUN.plusMinutes(20));
+        workoutsIn(MEMBER, W1.plusWeeks(1), nextMonday, nextMonday.plusDays(1));
+        assertThat(service.countedInPeriod(MEMBER, TUE.toLocalDate(), nextMonday.toLocalDate()))
+                .isEqualTo(4);
+    }
+
     /** W1의 목표는 3회다(첫 주는 그 전 주). */
     private void targetThreeOnW1() {
         goalFrom(MEMBER, W1.minusWeeks(1), 3);

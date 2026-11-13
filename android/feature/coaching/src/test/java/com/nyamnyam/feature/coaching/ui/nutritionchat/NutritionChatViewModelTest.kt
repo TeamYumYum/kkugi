@@ -1,8 +1,8 @@
 package com.nyamnyam.feature.coaching.ui.nutritionchat
 
 import com.nyamnyam.feature.coaching.data.NutritionChatRepository
+import com.nyamnyam.feature.coaching.data.model.ChatAnswer
 import com.nyamnyam.feature.coaching.data.model.ChatCitation
-import com.nyamnyam.feature.coaching.data.model.ChatClaim
 import com.nyamnyam.feature.coaching.data.model.ChatFailure
 import com.nyamnyam.feature.coaching.data.model.ChatUpdate
 import kotlinx.coroutines.Dispatchers
@@ -40,15 +40,20 @@ class NutritionChatViewModelTest {
     private class Repo(
         var response: Flow<ChatUpdate>,
     ) : NutritionChatRepository {
+        val previousQuestions = mutableListOf<String?>()
         val questions = mutableListOf<String>()
 
-        override fun ask(question: String): Flow<ChatUpdate> {
+        override fun ask(
+            question: String,
+            previousQuestion: String?,
+        ): Flow<ChatUpdate> {
+            previousQuestions += previousQuestion
             questions += question
             return response
         }
     }
 
-    private val claim = ChatClaim("답변", listOf(ChatCitation("제목", "발췌", "https://example.org")))
+    private val claim = ChatAnswer("답변", listOf(ChatCitation("제목", "발췌", "https://example.org")))
 
     @Test fun invalidQuestionAndDuplicateSend() =
         runTest(dispatcher) {
@@ -71,7 +76,7 @@ class NutritionChatViewModelTest {
 
     @Test fun answerAndClarification() =
         runTest(dispatcher) {
-            val repo = Repo(flowOf(ChatUpdate.Claim(claim), ChatUpdate.Done("")))
+            val repo = Repo(flowOf(ChatUpdate.Answer(claim), ChatUpdate.Done("")))
             val vm = NutritionChatViewModel(repo)
             vm.onDraftChanged("첫 질문")
             vm.onSend()
@@ -80,8 +85,7 @@ class NutritionChatViewModelTest {
                 claim,
                 vm.uiState.value.turns
                     .single()
-                    .claims
-                    .single(),
+                    .answer,
             )
             assertEquals(
                 ChatReplyState.Completed,
@@ -99,6 +103,7 @@ class NutritionChatViewModelTest {
                     .last()
                     .clarification,
             )
+            assertEquals(listOf(null, "첫 질문"), repo.previousQuestions)
             assertFalse(vm.uiState.value.isSending)
         }
 
@@ -109,7 +114,7 @@ class NutritionChatViewModelTest {
                 Repo(
                     flow {
                         try {
-                            emit(ChatUpdate.Claim(claim))
+                            emit(ChatUpdate.Answer(claim))
                             awaitCancellation()
                         } finally {
                             cancelled = true
@@ -131,10 +136,10 @@ class NutritionChatViewModelTest {
                     .state,
             )
             assertEquals(
-                1,
+                claim,
                 vm.uiState.value.turns
                     .single()
-                    .claims.size,
+                    .answer,
             )
             repo.response = flowOf(ChatUpdate.Done("확인할 입력"))
             vm.onDraftChanged("새 질문")
@@ -150,7 +155,7 @@ class NutritionChatViewModelTest {
 
     @Test fun failedPartialIsNotCompletedAndAuthFailureIsSeparate() =
         runTest(dispatcher) {
-            val repo = Repo(flowOf(ChatUpdate.Claim(claim), ChatUpdate.Failed(ChatFailure.Timeout)))
+            val repo = Repo(flowOf(ChatUpdate.Answer(claim), ChatUpdate.Failed(ChatFailure.Timeout)))
             val vm = NutritionChatViewModel(repo)
             vm.onDraftChanged("질문")
             vm.onSend()

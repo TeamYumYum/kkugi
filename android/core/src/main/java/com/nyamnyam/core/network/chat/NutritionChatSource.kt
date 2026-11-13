@@ -4,7 +4,7 @@ import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.NetworkConfig
 import com.nyamnyam.core.network.NetworkJson
 import com.nyamnyam.core.network.generated.model.ApiResponseVoid
-import com.nyamnyam.core.network.generated.model.NutritionChatRequest
+import com.nyamnyam.core.network.generated.model.PersonalChatRequest
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
@@ -43,15 +43,22 @@ class NutritionChatSource internal constructor(
             .followSslRedirects(false)
             .build()
 
-    fun ask(question: String): Flow<NutritionChatFrame> =
+    fun ask(
+        question: String,
+        previousQuestion: String? = null,
+    ): Flow<NutritionChatFrame> =
         callbackFlow {
             val request =
                 Request
                     .Builder()
-                    .url(baseUrl + "api/v1/coaching/chat/stream")
+                    .url(baseUrl + "api/v2/coaching/chat/stream")
                     .header("Accept", "text/event-stream")
-                    .post(NetworkJson.encodeToString(NutritionChatRequest(question)).toRequestBody("application/json".toMediaType()))
-                    .build()
+                    .post(
+                        NetworkJson
+                            .encodeToString(
+                                PersonalChatRequest(question = question, previousQuestion = previousQuestion),
+                            ).toRequestBody("application/json".toMediaType()),
+                    ).build()
             val call = streamingClient.newCall(request)
             call.enqueue(
                 object : Callback {

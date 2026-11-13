@@ -36,6 +36,10 @@ class NutritionChatViewModel
                 state.update { it.copy(validation = "질문을 1~1,000자로 적어 주세요.") }
                 return
             }
+            val previousQuestion =
+                state.value.turns
+                    .lastOrNull()
+                    ?.question
             val id = ++currentId
             state.update {
                 it.copy(
@@ -48,9 +52,9 @@ class NutritionChatViewModel
             active =
                 viewModelScope.launch {
                     try {
-                        repository.ask(question).collect { update ->
+                        repository.ask(question, previousQuestion).collect { update ->
                             when (update) {
-                                is ChatUpdate.Claim -> change(id) { it.copy(claims = it.claims + update.claim) }
+                                is ChatUpdate.Answer -> change(id) { it.copy(answer = update.answer) }
                                 is ChatUpdate.Done ->
                                     change(
                                         id,

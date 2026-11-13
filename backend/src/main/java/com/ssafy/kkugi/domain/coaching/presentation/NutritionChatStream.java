@@ -26,9 +26,11 @@ final class NutritionChatStream implements NutritionChatGateway.Sink, AsyncListe
         async.addListener(this);
     }
 
-    void start(NutritionChatGateway gateway, String question) {
+    void start(
+            java.util.function.Function<NutritionChatGateway.Sink, NutritionChatGateway.Call>
+                    open) {
         try {
-            var running = gateway.relay(question, this);
+            var running = open.apply(this);
             call.set(running);
             if (closed.get()) cancel();
             running.completion().whenComplete((ok, failure) -> finish(failure));

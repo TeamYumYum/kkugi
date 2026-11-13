@@ -83,8 +83,26 @@ public class WeeklyWorkoutJudgmentService {
      * 운동 기록은 고치거나 지울 수 없으므로 판정 뒤에 다시 세어도 판정 때보다 줄지 않는다.
      */
     public int countedWorkouts(long memberId, LocalDate weekStart) {
+        return countedInWeek(memberId, weekStart, weekStart, weekStart.plusDays(6));
+    }
+
+    /** 기간 경계에 걸친 주마다 같은 인정 규칙을 적용한다. */
+    public int countedInPeriod(long memberId, LocalDate start, LocalDate end) {
+        LocalDate firstWeek = start.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        int count = 0;
+        for (LocalDate week = firstWeek; !week.isAfter(end); week = week.plusWeeks(1)) {
+            count += countedInWeek(memberId, week, start, end);
+        }
+        return count;
+    }
+
+    private int countedInWeek(long memberId, LocalDate weekStart, LocalDate start, LocalDate end) {
         List<WeeklyWorkoutCount.Workout> workouts =
                 workoutQueryService.weeklyActivities(memberId, weekStart).stream()
+                        .filter(
+                                a ->
+                                        !a.endedAt().toLocalDate().isBefore(start)
+                                                && !a.endedAt().toLocalDate().isAfter(end))
                         .map(
                                 a ->
                                         new WeeklyWorkoutCount.Workout(

@@ -33,7 +33,7 @@ class NutritionChatStreamTest {
         result = new CompletableFuture<>();
         when(call.completion()).thenReturn(result.minimalCompletionStage());
         when(gateway.relay(anyString(), any())).thenReturn(call);
-        stream.start(gateway, "질문");
+        stream.start(sink -> gateway.relay("질문", sink));
     }
 
     @Test

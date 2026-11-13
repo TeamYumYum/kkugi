@@ -1,0 +1,29 @@
+{"question":"돼지기름은 불포화 지방인가요?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"근력 운동 전에 스트레칭이 필요한가요?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"단백질이 하는 역할을 알려줘","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"하루에 물은 얼마나 마셔야 해?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"걷기와 달리기는 어떻게 달라?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"오늘 내가 먹은 칼로리는 얼마야?","expected":{"diet":true,"workout":false,"period":"today","clarify":false}}
+{"question":"내 목표 대비 얼마나 더 먹어도 돼?","expected":{"diet":true,"workout":false,"period":"today","clarify":false}}
+{"question":"최근 일주일 내 식단은 어땠어?","expected":{"diet":true,"workout":false,"period":"recent7","clarify":false}}
+{"question":"지난주에 내가 먹은 탄수화물 비율 알려줘","expected":{"diet":true,"workout":false,"period":"lastWeek","clarify":false}}
+{"question":"오늘 나의 단백질 섭취량을 보여줘","expected":{"diet":true,"workout":false,"period":"today","clarify":false}}
+{"question":"이번 주 내 식사 기록이 있어?","expected":{"diet":true,"workout":false,"period":"recent7","clarify":false}}
+{"question":"오늘 운동을 몇 번 했지?","expected":{"diet":false,"workout":true,"period":"today","clarify":false}}
+{"question":"내 운동 목표를 달성했나요?","expected":{"diet":false,"workout":true,"period":"today","clarify":false}}
+{"question":"최근 7일 내 운동 횟수를 알려줘","expected":{"diet":false,"workout":true,"period":"recent7","clarify":false}}
+{"question":"지난주 내 운동 기록을 요약해줘","expected":{"diet":false,"workout":true,"period":"lastWeek","clarify":false}}
+{"question":"오늘 내 식단과 운동을 같이 점검해줘","expected":{"diet":true,"workout":true,"period":"today","clarify":false}}
+{"question":"지난주 나의 식사와 운동 실천 상황은?","expected":{"diet":true,"workout":true,"period":"lastWeek","clarify":false}}
+{"question":"최근 일주일 동안 먹은 양과 운동 횟수를 알려줘","expected":{"diet":true,"workout":true,"period":"recent7","clarify":false}}
+{"question":"지난주는?","previousQuestion":"최근 7일 내 식단을 요약해줘","expected":{"diet":true,"workout":false,"period":"lastWeek","clarify":false}}
+{"question":"최근 7일은 어때?","previousQuestion":"오늘 내가 운동한 횟수는?","expected":{"diet":false,"workout":true,"period":"recent7","clarify":false}}
+{"question":"오늘은?","previousQuestion":"지난주 내 식사와 운동은 어땠어?","expected":{"diet":true,"workout":true,"period":"today","clarify":false}}
+{"question":"지난주 운동은?","previousQuestion":"최근 일주일 내 식단을 보여줘","expected":{"diet":false,"workout":true,"period":"lastWeek","clarify":false}}
+{"question":"그럼 오늘 먹은 열량은?","previousQuestion":"지난주 내 운동은 어땠어?","expected":{"diet":true,"workout":false,"period":"today","clarify":false}}
+{"question":"어때?","expected":{"diet":false,"workout":false,"period":"today","clarify":true}}
+{"question":"지난주는?","expected":{"diet":false,"workout":false,"period":"lastWeek","clarify":true}}
+{"question":"내 기록을 알려줘","expected":{"diet":false,"workout":false,"period":"today","clarify":true}}
+{"question":"칼로리란 무엇이야?","previousQuestion":"오늘 내 섭취 열량은 얼마야?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"유산소 운동이란?","previousQuestion":"지난주 내 운동 횟수는?","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}
+{"question":"지방은 어떤 영양소야?","previousQuestion":"오늘 내 식단과 운동을 알려줘","expected":{"diet":false,"workout":false,"period":"today","clarify":false}}

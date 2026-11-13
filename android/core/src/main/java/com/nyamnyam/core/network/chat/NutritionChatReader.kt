@@ -1,7 +1,7 @@
 package com.nyamnyam.core.network.chat
 
 import com.nyamnyam.core.network.NetworkJson
-import com.nyamnyam.core.network.generated.model.NutritionChatEvent
+import com.nyamnyam.core.network.generated.model.PersonalChatEvent
 import kotlinx.serialization.decodeFromString
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -25,8 +25,19 @@ internal class NutritionChatReader(
         if (messageId == null) messageId = data.messageId
         checkFrame(data.messageId == messageId)
         when (frame.event) {
-            "claim" -> {
-                checkFrame(data.seq == count + 1 && !data.text.isNullOrBlank() && !data.citations.isNullOrEmpty())
+            "answer" -> {
+                val citations = data.citations ?: throw IOException("missing citations")
+                checkFrame(count == 0 && data.seq == 1 && !data.text.isNullOrBlank() && citations.size <= 3)
+                checkFrame(
+                    citations.all {
+                        it.evidenceId.isNotBlank() &&
+                            it.documentId.isNotBlank() &&
+                            it.version.isNotBlank() &&
+                            it.title.isNotBlank() &&
+                            it.quote.isNotBlank() &&
+                            it.sourceUrl.isNotBlank()
+                    },
+                )
                 count++
             }
             "done" -> {
@@ -71,7 +82,7 @@ internal class NutritionChatReader(
                     checkFrame(event != null && parts.isNotEmpty())
                     return NutritionChatFrame(
                         requireNotNull(event),
-                        NetworkJson.decodeFromString<NutritionChatEvent>(parts.joinToString("\n")),
+                        NetworkJson.decodeFromString<PersonalChatEvent>(parts.joinToString("\n")),
                     )
                 }
                 line.startsWith(":") -> Unit

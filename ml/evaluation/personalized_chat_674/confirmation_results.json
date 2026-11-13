@@ -1,0 +1,685 @@
+{
+  "holdout_sha256": "2bf11174d84032c4a0ad8b6ef32f34f7fe56287eeae60651b501ae40d00e5cc5",
+  "local_warmup_ms": 10974.47,
+  "external_model": "gpt-5.4-mini-2026-03-17",
+  "metrics": {
+    "local": {
+      "total": 36,
+      "completed": 36,
+      "exact": 29,
+      "accuracy": 0.8055555555555556,
+      "extra_lookups": 2,
+      "extra_lookup_rate": 0.05555555555555555,
+      "median_ms": 17.92,
+      "p95_ms": 626.4,
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    "external": {
+      "total": 36,
+      "completed": 35,
+      "exact": 25,
+      "accuracy": 0.6944444444444444,
+      "extra_lookups": 5,
+      "extra_lookup_rate": 0.14285714285714285,
+      "median_ms": 1668.6599999999999,
+      "p95_ms": 2501.64,
+      "input_tokens": 7471,
+      "output_tokens": 814
+    }
+  },
+  "observations": {
+    "local": [
+      {
+        "index": 1,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 31.91
+      },
+      {
+        "index": 2,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 13.5
+      },
+      {
+        "index": 3,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 15.17
+      },
+      {
+        "index": 4,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 17.8
+      },
+      {
+        "index": 5,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 18.82
+      },
+      {
+        "index": 6,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 188.0
+      },
+      {
+        "index": 7,
+        "correct": false,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 0.22
+      },
+      {
+        "index": 8,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 10.95
+      },
+      {
+        "index": 9,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 16.27
+      },
+      {
+        "index": 10,
+        "correct": false,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 0.23
+      },
+      {
+        "index": 11,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 14.51
+      },
+      {
+        "index": 12,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 102.52
+      },
+      {
+        "index": 13,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 18.04
+      },
+      {
+        "index": 14,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 14.09
+      },
+      {
+        "index": 15,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 47.2
+      },
+      {
+        "index": 16,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 29.81
+      },
+      {
+        "index": 17,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 155.06
+      },
+      {
+        "index": 18,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 127.14
+      },
+      {
+        "index": 19,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 14.28
+      },
+      {
+        "index": 20,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 38.68
+      },
+      {
+        "index": 21,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 18.14
+      },
+      {
+        "index": 22,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 67.9
+      },
+      {
+        "index": 23,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 8.76
+      },
+      {
+        "index": 24,
+        "correct": false,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 369.02
+      },
+      {
+        "index": 25,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 626.4
+      },
+      {
+        "index": 26,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 0.23
+      },
+      {
+        "index": 27,
+        "correct": false,
+        "unnecessary": true,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 8.64
+      },
+      {
+        "index": 28,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 25.66
+      },
+      {
+        "index": 29,
+        "correct": false,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 37.92
+      },
+      {
+        "index": 30,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 1264.84
+      },
+      {
+        "index": 31,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 3.06
+      },
+      {
+        "index": 32,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 0.22
+      },
+      {
+        "index": 33,
+        "correct": false,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 0.24
+      },
+      {
+        "index": 34,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 0.24
+      },
+      {
+        "index": 35,
+        "correct": false,
+        "unnecessary": true,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 73.19
+      },
+      {
+        "index": 36,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "error": null,
+        "elapsed_ms": 0.25
+      }
+    ],
+    "external": [
+      {
+        "index": 1,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 207,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 2331.34
+      },
+      {
+        "index": 2,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 204,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 1610.75
+      },
+      {
+        "index": 3,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 205,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 2408.75
+      },
+      {
+        "index": 4,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 206,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 1699.22
+      },
+      {
+        "index": 5,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 209,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 1878.12
+      },
+      {
+        "index": 6,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 224,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 2359.49
+      },
+      {
+        "index": 7,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 204,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 1775.68
+      },
+      {
+        "index": 8,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 203,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 2814.68
+      },
+      {
+        "index": 9,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 206,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 1500.93
+      },
+      {
+        "index": 10,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 208,
+        "output_tokens": 23,
+        "error": null,
+        "elapsed_ms": 1538.37
+      },
+      {
+        "index": 11,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 204,
+        "output_tokens": 23,
+        "error": null,
+        "elapsed_ms": 1508.08
+      },
+      {
+        "index": 12,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 212,
+        "output_tokens": 23,
+        "error": null,
+        "elapsed_ms": 1705.81
+      },
+      {
+        "index": 13,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 209,
+        "output_tokens": 23,
+        "error": null,
+        "elapsed_ms": 2009.81
+      },
+      {
+        "index": 14,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 208,
+        "output_tokens": 23,
+        "error": null,
+        "elapsed_ms": 1489.27
+      },
+      {
+        "index": 15,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 204,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 1646.79
+      },
+      {
+        "index": 16,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 212,
+        "output_tokens": 23,
+        "error": null,
+        "elapsed_ms": 1549.06
+      },
+      {
+        "index": 17,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 213,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 1543.68
+      },
+      {
+        "index": 18,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 213,
+        "output_tokens": 23,
+        "error": null,
+        "elapsed_ms": 2138.34
+      },
+      {
+        "index": 19,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 214,
+        "output_tokens": 29,
+        "error": null,
+        "elapsed_ms": 1611.77
+      },
+      {
+        "index": 20,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 210,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 2108.43
+      },
+      {
+        "index": 21,
+        "correct": false,
+        "unnecessary": false,
+        "input_tokens": 213,
+        "output_tokens": 23,
+        "error": null,
+        "elapsed_ms": 1436.88
+      },
+      {
+        "index": 22,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 215,
+        "output_tokens": 23,
+        "error": null,
+        "elapsed_ms": 1769.66
+      },
+      {
+        "index": 23,
+        "correct": false,
+        "unnecessary": false,
+        "input_tokens": 216,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 1333.45
+      },
+      {
+        "index": 24,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 213,
+        "output_tokens": 23,
+        "error": null,
+        "elapsed_ms": 2501.64
+      },
+      {
+        "index": 25,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 197,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 1895.85
+      },
+      {
+        "index": 26,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 197,
+        "output_tokens": 23,
+        "error": null,
+        "elapsed_ms": 1442.29
+      },
+      {
+        "index": 27,
+        "correct": false,
+        "unnecessary": false,
+        "input_tokens": 194,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 1359.54
+      },
+      {
+        "index": 28,
+        "correct": false,
+        "unnecessary": false,
+        "input_tokens": 214,
+        "output_tokens": 23,
+        "error": null,
+        "elapsed_ms": 1601.59
+      },
+      {
+        "index": 29,
+        "correct": true,
+        "unnecessary": false,
+        "input_tokens": 195,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 1876.32
+      },
+      {
+        "index": 30,
+        "correct": false,
+        "unnecessary": false,
+        "input_tokens": 212,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 2151.82
+      },
+      {
+        "index": 31,
+        "correct": false,
+        "unnecessary": true,
+        "input_tokens": 201,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 1690.53
+      },
+      {
+        "index": 32,
+        "correct": false,
+        "unnecessary": false,
+        "input_tokens": 199,
+        "output_tokens": 23,
+        "error": "ValidationError",
+        "elapsed_ms": 1514.54
+      },
+      {
+        "index": 33,
+        "correct": false,
+        "unnecessary": true,
+        "input_tokens": 205,
+        "output_tokens": 23,
+        "error": null,
+        "elapsed_ms": 1489.83
+      },
+      {
+        "index": 34,
+        "correct": false,
+        "unnecessary": true,
+        "input_tokens": 212,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 1633.88
+      },
+      {
+        "index": 35,
+        "correct": false,
+        "unnecessary": true,
+        "input_tokens": 208,
+        "output_tokens": 23,
+        "error": null,
+        "elapsed_ms": 1906.84
+      },
+      {
+        "index": 36,
+        "correct": false,
+        "unnecessary": true,
+        "input_tokens": 205,
+        "output_tokens": 22,
+        "error": null,
+        "elapsed_ms": 1468.58
+      }
+    ]
+  }
+}

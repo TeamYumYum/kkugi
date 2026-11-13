@@ -11,8 +11,12 @@ from pydantic import ValidationError
 from starlette.requests import ClientDisconnect
 
 from app.schemas.chat import ChatQuestion, ChatError
+from app.rag_chat.inference import inference_budget, run_inference
 from app.rag_chat import pipeline
 from app.rag_chat.errors import ChatFailure, ERRORS
+from app.rag_chat import personalized_generation, personalized_routing
+from app.schemas.personalized_chat import ChatRoute, GenerationRequest, RouteQuestion
+from app.services.claude_service import is_mock
 
 router = APIRouter(tags=['AI Chat'])
 
@@ -44,6 +48,10 @@ def frame(event, data):
 
 class ChatStream(Response):
     media_type = 'text/event-stream'
+
+    def __init__(self, version="v1"):
+        super().__init__()
+        self.version = version
 
     async def __call__(self, scope, receive, send):
         req = Request(scope,receive)
@@ -88,7 +96,19 @@ class ChatStream(Response):
 
         async def produce():
             nonlocal committed, writing, sent
-            async with aclosing(pipeline.answer(question)) as stream:
+            if self.version == "route":
+                result = await run_inference(personalized_routing.classify_route, question.question,
+                                                 question.previousQuestion, mock=is_mock())
+                route = ChatRoute.model_validate(result)
+                response = JSONResponse(route.model_dump(), headers={"Cache-Control": "no-store"})
+                writing = True
+                await send(dict(type="http.response.start", status=response.status_code, headers=response.raw_headers))
+                committed = True
+                await send(dict(type="http.response.body", body=response.body))
+                writing = False
+                return
+            events = personalized_generation.answer(question) if self.version == "v2" else pipeline.answer(question)
+            async with aclosing(events) as stream:
                 async for event, data in stream:
                     body = frame(event,dict(messageId=mid,**data))
                     if asyncio.get_running_loop().time() >= deadline:
@@ -98,9 +118,10 @@ class ChatStream(Response):
                         await send(dict(type='http.response.start',status=200,headers=[
                             (b'content-type',b'text/event-stream; charset=utf-8'),(b'cache-control',b'no-store')]))
                         committed = True
-                    await send(dict(type='http.response.body',body=body,more_body=event=='claim'))
+                    partial = event in ('claim', 'answer')
+                    await send(dict(type='http.response.body',body=body,more_body=partial))
                     writing = False
-                    if event == 'claim':
+                    if partial:
                         sent = data['seq']
                     else:
                         return
@@ -118,7 +139,7 @@ class ChatStream(Response):
                 return values[0]
             if req.headers.get('content-type','').split(';')[0].strip().lower() != 'application/json':
                 raise ChatFailure('UNSUPPORTED_MEDIA_TYPE')
-            if not accepts(','.join(req.headers.getlist('accept')) or '*/*'):
+            if self.version != "route" and not accepts(','.join(req.headers.getlist('accept')) or '*/*'):
                 raise ChatFailure('NOT_ACCEPTABLE')
             mid = header('x-request-id')
             budget = header('x-request-timeout-ms')
@@ -141,11 +162,19 @@ class ChatStream(Response):
                 except (ValueError,RecursionError):
                     raise ChatFailure('INVALID_JSON') from None
                 try:
-                    question = ChatQuestion.model_validate(obj).question
-                    question.encode('utf8')
+                    if self.version == "v1":
+                        question = ChatQuestion.model_validate(obj).question
+                        question.encode('utf8')
+                    else:
+                        model = GenerationRequest if self.version == "v2" else RouteQuestion
+                        question = model.model_validate(obj)
+                        question.question.encode("utf8")
+                        if question.previousQuestion:
+                            question.previousQuestion.encode("utf8")
                 except (ValidationError,UnicodeError):
                     raise ChatFailure('INVALID_INPUT') from None
-                worker = asyncio.create_task(produce())
+                with inference_budget(deadline - asyncio.get_running_loop().time()):
+                    worker = asyncio.create_task(produce())
                 watcher = asyncio.create_task(disconnected())
                 try:
                     ready, _ = await asyncio.wait((worker,watcher),return_when=asyncio.FIRST_COMPLETED)
@@ -180,3 +209,38 @@ def reject_constant(_):
 async def chat() -> Response:
     """검증된 주장과 인용을 claim으로 전송한다. done 또는 error가 스트림을 종료한다."""
     return ChatStream()
+
+
+def _request_spec(model):
+    schema = model.model_json_schema()
+    definitions = schema.pop("$defs", {})
+
+    def resolve(value):
+        if isinstance(value, dict):
+            if "$ref" in value:
+                return resolve(definitions[value["$ref"].rsplit("/", 1)[-1]])
+            return {key: resolve(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [resolve(item) for item in value]
+        return value
+
+    return {"requestBody": {"required": True, "content": {"application/json": {"schema": resolve(schema)}}},
+            "parameters": [
+                {"name": "X-Request-Id", "in": "header", "required": True, "schema": {"type": "string", "format": "uuid"}},
+                {"name": "X-Request-Timeout-Ms", "in": "header", "required": True,
+                 "schema": {"type": "integer", "minimum": 1, "maximum": 120000}}]}
+
+
+@router.post("/ai/chat/v2/route", response_model=ChatRoute, openapi_extra=_request_spec(RouteQuestion),
+             responses={code: {"model": ChatError} for code in sorted({v[0] for v in ERRORS.values()})})
+async def chat_route() -> Response:
+    """식단과 운동의 조회 범위와 기간을 로컬에서 선택한다."""
+    return ChatStream("route")
+
+
+@router.post("/ai/chat/v2", response_class=Response, response_model=None, openapi_extra=_request_spec(GenerationRequest),
+             responses={200: {"content": {"text/event-stream": {"schema": {"type": "string"}}}},
+                        **{code: {"model": ChatError} for code in sorted({v[0] for v in ERRORS.values()})}})
+async def personalized_chat() -> Response:
+    """검증한 답변 한 편을 answer로 전송하고 done으로 종료한다."""
+    return ChatStream("v2")
