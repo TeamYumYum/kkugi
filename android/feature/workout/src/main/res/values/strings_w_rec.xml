@@ -110,6 +110,8 @@
     <string name="w_rec_more_count">%1$d개 골랐어요</string>
     <string name="w_rec_expanded">펼침</string>
     <string name="w_rec_collapsed">접힘</string>
+    <string name="w_rec_state_done">마침</string>
+    <string name="w_rec_state_todo">남음</string>
     <string name="w_rec_pick">골라 주세요</string>
     <string name="w_rec_done">완료</string>
     <string name="w_rec_next">다음</string>

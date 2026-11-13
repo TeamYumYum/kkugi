@@ -38,6 +38,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,9 +48,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -58,6 +63,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -125,10 +131,34 @@ fun GAiRoutineSurveyScreen(
     actions: AiRoutineSurveyActions,
     modifier: Modifier = Modifier,
 ) {
+    // 제출 중·실패 화면으로 바뀌어도 카드 진행 상태가 남도록 단계 전환 바깥에 둔다(리뷰 F1)
+    val progress = rememberSaveable(saver = GuideProgress.Saver) { GuideProgress(firstGuideStep(uiState.input), emptySet()) }
     when (uiState.phase) {
         SurveyPhase.SUBMITTING -> Waiting(uiState.input, modifier)
         SurveyPhase.FAILED -> Failed(uiState, actions, modifier)
-        SurveyPhase.EDITING -> Form(uiState, actions, modifier)
+        SurveyPhase.EDITING -> Form(uiState, actions, progress, modifier)
+    }
+}
+
+/** 안내 카드의 진행 상태: 펼친 카드와 지나간 카드. 화면 회전과 프로세스 복원에도 남는다 */
+private class GuideProgress(
+    active: GuideStep?,
+    done: Set<GuideStep>,
+) {
+    var active by mutableStateOf(active)
+    var done by mutableStateOf(done)
+
+    companion object {
+        val Saver: Saver<GuideProgress, Any> =
+            listSaver(
+                save = { listOf(it.active?.name.orEmpty()) + it.done.map { step -> step.name } },
+                restore = { saved ->
+                    GuideProgress(
+                        active = saved.first().takeIf { it.isNotEmpty() }?.let { GuideStep.valueOf(it) },
+                        done = saved.drop(1).map { GuideStep.valueOf(it) }.toSet(),
+                    )
+                },
+            )
     }
 }
 
@@ -136,6 +166,7 @@ fun GAiRoutineSurveyScreen(
 private fun Form(
     uiState: AiRoutineSurveyUiState,
     actions: AiRoutineSurveyActions,
+    progress: GuideProgress,
     modifier: Modifier,
 ) {
     val remaining = uiState.remainingCount?.takeIf { !uiState.limitReached }
@@ -157,7 +188,7 @@ private fun Form(
                 )
             }
         },
-    ) { GuidedCards(uiState, actions) }
+    ) { GuidedCards(uiState, actions, progress) }
 }
 
 /** 앱 바(남은 횟수), 스크롤되는 질문 열, 바닥 단추 */
@@ -289,28 +320,41 @@ enum class GuideStep { EXPERIENCE, SCHEDULE, GOAL, MORE }
 private fun GuidedCards(
     uiState: AiRoutineSurveyUiState,
     actions: AiRoutineSurveyActions,
+    progress: GuideProgress,
 ) {
     val input = uiState.input
-    var active by rememberSaveable { mutableStateOf(firstGuideStep(input)) }
-    var done by rememberSaveable { mutableStateOf(emptySet<GuideStep>()) }
     // 강조는 필수 카드로만 넘어간다. 선택 카드는 회원이 눌렀을 때만 펼쳐, 목표까지 마치면 바로 추천받기로 이어지게 한다
     val complete: (GuideStep) -> Unit = { step ->
-        done = done + step
-        val required = GuideStep.entries.filter { it != GuideStep.MORE && it !in done }
-        active = required.firstOrNull { it.ordinal > step.ordinal } ?: required.firstOrNull()
+        progress.done += step
+        val required = GuideStep.entries.filter { it != GuideStep.MORE && it !in progress.done }
+        progress.active = required.firstOrNull { it.ordinal > step.ordinal } ?: required.firstOrNull()
+    }
+    // 다른 카드를 눌러 지금 카드를 접을 때 입력이 맞지 않으면 지난 카드로 두지 않는다(체크 대신 빈 원, 리뷰 F2)
+    val open: (GuideStep) -> Unit = { step ->
+        progress.active?.let { current -> if (current != step && !input.isGuideValid(current)) progress.done -= current }
+        progress.active = step
     }
     GuideStep.entries.forEach { step ->
         GuideCard(
             step = step,
-            active = active == step,
-            done = step in done,
+            active = progress.active == step,
+            done = step in progress.done,
             uiState = uiState,
             actions = actions,
             onComplete = { complete(step) },
-            onOpen = { active = step },
+            onOpen = { open(step) },
         )
     }
 }
+
+/** 이 카드의 입력이 맞는가. 맞지 않으면 "다음"·"완료"를 막는다 */
+private fun AiSurveyInput.isGuideValid(step: GuideStep): Boolean =
+    when (step) {
+        GuideStep.EXPERIENCE -> experience != null
+        GuideStep.SCHEDULE -> true
+        GuideStep.GOAL -> goal != null && !(goal == AiGoal.CUSTOM && goalNote.isServerBlank())
+        GuideStep.MORE -> !excludesEverything && !(DiscomfortArea.CUSTOM in discomfort && discomfortNote.isServerBlank())
+    }
 
 /** 처음 강조할 카드: 비어 있는 필수 항목이 있는 첫 카드. 다 채워져 있으면 처음부터 모두 접는다 */
 private fun firstGuideStep(input: AiSurveyInput): GuideStep? =
@@ -335,16 +379,19 @@ private fun GuideCard(
     val borderWidth by animateDpAsState(if (active) 2.dp else 1.dp, tween(FOCUS_ANIMATION_MS), label = "guideBorderWidth")
     val borderColor by animateColorAsState(if (active) colors.ink else colors.line, tween(FOCUS_ANIMATION_MS), label = "guideBorderColor")
     val requester = remember { BringIntoViewRequester() }
-    // 강조가 넘어오면 펼쳐지는 동안 기다렸다가 카드가 화면 안에 들어오게 한다
+    var cardSize by remember { mutableStateOf(IntSize.Zero) }
+    val footPx = with(LocalDensity.current) { SURVEY_FOOT_SPACE.dp.toPx() }
+    // 강조가 넘어오면 펼쳐지는 동안 기다렸다가 카드가 화면 안에 들어오게 한다. 바닥 단추 영역에 가리지 않게 그 높이만큼 더 올린다(리뷰 F4)
     LaunchedEffect(active) {
         if (active) {
             delay(FOCUS_ANIMATION_MS.toLong())
-            requester.bringIntoView()
+            requester.bringIntoView(Rect(0f, 0f, cardSize.width.toFloat(), cardSize.height + footPx))
         }
     }
     Column(
         Modifier
             .fillMaxWidth()
+            .onSizeChanged { cardSize = it }
             .bringIntoViewRequester(requester)
             .recCard()
             .border(borderWidth, borderColor, shape)
@@ -421,13 +468,13 @@ private fun ActiveGuideBody(
                 sub = if (input.goal != null && input.goal == uiState.profileGoal) stringResource(R.string.w_rec_q_goal_from) else null,
             )
             GoalChips(input, actions)
-            val ready = input.goal != null && !(input.goal == AiGoal.CUSTOM && input.goalNote.isServerBlank())
+            val ready = input.isGuideValid(step)
             NextPill(stringResource(R.string.w_rec_next), enabled = ready, onClick = onComplete)
         }
         GuideStep.MORE -> {
             GuideHeading(guideTitle(step), tag = stringResource(R.string.w_rec_q_optional))
             MoreRows(input, actions)
-            val ready = !input.excludesEverything && !(DiscomfortArea.CUSTOM in input.discomfort && input.discomfortNote.isServerBlank())
+            val ready = input.isGuideValid(step)
             NextPill(stringResource(R.string.w_rec_done), enabled = ready, onClick = onComplete)
         }
     }
@@ -449,7 +496,7 @@ private fun GuideHeading(
     }
 }
 
-/** 카드 오른쪽 아래의 잉크 알약 단추(높이 36, 13px 700) */
+/** 카드 오른쪽 아래의 잉크 알약 단추(보이는 높이 36, 13px 700). 누르는 영역은 위아래로 늘려 48이다 */
 @Composable
 private fun NextPill(
     text: String,
@@ -457,17 +504,23 @@ private fun NextPill(
     onClick: () -> Unit,
 ) {
     val colors = GTheme.colors
-    Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.CenterEnd) {
+    Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.CenterEnd) {
         Box(
             Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(if (enabled) colors.ink else colors.disabled)
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .heightIn(min = 36.dp)
-                .padding(horizontal = 18.dp),
+                .clickable(enabled = enabled, role = Role.Button, interactionSource = null, indication = null, onClick = onClick)
+                .heightIn(min = 48.dp),
             contentAlignment = Alignment.Center,
         ) {
-            GText(text, style = GTheme.typography.body.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold), color = colors.surface)
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (enabled) colors.ink else colors.disabled)
+                    .heightIn(min = 36.dp)
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                GText(text, style = GTheme.typography.body.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold), color = colors.surface)
+            }
         }
     }
 }
@@ -485,7 +538,15 @@ private fun GuideRow(
     onClick: () -> Unit,
 ) {
     val colors = GTheme.colors
-    val state = stringResource(R.string.w_rec_collapsed)
+    // 낭독기가 지난 카드와 남은 카드, 선택 카드를 구분하게 한다(리뷰 F3)
+    val state =
+        stringResource(
+            when {
+                done -> R.string.w_rec_state_done
+                tag != null -> R.string.w_rec_q_optional
+                else -> R.string.w_rec_state_todo
+            },
+        )
     Row(
         Modifier
             .fillMaxWidth()
@@ -564,7 +625,15 @@ private fun guideValue(
         GuideStep.GOAL ->
             listOf(
                 stringResource(R.string.w_rec_pill_style, styleLabel(input.style)),
-                input.goal?.let { goal -> if (goal == AiGoal.CUSTOM && input.goalNote.isNotBlank()) input.goalNote else goalLabel(goal) }
+                input.goal?.let { goal ->
+                    if (goal == AiGoal.CUSTOM &&
+                        !input.goalNote.isServerBlank()
+                    ) {
+                        input.goalNote
+                    } else {
+                        goalLabel(goal)
+                    }
+                }
                     ?: stringResource(R.string.w_rec_pick),
             ).joinToString(" · ")
         GuideStep.MORE ->
@@ -590,6 +659,7 @@ private fun MoreRows(
                 title = optionalTitle(key),
                 value = optionalValue(key, input),
                 picked = input.hasOptional(key),
+                error = input.hasOptionalError(key),
                 open = open,
                 divided = index > 0,
                 onClick = { openKey = if (open) null else key },
@@ -617,6 +687,7 @@ private fun MoreRow(
     title: String,
     value: String,
     picked: Boolean,
+    error: Boolean,
     open: Boolean,
     divided: Boolean,
     onClick: () -> Unit,
@@ -639,7 +710,14 @@ private fun MoreRow(
             value,
             Modifier.weight(1f),
             style = GTheme.typography.body.copy(fontWeight = FontWeight.Bold),
-            color = if (picked) colors.primaryInk else colors.muted,
+            color =
+                if (error) {
+                    DANGER_INK
+                } else if (picked) {
+                    colors.primaryInk
+                } else {
+                    colors.muted
+                },
             textAlign = TextAlign.End,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -708,6 +786,14 @@ private fun FreeTextField(
         GText(stringResource(R.string.w_rec_q_count, input.freeText.length, FREE_TEXT_MAX), style = t4Style(), color = GTheme.colors.muted)
     }
 }
+
+/** 이 선택 항목에 고쳐야 할 것이 있는가: 모든 부위를 뺐거나, 통증 "직접 입력"을 골랐는데 메모가 비었다. 줄을 접어도 값이 빨갛게 보인다 */
+private fun AiSurveyInput.hasOptionalError(key: OptionalKey): Boolean =
+    when (key) {
+        OptionalKey.EXCLUDED -> excludesEverything
+        OptionalKey.DISCOMFORT -> DiscomfortArea.CUSTOM in discomfort && discomfortNote.isServerBlank()
+        else -> false
+    }
 
 /** 이 선택 항목에 고른 것이 있는가 */
 private fun AiSurveyInput.hasOptional(key: OptionalKey): Boolean =

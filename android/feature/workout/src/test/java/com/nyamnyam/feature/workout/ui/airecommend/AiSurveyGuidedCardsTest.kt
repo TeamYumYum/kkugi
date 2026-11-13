@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -87,6 +88,73 @@ class AiSurveyGuidedCardsTest {
         composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.onNodeWithText("가슴").assertDoesNotExist()
         composeRule.onNodeWithText("무릎").assertExists()
+    }
+
+    /** 제출했다가 실패해 설문으로 돌아와도 지난 카드와 펼친 카드가 남는다(리뷰 F1) */
+    @Test
+    fun progressSurvivesFailureAndReturn() {
+        val state =
+            androidx.compose.runtime.mutableStateOf(
+                AiRoutineSurveyUiState(input = AiSurveyInput(timesPerWeek = 3, goal = AiGoal.STRENGTH), remainingCount = 5),
+            )
+        composeRule.setContent {
+            GTheme {
+                GAiRoutineSurveyScreen(
+                    uiState = state.value,
+                    actions =
+                        AiRoutineSurveyActions(
+                            onExperienceSelected = { state.value = state.value.copy(input = state.value.input.copy(experience = it)) },
+                        ),
+                )
+            }
+        }
+        composeRule.onNodeWithText("처음").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithText("7회").assertExists()
+
+        composeRule.runOnIdle { state.value = state.value.copy(phase = SurveyPhase.FAILED) }
+        composeRule.mainClock.advanceTimeBy(500)
+        composeRule.runOnIdle { state.value = state.value.copy(phase = SurveyPhase.EDITING) }
+        composeRule.mainClock.advanceTimeBy(1_000)
+
+        composeRule.onNodeWithText("7회").assertExists()
+        composeRule.onNodeWithText("2년 이상").assertDoesNotExist()
+    }
+
+    /** 경력은 있고 건강 목표가 없으면 처음 강조는 운동 목표다 */
+    @Test
+    fun firstFocusIsGoalWhenOnlyGoalMissing() {
+        composeRule.setContent {
+            GTheme {
+                GAiRoutineSurveyScreen(
+                    uiState = AiRoutineSurveyUiState(input = AiSurveyInput(timesPerWeek = 3, experience = Experience.NONE)),
+                    actions = AiRoutineSurveyActions(),
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("체중 감량").assertExists()
+        composeRule.onNodeWithText("7회").assertDoesNotExist()
+    }
+
+    /** 목표를 "직접 입력"으로 골랐는데 메모가 비면 "다음"을 막는다 */
+    @Test
+    fun goalNextDisabledWhenCustomNoteBlank() {
+        composeRule.setContent {
+            GTheme {
+                GAiRoutineSurveyScreen(
+                    uiState =
+                        AiRoutineSurveyUiState(
+                            input = AiSurveyInput(timesPerWeek = 3, goal = AiGoal.CUSTOM, goalNote = " ", experience = Experience.NONE),
+                        ),
+                    actions = AiRoutineSurveyActions(),
+                )
+            }
+        }
+        composeRule.onNodeWithText("운동 목표").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.mainClock.advanceTimeBy(1_000)
+
+        composeRule.onNodeWithText("다음").assertIsNotEnabled()
     }
 
     private fun show(
