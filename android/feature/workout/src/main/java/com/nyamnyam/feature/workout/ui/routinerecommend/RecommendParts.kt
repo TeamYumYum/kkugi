@@ -238,7 +238,7 @@ internal fun ImportButton(
 fun recommendImportedMessage(count: Int): String = stringResource(R.string.w_rec_imported, count)
 
 /**
- * 원 안의 i(16, 흐림) 단추. 누르면 아래에 진한 말풍선(최대 폭 300, 12.5px 흰 글자)을 띄우고, 바깥을 누르거나 뒤로 가면 닫는다.
+ * 원 안의 i(16, 흐림) 단추. 누르는 영역은 48이다. 누르면 아래에 진한 말풍선(최대 폭 300, 12.5px 흰 글자)을 띄우고, 바깥을 누르거나 뒤로 가면 닫는다.
  * 설명이 꼭 필요할 때만 쓴다. 화면에 늘 보이는 문장을 늘리지 않기 위해서다.
  */
 @Composable
@@ -251,7 +251,7 @@ internal fun InfoTip(
     Box {
         Box(
             Modifier
-                .size(36.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .clickable(role = Role.Button) { open = !open }
                 .semantics { contentDescription = description },

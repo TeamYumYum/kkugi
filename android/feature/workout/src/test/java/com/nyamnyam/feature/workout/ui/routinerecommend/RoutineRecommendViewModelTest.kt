@@ -220,6 +220,31 @@ class RoutineRecommendViewModelTest {
             assertEquals(listOf(WorkoutStyle.FULL_BODY, WorkoutStyle.SPLIT, WorkoutStyle.SPLIT), styled.calls.map { it.second })
         }
 
+    /** 앞 묶음(전신)만 실패하고 뒤 묶음(분할)이 겹친 루틴(전신 A)을 받았으면, 전신을 다시 받을 때 전신 A를 전신 묶음으로 옮긴다(리뷰 F5) */
+    @Test
+    fun retriedFirstSectionClaimsSharedRoutine() =
+        runTest {
+            val styled = styled()
+            styled.byStyle[WorkoutStyle.FULL_BODY] =
+                pack(WorkoutStyle.FULL_BODY, "FULL_A" to "전신 A", "FULL_B" to "전신 B", "FULL_C" to "전신 C")
+            styled.byStyle[WorkoutStyle.SPLIT] = pack(WorkoutStyle.SPLIT, "FULL_A" to "전신 A", "UPPER_A" to "상체 A")
+            styled.failing += WorkoutStyle.FULL_BODY
+            val vm = loaded(times = 3, repository = styled)
+            vm.onToggleRoutine(0)
+
+            styled.failing.clear()
+            vm.onRetrySection(WorkoutStyle.FULL_BODY)
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(
+                listOf("FULL_A", "FULL_B", "FULL_C"),
+                state.routines.filter { it.style == WorkoutStyle.FULL_BODY }.map { it.key },
+            )
+            assertEquals(listOf("UPPER_A"), state.routines.filter { it.style == WorkoutStyle.SPLIT }.map { it.key })
+            assertTrue(state.routines.single { it.key == "FULL_A" }.selected)
+        }
+
     /** T4. 종목을 다 뺀 루틴은 고를 수 없다. 되돌리기는 회원의 선택을 바꾸지 않는다(리뷰 F2) */
     @Test
     fun removeAndRestore() =
@@ -299,6 +324,25 @@ class RoutineRecommendViewModelTest {
                 BodyPart.CHEST to false,
                 vm.uiState.value.swapRequest
                     ?.let { it.bodyPart to it.lockBodyPart },
+            )
+        }
+
+    /** 다시 받기 전에 연 종목 찾기의 결과가 늦게 와도 새로 받은 추천에 붙지 않는다(리뷰 F8) */
+    @Test
+    fun lateSwapResultAfterReloadIsIgnored() =
+        runTest {
+            routines.recommendation = recommendation(WorkoutStyle.FULL_BODY)
+            val vm = loaded()
+            vm.onSwapExercise(0, 1)
+
+            vm.onRetry()
+            advanceUntilIdle()
+            vm.onExerciseSelected(127)
+            advanceUntilIdle()
+
+            assertTrue(
+                vm.uiState.value.routines
+                    .all { routine -> routine.exercises.none { it.changed } },
             )
         }
 

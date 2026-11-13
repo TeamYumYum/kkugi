@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,7 +30,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -208,23 +208,34 @@ fun GRoutineListScreen(
     }
 }
 
-/** 앱 바 오른쪽: 번개(꾸기에게 추천받기, 다른 화면의 AI 추천과 같은 아이콘)와 +(새 루틴 만들기). 글자 없이 아이콘만 둔다 */
+/**
+ * 앱 바 오른쪽: 번개(꾸기에게 추천받기, 다른 화면의 AI 추천과 같은 아이콘)와 +(새 루틴 만들기). 글자 없이 아이콘만 둔다.
+ * 누르는 영역은 48이다. 아이콘이 원래 자리(오른쪽 여백 끝)에 보이도록 늘어난 만큼 오른쪽으로 민다
+ */
 @Composable
 private fun AppBarActions(actions: RoutineListActions) {
-    Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+    val touch = Modifier.size(APP_BAR_TOUCH)
+    Row(
+        Modifier.offset(x = (APP_BAR_TOUCH - GTheme.spacing.icon) / 2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         GIconButton(
             name = "bolt",
             contentDescription = stringResource(R.string.routine_recommend_open),
             onClick = actions.onOpenRecommend,
+            modifier = touch,
             tint = GTheme.colors.primaryInk,
         )
         GIconButton(
             name = "plus",
             contentDescription = stringResource(R.string.routine_create),
             onClick = actions.onCreateRoutine,
+            modifier = touch,
         )
     }
 }
+
+private val APP_BAR_TOUCH = 48.dp
 
 /**
  * 루틴 카드: 안쪽 12·10·12·14, 이름 15px 700, "5종목 · 17세트", 다음 일정(오늘이면 진한 파랑 600).

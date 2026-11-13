@@ -479,6 +479,22 @@ class RoutineListViewModelTest {
             assertEquals(1, repository.refreshCount)
         }
 
+    /** 서버 저장은 확인했지만 사본을 못 고쳤으면(UNKNOWN과 개수) 목록을 새로 받으면서 가져온 개수를 알린다. 새로고침이 안내를 지우지 않는다 */
+    @Test
+    fun unknownResultWithCountKeepsImportedNotice() =
+        runTest {
+            val repository = FakeRoutineRepository(routines = mutableListOf(routine(3)))
+            val vm = listViewModel(repository, FakeWeeklyWorkoutRepository())
+            advanceUntilIdle()
+
+            vm.onRecommendResult(RoutineRecommendResult.UNKNOWN, importedCount = 2)
+            advanceUntilIdle()
+
+            assertEquals(1, repository.refreshCount)
+            assertEquals(RoutineListNotice.RECOMMEND_SAVED, vm.uiState.value.notice)
+            assertEquals(2, vm.uiState.value.importedCount)
+        }
+
     private fun goalViewModel(weekly: FakeWeeklyWorkoutRepository) =
         listViewModel(FakeRoutineRepository(routines = mutableListOf(routine(3))), weekly)
 

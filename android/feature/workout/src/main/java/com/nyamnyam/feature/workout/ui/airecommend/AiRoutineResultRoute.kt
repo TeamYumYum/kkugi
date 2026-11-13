@@ -9,10 +9,12 @@ import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineRecommendResult
 import com.nyamnyam.feature.workout.ui.routinerecommend.SwapRequest
+import kotlinx.coroutines.flow.first
 
 /**
  * AI 추천 결과를 생명주기에 맞춰 연결한다. 운동 바꾸기는 규칙 추천처럼 검색 화면으로 가고, 돌아오면 고른 운동 ID를 한 번 소비한다.
@@ -49,8 +51,12 @@ fun AiRoutineResultRoute(
             currentOnSearch(it)
         }
     }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(uiState.result) {
         uiState.result?.let {
+            // 저장 중에 다른 화면(AI 설문, 종목 바꾸기)으로 갔다가 돌아오는 전환 중이면 화면을 꺼낼 수 없다.
+            // 결과를 먼저 소비하면 화면이 닫히지 않고 남으므로 RESUMED가 된 뒤에 소비한다
+            lifecycle.currentStateFlow.first { state -> state.isAtLeast(Lifecycle.State.RESUMED) }
             val toList = uiState.openRoutineList
             val count = uiState.savedCount
             viewModel.onResultConsumed()

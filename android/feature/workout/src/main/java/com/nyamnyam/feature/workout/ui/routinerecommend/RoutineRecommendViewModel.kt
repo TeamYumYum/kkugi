@@ -71,10 +71,11 @@ class RoutineRecommendViewModel
                         if (response == null) {
                             current.withSection(style, SectionStatus.FAILED)
                         } else {
-                            val keys = current.routines.map { it.key }.toSet()
+                            val routines = current.routines.claimedBy(style, response, current.sections.map { it.style })
+                            val keys = routines.map { it.key }.toSet()
                             current
                                 .copy(
-                                    routines = current.routines + response.toChoices(style, taken, keys),
+                                    routines = routines + response.toChoices(style, taken, keys),
                                     healthGoal = current.healthGoal ?: response.healthGoal,
                                 ).withSection(style, SectionStatus.LOADED)
                         }
@@ -341,6 +342,24 @@ class RoutineRecommendViewModel
                         style = requested,
                     )
                 }
+        }
+
+        /**
+         * 처음 불러올 때는 앞 묶음이 겹친 루틴을 갖는다. 앞 묶음만 실패했다가 다시 받으면, 뒤 묶음에 들어가 있던 겹친 루틴을 앞 묶음으로 옮긴다.
+         * 옮겨도 고른 상태와 바꾸기·빼기는 그대로다
+         */
+        private fun List<RoutineChoiceUi>.claimedBy(
+            style: WorkoutStyle,
+            response: RoutineRecommendation,
+            order: List<WorkoutStyle>,
+        ): List<RoutineChoiceUi> {
+            if (response.style != style) return this
+            val keys = response.routines.map { it.key }.toSet()
+            val rank = order.indexOf(style)
+            return map { routine ->
+                val owner = routine.style
+                if (owner != null && routine.key in keys && order.indexOf(owner) > rank) routine.copy(style = style) else routine
+            }
         }
 
         private fun RoutineRecommendUiState.withSection(

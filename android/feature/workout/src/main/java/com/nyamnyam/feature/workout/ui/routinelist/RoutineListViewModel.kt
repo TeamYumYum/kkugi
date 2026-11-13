@@ -272,11 +272,12 @@ class RoutineListViewModel
                     loadGoal()
                 }
                 RoutineRecommendResult.UNKNOWN -> {
-                    // 서버 저장은 확인했지만 사본을 못 고친 경우다. 목록을 새로 받으면서 가져온 개수를 알린다
+                    // 서버 저장은 확인했지만 사본을 못 고친 경우다. 목록을 새로 받으면서 가져온 개수를 알린다.
+                    // onRefresh가 시작하면서 안내를 지우므로 안내는 그 뒤에 넣는다
+                    onRefresh()
                     if (importedCount != null) {
                         _uiState.update { it.copy(notice = RoutineListNotice.RECOMMEND_SAVED, importedCount = importedCount) }
                     }
-                    onRefresh()
                 }
             }
         }

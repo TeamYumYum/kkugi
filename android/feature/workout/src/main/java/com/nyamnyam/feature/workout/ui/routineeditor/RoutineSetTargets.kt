@@ -3,6 +3,7 @@ package com.nyamnyam.feature.workout.ui.routineeditor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -51,6 +52,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -147,7 +149,10 @@ internal fun ExerciseSetTargetsSheet(
     val drag = remember { Animatable(0f) }
     val density = LocalDensity.current
     val heightPx = with(density) { sheetHeight.toPx() }
-    LaunchedEffect(openedIndex) { drag.snapTo(0f) }
+    // 열 때만 끌린 거리를 되돌린다. 닫을 때 되돌리면 끌어 내린 시트가 위로 튀었다가 내려간다
+    LaunchedEffect(openedIndex) { if (openedIndex != null) drag.snapTo(0f) }
+    val sheetState = remember { MutableTransitionState(false) }
+    sheetState.targetState = visible
     Box(modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = visible,
@@ -167,7 +172,7 @@ internal fun ExerciseSetTargetsSheet(
             )
         }
         AnimatedVisibility(
-            visible = visible,
+            visibleState = sheetState,
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(tween(SHEET_ANIMATION_MS, easing = SheetEasing)) { it },
             exit = slideOutVertically(tween(SHEET_ANIMATION_MS, easing = SheetEasing)) { it },
@@ -201,6 +206,17 @@ internal fun ExerciseSetTargetsSheet(
                             }
                         },
                     ),
+            )
+        }
+        if (!visible && sheetState.currentState) {
+            // 닫히는 동안에는 시트와 바깥이 입력을 받지 않게 막는다. 막지 않으면 두 번 누른 "완료"가 편집 화면의 뒤로 가기가 되고
+            // 두 번 누른 "종목 빼기"가 다음 종목까지 뺀다
+            Box(
+                Modifier.fillMaxSize().pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                    }
+                },
             )
         }
     }
