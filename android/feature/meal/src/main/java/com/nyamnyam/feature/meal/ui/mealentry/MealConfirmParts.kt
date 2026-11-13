@@ -32,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -115,21 +114,12 @@ internal class MealConfirmActions(
 )
 
 /**
- * 사진 인식 탐지 하나(HTML `food(120,true)`의 `.tag`와 `.box`). 서버가 아직 주지 않아 화면에 그리지 않는다.
- *
- * @property bounds 사진 안 위치(0~1 비율)
- */
-internal data class MealPhotoDetection(
-    val label: String,
-    val confidencePercent: Int,
-    val bounds: Rect,
-)
-
-/**
  * M3 배치 전체: 상단 바와 끼니·시각 칩, 라벨과 제목, 사진, 음식 카드, 저장 실패 배너, `저장하기`.
  * 음식 행을 누르면 음식 시트를, 칩을 누르면 끼니·시각 시트를 이 안에서 연다.
  * 사용: `MealConfirmScreen(label = "사진에서 찾은 음식", foods, mealType, timeInput, isSaving, saveError, actions,
- * photo = { MealConfirmPhoto(bitmap) })`. 사진이 없는 화면은 [photo]를 주지 않는다.
+ * photo = { _, _ -> MealConfirmPhoto(bitmap) })`. 사진이 없는 화면은 [photo]를 주지 않는다.
+ * [detections]는 사진의 탐지 상자다. 상자와 이어진 행에 같은 번호를 달고, [photo]에 시트를 연 행의 상자를 고른 상태로 넘긴다.
+ * [photo]가 받은 상자 누름 동작은 그 행을 누른 것과 같이 음식 시트를 연다.
  * [canSave]는 `저장하기`를 켤 조건이다. 기본은 담은 음식이 있을 때이며, 식사 수정은 바뀐 것이 있을 때만 켠다.
  * [candidatesOf]는 음식 시트에 보일 사진 인식 후보다. 사진 후보가 없는 화면은 주지 않는다.
  */
@@ -143,9 +133,10 @@ internal fun MealConfirmScreen(
     saveError: String?,
     actions: MealConfirmActions,
     modifier: Modifier = Modifier,
-    photo: (@Composable () -> Unit)? = null,
+    photo: (@Composable (detections: List<MealPhotoDetection>, onBoxClick: (key: String) -> Unit) -> Unit)? = null,
     canSave: Boolean = foods.isNotEmpty(),
     candidatesOf: (MealEntryFood) -> List<MealCandidateOption> = { emptyList() },
+    detections: List<MealPhotoDetection> = emptyList(),
 ) {
     var sheetFoodKey by rememberSaveable { mutableStateOf<String?>(null) }
     var timeSheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -161,12 +152,16 @@ internal fun MealConfirmScreen(
         ) {
             MealConfirmTopBar(mealType, timeInput, actions.onBack, onMealTimeClick = { timeSheetOpen = true }, enabled = !isSaving)
             MealConfirmHeading(label, mealConfirmTitle(foods.map { it.name }))
-            photo?.invoke()
+            photo?.invoke(
+                detections.map { it.copy(active = it.key == sheetFoodKey) },
+                { key -> if (!isSaving) sheetFoodKey = key },
+            )
             MealFoodCard(
                 foods,
                 onFoodClick = { sheetFoodKey = it },
                 onFindFood = actions.onFindFood,
                 enabled = !isSaving,
+                numbers = detections.associate { it.key to it.number },
             )
         }
         MealConfirmFoot(
@@ -268,31 +263,36 @@ internal fun MealPhotoHero(
 /**
  * M3 사진 영역. 사진을 자르지 않고 전체를 보여 준다(S15P31E101-689). 사진 틀은 사진과 같은 비율이며, 모눈 테두리 없이 폭을 채우고
  * 높이가 [PhotoMaxHeight]를 넘으면 높이를 맞추고 가운데에 둔다. 틀과 사진의 비율이 같으므로 틀 안의 점은
- * `정규화 좌표 × 틀 크기`로 사진 좌표에 대응한다. [detections](인식 이름표·탐지 상자)는 데이터가 생기면 넘기며 지금은 그리지 않는다.
+ * `정규화 좌표 × 틀 크기`로 사진 좌표에 대응한다. [detections]가 있으면 같은 틀 위에 탐지 상자 층을 겹치고, 상자를 누르면 [onBoxClick]을 부른다.
  * 사진이 없으면 [MealPhotoHero]의 빈 틀을 둔다. 사용: `MealConfirmPhoto(bitmap)`.
  */
 @Composable
 internal fun MealConfirmPhoto(
     preview: Bitmap?,
     modifier: Modifier = Modifier,
-    @Suppress("UNUSED_PARAMETER") detections: List<MealPhotoDetection>? = null,
+    detections: List<MealPhotoDetection>? = null,
+    onBoxClick: (key: String) -> Unit = {},
 ) {
     if (preview == null || preview.width <= 0 || preview.height <= 0) {
         MealPhotoHero(modifier)
         return
     }
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Image(
-            preview.asImageBitmap(),
-            contentDescription = "식사 사진",
-            modifier =
-                Modifier
-                    .heightIn(max = PhotoMaxHeight)
-                    .aspectRatio(preview.width.toFloat() / preview.height)
-                    .clip(RoundedCornerShape(PhotoRadius)),
-            // 틀의 비율이 사진과 같으므로 FillBounds는 자르지도 늘이지도 않고 틀과 사진 좌표를 일치시킨다
-            contentScale = ContentScale.FillBounds,
-        )
+        Box(
+            Modifier
+                .heightIn(max = PhotoMaxHeight)
+                .aspectRatio(preview.width.toFloat() / preview.height)
+                .clip(RoundedCornerShape(PhotoRadius)),
+        ) {
+            Image(
+                preview.asImageBitmap(),
+                contentDescription = "식사 사진",
+                modifier = Modifier.fillMaxSize(),
+                // 틀의 비율이 사진과 같으므로 FillBounds는 자르지도 늘이지도 않고 틀과 사진 좌표를 일치시킨다
+                contentScale = ContentScale.FillBounds,
+            )
+            if (!detections.isNullOrEmpty()) MealPhotoBoxLayer(detections, onBoxClick, Modifier.fillMaxSize())
+        }
     }
 }
 
@@ -307,6 +307,7 @@ internal fun BitmapPhoto(
 /**
  * 순서는 합계, 음식 행들, `다른 음식 찾기`다. 음식 행 첫 줄은 이름(한 줄 말줄임), 오른쪽에 그램·kcal·꺾쇠다.
  * 둘째 줄은 얇은 탄단지 막대와 숫자 줄이고, 영양 정보가 없으면 `영양 정보 없음`이다. 행 어디를 눌러도 [onFoodClick]으로 같은 음식 시트가 열린다.
+ * [numbers]에 있는 행은 이름 앞에 사진 상자와 같은 번호 배지를 단다.
  */
 @Composable
 internal fun MealFoodCard(
@@ -315,6 +316,7 @@ internal fun MealFoodCard(
     onFindFood: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    numbers: Map<String, Int> = emptyMap(),
 ) {
     val colors = GTheme.colors
     val type = GTheme.typography
@@ -337,6 +339,7 @@ internal fun MealFoodCard(
                     verticalArrangement = Arrangement.spacedBy(FoodRowGap),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        numbers[food.key]?.let { MealBoxBadge(it, active = false) }
                         GText(
                             food.name,
                             Modifier.weight(1f),

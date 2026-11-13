@@ -94,6 +94,8 @@ internal fun GMealPhotoConfirmContent(
         )
         return
     }
+    // 사진이 없으면 상자를 그릴 수 없으므로 행에도 번호를 달지 않는다
+    val detections = if (preview != null) uiState.detections else emptyList()
     confirmState.Keep {
         MealConfirmScreen(
             label = if (uiState.recognized) "사진에서 찾은 음식" else "사진에 붙일 음식",
@@ -117,8 +119,9 @@ internal fun GMealPhotoConfirmContent(
                     onSave = viewModel::save,
                 ),
             modifier = modifier,
-            photo = { MealConfirmPhoto(preview) },
+            photo = { boxes, onBoxClick -> MealConfirmPhoto(preview, detections = boxes, onBoxClick = onBoxClick) },
             candidatesOf = uiState::candidatesOf,
+            detections = detections,
         )
     }
 }

@@ -83,7 +83,7 @@ private fun EditingContent(
         modifier = modifier,
         photo =
             photo?.let {
-                {
+                { _, _ ->
                     val bitmap = rememberDecodedMealPhoto(it.bytes)
                     MealConfirmPhoto(bitmap)
                 }

@@ -25,6 +25,7 @@ import com.ssafy.kkugi.domain.meal.model.PhotoFixtures;
 import com.ssafy.kkugi.domain.meal.model.RecognitionCandidate;
 import com.ssafy.kkugi.domain.meal.model.RecognitionFailure;
 import com.ssafy.kkugi.domain.meal.model.RecognitionRegion;
+import com.ssafy.kkugi.domain.meal.model.RegionBox;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import com.ssafy.kkugi.global.security.MemberRole;
@@ -37,6 +38,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.hamcrest.CustomMatcher;
 import org.hamcrest.Matcher;
 import org.junit.jupiter.api.AfterEach;
@@ -185,6 +188,47 @@ class MealPhotoSaveControllerTest {
                         jsonPath("$.data.photo.regions[1].candidates[0].foodId")
                                 .value(nullValue()));
         assertOriginalCandidates(recognitionId);
+    }
+
+    // S15P31E101-661 T26. 영역 6개 x 후보 3개의 1순위를 그대로 저장하면 후보 수 18이고 고친 식사가 아니다
+    @Test
+    void savesItemsFromSixRegions() throws Exception {
+        long recognitionId = detected(MEMBER, 6);
+        String items =
+                IntStream.rangeClosed(1, 6)
+                        .mapToObj(
+                                no ->
+                                        "{\"candidateRegionNo\":%d,\"candidateRank\":1,\"foodName\":\"음식%d-1\"}"
+                                                .formatted(no, no))
+                        .collect(Collectors.joining(",", "[", "]"));
+
+        ResultActions result = save(MEMBER, body(U1, 1, recognitionId, items));
+
+        long id = createdId(result);
+        result.andExpect(jsonPath("$.data.items.length()").value(6))
+                .andExpect(jsonPath("$.data.photo.corrected").value(false))
+                .andExpect(jsonPath("$.data.photo.regions.length()").value(6))
+                .andExpect(jsonPath("$.data.photo.regions[5].box.x").value(number("0.8")));
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "select photo_candidate_count from meal where id = ?",
+                                Integer.class,
+                                id))
+                .isEqualTo(18);
+    }
+
+    // S15P31E101-661 T27. 탐지한 영역 셋 가운데 둘만 저장하면 영역을 뺀 것이라 고친 식사다
+    @Test
+    void removingDetectedRegionMarksCorrected() throws Exception {
+        long recognitionId = detected(MEMBER, 3);
+        String items =
+                "[{\"candidateRegionNo\":1,\"candidateRank\":1,\"foodName\":\"음식1-1\"},{\"candidateRegionNo\":3,\"candidateRank\":1,\"foodName\":\"음식3-1\"}]";
+
+        save(MEMBER, body(U1, 1, recognitionId, items))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.items.length()").value(2))
+                .andExpect(jsonPath("$.data.photo.corrected").value(true))
+                .andExpect(jsonPath("$.data.photo.regions.length()").value(3));
     }
 
     // S15P31E101-660 T12·T13. 한 영역의 2순위를 고르면 고친 식사이고, 다시 1순위로 고치면 고치지 않은 식사다
@@ -686,6 +730,44 @@ class MealPhotoSaveControllerTest {
                                                                 new BigDecimal("0.8"),
                                                                 rice),
                                                         PhotoFixtures.unlisted(2, "돼지고기김치찌개"))))))
+                .getId();
+    }
+
+    /** 상자가 있는 영역 {@code count}개. 영역 n의 후보는 [음식n-1, 음식n-2, 음식n-3]이고 모두 목록에 없다. */
+    private long detected(long memberId, int count) {
+        List<RecognitionRegion> regions = new ArrayList<>();
+        for (int no = 1; no <= count; no++) {
+            int index = no - 1;
+            RegionBox box =
+                    RegionBox.of(
+                            new BigDecimal("0.05")
+                                    .add(
+                                            new BigDecimal("0.15")
+                                                    .multiply(BigDecimal.valueOf(index))),
+                            new BigDecimal("0.1"),
+                            new BigDecimal("0.1"),
+                            new BigDecimal("0.3"));
+            List<RecognitionCandidate> candidates = new ArrayList<>();
+            for (int rank = 1; rank <= 3; rank++) {
+                candidates.add(
+                        RecognitionCandidate.unlisted(
+                                rank,
+                                "0" + rank,
+                                new BigDecimal("0.9")
+                                        .subtract(
+                                                new BigDecimal("0.1")
+                                                        .multiply(BigDecimal.valueOf(rank))),
+                                "음식" + no + "-" + rank));
+            }
+            regions.add(new RecognitionRegion(no, box, candidates));
+        }
+        return recognitionRepository
+                .save(
+                        MealPhotoRecognition.recognized(
+                                memberId,
+                                MealPhoto.of(PhotoFixtures.jpeg()),
+                                PhotoFixtures.model(),
+                                regions))
                 .getId();
     }
 

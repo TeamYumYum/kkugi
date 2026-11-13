@@ -15,6 +15,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param routineRecommendationReadTimeout AI 루틴 추천 응답 타임아웃. 기본 55초(S15P31E101-573). 55초 < nginx
  *     {@code /api/} proxy_read_timeout 60초 < 앱 70초다. Spring이 늘 먼저 포기하므로, 앱이 시간 초과를 본 요청은 행을 남기거나
  *     횟수를 세지 않는다. 더 늦게 온 AI 결과는 버리고 503으로 답하며 세지 않는다
+ * @param visionDetectEnabled 켜면 사진 인식 요청에 {@code detect=true}를 보내 음식 상자별 영역을 받는다. 기본
+ *     꺼짐(S15P31E101-661). 운영 지연을 확인하기 전에 회원에게 탐지가 나가지 않게 하는 스위치이며 compose가 {@code
+ *     AI_VISION_DETECT_ENABLED}로 넘긴다
  */
 @ConfigurationProperties(prefix = "kkugi.ai")
 public record AiProperties(
@@ -22,9 +25,26 @@ public record AiProperties(
         @DefaultValue("2s") Duration connectTimeout,
         @DefaultValue("10s") Duration visionReadTimeout,
         @DefaultValue("30s") Duration lastMealReadTimeout,
-        @DefaultValue("55s") Duration routineRecommendationReadTimeout) {
+        @DefaultValue("55s") Duration routineRecommendationReadTimeout,
+        @DefaultValue("false") boolean visionDetectEnabled) {
     @org.springframework.boot.context.properties.bind.ConstructorBinding
     public AiProperties {}
+
+    /** 탐지 스위치를 모르는 호출자의 생성 방식을 유지한다. 탐지는 꺼진다. */
+    public AiProperties(
+            String baseUrl,
+            Duration connectTimeout,
+            Duration visionReadTimeout,
+            Duration lastMealReadTimeout,
+            Duration routineRecommendationReadTimeout) {
+        this(
+                baseUrl,
+                connectTimeout,
+                visionReadTimeout,
+                lastMealReadTimeout,
+                routineRecommendationReadTimeout,
+                false);
+    }
 
     /** 기존 사진 인식 호출자의 생성 방식을 유지한다. */
     public AiProperties(String baseUrl, Duration connectTimeout, Duration visionReadTimeout) {

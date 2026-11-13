@@ -28,6 +28,14 @@ from pathlib import Path
 MODEL_NAME = "nyamnyam-vision"
 STAGE = "Staging"
 MODEL_FILES = ("model.onnx", "classes.json", "preprocess.json")
+# 음식 상자 탐지 모델(S15P31E101-661). 분류 모델과 이름·버전·승격을 따로 한다.
+DETECTOR_NAME = "nyamnyam-vision-detector"
+DETECTOR_FILES = ("model.onnx", "detector.json")
+# 1차 기준(criteria.json)의 C2·C3을 보는 행. 탐지 모델의 1차 격자 구성이다.
+DETECTOR_C2C3_ROW = {"model": "vit32-fp32", "thr": 0.1, "post": "P0"}
+DETECTOR_C2_RECALL, DETECTOR_C3_OVER_MEAN, DETECTOR_C3_OVER3 = 0.85, 1.0, 0.10
+# 2차 기준 M2(음식 하나짜리 사진에서 상자 2개 이상인 비율)의 문턱
+DETECTOR_M2_MULTI_BOX = 0.10
 RUN_FILES = ("config.yaml", "result.json", "history.json")
 # register()가 직접 쓰는 버전 태그. --tag로 덮어쓰지 못한다.
 RESERVED_TAGS = ("registered_by", "gate_passed", "gate_reason")
@@ -74,6 +82,56 @@ def check_gate(gate_json: Path | None) -> dict | None:
     return d
 
 
+def check_detector_gate(run_dir: Path, score_v1: Path, g1: Path, exceptions: Path) -> dict:
+    """탐지 모델 등록 게이트. 셋 중 하나라도 없거나 미달이면 RegisterError다.
+
+    - 1차 기준 C2·C3: `score_v1`에서 1차 격자 구성(DETECTOR_C2C3_ROW, 상한은 detector.json 값)의 행이 통과한다.
+    - G1: 크롭 분류 게이트가 통과했고, 그 측정이 올릴 파일로 한 것이다(모델 SHA, detector.json).
+    - 예외 기록: 사전 고정 기준에 못 미친 항목마다 수치와 승인자가 적혀 있다. 승인 없는 예외로는 등록하지 않는다.
+    """
+    for path in (run_dir / "detector.json", score_v1, g1, exceptions):
+        if not path.is_file():
+            raise RegisterError(f"탐지 게이트 입력이 없다: {path}")
+    detector = json.loads((run_dir / "detector.json").read_text(encoding="utf-8"))
+    rows = [r for r in json.loads(score_v1.read_text(encoding="utf-8"))
+            if all(r.get(k) == v for k, v in DETECTOR_C2C3_ROW.items()) and r.get("cap") == detector["max_boxes"]]
+    if len(rows) != 1:
+        raise RegisterError(f"1차 채점에 {DETECTOR_C2C3_ROW}·상한 {detector['max_boxes']} 행이 하나가 아니다({len(rows)}개)")
+    row = rows[0]
+    if not (row["recall"] >= DETECTOR_C2_RECALL and row["over_mean"] <= DETECTOR_C3_OVER_MEAN and row["over3_frac"] <= DETECTOR_C3_OVER3):
+        raise RegisterError(f"1차 기준 C2·C3 미달: 재현율 {row['recall']}, 과검출 {row['over_mean']}, 3개 이상 {row['over3_frac']}")
+    result = json.loads(g1.read_text(encoding="utf-8"))
+    gate = result.get("g1") or {}
+    if gate.get("passed") is not True:
+        raise RegisterError(f"G1 미달: {json.dumps(gate, ensure_ascii=False)}")
+    pins = result.get("pins") or {}
+    def without_margin(d: dict) -> dict:  # 여백은 G1이 고른 값으로 바뀌므로 따로 본다. source는 탐지 매개변수가 아니다
+        return {k: v for k, v in d.items() if k not in ("crop_margin", "source")}
+
+    if pins.get("detector_model_sha256") != _sha256(run_dir / "model.onnx") or without_margin(
+        pins.get("detector_json") or {}
+    ) != without_margin(detector):
+        raise RegisterError("G1을 잰 탐지 모델·detector.json이 올릴 파일과 다르다")
+    if detector.get("crop_margin") != gate.get("chosen_margin"):
+        raise RegisterError(f"detector.json의 crop_margin({detector.get('crop_margin')})이 G1이 고른 여백({gate.get('chosen_margin')})과 다르다")
+    items = (json.loads(exceptions.read_text(encoding="utf-8")).get("exceptions")) or []
+    # 어떤 예외가 있어야 하는지는 기록 파일이 아니라 측정값이 정한다. 미달 항목을 기록에서 지워 통과시키지 못하게 한다
+    measured = result.get("detection") or {}
+    needed = {"C4"}
+    if measured["iou_recall"] < DETECTOR_C2_RECALL:
+        needed.add("C2-serving")
+    if measured["multi_box_share_m2"] > DETECTOR_M2_MULTI_BOX:
+        needed.add("M2")
+    approved = {e.get("criterion") for e in items if str(e.get("approved_by") or "").strip()}
+    if needed - approved:
+        raise RegisterError(f"승인된 예외 기록이 없는 기준 미달이 있다: {sorted(needed - approved)}")
+    items = [e for e in items if e.get("criterion") in needed]
+    reason = (f"C2 {row['recall']}·C3 {row['over_mean']}/{row['over3_frac']}(1차 격자 P0), G1 크롭 top3 "
+              f"{gate['crop_by_margin'][format(gate['chosen_margin'], '.2f')]['top3']} 대 전체 {gate['whole']['top3']}, "
+              f"기준 예외 {len(items)}건({', '.join(str(e.get('criterion')) for e in items)})")
+    return {"passed": True, "reason": reason}
+
+
 def parse_tags(items: list[str]) -> dict[str, str]:
     """`KEY=VALUE` 목록을 버전 태그로 바꾼다. 형식 오류·중복·예약 키는 ValueError다."""
     tags: dict[str, str] = {}
@@ -113,12 +171,12 @@ def check_pins(run_dir: Path, gate: dict | None) -> None:
             raise RegisterError(f"게이트 후보 핀과 {run_dir}의 {name}이 다르다")
 
 
-def log_run_dir(run_dir: Path, experiment: str) -> str:
+def log_run_dir(run_dir: Path, experiment: str, model_files: tuple[str, ...] = MODEL_FILES) -> str:
     """로컬 산출물 폴더를 MLflow run으로 올린다. 돌려주는 값은 run_id."""
     import mlflow
     import yaml
 
-    missing = [f for f in MODEL_FILES if not (run_dir / f).exists()]
+    missing = [f for f in model_files if not (run_dir / f).exists()]
     if missing:
         raise RegisterError(f"{run_dir}에 모델 파일이 없다: {missing}")
     result = json.loads((run_dir / "result.json").read_text(encoding="utf-8")) if (run_dir / "result.json").exists() else {}
@@ -133,7 +191,7 @@ def log_run_dir(run_dir: Path, experiment: str) -> str:
         for f in RUN_FILES:
             if (run_dir / f).exists():
                 mlflow.log_artifact(str(run_dir / f))
-        for f in MODEL_FILES:
+        for f in model_files:
             mlflow.log_artifact(str(run_dir / f), artifact_path="model")
         return run.info.run_id
 
@@ -183,22 +241,41 @@ def main(argv: list[str] | None = None) -> int:
     src.add_argument("--run-dir", type=Path, help="학습 산출물 폴더(model.onnx·classes.json·preprocess.json 포함)")
     src.add_argument("--run-id", help="이미 MLflow에 있는 run id(model/ 아티팩트 포함)")
     p.add_argument("--gate-json", type=Path, help="gate.py 결과. passed가 false면 등록하지 않는다")
-    p.add_argument("--experiment", default="vision-classifier")
-    p.add_argument("--name", default=MODEL_NAME)
+    p.add_argument("--kind", choices=("classifier", "detector"), default="classifier",
+                   help="detector면 model.onnx·detector.json을 nyamnyam-vision-detector로 올린다. --run-dir와 게이트 입력 셋이 필수다")
+    p.add_argument("--score-v1", type=Path, help="detector 전용. 1차 채점 결과(C2·C3 행)")
+    p.add_argument("--g1", type=Path, help="detector 전용. 크롭 분류 게이트 결과(g1.py)")
+    p.add_argument("--exceptions", type=Path, help="detector 전용. 기준 예외 기록(승인자 포함)")
+    p.add_argument("--experiment")
+    p.add_argument("--name")
     p.add_argument("--tag", action="append", default=[], metavar="KEY=VALUE", help="모델 버전 태그. 여러 번 쓴다")
     p.add_argument("--evidence", action="append", default=[], type=Path, metavar="PATH",
                    help="판정 근거 파일. run의 evidence/ 아래에 올린다. 여러 번 쓴다")
     a = p.parse_args(argv)
+    detector = a.kind == "detector"
+    a.name = a.name or (DETECTOR_NAME if detector else MODEL_NAME)
+    a.experiment = a.experiment or ("vision-detector" if detector else "vision-classifier")
     uri = os.environ.get("MLFLOW_TRACKING_URI")
     if not uri:
         print("입력 오류: MLFLOW_TRACKING_URI가 필요하다", file=sys.stderr)
         return 2
+    if (a.name == DETECTOR_NAME) != detector:
+        # 탐지 모델 이름으로 올리는 길은 --kind detector 하나뿐이다. --run-id나 분류 게이트로는 탐지 게이트를 건너뛰게 된다
+        print(f"입력 오류: {DETECTOR_NAME} 이름은 --kind detector로만 쓰고, --kind detector는 그 이름으로만 등록한다", file=sys.stderr)
+        return 2
+    if detector and (a.run_dir is None or a.gate_json or not (a.score_v1 and a.g1 and a.exceptions)):
+        print("입력 오류: --kind detector는 --run-dir, --score-v1, --g1, --exceptions가 모두 필요하고 --gate-json은 받지 않는다", file=sys.stderr)
+        return 2
     try:
-        gate = check_gate(a.gate_json)
+        if detector:
+            gate = check_detector_gate(a.run_dir, a.score_v1, a.g1, a.exceptions)
+            a.evidence = [*a.evidence, a.score_v1, a.g1, a.exceptions]
+        else:
+            gate = check_gate(a.gate_json)
     except RegisterError as e:
         print(f"거부: {e}", file=sys.stderr)
         return 1
-    except (OSError, ValueError) as e:  # JSONDecodeError는 ValueError의 하위
+    except (OSError, ValueError, KeyError, TypeError) as e:  # JSONDecodeError는 ValueError의 하위
         print(f"입력 오류: {e}", file=sys.stderr)
         return 2
     # MLflow에 손대기 전에 태그·근거 파일·후보 핀을 모두 확인한다.
@@ -220,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
 
         mlflow.set_tracking_uri(uri)
         if run_id is None:
-            run_id = log_run_dir(a.run_dir, a.experiment)
+            run_id = log_run_dir(a.run_dir, a.experiment, DETECTOR_FILES if detector else MODEL_FILES)
             print(f"run 업로드 완료: {run_id}", file=sys.stderr)
         version, stage = register(run_id, a.name, gate=gate, tags=tags, evidence=a.evidence)
     except RegisterError as e:
@@ -229,7 +306,7 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as e:  # noqa: BLE001 - 서버 오류를 종료 코드로 알린다
         print(f"MLflow 오류: {type(e).__name__}: {e}", file=sys.stderr)
         if run_id and not a.run_id:
-            if gate and gate.get("pins"):  # 핀 있는 게이트는 --run-id를 받지 않는다(637 리뷰 F2)
+            if detector or (gate and gate.get("pins")):  # 핀 있는 게이트와 탐지 게이트는 --run-id를 받지 않는다(637 리뷰 F2)
                 print(f"run {run_id}은 올라갔다. 핀 대조가 필요하므로 `--run-dir`로 다시 돌리고, 남은 run {run_id}은 MLflow에서 지운다.",
                       file=sys.stderr)
             else:

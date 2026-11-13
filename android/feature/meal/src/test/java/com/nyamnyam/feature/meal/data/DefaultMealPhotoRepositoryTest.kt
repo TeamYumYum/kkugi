@@ -117,6 +117,29 @@ class DefaultMealPhotoRepositoryTest {
             assertTrue(second.regions.isEmpty())
         }
 
+    // S15P31E101-661 T30
+    @Test
+    fun mapsRegionBoxes() =
+        runTest {
+            val candidate =
+                """[{"rank": 1, "foodId": null, "foodName": "쌀밥", "grams": 0,
+                    "nutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0},
+                    "nutritionPer100g": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0}}]"""
+            val service =
+                FakeMealPhotoService(
+                    """{"success": true, "data": {"recognitionId": 9, "status": "RECOGNIZED", "photoUrl": "/p", "regions": [
+                      {"regionNo": 2, "box": null, "candidates": $candidate},
+                      {"regionNo": 1, "box": {"x": 0.125, "y": 0.25, "width": 0.5, "height": 0.375}, "candidates": $candidate}
+                    ]}}""",
+                )
+            val photo = repository().load(fileUri(encodedPng(8, 8)))
+
+            val regions = repository(service).recognize(photo).regions
+
+            assertEquals(RegionBox(0.125f, 0.25f, 0.5f, 0.375f), regions[0].box)
+            assertNull(regions[1].box)
+        }
+
     /**
      * content URI 변환(`FileProvider.getUriForFile`)은 루트 비교에 `/`를 고정해 써서 Windows 호스트의 Robolectric에서는 실패한다.
      * 여기서는 파일 이름과 정리를 확인하고, URI 변환과 카메라 저장은 에뮬레이터에서 확인한다(플랜 3장 대체 검증).

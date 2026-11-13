@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.model_loader import load_model
+from app.model_loader import load_detector, load_model
 from app.routers import chat, health, last_meal, plan, routine_recommendation, stubs, vision, weekly_report
 from app.services import vision_service
 
@@ -19,6 +19,7 @@ logging.basicConfig(level=logging.INFO)
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # 레지스트리 장애·모델 없음이어도 기동은 계속한다(ADR-11 폴백 규칙).
     vision_service.set_model(load_model())
+    vision_service.set_detector(load_detector())
     from app.rag_chat.direct.embedding import warmup
     warmup()
     yield

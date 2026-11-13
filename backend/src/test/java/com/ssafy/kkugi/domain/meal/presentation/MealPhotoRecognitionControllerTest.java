@@ -161,6 +161,63 @@ class MealPhotoRecognitionControllerTest {
         assertThat(data(result).path("photoUrl").asText()).startsWith(LOCAL_PHOTO_URL);
     }
 
+    // S15P31E101-661 T25. 인식기가 상자 있는 영역 둘을 주면 응답과 다시 조회한 값이 저장된 상자와 같다
+    @Test
+    void returnsRegionsWithBoxes() throws Exception {
+        given(recognizer.recognize(any(), any()))
+                .willReturn(
+                        new Recognized(
+                                "nyamnyam-vision",
+                                "3",
+                                "Production",
+                                List.of(
+                                        new RecognizedRegion(
+                                                1,
+                                                new FoodPhotoRecognizer.Box(
+                                                        new BigDecimal("0.05"),
+                                                        new BigDecimal("0.1"),
+                                                        new BigDecimal("0.4"),
+                                                        new BigDecimal("0.5")),
+                                                List.of(
+                                                        new RecognizedFood(
+                                                                1,
+                                                                "01",
+                                                                "쌀밥",
+                                                                new BigDecimal("0.8")))),
+                                        new RecognizedRegion(
+                                                2,
+                                                new FoodPhotoRecognizer.Box(
+                                                        new BigDecimal("0.5"),
+                                                        new BigDecimal("0.1"),
+                                                        new BigDecimal("0.45"),
+                                                        new BigDecimal("0.5")),
+                                                List.of(
+                                                        new RecognizedFood(
+                                                                1,
+                                                                "02",
+                                                                "김치찌개",
+                                                                new BigDecimal("0.7")))))));
+
+        MvcResult created =
+                mockMvc.perform(upload(MEMBER, image(PhotoFixtures.jpeg())))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.data.regions.length()").value(2))
+                        .andExpect(jsonPath("$.data.regions[0].box.x").value(0.05))
+                        .andExpect(jsonPath("$.data.regions[0].box.height").value(0.5))
+                        .andExpect(jsonPath("$.data.regions[1].regionNo").value(2))
+                        .andExpect(jsonPath("$.data.regions[1].box.width").value(0.45))
+                        .andReturn();
+
+        mockMvc.perform(authorized(get(PATH + "/" + recognitionId(created)), MEMBER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.regions.length()").value(2))
+                .andExpect(jsonPath("$.data.regions[0].box.x").value(0.05))
+                .andExpect(jsonPath("$.data.regions[0].box.y").value(0.1))
+                .andExpect(jsonPath("$.data.regions[0].box.width").value(0.4))
+                .andExpect(jsonPath("$.data.regions[1].box.x").value(0.5))
+                .andExpect(jsonPath("$.data.regions[1].box.height").value(0.5));
+    }
+
     // T13
     @Test
     void 인식에_실패해도_201이고_후보_없이_사진이_남는다() throws Exception {

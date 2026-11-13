@@ -44,6 +44,9 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class MealPhotoRecognition {
 
+    /** 한 사진의 영역 수 상한. 영역마다 후보 3개이므로 식사의 후보 수 합은 18 이하다(S15P31E101-661). */
+    public static final int MAX_REGIONS = 6;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -89,8 +92,9 @@ public class MealPhotoRecognition {
     }
 
     /**
-     * 인식에 성공한 결과. 영역은 번호 1부터 빠짐없이 이어진다. 영역마다 후보는 한 음식의 대안 1개 이상 3개 이하이고, 순위는 1부터 이어지며, 신뢰도가 높은
-     * 순서이고, 이름이 겹치지 않는다(REQ-MEAL-02, Q-MEAL-01, S15P31E101-660).
+     * 인식에 성공한 결과. 영역은 1~{@value #MAX_REGIONS}개이고 번호 1부터 빠짐없이 이어진다. 영역이 둘 이상이면 모두 상자가 있고, 하나면 상자가 없을
+     * 수 있다. 영역마다 후보는 한 음식의 대안 1개 이상 3개 이하이고, 순위는 1부터 이어지며, 신뢰도가 높은 순서이고, 이름이 겹치지 않는다(REQ-MEAL-02,
+     * Q-MEAL-01, S15P31E101-660).
      *
      * @throws IllegalArgumentException 영역이나 후보가 이 규칙을 어기면. 인식 서버의 응답이 계약을 어긴 경우다
      */
@@ -140,7 +144,7 @@ public class MealPhotoRecognition {
         byRegion.forEach(
                 (no, list) -> {
                     list.sort(Comparator.comparingInt(RecognitionCandidate::getRank));
-                    regions.add(new RecognitionRegion(no, list.getFirst().getBox(), list));
+                    regions.add(RecognitionRegion.ofRows(no, list));
                 });
         return List.copyOf(regions);
     }
@@ -149,10 +153,16 @@ public class MealPhotoRecognition {
         if (regions == null || regions.isEmpty()) {
             throw new IllegalArgumentException("인식 영역은 1개 이상이어야 한다");
         }
+        if (regions.size() > MAX_REGIONS) {
+            throw new IllegalArgumentException("인식 영역은 " + MAX_REGIONS + "개 이하여야 한다");
+        }
         for (int i = 0; i < regions.size(); i++) {
             RecognitionRegion region = Objects.requireNonNull(regions.get(i), "region");
             if (region.regionNo() != i + 1) {
                 throw new IllegalArgumentException("인식 영역 번호는 1부터 빠짐없이 차례로 이어져야 한다");
+            }
+            if (region.box() == null && regions.size() > 1) {
+                throw new IllegalArgumentException("영역이 둘 이상이면 모든 영역에 상자가 있어야 한다");
             }
             requireCandidates(region.candidates());
         }

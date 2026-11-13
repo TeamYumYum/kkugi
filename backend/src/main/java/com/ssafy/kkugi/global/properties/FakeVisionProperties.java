@@ -13,6 +13,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param mode 돌려줄 결과
  * @param foods {@code RECOGNIZED}에서 순위대로 돌려줄 음식 이름 1~3개. Meal이 같은 이름의 음식을 음식 목록에서 찾으므로 seed에 있는 이름을
  *     쓴다
+ * @param regions {@code RECOGNIZED}에서 돌려줄 영역 수. 1이면 사진 전체 영역 하나이고, 2 이상이면 상자가 있는 영역을 그 수만큼
+ *     돌려준다(영역마다 {@code foods}를 한 칸씩 돌린 후보). 기본 1(S15P31E101-661)
  * @param delay 응답 전에 기다리는 시간. 폰의 인식 중 상태를 보려고 쓴다. 기본 0
  */
 @ConfigurationProperties(prefix = "kkugi.ai.vision.fake")
@@ -20,7 +22,15 @@ public record FakeVisionProperties(
         @DefaultValue("false") boolean enabled,
         @DefaultValue("RECOGNIZED") Mode mode,
         @DefaultValue({"김치찌개", "비빔밥", "된장찌개"}) List<String> foods,
+        @DefaultValue("1") int regions,
         @DefaultValue("0s") Duration delay) {
+    @org.springframework.boot.context.properties.bind.ConstructorBinding
+    public FakeVisionProperties {}
+
+    /** 영역 수를 모르는 호출자의 생성 방식을 유지한다. 사진 전체 영역 하나다. */
+    public FakeVisionProperties(boolean enabled, Mode mode, List<String> foods, Duration delay) {
+        this(enabled, mode, foods, 1, delay);
+    }
 
     /** 가짜 인식기가 돌려줄 결과. */
     public enum Mode {

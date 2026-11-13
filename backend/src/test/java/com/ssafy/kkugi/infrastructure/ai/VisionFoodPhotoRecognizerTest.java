@@ -23,9 +23,11 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -242,6 +244,159 @@ class VisionFoodPhotoRecognizerTest {
 
         assertThat(real.recognize(PHOTO, PhotoFormat.JPEG))
                 .isEqualTo(new Failed(RecognitionFailure.UNAVAILABLE));
+    }
+
+    private static final String BOX_A = "{\"x\":0.1,\"y\":0.1,\"width\":0.2,\"height\":0.2}";
+
+    private static final String REGIONS_BODY =
+            """
+            {"model":{"name":"nyamnyam-vision","version":"3","stage":"Production"},
+             "candidates":[{"rank":1,"code":"01","name":"쌀밥","confidence":0.8}],
+             "regions":[
+               {"region_no":1,"box":{"x":0.05,"y":0.1,"width":0.4,"height":0.5},
+                "candidates":[{"rank":1,"code":"01","name":"쌀밥","confidence":0.8},
+                              {"rank":2,"code":"02","name":"현미밥","confidence":0.1}]},
+               {"region_no":2,"box":{"x":0.5,"y":0.1,"width":0.45,"height":0.5},
+                "candidates":[{"rank":1,"code":"03","name":"김치찌개","confidence":0.7}]}]}
+            """;
+
+    // S15P31E101-661 T20
+    @Test
+    void sendsDetectAndMapsRegionsWithBoxes() {
+        VisionFoodPhotoRecognizer detecting = recognizerWithDetect(true);
+        server.expect(requestTo(BASE_URL + "/ai/vision"))
+                .andExpect(
+                        request ->
+                                assertThat(bodyOf(request))
+                                        .containsPattern(
+                                                "name=\"detect\"[^\n]*\r\n(?:[^\r]*\r\n)*\r\ntrue\r\n"))
+                .andRespond(withSuccess(REGIONS_BODY, MediaType.APPLICATION_JSON));
+
+        Recognized recognized = (Recognized) detecting.recognize(PHOTO, PhotoFormat.JPEG);
+
+        assertThat(recognized.regions()).hasSize(2);
+        assertThat(recognized.regions())
+                .extracting(FoodPhotoRecognizer.RecognizedRegion::regionNo)
+                .containsExactly(1, 2);
+        assertThat(recognized.regions().getFirst().box())
+                .isEqualTo(
+                        new FoodPhotoRecognizer.Box(
+                                new BigDecimal("0.05"),
+                                new BigDecimal("0.1"),
+                                new BigDecimal("0.4"),
+                                new BigDecimal("0.5")));
+        assertThat(recognized.regions().getFirst().foods())
+                .extracting(RecognizedFood::name)
+                .containsExactly("쌀밥", "현미밥");
+        assertThat(recognized.regions().get(1).box()).isNotNull();
+        server.verify();
+    }
+
+    // S15P31E101-661 T20a
+    @Test
+    void doesNotSendDetectWhenDisabled() {
+        server.expect(requestTo(BASE_URL + "/ai/vision"))
+                .andExpect(request -> assertThat(bodyOf(request)).doesNotContain("name=\"detect\""))
+                .andRespond(withSuccess(SUCCESS_BODY, MediaType.APPLICATION_JSON));
+
+        Recognized recognized = (Recognized) recognizer.recognize(PHOTO, PhotoFormat.JPEG);
+
+        assertThat(recognized.regions()).hasSize(1);
+        assertThat(recognized.regions().getFirst().box()).isNull();
+        server.verify();
+    }
+
+    // S15P31E101-661 T21
+    @Test
+    void wrapsCandidatesWhenRegionsMissing() {
+        VisionFoodPhotoRecognizer detecting = recognizerWithDetect(true);
+        for (String body :
+                List.of(
+                        SUCCESS_BODY,
+                        SUCCESS_BODY.replace("\"candidates\"", "\"regions\":[],\"candidates\""))) {
+            server.reset();
+            server.expect(requestTo(BASE_URL + "/ai/vision"))
+                    .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+
+            Recognized recognized = (Recognized) detecting.recognize(PHOTO, PhotoFormat.JPEG);
+
+            assertThat(recognized.regions()).hasSize(1);
+            assertThat(recognized.regions().getFirst().regionNo()).isEqualTo(1);
+            assertThat(recognized.regions().getFirst().box()).isNull();
+            assertThat(recognized.regions().getFirst().foods()).hasSize(2);
+        }
+    }
+
+    // S15P31E101-661 T22
+    @Test
+    void rejectsTooManyRegionsOrInvalidBox() {
+        VisionFoodPhotoRecognizer detecting = recognizerWithDetect(true);
+        List<String> bodies =
+                List.of(
+                        regionsBody(
+                                IntStream.rangeClosed(1, 7)
+                                        .mapToObj(no -> region(no, BOX_A))
+                                        .toList()),
+                        regionsBody(
+                                List.of(
+                                        region(1, box("0.6", "0.1", "0.5", "0.2")),
+                                        region(2, BOX_A))),
+                        regionsBody(
+                                List.of(
+                                        region(1, box("0.1", "0.6", "0.2", "0.5")),
+                                        region(2, BOX_A))),
+                        regionsBody(
+                                List.of(
+                                        region(1, box("0.1", "0.1", "0", "0.2")),
+                                        region(2, BOX_A))),
+                        regionsBody(
+                                List.of(
+                                        region(1, box("-0.1", "0.1", "0.2", "0.2")),
+                                        region(2, BOX_A))),
+                        regionsBody(List.of(region(1, BOX_A), region(3, BOX_A))),
+                        regionsBody(List.of(region(1, BOX_A), region(2, "null"))));
+        for (String body : bodies) {
+            server.reset();
+            server.expect(requestTo(BASE_URL + "/ai/vision"))
+                    .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+
+            assertThat(detecting.recognize(PHOTO, PhotoFormat.JPEG))
+                    .isEqualTo(new Failed(RecognitionFailure.INVALID_RESPONSE));
+        }
+    }
+
+    private VisionFoodPhotoRecognizer recognizerWithDetect(boolean detect) {
+        RestClient.Builder builder = RestClient.builder();
+        server = MockRestServiceServer.bindTo(builder).build();
+        return new VisionFoodPhotoRecognizer(
+                builder,
+                new AiProperties(
+                        BASE_URL,
+                        Duration.ofSeconds(1),
+                        Duration.ofSeconds(10),
+                        Duration.ofSeconds(30),
+                        Duration.ofSeconds(55),
+                        detect));
+    }
+
+    private static String bodyOf(org.springframework.http.client.ClientHttpRequest request) {
+        return ((org.springframework.mock.http.client.MockClientHttpRequest) request)
+                .getBodyAsString(StandardCharsets.ISO_8859_1);
+    }
+
+    private static String box(String x, String y, String width, String height) {
+        return "{\"x\":%s,\"y\":%s,\"width\":%s,\"height\":%s}".formatted(x, y, width, height);
+    }
+
+    private static String region(int regionNo, String box) {
+        return "{\"region_no\":%d,\"box\":%s,\"candidates\":[{\"rank\":1,\"code\":\"01\",\"name\":\"쌀밥%d\",\"confidence\":0.8}]}"
+                .formatted(regionNo, box, regionNo);
+    }
+
+    private static String regionsBody(List<String> regions) {
+        return "{\"model\":{\"name\":\"m\",\"version\":\"1\"},\"candidates\":[],\"regions\":["
+                + String.join(",", regions)
+                + "]}";
     }
 
     private void respondWith(HttpStatus status) {

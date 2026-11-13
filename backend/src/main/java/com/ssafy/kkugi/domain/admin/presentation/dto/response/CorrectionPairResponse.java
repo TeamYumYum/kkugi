@@ -76,7 +76,7 @@ public record CorrectionPairResponse(
     @Schema(name = "CorrectionPairCandidateResponse")
     public record Candidate(
             @Schema(
-                            description = "후보가 속한 인식 영역 번호. 지금은 사진 전체 영역 1이다",
+                            description = "후보가 속한 인식 영역 번호(1부터). 사진 전체 영역은 1이다",
                             requiredMode = Schema.RequiredMode.REQUIRED,
                             example = "1")
                     int regionNo,

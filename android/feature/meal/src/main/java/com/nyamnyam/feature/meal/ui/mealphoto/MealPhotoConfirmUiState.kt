@@ -1,10 +1,12 @@
 package com.nyamnyam.feature.meal.ui.mealphoto
 
+import androidx.compose.ui.geometry.Rect
 import com.nyamnyam.feature.meal.data.RecognizedRegion
 import com.nyamnyam.feature.meal.data.SavedMeal
 import com.nyamnyam.feature.meal.ui.mealentry.MealCandidateOption
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryFood
 import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
+import com.nyamnyam.feature.meal.ui.mealentry.MealPhotoDetection
 import com.nyamnyam.feature.meal.ui.mealentry.MealType
 import com.nyamnyam.feature.meal.ui.mealentry.totalNutrition
 import java.math.BigDecimal
@@ -67,6 +69,23 @@ data class MealPhotoConfirmUiState(
     val hasInvalidGrams: Boolean get() = foods.any { it.catalogId != null && it.grams == null }
 
     val totalNutrition: MealNutrition get() = foods.totalNutrition()
+
+    /**
+     * 사진 위에 그릴 탐지 상자. 영역 상자가 있고 행이 남아 있는 것만이며, 행 차례대로 1부터 번호를 붙인다.
+     * 행을 빼면 그 상자도 사라지고 뒤 번호가 당겨진다. 고른 상자는 음식 시트를 여는 확인 화면이 정한다.
+     */
+    internal val detections: List<MealPhotoDetection>
+        get() =
+            foods
+                .mapNotNull { food -> regionOf(food)?.box?.let { food to it } }
+                .mapIndexed { index, (food, box) ->
+                    MealPhotoDetection(
+                        key = food.key,
+                        number = index + 1,
+                        label = food.name,
+                        bounds = Rect(box.x, box.y, box.x + box.width, box.y + box.height),
+                    )
+                }
 
     /** [food]가 온 영역. 후보에서 오지 않은 항목이면 null이다 */
     fun regionOf(food: MealEntryFood): RecognizedRegion? = regions.firstOrNull { it.regionNo == food.candidateRegionNo }

@@ -1,0 +1,14 @@
+{
+  "input_size": 64,
+  "resize": "stretch",
+  "interpolation": "bicubic",
+  "mean": [0.48145466, 0.4578275, 0.40821073],
+  "std": [0.26862954, 0.26130258, 0.27577711],
+  "threshold": 0.1,
+  "nms_iou": 0.5,
+  "min_side_ratio": 0.015625,
+  "max_area": 0.95,
+  "postprocess": "P3",
+  "max_boxes": 6,
+  "crop_margin": 0.0
+}

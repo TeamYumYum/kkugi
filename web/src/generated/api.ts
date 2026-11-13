@@ -459,7 +459,7 @@ export interface paths {
         put?: never;
         /**
          * 식사 사진 인식
-         * @description 사진을 인식해 음식이 있는 영역과 영역마다 그 음식의 대안 후보를 최대 3개 돌려주고, 사진과 결과를 보관한다. 지금은 사진 전체가 영역 하나다. 인식이 실패하거나 시간이 지나도 201이며 status가 FAILED이고 후보가 없다. 이때 회원은 음식을 검색해 기록하고 사진은 그 식사에 남는다. 사진은 multipart/form-data의 image 파트로 보낸다. JPEG·PNG·WebP, 10MB 이하. 사진에 든 촬영 위치(GPS)는 지우고 보관한다. 회전 정보는 EXIF를 해석할 수 있으면 남기고, 해석할 수 없으면 EXIF 블록과 함께 빠진다. 오류: INVALID_INPUT(400) image 파트가 없거나 빈 파일, CONTENT_TOO_LARGE(413) 10MB 초과, UNSUPPORTED_MEDIA_TYPE(415) JPEG·PNG·WebP가 아니거나 파일 구조를 읽을 수 없는 사진, multipart가 아닌 요청, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, MEAL_PHOTO_STORAGE_UNAVAILABLE(503) 사진 저장소에 쓰지 못함. 사진 인식이 남지 않으므로 다시 보낸다
+         * @description 사진을 인식해 음식이 있는 영역과 영역마다 그 음식의 대안 후보를 최대 3개 돌려주고, 사진과 결과를 보관한다. 음식 상자를 둘 이상 찾으면 상자마다 영역 하나이고 최대 6개다. 그렇지 않으면 사진 전체가 영역 하나다. 인식이 실패하거나 시간이 지나도 201이며 status가 FAILED이고 후보가 없다. 이때 회원은 음식을 검색해 기록하고 사진은 그 식사에 남는다. 사진은 multipart/form-data의 image 파트로 보낸다. JPEG·PNG·WebP, 10MB 이하. 사진에 든 촬영 위치(GPS)는 지우고 보관한다. 회전 정보는 EXIF를 해석할 수 있으면 남기고, 해석할 수 없으면 EXIF 블록과 함께 빠진다. 오류: INVALID_INPUT(400) image 파트가 없거나 빈 파일, CONTENT_TOO_LARGE(413) 10MB 초과, UNSUPPORTED_MEDIA_TYPE(415) JPEG·PNG·WebP가 아니거나 파일 구조를 읽을 수 없는 사진, multipart가 아닌 요청, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, MEAL_PHOTO_STORAGE_UNAVAILABLE(503) 사진 저장소에 쓰지 못함. 사진 인식이 남지 않으므로 다시 보낸다
          */
         post: operations["recognizeMealPhoto"];
         delete?: never;
@@ -2328,7 +2328,7 @@ export interface components {
              * @example 1
              */
             regionNo: number;
-            /** @description 영역의 상자. 사진 전체를 한 음식으로 인식했으면 null이다. 지금은 늘 null이고, 탐지 상자는 이후에 채운다 */
+            /** @description 영역의 상자(똑바로 세운 사진 기준). 사진 전체를 한 음식으로 인식했으면 null이다. 탐지한 영역은 모두 상자가 있다. 2026-11-13 이전의 인식 결과는 영역이 여럿이어도 상자가 없다 */
             box: components["schemas"]["RegionBoxResponse"] | null;
             /** @description 이 영역 음식의 대안 후보. 순위 1부터 1~3개이고 같은 음식이 반복되지 않는다 */
             candidates: components["schemas"]["RecognitionCandidateResponse"][];
@@ -2548,7 +2548,7 @@ export interface components {
              * @enum {string}
              */
             status: "RECOGNIZED" | "FAILED";
-            /** @description 인식 영역. RECOGNIZED면 영역 번호 1부터 1개 이상이고 영역마다 후보가 1~3개다. 지금은 사진 전체 영역 하나다. FAILED면 빈 배열 */
+            /** @description 인식 영역. RECOGNIZED면 영역 번호 1부터 1~6개이고 영역마다 후보가 1~3개다. 탐지한 영역은 모두 상자가 있고, 사진 전체 영역 하나면 상자가 없다. 2026-11-13 이전 결과는 영역이 여럿이어도 상자가 없다. FAILED면 빈 배열 */
             regions: components["schemas"]["RecognitionRegionResponse"][];
             /**
              * @description 사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 응답을 다시 받아 새 주소를 쓴다. S3로 옮기기 전에 저장된 사진이면 null이다
@@ -3941,7 +3941,7 @@ export interface components {
         CorrectionPairCandidateResponse: {
             /**
              * Format: int32
-             * @description 후보가 속한 인식 영역 번호. 지금은 사진 전체 영역 1이다
+             * @description 후보가 속한 인식 영역 번호(1부터). 사진 전체 영역은 1이다
              * @example 1
              */
             regionNo: number;

@@ -3,6 +3,7 @@ package com.ssafy.kkugi.domain.meal.presentation.dto.response;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognition;
 import com.ssafy.kkugi.domain.meal.model.RecognitionStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /** 사진 인식 하나. 사진 식사를 저장할 때 이 ID를 보낸다(S15P31E101-175). */
@@ -20,10 +21,11 @@ public record MealPhotoRecognitionResponse(
                 RecognitionStatus status,
         @Schema(
                         description =
-                                "인식 영역. RECOGNIZED면 영역 번호 1부터 1개 이상이고 영역마다 후보가 1~3개다. 지금은 사진 전체 영역 하나다."
-                                        + " FAILED면 빈 배열",
+                                "인식 영역. RECOGNIZED면 영역 번호 1부터 1~6개이고 영역마다 후보가 1~3개다. 탐지한 영역은 모두 상자가 있고,"
+                                        + " 사진 전체 영역 하나면 상자가 없다. 2026-11-13 이전 결과는 영역이 여럿이어도 상자가 없다. FAILED면 빈 배열",
                         nullable = false,
                         requiredMode = Schema.RequiredMode.REQUIRED)
+                @Size(max = MealPhotoRecognition.MAX_REGIONS)
                 List<RecognitionRegionResponse> regions,
         @Schema(
                         description =

@@ -101,6 +101,7 @@ services:
       FCM_TEST_SEND_ENABLED: ${FCM_TEST_SEND_ENABLED:-false}
       # 결정 필요: backend가 FastAPI 주소를 읽을 변수 이름(infrastructure/ai 담당과 합의)
       AI_BASE_URL: http://ai:8000
+      AI_VISION_DETECT_ENABLED: ${AI_VISION_DETECT_ENABLED:-false}
       # 관리자 모델 화면이 버전을 보고 Production으로 올린다(S15P31E101-655). ai와 같은 레지스트리·모델 이름을 쓴다. 서버 .env의 값(data-tunnel)도 그대로 받는다
       MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
       VISION_MODEL_NAME: ${VISION_MODEL_NAME:-nyamnyam-vision}
@@ -136,6 +137,9 @@ services:
       MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
       VISION_MODEL_NAME: ${VISION_MODEL_NAME:-}
       VISION_MODEL_STAGE: ${VISION_MODEL_STAGE:-}
+      VISION_DETECTOR_MODEL_NAME: ${VISION_DETECTOR_MODEL_NAME:-}
+      VISION_DETECTOR_STAGE: ${VISION_DETECTOR_STAGE:-}
+      VISION_DETECTOR_ENABLED: ${VISION_DETECTOR_ENABLED:-}
       MODEL_CACHE_DIR: /app/model-cache
     volumes:
       - ai-model-cache:/app/model-cache

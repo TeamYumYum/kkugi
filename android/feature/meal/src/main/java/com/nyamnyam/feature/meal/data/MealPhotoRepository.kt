@@ -42,11 +42,22 @@ data class MealPhotoRecognition(
 
 /**
  * 음식 하나가 있는 영역(`RecognitionRegionResponse`). [candidates]는 그 음식의 대안 1~3개이고 순위 차례다.
- * 확인 화면은 영역마다 1순위를 기본으로 담는다. 영역 상자는 탐지 상자를 그리는 S15P31E101-661에서 옮긴다.
+ * 확인 화면은 영역마다 1순위를 기본으로 담는다.
+ *
+ * @property box 사진 안 영역 상자. 사진 전체를 한 영역으로 잡았거나 탐지하지 못했으면 null이다
  */
 data class RecognizedRegion(
     val regionNo: Int,
     val candidates: List<RecognizedFood>,
+    val box: RegionBox? = null,
+)
+
+/** 정방향 사진 기준의 0~1 비율 상자(`RegionBoxResponse`). 왼쪽 위 모서리 [x], [y]와 [width], [height]다 */
+data class RegionBox(
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val height: Float,
 )
 
 /**
