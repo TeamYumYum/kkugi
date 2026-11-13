@@ -192,7 +192,7 @@ erDiagram
         int candidate_rank PK "영역 안 순위 1-3"
         varchar model_food_code "모델 분류 코드"
         decimal confidence "0-1, 회원에게 보내지 않음"
-        bigint food_id FK "이름이 같은 음식이 목록에 없으면 null"
+        bigint food_id FK "이름이 같은 음식도 라벨 대응표 음식도 없으면 null"
         varchar food_name
         int grams "기준 중량, 목록에 없으면 0"
         decimal kcal_per_100g "시점 값, 목록에 없으면 0"
