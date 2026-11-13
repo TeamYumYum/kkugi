@@ -50,10 +50,8 @@
 
     <!-- W48a AI 설문(안 A 긴 폼) -->
     <string name="w_rec_ai_title">AI 추천</string>
-    <string name="w_rec_survey_intro">성별, 체중, 활동량은 프로필에서 가져와요. 아래만 골라 주세요.</string>
     <string name="w_rec_q_required">필수</string>
     <string name="w_rec_q_optional">선택</string>
-    <string name="w_rec_q_multi">여러 개</string>
     <string name="w_rec_q_times">주당 운동 횟수</string>
     <string name="w_rec_q_times_from">주간 목표에서 가져왔어요</string>
     <string name="w_rec_q_style">운동 방식</string>
@@ -107,7 +105,7 @@
     <string name="w_rec_ai_result_medical">불편한 곳이 있다면 운동하기 전에 의료진의 지시를 먼저 따라 주세요.</string>
     <string name="w_rec_ai_result_remaining">이번 주 AI 추천 %1$d번 남음</string>
     <string name="w_rec_ai_result_fail_body">연결을 확인하고 다시 시도해 주세요.\n설문을 다시 해서 새로 받을 수도 있어요.</string>
-    <!-- W48a 설문 배치 비교(SurveyLayout) -->
+    <!-- W48a 안내 카드 -->
     <string name="w_rec_more_title">더 자세히 알려 주기</string>
     <string name="w_rec_more_count">%1$d개 골랐어요</string>
     <string name="w_rec_expanded">펼침</string>

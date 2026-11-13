@@ -2,6 +2,7 @@ package com.nyamnyam.feature.workout.ui.airecommend
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -9,10 +10,11 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.data.model.AiGoal
 import com.nyamnyam.feature.workout.data.model.BodyPart
@@ -30,9 +32,12 @@ class AiRoutineSurveyScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    /** W48a-1. 필수·선택 표시, 가져온 값 안내, 막힌 부위와 그 이유, 글자 수 */
+    /**
+     * W48a 안내 카드. 처음에는 비어 있는 경력 카드만 펼치고 나머지는 지금 값만 적은 한 줄이다.
+     * 카드를 펼치면 가져온 값 안내, 고른 칩, 막힌 부위와 그 이유, 글자 수가 보인다
+     */
     @Test
-    fun `필수_표시와_막힌_칩과_글자_수`() {
+    fun `안내_카드의_값과_막힌_칩과_글자_수`() {
         show(
             AiRoutineSurveyUiState(
                 input = AiSurveyInput(timesPerWeek = 3, goal = AiGoal.CUSTOM, goalNote = "허리", focus = setOf(BodyPart.LOWER_BODY)),
@@ -43,27 +48,40 @@ class AiRoutineSurveyScreenTest {
         )
 
         composeRule.onNodeWithText("이번 주 3번 남음").assertExists()
-        composeRule.onNodeWithContentDescription("목표, 필수").assertExists()
-        composeRule.onNodeWithText("주간 목표에서 가져왔어요").assertExists()
-        // 목표를 바꿨으므로 건강 목표에서 가져왔다는 말은 없다
-        composeRule.onNodeWithText("건강 목표에서 가져왔어요").assertDoesNotExist()
-        composeRule.onNodeWithText("집중할 부위").assertExists()
+        composeRule.onNodeWithContentDescription("운동 경력, 필수").assertExists()
+        composeRule.onNodeWithText("주 3회 · 45~60분").assertExists()
+        composeRule.onNodeWithText("방식 상관없음 · 허리").assertExists()
+        composeRule.onNodeWithText("1개 골랐어요").assertExists()
 
+        open("운동 일정")
+        composeRule.onNodeWithText("주간 목표에서 가져왔어요").assertExists()
         composeRule
             .onNodeWithText("3회")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
             .assertIsSelected()
         composeRule.onNodeWithText("4회").assertIsNotSelected()
 
-        // 집중 하체를 골랐으므로 빼고 싶은 부위의 하체는 막힌다. 집중이 먼저, 빼기가 나중에 그려진다
-        val lower = composeRule.onAllNodesWithText("하체")
-        lower[0].assertIsSelected().assertIsEnabled()
-        lower[1].assertIsNotEnabled()
-        composeRule.onAllNodesWithText("상체 전체")[1].assertIsEnabled()
-        composeRule.onNodeWithText("하체는 집중할 부위로 골라서 뺄 수 없어요").assertExists()
-
+        open("운동 목표")
+        // 목표를 바꿨으므로 건강 목표에서 가져왔다는 말은 없다
+        composeRule.onNodeWithText("건강 목표에서 가져왔어요").assertDoesNotExist()
         composeRule.onNodeWithText("2 / 30자").assertExists()
+
+        // 집중 하체를 골랐으므로 빼고 싶은 부위의 하체는 막힌다
+        open("더 자세히 알려 주기")
+        composeRule.onNodeWithText("상체 전체").assertDoesNotExist()
+        open("빼고 싶은 부위")
+        val checkbox = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
+        composeRule.onNode(hasText("하체") and checkbox).assertIsNotEnabled()
+        composeRule.onNodeWithText("상체 전체").assertIsEnabled()
+        composeRule.onNodeWithText("하체는 집중할 부위로 골라서 뺄 수 없어요").assertExists()
+        open("자유 입력")
         composeRule.onNodeWithText("0 / 200자").assertExists()
+    }
+
+    /** 접힌 카드나 줄을 연다. 작은 테스트 화면에서 바닥 단추에 가려도 누를 수 있게 의미 동작으로 누른다 */
+    private fun open(title: String) {
+        composeRule.onNodeWithText(title).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.mainClock.advanceTimeBy(1_000)
     }
 
     /** W48a-1·2. 막힌 이유는 단추 위에 적고, 열리면 남은 횟수와 줄어드는 때를 적는다 */
