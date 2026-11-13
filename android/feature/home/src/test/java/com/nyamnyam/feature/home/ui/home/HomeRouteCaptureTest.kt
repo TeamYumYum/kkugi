@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.home.data.FakeHomeRepository
+import com.nyamnyam.feature.home.ui.notification.FakeNotificationRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,7 +29,7 @@ class HomeRouteCaptureTest {
         var navigations = 0
         val repository = FakeHomeRepository(error = ApiException(status = null, code = ApiException.NETWORK))
         compose.setContent {
-            val viewModel = remember { HomeViewModel(repository) }
+            val viewModel = remember { HomeViewModel(repository, FakeNotificationRepository()) }
             HomeRoute(
                 onCapture = { navigations++ },
                 onOpenDevMenu = null,
@@ -55,7 +56,7 @@ class HomeRouteCaptureTest {
         var navigations = 0
         val visible = mutableStateOf(true)
         compose.setContent {
-            val viewModel = remember { HomeViewModel(FakeHomeRepository()) }
+            val viewModel = remember { HomeViewModel(FakeHomeRepository(), FakeNotificationRepository()) }
             if (visible.value) {
                 HomeRoute(
                     onCapture = { navigations++ },

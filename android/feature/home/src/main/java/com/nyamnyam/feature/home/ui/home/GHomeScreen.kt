@@ -29,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -39,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,6 +75,7 @@ import com.nyamnyam.designsystem.icon.KkugiIcon
 import com.nyamnyam.designsystem.icon.KkugiIcons
 import com.nyamnyam.feature.home.R
 import com.nyamnyam.feature.home.data.model.HomeLastMealFood
+import com.nyamnyam.feature.home.data.model.HomeNotification
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
@@ -84,9 +87,7 @@ import kotlin.math.roundToInt
  * 위는 걷는 장면 위에 상단 줄·남은 칼로리·말풍선을 겹치고, 아래는 끌어올리는 오늘 요약 시트다. 촬영은 탭바 가운데 버튼이 맡는다.
  * 시트 열림 상태는 화면을 다시 만들어도 남는다.
  *
- * @param onOpenDietStreak 요약 시트의 식단 카드. 스트릭 상세로 간다. 상단 "N일 연속"은 홈 위에 스트릭 시트(H3)를 띄운다(S15P31E101-602 D5)
- * @param onOpenGrowth 뱃지 카드. 홈에서 성장 길로 가는 입구다
- * @param onOpenWeeklyReport 시트 머리줄의 "지난주 리포트". 최신 리포트의 주 시작일을 넘긴다
+ * @param onOpenWeeklyReport 시트의 "지난주 리포트" 카드. 최신 리포트의 주 시작일을 넘긴다
  * @param onOpenNotifications 상단 줄 종 아이콘. 알림함(H4)을 연다(S15P31E101-615)
  * @param onOpenMy 상단 줄 꾸기 그림 단추. 마이를 연다. 마이가 탭에서 빠지면서 생긴 입구다(S15P31E101-654)
  * @param clock 한국 시간 오늘과 지금 시. 말풍선 시간대와 뱃지 받은 날에 쓴다. 테스트가 고정한다
@@ -106,11 +107,14 @@ fun GHomeScreen(
     onOpenWeeklyReport: (LocalDate) -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenMy: () -> Unit = {},
+    onOpenChat: () -> Unit = {},
+    onNotificationClick: (HomeNotification) -> Unit = {},
     clock: Clock = Clock.systemUTC(),
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var errorDismissed by rememberSaveable { mutableStateOf(false) }
     var lastMealOpen by rememberSaveable { mutableStateOf(false) }
+    var lastMealDismissed by rememberSaveable(uiState.lastMeal) { mutableStateOf(false) }
     val now = ZonedDateTime.now(clock.withZone(KOREA))
     val fullError =
         !uiState.isOffline &&
@@ -151,29 +155,29 @@ fun GHomeScreen(
                                     listOf(CustomAccessibilityAction(HomeTexts.REFRESH_ACTION) { actions.onRefresh().let { true } })
                             },
                 ) {
-                    GHomeTop(
-                        state = uiState,
-                        bubble = bubble,
-                        onBubble = {
-                            when (it) {
-                                is HomeBubble.Recommendation -> lastMealOpen = true
-                                is HomeBubble.Canned -> expanded = true
-                            }
-                        },
-                        onOpenDietStreak = onOpenDietStreak,
-                        onOpenNotifications = onOpenNotifications,
-                        onOpenMy = onOpenMy,
-                        onOpenDevMenu = actions.onOpenDevMenu,
-                        onExpandedTop = { expandedTop = it },
-                        covered = expanded,
-                    )
+                    CompositionLocalProvider(LocalHomeTargetCalorie provides onOpenTargetCalorie) {
+                        GHomeTop(
+                            state = uiState,
+                            bubble = bubble,
+                            onBubble = {
+                                when (it) {
+                                    is HomeBubble.Recommendation -> lastMealOpen = true
+                                    is HomeBubble.Canned -> expanded = true
+                                }
+                            },
+                            onOpenDietStreak = onOpenDietStreak,
+                            onOpenNotifications = onOpenNotifications,
+                            onOpenMy = onOpenMy,
+                            onOpenDevMenu = actions.onOpenDevMenu,
+                            onExpandedTop = { expandedTop = it },
+                            covered = expanded,
+                        )
+                    }
                 }
                 GHomeSummarySheet(
                     expanded = expanded,
                     onExpandedChange = { expanded = it },
                     collapsedOffset = (sheetHeight - peekPx).coerceAtLeast(0).toFloat(),
-                    reportWeek = uiState.latestReportWeek,
-                    onOpenWeeklyReport = onOpenWeeklyReport,
                     onPeekHeight = { peek = it },
                     modifier =
                         Modifier
@@ -181,13 +185,18 @@ fun GHomeScreen(
                             .fillMaxWidth()
                             .height(with(density) { sheetHeight.toDp() }),
                 ) {
-                    GHomeSummaryCards(
+                    GHomeFeedCards(
                         state = uiState,
-                        today = now.toLocalDate(),
-                        onOpenTargetCalorie = onOpenTargetCalorie,
-                        onOpenDietStreak = onOpenDietStreak,
-                        onOpenWorkoutStreak = onOpenWorkoutStreak,
-                        onOpenGrowth = onOpenGrowth,
+                        onOpenChat = onOpenChat,
+                        onOpenWeeklyReport = onOpenWeeklyReport,
+                        onLastMeal = onLastMeal,
+                        onOpenNotifications = onOpenNotifications,
+                        onNotificationClick = { item ->
+                            if (item.type == HomeNotification.TYPE_LAST_MEAL) expanded = false
+                            onNotificationClick(item)
+                        },
+                        lastMealDismissed = lastMealDismissed,
+                        onDismissLastMeal = { lastMealDismissed = true },
                     )
                 }
             }
@@ -355,8 +364,13 @@ private fun GHomeBell(
 @Composable
 private fun GHomeRemaining(state: HomeUiState) {
     val calorie = state.calorie
+    val onOpen = LocalHomeTargetCalorie.current
+    val openable = onOpen != null && calorie?.goalReady == true && calorie.targetKcal != null
+    val click = if (openable) Modifier.clickable(role = Role.Button, onClickLabel = "목표 칼로리 근거 보기") { onOpen?.invoke() } else Modifier
     Row(
-        Modifier.semantics(mergeDescendants = true) {},
+        Modifier.then(click).semantics(mergeDescendants = true) {
+            if (openable) contentDescription = HomeTexts.calorieCardDescription(calorie, state.recalcPending)
+        },
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.tiny),
     ) {
@@ -369,6 +383,8 @@ private fun GHomeRemaining(state: HomeUiState) {
         }
     }
 }
+
+private val LocalHomeTargetCalorie = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** 오른쪽 아래 꼬리가 꾸기를 가리키는 흰 말풍선(`.gbub`). 꺾쇠가 있어 누를 수 있다 */
 @Composable

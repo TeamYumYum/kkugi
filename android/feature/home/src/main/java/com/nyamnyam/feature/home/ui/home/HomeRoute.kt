@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.component.KkugiSnackbarVisuals
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.home.data.model.HomeLastMealFood
+import com.nyamnyam.feature.home.ui.notification.NotificationInboxEvent
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -43,10 +44,13 @@ fun HomeRoute(
     onOpenWeeklyReport: (LocalDate) -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenMy: () -> Unit = {},
+    onOpenChat: () -> Unit = {},
     onCaptureActionChanged: ((() -> Unit)?, Boolean) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val currentOpenReport by rememberUpdatedState(onOpenWeeklyReport)
+    val currentOpenGrowth by rememberUpdatedState(onOpenGrowth)
     val currentOnCapture by rememberUpdatedState(onCapture)
     val currentCaptureActionChanged by rememberUpdatedState(onCaptureActionChanged)
 
@@ -62,6 +66,12 @@ fun HomeRoute(
         viewModel.events.collect { event ->
             when (event) {
                 HomeEvent.NavigateToCapture -> currentOnCapture()
+                is HomeEvent.OpenNotification ->
+                    when (val destination = event.destination) {
+                        is NotificationInboxEvent.OpenWeeklyReport -> currentOpenReport(destination.weekStartDate)
+                        NotificationInboxEvent.OpenGrowth -> currentOpenGrowth()
+                        NotificationInboxEvent.BackToHome -> Unit
+                    }
                 is HomeEvent.ShowMessage ->
                     launch {
                         // 연타해도 안내가 줄지어 쌓이지 않게 떠 있는 안내를 닫고 새로 띄운다
@@ -92,6 +102,8 @@ fun HomeRoute(
             onOpenWeeklyReport = onOpenWeeklyReport,
             onOpenNotifications = onOpenNotifications,
             onOpenMy = onOpenMy,
+            onOpenChat = onOpenChat,
+            onNotificationClick = viewModel::onNotificationClicked,
         )
     }
 }

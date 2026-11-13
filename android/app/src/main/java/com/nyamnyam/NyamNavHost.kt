@@ -222,6 +222,7 @@ private fun NyamNavGraph(
                 onOpenGrowth = { navController.navigateToTab(KkugiTab.Growth) },
                 onOpenTargetCalorie = { navController.navigateFrom(entry, TARGET_CALORIE_ROUTE) },
                 onOpenWeeklyReport = { week -> navController.navigateFrom(entry, WeeklyReportNavigation.route(week.toString())) },
+                onOpenChat = { navController.navigateFrom(entry, NutritionChatNavigation.ROUTE) },
                 onOpenNotifications = { navController.navigateFrom(entry, NotificationInboxNavigation.ROUTE) },
                 // 마이는 탭에서 빠져 홈 상단 줄로 들어온다. 쌓이는 화면이라 탭 바가 숨는다(S15P31E101-654)
                 onOpenMy = { navController.navigateFrom(entry, "my") },

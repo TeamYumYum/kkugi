@@ -155,7 +155,7 @@ private fun NotificationRow(
 
 /** 종류별 아이콘과 색(시안 H4). 모르는 종류는 종 아이콘이다 */
 @Composable
-private fun iconOf(type: String): Pair<String, Color> =
+internal fun iconOf(type: String): Pair<String, Color> =
     when (type) {
         HomeNotification.TYPE_LAST_MEAL -> "meal" to GTheme.colors.sky
         HomeNotification.TYPE_WEEKLY_REPORT -> "chart" to GTheme.colors.primaryInk

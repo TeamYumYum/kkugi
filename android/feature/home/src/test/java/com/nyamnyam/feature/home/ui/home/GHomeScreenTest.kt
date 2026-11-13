@@ -12,9 +12,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -25,11 +25,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.home.data.FakeHomeRepository.Companion.calorieOf
 import com.nyamnyam.feature.home.data.FakeHomeRepository.Companion.streaksAt
-import com.nyamnyam.feature.home.data.model.HomeBadge
 import com.nyamnyam.feature.home.data.model.HomeDietWeek
 import com.nyamnyam.feature.home.data.model.HomeLastMeal
 import com.nyamnyam.feature.home.data.model.HomeLastMealFood
@@ -79,6 +79,8 @@ class GHomeScreenTest {
         onOpenTargetCalorie: (() -> Unit)? = null,
         onOpenWeeklyReport: (LocalDate) -> Unit = {},
         onOpenNotifications: () -> Unit = {},
+        onOpenChat: () -> Unit = {},
+        onNotificationClick: (com.nyamnyam.feature.home.data.model.HomeNotification) -> Unit = {},
     ) {
         compose.setContent {
             GTheme {
@@ -92,6 +94,8 @@ class GHomeScreenTest {
                     onOpenTargetCalorie = onOpenTargetCalorie,
                     onOpenWeeklyReport = onOpenWeeklyReport,
                     onOpenNotifications = onOpenNotifications,
+                    onOpenChat = onOpenChat,
+                    onNotificationClick = onNotificationClick,
                     clock = clock,
                 )
             }
@@ -168,13 +172,10 @@ class GHomeScreenTest {
         compose.onAllNodesWithText("820").assertCountEquals(1)
         compose.onNodeWithContentDescription("꾸기:", substring = true).performScrollTo().performClick()
         compose.waitForIdle()
-        card("식단 스트릭 보기").assertExists()
+        compose.onNodeWithText("꾸기 챗봇").assertExists()
         // 펼친 시트가 덮은 말풍선과 큰 숫자는 낭독하지 않는다(리뷰 F6)
         compose.onNodeWithContentDescription("꾸기:", substring = true).assertDoesNotExist()
-        compose.onAllNodesWithText("820").assertCountEquals(1)
-        compose.onNodeWithContentDescription("2026-10-19 달성", useUnmergedTree = true).assertExists()
-        compose.onNodeWithContentDescription("2026-10-20 미달성", useUnmergedTree = true).assertExists()
-        compose.onNodeWithContentDescription("2026-10-21 판정 없음", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("820").assertCountEquals(0)
     }
 
     // T7
@@ -197,13 +198,13 @@ class GHomeScreenTest {
         restoration.setContent { GTheme { GHomeScreen(state, HomeActions(), clock = clock) } }
         compose.onNodeWithText(HomeTexts.SUMMARY_TITLE).performClick()
         compose.waitForIdle()
-        card("운동 스트릭 보기").assertExists()
+        compose.onNodeWithText("꾸기 챗봇").assertExists()
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
-        card("운동 스트릭 보기").assertExists()
+        compose.onNodeWithText("꾸기 챗봇").assertExists()
         compose.onNodeWithText(HomeTexts.SUMMARY_TITLE).performClick()
         compose.waitForIdle()
-        card("운동 스트릭 보기").assertDoesNotExist()
+        compose.onNodeWithText("꾸기 챗봇").assertDoesNotExist()
     }
 
     // T9
@@ -215,112 +216,107 @@ class GHomeScreenTest {
             GTheme { GHomeScreen(state, HomeActions(), clock = clock) }
         }
         toggleSheet()
-        card("운동 스트릭 보기").assertExists()
+        compose.onNodeWithText("꾸기 챗봇").assertExists()
         compose.runOnIdle {
             val back = requireNotNull(dispatcher)
             assertTrue(back.hasEnabledCallbacks())
             back.onBackPressed()
         }
         compose.waitForIdle()
-        card("운동 스트릭 보기").assertDoesNotExist()
+        compose.onNodeWithText("꾸기 챗봇").assertDoesNotExist()
         // 접힌 뒤에는 뒤로 가기를 가로채지 않아 앱 이동(종료)이 그대로 일어난다
         compose.runOnIdle { assertFalse(requireNotNull(dispatcher).hasEnabledCallbacks()) }
     }
 
-    // T10
     @Test
-    fun weeklyReportLinkOnlyWithWeek() {
+    fun cardsAppearInPlanOrderAndChatOpens() {
+        var chats = 0
+        show(state.copy(lastMeal = recommended()), onOpenChat = { chats++ })
+        toggleSheet()
+        compose.onNodeWithText("꾸기 챗봇").performClick()
+        assertEquals(1, chats)
+        val chat = compose.onNodeWithText("꾸기 챗봇").getUnclippedBoundsInRoot().top
+        val report = compose.onNodeWithText(HomeTexts.WEEKLY_REPORT).getUnclippedBoundsInRoot().top
+        val meal = compose.onNodeWithContentDescription(HomeTexts.LAST_MEAL_RECORD, substring = true).getUnclippedBoundsInRoot().top
+        val notifications = compose.onNodeWithText("알림").getUnclippedBoundsInRoot().top
+        assertTrue(chat < report && report < meal && meal < notifications)
+    }
+
+    @Test
+    fun noRecommendationLeavesTwoCardsAndEmptyNotifications() {
+        show()
+        toggleSheet()
+        compose.onNodeWithText("꾸기 챗봇").assertExists()
+        compose.onNodeWithText(HomeTexts.WEEKLY_REPORT).assertExists().assertHasNoClickAction()
+        compose.onNodeWithText("아직 리포트가 없어요").assertExists()
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_TITLE).assertDoesNotExist()
+        compose.onNodeWithText("새 알림이 없어요").performScrollTo().assertIsDisplayed()
+        listOf(HomeTexts.CARD_CALORIE, HomeTexts.CARD_DIET, HomeTexts.CARD_WORKOUT, HomeTexts.CARD_NEW_BADGE).forEach {
+            compose.onNodeWithText(it).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun weeklyReportCardOpensItsWeek() {
         val opened = mutableListOf<LocalDate>()
-        val week = LocalDate.parse("2026-10-12")
+        val week = LocalDate.parse("2026-11-02")
         show(state.copy(latestReportWeek = week), onOpenWeeklyReport = { opened += it })
-        compose.onNodeWithText(HomeTexts.WEEKLY_REPORT).performClick()
+        toggleSheet()
+        compose.onNodeWithText("11월 2일 주").assertExists()
+        compose.onNodeWithText(HomeTexts.WEEKLY_REPORT).performScrollTo().performClick()
         assertEquals(listOf(week), opened)
     }
 
-    // T10
     @Test
-    fun weeklyReportLinkHiddenWithoutWeek() {
-        show()
-        compose.onNodeWithText(HomeTexts.WEEKLY_REPORT).assertDoesNotExist()
-    }
-
-    // T11
-    @Test
-    fun cardsOpenTheirDestinations() {
-        val opened = mutableListOf<String>()
-        show(
-            onOpenDietStreak = { opened += "diet" },
-            onOpenWorkoutStreak = { opened += "workout" },
-            onOpenGrowth = { opened += "growth" },
-            onOpenTargetCalorie = { opened += "target" },
-        )
+    fun lastMealRecordsAndSwipeDismissalSurvivesSheetReopening() {
+        val recorded = mutableListOf<HomeLastMealFood>()
+        show(state.copy(lastMeal = recommended()), onLastMeal = { recorded += it })
         toggleSheet()
-        // 설명과 클릭이 한 노드에 있어야 TalkBack이 카드마다 한 번만 멈추고 두 번 탭으로 연다(리뷰 F2)
-        listOf("목표 칼로리 근거 보기", "식단 스트릭 보기", "운동 스트릭 보기", "성장 길 열기").forEach {
-            card(it).assert(hasClickAction()).performScrollTo().performClick()
-        }
-        assertEquals(listOf("target", "diet", "workout", "growth"), opened)
-        card("2 / 3회 이번 주").assertExists()
-        card("2주 연속").assertExists()
-        card("7일 연속").assertExists()
-    }
-
-    // T12
-    @Test
-    fun calorieCardStates() {
-        var opened = 0
-        val preparing = calorieOf(500).copy(goalReady = false, targetKcal = null, remainingKcal = null)
-        show(state.copy(calorie = preparing), onOpenTargetCalorie = { opened++ })
-        compose.onAllNodesWithText(HomeTexts.GOAL_CALCULATING).assertCountEquals(1)
-        toggleSheet()
-        // 펼치면 장면의 값은 시트에 덮여 낭독에서 빠지고 카드의 값만 남는다
-        compose.onAllNodesWithText(HomeTexts.GOAL_CALCULATING).assertCountEquals(1)
-        // 목표가 없으면 카드를 눌러도 목표 칼로리로 가지 않는다(리뷰 F3: 실제로 누른다)
-        val calorieCard = card("하루 목표를 계산하고 있어요")
-        calorieCard.assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
-        calorieCard.performScrollTo().performTouchInput { click() }
+        card(HomeTexts.LAST_MEAL_RECORD).performScrollTo().performClick()
+        assertEquals(listOf("김밥"), recorded.map { it.name })
+        card(HomeTexts.LAST_MEAL_RECORD).performTouchInput { swipeLeft() }
         compose.waitForIdle()
-        assertEquals(0, opened)
+        card(HomeTexts.LAST_MEAL_RECORD).assertDoesNotExist()
+        toggleSheet()
+        toggleSheet()
+        card(HomeTexts.LAST_MEAL_RECORD).assertDoesNotExist()
+        compose.onNodeWithText("꾸기 챗봇").assertExists()
+        compose.onNodeWithText(HomeTexts.WEEKLY_REPORT).assertExists()
     }
 
-    // T12
     @Test
-    fun calorieCardShowsOverAndRecalc() {
-        show(state.copy(calorie = calorieOf(2300), recalcPending = true), onOpenTargetCalorie = {})
-        compose.onNodeWithText(HomeTexts.OVER_TITLE).assertIsDisplayed()
+    fun notificationsAreNewestFirstAndUnreadIsMarkedAndClickable() {
+        val older =
+            com.nyamnyam.feature.home.ui.notification
+                .notification(1, "2026-11-01T12:00:00+09:00", read = true)
+        val newest =
+            com.nyamnyam.feature.home.ui.notification
+                .notification(2, "2026-11-03T12:00:00+09:00", type = "BADGE")
+        val middle =
+            com.nyamnyam.feature.home.ui.notification
+                .notification(3, "2026-11-02T12:00:00+09:00", read = true)
+        val opened = mutableListOf<Long>()
+        var inbox = 0
+        show(state.copy(notifications = listOf(older, newest, middle)), onNotificationClick = {
+            opened += it.id
+        }, onOpenNotifications = { inbox++ })
         toggleSheet()
-        compose.onNodeWithText("kcal ${HomeTexts.CALORIE_OVER}", substring = true, useUnmergedTree = true).assertExists()
-        compose.onNodeWithText(HomeTexts.RECALC_PENDING, useUnmergedTree = true).assertExists()
+        card("제목 2").performScrollTo()
+        assertTrue(card("제목 2").getUnclippedBoundsInRoot().top < card("제목 3").getUnclippedBoundsInRoot().top)
+        assertTrue(card("제목 3").getUnclippedBoundsInRoot().top < card("제목 1").getUnclippedBoundsInRoot().top)
+        compose.onAllNodesWithContentDescription("안 읽음", substring = true).assertCountEquals(1)
+        card("제목 2").performClick()
+        assertEquals(listOf(2L), opened)
+        compose.onNodeWithText("모두 보기 ›").performScrollTo().performClick()
+        assertEquals(1, inbox)
     }
 
-    // T13
     @Test
-    fun badgeCardShowsRecentBadge() {
-        val badge = HomeBadge("식단 3일 연속", Instant.parse("2026-10-18T03:00:00Z"))
-        show(state.copy(streaks = streaksAt(7, 2, at.toString()).copy(earnedBadgeCount = 4, recentBadge = badge)))
-        toggleSheet()
-        card("성장 길 열기").performScrollTo()
-        compose.onNodeWithText(HomeTexts.badgeEarned("식단 3일 연속"), useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("3일 전", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText(HomeTexts.CARD_NEW_BADGE, useUnmergedTree = true).assertExists()
-    }
-
-    // T13
-    @Test
-    fun badgeCardFallsBackToCount() {
-        val old = HomeBadge("식단 3일 연속", Instant.parse("2026-10-11T03:00:00Z"))
-        show(state.copy(streaks = streaksAt(7, 2, at.toString()).copy(earnedBadgeCount = 4, recentBadge = old)))
-        toggleSheet()
-        compose.onNodeWithText("받은 뱃지 4개", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText(HomeTexts.CARD_NEW_BADGE, useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    // T13
-    @Test
-    fun badgeCardWithoutBadges() {
-        show()
-        toggleSheet()
-        compose.onNodeWithText(HomeTexts.NO_BADGE, useUnmergedTree = true).assertExists()
+    fun remainingCaloriesOpenTarget() {
+        var opened = 0
+        show(onOpenTargetCalorie = { opened++ })
+        compose.onNodeWithText("820").performClick()
+        assertEquals(1, opened)
     }
 
     // S15P31E101-664 T1·T2. 상단 칩 두 개가 식단 일수와 운동 주수를 보이고, 누르면 통합 스트릭 화면으로 간다. 길게 누르면 개발 메뉴다
@@ -355,7 +351,7 @@ class GHomeScreenTest {
         compose.onNodeWithContentDescription(HomeTexts.SLEEPING_KKUGI).assertExists()
         compose.onNodeWithContentDescription("꾸기:", substring = true).assertDoesNotExist()
         toggleSheet()
-        card("7일 연속").assertExists()
+        compose.onNodeWithText("꾸기 챗봇").assertExists()
     }
 
     // T16
@@ -381,7 +377,7 @@ class GHomeScreenTest {
             }
         }
         toggleSheet()
-        card("성장 길 열기").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("모두 보기 ›").performScrollTo().assertIsDisplayed()
         card("2 / 3회 이번 주").assertDoesNotExist()
     }
 
