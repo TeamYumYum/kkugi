@@ -1073,14 +1073,11 @@ private fun PendingPhotoCard(pending: MealPendingPhotos) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MealThumb(photo = null, size = 56.dp, radius = 12.dp, iconSize = GTheme.spacing.icon)
-            Column(Modifier.weight(1f)) {
-                val small = GTheme.typography.body.copy(fontSize = 12.5.sp)
-                GText(
-                    "${formatClock(pending.takenAt)} · ${mealTypeLabel(pending.mealType)}",
-                    style = small.copy(fontWeight = FontWeight.Bold),
-                )
-                GText("연결되면 인식해서 바로 저장해요. 앱을 닫아도 남아 있어요", style = small, color = colors.muted)
-            }
+            GText(
+                "${formatClock(pending.takenAt)} · ${mealTypeLabel(pending.mealType)}",
+                Modifier.weight(1f),
+                style = GTheme.typography.body.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
+            )
         }
     }
 }

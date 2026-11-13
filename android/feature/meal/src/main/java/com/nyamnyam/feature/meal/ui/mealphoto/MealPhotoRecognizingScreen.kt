@@ -73,7 +73,6 @@ internal fun MealPhotoRecognizingScreen(
             GText("꾸기가 음식을\n살펴보는 중이에요", style = GTheme.typography.heading.copy(fontSize = TITLE_SIZE))
         }
         GProgressBar(progress = rememberWaitingProgress(), height = QBAR_HEIGHT)
-        GText("보통 몇 초면 끝나요. 사진은 이미 안전하게 보관했어요", style = GTheme.typography.lbl, color = GTheme.colors.muted)
     }
 }
 

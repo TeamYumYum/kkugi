@@ -58,7 +58,7 @@ class MealDetailScreenTest {
         composeRule.onNodeWithText("300g").assertExists()
         composeRule.onNodeWithText("영양 정보 없음").assertExists()
         composeRule.onNodeWithText("직접 기록").assertExists()
-        composeRule.onNodeWithText("오늘 기록만 고치거나 지울 수 있어요").assertExists()
+        composeRule.onNodeWithText("오늘 기록만", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -118,10 +118,11 @@ class MealDetailScreenTest {
         )
 
         composeRule.onNodeWithText("점심 · 10월 25일 오후 7:05").assertExists()
-        composeRule.onNodeWithText("고치기").assertIsNotEnabled()
+        // 고칠 수 없다는 것은 설명 문장 없이 꺼진 고치기와 숨긴 휴지통으로 드러낸다
+        composeRule.onNodeWithText("고치기").assertIsNotEnabled().performClick()
         composeRule.onNodeWithContentDescription("삭제").assertDoesNotExist()
-        // 안내 문구는 그대로 둔다
-        composeRule.onNodeWithText("오늘 기록만 고치거나 지울 수 있어요").assertExists()
+        composeRule.onNodeWithText("오늘 기록만", substring = true).assertDoesNotExist()
+        assertEquals(emptyList<String>(), calls)
     }
 
     @Test

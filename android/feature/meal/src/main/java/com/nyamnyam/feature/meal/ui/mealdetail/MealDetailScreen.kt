@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -207,13 +206,6 @@ private fun Sheet(
             enabled = state.isEditable && onEdit != null,
             tone = GButtonTone.Neutral,
             leadingIcon = { GIcon("edit", null, tint = LocalContentColor.current, size = 18.dp) },
-        )
-        GText(
-            "오늘 기록만 고치거나 지울 수 있어요",
-            Modifier.fillMaxWidth(),
-            style = GTheme.typography.lbl,
-            color = colors.muted,
-            textAlign = TextAlign.Center,
         )
     }
 }

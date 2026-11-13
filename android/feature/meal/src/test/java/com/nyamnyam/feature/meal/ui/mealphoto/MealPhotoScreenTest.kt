@@ -32,7 +32,8 @@ class MealPhotoScreenTest {
         }
 
         composeRule.onNodeWithText("꾸기가 음식을\n살펴보는 중이에요").assertExists()
-        composeRule.onNodeWithText("보통 몇 초면 끝나요. 사진은 이미 안전하게 보관했어요").assertExists()
+        // 기다리는 시간은 진행 막대로 드러내고 설명 문장은 두지 않는다
+        composeRule.onNodeWithText("보통 몇 초면", substring = true).assertDoesNotExist()
         // 서버가 진행률을 주지 않으므로 시간이 지나면 90%에서 멈춘다
         val progress =
             composeRule

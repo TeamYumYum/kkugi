@@ -468,6 +468,18 @@ class MealHomeScreenTest {
     }
 
     @Test
+    fun offlinePendingPhotoCardHasNoHintSentence() {
+        val pending = MealPendingPhotos(count = 1, takenAt = LocalTime.of(18, 40), mealType = "DINNER")
+        setScreen(MealHomeUiState(today = today, now = LocalTime.of(19, 0), isOffline = true, pendingPhotos = pending))
+
+        composeRule.onNodeWithText("보관 중인 사진 1장").assertExists()
+        composeRule.onNodeWithText("연결 대기").assertExists()
+        composeRule.onNodeWithText("저녁", substring = true).assertExists()
+        // 기다리는 상태는 `연결 대기` 표시로 드러내고 설명 문장은 두지 않는다
+        composeRule.onNodeWithText("연결되면", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun offlineWithoutLoadedDayShowsOnlyLabel() {
         setScreen(MealHomeUiState(today = today, failure = MealHomeFailure.NETWORK, isOffline = true))
 
