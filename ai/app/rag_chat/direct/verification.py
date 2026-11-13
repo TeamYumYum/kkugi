@@ -36,7 +36,8 @@ SYSTEM += """
 UNIT = {"g":("g",1),"그램":("g",1),"kg":("g",1000),"mg":("g",Fraction(1,1000)),
         "ml":("mL",1),"밀리리터":("mL",1),"l":("mL",1000),"리터":("mL",1000),
         **{s:(s,1) for s in ("개","알","조각","봉","장","컵","잔")}}
-MEASURE = re.compile(r"(\d+(?:\.\d+)?)\s*("+"|".join(sorted(UNIT,key=len,reverse=True))+r")(?![A-Za-z])",re.I)
+SOURCE_NUMBER = r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
+MEASURE = re.compile(r"(?<![0-9A-Za-z_.+−-])(?<!\d,)("+SOURCE_NUMBER+r")\s*("+"|".join(sorted(UNIT,key=len,reverse=True))+r")(?![A-Za-z])",re.I)
 
 
 def calculate(question, expression, unit):
@@ -47,43 +48,51 @@ def calculate(question, expression, unit):
         n, u = match.groups()
         if UNIT[u.lower()][0] != family:
             continue
-        # A source can explicitly describe several equal measurements using
-        # one quantity, e.g. "30g씩 두 번". Keep that stated multiplicity.
-        repeat = re.match(r'\s*(?:씩|을|를)\s*(?:총\s*)?(\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(?:번|회)',
-                          question[match.end():])
+        repeat = re.match(r'\s*(?:씩|을|를)\s*(?:총\s*)?(\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(?:번|회)', question[match.end():])
         count = 1
-        if repeat and not re.match(r'(?:에|으로|로)|\s*(?:나눠|나누|분할)',
-                                   question[match.end()+repeat.end():]):
+        if repeat and not re.match(r'(?:에|으로|로)|\s*(?:나눠|나누|분할)',question[match.end()+repeat.end():]):
             token = repeat[1]
             count = int(token) if token.isdecimal() else counts[token]
-        values[Fraction(n)*UNIT[u.lower()][1]/scale] += count
+        values[Fraction(n.replace(',',''))*UNIT[u.lower()][1]/scale] += count
     if family=="mL" and re.search(r"0\s*(?:으로|로)\s*(?:초기화|리셋)",question):
         values[Fraction(0)] += 1
+    return evaluate(expression, values, measured=True)
+
+
+def evaluate(expression, values, *, exact=False, measured=False):
     if len(expression)>180 or not re.fullmatch(r"[0-9.+*/()\s−-]+",expression):
         raise ValueError("unsupported arithmetic")
     tree = ast.parse(expression.replace("−","-"),mode="eval")
     def value(node):
         if isinstance(node,ast.Constant) and type(node.value) in (int,float):
             number = Fraction(str(node.value))
-            if values[number] <= 0:
+            if number not in values or measured and values[number] <= 0:
                 raise ValueError("ungrounded operand")
-            values[number] -= 1
+            if measured:
+                values[number] -= 1
             return number
         if isinstance(node,ast.BinOp):
             a,b = value(node.left),value(node.right)
             if isinstance(node.op,ast.Add):return a+b
             if isinstance(node.op,ast.Sub):return a-b
-            # Every leaf is a measured quantity in the output unit. Products
-            # and quotients therefore cannot retain that same dimension.
+            if not measured and isinstance(node.op,ast.Mult):return a*b
+            if not measured and isinstance(node.op,ast.Div):return a/b
         raise ValueError("unsupported expression")
     result = value(tree.body)
     if result<0:
         raise ValueError("negative intake")
+    if exact:
+        return result
     return str(result.numerator) if result.denominator==1 else format(float(result),".10g")
 
 
 def render(question, obj):
     if obj["status"]=="insufficient_evidence":
+        # A precise missing band may refine a question but never promote it.
+        if obj["unit"]:
+            _, need=clock_equation(question,obj["unit"],MEASURE,UNIT)
+            if need:
+                return {"status":"insufficient_evidence","text":need,"refs":obj["refs"]}
         need=gap_question(question)
         if need:
             return {"status":"insufficient_evidence","text":need,"refs":obj["refs"]}
@@ -98,8 +107,6 @@ def render(question, obj):
         timed,need=clock_equation(question,obj["unit"],MEASURE,UNIT)
         if need:
             return {"status":"insufficient_evidence","text":need,"refs":obj["refs"]}
-        # Time coverage alone does not prove that records refer to the same
-        # person, food or date. Never replace the model's selected observations.
     if obj["status"]=="answered":
         need = source_gap(question,obj["expression"],obj["unit"],MEASURE,UNIT)
         if need:

@@ -8,9 +8,9 @@ import pytest
 
 from app.rag_chat import pipeline
 from app.rag_chat.errors import ChatFailure
-from app.rag_chat.proof import citation
+from legacy_rag.proof import citation
 from app.services.claude_service import call_claude
-from app.rag_chat.retrieval import get_index
+from legacy_rag.retrieval import get_index
 from app.routers.chat import ChatStream
 from app.server_config import load_settings
 from app.services.openai_service import MODEL
@@ -94,30 +94,13 @@ def test_invalid_source_interval():
         citation(replace(e,start=e.start+1),e.text,idx)
 
 
-def test_personal_lookup_never_calls_model(monkeypatch):
-    from fastapi.testclient import TestClient
-    from app.main import app
-    def forbidden(*args,**kwargs): pytest.fail('personal lookup reached provider')
-    monkeypatch.setattr(pipeline.claude_service,'call_claude',forbidden)
-    r=TestClient(app).post('/ai/chat',json={'question':'내 계정에 저장된 식사 기록을 보여 주세요.'},
-                          headers={'X-Request-Id':MID,'X-Request-Timeout-Ms':'3000'})
-    assert r.status_code==200 and '"status":"out_of_scope"' in r.text
-
-
-def test_prompt_stays_frozen_and_manifest_must_be_complete(monkeypatch):
+def test_runtime_manifest_must_be_complete(monkeypatch):
     from pathlib import Path
-    from app.rag_chat.request import instructions
-    idx=get_index()
-    prompt=instructions()
-    read=Path.read_text
-    monkeypatch.setattr(Path,'read_text',lambda p,*a,**kw:'changed' if p.name=='instructions.txt' else read(p,*a,**kw))
-    q='식사 일기에 무엇을 기록하나요?'
-    assert idx.route(q,idx.retrieve(q))[2]['instructions']==prompt
+    from app.rag_chat.direct.integrity import pipeline_version
     read_bytes=Path.read_bytes
     monkeypatch.setattr(Path,'read_bytes',lambda p:b'{}' if p.name=='manifest.json' else read_bytes(p))
-    get_index.cache_clear()
     with pytest.raises(ChatFailure) as error:
-        get_index()
+        pipeline_version()
     assert error.value.code=='RAG_NOT_READY'
 
 
@@ -130,13 +113,3 @@ def test_openapi_matches_http_boundary():
     responses=schema['paths']['/ai/chat']['post']['responses']
     assert set(responses['200']['content'])=={'text/event-stream'}
     assert all(set(r['content'])=={'application/json'} for code,r in responses.items() if code!='200')
-
-
-def test_unknown_proof_rule_uses_no_provider(monkeypatch):
-    from fastapi.testclient import TestClient
-    from app.main import app
-    def forbidden(*args,**kwargs): pytest.fail('unverifiable intent reached provider')
-    monkeypatch.setattr(pipeline.claude_service,'call_claude',forbidden)
-    r=TestClient(app).post('/ai/chat',json={'question':'영양표의 글씨 크기와 제품 가격의 관계를 알려 주세요.'},
-                          headers={'X-Request-Id':MID,'X-Request-Timeout-Ms':'3000'})
-    assert r.status_code==200 and '"status":"insufficient_evidence"' in r.text and 'event: claim' not in r.text

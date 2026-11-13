@@ -93,7 +93,7 @@ def clock_equation(question, unit, measure, units):
             dim,factor=units[match[2].lower()]
             if dim!=family:
                 continue
-            value=Fraction(match[1])*factor/scale
+            value=Fraction(match[1].replace(',',''))*factor/scale
             left=amounts[i-1].end() if i else 0
             right=amounts[i+1].start() if i+1<len(amounts) else len(sentence)
             context=sentence[left:right]
@@ -199,14 +199,14 @@ def bridge_equation(question, expression, unit, measure, units):
             for i,m in enumerate(amounts):
                 left=sentence[amounts[i-1].end() if i else 0:m.start()]
                 closing=bool(re.search(r"종료|끝|귀가|마감|폐관",left))
-                stocks.append((Fraction(m[1])*units[m[2].lower()][1]/scale,closing))
+                stocks.append((Fraction(m[1].replace(',',''))*units[m[2].lower()][1]/scale,closing))
             continue
         if len(amounts)!=1 or not INTAKE.search(sentence) or not ACTUAL.search(sentence):
             continue
         if PLAN.search(sentence) or UNKNOWN.search(sentence):
             continue
         m=amounts[0]
-        value=Fraction(m[1])*units[m[2].lower()][1]/scale
+        value=Fraction(m[1].replace(',',''))*units[m[2].lower()][1]/scale
         if re.search(r"사이|공백|중복|공통|겹친|마지막\s*\d+\s*분|도착부터.{0,50}(?:계측|측정)",sentence):
             bridges.append((value,-1 if re.search(r"중복|공통|겹친",sentence) else 1))
         else:

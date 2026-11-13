@@ -5,7 +5,7 @@ from app.services.rag_evidence import evidence_from_chunk
 
 def reference_setup():
     root=Path(__file__).resolve().parents[1]
-    artifact=json.loads((root/'app/rag_chat/corpus.json').read_bytes())
+    artifact=json.loads((root/'tests/legacy_rag/corpus.json').read_bytes())
     fixture=json.loads((root/'tests/fixtures/rag_reference_cases.json').read_bytes())
     artifact['cases']=fixture['cases']
     materials=dict(confirmation=dict(cases=fixture['confirmation']),scope_policy=dict(reply=dict(clarification=fixture['scope_reply'])))

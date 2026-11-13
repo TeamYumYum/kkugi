@@ -16,6 +16,34 @@ INDEX_HASH = '4320d3fd47e8489b4e2a79759961d9924036aa5386095e7f27b627b2a876ec45'
 _load_lock = Lock()
 
 
+def documents_from_chunks(chunks):
+    """Reconstruct the pinned original so an excerpt cannot start mid-sentence."""
+    grouped = {}
+    for chunk in chunks:
+        grouped.setdefault(chunk['doc_id'], []).append(chunk)
+    documents = {}
+    for doc_id, items in grouped.items():
+        length = items[0]['document_length']
+        if type(length) is not int or not 1 <= length <= 100000:
+            raise ValueError('document length')
+        text = [None] * length
+        for item in items:
+            if (item['document_length'] != length or item['document_hash'] != items[0]['document_hash'] or
+                    not 0 <= item['start'] < item['end'] <= length):
+                raise ValueError('document identity')
+            for i, char in enumerate(item['text'], item['start']):
+                if text[i] is not None and text[i] != char:
+                    raise ValueError('overlapping chunk mismatch')
+                text[i] = char
+        if any(char is None for char in text):
+            raise ValueError('incomplete source')
+        document = ''.join(text)
+        if hashlib.sha256(document.encode()).hexdigest() != items[0]['document_hash']:
+            raise ValueError('document hash')
+        documents[doc_id] = document
+    return documents
+
+
 class EmbeddingIndex:
     def __init__(self, directory):
         import onnxruntime as ort
@@ -54,6 +82,7 @@ class EmbeddingIndex:
                     type(c.get('start')) is not int or type(c.get('end')) is not int or
                     not 0 <= c['start'] < c['end'] or c['end']-c['start'] != len(c['text'])):
                 raise ValueError('chunk metadata')
+        self.documents = documents_from_chunks(self.chunks)
         self.version = 'e5-' + hashlib.sha256(raw).hexdigest()[:24]
         self.encode('준비 확인')
 
@@ -84,7 +113,7 @@ class EmbeddingIndex:
         scores = self.vectors @ self.encode(question)
         order = sorted(range(len(self.chunks)), key=lambda i:
                        (-float(scores[i]), self.chunks[i]['doc_id'], self.chunks[i]['start']))
-        return [self.chunks[i] for i in order[:5]]
+        return [dict(self.chunks[i], document_text=self.documents[self.chunks[i]['doc_id']]) for i in order[:5]]
 
 
 @lru_cache(maxsize=2)

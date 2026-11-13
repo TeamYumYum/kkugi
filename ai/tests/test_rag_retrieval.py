@@ -3,11 +3,11 @@ from pathlib import Path
 import pytest
 
 from app.rag_chat.errors import ChatFailure
-from app.rag_chat.retrieval import get_index
+from legacy_rag.retrieval import get_index
 
 def test_search_is_read_only_and_returns_authentic_source_versions():
     get_index.cache_clear()
-    directory=Path(__file__).resolve().parents[1]/'app/rag_chat'
+    directory=Path(__file__).resolve().parent/'legacy_rag'
     before={name:(directory/name).read_bytes() for name in ['corpus.json','manifest.json','instructions.txt']}
     index=get_index();hits=index.retrieve('한 용기가 항상 한 제공량인가요?')
     assert hits and len(hits)<=5

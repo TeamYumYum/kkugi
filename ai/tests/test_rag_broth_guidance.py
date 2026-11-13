@@ -6,9 +6,9 @@ from app.services.rag_evidence import evidence_from_chunk
 import json
 from pathlib import Path
 def load_reference():
-    return json.loads((Path(__file__).resolve().parents[1]/'app/rag_chat/corpus.json').read_bytes())
-from app.rag_chat.broth_guidance import BrothGuidanceCatalog
-from app.rag_chat.fact_catalog import FactCatalog
+    return json.loads((Path(__file__).resolve().parent/'legacy_rag/corpus.json').read_bytes())
+from legacy_rag.broth_guidance import BrothGuidanceCatalog
+from legacy_rag.fact_catalog import FactCatalog
 
 
 @pytest.fixture(scope='module')

@@ -15,22 +15,14 @@ from app.rag_chat.direct import engine, embedding
 from app.rag_chat.direct.verification import MODEL
 from app.services import claude_service
 
-HITS = [dict(id=str(i), doc_id='D21', title='실제 섭취량', source_url='https://example.org/source',
-             version='v1', text='표시된 양과 실제 섭취량은 다를 수 있다.') for i in range(5)]
-QUESTION='간식 전체를 실제 먹은 양을 직접 실측하니 30g이다. 전체 실제 섭취량은?'
-OBJ=dict(target='전체', basis=['직접 실측 30g'], missing=[], status='answered',
-         expression='30', unit='g', need='', refs=[1])
+from unified_helpers import HITS, QUESTION, OBJ, root, completion, consume, packet, chunk
+from app.rag_chat.direct.response import calculation as validate_calculation
 
 
 def live(monkeypatch):
     monkeypatch.setenv('CLAUDE_MOCK','false')
     monkeypatch.setenv('LLM_PROVIDER','openai')
     monkeypatch.setenv('OPENAI_API_KEY','test-placeholder')
-
-
-def completion(obj=OBJ, **overrides):
-    return dict(model=MODEL, choices=[dict(message=dict(content=json.dumps(obj,ensure_ascii=False)),
-                                         finish_reason='stop')], **overrides)
 
 
 def post(question=QUESTION, budget=120000):
@@ -53,7 +45,7 @@ def test_actual_route_embeds_and_generates_exactly_once(monkeypatch):
         payload=json.loads(request.content)
         assert payload['model']==MODEL and payload['max_completion_tokens']==650
         assert json.loads(payload['messages'][1]['content'])['question']==QUESTION
-        return httpx.Response(200,json=completion())
+        return httpx.Response(200,content=completion(),headers={'content-type':'text/event-stream'})
     async def gateway(*args,**kwargs):
         return await original(*args,**kwargs,transport=httpx.MockTransport(respond))
     monkeypatch.setattr(claude_service,'call_claude',gateway)
@@ -70,7 +62,7 @@ def test_actual_route_embeds_and_generates_exactly_once(monkeypatch):
     {**OBJ,'basis':'bad'}, {**OBJ,'unit':'mL'}, {**OBJ,'refs':[]}])
 def test_ungrounded_or_inconsistent_outputs_blocked(bad):
     with pytest.raises((ValueError,KeyError)):
-        engine.validate(QUESTION,bad,HITS)
+        validate_calculation(QUESTION,bad,HITS)
 
 
 def test_missing_assets_and_retired_key_never_enable_local_generation(monkeypatch):
@@ -85,7 +77,6 @@ def test_mock_never_loads_embedding_or_calls_provider(monkeypatch):
     def fail(*args,**kwargs):
         pytest.fail('mock called a live component')
     monkeypatch.setattr(engine,'get_embedding_index',fail)
-    monkeypatch.setattr(claude_service,'call_claude',fail)
     assert post().status_code==200
 
 
@@ -96,23 +87,27 @@ def test_provider_failure_is_single_call_and_sanitized(monkeypatch):
         calls.append(request.url.path)
         return httpx.Response(429,json={'error':'private provider diagnostics'})
     with pytest.raises(ChatFailure) as error:
-        asyncio.run(claude_service.call_claude('',verified_chat_request=engine.request(QUESTION,HITS),
-            transport=httpx.MockTransport(respond)))
+        asyncio.run(consume(claude_service.call_claude('',verified_chat_request=engine.request(QUESTION,HITS),
+            transport=httpx.MockTransport(respond))))
     assert error.value.code=='GENERATION_FAILED' and calls==['/v1/chat/completions']
     assert 'private' not in error.value.message
 
 
-@pytest.mark.parametrize('mutate',[
-    lambda b:b.update(model='another-model'),
-    lambda b:b['choices'][0].update(finish_reason='length'),
-    lambda b:b['choices'][0]['message'].update(refusal='refused')])
-def test_wrong_model_truncated_or_refused_completion_rejected(monkeypatch,mutate):
+@pytest.mark.parametrize('fault',['model','truncated','refusal','missing_done','extra_after_done'])
+def test_wrong_model_truncated_or_refused_completion_rejected(monkeypatch,fault):
     live(monkeypatch)
-    body=completion()
-    mutate(body)
+    body=chunk(json.dumps(root(calculation=OBJ),ensure_ascii=False))
+    finish=chunk(reason='stop')
+    if fault=='model': body['model']='another-model'
+    if fault=='truncated': finish['choices'][0]['finish_reason']='length'
+    if fault=='refusal': body['choices'][0]['delta']['refusal']='refused'
+    data=packet(body)+packet(finish)
+    if fault!='missing_done': data+=packet('[DONE]')
+    if fault=='extra_after_done': data+=packet(chunk('extra'))
     with pytest.raises(ChatFailure):
-        asyncio.run(claude_service.call_claude('',verified_chat_request=engine.request(QUESTION,HITS),
-            transport=httpx.MockTransport(lambda _:httpx.Response(200,json=body))))
+        asyncio.run(consume(claude_service.call_claude('',verified_chat_request=engine.request(QUESTION,HITS),
+            transport=httpx.MockTransport(lambda _:httpx.Response(200,content=data,
+                headers={'content-type':'text/event-stream'})))))
 
 
 def test_deadline_cancels_pending_single_generation(monkeypatch):
@@ -159,8 +154,8 @@ def test_cancellation_reaches_pending_provider_transport(monkeypatch):
                 await asyncio.sleep(5)
             finally:
                 closed.set()
-        task=asyncio.create_task(claude_service.call_claude('',
-            verified_chat_request=engine.request(QUESTION,HITS),transport=httpx.MockTransport(respond)))
+        task=asyncio.create_task(consume(claude_service.call_claude('',
+            verified_chat_request=engine.request(QUESTION,HITS),transport=httpx.MockTransport(respond))))
         await asyncio.wait_for(entered.wait(),1)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):

@@ -10,7 +10,7 @@ import re
 from dataclasses import replace
 from app.services.rag_evidence import digest, text_hash
 from app.services.rag_output import _text
-from .errors import ChatFailure
+from app.rag_chat.errors import ChatFailure
 
 
 @dataclass(frozen=True)

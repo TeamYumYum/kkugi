@@ -91,9 +91,9 @@ cd ai && python -c "import json; from app.main import app; json.dump(app.openapi
 
 ### 영양 채팅
 
-`POST /ai/chat`은 기존 Spring 내부 SSE 계약을 유지한다. 섭취량 계산은 질문 E5 임베딩 → 상위 5개 자료 검색 → 외부 생성 1회 → 관측·수식 검증 → claim/done으로 처리한다. 생성은 `claude_service.call_claude`를 통한다. 별도 풀이·초안 재검토·재시도·로컬 생성은 없다. 기존 검토된 영양 안내와 범위·입력 부족 경로는 유지한다.
+`POST /ai/chat`은 기존 Spring 내부 SSE 계약을 유지한다. 모든 유효 실호출은 질문 E5 임베딩 → 상위 5개 자료 검색 → 외부 스트리밍 생성 1회 → 근거·관측·수식 검증 → claim/done으로 처리한다. 생성은 `claude_service.call_claude`를 통한다. 별도 풀이·초안 재검토·재시도·로컬 생성은 없다. 일반 영양 안내·범위 밖 안내·입력 부족 재질문도 같은 검색과 생성에서 판단한다. 질문별 정규식 분류, BM25 선행 검색, 고정 답변 선택은 서비스에서 제거했다.
 
-기본 `CLAUDE_MOCK=true`에서는 외부 호출과 E5 로딩을 하지 않는다. 실제 섭취량 생성은 `CLAUDE_MOCK=false`, `LLM_PROVIDER=openai`, `OPENAI_API_KEY`, 공식 OpenAI 주소가 필요하다. 이 경로는 검증한 `gpt-5.4-2026-03-05`, reasoning none, 출력 650토큰으로 고정한다. `OPENAI_MODEL`은 다른 기능의 설정이며 이 고정 모델을 바꾸지 않는다.
+기본 `CLAUDE_MOCK=true`에서는 외부 호출과 E5 로딩을 하지 않는다. 실제 영양 채팅은 `CLAUDE_MOCK=false`, `LLM_PROVIDER=openai`, `OPENAI_API_KEY`, 공식 OpenAI 주소가 필요하다. 이 경로는 검증한 `gpt-5.4-2026-03-05`, reasoning none, 출력 650토큰으로 고정한다. `OPENAI_MODEL`은 다른 기능의 설정이며 이 고정 모델을 바꾸지 않는다.
 
 E5는 텍스트를 벡터로 바꾸는 모델이며 답변을 생성하지 않는다. CPU ONNX Runtime과 tokenizers만 사용한다. Torch·Transformers·llama.cpp는 서비스 의존성이 아니다. 오프라인 환경에서 다음과 같이 모델을 변환한 뒤 `MODEL_CACHE_DIR/rag-chat`에 encoder.onnx, tokenizer.json, chunks.json, vectors.npy, manifest.json을 배치한다. 원본은 intfloat/multilingual-e5-small, revision 614241f622f53c4eeff9890bdc4f31cfecc418b3과 검증된 SO/e5 인덱스다. 파일은 Git에 커밋하지 않는다.
 
@@ -105,4 +105,11 @@ python ml/rag/export_service_embedding.py --model <E5-original> --index <SO-e5-i
 
 2026-11-12 사용자의 지시에 따라 기존 로컬 생성 버전을 폐기했다. `S5_LOCAL_MODEL_KEY`는 읽지 않으며 127.0.0.1:18957로 요청하지 않는다. 코드와 전용 테스트는 원본 해시와 함께 Git 제외 `plans/retired/s5-local-20261112`에 보존한다. 과거 실험 기록은 이력이며 현재 서비스 성능을 나타내지 않는다. 새 연결 결과는 `docs/ml/rag-s5-embedding-service-2026-11-12.md`에 기록한다.
 
-시간 구간이 일치하더라도 음식·주체의 일치를 증명하지 못하므로, 구간 검산 결과로 부족 응답을 확정하거나 모델이 선택한 식을 덮어쓰지 않는다. 최종 확정 답변에도 인용이 필요하다. 같은 단위의 측정량은 덧셈·뺄셈만 허용하며, 원문에 없는 반복 사용은 거부한다. `30g씩 두 번`처럼 수량에 직접 연결된 명시적 반복 횟수는 반영한다. 2026-11-13 독립 리뷰 반영 후에는 mock 회귀와 과거 수식 재생을 수행했으며, 기존 실호출 품질·지연 수치를 새 버전의 평가 결과로 재사용하지 않는다.
+
+일반 안내는 검색 자료의 완결된 문장을 발췌하고 실제 인용과 대조한다. 계산은 원문의 수치가 등장하는지뿐 아니라 관측의 주체·시작/종료 역할에서 독립적으로 구성한 식과 결과가 맞는지 확인한다. 증명할 수 없는 수치나 변조된 인용은 `ANSWER_VALIDATION_FAILED`로 차단하며 다시 생성하지 않는다. 입력 부족과 범위 밖 응답은 claim 없이 clarification과 done을 반환한다. 재질문에는 검증되지 않은 제품 수치나 수치 예시를 싣지 않는다.
+
+독립된 안내 claim은 완성·검증되는 즉시 전달한다. 계산 claim은 필요한 관측 검산이 끝나야 전달하며, 공급자의 정상 종료와 EOF 검증 전에는 done을 보내지 않는다. 일부 claim 이후 실패는 error 또는 비정상 종료로 처리한다. 기본 mock은 실제 E5나 외부 API를 사용하지 않고 동일 엔진의 대역으로 명시적인 모의 부족 응답을 반환한다.
+
+기존 규칙 코드와 고정 S4 자료는 과거 검증을 재현하기 위해 `ai/tests/legacy_rag/`로 이동했다. 서비스가 이 테스트 패키지를 import하지 않는다. 실제 E5 모델과 인덱스의 배치 경로·해시는 기존과 같다. 일반 영양 정보의 의미적 적합성과 범위 판정은 단일 생성의 품질이며, 출처 식별자 일치만으로 모든 자유 서술의 타당성이 보장된다고 해석하지 않는다.
+
+검산은 원문 측정값의 사용 횟수를 확인하며, 시간 구간만으로 다른 사람이나 식품의 측정값을 합치지 않는다. 최종 계산 답변에도 인용이 있어야 한다. 모든 질문을 통합한 후속 구현과 평가는 [2026-11-13 기록](../docs/ml/rag-unified-embedding-2026-11-13.md)에 남긴다.
