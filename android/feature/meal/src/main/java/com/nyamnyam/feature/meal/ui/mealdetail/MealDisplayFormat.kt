@@ -1,6 +1,5 @@
 package com.nyamnyam.feature.meal.ui.mealdetail
 
-import com.nyamnyam.feature.meal.ui.mealentry.portionOf
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DecimalFormat
@@ -48,18 +47,5 @@ internal fun formatKcal(kcal: BigDecimal): String = DecimalFormat("#,##0").forma
 /** 영양소 그램 숫자. 소수 한 자리까지, 끝의 0은 지운다. `148`, `84.5` */
 internal fun formatGrams(grams: BigDecimal): String = grams.setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
 
-/**
- * 인분 표기. M4 인분 칩이 저장하는 g과 같은 규칙([portionOf])을 쓴다. 기준 중량 [baseGrams]의 ½·1·1½·2배(홀수 기준은 반올림한 g)와
- * 같을 때만 `½인분`, `1인분`, `1½인분`, `2인분`이고, 그 밖이거나 기준 중량이 없으면 null이다.
- * 확인·수정 화면과 상세가 같은 식사를 같은 인분으로 보이게 하려는 것이다.
- */
-internal fun portionLabel(
-    grams: Int,
-    baseGrams: Int?,
-): String? = portionOf(grams, baseGrams)?.label
-
-/** 양 표기. 인분을 쓸 수 있으면 `1인분 · 400g`, 아니면 `400g` */
-internal fun amountLabel(
-    grams: Int,
-    baseGrams: Int?,
-): String = portionLabel(grams, baseGrams)?.let { "$it · ${grams}g" } ?: "${grams}g"
+/** 양 표기. 인분은 쓰지 않고 그램만 쓴다(Q-MEAL-03). `400g` */
+internal fun amountLabel(grams: Int): String = "${grams}g"

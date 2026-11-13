@@ -85,7 +85,7 @@ class MealPhotoConfirmScreenTest {
 
         composeRule.onNodeWithText("사진에서 찾은 음식").assertExists()
         composeRule.onNodeWithText("공깃밥이 맞나요?").assertExists()
-        composeRule.onNodeWithText("1인분 · 210g").assertExists()
+        composeRule.onNodeWithText("210g").assertExists()
         composeRule.onNodeWithText("저장하기").performClick()
         composeRule.waitForIdle()
 

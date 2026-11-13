@@ -290,21 +290,18 @@ private fun ItemsCard(detail: MealDetail) {
         detail.items.forEach { food ->
             item {
                 GText(food.name, Modifier.weight(1f))
-                itemAmount(food, detail)?.let { GText(it, color = muted) }
+                itemAmount(food)?.let { GText(it, color = muted) }
             }
         }
         item { GText(source, style = sourceStyle, color = muted) }
     }
 }
 
-/** 음식 행 오른쪽. 영양 정보가 없으면 `영양 정보 없음`, 아니면 인분 규칙으로 쓴 양이다 */
-internal fun itemAmount(
-    item: MealDetailItem,
-    detail: MealDetail,
-): String? {
+/** 음식 행 오른쪽. 영양 정보가 없으면 `영양 정보 없음`, 아니면 그램이다 */
+internal fun itemAmount(item: MealDetailItem): String? {
     if (item.nutrition == null) return "영양 정보 없음"
     val grams = item.grams ?: return null
-    return amountLabel(grams, baseGrams(item, detail))
+    return amountLabel(grams)
 }
 
 /** 이 음식이 온 인식 후보의 양. 후보에서 오지 않았거나 후보에 양이 없으면 null이다 */
@@ -322,22 +319,19 @@ private fun baseGrams(
 
 /**
  * 출처 행. 사진이 있고 인식에 성공했으면 `사진 인식으로 기록`, 인식에 실패했으면 `사진으로 기록`, 사진이 없으면 `직접 기록`.
- * 음식을 고쳤으면(`corrected`) ` · 음식을 고침`, 아니고 후보와 양이 다른 음식이 있으면 ` · 양을 1인분으로 고침`
- * (그 음식이 하나이고 인분 규칙으로 쓸 수 있을 때) 또는 ` · 양을 고침`을 붙인다.
+ * 음식을 고쳤으면(`corrected`) ` · 음식을 고침`, 아니고 후보와 양이 다른 음식이 있으면 ` · 양을 고침`을 붙인다.
  */
 internal fun recordSource(detail: MealDetail): String {
     val photo = detail.photo ?: return "직접 기록"
     val base = if (photo.status == RecognitionStatus.RECOGNIZED) "사진 인식으로 기록" else "사진으로 기록"
     if (photo.corrected == true) return "$base · 음식을 고침"
     val changed =
-        detail.items.mapNotNull { item ->
-            val grams = item.grams ?: return@mapNotNull null
-            val candidateGrams = baseGrams(item, detail) ?: return@mapNotNull null
-            if (grams != candidateGrams) grams to candidateGrams else null
+        detail.items.any { item ->
+            val grams = item.grams ?: return@any false
+            val candidateGrams = baseGrams(item, detail) ?: return@any false
+            grams != candidateGrams
         }
-    if (changed.isEmpty()) return base
-    val portion = changed.singleOrNull()?.let { (grams, baseGrams) -> portionLabel(grams, baseGrams) }
-    return if (portion != null) "$base · 양을 ${portion}으로 고침" else "$base · 양을 고침"
+    return if (changed) "$base · 양을 고침" else base
 }
 
 /** `.bd` 위 여백 6 */

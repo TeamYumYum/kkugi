@@ -75,7 +75,7 @@ class MealEditScreenTest {
         composeRule.onNodeWithText("기록한 음식").assertExists()
         composeRule.onNodeWithText("쌀밥과 집 반찬이 맞나요?").assertExists()
         composeRule.onNodeWithText("점심 · 오후 12:30").assertExists()
-        composeRule.onNodeWithText("1인분 · 210g").assertExists()
+        composeRule.onNodeWithText("210g").assertExists()
         composeRule.onNodeWithText("영양 정보 없음").assertExists()
         composeRule.onNodeWithText("탄수화물 59g · 단백질 5g · 지방 1g. 저장하면 오늘 목표까지 577kcal 남아요.").assertExists()
         // 사진이 없는 식사는 사진 영역이 없다
@@ -83,7 +83,7 @@ class MealEditScreenTest {
         composeRule.onNodeWithText("저장하기").assertIsNotEnabled()
 
         state = editing.copy(items = listOf(rice.copy(gramsInput = "105"), side))
-        composeRule.onNodeWithText("½인분 · 105g").assertExists()
+        composeRule.onNodeWithText("105g").assertExists()
         composeRule.onNodeWithText("저장하기").assertIsEnabled().performClick()
         composeRule.onNodeWithText("다른 음식 찾기").performClick()
         assertEquals(listOf("save", "find"), calls)

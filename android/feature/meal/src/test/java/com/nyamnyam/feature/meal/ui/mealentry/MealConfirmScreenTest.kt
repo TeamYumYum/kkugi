@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -80,7 +81,13 @@ class MealConfirmScreenTest {
         composeRule.onNodeWithText("사진에서 찾은 음식").assertExists()
         composeRule.onNodeWithText("쌀밥과 돼지고기김치찌개가 맞나요?").assertExists()
         composeRule.onNodeWithText("점심 · 오후 12:30").assertExists()
-        composeRule.onNodeWithText("1인분 · 210g").assertExists()
+        composeRule.onNodeWithText("210g").assertExists()
+        // 목록 위 범례와 음식마다 탄단지 막대가 있고, 인분은 쓰지 않는다(T13)
+        composeRule.onNodeWithText("탄수화물").assertExists()
+        composeRule.onNodeWithText("단백질").assertExists()
+        composeRule.onNodeWithText("지방").assertExists()
+        composeRule.onAllNodesWithTag(MEAL_MACRO_BAR_TAG, useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onNodeWithText("1인분", substring = true).assertDoesNotExist()
         composeRule.onAllNodesWithText("273kcal").assertCountEquals(2)
         composeRule.onNodeWithText("영양 정보 없음").assertExists()
         composeRule.onNodeWithText("합계").assertExists()

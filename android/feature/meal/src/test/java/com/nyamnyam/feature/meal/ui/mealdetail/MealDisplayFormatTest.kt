@@ -1,13 +1,12 @@
 package com.nyamnyam.feature.meal.ui.mealdetail
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** 식사 화면 공통 표기 규칙(시각, 날짜, 식사 이름, 칼로리, 인분) */
+/** 식사 화면 공통 표기 규칙(시각, 날짜, 식사 이름, 칼로리, 양) */
 class MealDisplayFormatTest {
     @Test
     fun clockIsTwelveHour() {
@@ -38,23 +37,10 @@ class MealDisplayFormatTest {
         assertEquals("84.5", formatGrams(BigDecimal("84.5")))
     }
 
+    /** 양은 인분 없이 그램만 쓴다(Q-MEAL-03) */
     @Test
-    fun portionOnlyForExactRatios() {
-        assertEquals("½인분", portionLabel(200, 400))
-        assertEquals("1인분", portionLabel(400, 400))
-        assertEquals("1½인분", portionLabel(600, 400))
-        assertEquals("2인분", portionLabel(800, 400))
-        assertNull(portionLabel(500, 400))
-        assertNull(portionLabel(400, null))
-        assertEquals("1인분 · 400g", amountLabel(400, 400))
-        assertEquals("400g", amountLabel(400, null))
-    }
-
-    /** 리뷰 F4: 상세도 M4 칩이 저장한 반올림 g을 같은 인분으로 읽는다(기준 175g의 ½인분 = 88g) */
-    @Test
-    fun detailReadsRoundedPortionLikeConfirm() {
-        assertEquals("½인분", portionLabel(88, 175))
-        assertEquals("½인분 · 88g", amountLabel(88, 175))
-        assertEquals("1½인분", portionLabel(263, 175))
+    fun amountIsGramsOnly() {
+        assertEquals("400g", amountLabel(400))
+        assertEquals("88g", amountLabel(88))
     }
 }

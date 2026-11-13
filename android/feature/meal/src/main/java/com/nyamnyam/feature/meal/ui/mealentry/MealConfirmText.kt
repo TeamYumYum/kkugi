@@ -61,15 +61,8 @@ internal fun portionOf(
     return MealPortion.entries.firstOrNull { it.grams(baseGrams) == grams }
 }
 
-/** 음식 행 아래 줄. `1인분 · 400g`, 기준 중량이 없거나 맞는 인분이 없으면 `400g`, 양이 없으면 null */
-internal fun foodAmountText(
-    grams: Int?,
-    baseGrams: Int?,
-): String? {
-    if (grams == null) return null
-    val portion = portionOf(grams, baseGrams) ?: return "${grams}g"
-    return "${portion.label} · ${grams}g"
-}
+/** 음식 행의 그램 칸. 인분은 쓰지 않는다(Q-MEAL-03). `400g`, 양이 없으면 null */
+internal fun foodAmountText(grams: Int?): String? = grams?.let { "${it}g" }
 
 /** 천 단위 쉼표를 붙인 정수. 소수는 반올림한다. 예: 1850 → `1,850` */
 internal fun formatNumber(value: BigDecimal): String = String.format(Locale.US, "%,d", value.setScale(0, RoundingMode.HALF_UP).toLong())

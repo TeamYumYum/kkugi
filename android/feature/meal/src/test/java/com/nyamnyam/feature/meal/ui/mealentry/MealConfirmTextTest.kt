@@ -16,7 +16,6 @@ class MealConfirmTextTest {
         assertEquals(88, MealPortion.HALF.grams(175))
         assertEquals(263, MealPortion.ONE_AND_HALF.grams(175))
         assertEquals(MealPortion.HALF, portionOf(88, 175))
-        assertEquals("½인분 · 88g", foodAmountText(88, 175))
         assertNull(portionOf(87, 175))
     }
 
@@ -62,14 +61,12 @@ class MealConfirmTextTest {
     }
 
     @Test
-    fun portionOnlyForExactMultiplesOfBaseGrams() {
-        assertEquals("½인분 · 200g", foodAmountText(200, 400))
-        assertEquals("1인분 · 400g", foodAmountText(400, 400))
-        assertEquals("1½인분 · 600g", foodAmountText(600, 400))
-        assertEquals("2인분 · 800g", foodAmountText(800, 400))
-        assertEquals("410g", foodAmountText(410, 400))
-        assertEquals("기준 중량이 없으면 g만 쓴다", "400g", foodAmountText(400, null))
-        assertNull(foodAmountText(null, 400))
+    fun foodAmountIsGramsOnlyAndPortionChipsStillMatch() {
+        // 음식 행의 그램 칸은 인분 없이 그램만 쓴다(Q-MEAL-03)
+        assertEquals("400g", foodAmountText(400))
+        assertEquals("410g", foodAmountText(410))
+        assertNull(foodAmountText(null))
+        // 양 고치기 시트의 인분 칩은 시트 작업 전까지 남아 있다
         assertEquals(MealPortion.ONE_AND_HALF, portionOf(315, 210))
         assertEquals(105, MealPortion.HALF.grams(210))
     }
