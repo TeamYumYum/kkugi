@@ -8,6 +8,7 @@ import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.WorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.model.RecordType
+import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.SessionPosition
 import com.nyamnyam.feature.workout.data.model.SetStatus
 import com.nyamnyam.feature.workout.data.model.SetValues
@@ -31,6 +32,7 @@ import com.nyamnyam.feature.workout.data.model.toSession
 import com.nyamnyam.feature.workout.data.model.uncompleteSet
 import com.nyamnyam.feature.workout.data.model.unskipExercise
 import com.nyamnyam.feature.workout.data.model.validEndTime
+import com.nyamnyam.feature.workout.data.model.validWeight
 import com.nyamnyam.feature.workout.data.rest.RestAlarmScheduler
 import com.nyamnyam.feature.workout.data.upload.WorkoutUploadScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -215,7 +217,7 @@ class WorkoutSessionViewModel internal constructor(
             it.copy(
                 isLoading = false,
                 session = visible,
-                input = inputFor(visible),
+                input = initialInput(visible, it.previous),
                 notice = notice,
                 restEnded = ended?.endsAt?.takeIf { visible.hasPendingPosition() },
             )
@@ -251,7 +253,8 @@ class WorkoutSessionViewModel internal constructor(
     fun onCatalogRetry() = checkCatalog()
 
     /**
-     * 아직 조회하지 않은 종목의 이전 기록을 읽는다(D30, 플랜 S15P31E101-326 결정 7). 표시만 하며 목표와 입력은 바꾸지 않는다.
+     * 아직 조회하지 않은 종목의 이전 기록을 읽는다(D30, 플랜 S15P31E101-326 결정 7). 목표는 바꾸지 않는다(D51).
+     * 회원이 아직 휠을 건드리지 않았으면(입력이 지난 기록 없이 정한 처음 값 그대로면) 입력을 지난 기록으로 다시 채운다(S15P31E101-676 결정 2).
      * 실패하면 그 종목은 조회 전으로 남아 줄을 그리지 않는다. 운동 진행을 막지 않으므로 안내하지 않는다
      */
     private fun loadPrevious(session: WorkoutSession) {
@@ -269,10 +272,13 @@ class WorkoutSessionViewModel internal constructor(
                 }
             _uiState.update {
                 // 조회를 시작한 세션이 아직 화면의 세션일 때만 반영한다. 회원은 Repository가 반환 직전에 확인했다(-379 리뷰 F1)
-                if (it.session?.clientId != session.clientId) return@update it
+                val shown = it.session?.takeIf { current -> current.clientId == session.clientId } ?: return@update it
+                val previous = it.previous + missing.associateWith { id -> found.exercises[id] }
+                val untouched = it.input == initialInput(shown, it.previous)
                 // 출처는 종목마다 둔다. 다른 종목의 서버 실패가 서버에서 읽은 종목의 문구를 바꾸지 않는다(-379 리뷰 F2)
                 it.copy(
-                    previous = it.previous + missing.associateWith { id -> found.exercises[id] },
+                    previous = previous,
+                    input = if (untouched) initialInput(shown, previous) else it.input,
                     previousPhoneOnlyIds =
                         if (found.serverChecked) it.previousPhoneOnlyIds - missing else it.previousPhoneOnlyIds + missing,
                 )
@@ -302,8 +308,22 @@ class WorkoutSessionViewModel internal constructor(
         val state = _uiState.value
         val session = state.session ?: return
         if (state.position != position || !state.canComplete) return
-        val completed = session.completeSet(position, state.input.toValues(state.currentExercise?.recordType), clock.instant()) ?: return
-        replace(completed)
+        val values = state.input.toValues(state.currentExercise?.recordType)
+        val completed = session.completeSet(position, values, clock.instant()) ?: return
+        // 회원이 무게를 처음 값에서 바꿔 끝냈으면 목표 무게가 같은 남은 세트의 이번 운동 목표도 그 무게로 맞춘다.
+        // 저장되므로 화면을 다시 열어도, 휴식의 "다음" 카드와 세트 줄에도 같은 무게가 보인다(S15P31E101-676, 작업본 W5′-8)
+        val changed = initialInput(session, state.previous).weightKg.sameWeight(state.input.weightKg) == false
+        val from = session.setAt(position)?.target?.weightKg
+        replace(
+            if (changed &&
+                from != null &&
+                values.weightKg != null
+            ) {
+                completed.spreadWeight(position, from, values.weightKg)
+            } else {
+                completed
+            },
+        )
         announceExerciseDone(position.exerciseOrder, completed)
     }
 
@@ -685,7 +705,7 @@ class WorkoutSessionViewModel internal constructor(
         }
 
     /**
-     * 세션을 바꾸고 저장한다. 위치가 바뀌었으면 입력을 새 세트의 목표로 채운다.
+     * 세션을 바꾸고 저장한다. 위치가 바뀌었으면 입력을 새 세트의 처음 값으로 채운다([movedInput]).
      * [keepView]가 아니면 다른 종목 보기를 끝내고 진행 위치의 종목으로 돌아온다
      */
     private fun replace(
@@ -699,7 +719,7 @@ class WorkoutSessionViewModel internal constructor(
             val moved = state.session?.position != session.position
             state.copy(
                 session = session,
-                input = input ?: if (moved) inputFor(session) else state.input,
+                input = input ?: if (moved) movedInput(state, session) else state.input,
                 viewedExercise = state.viewedExercise.takeIf { keepView && it != session.position?.exerciseOrder },
                 restOver = false,
                 restEnded = null,
@@ -728,13 +748,72 @@ class WorkoutSessionViewModel internal constructor(
         }
     }
 
-    /** 현재 세트의 입력 처음 값은 그 세트의 목표다(D36) */
-    private fun inputFor(session: WorkoutSession): SetInput =
-        session.position
-            ?.let { session.setAt(it) }
-            ?.takeIf { it.status == SetStatus.PENDING }
-            ?.target
-            ?.toInput() ?: SetInput()
+    private fun initialInput(
+        session: WorkoutSession,
+        previous: Map<Long, SessionExercise?>,
+    ): SetInput = startValues(session, previous)?.toInput() ?: SetInput()
+
+    /**
+     * 진행 위치가 바뀐 뒤의 입력(S15P31E101-676 결정 1). 같은 무게 종목 안에서 옮겼고 두 세트의 목표 무게가 같고,
+     * 회원이 휠의 무게를 처음 값에서 바꿨으면 그 무게(세트를 끝냈으면 방금 끝낸 무게)를 이어받는다.
+     * 바꾸지 않았으면 새 세트의 지난 기록이 덮이지 않게 새 세트의 처음 값([initialInput])을 쓴다. 횟수도 처음 값이다
+     */
+    private fun movedInput(
+        state: WorkoutSessionUiState,
+        session: WorkoutSession,
+    ): SetInput {
+        val initial = initialInput(session, state.previous)
+        val from = state.position ?: return initial
+        val to = session.position ?: return initial
+        val fromWeight =
+            state.session
+                ?.setAt(from)
+                ?.target
+                ?.weightKg
+        val toWeight = session.setAt(to)?.target?.weightKg
+        val carry =
+            from.exerciseOrder == to.exerciseOrder &&
+                session.exerciseAt(to.exerciseOrder)?.recordType == RecordType.WEIGHT_REPS &&
+                fromWeight != null &&
+                toWeight != null &&
+                fromWeight.compareTo(toWeight) == 0 &&
+                validWeight(state.input.weightKg, required = true) &&
+                state.session
+                    ?.let { initialInput(it, state.previous) }
+                    ?.weightKg
+                    .sameWeight(state.input.weightKg) == false
+        return if (carry) initial.copy(weightKg = state.input.weightKg) else initial
+    }
+
+    /** [position] 종목의 남은 세트 중 목표 무게가 [from]인 세트의 이번 운동 목표 무게를 [weight]로 바꾼다. 루틴은 바꾸지 않는다 */
+    private fun WorkoutSession.spreadWeight(
+        position: SessionPosition,
+        from: BigDecimal,
+        weight: BigDecimal,
+    ): WorkoutSession =
+        copy(
+            performedExercises =
+                performedExercises.map { exercise ->
+                    if (exercise.sortOrder != position.exerciseOrder) return@map exercise
+                    exercise.copy(
+                        sets =
+                            exercise.sets.map { set ->
+                                val same = set.target.weightKg?.compareTo(from) == 0
+                                if (set.status == SetStatus.PENDING && set.setNo != position.setNo && same) {
+                                    set.copy(target = set.target.copy(weightKg = weight))
+                                } else {
+                                    set
+                                }
+                            },
+                    )
+                },
+        )
+
+    private fun String?.sameWeight(other: String): Boolean {
+        val a = this?.toBigDecimalOrNull() ?: return false
+        val b = other.toBigDecimalOrNull() ?: return false
+        return a.compareTo(b) == 0
+    }
 
     private fun SetInput.toValues(recordType: RecordType?): SetValues =
         SetValues(
@@ -774,3 +853,41 @@ private fun SetValues.toInput() =
 
 /** 지수 표기와 뒤의 0 없이 적는다. 예: 60.0 -> "60", 62.50 -> "62.5" */
 internal fun BigDecimal.toWeightText(): String = stripTrailingZeros().toPlainString()
+
+/**
+ * 현재 세트를 시작할 값(D36·D51, S15P31E101-676 결정 2). 지난번 같은 종목·같은 세트 번호의 완료 기록([previous], D30)이 있으면
+ * 그 실제값이고, 없으면 그 세트의 목표다. 기록 방식이 바뀐 종목이면 지난 기록을 쓰지 않는다. 이번 운동에서 목표가 바뀐 세트
+ * (세트 추가로 더한 세트, 앞 세트의 무게를 이어받은 세트)는 바뀐 목표를 쓰고 지난 기록으로 덮지 않는다(리뷰 F1).
+ * 운동 중에 더한 종목은 시작 구성이 없으므로 지난 기록을 쓴다. 휠의 처음 값과 휴식의 "다음" 카드가 이 값을 함께 쓴다
+ */
+internal fun startValues(
+    session: WorkoutSession,
+    previous: Map<Long, SessionExercise?>,
+): SetValues? {
+    val position = session.position ?: return null
+    val set = session.setAt(position)?.takeIf { it.status == SetStatus.PENDING } ?: return null
+    val exercise = session.exerciseAt(position.exerciseOrder)
+    val original =
+        exercise
+            ?.originStartOrder
+            ?.let { order -> session.startExercises.find { it.sortOrder == order } }
+            ?.sets
+            ?.find { it.setNo == set.originStartSetNo }
+            ?.target
+    val keepTarget = exercise?.originStartOrder != null && (original == null || !original.sameValues(set.target))
+    val last =
+        exercise
+            ?.takeUnless { keepTarget }
+            ?.let { previous[it.exerciseId] }
+            ?.takeIf { it.recordType == exercise.recordType }
+            ?.sets
+            ?.find { it.setNo == set.setNo }
+            ?.takeIf { it.status == SetStatus.COMPLETED }
+            ?.actual
+    return last ?: set.target
+}
+
+private fun SetValues.sameValues(other: SetValues): Boolean =
+    weightKg?.stripTrailingZeros() == other.weightKg?.stripTrailingZeros() &&
+        reps == other.reps &&
+        durationSeconds == other.durationSeconds
