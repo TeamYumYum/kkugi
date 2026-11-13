@@ -115,11 +115,14 @@ class RoutineEditorViewModel
             }
         }
 
-        /** "+ 세트 추가": 마지막 세트와 같은 무게·횟수로 채운다. 세트가 없으면 빈 세트다(S15P31E101-670, 운동 중 세트 추가 W11과 같은 규칙) */
+        /** "+ 세트 추가": 마지막 세트와 같은 무게·횟수로 채운다. 세트가 없으면 새 종목의 기본 목표다(S15P31E101-670·677) */
         fun onAddSet(exerciseIndex: Int) =
             updateDraft {
                 it.updateExercise(exerciseIndex) { exercise ->
-                    exercise.copy(targets = exercise.targets + (exercise.targets.lastOrNull() ?: SetTargetDraft()))
+                    exercise.copy(
+                        targets =
+                            exercise.targets + (exercise.targets.lastOrNull() ?: SetTargetDraft.defaultFor(exercise.recordType)),
+                    )
                 }
             }
 
@@ -205,6 +208,7 @@ class RoutineEditorViewModel
                                                 exerciseId = exercise.id,
                                                 recordType = exercise.recordType,
                                                 weightType = exercise.weightType,
+                                                targets = listOf(SetTargetDraft.defaultFor(exercise.recordType)),
                                             )
                                         },
                             ),
