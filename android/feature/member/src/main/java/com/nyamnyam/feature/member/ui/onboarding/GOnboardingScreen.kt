@@ -26,7 +26,6 @@ import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GCard
 import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GChip
-import com.nyamnyam.designsystem.g.GGridBackground
 import com.nyamnyam.designsystem.g.GProgressBar
 import com.nyamnyam.designsystem.g.GSelectionCard
 import com.nyamnyam.designsystem.g.GSheet
@@ -38,6 +37,7 @@ import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.Nickname
 import com.nyamnyam.feature.member.ui.g.GMemberEditableRow
 import com.nyamnyam.feature.member.ui.g.GMemberField
+import com.nyamnyam.feature.member.ui.g.GMemberHero
 import com.nyamnyam.feature.member.ui.g.GMemberPage
 import com.nyamnyam.feature.member.ui.g.GMemberRow
 
@@ -174,9 +174,7 @@ internal fun GOnboardingScreen(
                 GText("목표 칼로리를 계산하는 데만 써요", color = GTheme.colors.muted)
             }
             OnboardingStep.MEET -> {
-                GGridBackground(Modifier.fillMaxWidth().height(260.dp)) {
-                    GCharacter("heart", Modifier.size(200.dp).align(Alignment.Center), contentDescription = null)
-                }
+                GMemberHero("heart", height = 280.dp, characterSize = 240.dp)
                 GText("${uiState.nickname}님, 꾸기를 만났어요!", style = GTheme.typography.title)
                 GCard(Modifier.fillMaxWidth()) {
                     GText("하루 목표", color = GTheme.colors.muted)
