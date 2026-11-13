@@ -52,8 +52,9 @@ def get_index():
         directory = Path(__file__).parent
         manifest = json.loads((directory / 'manifest.json').read_bytes())
         required = ('__init__.py', 'broth_guidance.py', 'candidate.py', 'cited_guidance.py', 'corpus.json', 'errors.py', 'fact_catalog.py', 'inputs.py', 'instructions.txt', 'label_guidance.py', 'pipeline.py', 'proof.py', 'provider.py', 'quantity_and_fats.py', 'request.py', 'retrieval.py', 'scope.py', 'snapshot.py', '../services/claude_service.py', '../services/openai_service.py', '../services/rag_evidence.py', '../services/rag_output.py')
-        required += ('../server_config.py','local/__init__.py','local/anchors.py','local/decisions.py',
-                     'local/engine.py','local/repair.py','local/semantic.py','local/state.py','local/grounding.py')
+        required += ('../server_config.py', 'direct/__init__.py', 'direct/embedding.py',
+                     'direct/engine.py', 'direct/verification.py', 'direct/observation_checks.py',
+                     'direct/counter_checks.py', 'direct/interval_checks.py')
         if set(manifest) != set(required):
             raise ValueError('incomplete manifest')
         for path, expected in manifest.items():
