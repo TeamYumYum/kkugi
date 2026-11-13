@@ -210,7 +210,7 @@ class MealRepositoryTest {
         inTransaction(
                 em -> {
                     MealPhotoRecognition recognition =
-                            MealPhotoRecognition.recognized(
+                            PhotoFixtures.separateFoods(
                                     member,
                                     MealPhoto.of(PhotoFixtures.jpeg()),
                                     PhotoFixtures.model(),
@@ -223,7 +223,7 @@ class MealRepositoryTest {
                                     1,
                                     now,
                                     MealType.LUNCH,
-                                    List.of(MealItem.unlisted("쌀밥").fromCandidate(1)),
+                                    List.of(MealItem.unlisted("쌀밥").fromCandidate(1, 1)),
                                     MealPhotoReference.of(recognition),
                                     now));
                     recognitionId[0] = recognition.getId();
@@ -238,7 +238,12 @@ class MealRepositoryTest {
             int changed =
                     new TransactionTemplate(transactionManager)
                             .execute(status -> mealRepository.clearMemberIdOfPhotoMeals(member));
-            readBefore.change(now, MealType.LUNCH, List.of(MealItem.unlisted("김밥")), at(16, 13, 0));
+            readBefore.change(
+                    now,
+                    MealType.LUNCH,
+                    List.of(MealItem.unlisted("김밥")),
+                    new MealPhotoReference(recognitionId[0], member, List.of(1)),
+                    at(16, 13, 0));
 
             assertThat(changed).isEqualTo(1);
             assertThatThrownBy(() -> stale.getTransaction().commit())
@@ -250,7 +255,7 @@ class MealRepositoryTest {
                         assertThat(found.getMemberId()).isNull();
                         assertThat(found.getVersion()).isEqualTo(versionBefore + 1);
                         assertThat(found.getItems())
-                                .containsExactly(MealItem.unlisted("쌀밥").fromCandidate(1));
+                                .containsExactly(MealItem.unlisted("쌀밥").fromCandidate(1, 1));
                     });
         } finally {
             stale.close();

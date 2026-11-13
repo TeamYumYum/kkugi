@@ -189,7 +189,7 @@ class CorrectionPairStatsControllerTest {
     private long pair(LocalDateTime eatenAt, String modelVersion, boolean corrected) {
         MealPhotoRecognition recognition =
                 recognitionRepository.save(
-                        MealPhotoRecognition.recognized(
+                        PhotoFixtures.separateFoods(
                                 MEMBER,
                                 MealPhoto.of(PhotoFixtures.jpeg()),
                                 new RecognitionModel("nyamnyam-vision", modelVersion, "Production"),
@@ -197,7 +197,7 @@ class CorrectionPairStatsControllerTest {
                                         RecognitionCandidate.unlisted(
                                                 1, "01", new BigDecimal("0.9"), "쌀밥"))));
         MealItem item =
-                corrected ? MealItem.unlisted("김치찌개") : MealItem.unlisted("쌀밥").fromCandidate(1);
+                corrected ? MealItem.unlisted("김치찌개") : MealItem.unlisted("쌀밥").fromCandidate(1, 1);
         mealRepository.save(
                 Meal.record(
                         UUID.randomUUID().toString(),

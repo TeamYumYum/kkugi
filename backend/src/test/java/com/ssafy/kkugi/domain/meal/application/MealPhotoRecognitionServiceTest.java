@@ -397,7 +397,12 @@ class MealPhotoRecognitionServiceTest {
         given(recognizer.recognize(any(), any()))
                 .willReturn(
                         new Recognized(
-                                MODEL.name(), MODEL.version(), MODEL.stage(), List.of(foods)));
+                                MODEL.name(),
+                                MODEL.version(),
+                                MODEL.stage(),
+                                List.of(
+                                        FoodPhotoRecognizer.RecognizedRegion.wholePhoto(
+                                                List.of(foods)))));
     }
 
     private static RecognizedFood food(int rank, String name) {

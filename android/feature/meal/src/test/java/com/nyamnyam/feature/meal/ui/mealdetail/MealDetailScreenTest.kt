@@ -44,8 +44,8 @@ class MealDetailScreenTest {
     fun showsTitleMacrosItemsAndSource() {
         val items =
             listOf(
-                MealDetailItem("비빔밥", 300, NUTRITION, candidateRank = null),
-                MealDetailItem("집 반찬", null, null, candidateRank = null),
+                MealDetailItem("비빔밥", 300, NUTRITION, candidateRegionNo = null, candidateRank = null),
+                MealDetailItem("집 반찬", null, null, candidateRegionNo = null, candidateRank = null),
             )
         setScreen(MealDetailUiState(today = today, detail = detail(items = items)))
 
@@ -63,10 +63,10 @@ class MealDetailScreenTest {
 
     @Test
     fun recognizedItemShowsPortionAndChangedAmount() {
-        val candidates = listOf(RecognitionCandidate(1, "제육덮밥", 450, NUTRITION))
+        val candidates = listOf(RecognitionCandidate(1, 1, "제육덮밥", 450, NUTRITION))
         val meal =
             detail(
-                items = listOf(MealDetailItem("제육덮밥", 225, NUTRITION, candidateRank = 1)),
+                items = listOf(MealDetailItem("제육덮밥", 225, NUTRITION, candidateRegionNo = 1, candidateRank = 1)),
                 photo = photo().copy(candidates = candidates),
             )
         setScreen(MealDetailUiState(today = today, detail = meal))
@@ -77,9 +77,9 @@ class MealDetailScreenTest {
 
     @Test
     fun sourceLine() {
-        val candidates = listOf(RecognitionCandidate(1, "제육덮밥", 450, NUTRITION))
-        val same = listOf(MealDetailItem("제육덮밥", 450, NUTRITION, candidateRank = 1))
-        val odd = listOf(MealDetailItem("제육덮밥", 400, NUTRITION, candidateRank = 1))
+        val candidates = listOf(RecognitionCandidate(1, 1, "제육덮밥", 450, NUTRITION))
+        val same = listOf(MealDetailItem("제육덮밥", 450, NUTRITION, candidateRegionNo = 1, candidateRank = 1))
+        val odd = listOf(MealDetailItem("제육덮밥", 400, NUTRITION, candidateRegionNo = 1, candidateRank = 1))
         val recognized = photo().copy(candidates = candidates)
 
         assertEquals("사진 인식으로 기록", recordSource(detail(items = same, photo = recognized)))

@@ -58,6 +58,7 @@ private fun MealDetailItemResponse.toItem(): MealDetailItem =
         grams = grams.takeIf { listed },
         // 목록에 없는 음식은 서버가 0을 주지만 영양을 모르는 것이므로 0으로 보이지 않는다
         nutrition = nutrition.toNutrition().takeIf { listed },
+        candidateRegionNo = candidateRegionNo,
         candidateRank = candidateRank,
     )
 
@@ -67,12 +68,16 @@ private fun MealPhotoResponse.toPhoto(): MealPhoto =
         photoUrl = photoUrl,
         status = if (status == MealPhotoResponse.Status.RECOGNIZED) RecognitionStatus.RECOGNIZED else RecognitionStatus.FAILED,
         corrected = corrected,
-        candidates = candidates.sortedBy { it.rank }.map { it.toCandidate() },
+        candidates =
+            regions.sortedBy { it.regionNo }.flatMap { region ->
+                region.candidates.sortedBy { it.rank }.map { it.toCandidate(region.regionNo) }
+            },
     )
 
-private fun RecognitionCandidateResponse.toCandidate(): RecognitionCandidate {
+private fun RecognitionCandidateResponse.toCandidate(regionNo: Int): RecognitionCandidate {
     val listed = foodId != null
     return RecognitionCandidate(
+        regionNo = regionNo,
         rank = rank,
         name = foodName,
         grams = grams.takeIf { listed },

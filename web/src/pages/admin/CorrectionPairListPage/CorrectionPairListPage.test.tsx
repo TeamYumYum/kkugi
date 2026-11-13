@@ -24,10 +24,12 @@ function pair(id: number, overrides: Partial<CorrectionPair> = {}): CorrectionPa
     recognizedAt: '2021-01-15T18:59:00+09:00',
     model: { name: 'nyamnyam-vision', version: '3' },
     candidates: [
-      { rank: 1, foodName: '김치찌개', foodId: 1, grams: 300, confidence: 0.876 },
-      { rank: 2, foodName: '된장찌개', foodId: 2, grams: 300, confidence: 0.1 },
+      { regionNo: 1, rank: 1, foodName: '김치찌개', foodId: 1, grams: 300, confidence: 0.876 },
+      { regionNo: 1, rank: 2, foodName: '된장찌개', foodId: 2, grams: 300, confidence: 0.1 },
     ],
-    items: [{ foodName: '된장찌개', foodId: 2, grams: 250, candidateRank: 2 }],
+    items: [
+      { foodName: '된장찌개', foodId: 2, grams: 250, candidateRegionNo: 1, candidateRank: 2 },
+    ],
     corrected: true,
     eatenAt: '2021-01-15T19:00:00+09:00',
     mealType: 'DINNER',

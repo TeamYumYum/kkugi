@@ -8,6 +8,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.Failed;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.Recognized;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.RecognizedFood;
@@ -57,9 +58,9 @@ class VisionFoodPhotoRecognizerTest {
                         builder, properties(BASE_URL, Duration.ofSeconds(10)));
     }
 
-    // T9
+    // T9, S15P31E101-660 T1·T2
     @Test
-    void 사진을_multipart_image로_보내고_후보를_돌려준다() {
+    void 사진을_multipart_image와_top_k_3으로_보내고_후보를_사진_전체_영역에_묶는다() {
         server.expect(requestTo(BASE_URL + "/ai/vision"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.MULTIPART_FORM_DATA))
@@ -73,7 +74,7 @@ class VisionFoodPhotoRecognizerTest {
                                     .contains("name=\"image\"; filename=\"meal.jpeg\"")
                                     .contains("Content-Type: image/jpeg")
                                     .containsPattern(
-                                            "name=\"top_k\"[^\n]*\r\n(?:[^\r]*\r\n)*\r\n1\r\n")
+                                            "name=\"top_k\"[^\n]*\r\n(?:[^\r]*\r\n)*\r\n3\r\n")
                                     .contains(new String(PHOTO, StandardCharsets.ISO_8859_1));
                         })
                 .andRespond(withSuccess(SUCCESS_BODY, MediaType.APPLICATION_JSON));
@@ -87,10 +88,20 @@ class VisionFoodPhotoRecognizerTest {
                                 "3",
                                 "Production",
                                 java.util.List.of(
-                                        new RecognizedFood(
-                                                1, "01011001", "쌀밥", new BigDecimal("0.8123")),
-                                        new RecognizedFood(
-                                                2, "04017001", "김치찌개", new BigDecimal("0.1")))));
+                                        new FoodPhotoRecognizer.RecognizedRegion(
+                                                1,
+                                                null,
+                                                java.util.List.of(
+                                                        new RecognizedFood(
+                                                                1,
+                                                                "01011001",
+                                                                "쌀밥",
+                                                                new BigDecimal("0.8123")),
+                                                        new RecognizedFood(
+                                                                2,
+                                                                "04017001",
+                                                                "김치찌개",
+                                                                new BigDecimal("0.1")))))));
         server.verify();
     }
 
@@ -172,7 +183,7 @@ class VisionFoodPhotoRecognizerTest {
             assertThat(new String(received.get(), StandardCharsets.ISO_8859_1))
                     .contains("name=\"image\"; filename=\"meal.jpeg\"")
                     .contains(new String(PHOTO, StandardCharsets.ISO_8859_1))
-                    .containsPattern("name=\"top_k\"[^\n]*\r\n(?:[^\r]*\r\n)*\r\n1\r\n");
+                    .containsPattern("name=\"top_k\"[^\n]*\r\n(?:[^\r]*\r\n)*\r\n3\r\n");
         } finally {
             ai.stop(0);
         }

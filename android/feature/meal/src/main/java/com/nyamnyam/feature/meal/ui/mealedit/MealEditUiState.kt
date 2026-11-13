@@ -30,7 +30,8 @@ enum class MealEditStatus {
  * 고치는 음식 하나.
  *
  * @property foodId 음식 목록의 음식 ID. 목록에 없는 음식(이름만으로 저장된 음식)이면 null이다
- * @property candidateRank 사진 인식 후보에서 온 항목의 순번. 항목 순서가 바뀌어도 이 항목과 함께 다시 보낸다
+ * @property candidateRegionNo 사진 인식 후보에서 온 항목의 영역 번호. [candidateRank]와 함께 다시 보낸다
+ * @property candidateRank 사진 인식 후보에서 온 항목의 영역 안 순번. 항목 순서가 바뀌어도 이 항목과 함께 다시 보낸다
  * @property gramsInput 목록 음식의 양. 목록에 없는 음식이면 null이다
  * @property nutritionPer100g 화면의 kcal을 계산하는 100g당 영양. 저장된 음식은 저장 당시 영양을 저장 당시 양으로 나눈 값이고,
  *   검색에서 처음 담은 음식은 현재 목록의 값이다. 저장하면 서버가 다시 계산한다. 목록에 없는 음식이면 null이다
@@ -40,12 +41,17 @@ data class MealEditItem(
     val key: String,
     val foodId: Long?,
     val name: String,
+    val candidateRegionNo: Int? = null,
     val candidateRank: Int? = null,
     val gramsInput: String? = null,
     val nutritionPer100g: MealNutrition? = null,
     val baseGrams: Int? = null,
 ) {
     val isDirect: Boolean get() = foodId == null
+
+    /** 이 항목이 온 후보의 (영역 번호, 순번). 후보에서 오지 않았으면 null이다 */
+    val candidate: Pair<Int, Int>?
+        get() = candidateRegionNo?.let { regionNo -> candidateRank?.let { rank -> regionNo to rank } }
 
     val hasInvalidGrams: Boolean get() = !isDirect && validGrams(gramsInput.orEmpty()) == null
 
@@ -57,6 +63,7 @@ data class MealEditItem(
             name = name,
             nutritionPer100g = nutritionPer100g ?: MealNutrition.ZERO,
             gramsInput = gramsInput,
+            candidateRegionNo = candidateRegionNo,
             candidateRank = candidateRank,
             baseGrams = baseGrams,
         )
@@ -108,7 +115,7 @@ data class MealEditUiState(
 
     fun snapshot() =
         MealEditSnapshot(
-            items = items.map { MealEditSnapshot.Item(it.foodId, it.name, it.gramsInput, it.candidateRank) },
+            items = items.map { MealEditSnapshot.Item(it.foodId, it.name, it.gramsInput, it.candidateRegionNo, it.candidateRank) },
             mealType = mealType,
             timeInput = timeInput,
         )
@@ -124,6 +131,7 @@ data class MealEditSnapshot(
         val foodId: Long?,
         val name: String,
         val gramsInput: String?,
+        val candidateRegionNo: Int?,
         val candidateRank: Int?,
     )
 }

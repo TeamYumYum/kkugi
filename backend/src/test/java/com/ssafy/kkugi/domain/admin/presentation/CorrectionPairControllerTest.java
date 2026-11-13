@@ -306,7 +306,7 @@ class CorrectionPairControllerTest {
     private long pair(LocalDateTime eatenAt, MealPhoto photo) {
         MealPhotoRecognition recognition =
                 recognitionRepository.save(
-                        MealPhotoRecognition.recognized(
+                        PhotoFixtures.separateFoods(
                                 MEMBER,
                                 photo,
                                 new RecognitionModel("nyamnyam-vision", "3", "Production"),
@@ -320,7 +320,7 @@ class CorrectionPairControllerTest {
                         1,
                         eatenAt,
                         MealType.LUNCH,
-                        List.of(MealItem.unlisted("쌀밥").fromCandidate(1)),
+                        List.of(MealItem.unlisted("쌀밥").fromCandidate(1, 1)),
                         MealPhotoReference.of(recognition),
                         eatenAt));
         return recognition.getId();

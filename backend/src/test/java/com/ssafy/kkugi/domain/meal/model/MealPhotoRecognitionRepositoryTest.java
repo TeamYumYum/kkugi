@@ -26,7 +26,7 @@ class MealPhotoRecognitionRepositoryTest {
         Food rice = foodRepository.save(food("쌀밥", true));
         MealPhotoRecognition saved =
                 repository.save(
-                        MealPhotoRecognition.recognized(
+                        PhotoFixtures.separateFoods(
                                 10L,
                                 MealPhoto.of(PhotoFixtures.jpeg()),
                                 PhotoFixtures.model(),
@@ -43,10 +43,13 @@ class MealPhotoRecognitionRepositoryTest {
         assertThat(found.getModel()).isEqualTo(PhotoFixtures.model());
         assertThat(found.getCreatedAt()).isNotNull();
         assertThat(found.getCandidates())
-                .extracting(RecognitionCandidate::getRank, RecognitionCandidate::getFoodName)
+                .extracting(
+                        RecognitionCandidate::getRegionNo,
+                        RecognitionCandidate::getRank,
+                        RecognitionCandidate::getFoodName)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple(1, "쌀밥"),
-                        org.assertj.core.groups.Tuple.tuple(2, "김치"));
+                        org.assertj.core.groups.Tuple.tuple(1, 1, "쌀밥"),
+                        org.assertj.core.groups.Tuple.tuple(2, 1, "김치"));
         assertThat(found.getCandidates().get(0).getFoodId()).isEqualTo(rice.getId());
         assertThat(found.getCandidates().get(0).getAmount()).isEqualTo(new FoodAmount(230));
         assertThat(found.getCandidates().get(0).getConfidence()).isEqualByComparingTo("0.7");

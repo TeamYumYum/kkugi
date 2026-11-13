@@ -17,7 +17,7 @@ MAX_IMAGE_BYTES = 10 * 1024 * 1024
     "",
     response_model=VisionResponse,
     responses={400: {"model": ErrorResponse}, 500: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
-    summary="음식 사진 인식: 서로 다른 음식 후보 1~3개",
+    summary="음식 사진 인식: 사진 전체 음식의 대안 후보 1~3개",
 )
 def recognize(  # 동기 def: 디코드·추론이 CPU 작업이라 FastAPI 스레드풀에서 돌려 이벤트 루프를 막지 않는다
     image: UploadFile | None = File(None, description="jpeg·png·webp 사진. 최대 10MB, 짧은 변 32px 이상, 비율 8:1 이하. 필수"),

@@ -7,6 +7,7 @@ import com.nyamnyam.feature.meal.data.MealSaveInput
 import com.nyamnyam.feature.meal.data.MealSaveItem
 import com.nyamnyam.feature.meal.data.MealSaveRepository
 import com.nyamnyam.feature.meal.data.RecognizedFood
+import com.nyamnyam.feature.meal.data.RecognizedRegion
 import com.nyamnyam.feature.meal.data.SavedMeal
 import com.nyamnyam.feature.meal.data.model.Food
 import com.nyamnyam.feature.meal.data.model.Nutrition
@@ -47,9 +48,16 @@ class MealPhotoConfirmViewModelTest {
             nutrition = Nutrition(BigDecimal("273"), BigDecimal("59.0"), BigDecimal("5.3"), BigDecimal("0.6")),
             nutritionPer100g = Nutrition(BigDecimal("130"), BigDecimal("28.1"), BigDecimal("2.5"), BigDecimal("0.3")),
         )
-    private val stew = RecognizedFood(rank = 2, foodId = null, name = "돼지고기김치찌개", grams = 0, nutrition = zero, nutritionPer100g = zero)
-    private val recognized = MealPhotoRecognition(recognitionId = 42, recognized = true, foods = listOf(stew, rice))
-    private val failed = MealPhotoRecognition(recognitionId = 7, recognized = false, foods = emptyList())
+    private val stew = RecognizedFood(rank = 1, foodId = null, name = "돼지고기김치찌개", grams = 0, nutrition = zero, nutritionPer100g = zero)
+
+    // 영역 둘(쌀밥, 돼지고기김치찌개)에 후보가 하나씩이다. 행은 영역마다 하나다
+    private val recognized =
+        MealPhotoRecognition(
+            recognitionId = 42,
+            recognized = true,
+            regions = listOf(RecognizedRegion(1, listOf(rice)), RecognizedRegion(2, listOf(stew))),
+        )
+    private val failed = MealPhotoRecognition(recognitionId = 7, recognized = false, regions = emptyList())
     private val brownRice = Food(55, "현미밥", BigDecimal("150"), BigDecimal("32"), BigDecimal("3"), BigDecimal("1"))
     private val gimbap = Food(7, "김밥", BigDecimal("140"), BigDecimal("20"), BigDecimal("5"), BigDecimal("4"))
 
@@ -67,6 +75,106 @@ class MealPhotoConfirmViewModelTest {
         }
     }
 
+    private val tofuStew = RecognizedFood(rank = 2, foodId = 88, name = "순두부찌개", grams = 400, nutrition = zero, nutritionPer100g = zero)
+    private val soybeanStew = RecognizedFood(rank = 3, foodId = null, name = "된장찌개", grams = 0, nutrition = zero, nutritionPer100g = zero)
+    private val alternatives =
+        MealPhotoRecognition(
+            recognitionId = 43,
+            recognized = true,
+            regions = listOf(RecognizedRegion(1, listOf(rice, tofuStew, soybeanStew))),
+        )
+
+    // S15P31E101-660 T18
+    @Test
+    fun startBuildsOneRowPerRegionWithTopCandidate() =
+        viewModelTest { viewModel, _, _ ->
+            viewModel.start(alternatives)
+
+            val state = viewModel.uiState.value
+            assertEquals(1, state.foods.size)
+            assertEquals("쌀밥", state.foods[0].name)
+            assertEquals(1, state.foods[0].candidateRegionNo)
+            assertEquals(1, state.foods[0].candidateRank)
+            assertNull(state.choosingKey)
+        }
+
+    // S15P31E101-660 T19
+    @Test
+    fun choosingSecondCandidateReplacesRowAndSavesItsRank() =
+        viewModelTest { viewModel, repository, _ ->
+            viewModel.start(alternatives)
+            val key =
+                viewModel.uiState.value.foods[0]
+                    .key
+
+            viewModel.onReplaceRequested(key)
+            assertEquals("대안이 있으면 검색 대신 후보 시트를 연다", key, viewModel.uiState.value.choosingKey)
+            assertFalse(viewModel.uiState.value.isSearching)
+            viewModel.onCandidateChosen(2)
+
+            val chosen = viewModel.uiState.value.foods[0]
+            assertNull(viewModel.uiState.value.choosingKey)
+            assertEquals(key, chosen.key)
+            assertEquals("순두부찌개", chosen.name)
+            assertEquals(88L, chosen.catalogId)
+            assertEquals("400", chosen.gramsInput)
+            assertEquals(2, chosen.candidateRank)
+
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(
+                listOf(MealSaveItem(foodId = 88, grams = 400, candidateRegionNo = 1, candidateRank = 2)),
+                repository.inputs.single().items,
+            )
+        }
+
+    // S15P31E101-660 T20
+    @Test
+    fun searchingFromCandidateSheetKeepsRegionAndRank() =
+        viewModelTest { viewModel, repository, _ ->
+            viewModel.start(alternatives)
+            val key =
+                viewModel.uiState.value.foods[0]
+                    .key
+            viewModel.onReplaceRequested(key)
+            viewModel.onCandidateChosen(3)
+
+            viewModel.onReplaceRequested(key)
+            viewModel.onSearchFromCandidates()
+            assertNull(viewModel.uiState.value.choosingKey)
+            assertTrue(viewModel.uiState.value.isSearching)
+            assertEquals(key, viewModel.uiState.value.replacingKey)
+            viewModel.onFoodReplaced(gimbap)
+
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(
+                listOf(MealSaveItem(foodId = 7, grams = 100, candidateRegionNo = 1, candidateRank = 3)),
+                repository.inputs.single().items,
+            )
+        }
+
+    @Test
+    fun singleCandidateRowOpensSearchAndBackClosesCandidateSheet() =
+        viewModelTest { viewModel, _, _ ->
+            viewModel.start(recognized)
+            val riceKey =
+                viewModel.uiState.value.foods[0]
+                    .key
+            viewModel.onReplaceRequested(riceKey)
+            assertNull("대안이 하나뿐이면 시트를 열지 않는다", viewModel.uiState.value.choosingKey)
+            assertTrue(viewModel.uiState.value.isSearching)
+            viewModel.onSearchClosed()
+
+            viewModel.start(alternatives)
+            viewModel.onReplaceRequested(
+                viewModel.uiState.value.foods[0]
+                    .key,
+            )
+            assertFalse("뒤로 가기는 시트만 닫는다", viewModel.onBackRequested())
+            assertNull(viewModel.uiState.value.choosingKey)
+        }
+
     // T3
     @Test
     fun startBuildsDraftFromCandidates() =
@@ -76,7 +184,8 @@ class MealPhotoConfirmViewModelTest {
             val state = viewModel.uiState.value
             assertEquals(42L, state.recognitionId)
             assertTrue(state.recognized)
-            assertEquals("후보는 순번대로", listOf(1, 2), state.foods.map { it.candidateRank })
+            assertEquals("영역마다 1순위 행 하나", listOf(1, 2), state.foods.map { it.candidateRegionNo })
+            assertEquals(listOf(1, 1), state.foods.map { it.candidateRank })
             val riceItem = state.foods[0]
             assertEquals(1203L, riceItem.catalogId)
             assertEquals("210", riceItem.gramsInput)
@@ -148,6 +257,7 @@ class MealPhotoConfirmViewModelTest {
             viewModel.onFoodReplaced(brownRice)
 
             val replaced = viewModel.uiState.value.foods[0]
+            assertEquals(1, replaced.candidateRegionNo)
             assertEquals(1, replaced.candidateRank)
             assertEquals(55L, replaced.catalogId)
             assertEquals("현미밥", replaced.name)
@@ -163,7 +273,8 @@ class MealPhotoConfirmViewModelTest {
             viewModel.onReplaceRequested(stewItem.key)
             viewModel.onFoodReplaced(gimbap)
             val stewReplaced = viewModel.uiState.value.foods[1]
-            assertEquals(2, stewReplaced.candidateRank)
+            assertEquals(2, stewReplaced.candidateRegionNo)
+            assertEquals(1, stewReplaced.candidateRank)
             assertEquals("100", stewReplaced.gramsInput)
         }
 
@@ -218,7 +329,7 @@ class MealPhotoConfirmViewModelTest {
             assertEquals("LUNCH", input.mealType)
             assertEquals(
                 listOf(
-                    MealSaveItem(foodId = 1203, grams = 210, candidateRank = 1),
+                    MealSaveItem(foodId = 1203, grams = 210, candidateRegionNo = 1, candidateRank = 1),
                     MealSaveItem(foodId = 7, grams = 100),
                 ),
                 input.items,
@@ -234,7 +345,10 @@ class MealPhotoConfirmViewModelTest {
             advanceUntilIdle()
 
             assertEquals(
-                listOf(MealSaveItem(foodId = 1203, grams = 210, candidateRank = 1), MealSaveItem(foodName = "돼지고기김치찌개", candidateRank = 2)),
+                listOf(
+                    MealSaveItem(foodId = 1203, grams = 210, candidateRegionNo = 1, candidateRank = 1),
+                    MealSaveItem(foodName = "돼지고기김치찌개", candidateRegionNo = 2, candidateRank = 1),
+                ),
                 repository.inputs.single().items,
             )
         }

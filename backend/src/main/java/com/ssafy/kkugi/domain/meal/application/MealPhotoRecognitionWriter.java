@@ -1,8 +1,10 @@
 package com.ssafy.kkugi.domain.meal.application;
 
+import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.Box;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.Failed;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.Recognized;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.RecognizedFood;
+import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.RecognizedRegion;
 import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
 import com.ssafy.kkugi.domain.meal.model.MealPhoto;
@@ -11,6 +13,8 @@ import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognitionRepository;
 import com.ssafy.kkugi.domain.meal.model.RecognitionCandidate;
 import com.ssafy.kkugi.domain.meal.model.RecognitionFailure;
 import com.ssafy.kkugi.domain.meal.model.RecognitionModel;
+import com.ssafy.kkugi.domain.meal.model.RecognitionRegion;
+import com.ssafy.kkugi.domain.meal.model.RegionBox;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,8 +39,8 @@ public class MealPhotoRecognitionWriter {
     private final MealPhotoRecognitionRepository repository;
 
     /**
-     * 사진과 인식 결과를 함께 저장한다. 인식 결과가 계약(후보 1~3개, 순위 1..n, 서로 다른 이름 등)을 어기면 사진은 남기고 {@code
-     * INVALID_RESPONSE} 실패로 저장한다.
+     * 사진과 인식 결과를 함께 저장한다. 인식 결과가 계약(영역 번호 1..n, 영역마다 후보 1~3개와 순위 1..n, 서로 다른 이름 등)을 어기면 사진은 남기고
+     * {@code INVALID_RESPONSE} 실패로 저장한다.
      */
     @Transactional
     public MealPhotoRecognition record(
@@ -52,15 +56,14 @@ public class MealPhotoRecognitionWriter {
 
     private MealPhotoRecognition recognized(long memberId, MealPhoto photo, Recognized result) {
         try {
-            Map<String, Food> catalog = catalog(result.foods());
-            List<RecognitionCandidate> candidates =
-                    result.foods().stream()
-                            .map(food -> candidate(food, catalog.get(food.name())))
-                            .toList();
+            Map<String, Food> catalog =
+                    catalog(result.regions().stream().flatMap(r -> r.foods().stream()).toList());
+            List<RecognitionRegion> regions =
+                    result.regions().stream().map(region -> region(region, catalog)).toList();
             RecognitionModel model =
                     new RecognitionModel(
                             result.modelName(), result.modelVersion(), result.modelStage());
-            return MealPhotoRecognition.recognized(memberId, photo, model, candidates);
+            return MealPhotoRecognition.recognized(memberId, photo, model, regions);
         } catch (IllegalArgumentException e) {
             log.warn("사진 인식 응답이 계약에 맞지 않는다: {}", e.getMessage());
             return MealPhotoRecognition.failed(
@@ -117,6 +120,16 @@ public class MealPhotoRecognitionWriter {
             return a.getBrandName() == null ? a : b;
         }
         return a.getId() < b.getId() ? a : b;
+    }
+
+    private static RecognitionRegion region(RecognizedRegion region, Map<String, Food> catalog) {
+        Box box = region.box();
+        return new RecognitionRegion(
+                region.regionNo(),
+                box == null ? null : RegionBox.of(box.x(), box.y(), box.width(), box.height()),
+                region.foods().stream()
+                        .map(food -> candidate(food, catalog.get(food.name())))
+                        .toList());
     }
 
     private static RecognitionCandidate candidate(RecognizedFood food, Food listed) {

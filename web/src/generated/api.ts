@@ -404,6 +404,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/foods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 음식 검색
+         * @description 이름이나 업체명에 검색어가 들어 있는 음식 목록을 공백과 대소문자를 무시하고 찾는다. 공용 음식과 요청한 회원의 개인 음식(owned=true)만 나온다. 이름의 정확 일치, 앞부분 일치, 부분 일치, 업체명만 일치 순으로 페이지 조회한다. 한 페이지는 최대 20개이며 결과가 없으면 빈 배열이다. 오류: INVALID_INPUT(400) keyword가 없거나 공백뿐이거나 50자 초과, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
+         */
+        get: operations["searchFoods"];
+        put?: never;
+        /**
+         * 개인 음식 만들기
+         * @description 음식 목록에 없는 음식을 만든 회원만 보는 개인 음식으로 만든다(S15P31E101-656). 영양은 1회 섭취량 기준으로 받고 서버가 100g당 영양으로 바꾼다. 칼로리는 필수이고 탄수화물·단백질·지방은 없으면 0이다. 새 clientUuid면 201이다. 같은 회원의 같은 clientUuid면 이미 만든 음식을 200으로 돌려준다(내용은 비교하지 않는다). 오류: INVALID_INPUT(400) 필수 값 누락, 이름이 공백 제거 뒤 1-50자가 아님, servingGrams가 1-5000이 아님, 음수 영양, 100g당 900kcal 초과, 탄·단·지 합이 servingGrams 초과, CONFLICT(409) 다른 회원이 쓴 clientUuid, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
+         */
+        post: operations["createMemberFood"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/food-recognitions": {
         parameters: {
             query?: never;
@@ -956,26 +980,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/foods": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 음식 검색
-         * @description 이름이나 업체명에 검색어가 들어 있는 음식 목록을 공백과 대소문자를 무시하고 찾는다. 이름의 정확 일치, 앞부분 일치, 부분 일치, 업체명만 일치 순으로 페이지 조회한다. 한 페이지는 최대 20개이며 결과가 없으면 빈 배열이다. 오류: INVALID_INPUT(400) keyword가 없거나 공백뿐이거나 50자 초과, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
-         */
-        get: operations["searchFoods"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/food-recognitions/{recognitionId}": {
         parameters: {
             query?: never;
@@ -1171,6 +1175,26 @@ export interface paths {
          * @description 회원을 탈퇴시키고 그 회원의 리프레시 토큰을 모두 폐기한다. 개인 데이터는 지워지고, 같은 소셜 계정으로 다시 로그인하면 새 회원이 된다. 온보딩 전 회원도 부를 수 있고, 이미 탈퇴했어도 성공한다. 이미 발급한 액세스 토큰으로 다른 API를 부르면 MEMBER_WITHDRAWN 401이다. 오류: UNAUTHORIZED 401, NOT_FOUND 404(토큰의 회원 행이 없음)
          */
         delete: operations["withdraw"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/foods/{foodId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 개인 음식 숨기기
+         * @description 자기 개인 음식을 검색과 새 식사에서 뺀다. 이미 기록한 식사는 그대로다. 이미 숨긴 음식을 다시 숨기면 그대로 두고 200이다. 되돌리지 않는다. 오류: INVALID_INPUT(400) 음식 ID 형식 오류, NOT_FOUND(404) 없는 음식이거나 공용 음식이거나 다른 회원의 음식, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
+         */
+        delete: operations["hideMemberFood"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1988,7 +2012,13 @@ export interface components {
         MealItemRequest: {
             /**
              * Format: int32
-             * @description 사진 식사에서 이 항목이 온 후보 순번. 후보에 없던 항목이면 생략한다
+             * @description 사진 식사에서 이 항목이 온 후보의 영역 번호. candidateRank와 함께 보내고, 후보에 없던 항목이면 둘 다 생략한다
+             * @example 1
+             */
+            candidateRegionNo?: number | null;
+            /**
+             * Format: int32
+             * @description 사진 식사에서 이 항목이 온 영역 안의 후보 순번. 후보에 없던 항목이면 생략한다
              * @example 1
              */
             candidateRank?: number | null;
@@ -2087,7 +2117,13 @@ export interface components {
             nutrition: components["schemas"]["MealNutritionResponse"];
             /**
              * Format: int32
-             * @description 이 항목이 온 인식 후보의 순번. 사진 식사에서 후보를 고르거나 고친 항목만 있고, 더한 음식이나 사진 없는 식사는 null
+             * @description 이 항목이 온 인식 후보의 영역 번호. candidateRank와 함께 있거나 함께 null이다
+             * @example 1
+             */
+            candidateRegionNo: number | null;
+            /**
+             * Format: int32
+             * @description 이 항목이 온 인식 후보의 영역 안 순번. 사진 식사에서 후보를 고르거나 고친 항목만 있고, 더한 음식이나 사진 없는 식사는 null
              * @example 1
              */
             candidateRank: number | null;
@@ -2131,10 +2167,10 @@ export interface components {
              * @example https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=...
              */
             photoUrl: string | null;
-            /** @description 회원이 인식 결과의 음식을 고쳤는지. 후보의 음식을 바꿨거나, 고르지 않은 후보가 있거나, 후보에 없는 음식을 더했으면 true다. 양만 바꿨으면 false다. 지금 항목으로 계산한다. 인식에 실패한 사진이면 null */
+            /** @description 회원이 인식 결과의 음식을 고쳤는지. 영역의 순위 1과 다른 음식을 골랐거나, 영역을 뺐거나, 후보에 없는 음식을 더했으면 true다. 양만 바꿨으면 false다. 지금 항목으로 계산한다. 인식에 실패한 사진이면 null */
             corrected: boolean | null;
-            /** @description 모델이 인식한 원본 후보. 사진 인식 응답과 같은 값이며, 인식에 실패했으면 빈 배열 */
-            candidates: components["schemas"]["RecognitionCandidateResponse"][];
+            /** @description 모델이 인식한 원본 영역과 후보. 사진 인식 응답과 같은 값이며, 인식에 실패했으면 빈 배열 */
+            regions: components["schemas"]["RecognitionRegionResponse"][];
         };
         MealResponse: {
             /**
@@ -2199,7 +2235,7 @@ export interface components {
         RecognitionCandidateResponse: {
             /**
              * Format: int32
-             * @description 후보 순번 1~3. 식사를 저장할 때 항목이 어느 후보에서 왔는지 이 값으로 보낸다
+             * @description 영역 안의 후보 순번 1~3. 식사를 저장할 때 영역 번호와 함께 항목이 어느 후보에서 왔는지 보낸다
              * @example 1
              */
             rank: number;
@@ -2224,6 +2260,40 @@ export interface components {
             nutrition: components["schemas"]["NutritionResponse"];
             /** @description 100그램당 영양. 회원이 양을 바꾸면 이 값으로 다시 계산해 보인다. 목록에 없는 음식은 모두 0 */
             nutritionPer100g: components["schemas"]["FoodNutritionResponse"];
+        };
+        RecognitionRegionResponse: {
+            /**
+             * Format: int32
+             * @description 영역 번호. 1부터 이어진다. 식사를 저장할 때 항목이 어느 영역의 후보에서 왔는지 이 값으로 보낸다
+             * @example 1
+             */
+            regionNo: number;
+            /** @description 영역의 상자. 사진 전체를 한 음식으로 인식했으면 null이다. 지금은 늘 null이고, 탐지 상자는 이후에 채운다 */
+            box: components["schemas"]["RegionBoxResponse"] | null;
+            /** @description 이 영역 음식의 대안 후보. 순위 1부터 1~3개이고 같은 음식이 반복되지 않는다 */
+            candidates: components["schemas"]["RecognitionCandidateResponse"][];
+        };
+        RegionBoxResponse: {
+            /**
+             * @description 왼쪽 끝 x. 0-1
+             * @example 0.12
+             */
+            x: number;
+            /**
+             * @description 위쪽 끝 y. 0-1
+             * @example 0.3
+             */
+            y: number;
+            /**
+             * @description 너비. 0-1
+             * @example 0.4
+             */
+            width: number;
+            /**
+             * @description 높이. 0-1
+             * @example 0.35
+             */
+            height: number;
         };
         ApiResponseLastMealRecommendationResponse: {
             success?: boolean;
@@ -2341,6 +2411,66 @@ export interface components {
             /** @description 목표 90%까지 모자라는 g */
             grams: number;
         };
+        MemberFoodCreateRequest: {
+            /**
+             * Format: uuid
+             * @description 폰이 생성 화면을 열 때 만든 UUID. 같은 요청을 다시 보낼 때 같은 값을 쓴다
+             */
+            clientUuid: string;
+            /**
+             * @description 음식 이름. 앞뒤 공백을 뺀 뒤 1-50자
+             * @example 할머니 손만두
+             */
+            name: string;
+            /**
+             * Format: int32
+             * @description 1회 섭취량(g). 1-5000 정수이며 검색에서 입력 기본 양이 된다
+             * @example 200
+             */
+            servingGrams: number;
+            /**
+             * Format: int32
+             * @description 1회 섭취량의 칼로리(kcal). 0 이상 정수. 100g당 900kcal를 넘을 수 없다
+             * @example 450
+             */
+            kcal: number;
+            /**
+             * @description 1회 섭취량의 탄수화물(g). 없으면 0. 소수 첫째 자리로 반올림
+             * @example 55.5
+             */
+            carbohydrateG?: number | null;
+            /** @description 1회 섭취량의 단백질(g). 없으면 0 */
+            proteinG?: number | null;
+            /** @description 1회 섭취량의 지방(g). 없으면 0 */
+            fatG?: number | null;
+        };
+        ApiResponseFoodResponse: {
+            success?: boolean;
+            data?: components["schemas"]["FoodResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        FoodResponse: {
+            /**
+             * Format: int64
+             * @description 음식 ID. 식사 항목이 이 값으로 음식 목록의 음식을 가리킨다
+             */
+            id: number;
+            /**
+             * @description 음식 이름. 화면에 보이는 이름
+             * @example 김밥
+             */
+            name: string;
+            /** @description 100그램당 영양. 양을 곱한 영양은 서버가 식사를 저장할 때 다시 계산한다 */
+            nutritionPer100g: components["schemas"]["FoodNutritionResponse"];
+            /**
+             * Format: int32
+             * @description 기준 중량(g). 개인 음식은 만들 때의 1회 섭취량이다. 모르면 null이며 폰은 100g을 입력 기본값으로 쓴다
+             * @example 200
+             */
+            servingGrams: number | null;
+            /** @description 요청한 회원이 만든 개인 음식인지. 개인 음식은 만든 회원에게만 보인다 */
+            owned: boolean;
+        };
         ApiResponseMealPhotoRecognitionResponse: {
             success?: boolean;
             data?: components["schemas"]["MealPhotoRecognitionResponse"];
@@ -2358,8 +2488,8 @@ export interface components {
              * @enum {string}
              */
             status: "RECOGNIZED" | "FAILED";
-            /** @description 인식 후보. RECOGNIZED면 순번 1부터 1~3개, FAILED면 빈 배열 */
-            candidates: components["schemas"]["RecognitionCandidateResponse"][];
+            /** @description 인식 영역. RECOGNIZED면 영역 번호 1부터 1개 이상이고 영역마다 후보가 1~3개다. 지금은 사진 전체 영역 하나다. FAILED면 빈 배열 */
+            regions: components["schemas"]["RecognitionRegionResponse"][];
             /**
              * @description 사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 응답을 다시 받아 새 주소를 쓴다. S3로 옮기기 전에 저장된 사진이면 null이다
              * @example https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=...
@@ -2632,7 +2762,12 @@ export interface components {
             nutrition: components["schemas"]["ChangedMealNutritionResponse"];
             /**
              * Format: int32
-             * @description 인식 후보 순번. 후보에서 온 항목만 있다
+             * @description 인식 후보의 영역 번호. 후보에서 온 항목만 있다
+             */
+            candidateRegionNo: number | null;
+            /**
+             * Format: int32
+             * @description 인식 후보의 영역 안 순번. 후보에서 온 항목만 있다
              */
             candidateRank: number | null;
         };
@@ -3356,7 +3491,13 @@ export interface components {
             nutrition: components["schemas"]["MealNutritionValueResponse"];
             /**
              * Format: int32
-             * @description 이 항목이 온 인식 후보의 순번. 사진 식사에서 후보를 고르거나 고친 항목만 있고, 더한 음식이나 사진 없는 식사는 null
+             * @description 이 항목이 온 인식 후보의 영역 번호. candidateRank와 함께 있거나 함께 null이다
+             * @example 1
+             */
+            candidateRegionNo: number | null;
+            /**
+             * Format: int32
+             * @description 이 항목이 온 인식 후보의 영역 안 순번. 사진 식사에서 후보를 고르거나 고친 항목만 있고, 더한 음식이나 사진 없는 식사는 null
              * @example 1
              */
             candidateRank: number | null;
@@ -3561,20 +3702,6 @@ export interface components {
             data?: components["schemas"]["FoodSearchResponse"];
             error?: components["schemas"]["ErrorDetail"];
         };
-        FoodResponse: {
-            /**
-             * Format: int64
-             * @description 음식 ID. 식사 항목이 이 값으로 음식 목록의 음식을 가리킨다
-             */
-            id: number;
-            /**
-             * @description 음식 이름. 화면에 보이는 이름
-             * @example 김밥
-             */
-            name: string;
-            /** @description 100그램당 영양. 양을 곱한 영양은 서버가 식사를 저장할 때 다시 계산한다 */
-            nutritionPer100g: components["schemas"]["FoodNutritionResponse"];
-        };
         FoodSearchResponse: {
             /** @description 현재 페이지의 음식. 최대 20개이고 없으면 빈 배열이다. 공백과 대소문자를 무시한 이름의 정확 일치, 앞부분 일치, 부분 일치, 업체명만 일치 순이다. 같은 등급은 업체 없는 음식, 짧은 이름, 이름, ID 순이다. 이름순은 서버 DB의 정렬 규칙(MySQL utf8mb4_0900_ai_ci)을 따르므로 기호가 섞인 이름은 코드 포인트 순서와 다를 수 있다 */
             items: components["schemas"]["FoodResponse"][];
@@ -3767,7 +3894,13 @@ export interface components {
         CorrectionPairCandidateResponse: {
             /**
              * Format: int32
-             * @description 순위. 1이 가장 높다
+             * @description 후보가 속한 인식 영역 번호. 지금은 사진 전체 영역 1이다
+             * @example 1
+             */
+            regionNo: number;
+            /**
+             * Format: int32
+             * @description 영역 안의 순위. 1이 가장 높다
              */
             rank: number;
             /** @description 음식 이름 */
@@ -3803,7 +3936,12 @@ export interface components {
             grams: number;
             /**
              * Format: int32
-             * @description 이 항목이 온 후보의 순위. 후보에 없던 음식이면 null
+             * @description 이 항목이 온 후보의 영역 번호. 후보에 없던 음식이면 null
+             */
+            candidateRegionNo: number | null;
+            /**
+             * Format: int32
+             * @description 이 항목이 온 후보의 영역 안 순위. 후보에 없던 음식이면 null
              */
             candidateRank: number | null;
         };
@@ -5095,6 +5233,69 @@ export interface operations {
             };
         };
     };
+    searchFoods: {
+        parameters: {
+            query: {
+                /**
+                 * @description 음식 이름이나 업체명의 일부. 한 글자 이상이고 대소문자와 공백을 무시한다
+                 * @example 김밥
+                 */
+                keyword: string;
+                /** @description 페이지 번호. 0부터 시작 */
+                page?: number;
+                /** @description 페이지 크기. 최대 20개 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFoodSearchResponse"];
+                };
+            };
+        };
+    };
+    createMemberFood: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberFoodCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description 같은 clientUuid로 이미 만든 음식이다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFoodResponse"];
+                };
+            };
+            /** @description 새로 만들었다. Location 헤더에 음식 주소가 있다 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseFoodResponse"];
+                };
+            };
+        };
+    };
     recognizeMealPhoto: {
         parameters: {
             query?: never;
@@ -6104,36 +6305,6 @@ export interface operations {
             };
         };
     };
-    searchFoods: {
-        parameters: {
-            query: {
-                /**
-                 * @description 음식 이름이나 업체명의 일부. 한 글자 이상이고 대소문자와 공백을 무시한다
-                 * @example 김밥
-                 */
-                keyword: string;
-                /** @description 페이지 번호. 0부터 시작 */
-                page?: number;
-                /** @description 페이지 크기. 최대 20개 */
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseFoodSearchResponse"];
-                };
-            };
-        };
-    };
     getMealPhotoRecognition: {
         parameters: {
             query?: never;
@@ -6407,6 +6578,32 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    hideMemberFood: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 음식 ID
+                 * @example 42
+                 */
+                foodId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 숨겼거나 이미 숨긴 음식이다. data는 null이다 */
             200: {
                 headers: {
                     [name: string]: unknown;

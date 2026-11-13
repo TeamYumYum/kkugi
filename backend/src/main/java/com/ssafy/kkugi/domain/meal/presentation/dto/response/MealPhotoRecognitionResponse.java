@@ -19,10 +19,12 @@ public record MealPhotoRecognitionResponse(
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 RecognitionStatus status,
         @Schema(
-                        description = "인식 후보. RECOGNIZED면 순번 1부터 1~3개, FAILED면 빈 배열",
+                        description =
+                                "인식 영역. RECOGNIZED면 영역 번호 1부터 1개 이상이고 영역마다 후보가 1~3개다. 지금은 사진 전체 영역 하나다."
+                                        + " FAILED면 빈 배열",
                         nullable = false,
                         requiredMode = Schema.RequiredMode.REQUIRED)
-                List<RecognitionCandidateResponse> candidates,
+                List<RecognitionRegionResponse> regions,
         @Schema(
                         description =
                                 "사진을 읽는 주소(S3 GET presigned URL). 인증 헤더 없이 GET 하며, 유효 시간(10분)이 지나면 응답을 다시 받아 새"
@@ -41,9 +43,7 @@ public record MealPhotoRecognitionResponse(
         return new MealPhotoRecognitionResponse(
                 recognition.getId(),
                 recognition.getStatus(),
-                recognition.getCandidates().stream()
-                        .map(RecognitionCandidateResponse::from)
-                        .toList(),
+                recognition.getRegions().stream().map(RecognitionRegionResponse::from).toList(),
                 photoUrl);
     }
 }

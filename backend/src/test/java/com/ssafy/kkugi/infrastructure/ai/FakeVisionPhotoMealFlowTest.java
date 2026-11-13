@@ -79,12 +79,18 @@ class FakeVisionPhotoMealFlowTest {
                                                                 PhotoFixtures.jpeg()))))
                         .andExpect(status().isCreated())
                         .andExpect(jsonPath("$.data.status").value("RECOGNIZED"))
-                        .andExpect(jsonPath("$.data.candidates.length()").value(3))
-                        .andExpect(jsonPath("$.data.candidates[0].foodName").value("김치찌개"))
-                        .andExpect(jsonPath("$.data.candidates[0].foodId").value(stew.getId()))
-                        .andExpect(jsonPath("$.data.candidates[1].foodId").value(bibimbap.getId()))
+                        .andExpect(jsonPath("$.data.regions[0].candidates.length()").value(3))
                         .andExpect(
-                                jsonPath("$.data.candidates[2].foodId").value(soybeanStew.getId()))
+                                jsonPath("$.data.regions[0].candidates[0].foodName").value("김치찌개"))
+                        .andExpect(
+                                jsonPath("$.data.regions[0].candidates[0].foodId")
+                                        .value(stew.getId()))
+                        .andExpect(
+                                jsonPath("$.data.regions[0].candidates[1].foodId")
+                                        .value(bibimbap.getId()))
+                        .andExpect(
+                                jsonPath("$.data.regions[0].candidates[2].foodId")
+                                        .value(soybeanStew.getId()))
                         .andReturn()
                         .getResponse()
                         .getContentAsString();
@@ -92,7 +98,7 @@ class FakeVisionPhotoMealFlowTest {
         assertThat(recognitionId).isPositive();
 
         String body =
-                "{\"clientUuid\":\"%s\",\"clientRevision\":1,\"eatenAt\":\"2026-10-20T12:30:00+09:00\",\"mealType\":\"LUNCH\",\"photoRecognitionId\":%d,\"items\":[{\"candidateRank\":1,\"foodId\":%d,\"grams\":300}]}"
+                "{\"clientUuid\":\"%s\",\"clientRevision\":1,\"eatenAt\":\"2026-10-20T12:30:00+09:00\",\"mealType\":\"LUNCH\",\"photoRecognitionId\":%d,\"items\":[{\"candidateRegionNo\":1,\"candidateRank\":1,\"foodId\":%d,\"grams\":300}]}"
                         .formatted(UUID.randomUUID(), recognitionId, stew.getId());
         mockMvc.perform(
                         authorized(post("/api/v1/meals"))

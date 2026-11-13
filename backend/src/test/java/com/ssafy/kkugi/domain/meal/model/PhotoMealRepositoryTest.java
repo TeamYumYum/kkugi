@@ -33,7 +33,7 @@ class PhotoMealRepositoryTest {
                         meal(
                                 "3f2b8c1e-9d4a-4f6b-8e2c-1a7d5b9c0e34",
                                 photo,
-                                List.of(rice(250).fromCandidate(2), MealItem.unlisted("김밥"))));
+                                List.of(rice(250).fromCandidate(2, 1), MealItem.unlisted("김밥"))));
         entityManager.clear();
 
         Meal found = mealRepository.findByClientUuid(saved.getClientUuid()).orElseThrow();
@@ -41,8 +41,10 @@ class PhotoMealRepositoryTest {
         assertThat(found.getPhotoRecognitionId()).isEqualTo(photo.recognitionId());
         assertThat(found.getPhotoCandidateCount()).isEqualTo(2);
         assertThat(found.getItems())
-                .extracting(MealItem::getCandidateRank)
-                .containsExactly(2, null);
+                .extracting(MealItem::getCandidateRegionNo, MealItem::getCandidateRank)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(2, 1),
+                        org.assertj.core.groups.Tuple.tuple(null, null));
         assertThat(mealRepository.existsByPhotoRecognitionId(photo.recognitionId())).isTrue();
         assertThat(mealRepository.existsByPhotoRecognitionId(photo.recognitionId() + 1)).isFalse();
     }
@@ -86,7 +88,7 @@ class PhotoMealRepositoryTest {
     private MealPhotoRecognition saveRecognition() {
         MealPhotoRecognition recognition =
                 recognitionRepository.save(
-                        MealPhotoRecognition.recognized(
+                        PhotoFixtures.separateFoods(
                                 MEMBER_ID,
                                 MealPhoto.of(PhotoFixtures.jpeg()),
                                 PhotoFixtures.model(),

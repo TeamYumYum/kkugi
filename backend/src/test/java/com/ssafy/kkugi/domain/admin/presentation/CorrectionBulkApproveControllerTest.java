@@ -197,14 +197,14 @@ class CorrectionBulkApproveControllerTest {
     private long pair(LocalDateTime eatenAt) {
         MealPhotoRecognition recognition =
                 recognitionRepository.save(
-                        MealPhotoRecognition.recognized(
+                        PhotoFixtures.separateFoods(
                                 MEMBER,
                                 MealPhoto.of(PhotoFixtures.jpeg()),
                                 new RecognitionModel("nyamnyam-vision", "3", "Production"),
                                 List.of(
                                         RecognitionCandidate.unlisted(
                                                 1, "01", new BigDecimal("0.9"), "쌀밥"))));
-        meal(recognition, eatenAt, MealItem.unlisted("쌀밥").fromCandidate(1));
+        meal(recognition, eatenAt, MealItem.unlisted("쌀밥").fromCandidate(1, 1));
         return recognition.getId();
     }
 

@@ -14,7 +14,7 @@ import java.util.List;
  * Meal의 model 타입을 담지 않고, 회원 ID·식사 ID처럼 회원을 알아볼 단서를 넣지 않는다(Q-ADMIN-02).
  *
  * @param recognizedAt 인식 시각(한국 시간)
- * @param candidates 모델의 원본 후보. 순위 차례이며 1개 이상이다
+ * @param candidates 모델의 원본 후보. 영역 번호, 순위 차례이며 1개 이상이다
  * @param items 식사의 지금 항목. 저장한 차례다
  * @param corrected 회원이 인식 결과의 음식을 고쳤는지(모델 3장 도메인 서비스로 계산)
  * @param eatenAt 식사한 시각(한국 시간)
@@ -36,14 +36,22 @@ public record CorrectionPairView(
         String photoUrl) {
 
     /**
+     * @param regionNo 후보가 속한 인식 영역의 번호(S15P31E101-660)
+     * @param rank 영역 안의 순위
      * @param foodId 음식 목록에 있는 음식이면 그 ID, 없으면 null
      * @param grams 추정한 양. 목록에 없는 음식은 0
      */
     public record Candidate(
-            int rank, String foodName, Long foodId, int grams, BigDecimal confidence) {
+            int regionNo,
+            int rank,
+            String foodName,
+            Long foodId,
+            int grams,
+            BigDecimal confidence) {
 
         static Candidate from(RecognitionCandidate candidate) {
             return new Candidate(
+                    candidate.getRegionNo(),
                     candidate.getRank(),
                     candidate.getFoodName(),
                     candidate.getFoodId(),
@@ -54,15 +62,22 @@ public record CorrectionPairView(
 
     /**
      * @param foodId 음식 목록에 있는 음식이면 그 ID, 없으면 null
-     * @param candidateRank 이 항목이 온 후보의 순위. 후보에 없던 음식이면 null
+     * @param candidateRegionNo 이 항목이 온 후보의 영역 번호. 후보에 없던 음식이면 null
+     * @param candidateRank 이 항목이 온 후보의 영역 안 순위. 후보에 없던 음식이면 null
      */
-    public record Item(String foodName, Long foodId, int grams, Integer candidateRank) {
+    public record Item(
+            String foodName,
+            Long foodId,
+            int grams,
+            Integer candidateRegionNo,
+            Integer candidateRank) {
 
         static Item from(MealItem item) {
             return new Item(
                     item.getFoodName(),
                     item.getFoodId(),
                     item.getAmount().grams(),
+                    item.getCandidateRegionNo(),
                     item.getCandidateRank());
         }
     }
@@ -77,7 +92,7 @@ public record CorrectionPairView(
                 recognition.getModel().version(),
                 candidates.stream().map(Candidate::from).toList(),
                 items.stream().map(Item::from).toList(),
-                PhotoMealCorrection.isCorrected(candidates, items),
+                PhotoMealCorrection.isCorrected(recognition.getRegions(), items),
                 meal.getEatenAt(),
                 meal.getMealType().name(),
                 meal.isDeleted(),

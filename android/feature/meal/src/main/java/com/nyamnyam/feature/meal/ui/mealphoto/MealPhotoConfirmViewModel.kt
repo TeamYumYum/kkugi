@@ -38,8 +38,9 @@ import javax.inject.Inject
 
 /**
  * 사진 인식 결과를 확인하고 고쳐 사진 식사로 저장한다(REQ-MEAL-02·03·04, S15P31E101-262).
- * 후보에서 온 항목은 순번을 들고 다녀, 바꾼 후보는 같은 순번으로, 뺀 후보는 순번 없이, 더한 음식은 순번 없이 보낸다.
- * 서버가 이 순번으로 원본 인식과 최종 결과를 잇고 수정 여부를 계산한다(Q-MEAL-17).
+ * 영역마다 1순위 후보로 음식 행 하나를 만든다. 행은 (영역 번호, 순번)을 들고 다닌다. 후보 시트에서 2·3순위를 고르면 그 순번으로,
+ * 검색으로 바꾸면 순번을 지킨 채, 더한 음식은 둘 다 없이 보낸다. 뺀 영역은 보내지 않는다.
+ * 서버가 이 값으로 원본 인식과 최종 결과를 잇고 수정 여부를 계산한다(Q-MEAL-17, S15P31E101-660).
  * 인식과 초안은 메모리에만 있다. 화면을 떠나거나 프로세스가 다시 만들어지면 사라지며, 기기에 쌓아 두거나 자동으로 다시 보내지 않는다(ADR-0023).
  *
  * @param mealRepository 오늘 먹은 칼로리와 목표를 읽어 M3의 목표 문장을 만든다. null이면 읽지 않는다(단위 테스트)
@@ -75,7 +76,8 @@ class MealPhotoConfirmViewModel internal constructor(
             MealPhotoConfirmUiState(
                 recognitionId = recognition.recognitionId,
                 recognized = recognition.recognized,
-                foods = recognition.foods.sortedBy { it.rank }.map { it.toEntryFood(newKey()) },
+                regions = recognition.regions,
+                foods = recognition.regions.map { it.candidates.first().toEntryFood(newKey(), it.regionNo) },
                 mealType = defaultMealType(now.toLocalTime()),
                 mealDate = now.toLocalDate(),
                 timeInput = formatMealTime(now.toLocalTime()),
@@ -109,7 +111,7 @@ class MealPhotoConfirmViewModel internal constructor(
         state.copy(foods = state.foods.map { if (it.key == key && it.catalogId != null) it.copy(gramsInput = input) else it })
     }
 
-    /** 후보를 빼면 그 순번은 보내지 않는다. 서버는 고르지 않은 후보가 있으면 고친 식사로 본다 */
+    /** 영역의 음식을 빼면 그 영역은 보내지 않는다. 서버는 고르지 않은 영역이 있으면 고친 식사로 본다 */
     fun onFoodRemoved(key: String) = edit { state -> state.copy(foods = state.foods.filterNot { it.key == key }) }
 
     fun onMealTypeChanged(mealType: MealType) = edit { it.copy(mealType = mealType) }
@@ -126,9 +128,41 @@ class MealPhotoConfirmViewModel internal constructor(
     /** 음식을 더하려고 M5를 연다 */
     fun onSearchOpened() = edit { it.copy(isSearching = true, replacingKey = null) }
 
-    /** 이 항목을 다른 음식으로 바꾸려고 M5를 연다. 후보 항목은 순번을 지킨 채 바뀐다 */
+    /**
+     * M4 `다른 음식으로`. 대안 후보가 둘 이상인 영역의 항목이면 후보 시트를 열고, 아니면 바꾸기 모드의 M5를 연다.
+     * 후보 항목은 검색으로 바꿔도 영역 번호와 순번을 지킨다.
+     */
     fun onReplaceRequested(key: String) =
-        edit { state -> if (state.foods.any { it.key == key }) state.copy(isSearching = true, replacingKey = key) else state }
+        edit { state ->
+            val food = state.foods.firstOrNull { it.key == key }
+            when {
+                food == null -> state
+                (state.regionOf(food)?.candidates?.size ?: 0) > 1 -> state.copy(choosingKey = key)
+                else -> state.copy(isSearching = true, replacingKey = key)
+            }
+        }
+
+    /** 후보 시트에서 [rank]순위를 고른다. 그 후보의 음식, 양, 영양으로 행을 바꾸고 순번을 [rank]로 바꾼다 */
+    fun onCandidateChosen(rank: Int) =
+        edit { state ->
+            val food = state.choosingFood
+            val candidate = food?.let(state::regionOf)?.candidates?.firstOrNull { it.rank == rank }
+            if (food == null || candidate == null) {
+                state.copy(choosingKey = null)
+            } else {
+                val chosen = candidate.toEntryFood(food.key, food.candidateRegionNo ?: return@edit state)
+                state.copy(choosingKey = null, foods = state.foods.map { if (it.key == food.key) chosen else it })
+            }
+        }
+
+    /** 후보 시트의 `직접 검색`. 시트를 닫고 그 행을 바꾸기 모드의 M5로 연다 */
+    fun onSearchFromCandidates() =
+        edit { state ->
+            val key = state.choosingKey
+            if (key == null) state else state.copy(choosingKey = null, isSearching = true, replacingKey = key)
+        }
+
+    fun onCandidatesClosed() = _uiState.update { it.copy(choosingKey = null) }
 
     fun onSearchClosed() = _uiState.update { it.copy(isSearching = false, replacingKey = null) }
 
@@ -170,6 +204,10 @@ class MealPhotoConfirmViewModel internal constructor(
             state.isSaving -> false
             state.isSearching -> {
                 onSearchClosed()
+                false
+            }
+            state.choosingKey != null -> {
+                onCandidatesClosed()
                 false
             }
             else -> true
@@ -231,9 +269,18 @@ class MealPhotoConfirmViewModel internal constructor(
         val items =
             state.foods.map { food ->
                 if (food.catalogId == null) {
-                    MealSaveItem(foodName = food.name, candidateRank = food.candidateRank)
+                    MealSaveItem(
+                        foodName = food.name,
+                        candidateRegionNo = food.candidateRegionNo,
+                        candidateRank = food.candidateRank,
+                    )
                 } else {
-                    MealSaveItem(foodId = food.catalogId, grams = food.grams, candidateRank = food.candidateRank)
+                    MealSaveItem(
+                        foodId = food.catalogId,
+                        grams = food.grams,
+                        candidateRegionNo = food.candidateRegionNo,
+                        candidateRank = food.candidateRank,
+                    )
                 }
             }
         return PhotoMealDraft(items, state.mealType, eatenAt)
@@ -267,10 +314,13 @@ private fun localErrorOf(state: MealPhotoConfirmUiState): PhotoMealSaveError =
         else -> PhotoMealSaveError.TIME
     }
 
-/** 목록 음식 후보는 후보의 양(1인분 기준 중량)과 100g당 영양으로, 목록 밖 후보는 이름만으로 담는다. 둘 다 순번을 지닌다 */
-private fun RecognizedFood.toEntryFood(key: String): MealEntryFood =
+/** 목록 음식 후보는 후보의 양(1인분 기준 중량)과 100g당 영양으로, 목록 밖 후보는 이름만으로 담는다. 둘 다 영역 번호와 순번을 지닌다 */
+private fun RecognizedFood.toEntryFood(
+    key: String,
+    regionNo: Int,
+): MealEntryFood =
     if (foodId == null) {
-        MealEntryFood(key = key, catalogId = null, name = name, candidateRank = rank)
+        MealEntryFood(key = key, catalogId = null, name = name, candidateRegionNo = regionNo, candidateRank = rank)
     } else {
         MealEntryFood(
             key = key,
@@ -278,6 +328,7 @@ private fun RecognizedFood.toEntryFood(key: String): MealEntryFood =
             name = name,
             nutritionPer100g = nutritionPer100g.toMealNutrition(),
             gramsInput = grams.toString(),
+            candidateRegionNo = regionNo,
             candidateRank = rank,
             baseGrams = grams,
         )

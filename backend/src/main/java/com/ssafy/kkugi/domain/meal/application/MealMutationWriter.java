@@ -43,7 +43,12 @@ public class MealMutationWriter {
             LocalDateTime now) {
         Meal meal = findOwn(memberId, mealId);
         meal.requireChangeAllowed(now);
-        meal.change(eatenAt, mealType, resolveItems(memberId, meal.getItems(), items), now);
+        meal.change(
+                eatenAt,
+                mealType,
+                resolveItems(memberId, meal.getItems(), items),
+                photoLookup.referenceOf(meal),
+                now);
         return ChangedMeal.from(meal, photoLookup.photoOf(meal));
     }
 
@@ -92,9 +97,10 @@ public class MealMutationWriter {
                                                                 .getNutritionPer100g(),
                                                         new FoodAmount(command.grams()));
                             }
-                            return command.candidateRank() == null
-                                    ? item
-                                    : item.fromCandidate(command.candidateRank());
+                            return command.isFromCandidate()
+                                    ? item.fromCandidate(
+                                            command.candidateRegionNo(), command.candidateRank())
+                                    : item;
                         })
                 .toList();
     }

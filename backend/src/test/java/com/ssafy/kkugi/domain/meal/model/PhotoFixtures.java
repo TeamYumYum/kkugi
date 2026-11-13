@@ -6,7 +6,9 @@ import java.math.BigDecimal;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.zip.CRC32;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -106,6 +108,25 @@ public final class PhotoFixtures {
 
     public static RecognitionCandidate unlisted(int rank, String name) {
         return RecognitionCandidate.unlisted(rank, "0" + rank, new BigDecimal("0.5"), name);
+    }
+
+    /**
+     * 후보마다 서로 다른 음식인 사진 인식. 후보 순위 n을 영역 n의 순위 1 후보로 둔다. 기존 데이터 이전(S15P31E101-660 플랜 Q4 안 B)과 같은
+     * 모양이라, 음식 여러 개를 담은 사진 식사를 만드는 테스트가 쓴다. 그 항목은 {@code fromCandidate(n, 1)}로 만든다.
+     */
+    public static MealPhotoRecognition separateFoods(
+            long memberId,
+            MealPhoto photo,
+            RecognitionModel model,
+            List<RecognitionCandidate> candidates) {
+        List<RecognitionRegion> regions = new ArrayList<>();
+        for (RecognitionCandidate candidate : candidates) {
+            int regionNo = candidate.getRank();
+            RecognitionCandidate top = candidate.placedIn(regionNo, null);
+            ReflectionTestUtils.setField(top, "rank", 1);
+            regions.add(new RecognitionRegion(regionNo, null, List.of(top)));
+        }
+        return MealPhotoRecognition.recognized(memberId, photo, model, regions);
     }
 
     private static void pngChunk(ByteBuffer b, String type, byte[] data) {

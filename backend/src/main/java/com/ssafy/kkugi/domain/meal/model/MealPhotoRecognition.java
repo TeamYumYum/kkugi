@@ -18,10 +18,13 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -67,12 +70,12 @@ public class MealPhotoRecognition {
     /** 인식에 쓴 모델. 성공이면 있고 실패면 없다. */
     @Embedded private RecognitionModel model;
 
-    /** 후보. 성공이면 순위 1부터 빠짐없이 1~3개이고, 실패면 없다. */
+    /** 후보. 성공이면 영역마다 순위 1부터 빠짐없이 1~3개이고, 실패면 없다. 영역은 이 행들의 영역 번호로 묶는다. */
     @ElementCollection
     @CollectionTable(
             name = "meal_photo_recognition_candidate",
             joinColumns = @JoinColumn(name = "recognition_id"))
-    @OrderBy("rank ASC")
+    @OrderBy("regionNo ASC, rank ASC")
     private List<RecognitionCandidate> candidates = new ArrayList<>();
 
     @CreationTimestamp
@@ -86,20 +89,25 @@ public class MealPhotoRecognition {
     }
 
     /**
-     * 인식에 성공한 결과. 후보는 사진에서 찾은 서로 다른 음식 1개 이상 3개 이하이며, 순위는 1부터 빠짐없이 이어진다(REQ-MEAL-02, Q-MEAL-01).
+     * 인식에 성공한 결과. 영역은 번호 1부터 빠짐없이 이어진다. 영역마다 후보는 한 음식의 대안 1개 이상 3개 이하이고, 순위는 1부터 이어지며, 신뢰도가 높은
+     * 순서이고, 이름이 겹치지 않는다(REQ-MEAL-02, Q-MEAL-01, S15P31E101-660).
      *
-     * @throws IllegalArgumentException 후보가 이 규칙을 어기면. 인식 서버의 응답이 계약을 어긴 경우다
+     * @throws IllegalArgumentException 영역이나 후보가 이 규칙을 어기면. 인식 서버의 응답이 계약을 어긴 경우다
      */
     public static MealPhotoRecognition recognized(
             long memberId,
             MealPhoto photo,
             RecognitionModel model,
-            List<RecognitionCandidate> candidates) {
-        requireCandidates(candidates);
+            List<RecognitionRegion> regions) {
+        requireRegions(regions);
         MealPhotoRecognition recognition =
                 new MealPhotoRecognition(memberId, photo, RecognitionStatus.RECOGNIZED);
         recognition.model = Objects.requireNonNull(model, "model");
-        recognition.candidates.addAll(candidates);
+        for (RecognitionRegion region : regions) {
+            for (RecognitionCandidate candidate : region.candidates()) {
+                recognition.candidates.add(candidate.placedIn(region.regionNo(), region.box()));
+            }
+        }
         return recognition;
     }
 
@@ -116,22 +124,50 @@ public class MealPhotoRecognition {
         return status == RecognitionStatus.RECOGNIZED;
     }
 
+    /** 모든 영역의 후보. 영역 번호, 순위 차례다. 실패면 비어 있다. */
     public List<RecognitionCandidate> getCandidates() {
         return List.copyOf(candidates);
     }
 
+    /** 후보를 영역으로 묶은 값. 영역 번호 차례이고 실패면 비어 있다. */
+    public List<RecognitionRegion> getRegions() {
+        Map<Integer, List<RecognitionCandidate>> byRegion = new TreeMap<>();
+        for (RecognitionCandidate candidate : candidates) {
+            byRegion.computeIfAbsent(candidate.getRegionNo(), no -> new ArrayList<>())
+                    .add(candidate);
+        }
+        List<RecognitionRegion> regions = new ArrayList<>();
+        byRegion.forEach(
+                (no, list) -> {
+                    list.sort(Comparator.comparingInt(RecognitionCandidate::getRank));
+                    regions.add(new RecognitionRegion(no, list.getFirst().getBox(), list));
+                });
+        return List.copyOf(regions);
+    }
+
+    private static void requireRegions(List<RecognitionRegion> regions) {
+        if (regions == null || regions.isEmpty()) {
+            throw new IllegalArgumentException("인식 영역은 1개 이상이어야 한다");
+        }
+        for (int i = 0; i < regions.size(); i++) {
+            RecognitionRegion region = Objects.requireNonNull(regions.get(i), "region");
+            if (region.regionNo() != i + 1) {
+                throw new IllegalArgumentException("인식 영역 번호는 1부터 빠짐없이 차례로 이어져야 한다");
+            }
+            requireCandidates(region.candidates());
+        }
+    }
+
     private static void requireCandidates(List<RecognitionCandidate> candidates) {
-        if (candidates == null
-                || candidates.isEmpty()
-                || candidates.size() > RecognitionCandidate.MAX_RANK) {
+        if (candidates.isEmpty() || candidates.size() > RecognitionCandidate.MAX_RANK) {
             throw new IllegalArgumentException(
-                    "인식 후보는 1개 이상 " + RecognitionCandidate.MAX_RANK + "개 이하여야 한다");
+                    "영역의 인식 후보는 1개 이상 " + RecognitionCandidate.MAX_RANK + "개 이하여야 한다");
         }
         Set<String> names = new HashSet<>();
         for (int i = 0; i < candidates.size(); i++) {
             RecognitionCandidate candidate = candidates.get(i);
             if (candidate.getRank() != i + 1) {
-                throw new IllegalArgumentException("인식 후보의 순위는 1부터 빠짐없이 차례로 이어져야 한다");
+                throw new IllegalArgumentException("인식 후보의 순위는 영역마다 1부터 빠짐없이 차례로 이어져야 한다");
             }
             if (i > 0
                     && candidates.get(i - 1).getConfidence().compareTo(candidate.getConfidence())
@@ -139,7 +175,7 @@ public class MealPhotoRecognition {
                 throw new IllegalArgumentException("인식 후보는 신뢰도가 높은 순서여야 한다");
             }
             if (!names.add(candidate.getFoodName())) {
-                throw new IllegalArgumentException("인식 후보는 서로 다른 음식이어야 한다");
+                throw new IllegalArgumentException("한 영역의 인식 후보는 서로 다른 음식이어야 한다");
             }
         }
     }

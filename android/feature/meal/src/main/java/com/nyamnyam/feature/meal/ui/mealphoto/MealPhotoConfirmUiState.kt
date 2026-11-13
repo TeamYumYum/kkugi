@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.meal.ui.mealphoto
 
+import com.nyamnyam.feature.meal.data.RecognizedRegion
 import com.nyamnyam.feature.meal.data.SavedMeal
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryFood
 import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
@@ -34,7 +35,9 @@ enum class PhotoMealSaveError {
  *
  * @property recognitionId 저장 요청에 보낼 사진 인식 ID. 확인을 시작하기 전에는 null이다
  * @property recognized 인식에 성공했는지. 실패면 후보 없이 검색으로 담는다
- * @property foods 담은 음식. 후보에서 온 항목은 `candidateRank`가 있다
+ * @property regions 인식한 영역과 영역별 대안 후보. 후보 시트가 쓴다. 인식에 실패했으면 비어 있다
+ * @property foods 담은 음식. 영역마다 1순위로 시작하고, 후보에서 온 항목은 `candidateRegionNo`와 `candidateRank`가 있다
+ * @property choosingKey 후보 시트를 연 항목의 키. 시트가 닫혀 있으면 null이다
  * @property isSearching 화면 안에서 M5(다른 음식 찾기)를 열었는지
  * @property replacingKey M5가 이 항목을 바꾸려고 열렸으면 그 키. 더하려고 열렸으면 null이다
  * @property saveError 저장 실패. 초안은 그대로 두고 회원이 다시 누를 때만 다시 보낸다
@@ -45,7 +48,9 @@ enum class PhotoMealSaveError {
 data class MealPhotoConfirmUiState(
     val recognitionId: Long? = null,
     val recognized: Boolean = false,
+    val regions: List<RecognizedRegion> = emptyList(),
     val foods: List<MealEntryFood> = emptyList(),
+    val choosingKey: String? = null,
     val mealType: MealType = MealType.SNACK,
     val mealDate: LocalDate? = null,
     val timeInput: String = "",
@@ -63,4 +68,10 @@ data class MealPhotoConfirmUiState(
     val hasInvalidGrams: Boolean get() = foods.any { it.catalogId != null && it.grams == null }
 
     val totalNutrition: MealNutrition get() = foods.totalNutrition()
+
+    /** 후보 시트를 연 항목. 시트가 닫혀 있으면 null이다 */
+    val choosingFood: MealEntryFood? get() = choosingKey?.let { key -> foods.firstOrNull { it.key == key } }
+
+    /** [food]가 온 영역. 후보에서 오지 않은 항목이면 null이다 */
+    fun regionOf(food: MealEntryFood): RecognizedRegion? = regions.firstOrNull { it.regionNo == food.candidateRegionNo }
 }

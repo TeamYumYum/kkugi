@@ -75,7 +75,12 @@ public record CorrectionPairResponse(
 
     @Schema(name = "CorrectionPairCandidateResponse")
     public record Candidate(
-            @Schema(description = "순위. 1이 가장 높다", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(
+                            description = "후보가 속한 인식 영역 번호. 지금은 사진 전체 영역 1이다",
+                            requiredMode = Schema.RequiredMode.REQUIRED,
+                            example = "1")
+                    int regionNo,
+            @Schema(description = "영역 안의 순위. 1이 가장 높다", requiredMode = Schema.RequiredMode.REQUIRED)
                     int rank,
             @Schema(description = "음식 이름", requiredMode = Schema.RequiredMode.REQUIRED)
                     String foodName,
@@ -108,7 +113,12 @@ public record CorrectionPairResponse(
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     int grams,
             @Schema(
-                            description = "이 항목이 온 후보의 순위. 후보에 없던 음식이면 null",
+                            description = "이 항목이 온 후보의 영역 번호. 후보에 없던 음식이면 null",
+                            nullable = true,
+                            requiredMode = Schema.RequiredMode.REQUIRED)
+                    Integer candidateRegionNo,
+            @Schema(
+                            description = "이 항목이 온 후보의 영역 안 순위. 후보에 없던 음식이면 null",
                             nullable = true,
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     Integer candidateRank) {}
@@ -122,6 +132,7 @@ public record CorrectionPairResponse(
                         .map(
                                 c ->
                                         new Candidate(
+                                                c.regionNo(),
                                                 c.rank(),
                                                 c.foodName(),
                                                 c.foodId(),
@@ -129,7 +140,14 @@ public record CorrectionPairResponse(
                                                 c.confidence()))
                         .toList(),
                 pair.items().stream()
-                        .map(i -> new Item(i.foodName(), i.foodId(), i.grams(), i.candidateRank()))
+                        .map(
+                                i ->
+                                        new Item(
+                                                i.foodName(),
+                                                i.foodId(),
+                                                i.grams(),
+                                                i.candidateRegionNo(),
+                                                i.candidateRank()))
                         .toList(),
                 pair.corrected(),
                 seoul(pair.eatenAt()),

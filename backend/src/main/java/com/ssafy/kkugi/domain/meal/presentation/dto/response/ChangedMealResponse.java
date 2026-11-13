@@ -74,7 +74,12 @@ public record ChangedMealResponse(
             @Schema(description = "이 항목의 영양", requiredMode = Schema.RequiredMode.REQUIRED)
                     ChangedMealNutritionResponse nutrition,
             @Schema(
-                            description = "인식 후보 순번. 후보에서 온 항목만 있다",
+                            description = "인식 후보의 영역 번호. 후보에서 온 항목만 있다",
+                            nullable = true,
+                            requiredMode = Schema.RequiredMode.REQUIRED)
+                    Integer candidateRegionNo,
+            @Schema(
+                            description = "인식 후보의 영역 안 순번. 후보에서 온 항목만 있다",
                             nullable = true,
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     Integer candidateRank) {
@@ -86,6 +91,7 @@ public record ChangedMealResponse(
                     item.getAmount().grams(),
                     item.isListed(),
                     ChangedMealNutritionResponse.from(item.nutrition()),
+                    item.getCandidateRegionNo(),
                     item.getCandidateRank());
         }
     }

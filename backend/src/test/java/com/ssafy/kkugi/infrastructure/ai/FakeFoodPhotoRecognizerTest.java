@@ -32,14 +32,19 @@ class FakeFoodPhotoRecognizerTest {
         assertThat(recognized.modelName()).isEqualTo("local-fake");
         assertThat(recognized.modelVersion()).isEqualTo("0");
         assertThat(recognized.modelStage()).isNull();
-        assertThat(recognized.foods()).extracting(RecognizedFood::rank).containsExactly(1, 2, 3);
-        assertThat(recognized.foods())
+        assertThat(recognized.regions()).hasSize(1);
+        assertThat(recognized.regions().getFirst().regionNo()).isEqualTo(1);
+        assertThat(recognized.regions().getFirst().box()).isNull();
+        assertThat(recognized.regions().getFirst().foods())
+                .extracting(RecognizedFood::rank)
+                .containsExactly(1, 2, 3);
+        assertThat(recognized.regions().getFirst().foods())
                 .extracting(RecognizedFood::name)
                 .containsExactlyElementsOf(FOODS);
-        assertThat(recognized.foods().get(0).confidence())
-                .isGreaterThan(recognized.foods().get(1).confidence());
-        assertThat(recognized.foods().get(1).confidence())
-                .isGreaterThan(recognized.foods().get(2).confidence());
+        assertThat(recognized.regions().getFirst().foods().get(0).confidence())
+                .isGreaterThan(recognized.regions().getFirst().foods().get(1).confidence());
+        assertThat(recognized.regions().getFirst().foods().get(1).confidence())
+                .isGreaterThan(recognized.regions().getFirst().foods().get(2).confidence());
     }
 
     // T2

@@ -142,7 +142,7 @@ erDiagram
         varchar meal_type "BREAKFAST, LUNCH, DINNER, SNACK (가정)"
         datetime eaten_at
         bigint photo_recognition_id FK "사진 식사만, 유일"
-        int photo_candidate_count "0-3"
+        int photo_candidate_count "0-3. 모든 영역 후보 수 합. 확인에 쓰지 않고 롤백용으로만 남김(S15P31E101-660)"
         bigint version "낙관적 잠금"
         datetime deleted_at "soft delete"
         datetime created_at
@@ -158,7 +158,8 @@ erDiagram
         decimal carbohydrate_g_per_100g
         decimal protein_g_per_100g
         decimal fat_g_per_100g
-        int candidate_rank "사진 후보에서 온 항목만"
+        int candidate_region_no "사진 후보에서 온 항목만. candidate_rank와 짝"
+        int candidate_rank "사진 후보에서 온 항목만. 영역 안 순번"
         datetime created_at
         datetime updated_at
     }
@@ -183,7 +184,12 @@ erDiagram
     }
     meal_photo_recognition_candidate {
         bigint recognition_id PK
-        int candidate_rank PK "1-3"
+        int region_no PK "영역 번호, 1부터. 지금은 사진 전체 1"
+        decimal box_x "영역 상자 0-1. 사진 전체 영역이면 상자 네 칸 모두 null"
+        decimal box_y
+        decimal box_width
+        decimal box_height
+        int candidate_rank PK "영역 안 순위 1-3"
         varchar model_food_code "모델 분류 코드"
         decimal confidence "0-1, 회원에게 보내지 않음"
         bigint food_id FK "이름이 같은 음식이 목록에 없으면 null"
@@ -198,7 +204,7 @@ erDiagram
 ```
 
 - 사진 인식(`meal_photo_recognition`·`meal_photo_recognition_candidate`·`meal_photo`)은 식사보다 먼저 생기고 만든 뒤 바뀌지 않으며 지우지 않는다. 인식에 실패한 사진도 남는다(모델 문서 2.2, REQ-NF-09, Q-MEAL-18, S15P31E101-174).
-- 식사 하나는 사진 인식 하나를 선택적으로 가리킨다. 사진 인식 하나로는 식사 하나만 만들 수 있고, 식사가 지워져도 연결과 원본 후보는 남는다. 후보 순번은 `meal_item.candidate_rank`에 남긴다. 수정 여부는 항목과 원본 후보를 비교해 계산하므로 별도의 `meal_correction` 테이블이 없다(S15P31E101-175).
+- 식사 하나는 사진 인식 하나를 선택적으로 가리킨다. 사진 인식 하나로는 식사 하나만 만들 수 있고, 식사가 지워져도 연결과 원본 후보는 남는다. 후보는 `meal_item`의 (`candidate_region_no`, `candidate_rank`)로 가리킨다. 사진 인식 후보는 영역마다 한 음식의 대안 1~3개이고, 영역 상자는 그 영역의 후보 행마다 같은 값으로 둔다(S15P31E101-660). 그 전의 후보("서로 다른 음식")는 순위 n을 영역 n의 1순위로 옮겼다(`V202611131001`). 수정 여부는 항목과 원본 후보를 비교해 계산하므로 별도의 `meal_correction` 테이블이 없다(S15P31E101-175).
 - 회원이 탈퇴하면(`MemberWithdrawn`) 그 회원의 `meal_photo_recognition`과 사진 식사(`photo_recognition_id`가 있는 `meal`, 지운 식사 포함)는 `member_id`만 null로 바꿔 비식별화하고 남긴다. 사진 없는 `meal`과 그 `meal_item`은 지운다. `ck_meal_member_id_or_photo`가 사진 없는 식사의 `member_id`가 null이 되는 것을 막는다(REQ-NF-09, Q-NF-04, S15P31E101-283). `meal_photo_recognition`의 회원 ID 지우기는 `idx_meal_photo_recognition_member_id`로 그 회원의 행만 찾는다. 다만 MySQL REPEATABLE READ에서는 인덱스에서 그 회원 값의 앞뒤 간격도 잠근다. 그래서 정리가 커밋될 때까지, 인덱스에서 바로 아래에 있는 회원과 위아래 이웃 사이의 ID를 가진 회원의 새 사진 인식 저장이 잠깐 기다릴 수 있다. 탈퇴 회원의 ID가 인덱스에서 가장 크면 그보다 큰 ID를 가진 회원의 저장이 모두 기다린다. 정리 트랜잭션이 짧아 기다림도 짧다(S15P31E101-311).
 - `ml/datasets`는 이 테이블을 읽기만 한다(ADR-0011). 검수 결과는 Admin의 `correction_review`가 사진 인식 ID로 가리킨다(7장).
 - `food`는 음식 목록 테이블이다. 식약처 음식 CSV와 농촌진흥청 국가표준식품성분 DB 10.4 엑셀을 전처리한다. 생성한 `R__meal_food_seed.sql`은 Spring Flyway로 적용한다. 원본·정규화 데이터는 저장소 밖에 보관한다. `source_id` upsert로 ID를 유지하고 해당 `catalog_source`에서 사라진 음식만 비활성화한다. 실행 절차는 [음식 적재](../../scripts/food_catalog/README.md)에 있다.

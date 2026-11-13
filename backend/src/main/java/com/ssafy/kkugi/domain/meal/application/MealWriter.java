@@ -51,6 +51,7 @@ public class MealWriter {
             if (!Objects.equals(existing.getPhotoRecognitionId(), photoRecognitionId)) {
                 throw new MealException.PhotoRecognitionConflict();
             }
+            MealPhotoReference photo = photoLookup.referenceOf(existing);
             if (clientRevision <= existing.getClientRevision()) {
                 if (clientRevision == existing.getClientRevision()
                         && !sameItems(existing.getItems(), commands)) {
@@ -62,7 +63,7 @@ public class MealWriter {
                         eatenAt,
                         mealType,
                         existing.getItems(),
-                        photoRecognitionId,
+                        photo,
                         now);
             } else {
                 existing.resubmit(
@@ -71,7 +72,7 @@ public class MealWriter {
                         eatenAt,
                         mealType,
                         resolveItems(memberId, commands),
-                        photoRecognitionId,
+                        photo,
                         now);
             }
             return result(repository.saveAndFlush(existing), false);
@@ -117,9 +118,10 @@ public class MealWriter {
                                                     foods.get(command.foodId())
                                                             .getNutritionPer100g(),
                                                     new FoodAmount(command.grams()));
-                            return command.candidateRank() == null
-                                    ? item
-                                    : item.fromCandidate(command.candidateRank());
+                            return command.isFromCandidate()
+                                    ? item.fromCandidate(
+                                            command.candidateRegionNo(), command.candidateRank())
+                                    : item;
                         })
                 .toList();
     }
@@ -131,7 +133,8 @@ public class MealWriter {
         for (int index = 0; index < stored.size(); index++) {
             MealItem item = stored.get(index);
             MealItemCommand command = commands.get(index);
-            if (!Objects.equals(item.getCandidateRank(), command.candidateRank())) {
+            if (!Objects.equals(item.getCandidateRegionNo(), command.candidateRegionNo())
+                    || !Objects.equals(item.getCandidateRank(), command.candidateRank())) {
                 return false;
             }
             if (command.foodId() == null) {
