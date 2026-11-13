@@ -281,7 +281,7 @@ fun GGrowthHomeScreen(
                     } else {
                         if (uiState.hasError) {
                             Box(Modifier.onSizeChanged { calloutHeight = with(density) { it.height.toDp() } }) {
-                                GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요. 새로고침으로 다시 확인해 주세요.")
+                                GCallout("최신 기록을 불러오지 못해 이전 값을 보여 드려요. 아래 다시 시도로 확인해 주세요.")
                             }
                         }
                         GBlockPath(
@@ -369,12 +369,10 @@ fun GGrowthHomeScreen(
                             if (content.badges.isNotEmpty()) {
                                 GHomeBadgeSection(content.badges, onOpenBadges)
                             }
-                            GButton(
-                                if (uiState.hasError) "다시 시도" else "새로고침",
-                                onRefresh,
-                                Modifier.padding(GTheme.spacing.gutter),
-                                enabled = !uiState.isLoading,
-                            )
+                            // 새로고침 단추는 두지 않는다. 불러오기에 실패했을 때만 다시 시도를 보인다(S15P31E101-680)
+                            if (uiState.hasError) {
+                                GButton("다시 시도", onRefresh, Modifier.padding(GTheme.spacing.gutter), enabled = !uiState.isLoading)
+                            }
                         }
                     }
                 }
