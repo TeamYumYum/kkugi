@@ -201,8 +201,6 @@ StartScreen은 StartRoute.kt 안에 있으며 현재 G 배경을 사용하므로
 
 성장 길은 GrowthHomeLayout.kt의 치수 함수와 캐릭터 재생 코드도 재사용한다.
 기존 GrowthHomeScreen 삭제와 이 보조 파일들의 삭제를 구별한다.
-성장 debug 샘플 GrowthSampleScreen.kt도 기존 성장 Screen 세 개를 호출한다.
-따라서 생산 Route만 검사해서 참조가 없다고 결론 내리면 안 된다.
 
 ### 삭제 순서
 

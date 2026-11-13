@@ -187,7 +187,6 @@ private fun NyamNavGraph(
     modifier: Modifier = Modifier,
     onHomeCaptureActionChanged: ((() -> Unit)?, Boolean) -> Unit = { _, _ -> },
 ) {
-    val openGrowthSample = growthSampleLauncher()
     NavHost(navController = navController, startDestination = "start", modifier = modifier) {
         composable(route = "start") {
             StartRoute(
@@ -204,12 +203,7 @@ private fun NyamNavGraph(
         }
         // 로그인(REQ-MEMBER-01·02). 처음 가입했거나 온보딩 전이면 온보딩, 마친 회원이면 홈으로 간다
         composable(route = "login") {
-            Column {
-                if (BuildConfig.DEBUG) {
-                    Button(onClick = openGrowthSample) { Text("growth-sample") }
-                }
-                LoginRoute(onLoggedIn = { onboarded -> navController.navigateClearingBackStack(if (onboarded) "home" else "onboarding") })
-            }
+            LoginRoute(onLoggedIn = { onboarded -> navController.navigateClearingBackStack(if (onboarded) "home" else "onboarding") })
         }
         // 홈(REQ-HOME-01·02·04·05·06). 촬영 버튼은 사진 화면을 홈 위에 연다. 뒤로 가면 홈으로 돌아오고 사진 화면에는 탭 바가 없다(S15P31E101-209)
         composable(route = "home") { entry ->
@@ -268,9 +262,7 @@ private fun NyamNavGraph(
         }
         // 개발 메뉴. 탭이 아닌 개발용 화면으로 가는 목록이다. 디버그 빌드에서 홈 로고를 길게 눌러 연다
         composable(route = DEV_MENU_ROUTE) {
-            DevMenu(onNavigate = { route ->
-                if (route == "growth-sample") openGrowthSample() else navController.navigate(route)
-            })
+            DevMenu(onNavigate = { route -> navController.navigate(route) })
         }
         // 마이(REQ-MEMBER-04·08). 프로필 요약, 프로필 수정 입구, 로그아웃. 로그아웃하면 [AuthRouteGuard]가 로그인으로 보낸다(S15P31E101-189)
         composable(route = "my") { entry ->
@@ -924,7 +916,7 @@ private fun DevMenu(
             MealPhotoNavigation.ROUTE,
             "design-catalog",
             "home-sample",
-        ) + if (BuildConfig.DEBUG) listOf("growth-sample") else emptyList()
+        )
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

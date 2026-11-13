@@ -2,7 +2,6 @@ package com.nyamnyam.feature.member.ui.login
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -15,7 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -23,13 +21,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GButtonTone
-import com.nyamnyam.designsystem.g.GCharacter
-import com.nyamnyam.designsystem.g.GGridBackground
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.member.R
 import com.nyamnyam.feature.member.data.model.SocialProvider
 import com.nyamnyam.feature.member.ui.g.GMemberField
+import com.nyamnyam.feature.member.ui.g.GMemberHero
 import com.nyamnyam.feature.member.ui.g.GMemberPage
 
 /** S1. 소셜 SDK와 심사용 로그인 콜백을 기존 Route에 연결한다. */
@@ -75,9 +72,7 @@ internal fun GLoginScreen(
             )
         },
     ) {
-        GGridBackground(Modifier.fillMaxWidth().height(330.dp)) {
-            GCharacter("wave", Modifier.size(230.dp).align(Alignment.Center), contentDescription = null)
-        }
+        GMemberHero("wave", height = 330.dp, characterSize = 280.dp)
         GText("꾸준히 기록하는 뻐꾸기", color = GTheme.colors.muted)
         GText("찍기만 하면\n꾸기가 기록해 둘게요", style = GTheme.typography.hero)
     }
