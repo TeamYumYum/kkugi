@@ -86,6 +86,39 @@ export async function bulkApproveCorrectionPairs(
   return required(response.data);
 }
 
+export type ModelVersionOverview = Schemas['ModelVersionOverviewResponse'];
+export type ModelVersion = Schemas['ModelVersionResponse'];
+export type ModelStage = ModelVersion['stage'];
+export type ServingModel = NonNullable<ModelVersionOverview['serving']>;
+
+const MODEL_PATH = '/admin/model-versions';
+
+/**
+ * 사진 인식 모델의 레지스트리 버전(높은 버전부터)과 인식 서버가 지금 쓰는 모델(REQ-ADMIN-17, S15P31E101-655).
+ * 레지스트리에 닿지 못하면 503 `ADMIN_MODEL_REGISTRY_UNAVAILABLE` `ApiError`다. 인식 서버에 닿지 못하면 `serving`만 null이다
+ */
+export async function listModelVersions(): Promise<ModelVersionOverview> {
+  const response = await request<Schemas['ApiResponseModelVersionOverviewResponse']>(MODEL_PATH);
+  return required(response.data);
+}
+
+/**
+ * Staging(승격)이나 Archived(되돌리기) 버전을 Production으로 올린다. 서버가 지금 Production을 보관하고 승인자를 태그로 남긴다.
+ * `expectedProductionVersion`은 화면에서 본 Production 버전이고, 서버의 지금 값과 다르면 409 `ADMIN_MODEL_PRODUCTION_CHANGED`다.
+ * 인식 서버는 다시 시작해야 새 버전을 쓴다
+ */
+export async function promoteModelVersion(
+  version: string,
+  expectedProductionVersion: string | null,
+): Promise<ModelVersion> {
+  const body: Schemas['ModelPromoteRequest'] = { expectedProductionVersion };
+  const response = await request<Schemas['ApiResponseModelVersionResponse']>(
+    `${MODEL_PATH}/${encodeURIComponent(version)}/promote`,
+    { method: 'POST', body },
+  );
+  return required(response.data);
+}
+
 function withQuery(path: string, query: object): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {

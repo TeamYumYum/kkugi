@@ -2,7 +2,7 @@
 
 - 모델 이름: `nyamnyam-vision`(추론 서버 `VISION_MODEL_NAME` 기본값과 같다).
 - 품질 게이트를 통과한 run의 모델을 등록하고 `Staging`으로 둔다.
-- 사람이 관리자 웹(Spring이 MLflow REST를 프록시) 또는 MLflow UI에서 확인한 뒤 `Production`으로 승격한다.
+- 사람이 관리자 웹 모델 화면(Spring이 MLflow REST를 프록시, S15P31E101-655)에서 확인한 뒤 `Production`으로 승격한다. 웹을 쓸 수 없으면 아래 스크립트로 한다.
 - 추론 서버는 재기동 시 `Production` 버전을 받는다(`ai/app/model_loader.py`). 레지스트리 장애 시 마지막 로컬 캐시로 기동한다.
 
 ## 등록 스크립트 (`register.py`, S15P31E101-88)
@@ -47,8 +47,10 @@ python ml/registry/register.py --run-dir <INT8 폴더> --gate-json gate.json \
    이 인스턴스는 **운영과 다른 모델 캐시**(별도 볼륨이나 `MODEL_CACHE_DIR`)를 쓴다. 캐시는 모델 이름으로만 나뉘고 stage를 구분하지 않는다.
    그래서 운영 볼륨 `ai-model-cache`를 함께 쓰면, 레지스트리 장애 중 운영 ai가 재기동할 때 승인 전 Staging 모델로 뜬다.
 2. **승격(사람):** 새 버전을 Production으로 올리면서 기존 Production을 보관한다(`archive_existing_versions=True`). 승인자를 버전 태그 `approved_by`에 남긴다.
+   관리자 웹 모델 화면(`/admin/models`, S15P31E101-655)에서 하면 Spring이 이 옵션으로 올리고 `approved_by=member:<회원 ID>`, `approved_at`, `approved_via=admin-web`, `previous_production` 태그를 쓴다.
+   화면이 본 Production 버전이 그 사이 바뀌었으면 아무것도 바꾸지 않는다. 아래 스크립트는 웹을 쓸 수 없을 때의 대체 방법이다.
 3. **반영:** 운영 ai 컨테이너를 재기동하고 `/ai/health`의 버전이 새 버전인지 본다.
-4. **되돌리기:** 이전 버전을 `archive_existing_versions=True`로 Production에 올린다(새 버전은 Archived가 된다). 그 뒤 ai를 재기동하고 health 버전을 본다.
+4. **되돌리기:** 이전 버전을 `archive_existing_versions=True`로 Production에 올린다(새 버전은 Archived가 된다). 관리자 웹에서는 Archived 행의 "되돌리기"다. 그 뒤 ai를 재기동하고 health 버전을 본다.
    보관 옵션 없이 이전 버전만 올리면 두 버전이 함께 Production이 되고, 로더는 더 높은 새 버전을 받는다(S15P31E101-637 로컬 재현).
 
 ```python
@@ -64,4 +66,4 @@ c.transition_model_version_stage("nyamnyam-vision", "<이전 버전>", "Producti
 ADR-11 문구대로 stage로 시작한다. alias로 전환할지는 결정이 필요한 항목이다.
 MLflow 3에서는 파일 저장소(`./mlruns`)가 막혀 있다. 그래서 sqlite 이상을 쓴다.
 
-별도 트랙의 남은 작업은 승격 스크립트와 alias 전환 결정이다. 완료 시점은 별도로 정한다.
+별도 트랙의 남은 작업은 alias 전환 결정이다(S15P31E101-339). 전환하면 관리자 웹의 stage 의존도 함께 바꾼다. 완료 시점은 별도로 정한다.

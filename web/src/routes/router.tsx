@@ -3,6 +3,7 @@ import AdminLayout from '../layouts/AdminLayout';
 import AppLayout from '../layouts/AppLayout';
 import CorrectionPairDetailPage from '../pages/admin/CorrectionPairDetailPage';
 import CorrectionPairListPage from '../pages/admin/CorrectionPairListPage';
+import ModelVersionsPage from '../pages/admin/ModelVersionsPage';
 import LoginPage from '../pages/auth/LoginPage';
 import HomePage from '../pages/dashboard/HomePage';
 import ErrorPage from '../pages/error/ErrorPage';
@@ -41,6 +42,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <CorrectionPairListPage /> },
       { path: ROUTE_PATTERN.correctionPair, element: <CorrectionPairDetailPage /> },
+      { path: ROUTE_PATTERN.modelVersions, element: <ModelVersionsPage /> },
     ],
   },
   { path: '*', element: <NotFoundPage /> },

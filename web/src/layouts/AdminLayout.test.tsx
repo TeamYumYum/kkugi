@@ -10,17 +10,21 @@ vi.mock('/src/api/client', async (importOriginal) => ({
   request: vi.fn(),
 }));
 
-function renderLayout() {
+function renderLayout(url = '/admin') {
   const router = createMemoryRouter(
     [
       {
         path: '/admin',
         element: <AdminLayout />,
-        children: [{ index: true, element: <p>본문</p> }],
+        children: [
+          { index: true, element: <p>본문</p> },
+          { path: 'correction-pairs/:id', element: <p>상세</p> },
+          { path: 'models', element: <p>모델</p> },
+        ],
       },
       { path: '/login', element: <h1>로그인</h1> },
     ],
-    { initialEntries: ['/admin'] },
+    { initialEntries: [url] },
   );
   render(<RouterProvider router={router} />);
   return router;
@@ -41,13 +45,30 @@ describe('AdminLayout', () => {
 
     const menu = screen.getByRole('navigation', { name: '관리자 메뉴' });
     const links = within(menu).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['검수 목록', '대시보드로']);
+    expect(links.map((link) => link.textContent)).toEqual(['검수 목록', '모델 버전', '대시보드로']);
     expect(within(menu).getByRole('link', { name: '검수 목록' }).getAttribute('aria-current')).toBe(
       'page',
     );
     expect(
       within(menu).getByRole('link', { name: '대시보드로' }).getAttribute('aria-current'),
     ).toBeNull();
+  });
+
+  // 플랜 S15P31E101-655 T23
+  it.each([
+    ['/admin/correction-pairs/3', '검수 목록'],
+    ['/admin/models', '모델 버전'],
+  ])('%s에서는 %s 메뉴만 지금 메뉴다', (url, current) => {
+    renderLayout(url);
+
+    const menu = screen.getByRole('navigation', { name: '관리자 메뉴' });
+    const active = within(menu)
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page');
+    expect(active.map((link) => link.textContent)).toEqual([current]);
+    expect(within(menu).getByRole('link', { name: '모델 버전' }).getAttribute('href')).toBe(
+      '/admin/models',
+    );
   });
 
   // 플랜 S15P31E101-266 T15

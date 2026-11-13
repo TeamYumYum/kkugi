@@ -1661,6 +1661,47 @@
         }
       }
     },
+    "/api/v1/admin/model-versions/{version}/promote" : {
+      "post" : {
+        "tags" : [ "Admin" ],
+        "summary" : "모델 버전 Production 승격·되돌리기",
+        "description" : "Staging 버전(승격)이나 Archived 버전(되돌리기)을 Production으로 올리고, 지금 Production인 버전을 Archived로 보관한다. 승인자(approved_by=member:회원 ID), 승인 시각, 이전 Production을 버전 태그로 남긴다. 인식 서버는 다시 시작해야 새 버전을 쓴다. 다시 보내면 대상이 이미 Production이라 409다. 오류: INVALID_INPUT(400) 버전이 1 미만이거나 정수가 아님, expectedProductionVersion 형식 오류, NOT_FOUND(404) 없는 버전, ADMIN_MODEL_VERSION_NOT_PROMOTABLE(409) Staging·Archived가 아니거나 READY가 아님, ADMIN_MODEL_PRODUCTION_CHANGED(409) 지금 Production이 expectedProductionVersion과 다름, ADMIN_MODEL_REGISTRY_UNAVAILABLE(503) 레지스트리에 닿지 못함, FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정",
+        "operationId" : "promoteModelVersion",
+        "parameters" : [ {
+          "name" : "version",
+          "in" : "path",
+          "description" : "버전 번호",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ModelPromoteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseModelVersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/correction-pairs/{photoRecognitionId}/review" : {
       "post" : {
         "tags" : [ "Admin" ],
@@ -2845,6 +2886,26 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseCoachingPlanResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/model-versions" : {
+      "get" : {
+        "tags" : [ "Admin" ],
+        "summary" : "모델 버전 목록",
+        "description" : "사진 인식 모델의 레지스트리 버전을 높은 버전부터 돌려준다. 버전마다 stage, 등록 시각, 근거 태그가 있다. 인식 서버가 지금 쓰는 모델도 함께 돌려주며, 인식 서버에 닿지 못하면 serving이 null이다. 오류: ADMIN_MODEL_REGISTRY_UNAVAILABLE(503) 레지스트리에 닿지 못함, FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정",
+        "operationId" : "listModelVersions",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseModelVersionOverviewResponse"
                 }
               }
             }
@@ -5171,6 +5232,94 @@
         },
         "required" : [ "email" ]
       },
+      "ModelPromoteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "expectedProductionVersion" : {
+            "type" : [ "string", "null" ],
+            "description" : "화면에서 본 Production 버전. 없었으면 null. 서버의 지금 Production과 다르면 ADMIN_MODEL_PRODUCTION_CHANGED(409)",
+            "example" : "1",
+            "pattern" : "[1-9][0-9]{0,17}"
+          }
+        }
+      },
+      "ApiResponseModelVersionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ModelVersionResponse"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
+      "ModelVersionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "string",
+            "description" : "버전 번호. 1부터 오르는 정수의 문자열",
+            "example" : "2"
+          },
+          "stage" : {
+            "type" : "string",
+            "description" : "stage. STAGING은 교체 후보, PRODUCTION은 승인한 버전, ARCHIVED는 보관한 예전 버전, NONE은 후보가 아닌 버전",
+            "enum" : [ "NONE", "STAGING", "PRODUCTION", "ARCHIVED" ]
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "레지스트리의 준비 상태. READY여야 승격할 수 있다",
+            "enum" : [ "PENDING_REGISTRATION", "FAILED_REGISTRATION", "READY" ],
+            "example" : "READY"
+          },
+          "createdAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "등록 시각(한국 시간, +09:00). 레지스트리에 없으면 null",
+            "example" : "2026-11-10T21:04:11+09:00"
+          },
+          "lastUpdatedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "마지막으로 바뀐 시각(한국 시간, +09:00). 레지스트리에 없으면 null",
+            "example" : "2026-11-12T10:15:00+09:00"
+          },
+          "runId" : {
+            "type" : [ "string", "null" ],
+            "description" : "이 버전을 만든 MLflow run ID. 없으면 null"
+          },
+          "description" : {
+            "type" : [ "string", "null" ],
+            "description" : "버전 설명. 없으면 null"
+          },
+          "tags" : {
+            "type" : "array",
+            "description" : "근거 태그. 키 순서다. 품질 게이트(gate_passed·gate_reason), 등록자(registered_by), 승인 기록(approved_by·approved_at·approved_via·previous_production) 등이다",
+            "items" : {
+              "$ref" : "#/components/schemas/ModelVersionTagResponse"
+            }
+          }
+        },
+        "required" : [ "createdAt", "description", "lastUpdatedAt", "runId", "stage", "status", "tags", "version" ]
+      },
+      "ModelVersionTagResponse" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string",
+            "description" : "태그 키"
+          },
+          "value" : {
+            "type" : "string",
+            "description" : "태그 값"
+          }
+        },
+        "required" : [ "key", "value" ]
+      },
       "CorrectionReviewRequest" : {
         "type" : "object",
         "properties" : {
@@ -7005,6 +7154,72 @@
           }
         },
         "required" : [ "goalDate", "targetKcal" ]
+      },
+      "ApiResponseModelVersionOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ModelVersionOverviewResponse"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
+      "ModelVersionOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "modelName" : {
+            "type" : "string",
+            "description" : "등록 모델 이름",
+            "example" : "nyamnyam-vision"
+          },
+          "serving" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/ServingModelResponse"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "인식 서버가 지금 쓰는 모델. 인식 서버는 다시 시작할 때만 모델을 받으므로 승격 직후에는 Production 버전과 다르다. 인식 서버에 닿지 못하면 null"
+          },
+          "versions" : {
+            "type" : "array",
+            "description" : "버전 목록. 높은 버전부터다",
+            "items" : {
+              "$ref" : "#/components/schemas/ModelVersionResponse"
+            }
+          }
+        },
+        "required" : [ "modelName", "serving", "versions" ]
+      },
+      "ServingModelResponse" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : [ "string", "null" ],
+            "description" : "받은 버전. 모델을 찾지 못했으면 null",
+            "example" : "1"
+          },
+          "stage" : {
+            "type" : [ "string", "null" ],
+            "description" : "받을 때 쓴 stage 이름. 없으면 null",
+            "example" : "Production"
+          },
+          "ready" : {
+            "type" : "boolean",
+            "description" : "사진을 인식할 수 있는지"
+          },
+          "source" : {
+            "type" : [ "string", "null" ],
+            "description" : "모델을 받은 곳. REGISTRY는 레지스트리, CACHE는 레지스트리 장애로 마지막 로컬 캐시. 없으면 null",
+            "enum" : [ "REGISTRY", "CACHE" ],
+            "example" : "REGISTRY"
+          }
+        },
+        "required" : [ "ready", "source", "stage", "version" ]
       },
       "ApiResponseCorrectionPairPageResponse" : {
         "type" : "object",

@@ -67,6 +67,10 @@ kkugi:
     # AI 루틴 추천 응답 타임아웃(S15P31E101-573). 55초 < nginx /api/ proxy_read_timeout 60초 < 앱 70초.
     # 이보다 늦게 온 AI 결과는 버리고 503으로 답하며 횟수를 세지 않는다. 앱이 시간 초과를 본 요청이 행을 남기지 않는다
     routine-recommendation-read-timeout: 55s
+  mlflow:
+    # 모델 레지스트리(S15P31E101-655). 관리자 모델 화면만 쓴다. compose가 ai와 같은 MLFLOW_TRACKING_URI·VISION_MODEL_NAME을 넘긴다
+    tracking-uri: ${MLFLOW_TRACKING_URI:http://localhost:5000}
+    model-name: ${VISION_MODEL_NAME:nyamnyam-vision}
   coaching:
     weekly-report:
       # 관리자 수동 실행 API(POST /api/v1/admin/weekly-reports/run)를 켠다. 운영 겸용 서버라 확인하는 동안만 true로 두고 바로 끈다(S15P31E101-520, 배포 Runbook)

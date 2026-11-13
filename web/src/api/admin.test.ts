@@ -4,6 +4,8 @@ import {
   getCorrectionPair,
   getCorrectionPairStats,
   listCorrectionPairs,
+  listModelVersions,
+  promoteModelVersion,
   reviewCorrectionPair,
 } from './admin';
 import { request } from './client';
@@ -101,5 +103,32 @@ describe('admin api', () => {
     expect(request).toHaveBeenCalledWith(
       '/admin/correction-pairs/stats?from=2021-01-01&modelVersion=3',
     );
+  });
+
+  // 플랜 S15P31E101-655 T19
+  it('모델 버전 목록은 GET으로 부르고 data를 꺼내 돌려준다', async () => {
+    const overview = { modelName: 'nyamnyam-vision', serving: null, versions: [] };
+    vi.mocked(request).mockResolvedValue({ success: true, data: overview });
+
+    expect(await listModelVersions()).toEqual(overview);
+    expect(request).toHaveBeenCalledWith('/admin/model-versions');
+  });
+
+  // 플랜 S15P31E101-655 T19
+  it('승격은 화면이 본 Production 버전을 본문에 싣는다', async () => {
+    const promoted = { version: '2', stage: 'PRODUCTION' };
+    vi.mocked(request).mockResolvedValue({ success: true, data: promoted });
+
+    expect(await promoteModelVersion('2', '1')).toEqual(promoted);
+    expect(request).toHaveBeenCalledWith('/admin/model-versions/2/promote', {
+      method: 'POST',
+      body: { expectedProductionVersion: '1' },
+    });
+
+    await promoteModelVersion('1', null);
+    expect(request).toHaveBeenLastCalledWith('/admin/model-versions/1/promote', {
+      method: 'POST',
+      body: { expectedProductionVersion: null },
+    });
   });
 });
