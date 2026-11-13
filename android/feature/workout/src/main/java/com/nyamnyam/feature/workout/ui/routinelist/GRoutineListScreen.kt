@@ -210,11 +210,12 @@ fun GRoutineListScreen(
 
 /**
  * 앱 바 오른쪽: 번개(꾸기에게 추천받기, 다른 화면의 AI 추천과 같은 아이콘)와 +(새 루틴 만들기). 글자 없이 아이콘만 둔다.
- * 누르는 영역은 48이다. 아이콘이 원래 자리(오른쪽 여백 끝)에 보이도록 늘어난 만큼 오른쪽으로 민다
+ * 누르는 영역은 너비 48, 높이는 앱 바 높이다. 높이를 48로 키우면 앱 바가 다른 화면보다 높아진다.
+ * 아이콘이 원래 자리(오른쪽 여백 끝)에 보이도록 늘어난 너비만큼 오른쪽으로 민다
  */
 @Composable
 private fun AppBarActions(actions: RoutineListActions) {
-    val touch = Modifier.size(APP_BAR_TOUCH)
+    val touch = Modifier.size(width = APP_BAR_TOUCH, height = GTheme.spacing.appBarHeight)
     Row(
         Modifier.offset(x = (APP_BAR_TOUCH - GTheme.spacing.icon) / 2),
         verticalAlignment = Alignment.CenterVertically,
