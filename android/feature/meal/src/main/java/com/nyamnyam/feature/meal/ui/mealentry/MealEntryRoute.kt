@@ -77,7 +77,13 @@ private fun MealEntryContent(
             }
             BackHandler(onBack = closeSearch)
             FoodSearchScreen(
-                title = if (replacingKey != null) "음식 바꾸기" else "다른 음식 찾기",
+                title =
+                    when {
+                        replacingKey != null -> "음식 바꾸기"
+                        // 아직 담은 음식이 없으면(검색으로 시작) "다른"을 붙이지 않는다
+                        uiState.foods.isEmpty() -> "음식 찾기"
+                        else -> "다른 음식 찾기"
+                    },
                 uiState = searchState,
                 currentFoodId = uiState.foods.firstOrNull { it.key == replacingKey }?.catalogId,
                 onBack = closeSearch,
