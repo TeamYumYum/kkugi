@@ -16,13 +16,16 @@ import com.nyamnyam.feature.meal.ui.mealentry.MealConfirmActions
 import com.nyamnyam.feature.meal.ui.mealentry.MealConfirmPhoto
 import com.nyamnyam.feature.meal.ui.mealentry.MealConfirmScreen
 import com.nyamnyam.feature.meal.ui.mealentry.MealSavedBadges
+import com.nyamnyam.feature.meal.ui.mealentry.rememberMealConfirmStateKeeper
 
 /**
- * 사진 인식 결과 확인. 인식 실패이고 담은 음식이 없으면 M6, 검색 중이면 M5, 그 밖에는 M3(양 고치기는 M3 위의 M4 시트)를 그린다.
+ * 사진 인식 결과 확인. 인식 실패이고 담은 음식이 없으면 M6, 검색 중이면 M5, 그 밖에는 M3(음식 고치기는 M3 위의 음식 시트)를 그린다.
  * 저장이 끝나면 완료 화면 없이 곧바로 [onSaved]를 부른다.
+ * 음식 시트의 `다른 음식 검색`으로 M5에 갔다가 뒤로 돌아오면 같은 시트가 고른 후보와 친 그램째 다시 열린다. M5에서 음식을 고르면 행을 바꾸고 시트 없이 M3로 돌아온다.
  *
  * @param onBack 이 목적지를 떠난다. 묻지 않고 바로 떠나며, 검색 중의 뒤로는 검색만 닫는다
- * @param onRetake M6 `다시 찍기`
+ * @param onRetake M6 `다시 찍기`(앨범이면 `다시 고르기`)
+ * @param source 사진을 가져온 곳. M6 다시 가져오기 버튼의 문구를 정한다
  */
 @Composable
 internal fun GMealPhotoConfirmContent(
@@ -34,8 +37,10 @@ internal fun GMealPhotoConfirmContent(
     foodSearchViewModel: FoodSearchViewModel,
     modifier: Modifier,
     onRetake: () -> Unit = {},
+    source: MealPhotoSource = MealPhotoSource.CAMERA,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val confirmState = rememberMealConfirmStateKeeper()
     if (uiState.recognitionId != recognition.recognitionId) {
         // 처음 한 번만 초안을 만든다. 회전 뒤에는 같은 인식이라 ViewModel이 무시한다
         LaunchedEffect(recognition.recognitionId) { viewModel.start(recognition) }
@@ -59,9 +64,16 @@ internal fun GMealPhotoConfirmContent(
             currentFoodId = uiState.foods.firstOrNull { it.key == replacingKey }?.catalogId,
             onBack = closeSearch,
             onKeywordChanged = foodSearchViewModel::onKeywordChanged,
-            onFoodPicked = { food ->
-                if (replacingKey != null) viewModel.onFoodReplaced(food) else viewModel.onFoodAdded(food)
+            replacing = replacingKey != null,
+            onFoodAdded = { food, grams ->
+                viewModel.onFoodAdded(food, grams)
                 foodSearchViewModel.onKeywordChanged("")
+                confirmState.reset()
+            },
+            onFoodPicked = { food ->
+                viewModel.onFoodReplaced(food)
+                foodSearchViewModel.onKeywordChanged("")
+                confirmState.reset()
             },
             onLoadMore = foodSearchViewModel::onLoadMore,
             onRetry = foodSearchViewModel::onRetry,
@@ -78,47 +90,36 @@ internal fun GMealPhotoConfirmContent(
             onSearch = viewModel::onSearchOpened,
             onRetake = onRetake,
             modifier = modifier,
+            source = source,
         )
         return
     }
-    MealConfirmScreen(
-        label = if (uiState.recognized) "사진에서 찾은 음식" else "사진에 붙일 음식",
-        foods = uiState.foods,
-        mealType = uiState.mealType,
-        timeInput = uiState.timeInput,
-        todayKcal = uiState.todayKcal,
-        targetKcal = uiState.targetKcal,
-        isSaving = uiState.isSaving,
-        saveError = uiState.saveError?.let { stringResource(it.messageRes()) },
-        actions =
-            MealConfirmActions(
-                onBack = { if (viewModel.onBackRequested()) onBack() },
-                onMealTimeApplied = { type, time ->
-                    viewModel.onMealTypeChanged(type)
-                    viewModel.onTimeChanged(time)
-                },
-                isTimeValid = viewModel::isTimeValid,
-                onGramsApplied = { key, grams -> viewModel.onGramsChanged(key, grams.toString()) },
-                onFoodRemoved = viewModel::onFoodRemoved,
-                onFoodReplace = viewModel::onReplaceRequested,
-                onFindFood = viewModel::onSearchOpened,
-                onSave = viewModel::save,
-            ),
-        modifier = modifier,
-        photo = { MealConfirmPhoto(preview) },
-    )
-    // M4 `다른 음식으로`가 대안 후보가 있는 행에서 눌리면 후보 시트를 연다(S15P31E101-660)
-    uiState.choosingFood?.let { food ->
-        uiState.regionOf(food)?.let { region ->
-            MealCandidateSheet(
-                region = region,
-                // 검색으로 바꾼 행은 순번을 지키지만 그 후보의 음식이 아니므로 선택 표시를 하지 않는다
-                selectedRank = region.candidates.firstOrNull { it.rank == food.candidateRank && it.name == food.name }?.rank,
-                onChoose = viewModel::onCandidateChosen,
-                onSearch = viewModel::onSearchFromCandidates,
-                onDismiss = viewModel::onCandidatesClosed,
-            )
-        }
+    confirmState.Keep {
+        MealConfirmScreen(
+            label = if (uiState.recognized) "사진에서 찾은 음식" else "사진에 붙일 음식",
+            foods = uiState.foods,
+            mealType = uiState.mealType,
+            timeInput = uiState.timeInput,
+            isSaving = uiState.isSaving,
+            saveError = uiState.saveError?.let { stringResource(it.messageRes()) },
+            actions =
+                MealConfirmActions(
+                    onBack = { if (viewModel.onBackRequested()) onBack() },
+                    onMealTimeApplied = { type, time ->
+                        viewModel.onMealTypeChanged(type)
+                        viewModel.onTimeChanged(time)
+                    },
+                    isTimeValid = viewModel::isTimeValid,
+                    onFoodConfirmed = viewModel::onFoodConfirmed,
+                    onFoodRemoved = viewModel::onFoodRemoved,
+                    onFoodReplace = viewModel::onReplaceRequested,
+                    onFindFood = viewModel::onSearchOpened,
+                    onSave = viewModel::save,
+                ),
+            modifier = modifier,
+            photo = { MealConfirmPhoto(preview) },
+            candidatesOf = uiState::candidatesOf,
+        )
     }
 }
 

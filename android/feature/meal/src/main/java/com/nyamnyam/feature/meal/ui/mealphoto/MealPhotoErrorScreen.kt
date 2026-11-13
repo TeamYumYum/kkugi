@@ -12,6 +12,8 @@ import com.nyamnyam.designsystem.g.GTheme
  * - 다시 보낼 수 있는 실패: `다시 시도`(같은 사진을 다시 보낸다), `다시 찍기`
  * - 사진 자체의 문제: `다시 찍기`, `닫기`
  * - 카메라를 쓸 수 없음: `닫기`
+ *
+ * 앨범([MealPhotoSource.GALLERY])으로 들어왔으면 `다시 찍기` 대신 `다시 고르기`라고 쓴다. 누르면 사진 선택기를 다시 열기 때문이다.
  */
 @Composable
 internal fun MealPhotoErrorScreen(
@@ -20,7 +22,9 @@ internal fun MealPhotoErrorScreen(
     onRetake: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    source: MealPhotoSource = MealPhotoSource.CAMERA,
 ) {
+    val retakeLabel = source.retakeLabel()
     val stateModifier = modifier.fillMaxSize().background(GTheme.colors.background)
     val description = message.description()
     when {
@@ -31,7 +35,7 @@ internal fun MealPhotoErrorScreen(
                 onRetry = onRetry,
                 modifier = stateModifier,
                 message = description,
-                secondaryLabel = "다시 찍기",
+                secondaryLabel = retakeLabel,
                 onSecondary = onRetake,
             )
         else ->
@@ -39,12 +43,19 @@ internal fun MealPhotoErrorScreen(
                 onRetry = onRetake,
                 modifier = stateModifier,
                 message = description,
-                retryLabel = "다시 찍기",
+                retryLabel = retakeLabel,
                 secondaryLabel = "닫기",
                 onSecondary = onClose,
             )
     }
 }
+
+/** 같은 곳에서 사진을 다시 가져오는 버튼의 문구. 카메라면 `다시 찍기`, 앨범이면 `다시 고르기`다 */
+internal fun MealPhotoSource.retakeLabel(): String =
+    when (this) {
+        MealPhotoSource.CAMERA -> "다시 찍기"
+        MealPhotoSource.GALLERY -> "다시 고르기"
+    }
 
 private fun MealPhotoMessage.description(): String =
     when (this) {

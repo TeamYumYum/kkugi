@@ -92,6 +92,28 @@ class MealPhotoViewModelTest {
         }
 
     @Test
+    fun pickedPhotoIsLoadedAndCancelLeaves() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            val before = viewModel.uiState.value
+
+            assertTrue(viewModel.startPick())
+            assertFalse("선택기가 열려 있으면 다시 열지 않는다", viewModel.startPick())
+            viewModel.onPickResult(null)
+            advanceUntilIdle()
+            assertSame("취소하면 상태가 그대로다", before, viewModel.uiState.value)
+            assertTrue(repository.loaded.isEmpty())
+
+            repository.recognizeResults +=
+                { MealPhotoRecognition(7, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice)))) }
+            assertTrue(viewModel.startPick())
+            viewModel.onPickResult("content://media/picker/0/42")
+            advanceUntilIdle()
+            assertEquals("고른 사진을 읽는다", listOf("content://media/picker/0/42"), repository.loaded)
+            assertEquals("읽자마자 보내 결과를 받는다", MealPhotoStatus.RECOGNIZED, viewModel.uiState.value.status)
+        }
+
+    @Test
     fun cancelledCameraDiscardsFileWithoutChangingState() =
         runTest(dispatcher) {
             val viewModel = viewModel()

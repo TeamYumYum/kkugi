@@ -2,6 +2,7 @@ package com.nyamnyam.feature.meal.ui.mealphoto
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +36,7 @@ import java.time.LocalDateTime
 /**
  * 촬영 흐름: 들어오면 곧바로 시스템 카메라를 열고, 찍으면 M2 인식 중을 거쳐 확인 화면으로 넘긴다.
  * 카메라 결과는 Robolectric이 기록한 카메라 인텐트에 결과를 돌려주어 실제 런처 경로로 확인한다.
+ * 앨범([MealPhotoSource.GALLERY])은 카메라 대신 시스템 사진 선택기를 열며, 같은 방식으로 선택기 인텐트에 결과를 돌려준다.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h800dp")
@@ -47,11 +50,12 @@ class MealPhotoRouteTest {
     private val searchViewModel = FoodSearchViewModel(FakeFoodSearchRepository { _, page -> FoodPage(emptyList(), page, 0) })
     private var backs = 0
 
-    private fun show() {
+    private fun show(source: MealPhotoSource = MealPhotoSource.CAMERA) {
         composeRule.setContent {
             MealPhotoRoute(
                 onBack = { backs++ },
                 onSaved = {},
+                source = source,
                 viewModel = photoViewModel,
                 confirmViewModel = confirmViewModel,
                 foodSearchViewModel = searchViewModel,
@@ -65,6 +69,27 @@ class MealPhotoRouteTest {
         shadowOf(composeRule.activity).nextStartedActivityForResult?.intent?.also {
             assertEquals(MediaStore.ACTION_IMAGE_CAPTURE, it.action)
         }
+
+    /** 이번에 연 사진 선택기 인텐트. 없으면 null. 기기에 따라 시스템 선택기나 문서 선택기다 */
+    private fun nextPicker(): Intent? =
+        shadowOf(composeRule.activity).nextStartedActivityForResult?.intent?.also {
+            assertTrue("카메라가 아니라 사진 선택기를 연다: ${it.action}", it.action in PICKER_ACTIONS)
+        }
+
+    /** 선택기에 결과를 돌려준다. [picked]가 null이면 취소다 */
+    private fun returnFromPicker(
+        picker: Intent,
+        picked: String?,
+    ) {
+        composeRule.runOnUiThread {
+            if (picked == null) {
+                shadowOf(composeRule.activity).receiveResult(picker, Activity.RESULT_CANCELED, null)
+            } else {
+                shadowOf(composeRule.activity).receiveResult(picker, Activity.RESULT_OK, Intent().setData(Uri.parse(picked)))
+            }
+        }
+        composeRule.waitForIdle()
+    }
 
     private fun returnFromCamera(
         camera: Intent,
@@ -162,5 +187,42 @@ class MealPhotoRouteTest {
         composeRule.onAllNodesWithText("다시 찍기").assertCountEquals(0)
         composeRule.onNodeWithText("닫기").performClick()
         assertEquals(1, backs)
+    }
+
+    @Test
+    fun galleryEntryOpensPickerOnceAndCancelLeaves() {
+        show(MealPhotoSource.GALLERY)
+
+        val picker = nextPicker()!!
+        assertNull("선택기가 열려 있으면 다시 열지 않는다", nextPicker())
+        returnFromPicker(picker, picked = null)
+
+        assertEquals(1, backs)
+        assertEquals(0, photoRepository.loaded.size)
+    }
+
+    @Test
+    fun galleryPickSendsPhotoAndRepickReopensPicker() {
+        photoRepository.recognizeResults += { throw ApiException(status = 500, code = "INTERNAL_ERROR") }
+        show(MealPhotoSource.GALLERY)
+        returnFromPicker(nextPicker()!!, picked = PICKED)
+
+        assertEquals(listOf(PICKED), photoRepository.loaded)
+        assertEquals(1, photoRepository.recognized.size)
+        composeRule.onNodeWithText("잠깐 문제가 생겼어요").assertExists()
+        composeRule.onAllNodesWithText("다시 찍기").assertCountEquals(0)
+
+        composeRule.onNodeWithText("다시 고르기").performClick()
+        composeRule.waitForIdle()
+        val again = nextPicker()!!
+        returnFromPicker(again, picked = null)
+        assertEquals("다시 고르기에서 선택기를 취소하면 떠난다", 1, backs)
+    }
+
+    private companion object {
+        const val PICKED = "content://test/gallery/picked-1.jpg"
+
+        /** PickVisualMedia가 기기에 따라 고르는 인텐트. 시스템 선택기(API 33+)가 없으면 문서 선택기다 */
+        val PICKER_ACTIONS = setOf(MediaStore.ACTION_PICK_IMAGES, Intent.ACTION_OPEN_DOCUMENT)
     }
 }

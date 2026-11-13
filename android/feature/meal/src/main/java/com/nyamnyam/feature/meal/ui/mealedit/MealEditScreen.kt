@@ -77,8 +77,6 @@ private fun EditingContent(
         foods = foods,
         mealType = uiState.mealType,
         timeInput = uiState.timeInput,
-        todayKcal = uiState.todayKcalWithoutMeal,
-        targetKcal = uiState.targetKcal,
         isSaving = uiState.isSaving,
         saveError = uiState.saveError,
         actions = actions,
@@ -91,6 +89,7 @@ private fun EditingContent(
                 }
             },
         canSave = foods.isNotEmpty() && uiState.isDirty,
+        candidatesOf = uiState::candidatesOf,
     )
 }
 

@@ -11,6 +11,9 @@ import com.nyamnyam.feature.meal.data.model.EditableMealItem
 import com.nyamnyam.feature.meal.data.model.Food
 import com.nyamnyam.feature.meal.data.model.MealChangeInput
 import com.nyamnyam.feature.meal.data.model.MealChangeItem
+import com.nyamnyam.feature.meal.data.model.RecognitionCandidate
+import com.nyamnyam.feature.meal.ui.mealentry.MealCandidateOption
+import com.nyamnyam.feature.meal.ui.mealentry.MealFoodChoice
 import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
 import com.nyamnyam.feature.meal.ui.mealentry.MealType
 import com.nyamnyam.feature.meal.ui.mealentry.formatMealTime
@@ -74,6 +77,9 @@ class MealEditViewModel internal constructor(
 
     /** 인식 후보 (영역 번호, 순번)별 추정 양(인분의 기준 중량). 상세를 읽지 못했으면 비어 있다 */
     private var candidateGrams: Map<Pair<Int, Int>, Int> = emptyMap()
+
+    /** 인식 후보 (영역 번호, 순번)별 원본 후보. 음식 시트에서 후보를 고르면 이 값으로 항목을 바꾼다. 상세를 읽지 못했으면 비어 있다 */
+    private var candidates: Map<Pair<Int, Int>, RecognitionCandidate> = emptyMap()
     private var nextKey = 0
 
     init {
@@ -113,7 +119,23 @@ class MealEditViewModel internal constructor(
     /** 음식을 더하려고 M5를 연다 */
     fun onSearchOpened() = edit { it.copy(isSearching = true, replacingKey = null) }
 
-    /** 이 항목을 다른 음식으로 바꾸려고 M5를 연다 */
+    /**
+     * 음식 시트의 `확인`. 시트에서 다른 후보를 골랐으면 그 후보의 음식과 순번으로 항목을 바꾸고, 시트의 그램을 반영한다.
+     * 원래 있던 음식의 후보를 고르면 서버처럼 저장 당시 이름과 영양으로 계산한다.
+     */
+    fun onFoodConfirmed(
+        key: String,
+        choice: MealFoodChoice,
+    ) = edit { state ->
+        val item = state.items.firstOrNull { it.key == key } ?: return@edit state
+        val regionNo = item.candidateRegionNo
+        val candidate = choice.rank?.let { rank -> regionNo?.let { candidates[it to rank] } }
+        val base = if (candidate != null) chosen(item, candidate) else item
+        val confirmed = if (base.isDirect) base else base.copy(gramsInput = choice.grams?.toString() ?: base.gramsInput)
+        state.copy(items = state.items.map { if (it.key == key) confirmed else it })
+    }
+
+    /** 음식 시트의 `다른 음식 검색`. 이 항목을 다른 음식으로 바꾸려고 M5를 연다 */
     fun onReplaceRequested(key: String) =
         edit { state -> if (state.items.any { it.key == key }) state.copy(isSearching = true, replacingKey = key) else state }
 
@@ -121,9 +143,17 @@ class MealEditViewModel internal constructor(
 
     /**
      * 검색에서 고른 음식을 뒤에 더한다. 이미 담긴 음식은 기존 양과 후보 순번을 지키려고 다시 더하지 않는다.
-     * 빼었다가 다시 담은 원래 음식은 저장 당시 양과 영양을 되살리고, 처음 담는 음식만 현재 목록의 100g당 값으로 계산한다.
+     * 빼었다가 다시 담은 음식은 저장 당시 영양을 쓴다. 양은 새로 고른 값을 쓰고, 지정하지 않았으면 기존 양을 되살린다.
      */
-    fun onFoodsAdded(foods: List<Food>) {
+    fun onFoodAdded(
+        food: Food,
+        grams: Int,
+    ) = onFoodsAdded(listOf(food), grams)
+
+    fun onFoodsAdded(
+        foods: List<Food>,
+        grams: Int? = null,
+    ) {
         _uiState.update { state ->
             val closed = state.copy(isSearching = false, replacingKey = null)
             if (!canEdit(state)) return@update closed
@@ -132,13 +162,13 @@ class MealEditViewModel internal constructor(
                 foods.distinctBy { it.id }.filterNot { it.id in existing }.map { food ->
                     val original = originalItems[food.id]
                     if (original != null) {
-                        // 원래 있던 음식을 다시 담았다. 서버는 저장 당시 스냅숏으로 계산하므로 그 양과 영양을 되살린다.
+                        // 원래 있던 음식을 다시 담았다. 서버는 저장 당시 스냅숏으로 계산하므로 그 영양을 되살린다. 양을 새로 정했으면 그 값을 쓴다.
                         // 후보 순번은 회원이 직접 다시 담은 것이므로 붙이지 않는다
                         MealEditItem(
                             key = newKey(),
                             foodId = food.id,
                             name = original.foodName,
-                            gramsInput = original.grams?.toString() ?: DEFAULT_GRAMS,
+                            gramsInput = grams?.toString() ?: original.grams?.toString() ?: DEFAULT_GRAMS,
                             nutritionPer100g = original.savedPer100g() ?: food.nutritionPer100g(),
                         )
                     } else {
@@ -146,7 +176,7 @@ class MealEditViewModel internal constructor(
                             key = newKey(),
                             foodId = food.id,
                             name = food.name,
-                            gramsInput = DEFAULT_GRAMS,
+                            gramsInput = grams?.toString() ?: DEFAULT_GRAMS,
                             nutritionPer100g = food.nutritionPer100g(),
                         )
                     }
@@ -300,16 +330,19 @@ class MealEditViewModel internal constructor(
                     return@launch
                 }
             val photo = detail.photo
+            val recognized = photo?.candidates.orEmpty()
             candidateGrams =
                 buildMap {
-                    photo?.candidates?.forEach { candidate ->
+                    recognized.forEach { candidate ->
                         candidate.grams?.let { grams -> put(candidate.regionNo to candidate.rank, grams) }
                     }
                 }
+            candidates = recognized.associateBy { it.regionNo to it.rank }
             _uiState.update { state ->
                 state.copy(
                     items = state.items.map { it.copy(baseGrams = it.baseGrams ?: baseGramsOf(it.key, it.foodId, it.candidate)) },
                     photo = photo?.let { MealEditPhoto() },
+                    candidateOptions = recognized.groupBy({ it.regionNo }, ::optionOf),
                 )
             }
             val url = photo?.photoUrl ?: return@launch
@@ -365,6 +398,50 @@ class MealEditViewModel internal constructor(
             baseGrams = baseGramsOf(item.key, food.id, item.candidate),
         )
     }
+
+    /** 음식 시트의 후보 한 줄. 원래 있던 음식이면 저장 당시 100g당 영양으로 보인다 */
+    private fun optionOf(candidate: RecognitionCandidate): MealCandidateOption {
+        val foodId = candidate.foodId
+        return MealCandidateOption(
+            rank = candidate.rank,
+            name = candidate.name,
+            catalogId = foodId,
+            nutritionPer100g = foodId?.let { per100gOf(it, candidate) } ?: MealNutrition.ZERO,
+            grams = candidate.grams.takeIf { foodId != null },
+        )
+    }
+
+    /** [item]을 시트에서 고른 [candidate]로 바꾼다. 키와 영역 번호는 그대로 두고 순번을 바꾼다. 양은 그 후보의 추정 양이다 */
+    private fun chosen(
+        item: MealEditItem,
+        candidate: RecognitionCandidate,
+    ): MealEditItem {
+        val foodId =
+            candidate.foodId ?: return item.copy(
+                foodId = null,
+                name = candidate.name,
+                candidateRank = candidate.rank,
+                gramsInput = null,
+                nutritionPer100g = null,
+                baseGrams = null,
+            )
+        return item.copy(
+            foodId = foodId,
+            name = originalItems[foodId]?.foodName ?: candidate.name,
+            candidateRank = candidate.rank,
+            gramsInput = candidate.grams?.toString() ?: DEFAULT_GRAMS,
+            nutritionPer100g = per100gOf(foodId, candidate),
+            baseGrams = candidate.grams,
+        )
+    }
+
+    private fun per100gOf(
+        foodId: Long,
+        candidate: RecognitionCandidate,
+    ): MealNutrition =
+        originalItems[foodId]?.savedPer100g()
+            ?: candidate.nutritionPer100g?.let { MealNutrition(it.kcal, it.carbohydrateG, it.proteinG, it.fatG) }
+            ?: MealNutrition.ZERO
 
     private fun draftOf(meal: EditableMeal) =
         MealEditUiState(

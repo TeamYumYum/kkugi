@@ -58,11 +58,11 @@ class MealDetailScreenTest {
         composeRule.onNodeWithText("300g").assertExists()
         composeRule.onNodeWithText("영양 정보 없음").assertExists()
         composeRule.onNodeWithText("직접 기록").assertExists()
-        composeRule.onNodeWithText("오늘 기록만 고치거나 지울 수 있어요").assertExists()
+        composeRule.onNodeWithText("오늘 기록만", substring = true).assertDoesNotExist()
     }
 
     @Test
-    fun recognizedItemShowsPortionAndChangedAmount() {
+    fun recognizedItemShowsGramsAndChangedAmount() {
         val candidates = listOf(RecognitionCandidate(1, 1, "제육덮밥", 450, NUTRITION))
         val meal =
             detail(
@@ -71,8 +71,10 @@ class MealDetailScreenTest {
             )
         setScreen(MealDetailUiState(today = today, detail = meal))
 
-        composeRule.onNodeWithText("½인분 · 225g").assertExists()
-        composeRule.onNodeWithText("사진 인식으로 기록 · 양을 ½인분으로 고침").assertExists()
+        // 인분은 쓰지 않고 그램만 쓴다(Q-MEAL-03)
+        composeRule.onNodeWithText("225g").assertExists()
+        composeRule.onNodeWithText("인분", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("사진 인식으로 기록 · 양을 고침").assertExists()
     }
 
     @Test
@@ -87,8 +89,8 @@ class MealDetailScreenTest {
         assertEquals("사진 인식으로 기록 · 음식을 고침", recordSource(detail(items = same, photo = recognized.copy(corrected = true))))
         assertEquals("사진으로 기록", recordSource(detail(photo = photo(status = RecognitionStatus.FAILED))))
         assertEquals("직접 기록", recordSource(detail(photo = null)))
-        assertEquals("1인분 · 450g", itemAmount(same.first(), detail(items = same, photo = recognized)))
-        assertEquals("400g", itemAmount(odd.first(), detail(items = odd, photo = recognized)))
+        assertEquals("450g", itemAmount(same.first()))
+        assertEquals("400g", itemAmount(odd.first()))
     }
 
     @Test
@@ -116,10 +118,11 @@ class MealDetailScreenTest {
         )
 
         composeRule.onNodeWithText("점심 · 10월 25일 오후 7:05").assertExists()
-        composeRule.onNodeWithText("고치기").assertIsNotEnabled()
+        // 고칠 수 없다는 것은 설명 문장 없이 꺼진 고치기와 숨긴 휴지통으로 드러낸다
+        composeRule.onNodeWithText("고치기").assertIsNotEnabled().performClick()
         composeRule.onNodeWithContentDescription("삭제").assertDoesNotExist()
-        // 안내 문구는 그대로 둔다
-        composeRule.onNodeWithText("오늘 기록만 고치거나 지울 수 있어요").assertExists()
+        composeRule.onNodeWithText("오늘 기록만", substring = true).assertDoesNotExist()
+        assertEquals(emptyList<String>(), calls)
     }
 
     @Test

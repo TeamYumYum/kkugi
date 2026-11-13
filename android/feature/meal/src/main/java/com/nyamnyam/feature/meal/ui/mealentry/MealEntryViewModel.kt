@@ -69,6 +69,9 @@ class MealEntryViewModel internal constructor(
         }
     private var lastSubmittedDraft: MealEntryDraft? = null
 
+    /** [startWithSearch]로 시작했는지 */
+    private var searchStarted = false
+
     private var prefilled: Boolean
         get() = savedStateHandle[PREFILLED] ?: false
         set(value) {
@@ -143,6 +146,19 @@ class MealEntryViewModel internal constructor(
         _uiState.update { it.copy(foods = listOf(food.copy(gramsInput = grams.toString()))) }
     }
 
+    /**
+     * 식단 탭의 "음식 이름으로 찾기"로 들어왔다. 음식 없이 검색 화면부터 연다.
+     * 화면을 돌려도 ViewModel이 남아 다시 열지 않는다. 프로세스가 다시 만들어지면 초안도 없으므로 다시 연다.
+     */
+    fun startWithSearch() {
+        if (searchStarted || prefilled) return
+        searchStarted = true
+        _uiState.update { it.copy(isSearching = true, replacingKey = null) }
+    }
+
+    /** 검색으로 시작해 아직 아무것도 담지 않았으면 검색을 닫을 때 화면을 떠난다. 남은 것은 빈 확인 화면뿐이기 때문이다 */
+    fun leavesOnSearchClose(): Boolean = searchStarted && _uiState.value.foods.isEmpty()
+
     fun onGramsChanged(
         key: String,
         input: String,
@@ -172,15 +188,17 @@ class MealEntryViewModel internal constructor(
     fun onSearchClosed() = _uiState.update { it.copy(isSearching = false, replacingKey = null) }
 
     /** M5에서 고른 음식을 목록 끝에 더한다. 이미 담긴 음식은 양을 지키려고 다시 더하지 않는다 */
-    fun onFoodAdded(food: Food) =
-        _uiState.update { state ->
-            val closed = state.copy(isSearching = false, replacingKey = null)
-            if (!canEdit(state) || state.foods.any { it.catalogId == food.id }) {
-                closed
-            } else {
-                closed.copy(foods = state.foods + addedFood("entry-item:${nextKey++}", food))
-            }
+    fun onFoodAdded(
+        food: Food,
+        grams: Int = 100,
+    ) = _uiState.update { state ->
+        val closed = state.copy(isSearching = false, replacingKey = null)
+        if (!canEdit(state) || state.foods.any { it.catalogId == food.id }) {
+            closed
+        } else {
+            closed.copy(foods = state.foods + addedFood("entry-item:${nextKey++}", food, grams))
         }
+    }
 
     /** 바꾸려던 항목을 [food]로 바꾼다. 먹은 양은 지킨다 */
     fun onFoodReplaced(food: Food) =

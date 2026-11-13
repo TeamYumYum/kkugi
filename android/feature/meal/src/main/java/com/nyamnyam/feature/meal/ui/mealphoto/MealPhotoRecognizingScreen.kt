@@ -39,6 +39,7 @@ import com.nyamnyam.designsystem.g.GProgressBar
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.gCssShadow
+import com.nyamnyam.feature.meal.ui.MEAL_BODY_TOP
 
 /**
  * M2 인식 중. 찍은 사진을 읽거나 서버 인식을 기다리는 동안 보인다.
@@ -57,7 +58,7 @@ internal fun MealPhotoRecognizingScreen(
         modifier
             .fillMaxSize()
             .background(GTheme.colors.background)
-            .padding(start = GTheme.spacing.gutter, top = BODY_PADDING_TOP, end = GTheme.spacing.gutter),
+            .padding(start = GTheme.spacing.gutter, top = MEAL_BODY_TOP, end = GTheme.spacing.gutter),
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.medium),
     ) {
         GAppBar(title = "", onBack = onClose, navigationIcon = "x")
@@ -72,7 +73,6 @@ internal fun MealPhotoRecognizingScreen(
             GText("꾸기가 음식을\n살펴보는 중이에요", style = GTheme.typography.heading.copy(fontSize = TITLE_SIZE))
         }
         GProgressBar(progress = rememberWaitingProgress(), height = QBAR_HEIGHT)
-        GText("보통 몇 초면 끝나요. 사진은 이미 안전하게 보관했어요", style = GTheme.typography.lbl, color = GTheme.colors.muted)
     }
 }
 
@@ -122,7 +122,6 @@ private fun rememberWaitingProgress(): Float {
 /** CSS `ease-out` */
 private val CssEaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f)
 
-private val BODY_PADDING_TOP = 6.dp
 private val HERO_PADDING = 10.dp
 private val PHOTO_HEIGHT = 220.dp
 private val PHOTO_RADIUS = 12.dp

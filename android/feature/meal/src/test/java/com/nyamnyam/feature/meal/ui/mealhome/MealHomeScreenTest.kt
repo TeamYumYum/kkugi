@@ -8,16 +8,23 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.data.FakeMealRepository.Companion.meal
 import com.nyamnyam.feature.meal.data.model.DailyMeals
@@ -26,12 +33,14 @@ import com.nyamnyam.feature.meal.data.model.MealFoodSummary
 import com.nyamnyam.feature.meal.data.model.MealSummary
 import com.nyamnyam.feature.meal.data.model.Nutrition
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalTime
@@ -60,6 +69,10 @@ class MealHomeScreenTest {
         )
 
     private val weekStrip = SemanticsMatcher("요일 띠") { it.config.contains(SemanticsActions.CustomActions) }
+
+    /** 머리 행의 오늘 알약. 날짜 띠의 `오늘` 글자와 구분하려고 누름 설명으로 찾는다 */
+    private val todayChip =
+        SemanticsMatcher("오늘 알약") { it.config.getOrElseNullable(SemanticsActions.OnClick) { null }?.label == "오늘로 가기" }
 
     private fun day(
         meals: List<MealSummary>,
@@ -102,8 +115,13 @@ class MealHomeScreenTest {
 
         composeRule.onNodeWithText("식사").assertExists()
         composeRule.onNodeWithText("10월 27일 화요일").assertExists()
-        composeRule.onNodeWithContentDescription("달력").assertExists()
+        // 달력 단추는 없고, 날짜 띠 아래 펼치기 단추와 오늘의 기록 단추가 있다(T3)
+        composeRule.onNodeWithContentDescription("달력").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("달력 펼치기").assertExists()
+        composeRule.onNodeWithContentDescription("식사 기록하기").assertExists()
         composeRule.onNodeWithText("오늘", useUnmergedTree = true).assertExists()
+        composeRule.onNode(todayChip).assertDoesNotExist()
+        composeRule.onNodeWithTag(MEAL_TODAY_ICON_TAG, useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithText("610").assertExists()
         composeRule.onNodeWithText("kcal 남음").assertExists()
         composeRule.onNodeWithText("1,240 / 1,850kcal").assertExists()
@@ -112,6 +130,8 @@ class MealHomeScreenTest {
         composeRule.onNodeWithText("148 / 230g").assertExists()
         composeRule.onNodeWithText("38 / 60g").assertExists()
         composeRule.onNodeWithText("오늘 기록").assertExists()
+        // 구역 제목 앞의 번호 알약(`01`)은 쓰지 않는다
+        composeRule.onNodeWithText("01", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithText("합계 1,240kcal").assertExists()
         // 타임라인 시각은 24시간제
         composeRule.onNodeWithText("아침").assertExists()
@@ -140,6 +160,10 @@ class MealHomeScreenTest {
         composeRule.onNodeWithText("/ 1,850kcal").assertExists()
         composeRule.onNodeWithText("목표 달성").assertExists()
         composeRule.onNodeWithText("이날 기록").assertExists()
+        composeRule.onNodeWithText("01", useUnmergedTree = true).assertDoesNotExist()
+        // 지난 날에는 오늘 알약이 보이고, 글자 앞에 되돌림 화살표가 있다
+        composeRule.onNode(todayChip).assertExists()
+        composeRule.onNodeWithTag(MEAL_TODAY_ICON_TAG, useUnmergedTree = true).assertExists()
 
         state = state.copy(day = day(listOf(breakfast), date = yesterday, eaten = 2150))
         composeRule.onNodeWithText("300kcal 초과").assertExists()
@@ -219,17 +243,197 @@ class MealHomeScreenTest {
     }
 
     @Test
-    fun swipingWeekStripMovesWeeks() {
-        val moves = mutableListOf<String>()
+    fun todayShowsAddButtonAndMenuOpensThreeWays() {
+        val calls = mutableListOf<String>()
         setScreen(
-            MealHomeUiState(today = today.plusWeeks(1), selectedDate = today, day = day(listOf(breakfast))),
-            MealHomeActions(onPreviousWeek = { moves += "prev" }, onNextWeek = { moves += "next" }),
+            MealHomeUiState(today = today, day = day(listOf(breakfast))),
+            MealHomeActions(
+                onCapture = { calls += "camera" },
+                onPickPhoto = { calls += "gallery" },
+                onSearchFood = { calls += "search" },
+            ),
         )
 
-        composeRule.onNode(weekStrip).performTouchInput { swipeRight() }
-        composeRule.onNode(weekStrip).performTouchInput { swipeLeft() }
+        composeRule.onNodeWithContentDescription("식사 기록하기").performClick()
+        composeRule.onNodeWithText("사진 찍기").assertExists()
+        composeRule.onNodeWithText("앨범에서 고르기").assertExists()
+        composeRule.onNodeWithText("음식 이름으로 찾기").performClick()
+        // 고르면 메뉴가 닫힌다
+        composeRule.onNodeWithText("사진 찍기").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("식사 기록하기").performClick()
+        composeRule.onNodeWithText("앨범에서 고르기").performClick()
+        composeRule.onNodeWithContentDescription("식사 기록하기").performClick()
+        composeRule.onNodeWithText("사진 찍기").performClick()
 
-        assertEquals(listOf("prev", "next"), moves)
+        assertEquals(listOf("search", "gallery", "camera"), calls)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun addMenuRowsAreTallAndFitNarrowScreen() {
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast))))
+
+        composeRule.onNodeWithContentDescription("식사 기록하기").performClick()
+        listOf("사진 찍기", "앨범에서 고르기", "음식 이름으로 찾기").forEach { label ->
+            val row = composeRule.onNodeWithText(label)
+            row.assertHeightIsAtLeast(48.dp)
+            val bounds = row.getUnclippedBoundsInRoot()
+            assertTrue("$label 줄이 360dp 화면 안에 있어야 한다", bounds.left >= 0.dp && bounds.right <= 360.dp)
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule
+                .onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals("$label 글자는 한 줄이다", 1, layouts.single().lineCount)
+            assertFalse(layouts.single().isLineEllipsized(0))
+        }
+    }
+
+    @Test
+    fun addMenuDimsBehindAndClosesOnScrimOrOpenButton() {
+        val calls = mutableListOf<String>()
+        setScreen(
+            MealHomeUiState(today = today, day = day(listOf(breakfast))),
+            MealHomeActions(onCapture = { calls += "camera" }),
+        )
+        composeRule.onNodeWithTag(MEAL_ADD_MENU_SCRIM_TAG).assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription("식사 기록하기").performClick()
+        composeRule.onNodeWithTag(MEAL_ADD_MENU_SCRIM_TAG).assertExists()
+        composeRule.onNodeWithText("사진 찍기").assertExists()
+        // 열린 동안에는 덮개 위에 눌린 + 단추가 있다
+        composeRule.onNodeWithContentDescription("기록 메뉴 닫기").assertExists()
+
+        // 어두운 곳을 누르면 아무 동작 없이 닫힌다
+        composeRule.onNodeWithTag(MEAL_ADD_MENU_SCRIM_TAG).performTouchInput { click(bottomCenter.copy(y = bottom - 10f)) }
+        composeRule.onNodeWithTag(MEAL_ADD_MENU_SCRIM_TAG).assertDoesNotExist()
+        composeRule.onNodeWithText("사진 찍기").assertDoesNotExist()
+
+        // 열린 + 단추를 다시 눌러도 닫힌다
+        composeRule.onNodeWithContentDescription("식사 기록하기").performClick()
+        composeRule.onNodeWithContentDescription("기록 메뉴 닫기").performClick()
+        composeRule.onNodeWithTag(MEAL_ADD_MENU_SCRIM_TAG).assertDoesNotExist()
+
+        assertTrue("닫기만 했으므로 기록 동작은 부르지 않는다", calls.isEmpty())
+    }
+
+    @Test
+    fun pastDayHidesAddButton() {
+        val yesterday = today.minusDays(1)
+        setScreen(MealHomeUiState(today = today, selectedDate = yesterday, day = day(listOf(breakfast), date = yesterday)))
+
+        composeRule.onNodeWithContentDescription("식사 기록하기").assertDoesNotExist()
+    }
+
+    @Test
+    fun mealCardShowsChevron() {
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast, lunch))))
+
+        composeRule.onAllNodesWithTag(MEAL_CARD_CHEVRON_TAG, useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    @Test
+    fun swipingWeekKeepsSelectedDate() {
+        val selected = mutableListOf<LocalDate>()
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast))), MealHomeActions(onDateSelected = { selected += it }))
+
+        composeRule.onNode(weekStrip).performTouchInput { swipeRight() }
+
+        // 지난주(10-19~25)가 보이지만 고른 날짜와 기록은 그대로다
+        composeRule.onNodeWithText("20", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("10월 27일 화요일").assertExists()
+        composeRule.onNodeWithText("그릭요거트볼", useUnmergedTree = true).assertExists()
+        assertTrue(selected.isEmpty())
+        // 보이는 주에 오늘이 없으므로 오늘 알약이 보인다
+        composeRule.onNode(todayChip).assertExists()
+        // 오늘이 든 주보다 뒤로는 넘어가지 않는다
+        composeRule.onNode(weekStrip).performTouchInput { swipeLeft() }
+        composeRule.onNode(weekStrip).performTouchInput { swipeLeft() }
+        composeRule.onNodeWithText("28", useUnmergedTree = true).assertExists()
+    }
+
+    /** 날짜 띠의 접근성 사용자 지정 동작 이름들. 보이는 주가 바뀌면 함께 바뀌어야 한다 */
+    private fun weekActionLabels(): List<String> =
+        composeRule
+            .onNode(weekStrip)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.CustomActions]
+            .map { it.label }
+
+    /** TalkBack이 하듯 이름으로 사용자 지정 동작을 꺼내 실행하고 넘김이 끝날 때까지 기다린다 */
+    private fun runWeekAction(label: String) {
+        val action =
+            composeRule
+                .onNode(weekStrip)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions]
+                .first { it.label == label }
+        composeRule.runOnIdle { assertTrue(action.action()) }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun weekAccessibilityActionsFollowVisibleWeek() {
+        val selected = mutableListOf<LocalDate>()
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast))), MealHomeActions(onDateSelected = { selected += it }))
+
+        // 오늘이 든 주는 마지막 페이지라 다음 주로는 갈 수 없다
+        assertEquals(listOf("이전 주"), weekActionLabels())
+
+        runWeekAction("이전 주")
+        // 지난주(10-19~25)가 보이고, 이제 다음 주로 돌아갈 수 있다. 고른 날짜는 그대로다
+        composeRule.onNodeWithText("20", useUnmergedTree = true).assertExists()
+        assertEquals(listOf("이전 주", "다음 주"), weekActionLabels())
+        assertTrue(selected.isEmpty())
+
+        runWeekAction("다음 주")
+        composeRule.onNodeWithText("28", useUnmergedTree = true).assertExists()
+        assertEquals(listOf("이전 주"), weekActionLabels())
+    }
+
+    @Test
+    fun tappingDayInOtherWeekSelectsIt() {
+        val selected = mutableListOf<LocalDate>()
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast))), MealHomeActions(onDateSelected = { selected += it }))
+
+        composeRule.onNode(weekStrip).performTouchInput { swipeRight() }
+        composeRule.onNodeWithText("20", useUnmergedTree = true).performClick()
+
+        assertEquals(listOf(LocalDate.of(2026, 10, 20)), selected)
+    }
+
+    @Test
+    fun todayChipShowsAwayFromTodayAndReturns() {
+        val selected = mutableListOf<LocalDate>()
+        val yesterday = today.minusDays(1)
+        setScreen(
+            MealHomeUiState(today = today, selectedDate = yesterday, day = day(listOf(breakfast), date = yesterday)),
+            MealHomeActions(onDateSelected = { selected += it }),
+        )
+
+        composeRule.onNode(todayChip).performClick()
+
+        assertEquals(listOf(today), selected)
+    }
+
+    @Test
+    fun expandShowsMonthAndPickingCollapses() {
+        val selected = mutableListOf<LocalDate>()
+        setScreen(MealHomeUiState(today = today, day = day(listOf(breakfast))), MealHomeActions(onDateSelected = { selected += it }))
+
+        composeRule.onNodeWithContentDescription("달력 펼치기").performClick()
+        composeRule.onNodeWithTag(MEAL_MONTH_CALENDAR_TAG).assertExists()
+        composeRule.onNodeWithText("2026년 10월").assertExists()
+        // 미래 날짜는 누를 수 없고, 오늘이 든 달이라 다음 달로 가지 않는다
+        composeRule.onNodeWithContentDescription("10월 28일").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("다음 달").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("이전 달").performClick()
+        composeRule.onNodeWithText("2026년 9월").assertExists()
+        composeRule.onNodeWithContentDescription("9월 15일").performClick()
+
+        assertEquals(listOf(LocalDate.of(2026, 9, 15)), selected)
+        // 고르면 다시 접힌다
+        composeRule.onNodeWithTag(MEAL_MONTH_CALENDAR_TAG).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("달력 펼치기").assertExists()
     }
 
     @Test
@@ -300,6 +504,18 @@ class MealHomeScreenTest {
         composeRule.onNodeWithText("320", substring = true).assertExists()
         composeRule.onNodeWithText("남았어요", substring = true, useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithText("연결 대기").assertDoesNotExist()
+    }
+
+    @Test
+    fun offlinePendingPhotoCardHasNoHintSentence() {
+        val pending = MealPendingPhotos(count = 1, takenAt = LocalTime.of(18, 40), mealType = "DINNER")
+        setScreen(MealHomeUiState(today = today, now = LocalTime.of(19, 0), isOffline = true, pendingPhotos = pending))
+
+        composeRule.onNodeWithText("보관 중인 사진 1장").assertExists()
+        composeRule.onNodeWithText("연결 대기").assertExists()
+        composeRule.onNodeWithText("저녁", substring = true).assertExists()
+        // 기다리는 상태는 `연결 대기` 표시로 드러내고 설명 문장은 두지 않는다
+        composeRule.onNodeWithText("연결되면", substring = true).assertDoesNotExist()
     }
 
     @Test

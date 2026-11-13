@@ -8,26 +8,15 @@ import org.junit.Test
 import java.math.BigDecimal
 import java.time.LocalTime
 
-/** M3 문구 규칙: 받침에 따른 조사, 제목, 인분 표기, 시각, 영양·목표 문장 */
+/** M3 문구 규칙: 받침에 따른 조사, 제목, 그램 표기, 시각, kcal 표기 */
 class MealConfirmTextTest {
-    /** 리뷰 F6: 홀수 기준 중량은 ½·1½인분 g을 반올림하고, 그 g을 다시 같은 인분으로 읽는다 */
     @Test
-    fun oddBaseGramsRoundAndReadBackAsSamePortion() {
-        assertEquals(88, MealPortion.HALF.grams(175))
-        assertEquals(263, MealPortion.ONE_AND_HALF.grams(175))
-        assertEquals(MealPortion.HALF, portionOf(88, 175))
-        assertEquals("½인분 · 88g", foodAmountText(88, 175))
-        assertNull(portionOf(87, 175))
-    }
-
-    /** 리뷰 F6: ±10g은 1~5000g 안에서 멈춘다 */
-    @Test
-    fun gramStepStopsAtBounds() {
-        assertEquals(410, stepGrams(400, 10))
-        assertEquals(1, stepGrams(5, -10))
-        assertEquals(1, stepGrams(1, -10))
-        assertEquals(5000, stepGrams(4995, 10))
-        assertEquals(5000, stepGrams(5000, 10))
+    fun gramKeyAcceptsFiveDigitsAndReplacesLeadingZero() {
+        assertEquals("5", typeGramKey("0", '5'))
+        assertEquals("0", typeGramKey("", '0'))
+        assertEquals("5001", "5001".fold("") { text, key -> typeGramKey(text, key) })
+        assertEquals("99999", typeGramKey("99999", '1'))
+        assertEquals("12", typeGramKey("12", '.'))
     }
 
     /** 리뷰 F3: 숫자 키보드로도 시각을 칠 수 있게 `:`를 넣는다 */
@@ -62,16 +51,11 @@ class MealConfirmTextTest {
     }
 
     @Test
-    fun portionOnlyForExactMultiplesOfBaseGrams() {
-        assertEquals("½인분 · 200g", foodAmountText(200, 400))
-        assertEquals("1인분 · 400g", foodAmountText(400, 400))
-        assertEquals("1½인분 · 600g", foodAmountText(600, 400))
-        assertEquals("2인분 · 800g", foodAmountText(800, 400))
-        assertEquals("410g", foodAmountText(410, 400))
-        assertEquals("기준 중량이 없으면 g만 쓴다", "400g", foodAmountText(400, null))
-        assertNull(foodAmountText(null, 400))
-        assertEquals(MealPortion.ONE_AND_HALF, portionOf(315, 210))
-        assertEquals(105, MealPortion.HALF.grams(210))
+    fun foodAmountIsGramsOnly() {
+        // 음식 행의 그램 칸은 인분 없이 그램만 쓴다(Q-MEAL-03)
+        assertEquals("400g", foodAmountText(400))
+        assertEquals("410g", foodAmountText(410))
+        assertNull(foodAmountText(null))
     }
 
     @Test
@@ -84,17 +68,7 @@ class MealConfirmTextTest {
     }
 
     @Test
-    fun nutritionSentenceAddsGoalWhenKnown() {
-        val total = MealNutrition(BigDecimal("610"), BigDecimal("78.4"), BigDecimal("27.0"), BigDecimal("19.6"))
-        assertEquals(
-            "탄수화물 78g · 단백질 27g · 지방 20g. 저장하면 오늘 목표 1,850kcal를 채워요.",
-            mealNutritionSentence(total, BigDecimal("1240"), BigDecimal("1850")),
-        )
-        assertEquals(
-            "탄수화물 78g · 단백질 27g · 지방 20g. 저장하면 오늘 목표까지 240kcal 남아요.",
-            mealNutritionSentence(total, BigDecimal("1000"), BigDecimal("1850")),
-        )
-        assertEquals("목표를 못 읽으면 영양 문장만", "탄수화물 78g · 단백질 27g · 지방 20g.", mealNutritionSentence(total, BigDecimal("1000"), null))
+    fun kcalUsesThousandsSeparatorAndUnit() {
         assertEquals("1,240kcal", formatKcal(BigDecimal("1240")))
     }
 }

@@ -3,7 +3,6 @@ package com.nyamnyam.feature.meal.ui.mealhome
 import com.nyamnyam.feature.meal.data.model.DailyMeals
 import com.nyamnyam.feature.meal.ui.mealentry.MealType
 import com.nyamnyam.feature.meal.ui.mealentry.defaultMealType
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -33,16 +32,6 @@ data class MealHomeUiState(
 ) {
     val isToday: Boolean get() = selectedDate == today
 
-    /** [selectedDate]가 들어 있는 주(월요일부터 일요일까지) */
-    val week: List<LocalDate>
-        get() {
-            val monday = selectedDate.minusDays((selectedDate.dayOfWeek.value - DayOfWeek.MONDAY.value).toLong())
-            return (0L until DAYS_IN_WEEK).map { monday.plusDays(it) }
-        }
-
-    /** 다음 주로 갈 수 있는지. 오늘이 든 주면 다음 주는 모두 미래라 갈 수 없다 */
-    val canGoNextWeek: Boolean get() = week.last() < today
-
     /**
      * "찍어서 기록하기" 칸의 끼니. 오늘을 보고 있고, 지금 시각의 기본 끼니를 아직 기록하지 않았을 때만 있다.
      * 목록을 아직 받지 못했으면 기록 여부를 모르므로 없다.
@@ -53,10 +42,6 @@ data class MealHomeUiState(
             val type = defaultMealType(now)
             return type.takeIf { meals.none { meal -> meal.mealType == type.name } }
         }
-
-    private companion object {
-        const val DAYS_IN_WEEK = 7L
-    }
 }
 
 /**

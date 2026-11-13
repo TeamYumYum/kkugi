@@ -32,7 +32,8 @@ class MealPhotoScreenTest {
         }
 
         composeRule.onNodeWithText("꾸기가 음식을\n살펴보는 중이에요").assertExists()
-        composeRule.onNodeWithText("보통 몇 초면 끝나요. 사진은 이미 안전하게 보관했어요").assertExists()
+        // 기다리는 시간은 진행 막대로 드러내고 설명 문장은 두지 않는다
+        composeRule.onNodeWithText("보통 몇 초면", substring = true).assertDoesNotExist()
         // 서버가 진행률을 주지 않으므로 시간이 지나면 90%에서 멈춘다
         val progress =
             composeRule
@@ -58,6 +59,7 @@ class MealPhotoScreenTest {
             composeRule.onNodeWithText("잠깐 문제가 생겼어요").assertExists()
             composeRule.onAllNodesWithText("닫기").assertCountEquals(0)
             composeRule.onNodeWithText("다시 시도").performClick()
+            composeRule.onAllNodesWithText("다시 고르기").assertCountEquals(0)
             composeRule.onNodeWithText("다시 찍기").performClick()
             assertEquals("$message", listOf("retry", "retake"), calls)
         }
@@ -80,6 +82,21 @@ class MealPhotoScreenTest {
     }
 
     @Test
+    fun galleryErrorsOfferRepickInsteadOfRetake() {
+        sourceState.value = MealPhotoSource.GALLERY
+        val retryable = showError(MealPhotoMessage.NETWORK)
+        composeRule.onAllNodesWithText("다시 찍기").assertCountEquals(0)
+        composeRule.onNodeWithText("다시 고르기").performClick()
+        assertEquals(listOf("retake"), retryable)
+
+        val problem = showError(MealPhotoMessage.PHOTO_REJECTED)
+        composeRule.onAllNodesWithText("다시 찍기").assertCountEquals(0)
+        composeRule.onNodeWithText("다시 고르기").performClick()
+        composeRule.onNodeWithText("닫기").performClick()
+        assertEquals(listOf("retake", "close"), problem)
+    }
+
+    @Test
     fun unavailableCameraOffersCloseOnly() {
         val calls = showError(MealPhotoMessage.CAMERA_UNAVAILABLE)
 
@@ -90,6 +107,7 @@ class MealPhotoScreenTest {
     }
 
     private val messageState = mutableStateOf(MealPhotoMessage.NETWORK)
+    private val sourceState = mutableStateOf(MealPhotoSource.CAMERA)
     private val calls = mutableListOf<String>()
     private var shown = false
 
@@ -106,6 +124,7 @@ class MealPhotoScreenTest {
                         onRetry = { calls += "retry" },
                         onRetake = { calls += "retake" },
                         onClose = { calls += "close" },
+                        source = sourceState.value,
                     )
                 }
             }

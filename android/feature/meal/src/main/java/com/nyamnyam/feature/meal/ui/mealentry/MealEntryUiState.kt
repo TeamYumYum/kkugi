@@ -32,6 +32,35 @@ data class MealEntryFood(
 }
 
 /**
+ * 음식 시트의 후보 한 줄. 사진 인식 영역의 후보다.
+ *
+ * @property catalogId 음식 목록의 음식 ID. 목록에 없는 후보면 null이고, 고르면 그램 카드와 키패드가 꺼진다
+ * @property grams 그 후보의 AI 추정 그램. 목록에 없는 후보면 null이다
+ */
+data class MealCandidateOption(
+    val rank: Int,
+    val name: String,
+    val catalogId: Long?,
+    val nutritionPer100g: MealNutrition,
+    val grams: Int?,
+)
+
+/**
+ * 음식 시트의 `확인`. 목록에는 이때만 반영된다.
+ *
+ * @property rank 시트에서 다른 후보를 골랐으면 그 순번. 고르지 않았으면 null이다
+ * @property grams 목록 음식의 양. 영양 정보 없는 음식이면 null이다
+ */
+data class MealFoodChoice(
+    val rank: Int?,
+    val grams: Int?,
+)
+
+/** [food]가 온 영역의 후보 가운데 [food]와 같은 음식인 후보의 순번. 검색으로 바꾼 행은 순번을 지켜도 그 후보의 음식이 아니라 null이다 */
+internal fun List<MealCandidateOption>.selectedRankOf(food: MealEntryFood): Int? =
+    firstOrNull { it.rank == food.candidateRank && it.catalogId == food.catalogId && (it.catalogId != null || it.name == food.name) }?.rank
+
+/**
  * 추천 음식 기록(홈의 마지막 끼니 추천) 화면 상태.
  *
  * @property isSearching 화면 안에서 M5(다른 음식 찾기)를 열었는지
@@ -86,11 +115,18 @@ internal fun replaceFood(
         baseGrams = null,
     )
 
-/** 검색에서 고른 음식을 100g으로 담는다. 후보에 없던 음식이라 순번이 없다 */
+/** 검색에서 고른 음식을 정한 그램으로 담는다. 후보에 없던 음식이라 순번이 없다 */
 internal fun addedFood(
     key: String,
     food: Food,
+    grams: Int = 100,
 ): MealEntryFood =
-    MealEntryFood(key = key, catalogId = food.id, name = food.name, nutritionPer100g = food.nutritionPer100g(), gramsInput = DEFAULT_GRAMS)
+    MealEntryFood(
+        key = key,
+        catalogId = food.id,
+        name = food.name,
+        nutritionPer100g = food.nutritionPer100g(),
+        gramsInput = grams.toString(),
+    )
 
 private const val DEFAULT_GRAMS = "100"

@@ -11,11 +11,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -34,10 +40,10 @@ import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTextField
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.data.model.Food
+import com.nyamnyam.feature.meal.ui.MEAL_BODY_TOP
+import com.nyamnyam.feature.meal.ui.mealentry.MealPortionSheet
+import com.nyamnyam.feature.meal.ui.mealentry.addedFood
 import com.nyamnyam.feature.meal.ui.mealentry.formatKcal
-
-/** `.bd`의 위 여백 6 */
-private val BodyTopPadding = 6.dp
 
 /** 지금 음식 표시 `check` 18 */
 private val CheckSize = 18.dp
@@ -47,9 +53,9 @@ private const val RESULT_AMOUNT = "100g"
 
 /**
  * M5 다른 음식 찾기. 상단 바와 제목, 검색 입력, `검색 결과 N개`, 결과 카드, `결과 더 보기`.
- * 행을 누르면 곧바로 그 음식 하나를 고른다. 바꾸기 모드는 [currentFoodId]와 같은 음식에 `check`를 붙인다.
+ * 담기는 그램 시트에서 확정하고, 바꾸기는 바로 고른다. [currentFoodId]와 같은 음식에는 `check`를 붙인다.
  * 사용: `FoodSearchScreen(title = "음식 바꾸기"(바꾸기) 또는 "다른 음식 찾기"(담기), uiState, currentFoodId, onBack, onKeywordChanged,
- * onFoodPicked, onLoadMore, onRetry)`. 상태는 [FoodSearchViewModel]이 만든다.
+ * onFoodPicked, onLoadMore, onRetry, onFoodAdded)`. 상태는 [FoodSearchViewModel]이 만든다.
  */
 @Composable
 internal fun FoodSearchScreen(
@@ -60,9 +66,29 @@ internal fun FoodSearchScreen(
     onFoodPicked: (Food) -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
+    onFoodAdded: (Food, Int) -> Unit,
     modifier: Modifier = Modifier,
     currentFoodId: Long? = null,
+    replacing: Boolean = false,
 ) {
+    var pendingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val pending = uiState.foods.firstOrNull { it.id == pendingId }
+    if (pending != null) {
+        MealPortionSheet(
+            food = addedFood("search:${pending.id}", pending),
+            onConfirm = { choice -> choice.grams?.let { onFoodAdded(pending, it) } },
+            onDelete = {},
+            onDismiss = { pendingId = null },
+            adding = true,
+        )
+    }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val pick: (Food) -> Unit = { food ->
+        focusManager.clearFocus()
+        keyboard?.hide()
+        if (replacing) onFoodPicked(food) else pendingId = food.id
+    }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Column(
@@ -70,7 +96,7 @@ internal fun FoodSearchScreen(
             .fillMaxSize()
             .background(GTheme.colors.background)
             .verticalScroll(rememberScrollState())
-            .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = BodyTopPadding, bottom = GTheme.spacing.large),
+            .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = MEAL_BODY_TOP, bottom = GTheme.spacing.large),
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
     ) {
         GAppBar(title = title, onBack = onBack)
@@ -91,7 +117,7 @@ internal fun FoodSearchScreen(
             uiState.searchedKeyword != null -> {
                 GText("검색 결과 ${uiState.totalCount}개", style = GTheme.typography.lbl, color = GTheme.colors.muted)
                 if (uiState.foods.isNotEmpty()) {
-                    ResultCard(uiState.foods, uiState.searchedKeyword, currentFoodId, onFoodPicked)
+                    ResultCard(uiState.foods, uiState.searchedKeyword, currentFoodId, pick)
                 }
                 when {
                     failure != null -> SearchError(failure, onRetry)

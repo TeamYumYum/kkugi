@@ -11,7 +11,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import com.nyamnyam.designsystem.g.GTheme
@@ -22,7 +21,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** [MealConfirmPhoto]가 사진을 자르지 않고 사진 비율의 틀에 전체를 보여 주는지(S15P31E101-689 T1~T3) */
+/**
+ * [MealConfirmPhoto]가 사진을 자르지 않고 사진 비율의 틀에 전체를 보여 주는지(S15P31E101-689 T1-T3).
+ * S15P31E101-678에서 모눈 테두리를 지워 사진이 폭 전체를 채운다
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h800dp")
 class MealConfirmPhotoTest {
@@ -49,7 +51,7 @@ class MealConfirmPhotoTest {
     @Test
     fun landscapePhotoFillsWidthWithItsRatio() {
         val (photo, host) = photoBounds(400, 300)
-        assertNear(host.width - HERO_PADDING * 2, photo.width)
+        assertNear(host.width, photo.width)
         assertNear(photo.width * 3f / 4f, photo.height)
     }
 
@@ -64,12 +66,11 @@ class MealConfirmPhotoTest {
     @Test
     fun panoramaPhotoKeepsRatio() {
         val (photo, host) = photoBounds(1000, 200)
-        assertNear(host.width - HERO_PADDING * 2, photo.width)
+        assertNear(host.width, photo.width)
         assertNear(photo.width / 5f, photo.height)
     }
 
     private companion object {
         const val HOST = "host"
-        val HERO_PADDING = 10.dp
     }
 }

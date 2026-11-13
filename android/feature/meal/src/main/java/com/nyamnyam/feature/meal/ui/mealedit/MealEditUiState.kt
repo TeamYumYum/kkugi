@@ -1,5 +1,6 @@
 package com.nyamnyam.feature.meal.ui.mealedit
 
+import com.nyamnyam.feature.meal.ui.mealentry.MealCandidateOption
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryFood
 import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
 import com.nyamnyam.feature.meal.ui.mealentry.MealType
@@ -88,6 +89,7 @@ class MealEditPhoto(
  * @property todayKcalWithoutMeal 이 식사를 뺀 오늘 먹은 칼로리. 읽지 못했으면 null이다
  * @property targetKcal 오늘 목표 칼로리. 목표가 없거나 읽지 못했으면 null이다
  * @property saved 서버가 수정을 받아들였다. 이때만 화면을 닫는다
+ * @property candidateOptions 사진 인식 영역 번호별 후보. 음식 시트의 후보 목록이 쓴다. 상세를 읽지 못했거나 사진 식사가 아니면 비어 있다
  */
 data class MealEditUiState(
     val status: MealEditStatus = MealEditStatus.LOADING,
@@ -105,6 +107,7 @@ data class MealEditUiState(
     val targetKcal: BigDecimal? = null,
     val saved: Boolean = false,
     val original: MealEditSnapshot? = null,
+    val candidateOptions: Map<Int, List<MealCandidateOption>> = emptyMap(),
 ) {
     /** 불러온 뒤 바뀐 것이 있는지. 이때만 `저장하기`가 켜진다 */
     val isDirty: Boolean get() = original != null && snapshot() != original
@@ -112,6 +115,9 @@ data class MealEditUiState(
     val hasInvalidGrams: Boolean get() = items.any { it.hasInvalidGrams }
 
     val foods: List<MealEntryFood> get() = items.map { it.toEntryFood() }
+
+    /** 음식 시트의 후보 목록. [food]가 온 영역의 후보이며, 후보에서 오지 않은 항목이면 비어 있다 */
+    fun candidatesOf(food: MealEntryFood): List<MealCandidateOption> = food.candidateRegionNo?.let { candidateOptions[it] }.orEmpty()
 
     fun snapshot() =
         MealEditSnapshot(

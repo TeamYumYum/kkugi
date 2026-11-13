@@ -57,11 +57,14 @@ import com.nyamnyam.feature.meal.ui.mealedit.MealDeleteDialog
 import com.nyamnyam.feature.meal.ui.mealedit.MealEditNavigation
 import com.nyamnyam.feature.meal.ui.mealedit.MealEditRoute
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryFood
+import com.nyamnyam.feature.meal.ui.mealentry.MealEntryNavigation
 import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
 import com.nyamnyam.feature.meal.ui.mealentry.PrefilledMealEntryRoute
+import com.nyamnyam.feature.meal.ui.mealentry.SearchMealEntryRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
 import com.nyamnyam.feature.meal.ui.mealphoto.MealPhotoNavigation
 import com.nyamnyam.feature.meal.ui.mealphoto.MealPhotoRoute
+import com.nyamnyam.feature.meal.ui.mealphoto.MealPhotoSource
 import com.nyamnyam.feature.member.data.model.StartDestination
 import com.nyamnyam.feature.member.ui.login.LoginRoute
 import com.nyamnyam.feature.member.ui.my.MyRoute
@@ -299,6 +302,8 @@ private fun NyamNavGraph(
         composable(route = "meal-home") { entry ->
             MealHomeRoute(
                 onCapture = { navController.navigateFrom(entry, MealPhotoNavigation.ROUTE) },
+                onPickPhoto = { navController.navigateFrom(entry, MealPhotoNavigation.GALLERY_ROUTE) },
+                onSearchFood = { navController.navigateFrom(entry, MealEntryNavigation.SEARCH_ROUTE) },
                 onOpenMeal = { mealId -> navController.navigateFrom(entry, MealDetailNavigation.route(mealId)) },
             )
         }
@@ -381,6 +386,24 @@ private fun NyamNavGraph(
                     navController.navigateClearingBackStack("home")
                     navController.navigateToTab(KkugiTab.Meal)
                 },
+            )
+        }
+        // 식단 탭 기록 메뉴의 "앨범에서 고르기"(REQ-MEAL-01). 촬영과 같은 흐름이고 사진만 사진 선택기에서 고른다
+        composable(route = MealPhotoNavigation.GALLERY_ROUTE) { entry ->
+            MealPhotoRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onSaved = {
+                    navController.navigateClearingBackStack("home")
+                    navController.navigateToTab(KkugiTab.Meal)
+                },
+                source = MealPhotoSource.GALLERY,
+            )
+        }
+        // 식단 탭 기록 메뉴의 "음식 이름으로 찾기"(REQ-MEAL-06). 저장하면 식단 탭 목록으로 돌아가고, 목록은 다시 보일 때 새로 읽는다
+        composable(route = MealEntryNavigation.SEARCH_ROUTE) { entry ->
+            SearchMealEntryRoute(
+                onBack = { navController.popBackStackFrom(entry) },
+                onDone = { navController.popBackStackFrom(entry, "meal-home") },
             )
         }
         composable(route = "workout-home") { entry ->

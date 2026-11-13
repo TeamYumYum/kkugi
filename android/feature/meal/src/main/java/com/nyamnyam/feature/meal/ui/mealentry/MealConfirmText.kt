@@ -4,7 +4,6 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalTime
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /** 한글 음절의 첫 글자 '가'와 받침 갈래 수. 음절 번호를 28로 나눈 나머지가 0이면 받침이 없다 */
 private const val HANGUL_FIRST = '가'
@@ -37,39 +36,8 @@ internal fun mealConfirmTitle(names: List<String>): String? =
         else -> "${names[0]} 외 ${names.size - 1}개가 맞나요?"
     }
 
-/** M4의 인분 칩. 1인분은 기준 중량(인식 후보의 `grams`)이다 */
-internal enum class MealPortion(
-    val label: String,
-    private val halves: Int,
-) {
-    HALF("½인분", 1),
-    ONE("1인분", 2),
-    ONE_AND_HALF("1½인분", 3),
-    TWO("2인분", 4),
-    ;
-
-    /** 이 인분의 그램. 기준 중량이 홀수면 ½인분 등은 반올림한다 */
-    fun grams(baseGrams: Int): Int = (baseGrams * halves / 2.0).roundToInt()
-}
-
-/** [grams]가 기준 중량의 ½·1·1½·2배와 같으면 그 인분, 아니면 null(common.md 3장 인분 표기 규칙) */
-internal fun portionOf(
-    grams: Int?,
-    baseGrams: Int?,
-): MealPortion? {
-    if (grams == null || baseGrams == null || baseGrams <= 0) return null
-    return MealPortion.entries.firstOrNull { it.grams(baseGrams) == grams }
-}
-
-/** 음식 행 아래 줄. `1인분 · 400g`, 기준 중량이 없거나 맞는 인분이 없으면 `400g`, 양이 없으면 null */
-internal fun foodAmountText(
-    grams: Int?,
-    baseGrams: Int?,
-): String? {
-    if (grams == null) return null
-    val portion = portionOf(grams, baseGrams) ?: return "${grams}g"
-    return "${portion.label} · ${grams}g"
-}
+/** 음식 행의 그램 칸. 인분은 쓰지 않는다(Q-MEAL-03). `400g`, 양이 없으면 null */
+internal fun foodAmountText(grams: Int?): String? = grams?.let { "${it}g" }
 
 /** 천 단위 쉼표를 붙인 정수. 소수는 반올림한다. 예: 1850 → `1,850` */
 internal fun formatNumber(value: BigDecimal): String = String.format(Locale.US, "%,d", value.setScale(0, RoundingMode.HALF_UP).toLong())
@@ -89,33 +57,3 @@ internal fun mealTimeChipText(
     mealType: MealType,
     timeInput: String,
 ): String = parseMealTime(timeInput)?.let { "${mealType.label} · ${formatClock(it)}" } ?: mealType.label
-
-/**
- * M3 카드 아래 문장. `탄수화물 78g · 단백질 27g · 지방 20g.` 다음에 목표 문장을 잇는다.
- * 오늘 먹은 칼로리나 목표를 읽지 못했으면 영양 문장만 쓴다.
- */
-internal fun mealNutritionSentence(
-    total: MealNutrition,
-    todayKcal: BigDecimal?,
-    targetKcal: BigDecimal?,
-): String {
-    val nutrition =
-        "탄수화물 ${formatNumber(total.carbohydrateG)}g · 단백질 ${formatNumber(total.proteinG)}g · 지방 ${formatNumber(total.fatG)}g."
-    val goal = mealGoalSentence(todayKcal, targetKcal, total.kcal) ?: return nutrition
-    return "$nutrition $goal"
-}
-
-/** 저장 뒤 오늘 합계가 목표 이상이면 `저장하면 오늘 목표 1,850kcal를 채워요.`, 아니면 `저장하면 오늘 목표까지 240kcal 남아요.` */
-internal fun mealGoalSentence(
-    todayKcal: BigDecimal?,
-    targetKcal: BigDecimal?,
-    mealKcal: BigDecimal,
-): String? {
-    if (todayKcal == null || targetKcal == null) return null
-    val afterSave = todayKcal + mealKcal
-    return if (afterSave >= targetKcal) {
-        "저장하면 오늘 목표 ${formatKcal(targetKcal)}를 채워요."
-    } else {
-        "저장하면 오늘 목표까지 ${formatKcal(targetKcal - afterSave)} 남아요."
-    }
-}
