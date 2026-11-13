@@ -4,11 +4,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.data.model.AiGoal
 import com.nyamnyam.feature.workout.data.model.Experience
@@ -81,6 +83,50 @@ class SurveyLayoutTest {
 
         composeRule.onNodeWithText("2년 이상").assertDoesNotExist()
         composeRule.onNodeWithText("처음").assertExists()
+    }
+
+    /** 안내 카드: 경력을 고르면 접히고 강조가 일정으로, "다음"을 누르면 목표로, 다시 "다음"이면 선택 카드로 넘어간다 */
+    @Test
+    fun guidedMovesFocusThroughCards() {
+        composeRule.setContent {
+            var input by remember { mutableStateOf(AiSurveyInput(timesPerWeek = 3, goal = AiGoal.STRENGTH)) }
+            GTheme {
+                GAiRoutineSurveyScreen(
+                    uiState = AiRoutineSurveyUiState(input = input, remainingCount = 5),
+                    actions = AiRoutineSurveyActions(onExperienceSelected = { input = input.copy(experience = it) }),
+                    layout = SurveyLayout.GUIDED,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("7회").assertDoesNotExist()
+        composeRule.onNodeWithText("처음").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithText("7회").assertExists()
+        composeRule.onNodeWithText("2년 이상").assertDoesNotExist()
+
+        composeRule.onNodeWithText("다음").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithText("7회").assertDoesNotExist()
+        composeRule.onNodeWithText("체중 감량").assertExists()
+
+        composeRule.onNodeWithText("다음").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithText("집중할 부위").assertExists()
+        composeRule.onNodeWithText("완료").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithText("집중할 부위").assertDoesNotExist()
+    }
+
+    /** 안내 카드: 접힌 카드를 누르면 그 카드가 다시 펼쳐진다 */
+    @Test
+    fun guidedReopensTappedCard() {
+        show(SurveyLayout.GUIDED)
+
+        composeRule.onNodeWithText("운동 목표").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithText("체중 감량").assertExists()
+        composeRule.onNodeWithText("2년 이상").assertDoesNotExist()
     }
 
     /** C-3: 비어 있는 경력 줄은 "골라 주세요"이고, 누르면 시트가 열려 고르는 즉시 값을 넘긴다 */

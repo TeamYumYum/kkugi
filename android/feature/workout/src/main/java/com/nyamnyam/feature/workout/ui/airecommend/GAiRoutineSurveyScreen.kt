@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -140,8 +142,9 @@ fun GAiRoutineSurveyScreen(
  * - [SUMMARY_CHIPS]: [SUMMARY_FIRST]의 요약 줄 대신 값을 알약 칩으로 한 줄에 모은다. 칩을 누르면 칩 줄 아래에서 고른다.
  * - [EMPTY_FIRST]: 비어 있는 필수 항목을 맨 위 강조 카드에 둔다. 고르면 카드가 체크와 고른 값만 있는 한 줄로 접힌다.
  * - [LIST_SHEETS]: 아홉 항목을 필수 카드와 선택 카드에 한 줄씩 담고, 줄을 누르면 바텀시트에서 고른다.
+ * - [GUIDED]: 운동 경력 → 운동 일정 → 운동 목표 → 더 자세히 알려 주기 카드를 차례로 강조해 펼치고, 마치면 체크와 값만 있는 한 줄로 접는다.
  */
-enum class SurveyLayout { FORM, SUMMARY_FIRST, SUMMARY_CHIPS, EMPTY_FIRST, LIST_SHEETS }
+enum class SurveyLayout { FORM, SUMMARY_FIRST, SUMMARY_CHIPS, EMPTY_FIRST, LIST_SHEETS, GUIDED }
 
 @Composable
 private fun Form(
@@ -199,6 +202,7 @@ private fun Form(
                 MoreSection(input, actions)
             }
             SurveyLayout.LIST_SHEETS -> ListWithSheets(input, actions)
+            SurveyLayout.GUIDED -> GuidedCards(uiState, actions)
         }
     }
 }
@@ -844,6 +848,296 @@ private fun ExpandRow(
         GIcon("chev", null, Modifier.rotate(if (open) -90f else 90f), tint = colors.disabled, size = 13.dp)
     }
 }
+
+/** 안내 카드 배치([SurveyLayout.GUIDED])의 단계. 이 순서로 강조가 넘어간다 */
+enum class GuideStep { EXPERIENCE, SCHEDULE, GOAL, MORE }
+
+/**
+ * 안내 카드: 운동 경력 → 운동 일정(횟수·시간) → 운동 목표(방식·목표) → 더 자세히 알려 주기(선택) 카드를 쌓는다.
+ * 한 번에 한 카드만 진한 테두리로 펼친다. 경력은 고르면, 나머지는 카드 안 "다음"·"완료"를 누르면 체크와 값만 있는 한 줄로 접히고
+ * 강조가 아직 지나가지 않은 다음 카드로 넘어간다. 접힌 카드를 누르면 그 카드를 다시 펼친다.
+ * 단계는 안내일 뿐이라, 필수 값이 다 있으면 단계를 다 지나지 않아도 추천받기를 누를 수 있다
+ */
+@Composable
+private fun GuidedCards(
+    uiState: AiRoutineSurveyUiState,
+    actions: AiRoutineSurveyActions,
+) {
+    val input = uiState.input
+    var active by rememberSaveable { mutableStateOf(firstGuideStep(input)) }
+    var done by rememberSaveable { mutableStateOf(emptySet<GuideStep>()) }
+    val complete: (GuideStep) -> Unit = { step ->
+        done = done + step
+        active = GuideStep.entries.firstOrNull { it.ordinal > step.ordinal && it !in done }
+            ?: GuideStep.entries.firstOrNull { it !in done }
+    }
+    GuideStep.entries.forEach { step ->
+        GuideCard(
+            step = step,
+            active = active == step,
+            done = step in done,
+            uiState = uiState,
+            actions = actions,
+            onComplete = { complete(step) },
+            onOpen = { active = step },
+        )
+    }
+}
+
+/** 처음 강조할 카드: 비어 있는 필수 항목이 있는 첫 카드. 다 채워져 있으면 처음부터 모두 접는다 */
+private fun firstGuideStep(input: AiSurveyInput): GuideStep? =
+    when {
+        input.experience == null -> GuideStep.EXPERIENCE
+        input.goal == null -> GuideStep.GOAL
+        else -> null
+    }
+
+@Composable
+private fun GuideCard(
+    step: GuideStep,
+    active: Boolean,
+    done: Boolean,
+    uiState: AiRoutineSurveyUiState,
+    actions: AiRoutineSurveyActions,
+    onComplete: () -> Unit,
+    onOpen: () -> Unit,
+) {
+    val colors = GTheme.colors
+    val shape = RoundedCornerShape(FOCUS_CARD_RADIUS)
+    val borderWidth by animateDpAsState(if (active) 2.dp else 1.dp, tween(FOCUS_ANIMATION_MS), label = "guideBorderWidth")
+    val borderColor by animateColorAsState(if (active) colors.ink else colors.line, tween(FOCUS_ANIMATION_MS), label = "guideBorderColor")
+    val requester = remember { BringIntoViewRequester() }
+    // 강조가 넘어오면 펼쳐지는 동안 기다렸다가 카드가 화면 안에 들어오게 한다
+    LaunchedEffect(active) {
+        if (active) {
+            delay(FOCUS_ANIMATION_MS.toLong())
+            requester.bringIntoView()
+        }
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(requester)
+            .recCard()
+            .border(borderWidth, borderColor, shape)
+            .animateContentSize(tween(FOCUS_ANIMATION_MS, easing = FastOutSlowInEasing)),
+    ) {
+        if (active) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                ActiveGuideBody(step, uiState, actions, onComplete)
+            }
+        } else {
+            GuideRow(
+                title = guideTitle(step),
+                tag = if (step == GuideStep.MORE) stringResource(R.string.w_rec_q_optional) else null,
+                value = guideValue(step, uiState.input),
+                done = done,
+                onClick = onOpen,
+            )
+        }
+    }
+}
+
+/** 펼친 카드의 내용. 경력은 고르면 끝나고, 나머지는 아래 "다음"(마지막은 "완료")으로 끝낸다 */
+@Composable
+private fun ActiveGuideBody(
+    step: GuideStep,
+    uiState: AiRoutineSurveyUiState,
+    actions: AiRoutineSurveyActions,
+    onComplete: () -> Unit,
+) {
+    val input = uiState.input
+    when (step) {
+        GuideStep.EXPERIENCE -> {
+            var picks by rememberSaveable { mutableIntStateOf(0) }
+            Question(stringResource(R.string.w_rec_q_experience), required = true)
+            ExperienceChips(
+                input,
+                actions.copy(
+                    onExperienceSelected = {
+                        actions.onExperienceSelected(it)
+                        picks++
+                    },
+                ),
+            )
+            // 고른 칩을 잠깐 보인 뒤 접는다
+            LaunchedEffect(picks) {
+                if (picks > 0) {
+                    delay(FOCUS_COLLAPSE_DELAY_MS)
+                    onComplete()
+                }
+            }
+        }
+        GuideStep.SCHEDULE -> {
+            GuideHeading(guideTitle(step))
+            Question(
+                stringResource(R.string.w_rec_q_times),
+                required = true,
+                sub = if (input.timesPerWeek == uiState.weeklyTimes) stringResource(R.string.w_rec_q_times_from) else null,
+            )
+            TimesChips(input, actions)
+            Question(stringResource(R.string.w_rec_q_session), required = true)
+            SessionChips(input, actions)
+            NextPill(stringResource(R.string.w_rec_next), enabled = true, onClick = onComplete)
+        }
+        GuideStep.GOAL -> {
+            GuideHeading(guideTitle(step))
+            Question(stringResource(R.string.w_rec_q_style), required = true)
+            StyleChips(input, actions)
+            Question(
+                stringResource(R.string.w_rec_q_goal),
+                required = true,
+                sub = if (input.goal != null && input.goal == uiState.profileGoal) stringResource(R.string.w_rec_q_goal_from) else null,
+            )
+            GoalChips(input, actions)
+            val ready = input.goal != null && !(input.goal == AiGoal.CUSTOM && input.goalNote.isServerBlank())
+            NextPill(stringResource(R.string.w_rec_next), enabled = ready, onClick = onComplete)
+        }
+        GuideStep.MORE -> {
+            GuideHeading(guideTitle(step), tag = stringResource(R.string.w_rec_q_optional))
+            OptionalQuestions(input, actions)
+            val ready = !input.excludesEverything && !(DiscomfortArea.CUSTOM in input.discomfort && input.discomfortNote.isServerBlank())
+            NextPill(stringResource(R.string.w_rec_done), enabled = ready, onClick = onComplete)
+        }
+    }
+}
+
+/** 묶음 카드의 제목(15px 700)과 흐린 꼬리표 */
+@Composable
+private fun GuideHeading(
+    title: String,
+    tag: String? = null,
+) {
+    Row(
+        Modifier.padding(top = 6.dp, bottom = 2.dp).semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GText(title, style = GTheme.typography.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold))
+        if (tag != null) GText(tag, style = t4Style(), color = GTheme.colors.muted)
+    }
+}
+
+/** 카드 오른쪽 아래의 잉크 알약 단추(높이 36, 13px 700) */
+@Composable
+private fun NextPill(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = GTheme.colors
+    Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.CenterEnd) {
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(if (enabled) colors.ink else colors.disabled)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .heightIn(min = 36.dp)
+                .padding(horizontal = 18.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            GText(text, style = GTheme.typography.body.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold), color = colors.surface)
+        }
+    }
+}
+
+/**
+ * 접힌 카드 한 줄. 지나간 카드는 파란 원 안의 흰 체크(작게 시작해 튀며 커진다), 아직 지나가지 않은 카드는 빈 원이다.
+ * 오른쪽에 지금 값(지나간 카드는 진한 파랑, 아니면 흐림)과 아래 꺾쇠
+ */
+@Composable
+private fun GuideRow(
+    title: String,
+    tag: String?,
+    value: String,
+    done: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = GTheme.colors
+    val state = stringResource(R.string.w_rec_collapsed)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 14.dp)
+            .semantics(mergeDescendants = true) { stateDescription = state },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (done) {
+            PopCheck()
+        } else {
+            Box(Modifier.size(20.dp).border(1.5.dp, colors.line, CircleShape))
+        }
+        GText(title, style = GTheme.typography.body.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+        if (tag != null) GText(tag, style = t4Style(), color = colors.muted)
+        GText(
+            value,
+            Modifier.weight(1f),
+            style = GTheme.typography.body.copy(fontWeight = FontWeight.Bold),
+            color = if (done) colors.primaryInk else colors.muted,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        GIcon("chev", null, Modifier.rotate(90f), tint = colors.disabled, size = 13.dp)
+    }
+}
+
+/** 파란 원(20) 안의 흰 체크. 처음 그려질 때 작게 시작해 살짝 튀며 커진다 */
+@Composable
+private fun PopCheck() {
+    val colors = GTheme.colors
+    val pop = remember { Animatable(CHECK_POP_START) }
+    LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy)) }
+    Box(
+        Modifier
+            .size(20.dp)
+            .graphicsLayer {
+                scaleX = pop.value
+                scaleY = pop.value
+            }.background(colors.primary, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        GIcon("check", null, tint = colors.surface, size = 12.dp)
+    }
+}
+
+@Composable
+private fun guideTitle(step: GuideStep): String =
+    stringResource(
+        when (step) {
+            GuideStep.EXPERIENCE -> R.string.w_rec_q_experience
+            GuideStep.SCHEDULE -> R.string.w_rec_card_schedule
+            GuideStep.GOAL -> R.string.w_rec_card_goal
+            GuideStep.MORE -> R.string.w_rec_more_title
+        },
+    )
+
+/** 접힌 줄의 값. 일정은 "주 3회 · 45~60분", 목표는 "방식 상관없음 · 근력 키우기", 선택은 "N개 골랐어요" 또는 "없음" */
+@Composable
+private fun guideValue(
+    step: GuideStep,
+    input: AiSurveyInput,
+): String =
+    when (step) {
+        GuideStep.EXPERIENCE -> input.experience?.let { experienceLabel(it) } ?: stringResource(R.string.w_rec_pick)
+        GuideStep.SCHEDULE ->
+            listOf(stringResource(R.string.w_rec_pill_times, input.timesPerWeek), sessionLabel(input.sessionLength)).joinToString(" · ")
+        GuideStep.GOAL ->
+            listOf(
+                stringResource(R.string.w_rec_pill_style, styleLabel(input.style)),
+                keyValue(SurveyKey.GOAL, input).ifEmpty { stringResource(R.string.w_rec_pick) },
+            ).joinToString(" · ")
+        GuideStep.MORE ->
+            input.optionalCount.let { count ->
+                if (count > 0) stringResource(R.string.w_rec_more_count, count) else stringResource(R.string.w_rec_q_discomfort_none)
+            }
+    }
 
 /** 필수 항목 */
 enum class SurveyKey { TIMES, STYLE, GOAL, SESSION, EXPERIENCE }
