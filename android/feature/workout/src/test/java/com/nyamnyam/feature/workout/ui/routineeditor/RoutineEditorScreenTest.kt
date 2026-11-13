@@ -1,6 +1,8 @@
 package com.nyamnyam.feature.workout.ui.routineeditor
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -143,7 +145,7 @@ class RoutineEditorScreenTest {
         composeRule.onNodeWithText("새 루틴").assertExists()
         composeRule.onNodeWithText("삭제").assertDoesNotExist()
         composeRule.onNodeWithText("저장한 뒤 넣을 수 있어요").assertExists()
-        composeRule.onNodeWithText("아래에서 운동을 찾아 종목을 추가해 주세요").assertExists()
+        composeRule.onNodeWithText("종목 추가").assertExists()
         composeRule.onNodeWithText("최근 기록 불러오기").assertDoesNotExist()
         composeRule.onNodeWithText("저장하기").assertExists()
     }
@@ -171,6 +173,40 @@ class RoutineEditorScreenTest {
         composeRule.onNodeWithText("다시 저장하기").assertIsEnabled()
     }
 
+    /** W21 시트. 편집 화면 위에 열리고 "완료"는 초안을 지키는 닫기(onBack)를 부른다. 열려 있는 동안 아래 편집 화면은 읽지 않는다 */
+    @Test
+    fun setTargetsSheetClosesWithDone() {
+        var closed = 0
+        setEditor(state(routineId = 5).copy(openedExerciseIndex = 0), onStartRoutine = null, onBack = { closed++ })
+
+        composeRule.onNodeWithText("세트 사이 휴식").assertExists()
+        composeRule.onNodeWithText("저장하기").assertDoesNotExist()
+        composeRule.onNodeWithText("완료").performClick()
+
+        assertEquals(1, closed)
+    }
+
+    /** W21 시트의 덮개를 누르면 같은 닫기를 부른다 */
+    @Test
+    fun setTargetsSheetClosesWithScrim() {
+        var closed = 0
+        setEditor(state(routineId = 5).copy(openedExerciseIndex = 0), onStartRoutine = null, onBack = { closed++ })
+
+        val scrim = SemanticsMatcher("닫기 덮개") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "닫기" }
+        composeRule.onNode(scrim).performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(1, closed)
+    }
+
+    /** 시트를 닫으면 편집 화면을 다시 읽는다 */
+    @Test
+    fun closedSheetShowsOverview() {
+        setEditor(state(routineId = 5), onStartRoutine = null)
+
+        composeRule.onNodeWithText("저장하기").assertExists()
+        composeRule.onNodeWithText("완료").assertDoesNotExist()
+    }
+
     private fun assertWeightUnit(
         weightType: WeightType,
         unit: String,
@@ -190,12 +226,13 @@ class RoutineEditorScreenTest {
         onLoadRecent: () -> Unit = {},
         onOpenExercise: (Int) -> Unit = {},
         isOnline: Boolean = true,
+        onBack: () -> Unit = {},
     ) {
         composeRule.setContent {
             GTheme {
                 RoutineEditorScreen(
                     uiState = uiState,
-                    onBack = {},
+                    onBack = onBack,
                     onNameChanged = {},
                     onRestChanged = { _, _ -> },
                     onTargetChanged = { _, _, _, _ -> },

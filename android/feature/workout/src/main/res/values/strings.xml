@@ -336,7 +336,6 @@
     <string name="ai_survey_goal_health">건강 유지</string>
     <string name="ai_survey_custom">직접 입력</string>
     <string name="ai_survey_goal_note">목표 직접 입력</string>
-    <string name="ai_survey_parts_none">선택 안 함</string>
     <string name="ai_survey_parts_upper">상체 전체</string>
     <string name="ai_survey_discomfort_neck">목</string>
     <string name="ai_survey_discomfort_shoulder">어깨</string>

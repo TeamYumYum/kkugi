@@ -261,14 +261,24 @@ class RoutineListViewModel
         fun onRecommendPromptDismissed() = _uiState.update { it.copy(recommendPrompt = null) }
 
         /** 추천 화면에서 돌아왔다. 저장했으면 사본을 다시 읽고 안내한다. 저장됐는지 모르면 서버 목록을 새로 받는다(결정 9·10) */
-        fun onRecommendResult(result: RoutineRecommendResult) {
+        fun onRecommendResult(
+            result: RoutineRecommendResult,
+            importedCount: Int? = null,
+        ) {
             when (result) {
                 RoutineRecommendResult.SAVED -> {
-                    _uiState.update { it.copy(notice = RoutineListNotice.RECOMMEND_SAVED) }
+                    _uiState.update { it.copy(notice = RoutineListNotice.RECOMMEND_SAVED, importedCount = importedCount) }
                     loadCopy()
                     loadGoal()
                 }
-                RoutineRecommendResult.UNKNOWN -> onRefresh()
+                RoutineRecommendResult.UNKNOWN -> {
+                    // 서버 저장은 확인했지만 사본을 못 고친 경우다. 목록을 새로 받으면서 가져온 개수를 알린다.
+                    // onRefresh가 시작하면서 안내를 지우므로 안내는 그 뒤에 넣는다
+                    onRefresh()
+                    if (importedCount != null) {
+                        _uiState.update { it.copy(notice = RoutineListNotice.RECOMMEND_SAVED, importedCount = importedCount) }
+                    }
+                }
             }
         }
 

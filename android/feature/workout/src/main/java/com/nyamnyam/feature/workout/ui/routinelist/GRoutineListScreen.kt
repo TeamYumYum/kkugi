@@ -1,7 +1,6 @@
 package com.nyamnyam.feature.workout.ui.routinelist
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,28 +9,27 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,6 +40,7 @@ import com.nyamnyam.designsystem.g.GButtonTone
 import com.nyamnyam.designsystem.g.GCard
 import com.nyamnyam.designsystem.g.GConfirmDialog
 import com.nyamnyam.designsystem.g.GIcon
+import com.nyamnyam.designsystem.g.GIconButton
 import com.nyamnyam.designsystem.g.GSheet
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
@@ -54,8 +53,6 @@ import com.nyamnyam.feature.workout.ui.routineeditor.DotsIcon
 import com.nyamnyam.feature.workout.ui.routineeditor.LineButton
 import com.nyamnyam.feature.workout.ui.routineeditor.PlayIcon
 import com.nyamnyam.feature.workout.ui.routineeditor.RoutineDatesSheet
-import com.nyamnyam.feature.workout.ui.routineeditor.SquareIconButton
-import com.nyamnyam.feature.workout.ui.routineeditor.StartPill
 import com.nyamnyam.feature.workout.ui.routineeditor.VectorIcon
 import com.nyamnyam.feature.workout.ui.routineeditor.deleteMessage
 import com.nyamnyam.feature.workout.ui.routineeditor.nextDateLabel
@@ -88,12 +85,11 @@ class RoutineListActions(
 )
 
 /**
- * W18 내 루틴. 저장한 루틴 수와 "루틴을 눌러 고쳐요", 루틴 카드(이름, "5종목 · 17세트", 다음 일정, "시작 ▶", ⋯),
- * "새 루틴 직접 만들기"와 "꾸기에게 루틴 추천받기". 카드를 누르면 루틴 편집, "시작"은 바로 운동을 시작한다(REQ-WORKOUT-09).
- * ⋯는 루틴 메뉴(W19), 메뉴의 "날짜에 넣기"는 날짜 고르기(W22c), "루틴 삭제"는 확인 창(W20)이다.
- * 목록은 폰 사본이라 오프라인에서도 보이고(D07), 아래로 당겨 서버에서 새로 받는다(D32). 연결이 없으면 메뉴에서 시작만 쓸 수 있다.
+ * W18 내 루틴. 저장한 루틴 수와 루틴 카드(이름, "5종목 · 17세트", 다음 일정). 오른쪽 위의 번개는 꾸기에게 추천받기, +는 새 루틴 만들기다.
+ * 카드를 누르면 메뉴(W19)가 열리고, 시작하기·날짜에 넣기·고치기·삭제가 모두 그 안에 있다. 날짜 고르기는 W22c, 삭제 확인은 W20이다.
+ * 목록은 폰 사본이라 오프라인에서도 보이고(D07), 아래로 당겨 서버에서 새로 받는다(D32). 연결이 없으면 시작만 쓸 수 있다.
  *
- * @param isOnline 기기가 연결돼 있는지. 거짓이면 메뉴의 날짜에 넣기·고치기·삭제를 흐리게 막는다
+ * @param isOnline 기기가 연결돼 있는지. 거짓이면 날짜에 넣기·고치기·삭제를 흐리게 막는다
  * @param toastState 안내 알림. Route가 문구를 넣는다
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,6 +107,7 @@ fun GRoutineListScreen(
             GAppBar(
                 title = stringResource(R.string.routine_list_title),
                 onBack = actions.onBack,
+                action = { AppBarActions(actions) },
                 modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp),
             )
             PullToRefreshBox(
@@ -124,41 +121,29 @@ fun GRoutineListScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "header") {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            GText(
-                                stringResource(R.string.w_routine_list_count, uiState.routines.size),
-                                Modifier.weight(1f),
-                                style = GTheme.typography.lbl,
-                                color = colors.muted,
-                            )
-                            if (uiState.routines.isNotEmpty()) {
-                                GText(stringResource(R.string.w_routine_list_tap_hint), style = t4Style(), color = colors.muted)
-                            }
-                        }
+                        GText(
+                            stringResource(R.string.w_routine_list_count, uiState.routines.size),
+                            style = GTheme.typography.lbl,
+                            color = colors.muted,
+                        )
                     }
                     when {
                         uiState.isLoading -> item(key = "loading") { Hint(stringResource(R.string.routine_list_loading)) }
-                        uiState.routines.isEmpty() -> item(key = "empty") { Hint(stringResource(R.string.routine_list_empty)) }
+                        uiState.routines.isEmpty() ->
+                            // "0개"와 만들기 단추만으로 비어 있음이 보인다
+                            item(key = "empty") {
+                                LineButton(text = stringResource(R.string.routine_create), onClick = actions.onCreateRoutine)
+                            }
                         else ->
                             items(uiState.routines, key = { it.id }) { routine ->
                                 RoutineCard(
                                     routine = routine,
                                     next = uiState.upcoming[routine.id]?.firstOrNull(),
                                     today = uiState.today,
-                                    onOpen = { actions.onOpenRoutine(routine.id) },
-                                    onStart = { actions.onStartRoutine(routine.id) },
-                                    onMenu = { actions.onOpenMenu(routine.id) },
+                                    actions = actions,
                                 )
                             }
                     }
-                    item(key = "create") {
-                        LineButton(
-                            text = stringResource(R.string.w_routine_list_create),
-                            onClick = actions.onCreateRoutine,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                    item(key = "recommend") { RecommendTile(actions.onOpenRecommend) }
                 }
             }
         }
@@ -223,23 +208,54 @@ fun GRoutineListScreen(
     }
 }
 
-/** 루틴 카드: 안쪽 12·10·12·14, 이름 15px 700, "5종목 · 17세트", 다음 일정(오늘이면 진한 파랑 600), "시작 ▶" 알약과 30 ⋯ 단추 */
+/**
+ * 앱 바 오른쪽: 번개(꾸기에게 추천받기, 다른 화면의 AI 추천과 같은 아이콘)와 +(새 루틴 만들기). 글자 없이 아이콘만 둔다.
+ * 누르는 영역은 너비 48, 높이는 앱 바 높이다. 높이를 48로 키우면 앱 바가 다른 화면보다 높아진다.
+ * 아이콘이 원래 자리(오른쪽 여백 끝)에 보이도록 늘어난 너비만큼 오른쪽으로 민다
+ */
+@Composable
+private fun AppBarActions(actions: RoutineListActions) {
+    val touch = Modifier.size(width = APP_BAR_TOUCH, height = GTheme.spacing.appBarHeight)
+    Row(
+        Modifier.offset(x = (APP_BAR_TOUCH - GTheme.spacing.icon) / 2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GIconButton(
+            name = "bolt",
+            contentDescription = stringResource(R.string.routine_recommend_open),
+            onClick = actions.onOpenRecommend,
+            modifier = touch,
+            tint = GTheme.colors.primaryInk,
+        )
+        GIconButton(
+            name = "plus",
+            contentDescription = stringResource(R.string.routine_create),
+            onClick = actions.onCreateRoutine,
+            modifier = touch,
+        )
+    }
+}
+
+private val APP_BAR_TOUCH = 48.dp
+
+/**
+ * 루틴 카드: 안쪽 12·10·12·14, 이름 15px 700, "5종목 · 17세트", 다음 일정(오늘이면 진한 파랑 600).
+ * 카드 전체가 메뉴(W19)를 연다
+ */
 @Composable
 private fun RoutineCard(
     routine: Routine,
     next: LocalDate?,
     today: LocalDate?,
-    onOpen: () -> Unit,
-    onStart: () -> Unit,
-    onMenu: () -> Unit,
+    actions: RoutineListActions,
 ) {
     val colors = GTheme.colors
     GCard(
         Modifier.fillMaxWidth(),
-        onClick = onOpen,
+        onClick = { actions.onOpenMenu(routine.id) },
         contentPadding = PaddingValues(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 GText(routine.name, style = GTheme.typography.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
                 GText(summaryText(routine), style = t4Style().copy(fontSize = 12.sp), color = colors.muted)
@@ -255,22 +271,15 @@ private fun RoutineCard(
                     color = if (isToday) colors.primaryInk else colors.muted,
                 )
             }
-            val startLabel = stringResource(R.string.routine_list_start_description, routine.name)
-            StartPill(
-                text = stringResource(R.string.routine_list_start),
-                onClick = onStart,
-                modifier = Modifier.semantics { contentDescription = startLabel },
-            )
-            SquareIconButton(
-                icon = DotsIcon,
-                contentDescription = stringResource(R.string.w_routine_menu_description, routine.name),
-                onClick = onMenu,
-                background = colors.neutral,
-                tint = colors.subtleText,
-                size = 30.dp,
-                iconSize = 16.dp,
-                circle = true,
-            )
+            // 카드 전체가 메뉴를 연다. ⋯는 따로 누르는 곳이 아니라 "누르면 더 있다"는 표시다
+            Box(Modifier.size(30.dp).background(colors.neutral, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(
+                    DotsIcon,
+                    stringResource(R.string.w_routine_menu_description, routine.name),
+                    Modifier.size(16.dp),
+                    tint = colors.subtleText,
+                )
+            }
         }
     }
 }
@@ -279,33 +288,10 @@ private fun RoutineCard(
 private fun summaryText(routine: Routine): String =
     stringResource(R.string.w_routine_list_summary, routine.exercises.size, routine.exercises.sumOf { it.targets.size })
 
-/** `.tile.dash`: 높이 60, 모서리 24, 안쪽 1.5 #CFD8E3 테두리, 진한 파랑 12.5px 700과 번개 18 */
-@Composable
-private fun RecommendTile(onClick: () -> Unit) {
-    val colors = GTheme.colors
-    val shape = RoundedCornerShape(24.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(60.dp)
-            .clip(shape)
-            .border(1.5.dp, Color(0xFFCFD8E3), shape)
-            .clickable(role = Role.Button, onClick = onClick),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        GIcon("bolt", null, tint = colors.primaryInk, size = 18.dp)
-        GText(
-            stringResource(R.string.routine_recommend_open),
-            style = GTheme.typography.chip.copy(fontWeight = FontWeight.Bold),
-            color = colors.primaryInk,
-        )
-    }
-}
-
 /**
- * W19 루틴 메뉴. 제목(17px 700)과 "4종목 · 14세트 · 다음 일정 10월 30일(금)", 회색 카드 안의 바로 시작하기·날짜에 넣기·고치기,
- * 떨어뜨린 빨간 "루틴 삭제". 연결이 없으면 시작만 쓸 수 있고 나머지는 흐리게 "연결되면 쓸 수 있어요"를 붙인다(REQ-WORKOUT-02)
+ * W19 루틴 메뉴. 제목(17px 700)과 "4종목 · 14세트 · 다음 일정 10월 30일(금)".
+ * 맨 위에 "시작하기" 단추를 두고, 회색 카드 안에 날짜에 넣기·고치기, 떨어뜨린 빨간 "루틴 삭제"를 둔다.
+ * 연결이 없으면 시작만 쓸 수 있고 나머지는 흐리게 "연결되면 쓸 수 있어요"를 붙인다(REQ-WORKOUT-02)
  */
 @Composable
 private fun RoutineMenuSheet(
@@ -329,30 +315,29 @@ private fun RoutineMenuSheet(
                 color = colors.muted,
             )
         }
-        val offline = stringResource(R.string.w_routine_menu_offline)
+        GButton(
+            text = stringResource(R.string.w_routine_menu_start),
+            onClick = {
+                actions.onMenuDismissed()
+                actions.onStartRoutine(routine.id)
+            },
+            modifier = Modifier.fillMaxWidth(),
+            leadingIcon = { VectorIcon(PlayIcon, colors.surface, 10.dp, height = 12.dp) },
+        )
+        val offline = if (isOnline) null else stringResource(R.string.w_routine_menu_offline)
         MenuCard {
-            MenuRow(
-                icon = { VectorIcon(PlayIcon, colors.primaryInk, 10.dp, height = 12.dp) },
-                title = stringResource(R.string.w_routine_menu_start),
-                subtitle = stringResource(R.string.w_routine_menu_start_body),
-                divided = false,
-                onClick = {
-                    actions.onMenuDismissed()
-                    actions.onStartRoutine(routine.id)
-                },
-            )
             MenuRow(
                 icon = { GIcon("cal", null, tint = colors.primaryInk, size = 16.dp) },
                 title = stringResource(R.string.w_routine_menu_dates),
-                subtitle = if (isOnline) stringResource(R.string.w_routine_menu_dates_body) else offline,
-                divided = true,
+                subtitle = offline,
+                divided = false,
                 enabled = isOnline,
                 onClick = { actions.onOpenDates(routine.id) },
             )
             MenuRow(
                 icon = { GIcon("edit", null, tint = colors.primaryInk, size = 16.dp) },
                 title = stringResource(R.string.w_routine_menu_edit),
-                subtitle = if (isOnline) stringResource(R.string.w_routine_menu_edit_body) else offline,
+                subtitle = offline,
                 divided = true,
                 enabled = isOnline,
                 onClick = {
@@ -367,7 +352,7 @@ private fun RoutineMenuSheet(
                 iconBackground = Color(0xFFFDECEC),
                 title = stringResource(R.string.w_routine_menu_delete),
                 titleColor = colors.danger,
-                subtitle = if (isOnline) null else offline,
+                subtitle = offline,
                 divided = false,
                 enabled = isOnline,
                 onClick = { actions.onDeleteRequested(routine.id) },

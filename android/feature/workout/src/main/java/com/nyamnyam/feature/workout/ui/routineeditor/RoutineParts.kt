@@ -274,28 +274,6 @@ internal fun KindChip(text: String) {
     )
 }
 
-/** `startPill()`: 잉크 알약 "시작 ▶"(안쪽 7·13, 12.5px 700, 간격 6) */
-@Composable
-internal fun StartPill(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = GTheme.colors
-    Row(
-        modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(colors.ink)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 7.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        GText(text, style = GTheme.typography.chip.copy(fontWeight = FontWeight.Bold), color = colors.surface, maxLines = 1)
-        VectorIcon(PlayIcon, colors.surface, 10.dp, height = 12.dp)
-    }
-}
-
 /**
  * `.ftoast`: 흰 바탕, 모서리 14, 안쪽 10·14, 그림자. 앞의 `.fck`는 18 원이다. [error]면 빨간 원에 x, 아니면 진한 파랑 원에 체크다.
  * [body]는 둘째 줄(11.5~12px 흐림)이다. [actionLabel]은 오른쪽 진한 파랑 글자 단추다(되돌리기).

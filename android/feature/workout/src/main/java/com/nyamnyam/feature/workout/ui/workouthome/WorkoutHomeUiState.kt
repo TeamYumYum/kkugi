@@ -44,6 +44,8 @@ data class WorkoutHomeUiState(
     val openRecommend: Int? = null,
     val goalSheet: GoalSheet? = null,
     val recommendSaved: Boolean = false,
+    /** 추천에서 가져온 루틴 수. 있으면 안내를 "루틴 N개를 가져왔어요"로 적는다 */
+    val recommendImported: Int? = null,
     val date: LocalDate? = null,
     val routines: List<RoutineChoice> = emptyList(),
     val nextSchedule: NextSchedule? = null,

@@ -24,8 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.nyamnyam.designsystem.g.GAppBar
-import com.nyamnyam.designsystem.g.GButton
-import com.nyamnyam.designsystem.g.GButtonTone
 import com.nyamnyam.designsystem.g.GCallout
 import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GLoadingState
@@ -34,12 +32,12 @@ import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.ui.routinerecommend.ExerciseActionSheet
 import com.nyamnyam.feature.workout.ui.routinerecommend.HintFoot
+import com.nyamnyam.feature.workout.ui.routinerecommend.ImportButton
 import com.nyamnyam.feature.workout.ui.routinerecommend.InfoIcon
+import com.nyamnyam.feature.workout.ui.routinerecommend.PickHeading
 import com.nyamnyam.feature.workout.ui.routinerecommend.RecommendFailContent
 import com.nyamnyam.feature.workout.ui.routinerecommend.RecommendNotice
 import com.nyamnyam.feature.workout.ui.routinerecommend.RecommendRoutineCard
-import com.nyamnyam.feature.workout.ui.routinerecommend.RecommendSavedContent
-import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineSectionHeader
 
 /** AI 추천 결과 화면의 콜백. 기본값은 아무것도 하지 않는다 */
 data class AiRoutineResultActions(
@@ -51,8 +49,6 @@ data class AiRoutineResultActions(
     val onRemoveExercise: (Int, Int) -> Unit = { _, _ -> },
     val onRetry: () -> Unit = {},
     val onOpenRoutines: () -> Unit = {},
-    val onOpenRoutine: (Long) -> Unit = {},
-    val onOpenSchedule: () -> Unit = {},
     val onCreateRoutine: () -> Unit = {},
     val onRetakeSurvey: () -> Unit = {},
     val onSave: () -> Unit = {},
@@ -61,7 +57,8 @@ data class AiRoutineResultActions(
 /**
  * AI 추천 결과 화면(REQ-WORKOUT-01·32, 시안 화면 설계 2 W52). 위 오른쪽 "다시 받기"는 설문으로 돌아간다.
  * 통증을 골랐으면 맨 위에 의료진 지시를 먼저 따르라는 진한 띠를 고정으로 두고, 꾸기 말풍선(AI 설명 문장)을 보인다.
- * 루틴 카드·종목 칩·바꾸기·빼기 시트·저장 뒤 화면은 규칙 추천(W43·W44·W46)과 같다.
+ * 머리말 "가져올 루틴을 골라요"·루틴 카드·종목 칩·바꾸기·빼기 시트·"루틴 N개 가져오기"는 규칙 추천(W43·W44)과 같다.
+ * 가져오면 이 화면과 규칙 추천을 닫고, 추천을 연 화면이 알림을 띄운다.
  */
 @Composable
 fun GAiRoutineResultScreen(
@@ -69,17 +66,7 @@ fun GAiRoutineResultScreen(
     actions: AiRoutineResultActions,
     modifier: Modifier = Modifier,
 ) {
-    val saved = uiState.saved
     when {
-        saved != null ->
-            RecommendSavedContent(
-                saved = saved,
-                onBack = actions.onBack,
-                onOpenRoutine = actions.onOpenRoutine,
-                onOpenSchedule = actions.onOpenSchedule,
-                onOpenRoutines = actions.onOpenRoutines,
-                modifier = modifier,
-            )
         uiState.loadFailed ->
             RecommendFailContent(
                 title = stringResource(R.string.w_rec_fail_title),
@@ -154,7 +141,7 @@ private fun Result(
                     if (uiState.notice == RecommendNotice.RELOADED) {
                         item(key = "notice") { GCallout(stringResource(R.string.routine_recommend_reloaded), Modifier.fillMaxWidth()) }
                     }
-                    item(key = "section") { RoutineSectionHeader() }
+                    item(key = "section") { PickHeading(Modifier.padding(top = 4.dp)) }
                     itemsIndexed(uiState.routines, key = { _, routine -> routine.key }) { index, routine ->
                         RecommendRoutineCard(
                             routine = routine,
@@ -171,18 +158,7 @@ private fun Result(
             uiState.remainingCount?.let { stringResource(R.string.w_rec_ai_result_remaining, it) },
             Modifier.align(Alignment.BottomCenter),
         ) {
-            GButton(
-                text =
-                    if (uiState.selectedCount > 0) {
-                        stringResource(R.string.w_rec_save, uiState.selectedCount)
-                    } else {
-                        stringResource(R.string.routine_recommend_save_none)
-                    },
-                modifier = Modifier.fillMaxWidth(),
-                onClick = actions.onSave,
-                enabled = uiState.canSave,
-                tone = GButtonTone.Dark,
-            )
+            ImportButton(uiState.selectedCount, uiState.canSave, actions.onSave, Modifier.fillMaxWidth())
         }
     }
 }

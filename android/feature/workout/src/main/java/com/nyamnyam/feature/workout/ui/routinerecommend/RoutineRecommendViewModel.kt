@@ -9,11 +9,14 @@ import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.RecommendedRoutineChoice
+import com.nyamnyam.feature.workout.data.model.RoutineRecommendation
 import com.nyamnyam.feature.workout.data.model.SlotChoice
 import com.nyamnyam.feature.workout.data.model.WorkoutStyle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,14 +26,14 @@ import javax.inject.Inject
 
 /**
  * 주간 목표에 맞춘 루틴 추천(REQ-WORKOUT-32, 플랜 S15P31E101-490).
- * 횟수와 방식은 SavedStateHandle에 있어 구성 변경과 프로세스 종료 뒤에도 같은 추천을 다시 받는다.
- * 바꾸기·빼기는 저장 전 임시 선택이라 ViewModel에만 둔다(플랜 결정 11).
+ * 전신과 분할 추천을 함께 받아 두 묶음으로 보이고, 회원이 고른 루틴만 가져온다. 횟수는 SavedStateHandle에 있어
+ * 구성 변경과 프로세스 종료 뒤에도 같은 추천을 다시 받는다. 고르기·바꾸기·빼기는 저장 전 임시 선택이라 ViewModel에만 둔다(플랜 결정 11).
  */
 @HiltViewModel
 class RoutineRecommendViewModel
     @Inject
     constructor(
-        private val savedStateHandle: SavedStateHandle,
+        savedStateHandle: SavedStateHandle,
         private val routineRepository: RoutineRepository,
         private val catalogRepository: ExerciseCatalogRepository,
         private val aiRepository: AiRoutineRecommendationRepository,
@@ -38,35 +41,47 @@ class RoutineRecommendViewModel
         private val timesPerWeek: Int =
             (savedStateHandle.get<Int>(RoutineRecommendNavigation.ARG_TIMES_PER_WEEK) ?: 1).coerceIn(MIN_TIMES, MAX_TIMES)
 
-        private val _uiState =
-            MutableStateFlow(
-                RoutineRecommendUiState(
-                    timesPerWeek = timesPerWeek,
-                    requestedStyle =
-                        savedStateHandle.get<String>(KEY_STYLE)?.let { name -> WorkoutStyle.entries.find { it.name == name } }
-                            ?: defaultStyle(timesPerWeek),
-                ),
-            )
+        private val _uiState = MutableStateFlow(RoutineRecommendUiState(timesPerWeek = timesPerWeek))
         val uiState: StateFlow<RoutineRecommendUiState> = _uiState.asStateFlow()
 
         /** 검색 화면에서 돌아올 결과를 받을 자리(루틴 순번, 종목 순번) */
         private var swapTarget: Pair<Int, Int>? = null
         private var loadJob: Job? = null
+        private val sectionJobs = mutableMapOf<WorkoutStyle, Job>()
         private var aiUsageJob: Job? = null
 
         init {
             load()
         }
 
-        fun onStyleSelected(style: WorkoutStyle) {
-            val state = _uiState.value
-            if (state.isSaving || (style == state.shownStyle && !state.isLoading)) return
-            savedStateHandle[KEY_STYLE] = style.name
-            _uiState.update { it.copy(requestedStyle = style) }
-            load()
-        }
-
+        /** 실패 화면의 "다시 시도". 두 묶음을 모두 다시 받는다 */
         fun onRetry() = load()
+
+        /** 한 묶음만 불러오지 못했을 때 그 묶음만 다시 받는다. 다른 묶음의 선택과 바꾸기·빼기는 그대로 둔다 */
+        fun onRetrySection(style: WorkoutStyle) {
+            val state = _uiState.value
+            if (state.isSaving || loadJob?.isActive == true || sectionJobs[style]?.isActive == true) return
+            if (state.sections.none { it.style == style && it.status == SectionStatus.FAILED }) return
+            _uiState.update { it.withSection(style, SectionStatus.LOADING) }
+            sectionJobs[style] =
+                viewModelScope.launch {
+                    val response = fetch(style)
+                    val taken = if (response != null) takenNames() else emptySet()
+                    _uiState.update { current ->
+                        if (response == null) {
+                            current.withSection(style, SectionStatus.FAILED)
+                        } else {
+                            val routines = current.routines.claimedBy(style, response, current.sections.map { it.style })
+                            val keys = routines.map { it.key }.toSet()
+                            current
+                                .copy(
+                                    routines = routines + response.toChoices(style, taken, keys),
+                                    healthGoal = current.healthGoal ?: response.healthGoal,
+                                ).withSection(style, SectionStatus.LOADED)
+                        }
+                    }
+                }
+        }
 
         /**
          * AI 카드의 남은 횟수를 읽는다. 화면에 돌아올 때마다(Route의 ON_RESUME) 다시 읽어 설문에서 쓴 횟수를 반영한다.
@@ -94,6 +109,7 @@ class RoutineRecommendViewModel
                 }
         }
 
+        /** 카드를 누르면 고르거나 푼다. 종목을 모두 뺀 루틴은 고를 수 없다 */
         fun onToggleRoutine(index: Int) =
             updateRoutine(index) { routine -> if (routine.canSelect) routine.copy(selected = !routine.selected) else routine }
 
@@ -127,33 +143,18 @@ class RoutineRecommendViewModel
             updateExercise(routineIndex, exerciseIndex) { it.copy(removed = true) }
         }
 
-        /** 다 빼서 선택이 풀렸던 루틴만 되돌리면 다시 고른다. 회원이 직접 끈 선택은 그대로 둔다(리뷰 F2) */
+        /**
+         * 뺀 종목을 되돌린다. 회원의 선택은 바꾸지 않는다. 골랐던 루틴의 종목을 다 뺐다가 되돌리면 다시 고른 상태가 되고,
+         * 고르지 않은 루틴은 그대로 고르지 않은 상태다(리뷰 F2)
+         */
         fun onRestoreExercise(
             routineIndex: Int,
             exerciseIndex: Int,
-        ) = updateRoutine(routineIndex) { routine ->
-            if (exerciseIndex !in routine.exercises.indices) {
-                routine
-            } else {
-                routine.copy(
-                    exercises =
-                        routine.exercises.mapIndexed { i, exercise ->
-                            if (i ==
-                                exerciseIndex
-                            ) {
-                                exercise.copy(removed = false)
-                            } else {
-                                exercise
-                            }
-                        },
-                    selected = routine.selected || !routine.canSelect,
-                )
-            }
-        }
+        ) = updateExercise(routineIndex, exerciseIndex) { it.copy(removed = false) }
 
         /**
          * 뒤로가기. 저장 중에는 나가지 않는다. 나가면 요청이 취소돼 결과를 알 수 없기 때문이다.
-         * 저장했으면 SAVED, 저장됐는지 모르는 상태면 UNKNOWN을 넘겨 내 루틴이 서버 목록을 새로 받게 한다(리뷰 F1).
+         * 저장됐는지 모르는 상태면 UNKNOWN을 넘겨 내 루틴이 서버 목록을 새로 받게 한다(리뷰 F1).
          * 저장 실패 화면(시안 W47)에서는 고르던 묶음으로 돌아간다.
          *
          * @return 그냥 나가도 되면 true
@@ -162,10 +163,6 @@ class RoutineRecommendViewModel
             val state = _uiState.value
             return when {
                 state.isSaving -> false
-                state.saved != null -> {
-                    finish(RoutineRecommendResult.SAVED, openRoutineList = false)
-                    false
-                }
                 state.notice == RecommendNotice.SAVE_UNKNOWN -> {
                     finish(RoutineRecommendResult.UNKNOWN, openRoutineList = false)
                     false
@@ -232,24 +229,22 @@ class RoutineRecommendViewModel
 
         fun onNoticeDismissed() = _uiState.update { it.copy(notice = null) }
 
-        /**
-         * "내 루틴 보기". 저장 뒤 화면(시안 W46)이면 SAVED, 저장됐는지 모를 때면 UNKNOWN이다.
-         * UNKNOWN이면 내 루틴이 서버 목록을 새로 받는다(플랜 결정 9)
-         */
-        fun onOpenRoutines() =
-            finish(
-                if (_uiState.value.saved != null) RoutineRecommendResult.SAVED else RoutineRecommendResult.UNKNOWN,
-                openRoutineList = true,
-            )
+        /** 저장됐는지 모를 때의 "내 루틴 보기". UNKNOWN을 넘겨 내 루틴이 서버 목록을 새로 받게 한다(플랜 결정 9) */
+        fun onOpenRoutines() = finish(RoutineRecommendResult.UNKNOWN, openRoutineList = true)
 
-        fun onResultConsumed() = _uiState.update { it.copy(result = null, openRoutineList = false) }
+        fun onResultConsumed() = _uiState.update { it.copy(result = null, savedCount = 0, openRoutineList = false) }
 
         private fun finish(
             result: RoutineRecommendResult,
             openRoutineList: Boolean,
-        ) = _uiState.update { it.copy(result = result, openRoutineList = openRoutineList) }
+        ) = _uiState.update { it.copy(result = result, openRoutineList = openRoutineList, savedCount = 0) }
 
-        /** 자동 재시도하지 않는다(API 규약 7장). 저장 중에는 다시 보내지 않는다 */
+        /**
+         * 고른 루틴을 한 번에 저장한다. 서버는 키만으로 루틴을 찾으므로 전신과 분할을 한 요청에 섞어도 된다.
+         * 같은 키는 한 요청에 한 번만 보낼 수 있어 묶음을 받을 때 겹치는 키를 뺐다([toChoices]).
+         * 저장은 전부 아니면 전무다. 성공하면 저장 뒤 화면 없이 바로 닫고, 연 화면이 가져온 수로 알림을 띄운다.
+         * 자동 재시도하지 않는다(API 규약 7장). 저장 중에는 다시 보내지 않는다
+         */
         fun onSave() {
             val state = _uiState.value
             if (!state.canSave) return
@@ -263,14 +258,14 @@ class RoutineRecommendViewModel
             _uiState.update { it.copy(isSaving = true, notice = null, exerciseSheet = null) }
             viewModelScope.launch {
                 try {
-                    val saved = routineRepository.saveRecommendedRoutines(choices).map { it.toSavedUi() }
-                    // 저장 뒤 화면(W46)을 보인다. 응답에 루틴이 없으면 보일 것이 없어 바로 닫는다
+                    routineRepository.saveRecommendedRoutines(choices)
                     _uiState.update {
-                        if (saved.isEmpty()) {
-                            it.copy(isSaving = false, result = RoutineRecommendResult.SAVED)
-                        } else {
-                            it.copy(isSaving = false, saved = saved)
-                        }
+                        it.copy(
+                            isSaving = false,
+                            result = RoutineRecommendResult.SAVED,
+                            savedCount = choices.size,
+                            openRoutineList = false,
+                        )
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -287,52 +282,90 @@ class RoutineRecommendViewModel
             }
         }
 
-        /** 다시 받으면 바꾸기·빼기를 처음으로 돌린다 */
+        /** 두 묶음을 함께 받는다. 다시 받으면 고르기·바꾸기·빼기를 처음으로 돌린다. 하나만 실패하면 다른 묶음은 그대로 보인다 */
         private fun load(notice: RecommendNotice? = null) {
             loadJob?.cancel()
+            sectionJobs.values.forEach { it.cancel() }
+            sectionJobs.clear()
             swapTarget = null
-            val style = _uiState.value.requestedStyle
-            _uiState.update {
-                it.copy(
-                    isLoading = true,
-                    loadError = null,
-                    notice = notice,
-                    routines = emptyList(),
-                    appliedStyle = null,
-                    exerciseSheet = null,
-                )
-            }
+            val sections = sectionsFor(timesPerWeek)
+            _uiState.update { it.copy(notice = notice, routines = emptyList(), sections = sections, exerciseSheet = null) }
             loadJob =
                 viewModelScope.launch {
-                    try {
-                        val recommendation = routineRepository.getRecommendation(timesPerWeek, style)
-                        val taken = takenNames()
-                        val routines =
-                            recommendation.routines.filter { it.exercises.isNotEmpty() }.map { routine ->
-                                RoutineChoiceUi(
-                                    key = routine.key,
-                                    name = routine.name,
-                                    timesPerWeek = routine.timesPerWeek,
-                                    exercises = routine.exercises.map { ExerciseChoiceUi(original = it) },
-                                    nameTaken = routine.name in taken,
-                                )
+                    val styles = sections.map { it.style }
+                    val responses = coroutineScope { styles.map { style -> async { fetch(style) } }.map { it.await() } }
+                    val taken = if (responses.any { it != null }) takenNames() else emptySet()
+                    var routines = emptyList<RoutineChoiceUi>()
+                    val loaded =
+                        styles.zip(responses).map { (style, response) ->
+                            if (response == null) {
+                                RecommendSection(style, SectionStatus.FAILED)
+                            } else {
+                                routines = routines + response.toChoices(style, taken, routines.map { it.key }.toSet())
+                                RecommendSection(style, SectionStatus.LOADED)
                             }
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                appliedStyle = recommendation.style,
-                                healthGoal = recommendation.healthGoal,
-                                routines = routines,
-                                loadError = if (routines.isEmpty()) RecommendLoadError.EMPTY else null,
-                            )
                         }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        _uiState.update { it.copy(isLoading = false, loadError = RecommendLoadError.FAILED) }
-                    }
+                    val goal = responses.firstNotNullOfOrNull { it?.healthGoal }
+                    _uiState.update { it.copy(routines = routines, sections = loaded, healthGoal = goal ?: it.healthGoal) }
                 }
         }
+
+        private suspend fun fetch(style: WorkoutStyle): RoutineRecommendation? =
+            try {
+                routineRepository.getRecommendation(timesPerWeek, style)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+
+        /**
+         * 이 묶음에 보일 루틴. 서버가 방식을 바꿨으면(분할 1·2회는 전신으로 온다, D53) 다른 묶음과 같으므로 비운다.
+         * 앞 묶음에 이미 있는 키(분할 3회의 전신 A, 7회의 유산소·코어)는 빼서 한 루틴을 한 번만 보이고 저장 요청에 키가 겹치지 않게 한다
+         */
+        private fun RoutineRecommendation.toChoices(
+            requested: WorkoutStyle,
+            taken: Set<String>,
+            existingKeys: Set<String>,
+        ): List<RoutineChoiceUi> {
+            if (style != requested) return emptyList()
+            return routines
+                .filter { it.exercises.isNotEmpty() && it.key !in existingKeys }
+                .distinctBy { it.key }
+                .map { routine ->
+                    RoutineChoiceUi(
+                        key = routine.key,
+                        name = routine.name,
+                        timesPerWeek = routine.timesPerWeek,
+                        exercises = routine.exercises.map { ExerciseChoiceUi(original = it) },
+                        nameTaken = routine.name in taken,
+                        style = requested,
+                    )
+                }
+        }
+
+        /**
+         * 처음 불러올 때는 앞 묶음이 겹친 루틴을 갖는다. 앞 묶음만 실패했다가 다시 받으면, 뒤 묶음에 들어가 있던 겹친 루틴을 앞 묶음으로 옮긴다.
+         * 옮겨도 고른 상태와 바꾸기·빼기는 그대로다
+         */
+        private fun List<RoutineChoiceUi>.claimedBy(
+            style: WorkoutStyle,
+            response: RoutineRecommendation,
+            order: List<WorkoutStyle>,
+        ): List<RoutineChoiceUi> {
+            if (response.style != style) return this
+            val keys = response.routines.map { it.key }.toSet()
+            val rank = order.indexOf(style)
+            return map { routine ->
+                val owner = routine.style
+                if (owner != null && routine.key in keys && order.indexOf(owner) > rank) routine.copy(style = style) else routine
+            }
+        }
+
+        private fun RoutineRecommendUiState.withSection(
+            style: WorkoutStyle,
+            status: SectionStatus,
+        ) = copy(sections = sections.map { if (it.style == style) it.copy(status = status) else it })
 
         /** 사본을 읽지 못하면 표시만 빠진다 */
         private suspend fun takenNames(): Set<String> =
@@ -364,30 +397,15 @@ class RoutineRecommendViewModel
                 routine
             } else {
                 routine.copy(
-                    exercises =
-                        routine.exercises.mapIndexed { i, exercise ->
-                            if (i ==
-                                exerciseIndex
-                            ) {
-                                transform(exercise)
-                            } else {
-                                exercise
-                            }
-                        },
+                    exercises = routine.exercises.mapIndexed { i, exercise -> if (i == exerciseIndex) transform(exercise) else exercise },
                 )
             }
         }
 
         private companion object {
-            const val KEY_STYLE = "style"
             const val MIN_TIMES = 1
             const val MAX_TIMES = 7
-
-            /** 서버가 바꾸는 경우(분할 1·2회)는 응답 방식으로 안내하므로 앱에 복제하지 않는다(플랜 결정 3) */
-            const val SPLIT_FROM = 4
             const val EXERCISE_UNAVAILABLE = "WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE"
             const val ROUTINE_INVALID = "WORKOUT_ROUTINE_INVALID"
-
-            fun defaultStyle(timesPerWeek: Int) = if (timesPerWeek >= SPLIT_FROM) WorkoutStyle.SPLIT else WorkoutStyle.FULL_BODY
         }
     }

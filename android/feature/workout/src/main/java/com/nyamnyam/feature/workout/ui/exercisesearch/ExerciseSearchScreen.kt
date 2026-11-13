@@ -28,6 +28,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -37,6 +41,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -45,6 +51,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import com.nyamnyam.designsystem.component.KkugiSkeleton
 import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
@@ -63,9 +71,10 @@ import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.ui.g.GWorkoutListItem
 
 /**
- * W4 운동 찾기(시안 G, S15P31E101-645). 검색창, 부위 칩, 한 카드 안의 운동 줄(한국어 이름, 영어 이름 · 기록 방식)로 구성한다.
+ * W4 운동 찾기(시안 G, S15P31E101-645). 검색창, 부위 칩, 한 카드 안의 운동 줄(시작 자세 그림, 한국어 이름, 영어 이름 · 기록 방식)로 구성한다.
  * 복수 선택이면 줄 오른쪽에 둥근 체크를 두고 아래 "N개 추가"로 한 번에 돌려준다. 단일 선택이면 줄을 누르는 즉시 돌려준다.
- * 시안대로 그림과 부위·장비 글자, 오른쪽 위 새로고침은 두지 않는다. 목록을 아래로 당기면 카탈로그를 새로 받는다(D32).
+ * 그림은 서버가 주는 시작 자세 그림이다(S15P31E101-265). 그림 출처 표기 때문에 목록 끝에 출처 문구를 둔다.
+ * 시안대로 부위·장비 글자와 오른쪽 위 새로고침은 두지 않는다. 목록을 아래로 당기면 카탈로그를 새로 받는다(D32).
  *
  * 바꾸기 모드(W45, [ExerciseSearchUiState.swapMode])는 제목이 "종목 바꾸기"이고 맥락 줄("전신 A · 러닝머신 대신")을 둔다.
  * 줄에는 부위·장비·기록 방식을 적고(REQ-WORKOUT-04), 지금 종목은 "지금"으로 표시해 고를 수 없다. 하나를 고른 뒤 아래 단추로 돌려준다.
@@ -254,9 +263,9 @@ fun ExerciseSearchScreen(
 private enum class RowMode { SINGLE, MULTI, SWAP }
 
 /**
- * `.gl .it`: 이름(14px 700), 영어 이름 · 기록 방식(11.5px 흐림), 복수 선택이면 26 크기 둥근 체크.
+ * `.gl .it`: 줄 앞의 시작 자세 그림(44), 이름(14px 700), 영어 이름 · 기록 방식(11.5px 흐림), 복수 선택이면 26 크기 둥근 체크.
  * 시안대로 부위·장비는 줄에 적지 않는다. 부위는 위 칩으로 고른다(시안이 확정 요구사항 REQ-WORKOUT-04의 "부위·장비"와 다르다. 시안을 따랐다).
- * 바꾸기 모드(W45)는 이름 600과 "지금", 부위 · 장비 · 기록 방식, 하나만 고르는 둥근 표시다
+ * 바꾸기 모드(W45)는 그림(40), 이름 600과 "지금", 부위 · 장비 · 기록 방식, 하나만 고르는 둥근 표시다
  */
 @Composable
 private fun ExerciseRow(
@@ -300,6 +309,7 @@ private fun ExerciseRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        ExerciseThumbnail(exercise.startImageUrl, size = if (swap) 40.dp else 44.dp)
         Column(Modifier.weight(1f)) {
             if (swap) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -349,6 +359,47 @@ private fun ExerciseRow(
     }
 }
 
+/**
+ * 시작 자세 그림(S15P31E101-265). 받기 전이나 그림이 없는 운동은 회색 바탕에 아령 아이콘을 둔다.
+ * 그림은 흰 바탕 선화라 받은 뒤에는 흰 바탕과 옅은 테두리로 바꾸고, 잘리지 않게 칸 안에 맞춘다.
+ * 이름이 바로 옆에 있으므로 그림은 읽지 않는다(contentDescription 없음).
+ */
+@Composable
+private fun ExerciseThumbnail(
+    imageUrl: String?,
+    size: Dp,
+) {
+    val colors = GTheme.colors
+    var loaded by remember(imageUrl) { mutableStateOf(false) }
+    val shape = RoundedCornerShape(THUMBNAIL_RADIUS)
+    Box(
+        modifier =
+            Modifier
+                .size(size)
+                .clip(shape)
+                .background(if (loaded) colors.surface else colors.neutral)
+                .then(if (loaded) Modifier.border(1.dp, colors.line, shape) else Modifier)
+                .testTag(EXERCISE_THUMBNAIL_TAG),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (imageUrl != null) {
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                onState = { loaded = it is AsyncImagePainter.State.Success },
+                modifier = Modifier.fillMaxSize().padding(2.dp),
+            )
+        }
+        if (!loaded) GIcon("dumb", null, tint = colors.muted, size = size * THUMBNAIL_ICON_RATIO)
+    }
+}
+
+internal const val EXERCISE_THUMBNAIL_TAG = "exerciseThumbnail"
+
+private val THUMBNAIL_RADIUS = 10.dp
+private const val THUMBNAIL_ICON_RATIO = 0.45f
+
 @Composable
 private fun CheckMark(
     selected: Boolean,
@@ -374,7 +425,7 @@ private fun CheckMark(
     }
 }
 
-/** W45 맥락 줄: 흐린 "전신 A · 러닝머신 대신"과, 부위가 고정이면 그 이유("유산소 자리라서 유산소 운동만 고를 수 있어요") */
+/** W45 맥락 줄: 흐린 "전신 A · 러닝머신 대신". 부위 고정은 자물쇠 칩이 보여 주므로 이유 문장을 두지 않는다 */
 @Composable
 private fun SwapContext(
     uiState: ExerciseSearchUiState,
@@ -384,17 +435,8 @@ private fun SwapContext(
     val currentName = uiState.exercises.find { it.id == uiState.currentExerciseId }?.nameKo ?: uiState.currentExerciseName
     val instead = currentName?.let { stringResource(R.string.w_routine_swap_instead, it) }
     val context = listOfNotNull(uiState.routineName, instead).joinToString(" · ")
-    val bodyPart = uiState.bodyPart
     Column(modifier) {
         if (context.isNotEmpty()) GText(context, style = GTheme.typography.caption.copy(fontSize = 11.5.sp), color = colors.muted)
-        if (uiState.bodyPartLocked && bodyPart != null) {
-            val part = bodyPartLabel(bodyPart)
-            GText(
-                stringResource(R.string.w_routine_swap_locked_reason, part, part),
-                style = GTheme.typography.body.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
-                color = colors.subtleText,
-            )
-        }
     }
 }
 

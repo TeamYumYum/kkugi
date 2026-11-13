@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -14,6 +15,8 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -72,19 +75,30 @@ class ExerciseSearchScreenTest {
     fun resetImageLoader() = SingletonImageLoader.reset()
 
     /**
-     * 화면 설계 2의 W4. 줄에는 영어 이름과 기록 방식만 적고 그림은 두지 않는다. 그래서 시작 자세 그림을 요청하지 않는다.
-     * (이전 S15P31E101-265의 썸네일과 REQ-WORKOUT-04의 부위·장비 표시는 시안을 따라 뺐다)
+     * 화면 설계 2의 W4. 줄마다 앞에 시작 자세 그림 자리가 있고, 영어 이름과 기록 방식을 적는다.
+     * 그림이 없는 운동(머신 숄더 프레스)도 같은 자리에 회색 칸을 둔다(REQ-WORKOUT-04의 부위·장비 표시는 시안을 따라 W45에만 둔다)
      */
     @Test
-    fun rowShowsEnglishNameAndRecordTypeWithoutImage() {
+    fun showsThumbnailForEachExercise() {
         setScreen()
 
         composeRule.onNodeWithText("바벨 벤치프레스").assertIsDisplayed()
         composeRule.onNodeWithText("머신 숄더 프레스").assertIsDisplayed()
         composeRule.onNodeWithText("Bench Press: Barbell · 무게 · 횟수", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("Seated Shoulder Press Machine · 무게 · 횟수", useUnmergedTree = true).assertIsDisplayed()
+        // 줄이 의미를 하나로 합치므로 썸네일은 합치기 전 트리에서 찾는다
+        composeRule.onAllNodesWithTag(EXERCISE_THUMBNAIL_TAG, useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    /** 시작 자세 URL로만 그림을 요청한다. 그림이 없는 운동은 요청하지 않는다 */
+    @Test
+    fun requestsStartImageUrlOnly() {
+        setScreen()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { requested.any { it is String } }
         composeRule.waitForIdle()
-        assertEquals(emptyList<String>(), requested.filterIsInstance<String>())
+
+        assertEquals(listOf(START_IMAGE_URL), requested.filterIsInstance<String>())
     }
 
     @Test
@@ -114,7 +128,8 @@ class ExerciseSearchScreenTest {
         composeRule.onNodeWithText("전체").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("유산소, 고정됨").assertExists()
         composeRule.onNodeWithContentDescription("가슴, 고를 수 없음").assertExists()
-        composeRule.onNodeWithText("유산소 자리라서 유산소 운동만 고를 수 있어요").assertExists()
+        // 부위 고정은 자물쇠 칩이 보여 주고 이유 문장은 두지 않는다
+        composeRule.onAllNodesWithText("자리라서", substring = true).assertCountEquals(0)
     }
 
     /** W45 바꾸기 모드. 제목과 맥락 줄, 지금 종목 표시, 하나를 고른 뒤 "…으로 바꾸기" */
@@ -145,6 +160,8 @@ class ExerciseSearchScreenTest {
             }
         }
         composeRule.onNodeWithText("종목 바꾸기").assertExists()
+        // W45 줄에도 시작 자세 그림 자리가 있다
+        composeRule.onAllNodesWithTag(EXERCISE_THUMBNAIL_TAG, useUnmergedTree = true).assertCountEquals(2)
         composeRule.onNodeWithText("전신 A · 머신 숄더 프레스 대신").assertExists()
         composeRule.onNodeWithText("지금", useUnmergedTree = true).assertExists()
         composeRule

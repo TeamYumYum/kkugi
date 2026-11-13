@@ -112,8 +112,13 @@ class WorkoutHomeViewModel internal constructor(
      * 추천 화면에서 돌아왔다(S15P31E101-490). 저장했으면 루틴 목록과 같은 안내를 띄운다.
      * 사본은 같은 복귀의 [onResume]이 서버에서 다시 받으므로 저장됐는지 모르는 경우(UNKNOWN)도 따로 할 일이 없다(리뷰 F6)
      */
-    fun onRecommendResult(result: RoutineRecommendResult) {
-        if (result == RoutineRecommendResult.SAVED) _uiState.update { it.copy(recommendSaved = true) }
+    fun onRecommendResult(
+        result: RoutineRecommendResult,
+        importedCount: Int? = null,
+    ) {
+        if (result == RoutineRecommendResult.SAVED || importedCount != null) {
+            _uiState.update { it.copy(recommendSaved = true, recommendImported = importedCount) }
+        }
     }
 
     /** "다른 횟수" 칩. 루틴 목록과 같은 1~7회 목표 시트를 연다(REQ-COACH-16, 리뷰 F1) */

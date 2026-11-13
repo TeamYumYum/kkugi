@@ -3,45 +3,77 @@ package com.nyamnyam.feature.workout.ui.routinerecommend
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.HealthGoal
 import com.nyamnyam.feature.workout.data.model.RecommendedExercise
-import com.nyamnyam.feature.workout.data.model.Routine
 import com.nyamnyam.feature.workout.data.model.WorkoutStyle
 import java.time.LocalDate
 
 /**
- * 루틴 추천 화면 상태(REQ-WORKOUT-32).
+ * 루틴 추천 화면 상태(REQ-WORKOUT-32). 전신과 분할 추천을 함께 받아 두 묶음으로 나란히 보인다.
+ * 회원은 가져올 루틴만 고른다. 처음에는 아무것도 고르지 않은 상태다.
  *
- * @property requestedStyle 회원이 고른 방식. [appliedStyle]이 다르면 서버가 바꾼 것이라 안내한다(플랜 결정 3)
+ * @property routines 두 묶음의 루틴을 한 목록에 둔다. 각 루틴의 [RoutineChoiceUi.style]로 묶음을 나눈다.
+ *   같은 키의 루틴은 먼저 받은 묶음에만 둔다. 저장 요청에 같은 키가 두 번 들어가면 서버가 거절하기 때문이다
+ * @property sections 묶음별 불러오기 상태. 회원의 주 횟수에 맞는 묶음([recommendedStyle])이 앞이다
  * @property exerciseSheet 종목 칩을 눌러 연 바꾸기·빼기 시트(시안 W44). null이면 닫혀 있다
  * @property swapRequest 운동 검색 화면으로 가라는 한 번짜리 이벤트. Route가 이동한 뒤 소비한다
- * @property saved 저장한 루틴(시안 W46). null이 아니면 저장 뒤 화면을 보인다
- * @property result 화면을 닫으라는 한 번짜리 이벤트. [openRoutineList]면 내 루틴 목록을 연다("내 루틴 보기")
- * @property aiCard 묶음 위의 AI 추천 줄(시안 W43·W49). 못 읽어도 규칙 추천은 그대로 쓴다
+ * @property result 화면을 닫으라는 한 번짜리 이벤트. [openRoutineList]면 내 루틴 목록을 연다(저장됐는지 모를 때의 "내 루틴 보기")
+ * @property savedCount 서버가 저장을 확인한 루틴 수. [result]와 함께 연 화면에 넘겨 "루틴 N개를 가져왔어요" 알림에 쓴다
+ * @property aiCard 위의 AI 추천 줄(시안 W43·W49). 못 읽어도 규칙 추천은 그대로 쓴다
  */
 data class RoutineRecommendUiState(
     val timesPerWeek: Int,
-    val requestedStyle: WorkoutStyle,
-    val appliedStyle: WorkoutStyle? = null,
     val healthGoal: HealthGoal? = null,
     val routines: List<RoutineChoiceUi> = emptyList(),
-    val isLoading: Boolean = true,
-    val loadError: RecommendLoadError? = null,
+    val sections: List<RecommendSection> = sectionsFor(timesPerWeek),
     val isSaving: Boolean = false,
     val notice: RecommendNotice? = null,
     val exerciseSheet: ExerciseSheetTarget? = null,
     val swapRequest: SwapRequest? = null,
-    val saved: List<SavedRoutineUi>? = null,
     val result: RoutineRecommendResult? = null,
+    val savedCount: Int = 0,
     val openRoutineList: Boolean = false,
     val aiCard: AiCardState = AiCardState.Loading,
 ) {
-    val shownStyle: WorkoutStyle get() = appliedStyle ?: requestedStyle
-    val styleChangedByServer: Boolean get() = appliedStyle != null && appliedStyle != requestedStyle
+    val recommendedStyle: WorkoutStyle get() = recommendedStyleFor(timesPerWeek)
+
+    /** 처음 불러오는 중. 묶음 하나만 다시 받는 중이면 화면 전체를 막지 않는다 */
+    val isLoading: Boolean get() = routines.isEmpty() && sections.any { it.status == SectionStatus.LOADING }
+
+    /** 두 묶음 모두 쓸 루틴이 없다. 하나라도 실패했으면 FAILED, 아니면 EMPTY다 */
+    val loadError: RecommendLoadError?
+        get() =
+            when {
+                routines.isNotEmpty() || sections.any { it.status == SectionStatus.LOADING } -> null
+                sections.any { it.status == SectionStatus.FAILED } -> RecommendLoadError.FAILED
+                else -> RecommendLoadError.EMPTY
+            }
+
     val selectedCount: Int get() = routines.count { it.isSelected }
-    val canSave: Boolean get() = !isLoading && !isSaving && loadError == null && selectedCount > 0
+    val canSave: Boolean get() = !isSaving && loadError == null && selectedCount > 0
 }
 
+/** 전신 또는 분할 묶음 하나의 불러오기 상태 */
+data class RecommendSection(
+    val style: WorkoutStyle,
+    val status: SectionStatus = SectionStatus.LOADING,
+)
+
+enum class SectionStatus { LOADING, LOADED, FAILED }
+
+/** 주 4회부터 분할을 추천한다(REQ-WORKOUT-32, D53). 서버 기본값과 같다 */
+internal fun recommendedStyleFor(timesPerWeek: Int): WorkoutStyle =
+    if (timesPerWeek >= SPLIT_FROM) WorkoutStyle.SPLIT else WorkoutStyle.FULL_BODY
+
+/** 추천 묶음을 앞에 둔다 */
+internal fun sectionsFor(timesPerWeek: Int): List<RecommendSection> {
+    val first = recommendedStyleFor(timesPerWeek)
+    return (listOf(first) + WorkoutStyle.entries.filter { it != first }).map { RecommendSection(it) }
+}
+
+private const val SPLIT_FROM = 4
+
 /**
- * @property selected 회원의 선택. 종목이 하나도 남지 않으면 [isSelected]는 거짓이고 고를 수 없다
+ * @property style 이 루틴이 속한 묶음. AI 추천 결과는 묶음이 없어 null이다
+ * @property selected 회원의 선택. 처음에는 고르지 않은 상태다. 종목이 하나도 남지 않으면 [isSelected]는 거짓이고 고를 수 없다
  * @property nameTaken 내 루틴에 같은 이름이 이미 있다. 그래도 새로 저장한다(플랜 결정 12)
  */
 data class RoutineChoiceUi(
@@ -49,8 +81,9 @@ data class RoutineChoiceUi(
     val name: String,
     val timesPerWeek: Int,
     val exercises: List<ExerciseChoiceUi>,
-    val selected: Boolean = true,
+    val selected: Boolean = false,
     val nameTaken: Boolean = false,
+    val style: WorkoutStyle? = null,
 ) {
     val remaining: List<ExerciseChoiceUi> get() = exercises.filterNot { it.removed }
     val canSelect: Boolean get() = remaining.isNotEmpty()
@@ -85,29 +118,6 @@ data class ExerciseSheetTarget(
     val routineIndex: Int,
     val exerciseIndex: Int,
 )
-
-/**
- * 저장한 루틴 한 줄(시안 W46). "세부 설정"은 [id]로 루틴 편집을 연다.
- *
- * @property zeroWeight 무게를 쓰는 세트의 목표 무게가 모두 0kg이다. 서버 응답으로 확인했을 때만 "무게 0kg"을 적는다
- */
-data class SavedRoutineUi(
-    val id: Long,
-    val name: String,
-    val exerciseCount: Int,
-    val zeroWeight: Boolean,
-)
-
-/** 서버가 만든 루틴을 저장 뒤 화면의 한 줄로 바꾼다. 무게 목표가 하나도 없으면(유산소만) 무게를 적지 않는다 */
-internal fun Routine.toSavedUi(): SavedRoutineUi {
-    val weights = exercises.flatMap { it.targets }.mapNotNull { it.weightKg }
-    return SavedRoutineUi(
-        id = id,
-        name = name,
-        exerciseCount = exercises.size,
-        zeroWeight = weights.isNotEmpty() && weights.all { it.signum() == 0 },
-    )
-}
 
 data class SwapRequest(
     val bodyPart: BodyPart,

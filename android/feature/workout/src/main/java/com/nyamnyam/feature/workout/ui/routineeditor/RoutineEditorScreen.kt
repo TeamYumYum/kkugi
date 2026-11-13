@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -49,7 +51,7 @@ import java.time.LocalDate
 /**
  * W3′ 루틴 편집과 새 루틴 만들기. 상태와 콜백만 받는다(규칙 screen-no-viewmodel-param).
  * 이름 칸, "일정" 줄(누르면 날짜 고르기 W22c), 번호 붙은 종목 목록과 끝의 "+ 종목 추가", "최근 기록 불러오기"(D51), 아래 "저장하기".
- * 삭제는 오른쪽 위 빨간 글자다. 종목을 누르면 세트 목표 화면(W21)이 열린다. 반복 요일·루틴 단위 휴식·예상 시간은 시안대로 두지 않는다.
+ * 삭제는 오른쪽 위 빨간 글자다. 종목을 누르면 세트 목표 시트(W21, 화면 높이의 80%)가 편집 화면 위에 열린다. 반복 요일·루틴 단위 휴식·예상 시간은 시안대로 두지 않는다.
  * 연결이 없으면(W3′-3) 위에 어두운 띠로 이유를 알리고 칸을 흐리게 해 읽기만 한다. 운동 시작은 연결 없이도 된다(REQ-WORKOUT-20).
  * 저장이 실패하면(W3′-2) 고친 내용을 그대로 두고 아래 단추 위에 알림을 띄우며 단추 문구가 "다시 저장하기"로 바뀐다.
  * 입력이 규칙에 맞지 않으면 그 종목 줄 아래에 빨간 글자로 이유를 적고 그 종목으로 스크롤한다.
@@ -95,26 +97,16 @@ fun RoutineEditorScreen(
     val busy = uiState.isSaving || uiState.isDeleting || uiState.isLoadingRecent
     val editable = !uiState.isLoading && !uiState.loadFailed && !busy && isOnline
     val opened = uiState.openedExerciseIndex?.takeIf { it in uiState.draft.exercises.indices && !uiState.isLoading && !uiState.loadFailed }
-    Box(modifier = modifier.fillMaxSize().background(GTheme.colors.background).imePadding()) {
-        if (opened != null) {
-            ExerciseSetTargets(
-                exerciseIndex = opened,
-                exercise = uiState.draft.exercises[opened],
-                catalogExercise = uiState.catalog[uiState.draft.exercises[opened].exerciseId],
-                uiState = uiState,
-                editable = editable,
-                actions =
-                    SetTargetActions(
-                        onClose = onBack,
-                        onRestChanged = onRestChanged,
-                        onTargetChanged = onTargetChanged,
-                        onAddSet = onAddSet,
-                        onCopySet = onCopySet,
-                        onRemoveSet = onRemoveSet,
-                        onRemoveExercise = onRemoveExercise,
-                    ),
-            )
-        } else {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().background(GTheme.colors.background)) {
+        // 시트 높이는 자판과 상관없이 화면 높이로 정한다. 편집 화면만 자판만큼 줄어든다
+        val sheetHeight = maxHeight * SET_SHEET_HEIGHT_FRACTION
+        Box(
+            Modifier
+                .fillMaxSize()
+                .imePadding()
+                // 세트 목표 시트가 열려 있으면 아래 편집 화면은 보조기술이 읽지 않는다(시트가 모달이다)
+                .then(if (opened != null) Modifier.clearAndSetSemantics {} else Modifier),
+        ) {
             RoutineOverview(
                 uiState = uiState,
                 isOnline = isOnline,
@@ -138,6 +130,22 @@ fun RoutineEditorScreen(
                     ),
             )
         }
+        ExerciseSetTargetsSheet(
+            openedIndex = opened,
+            uiState = uiState,
+            editable = editable,
+            sheetHeight = sheetHeight,
+            actions =
+                SetTargetActions(
+                    onClose = onBack,
+                    onRestChanged = onRestChanged,
+                    onTargetChanged = onTargetChanged,
+                    onAddSet = onAddSet,
+                    onCopySet = onCopySet,
+                    onRemoveSet = onRemoveSet,
+                    onRemoveExercise = onRemoveExercise,
+                ),
+        )
     }
     if (uiState.showDeleteDialog) {
         GConfirmDialog(
@@ -381,15 +389,6 @@ private fun ExercisesCard(
     val colors = GTheme.colors
     val exercises = uiState.draft.exercises
     LvCard(dimmed = dimmed) {
-        if (exercises.isEmpty()) {
-            GText(
-                stringResource(R.string.w_routine_exercises_empty),
-                Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp),
-                style = t4Style().copy(fontSize = 12.5.sp),
-                color = colors.muted,
-                textAlign = TextAlign.Center,
-            )
-        }
         exercises.forEachIndexed { index, exercise ->
             ExerciseRow(
                 index = index,
@@ -499,13 +498,7 @@ private fun RecentCard(
                 stringResource(R.string.routine_load_recent),
                 style = GTheme.typography.body.copy(fontSize = LV_TEXT_SIZE, fontWeight = FontWeight.SemiBold),
             )
-            GText(
-                stringResource(R.string.w_routine_recent_note),
-                Modifier.weight(1f),
-                style = t4Style(),
-                color = colors.muted,
-                maxLines = 1,
-            )
+            Spacer(Modifier.weight(1f))
             ChevronG()
         }
     }

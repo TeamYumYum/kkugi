@@ -311,6 +311,20 @@ class WorkoutHomeViewModelTest {
             assertFalse(viewModel.uiState.value.recommendSaved)
         }
 
+    /** 가져온 개수가 오면 저장됐는지 모르는(UNKNOWN) 결과여도 "루틴 N개를 가져왔어요"를 띄운다 */
+    @Test
+    fun recommendResultCarriesImportedCount() =
+        runTest {
+            val viewModel = viewModel()
+            viewModel.onResume()
+
+            viewModel.onRecommendResult(RoutineRecommendResult.UNKNOWN, importedCount = 2)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.recommendSaved)
+            assertEquals(2, viewModel.uiState.value.recommendImported)
+        }
+
     @Test
     fun recommendNeedsGoal() =
         runTest {

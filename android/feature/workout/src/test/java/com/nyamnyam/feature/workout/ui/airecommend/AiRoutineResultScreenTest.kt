@@ -39,6 +39,7 @@ class AiRoutineResultScreenTest {
                                         timesPerWeek = 2,
                                         exercises =
                                             listOf(ExerciseChoiceUi(original = RecommendedExercise(1, 42, "벤치프레스", BodyPart.CHEST))),
+                                        selected = true,
                                     ),
                                 ),
                             isLoading = false,
@@ -58,10 +59,13 @@ class AiRoutineResultScreenTest {
         composeRule.onNodeWithText("불편한 곳이 있다면 운동하기 전에 의료진의 지시를 먼저 따라 주세요.").assertExists()
         composeRule.onNodeWithText("무릎 부담을 줄였어요.").assertExists()
         composeRule.onNodeWithText("이번 주 AI 추천 2번 남음").assertExists()
+        // 규칙 추천과 같은 머리말이고, 종목을 바꾸거나 뺄 수 있다는 안내는 도움말에만 있다
+        composeRule.onNodeWithText("가져올 루틴을 골라요").assertExists()
+        composeRule.onNodeWithText("종목을 누르면 다른 종목으로 바꾸거나 뺄 수 있어요").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("벤치프레스").performClick()
         assertEquals(listOf(0 to 0), clicked)
         composeRule.onNodeWithText("다시 받기").performClick()
         assertEquals(1, retake)
-        composeRule.onNodeWithText("고른 루틴 1개 저장").assertIsEnabled()
+        composeRule.onNodeWithText("루틴 1개 가져오기").assertIsEnabled()
     }
 }
