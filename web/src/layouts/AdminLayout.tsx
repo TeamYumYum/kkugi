@@ -1,17 +1,19 @@
 /*
  * 관리자 레이아웃(`/admin/*`). 역할 가드(routes/RequireRole) 안에서만 렌더된다.
- * 관리자 화면은 3개를 넘기지 않는다(ADR-10). 로그아웃하면 세션을 지우고 로그인 화면으로 간다(S15P31E101-266).
+ * 관리자 화면은 3개를 넘기지 않는다(ADR-10). 검수 목록·검수 상세·모델 버전이다(Q-ADMIN-01, S15P31E101-655). 로그아웃하면 세션을 지우고 로그인 화면으로 간다(S15P31E101-266).
  * 배치는 iCloud 웹 구조다. 상단바에 브랜드와 로그아웃, 왼쪽 옆 메뉴, 오른쪽 본문(S15P31E101-293).
  */
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useMatch, useNavigate } from 'react-router';
 import { logout } from '../api/auth';
-import { path } from '../routes/paths';
+import { path, ROUTE_PATTERN } from '../routes/paths';
 import styles from './Layout.module.css';
 
 export default function AdminLayout() {
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
+  // 검수 목록은 검수 상세에서도 지금 메뉴다. `/admin` 아래의 모델 화면에서만 아니다
+  const onModels = useMatch(ROUTE_PATTERN.modelVersions) !== null;
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -41,9 +43,19 @@ export default function AdminLayout() {
         <nav aria-label="관리자 메뉴">
           <ul className={styles.nav}>
             <li>
-              <NavLink className={styles.navLink} to={path.adminHome()}>
+              <Link
+                className={styles.navLink}
+                to={path.adminHome()}
+                aria-current={onModels ? undefined : 'page'}
+              >
                 <ListIcon />
                 검수 목록
+              </Link>
+            </li>
+            <li>
+              <NavLink className={styles.navLink} to={path.modelVersions()}>
+                <LayersIcon />
+                모델 버전
               </NavLink>
             </li>
             <li>
@@ -70,6 +82,19 @@ function ListIcon() {
         stroke="currentColor"
         strokeWidth="1.8"
         strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function LayersIcon() {
+  return (
+    <svg className={styles.navIcon} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M10 3 3 6.5 10 10l7-3.5L10 3ZM3 10l7 3.5 7-3.5M3 13.5 10 17l7-3.5"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
       />
     </svg>
   );

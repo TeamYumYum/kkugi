@@ -86,6 +86,12 @@ public enum ErrorCode {
 
     // Admin 검수(S15P31E101-204). 쌍 하나에 검수 결과 하나이고 바꾸지 않는다(Q-ADMIN-05)
     ADMIN_ALREADY_REVIEWED(HttpStatus.CONFLICT, "이미 검수한 쌍이다"),
+    // Admin 모델 버전 승격(S15P31E101-655). MLflow 레지스트리에 닿지 못했거나, 승격할 수 없는 stage이거나, 화면이 본 뒤 Production이
+    // 바뀌었다
+    ADMIN_MODEL_REGISTRY_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "모델 정보를 불러올 수 없다"),
+    ADMIN_MODEL_VERSION_NOT_PROMOTABLE(
+            HttpStatus.CONFLICT, "Staging이나 Archived 버전만 Production으로 올릴 수 있다"),
+    ADMIN_MODEL_PRODUCTION_CHANGED(HttpStatus.CONFLICT, "다른 관리자가 먼저 Production을 바꿨다"),
 
     // 목표 칼로리 다시 계산·직접 수정(S15P31E101-499). 계산 서버가 실패하면 목표와 재계산 대기를 그대로 두므로 다시 보내면 된다(REQ-COACH-02)
     COACHING_RECALC_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "목표 칼로리를 지금 다시 계산하지 못했다"),

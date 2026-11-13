@@ -144,6 +144,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/coaching-plan/me/target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 목표 칼로리 직접 수정
+         * @description 회원이 정한 목표 칼로리로 새 계획을 연다. 값은 계획 조회의 manualRange 안이어야 한다(추천값의 80% 이상 120% 이하, 성별 하한 이상). 오늘 하루 목표는 그대로이고 새 값은 내일 하루 목표부터 적용된다. 이후 주간 재조정은 이 값을 바꾸지 않고 추천값과 근거만 새로 남긴다. data는 바뀐 계획이다. 오류: COACHING_TARGET_OUT_OF_RANGE(400) 범위 밖, INVALID_INPUT(400) targetKcal이 없거나 정수가 아님, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음
+         */
+        put: operations["changeCoachingPlanTarget"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workout-sessions": {
         parameters: {
             query?: never;
@@ -153,13 +173,13 @@ export interface paths {
         };
         /**
          * 기간별 운동 기록 목록
-         * @description 운동 종료 시각의 한국 날짜가 양 끝을 포함한 기간 안인 본인 완료 기록을 종료 시각·세션 ID 오름차순으로 모두 돌려준다. 기간 상한이 크기를 제한하므로 페이징하지 않는다. 자정을 넘긴 운동은 종료한 날짜에 속한다. 자유 운동·루틴이 삭제된 기록도 포함하고 삭제 표식이 있는 기록은 제외한다. 오류: INVALID_INPUT(400) from·to 누락·형식 오류·from이 to보다 늦음, WORKOUT_SESSION_RANGE_INVALID(400) 기간이 366일을 넘음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).
+         * @description 운동 종료 시각의 한국 날짜가 양 끝을 포함한 기간 안인 본인 완료 기록을 종료 시각·세션 ID 오름차순으로 모두 돌려준다. 기간 상한이 크기를 제한하므로 페이징하지 않는다. 자정을 넘긴 운동은 종료한 날짜에 속한다. 자유 운동·루틴이 삭제된 기록도 포함하고 삭제 표식이 있는 기록은 제외한다. 항목마다 수행 종목 수(exerciseCount)와 그 기록이 세운 새 PR 종목(newRecordExercises)을 함께 준다. 오류: INVALID_INPUT(400) from·to 누락·형식 오류·from이 to보다 늦음, WORKOUT_SESSION_RANGE_INVALID(400) 기간이 366일을 넘음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).
          */
         get: operations["listWorkoutSessions"];
         put?: never;
         /**
          * 완료 운동 기록 업로드
-         * @description 폰이 끝난 운동 기록을 올린다. clientUuid로 멱등하다: 새 기록은 201, 같은 내용의 재전송은 200으로 같은 본문을 돌려준다. 백그라운드 전송은 네트워크 오류·429·500·502·503·504만 자동 재시도하고 4xx는 재시도하지 않는다. 최초 저장 경합은 500으로 나가며 재전송하면 200으로 판정된다. 오류: INVALID_INPUT(400) 본문 구조·수치·시각·완료 세트·없는 종목, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_SESSION_CONTENT_CONFLICT(409) 같은 ID의 다른 내용, WORKOUT_SESSION_DELETED(409) 삭제된 ID, WORKOUT_SESSION_CLIENT_UUID_CONFLICT(409) 다른 회원의 ID, WORKOUT_SCHEDULE_ALREADY_COMPLETED(409) 이미 완료된 일정.
+         * @description 폰이 끝난 운동 기록을 올린다. clientUuid로 멱등하다: 새 기록은 201, 같은 내용의 재전송은 200으로 같은 세션 ID를 돌려준다. newRecords는 이번 저장에서 세운 PR 목록이다. 기준선과 재전송은 빈 목록이다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지 목록이며, 받은 것이 없거나 재전송이면 빈 목록이다. 마일스톤 뱃지는 판정을 거쳐 나중에 정해지므로 담기지 않는다. 백그라운드 전송은 네트워크 오류·429·500·502·503·504만 자동 재시도하고 4xx는 재시도하지 않는다. 최초 저장 경합은 500으로 나가며 재전송하면 200으로 판정된다. 오류: INVALID_INPUT(400) 본문 구조·수치·시각·완료 세트·없는 종목, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_SESSION_CONTENT_CONFLICT(409) 같은 ID의 다른 내용, WORKOUT_SESSION_DELETED(409) 삭제된 ID, WORKOUT_SESSION_CLIENT_UUID_CONFLICT(409) 다른 회원의 ID, WORKOUT_SCHEDULE_ALREADY_COMPLETED(409) 이미 완료된 일정.
          */
         post: operations["uploadWorkoutSession"];
         delete?: never;
@@ -236,6 +256,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/routine-recommendations/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI 루틴 추천 사용 현황
+         * @description 이번 주(한국 시간 월-일)에 받은 횟수, 남은 횟수, 다음 초기화 시각, 이번 주 추천 목록을 준다. 남은 횟수가 0이면 버튼을 막는다. 추천 받기 응답을 못 받았으면 목록의 마지막 추천을 다시 보기로 연다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).
+         */
+        get: operations["getAiRoutineRecommendationUsage"];
+        put?: never;
+        /**
+         * AI 루틴 추천 받기
+         * @description 설문과 회원 프로필(성별, 체중, 활동량)로 AI 추천을 만든다. 서버는 AI를 최대 55초 기다리고, 넘으면 503으로 답하며 횟수를 세지 않는다. 앱은 이 요청만 읽기 제한을 70초로 둔다. 추천을 받았을 때만 주 5회에 센다. 종목 이름만 주고 세트·횟수·휴식은 주지 않는다. 멱등이 아니므로 자동 재시도하지 않는다. 응답을 못 받았으면 사용 현황의 마지막 추천을 다시 본다. 오류: INVALID_INPUT(400) 범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 같은 회원의 추천이 진행 중(자동 재시도하지 않고 사용 현황으로 결과를 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 5회 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) AI 실패·시간 초과·결과 확인 실패(횟수를 세지 않는다).
+         */
+        post: operations["createAiRoutineRecommendation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/routine-recommendations/ai/{recommendationId}/routines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * AI 추천 루틴 저장
+         * @description 고른 AI 추천 루틴을 내 루틴에 새로 저장한다. 본문은 규칙 추천 저장과 같다. 세트·횟수·휴식은 AI 값이고, 종류(유산소 여부·기록 방식)가 다른 운동으로 바꾼 자리는 건강 목표의 보조 운동 기본값이다. 목표 무게는 0kg이다. 같은 추천을 다시 저장하면 루틴을 더한다. 모두 저장하거나 하나도 저장하지 않는다. 멱등 키가 없으므로 자동 재시도하지 않는다. 오류: INVALID_INPUT(400) 본문 구조·개수, WORKOUT_ROUTINE_INVALID(400) 모르는 키·같은 키·없는 자리·같은 자리·유산소 자리에 유산소가 아닌 운동, WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE(400) 없거나 꺼진 운동, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_AI_RECOMMENDATION_NOT_FOUND(404) 없거나 다른 회원의 추천.
+         */
+        post: operations["saveAiRecommendedRoutines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/members/me/onboarding": {
         parameters: {
             query?: never;
@@ -250,6 +314,46 @@ export interface paths {
          * @description 닉네임, 건강 목표, 신체 정보를 받아 온보딩을 마치고 프로필을 돌려준다. 한 번만 할 수 있다. 오류: MEMBER_ALREADY_ONBOARDED 409(이미 마침), INVALID_INPUT 400(빠진 항목·모르는 값), MEMBER_NICKNAME_LENGTH·MEMBER_NICKNAME_CHARACTER·MEMBER_HEIGHT_OUT_OF_RANGE·MEMBER_WEIGHT_OUT_OF_RANGE·MEMBER_BIRTH_DATE_IN_FUTURE·MEMBER_UNDER_MIN_AGE 400, UNAUTHORIZED 401, MEMBER_WITHDRAWN 401(탈퇴한 회원), NOT_FOUND 404(토큰의 회원이 없음)
          */
         post: operations["completeOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/me/notifications/{notificationId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 알림 읽음
+         * @description 그 알림을 읽음으로 한다. 이미 읽었으면 그대로 성공한다. 오류: NOT_FOUND 404(없거나 다른 회원의 알림), INVALID_INPUT 400(ID 형식), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원), UNAUTHORIZED 401, MEMBER_WITHDRAWN 401(탈퇴한 회원)
+         */
+        post: operations["markRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/me/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 알림 모두 읽음
+         * @description 안 읽은 내 알림을 모두 읽음으로 한다. 오류: MEMBER_NOT_ONBOARDED 403(온보딩 전 회원), UNAUTHORIZED 401, MEMBER_WITHDRAWN 401(탈퇴한 회원)
+         */
+        post: operations["markAllRead"];
         delete?: never;
         options?: never;
         head?: never;
@@ -271,9 +375,29 @@ export interface paths {
         put?: never;
         /**
          * 식사 저장(사진, 음식 목록, 직접 입력)
-         * @description 오늘 먹은 식사를 저장한다. 항목은 음식 목록의 음식(foodId와 grams)이나 목록에 없는 음식(foodName, 양과 영양 0)이고, 영양은 서버가 음식 목록으로 계산한다. 사진으로 기록하면 photoRecognitionId와 항목의 candidateRank를 보낸다. 인식 후보의 음식을 바꾸거나 빼거나 후보에 없는 음식을 더할 수 있고, 응답의 photo.corrected가 그 결과다(양만 바꾸면 false). 원본 인식 결과는 바뀌지 않는다. 새 clientUuid면 만들고 201이다. 같은 회원의 같은 clientUuid면 clientRevision으로 처리하고 200이다. 높은 순번은 오늘 식사를 그 내용으로 고치고, 같은 순번의 같은 내용과 늦게 온 낮은 순번은 현재 식사를 그대로 돌려준다. clientUuid는 만들 때의 사진 인식에 묶인다. 정의하지 않은 필드는 무시한다. 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 순번이 1 미만, 이름이 공백 제거 뒤 1-50자가 아님, 없거나 제공하지 않는 foodId, foodId에 grams가 없거나 1-5000이 아님, 회원의 사진 인식이 아님, 사진 인식에 없는 candidateRank나 같은 순번 두 번, MEAL_PAST_DAY_LOCKED(409) 높은 순번으로 지난 날짜의 식사를 고침, MEAL_CLIENT_UUID_CONFLICT(409) 다른 회원이 쓴 clientUuid, MEAL_CLIENT_REVISION_CONFLICT(409) 같은 순번에 다른 내용, MEAL_PHOTO_RECOGNITION_CONFLICT(409) 다른 식사가 이미 쓴 사진 인식이거나 같은 clientUuid에 다른 사진 인식, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
+         * @description 오늘 먹은 식사를 저장한다. 항목은 음식 목록의 음식(foodId와 grams)이나 목록에 없는 음식(foodName, 양과 영양 0)이고, 영양은 서버가 음식 목록으로 계산한다. 사진으로 기록하면 photoRecognitionId와 항목의 candidateRank를 보낸다. 인식 후보의 음식을 바꾸거나 빼거나 후보에 없는 음식을 더할 수 있고, 응답의 photo.corrected가 그 결과다(양만 바꾸면 false). 원본 인식 결과는 바뀌지 않는다. 새 clientUuid면 만들고 201이다. 같은 회원의 같은 clientUuid면 clientRevision으로 처리하고 200이다. 높은 순번은 오늘 식사를 그 내용으로 고치고, 같은 순번의 같은 내용과 늦게 온 낮은 순번은 현재 식사를 그대로 돌려준다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지 목록이고, 받은 것이 없거나 재전송이면 빈 목록이다. clientUuid는 만들 때의 사진 인식에 묶인다. 정의하지 않은 필드는 무시한다. 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 순번이 1 미만, 이름이 공백 제거 뒤 1-50자가 아님, 없거나 제공하지 않는 foodId, foodId에 grams가 없거나 1-5000이 아님, 회원의 사진 인식이 아님, 사진 인식에 없는 candidateRank나 같은 순번 두 번, MEAL_PAST_DAY_LOCKED(409) 높은 순번으로 지난 날짜의 식사를 고침, MEAL_CLIENT_UUID_CONFLICT(409) 다른 회원이 쓴 clientUuid, MEAL_CLIENT_REVISION_CONFLICT(409) 같은 순번에 다른 내용, MEAL_PHOTO_RECOGNITION_CONFLICT(409) 다른 식사가 이미 쓴 사진 인식이거나 같은 clientUuid에 다른 사진 인식, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
          */
         post: operations["saveMeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/last-meal-recommendations/{date}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 마지막 끼니 다시 추천 접수
+         * @description 자기 추천을 비동기로 접수한다. 조회로 진행 상태를 확인한다. 오류: INVALID_INPUT(400), UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), LAST_MEAL_REFRESH_UNAVAILABLE(409), LAST_MEAL_REFRESH_IN_PROGRESS(409)
+         */
+        post: operations["refreshLastMealRecommendation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -300,6 +424,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/coaching/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 영양 질문과 근거 답변 스트림
+         * @description 로그인·온보딩한 회원만 호출한다. claim·done·error SSE 이벤트다. 대화를 저장하지 않는다. 전체 기한 120초. 첫 프레임 전 오류: INVALID_INPUT(400), UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), RAG_NOT_READY(503), CHAT_TIMEOUT(504), STREAM_INTERRUPTED(502). 전송 시작 후 오류는 error 이벤트다. 입력과 답변을 자동 재전송하지 않는다.
+         */
+        post: operations["streamNutritionChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/coaching-plan/me/recalc-choice": {
         parameters: {
             query?: never;
@@ -311,7 +455,7 @@ export interface paths {
         put?: never;
         /**
          * 목표 칼로리 다시 계산 선택
-         * @description 프로필을 고친 뒤 홈 안내에서 고른 결과를 보낸다. recalculate=true면 지금 프로필과 최신 체중으로 목표 칼로리를 다시 계산해 오늘부터 적용한다(오늘 하루 목표도 바뀐다). 안내가 없어도 언제든 다시 계산한다. false면 목표는 그대로 두고 안내만 닫는다. 어느 쪽이든 recalcPending은 false가 되고, 결과는 계획과 오늘 요약을 다시 조회해 본다. data는 null이다. 오류: INVALID_INPUT(400) recalculate가 없거나 true·false로 읽을 수 없음, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음
+         * @description 프로필을 고친 뒤 홈 안내에서 고른 결과를 보낸다. recalculate=true면 지금 프로필과 최신 체중으로 목표 칼로리를 다시 계산해 오늘부터 적용한다(오늘 하루 목표도 바뀐다). 안내가 없어도 언제든 다시 계산한다. false면 목표는 그대로 두고 안내만 닫는다. 어느 쪽이든 recalcPending은 false가 되고, 결과는 계획과 오늘 요약을 다시 조회해 본다. 계산은 주간 재조정과 같은 방법이고, 기록이 부족하면 기본 공식으로 계산한다. 회원이 직접 고친 목표도 새로 계산한 목표로 바뀐다. data는 null이다. 오류: INVALID_INPUT(400) recalculate가 없거나 true·false로 읽을 수 없음, COACHING_RECALC_UNAVAILABLE(503) 계산 서버 실패(목표와 recalcPending 그대로, 다시 보내면 된다), CONFLICT(409) 계산하는 사이 계획이 바뀜(계획을 다시 조회한다), MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음
          */
         post: operations["chooseCoachingPlanRecalc"];
         delete?: never;
@@ -414,6 +558,26 @@ export interface paths {
          * @description 소셜 심사 지연에 대비한 개발용 로그인. 설정을 켠 환경에서만 존재하며, 운영에서는 인공 트래픽용으로 켠다. 오류: INVALID_INPUT 400
          */
         post: operations["loginWithDevEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/model-versions/{version}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 모델 버전 Production 승격·되돌리기
+         * @description Staging 버전(승격)이나 Archived 버전(되돌리기)을 Production으로 올리고, 지금 Production인 버전을 Archived로 보관한다. 승인자(approved_by=member:회원 ID), 승인 시각, 이전 Production을 버전 태그로 남긴다. 인식 서버는 다시 시작해야 새 버전을 쓴다. 다시 보내면 대상이 이미 Production이라 409다. 오류: INVALID_INPUT(400) 버전이 1 미만이거나 정수가 아님, expectedProductionVersion 형식 오류, NOT_FOUND(404) 없는 버전, ADMIN_MODEL_VERSION_NOT_PROMOTABLE(409) Staging·Archived가 아니거나 READY가 아님, ADMIN_MODEL_PRODUCTION_CHANGED(409) 지금 Production이 expectedProductionVersion과 다름, ADMIN_MODEL_REGISTRY_UNAVAILABLE(503) 레지스트리에 닿지 못함, FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정
+         */
+        post: operations["promoteModelVersion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -601,7 +765,7 @@ export interface paths {
         };
         /**
          * 주간 운동 목표 판정 이력
-         * @description 한국 시간 최근 30일 전부터 오늘까지와 겹치는 주의 확정 판정과 최초 목표 도달 운동 날짜를 돌려준다. achievedOn은 저장 목표에 인정 운동 누계가 처음 도달한 종료 날짜이며 판정 처리일이 아니다. 근거가 없거나 미판정이면 null이다. 목표·현재 진행은 조회하지 않는다. 이력 원천 조회 실패는 공통 오류로 전파하며 기존 목표 조회에 영향을 주지 않는다. 오류: MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
+         * @description 한국 시간 최근 30일 전부터 오늘까지와 겹치는 주의 확정 판정과 최초 목표 도달 운동 날짜를 돌려준다. targetCount는 저장된 판정에 적용된 목표 횟수이며 미판정이면 null이다. achievedOn은 저장 목표에 인정 운동 누계가 처음 도달한 종료 날짜이며 판정 처리일이 아니다. 근거가 없거나 미판정이면 null이다. 목표·현재 진행은 조회하지 않는다. 이력 원천 조회 실패는 공통 오류로 전파하며 기존 목표 조회에 영향을 주지 않는다. 오류: MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
          */
         get: operations["getWeeklyWorkoutHistory"];
         put?: never;
@@ -672,6 +836,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/routine-recommendations/ai/{recommendationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI 루틴 추천 다시 보기
+         * @description 만든 추천을 다시 본다. 설명(comment)은 저장하지 않아 null이다. 횟수를 쓰지 않는다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_AI_RECOMMENDATION_NOT_FOUND(404) 없거나 다른 회원의 추천.
+         */
+        get: operations["getAiRoutineRecommendation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 종목별 현재 PR
+         * @description 본인의 그 종목 현재 PR을 반복 횟수 오름차순으로 돌려준다. 같은 반복 횟수에서 가장 무거운 기록 하나가 그 횟수의 현재 PR이고, 기준선으로 보관한 첫 기록도 가장 무거우면 함께 보여 준다. 종목 이름은 운동 카탈로그에서 읽는다. 아직 그 종목으로 세운 기록이 없으면 빈 배열로 200이다. 오류: INVALID_INPUT(400) exerciseId 누락·0 이하·형식 오류, 카탈로그에 없는 종목, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).
+         */
+        get: operations["getPersonalRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 알림함 목록
+         * @description 내게 보낸 알림을 보낸 시각 최신순으로 돌려준다. 같은 알림을 다시 보내면 한 건으로 남고 맨 위로 올라와 안 읽음이 된다. 오류: INVALID_INPUT 400(page가 0-10000 밖, size가 1-100 밖), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원), UNAUTHORIZED 401, MEMBER_WITHDRAWN 401(탈퇴한 회원)
+         */
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/me/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 안 읽은 알림 수
+         * @description 홈 종 아이콘의 점에 쓴다. 오류: MEMBER_NOT_ONBOARDED 403(온보딩 전 회원), UNAUTHORIZED 401, MEMBER_WITHDRAWN 401(탈퇴한 회원)
+         */
+        get: operations["unreadCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/last-meal-recommendations/{date}": {
         parameters: {
             query?: never;
@@ -701,7 +945,7 @@ export interface paths {
         };
         /**
          * 내 성장 결과 조회
-         * @description 꾸기를 받았는지, 식단·운동 스트릭, 이번 주(한국 시간 월요일부터 오늘까지) 하루 판정 결과를 돌려준다. today와 저장된 뱃지 정의·획득 시각(+09:00), 최근 최대 31일의 식단·주간 판정 path를 함께 반환한다. 판정 없음과 미달성은 구분하며 조회가 지급·판정을 만들지 않는다. 운동 날짜는 Workout, 목표 도달 날짜는 Coaching 조회를 사용한다. 꾸기를 받기 전이면 started=false와 0을 돌려준다. 오류: UNAUTHORIZED 401(토큰 없음·무효), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원)
+         * @description 꾸기를 받았는지, 식단·운동 스트릭, 이번 주(한국 시간 월요일부터 오늘까지) 하루 판정 결과를 돌려준다. today와 저장된 뱃지 정의·획득 시각(+09:00), 최근 최대 31일의 식단·주간 판정 path를 함께 반환한다. 판정 없음과 미달성은 구분한다. 스트릭 판정은 조회가 만들지 않는다. 다만 첫 기록 뱃지는 이 조회에서 지급한다(S15P31E101-454). 운동 날짜는 Workout, 목표 도달 날짜는 Coaching 조회를 사용한다. 꾸기를 받기 전이면 started=false와 0을 돌려준다. 오류: UNAUTHORIZED 401(토큰 없음·무효), MEMBER_NOT_ONBOARDED 403(온보딩 전 회원)
          */
         get: operations["me"];
         put?: never;
@@ -721,7 +965,7 @@ export interface paths {
         };
         /**
          * 음식 검색
-         * @description 이름에 검색어가 들어 있는 음식 목록을 이름순으로 페이지 조회한다. 한 페이지는 최대 20개이며 결과가 없으면 빈 배열이다. 오류: INVALID_INPUT(400) keyword가 없거나 공백뿐이거나 50자 초과, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
+         * @description 이름이나 업체명에 검색어가 들어 있는 음식 목록을 공백과 대소문자를 무시하고 찾는다. 이름의 정확 일치, 앞부분 일치, 부분 일치, 업체명만 일치 순으로 페이지 조회한다. 한 페이지는 최대 20개이며 결과가 없으면 빈 배열이다. 오류: INVALID_INPUT(400) keyword가 없거나 공백뿐이거나 50자 초과, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
          */
         get: operations["searchFoods"];
         put?: never;
@@ -821,9 +1065,29 @@ export interface paths {
         };
         /**
          * 지금 코칭 계획
-         * @description 지금 적용 중인 목표 칼로리와 영양 비율, 재계산 대기 여부를 돌려준다. 홈은 recalcPending이 true면 다시 계산할지 묻는 안내를 띄운다. 계획이 아직 없으면 지금 프로필로 만들어 돌려준다. 오류: MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음
+         * @description 지금 적용 중인 목표 칼로리와 영양 비율, 재계산 대기 여부, 추천값과 직접 수정 범위, 조정 근거를 돌려준다. 홈은 recalcPending이 true면 다시 계산할지 묻는 안내를 띄운다. 계획이 아직 없으면 지금 프로필로 만들어 돌려준다. 오류: MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음
          */
         get: operations["getCoachingPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/model-versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 모델 버전 목록
+         * @description 사진 인식 모델의 레지스트리 버전을 높은 버전부터 돌려준다. 버전마다 stage, 등록 시각, 근거 태그가 있다. 인식 서버가 지금 쓰는 모델도 함께 돌려주며, 인식 서버에 닿지 못하면 serving이 null이다. 오류: ADMIN_MODEL_REGISTRY_UNAVAILABLE(503) 레지스트리에 닿지 못함, FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정
+         */
+        get: operations["listModelVersions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1207,6 +1471,123 @@ export interface components {
             data?: unknown;
             error?: components["schemas"]["ErrorDetail"];
         };
+        TargetChangeRequest: {
+            /**
+             * Format: int32
+             * @description 회원이 정한 목표 칼로리(kcal, 정수). 계획 조회의 manualRange 안이어야 한다. 새 값은 내일 하루 목표부터 적용된다
+             * @example 1700
+             */
+            targetKcal: number;
+        };
+        ApiResponseCoachingPlanResponse: {
+            success?: boolean;
+            data?: components["schemas"]["CoachingPlanResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        BasisResponse: {
+            /**
+             * Format: int32
+             * @description 지난 14일 중 식사를 기록한 날의 평균 섭취(kcal). 첫 목표는 없다
+             * @example 1950
+             */
+            avgIntakeKcal?: number | null;
+            /**
+             * Format: int32
+             * @description 지난 14일 중 식사를 기록한 날 수. 첫 목표는 없다
+             * @example 12
+             */
+            loggedDays?: number | null;
+            /**
+             * Format: int32
+             * @description 지난 14일의 체중 기록 수. 첫 목표는 없다
+             * @example 7
+             */
+            weighIns?: number | null;
+            /**
+             * Format: double
+             * @description 체중 변화 속도(kg/주). 첫 목표이거나 계산하지 못했으면 없다
+             * @example -0.1
+             */
+            weightKgPerWeek?: number | null;
+            /**
+             * Format: double
+             * @description 추정 소모 칼로리(kcal/일)
+             * @example 2100
+             */
+            estimatedTdeeKcal?: number;
+            /**
+             * @description 목표를 바꾸지 않은 이유. NOT_ENOUGH_RECORDS 기록 부족, IMPLAUSIBLE_RECORDS 기록 이상. 조정했으면 없다
+             * @example NOT_ENOUGH_RECORDS
+             * @enum {string|null}
+             */
+            holdReason?: "NOT_ENOUGH_RECORDS" | "IMPLAUSIBLE_RECORDS" | null;
+            /**
+             * @description BMI 경계 때문에 유지 속도로 계산했다. 폰은 건강 목표를 바꿀지 묻는다
+             * @example false
+             */
+            goalCheckNeeded?: boolean;
+        };
+        CoachingPlanResponse: {
+            /**
+             * @description 지금 계획의 목표 칼로리(kcal). 소수 첫째 자리까지
+             * @example 1498
+             */
+            targetKcal: number;
+            /**
+             * @description 탄수화물 비율(%). 세 비율의 합은 100
+             * @example 40
+             */
+            carbRatio: number;
+            /**
+             * @description 단백질 비율(%)
+             * @example 35
+             */
+            proteinRatio: number;
+            /**
+             * @description 지방 비율(%)
+             * @example 25
+             */
+            fatRatio: number;
+            /**
+             * Format: date
+             * @description 이 계획이 적용되기 시작한 날(한국 시간)
+             * @example 2026-10-28
+             */
+            startedOn: string;
+            /**
+             * @description 프로필(건강 목표·신체 정보)이 바뀌어 목표 칼로리를 다시 계산할지 묻는 중인가. true면 홈은 안내를 띄우고, 회원의 선택을 POST /api/v1/coaching-plan/me/recalc-choice로 보낸다
+             * @example false
+             */
+            recalcPending: boolean;
+            /**
+             * @description 추천 목표 칼로리(kcal). 회원이 직접 고친 계획이면 회원 값과 다를 수 있다. 직접 수정 범위의 기준이다
+             * @example 1600
+             */
+            recommendedKcal?: number | null;
+            /**
+             * @description 회원이 직접 정한 목표인가. true면 주간 재조정이 목표를 바꾸지 않고 추천값과 근거만 새로 남긴다
+             * @example false
+             */
+            manualTarget?: boolean | null;
+            /** @description 회원이 목표를 직접 고칠 수 있는 범위. PUT /api/v1/coaching-plan/me/target이 이 범위로 검사한다 */
+            manualRange?: components["schemas"]["ManualRangeResponse"] | null;
+            /** @description 조정 근거. 홈에서 목표 숫자를 누르면 보인다. 근거를 남기기 전에 만든 옛 계획이면 없다 */
+            basis?: components["schemas"]["BasisResponse"] | null;
+        };
+        ManualRangeResponse: {
+            /**
+             * Format: int32
+             * @description 저장할 수 있는 가장 작은 목표(kcal)
+             * @example 1280
+             */
+            minKcal?: number;
+            /**
+             * Format: int32
+             * @description 저장할 수 있는 가장 큰 목표(kcal)
+             * @example 1920
+             */
+            maxKcal?: number;
+        };
         WorkoutSessionExerciseRequest: {
             /**
              * Format: int32
@@ -1328,6 +1709,44 @@ export interface components {
             data?: components["schemas"]["WorkoutSessionUploadResponse"];
             error?: components["schemas"]["ErrorDetail"];
         };
+        NewBadgeResponse: {
+            /** @description 뱃지 식별 코드 */
+            code: string;
+            /** @description 화면에 쓰는 표시명 */
+            name: string;
+            /** @description 뱃지를 받은 조건 설명 */
+            description: string;
+            /** @description 분류. DIET 또는 WORKOUT */
+            category: string;
+            /** @description 지급 조건의 종류. 저장 응답에 담기는 것은 항상 FIRST_RECORD다 */
+            conditionKind: string;
+            /**
+             * Format: int32
+             * @description 조건의 기준 값. 첫 기록 뱃지는 1이다
+             */
+            threshold: number;
+            /**
+             * Format: date-time
+             * @description 이번 저장으로 지급한 시각(+09:00). 방금 받은 뱃지만 담으므로 항상 값이 있다
+             */
+            earnedAt: string;
+        };
+        NewRecordResponse: {
+            /**
+             * Format: int64
+             * @description 종목 ID
+             */
+            exerciseId: number;
+            /** @description 수행 당시 종목 이름 */
+            exerciseName: string;
+            /**
+             * Format: int32
+             * @description 실제 반복 횟수
+             */
+            reps: number;
+            /** @description 입력한 실제 무게(kg) */
+            weightKg: number;
+        };
         WorkoutSessionUploadResponse: {
             /**
              * Format: int64
@@ -1339,6 +1758,15 @@ export interface components {
              * @description 요청의 세션 ID
              */
             clientUuid: string;
+            /**
+             * Format: int64
+             * @description 총 볼륨(kg). 무게와 횟수로 기록한 종목의 완료 세트만 센 값이다. 실제 무게와 횟수의 곱을 합산한 뒤 소수 첫째 자리에서 반올림한다
+             */
+            totalVolumeKg: number;
+            /** @description 이번 저장에서 세운 PR. 기준선과 재전송은 빈 목록 */
+            newRecords: components["schemas"]["NewRecordResponse"][];
+            /** @description 이번 저장으로 새로 받은 뱃지. PR인 newRecords와 다른 칸이다. 받은 것이 없거나 재전송이면 빈 목록 */
+            newBadges: components["schemas"]["NewBadgeResponse"][];
         };
         WorkoutScheduleCreateRequest: {
             /**
@@ -1414,6 +1842,110 @@ export interface components {
         RoutineListResponse: {
             /** @description 루틴 구성 목록. 루틴 ID 오름차순. 목록 조회는 본인의 전체 루틴이고 추천 루틴 저장은 이번에 만든 루틴만이다. 비어 있으면 빈 배열 */
             items: components["schemas"]["RoutineResponse"][];
+        };
+        AiRoutineRecommendationRequest: {
+            /**
+             * Format: int32
+             * @description 주당 운동 횟수. 1-7
+             */
+            timesPerWeek: number;
+            /**
+             * @description 운동 방식. ANY는 상관없음
+             * @enum {string}
+             */
+            style: "FULL_BODY" | "SPLIT" | "ANY";
+            /**
+             * @description 목표. CUSTOM이면 goalNote가 있다
+             * @enum {string}
+             */
+            goal: "STRENGTH" | "WEIGHT_LOSS" | "ENDURANCE" | "HEALTH" | "CUSTOM";
+            /** @description 목표 직접 입력. 30자. goal이 CUSTOM일 때만 공백이 아닌 값을 보낸다 */
+            goalNote?: string | null;
+            /** @description 집중할 부위. 없으면 빈 배열이나 생략. 같은 부위를 두 번 보내지 않는다 */
+            focusBodyParts?: ("LOWER_BODY" | "BACK" | "CHEST" | "SHOULDER" | "ARM" | "CORE" | "CARDIO")[] | null;
+            /** @description 빼고 싶은 부위. 집중할 부위와 겹치지 않는다 */
+            excludedBodyParts?: ("LOWER_BODY" | "BACK" | "CHEST" | "SHOULDER" | "ARM" | "CORE" | "CARDIO")[] | null;
+            /** @description 통증이나 불편한 곳. CUSTOM이면 discomfortNote가 있다 */
+            discomfortAreas?: ("NECK" | "SHOULDER" | "ELBOW" | "WRIST" | "LOWER_BACK" | "KNEE" | "ANKLE" | "CUSTOM")[] | null;
+            /** @description 불편한 곳 직접 입력. 30자. discomfortAreas에 CUSTOM이 있을 때만 공백이 아닌 값을 보낸다 */
+            discomfortNote?: string | null;
+            /**
+             * @description 한 번의 운동 시간
+             * @enum {string}
+             */
+            sessionLength: "UP_TO_30" | "FROM_30_TO_45" | "FROM_45_TO_60" | "OVER_60";
+            /**
+             * @description 운동 경력
+             * @enum {string}
+             */
+            experience: "NONE" | "UNDER_6_MONTHS" | "FROM_6_MONTHS_TO_2_YEARS" | "OVER_2_YEARS";
+            /** @description 자유 입력. 200자 */
+            freeText?: string | null;
+            /** @description 현재 체중(kg). 20-300. 앱이 최근 체중을 넣고, 없으면 생략해 프로필의 시작 체중을 쓴다 */
+            weightKg?: number | null;
+        };
+        AiRoutineRecommendationResponse: {
+            /**
+             * Format: int64
+             * @description 추천 ID. 다시 보기와 저장 경로에 쓴다
+             */
+            recommendationId: number;
+            /** @description 참이면 결과 위에 의료진의 지시를 먼저 따르라는 고정 안내를 띄운다 */
+            needsMedicalNotice: boolean;
+            /** @description AI 설명 한두 문장. 추천 받기 응답에만 있고 다시 보기에서는 null이다. 저장하지 않는다 */
+            comment: string | null;
+            /**
+             * Format: int32
+             * @description 이번 주에 남은 AI 추천 횟수
+             */
+            remainingCount: number;
+            /** @description 추천 루틴. 키는 AI_1, AI_2…이고 저장 요청에 그대로 보낸다. 꺼진 운동의 자리와 빈 루틴은 빠진다 */
+            routines: components["schemas"]["RecommendedRoutineResponse"][];
+        };
+        ApiResponseAiRoutineRecommendationResponse: {
+            success?: boolean;
+            data?: components["schemas"]["AiRoutineRecommendationResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        RecommendedExerciseResponse: {
+            /**
+             * Format: int32
+             * @description 루틴 안의 자리 번호. 1부터. 빠진 자리가 있으면 연속하지 않는다
+             */
+            slot: number;
+            /**
+             * Format: int64
+             * @description 카탈로그 종목 ID
+             */
+            exerciseId: number;
+            /** @description 한국어 이름 */
+            nameKo: string;
+            /**
+             * @description 부위. CARDIO 자리는 유산소 운동으로만 바꿀 수 있다
+             * @enum {string}
+             */
+            bodyPart: "LOWER_BODY" | "BACK" | "CHEST" | "SHOULDER" | "ARM" | "CORE" | "CARDIO";
+            /**
+             * @description 기록 방식
+             * @enum {string}
+             */
+            recordType: "WEIGHT_REPS" | "REPS" | "DURATION";
+        };
+        RecommendedRoutineResponse: {
+            /**
+             * @description 추천 루틴 키. 저장 요청에 그대로 보낸다. 값이 늘 수 있으니 열거형으로 다루지 않는다
+             * @example FULL_A
+             */
+            key: string;
+            /** @description 루틴 이름 */
+            name: string;
+            /**
+             * Format: int32
+             * @description 주당 권장 횟수
+             */
+            timesPerWeek: number;
+            /** @description 종목. 세트·횟수·휴식은 주지 않는다. 꺼진 운동의 자리는 빠진다 */
+            exercises: components["schemas"]["RecommendedExerciseResponse"][];
         };
         OnboardingRequest: {
             /**
@@ -1639,6 +2171,8 @@ export interface components {
             totalNutrition: components["schemas"]["MealNutritionResponse"];
             /** @description 사진과 원본 인식. 사진으로 기록하지 않은 식사면 null이다. 응답에는 늘 들어 있지만, 생성 타입이 null을 받도록 필수로 표시하지 않는다(springdoc이 참조 스키마의 nullable을 표현하지 못한다) */
             photo?: components["schemas"]["MealPhotoResponse"];
+            /** @description 이번 저장으로 새로 받은 뱃지. 받은 것이 없거나 재전송이면 빈 목록이다. 칸의 모양은 성장 요약의 뱃지와 같다 */
+            newBadges: components["schemas"]["NewBadgeResponse"][];
         };
         NutritionResponse: {
             /**
@@ -1691,6 +2225,122 @@ export interface components {
             /** @description 100그램당 영양. 회원이 양을 바꾸면 이 값으로 다시 계산해 보인다. 목록에 없는 음식은 모두 0 */
             nutritionPer100g: components["schemas"]["FoodNutritionResponse"];
         };
+        ApiResponseLastMealRecommendationResponse: {
+            success?: boolean;
+            data?: components["schemas"]["LastMealRecommendationResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        LastMealBasis: {
+            /** @description 기준 kcal */
+            targetKcal: number;
+            /**
+             * Format: int32
+             * @description 판단 당시 섭취 kcal
+             */
+            intakeKcal: number;
+            /** @description 판단 당시 부족한 영양소 */
+            deficientNutrients: ("CARBOHYDRATE" | "PROTEIN" | "FAT")[];
+        };
+        LastMealFood: {
+            /**
+             * Format: int64
+             * @description 음식 ID
+             */
+            foodId: number;
+            /** @description 저장된 음식 이름 */
+            foodName: string;
+            /**
+             * Format: int32
+             * @description 권장 양(g)
+             */
+            grams: number;
+            /**
+             * Format: int32
+             * @description 명확한 개수. 해당 없으면 null
+             */
+            count: number | null;
+            /** @description 권장 양의 영양 */
+            nutrition: components["schemas"]["NutritionResponse"];
+            /** @description 저장된 100g당 영양 */
+            nutritionPer100g: components["schemas"]["FoodNutritionResponse"];
+        };
+        LastMealPage: {
+            /** @description 장에 저장한 첫 음식과 영양. foods로 대체 예정 */
+            food: components["schemas"]["LastMealFood"];
+            /** @description 이 장의 추천 이유 */
+            reason: string;
+            /** @description 이 장의 판단 근거 */
+            basis: components["schemas"]["LastMealBasis"];
+            /**
+             * Format: date-time
+             * @description 장을 만든 한국 시각. 배치 장은 추천 행 생성 시각
+             */
+            createdAt: string;
+            /** @description 장에 저장한 음식 목록 */
+            foods: components["schemas"]["LastMealFood"][];
+            /** @description 가벼운 저녁 여부 */
+            lightDinner: boolean;
+            /** @description 목표 90%까지 모자라는 영양소 */
+            shortfalls: components["schemas"]["LastMealShortfall"][];
+            /** @description 미달 추천 여부 */
+            insufficient: boolean;
+        };
+        LastMealRecommendationResponse: {
+            /**
+             * @description 공개 추천 상태
+             * @enum {string}
+             */
+            status: "NOT_READY" | "RECOMMENDED" | "GOAL_MET" | "UNAVAILABLE";
+            /** @description 기준 시각 이후 식사가 있으면 true */
+            hidden: boolean;
+            /** @description 추천 첫 음식. foods로 대체 예정. 음식이 없으면 null */
+            food: components["schemas"]["LastMealFood"] | null;
+            /** @description 추천 이유. 음식이 없으면 null */
+            reason: string | null;
+            /** @description 저장된 판단 근거. 행이 없으면 null */
+            basis: components["schemas"]["LastMealBasis"] | null;
+            /**
+             * Format: date-time
+             * @description 조회 기준 한국 시각
+             */
+            asOf: string;
+            /** @description 생성 순서의 추천 장 */
+            pages: components["schemas"]["LastMealPage"][];
+            /**
+             * Format: int32
+             * @description 남은 다시 추천 횟수
+             */
+            refreshRemaining: number;
+            /** @description 만료되지 않은 다시 추천 진행 여부 */
+            refreshing: boolean;
+            /**
+             * @description 마지막 다시 추천 결과. 만료는 AI_FAILED
+             * @enum {string|null}
+             */
+            lastRefreshResult: "SUGGESTED" | "GOAL_MET" | "OVER_LIMIT" | "NO_CANDIDATE" | "AI_FAILED" | null;
+            /**
+             * @description 조회 시점 막힌 이유. 행이 없으면 null
+             * @enum {string|null}
+             */
+            refreshBlockedReason: "NOT_TODAY" | "NO_REMAINING" | "GOAL_MET" | "OVER_LIMIT" | null;
+            /** @description 추천 음식 목록 */
+            foods: components["schemas"]["LastMealFood"][];
+            /** @description 가벼운 저녁 여부 */
+            lightDinner: boolean;
+            /** @description 목표 90%까지 모자라는 영양소 */
+            shortfalls: components["schemas"]["LastMealShortfall"][];
+            /** @description 미달 추천 여부. 기준을 맞추는 구성이 없어 가장 가까운 구성을 추천했으면 true다. 열량만 모자라면 shortfalls는 비어 있다 */
+            insufficient: boolean;
+        };
+        LastMealShortfall: {
+            /**
+             * @description 미달 영양소
+             * @enum {string}
+             */
+            nutrient: "CARBOHYDRATE" | "PROTEIN" | "FAT";
+            /** @description 목표 90%까지 모자라는 g */
+            grams: number;
+        };
         ApiResponseMealPhotoRecognitionResponse: {
             success?: boolean;
             data?: components["schemas"]["MealPhotoRecognitionResponse"];
@@ -1715,6 +2365,44 @@ export interface components {
              * @example https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/meal-photos/2026/10/0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90.jpeg?X-Amz-Expires=600&X-Amz-Signature=...
              */
             photoUrl: string | null;
+        };
+        NutritionChatRequest: {
+            /** @description 영양 질문. 양 끝 공백 제거 후 1~1000 Unicode 문자 */
+            question: string;
+        };
+        NutritionChatCitation: {
+            evidenceId: string;
+            documentId: string;
+            version: string;
+            title: string;
+            sourceUrl: string;
+            quote: string;
+        };
+        /** @description SSE data. claim: seq/text/citations; done: status/claimCount/clarification/pipelineVersion; error: code/message/lastSeq. 이벤트별 나머지 필드는 생략된다. */
+        NutritionChatEvent: {
+            messageId: string;
+            /**
+             * Format: int32
+             * @description claim 순번, 1부터 연속
+             */
+            seq?: number | null;
+            text?: string | null;
+            citations?: components["schemas"]["NutritionChatCitation"][] | null;
+            /** @enum {string|null} */
+            status?: "answered" | "insufficient_evidence" | "out_of_scope" | null;
+            /** Format: int32 */
+            claimCount?: number | null;
+            clarification?: string | null;
+            pipelineVersion?: string | null;
+            code?: string | null;
+            message?: string | null;
+            /** Format: int32 */
+            lastSeq?: number | null;
+        };
+        ApiResponse: {
+            success?: boolean;
+            data?: unknown;
+            error?: components["schemas"]["ErrorDetail"];
         };
         RecalcChoiceRequest: {
             /**
@@ -1782,6 +2470,60 @@ export interface components {
              * @description 개발용 계정 이메일
              */
             email: string;
+        };
+        ModelPromoteRequest: {
+            /**
+             * @description 화면에서 본 Production 버전. 없었으면 null. 서버의 지금 Production과 다르면 ADMIN_MODEL_PRODUCTION_CHANGED(409)
+             * @example 1
+             */
+            expectedProductionVersion?: string | null;
+        };
+        ApiResponseModelVersionResponse: {
+            success?: boolean;
+            data?: components["schemas"]["ModelVersionResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        ModelVersionResponse: {
+            /**
+             * @description 버전 번호. 1부터 오르는 정수의 문자열
+             * @example 2
+             */
+            version: string;
+            /**
+             * @description stage. STAGING은 교체 후보, PRODUCTION은 승인한 버전, ARCHIVED는 보관한 예전 버전, NONE은 후보가 아닌 버전
+             * @enum {string}
+             */
+            stage: "NONE" | "STAGING" | "PRODUCTION" | "ARCHIVED";
+            /**
+             * @description 레지스트리의 준비 상태. READY여야 승격할 수 있다
+             * @example READY
+             * @enum {string}
+             */
+            status: "PENDING_REGISTRATION" | "FAILED_REGISTRATION" | "READY";
+            /**
+             * Format: date-time
+             * @description 등록 시각(한국 시간, +09:00). 레지스트리에 없으면 null
+             * @example 2026-11-10T21:04:11+09:00
+             */
+            createdAt: string | null;
+            /**
+             * Format: date-time
+             * @description 마지막으로 바뀐 시각(한국 시간, +09:00). 레지스트리에 없으면 null
+             * @example 2026-11-12T10:15:00+09:00
+             */
+            lastUpdatedAt: string | null;
+            /** @description 이 버전을 만든 MLflow run ID. 없으면 null */
+            runId: string | null;
+            /** @description 버전 설명. 없으면 null */
+            description: string | null;
+            /** @description 근거 태그. 키 순서다. 품질 게이트(gate_passed·gate_reason), 등록자(registered_by), 승인 기록(approved_by·approved_at·approved_via·previous_production) 등이다 */
+            tags: components["schemas"]["ModelVersionTagResponse"][];
+        };
+        ModelVersionTagResponse: {
+            /** @description 태그 키 */
+            key: string;
+            /** @description 태그 값 */
+            value: string;
         };
         CorrectionReviewRequest: {
             /**
@@ -1951,6 +2693,22 @@ export interface components {
             data?: components["schemas"]["WorkoutRecordListResponse"];
             error?: components["schemas"]["ErrorDetail"];
         };
+        NewRecordExerciseResponse: {
+            /**
+             * Format: int64
+             * @description 종목 ID
+             */
+            exerciseId: number;
+            /** @description 수행 당시 종목 이름 */
+            exerciseName: string;
+            /**
+             * Format: int32
+             * @description 그 PR의 반복 횟수
+             */
+            reps: number;
+            /** @description 그 PR의 무게(kg) */
+            weightKg: number;
+        };
         WorkoutRecordListResponse: {
             /** @description 기간 안의 본인 완료 기록 전체. 종료 시각·세션 ID 오름차순. 비어 있으면 빈 배열 */
             items: components["schemas"]["WorkoutRecordSummaryResponse"][];
@@ -1988,6 +2746,13 @@ export interface components {
              * @description 운동 종료 시각(+09:00). 이 시각의 한국 날짜가 기록의 귀속일이다
              */
             endedAt: string;
+            /**
+             * Format: int32
+             * @description 수행 종목 수. 종료 당시 구성에서 완료 세트가 하나 이상인 서로 다른 종목 수다. 전부 건너뛴 종목과 시작 구성은 세지 않는다
+             */
+            exerciseCount: number;
+            /** @description 이 기록에서 새로 세운 PR을 종목마다 한 줄로 묶은 것. 종목 순번 순서다. 기준선으로 보관한 첫 기록은 PR이 아니라 넣지 않는다(Q-GROWTH-07). 없으면 빈 배열 */
+            newRecordExercises: components["schemas"]["NewRecordExerciseResponse"][];
         };
         ApiResponseWorkoutRecordDetailResponse: {
             success?: boolean;
@@ -2036,6 +2801,11 @@ export interface components {
             startExercises: components["schemas"]["WorkoutRecordExerciseResponse"][];
             /** @description 종료 당시 구성(추가·건너뜀·실제값 포함). 순번 오름차순 */
             performedExercises: components["schemas"]["WorkoutRecordExerciseResponse"][];
+            /**
+             * Format: int64
+             * @description 총 볼륨(kg). 무게와 횟수로 기록한 종목의 완료 세트만 센 값이다. 실제 무게와 횟수의 곱을 합산한 뒤 소수 첫째 자리에서 반올림한다
+             */
+            totalVolumeKg: number;
         };
         WorkoutRecordExerciseResponse: {
             /**
@@ -2202,6 +2972,11 @@ export interface components {
              * @description 저장 목표에 인정 운동의 날짜순 누계가 처음 도달한 한국 종료 날짜. 확정 달성이 아니거나 근거가 부족하면 null. 판정 처리일·업로드일·복구일로 추측하지 않는다. 표시 범위 밖이어도 해당 주 안이면 반환한다
              */
             achievedOn: string | null;
+            /**
+             * Format: int32
+             * @description 저장된 판정에 적용된 목표 횟수(1~7). 판정이 없으면 null. 지금 설정한 목표로 다시 계산하지 않는다. 판정 때 센 인정 횟수는 화면에 쓰지 않는 값이라 내보내지 않는다(S15P31E101-279)
+             */
+            targetCount: number | null;
         };
         WeeklyWorkoutHistoryResponse: {
             /**
@@ -2364,46 +3139,6 @@ export interface components {
             data?: components["schemas"]["RoutineRecommendationResponse"];
             error?: components["schemas"]["ErrorDetail"];
         };
-        RecommendedExerciseResponse: {
-            /**
-             * Format: int32
-             * @description 루틴 안의 자리 번호. 1부터. 빠진 자리가 있으면 연속하지 않는다
-             */
-            slot: number;
-            /**
-             * Format: int64
-             * @description 카탈로그 종목 ID
-             */
-            exerciseId: number;
-            /** @description 한국어 이름 */
-            nameKo: string;
-            /**
-             * @description 부위. CARDIO 자리는 유산소 운동으로만 바꿀 수 있다
-             * @enum {string}
-             */
-            bodyPart: "LOWER_BODY" | "BACK" | "CHEST" | "SHOULDER" | "ARM" | "CORE" | "CARDIO";
-            /**
-             * @description 기록 방식
-             * @enum {string}
-             */
-            recordType: "WEIGHT_REPS" | "REPS" | "DURATION";
-        };
-        RecommendedRoutineResponse: {
-            /**
-             * @description 추천 루틴 키. 저장 요청에 그대로 보낸다. 값이 늘 수 있으니 열거형으로 다루지 않는다
-             * @example FULL_A
-             */
-            key: string;
-            /** @description 루틴 이름 */
-            name: string;
-            /**
-             * Format: int32
-             * @description 주당 권장 횟수
-             */
-            timesPerWeek: number;
-            /** @description 종목. 세트·횟수·휴식은 주지 않는다. 꺼진 운동의 자리는 빠진다 */
-            exercises: components["schemas"]["RecommendedExerciseResponse"][];
-        };
         RoutineRecommendationResponse: {
             /**
              * @description 적용한 운동 방식. 분할 1·2회는 묶음이 전신과 같아 FULL_BODY다
@@ -2417,6 +3152,162 @@ export interface components {
             healthGoal: "LOSE" | "MAINTAIN" | "GAIN";
             /** @description 추천 루틴. 한 주에 나눠 한다 */
             routines: components["schemas"]["RecommendedRoutineResponse"][];
+        };
+        AiRoutineRecommendationUsageResponse: {
+            /**
+             * Format: int32
+             * @description 이번 주에 받은 횟수
+             */
+            usedCount: number;
+            /**
+             * Format: int32
+             * @description 이번 주에 남은 횟수. 0이면 버튼을 막는다
+             */
+            remainingCount: number;
+            /**
+             * Format: date-time
+             * @description 횟수가 다시 채워지는 시각. 다음 월요일 0시(+09:00)
+             */
+            resetsAt: string;
+            /** @description 이번 주에 받은 추천. 받은 순서다. 응답을 못 받은 추천은 마지막 항목을 다시 보기로 연다 */
+            recommendations: components["schemas"]["AiRoutineRecommendationUsedItem"][];
+        };
+        AiRoutineRecommendationUsedItem: {
+            /**
+             * Format: int64
+             * @description 추천 ID
+             */
+            recommendationId: number;
+            /**
+             * Format: date-time
+             * @description 받은 시각(+09:00)
+             */
+            createdAt: string;
+        };
+        ApiResponseAiRoutineRecommendationUsageResponse: {
+            success?: boolean;
+            data?: components["schemas"]["AiRoutineRecommendationUsageResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        ApiResponsePersonalRecordListResponse: {
+            success?: boolean;
+            data?: components["schemas"]["PersonalRecordListResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        PersonalRecordListResponse: {
+            /**
+             * Format: int64
+             * @description 조회한 종목 ID
+             */
+            exerciseId: number;
+            /** @description 운동 카탈로그의 한국어 이름 */
+            exerciseName: string;
+            /** @description 반복 횟수 오름차순의 현재 PR. 기록이 없으면 빈 배열 */
+            records: components["schemas"]["PersonalRecordResponse"][];
+        };
+        PersonalRecordResponse: {
+            /**
+             * Format: int32
+             * @description 반복 횟수
+             */
+            reps: number;
+            /** @description 그 횟수의 현재 최고 무게(kg) */
+            weightKg: number;
+            /**
+             * @description RECORD면 이전 최고 무게를 넘어 세운 기록이고, BASELINE이면 그 조합을 처음 들어 기준선으로 보관한 기록이다. 둘 다 그 횟수의 현재 최고 무게다(Q-WORKOUT-18)
+             * @enum {string}
+             */
+            kind: "BASELINE" | "RECORD";
+            /**
+             * Format: date-time
+             * @description 그 기록을 세운 세트의 완료 시각(+09:00)
+             */
+            achievedAt: string;
+            /**
+             * Format: int64
+             * @description 그 기록을 세운 운동 세션 ID. 기록 상세 경로의 sessionId다. 그 세션에 삭제 표식이 있으면 상세 조회는 WORKOUT_SESSION_NOT_FOUND(404)다
+             */
+            sessionId: number;
+        };
+        ApiResponseMemberNotificationPageResponse: {
+            success?: boolean;
+            data?: components["schemas"]["MemberNotificationPageResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        MemberNotificationPageResponse: {
+            /** @description 이 페이지의 알림. 보낸 시각 최신순 */
+            items: components["schemas"]["MemberNotificationResponse"][];
+            /**
+             * Format: int32
+             * @description 페이지 번호. 0부터
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @description 페이지 크기
+             */
+            size: number;
+            /**
+             * Format: int64
+             * @description 내 알림 전체 수
+             */
+            totalElements: number;
+        };
+        MemberNotificationResponse: {
+            /**
+             * Format: int64
+             * @description 알림 ID. 읽음 처리에 쓴다
+             * @example 12
+             */
+            id: number;
+            /**
+             * @description 알림 종류. 지금은 LAST_MEAL(마지막 끼니 추천), WEEKLY_REPORT(주간 리포트 도착)이고 늘어날 수 있다. 모르는 값은 화면 이동 없이 보여 준다
+             * @example WEEKLY_REPORT
+             */
+            type: string;
+            /**
+             * @description 알림 제목. 푸시와 같다
+             * @example 지난주 리포트가 도착했어요
+             */
+            title: string;
+            /**
+             * @description 알림 본문. 푸시와 같다
+             * @example 지난주 식단과 운동을 한눈에 확인해 보세요.
+             */
+            body: string;
+            /**
+             * @description 화면을 열 때 쓰는 추가 데이터. 푸시 데이터 메시지의 추가 필드와 같다. LAST_MEAL은 date, WEEKLY_REPORT는 weekStartDate(yyyy-MM-dd)를 싣는다
+             * @example {
+             *       "weekStartDate": "2026-11-02"
+             *     }
+             */
+            data: {
+                [key: string]: string;
+            };
+            /**
+             * Format: date-time
+             * @description 보낸 시각. 같은 알림을 다시 보내면 바뀐다
+             * @example 2026-11-09T09:00:00+09:00
+             */
+            sentAt: string;
+            /**
+             * @description 읽었는가
+             * @example false
+             */
+            read: boolean;
+        };
+        ApiResponseUnreadNotificationCountResponse: {
+            success?: boolean;
+            data?: components["schemas"]["UnreadNotificationCountResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        UnreadNotificationCountResponse: {
+            /**
+             * Format: int64
+             * @description 안 읽은 알림 수
+             * @example 2
+             */
+            unreadCount: number;
         };
         ApiResponseDailyMealsResponse: {
             success?: boolean;
@@ -2526,60 +3417,6 @@ export interface components {
             success?: boolean;
             data?: components["schemas"]["MealDetailResponse"];
             error?: components["schemas"]["ErrorDetail"];
-        };
-        ApiResponseLastMealRecommendationResponse: {
-            success?: boolean;
-            data?: components["schemas"]["LastMealRecommendationResponse"];
-            error?: components["schemas"]["ErrorDetail"];
-        };
-        LastMealBasis: {
-            /** @description 기준 kcal */
-            targetKcal: number;
-            /**
-             * Format: int32
-             * @description 판단 당시 섭취 kcal
-             */
-            intakeKcal: number;
-            /** @description 판단 당시 부족한 영양소 */
-            deficientNutrients: ("CARBOHYDRATE" | "PROTEIN" | "FAT")[];
-        };
-        LastMealFood: {
-            /**
-             * Format: int64
-             * @description 음식 ID
-             */
-            foodId: number;
-            /** @description 저장된 음식 이름 */
-            foodName: string;
-            /**
-             * Format: int32
-             * @description 권장 양(g)
-             */
-            grams: number;
-            /** @description 권장 양의 영양 */
-            nutrition: components["schemas"]["NutritionResponse"];
-            /** @description 저장된 100g당 영양 */
-            nutritionPer100g: components["schemas"]["FoodNutritionResponse"];
-        };
-        LastMealRecommendationResponse: {
-            /**
-             * @description 공개 추천 상태
-             * @enum {string}
-             */
-            status: "NOT_READY" | "RECOMMENDED" | "GOAL_MET" | "UNAVAILABLE";
-            /** @description 기준 시각 이후 식사가 있으면 true */
-            hidden: boolean;
-            /** @description 추천 음식. 음식이 없으면 null */
-            food: components["schemas"]["LastMealFood"] | null;
-            /** @description 추천 이유. 음식이 없으면 null */
-            reason: string | null;
-            /** @description 저장된 판단 근거. 행이 없으면 null */
-            basis: components["schemas"]["LastMealBasis"] | null;
-            /**
-             * Format: date-time
-             * @description 조회 기준 한국 시각
-             */
-            asOf: string;
         };
         ApiResponseGrowthSummaryResponse: {
             success?: boolean;
@@ -2739,7 +3576,7 @@ export interface components {
             nutritionPer100g: components["schemas"]["FoodNutritionResponse"];
         };
         FoodSearchResponse: {
-            /** @description 현재 페이지의 음식. 최대 20개이고 없으면 빈 배열이다. 이름순이며, 순서는 서버 DB의 정렬 규칙(MySQL utf8mb4_0900_ai_ci)을 따르므로 기호가 섞인 이름은 코드 포인트 순서와 다를 수 있다 */
+            /** @description 현재 페이지의 음식. 최대 20개이고 없으면 빈 배열이다. 공백과 대소문자를 무시한 이름의 정확 일치, 앞부분 일치, 부분 일치, 업체명만 일치 순이다. 같은 등급은 업체 없는 음식, 짧은 이름, 이름, ID 순이다. 이름순은 서버 DB의 정렬 규칙(MySQL utf8mb4_0900_ai_ci)을 따르므로 기호가 섞인 이름은 코드 포인트 순서와 다를 수 있다 */
             items: components["schemas"]["FoodResponse"][];
             /**
              * Format: int32
@@ -2886,43 +3723,41 @@ export interface components {
              */
             targetKcal: number;
         };
-        ApiResponseCoachingPlanResponse: {
+        ApiResponseModelVersionOverviewResponse: {
             success?: boolean;
-            data?: components["schemas"]["CoachingPlanResponse"];
+            data?: components["schemas"]["ModelVersionOverviewResponse"];
             error?: components["schemas"]["ErrorDetail"];
         };
-        CoachingPlanResponse: {
+        ModelVersionOverviewResponse: {
             /**
-             * @description 지금 계획의 목표 칼로리(kcal). 소수 첫째 자리까지
-             * @example 1498
+             * @description 등록 모델 이름
+             * @example nyamnyam-vision
              */
-            targetKcal: number;
+            modelName: string;
+            /** @description 인식 서버가 지금 쓰는 모델. 인식 서버는 다시 시작할 때만 모델을 받으므로 승격 직후에는 Production 버전과 다르다. 인식 서버에 닿지 못하면 null */
+            serving: components["schemas"]["ServingModelResponse"] | null;
+            /** @description 버전 목록. 높은 버전부터다 */
+            versions: components["schemas"]["ModelVersionResponse"][];
+        };
+        ServingModelResponse: {
             /**
-             * @description 탄수화물 비율(%). 세 비율의 합은 100
-             * @example 40
+             * @description 받은 버전. 모델을 찾지 못했으면 null
+             * @example 1
              */
-            carbRatio: number;
+            version: string | null;
             /**
-             * @description 단백질 비율(%)
-             * @example 35
+             * @description 받을 때 쓴 stage 이름. 없으면 null
+             * @example Production
              */
-            proteinRatio: number;
+            stage: string | null;
+            /** @description 사진을 인식할 수 있는지 */
+            ready: boolean;
             /**
-             * @description 지방 비율(%)
-             * @example 25
+             * @description 모델을 받은 곳. REGISTRY는 레지스트리, CACHE는 레지스트리 장애로 마지막 로컬 캐시. 없으면 null
+             * @example REGISTRY
+             * @enum {string|null}
              */
-            fatRatio: number;
-            /**
-             * Format: date
-             * @description 이 계획이 적용되기 시작한 날(한국 시간)
-             * @example 2026-10-28
-             */
-            startedOn: string;
-            /**
-             * @description 프로필(건강 목표·신체 정보)이 바뀌어 목표 칼로리를 다시 계산할지 묻는 중인가. true면 홈은 안내를 띄우고, 회원의 선택을 POST /api/v1/coaching-plan/me/recalc-choice로 보낸다
-             * @example false
-             */
-            recalcPending: boolean;
+            source: "REGISTRY" | "CACHE" | null;
         };
         ApiResponseCorrectionPairPageResponse: {
             success?: boolean;
@@ -3485,6 +4320,30 @@ export interface operations {
             };
         };
     };
+    changeCoachingPlanTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCoachingPlanResponse"];
+                };
+            };
+        };
+    };
     listWorkoutSessions: {
         parameters: {
             query: {
@@ -3870,6 +4729,184 @@ export interface operations {
             };
         };
     };
+    getAiRoutineRecommendationUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 사용 현황 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAiRoutineRecommendationUsageResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED: 인증 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description MEMBER_NOT_ONBOARDED: 온보딩 필요 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    createAiRoutineRecommendation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiRoutineRecommendationRequest"];
+            };
+        };
+        responses: {
+            /** @description 추천 결과 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAiRoutineRecommendationResponse"];
+                };
+            };
+            /** @description INVALID_INPUT: 설문 규칙 위반 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description UNAUTHORIZED: 인증 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description MEMBER_NOT_ONBOARDED: 온보딩 필요 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description WORKOUT_AI_RECOMMENDATION_IN_PROGRESS: 같은 회원의 추천이 진행 중이다 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED: 이번 주 5회를 다 썼다 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description WORKOUT_AI_RECOMMENDATION_UNAVAILABLE: 추천을 만들지 못했다. 횟수는 그대로다 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    saveAiRecommendedRoutines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recommendationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutineRecommendationSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description 저장한 루틴 목록. 요청 순서와 같다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseRoutineListResponse"];
+                };
+            };
+            /** @description INVALID_INPUT 또는 WORKOUT_ROUTINE_INVALID 또는 WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description UNAUTHORIZED: 인증 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description MEMBER_NOT_ONBOARDED: 온보딩 필요 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description WORKOUT_AI_RECOMMENDATION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
     completeOnboarding: {
         parameters: {
             query?: never;
@@ -3890,6 +4927,52 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseMemberProfileResponse"];
+                };
+            };
+        };
+    };
+    markRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 알림 ID
+                 * @example 12
+                 */
+                notificationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    markAllRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
                 };
             };
         };
@@ -3953,6 +5036,65 @@ export interface operations {
             };
         };
     };
+    refreshLastMealRecommendation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 추천 날짜. yyyy-MM-dd */
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 다시 추천 접수 직후 상태. 실행기 거절 시 refreshing=false, lastRefreshResult=AI_FAILED */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLastMealRecommendationResponse"];
+                };
+            };
+            /** @description INVALID_INPUT: 미래 날짜 또는 날짜 형식 오류 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description UNAUTHORIZED: 로그인 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description MEMBER_NOT_ONBOARDED: 온보딩 필요 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description LAST_MEAL_REFRESH_UNAVAILABLE: 오늘 아님, 추천 없음, 숨김, 횟수 소진, 목표 채움, 남은 열량 상한 초과. LAST_MEAL_REFRESH_IN_PROGRESS: 진행 중 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
     recognizeMealPhoto: {
         parameters: {
             query?: never;
@@ -3979,6 +5121,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseMealPhotoRecognitionResponse"];
+                };
+            };
+        };
+    };
+    streamNutritionChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NutritionChatRequest"];
+            };
+        };
+        responses: {
+            /** @description 검증된 claim, 단일 done 또는 error */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["NutritionChatEvent"];
+                };
+            };
+            /** @description 입력 오류 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse"];
+                };
+            };
+            /** @description 검증 또는 연결 실패 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse"];
                 };
             };
         };
@@ -4122,6 +5306,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLoginResponse"];
+                };
+            };
+        };
+    };
+    promoteModelVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 버전 번호 */
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelPromoteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseModelVersionResponse"];
                 };
             };
         };
@@ -4676,6 +5887,153 @@ export interface operations {
             };
         };
     };
+    getAiRoutineRecommendation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recommendationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 추천 결과 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAiRoutineRecommendationResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED: 인증 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description MEMBER_NOT_ONBOARDED: 온보딩 필요 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description WORKOUT_AI_RECOMMENDATION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    getPersonalRecords: {
+        parameters: {
+            query: {
+                /**
+                 * @description 조회할 종목 ID
+                 * @example 12
+                 */
+                exerciseId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 그 종목의 횟수별 현재 PR */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePersonalRecordListResponse"];
+                };
+            };
+            /** @description INVALID_INPUT: exerciseId 누락·0 이하·형식 오류, 카탈로그에 없는 종목 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description UNAUTHORIZED: 인증 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description MEMBER_NOT_ONBOARDED: 온보딩 필요 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: {
+                /** @description 페이지 번호. 0부터 */
+                page?: number;
+                /** @description 페이지 크기 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMemberNotificationPageResponse"];
+                };
+            };
+        };
+    };
+    unreadCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnreadNotificationCountResponse"];
+                };
+            };
+        };
+    };
     getLastMealRecommendation: {
         parameters: {
             query?: never;
@@ -4750,7 +6108,7 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description 음식 이름의 일부. 한 글자 이상이고 대소문자와 앞뒤 공백을 무시한다
+                 * @description 음식 이름이나 업체명의 일부. 한 글자 이상이고 대소문자와 공백을 무시한다
                  * @example 김밥
                  */
                 keyword: string;
@@ -4899,6 +6257,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseCoachingPlanResponse"];
+                };
+            };
+        };
+    };
+    listModelVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseModelVersionOverviewResponse"];
                 };
             };
         };

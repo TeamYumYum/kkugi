@@ -99,6 +99,9 @@ services:
       FCM_TEST_SEND_ENABLED: ${FCM_TEST_SEND_ENABLED:-false}
       # 결정 필요: backend가 FastAPI 주소를 읽을 변수 이름(infrastructure/ai 담당과 합의)
       AI_BASE_URL: http://ai:8000
+      # 관리자 모델 화면이 버전을 보고 Production으로 올린다(S15P31E101-655). ai와 같은 레지스트리·모델 이름을 쓴다. 서버 .env의 값(data-tunnel)도 그대로 받는다
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+      VISION_MODEL_NAME: ${VISION_MODEL_NAME:-nyamnyam-vision}
       # 식사 사진 저장소(S15P31E101-387). 로컬 전체 실행은 키 없이 LOCAL(컨테이너 임시 디렉터리, 다시 만들면 사라짐)로 띄우고,
       # 사진 주소는 nginx(80)를 거친다. 서버는 앱 서버 overlay가 S3로 고정하며, 그때 IAM 키가 없으면 backend 기동이 실패한다
       PHOTO_STORAGE_TYPE: ${PHOTO_STORAGE_TYPE:-LOCAL}

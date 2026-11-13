@@ -13,6 +13,7 @@ export const ROUTE_PATTERN = {
   privacy: '/privacy',
   adminHome: '/admin',
   correctionPair: '/admin/correction-pairs/:photoRecognitionId',
+  modelVersions: '/admin/models',
 };
 
 export const path = {
@@ -28,6 +29,8 @@ export const path = {
   /** 관리자 첫 화면. 검수 목록이다(S15P31E101-205) */
   adminHome: () => ROUTE_PATTERN.adminHome,
   correctionPair: (photoRecognitionId: number) => `/admin/correction-pairs/${photoRecognitionId}`,
+  /** 모델 버전과 Production 승격·되돌리기(S15P31E101-655) */
+  modelVersions: () => ROUTE_PATTERN.modelVersions,
 };
 
 /**
