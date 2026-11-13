@@ -5,7 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -127,6 +129,25 @@ class SurveyLayoutTest {
         composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.onNodeWithText("체중 감량").assertExists()
         composeRule.onNodeWithText("2년 이상").assertDoesNotExist()
+    }
+
+    /** 안내 카드: 더 자세히 알려 주기는 항목 줄만 보이고, 누른 줄 아래에만 칩이 펼쳐진다. 다른 줄을 누르면 앞 줄은 접힌다 */
+    @Test
+    fun guidedMoreCardOpensOneRowAtATime() {
+        show(SurveyLayout.GUIDED, experience = Experience.NONE)
+        composeRule.onNodeWithText("더 자세히 알려 주기").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.mainClock.advanceTimeBy(1_000)
+
+        composeRule.onNodeWithText("가슴").assertDoesNotExist()
+        composeRule.onNodeWithText("집중할 부위").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onAllNodesWithText("가슴").assertCountEquals(1)
+        composeRule.onNodeWithText("선택 안 함").assertDoesNotExist()
+
+        composeRule.onNodeWithText("통증이나 불편한 곳").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithText("가슴").assertDoesNotExist()
+        composeRule.onNodeWithText("무릎").assertExists()
     }
 
     /** C-3: 비어 있는 경력 줄은 "골라 주세요"이고, 누르면 시트가 열려 고르는 즉시 값을 넘긴다 */

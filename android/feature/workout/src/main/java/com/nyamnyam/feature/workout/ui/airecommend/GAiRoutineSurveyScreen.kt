@@ -856,6 +856,7 @@ enum class GuideStep { EXPERIENCE, SCHEDULE, GOAL, MORE }
  * 안내 카드: 운동 경력 → 운동 일정(횟수·시간) → 운동 목표(방식·목표) → 더 자세히 알려 주기(선택) 카드를 쌓는다.
  * 한 번에 한 카드만 진한 테두리로 펼친다. 경력은 고르면, 나머지는 카드 안 "다음"·"완료"를 누르면 체크와 값만 있는 한 줄로 접히고
  * 강조가 아직 지나가지 않은 다음 카드로 넘어간다. 접힌 카드를 누르면 그 카드를 다시 펼친다.
+ * 더 자세히 알려 주기 카드는 항목 네 줄을 두고 누른 줄 아래에만 칩을 펼친다([MoreRows]).
  * 단계는 안내일 뿐이라, 필수 값이 다 있으면 단계를 다 지나지 않아도 추천받기를 누를 수 있다
  */
 @Composable
@@ -998,7 +999,7 @@ private fun ActiveGuideBody(
         }
         GuideStep.MORE -> {
             GuideHeading(guideTitle(step), tag = stringResource(R.string.w_rec_q_optional))
-            OptionalQuestions(input, actions)
+            MoreRows(input, actions)
             val ready = !input.excludesEverything && !(DiscomfortArea.CUSTOM in input.discomfort && input.discomfortNote.isServerBlank())
             NextPill(stringResource(R.string.w_rec_done), enabled = ready, onClick = onComplete)
         }
@@ -1137,6 +1138,151 @@ private fun guideValue(
             input.optionalCount.let { count ->
                 if (count > 0) stringResource(R.string.w_rec_more_count, count) else stringResource(R.string.w_rec_q_discomfort_none)
             }
+    }
+
+/**
+ * "더 자세히 알려 주기" 카드 안: 집중할 부위·빼고 싶은 부위·통증이나 불편한 곳·자유 입력을 구분선으로 나눈 네 줄로 두고,
+ * 누른 줄 아래에만 그 항목의 칩(또는 입력칸)을 펼친다. 한 번에 한 줄만 열린다. 아무것도 고르지 않으면 값은 "없음"이다
+ */
+@Composable
+private fun MoreRows(
+    input: AiSurveyInput,
+    actions: AiRoutineSurveyActions,
+) {
+    var openKey by rememberSaveable { mutableStateOf<OptionalKey?>(null) }
+    Column(Modifier.fillMaxWidth().animateContentSize(tween(FOCUS_ANIMATION_MS, easing = FastOutSlowInEasing))) {
+        OptionalKey.entries.forEachIndexed { index, key ->
+            val open = openKey == key
+            MoreRow(
+                title = optionalTitle(key),
+                value = optionalValue(key, input),
+                picked = input.hasOptional(key),
+                open = open,
+                divided = index > 0,
+                onClick = { openKey = if (open) null else key },
+            )
+            if (open) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    when (key) {
+                        OptionalKey.FOCUS -> PartChips(input, PartGroup.FOCUS, actions)
+                        OptionalKey.EXCLUDED -> {
+                            PartChips(input, PartGroup.EXCLUDED, actions)
+                            BlockedNote(input)
+                        }
+                        OptionalKey.DISCOMFORT -> DiscomfortChips(input, actions)
+                        OptionalKey.FREE -> FreeTextField(input, actions)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 선택 항목 한 줄: 항목 이름, 오른쪽에 지금 값(고른 것이 있으면 진한 파랑, 없으면 흐린 "없음")과 꺾쇠(펼치면 위) */
+@Composable
+private fun MoreRow(
+    title: String,
+    value: String,
+    picked: Boolean,
+    open: Boolean,
+    divided: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = GTheme.colors
+    val line = colors.line
+    val state = stringResource(if (open) R.string.w_rec_expanded else R.string.w_rec_collapsed)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind { if (divided) drawRect(line, Offset.Zero, Size(size.width, 1.dp.toPx())) }
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 52.dp)
+            .semantics(mergeDescendants = true) { stateDescription = state },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GText(title, style = GTheme.typography.body.copy(fontWeight = if (open) FontWeight.Bold else FontWeight.Normal), maxLines = 1)
+        GText(
+            value,
+            Modifier.weight(1f),
+            style = GTheme.typography.body.copy(fontWeight = FontWeight.Bold),
+            color = if (picked) colors.primaryInk else colors.muted,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        GIcon("chev", null, Modifier.rotate(if (open) -90f else 90f), tint = colors.disabled, size = 13.dp)
+    }
+}
+
+/** 부위 칩: 상체 전체와 부위들. 반대쪽에서 고른 부위는 막는다. "선택 안 함" 칩은 두지 않는다(아무것도 안 고르면 없음) */
+@Composable
+private fun PartChips(
+    input: AiSurveyInput,
+    group: PartGroup,
+    actions: AiRoutineSurveyActions,
+) {
+    val parts = input.parts(group)
+    Chips {
+        SurveyChip(
+            stringResource(R.string.ai_survey_parts_upper),
+            parts.containsAll(UPPER_BODY),
+            { actions.onUpperBodyToggled(group) },
+            enabled = UPPER_BODY.all { input.isPartEnabled(group, it) },
+        )
+        PART_ORDER.forEach { part ->
+            SurveyChip(
+                bodyPartLabel(part),
+                part in parts,
+                { actions.onPartToggled(group, part) },
+                enabled = input.isPartEnabled(group, part),
+            )
+        }
+    }
+}
+
+/** 통증 칩. "직접 입력"을 고르면 아래에 30자 입력칸을 연다 */
+@Composable
+private fun DiscomfortChips(
+    input: AiSurveyInput,
+    actions: AiRoutineSurveyActions,
+) {
+    Chips {
+        DiscomfortArea.entries.forEach { area ->
+            SurveyChip(discomfortLabel(area), area in input.discomfort, { actions.onDiscomfortToggled(area) })
+        }
+    }
+    if (DiscomfortArea.CUSTOM in input.discomfort) {
+        NoteField(input.discomfortNote, actions.onDiscomfortNoteChanged, stringResource(R.string.ai_survey_discomfort_note))
+    }
+}
+
+/** 자유 입력칸, 오른쪽 아래 글자 수, 흐린 예시 한 줄 */
+@Composable
+private fun FreeTextField(
+    input: AiSurveyInput,
+    actions: AiRoutineSurveyActions,
+) {
+    SurveyField(
+        value = input.freeText,
+        onValueChange = actions.onFreeTextChanged,
+        label = stringResource(R.string.w_rec_q_free),
+        singleLine = false,
+        modifier = Modifier.heightIn(min = 62.dp),
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GText(stringResource(R.string.w_rec_q_free_hint), Modifier.weight(1f), style = t4Style(), color = GTheme.colors.muted)
+        GText(stringResource(R.string.w_rec_q_count, input.freeText.length, FREE_TEXT_MAX), style = t4Style(), color = GTheme.colors.muted)
+    }
+}
+
+/** 이 선택 항목에 고른 것이 있는가 */
+private fun AiSurveyInput.hasOptional(key: OptionalKey): Boolean =
+    when (key) {
+        OptionalKey.FOCUS -> focus.isNotEmpty()
+        OptionalKey.EXCLUDED -> excluded.isNotEmpty()
+        OptionalKey.DISCOMFORT -> discomfort.isNotEmpty()
+        OptionalKey.FREE -> freeText.isNotBlank()
     }
 
 /** 필수 항목 */
