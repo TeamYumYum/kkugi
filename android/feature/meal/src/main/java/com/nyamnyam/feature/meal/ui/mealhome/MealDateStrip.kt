@@ -288,7 +288,10 @@ private fun MonthArrow(
     }
 }
 
-/** `.fcal`: 요일 머리(10.5px)와 날짜 칸(높이 34, 모서리 10). 고른 날은 #E7ECF2, 고르지 않은 오늘은 진한 파랑, 미래는 흐리고 누를 수 없다 */
+/**
+ * `.fcal`: 요일 머리(10.5px)와 날짜 칸. 날짜 띠([DayCell])와 같은 느낌이 나도록 칸 높이 [MONTH_CELL_HEIGHT], 모서리 12, 숫자 14px를 쓴다.
+ * 고른 날과 오늘은 700, 나머지는 500이다. 고른 날은 #E7ECF2, 고르지 않은 오늘은 진한 파랑, 미래는 흐리고 누를 수 없다
+ */
 @Composable
 private fun MonthGrid(
     month: YearMonth,
@@ -321,8 +324,8 @@ private fun MonthGrid(
                         Box(
                             Modifier
                                 .weight(1f)
-                                .height(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .height(MONTH_CELL_HEIGHT)
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(if (selected) DAY_SELECTED else colors.transparent)
                                 .selectable(selected = selected, enabled = !future, role = Role.Button) { onPick(date) }
                                 .semantics { contentDescription = "${date.monthValue}월 ${date.dayOfMonth}일" },
@@ -333,7 +336,7 @@ private fun MonthGrid(
                                 style =
                                     GTheme.typography.body
                                         .copy(
-                                            fontSize = 12.5.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = if (selected || date == today) FontWeight.Bold else FontWeight.Medium,
                                         ).gNum(),
                                 color =
@@ -376,6 +379,9 @@ private fun ExpandToggle(
 }
 
 private const val DAYS_IN_WEEK = 7L
+
+/** 펼친 달력의 날짜 칸 높이. 날짜 띠의 고른 칸(약 42)과 비슷하고 폭(약 46)에 가까운 정사각형이다 */
+private val MONTH_CELL_HEIGHT = 40.dp
 internal val DAY_LABELS = listOf("월", "화", "수", "목", "금", "토", "일")
 
 /** `.dd.on` 바탕 */

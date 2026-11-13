@@ -91,8 +91,6 @@ internal fun GMealPhotoConfirmContent(
         foods = uiState.foods,
         mealType = uiState.mealType,
         timeInput = uiState.timeInput,
-        todayKcal = uiState.todayKcal,
-        targetKcal = uiState.targetKcal,
         isSaving = uiState.isSaving,
         saveError = uiState.saveError?.let { stringResource(it.messageRes()) },
         actions =

@@ -3,10 +3,10 @@ package com.nyamnyam.feature.meal.ui.mealentry
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -50,7 +50,6 @@ import com.nyamnyam.designsystem.g.GBanner
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GChip
 import com.nyamnyam.designsystem.g.GFootBar
-import com.nyamnyam.designsystem.g.GHero
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GListCard
 import com.nyamnyam.designsystem.g.GSheet
@@ -58,21 +57,19 @@ import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTextField
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.gNum
-import java.math.BigDecimal
+import com.nyamnyam.feature.meal.ui.MEAL_BODY_TOP
 import java.math.RoundingMode
 
-/** M3 사진 높이(`food(120,true)`)와 사진 모서리(`.food` 12), `.hero` 안쪽 여백 10 */
-private val PhotoHeight = 120.dp
-private val PhotoRadius = 12.dp
-private val PhotoHeroPadding = 10.dp
+/** M3 사진 높이와 모서리. 모눈 테두리(`.hero`) 없이 사진만 폭을 채운다 */
+private val PhotoHeight = 160.dp
+private val PhotoRadius = 16.dp
 
-/** `.bd`의 위 여백 6. 좌우 18은 [GTheme.spacing.gutter]다 */
-private val BodyTopPadding = 6.dp
-
-/** M3 제목 `.h` 20px, M4 음식 이름 17px, 카드 밖 문장의 좌우 4 */
+/** M3 제목 `.h` 20px, M4 음식 이름 17px */
 private val ConfirmTitleSize = 20.sp
 private val SheetNameSize = 17.sp
-private val SentencePadding = 4.dp
+
+/** 끼니·시각 칩 테두리. 회색 바탕 위에서 흰 칩이 묻히지 않게 한다 */
+private val MealTimeChipBorder = 1.dp
 
 private val TotalSize = 15.sp
 private val ChipGap = 6.dp
@@ -124,9 +121,9 @@ internal data class MealPhotoDetection(
 )
 
 /**
- * M3 배치 전체: 상단 바와 끼니·시각 칩, 라벨과 제목, 사진, 음식 카드, 영양·목표 문장, 저장 실패 배너, `저장하기`.
+ * M3 배치 전체: 상단 바와 끼니·시각 칩, 라벨과 제목, 사진, 음식 카드, 저장 실패 배너, `저장하기`.
  * 음식 행을 누르면 M4 시트를, 칩을 누르면 끼니·시각 시트를 이 안에서 연다.
- * 사용: `MealConfirmScreen(label = "사진에서 찾은 음식", foods, mealType, timeInput, todayKcal, targetKcal, isSaving, saveError, actions,
+ * 사용: `MealConfirmScreen(label = "사진에서 찾은 음식", foods, mealType, timeInput, isSaving, saveError, actions,
  * photo = { MealConfirmPhoto(bitmap) })`. 사진이 없는 화면은 [photo]를 주지 않는다.
  * [canSave]는 `저장하기`를 켤 조건이다. 기본은 담은 음식이 있을 때이며, 식사 수정은 바뀐 것이 있을 때만 켠다.
  */
@@ -136,8 +133,6 @@ internal fun MealConfirmScreen(
     foods: List<MealEntryFood>,
     mealType: MealType,
     timeInput: String,
-    todayKcal: BigDecimal?,
-    targetKcal: BigDecimal?,
     isSaving: Boolean,
     saveError: String?,
     actions: MealConfirmActions,
@@ -154,14 +149,13 @@ internal fun MealConfirmScreen(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = BodyTopPadding, bottom = footHeightDp),
+                .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = MEAL_BODY_TOP, bottom = footHeightDp),
             verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
         ) {
             MealConfirmTopBar(mealType, timeInput, actions.onBack, onMealTimeClick = { timeSheetOpen = true }, enabled = !isSaving)
             MealConfirmHeading(label, mealConfirmTitle(foods.map { it.name }))
             photo?.invoke()
             MealFoodCard(foods, onFoodClick = { sheetFoodKey = it }, onFindFood = actions.onFindFood, enabled = !isSaving)
-            MealNutritionSentence(foods.totalNutrition(), todayKcal, targetKcal)
         }
         MealConfirmFoot(
             saving = isSaving,
@@ -196,7 +190,11 @@ internal fun MealConfirmScreen(
     }
 }
 
-/** M3 `nav(BACK, '', 칩)`: 왼쪽 뒤로, 오른쪽 `.chip` `저녁 · 오후 6:42` + `down` 14. 사용: `MealConfirmTopBar(mealType, timeInput, onBack, onChipClick)` */
+/**
+ * M3 `nav(BACK, '', 칩)`: 왼쪽 뒤로, 오른쪽 `.chip` `저녁 · 오후 6:42` + `down` 14.
+ * 칩은 흰 바탕에 1 #E9ECEF 테두리, 글자는 기본 글자색 600이라 회색 바탕 위에서도 누를 수 있는 단추로 보인다.
+ * 사용: `MealConfirmTopBar(mealType, timeInput, onBack, onChipClick)`
+ */
 @Composable
 internal fun MealConfirmTopBar(
     mealType: MealType,
@@ -205,6 +203,7 @@ internal fun MealConfirmTopBar(
     onMealTimeClick: () -> Unit,
     enabled: Boolean = true,
 ) {
+    val colors = GTheme.colors
     GAppBar(
         title = "",
         onBack = onBack,
@@ -213,8 +212,11 @@ internal fun MealConfirmTopBar(
                 text = mealTimeChipText(mealType, timeInput),
                 selected = false,
                 onClick = onMealTimeClick,
+                modifier = Modifier.border(MealTimeChipBorder, colors.line, CircleShape),
                 enabled = enabled,
                 trailingIcon = "down",
+                containerColor = colors.surface,
+                contentColor = colors.text,
             )
         },
     )
@@ -233,7 +235,7 @@ internal fun MealConfirmHeading(
 }
 
 /**
- * `.hero` 안쪽 10에 사진(높이 [height], 모서리 12)을 둔다. 사진이 없으면 같은 크기로 모눈 바탕만 보인다.
+ * 사진만 폭을 채워 높이 [height], 모서리 16으로 둔다. 모눈 테두리(`GHero`)는 쓰지 않는다. 사진이 없으면 같은 크기의 연한 파랑 바탕만 보인다.
  * 사용: M3 `MealPhotoHero { 사진 }`, M6 `MealPhotoHero(height = 170.dp, alpha = .9f) { 사진 }`.
  */
 @Composable
@@ -243,10 +245,14 @@ internal fun MealPhotoHero(
     alpha: Float = 1f,
     photo: (@Composable (Modifier) -> Unit)? = null,
 ) {
-    GHero(modifier.fillMaxWidth().alpha(alpha), contentPadding = PaddingValues(PhotoHeroPadding)) {
-        val frame = Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(PhotoRadius))
-        if (photo != null) photo(frame) else Spacer(frame)
-    }
+    val frame =
+        modifier
+            .fillMaxWidth()
+            .height(height)
+            .alpha(alpha)
+            .clip(RoundedCornerShape(PhotoRadius))
+            .background(GTheme.colors.primarySoft)
+    if (photo != null) photo(frame) else Spacer(frame)
 }
 
 /**
@@ -270,7 +276,10 @@ internal fun BitmapPhoto(
     Image(bitmap.asImageBitmap(), contentDescription = "식사 사진", modifier = modifier, contentScale = ContentScale.Crop)
 }
 
-/** 음식 이름만 한 줄로 줄이고, 그램 칸과 kcal은 고정한다. 영양 정보는 얇은 막대와 숫자로 나눈다. */
+/**
+ * 순서는 합계, 음식 행들, `다른 음식 찾기`다. 음식 이름만 한 줄로 줄이고, 그램 칸과 kcal은 고정한다.
+ * 영양 정보는 얇은 막대와 숫자로 나눈다.
+ */
 @Composable
 internal fun MealFoodCard(
     foods: List<MealEntryFood>,
@@ -282,6 +291,13 @@ internal fun MealFoodCard(
     val colors = GTheme.colors
     val type = GTheme.typography
     GListCard(modifier.fillMaxWidth()) {
+        item {
+            GText("합계", Modifier.weight(1f))
+            GText(
+                formatKcal(foods.totalNutrition().kcal),
+                style = type.body.copy(fontSize = TotalSize, fontWeight = FontWeight.Bold).gNum(),
+            )
+        }
         foods.forEach { food ->
             item(onClick = if (enabled) ({ onFoodClick(food.key) }) else null) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FoodRowGap)) {
@@ -314,13 +330,6 @@ internal fun MealFoodCard(
             }
         }
         link("다른 음식 찾기", onClick = { if (enabled) onFindFood() }, icon = "plus")
-        item {
-            GText("합계", Modifier.weight(1f))
-            GText(
-                formatKcal(foods.totalNutrition().kcal),
-                style = type.body.copy(fontSize = TotalSize, fontWeight = FontWeight.Bold).gNum(),
-            )
-        }
     }
 }
 
@@ -400,21 +409,6 @@ internal fun MealMacroNumbers(
 @Composable
 private fun macroParts(): List<Pair<String, Color>> =
     listOf("탄수화물" to GTheme.colors.carb, "단백질" to GTheme.colors.protein, "지방" to GTheme.colors.fat)
-
-/** M3 카드 밖 `.mut` 12px 문장: 탄수화물·단백질·지방과 목표 문장. 사용: `MealNutritionSentence(total, todayKcal, targetKcal)` */
-@Composable
-internal fun MealNutritionSentence(
-    total: MealNutrition,
-    todayKcal: BigDecimal?,
-    targetKcal: BigDecimal?,
-) {
-    GText(
-        mealNutritionSentence(total, todayKcal, targetKcal),
-        Modifier.padding(horizontal = SentencePadding),
-        style = GTheme.typography.small,
-        color = GTheme.colors.muted,
-    )
-}
 
 /**
  * M3 `.foot`의 `저장하기`. 저장 중이거나 담은 음식이 없으면 `.cta.off`이고 문구는 그대로다.

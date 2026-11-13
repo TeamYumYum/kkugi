@@ -8,7 +8,7 @@ import org.junit.Test
 import java.math.BigDecimal
 import java.time.LocalTime
 
-/** M3 문구 규칙: 받침에 따른 조사, 제목, 그램 표기, 시각, 영양·목표 문장 */
+/** M3 문구 규칙: 받침에 따른 조사, 제목, 그램 표기, 시각, kcal 표기 */
 class MealConfirmTextTest {
     @Test
     fun gramKeyAcceptsFiveDigitsAndReplacesLeadingZero() {
@@ -68,17 +68,7 @@ class MealConfirmTextTest {
     }
 
     @Test
-    fun nutritionSentenceAddsGoalWhenKnown() {
-        val total = MealNutrition(BigDecimal("610"), BigDecimal("78.4"), BigDecimal("27.0"), BigDecimal("19.6"))
-        assertEquals(
-            "탄수화물 78g · 단백질 27g · 지방 20g. 저장하면 오늘 목표 1,850kcal를 채워요.",
-            mealNutritionSentence(total, BigDecimal("1240"), BigDecimal("1850")),
-        )
-        assertEquals(
-            "탄수화물 78g · 단백질 27g · 지방 20g. 저장하면 오늘 목표까지 240kcal 남아요.",
-            mealNutritionSentence(total, BigDecimal("1000"), BigDecimal("1850")),
-        )
-        assertEquals("목표를 못 읽으면 영양 문장만", "탄수화물 78g · 단백질 27g · 지방 20g.", mealNutritionSentence(total, BigDecimal("1000"), null))
+    fun kcalUsesThousandsSeparatorAndUnit() {
         assertEquals("1,240kcal", formatKcal(BigDecimal("1240")))
     }
 }

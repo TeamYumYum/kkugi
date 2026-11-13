@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -113,6 +114,7 @@ class MealHomeScreenTest {
         composeRule.onNodeWithContentDescription("식사 기록하기").assertExists()
         composeRule.onNodeWithText("오늘", useUnmergedTree = true).assertExists()
         composeRule.onNode(todayChip).assertDoesNotExist()
+        composeRule.onNodeWithTag(MEAL_TODAY_ICON_TAG, useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithText("610").assertExists()
         composeRule.onNodeWithText("kcal 남음").assertExists()
         composeRule.onNodeWithText("1,240 / 1,850kcal").assertExists()
@@ -121,6 +123,8 @@ class MealHomeScreenTest {
         composeRule.onNodeWithText("148 / 230g").assertExists()
         composeRule.onNodeWithText("38 / 60g").assertExists()
         composeRule.onNodeWithText("오늘 기록").assertExists()
+        // 구역 제목 앞의 번호 알약(`01`)은 쓰지 않는다
+        composeRule.onNodeWithText("01", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithText("합계 1,240kcal").assertExists()
         // 타임라인 시각은 24시간제
         composeRule.onNodeWithText("아침").assertExists()
@@ -149,6 +153,10 @@ class MealHomeScreenTest {
         composeRule.onNodeWithText("/ 1,850kcal").assertExists()
         composeRule.onNodeWithText("목표 달성").assertExists()
         composeRule.onNodeWithText("이날 기록").assertExists()
+        composeRule.onNodeWithText("01", useUnmergedTree = true).assertDoesNotExist()
+        // 지난 날에는 오늘 알약이 보이고, 글자 앞에 되돌림 화살표가 있다
+        composeRule.onNode(todayChip).assertExists()
+        composeRule.onNodeWithTag(MEAL_TODAY_ICON_TAG, useUnmergedTree = true).assertExists()
 
         state = state.copy(day = day(listOf(breakfast), date = yesterday, eaten = 2150))
         composeRule.onNodeWithText("300kcal 초과").assertExists()
@@ -251,6 +259,34 @@ class MealHomeScreenTest {
         composeRule.onNodeWithText("사진 찍기").performClick()
 
         assertEquals(listOf("search", "gallery", "camera"), calls)
+    }
+
+    @Test
+    fun addMenuDimsBehindAndClosesOnScrimOrOpenButton() {
+        val calls = mutableListOf<String>()
+        setScreen(
+            MealHomeUiState(today = today, day = day(listOf(breakfast))),
+            MealHomeActions(onCapture = { calls += "camera" }),
+        )
+        composeRule.onNodeWithTag(MEAL_ADD_MENU_SCRIM_TAG).assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription("식사 기록하기").performClick()
+        composeRule.onNodeWithTag(MEAL_ADD_MENU_SCRIM_TAG).assertExists()
+        composeRule.onNodeWithText("사진 찍기").assertExists()
+        // 열린 동안에는 덮개 위에 눌린 + 단추가 있다
+        composeRule.onNodeWithContentDescription("기록 메뉴 닫기").assertExists()
+
+        // 어두운 곳을 누르면 아무 동작 없이 닫힌다
+        composeRule.onNodeWithTag(MEAL_ADD_MENU_SCRIM_TAG).performTouchInput { click(bottomCenter.copy(y = bottom - 10f)) }
+        composeRule.onNodeWithTag(MEAL_ADD_MENU_SCRIM_TAG).assertDoesNotExist()
+        composeRule.onNodeWithText("사진 찍기").assertDoesNotExist()
+
+        // 열린 + 단추를 다시 눌러도 닫힌다
+        composeRule.onNodeWithContentDescription("식사 기록하기").performClick()
+        composeRule.onNodeWithContentDescription("기록 메뉴 닫기").performClick()
+        composeRule.onNodeWithTag(MEAL_ADD_MENU_SCRIM_TAG).assertDoesNotExist()
+
+        assertTrue("닫기만 했으므로 기록 동작은 부르지 않는다", calls.isEmpty())
     }
 
     @Test

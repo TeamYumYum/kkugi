@@ -5,9 +5,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -59,8 +61,6 @@ class MealConfirmScreenTest {
                     foods = foods,
                     mealType = MealType.LUNCH,
                     timeInput = "12:30",
-                    todayKcal = BigDecimal("1000"),
-                    targetKcal = BigDecimal("1850"),
                     isSaving = saving,
                     saveError = saveError,
                     actions =
@@ -103,13 +103,45 @@ class MealConfirmScreenTest {
         composeRule.onAllNodesWithText("273kcal").assertCountEquals(2)
         composeRule.onNodeWithText("영양 정보 없음").assertExists()
         composeRule.onNodeWithText("합계").assertExists()
-        composeRule.onNodeWithText("탄수화물 59g · 단백질 5g · 지방 1g. 저장하면 오늘 목표까지 577kcal 남아요.").assertExists()
+        // 카드 아래 영양·목표 설명 문장은 쓰지 않는다
+        composeRule.onNodeWithText("저장하면", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("탄수화물 59g ·", substring = true).assertDoesNotExist()
         composeRule.onAllNodesWithText("일치", substring = true).assertCountEquals(0)
 
         composeRule.onNodeWithText("다른 음식 찾기").performClick()
         composeRule.onNodeWithText("저장하기").performClick()
         composeRule.onNodeWithContentDescription("뒤로").performClick()
         assertEquals(listOf("find", "save", "back"), calls)
+    }
+
+    @Test
+    fun totalIsFirstRowAboveFoodsAndFindLink() {
+        setScreen()
+
+        fun top(text: String) =
+            composeRule
+                .onNodeWithText(text, useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+                .top
+        val total = top("합계")
+        val firstFood = top("쌀밥")
+        val secondFood = top("돼지고기김치찌개")
+        val findLink = top("다른 음식 찾기")
+        assertTrue("합계가 첫 음식보다 위에 있어야 한다", total < firstFood)
+        assertTrue("음식 행은 담은 순서대로다", firstFood < secondFood)
+        assertTrue("다른 음식 찾기는 음식 행 아래에 있다", secondFood < findLink)
+    }
+
+    @Test
+    fun mealTimeChipIsSurfaceButtonAndStillOpensSheet() {
+        setScreen()
+
+        composeRule
+            .onNodeWithText("점심 · 오후 12:30")
+            .assertHasClickAction()
+            .assertIsEnabled()
+            .performClick()
+        composeRule.onNodeWithText("언제 먹었나요?").assertExists()
     }
 
     @Test

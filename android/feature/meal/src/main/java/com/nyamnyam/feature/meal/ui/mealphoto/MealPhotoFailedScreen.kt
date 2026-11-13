@@ -31,11 +31,11 @@ import com.nyamnyam.designsystem.g.GFootBar
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.feature.meal.ui.MEAL_BODY_TOP
 import com.nyamnyam.feature.meal.ui.mealentry.BitmapPhoto
 import com.nyamnyam.feature.meal.ui.mealentry.MealPhotoHero
 
-/** M6 `.bd` 위 여백 6, 항목 간격 16, 사진 170, 꾸기 84, 꾸기·제목·설명 간격 8, 제목 20px, 설명 13px, 버튼 아이콘 18 */
-private val BodyTopPadding = 6.dp
+/** M6 `.bd` 항목 간격 16, 사진 170, 꾸기 84, 꾸기·제목·설명 간격 8, 제목 20px, 설명 13px, 버튼 아이콘 18 */
 private val PhotoHeight = 170.dp
 private val CharacterSize = 84.dp
 private val MessageGap = 8.dp
@@ -61,7 +61,7 @@ internal fun MealPhotoFailedScreen(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = BodyTopPadding, bottom = footHeightDp),
+                .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = MEAL_BODY_TOP, bottom = footHeightDp),
             verticalArrangement = Arrangement.spacedBy(GTheme.spacing.medium),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

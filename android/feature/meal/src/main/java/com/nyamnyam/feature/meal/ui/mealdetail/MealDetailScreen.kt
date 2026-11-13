@@ -52,6 +52,7 @@ import com.nyamnyam.designsystem.g.gNum
 import com.nyamnyam.feature.meal.data.model.MealDetail
 import com.nyamnyam.feature.meal.data.model.MealDetailItem
 import com.nyamnyam.feature.meal.data.model.RecognitionStatus
+import com.nyamnyam.feature.meal.ui.MEAL_BODY_TOP
 import com.nyamnyam.feature.meal.ui.rememberDecodedMealPhoto
 import java.math.BigDecimal
 
@@ -112,7 +113,7 @@ private fun DetailContent(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = BODY_TOP)
+                .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = MEAL_BODY_TOP)
                 .height(GTheme.spacing.appBarHeight),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -333,9 +334,6 @@ internal fun recordSource(detail: MealDetail): String {
         }
     return if (changed) "$base · 양을 고침" else base
 }
-
-/** `.bd` 위 여백 6 */
-private val BODY_TOP = 6.dp
 
 /** HTML 사진 높이 300과 시트 top 270에서 상태 표시줄 40을 뺀 값. 이 앱은 상태 표시줄 아래부터 그린다 */
 private val PHOTO_HEIGHT = 260.dp

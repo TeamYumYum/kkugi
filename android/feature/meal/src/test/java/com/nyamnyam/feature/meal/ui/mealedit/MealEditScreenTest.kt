@@ -77,7 +77,8 @@ class MealEditScreenTest {
         composeRule.onNodeWithText("점심 · 오후 12:30").assertExists()
         composeRule.onNodeWithText("210g").assertExists()
         composeRule.onNodeWithText("영양 정보 없음").assertExists()
-        composeRule.onNodeWithText("탄수화물 59g · 단백질 5g · 지방 1g. 저장하면 오늘 목표까지 577kcal 남아요.").assertExists()
+        // 오늘 합계와 목표를 읽어도 카드 아래 설명 문장은 쓰지 않는다
+        composeRule.onNodeWithText("저장하면", substring = true).assertDoesNotExist()
         // 사진이 없는 식사는 사진 영역이 없다
         composeRule.onNodeWithContentDescription("식사 사진").assertDoesNotExist()
         composeRule.onNodeWithText("저장하기").assertIsNotEnabled()
@@ -87,13 +88,6 @@ class MealEditScreenTest {
         composeRule.onNodeWithText("저장하기").assertIsEnabled().performClick()
         composeRule.onNodeWithText("다른 음식 찾기").performClick()
         assertEquals(listOf("save", "find"), calls)
-    }
-
-    @Test
-    fun noGoalSentenceWithoutTodayKcal() {
-        setScreen()
-
-        composeRule.onNodeWithText("탄수화물 59g · 단백질 5g · 지방 1g.").assertExists()
     }
 
     @Test

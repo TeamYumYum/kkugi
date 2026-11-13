@@ -40,12 +40,10 @@ import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTextField
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.data.model.Food
+import com.nyamnyam.feature.meal.ui.MEAL_BODY_TOP
 import com.nyamnyam.feature.meal.ui.mealentry.MealPortionSheet
 import com.nyamnyam.feature.meal.ui.mealentry.addedFood
 import com.nyamnyam.feature.meal.ui.mealentry.formatKcal
-
-/** `.bd`의 위 여백 6 */
-private val BodyTopPadding = 6.dp
 
 /** 지금 음식 표시 `check` 18 */
 private val CheckSize = 18.dp
@@ -99,7 +97,7 @@ internal fun FoodSearchScreen(
             .fillMaxSize()
             .background(GTheme.colors.background)
             .verticalScroll(rememberScrollState())
-            .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = BodyTopPadding, bottom = GTheme.spacing.large),
+            .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = MEAL_BODY_TOP, bottom = GTheme.spacing.large),
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
     ) {
         GAppBar(title = title, onBack = onBack)

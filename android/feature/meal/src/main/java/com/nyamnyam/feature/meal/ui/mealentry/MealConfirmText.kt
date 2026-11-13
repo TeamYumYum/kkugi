@@ -57,33 +57,3 @@ internal fun mealTimeChipText(
     mealType: MealType,
     timeInput: String,
 ): String = parseMealTime(timeInput)?.let { "${mealType.label} · ${formatClock(it)}" } ?: mealType.label
-
-/**
- * M3 카드 아래 문장. `탄수화물 78g · 단백질 27g · 지방 20g.` 다음에 목표 문장을 잇는다.
- * 오늘 먹은 칼로리나 목표를 읽지 못했으면 영양 문장만 쓴다.
- */
-internal fun mealNutritionSentence(
-    total: MealNutrition,
-    todayKcal: BigDecimal?,
-    targetKcal: BigDecimal?,
-): String {
-    val nutrition =
-        "탄수화물 ${formatNumber(total.carbohydrateG)}g · 단백질 ${formatNumber(total.proteinG)}g · 지방 ${formatNumber(total.fatG)}g."
-    val goal = mealGoalSentence(todayKcal, targetKcal, total.kcal) ?: return nutrition
-    return "$nutrition $goal"
-}
-
-/** 저장 뒤 오늘 합계가 목표 이상이면 `저장하면 오늘 목표 1,850kcal를 채워요.`, 아니면 `저장하면 오늘 목표까지 240kcal 남아요.` */
-internal fun mealGoalSentence(
-    todayKcal: BigDecimal?,
-    targetKcal: BigDecimal?,
-    mealKcal: BigDecimal,
-): String? {
-    if (todayKcal == null || targetKcal == null) return null
-    val afterSave = todayKcal + mealKcal
-    return if (afterSave >= targetKcal) {
-        "저장하면 오늘 목표 ${formatKcal(targetKcal)}를 채워요."
-    } else {
-        "저장하면 오늘 목표까지 ${formatKcal(targetKcal - afterSave)} 남아요."
-    }
-}

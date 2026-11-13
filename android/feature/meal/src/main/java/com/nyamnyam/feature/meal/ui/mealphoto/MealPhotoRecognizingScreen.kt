@@ -39,6 +39,7 @@ import com.nyamnyam.designsystem.g.GProgressBar
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.gCssShadow
+import com.nyamnyam.feature.meal.ui.MEAL_BODY_TOP
 
 /**
  * M2 인식 중. 찍은 사진을 읽거나 서버 인식을 기다리는 동안 보인다.
@@ -57,7 +58,7 @@ internal fun MealPhotoRecognizingScreen(
         modifier
             .fillMaxSize()
             .background(GTheme.colors.background)
-            .padding(start = GTheme.spacing.gutter, top = BODY_PADDING_TOP, end = GTheme.spacing.gutter),
+            .padding(start = GTheme.spacing.gutter, top = MEAL_BODY_TOP, end = GTheme.spacing.gutter),
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.medium),
     ) {
         GAppBar(title = "", onBack = onClose, navigationIcon = "x")
@@ -122,7 +123,6 @@ private fun rememberWaitingProgress(): Float {
 /** CSS `ease-out` */
 private val CssEaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f)
 
-private val BODY_PADDING_TOP = 6.dp
 private val HERO_PADDING = 10.dp
 private val PHOTO_HEIGHT = 220.dp
 private val PHOTO_RADIUS = 12.dp
