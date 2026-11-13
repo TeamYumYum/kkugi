@@ -38,28 +38,13 @@ class RoutineEditorScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    /** 루틴으로 운동을 시작하는 곳은 운동 탭의 "오늘" 카드뿐이다. 기존 루틴을 고칠 때도 "바로 시작"이 없고 "저장하기"만 있다 */
     @Test
-    fun startButtonHiddenWithoutCallback() {
-        setEditor(state(routineId = 5), onStartRoutine = null)
+    fun existingRoutineHasNoStartButton() {
+        setEditor(state(routineId = 5))
 
         composeRule.onAllNodesWithText("바로 시작").assertCountEquals(0)
-    }
-
-    @Test
-    fun startButtonPassesRoutineId() {
-        var started: Long? = null
-        setEditor(state(routineId = 5), onStartRoutine = { started = it })
-
-        composeRule.onNodeWithText("바로 시작").performClick()
-
-        assertEquals(5L, started)
-    }
-
-    @Test
-    fun startButtonHiddenForNewRoutine() {
-        setEditor(state(routineId = null), onStartRoutine = {})
-
-        composeRule.onAllNodesWithText("바로 시작").assertCountEquals(0)
+        composeRule.onNodeWithText("저장하기").assertIsEnabled()
     }
 
     /** 리뷰 C. 중량 의미는 세트 목표 화면(W21)의 무게 칸 이름으로 구분한다(W21-2 메모의 "추가 무게") */
@@ -76,7 +61,7 @@ class RoutineEditorScreenTest {
     @Test
     fun loadRecentButtonCallsBack() {
         var loaded = 0
-        setEditor(state(routineId = 5), onStartRoutine = null, onLoadRecent = { loaded++ })
+        setEditor(state(routineId = 5), onLoadRecent = { loaded++ })
 
         // 아래 단추 줄이 화면 위에 겹쳐 있어 누르기 대신 의미 동작으로 부른다
         composeRule.onNodeWithText("최근 기록 불러오기").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
@@ -92,7 +77,7 @@ class RoutineEditorScreenTest {
                 exerciseDraft(WeightType.EXTERNAL, sets = 3),
                 RoutineExerciseDraft(52, 7, RecordType.DURATION, WeightType.NONE, "30", listOf(SetTargetDraft(durationSeconds = "45"))),
             )
-        setEditor(state(routineId = 5, exercises = exercises), onStartRoutine = null)
+        setEditor(state(routineId = 5, exercises = exercises))
 
         composeRule.onNodeWithText("01").assertExists()
         composeRule.onNodeWithText("02").assertExists()
@@ -110,7 +95,7 @@ class RoutineEditorScreenTest {
     @Test
     fun tappingExerciseOpensDetail() {
         val opened = mutableListOf<Int>()
-        setEditor(state(routineId = 5), onStartRoutine = null, onOpenExercise = { opened += it })
+        setEditor(state(routineId = 5), onOpenExercise = { opened += it })
 
         composeRule.onNodeWithText("바벨 벤치프레스").performScrollTo().performClick()
 
@@ -120,7 +105,7 @@ class RoutineEditorScreenTest {
     /** 플랜 S15P31E101-645 T15(리뷰 F4). 오류가 있는 종목은 줄 아래에 빨간 이유를 적고(W3′-2 메모), 세트 목표 화면에서는 그 칸의 오류 문구를 보인다 */
     @Test
     fun exerciseErrorShowsInListRow() {
-        setEditor(state(routineId = 5).copy(errors = listOf(DraftError(DraftField.REPS, 0, 0))), onStartRoutine = null)
+        setEditor(state(routineId = 5).copy(errors = listOf(DraftError(DraftField.REPS, 0, 0))))
 
         composeRule.onNodeWithText("1세트: 1부터 999회 사이 정수예요.").assertExists()
         composeRule.onNodeWithText("1세트 · 60kg × 8").assertExists()
@@ -130,7 +115,6 @@ class RoutineEditorScreenTest {
     fun exerciseErrorShowsFieldMessageInDetail() {
         setEditor(
             state(routineId = 5).copy(errors = listOf(DraftError(DraftField.REPS, 0, 0)), openedExerciseIndex = 0),
-            onStartRoutine = null,
         )
 
         composeRule.onNodeWithText("1세트: 1부터 999회 사이 정수예요.").assertExists()
@@ -140,7 +124,7 @@ class RoutineEditorScreenTest {
     /** 새 루틴 만들기(빈 루틴 편집). 제목은 "새 루틴", 삭제가 없고 일정은 저장한 뒤 넣는다 */
     @Test
     fun newRoutineShowsEmptyEditor() {
-        setEditor(state(routineId = null, exercises = emptyList()).copy(draft = RoutineDraft()), onStartRoutine = {})
+        setEditor(state(routineId = null, exercises = emptyList()).copy(draft = RoutineDraft()))
 
         composeRule.onNodeWithText("새 루틴").assertExists()
         composeRule.onNodeWithText("삭제").assertDoesNotExist()
@@ -150,23 +134,20 @@ class RoutineEditorScreenTest {
         composeRule.onNodeWithText("저장하기").assertExists()
     }
 
-    /** W3′-3. 연결이 없으면 띠로 알리고 저장·삭제를 막는다. 시작은 남는다 */
+    /** W3′-3. 연결이 없으면 띠로 알리고 저장·삭제를 막는다 */
     @Test
-    fun offlineBlocksEditingButKeepsStart() {
-        var started: Long? = null
-        setEditor(state(routineId = 5), onStartRoutine = { started = it }, isOnline = false)
+    fun offlineBlocksEditing() {
+        setEditor(state(routineId = 5), isOnline = false)
 
         composeRule.onNodeWithText("인터넷에 연결되지 않았어요", substring = true).assertExists()
-        composeRule.onNodeWithText("연결되면 저장").assertIsNotEnabled()
+        composeRule.onNodeWithText("연결되면 저장할 수 있어요").assertIsNotEnabled()
         composeRule.onNodeWithText("삭제").assertIsNotEnabled()
-        composeRule.onNodeWithText("바로 시작").performClick()
-        assertEquals(5L, started)
     }
 
     /** W3′-2. 연결 문제로 저장하지 못하면 알림을 띄우고 단추가 "다시 저장하기"가 된다 */
     @Test
     fun saveFailureShowsRetry() {
-        setEditor(state(routineId = 5).copy(notice = RoutineEditorNotice.CONNECTION), onStartRoutine = null)
+        setEditor(state(routineId = 5).copy(notice = RoutineEditorNotice.CONNECTION))
 
         composeRule.onNodeWithText("저장하지 못했어요").assertExists()
         composeRule.onNodeWithText("연결이 불안정해요. 고친 내용은 이 화면에 그대로 있어요.").assertExists()
@@ -177,7 +158,7 @@ class RoutineEditorScreenTest {
     @Test
     fun setTargetsSheetClosesWithDone() {
         var closed = 0
-        setEditor(state(routineId = 5).copy(openedExerciseIndex = 0), onStartRoutine = null, onBack = { closed++ })
+        setEditor(state(routineId = 5).copy(openedExerciseIndex = 0), onBack = { closed++ })
 
         composeRule.onNodeWithText("세트 사이 휴식").assertExists()
         composeRule.onNodeWithText("저장하기").assertDoesNotExist()
@@ -190,7 +171,7 @@ class RoutineEditorScreenTest {
     @Test
     fun setTargetsSheetClosesWithScrim() {
         var closed = 0
-        setEditor(state(routineId = 5).copy(openedExerciseIndex = 0), onStartRoutine = null, onBack = { closed++ })
+        setEditor(state(routineId = 5).copy(openedExerciseIndex = 0), onBack = { closed++ })
 
         val scrim = SemanticsMatcher("닫기 덮개") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "닫기" }
         composeRule.onNode(scrim).performSemanticsAction(SemanticsActions.OnClick)
@@ -201,7 +182,7 @@ class RoutineEditorScreenTest {
     /** 시트를 닫으면 편집 화면을 다시 읽는다 */
     @Test
     fun closedSheetShowsOverview() {
-        setEditor(state(routineId = 5), onStartRoutine = null)
+        setEditor(state(routineId = 5))
 
         composeRule.onNodeWithText("저장하기").assertExists()
         composeRule.onNodeWithText("완료").assertDoesNotExist()
@@ -213,7 +194,6 @@ class RoutineEditorScreenTest {
     ) {
         setEditor(
             state(routineId = 5, exercises = listOf(exerciseDraft(weightType))).copy(openedExerciseIndex = 0),
-            onStartRoutine = null,
         )
 
         composeRule.onNodeWithText("세트 사이 휴식").assertExists()
@@ -222,7 +202,6 @@ class RoutineEditorScreenTest {
 
     private fun setEditor(
         uiState: RoutineEditorUiState,
-        onStartRoutine: ((Long) -> Unit)?,
         onLoadRecent: () -> Unit = {},
         onOpenExercise: (Int) -> Unit = {},
         isOnline: Boolean = true,
@@ -246,7 +225,6 @@ class RoutineEditorScreenTest {
                     onDeleteDismissed = {},
                     onDeleteConfirmed = {},
                     onRetryLoad = {},
-                    onStartRoutine = onStartRoutine,
                     onLoadRecent = onLoadRecent,
                     onOpenExercise = onOpenExercise,
                     isOnline = isOnline,

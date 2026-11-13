@@ -47,7 +47,6 @@ class WorkoutRecordDetailScreenTest {
         composeRule.onNodeWithContentDescription("완료 세트 6 / 9").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("총 볼륨 1,850kg. 무게 운동 기준, 맨몸과 시간 종목 제외").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("새 기록 1개").assertIsDisplayed()
-        composeRule.onNodeWithText("끝낸 운동은 고치거나 지울 수 없어요").assertIsDisplayed()
         composeRule.onAllNodesWithText("kcal", substring = true, useUnmergedTree = true).assertCountEquals(0)
     }
 
@@ -87,6 +86,17 @@ class WorkoutRecordDetailScreenTest {
         assertEquals(7L, routine)
     }
 
+    /** T10: 맨 위 잠금 줄("왜요?")은 없고, 고칠 수 없다는 말과 이유는 맨 아래 카드에만 있다 */
+    @Test
+    fun lockOnlyAtBottom() {
+        show(pushDay())
+
+        composeRule.onAllNodesWithText("왜요?").assertCountEquals(0)
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("푸시 데이 편집하기"))
+        composeRule.onAllNodesWithText("끝낸 운동은 고치거나 지울 수 없어요").assertCountEquals(1)
+        composeRule.onNodeWithText("이 기록으로 주간 횟수와 스트릭을 판정해서", substring = true).assertIsDisplayed()
+    }
+
     /** W9′a: 확인 필요 자유 운동은 거절 이유 카드, 목표 열 없이 실제만, 새 기록은 "—"이다 */
     @Test
     fun rejectedFreeWorkout() {
@@ -107,6 +117,20 @@ class WorkoutRecordDetailScreenTest {
         composeRule.onNodeWithText("자유 운동이라 목표 없이 실제 값만 있어요").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("1세트, 60kg × 12회").assertExists()
         composeRule.onAllNodesWithText("끝낸 운동은 고치거나 지울 수 없어요").assertCountEquals(0)
+    }
+
+    /** 자유 운동의 세트 목표는 입력 시작값(0kg × 10회)이라, 5kg × 10회를 해도 "+5kg" 같은 차이를 붙이지 않는다 */
+    @Test
+    fun freeWorkoutShowsNoDiff() {
+        val free =
+            pushDay().session!!.copy(
+                source = null,
+                performedExercises = listOf(exercise(1, 1, "레그 프레스", listOf(done(1, "0", 10, "5", 10)))),
+            )
+        show(WorkoutRecordDetailUiState(isLoading = false, session = free, totalVolumeKg = 50))
+
+        composeRule.onNodeWithContentDescription("1세트, 5kg × 10회").assertExists()
+        composeRule.onAllNodesWithText("+5kg", substring = true, useUnmergedTree = true).assertCountEquals(0)
     }
 
     private fun show(

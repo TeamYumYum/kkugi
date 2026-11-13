@@ -16,7 +16,7 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-// 진행 중 운동 카드(시안 W1′-2)와 운동 시작 화면의 진행 중 안내(W27)가 함께 쓰는 시각 표시 규칙.
+// 진행 중 운동 카드(시안 W1′-2)와 일정 화면의 진행 중 안내(W27)가 함께 쓰는 시각 표시 규칙.
 // 시각은 일정과 같은 한국 시간으로 보인다
 
 private val START_CLOCK = DateTimeFormatter.ofPattern("a h:mm", Locale.KOREAN)

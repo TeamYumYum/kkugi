@@ -18,10 +18,10 @@ import com.nyamnyam.feature.workout.ui.workoutstart.PendingStart
  * 화면이 보일 때마다(RESUMED) 사본과 목표를 다시 읽는다. 운동 화면에서 시작하거나 이어 한 결과가 반영된다.
  * ViewModel은 Hilt가 만든다(hiltViewModel, ADR-06). :app의 내비게이션 그래프가 이 Route를 등록한다(ADR-05).
  *
- * @param onOpenSchedule 오른쪽 위 달력 단추와 이번 주 일정 타일. 한 달 일정 화면(W22b)으로 간다. 기록 목록은 그 화면 오른쪽 위에 있다
+ * @param onOpenSchedule 오른쪽 위 달력 단추와 이번 주 일정 타일. 한 달 일정 화면(W22b)으로 간다
+ * @param onOpenRecords 달력 왼쪽의 기록 단추. 운동 기록 목록(W10)으로 간다
  * @param onOpenRoutines "내 루틴 전체 보기". 내 루틴(W18)으로 간다
- * @param onOpenStart 오늘 일정이 있는 날의 "다른 운동으로 시작". 운동 시작 화면으로 간다
- * @param onStartRoutine 일정이 없는 날 루틴 줄의 "시작"과 W27 뒤에 이어 시작할 루틴
+ * @param onStartRoutine "오늘" 카드 루틴 줄의 "시작"과 W27 뒤에 이어 시작할 루틴
  * @param onStartFree "빈 운동으로 시작"(W26)
  * @param onResumeSession 진행 중 카드의 "돌아가기"와 W29 "이어 하기"
  * @param onFinishSession W29 "끝내고 저장하기". 진행 중 세션의 끝내기 전 확인(W31)을 연다
@@ -35,14 +35,13 @@ fun WorkoutHomeRoute(
     modifier: Modifier = Modifier,
     onOpenRoutines: () -> Unit = {},
     onOpenSchedule: () -> Unit = {},
-    onOpenStart: () -> Unit = {},
+    onOpenRecords: () -> Unit = {},
     onStartRoutine: (Long) -> Unit = {},
     onStartFree: () -> Unit = {},
     onResumeSession: () -> Unit = {},
     onFinishSession: (clientId: String) -> Unit = {},
     onCancelSession: (clientId: String) -> Unit = {},
     onCreateRoutine: () -> Unit = {},
-    onOpenRoutine: (Long) -> Unit = {},
     onStartSchedule: (Long) -> Unit = {},
     onOpenRecommend: (Int) -> Unit = {},
     consumeRecommendResult: () -> RoutineRecommendResult? = { null },
@@ -85,13 +84,12 @@ fun WorkoutHomeRoute(
             actions =
                 WorkoutHomeActions(
                     onOpenSchedule = onOpenSchedule,
+                    onOpenRecords = onOpenRecords,
                     onOpenRoutines = onOpenRoutines,
-                    onOpenRoutine = onOpenRoutine,
                     onCreateRoutine = onCreateRoutine,
                     onStartSchedule = onStartSchedule,
                     onStartRoutine = onStartRoutine,
                     onStartFree = onStartFree,
-                    onOpenStart = onOpenStart,
                     onResumeSession = onResumeSession,
                     onFinishSession = onFinishSession,
                     onCancelSession = onCancelSession,

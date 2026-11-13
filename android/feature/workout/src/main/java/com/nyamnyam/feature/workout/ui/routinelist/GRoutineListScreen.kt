@@ -51,9 +51,7 @@ import com.nyamnyam.feature.workout.data.model.Routine
 import com.nyamnyam.feature.workout.ui.routineeditor.DIMMED_ALPHA
 import com.nyamnyam.feature.workout.ui.routineeditor.DotsIcon
 import com.nyamnyam.feature.workout.ui.routineeditor.LineButton
-import com.nyamnyam.feature.workout.ui.routineeditor.PlayIcon
 import com.nyamnyam.feature.workout.ui.routineeditor.RoutineDatesSheet
-import com.nyamnyam.feature.workout.ui.routineeditor.VectorIcon
 import com.nyamnyam.feature.workout.ui.routineeditor.deleteMessage
 import com.nyamnyam.feature.workout.ui.routineeditor.nextDateLabel
 import com.nyamnyam.feature.workout.ui.routineeditor.t4Style
@@ -66,7 +64,6 @@ class RoutineListActions(
     val onRefresh: () -> Unit = {},
     val onOpenRoutine: (Long) -> Unit = {},
     val onCreateRoutine: () -> Unit = {},
-    val onStartRoutine: (Long) -> Unit = {},
     val onOpenRecommend: () -> Unit = {},
     val onGoalSelected: (Int) -> Unit = {},
     val onGoalSave: () -> Unit = {},
@@ -86,8 +83,9 @@ class RoutineListActions(
 
 /**
  * W18 내 루틴. 저장한 루틴 수와 루틴 카드(이름, "5종목 · 17세트", 다음 일정). 오른쪽 위의 번개는 꾸기에게 추천받기, +는 새 루틴 만들기다.
- * 카드를 누르면 메뉴(W19)가 열리고, 시작하기·날짜에 넣기·고치기·삭제가 모두 그 안에 있다. 날짜 고르기는 W22c, 삭제 확인은 W20이다.
- * 목록은 폰 사본이라 오프라인에서도 보이고(D07), 아래로 당겨 서버에서 새로 받는다(D32). 연결이 없으면 시작만 쓸 수 있다.
+ * 카드를 누르면 메뉴(W19)가 열리고, 날짜에 넣기·고치기·삭제가 그 안에 있다. 운동 시작은 운동 탭과 일정에서만 한다(S15P31E101-670).
+ * 날짜 고르기는 W22c, 삭제 확인은 W20이다. 목록은 폰 사본이라 오프라인에서도 보이고(D07), 아래로 당겨 서버에서 새로 받는다(D32).
+ * 연결이 없으면 메뉴의 동작을 모두 막는다.
  *
  * @param isOnline 기기가 연결돼 있는지. 거짓이면 날짜에 넣기·고치기·삭제를 흐리게 막는다
  * @param toastState 안내 알림. Route가 문구를 넣는다
@@ -290,8 +288,8 @@ private fun summaryText(routine: Routine): String =
 
 /**
  * W19 루틴 메뉴. 제목(17px 700)과 "4종목 · 14세트 · 다음 일정 10월 30일(금)".
- * 맨 위에 "시작하기" 단추를 두고, 회색 카드 안에 날짜에 넣기·고치기, 떨어뜨린 빨간 "루틴 삭제"를 둔다.
- * 연결이 없으면 시작만 쓸 수 있고 나머지는 흐리게 "연결되면 쓸 수 있어요"를 붙인다(REQ-WORKOUT-02)
+ * 회색 카드 안에 날짜에 넣기·고치기, 떨어뜨린 빨간 "루틴 삭제"를 둔다. 시작은 운동 탭에서 한다(S15P31E101-670).
+ * 연결이 없으면 모두 흐리게 "연결되면 쓸 수 있어요"를 붙인다(REQ-WORKOUT-02)
  */
 @Composable
 private fun RoutineMenuSheet(
@@ -315,15 +313,6 @@ private fun RoutineMenuSheet(
                 color = colors.muted,
             )
         }
-        GButton(
-            text = stringResource(R.string.w_routine_menu_start),
-            onClick = {
-                actions.onMenuDismissed()
-                actions.onStartRoutine(routine.id)
-            },
-            modifier = Modifier.fillMaxWidth(),
-            leadingIcon = { VectorIcon(PlayIcon, colors.surface, 10.dp, height = 12.dp) },
-        )
         val offline = if (isOnline) null else stringResource(R.string.w_routine_menu_offline)
         MenuCard {
             MenuRow(

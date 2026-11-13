@@ -69,8 +69,6 @@
     <string name="workout_title">운동</string>
     <string name="workout_free_title">자유 운동</string>
     <string name="workout_active_title">진행 중인 운동이 있어요</string>
-    <string name="routine_list_start">시작</string>
-    <string name="routine_list_start_description">%1$s 시작</string>
     <string name="session_loading_description">운동 기록을 불러오고 있어요.</string>
     <string name="session_target_weight_reps">목표 %1$s%2$skg × %3$d회</string>
     <string name="session_target_reps">목표 %1$d회</string>
@@ -226,10 +224,6 @@
     <string name="g_workout_streak">%1$d주 연속</string>
     <string name="g_workout_section_today">오늘</string>
     <string name="g_workout_section_week">이번 주</string>
-    <string name="g_workout_exercise_progress">%1$d / %2$d 종목</string>
-    <string name="g_workout_exercise_progress_minutes">%1$d / %2$d 종목 · 약 %3$d분</string>
-    <string name="g_workout_start">시작하기</string>
-    <string name="g_workout_open_routine">%1$s 루틴 열기</string>
     <string name="g_workout_week_tile_detail">%1$s · %2$d종목</string>
     <string name="g_workout_week_tile_progress">%1$d / %2$d</string>
     <string name="g_workout_goal_question">주 몇 번 운동할까요?</string>

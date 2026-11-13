@@ -22,7 +22,7 @@ import java.util.Locale
 
 /**
  * W29 "끝내지 않은 운동이 있어요". 운동은 저절로 끝나지 않으므로(REQ-WORKOUT-17) 오래 둔 운동이 있으면 운동 탭이 보일 때 띄운다.
- * 시작 시각과 마지막 세트 시각을 적어 언제 멈췄는지 알게 한다. "이어 하기"는 운동 화면, "끝내고 저장하기"는 끝내기 전 확인(W31),
+ * 시작 시각과 마지막 세트 시각을 적어 언제 멈췄는지 알게 한다. 주 단추 "끝내고 저장하기"는 끝내기 전 확인(W31), 둘째 "이어 하기"는 운동 화면,
  * "기록 버리기"는 운동 취소 확인(W28)으로 간다. 고르면 시트를 닫은 뒤 콜백을 부른다.
  *
  * @param today 오늘(한국 날짜). "어제(10월 27일) 오후 7:02"처럼 날짜를 오늘 기준으로 적는다
@@ -66,19 +66,20 @@ internal fun UnfinishedWorkoutSheet(
                 )
             }
         }
-        GButton(
-            stringResource(R.string.schedule_resume),
-            {
-                close()
-                onResume()
-            },
-            Modifier.fillMaxWidth(),
-        )
+        // 오래 둔 운동은 끝내는 쪽이 흔하므로 "끝내고 저장하기"를 주 단추로 둔다(S15P31E101-670 결정 6)
         GButton(
             stringResource(R.string.w_tab_unfinished_finish),
             {
                 close()
                 onFinish()
+            },
+            Modifier.fillMaxWidth(),
+        )
+        GButton(
+            stringResource(R.string.schedule_resume),
+            {
+                close()
+                onResume()
             },
             Modifier.fillMaxWidth(),
             tone = GButtonTone.Line,

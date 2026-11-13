@@ -63,7 +63,7 @@ internal fun ScheduleSheets(
     start: (ScheduleItem) -> Unit,
 ) {
     when (sheet) {
-        is ScheduleSheet.Edit -> ScheduleDetailSheet(sheet, state.isSubmitting, actions, start)
+        is ScheduleSheet.Edit -> ScheduleDetailSheet(sheet, state.today, state.isSubmitting, actions, start)
         is ScheduleSheet.DeleteConfirm ->
             GConfirmDialog(
                 title = stringResource(R.string.schedule_delete_title),
@@ -85,18 +85,22 @@ internal fun ScheduleSheets(
 }
 
 /**
- * W24 하지 않은 지난 일정: 꾸기 `f-q`와 "10월 24일 토요일 · 하지 않음", 루틴 이름·요약, 안내, "▶ 지금 늦게 시작하기", "날짜 옮기기",
- * 아래 작은 안내. 예정 일정도 같은 모양으로 "지금 시작하기", "날짜 옮기기", "일정 지우기"를 둔다(시안에 없어 기존 지우기를 남긴다)
+ * 일정 줄을 누르면 여는 시트. 예정일과 [today]로 단추를 고른다(플랜 S15P31E101-670 결정 7).
+ * - W24 하지 않은 지난 일정: 꾸기 `f-q`와 "10월 24일 토요일 · 하지 않음", 루틴 이름·요약, 안내, "▶ 지금 늦게 시작하기", "날짜 옮기기", 아래 작은 안내
+ * - W24c 오늘 일정: "▶ 지금 시작하기", "날짜 옮기기", "일정 지우기"
+ * - W24b 앞으로의 일정: 아직 시작할 날이 아니라 시작 단추 없이 "날짜 옮기기", "일정 지우기"
  */
 @Composable
 private fun ScheduleDetailSheet(
     sheet: ScheduleSheet.Edit,
+    today: LocalDate,
     isSubmitting: Boolean,
     actions: WorkoutScheduleActions,
     start: (ScheduleItem) -> Unit,
 ) {
     val item = sheet.item
     val missed = item.status == ScheduleStatus.MISSED
+    val future = !missed && sheet.date > today
     val name = item.routineName ?: stringResource(R.string.schedule_routine_missing)
     GSheet(onDismiss = actions.onSheetDismissed) {
         val close: () -> Unit = { dismiss() }
@@ -116,20 +120,28 @@ private fun ScheduleDetailSheet(
             pose = if (missed) "f-q" else "f-calm",
         )
         GText(
-            stringResource(if (missed) R.string.w_tab_missed_body else R.string.w_tab_planned_body),
+            stringResource(
+                when {
+                    missed -> R.string.w_tab_missed_body
+                    future -> R.string.w_tab_future_body
+                    else -> R.string.w_tab_planned_body
+                },
+            ),
             style = t3(FontWeight.Normal),
             color = GTheme.colors.subtleText,
         )
-        GButton(
-            stringResource(if (missed) R.string.w_tab_start_late else R.string.w_tab_start_now),
-            {
-                close()
-                start(item)
-            },
-            Modifier.fillMaxWidth(),
-            enabled = item.canStart && !isSubmitting,
-            leadingIcon = { PlayTriangle(GTheme.colors.surface) },
-        )
+        if (!future) {
+            GButton(
+                stringResource(if (missed) R.string.w_tab_start_late else R.string.w_tab_start_now),
+                {
+                    close()
+                    start(item)
+                },
+                Modifier.fillMaxWidth(),
+                enabled = item.canStart && !isSubmitting,
+                leadingIcon = { PlayTriangle(GTheme.colors.surface) },
+            )
+        }
         GButton(
             stringResource(R.string.schedule_move),
             actions.onMoveClick,

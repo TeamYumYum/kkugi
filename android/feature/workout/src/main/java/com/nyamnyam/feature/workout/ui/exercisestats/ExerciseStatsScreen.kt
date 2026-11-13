@@ -21,6 +21,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,7 +68,7 @@ import java.math.BigDecimal
 /**
  * 한 운동의 변화와 현재 PR(화면 설계 2 W54·W55·W56·W57). 위에 운동 이름과 "가슴 · 바벨 · 무게와 횟수", 아래에 변화·현재 PR 탭을 둔다.
  * 변화는 "최고 무게"(선, W54)와 "볼륨"(막대, W55) 칩으로 바꾸고, 그래프 위 큰 숫자는 고른 날(기본은 가장 최근 날)의 값이다.
- * "날짜별"은 최근 세 날이고 누르면 그날 기록 상세로 간다. 현재 PR(W56)은 반복 횟수마다 가장 무거운 기록이다.
+ * "날짜별"은 최근 다섯 날(더 보기로 모두)이고 누르면 그날 기록 상세로 간다. 현재 PR(W56)은 반복 횟수마다 가장 무거운 기록이다.
  * 무게가 없는 운동(W57)은 빈 그래프 대신 이유를 알리고 날짜별 세트 값을 보인다. 상태와 콜백만 받는다
  *
  * @param onOpenDay 날짜별 줄. 값은 그날 기록의 세션 ID와 서버 ID다
@@ -266,6 +270,7 @@ private fun statsChartCard(
                 style = GTheme.typography.caption.copy(fontSize = 11.5.sp),
                 color = GTheme.colors.muted,
             )
+            uiState.selectedChange?.let { statsChangePill(it, uiState.metric, Modifier.padding(start = 8.dp, bottom = 3.dp)) }
             Box(Modifier.weight(1f))
             GText(
                 stringResource(R.string.w_stats_selected_day, day.date.statsMonthDay()),
@@ -304,7 +309,43 @@ private fun statsChartCard(
                 onSelect = { onSelectDay(offset + it) },
             )
         }
+        GText(
+            stringResource(R.string.w_stats_chart_range, CHART_DAYS),
+            Modifier.fillMaxWidth().padding(top = 4.dp),
+            style = GTheme.typography.caption.copy(fontSize = 11.sp),
+            color = GTheme.colors.muted,
+            textAlign = TextAlign.End,
+        )
     }
+}
+
+/** 큰 숫자 옆 차이 칩: 늘면 파랑 "지난번보다 +2.5kg", 같으면 회색 "지난번과 같아요", 줄면 회색 "지난번보다 −5kg" */
+@Composable
+private fun statsChangePill(
+    change: BigDecimal,
+    metric: StatsMetric,
+    modifier: Modifier = Modifier,
+) {
+    val amount = change.abs().let { if (metric == StatsMetric.MAX_WEIGHT) it.statsKg() else it.statsVolume() }
+    val up = change.signum() > 0
+    val text =
+        when (change.signum()) {
+            1 -> stringResource(R.string.w_stats_change_up, amount)
+            0 -> stringResource(R.string.w_stats_change_same)
+            else -> stringResource(R.string.w_stats_change_down, amount)
+        }
+    GText(
+        text,
+        modifier
+            .background(if (up) GTheme.colors.primarySoft else RecordChipGray, CircleShape)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        style =
+            GTheme.typography.caption
+                .copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                .gNum(),
+        color = if (up) GTheme.colors.primaryInk else GTheme.colors.subtleText,
+        maxLines = 1,
+    )
 }
 
 /** 시안 `.fchip`(높이 28, 12px). 고른 칩은 회색 바탕, 아니면 회색 테두리다 */
@@ -332,7 +373,7 @@ private fun statsMetricChip(
     }
 }
 
-/** 날짜별(W54·W55): 최근 세 날의 "10/27 화", 최고 무게, 볼륨. 고른 지표 쪽이 굵다 */
+/** 날짜별(W54·W55): 최근 날들의 "10/27 화", 최고 무게, 볼륨. 고른 지표 쪽이 굵다 */
 @Composable
 private fun statsWeightDays(
     uiState: ExerciseStatsUiState,
@@ -379,14 +420,15 @@ private fun statsValueStyle(bold: Boolean) =
         .copy(fontSize = 13.5.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
         .gNum()
 
-/** 최근 세 날의 줄. 줄을 누르면 그날 기록 상세(W9′)로 간다 */
+/** 최근 다섯 날의 줄과 "날짜 더 보기 · N개"(누르면 모든 날). 줄을 누르면 그날 기록 상세(W9′)로 간다 */
 @Composable
 private fun statsDayRows(
     days: List<ExerciseDay>,
     content: @Composable RowScope.(ExerciseDay) -> Unit,
     onOpenDay: (String, Long?) -> Unit,
 ) {
-    val recent = days.takeLast(RECENT_DAYS).reversed()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val recent = (if (expanded) days else days.takeLast(RECENT_DAYS)).reversed()
     GCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(start = 14.dp, end = 12.dp),
@@ -421,6 +463,21 @@ private fun statsDayRows(
                 )
                 content(day)
             }
+        }
+        val hidden = days.size - recent.size
+        if (hidden > 0) {
+            HorizontalDivider(thickness = GTheme.spacing.hairline, color = GTheme.colors.line)
+            GText(
+                stringResource(R.string.w_stats_more_days, hidden),
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 42.dp)
+                    .clickable(role = Role.Button) { expanded = true }
+                    .padding(vertical = 12.dp),
+                style = GTheme.typography.body.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                color = GTheme.colors.primaryInk,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
@@ -621,5 +678,5 @@ private fun statsNoWeight(uiState: ExerciseStatsUiState) {
 /** 그래프에 그리는 최근 날 수. 기간 고르기는 요구사항에 없어 최근 날만 그린다 */
 private const val CHART_DAYS = 10
 
-/** 날짜별 줄 수(시안 W54: 최근 세 날) */
-private const val RECENT_DAYS = 3
+/** 처음 보이는 날짜별 줄 수. 더 있으면 "날짜 더 보기"로 모두 연다 */
+private const val RECENT_DAYS = 5

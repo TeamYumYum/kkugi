@@ -11,16 +11,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.component.KkugiAppBar
 import com.nyamnyam.designsystem.component.KkugiAppBarTextAction
 import com.nyamnyam.designsystem.component.KkugiBottomCta
 import com.nyamnyam.designsystem.component.KkugiButton
-import com.nyamnyam.designsystem.component.KkugiButtonSize
-import com.nyamnyam.designsystem.component.KkugiButtonVariant
 import com.nyamnyam.designsystem.component.KkugiCallout
 import com.nyamnyam.designsystem.component.KkugiListItem
 import com.nyamnyam.designsystem.theme.KkugiTheme
@@ -40,7 +36,6 @@ fun RoutineListScreen(
     onOpenRoutine: (Long) -> Unit,
     onCreateRoutine: () -> Unit,
     modifier: Modifier = Modifier,
-    onStartRoutine: (Long) -> Unit = {},
     onOpenGoalSheet: () -> Unit = {},
     onRetryGoal: () -> Unit = {},
     onGoalSelected: (Int) -> Unit = {},
@@ -101,17 +96,6 @@ fun RoutineListScreen(
                                     routine.exercises.size,
                                     routine.exercises.sumOf { it.targets.size },
                                 ),
-                            suffix = {
-                                // 운동 탭, 내 루틴, 시작의 3탭으로 루틴 운동을 시작한다(REQ-WORKOUT-09, D05)
-                                val description = stringResource(R.string.routine_list_start_description, routine.name)
-                                KkugiButton(
-                                    text = stringResource(R.string.routine_list_start),
-                                    onClick = { onStartRoutine(routine.id) },
-                                    size = KkugiButtonSize.Small,
-                                    variant = KkugiButtonVariant.NeutralWeak,
-                                    modifier = Modifier.semantics { contentDescription = description },
-                                )
-                            },
                             showChevron = true,
                             onClick = { onOpenRoutine(routine.id) },
                             modifier = Modifier.heightIn(min = 48.dp),

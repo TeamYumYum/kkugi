@@ -110,9 +110,6 @@ internal val DotsIcon: ImageVector =
             "M17.1 12a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0-3.8 0z",
     )
 
-/** 시안 `playT`: 10×12 채운 삼각형 */
-internal val PlayIcon: ImageVector = fillIcon("play", 10f, 12f, "M1 1l8 5-8 5z")
-
 @Composable
 internal fun VectorIcon(
     icon: ImageVector,

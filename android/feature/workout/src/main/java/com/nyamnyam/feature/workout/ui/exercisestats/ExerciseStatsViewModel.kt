@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.math.RoundingMode
 import javax.inject.Inject
 
 /** 변화(W54·W55)와 현재 PR(W56) */
@@ -81,6 +83,19 @@ data class ExerciseStatsUiState(
 
     /** 그래프 위 큰 숫자의 날 */
     val selectedDay: ExerciseDay? get() = days.getOrNull(selectedIndex ?: days.lastIndex)
+
+    /** 큰 숫자 옆 차이 칩: 큰 숫자의 날에서 바로 앞 날의 값을 뺀 값(고른 지표). 앞 날이 없거나 무게가 없는 날이면 null */
+    val selectedChange: BigDecimal?
+        get() {
+            val index = selectedIndex ?: days.lastIndex
+            val day = days.getOrNull(index) ?: return null
+            val before = days.getOrNull(index - 1) ?: return null
+            return when (metric) {
+                StatsMetric.MAX_WEIGHT -> day.maxWeightKg?.let { now -> before.maxWeightKg?.let { now - it } }
+                // 볼륨은 정수로 보이므로 먼저 반올림해 "+0kg"이 나오지 않게 한다
+                StatsMetric.VOLUME -> (day.volumeKg - before.volumeKg).setScale(0, RoundingMode.HALF_UP)
+            }
+        }
 }
 
 /**

@@ -44,7 +44,7 @@ internal fun WorkoutSession.doneExercises(): Int =
 internal fun WorkoutSession.completedSets(): Int =
     performedExercises.sumOf { exercise -> exercise.sets.count { it.status == SetStatus.COMPLETED } }
 
-/** 진행 중 세션의 "진행 중" 카드 모델. 운동 탭(W1′-2)과 운동 시작 화면의 진행 중 안내(W27)가 함께 쓴다 */
+/** 진행 중 세션의 "진행 중" 카드 모델. 운동 탭(W1′-2)과 일정 화면의 진행 중 안내(W27)가 함께 쓴다 */
 internal fun WorkoutSession.activeTile(): TodayTile.Active =
     TodayTile.Active(
         clientId = clientId,
@@ -160,8 +160,7 @@ internal fun nextSchedule(
     }
 
 /**
- * W1′-1 "오늘" 카드의 루틴 순서. 다음 예정 일정의 루틴을 맨 앞에 두고 나머지는 사본 순서를 따른다.
- * 카드는 이 중 앞의 [TODAY_ROUTINE_LIMIT]개만 보인다
+ * W1′-1 "오늘" 카드의 루틴 순서. 다음 예정 일정의 루틴을 맨 앞에 두고 나머지는 사본 순서를 따른다
  */
 internal fun todayRoutines(
     routines: List<Routine>,
@@ -174,9 +173,6 @@ internal fun todayRoutines(
         .map { routine -> RoutineChoice(routine.id, routine.name, routine.exercises.size, routine.exercises.sumOf { it.targets.size }) }
         .sortedByDescending { it.id == nextId }
 }
-
-/** W1′-1 "오늘" 카드에 바로 보이는 루틴 수. 나머지는 "루틴 N개 더 보기"로 루틴 목록을 연다 */
-internal const val TODAY_ROUTINE_LIMIT = 3
 
 private fun nextPlanned(
     routines: List<Routine>,

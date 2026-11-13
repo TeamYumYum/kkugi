@@ -278,4 +278,39 @@ class WorkoutScheduleScreenTest {
         composeRule.onNodeWithText("지금 시작하기").assertIsNotEnabled().performClick()
         assertEquals(emptyList<Long>(), started)
     }
+
+    /** 플랜 S15P31E101-670 T7. W24b 앞으로의 일정 시트에는 시작 단추가 없고 옮기기·지우기만 있다 */
+    @Test
+    fun futureSheetHasNoStart() {
+        val planned = ScheduleItem(1, "가슴", 1, 3, ScheduleStatus.PLANNED, null)
+        show(state(items = listOf(planned), sheet = ScheduleSheet.Edit(planned, today.plusDays(1))), WorkoutScheduleActions())
+
+        composeRule.onNodeWithText("지금 시작하기").assertDoesNotExist()
+        composeRule.onNodeWithText("지금 늦게 시작하기").assertDoesNotExist()
+        composeRule.onNodeWithText("날짜 옮기기").assertIsDisplayed()
+        composeRule.onNodeWithText("일정 지우기").assertIsDisplayed()
+        composeRule.onNodeWithText("그날이 되면 운동 탭에서 시작할 수 있어요", substring = true).assertIsDisplayed()
+    }
+
+    /** 플랜 S15P31E101-670 T8. W24c 오늘 일정 시트에는 시작·옮기기·지우기가 있다 */
+    @Test
+    fun todaySheetStartsMovesOrDeletes() {
+        val planned = ScheduleItem(1, "가슴", 1, 3, ScheduleStatus.PLANNED, null)
+        show(state(items = listOf(planned), sheet = ScheduleSheet.Edit(planned, today)), WorkoutScheduleActions())
+
+        composeRule.onNodeWithText("지금 시작하기").assertIsDisplayed()
+        composeRule.onNodeWithText("날짜 옮기기").assertIsDisplayed()
+        composeRule.onNodeWithText("일정 지우기").assertIsDisplayed()
+    }
+
+    /** 플랜 S15P31E101-670 T9. W24 지난 일정 시트에는 늦게 시작·옮기기가 있고 지우기가 없다 */
+    @Test
+    fun missedSheetHasNoDelete() {
+        val missed = ScheduleItem(1, "가슴", 1, 3, ScheduleStatus.MISSED, null)
+        show(state(items = listOf(missed), sheet = ScheduleSheet.Edit(missed, today.minusDays(1))), WorkoutScheduleActions())
+
+        composeRule.onNodeWithText("지금 늦게 시작하기").assertIsDisplayed()
+        composeRule.onNodeWithText("날짜 옮기기").assertIsDisplayed()
+        composeRule.onNodeWithText("일정 지우기").assertDoesNotExist()
+    }
 }

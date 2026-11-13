@@ -115,8 +115,13 @@ class RoutineEditorViewModel
             }
         }
 
+        /** "+ 세트 추가": 마지막 세트와 같은 무게·횟수로 채운다. 세트가 없으면 빈 세트다(S15P31E101-670, 운동 중 세트 추가 W11과 같은 규칙) */
         fun onAddSet(exerciseIndex: Int) =
-            updateDraft { it.updateExercise(exerciseIndex) { exercise -> exercise.copy(targets = exercise.targets + SetTargetDraft()) } }
+            updateDraft {
+                it.updateExercise(exerciseIndex) { exercise ->
+                    exercise.copy(targets = exercise.targets + (exercise.targets.lastOrNull() ?: SetTargetDraft()))
+                }
+            }
 
         /** 같은 목표의 세트를 바로 뒤에 추가한다(D15). 이후 수정은 그 세트에만 적용된다 */
         fun onCopySet(
@@ -210,31 +215,8 @@ class RoutineEditorViewModel
             }
         }
 
-        fun onSave() = save(startAfter = false)
-
-        /**
-         * "이 루틴으로 시작". 저장하지 않은 수정이 있으면 먼저 저장하고, 저장이 끝나야 시작한다.
-         * 운동은 사본의 루틴으로 시작하므로, 저장하지 않고 시작하면 고친 무게와 횟수가 운동에 빠진다
-         */
-        fun onStartRequested() {
-            val state = _uiState.value
-            val id = state.routineId ?: return
-            if (state.isBusy()) return
-            if (state.isDirty) save(startAfter = true) else _uiState.update { it.copy(startRoutine = id) }
-        }
-
-        fun onStartConsumed() = _uiState.update { it.copy(startRoutine = null) }
-
-        /** 저장하지 않은 수정이 있는 채 목록 화면에서 뒤로 가려 한다. 버릴지 묻는다 */
-        fun onDiscardRequested() = _uiState.update { it.copy(showDiscardDialog = true) }
-
-        fun onDiscardDismissed() = _uiState.update { it.copy(showDiscardDialog = false) }
-
-        // 최근 기록을 불러오는 중이면 채우기 전 초안을 저장하지 않도록 막는다(S15P31E101-491)
-        private fun RoutineEditorUiState.isBusy() = isLoading || loadFailed || isSaving || isDeleting || isLoadingRecent || result != null
-
-        /** 검증한 뒤 저장한다. [startAfter]면 저장한 초안을 기준으로 삼고 화면에 남아 시작 이벤트를 낸다 */
-        private fun save(startAfter: Boolean) {
+        /** 검증한 뒤 저장한다 */
+        fun onSave() {
             val state = _uiState.value
             if (state.isBusy()) return
             val errors = state.draft.validate()
@@ -252,13 +234,7 @@ class RoutineEditorViewModel
                     } else {
                         routineRepository.replaceRoutine(routineId, state.draft)
                     }
-                    _uiState.update {
-                        if (startAfter && routineId != null) {
-                            it.copy(savedDraft = state.draft, startRoutine = routineId)
-                        } else {
-                            it.copy(result = RoutineEditorResult.SAVED)
-                        }
-                    }
+                    _uiState.update { it.copy(result = RoutineEditorResult.SAVED) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -266,10 +242,7 @@ class RoutineEditorViewModel
                     if (e.isNotFound()) {
                         _uiState.update { it.copy(result = RoutineEditorResult.GONE) }
                     } else {
-                        val notice = noticeOf(e)
-                        // 운동은 오프라인에서도 시작된다(REQ-WORKOUT-20). 연결이 없어 저장하지 못했으면 저장된 루틴으로 시작할지 묻는다
-                        val offlineStart = startAfter && notice == RoutineEditorNotice.CONNECTION
-                        _uiState.update { it.copy(notice = notice.takeUnless { offlineStart }, showOfflineStartDialog = offlineStart) }
+                        _uiState.update { it.copy(notice = noticeOf(e)) }
                     }
                 } finally {
                     _uiState.update { it.copy(isSaving = false) }
@@ -277,11 +250,13 @@ class RoutineEditorViewModel
             }
         }
 
-        /** 연결이 없어 저장하지 못한 채 저장된 루틴으로 시작한다. 고친 내용은 이 화면에 그대로 남는다 */
-        fun onOfflineStartConfirmed() =
-            _uiState.update { state -> state.copy(showOfflineStartDialog = false, startRoutine = state.routineId) }
+        /** 저장하지 않은 수정이 있는 채 목록 화면에서 뒤로 가려 한다. 버릴지 묻는다 */
+        fun onDiscardRequested() = _uiState.update { it.copy(showDiscardDialog = true) }
 
-        fun onOfflineStartDismissed() = _uiState.update { it.copy(showOfflineStartDialog = false) }
+        fun onDiscardDismissed() = _uiState.update { it.copy(showDiscardDialog = false) }
+
+        // 최근 기록을 불러오는 중이면 채우기 전 초안을 저장하지 않도록 막는다(S15P31E101-491)
+        private fun RoutineEditorUiState.isBusy() = isLoading || loadFailed || isSaving || isDeleting || isLoadingRecent || result != null
 
         /**
          * 종목마다 마지막으로 수행한 세션(D30)의 기록으로 초안의 무게와 세트를 채운다(D51, S15P31E101-491 결정 12). 저장하지 않는다.

@@ -12,7 +12,6 @@
     <string name="w_record_no_schedule">일정 없음</string>
     <string name="w_record_performed">실제 수행</string>
     <string name="w_record_locked">끝낸 운동은 고치거나 지울 수 없어요</string>
-    <string name="w_record_why">왜요?</string>
     <string name="w_record_locked_reason">이 기록으로 주간 횟수와 스트릭을 판정해서 그대로 보관해요. 다음 운동의 목표를 바꾸려면 루틴 편집에서 "최근 기록 불러오기"를 써요.</string>
     <string name="w_record_edit_routine">%1$s 편집하기</string>
     <string name="w_record_none">—</string>
@@ -95,7 +94,12 @@
     <string name="w_stats_volume">볼륨</string>
     <string name="w_stats_kg">kg</string>
     <string name="w_stats_kg_value">%1$skg</string>
-    <string name="w_stats_selected_day">%1$s · 운동한 날마다</string>
+    <string name="w_stats_selected_day">%1$s</string>
+    <string name="w_stats_change_up">지난번보다 +%1$skg</string>
+    <string name="w_stats_change_down">지난번보다 −%1$skg</string>
+    <string name="w_stats_change_same">지난번과 같아요</string>
+    <string name="w_stats_chart_range">최근 %1$d번 · 운동한 날마다</string>
+    <string name="w_stats_more_days">날짜 더 보기 · %1$d개</string>
     <string name="w_stats_no_days">아직 이 운동의 기록이 없어요</string>
     <string name="w_stats_volume_note">볼륨은 그날 끝낸 세트의 무게 × 횟수를 더한 값이에요</string>
     <string name="w_stats_by_day">날짜별</string>
