@@ -7,6 +7,7 @@ import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.generated.model.NewRecordResponse
 import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
+import com.nyamnyam.feature.workout.data.WorkoutBadgeRepository
 import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.model.Routine
 import com.nyamnyam.feature.workout.data.model.SessionExercise
@@ -55,6 +56,7 @@ class WorkoutFinishViewModel
         sessionRepository: WorkoutSessionRepository,
         private val weeklyRepository: WeeklyWorkoutRepository,
         private val routineRepository: RoutineRepository,
+        private val badgeRepository: WorkoutBadgeRepository,
         savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
         private val clientId: String? = savedStateHandle[WorkoutFinishNavigation.ARG_CLIENT_ID]
@@ -97,6 +99,29 @@ class WorkoutFinishViewModel
                     .combine(visible) { state, visible -> state.takeIf { visible } }
                     .distinctUntilChanged()
                     .collectLatest { state -> state?.let { updateStreak(it) } }
+            }
+            // 이 화면은 받은 뱃지를 곧바로 시트로 띄운다. 본 것으로 적어 성장 탭이 같은 뱃지를 다시 띄우지 않게 한다(S15P31E101-675)
+            viewModelScope.launch {
+                session
+                    .map { session ->
+                        session
+                            ?.newBadges
+                            .orEmpty()
+                            .map { it.code }
+                            .toSet()
+                    }.catch { emit(emptySet<String>()) }
+                    .distinctUntilChanged()
+                    .collect { codes -> if (codes.isNotEmpty()) markBadgesShown(codes) }
+            }
+        }
+
+        private suspend fun markBadgesShown(codes: Set<String>) {
+            try {
+                badgeRepository.markShown(codes)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 적지 못하면 성장 탭이 같은 뱃지를 한 번 더 띄울 뿐이라 화면에는 알리지 않는다
             }
         }
 

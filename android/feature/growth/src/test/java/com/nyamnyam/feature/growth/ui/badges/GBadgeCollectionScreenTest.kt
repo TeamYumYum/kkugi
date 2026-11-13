@@ -58,7 +58,7 @@ class GBadgeCollectionScreenTest {
         }
         composeRule
             .onNodeWithText(
-                "최신 기록을 불러오지 못해 이전 값을 보여 드려요. 새로고침으로 다시 확인해 주세요.",
+                "최신 기록을 불러오지 못해 이전 값을 보여 드려요. 아래 다시 시도로 확인해 주세요.",
             ).performScrollTo()
             .assertIsDisplayed()
         composeRule.onNodeWithText("다시 시도").performScrollTo().performClick()

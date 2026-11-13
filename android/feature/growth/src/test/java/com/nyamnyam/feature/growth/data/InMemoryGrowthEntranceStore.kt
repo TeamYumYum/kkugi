@@ -29,11 +29,4 @@ class InMemoryGrowthEntranceStore(
                 lastSeenWorkoutLongestWeeks = workoutLongestWeeks ?: memory.lastSeenWorkoutLongestWeeks,
             )
     }
-
-    override suspend fun rememberShownBadges(
-        memberId: Long?,
-        codes: Set<String>,
-    ) {
-        memory = memory.copy(shownBadgeCodes = memory.shownBadgeCodes.orEmpty() + codes)
-    }
 }

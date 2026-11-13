@@ -25,7 +25,10 @@ data class StreakDetailContent(
     val workoutMilestones: List<BadgeItem> = emptyList(),
 )
 
-/** 빈 날짜는 달력 앞뒤의 정렬 칸이다. 기간 밖 날짜는 판정을 추측하지 않는다. */
+/**
+ * 달력 한 칸. 기간 밖 날짜는 판정을 추측하지 않는다.
+ * [inMonth]가 false면 첫 줄·마지막 줄을 채우는 이전·다음 달 날짜다(S15P31E101-675). 화면은 흐리게 그린다.
+ */
 data class StreakCalendarDay(
     val date: LocalDate,
     val mark: StreakMark,
@@ -34,6 +37,7 @@ data class StreakCalendarDay(
     val weeklyGoal: Boolean,
     val isToday: Boolean,
     val isDimmed: Boolean,
+    val inMonth: Boolean = true,
 ) {
     val description: String
         get() =
@@ -46,34 +50,45 @@ internal val StreakDetailContent.currentMonth: YearMonth get() = YearMonth.from(
 internal val StreakDetailContent.firstMonth: YearMonth
     get() = if (summary.started) YearMonth.from(summary.path.from ?: summary.today).coerceAtMost(currentMonth) else currentMonth
 
-/** 서버가 알려 준 기간만 표시한다. 오늘은 식단 판정 대신 운동 기록만 표시한다. */
-internal fun GrowthSummary.calendarDays(month: YearMonth): List<StreakCalendarDay?> {
-    val leading = month.atDay(1).dayOfWeek.value - 1
-    val days =
-        (1..month.lengthOfMonth()).map { number ->
-            val date = month.atDay(number)
-            val known = started && path.from?.let { date >= it && date <= today } == true
-            val result = if (known && date < today) path.days[date] else null
-            val workout = known && date in workoutDates
-            StreakCalendarDay(
-                date = date,
-                mark = StreakMark.of(result == DayResult.ACHIEVED, workout),
-                dietDescription =
-                    when {
-                        date > today -> "예정"
-                        date == today -> "판정 전"
-                        result == DayResult.ACHIEVED -> "식단 달성"
-                        result == DayResult.MISSED -> "식단 미달성"
-                        else -> "식단 판정 없음"
-                    },
-                workedOut = workout,
-                weeklyGoal = known && date in weeklyGoalDates,
-                isToday = date == today,
-                isDimmed = !known,
-            )
-        }
-    val trailing = (7 - (leading + days.size) % 7) % 7
-    return List(leading) { null } + days + List(trailing) { null }
+/**
+ * 월요일부터 일요일까지 7칸씩 채운 달력. 첫 줄과 마지막 줄의 빈자리는 이전·다음 달 날짜로 채운다(S15P31E101-675).
+ * 서버가 알려 준 기간만 표시한다. 오늘은 식단 판정 대신 운동 기록만 표시한다.
+ */
+internal fun GrowthSummary.calendarDays(month: YearMonth): List<StreakCalendarDay> {
+    val first = month.atDay(1)
+    val leading = first.dayOfWeek.value - 1
+    val trailing = (7 - (leading + month.lengthOfMonth()) % 7) % 7
+    val start = first.minusDays(leading.toLong())
+    return List(leading + month.lengthOfMonth() + trailing) { offset ->
+        val date = start.plusDays(offset.toLong())
+        calendarDay(date, inMonth = YearMonth.from(date) == month)
+    }
+}
+
+private fun GrowthSummary.calendarDay(
+    date: LocalDate,
+    inMonth: Boolean,
+): StreakCalendarDay {
+    val known = started && path.from?.let { date >= it && date <= today } == true
+    val result = if (known && date < today) path.days[date] else null
+    val workout = known && date in workoutDates
+    return StreakCalendarDay(
+        date = date,
+        mark = StreakMark.of(result == DayResult.ACHIEVED, workout),
+        dietDescription =
+            when {
+                date > today -> "예정"
+                date == today -> "판정 전"
+                result == DayResult.ACHIEVED -> "식단 달성"
+                result == DayResult.MISSED -> "식단 미달성"
+                else -> "식단 판정 없음"
+            },
+        workedOut = workout,
+        weeklyGoal = known && date in weeklyGoalDates,
+        isToday = date == today,
+        isDimmed = !known,
+        inMonth = inMonth,
+    )
 }
 
 internal fun GrowthSummary.toDetailContent(): StreakDetailContent {

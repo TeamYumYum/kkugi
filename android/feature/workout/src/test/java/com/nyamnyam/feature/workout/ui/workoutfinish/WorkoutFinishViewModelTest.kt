@@ -13,6 +13,7 @@ import com.nyamnyam.feature.workout.data.FakeWeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutScheduleRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
+import com.nyamnyam.feature.workout.data.WorkoutBadgeRepository
 import com.nyamnyam.feature.workout.data.model.GoalHistoryWeek
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.Routine
@@ -63,6 +64,16 @@ class WorkoutFinishViewModelTest {
     private val sessions = FakeWorkoutSessionRepository()
     private val weekly = FakeWeeklyWorkoutRepository()
     private val routines = FakeRoutineRepository()
+
+    /** 본 것으로 적은 뱃지 종류를 부른 순서대로 쌓는다(S15P31E101-675) */
+    private val badges =
+        object : WorkoutBadgeRepository {
+            val marked = mutableListOf<Set<String>>()
+
+            override suspend fun markShown(codes: Set<String>) {
+                marked += codes
+            }
+        }
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -134,6 +145,20 @@ class WorkoutFinishViewModelTest {
 
             assertEquals(ID, result.clientId)
             assertEquals(newBadges, result.newBadges)
+        }
+
+    // S15P31E101-675. 시트로 띄우는 새 뱃지를 본 것으로 적어 성장 탭이 다시 띄우지 않게 한다. 결과가 바뀌지 않으면 다시 적지 않는다
+    @Test
+    fun `새_뱃지를_본_뱃지로_한_번_적는다`() =
+        runTest {
+            sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.PENDING_UPLOAD))
+            viewModel(ID)
+            assertTrue(badges.marked.isEmpty())
+
+            sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.SAVED).copy(newBadges = newBadges))
+            sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.SAVED).copy(newBadges = newBadges))
+
+            assertEquals(listOf(newBadges.mapTo(mutableSetOf()) { it.code }), badges.marked)
         }
 
     @Test
@@ -787,6 +812,7 @@ class WorkoutFinishViewModelTest {
                 sessions,
                 repository,
                 routines,
+                badges,
                 SavedStateHandle(
                     mapOf(
                         WorkoutFinishNavigation.ARG_CLIENT_ID to clientId,

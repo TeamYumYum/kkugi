@@ -495,18 +495,28 @@ class GGrowthHomeScreenTest {
         composeRule.onNodeWithText("뱃지 2개 받았어요").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(BadgeTexts.SECTION_LINK).assertIsDisplayed()
         composeRule.onAllNodesWithText(BadgeTexts.COLLECTION_TITLE).assertCountEquals(0)
-        badges.forEach { badge ->
+        badges.filter { it.earned }.forEach { badge ->
             composeRule.onNodeWithText(badge.name).performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithTag("growth-badge-${badge.code}", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         }
     }
 
     @Test
-    fun badgeRowDistinguishesEarned() {
+    fun badgeRowShowsOnlyEarned() {
+        // 성장 탭에는 받은 뱃지만 둔다. 못 받은 뱃지는 전체 보기에서 본다(S15P31E101-675)
         show()
         composeRule.onAllNodesWithText("받았어요").assertCountEquals(2)
-        composeRule.onNodeWithText("23일 남았어요").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("아직이에요").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("23일 남았어요").assertCountEquals(0)
+        composeRule.onAllNodesWithText("아직이에요").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("growth-badge-D30", useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onAllNodesWithTag("growth-badge-W4", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun noEarnedBadgeShowsHintAndLink() {
+        show(items = badges.filterNot { it.earned })
+        composeRule.onNodeWithText(BadgeTexts.HOME_NONE_EARNED).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(BadgeTexts.SECTION_LINK).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -521,11 +531,12 @@ class GGrowthHomeScreenTest {
     fun badgeRowNavigatesToCollection() {
         var opened = 0
         show(onOpenBadges = { opened++ })
-        badges.forEach { badge ->
+        val earned = badges.filter { it.earned }
+        earned.forEach { badge ->
             composeRule.onNodeWithTag("growth-badge-${badge.code}", useUnmergedTree = true).performScrollTo().performClick()
         }
         composeRule.onNodeWithText(BadgeTexts.SECTION_LINK).performScrollTo().performClick()
-        assertEquals(badges.size + 1, opened)
+        assertEquals(earned.size + 1, opened)
     }
 
     @Test
@@ -605,7 +616,7 @@ class GGrowthHomeScreenTest {
 
     // 리뷰 F1. 서버가 주는 뱃지는 여덟 개다. 한 줄에 다 놓으면 칸이 40dp가 되므로 네 개씩 끊는다
     @Test
-    fun eightBadgesStillShowEveryName() {
+    fun eightBadgesShowOnlyEarnedNames() {
         val eight =
             (1..8).map { i ->
                 BadgeItem(
@@ -620,7 +631,8 @@ class GGrowthHomeScreenTest {
 
         show(items = eight)
 
-        eight.forEach { composeRule.onNodeWithText(it.name).assertExists() }
+        eight.filter { it.earned }.forEach { composeRule.onNodeWithText(it.name).assertExists() }
+        eight.filterNot { it.earned }.forEach { composeRule.onAllNodesWithText(it.name).assertCountEquals(0) }
     }
 
     // T2(S15P31E101-505, 리뷰 F1). 최초 오류에는 느낌표 표식과 안내, 복구 버튼이 함께 보인다

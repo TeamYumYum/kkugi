@@ -143,46 +143,6 @@ class SharedPreferencesGrowthEntranceStoreTest {
             )
         }
 
-    // T11. 띄워 준 뱃지 종류를 적고 다시 읽는다. 여러 번 적으면 더해진다(S15P31E101-301 설계 결정 5)
-    @Test
-    fun remembersShownBadgeCodes() =
-        runTest {
-            // 적은 적이 없으면 null이다. "아직 아무것도 안 띄움"(빈 집합)과 구분해야 한다
-            assertNull(SharedPreferencesGrowthEntranceStore(context).read(MEMBER_A).shownBadgeCodes)
-
-            SharedPreferencesGrowthEntranceStore(context).rememberShownBadges(MEMBER_A, setOf("DIET_STREAK_3_DAYS"))
-            SharedPreferencesGrowthEntranceStore(context).rememberShownBadges(MEMBER_A, setOf("DIET_STREAK_7_DAYS"))
-
-            assertEquals(
-                setOf("DIET_STREAK_3_DAYS", "DIET_STREAK_7_DAYS"),
-                SharedPreferencesGrowthEntranceStore(context).read(MEMBER_A).shownBadgeCodes,
-            )
-        }
-
-    // T12. 같은 기기에서 계정을 바꾸면 앞 회원이 본 기록이 뒤 회원에게 보이지 않는다
-    @Test
-    fun otherMemberDoesNotSeeShownBadges() =
-        runTest {
-            SharedPreferencesGrowthEntranceStore(context).rememberShownBadges(MEMBER_A, setOf("DIET_STREAK_3_DAYS"))
-
-            assertNull(SharedPreferencesGrowthEntranceStore(context).read(MEMBER_B).shownBadgeCodes)
-
-            // 뒤 회원이 적으면 앞 회원의 기록이 남지 않는다
-            SharedPreferencesGrowthEntranceStore(context).rememberShownBadges(MEMBER_B, setOf("DIET_STREAK_7_DAYS"))
-            assertEquals(setOf("DIET_STREAK_7_DAYS"), SharedPreferencesGrowthEntranceStore(context).read(MEMBER_B).shownBadgeCodes)
-            assertNull(SharedPreferencesGrowthEntranceStore(context).read(MEMBER_A).shownBadgeCodes)
-        }
-
-    @Test
-    fun emptyBadgeMemorySurvivesEntranceWrite() =
-        runTest {
-            val store = SharedPreferencesGrowthEntranceStore(context)
-            store.rememberShownBadges(MEMBER_A, emptySet())
-            store.remember(MEMBER_A, LocalDate.of(2026, 10, 21), null, 0, 0)
-
-            assertEquals(emptySet<String>(), SharedPreferencesGrowthEntranceStore(context).read(MEMBER_A).shownBadgeCodes)
-        }
-
     // T1. 로그아웃하면 연출 기억이 남지 않는다(S15P31E101-306)
     @Test
     fun signOutClearsEntranceMemory() =
@@ -201,17 +161,6 @@ class SharedPreferencesGrowthEntranceStoreTest {
                 EntranceMemory(lastSeenOn = null, celebratedWeek = null),
                 SharedPreferencesGrowthEntranceStore(context).read(MEMBER_A),
             )
-        }
-
-    // T2. 띄운 뱃지 기록도 지운다. 빈 집합이 아니라 null이어야 과거 뱃지를 다시 띄우지 않는다(S15P31E101-301 설계 결정 3)
-    @Test
-    fun signOutClearsShownBadges() =
-        runTest {
-            SharedPreferencesGrowthEntranceStore(context).rememberShownBadges(MEMBER_A, setOf("DIET_STREAK_3_DAYS"))
-
-            SharedPreferencesGrowthEntranceStore(context).clearOnSignOut()
-
-            assertNull(SharedPreferencesGrowthEntranceStore(context).read(MEMBER_A).shownBadgeCodes)
         }
 
     // T3. 로그아웃한 뒤 다른 회원으로 로그인해도 앞 회원의 기억이 남지 않는다
