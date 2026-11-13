@@ -79,7 +79,10 @@ internal fun MealPortionSheet(
             }
             if (known) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    GText(formatNumber(nutrition.kcal), style = type.body.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold).gNum())
+                    GText(
+                        if (grams != null) formatNumber(nutrition.kcal) else "-",
+                        style = type.body.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold).gNum(),
+                    )
                     GText(" kcal", style = type.small.copy(fontSize = 11.5.sp), color = colors.muted)
                 }
             }
@@ -155,7 +158,7 @@ internal fun MealPortionSheet(
             GButton(if (adding) "취소" else "이 음식 빼기", onClick = {
                 if (!adding) afterClose = onDelete
                 sheet.dismiss()
-            }, modifier = Modifier.weight(1f), tone = GButtonTone.Neutral)
+            }, modifier = Modifier.weight(1f), tone = GButtonTone.Neutral, horizontalPadding = 12.dp)
             if (known) {
                 GButton(if (adding) "담기" else "적용", onClick = {
                     if (grams != null) {
@@ -163,7 +166,7 @@ internal fun MealPortionSheet(
                         if (adding) afterClose = { onApply(grams) } else onApply(grams)
                         sheet.dismiss()
                     }
-                }, modifier = Modifier.weight(1.5f), enabled = grams != null)
+                }, modifier = Modifier.weight(1.2f), enabled = grams != null, horizontalPadding = 12.dp)
             }
         }
     }
