@@ -76,6 +76,8 @@ kkugi:
       # 관리자 수동 실행 API(POST /api/v1/admin/weekly-reports/run)를 켠다. 운영 겸용 서버라 확인하는 동안만 true로 두고 바로 끈다(S15P31E101-520, 배포 Runbook)
       manual-run-enabled: ${WEEKLY_REPORT_MANUAL_RUN_ENABLED:false}
     last-meal:
+      # 관리자 수동 실행 API(POST /api/v1/admin/last-meal-recommendations/run)를 켠다. 운영 겸용 서버라 시연·확인하는 동안만 true로 두고 바로 끈다(S15P31E101-671, 배포 Runbook)
+      manual-run-enabled: ${LAST_MEAL_MANUAL_RUN_ENABLED:false}
       start-time: "17:00"
       retry-interval: 10m
       max-attempts: 4
