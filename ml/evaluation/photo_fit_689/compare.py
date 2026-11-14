@@ -88,6 +88,13 @@ def metrics(logits: dict[str, np.ndarray], truth: list[int]) -> dict:
     return out
 
 
+def window(rows: list, offset: int, limit: int | None, batch_size: int) -> list:
+    """`rows[offset:offset+limit]`. 동적 INT8은 배치마다 양자화 척도를 정하므로 `offset`은 배치 크기의 배수여야 한다."""
+    if offset < 0 or offset % batch_size:
+        raise GuardError(INPUT_REJECTED, f"--offset {offset}은 0 이상이고 배치 크기 {batch_size}의 배수여야 한다")
+    return rows[offset:][:limit]
+
+
 def run(rows: list[dict], pre: Preprocess, logits_fn, opener, batch_size: int, workers: int, log=print) -> dict[tuple[str, str], np.ndarray]:
     def prep(r: dict):
         with opener(r["work_path"]) as im:
@@ -114,7 +121,8 @@ def main(argv: list[str] | None = None) -> dict:
     p.add_argument("--batch-size", type=int, default=32)
     p.add_argument("--workers", type=int, default=12, help="전처리 스레드 수")
     p.add_argument("--ort-threads", type=int, default=32, help="onnxruntime 연산 스레드 수")
-    p.add_argument("--limit", type=int, help="앞에서부터 이 수의 val 행만 잰다(시험 실행용)")
+    p.add_argument("--offset", type=int, default=0, help="이 행부터 잰다. 배치 크기의 배수. 나눠 실행할 때 쓴다")
+    p.add_argument("--limit", type=int, help="시작 행부터 이 수의 val 행만 잰다(시험 실행·나눠 실행용)")
     p.add_argument("--stage", default="S8-eval", help="원장 단계 이름")
     common.add_common_args(p)
     args = p.parse_args(argv)
@@ -129,7 +137,8 @@ def main(argv: list[str] | None = None) -> dict:
                   "crop_source": common.pin(args.crop_source, args.crop_source_sha, "크롭 원천"),
                   "model": {f: common.pin(model_dir / f, pins[f], f) for f in eval_v2val.MODEL_FILES}}
         eval_v2val.check_precision(model_dir / "model.onnx", "INT8")
-        rows = eval_v2val.val_rows(dataset, Path(args.crop_source))[: args.limit]
+        all_rows = eval_v2val.val_rows(dataset, Path(args.crop_source))
+        rows = window(all_rows, args.offset, args.limit, args.batch_size)
         classes = sorted(json.loads((model_dir / "classes.json").read_text(encoding="utf-8")), key=lambda c: c["index"])
         pos = {c["code"]: i for i, c in enumerate(classes)}
         truth = [pos[r["code"]] for r in rows]
@@ -144,7 +153,8 @@ def main(argv: list[str] | None = None) -> dict:
             top1, top5 = (int(v) for v in args.expect_c_gt.split(","))
             reproduced = (found["gt"]["C"]["top1"], found["gt"]["C"]["top5"]) == (top1, top5)
         opened = sorted(opener.opened)
-        doc = {"inputs": inputs, "limit": args.limit, "batch_size": args.batch_size,
+        doc = {"inputs": inputs, "offset": args.offset, "limit": args.limit,
+               "val_rows_total": len(all_rows), "batch_size": args.batch_size,
                "cpu": {"workers": args.workers, "ort_threads": args.ort_threads},
                "seconds": round(time.time() - started, 1), "metrics": found,
                "expect_c_gt": args.expect_c_gt, "reproduced": reproduced, "photos_opened": len(opened),
