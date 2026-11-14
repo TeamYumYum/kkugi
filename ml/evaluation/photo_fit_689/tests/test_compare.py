@@ -10,6 +10,7 @@ pytest.importorskip("onnxruntime")
 
 from evaluation.classifier_runtime import Preprocess
 from evaluation.photo_fit_689 import compare
+from guard.exit_codes import GuardError
 
 PRE = Preprocess.from_json({"input_size": 64, "resize_short": 73, "center_crop": 64, "interpolation": "bicubic",
                             "mean": [0.5, 0.5, 0.5], "std": [0.25, 0.25, 0.25], "exif_transpose": True,
@@ -52,3 +53,18 @@ def test_metrics_counts():
     m = compare.metrics({"C": c, "P": p}, truth)
     assert m["C"] == {"top1": 1, "top3": 3, "top5": 3, "n": 3}
     assert m["P"] == {"top1": 2, "top3": 3, "top5": 3, "n": 3, "only_c": 1, "only_this": 2}
+
+
+def test_window_slices_rows():
+    """T1: offset부터 limit개를 자르고, offset 0·limit 없음이면 전체다."""
+    rows = list(range(100))
+    assert compare.window(rows, 32, 32, 32) == list(range(32, 64))
+    assert compare.window(rows, 0, None, 32) == rows
+    assert compare.window(rows, 96, 32, 32) == [96, 97, 98, 99]
+
+
+def test_window_rejects_unaligned_offset():
+    """T2: 배치 크기의 배수가 아니거나 음수인 offset은 입력 거부다."""
+    for bad in (10, -32):
+        with pytest.raises(GuardError):
+            compare.window(list(range(100)), bad, None, 32)
