@@ -38,6 +38,8 @@ def _check_parts(parts: list[dict]) -> list[dict]:
             raise GuardError(INPUT_REJECTED, f"부분 결과의 {key}가 서로 다르다")
     if any(p.get("stopped") is not None for p in parts):
         raise GuardError(INPUT_REJECTED, "중단된 부분 결과는 합칠 수 없다")
+    if any(p.get("code_dirty") is not False for p in parts):
+        raise GuardError(INPUT_REJECTED, "커밋되지 않은 코드로 잰 부분 결과는 합칠 수 없다(code_dirty)")
     ordered = sorted(parts, key=lambda p: p["offset"])
     expected = 0
     for p in ordered:

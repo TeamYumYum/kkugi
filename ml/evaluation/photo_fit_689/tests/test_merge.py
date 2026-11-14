@@ -25,7 +25,7 @@ def _metrics(logits, truth, lo: int = 0, hi: int = TOTAL) -> dict:
 
 def _part(metrics: dict, offset: int, **over) -> dict:
     doc = {"inputs": {"model": "a"}, "batch_size": BATCH, "code_commit": "abc", "rules_sha256": "r", "val_rows_total": TOTAL,
-           "offset": offset, "stopped": None, "seconds": 1.5, "metrics": metrics}
+           "offset": offset, "stopped": None, "code_dirty": False, "seconds": 1.5, "metrics": metrics}
     return doc | over
 
 
@@ -63,10 +63,10 @@ def test_merge_rejects_bad_coverage():
 
 
 def test_merge_rejects_mismatched_runs():
-    """T5: 입력 핀·배치 크기·코드 커밋·규칙 SHA 중 하나가 다르거나 중단된 부분 결과는 거부한다."""
+    """T5: 입력 핀·배치 크기·코드 커밋·규칙 SHA 중 하나가 다르거나, 중단됐거나, 커밋되지 않은 코드로 잰 부분 결과는 거부한다."""
     _, a, b = _halves()
     for key, value in (("inputs", {"model": "z"}), ("batch_size", 16), ("code_commit", "zzz"), ("rules_sha256", "q"),
-                       ("val_rows_total", TOTAL + 1), ("stopped", "시간 초과")):
+                       ("val_rows_total", TOTAL + 1), ("stopped", "시간 초과"), ("code_dirty", True), ("code_dirty", None)):
         with pytest.raises(GuardError):
             merge.merge([a, b | {key: value}], None)
 
