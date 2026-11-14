@@ -345,19 +345,8 @@ private fun BlockPath(
         LaunchedEffect(path.size, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
         Box(modifier = Modifier.horizontalScroll(scroll).width(trackWidth).fillMaxHeight()) {
             path.forEachIndexed { index, block ->
+                // 블럭 사이 점선은 지웠다. 쓰이는 성장 탭(GGrowthHomeScreen)은 흙길이 블럭을 잇는다
                 val top = blockTop(block.date, base)
-                if (index < path.lastIndex) {
-                    GrowthPathConnector(
-                        endY = blockTop(path[index + 1].date, base) - top,
-                        modifier =
-                            Modifier
-                                .offset(
-                                    x = leftPadding + BLOCK_STEP * index + BLOCK_WIDTH,
-                                    y =
-                                        top + BLOCK_FACE_HEIGHT / 2 - 20.dp,
-                                ).size(width = BLOCK_STEP - BLOCK_WIDTH, height = 40.dp),
-                    )
-                }
                 GrowthPathBlock(
                     block = block,
                     onClick = { onSelectBlock(block) },

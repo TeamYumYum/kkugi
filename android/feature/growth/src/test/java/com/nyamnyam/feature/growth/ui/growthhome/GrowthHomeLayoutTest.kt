@@ -66,4 +66,21 @@ class GrowthHomeLayoutTest {
         assertEquals(290f, waveBase(500.dp).value, 0.01f)
         assertTrue(waveBase(900.dp) < 900.dp)
     }
+
+    // 정원 시안: 윗면 가운데를 장면 높이의 약 66%에 둔다
+    @Test
+    fun sceneWaveBaseFollowsDesignRatio() {
+        val scene = 354.dp
+        val base = sceneWaveBase(scene, topInset = 64.dp, faceHeight = 30.dp, kkugiAboveTop = 91.dp, amplitude = 20.dp)
+        assertEquals(268f / 404f, (base + 15.dp) / scene, 0.005f)
+    }
+
+    // 장면이 낮아도 물결 꼭대기에 선 꾸기 머리가 상태 표시줄과 제목 아래에 있다
+    @Test
+    fun sceneWaveBaseKeepsKkugiBelowTitle() {
+        val topInset = 100.dp
+        val kkugiAboveTop = 120.dp
+        val base = sceneWaveBase(300.dp, topInset, faceHeight = 30.dp, kkugiAboveTop = kkugiAboveTop, amplitude = 20.dp)
+        assertTrue(base - 20.dp - kkugiAboveTop >= topInset)
+    }
 }

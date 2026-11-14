@@ -32,6 +32,9 @@ internal object BadgeTexts {
     /** 성장 탭 뱃지 줄 제목. 받은 개수를 함께 알려 준다 */
     fun sectionTitle(earned: Int): String = if (earned > 0) "뱃지 ${earned}개 받았어요" else "뱃지"
 
+    /** 성장 탭 첫 화면의 뱃지 줄 제목. 뱃지 모음의 [sectionTitle]보다 짧게 개수만 쓴다. 받은 것이 없으면 "뱃지"다 */
+    fun homeSectionTitle(earned: Int): String = if (earned > 0) "뱃지 ${earned}개" else "뱃지"
+
     /** 마이 화면 뱃지 선반 제목(S15P31E101-624). 받은 것이 없으면 화면 이름을 그대로 쓴다 */
     fun shelfTitle(earned: Int): String = if (earned > 0) "뱃지 ${earned}개 받았어요" else COLLECTION_TITLE
 

@@ -1,10 +1,16 @@
 package com.nyamnyam
 
+import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,8 +27,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -155,7 +163,7 @@ internal fun NyamNavHost(
     val selectedTab = MainTabs.tabOf(currentRoute)
     val tabBarDensity = LocalDensity.current
     val tabBarInsetPx = with(tabBarDensity) { GTheme.spacing.tabBarInset.toPx() }
-    // 시스템 바 여백은 MainActivity가 처리한다. 본문은 전체를 채우고 탭 바만 아래에 겹친다.
+    // 좌우·아래 시스템 바 여백은 MainActivity가, 위쪽은 화면마다 screen()이 처리한다. 본문은 전체를 채우고 탭 바만 아래에 겹친다.
     CompositionLocalProvider(
         // 각 Route의 GTheme이 밀도를 키워도 실제 여백은 탭 바와 같은 크기를 유지한다.
         LocalGTabBarInset providesComputed {
@@ -183,6 +191,23 @@ internal fun NyamNavHost(
     }
 }
 
+/**
+ * 화면을 등록하면서 상태 표시줄 여백을 준다. 앱 루트([MainActivity])는 좌우와 아래 여백만 처리하고 위쪽은 여기서 화면마다 준다.
+ * 상태 표시줄 뒤까지 배경을 그리는 화면(성장 탭)만 [composable]을 바로 쓰고 여백을 스스로 처리한다.
+ * 여백을 NavHost 전체에 걸면 그 화면으로 오가는 전환 동안 나가는 화면이 위아래로 밀린다. 그래서 화면 단위로 건다.
+ */
+private fun NavGraphBuilder.screen(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) {
+    composable(route = route, arguments = arguments) { entry ->
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+            content(entry)
+        }
+    }
+}
+
 /** 화면 등록. 새 화면은 아래 `nyamnyam:destinations` 표식 위에 붙인다 */
 @Composable
 private fun NyamNavGraph(
@@ -190,7 +215,7 @@ private fun NyamNavGraph(
     modifier: Modifier = Modifier,
 ) {
     NavHost(navController = navController, startDestination = "start", modifier = modifier) {
-        composable(route = "start") {
+        screen(route = "start") {
             StartRoute(
                 onDestination = { destination ->
                     val route =
@@ -204,12 +229,12 @@ private fun NyamNavGraph(
             )
         }
         // 로그인(REQ-MEMBER-01·02). 처음 가입했거나 온보딩 전이면 온보딩, 마친 회원이면 홈으로 간다
-        composable(route = "login") {
+        screen(route = "login") {
             LoginRoute(onLoggedIn = { onboarded -> navController.navigateClearingBackStack(if (onboarded) "home" else "onboarding") })
         }
         // 홈(REQ-HOME-01·02·05·06, E05). 촬영은 식사 탭에서 시작하므로 홈에는 촬영 입구가 없다.
         // 마지막 끼니 카드의 "이대로 기록"은 보던 장의 음식을 모두 담아 추천 음식 기록을 연다
-        composable(route = "home") { entry ->
+        screen(route = "home") { entry ->
             HomeRoute(
                 onOpenDietStreak = { navController.navigateFrom(entry, StreakDetailNavigation.ROUTE) },
                 // 성장은 탭 루트가 됐다. 탭을 눌러 간 것과 같은 백스택을 만들도록 탭 이동으로 간다(S15P31E101-654)
@@ -243,7 +268,7 @@ private fun NyamNavGraph(
             NotificationPermissionPromptRoute()
         }
         // 알림함(H4, S15P31E101-615). 홈 종 아이콘으로 연다. 주간 리포트 알림은 그 리포트를 알림함 위에 열고, 끼니 추천 알림은 홈으로 돌아간다. 뱃지 알림은 성장 탭을 연다
-        composable(route = NotificationInboxNavigation.ROUTE) { entry ->
+        screen(route = NotificationInboxNavigation.ROUTE) { entry ->
             NotificationInboxRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onOpenWeeklyReport = { week -> navController.navigateFrom(entry, WeeklyReportNavigation.route(week.toString())) },
@@ -259,11 +284,11 @@ private fun NyamNavGraph(
             )
         }
         // 개발 메뉴. 탭이 아닌 개발용 화면으로 가는 목록이다. 디버그 빌드에서 홈 로고를 길게 눌러 연다
-        composable(route = DEV_MENU_ROUTE) {
+        screen(route = DEV_MENU_ROUTE) {
             DevMenu(onNavigate = { route -> navController.navigate(route) })
         }
         // 마이(REQ-MEMBER-04·08). 프로필 요약, 프로필 수정 입구, 로그아웃. 로그아웃하면 [AuthRouteGuard]가 로그인으로 보낸다(S15P31E101-189)
-        composable(route = "my") { entry ->
+        screen(route = "my") { entry ->
             MyRoute(
                 // Play에 올리는 빌드는 versionName이 같고 versionCode만 달라, 설치된 빌드를 구분하도록 둘을 함께 보인다(S15P31E101-556)
                 versionName = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
@@ -291,10 +316,10 @@ private fun NyamNavGraph(
         }
         // 탈퇴 안내와 확인(REQ-MEMBER-10, S15P31E101-286). 마이 화면의 "탈퇴하기"에서 들어온다. 탭 루트가 아니라 탭 바가 숨는다.
         // 탈퇴하면 로그인 상태가 탈퇴로 바뀌어 [AuthRouteGuard]가 로그인으로 보낸다
-        composable(route = WITHDRAWAL_ROUTE) { entry ->
+        screen(route = WITHDRAWAL_ROUTE) { entry ->
             WithdrawalRoute(onBack = { navController.popBackStackFrom(entry) })
         }
-        composable(route = "meal-home") { entry ->
+        screen(route = "meal-home") { entry ->
             MealHomeRoute(
                 onCapture = { navController.navigateFrom(entry, MealPhotoNavigation.ROUTE) },
                 onPickPhoto = { navController.navigateFrom(entry, MealPhotoNavigation.GALLERY_ROUTE) },
@@ -305,7 +330,7 @@ private fun NyamNavGraph(
         // 식사 상세(REQ-MEAL-08·12). 식사 탭 목록에서 들어온다(S15P31E101-255). 탭 루트가 아니라 탭 바가 숨는다.
         // 오늘 식사의 "수정하기"는 수정 화면으로 가고, "삭제"는 상세 위에 확인 대화상자를 띄운다(S15P31E101-256, REQ-MEAL-09).
         // 지우면 식사 목록으로 돌아가며 목록은 다시 보일 때 새로 읽는다. 대화상자를 띄운 것은 화면을 돌려도 남게 저장한다
-        composable(
+        screen(
             route = MealDetailNavigation.ROUTE,
             arguments = listOf(navArgument(MealDetailNavigation.ARG_MEAL_ID) { type = NavType.LongType }),
         ) { entry ->
@@ -328,7 +353,7 @@ private fun NyamNavGraph(
             }
         }
         // 오늘 식사 수정(REQ-MEAL-09, S15P31E101-256). 저장하면 상세로 돌아가 상세가 다시 읽고, 없어진 기록이면 목록으로 간다
-        composable(
+        screen(
             route = MealEditNavigation.ROUTE,
             arguments = listOf(navArgument(MealEditNavigation.ARG_MEAL_ID) { type = NavType.LongType }),
         ) { entry ->
@@ -339,7 +364,7 @@ private fun NyamNavGraph(
             )
         }
         // 추천 음식 기록. 홈 마지막 끼니 카드의 음식 목록을 한 인자로 받는다(E05)
-        composable(
+        screen(
             route = PrefilledMealEntryNavigation.ROUTE,
             arguments = listOf(navArgument(PrefilledMealEntryNavigation.ARG_FOODS) { type = NavType.StringType }),
         ) { entry ->
@@ -353,7 +378,7 @@ private fun NyamNavGraph(
         }
         // 사진 촬영·선택·업로드(REQ-MEAL-01·02·13, S15P31E101-252). 지금은 개발 메뉴에서 열고, 홈 촬영 버튼은 S15P31E101-209가 이 경로로 연결한다.
         // 인식 결과의 확인·저장도 이 목적지 안에서 한다(S15P31E101-262). 저장하면 백스택을 홈까지 비우고 식단 탭에서 오늘 식사를 보인다
-        composable(route = MealPhotoNavigation.ROUTE) { entry ->
+        screen(route = MealPhotoNavigation.ROUTE) { entry ->
             MealPhotoRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onSaved = {
@@ -363,7 +388,7 @@ private fun NyamNavGraph(
             )
         }
         // 식단 탭 기록 메뉴의 "앨범에서 고르기"(REQ-MEAL-01). 촬영과 같은 흐름이고 사진만 사진 선택기에서 고른다
-        composable(route = MealPhotoNavigation.GALLERY_ROUTE) { entry ->
+        screen(route = MealPhotoNavigation.GALLERY_ROUTE) { entry ->
             MealPhotoRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onSaved = {
@@ -374,13 +399,13 @@ private fun NyamNavGraph(
             )
         }
         // 식단 탭 기록 메뉴의 "음식 이름으로 찾기"(REQ-MEAL-06). 저장하면 식단 탭 목록으로 돌아가고, 목록은 다시 보일 때 새로 읽는다
-        composable(route = MealEntryNavigation.SEARCH_ROUTE) { entry ->
+        screen(route = MealEntryNavigation.SEARCH_ROUTE) { entry ->
             SearchMealEntryRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onDone = { navController.popBackStackFrom(entry, "meal-home") },
             )
         }
-        composable(route = "workout-home") { entry ->
+        screen(route = "workout-home") { entry ->
             // 운동 탭(시안 W1′·W14·W17·W29). 달력과 이번 주 타일은 한 달 일정(W22b), 그 왼쪽 기록 단추는 운동 기록 목록,
             // "내 루틴 전체 보기"는 내 루틴으로 간다. W29의 끝내기·버리기는 운동 화면의 확인으로 연다.
             // W27에서 고른 새 운동은 이 항목에 남아 있다가 운동 탭으로 돌아왔을 때 진행 중 운동이 없으면 시작한다
@@ -410,7 +435,7 @@ private fun NyamNavGraph(
             )
         }
         // 운동 기록 목록과 상세(REQ-WORKOUT-28, S15P31E101-117). 조회만 한다(REQ-WORKOUT-30)
-        composable(route = WorkoutRecordListNavigation.ROUTE) { entry ->
+        screen(route = WorkoutRecordListNavigation.ROUTE) { entry ->
             WorkoutRecordListRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onOpenRecord = { record ->
@@ -420,7 +445,7 @@ private fun NyamNavGraph(
                 onOpenExerciseStats = { navController.navigateFrom(entry, ExerciseStatsNavigation.PICK_ROUTE) },
             )
         }
-        composable(
+        screen(
             route = WorkoutRecordDetailNavigation.ROUTE,
             arguments =
                 listOf(
@@ -439,13 +464,13 @@ private fun NyamNavGraph(
             )
         }
         // 운동별 기록(REQ-WORKOUT-29·31, 화면 설계 2 W53-W57). 고르기에서 운동 하나의 변화와 현재 PR로, 날짜·PR 줄에서 기록 상세로 간다
-        composable(route = ExerciseStatsNavigation.PICK_ROUTE) { entry ->
+        screen(route = ExerciseStatsNavigation.PICK_ROUTE) { entry ->
             ExercisePickRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onOpenExercise = { id -> navController.navigateFrom(entry, ExerciseStatsNavigation.route(id)) },
             )
         }
-        composable(
+        screen(
             route = ExerciseStatsNavigation.ROUTE,
             arguments = listOf(navArgument(ExerciseStatsNavigation.ARG_EXERCISE_ID) { type = NavType.LongType }),
         ) { entry ->
@@ -458,7 +483,7 @@ private fun NyamNavGraph(
         }
         // 한 달 일정(시안 W22b·W23·W24·W25, REQ-WORKOUT-03, S15P31E101-119). 오른쪽 위 "기록 목록"은 운동 기록 목록으로 간다.
         // 진행 중 일정은 이어 하기·끝내기·취소 중에 고른다(D48, S15P31E101-365). W27은 고른 새 일정을 운동 탭 항목에 남긴다
-        composable(route = WorkoutScheduleNavigation.ROUTE) { entry ->
+        screen(route = WorkoutScheduleNavigation.ROUTE) { entry ->
             val keepNext = { next: String ->
                 runCatching { navController.getBackStackEntry("workout-home") }
                     .getOrNull()
@@ -487,7 +512,7 @@ private fun NyamNavGraph(
             )
         }
         // 루틴 목록과 편집(REQ-WORKOUT-02, S15P31E101-114). 편집에서 종목 추가는 검색 화면으로 가고 결과를 편집 항목에 돌려받는다
-        composable(route = RoutineListNavigation.ROUTE) { entry ->
+        screen(route = RoutineListNavigation.ROUTE) { entry ->
             RoutineListRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onOpenRoutine = { id -> navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(id)) },
@@ -506,7 +531,7 @@ private fun NyamNavGraph(
         // 루틴 추천(REQ-WORKOUT-32, S15P31E101-490, 시안 W43~W47). 운동 바꾸기는 검색 화면을 처음 부위·부위 고정과 함께 열고 결과를 이 항목에 돌려받는다.
         // 가져오면 결과와 가져온 수를 연 화면에 남기고 돌아간다. 연 화면이 "루틴 N개를 가져왔어요" 알림을 띄운다.
         // 저장됐는지 모를 때의 "내 루틴 보기"는 연 화면이 내 루틴이 아니면 내 루틴을 새로 연다. "루틴 직접 만들기"는 이 화면을 빼고 새 루틴 편집을 연다
-        composable(
+        screen(
             route = RoutineRecommendNavigation.ROUTE,
             arguments = listOf(navArgument(RoutineRecommendNavigation.ARG_TIMES_PER_WEEK) { type = NavType.IntType }),
         ) { entry ->
@@ -558,7 +583,7 @@ private fun NyamNavGraph(
         }
         // AI 추천 설문(REQ-WORKOUT-01, S15P31E101-575, 시안 W48a·W50·W51). 결과를 받으면 설문을 뒤에 남기고 결과를 연다.
         // 실패 화면의 "루틴 직접 만들기"는 추천 흐름을 빼고 새 루틴 편집을 연다
-        composable(
+        screen(
             route = AiRoutineSurveyNavigation.ROUTE,
             arguments =
                 listOf(
@@ -583,7 +608,7 @@ private fun NyamNavGraph(
         }
         // AI 추천 결과(시안 W52). 뒤로 가면 설문으로 간다. 가져오면 규칙 추천까지 닫고 추천을 연 화면에 결과와 가져온 수를 남긴다.
         // 저장됐는지 모를 때의 "내 루틴 보기"는 규칙 추천을 연 화면이 내 루틴이 아니면 내 루틴을 새로 연다
-        composable(
+        screen(
             route = AiRoutineResultNavigation.ROUTE,
             arguments = listOf(navArgument(AiRoutineResultNavigation.ARG_RECOMMENDATION_ID) { type = NavType.LongType }),
         ) { entry ->
@@ -634,7 +659,7 @@ private fun NyamNavGraph(
                 },
             )
         }
-        composable(
+        screen(
             route = RoutineEditorNavigation.ROUTE,
             arguments =
                 listOf(
@@ -668,7 +693,7 @@ private fun NyamNavGraph(
         // 운동 시작·세트 입력·휴식(REQ-WORKOUT-09·12·14, S15P31E101-98). 진행 중 세션이 있으면 어느 진입이든 그 세션을 연다(D19).
         // 종목 추가는 검색 화면으로 가고 결과를 이 화면 항목에 돌려받는다. 탭 루트가 아니라 탭 바가 숨는다.
         // 끝내면 진행 화면을 빼고 완료 화면으로 가고(S15P31E101-102), 취소하면 운동 홈까지 꺼낸다(S15P31E101-99)
-        composable(
+        screen(
             route = WorkoutSessionNavigation.ROUTE,
             arguments =
                 listOf(
@@ -711,7 +736,7 @@ private fun NyamNavGraph(
             )
         }
         // 운동 완료(REQ-WORKOUT-25 중 운동 시간, D42, S15P31E101-102). 확인과 뒤로가기 모두 운동 홈까지 꺼낸다
-        composable(
+        screen(
             route = WorkoutFinishNavigation.ROUTE,
             arguments = listOf(navArgument(WorkoutFinishNavigation.ARG_CLIENT_ID) { type = NavType.StringType }),
         ) { entry ->
@@ -738,7 +763,7 @@ private fun NyamNavGraph(
                 },
             )
         }
-        composable(
+        screen(
             route = ExerciseSearchNavigation.PATTERN,
             arguments =
                 listOf(
@@ -784,16 +809,17 @@ private fun NyamNavGraph(
                 },
             )
         }
-        composable(route = NutritionChatNavigation.ROUTE) { entry ->
+        screen(route = NutritionChatNavigation.ROUTE) { entry ->
             NutritionChatRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
                 onOnboardingRequired = { navController.navigateClearingBackStack("onboarding") },
             )
         }
-        composable(route = "coaching-home") {
+        screen(route = "coaching-home") {
             CoachingHomeRoute()
         }
+        // 성장 탭만 상태 표시줄 뒤까지 하늘을 그린다. 위쪽 여백은 화면이 글자와 버튼에만 직접 준다
         composable(route = "growth-home") { entry ->
             GrowthHomeRoute(
                 onOpenStreak = { navController.navigateFrom(entry, StreakDetailNavigation.ROUTE) },
@@ -809,7 +835,7 @@ private fun NyamNavGraph(
             )
         }
         // 주간 리포트(REQ-COACH-09). 성장 탭 카드와 주간 리포트 알림에서 들어온다(S15P31E101-461). 탭 루트가 아니라 탭 바가 숨는다
-        composable(
+        screen(
             route = WeeklyReportNavigation.ROUTE,
             arguments = listOf(navArgument(WeeklyReportNavigation.ARG_WEEK_START_DATE) { type = NavType.StringType }),
         ) { entry ->
@@ -821,21 +847,21 @@ private fun NyamNavGraph(
                 onOpenWeightRecords = { navController.navigateFrom(entry, WEIGHT_RECORDS_ROUTE) },
             )
         }
-        composable(route = BadgeCollectionNavigation.ROUTE) { entry ->
+        screen(route = BadgeCollectionNavigation.ROUTE) { entry ->
             BadgeCollectionRoute(onBack = { navController.popBackStackFrom(entry) })
         }
-        composable(route = StreakDetailNavigation.ROUTE) { entry ->
+        screen(route = StreakDetailNavigation.ROUTE) { entry ->
             StreakDetailRoute(onBack = { navController.popBackStackFrom(entry) })
         }
         // 공통 부품 확인용 카탈로그. 개발 메뉴에서 연다
-        composable(route = "design-catalog") {
+        screen(route = "design-catalog") {
             KkugiCatalog()
         }
-        composable(route = "home-sample") {
+        screen(route = "home-sample") {
             KkugiHomeSample()
         }
         // 온보딩(REQ-MEMBER-05·07). 마치면 홈으로, 토큰이 통하지 않으면 로그인으로 가며 온보딩을 백스택에서 지운다
-        composable(route = "onboarding") {
+        screen(route = "onboarding") {
             OnboardingRoute(
                 onFinished = { navController.navigateClearingBackStack("home") },
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
@@ -843,7 +869,7 @@ private fun NyamNavGraph(
         }
         // 프로필 조회·수정(REQ-MEMBER-08·09). 마이 화면의 "프로필 수정"에서 들어온다(S15P31E101-189).
         // 몸무게는 프로필에 두지 않고 마이의 "체중 기록"에서 바꾼다(S15P31E101-334)
-        composable(route = "profile") { entry ->
+        screen(route = "profile") { entry ->
             ProfileRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
@@ -853,7 +879,7 @@ private fun NyamNavGraph(
             )
         }
         // 건강 목표·신체 정보 수정(REQ-MEMBER-08). 마이 화면의 "목표·신체 정보" 카드에서 들어온다. 같은 프로필 화면의 다른 구역이다(S15P31E101-624)
-        composable(route = PROFILE_BODY_ROUTE) { entry ->
+        screen(route = PROFILE_BODY_ROUTE) { entry ->
             ProfileRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
@@ -863,7 +889,7 @@ private fun NyamNavGraph(
             )
         }
         // 체중 기록(REQ-COACH-10). 마이 화면의 "체중 기록" 줄에서 들어온다(S15P31E101-71·334). 탭 루트가 아니라 탭 바가 숨는다
-        composable(route = WEIGHT_RECORDS_ROUTE) { entry ->
+        screen(route = WEIGHT_RECORDS_ROUTE) { entry ->
             WeightRecordRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onLoginRequired = { navController.navigateClearingBackStack("login") },
@@ -871,7 +897,7 @@ private fun NyamNavGraph(
             )
         }
         // 목표 칼로리(REQ-COACH-14·17). 홈 칼로리 카드에서 들어온다(S15P31E101-500). 근거, 다시 계산, 직접 정하기를 Coaching이 맡는다(ADR-0028)
-        composable(route = TARGET_CALORIE_ROUTE) { entry ->
+        screen(route = TARGET_CALORIE_ROUTE) { entry ->
             TargetCalorieRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onLoginRequired = { navController.navigateClearingBackStack("login") },

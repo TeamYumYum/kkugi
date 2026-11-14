@@ -8,8 +8,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -76,10 +80,17 @@ class MainActivity : ComponentActivity() {
                     color = KkugiTheme.colors.bgLayerDefault,
                     contentColor = KkugiTheme.colors.fgNeutral,
                 ) {
-                    // 시스템 바 여백은 앱 루트에서 한 번만 처리한다. 화면 코드는 따로 처리하지 않는다.
-                    // edge-to-edge는 API 35 이상에서 강제되고 그 아래는 enableEdgeToEdge로 켜지므로, 어느 버전에서도 화면이 시스템 바와 겹치지 않게 한다.
-                    // 공통 앱바·하단 탭 바도 이 처리를 전제로 만들었다. 상태 표시줄 뒤까지 색을 채우는 화면이 생기면 다시 정한다
-                    Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+                    // 시스템 바 여백은 앱 루트에서 좌우와 아래만 처리한다. 위쪽(상태 표시줄)은 NyamNavHost가 화면마다 준다.
+                    // 성장 탭이 상태 표시줄 뒤까지 하늘을 그리기 때문이다. 그 밖의 화면은 이전처럼 시스템 바와 겹치지 않는다.
+                    // edge-to-edge는 API 35 이상에서 강제되고 그 아래는 enableEdgeToEdge로 켜지므로, 어느 버전에서도 같은 여백이 생긴다.
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .windowInsetsPadding(
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                                ),
+                    ) {
                         NyamNavHost(authState = authState, widgetDestination = widgetDestination)
                     }
                 }

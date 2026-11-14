@@ -1,21 +1,25 @@
 package com.nyamnyam.feature.growth.ui.growthhome
 
 import android.provider.Settings
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -26,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.nyamnyam.designsystem.g.GTheme
@@ -302,14 +307,47 @@ class GGrowthHomeScreenTest {
         composeRule.onNodeWithTag("growth-celebration-overlay").assertExists()
     }
 
+    // 날짜 요약 카드는 처음에 오늘을 보이고, 블럭을 누르면 그날로 바뀐다. 블럭 설명 한 줄(GCallout)을 대신한다
     @Test
-    fun blockStillShowsDayDescription() {
+    fun dayCardShowsTodayThenSelectedDay() {
         showWalk()
-        val description = GrowthHomeTexts.blockDescription(walkContent.path[0])
-        // The block description exists before selection; assert the new callout text.
-        composeRule.onAllNodesWithText(description).assertCountEquals(0)
+        val today = walkContent.path[2]
+        val first = walkContent.path[0]
+        composeRule.onNodeWithText(GrowthHomeTexts.dayCardDate(today), useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText(GrowthHomeTexts.dayCardTitle(today), useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText(GrowthHomeTexts.dayCardDiet(today.kind), useUnmergedTree = true).assertExists()
+        composeRule.onAllNodesWithText(GrowthHomeTexts.blockDescription(first)).assertCountEquals(0)
         tapBlock(0)
-        composeRule.onNodeWithText(description).assertExists()
+        composeRule.onNodeWithText(GrowthHomeTexts.dayCardDate(first), useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText(GrowthHomeTexts.dayCardTitle(first), useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText(GrowthHomeTexts.dayCardWorkout(first.workout), useUnmergedTree = true).assertExists()
+        composeRule.onAllNodesWithText(GrowthHomeTexts.dayCardDate(today), useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    // 카드 전체를 한 번에 읽고, 내용이 바뀌면 화면 읽기 도구가 알린다
+    @Test
+    fun dayCardIsOnePoliteLiveRegion() {
+        showWalk()
+        composeRule
+            .onNodeWithTag("growth-day-card")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+            .assert(hasText(GrowthHomeTexts.dayCardTitle(walkContent.path[2])))
+    }
+
+    // 꾸기가 선 블럭의 날짜 아래에만 파란 막대가 있다. 다른 블럭으로 걸어가면 막대도 옮겨 간다
+    @Test
+    fun selectionBarFollowsStandingBlock() {
+        showWalk()
+        val bar = { composeRule.onNodeWithTag("growth-path-selected", useUnmergedTree = true).getUnclippedBoundsInRoot() }
+        val block = { i: Int ->
+            composeRule.onNodeWithContentDescription(GrowthHomeTexts.blockDescription(walkContent.path[i])).getUnclippedBoundsInRoot()
+        }
+        composeRule.onAllNodesWithTag("growth-path-selected", useUnmergedTree = true).assertCountEquals(1)
+        assertTrue(bar().left >= block(2).left && bar().right <= block(2).right)
+        tapBlock(0)
+        finishSelectionWalk(0)
+        composeRule.onAllNodesWithTag("growth-path-selected", useUnmergedTree = true).assertCountEquals(1)
+        assertTrue(bar().left >= block(0).left && bar().right <= block(0).right)
     }
 
     @Test
@@ -404,14 +442,16 @@ class GGrowthHomeScreenTest {
     }
 
     @Test
-    fun cardsAnnounceAsButtons() {
+    fun streakCalendarLinkIsButtonWithTouchTarget() {
         var opened = 0
         show(onOpenStreak = { opened++ })
-        composeRule.onAllNodesWithTag("growth-streak-card").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("growth-streak-link").assertCountEquals(1)
         composeRule
-            .onNodeWithTag("growth-streak-card")
+            .onNodeWithTag("growth-streak-link")
             .performScrollTo()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertHeightIsAtLeast(48.dp)
+            .assert(hasText(GrowthHomeTexts.STREAK_CALENDAR_LINK))
             .performClick()
         assertEquals(1, opened)
     }
@@ -492,7 +532,9 @@ class GGrowthHomeScreenTest {
     @Test
     fun badgeRowShowsMedalsNotBanner() {
         show()
-        composeRule.onNodeWithText("뱃지 2개 받았어요").performScrollTo().assertIsDisplayed()
+        // 성장 탭 첫 화면은 개수만 쓴다. 뱃지 모음의 "뱃지 N개 받았어요"는 그대로다
+        composeRule.onNode(hasText("뱃지 2개") and isHeading()).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("뱃지 2개 받았어요").assertCountEquals(0)
         composeRule.onNodeWithText(BadgeTexts.SECTION_LINK).assertIsDisplayed()
         composeRule.onAllNodesWithText(BadgeTexts.COLLECTION_TITLE).assertCountEquals(0)
         badges.filter { it.earned }.forEach { badge ->
@@ -505,7 +547,8 @@ class GGrowthHomeScreenTest {
     fun badgeRowShowsOnlyEarned() {
         // 성장 탭에는 받은 뱃지만 둔다. 못 받은 뱃지는 전체 보기에서 본다(S15P31E101-675)
         show()
-        composeRule.onAllNodesWithText("받았어요").assertCountEquals(2)
+        // 메달 아래에는 이름만 둔다. "받았어요" 같은 상태 줄은 없다
+        composeRule.onAllNodesWithText("받았어요").assertCountEquals(0)
         composeRule.onAllNodesWithText("23일 남았어요").assertCountEquals(0)
         composeRule.onAllNodesWithText("아직이에요").assertCountEquals(0)
         composeRule.onAllNodesWithTag("growth-badge-D30", useUnmergedTree = true).assertCountEquals(0)
@@ -571,47 +614,53 @@ class GGrowthHomeScreenTest {
     }
 
     @Test
-    fun streakCardsSitSideBySide() {
+    fun streakRowShowsDietAndWorkoutChips() {
         show()
-        composeRule.onAllNodesWithTag("growth-streak-card").assertCountEquals(1)
-        composeRule.onNodeWithTag("growth-streak-card").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("식단 7일 · 운동 2주").assertIsDisplayed()
-        composeRule.onNodeWithText("스트릭 달력 보기 ›").assertIsDisplayed()
+        composeRule.onNodeWithTag("growth-streak-diet").performScrollTo().assert(hasText(GrowthHomeTexts.dietStreakChip(7)))
+        composeRule.onNodeWithTag("growth-streak-workout").assert(hasText(GrowthHomeTexts.workoutStreakChip(2)))
+        composeRule.onNodeWithText(GrowthHomeTexts.STREAK_CALENDAR_LINK).assertIsDisplayed()
+        // 칩은 날짜 요약 카드보다 위에 있다. 화면 밖에서 잘린 경계는 0이 되므로 잘리지 않은 배치로 잰다
+        val chip = composeRule.onNodeWithTag("growth-streak-diet").getUnclippedBoundsInRoot()
+        assertTrue(chip.bottom <= composeRule.onNodeWithTag("growth-day-card").getUnclippedBoundsInRoot().top)
     }
 
+    // 기존 스트릭 카드와 그 아래 안내 두 줄은 화면에서 뺐다
     @Test
-    fun captionAppearsOnceOutsideCards() {
+    fun streakCardAndCaptionsAreGone() {
         show()
         val content = GrowthSamples.ongoing.toContent()
+        composeRule.onAllNodesWithTag("growth-streak-card").assertCountEquals(0)
         listOf(
             GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
             GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
-        ).forEach { caption ->
-            composeRule.onAllNodesWithText(caption, useUnmergedTree = true).assertCountEquals(1)
-            val node = composeRule.onNodeWithText(caption)
-            node.performScrollTo().assertIsDisplayed()
-            val captionBounds = node.getBoundsInRoot()
-            assertTrue(captionBounds.top >= composeRule.onNodeWithTag("growth-streak-card").getBoundsInRoot().bottom)
-        }
+        ).forEach { caption -> composeRule.onAllNodesWithText(caption, useUnmergedTree = true).assertCountEquals(0) }
     }
 
+    // 탭 루트에서는 하늘 장면이 제목 뒤까지 깔린다. 제목은 장면 안에 있고, 위쪽 카드 자리는 시트로 내려간다
     @Test
-    fun cardDescriptionDoesNotRepeatCaption() {
-        show()
-        val content = GrowthSamples.ongoing.toContent()
-        listOf(
-            GrowthHomeTexts.dietStreakCaption(content.dietStreakDays),
-            GrowthHomeTexts.workoutStreakCaption(content.workoutStreakWeeks, content.workoutAchievedThisWeek),
-        ).forEach { caption ->
-            composeRule.onAllNodes(hasText(caption) and hasAnyAncestor(hasTestTag("growth-streak-card"))).assertCountEquals(0)
+    fun sceneStartsBehindTitleAndTopCardMovesToSheet() {
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()),
+                    onRefresh = {},
+                    topCard = { modifier ->
+                        androidx.compose.foundation.layout
+                            .Box(modifier.testTag("growth-top-card").size(10.dp))
+                    },
+                )
+            }
         }
-    }
-
-    @Test
-    fun streakCardsDescribeTheirValues() {
-        show()
-        composeRule.onNodeWithText("식단 7일 · 운동 2주").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("스트릭 달력 보기 ›").assertIsDisplayed()
+        val scene =
+            composeRule
+                .onNodeWithContentDescription(
+                    GrowthHomeTexts.pathDescription(GrowthSamples.ongoing.toContent()),
+                ).getBoundsInRoot()
+        val title = composeRule.onNode(hasText("성장 길") and isHeading()).getBoundsInRoot()
+        assertTrue("하늘이 제목 뒤에서 시작하지 않는다", scene.top <= title.top && title.bottom <= scene.bottom)
+        val card = composeRule.onNodeWithTag("growth-top-card").getUnclippedBoundsInRoot()
+        val chip = composeRule.onNodeWithTag("growth-streak-diet").getUnclippedBoundsInRoot()
+        assertTrue("위쪽 카드가 시트 맨 위에 있지 않다", card.top >= scene.bottom - 18.dp && card.bottom <= chip.top)
     }
 
     // 리뷰 F1. 서버가 주는 뱃지는 여덟 개다. 한 줄에 다 놓으면 칸이 40dp가 되므로 네 개씩 끊는다
@@ -674,5 +723,176 @@ class GGrowthHomeScreenTest {
         }
         assertEquals(2, workoutOpened)
         assertEquals(2, dismissed)
+    }
+
+    /** 오늘로 버튼을 끌어 보기에 충분히 긴 길. 마지막 칸이 오늘이다 */
+    private val longContent =
+        GrowthSamples.ongoing.toContent().copy(
+            path =
+                (0..19).map { i ->
+                    PathBlock(LocalDate.of(2026, 10, 2).plusDays(i.toLong()), if (i == 19) BlockKind.TODAY else BlockKind.DONE)
+                },
+        )
+
+    private fun dragPathIntoPast(content: GrowthHomeContent) {
+        composeRule
+            .onNodeWithContentDescription(GrowthHomeTexts.pathDescription(content))
+            .performTouchInput { swipeRight(startX = left + 10f, endX = right - 10f) }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun returnToTodayAppearsAfterLeavingTodayAndWalksBack() {
+        showWalk()
+        composeRule.onAllNodesWithTag("growth-return-today").assertCountEquals(0)
+        tapBlock(0)
+        finishSelectionWalk(0)
+        composeRule
+            .onNodeWithTag("growth-return-today")
+            .assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp)
+            .assert(
+                SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(GrowthHomeTexts.RETURN_TO_TODAY_DESCRIPTION)),
+            ).performClick()
+        composeRule.waitForIdle()
+        advanceFrames()
+        finishSelectionWalk(2)
+        assertStandingOn(2)
+        composeRule.onAllNodesWithTag("growth-return-today").assertCountEquals(0)
+        // 오늘 블럭을 누른 것과 같이 요약 카드가 오늘로 돌아온다
+        composeRule.onNodeWithText(GrowthHomeTexts.dayCardDate(walkContent.path[2]), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun draggingIntoPastShowsReturnToTodayAndTappingScrollsBack() {
+        composeRule.setContent { GTheme { GGrowthHomeScreen(GrowthHomeUiState(content = longContent), onRefresh = {}) } }
+        composeRule.onAllNodesWithTag("growth-return-today").assertCountEquals(0)
+        dragPathIntoPast(longContent)
+        composeRule
+            .onNodeWithTag(
+                "growth-return-today",
+            ).assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        composeRule.onNodeWithTag("growth-return-today").performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("growth-return-today").assertCountEquals(0)
+        val today = composeRule.onNodeWithContentDescription(GrowthHomeTexts.blockDescription(longContent.path.last())).assertIsDisplayed()
+        // 화면 끝에 걸치기만 해도 위 단언은 통과한다. 버튼이 사라지며 스크롤이 중간에 끊기지 않고 처음 자리(62%)까지 오는지 본다
+        val root = composeRule.onNodeWithTag("growth-home-content").getBoundsInRoot()
+        val block = today.getBoundsInRoot()
+        val center = (block.left + block.right) / 2
+        val expected = root.left + (root.right - root.left) * 0.62f
+        assertTrue("오늘 블럭이 처음 자리로 돌아오지 않았다: $center, 기대 $expected", abs((center - expected).value) < 2f)
+    }
+
+    @Test
+    fun automaticWalkHidesReturnToToday() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { GTheme { GGrowthHomeScreen(GrowthHomeUiState(content = longContent, walkFrom = 0), onRefresh = {}) } }
+        advanceFrames()
+        dragPathIntoPast(longContent)
+        advanceFrames()
+        // 오늘이 정말 화면 밖으로 나갔는지 먼저 확인한다. 끌기가 먹지 않으면 숨김 조건을 지워도 이 테스트가 통과한다(리뷰 F5)
+        composeRule.onNodeWithContentDescription(GrowthHomeTexts.blockDescription(longContent.path.last())).assertIsNotDisplayed()
+        composeRule.onAllNodesWithTag("growth-return-today").assertCountEquals(0)
+    }
+
+    // 탭 루트로 열리면 식사·운동 탭처럼 왼쪽 큰 제목을 쓰고 제목 표식을 단다
+    @Test
+    fun tabRootShowsLeftAlignedHeadingTitle() {
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()),
+                    onRefresh = {},
+                )
+            }
+        }
+        val title = composeRule.onNode(hasText("성장 길") and isHeading())
+        title.assertIsDisplayed()
+        val root = composeRule.onNodeWithTag("growth-home-content").getBoundsInRoot()
+        assertTrue("제목이 왼쪽에 있지 않다", title.getBoundsInRoot().left < root.left + (root.right - root.left) / 4)
+    }
+
+    @Test
+    fun stackedScreenKeepsCenteredAppBarWithoutHeading() {
+        composeRule.setContent {
+            GTheme { GGrowthHomeScreen(GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()), onRefresh = {}, onBack = {}) }
+        }
+        composeRule.onNodeWithText("성장 길").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("성장 길") and isHeading()).assertCountEquals(0)
+    }
+
+    // 성장 탭은 창 맨 위부터 그린다. 테스트 환경은 창 여백이 0이라 본문에 상태 표시줄 높이를 직접 넣어 확인한다
+    private val statusBar = 24.dp
+
+    private fun showWithStatusBar(
+        state: GrowthHomeUiState,
+        onBack: (() -> Unit)? = null,
+    ) {
+        composeRule.setContent { GTheme { GGrowthHomeBody(state, onRefresh = {}, statusBarTop = statusBar, onBack = onBack) } }
+    }
+
+    @Test
+    fun skyRunsBehindStatusBarAndTitleSitsBelowIt() {
+        val content = GrowthSamples.ongoing.toContent()
+        showWithStatusBar(GrowthHomeUiState(content = content))
+        val root = composeRule.onNodeWithTag("growth-home-content").getBoundsInRoot()
+        val scene = composeRule.onNodeWithContentDescription(GrowthHomeTexts.pathDescription(content)).getBoundsInRoot()
+        val title = composeRule.onNode(hasText("성장 길") and isHeading()).getBoundsInRoot()
+        assertEquals("하늘이 창 맨 위에서 시작하지 않는다", root.top.value, scene.top.value, 0.5f)
+        assertTrue("제목이 상태 표시줄과 겹친다: ${title.top}", title.top >= root.top + statusBar)
+    }
+
+    // 본문을 내리면 상태 표시줄 자리를 배경색으로 덮는다. 덮개는 상태 표시줄 높이만큼만 있고, 맨 위에서는 투명하다(리뷰 F1)
+    @Test
+    fun statusBarScrimCoversOnlyTheStatusBar() {
+        showWithStatusBar(GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()))
+        val root = composeRule.onNodeWithTag("growth-home-content").getBoundsInRoot()
+        val scrim = composeRule.onNodeWithTag("growth-status-bar-scrim").getBoundsInRoot()
+        assertEquals(root.top.value, scrim.top.value, 0.5f)
+        assertEquals(statusBar.value, (scrim.bottom - scrim.top).value, 0.5f)
+        assertEquals(0f, statusBarScrimAlpha(scrolledPx = 0, fadePx = 63f))
+        assertEquals(0.5f, statusBarScrimAlpha(scrolledPx = 31, fadePx = 62f))
+        assertEquals(1f, statusBarScrimAlpha(scrolledPx = 500, fadePx = 63f))
+    }
+
+    @Test
+    fun noStatusBarMeansNoScrim() {
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()),
+                    onRefresh = {},
+                )
+            }
+        }
+        composeRule.onAllNodesWithTag("growth-status-bar-scrim").assertCountEquals(0)
+        assertEquals(0f, statusBarScrimAlpha(scrolledPx = 100, fadePx = 0f))
+    }
+
+    @Test
+    fun loadingTitleSitsBelowStatusBar() {
+        showWithStatusBar(GrowthHomeUiState(isLoading = true))
+        val root = composeRule.onNodeWithTag("growth-home-content").getBoundsInRoot()
+        val title = composeRule.onNode(hasText("성장 길") and isHeading()).getBoundsInRoot()
+        assertTrue(title.top >= root.top + statusBar)
+        assertTrue(composeRule.onNodeWithTag("growth-loading-path").getBoundsInRoot().top >= title.bottom)
+    }
+
+    @Test
+    fun firstErrorTextSitsBelowStatusBar() {
+        showWithStatusBar(GrowthHomeUiState(hasError = true))
+        val root = composeRule.onNodeWithTag("growth-home-content").getBoundsInRoot()
+        assertTrue(composeRule.onNode(hasText("성장 길") and isHeading()).getBoundsInRoot().top >= root.top + statusBar)
+        assertTrue(composeRule.onNodeWithContentDescription("오류").getBoundsInRoot().top >= root.top + statusBar)
+        assertTrue(composeRule.onNodeWithText("성장 기록을 불러오지 못했어요").getBoundsInRoot().top >= root.top + statusBar)
+    }
+
+    @Test
+    fun stackedAppBarSitsBelowStatusBar() {
+        showWithStatusBar(GrowthHomeUiState(content = GrowthSamples.ongoing.toContent()), onBack = {})
+        val root = composeRule.onNodeWithTag("growth-home-content").getBoundsInRoot()
+        assertTrue(composeRule.onNodeWithContentDescription("뒤로").getBoundsInRoot().top >= root.top + statusBar)
     }
 }

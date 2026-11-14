@@ -68,7 +68,7 @@ private val TEXT_ACTION_RING_PADDING_X = 4.dp
 private val TEXT_ACTION_RING_PADDING_Y = 2.dp
 
 /**
- * 꾸기 앱바(규격 10). 높이 56, 좌우 16, 배경 `bgLayerDefault`, 구분선과 그림자는 없다. 상태 표시줄 여백은 앱 루트가 한 번만 처리하므로 더하지 않는다.
+ * 꾸기 앱바(규격 10). 높이 56, 좌우 16, 배경 `bgLayerDefault`, 구분선과 그림자는 없다. 상태 표시줄 여백은 화면 등록(앱의 `NyamNavHost.screen`)이 한 번만 처리하므로 더하지 않는다.
  *
  * - 제목은 왼쪽 정렬이다(결정). [title] t6 Bold 한 줄 말줄임. [subtitle]이 있으면 제목 t5 Bold 아래에 t2 보조 글자를 붙인다.
  *   [title]이 null이면 제목 자리는 비고 [subtitle]도 나오지 않는다.

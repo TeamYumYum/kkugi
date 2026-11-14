@@ -1,6 +1,9 @@
 package com.nyamnyam.feature.growth.ui.growthhome
 
 import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * 성장 탭 문구. 숫자에 따라 달라지는 문장을 한곳에 모아 단위 테스트한다. 모든 문구는 해요체다(결정 10).
@@ -51,11 +54,76 @@ internal object GrowthHomeTexts {
             "이번 주 운동 목표를 채우면 바로 ${weeks + 1}주째가 돼요."
         }
 
-    /** 블럭 아래 날짜. 오늘은 "오늘", 다른 날은 "10/21"처럼 쓴다. */
-    fun blockLabel(block: PathBlock): String =
-        when (block.kind) {
-            BlockKind.TODAY -> "오늘"
-            else -> "${block.date.monthValue}/${block.date.dayOfMonth}"
+    /** 블럭 아래 날짜 글자의 위 줄. 오늘은 "오늘", 다른 날은 요일 한 글자다. 앞으로 올 날도 요일을 쓴다 */
+    fun blockWeekday(
+        date: LocalDate,
+        today: Boolean,
+    ): String = if (today) "오늘" else dayShortName(date.dayOfWeek)
+
+    /** 블럭 아래 날짜 글자의 아래 줄. 예: "10/21" */
+    fun blockDate(date: LocalDate): String = "${date.monthValue}/${date.dayOfMonth}"
+
+    /** 스트릭 줄의 식단 칩. 예: "식단 7일" */
+    fun dietStreakChip(days: Int): String = "식단 ${days}일"
+
+    /** 스트릭 줄의 운동 칩. 예: "운동 2주" */
+    fun workoutStreakChip(weeks: Int): String = "운동 ${weeks}주"
+
+    /** 길을 오늘로 되돌리는 버튼 글자와, 화면 읽기 도구가 읽는 이름 */
+    const val RETURN_TO_TODAY = "오늘로 ↗"
+    const val RETURN_TO_TODAY_DESCRIPTION = "오늘 블럭으로 돌아가요"
+
+    /** 스트릭 줄 오른쪽 링크. 스트릭 달력을 연다 */
+    const val STREAK_CALENDAR_LINK = "스트릭 달력 ›"
+
+    private val DAY_CARD_DATE = DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KOREAN)
+
+    /** 날짜 요약 카드 첫 줄. 예: "11월 14일 토요일 · 오늘". 오늘이 아니면 " · 오늘"을 뺀다 */
+    fun dayCardDate(block: PathBlock): String {
+        val date = block.date.format(DAY_CARD_DATE)
+        return if (block.kind == BlockKind.TODAY) "$date · 오늘" else date
+    }
+
+    /** 날짜 요약 카드 제목. 식단 판정과 운동 기록을 한 줄로 쓴다. 예: "식단 목표 달성 · 운동 기록" */
+    fun dayCardTitle(block: PathBlock): String {
+        val meal =
+            when (block.kind) {
+                BlockKind.DONE -> "식단 목표 달성"
+                BlockKind.MISSED -> "식단 목표 미달"
+                BlockKind.UNKNOWN -> "식단 판정 없음"
+                BlockKind.TODAY -> "식단 판정 전"
+            }
+        val workout =
+            when (block.workout) {
+                WorkoutBlockMark.NONE -> "운동 기록 없음"
+                WorkoutBlockMark.RECORDED -> "운동 기록"
+                WorkoutBlockMark.WEEKLY_GOAL -> "운동 기록 · 주간 목표 달성"
+            }
+        return "$meal · $workout"
+    }
+
+    /** 날짜 요약 카드 표의 왼쪽 칸 */
+    const val DAY_CARD_DIET = "식단"
+    const val DAY_CARD_WORKOUT = "운동"
+
+    /** 날짜 요약 카드의 식단 설명. 미달과 판정 없음을 다른 문장으로 구분한다 */
+    fun dayCardDiet(kind: BlockKind): String =
+        when (kind) {
+            BlockKind.DONE -> "하루 목표를 달성했어요"
+            BlockKind.MISSED -> "하루 목표에 못 미쳤어요"
+            BlockKind.UNKNOWN -> "이날의 판정 결과가 없어요"
+            BlockKind.TODAY -> "하루가 끝나면 판정돼요"
+        }
+
+    /**
+     * 날짜 요약 카드의 운동 설명. 시안의 "이번 주 n회째"는 쓰지 않는다.
+     * 길에는 길이 시작하기 전 기록이 없어 그 주의 횟수가 틀릴 수 있기 때문이다.
+     */
+    fun dayCardWorkout(mark: WorkoutBlockMark): String =
+        when (mark) {
+            WorkoutBlockMark.NONE -> "기록이 없어요"
+            WorkoutBlockMark.RECORDED -> "기록했어요"
+            WorkoutBlockMark.WEEKLY_GOAL -> "기록했어요 · 주간 목표 달성"
         }
 
     /** 블럭 윗면을 운동 표시가 사용해도 식단 판정은 날짜 설명에서 빠지지 않는다. */

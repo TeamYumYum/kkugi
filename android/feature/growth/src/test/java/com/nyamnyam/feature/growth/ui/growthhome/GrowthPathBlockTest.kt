@@ -1,7 +1,6 @@
 package com.nyamnyam.feature.growth.ui.growthhome
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -13,7 +12,6 @@ import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.theme.KkugiTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,16 +55,39 @@ class GrowthPathBlockTest {
         composeRule.runOnIdle { assertEquals(1, clicks) }
     }
 
+    // 점토 블럭 색 규칙(S15P31E101 정원 길). 색 번호가 아니라 "같다·다르다"를 지킨다(리뷰 F2)
     @Test
-    fun nonGoldenBlocksShareFaceSideAndIconTint() =
-        checkStyles { styles, colors ->
-            BlockKind.entries.forEach { kind ->
-                listOf(WorkoutBlockMark.NONE, WorkoutBlockMark.RECORDED).forEach { workout ->
-                    val style = styles.getValue(kind to workout)
-                    assertEquals(colors.primarySoft, style.face)
-                    assertEquals(colors.primary, style.side)
-                    assertEquals(colors.primaryInk, style.iconTint)
-                }
+    fun unmarkedDaysLookDifferentFromMarkedDays() =
+        checkStyles { styles, _ ->
+            val plain = listOf(BlockKind.MISSED, BlockKind.UNKNOWN).map { styles.getValue(it to WorkoutBlockMark.NONE) }
+            val marked =
+                listOf(
+                    BlockKind.DONE to WorkoutBlockMark.NONE,
+                    BlockKind.DONE to WorkoutBlockMark.RECORDED,
+                    BlockKind.MISSED to WorkoutBlockMark.RECORDED,
+                    BlockKind.UNKNOWN to WorkoutBlockMark.RECORDED,
+                ).map { styles.getValue(it) }
+            // 미달과 판정 없음은 모양이 같고 날짜 설명으로만 구분한다
+            plain.forEach {
+                assertEquals(ClayLook.PLAIN, it.look)
+                assertEquals(plain.first().face, it.face)
+            }
+            marked.forEach {
+                assertEquals(ClayLook.BLUE, it.look)
+                assertEquals(marked.first().face, it.face)
+                assertNotEquals(plain.first().face, it.face)
+                assertNotEquals(plain.first().side, it.side)
+            }
+        }
+
+    @Test
+    fun todayLooksDifferentFromEveryOtherDay() =
+        checkStyles { styles, _ ->
+            val others = styles.filterKeys { (kind, workout) -> kind != BlockKind.TODAY || workout == WorkoutBlockMark.WEEKLY_GOAL }.values
+            listOf(WorkoutBlockMark.NONE, WorkoutBlockMark.RECORDED).forEach { workout ->
+                val today = styles.getValue(BlockKind.TODAY to workout)
+                assertEquals(ClayLook.TODAY, today.look)
+                others.forEach { assertNotEquals(it.face, today.face) }
             }
         }
 
@@ -82,25 +103,19 @@ class GrowthPathBlockTest {
         }
 
     @Test
-    fun weeklyGoalKeepsGoldDecorationAndCombinesDietMark() =
+    fun weeklyGoalIsGoldForEveryDietResultAndCombinesDietMark() =
         checkStyles { styles, _ ->
-            BlockKind.entries.forEach { kind ->
-                val style = styles.getValue(kind to WorkoutBlockMark.WEEKLY_GOAL)
-                assertEquals(Color(0xFFF6D745), style.face)
-                assertEquals(Color(0xFFD3A225), style.side)
-                assertEquals(Color(0xFFE9C333), style.outline)
-                assertEquals(Color(0xFFAC7711), style.iconTint)
+            val gold = BlockKind.entries.map { styles.getValue(it to WorkoutBlockMark.WEEKLY_GOAL) }
+            val others = styles.filterKeys { it.second != WorkoutBlockMark.WEEKLY_GOAL }.values
+            BlockKind.entries.zip(gold).forEach { (kind, style) ->
+                // 오늘이라도 주간 목표를 채웠으면 금색이다
+                assertEquals(ClayLook.GOLD, style.look)
+                assertEquals(gold.first().face, style.face)
                 assertEquals(if (kind == BlockKind.DONE) StreakMark.BOTH else StreakMark.WORKOUT, style.icon)
-            }
-        }
-
-    @Test
-    fun `사선_하이라이트는_황금_블럭에만_있다`() =
-        checkStyles { styles, _ ->
-            styles.forEach { (combination, style) ->
-                assertEquals(combination.second == WorkoutBlockMark.WEEKLY_GOAL, style.hasHighlight)
-                if (combination.second != WorkoutBlockMark.WEEKLY_GOAL) {
-                    assertNull(style.outline)
+                others.forEach {
+                    assertNotEquals(it.face, style.face)
+                    assertNotEquals(it.side, style.side)
+                    assertNotEquals(it.iconTint, style.iconTint)
                 }
             }
         }
