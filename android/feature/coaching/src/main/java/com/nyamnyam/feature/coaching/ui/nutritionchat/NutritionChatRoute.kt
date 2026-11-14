@@ -49,6 +49,6 @@ fun NutritionChatRoute(
         }
     }
     GTheme {
-        NutritionChatScreen(state, viewModel::onDraftChanged, viewModel::onSend, viewModel::onCancel, onBack)
+        NutritionChatScreen(state, viewModel::onDraftChanged, viewModel::onSend, viewModel::onCancel, viewModel::onAsk, onBack)
     }
 }

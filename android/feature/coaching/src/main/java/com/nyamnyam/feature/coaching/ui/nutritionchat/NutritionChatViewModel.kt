@@ -29,6 +29,11 @@ class NutritionChatViewModel
             state.update { it.copy(draft = value, validation = null) }
         }
 
+        fun onAsk(question: String) {
+            onDraftChanged(question)
+            onSend()
+        }
+
         fun onSend() {
             if (state.value.isSending) return
             val question = state.value.draft.trim()

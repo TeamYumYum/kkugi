@@ -178,4 +178,14 @@ class NutritionChatViewModelTest {
             advanceUntilIdle()
             assertTrue(vm.uiState.value.loginRequired)
         }
+
+    @Test fun suggestionIsSentAsAQuestion() =
+        runTest(dispatcher) {
+            val repo = Repo(flowOf(ChatUpdate.Answer(claim), ChatUpdate.Done("")))
+            val vm = NutritionChatViewModel(repo)
+            vm.onAsk("오늘 단백질 충분히 먹었어요?")
+            advanceUntilIdle()
+            assertEquals(listOf("오늘 단백질 충분히 먹었어요?"), repo.questions)
+            assertEquals("", vm.uiState.value.draft)
+        }
 }

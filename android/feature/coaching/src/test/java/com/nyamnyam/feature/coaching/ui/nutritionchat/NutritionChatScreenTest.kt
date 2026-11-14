@@ -12,6 +12,7 @@ import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.coaching.data.model.ChatAnswer
 import com.nyamnyam.feature.coaching.data.model.ChatCitation
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,53 +22,54 @@ import org.robolectric.RobolectricTestRunner
 class NutritionChatScreenTest {
     @get:Rule val compose = createComposeRule()
 
+    private fun show(
+        state: NutritionChatUiState,
+        onDraftChanged: (String) -> Unit = {},
+        onSend: () -> Unit = {},
+        onCancel: () -> Unit = {},
+        onAsk: (String) -> Unit = {},
+        onBack: () -> Unit = {},
+    ) {
+        compose.setContent { GTheme { NutritionChatScreen(state, onDraftChanged, onSend, onCancel, onAsk, onBack) } }
+    }
+
+    @Test fun emptyStateOffersSuggestionsThatAskImmediately() {
+        val asked = mutableListOf<String>()
+        show(NutritionChatUiState(), onAsk = { asked += it })
+        compose.onNodeWithText("안녕하세요, 꾸기예요").assertIsDisplayed()
+        compose.onNodeWithText("이 화면을 닫으면 대화가 사라져요.").assertExists()
+        compose.onNodeWithText("지난주 식단은 어땠어요?").performClick()
+        assertEquals(listOf("지난주 식단은 어땠어요?"), asked)
+    }
+
     @Test fun surroundingWhitespaceDoesNotBlockAValidThousandCharacterQuestion() {
-        compose.setContent { GTheme { NutritionChatScreen(NutritionChatUiState(draft = " " + "가".repeat(1000) + " "), {}, {}, {}, {}) } }
-        compose.onNodeWithText("질문 보내기").assertIsEnabled()
+        show(NutritionChatUiState(draft = " " + "가".repeat(1000) + " "))
+        compose.onNodeWithContentDescription("질문 보내기").assertIsEnabled()
     }
 
     @Test fun questionInputSendAndBackAreReachable() {
         var typed = ""
         var sent = 0
         var back = 0
-        compose.setContent {
-            GTheme {
-                NutritionChatScreen(
-                    NutritionChatUiState(draft = "질문"),
-                    { typed = it },
-                    { sent++ },
-                    {},
-                    { back++ },
-                )
-            }
-        }
+        show(NutritionChatUiState(draft = "질문"), onDraftChanged = { typed = it }, onSend = { sent++ }, onBack = { back++ })
         compose.onNodeWithContentDescription("코칭 질문").performTextInput("추가")
-        compose.onNodeWithText("질문 보내기").performClick()
+        compose.onNodeWithContentDescription("질문 보내기").performClick()
         compose.onNodeWithContentDescription("뒤로").performClick()
         assertEquals(1, sent)
         assertEquals(1, back)
-        org.junit.Assert.assertTrue(typed.contains("추가"))
+        assertTrue(typed.contains("추가"))
     }
 
     @Test fun generatingStateOffersCancelAndDisablesInput() {
         var cancelled = 0
-        compose.setContent {
-            GTheme {
-                NutritionChatScreen(
-                    NutritionChatUiState(isSending = true, turns = listOf(ChatTurn(1, "질문"))),
-                    {},
-                    {},
-                    { cancelled++ },
-                    {},
-                )
-            }
-        }
+        show(NutritionChatUiState(isSending = true, turns = listOf(ChatTurn(1, "질문"))), onCancel = { cancelled++ })
         compose.onNodeWithContentDescription("코칭 질문").assertIsNotEnabled()
-        compose.onNodeWithText("답변 생성 멈추기").performClick()
+        compose.onNodeWithText("음, 기록을 살펴보는 중이에요").assertIsDisplayed()
+        compose.onNodeWithContentDescription("답변 생성 멈추기").performClick()
         assertEquals(1, cancelled)
     }
 
-    @Test fun answerAndCitationExpandWithoutOpeningExternalSite() {
+    @Test fun answerShowsCitationsInSheet() {
         val turn =
             ChatTurn(
                 1,
@@ -75,21 +77,30 @@ class NutritionChatScreenTest {
                 answer = ChatAnswer("검증된 답변", listOf(ChatCitation("자료 제목", "실제 발췌", "https://example.org"))),
                 state = ChatReplyState.Completed,
             )
-        compose.setContent { GTheme { NutritionChatScreen(NutritionChatUiState(turns = listOf(turn)), {}, {}, {}, {}) } }
+        show(NutritionChatUiState(turns = listOf(turn)))
         compose.onNodeWithText("검증된 답변").assertIsDisplayed()
         compose.onNodeWithText("실제 발췌").assertDoesNotExist()
-        compose.onNodeWithText("출처 보기 · 1개").performClick()
+        compose.onNodeWithText("근거 1개 보기").performClick()
         compose.onNodeWithText("자료 제목").assertExists()
         compose.onNodeWithText("실제 발췌").assertExists()
         compose.onNodeWithText("출처 원문 열기").assertExists()
-        compose.onNodeWithText("출처 접기 · 1개").performClick()
-        compose.onNodeWithText("실제 발췌").assertDoesNotExist()
     }
 
     @Test fun failedPartialRemainsIncomplete() {
         val turn = ChatTurn(1, "질문", state = ChatReplyState.Failed, notice = "답변을 완료하지 못했어요.")
-        compose.setContent { GTheme { NutritionChatScreen(NutritionChatUiState(turns = listOf(turn)), {}, {}, {}, {}) } }
+        show(NutritionChatUiState(turns = listOf(turn)))
+        compose.onNodeWithText("답변을 끝내지 못했어요").assertIsDisplayed()
         compose.onNodeWithText("답변을 완료하지 못했어요.").assertExists()
         compose.onNodeWithText("질문 다시 적기").assertExists()
+    }
+
+    @Test fun counterAppearsOnlyNearTheLimit() {
+        show(NutritionChatUiState(draft = "가".repeat(10)))
+        compose.onNodeWithText("10/1,000").assertDoesNotExist()
+    }
+
+    @Test fun counterShowsWhenTheDraftIsLong() {
+        show(NutritionChatUiState(draft = "가".repeat(950)))
+        compose.onNodeWithText("950/1,000").assertExists()
     }
 }
