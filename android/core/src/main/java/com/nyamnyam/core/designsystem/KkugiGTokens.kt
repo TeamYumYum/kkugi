@@ -5,6 +5,11 @@ package com.nyamnyam.core.designsystem
  * 값의 원본은 docs/ui/꾸기-화면-설계-G.html 의 `<style>`과 도우미 함수다. px는 dp, 글자 px는 sp로 1:1 옮긴다.
  */
 object KkugiGColorTokens {
+    /** E05의 반투명 탭 바, 선택 강조와 부드러운 그림자. */
+    const val TAB_SURFACE_ALPHA: Float = 0.88f
+    const val TAB_SELECTED_ALPHA: Float = 0.08f
+    const val TAB_SHADOW_ALPHA: Float = 0.2f
+
     const val BACKGROUND: Long = 0xFFF5F7FA
     const val SURFACE: Long = 0xFFFFFFFF
     const val TEXT: Long = 0xFF1F2328
@@ -196,13 +201,20 @@ object KkugiGDimenTokens {
     /** linear-gradient(to top, #F5F7FA 78%, 투명) */
     const val FOOT_SOLID_FRACTION: Float = 0.78f
 
-    // .tab
-    const val TAB_HEIGHT: Int = 80
+    // E05 .kk-tabbar.kk-ac-off
+    const val TAB_HEIGHT: Int = 62
+    const val TAB_MARGIN_H: Int = 44
+    const val TAB_MARGIN_BOTTOM: Int = 22
+    const val TAB_CONTENT_GAP: Int = 12
+    const val TAB_ITEM_HEIGHT: Int = 52
+    const val TAB_SHADOW_Y: Int = 10
+    const val TAB_SHADOW_BLUR: Int = 30
+    const val TAB_SHADOW_SPREAD: Int = -12
     const val TAB_RADIUS: Int = 24
     const val TAB_PADDING_TOP: Int = 12
     const val TAB_PADDING_H: Int = 6
     const val TAB_ITEM_MIN_WIDTH: Int = 48
-    const val TAB_ITEM_GAP: Int = 3
+    const val TAB_ITEM_GAP: Int = 2
     const val CAPTURE_SIZE: Int = 54
     const val CAPTURE_LIFT: Int = 26
     const val CAPTURE_RING: Int = 5

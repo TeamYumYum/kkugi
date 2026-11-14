@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.home.data.HomeRepository
 import com.nyamnyam.feature.home.data.NotificationRepository
+import com.nyamnyam.feature.home.data.model.HomeLastMeal
 import com.nyamnyam.feature.home.data.model.HomeNotification
+import com.nyamnyam.feature.home.data.model.LastMealRefreshResult
 import com.nyamnyam.feature.home.data.model.LastMealStatus
 import com.nyamnyam.feature.home.data.model.TodayCalorie
 import com.nyamnyam.feature.home.ui.notification.notificationDestination
@@ -14,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +24,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
 import javax.inject.Inject
 
 /**
@@ -29,15 +36,26 @@ import javax.inject.Inject
  * 만들어질 때 한 번 불러오고, 화면이 다시 보일 때([onResumed])와 당겨서 새로고침([onRefresh])에 다시 불러온다(D6).
  * 스트릭과 오늘 칼로리는 함께 부르되 따로 성공·실패한다(플랜 S15P31E101-208 D3).
  * 마지막 성공 값은 이 ViewModel 메모리에만 두며, 다시 불러오는 동안과 실패한 뒤에도 지우지 않는다(D5).
- * 연결 실패(`ApiException.NETWORK`)는 오프라인으로, 그 밖의 실패는 오류로 본다. 오류일 때는 촬영 버튼을 막지 않는다.
+ * 연결 실패(`ApiException.NETWORK`)는 오프라인으로, 그 밖의 실패는 오류로 본다.
+ *
+ * 마지막 끼니 카드는 [HomeUiState.lastMealVisible]로 보일지 정한다. 받을 때 [clock]으로 판단하고, 거두는 시각
+ * ([HomeLastMeal.expiresAt])에 맞춰 상태를 바꿔 새로고침 없이 사라지게 한다. 다시 추천은 [onLastMealRefresh]가 맡는다.
+ *
+ * @param clock 마지막 끼니 카드를 보일지 판단하는 현재 시각. 테스트가 고정한다
  */
 @HiltViewModel
 class HomeViewModel
-    @Inject
-    constructor(
+    internal constructor(
         private val repository: HomeRepository,
         private val notificationRepository: NotificationRepository,
+        private val clock: Clock,
     ) : ViewModel() {
+        @Inject
+        constructor(
+            repository: HomeRepository,
+            notificationRepository: NotificationRepository,
+        ) : this(repository, notificationRepository, Clock.systemUTC())
+
         private val _uiState = MutableStateFlow(HomeUiState(isLoading = true))
         val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
@@ -53,6 +71,8 @@ class HomeViewModel
         private var reportJob: Job? = null
         private var unreadJob: Job? = null
         private var notificationsJob: Job? = null
+        private var lastMealRefreshJob: Job? = null
+        private var lastMealExpiryJob: Job? = null
 
         /** 만들어진 직후의 첫 RESUME은 [init]의 첫 불러오기와 겹치므로 건너뛴다 */
         private var resumedOnce = false
@@ -78,17 +98,6 @@ class HomeViewModel
         /** 처음 불러오기에 실패한 뒤의 "다시 시도" */
         fun onRetry() {
             load(userRefresh = false)
-        }
-
-        /** 촬영 버튼. 오프라인이면 이동하지 않고 이유를 알린다(D8, ADR-0023) */
-        fun onCaptureClicked() {
-            val event =
-                if (_uiState.value.isCaptureUnavailable) {
-                    HomeEvent.ShowMessage(HomeTexts.CAPTURE_OFFLINE_REASON)
-                } else {
-                    HomeEvent.NavigateToCapture
-                }
-            _events.trySend(event)
         }
 
         /**
@@ -165,6 +174,23 @@ class HomeViewModel
         }
 
         /**
+         * 홈 레일에서 주간 리포트를 열었다. 안 읽은 주간 리포트 알림을 읽음으로 바꿔 레일의 점과 종의 수를 맞춘다.
+         * 화면을 먼저 바꾸고 서버에는 뒤에서 알린다. 실패해도 다음 불러오기에서 서버 값으로 돌아간다([onNotificationClicked]와 같다)
+         */
+        fun onWeeklyReportOpened() {
+            val unread = _uiState.value.notifications.filter { it.type == HomeNotification.TYPE_WEEKLY_REPORT && !it.read }
+            if (unread.isEmpty()) return
+            val ids = unread.map { it.id }.toSet()
+            _uiState.update { state ->
+                state.copy(
+                    notifications = state.notifications.map { if (it.id in ids) it.copy(read = true) else it },
+                    unreadNotificationCount = (state.unreadNotificationCount - ids.size).coerceAtLeast(0),
+                )
+            }
+            viewModelScope.launch { ids.forEach { id -> fetch { notificationRepository.markRead(id) } } }
+        }
+
+        /**
          * 종 아이콘의 안 읽은 알림 수. 알림함에서 돌아오면 화면 복귀로 다시 읽어 점을 맞춘다.
          * 실패하면 점을 숨기고 홈 오류로 번지지 않는다(S15P31E101-615 D5)
          */
@@ -224,21 +250,155 @@ class HomeViewModel
                 }
         }
 
-        /** 추천 조회가 늦거나 실패해도 홈의 다른 영역은 그대로 보여 준다. */
+        /**
+         * 추천 조회가 늦거나 실패해도 홈의 다른 영역은 그대로 보여 준다.
+         * 다시 추천의 진행을 확인하는 중이면 그쪽이 같은 추천을 계속 읽으므로 따로 부르지 않는다.
+         */
         private fun loadLastMeal() {
-            if (lastMealJob?.isActive == true) return
+            if (lastMealJob?.isActive == true || lastMealRefreshJob?.isActive == true) return
             lastMealJob =
                 viewModelScope.launch {
                     val result = fetch { repository.loadLastMeal() }
-                    val lastMeal = (result as? Fetch.Loaded)?.value
-                    _uiState.update { state ->
-                        state.copy(
-                            lastMeal =
-                                lastMeal?.takeUnless {
-                                    it.hidden || it.status == LastMealStatus.NOT_READY
-                                },
-                        )
+                    applyLastMeal((result as? Fetch.Loaded)?.value)
+                }
+        }
+
+        /**
+         * 카드의 다른 장을 본다. 범위를 벗어나면 가장 가까운 장으로 맞춘다.
+         * 장 넘김 상태는 ViewModel이 갖는다. 다시 추천이 성공하면 새 장으로 넘겨야 하는데, 그 시점은 ViewModel만 알기 때문이다.
+         */
+        fun onLastMealPageSelected(index: Int) {
+            _uiState.update { state ->
+                val last = state.lastMeal?.pages?.lastIndex ?: -1
+                if (last < 0) state else state.copy(lastMealPage = index.coerceIn(0, last))
+            }
+        }
+
+        /**
+         * "다시 추천"을 누름(docs/design/last-meal-recommendation.md 2.1). 서버에 요청하고, 받아들여지면 끝날 때까지
+         * [REFRESH_POLL_INTERVAL_MS]마다 조회해 상태를 바꾼다. 서버의 진행 만료(`refresh-timeout`, 기본 2분)만큼 기다린 뒤에는 멈춘다.
+         *
+         * 진행 중이거나 카드가 보이지 않거나 서버가 막은 경우([HomeLastMeal.canRefresh])에는 아무것도 보내지 않는다.
+         * 거절(409)과 연결 실패는 [HomeEvent.ShowMessage]로 알리고, 홈의 다른 영역과 기존 장은 그대로 둔다.
+         * 남은 횟수는 서버가 세므로([HomeLastMeal.refreshRemaining]) 앱이 줄이지 않는다.
+         */
+        fun onLastMealRefresh() {
+            val state = _uiState.value
+            val meal = state.lastMeal ?: return
+            val date = meal.date ?: return
+            if (lastMealRefreshJob?.isActive == true || !state.lastMealVisible || !meal.canRefresh) return
+            // 화면 복귀 조회가 아직 오는 중이면 버린다. 늦게 온 그 결과가 다시 추천 상태를 덮어쓰지 않게 한다(리뷰 F4)
+            lastMealJob?.cancel()
+            _uiState.update { it.copy(lastMeal = it.lastMeal?.copy(refreshing = true)) }
+            lastMealRefreshJob =
+                viewModelScope.launch {
+                    try {
+                        val accepted = repository.refreshLastMeal(date)
+                        applyLastMeal(accepted)
+                        if (accepted.refreshing) pollLastMealRefresh(date) else announceRefreshResult(accepted)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: ApiException) {
+                        when (e.code) {
+                            REFRESH_IN_PROGRESS -> {
+                                _events.trySend(HomeEvent.ShowMessage(LastMealRefreshTexts.IN_PROGRESS))
+                                pollLastMealRefresh(date)
+                            }
+                            REFRESH_UNAVAILABLE -> {
+                                _events.trySend(HomeEvent.ShowMessage(LastMealRefreshTexts.UNAVAILABLE))
+                                reloadAfterRejectedRefresh(date)
+                            }
+                            ApiException.NETWORK -> failRefresh(LastMealRefreshTexts.OFFLINE)
+                            else -> failRefresh(LastMealRefreshTexts.FAILED)
+                        }
+                    } catch (e: Exception) {
+                        failRefresh(LastMealRefreshTexts.FAILED)
                     }
+                }
+        }
+
+        /**
+         * 다시 추천이 끝날 때까지 같은 날짜를 다시 읽는다. 조회가 한 번 실패해도 기한 안에서는 계속 읽는다.
+         * 기한이 지나도 진행 중이면 진행 표시를 앱에서 내려 다시 누를 수 있게 한다. 서버도 이때쯤 진행을 만료시킨다.
+         */
+        private suspend fun pollLastMealRefresh(date: LocalDate) {
+            var waited = 0L
+            while (waited < REFRESH_TIMEOUT_MS) {
+                delay(REFRESH_POLL_INTERVAL_MS)
+                waited += REFRESH_POLL_INTERVAL_MS
+                val meal = (fetch { repository.loadLastMeal(date) } as? Fetch.Loaded)?.value ?: continue
+                applyLastMeal(meal)
+                if (!meal.refreshing) {
+                    announceRefreshResult(meal)
+                    return
+                }
+            }
+            failRefresh(LastMealRefreshTexts.TIMEOUT)
+        }
+
+        /** 409 UNAVAILABLE 뒤에 막힌 이유와 남은 횟수를 다시 읽는다. 읽지 못하면 진행 표시만 내린다 */
+        private suspend fun reloadAfterRejectedRefresh(date: LocalDate) {
+            val meal = (fetch { repository.loadLastMeal(date) } as? Fetch.Loaded)?.value
+            if (meal != null) applyLastMeal(meal) else clearRefreshing()
+        }
+
+        /** 끝난 다시 추천의 결과를 알린다. 성공하면 새 장으로 넘어가므로 따로 알리지 않는다 */
+        private fun announceRefreshResult(meal: HomeLastMeal) {
+            val message =
+                when (meal.lastRefreshResult) {
+                    LastMealRefreshResult.GOAL_MET -> LastMealRefreshTexts.GOAL_MET
+                    LastMealRefreshResult.OVER_LIMIT -> LastMealRefreshTexts.OVER_LIMIT
+                    LastMealRefreshResult.NO_CANDIDATE -> LastMealRefreshTexts.NO_CANDIDATE
+                    LastMealRefreshResult.AI_FAILED -> LastMealRefreshTexts.AI_FAILED
+                    LastMealRefreshResult.SUGGESTED, null -> null
+                }
+            message?.let { _events.trySend(HomeEvent.ShowMessage(it)) }
+        }
+
+        private fun failRefresh(message: String) {
+            clearRefreshing()
+            _events.trySend(HomeEvent.ShowMessage(message))
+        }
+
+        private fun clearRefreshing() {
+            _uiState.update { it.copy(lastMeal = it.lastMeal?.copy(refreshing = false)) }
+        }
+
+        /**
+         * 받은 추천을 상태에 넣는다. 숨김과 준비 전은 기존처럼 비운다. 카드를 보일지는 [clock]의 지금으로 정한다.
+         * 장 수가 바뀌면(처음 받음, 다시 추천 성공) 가장 최근 장을 보이고, 같으면 보던 장을 유지한다.
+         */
+        private fun applyLastMeal(received: HomeLastMeal?) {
+            val meal = received?.takeUnless { it.hidden || it.status == LastMealStatus.NOT_READY }
+            val now = clock.instant()
+            val visible = meal?.isVisibleAt(now) == true
+            _uiState.update { state ->
+                val pageCount = meal?.pages?.size ?: 0
+                val page =
+                    when {
+                        pageCount == 0 -> 0
+                        state.lastMeal?.pages?.size != pageCount -> pageCount - 1
+                        else -> state.lastMealPage.coerceIn(0, pageCount - 1)
+                    }
+                state.copy(lastMeal = meal, lastMealVisible = visible, lastMealPage = page)
+            }
+            scheduleLastMealExpiry(meal?.expiresAt?.takeIf { visible }, now)
+        }
+
+        /**
+         * [expiresAt]에 카드를 거둔다. 이전 예약은 지운다. 기다린 뒤 시계를 다시 읽지 않고 바로 거둔다.
+         * 기기 시계를 바꾸면 예약 시각이 어긋날 수 있지만, 화면 복귀나 새로고침에서 다시 판단한다.
+         */
+        private fun scheduleLastMealExpiry(
+            expiresAt: Instant?,
+            now: Instant,
+        ) {
+            lastMealExpiryJob?.cancel()
+            if (expiresAt == null) return
+            lastMealExpiryJob =
+                viewModelScope.launch {
+                    delay(Duration.between(now, expiresAt).toMillis())
+                    _uiState.update { it.copy(lastMealVisible = false) }
                 }
         }
 
@@ -259,6 +419,17 @@ class HomeViewModel
             before: TodayCalorie?,
             after: TodayCalorie?,
         ): Boolean = before != null && after != null && before.date == after.date && after.intakeKcal > before.intakeKcal
+
+        private companion object {
+            /** 다시 추천 진행을 다시 읽는 간격 */
+            const val REFRESH_POLL_INTERVAL_MS = 2_000L
+
+            /** 진행을 기다리는 최대 시간. 서버 `refresh-timeout` 기본값(2분)과 같다 */
+            const val REFRESH_TIMEOUT_MS = 120_000L
+
+            const val REFRESH_IN_PROGRESS = "LAST_MEAL_REFRESH_IN_PROGRESS"
+            const val REFRESH_UNAVAILABLE = "LAST_MEAL_REFRESH_UNAVAILABLE"
+        }
 
         /** 조회 하나의 결과 */
         private sealed interface Fetch<out T> {

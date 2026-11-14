@@ -29,6 +29,20 @@ interface CoachingService {
     ): Response<ApiResponseLastMealRecommendationResponse>
 
     /**
+     * 마지막 끼니 다시 추천을 요청한다. 서버는 `202 Accepted`로 받고 본문은 조회와 같은 모양의 접수 직후 상태다.
+     * 정상 접수는 `refreshing=true`이고, 실행기가 거절하면 `refreshing=false`, `lastRefreshResult=AI_FAILED`다.
+     * 결과는 조회([getLastMealRecommendation])로 확인한다(docs/design/last-meal-recommendation.md 2.1).
+     * 오류: INVALID_INPUT 400(미래 날짜), UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403,
+     * LAST_MEAL_REFRESH_IN_PROGRESS 409(진행 중), LAST_MEAL_REFRESH_UNAVAILABLE 409(지난 날짜·추천 없음·숨김·횟수 소진·목표 채움·상한 초과)
+     *
+     * @param date 한국 시간 날짜(`yyyy-MM-dd`)
+     */
+    @POST("api/v1/last-meal-recommendations/{date}/refresh")
+    suspend fun refreshLastMealRecommendation(
+        @Path("date") date: String,
+    ): Response<ApiResponseLastMealRecommendationResponse>
+
+    /**
      * 지금 코칭 계획(목표 칼로리·탄단지 비율·시작일·재계산 대기). 계획이 아직 없으면 서버가 지금 프로필로 만들어 돌려준다.
      * 오류: UNAUTHORIZED 401, MEMBER_NOT_ONBOARDED 403
      */

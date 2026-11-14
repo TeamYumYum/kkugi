@@ -51,6 +51,9 @@ class FakeWeeklyCoachingService : CoachingService {
 
     override suspend fun getLastMealRecommendation(date: String): Response<ApiResponseLastMealRecommendationResponse> = error("운동은 부르지 않는다")
 
+    override suspend fun refreshLastMealRecommendation(date: String): Response<ApiResponseLastMealRecommendationResponse> =
+        error("운동은 부르지 않는다")
+
     override suspend fun putWeightRecord(
         recordedOn: String,
         body: WeightRecordPutRequest,

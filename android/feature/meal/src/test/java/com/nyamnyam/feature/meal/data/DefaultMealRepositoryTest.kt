@@ -247,6 +247,10 @@ class DefaultMealRepositoryTest {
             date: String,
         ): Response<com.nyamnyam.core.network.generated.model.ApiResponseLastMealRecommendationResponse> = error("unused")
 
+        override suspend fun refreshLastMealRecommendation(
+            date: String,
+        ): Response<com.nyamnyam.core.network.generated.model.ApiResponseLastMealRecommendationResponse> = error("unused")
+
         val dates = mutableListOf<String>()
 
         override suspend fun dailySummary(date: String): Response<ApiResponseDailySummaryResponse> {

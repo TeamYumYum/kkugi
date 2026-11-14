@@ -15,7 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -70,6 +69,42 @@ class HomeViewModelTest {
             assertFalse(vm.uiState.value.isOffline)
             assertNotNull(vm.uiState.value.calorie)
             assertNotNull(vm.uiState.value.streaks)
+        }
+
+    // E05 레일의 리포트 단추. 안 읽은 주간 리포트 알림이 있으면 점을 보이고, 리포트를 열면 그 알림을 읽음으로 바꾼다
+    @Test
+    fun openingWeeklyReportMarksUnreadReportNotificationsRead() =
+        runTest {
+            val report =
+                com.nyamnyam.feature.home.ui.notification
+                    .notification(7, "2026-11-10T09:00:00+09:00", type = "WEEKLY_REPORT")
+            val badge =
+                com.nyamnyam.feature.home.ui.notification
+                    .notification(8, "2026-11-11T09:00:00+09:00", type = "BADGE")
+            val notifications =
+                FakeNotificationRepository(
+                    pages =
+                        mapOf(
+                            0 to
+                                com.nyamnyam.feature.home.data.model
+                                    .HomeNotificationPage(listOf(report, badge), 0, false),
+                        ),
+                )
+            val repository = FakeHomeRepository(unreadCount = 2)
+            val vm = HomeViewModel(repository, notifications)
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.hasUnreadReport)
+
+            vm.onWeeklyReportOpened()
+            advanceUntilIdle()
+
+            assertFalse(vm.uiState.value.hasUnreadReport)
+            assertEquals(listOf(7L), notifications.readCalls)
+            assertEquals(1L, vm.uiState.value.unreadNotificationCount)
+            // 이미 읽었으면 다시 보내지 않는다
+            vm.onWeeklyReportOpened()
+            advanceUntilIdle()
+            assertEquals(listOf(7L), notifications.readCalls)
         }
 
     @Test
@@ -328,7 +363,6 @@ class HomeViewModelTest {
             assertEquals(2, state.streaks?.workoutWeeks)
             assertTrue(state.isOffline)
             assertEquals(at1205, state.offlineSince)
-            assertTrue(state.isCaptureUnavailable)
         }
 
     @Test
@@ -341,7 +375,6 @@ class HomeViewModelTest {
             assertNull(state.streaks)
             assertTrue(state.isOffline)
             assertNull(state.offlineSince)
-            assertTrue(state.isCaptureUnavailable)
             assertFalse(state.isLoading)
         }
 
@@ -360,7 +393,6 @@ class HomeViewModelTest {
             assertEquals(7, state.streaks?.dietDays)
             assertTrue(state.hasError)
             assertFalse(state.isOffline)
-            assertFalse(state.isCaptureUnavailable)
         }
 
     @Test
@@ -381,7 +413,6 @@ class HomeViewModelTest {
             assertEquals(8, state.streaks?.dietDays)
             assertEquals(at1240, state.streaks?.loadedAt)
             assertNull(state.offlineSince)
-            assertFalse(state.isCaptureUnavailable)
         }
 
     @Test
@@ -473,7 +504,6 @@ class HomeViewModelTest {
             assertTrue(failed.hasError)
             assertFalse(failed.isOffline)
             assertFalse(failed.isLoading)
-            assertFalse(failed.isCaptureUnavailable)
 
             repository.error = null
             viewModel.onRetry()
@@ -497,33 +527,6 @@ class HomeViewModelTest {
             assertTrue(state.hasError)
             assertFalse(state.isOffline)
             assertFalse(state.isLoading)
-            assertFalse(state.isCaptureUnavailable)
-        }
-
-    @Test
-    fun captureOnlineNavigates() =
-        runTest {
-            val viewModel = HomeViewModel(FakeHomeRepository(), FakeNotificationRepository())
-            advanceUntilIdle()
-            val events = collectEvents(viewModel)
-
-            viewModel.onCaptureClicked()
-            advanceUntilIdle()
-
-            assertEquals(listOf<HomeEvent>(HomeEvent.NavigateToCapture), events)
-        }
-
-    @Test
-    fun captureOfflineShowsReason() =
-        runTest {
-            val viewModel = HomeViewModel(FakeHomeRepository(error = networkError), FakeNotificationRepository())
-            advanceUntilIdle()
-            val events = collectEvents(viewModel)
-
-            viewModel.onCaptureClicked()
-            advanceUntilIdle()
-
-            assertEquals(listOf<HomeEvent>(HomeEvent.ShowMessage("인터넷에 연결되면 기록할 수 있어요")), events)
         }
 
     @Test
@@ -684,10 +687,4 @@ class HomeViewModelTest {
             assertEquals(1280, state.calorie?.intakeKcal)
             assertFalse(state.calorieError)
         }
-
-    private fun TestScope.collectEvents(viewModel: HomeViewModel): List<HomeEvent> {
-        val events = mutableListOf<HomeEvent>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
-        return events
-    }
 }

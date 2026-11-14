@@ -67,6 +67,69 @@ class MealEntryViewModelTest {
             assertNotNull(viewModel.uiState.value.savedMeal)
         }
 
+    // E05 "이대로 기록": 추천 조합의 음식을 모두 담고, 양과 100g당 영양을 그대로 쓴다
+    @Test
+    fun startsWithAllPrefilledFoods() =
+        mainTest {
+            val repository = FakeSaveRepository()
+            val viewModel = MealEntryViewModel(repository)
+            val salmon =
+                PrefilledMealFood(
+                    7,
+                    "연어 포케",
+                    400,
+                    MealNutrition(BigDecimal("140"), BigDecimal("15.5"), BigDecimal("7.5"), BigDecimal("4.5")),
+                )
+            val egg =
+                PrefilledMealFood(9, "삶은 달걀", 100, MealNutrition(BigDecimal("155"), BigDecimal("1.1"), BigDecimal("13"), BigDecimal("11")))
+            viewModel.setInitialFoods(listOf(salmon, egg))
+
+            val foods = viewModel.uiState.value.foods
+            assertEquals(listOf("연어 포케", "삶은 달걀"), foods.map { it.name })
+            assertEquals(listOf(7L, 9L), foods.map { it.catalogId })
+            assertEquals(listOf("400", "100"), foods.map { it.gramsInput })
+            assertEquals(2, foods.map { it.key }.toSet().size)
+            assertEquals(0, BigDecimal("715").compareTo(viewModel.uiState.value.totalNutrition.kcal))
+
+            // 이미 담았으면 다시 담지 않는다(화면 재생성)
+            viewModel.onGramsChanged(foods.first().key, "300")
+            viewModel.setInitialFoods(listOf(egg))
+            assertEquals(
+                listOf("300", "100"),
+                viewModel.uiState.value.foods
+                    .map { it.gramsInput },
+            )
+
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(
+                listOf(7L to 300, 9L to 100),
+                repository.inputs
+                    .single()
+                    .items
+                    .map { it.foodId to it.grams },
+            )
+        }
+
+    @Test
+    fun singlePrefilledFoodListBehavesLikeSingleFood() {
+        val viewModel = MealEntryViewModel(FakeSaveRepository())
+        viewModel.setInitialFoods(listOf(PrefilledMealFood(1, "김밥", 250, gimbap.nutritionPer100g)))
+        assertEquals(listOf(gimbap.copy(gramsInput = "250")), viewModel.uiState.value.foods)
+    }
+
+    @Test
+    fun duplicatePrefilledFoodsMergeIntoOneRow() {
+        val viewModel = MealEntryViewModel(FakeSaveRepository())
+        val rice = PrefilledMealFood(5, "현미밥", 3000, MealNutrition(BigDecimal("150"), BigDecimal("32"), BigDecimal("3"), BigDecimal("1")))
+        viewModel.setInitialFoods(listOf(rice, rice.copy(grams = 2500)))
+        assertEquals(
+            listOf("5000"),
+            viewModel.uiState.value.foods
+                .map { it.gramsInput },
+        )
+    }
+
     @Test
     fun searchStartOpensSearchWithNoFoods() {
         val viewModel = MealEntryViewModel(FakeSaveRepository())

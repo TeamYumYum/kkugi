@@ -1,21 +1,23 @@
 package com.nyamnyam
 
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -34,6 +36,7 @@ import com.nyamnyam.designsystem.catalog.KkugiHomeSample
 import com.nyamnyam.designsystem.component.KkugiTab
 import com.nyamnyam.designsystem.g.GBottomBar
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.designsystem.g.LocalGTabBarInset
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
 import com.nyamnyam.feature.coaching.ui.nutritionchat.NutritionChatNavigation
 import com.nyamnyam.feature.coaching.ui.nutritionchat.NutritionChatRoute
@@ -56,10 +59,11 @@ import com.nyamnyam.feature.meal.ui.mealdetail.MealDetailRoute
 import com.nyamnyam.feature.meal.ui.mealedit.MealDeleteDialog
 import com.nyamnyam.feature.meal.ui.mealedit.MealEditNavigation
 import com.nyamnyam.feature.meal.ui.mealedit.MealEditRoute
-import com.nyamnyam.feature.meal.ui.mealentry.MealEntryFood
 import com.nyamnyam.feature.meal.ui.mealentry.MealEntryNavigation
 import com.nyamnyam.feature.meal.ui.mealentry.MealNutrition
+import com.nyamnyam.feature.meal.ui.mealentry.PrefilledMealEntryNavigation
 import com.nyamnyam.feature.meal.ui.mealentry.PrefilledMealEntryRoute
+import com.nyamnyam.feature.meal.ui.mealentry.PrefilledMealFood
 import com.nyamnyam.feature.meal.ui.mealentry.SearchMealEntryRoute
 import com.nyamnyam.feature.meal.ui.mealhome.MealHomeRoute
 import com.nyamnyam.feature.meal.ui.mealphoto.MealPhotoNavigation
@@ -131,8 +135,6 @@ internal fun NyamNavHost(
     widgetDestination: PendingWidgetDestination,
 ) {
     val navController = rememberNavController()
-    var homeCaptureAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var homeCaptureAvailable by remember { mutableStateOf(true) }
     val currentRoute =
         navController
             .currentBackStackEntryAsState()
@@ -151,33 +153,31 @@ internal fun NyamNavHost(
         }
     }
     val selectedTab = MainTabs.tabOf(currentRoute)
-    // 시스템 바 여백은 MainActivity가 이미 처리하므로, 그 여백을 다시 넣는 Scaffold 대신 Column으로 탭 바를 화면 아래에 붙인다
-    Column(modifier = Modifier.fillMaxSize()) {
-        NyamNavGraph(
-            navController = navController,
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            onHomeCaptureActionChanged = { action, available ->
-                homeCaptureAction = action
-                homeCaptureAvailable = available
-            },
-        )
-        if (selectedTab != null) {
-            GTheme {
-                GBottomBar(
-                    selected = selectedTab,
-                    onSelect = navController::navigateToTab,
-                    captureAvailable = selectedTab != KkugiTab.Home || homeCaptureAvailable,
-                    onCapture = {
-                        val action = homeCaptureAction
-                        if (selectedTab == KkugiTab.Home && action != null) {
-                            action()
-                        } else {
-                            navController.currentBackStackEntry?.let { entry ->
-                                navController.navigateFrom(entry, MealPhotoNavigation.ROUTE)
-                            }
-                        }
-                    },
-                )
+    val tabBarDensity = LocalDensity.current
+    val tabBarInsetPx = with(tabBarDensity) { GTheme.spacing.tabBarInset.toPx() }
+    // 시스템 바 여백은 MainActivity가 처리한다. 본문은 전체를 채우고 탭 바만 아래에 겹친다.
+    CompositionLocalProvider(
+        // 각 Route의 GTheme이 밀도를 키워도 실제 여백은 탭 바와 같은 크기를 유지한다.
+        LocalGTabBarInset providesComputed {
+            if (selectedTab != null) with(LocalDensity.currentValue) { tabBarInsetPx.toDp() } else 0.dp
+        },
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            NyamNavGraph(
+                navController = navController,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (selectedTab != null) {
+                GTheme {
+                    // E05의 62dp 높이와 44dp·22dp 여백은 G 시안의 확대 배율을 적용하지 않는다.
+                    CompositionLocalProvider(LocalDensity provides tabBarDensity) {
+                        GBottomBar(
+                            selected = selectedTab,
+                            onSelect = navController::navigateToTab,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
+                }
             }
         }
     }
@@ -188,7 +188,6 @@ internal fun NyamNavHost(
 private fun NyamNavGraph(
     navController: NavHostController,
     modifier: Modifier = Modifier,
-    onHomeCaptureActionChanged: ((() -> Unit)?, Boolean) -> Unit = { _, _ -> },
 ) {
     NavHost(navController = navController, startDestination = "start", modifier = modifier) {
         composable(route = "start") {
@@ -208,34 +207,30 @@ private fun NyamNavGraph(
         composable(route = "login") {
             LoginRoute(onLoggedIn = { onboarded -> navController.navigateClearingBackStack(if (onboarded) "home" else "onboarding") })
         }
-        // 홈(REQ-HOME-01·02·04·05·06). 촬영 버튼은 사진 화면을 홈 위에 연다. 뒤로 가면 홈으로 돌아오고 사진 화면에는 탭 바가 없다(S15P31E101-209)
+        // 홈(REQ-HOME-01·02·05·06, E05). 촬영은 식사 탭에서 시작하므로 홈에는 촬영 입구가 없다.
+        // 마지막 끼니 카드의 "이대로 기록"은 보던 장의 음식을 모두 담아 추천 음식 기록을 연다
         composable(route = "home") { entry ->
             HomeRoute(
-                onCapture = { navController.navigateFrom(entry, MealPhotoNavigation.ROUTE) },
                 onOpenDietStreak = { navController.navigateFrom(entry, StreakDetailNavigation.ROUTE) },
-                onOpenWorkoutStreak = { navController.navigateFrom(entry, StreakDetailNavigation.ROUTE) },
                 // 성장은 탭 루트가 됐다. 탭을 눌러 간 것과 같은 백스택을 만들도록 탭 이동으로 간다(S15P31E101-654)
                 onOpenGrowth = { navController.navigateToTab(KkugiTab.Growth) },
-                onOpenTargetCalorie = { navController.navigateFrom(entry, TARGET_CALORIE_ROUTE) },
                 onOpenWeeklyReport = { week -> navController.navigateFrom(entry, WeeklyReportNavigation.route(week.toString())) },
                 onOpenChat = { navController.navigateFrom(entry, NutritionChatNavigation.ROUTE) },
                 onOpenNotifications = { navController.navigateFrom(entry, NotificationInboxNavigation.ROUTE) },
                 // 마이는 탭에서 빠져 홈 상단 줄로 들어온다. 쌓이는 화면이라 탭 바가 숨는다(S15P31E101-654)
                 onOpenMy = { navController.navigateFrom(entry, "my") },
-                onCaptureActionChanged = onHomeCaptureActionChanged,
-                onLastMeal = { food ->
-                    val n = food.nutritionPer100g
-                    val values =
-                        listOf(
-                            food.id.toString(),
-                            food.name,
-                            food.grams.toString(),
-                            n.kcal.toPlainString(),
-                            n.carbohydrateG.toPlainString(),
-                            n.proteinG.toPlainString(),
-                            n.fatG.toPlainString(),
-                        )
-                    navController.navigateFrom(entry, "last-meal-entry/" + values.joinToString("/") { Uri.encode(it) })
+                onLastMeal = { foods ->
+                    val prefilled =
+                        foods.map { food ->
+                            val n = food.nutritionPer100g
+                            PrefilledMealFood(
+                                catalogId = food.id,
+                                name = food.name,
+                                grams = food.grams,
+                                nutritionPer100g = MealNutrition(n.kcal, n.carbohydrateG, n.proteinG, n.fatG),
+                            )
+                        }
+                    if (prefilled.isNotEmpty()) navController.navigateFrom(entry, PrefilledMealEntryNavigation.route(prefilled))
                 },
                 onOpenDevMenu =
                     if (BuildConfig.DEBUG) {
@@ -343,36 +338,15 @@ private fun NyamNavGraph(
                 onGone = { navController.popBackStackFrom(entry, "meal-home") },
             )
         }
+        // 추천 음식 기록. 홈 마지막 끼니 카드의 음식 목록을 한 인자로 받는다(E05)
         composable(
-            route = "last-meal-entry/{foodId}/{foodName}/{grams}/{kcal}/{carbohydrate}/{protein}/{fat}",
-            arguments =
-                listOf(
-                    navArgument("foodId") { type = NavType.LongType },
-                    navArgument("foodName") { type = NavType.StringType },
-                    navArgument("grams") { type = NavType.IntType },
-                    navArgument("kcal") { type = NavType.StringType },
-                    navArgument("carbohydrate") { type = NavType.StringType },
-                    navArgument("protein") { type = NavType.StringType },
-                    navArgument("fat") { type = NavType.StringType },
-                ),
+            route = PrefilledMealEntryNavigation.ROUTE,
+            arguments = listOf(navArgument(PrefilledMealEntryNavigation.ARG_FOODS) { type = NavType.StringType }),
         ) { entry ->
-            val args = requireNotNull(entry.arguments)
-            val id = args.getLong("foodId")
+            val encoded = requireNotNull(entry.arguments?.getString(PrefilledMealEntryNavigation.ARG_FOODS))
+            val foods = remember(encoded) { PrefilledMealEntryNavigation.decode(encoded) }
             PrefilledMealEntryRoute(
-                food =
-                    MealEntryFood(
-                        key = "catalog:$id",
-                        catalogId = id,
-                        name = requireNotNull(args.getString("foodName")),
-                        nutritionPer100g =
-                            MealNutrition(
-                                requireNotNull(args.getString("kcal")).toBigDecimal(),
-                                requireNotNull(args.getString("carbohydrate")).toBigDecimal(),
-                                requireNotNull(args.getString("protein")).toBigDecimal(),
-                                requireNotNull(args.getString("fat")).toBigDecimal(),
-                            ),
-                    ),
-                grams = args.getInt("grams"),
+                foods = foods,
                 onBack = { navController.popBackStackFrom(entry) },
                 onDone = { navController.navigateClearingBackStack("home") },
             )

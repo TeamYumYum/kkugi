@@ -167,7 +167,7 @@ fun HomeScreen(
                     KkugiHero(
                         calorie = uiState.calorie,
                         kkugiCheer = uiState.kkugiCheer,
-                        captureUnavailable = uiState.isCaptureUnavailable,
+                        captureUnavailable = uiState.isOffline,
                         onCapture = actions.onCapture,
                         onRefresh = actions.onRefresh,
                     )

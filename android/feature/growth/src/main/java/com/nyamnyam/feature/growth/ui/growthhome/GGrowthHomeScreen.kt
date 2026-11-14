@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,6 +67,7 @@ import com.nyamnyam.designsystem.g.GFlame
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.designsystem.g.LocalGTabBarInset
 import com.nyamnyam.feature.growth.ui.badges.BadgeItem
 import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
 import com.nyamnyam.feature.growth.ui.badges.GBadgeMedal
@@ -375,6 +377,7 @@ fun GGrowthHomeScreen(
                             }
                         }
                     }
+                    Spacer(Modifier.height(LocalGTabBarInset.current))
                 }
             }
         }

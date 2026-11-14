@@ -3,6 +3,9 @@ package com.nyamnyam.feature.home.data
 import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.core.network.apiCall
 import com.nyamnyam.core.network.generated.model.GrowthBadgeResponse
+import com.nyamnyam.core.network.generated.model.LastMealFood
+import com.nyamnyam.core.network.generated.model.LastMealPage
+import com.nyamnyam.core.network.generated.model.LastMealRecommendationResponse
 import com.nyamnyam.core.network.service.CoachingService
 import com.nyamnyam.core.network.service.GrowthService
 import com.nyamnyam.core.network.service.MemberNotificationService
@@ -11,10 +14,15 @@ import com.nyamnyam.feature.home.data.model.HomeBadge
 import com.nyamnyam.feature.home.data.model.HomeDietWeek
 import com.nyamnyam.feature.home.data.model.HomeLastMeal
 import com.nyamnyam.feature.home.data.model.HomeLastMealFood
+import com.nyamnyam.feature.home.data.model.HomeLastMealPage
+import com.nyamnyam.feature.home.data.model.HomeLastMealShortfall
 import com.nyamnyam.feature.home.data.model.HomeMealNutrition
 import com.nyamnyam.feature.home.data.model.HomeNextBadge
 import com.nyamnyam.feature.home.data.model.HomeStreaks
 import com.nyamnyam.feature.home.data.model.HomeWorkoutWeek
+import com.nyamnyam.feature.home.data.model.LastMealNutrient
+import com.nyamnyam.feature.home.data.model.LastMealRefreshBlockedReason
+import com.nyamnyam.feature.home.data.model.LastMealRefreshResult
 import com.nyamnyam.feature.home.data.model.LastMealStatus
 import com.nyamnyam.feature.home.data.model.TodayCalorie
 import java.math.BigDecimal
@@ -52,37 +60,13 @@ class DefaultHomeRepository internal constructor(
         notificationService: MemberNotificationService,
     ) : this(service, coachingService, Clock.systemUTC(), weeklyReportService, notificationService)
 
-    override suspend fun loadLastMeal(): HomeLastMeal {
-        val today = LocalDate.now(clock.withZone(KOREA))
-        val response = apiCall({ coachingService.getLastMealRecommendation(today.toString()) }) { it.data }
-        return HomeLastMeal(
-            status = LastMealStatus.valueOf(response.status.value),
-            hidden = response.hidden,
-            food =
-                response.food?.let { food ->
-                    HomeLastMealFood(
-                        id = food.foodId,
-                        name = food.foodName,
-                        grams = food.grams,
-                        nutrition =
-                            HomeMealNutrition(
-                                food.nutrition.kcal,
-                                food.nutrition.carbohydrateG,
-                                food.nutrition.proteinG,
-                                food.nutrition.fatG,
-                            ),
-                        nutritionPer100g =
-                            HomeMealNutrition(
-                                food.nutritionPer100g.kcal,
-                                food.nutritionPer100g.carbohydrateG,
-                                food.nutritionPer100g.proteinG,
-                                food.nutritionPer100g.fatG,
-                            ),
-                    )
-                },
-            reason = response.reason,
-        )
-    }
+    override suspend fun loadLastMeal(): HomeLastMeal = loadLastMeal(LocalDate.now(clock.withZone(KOREA)))
+
+    override suspend fun loadLastMeal(date: LocalDate): HomeLastMeal =
+        apiCall({ coachingService.getLastMealRecommendation(date.toString()) }) { it.data }.toHomeLastMeal(date)
+
+    override suspend fun refreshLastMeal(date: LocalDate): HomeLastMeal =
+        apiCall({ coachingService.refreshLastMealRecommendation(date.toString()) }) { it.data }.toHomeLastMeal(date)
 
     override suspend fun loadDietWeek(): HomeDietWeek {
         val response = apiCall({ service.me() }) { it.data }
@@ -170,6 +154,51 @@ class DefaultHomeRepository internal constructor(
     }
 
     override suspend fun loadRecalcPending(): Boolean = apiCall({ coachingService.getCoachingPlan() }) { it.data }.recalcPending
+
+    /**
+     * 조회와 다시 추천 응답을 [HomeLastMeal]로 옮긴다. 두 응답은 모양이 같다.
+     * 기존 필드(`status`·`hidden`·`food`·`reason`)는 배치 기준 그대로 두고, 조합과 다시 추천 장은 `pages`에서 읽는다.
+     */
+    private fun LastMealRecommendationResponse.toHomeLastMeal(date: LocalDate): HomeLastMeal =
+        HomeLastMeal(
+            status = LastMealStatus.valueOf(status.value),
+            hidden = hidden,
+            food = food?.toHomeFood(),
+            reason = reason,
+            pages = pages.map { it.toHomePage() },
+            refreshRemaining = refreshRemaining,
+            refreshing = refreshing,
+            lastRefreshResult = lastRefreshResult?.let { LastMealRefreshResult.valueOf(it.value) },
+            refreshBlockedReason = refreshBlockedReason?.let { LastMealRefreshBlockedReason.valueOf(it.value) },
+            date = date,
+        )
+
+    /** 장의 생성 시각은 한국 시각 오프셋(+09:00)이 붙은 문자열이다 */
+    private fun LastMealPage.toHomePage(): HomeLastMealPage =
+        HomeLastMealPage(
+            createdAt = OffsetDateTime.parse(createdAt).toInstant(),
+            foods = foods.map { it.toHomeFood() },
+            reason = reason,
+            lightDinner = lightDinner,
+            insufficient = insufficient,
+            shortfalls = shortfalls.map { HomeLastMealShortfall(LastMealNutrient.valueOf(it.nutrient.value), it.grams) },
+        )
+
+    private fun LastMealFood.toHomeFood(): HomeLastMealFood =
+        HomeLastMealFood(
+            id = foodId,
+            name = foodName,
+            grams = grams,
+            nutrition = HomeMealNutrition(nutrition.kcal, nutrition.carbohydrateG, nutrition.proteinG, nutrition.fatG),
+            nutritionPer100g =
+                HomeMealNutrition(
+                    nutritionPer100g.kcal,
+                    nutritionPer100g.carbohydrateG,
+                    nutritionPer100g.proteinG,
+                    nutritionPer100g.fatG,
+                ),
+            count = count,
+        )
 
     private companion object {
         val KOREA: ZoneId = ZoneId.of("Asia/Seoul")

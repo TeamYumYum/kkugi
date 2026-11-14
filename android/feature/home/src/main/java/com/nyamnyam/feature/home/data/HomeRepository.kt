@@ -10,9 +10,21 @@ import java.time.LocalDate
 /**
  * ViewModel이 의존하는 유일한 데이터 창구(ADR-04, 규칙 viewmodel-repository-only).
  * 홈은 다른 컨텍스트의 공개 조회 API를 읽기만 한다. 서버 쓰기와 기기 저장은 두지 않는다(ADR-0028).
+ * 예외는 마지막 끼니 다시 추천 요청([refreshLastMeal]) 하나다. 홈 카드에서만 누르는 버튼이라 홈이 직접 부른다.
  */
 interface HomeRepository {
+    /** 한국 시간 오늘의 마지막 끼니 추천. 실패하면 `ApiException`을 던진다 */
     suspend fun loadLastMeal(): HomeLastMeal? = null
+
+    /** [date]의 마지막 끼니 추천. 다시 추천의 진행을 같은 날짜로 다시 읽을 때 쓴다. 실패는 [loadLastMeal]과 같다 */
+    suspend fun loadLastMeal(date: LocalDate): HomeLastMeal? = null
+
+    /**
+     * [date]의 마지막 끼니 다시 추천을 요청한다(`POST .../{date}/refresh`). 홈이 하는 유일한 서버 쓰기다.
+     * 서버가 받은 직후 상태를 돌려준다. 정상 접수는 [HomeLastMeal.refreshing]이 true다.
+     * 거절은 `ApiException`이며 코드는 `LAST_MEAL_REFRESH_IN_PROGRESS`·`LAST_MEAL_REFRESH_UNAVAILABLE`(409) 등이다.
+     */
+    suspend fun refreshLastMeal(date: LocalDate): HomeLastMeal = throw UnsupportedOperationException("다시 추천을 지원하지 않는다")
 
     /** Optional expanded summary sources. Existing implementations remain compatible. */
     suspend fun loadDietWeek(): HomeDietWeek? = null

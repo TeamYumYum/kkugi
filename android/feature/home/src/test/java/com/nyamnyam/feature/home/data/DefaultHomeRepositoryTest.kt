@@ -23,6 +23,9 @@ import com.nyamnyam.core.network.service.WeeklyReportService
 import com.nyamnyam.feature.home.data.model.HomeBadge
 import com.nyamnyam.feature.home.data.model.HomeNextBadge
 import com.nyamnyam.feature.home.data.model.HomeStreaks
+import com.nyamnyam.feature.home.data.model.LastMealNutrient
+import com.nyamnyam.feature.home.data.model.LastMealRefreshBlockedReason
+import com.nyamnyam.feature.home.data.model.LastMealRefreshResult
 import com.nyamnyam.feature.home.data.model.LastMealStatus
 import com.nyamnyam.feature.home.data.model.TodayCalorie
 import kotlinx.coroutines.test.runTest
@@ -34,6 +37,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 import retrofit2.Response
 import java.io.IOException
+import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -303,6 +307,137 @@ class DefaultHomeRepositoryTest {
             assertEquals(List(8) { "2026-11-04" }, coaching.lastMealDates)
         }
 
+    /** 조합 두 음식(개수 있음·없음)의 배치 장과 다시 추천 장 하나, 다시 추천 상태 필드 */
+    private val pagedLastMealBody =
+        """
+        {"success":true,"data":{"status":"RECOMMENDED","hidden":false,
+        "food":{"foodId":42,"foodName":"김밥","grams":250,"count":null,
+        "nutrition":{"kcal":350,"carbohydrateG":50.0,"proteinG":12.5,"fatG":10.0},
+        "nutritionPer100g":{"kcal":140.0,"carbohydrateG":20.0,"proteinG":5.0,"fatG":4.0}},
+        "reason":"부족한 영양 보충","basis":null,"asOf":"2026-11-14T18:30:00+09:00",
+        "foods":[],"lightDinner":false,"shortfalls":[],"insufficient":false,
+        "pages":[
+          {"createdAt":"2026-11-14T17:00:00+09:00","reason":"부족한 영양 보충",
+           "basis":{"targetKcal":1850,"intakeKcal":1240,"deficientNutrients":["PROTEIN"]},
+           "food":{"foodId":42,"foodName":"김밥","grams":250,"count":null,
+             "nutrition":{"kcal":350,"carbohydrateG":50.0,"proteinG":12.5,"fatG":10.0},
+             "nutritionPer100g":{"kcal":140.0,"carbohydrateG":20.0,"proteinG":5.0,"fatG":4.0}},
+           "foods":[
+             {"foodId":42,"foodName":"김밥","grams":250,"count":null,
+              "nutrition":{"kcal":350,"carbohydrateG":50.0,"proteinG":12.5,"fatG":10.0},
+              "nutritionPer100g":{"kcal":140.0,"carbohydrateG":20.0,"proteinG":5.0,"fatG":4.0}},
+             {"foodId":7,"foodName":"삶은 달걀","grams":100,"count":2,
+              "nutrition":{"kcal":150,"carbohydrateG":1.0,"proteinG":12.0,"fatG":10.0},
+              "nutritionPer100g":{"kcal":150.0,"carbohydrateG":1.0,"proteinG":12.0,"fatG":10.0}}],
+           "lightDinner":false,"shortfalls":[],"insufficient":false},
+          {"createdAt":"2026-11-14T18:10:00+09:00","reason":"가벼운 저녁",
+           "basis":{"targetKcal":1850,"intakeKcal":1600,"deficientNutrients":[]},
+           "food":{"foodId":9,"foodName":"두부","grams":150,"count":null,
+             "nutrition":{"kcal":120,"carbohydrateG":3.0,"proteinG":12.0,"fatG":7.0},
+             "nutritionPer100g":{"kcal":80.0,"carbohydrateG":2.0,"proteinG":8.0,"fatG":4.7}},
+           "foods":[
+             {"foodId":9,"foodName":"두부","grams":150,"count":null,
+              "nutrition":{"kcal":120,"carbohydrateG":3.0,"proteinG":12.0,"fatG":7.0},
+              "nutritionPer100g":{"kcal":80.0,"carbohydrateG":2.0,"proteinG":8.0,"fatG":4.7}}],
+           "lightDinner":true,"shortfalls":[{"nutrient":"PROTEIN","grams":8.5}],"insufficient":true}],
+        "refreshRemaining":1,"refreshing":false,"lastRefreshResult":"SUGGESTED","refreshBlockedReason":null},"error":null}
+        """.trimIndent()
+
+    // 조합(여러 음식)과 다시 추천 장, 다시 추천 상태를 옮긴다. 카드를 거두는 시각은 첫 장 + 5시간이다
+    @Test
+    fun mapsLastMealPagesFoodsAndRefreshState() =
+        runTest {
+            val coaching = FakeCoachingService { error("daily summary is not called") }
+            coaching.lastMealBody = pagedLastMealBody
+            val clock = Clock.fixed(Instant.parse("2026-11-14T09:30:00Z"), ZoneOffset.UTC)
+            val repository = DefaultHomeRepository(FakeGrowthService { error("growth is not called") }, coaching, clock)
+
+            val result = repository.loadLastMeal()
+
+            assertEquals(LocalDate.parse("2026-11-14"), result.date)
+            assertEquals(listOf("2026-11-14"), coaching.lastMealDates)
+            assertEquals("김밥", result.food?.name)
+            assertEquals(1, result.refreshRemaining)
+            assertEquals(false, result.refreshing)
+            assertEquals(LastMealRefreshResult.SUGGESTED, result.lastRefreshResult)
+            assertNull(result.refreshBlockedReason)
+            assertEquals(2, result.pages.size)
+
+            val batch = result.pages[0]
+            assertEquals(Instant.parse("2026-11-14T08:00:00Z"), batch.createdAt)
+            assertEquals(listOf("김밥", "삶은 달걀"), batch.foods.map { it.name })
+            assertEquals(listOf(null, 2), batch.foods.map { it.count })
+            assertEquals(listOf(42L, 7L), batch.foods.map { it.id })
+            assertEquals(listOf(250, 100), batch.foods.map { it.grams })
+            assertEquals(
+                "12.0",
+                batch.foods[1]
+                    .nutrition.proteinG
+                    .toPlainString(),
+            )
+            assertEquals(
+                "150.0",
+                batch.foods[1]
+                    .nutritionPer100g.kcal
+                    .toPlainString(),
+            )
+            assertEquals(0, BigDecimal("500").compareTo(batch.totalKcal))
+            assertEquals("부족한 영양 보충", batch.reason)
+            assertEquals(false, batch.lightDinner)
+            assertEquals(false, batch.insufficient)
+
+            val refreshed = result.pages[1]
+            assertEquals(Instant.parse("2026-11-14T09:10:00Z"), refreshed.createdAt)
+            assertEquals(listOf("두부"), refreshed.foods.map { it.name })
+            assertEquals(true, refreshed.lightDinner)
+            assertEquals(true, refreshed.insufficient)
+            assertEquals(LastMealNutrient.PROTEIN, refreshed.shortfalls.single().nutrient)
+            assertEquals(
+                "8.5",
+                refreshed.shortfalls
+                    .single()
+                    .grams
+                    .toPlainString(),
+            )
+
+            assertEquals(Instant.parse("2026-11-14T13:00:00Z"), result.expiresAt)
+            assertEquals(true, result.isVisibleAt(clock.instant()))
+        }
+
+    // 다시 추천은 받은 날짜로 POST를 보내고, 202 본문(접수 직후 상태)을 같은 모양으로 옮긴다. 거절은 코드로 던진다
+    @Test
+    fun refreshLastMealPostsDateAndMapsAcceptedOrRejected() =
+        runTest {
+            val coaching = FakeCoachingService { error("daily summary is not called") }
+            val repository = DefaultHomeRepository(FakeGrowthService { error("growth is not called") }, coaching, lunchTime)
+            coaching.refreshBody =
+                pagedLastMealBody
+                    .replace(""""refreshing":false""", """"refreshing":true""")
+                    .replace(""""refreshBlockedReason":null""", """"refreshBlockedReason":"NO_REMAINING"""")
+                    .replace(""""lastRefreshResult":"SUGGESTED"""", """"lastRefreshResult":"AI_FAILED"""")
+
+            val accepted = repository.refreshLastMeal(LocalDate.parse("2026-11-14"))
+
+            assertEquals(listOf("2026-11-14"), coaching.refreshDates)
+            assertEquals(true, accepted.refreshing)
+            assertEquals(LastMealRefreshResult.AI_FAILED, accepted.lastRefreshResult)
+            assertEquals(LastMealRefreshBlockedReason.NO_REMAINING, accepted.refreshBlockedReason)
+            assertEquals(2, accepted.pages.size)
+            assertEquals(LocalDate.parse("2026-11-14"), accepted.date)
+
+            for (code in listOf("LAST_MEAL_REFRESH_IN_PROGRESS", "LAST_MEAL_REFRESH_UNAVAILABLE")) {
+                coaching.refreshErrorBody = """{"success":false,"data":null,"error":{"code":"$code","message":"거절"}}"""
+                val error = expectApiException { repository.refreshLastMeal(LocalDate.parse("2026-11-14")) }
+                assertEquals(409, error.status)
+                assertEquals(code, error.code)
+            }
+
+            // 진행 확인은 오늘이 아니라 받은 날짜를 읽는다
+            coaching.lastMealBody = pagedLastMealBody
+            repository.loadLastMeal(LocalDate.parse("2026-11-14"))
+            assertEquals(listOf("2026-11-14"), coaching.lastMealDates)
+        }
+
     // S15P31E101-577 T3. 계획 조회에서 재계산 대기만 읽는다
     @Test
     fun loadsRecalcPending() =
@@ -503,6 +638,18 @@ class DefaultHomeRepositoryTest {
         var lastMealBody: String? = null
         var planBody: String? = null
         val lastMealDates = mutableListOf<String>()
+        var refreshBody: String? = null
+        var refreshErrorBody: String? = null
+        val refreshDates = mutableListOf<String>()
+
+        override suspend fun refreshLastMealRecommendation(date: String): Response<ApiResponseLastMealRecommendationResponse> {
+            refreshDates += date
+            refreshErrorBody?.let { return Response.error(409, it.toResponseBody("application/json".toMediaType())) }
+            return Response.success(
+                202,
+                NetworkJson.decodeFromString<ApiResponseLastMealRecommendationResponse>(requireNotNull(refreshBody)),
+            )
+        }
 
         override suspend fun getLastMealRecommendation(date: String): Response<ApiResponseLastMealRecommendationResponse> {
             lastMealDates += date

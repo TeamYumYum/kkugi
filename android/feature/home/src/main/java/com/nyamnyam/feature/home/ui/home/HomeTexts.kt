@@ -2,7 +2,10 @@ package com.nyamnyam.feature.home.ui.home
 
 import com.nyamnyam.feature.home.data.model.LastMealStatus
 import com.nyamnyam.feature.home.data.model.TodayCalorie
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.NumberFormat
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -20,7 +23,6 @@ internal object HomeTexts {
     const val LAST_MEAL_TITLE = "오늘의 마지막 끼니"
     const val LAST_MEAL_GOAL_MET = "오늘 목표 칼로리 채움"
     const val LAST_MEAL_UNAVAILABLE = "마지막 끼니 추천을 만들지 못했어요"
-    const val LAST_MEAL_RECORD = "이 음식으로 식사 기록"
 
     fun lastMealMessage(status: LastMealStatus): String =
         when (status) {
@@ -208,31 +210,12 @@ internal object HomeTexts {
         }
     }
 
-    // ───── 시안 G 홈(H1·H2·E1, S15P31E101-601) ─────
+    // ───── 시안 G 홈(H1·E1, S15P31E101-601) ─────
 
-    const val REMAINING_TITLE = "오늘 남은 칼로리"
-    const val OVER_TITLE = "오늘 목표보다 더 먹은 칼로리"
-    const val SUMMARY_TITLE = "오늘 요약"
-    const val SUMMARY_EXPANDED = "펼침"
-    const val SUMMARY_COLLAPSED = "접힘"
-    const val SUMMARY_EXPAND = "오늘 요약 펼치기"
-    const val SUMMARY_COLLAPSE = "오늘 요약 접기"
-    const val WEEKLY_REPORT = "지난주 리포트"
-    const val CARD_CALORIE = "칼로리"
-    const val CARD_DIET = "식단 기록"
-    const val CARD_WORKOUT = "운동"
-    const val CARD_NEW_BADGE = "새 뱃지"
-    const val CARD_BADGE = "뱃지"
     const val NO_BADGE = "아직 받은 뱃지가 없어요"
-    const val WORKOUT_GOAL_UNKNOWN = "주간 목표를 정하면 횟수를 보여 드려요"
     const val SLEEPING_KKUGI = "잠든 꾸기"
     const val WALKING_KKUGI = "걷는 꾸기"
-    const val OPEN_LAST_MEAL = "마지막 끼니 추천 보기"
-    const val LOADING_SHORT = "기록을 불러오는 중이에요"
     const val PARTIAL_ERROR = "일부 기록을 불러오지 못했어요. 확인한 내용만 보여 드려요."
-    const val WEEKLY_SUMMARY_ERROR = "주간 요약 일부를 불러오지 못했어요. 당겨서 다시 확인해 주세요."
-
-    const val STREAK_SHEET_NEXT_BADGE = "다음 뱃지"
 
     /**
      * 상단 줄의 식단 스트릭. 예: "12일 연속". 0일이면 "오늘 시작"이다.
@@ -283,40 +266,118 @@ internal object HomeTexts {
             "연결이 없어요. 연결되면 불러올게요"
         }
 
-    /** 추천 말풍선. 꾸기의 말이라 시안처럼 반말이다 */
-    fun bubbleRecommendation(foodName: String): String = "저녁은 $foodName\n어때?"
+    // ───── E05 홈: 레일과 마지막 끼니 카드 ─────
 
-    /**
-     * 상황별 준비 문구. 기록 전과 넉넉함은 시간대(한국 시간 [hour])에 따라 고른다.
-     * 시안의 "점심 든든했겠다! 저녁은 가볍게 가자"를 넉넉함·낮 문구로 둔다.
-     */
-    fun bubblePool(
-        situation: BubbleSituation,
-        hour: Int,
-    ): List<String> =
-        when (situation) {
-            BubbleSituation.CALCULATING -> listOf("오늘 목표를\n계산하고 있어", "목표가 나오면\n같이 시작하자")
-            BubbleSituation.NOT_STARTED ->
-                when {
-                    hour < MORNING_END -> listOf("좋은 아침!\n아침은 뭐 먹을까?", "오늘 첫 끼를\n찍어서 보여 줘")
-                    hour < AFTERNOON_END -> listOf("점심 먹었어?\n찍어서 알려 줘", "배고프지 않아?\n첫 끼를 기록해 보자")
-                    else -> listOf("오늘 아직 기록이 없어\n한 끼만 찍어 볼까?", "저녁 먹었어?\n찍어서 보여 줘")
-                }
-            BubbleSituation.PLENTY ->
-                when {
-                    hour < MORNING_END -> listOf("아침 든든하게 시작!\n오늘도 같이 가자", "좋은 출발이야\n이대로 가 보자")
-                    hour < AFTERNOON_END -> listOf("점심 든든했겠다!\n저녁은 가볍게 가자", "잘 먹고 있어!\n이대로 가 보자")
-                    else -> listOf("오늘 잘 챙겨 먹었네\n남은 만큼 가볍게 가자", "좋아, 오늘도\n꾸준히 가고 있어")
-                }
-            BubbleSituation.ALMOST -> listOf("목표 거의 다 왔어!\n조금만 가볍게", "딱 좋게 먹고 있어\n오늘 잘했어")
-            BubbleSituation.OVER -> listOf("조금 넘었지만 괜찮아\n내일 다시 가자", "오늘은 넉넉했네\n내일은 가볍게 시작하자")
+    /** 레일의 대화 단추 글자와 낭독 */
+    const val RAIL_CHAT = "대화"
+    const val RAIL_CHAT_DESCRIPTION = "꾸기와 대화"
+
+    /** 레일의 리포트 단추 글자 */
+    const val RAIL_REPORT = "리포트"
+
+    /** 레일의 리포트 단추 낭독. 리포트가 아직 없으면 그렇다고 덧붙이고, 안 읽은 리포트 알림이 있으면 알린다 */
+    fun reportRailDescription(
+        available: Boolean,
+        unread: Boolean,
+    ): String =
+        when {
+            !available -> "지난주 리포트, 아직 리포트가 없어요"
+            unread -> "지난주 리포트, 새 리포트 있음"
+            else -> "지난주 리포트"
         }
 
-    private const val MORNING_END = 11
-    private const val AFTERNOON_END = 17
+    const val LAST_MEAL_ICON = "🍽"
+    const val LAST_MEAL_OPEN_HINT = "눌러서 보기"
+    const val LAST_MEAL_EXPAND = "추천 펼치기"
+    const val LAST_MEAL_COLLAPSE = "추천 접기"
+    const val LAST_MEAL_PREVIOUS = "이전 추천"
+    const val LAST_MEAL_NEXT = "다음 추천"
+    const val LAST_MEAL_REFRESHING = "다른 조합을 찾고 있어요"
+    const val LAST_MEAL_RECORD = "이대로 기록"
+
+    /** 카드에 남은 시간. 한 시간 이상이면 "3:48 남음", 아니면 "45분 남음"이다(시안 `kd-tm`) */
+    fun lastMealTimeLeft(minutes: Long): String =
+        if (minutes >= 60) "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')} 남음" else "${minutes}분 남음"
+
+    /** [lastMealTimeLeft]의 낭독. "3:48"을 시각으로 읽지 않게 시간과 분으로 푼다 */
+    fun lastMealTimeLeftSpoken(minutes: Long): String =
+        when {
+            minutes < 60 -> "${minutes}분 남음"
+            minutes % 60 == 0L -> "${minutes / 60}시간 남음"
+            else -> "${minutes / 60}시간 ${minutes % 60}분 남음"
+        }
+
+    /** 카드를 거둘 때까지 남은 분. 1분이 안 남아도 1분으로 올린다. 이미 지났으면 0이다 */
+    fun lastMealMinutesLeft(
+        expiresAt: Instant,
+        now: Instant,
+    ): Long {
+        val seconds = Duration.between(now, expiresAt).seconds
+        return if (seconds <= 0) 0 else (seconds + 59) / 60
+    }
+
+    /** 접힌 카드의 음식 줄. 음식 이름을 " + "로 잇는다. 길면 화면이 말줄임한다 */
+    fun lastMealFoodsLine(names: List<String>): String = names.joinToString(" + ")
+
+    /** 접힌 카드의 둘째 줄. 예: "560kcal · 눌러서 보기" */
+    fun lastMealCollapsedDetail(kcal: BigDecimal): String = "${whole(kcal)}kcal · $LAST_MEAL_OPEN_HINT"
+
+    /** 권장 양. 개수로 말할 수 있으면 "2개", 아니면 "400g"이다 */
+    fun lastMealAmount(
+        grams: Int,
+        count: Int?,
+    ): String = if (count != null && count > 0) "${count}개" else "${grams}g"
+
+    /** 음식 행의 탄단지. 예: "탄 62 · 단 30 · 지 18"(g, 반올림) */
+    fun lastMealMacros(
+        carbohydrateG: BigDecimal,
+        proteinG: BigDecimal,
+        fatG: BigDecimal,
+    ): String = "탄 ${whole(carbohydrateG)} · 단 ${whole(proteinG)} · 지 ${whole(fatG)}"
+
+    /** 열량과 g을 정수로 반올림해 천 단위 쉼표를 넣는다 */
+    fun whole(value: BigDecimal): String = kcal(value.setScale(0, RoundingMode.HALF_UP).toInt())
+
+    /** 펼친 카드 아래 안내. 거두는 시각을 한국 시간으로 보인다. 예: "오후 9:12까지 보여요 · 저녁을 기록하면 사라져요" */
+    fun lastMealExpiryNote(expiresAt: Instant): String = "${CLOCK.format(expiresAt.atZone(KOREA))}까지 보여요 · 저녁을 기록하면 사라져요"
+
+    /** 장 표시. 예: "1/3" */
+    fun lastMealPage(
+        number: Int,
+        count: Int,
+    ): String = "$number/$count"
+
+    /** 장 표시의 낭독. 예: "추천 3개 중 1번째" */
+    fun lastMealPageSpoken(
+        number: Int,
+        count: Int,
+    ): String = "추천 ${count}개 중 ${number}번째"
+
+    /** 다시 추천 단추의 낭독. 남은 횟수를 함께 읽는다 */
+    fun lastMealRefreshDescription(remaining: Int): String = "다시 추천, ${remaining}번 남음"
+
+    /** 접힌 카드 전체의 낭독. 예: "오늘의 마지막 끼니, 3시간 48분 남음, 연어 포케, 560킬로칼로리" */
+    fun lastMealCardDescription(
+        minutesLeft: Long,
+        names: List<String>,
+        kcal: BigDecimal,
+    ): String = "$LAST_MEAL_TITLE, ${lastMealTimeLeftSpoken(minutesLeft)}, ${names.joinToString(", ")}, ${whole(kcal)}킬로칼로리"
+
+    /** 펼친 카드 음식 행의 낭독. 예: "연어 포케 400g, 560킬로칼로리, 탄수화물 62g, 단백질 30g, 지방 18g" */
+    fun lastMealFoodDescription(
+        name: String,
+        amount: String,
+        kcal: BigDecimal,
+        carbohydrateG: BigDecimal,
+        proteinG: BigDecimal,
+        fatG: BigDecimal,
+    ): String = "$name $amount, ${whole(kcal)}킬로칼로리, 탄수화물 ${whole(carbohydrateG)}g, 단백질 ${whole(proteinG)}g, 지방 ${whole(fatG)}g"
 
     private val NUMBER: NumberFormat = NumberFormat.getIntegerInstance(Locale.KOREA)
 
     private val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
     private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+    /** "오후 9:12" */
+    private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("a h:mm", Locale.KOREA)
 }

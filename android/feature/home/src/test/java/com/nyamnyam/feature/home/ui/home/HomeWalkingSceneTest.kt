@@ -3,16 +3,24 @@ package com.nyamnyam.feature.home.ui.home
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
 import android.provider.Settings
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.nyamnyam.feature.home.ui.home.garden.GardenMotion
+import com.nyamnyam.feature.home.ui.home.garden.GardenSprite
+import com.nyamnyam.feature.home.ui.home.garden.LocalGardenSpriteDecoder
+import com.nyamnyam.feature.home.ui.home.garden.LocalGardenWalkSupported
+import com.nyamnyam.feature.home.ui.home.garden.rememberGardenMotion
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,6 +31,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.IOException
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
@@ -45,26 +57,39 @@ class HomeWalkingSceneTest {
     }
 
     @Test
-    fun backgroundMovesAndPausesOffline() {
+    fun worldMovesAndPausesOffline() {
         val walking = mutableStateOf(true)
         lateinit var motion: GardenMotion
         compose.mainClock.autoAdvance = false
-        compose.setContent { motion = rememberGardenMotion(walking.value, sleeping = false, cheer = 0) }
+        compose.setContent { motion = rememberGardenMotion(walking.value, sleeping = false, cheer = 0, random = { .5f }) }
         compose.mainClock.advanceTimeBy(1_000)
-        val first = motion.phase.value
+        val first = motion.front.floatValue
         assertTrue(first > 0f)
+        // 앞 덤불은 뒤 층보다 빠르게 흐른다
+        assertTrue(motion.front.floatValue > motion.back.floatValue)
         compose.mainClock.advanceTimeBy(1_000)
-        assertTrue(motion.phase.value > first)
+        assertTrue(motion.front.floatValue > first)
         compose.runOnIdle { walking.value = false }
         compose.mainClock.advanceTimeByFrame()
-        val stopped = motion.phase.value
+        val stopped = motion.front.floatValue
         compose.mainClock.advanceTimeBy(2_000)
-        assertEquals(stopped, motion.phase.value, 0f)
+        assertEquals(stopped, motion.front.floatValue, 0f)
         compose.runOnIdle { walking.value = true }
         compose.mainClock.advanceTimeByFrame()
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(1_000)
-        assertTrue("stopped=$stopped, resumed=${motion.phase.value}", motion.phase.value > stopped)
+        assertTrue("stopped=$stopped, resumed=${motion.front.floatValue}", motion.front.floatValue > stopped)
+    }
+
+    @Test
+    fun sleepingStopsTheWorld() {
+        lateinit var motion: GardenMotion
+        compose.mainClock.autoAdvance = false
+        compose.setContent { motion = rememberGardenMotion(moving = true, sleeping = true, cheer = 0) }
+        compose.mainClock.advanceTimeBy(2_000)
+        assertEquals(0f, motion.front.floatValue, 0f)
+        // 별 반짝임에 쓰는 시각은 계속 흐른다
+        assertTrue(motion.seconds.floatValue > 0f)
     }
 
     @Test
@@ -72,7 +97,7 @@ class HomeWalkingSceneTest {
         setScale(0f)
         val decodes = AtomicInteger()
         val walk = FakeWalk()
-        show(decoder = {
+        show(decoder = { _, _ ->
             decodes.incrementAndGet()
             walk
         })
@@ -91,11 +116,11 @@ class HomeWalkingSceneTest {
     @Test
     fun decodeFailureUsesStill() {
         val decodes = AtomicInteger()
-        show(decoder = {
+        show(decoder = { _, _ ->
             decodes.incrementAndGet()
             throw IOException("broken webp")
         })
-        compose.waitUntil { decodes.get() == 1 }
+        compose.waitUntil { decodes.get() >= 1 }
         compose.waitForIdle()
         assertStill()
     }
@@ -103,14 +128,33 @@ class HomeWalkingSceneTest {
     @Test
     fun sleepingNeverDecodesWalkingAnimation() {
         val decodes = AtomicInteger()
-        show(sleeping = true, decoder = {
+        show(sleeping = true, decoder = { _, _ ->
             decodes.incrementAndGet()
             FakeWalk()
         })
-        compose.onNodeWithContentDescription(HomeTexts.SLEEPING_KKUGI).assertExists()
-        compose.onNodeWithContentDescription(HomeTexts.WALKING_KKUGI).assertDoesNotExist()
-        compose.onNodeWithTag("home-garden-animation").assertDoesNotExist()
+        assertAsleep()
         assertEquals(0, decodes.get())
+    }
+
+    @Test
+    fun kkugiSleepsAtNightEvenOnline() {
+        val decodes = AtomicInteger()
+        // 한국 시각 23시
+        show(clock = at("2026-11-14T14:00:00Z"), decoder = { _, _ ->
+            decodes.incrementAndGet()
+            FakeWalk()
+        })
+        assertAsleep()
+        assertEquals(0, decodes.get())
+    }
+
+    @Test
+    fun kkugiWakesInTheMorning() {
+        val walk = FakeWalk()
+        // 한국 시각 7시
+        show(clock = at("2026-11-13T22:00:00Z"), decoder = { _, _ -> walk })
+        compose.waitUntil(5_000) { walk.playing }
+        compose.onNodeWithContentDescription(HomeTexts.SLEEPING_KKUGI).assertDoesNotExist()
     }
 
     @Test
@@ -119,8 +163,8 @@ class HomeWalkingSceneTest {
         val walking = mutableStateOf(true)
         val visible = mutableStateOf(true)
         compose.setContent {
-            CompositionLocalProvider(LocalGardenWalkDecoder provides { walk }) {
-                if (visible.value) HomeWalkingScene(walking.value, false, 0, Modifier.size(360.dp, 420.dp))
+            CompositionLocalProvider(LocalGardenSpriteDecoder provides { _, _ -> walk }) {
+                if (visible.value) HomeWalkingScene(walking.value, false, 0, Modifier.size(360.dp, 420.dp), clock = NOON)
             }
         }
         compose.waitUntil(5_000) { walk.playing }
@@ -135,6 +179,36 @@ class HomeWalkingSceneTest {
         compose.waitForIdle()
         assertFalse(walk.playing)
         assertEquals(null, walk.callback)
+    }
+
+    @Test
+    fun startsWithWalkThenRestsWithIdle() {
+        val requested = Collections.synchronizedList(mutableListOf<GardenSprite>())
+        val sprites = GardenSprite.entries.associateWith { FakeWalk() }
+        // 자동 진행 중에는 무한 애니메이션 프레임이 돌지 않아 시계를 직접 민다
+        compose.mainClock.autoAdvance = false
+        show(decoder = { _, sprite ->
+            requested += sprite
+            sprites.getValue(sprite)
+        })
+        pumpUntil { sprites.getValue(GardenSprite.Walk).playing }
+        assertEquals(listOf(GardenSprite.Walk), requested.toList())
+        // 첫 걷기는 9초다. 그 뒤 쉬는 그림으로 바뀐다
+        compose.mainClock.advanceTimeBy(9_500)
+        pumpUntil { sprites.getValue(GardenSprite.Idle).playing }
+        assertFalse(sprites.getValue(GardenSprite.Walk).playing)
+    }
+
+    @Test
+    fun longPressShowsHeart() {
+        val sprites = GardenSprite.entries.associateWith { FakeWalk() }
+        show(decoder = { _, sprite -> sprites.getValue(sprite) })
+        compose.waitUntil(5_000) { sprites.getValue(GardenSprite.Walk).playing }
+        compose.onNodeWithContentDescription(HomeTexts.WALKING_KKUGI).performTouchInput { longClick() }
+        compose.waitUntil(5_000) { sprites.getValue(GardenSprite.Heart).playing }
+        compose.mainClock.advanceTimeBy(2_500)
+        compose.waitUntil(5_000) { sprites.getValue(GardenSprite.Walk).playing }
+        assertFalse(sprites.getValue(GardenSprite.Heart).playing)
     }
 
     @Test
@@ -160,7 +234,7 @@ class HomeWalkingSceneTest {
     @Test
     fun unsupportedApiUsesStill() {
         val decodes = AtomicInteger()
-        show(supported = false, decoder = {
+        show(supported = false, decoder = { _, _ ->
             decodes.incrementAndGet()
             error("미지원 상태에서는 해독하면 안 된다")
         })
@@ -171,7 +245,7 @@ class HomeWalkingSceneTest {
     @Test
     fun playbackFailureUsesStill() {
         val walk = FakeWalk(fail = true)
-        show(decoder = { walk })
+        show(decoder = { _, _ -> walk })
         compose.waitUntil { walk.starts > 0 }
         compose.waitForIdle()
         assertStill()
@@ -181,22 +255,38 @@ class HomeWalkingSceneTest {
     private fun show(
         sleeping: Boolean = false,
         supported: Boolean = true,
-        decoder: (Context) -> AnimatedImageDrawable?,
+        clock: Clock = NOON,
+        decoder: (Context, GardenSprite) -> Drawable?,
     ) {
         compose.setContent {
             CompositionLocalProvider(
-                LocalGardenWalkDecoder provides decoder,
+                LocalGardenSpriteDecoder provides decoder,
                 LocalGardenWalkSupported provides supported,
             ) {
-                HomeWalkingScene(true, sleeping, 0, Modifier.size(360.dp, 420.dp))
+                HomeWalkingScene(true, sleeping, 0, Modifier.size(360.dp, 420.dp), clock = clock)
             }
         }
+    }
+
+    private fun pumpUntil(condition: () -> Boolean) {
+        repeat(PUMP_LIMIT) {
+            if (condition()) return
+            compose.mainClock.advanceTimeByFrame()
+            Thread.sleep(PUMP_SLEEP_MS)
+        }
+        assertTrue("조건이 끝내 참이 되지 않았다", condition())
     }
 
     private fun assertStill() {
         compose.onNodeWithTag("home-garden-still", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("home-garden-animation").assertDoesNotExist()
         compose.onNodeWithContentDescription(HomeTexts.WALKING_KKUGI).assertExists()
+    }
+
+    private fun assertAsleep() {
+        compose.onNodeWithContentDescription(HomeTexts.SLEEPING_KKUGI).assertExists()
+        compose.onNodeWithContentDescription(HomeTexts.WALKING_KKUGI).assertDoesNotExist()
+        compose.onNodeWithTag("home-garden-animation").assertDoesNotExist()
     }
 
     private fun setScale(scale: Float) {
@@ -230,5 +320,15 @@ class HomeWalkingSceneTest {
         }
 
         override fun isRunning() = playing
+    }
+
+    private companion object {
+        /** 한국 시각 정오. 밤에 테스트를 돌려도 꾸기가 잠들지 않게 시각을 고정한다. */
+        const val PUMP_LIMIT = 200
+        const val PUMP_SLEEP_MS = 10L
+
+        val NOON: Clock = at("2026-11-14T03:00:00Z")
+
+        fun at(instant: String): Clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC)
     }
 }
