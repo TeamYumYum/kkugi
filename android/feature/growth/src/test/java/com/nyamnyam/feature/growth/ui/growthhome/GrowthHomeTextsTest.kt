@@ -91,8 +91,10 @@ class GrowthHomeTextsTest {
 
     @Test
     fun blockLabelsAndPathDescription() {
-        assertEquals("10/21", GrowthHomeTexts.blockLabel(PathBlock(LocalDate.of(2026, 10, 21), BlockKind.DONE)))
-        assertEquals("오늘", GrowthHomeTexts.blockLabel(PathBlock(LocalDate.of(2026, 10, 22), BlockKind.TODAY)))
+        // 블럭 아래 두 줄 날짜. 위 줄은 요일(오늘은 "오늘"), 아래 줄은 월/일이다
+        assertEquals("수", GrowthHomeTexts.blockWeekday(LocalDate.of(2026, 10, 21), today = false))
+        assertEquals("오늘", GrowthHomeTexts.blockWeekday(LocalDate.of(2026, 10, 22), today = true))
+        assertEquals("10/21", GrowthHomeTexts.blockDate(LocalDate.of(2026, 10, 21)))
 
         // 플랜 S15P31E101-253 설계 결정 13. 블럭 길 전체를 한 문장으로 읽는다
         val content =
@@ -151,5 +153,14 @@ class GrowthHomeTextsTest {
             GrowthHomeTexts.newsDescription(record),
         )
         assertFalse(GrowthHomeTexts.newsDescription(record).any { it.isDigit() })
+    }
+
+    // 블럭 모양만으로는 미달과 판정 없음이 같다. 요약 카드의 제목과 설명이 넷을 모두 다른 문장으로 구분해야 한다(요구사항 3.2, 리뷰 F4)
+    @Test
+    fun dayCardTellsAllFourDietResultsApart() {
+        val date = LocalDate.of(2026, 11, 10)
+        val kinds = BlockKind.entries
+        assertEquals(kinds.size, kinds.map { GrowthHomeTexts.dayCardDiet(it) }.toSet().size)
+        assertEquals(kinds.size, kinds.map { GrowthHomeTexts.dayCardTitle(PathBlock(date, it)) }.toSet().size)
     }
 }

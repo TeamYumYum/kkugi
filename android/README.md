@@ -174,7 +174,8 @@ android/gradlew -p android ktlintFormat
 ```
 
 `screen`이 출력하는 내비게이션 조각은 `NyamNavHost.kt`의 `nyamnyam:destinations` 표식 위에
-붙인다. 1주차 셸의 화면(`<Feature>Home`)과 Repository(`<Feature>`)는 이 스캐폴드로 만들었다. 컨벤션
+붙인다. 붙일 때 `composable(`을 같은 파일의 `screen(`으로 바꾼다. 앱 루트는 상태 표시줄 여백을 주지 않고
+`screen`이 화면마다 준다. 그대로 두면 새 화면이 상태 표시줄 밑으로 들어간다. 1주차 셸의 화면(`<Feature>Home`)과 Repository(`<Feature>`)는 이 스캐폴드로 만들었다. 컨벤션
 테스트가 빈 범위로 거짓 통과하지 않게 하는 자리이기도 하므로 feature마다 `ui/`·`data/` 파일을 하나 이상 남겨 둔다.
 
 생성 뒤 `ktlintFormat`을 돌린다. 이름이 `D`보다 앞서는 Repository(예: `Coaching`)는 `di/` 모듈의 import 순서가 어긋나게
