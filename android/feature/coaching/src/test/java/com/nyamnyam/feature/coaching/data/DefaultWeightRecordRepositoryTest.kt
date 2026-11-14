@@ -220,6 +220,9 @@ class DefaultWeightRecordRepositoryTest {
         override suspend fun getLastMealRecommendation(date: String): Response<ApiResponseLastMealRecommendationResponse> =
             error("not used")
 
+        override suspend fun refreshLastMealRecommendation(date: String): Response<ApiResponseLastMealRecommendationResponse> =
+            error("not used")
+
         override suspend fun getLatestWeightRecord(): Response<ApiResponseLatestWeightResponse> = error("not used")
 
         override suspend fun getWeeklyWorkoutGoal(): Response<ApiResponseWeeklyWorkoutGoalResponse> = error("not used")

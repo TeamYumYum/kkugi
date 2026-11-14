@@ -104,6 +104,7 @@ import com.nyamnyam.designsystem.g.GLoadingState
 import com.nyamnyam.designsystem.g.GOfflineBanner
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.designsystem.g.LocalGTabBarInset
 import com.nyamnyam.designsystem.g.gCssShadow
 import com.nyamnyam.designsystem.g.gNum
 import com.nyamnyam.feature.meal.data.model.DailyMeals
@@ -189,8 +190,10 @@ private fun BodyColumn(
             .verticalScroll(rememberScrollState())
             .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = MEAL_BODY_TOP, bottom = GTheme.spacing.gap),
         verticalArrangement = Arrangement.spacedBy(spacing),
-        content = content,
-    )
+    ) {
+        content()
+        Spacer(Modifier.height(LocalGTabBarInset.current))
+    }
 }
 
 /** `mealScreen(day)`: 머리 행, 날짜 띠, 칼로리 카드, 영양 카드, 구역 제목, 세로 타임라인 */

@@ -104,6 +104,9 @@ class GSpacing {
     val chipHeight = D.CHIP_HEIGHT.dp
     val appBarHeight = D.APP_BAR_HEIGHT.dp
     val tabBarHeight = D.TAB_HEIGHT.dp
+    val tabBarMarginHorizontal = D.TAB_MARGIN_H.dp
+    val tabBarMarginBottom = D.TAB_MARGIN_BOTTOM.dp
+    val tabBarInset = tabBarHeight + tabBarMarginBottom + D.TAB_CONTENT_GAP.dp
 }
 
 @Immutable

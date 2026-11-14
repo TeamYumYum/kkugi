@@ -53,6 +53,7 @@ import com.nyamnyam.designsystem.g.GOfflineBanner
 import com.nyamnyam.designsystem.g.GProgressCells
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.designsystem.g.LocalGTabBarInset
 import com.nyamnyam.designsystem.g.gCssShadow
 import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.WeeklyGoal
@@ -142,6 +143,7 @@ fun WorkoutHomeScreen(
                 uiState.isFirstRun -> FirstRunContent(uiState, actions)
                 else -> MainContent(uiState, actions, now)
             }
+            Spacer(Modifier.height(LocalGTabBarInset.current))
         }
         uiState.goalSheet?.let { sheet ->
             val goal = uiState.goal?.takeIf { it.configured }

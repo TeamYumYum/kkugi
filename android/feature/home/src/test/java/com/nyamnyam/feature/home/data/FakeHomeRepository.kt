@@ -15,6 +15,8 @@ import java.time.LocalDate
  * @property streakError null이 아니면 [loadStreaks]만 이 예외를 던진다
  * @property calorieError null이 아니면 [loadTodayCalorie]만 이 예외를 던진다
  * @property gate null이 아니면 두 조회가 이 값이 완료될 때까지 기다린다. 불러오는 중 상태를 확인할 때 쓴다
+ * @property refreshResult [refreshLastMeal]이 돌려줄 값. [refreshError]가 있으면 그 예외를 던진다
+ * @property polls 날짜를 받는 [loadLastMeal]이 차례로 돌려줄 값(추천 또는 던질 예외). 비면 [lastMeal]을 돌려준다
  */
 class FakeHomeRepository(
     var streaks: HomeStreaks = streaksAt(dietDays = 7, workoutWeeks = 2, loadedAt = "2026-10-21T03:05:00Z"),
@@ -25,13 +27,37 @@ class FakeHomeRepository(
     var gate: CompletableDeferred<Unit>? = null,
     var lastMeal: com.nyamnyam.feature.home.data.model.HomeLastMeal? = null,
     var lastMealError: Exception? = null,
+    /** null이 아니면 날짜 없는 [loadLastMeal](홈 조회)이 이 값이 완료될 때까지 기다린다 */
+    var lastMealGate: CompletableDeferred<Unit>? = null,
     var recalcPending: Boolean? = false,
     var recalcPendingError: Exception? = null,
     var reportWeek: java.time.LocalDate? = null,
     var reportWeekError: Exception? = null,
     var unreadCount: Long = 0,
     var unreadError: Exception? = null,
+    var refreshResult: com.nyamnyam.feature.home.data.model.HomeLastMeal? = null,
+    var refreshError: Exception? = null,
+    val polls: ArrayDeque<Any> = ArrayDeque(),
 ) : HomeRepository {
+    /** [refreshLastMeal]에 넘어온 날짜 */
+    val refreshDates = mutableListOf<LocalDate>()
+
+    /** 날짜를 받는 [loadLastMeal]에 넘어온 날짜 */
+    val pollDates = mutableListOf<LocalDate>()
+
+    override suspend fun loadLastMeal(date: LocalDate): com.nyamnyam.feature.home.data.model.HomeLastMeal? {
+        pollDates += date
+        val next = polls.removeFirstOrNull() ?: return lastMeal
+        if (next is Exception) throw next
+        return next as com.nyamnyam.feature.home.data.model.HomeLastMeal
+    }
+
+    override suspend fun refreshLastMeal(date: LocalDate): com.nyamnyam.feature.home.data.model.HomeLastMeal {
+        refreshDates += date
+        refreshError?.let { throw it }
+        return requireNotNull(refreshResult) { "refreshResult를 정하지 않았다" }
+    }
+
     /** [loadStreaks]가 불린 횟수 */
     var calls: Int = 0
         private set
@@ -42,6 +68,7 @@ class FakeHomeRepository(
 
     override suspend fun loadLastMeal(): com.nyamnyam.feature.home.data.model.HomeLastMeal? {
         lastMealError?.let { throw it }
+        lastMealGate?.await()
         return lastMeal
     }
 

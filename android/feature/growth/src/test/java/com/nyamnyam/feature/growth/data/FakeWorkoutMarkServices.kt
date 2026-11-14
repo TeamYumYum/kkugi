@@ -84,6 +84,9 @@ abstract class CoachingServiceStub : com.nyamnyam.core.network.service.CoachingS
 
     override suspend fun getLastMealRecommendation(date: String): Response<ApiResponseLastMealRecommendationResponse> = error("성장은 부르지 않는다")
 
+    override suspend fun refreshLastMealRecommendation(date: String): Response<ApiResponseLastMealRecommendationResponse> =
+        error("성장은 부르지 않는다")
+
     override suspend fun putWeightRecord(
         recordedOn: String,
         body: WeightRecordPutRequest,

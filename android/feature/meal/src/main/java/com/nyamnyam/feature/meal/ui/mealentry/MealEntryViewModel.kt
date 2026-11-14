@@ -147,6 +147,31 @@ class MealEntryViewModel internal constructor(
     }
 
     /**
+     * 추천 조합의 음식을 모두 담고 시작한다. 한 번만 담는다([setInitialFood]와 같은 표식).
+     * 같은 음식이 두 번 오면 한 행으로 합치고 양을 더한다(5000g까지). 검색으로 담을 때 같은 음식을 다시 더하지 않는 것과 맞춘다.
+     */
+    fun setInitialFoods(foods: List<PrefilledMealFood>) {
+        if (prefilled) return
+        require(foods.isNotEmpty() && foods.all { it.grams in 1..5000 })
+        prefilled = true
+        val rows =
+            foods
+                .groupBy { it.catalogId }
+                .values
+                .map { same ->
+                    val first = same.first()
+                    MealEntryFood(
+                        key = "catalog:${first.catalogId}",
+                        catalogId = first.catalogId,
+                        name = first.name,
+                        nutritionPer100g = first.nutritionPer100g,
+                        gramsInput = same.sumOf { it.grams }.coerceAtMost(5000).toString(),
+                    )
+                }
+        _uiState.update { it.copy(foods = rows) }
+    }
+
+    /**
      * 식단 탭의 "음식 이름으로 찾기"로 들어왔다. 음식 없이 검색 화면부터 연다.
      * 화면을 돌려도 ViewModel이 남아 다시 열지 않는다. 프로세스가 다시 만들어지면 초안도 없으므로 다시 연다.
      */

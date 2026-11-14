@@ -242,7 +242,7 @@ fun GCatalog(
             GButton("Google로 시작하기", {}, tone = GButtonTone.Outline)
         }
         Spacer(Modifier.height(GTheme.spacing.large))
-        GBottomBar(selected = tab, onSelect = { tab = it }, onCapture = { sheet = true })
+        GBottomBar(selected = tab, onSelect = { tab = it })
         GSectionHeading("시안 G 아이콘 ${GAssets.icons.size}개")
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small),

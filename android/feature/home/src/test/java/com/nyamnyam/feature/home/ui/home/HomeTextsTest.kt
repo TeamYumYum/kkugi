@@ -114,6 +114,43 @@ class HomeTextsTest {
     /** 온보딩 직후 목표가 아직 없는 날(D5) */
     private val notReady = calorieOf(intakeKcal = 300).copy(goalReady = false, targetKcal = null, remainingKcal = null)
 
+    // E05 마지막 끼니 카드 문구
+    @Test
+    fun lastMealCardTexts() {
+        assertEquals("3:48 남음", HomeTexts.lastMealTimeLeft(228))
+        assertEquals("1:00 남음", HomeTexts.lastMealTimeLeft(60))
+        assertEquals("59분 남음", HomeTexts.lastMealTimeLeft(59))
+        assertEquals("3시간 48분 남음", HomeTexts.lastMealTimeLeftSpoken(228))
+        assertEquals("2시간 남음", HomeTexts.lastMealTimeLeftSpoken(120))
+        assertEquals("5분 남음", HomeTexts.lastMealTimeLeftSpoken(5))
+        val until = Instant.parse("2026-11-14T12:12:00Z")
+        assertEquals(1L, HomeTexts.lastMealMinutesLeft(until, until.minusSeconds(1)))
+        assertEquals(60L, HomeTexts.lastMealMinutesLeft(until, until.minusSeconds(3600)))
+        assertEquals(61L, HomeTexts.lastMealMinutesLeft(until, until.minusSeconds(3601)))
+        assertEquals(0L, HomeTexts.lastMealMinutesLeft(until, until.plusSeconds(5)))
+        assertEquals("연어 포케 + 삶은 달걀", HomeTexts.lastMealFoodsLine(listOf("연어 포케", "삶은 달걀")))
+        assertEquals("1,560kcal · 눌러서 보기", HomeTexts.lastMealCollapsedDetail(java.math.BigDecimal("1559.5")))
+        assertEquals("2개", HomeTexts.lastMealAmount(100, 2))
+        assertEquals("400g", HomeTexts.lastMealAmount(400, null))
+        assertEquals(
+            "탄 62 · 단 30 · 지 18",
+            HomeTexts.lastMealMacros(java.math.BigDecimal("62.4"), java.math.BigDecimal("30"), java.math.BigDecimal("17.5")),
+        )
+        assertEquals("1/3", HomeTexts.lastMealPage(1, 3))
+        assertEquals("다시 추천, 0번 남음", HomeTexts.lastMealRefreshDescription(0))
+        // 거두는 시각은 기기 시간대와 상관없이 한국 시간이다
+        val deviceZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+        try {
+            assertEquals("오후 9:12까지 보여요 · 저녁을 기록하면 사라져요", HomeTexts.lastMealExpiryNote(until))
+            assertEquals("오전 9:05까지 보여요 · 저녁을 기록하면 사라져요", HomeTexts.lastMealExpiryNote(Instant.parse("2026-11-14T00:05:00Z")))
+        } finally {
+            TimeZone.setDefault(deviceZone)
+        }
+        assertEquals("지난주 리포트, 아직 리포트가 없어요", HomeTexts.reportRailDescription(available = false, unread = true))
+        assertEquals("지난주 리포트, 새 리포트 있음", HomeTexts.reportRailDescription(available = true, unread = true))
+    }
+
     @Test
     fun refreshActionLabel() {
         assertEquals("새로고침", HomeTexts.REFRESH_ACTION)

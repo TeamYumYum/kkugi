@@ -2,40 +2,52 @@ package com.nyamnyam.feature.home.ui.home
 
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedDispatcher
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.designsystem.g.LocalGTabBarInset
 import com.nyamnyam.feature.home.data.FakeHomeRepository.Companion.calorieOf
 import com.nyamnyam.feature.home.data.FakeHomeRepository.Companion.streaksAt
-import com.nyamnyam.feature.home.data.model.HomeDietWeek
 import com.nyamnyam.feature.home.data.model.HomeLastMeal
 import com.nyamnyam.feature.home.data.model.HomeLastMealFood
+import com.nyamnyam.feature.home.data.model.HomeLastMealPage
 import com.nyamnyam.feature.home.data.model.HomeMealNutrition
-import com.nyamnyam.feature.home.data.model.HomeWorkoutWeek
+import com.nyamnyam.feature.home.data.model.HomeNotification
 import com.nyamnyam.feature.home.data.model.LastMealStatus
+import com.nyamnyam.feature.home.ui.notification.notification
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,38 +61,80 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlin.math.abs
 
-/** 플랜 S15P31E101-601 T5~T18. 시안 G 홈(H1·H2·E1·E2)의 장면, 말풍선, 요약 시트와 카드 이동을 본다. */
+/**
+ * E05 홈(시안 `e05-final.html`). 정원 위의 위쪽 줄, 종 아래 레일, 펼치는 마지막 끼니 카드를 본다.
+ *
+ * 시안 G의 요약 시트·말풍선·남은 칼로리 숫자를 보던 테스트(T5~T8, 카드 순서, 지난주 리포트 카드, 알림 목록, 남은 칼로리 누르기)는
+ * E05가 그 요소를 홈에서 뺐으므로 "없다"는 확인([removedElementsAreGone])과 레일·카드 테스트로 바꿨다.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h640dp")
 class GHomeScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
-    /** 2026-10-21 한국 시간 12:05 */
-    private val at = Instant.parse("2026-10-21T03:05:00Z")
+    /** 2026-11-14 한국 시간 18:00. 추천은 17:00에 왔고 22:00에 거둔다 */
+    private val at = Instant.parse("2026-11-14T09:00:00Z")
     private val clock = Clock.fixed(at, ZoneOffset.UTC)
-    private val today = LocalDate.parse("2026-10-21")
+    private val arrivedAt = Instant.parse("2026-11-14T08:00:00Z")
     private val state =
         HomeUiState(
             calorie = calorieOf(1280),
             streaks = streaksAt(7, 2, at.toString()),
-            dietWeek = HomeDietWeek(today, mapOf(today.minusDays(2) to true, today.minusDays(1) to false), at),
-            workoutWeek = HomeWorkoutWeek(today.minusDays(2), 2, 3, at),
         )
+
+    private fun food(
+        id: Long,
+        name: String,
+        grams: Int,
+        kcal: String,
+        count: Int? = null,
+    ): HomeLastMealFood {
+        val portion = HomeMealNutrition(BigDecimal(kcal), BigDecimal("62.4"), BigDecimal("30"), BigDecimal("17.6"))
+        return HomeLastMealFood(id, name, grams, portion, portion, count)
+    }
+
+    private val salmon = food(1, "연어 포케", 400, "560")
+    private val egg = food(2, "삶은 달걀", 100, "155", count = 2)
+    private val tofu = food(3, "두부 샐러드", 250, "210")
+
+    private fun page(
+        vararg foods: HomeLastMealFood,
+        reason: String = "모자란 단백질과 지방을 한 그릇으로 채울 수 있어요",
+    ) = HomeLastMealPage(arrivedAt, foods.toList(), reason, false, false, emptyList())
+
+    private fun meal(
+        pages: List<HomeLastMealPage> = listOf(page(salmon, egg)),
+        refreshRemaining: Int = 3,
+        refreshing: Boolean = false,
+    ) = HomeLastMeal(
+        status = LastMealStatus.RECOMMENDED,
+        hidden = false,
+        food = pages.first().foods.first(),
+        reason = pages.first().reason,
+        pages = pages,
+        refreshRemaining = refreshRemaining,
+        refreshing = refreshing,
+    )
+
+    private fun withCard(
+        meal: HomeLastMeal = meal(),
+        page: Int = meal.pages.lastIndex,
+    ) = state.copy(lastMeal = meal, lastMealVisible = true, lastMealPage = page)
 
     private fun show(
         uiState: HomeUiState = state,
         actions: HomeActions = HomeActions(),
+        clock: Clock = this.clock,
         onOpenDietStreak: () -> Unit = {},
-        onOpenWorkoutStreak: () -> Unit = {},
-        onOpenGrowth: () -> Unit = {},
-        onLastMeal: (HomeLastMealFood) -> Unit = {},
-        onOpenTargetCalorie: (() -> Unit)? = null,
+        onLastMeal: (List<HomeLastMealFood>) -> Unit = {},
+        onLastMealRefresh: () -> Unit = {},
+        onLastMealPageSelected: (Int) -> Unit = {},
         onOpenWeeklyReport: (LocalDate) -> Unit = {},
         onOpenNotifications: () -> Unit = {},
         onOpenChat: () -> Unit = {},
-        onNotificationClick: (com.nyamnyam.feature.home.data.model.HomeNotification) -> Unit = {},
     ) {
         compose.setContent {
             GTheme {
@@ -88,18 +142,27 @@ class GHomeScreenTest {
                     uiState,
                     actions,
                     onOpenDietStreak = onOpenDietStreak,
-                    onOpenWorkoutStreak = onOpenWorkoutStreak,
-                    onOpenGrowth = onOpenGrowth,
                     onLastMeal = onLastMeal,
-                    onOpenTargetCalorie = onOpenTargetCalorie,
+                    onLastMealRefresh = onLastMealRefresh,
+                    onLastMealPageSelected = onLastMealPageSelected,
                     onOpenWeeklyReport = onOpenWeeklyReport,
                     onOpenNotifications = onOpenNotifications,
                     onOpenChat = onOpenChat,
-                    onNotificationClick = onNotificationClick,
                     clock = clock,
                 )
             }
         }
+    }
+
+    private val collapsedDescription
+        get() = HomeTexts.lastMealCardDescription(240, listOf("연어 포케", "삶은 달걀"), BigDecimal("715"))
+
+    private val salmonRow =
+        HomeTexts.lastMealFoodDescription("연어 포케", "400g", BigDecimal("560"), BigDecimal("62.4"), BigDecimal("30"), BigDecimal("17.6"))
+
+    private fun expand() {
+        compose.onNodeWithContentDescription(collapsedDescription).performClick()
+        compose.waitForIdle()
     }
 
     // S15P31E101-615 T12. 종 아이콘은 늘 있고 누르면 알림함을 연다. 안 읽은 알림이 있을 때만 그렇다고 낭독한다
@@ -126,197 +189,305 @@ class GHomeScreenTest {
         var bell = 0
         compose.setContent {
             GTheme {
-                GHomeScreen(
-                    state,
-                    HomeActions(),
-                    onOpenNotifications = { bell++ },
-                    onOpenMy = { my++ },
-                    clock = clock,
-                )
+                GHomeScreen(state, HomeActions(), onOpenNotifications = { bell++ }, onOpenMy = { my++ }, clock = clock)
             }
         }
         compose.onNodeWithContentDescription(HomeTexts.MY_BUTTON).assertExists().performClick()
         assertEquals(1, my)
         assertEquals(0, bell)
-
-        // 마이 단추를 더해도 종이 가려지지 않는다
         compose.onNodeWithContentDescription(HomeTexts.notificationBell(false)).assertExists().performClick()
         assertEquals(1, bell)
         assertEquals(1, my)
     }
 
-    private fun toggleSheet() {
-        compose.onNodeWithText(HomeTexts.SUMMARY_TITLE).performClick()
-        compose.waitForIdle()
-    }
-
-    private fun card(part: String) = compose.onNodeWithContentDescription(part, substring = true)
-
-    // T5
+    // E05. 남은 칼로리 숫자, 오늘 요약 시트, 말풍선, 촬영 입구가 홈에 없다(이전 T6·T7의 의도가 바뀌었다)
     @Test
-    fun recommendationBubbleOpensLastMealAndRecords() {
-        val recorded = mutableListOf<HomeLastMealFood>()
-        show(state.copy(lastMeal = recommended()), onLastMeal = { recorded += it })
-        compose.onNodeWithContentDescription("꾸기: 저녁은 김밥 어때?").performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithContentDescription(HomeTexts.LAST_MEAL_RECORD, substring = true).performClick()
-        compose.waitForIdle()
-        assertEquals(listOf("김밥"), recorded.map { it.name })
-    }
-
-    // T6
-    @Test
-    fun cannedBubbleExpandsSummary() {
-        show()
-        card(HomeTexts.CARD_DIET).assertDoesNotExist()
-        compose.onAllNodesWithText("820").assertCountEquals(1)
-        compose.onNodeWithContentDescription("꾸기:", substring = true).performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("꾸기 챗봇").assertExists()
-        // 펼친 시트가 덮은 말풍선과 큰 숫자는 낭독하지 않는다(리뷰 F6)
-        compose.onNodeWithContentDescription("꾸기:", substring = true).assertDoesNotExist()
-        compose.onAllNodesWithText("820").assertCountEquals(0)
-    }
-
-    // T7
-    @Test
-    fun collapsedShowsOnlySheetHeader() {
-        show()
-        compose.onNodeWithText(HomeTexts.SUMMARY_TITLE).assertIsDisplayed()
-        compose.onNodeWithText(HomeTexts.REMAINING_TITLE).assertIsDisplayed()
-        compose.onNodeWithText("820").assertIsDisplayed()
+    fun removedElementsAreGone() {
+        show(withCard())
+        listOf("오늘 남은 칼로리", "오늘 요약", "820", "꾸기 챗봇", HomeTexts.CAPTURE).forEach {
+            compose.onAllNodesWithText(it, substring = true).assertCountEquals(0)
+        }
+        compose.onAllNodesWithContentDescription("꾸기:", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithContentDescription(HomeTexts.CAPTURE).assertCountEquals(0)
         compose.onNodeWithContentDescription(HomeTexts.streakRowDescription(7, 2)).assertIsDisplayed()
-        listOf("식단 스트릭 보기", "운동 스트릭 보기", "성장 길 열기").forEach { card(it).assertDoesNotExist() }
-        compose.onNodeWithText(HomeTexts.CAPTURE).assertDoesNotExist()
-        compose.onNodeWithText(HomeTexts.REFRESH_ACTION).assertDoesNotExist()
     }
 
-    // T8
+    // 장면은 보이는 화면 높이로 고정한다. 글자가 커져 위쪽 내용이 길어져도 길이 내용 높이를 따라 내려가지 않는다
     @Test
-    fun sheetTogglesAndSurvivesRestoration() {
-        val restoration = StateRestorationTester(compose)
-        restoration.setContent { GTheme { GHomeScreen(state, HomeActions(), clock = clock) } }
-        compose.onNodeWithText(HomeTexts.SUMMARY_TITLE).performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("꾸기 챗봇").assertExists()
-        restoration.emulateSavedInstanceStateRestore()
-        compose.waitForIdle()
-        compose.onNodeWithText("꾸기 챗봇").assertExists()
-        compose.onNodeWithText(HomeTexts.SUMMARY_TITLE).performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("꾸기 챗봇").assertDoesNotExist()
+    fun sceneKeepsViewportHeightWhenContentGrows() {
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                GTheme {
+                    GHomeScreen(
+                        withCard().copy(isOffline = true, unreadNotificationCount = 1),
+                        HomeActions(),
+                        clock = clock,
+                    )
+                }
+            }
+        }
+        expand()
+        // 장면은 G 테마(1.2배) 안에 있어 dp가 화면과 다르므로 픽셀로 비교한다
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val scene = compose.onNodeWithTag(SCENE_TAG).fetchSemanticsNode().boundsInRoot
+        assertTrue("장면 ${scene.height} / 화면 ${root.height}", abs(scene.height - root.height) < 1f)
+        // 펼친 카드가 화면보다 길어도 스크롤해서 끝까지 닿는다
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).performScrollTo().assertIsDisplayed()
     }
 
-    // T9
+    // 레일: 대화는 대화를, 리포트는 최신 리포트의 주를 연다. 리포트가 없으면 비활성이다
     @Test
-    fun backCollapsesExpandedSheet() {
+    fun railOpensChatAndReport() {
+        var chats = 0
+        val opened = mutableListOf<LocalDate>()
+        val week = LocalDate.parse("2026-11-02")
+        var uiState by mutableStateOf(state)
+        compose.setContent {
+            GTheme {
+                GHomeScreen(uiState, HomeActions(), onOpenChat = { chats++ }, onOpenWeeklyReport = { opened += it }, clock = clock)
+            }
+        }
+        compose.onNodeWithContentDescription(HomeTexts.RAIL_CHAT_DESCRIPTION).performClick()
+        assertEquals(1, chats)
+        compose.onNodeWithText(HomeTexts.RAIL_CHAT).assertExists()
+        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(false, false)).assertIsNotEnabled().performClick()
+        assertTrue(opened.isEmpty())
+
+        uiState = state.copy(latestReportWeek = week)
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(true, false)).assertIsEnabled().performClick()
+        assertEquals(listOf(week), opened)
+    }
+
+    // 안 읽은 주간 리포트 알림이 있으면 리포트 단추가 그렇다고 낭독한다(점). 다른 종류의 안 읽은 알림은 리포트 점을 켜지 않는다
+    @Test
+    fun reportDotFollowsUnreadWeeklyReportNotification() {
+        val week = LocalDate.parse("2026-11-02")
+        val badge = notification(1, "2026-11-12T12:00:00+09:00", type = HomeNotification.TYPE_BADGE)
+        var uiState by mutableStateOf(state.copy(latestReportWeek = week, notifications = listOf(badge)))
+        compose.setContent { GTheme { GHomeScreen(uiState, HomeActions(), clock = clock) } }
+        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(true, false)).assertExists()
+
+        val report = notification(2, "2026-11-10T09:00:00+09:00", type = HomeNotification.TYPE_WEEKLY_REPORT)
+        uiState = uiState.copy(notifications = listOf(badge, report))
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(true, true)).assertExists()
+
+        uiState = uiState.copy(notifications = listOf(badge, report.copy(read = true)))
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(true, false)).assertExists()
+    }
+
+    @Test
+    fun nightIsDarkFrom2120To0600InKorea() {
+        fun dark(utc: String) = isSceneDark(Instant.parse(utc))
+        assertFalse(dark("2026-11-14T09:00:00Z")) // 18:00
+        assertFalse(dark("2026-11-14T12:19:00Z")) // 21:19
+        assertTrue(dark("2026-11-14T12:20:00Z")) // 21:20
+        assertTrue(dark("2026-11-14T20:59:00Z")) // 05:59
+        assertFalse(dark("2026-11-14T21:00:00Z")) // 06:00
+    }
+
+    // 카드는 보일 때만 있다
+    @Test
+    fun cardOnlyWhenVisible() {
+        show(state.copy(lastMeal = meal(), lastMealVisible = false))
+        compose.onNodeWithTag(CARD_TAG).assertDoesNotExist()
+    }
+
+    // 접힌 카드: 두 줄(제목·남은 시간, 음식·열량·"눌러서 보기"). 한 번에 읽히는 단추이고, 레일과 겹치지 않는 폭이다
+    @Test
+    fun collapsedCardShowsTwoLinesAndLeavesRoomForRail() {
+        show(withCard())
+        compose
+            .onNodeWithContentDescription(collapsedDescription)
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
+        compose.onNodeWithText("4:00 남음", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("연어 포케 + 삶은 달걀", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("715kcal · 눌러서 보기", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).assertDoesNotExist()
+        val card = compose.onNodeWithTag(CARD_TAG).getUnclippedBoundsInRoot()
+        val rail = compose.onNodeWithTag(RAIL_TAG).getUnclippedBoundsInRoot()
+        assertTrue("카드 ${card.right} < 레일 ${rail.left}", card.right < rail.left)
+        assertTrue(card.height >= 48.dp)
+    }
+
+    // 남은 시간이 한 시간 이하면 분으로 보인다
+    @Test
+    fun timeLeftTurnsToMinutesWithinAnHour() {
+        show(withCard(), clock = Clock.fixed(Instant.parse("2026-11-14T12:15:00Z"), ZoneOffset.UTC))
+        compose.onNodeWithText("45분 남음", useUnmergedTree = true).assertExists()
+    }
+
+    // 누르면 화면 폭으로 펼쳐 음식 전부, 이유, 다시 추천, 이대로 기록, 거두는 시각을 보인다. 펼친 동안 레일이 비켜 숨는다
+    @Test
+    fun tapExpandsCardToFullWidthAndHidesRail() {
+        show(withCard())
+        val collapsedWidth = compose.onNodeWithTag(CARD_TAG).getUnclippedBoundsInRoot().width
+        expand()
+        val expanded = compose.onNodeWithTag(CARD_TAG).getUnclippedBoundsInRoot()
+        assertTrue("펼친 폭 ${expanded.width} > 접힌 폭 $collapsedWidth", expanded.width > collapsedWidth)
+        compose.onNodeWithContentDescription(salmonRow).assertExists()
+        compose.onNodeWithContentDescription("삶은 달걀 2개", substring = true).assertExists()
+        compose.onNodeWithText("모자란 단백질과 지방을 한 그릇으로 채울 수 있어요").assertExists()
+        compose.onNodeWithContentDescription(HomeTexts.lastMealRefreshDescription(3)).assertIsEnabled()
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).assertIsEnabled()
+        compose.onNodeWithText("오후 10:00까지 보여요 · 저녁을 기록하면 사라져요").assertExists()
+        compose.onNodeWithContentDescription("4시간 남음").assertExists()
+        // 장이 하나면 장 넘김이 없다
+        compose.onNodeWithContentDescription(HomeTexts.LAST_MEAL_NEXT).assertDoesNotExist()
+        compose.onNodeWithContentDescription(HomeTexts.RAIL_CHAT_DESCRIPTION).assertDoesNotExist()
+    }
+
+    // "이대로 기록"은 보던 장의 음식을 모두 넘기고 카드를 접는다
+    @Test
+    fun recordPassesAllFoodsOfCurrentPage() {
+        val recorded = mutableListOf<List<HomeLastMealFood>>()
+        show(withCard(meal(listOf(page(salmon), page(tofu, egg))), page = 1), onLastMeal = { recorded += it })
+        compose.onNodeWithContentDescription("두부 샐러드", substring = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).performClick()
+        assertEquals(listOf(listOf(tofu, egg)), recorded)
+        compose.waitForIdle()
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).assertDoesNotExist()
+    }
+
+    // 접기 단추와 카드 바깥 누르기로 접는다. 카드 안을 눌러서는 접히지 않는다
+    @Test
+    fun collapseButtonAndOutsideTapCollapse() {
+        show(withCard())
+        expand()
+        compose.onNodeWithText("모자란 단백질과 지방을 한 그릇으로 채울 수 있어요").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).assertExists()
+        compose.onNodeWithContentDescription(HomeTexts.LAST_MEAL_COLLAPSE).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).assertDoesNotExist()
+        compose.onNodeWithContentDescription(HomeTexts.RAIL_CHAT_DESCRIPTION).assertExists()
+
+        expand()
+        compose.onNodeWithTag(SCRIM_TAG).performTouchInput { click(Offset(centerX, bottom - 20f)) }
+        compose.waitForIdle()
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).assertDoesNotExist()
+        compose.onNodeWithTag(SCRIM_TAG).assertDoesNotExist()
+    }
+
+    // 뒤로 가기는 펼친 카드부터 접고, 접힌 뒤에는 가로채지 않는다
+    @Test
+    fun backCollapsesExpandedCard() {
         var dispatcher: OnBackPressedDispatcher? = null
         compose.setContent {
             dispatcher = (LocalContext.current as ComponentActivity).onBackPressedDispatcher
-            GTheme { GHomeScreen(state, HomeActions(), clock = clock) }
+            GTheme { GHomeScreen(withCard(), HomeActions(), clock = clock) }
         }
-        toggleSheet()
-        compose.onNodeWithText("꾸기 챗봇").assertExists()
+        compose.runOnIdle { assertFalse(requireNotNull(dispatcher).hasEnabledCallbacks()) }
+        expand()
         compose.runOnIdle {
             val back = requireNotNull(dispatcher)
             assertTrue(back.hasEnabledCallbacks())
             back.onBackPressed()
         }
         compose.waitForIdle()
-        compose.onNodeWithText("꾸기 챗봇").assertDoesNotExist()
-        // 접힌 뒤에는 뒤로 가기를 가로채지 않아 앱 이동(종료)이 그대로 일어난다
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).assertDoesNotExist()
         compose.runOnIdle { assertFalse(requireNotNull(dispatcher).hasEnabledCallbacks()) }
     }
 
+    // 다시 추천: 남은 횟수를 보이고, 0이거나 서버가 막으면 비활성, 진행 중이면 진행 안내를 덮고 단추를 막는다
     @Test
-    fun cardsAppearInPlanOrderAndChatOpens() {
-        var chats = 0
-        show(state.copy(lastMeal = recommended()), onOpenChat = { chats++ })
-        toggleSheet()
-        compose.onNodeWithText("꾸기 챗봇").performClick()
-        assertEquals(1, chats)
-        val chat = compose.onNodeWithText("꾸기 챗봇").getUnclippedBoundsInRoot().top
-        val report = compose.onNodeWithText(HomeTexts.WEEKLY_REPORT).getUnclippedBoundsInRoot().top
-        val meal = compose.onNodeWithContentDescription(HomeTexts.LAST_MEAL_RECORD, substring = true).getUnclippedBoundsInRoot().top
-        val notifications = compose.onNodeWithText("알림").getUnclippedBoundsInRoot().top
-        assertTrue(chat < report && report < meal && meal < notifications)
-    }
-
-    @Test
-    fun noRecommendationLeavesTwoCardsAndEmptyNotifications() {
-        show()
-        toggleSheet()
-        compose.onNodeWithText("꾸기 챗봇").assertExists()
-        compose.onNodeWithText(HomeTexts.WEEKLY_REPORT).assertExists().assertHasNoClickAction()
-        compose.onNodeWithText("아직 리포트가 없어요").assertExists()
-        compose.onNodeWithText(HomeTexts.LAST_MEAL_TITLE).assertDoesNotExist()
-        compose.onNodeWithText("새 알림이 없어요").performScrollTo().assertIsDisplayed()
-        listOf(HomeTexts.CARD_CALORIE, HomeTexts.CARD_DIET, HomeTexts.CARD_WORKOUT, HomeTexts.CARD_NEW_BADGE).forEach {
-            compose.onNodeWithText(it).assertDoesNotExist()
+    fun refreshButtonStates() {
+        var refreshes = 0
+        var uiState by mutableStateOf(withCard())
+        compose.setContent {
+            GTheme { GHomeScreen(uiState, HomeActions(), onLastMealRefresh = { refreshes++ }, clock = clock) }
         }
-    }
+        expand()
+        compose.onNodeWithContentDescription(HomeTexts.lastMealRefreshDescription(3)).performClick()
+        assertEquals(1, refreshes)
 
-    @Test
-    fun weeklyReportCardOpensItsWeek() {
-        val opened = mutableListOf<LocalDate>()
-        val week = LocalDate.parse("2026-11-02")
-        show(state.copy(latestReportWeek = week), onOpenWeeklyReport = { opened += it })
-        toggleSheet()
-        compose.onNodeWithText("11월 2일 주").assertExists()
-        compose.onNodeWithText(HomeTexts.WEEKLY_REPORT).performScrollTo().performClick()
-        assertEquals(listOf(week), opened)
-    }
-
-    @Test
-    fun lastMealRecordsAndSwipeDismissalSurvivesSheetReopening() {
-        val recorded = mutableListOf<HomeLastMealFood>()
-        show(state.copy(lastMeal = recommended()), onLastMeal = { recorded += it })
-        toggleSheet()
-        card(HomeTexts.LAST_MEAL_RECORD).performScrollTo().performClick()
-        assertEquals(listOf("김밥"), recorded.map { it.name })
-        card(HomeTexts.LAST_MEAL_RECORD).performTouchInput { swipeLeft() }
+        uiState = withCard(meal(refreshing = true))
         compose.waitForIdle()
-        card(HomeTexts.LAST_MEAL_RECORD).assertDoesNotExist()
-        toggleSheet()
-        toggleSheet()
-        card(HomeTexts.LAST_MEAL_RECORD).assertDoesNotExist()
-        compose.onNodeWithText("꾸기 챗봇").assertExists()
-        compose.onNodeWithText(HomeTexts.WEEKLY_REPORT).assertExists()
+        compose.onNodeWithContentDescription(HomeTexts.LAST_MEAL_REFRESHING).assertExists()
+        compose.onNodeWithContentDescription(HomeTexts.lastMealRefreshDescription(3)).assertIsNotEnabled()
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).assertIsNotEnabled()
+
+        uiState = withCard(meal(refreshRemaining = 0))
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(HomeTexts.LAST_MEAL_REFRESHING).assertDoesNotExist()
+        compose.onNodeWithContentDescription(HomeTexts.lastMealRefreshDescription(0)).assertIsNotEnabled().performClick()
+        assertEquals(1, refreshes)
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).assertIsEnabled()
     }
 
+    // 장이 둘 이상이면 ‹ n/N ›로 넘긴다. 끝 장에서는 그쪽 화살표가 비활성이다
     @Test
-    fun notificationsAreNewestFirstAndUnreadIsMarkedAndClickable() {
-        val older =
-            com.nyamnyam.feature.home.ui.notification
-                .notification(1, "2026-11-01T12:00:00+09:00", read = true)
-        val newest =
-            com.nyamnyam.feature.home.ui.notification
-                .notification(2, "2026-11-03T12:00:00+09:00", type = "BADGE")
-        val middle =
-            com.nyamnyam.feature.home.ui.notification
-                .notification(3, "2026-11-02T12:00:00+09:00", read = true)
-        val opened = mutableListOf<Long>()
-        var inbox = 0
-        show(state.copy(notifications = listOf(older, newest, middle)), onNotificationClick = {
-            opened += it.id
-        }, onOpenNotifications = { inbox++ })
-        toggleSheet()
-        card("제목 2").performScrollTo()
-        assertTrue(card("제목 2").getUnclippedBoundsInRoot().top < card("제목 3").getUnclippedBoundsInRoot().top)
-        assertTrue(card("제목 3").getUnclippedBoundsInRoot().top < card("제목 1").getUnclippedBoundsInRoot().top)
-        compose.onAllNodesWithContentDescription("안 읽음", substring = true).assertCountEquals(1)
-        card("제목 2").performClick()
-        assertEquals(listOf(2L), opened)
-        compose.onNodeWithText("모두 보기 ›").performScrollTo().performClick()
-        assertEquals(1, inbox)
+    fun pagerSwitchesPages() {
+        val selected = mutableListOf<Int>()
+        var uiState by mutableStateOf(withCard(meal(listOf(page(salmon), page(tofu))), page = 1))
+        compose.setContent {
+            GTheme { GHomeScreen(uiState, HomeActions(), onLastMealPageSelected = { selected += it }, clock = clock) }
+        }
+        compose.onNodeWithContentDescription("두부 샐러드", substring = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(HomeTexts.lastMealPageSpoken(2, 2)).assertExists()
+        compose.onNodeWithContentDescription(HomeTexts.LAST_MEAL_NEXT).assertIsNotEnabled()
+        compose.onNodeWithContentDescription(HomeTexts.LAST_MEAL_PREVIOUS).assertIsEnabled().performClick()
+        assertEquals(listOf(0), selected)
+
+        uiState = uiState.copy(lastMealPage = 0)
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(HomeTexts.lastMealPageSpoken(1, 2)).assertExists()
+        compose.onNodeWithContentDescription(salmonRow).assertExists()
+        compose.onNodeWithContentDescription(HomeTexts.LAST_MEAL_PREVIOUS).assertIsNotEnabled()
+        // 장을 넘겨도 펼친 채로 있다
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).assertExists()
     }
 
+    // 홈을 보는 중에 카드가 새로 나타나면 잠시 펼쳤다가 저절로 접는다
     @Test
-    fun remainingCaloriesOpenTarget() {
-        var opened = 0
-        show(onOpenTargetCalorie = { opened++ })
-        compose.onNodeWithText("820").performClick()
-        assertEquals(1, opened)
+    fun newlyShownCardAutoExpandsThenCollapses() {
+        var uiState by mutableStateOf(state.copy(lastMeal = meal(), lastMealVisible = false))
+        compose.setContent { GTheme { GHomeScreen(uiState, HomeActions(), clock = clock) } }
+        compose.onNodeWithTag(CARD_TAG).assertDoesNotExist()
+        compose.mainClock.autoAdvance = false
+        uiState = withCard()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).assertExists()
+        compose.mainClock.advanceTimeBy(LAST_MEAL_AUTO_OPEN_MS)
+        compose.waitForIdle()
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).assertDoesNotExist()
+        compose.onNodeWithContentDescription(collapsedDescription).assertExists()
+    }
+
+    // 이미 보이던 카드(다른 화면에서 돌아옴)는 저절로 펼치지 않는다
+    @Test
+    fun alreadyVisibleCardStaysCollapsed() {
+        show(withCard())
+        compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD).assertDoesNotExist()
+    }
+
+    // 스낵바는 떠 있는 탭 바 위로 올라간다
+    @Test
+    fun snackbarSitsAboveFloatingTabBar() {
+        val host = SnackbarHostState()
+        var scope: CoroutineScope? = null
+        var insetPx = 0f
+        compose.setContent {
+            scope = rememberCoroutineScope()
+            GTheme {
+                CompositionLocalProvider(LocalGTabBarInset provides 96.dp) {
+                    insetPx = with(LocalDensity.current) { 96.dp.toPx() }
+                    GHomeScreen(state, HomeActions(), snackbarHostState = host, clock = clock)
+                }
+            }
+        }
+        compose.runOnIdle { requireNotNull(scope).launch { host.showSnackbar("안내 문구") } }
+        compose.waitForIdle()
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val snackbar = compose.onNodeWithText("안내 문구").fetchSemanticsNode().boundsInRoot
+        assertTrue("스낵바 아래 ${snackbar.bottom}, 화면 아래 ${root.bottom}, 여백 $insetPx", root.bottom - snackbar.bottom >= insetPx - 1f)
     }
 
     // S15P31E101-664 T1·T2. 상단 칩 두 개가 식단 일수와 운동 주수를 보이고, 누르면 통합 스트릭 화면으로 간다. 길게 누르면 개발 메뉴다
@@ -343,18 +514,28 @@ class GHomeScreenTest {
             .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick))
     }
 
-    // T15
+    // T15. 오프라인이면 위쪽 줄 아래에 배너를 보이고 꾸기가 잠든다. 레일은 그대로 쓸 수 있다
     @Test
     fun offlineSceneShowsBannerAndSleeps() {
-        show(state.copy(isOffline = true, lastMeal = recommended()))
-        compose.onNodeWithText(HomeTexts.offlineSceneBanner(at)).assertIsDisplayed()
+        val offline = state.copy(isOffline = true)
+        val bannerText = HomeTexts.offlineSceneBanner(offline.offlineSince)
+        show(offline)
+        compose.onNodeWithText(bannerText).assertIsDisplayed()
         compose.onNodeWithContentDescription(HomeTexts.SLEEPING_KKUGI).assertExists()
-        compose.onNodeWithContentDescription("꾸기:", substring = true).assertDoesNotExist()
-        toggleSheet()
-        compose.onNodeWithText("꾸기 챗봇").assertExists()
+        val banner = compose.onNodeWithText(bannerText).getUnclippedBoundsInRoot()
+        val bell = compose.onNodeWithContentDescription(HomeTexts.notificationBell(false)).getUnclippedBoundsInRoot()
+        assertTrue(banner.top >= bell.bottom)
+        compose.onNodeWithContentDescription(HomeTexts.RAIL_CHAT_DESCRIPTION).assertExists()
     }
 
-    // T16
+    // 일부만 실패하면 위쪽 줄 아래에 안내를 둔다
+    @Test
+    fun partialErrorCalloutUnderTopRow() {
+        show(state.copy(calorieError = true))
+        compose.onNodeWithText(HomeTexts.PARTIAL_ERROR).assertIsDisplayed()
+    }
+
+    // T16. 값이 하나도 없이 실패하면 전체 오류 화면이다. "홈으로"는 다시 시도하며 정원 홈으로 돌아간다
     @Test
     fun generalErrorRetriesWithoutInventingValues() {
         var retries = 0
@@ -363,22 +544,8 @@ class GHomeScreenTest {
         compose.onNodeWithText(HomeTexts.RETRY).performScrollTo().performClick()
         compose.onNodeWithText("홈으로").performScrollTo().performClick()
         assertEquals(2, retries)
-        compose.onNodeWithText(HomeTexts.SUMMARY_TITLE).assertIsDisplayed()
-        card("2 / 3회 이번 주").assertDoesNotExist()
-    }
-
-    // T17
-    @Test
-    fun largeTextReachesLastCard() {
-        compose.setContent {
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
-                GTheme { GHomeScreen(state.copy(dietWeek = null, workoutWeek = null), HomeActions(), clock = clock) }
-            }
-        }
-        toggleSheet()
-        compose.onNodeWithText("모두 보기 ›").performScrollTo().assertIsDisplayed()
-        card("2 / 3회 이번 주").assertDoesNotExist()
+        compose.onNodeWithContentDescription(HomeTexts.notificationBell(false)).assertIsDisplayed()
+        compose.onNodeWithText(HomeTexts.PARTIAL_ERROR).assertIsDisplayed()
     }
 
     // T18
@@ -396,11 +563,5 @@ class GHomeScreenTest {
                 .action()
         }
         assertEquals(1, refreshes)
-    }
-
-    private fun recommended(): HomeLastMeal {
-        val per100 = HomeMealNutrition(BigDecimal("140"), BigDecimal("20"), BigDecimal("5"), BigDecimal("4"))
-        val portion = HomeMealNutrition(BigDecimal("350"), BigDecimal("50"), BigDecimal("12.5"), BigDecimal("10"))
-        return HomeLastMeal(LastMealStatus.RECOMMENDED, false, HomeLastMealFood(42, "김밥", 250, portion, per100), "부족한 영양 보충")
     }
 }
