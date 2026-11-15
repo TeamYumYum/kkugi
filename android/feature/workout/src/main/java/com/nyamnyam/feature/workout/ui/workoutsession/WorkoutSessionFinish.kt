@@ -159,9 +159,10 @@ internal fun FinishReviewContent(
             message?.let { GText(stringResource(it), style = GTheme.typography.small, color = colors.danger) }
         }
         GFootBar {
+            // 운동 끝내기 단추와 같은 자리라 연타가 확정으로 넘어오지 않게 조용한 뒤에만 받는다(S15P31E101-700)
             GButton(
                 stringResource(R.string.session_review_confirm, durationText(Duration.between(session.startedAt, sheet.endedAt))),
-                actions.onFinishConfirm,
+                rememberQuietClick(actions.onFinishConfirm),
                 Modifier.fillMaxWidth(),
                 enabled = !uiState.busy,
             )

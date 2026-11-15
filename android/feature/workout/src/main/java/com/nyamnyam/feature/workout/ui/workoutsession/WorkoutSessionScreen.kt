@@ -948,8 +948,8 @@ private fun BottomAction(
                 )
             }
         }
-        // 예정 세트를 모두 마치면 하단 자리에 운동 끝내기를 둔다(플랜 결정 8)
-        else -> GFootBar { GButton(stringResource(R.string.session_finish_workout), actions.onFinishRequest, button) }
+        // 예정 세트를 모두 마치면 하단 자리에 운동 끝내기를 둔다(플랜 결정 8). 세트 완료 연타가 넘어오지 않게 조용한 뒤에만 받는다
+        else -> GFootBar { GButton(stringResource(R.string.session_finish_workout), rememberQuietClick(actions.onFinishRequest), button) }
     }
 }
 
