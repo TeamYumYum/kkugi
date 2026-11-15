@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
  * @param onOnboardingRequired 서버가 온보딩 전 회원으로 볼 때. :app이 백스택을 지우고 온보딩으로 간다
  * @param onOpenTargetCalorie "목표 칼로리" 줄을 눌렀을 때. :app이 Coaching의 목표 칼로리 화면으로 간다. 없으면 그 줄은 눌리지 않는다(S15P31E101-604)
  * @param onEditBody "목표·신체 정보" 카드를 눌렀을 때. :app이 건강 목표·신체 정보 수정 화면으로 간다. 없으면 그 카드는 눌리지 않는다(S15P31E101-624)
- * @param badgeShelf 받은 뱃지 미리보기 자리. Growth 것이라 :app이 꽂는다. 없으면 "뱃지 모음" 줄을 둔다(S15P31E101-624 D6).
+ * @param badgeShelf 받은 배지 미리보기 자리. Growth 것이라 :app이 꽂는다. 없으면 "배지 모음" 줄을 둔다(S15P31E101-624 D6).
  *   둘째 인자가 거짓이면 화면이 잠긴 것이므로 눌리지 않게 그린다
  */
 @Composable

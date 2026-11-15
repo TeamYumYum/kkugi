@@ -118,7 +118,7 @@ fun MyScreen(
                     else -> Loading()
                 }
                 KkugiDivider()
-                // 로그아웃은 확인 없이 바로 한다. 되돌릴 수 있는 행동이다(규격 6.4). 누르는 동안 다시 누를 수 없다
+                // 이 화면은 미리보기와 기존 테스트용이다. 실제 마이 화면(GMyScreen)은 로그아웃 확인 대화상자를 거친다(S15P31E101-701). 누르는 동안 다시 누를 수 없다
                 KkugiListItem(
                     title = if (uiState.isLoggingOut) MyTexts.LOGGING_OUT else MyTexts.LOGOUT,
                     onClick = actions.onLogout,

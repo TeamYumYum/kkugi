@@ -17,7 +17,7 @@ internal object ProfileTexts {
         }
 
     const val SAVE = "저장하기"
-    const val NICKNAME_DESCRIPTION = "2~12자. 다른 사람과 같은 이름도 괜찮아요"
+    const val NICKNAME_DESCRIPTION = "2~12자"
     const val HEALTH_GOAL = "목표"
     const val GENDER = "성별"
     const val ACTIVITY_LEVEL = "하루 활동량"
@@ -48,13 +48,11 @@ internal object ProfileTexts {
     const val WEIGHT_HINT = "체중은 체중 기록에서 바꿀 수 있어요"
 
     /** 저장하지 않고 나가려 할 때의 확인(S15P31E101-624 D9) */
-    const val LEAVE_TITLE = "저장하지 않고 나갈까요?"
-    const val LEAVE_BODY = "바꾼 내용은 저장을 눌러야 반영돼요"
+    const val LEAVE_TITLE = "고친 내용을 버릴까요?"
+    const val LEAVE_BODY = "저장하지 않고 나가면 고친 내용이 사라져요"
     const val LEAVE_STAY = "계속 고치기"
-    const val LEAVE_DISCARD = "저장하지 않고 나가기"
+    const val LEAVE_DISCARD = "버리고 나가기"
 
     const val AVATAR_SHEET_TITLE = "프로필 그림 고르기"
-    const val AVATAR_SHEET_DESCRIPTION = "고르면 바로 바뀌어요"
-    const val AVATAR_CHANGED = "그림을 바꿨어요"
-    const val AVATAR_CHANGE_FAILED = "그림을 바꾸지 못했어요. 연결을 확인하고 다시 시도해 주세요"
+    const val AVATAR_SHEET_DESCRIPTION = "고른 뒤 저장을 눌러야 바뀌어요"
 }

@@ -72,18 +72,6 @@ fun ProfileRoute(
                             )
                         if (result == SnackbarResult.ActionPerformed) viewModel.onRetrySave()
                     }
-                ProfileEvent.AvatarChanged ->
-                    launch {
-                        snackbarHostState.showSnackbar(
-                            KkugiSnackbarVisuals(message = ProfileTexts.AVATAR_CHANGED, tone = KkugiSnackbarTone.Positive),
-                        )
-                    }
-                ProfileEvent.AvatarChangeFailed ->
-                    launch {
-                        snackbarHostState.showSnackbar(
-                            KkugiSnackbarVisuals(message = ProfileTexts.AVATAR_CHANGE_FAILED, tone = KkugiSnackbarTone.Critical),
-                        )
-                    }
             }
         }
     }

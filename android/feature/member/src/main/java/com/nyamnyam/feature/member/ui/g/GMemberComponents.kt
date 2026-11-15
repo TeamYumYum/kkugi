@@ -83,7 +83,7 @@ internal fun GMemberPage(
 /**
  * 이름과 값 한 줄.
  *
- * @param showChevron 다른 화면으로 가는 줄에만 화살표를 둔다. 바로 실행되는 동작(로그아웃)은 끈다
+ * @param showChevron 다른 화면으로 가는 줄에만 화살표를 둔다. 확인 대화상자를 여는 동작(로그아웃)은 끈다
  */
 @Composable
 internal fun GMemberRow(

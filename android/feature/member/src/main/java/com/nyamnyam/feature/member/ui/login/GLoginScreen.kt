@@ -1,6 +1,8 @@
 package com.nyamnyam.feature.member.ui.login
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -15,9 +17,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GButtonTone
@@ -98,17 +103,7 @@ private fun GReviewLoginDialog(
         onDismissRequest = onDismiss,
         title = { GText(LoginTexts.REVIEW_TITLE, style = GTheme.typography.section) },
         text = {
-            androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState())) {
-                GText(LoginTexts.REVIEW_DESCRIPTION)
-                GMemberField(LoginTexts.REVIEW_ID, id, { id = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
-                GMemberField(
-                    LoginTexts.REVIEW_PASSWORD,
-                    password,
-                    { password = it },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    visualTransformation = PasswordVisualTransformation(),
-                )
-            }
+            GReviewLoginFields(id, { id = it }, password, { password = it })
         },
         confirmButton = {
             GButton(
@@ -121,3 +116,41 @@ private fun GReviewLoginDialog(
         containerColor = GTheme.colors.surface,
     )
 }
+
+/** 심사용 로그인 대화상자의 안내와 입력 칸. 안내와 칸 사이에 간격을 둔다 */
+@Composable
+internal fun GReviewLoginFields(
+    id: String,
+    onIdChange: (String) -> Unit,
+    password: String,
+    onPasswordChange: (String) -> Unit,
+) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap)) {
+        // 글자 단위 기본 줄바꿈은 "비밀번호 / 를"처럼 조사를 떼어 놓는다. 어절 단위로 끊는다(S15P31E101-701)
+        GText(
+            LoginTexts.REVIEW_DESCRIPTION,
+            style =
+                GTheme.typography.body.copy(
+                    lineBreak = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase),
+                    localeList = LocaleList("ko-KR"),
+                ),
+        )
+        GMemberField(
+            LoginTexts.REVIEW_ID,
+            id,
+            onIdChange,
+            modifier = Modifier.testTag(REVIEW_ID_FIELD_TAG),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+        )
+        GMemberField(
+            LoginTexts.REVIEW_PASSWORD,
+            password,
+            onPasswordChange,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            visualTransformation = PasswordVisualTransformation(),
+        )
+    }
+}
+
+/** 아이디 칸(이름표 포함)의 테스트 표시. 안내와의 간격을 잰다 */
+internal const val REVIEW_ID_FIELD_TAG = "reviewIdField"

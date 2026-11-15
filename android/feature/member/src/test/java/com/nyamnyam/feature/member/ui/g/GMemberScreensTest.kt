@@ -23,12 +23,14 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.member.data.model.ActivityLevel
@@ -41,10 +43,14 @@ import com.nyamnyam.feature.member.data.model.NicknameError
 import com.nyamnyam.feature.member.data.model.ProfileAvatar
 import com.nyamnyam.feature.member.data.model.SocialProvider
 import com.nyamnyam.feature.member.ui.login.GLoginScreen
+import com.nyamnyam.feature.member.ui.login.GReviewLoginFields
+import com.nyamnyam.feature.member.ui.login.LoginTexts
 import com.nyamnyam.feature.member.ui.login.LoginUiState
+import com.nyamnyam.feature.member.ui.login.REVIEW_ID_FIELD_TAG
 import com.nyamnyam.feature.member.ui.my.GMyScreen
 import com.nyamnyam.feature.member.ui.my.MyActions
 import com.nyamnyam.feature.member.ui.my.MyStatus
+import com.nyamnyam.feature.member.ui.my.MyTexts
 import com.nyamnyam.feature.member.ui.my.MyUiState
 import com.nyamnyam.feature.member.ui.onboarding.GOnboardingScreen
 import com.nyamnyam.feature.member.ui.onboarding.OnboardingActions
@@ -104,20 +110,36 @@ class GMemberScreensTest {
                 onOpenBadges = { badges++ },
             )
         }
-        compose.onNodeWithText("뱃지 모음").performScrollTo().performClick()
+        compose.onNodeWithText("배지 모음").performScrollTo().performClick()
         assertEquals(1, badges)
         // 영양 채팅 입구는 마이에 두지 않는다. 채팅은 홈에서 연다(S15P31E101-682, 화면 설계 2 Y1′)
         compose.onNodeWithText("꾸기에게 묻기").assertDoesNotExist()
         compose.onNodeWithText("알림 설정").performScrollTo().performClick()
         assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity.action)
-        // 로그아웃은 확인 없이 한 번에 실행되고, 탈퇴 입구는 안내 화면으로 간다(S15P31E101-624 D7)
+        // 로그아웃은 확인 대화상자를 거치고, 탈퇴 입구는 안내 화면으로 간다(S15P31E101-624 D7, S15P31E101-701)
         compose.onNodeWithText("로그아웃").performScrollTo().performClick()
+        assertEquals(0, logouts)
+        compose.onNodeWithText(MyTexts.LOGOUT_CONFIRM_TITLE).assertIsDisplayed()
+        compose.onNode(hasText(MyTexts.LOGOUT_CONFIRM) and hasAnyAncestor(isDialog())).performClick()
         assertEquals(1, logouts)
         compose.onNodeWithText("탈퇴하기").performScrollTo().performClick()
         assertEquals(1, withdrawals)
         compose.onNodeWithText("Health Connect", substring = true).assertDoesNotExist()
         compose.onNodeWithText("워치", substring = true).assertDoesNotExist()
         compose.onNodeWithText("주간 리포트").assertDoesNotExist()
+    }
+
+    /** S15P31E101-701. 로그아웃 확인에서 취소하면 로그아웃하지 않고 대화상자만 닫힌다 */
+    @Test
+    fun logoutCancelKeepsSession() {
+        var logouts = 0
+        content { GMyScreen(MyUiState(status = MyStatus.LOAD_FAILED), "1.0", MyActions(onLogout = { logouts++ })) }
+        compose.onNodeWithText("로그아웃").performScrollTo().performClick()
+        compose.onNodeWithText(MyTexts.LOGOUT_CANCEL).performClick()
+        compose.waitForIdle()
+        assertEquals(0, logouts)
+        compose.onNodeWithText(MyTexts.LOGOUT_CONFIRM_TITLE).assertDoesNotExist()
+        compose.onNodeWithText("로그아웃").assertIsDisplayed()
     }
 
     private val profile =
@@ -205,17 +227,17 @@ class GMemberScreensTest {
         compose.onNodeWithText("기기 설정").performScrollTo().assertIsDisplayed()
     }
 
-    /** 뱃지 자리를 꽂으면 "뱃지 모음" 줄 대신 그 자리를 그린다 */
+    /** 배지 자리를 꽂으면 "배지 모음" 줄 대신 그 자리를 그린다 */
     @Test
     fun badgeShelfSlotReplacesBadgeRow() {
         content {
             GMyScreen(MyUiState(status = MyStatus.READY, profile = profile), "1.0", MyActions(), badgeShelf = { _, _ -> GText("선반 자리") })
         }
         compose.onNodeWithText("선반 자리").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("뱃지 모음").assertDoesNotExist()
+        compose.onNodeWithText("배지 모음").assertDoesNotExist()
     }
 
-    /** 로그아웃 중이거나 떠나는 중에는 뱃지 자리에도 잠금을 넘긴다. 다른 줄만 잠기고 선반은 눌렸다(리뷰 F2) */
+    /** 로그아웃 중이거나 떠나는 중에는 배지 자리에도 잠금을 넘긴다. 다른 줄만 잠기고 선반은 눌렸다(리뷰 F2) */
     @Test
     fun badgeShelfSlotFollowsScreenLock() {
         var state by mutableStateOf(MyUiState(status = MyStatus.READY, profile = profile))
@@ -314,11 +336,11 @@ class GMemberScreensTest {
         }
         compose.onNodeWithContentDescription("뒤로").performClick()
         assertEquals(0, backs)
-        compose.onNodeWithText("저장하지 않고 나갈까요?").assertIsDisplayed()
+        compose.onNodeWithText("고친 내용을 버릴까요?").assertIsDisplayed()
         compose.onNodeWithText("계속 고치기").performClick()
         assertEquals(0, backs)
         compose.onNodeWithContentDescription("뒤로").performClick()
-        compose.onNodeWithText("저장하지 않고 나가기").performClick()
+        compose.onNodeWithText("버리고 나가기").performClick()
         assertEquals(1, backs)
     }
 
@@ -336,7 +358,7 @@ class GMemberScreensTest {
             )
         }
         compose.runOnUiThread { dispatcher!!.onBackPressed() }
-        compose.onNodeWithText("저장하지 않고 나갈까요?").assertIsDisplayed()
+        compose.onNodeWithText("고친 내용을 버릴까요?").assertIsDisplayed()
         assertEquals(0, backs)
     }
 
@@ -348,15 +370,90 @@ class GMemberScreensTest {
         var state by mutableStateOf(dirty.copy(isSaving = true))
         content { GProfileScreen(state, ProfileActions(onBack = { backs++ }), ProfileSection.IDENTITY) }
         compose.onNodeWithContentDescription("뒤로").performClick()
-        compose.onNodeWithText("저장하지 않고 나갈까요?").assertDoesNotExist()
+        compose.onNodeWithText("고친 내용을 버릴까요?").assertDoesNotExist()
         assertEquals(0, backs)
 
         state = dirty
         compose.onNodeWithContentDescription("뒤로").performClick()
-        compose.onNodeWithText("저장하지 않고 나갈까요?").assertIsDisplayed()
+        compose.onNodeWithText("고친 내용을 버릴까요?").assertIsDisplayed()
         state = dirty.copy(form = form)
         compose.waitForIdle()
-        compose.onNodeWithText("저장하지 않고 나갈까요?").assertDoesNotExist()
+        compose.onNodeWithText("고친 내용을 버릴까요?").assertDoesNotExist()
+    }
+
+    /** S15P31E101-701. 나가기 확인은 루틴 편집과 같은 가운데 대화상자다. 아래에서 올라오는 시트가 아니다 */
+    @Test
+    fun leaveConfirmIsCenterDialog() {
+        content {
+            GProfileScreen(
+                ProfileUiState(status = ProfileStatus.READY, form = form.copy(nickname = "새이름"), savedForm = form),
+                ProfileActions(),
+                ProfileSection.IDENTITY,
+            )
+        }
+        compose.onNodeWithContentDescription("뒤로").performClick()
+        compose.onNode(isDialog()).assertExists()
+        compose.onNodeWithText("고친 내용을 버릴까요?").assertIsDisplayed()
+        compose.onNodeWithText("버리고 나가기").assertIsDisplayed()
+        compose.onNodeWithText("계속 고치기").assertIsDisplayed()
+    }
+
+    /** S15P31E101-701. 그림만 골라도 저장할 것이 있으므로 저장 버튼이 켜지고, 나갈 때 묻는다 */
+    @Test
+    fun pickedAvatarMakesSaveEnabledAndGuardsLeaving() {
+        var backs = 0
+        content {
+            GProfileScreen(
+                ProfileUiState(
+                    status = ProfileStatus.READY,
+                    form = form,
+                    savedForm = form,
+                    avatar = ProfileAvatar.WINK,
+                    savedAvatar = ProfileAvatar.FRONT,
+                ),
+                ProfileActions(onBack = { backs++ }),
+                ProfileSection.IDENTITY,
+            )
+        }
+        compose.onNodeWithText("저장").assertIsEnabled()
+        compose.onNodeWithContentDescription("뒤로").performClick()
+        compose.onNodeWithText("고친 내용을 버릴까요?").assertIsDisplayed()
+        assertEquals(0, backs)
+        compose.onNodeWithText("버리고 나가기").performClick()
+        assertEquals(1, backs)
+    }
+
+    /** S15P31E101-701. 닉네임 안내는 글자 수만 적는다. 그림 시트 안내는 저장해야 바뀐다고 알린다 */
+    @Test
+    fun nicknameHintAndAvatarSheetCopy() {
+        content {
+            GProfileScreen(
+                ProfileUiState(status = ProfileStatus.READY, form = form, savedForm = form),
+                ProfileActions(),
+                ProfileSection.IDENTITY,
+            )
+        }
+        compose.onNodeWithText("2~12자").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("같은 이름", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("프로필 그림 바꾸기").performScrollTo().performClick()
+        compose.onNodeWithText(ProfileTexts.AVATAR_SHEET_DESCRIPTION).assertIsDisplayed()
+        assertTrue(ProfileTexts.AVATAR_SHEET_DESCRIPTION.contains("저장"))
+    }
+
+    /**
+     * S15P31E101-701. 테스트 계정 안내와 아이디 칸 사이에 간격이 있다. 조사 앞 줄바꿈은 어절 단위 줄바꿈으로 막는데,
+     * Robolectric은 글자 폭을 재지 못해 줄바꿈 자리를 확인할 수 없다. 그 부분은 기기에서 확인한다
+     */
+    @Test
+    fun reviewLoginDescriptionHasGapAboveIdField() {
+        // 대화상자 본문만 그린다. 대화상자 창은 단위 테스트에서 화면이 안정되지 않는다
+        content { GReviewLoginFields("", {}, "", {}) }
+        val description = compose.onNodeWithText(LoginTexts.REVIEW_DESCRIPTION)
+        description.assertIsDisplayed()
+        val bottom = description.getBoundsInRoot().bottom
+        val idTop = compose.onNodeWithTag(REVIEW_ID_FIELD_TAG).getBoundsInRoot().top
+        // 간격을 두지 않으면 0이다. 시안 배율을 거쳐 약 9dp가 나오므로 4dp를 기준으로 한다
+        assertTrue("설명 아래 $bottom, 아이디 이름표 위 $idTop: 간격이 4dp보다 작다", idTop - bottom >= 4.dp)
     }
 
     /** 입력 시트를 열면 입력 칸에 바로 초점이 간다(리뷰 F6) */
@@ -482,7 +579,7 @@ class GMemberScreensTest {
             GProfileScreen(saving, ProfileActions(onBack = { backs++ }), ProfileSection.IDENTITY)
         }
         compose.runOnUiThread { dispatcher!!.onBackPressed() }
-        compose.onNodeWithText("저장하지 않고 나갈까요?").assertDoesNotExist()
+        compose.onNodeWithText("고친 내용을 버릴까요?").assertDoesNotExist()
         assertEquals(0, backs)
     }
 
