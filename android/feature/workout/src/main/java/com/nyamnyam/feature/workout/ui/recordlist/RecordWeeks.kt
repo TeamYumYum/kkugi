@@ -16,10 +16,12 @@ import java.time.temporal.TemporalAdjusters
  *
  * @property target 그 주의 목표 횟수. 모르면 null이고 화면은 "/ 목표"를 그리지 않는다
  * @property achieved 서버가 정한 달성 여부. 지난 주는 판정 이력, 이번 주는 목표 조회의 진행 값이다. 판정이 없으면 null이다
+ * @property counted 서버가 센 이번 주 인정 운동 횟수. 운동 탭과 같은 값이다. 판정 이력에는 없어서 지난 주는 null이다
  */
 data class RecordWeekGoal(
     val target: Int?,
     val achieved: Boolean?,
+    val counted: Int? = null,
 )
 
 /**
@@ -36,10 +38,10 @@ data class RecordWeek(
     val records: List<WorkoutRecordSummary>,
 ) {
     /**
-     * 그 주에 서버에 저장된 기록 수(화면 설계 2 W10′a). 전송 중·대기·확인 필요 기록은 저장된 뒤에 센다.
-     * 서버가 센 인정 횟수가 아니다(결정 11)
+     * 그 주의 운동 횟수. 서버가 센 인정 횟수([RecordWeekGoal.counted])가 있으면 그 값이다. 운동 탭과 같은 기준이다(S15P31E101-705).
+     * 서버 값이 없는 지난 주는 서버에 저장된 기록 수다. 전송 중·대기·확인 필요 기록은 저장된 뒤에 센다
      */
-    val count: Int get() = records.count { it.state == WorkoutSessionState.SAVED }
+    val count: Int get() = goal?.counted ?: records.count { it.state == WorkoutSessionState.SAVED }
 
     val target: Int? get() = goal?.target
 
@@ -90,6 +92,6 @@ internal fun recordGoals(
             goals[week.weekStartDate] = RecordWeekGoal(week.targetCount, week.achieved)
         }
     }
-    goal?.thisWeek?.let { goals[it.weekStartDate] = RecordWeekGoal(it.targetCount, goal.progress?.achieved) }
+    goal?.thisWeek?.let { goals[it.weekStartDate] = RecordWeekGoal(it.targetCount, goal.progress?.achieved, goal.progress?.countedCount) }
     return goals
 }

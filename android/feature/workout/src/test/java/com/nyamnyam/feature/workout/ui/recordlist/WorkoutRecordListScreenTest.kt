@@ -83,6 +83,28 @@ class WorkoutRecordListScreenTest {
         composeRule.onNodeWithContentDescription("2주 전, 10월 12일부터 10월 18일까지, 1회").assertExists()
     }
 
+    /** S15P31E101-705. 이번 주는 서버가 센 인정 횟수를 쓰고, 목표를 넘으면 분수 대신 문장으로 적는다 */
+    @Test
+    fun currentWeekUsesServerCountAndOverTargetReadsAsSentence() {
+        val week =
+            listOf(
+                record("a", "푸시 데이", "2026-10-28T09:00:00+09:00", 45, 4),
+                record("b", "풀 데이", "2026-10-27T19:00:00+09:00", 50, 5),
+                record("c", "하체", "2026-10-26T19:00:00+09:00", 49, 5),
+            )
+        show(
+            WorkoutRecordListUiState(
+                today = today,
+                isLoading = false,
+                items = week,
+                goals = mapOf(LocalDate.parse("2026-10-26") to RecordWeekGoal(1, achieved = true, counted = 2)),
+            ),
+        )
+
+        composeRule.onNodeWithText("목표 1회 · 2회 했어요", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("이번 주, 10월 26일부터 11월 1일까지, 목표 1회, 2회 했어요, 목표 달성").assertIsDisplayed()
+    }
+
     /** 기록 수가 목표 이상이어도 서버 판정이 미달성이면 체크를 붙이지 않는다(리뷰 R1 F1) */
     @Test
     fun countReachingTargetWithoutServerAchievementHasNoCheck() {

@@ -238,7 +238,7 @@ class WorkoutRecordListViewModelTest {
             assertEquals(
                 mapOf(
                     LocalDate.parse("2026-10-19") to RecordWeekGoal(3, true),
-                    LocalDate.parse("2026-10-26") to RecordWeekGoal(4, true),
+                    LocalDate.parse("2026-10-26") to RecordWeekGoal(4, true, counted = 4),
                 ),
                 viewModel.uiState.value.goals,
             )

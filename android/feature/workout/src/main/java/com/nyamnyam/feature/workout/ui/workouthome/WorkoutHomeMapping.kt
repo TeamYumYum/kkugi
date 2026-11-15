@@ -143,7 +143,7 @@ private fun WorkoutSchedule.statusWith(
     today: LocalDate,
 ): ScheduleStatus = status(sessions.find { it.source?.scheduleId == id }, today)
 
-/** 운동 탭 "02 이번 주"에 보일 일정: 오늘 이후이고 끝내지 않은 일정(시안 W1′-2) */
+/** 운동 탭 "이번 주"에 보일 일정: 오늘 이후이고 끝내지 않은 일정(시안 W1′-2) */
 internal fun List<WeekTile>.upcoming(today: LocalDate): List<WeekTile> = filter { !it.completed && !it.date.isBefore(today) }
 
 /**

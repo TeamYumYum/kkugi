@@ -53,6 +53,8 @@ import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.SCHEDULE_ZONE
 import com.nyamnyam.feature.workout.data.model.WeeklyGoal
+import com.nyamnyam.feature.workout.ui.weeklyCountDescription
+import com.nyamnyam.feature.workout.ui.weeklyCountText
 import com.nyamnyam.feature.workout.ui.workouthome.CARD_RADIUS
 import com.nyamnyam.feature.workout.ui.workouthome.FBTN_BORDER
 import com.nyamnyam.feature.workout.ui.workouthome.SHEET_BOX
@@ -123,8 +125,8 @@ private fun ConfiguredGoal(
         Number(stringResource(R.string.weekly_goal_target_only, target))
         Description(stringResource(R.string.weekly_goal_progress_unknown))
     } else {
-        Number(stringResource(R.string.weekly_goal_progress, progress.countedCount, target))
-        val description = stringResource(R.string.weekly_goal_progress_description, progress.countedCount, target)
+        Number(weeklyCountText(progress.countedCount, target))
+        val description = weeklyCountDescription(progress.countedCount, target)
         KkugiProgressBar(
             progress = if (target > 0) progress.countedCount.toFloat() / target else 0f,
             height = KkugiProgressBarHeight.Small,

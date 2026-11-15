@@ -90,7 +90,7 @@ class RecordWeeksTest {
         assertEquals(
             mapOf(
                 LocalDate.parse("2026-10-19") to RecordWeekGoal(3, achieved = false),
-                LocalDate.parse("2026-10-26") to RecordWeekGoal(4, achieved = true),
+                LocalDate.parse("2026-10-26") to RecordWeekGoal(4, achieved = true, counted = 4),
             ),
             recordGoals(history, goal),
         )

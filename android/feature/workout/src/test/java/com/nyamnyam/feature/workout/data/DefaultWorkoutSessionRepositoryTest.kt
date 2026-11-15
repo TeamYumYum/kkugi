@@ -39,7 +39,7 @@ class DefaultWorkoutSessionRepositoryTest {
     private val repository = DefaultWorkoutSessionRepository(dao, FakeRecordWorkoutService(), { memberId }, Clock.systemUTC(), dispatcher)
 
     @Test
-    fun `관찰이_남긴_새_기록과_새_뱃지를_낸다`() =
+    fun `관찰이_남긴_새_기록과_새_배지를_낸다`() =
         runTest {
             repository.start(session())
             repository.finish("s1", START.plusSeconds(600))

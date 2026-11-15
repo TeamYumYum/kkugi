@@ -46,7 +46,7 @@ class WorkoutSessionUploaderTest {
     private val uploader = WorkoutSessionUploader(repository, { memberId }, service)
 
     @Test
-    fun `업로드가_성공하면_응답의_새_기록과_새_뱃지를_남긴다`() =
+    fun `업로드가_성공하면_응답의_새_기록과_새_배지를_남긴다`() =
         runTest {
             val id = finished(0)
             val response = resultResponse(id)

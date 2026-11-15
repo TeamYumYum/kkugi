@@ -47,6 +47,7 @@ import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.ServerRecordStatus
 import com.nyamnyam.feature.workout.data.model.WorkoutRecordSummary
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
+import com.nyamnyam.feature.workout.ui.weeklyCountText
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -114,10 +115,19 @@ private fun recordWeekHeader(week: RecordWeek) {
             else -> stringResource(R.string.record_week_ago, week.weeksAgo)
         }
     val count =
-        week.target?.let { stringResource(R.string.record_week_count_target, week.count, it) }
+        week.target?.let { weeklyCountText(week.count, it) }
             ?: stringResource(R.string.record_week_count, week.count)
     val spokenCount =
-        week.target?.let { stringResource(R.string.record_week_count_target_description, it, week.count) }
+        week.target
+            ?.let {
+                if (week.count >
+                    it
+                ) {
+                    stringResource(R.string.record_week_count_over_description, it, week.count)
+                } else {
+                    stringResource(R.string.record_week_count_target_description, it, week.count)
+                }
+            }
             ?: stringResource(R.string.record_week_count, week.count)
     val description =
         listOfNotNull(

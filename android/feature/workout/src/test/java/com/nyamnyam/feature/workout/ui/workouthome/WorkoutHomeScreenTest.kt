@@ -83,6 +83,25 @@ class WorkoutHomeScreenTest {
         assertEquals(listOf("start:10", "startRoutine:2"), calls)
     }
 
+    /** S15P31E101-705. 구역 머리에 뜻 없는 순번("01", "02")을 그리지 않는다 */
+    @Test
+    fun sectionHeadersHaveNoOrderNumbers() {
+        show(main)
+
+        composeRule.onNodeWithText("01").assertDoesNotExist()
+        composeRule.onNodeWithText("02").assertDoesNotExist()
+    }
+
+    /** S15P31E101-705. 목표를 넘으면 "2 / 1회" 대신 "목표 1회"와 "1회 중 2회" 대신 문장으로 읽는다 */
+    @Test
+    fun overTargetShowsTargetInsteadOfFraction() {
+        show(main.copy(weekly = WeeklyCard.Progress(4, 1)))
+
+        composeRule.onNodeWithText("목표 1회", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("/ 1회", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("이번 주 목표 1회, 4회 운동했어요").assertExists()
+    }
+
     /** 일정의 루틴이 사본에 없어도(지운 루틴) 일정 줄은 일정 타일의 이름과 종목 수로 보인다 */
     @Test
     fun scheduledRoutineMissingStillShowsRow() {

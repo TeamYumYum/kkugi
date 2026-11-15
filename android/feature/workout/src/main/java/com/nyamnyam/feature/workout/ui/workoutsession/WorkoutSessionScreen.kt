@@ -704,7 +704,12 @@ internal fun SetWheels(
         GText(stringResource(field.errorText()), style = GTheme.typography.small, color = GTheme.colors.danger)
     }
     if (InputField.WEIGHT in fields) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), horizontalArrangement = Arrangement.End) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 34.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GText(stringResource(R.string.session_weight_step_label), style = GTheme.typography.small, color = GTheme.colors.muted)
             GSegmented(
                 options = WEIGHT_STEPS,
                 selected = WEIGHT_STEPS.firstOrNull { it.compareTo(weightStep) == 0 } ?: DEFAULT_WEIGHT_STEP,

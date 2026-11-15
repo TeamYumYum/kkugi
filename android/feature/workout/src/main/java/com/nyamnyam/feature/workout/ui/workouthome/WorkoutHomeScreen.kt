@@ -60,6 +60,7 @@ import com.nyamnyam.feature.workout.data.model.WeeklyGoal
 import com.nyamnyam.feature.workout.ui.routinelist.GoalSaveError
 import com.nyamnyam.feature.workout.ui.routinelist.WeeklyGoalSheet
 import com.nyamnyam.feature.workout.ui.routinerecommend.recommendImportedMessage
+import com.nyamnyam.feature.workout.ui.weeklyCountDescription
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -195,7 +196,6 @@ private fun MainContent(
     when (today) {
         is TodayTile.Active -> {
             TabSection(
-                "01",
                 stringResource(R.string.workout_home_section_active),
                 stringResource(R.string.workout_home_active_started, today.startedAt.startClockText()),
             )
@@ -203,7 +203,7 @@ private fun MainContent(
             WeekSection(state, actions)
         }
         is TodayTile.Scheduled, is TodayTile.Done, TodayTile.Free -> {
-            TabSection("01", dayTitle, stringResource(R.string.w_tab_all_routines_link), actions.onOpenRoutines)
+            TabSection(dayTitle, stringResource(R.string.w_tab_all_routines_link), actions.onOpenRoutines)
             TodayRoutinesCard(state, actions)
         }
     }
@@ -423,7 +423,7 @@ private fun WeeklyProgressCard(
     val count = weekly.count
     val description =
         if (count != null) {
-            stringResource(R.string.weekly_goal_progress_description, count, weekly.target)
+            weeklyCountDescription(count, weekly.target)
         } else {
             stringResource(R.string.weekly_goal_target_only, weekly.target)
         }
@@ -457,7 +457,11 @@ private fun WeeklyProgressCard(
                             maxLines = 1,
                         )
                         GText(
-                            stringResource(R.string.g_workout_week_target, weekly.target),
+                            if (count != null && count > weekly.target) {
+                                stringResource(R.string.g_workout_week_target_over, weekly.target)
+                            } else {
+                                stringResource(R.string.g_workout_week_target, weekly.target)
+                            },
                             Modifier.alignByBaseline(),
                             style = tabText(14f, FontWeight.Normal),
                             maxLines = 1,
@@ -714,14 +718,13 @@ private fun ActiveTileView(
     }
 }
 
-/** "02 이번 주"(W1′-2): 오른쪽 "루틴 N개", 2열 격자(간격 8)에 남은 일정 타일과 마지막의 "내 루틴 N개 전체 보기" 점선 타일 */
+/** "이번 주"(W1′-2): 오른쪽 "루틴 N개", 2열 격자(간격 8)에 남은 일정 타일과 마지막의 "내 루틴 N개 전체 보기" 점선 타일 */
 @Composable
 private fun WeekSection(
     state: WorkoutHomeUiState,
     actions: WorkoutHomeActions,
 ) {
     TabSection(
-        "02",
         stringResource(R.string.g_workout_section_week),
         stringResource(R.string.w_tab_routine_count, state.weekRoutineCount).takeIf { state.weekRoutineCount > 0 },
     )
