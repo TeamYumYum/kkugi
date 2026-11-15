@@ -418,6 +418,39 @@ class WorkoutSessionScreenTest {
         assertEquals(listOf("select 1-1", "picker true", "finishConfirm", "finishDismiss"), calls)
     }
 
+    /** 세트 완료 연타가 막 나타난 "운동 끝내기"로 넘어오지 않는다. 조용한 시간이 지난 뒤 한 번 누르면 받는다(S15P31E101-700) */
+    @Test
+    fun finishButton_ignoresTapsRightAfterAppearing() {
+        composeRule.mainClock.autoAdvance = false
+        show(state(session(listOf(bench(SetStatus.COMPLETED)), SessionPosition(1, 1))))
+        composeRule.mainClock.advanceTimeByFrame()
+
+        repeat(3) { composeRule.onNodeWithText("운동 끝내기").performClick() }
+        assertEquals(emptyList<String>(), calls)
+
+        composeRule.mainClock.advanceTimeBy(QUIET_CLICK_MILLIS + 100)
+        composeRule.onNodeWithText("운동 끝내기").performClick()
+        assertEquals(listOf("finish"), calls)
+    }
+
+    /** 끝내기 확인은 누름이 이어지는 동안 확정하지 않고, 누름이 멈춘 뒤에 누르면 한 번 확정한다(S15P31E101-700) */
+    @Test
+    fun finishConfirm_ignoresTapsWhileMashing() {
+        composeRule.mainClock.autoAdvance = false
+        show(state().copy(finishSheet = FinishSheet(openedAt = now, endedAt = now)))
+        composeRule.mainClock.advanceTimeByFrame()
+
+        repeat(5) {
+            composeRule.onNodeWithText("운동 끝내기 · 10분").performClick()
+            composeRule.mainClock.advanceTimeBy(300)
+        }
+        assertEquals(emptyList<String>(), calls)
+
+        composeRule.mainClock.advanceTimeBy(QUIET_CLICK_MILLIS + 100)
+        composeRule.onNodeWithText("운동 끝내기 · 10분").performClick()
+        assertEquals(listOf("finishConfirm"), calls)
+    }
+
     /**
      * W31. 회원이 종목 건너뛰기로 건너뛴 세트는 "건너뜀"이고, 아직 하지 않은 세트는 "남음"·"안 함"이다.
      * 끝낸 세트가 없는 종목도 건너뛰었으면 "건너뜀", 그냥 하지 않았으면 회색 "안 함"이다

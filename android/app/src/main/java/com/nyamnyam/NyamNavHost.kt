@@ -796,16 +796,17 @@ private fun NyamNavGraph(
                         defaultValue = null
                     },
                 ),
-        ) {
+        ) { entry ->
+            // 뒤로를 연타하면 루틴 편집·운동 화면까지 꺼내 고친 내용이 사라지므로, 이 화면이 맨 위일 때만 꺼낸다(S15P31E101-700)
             ExerciseSearchRoute(
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStackFrom(entry) },
                 onExerciseSelected = { id ->
                     navController.previousBackStackEntry?.savedStateHandle?.set(ExerciseSearchNavigation.RESULT_KEY, id)
-                    navController.popBackStack()
+                    navController.popBackStackFrom(entry)
                 },
                 onExercisesSelected = { ids ->
                     navController.previousBackStackEntry?.savedStateHandle?.set(ExerciseSearchNavigation.RESULT_IDS_KEY, ids.toLongArray())
-                    navController.popBackStack()
+                    navController.popBackStackFrom(entry)
                 },
             )
         }
