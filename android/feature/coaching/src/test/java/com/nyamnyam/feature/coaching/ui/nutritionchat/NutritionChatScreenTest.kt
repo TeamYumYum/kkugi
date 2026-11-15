@@ -89,9 +89,16 @@ class NutritionChatScreenTest {
     @Test fun failedPartialRemainsIncomplete() {
         val turn = ChatTurn(1, "질문", state = ChatReplyState.Failed, notice = "답변을 완료하지 못했어요.")
         show(NutritionChatUiState(turns = listOf(turn)))
-        compose.onNodeWithText("답변을 끝내지 못했어요").assertIsDisplayed()
-        compose.onNodeWithText("답변을 완료하지 못했어요.").assertExists()
+        compose.onNodeWithText("답변을 끝내지 못했어요").assertDoesNotExist()
+        compose.onNodeWithText("답변을 완료하지 못했어요.").assertIsDisplayed()
         compose.onNodeWithText("질문 다시 적기").assertExists()
+    }
+
+    @Test fun completedAnswerHidesTheStatusBand() {
+        val turn = ChatTurn(1, "질문", answer = ChatAnswer("검증된 답변", emptyList()), state = ChatReplyState.Completed)
+        show(NutritionChatUiState(turns = listOf(turn)))
+        compose.onNodeWithText("검증된 답변").assertIsDisplayed()
+        compose.onNodeWithText("다 찾아봤어요!").assertDoesNotExist()
     }
 
     @Test fun counterAppearsOnlyNearTheLimit() {

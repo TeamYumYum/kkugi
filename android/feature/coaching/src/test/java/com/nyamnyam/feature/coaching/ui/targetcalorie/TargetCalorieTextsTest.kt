@@ -5,7 +5,6 @@ import com.nyamnyam.feature.coaching.data.model.HoldReason
 import com.nyamnyam.feature.coaching.data.model.TargetBasis
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -40,10 +39,10 @@ class TargetCalorieTextsTest {
     @Test
     fun rangeReason() {
         assertEquals(
-            "범위는 추천 목표 1,488 kcal를 기준으로 정해져요. 건강을 위해 너무 낮은 값은 고를 수 없어요.",
+            "범위는 추천 목표 1,488 kcal를 기준으로 정해져요.",
             TargetCalorieTexts.rangeReason(1488),
         )
-        assertEquals("범위는 추천 목표를 기준으로 정해져요. 건강을 위해 너무 낮은 값은 고를 수 없어요.", TargetCalorieTexts.rangeReason(null))
+        assertEquals("범위는 추천 목표를 기준으로 정해져요.", TargetCalorieTexts.rangeReason(null))
     }
 
     /** 626 T5. 매주 목표를 다시 맞추는 일은 화면에서 "자동 조정" 한 가지로만 부른다 */
@@ -54,6 +53,7 @@ class TargetCalorieTextsTest {
                 TargetCalorieTexts.AUTO_TAG,
                 TargetCalorieTexts.NO_RECORDS_YET,
                 TargetCalorieTexts.RECALC_HINT,
+                TargetCalorieTexts.RECALC_HINT_NO_RECORDS,
                 TargetCalorieTexts.RECALC_PENDING_BODY,
                 TargetCalorieTexts.RECALC_ASKED_ABOVE,
                 TargetCalorieTexts.EDIT_HINT,
@@ -74,9 +74,9 @@ class TargetCalorieTextsTest {
         texts.forEach { assertFalse(it, it.contains("재조정")) }
         // 추천 목표도 한 가지 이름으로만 부른다
         texts.forEach { assertFalse(it, it.contains("추천값")) }
-        assertTrue(TargetCalorieTexts.NO_RECORDS_YET.contains("자동 조정"))
-        assertTrue(TargetCalorieTexts.RECALC_PENDING_BODY.contains("다음 자동 조정"))
-        assertTrue(TargetCalorieTexts.EDIT_HINT.contains("매주 자동 조정"))
+        // S15P31E101-702. "자동 조정"은 목표 카드의 다음 조정일 한 곳에만 쓴다
+        val withTerm = texts.filter { it.contains("자동 조정") }
+        assertEquals(listOf(TargetCalorieTexts.nextAdjustment(LocalDate.of(2026, 11, 10))), withTerm)
     }
 
     @Test
