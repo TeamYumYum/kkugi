@@ -60,7 +60,7 @@ import com.nyamnyam.designsystem.g.GTextField
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.gNum
 import com.nyamnyam.feature.meal.ui.MEAL_BODY_TOP
-import java.math.RoundingMode
+import com.nyamnyam.feature.meal.ui.mealdetail.formatGrams
 
 /** M3 사진 높이와 모서리. 모눈 테두리(`.hero`) 없이 사진만 폭을 채운다 */
 private val PhotoHeight = 160.dp
@@ -387,7 +387,7 @@ internal fun MacroBar(
     val kcal = grams.mapIndexed { index, g -> g.toFloat() * if (index == 2) KCAL_PER_GRAM_FAT else KCAL_PER_GRAM_CARB_PROTEIN }
     val sum = kcal.sum()
     val parts = macroParts()
-    val description = parts.indices.joinToString(", ") { "${parts[it].first} ${grams[it].setScale(0, RoundingMode.HALF_UP)}g" }
+    val description = parts.indices.joinToString(", ") { "${parts[it].first} ${formatGrams(grams[it])}g" }
     Row(
         modifier
             .height(MacroBarHeight)
@@ -405,7 +405,7 @@ internal fun MacroBar(
     }
 }
 
-/** 목록은 정수와 짧은 이름을, 입력 시트는 소수 한 자리와 전체 이름을 쓴다. */
+/** 목록은 짧은 이름을, 입력 시트는 전체 이름을 쓴다. 숫자는 어느 쪽이나 [formatGrams]로 소수 한 자리까지 쓴다. */
 @Composable
 internal fun MealMacroNumbers(
     nutrition: MealNutrition,
@@ -415,7 +415,7 @@ internal fun MealMacroNumbers(
     val parts = macroParts()
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         parts.forEachIndexed { index, (name, color) ->
-            val value = grams[index].setScale(if (detailed) 1 else 0, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+            val value = formatGrams(grams[index])
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(if (detailed) 6.dp else 5.dp).background(color, CircleShape))
                 val style = GTheme.typography.small.copy(fontSize = 11.sp)

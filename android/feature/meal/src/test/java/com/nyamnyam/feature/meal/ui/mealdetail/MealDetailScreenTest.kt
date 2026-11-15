@@ -4,7 +4,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -118,21 +117,21 @@ class MealDetailScreenTest {
         )
 
         composeRule.onNodeWithText("점심 · 10월 25일 오후 7:05").assertExists()
-        // 고칠 수 없다는 것은 설명 문장 없이 꺼진 고치기와 숨긴 휴지통으로 드러낸다
-        composeRule.onNodeWithText("고치기").assertIsNotEnabled().performClick()
+        // 고칠 수 없는 식사는 이유 없이 꺼 두지 않고 고치기와 휴지통을 모두 숨긴다(REQ-MEAL-09)
+        composeRule.onNodeWithText("고치기").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("삭제").assertDoesNotExist()
         composeRule.onNodeWithText("오늘 기록만", substring = true).assertDoesNotExist()
         assertEquals(emptyList<String>(), calls)
     }
 
     @Test
-    fun offlineHidesTrashAndDisablesEdit() {
+    fun offlineHidesTrashAndEdit() {
         setScreen(
             MealDetailUiState(today = today, detail = detail(), offline = true),
             MealDetailActions(onEdit = {}, onDelete = {}),
         )
 
-        composeRule.onNodeWithText("고치기").assertIsNotEnabled()
+        composeRule.onNodeWithText("고치기").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("삭제").assertDoesNotExist()
     }
 

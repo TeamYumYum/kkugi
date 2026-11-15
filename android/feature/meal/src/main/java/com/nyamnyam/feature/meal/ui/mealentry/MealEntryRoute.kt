@@ -161,7 +161,7 @@ private fun MealEntryContent(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val confirmState = rememberMealConfirmStateKeeper()
-    // 저장했으면 받은 뱃지를 이 화면 위에서 알리고, 다 닫으면(없으면 바로) 떠난다
+    // 저장했으면 받은 배지를 이 화면 위에서 알리고, 다 닫으면(없으면 바로) 떠난다
     uiState.savedMeal?.let { saved -> MealSavedBadges(saved, onFinished = onDone) }
     GTheme {
         if (uiState.isSearching) {

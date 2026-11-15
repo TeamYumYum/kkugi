@@ -101,7 +101,10 @@ class MealConfirmScreenTest {
         composeRule.onNodeWithText("단").assertExists()
         composeRule.onNodeWithText("지").assertExists()
         composeRule.onNodeWithText("59g").assertExists()
-        composeRule.onNodeWithContentDescription("탄수화물 59g, 단백질 5g, 지방 1g", useUnmergedTree = true).assertExists()
+        // 숫자는 식사 탭과 같이 소수 한 자리까지 쓴다(5.25 → 5.3)
+        composeRule.onNodeWithText("5.3g").assertExists()
+        composeRule.onNodeWithText("0.6g").assertExists()
+        composeRule.onNodeWithContentDescription("탄수화물 59g, 단백질 5.3g, 지방 0.6g", useUnmergedTree = true).assertExists()
         composeRule.onAllNodesWithTag(MEAL_MACRO_BAR_TAG, useUnmergedTree = true).assertCountEquals(1)
         composeRule.onNodeWithText("1인분", substring = true).assertDoesNotExist()
         // 음식 kcal은 숫자와 단위를 한 글자로 쓴다. 단위만 따로 남은 글자가 없다

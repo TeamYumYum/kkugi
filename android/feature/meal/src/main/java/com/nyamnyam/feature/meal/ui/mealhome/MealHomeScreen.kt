@@ -119,6 +119,7 @@ import com.nyamnyam.feature.meal.ui.mealdetail.formatKcal
 import com.nyamnyam.feature.meal.ui.mealdetail.mealName
 import com.nyamnyam.feature.meal.ui.mealdetail.mealTypeLabel
 import com.nyamnyam.feature.meal.ui.rememberDecodedMealPhoto
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -136,6 +137,9 @@ data class MealHomeActions(
     val onSearchFood: () -> Unit = {},
     val onOpenMeal: (Long) -> Unit = {},
 )
+
+/** 기록 방법 메뉴를 닫은 뒤 날짜 입력을 무시하는 시간(ms). 메뉴 항목을 연타한 남은 탭을 거른다 */
+internal const val DATE_INPUT_GUARD_MS = 600L
 
 /** 칼로리 막대(`.kb1`)의 테스트 태그. 진행률은 [ProgressBarRangeInfo]로 읽는다 */
 internal const val MEAL_KCAL_BAR_TAG = "mealKcalBar"
@@ -214,6 +218,14 @@ private fun ListContent(
         state.selectedDate != state.today ||
             if (expanded) month.currentPage != pagers.lastMonthPage else week.currentPage != pagers.lastWeekPage
     var menuOpen by rememberSaveable { mutableStateOf(false) }
+    // 메뉴를 닫은 직후에는 연타가 아래 날짜 띠로 새어 날짜가 바뀐다. 잠깐 날짜 입력을 무시한다
+    var dateInputBlocked by remember { mutableStateOf(false) }
+    LaunchedEffect(dateInputBlocked) {
+        if (dateInputBlocked) {
+            delay(DATE_INPUT_GUARD_MS)
+            dateInputBlocked = false
+        }
+    }
     var screenOrigin by remember { mutableStateOf(Offset.Zero) }
     var addBounds by remember { mutableStateOf<Rect?>(null) }
     // 기록 방법 메뉴는 이 상자에 붙은 팝업이다. 팝업은 이 상자의 왼쪽 위에서 시작하므로 + 단추 자리를 이 상자 기준으로 옮겨 쓴다
@@ -246,7 +258,7 @@ private fun ListContent(
                 pagers = pagers,
                 expanded = expanded,
                 onExpandedChange = { expanded = it },
-                onDateSelected = actions.onDateSelected,
+                onDateSelected = { if (!dateInputBlocked) actions.onDateSelected(it) },
             )
             if (day == null) {
                 GLoadingState(message = null)
@@ -257,7 +269,10 @@ private fun ListContent(
         }
         val anchor = addBounds
         if (menuOpen && state.isToday && anchor != null) {
-            AddMenuOverlay(anchor.translate(-screenOrigin), actions, onDismiss = { menuOpen = false })
+            AddMenuOverlay(anchor.translate(-screenOrigin), actions, onDismiss = {
+                menuOpen = false
+                dateInputBlocked = true
+            })
         }
     }
 }
@@ -294,7 +309,7 @@ private fun DayContent(
             }
             if (waiting != null && remaining != null) {
                 TimelineItem(label = mealTypeLabel(waiting.name), time = null) {
-                    WaitingRow(remaining, actions.onCapture)
+                    WaitingRow(actions.onCapture)
                 }
             }
         }
@@ -494,7 +509,7 @@ private fun AddMenu(
 }
 
 /**
- * `calCard`(안쪽 10·14·12). 오늘이면 남은 kcal과 `먹은 / 목표kcal`, 지난 날이면 먹은 kcal과 `/ 목표kcal`, 달성 딱지.
+ * `calCard`(안쪽 10·14·12). 오늘이면 남은 kcal만, 지난 날이면 먹은 kcal과 `/ 목표kcal`, 달성 딱지.
  * 목표가 없으면 먹은 kcal과 `kcal 먹음`을 쓰고 막대는 바탕만, 딱지는 숨긴다. 오늘 목표를 넘으면 넘은 양과 `kcal 초과`를 쓴다
  */
 @Composable
@@ -521,18 +536,8 @@ private fun CalorieCard(
             GText(big, Modifier.alignByBaseline(), style = t1(20), color = colors.text)
             GText(unit, Modifier.alignByBaseline(), style = t4().copy(fontSize = 12.sp).gNum(), color = colors.muted)
             Spacer(Modifier.weight(1f))
-            if (target != null) {
-                if (past) {
-                    GoalChip(eaten, target, Modifier.align(Alignment.CenterVertically))
-                } else {
-                    GText(
-                        "${formatKcal(eaten)} / ${formatKcal(target)}kcal",
-                        Modifier.alignByBaseline(),
-                        style = t4().gNum(),
-                        color = colors.muted,
-                    )
-                }
-            }
+            // 오늘은 남은 양을 카드 한 곳에만 쓴다. 먹은 양은 아래 구역 제목이, 목표는 지난 날 카드가 보인다
+            if (target != null && past) GoalChip(eaten, target, Modifier.align(Alignment.CenterVertically))
         }
         val ratio = if (target != null && target.signum() > 0) (eaten.toFloat() / target.toFloat()).coerceIn(0f, 1f) else 0f
         KcalBar(animatedFill(ratio))
@@ -562,7 +567,7 @@ private fun KcalBar(fill: Float) {
     }
 }
 
-/** `goalChip`: 목표의 ±10% 안이면 `check` + `목표 달성`(파랑), 넘으면 `N kcal 초과`(분홍), 모자라면 `N kcal 미달`(회색). 11.5px 600 */
+/** `goalChip`: 목표의 ±10% 안이면 `check` + `목표 달성`(파랑), 넘으면 `N kcal 초과`(분홍), 모자라면 `N kcal 미달`(회색), 먹은 기록이 없으면 `기록 없음`(회색). 11.5px 600 */
 @Composable
 private fun GoalChip(
     eaten: BigDecimal,
@@ -574,6 +579,7 @@ private fun GoalChip(
     val ok = left.abs() <= target.multiply(GOAL_RANGE)
     val (text, ink, background) =
         when {
+            eaten.signum() == 0 -> Triple("기록 없음", TEXT_SECOND, colors.line)
             ok -> Triple("목표 달성", colors.primaryInk, colors.primarySoft)
             left.signum() < 0 -> Triple("${formatKcal(left.negate())}kcal 초과", CHIP_OVER_INK, colors.pinkSoft)
             else -> Triple("${formatKcal(left)}kcal 미달", TEXT_SECOND, colors.line)
@@ -906,13 +912,11 @@ private fun MacroRatioBar(
 
 /**
  * 남은 끼니 줄(오늘만): 안쪽 7·12, 사이 8, 모서리 16, 안쪽 1.5 #D5DDE6 테두리, 투명 바탕.
- * 꾸기 `laptop` 28 + `610kcal`(#2E6DB4 600) ` 남았어요` … `chev` 13 #ADB5BD. 누르면 촬영으로 간다
+ * 꾸기 `laptop` 28 + `아직 기록 전이에요` … `chev` 13 #ADB5BD. 누르면 촬영으로 간다.
+ * 남은 kcal은 칼로리 카드가 이미 보이므로 여기서 되풀이하지 않는다
  */
 @Composable
-private fun WaitingRow(
-    remaining: BigDecimal,
-    onCapture: () -> Unit,
-) {
+private fun WaitingRow(onCapture: () -> Unit) {
     val colors = GTheme.colors
     val shape = RoundedCornerShape(16.dp)
     Row(
@@ -927,12 +931,7 @@ private fun WaitingRow(
     ) {
         GCharacter("laptop", Modifier.size(28.dp), contentDescription = null)
         Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(color = colors.primaryInk, fontWeight = FontWeight.SemiBold)) {
-                    append("${formatKcal(remaining)}kcal")
-                }
-                append(" 남았어요")
-            },
+            "아직 기록 전이에요",
             Modifier.weight(1f),
             style = t3(),
             color = TEXT_SECOND,
