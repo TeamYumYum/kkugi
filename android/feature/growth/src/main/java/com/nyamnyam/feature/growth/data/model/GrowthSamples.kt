@@ -14,7 +14,7 @@ object GrowthSamples {
     private val WEDNESDAY = LocalDate.of(2026, 10, 21)
     private val THURSDAY = LocalDate.of(2026, 10, 22)
 
-    /** Flyway 시드(`R__growth_badge_seed.sql`)와 같은 식단 마일스톤 뱃지 4종. 받은 날짜만 예시마다 다르다. */
+    /** Flyway 시드(`R__growth_badge_seed.sql`)와 같은 식단 마일스톤 배지 4종. 받은 날짜만 예시마다 다르다. */
     private val DIET_MILESTONES = listOf(3, 7, 30, 100)
 
     private fun badges(earnedOn: Map<Int, LocalDate> = emptyMap()): List<GrowthBadge> =

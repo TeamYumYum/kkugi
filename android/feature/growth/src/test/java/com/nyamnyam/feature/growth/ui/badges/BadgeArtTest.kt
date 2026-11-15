@@ -8,14 +8,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 뱃지 그림 대응표(S15P31E101-636).
+ * 배지 그림 대응표(S15P31E101-636).
  *
- * 그림이 뱃지마다 다른지, 없는 code가 묶음 기본으로 떨어지는지를 값으로 고정한다.
+ * 그림이 배지마다 다른지, 없는 code가 묶음 기본으로 떨어지는지를 값으로 고정한다.
  * 실제로 그려지는 모습은 에뮬레이터로 확인한다.
  */
 class BadgeArtTest {
     @Test
-    fun `서버가_주는_모든_뱃지에_그림이_있다`() {
+    fun `서버가_주는_모든_배지에_그림이_있다`() {
         listOf(
             "DIET_FIRST_RECORD",
             "WORKOUT_FIRST_RECORD",
@@ -39,7 +39,7 @@ class BadgeArtTest {
     }
 
     @Test
-    fun `같은_묶음_안에서도_뱃지마다_그림이_다르다`() {
+    fun `같은_묶음_안에서도_배지마다_그림이_다르다`() {
         val dietStreak =
             listOf("DIET_STREAK_3_DAYS", "DIET_STREAK_7_DAYS", "DIET_STREAK_30_DAYS", "DIET_STREAK_100_DAYS")
                 .map { GBadgeAssets.art.getValue(it) }
@@ -47,7 +47,7 @@ class BadgeArtTest {
     }
 
     @Test
-    fun `같은_그림을_두_뱃지가_쓰지_않는다`() {
+    fun `같은_그림을_두_배지가_쓰지_않는다`() {
         val art = GBadgeAssets.art.values
         assertEquals(art.size, art.toSet().size)
     }
@@ -68,15 +68,15 @@ class BadgeArtTest {
     @Test
     fun `잠금_그림은_따로_있다`() {
         assertTrue(GBadgeAssets.locked != 0)
-        assertTrue("잠금 그림이 뱃지 그림과 겹친다", GBadgeAssets.locked !in GBadgeAssets.art.values)
+        assertTrue("잠금 그림이 배지 그림과 겹친다", GBadgeAssets.locked !in GBadgeAssets.art.values)
     }
 
     @Test
     fun `그림이_없는_code도_묶음_기본_메달을_고른다`() {
         val unknown =
             BadgeItem(
-                code = "서버가_나중에_더한_뱃지",
-                name = "새 뱃지",
+                code = "서버가_나중에_더한_배지",
+                name = "새 배지",
                 earnedOn = java.time.LocalDate.of(2026, 11, 11),
                 remaining = null,
                 top = false,

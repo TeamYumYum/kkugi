@@ -41,7 +41,10 @@ class GrowthHomeViewModel
         private var loadJob: Job? = null
         private var entranceDecided = false
 
-        /** 이번 실행에서 본 것으로 적은 뱃지 종류. 시트를 닫을 때 다음 뱃지를 고르는 데 쓴다. 아직 정하지 않았으면 null이다 */
+        /** 배지 알림을 눌러 들어왔으면 true다. 이때는 주간 운동 축하를 미룬다 */
+        private var fromBadgeNotice = false
+
+        /** 이번 실행에서 본 것으로 적은 배지 종류. 시트를 닫을 때 다음 배지를 고르는 데 쓴다. 아직 정하지 않았으면 null이다 */
         private var shownBadgeCodes: Set<String>? = null
 
         init {
@@ -50,6 +53,14 @@ class GrowthHomeViewModel
 
         fun onRefresh() {
             load()
+        }
+
+        /**
+         * 배지 알림을 눌러 성장 탭에 들어왔을 때, 들어올 때의 연출을 정하기 전에 부른다.
+         * 알림이 가리키는 배지보다 다른 축하가 먼저 뜨지 않게, 주간 운동 축하를 이번 입장에서는 미룬다(S15P31E101-704).
+         */
+        fun onEnteredFromBadgeNotice() {
+            fromBadgeNotice = true
         }
 
         /** 꾸기가 오늘 블럭에 도착했거나, 걷는 도중 화면을 떠났을 때 부른다. */
@@ -71,8 +82,8 @@ class GrowthHomeViewModel
         }
 
         /**
-         * 뱃지 획득 시트를 닫았을 때 부른다. 아직 띄우지 않은 뱃지가 남아 있으면 바로 다음 것을 띄운다(설계 결정 4).
-         * 이번에 띄운 뱃지는 띄울 때 이미 기억했으므로 여기서 다시 적지 않는다.
+         * 배지 획득 시트를 닫았을 때 부른다. 아직 띄우지 않은 배지가 남아 있으면 바로 다음 것을 띄운다(설계 결정 4).
+         * 이번에 띄운 배지는 띄울 때 이미 기억했으므로 여기서 다시 적지 않는다.
          */
         fun onEarnedBadgeDismissed() {
             viewModelScope.launch {
@@ -86,7 +97,7 @@ class GrowthHomeViewModel
             }
         }
 
-        /** 모음으로 이동할 때는 다음 뱃지를 띄우거나 본 것으로 적지 않는다. */
+        /** 모음으로 이동할 때는 다음 배지를 띄우거나 본 것으로 적지 않는다. */
         fun onBadgeCollectionOpened() {
             _uiState.update { it.copy(earnedBadge = null) }
         }
@@ -120,17 +131,20 @@ class GrowthHomeViewModel
                     null
                 }
             val memory = stored ?: EntranceMemory(lastSeenOn = null, celebratedWeek = null)
-            // 읽지 못했으면 뱃지를 띄우지도, 본 것으로 적지도 않는다. 읽지 못한 것을 "처음 실행"으로 보면
-            // 아직 안 보여 준 뱃지를 본 것으로 적어 버린다(설계 결정 3·6)
+            // 읽지 못했으면 배지를 띄우지도, 본 것으로 적지도 않는다. 읽지 못한 것을 "처음 실행"으로 보면
+            // 아직 안 보여 준 배지를 본 것으로 적어 버린다(설계 결정 3·6)
             if (stored != null) announceBadge(content.badges, stored.shownBadgeCodes)
             val entrance = entranceOf(content, memory)
-            _uiState.update { it.copy(walkFrom = entrance.walkFrom, celebrating = entrance.celebrate, news = entrance.news) }
+            // 배지 알림을 눌러 들어온 입장에서는 주간 운동 축하를 미룬다. 알림이 가리키는 배지를 이미 본 경우에도
+            // 다른 축하가 먼저 뜨지 않게 하려는 것이다. 축하를 봤다고 적지 않으므로 다음 입장에서 한 번 뜬다(S15P31E101-704)
+            val celebrate = entrance.celebrate && !fromBadgeNotice
+            _uiState.update { it.copy(walkFrom = entrance.walkFrom, celebrating = celebrate, news = entrance.news) }
             val today = content.path.last().date
             val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             try {
                 repository.rememberEntrance(
                     seenOn = today,
-                    celebratedWeek = monday.takeIf { entrance.celebrate },
+                    celebratedWeek = monday.takeIf { celebrate },
                     dietDays = content.dietStreakDays,
                     dietLongestDays = content.dietLongestDays,
                     workoutWeeks = content.workoutStreakWeeks,
@@ -144,7 +158,7 @@ class GrowthHomeViewModel
         }
 
         /**
-         * 아직 띄우지 않은 뱃지를 하나 띄우고 그 하나만 기억한다. 띄우는 순간 적으므로 도중에 탭을 떠나도
+         * 아직 띄우지 않은 배지를 하나 띄우고 그 하나만 기억한다. 띄우는 순간 적으므로 도중에 탭을 떠나도
          * 다시 띄우지 않고, 아직 안 띄운 나머지는 그대로 남는다(설계 결정 5).
          */
         private suspend fun announceBadge(
@@ -160,7 +174,7 @@ class GrowthHomeViewModel
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // 같은 뱃지를 다음에 한 번 더 띄울 뿐이라 화면에는 알리지 않는다
+                // 같은 배지를 다음에 한 번 더 띄울 뿐이라 화면에는 알리지 않는다
             }
         }
     }

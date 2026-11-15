@@ -16,7 +16,7 @@ import java.time.temporal.TemporalAdjusters
  * @property walkFrom 꾸기가 걷기 시작할 블럭 위치. 걷는 중이 아니면 null이다(플랜 S15P31E101-253 설계 결정 15)
  * @property celebrating 주간 운동 축하 컷신을 띄울 차례인지. 걷기가 끝난 뒤([walkFrom]이 null일 때) 보여 준다(설계 결정 16)
  * @property news 스트릭 카드 아래에 띄울 새 소식. null이면 그 자리가 아예 없다(플랜 S15P31E101-260 설계 결정 4·6)
- * @property earnedBadge 획득 시트로 띄울 뱃지. null이면 시트를 그리지 않는다. 받은 뒤 처음 성장 탭을 열 때
+ * @property earnedBadge 획득 시트로 띄울 배지. null이면 시트를 그리지 않는다. 받은 뒤 처음 성장 탭을 열 때
  * 한 번만 뜨고, 여럿이면 받은 순서대로 하나씩 뜬다(REQ-GROWTH-08, S15P31E101-301 설계 결정 4·5)
  */
 data class GrowthHomeUiState(
@@ -37,7 +37,7 @@ data class GrowthHomeUiState(
  * @property workoutAchievedThisWeek 이번 주 운동 목표를 이미 채웠는지. 채운 즉시 [workoutStreakWeeks]에 이번 주가 들어 있다(REQ-GROWTH-13)
  * @property dietLongestDays 식단 최고 기록 일수. 화면에 숫자로 쓰지 않는다. 새 소식 판단에만 쓴다(Q-GROWTH-05, 플랜 S15P31E101-260 설계 결정 5)
  * @property workoutLongestWeeks 운동 최고 주수다. 화면에는 숫자로 쓰지 않고 소식 판단에만 쓴다(Q-GROWTH-05).
- * @property badges 서버가 준 뱃지 칸. 서버가 뱃지를 주지 않으면 빈 목록이고, 그때는 뱃지 줄을 그리지 않는다(S15P31E101-300 설계 결정 4)
+ * @property badges 서버가 준 배지 칸. 서버가 배지를 주지 않으면 빈 목록이고, 그때는 배지 줄을 그리지 않는다(S15P31E101-300 설계 결정 4)
  */
 data class GrowthHomeContent(
     val dietStreakDays: Int,

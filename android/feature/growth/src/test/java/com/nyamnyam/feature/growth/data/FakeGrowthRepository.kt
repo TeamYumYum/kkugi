@@ -26,7 +26,7 @@ class FakeGrowthRepository(
     var rememberCount = 0
         private set
 
-    /** [rememberShownBadges]로 적은 뱃지 종류. 부른 순서대로 쌓인다 */
+    /** [rememberShownBadges]로 적은 배지 종류. 부른 순서대로 쌓인다 */
     val rememberedBadgeCodes = mutableListOf<Set<String>>()
 
     override suspend fun loadSummary(): GrowthSummary {

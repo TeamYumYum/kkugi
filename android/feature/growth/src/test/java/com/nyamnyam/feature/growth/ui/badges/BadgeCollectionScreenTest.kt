@@ -13,13 +13,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** 플랜 S15P31E101-260 T24. 뱃지 모음 화면을 Robolectric으로 그려 받은 뱃지와 잠긴 뱃지를 확인한다(설계 결정 8). */
+/** 플랜 S15P31E101-260 T24. 배지 모음 화면을 Robolectric으로 그려 받은 배지와 잠긴 배지를 확인한다(설계 결정 8). */
 @RunWith(RobolectricTestRunner::class)
 class BadgeCollectionScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    // T24. 서버가 준 칸이 모두 있고, 받은 뱃지와 잠긴 뱃지가 다르게 읽힌다
+    // T24. 서버가 준 칸이 모두 있고, 받은 배지와 잠긴 배지가 다르게 읽힌다
     @Test
     fun showsEarnedAndLockedBadges() {
         val badges = GrowthSamples.ongoing.toBadges()
@@ -36,8 +36,8 @@ class BadgeCollectionScreenTest {
         badges.forEach { badge ->
             composeRule.onAllNodesWithContentDescription(BadgeTexts.description(badge, withDate = true)).assertCountEquals(1)
         }
-        composeRule.onAllNodesWithText("뱃지 2개 받았어요").assertCountEquals(1)
-        // 최고 기록 숫자는 뱃지 모음에도 두지 않는다(Q-GROWTH-05)
+        composeRule.onAllNodesWithText("배지 2개 받았어요").assertCountEquals(1)
+        // 최고 기록 숫자는 배지 모음에도 두지 않는다(Q-GROWTH-05)
         composeRule.onAllNodesWithText("최고 기록", substring = true).assertCountEquals(0)
     }
 

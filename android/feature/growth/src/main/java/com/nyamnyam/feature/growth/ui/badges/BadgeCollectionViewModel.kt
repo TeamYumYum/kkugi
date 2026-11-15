@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * 기존 성장 조회를 그대로 쓴다. 뱃지는 서버에 따로 저장하지 않고 최고 기록으로 정한다(플랜 S15P31E101-260 설계 결정 7).
+ * 기존 성장 조회를 그대로 쓴다. 배지는 서버에 따로 저장하지 않고 최고 기록으로 정한다(플랜 S15P31E101-260 설계 결정 7).
  * 다시 불러오다 실패하면 마지막으로 성공한 결과를 화면에 유지한다. 스트릭 상세와 같은 방식이다.
  * 의존성은 Repository 인터페이스만 생성자로 받는다(규칙 viewmodel-repository-only).
  */

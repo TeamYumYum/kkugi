@@ -115,12 +115,12 @@ class StreakDetailUiStateTest {
     }
 
     @Test
-    fun t6MonthRangeIsTwelveMonthsAroundCurrentMonth() {
-        // 서버 기간(최근 30일)과 관계없이 앞뒤 12개월을 넘겨 볼 수 있다(S15P31E101-686)
+    fun t6MonthRangeIsTwelveMonthsBackAndStopsAtCurrentMonth() {
+        // 서버 기간(최근 30일)과 관계없이 12개월 전까지 볼 수 있고, 미래 달은 막는다(S15P31E101-686·704)
         val content = summary.toDetailContent()
         assertEquals(YearMonth.of(2025, 11), content.firstMonth)
         assertEquals(month, content.currentMonth)
-        assertEquals(YearMonth.of(2027, 11), content.lastMonth)
+        assertEquals(month, content.lastMonth)
     }
 
     @Test

@@ -41,11 +41,21 @@ class GBadgeCollectionScreenTest {
         // 앱바 제목에는 heading을 두지 않는다. GAppBar에 걸면 뒤로가기 버튼이 한 노드로 합쳐진다
         composeRule.onNodeWithText(BadgeTexts.COLLECTION_TITLE).assertIsDisplayed()
         composeRule
-            .onNodeWithText("뱃지는 이렇게 받아요")
+            .onNodeWithText("배지는 이렇게 받아요")
             .performScrollTo()
             .assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
         composeRule.onNodeWithText(BadgeTexts.COLLECTION_HINT).performScrollTo().assertIsDisplayed()
+    }
+
+    // S15P31E101-704. 배지 그림이 무슨 뜻인지 모를 수 있으므로 서버가 준 받는 방법 설명을 칸 아래에 보여 준다
+    @Test
+    fun badgeCellShowsServerDescription() {
+        val badge = GrowthSamples.ongoing.toBadges().first { it.description.isNotBlank() }
+        composeRule.setContent {
+            GTheme { GBadgeCollectionScreen(BadgeCollectionUiState(false, listOf(badge)), {}, {}) }
+        }
+        composeRule.onNodeWithText(badge.description, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -133,14 +143,14 @@ class GBadgeCollectionScreenTest {
         }
         composeRule.onNodeWithText(BadgeTexts.COLLECTION_EMPTY).assertIsDisplayed()
         composeRule.runOnIdle { state = BadgeCollectionUiState(isLoading = false, hasError = true) }
-        composeRule.onNodeWithText("뱃지를 불러오지 못했어요.").assertIsDisplayed()
+        composeRule.onNodeWithText("배지를 불러오지 못했어요.").assertIsDisplayed()
         composeRule.onNodeWithText("다시 시도").performClick()
         assertEquals(1, refreshed)
     }
 
-    /** 서버에 PR 뱃지 정의가 남아 있어도 화면에서 걷어낸다(S15P31E101-635) */
+    /** 서버에 PR 배지 정의가 남아 있어도 화면에서 걷어낸다(S15P31E101-635) */
     @Test
-    fun `PR_뱃지를_보여_주지_않는다`() {
+    fun `PR_배지를_보여_주지_않는다`() {
         showBadges(streaks + prs)
         composeRule.onNodeWithText("개인 최고 기록").assertDoesNotExist()
         prs.forEach {
@@ -149,20 +159,20 @@ class GBadgeCollectionScreenTest {
     }
 
     @Test
-    fun `PR_뱃지는_받은_개수에도_들어가지_않는다`() {
+    fun `PR_배지는_받은_개수에도_들어가지_않는다`() {
         // prs는 toItems가 이미 걸러 낸 뒤라 비어 있다. 받은 것이 없으면 제목이 개수를 말하지 않는다
         showBadges(streaks)
-        composeRule.onNodeWithText("뱃지").assertIsDisplayed()
+        composeRule.onNodeWithText("배지").assertIsDisplayed()
     }
 
     @Test
-    fun `첫_기록_뱃지가_스트릭_칸에_섞이지_않는다`() {
+    fun `첫_기록_배지가_스트릭_칸에_섞이지_않는다`() {
         val first = GrowthBadge("FIRST", "첫 운동", "조건", "WORKOUT", "FIRST_RECORD", 1, LocalDate.of(2026, 11, 10))
         showBadges(listOf(first).toItems(0, 0) + streaks)
         composeRule.onNodeWithText("첫 기록").assertIsDisplayed()
         composeRule.onNode(hasText("0 / 4") and hasAnySibling(hasText("운동 스트릭"))).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("첫 운동 뱃지, 11월 10일에 받았어요").assertExists()
-        composeRule.onNodeWithText("뱃지 1개 받았어요").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("첫 운동 배지, 11월 10일에 받았어요").assertExists()
+        composeRule.onNodeWithText("배지 1개 받았어요").assertIsDisplayed()
     }
 
     private val streaks =
@@ -197,7 +207,7 @@ class GBadgeCollectionScreenTest {
             }
         assertEquals(positions.sorted(), positions)
         titles.forEach { composeRule.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
-        composeRule.onNodeWithText("기록 뱃지").assertDoesNotExist()
+        composeRule.onNodeWithText("기록 배지").assertDoesNotExist()
         collectionBadges.forEach {
             composeRule.onNodeWithContentDescription(BadgeTexts.description(it, true)).assertExists()
         }
@@ -210,7 +220,7 @@ class GBadgeCollectionScreenTest {
             .forEach { (title, count) ->
                 composeRule.onNode(hasText(count) and hasAnySibling(hasText(title))).performScrollTo().assertIsDisplayed()
             }
-        composeRule.onNodeWithText("뱃지 7개 받았어요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("배지 7개 받았어요").performScrollTo().assertIsDisplayed()
     }
 
     @Test

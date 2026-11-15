@@ -23,15 +23,21 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHostState
@@ -63,6 +69,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -99,10 +106,10 @@ import java.time.ZoneId
  * 스크롤되고 길의 높이는 그대로다. 카드를 펼친 동안은 레일이 비켜 숨고, 카드 바깥 누르기·접기 단추·뒤로 가기로 접는다.
  * 카드가 홈을 보는 중에 새로 나타나면(보이지 않음 → 보임) [LAST_MEAL_AUTO_OPEN_MS] 동안 펼쳤다가 접는다.
  *
- * @param onOpenWeeklyReport 레일의 "리포트". 최신 리포트의 주 시작일을 넘긴다. 리포트가 없으면 단추가 비활성이다
+ * @param onOpenWeeklyReport 레일의 "리포트". 최신 리포트의 주 시작일을 넘긴다. 리포트가 없으면 단추를 보이지 않는다
  * @param onOpenNotifications 상단 줄 종 아이콘. 알림함(H4)을 연다(S15P31E101-615)
  * @param onOpenMy 상단 줄 꾸기 그림 단추. 마이를 연다(S15P31E101-654)
- * @param onOpenChat 레일의 "대화"
+ * @param onOpenChat 레일의 "꾸기에게 묻기"
  * @param onLastMeal 카드의 "이대로 기록". 보던 장의 음식을 모두 넘긴다
  * @param onLastMealRefresh 카드의 "다시 추천"
  * @param onLastMealPageSelected 카드의 장 넘김. 넘길 장의 순서(0부터)를 넘긴다
@@ -311,8 +318,12 @@ private fun GHomeTop(
     onOpenMy: () -> Unit,
     onOpenDevMenu: (() -> Unit)?,
 ) {
+    // 정원은 상태 표시줄 뒤까지 그리므로 위쪽 줄만 상태 표시줄 아래로 내린다(성장 탭과 같은 방식, S15P31E101-704)
     Column(
-        Modifier.fillMaxWidth().padding(start = SIDE, end = SIDE, top = GTheme.spacing.small),
+        Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+            .padding(start = SIDE, end = SIDE, top = GTheme.spacing.small),
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.small),
     ) {
         Row(
@@ -475,15 +486,18 @@ private fun GHomeRail(
             dark = dark,
             onClick = onOpenChat,
         )
-        GHomeRailButton(
-            icon = "chart",
-            label = HomeTexts.RAIL_REPORT,
-            description = HomeTexts.reportRailDescription(reportWeek != null, reportUnread),
-            dot = reportUnread && reportWeek != null,
-            enabled = !away && reportWeek != null,
-            dark = dark,
-            onClick = { reportWeek?.let(onOpenWeeklyReport) },
-        )
+        // 리포트가 없으면 흐린 채 눌러도 반응이 없는 단추가 되므로 단추를 숨긴다(S15P31E101-704)
+        if (reportWeek != null) {
+            GHomeRailButton(
+                icon = "chart",
+                label = HomeTexts.RAIL_REPORT,
+                description = HomeTexts.reportRailDescription(reportUnread),
+                dot = reportUnread,
+                enabled = !away,
+                dark = dark,
+                onClick = { onOpenWeeklyReport(reportWeek) },
+            )
+        }
     }
 }
 
@@ -509,12 +523,16 @@ private fun GHomeRailButton(
         verticalArrangement = Arrangement.spacedBy(CAP_GAP),
     ) {
         GHomeRound(icon = icon, dot = dot)
+        // 칸 폭(약 56dp)에는 "꾸기에게 묻기"가 한 줄로 들어가지 않는다. 띄어쓰기에서 두 줄로 나뉘도록 줄 수를 2로 둔다(S15P31E101-704)
         GText(
             label,
-            Modifier.background(capBackground, CircleShape).padding(horizontal = 6.dp, vertical = 1.dp),
+            Modifier
+                .background(capBackground, RoundedCornerShape(CAP_RADIUS))
+                .padding(horizontal = 3.dp, vertical = 1.dp),
             style = GTheme.typography.tabLabel.copy(fontWeight = FontWeight.ExtraBold),
             color = capText,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
         )
     }
 }
@@ -640,6 +658,7 @@ private val RAIL_GAP = 7.dp
 private val RAIL_TOP_GAP = 8.dp
 private val RAIL_AWAY = 25.dp
 private val CAP_GAP = 3.dp
+private val CAP_RADIUS = 9.dp
 private val CARD_TOP_GAP = 6.dp
 private val CARD_RAIL_GAP = 7.dp
 private val DOT = 6.dp

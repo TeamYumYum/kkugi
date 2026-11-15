@@ -251,12 +251,12 @@ class GHomeScreenTest {
         compose.onNodeWithContentDescription(HomeTexts.RAIL_CHAT_DESCRIPTION).performClick()
         assertEquals(1, chats)
         compose.onNodeWithText(HomeTexts.RAIL_CHAT).assertExists()
-        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(false, false)).assertIsNotEnabled().performClick()
+        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(false)).assertDoesNotExist()
         assertTrue(opened.isEmpty())
 
         uiState = state.copy(latestReportWeek = week)
         compose.waitForIdle()
-        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(true, false)).assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(false)).assertIsEnabled().performClick()
         assertEquals(listOf(week), opened)
     }
 
@@ -267,16 +267,16 @@ class GHomeScreenTest {
         val badge = notification(1, "2026-11-12T12:00:00+09:00", type = HomeNotification.TYPE_BADGE)
         var uiState by mutableStateOf(state.copy(latestReportWeek = week, notifications = listOf(badge)))
         compose.setContent { GTheme { GHomeScreen(uiState, HomeActions(), clock = clock) } }
-        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(true, false)).assertExists()
+        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(false)).assertExists()
 
         val report = notification(2, "2026-11-10T09:00:00+09:00", type = HomeNotification.TYPE_WEEKLY_REPORT)
         uiState = uiState.copy(notifications = listOf(badge, report))
         compose.waitForIdle()
-        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(true, true)).assertExists()
+        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(true)).assertExists()
 
         uiState = uiState.copy(notifications = listOf(badge, report.copy(read = true)))
         compose.waitForIdle()
-        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(true, false)).assertExists()
+        compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(false)).assertExists()
     }
 
     @Test

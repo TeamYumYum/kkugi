@@ -117,7 +117,7 @@ class DefaultGrowthRepository internal constructor(
             emptySet()
         }
 
-    /** 보여 준 뱃지는 식사·운동 화면과 함께 쓰는 :core 기록에서 읽는다(S15P31E101-675) */
+    /** 보여 준 배지는 식사·운동 화면과 함께 쓰는 :core 기록에서 읽는다(S15P31E101-675) */
     override suspend fun entranceMemory(): EntranceMemory =
         entranceStore.read(currentMember.currentMemberId()).copy(shownBadgeCodes = shownBadges.read())
 
@@ -213,7 +213,7 @@ private fun String.toLocalDate(): LocalDate =
     }
 
 /**
- * 뱃지를 받은 시각(`format: date-time`)을 받은 날로 바꾼다. 서버는 한국 시간 보정(+09:00)을 붙여 주지만,
+ * 배지를 받은 시각(`format: date-time`)을 받은 날로 바꾼다. 서버는 한국 시간 보정(+09:00)을 붙여 주지만,
  * 다른 보정이 와도 같은 순간의 한국 날짜가 되도록 [KOREA]로 옮긴 뒤 날짜만 뗀다(REQ-NF-06).
  */
 private fun String.toKoreaDate(): LocalDate =

@@ -532,9 +532,9 @@ class GGrowthHomeScreenTest {
     @Test
     fun badgeRowShowsMedalsNotBanner() {
         show()
-        // 성장 탭 첫 화면은 개수만 쓴다. 뱃지 모음의 "뱃지 N개 받았어요"는 그대로다
-        composeRule.onNode(hasText("뱃지 2개") and isHeading()).performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithText("뱃지 2개 받았어요").assertCountEquals(0)
+        // 성장 탭 첫 화면은 개수만 쓴다. 배지 모음의 "배지 N개 받았어요"는 그대로다
+        composeRule.onNode(hasText("배지 2개") and isHeading()).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("배지 2개 받았어요").assertCountEquals(0)
         composeRule.onNodeWithText(BadgeTexts.SECTION_LINK).assertIsDisplayed()
         composeRule.onAllNodesWithText(BadgeTexts.COLLECTION_TITLE).assertCountEquals(0)
         badges.filter { it.earned }.forEach { badge ->
@@ -545,7 +545,7 @@ class GGrowthHomeScreenTest {
 
     @Test
     fun badgeRowShowsOnlyEarned() {
-        // 성장 탭에는 받은 뱃지만 둔다. 못 받은 뱃지는 전체 보기에서 본다(S15P31E101-675)
+        // 성장 탭에는 받은 배지만 둔다. 못 받은 배지는 전체 보기에서 본다(S15P31E101-675)
         show()
         // 메달 아래에는 이름만 둔다. "받았어요" 같은 상태 줄은 없다
         composeRule.onAllNodesWithText("받았어요").assertCountEquals(0)
@@ -663,7 +663,7 @@ class GGrowthHomeScreenTest {
         assertTrue("위쪽 카드가 시트 맨 위에 있지 않다", card.top >= scene.bottom - 18.dp && card.bottom <= chip.top)
     }
 
-    // 리뷰 F1. 서버가 주는 뱃지는 여덟 개다. 한 줄에 다 놓으면 칸이 40dp가 되므로 네 개씩 끊는다
+    // 리뷰 F1. 서버가 주는 배지는 여덟 개다. 한 줄에 다 놓으면 칸이 40dp가 되므로 네 개씩 끊는다
     @Test
     fun eightBadgesShowOnlyEarnedNames() {
         val eight =

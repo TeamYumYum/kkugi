@@ -14,8 +14,8 @@ import java.time.LocalDate
  * @property lastSeenDietLongestDays 마지막으로 본 식단 최고 기록 일수. 지금 값이 이보다 크면 "새 최고 기록" 소식을 띄운다
  * @property lastSeenWorkoutWeeks 마지막으로 본 운동 스트릭 주수다. 저장한 적이 없으면 null이다.
  * @property lastSeenWorkoutLongestWeeks 마지막으로 본 운동 최고 주수다. 소식 판단에만 쓴다.
- * @property shownBadgeCodes 획득 시트로 이미 띄워 준 뱃지 종류. 저장한 적이 없으면 null이고, 그때는 지금 받은 뱃지를
- * 모두 본 것으로 적고 띄우지 않는다. 기능을 켠 날 과거 뱃지를 몰아 띄우지 않기 위해서다(S15P31E101-301 설계 결정 3)
+ * @property shownBadgeCodes 획득 시트로 이미 띄워 준 배지 종류. 저장한 적이 없으면 null이고, 그때는 지금 받은 배지를
+ * 모두 본 것으로 적고 띄우지 않는다. 기능을 켠 날 과거 배지를 몰아 띄우지 않기 위해서다(S15P31E101-301 설계 결정 3)
  */
 data class EntranceMemory(
     val lastSeenOn: LocalDate?,

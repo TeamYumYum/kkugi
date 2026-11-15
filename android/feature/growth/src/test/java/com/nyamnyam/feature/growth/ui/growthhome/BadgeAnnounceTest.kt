@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 
-/** 플랜 S15P31E101-301 T1~T5. 받은 뱃지 가운데 무엇을 띄우고 무엇을 본 것으로 적을지 정하는 규칙(설계 결정 3~5). */
+/** 플랜 S15P31E101-301 T1~T5. 받은 배지 가운데 무엇을 띄우고 무엇을 본 것으로 적을지 정하는 규칙(설계 결정 3~5). */
 class BadgeAnnounceTest {
     // T1. 아직 띄우지 않은 것 가운데 먼저 받은 쪽을 띄운다
     @Test
@@ -17,7 +17,7 @@ class BadgeAnnounceTest {
         assertEquals(setOf("DIET_3"), announcement.toRemember)
     }
 
-    // T2. 이미 띄운 뱃지는 다시 띄우지 않는다
+    // T2. 이미 띄운 배지는 다시 띄우지 않는다
     @Test
     fun seenBadgeIsNotAnnounced() {
         val badges = listOf(badge("DIET_3", earnedOn = d(19)), badge("DIET_7", earnedOn = d(21)))
@@ -28,7 +28,7 @@ class BadgeAnnounceTest {
         assertEquals(emptySet<String>(), announcement.toRemember)
     }
 
-    // T3. 받지 못한 뱃지는 후보가 아니다. 화면이 스트릭으로 받았다고 추정하지 않는다(ADR-0016)
+    // T3. 받지 못한 배지는 후보가 아니다. 화면이 스트릭으로 받았다고 추정하지 않는다(ADR-0016)
     @Test
     fun unearnedBadgeIsNeverAnnounced() {
         val announcement = announceOf(listOf(badge("DIET_30", earnedOn = null)), shown = emptySet())

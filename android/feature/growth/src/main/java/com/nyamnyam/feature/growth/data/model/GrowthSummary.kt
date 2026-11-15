@@ -11,7 +11,7 @@ import java.time.LocalDate
  * @property started 꾸기를 받았는지. 온보딩 전 회원은 false이고 두 스트릭이 0이다
  * @property startedOn 성장 시작일(한국 시간). 꾸기를 받기 전이면 null이다. 블럭 길이 이 날보다 앞으로 가지 않는다(플랜 S15P31E101-253 설계 결정 8)
  * @property today 한국 시간 기준 오늘(REQ-NF-06). 서버가 아니라 Repository가 기기 시계로 정한다. 블럭 길과 "오늘" 표시에 쓴다
- * @property badges 서버가 저장해 둔 뱃지 전부. 받지 못한 뱃지도 들어 있고 [GrowthBadge.earnedOn]이 null이다(REQ-GROWTH-08)
+ * @property badges 서버가 저장해 둔 배지 전부. 받지 못한 배지도 들어 있고 [GrowthBadge.earnedOn]이 null이다(REQ-GROWTH-08)
  * @property path 날짜별 식단 판정. 블럭 길의 종류를 이 값으로만 정한다(S15P31E101-300 설계 결정 3)
  * @property workoutDates 운동을 기록한 날(한국 시간). 블럭 윗면에 덤벨을 넣는다(S15P31E101-404 설계 결정 4).
  * 운동 기록 조회가 실패하면 비어 있다. 비었다는 것이 "운동하지 않았다"를 뜻하지는 않는다
@@ -31,15 +31,15 @@ data class GrowthSummary(
 )
 
 /**
- * 서버가 저장해 둔 뱃지 하나(REQ-GROWTH-08). 받았는지와 받은 날짜를 서버가 정하므로 화면이 최고 기록으로 추정하지 않는다.
- * 뱃지 종류는 서버가 늘릴 수 있으므로 화면은 [code]를 알지 못해도 [name]과 [earnedOn]만으로 그린다.
+ * 서버가 저장해 둔 배지 하나(REQ-GROWTH-08). 받았는지와 받은 날짜를 서버가 정하므로 화면이 최고 기록으로 추정하지 않는다.
+ * 배지 종류는 서버가 늘릴 수 있으므로 화면은 [code]를 알지 못해도 [name]과 [earnedOn]만으로 그린다.
  *
- * @property code 종류 식별자. 표시명과 독립이다. 같은 뱃지를 다시 받지 않도록 서버가 이 값으로 가른다
+ * @property code 종류 식별자. 표시명과 독립이다. 같은 배지를 다시 받지 않도록 서버가 이 값으로 가른다
  * @property name 표시명. 예: "식단 7일"
  * @property description 받는 방법 설명
  * @property category 묶음. 식단은 `DIET`이고 운동은 `WORKOUT`이다
- * @property conditionKind 조건 종류. 식단 연속일 뱃지는 `STREAK_DAYS`다
- * @property threshold 조건 값. 식단 연속일 뱃지는 마일스톤 일수다
+ * @property conditionKind 조건 종류. 식단 연속일 배지는 `STREAK_DAYS`다
+ * @property threshold 조건 값. 식단 연속일 배지는 마일스톤 일수다
  * @property earnedOn 받은 날(한국 시간). 아직 받지 못했으면 null이다
  */
 data class GrowthBadge(
@@ -51,7 +51,7 @@ data class GrowthBadge(
     val threshold: Int,
     val earnedOn: LocalDate?,
 ) {
-    /** 연속 일수로 받는 식단 뱃지인지. 아직 못 받았을 때 "며칠 남았어요"를 셀 수 있는 종류다 */
+    /** 연속 일수로 받는 식단 배지인지. 아직 못 받았을 때 "며칠 남았어요"를 셀 수 있는 종류다 */
     val isDietStreak: Boolean get() = category == "DIET" && conditionKind == "STREAK_DAYS" && threshold > 0
 
     // 운동은 주 단위로 쌓이므로 식단 일수와 구분한다.

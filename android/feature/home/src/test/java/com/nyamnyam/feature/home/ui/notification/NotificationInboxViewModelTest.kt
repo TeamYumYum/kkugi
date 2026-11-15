@@ -263,7 +263,7 @@ class NotificationInboxViewModelTest {
             )
         }
 
-    // S15P31E101-616. 뱃지 알림은 성장 탭을 연다
+    // S15P31E101-616. 배지 알림은 성장 탭을 연다
     @Test
     fun badgeOpensGrowth() =
         runTest(dispatcher) {

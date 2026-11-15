@@ -128,7 +128,7 @@ class DefaultHomeRepositoryTest {
             assertEquals(5, streaks.earnedBadgeCount)
             assertEquals(
                 HomeStreaks(started = true, dietDays = 7, workoutWeeks = 2, loadedAt = lunchTime.instant(), earnedBadgeCount = 5),
-                // 최근 뱃지는 streaksCarryRecentBadge가, 다음 뱃지는 nextDietBadge*가 본다(S15P31E101-601 T19, 602 T1~T5)
+                // 최근 배지는 streaksCarryRecentBadge가, 다음 배지는 nextDietBadge*가 본다(S15P31E101-601 T19, 602 T1~T5)
                 streaks.copy(recentBadge = null, nextDietBadge = null),
             )
         }
@@ -451,7 +451,7 @@ class DefaultHomeRepositoryTest {
             assertEquals(true, repository.loadRecalcPending())
         }
 
-    // S15P31E101-601 T19. 받은 시각이 가장 늦은 뱃지를 요약 시트의 새 뱃지로 쓴다
+    // S15P31E101-601 T19. 받은 시각이 가장 늦은 배지를 요약 시트의 새 배지로 쓴다
     @Test
     fun streaksCarryRecentBadge() =
         runTest {
@@ -474,7 +474,7 @@ class DefaultHomeRepositoryTest {
             assertEquals(2, streaks.earnedBadgeCount)
         }
 
-    /** 서버 뱃지 한 개의 JSON. [earned]이면 받은 시각을 넣는다 */
+    /** 서버 배지 한 개의 JSON. [earned]이면 받은 시각을 넣는다 */
     private fun badgeJson(
         code: String,
         category: String,
@@ -504,7 +504,7 @@ class DefaultHomeRepositoryTest {
         return DefaultHomeRepository(FakeGrowthService { Response.success(response) }, unusedCoaching, lunchTime).loadStreaks()
     }
 
-    // S15P31E101-602 T1. 받지 않은 식단 스트릭 뱃지 가운데 문턱이 가장 낮은 것과 남은 날. 첫 식사 뱃지는 고르지 않는다
+    // S15P31E101-602 T1. 받지 않은 식단 스트릭 배지 가운데 문턱이 가장 낮은 것과 남은 날. 첫 식사 배지는 고르지 않는다
     @Test
     fun nextDietBadgeIsLowestUnearnedStreak() =
         runTest {
@@ -532,7 +532,7 @@ class DefaultHomeRepositoryTest {
             assertEquals(HomeNextBadge("이름 DIET_STREAK_30", null), streaks.nextDietBadge)
         }
 
-    // S15P31E101-602 T3. 식단 스트릭 뱃지를 모두 받았으면 다음 뱃지가 없다
+    // S15P31E101-602 T3. 식단 스트릭 배지를 모두 받았으면 다음 배지가 없다
     @Test
     fun nextDietBadgeAbsentWhenAllEarned() =
         runTest {
@@ -541,7 +541,7 @@ class DefaultHomeRepositoryTest {
             assertNull(streaks.nextDietBadge)
         }
 
-    // S15P31E101-602 T4. 첫 기록·운동·PR 뱃지는 받지 않았어도 다음 식단 뱃지가 아니다
+    // S15P31E101-602 T4. 첫 기록·운동·PR 배지는 받지 않았어도 다음 식단 배지가 아니다
     @Test
     fun nextDietBadgeIgnoresOtherBadges() =
         runTest {
@@ -559,7 +559,7 @@ class DefaultHomeRepositoryTest {
             assertNull(streaks.nextDietBadge)
         }
 
-    // S15P31E101-602 T5. 서버 순서가 바뀌어도 문턱이 가장 낮은 뱃지를 고른다
+    // S15P31E101-602 T5. 서버 순서가 바뀌어도 문턱이 가장 낮은 배지를 고른다
     @Test
     fun nextDietBadgeDoesNotRelyOnServerOrder() =
         runTest {

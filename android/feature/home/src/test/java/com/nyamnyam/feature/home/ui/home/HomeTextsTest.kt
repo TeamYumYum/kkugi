@@ -32,7 +32,7 @@ class HomeTextsTest {
         assertEquals("오늘", HomeTexts.daysAgo(0))
         assertEquals("어제", HomeTexts.daysAgo(1))
         assertEquals("3일 전", HomeTexts.daysAgo(3))
-        assertEquals("받은 뱃지 5개", HomeTexts.badgeCount(5))
+        assertEquals("받은 배지 5개", HomeTexts.badgeCount(5))
         assertEquals(HomeTexts.NO_BADGE, HomeTexts.badgeCount(0))
         // 요약 시트와 같은 "N일 연속"으로 맞췄다(S15P31E101-654)
         assertEquals("12일 연속", HomeTexts.streakDay(12))
@@ -147,8 +147,15 @@ class HomeTextsTest {
         } finally {
             TimeZone.setDefault(deviceZone)
         }
-        assertEquals("지난주 리포트, 아직 리포트가 없어요", HomeTexts.reportRailDescription(available = false, unread = true))
-        assertEquals("지난주 리포트, 새 리포트 있음", HomeTexts.reportRailDescription(available = true, unread = true))
+        assertEquals("지난주 리포트, 새 리포트 있음", HomeTexts.reportRailDescription(unread = true))
+        assertEquals("지난주 리포트", HomeTexts.reportRailDescription(unread = false))
+    }
+
+    // S15P31E101-704. 대화 입구는 단추 글자와 낭독 모두 화면 제목과 같은 "꾸기에게 묻기"다
+    @Test
+    fun chatEntranceUsesOneName() {
+        assertEquals("꾸기에게 묻기", HomeTexts.RAIL_CHAT)
+        assertEquals("꾸기에게 묻기", HomeTexts.RAIL_CHAT_DESCRIPTION)
     }
 
     @Test

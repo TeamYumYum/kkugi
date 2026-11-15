@@ -26,7 +26,7 @@ import com.nyamnyam.designsystem.icon.KkugiIcon
 import com.nyamnyam.designsystem.icon.KkugiIcons
 import com.nyamnyam.designsystem.theme.KkugiTheme
 
-/** 성장 탭 뱃지 줄의 메달 크기와, 뱃지 모음 화면의 더 큰 메달 크기 */
+/** 성장 탭 배지 줄의 메달 크기와, 배지 모음 화면의 더 큰 메달 크기 */
 internal val MEDAL_SIZE = 54.dp
 internal val MEDAL_SIZE_LARGE = 72.dp
 
@@ -35,12 +35,12 @@ private val MEDAL_ICON_SIZE = 24.dp
 private val MEDAL_ICON_SIZE_LARGE = 32.dp
 
 /**
- * 뱃지 한 칸(플랜 S15P31E101-260 설계 결정 7·12). 받은 뱃지는 색이 있고, 잠긴 뱃지는 회색이다.
+ * 배지 한 칸(플랜 S15P31E101-260 설계 결정 7·12). 받은 배지는 색이 있고, 잠긴 배지는 회색이다.
  * 색만으로 구분하지 않도록 아래 글자로도 받음·잠김을 알린다(규격 7.5).
- * 화면 읽기 도구에는 "식단 7일 뱃지, 받았어요"처럼 한 문장으로 읽힌다. 뱃지 모음에서는 받은 날짜까지 함께 읽힌다.
+ * 화면 읽기 도구에는 "식단 7일 배지, 받았어요"처럼 한 문장으로 읽힌다. 배지 모음에서는 받은 날짜까지 함께 읽힌다.
  *
- * @param onClick 누를 수 있으면 넘긴다. 성장 탭에서는 뱃지 모음으로 가고, 뱃지 모음에서는 누를 곳이 없어 null이다
- * @param withDate 받은 날짜를 함께 보일지. 뱃지 모음에서만 true다(S15P31E101-300 설계 결정 6)
+ * @param onClick 누를 수 있으면 넘긴다. 성장 탭에서는 배지 모음으로 가고, 배지 모음에서는 누를 곳이 없어 null이다
+ * @param withDate 받은 날짜를 함께 보일지. 배지 모음에서만 true다(S15P31E101-300 설계 결정 6)
  */
 @Composable
 internal fun BadgeMedal(
@@ -105,7 +105,7 @@ internal fun BadgeMedal(
     }
 }
 
-/** 뱃지 칸을 가로로 고르게 나눈 줄. 성장 탭과 뱃지 모음이 같이 쓴다. 칸 수는 서버가 준 뱃지 수를 따른다 */
+/** 배지 칸을 가로로 고르게 나눈 줄. 성장 탭과 배지 모음이 같이 쓴다. 칸 수는 서버가 준 배지 수를 따른다 */
 @Composable
 internal fun BadgeRow(
     badges: List<BadgeItem>,
