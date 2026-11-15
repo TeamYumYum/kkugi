@@ -1,6 +1,11 @@
 package com.nyamnyam
 
 import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -216,7 +221,17 @@ private fun NyamNavGraph(
 ) {
     // 배지 알림으로 성장 탭에 들어왔는지. 성장 탭이 한 번 읽으면 지운다(S15P31E101-704)
     var growthFromBadgeNotice by remember { mutableStateOf(false) }
-    NavHost(navController = navController, startDestination = "start", modifier = modifier) {
+    // 시작 경로는 첫 화면을 고르는 빈 화면이다. 여기서 나갈 때 기본 전환(0.7초 페이드)을 쓰면 하단 탭만 먼저 보이고
+    // 홈 내용이 흐리게 들어오는 빈 구간이 생긴다. 그래서 시작 경로를 떠날 때는 전환 없이 바로 바꾼다(S15P31E101-706)
+    NavHost(
+        navController = navController,
+        startDestination = "start",
+        modifier = modifier,
+        enterTransition = { StartTransition.enter(initialState.destination.route) },
+        exitTransition = { StartTransition.exit(initialState.destination.route) },
+        popEnterTransition = { fadeIn(tween(NAV_FADE_MILLIS)) },
+        popExitTransition = { fadeOut(tween(NAV_FADE_MILLIS)) },
+    ) {
         screen(route = "start") {
             StartRoute(
                 onDestination = { destination ->
@@ -1004,4 +1019,18 @@ private fun NavController.popBackStackFrom(
 ) {
     // 백스택에 [route]가 없으면(다른 경로로 들어온 경우) 한 화면만 꺼낸다
     if (entry.lifecycle.currentState == Lifecycle.State.RESUMED && !popBackStack(route, inclusive = false)) popBackStack()
+}
+
+/** 화면 전환 페이드 길이. 내비게이션 기본값(700ms)과 같다 */
+private const val NAV_FADE_MILLIS = 700
+
+/** 시작 경로를 떠나는 전환을 정한다 */
+internal object StartTransition {
+    const val ROUTE = "start"
+
+    fun skips(initialRoute: String?): Boolean = initialRoute == ROUTE
+
+    fun enter(initialRoute: String?): EnterTransition = if (skips(initialRoute)) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS))
+
+    fun exit(initialRoute: String?): ExitTransition = if (skips(initialRoute)) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS))
 }

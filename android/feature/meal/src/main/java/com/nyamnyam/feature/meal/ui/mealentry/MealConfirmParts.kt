@@ -59,7 +59,6 @@ import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTextField
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.gNum
-import com.nyamnyam.feature.meal.ui.MEAL_BODY_TOP
 import com.nyamnyam.feature.meal.ui.mealdetail.formatGrams
 
 /** M3 사진 높이와 모서리. 모눈 테두리(`.hero`) 없이 사진만 폭을 채운다 */
@@ -147,7 +146,7 @@ internal fun MealConfirmScreen(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = MEAL_BODY_TOP, bottom = footHeightDp),
+                .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, bottom = footHeightDp),
             verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
         ) {
             MealConfirmTopBar(mealType, timeInput, actions.onBack, onMealTimeClick = { timeSheetOpen = true }, enabled = !isSaving)
@@ -212,6 +211,7 @@ internal fun MealConfirmTopBar(
     GAppBar(
         title = "",
         onBack = onBack,
+        padHorizontal = false,
         action = {
             GChip(
                 text = mealTimeChipText(mealType, timeInput),

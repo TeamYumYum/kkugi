@@ -568,7 +568,7 @@ internal fun RecommendFailContent(
     pose: String = "f-q",
 ) {
     Column(modifier.fillMaxSize().background(GTheme.colors.background)) {
-        GAppBar(title = appBarTitle, onBack = onBack, modifier = Modifier.padding(horizontal = GTheme.spacing.gutter, vertical = 6.dp))
+        GAppBar(title = appBarTitle, onBack = onBack)
         Column(
             Modifier
                 .weight(1f)

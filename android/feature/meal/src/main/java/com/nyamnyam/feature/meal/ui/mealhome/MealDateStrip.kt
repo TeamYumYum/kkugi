@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,7 +37,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.nyamnyam.designsystem.g.GIcon
+import com.nyamnyam.designsystem.g.GMonthHeader
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.gNum
@@ -247,44 +246,17 @@ private fun MonthCalendar(
     val scope = rememberCoroutineScope()
     val pager = pagers.month
     Column(Modifier.fillMaxWidth().testTag(MEAL_MONTH_CALENDAR_TAG), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-            MonthArrow("back", "이전 달", enabled = pager.currentPage > 0) {
-                scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
-            }
-            Spacer(Modifier.weight(1f))
-            val month = pagers.month(pager.currentPage)
-            GText(
-                "${month.year}년 ${month.monthValue}월",
-                Modifier.semantics { heading() },
-                style = GTheme.typography.body.copy(fontSize = 14.5.sp, fontWeight = FontWeight.Bold),
-            )
-            Spacer(Modifier.weight(1f))
-            MonthArrow("chev", "다음 달", enabled = pager.currentPage < pagers.lastMonthPage) {
-                scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
-            }
-        }
+        val month = pagers.month(pager.currentPage)
+        GMonthHeader(
+            label = "${month.year}년 ${month.monthValue}월",
+            onPrevious = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } },
+            onNext = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
+            canPrevious = pager.currentPage > 0,
+            canNext = pager.currentPage < pagers.lastMonthPage,
+        )
         HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) { page ->
             MonthGrid(pagers.month(page), selectedDate, pagers.today, onPick)
         }
-    }
-}
-
-@Composable
-private fun MonthArrow(
-    icon: String,
-    description: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Box(
-        Modifier
-            .size(30.dp)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        GIcon(icon, null, tint = if (enabled) TEXT_SECOND else ARROW_OFF, size = 16.dp)
     }
 }
 
@@ -389,6 +361,3 @@ private val DAY_SELECTED = Color(0xFFE7ECF2)
 
 /** `.dd.fut b` */
 private val DAY_FUTURE = Color(0xFFC5CCD3)
-
-/** 꺼진 달 이동 화살표 */
-private val ARROW_OFF = Color(0xFFD5DAE0)

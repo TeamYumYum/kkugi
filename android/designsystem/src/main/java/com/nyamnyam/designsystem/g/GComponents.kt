@@ -472,9 +472,15 @@ fun GBadgeArt(
     return true
 }
 
+/** 앱바 위 여백. 모든 화면이 같은 값을 쓴다 */
+private val APP_BAR_TOP_PADDING = 6.dp
+
 /**
  * `.nv`: 높이 32, `grid-template-columns:1fr auto 1fr`. 왼쪽 칸은 22 크기 아이콘(`back`, 닫기는 `x`),
  * 가운데는 15px 700 제목, 오른쪽 칸은 [action]이다. 제목은 늘 화면 가운데에 놓인다.
+ * 좌우 여백(gutter)과 위 여백 6은 이 부품이 정한다. 그래서 화면마다 뒤로 버튼 위치가 같다.
+ * 부르는 쪽은 여백을 더하지 않는다. 부모가 이미 좌우 gutter를 두었으면 [padHorizontal]을 false로 해 겹치지 않게 한다.
+ * 이때 부모는 위 여백을 두지 않는다. 위 여백은 이 부품이 정한다.
  */
 @Composable
 fun GAppBar(
@@ -484,9 +490,15 @@ fun GAppBar(
     action: (@Composable () -> Unit)? = null,
     navigationIcon: String = "back",
     navigationContentDescription: String = if (navigationIcon == "x") "닫기" else "뒤로",
+    padHorizontal: Boolean = true,
 ) {
+    val sideInset = if (padHorizontal) GTheme.spacing.gutter else 0.dp
     Layout(
-        modifier = modifier.fillMaxWidth().heightIn(min = GTheme.spacing.appBarHeight),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(start = sideInset, end = sideInset, top = APP_BAR_TOP_PADDING)
+                .heightIn(min = GTheme.spacing.appBarHeight),
         content = {
             Box { if (onBack != null) GIconButton(navigationIcon, navigationContentDescription, onBack) }
             GText(title, style = GTheme.typography.appBar, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)

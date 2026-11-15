@@ -52,11 +52,11 @@ fun GBadgeCollectionScreen(
             .fillMaxSize()
             .background(GTheme.colors.background)
             .verticalScroll(rememberScrollState())
-            .padding(GTheme.spacing.gutter),
+            .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, bottom = GTheme.spacing.gutter),
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
     ) {
         // 앱바에 heading을 걸면 뒤로가기 버튼이 제목에 합쳐져 따로 누를 수 없다(설계 결정 8 이탈)
-        GAppBar(BadgeTexts.COLLECTION_TITLE, onBack = onBack)
+        GAppBar(BadgeTexts.COLLECTION_TITLE, onBack = onBack, padHorizontal = false)
         val badges = uiState.badges
         if (badges == null) {
             if (uiState.hasError) GText("배지를 불러오지 못했어요.") else CircularProgressIndicator()

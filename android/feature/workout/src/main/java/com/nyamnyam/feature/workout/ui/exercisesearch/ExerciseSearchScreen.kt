@@ -108,7 +108,6 @@ fun ExerciseSearchScreen(
                     },
                 ),
             onBack = onBack,
-            modifier = Modifier.padding(start = spacing.gutter, end = spacing.gutter, top = 6.dp),
         )
         if (uiState.swapMode ||
             uiState.bodyPartLocked

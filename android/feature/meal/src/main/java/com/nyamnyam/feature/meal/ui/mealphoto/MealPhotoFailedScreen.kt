@@ -31,7 +31,6 @@ import com.nyamnyam.designsystem.g.GFootBar
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
-import com.nyamnyam.feature.meal.ui.MEAL_BODY_TOP
 import com.nyamnyam.feature.meal.ui.mealentry.BitmapPhoto
 import com.nyamnyam.feature.meal.ui.mealentry.MealPhotoHero
 
@@ -63,11 +62,11 @@ internal fun MealPhotoFailedScreen(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = MEAL_BODY_TOP, bottom = footHeightDp),
+                .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, bottom = footHeightDp),
             verticalArrangement = Arrangement.spacedBy(GTheme.spacing.medium),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            GAppBar(title = "", onBack = onClose, navigationIcon = "x")
+            GAppBar(title = "", onBack = onClose, navigationIcon = "x", padHorizontal = false)
             MealPhotoHero(
                 height = PhotoHeight,
                 alpha = PHOTO_ALPHA,

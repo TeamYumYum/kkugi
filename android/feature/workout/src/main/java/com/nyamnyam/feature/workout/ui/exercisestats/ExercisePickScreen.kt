@@ -59,7 +59,6 @@ fun ExercisePickScreen(
     Column(modifier.fillMaxSize().background(GTheme.colors.background)) {
         GAppBar(
             title = stringResource(R.string.w_stats_title),
-            modifier = Modifier.padding(horizontal = GTheme.spacing.gutter),
             onBack = onBack,
         )
         when {

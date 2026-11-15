@@ -233,7 +233,6 @@ private fun RoutineOverview(
                         DeleteAction(enabled = editable, onClick = actions.onDeleteRequested)
                     }
                 },
-                modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp),
             )
             Column(
                 Modifier

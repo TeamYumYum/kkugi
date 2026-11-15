@@ -213,7 +213,6 @@ private fun FormScaffold(
                         GText(stringResource(R.string.w_rec_ai_remaining, remaining), style = t4Style(), color = colors.muted)
                     }
                 },
-                modifier = Modifier.padding(start = gutter, end = gutter, top = 6.dp),
             )
             Column(
                 Modifier
@@ -1007,11 +1006,11 @@ private fun Waiting(
             .fillMaxSize()
             .background(colors.background)
             .verticalScroll(rememberScrollState())
-            .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = 6.dp, bottom = FOOT_SPACE.dp),
+            .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, bottom = FOOT_SPACE.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        GAppBar(title = stringResource(R.string.w_rec_ai_title))
+        GAppBar(title = stringResource(R.string.w_rec_ai_title), padHorizontal = false)
         GHero(Modifier.padding(top = 6.dp).fillMaxWidth().height(210.dp), contentAlignment = Alignment.Center) {
             // GHero의 안쪽 상자는 내용 크기라서, 영역을 채운 상자 안에서 가운데에 둔다(시안 W50은 그림이 가운데다)
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

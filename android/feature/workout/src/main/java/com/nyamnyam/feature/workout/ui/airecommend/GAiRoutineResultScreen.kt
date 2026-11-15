@@ -126,7 +126,6 @@ private fun Result(
                 title = stringResource(R.string.w_rec_ai_result_title),
                 onBack = actions.onBack,
                 action = { RetakeLink(enabled = !uiState.isSaving, onClick = actions.onRetakeSurvey) },
-                modifier = Modifier.padding(start = gutter, end = gutter, top = 6.dp),
             )
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
