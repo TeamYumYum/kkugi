@@ -57,12 +57,11 @@ internal fun t3(weight: FontWeight = FontWeight.Medium): TextStyle = tabText(13f
 internal fun t4(): TextStyle = tabText(11.5f)
 
 /**
- * `.v4 .sec`: 높이 20, 간격 7. 번호(`.sn`)는 10.5px 600 진한 파랑에 연한 파랑 바탕, 제목은 13px 600 #495057,
+ * `.v4 .sec`: 높이 20, 간격 7. 제목은 13px 600 #495057(번호 `.sn`은 뜻이 없어 그리지 않는다),
  * 오른쪽은 11.5px 400 회색이다. [onLink]가 있으면 오른쪽 글자는 진한 파랑 링크다(W1′-1 "내 루틴 전체 보기 ›").
  */
 @Composable
 internal fun TabSection(
-    number: String,
     title: String,
     trailing: String? = null,
     onLink: (() -> Unit)? = null,
@@ -77,15 +76,6 @@ internal fun TabSection(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GText(
-                number,
-                Modifier
-                    .background(GTheme.colors.primarySoft, RoundedCornerShape(7.dp))
-                    .padding(horizontal = 6.dp, vertical = 1.dp),
-                style = tabText(10.5f, FontWeight.SemiBold).copy(fontFeatureSettings = "tnum"),
-                color = GTheme.colors.primaryInk,
-                maxLines = 1,
-            )
             GText(title, style = tabText(13f, FontWeight.SemiBold), color = GTheme.colors.subtleText, maxLines = 1)
         }
         if (trailing != null) {

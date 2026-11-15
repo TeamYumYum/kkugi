@@ -515,7 +515,7 @@ private fun ScheduleRow(
 internal fun StatusChip(status: ScheduleStatus) {
     val (label, background, color) =
         when (status) {
-            ScheduleStatus.COMPLETED -> Triple(R.string.w_tab_legend_done, GTheme.colors.primarySoft, GTheme.colors.primaryInk)
+            ScheduleStatus.COMPLETED -> Triple(R.string.w_tab_legend_done, GTheme.colors.pinkSoft, PLANNED_INK)
             ScheduleStatus.IN_PROGRESS -> Triple(R.string.w_tab_status_in_progress, GTheme.colors.primarySoft, GTheme.colors.primaryInk)
             ScheduleStatus.PLANNED -> Triple(R.string.w_tab_legend_planned, GTheme.colors.pinkSoft, PLANNED_INK)
             ScheduleStatus.MISSED -> Triple(R.string.w_tab_legend_missed, GTheme.colors.neutral, GTheme.colors.muted)
@@ -613,7 +613,7 @@ internal val PINK_DOT = Color(0xFFFF7E9D)
 /** 하지 않음 점 #ADB5BD */
 internal val MISSED_DOT = Color(0xFFADB5BD)
 
-/** 예정 칩 글자 #C2476A */
+/** 완료·예정 칩 글자 #C2476A. 완료 표시는 운동 색(분홍)으로 달력 점과 맞춘다(S15P31E101-705) */
 private val PLANNED_INK = Color(0xFFC2476A)
 
 /** 일정 줄 막대: 예정 #FFB3C6, 하지 않음 #CED4DA, 진행 중 #5AA5F0 */

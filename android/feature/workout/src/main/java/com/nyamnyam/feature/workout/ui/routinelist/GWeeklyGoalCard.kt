@@ -11,6 +11,7 @@ import com.nyamnyam.designsystem.g.GProgressBar
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.R
+import com.nyamnyam.feature.workout.ui.weeklyCountText
 
 /** 목표 판정은 서버 값을 따르고, 횟수를 읽지 못했으면 진행 막대도 그리지 않는다. */
 @Composable
@@ -39,7 +40,7 @@ internal fun GWeeklyGoalCard(
                 if (target != null) {
                     if (progress != null) {
                         GText(
-                            stringResource(R.string.weekly_goal_progress, progress.countedCount, target),
+                            weeklyCountText(progress.countedCount, target),
                             style = GTheme.typography.number,
                         )
                         GProgressBar(if (target > 0) progress.countedCount.toFloat() / target else 0f, Modifier.fillMaxWidth())

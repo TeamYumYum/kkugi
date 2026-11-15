@@ -15,7 +15,7 @@ import java.time.LocalDate
  * @property performedExercises 현재(종료 뒤에는 종료 당시) 구성
  * @property rejectCode 확인 필요가 된 서버 오류 코드(D43). 그 밖의 상태이거나 코드를 모르면 null
  * @property newRecords 업로드 성공으로 받은 새 기록 목록. 결과를 아직 받지 않았으면 빈 목록이다.
- * @property newBadges 업로드 성공으로 받은 새 뱃지 목록. 결과를 아직 받지 않았으면 빈 목록이다.
+ * @property newBadges 업로드 성공으로 받은 새 배지 목록. 결과를 아직 받지 않았으면 빈 목록이다.
  */
 data class WorkoutSession(
     val clientId: String,

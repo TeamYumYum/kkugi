@@ -81,6 +81,7 @@
     <string name="session_weight_prefix_additional">"추가 "</string>
     <string name="session_weight_prefix_assistance">"보조 "</string>
     <string name="session_label_weight">무게</string>
+    <string name="session_weight_step_label">무게 단위</string>
     <string name="session_label_weight_additional">추가 중량</string>
     <string name="session_label_weight_assistance">보조 중량</string>
     <string name="session_label_reps">횟수</string>
@@ -203,6 +204,8 @@
     <string name="weekly_goal_change">목표 바꾸기</string>
     <string name="weekly_goal_progress">%1$d / %2$d회</string>
     <string name="weekly_goal_progress_description">이번 주 %2$d회 중 %1$d회 운동했어요</string>
+    <string name="weekly_goal_progress_over">목표 %2$d회 · %1$d회 했어요</string>
+    <string name="weekly_goal_progress_over_description">이번 주 목표 %2$d회, %1$d회 운동했어요</string>
     <string name="weekly_goal_first_week">첫 주는 1회만 운동해도 달성이에요.</string>
     <string name="weekly_goal_next_week">다음 주부터 주 %1$d회</string>
     <string name="weekly_goal_remaining">%1$d회 더 하면 이번 주 목표를 채워요.</string>
@@ -211,6 +214,7 @@
     <string name="weekly_goal_progress_unknown">이번 주 운동 횟수를 지금 확인할 수 없어요. 잠시 뒤 다시 확인해 주세요.</string>
     <string name="weekly_goal_load_failed">주간 목표를 불러오지 못했어요.</string>
     <string name="weekly_goal_retry">다시 시도</string>
+    <string name="finish_badge_new_label">새 배지</string>
     <string name="finish_streak_weeks">%1$d주 연속</string>
     <string name="finish_streak_reflecting_description">이번 주 목표를 채웠어요. 스트릭에 반영하고 있어요.</string>
     <string name="finish_streak_this_week_remaining">이번 주 %1$d / %2$d회 · %3$d회 더 하면 목표를 채워요.</string>
@@ -219,6 +223,7 @@
     <!-- 운동 탭 시안 G W1·W14(S15P31E101-641) -->
     <string name="g_workout_week_label">이번 주 운동</string>
     <string name="g_workout_week_target">/ %1$d회</string>
+    <string name="g_workout_week_target_over">목표 %1$d회</string>
     <string name="g_workout_week_count_unknown">-</string>
     <string name="g_workout_week_unknown">이번 주 운동 횟수를 확인해 주세요</string>
     <string name="g_workout_streak">%1$d주 연속</string>
@@ -266,7 +271,6 @@
     <string name="record_week_this">이번 주</string>
     <string name="record_week_last">지난주</string>
     <string name="record_week_ago">%1$d주 전</string>
-    <string name="record_week_count_target">%1$d / %2$d회</string>
     <string name="record_week_count">%1$d회</string>
     <string name="record_week_achieved">목표 달성</string>
     <string name="record_row_detail">%1$s · %2$d종목</string>
@@ -280,6 +284,7 @@
     <string name="record_new_record_with_more">새 기록 · %1$s 외 %2$d</string>
     <string name="record_new_record_description">새 기록: %1$s</string>
     <string name="record_week_count_target_description">%1$d회 중 %2$d회</string>
+    <string name="record_week_count_over_description">목표 %1$d회, %2$d회 했어요</string>
     <string name="record_week_range_description">%1$s부터 %2$s까지</string>
     <string name="finish_week_none">%1$d월 %2$d일 주, 판정 없음</string>
     <string name="personal_record_description">%1$s, %2$d회, %3$s킬로그램의 새 기록을 세웠어요.</string>

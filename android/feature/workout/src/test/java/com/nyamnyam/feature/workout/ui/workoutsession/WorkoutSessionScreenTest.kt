@@ -190,6 +190,8 @@ class WorkoutSessionScreenTest {
         var uiState by mutableStateOf(state())
         composeRule.setContent { GTheme { WorkoutSessionScreen(uiState, now, RestAlertPermission.GRANTED, actions) } }
 
+        // S15P31E101-705: 칩이 무게 증감 단위라는 이름표가 있다
+        composeRule.onNodeWithText("무게 단위").assertIsDisplayed()
         composeRule.onNodeWithText("5kg").performClick()
         assertEquals(listOf("step 5"), calls)
 

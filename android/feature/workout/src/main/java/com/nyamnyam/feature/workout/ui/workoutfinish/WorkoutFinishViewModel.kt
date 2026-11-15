@@ -100,7 +100,7 @@ class WorkoutFinishViewModel
                     .distinctUntilChanged()
                     .collectLatest { state -> state?.let { updateStreak(it) } }
             }
-            // 이 화면은 받은 뱃지를 곧바로 시트로 띄운다. 본 것으로 적어 성장 탭이 같은 뱃지를 다시 띄우지 않게 한다(S15P31E101-675)
+            // 이 화면은 받은 배지를 곧바로 시트로 띄운다. 본 것으로 적어 성장 탭이 같은 배지를 다시 띄우지 않게 한다(S15P31E101-675)
             viewModelScope.launch {
                 session
                     .map { session ->
@@ -121,7 +121,7 @@ class WorkoutFinishViewModel
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // 적지 못하면 성장 탭이 같은 뱃지를 한 번 더 띄울 뿐이라 화면에는 알리지 않는다
+                // 적지 못하면 성장 탭이 같은 배지를 한 번 더 띄울 뿐이라 화면에는 알리지 않는다
             }
         }
 

@@ -85,8 +85,8 @@ enum class StreakStatus { WAITING, REFLECTING, SHOWN }
  * @property elapsed 종료 시각 - 시작 시각. 휴식과 백그라운드를 포함한다(D23)
  * @property exercises 완료 세트가 하나 이상인 종목만, 종료 당시 순서대로(플랜 결정 3)
  * @property rejectCode 확인 필요의 서버 오류 코드(D43, S15P31E101-341). 모르면 null
- * @property clientId 뱃지 소비 순번을 보존할 때 쓰는 세션 식별자다.
- * @property newBadges 업로드 성공으로 받은 새 뱃지다. 결과를 아직 받지 않았으면 빈 목록이다.
+ * @property clientId 배지 소비 순번을 보존할 때 쓰는 세션 식별자다.
+ * @property newBadges 업로드 성공으로 받은 새 배지다. 결과를 아직 받지 않았으면 빈 목록이다.
  * @property newRecords 업로드 성공으로 받은 새 기록이다. 결과를 아직 받지 않았으면 빈 목록이다.
  * @property totalSets 건너뛴 세트와 종목을 포함한 전체 세트 수. "완료 세트 13 / 17"의 분모다(W8′-1)
  */

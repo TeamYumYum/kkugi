@@ -65,7 +65,7 @@ class WorkoutFinishViewModelTest {
     private val weekly = FakeWeeklyWorkoutRepository()
     private val routines = FakeRoutineRepository()
 
-    /** 본 것으로 적은 뱃지 종류를 부른 순서대로 쌓는다(S15P31E101-675) */
+    /** 본 것으로 적은 배지 종류를 부른 순서대로 쌓는다(S15P31E101-675) */
     private val badges =
         object : WorkoutBadgeRepository {
             val marked = mutableListOf<Set<String>>()
@@ -137,7 +137,7 @@ class WorkoutFinishViewModelTest {
         }
 
     @Test
-    fun `세션_행의_새_뱃지를_화면_모델로_낸다`() =
+    fun `세션_행의_새_배지를_화면_모델로_낸다`() =
         runTest {
             sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.SAVED).copy(newBadges = newBadges))
 
@@ -147,9 +147,9 @@ class WorkoutFinishViewModelTest {
             assertEquals(newBadges, result.newBadges)
         }
 
-    // S15P31E101-675. 시트로 띄우는 새 뱃지를 본 것으로 적어 성장 탭이 다시 띄우지 않게 한다. 결과가 바뀌지 않으면 다시 적지 않는다
+    // S15P31E101-675. 시트로 띄우는 새 배지를 본 것으로 적어 성장 탭이 다시 띄우지 않게 한다. 결과가 바뀌지 않으면 다시 적지 않는다
     @Test
-    fun `새_뱃지를_본_뱃지로_한_번_적는다`() =
+    fun `새_배지를_본_배지로_한_번_적는다`() =
         runTest {
             sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.PENDING_UPLOAD))
             viewModel(ID)
@@ -162,7 +162,7 @@ class WorkoutFinishViewModelTest {
         }
 
     @Test
-    fun `결과가_없으면_새_뱃지가_비어_있다`() =
+    fun `결과가_없으면_새_배지가_비어_있다`() =
         runTest {
             sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.PENDING_UPLOAD))
 
@@ -175,7 +175,7 @@ class WorkoutFinishViewModelTest {
         }
 
     @Test
-    fun `전송이_끝나면_새_뱃지가_들어온다`() =
+    fun `전송이_끝나면_새_배지가_들어온다`() =
         runTest {
             sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.PENDING_UPLOAD))
             val vm = viewModel(ID)

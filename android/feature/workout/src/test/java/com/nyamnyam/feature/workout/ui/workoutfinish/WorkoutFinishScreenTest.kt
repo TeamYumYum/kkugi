@@ -34,7 +34,7 @@ import java.time.LocalDate
 
 /**
  * 플랜 S15P31E101-491 T24, S15P31E101-102 T7, S15P31E101-644 T12-T15. Route와 같이 [GTheme]로 감싼 [WorkoutFinishScreen]을 그린다.
- * 시안 W8의 스트릭 문장·주 표시·수치 칸과 유지 기능(뱃지 시트, 루틴 반영, 전송 상태, 확인)을 본다
+ * 시안 W8의 스트릭 문장·주 표시·수치 칸과 유지 기능(배지 시트, 루틴 반영, 전송 상태, 확인)을 본다
  */
 @RunWith(RobolectricTestRunner::class)
 class WorkoutFinishScreenTest {
@@ -314,25 +314,25 @@ class WorkoutFinishScreenTest {
     }
 
     @Test
-    fun `첫_운동을_완료하면_뱃지_시트가_뜬다`() {
+    fun `첫_운동을_완료하면_배지_시트가_뜬다`() {
         val state = mutableStateOf(WorkoutFinishUiState(isLoading = false, result = RESULT))
         composeRule.setContent { GTheme { WorkoutFinishScreen(uiState = state.value, onDone = {}) } }
-        composeRule.onNodeWithText("새 뱃지").assertDoesNotExist()
+        composeRule.onNodeWithText("새 배지").assertDoesNotExist()
 
         composeRule.runOnIdle {
             state.value = state.value.copy(result = RESULT.copy(uploadState = WorkoutSessionState.SAVED, newBadges = listOf(firstBadge)))
         }
 
-        composeRule.onNodeWithText("${firstBadge.name} 뱃지를 받았어요").assertIsDisplayed()
+        composeRule.onNodeWithText("${firstBadge.name} 배지를 받았어요").assertIsDisplayed()
         composeRule.onNodeWithText(firstBadge.description).assertIsDisplayed()
         composeRule.onNodeWithText("11월 10일").assertIsDisplayed()
     }
 
     @Test
-    fun `뱃지가_없으면_시트가_뜨지_않는다`() {
+    fun `배지가_없으면_시트가_뜨지_않는다`() {
         show(emptyList())
 
-        composeRule.onNodeWithText("새 뱃지").assertDoesNotExist()
+        composeRule.onNodeWithText("새 배지").assertDoesNotExist()
         composeRule.onNode(badgeDialog()).assertDoesNotExist()
         composeRule.onNodeWithText("운동을 마쳤어요").assertIsDisplayed()
     }
@@ -344,14 +344,14 @@ class WorkoutFinishScreenTest {
 
         sheetConfirm().performClick()
 
-        composeRule.onNodeWithText("새 뱃지").assertDoesNotExist()
+        composeRule.onNodeWithText("새 배지").assertDoesNotExist()
         composeRule.onNodeWithText("운동을 마쳤어요").assertIsDisplayed()
         composeRule.onNodeWithText(PENDING_NOTE, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         assertEquals(0, done)
     }
 
     @Test
-    fun `뱃지가_둘이면_차례로_띄운다`() {
+    fun `배지가_둘이면_차례로_띄운다`() {
         val second = firstBadge.copy(code = "SECOND", name = "둘째", description = "둘째 설명")
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent {
@@ -362,14 +362,14 @@ class WorkoutFinishScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("${firstBadge.name} 뱃지를 받았어요").assertIsDisplayed()
-        composeRule.onNodeWithText("둘째 뱃지를 받았어요").assertDoesNotExist()
+        composeRule.onNodeWithText("${firstBadge.name} 배지를 받았어요").assertIsDisplayed()
+        composeRule.onNodeWithText("둘째 배지를 받았어요").assertDoesNotExist()
 
         sheetConfirm().performClick()
         restoration.emulateSavedInstanceStateRestore()
 
-        composeRule.onNodeWithText("${firstBadge.name} 뱃지를 받았어요").assertDoesNotExist()
-        composeRule.onNodeWithText("둘째 뱃지를 받았어요").assertIsDisplayed()
+        composeRule.onNodeWithText("${firstBadge.name} 배지를 받았어요").assertDoesNotExist()
+        composeRule.onNodeWithText("둘째 배지를 받았어요").assertIsDisplayed()
         composeRule.onNodeWithText("둘째 설명").assertIsDisplayed()
     }
 
@@ -384,19 +384,19 @@ class WorkoutFinishScreenTest {
         composeRule.runOnIdle { state.value = state.value.copy(streak = FinishStreak(1, null, StreakStatus.SHOWN)) }
         restoration.emulateSavedInstanceStateRestore()
 
-        composeRule.onNodeWithText("새 뱃지").assertDoesNotExist()
+        composeRule.onNodeWithText("새 배지").assertDoesNotExist()
         composeRule.onNodeWithText("1주 연속 운동했어요!").assertIsDisplayed()
 
         // 세션이 바뀌면 이전 세션의 소비 순번을 쓰지 않는다.
         composeRule.runOnIdle { state.value = state.value.copy(result = RESULT.copy(clientId = "another-session", newBadges = badges)) }
-        composeRule.onNodeWithText("${firstBadge.name} 뱃지를 받았어요").assertIsDisplayed()
+        composeRule.onNodeWithText("${firstBadge.name} 배지를 받았어요").assertIsDisplayed()
     }
 
     @Test
     fun `보조_버튼_없이_확인만_그린다`() {
         show(listOf(firstBadge))
 
-        composeRule.onAllNodesWithText("뱃지 모음 보기").assertCountEquals(0)
+        composeRule.onAllNodesWithText("배지 모음 보기").assertCountEquals(0)
         composeRule
             .onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and hasAnyAncestor(badgeDialog()))
             .assertCountEquals(1)
@@ -419,7 +419,7 @@ class WorkoutFinishScreenTest {
         assertEquals(1, applied)
     }
 
-    private fun badgeDialog() = isDialog() and hasAnyDescendant(hasText("새 뱃지"))
+    private fun badgeDialog() = isDialog() and hasAnyDescendant(hasText("새 배지"))
 
     private fun sheetConfirm() = composeRule.onNode(hasText("확인") and hasAnyAncestor(badgeDialog()))
 

@@ -156,7 +156,8 @@ fun WorkoutFinishScreen(
         result.newBadges.getOrNull(badgeIndex)?.let { badge ->
             key(badgeIndex) {
                 GBadgeEarnedSheet(
-                    title = "${badge.name} 뱃지를 받았어요",
+                    title = "${badge.name} 배지를 받았어요",
+                    newLabel = stringResource(R.string.finish_badge_new_label),
                     description = badge.description,
                     earnedOn = OffsetDateTime.parse(badge.earnedAt).format(DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN)),
                     onDismiss = { badgeIndex++ },
