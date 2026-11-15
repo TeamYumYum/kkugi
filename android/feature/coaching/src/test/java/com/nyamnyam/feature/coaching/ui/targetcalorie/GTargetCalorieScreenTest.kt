@@ -198,6 +198,21 @@ class GTargetCalorieScreenTest {
         composeRule.onNodeWithText(TargetCalorieTexts.RECALC).performScrollTo().assertIsDisplayed()
     }
 
+    /** S15P31E101-702. 기록이 없으면 다시 계산 버튼이 왜 있는지(기본 공식) 버튼 앞에서 알린다 */
+    @Test
+    fun recalcExplainsDefaultFormulaWhenNoRecords() {
+        val noRecords = loaded().let { it.copy(target = it.target?.copy(basis = null)) }
+        composeRule.setContent {
+            GTheme {
+                GTargetCalorieScreen(uiState = noRecords, actions = actions(), snackbarHostState = SnackbarHostState(), today = today)
+            }
+        }
+
+        composeRule.onNodeWithText(TargetCalorieTexts.RECALC_HINT_NO_RECORDS).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText(TargetCalorieTexts.RECALC_HINT).assertCountEquals(0)
+        composeRule.onNodeWithText(TargetCalorieTexts.RECALC).performScrollTo().assertIsDisplayed()
+    }
+
     /** 626 T8. 앱바는 스크롤 영역 밖에 있다. 맨 아래 저장 버튼까지 내려도 뒤로 버튼과 제목이 보인다 */
     @Test
     fun appBarStaysWhenScrolled() {

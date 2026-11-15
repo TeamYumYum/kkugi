@@ -15,7 +15,7 @@ internal object TargetCalorieTexts {
     const val LOAD_FAILED = "목표를 불러오지 못했어요"
     const val RETRY = "다시 시도"
     const val BASIS = "이렇게 정했어요"
-    const val NO_RECORDS_YET = "아직 기록이 쌓이지 않았어요. 기록이 쌓이면 매주 월요일 자동 조정 때 목표를 맞춰요."
+    const val NO_RECORDS_YET = "아직 기록이 쌓이지 않았어요. 기록이 쌓이면 목표를 맞춰요."
     const val GOAL_CHECK = "체중이 건강 범위의 끝에 가까워 유지 속도로 계산했어요. 건강 목표를 바꿀지 확인해 보세요."
     const val EDIT = "직접 정하기"
     const val INPUT_LABEL = "목표 칼로리"
@@ -25,6 +25,9 @@ internal object TargetCalorieTexts {
     const val RECALC = "다시 계산"
     const val RECALCULATING = "계산하는 중"
     const val RECALC_HINT = "지난 2주 기록과 지금 프로필로 바로 다시 맞춰요. 오늘 목표부터 바뀌어요."
+
+    /** 기록이 없으면 기본 공식으로 계산한다(REQ-COACH-17). 버튼이 왜 있는지 알리려고 기록이 없을 때만 쓴다(S15P31E101-702) */
+    const val RECALC_HINT_NO_RECORDS = "기록이 없어서 지금 프로필의 기본 공식으로 계산해요. 오늘 목표부터 바뀌어요."
     const val RECALCULATED = "목표를 다시 계산했어요"
     const val RECALC_UNAVAILABLE = "지금은 다시 계산하지 못했어요. 잠시 후 다시 시도해 주세요"
     const val RECALC_CONFLICT = "그사이 목표가 바뀌었어요. 바뀐 목표를 확인해 주세요"
@@ -33,7 +36,7 @@ internal object TargetCalorieTexts {
     const val EDIT_UNAVAILABLE = "지금은 목표를 직접 정할 수 없어요"
     const val RECALC_OVERRIDES_MANUAL = "직접 정한 목표도 새로 계산한 값으로 바뀌어요"
     const val RECALC_PENDING_TITLE = "프로필이 바뀌었어요"
-    const val RECALC_PENDING_BODY = "바뀐 프로필로 목표를 다시 계산할까요? 그대로 두면 다음 자동 조정부터 반영돼요."
+    const val RECALC_PENDING_BODY = "바뀐 프로필로 목표를 다시 계산할까요? 그대로 두면 다음 조정부터 반영돼요."
     const val KEEP = "그대로 두기"
     const val RECALC_DISMISSED = "목표를 그대로 두었어요"
     const val RECALC_FAILED = "다시 계산하지 못했어요. 다시 시도해 주세요"
@@ -43,15 +46,14 @@ internal object TargetCalorieTexts {
 
     /** 큰 숫자 위의 이름. 숫자만 있으면 무엇인지 알 수 없어서 둔다(S15P31E101-604 D1) */
     const val GOAL_LABEL = "하루 목표"
-    const val AUTO_TAG = "매주 자동 조정"
+    const val AUTO_TAG = "자동"
 
     /**
      * 추천 목표가 추정 소모와 다른 이유. 속도와 변화폭 숫자는 서버가 주지 않으므로 쓰지 않는다(S15P31E101-626 D3).
      * 변화폭과 하한에 걸리면 감량 중에도 추천 목표가 추정 소모보다 많을 수 있다. 그래서 방향("맞춰 가요")과 두 제한을 함께 쓴다.
      */
     const val BASIS_NOTE =
-        "건강 목표가 감량이면 하루 추정 소모보다 적게, 증량이면 많게 맞춰 가요. " +
-            "목표는 한 주에 조금씩만 바뀌고, 건강을 위한 최저 기준 아래로는 내려가지 않아요."
+        "목표는 한 주에 조금씩만 바뀌고, 건강을 위한 최저 기준 아래로는 내려가지 않아요."
     const val BASIS_INTAKE = "지난 2주 평균 섭취"
     const val BASIS_WEIGHT = "체중 변화"
     const val BASIS_TDEE = "하루 추정 소모"
@@ -61,7 +63,7 @@ internal object TargetCalorieTexts {
 
     /** 맨 위 안내가 다시 계산을 묻는 동안 "목표 바꾸기" 절에 남기는 안내. 카드가 없어진 것으로 읽지 않게 한다(S15P31E101-626 D6) */
     const val RECALC_ASKED_ABOVE = "프로필이 바뀌어 화면 맨 위에서 다시 계산할지 묻고 있어요"
-    const val EDIT_HINT = "직접 정한 목표는 내일부터 적용돼요. 매주 자동 조정이 이 목표를 바꾸지 않아요."
+    const val EDIT_HINT = "직접 정한 목표는 내일부터 적용되고, 자동으로 바뀌지 않아요."
     const val WEIGHT_LINK = "체중 기록하기"
     const val WEIGHT_LINK_HINT = "체중을 자주 기록할수록 목표가 정확해져요"
 
@@ -124,7 +126,7 @@ internal object TargetCalorieTexts {
      */
     fun rangeReason(recommendedKcal: Int?): String {
         val basis = if (recommendedKcal == null) BASIS_RECOMMENDED else "$BASIS_RECOMMENDED ${kcal(recommendedKcal)}"
-        return "범위는 ${basis}를 기준으로 정해져요. 건강을 위해 너무 낮은 값은 고를 수 없어요."
+        return "범위는 ${basis}를 기준으로 정해져요."
     }
 
     /** 근거 줄. 값이 없는 줄은 만들지 않는다 */

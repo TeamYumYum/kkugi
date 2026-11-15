@@ -1,6 +1,5 @@
 package com.nyamnyam.feature.coaching.ui.nutritionchat
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -82,20 +81,6 @@ private val Suggestions =
         Suggestion("영양 상식", "운동 뒤에는 뭘 먹으면 좋아요?"),
     )
 
-private data class StageLook(
-    val pose: String,
-    val line: String,
-)
-
-private fun ChatTurn.stageLook(): StageLook =
-    when (state) {
-        ChatReplyState.Generating -> StageLook("f-q", "음, 기록을 살펴보는 중이에요")
-        ChatReplyState.Completed ->
-            if (answer != null) StageLook("f-smile", "다 찾아봤어요!") else StageLook("f-idle", "조금만 더 알려 주세요")
-        ChatReplyState.Stopped -> StageLook("f-calm", "답변을 멈췄어요")
-        ChatReplyState.Failed -> StageLook("f-calm", "답변을 끝내지 못했어요")
-    }
-
 private val ChatTurn.hasReply: Boolean
     get() = answer != null || clarification.isNotBlank() || notice.isNotBlank() || state != ChatReplyState.Generating
 
@@ -122,7 +107,8 @@ fun NutritionChatScreen(
         if (latest == null) {
             EmptyChat(onAsk, Modifier.weight(1f))
         } else {
-            ChatStage(latest, Modifier.padding(top = GTheme.spacing.small))
+            // 상태 띠는 답변을 찾는 동안만 둔다. 답변이 끝난 뒤에는 답변과 안내만 남긴다(S15P31E101-702)
+            if (latest.state == ChatReplyState.Generating) ChatStage(Modifier.padding(top = GTheme.spacing.small))
             ChatTurns(
                 turns = uiState.turns,
                 canRetry = !uiState.isSending,
@@ -181,26 +167,20 @@ private fun EmptyChat(
 }
 
 @Composable
-private fun ChatStage(
-    turn: ChatTurn,
-    modifier: Modifier = Modifier,
-) {
-    val look = turn.stageLook()
-    val thinking = turn.state == ChatReplyState.Generating
+private fun ChatStage(modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
             .background(GTheme.colors.primarySoft, RoundedCornerShape(GTheme.radius.hero))
-            .animateContentSize()
-            .padding(horizontal = GTheme.spacing.gap, vertical = if (thinking) GTheme.spacing.gap else GTheme.spacing.small)
+            .padding(GTheme.spacing.gap)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GCharacter(look.pose, Modifier.size(if (thinking) 64.dp else 36.dp), contentDescription = null)
+        GCharacter("f-q", Modifier.size(64.dp), contentDescription = null)
         Column(verticalArrangement = Arrangement.spacedBy(GTheme.spacing.small)) {
-            GText(look.line, style = GTheme.typography.label)
-            if (thinking) ThinkingDots()
+            GText("음, 기록을 살펴보는 중이에요", style = GTheme.typography.label)
+            ThinkingDots()
         }
     }
 }

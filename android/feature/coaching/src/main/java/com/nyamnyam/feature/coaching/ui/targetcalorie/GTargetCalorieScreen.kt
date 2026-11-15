@@ -250,7 +250,7 @@ private fun RecalcCard(
             CoachingHint(TargetCalorieTexts.RECALC_ASKED_ABOVE)
             return@GCard
         }
-        CoachingHint(TargetCalorieTexts.RECALC_HINT)
+        CoachingHint(if (target.basis.fromRecords()) TargetCalorieTexts.RECALC_HINT else TargetCalorieTexts.RECALC_HINT_NO_RECORDS)
         // 다시 계산은 직접 정한 목표도 바꾼다(REQ-COACH-14). 누르기 전에 알 수 있게 한다(리뷰 U3)
         if (target.manualTarget) CoachingHint(TargetCalorieTexts.RECALC_OVERRIDES_MANUAL, color = GTheme.colors.danger)
         Spacer(Modifier.height(GTheme.spacing.tiny))
