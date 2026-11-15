@@ -56,7 +56,7 @@ fun NotificationInboxScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().background(GTheme.colors.background).padding(horizontal = GTheme.spacing.gutter)) {
-        GAppBar(NotificationTexts.TITLE, onBack = onBack)
+        GAppBar(NotificationTexts.TITLE, onBack = onBack, padHorizontal = false)
         when {
             uiState.isLoading -> GLoadingState()
             uiState.error ->

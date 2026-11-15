@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.component.KkugiSnackbar
 import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GIcon
+import com.nyamnyam.designsystem.g.GMonthHeader
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.R
@@ -125,12 +126,13 @@ fun GWorkoutScheduleScreen(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, top = 6.dp, bottom = GTheme.spacing.xlarge),
+                .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, bottom = GTheme.spacing.xlarge),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             GAppBar(
                 title = stringResource(R.string.w_tab_schedule_title),
                 onBack = actions.onBack,
+                padHorizontal = false,
                 action = {
                     GText(
                         stringResource(R.string.w_tab_records),
@@ -187,45 +189,19 @@ fun GWorkoutScheduleScreen(
     }
 }
 
-/** "‹ 2026년 10월 ›": 가운데 정렬, 간격 14, 16px 700, 화살표 16 #495057 */
+/** "‹ 2026년 10월 ›": 스트릭·식사 달력과 같은 공통 달력 머리다 */
 @Composable
 private fun MonthHeader(
     state: WorkoutScheduleUiState,
     actions: WorkoutScheduleActions,
 ) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ArrowButton("back", stringResource(R.string.w_tab_prev_month), state.canGoPrevious, actions.onPreviousMonth)
-        GText(
-            MONTH_TITLE.format(state.month),
-            Modifier.semantics { heading() },
-            style = tabText(16f, FontWeight.Bold),
-            maxLines = 1,
-        )
-        ArrowButton("chev", stringResource(R.string.w_tab_next_month), state.canGoNext, actions.onNextMonth)
-    }
-}
-
-@Composable
-private fun ArrowButton(
-    icon: String,
-    description: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Box(
-        Modifier
-            .size(28.dp)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        GIcon(icon, null, tint = if (enabled) SUBTLE else DISABLED_DAY, size = 16.dp)
-    }
+    GMonthHeader(
+        label = MONTH_TITLE.format(state.month),
+        onPrevious = actions.onPreviousMonth,
+        onNext = actions.onNextMonth,
+        canPrevious = state.canGoPrevious,
+        canNext = state.canGoNext,
+    )
 }
 
 /**

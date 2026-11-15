@@ -21,12 +21,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -37,7 +35,7 @@ import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GCallout
 import com.nyamnyam.designsystem.g.GCard
-import com.nyamnyam.designsystem.g.GIcon
+import com.nyamnyam.designsystem.g.GMonthHeader
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.growth.ui.badges.BadgeItem
@@ -66,11 +64,11 @@ fun GStreakDetailScreen(
             .fillMaxSize()
             .background(GTheme.colors.background)
             .verticalScroll(rememberScrollState())
-            .padding(GTheme.spacing.gutter),
+            .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, bottom = GTheme.spacing.gutter),
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        GAppBar("스트릭", onBack = onBack)
+        GAppBar("스트릭", onBack = onBack, padHorizontal = false)
         val content = uiState.content
         if (content == null) {
             if (uiState.hasError) {
@@ -194,19 +192,13 @@ private fun StreakCalendar(
 ) {
     val canPrev = month > content.firstMonth
     val canNext = month < content.lastMonth
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        GText("${month.year}년 ${month.monthValue}월", Modifier.weight(1f).semantics { heading() }, style = GTheme.typography.section)
-        IconButton(
-            onClick = { onMonth(month.minusMonths(1)) },
-            enabled = canPrev,
-            modifier = Modifier.semantics { contentDescription = "이전 달" },
-        ) { GIcon("chev", null, Modifier.rotate(180f), tint = if (canPrev) GTheme.colors.text else GTheme.colors.disabled) }
-        IconButton(
-            onClick = { onMonth(month.plusMonths(1)) },
-            enabled = canNext,
-            modifier = Modifier.semantics { contentDescription = "다음 달" },
-        ) { GIcon("chev", null, tint = if (canNext) GTheme.colors.text else GTheme.colors.disabled) }
-    }
+    GMonthHeader(
+        label = "${month.year}년 ${month.monthValue}월",
+        onPrevious = { onMonth(month.minusMonths(1)) },
+        onNext = { onMonth(month.plusMonths(1)) },
+        canPrevious = canPrev,
+        canNext = canNext,
+    )
     Row(Modifier.fillMaxWidth().padding(vertical = GTheme.spacing.tiny)) {
         listOf("월", "화", "수", "목", "금", "토", "일").forEach {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {

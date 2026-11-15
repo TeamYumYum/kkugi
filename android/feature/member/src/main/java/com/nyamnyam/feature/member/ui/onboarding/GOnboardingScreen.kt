@@ -80,7 +80,19 @@ internal fun GOnboardingScreen(
         },
     ) {
         if (progress > 0) {
-            GAppBar("", onBack = if (progress > 1 && !busy) actions.onBack else null, action = { GText("$progress / 3") })
+            GAppBar(
+                "",
+                onBack =
+                    if (progress > 1 &&
+                        !busy
+                    ) {
+                        actions.onBack
+                    } else {
+                        null
+                    },
+                padHorizontal = false,
+                action = { GText("$progress / 3") },
+            )
             GProgressBar(progress / 3f)
         }
         when (step) {

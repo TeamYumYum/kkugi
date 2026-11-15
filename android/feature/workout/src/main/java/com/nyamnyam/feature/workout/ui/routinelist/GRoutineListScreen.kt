@@ -106,7 +106,6 @@ fun GRoutineListScreen(
                 title = stringResource(R.string.routine_list_title),
                 onBack = actions.onBack,
                 action = { AppBarActions(actions) },
-                modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp),
             )
             PullToRefreshBox(
                 isRefreshing = uiState.isRefreshing,

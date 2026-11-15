@@ -27,10 +27,10 @@ fun GCoachingHomeScreen(
             .fillMaxSize()
             .background(GTheme.colors.background)
             .verticalScroll(rememberScrollState())
-            .padding(GTheme.spacing.gutter),
+            .padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, bottom = GTheme.spacing.gutter),
         verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
     ) {
-        GAppBar("코칭")
+        GAppBar("코칭", padHorizontal = false)
         if (uiState.isLoading) {
             CircularProgressIndicator()
             GText("불러오는 중이에요")

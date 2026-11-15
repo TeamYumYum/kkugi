@@ -130,7 +130,6 @@ private fun Picker(
             GAppBar(
                 title = stringResource(R.string.routine_recommend_title),
                 onBack = actions.onBack,
-                modifier = Modifier.padding(start = gutter, end = gutter, top = 6.dp),
             )
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),

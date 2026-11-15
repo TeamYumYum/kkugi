@@ -102,7 +102,7 @@ fun NutritionChatScreen(
             .imePadding()
             .padding(horizontal = GTheme.spacing.gutter),
     ) {
-        GAppBar("꾸기에게 묻기", onBack = onBack)
+        GAppBar("꾸기에게 묻기", onBack = onBack, padHorizontal = false)
         val latest = uiState.turns.lastOrNull()
         if (latest == null) {
             EmptyChat(onAsk, Modifier.weight(1f))

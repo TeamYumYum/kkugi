@@ -70,7 +70,6 @@ fun WorkoutRecordListScreen(
     Column(modifier = modifier.fillMaxSize().background(GTheme.colors.background)) {
         GAppBar(
             title = stringResource(R.string.record_open),
-            modifier = Modifier.padding(horizontal = GTheme.spacing.gutter),
             onBack = onBack,
             action = onOpenExerciseStats?.let { { recordStatsAction(it) } },
         )
