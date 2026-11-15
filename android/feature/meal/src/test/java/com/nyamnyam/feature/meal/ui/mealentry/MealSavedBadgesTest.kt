@@ -32,7 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import java.math.BigDecimal
 
 /**
- * 저장 뒤 받은 뱃지 알림(REQ-GROWTH-08). S15P31E101-590의 저장 완료 화면 테스트를 옮겼다.
+ * 저장 뒤 받은 배지 알림(REQ-GROWTH-08). S15P31E101-590의 저장 완료 화면 테스트를 옮겼다.
  * 시안에 저장 완료 화면이 없어(S15P31E101-567) 저장한 화면 위에 시트를 띄우고, 다 닫으면 다음 화면으로 떠난다.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -43,20 +43,20 @@ class MealSavedBadgesTest {
     private val firstBadge = EarnedBadge("DIET_FIRST_RECORD", "첫 식사", "첫 식사를 기록했어요.", "2026-11-10T12:30:00+09:00")
 
     @Test
-    fun `첫_식사를_저장하면_뱃지_시트가_뜬다`() {
+    fun `첫_식사를_저장하면_배지_시트가_뜬다`() {
         show(listOf(firstBadge))
 
-        composeRule.onNodeWithText("첫 식사 뱃지를 받았어요").assertIsDisplayed()
+        composeRule.onNodeWithText("첫 식사 배지를 받았어요").assertIsDisplayed()
         composeRule.onNodeWithText(firstBadge.description).assertIsDisplayed()
         composeRule.onNodeWithText("11월 10일").assertIsDisplayed()
     }
 
     @Test
-    fun `뱃지가_없으면_시트_없이_바로_떠난다`() {
+    fun `배지가_없으면_시트_없이_바로_떠난다`() {
         var finished = 0
         show(emptyList(), onFinished = { finished++ })
 
-        composeRule.onNodeWithText("새 뱃지").assertDoesNotExist()
+        composeRule.onNodeWithText("새 배지").assertDoesNotExist()
         composeRule.onNode(isDialog()).assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(1, finished) }
     }
@@ -69,25 +69,25 @@ class MealSavedBadgesTest {
         composeRule.runOnIdle { assertEquals(0, finished) }
         sheetConfirm().performClick()
 
-        composeRule.onNodeWithText("첫 식사 뱃지를 받았어요").assertDoesNotExist()
+        composeRule.onNodeWithText("첫 식사 배지를 받았어요").assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(1, finished) }
     }
 
     @Test
-    fun `뱃지가_둘이면_차례로_띄우고_다_닫으면_떠난다`() {
+    fun `배지가_둘이면_차례로_띄우고_다_닫으면_떠난다`() {
         var finished = 0
         val second = firstBadge.copy(code = "SECOND", name = "서버가 준 둘째 이름", description = "둘째 설명")
         show(listOf(firstBadge, second), onFinished = { finished++ })
 
-        composeRule.onNodeWithText("첫 식사 뱃지를 받았어요").assertIsDisplayed()
-        composeRule.onNodeWithText("${second.name} 뱃지를 받았어요").assertDoesNotExist()
+        composeRule.onNodeWithText("첫 식사 배지를 받았어요").assertIsDisplayed()
+        composeRule.onNodeWithText("${second.name} 배지를 받았어요").assertDoesNotExist()
         sheetConfirm().performClick()
-        composeRule.onNodeWithText("첫 식사 뱃지를 받았어요").assertDoesNotExist()
-        composeRule.onNodeWithText("${second.name} 뱃지를 받았어요").assertIsDisplayed()
+        composeRule.onNodeWithText("첫 식사 배지를 받았어요").assertDoesNotExist()
+        composeRule.onNodeWithText("${second.name} 배지를 받았어요").assertIsDisplayed()
         composeRule.onNodeWithText(second.description).assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(0, finished) }
         sheetConfirm().performClick()
-        composeRule.onNodeWithText("새 뱃지").assertDoesNotExist()
+        composeRule.onNodeWithText("새 배지").assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(1, finished) }
     }
 
@@ -95,7 +95,7 @@ class MealSavedBadgesTest {
     fun `보조_버튼_없이_확인만_그린다`() {
         show(listOf(firstBadge))
 
-        composeRule.onAllNodesWithText("뱃지 모음 보기").assertCountEquals(0)
+        composeRule.onAllNodesWithText("배지 모음 보기").assertCountEquals(0)
         composeRule
             .onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and hasAnyAncestor(isDialog()))
             .assertCountEquals(1)
@@ -103,10 +103,10 @@ class MealSavedBadgesTest {
     }
 
     @Test
-    fun `복원_뒤에도_뱃지_목록이_남는다`() {
+    fun `복원_뒤에도_배지_목록이_남는다`() {
         restoreAfterDismissing(0)
 
-        composeRule.onNodeWithText("첫 식사 뱃지를 받았어요").assertIsDisplayed()
+        composeRule.onNodeWithText("첫 식사 배지를 받았어요").assertIsDisplayed()
         composeRule.onNodeWithText(firstBadge.description).assertIsDisplayed()
         composeRule.onNodeWithText("11월 10일").assertIsDisplayed()
     }
@@ -115,8 +115,8 @@ class MealSavedBadgesTest {
     fun `첫째를_닫고_복원하면_둘째가_뜬다`() {
         restoreAfterDismissing(1)
 
-        composeRule.onNodeWithText("첫 식사 뱃지를 받았어요").assertDoesNotExist()
-        composeRule.onNodeWithText("둘째 뱃지를 받았어요").assertIsDisplayed()
+        composeRule.onNodeWithText("첫 식사 배지를 받았어요").assertDoesNotExist()
+        composeRule.onNodeWithText("둘째 배지를 받았어요").assertIsDisplayed()
         composeRule.onNodeWithText("둘째 설명").assertIsDisplayed()
         composeRule.onNodeWithText("11월 11일").assertIsDisplayed()
     }
@@ -126,7 +126,7 @@ class MealSavedBadgesTest {
         restoreAfterDismissing(2)
 
         composeRule.onNode(isDialog()).assertDoesNotExist()
-        composeRule.onNodeWithText("새 뱃지").assertDoesNotExist()
+        composeRule.onNodeWithText("새 배지").assertDoesNotExist()
     }
 
     private fun restoreAfterDismissing(count: Int) {

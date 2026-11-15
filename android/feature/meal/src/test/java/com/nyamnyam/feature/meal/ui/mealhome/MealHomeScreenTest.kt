@@ -124,7 +124,10 @@ class MealHomeScreenTest {
         composeRule.onNodeWithTag(MEAL_TODAY_ICON_TAG, useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithText("610").assertExists()
         composeRule.onNodeWithText("kcal 남음").assertExists()
-        composeRule.onNodeWithText("1,240 / 1,850kcal").assertExists()
+        // 같은 수치를 한 화면에 되풀이하지 않는다. 남은 kcal은 카드 한 곳에만 쓴다
+        composeRule.onNodeWithText("1,240 / 1,850kcal").assertDoesNotExist()
+        composeRule.onAllNodesWithText("610", substring = true).assertCountEquals(1)
+        composeRule.onNodeWithText("남았어요", substring = true).assertDoesNotExist()
         // 범례는 단백질, 탄수화물, 지방 순서로 섭취량 / 목표
         composeRule.onNodeWithText("72 / 110g").assertExists()
         composeRule.onNodeWithText("148 / 230g").assertExists()
@@ -144,7 +147,7 @@ class MealHomeScreenTest {
         // 음식이 하나뿐인 식사는 음식 kcal을 따로 쓰지 않는다(카드의 큰 숫자 하나뿐)
         composeRule.onAllNodesWithText("320", useUnmergedTree = true).assertCountEquals(1)
         // 13:00의 기본 끼니(점심)는 기록했으므로 남은 끼니 줄이 없다
-        composeRule.onNodeWithText("남았어요", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText("아직 기록 전이에요", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -174,6 +177,15 @@ class MealHomeScreenTest {
     }
 
     @Test
+    fun pastDayWithoutRecordShowsNoRecordInsteadOfShortfall() {
+        val yesterday = today.minusDays(1)
+        setScreen(MealHomeUiState(today = today, selectedDate = yesterday, day = day(emptyList(), date = yesterday, eaten = 0)))
+
+        composeRule.onNodeWithText("기록 없음").assertExists()
+        composeRule.onNodeWithText("1,850kcal 미달").assertDoesNotExist()
+    }
+
+    @Test
     fun withoutTargetOrPlanShowsEatenOnly() {
         setScreen(MealHomeUiState(today = today, day = day(listOf(lunch), targetKcal = null, macroGoals = null)))
 
@@ -196,7 +208,7 @@ class MealHomeScreenTest {
     }
 
     @Test
-    fun waitingRowShowsRemainingAndOpensCapture() {
+    fun waitingRowOpensCapture() {
         var captured = 0
         // 18:00의 기본 끼니는 저녁이다
         setScreen(
@@ -205,7 +217,7 @@ class MealHomeScreenTest {
         )
 
         composeRule.onNodeWithText("저녁").assertExists()
-        composeRule.onNodeWithText("610kcal 남았어요").performClick()
+        composeRule.onNodeWithText("아직 기록 전이에요").performClick()
 
         assertEquals(1, captured)
     }
@@ -222,13 +234,13 @@ class MealHomeScreenTest {
             ),
         )
         composeRule.setContent { GTheme { MealHomeScreen(uiState = state, actions = MealHomeActions()) } }
-        composeRule.onNodeWithText("남았어요", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText("아직 기록 전이에요", useUnmergedTree = true).assertDoesNotExist()
 
         // 오늘이어도 목표를 다 채웠거나 목표가 없으면 없다
         state = MealHomeUiState(today = today, now = LocalTime.of(18, 0), day = day(listOf(breakfast), eaten = 1900))
-        composeRule.onNodeWithText("남았어요", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText("아직 기록 전이에요", useUnmergedTree = true).assertDoesNotExist()
         state = MealHomeUiState(today = today, now = LocalTime.of(18, 0), day = day(listOf(breakfast), targetKcal = null))
-        composeRule.onNodeWithText("남았어요", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText("아직 기록 전이에요", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -266,6 +278,29 @@ class MealHomeScreenTest {
         composeRule.onNodeWithText("사진 찍기").performClick()
 
         assertEquals(listOf("search", "gallery", "camera"), calls)
+    }
+
+    @Test
+    fun dateTapsRightAfterClosingMenuAreIgnored() {
+        val selected = mutableListOf<LocalDate>()
+        composeRule.mainClock.autoAdvance = false
+        setScreen(
+            MealHomeUiState(today = today, day = day(listOf(breakfast))),
+            MealHomeActions(onCapture = {}, onDateSelected = { selected += it }),
+        )
+
+        composeRule.onNodeWithContentDescription("식사 기록하기").performClick()
+        advanceNewStateFirstFrame()
+        composeRule.onNodeWithText("사진 찍기").performClick()
+        advanceNewStateFirstFrame()
+        // 연타가 남긴 탭이 메뉴 뒤의 날짜 칩에 닿아도 날짜는 바뀌지 않는다
+        composeRule.mainClock.advanceTimeBy(100)
+        composeRule.onNodeWithText("26", substring = true).performClick()
+        assertEquals(emptyList<LocalDate>(), selected)
+
+        composeRule.mainClock.advanceTimeBy(DATE_INPUT_GUARD_MS + 100)
+        composeRule.onNodeWithText("26", substring = true).performClick()
+        assertEquals(listOf(LocalDate.of(2026, 10, 26)), selected)
     }
 
     @Test
@@ -502,7 +537,7 @@ class MealHomeScreenTest {
         composeRule.onNodeWithText("10월", substring = true).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("달력").assertDoesNotExist()
         composeRule.onNodeWithText("320", substring = true).assertExists()
-        composeRule.onNodeWithText("남았어요", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText("아직 기록 전이에요", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithText("연결 대기").assertDoesNotExist()
     }
 

@@ -58,7 +58,7 @@ import java.math.BigDecimal
 /**
  * [MealDetailScreen]의 사용자 동작.
  *
- * @property onEdit null이면 "고치기"를 끈다
+ * @property onEdit null이면 "고치기"를 숨긴다
  * @property onDelete null이면 휴지통을 그리지 않는다
  */
 @Immutable
@@ -198,15 +198,17 @@ private fun Sheet(
             MacroCard(detail)
             ItemsCard(detail)
         }
+        // 지난 날짜 식사는 고칠 수 없다(REQ-MEAL-09). 이유 없이 꺼 두지 않고 숨긴다. 휴지통과 같은 조건이다
         val onEdit = actions.onEdit
-        GButton(
-            text = "고치기",
-            onClick = { if (state.canChange) onEdit?.invoke() },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = state.isEditable && onEdit != null,
-            tone = GButtonTone.Neutral,
-            leadingIcon = { GIcon("edit", null, tint = LocalContentColor.current, size = 18.dp) },
-        )
+        if (state.isEditable && onEdit != null) {
+            GButton(
+                text = "고치기",
+                onClick = { if (state.canChange) onEdit() },
+                modifier = Modifier.fillMaxWidth(),
+                tone = GButtonTone.Neutral,
+                leadingIcon = { GIcon("edit", null, tint = LocalContentColor.current, size = 18.dp) },
+            )
+        }
     }
 }
 

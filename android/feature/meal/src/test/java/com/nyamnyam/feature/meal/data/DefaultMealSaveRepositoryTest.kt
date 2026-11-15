@@ -147,7 +147,7 @@ class DefaultMealSaveRepositoryTest {
         }
 
     @Test
-    fun `저장_응답의_새_뱃지를_옮긴다`() =
+    fun `저장_응답의_새_배지를_옮긴다`() =
         runTest {
             val saved =
                 saveWithBadges(
@@ -162,9 +162,9 @@ class DefaultMealSaveRepositoryTest {
             )
         }
 
-    // S15P31E101-675. 저장 직후 시트로 띄울 뱃지를 본 것으로 적는다. 성장 탭이 같은 뱃지를 다시 띄우지 않게 하기 위해서다
+    // S15P31E101-675. 저장 직후 시트로 띄울 배지를 본 것으로 적는다. 성장 탭이 같은 배지를 다시 띄우지 않게 하기 위해서다
     @Test
-    fun `새_뱃지를_본_뱃지로_적는다`() =
+    fun `새_배지를_본_배지로_적는다`() =
         runTest {
             saveWithBadges(
                 """[{"code":"DIET_FIRST_RECORD","name":"첫 식사","description":"첫 식사를 기록했어요.",
@@ -176,14 +176,14 @@ class DefaultMealSaveRepositoryTest {
         }
 
     @Test
-    fun `새_뱃지가_없으면_적지_않는다`() =
+    fun `새_배지가_없으면_적지_않는다`() =
         runTest {
             saveWithBadges("[]")
             assertTrue(shownBadges.marked.isEmpty())
         }
 
     @Test
-    fun `새_뱃지가_비면_빈_목록이다`() =
+    fun `새_배지가_비면_빈_목록이다`() =
         runTest {
             assertTrue(saveWithBadges("[]").newBadges.isEmpty())
         }
