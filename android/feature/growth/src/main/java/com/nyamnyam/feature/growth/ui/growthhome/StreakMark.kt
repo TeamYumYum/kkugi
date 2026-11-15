@@ -37,18 +37,22 @@ enum class StreakMark {
     }
 }
 
-/** [StreakMark.NONE]이면 아무것도 그리지 않는다. 설명은 부르는 쪽이 날짜와 함께 한 문장으로 붙인다 */
+/**
+ * [StreakMark.NONE]이면 아무것도 그리지 않는다. 설명은 부르는 쪽이 날짜와 함께 한 문장으로 붙인다.
+ * 포크는 [tint]로, 덤벨은 [workoutTint]로 그린다. 기본은 같은 색이고, 식단 파랑·운동 분홍을 나눠 쓰려면 둘 다 준다.
+ */
 @Composable
 internal fun StreakMarkIcon(
     mark: StreakMark,
     size: Dp,
     tint: Color,
     modifier: Modifier = Modifier,
+    workoutTint: Color = tint,
 ) {
     if (mark == StreakMark.NONE) return
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         if (mark == StreakMark.WORKOUT || mark == StreakMark.BOTH) {
-            KkugiIcon(icon = KkugiIcons.dumbbellFill, contentDescription = null, size = size, tint = tint)
+            KkugiIcon(icon = KkugiIcons.dumbbellFill, contentDescription = null, size = size, tint = workoutTint)
         }
         if (mark == StreakMark.DIET || mark == StreakMark.BOTH) {
             KkugiIcon(icon = R.drawable.growth_ic_fork_diagonal, contentDescription = null, size = size, tint = tint)

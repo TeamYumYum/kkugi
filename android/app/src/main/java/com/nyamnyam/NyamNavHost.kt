@@ -193,7 +193,7 @@ internal fun NyamNavHost(
 
 /**
  * 화면을 등록하면서 상태 표시줄 여백을 준다. 앱 루트([MainActivity])는 좌우와 아래 여백만 처리하고 위쪽은 여기서 화면마다 준다.
- * 상태 표시줄 뒤까지 배경을 그리는 화면(성장 탭)만 [composable]을 바로 쓰고 여백을 스스로 처리한다.
+ * 상태 표시줄 뒤까지 배경을 그리는 화면(홈·성장 탭)만 [composable]을 바로 쓰고 여백을 스스로 처리한다.
  * 여백을 NavHost 전체에 걸면 그 화면으로 오가는 전환 동안 나가는 화면이 위아래로 밀린다. 그래서 화면 단위로 건다.
  */
 private fun NavGraphBuilder.screen(
@@ -214,6 +214,8 @@ private fun NyamNavGraph(
     navController: NavHostController,
     modifier: Modifier = Modifier,
 ) {
+    // 배지 알림으로 성장 탭에 들어왔는지. 성장 탭이 한 번 읽으면 지운다(S15P31E101-704)
+    var growthFromBadgeNotice by remember { mutableStateOf(false) }
     NavHost(navController = navController, startDestination = "start", modifier = modifier) {
         screen(route = "start") {
             StartRoute(
@@ -234,7 +236,8 @@ private fun NyamNavGraph(
         }
         // 홈(REQ-HOME-01·02·05·06, E05). 촬영은 식사 탭에서 시작하므로 홈에는 촬영 입구가 없다.
         // 마지막 끼니 카드의 "이대로 기록"은 보던 장의 음식을 모두 담아 추천 음식 기록을 연다
-        screen(route = "home") { entry ->
+        // 홈도 성장 탭처럼 정원을 상태 표시줄 뒤까지 그린다. 위쪽 여백은 홈 화면이 위쪽 줄에 직접 준다(S15P31E101-704)
+        composable(route = "home") { entry ->
             HomeRoute(
                 onOpenDietStreak = { navController.navigateFrom(entry, StreakDetailNavigation.ROUTE) },
                 // 성장은 탭 루트가 됐다. 탭을 눌러 간 것과 같은 백스택을 만들도록 탭 이동으로 간다(S15P31E101-654)
@@ -278,6 +281,7 @@ private fun NyamNavGraph(
                 // 그러면 나중에 홈 탭을 눌렀을 때 restoreState가 알림함을 되살려 홈 대신 알림함이 보인다(리뷰 F1).
                 // 그래서 알림함을 먼저 꺼내고 탭으로 간다. 다른 탭의 상태 보존은 그대로다
                 onOpenGrowth = {
+                    growthFromBadgeNotice = true
                     navController.popBackStackFrom(entry)
                     navController.navigateToTab(KkugiTab.Growth)
                 },
@@ -825,6 +829,8 @@ private fun NyamNavGraph(
             GrowthHomeRoute(
                 onOpenStreak = { navController.navigateFrom(entry, StreakDetailNavigation.ROUTE) },
                 onOpenBadges = { navController.navigateFrom(entry, BadgeCollectionNavigation.ROUTE) },
+                fromBadgeNotice = growthFromBadgeNotice,
+                onBadgeNoticeHandled = { growthFromBadgeNotice = false },
                 // 성장은 탭 루트라 뒤로가기를 두지 않는다. 시스템 뒤로가기는 홈 탭으로 간다(S15P31E101-654)
                 // 주간 리포트 카드는 coaching 것이다. growth는 자리만 두고 :app이 꽂는다(S15P31E101-461 D2·D3)
                 topCard = { cardModifier ->

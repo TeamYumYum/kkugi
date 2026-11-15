@@ -212,7 +212,7 @@ internal object HomeTexts {
 
     // ───── 시안 G 홈(H1·E1, S15P31E101-601) ─────
 
-    const val NO_BADGE = "아직 받은 뱃지가 없어요"
+    const val NO_BADGE = "아직 받은 배지가 없어요"
     const val SLEEPING_KKUGI = "잠든 꾸기"
     const val WALKING_KKUGI = "걷는 꾸기"
     const val PARTIAL_ERROR = "일부 기록을 불러오지 못했어요. 확인한 내용만 보여 드려요."
@@ -246,11 +246,11 @@ internal object HomeTexts {
         target: Int,
     ): String = "$counted / ${target}회 이번 주"
 
-    fun badgeEarned(name: String): String = "$name 뱃지를 받았어요"
+    fun badgeEarned(name: String): String = "$name 배지를 받았어요"
 
-    fun badgeCount(count: Int): String = if (count > 0) "받은 뱃지 ${count}개" else NO_BADGE
+    fun badgeCount(count: Int): String = if (count > 0) "받은 배지 ${count}개" else NO_BADGE
 
-    /** 뱃지를 받은 날. 0일 전은 "오늘", 1일 전은 "어제"다 */
+    /** 배지를 받은 날. 0일 전은 "오늘", 1일 전은 "어제"다 */
     fun daysAgo(days: Long): String =
         when (days) {
             0L -> "오늘"
@@ -269,22 +269,14 @@ internal object HomeTexts {
     // ───── E05 홈: 레일과 마지막 끼니 카드 ─────
 
     /** 레일의 대화 단추 글자와 낭독 */
-    const val RAIL_CHAT = "대화"
-    const val RAIL_CHAT_DESCRIPTION = "꾸기와 대화"
+    const val RAIL_CHAT = "꾸기에게 묻기"
+    const val RAIL_CHAT_DESCRIPTION = "꾸기에게 묻기"
 
     /** 레일의 리포트 단추 글자 */
     const val RAIL_REPORT = "리포트"
 
-    /** 레일의 리포트 단추 낭독. 리포트가 아직 없으면 그렇다고 덧붙이고, 안 읽은 리포트 알림이 있으면 알린다 */
-    fun reportRailDescription(
-        available: Boolean,
-        unread: Boolean,
-    ): String =
-        when {
-            !available -> "지난주 리포트, 아직 리포트가 없어요"
-            unread -> "지난주 리포트, 새 리포트 있음"
-            else -> "지난주 리포트"
-        }
+    /** 레일의 리포트 단추 낭독. 안 읽은 리포트 알림이 있으면 알린다. 리포트가 없으면 단추 자체를 보이지 않는다 */
+    fun reportRailDescription(unread: Boolean): String = if (unread) "지난주 리포트, 새 리포트 있음" else "지난주 리포트"
 
     const val LAST_MEAL_ICON = "🍽"
     const val LAST_MEAL_OPEN_HINT = "눌러서 보기"

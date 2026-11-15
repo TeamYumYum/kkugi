@@ -6,7 +6,7 @@ import com.nyamnyam.designsystem.g.GBadgeEarnedSheet
 import com.nyamnyam.feature.growth.ui.badges.BadgeItem
 import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
 
-/** 성장 탭의 뱃지와 다음 단계 안내를 공통 획득 시트의 문구로 바꾼다. */
+/** 성장 탭의 배지와 다음 단계 안내를 공통 획득 시트의 문구로 바꾼다. */
 @Composable
 internal fun BadgeEarnedSheet(
     badge: BadgeItem,

@@ -29,9 +29,9 @@ class GBadgeMedalTest {
         assertEquals(List(3) { BadgeMedalKind.LOCKED }, badges.map { medalKindOf(it.copy(earnedOn = null)) })
     }
 
-    /** 서버에 PR 뱃지 정의가 남아 있어도 화면 모델로 들어오지 않는다(S15P31E101-635) */
+    /** 서버에 PR 배지 정의가 남아 있어도 화면 모델로 들어오지 않는다(S15P31E101-635) */
     @Test
-    fun `남아_있는_PR_뱃지는_메달을_고를_일이_없다`() {
+    fun `남아_있는_PR_배지는_메달을_고를_일이_없다`() {
         val items =
             listOf(GrowthBadge("WORKOUT_PR_1", "첫 PR", "조건", "WORKOUT", "PR_COUNT", 1, LocalDate.of(2026, 11, 10)))
                 .toItems(0, 0)

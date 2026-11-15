@@ -107,7 +107,7 @@ class DefaultHomeRepository internal constructor(
     }
 
     /**
-     * 받지 않은 식단 스트릭 뱃지 가운데 문턱이 가장 낮은 것(S15P31E101-602 D2~D4). 서버 정렬에 기대지 않고 문턱으로 고른다.
+     * 받지 않은 식단 스트릭 배지 가운데 문턱이 가장 낮은 것(S15P31E101-602 D2~D4). 서버 정렬에 기대지 않고 문턱으로 고른다.
      * 서버는 최장 스트릭이 문턱에 닿으면 주고 최장은 현재 스트릭이 문턱까지 올라야 늘므로, 문턱에서 현재 일수를 뺀 값이 남은 날이다.
      * 0 이하이면 지급을 기다리는 중이라 남은 날을 두지 않는다.
      */
@@ -205,7 +205,7 @@ class DefaultHomeRepository internal constructor(
 
         const val REPORT_NOT_FOUND = "NOT_FOUND"
 
-        /** 식단 스트릭 뱃지의 분류와 조건 종류. 서버 계약 `GrowthBadgeResponse`의 현재 값이다 */
+        /** 식단 스트릭 배지의 분류와 조건 종류. 서버 계약 `GrowthBadgeResponse`의 현재 값이다 */
         const val DIET = "DIET"
         const val STREAK_DAYS = "STREAK_DAYS"
 

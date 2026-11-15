@@ -22,13 +22,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** 플랜 S15P31E101-301 T13~T14. 획득 시트가 서버가 준 값을 그대로 보여 주고 뱃지 모음으로 보낸다. */
+/** 플랜 S15P31E101-301 T13~T14. 획득 시트가 서버가 준 값을 그대로 보여 주고 배지 모음으로 보낸다. */
 @RunWith(RobolectricTestRunner::class)
 class BadgeEarnedSheetTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    // ongoing 표본에서 가장 높은 단계로 받은 뱃지. 서버가 준 표시명·설명·받은 날짜를 그대로 쓴다
+    // ongoing 표본에서 가장 높은 단계로 받은 배지. 서버가 준 표시명·설명·받은 날짜를 그대로 쓴다
     private val badges = GrowthSamples.ongoing.toBadges()
     private val earned = badges.last { it.earned }
 
@@ -68,7 +68,7 @@ class BadgeEarnedSheetTest {
         composeRule.onNodeWithText(BadgeTexts.earnedTitle(earnedBadges[1])).assertDoesNotExist()
     }
 
-    // T14(S15P31E101-301), T2(S15P31E101-463). "뱃지 모음 보기"를 누르면 이동 콜백이 불린다
+    // T14(S15P31E101-301), T2(S15P31E101-463). "배지 모음 보기"를 누르면 이동 콜백이 불린다
     @Test
     fun collectionButtonCallsBack() {
         var opened = false
@@ -90,7 +90,7 @@ class BadgeEarnedSheetTest {
         val noDescription = earned.copy(description = "")
 
         assertTrue(BadgeTexts.earnedDescription(noDescription, null).isBlank())
-        // 다음 뱃지가 있으면 설명이 비지 않는다. 그때는 줄을 그린다
+        // 다음 배지가 있으면 설명이 비지 않는다. 그때는 줄을 그린다
         assertTrue(BadgeTexts.earnedDescription(noDescription, earned).isNotBlank())
     }
 

@@ -49,11 +49,12 @@ data class StreakCalendarDay(
 internal val StreakDetailContent.currentMonth: YearMonth get() = YearMonth.from(summary.today)
 
 /**
- * 달력을 넘길 수 있는 범위. 이번 달 기준 앞뒤 [CALENDAR_MONTH_RANGE]개월이다(S15P31E101-686).
+ * 달력을 넘길 수 있는 범위. 이번 달 기준 뒤로 [CALENDAR_MONTH_RANGE]개월까지, 앞으로는 이번 달까지다(S15P31E101-686·704).
+ * 미래 달에는 기록이 없으므로 식사 달력처럼 이번 달을 넘기지 않는다.
  * 서버는 최근 30일만 판정해 주므로 그 밖의 날은 기록 표시 없이 흐린 빈칸으로 보인다. 서버 기간은 늘리지 않는다.
  */
 internal val StreakDetailContent.firstMonth: YearMonth get() = currentMonth.minusMonths(CALENDAR_MONTH_RANGE)
-internal val StreakDetailContent.lastMonth: YearMonth get() = currentMonth.plusMonths(CALENDAR_MONTH_RANGE)
+internal val StreakDetailContent.lastMonth: YearMonth get() = currentMonth
 
 internal const val CALENDAR_MONTH_RANGE = 12L
 

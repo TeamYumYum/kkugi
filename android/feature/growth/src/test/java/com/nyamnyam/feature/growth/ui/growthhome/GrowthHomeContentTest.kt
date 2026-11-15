@@ -346,7 +346,7 @@ class GrowthHomeContentTest {
         )
     }
 
-    // 플랜 S15P31E101-260 T20. 최고 기록을 화면 값에 실어 보낸다. 새 소식 판단과 뱃지 계산이 쓴다(설계 결정 5·7)
+    // 플랜 S15P31E101-260 T20. 최고 기록을 화면 값에 실어 보낸다. 새 소식 판단과 배지 계산이 쓴다(설계 결정 5·7)
     @Test
     fun contentCarriesDietLongestDays() {
         assertEquals(7, GrowthSamples.ongoing.toContent().dietLongestDays)

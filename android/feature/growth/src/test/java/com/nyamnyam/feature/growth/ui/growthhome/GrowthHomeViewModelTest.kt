@@ -278,7 +278,41 @@ class GrowthHomeViewModelTest {
         }
     }
 
-    // T6. 성장 탭을 열면 아직 띄우지 않은 뱃지가 시트로 올라온다(REQ-GROWTH-08)
+    // S15P31E101-704. 배지 알림으로 들어온 입장에서는 배지를 이미 본 경우에도 주간 운동 축하를 미루고, 축하한 주로 적지 않아 다음 입장에서 뜬다
+    @Test
+    fun badgeNoticeEntranceDefersWeeklyCelebration() {
+        runTest {
+            val repository =
+                FakeGrowthRepository(
+                    summary = GrowthSamples.workoutAchievedThisWeek,
+                    memory = EntranceMemory(lastSeenOn = LocalDate.of(2026, 10, 21), celebratedWeek = null),
+                )
+            val viewModel = GrowthHomeViewModel(repository)
+            viewModel.onEnteredFromBadgeNotice()
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.celebrating)
+            assertNull(repository.memory.celebratedWeek)
+        }
+    }
+
+    // S15P31E101-704. 배지 알림이 아닌 입장에서는 새 배지가 있어도 주간 운동 축하를 미루지 않는다
+    @Test
+    fun otherEntranceKeepsWeeklyCelebration() {
+        runTest {
+            val repository =
+                FakeGrowthRepository(
+                    summary = GrowthSamples.workoutAchievedThisWeek,
+                    memory = EntranceMemory(lastSeenOn = LocalDate.of(2026, 10, 21), celebratedWeek = null, shownBadgeCodes = emptySet()),
+                )
+            val viewModel = GrowthHomeViewModel(repository)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.celebrating)
+        }
+    }
+
+    // T6. 성장 탭을 열면 아직 띄우지 않은 배지가 시트로 올라온다(REQ-GROWTH-08)
     @Test
     fun announcesUnseenBadgeOnOpen() {
         runTest {
@@ -306,7 +340,7 @@ class GrowthHomeViewModelTest {
         }
     }
 
-    // T8. 시트를 닫으면 남은 뱃지가 이어서 올라온다. 더 없으면 사라진다
+    // T8. 시트를 닫으면 남은 배지가 이어서 올라온다. 더 없으면 사라진다
     @Test
     fun nextBadgeFollowsAfterDismiss() {
         runTest {
@@ -341,7 +375,7 @@ class GrowthHomeViewModelTest {
         }
     }
 
-    // T10. 기억을 읽지 못하면 띄우지도, 본 것으로 적지도 않는다. 읽기 실패를 첫 실행으로 보면 안 보여 준 뱃지를 적어 버린다
+    // T10. 기억을 읽지 못하면 띄우지도, 본 것으로 적지도 않는다. 읽기 실패를 첫 실행으로 보면 안 보여 준 배지를 적어 버린다
     @Test
     fun memoryFailureAnnouncesNothing() {
         runTest {
@@ -409,7 +443,7 @@ class GrowthHomeViewModelTest {
             )
         }
 
-    /** 받은 뱃지가 둘 있고 아직 하나도 띄우지 않은 상태. 빈 집합이라 "적은 적 없음"(null)과 다르다 */
+    /** 받은 배지가 둘 있고 아직 하나도 띄우지 않은 상태. 빈 집합이라 "적은 적 없음"(null)과 다르다 */
     private fun repositoryWithUnseenBadges() =
         FakeGrowthRepository(
             summary = GrowthSamples.ongoing,

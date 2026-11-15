@@ -21,7 +21,7 @@ object NotificationInboxNavigation {
  *
  * @param onOpenWeeklyReport 주간 리포트 알림. 그 주의 리포트를 연다
  * @param onBackToHome 끼니 추천 알림. 홈으로 돌아간다
- * @param onOpenGrowth 새 뱃지 알림. 성장 탭을 연다
+ * @param onOpenGrowth 새 배지 알림. 성장 탭을 연다
  * @param clock 묶음과 시각 표기의 오늘을 정한다. 테스트가 고정한다
  */
 @Composable

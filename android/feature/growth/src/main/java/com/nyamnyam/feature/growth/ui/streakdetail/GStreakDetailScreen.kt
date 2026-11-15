@@ -233,6 +233,7 @@ private fun CalendarDay(day: StreakCalendarDay) {
     val fill =
         when {
             day.weeklyGoal -> GOLD_FACE
+            day.mark == StreakMark.WORKOUT -> colors.pinkSoft
             marked -> colors.primarySoft
             else -> Color.Transparent
         }
@@ -266,7 +267,13 @@ private fun CalendarDay(day: StreakCalendarDay) {
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            StreakMarkIcon(day.mark, CALENDAR_ICON, if (day.weeklyGoal) GOLD_ICON else colors.primaryInk)
+            // 식단=파랑 포크, 운동=분홍 덤벨. 주간 목표를 채운 날은 둘 다 금색이다(S15P31E101-704)
+            StreakMarkIcon(
+                day.mark,
+                CALENDAR_ICON,
+                if (day.weeklyGoal) GOLD_ICON else colors.primaryInk,
+                workoutTint = if (day.weeklyGoal) GOLD_ICON else colors.pink,
+            )
         }
     }
 }
@@ -277,8 +284,9 @@ private fun StreakLegend() {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         listOf(StreakMark.DIET to "식단", StreakMark.WORKOUT to "운동", StreakMark.BOTH to "둘 다").forEach { (mark, label) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(22.dp).background(GTheme.colors.primarySoft, CircleShape), contentAlignment = Alignment.Center) {
-                    StreakMarkIcon(mark, 15.dp, ink)
+                val soft = if (mark == StreakMark.WORKOUT) GTheme.colors.pinkSoft else GTheme.colors.primarySoft
+                Box(Modifier.size(22.dp).background(soft, CircleShape), contentAlignment = Alignment.Center) {
+                    StreakMarkIcon(mark, 15.dp, ink, workoutTint = GTheme.colors.pink)
                 }
                 GText(label, style = GTheme.typography.caption, color = GTheme.colors.muted)
             }

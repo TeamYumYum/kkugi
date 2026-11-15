@@ -666,20 +666,16 @@ private val SECTION_TOP = 18.dp
 /** "전체 보기" 누르는 영역(48dp)이 제목 글자 줄(약 23dp)보다 높아 위로 늘어나는 양 */
 private val BADGE_HEADING_SLACK = 12.dp
 
-/** 뱃지 제목 글자 아래 여백(시안 `.badge-heading` margin-bottom) */
+/** 배지 제목 글자 아래 여백(시안 `.badge-heading` margin-bottom) */
 private val BADGE_HEADING_BOTTOM = 6.dp
 
 private val BADGE_MEDAL = 64.dp
 
-// 시트 안 글자와 칩 색(시안 garden-blocks.html). G 토큰과 가깝지만 같지 않아 시안 값을 그대로 둔다.
-// 분홍 칩은 pinkSoft(#FFE3EA)보다, 파랑 칩은 primarySoft(#E7F2FE)보다 한 단계 옅다. 진한 파랑 글자만 primaryInk와 같아 토큰을 쓴다
-private val DIET_CHIP_TEXT = Color(0xFFC74C71)
-private val DIET_CHIP_BACKGROUND = Color(0xFFFFE5EC)
-private val WORKOUT_CHIP_BACKGROUND = Color(0xFFE6F1FD)
+// 시트 안 글자 색(시안 garden-blocks.html). G 토큰과 가깝지만 같지 않아 시안 값을 그대로 둔다.
+// 스트릭 칩은 홈과 같이 식단=파랑(primary 계열), 운동=분홍(pink 계열) 토큰을 쓴다(S15P31E101-704)
 private val DAY_CARD_DATE = Color(0xFF74838E)
 private val DAY_CARD_TERM = Color(0xFF8A97A0)
 private val DAY_CARD_DETAIL = Color(0xFF4F5D67)
-private val BADGE_LINK = Color(0xFF7C8993)
 private val BADGE_NAME = Color(0xFF5A6872)
 
 /**
@@ -698,8 +694,8 @@ private fun GStreakRow(
     ) {
         StreakChip(
             GrowthHomeTexts.dietStreakChip(content.dietStreakDays),
-            textColor = DIET_CHIP_TEXT,
-            background = DIET_CHIP_BACKGROUND,
+            textColor = GTheme.colors.primaryInk,
+            background = GTheme.colors.primarySoft,
             modifier = Modifier.testTag("growth-streak-diet"),
         ) {
             // 성장 길 포크는 대각선으로 누운 그림이라 45도 세워 칩에 맞춘다
@@ -708,16 +704,16 @@ private fun GStreakRow(
                 contentDescription = null,
                 modifier = Modifier.graphicsLayer { rotationZ = 45f },
                 size = STREAK_CHIP_ICON,
-                tint = DIET_CHIP_TEXT,
+                tint = GTheme.colors.primaryInk,
             )
         }
         StreakChip(
             GrowthHomeTexts.workoutStreakChip(content.workoutStreakWeeks),
-            textColor = GTheme.colors.primaryInk,
-            background = WORKOUT_CHIP_BACKGROUND,
+            textColor = GTheme.colors.pink,
+            background = GTheme.colors.pinkSoft,
             modifier = Modifier.testTag("growth-streak-workout"),
         ) {
-            GIcon("dumb", null, tint = GTheme.colors.primaryInk, size = STREAK_CHIP_ICON)
+            GIcon("dumb", null, tint = GTheme.colors.pink, size = STREAK_CHIP_ICON)
         }
         Spacer(Modifier.weight(1f))
         Box(
@@ -727,16 +723,16 @@ private fun GStreakRow(
                 .clickable(role = Role.Button, onClick = onOpenStreak),
             contentAlignment = Alignment.Center,
         ) {
-            GText(
-                GrowthHomeTexts.STREAK_CALENDAR_LINK,
-                style = GTheme.typography.body.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
-                color = GTheme.colors.primaryInk,
-            )
+            GText(GrowthHomeTexts.STREAK_CALENDAR_LINK, style = sectionLinkStyle(), color = GTheme.colors.primaryInk)
         }
     }
 }
 
 private val STREAK_CHIP_ICON = 14.dp
+
+/** 시트 안 "스트릭 달력 ›"와 "전체 보기 ›" 링크가 함께 쓰는 글자 형식. 색도 primaryInk로 같다(S15P31E101-704) */
+@Composable
+private fun sectionLinkStyle() = GTheme.typography.body.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
 
 @Composable
 private fun StreakChip(
@@ -951,13 +947,13 @@ private fun GNewsSection(
     }
 }
 
-/** 한 줄에 놓는 뱃지 수. 뱃지 모음과 같게 둔다 */
+/** 한 줄에 놓는 배지 수. 배지 모음과 같게 둔다 */
 private const val BADGES_PER_ROW = 4
 
 /**
- * 받은 뱃지만 메달과 이름으로 보여 준다. 못 받은 뱃지까지 모두 보려면 "전체 보기"로 뱃지 모음에 간다(S15P31E101-675).
- * 칸은 받은 뱃지 수만큼 같은 너비로 나눈다. 셋이면 셋이 고르게 퍼진다(시안 `.badges`).
- * 메달과 링크는 모두 뱃지 모음으로 이동한다.
+ * 받은 배지만 메달과 이름으로 보여 준다. 못 받은 배지까지 모두 보려면 "전체 보기"로 배지 모음에 간다(S15P31E101-675).
+ * 칸은 받은 배지 수만큼 같은 너비로 나눈다. 셋이면 셋이 고르게 퍼진다(시안 `.badges`).
+ * 메달과 링크는 모두 배지 모음으로 이동한다.
  */
 @Composable
 private fun GHomeBadgeSection(
@@ -981,9 +977,9 @@ private fun GHomeBadgeSection(
                     .clickable(onClick = onOpenBadges, role = Role.Button),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val link = GTheme.typography.body.copy(fontSize = 10.sp)
-                GText(BadgeTexts.SECTION_LINK, style = link, color = BADGE_LINK)
-                GText(" ›", Modifier.clearAndSetSemantics { }, style = link, color = BADGE_LINK)
+                val link = sectionLinkStyle()
+                GText(BadgeTexts.SECTION_LINK, style = link, color = GTheme.colors.primaryInk)
+                GText(" ›", Modifier.clearAndSetSemantics { }, style = link, color = GTheme.colors.primaryInk)
             }
         }
         val earned = badges.filter { it.earned }

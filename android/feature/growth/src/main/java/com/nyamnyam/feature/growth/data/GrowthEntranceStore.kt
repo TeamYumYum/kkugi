@@ -103,7 +103,7 @@ class SharedPreferencesGrowthEntranceStore
          * 남아 있는 값은 모두 지금 로그아웃하는 회원의 것이다. 로그아웃 시점에는 회원 식별자를 받지 못해 주인을 가릴 수도 없다.
          *
          * 같은 회원이 다시 로그인하면 걷기와 주간 축하가 한 번 더 나올 수 있다. 다시 나와도 회원이 잃는 것이 없어 받아들인다.
-         * 보여 준 뱃지 기록은 이 파일이 아니라 :core `ShownBadgeStore`에 있고, 그쪽 정리기가 따로 비운다(S15P31E101-675)
+         * 보여 준 배지 기록은 이 파일이 아니라 :core `ShownBadgeStore`에 있고, 그쪽 정리기가 따로 비운다(S15P31E101-675)
          */
         override suspend fun clearOnSignOut() {
             withContext(Dispatchers.IO) { preferences.edit().clear().commit() }

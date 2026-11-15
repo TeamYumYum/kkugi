@@ -29,7 +29,7 @@ import java.time.LocalDate
  * @param onOpenWeeklyReport 레일의 "리포트". 최신 리포트의 주 시작일을 넘긴다(S15P31E101-601)
  * @param onOpenNotifications 상단 줄 종 아이콘. :app이 알림함(H4)을 연다(S15P31E101-615)
  * @param onOpenMy 상단 줄 꾸기 그림 단추. :app이 마이를 연다(S15P31E101-654)
- * @param onOpenChat 레일의 "대화". :app이 영양 대화를 연다
+ * @param onOpenChat 레일의 "꾸기에게 묻기". :app이 영양 대화를 연다
  */
 @Composable
 fun HomeRoute(

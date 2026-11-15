@@ -87,14 +87,14 @@ class BadgeItemTest {
         }
     }
 
-    /** 서버에 PR 뱃지 정의가 남아 있어도 화면 모델로 내보내지 않는다(S15P31E101-635) */
+    /** 서버에 PR 배지 정의가 남아 있어도 화면 모델로 내보내지 않는다(S15P31E101-635) */
     @Test
-    fun `PR_뱃지는_화면_모델에서_빠진다`() {
+    fun `PR_배지는_화면_모델에서_빠진다`() {
         assertTrue(listOf(prBadge(), prBadge(5)).toItems(100, 100).isEmpty())
     }
 
     @Test
-    fun `받은_개수에_PR_뱃지가_들어가지_않는다`() {
+    fun `받은_개수에_PR_배지가_들어가지_않는다`() {
         val items = listOf(workout, prBadge().copy(earnedOn = LocalDate.of(2026, 11, 10))).toItems(0, 0)
         assertEquals(0, earnedCount(items))
     }
@@ -104,11 +104,11 @@ class BadgeItemTest {
         val earned = workout.copy(code = "W1", name = "운동 1주", threshold = 1, earnedOn = LocalDate.of(2026, 11, 10))
         val items = listOf(earned, workout).toItems(0, 0)
         assertEquals("운동 12주", items.nextAfter(items[0])?.name)
-        assertEquals("운동 1주 뱃지를 받았어요", BadgeTexts.earnedTitle(items[0]))
+        assertEquals("운동 1주 배지를 받았어요", BadgeTexts.earnedTitle(items[0]))
     }
 
     @Test
-    fun `스트릭_뱃지의_다음_단계에_PR이_끼지_않는다`() {
+    fun `스트릭_배지의_다음_단계에_PR이_끼지_않는다`() {
         val items = listOf(workout.copy(threshold = 4, earnedOn = LocalDate.of(2026, 11, 10)), prBadge(), workout).toItems(0, 0)
         assertEquals("운동 12주", items.nextAfter(items[0])?.name)
     }

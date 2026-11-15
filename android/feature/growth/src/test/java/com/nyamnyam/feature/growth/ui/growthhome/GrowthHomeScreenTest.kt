@@ -130,8 +130,8 @@ class GrowthHomeScreenTest {
         assertEquals(1, dismissed)
     }
 
-    // 플랜 S15P31E101-260 T20(리뷰 F3). 받은 뱃지와 남은 일수가 각각 제 출처를 쓴다.
-    // 받았는지는 서버가 준 뱃지로 정하고(2개), 남은 일수만 현재 스트릭 9일로 센다(S15P31E101-300 설계 결정 2).
+    // 플랜 S15P31E101-260 T20(리뷰 F3). 받은 배지와 남은 일수가 각각 제 출처를 쓴다.
+    // 받았는지는 서버가 준 배지로 정하고(2개), 남은 일수만 현재 스트릭 9일로 센다(S15P31E101-300 설계 결정 2).
     @Test
     fun badgesAndNewsUseCurrentAndLongestSeparately() {
         val summary =
@@ -151,17 +151,17 @@ class GrowthHomeScreenTest {
             }
         }
 
-        composeRule.onAllNodesWithText("뱃지 2개 받았어요").assertCountEquals(1)
-        composeRule.onAllNodesWithContentDescription("식단 7일 뱃지, 받았어요").assertCountEquals(1)
-        composeRule.onAllNodesWithContentDescription("식단 30일 뱃지, 21일 남았어요").assertCountEquals(1)
-        composeRule.onAllNodesWithContentDescription("식단 100일 뱃지, 91일 남았어요").assertCountEquals(1)
+        composeRule.onAllNodesWithText("배지 2개 받았어요").assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription("식단 7일 배지, 받았어요").assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription("식단 30일 배지, 21일 남았어요").assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription("식단 100일 배지, 91일 남았어요").assertCountEquals(1)
         // 스트릭 카드는 현재 일수를 쓴다
         composeRule.onAllNodesWithContentDescription("식단 스트릭 9일째, 자세히 보기").assertCountEquals(1)
         // 최고 기록 숫자는 성장 탭 어디에도 나오지 않는다(Q-GROWTH-05)
         composeRule.onAllNodesWithText("12", substring = true).assertCountEquals(0)
     }
 
-    // 플랜 S15P31E101-260 T21. 메달이든 "전체 보기"든 누르면 뱃지 모음으로 간다(설계 결정 8)
+    // 플랜 S15P31E101-260 T21. 메달이든 "전체 보기"든 누르면 배지 모음으로 간다(설계 결정 8)
     @Test
     fun badgeRowOpensBadgeCollection() {
         var badges = 0
@@ -176,8 +176,8 @@ class GrowthHomeScreenTest {
         }
 
         // 진행 중 목데이터는 서버가 3일·7일을 지급해 두었고 30일은 잠겨 있다
-        composeRule.onNodeWithContentDescription("식단 7일 뱃지, 받았어요").performScrollTo().performClick()
-        composeRule.onNodeWithContentDescription("식단 30일 뱃지, 23일 남았어요").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("식단 7일 배지, 받았어요").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("식단 30일 배지, 23일 남았어요").performScrollTo().performClick()
         composeRule.onNodeWithText(BadgeTexts.SECTION_LINK).performScrollTo().performClick()
 
         assertEquals(3, badges)

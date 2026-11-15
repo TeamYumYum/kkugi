@@ -76,20 +76,19 @@ class GStreakDetailScreenTest {
                 )
             }
         }
-        // 이번 달에서 미래 달로도, 서버 기간(최근 30일)보다 앞선 달로도 넘어간다(S15P31E101-686)
+        // 이번 달에서 미래 달로는 넘어가지 않고, 서버 기간(최근 30일)보다 앞선 달로는 넘어간다(S15P31E101-686·704)
         composeRule.onNodeWithText("2026년 11월").assertExists()
-        composeRule.onNodeWithContentDescription("다음 달").performScrollTo().performClick()
-        composeRule.onNodeWithText("2026년 12월").assertExists()
-        repeat(3) { composeRule.onNodeWithContentDescription("이전 달").performScrollTo().performClick() }
+        composeRule.onNodeWithContentDescription("다음 달").performScrollTo().assertIsNotEnabled()
+        repeat(2) { composeRule.onNodeWithContentDescription("이전 달").performScrollTo().performClick() }
         composeRule.onNodeWithText("2026년 9월").assertExists()
         restoration.emulateSavedInstanceStateRestore()
         composeRule.onNodeWithText("2026년 9월").assertExists()
-        // 앞뒤 12개월 끝에서는 막힌다
+        // 12개월 전과 이번 달 끝에서는 막힌다
         repeat(11) { composeRule.onNodeWithContentDescription("이전 달").performScrollTo().performClick() }
         composeRule.onNodeWithText("2025년 11월").assertExists()
         composeRule.onNodeWithContentDescription("이전 달").assertIsNotEnabled()
-        repeat(24) { composeRule.onNodeWithContentDescription("다음 달").performScrollTo().performClick() }
-        composeRule.onNodeWithText("2027년 11월").assertExists()
+        repeat(12) { composeRule.onNodeWithContentDescription("다음 달").performScrollTo().performClick() }
+        composeRule.onNodeWithText("2026년 11월").assertExists()
         composeRule.onNodeWithContentDescription("다음 달").assertIsNotEnabled()
     }
 

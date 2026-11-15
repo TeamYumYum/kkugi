@@ -49,7 +49,7 @@ class BadgeTextsTest {
     }
 
     @Test
-    fun `모음_안내가_없어진_PR_뱃지를_말하지_않는다`() {
+    fun `모음_안내가_없어진_PR_배지를_말하지_않는다`() {
         assertFalse(BadgeTexts.COLLECTION_HINT.contains("PR"))
         assertTrue(BadgeTexts.COLLECTION_HINT.contains("첫 식사"))
         assertTrue(BadgeTexts.COLLECTION_HINT.contains("첫 운동"))

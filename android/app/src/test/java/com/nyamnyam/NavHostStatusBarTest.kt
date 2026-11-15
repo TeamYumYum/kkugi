@@ -11,7 +11,7 @@ import java.io.File
  */
 class NavHostStatusBarTest {
     @Test
-    fun onlyGrowthTabSkipsStatusBarPadding() {
+    fun onlyHomeAndGrowthTabsSkipStatusBarPadding() {
         // 테스트는 모듈 폴더(android/app)에서 돈다. 파일을 못 찾으면 건너뛰지 않고 실패한다
         val source = File("src/main/java/com/nyamnyam/NyamNavHost.kt")
         assertTrue("NyamNavHost.kt를 찾지 못했다: ${source.absolutePath}", source.isFile)
@@ -20,10 +20,10 @@ class NavHostStatusBarTest {
                 .findAll(source.readText())
                 .map { it.groupValues[1].trim() }
                 .toList()
-        // 하나는 screen() 안의 등록, 하나는 상태 표시줄 뒤까지 그리는 성장 탭이다
+        // 하나는 screen() 안의 등록, 나머지는 상태 표시줄 뒤까지 그리는 홈과 성장 탭이다
         assertEquals(
             "composable(로 직접 등록한 화면이 있다. 상태 표시줄 여백을 받으려면 screen(으로 등록한다: $calls",
-            listOf("route = route, arguments = arguments", "route = \"growth-home\""),
+            listOf("route = route, arguments = arguments", "route = \"home\"", "route = \"growth-home\""),
             calls,
         )
     }

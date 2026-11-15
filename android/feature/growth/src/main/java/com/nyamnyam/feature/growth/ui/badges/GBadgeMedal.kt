@@ -19,7 +19,7 @@ import com.nyamnyam.designsystem.g.GTheme
 /** 메달 원 지름. 쓰는 쪽이 칸 너비를 맞출 때도 이 값을 본다(S15P31E101-302 리뷰 F3) */
 internal val G_BADGE_MEDAL_SIZE = 62.dp
 
-/** 뱃지 모음과 스트릭 상세가 같은 크기와 색의 메달을 쓴다. */
+/** 배지 모음과 스트릭 상세가 같은 크기와 색의 메달을 쓴다. */
 @Composable
 internal fun GBadgeMedal(
     badge: BadgeItem,
@@ -27,7 +27,7 @@ internal fun GBadgeMedal(
 ) {
     val kind = medalKindOf(badge)
     Box(
-        // 성장 길은 한 줄에 서버 뱃지를 모두 놓는다. 고정 크기면 넘치므로 칸이 좁으면 원 비율로 줄인다(S15P31E101-504)
+        // 성장 길은 한 줄에 서버 배지를 모두 놓는다. 고정 크기면 넘치므로 칸이 좁으면 원 비율로 줄인다(S15P31E101-504)
         modifier.widthIn(max = G_BADGE_MEDAL_SIZE).aspectRatio(1f).background(medalBackground(kind), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
@@ -36,11 +36,11 @@ internal fun GBadgeMedal(
 }
 
 /**
- * 받은 뱃지의 표식.
+ * 받은 배지의 표식.
  *
- * 뱃지마다 그림이 있으면 그것을 먼저 쓴다(S15P31E101-636). 같은 묶음 안에서도 3일과 100일이 달라 보인다.
+ * 배지마다 그림이 있으면 그것을 먼저 쓴다(S15P31E101-636). 같은 묶음 안에서도 3일과 100일이 달라 보인다.
  * 그림이 없는 code는 묶음 기본 메달로 떨어진다. 스트릭은 불꽃, 첫 기록은 트로피다.
- * 잠긴 뱃지는 code와 상관없이 자물쇠 하나를 쓴다. 못 받은 뱃지를 미리 보이면 기대가 꺾인다.
+ * 잠긴 배지는 code와 상관없이 자물쇠 하나를 쓴다. 못 받은 배지를 미리 보이면 기대가 꺾인다.
  */
 @Composable
 private fun MedalMark(

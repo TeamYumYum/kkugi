@@ -28,7 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import java.io.IOException
 import java.time.LocalDate
 
-/** 마이 화면의 뱃지 선반(S15P31E101-624 D6). */
+/** 마이 화면의 배지 선반(S15P31E101-624 D6). */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class BadgeShelfTest {
@@ -41,7 +41,7 @@ class BadgeShelfTest {
         earnedOn: LocalDate? = null,
     ) = BadgeItem(code = code, name = code, earnedOn = earnedOn, remaining = null, top = false, category = category)
 
-    /** 받은 뱃지를 최근 순으로 먼저 놓고, 남는 칸은 묶음마다 다음에 받을 뱃지부터 채운다 */
+    /** 받은 배지를 최근 순으로 먼저 놓고, 남는 칸은 묶음마다 다음에 받을 배지부터 채운다 */
     @Test
     fun shelfPicksEarnedThenNext() {
         val badges =
@@ -69,9 +69,9 @@ class BadgeShelfTest {
         val badges = listOf(badge("D1", "DIET", LocalDate.of(2026, 10, 1)), badge("D3", "DIET"))
         composeRule.setContent { GTheme { BadgeShelf(BadgeShelfUiState(badges), { opened++ }) } }
 
-        composeRule.onNodeWithText("뱃지 1개 받았어요").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("배지 1개 받았어요").assertIsDisplayed().performClick()
         assertEquals(1, opened)
-        composeRule.onNodeWithContentDescription("모을 수 있는 뱃지 2개").assertExists()
+        composeRule.onNodeWithContentDescription("모을 수 있는 배지 2개").assertExists()
         composeRule.onNodeWithText("1/2").assertIsDisplayed()
         composeRule.onNodeWithText("+", substring = true).assertDoesNotExist()
     }
@@ -83,7 +83,7 @@ class BadgeShelfTest {
         composeRule.setContent { GTheme { BadgeShelf(BadgeShelfUiState(badges), {}) } }
 
         composeRule.onNodeWithText("1/10").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("모을 수 있는 뱃지 10개").assertExists()
+        composeRule.onNodeWithContentDescription("모을 수 있는 배지 10개").assertExists()
         // 화면에 실제로 그려진 남은 수를 본다(리뷰 F5)
         composeRule.onNodeWithText("+6").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("그 밖에 6개").assertExists()
@@ -96,17 +96,17 @@ class BadgeShelfTest {
         val badges = listOf(badge("D1", "DIET", LocalDate.of(2026, 10, 1)))
         composeRule.setContent { GTheme { BadgeShelf(BadgeShelfUiState(badges), { opened++ }, enabled = false) } }
 
-        composeRule.onNodeWithText("뱃지 1개 받았어요").assertHasNoClickAction()
+        composeRule.onNodeWithText("배지 1개 받았어요").assertHasNoClickAction()
         assertEquals(0, opened)
     }
 
-    /** 뱃지를 읽지 못했어도 제목 줄로 뱃지 모음에 갈 수 있다 */
+    /** 배지를 읽지 못했어도 제목 줄로 배지 모음에 갈 수 있다 */
     @Test
     fun emptyShelfStillOpensCollection() {
         var opened = 0
         composeRule.setContent { GTheme { BadgeShelf(BadgeShelfUiState(), { opened++ }) } }
 
-        composeRule.onNodeWithText("뱃지 모음").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("배지 모음").assertIsDisplayed().performClick()
         assertEquals(1, opened)
     }
 

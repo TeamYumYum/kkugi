@@ -54,7 +54,7 @@ sealed interface NotificationInboxEvent {
     /** 끼니 추천 알림. 홈으로 돌아가 말풍선의 추천을 보게 한다 */
     data object BackToHome : NotificationInboxEvent
 
-    /** 새 뱃지 알림. 성장 탭에서 받은 뱃지를 보게 한다(S15P31E101-616) */
+    /** 새 배지 알림. 성장 탭에서 받은 배지를 보게 한다(S15P31E101-616) */
     data object OpenGrowth : NotificationInboxEvent
 }
 
