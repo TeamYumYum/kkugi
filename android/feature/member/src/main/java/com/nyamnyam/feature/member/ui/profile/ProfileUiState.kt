@@ -69,8 +69,8 @@ data class ProfileErrors(
  * @property form 서버에서 읽은 뒤의 입력. 읽기 전에는 null이다
  * @property savedForm 서버에 저장되어 있는 값. 읽거나 저장할 때 맞춘다. 프로세스가 다시 만들어져 알 수 없으면 null이다
  * @property isSaving 프로필을 서버에 저장하는 중
- * @property avatar 지금 프로필 그림. 고르면 "저장하기"와 별개로 바로 저장하므로 [form] 밖에 둔다(S15P31E101-337)
- * @property isChangingAvatar 고른 그림을 서버에 저장하는 중. 그동안 다시 고를 수 없다
+ * @property avatar 화면이 보이는 프로필 그림. 고르기만 하고 "저장"을 눌러야 서버에 반영한다. 그림은 따로 바꾸는 API가 있어 [form] 밖에 둔다(S15P31E101-337, S15P31E101-701)
+ * @property savedAvatar 서버에 저장되어 있는 그림. 읽거나 저장할 때 맞춘다. 프로세스가 다시 만들어져 알 수 없으면 null이다
  * @property exit 화면을 떠나야 하는 이유. 화면 회전에도 남도록 이벤트가 아니라 상태로 든다
  */
 data class ProfileUiState(
@@ -79,15 +79,15 @@ data class ProfileUiState(
     val errors: ProfileErrors = ProfileErrors(),
     val isSaving: Boolean = false,
     val avatar: ProfileAvatar = ProfileAvatar.FRONT,
-    val isChangingAvatar: Boolean = false,
     val exit: ProfileExit? = null,
     val savedForm: ProfileForm? = null,
+    val savedAvatar: ProfileAvatar? = null,
 ) {
     /**
-     * 저장하지 않은 입력이 있는지(S15P31E101-624 D9). 저장 버튼을 켜고, 나갈 때 물어볼지 정한다.
-     * 저장된 값을 모르면 있다고 본다. 고친 내용을 조용히 버리는 쪽보다 한 번 더 묻는 쪽이 안전하다
+     * 저장하지 않은 입력이나 그림이 있는지(S15P31E101-624 D9, S15P31E101-701). 저장 버튼을 켜고, 나갈 때 물어볼지 정한다.
+     * 저장된 입력을 모르면 있다고 본다. 고친 내용을 조용히 버리는 쪽보다 한 번 더 묻는 쪽이 안전하다
      */
-    val isDirty: Boolean get() = form != null && form != savedForm
+    val isDirty: Boolean get() = form != null && (form != savedForm || (savedAvatar != null && avatar != savedAvatar))
 }
 
 /** 화면이 한 번만 처리하는 일. */
@@ -97,10 +97,4 @@ sealed interface ProfileEvent {
 
     /** 저장하지 못했다. 다시 시도할 수 있게 안내한다 */
     data object SaveFailed : ProfileEvent
-
-    /** 고른 그림을 저장했다 */
-    data object AvatarChanged : ProfileEvent
-
-    /** 고른 그림을 저장하지 못했다. 이전 그림을 그대로 둔다 */
-    data object AvatarChangeFailed : ProfileEvent
 }

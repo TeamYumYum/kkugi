@@ -23,7 +23,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -37,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GCard
 import com.nyamnyam.designsystem.g.GCharacter
+import com.nyamnyam.designsystem.g.GConfirmDialog
 import com.nyamnyam.designsystem.g.GGridBackground
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GText
@@ -64,14 +69,14 @@ private val SLOPE_HEIGHT = 14.dp
 private val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
 
 /**
- * Y1. 위에서부터 나(그림·닉네임), 내 목표(하루 목표·체중), 목표·신체 정보, 뱃지, 설정 순서로 둔다(S15P31E101-624).
+ * Y1. 위에서부터 나(그림·닉네임), 내 목표(하루 목표·체중), 목표·신체 정보, 배지, 설정 순서로 둔다(S15P31E101-624).
  * 영양 채팅 입구는 마이에 두지 않는다. 화면 설계 2의 Y1′을 따르고, 채팅은 홈에서 연다(S15P31E101-682).
  * 카드마다 목적지가 하나다. 머리 카드는 그림·닉네임 수정, 타일은 Coaching의 목표 칼로리와 체중 화면, 신체 정보 카드는 목표·신체 정보 수정이다.
- * 연필은 고치는 화면, 화살표는 보는 화면으로 간다는 뜻으로만 쓴다. 바로 실행되는 로그아웃에는 둘 다 붙이지 않는다.
+ * 연필은 고치는 화면, 화살표는 보는 화면으로 간다는 뜻으로만 쓴다. 로그아웃은 확인 대화상자를 열 뿐이라 둘 다 붙이지 않는다.
  * 실제 조회값만 표시하며 미지원 리포트·기기 연결은 노출하지 않는다.
  *
  * @param today 만 나이를 세는 기준 날짜. 테스트가 고정한다
- * @param badgeShelf 받은 뱃지 미리보기 자리. Growth 것이라 :app이 꽂는다. 없으면 "뱃지 모음" 줄을 둔다.
+ * @param badgeShelf 받은 배지 미리보기 자리. Growth 것이라 :app이 꽂는다. 없으면 "배지 모음" 줄을 둔다.
  *   둘째 인자는 이 화면의 다른 줄과 같은 잠금 상태다. 로그아웃 중이거나 떠나는 중에는 거짓이다(리뷰 F2)
  * @param notificationsEnabled 기기의 앱 알림이 켜져 있는지. 모르면 null이고 알림 줄에 상태를 쓰지 않는다
  */
@@ -91,6 +96,7 @@ internal fun GMyScreen(
 ) {
     val context = LocalContext.current
     val enabled = !uiState.isLoggingOut && !uiState.loggedOut && uiState.exit == null
+    var confirmLogout by rememberSaveable { mutableStateOf(false) }
     GMemberPage(modifier, title = MyTexts.TITLE, onBack = onBack, snackbarHostState = snackbarHostState) {
         val profile = uiState.profile
         when {
@@ -123,11 +129,11 @@ internal fun GMyScreen(
                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
                 )
             })
-            // 로그아웃은 확인 없이 바로 한다(REQ-MEMBER-04). 다른 화면으로 가는 줄처럼 보이지 않게 화살표를 뺀다
+            // 로그아웃은 확인 대화상자를 거친다(S15P31E101-701). 다른 화면으로 가는 줄처럼 보이지 않게 화살표를 뺀다
             GMemberRow(
                 if (uiState.isLoggingOut) MyTexts.LOGGING_OUT else MyTexts.LOGOUT,
                 enabled = enabled,
-                onClick = actions.onLogout,
+                onClick = { confirmLogout = true },
                 showChevron = false,
             )
         }
@@ -144,6 +150,19 @@ internal fun GMyScreen(
                 GText(MyTexts.WITHDRAW, color = GTheme.colors.muted, style = GTheme.typography.label)
             }
         }
+    }
+    if (confirmLogout && enabled) {
+        GConfirmDialog(
+            title = MyTexts.LOGOUT_CONFIRM_TITLE,
+            message = MyTexts.LOGOUT_CONFIRM_BODY,
+            confirmLabel = MyTexts.LOGOUT_CONFIRM,
+            onConfirm = {
+                confirmLogout = false
+                actions.onLogout()
+            },
+            dismissLabel = MyTexts.LOGOUT_CANCEL,
+            onDismiss = { confirmLogout = false },
+        )
     }
 }
 

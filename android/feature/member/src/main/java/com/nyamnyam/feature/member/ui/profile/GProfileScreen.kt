@@ -42,6 +42,7 @@ import com.nyamnyam.designsystem.g.GButtonTone
 import com.nyamnyam.designsystem.g.GCard
 import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GChip
+import com.nyamnyam.designsystem.g.GConfirmDialog
 import com.nyamnyam.designsystem.g.GSheet
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
@@ -161,7 +162,7 @@ internal fun GProfileScreen(
                         GButton(
                             "프로필 그림 바꾸기",
                             { avatarSheet = true },
-                            enabled = enabled && !uiState.isChangingAvatar,
+                            enabled = enabled,
                             tone = GButtonTone.Neutral,
                         )
                     }
@@ -243,7 +244,7 @@ internal fun GProfileScreen(
     if (avatarSheet && uiState.form != null && section == ProfileSection.IDENTITY) {
         GSheet({ avatarSheet = false }, ProfileTexts.AVATAR_SHEET_TITLE) {
             GText(ProfileTexts.AVATAR_SHEET_DESCRIPTION)
-            GAvatarGrid(uiState.avatar, enabled = enabled && !uiState.isChangingAvatar) { avatar ->
+            GAvatarGrid(uiState.avatar, enabled = enabled) { avatar ->
                 actions.onAvatarSelect(avatar)
                 // 상태만 끄면 시트가 전환 없이 사라진다. 덮개 탭과 같은 내려가는 전환 뒤 닫는다(S15P31E101-630)
                 dismiss()
@@ -251,19 +252,18 @@ internal fun GProfileScreen(
         }
     }
     if (confirmLeave) {
-        GSheet({ confirmLeave = false }, ProfileTexts.LEAVE_TITLE) {
-            GText(ProfileTexts.LEAVE_BODY)
-            GButton(ProfileTexts.LEAVE_STAY, { confirmLeave = false }, Modifier.fillMaxWidth())
-            GButton(
-                ProfileTexts.LEAVE_DISCARD,
-                {
-                    confirmLeave = false
-                    actions.onBack()
-                },
-                Modifier.fillMaxWidth(),
-                tone = GButtonTone.Outline,
-            )
-        }
+        // 팀 공통 나가기 확인. 루틴 편집과 같은 가운데 대화상자 형식이다(S15P31E101-701)
+        GConfirmDialog(
+            title = ProfileTexts.LEAVE_TITLE,
+            message = ProfileTexts.LEAVE_BODY,
+            confirmLabel = ProfileTexts.LEAVE_DISCARD,
+            onConfirm = {
+                confirmLeave = false
+                actions.onBack()
+            },
+            dismissLabel = ProfileTexts.LEAVE_STAY,
+            onDismiss = { confirmLeave = false },
+        )
     }
 }
 

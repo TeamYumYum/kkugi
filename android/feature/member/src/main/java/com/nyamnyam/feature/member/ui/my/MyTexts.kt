@@ -51,6 +51,12 @@ internal object MyTexts {
     const val LOGOUT = "로그아웃"
     const val LOGGING_OUT = "로그아웃하는 중"
 
+    /** 로그아웃 확인. 팀 공통의 가운데 대화상자 형식이다(S15P31E101-701) */
+    const val LOGOUT_CONFIRM_TITLE = "로그아웃할까요?"
+    const val LOGOUT_CONFIRM_BODY = "다시 로그인하기 전에는 기록을 보거나 쓸 수 없어요"
+    const val LOGOUT_CONFIRM = "로그아웃"
+    const val LOGOUT_CANCEL = "취소"
+
     /** 탈퇴 입구(화면 설계 my-leave의 "탈퇴하기", S15P31E101-286) */
     const val WITHDRAW = "탈퇴하기"
     const val REFRESH_FAILED = "바뀐 프로필을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요"
@@ -84,8 +90,8 @@ internal object MyTexts {
     const val AGE = "나이"
     const val ACTIVITY = "활동량"
 
-    /** 뱃지 자리를 :app이 꽂지 않았을 때의 줄 */
-    const val BADGES = "뱃지 모음"
+    /** 배지 자리를 :app이 꽂지 않았을 때의 줄 */
+    const val BADGES = "배지 모음"
     const val NOTIFICATION_SETTINGS = "알림 설정"
 
     /** 체중 타일의 이름. 값은 가장 최근 체중 기록이다(REQ-MEMBER-08) */

@@ -14,7 +14,7 @@ internal object WithdrawalTexts {
             "사진 없이 남긴 식사 기록",
             "운동 기록, 루틴, 운동 일정",
             "체중 기록과 목표",
-            "꾸기, 뱃지, 스트릭",
+            "꾸기, 배지, 스트릭",
             "이 폰에 남은 보내지 않은 운동 기록",
         )
     const val KEPT_HEADER = "남는 데이터"
@@ -29,7 +29,7 @@ internal object WithdrawalTexts {
     const val CONFIRM_TITLE = "정말 탈퇴할까요?"
     const val CONFIRM_DESCRIPTION = "탈퇴하면 다시 로그인해도 기록을 되돌릴 수 없어요."
     const val CONFIRM_LOSS_RECORDS = "식사·운동·체중 기록"
-    const val CONFIRM_LOSS_KKUGI = "꾸기와 뱃지, 스트릭"
+    const val CONFIRM_LOSS_KKUGI = "꾸기와 배지, 스트릭"
     const val CONFIRM = "탈퇴하기"
     const val KEEP_USING = "계속 쓸게요"
 }

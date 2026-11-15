@@ -45,7 +45,8 @@ import javax.inject.Inject
  * 프로필 모델이 시작 체중을 가지므로, 불러온 시작 체중을 폼 밖에 들고 있다가 저장할 때 그대로 넘긴다.
  * 의존성은 Repository 인터페이스만 받는다(규칙 viewmodel-repository-only).
  *
- * 그림은 고르는 즉시 그림 변경 API로 저장하고 "저장하기"와 섞지 않는다(S15P31E101-337).
+ * 그림도 고르기만 하고 "저장"을 눌러야 반영한다(S15P31E101-701). 수정 API가 그림을 받지 않아, 저장하면 프로필을 저장한 뒤 그림 변경 API를 이어 부른다.
+ * 저장하지 않고 나가면 그림도 버려진다.
  *
  * 고치던 입력은 [SavedStateHandle]에 남겨 화면 회전과 프로세스 복원 뒤에도 이어 쓴다. 복원했으면 서버를 다시 부르지 않는다.
  * 화면을 다시 열면 새 ViewModel이 서버에서 다시 읽으므로 저장한 값이 보인다.
@@ -155,6 +156,7 @@ class ProfileViewModel internal constructor(
                 startWeightKg = startWeightKg,
                 activityLevel = form.activityLevel,
             )
+        val pickedAvatar = state.avatar
         update { it.copy(isSaving = true, errors = ProfileErrors()) }
         viewModelScope.launch {
             val result =
@@ -169,8 +171,9 @@ class ProfileViewModel internal constructor(
                 is ProfileUpdateResult.Updated -> {
                     keep(result.profile)
                     val saved = formOf(result.profile)
-                    update { it.copy(form = saved, savedForm = saved, isSaving = false, avatar = result.profile.avatar) }
-                    _events.send(ProfileEvent.Saved)
+                    // 화면의 그림은 고른 그대로 두고, 서버가 아는 그림만 맞춘다
+                    update { it.copy(form = saved, savedForm = saved, savedAvatar = result.profile.avatar) }
+                    saveAvatar(pickedAvatar, result.profile.avatar)
                 }
                 is ProfileUpdateResult.Rejected ->
                     update { it.copy(isSaving = false, errors = rejectionErrors(form, result.reason)) }
@@ -185,33 +188,45 @@ class ProfileViewModel internal constructor(
     }
 
     /**
-     * 고른 그림을 바로 저장한다. 지금 그림과 같거나, 읽기 전이거나, 다른 그림을 저장하는 중이면 무시한다.
-     * 성공하면 그림을 바꾸고, 실패하면 이전 그림을 그대로 둔 채 알린다.
+     * 고른 그림을 화면에 보인다. 서버에는 "저장"을 누를 때 보낸다. 읽기 전이거나 저장 중이거나 지금 그림과 같으면 무시한다.
      */
     fun onAvatarSelect(avatar: ProfileAvatar) {
         val state = _uiState.value
-        if (state.form == null || state.isChangingAvatar || state.avatar == avatar) return
-        update { it.copy(isChangingAvatar = true) }
-        viewModelScope.launch {
-            val result =
-                try {
-                    repository.changeAvatar(avatar)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    AvatarChangeResult.Failure
-                }
-            when (result) {
-                is AvatarChangeResult.Changed -> {
-                    update { it.copy(avatar = result.profile.avatar, isChangingAvatar = false) }
-                    _events.send(ProfileEvent.AvatarChanged)
-                }
-                AvatarChangeResult.LoginRequired -> update { it.copy(isChangingAvatar = false, exit = ProfileExit.LOGIN) }
-                AvatarChangeResult.OnboardingRequired -> update { it.copy(isChangingAvatar = false, exit = ProfileExit.ONBOARDING) }
-                AvatarChangeResult.Failure -> {
-                    update { it.copy(isChangingAvatar = false) }
-                    _events.send(ProfileEvent.AvatarChangeFailed)
-                }
+        if (state.form == null || state.isSaving || state.avatar == avatar) return
+        update { it.copy(avatar = avatar) }
+    }
+
+    /**
+     * 프로필 저장을 마친 뒤 고른 그림이 서버 그림과 다르면 그림을 바꾼다. 그림까지 바뀌어야 저장을 마친 것이다.
+     * 실패하면 고른 그림을 그대로 둔 채 저장 실패로 알려, 다시 시도하면 그림만 다시 보낸다.
+     */
+    private suspend fun saveAvatar(
+        picked: ProfileAvatar,
+        serverAvatar: ProfileAvatar,
+    ) {
+        if (picked == serverAvatar) {
+            update { it.copy(isSaving = false) }
+            _events.send(ProfileEvent.Saved)
+            return
+        }
+        val result =
+            try {
+                repository.changeAvatar(picked)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AvatarChangeResult.Failure
+            }
+        when (result) {
+            is AvatarChangeResult.Changed -> {
+                update { it.copy(isSaving = false, avatar = result.profile.avatar, savedAvatar = result.profile.avatar) }
+                _events.send(ProfileEvent.Saved)
+            }
+            AvatarChangeResult.LoginRequired -> update { it.copy(isSaving = false, exit = ProfileExit.LOGIN) }
+            AvatarChangeResult.OnboardingRequired -> update { it.copy(isSaving = false, exit = ProfileExit.ONBOARDING) }
+            AvatarChangeResult.Failure -> {
+                update { it.copy(isSaving = false) }
+                _events.send(ProfileEvent.SaveFailed)
             }
         }
     }
@@ -242,6 +257,7 @@ class ProfileViewModel internal constructor(
                             savedForm = formOf(result.profile),
                             errors = ProfileErrors(),
                             avatar = result.profile.avatar,
+                            savedAvatar = result.profile.avatar,
                         )
                     }
                 }

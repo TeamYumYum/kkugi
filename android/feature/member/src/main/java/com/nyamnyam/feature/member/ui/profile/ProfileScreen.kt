@@ -115,7 +115,7 @@ fun ProfileScreen(
                         form = form,
                         errors = uiState.errors,
                         avatar = uiState.avatar,
-                        avatarEnabled = !uiState.isChangingAvatar,
+                        avatarEnabled = !uiState.isSaving,
                         onAvatarClick = { avatarSheetOpen = true },
                         actions = actions,
                         modifier = Modifier.fillMaxWidth().weight(1f),

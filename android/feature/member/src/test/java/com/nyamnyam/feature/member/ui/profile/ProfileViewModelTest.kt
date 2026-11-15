@@ -94,17 +94,24 @@ class ProfileViewModelTest {
             assertTrue(viewModel.uiState.value.isDirty)
         }
 
-    /** 그림은 고르는 즉시 따로 저장한다. 그림만 바꿨으면 저장할 것이 생기지 않는다(리뷰 F6) */
+    /** S15P31E101-701. 그림만 골라도 저장할 것이 생긴다. 서버는 부르지 않는다 */
     @Test
-    fun avatarChangeDoesNotMakeDirty() =
+    fun avatarPickMakesDirtyWithoutCallingServer() =
         runTest {
-            val viewModel = viewModel()
+            val repository = repository()
+            val viewModel = viewModel(repository)
             advanceUntilIdle()
 
             viewModel.onAvatarSelect(ProfileAvatar.WINK)
             advanceUntilIdle()
 
             assertEquals(ProfileAvatar.WINK, viewModel.uiState.value.avatar)
+            assertTrue(viewModel.uiState.value.isDirty)
+            assertTrue(repository.changedAvatars.isEmpty())
+            assertTrue(repository.updatedProfiles.isEmpty())
+
+            // 원래 그림으로 되돌리면 저장할 것이 없어진다
+            viewModel.onAvatarSelect(ProfileAvatar.FRONT)
             assertFalse(viewModel.uiState.value.isDirty)
         }
 
@@ -462,9 +469,9 @@ class ProfileViewModelTest {
             assertEquals(ProfileAvatar.SMILE, viewModel.uiState.value.avatar)
         }
 
-    /** S15P31E101-337 플랜 T5. 고르면 바로 저장하고 바뀐 그림을 보이며 알린다. "저장하기"는 부르지 않는다 */
+    /** S15P31E101-701. 고른 그림은 저장을 눌러야 서버에 간다. 프로필을 저장한 뒤 그림을 바꾸고 Saved를 알린다 */
     @Test
-    fun avatarSelectSavesImmediately() =
+    fun savePersistsPickedAvatarAfterProfile() =
         runTest {
             val repository = repository().apply { avatarGate = CompletableDeferred() }
             val viewModel = viewModel(repository)
@@ -472,39 +479,65 @@ class ProfileViewModelTest {
             advanceUntilIdle()
 
             viewModel.onAvatarSelect(ProfileAvatar.WINK)
-            assertTrue(viewModel.uiState.value.isChangingAvatar)
-            // 플랜 T8. 바꾸는 중에 다시 골라도 부르지 않는다
+            viewModel.onSave()
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.isSaving)
+            // 저장 중에 다시 골라도 무시한다
             viewModel.onAvatarSelect(ProfileAvatar.CALM)
             repository.avatarGate!!.complete(Unit)
             advanceUntilIdle()
 
+            assertEquals(1, repository.updatedProfiles.size)
             assertEquals(listOf(ProfileAvatar.WINK), repository.changedAvatars)
             assertEquals(ProfileAvatar.WINK, viewModel.uiState.value.avatar)
-            assertFalse(viewModel.uiState.value.isChangingAvatar)
-            assertEquals(listOf<ProfileEvent>(ProfileEvent.AvatarChanged), events)
-            assertTrue(repository.updatedProfiles.isEmpty())
+            assertEquals(ProfileAvatar.WINK, viewModel.uiState.value.savedAvatar)
+            assertFalse(viewModel.uiState.value.isSaving)
+            assertFalse(viewModel.uiState.value.isDirty)
+            assertEquals(listOf<ProfileEvent>(ProfileEvent.Saved), events)
         }
 
-    /** S15P31E101-337 플랜 T6. 실패하면 이전 그림을 두고 알린다 */
+    /** S15P31E101-701. 그림을 바꾸지 않았으면 그림 API를 부르지 않는다 */
     @Test
-    fun avatarChangeFailureKeepsPrevious() =
+    fun saveWithoutAvatarPickSkipsAvatarCall() =
         runTest {
-            val repository = repository().apply { avatarChangeResults = listOf(AvatarChangeResult.Failure) }
+            val repository = repository()
+            val viewModel = viewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onNicknameChange("새이름")
+            viewModel.onSave()
+            advanceUntilIdle()
+
+            assertTrue(repository.changedAvatars.isEmpty())
+        }
+
+    /** S15P31E101-701. 그림 저장이 실패하면 고른 그림을 두고 저장 실패로 알린다. 다시 시도하면 그림만 다시 보낸다 */
+    @Test
+    fun avatarSaveFailureKeepsPickAndReportsSaveFailed() =
+        runTest {
+            val repository = repository().apply { avatarChangeResults = listOf(AvatarChangeResult.Failure, AvatarChangeResult.Failure) }
             val viewModel = viewModel(repository)
             val events = collectEvents(viewModel)
             advanceUntilIdle()
 
             viewModel.onAvatarSelect(ProfileAvatar.WOW)
+            viewModel.onSave()
             advanceUntilIdle()
 
-            assertEquals(ProfileAvatar.FRONT, viewModel.uiState.value.avatar)
-            assertFalse(viewModel.uiState.value.isChangingAvatar)
-            assertEquals(listOf<ProfileEvent>(ProfileEvent.AvatarChangeFailed), events)
+            assertEquals(ProfileAvatar.WOW, viewModel.uiState.value.avatar)
+            assertEquals(ProfileAvatar.FRONT, viewModel.uiState.value.savedAvatar)
+            assertTrue(viewModel.uiState.value.isDirty)
+            assertFalse(viewModel.uiState.value.isSaving)
+            assertEquals(listOf<ProfileEvent>(ProfileEvent.SaveFailed), events)
+
+            viewModel.onRetrySave()
+            advanceUntilIdle()
+            assertEquals(listOf(ProfileAvatar.WOW, ProfileAvatar.WOW), repository.changedAvatars)
         }
 
-    /** S15P31E101-337 플랜 T7. 토큰이 통하지 않거나 온보딩 전이면 화면을 떠난다 */
+    /** S15P31E101-701. 그림을 저장하다 토큰이 통하지 않거나 온보딩 전이면 화면을 떠난다 */
     @Test
-    fun avatarChangeExits() =
+    fun avatarSaveExits() =
         runTest {
             val login = viewModel(repository().apply { avatarChangeResults = listOf(AvatarChangeResult.LoginRequired) })
             val onboarding = viewModel(repository().apply { avatarChangeResults = listOf(AvatarChangeResult.OnboardingRequired) })
@@ -512,13 +545,33 @@ class ProfileViewModelTest {
 
             login.onAvatarSelect(ProfileAvatar.SPARK)
             onboarding.onAvatarSelect(ProfileAvatar.SPARK)
+            login.onSave()
+            onboarding.onSave()
             advanceUntilIdle()
 
             assertEquals(ProfileExit.LOGIN, login.uiState.value.exit)
             assertEquals(ProfileExit.ONBOARDING, onboarding.uiState.value.exit)
         }
 
-    /** S15P31E101-337 플랜 T8. 지금 그림을 다시 고르면 부르지 않는다 */
+    /** S15P31E101-701. 프로필 저장이 거절되면 그림 API를 부르지 않고 고른 그림을 둔다 */
+    @Test
+    fun rejectedProfileSkipsAvatarCall() =
+        runTest {
+            val repository = repository()
+            repository.profileUpdateResults = listOf(ProfileUpdateResult.Failure)
+            val viewModel = viewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onAvatarSelect(ProfileAvatar.SPARK)
+            viewModel.onSave()
+            advanceUntilIdle()
+
+            assertTrue(repository.changedAvatars.isEmpty())
+            assertEquals(ProfileAvatar.SPARK, viewModel.uiState.value.avatar)
+            assertTrue(viewModel.uiState.value.isDirty)
+        }
+
+    /** S15P31E101-337 플랜 T8. 지금 그림을 다시 고르면 저장할 것이 생기지 않는다 */
     @Test
     fun sameAvatarIsIgnored() =
         runTest {
@@ -529,10 +582,11 @@ class ProfileViewModelTest {
             viewModel.onAvatarSelect(ProfileAvatar.FRONT)
             advanceUntilIdle()
 
+            assertFalse(viewModel.uiState.value.isDirty)
             assertTrue(repository.changedAvatars.isEmpty())
         }
 
-    /** S15P31E101-337 플랜 T9. 바꾼 그림도 되살리고 서버를 다시 부르지 않는다 */
+    /** S15P31E101-337 플랜 T9. 고른 그림도 되살리고 서버를 다시 부르지 않는다 */
     @Test
     fun restoresChangedAvatar() =
         runTest {
