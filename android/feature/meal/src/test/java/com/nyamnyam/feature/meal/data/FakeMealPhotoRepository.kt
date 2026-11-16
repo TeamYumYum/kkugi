@@ -29,7 +29,12 @@ class FakeMealPhotoRepository : MealPhotoRepository {
     override suspend fun load(uri: String): MealPhoto {
         loaded += uri
         loadProblems[uri]?.let { throw MealPhotoException(it) }
-        return MealPhoto(uri.toByteArray(), MealPhotoFormat.JPEG, Bitmap.createBitmap(4, 3, Bitmap.Config.ARGB_8888))
+        return MealPhoto(
+            uri.toByteArray(),
+            MealPhotoFormat.JPEG,
+            Bitmap.createBitmap(4, 3, Bitmap.Config.ARGB_8888),
+            clientUuid = "client-${loaded.size}",
+        )
     }
 
     override suspend fun recognize(photo: MealPhoto): MealPhotoRecognition {

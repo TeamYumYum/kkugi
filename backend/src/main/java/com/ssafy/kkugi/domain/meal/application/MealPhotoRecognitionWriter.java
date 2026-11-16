@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -44,17 +45,23 @@ public class MealPhotoRecognitionWriter {
 
     /**
      * 사진과 인식 결과를 함께 저장한다. 인식 결과가 계약(영역 번호 1..n, 영역마다 후보 1~3개와 순위 1..n, 서로 다른 이름 등)을 어기면 사진은 남기고
-     * {@code INVALID_RESPONSE} 실패로 저장한다.
+     * {@code INVALID_RESPONSE} 실패로 저장한다. 요청 식별 값이 있으면 함께 저장한다.
+     *
+     * @param clientUuid 폰이 사진마다 만든 요청 식별 값. 없을 수 있다
+     * @throws org.springframework.dao.DataIntegrityViolationException 같은 요청 식별 값의 사진 인식이 이미 있으면
      */
     @Transactional
     public MealPhotoRecognition record(
-            long memberId, MealPhoto photo, FoodPhotoRecognizer.Result result) {
+            long memberId, UUID clientUuid, MealPhoto photo, FoodPhotoRecognizer.Result result) {
         MealPhotoRecognition recognition =
                 switch (result) {
                     case Failed failed ->
                             MealPhotoRecognition.failed(memberId, photo, failed.reason());
                     case Recognized recognized -> recognized(memberId, photo, recognized);
                 };
+        if (clientUuid != null) {
+            recognition.requestedAs(clientUuid);
+        }
         return repository.save(recognition);
     }
 
