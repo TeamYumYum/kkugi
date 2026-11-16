@@ -634,7 +634,7 @@ private fun guideValue(
                     if (goal == AiGoal.CUSTOM &&
                         !input.goalNote.isServerBlank()
                     ) {
-                        input.goalNote
+                        input.goalNote.trimServerBlank()
                     } else {
                         goalLabel(goal)
                     }
@@ -1086,7 +1086,7 @@ private fun Waiting(
 private fun pickedSummary(input: AiSurveyInput): List<String> {
     val parts = mutableListOf(stringResource(R.string.w_rec_pick_times, input.timesPerWeek))
     if (input.style != AiStyle.ANY) parts += styleLabel(input.style)
-    input.goal?.let { goal -> parts += if (goal == AiGoal.CUSTOM) input.goalNote.trim() else goalLabel(goal) }
+    input.goal?.let { goal -> parts += if (goal == AiGoal.CUSTOM) input.goalNote.trimServerBlank() else goalLabel(goal) }
     parts += sessionLabel(input.sessionLength)
     if (input.focus.isNotEmpty()) parts += stringResource(R.string.w_rec_pick_focus, partsLabel(input.focus))
     if (input.excluded.isNotEmpty()) parts += stringResource(R.string.w_rec_pick_excluded, partsLabel(input.excluded))
@@ -1094,7 +1094,7 @@ private fun pickedSummary(input: AiSurveyInput): List<String> {
         val areas =
             DiscomfortArea.entries
                 .filter { it in input.discomfort }
-                .map { if (it == DiscomfortArea.CUSTOM) input.discomfortNote.trim() else discomfortLabel(it) }
+                .map { if (it == DiscomfortArea.CUSTOM) input.discomfortNote.trimServerBlank() else discomfortLabel(it) }
         parts += stringResource(R.string.w_rec_pick_discomfort, areas.joinToString("·"))
     }
     return parts.filter { it.isNotBlank() }
