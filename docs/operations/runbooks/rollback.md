@@ -88,6 +88,8 @@ sh infra/deploy.sh <이전 태그>                                 # 백업·웹
 
 이 절차는 배포 후 쓰기가 없었을 때만 쓴다. 배포 직전 백업 파일(배포 Runbook 2단계, **앱 서버** `~/backup/`)이 있어야 한다. 백업은 앱 서버에서 터널을 거쳐 떴으므로 복원도 앱 서버에서 같은 방식으로 한다. 0바이트이거나 끝줄에 `Dump completed`가 없는 파일은 쓰지 않는다.
 
+백업은 두 가지다. 배포 백업(`nyamnyam-<커밋>-<시각>.sql`)은 배포 직전 상태이고, 절차 B는 이것을 쓴다. 매일 자동 백업(`kkugi-daily-<시각>.sql.gz`, S15P31E101-699)은 배포 백업이 없거나 깨졌을 때만 쓴다. 이때는 백업 시각부터 지금까지의 쓰기를 모두 잃는다. 문제 배포 **전** 시각의 파일을 고른다. 파일 이름의 시각은 서버 시각(UTC)이다.
+
 1. 쓰기를 막는다. backend 두 자리를 모두 내린다.
 
    ```bash
@@ -98,8 +100,12 @@ sh infra/deploy.sh <이전 태그>                                 # 백업·웹
 
    ```bash
    M() { MYSQL_PWD="$(grep '^MYSQL_ROOT_PASSWORD=' infra/.env | cut -d= -f2-)" docker run --rm -i -e MYSQL_PWD --network nyamnyam_default mysql:8.4 mysql -h data-tunnel -uroot "$@"; }
+   # 지우기 전에 백업 파일을 검사한다. 잘린 파일로 복원하면 DB가 일부만 들어간 채 성공처럼 끝난다
+   tail -n 1 ~/backup/<백업 파일>.sql | grep 'Dump completed'                                   # 배포 백업
+   gzip -t ~/backup/kkugi-daily-<시각>.sql.gz && gzip -dc ~/backup/kkugi-daily-<시각>.sql.gz | tail -n 1 | grep 'Dump completed'   # 매일 자동 백업
    M -e 'DROP DATABASE `kkugi`; CREATE DATABASE `kkugi` CHARACTER SET utf8mb4;'
    M --max-allowed-packet=64M kkugi < ~/backup/<백업 파일>.sql
+   gzip -dc ~/backup/kkugi-daily-<시각>.sql.gz | M --max-allowed-packet=64M kkugi   # 매일 자동 백업(S15P31E101-699)일 때
    ```
 
 3. 절차 A 1~3단계를 수행한다.
@@ -132,4 +138,3 @@ sh infra/deploy.sh <이전 태그>                                 # 백업·웹
 | 항목 | 결정자 |
 |---|---|
 | 점검 페이지(nginx 503) 제공 여부 | 인프라 |
-| 백업 자동화 주기 | 인프라 |

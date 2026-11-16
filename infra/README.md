@@ -52,6 +52,7 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env ps
   - backend에 OTel agent를 붙인다.
   - Alloy가 `OBS_HOST`로 지표·로그·추적을 보내게 한다.
 - 앱 서버 overlay와 로컬 관측 overlay(`docker-compose.observability.yml`)는 alloy 정의가 겹치므로 함께 겹치지 않는다.
+- 운영 DB 백업(S15P31E101-699): `deploy.sh`가 배포마다 뜨는 백업과 별도로, 배포가 없는 날도 비지 않게 앱 서버 cron이 매일 KST 04:00에 `infra/backup-db.sh`를 돌린다. 터널로 데이터 서버 DB를 덤프해 앱 서버 `~/backup/kkugi-daily-*.sql.gz`에 둔다. DB와 다른 서버에 백업이 남게 하기 위해서다. 7일 치를 남기고, 실패하면 배포 알림 채널로 알린다. 등록은 배포 Runbook 2단계, 복원은 롤백 Runbook 절차 B에 있다.
 
 ### backend 블루그린 (S15P31E101-508)
 

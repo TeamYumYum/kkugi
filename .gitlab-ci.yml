@@ -207,6 +207,7 @@ verify-infra:
     - docker compose -f infra/docker-compose.observability-server.yml --env-file infra/.env.example config --quiet
     - sh -n infra/deploy.sh
     - sh -n infra/notify-mattermost.sh
+    - sh -n infra/backup-db.sh
 
 # 앱 서버 배포. 서버 경로가 바뀐 main 병합이면 verify 뒤 자동으로 돈다. 보호 Runner라 main(보호 브랜치) 작업만 받는다.
 # 앱 코드가 바뀐 배포는 backend가 다시 뜨는 동안 /api가 끊기므로(실측값은 docs/operations/runbooks/deploy.md 5단계) 데모 직전에는 병합하지 않는다.

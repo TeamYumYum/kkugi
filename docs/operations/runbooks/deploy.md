@@ -70,6 +70,21 @@ cd ~/kkugi && sh infra/deploy.sh <태그 또는 커밋>
 
    `~/backup`은 앱 서버의 저장소 밖이다. 백업 파일은 커밋하지 않는다. 복원도 앱 서버에서 같은 방식으로 한다([롤백 Runbook](./rollback.md) B).
 
+   위 배포 백업(`nyamnyam-<커밋>-<시각>.sql`)은 `deploy.sh` 2단계가 배포마다 자동으로 뜬다. 지우는 장치는 없어 쌓인다(2026-11-16 185개, 8.3GB, 하나 약 170MB).
+
+   **매일 자동 백업(S15P31E101-699)**. 배포가 없는 날(주말·프로젝트 종료 뒤)에도 백업이 생기게, 앱 서버 cron이 매일 KST 04:00에 `infra/backup-db.sh`를 돌린다. 같은 덤프를 `~/backup/kkugi-daily-<시각>.sql.gz`에 압축해 둔다. 파일 이름의 시각은 서버 시각(UTC)이다.
+   덤프를 임시 파일에 쓰고 끝줄 `Dump completed`를 확인한 뒤에만 이름을 바꾼다. 실패하면 임시 파일을 지우고 배포 알림 채널로 "DB 백업 실패"를 보낸다. 새 백업이 성공했을 때만 7일 지난 `kkugi-daily-*`를 지운다. 배포 백업(`nyamnyam-*`)은 지우지 않는다.
+   등록은 앱 서버에서 한 번 한다. 서버는 UTC라(`date`로 확인) KST 04:00은 `19`시다. 스크립트가 없으면(S15P31E101-699 이전 커밋으로 되돌린 경우) cron 줄이 대신 알린다.
+
+   ```bash
+   cd ~/kkugi && sh infra/backup-db.sh        # 한 번 손으로 돌려 파일·크기·걸린 시간을 확인한다
+   crontab -e                                 # 아래 한 줄을 넣는다
+   0 19 * * * cd $HOME/kkugi && if [ -f infra/backup-db.sh ]; then sh infra/backup-db.sh; else sh infra/notify-mattermost.sh "DB 백업 실패: infra/backup-db.sh가 없다. S15P31E101-699 이전 커밋으로 되돌렸는지 본다"; fi >> $HOME/backup/backup.log 2>&1
+   crontab -l                                 # 등록을 확인한다
+   ```
+
+   cron 자체가 사라지면(crontab 삭제, 서버 교체) 알림이 없다. 배포 때 `ls -lt ~/backup | head -3`으로 가장 최근 `kkugi-daily-*`가 하루 안인지 가끔 본다.
+
 3. **웹 빌드**(항상). nginx가 서빙할 `web/dist`를 컨테이너로 만든다. 스크립트는 `web/dist.new`에 빌드한 뒤 성공했을 때만 `web/dist` 내용을 바꾼다(실패해도 웹이 비지 않는다).
 
    ```bash
@@ -142,7 +157,7 @@ cd ~/kkugi && sh infra/deploy.sh <태그 또는 커밋>
 배포할 것은 compose 정의와 이미지 버전뿐이다(애플리케이션 코드는 앱 서버에서 빌드한다). 다음 순서로 진행한다. 단계 번호는 앱 서버 절차의 번호다.
 
 - 1단계(커밋 확정)를 한다. jar는 받지 않는다.
-- 2단계(DB 백업)를 이 서버에서 한다.
+- 2단계(DB 백업)는 하지 않는다. DB 백업은 앱 서버가 터널로 뜬다(배포 백업과 매일 자동 백업). DB와 다른 서버에 두기 위해서다.
 - 4단계(설정 검사)를 한다.
 - `docker compose --env-file infra/.env up -d`를 실행한다.
 - `ps`에서 mysql·redis·mlflow·gitlab-runner가 `running`인지 본다.
@@ -303,4 +318,4 @@ docker compose --env-file infra/.env exec -T ai python -c 'import urllib.request
 | 항목 | 결정자 |
 |---|---|
 | ~~CI가 이미지를 빌드해 배포할지, 서버에서 `--build`할지~~, ~~`web/dist`를 서버에서 빌드할지 CI 산출물로 받을지~~ | S15P31E101-244에서 둘 다 서버 빌드로 정함. Registry 이미지 배포는 ADR-0027 후속 |
-| 백업 보관 위치와 보존 기간(지금은 서버 `~/backup`, 수동). SSAFY 서버는 PJT 종료 7일 안에 삭제되므로 종료 전 DB·MLflow를 밖으로 백업하는 절차 | 인프라 |
+| 배포 백업(`nyamnyam-*`)의 보존 기간(지금은 지우지 않는다. 매일 자동 백업은 7일, S15P31E101-699). SSAFY 서버는 PJT 종료 7일 안에 삭제되므로 종료 전 DB·MLflow를 밖으로 백업하는 절차 | 인프라 |
