@@ -59,6 +59,7 @@ import com.nyamnyam.feature.member.ui.onboarding.GActivityRow
 import com.nyamnyam.feature.member.ui.onboarding.GGenderChoices
 import com.nyamnyam.feature.member.ui.onboarding.OnboardingTexts
 import com.nyamnyam.feature.member.ui.onboarding.birthDateInput
+import com.nyamnyam.feature.member.ui.onboarding.birthDateSheetError
 import com.nyamnyam.feature.member.ui.onboarding.decimalInput
 import java.math.BigDecimal
 
@@ -214,6 +215,7 @@ internal fun GProfileScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             visualTransformation = BirthDateVisualTransformation,
                             sanitize = ::birthDateInput,
+                            validate = { birthDateSheetError(it) },
                         )
                     }
                     Column(Modifier.gErrorTarget(heightTarget)) {

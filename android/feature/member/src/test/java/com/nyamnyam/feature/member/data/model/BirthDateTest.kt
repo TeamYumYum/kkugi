@@ -24,7 +24,7 @@ class BirthDateTest {
 
     @Test
     fun rejectsNonexistentDateAndShortInput() {
-        assertEquals(InputCheck.Invalid(BirthDateError.INVALID_FORMAT), BirthDate.check("19980231", today))
+        assertEquals(InputCheck.Invalid(BirthDateError.NONEXISTENT_DATE), BirthDate.check("19980231", today))
         assertEquals(InputCheck.Invalid(BirthDateError.INVALID_FORMAT), BirthDate.check("1998031", today))
         assertEquals(InputCheck.Invalid(BirthDateError.REQUIRED), BirthDate.check("", today))
     }

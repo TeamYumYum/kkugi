@@ -141,6 +141,7 @@ internal fun GOnboardingScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         visualTransformation = BirthDateVisualTransformation,
                         sanitize = ::birthDateInput,
+                        validate = { birthDateSheetError(it) },
                     )
                     GMemberEditableRow(
                         "키",
