@@ -115,4 +115,83 @@ internal object BadgeTexts {
 
     /** 획득 시트에서 배지 모음으로 가는 버튼 */
     const val SHEET_COLLECTION = "배지 모음 보기"
+
+    /** 배지 칸을 눌렀을 때 화면 읽기가 알리는 동작(S15P31E101-730) */
+    const val CELL_OPEN = "자세히 보기"
+
+    /** 칸에서 지급 판정을 기다릴 때. 긴 [AWAITING_JUDGMENT]는 상세 시트가 보여 준다 */
+    const val CELL_AWAITING = "곧 받아요"
+
+    /**
+     * 배지 칸의 둘째 줄. 네 칸 격자에서 한 줄에 들어가는 말만 쓴다(S15P31E101-730).
+     * 받았으면 날짜, 판정 대기면 짧은 말, 그 밖에는 [status]다. [status]의 남은 양은 "100일 남았어요"가 가장 길다.
+     */
+    fun cellStatus(badge: BadgeItem): String =
+        when {
+            badge.earnedOn != null -> earnedOn(badge.earnedOn)
+            badge.awaitingJudgment -> CELL_AWAITING
+            else -> status(badge)
+        }
+
+    /** 상세 시트에서 아직 받지 못했고 남은 양도 모를 때 */
+    const val DETAIL_NOT_YET = "아직 받지 못했어요"
+
+    /** 묶음 이름. 배지 모음 묶음 제목과 상세 시트 칩이 같은 말을 쓴다 */
+    fun sectionName(conditionKind: String): String =
+        when (conditionKind) {
+            "STREAK_DAYS" -> "식단 스트릭"
+            "STREAK_WEEKS" -> "운동 스트릭"
+            "FIRST_RECORD" -> "첫 기록"
+            "VOLUME_KG" -> "운동 볼륨"
+            "PROTEIN_G" -> "단백질"
+            else -> "기록 배지"
+        }
+
+    /**
+     * 상세 시트의 조건 문장. 받았으면 서버 설명을 그대로 쓴다.
+     * 서버 설명은 "달성했어요"처럼 받은 뒤 말투라, 못 받았으면 조건 종류와 기준값으로 "…하면 받아요"를 만든다.
+     * 조건 종류나 기준값을 모르면 서버 설명으로 떨어진다.
+     */
+    fun condition(badge: BadgeItem): String = if (badge.earned) badge.description else howToEarn(badge)
+
+    /** 못 받은 배지를 받는 방법. 예: "주간 운동 목표를 26주 연속 달성하면 받아요" */
+    fun howToEarn(badge: BadgeItem): String {
+        val n = number(badge.threshold)
+        return when {
+            badge.conditionKind == "FIRST_RECORD" && badge.category == "DIET" -> "첫 식사를 기록하면 받아요"
+            badge.conditionKind == "FIRST_RECORD" && badge.category == "WORKOUT" -> "첫 운동을 완료하고 기록하면 받아요"
+            badge.threshold <= 0 -> badge.description
+            badge.conditionKind == "STREAK_DAYS" -> "식단 목표를 ${n}일 연속 달성하면 받아요"
+            badge.conditionKind == "STREAK_WEEKS" -> "주간 운동 목표를 ${n}주 연속 달성하면 받아요"
+            badge.conditionKind == "VOLUME_KG" -> "누적 운동 볼륨 ${n}kg을 달성하면 받아요"
+            badge.conditionKind == "PROTEIN_G" -> "단백질을 누적 ${n}g 기록하면 받아요"
+            else -> badge.description
+        }
+    }
+
+    /** 상세 시트의 날짜·상태 줄. 받았으면 받은 날, 아니면 남은 양이나 기다리는 중이다 */
+    fun detailStatus(badge: BadgeItem): String =
+        when {
+            badge.earned -> statusWithDate(badge)
+            badge.awaitingJudgment || badge.remaining != null -> status(badge)
+            else -> DETAIL_NOT_YET
+        }
+
+    /** 상세 시트의 다음 배지 줄. 예: "다음은 코끼리 한 마리 · 누적 5,000kg" */
+    fun detailNext(next: BadgeItem): String = listOfNotNull("다음은 ${label(next)}", goal(next)).joinToString(" · ")
+
+    /** 조건을 짧게 줄인 말. 기준값을 모르면 null이다 */
+    private fun goal(badge: BadgeItem): String? {
+        if (badge.threshold <= 0) return null
+        val n = number(badge.threshold)
+        return when (badge.conditionKind) {
+            "STREAK_DAYS" -> "${n}일 연속"
+            "STREAK_WEEKS" -> "${n}주 연속"
+            "VOLUME_KG" -> "누적 ${n}kg"
+            "PROTEIN_G" -> "누적 ${n}g"
+            else -> null
+        }
+    }
+
+    private fun number(value: Int): String = String.format(Locale.KOREA, "%,d", value)
 }

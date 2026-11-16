@@ -3,6 +3,7 @@ package com.nyamnyam.feature.growth.ui.badges
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -48,15 +50,56 @@ class GBadgeCollectionScreenTest {
         composeRule.onNodeWithText(BadgeTexts.COLLECTION_HINT).performScrollTo().assertIsDisplayed()
     }
 
-    // S15P31E101-704. 배지 그림이 무슨 뜻인지 모를 수 있으므로 서버가 준 받는 방법 설명을 칸 아래에 보여 준다
+    // T3(S15P31E101-730). 칸에는 설명을 두지 않는다. 좁은 칸에서 설명이 이름 줄을 밀어 레이아웃이 깨졌다. 대신 누를 수 있다
     @Test
-    fun badgeCellShowsServerDescription() {
-        val badge = GrowthSamples.ongoing.toBadges().first { it.description.isNotBlank() }
-        composeRule.setContent {
-            GTheme { GBadgeCollectionScreen(BadgeCollectionUiState(false, listOf(badge)), {}, {}) }
-        }
-        composeRule.onNodeWithText(badge.description, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+    fun cellHasNoDescription() {
+        showBadges(volumes)
+        composeRule.onNodeWithText("누적 운동 볼륨 1,000kg을 달성했어요", useUnmergedTree = true).assertDoesNotExist()
+        composeRule
+            .onNodeWithContentDescription(BadgeTexts.description(volumes[0], withDate = true))
+            .assert(hasClickAction())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
     }
+
+    // T1(S15P31E101-730). 받은 배지 칸을 누르면 서버 설명, 받은 날, 같은 묶음의 다음 배지를 시트로 보여 준다
+    @Test
+    fun tappingCellOpensDetailSheet() {
+        showBadges(volumes)
+        composeRule.onNodeWithContentDescription(BadgeTexts.description(volumes[0], withDate = true)).performClick()
+        composeRule.onNodeWithText("누적 운동 볼륨 1,000kg을 달성했어요").assertIsDisplayed()
+        composeRule.onNodeWithText("11월 4일에 받았어요").assertIsDisplayed()
+        composeRule.onNodeWithText("다음은 코끼리 한 마리 · 누적 5,000kg").assertIsDisplayed()
+        composeRule.onNodeWithText(BadgeTexts.SHEET_CONFIRM).performClick()
+        composeRule.onNodeWithText("누적 운동 볼륨 1,000kg을 달성했어요").assertDoesNotExist()
+    }
+
+    // T2(S15P31E101-730). 못 받은 배지는 받는 방법과 남은 양을 알려 준다. 서버 설명은 받은 뒤 말투라 쓰지 않는다
+    @Test
+    fun lockedCellSheetTellsHowToEarn() {
+        val weeks =
+            listOf(1, 4, 12, 26)
+                .map { GrowthBadge("W$it", "운동 ${it}주", "주간 운동 목표를 ${it}주 연속 달성했어요", "WORKOUT", "STREAK_WEEKS", it, null) }
+                .toItems(dietStreakDays = 0, workoutStreakWeeks = 13)
+        showBadges(weeks)
+        composeRule.onNodeWithContentDescription(BadgeTexts.description(weeks[3], withDate = true)).performScrollTo().performClick()
+        composeRule.onNodeWithText("주간 운동 목표를 26주 연속 달성하면 받아요").assertIsDisplayed()
+        composeRule.onNodeWithText("13주 남았어요").assertIsDisplayed()
+        composeRule.onNodeWithText("주간 운동 목표를 26주 연속 달성했어요").assertDoesNotExist()
+    }
+
+    private val volumes =
+        listOf(
+            GrowthBadge(
+                "WORKOUT_VOLUME_1000",
+                "기린 한 마리",
+                "누적 운동 볼륨 1,000kg을 달성했어요",
+                "WORKOUT",
+                "VOLUME_KG",
+                1000,
+                LocalDate.of(2026, 11, 4),
+            ),
+            GrowthBadge("WORKOUT_VOLUME_5000", "코끼리 한 마리", "누적 운동 볼륨 5,000kg을 달성했어요", "WORKOUT", "VOLUME_KG", 5000, null),
+        ).toItems(0, 0)
 
     @Test
     fun staleValueTellsHowToRetry() {

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GBadgeArt
 import com.nyamnyam.designsystem.g.GFlame
@@ -24,11 +25,13 @@ internal val G_BADGE_MEDAL_SIZE = 62.dp
 internal fun GBadgeMedal(
     badge: BadgeItem,
     modifier: Modifier = Modifier,
+    maxSize: Dp = G_BADGE_MEDAL_SIZE,
 ) {
     val kind = medalKindOf(badge)
     Box(
         // 성장 길은 한 줄에 서버 배지를 모두 놓는다. 고정 크기면 넘치므로 칸이 좁으면 원 비율로 줄인다(S15P31E101-504)
-        modifier.widthIn(max = G_BADGE_MEDAL_SIZE).aspectRatio(1f).background(medalBackground(kind), CircleShape),
+        // 상세 시트는 [maxSize]를 키워 크게 그린다(S15P31E101-730)
+        modifier.widthIn(max = maxSize).aspectRatio(1f).background(medalBackground(kind), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         MedalMark(badge = badge, kind = kind)

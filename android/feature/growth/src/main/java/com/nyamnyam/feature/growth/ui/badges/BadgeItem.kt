@@ -24,6 +24,7 @@ private const val DROPPED_PR_CONDITION_KIND = "PR_COUNT"
  * @property remaining 조건까지 남은 양. 받았거나 판정 대기 중이거나 스트릭 배지가 아니면 null이다
  * @property streakUnit 식단은 "일", 운동은 "주"다. 받았거나 스트릭 배지가 아니면 null이다
  * @property top 같은 묶음에서 가장 높은 조건의 배지인지
+ * @property threshold 서버가 정한 조건 값. 상세 시트가 받는 방법 문장과 진행 막대를 만드는 데 쓴다. 모르면 0이다(S15P31E101-730)
  * @property awaitingJudgment 조건은 이미 채웠는데 서버가 아직 주지 않았는지. 자정 판정 전이 그렇다.
  * 이때 남은 양을 말하면 거짓이 되므로 화면이 기다리는 중이라고 알린다(S15P31E101-302 리뷰 F1)
  */
@@ -38,6 +39,7 @@ data class BadgeItem(
     val awaitingJudgment: Boolean = false,
     val streakUnit: String? = null,
     val conditionKind: String = "",
+    val threshold: Int = 0,
 ) {
     /** 받았는지 */
     val earned: Boolean get() = earnedOn != null
@@ -83,6 +85,7 @@ internal fun List<GrowthBadge>.toItems(
             description = badge.description,
             category = badge.category,
             conditionKind = badge.conditionKind,
+            threshold = badge.threshold,
             earnedOn = badge.earnedOn,
             remaining = current?.let { (badge.threshold - it).takeIf { remaining -> remaining > 0 } },
             streakUnit =
