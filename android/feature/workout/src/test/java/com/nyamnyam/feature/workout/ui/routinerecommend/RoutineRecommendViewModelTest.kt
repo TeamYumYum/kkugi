@@ -37,10 +37,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
+import kotlin.random.Random
 
 /** 플랜 S15P31E101-490의 T1-T12와 두 묶음 고르기. 저장소와 카탈로그는 대역이다 */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RoutineRecommendViewModelTest {
+    private companion object {
+        const val SEEDS = 20
+    }
+
     private val dispatcher = StandardTestDispatcher()
     private val routines = FakeRoutineRepository()
     private val catalog =
@@ -596,10 +601,223 @@ class RoutineRecommendViewModelTest {
             )
         }
 
+    /** S15P31E101-738 T1. 근력 자리는 같은 부위의 다른 운동, 유산소 자리는 다른 유산소로 바뀐다. 대안이 없는 벤치는 그대로다 */
+    @Test
+    fun shuffleReplacesWithSameBodyPart() =
+        runTest {
+            routines.recommendation = recommendation(WorkoutStyle.FULL_BODY)
+            val vm = loaded(random = Random(1))
+
+            vm.onShuffle()
+            assertTrue(vm.uiState.value.isShuffling)
+            assertFalse(vm.uiState.value.canShuffle)
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertFalse(state.isShuffling)
+            assertEquals(listOf(127L, 42L, 9002L), state.routines[0].exercises.map { it.exerciseId })
+            assertEquals(listOf("레그 프레스", "바벨 벤치프레스", "실내 자전거"), state.routines[0].exercises.map { it.nameKo })
+            assertEquals(
+                listOf(BodyPart.LOWER_BODY, BodyPart.CHEST, BodyPart.CARDIO),
+                state.routines[0].exercises.map { it.bodyPart },
+            )
+            assertEquals(listOf(127L, 42L), state.routines[1].exercises.map { it.exerciseId })
+            assertEquals(ShuffleNotice.SHUFFLED, state.shuffleNotice)
+
+            vm.onShuffleNoticeShown()
+            assertNull(vm.uiState.value.shuffleNotice)
+        }
+
+    /** T2. 같은 부위 자리가 둘이면 서로 다른 운동을 고르고, 지금 보이지 않는 운동을 먼저 고른다 */
+    @Test
+    fun shuffleAvoidsDuplicatesInRoutine() =
+        runTest {
+            catalog.exercises = catalog.exercises + exercise(128, "런지", BodyPart.LOWER_BODY)
+            routines.recommendation =
+                RoutineRecommendation(
+                    WorkoutStyle.FULL_BODY,
+                    HealthGoal.LOSE,
+                    listOf(
+                        RecommendedRoutine(
+                            "FULL_A",
+                            "전신 A",
+                            1,
+                            listOf(
+                                RecommendedExercise(1, 122, "바벨 스쿼트", BodyPart.LOWER_BODY),
+                                RecommendedExercise(2, 127, "레그 프레스", BodyPart.LOWER_BODY),
+                            ),
+                        ),
+                    ),
+                )
+            repeat(SEEDS) { seed ->
+                val vm = loaded(random = Random(seed))
+                vm.onShuffle()
+                advanceUntilIdle()
+
+                val exercises =
+                    vm.uiState.value.routines[0]
+                        .exercises
+                val ids = exercises.map { it.exerciseId }
+                assertEquals(128L, ids[0])
+                assertEquals(ids.distinct(), ids)
+                assertTrue(exercises.all { it.bodyPart == BodyPart.LOWER_BODY })
+            }
+        }
+
+    /** T3. 뺀 종목은 뺀 채 원래 운동으로 남고, 고른 루틴은 그대로 고른 상태다. 되돌리면 원래 운동이 돌아온다 */
+    @Test
+    fun shuffleKeepsRemovedAndSelection() =
+        runTest {
+            routines.recommendation = recommendation(WorkoutStyle.FULL_BODY)
+            val vm = loaded()
+            vm.onRemoveExercise(0, 0)
+            vm.onToggleRoutine(0)
+
+            vm.onShuffle()
+            advanceUntilIdle()
+
+            val routine = vm.uiState.value.routines[0]
+            assertTrue(routine.isSelected)
+            assertFalse(
+                vm.uiState.value.routines[1]
+                    .selected,
+            )
+            assertTrue(routine.exercises[0].removed)
+            assertEquals(122L, routine.exercises[0].exerciseId)
+            assertEquals(9002L, routine.exercises[2].exerciseId)
+
+            vm.onRestoreExercise(0, 0)
+            assertEquals(
+                122L,
+                vm.uiState.value.routines[0]
+                    .exercises[0]
+                    .exerciseId,
+            )
+            assertFalse(
+                vm.uiState.value.routines[0]
+                    .exercises[0]
+                    .removed,
+            )
+        }
+
+    /** T4. 손으로 다른 부위 운동으로 바꾼 자리도 다시 고르며, 자리의 원래 부위로 돌아간다 */
+    @Test
+    fun shuffleResetsManualSwapToSlotBodyPart() =
+        runTest {
+            routines.recommendation = recommendation(WorkoutStyle.FULL_BODY)
+            val vm = loaded()
+            vm.onSwapExercise(1, 0)
+            vm.onExerciseSelected(42)
+            advanceUntilIdle()
+            assertEquals(
+                BodyPart.CHEST,
+                vm.uiState.value.routines[1]
+                    .exercises[0]
+                    .bodyPart,
+            )
+
+            vm.onShuffle()
+            advanceUntilIdle()
+
+            val slot =
+                vm.uiState.value.routines[1]
+                    .exercises[0]
+            assertEquals(BodyPart.LOWER_BODY, slot.bodyPart)
+            assertTrue(slot.exerciseId in setOf(122L, 127L))
+        }
+
+    /** T5. 바꾼 뒤 저장하면 자리마다 바꾼 운동 ID를 보낸다 */
+    @Test
+    fun saveUsesShuffledIds() =
+        runTest {
+            routines.recommendation = recommendation(WorkoutStyle.FULL_BODY)
+            val vm = loaded()
+            vm.onShuffle()
+            advanceUntilIdle()
+            vm.onToggleRoutine(0)
+            vm.onSave()
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(RecommendedRoutineChoice("FULL_A", listOf(SlotChoice(1, 127), SlotChoice(2, 42), SlotChoice(7, 9002)))),
+                routines.savedChoices.single(),
+            )
+        }
+
+    /** T6. 사본이 비어 있고 새로 받지도 못하면 종목은 그대로 두고 실패 알림을 띄운다. 다시 누를 수 있다 */
+    @Test
+    fun shuffleCatalogFailureKeepsRoutines() =
+        runTest {
+            routines.recommendation = recommendation(WorkoutStyle.FULL_BODY)
+            val vm = loaded()
+            val before = vm.uiState.value.routines
+            catalog.exercises = emptyList()
+            catalog.refreshError = ApiException(status = null, code = ApiException.NETWORK)
+
+            vm.onShuffle()
+            advanceUntilIdle()
+
+            assertEquals(1, catalog.refreshCount)
+            assertEquals(before, vm.uiState.value.routines)
+            assertEquals(ShuffleNotice.CATALOG_FAILED, vm.uiState.value.shuffleNotice)
+            assertFalse(vm.uiState.value.isShuffling)
+            assertTrue(vm.uiState.value.canShuffle)
+        }
+
+    /** T7. 지금 운동밖에 없으면 그대로 두고 바꿀 운동이 없다고 알린다 */
+    @Test
+    fun shuffleNoAlternative() =
+        runTest {
+            catalog.exercises =
+                listOf(
+                    exercise(122, "바벨 스쿼트", BodyPart.LOWER_BODY),
+                    exercise(42, "바벨 벤치프레스", BodyPart.CHEST),
+                    exercise(9001, "러닝머신", BodyPart.CARDIO),
+                )
+            routines.recommendation = recommendation(WorkoutStyle.FULL_BODY)
+            val vm = loaded()
+            val before = vm.uiState.value.routines
+
+            vm.onShuffle()
+            advanceUntilIdle()
+
+            assertEquals(before, vm.uiState.value.routines)
+            assertEquals(ShuffleNotice.NO_ALTERNATIVE, vm.uiState.value.shuffleNotice)
+        }
+
+    /** T8. 저장 중에는 바꾸지 않는다 */
+    @Test
+    fun shuffleBlockedWhileSaving() =
+        runTest {
+            routines.recommendation = recommendation(WorkoutStyle.FULL_BODY)
+            val vm = loaded()
+            val gate = CompletableDeferred<Unit>()
+            routines.beforeSaveRecommended = { gate.await() }
+            vm.onToggleRoutine(0)
+            vm.onSave()
+            runCurrent()
+            assertTrue(vm.uiState.value.isSaving)
+            assertFalse(vm.uiState.value.canShuffle)
+
+            vm.onShuffle()
+            runCurrent()
+            assertFalse(vm.uiState.value.isShuffling)
+            assertNull(vm.uiState.value.shuffleNotice)
+            assertEquals(
+                122L,
+                vm.uiState.value.routines[0]
+                    .exercises[0]
+                    .exerciseId,
+            )
+            gate.complete(Unit)
+            advanceUntilIdle()
+        }
+
     private fun TestScope.loaded(
         times: Int = 3,
         repository: RoutineRepository = routines,
-    ): RoutineRecommendViewModel = RoutineRecommendViewModel(handle(times), repository, catalog, ai).also { advanceUntilIdle() }
+        random: Random = Random(0),
+    ): RoutineRecommendViewModel = RoutineRecommendViewModel(handle(times), repository, catalog, ai, random).also { advanceUntilIdle() }
 
     private fun handle(times: Int) = SavedStateHandle(mapOf(RoutineRecommendNavigation.ARG_TIMES_PER_WEEK to times))
 
