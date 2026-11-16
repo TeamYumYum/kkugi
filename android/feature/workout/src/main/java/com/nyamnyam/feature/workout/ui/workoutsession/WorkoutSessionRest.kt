@@ -74,7 +74,8 @@ internal fun RestContent(
     val totalMillis = startedAt?.let { Duration.between(it, rest.endsAt).toMillis() } ?: remainingMillis
     val totalSeconds = ((totalMillis + REST_MILLIS_PER_SECOND / 2) / REST_MILLIS_PER_SECOND).toInt()
     Column(Modifier.fillMaxSize()) {
-        SessionAppBar(uiState, now, actions.onBack)
+        // 휴식 중에도 운동을 끝낼 수 있다. 끝내기 확인 화면이 휴식 화면보다 먼저 그려진다(S15P31E101-725)
+        SessionAppBar(uiState, now, actions.onBack) { TextAction(stringResource(R.string.session_end), actions.onFinishRequest) }
         Column(
             Modifier
                 .weight(1f)
@@ -189,7 +190,8 @@ internal fun RestEndedContent(
 ) {
     val colors = GTheme.colors
     Column(Modifier.fillMaxSize()) {
-        SessionAppBar(uiState, now, actions.onBack)
+        // 휴식 중에도 운동을 끝낼 수 있다. 끝내기 확인 화면이 휴식 화면보다 먼저 그려진다(S15P31E101-725)
+        SessionAppBar(uiState, now, actions.onBack) { TextAction(stringResource(R.string.session_end), actions.onFinishRequest) }
         Column(
             Modifier
                 .weight(1f)
