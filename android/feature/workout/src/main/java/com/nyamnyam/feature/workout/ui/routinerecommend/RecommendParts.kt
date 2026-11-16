@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -116,8 +117,9 @@ internal fun Modifier.recCard(
 
 /**
  * `.fchip`: 알약, 안쪽 1 #DDE3EA 테두리, 13px 500 #495057. 고르면(`.on`) 회색 바탕·테두리 없음·#1F2328 600이다.
- * 설문 칩(`chs`)은 [height] 30·좌우 11·12.5px이고, 고르면 12 크기 체크를 앞에 붙인다([check]).
+ * 설문 칩(`chs`)은 [height] 30·좌우 11·12.5px이고, 고르면 [checkSize] 크기 체크를 앞에 붙인다([check]).
  * 막힌 칩은 #C5CCD3 글자에 줄을 긋고 테두리를 #EEF0F3으로 바꾼다.
+ * 누를 때 물결을 그리지 않는다. 눌린 회색이 고른 칩의 회색 바탕과 같아, 빠르게 누르면 체크 없이 고른 것처럼 보였다(S15P31E101-734).
  */
 @Composable
 internal fun FChip(
@@ -130,6 +132,7 @@ internal fun FChip(
     horizontalPadding: Dp = 14.dp,
     fontSize: Float = 13f,
     check: Boolean = false,
+    checkSize: Dp = 12.dp,
     role: Role = Role.Checkbox,
 ) {
     val colors = GTheme.colors
@@ -140,12 +143,18 @@ internal fun FChip(
             .clip(CircleShape)
             .background(if (selected) colors.neutral else colors.transparent)
             .then(if (selected) Modifier else Modifier.border(1.dp, ring, CircleShape))
-            .selectable(selected = selected, enabled = enabled, role = role, onClick = onClick)
-            .padding(horizontal = horizontalPadding),
-        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+            .selectable(
+                selected = selected,
+                interactionSource = null,
+                indication = null,
+                enabled = enabled,
+                role = role,
+                onClick = onClick,
+            ).padding(horizontal = horizontalPadding),
+        horizontalArrangement = Arrangement.spacedBy(if (checkSize < 12.dp) 2.dp else 3.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (selected && check) GIcon("check", null, tint = colors.text, size = 12.dp)
+        if (selected && check) GIcon("check", null, Modifier.testTag(FCHIP_CHECK_TAG), tint = colors.text, size = checkSize)
         GText(
             text,
             style =
@@ -652,6 +661,9 @@ private const val CARD_RADIUS = 18
 
 /** `.fchip` 테두리 #DDE3EA */
 private val FCHIP_RING = Color(0xFFDDE3EA)
+
+/** 고른 칩 앞의 체크. 테스트가 칩마다 체크가 있는지 찾는다 */
+internal const val FCHIP_CHECK_TAG = "fchipCheck"
 
 /** 시트 안 카드 #F5F7FA */
 private val SHEET_CARD = Color(0xFFF5F7FA)

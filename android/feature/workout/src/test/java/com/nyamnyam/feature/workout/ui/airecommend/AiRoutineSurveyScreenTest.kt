@@ -6,20 +6,28 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.filter
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.data.model.AiGoal
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.DiscomfortArea
 import com.nyamnyam.feature.workout.data.model.Experience
+import com.nyamnyam.feature.workout.data.model.SessionLength
+import com.nyamnyam.feature.workout.ui.routinerecommend.FCHIP_CHECK_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -202,6 +210,71 @@ class AiRoutineSurveyScreenTest {
         composeRule.onNodeWithText("이미 추천을 만들고 있어요").assertExists()
         composeRule.onNodeWithText("다시 확인").assertIsEnabled()
     }
+
+    /** S15P31E101-734 T1. 주간 목표에서 가져온 주 횟수도 고른 칩처럼 체크가 붙는다 */
+    @Test
+    fun `주_횟수_칩도_고르면_체크가_보인다`() {
+        show(AiRoutineSurveyUiState(input = AiSurveyInput(timesPerWeek = 3), weeklyTimes = 3))
+        open("운동 일정")
+
+        composeRule.onNodeWithText("3회").assertIsSelected()
+        assertCheck("3회", shown = true)
+        assertCheck("4회", shown = false)
+        assertCheck("45~60분", shown = true)
+    }
+
+    /**
+     * S15P31E101-734 T2. 같은 칩과 다른 칩을 화면이 다시 그려지기 전에 연달아 눌러도,
+     * 다 그린 뒤에는 마지막으로 고른 칩만 선택이고 그 칩에만 체크가 있다
+     */
+    @Test
+    fun `칩을_빠르게_여러_번_눌러도_선택과_체크가_일치한다`() {
+        state.value = AiRoutineSurveyUiState(input = AiSurveyInput(timesPerWeek = 3))
+        val actions =
+            AiRoutineSurveyActions(
+                onTimesSelected = { times -> state.value = state.value.copy(input = state.value.input.copy(timesPerWeek = times)) },
+                onSessionLengthSelected = { length ->
+                    state.value = state.value.copy(input = state.value.input.copy(sessionLength = length))
+                },
+            )
+        composeRule.setContent { GTheme { GAiRoutineSurveyScreen(uiState = state.value, actions = actions) } }
+        open("운동 일정")
+
+        composeRule.mainClock.autoAdvance = false
+        listOf("4회", "4회", "5회", "2회", "5회").forEach { composeRule.onNodeWithText(it).performClick() }
+        listOf("30분 이하", "30~45분", "30분 이하", "60분 이상").forEach { composeRule.onNodeWithText(it).performClick() }
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        (1..7).forEach { times ->
+            val chip = composeRule.onNodeWithText("${times}회")
+            if (times == 5) chip.assertIsSelected() else chip.assertIsNotSelected()
+            assertCheck("${times}회", shown = times == 5)
+        }
+        SessionLength.entries.forEach { assertCheck(sessionText(it), shown = it == SessionLength.OVER_60) }
+        composeRule.onNodeWithText("60분 이상").assertIsSelected()
+    }
+
+    /** 칩 글자의 부모(칩 줄) 안에 체크가 있는지 본다 */
+    private fun assertCheck(
+        chipText: String,
+        shown: Boolean,
+    ) {
+        composeRule
+            .onNodeWithText(chipText, useUnmergedTree = true)
+            .onParent()
+            .onChildren()
+            .filter(hasTestTag(FCHIP_CHECK_TAG))
+            .assertCountEquals(if (shown) 1 else 0)
+    }
+
+    private fun sessionText(length: SessionLength) =
+        when (length) {
+            SessionLength.UP_TO_30 -> "30분 이하"
+            SessionLength.FROM_30_TO_45 -> "30~45분"
+            SessionLength.FROM_45_TO_60 -> "45~60분"
+            SessionLength.OVER_60 -> "60분 이상"
+        }
 
     private val state = mutableStateOf(AiRoutineSurveyUiState(input = AiSurveyInput(timesPerWeek = 3)))
 
