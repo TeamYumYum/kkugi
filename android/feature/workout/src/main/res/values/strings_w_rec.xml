@@ -105,6 +105,13 @@
     <string name="w_rec_ai_result_medical">불편한 곳이 있다면 운동하기 전에 의료진의 지시를 먼저 따라 주세요.</string>
     <string name="w_rec_ai_result_remaining">이번 주 AI 추천 %1$d번 남음</string>
     <string name="w_rec_ai_result_fail_body">연결을 확인하고 다시 시도해 주세요.\n설문을 다시 해서 새로 받을 수도 있어요.</string>
+    <string name="w_rec_ai_result_leave_title">추천 결과에서 나갈까요?</string>
+    <string name="w_rec_ai_result_leave_body">나가면 이 결과는 다시 볼 수 없어요. 이번 주 횟수는 돌아오지 않아요.</string>
+    <string name="w_rec_ai_result_leave_confirm">나가기</string>
+    <string name="w_rec_ai_result_leave_stay">계속 보기</string>
+    <string name="w_rec_ai_result_retake_confirm_title">설문을 고쳐 다시 받을까요?</string>
+    <string name="w_rec_ai_result_retake_confirm_body">지금 결과는 사라지고, 다시 받으면 이번 주 횟수가 1번 더 줄어요.</string>
+    <string name="w_rec_ai_result_retake_confirm">설문 고치기</string>
     <!-- W48a 안내 카드 -->
     <string name="w_rec_more_title">더 자세히 알려 주기</string>
     <string name="w_rec_more_count">%1$d개 골랐어요</string>

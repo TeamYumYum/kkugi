@@ -30,6 +30,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -144,6 +145,127 @@ class AiRoutineResultViewModelTest {
             assertEquals(false, vm.onBack())
             assertEquals(RoutineRecommendResult.UNKNOWN, vm.uiState.value.result)
             assertEquals(0, vm.uiState.value.savedCount)
+            assertNull(vm.uiState.value.leaveConfirm)
+        }
+
+    /** 플랜 S15P31E101-733 T1. 결과가 보이면 첫 뒤로는 나가지 않고 나가기 확인 창을 연다 */
+    @Test
+    fun `결과가_보이면_뒤로는_나가기_확인을_연다`() =
+        runTest {
+            val vm = loaded()
+
+            assertFalse(vm.onBack())
+            assertEquals(AiResultLeave.BACK, vm.uiState.value.leaveConfirm)
+        }
+
+    /** T2. 확인 창에서 "나가기"를 누르면 창을 닫고 설문으로 돌아간다 */
+    @Test
+    fun `나가기_확인에서_나가기를_누르면_나간다`() =
+        runTest {
+            val vm = loaded()
+            vm.onBack()
+
+            assertTrue(vm.onLeaveConfirmed())
+            assertNull(vm.uiState.value.leaveConfirm)
+        }
+
+    /** T3. "계속 보기"를 누르면 창만 닫고 고르던 결과는 그대로 둔다 */
+    @Test
+    fun `나가기_확인에서_계속_보기를_누르면_머문다`() =
+        runTest {
+            val vm = loaded()
+            vm.onToggleRoutine(0)
+            vm.onBack()
+
+            vm.onLeaveDismissed()
+
+            assertNull(vm.uiState.value.leaveConfirm)
+            assertEquals(2, vm.uiState.value.routines.size)
+            assertEquals(1, vm.uiState.value.selectedCount)
+            assertNull(vm.uiState.value.result)
+            // 창을 닫은 뒤 다시 뒤로를 누르면 창이 다시 열린다
+            assertFalse(vm.onBack())
+            assertEquals(AiResultLeave.BACK, vm.uiState.value.leaveConfirm)
+        }
+
+    /** T4. "다시 받기"는 설문 고치기 확인 창을 열고, 확인하면 설문으로 돌아간다 */
+    @Test
+    fun `다시_받기는_설문_고치기_확인을_연다`() =
+        runTest {
+            val vm = loaded()
+
+            assertFalse(vm.onRetakeSurvey())
+            assertEquals(AiResultLeave.RETAKE, vm.uiState.value.leaveConfirm)
+            assertTrue(vm.onLeaveConfirmed())
+            assertNull(vm.uiState.value.leaveConfirm)
+        }
+
+    /** T5. 확인 창이 열린 채 뒤로를 누르면 창만 닫고 나가지 않는다 */
+    @Test
+    fun `확인_창이_열려_있으면_뒤로는_창만_닫는다`() =
+        runTest {
+            val vm = loaded()
+            vm.onRetakeSurvey()
+
+            assertFalse(vm.onBack())
+            assertNull(vm.uiState.value.leaveConfirm)
+            // 창이 닫힌 뒤의 확인은 나가지 않는다
+            assertFalse(vm.onLeaveConfirmed())
+        }
+
+    /** T6. 불러오는 중이거나 불러오지 못했으면 잃을 결과가 없으므로 바로 나간다 */
+    @Test
+    fun `불러오는_중이거나_실패하면_바로_나간다`() =
+        runTest {
+            val loading =
+                AiRoutineResultViewModel(
+                    SavedStateHandle(mapOf(AiRoutineResultNavigation.ARG_RECOMMENDATION_ID to 7L)),
+                    repository,
+                    FakeRoutineRepository(),
+                    catalog,
+                )
+            assertTrue(loading.uiState.value.isLoading)
+            assertTrue(loading.onBack())
+            assertTrue(loading.onRetakeSurvey())
+            assertNull(loading.uiState.value.leaveConfirm)
+
+            repository.recommendation = null
+            val failed = loaded()
+            assertTrue(failed.uiState.value.loadFailed)
+            assertTrue(failed.onBack())
+            assertTrue(failed.onRetakeSurvey())
+            assertNull(failed.uiState.value.leaveConfirm)
+        }
+
+    /** T7. 저장 실패 화면의 뒤로는 기존대로 고르던 루틴으로 돌아가고 확인 창을 열지 않는다 */
+    @Test
+    fun `저장_실패_화면에서_뒤로는_고르던_루틴으로_돌아간다`() =
+        runTest {
+            repository.saveError = ApiException(status = 500, code = "INTERNAL_ERROR")
+            val vm = loaded()
+            vm.onToggleRoutine(0)
+            vm.onSave()
+            advanceUntilIdle()
+            assertEquals(RecommendNotice.SAVE_FAILED, vm.uiState.value.notice)
+
+            assertFalse(vm.onBack())
+            assertNull(vm.uiState.value.notice)
+            assertNull(vm.uiState.value.leaveConfirm)
+        }
+
+    /** 저장 중에는 기존대로 나가지 않고 확인 창도 열지 않는다 */
+    @Test
+    fun `저장_중에는_나가지_않고_확인_창도_열지_않는다`() =
+        runTest {
+            val vm = loaded()
+            vm.onToggleRoutine(0)
+            vm.onSave()
+            assertTrue(vm.uiState.value.isSaving)
+
+            assertFalse(vm.onBack())
+            assertFalse(vm.onRetakeSurvey())
+            assertNull(vm.uiState.value.leaveConfirm)
+            advanceUntilIdle()
         }
 
     private fun TestScope.loaded() =

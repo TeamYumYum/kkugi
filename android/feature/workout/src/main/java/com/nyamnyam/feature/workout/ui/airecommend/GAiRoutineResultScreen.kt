@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GCallout
 import com.nyamnyam.designsystem.g.GCharacter
+import com.nyamnyam.designsystem.g.GConfirmDialog
 import com.nyamnyam.designsystem.g.GLoadingState
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
@@ -52,6 +53,8 @@ data class AiRoutineResultActions(
     val onCreateRoutine: () -> Unit = {},
     val onRetakeSurvey: () -> Unit = {},
     val onSave: () -> Unit = {},
+    val onLeaveConfirm: () -> Unit = {},
+    val onLeaveDismiss: () -> Unit = {},
 )
 
 /**
@@ -111,6 +114,27 @@ fun GAiRoutineResultScreen(
             onDismiss = actions.onSheetDismissed,
         )
     }
+    uiState.leaveConfirm?.let { LeaveConfirmDialog(it, actions) }
+}
+
+/** 결과가 사라지고 이번 주 횟수가 돌아오지 않는다고 묻는다(S15P31E101-733). 뒤로와 "다시 받기"는 문구가 다르다 */
+@Composable
+private fun LeaveConfirmDialog(
+    reason: AiResultLeave,
+    actions: AiRoutineResultActions,
+) {
+    val retake = reason == AiResultLeave.RETAKE
+    GConfirmDialog(
+        title =
+            stringResource(if (retake) R.string.w_rec_ai_result_retake_confirm_title else R.string.w_rec_ai_result_leave_title),
+        message =
+            stringResource(if (retake) R.string.w_rec_ai_result_retake_confirm_body else R.string.w_rec_ai_result_leave_body),
+        confirmLabel =
+            stringResource(if (retake) R.string.w_rec_ai_result_retake_confirm else R.string.w_rec_ai_result_leave_confirm),
+        onConfirm = actions.onLeaveConfirm,
+        dismissLabel = stringResource(R.string.w_rec_ai_result_leave_stay),
+        onDismiss = actions.onLeaveDismiss,
+    )
 }
 
 @Composable

@@ -1,5 +1,8 @@
 package com.nyamnyam.feature.workout.ui.airecommend
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -68,4 +71,47 @@ class AiRoutineResultScreenTest {
         assertEquals(1, retake)
         composeRule.onNodeWithText("루틴 1개 가져오기").assertIsEnabled()
     }
+
+    /** 플랜 S15P31E101-733 T9. 뒤로와 "다시 받기"의 확인 창 문구와 두 단추 */
+    @Test
+    fun `나가기_확인_창`() {
+        var reason by mutableStateOf(AiResultLeave.BACK)
+        var confirmed = 0
+        var dismissed = 0
+        composeRule.setContent {
+            GTheme {
+                GAiRoutineResultScreen(
+                    uiState = resultState().copy(leaveConfirm = reason),
+                    actions = AiRoutineResultActions(onLeaveConfirm = { confirmed++ }, onLeaveDismiss = { dismissed++ }),
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("추천 결과에서 나갈까요?").assertExists()
+        composeRule.onNodeWithText("나가면 이 결과는 다시 볼 수 없어요. 이번 주 횟수는 돌아오지 않아요.").assertExists()
+        composeRule.onNodeWithText("나가기").performClick()
+        composeRule.onNodeWithText("계속 보기").performClick()
+        assertEquals(1, confirmed)
+        assertEquals(1, dismissed)
+
+        reason = AiResultLeave.RETAKE
+        composeRule.onNodeWithText("설문을 고쳐 다시 받을까요?").assertExists()
+        composeRule.onNodeWithText("지금 결과는 사라지고, 다시 받으면 이번 주 횟수가 1번 더 줄어요.").assertExists()
+        composeRule.onNodeWithText("설문 고치기").performClick()
+        assertEquals(2, confirmed)
+    }
+
+    private fun resultState() =
+        AiRoutineResultUiState(
+            routines =
+                listOf(
+                    RoutineChoiceUi(
+                        key = "AI_1",
+                        name = "상체 A",
+                        timesPerWeek = 2,
+                        exercises = listOf(ExerciseChoiceUi(original = RecommendedExercise(1, 42, "벤치프레스", BodyPart.CHEST))),
+                    ),
+                ),
+            isLoading = false,
+        )
 }
