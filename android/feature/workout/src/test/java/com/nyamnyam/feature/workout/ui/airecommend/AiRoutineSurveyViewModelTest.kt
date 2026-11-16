@@ -179,6 +179,77 @@ class AiRoutineSurveyViewModelTest {
             assertEquals(UPPER_BODY, restored.uiState.value.input.focus)
         }
 
+    /** 플랜 S15P31E101-735 T1. 설문을 나갔다 다시 열면(새 SavedStateHandle) Repository 초안으로 시작한다 */
+    @Test
+    fun `다시_열면_초안이_남는다`() =
+        runTest {
+            val vm = viewModel()
+            vm.onExperienceSelected(Experience.UNDER_6_MONTHS)
+            vm.onSessionLengthSelected(SessionLength.FROM_30_TO_45)
+            vm.onGoalSelected(AiGoal.CUSTOM)
+            vm.onGoalNoteChanged("마라톤 10km")
+
+            val reopened = viewModel().uiState.value.input
+
+            assertEquals(Experience.UNDER_6_MONTHS, reopened.experience)
+            assertEquals(SessionLength.FROM_30_TO_45, reopened.sessionLength)
+            assertEquals(AiGoal.CUSTOM, reopened.goal)
+            assertEquals("마라톤 10km", reopened.goalNote)
+            assertEquals(vm.uiState.value.input, reopened)
+        }
+
+    /** 플랜 S15P31E101-735 T2. 추천을 받은 뒤에도 초안을 지우지 않는다 */
+    @Test
+    fun `추천을_받아도_초안이_남는다`() =
+        runTest {
+            repository.outcome = AiRecommendOutcome.Success(7, 3)
+            val vm = viewModel()
+            vm.onExperienceSelected(Experience.OVER_2_YEARS)
+            vm.onFreeTextChanged("아침 운동")
+            vm.onSubmit()
+            advanceUntilIdle()
+            assertEquals(7L, vm.uiState.value.openRecommendationId)
+
+            val reopened = viewModel().uiState.value.input
+
+            assertEquals(Experience.OVER_2_YEARS, reopened.experience)
+            assertEquals("아침 운동", reopened.freeText)
+        }
+
+    /** 플랜 S15P31E101-735 T3. 초안이 없으면 지금처럼 주간 목표·건강 목표로 시작한다 */
+    @Test
+    fun `초안이_없으면_가져온_값으로_시작한다`() =
+        runTest {
+            val input =
+                AiRoutineSurveyViewModel(
+                    SavedStateHandle(
+                        mapOf(
+                            AiRoutineSurveyNavigation.ARG_TIMES_PER_WEEK to 5,
+                            AiRoutineSurveyNavigation.ARG_HEALTH_GOAL to HealthGoal.GAIN.name,
+                        ),
+                    ),
+                    repository,
+                ).uiState.value.input
+
+            assertNull(repository.surveyDraft?.experience)
+            assertEquals(5, input.timesPerWeek)
+            assertEquals(AiGoal.STRENGTH, input.goal)
+            assertNull(input.experience)
+        }
+
+    /** 플랜 S15P31E101-735 T4. 회전·프로세스 복원 값이 있으면 초안보다 먼저 쓴다 */
+    @Test
+    fun `저장된_상태가_초안보다_먼저다`() =
+        runTest {
+            val handle = handle()
+            AiRoutineSurveyViewModel(handle, repository).onExperienceSelected(Experience.NONE)
+            viewModel().onExperienceSelected(Experience.OVER_2_YEARS)
+
+            val restored = AiRoutineSurveyViewModel(handle, repository).uiState.value.input
+
+            assertEquals(Experience.NONE, restored.experience)
+        }
+
     /** T9. 보내기 직전에 읽은 이번 주 추천 ID를 함께 넘긴다 */
     @Test
     fun `제출_결과별_상태`() =

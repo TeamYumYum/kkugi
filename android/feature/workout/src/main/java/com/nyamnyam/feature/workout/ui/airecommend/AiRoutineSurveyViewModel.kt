@@ -25,6 +25,7 @@ import javax.inject.Inject
 /**
  * AI 추천 설문(REQ-WORKOUT-01, 플랜 S15P31E101-575 결정 7·8·10·11).
  * 입력은 SavedStateHandle에 두어 회전과 프로세스 종료 뒤에도 남고, 결과 화면에서 "설문 고쳐서 다시 받기"로 돌아와도 그대로다.
+ * Repository 초안에도 두어 설문을 나갔다 다시 열어도 남는다(S15P31E101-735).
  * 추천 받기는 자동으로 다시 보내지 않는다. 다시 시도는 회원이 누른다.
  */
 @HiltViewModel
@@ -37,7 +38,7 @@ class AiRoutineSurveyViewModel
         private val _uiState =
             MutableStateFlow(
                 AiRoutineSurveyUiState(
-                    input = restore() ?: initialInput(),
+                    input = startingInput(),
                     weeklyTimes = savedStateHandle.get<Int>(AiRoutineSurveyNavigation.ARG_TIMES_PER_WEEK)?.coerceIn(MIN_TIMES, MAX_TIMES),
                     profileGoal = profileGoal(),
                 ),
@@ -219,7 +220,20 @@ class AiRoutineSurveyViewModel
             persist(_uiState.value.input)
         }
 
+        /**
+         * 회전·프로세스 복원 값, 없으면 이 앱에서 전에 쓰던 초안, 그것도 없으면 처음 값으로 시작한다(S15P31E101-735).
+         * 초안에서 시작했으면 SavedStateHandle에도 옮겨 프로세스가 끝나도 남게 한다
+         */
+        private fun startingInput(): AiSurveyInput {
+            restore()?.let { return it }
+            val draft = repository.surveyDraft?.toInput() ?: return initialInput()
+            persist(draft)
+            return draft
+        }
+
+        /** SavedStateHandle과 Repository 초안에 함께 남긴다. 초안은 설문을 나갔다 다시 열어도, 추천을 받은 뒤에도 남는다(S15P31E101-735) */
         private fun persist(input: AiSurveyInput) {
+            repository.surveyDraft = input.toDraft()
             savedStateHandle[KEY_TIMES] = input.timesPerWeek
             savedStateHandle[KEY_STYLE] = input.style.name
             savedStateHandle[KEY_GOAL] = input.goal?.name

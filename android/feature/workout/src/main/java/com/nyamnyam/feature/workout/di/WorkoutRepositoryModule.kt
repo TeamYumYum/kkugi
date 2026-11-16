@@ -6,6 +6,7 @@ import com.nyamnyam.core.network.service.AiRoutineRecommendationService
 import com.nyamnyam.core.network.service.WorkoutService
 import com.nyamnyam.core.workout.TodayWorkoutReader
 import com.nyamnyam.feature.workout.data.AiRoutineRecommendationRepository
+import com.nyamnyam.feature.workout.data.AiSurveyDraftCleaner
 import com.nyamnyam.feature.workout.data.CurrentMemberIdProvider
 import com.nyamnyam.feature.workout.data.DefaultAiRoutineRecommendationRepository
 import com.nyamnyam.feature.workout.data.DefaultExerciseCatalogRepository
@@ -85,6 +86,11 @@ abstract class WorkoutRepositoryModule {
     @Binds
     @IntoSet
     abstract fun bindWorkoutLocalDataCleaner(cleaner: WorkoutLocalDataCleaner): MemberLocalDataCleaner
+
+    /** 로그아웃·탈퇴 때 AI 추천 설문 초안을 지운다(S15P31E101-735) */
+    @Binds
+    @IntoSet
+    abstract fun bindAiSurveyDraftCleaner(cleaner: AiSurveyDraftCleaner): MemberLocalDataCleaner
 
     /** 목록·완료 화면이 마지막으로 받은 목표·스트릭을 나눠 쓴다(S15P31E101-358 플랜 결정 4) */
     @Binds

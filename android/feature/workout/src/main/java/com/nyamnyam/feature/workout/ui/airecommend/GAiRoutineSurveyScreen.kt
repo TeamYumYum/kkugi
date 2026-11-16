@@ -125,19 +125,26 @@ data class AiRoutineSurveyActions(
  * AI 추천 설문·기다림·실패 화면(REQ-WORKOUT-01, 시안 화면 설계 2 W48a 안 A·W50·W51). 상태와 콜백만 받는다.
  * 설문은 운동 경력·운동 일정·운동 목표·더 자세히 알려 주기 카드를 차례로 강조해 펼친다([GuidedCards]). 처음 값이 있는 항목은 미리 골라 두고, 고르지 않은 필수 항목이 있으면 단추를 막고 이유를 단추 위에 적는다.
  * 같은 회원이 다른 기기에서 추천을 받는 중이면(409) 실패 화면 대신 "이미 추천을 만들고 있어요"를 보인다.
+ *
+ * @param imeVisible 키보드가 떠 있다. 바닥 단추 영역을 숨겨 입력 칸을 가리지 않게 한다(S15P31E101-735)
  */
 @Composable
 fun GAiRoutineSurveyScreen(
     uiState: AiRoutineSurveyUiState,
     actions: AiRoutineSurveyActions,
     modifier: Modifier = Modifier,
+    imeVisible: Boolean = false,
 ) {
     // 제출 중·실패 화면으로 바뀌어도 카드 진행 상태가 남도록 단계 전환 바깥에 둔다(리뷰 F1)
-    val progress = rememberSaveable(saver = GuideProgress.Saver) { GuideProgress(firstGuideStep(uiState.input), emptySet()) }
+    val progress =
+        rememberSaveable(saver = GuideProgress.Saver) {
+            val first = firstGuideStep(uiState.input)
+            GuideProgress(first, initialDoneSteps(uiState.input, first))
+        }
     when (uiState.phase) {
         SurveyPhase.SUBMITTING -> Waiting(uiState.input, modifier)
         SurveyPhase.FAILED -> Failed(uiState, actions, modifier)
-        SurveyPhase.EDITING -> Form(uiState, actions, progress, modifier)
+        SurveyPhase.EDITING -> Form(uiState, actions, progress, imeVisible, modifier)
     }
 }
 
@@ -168,12 +175,14 @@ private fun Form(
     uiState: AiRoutineSurveyUiState,
     actions: AiRoutineSurveyActions,
     progress: GuideProgress,
+    imeVisible: Boolean,
     modifier: Modifier,
 ) {
     val remaining = uiState.remainingCount?.takeIf { !uiState.limitReached }
     FormScaffold(
         uiState = uiState,
         onBack = actions.onBack,
+        imeVisible = imeVisible,
         modifier = modifier,
         foot = { footModifier ->
             HintFoot(submitHint(uiState), footModifier) {
@@ -192,11 +201,16 @@ private fun Form(
     ) { GuidedCards(uiState, actions, progress) }
 }
 
-/** 앱 바(남은 횟수), 스크롤되는 질문 열, 바닥 단추 */
+/**
+ * 앱 바(남은 횟수), 스크롤되는 질문 열, 바닥 단추.
+ * 키보드가 뜨면 앱 루트가 화면을 키보드 위까지 줄이므로, 겹쳐 그린 바닥 단추가 키보드 바로 위로 올라와 입력 칸을 가린다.
+ * 그래서 키보드가 떠 있는 동안은 바닥 단추를 그리지 않고 스크롤 아래 여백도 줄인다(S15P31E101-735)
+ */
 @Composable
 private fun FormScaffold(
     uiState: AiRoutineSurveyUiState,
     onBack: () -> Unit,
+    imeVisible: Boolean,
     modifier: Modifier,
     foot: @Composable (Modifier) -> Unit,
     content: @Composable () -> Unit,
@@ -220,11 +234,16 @@ private fun FormScaffold(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(start = gutter, end = gutter, top = 7.dp, bottom = SURVEY_FOOT_SPACE.dp),
+                    .padding(
+                        start = gutter,
+                        end = gutter,
+                        top = 7.dp,
+                        bottom = if (imeVisible) KEYBOARD_BOTTOM_SPACE.dp else SURVEY_FOOT_SPACE.dp,
+                    ),
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) { content() }
         }
-        foot(Modifier.align(Alignment.BottomCenter))
+        if (!imeVisible) foot(Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -370,6 +389,19 @@ private fun firstGuideStep(input: AiSurveyInput): GuideStep? =
         input.goal == null -> GuideStep.GOAL
         else -> null
     }
+
+/**
+ * 처음 펼칠 카드 앞에서 이미 채워진 필수 카드. 다시 연 설문(초안, S15P31E101-735)이 채운 카드를 체크로 보인다.
+ * 처음 여는 설문은 경력 카드부터 펼치므로 비어 있다
+ */
+private fun initialDoneSteps(
+    input: AiSurveyInput,
+    first: GuideStep?,
+): Set<GuideStep> =
+    listOf(GuideStep.EXPERIENCE, GuideStep.SCHEDULE, GuideStep.GOAL)
+        .takeWhile { it != first }
+        .filter { input.isGuideValid(it) }
+        .toSet()
 
 @Composable
 private fun GuideCard(
@@ -1155,6 +1187,9 @@ private const val MAX_TIMES = 7
 
 /** 아래 고정 영역(위 26 + 안내 한 줄 + 6 + 단추 52 + 26)에 가리지 않는 여백 */
 private const val SURVEY_FOOT_SPACE = 130
+
+/** 키보드가 떠 있을 때 질문 열 아래 여백. 바닥 단추를 숨기므로 카드 아래 숨 쉴 자리만 둔다(S15P31E101-735) */
+private const val KEYBOARD_BOTTOM_SPACE = 16
 
 /** 기다림 막대: 5%에서 55초(D54) 동안 95%까지 */
 private const val WAIT_START = 0.05f

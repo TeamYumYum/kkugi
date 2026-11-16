@@ -276,6 +276,51 @@ class AiRoutineSurveyScreenTest {
             SessionLength.OVER_60 -> "60분 이상"
         }
 
+    /** 플랜 S15P31E101-735 T6. 키보드가 떠 있으면 바닥의 안내와 추천받기 단추를 그리지 않아 입력 칸을 가리지 않는다 */
+    @Test
+    fun `키보드가_뜨면_바닥_단추를_숨긴다`() {
+        val imeVisible = mutableStateOf(false)
+        state.value =
+            AiRoutineSurveyUiState(
+                input = AiSurveyInput(timesPerWeek = 3, goal = AiGoal.CUSTOM, goalNote = "", experience = Experience.NONE),
+            )
+        composeRule.setContent {
+            GTheme {
+                GAiRoutineSurveyScreen(uiState = state.value, actions = AiRoutineSurveyActions(), imeVisible = imeVisible.value)
+            }
+        }
+        composeRule.onNodeWithText("추천받기").assertExists()
+
+        composeRule.runOnIdle { imeVisible.value = true }
+        composeRule.onNodeWithText("추천받기").assertDoesNotExist()
+        composeRule.onNodeWithText("목표를 직접 적어야 추천받을 수 있어요").assertDoesNotExist()
+
+        composeRule.runOnIdle { imeVisible.value = false }
+        composeRule.onNodeWithText("추천받기").assertExists()
+    }
+
+    /** 플랜 S15P31E101-735 T8. 초안으로 다시 연 설문은 이미 채운 필수 카드를 마친 카드로 접는다 */
+    @Test
+    fun `초안으로_다시_열면_채운_카드가_마침이다`() {
+        show(
+            AiRoutineSurveyUiState(
+                input = AiSurveyInput(timesPerWeek = 3, goal = AiGoal.CUSTOM, goalNote = "마라톤", experience = Experience.NONE),
+            ),
+        )
+
+        listOf("운동 경력", "운동 일정", "운동 목표").forEach { title ->
+            composeRule.onNodeWithText(title).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "마침"))
+        }
+    }
+
+    /** 플랜 S15P31E101-735 T9. 처음 여는 설문은 지금처럼 경력 카드부터 펼치고 뒤 카드는 남은 카드다 */
+    @Test
+    fun `처음_열면_뒤_카드는_남음이다`() {
+        show(AiRoutineSurveyUiState(input = AiSurveyInput(timesPerWeek = 3, goal = AiGoal.WEIGHT_LOSS)))
+
+        composeRule.onNodeWithText("운동 일정").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "남음"))
+    }
+
     private val state = mutableStateOf(AiRoutineSurveyUiState(input = AiSurveyInput(timesPerWeek = 3)))
 
     /** 화면을 다시 띄우지 않고 상태만 바꾼다 */

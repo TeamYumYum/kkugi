@@ -4,6 +4,7 @@ import com.nyamnyam.feature.workout.data.model.AiRecommendOutcome
 import com.nyamnyam.feature.workout.data.model.AiRecommendation
 import com.nyamnyam.feature.workout.data.model.AiRoutineSurvey
 import com.nyamnyam.feature.workout.data.model.AiRoutineUsage
+import com.nyamnyam.feature.workout.data.model.AiSurveyDraft
 import com.nyamnyam.feature.workout.data.model.RecommendedRoutineChoice
 import java.time.OffsetDateTime
 
@@ -18,6 +19,7 @@ class FakeAiRoutineRecommendationRepository(
     var saveError: Exception? = null,
 ) : AiRoutineRecommendationRepository {
     override var pendingKnownIds: Set<Long>? = null
+    override var surveyDraft: AiSurveyDraft? = null
     var newRecommendation: AiRecommendOutcome.Success? = null
     val surveys = mutableListOf<AiRoutineSurvey>()
     val sentKnownIds = mutableListOf<Set<Long>>()
