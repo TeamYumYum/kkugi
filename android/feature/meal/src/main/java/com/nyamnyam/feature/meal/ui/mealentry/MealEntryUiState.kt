@@ -68,6 +68,7 @@ internal fun List<MealCandidateOption>.selectedRankOf(food: MealEntryFood): Int?
  * @property todayKcal 오늘 이미 먹은 칼로리. 읽지 못했으면 null이다
  * @property targetKcal 오늘 목표 칼로리. 목표가 없거나 읽지 못했으면 null이다
  * @property savedMeal 서버가 저장을 받아들였다. 화면은 곧바로 떠난다
+ * @property isLeaveConfirming 응답을 받지 못한 저장이 있는데 뒤로 가기를 눌러, 이미 저장됐을 수 있다고 묻는 중인지
  */
 data class MealEntryUiState(
     val foods: List<MealEntryFood>,
@@ -78,6 +79,7 @@ data class MealEntryUiState(
     val isSaving: Boolean = false,
     val saveError: String? = null,
     val savedMeal: SavedMeal? = null,
+    val isLeaveConfirming: Boolean = false,
     val isSearching: Boolean = false,
     val replacingKey: String? = null,
     val todayKcal: BigDecimal? = null,

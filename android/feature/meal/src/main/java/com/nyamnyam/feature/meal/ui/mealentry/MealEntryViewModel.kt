@@ -69,6 +69,13 @@ class MealEntryViewModel internal constructor(
         }
     private var lastSubmittedDraft: MealEntryDraft? = null
 
+    /**
+     * 응답을 받지 못한 저장이 있는지. 요청이 서버에 닿아 저장됐을 수 있다(S15P31E101-729).
+     * 그 뒤 서버가 다른 오류로 답해도 앞선 요청은 저장됐을 수 있으므로, 저장에 성공해야만 지운다.
+     * 프로세스가 다시 만들어지면 초안이 없어 다시 보낼 수 없으므로 SavedStateHandle에 두지 않는다.
+     */
+    private var hasUnconfirmedSave = false
+
     /** [startWithSearch]로 시작했는지 */
     private var searchStarted = false
 
@@ -181,8 +188,11 @@ class MealEntryViewModel internal constructor(
         _uiState.update { it.copy(isSearching = true, replacingKey = null) }
     }
 
-    /** 검색으로 시작해 아직 아무것도 담지 않았으면 검색을 닫을 때 화면을 떠난다. 남은 것은 빈 확인 화면뿐이기 때문이다 */
-    fun leavesOnSearchClose(): Boolean = searchStarted && _uiState.value.foods.isEmpty()
+    /**
+     * 검색으로 시작해 아직 아무것도 담지 않았으면 검색을 닫을 때 화면을 떠난다. 남은 것은 빈 확인 화면뿐이기 때문이다.
+     * 응답을 받지 못한 저장이 있으면 음식을 모두 지웠어도 떠나지 않는다. 확인 화면의 뒤로 가기에서 물어야 하기 때문이다(S15P31E101-729).
+     */
+    fun leavesOnSearchClose(): Boolean = searchStarted && _uiState.value.foods.isEmpty() && !hasUnconfirmedSave
 
     fun onGramsChanged(
         key: String,
@@ -237,7 +247,10 @@ class MealEntryViewModel internal constructor(
             }
         }
 
-    /** 뒤로 가기. 바로 나가도 되면 true다. 저장 응답을 기다리는 동안은 나가지 않고, 검색 중이면 검색만 닫는다 */
+    /**
+     * 뒤로 가기. 바로 나가도 되면 true다. 저장 응답을 기다리는 동안은 나가지 않고, 검색 중이면 검색만 닫는다.
+     * 응답을 받지 못한 저장이 있으면 이미 저장됐을 수 있다고 묻는다(S15P31E101-729).
+     */
     fun onBackRequested(): Boolean {
         val state = _uiState.value
         return when {
@@ -246,8 +259,21 @@ class MealEntryViewModel internal constructor(
                 onSearchClosed()
                 false
             }
+            hasUnconfirmedSave && state.savedMeal == null -> {
+                _uiState.update { it.copy(isLeaveConfirming = true) }
+                false
+            }
             else -> true
         }
+    }
+
+    /** 떠날지 묻는 대화상자를 닫는다. `나가기`는 이것을 부른 뒤 화면을 떠난다 */
+    fun onLeaveDismissed() = _uiState.update { it.copy(isLeaveConfirming = false) }
+
+    /** 대화상자의 `다시 저장`. 초안이 같으면 같은 UUID·revision이라 이미 저장된 식사를 돌려받는다 */
+    fun onLeaveRetried() {
+        onLeaveDismissed()
+        save()
     }
 
     private fun draftOf(state: MealEntryUiState): MealEntryDraft? {
@@ -289,6 +315,7 @@ class MealEntryViewModel internal constructor(
         viewModelScope.launch {
             try {
                 val saved = saveRepository.save(input)
+                hasUnconfirmedSave = false
                 if (draftOf(_uiState.value) == draft) rememberSavedMeal(saved)
                 _uiState.update { state ->
                     if (draftOf(state) == draft) state.copy(isSaving = false, savedMeal = saved) else state.copy(isSaving = false)
@@ -296,6 +323,7 @@ class MealEntryViewModel internal constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
+                if (e.code == ApiException.NETWORK) hasUnconfirmedSave = true
                 _uiState.update { it.copy(isSaving = false, saveError = e.toSaveMessage()) }
             } catch (_: Exception) {
                 _uiState.update { it.copy(isSaving = false, saveError = SAVE_FAILED) }
