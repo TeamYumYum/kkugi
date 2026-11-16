@@ -7,6 +7,7 @@ import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.MeasureError
 import com.nyamnyam.feature.member.data.model.Nickname
 import com.nyamnyam.feature.member.data.model.NicknameError
+import com.nyamnyam.feature.member.data.model.errorOrNull
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -122,6 +123,20 @@ internal object OnboardingTexts {
             NicknameError.TOO_LONG -> "${Nickname.MAX_LENGTH}자까지 쓸 수 있어요. 지금 ${Nickname.length(nickname)}자예요"
             NicknameError.INVALID_CHARACTER -> "줄바꿈이나 탭, 깨진 문자는 쓸 수 없어요"
         }
+
+    /** 치는 동안 알리는 닉네임 오류. 너무 길거나 쓸 수 없는 글자만 바로 알리고, 짧은 것은 다 쓰기 전이라 저장할 때 알린다(S15P31E101-742) */
+    fun nicknameLiveError(nickname: String): String? =
+        Nickname
+            .check(nickname)
+            .errorOrNull()
+            ?.takeIf { it == NicknameError.TOO_LONG || it == NicknameError.INVALID_CHARACTER }
+            ?.let { nicknameError(it, nickname) }
+
+    /** 12자를 넘는 글자를 쳐서 막혔을 때(S15P31E101-742) */
+    const val NICKNAME_LIMIT = "닉네임은 12자까지 쓸 수 있어요"
+
+    /** 닉네임 칸 끝에 보이는 글자 수 */
+    fun nicknameCount(nickname: String): String = "${Nickname.length(nickname)}/${Nickname.MAX_LENGTH}"
 
     fun nicknameDescription(hasSuggestedNickname: Boolean): String =
         if (hasSuggestedNickname) {

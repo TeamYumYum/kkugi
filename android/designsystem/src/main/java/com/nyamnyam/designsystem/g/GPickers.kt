@@ -102,6 +102,7 @@ private fun LazyListState.centerItemIndex(): Int? = layoutInfo.visibleItemsInfo.
  * [onDirectInput]을 주면 가운데 숫자를 눌러 숫자 키보드로 직접 적는다(W5 "숫자를 눌러 입력"). 키보드의 완료를 누르거나 초점이 빠지면
  * 적은 문자열을 넘긴다. 키보드를 닫은 뒤 뒤로 가기를 누르면 입력을 취소하고 휠로 돌아간다. 입력 중인 값은 화면 회전에도 남는다.
  * 값 해석과 범위 판단은 호출자가 하고, 결과를 [selectedIndex]나 [values]로 돌려준다.
+ * [directInputFilter]는 직접 입력에서 치는 글자마다 받을 글자만 남긴다. 기본은 거르지 않는다.
  *
  * [viewportHeight]는 글자 크기 1배일 때 휠 창의 높이다. 기본은 `.r2 .inbox`의 104이고, 위아래 이웃 값을 온전히 보이려면 세 줄인 138(`.whl`)을 준다.
  * [minWidthFromNeighbors]가 참이면 최소 폭을 목록 전체의 가장 긴 값 대신 지금 값과 위아래 이웃 값으로 잰다(시안 `cw()`). 짧은 값이 넓은 칸 오른쪽에 붙어 보이지 않게 한다.
@@ -119,6 +120,7 @@ fun GWheelPicker(
     unit: String = "",
     onDirectInput: ((String) -> Unit)? = null,
     keyboardType: KeyboardType = KeyboardType.Decimal,
+    directInputFilter: (String) -> String = { it },
     increaseLabel: String = "올리기",
     decreaseLabel: String = "내리기",
     directInputLabel: String = "직접 입력",
@@ -238,6 +240,7 @@ fun GWheelPicker(
                 style = style,
                 height = itemHeight,
                 keyboardType = keyboardType,
+                filter = directInputFilter,
                 contentDescription = contentDescription,
                 directInputLabel = directInputLabel,
                 onCancel = { editing = false },
@@ -319,6 +322,7 @@ private fun GWheelInput(
     style: TextStyle,
     height: Dp,
     keyboardType: KeyboardType,
+    filter: (String) -> String,
     contentDescription: String,
     directInputLabel: String,
     onCancel: () -> Unit,
@@ -339,7 +343,11 @@ private fun GWheelInput(
     LaunchedEffect(Unit) { focus.requestFocus() }
     BasicTextField(
         value = value,
-        onValueChange = { value = it },
+        onValueChange = { next ->
+            val clean = filter(next.text)
+            // 걸러 낸 글자가 있으면 커서를 끝에 둔다. 걸러지기 전의 자리는 맞지 않는다
+            value = if (clean == next.text) next else TextFieldValue(clean, TextRange(clean.length))
+        },
         modifier =
             Modifier
                 .fillMaxWidth()

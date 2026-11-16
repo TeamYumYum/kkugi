@@ -19,7 +19,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -46,6 +49,7 @@ import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.DraftError
 import com.nyamnyam.feature.workout.data.model.DraftField
 import com.nyamnyam.feature.workout.data.model.Exercise
+import com.nyamnyam.feature.workout.data.model.NAME_MAX_CODE_POINTS
 import com.nyamnyam.feature.workout.data.model.RoutineExerciseDraft
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -264,16 +268,31 @@ private fun RoutineOverview(
                         )
                     }
                     else -> {
+                        // 50자에서 더 치면 마지막 글자가 새 글자로 바뀌고, 그동안 칸을 빨갛게 하며 이유를 보인다. 글자 수는 칸 끝에 늘 보인다(S15P31E101-742)
+                        var nameLimited by remember { mutableStateOf(false) }
+                        val nameLength = uiState.draft.name.codePointCount(0, uiState.draft.name.length)
+                        val nameTooLong = nameLimited || nameLength > NAME_MAX_CODE_POINTS
                         GTextField(
                             value = uiState.draft.name,
-                            onValueChange = { actions.onNameChanged(singleLineRoutineName(it)) },
+                            onValueChange = {
+                                val clean = singleLineRoutineName(it)
+                                val next = replaceLastWhenFull(uiState.draft.name, clean, ::capRoutineName)
+                                nameLimited = next != clean
+                                actions.onNameChanged(next)
+                            },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             label = stringResource(R.string.routine_name_label),
                             placeholder = stringResource(R.string.w_routine_name_placeholder),
                             labelVisible = false,
-                            isError = uiState.error(DraftField.NAME),
-                            supportingText = if (uiState.error(DraftField.NAME)) stringResource(R.string.routine_name_error) else null,
+                            suffix = "$nameLength/$NAME_MAX_CODE_POINTS",
+                            isError = nameTooLong || uiState.error(DraftField.NAME),
+                            supportingText =
+                                when {
+                                    nameTooLong -> stringResource(R.string.routine_name_too_long, NAME_MAX_CODE_POINTS)
+                                    uiState.error(DraftField.NAME) -> stringResource(R.string.routine_name_error)
+                                    else -> null
+                                },
                             enabled = editable,
                             modifier =
                                 Modifier

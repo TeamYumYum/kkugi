@@ -36,6 +36,7 @@
     <string name="routine_editor_title_edit">루틴 편집</string>
     <string name="routine_name_label">루틴 이름</string>
     <string name="routine_name_error">공백만 쓸 수 없고 50자까지예요.</string>
+    <string name="routine_name_too_long">루틴 이름은 %1$d자까지 쓸 수 있어요</string>
     <string name="routine_exercises_error">종목을 하나 이상 추가해 주세요.</string>
     <string name="routine_targets_error">세트를 하나 이상 두어야 해요.</string>
     <string name="routine_add_exercise">종목 추가</string>

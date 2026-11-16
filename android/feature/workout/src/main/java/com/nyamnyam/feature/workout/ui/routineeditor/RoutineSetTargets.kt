@@ -461,7 +461,7 @@ private fun SetRow(
                     enabled = editable,
                     isError = uiState.error(DraftField.REPS, exerciseIndex, setIndex),
                     description = stringResource(R.string.w_routine_reps_description, setNo),
-                    onValueChange = change(DraftField.REPS),
+                    onValueChange = { change(DraftField.REPS)(repsInput(it)) },
                 )
             }
             RecordType.REPS ->
@@ -473,7 +473,7 @@ private fun SetRow(
                     enabled = editable,
                     isError = uiState.error(DraftField.REPS, exerciseIndex, setIndex),
                     description = stringResource(R.string.w_routine_reps_description, setNo),
-                    onValueChange = change(DraftField.REPS),
+                    onValueChange = { change(DraftField.REPS)(repsInput(it)) },
                 )
             RecordType.DURATION ->
                 PickerBox(

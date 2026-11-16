@@ -49,7 +49,6 @@ import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.member.data.model.HealthGoal
 import com.nyamnyam.feature.member.data.model.ProfileAvatar
 import com.nyamnyam.feature.member.ui.g.GMemberEditableRow
-import com.nyamnyam.feature.member.ui.g.GMemberField
 import com.nyamnyam.feature.member.ui.g.GMemberPage
 import com.nyamnyam.feature.member.ui.g.GMemberRow
 import com.nyamnyam.feature.member.ui.g.gPose
@@ -57,6 +56,7 @@ import com.nyamnyam.feature.member.ui.my.MyTexts
 import com.nyamnyam.feature.member.ui.onboarding.BirthDateVisualTransformation
 import com.nyamnyam.feature.member.ui.onboarding.GActivityRow
 import com.nyamnyam.feature.member.ui.onboarding.GGenderChoices
+import com.nyamnyam.feature.member.ui.onboarding.GNicknameField
 import com.nyamnyam.feature.member.ui.onboarding.OnboardingTexts
 import com.nyamnyam.feature.member.ui.onboarding.birthDateInput
 import com.nyamnyam.feature.member.ui.onboarding.birthDateSheetError
@@ -169,13 +169,12 @@ internal fun GProfileScreen(
                         )
                     }
                 }
-                GMemberField(
-                    "닉네임",
+                GNicknameField(
                     form.nickname,
                     actions.onNicknameChange,
+                    savedError = uiState.errors.nickname?.let { OnboardingTexts.nicknameError(it, form.nickname) },
                     modifier = Modifier.gErrorTarget(nicknameTarget),
                     enabled = enabled,
-                    error = uiState.errors.nickname?.let { OnboardingTexts.nicknameError(it, form.nickname) },
                     hint = ProfileTexts.NICKNAME_DESCRIPTION,
                 )
             }

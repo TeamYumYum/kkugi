@@ -66,6 +66,18 @@ internal fun weightWheelValues(current: String): List<BigDecimal> {
 internal fun parseWheelWeight(typed: String): BigDecimal? =
     typed.trim().toBigDecimalOrNull()?.takeIf { validWeight(typed, required = true) && it <= WEIGHT_WHEEL_MAX }
 
+/** 무게 직접 입력은 숫자와 소수점 하나, 정수 네 자리(최대 1,000)와 소수 둘째 자리까지만 받는다(S15P31E101-742) */
+internal fun weightTypedInput(text: String): String {
+    val kept = text.filter { it.isDigit() || it == '.' }
+    val dot = kept.indexOf('.')
+    if (dot < 0) return kept.take(WEIGHT_INTEGER_DIGITS)
+    val fraction = kept.substring(dot + 1).filter(Char::isDigit).take(WEIGHT_FRACTION_DIGITS)
+    return kept.take(dot).take(WEIGHT_INTEGER_DIGITS) + "." + fraction
+}
+
+private const val WEIGHT_INTEGER_DIGITS = 4
+private const val WEIGHT_FRACTION_DIGITS = 2
+
 /** 분 휠은 0-180분, 초 휠은 5초 칸이다(D28). 칸에 없는 지금 값은 끼워 넣는다 */
 internal fun minuteWheelValues(current: Int): List<Int> = ((0..MINUTE_WHEEL_MAX) + current).distinct().sorted()
 
@@ -160,6 +172,7 @@ internal fun WeightWheelSheet(
                     contentDescription = title,
                     modifier = Modifier.width(120.dp),
                     unit = stringResource(R.string.routine_weight_unit),
+                    directInputFilter = ::weightTypedInput,
                     onDirectInput = { typed ->
                         val parsed = parseWheelWeight(typed)
                         invalid = parsed == null

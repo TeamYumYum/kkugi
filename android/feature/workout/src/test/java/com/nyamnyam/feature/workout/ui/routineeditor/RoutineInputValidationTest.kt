@@ -11,6 +11,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RoutineInputValidationTest {
+    /** 반복 횟수는 숫자 세 자리까지만 들어간다(S15P31E101-742) */
+    @Test
+    fun routineNameKeepsFiftyCodePoints() {
+        assertEquals("가".repeat(50), capRoutineName("가".repeat(51)))
+        assertEquals("😀".repeat(50), capRoutineName("😀".repeat(51)))
+        assertEquals("상체 A", capRoutineName("상체 A"))
+    }
+
+    @Test
+    fun typingPastFiftyReplacesLastCharacter() {
+        val full = "가".repeat(50)
+        assertEquals("가".repeat(49) + "나", replaceLastWhenFull(full, full + "나", ::capRoutineName))
+        assertEquals("가".repeat(49) + "😀", replaceLastWhenFull(full, full + "😀", ::capRoutineName))
+    }
+
+    @Test
+    fun repsInputKeepsOnlyThreeDigits() {
+        assertEquals("12", repsInput("1a2"))
+        assertEquals("55", repsInput("5.5"))
+        assertEquals("999", repsInput("99999"))
+        assertEquals("", repsInput("-"))
+    }
+
     @Test
     fun sheetUsesSaveRulesForEveryRecordType() {
         listOf(RecordType.WEIGHT_REPS, RecordType.REPS).forEach { type ->

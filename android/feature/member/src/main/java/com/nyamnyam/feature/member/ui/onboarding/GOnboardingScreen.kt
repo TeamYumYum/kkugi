@@ -34,9 +34,7 @@ import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.member.data.model.ActivityLevel
 import com.nyamnyam.feature.member.data.model.Gender
 import com.nyamnyam.feature.member.data.model.HealthGoal
-import com.nyamnyam.feature.member.data.model.Nickname
 import com.nyamnyam.feature.member.ui.g.GMemberEditableRow
-import com.nyamnyam.feature.member.ui.g.GMemberField
 import com.nyamnyam.feature.member.ui.g.GMemberHero
 import com.nyamnyam.feature.member.ui.g.GMemberPage
 import com.nyamnyam.feature.member.ui.g.GMemberRow
@@ -101,13 +99,11 @@ internal fun GOnboardingScreen(
                     GCharacter("f-idle", Modifier.size(64.dp), contentDescription = null)
                     GText("만나서 반가워요!\n뭐라고 부를까요?", Modifier.weight(1f), style = GTheme.typography.title)
                 }
-                GMemberField(
-                    "닉네임",
+                GNicknameField(
                     uiState.nickname,
                     actions.onNicknameChange,
+                    savedError = uiState.errors.nickname?.let { OnboardingTexts.nicknameError(it, uiState.nickname) },
                     enabled = !busy,
-                    suffix = "${Nickname.length(uiState.nickname)}/${Nickname.MAX_LENGTH}",
-                    error = uiState.errors.nickname?.let { OnboardingTexts.nicknameError(it, uiState.nickname) },
                     hint = "2자 이상 12자 이하로 적어 주세요",
                 )
                 GText(OnboardingTexts.nicknameDescription(uiState.hasSuggestedNickname), color = GTheme.colors.muted)
@@ -179,12 +175,11 @@ internal fun GOnboardingScreen(
                     if (uiState.errors.activityLevelMissing) GText(OnboardingTexts.ACTIVITY_LEVEL_MISSING, color = GTheme.colors.danger)
                     // 서버가 닉네임을 거절한 경우에도 수정할 입력을 함께 보인다.
                     if (uiState.errors.nickname != null || repairingNickname) {
-                        GMemberField(
-                            "닉네임",
+                        GNicknameField(
                             uiState.nickname,
                             actions.onNicknameChange,
+                            savedError = uiState.errors.nickname?.let { OnboardingTexts.nicknameError(it, uiState.nickname) },
                             enabled = !busy,
-                            error = uiState.errors.nickname?.let { OnboardingTexts.nicknameError(it, uiState.nickname) },
                         )
                     }
                 }
