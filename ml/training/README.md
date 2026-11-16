@@ -33,7 +33,7 @@ python ml/training/train_classifier.py --config ml/training/configs/exp50_convne
 | `result.json`, `history.json`, `config.yaml`, `train.log` | val/test top-1·top-5, 혼동 상위 20쌍, ONNX 최대 오차, epoch 기록 |
 
 - 크롭(음식 상자 + 여백 10%, 상자가 없으면 dish, 그것도 없으면 전체)·증강·정규화는 학습 시점에 한다. v3 작업본은 빌드 단계에서 EXIF 방향을 반영한다. `exif_transpose`는 서빙 원본의 회전 정책이다. 이 값이 데이터셋 메타데이터와 다르면 중단한다.
-- **test top-1은 라벨 상자로 크롭한 사진 기준**이다. 서빙 입력(사용자 폰 사진)에는 상자가 없어 전체 사진을 넣는다. 그래서 실제 정확도는 이보다 낮을 수 있다. 전체 사진 기준 평가는 S15P31E101-87에서 한다. `preprocess.json`의 `training_crop`은 서빙이 적용하는 값이 아니라 학습 조건의 기록이다.
+- **test top-1은 라벨 상자로 크롭한 사진 기준**이다. 서빙은 탐지 상자가 둘 이상이면 상자 크롭을, 하나 이하이면 전체 사진을 넣는다(S15P31E101-661, [현재 서빙 구성](../README.md#현재-서빙-구성)). 그래서 실제 정확도는 이보다 낮을 수 있다. 전체 사진 기준 평가는 S15P31E101-87에서 한다. `preprocess.json`의 `training_crop`은 서빙이 적용하는 값이 아니라 학습 조건의 기록이다.
 - 설정 파일과 `--set`의 키는 `DEFAULTS`에 있는 것만 받는다. 오타(`epoch: 5`)는 오류로 멈춘다.
 - 학습은 bf16 자동 혼합 정밀도, channels_last, AdamW + 워밍업 + 코사인, 라벨 스무딩 0.1을 쓴다. 첫 epoch는 분류 헤드만 학습한다.
 - 8GB GPU에서 ConvNeXt-T 384px 배치 32가 돈다. 메모리가 모자라면 `--set batch_size=16`을 준다.
@@ -107,6 +107,7 @@ v2·v3는 자기 396클래스에 속하는 행만 채점한다. 통합 모델은
   사람 승인 뒤에는 Production으로 올렸다(2026-10-29, 버전 태그 `approved_by`). MLflow 3 화면에는 Stage 전환 메뉴가 없어 승격은 MLflow API로 했다.
   ai 서버는 재시작 때 이 버전을 받았다(`/ai/health` `vision_model.version` 1).
   앱 서버 안에서 `/ai/vision`에 사진을 보내 200 응답과 후보를 확인했다(약 0.4초).
+- 이 v1은 2026-11-12에 v2(ConvNeXt-B CLIP 1,020클래스 INT8, 아래 W09-b 절)로 교체되어 Archived가 되었다. 지금 서빙 모델은 [현재 서빙 구성](../README.md#현재-서빙-구성)에 있다.
   원본 아티팩트는 GPU 서버 `~/runs/S15P31E101-235/full/`에 있다.
 
 **웰스토리 식당 사진 평가**(2026-10-27). 실제 서빙 사진에 가까운 조건을 보려고 웰스토리+ API로 한 식당의 6개월(2026-04-27 ~ 10-27) 메뉴 사진을
@@ -211,7 +212,7 @@ python ml/training/train_classifier.py --config ml/training/configs/w09a_a1_r11_
 
 2026-11-10 결과: seed 42·43 모두 판정 통과다. seed 42의 v2 val은 gt_top1 12,007/13,971(기준선 11,997), det_top5 11,745/12,237(11,746)이다. 신규 Top1은 계란후라이 554/566, 그린샐러드 773/774, 사과 699/699다. 신규 val은 같은 242 원천에서 나왔으므로, 실제 사용자 사진 성능은 따로 확인해야 한다.
 
-할 일: 이전 `split.json` 이어받기(데이터셋 v2), 평가·게이트 연결(S15P31E101-87), 등록(S15P31E101-88).
+이 결과의 INT8 후보가 G2 회귀 게이트(`ml/evaluation/README.md`)를 통과해 `nyamnyam-vision` v2로 등록되었다(S15P31E101-637). 2026-11-12에 Production으로 승격되었다.
 
 교정된 396종 재학습: `python ml/training/train_classifier.py --config ml/training/configs/convnext_t_384_v3.yaml --out C:/aihub/runs`.
 이 설정은 기존 v2와 같은 12 epoch 설정이다. v3는 추론 아티팩트의 `exif_transpose`가 true다.
