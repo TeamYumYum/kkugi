@@ -14,7 +14,7 @@
 전처리는 `preprocess.json`만 따르므로 학습 코드 없이 돈다. -88 서빙도 같은 런타임을 쓴다.
 
 ```bash
-# 1) 고정 분할(test) 평가. 라벨 상자 크롭(학습 조건)과 전체 사진(서빙 조건)을 둘 다 잰다
+# 1) 고정 분할(test) 평가. 라벨 상자 크롭(학습 조건)과 전체 사진(탐지 상자가 하나 이하일 때의 서빙 조건)을 둘 다 잰다
 python ml/evaluation/eval_classifier.py split --model <run 폴더> --dataset C:/aihub/datasets/aihub74-val-v1 --out C:/aihub/evals/split
 python ml/evaluation/eval_classifier.py split --model <run 폴더> --dataset ... --out ... --no-box
 
@@ -102,7 +102,7 @@ python -m evaluation.top1_diagnosis.p4 --freeze <동결 기록> --freeze-sha <SH
 ### 게이트 절반 회귀 게이트 (`gate_half.py`, S15P31E101-627)
 
 427 플랜 2.7의 기존396 회귀 게이트다. 깨끗한 공통 test의 게이트 절반에서 S8을 통과한 후보 INT8, v3 FP32,
-Production FP32(통합 T fp32)의 기존396 Top1을 같은 행으로 잰다. 판정은 `guard.judge.regression`이다.
+Production FP32(실행 당시 Production인 v1, 통합 T fp32)의 기존396 Top1을 같은 행으로 잰다. 판정은 `guard.judge.regression`이다.
 통과는 후보가 v3 이상이고 Production 이상인 것이다. 5%p 넘게 떨어진 클래스 목록은 기준별로 n과 함께 내며 보고용이다.
 
 - 게이트 절반은 최종 후보 하나에 한 번만 쓴다(427 T28). 접근 원장은 D6과 같은 규칙 `d6.access_ledger` 하나이고,
