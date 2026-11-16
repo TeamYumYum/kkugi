@@ -312,7 +312,8 @@ class HomeViewModel
                         throw e
                     } catch (e: ApiException) {
                         if (generation != lastMealGeneration) {
-                            if (e.code == REFRESH_IN_PROGRESS) pollLastMealRefresh(date)
+                            // 접수 응답이 유실돼도 서버에서 시작된 작업은 POST 없이 끝까지 확인한다.
+                            pollLastMealRefresh(date)
                             return@launch
                         }
                         when (e.code) {
@@ -328,7 +329,10 @@ class HomeViewModel
                             else -> failRefresh(LastMealRefreshTexts.FAILED)
                         }
                     } catch (e: Exception) {
-                        if (generation != lastMealGeneration) return@launch
+                        if (generation != lastMealGeneration) {
+                            pollLastMealRefresh(date)
+                            return@launch
+                        }
                         failRefresh(LastMealRefreshTexts.FAILED)
                     }
                 }
