@@ -677,6 +677,7 @@ internal fun GGrowthHomeBody(
                 GWeeklyCelebration(
                     weeks = checkNotNull(content).workoutStreakWeeks,
                     horizontalInsets = horizontalInsets,
+                    bottomInsets = bottomInsets,
                     onDismiss =
                         if (automatic) {
                             onCelebrationDismissed
@@ -897,6 +898,7 @@ private fun GrowthTabHeader(modifier: Modifier = Modifier) {
 private fun GWeeklyCelebration(
     weeks: Int,
     horizontalInsets: WindowInsets,
+    bottomInsets: WindowInsets,
     onDismiss: () -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
@@ -916,7 +918,11 @@ private fun GWeeklyCelebration(
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.windowInsetsPadding(horizontalInsets).padding(GTheme.spacing.gutter).verticalScroll(rememberScrollState()),
+            Modifier
+                .windowInsetsPadding(horizontalInsets)
+                .windowInsetsPadding(bottomInsets)
+                .padding(GTheme.spacing.gutter)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
         ) {

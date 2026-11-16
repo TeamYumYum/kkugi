@@ -570,6 +570,42 @@ class GGrowthHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    fun landscapeCelebrationKeepsFullBackgroundAndEntireConfirmButtonAboveBottomInset() {
+        val bottom = 63
+        var dismissed = 0
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(
+                        content = GrowthSamples.ongoing.toContent().copy(workoutAchievedThisWeek = true, workoutStreakWeeks = 1),
+                        celebrating = true,
+                    ),
+                    onRefresh = {},
+                    onCelebrationDismissed = { dismissed++ },
+                    bottomInsets = WindowInsets(bottom = bottom),
+                )
+            }
+        }
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val overlay = composeRule.onNodeWithTag("growth-celebration-overlay").fetchSemanticsNode().boundsInRoot
+        assertEquals(root, overlay)
+        val button = composeRule.onNodeWithText("좋아요")
+        button.performScrollTo()
+        composeRule
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, Float.MAX_VALUE) }
+        button.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        val bounds = button.getUnclippedBoundsInRoot()
+        val density = button.fetchSemanticsNode().layoutInfo.density
+        val safeBottom = with(density) { (root.bottom - bottom).toDp() }
+        assertTrue("버튼 전체가 시스템 바 위에 있어야 한다: $bounds, $safeBottom", bounds.bottom <= safeBottom)
+        assertTrue(bounds.top >= with(density) { root.top.toDp() })
+        button.performClick()
+        assertEquals(1, dismissed)
+    }
+
+    @Test
     fun tappingOverlayDismissesCelebration() {
         var dismissed = 0
         composeRule.setContent {
