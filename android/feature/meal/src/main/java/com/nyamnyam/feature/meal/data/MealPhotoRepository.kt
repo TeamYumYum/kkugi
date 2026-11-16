@@ -4,7 +4,7 @@ import android.graphics.Bitmap
 import com.nyamnyam.feature.meal.data.model.Nutrition
 
 /**
- * 서버로 보낼 사진 한 장. 원본 바이트와 화면용으로 줄인 미리보기를 메모리에만 들고 있다가 화면을 떠나면 함께 사라진다(ADR-0023).
+ * 서버로 보낼 JPEG와 같은 픽셀의 미리보기를 메모리에만 둔다. 화면을 떠나면 함께 사라진다(ADR-0023).
  * 바이트 비교 비용과 비트맵 동일성 문제를 피하려고 data class로 두지 않는다.
  * [clientUuid]는 사진을 읽을 때 정한 요청 식별 값이다. 같은 사진을 다시 보내면 같은 값이 가서 서버에 사진 인식이 하나만 남는다(S15P31E101-719).
  */

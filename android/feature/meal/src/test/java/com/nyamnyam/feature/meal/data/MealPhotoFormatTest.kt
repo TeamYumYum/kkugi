@@ -34,16 +34,22 @@ class MealPhotoFormatTest {
     }
 
     @Test
-    fun previewSampleSizeKeepsLongEdgeBounded() {
+    fun previewSampleSizeKeepsEnoughPixelsForFinalScaling() {
         assertEquals(1, MealPhotoFormat.previewSampleSize(1000, 800))
         assertEquals(1, MealPhotoFormat.previewSampleSize(1600, 1200))
-        assertEquals(4, MealPhotoFormat.previewSampleSize(4000, 3000))
+        assertEquals(2, MealPhotoFormat.previewSampleSize(4000, 3000))
         for ((width, height) in listOf(4000 to 3000, 3000 to 4000, 20000 to 100, 12000 to 9000)) {
             val sample = MealPhotoFormat.previewSampleSize(width, height)
-            assertTrue("$width×$height", maxOf(width, height) / sample <= MealPhotoFormat.PREVIEW_MAX_EDGE)
-            assertTrue("$width×$height 더 줄이지 않는다", sample == 1 || maxOf(width, height) / (sample / 2) > MealPhotoFormat.PREVIEW_MAX_EDGE)
+            assertTrue("$width×$height", maxOf(width, height) / sample >= MealPhotoFormat.PREVIEW_MAX_EDGE)
+            assertTrue("$width×$height 더 줄이지 않는다", maxOf(width, height) / sample / 2 < MealPhotoFormat.PREVIEW_MAX_EDGE)
         }
     }
 
     private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
+
+    @Test
+    fun sampleSizeKeepsOddEdgesAboveTarget() {
+        assertEquals(2, MealPhotoFormat.previewSampleSize(3201, 2401))
+        assertEquals(2, MealPhotoFormat.previewSampleSize(2401, 3201))
+    }
 }
