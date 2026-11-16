@@ -73,6 +73,7 @@ class HomeViewModel
         private var notificationsJob: Job? = null
         private var lastMealRefreshJob: Job? = null
         private var lastMealExpiryJob: Job? = null
+        private var lastMealGeneration = 0L
 
         /** 만들어진 직후의 첫 RESUME은 [init]의 첫 불러오기와 겹치므로 건너뛴다 */
         private var resumedOnce = false
@@ -88,7 +89,9 @@ class HomeViewModel
                 return
             }
             // 복귀 전 시작한 추천 조회를 버린다. 식사 저장 전 응답이 카드를 되살리지 않게 한다.
+            lastMealGeneration++
             lastMealJob?.cancel()
+            loadLastMeal(force = true)
             load(userRefresh = false)
         }
 
@@ -255,14 +258,15 @@ class HomeViewModel
 
         /**
          * 추천 조회가 늦거나 실패해도 홈의 다른 영역은 그대로 보여 준다.
-         * 다시 추천의 진행을 확인하는 중이면 그쪽이 같은 추천을 계속 읽으므로 따로 부르지 않는다.
+         * 다시 추천 중에는 중복 조회를 줄이되, 복귀 조회는 최신 숨김 판정을 읽도록 강제한다.
          */
-        private fun loadLastMeal() {
-            if (lastMealJob?.isActive == true || lastMealRefreshJob?.isActive == true) return
+        private fun loadLastMeal(force: Boolean = false) {
+            if (lastMealJob?.isActive == true || (!force && lastMealRefreshJob?.isActive == true)) return
+            val generation = lastMealGeneration
             lastMealJob =
                 viewModelScope.launch {
                     val result = fetch { repository.loadLastMeal() }
-                    applyLastMeal((result as? Fetch.Loaded)?.value)
+                    if (generation == lastMealGeneration) applyLastMeal((result as? Fetch.Loaded)?.value)
                 }
         }
 
@@ -292,16 +296,25 @@ class HomeViewModel
             if (lastMealRefreshJob?.isActive == true || !state.lastMealVisible || !meal.canRefresh) return
             // 화면 복귀 조회가 아직 오는 중이면 버린다. 늦게 온 그 결과가 다시 추천 상태를 덮어쓰지 않게 한다(리뷰 F4)
             lastMealJob?.cancel()
+            val generation = ++lastMealGeneration
             _uiState.update { it.copy(lastMeal = it.lastMeal?.copy(refreshing = true)) }
             lastMealRefreshJob =
                 viewModelScope.launch {
                     try {
                         val accepted = repository.refreshLastMeal(date)
-                        applyLastMeal(accepted)
-                        if (accepted.refreshing) pollLastMealRefresh(date) else announceRefreshResult(accepted)
+                        if (generation == lastMealGeneration) applyLastMeal(accepted)
+                        if (accepted.refreshing) {
+                            pollLastMealRefresh(date)
+                        } else if (generation == lastMealGeneration) {
+                            announceRefreshResult(accepted)
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: ApiException) {
+                        if (generation != lastMealGeneration) {
+                            if (e.code == REFRESH_IN_PROGRESS) pollLastMealRefresh(date)
+                            return@launch
+                        }
                         when (e.code) {
                             REFRESH_IN_PROGRESS -> {
                                 _events.trySend(HomeEvent.ShowMessage(LastMealRefreshTexts.IN_PROGRESS))
@@ -315,6 +328,7 @@ class HomeViewModel
                             else -> failRefresh(LastMealRefreshTexts.FAILED)
                         }
                     } catch (e: Exception) {
+                        if (generation != lastMealGeneration) return@launch
                         failRefresh(LastMealRefreshTexts.FAILED)
                     }
                 }
@@ -329,7 +343,9 @@ class HomeViewModel
             while (waited < REFRESH_TIMEOUT_MS) {
                 delay(REFRESH_POLL_INTERVAL_MS)
                 waited += REFRESH_POLL_INTERVAL_MS
+                val generation = lastMealGeneration
                 val meal = (fetch { repository.loadLastMeal(date) } as? Fetch.Loaded)?.value ?: continue
+                if (generation != lastMealGeneration) continue
                 applyLastMeal(meal)
                 if (!meal.refreshing) {
                     announceRefreshResult(meal)
@@ -341,7 +357,9 @@ class HomeViewModel
 
         /** 409 UNAVAILABLE 뒤에 막힌 이유와 남은 횟수를 다시 읽는다. 읽지 못하면 진행 표시만 내린다 */
         private suspend fun reloadAfterRejectedRefresh(date: LocalDate) {
+            val generation = lastMealGeneration
             val meal = (fetch { repository.loadLastMeal(date) } as? Fetch.Loaded)?.value
+            if (generation != lastMealGeneration) return
             if (meal != null) applyLastMeal(meal) else clearRefreshing()
         }
 

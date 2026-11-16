@@ -38,6 +38,8 @@ class FakeHomeRepository(
     var refreshResult: com.nyamnyam.feature.home.data.model.HomeLastMeal? = null,
     var refreshError: Exception? = null,
     val polls: ArrayDeque<Any> = ArrayDeque(),
+    var refreshGate: CompletableDeferred<Unit>? = null,
+    var pollGate: CompletableDeferred<Unit>? = null,
 ) : HomeRepository {
     /** [refreshLastMeal]에 넘어온 날짜 */
     val refreshDates = mutableListOf<LocalDate>()
@@ -47,15 +49,19 @@ class FakeHomeRepository(
 
     override suspend fun loadLastMeal(date: LocalDate): com.nyamnyam.feature.home.data.model.HomeLastMeal? {
         pollDates += date
-        val next = polls.removeFirstOrNull() ?: return lastMeal
+        val next = polls.removeFirstOrNull() ?: lastMeal
+        pollGate?.await()
+        if (next == null) return null
         if (next is Exception) throw next
         return next as com.nyamnyam.feature.home.data.model.HomeLastMeal
     }
 
     override suspend fun refreshLastMeal(date: LocalDate): com.nyamnyam.feature.home.data.model.HomeLastMeal {
         refreshDates += date
+        val result = refreshResult
+        refreshGate?.await()
         refreshError?.let { throw it }
-        return requireNotNull(refreshResult) { "refreshResult를 정하지 않았다" }
+        return requireNotNull(result) { "refreshResult를 정하지 않았다" }
     }
 
     /** [loadStreaks]가 불린 횟수 */
@@ -66,7 +72,11 @@ class FakeHomeRepository(
     var calorieCalls: Int = 0
         private set
 
+    var lastMealCalls = 0
+        private set
+
     override suspend fun loadLastMeal(): com.nyamnyam.feature.home.data.model.HomeLastMeal? {
+        lastMealCalls++
         lastMealError?.let { throw it }
         lastMealGate?.await()
         return lastMeal
