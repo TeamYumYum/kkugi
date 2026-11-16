@@ -87,6 +87,8 @@ class HomeViewModel
                 resumedOnce = true
                 return
             }
+            // 복귀 전 시작한 추천 조회를 버린다. 식사 저장 전 응답이 카드를 되살리지 않게 한다.
+            lastMealJob?.cancel()
             load(userRefresh = false)
         }
 
@@ -106,6 +108,8 @@ class HomeViewModel
          * 실패한 쪽은 마지막 값을 지우지 않는다. 연결 실패가 하나라도 있으면 오프라인이다(D3).
          */
         private fun load(userRefresh: Boolean) {
+            // 기본 조회가 지연되어도 저장 뒤 추천의 hidden 값을 다시 읽어야 한다.
+            loadLastMeal()
             if (loadJob?.isActive == true) {
                 if (userRefresh) _uiState.update { it.copy(isRefreshing = true) }
                 return
@@ -132,7 +136,6 @@ class HomeViewModel
                     }
                 }
             loadWeek()
-            loadLastMeal()
             loadRecalcPending()
             loadLatestReportWeek()
             loadUnreadNotificationCount()

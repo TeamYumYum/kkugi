@@ -99,6 +99,68 @@ class HomeLastMealRefreshTest {
     private fun messages(events: List<HomeEvent>) = events.filterIsInstance<HomeEvent.ShowMessage>().map { it.message }
 
     @Test
+    fun dinnerRecordedWhileBasicLoadIsPendingHidesCardOnResume() =
+        runTest {
+            val repository = FakeHomeRepository(lastMeal = meal())
+            val (viewModel, _) = start(repository)
+            viewModel.onResumed()
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            repository.gate = gate
+            viewModel.onRefresh()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.lastMealVisible)
+
+            repository.lastMeal = meal().copy(hidden = true)
+            viewModel.onResumed()
+            runCurrent()
+            assertFalse(viewModel.uiState.value.lastMealVisible)
+            assertNull(viewModel.uiState.value.lastMeal)
+            gate.complete(Unit)
+            runCurrent()
+        }
+
+    @Test
+    fun resumeReplacesPendingRecommendationReadAfterDinnerIsSaved() =
+        runTest {
+            val repository = FakeHomeRepository(lastMeal = meal())
+            val (viewModel, _) = start(repository)
+            viewModel.onResumed()
+            val stale = kotlinx.coroutines.CompletableDeferred<Unit>()
+            repository.lastMealGate = stale
+            viewModel.onRefresh()
+            runCurrent()
+
+            repository.lastMealGate = null
+            repository.lastMeal = meal().copy(hidden = true)
+            viewModel.onResumed()
+            runCurrent()
+            assertFalse(viewModel.uiState.value.lastMealVisible)
+            stale.complete(Unit)
+            runCurrent()
+            assertFalse(viewModel.uiState.value.lastMealVisible)
+        }
+
+    @Test
+    fun lateLunchKeepsCardAndDeletingDinnerRestoresCardOnResume() =
+        runTest {
+            val repository = FakeHomeRepository(lastMeal = meal())
+            val (viewModel, _) = start(repository)
+            viewModel.onResumed()
+            // 점심을 늦게 기록하면 서버는 hidden=false를 돌려준다.
+            viewModel.onResumed()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.lastMealVisible)
+            repository.lastMeal = meal().copy(hidden = true)
+            viewModel.onResumed()
+            runCurrent()
+            assertFalse(viewModel.uiState.value.lastMealVisible)
+            repository.lastMeal = meal()
+            viewModel.onResumed()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.lastMealVisible)
+        }
+
+    @Test
     fun cardExpiresFiveHoursAfterFirstPageAndIsVisibleUntilThen() {
         val meal = meal()
         assertEquals(Instant.parse("2026-11-14T13:00:00Z"), meal.expiresAt)
