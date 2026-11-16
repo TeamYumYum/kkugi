@@ -314,6 +314,42 @@ class GGrowthHomeScreenTest {
         assertPastGoldDoesNotCelebrate(content)
     }
 
+    @Test
+    fun sundayReplaysFridayGoldFromSameWeek() {
+        val content =
+            walkContent.copy(
+                path =
+                    listOf(
+                        PathBlock(LocalDate.of(2026, 11, 9), BlockKind.DONE),
+                        PathBlock(LocalDate.of(2026, 11, 13), BlockKind.DONE, WorkoutBlockMark.WEEKLY_GOAL),
+                        PathBlock(LocalDate.of(2026, 11, 15), BlockKind.TODAY),
+                    ),
+                workoutAchievedThisWeek = true,
+            )
+        showWalk(reducedMotion = true, content = content)
+        composeRule.onAllNodesWithTag("growth-celebration-overlay").assertCountEquals(0)
+        composeRule.onNodeWithContentDescription(GrowthHomeTexts.blockDescription(content.path[1])).performClick()
+        composeRule.waitForIdle()
+        advanceFrames()
+        composeRule.onNodeWithTag("growth-celebration-overlay").assertExists()
+        composeRule.onNodeWithText(GrowthHomeTexts.CELEBRATION_TITLE).assertExists()
+    }
+
+    @Test
+    fun mondayDoesNotReplayPreviousSundayGold() {
+        val content =
+            walkContent.copy(
+                path =
+                    listOf(
+                        PathBlock(LocalDate.of(2026, 11, 9), BlockKind.DONE),
+                        PathBlock(LocalDate.of(2026, 11, 15), BlockKind.DONE, WorkoutBlockMark.WEEKLY_GOAL),
+                        PathBlock(LocalDate.of(2026, 11, 16), BlockKind.TODAY),
+                    ),
+                workoutAchievedThisWeek = true,
+            )
+        assertPastGoldDoesNotCelebrate(content)
+    }
+
     private fun assertPastGoldDoesNotCelebrate(content: GrowthHomeContent) {
         showWalk(reducedMotion = true, content = content)
         val block = content.path[1]
