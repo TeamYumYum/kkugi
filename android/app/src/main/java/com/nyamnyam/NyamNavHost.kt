@@ -866,11 +866,9 @@ private fun NyamNavGraph(
         screen(route = "coaching-home") {
             CoachingHomeRoute()
         }
-        // 성장 탭만 상태 표시줄 뒤까지 하늘을 그린다. 위쪽 여백은 화면이 글자와 버튼에만 직접 준다
+        // 성장 장면은 노치와 상태 표시줄 뒤까지 그린다. 화면이 글자와 버튼의 안전 여백을 직접 준다
         composable(route = "growth-home") { entry ->
             GrowthHomeRoute(
-                // 장면과 조작 요소의 분리는 허용 범위 밖인 growth 모듈에서 후속 처리한다.
-                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                 onOpenStreak = { navController.navigateFrom(entry, StreakDetailNavigation.ROUTE) },
                 onOpenBadges = { navController.navigateFrom(entry, BadgeCollectionNavigation.ROUTE) },
                 fromBadgeNotice = growthFromBadgeNotice,

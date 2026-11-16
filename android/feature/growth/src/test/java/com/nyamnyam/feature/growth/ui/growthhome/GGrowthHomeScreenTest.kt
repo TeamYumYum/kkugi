@@ -1,6 +1,7 @@
 package com.nyamnyam.feature.growth.ui.growthhome
 
 import android.provider.Settings
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -67,6 +69,68 @@ class GGrowthHomeScreenTest {
                     PathBlock(LocalDate.of(2026, 10, 21), BlockKind.TODAY),
                 ),
         )
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    fun leftCutoutKeepsSceneFullWidthAndControlsSafe() {
+        assertHorizontalInsets(left = 64, right = 24)
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    fun rightCutoutKeepsSceneFullWidthAndControlsSafe() {
+        assertHorizontalInsets(left = 24, right = 64)
+    }
+
+    @Test
+    fun zeroHorizontalInsetsKeepsPortraitSceneFullWidth() {
+        assertHorizontalInsets(left = 0, right = 0)
+    }
+
+    private fun assertHorizontalInsets(
+        left: Int,
+        right: Int,
+    ) {
+        var opened = 0
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(content = walkContent),
+                    onRefresh = {},
+                    onOpenStreak = { opened++ },
+                    horizontalInsets = WindowInsets(left = left, right = right),
+                )
+            }
+        }
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val scene = composeRule.onNodeWithTag("growth-path-scene").fetchSemanticsNode().boundsInRoot
+        assertEquals(root.left, scene.left, 1f)
+        assertEquals(root.right, scene.right, 1f)
+        val title = composeRule.onNodeWithText("성장 길")
+        val today = composeRule.onNodeWithContentDescription(GrowthHomeTexts.blockDescription(walkContent.path.last()))
+        val card = composeRule.onNodeWithTag("growth-day-card")
+        val link = composeRule.onNodeWithTag("growth-streak-link")
+        listOf(title, today, card, link).forEach { node ->
+            node.performScrollTo()
+            val bounds = node.fetchSemanticsNode().boundsInRoot
+            assertTrue("$bounds / $root, left=$left", bounds.left >= root.left + left)
+            assertTrue("$bounds / $root, right=$right", bounds.right <= root.right - right)
+        }
+        link.performClick()
+        assertEquals(1, opened)
+        today.performScrollTo().performClick()
+        composeRule.onNodeWithTag("growth-return-today").assertDoesNotExist()
+        val earlier = composeRule.onNodeWithContentDescription(GrowthHomeTexts.blockDescription(walkContent.path.first()))
+        earlier.performScrollTo().performClick()
+        val returnButton = composeRule.onNodeWithTag("growth-return-today")
+        returnButton.performScrollTo()
+        val bounds = returnButton.fetchSemanticsNode().boundsInRoot
+        assertTrue(bounds.left >= root.left + left)
+        assertTrue(bounds.right <= root.right - right)
+        returnButton.performClick()
+        composeRule.onNodeWithTag("growth-return-today").assertDoesNotExist()
+    }
+
     private var previousAnimatorScale: Float? = null
 
     @After

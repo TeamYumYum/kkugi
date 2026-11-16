@@ -34,11 +34,12 @@ class NavHostHorizontalInsetsTest {
     }
 
     @Test
-    fun bottomTabsAndGrowthRetainHorizontalSafety() {
+    fun bottomTabsRetainHorizontalSafetyAndGrowthOwnsSceneInsets() {
         val navHost = source("NyamNavHost")
         val tabs = navHost.substringAfter("GBottomBar(").substringBefore("/**")
         val growth = navHost.substringAfter("composable(route = \"growth-home\")").substringBefore("// 주간 리포트")
         assertTrue(tabs.contains(".windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))"))
-        assertTrue(growth.contains("modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))"))
+        assertTrue(growth.contains("GrowthHomeRoute("))
+        assertFalse(growth.contains("windowInsetsPadding"))
     }
 }
