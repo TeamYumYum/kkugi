@@ -3,7 +3,7 @@ package com.nyamnyam.designsystem.g
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -87,15 +89,27 @@ fun GSwipeRow(
     val scope = rememberCoroutineScope()
     val reduced = rememberGReducedMotion()
     val revealPx = with(LocalDensity.current) { D.SWIPE_REVEAL.dp.toPx() }
-    val offset = remember { Animatable(0f) }
-    val revealed = offset.value <= -revealPx / 2
-    val settle: suspend (Float) -> Unit = { target ->
-        if (reduced) offset.snapTo(target) else offset.animateTo(target, tween(D.SHEET_DURATION_MS, easing = GSheetEasing))
+    // 끄는 값은 바로 적는다. 예전처럼 코루틴으로 미뤄 적으면 손을 뗀 뒤 늦게 온 값이 제자리 전환을 끊어
+    // 줄이 반쯤 밀린 채 멈췄다(S15P31E101-740)
+    var offset by remember { mutableFloatStateOf(0f) }
+    var settling by remember { mutableStateOf<Job?>(null) }
+    val revealed = offset <= -revealPx / 2
+    val settle: (Float) -> Unit = { target ->
+        settling?.cancel()
+        settling =
+            scope.launch {
+                if (reduced) {
+                    offset = target
+                } else {
+                    animate(
+                        offset,
+                        target,
+                        animationSpec = tween(D.SHEET_DURATION_MS, easing = GSheetEasing),
+                    ) { value, _ -> offset = value }
+                }
+            }
     }
-    val dragState =
-        rememberDraggableState { delta ->
-            scope.launch { offset.snapTo((offset.value + delta).coerceIn(-revealPx, 0f)) }
-        }
+    val dragState = rememberDraggableState { delta -> offset = (offset + delta).coerceIn(-revealPx, 0f) }
     Box(
         modifier
             .clip(RoundedCornerShape(D.SWIPE_RADIUS.dp))
@@ -110,7 +124,7 @@ fun GSwipeRow(
             },
     ) {
         // 닫혀 있을 때는 빨간 바탕을 그리지 않는다. 둥근 모서리의 반투명 경계가 줄 둘레에 옅은 테두리로 비치기 때문이다
-        val moved = offset.value < 0f
+        val moved = offset < 0f
         Box(
             Modifier.matchParentSize().then(if (moved) Modifier.background(GTheme.colors.danger) else Modifier),
             contentAlignment = Alignment.CenterEnd,
@@ -135,12 +149,13 @@ fun GSwipeRow(
         }
         Box(
             Modifier
-                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .offset { IntOffset(offset.roundToInt(), 0) }
                 .background(containerColor)
                 .draggable(
                     state = dragState,
                     orientation = Orientation.Horizontal,
-                    onDragStopped = { settle(if (offset.value <= -revealPx / 2) -revealPx else 0f) },
+                    onDragStarted = { settling?.cancel() },
+                    onDragStopped = { settle(if (offset <= -revealPx / 2) -revealPx else 0f) },
                 ),
             content = content,
         )

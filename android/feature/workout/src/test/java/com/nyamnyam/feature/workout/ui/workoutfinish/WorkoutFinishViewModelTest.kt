@@ -723,6 +723,26 @@ class WorkoutFinishViewModelTest {
             assertEquals(0, routines.replaceCount)
         }
 
+    /** S15P31E101-740: 안내가 떠 있을 때 다시 눌러도 결과가 올 때까지 안내가 남아 시트 높이가 흔들리지 않는다 */
+    @Test
+    fun retryKeepsNoticeUntilResult() =
+        runTest {
+            val routine = benchRoutine(weight = "40")
+            routines.routines = mutableListOf(routine)
+            sessions.observed.value = mapOf(ID to routineSession(routine, 1 to listOf(1 to "40")))
+            val vm = viewModel(ID)
+            vm.onApplyToRoutine()
+            assertEquals(RoutineApplyNotice.SAME, vm.uiState.value.routineApply.notice)
+
+            val gate = CompletableDeferred<Unit>()
+            routines.beforeRefresh = { gate.await() }
+            vm.onApplyToRoutine()
+            assertEquals(RoutineApplyNotice.SAME, vm.uiState.value.routineApply.notice)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(RoutineApplyNotice.SAME, vm.uiState.value.routineApply.notice)
+        }
+
     /** T17 */
     @Test
     fun doubleTapWritesOnce() =

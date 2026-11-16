@@ -85,6 +85,7 @@ import com.nyamnyam.feature.workout.data.model.WEIGHT_MAX
 import com.nyamnyam.feature.workout.data.model.WeightType
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.completedCount
+import com.nyamnyam.feature.workout.data.model.isNextSet
 import com.nyamnyam.feature.workout.data.model.validWeight
 import com.nyamnyam.feature.workout.ui.workouthome.elapsedMinutes
 import kotlinx.coroutines.delay
@@ -408,7 +409,15 @@ private fun SessionBody(
                 if (position == uiState.position && !uiState.viewingOther) {
                     CurrentSetCard(number, exercise, uiState, actions, openKeypad)
                 } else {
-                    SwipeableSetRow(number, exercise, set, uiState.addedSet == position, !exercise.skipped && visible.size > 1, actions)
+                    SwipeableSetRow(
+                        number,
+                        exercise,
+                        set,
+                        uiState.addedSet == position,
+                        !exercise.skipped && visible.size > 1,
+                        selectable = set.status == SetStatus.COMPLETED || session.isNextSet(position),
+                        actions,
+                    )
                 }
             }
         }
@@ -481,7 +490,10 @@ private fun ExerciseHeader(
     }
 }
 
-/** 끝난 세트와 남은 세트 줄. 세트가 둘 이상이면 왼쪽으로 밀어 지울 수 있다(W16) */
+/**
+ * 끝난 세트와 남은 세트 줄. 세트가 둘 이상이면 왼쪽으로 밀어 지울 수 있다(W16).
+ * 남은 세트는 1세트부터 차례로 하므로 [selectable]이 아니면 눌리지 않는다(S15P31E101-740)
+ */
 @Composable
 private fun SwipeableSetRow(
     number: Int,
@@ -489,11 +501,18 @@ private fun SwipeableSetRow(
     set: SessionSet,
     added: Boolean,
     removable: Boolean,
+    selectable: Boolean,
     actions: WorkoutSessionActions,
 ) {
     val position = SessionPosition(exercise.sortOrder, set.setNo)
     val row: @Composable () -> Unit = {
-        SetRow(number = number, exercise = exercise, set = set, added = added, onClick = { actions.onSetSelected(position) })
+        SetRow(
+            number = number,
+            exercise = exercise,
+            set = set,
+            added = added,
+            onClick = { actions.onSetSelected(position) }.takeIf { selectable },
+        )
     }
     if (removable) {
         GSwipeRow(
@@ -515,7 +534,7 @@ internal fun SetRow(
     exercise: SessionExercise,
     set: SessionSet,
     added: Boolean,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     baseColor: Color = GTheme.colors.background,
 ) {
     val colors = GTheme.colors
@@ -535,9 +554,15 @@ internal fun SetRow(
             .fillMaxWidth()
             .heightIn(min = 36.dp)
             .background(background, RoundedCornerShape(12.dp))
-            .clickable(
-                onClickLabel = stringResource(if (done) R.string.session_set_edit else R.string.session_set_move_here),
-                onClick = onClick,
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        onClickLabel = stringResource(if (done) R.string.session_set_edit else R.string.session_set_move_here),
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
             ).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),

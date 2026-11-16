@@ -141,7 +141,8 @@ class WorkoutFinishViewModel
          */
         fun onApplyToRoutine() {
             if (!apply.value.idle()) return
-            apply.update { it.copy(running = true, notice = null) }
+            // 앞의 안내는 새 결과가 올 때 바꾼다. 누를 때 지우면 시트가 줄었다 늘어 들썩인다(S15P31E101-740)
+            apply.update { it.copy(running = true) }
             viewModelScope.launch {
                 runApply { session ->
                     val routineId = session.source?.routineId ?: return@runApply null

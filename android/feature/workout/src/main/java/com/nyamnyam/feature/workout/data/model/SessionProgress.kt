@@ -97,9 +97,15 @@ fun SessionRest.canExtend(now: Instant): Boolean = endsAt.isBefore(now.plus(REST
 
 fun WorkoutSession.skipRest(): WorkoutSession = copy(rest = null)
 
-/** 미완료 세트로 위치를 옮긴다. 미완료 세트가 아니면 그대로다 */
-fun WorkoutSession.moveTo(position: SessionPosition): WorkoutSession =
-    if (setAt(position)?.status == SetStatus.PENDING) copy(position = position) else this
+/** 미완료 세트로 위치를 옮긴다. 한 종목 안의 세트는 1세트부터 차례로 하므로 그 종목의 첫 미완료 세트가 아니면 그대로다(S15P31E101-740) */
+fun WorkoutSession.moveTo(position: SessionPosition): WorkoutSession = if (isNextSet(position)) copy(position = position) else this
+
+/** [position]이 그 종목에서 가장 앞의 미완료 세트인가. 앞 세트를 끝내거나 지워야 다음 세트를 고를 수 있다 */
+fun WorkoutSession.isNextSet(position: SessionPosition): Boolean =
+    exerciseAt(position.exerciseOrder)
+        ?.sets
+        ?.filter { it.status == SetStatus.PENDING }
+        ?.minOfOrNull { it.setNo } == position.setNo
 
 /**
  * 카탈로그 종목을 종료 당시 구성 끝에 붙인다(Q1). 시작 구성과 대응이 없고 휴식은 기본 90초, 세트는 기본 목표 하나다(Q5).
