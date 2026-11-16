@@ -57,11 +57,13 @@
     <string name="w_rec_q_style">운동 방식</string>
     <string name="w_rec_q_goal">목표</string>
     <string name="w_rec_q_goal_from">건강 목표에서 가져왔어요</string>
+    <string name="w_rec_q_goal_note_hint">예: 마라톤 완주</string>
     <string name="w_rec_q_focus">집중할 부위</string>
-    <string name="w_rec_q_excluded">빼고 싶은 부위</string>
-    <string name="w_rec_q_excluded_blocked">%1$s%2$s 집중할 부위로 골라서 뺄 수 없어요</string>
+    <string name="w_rec_q_excluded">제외하고 싶은 부위</string>
+    <string name="w_rec_q_excluded_blocked">%1$s%2$s 집중할 부위로 골라서 제외할 수 없어요</string>
     <string name="w_rec_q_discomfort">통증이나 불편한 곳</string>
     <string name="w_rec_q_discomfort_none">없음</string>
+    <string name="w_rec_q_discomfort_note_hint">예: 왼쪽 무릎 수술</string>
     <string name="w_rec_q_session">한 번의 운동 시간</string>
     <string name="w_rec_q_experience">운동 경력</string>
     <string name="w_rec_q_experience_none">처음</string>
