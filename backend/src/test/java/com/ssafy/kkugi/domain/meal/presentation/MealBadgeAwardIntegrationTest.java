@@ -129,6 +129,38 @@ class MealBadgeAwardIntegrationTest {
         assertThat(awardedCodes()).containsExactly("DIET_FIRST_RECORD");
     }
 
+    // S15P31E101-743. 단백질 누적이 단계를 넘는 식사를 저장하면 같은 응답에 누적 뱃지도 온다. 지급기를 가짜로 바꾸지 않고 끝까지 본다.
+    // 저장 호출이 트랜잭션 안으로 들어가면 누적 지급이 예외를 삼켜 조용히 빠지므로, 그 회귀도 여기서 잡힌다(리뷰 R1 F1 · R2 F1)
+    @Test
+    void mealCrossingProteinStepAlsoReturnsCumulativeBadge() throws Exception {
+        // 쌀밥 200g의 단백질은 5g이다. 이 테스트만의 5g 단계를 두고 끝나면 지운다
+        jdbc.update(
+                "insert into badge (code, name, description, category, condition_kind, threshold,"
+                        + " created_at, updated_at) values ('DIET_PROTEIN_T743', '단백질 시험',"
+                        + " '단백질을 누적 5g 기록했어요', 'DIET', 'PROTEIN_G', 5, CURRENT_TIMESTAMP,"
+                        + " CURRENT_TIMESTAMP)");
+        try {
+            long rice = rice();
+
+            save(body(UUID.randomUUID().toString(), rice))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.data.newBadges.length()").value(2))
+                    .andExpect(jsonPath("$.data.newBadges[0].code").value("DIET_FIRST_RECORD"))
+                    .andExpect(jsonPath("$.data.newBadges[1].code").value("DIET_PROTEIN_T743"));
+            assertThat(awardedCodes()).containsExactly("DIET_FIRST_RECORD", "DIET_PROTEIN_T743");
+
+            // 이미 받은 단계는 다음 저장에서 다시 주지 않는다
+            save(body(UUID.randomUUID().toString(), rice))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.data.newBadges.length()").value(0));
+        } finally {
+            jdbc.update(
+                    "delete from member_badge where badge_id in (select id from badge where code ="
+                            + " 'DIET_PROTEIN_T743')");
+            jdbc.update("delete from badge where code = 'DIET_PROTEIN_T743'");
+        }
+    }
+
     private java.util.List<String> awardedCodes() {
         return jdbc.queryForList(
                 "select b.code from member_badge mb join badge b on b.id = mb.badge_id"

@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -93,6 +94,42 @@ public class BadgeAwarder {
             }
         }
         return List.copyOf(eligible);
+    }
+
+    /**
+     * 누적 조건 하나({@code VOLUME_KG} 또는 {@code PROTEIN_G})에서 지금 줄 수 있는 뱃지를 고른다. 저장 직후 지급({@link
+     * SaveBadgeAwarder})이 쓴다(S15P31E101-743).
+     *
+     * <p>미지급 단계가 없으면 합계를 읽지 않는다. 단백질은 최고 단계(50,000g)가 높아 대부분의 회원이 저장마다 합계를 읽는다. 합계를 DB 집계로 바꾸는 일은
+     * 후속이다(리뷰 R1 F3 · R2 F3).
+     *
+     * @return 지금 줄 수 있는 뱃지. 없거나 모르는 조건이면 빈 목록
+     */
+    public List<Badge> eligibleCumulative(Long memberId, String conditionKind) {
+        // 낮은 단계부터 준다. 조회에 순서가 없어 응답과 앱 시트 순서가 흔들렸다(리뷰 R2 F6)
+        List<Badge> pending =
+                store.pendingByConditionKind(memberId, conditionKind).stream()
+                        .sorted(Comparator.comparingInt(Badge::getThreshold))
+                        .toList();
+        if (pending.isEmpty()) {
+            return List.of();
+        }
+        return switch (conditionKind) {
+            case "VOLUME_KG" -> {
+                long total = workouts.totalVolumeKg(memberId);
+                yield pending.stream().filter(badge -> total >= badge.getThreshold()).toList();
+            }
+            case "PROTEIN_G" -> {
+                BigDecimal total = meals.totalProteinG(memberId);
+                yield pending.stream()
+                        .filter(
+                                badge ->
+                                        total.compareTo(BigDecimal.valueOf(badge.getThreshold()))
+                                                >= 0)
+                        .toList();
+            }
+            default -> List.of();
+        };
     }
 
     /**

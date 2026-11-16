@@ -18,6 +18,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +55,13 @@ public class GrowthRecorder {
     private final BadgeNotifier badgeNotifier;
 
     /**
+     * {@link #award}로 주는 뱃지 가운데 알리는 조건. 첫 기록과 누적(볼륨·단백질)이다. PR 뱃지는 알리지 않는다(B10). 마일스톤은 {@code
+     * awardMilestones}가 따로 알린다. 누적 뱃지는 알림(S15P31E101-616)보다 늦게 들어와 빠져 있었다(S15P31E101-743).
+     */
+    private static final Set<String> NOTIFIED_KINDS =
+            Set.of("FIRST_RECORD", "VOLUME_KG", "PROTEIN_G");
+
+    /**
      * 탈퇴 정리와 같은 잠금 안에서 확인해야 삭제된 획득 사실을 다시 만들지 않는다.
      *
      * @return 이 호출이 획득 사실을 저장했으면 true. 탈퇴한 회원이라 저장하지 않았으면 false
@@ -64,7 +72,7 @@ public class GrowthRecorder {
             return false;
         }
         memberBadgeRepository.saveAndFlush(MemberBadge.award(memberId, badge, earnedAt));
-        if ("FIRST_RECORD".equals(badge.getConditionKind())) {
+        if (NOTIFIED_KINDS.contains(badge.getConditionKind())) {
             // 같은 트랜잭션에서 부른다. 발송은 커밋된 뒤에 하고 롤백되면 하지 않는다(S15P31E101-616 D2)
             badgeNotifier.notifyAwarded(memberId, badge.getId(), badge.getName());
         }

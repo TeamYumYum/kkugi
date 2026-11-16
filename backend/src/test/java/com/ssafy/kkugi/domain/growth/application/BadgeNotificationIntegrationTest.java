@@ -101,6 +101,33 @@ class BadgeNotificationIntegrationTest {
                 .isZero();
     }
 
+    // S15P31E101-743 T8. 누적 볼륨 뱃지도 지급하면 알림함에 남는다
+    @Test
+    void 누적_볼륨_뱃지를_지급하면_알림함에_남는다() {
+        jdbc.update(
+                "insert into badge (code, name, description, category, condition_kind, threshold,"
+                        + " created_at, updated_at) select 'WORKOUT_VOLUME_T743', '기린 한 마리',"
+                        + " '누적 운동 볼륨 1,000kg을 달성했어요', 'WORKOUT', 'VOLUME_KG', 1000,"
+                        + " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP where not exists (select 1 from badge"
+                        + " where code = 'WORKOUT_VOLUME_T743')");
+        Badge badge =
+                definitions.findAll().stream()
+                        .filter(b -> "WORKOUT_VOLUME_T743".equals(b.getCode()))
+                        .findFirst()
+                        .orElseThrow();
+
+        try {
+            assertThat(recorder.award(memberId, badge, NOW)).isTrue();
+
+            assertThat(inbox())
+                    .containsExactly("BADGE:" + badge.getId() + "|BADGE|새 뱃지를 받았어요|기린 한 마리");
+        } finally {
+            // 공유 DB에 정의 행을 남기면 뱃지 수를 세는 다른 테스트가 순서에 따라 흔들린다(리뷰 R2 F5)
+            jdbc.update("delete from member_badge where badge_id = ?", badge.getId());
+            jdbc.update("delete from badge where id = ?", badge.getId());
+        }
+    }
+
     private Badge firstDietRecord() {
         return definitions.findAll().stream()
                 .filter(b -> "DIET".equals(b.getCategory()))

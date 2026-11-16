@@ -1,7 +1,7 @@
 package com.ssafy.kkugi.domain.meal.presentation;
 
-import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeAwarder;
 import com.ssafy.kkugi.domain.growth.application.GrowthBadge;
+import com.ssafy.kkugi.domain.growth.application.SaveBadgeAwarder;
 import com.ssafy.kkugi.domain.meal.application.MealCommandService;
 import com.ssafy.kkugi.domain.meal.application.MealSaveResult;
 import com.ssafy.kkugi.domain.meal.presentation.dto.request.MealSaveRequest;
@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MealController {
 
     private final MealCommandService mealCommandService;
-    private final FirstRecordBadgeAwarder badgeAwarder;
+    private final SaveBadgeAwarder badgeAwarder;
 
     @Operation(
             operationId = "saveMeal",
@@ -44,7 +44,7 @@ public class MealController {
                             + " 후보에 없는 음식을 더할 수 있고, 응답의 photo.corrected가 그 결과다(양만 바꾸면 false). 원본 인식 결과는 바뀌지 않는다. 새 clientUuid면"
                             + " 만들고 201이다. 같은 회원의 같은 clientUuid면 clientRevision으로 처리하고 200이다. 높은 순번은"
                             + " 오늘 식사를 그 내용으로 고치고, 같은 순번의 같은 내용과 늦게 온 낮은 순번은 현재 식사를 그대로"
-                            + " 돌려준다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지 목록이고, 받은 것이 없거나 재전송이면"
+                            + " 돌려준다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지와 누적 단백질 뱃지 목록이고, 받은 것이 없거나 재전송이면"
                             + " 빈 목록이다. clientUuid는 만들 때의 사진 인식에 묶인다. 정의하지 않은 필드는 무시한다. 오류:"
                             + " MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400)"
                             + " 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 영역 번호나 순번이 1 미만, 둘 중 하나만 보냄, 이름이 공백 제거 뒤"

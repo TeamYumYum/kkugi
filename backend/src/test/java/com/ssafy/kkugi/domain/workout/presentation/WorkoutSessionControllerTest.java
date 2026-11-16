@@ -12,8 +12,8 @@ import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeAwarder;
 import com.ssafy.kkugi.domain.growth.application.GrowthBadge;
+import com.ssafy.kkugi.domain.growth.application.SaveBadgeAwarder;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.domain.workout.WorkoutRecordFixtures;
 import com.ssafy.kkugi.domain.workout.application.WorkoutSessionService;
@@ -79,7 +79,7 @@ class WorkoutSessionControllerTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtTokenService tokens;
     @MockitoBean MemberOnboardingStatus onboarding;
-    @MockitoBean FirstRecordBadgeAwarder badgeAwarder;
+    @MockitoBean SaveBadgeAwarder badgeAwarder;
     @MockitoSpyBean WorkoutSessionRepository sessions;
     private long exerciseId;
 
