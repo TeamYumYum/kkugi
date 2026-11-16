@@ -172,6 +172,33 @@ class WeightRecordViewModelTest {
         }
 
     @Test
+    fun extraDecimalBlocksCommitAndSaveUntilCorrected() =
+        runTest {
+            val repository = FakeWeightRecordRepository(loadResult = FakeWeightRecordRepository.loaded(today))
+            val viewModel = WeightRecordViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onStartEditing()
+            viewModel.onEditingChange("70.55")
+            assertFalse(viewModel.onCommitEditing())
+            viewModel.onSave()
+            advanceUntilIdle()
+
+            assertEquals(WeightEditing("70.55", WeightError.TOO_MANY_DECIMALS), viewModel.uiState.value.editing)
+            assertEquals(BigDecimal("67.6"), viewModel.uiState.value.value)
+            assertTrue(repository.savedValues.isEmpty())
+
+            viewModel.onEditingChange("70.5")
+            assertNull(
+                viewModel.uiState.value.editing
+                    ?.error,
+            )
+            viewModel.onSave()
+            advanceUntilIdle()
+            assertEquals(listOf(BigDecimal("70.5")), repository.savedValues)
+        }
+
+    @Test
     fun saveCreatedUpdatesListAndNotice() =
         runTest {
             val repository = FakeWeightRecordRepository(loadResult = FakeWeightRecordRepository.loaded(yesterday))

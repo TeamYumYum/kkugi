@@ -92,7 +92,7 @@ class RoutineEditorViewModel
             }
         }
 
-        fun onNameChanged(name: String) = updateDraft { it.copy(name = name) }
+        fun onNameChanged(name: String) = updateDraft { it.copy(name = singleLineRoutineName(name)) }
 
         fun onRestChanged(
             exerciseIndex: Int,
@@ -453,7 +453,12 @@ class RoutineEditorViewModel
 
         fun onResultConsumed() = _uiState.update { it.copy(result = null) }
 
-        private fun updateDraft(transform: (RoutineDraft) -> RoutineDraft) = _uiState.update { it.copy(draft = transform(it.draft)) }
+        private fun updateDraft(transform: (RoutineDraft) -> RoutineDraft) =
+            _uiState.update { state ->
+                val draft = transform(state.draft)
+                val remainingErrors = if (state.errors.isEmpty()) emptyList() else draft.validate().filter { it in state.errors }
+                state.copy(draft = draft, errors = remainingErrors)
+            }
 
         /** 계약의 "없는 루틴" 코드만 삭제로 본다. 경로가 없는 서버의 맨 404는 일반 실패다 */
         private fun Exception.isNotFound() = this is ApiException && code == ROUTINE_NOT_FOUND

@@ -156,6 +156,7 @@ internal fun GMemberEditableRow(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     sanitize: (String) -> String = { it },
+    validate: (String) -> String? = { null },
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     GMemberRow(label, display.ifEmpty { "입력해 주세요" }, enabled) { open = true }
@@ -167,7 +168,8 @@ internal fun GMemberEditableRow(
             }
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { focus.requestFocus() }
-            val canCommit = enabled && draft.text.isNotBlank()
+            val draftError = validate(draft.text)
+            val canCommit = enabled && draft.text.isNotBlank() && draftError == null
             val commit = {
                 if (canCommit) {
                     // 바꾼 것이 없으면 폼에 알리지 않는다. 알리면 고치지 않은 값의 오류 문구가 지워진다(리뷰 F10)
@@ -186,7 +188,7 @@ internal fun GMemberEditableRow(
                 modifier = Modifier.focusRequester(focus),
                 enabled = enabled,
                 // 저장할 때 난 오류는 그 값을 그대로 둔 동안만 보인다
-                error = error.takeIf { draft.text == value },
+                error = draftError ?: error.takeIf { draft.text == value },
                 suffix = suffix,
                 keyboardOptions = keyboardOptions.copy(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { commit() }),

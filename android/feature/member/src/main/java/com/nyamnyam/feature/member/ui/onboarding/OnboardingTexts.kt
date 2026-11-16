@@ -71,8 +71,9 @@ internal object OnboardingTexts {
     fun birthDateError(error: BirthDateError): String =
         when (error) {
             BirthDateError.REQUIRED -> "생년월일을 입력해 주세요"
-            BirthDateError.INVALID_FORMAT -> "날짜를 숫자 8자리로 확인해 주세요. 예: 19980314"
-            BirthDateError.TOO_EARLY -> "1900년 1월 1일 이후 날짜를 입력해 주세요"
+            BirthDateError.INVALID_FORMAT -> "생년월일을 숫자 8자리로 입력해 주세요"
+            BirthDateError.NONEXISTENT_DATE -> "없는 날짜예요. 다시 확인해 주세요"
+            BirthDateError.TOO_EARLY -> "1900년 1월 1일부터 입력할 수 있어요"
             BirthDateError.FUTURE -> "오늘 이후 날짜는 입력할 수 없어요"
             BirthDateError.TOO_YOUNG -> "만 14세 이상만 가입할 수 있어요"
         }

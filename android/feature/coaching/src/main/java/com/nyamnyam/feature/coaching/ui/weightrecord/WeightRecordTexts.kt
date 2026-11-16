@@ -101,6 +101,7 @@ internal object WeightRecordTexts {
             WeightError.REQUIRED -> "체중을 입력해 주세요"
             WeightError.INVALID_FORMAT -> "숫자로 입력해 주세요"
             WeightError.OUT_OF_RANGE -> "20kg 이상 300kg 이하로 입력해 주세요"
+            WeightError.TOO_MANY_DECIMALS -> "체중은 소수 첫째 자리까지 입력해 주세요"
         }
 
     fun saveError(error: WeightSaveError): String =

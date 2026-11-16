@@ -213,6 +213,26 @@ class GTargetCalorieScreenTest {
         composeRule.onNodeWithText(TargetCalorieTexts.RECALC).performScrollTo().assertIsDisplayed()
     }
 
+    @Test
+    fun formulaRecalculationShowsNeutralHintAndBasis() {
+        val formula = TARGET.basis!!.copy(avgIntakeKcal = null, loggedDays = null, weighIns = null, weightKgPerWeek = null)
+        val recalculated = loaded().copy(target = TARGET.copy(basis = formula))
+        composeRule.setContent {
+            GTheme {
+                GTargetCalorieScreen(uiState = recalculated, actions = actions(), snackbarHostState = SnackbarHostState(), today = today)
+            }
+        }
+
+        composeRule
+            .onNodeWithContentDescription("기록이 충분히 쌓이면 기록을 바탕으로 목표를 맞춰요.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule
+            .onNodeWithText("기록이 충분하지 않으면 지금 프로필의 기본 공식으로 계산해요. 오늘 목표부터 바뀌어요.")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
     /** 626 T8. 앱바는 스크롤 영역 밖에 있다. 맨 아래 저장 버튼까지 내려도 뒤로 버튼과 제목이 보인다 */
     @Test
     fun appBarStaysWhenScrolled() {

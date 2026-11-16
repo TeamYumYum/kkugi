@@ -11,6 +11,23 @@ import java.time.LocalDate
 /** 플랜 S15P31E101-500 T9. 숫자에 따라 달라지는 문장과 근거 줄. */
 class TargetCalorieTextsTest {
     @Test
+    fun formulaBasisDoesNotClaimRecordsAreAbsent() {
+        // 기록 없음과 2일 기록 뒤 기본 공식 재계산은 같은 근거 형태로 온다.
+        val formula = TargetBasis(null, null, null, null, 2000, null, goalCheckNeeded = false)
+        assertEquals(
+            listOf("기록이 충분히 쌓이면 기록을 바탕으로 목표를 맞춰요."),
+            basisLines(formula, 1700),
+        )
+        assertEquals(basisLines(formula, 1700), basisLines(null, 1700))
+        assertEquals(
+            "기록이 충분하지 않으면 지금 프로필의 기본 공식으로 계산해요. 오늘 목표부터 바뀌어요.",
+            TargetCalorieTexts.RECALC_HINT_NO_RECORDS,
+        )
+        val insufficient = BASIS.copy(loggedDays = 2, avgIntakeKcal = 2463, holdReason = HoldReason.NOT_ENOUGH_RECORDS)
+        assertEquals("지난 2주 평균 섭취 2,463 kcal (2일 기록)", basisLines(insufficient, 1700)[1])
+    }
+
+    @Test
     fun weightChangeHasSignAndTwoDecimals() {
         assertEquals("체중 변화 주 -0.14kg", TargetCalorieTexts.weightChange(-0.14))
         assertEquals("체중 변화 주 +0.20kg", TargetCalorieTexts.weightChange(0.2))

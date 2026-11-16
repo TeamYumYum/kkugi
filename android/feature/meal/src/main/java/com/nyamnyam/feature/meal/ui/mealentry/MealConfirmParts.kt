@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,12 +22,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,16 +37,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,10 +64,10 @@ import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GListCard
 import com.nyamnyam.designsystem.g.GSheet
 import com.nyamnyam.designsystem.g.GText
-import com.nyamnyam.designsystem.g.GTextField
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.gNum
 import com.nyamnyam.feature.meal.ui.mealdetail.formatGrams
+import com.nyamnyam.core.designsystem.KkugiGDimenTokens as D
 
 /** M3 사진 높이와 모서리. 모눈 테두리(`.hero`) 없이 사진만 폭을 채운다 */
 private val PhotoHeight = 160.dp
@@ -466,8 +474,18 @@ internal fun MealTimeSheet(
     onDismiss: () -> Unit,
 ) {
     var type by rememberSaveable { mutableStateOf(mealType) }
-    var time by rememberSaveable { mutableStateOf(timeInput) }
-    val valid = isTimeValid(time)
+    var time by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(timeInput, TextRange(timeInput.length)))
+    }
+    val valid = isTimeValid(time.text)
+    val error =
+        when {
+            time.text.isEmpty() -> null
+            time.text.length < 5 -> "시각을 네 자리로 끝까지 입력해 주세요"
+            parseMealTime(time.text) == null -> "00:00~23:59 사이의 시각을 입력해 주세요"
+            !valid -> "오늘 00:00부터 지금까지의 시각을 입력해 주세요"
+            else -> null
+        }
     GSheet(onDismiss = onDismiss) {
         GText("언제 먹었나요?", style = GTheme.typography.body.copy(fontSize = SheetNameSize, fontWeight = FontWeight.Bold))
         Row(horizontalArrangement = Arrangement.spacedBy(ChipGap)) {
@@ -475,19 +493,53 @@ internal fun MealTimeSheet(
                 GChip(entry.label, selected = entry == type, onClick = { type = entry }, modifier = Modifier.weight(1f))
             }
         }
-        GTextField(
+        val interactionSource = remember { MutableInteractionSource() }
+        val focused by interactionSource.collectIsFocusedAsState()
+        val colors = GTheme.colors
+        val shape = RoundedCornerShape(GTheme.radius.field)
+        val ring =
+            when {
+                error != null -> colors.danger
+                focused -> colors.primary
+                else -> colors.line
+            }
+        BasicTextField(
             value = time,
             // 숫자 키보드에는 `:`가 없다. 숫자만 모아 둘째 자리 뒤에 `:`를 넣는다(1930 → 19:30)
-            onValueChange = { time = formatTimeInput(it) },
-            label = "먹은 시각",
-            labelVisible = false,
-            isError = time.isNotEmpty() && !valid,
+            onValueChange = { next ->
+                val formatted = formatTimeInput(next.text)
+                time = if (formatted == next.text) next else TextFieldValue(formatted, TextRange(formatted.length))
+            },
+            modifier =
+                Modifier.fillMaxWidth().semantics {
+                    contentDescription = "먹은 시각"
+                    if (error != null) error(error)
+                },
+            textStyle = GTheme.typography.input.copy(color = colors.text),
+            singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            interactionSource = interactionSource,
+            cursorBrush = SolidColor(colors.primaryInk),
+            decorationBox = { innerTextField ->
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = GTheme.spacing.inputHeight)
+                        .clip(shape)
+                        .background(colors.surface)
+                        .border(D.FIELD_RING.dp, ring, shape)
+                        .padding(horizontal = D.FIELD_PADDING_H.dp, vertical = D.FIELD_PADDING_V.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    innerTextField()
+                }
+            },
         )
+        if (error != null) GText(error, style = GTheme.typography.caption, color = colors.danger)
         GButton(
             "적용",
             onClick = {
-                onApply(type, time)
+                onApply(type, time.text)
                 dismiss()
             },
             modifier = Modifier.fillMaxWidth(),

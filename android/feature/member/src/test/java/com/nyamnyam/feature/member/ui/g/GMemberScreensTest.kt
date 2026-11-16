@@ -520,6 +520,54 @@ class GMemberScreensTest {
         assertEquals(listOf("19990102"), dates)
     }
 
+    @Test
+    fun profileBirthDateSheetRejectsInvalidDraftsAndCommitsCorrection() {
+        val dates = mutableListOf<String>()
+        val state = ProfileUiState(status = ProfileStatus.READY, form = form, savedForm = form)
+        content { GProfileScreen(state, ProfileActions(onBirthDateChange = { dates += it }), ProfileSection.BODY) }
+        assertBirthDateSheetValidation(dates)
+    }
+
+    @Test
+    fun onboardingBirthDateSheetRejectsInvalidDraftsAndCommitsCorrection() {
+        val dates = mutableListOf<String>()
+        content {
+            GOnboardingScreen(
+                OnboardingUiState(step = OnboardingStep.BODY),
+                OnboardingActions(onBirthDateChange = { dates += it }),
+            )
+        }
+        assertBirthDateSheetValidation(dates)
+    }
+
+    private fun assertBirthDateSheetValidation(dates: List<String>) {
+        compose.onNode(hasText("생년월일") and hasClickAction()).performScrollTo().performClick()
+        val today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"))
+        val future = today.plusDays(1).format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+        val young = today.minusYears(14).plusDays(1).format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+        listOf(
+            "" to "생년월일을 입력해 주세요",
+            "20250" to "생년월일을 숫자 8자리로 입력해 주세요",
+            "20250230" to "없는 날짜예요. 다시 확인해 주세요",
+            "18991231" to "1900년 1월 1일부터 입력할 수 있어요",
+            future to "오늘 이후 날짜는 입력할 수 없어요",
+            young to "만 14세 이상만 가입할 수 있어요",
+            "20200101" to "만 14세 이상만 가입할 수 있어요",
+        ).forEach { (input, message) ->
+            compose.onNodeWithContentDescription("생년월일").performTextReplacement(input)
+            compose.onNodeWithText(message).assertExists()
+            compose.onNodeWithText("확인").assertIsNotEnabled().performClick()
+            compose.onNodeWithContentDescription("생년월일").performImeAction()
+            compose.onNodeWithText("확인").assertExists()
+            assertEquals(emptyList<String>(), dates)
+        }
+        compose.onNodeWithContentDescription("생년월일").performTextReplacement("19990102")
+        compose.onNodeWithText("확인").assertIsEnabled()
+        compose.onNodeWithContentDescription("생년월일").performImeAction()
+        assertEquals(listOf("19990102"), dates)
+        compose.onNodeWithText("확인").assertDoesNotExist()
+    }
+
     /**
      * 저장 오류가 난 값은 시트에서도 오류를 보인다. 값을 바꾸지 않고 확인하면 폼에 알리지 않아 오류가 남고,
      * 값을 고치는 동안에는 시트의 오류를 감춘다(리뷰 F10·F11)

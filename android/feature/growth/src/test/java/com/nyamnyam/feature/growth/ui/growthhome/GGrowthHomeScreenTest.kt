@@ -83,6 +83,7 @@ class GGrowthHomeScreenTest {
     private fun showWalk(
         reducedMotion: Boolean = false,
         onCelebrationDismissed: () -> Unit = {},
+        content: GrowthHomeContent = walkContent,
     ) {
         val resolver = ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver
         previousAnimatorScale = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
@@ -91,7 +92,7 @@ class GGrowthHomeScreenTest {
         composeRule.setContent {
             GTheme {
                 GGrowthHomeScreen(
-                    GrowthHomeUiState(content = walkContent),
+                    GrowthHomeUiState(content = content),
                     onRefresh = {},
                     onCelebrationDismissed = onCelebrationDismissed,
                 )
@@ -286,6 +287,80 @@ class GGrowthHomeScreenTest {
         composeRule.onAllNodesWithTag("growth-celebration-overlay").assertCountEquals(0)
         assertEquals(0, dismissed)
         assertStandingOn(1)
+    }
+
+    @Test
+    fun previousWeekGoldBlockDoesNotReplayThisWeekCelebration() {
+        val content =
+            walkContent.copy(
+                path =
+                    listOf(
+                        PathBlock(LocalDate.of(2026, 11, 9), BlockKind.DONE),
+                        PathBlock(LocalDate.of(2026, 11, 13), BlockKind.DONE, WorkoutBlockMark.WEEKLY_GOAL),
+                        PathBlock(LocalDate.of(2026, 11, 16), BlockKind.TODAY),
+                    ),
+                workoutAchievedThisWeek = false,
+            )
+        assertPastGoldDoesNotCelebrate(content)
+    }
+
+    @Test
+    fun previousWeekGoldDoesNotReplayEvenWhenCurrentWeekAchieved() {
+        val content =
+            walkContent.copy(
+                path = walkContent.path.dropLast(1) + PathBlock(LocalDate.of(2026, 10, 26), BlockKind.TODAY),
+                workoutAchievedThisWeek = true,
+            )
+        assertPastGoldDoesNotCelebrate(content)
+    }
+
+    @Test
+    fun sundayReplaysFridayGoldFromSameWeek() {
+        val content =
+            walkContent.copy(
+                path =
+                    listOf(
+                        PathBlock(LocalDate.of(2026, 11, 9), BlockKind.DONE),
+                        PathBlock(LocalDate.of(2026, 11, 13), BlockKind.DONE, WorkoutBlockMark.WEEKLY_GOAL),
+                        PathBlock(LocalDate.of(2026, 11, 15), BlockKind.TODAY),
+                    ),
+                workoutAchievedThisWeek = true,
+            )
+        showWalk(reducedMotion = true, content = content)
+        composeRule.onAllNodesWithTag("growth-celebration-overlay").assertCountEquals(0)
+        composeRule.onNodeWithContentDescription(GrowthHomeTexts.blockDescription(content.path[1])).performClick()
+        composeRule.waitForIdle()
+        advanceFrames()
+        composeRule.onNodeWithTag("growth-celebration-overlay").assertExists()
+        composeRule.onNodeWithText(GrowthHomeTexts.CELEBRATION_TITLE).assertExists()
+    }
+
+    @Test
+    fun mondayDoesNotReplayPreviousSundayGold() {
+        val content =
+            walkContent.copy(
+                path =
+                    listOf(
+                        PathBlock(LocalDate.of(2026, 11, 9), BlockKind.DONE),
+                        PathBlock(LocalDate.of(2026, 11, 15), BlockKind.DONE, WorkoutBlockMark.WEEKLY_GOAL),
+                        PathBlock(LocalDate.of(2026, 11, 16), BlockKind.TODAY),
+                    ),
+                workoutAchievedThisWeek = true,
+            )
+        assertPastGoldDoesNotCelebrate(content)
+    }
+
+    private fun assertPastGoldDoesNotCelebrate(content: GrowthHomeContent) {
+        showWalk(reducedMotion = true, content = content)
+        val block = content.path[1]
+        composeRule.onNodeWithContentDescription(GrowthHomeTexts.blockDescription(block)).performClick()
+        composeRule.waitForIdle()
+        advanceFrames()
+        composeRule.onAllNodesWithTag("growth-celebration-overlay").assertCountEquals(0)
+        composeRule.onAllNodesWithText(GrowthHomeTexts.CELEBRATION_TITLE).assertCountEquals(0)
+        composeRule.onNodeWithText(GrowthHomeTexts.dayCardDate(block), useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText(GrowthHomeTexts.dayCardTitle(block), useUnmergedTree = true).assertExists()
+        composeRule.onAllNodesWithTag("growth-path-walking-kkugi", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

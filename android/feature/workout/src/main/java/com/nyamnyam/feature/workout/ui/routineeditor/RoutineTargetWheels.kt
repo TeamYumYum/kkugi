@@ -38,11 +38,12 @@ import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.GWheelPicker
 import com.nyamnyam.designsystem.g.gNum
 import com.nyamnyam.feature.workout.R
+import com.nyamnyam.feature.workout.data.model.WEIGHT_MAX
 import com.nyamnyam.feature.workout.data.model.validWeight
 import java.math.BigDecimal
 
-/** 무게 휠의 끝(S15P31E101-677 사용자 결정). 서버는 1,000kg까지 받지만(D27) 휠과 직접 입력은 여기까지다 */
-internal val WEIGHT_WHEEL_MAX = BigDecimal(500)
+/** 무게 휠과 직접 입력의 끝. 저장 규칙과 같은 1,000kg이다. */
+internal val WEIGHT_WHEEL_MAX = WEIGHT_MAX
 private val WEIGHT_WHEEL_STEP = BigDecimal("2.5")
 
 private const val MINUTE_WHEEL_MAX = 180
@@ -53,8 +54,7 @@ private const val SECONDS_PER_MINUTE = 60
 internal val QUICK_MINUTES = listOf(10, 20, 30)
 
 /**
- * 무게 휠의 값. 0부터 500kg까지 2.5kg 칸이다(D28 처음 칸). 칸에 없는 지금 값(직접 입력, 지난 기록)은 D27 범위 안이면
- * 끼워 넣어 그대로 보인다. 그래서 500kg을 넘는 값은 이미 저장된 그 값 하나뿐이다
+ * 무게 휠의 값. 0부터 1,000kg까지 2.5kg 칸이다(D28 처음 칸). 칸에 없는 지금 값은 D27 범위 안이면 끼워 넣는다.
  */
 internal fun weightWheelValues(current: String): List<BigDecimal> {
     val grid = generateSequence(BigDecimal.ZERO) { it + WEIGHT_WHEEL_STEP }.takeWhile { it <= WEIGHT_WHEEL_MAX }.toList()
@@ -62,7 +62,7 @@ internal fun weightWheelValues(current: String): List<BigDecimal> {
     return if (now == null || grid.any { it.compareTo(now) == 0 }) grid else (grid + now).sorted()
 }
 
-/** 직접 적은 무게. 0부터 500kg, 소수 둘째 자리까지만 받는다 */
+/** 직접 적은 무게. 0부터 1,000kg, 소수 둘째 자리까지만 받는다 */
 internal fun parseWheelWeight(typed: String): BigDecimal? =
     typed.trim().toBigDecimalOrNull()?.takeIf { validWeight(typed, required = true) && it <= WEIGHT_WHEEL_MAX }
 
@@ -132,7 +132,7 @@ internal fun PickerBox(
 }
 
 /**
- * 무게 고르기. 0-500kg 2.5kg 칸 휠이고, 가운데 숫자를 눌러 직접 적는다(500kg까지). "적용"을 눌러야 세트에 들어간다.
+ * 무게 고르기. 0-1,000kg 2.5kg 칸 휠이고, 가운데 숫자를 눌러 직접 적는다. "적용"을 눌러야 세트에 들어간다.
  * 빈 무게로 열면 0kg에서 시작한다
  */
 @Composable

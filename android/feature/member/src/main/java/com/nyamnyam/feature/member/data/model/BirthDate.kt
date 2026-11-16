@@ -8,8 +8,11 @@ import java.time.Period
 enum class BirthDateError {
     REQUIRED,
 
-    /** 숫자 8자리가 아니거나 없는 날짜다(예: 2월 31일) */
+    /** 숫자 8자리가 아니다 */
     INVALID_FORMAT,
+
+    /** 달력에 없는 날짜다(예: 2월 31일) */
+    NONEXISTENT_DATE,
 
     /** 1900-01-01보다 이르다 */
     TOO_EARLY,
@@ -38,7 +41,8 @@ object BirthDate {
         today: LocalDate,
     ): InputCheck<LocalDate, BirthDateError> {
         if (digits.isEmpty()) return InputCheck.Invalid(BirthDateError.REQUIRED)
-        val date = parse(digits) ?: return InputCheck.Invalid(BirthDateError.INVALID_FORMAT)
+        if (digits.length != DIGITS || !digits.all(Char::isDigit)) return InputCheck.Invalid(BirthDateError.INVALID_FORMAT)
+        val date = parse(digits) ?: return InputCheck.Invalid(BirthDateError.NONEXISTENT_DATE)
         return when {
             date.isBefore(EARLIEST) -> InputCheck.Invalid(BirthDateError.TOO_EARLY)
             date.isAfter(today) -> InputCheck.Invalid(BirthDateError.FUTURE)
