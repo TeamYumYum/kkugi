@@ -71,7 +71,8 @@ def test_retries_once_then_succeeds(live, monkeypatch):  # T4
 
     assert len(prompts) == 2
     assert "unknown_exercise" in prompts[1]
-    assert "4242" not in prompts[1]
+    # 749: 어느 종목이 후보 밖인지 알려야 같은 실수를 되풀이하지 않는다(이전에는 4242를 숨겼다)
+    assert "후보에 없는 종목(exercise_id 4242)" in prompts[1]
 
 
 def test_fails_after_two_invalid(live, monkeypatch):  # T5
@@ -270,3 +271,111 @@ def test_prompt_states_minimum_required_parts_and_cardio():  # R3 F2·F3
     assert "'ARM'" in prompt and "'CORE'" in prompt
     assert "유산소 종목을 넣는다" in prompt
     assert "유산소 종목을 넣는다" not in service.build_prompt(_request(goal="WEIGHT_LOSS", excluded_body_parts=["CARDIO"]))
+
+
+# S15P31E101-749: 재시도 프롬프트에 고칠 점과 이전 응답을 넣는다
+
+
+def _violation(request, raw):
+    with pytest.raises(service.Violation) as info:
+        service.validate(service._parse(raw, "m"), request)
+    return info.value
+
+
+def _focus_only_request():
+    body = _request(focus_body_parts=["LOWER_BODY"]).model_dump(mode="json")
+    body["candidates"].append({"exercise_id": 8, "name": "런지", "body_part": "LOWER_BODY", "record_type": "WEIGHT_REPS"})
+    return AiRoutineRecommendationRequest.model_validate(body)
+
+
+def test_retry_prompt_names_missing_parts_and_previous_answer(live, monkeypatch, caplog):  # 749 T1
+    caplog.set_level(logging.WARNING, logger="ai.routine_recommendation")
+    prompts = _fake_llm(monkeypatch, _week(1, 3, 6), _week(1, 3, 4, 5, 6))
+
+    _recommend(_request(times_per_week=3))
+
+    retry = prompts[1]
+    assert "missing_body_part" in retry
+    assert "등(BACK), 팔(ARM) 종목이 하나도 없다" in retry
+    assert "고칠 점만 고치고 맞는 루틴과 종목은 그대로 둔다" in retry
+    previous = retry.split("\n이전 응답: ", 1)[1]
+    assert retry.index("입력:") < retry.index("\n이전 응답: ")
+    assert [e["exercise_id"] for e in json.loads(previous)["routines"][0]["exercises"]] == [1, 3, 6]
+    # 로그에는 종류만 남고 고칠 점은 남지 않는다
+    assert "missing_body_part" in caplog.text
+    assert "BACK" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("request_kwargs", "raw", "kind", "detail"),
+    [
+        ({"session_length": "FROM_45_TO_60"}, _plan(), "too_few_exercises", "1번째 루틴의 종목이 3개다. 루틴마다 종목을 5개 이상"),
+        ({}, _plan(exercises=_one() + _one() + _one(exercise_id=4)), "duplicate_exercise", "1번째 루틴에 같은 종목(exercise_id 1)"),
+        ({}, _plan(exercises=_with_others(_one(exercise_id=4242)[0])), "unknown_exercise", "후보에 없는 종목(exercise_id 4242)"),
+        (
+            {},
+            _plan(exercises=_with_others({"exercise_id": 6, "sets": 2, "reps": 10, "duration_seconds": None, "rest_seconds": 30})),
+            "record_type_mismatch",
+            "exercise_id 6의 record_type은 DURATION이므로 duration_seconds만 쓰고 reps는 null",
+        ),
+        ({"excluded_body_parts": ["CHEST"]}, _plan(), "excluded_body_part", "빼기로 한 부위 가슴(CHEST)의 종목(exercise_id 3)"),
+        ({"focus_body_parts": ["CARDIO"]}, _plan(), "missing_focus_body_part", "집중 부위 유산소(CARDIO)의 종목이 없다"),
+        ({}, _plan(times=1), "times_per_week_sum", "합이 1이다. 합을 2로 맞춘다"),
+        ({}, _plan(comment="재활 루틴"), "medical_word", "의료 표현"),
+    ],
+    ids=["too_few", "duplicate", "unknown", "record_type", "excluded", "missing_focus", "times_sum", "medical"],
+)
+def test_violation_details(request_kwargs, raw, kind, detail):  # 749 T2
+    violation = _violation(_request(**request_kwargs), raw)
+    assert violation.kinds[0] == kind
+    assert violation.args[0] == kind
+    assert any(detail in d for d in violation.details), violation.details
+
+
+def test_violation_detail_lists_other_parts():  # 749 T2: 집중 부위만 넣은 주
+    violation = _violation(_focus_only_request(), _plan(exercises=[_one(exercise_id=i)[0] for i in (1, 2, 8)]))
+    assert violation.kinds == ["missing_other_body_part"]
+    assert "가슴(CHEST), 등(BACK), 팔(ARM), 코어(CORE), 유산소(CARDIO) 중 하나 이상" in violation.details[0]
+
+
+def test_validate_collects_all_violations():  # 749 T3: 재시도에서 하나만 고치고 다른 곳에 걸리지 않게 모두 알린다
+    violation = _violation(_request(times_per_week=3, session_length="FROM_45_TO_60"), _week(1, 3, 6))
+    assert violation.kinds == ["too_few_exercises", "missing_body_part"]
+    assert violation.kind == "too_few_exercises, missing_body_part"
+    assert len(violation.details) == 2
+
+
+def test_schema_violation_detail_has_location_not_value():  # 749 T4
+    with pytest.raises(service.Violation) as info:
+        service._parse(_plan(exercises=_with_others(_one(rest_seconds=3601)[0])), "m")
+    violation = info.value
+    assert violation.kinds == ["schema_less_than_equal"]
+    assert violation.details[0].startswith("routines[0].exercises[0].rest_seconds: ")
+    assert "3601" not in violation.details[0]
+
+
+def test_retry_without_previous_when_not_json(live, monkeypatch):  # 749 T5
+    prompts = _fake_llm(monkeypatch, "not json", _plan())
+
+    _recommend(_request())
+
+    assert "invalid_json" in prompts[1]
+    assert "처음부터 다시 만든다" in prompts[1]
+    assert "\n이전 응답: " not in prompts[1]
+
+
+@pytest.mark.parametrize("raw", ["[1, 2]", json.dumps({"comment": "가" * service.MAX_PREVIOUS_CHARS})], ids=["not_object", "too_long"])
+def test_previous_answer_is_skipped(raw):  # 749 T5
+    assert service._previous_answer(raw) is None
+
+
+def test_previous_answer_keeps_only_answer_fields():  # 749 T5
+    previous = service._previous_answer('```json\n{"routines": [], "comment": "c", "needs_medical_notice": false, "model": "x", "extra": 1}\n```')
+    assert json.loads(previous) == {"routines": [], "comment": "c", "needs_medical_notice": False}
+
+
+def test_first_prompt_explains_focus_keeps_other_parts():  # 749 T8
+    prompt = service.build_prompt(_request(times_per_week=4, focus_body_parts=["CORE", "CARDIO"]))
+    assert "다른 부위를 빼라는 뜻이 아니다" in prompt
+    assert "출력하기 전에 빠진 부위가 없는지 센다" in prompt
+    assert "이전 응답은 검사에서 거절됐다" not in prompt
