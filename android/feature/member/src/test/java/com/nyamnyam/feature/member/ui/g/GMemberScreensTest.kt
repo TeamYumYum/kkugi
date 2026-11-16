@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -718,6 +719,20 @@ class GMemberScreensTest {
         state = state.copy(signingIn = SocialProvider.KAKAO)
         compose.onNodeWithText("로그인하는 중").assertIsNotEnabled()
         compose.onNodeWithText("Google로 시작하기").assertIsNotEnabled()
+    }
+
+    /**
+     * S15P31E101-708. 앱 이름이 보이고, 심사용 링크는 누를 수 있다. 로그인 중에는 링크도 막힌다.
+     * 링크가 여는 대화상자 창은 단위 테스트에서 화면이 안정되지 않아 기기에서 확인한다
+     */
+    @Test
+    fun loginShowsAppNameAndReviewLink() {
+        var state by mutableStateOf(LoginUiState())
+        content { GLoginScreen(state, {}, {}, { _, _ -> }) }
+        compose.onNodeWithText(LoginTexts.APP_NAME).assertExists()
+        compose.onNodeWithText(LoginTexts.REVIEW_LINK).assertHasClickAction().assertIsEnabled()
+        state = state.copy(signingIn = SocialProvider.GOOGLE)
+        compose.onNodeWithText(LoginTexts.REVIEW_LINK).assertIsNotEnabled()
     }
 
     @Test
