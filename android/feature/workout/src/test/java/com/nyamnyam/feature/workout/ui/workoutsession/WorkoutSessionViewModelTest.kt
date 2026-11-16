@@ -1303,7 +1303,8 @@ class WorkoutSessionViewModelTest {
             advanceUntilIdle()
 
             assertEquals(PreviousRecord.Value(previous, values("50", 10)), vm.uiState.value.previousRecord)
-            vm.onSetSelected(SessionPosition(1, 2))
+            // 세트는 차례로 하므로 1세트를 끝내 2세트로 옮긴다(S15P31E101-740)
+            vm.onCompleteSet(SessionPosition(1, 1))
             advanceUntilIdle()
             assertEquals(PreviousRecord.Value(previous, values("57.5", 8)), vm.uiState.value.previousRecord)
         }
@@ -2081,17 +2082,32 @@ class WorkoutSessionViewModelTest {
             assertNull(vm.uiState.value.previousDiff)
         }
 
-    /** 플랜 S15P31E101-676 T1. 같은 종목에서 다른 세트를 고르면 휠의 무게를 이어받고 횟수는 그 세트의 처음 값이다 */
+    /** S15P31E101-740: 한 종목의 세트는 1세트부터 차례로 한다. 앞 세트가 남아 있으면 뒤 세트를 골라도 옮기지 않는다 */
     @Test
-    fun selectSet_carriesWeight() =
+    fun selectSet_keepsOrderWithinExercise() =
         runTest {
             val vm = startBench(weightTarget(1, "20", 10), weightTarget(2, "20", 10), weightTarget(3, "20", 12))
 
+            vm.onSetSelected(SessionPosition(1, 3))
+            assertEquals(SessionPosition(1, 1), vm.uiState.value.position)
+            vm.onSetSelected(SessionPosition(1, 2))
+            assertEquals(SessionPosition(1, 1), vm.uiState.value.position)
+        }
+
+    /**
+     * 플랜 S15P31E101-676 T1. 같은 종목에서 다음 세트로 옮기면 휠의 무게를 이어받고 횟수는 그 세트의 처음 값이다.
+     * 세트는 차례로 하므로 앞 세트를 끝내 옮긴다(S15P31E101-740)
+     */
+    @Test
+    fun selectSet_carriesWeight() =
+        runTest {
+            val vm = startBench(weightTarget(1, "20", 10), weightTarget(2, "20", 12), weightTarget(3, "20", 12))
+
             vm.onInputChanged(InputField.WEIGHT, "25")
             vm.onInputChanged(InputField.REPS, "6")
-            vm.onSetSelected(SessionPosition(1, 3))
+            vm.onCompleteSet(SessionPosition(1, 1))
 
-            assertEquals(SessionPosition(1, 3), vm.uiState.value.position)
+            assertEquals(SessionPosition(1, 2), vm.uiState.value.position)
             assertEquals(SetInput("25", "12"), vm.uiState.value.input)
         }
 
@@ -2127,8 +2143,11 @@ class WorkoutSessionViewModelTest {
             advanceUntilIdle()
             assertEquals(SetInput(weightKg = "57.5", reps = "8"), vm.uiState.value.input)
 
-            vm.onSetSelected(SessionPosition(1, 3))
+            // 세트는 차례로 하므로 휠을 건드리지 않고 1·2세트를 끝내 3세트로 옮긴다(S15P31E101-740)
+            vm.onCompleteSet(SessionPosition(1, 1))
+            vm.onCompleteSet(SessionPosition(1, 2))
 
+            assertEquals(SessionPosition(1, 3), vm.uiState.value.position)
             assertEquals(SetInput(weightKg = "22.5", reps = "8"), vm.uiState.value.input)
         }
 

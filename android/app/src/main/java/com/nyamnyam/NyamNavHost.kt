@@ -478,7 +478,8 @@ private fun NyamNavGraph(
             WorkoutRecordDetailRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 // 종목 이름 줄은 그 운동의 변화와 PR(W54·W57)로, 맨 아래 "{루틴} 편집하기"는 루틴 편집(W3)으로 간다(화면 설계 2 W9′)
-                onOpenExercise = { id -> navController.navigateFrom(entry, ExerciseStatsNavigation.route(id)) },
+                // 운동별 변화와 기록 상세는 서로를 연다. 이미 연 화면이면 그 화면으로 돌아가 같은 화면이 끝없이 쌓이지 않게 한다(S15P31E101-740)
+                onOpenExercise = { id -> navController.navigateOrPopTo(entry, ExerciseStatsNavigation.route(id)) },
                 onOpenRoutine = { id -> navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(id)) },
             )
         }
@@ -496,7 +497,7 @@ private fun NyamNavGraph(
             ExerciseStatsRoute(
                 onBack = { navController.popBackStackFrom(entry) },
                 onOpenRecord = { clientId, serverId ->
-                    navController.navigateFrom(entry, WorkoutRecordDetailNavigation.route(clientId, serverId))
+                    navController.navigateOrPopTo(entry, WorkoutRecordDetailNavigation.route(clientId, serverId))
                 },
             )
         }
@@ -1005,6 +1006,14 @@ private fun NavController.navigateFrom(
     route: String,
 ) {
     if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) navigate(route)
+}
+
+/** [entry]가 맨 위에서 RESUMED일 때만 [route]를 연다. [route]가 이미 백스택에 있으면(같은 인자까지) 새로 쌓지 않고 그 화면까지 꺼낸다 */
+private fun NavController.navigateOrPopTo(
+    entry: NavBackStackEntry,
+    route: String,
+) {
+    if (entry.lifecycle.currentState == Lifecycle.State.RESUMED && !popBackStack(route, inclusive = false)) navigate(route)
 }
 
 /** [entry]가 맨 위에서 RESUMED일 때만 꺼낸다. 전환 중에 뒤로를 연타해 아래 화면까지 꺼내 빈 화면이 되는 것을 막는다. */

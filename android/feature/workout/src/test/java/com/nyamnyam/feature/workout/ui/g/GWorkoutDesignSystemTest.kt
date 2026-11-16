@@ -26,6 +26,7 @@ import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -306,6 +307,29 @@ class GWorkoutDesignSystemTest {
         val row = composeRule.onNodeWithText("3세트 82.5kg × 8회")
         composeRule.runOnIdle { assertTrue(row.customAction("삭제")!!.invoke()) }
         assertEquals(2, deleted)
+    }
+
+    /** S15P31E101-740: 밀다가 손을 떼면 반쯤 밀린 채 멈추지 않고 닫히거나 휴지통이 다 드러난다 */
+    @Test
+    fun swipeRowSettlesClosedOrOpenAfterRelease() {
+        composeRule.setContent {
+            GTheme {
+                GSwipeRow(onDelete = {}, Modifier.fillMaxWidth().testTag("row")) {
+                    Box(Modifier.fillMaxWidth().height(36.dp).testTag("content"))
+                }
+            }
+        }
+        val closed = composeRule.onNodeWithTag("content", useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+        composeRule.onNodeWithTag("row").performTouchInput { swipeLeft(centerX, centerX - 20.dp.toPx()) }
+        composeRule.waitForIdle()
+        assertEquals(closed, composeRule.onNodeWithTag("content", useUnmergedTree = true).getUnclippedBoundsInRoot())
+        composeRule.onNodeWithContentDescription("삭제").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("row").performTouchInput { swipeLeft(centerX, left) }
+        composeRule.waitForIdle()
+        val trash = composeRule.onNodeWithContentDescription("삭제").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertEquals(trash.left, composeRule.onNodeWithTag("content", useUnmergedTree = true).getUnclippedBoundsInRoot().right)
     }
 
     @Test
