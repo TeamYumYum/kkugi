@@ -172,27 +172,19 @@ class WeightRecordViewModelTest {
         }
 
     @Test
-    fun extraDecimalBlocksCommitAndSaveUntilCorrected() =
+    fun extraDecimalIsDroppedWhileTyping() =
         runTest {
             val repository = FakeWeightRecordRepository(loadResult = FakeWeightRecordRepository.loaded(today))
             val viewModel = WeightRecordViewModel(repository)
             advanceUntilIdle()
 
+            // 소수 둘째 자리는 입력에서 버리고 왜 안 들어갔는지 알린다. 남은 첫째 자리 값은 저장된다(S15P31E101-741)
             viewModel.onStartEditing()
             viewModel.onEditingChange("70.55")
-            assertFalse(viewModel.onCommitEditing())
-            viewModel.onSave()
-            advanceUntilIdle()
-
-            assertEquals(WeightEditing("70.55", WeightError.TOO_MANY_DECIMALS), viewModel.uiState.value.editing)
-            assertEquals(BigDecimal("67.6"), viewModel.uiState.value.value)
-            assertTrue(repository.savedValues.isEmpty())
-
+            assertEquals(WeightEditing("70.5", WeightError.TOO_MANY_DECIMALS), viewModel.uiState.value.editing)
+            viewModel.onEditingChange("70.")
+            assertEquals(WeightEditing("70.", null), viewModel.uiState.value.editing)
             viewModel.onEditingChange("70.5")
-            assertNull(
-                viewModel.uiState.value.editing
-                    ?.error,
-            )
             viewModel.onSave()
             advanceUntilIdle()
             assertEquals(listOf(BigDecimal("70.5")), repository.savedValues)

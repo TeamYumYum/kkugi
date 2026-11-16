@@ -211,7 +211,7 @@ class ProfileViewModelTest {
     fun saveSendsCheckedValuesAndShowsServerValues() =
         runTest {
             val repository = repository()
-            val saved = SERVER_PROFILE.copy(nickname = "꾸기 왕", heightCm = BigDecimal("175.56"))
+            val saved = SERVER_PROFILE.copy(nickname = "꾸기 왕", heightCm = BigDecimal("175.55"))
             repository.profileUpdateResults = listOf(ProfileUpdateResult.Updated(saved))
             val viewModel = viewModel(repository)
             val events = collectEvents(viewModel)
@@ -221,7 +221,7 @@ class ProfileViewModelTest {
             viewModel.onHealthGoalSelect(HealthGoal.GAIN)
             viewModel.onGenderSelect(Gender.MALE)
             viewModel.onBirthDateChange("1990.01.02")
-            viewModel.onHeightChange("175.555")
+            viewModel.onHeightChange("175.555") // 셋째 자리는 입력에서 버린다(S15P31E101-741)
             viewModel.onActivityLevelSelect(ActivityLevel.VERY_ACTIVE)
             viewModel.onSave()
             assertTrue(viewModel.uiState.value.isSaving)
@@ -234,7 +234,7 @@ class ProfileViewModelTest {
                         healthGoal = HealthGoal.GAIN,
                         gender = Gender.MALE,
                         birthDate = LocalDate.of(1990, 1, 2),
-                        heightCm = BigDecimal("175.56"),
+                        heightCm = BigDecimal("175.55"),
                         startWeightKg = SERVER_PROFILE.startWeightKg,
                         activityLevel = ActivityLevel.VERY_ACTIVE,
                     ),
@@ -243,7 +243,7 @@ class ProfileViewModelTest {
             )
             assertFalse(viewModel.uiState.value.isSaving)
             assertEquals("꾸기 왕", viewModel.form.nickname)
-            assertEquals("175.56", viewModel.form.height)
+            assertEquals("175.55", viewModel.form.height)
             assertEquals(listOf(ProfileEvent.Saved), events)
         }
 

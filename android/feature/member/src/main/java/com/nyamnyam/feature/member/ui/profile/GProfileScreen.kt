@@ -61,6 +61,7 @@ import com.nyamnyam.feature.member.ui.onboarding.OnboardingTexts
 import com.nyamnyam.feature.member.ui.onboarding.birthDateInput
 import com.nyamnyam.feature.member.ui.onboarding.birthDateSheetError
 import com.nyamnyam.feature.member.ui.onboarding.decimalInput
+import com.nyamnyam.feature.member.ui.onboarding.heightSheetError
 import java.math.BigDecimal
 
 /**
@@ -229,6 +230,8 @@ internal fun GProfileScreen(
                             error = uiState.errors.height?.let(OnboardingTexts::heightError),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             sanitize = ::decimalInput,
+                            validate = ::heightSheetError,
+                            limitHint = OnboardingTexts::heightInputLimit,
                         )
                     }
                     GMemberRow(MyTexts.WEIGHT_NOW, MyTexts.weightKg(latestWeightKg), enabled, onClick = onOpenWeightRecords)

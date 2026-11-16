@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -588,9 +589,23 @@ class GMemberScreensTest {
         compose.onNodeWithContentDescription("키").performTextReplacement("160")
         compose.onAllNodesWithText(message).assertCountEquals(1)
         compose.onNodeWithContentDescription("키").performTextReplacement("99")
-        compose.onNodeWithText("확인").performClick()
+        // 범위 밖 값은 확인이 막혀 시트가 열린 채 오류를 보인다(S15P31E101-741)
+        compose.onNodeWithText("확인").assertIsNotEnabled()
         assertEquals(emptyList<String>(), heights)
-        compose.onAllNodesWithText(message).assertCountEquals(1)
+        compose.onAllNodesWithText(message).assertCountEquals(2)
+    }
+
+    /** 자릿수를 넘는 글자는 들어가지 않고, 칸을 빨갛게 하며 이유를 보인다(S15P31E101-741) */
+    @Test
+    fun inputSheetExplainsBlockedDigits() {
+        val state = ProfileUiState(status = ProfileStatus.READY, form = form.copy(height = "170"))
+        content { GProfileScreen(state, ProfileActions(), ProfileSection.BODY) }
+        compose.onNode(hasText("키") and hasClickAction()).performScrollTo().performClick()
+        compose.onNodeWithContentDescription("키").performTextReplacement("1705")
+        compose.onNodeWithContentDescription("키").assert(hasText("170"))
+        compose.onNodeWithText("250cm까지 적을 수 있어요").assertExists()
+        compose.onNodeWithContentDescription("키").performTextReplacement("171")
+        compose.onAllNodesWithText("250cm까지 적을 수 있어요").assertCountEquals(0)
     }
 
     /** 온보딩의 같은 시트도 초안을 폼과 같은 규칙으로 거르고 확인할 때만 넘긴다(리뷰 F9·F11) */

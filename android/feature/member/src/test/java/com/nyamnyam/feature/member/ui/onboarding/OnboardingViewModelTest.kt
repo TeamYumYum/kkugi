@@ -172,7 +172,8 @@ class OnboardingViewModelTest {
 
             val profile = repository.submittedProfiles.single()
             assertEquals("지현", profile.nickname)
-            assertEquals(BigDecimal("163.46"), profile.heightCm)
+            // 셋째 자리는 입력에서 버린다(S15P31E101-741)
+            assertEquals(BigDecimal("163.45"), profile.heightCm)
             assertEquals(BigDecimal("61.40"), profile.weightKg)
             assertEquals(LocalDate.of(1998, 3, 14), profile.birthDate)
             assertEquals(HealthGoal.LOSE, profile.healthGoal)

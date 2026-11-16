@@ -130,7 +130,7 @@ class OnboardingViewModel internal constructor(
     }
 
     fun onWeightChange(text: String) {
-        update { it.copy(weight = decimalInput(text), errors = it.errors.copy(weight = null)) }
+        update { it.copy(weight = weightInput(text), errors = it.errors.copy(weight = null)) }
     }
 
     fun onActivityLevelSelect(level: ActivityLevel) {

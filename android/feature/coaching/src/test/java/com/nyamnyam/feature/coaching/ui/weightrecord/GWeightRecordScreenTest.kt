@@ -286,7 +286,6 @@ class GWeightRecordScreenTest {
             }
         }
 
-        composeRule.onNodeWithText(WeightRecordTexts.EDITING_HINT).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(WeightRecordTexts.DECREASE).assertIsNotEnabled()
         composeRule.onNodeWithContentDescription(WeightRecordTexts.INCREASE).assertIsNotEnabled()
         composeRule.onAllNodesWithText("입력 확인").assertCountEquals(0)

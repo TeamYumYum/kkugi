@@ -156,6 +156,8 @@ internal fun GOnboardingScreen(
                         error = uiState.errors.height?.let(OnboardingTexts::heightError),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         sanitize = ::decimalInput,
+                        validate = ::heightSheetError,
+                        limitHint = OnboardingTexts::heightInputLimit,
                     )
                     GMemberEditableRow(
                         "몸무게",
@@ -169,7 +171,9 @@ internal fun GOnboardingScreen(
                         suffix = "kg",
                         error = uiState.errors.weight?.let(OnboardingTexts::weightError),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        sanitize = ::decimalInput,
+                        sanitize = ::weightInput,
+                        validate = ::weightSheetError,
+                        limitHint = OnboardingTexts::weightInputLimit,
                     )
                     GActivityRow(uiState.activityLevel, actions.onActivityLevelSelect, !busy)
                     if (uiState.errors.activityLevelMissing) GText(OnboardingTexts.ACTIVITY_LEVEL_MISSING, color = GTheme.colors.danger)

@@ -32,14 +32,26 @@ class WeightInputTest {
         }
         assertEquals(WeightParse.Valid(BigDecimal("70.5")), WeightInput.parse("70.5"))
         assertEquals(WeightParse.Valid(BigDecimal("300.0")), WeightInput.parse("300.0"))
-        assertEquals("체중은 소수 첫째 자리까지 입력해 주세요", WeightRecordTexts.inputError(WeightError.TOO_MANY_DECIMALS))
+        assertEquals("소수 첫째 자리까지 입력해 주세요", WeightRecordTexts.inputError(WeightError.TOO_MANY_DECIMALS))
+    }
+
+    /** 걸러진 이유를 하나씩 알린다(S15P31E101-741) */
+    @Test
+    fun limitErrorTellsWhatWasWrong() {
+        assertEquals(WeightError.TOO_MANY_DIGITS, WeightInput.limitError("6505"))
+        assertEquals(WeightError.TOO_MANY_DECIMALS, WeightInput.limitError("65.55"))
+        assertEquals(WeightError.INVALID_FORMAT, WeightInput.limitError("65..5"))
+        assertEquals(null, WeightInput.limitError("65.5"))
+        assertEquals("300kg까지 적을 수 있어요", WeightRecordTexts.inputError(WeightError.TOO_MANY_DIGITS))
     }
 
     @Test
     fun filterKeepsDigitsAndOneDot() {
         assertEquals("65.5", WeightInput.filter("6a5.5"))
-        assertEquals("65.55", WeightInput.filter("65.5.5"))
-        assertEquals("250.555", WeightInput.filter("250.5555"))
+        // 정수 세 자리와 소수 첫째 자리를 넘는 글자는 치는 순간 버린다(S15P31E101-741)
+        assertEquals("65.5", WeightInput.filter("65.5.5"))
+        assertEquals("250.5", WeightInput.filter("250.5555"))
+        assertEquals("123", WeightInput.filter("1234"))
     }
 
     @Test
