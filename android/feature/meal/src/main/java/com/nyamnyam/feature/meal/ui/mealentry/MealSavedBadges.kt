@@ -39,6 +39,7 @@ internal fun MealSavedBadges(
                 description = badge.description,
                 earnedOn = earnedOnText(badge.earnedAt),
                 onDismiss = { badgeIndex++ },
+                badgeCode = badge.code,
             )
         }
     }

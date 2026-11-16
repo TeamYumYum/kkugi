@@ -8,9 +8,12 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.designsystem.g.G_BADGE_EARNED_ART_TAG
+import com.nyamnyam.designsystem.g.G_BADGE_EARNED_KKUGI_TAG
 import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.growth.data.model.GrowthSamples
 import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
@@ -45,6 +48,21 @@ class BadgeEarnedSheetTest {
         composeRule.onAllNodesWithText(BadgeTexts.earnedDescription(earned, badges.nextAfter(earned))).assertCountEquals(1)
         composeRule.onAllNodesWithText(BadgeTexts.SHEET_NEW).assertCountEquals(1)
         composeRule.onAllNodesWithText(BadgeTexts.earnedOn(checkNotNull(earned.earnedOn))).assertCountEquals(1)
+    }
+
+    // S15P31E101-748. 그림이 있는 뱃지는 꾸기 대신 그 그림을, 그림이 없는 code는 꾸기를 크게 보인다
+    @Test
+    fun showsBadgeArtInsteadOfKkugi() {
+        var badge by mutableStateOf(earned.copy(code = "WORKOUT_VOLUME_1000"))
+        composeRule.setContent {
+            GTheme { BadgeEarnedSheet(badge = badge, next = null, onDismiss = {}, onOpenCollection = {}) }
+        }
+        composeRule.onNodeWithTag(G_BADGE_EARNED_ART_TAG, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag(G_BADGE_EARNED_KKUGI_TAG, useUnmergedTree = true).assertDoesNotExist()
+
+        composeRule.runOnIdle { badge = earned.copy(code = "NO_ART_CODE") }
+        composeRule.onNodeWithTag(G_BADGE_EARNED_KKUGI_TAG, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag(G_BADGE_EARNED_ART_TAG, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

@@ -25,5 +25,6 @@ internal fun BadgeEarnedSheet(
         confirmLabel = BadgeTexts.SHEET_CONFIRM,
         secondaryLabel = BadgeTexts.SHEET_COLLECTION,
         onSecondaryClick = onOpenCollection,
+        badgeCode = badge.code,
     )
 }
