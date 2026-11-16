@@ -83,6 +83,7 @@ import com.nyamnyam.feature.workout.data.model.DiscomfortArea
 import com.nyamnyam.feature.workout.data.model.Experience
 import com.nyamnyam.feature.workout.data.model.SessionLength
 import com.nyamnyam.feature.workout.data.model.isServerBlank
+import com.nyamnyam.feature.workout.data.model.trimServerBlank
 import com.nyamnyam.feature.workout.ui.routinerecommend.DANGER_INK
 import com.nyamnyam.feature.workout.ui.routinerecommend.FChip
 import com.nyamnyam.feature.workout.ui.routinerecommend.FOOT_SPACE
@@ -277,7 +278,12 @@ private fun GoalChips(
         AiGoal.entries.forEach { goal -> SurveyChip(goalLabel(goal), input.goal == goal, { actions.onGoalSelected(goal) }) }
     }
     if (input.goal == AiGoal.CUSTOM) {
-        NoteField(input.goalNote, actions.onGoalNoteChanged, stringResource(R.string.ai_survey_goal_note))
+        NoteField(
+            input.goalNote,
+            actions.onGoalNoteChanged,
+            stringResource(R.string.ai_survey_goal_note),
+            stringResource(R.string.w_rec_q_goal_note_hint),
+        )
     }
 }
 
@@ -642,7 +648,7 @@ private fun guideValue(
     }
 
 /**
- * "더 자세히 알려 주기" 카드 안: 집중할 부위·빼고 싶은 부위·통증이나 불편한 곳·자유 입력을 구분선으로 나눈 네 줄로 두고,
+ * "더 자세히 알려 주기" 카드 안: 집중할 부위·제외하고 싶은 부위·통증이나 불편한 곳·자유 입력을 구분선으로 나눈 네 줄로 두고,
  * 누른 줄 아래에만 그 항목의 칩(또는 입력칸)을 펼친다. 한 번에 한 줄만 열린다. 아무것도 고르지 않으면 값은 "없음"이다
  */
 @Composable
@@ -763,7 +769,12 @@ private fun DiscomfortChips(
         }
     }
     if (DiscomfortArea.CUSTOM in input.discomfort) {
-        NoteField(input.discomfortNote, actions.onDiscomfortNoteChanged, stringResource(R.string.ai_survey_discomfort_note))
+        NoteField(
+            input.discomfortNote,
+            actions.onDiscomfortNoteChanged,
+            stringResource(R.string.ai_survey_discomfort_note),
+            stringResource(R.string.w_rec_q_discomfort_note_hint),
+        )
     }
 }
 
@@ -830,17 +841,23 @@ private fun optionalValue(
             if (input.discomfort.isEmpty()) {
                 none
             } else {
+                // "직접 입력"은 목표 줄처럼 적은 글을 보이고, 글이 비면 이름을 보인다
                 DiscomfortArea.entries
                     .filter {
                         it in input.discomfort
-                    }.map { discomfortLabel(it) }
-                    .joinToString(", ")
+                    }.map {
+                        if (it == DiscomfortArea.CUSTOM && !input.discomfortNote.isServerBlank()) {
+                            input.discomfortNote.trimServerBlank()
+                        } else {
+                            discomfortLabel(it)
+                        }
+                    }.joinToString(", ")
             }
         OptionalKey.FREE -> input.freeText.ifBlank { none }
     }
 }
 
-/** 선택 항목 가운데 고른 것의 수. 집중할 부위·빼고 싶은 부위·통증·자유 입력을 하나씩 센다 */
+/** 선택 항목 가운데 고른 것의 수. 집중할 부위·제외하고 싶은 부위·통증·자유 입력을 하나씩 센다 */
 private val AiSurveyInput.optionalCount: Int
     get() = listOf(focus.isNotEmpty(), excluded.isNotEmpty(), discomfort.isNotEmpty(), freeText.isNotBlank()).count { it }
 
@@ -941,20 +958,27 @@ private fun SurveyChip(
     )
 }
 
-/** "직접 입력"을 고르면 칩 아래에 여는 30자 입력칸. 글자 수를 아래에 적는다 */
+/**
+ * "직접 입력"을 고르면 칩 아래에 여는 30자 입력칸. 아래 줄은 자유 입력칸과 같게 왼쪽에 흐린 예시, 오른쪽에 글자 수를 둔다.
+ * 비어 있으면 글자 수를 빨갛게 둬 적어야 한다는 것을 알린다
+ */
 @Composable
 private fun NoteField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
+    hint: String,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SurveyField(value, onValueChange, label, singleLine = true)
-        GText(
-            stringResource(R.string.w_rec_q_count, value.length, NOTE_MAX),
-            style = t4Style(),
-            color = if (value.isServerBlank()) DANGER_INK else GTheme.colors.muted,
-        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GText(hint, Modifier.weight(1f), style = t4Style(), color = GTheme.colors.muted)
+            GText(
+                stringResource(R.string.w_rec_q_count, value.length, NOTE_MAX),
+                style = t4Style(),
+                color = if (value.isServerBlank()) DANGER_INK else GTheme.colors.muted,
+            )
+        }
     }
 }
 

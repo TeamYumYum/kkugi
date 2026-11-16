@@ -66,16 +66,59 @@ class AiRoutineSurveyScreenTest {
         composeRule.onNodeWithText("건강 목표에서 가져왔어요").assertDoesNotExist()
         composeRule.onNodeWithText("2 / 30자").assertExists()
 
-        // 집중 하체를 골랐으므로 빼고 싶은 부위의 하체는 막힌다
+        // 집중 하체를 골랐으므로 제외하고 싶은 부위의 하체는 막힌다(S15P31E101-731 T1)
         open("더 자세히 알려 주기")
         composeRule.onNodeWithText("상체 전체").assertDoesNotExist()
-        open("빼고 싶은 부위")
+        composeRule.onNodeWithText("빼고 싶은 부위").assertDoesNotExist()
+        open("제외하고 싶은 부위")
         val checkbox = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
         composeRule.onNode(hasText("하체") and checkbox).assertIsNotEnabled()
         composeRule.onNodeWithText("상체 전체").assertIsEnabled()
-        composeRule.onNodeWithText("하체는 집중할 부위로 골라서 뺄 수 없어요").assertExists()
+        composeRule.onNodeWithText("하체는 집중할 부위로 골라서 제외할 수 없어요").assertExists()
         open("자유 입력")
         composeRule.onNodeWithText("0 / 200자").assertExists()
+    }
+
+    /** S15P31E101-731 T2·T3. 접힌 통증 줄은 목표 줄처럼 "직접 입력" 대신 적은 글을 보이고, 글이 비면 이름을 보인다 */
+    @Test
+    fun `통증_줄은_직접_적은_글을_보인다`() {
+        val input =
+            AiSurveyInput(
+                timesPerWeek = 3,
+                goal = AiGoal.WEIGHT_LOSS,
+                discomfort = setOf(DiscomfortArea.KNEE, DiscomfortArea.CUSTOM),
+                discomfortNote = " Left knee surgery ",
+            )
+        show(AiRoutineSurveyUiState(input = input))
+        open("더 자세히 알려 주기")
+        composeRule.onNodeWithText("무릎, Left knee surgery").assertExists()
+        composeRule.onNodeWithText("무릎, 직접 입력").assertDoesNotExist()
+
+        update(AiRoutineSurveyUiState(input = input.copy(discomfort = setOf(DiscomfortArea.CUSTOM), discomfortNote = "")))
+        composeRule.onNodeWithText("직접 입력").assertExists()
+    }
+
+    /** S15P31E101-731 T4·T5. 목표·통증 직접 입력칸 아래에 자유 입력칸처럼 흐린 예시와 글자 수를 함께 보인다 */
+    @Test
+    fun `직접_입력칸에_예시와_글자_수를_보인다`() {
+        show(
+            AiRoutineSurveyUiState(
+                input =
+                    AiSurveyInput(
+                        timesPerWeek = 3,
+                        goal = AiGoal.CUSTOM,
+                        discomfort = setOf(DiscomfortArea.CUSTOM),
+                    ),
+            ),
+        )
+        open("운동 목표")
+        composeRule.onNodeWithText("예: 마라톤 완주").assertExists()
+        composeRule.onNodeWithText("0 / 30자").assertExists()
+
+        open("더 자세히 알려 주기")
+        open("통증이나 불편한 곳")
+        composeRule.onNodeWithText("예: 왼쪽 무릎 수술").assertExists()
+        composeRule.onNodeWithText("0 / 30자").assertExists()
     }
 
     /** 접힌 카드나 줄을 연다. 작은 테스트 화면에서 바닥 단추에 가려도 누를 수 있게 의미 동작으로 누른다 */
