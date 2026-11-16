@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,8 +43,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,7 +60,6 @@ import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GListCard
 import com.nyamnyam.designsystem.g.GSheet
 import com.nyamnyam.designsystem.g.GText
-import com.nyamnyam.designsystem.g.GTextField
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.gNum
 import com.nyamnyam.feature.meal.ui.mealdetail.formatGrams
@@ -466,8 +469,18 @@ internal fun MealTimeSheet(
     onDismiss: () -> Unit,
 ) {
     var type by rememberSaveable { mutableStateOf(mealType) }
-    var time by rememberSaveable { mutableStateOf(timeInput) }
-    val valid = isTimeValid(time)
+    var time by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(timeInput, TextRange(timeInput.length)))
+    }
+    val valid = isTimeValid(time.text)
+    val error =
+        when {
+            time.text.isEmpty() -> null
+            time.text.length < 5 -> "시각을 네 자리로 끝까지 입력해 주세요"
+            parseMealTime(time.text) == null -> "00:00~23:59 사이의 시각을 입력해 주세요"
+            !valid -> "오늘 00:00부터 지금까지의 시각을 입력해 주세요"
+            else -> null
+        }
     GSheet(onDismiss = onDismiss) {
         GText("언제 먹었나요?", style = GTheme.typography.body.copy(fontSize = SheetNameSize, fontWeight = FontWeight.Bold))
         Row(horizontalArrangement = Arrangement.spacedBy(ChipGap)) {
@@ -475,19 +488,33 @@ internal fun MealTimeSheet(
                 GChip(entry.label, selected = entry == type, onClick = { type = entry }, modifier = Modifier.weight(1f))
             }
         }
-        GTextField(
+        OutlinedTextField(
             value = time,
             // 숫자 키보드에는 `:`가 없다. 숫자만 모아 둘째 자리 뒤에 `:`를 넣는다(1930 → 19:30)
-            onValueChange = { time = formatTimeInput(it) },
-            label = "먹은 시각",
-            labelVisible = false,
-            isError = time.isNotEmpty() && !valid,
+            onValueChange = { next ->
+                val formatted = formatTimeInput(next.text)
+                time = if (formatted == next.text) next else TextFieldValue(formatted, TextRange(formatted.length))
+            },
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "먹은 시각" },
+            textStyle = GTheme.typography.input,
+            singleLine = true,
+            isError = error != null,
+            supportingText = error?.let { { GText(it, style = GTheme.typography.caption, color = GTheme.colors.danger) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            shape = RoundedCornerShape(GTheme.radius.field),
+            colors =
+                OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = GTheme.colors.surface,
+                    unfocusedContainerColor = GTheme.colors.surface,
+                    focusedBorderColor = GTheme.colors.primary,
+                    unfocusedBorderColor = GTheme.colors.line,
+                    cursorColor = GTheme.colors.primaryInk,
+                ),
         )
         GButton(
             "적용",
             onClick = {
-                onApply(type, time)
+                onApply(type, time.text)
                 dismiss()
             },
             modifier = Modifier.fillMaxWidth(),
