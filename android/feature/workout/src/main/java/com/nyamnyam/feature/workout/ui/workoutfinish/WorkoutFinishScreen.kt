@@ -162,6 +162,7 @@ fun WorkoutFinishScreen(
                     description = badge.description,
                     earnedOn = OffsetDateTime.parse(badge.earnedAt).format(DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN)),
                     onDismiss = { badgeIndex++ },
+                    badgeCode = badge.code,
                 )
             }
         }
