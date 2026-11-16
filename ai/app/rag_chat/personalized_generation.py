@@ -334,8 +334,11 @@ def _validate(raw, facts, hits, question, options, record):
             raise ValueError("unanswered draft has content")
         return None, _done(draft.status, _MESSAGES["scope" if draft.status == "out_of_scope" else "missing"])
     advice = draft.advice.strip()
-    if set(draft.facts) - facts.keys() or len(set(draft.facts)) != len(draft.facts):
+    unknown = set(draft.facts) - facts.keys()
+    if (unknown and not record) or len(set(draft.facts)) != len(draft.facts):
         raise ValueError("unknown fact")
+    # The record answer already states what the server withheld (e.g. no meals today), so a key for it adds nothing.
+    chosen = [key for key in draft.facts if key not in unknown]
     if advice and (_NUMERIC.search(advice) or _UNSAFE.search(advice) or _UNVERIFIED_OUTCOME.search(advice)
                    or not re.search(r"(?:요|죠)[.!?？]?$", advice)):
         raise ValueError("unsupported advice")
@@ -343,7 +346,7 @@ def _validate(raw, facts, hits, question, options, record):
         raise ValueError("unknown suggestion")
     citations = _citations(draft.refs, hits)
     parts = [record["text"]] if record else []
-    for key in draft.facts:
+    for key in chosen:
         if _supporting_fact(key, question) and not any(facts[key] in part for part in parts):
             parts.append(facts[key])
     if draft.calculation:

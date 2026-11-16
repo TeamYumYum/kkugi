@@ -230,6 +230,18 @@ def test_record_answer_is_built_only_from_requested_facts(monkeypatch, invented)
         assert response.status_code == 502 and response.json()["code"] == "ANSWER_VALIDATION_FAILED"
 
 
+@pytest.mark.parametrize("facts", [["remainingKcal"], ["remainingKcal", "intakeKcal", "mealCount"]])
+def test_fact_the_server_did_not_supply_falls_back_to_record_answer(monkeypatch, facts):
+    calls = model(monkeypatch, dict(status="answered", facts=facts, advice="", refs=[]))
+    response = post("", payload("오늘 남은 칼로리 알려 줘요", route(True), mealCount=0, loggedDays=0,
+                                targetKcal=2000, intakeKcal=0))
+    assert response.status_code == 200 and len(calls) == 1
+    assert "remainingKcal" not in calls[0]["facts"]
+    answer, done = data(response)
+    assert "아직 해당 기간에 기록된 식사가 없어요." in answer["text"] and "kcal" not in answer["text"]
+    assert done["status"] == "answered"
+
+
 def test_requested_nutrient_precedes_unrelated_calories():
     body = payload("오늘 단백질은 얼마나 먹었어?", route(True), proteinG=78, remainingKcal=450)
     answer, _ = data(post("", body))
