@@ -590,6 +590,27 @@ class WorkoutSessionScreenTest {
         composeRule.onNodeWithText("마쳤어요", substring = true).assertDoesNotExist()
     }
 
+    /** S15P31E101-725. 휴식 중에도 앱바의 끝내기로 운동 끝내기를 연다 */
+    @Test
+    fun rest_showsFinishAction() {
+        val bench = bench(SetStatus.COMPLETED, SetStatus.PENDING, completedAt = now.minusSeconds(30))
+        show(state(session(listOf(bench, plank()), SessionPosition(1, 2), SessionRest(now.plusSeconds(60), 1, 1))))
+
+        composeRule.onNodeWithText("끝내기").performClick()
+
+        assertEquals("finish", calls.last())
+    }
+
+    /** S15P31E101-725. 휴식이 끝난 화면에서도 끝내기가 있다 */
+    @Test
+    fun restEnded_showsFinishAction() {
+        show(state().copy(restEnded = now.minusSeconds(60)))
+
+        composeRule.onNodeWithText("끝내기").performClick()
+
+        assertEquals("finish", calls.last())
+    }
+
     /** T9. 남은 시간이 3,600초면 +30초를 막는다 */
     @Test
     fun rest_adjustBounds() {
