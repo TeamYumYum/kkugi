@@ -3,9 +3,11 @@ package com.nyamnyam.feature.workout.ui.routineeditor
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasImeAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -13,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.input.ImeAction
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.DraftError
@@ -245,6 +249,30 @@ class RoutineEditorScreenTest {
         composeRule.onNodeWithText("무게를 비운 세트는 0kg으로 저장돼요.").assertDoesNotExist()
     }
 
+    @Test
+    fun setSheetBlocksInvalidRepsBeforeRoutineSave() {
+        val invalid =
+            exerciseDraft(WeightType.EXTERNAL).copy(
+                targets = listOf("0", "5.5", "99999").map { SetTargetDraft(weightKg = "60", reps = it) },
+            )
+        setEditor(state(routineId = 5, exercises = listOf(invalid)).copy(openedExerciseIndex = 0))
+
+        (1..3).forEach { setNo ->
+            composeRule.onNodeWithText("${setNo}세트: 1부터 999회 사이 정수예요.").assertExists()
+        }
+        composeRule.onNodeWithText("완료").assertIsNotEnabled()
+    }
+
+    @Test
+    fun nameFieldUsesDoneAndRemovesPastedLineBreaks() {
+        val changes = mutableListOf<String>()
+        setEditor(state(routineId = 5), onNameChanged = { changes += it })
+
+        composeRule.onNodeWithText("상체 A").assert(hasImeAction(ImeAction.Done)).performTextReplacement("테\r\n스트\u2028")
+
+        assertEquals(listOf("테스트"), changes)
+    }
+
     private fun assertWeightUnit(
         weightType: WeightType,
         unit: String,
@@ -264,13 +292,14 @@ class RoutineEditorScreenTest {
         isOnline: Boolean = true,
         onBack: () -> Unit = {},
         onTargetChanged: (Int, Int, DraftField, String) -> Unit = { _, _, _, _ -> },
+        onNameChanged: (String) -> Unit = {},
     ) {
         composeRule.setContent {
             GTheme {
                 RoutineEditorScreen(
                     uiState = uiState,
                     onBack = onBack,
-                    onNameChanged = {},
+                    onNameChanged = onNameChanged,
                     onRestChanged = { _, _ -> },
                     onTargetChanged = onTargetChanged,
                     onAddSet = {},

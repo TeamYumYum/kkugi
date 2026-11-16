@@ -754,6 +754,45 @@ class RoutineEditorViewModelTest {
             assertEquals(1, schedules.refreshCount)
         }
 
+    @Test
+    fun correctedFieldsClearOnlyTheirSavedErrors() =
+        runTest {
+            val viewModel = viewModel(FakeRoutineRepository(), routineId = null)
+            advanceUntilIdle()
+            viewModel.onExerciseSelected(42)
+            advanceUntilIdle()
+            viewModel.onTargetChanged(0, 0, DraftField.REPS, "0")
+            assertTrue(
+                viewModel.uiState.value.errors
+                    .isEmpty(),
+            )
+
+            viewModel.onSave()
+            assertTrue(viewModel.uiState.value.error(DraftField.NAME))
+            assertTrue(viewModel.uiState.value.error(DraftField.REPS, 0, 0))
+            viewModel.onNameChanged("테스트1")
+            assertFalse(viewModel.uiState.value.error(DraftField.NAME))
+            assertTrue(viewModel.uiState.value.error(DraftField.REPS, 0, 0))
+            viewModel.onTargetChanged(0, 0, DraftField.REPS, "5.5")
+            assertTrue(viewModel.uiState.value.error(DraftField.REPS, 0, 0))
+            viewModel.onTargetChanged(0, 0, DraftField.REPS, "999")
+            assertTrue(
+                viewModel.uiState.value.errors
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun routineNameRemovesTypedAndPastedLineBreaks() =
+        runTest {
+            val viewModel = viewModel(FakeRoutineRepository(), routineId = null)
+            advanceUntilIdle()
+            listOf("테스트\n", "테\r\n스트", "테\u0085스\u2028트\u2029").forEach {
+                viewModel.onNameChanged(it)
+                assertEquals("테스트", viewModel.uiState.value.draft.name)
+            }
+        }
+
     private fun viewModel(
         routines: FakeRoutineRepository,
         routineId: Long?,

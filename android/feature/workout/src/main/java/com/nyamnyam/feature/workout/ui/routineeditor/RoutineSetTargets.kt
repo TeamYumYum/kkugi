@@ -237,6 +237,8 @@ private fun ExerciseSetTargets(
 ) {
     val colors = GTheme.colors
     var restSheet by rememberSaveable { mutableStateOf(false) }
+    val inputErrors = exercise.inputErrors(exerciseIndex)
+    val sheetState = uiState.copy(errors = (uiState.errors + inputErrors).distinct())
     Column(modifier) {
         Column(
             headerModifier
@@ -280,13 +282,13 @@ private fun ExerciseSetTargets(
                         enabled = editable,
                     )
                 }
-                if (uiState.error(DraftField.REST, exerciseIndex)) ErrorLine(stringResource(R.string.routine_rest_error))
+                if (sheetState.error(DraftField.REST, exerciseIndex)) ErrorLine(stringResource(R.string.routine_rest_error))
                 SecHeading(
                     number = stringResource(R.string.w_routine_section_sets),
                     title = stringResource(R.string.routine_section_count, exercise.targets.size),
                 )
-                SetTable(exerciseIndex, exercise, uiState, editable, actions)
-                if (uiState.error(DraftField.TARGETS, exerciseIndex)) ErrorLine(stringResource(R.string.routine_targets_error))
+                SetTable(exerciseIndex, exercise, sheetState, editable, actions)
+                if (sheetState.error(DraftField.TARGETS, exerciseIndex)) ErrorLine(stringResource(R.string.routine_targets_error))
                 Row(
                     Modifier
                         .clip(RoundedCornerShape(10.dp))
@@ -314,7 +316,12 @@ private fun ExerciseSetTargets(
                     tone = GButtonTone.Neutral,
                     contentColor = colors.danger,
                 )
-                GButton(text = stringResource(R.string.routine_exercise_done), onClick = actions.onClose, modifier = Modifier.flex(1.4f))
+                GButton(
+                    text = stringResource(R.string.routine_exercise_done),
+                    onClick = actions.onClose,
+                    modifier = Modifier.flex(1.4f),
+                    enabled = editable && inputErrors.isEmpty(),
+                )
             }
         }
     }
