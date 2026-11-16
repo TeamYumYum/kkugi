@@ -122,21 +122,21 @@ class NotificationInboxViewModelTest {
             )
         }
 
-    // T7
+    // T7, S15P31E101-736 T2. 누른 알림은 읽음으로 남지 않고 목록에서 빠진다
     @Test
-    fun clickMarksReadAndOpensReport() =
+    fun clickRemovesItemAndOpensReport() =
         runTest(dispatcher) {
-            val repository = FakeNotificationRepository(pages = mapOf(0 to HomeNotificationPage(listOf(report), 0, false)))
+            val repository = FakeNotificationRepository(pages = mapOf(0 to HomeNotificationPage(listOf(report, lastMeal), 0, false)))
             val viewModel = NotificationInboxViewModel(repository)
             advanceUntilIdle()
 
             viewModel.onClick(report)
             advanceUntilIdle()
 
-            assertTrue(
+            assertEquals(
+                listOf(11L),
                 viewModel.uiState.value.items
-                    .single()
-                    .read,
+                    .map { it.id },
             )
             assertEquals(listOf(12L), repository.readCalls)
             assertEquals(NotificationInboxEvent.OpenWeeklyReport(LocalDate.parse("2026-11-02")), viewModel.events.first())
@@ -297,6 +297,119 @@ class NotificationInboxViewModelTest {
 
             assertFalse(viewModel.uiState.value.error)
             assertEquals(1, viewModel.uiState.value.items.size)
+        }
+
+    // S15P31E101-736 T1. 읽은 알림은 보이지 않는다
+    @Test
+    fun firstPageHidesReadItems() =
+        runTest(dispatcher) {
+            val repository =
+                FakeNotificationRepository(pages = mapOf(0 to HomeNotificationPage(listOf(report, lastMeal.copy(read = true)), 0, false)))
+            val viewModel = NotificationInboxViewModel(repository)
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(12L),
+                viewModel.uiState.value.items
+                    .map { it.id },
+            )
+        }
+
+    // S15P31E101-736 T3. 첫 페이지가 모두 읽은 알림이면 다음 페이지를 이어 받는다. 화면이 불러오는 중에서 멈추지 않는다
+    @Test
+    fun allReadFirstPageLoadsNextPage() =
+        runTest(dispatcher) {
+            val repository =
+                FakeNotificationRepository(
+                    pages =
+                        mapOf(
+                            0 to HomeNotificationPage(listOf(report.copy(read = true)), 0, true),
+                            1 to HomeNotificationPage(listOf(lastMeal), 1, false),
+                        ),
+                )
+            val viewModel = NotificationInboxViewModel(repository)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(listOf(0, 1), repository.pageCalls)
+            assertFalse(state.isLoading)
+            assertEquals(listOf(11L), state.items.map { it.id })
+            assertFalse(state.hasNext)
+        }
+
+    // S15P31E101-736 T4. 모두 읽었으면 빈 상태다
+    @Test
+    fun allReadPagesShowEmptyState() =
+        runTest(dispatcher) {
+            val repository =
+                FakeNotificationRepository(
+                    pages =
+                        mapOf(
+                            0 to HomeNotificationPage(listOf(report.copy(read = true)), 0, true),
+                            1 to HomeNotificationPage(listOf(lastMeal.copy(read = true)), 1, false),
+                        ),
+                )
+            val viewModel = NotificationInboxViewModel(repository)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.isEmpty)
+            assertFalse(viewModel.uiState.value.hasNext)
+        }
+
+    // S15P31E101-736 T5. 다음 페이지가 모두 읽은 알림이면 한 번의 요청 안에서 그다음 페이지까지 받는다
+    @Test
+    fun loadMoreSkipsAllReadPage() =
+        runTest(dispatcher) {
+            val repository =
+                FakeNotificationRepository(
+                    pages =
+                        mapOf(
+                            0 to HomeNotificationPage(listOf(report), 0, true),
+                            1 to HomeNotificationPage(listOf(lastMeal.copy(read = true)), 1, true),
+                            2 to HomeNotificationPage(listOf(notification(9, "2026-11-07T09:00:00+09:00")), 2, false),
+                        ),
+                )
+            val viewModel = NotificationInboxViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onLoadMore()
+            advanceUntilIdle()
+
+            assertEquals(listOf(0, 1, 2), repository.pageCalls)
+            assertEquals(
+                listOf(12L, 9L),
+                viewModel.uiState.value.items
+                    .map { it.id },
+            )
+            assertFalse(viewModel.uiState.value.isLoadingMore)
+            assertFalse(viewModel.uiState.value.hasNext)
+        }
+
+    // S15P31E101-736 T6. 누른 알림이 서버에 읽음으로 닿기 전에 다음 페이지로 또 와도 다시 보이지 않는다
+    @Test
+    fun clickedItemStaysHiddenOnNextPage() =
+        runTest(dispatcher) {
+            val repository =
+                FakeNotificationRepository(
+                    pages =
+                        mapOf(
+                            0 to HomeNotificationPage(listOf(report, lastMeal), 0, true),
+                            1 to HomeNotificationPage(listOf(lastMeal, notification(9, "2026-11-07T09:00:00+09:00")), 1, false),
+                        ),
+                    readGate = kotlinx.coroutines.CompletableDeferred(),
+                )
+            val viewModel = NotificationInboxViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onClick(lastMeal)
+            viewModel.onLoadMore()
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(12L, 9L),
+                viewModel.uiState.value.items
+                    .map { it.id },
+            )
         }
 
     @Test

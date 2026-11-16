@@ -40,8 +40,8 @@ import com.nyamnyam.feature.home.data.model.HomeNotification
 import java.time.LocalDate
 
 /**
- * 시안 G의 H4 알림함(S15P31E101-615). 받은 알림을 "오늘", "이번 주", "이전"으로 묶어 최신순으로 보인다.
- * 안 읽은 항목에는 오른쪽에 분홍 점을 둔다. 목록 끝에 닿으면 다음 페이지를 받는다.
+ * 시안 G의 H4 알림함(S15P31E101-615). 안 읽은 알림을 "오늘", "이번 주", "이전"으로 묶어 최신순으로 보인다.
+ * 읽은 알림은 ViewModel이 걸러 보이지 않는다(S15P31E101-736). 안 읽은 항목에는 오른쪽에 분홍 점을 둔다. 목록 끝에 닿으면 다음 페이지를 받는다.
  *
  * @param today 한국 시간 오늘. 묶음과 시각 표기의 기준이다. 테스트가 고정한다
  */
@@ -172,8 +172,8 @@ private val UNREAD_DOT = 8.dp
 internal object NotificationTexts {
     const val TITLE = "알림"
     const val OPEN = "열기"
-    const val EMPTY_TITLE = "아직 받은 알림이 없어요"
-    const val EMPTY_MESSAGE = "끼니 추천이나 주간 리포트가 오면 여기에 모여요."
+    const val EMPTY_TITLE = "새 알림이 없어요"
+    const val EMPTY_MESSAGE = "읽은 알림은 목록에서 사라져요. 끼니 추천이나 주간 리포트가 오면 여기에 모여요."
     const val ERROR = "알림을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."
     const val OFFLINE = "인터넷에 연결되어 있지 않아요. 연결을 확인하고 다시 시도해 주세요."
     const val LOADING_MORE = "알림을 더 불러오는 중이에요"
