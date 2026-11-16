@@ -1,7 +1,7 @@
 package com.ssafy.kkugi.domain.workout.presentation;
 
-import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeAwarder;
 import com.ssafy.kkugi.domain.growth.application.GrowthBadge;
+import com.ssafy.kkugi.domain.growth.application.SaveBadgeAwarder;
 import com.ssafy.kkugi.domain.workout.application.WorkoutSessionService;
 import com.ssafy.kkugi.domain.workout.application.WorkoutSessionStoreResult;
 import com.ssafy.kkugi.global.error.BusinessException;
@@ -30,13 +30,13 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class WorkoutSessionController {
     private final WorkoutSessionService service;
-    private final FirstRecordBadgeAwarder badgeAwarder;
+    private final SaveBadgeAwarder badgeAwarder;
 
     @Operation(
             operationId = "uploadWorkoutSession",
             summary = "완료 운동 기록 업로드",
             description =
-                    "폰이 끝난 운동 기록을 올린다. clientUuid로 멱등하다: 새 기록은 201, 같은 내용의 재전송은 200으로 같은 세션 ID를 돌려준다. newRecords는 이번 저장에서 세운 PR 목록이다. 기준선과 재전송은 빈 목록이다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지 목록이며, 받은 것이 없거나 재전송이면 빈 목록이다. 마일스톤 뱃지는 판정을 거쳐 나중에 정해지므로 담기지 않는다. 백그라운드 전송은 네트워크 오류·429·500·502·503·504만 자동 재시도하고 4xx는 재시도하지 않는다. 최초 저장 경합은 500으로 나가며 재전송하면 200으로 판정된다. 오류: INVALID_INPUT(400) 본문 구조·수치·시각·완료 세트·없는 종목, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_SESSION_CONTENT_CONFLICT(409) 같은 ID의 다른 내용, WORKOUT_SESSION_DELETED(409) 삭제된 ID, WORKOUT_SESSION_CLIENT_UUID_CONFLICT(409) 다른 회원의 ID, WORKOUT_SCHEDULE_ALREADY_COMPLETED(409) 이미 완료된 일정.")
+                    "폰이 끝난 운동 기록을 올린다. clientUuid로 멱등하다: 새 기록은 201, 같은 내용의 재전송은 200으로 같은 세션 ID를 돌려준다. newRecords는 이번 저장에서 세운 PR 목록이다. 기준선과 재전송은 빈 목록이다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지와 누적 볼륨 뱃지 목록이며, 받은 것이 없거나 재전송이면 빈 목록이다. 마일스톤 뱃지는 판정을 거쳐 나중에 정해지므로 담기지 않는다. 백그라운드 전송은 네트워크 오류·429·500·502·503·504만 자동 재시도하고 4xx는 재시도하지 않는다. 최초 저장 경합은 500으로 나가며 재전송하면 200으로 판정된다. 오류: INVALID_INPUT(400) 본문 구조·수치·시각·완료 세트·없는 종목, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_SESSION_CONTENT_CONFLICT(409) 같은 ID의 다른 내용, WORKOUT_SESSION_DELETED(409) 삭제된 ID, WORKOUT_SESSION_CLIENT_UUID_CONFLICT(409) 다른 회원의 ID, WORKOUT_SCHEDULE_ALREADY_COMPLETED(409) 이미 완료된 일정.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "201",
             description = "새로 저장했다. Location에 서버 세션 주소가 있다",

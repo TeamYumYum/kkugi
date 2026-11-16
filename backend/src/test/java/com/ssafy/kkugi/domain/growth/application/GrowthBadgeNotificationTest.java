@@ -97,6 +97,41 @@ class GrowthBadgeNotificationTest extends GrowthIntegrationTestSupport {
         }
     }
 
+    // S15P31E101-743 T5. 누적 뱃지는 알림(616)보다 늦게 들어와 빠져 있었다. 지급하면 알린다
+    @Test
+    void 누적_뱃지를_지급하면_포트를_부른다() {
+        for (String[] row :
+                new String[][] {
+                    {"WORKOUT_VOLUME_NOTIFY_TEST", "기린 한 마리", "WORKOUT", "VOLUME_KG"},
+                    {"DIET_PROTEIN_NOTIFY_TEST", "첫 닭가슴살", "DIET", "PROTEIN_G"}
+                }) {
+            jdbc.update(
+                    "insert into badge (code, name, description, category, condition_kind, threshold,"
+                            + " created_at, updated_at) values (?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP,"
+                            + " CURRENT_TIMESTAMP)",
+                    row[0],
+                    row[1],
+                    row[1],
+                    row[2],
+                    row[3]);
+            Badge badge =
+                    definitions.findAll().stream()
+                            .filter(b -> row[0].equals(b.getCode()))
+                            .findFirst()
+                            .orElseThrow();
+            try {
+                assertThat(memberLocks.prepare(1L)).isTrue();
+
+                assertThat(recorder.award(1L, badge, NOW)).isTrue();
+
+                verify(badgeNotifier, times(1)).notifyAwarded(1L, badge.getId(), badge.getName());
+            } finally {
+                jdbc.update("delete from member_badge where badge_id = ?", badge.getId());
+                jdbc.update("delete from badge where id = ?", badge.getId());
+            }
+        }
+    }
+
     // T4
     @Test
     void 연속기록_단계마다_포트를_부른다() {

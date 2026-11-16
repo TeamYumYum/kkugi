@@ -15,8 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeAwarder;
 import com.ssafy.kkugi.domain.growth.application.GrowthBadge;
+import com.ssafy.kkugi.domain.growth.application.SaveBadgeAwarder;
 import com.ssafy.kkugi.domain.meal.application.MealClock;
 import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
@@ -75,7 +75,7 @@ class MealControllerTest {
     @Autowired private FoodRepository foodRepository;
     @MockitoBean private MealClock mealClock;
     @MockitoBean private MemberOnboardingStatus onboardingStatus;
-    @MockitoBean private FirstRecordBadgeAwarder badgeAwarder;
+    @MockitoBean private SaveBadgeAwarder badgeAwarder;
 
     @BeforeEach
     void setUp() {
