@@ -42,7 +42,6 @@ import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GCard
 import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GConfirmDialog
-import com.nyamnyam.designsystem.g.GGridBackground
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
@@ -166,7 +165,7 @@ internal fun GMyScreen(
     }
 }
 
-/** 격자 배경 위의 꾸기 그림과 닉네임. 카드 전체가 그림·닉네임 수정으로 간다 */
+/** 흰 카드 위의 꾸기 그림과 닉네임. 카드 전체가 그림·닉네임 수정으로 간다 */
 @Composable
 private fun MyHero(
     profile: MemberProfile,
@@ -178,7 +177,7 @@ private fun MyHero(
         shape = RoundedCornerShape(GTheme.radius.card),
         shadowElevation = GTheme.spacing.hairline,
     ) {
-        GGridBackground(Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onEdit)) {
+        Box(Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onEdit)) {
             Row(
                 Modifier.fillMaxWidth().padding(GTheme.spacing.cardPadding),
                 horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),

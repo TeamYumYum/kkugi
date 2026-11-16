@@ -52,8 +52,6 @@ class GColors {
     val carb = Color(C.CARB)
     val protein = Color(C.PROTEIN)
     val fat = Color(C.FAT)
-    val grid = Color(C.GRID)
-    val heroGrid = Color(C.HERO_GRID)
     val scrim = Color(C.SCRIM)
     val transparent = Color(C.TRANSPARENT)
     val kakao = Color(C.KAKAO)

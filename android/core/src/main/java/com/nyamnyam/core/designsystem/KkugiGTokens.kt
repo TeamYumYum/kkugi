@@ -31,12 +31,6 @@ object KkugiGColorTokens {
     const val PROTEIN: Long = 0xFFFF8FAB
     const val FAT: Long = 0xFFF5C26B
 
-    /** `.scene::before` 모눈 rgba(255,255,255,.35) */
-    const val GRID: Long = 0x59FFFFFF
-
-    /** `.hero` 모눈 rgba(255,255,255,.38) */
-    const val HERO_GRID: Long = 0x61FFFFFF
-
     /** `.dim` rgba(31,35,40,.45) */
     const val SCRIM: Long = 0x731F2328
     const val TRANSPARENT: Long = 0x00000000
@@ -92,7 +86,6 @@ object KkugiGDimenTokens {
     const val TINY: Int = 4
     const val SMALL: Int = 8
     const val COMPONENT_GAP: Int = 12
-    const val GRID_STEP: Int = 14
     const val CARD_PADDING: Int = 14
     const val MEDIUM: Int = 16
     const val GUTTER: Int = 18
@@ -112,7 +105,6 @@ object KkugiGDimenTokens {
     const val SHEET_RADIUS: Int = 26
     const val CHIP_RADIUS: Int = 100
     const val BOTTOM_SPACE: Int = 24
-    const val GRID_STROKE: Float = 1f
 
     // .cta / .cta2, M5 보조 버튼 height:44px
     const val BUTTON_HEIGHT_SMALL: Int = 44

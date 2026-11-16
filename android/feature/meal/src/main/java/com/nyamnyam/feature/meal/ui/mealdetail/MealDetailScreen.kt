@@ -41,7 +41,6 @@ import com.nyamnyam.designsystem.g.GButton
 import com.nyamnyam.designsystem.g.GButtonTone
 import com.nyamnyam.designsystem.g.GCard
 import com.nyamnyam.designsystem.g.GErrorState
-import com.nyamnyam.designsystem.g.GGridBackground
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GListCard
 import com.nyamnyam.designsystem.g.GLoadingState
@@ -128,7 +127,7 @@ private fun DetailContent(
 }
 
 /**
- * 사진 자리. 받은 사진은 [ContentScale.Crop]으로 채우고, 사진이 없거나 받는 중이면 하늘색 모눈 바탕이다.
+ * 사진 자리. 받은 사진은 [ContentScale.Crop]으로 채우고, 사진이 없거나 받는 중이면 흰 바탕이다.
  * 받지 못했으면 이 자리를 눌러 다시 받는다(보이는 문구는 없다).
  */
 @Composable
@@ -142,16 +141,15 @@ private fun PhotoArea(
     if (bitmap != null) {
         Image(bitmap, contentDescription = "식사 사진", modifier = modifier, contentScale = ContentScale.Crop)
     } else {
-        GGridBackground(
-            modifier =
+        Box(
+            (
                 if (photo == MealPhotoState.Failed) {
                     modifier.clickable(role = Role.Button, onClickLabel = "사진 다시 받기", onClick = onRetryPhoto)
                 } else {
                     modifier
-                },
-            color = GTheme.colors.sky,
-            gridColor = GTheme.colors.heroGrid,
-        ) {}
+                }
+            ).background(GTheme.colors.surface),
+        )
     }
 }
 
