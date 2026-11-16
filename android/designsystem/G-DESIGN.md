@@ -49,7 +49,7 @@ node android/designsystem/tools/extract-g-assets.cjs docs/ui/꾸기-화면-설�
 | `GHalfGauge` | `gauge(124,13,…)` | 위쪽 반원 진행이다. 높이는 폭의 절반에 선 두께의 절반을 더한 값이고, 안쪽 내용은 슬롯으로 받는다. |
 | `GSegmented` | `.r2seg`, `.r2pill` | 높이 34 나눔 단추다. 회색 칸이 0.32초 cubic-bezier(.3,.9,.3,1.15)로 고른 칸까지 미끄러진다. |
 | `GSwipeRow` | `.fswipe`, W16 | 왼쪽으로 68 밀면 빨간 바탕의 휴지통이 드러나고, 휴지통을 누르면 지운다. 보조기술에는 줄 전체를 한 덩어리로 읽히고 그 덩어리에 "삭제" 작업을 준다. 닫혀 있을 때는 빨간 바탕을 그리지 않아 둥근 모서리 경계가 비치지 않는다. |
-| `GToast`, `GToastHost`, `GToastState` | `.ftoast`, W13 | 흰 알림과 진한 파랑 체크다. 화면은 `show`만 부르고 표시 시간(기본 3초, 보조기술이 켜지면 기기 권장 시간)은 호스트가 맡는다. 위치는 화면 아래 96이며 호출 화면이 붙인다. |
+| `GToast`, `GToastHost`, `GToastState` | `.ftoast`, W13 | 흰 알림과 진한 파랑 체크다. 화면은 `show`만 부르고 표시 시간(기본 3초, 보조기술이 켜지면 기기 권장 시간)은 호스트가 맡는다. 위치는 호출 화면이 정한다. 아래에 고정 버튼이나 바가 있으면 그 위(96)에 띄우고, 없으면 아래 여백을 `GTheme.spacing.gutter`로 준다. 내비게이션 바 여백은 앱 루트가 주므로 더하지 않는다. |
 | `GConfirmDialog` | `.fdlg`, M13·M22 | 화면 가운데 확인 창이다. 버튼은 높이 46의 `.cta2`와 `.cta`다. 시안은 "지우기"도 `.cta`(Dark)로 그린다. |
 | `GConfirmSheet` | W12 | 시트 안의 확인이다. 버튼은 `.cta3`(`GButtonTone.Line`)과 `.cta`다. |
 | `GNumberedHeading` | `sec(no, t, right)` | 번호 딱지, 제목, 오른쪽 보조 글자로 된 구역 제목이며 머리글 하나로 읽힌다. |
