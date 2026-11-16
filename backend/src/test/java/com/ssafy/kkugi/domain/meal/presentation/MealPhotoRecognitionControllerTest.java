@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -387,8 +388,11 @@ class MealPhotoRecognitionControllerTest {
                 .contains("촬영 위치(GPS)는 지우고 보관", "파일 구조를 읽을 수 없는 사진");
         JsonNode form = recognize.at("/requestBody/content/multipart~1form-data/schema");
         assertThat(form.at("/properties/image/format").asText()).isEqualTo("binary");
+        assertThat(form.at("/properties/clientUuid/format").asText()).isEqualTo("uuid");
         assertThat(strings(form.path("required"))).containsExactly("image");
         assertThat(recognize.path("responses").has("201")).isTrue();
+        assertThat(recognize.path("responses").has("200")).isTrue();
+        assertThat(recognize.path("description").asText()).contains("CONFLICT(409)");
 
         JsonNode get = root.at("/paths/~1api~1v1~1food-recognitions~1{recognitionId}/get");
         assertThat(get.path("operationId").asText()).isEqualTo("getMealPhotoRecognition");
@@ -414,6 +418,87 @@ class MealPhotoRecognitionControllerTest {
         assertThat(strings(candidate.at("/properties/foodName/type"))).doesNotContain("null");
     }
 
+    // S15P31E101-719 T1. 응답을 받지 못해 같은 사진을 같은 clientUuid로 다시 보내면 같은 사진 인식이다
+    @Test
+    void 같은_clientUuid로_다시_보내면_200과_같은_사진_인식이다() throws Exception {
+        given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
+        String clientUuid = UUID.randomUUID().toString();
+
+        MvcResult first =
+                mockMvc.perform(upload(MEMBER, image(PhotoFixtures.jpeg()), clientUuid))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+        // 운영의 다시 보내기는 새 요청이라 앞 요청의 엔티티가 없다. 후보와 사진을 다시 읽어 응답을 만드는지 보려고 비운다
+        entityManager.flush();
+        entityManager.clear();
+        MvcResult again =
+                mockMvc.perform(upload(MEMBER, image(PhotoFixtures.jpeg()), clientUuid))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.success").value(true))
+                        .andExpect(jsonPath("$.data.status").value("FAILED"))
+                        .andExpect(jsonPath("$.data.photoUrl").value(startsWith(LOCAL_PHOTO_URL)))
+                        .andReturn();
+
+        assertThat(recognitionId(again)).isEqualTo(recognitionId(first));
+        assertThat(again.getResponse().getHeader(HttpHeaders.LOCATION))
+                .isEqualTo(first.getResponse().getHeader(HttpHeaders.LOCATION))
+                .isEqualTo(PATH + "/" + recognitionId(first));
+        assertThat(recognitionCount()).isEqualTo(1);
+        then(recognizer).should(times(1)).recognize(any(), any());
+    }
+
+    // S15P31E101-719 T2. 다른 회원이 쓴 clientUuid로는 남의 사진 인식을 받지 못한다
+    @Test
+    void 다른_회원이_쓴_clientUuid는_409다() throws Exception {
+        given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
+        String clientUuid = UUID.randomUUID().toString();
+        mockMvc.perform(upload(MEMBER, image(PhotoFixtures.jpeg()), clientUuid))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(upload(MEMBER + 1, image(PhotoFixtures.jpeg()), clientUuid))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.data").isEmpty());
+
+        assertThat(recognitionCount()).isEqualTo(1);
+        then(recognizer).should(times(1)).recognize(any(), any());
+    }
+
+    // S15P31E101-719 T3. clientUuid를 보내지 않는 이전 앱은 보낼 때마다 새 사진 인식이다
+    @Test
+    void clientUuid가_없으면_보낼_때마다_새_사진_인식이다() throws Exception {
+        given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
+
+        MvcResult first =
+                mockMvc.perform(upload(MEMBER, image(PhotoFixtures.jpeg())))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+        MvcResult second =
+                mockMvc.perform(upload(MEMBER, image(PhotoFixtures.jpeg())))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+
+        assertThat(recognitionId(second)).isNotEqualTo(recognitionId(first));
+        assertThat(recognitionCount()).isEqualTo(2);
+    }
+
+    // S15P31E101-719 T4. UUID 표준 표기가 아니면 사진을 받지 않는다
+    @Test
+    void clientUuid가_UUID_형식이_아니면_400이다() throws Exception {
+        expectError(upload(MEMBER, image(PhotoFixtures.jpeg()), "abc"), 400, "INVALID_INPUT");
+        expectError(upload(MEMBER, image(PhotoFixtures.jpeg()), "1-1-1-1-1"), 400, "INVALID_INPUT");
+
+        then(recognizer).should(never()).recognize(any(), any());
+        assertThat(recognitionCount()).isZero();
+    }
+
+    private long recognitionCount() {
+        return entityManager
+                .createQuery("select count(r) from MealPhotoRecognition r", Long.class)
+                .getSingleResult();
+    }
+
     /** 응답의 photoUrl로 인증 없이 사진을 받는 요청. 로컬 저장소 주소에서 호스트를 뗀다. */
     private static RequestBuilder photo(MvcResult result) throws Exception {
         String url = data(result).path("photoUrl").asText();
@@ -430,6 +515,18 @@ class MealPhotoRecognitionControllerTest {
 
     private MockMultipartHttpServletRequestBuilder upload(long memberId, MockMultipartFile file) {
         return authorized(multipart(PATH).file(file), memberId);
+    }
+
+    /** 폰처럼 clientUuid를 Content-Type 없는 텍스트 파트로 함께 보낸다. */
+    private MockMultipartHttpServletRequestBuilder upload(
+            long memberId, MockMultipartFile file, String clientUuid) {
+        return upload(memberId, file)
+                .file(
+                        new MockMultipartFile(
+                                "clientUuid",
+                                null,
+                                null,
+                                clientUuid.getBytes(StandardCharsets.UTF_8)));
     }
 
     private <B extends AbstractMockHttpServletRequestBuilder<B>> B authorized(

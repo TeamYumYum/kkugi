@@ -70,7 +70,8 @@ class DefaultMealPhotoRepository
                         throw MealPhotoException(MealPhotoProblem.UNREADABLE, e)
                     }
                 val mimeType = MealPhotoFormat.detectMimeType(bytes) ?: throw MealPhotoException(MealPhotoProblem.UNSUPPORTED_TYPE)
-                MealPhoto(bytes = bytes, mimeType = mimeType, preview = decodePreview(bytes))
+                // 사진마다 새 요청 식별 값을 정한다. 다시 보내기는 이 사진을 그대로 쓰므로 같은 값이 간다(S15P31E101-719)
+                MealPhoto(bytes = bytes, mimeType = mimeType, preview = decodePreview(bytes), clientUuid = UUID.randomUUID().toString())
             }
 
         override suspend fun recognize(photo: MealPhoto): MealPhotoRecognition {
@@ -80,7 +81,8 @@ class DefaultMealPhotoRepository
                     MealPhotoFormat.fileNameFor(photo.mimeType),
                     photo.bytes.toRequestBody(photo.mimeType.toMediaType()),
                 )
-            val response = apiCall({ service.recognizeMealPhoto(part) }) { it.data }
+            val clientUuid = photo.clientUuid.toRequestBody(TEXT_PLAIN)
+            val response = apiCall({ service.recognizeMealPhoto(part, clientUuid) }) { it.data }
             return response.toRecognition()
         }
 
@@ -112,6 +114,7 @@ class DefaultMealPhotoRepository
 
         companion object {
             const val IMAGE_PART = "image"
+            private val TEXT_PLAIN = "text/plain; charset=utf-8".toMediaType()
 
             /** `res/xml/meal_photo_paths.xml`의 cache-path와 같아야 한다 */
             const val CAPTURE_DIR = "meal-photo"

@@ -37,7 +37,7 @@
 - 날짜는 `yyyy-MM-dd`, 시각은 오프셋이 있는 ISO-8601(`2026-10-04T18:30:00+09:00`) (가정). 서버는 Asia/Seoul로 해석한다.
 - 열거 값은 대문자 SNAKE_CASE 문자열. 모르는 값은 400.
 - 파일 업로드(식사 사진)는 `multipart/form-data`, 파일 파트 이름은 `image`, 나머지 필드는 `request` JSON 파트 (가정). 최대 크기는 설정값.
-- 음식 인식 `POST /api/v1/food-recognitions`는 추가 요청값이 없어 `image` 파트 하나만 받는다. 파일 자체는 10MiB 이하이며, 앞 바이트로 JPEG·PNG·WebP를 판별한다(S15P31E101-174).
+- 음식 인식 `POST /api/v1/food-recognitions`는 `image` 파트와 선택 텍스트 파트 `clientUuid`(UUID 문자열)를 받는다. 값이 하나뿐이라 `request` JSON 파트를 두지 않는다(S15P31E101-719). 파일 자체는 10MiB 이하이며, 앞 바이트로 JPEG·PNG·WebP를 판별한다(S15P31E101-174).
 - 멱등 키가 필요한 요청은 본문 필드로 받는다(`clientUuid`). 별도 헤더 규약은 두지 않는다 (가정, 7장).
 
 ## 4. 응답
@@ -120,6 +120,7 @@
 - 운동 기록 업로드(`POST /api/v1/workout-sessions`)는 폰이 만든 `clientUuid`를 본문에 담는다. 새 기록은 201이다. 같은 회원이 같은 UUID로 같은 내용을 다시 보내면 같은 세션 ID를 200으로 돌려준다. 저장 응답의 `newRecords`는 이번에 추가한 PR 목록이며 기준선은 제외한다. 재전송의 `newRecords`는 빈 목록이다(S15P31E101-562). 시각의 오프셋 표기나 중량의 소수 자리처럼 표기만 다르면 같은 내용이다. 재전송으로 볼 수 없는 세 경우, 곧 같은 UUID의 다른 내용(`WORKOUT_SESSION_CONTENT_CONFLICT`), 삭제 표식이 있는 UUID(`WORKOUT_SESSION_DELETED`), 다른 회원이 쓴 UUID(`WORKOUT_SESSION_CLIENT_UUID_CONFLICT`)는 기존 기록을 그대로 두고 409다. 폰은 2xx를 서버 저장 완료로, 400과 409를 재시도하지 않는 확인 필요로, 아래의 재시도 대상 실패를 다시 보낼 실패로 처리한다. 같은 UUID의 최초 저장이 동시에 와서 한쪽이 유일 제약에 걸리면 500이며, 다시 보내면 200으로 판정된다. 규칙은 [Workout 모델 문서 2.2](../design/models/workout.md)에 있다(S15P31E101-116, 요구사항 Workout D43-D47).
 - 식사 저장(`POST /api/v1/meals`)은 같은 화면에서 입력이 바뀔 수 있어 `clientUuid`와 함께 저장 순번 `clientRevision`을 받는다. 같은 회원이 보낸 같은 UUID는 한 식사이고, 높은 순번은 오늘 식사를 고치며, 같은 순번·같은 내용과 늦게 온 낮은 순번은 현재 식사를 200으로 돌려준다. 재전송으로 볼 수 없는 두 경우, 곧 다른 회원이 쓴 UUID와 같은 순번의 다른 내용은 409(`MEAL_CLIENT_UUID_CONFLICT`, `MEAL_CLIENT_REVISION_CONFLICT`)다. 규칙은 [Meal 모델 문서 2.2](../design/models/meal.md)에 있다.
 - 개인 음식 생성(`POST /api/v1/foods`)은 폰이 생성 화면을 열 때 만든 `clientUuid`를 받는다. 같은 회원이 같은 UUID로 다시 보내면 내용을 비교하지 않고 이미 만든 음식을 200으로 돌려준다. 입력을 바꾸면 폰이 새 UUID를 쓴다. 새 음식은 201과 `Location`(`/api/v1/foods/{id}`)이다. 같은 UUID의 첫 요청이 동시에 와서 한쪽이 유일 제약에 걸리면, 서버가 먼저 만든 음식을 다시 읽어 200으로 돌려준다. 다른 회원이 쓴 UUID는 409 `CONFLICT`다. 규칙은 [Meal 모델 문서 2.2](../design/models/meal.md) 음식에 있다(S15P31E101-656).
+- 음식 인식(`POST /api/v1/food-recognitions`)은 폰이 사진을 읽을 때 만든 `clientUuid`를 받는다. 응답을 받지 못해 같은 사진을 다시 보낼 때 같은 값을 쓰고, 다시 찍거나 다른 사진을 고르면 새 값을 쓴다. 새 사진 인식은 201과 `Location`이다. 같은 회원이 같은 UUID로 다시 보내면 사진을 비교·저장·인식하지 않고 기존 사진 인식을 200으로 돌려준다. 같은 UUID의 첫 요청이 동시에 와서 한쪽이 유일 제약에 걸리면, 서버가 먼저 만든 사진 인식을 다시 읽어 200으로 돌려준다. 다른 회원이 쓴 UUID는 409 `CONFLICT`, UUID 형식이 아니면 400 `INVALID_INPUT`이다. 값이 없으면 지금처럼 보낼 때마다 새 사진 인식이다. 규칙은 [Meal 모델 문서 2.2](../design/models/meal.md) 사진 인식에 있다(S15P31E101-719).
 - 식사 저장과 운동 기록 업로드의 응답에는 `newBadges`가 있다. 이번 저장으로 새로 받은 **첫 기록 뱃지** 목록이며, 받은 것이 없거나 재전송이면 빈 목록이다. 마일스톤 뱃지는 판정을 거쳐 나중에 정해지므로 담기지 않는다. 충돌(409)은 오류 응답이라 이 칸 자체가 없다. 운동 응답의 `newRecords`(PR)와 뜻이 다른 칸이다(S15P31E101-589).
 - 온보딩 완료처럼 "한 번만" 하는 요청은 두 번째부터 409 `CONFLICT` 계열 코드.
 - 클라이언트 재시도는 GET, PUT과 멱등이 보장된 POST·DELETE에만 한다. 그 밖의 POST·DELETE는 자동 재시도하지 않는다. PUT은 같은 요청을 다시 보내도 결과가 같아야 한다. 예: 알림 기기 등록 `PUT /api/v1/members/me/devices/{installId}`와, 이미 없어도 성공하는 해제 `DELETE`(S15P31E101-360).

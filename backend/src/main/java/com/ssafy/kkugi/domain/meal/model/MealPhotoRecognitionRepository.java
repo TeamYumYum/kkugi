@@ -22,6 +22,13 @@ public interface MealPhotoRecognitionRepository extends Repository<MealPhotoReco
     @EntityGraph(attributePaths = {"candidates", "photo"})
     Optional<MealPhotoRecognition> findByIdAndMemberId(Long id, Long memberId);
 
+    /**
+     * 요청 식별 값으로 사진 인식을 후보, 사진과 함께 읽는다(S15P31E101-719). 회원 조건이 없다. 다른 회원이 쓴 값을 거절하려면 회원을 몰라도 찾아야 하기
+     * 때문이다. 부르는 쪽이 회원을 확인한 뒤에만 내용을 돌려준다.
+     */
+    @EntityGraph(attributePaths = {"candidates", "photo"})
+    Optional<MealPhotoRecognition> findByClientUuid(String clientUuid);
+
     /** 그 회원의 사진 인식 여럿을 후보와 함께 한 번에 읽는다. 식사 목록이 식사 수만큼 쿼리를 내지 않게 한다. */
     @EntityGraph(attributePaths = {"candidates", "photo"})
     List<MealPhotoRecognition> findByIdInAndMemberId(Collection<Long> ids, Long memberId);

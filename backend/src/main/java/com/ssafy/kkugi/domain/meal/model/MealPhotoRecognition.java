@@ -16,6 +16,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -25,6 +26,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -39,7 +41,12 @@ import org.hibernate.type.SqlTypes;
  * 남는다(Q-MEAL-18). 식사 기록은 이 ID로 사진 인식을 가리킨다(S15P31E101-175). 생성 시각이 인식 시각이다.
  */
 @Entity
-@Table(name = "meal_photo_recognition")
+@Table(
+        name = "meal_photo_recognition",
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "uk_meal_photo_recognition_client_uuid",
+                        columnNames = "client_uuid"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class MealPhotoRecognition {
@@ -54,6 +61,10 @@ public class MealPhotoRecognition {
     /** 사진을 보낸 회원. 회원이 탈퇴하면 지워져 없다. 사진과 결과는 비식별화한 채 남는다(REQ-NF-09, Q-NF-04). */
     @Column(name = "member_id")
     private Long memberId;
+
+    /** 폰이 사진마다 만든 요청 식별 값. 같은 사진을 다시 보낸 요청을 가린다(S15P31E101-719). 값 없이 보낸 요청과 그 전의 사진 인식은 없다. */
+    @Column(name = "client_uuid", length = 36)
+    private String clientUuid;
 
     @OneToOne(fetch = FetchType.LAZY, optional = false, cascade = CascadeType.PERSIST)
     @JoinColumn(name = "photo_id", nullable = false, unique = true)
@@ -122,6 +133,24 @@ public class MealPhotoRecognition {
                 new MealPhotoRecognition(memberId, photo, RecognitionStatus.FAILED);
         recognition.failureReason = Objects.requireNonNull(reason, "reason");
         return recognition;
+    }
+
+    /**
+     * 저장하기 전에 요청 식별 값을 붙인다. 저장한 뒤에는 바뀌지 않는다.
+     *
+     * @throws IllegalStateException 이미 저장했거나 값이 붙어 있으면
+     */
+    public MealPhotoRecognition requestedAs(UUID clientUuid) {
+        if (id != null || this.clientUuid != null) {
+            throw new IllegalStateException("요청 식별 값은 저장 전에 한 번만 붙인다");
+        }
+        this.clientUuid = Objects.requireNonNull(clientUuid, "clientUuid").toString();
+        return this;
+    }
+
+    /** 이 회원이 보낸 사진 인식인지. 회원이 탈퇴해 회원 ID가 지워졌으면 누구의 것도 아니다. */
+    public boolean isOwnedBy(long memberId) {
+        return this.memberId != null && this.memberId == memberId;
     }
 
     public boolean isRecognized() {

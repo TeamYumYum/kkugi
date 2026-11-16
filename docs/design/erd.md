@@ -175,6 +175,7 @@ erDiagram
         bigint id PK
         bigint member_id "Member ID 참조. 탈퇴하면 null"
         bigint photo_id FK "유일"
+        char client_uuid UK "폰이 사진마다 만든 요청 식별 값. 없을 수 있음(S15P31E101-719)"
         varchar status "RECOGNIZED, FAILED"
         varchar failure_reason "FAILED만: TIMEOUT, UNAVAILABLE, REJECTED, ERROR, INVALID_RESPONSE"
         varchar model_name "RECOGNIZED만"
@@ -203,7 +204,7 @@ erDiagram
     }
 ```
 
-- 사진 인식(`meal_photo_recognition`·`meal_photo_recognition_candidate`·`meal_photo`)은 식사보다 먼저 생기고 만든 뒤 바뀌지 않으며 지우지 않는다. 인식에 실패한 사진도 남는다(모델 문서 2.2, REQ-NF-09, Q-MEAL-18, S15P31E101-174).
+- 사진 인식(`meal_photo_recognition`·`meal_photo_recognition_candidate`·`meal_photo`)은 식사보다 먼저 생기고 만든 뒤 바뀌지 않으며 지우지 않는다. 인식에 실패한 사진도 남는다(모델 문서 2.2, REQ-NF-09, Q-MEAL-18, S15P31E101-174). `client_uuid`는 같은 사진의 다시 보내기를 가리는 값이고 `uk_meal_photo_recognition_client_uuid`로 유일하다. 값 없이 보낸 요청과 그 전의 행은 null이며, 유일 제약은 null을 여럿 허용한다(S15P31E101-719).
 - 식사 하나는 사진 인식 하나를 선택적으로 가리킨다. 사진 인식 하나로는 식사 하나만 만들 수 있고, 식사가 지워져도 연결과 원본 후보는 남는다. 후보는 `meal_item`의 (`candidate_region_no`, `candidate_rank`)로 가리킨다. 사진 인식 후보는 영역마다 한 음식의 대안 1~3개이고, 영역 상자는 그 영역의 후보 행마다 같은 값으로 둔다(S15P31E101-660). 그 전의 후보("서로 다른 음식")는 순위 n을 영역 n의 1순위로 옮겼다(`V202611131001`). 이 이전 뒤에는 옛 코드로 되돌릴 수 없다. 수정 여부는 항목과 원본 후보를 비교해 계산하므로 별도의 `meal_correction` 테이블이 없다(S15P31E101-175).
 - 회원이 탈퇴하면(`MemberWithdrawn`) 그 회원의 `meal_photo_recognition`과 사진 식사(`photo_recognition_id`가 있는 `meal`, 지운 식사 포함)는 `member_id`만 null로 바꿔 비식별화하고 남긴다. 사진 없는 `meal`과 그 `meal_item`은 지운다. `ck_meal_member_id_or_photo`가 사진 없는 식사의 `member_id`가 null이 되는 것을 막는다(REQ-NF-09, Q-NF-04, S15P31E101-283). `meal_photo_recognition`의 회원 ID 지우기는 `idx_meal_photo_recognition_member_id`로 그 회원의 행만 찾는다. 다만 MySQL REPEATABLE READ에서는 인덱스에서 그 회원 값의 앞뒤 간격도 잠근다. 그래서 정리가 커밋될 때까지, 인덱스에서 바로 아래에 있는 회원과 위아래 이웃 사이의 ID를 가진 회원의 새 사진 인식 저장이 잠깐 기다릴 수 있다. 탈퇴 회원의 ID가 인덱스에서 가장 크면 그보다 큰 ID를 가진 회원의 저장이 모두 기다린다. 정리 트랜잭션이 짧아 기다림도 짧다(S15P31E101-311).
 - `ml/datasets`는 이 테이블을 읽기만 한다(ADR-0011). 검수 결과는 Admin의 `correction_review`가 사진 인식 ID로 가리킨다(7장).

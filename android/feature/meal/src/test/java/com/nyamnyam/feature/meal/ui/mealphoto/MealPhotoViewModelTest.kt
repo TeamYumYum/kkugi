@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -203,6 +204,29 @@ class MealPhotoViewModelTest {
             assertEquals(MealPhotoStatus.RECOGNIZED, viewModel.uiState.value.status)
             assertEquals(4, repository.recognized.size)
             assertTrue("같은 사진으로 다시 보낸다", repository.recognized.all { it === repository.recognized.first() })
+        }
+
+    // S15P31E101-719 T7·T8. 다시 보내기는 같은 요청 식별 값을 쓰고, 다시 찍은 사진은 새 값을 쓴다
+    @Test
+    fun retrySendsSameClientUuidAndRetakeSendsNewOne() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            repository.recognizeResults += { throw ApiException(status = null, code = ApiException.NETWORK) }
+            repository.recognizeResults += { throw ApiException(status = null, code = ApiException.NETWORK) }
+            repository.recognizeResults += { throw ApiException(status = null, code = ApiException.NETWORK) }
+
+            capture(viewModel)
+            viewModel.retry()
+            advanceUntilIdle()
+            val sent = repository.recognized.map { it.clientUuid }
+            assertEquals(2, sent.size)
+            assertEquals("응답을 받지 못한 사진은 같은 값으로 다시 보낸다", sent.first(), sent.last())
+
+            viewModel.retake()
+            capture(viewModel)
+            val retaken = repository.recognized.last().clientUuid
+            assertEquals(3, repository.recognized.size)
+            assertNotEquals("다시 찍은 사진은 새 값으로 보낸다", sent.first(), retaken)
         }
 
     @Test

@@ -9,9 +9,11 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.Failed;
 import com.ssafy.kkugi.domain.meal.application.FoodPhotoRecognizer.Recognized;
@@ -20,6 +22,7 @@ import com.ssafy.kkugi.domain.meal.model.ExifFixtures;
 import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodAmount;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
+import com.ssafy.kkugi.domain.meal.model.MealPhoto;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognition;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognitionRepository;
 import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
@@ -35,7 +38,9 @@ import com.ssafy.kkugi.global.error.ErrorCode;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +50,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Propagation;
@@ -86,7 +92,7 @@ class MealPhotoRecognitionServiceTest {
         assertThat(brand.getId()).isLessThan(general.getId());
         recognizes(food(1, "테스트음식"));
         MealPhotoRecognition recognition =
-                service.recognize(MEMBER, PhotoFixtures.jpeg()).recognition();
+                service.recognize(MEMBER, null, PhotoFixtures.jpeg()).recognition();
         assertThat(recognition.getCandidates().getFirst().getFoodId()).isEqualTo(general.getId());
         assertThat(recognition.getCandidates().getFirst().getAmount())
                 .isEqualTo(new FoodAmount(100));
@@ -98,7 +104,7 @@ class MealPhotoRecognitionServiceTest {
         recognizes(food(1, "쌀밥"), food(2, "돼지고기김치찌개"));
 
         MealPhotoRecognition recognition =
-                service.recognize(MEMBER, PhotoFixtures.jpeg()).recognition();
+                service.recognize(MEMBER, null, PhotoFixtures.jpeg()).recognition();
 
         assertThat(recognition.getId()).isNotNull();
         assertThat(recognition.getStatus()).isEqualTo(RecognitionStatus.RECOGNIZED);
@@ -125,7 +131,7 @@ class MealPhotoRecognitionServiceTest {
         recognizes(food(1, "김치"), food(2, "돼지고기김치찌개"));
 
         MealPhotoRecognition recognition =
-                service.recognize(MEMBER, PhotoFixtures.png()).recognition();
+                service.recognize(MEMBER, null, PhotoFixtures.png()).recognition();
 
         assertThat(recognition.getCandidates())
                 .allSatisfy(candidate -> assertThat(candidate.isListed()).isFalse());
@@ -137,7 +143,7 @@ class MealPhotoRecognitionServiceTest {
         recognizes(food(1, "돼지고기김치찌개"));
 
         RecognitionCandidate candidate =
-                service.recognize(MEMBER, PhotoFixtures.jpeg())
+                service.recognize(MEMBER, null, PhotoFixtures.jpeg())
                         .recognition()
                         .getCandidates()
                         .getFirst();
@@ -155,7 +161,7 @@ class MealPhotoRecognitionServiceTest {
         for (String name : List.of("김치 찌개", "김치\t찌개", "김치\u3000찌개")) {
             recognizes(food(1, name));
             assertThat(
-                            service.recognize(MEMBER, PhotoFixtures.jpeg())
+                            service.recognize(MEMBER, null, PhotoFixtures.jpeg())
                                     .recognition()
                                     .getCandidates()
                                     .getFirst()
@@ -172,7 +178,7 @@ class MealPhotoRecognitionServiceTest {
         recognizes(food(1, "치즈케이크"), food(2, "알수없는음식"));
 
         assertThat(
-                        service.recognize(MEMBER, PhotoFixtures.jpeg())
+                        service.recognize(MEMBER, null, PhotoFixtures.jpeg())
                                 .recognition()
                                 .getCandidates()
                                 .getFirst()
@@ -198,7 +204,7 @@ class MealPhotoRecognitionServiceTest {
 
         for (int i = 0; i < 2; i++) {
             assertThat(
-                            service.recognize(MEMBER, PhotoFixtures.jpeg())
+                            service.recognize(MEMBER, null, PhotoFixtures.jpeg())
                                     .recognition()
                                     .getCandidates()
                                     .getFirst()
@@ -268,7 +274,7 @@ class MealPhotoRecognitionServiceTest {
         recognizes(food(1, "고구마피자(씬)"), food(2, "고구마피자(팬)"), food(3, "대응표에없는음식"));
 
         MealPhotoRecognition recognition =
-                service.recognize(MEMBER, PhotoFixtures.jpeg()).recognition();
+                service.recognize(MEMBER, null, PhotoFixtures.jpeg()).recognition();
 
         assertThat(recognition.getStatus()).isEqualTo(RecognitionStatus.RECOGNIZED);
         assertThat(recognition.getCandidates())
@@ -282,7 +288,7 @@ class MealPhotoRecognitionServiceTest {
         recognizes(food(1, "꼬마김밥"), food(2, "김밥"));
 
         MealPhotoRecognition recognition =
-                service.recognize(MEMBER, PhotoFixtures.jpeg()).recognition();
+                service.recognize(MEMBER, null, PhotoFixtures.jpeg()).recognition();
 
         assertThat(recognition.getStatus()).isEqualTo(RecognitionStatus.RECOGNIZED);
         assertThat(recognition.getCandidates())
@@ -297,7 +303,7 @@ class MealPhotoRecognitionServiceTest {
         recognizes(food(1, "고구마피자(씬)"), food(3, "고구마피자(팬)"));
 
         MealPhotoRecognition recognition =
-                service.recognize(MEMBER, PhotoFixtures.jpeg()).recognition();
+                service.recognize(MEMBER, null, PhotoFixtures.jpeg()).recognition();
 
         assertThat(recognition.getStatus()).isEqualTo(RecognitionStatus.FAILED);
         assertThat(recognition.getFailureReason()).isEqualTo(RecognitionFailure.INVALID_RESPONSE);
@@ -309,7 +315,7 @@ class MealPhotoRecognitionServiceTest {
         recognizes(food(1, "김치찌개"));
 
         RecognitionCandidate candidate =
-                service.recognize(MEMBER, PhotoFixtures.jpeg())
+                service.recognize(MEMBER, null, PhotoFixtures.jpeg())
                         .recognition()
                         .getCandidates()
                         .getFirst();
@@ -326,7 +332,7 @@ class MealPhotoRecognitionServiceTest {
         byte[] withoutGps = PhotoGpsRemover.remove(source, PhotoFormat.JPEG);
         assertThat(ExifFixtures.hasGpsValue(withoutGps)).isFalse();
 
-        MealPhotoRecognition recognition = service.recognize(MEMBER, source).recognition();
+        MealPhotoRecognition recognition = service.recognize(MEMBER, null, source).recognition();
         flushAndClear();
 
         then(recognizer).should().recognize(withoutGps, PhotoFormat.JPEG);
@@ -344,7 +350,7 @@ class MealPhotoRecognitionServiceTest {
         given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
         byte[] withoutGps = PhotoGpsRemover.remove(ExifFixtures.jpegWithGps(), PhotoFormat.JPEG);
 
-        PhotoRecognitionResult result = service.recognize(MEMBER, ExifFixtures.jpegWithGps());
+        PhotoRecognitionResult result = service.recognize(MEMBER, null, ExifFixtures.jpegWithGps());
         flushAndClear();
 
         String key = result.recognition().getPhoto().getObjectKey();
@@ -368,7 +374,7 @@ class MealPhotoRecognitionServiceTest {
         long before = recognitionCount();
 
         assertError(
-                () -> service.recognize(MEMBER, PhotoFixtures.jpeg()),
+                () -> service.recognize(MEMBER, null, PhotoFixtures.jpeg()),
                 ErrorCode.MEAL_PHOTO_STORAGE_UNAVAILABLE);
 
         then(recognizer).should(never()).recognize(any(), any());
@@ -381,7 +387,7 @@ class MealPhotoRecognitionServiceTest {
                 .willReturn(new Failed(RecognitionFailure.TIMEOUT));
 
         MealPhotoRecognition recognition =
-                service.recognize(MEMBER, PhotoFixtures.webp()).recognition();
+                service.recognize(MEMBER, null, PhotoFixtures.webp()).recognition();
         flushAndClear();
 
         assertThat(recognition.getStatus()).isEqualTo(RecognitionStatus.FAILED);
@@ -395,7 +401,7 @@ class MealPhotoRecognitionServiceTest {
         recognizes(food(1, "김밥"), food(2, "김밥"));
 
         MealPhotoRecognition recognition =
-                service.recognize(MEMBER, PhotoFixtures.jpeg()).recognition();
+                service.recognize(MEMBER, null, PhotoFixtures.jpeg()).recognition();
 
         assertThat(recognition.getStatus()).isEqualTo(RecognitionStatus.FAILED);
         assertThat(recognition.getFailureReason()).isEqualTo(RecognitionFailure.INVALID_RESPONSE);
@@ -409,7 +415,7 @@ class MealPhotoRecognitionServiceTest {
                 new RecognizedFood(2, "02", "라면", new BigDecimal("0.9")));
 
         MealPhotoRecognition recognition =
-                service.recognize(MEMBER, PhotoFixtures.jpeg()).recognition();
+                service.recognize(MEMBER, null, PhotoFixtures.jpeg()).recognition();
 
         assertThat(recognition.getStatus()).isEqualTo(RecognitionStatus.FAILED);
         assertThat(recognition.getFailureReason()).isEqualTo(RecognitionFailure.INVALID_RESPONSE);
@@ -419,12 +425,12 @@ class MealPhotoRecognitionServiceTest {
 
     @Test
     void 받을_수_없는_사진이면_인식_서버를_부르지_않는다() {
-        assertError(() -> service.recognize(MEMBER, new byte[0]), ErrorCode.INVALID_INPUT);
+        assertError(() -> service.recognize(MEMBER, null, new byte[0]), ErrorCode.INVALID_INPUT);
         assertError(
-                () -> service.recognize(MEMBER, PhotoFixtures.gif()),
+                () -> service.recognize(MEMBER, null, PhotoFixtures.gif()),
                 ErrorCode.UNSUPPORTED_MEDIA_TYPE);
         assertError(
-                () -> service.recognize(MEMBER, PhotoFixtures.jpeg(10 * 1024 * 1024 + 1)),
+                () -> service.recognize(MEMBER, null, PhotoFixtures.jpeg(10 * 1024 * 1024 + 1)),
                 ErrorCode.CONTENT_TOO_LARGE);
 
         then(recognizer).should(never()).recognize(any(), any());
@@ -435,7 +441,7 @@ class MealPhotoRecognitionServiceTest {
     void 다른_회원의_사진_인식과_사진은_찾을_수_없다() {
         given(recognizer.recognize(any(), any()))
                 .willReturn(new Failed(RecognitionFailure.UNAVAILABLE));
-        long id = service.recognize(MEMBER, PhotoFixtures.jpeg()).recognition().getId();
+        long id = service.recognize(MEMBER, null, PhotoFixtures.jpeg()).recognition().getId();
         flushAndClear();
 
         assertThat(service.get(MEMBER, id).recognition().getId()).isEqualTo(id);
@@ -448,7 +454,7 @@ class MealPhotoRecognitionServiceTest {
     void 회원_ID가_없는_사진_인식은_조회와_사진_조회가_되지_않는다() {
         given(recognizer.recognize(any(), any()))
                 .willReturn(new Failed(RecognitionFailure.UNAVAILABLE));
-        long id = service.recognize(MEMBER, PhotoFixtures.jpeg()).recognition().getId();
+        long id = service.recognize(MEMBER, null, PhotoFixtures.jpeg()).recognition().getId();
         flushAndClear();
 
         recognitionRepository.clearMemberId(MEMBER);
@@ -469,7 +475,7 @@ class MealPhotoRecognitionServiceTest {
                             return new Failed(RecognitionFailure.ERROR);
                         });
 
-        service.recognize(MEMBER, PhotoFixtures.jpeg()).recognition();
+        service.recognize(MEMBER, null, PhotoFixtures.jpeg()).recognition();
 
         assertThat(inTransaction).isFalse();
     }
@@ -479,12 +485,79 @@ class MealPhotoRecognitionServiceTest {
     @ExtendWith(OutputCaptureExtension.class)
     void recordFailureLogsOrphanKey(CapturedOutput output) {
         given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
-        willThrow(new IllegalStateException("기록 실패")).given(writer).record(anyLong(), any(), any());
+        willThrow(new IllegalStateException("기록 실패"))
+                .given(writer)
+                .record(anyLong(), any(), any(), any());
         ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
 
-        assertThatThrownBy(() -> service.recognize(MEMBER, PhotoFixtures.jpeg()))
+        assertThatThrownBy(() -> service.recognize(MEMBER, null, PhotoFixtures.jpeg()))
                 .isInstanceOf(IllegalStateException.class);
 
+        then(storage).should().store(key.capture(), any(), any());
+        assertThat(output).contains("key=" + key.getValue());
+    }
+
+    // S15P31E101-719 T1(서비스). 같은 회원이 같은 요청 식별 값으로 다시 보내면 저장소와 인식 서버를 다시 부르지 않는다
+    @Test
+    void 같은_요청_식별_값의_다시_보내기는_기존_사진_인식을_돌려준다() {
+        given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
+        UUID clientUuid = UUID.randomUUID();
+
+        PhotoRecognitionResult first = service.recognize(MEMBER, clientUuid, PhotoFixtures.jpeg());
+        entityManager.flush();
+        entityManager.clear();
+        PhotoRecognitionResult again = service.recognize(MEMBER, clientUuid, PhotoFixtures.jpeg());
+
+        assertThat(first.created()).isTrue();
+        assertThat(again.created()).isFalse();
+        assertThat(again.recognition().getId()).isEqualTo(first.recognition().getId());
+        assertThat(again.photoUrl()).isEqualTo(first.photoUrl());
+        then(storage).should(times(1)).store(anyString(), any(), any());
+        then(recognizer).should(times(1)).recognize(any(), any());
+    }
+
+    // S15P31E101-719 T2(서비스). 다른 회원이 쓴 값은 사진을 저장하기 전에 거절한다
+    @Test
+    void 다른_회원이_쓴_요청_식별_값은_저장하기_전에_CONFLICT다() {
+        given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
+        UUID clientUuid = UUID.randomUUID();
+        service.recognize(MEMBER, clientUuid, PhotoFixtures.jpeg());
+
+        assertThatThrownBy(() -> service.recognize(MEMBER + 1, clientUuid, PhotoFixtures.jpeg()))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
+        then(storage).should(times(1)).store(anyString(), any(), any());
+    }
+
+    // S15P31E101-719 T5. 같은 값의 첫 요청이 동시에 와 기록이 유일 제약에 걸리면 먼저 기록된 사진 인식을 돌려준다
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void 동시에_온_같은_요청_식별_값은_먼저_기록된_사진_인식을_돌려준다(CapturedOutput output) {
+        given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
+        UUID clientUuid = UUID.randomUUID();
+        AtomicReference<MealPhotoRecognition> winner = new AtomicReference<>();
+        // 이 요청이 조회한 뒤 기록하기 전에 다른 요청이 같은 값을 먼저 기록한 상황이다
+        willAnswer(
+                        invocation -> {
+                            winner.set(
+                                    recognitionRepository.save(
+                                            MealPhotoRecognition.failed(
+                                                            MEMBER,
+                                                            MealPhoto.of(PhotoFixtures.png()),
+                                                            RecognitionFailure.ERROR)
+                                                    .requestedAs(clientUuid)));
+                            throw new DataIntegrityViolationException(
+                                    "uk_meal_photo_recognition_client_uuid");
+                        })
+                .given(writer)
+                .record(anyLong(), any(), any(), any());
+        ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
+
+        PhotoRecognitionResult result = service.recognize(MEMBER, clientUuid, PhotoFixtures.jpeg());
+
+        assertThat(result.created()).isFalse();
+        assertThat(result.recognition().getId()).isEqualTo(winner.get().getId());
         then(storage).should().store(key.capture(), any(), any());
         assertThat(output).contains("key=" + key.getValue());
     }
@@ -506,7 +579,7 @@ class MealPhotoRecognitionServiceTest {
     }
 
     private RecognitionCandidate firstCandidate() {
-        return service.recognize(MEMBER, PhotoFixtures.jpeg())
+        return service.recognize(MEMBER, null, PhotoFixtures.jpeg())
                 .recognition()
                 .getCandidates()
                 .getFirst();

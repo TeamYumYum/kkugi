@@ -8,6 +8,7 @@ import okio.Buffer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -19,6 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.math.BigDecimal
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -36,6 +38,20 @@ class DefaultMealPhotoRepositoryTest {
             assertArrayEquals("원본 바이트를 그대로 보낸다", png, photo.bytes)
             assertEquals(1600, photo.preview.width)
             assertEquals(1200, photo.preview.height)
+        }
+
+    // S15P31E101-719 T9. 사진을 읽을 때마다 새 요청 식별 값을 정한다. 다시 찍거나 다시 고르면 다른 값이다
+    @Test
+    fun eachLoadedPhotoGetsItsOwnClientUuid() =
+        runTest {
+            val repository = repository()
+            val uri = fileUri(encodedPng(32, 32))
+
+            val first = repository.load(uri)
+            val again = repository.load(uri)
+
+            assertEquals(first.clientUuid, UUID.fromString(first.clientUuid).toString())
+            assertNotEquals(first.clientUuid, again.clientUuid)
         }
 
     @Test
@@ -77,6 +93,10 @@ class DefaultMealPhotoRepositoryTest {
             assertTrue(disposition, disposition.contains("filename=\"meal.png\""))
             assertEquals("image/png", part.body.contentType().toString())
             assertArrayEquals(photo.bytes, Buffer().also(part.body::writeTo).readByteArray())
+            // S15P31E101-719 T9. 사진을 읽을 때 정한 요청 식별 값을 clientUuid 파트로 함께 보낸다
+            val clientUuid = service.clientUuids.single()
+            assertEquals(photo.clientUuid, Buffer().also(clientUuid::writeTo).readUtf8())
+            assertEquals("text/plain; charset=utf-8", clientUuid.contentType().toString())
 
             assertTrue(result.recognized)
             assertEquals(42L, result.recognitionId)
