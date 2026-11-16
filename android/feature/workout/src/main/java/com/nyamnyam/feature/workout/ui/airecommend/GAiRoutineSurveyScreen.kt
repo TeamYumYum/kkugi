@@ -254,6 +254,8 @@ private fun TimesChips(
                 Modifier.weight(1f),
                 height = 32.dp,
                 horizontalPadding = 0.dp,
+                check = true,
+                checkSize = 10.dp,
             )
         }
     }
