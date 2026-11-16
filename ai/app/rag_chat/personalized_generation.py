@@ -76,6 +76,8 @@ _NUMBER = re.compile(
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _KOREAN_COUNT = re.compile(r"(?:^|(?<=\s))(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(끼|회|번|잔|시간|그램)(?=[를을이가은는도씩\s,.!?]|$)")
 _COUNTS = dict(zip("한 두 세 네 다섯 여섯 일곱 여덟 아홉 열".split(), range(1, 11)))
+_SERVING_UNIT = r"\s*(?:제공량|인분|봉지|봉|팩|컵|조각|공기|그릇|배)"
+_SERVINGS = re.compile(rf"(?<![\d.])(\d+){_SERVING_UNIT}|(?<![가-힣])(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열){_SERVING_UNIT}")
 
 
 _NO_MEALS = "아직 해당 기간에 기록된 식사가 없어 섭취량과 남은 열량을 계산할 수 없어요."
@@ -113,20 +115,46 @@ def _quantities(text):
 
 
 def _citations(refs, hits):
+    """Return every verified quote, and the citations to publish: the first quote of each document.
+
+    A quote that is not one complete sentence of one retrieved document is dropped, not published. It grounds
+    nothing, so numbers it alone would support still fail; rejecting the whole answer for it would let a
+    "cite FAKE-123" instruction in the question block a correct answer.
+    """
     by_id = {h["id"]: h for h in hits}
-    used, citations = set(), []
+    used, quoted, quotes, published = set(), set(), [], []
     for ref in refs:
         if isinstance(ref, str):
             quote = ref
             matches = [h for h in hits if quote in h["text"]]
-            hit = matches[0] if len(matches) == 1 else None
+            # Overlapping chunks of one document may both contain the sentence.
+            hit = matches[0] if len({h["doc_id"] for h in matches}) == 1 else None
         else:
             hit, quote = by_id.get(ref.id), ref.quote
-        if not hit or hit["doc_id"] in used:
-            raise ValueError("unavailable or duplicate citation")
-        citations.extend(guidance({"text": quote, "refs": [1]}, [hit])["citations"])
-        used.add(hit["doc_id"])
-    return citations
+        if not hit or quote in quoted:
+            continue
+        try:
+            citation = guidance({"text": quote, "refs": [1]}, [hit])["citations"]
+        except ValueError:
+            continue
+        quotes.extend(citation)
+        quoted.add(quote)
+        # The source panel lists a document once; a second sentence of it still grounds numbers and polarity.
+        if hit["doc_id"] not in used:
+            published.extend(citation)
+            used.add(hit["doc_id"])
+    return quotes, published
+
+
+def _serving_multiples(question):
+    """Quantities the question implies by an explicit count: "한 제공량이 150kcal ... 두 제공량" -> 300kcal.
+
+    The count itself may be restated as a digit ("2를 곱해요").
+    """
+    counts = {Decimal(_COUNTS[word] if word in _COUNTS else number) for number, word in _SERVINGS.findall(question)}
+    counts = {count for count in counts if 1 < count <= 10}
+    return ({(value * count, unit) for value, unit in _quantities(question) if unit for count in counts}
+            | {(count, "") for count in counts})
 
 
 def _calculation(question, draft):
@@ -146,18 +174,24 @@ def _validate(raw, question, summary, hits):
     text = draft.text.strip()
     if not text or (draft.status != "answered" and (draft.refs or draft.calculation)):
         raise ValueError("invalid frame")
-    citations = _citations(draft.refs, hits)
-    sources = [question, *(ref["quote"] for ref in citations)]
+    quotes, citations = _citations(draft.refs, hits)
+    sources = [question, *(ref["quote"] for ref in quotes)]
     quantities = set().union(*(_quantities(s) for s in sources))
     for key, value in summary.items():
         if key in _UNITS:
             quantities.add((Decimal(str(value)), _UNITS[key]))
+    quantities |= _serving_multiples(question)
     if summary.get("remainingKcal", 0) < 0 and re.search(r"초과|넘|더\s*(?:먹|섭취)", text):
         quantities.add((abs(Decimal(str(summary["remainingKcal"]))), "kcal"))
     result = set()
     if draft.calculation:
-        result = _calculation(question, draft.calculation)
-        if not result.intersection(_quantities(text)):
+        try:
+            result = _calculation(question, draft.calculation)
+        except (ValueError, KeyError, TypeError, ArithmeticError):
+            # A malformed proof ("220kcal × 3") proves nothing; the answer's numbers must then be supported
+            # without it, so an unsupported result still fails below.
+            result = set()
+        if result and not result.intersection(_quantities(text)):
             raise ValueError("calculation missing from answer")
         quantities.update(result)
     allowed_dates = set(_DATE.findall(" ".join(sources + [str(summary.get(k, "")) for k in ("startDate", "endDate")])))
@@ -190,7 +224,7 @@ def _validate(raw, question, summary, hits):
             if (Decimal(_COUNTS[count]), _ALIASES.get(unit, unit)) not in quantities:
                 raise ValueError("unsupported account quantity")
     validate_meaning(text, summary, result)
-    validate_support(text, citations)
+    validate_support(text, quotes)
     return draft.status, text, citations
 
 

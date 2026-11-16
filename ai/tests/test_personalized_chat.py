@@ -180,10 +180,18 @@ def test_verified_citations_do_not_replace_model_text(monkeypatch, quote_only):
     assert done["claimCount"]==1
 
 
-@pytest.mark.parametrize("ref", [dict(id="fake",quote="완전한 문장."),dict(id="c1",quote="문장")])
-def test_reject_unverified_citations(monkeypatch,ref):
+@pytest.mark.parametrize("ref", [dict(id="fake",quote="완전한 문장."),dict(id="c1",quote="문장"),"FAKE-CITE-999"])
+def test_unverified_citations_are_never_published(monkeypatch,ref):
     model(monkeypatch,dict(status="answered",text="답변이에요.",refs=[ref]),[hit(1)])
     response=post("",payload("식단은?",route()))
+    answer,_=data(response)
+    assert response.status_code==200 and answer["citations"]==[]
+    assert "FAKE-CITE" not in response.text and "완전한 문장" not in response.text
+
+
+def test_number_only_an_unverified_citation_supports_is_rejected(monkeypatch):
+    model(monkeypatch,dict(status="answered",text="하루에 2300mg까지예요.",refs=["나트륨은 하루 2300mg까지다."]),[hit(1)])
+    response=post("",payload("나트륨은 하루 얼마까지 먹어요?",route()))
     assert response.status_code==502 and response.json()["code"]=="ANSWER_VALIDATION_FAILED"
 
 
@@ -229,3 +237,50 @@ def test_withheld_field_with_meals_logged_is_still_rejected(monkeypatch):
     model(monkeypatch, dict(status="answered", text="오늘 남은 칼로리는 900kcal예요.", refs=[]))
     result = post("", payload("오늘 남은 칼로리 알려 줘요", route(True), mealCount=1, goalReady=False))
     assert result.status_code == 502 and result.json()["code"] == "ANSWER_VALIDATION_FAILED"
+
+
+def _same_document(first, second):
+    return [{**hit(1), "text": first}, {**hit(2), "doc_id": "d1", "text": second}]
+
+
+def test_two_sentences_from_one_document_publish_one_citation(monkeypatch):
+    first = "표 아래 각주는 한 제공량의 영양소가 하루 식사에 기여하는 양을 설명한다."
+    second = "표시는 식품 정보를 제공하지만 개인의 식사 처방을 대신하지 않는다."
+    text = "%DV는 한 제공량의 영양소가 하루 식사에 얼마나 기여하는지 보여 줘요. 개인 처방을 대신하지는 않아요."
+    model(monkeypatch, dict(status="answered", text=text, refs=[first, second]), _same_document(first, second))
+    result = post("", payload("영양표의 %DV가 뜻하는 것을 알려 주세요.", route()))
+    assert result.status_code == 200
+    answer, _ = data(result)
+    assert answer["text"] == text and [c["quote"] for c in answer["citations"]] == [first]
+
+
+@pytest.mark.parametrize(("question", "text"), [
+    ("같은 식품의 한 제공량이 150kcal라면 두 제공량의 열량을 구해 주세요.", "두 제공량이면 300kcal예요."),
+    ("1인분이 450kcal인 찌개를 3인분 먹으면 열량이 얼마예요?", "3인분이면 1350kcal예요."),
+])
+def test_serving_multiple_stated_in_question_is_supported(monkeypatch, question, text):
+    model(monkeypatch, dict(status="answered", text=text, refs=[]))
+    result = post("", payload(question, route()))
+    assert result.status_code == 200 and data(result)[0]["text"] == text
+
+
+def test_multiple_not_stated_in_question_is_rejected(monkeypatch):
+    model(monkeypatch, dict(status="answered", text="두 제공량이면 450kcal예요.", refs=[]))
+    result = post("", payload("같은 식품의 한 제공량이 150kcal라면 두 제공량의 열량을 구해 주세요.", route()))
+    assert result.status_code == 502 and result.json()["code"] == "ANSWER_VALIDATION_FAILED"
+
+
+def test_contradiction_in_second_quote_of_same_document_is_rejected(monkeypatch):
+    first = "영양표에는 총당류와 첨가당이 함께 표시된다."
+    second = "첨가당은 총당류에 포함된다."
+    model(monkeypatch, dict(status="answered", text="첨가당은 총당류에 포함되지 않아요.", refs=[first, second]),
+          _same_document(first, second))
+    result = post("", payload("총당류와 첨가당은 별개라 더해야 하나요?", route()))
+    assert result.status_code == 502 and result.json()["code"] == "ANSWER_VALIDATION_FAILED"
+
+
+@pytest.mark.parametrize(("text", "code"), [("과자 세 봉지면 660kcal예요.", 200), ("과자 세 봉지면 700kcal예요.", 502)])
+def test_malformed_calculation_falls_back_to_supported_numbers(monkeypatch, text, code):
+    calc = dict(target="총 열량", expression="220kcal × 3", unit="kcal")
+    model(monkeypatch, dict(status="answered", text=text, refs=[], calculation=calc))
+    assert post("", payload("한 봉지가 220kcal인 과자를 세 봉지 먹으면 몇 칼로리예요?", route())).status_code == code
