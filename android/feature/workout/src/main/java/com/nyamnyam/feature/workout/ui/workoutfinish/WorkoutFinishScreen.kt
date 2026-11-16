@@ -58,6 +58,7 @@ import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.gNum
 import com.nyamnyam.feature.workout.R
+import com.nyamnyam.feature.workout.data.SEOUL
 import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import com.nyamnyam.feature.workout.ui.recordlist.RecordChipGray
 import com.nyamnyam.feature.workout.ui.recordlist.RecordFaint
@@ -172,7 +173,7 @@ fun WorkoutFinishScreen(
  */
 internal fun checkedAtText(
     checkedAt: Instant,
-    zone: ZoneId = ZoneId.systemDefault(),
+    zone: ZoneId = SEOUL,
     today: LocalDate = LocalDate.now(zone),
 ): String {
     val local = checkedAt.atZone(zone)

@@ -73,6 +73,7 @@ import com.nyamnyam.designsystem.g.gNum
 import com.nyamnyam.designsystem.g.gWordWrap
 import com.nyamnyam.designsystem.g.rememberGToastState
 import com.nyamnyam.feature.workout.R
+import com.nyamnyam.feature.workout.data.SEOUL
 import com.nyamnyam.feature.workout.data.model.DURATION_RANGE
 import com.nyamnyam.feature.workout.data.model.REPS_RANGE
 import com.nyamnyam.feature.workout.data.model.RecordType
@@ -92,7 +93,6 @@ import kotlinx.coroutines.delay
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -451,7 +451,7 @@ private fun ExerciseHeader(
     val orders = session.performedExercises.map { it.sortOrder }
     val index = orders.indexOf(exercise.sortOrder) + 1
     val scheduled =
-        session.source?.scheduledDate?.takeIf { it != session.startedAt.atZone(ZoneId.systemDefault()).toLocalDate() }
+        session.source?.scheduledDate?.takeIf { it != session.startedAt.atZone(SEOUL).toLocalDate() }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             GText(

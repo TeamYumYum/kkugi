@@ -39,6 +39,7 @@ import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.gNum
 import com.nyamnyam.feature.workout.R
+import com.nyamnyam.feature.workout.data.SEOUL
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.SessionPosition
@@ -50,7 +51,6 @@ import com.nyamnyam.feature.workout.data.model.completedCount
 import com.nyamnyam.feature.workout.ui.workouthome.WorkoutLength
 import com.nyamnyam.feature.workout.ui.workouthome.workoutLength
 import java.time.Duration
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -88,7 +88,7 @@ internal fun FinishReviewContent(
                 GText(
                     stringResource(
                         R.string.session_review_started,
-                        DATE_TIME_FORMAT.format(session.startedAt.atZone(ZoneId.systemDefault())),
+                        DATE_TIME_FORMAT.format(session.startedAt.atZone(SEOUL)),
                     ),
                     style = GTheme.typography.lbl,
                     color = colors.muted,

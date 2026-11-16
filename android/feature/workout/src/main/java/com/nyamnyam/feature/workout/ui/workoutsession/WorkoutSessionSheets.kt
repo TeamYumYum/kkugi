@@ -31,6 +31,7 @@ import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.GWheelPicker
 import com.nyamnyam.feature.workout.R
+import com.nyamnyam.feature.workout.data.SEOUL
 import com.nyamnyam.feature.workout.data.model.SessionExercise
 import com.nyamnyam.feature.workout.data.model.WorkoutSession
 import com.nyamnyam.feature.workout.data.model.endTimeRange
@@ -190,7 +191,7 @@ internal fun EndTimeSheet(
     onSelect: (Instant) -> Unit,
     onFinish: () -> Unit,
 ) {
-    val zone = ZoneId.systemDefault()
+    val zone = SEOUL
     val range = session.endTimeRange(sheet.openedAt)
     val lastCompleted = session.lastCompletedAt()
     val afterLastSet = lastCompleted != null && lastCompleted >= session.startedAt
@@ -384,6 +385,6 @@ private val SheetTitle
     @Composable get() = GTheme.typography.body.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold)
 
 /** 예: 오후 10:42 */
-internal fun timeText(instant: Instant): String = TIME_FORMAT.format(instant.atZone(ZoneId.systemDefault()))
+internal fun timeText(instant: Instant): String = TIME_FORMAT.format(instant.atZone(SEOUL))
 
 private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("a h:mm", Locale.KOREAN)
