@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nyamnyam.designsystem.g.GConfirmDialog
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchScreen
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchViewModel
@@ -147,6 +148,7 @@ fun SearchMealEntryRoute(
 /**
  * 사진 없는 기록의 검색 화면(M5)과 확인 화면(M3 배치).
  * 음식 시트의 `다른 음식 검색`으로 M5에 갔다가 뒤로 돌아오면 같은 시트가 친 그램째 다시 열린다. M5에서 음식을 고르면 행을 바꾸고 시트 없이 돌아온다.
+ * 응답을 받지 못한 저장이 있으면 뒤로 가기에서 이미 저장됐을 수 있다고 물은 뒤 떠난다(S15P31E101-729).
  *
  * @param foodSearchViewModel 이 화면 전용 검색 ViewModel. 같은 목적지에서 기록 ViewModel과 따로 만든다
  */
@@ -207,6 +209,21 @@ private fun MealEntryContent(
         }
         val requestBack = { if (viewModel.onBackRequested()) onBack() }
         BackHandler(onBack = requestBack)
+        if (uiState.isLeaveConfirming) {
+            // 덮개와 뒤로 가기도 `나가기`와 같다. 회원이 이미 떠나려고 뒤로 가기를 눌렀기 때문이다
+            val leave = {
+                viewModel.onLeaveDismissed()
+                onBack()
+            }
+            GConfirmDialog(
+                title = "저장됐는지 확인하지 못했어요",
+                message = "이미 저장됐을 수 있어요. 나가면 식사 목록에서 확인해 주세요.",
+                confirmLabel = "다시 저장",
+                onConfirm = viewModel::onLeaveRetried,
+                dismissLabel = "나가기",
+                onDismiss = leave,
+            )
+        }
         confirmState.Keep {
             MealConfirmScreen(
                 label = label,

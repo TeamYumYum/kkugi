@@ -333,6 +333,102 @@ class MealEntryViewModelTest {
             assertNull(viewModel.uiState.value.targetKcal)
         }
 
+    // S15P31E101-729 T1. 서버가 저장한 뒤 응답이 끊기면, 실패를 보고 바로 떠나지 못하고 이미 저장됐을 수 있다는 물음을 받는다
+    @Test
+    fun replyLostSaveAsksBeforeLeaving() =
+        mainTest {
+            val repository = ReplyLostSaveRepository(lostReplies = 1)
+            val viewModel = MealEntryViewModel(repository)
+            viewModel.setInitialFood(gimbap, 250)
+
+            viewModel.save()
+            advanceUntilIdle()
+
+            assertEquals("인터넷 연결을 확인한 뒤 다시 시도해 주세요.", viewModel.uiState.value.saveError)
+            assertEquals("서버에는 식사가 남아 있다", 1, repository.meals.size)
+            assertFalse("바로 떠나지 않는다", viewModel.onBackRequested())
+            assertTrue(viewModel.uiState.value.isLeaveConfirming)
+
+            viewModel.onLeaveDismissed()
+            assertFalse(viewModel.uiState.value.isLeaveConfirming)
+        }
+
+    // S15P31E101-729 T2. 물음의 `다시 저장`은 같은 UUID·revision으로 보내 이미 저장된 식사를 돌려받는다. 식사가 둘이 되지 않는다
+    @Test
+    fun retryFromLeaveDialogConfirmsSameMeal() =
+        mainTest {
+            val repository = ReplyLostSaveRepository(lostReplies = 1)
+            val viewModel = MealEntryViewModel(repository)
+            viewModel.setInitialFood(gimbap, 250)
+            viewModel.save()
+            advanceUntilIdle()
+            viewModel.onBackRequested()
+
+            viewModel.onLeaveRetried()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertFalse(state.isLeaveConfirming)
+            assertNotNull(state.savedMeal)
+            val (first, retry) = repository.inputs
+            assertEquals(first.clientUuid to first.clientRevision, retry.clientUuid to retry.clientRevision)
+            assertEquals(1, repository.meals.size)
+        }
+
+    // S15P31E101-729 T3. 응답이 끊긴 뒤 서버가 다른 오류로 답해도 앞선 요청은 저장됐을 수 있으므로 여전히 묻는다
+    @Test
+    fun serverAnswerAfterReplyLostStillAsks() =
+        mainTest {
+            val repository = ReplyLostSaveRepository(lostReplies = 1, rejections = 1)
+            val viewModel = MealEntryViewModel(repository)
+            viewModel.setInitialFood(gimbap, 250)
+            viewModel.save()
+            advanceUntilIdle()
+            viewModel.save()
+            advanceUntilIdle()
+
+            assertEquals("식사를 저장하지 못했어요. 입력을 확인하고 다시 시도해 주세요.", viewModel.uiState.value.saveError)
+            assertFalse(viewModel.onBackRequested())
+            assertTrue(viewModel.uiState.value.isLeaveConfirming)
+        }
+
+    // S15P31E101-729 T4. 서버가 저장을 거절했다고 답했으면 저장된 것이 없으므로 묻지 않고 떠난다
+    @Test
+    fun serverRejectedSaveLeavesRightAway() =
+        mainTest {
+            val repository = ReplyLostSaveRepository(lostReplies = 0, rejections = 1)
+            val viewModel = MealEntryViewModel(repository)
+            viewModel.setInitialFood(gimbap, 250)
+            viewModel.save()
+            advanceUntilIdle()
+
+            assertTrue(viewModel.onBackRequested())
+            assertFalse(viewModel.uiState.value.isLeaveConfirming)
+            assertTrue(repository.meals.isEmpty())
+        }
+
+    // S15P31E101-729 T6. 검색으로 시작해 저장 응답이 끊긴 뒤 음식을 모두 지우고 검색을 닫아도, 묻지 않고 떠나지 않는다
+    @Test
+    fun searchCloseAfterReplyLostDoesNotLeave() =
+        mainTest {
+            val viewModel = MealEntryViewModel(ReplyLostSaveRepository(lostReplies = 1))
+            viewModel.startWithSearch()
+            viewModel.onFoodAdded(soup)
+            viewModel.save()
+            advanceUntilIdle()
+            viewModel.onFoodRemoved(
+                viewModel.uiState.value.foods
+                    .single()
+                    .key,
+            )
+            viewModel.onSearchOpened()
+
+            assertFalse(viewModel.leavesOnSearchClose())
+            viewModel.onSearchClosed()
+            assertFalse(viewModel.onBackRequested())
+            assertTrue(viewModel.uiState.value.isLeaveConfirming)
+        }
+
     private class FakeSaveRepository(
         private val failFirst: Boolean = false,
     ) : MealSaveRepository {
