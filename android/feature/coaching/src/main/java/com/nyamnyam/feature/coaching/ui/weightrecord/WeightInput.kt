@@ -8,6 +8,7 @@ enum class WeightError {
     REQUIRED,
     INVALID_FORMAT,
     OUT_OF_RANGE,
+    TOO_MANY_DECIMALS,
 }
 
 /** 직접 입력한 글자를 확인한 결과. */
@@ -22,7 +23,7 @@ sealed interface WeightParse {
 }
 
 /**
- * 체중 값 규칙(Q-COACH-15, 모델 문서 1.2). 범위는 입력값 그대로 비교하고(19.995 -> 거절), 반올림은 서버가 한다.
+ * 체중 직접 입력은 소수 첫째 자리까지만 받는다. 범위는 입력값 그대로 먼저 비교한다(19.995 -> 범위 오류).
  * 조절기는 0.1kg씩 움직이고 20~300 밖으로 나가지 않는다.
  */
 internal object WeightInput {
@@ -30,7 +31,7 @@ internal object WeightInput {
     val MAX: BigDecimal = BigDecimal("300")
     val STEP: BigDecimal = BigDecimal("0.1")
 
-    /** 직접 입력의 최대 글자 수. `250.555`처럼 정수 세 자리와 소수 셋째 자리까지 받는다(온보딩 몸무게와 같다) */
+    /** 정밀도와 범위 오류를 안내할 수 있도록 소수 셋째 자리까지 입력에 남긴다. */
     private const val MAX_CHARS = 7
 
     /** 숫자와 첫 번째 소수점만 남긴다. 글자를 거르기만 하고, 규칙 확인은 확정할 때 한다. */
@@ -53,6 +54,7 @@ internal object WeightInput {
         if (text.isBlank()) return WeightParse.Error(WeightError.REQUIRED)
         val value = text.toBigDecimalOrNull() ?: return WeightParse.Error(WeightError.INVALID_FORMAT)
         if (value < MIN || value > MAX) return WeightParse.Error(WeightError.OUT_OF_RANGE)
+        if (value.scale() > 1) return WeightParse.Error(WeightError.TOO_MANY_DECIMALS)
         return WeightParse.Valid(value)
     }
 

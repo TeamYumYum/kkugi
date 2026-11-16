@@ -21,8 +21,18 @@ class WeightInputTest {
     fun acceptsRangeEdges() {
         assertEquals(WeightParse.Valid(BigDecimal("20")), WeightInput.parse("20"))
         assertEquals(WeightParse.Valid(BigDecimal("300")), WeightInput.parse("300"))
-        // 소수 셋째 자리는 그대로 통과한다. 반올림은 서버가 한다
-        assertEquals(WeightParse.Valid(BigDecimal("65.555")), WeightInput.parse("65.555"))
+        assertEquals(WeightParse.Valid(BigDecimal("65.5")), WeightInput.parse("65.5"))
+        assertEquals(WeightParse.Error(WeightError.TOO_MANY_DECIMALS), WeightInput.parse("65.555"))
+    }
+
+    @Test
+    fun rejectsMoreThanOneDecimalWithoutRounding() {
+        listOf("70.55", "70.50", "20.00", "299.99").forEach {
+            assertEquals(WeightParse.Error(WeightError.TOO_MANY_DECIMALS), WeightInput.parse(it))
+        }
+        assertEquals(WeightParse.Valid(BigDecimal("70.5")), WeightInput.parse("70.5"))
+        assertEquals(WeightParse.Valid(BigDecimal("300.0")), WeightInput.parse("300.0"))
+        assertEquals("체중은 소수 첫째 자리까지 입력해 주세요", WeightRecordTexts.inputError(WeightError.TOO_MANY_DECIMALS))
     }
 
     @Test
