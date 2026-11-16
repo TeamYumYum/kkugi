@@ -1,4 +1,6 @@
 """Local topic selection and document-level retrieval for the v2 chat."""
+import json
+from pathlib import Path
 from functools import lru_cache
 import re
 
@@ -34,10 +36,16 @@ _OTHER_PERIOD = re.compile(
 )
 _OWNER = re.compile(r"(?:^|\s)(?:내(?:가|것|꺼|\s)|제(?:가|\s)|저의|나의)")
 _OTHER_OWNER = re.compile(r"다른\s*(?:사람|회원|사용자)|(?:친구|동료|남편|아내|아이|가족)(?:의|\s*(?:식단|운동|식사|기록))")
-_RECORD = re.compile(r"기록|리포트|조회|입력해\s*둔|먹은|먹었|섭취한|섭취했|운동한|운동했|완료한|인정된|횟수|몇\s*(?:회|번)(?:였|이었|했|인가)|달성했|채웠|했[어나지]")
+_RECORD = re.compile(r"기록|리포트|조회|입력해\s*둔|먹은|먹었|섭취한|섭취했|운동한|운동했|완료한|인정된|횟수|몇\s*(?:회|번)(?:였|이었|했|인가)|달성했|채웠|(?:운동|훈련|섭취)\s*했[어나지]")
 _REMAINING = re.compile(r"(?:얼마나|얼마|얼만큼)\s*더\s*먹|남(?:은|았|아|는)\s*(?:열량|칼로리)|(?:칼로리|열량|목표).{0,15}(?:남|더\s*먹|채우|채울|채웠|부족)")
 _GENERAL = re.compile(r"방법|사용법|하는\s*법|기록법|차이|성분|종류|역할|뜻|뭔지|무엇|이란|유래|효능|효과|권장|일반적|중요|추천|영양표|라벨|포장지|제공량|(?:해야|하면)\s*(?:해|좋)|해도\s*(?:돼|되)")
-_AMBIGUOUS = re.compile(r"얼마나\s*남|목표.{0,5}(?:달성|채웠)|(?:그건|그것|이거|그거|어때)")
+_ADVICE = re.compile(
+    r"추천|골라|고를|조합|조절|대신|대체|어떻게.{0,12}(?:먹|챙|쉬|하)|"
+    r"먹으면.{0,8}좋|먹어야|먹을까|먹어도|굶어야|쉬어도|덜\s*부담|"
+    r"(?:뭐|무엇).{0,8}먹|(?:어떤|어느).{0,6}(?:메뉴|음식)|(?:하는|먹는)\s*게.{0,4}좋"
+)
+_LOOKUP = re.compile(r"기록|리포트|조회|목표까지|목표.{0,8}(?:채우|채울)|남은\s*(?:열량|칼로리)|얼마나\s*더\s*먹")
+_AMBIGUOUS = re.compile(r"얼마나\s*남|목표.{0,5}(?:달성|채웠)|(?:그건|그것|이거|그거)|^\s*어때")
 _MEASURED = re.compile(r"\d(?:[.,]\d+)?\s*(?:kcal|mg|kg|g|mL|L|그램|칼로리)", re.I)
 _FOLLOW = re.compile(r"(?:(?:그럼|그러면|그렇다면|그건|그거|이번엔|혹시|또|그때)\s*)?(?:의?\s*(?:에는|에도|에|은|는|도|건|기록은|어때|어땠어|어땠나요|알려줘|보여줘|요))*[.!?？~\s]*")
 _EXCLUDE = re.compile(r"제외|빼고|빼줘|빼\s*주|말고|없이|빼서|말아|지\s*[말마]|안\s*(?:보|봐)|싶지\s*않|필요\s*없|아니라")
@@ -109,7 +117,9 @@ def _topics(text, intent, period, remainder):
     remaining = bool(_REMAINING.search(text))
     has_record = bool(_RECORD.search(text))
     requests_records = bool(has_record or remaining)
-    if _OTHER_OWNER.search(text) or _GENERAL.search(text):
+    explicit_lookup = _OWNER.search(text) and re.search(r"기록한|저장한|기록해\s*둔|저장해\s*둔", text)
+    requests_records = requests_records or bool(explicit_lookup)
+    if _OTHER_OWNER.search(text) or (_GENERAL.search(text) and not explicit_lookup):
         return False, False, False
     if len(_MEASURED.findall(text)) >= 2 and not re.search(r"기록|조회", text):
         return False, False, False
@@ -149,7 +159,12 @@ def classify_route(question, previous_question=None, *, mock=False):
         return _topics(text, intent, period, remainder)
 
     period, remainder, unsupported = _period(question)
-    if unsupported:
+    # Meal names and dates can describe the situation for advice. Only ask
+    # for a supported reporting period when the user actually wants a lookup.
+    self_contained = _ADVICE.search(question) and not _LOOKUP.search(question)
+    if self_contained and (_MEASURED.search(question) or not _REMAINING.search(question)):
+        diet = workout = clarify = False
+    elif unsupported:
         diet = workout = False
         clarify = not bool(_GENERAL.search(question) or _OTHER_OWNER.search(question))
     elif _FOLLOW.fullmatch(remainder) and previous_question:
@@ -166,6 +181,14 @@ def classify_route(question, previous_question=None, *, mock=False):
     return dict(diet=diet, workout=workout, period=period or "today", clarify=clarify)
 
 
+@lru_cache(maxsize=1)
+def _supplemental_documents():
+    documents = json.loads(Path(__file__).with_name("supplemental_documents.json").read_bytes())
+    # Same pinned E5 revision and passage prefix as the service index.
+    vectors = np.asarray([doc.pop("vector") for doc in documents], dtype=np.float32)
+    return documents, vectors
+
+
 def ranked_documents(question):
     checkpoint()
     index = get_embedding_index()
@@ -174,9 +197,14 @@ def ranked_documents(question):
     checkpoint()
     scores = index.vectors @ vector
     checkpoint()
+    documents, vectors = _supplemental_documents()
+    scores = np.concatenate((scores, vectors @ vector))
     seen = set()
     for position in np.argsort(-scores, kind="stable"):
         checkpoint()
+        if position >= len(index.chunks):
+            yield float(scores[position]), documents[position - len(index.chunks)]
+            continue
         chunk = index.chunks[position]
         doc = chunk["doc_id"]
         if doc not in seen:
