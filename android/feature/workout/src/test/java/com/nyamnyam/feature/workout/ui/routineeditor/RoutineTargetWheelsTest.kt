@@ -45,4 +45,13 @@ class RoutineTargetWheelsTest {
         assertEquals((0..55 step 5).toList(), secondWheelValues(30))
         assertEquals(true, 33 in secondWheelValues(33))
     }
+
+    /** 무게 직접 입력은 숫자와 소수점 하나, 정수 네 자리와 소수 둘째 자리까지만 들어간다(S15P31E101-742) */
+    @Test
+    fun weightTypedInputKeepsDigitsAndTwoDecimals() {
+        assertEquals("62.5", weightTypedInput("6a2.5"))
+        assertEquals("62.55", weightTypedInput("62.5.55"))
+        assertEquals("1000", weightTypedInput("10000"))
+        assertEquals("", weightTypedInput("-"))
+    }
 }

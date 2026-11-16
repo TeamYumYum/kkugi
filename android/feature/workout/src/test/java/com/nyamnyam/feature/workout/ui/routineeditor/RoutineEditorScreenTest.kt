@@ -273,6 +273,19 @@ class RoutineEditorScreenTest {
         assertEquals(listOf("테스트"), changes)
     }
 
+    /** 50자를 넘는 글자는 들어가지 않고, 막힌 순간 이유를 보인다. 글자 수는 칸 끝에 보인다(S15P31E101-742) */
+    @Test
+    fun longNameIsCappedAndExplained() {
+        val changes = mutableListOf<String>()
+        setEditor(state(routineId = 5), onNameChanged = { changes += it })
+
+        composeRule.onNodeWithText("상체 A").performTextReplacement("가".repeat(51))
+
+        assertEquals("가".repeat(50), changes.last())
+        composeRule.onNodeWithText("루틴 이름은 50자까지 쓸 수 있어요").assertExists()
+        composeRule.onNodeWithText("4/50").assertExists()
+    }
+
     private fun assertWeightUnit(
         weightType: WeightType,
         unit: String,

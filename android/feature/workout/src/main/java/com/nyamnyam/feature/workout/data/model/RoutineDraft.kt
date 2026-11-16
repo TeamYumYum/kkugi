@@ -225,7 +225,8 @@ fun RoutineExerciseDraft.applyRecord(
     return copy(targets = updated)
 }
 
-private const val NAME_MAX_CODE_POINTS = 50
+/** 루틴 이름의 최대 글자 수(코드 포인트). 이름 칸의 글자 수 표시도 쓴다(S15P31E101-742) */
+const val NAME_MAX_CODE_POINTS = 50
 internal val REST_RANGE = 0..3600
 internal val REPS_RANGE = 1..999
 internal val DURATION_RANGE = 1..86400
