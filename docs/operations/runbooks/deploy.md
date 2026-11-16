@@ -117,6 +117,7 @@ cd ~/kkugi && sh infra/deploy.sh <태그 또는 커밋>
 7. **health**. nginx 밖으로 노출되지 않은 서비스는 컨테이너 안에서 확인한다.
    스크립트는 backend와 ai를 각각 최대 200초 동안 5초마다 다시 물어 UP을 기다린다. 시간 안에 오지 않으면 그 서비스 로그 100줄을 남기고 실패한다.
    backend는 50초쯤 걸린다(S15P31E101-580 반영 뒤 첫 배포 실측 48초). 120초 이상 걸리고 배포가 성공하면 배포 결과 채널에 "배포 느림" 경고가 온다(S15P31E101-595). 시작 작업이 무거워지는 중이라는 뜻이다.
+   모든 확인이 끝나면 스크립트는 72시간 동안 쓰지 않은 Docker 빌드 캐시를 지운다(S15P31E101-698). 로그 마지막 `Total:` 줄이 지운 양이다. `deploy.sh` 없이 단계별 명령으로 빌드했으면 `docker builder prune -a -f --filter until=72h`를 돌린다.
 
    ```bash
    # backend·ai 이미지에는 curl이 없다. backend는 nginx 컨테이너에서 wget으로, ai는 자기 python으로 부른다

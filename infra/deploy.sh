@@ -197,3 +197,9 @@ CODE="$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/v1/members/m
 [ "$CODE" = "401" ] || die "/api/v1/members/me 가 401이 아니다: $CODE. 멈춘 자리(${A:-없음})가 있으면 rollback.md 절차 A0"
 echo "api 401 확인. 배포 완료: $(git rev-parse --short HEAD), 켜진 자리 $B"
 warn_slow_boot
+
+# 5단계 --build가 배포마다 쌓는 빌드 캐시 중 PRUNE_AFTER 동안 쓰지 않은 것을 지운다(S15P31E101-698. 한 달 안 지워 95GB였다).
+# 이미지·볼륨은 건드리지 않는다. 방금 빌드에 쓴 층은 남아 다음 빌드 속도는 그대로다. 실패해도 배포 결과는 바꾸지 않는다.
+# 지운 캐시 ID를 수백 줄 찍으므로 마지막 줄(Total)만 남긴다. 오류 문장(stderr)은 걸러지지 않고 그대로 로그에 남는다
+PRUNE_AFTER=72h
+{ docker builder prune -a -f --filter "until=$PRUNE_AFTER" || echo "빌드 캐시 정리 실패. 배포는 성공이다"; } | tail -n 1
