@@ -14,6 +14,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -33,9 +34,12 @@ class NutritionChatSource internal constructor(
     @Inject
     constructor(client: OkHttpClient) : this(client, NetworkConfig.baseUrl)
 
+    // Without resends, a pooled connection the server already closed fails before headers as NETWORK
+    // (S15P31E101-709). A pool that keeps no idle connections gives every question a fresh one.
     private val streamingClient =
         client
             .newBuilder()
+            .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
             .readTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
             .callTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
             .retryOnConnectionFailure(false)
