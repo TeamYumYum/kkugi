@@ -1,6 +1,8 @@
 package com.nyamnyam.feature.home.ui.home.garden
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseInQuad
+import androidx.compose.animation.core.EaseOutQuad
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.runtime.Composable
@@ -35,6 +37,7 @@ internal class GardenMotion(
     val mode = mutableStateOf(StrollMode.Walk)
     val direction = mutableIntStateOf(1)
     val reacting = mutableStateOf(false)
+    val jumping = mutableStateOf(false)
     val jump = Animatable(0f)
     var lastCheer = 0
     var dragging = false
@@ -59,8 +62,14 @@ internal class GardenMotion(
     }
 
     suspend fun hop() {
-        jump.animateTo(-JUMP_HEIGHT, tween(JUMP_UP_MS))
-        jump.animateTo(0f, tween(JUMP_DOWN_MS))
+        if (jumping.value) return
+        jumping.value = true
+        try {
+            jump.animateTo(-JUMP_HEIGHT, tween(JUMP_UP_MS, easing = EaseOutQuad))
+            jump.animateTo(0f, tween(JUMP_DOWN_MS, easing = EaseInQuad))
+        } finally {
+            jumping.value = false
+        }
     }
 
     /** 길게 누르면 하트를 안고 잠시 멈춘다. */

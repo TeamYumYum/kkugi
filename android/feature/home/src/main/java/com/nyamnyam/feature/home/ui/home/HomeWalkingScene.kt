@@ -196,7 +196,7 @@ internal fun HomeWalkingScene(
                     }
                 GardenWalker(
                     sprite = sprite,
-                    playing = moving,
+                    playing = moving && !motion.jumping.value,
                     animationsOff = animationsOff,
                     light = light,
                     filter = filter,
@@ -449,7 +449,8 @@ private fun AnimatedGardenWalker(
             },
             modifier =
                 Modifier
-                    .requiredSize(walkerWidth * sprite.widthRatio, walkerHeight)
+                    .offset(y = walkerHeight * sprite.offsetYRatio)
+                    .requiredSize(walkerWidth * sprite.widthRatio, walkerHeight * sprite.heightRatio)
                     .graphicsLayer { scaleX = if (sprite.mirrors && mirrored()) -1f else 1f }
                     .testTag("home-garden-animation"),
             update = {

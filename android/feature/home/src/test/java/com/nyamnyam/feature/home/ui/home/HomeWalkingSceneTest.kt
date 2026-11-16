@@ -212,6 +212,45 @@ class HomeWalkingSceneTest {
     }
 
     @Test
+    fun jumpDeceleratesUpAcceleratesDownAndClearsJumpingAtLanding() {
+        val cheer = mutableStateOf(0)
+        lateinit var motion: GardenMotion
+        compose.mainClock.autoAdvance = false
+        compose.setContent { motion = rememberGardenMotion(true, sleeping = false, cheer = cheer.value) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { cheer.value = 1 }
+        compose.mainClock.advanceTimeBy(112)
+        assertTrue(motion.jumping.value)
+        // 상승 전반에 높이 절반을 넘는다. 하강 전반에는 아직 높이 절반보다 위에 있다.
+        assertTrue(motion.jump.value < -GardenMotion.JUMP_HEIGHT / 2)
+        compose.mainClock.advanceTimeBy(176)
+        assertTrue(motion.jump.value < -GardenMotion.JUMP_HEIGHT / 2)
+        compose.mainClock.advanceTimeBy(300)
+        assertEquals(0f, motion.jump.value, 0f)
+        assertFalse(motion.jumping.value)
+    }
+
+    @Test
+    fun walkingAnimationStopsDuringJumpAndResumesAfterLanding() {
+        val walk = FakeWalk()
+        val cheer = mutableStateOf(0)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            CompositionLocalProvider(LocalGardenSpriteDecoder provides { _, _ -> walk }) {
+                HomeWalkingScene(true, false, cheer.value, Modifier.size(360.dp, 420.dp), clock = NOON)
+            }
+        }
+        pumpUntil { walk.playing }
+        compose.runOnIdle { cheer.value = 1 }
+        compose.mainClock.advanceTimeBy(112)
+        compose.waitForIdle()
+        assertFalse(walk.playing)
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        assertTrue(walk.playing)
+    }
+
+    @Test
     fun cheerJumpsOnce() {
         val cheer = mutableStateOf(0)
         val moving = mutableStateOf(true)

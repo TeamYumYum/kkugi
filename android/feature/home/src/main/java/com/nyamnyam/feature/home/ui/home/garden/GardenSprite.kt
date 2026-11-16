@@ -11,19 +11,26 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.nyamnyam.feature.home.R
 
 /**
- * 꾸기 움직임 그림. 모두 걷기 그림과 같은 배율로 맞춰 발이 아래쪽 같은 줄에 온다.
+ * 꾸기 움직임 그림. 걷기 그림의 머리 폭과 발 기준선에 맞춘다.
  *
- * @param widthRatio 걷기 그림(247x270) 대비 폭. 하트 그림은 날개가 넓어 더 넓게 그린다
+ * @param widthRatio 걷기 그림(247x270) 대비 그리기 폭
+ * @param heightRatio 걷기 그림 대비 그리기 높이
+ * @param offsetYRatio 걷기 그림 높이 대비 아래로 옮길 거리. 발 기준선을 맞춘다
  * @param mirrors 왼쪽으로 걸을 때 좌우를 뒤집을지
  */
 internal enum class GardenSprite(
     @param:RawRes val res: Int,
     val widthRatio: Float,
     val mirrors: Boolean,
+    val heightRatio: Float = 1f,
+    val offsetYRatio: Float = 0f,
 ) {
     Walk(R.raw.kkugi_garden_walk_loop, 1f, true),
     Idle(R.raw.kkugi_garden_idle, 1f, true),
-    Heart(R.raw.kkugi_garden_heart, 284f / 247f, false),
+
+    // 첫 프레임 머리 폭: 걷기 약 145px, 하트 약 182px. 하트의 발은 y=251, 걷기는 y=266이다.
+    // 하트를 0.8배로 줄이고, 중심 배치 뒤 발 기준선 차이를 보정한다.
+    Heart(R.raw.kkugi_garden_heart, 284f / 247f * .8f, false, .8f, (266f - 135f - (251f - 135f) * .8f) / 270f),
 }
 
 /** 테스트에서는 해독 실패를 주입한다. 실제 해독은 IO 스레드에서만 실행한다. */
