@@ -15,7 +15,7 @@ internal object TargetCalorieTexts {
     const val LOAD_FAILED = "목표를 불러오지 못했어요"
     const val RETRY = "다시 시도"
     const val BASIS = "이렇게 정했어요"
-    const val NO_RECORDS_YET = "아직 기록이 쌓이지 않았어요. 기록이 쌓이면 목표를 맞춰요."
+    const val NO_RECORDS_YET = "기록이 충분히 쌓이면 기록을 바탕으로 목표를 맞춰요."
     const val GOAL_CHECK = "체중이 건강 범위의 끝에 가까워 유지 속도로 계산했어요. 건강 목표를 바꿀지 확인해 보세요."
     const val EDIT = "직접 정하기"
     const val INPUT_LABEL = "목표 칼로리"
@@ -26,8 +26,8 @@ internal object TargetCalorieTexts {
     const val RECALCULATING = "계산하는 중"
     const val RECALC_HINT = "지난 2주 기록과 지금 프로필로 바로 다시 맞춰요. 오늘 목표부터 바뀌어요."
 
-    /** 기록이 없으면 기본 공식으로 계산한다(REQ-COACH-17). 버튼이 왜 있는지 알리려고 기록이 없을 때만 쓴다(S15P31E101-702) */
-    const val RECALC_HINT_NO_RECORDS = "기록이 없어서 지금 프로필의 기본 공식으로 계산해요. 오늘 목표부터 바뀌어요."
+    /** 기본 공식으로 다시 계산한 응답에는 기록 일수가 없으므로 기록이 없다고 단정하지 않는다(REQ-COACH-17). */
+    const val RECALC_HINT_NO_RECORDS = "기록이 충분하지 않으면 지금 프로필의 기본 공식으로 계산해요. 오늘 목표부터 바뀌어요."
     const val RECALCULATED = "목표를 다시 계산했어요"
     const val RECALC_UNAVAILABLE = "지금은 다시 계산하지 못했어요. 잠시 후 다시 시도해 주세요"
     const val RECALC_CONFLICT = "그사이 목표가 바뀌었어요. 바뀐 목표를 확인해 주세요"
