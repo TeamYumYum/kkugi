@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
@@ -327,8 +328,14 @@ private fun StreakMilestones(
                         badge.name,
                         style = GTheme.typography.label,
                         color = if (badge.earned) GTheme.colors.text else GTheme.colors.muted,
+                        textAlign = TextAlign.Center,
                     )
-                    GText(BadgeTexts.status(badge), style = GTheme.typography.caption, color = GTheme.colors.muted)
+                    GText(
+                        BadgeTexts.status(badge),
+                        style = GTheme.typography.caption,
+                        color = GTheme.colors.muted,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }

@@ -58,7 +58,7 @@ internal object BadgeTexts {
 
     /**
      * 조건마다 쌓는 단위가 다르므로 남은 양과 단위를 함께 쓴다.
-     * 조건을 이미 채웠다면 남은 양을 안내하면 틀리므로 지급 판정을 기다린다고 알린다.
+     * 조건을 이미 채웠다면 남은 양을 안내하면 틀리므로 곧 받는다고 알린다.
      * 남은 양을 알 수 없으면 "아직이에요"라고 한다. 누적 현재량은 서버가 아직 제공하지 않는다.
      */
     fun status(badge: BadgeItem): String {
@@ -77,7 +77,7 @@ internal object BadgeTexts {
     }
 
     /** 조건을 채웠지만 서버가 아직 주지 않았을 때(S15P31E101-302 리뷰 F1) */
-    const val AWAITING_JUDGMENT = "지급 판정을 기다리고 있어요"
+    const val AWAITING_JUDGMENT = "곧 받아요"
 
     /** 배지 모음에서 쓰는 상태. 받았으면 받은 날짜를 함께 알려 준다. 예: "10월 21일에 받았어요" */
     fun statusWithDate(badge: BadgeItem): String = badge.earnedOn?.let { "${it.format(EARNED_ON)}에 받았어요" } ?: status(badge)

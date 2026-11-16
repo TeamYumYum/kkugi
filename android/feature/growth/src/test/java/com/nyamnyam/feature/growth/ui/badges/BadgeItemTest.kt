@@ -34,7 +34,7 @@ class BadgeItemTest {
             assertFalse(item.earned)
             assertNull(item.remaining)
             assertEquals("주", item.streakUnit)
-            assertEquals("지급 판정을 기다리고 있어요", BadgeTexts.status(item))
+            assertEquals("곧 받아요", BadgeTexts.status(item))
         }
     }
 
