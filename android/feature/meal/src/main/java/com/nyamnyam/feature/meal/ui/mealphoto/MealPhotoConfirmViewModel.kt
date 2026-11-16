@@ -63,6 +63,12 @@ class MealPhotoConfirmViewModel internal constructor(
     private var clientUuid = UUID.randomUUID().toString()
     private var clientRevision = 0
     private var lastSubmittedDraft: PhotoMealDraft? = null
+
+    /**
+     * 응답을 받지 못한 저장이 있는지. 요청이 서버에 닿아 저장됐을 수 있다(S15P31E101-718).
+     * 그 뒤 서버가 다른 오류로 답해도 앞선 요청은 저장됐을 수 있으므로, 저장에 성공해야만 지운다.
+     */
+    private var hasUnconfirmedSave = false
     private var nextKey = 0
 
     /** 인식 결과로 초안을 만든다. 같은 인식으로 다시 불리면(화면 회전 등) 고친 초안을 지키려고 무시한다. */
@@ -73,6 +79,7 @@ class MealPhotoConfirmViewModel internal constructor(
         clientUuid = UUID.randomUUID().toString()
         clientRevision = 0
         lastSubmittedDraft = null
+        hasUnconfirmedSave = false
         _uiState.value =
             MealPhotoConfirmUiState(
                 recognitionId = recognition.recognitionId,
@@ -188,7 +195,7 @@ class MealPhotoConfirmViewModel internal constructor(
 
     /**
      * 뒤로 가기. 바로 나가도 되면 true다. 저장 중에는 응답을 기다리고, 검색 중이면 검색만 닫는다.
-     * 그 밖에는 묻지 않고 바로 나간다(HTML에 확인 대화상자가 없다).
+     * 응답을 받지 못한 저장이 있으면 이미 저장됐을 수 있다고 묻는다(S15P31E101-718). 그 밖에는 묻지 않고 바로 나간다.
      */
     fun onBackRequested(): Boolean {
         val state = _uiState.value
@@ -198,8 +205,21 @@ class MealPhotoConfirmViewModel internal constructor(
                 onSearchClosed()
                 false
             }
+            hasUnconfirmedSave && state.savedMeal == null -> {
+                _uiState.update { it.copy(isLeaveConfirming = true) }
+                false
+            }
             else -> true
         }
+    }
+
+    /** 떠날지 묻는 대화상자를 닫는다. `나가기`는 이것을 부른 뒤 화면을 떠난다 */
+    fun onLeaveDismissed() = _uiState.update { it.copy(isLeaveConfirming = false) }
+
+    /** 대화상자의 `다시 저장`. 초안이 같으면 같은 UUID·revision이라 이미 저장된 식사를 돌려받는다 */
+    fun onLeaveRetried() {
+        onLeaveDismissed()
+        save()
     }
 
     /** 같은 초안을 다시 보내면 같은 UUID·revision이라 서버가 같은 식사를 돌려준다. 초안을 고친 뒤에만 revision을 올린다 */
@@ -233,10 +253,12 @@ class MealPhotoConfirmViewModel internal constructor(
         viewModelScope.launch {
             try {
                 val saved = saveRepository.save(input)
+                hasUnconfirmedSave = false
                 _uiState.update { it.copy(isSaving = false, savedMeal = saved) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
+                if (e.code == ApiException.NETWORK) hasUnconfirmedSave = true
                 // 같은 순번에 다른 내용으로 판단됐으면 같은 순번으로는 계속 거절되므로, 다음 저장이 순번을 올리게 한다
                 if (e.code == "MEAL_CLIENT_REVISION_CONFLICT") lastSubmittedDraft = null
                 _uiState.update { it.copy(isSaving = false, saveError = e.toSaveError()) }

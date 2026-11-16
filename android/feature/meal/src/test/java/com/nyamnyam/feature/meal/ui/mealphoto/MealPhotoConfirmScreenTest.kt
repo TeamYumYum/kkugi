@@ -22,6 +22,7 @@ import androidx.compose.ui.test.percentOffset
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.meal.data.FakeFoodSearchRepository
 import com.nyamnyam.feature.meal.data.MealPhotoRecognition
@@ -130,6 +131,22 @@ class MealPhotoConfirmScreenTest {
         assertEquals(1, saveRepository.inputs.size)
         assertEquals("완료 화면 없이 곧바로 떠난다", listOf("saved"), calls)
         composeRule.onAllNodesWithText("저장했어요", substring = true).assertCountEquals(0)
+    }
+
+    // S15P31E101-718 T5. 저장 응답이 끊긴 뒤 뒤로 가기를 누르면 이미 저장됐을 수 있다고 묻고, `나가기`를 눌러야 떠난다
+    @Test
+    fun replyLostSaveShowsLeaveDialog() {
+        saveRepository.failures += ApiException(null, ApiException.NETWORK)
+        setContent(MealPhotoRecognition(42, recognized = true, regions = listOf(RecognizedRegion(1, listOf(rice)))))
+
+        composeRule.onNodeWithText("저장하기").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("뒤로").performClick()
+
+        composeRule.onNodeWithText("저장됐는지 확인하지 못했어요").assertExists()
+        assertEquals("묻는 동안은 떠나지 않는다", emptyList<String>(), calls)
+        composeRule.onNodeWithText("나가기").performClick()
+        assertEquals(listOf("back"), calls)
     }
 
     @Test

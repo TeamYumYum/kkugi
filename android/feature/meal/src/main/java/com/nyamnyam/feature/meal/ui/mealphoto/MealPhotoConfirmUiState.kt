@@ -44,6 +44,7 @@ enum class PhotoMealSaveError {
  * @property replacingKey M5가 이 항목을 바꾸려고 열렸으면 그 키. 더하려고 열렸으면 null이다
  * @property saveError 저장 실패. 초안은 그대로 두고 회원이 다시 누를 때만 다시 보낸다
  * @property savedMeal 서버가 저장을 받아들였다. 화면은 완료 화면 없이 곧바로 떠난다
+ * @property isLeaveConfirming 응답을 받지 못한 저장이 있는데 뒤로 가기를 눌러, 이미 저장됐을 수 있다고 묻는 중인지
  * @property todayKcal 오늘 이미 먹은 칼로리. 읽지 못했으면 null이다
  * @property targetKcal 오늘 목표 칼로리. 목표가 없거나 읽지 못했으면 null이다
  */
@@ -61,6 +62,7 @@ data class MealPhotoConfirmUiState(
     val isSearching: Boolean = false,
     val replacingKey: String? = null,
     val savedMeal: SavedMeal? = null,
+    val isLeaveConfirming: Boolean = false,
     val todayKcal: BigDecimal? = null,
     val targetKcal: BigDecimal? = null,
 ) {

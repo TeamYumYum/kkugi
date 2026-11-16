@@ -782,9 +782,97 @@ class MealPhotoConfirmViewModelTest {
             )
         }
 
+    // S15P31E101-718 T1. 서버가 저장한 뒤 응답이 끊기면, 실패를 보고 바로 떠나지 못하고 이미 저장됐을 수 있다는 물음을 받는다
+    @Test
+    fun replyLostSaveAsksBeforeLeaving() =
+        viewModelTest(repository = ReplyLostSaveRepository(lostReplies = 1)) { viewModel, repository, _ ->
+            viewModel.start(recognized)
+
+            viewModel.save()
+            advanceUntilIdle()
+
+            assertEquals(PhotoMealSaveError.NETWORK, viewModel.uiState.value.saveError)
+            assertEquals("서버에는 식사가 남아 있다", 1, (repository as ReplyLostSaveRepository).meals.size)
+            assertFalse("바로 떠나지 않는다", viewModel.onBackRequested())
+            assertTrue(viewModel.uiState.value.isLeaveConfirming)
+
+            viewModel.onLeaveDismissed()
+            assertFalse(viewModel.uiState.value.isLeaveConfirming)
+        }
+
+    // S15P31E101-718 T2. 물음의 `다시 저장`은 같은 UUID·revision으로 보내 이미 저장된 식사를 돌려받는다. 식사가 둘이 되지 않는다
+    @Test
+    fun retryFromLeaveDialogConfirmsSameMeal() =
+        viewModelTest(repository = ReplyLostSaveRepository(lostReplies = 1)) { viewModel, repository, _ ->
+            viewModel.start(recognized)
+            viewModel.save()
+            advanceUntilIdle()
+            viewModel.onBackRequested()
+
+            viewModel.onLeaveRetried()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertFalse(state.isLeaveConfirming)
+            assertNotNull(state.savedMeal)
+            val (first, retry) = repository.inputs
+            assertEquals(first.clientUuid to first.clientRevision, retry.clientUuid to retry.clientRevision)
+            assertEquals(1, (repository as ReplyLostSaveRepository).meals.size)
+        }
+
+    // S15P31E101-718 T3. 응답이 끊긴 뒤 서버가 다른 오류로 답해도 앞선 요청은 저장됐을 수 있으므로 여전히 묻는다
+    @Test
+    fun serverAnswerAfterReplyLostStillAsks() =
+        viewModelTest { viewModel, repository, _ ->
+            repository.failures += ApiException(null, ApiException.NETWORK)
+            repository.failures += ApiException(500, "INTERNAL_ERROR")
+            viewModel.start(recognized)
+            viewModel.save()
+            advanceUntilIdle()
+            viewModel.save()
+            advanceUntilIdle()
+
+            assertEquals(PhotoMealSaveError.OTHER, viewModel.uiState.value.saveError)
+            assertFalse(viewModel.onBackRequested())
+            assertTrue(viewModel.uiState.value.isLeaveConfirming)
+        }
+
+    // S15P31E101-718 T4. 서버가 저장을 거절했다고 답했으면 저장된 것이 없으므로 묻지 않고 떠난다
+    @Test
+    fun serverRejectedSaveLeavesRightAway() =
+        viewModelTest { viewModel, repository, _ ->
+            repository.failures += ApiException(500, "INTERNAL_ERROR")
+            viewModel.start(recognized)
+            viewModel.save()
+            advanceUntilIdle()
+
+            assertTrue(viewModel.onBackRequested())
+            assertFalse(viewModel.uiState.value.isLeaveConfirming)
+        }
+
     private fun Nutrition.toMeal() = MealNutrition(kcal, carbohydrateG, proteinG, fatG)
 
-    class FakeSaveRepository : MealSaveRepository {
+    /**
+     * 서버처럼 같은 UUID의 식사를 하나만 두고(멱등), 처음 [lostReplies]번은 저장한 뒤 응답이 끊긴다(읽기 타임아웃).
+     * [ApiException.NETWORK]은 ApiCall이 연결 실패와 읽기 타임아웃을 함께 바꾼 코드다.
+     */
+    class ReplyLostSaveRepository(
+        private var lostReplies: Int,
+    ) : FakeSaveRepository() {
+        val meals = mutableMapOf<String, SavedMeal>()
+
+        override suspend fun save(input: MealSaveInput): SavedMeal {
+            inputs += input
+            val meal = meals.getOrPut(input.clientUuid) { saved }
+            if (lostReplies > 0) {
+                lostReplies--
+                throw ApiException(null, ApiException.NETWORK)
+            }
+            return meal
+        }
+    }
+
+    open class FakeSaveRepository : MealSaveRepository {
         val inputs = mutableListOf<MealSaveInput>()
         val failures = ArrayDeque<Exception>()
         var gate: CompletableDeferred<Unit>? = null
