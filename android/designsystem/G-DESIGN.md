@@ -37,7 +37,7 @@ node android/designsystem/tools/extract-g-assets.cjs docs/ui/꾸기-화면-설�
 - 시트는 처음부터 펼쳐 열린다. 내용은 스크롤할 수 있어 작은 화면과 큰 글씨에서도 아래 확인 버튼에 접근할 수 있다. W8의 초기 반열림에서 버튼이 잘리는 에뮬레이터 결함을 수정한 결과다.
 - 외부 라벨은 편집 필드의 접근성 이름으로 연결한다. 보조기술 초점에서 라벨과 현재 편집값을 함께 확인할 수 있게 하며, 시각적 라벨을 중복 낭독하지 않는다.
 
-공개 부품은 `com.nyamnyam.designsystem.g`에 있다. `GText`, `GButton`, `GCard`, `GTextField`, `GChip`, `GIcon`, `GIconButton`, `GCharacter`, `GAppBar`, `GSheet`, `GCallout`, `GSpeechBubble`, `GGridBackground`, `GProgressBar`, `GProgressRing`, `GSectionHeading`, `GSelectionCard`, `GStreakDays`를 조합한다. 운동 화면용 부품은 아래 "운동 화면 부품" 절에 있다. `GCatalog`에는 각 부품, 원본 자산과 로컬 조작 예시가 있다. 기존 `KkugiCatalog`에서도 별도 G 절을 통해 확인한다.
+공개 부품은 `com.nyamnyam.designsystem.g`에 있다. `GText`, `GButton`, `GCard`, `GTextField`, `GChip`, `GIcon`, `GIconButton`, `GCharacter`, `GAppBar`, `GSheet`, `GCallout`, `GSpeechBubble`, `GHero`, `GProgressBar`, `GProgressRing`, `GSectionHeading`, `GSelectionCard`, `GStreakDays`를 조합한다. 운동 화면용 부품은 아래 "운동 화면 부품" 절에 있다. `GCatalog`에는 각 부품, 원본 자산과 로컬 조작 예시가 있다. 기존 `KkugiCatalog`에서도 별도 G 절을 통해 확인한다.
 
 ## 운동 화면 부품
 

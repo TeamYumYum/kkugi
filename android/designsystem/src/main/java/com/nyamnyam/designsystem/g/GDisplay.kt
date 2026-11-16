@@ -42,37 +42,9 @@ import com.nyamnyam.core.designsystem.KkugiGDimenTokens as D
 import com.nyamnyam.core.designsystem.KkugiGTypeTokens as T
 
 /**
- * Original 14px notebook grid, drawn in dp without fixing the screen dimensions.
- * CSS `linear-gradient(색 1px, transparent 1px)`처럼 칸마다 위쪽·왼쪽 1px에 선을 칠한다.
- * 기본 선 색은 홈 장면(`.scene::before`, .35)이고 `.hero`는 [GHero]가 .38을 준다.
+ * 꾸기 장면 카드. 흰 바탕, 모서리 18, 안쪽 여백 16. 화면이 여백을 바꾸면 [contentPadding]을 준다.
+ * 시안 G의 하늘색 모눈 바탕은 다른 카드와 같은 흰 바탕으로 바꿨다(S15P31E101-712)
  */
-@Composable
-fun GGridBackground(
-    modifier: Modifier = Modifier,
-    color: Color = GTheme.colors.sky,
-    gridColor: Color = GTheme.colors.grid,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    Box(modifier.background(color)) {
-        Canvas(Modifier.matchParentSize()) {
-            val step = D.GRID_STEP.dp.toPx()
-            val stroke = D.GRID_STROKE.dp.toPx()
-            var x = 0f
-            while (x < size.width) {
-                drawRect(gridColor, Offset(x, 0f), Size(stroke, size.height))
-                x += step
-            }
-            var y = 0f
-            while (y < size.height) {
-                drawRect(gridColor, Offset(0f, y), Size(size.width, stroke))
-                y += step
-            }
-        }
-        content()
-    }
-}
-
-/** `.hero`: 하늘색 바탕에 흰 모눈(.38, 14 간격), 모서리 18, 안쪽 여백 16. 화면이 여백을 바꾸면 [contentPadding]을 준다 */
 @Composable
 fun GHero(
     modifier: Modifier = Modifier,
@@ -80,13 +52,14 @@ fun GHero(
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    GGridBackground(
-        modifier.clip(RoundedCornerShape(GTheme.radius.hero)),
-        color = GTheme.colors.sky,
-        gridColor = GTheme.colors.heroGrid,
-    ) {
-        Box(Modifier.padding(contentPadding), contentAlignment = contentAlignment, content = content)
-    }
+    Box(
+        modifier
+            .clip(RoundedCornerShape(GTheme.radius.hero))
+            .background(GTheme.colors.surface)
+            .padding(contentPadding),
+        contentAlignment = contentAlignment,
+        content = content,
+    )
 }
 
 /** `.qbar`: 높이 4(화면이 6 등으로 바꿀 수 있다), 모서리 4, 바탕 #E3E8EE, 채움 파랑 */

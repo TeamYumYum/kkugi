@@ -45,7 +45,6 @@ import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GCssShadow
 import com.nyamnyam.designsystem.g.GErrorState
 import com.nyamnyam.designsystem.g.GFlame
-import com.nyamnyam.designsystem.g.GGridBackground
 import com.nyamnyam.designsystem.g.GHalfGauge
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GLoadingState
@@ -330,7 +329,7 @@ private fun FirstRunContent(
             .heightIn(min = FIRST_TILE_HEIGHT)
             .clip(TILE_SHAPE),
     ) {
-        GGridBackground(Modifier.matchParentSize(), color = GTheme.colors.sky, gridColor = GTheme.colors.heroGrid) {}
+        Box(Modifier.matchParentSize().background(GTheme.colors.surface))
         GCharacter(
             "hiking",
             Modifier
@@ -681,7 +680,7 @@ private fun ActiveTileView(
             stringResource(R.string.workout_home_active_empty)
         }
     Box(Modifier.fillMaxWidth().heightIn(min = ACTIVE_TILE_HEIGHT).clip(TILE_SHAPE)) {
-        GGridBackground(Modifier.matchParentSize(), color = GTheme.colors.sky, gridColor = GTheme.colors.heroGrid) {}
+        Box(Modifier.matchParentSize().background(GTheme.colors.surface))
         GCharacter(
             "hiking",
             Modifier

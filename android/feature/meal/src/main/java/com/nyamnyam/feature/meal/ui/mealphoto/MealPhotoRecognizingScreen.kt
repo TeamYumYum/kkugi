@@ -44,7 +44,7 @@ import com.nyamnyam.designsystem.g.gCssShadow
  * M2 인식 중. 찍은 사진을 읽거나 서버 인식을 기다리는 동안 보인다.
  * 진행률은 서버가 알려 주지 않으므로 막대는 시간에 따라 90%까지 천천히 차오르고, 결과가 오면 화면이 바뀐다.
  *
- * @param preview 찍은 사진. 읽는 중에는 없어 하늘색 모눈만 보인다
+ * @param preview 찍은 사진. 읽는 중에는 없어 흰 카드만 보인다
  * @param onClose 닫기(x). 목적지를 떠나며 보내는 요청도 취소된다
  */
 @Composable

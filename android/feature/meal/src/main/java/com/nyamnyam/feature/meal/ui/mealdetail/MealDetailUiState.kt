@@ -37,7 +37,7 @@ data class MealDetailUiState(
 sealed interface MealPhotoState {
     data object None : MealPhotoState
 
-    /** 사진은 있지만 주소가 없는 옛 사진(S3로 옮기기 전, `photoUrl` null)이다. 요청하지 않고 모눈 바탕만 보인다(S15P31E101-388 D4) */
+    /** 사진은 있지만 주소가 없는 옛 사진(S3로 옮기기 전, `photoUrl` null)이다. 요청하지 않고 흰 바탕만 보인다(S15P31E101-388 D4) */
     data object Preparing : MealPhotoState
 
     data object Loading : MealPhotoState
