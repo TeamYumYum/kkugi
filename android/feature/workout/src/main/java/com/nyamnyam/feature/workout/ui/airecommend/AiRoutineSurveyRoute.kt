@@ -1,11 +1,14 @@
 package com.nyamnyam.feature.workout.ui.airecommend
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyamnyam.designsystem.g.GTheme
@@ -28,6 +31,7 @@ fun AiRoutineSurveyRoute(
     viewModel: AiRoutineSurveyViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val currentOnOpenResult by rememberUpdatedState(onOpenResult)
     BackHandler(enabled = uiState.phase == SurveyPhase.FAILED, onBack = viewModel::onFailureDismissed)
     LaunchedEffect(uiState.openRecommendationId) {
@@ -62,6 +66,7 @@ fun AiRoutineSurveyRoute(
                     onCreateRoutine = onCreateRoutine,
                 ),
             modifier = modifier,
+            imeVisible = imeVisible,
         )
     }
 }

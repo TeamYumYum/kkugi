@@ -92,3 +92,21 @@ private const val NEXT_LINE = '\u0085'
 internal fun String.isServerBlank(): Boolean = all { it.isServerBlank() }
 
 internal fun String.trimServerBlank(): String = trim { it.isServerBlank() }
+
+/**
+ * 설문을 나갔다 다시 열어도 남는 입력 초안(S15P31E101-735). 목표와 경력은 고르기 전이면 null이다.
+ * 앱이 켜져 있는 동안만 Repository가 들고 있고, 로그아웃·탈퇴 때 지운다
+ */
+data class AiSurveyDraft(
+    val timesPerWeek: Int,
+    val style: AiStyle,
+    val goal: AiGoal?,
+    val goalNote: String,
+    val focus: Set<BodyPart>,
+    val excluded: Set<BodyPart>,
+    val discomfort: Set<DiscomfortArea>,
+    val discomfortNote: String,
+    val sessionLength: SessionLength,
+    val experience: Experience?,
+    val freeText: String,
+)

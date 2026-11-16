@@ -3,6 +3,7 @@ package com.nyamnyam.feature.workout.ui.airecommend
 import com.nyamnyam.feature.workout.data.model.AiGoal
 import com.nyamnyam.feature.workout.data.model.AiRoutineSurvey
 import com.nyamnyam.feature.workout.data.model.AiStyle
+import com.nyamnyam.feature.workout.data.model.AiSurveyDraft
 import com.nyamnyam.feature.workout.data.model.BodyPart
 import com.nyamnyam.feature.workout.data.model.DiscomfortArea
 import com.nyamnyam.feature.workout.data.model.Experience
@@ -104,3 +105,35 @@ internal val UPPER_BODY = setOf(BodyPart.CHEST, BodyPart.BACK, BodyPart.SHOULDER
 
 internal const val NOTE_MAX = 30
 internal const val FREE_TEXT_MAX = 200
+
+/** 설문 입력을 Repository 초안으로 옮긴다(S15P31E101-735) */
+internal fun AiSurveyInput.toDraft() =
+    AiSurveyDraft(
+        timesPerWeek = timesPerWeek,
+        style = style,
+        goal = goal,
+        goalNote = goalNote,
+        focus = focus,
+        excluded = excluded,
+        discomfort = discomfort,
+        discomfortNote = discomfortNote,
+        sessionLength = sessionLength,
+        experience = experience,
+        freeText = freeText,
+    )
+
+/** Repository 초안을 설문 입력으로 되돌린다 */
+internal fun AiSurveyDraft.toInput() =
+    AiSurveyInput(
+        timesPerWeek = timesPerWeek,
+        style = style,
+        goal = goal,
+        goalNote = goalNote,
+        focus = focus,
+        excluded = excluded,
+        discomfort = discomfort,
+        discomfortNote = discomfortNote,
+        sessionLength = sessionLength,
+        experience = experience,
+        freeText = freeText,
+    )

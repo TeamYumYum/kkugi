@@ -5,6 +5,7 @@ import com.nyamnyam.feature.workout.data.model.AiRecommendOutcome
 import com.nyamnyam.feature.workout.data.model.AiRecommendation
 import com.nyamnyam.feature.workout.data.model.AiRoutineSurvey
 import com.nyamnyam.feature.workout.data.model.AiRoutineUsage
+import com.nyamnyam.feature.workout.data.model.AiSurveyDraft
 import com.nyamnyam.feature.workout.data.model.RecommendedRoutineChoice
 
 /** AI 루틴 추천(REQ-WORKOUT-01, D54, 플랜 S15P31E101-575). 추천 받기는 자동 재시도하지 않는다(API 규약 7장) */
@@ -14,6 +15,12 @@ interface AiRoutineRecommendationRepository {
      * 화면을 나가도 남도록 앱이 켜져 있는 동안 들고 있다. 프로세스 종료는 설문 ViewModel이 SavedStateHandle로 덮는다
      */
     var pendingKnownIds: Set<Long>?
+
+    /**
+     * 설문 입력 초안(S15P31E101-735). 설문을 나갔다 다시 열어도, 추천을 받은 뒤에도 남는다.
+     * 앱이 켜져 있는 동안만 들고 있고, 로그아웃·탈퇴 때 [AiSurveyDraftCleaner]가 지운다
+     */
+    var surveyDraft: AiSurveyDraft?
 
     /** 이번 주 남은 횟수, 초기화 시각, 받은 추천 ID. @throws ApiException */
     suspend fun getUsage(): AiRoutineUsage
