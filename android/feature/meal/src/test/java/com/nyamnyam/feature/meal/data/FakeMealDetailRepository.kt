@@ -25,6 +25,15 @@ class FakeMealDetailRepository : MealDetailRepository {
     var photoFailure: Exception? = null
     val mealRequests = mutableListOf<Long>()
     val photoRequests = mutableListOf<String>()
+    val photoMealIds = mutableListOf<Long>()
+
+    override suspend fun loadPhoto(
+        mealId: Long,
+        photoUrl: String,
+    ): ByteArray {
+        photoMealIds += mealId
+        return loadPhoto(photoUrl)
+    }
 
     override suspend fun loadMeal(mealId: Long): MealDetail {
         mealRequests += mealId

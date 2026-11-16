@@ -1,12 +1,14 @@
 package com.nyamnyam.feature.growth.ui.growthhome
 
 import android.provider.Settings
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -27,8 +29,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
@@ -67,6 +71,106 @@ class GGrowthHomeScreenTest {
                     PathBlock(LocalDate.of(2026, 10, 21), BlockKind.TODAY),
                 ),
         )
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun portraitBottomInsetKeepsBackgroundFullHeightAndLastCardSafe() {
+        assertBottomInset()
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    fun landscapeBottomInsetKeepsBackgroundFullHeightAndLastCardSafe() {
+        assertBottomInset()
+    }
+
+    private fun assertBottomInset() {
+        val bottom = 63
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(content = walkContent.copy(badges = emptyList())),
+                    onRefresh = {},
+                    bottomInsets = WindowInsets(bottom = bottom),
+                )
+            }
+        }
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val content = composeRule.onNodeWithTag("growth-home-content").fetchSemanticsNode().boundsInRoot
+        assertEquals(root.bottom, content.bottom, 1f)
+        val card = composeRule.onNodeWithTag("growth-day-card")
+        card.performScrollTo()
+        composeRule
+            .onNode(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange),
+            ).performSemanticsAction(SemanticsActions.ScrollBy) {
+                it(0f, Float.MAX_VALUE)
+            }
+        card.assertIsDisplayed()
+        assertTrue(card.fetchSemanticsNode().boundsInRoot.bottom <= root.bottom - bottom + 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    fun leftCutoutKeepsSceneFullWidthAndControlsSafe() {
+        assertHorizontalInsets(left = 64, right = 24)
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    fun rightCutoutKeepsSceneFullWidthAndControlsSafe() {
+        assertHorizontalInsets(left = 24, right = 64)
+    }
+
+    @Test
+    fun zeroHorizontalInsetsKeepsPortraitSceneFullWidth() {
+        assertHorizontalInsets(left = 0, right = 0)
+    }
+
+    private fun assertHorizontalInsets(
+        left: Int,
+        right: Int,
+    ) {
+        var opened = 0
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(content = walkContent),
+                    onRefresh = {},
+                    onOpenStreak = { opened++ },
+                    horizontalInsets = WindowInsets(left = left, right = right),
+                )
+            }
+        }
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val scene = composeRule.onNodeWithTag("growth-path-scene").fetchSemanticsNode().boundsInRoot
+        assertEquals(root.left, scene.left, 1f)
+        assertEquals(root.right, scene.right, 1f)
+        val title = composeRule.onNodeWithText("성장 길")
+        val today = composeRule.onNodeWithContentDescription(GrowthHomeTexts.blockDescription(walkContent.path.last()))
+        val card = composeRule.onNodeWithTag("growth-day-card")
+        val link = composeRule.onNodeWithTag("growth-streak-link")
+        listOf(title, today, card, link).forEach { node ->
+            node.performScrollTo()
+            val bounds = node.fetchSemanticsNode().boundsInRoot
+            assertTrue("$bounds / $root, left=$left", bounds.left >= root.left + left)
+            assertTrue("$bounds / $root, right=$right", bounds.right <= root.right - right)
+        }
+        link.performClick()
+        assertEquals(1, opened)
+        today.performScrollTo().performClick()
+        composeRule.onNodeWithTag("growth-return-today").assertDoesNotExist()
+        val earlier = composeRule.onNodeWithContentDescription(GrowthHomeTexts.blockDescription(walkContent.path.first()))
+        earlier.performScrollTo().performClick()
+        val returnButton = composeRule.onNodeWithTag("growth-return-today")
+        returnButton.performScrollTo()
+        val bounds = returnButton.fetchSemanticsNode().boundsInRoot
+        assertTrue(bounds.left >= root.left + left)
+        assertTrue(bounds.right <= root.right - right)
+        returnButton.performClick()
+        composeRule.onNodeWithTag("growth-return-today").assertDoesNotExist()
+    }
+
     private var previousAnimatorScale: Float? = null
 
     @After
@@ -463,6 +567,42 @@ class GGrowthHomeScreenTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
         // 덮개 뒤 카드가 낭독되면 축하 중에도 가려진 본문으로 이동할 수 있으므로 제외를 확인한다.
         composeRule.onAllNodesWithContentDescription("식단 스트릭", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    fun landscapeCelebrationKeepsFullBackgroundAndEntireConfirmButtonAboveBottomInset() {
+        val bottom = 63
+        var dismissed = 0
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(
+                        content = GrowthSamples.ongoing.toContent().copy(workoutAchievedThisWeek = true, workoutStreakWeeks = 1),
+                        celebrating = true,
+                    ),
+                    onRefresh = {},
+                    onCelebrationDismissed = { dismissed++ },
+                    bottomInsets = WindowInsets(bottom = bottom),
+                )
+            }
+        }
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val overlay = composeRule.onNodeWithTag("growth-celebration-overlay").fetchSemanticsNode().boundsInRoot
+        assertEquals(root, overlay)
+        val button = composeRule.onNodeWithText("좋아요")
+        button.performScrollTo()
+        composeRule
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, Float.MAX_VALUE) }
+        button.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        val bounds = button.getUnclippedBoundsInRoot()
+        val density = button.fetchSemanticsNode().layoutInfo.density
+        val safeBottom = with(density) { (root.bottom - bottom).toDp() }
+        assertTrue("버튼 전체가 시스템 바 위에 있어야 한다: $bounds, $safeBottom", bounds.bottom <= safeBottom)
+        assertTrue(bounds.top >= with(density) { root.top.toDp() })
+        button.performClick()
+        assertEquals(1, dismissed)
     }
 
     @Test

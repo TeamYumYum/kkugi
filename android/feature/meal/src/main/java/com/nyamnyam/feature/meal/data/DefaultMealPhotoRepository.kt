@@ -18,10 +18,12 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 /**
  * 시스템 카메라·사진 선택기가 준 URI를 읽어 기존 `POST /api/v1/food-recognitions` 계약으로 보낸다(S15P31E101-252).
@@ -69,9 +71,25 @@ class DefaultMealPhotoRepository
                     } catch (e: IllegalArgumentException) {
                         throw MealPhotoException(MealPhotoProblem.UNREADABLE, e)
                     }
-                val mimeType = MealPhotoFormat.detectMimeType(bytes) ?: throw MealPhotoException(MealPhotoProblem.UNSUPPORTED_TYPE)
+                MealPhotoFormat.detectMimeType(bytes) ?: throw MealPhotoException(MealPhotoProblem.UNSUPPORTED_TYPE)
                 // 사진마다 새 요청 식별 값을 정한다. 다시 보내기는 이 사진을 그대로 쓰므로 같은 값이 간다(S15P31E101-719)
-                MealPhoto(bytes = bytes, mimeType = mimeType, preview = decodePreview(bytes), clientUuid = UUID.randomUUID().toString())
+                val prepared = decodePreview(bytes)
+                val jpeg =
+                    try {
+                        ByteArrayOutputStream().use { output ->
+                            if (!prepared.compress(Bitmap.CompressFormat.JPEG, 85, output)) {
+                                throw MealPhotoException(MealPhotoProblem.UNREADABLE)
+                            }
+                            output.toByteArray()
+                        }
+                    } finally {
+                        prepared.recycle()
+                    }
+                // 손실 압축 뒤의 픽셀을 화면에서도 쓴다. 탐지 상자와 사진의 기준이 같아진다.
+                val preview =
+                    BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
+                        ?: throw MealPhotoException(MealPhotoProblem.UNREADABLE)
+                MealPhoto(bytes = jpeg, mimeType = MealPhotoFormat.JPEG, preview = preview, clientUuid = UUID.randomUUID().toString())
             }
 
         override suspend fun recognize(photo: MealPhoto): MealPhotoRecognition {
@@ -102,7 +120,23 @@ class DefaultMealPhotoRepository
                 } catch (e: OutOfMemoryError) {
                     throw MealPhotoException(MealPhotoProblem.UNREADABLE, e)
                 } ?: throw MealPhotoException(MealPhotoProblem.UNREADABLE)
-            return bitmap.orientedBy(exifOrientation(bytes))
+            val scaled =
+                if (maxOf(bitmap.width, bitmap.height) > MealPhotoFormat.PREVIEW_MAX_EDGE) {
+                    val ratio = MealPhotoFormat.PREVIEW_MAX_EDGE.toDouble() / maxOf(bitmap.width, bitmap.height)
+                    try {
+                        Bitmap.createScaledBitmap(
+                            bitmap,
+                            (bitmap.width * ratio).roundToInt().coerceAtLeast(1),
+                            (bitmap.height * ratio).roundToInt().coerceAtLeast(1),
+                            true,
+                        )
+                    } finally {
+                        bitmap.recycle()
+                    }
+                } else {
+                    bitmap
+                }
+            return scaled.orientedBy(exifOrientation(bytes))
         }
 
         /** 폰 카메라는 세로 사진을 가로로 저장하고 EXIF에 방향을 적는 경우가 많다. 읽지 못하면 방향을 바꾸지 않는다. */

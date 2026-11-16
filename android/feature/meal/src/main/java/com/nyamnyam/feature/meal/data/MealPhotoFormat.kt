@@ -7,7 +7,7 @@ import java.io.InputStream
 internal object MealPhotoFormat {
     const val MAX_BYTES = 10 * 1024 * 1024
 
-    /** 미리보기 비트맵의 긴 변 상한. 원본은 그대로 보내고 화면에 그릴 것만 줄인다 */
+    /** 업로드 사진과 미리보기의 긴 변 상한. 작은 사진은 키우지 않는다. */
     const val PREVIEW_MAX_EDGE = 1600
 
     const val JPEG = "image/jpeg"
@@ -51,14 +51,14 @@ internal object MealPhotoFormat {
 
     private const val BUFFER_SIZE = 64 * 1024
 
-    /** 긴 변이 [maxEdge] 이하가 되는 가장 작은 2의 거듭제곱 축소 배율(`BitmapFactory.Options.inSampleSize`). */
+    /** 긴 변이 [maxEdge] 이상으로 남는 가장 큰 2의 거듭제곱 축소 배율. 작은 사진은 그대로 읽는다. */
     fun previewSampleSize(
         width: Int,
         height: Int,
         maxEdge: Int = PREVIEW_MAX_EDGE,
     ): Int {
         var sample = 1
-        while (maxOf(width, height) / sample > maxEdge) sample *= 2
+        while (maxOf(width, height) / sample / 2 >= maxEdge) sample *= 2
         return sample
     }
 

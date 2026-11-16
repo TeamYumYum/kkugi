@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -131,6 +132,8 @@ fun GHomeScreen(
     onLastMealRefresh: () -> Unit = {},
     onLastMealPageSelected: (Int) -> Unit = {},
     clock: Clock = Clock.systemUTC(),
+    horizontalInsets: WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+    bottomInsets: WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
 ) {
     var errorDismissed by rememberSaveable { mutableStateOf(false) }
     val fullError =
@@ -175,16 +178,18 @@ fun GHomeScreen(
     // 펼친 카드는 화면 위에 덮인 층이라 뒤로 가기가 앱을 끝내기 전에 카드부터 접는다
     CollapseOnBack(enabled = open, onBack = collapse)
     val now = rememberHomeNow(clock)
+    val bottomInset = maxOf(LocalGTabBarInset.current, bottomInsets.asPaddingValues().calculateBottomPadding())
     Box(modifier.fillMaxSize().background(GTheme.colors.background)) {
         if (fullError) {
-            GHomeError(onRetry = actions.onRetry, onHome = {
-                errorDismissed = true
-                actions.onRetry()
-            })
+            Box(Modifier.fillMaxSize().windowInsetsPadding(horizontalInsets).windowInsetsPadding(bottomInsets)) {
+                GHomeError(onRetry = actions.onRetry, onHome = {
+                    errorDismissed = true
+                    actions.onRetry()
+                })
+            }
         } else {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val viewport = maxHeight
-                val width = maxWidth
                 val dark = isSceneDark(now)
                 PullToRefreshBox(
                     isRefreshing = uiState.isRefreshing,
@@ -204,67 +209,74 @@ fun GHomeScreen(
                             modifier = Modifier.fillMaxWidth().height(viewport).testTag(SCENE_TAG),
                             clock = clock,
                         )
-                        GHomeOverlay(
-                            minHeight = viewport,
-                            bottomInset = LocalGTabBarInset.current,
-                            top = {
-                                GHomeTop(
-                                    state = uiState,
-                                    onOpenDietStreak = onOpenDietStreak,
-                                    onOpenNotifications = onOpenNotifications,
-                                    onOpenMy = onOpenMy,
-                                    onOpenDevMenu = actions.onOpenDevMenu,
-                                )
-                            },
-                            rail = {
-                                GHomeRail(
-                                    away = open,
-                                    dark = dark,
-                                    reportWeek = uiState.latestReportWeek,
-                                    reportUnread = uiState.hasUnreadReport,
-                                    onOpenChat = onOpenChat,
-                                    onOpenWeeklyReport = onOpenWeeklyReport,
-                                )
-                            },
-                            scrim = {
-                                if (open) {
-                                    Box(
-                                        Modifier
-                                            .fillMaxSize()
-                                            .testTag(SCRIM_TAG)
-                                            .pointerInput(Unit) { detectTapGestures { collapse() } },
+                        // 장면은 전체 폭을 유지하고, 카드와 버튼에만 가로 안전 여백을 준다.
+                        BoxWithConstraints(Modifier.fillMaxWidth().windowInsetsPadding(horizontalInsets)) {
+                            val width = maxWidth
+                            GHomeOverlay(
+                                minHeight = viewport,
+                                bottomInset = bottomInset,
+                                top = {
+                                    GHomeTop(
+                                        state = uiState,
+                                        onOpenDietStreak = onOpenDietStreak,
+                                        onOpenNotifications = onOpenNotifications,
+                                        onOpenMy = onOpenMy,
+                                        onOpenDevMenu = actions.onOpenDevMenu,
                                     )
-                                }
-                            },
-                            card = {
-                                if (cardShown && meal != null && page != null) {
-                                    GHomeLastMealCard(
-                                        meal = meal,
-                                        page = page,
-                                        pageIndex = uiState.lastMealPage,
-                                        open = open,
-                                        now = now,
-                                        collapsedWidth = width - SIDE - RAIL_END - RAIL_ITEM - CARD_RAIL_GAP,
-                                        expandedWidth = width - SIDE * 2,
-                                        onOpen = { cardOpen = true },
-                                        onCollapse = collapse,
-                                        onTouched = { autoOpen = false },
-                                        onPage = onLastMealPageSelected,
-                                        onRefresh = onLastMealRefresh,
-                                        onRecord = { foods ->
-                                            collapse()
-                                            onLastMeal(foods)
-                                        },
+                                },
+                                rail = {
+                                    GHomeRail(
+                                        away = open,
+                                        dark = dark,
+                                        reportWeek = uiState.latestReportWeek,
+                                        reportUnread = uiState.hasUnreadReport,
+                                        onOpenChat = onOpenChat,
+                                        onOpenWeeklyReport = onOpenWeeklyReport,
                                     )
-                                }
-                            },
-                        )
+                                },
+                                scrim = {
+                                    if (open) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .testTag(SCRIM_TAG)
+                                                .pointerInput(Unit) { detectTapGestures { collapse() } },
+                                        )
+                                    }
+                                },
+                                card = {
+                                    if (cardShown && meal != null && page != null) {
+                                        GHomeLastMealCard(
+                                            meal = meal,
+                                            page = page,
+                                            pageIndex = uiState.lastMealPage,
+                                            open = open,
+                                            now = now,
+                                            collapsedWidth = width - SIDE - RAIL_END - RAIL_ITEM - CARD_RAIL_GAP,
+                                            expandedWidth = width - SIDE * 2,
+                                            onOpen = { cardOpen = true },
+                                            onCollapse = collapse,
+                                            onTouched = { autoOpen = false },
+                                            onPage = onLastMealPageSelected,
+                                            onRefresh = onLastMealRefresh,
+                                            onRecord = { foods ->
+                                                collapse()
+                                                onLastMeal(foods)
+                                            },
+                                        )
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
         }
         // 떠 있는 탭 바 위로 올린다. 탭 바가 없는 화면에서는 0이다
-        KkugiSnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalGTabBarInset.current))
+        KkugiSnackbarHost(
+            snackbarHostState,
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(horizontalInsets).padding(bottom = bottomInset),
+        )
     }
 }
 

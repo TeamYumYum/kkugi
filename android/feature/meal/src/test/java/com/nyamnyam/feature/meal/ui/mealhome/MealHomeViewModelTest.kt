@@ -87,6 +87,7 @@ class MealHomeViewModelTest {
 
             val thumbnails = viewModel.uiState.value.thumbnails
             assertEquals(setOf(1L), thumbnails.keys)
+            assertEquals(listOf(1L, 3L), photos.photoMealIds.sorted())
             assertTrue(byteArrayOf(1, 2, 3).contentEquals(thumbnails.getValue(1L)))
             assertEquals(listOf("https://photos.test/1.jpeg", "https://photos.test/3.jpeg"), photos.photoRequests.sorted())
 

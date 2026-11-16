@@ -444,6 +444,7 @@ class MealEditViewModelTest {
             assertNull(side.baseGrams)
             assertEquals(400, soup.baseGrams)
             assertArrayEquals(byteArrayOf(1, 2, 3), state.photo!!.bytes)
+            assertEquals(listOf(42L), details.photoMealIds)
             // 기준 중량은 바뀜 판단에 들지 않는다
             assertFalse(state.isDirty)
 

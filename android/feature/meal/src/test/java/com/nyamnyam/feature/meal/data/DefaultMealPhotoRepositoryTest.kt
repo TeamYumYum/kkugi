@@ -1,6 +1,7 @@
 package com.nyamnyam.feature.meal.data
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import com.nyamnyam.feature.meal.data.model.Nutrition
 import kotlinx.coroutines.test.runTest
@@ -34,10 +35,74 @@ class DefaultMealPhotoRepositoryTest {
             val png = encodedPng(width = 3200, height = 2400)
             val photo = repository().load(fileUri(png))
 
-            assertEquals(MealPhotoFormat.PNG, photo.mimeType)
-            assertArrayEquals("원본 바이트를 그대로 보낸다", png, photo.bytes)
+            assertEquals(MealPhotoFormat.JPEG, photo.mimeType)
+            assertEquals(MealPhotoFormat.JPEG, MealPhotoFormat.detectMimeType(photo.bytes))
+            val uploaded = BitmapFactory.decodeByteArray(photo.bytes, 0, photo.bytes.size)
+            assertTrue("업로드 JPEG와 미리보기의 픽셀이 같다", uploaded.sameAs(photo.preview))
             assertEquals(1600, photo.preview.width)
             assertEquals(1200, photo.preview.height)
+        }
+
+    @Test
+    fun smallPhotoIsConvertedWithoutUpscaling() =
+        runTest {
+            val photo = repository().load(fileUri(encodedPng(320, 240)))
+            assertEquals(320, photo.preview.width)
+            assertEquals(240, photo.preview.height)
+            assertEquals(MealPhotoFormat.JPEG, MealPhotoFormat.detectMimeType(photo.bytes))
+        }
+
+    @Test
+    fun rotatedLargeJpegUsesUprightUploadPixels() =
+        runTest {
+            val file = File.createTempFile("rotated", ".jpg", context.cacheDir)
+            val bitmap = Bitmap.createBitmap(4000, 3000, Bitmap.Config.ARGB_8888)
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+            bitmap.recycle()
+            android.media.ExifInterface(file.absolutePath).apply {
+                setAttribute(android.media.ExifInterface.TAG_ORIENTATION, "6")
+                saveAttributes()
+            }
+            val photo = repository().load(Uri.fromFile(file).toString())
+            val uploaded = BitmapFactory.decodeByteArray(photo.bytes, 0, photo.bytes.size)
+            assertEquals(1200, uploaded.width)
+            assertEquals(1600, uploaded.height)
+            assertTrue(uploaded.sameAs(photo.preview))
+            assertEquals(MealPhotoFormat.JPEG, photo.mimeType)
+        }
+
+    @Test
+    fun largeAndOddSizedPhotosHaveExactLongEdge() =
+        runTest {
+            for ((width, height) in listOf(4000 to 3000, 3000 to 4000, 3201 to 2401, 1601 to 1201, 1600 to 1200)) {
+                val photo = repository().load(fileUri(encodedPng(width, height)))
+                val ratio = 1600.0 / maxOf(width, height)
+                assertEquals(kotlin.math.round(width * ratio).toInt(), photo.preview.width)
+                assertEquals(kotlin.math.round(height * ratio).toInt(), photo.preview.height)
+                val uploaded = BitmapFactory.decodeByteArray(photo.bytes, 0, photo.bytes.size)
+                assertTrue(uploaded.sameAs(photo.preview))
+                uploaded.recycle()
+                photo.preview.recycle()
+            }
+        }
+
+    @Test
+    fun finalScalingUsesFilteringAndJpegQuality85() =
+        runTest {
+            val source = Bitmap.createBitmap(2000, 1000, Bitmap.Config.ARGB_8888)
+            val pixels = IntArray(2000 * 1000) { index -> if ((index % 2000) % 2 == 0) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
+            source.setPixels(pixels, 0, 2000, 0, 0, 2000, 1000)
+            val input = ByteArrayOutputStream().also { source.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+            val expected = Bitmap.createScaledBitmap(source, 1600, 800, true)
+            val jpeg = ByteArrayOutputStream().also { expected.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
+            val photo = repository().load(fileUri(input))
+            assertArrayEquals(jpeg, photo.bytes)
+            val uploaded = BitmapFactory.decodeByteArray(photo.bytes, 0, photo.bytes.size)
+            assertTrue(uploaded.sameAs(photo.preview))
+            source.recycle()
+            expected.recycle()
+            uploaded.recycle()
+            photo.preview.recycle()
         }
 
     // S15P31E101-719 T9. 사진을 읽을 때마다 새 요청 식별 값을 정한다. 다시 찍거나 다시 고르면 다른 값이다
@@ -90,8 +155,8 @@ class DefaultMealPhotoRepositoryTest {
             val part = service.parts.single()
             val disposition = part.headers!!["Content-Disposition"]!!
             assertTrue(disposition, disposition.contains("name=\"image\""))
-            assertTrue(disposition, disposition.contains("filename=\"meal.png\""))
-            assertEquals("image/png", part.body.contentType().toString())
+            assertTrue(disposition, disposition.contains("filename=\"meal.jpg\""))
+            assertEquals("image/jpeg", part.body.contentType().toString())
             assertArrayEquals(photo.bytes, Buffer().also(part.body::writeTo).readByteArray())
             // S15P31E101-719 T9. 사진을 읽을 때 정한 요청 식별 값을 clientUuid 파트로 함께 보낸다
             val clientUuid = service.clientUuids.single()

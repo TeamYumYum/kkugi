@@ -76,7 +76,9 @@ class DefaultMealMutationRepositoryTest {
                   "mealType": "DINNER", "items": [], "totalNutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0}}}
                 """.trimIndent()
             val service = FakeService(changeMeal = Response.success(NetworkJson.decodeFromString<ApiResponseChangedMealResponse>(changed)))
-            DefaultMealMutationRepository(service).change(
+            val cache = MealPhotoCache()
+            cache.load(42) { byteArrayOf(1) }
+            DefaultMealMutationRepository(service, cache).change(
                 42,
                 MealChangeInput(
                     eatenAt = "2026-10-26T12:00+09:00",
@@ -90,6 +92,7 @@ class DefaultMealMutationRepositoryTest {
                 ),
             )
 
+            assertEquals(2, cache.load(42) { byteArrayOf(2) }.single().toInt())
             val (mealId, request) = service.changes.single()
             assertEquals(42L, mealId)
             assertEquals(MealChangeRequest.MealType.DINNER, request.mealType)
@@ -109,7 +112,10 @@ class DefaultMealMutationRepositoryTest {
                 FakeService(
                     deleteMeal = Response.success(NetworkJson.decodeFromString<ApiResponseVoid>("""{"success":true,"data":null}""")),
                 )
-            DefaultMealMutationRepository(ok).delete(42)
+            val cache = MealPhotoCache()
+            cache.load(42) { byteArrayOf(1) }
+            DefaultMealMutationRepository(ok, cache).delete(42)
+            assertEquals(2, cache.load(42) { byteArrayOf(2) }.single().toInt())
             assertEquals(listOf(42L), ok.deletes)
 
             val locked =
@@ -120,7 +126,8 @@ class DefaultMealMutationRepositoryTest {
                             """{"success":false,"error":{"code":"MEAL_PAST_DAY_LOCKED","message":"지난 날짜"}}""".toResponseBody(),
                         ),
                 )
-            val error = runCatching { DefaultMealMutationRepository(locked).delete(42) }.exceptionOrNull()
+            val error = runCatching { DefaultMealMutationRepository(locked, cache).delete(42) }.exceptionOrNull()
+            assertEquals(2, cache.load(42) { error("failed deletion keeps photo") }.single().toInt())
             assertTrue(error is ApiException)
             assertEquals("MEAL_PAST_DAY_LOCKED", (error as ApiException).code)
         }

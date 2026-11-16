@@ -8,12 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -80,17 +75,8 @@ class MainActivity : ComponentActivity() {
                     color = KkugiTheme.colors.bgLayerDefault,
                     contentColor = KkugiTheme.colors.fgNeutral,
                 ) {
-                    // 시스템 바 여백은 앱 루트에서 좌우와 아래만 처리한다. 위쪽(상태 표시줄)은 NyamNavHost가 화면마다 준다.
-                    // 성장 탭이 상태 표시줄 뒤까지 하늘을 그리기 때문이다. 그 밖의 화면은 이전처럼 시스템 바와 겹치지 않는다.
-                    // edge-to-edge는 API 35 이상에서 강제되고 그 아래는 enableEdgeToEdge로 켜지므로, 어느 버전에서도 같은 여백이 생긴다.
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .windowInsetsPadding(
-                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-                                ),
-                    ) {
+                    // 배경은 시스템 바 뒤까지 그리고, 각 화면의 조작 영역만 안전 여백을 둔다.
+                    Box(modifier = Modifier.fillMaxSize()) {
                         NyamNavHost(authState = authState, widgetDestination = widgetDestination)
                     }
                 }

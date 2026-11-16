@@ -99,6 +99,209 @@ class HomeLastMealRefreshTest {
     private fun messages(events: List<HomeEvent>) = events.filterIsInstance<HomeEvent.ShowMessage>().map { it.message }
 
     @Test
+    fun lostAcceptanceAfterResumePollsUntilDoneWithoutAnotherPost() =
+        runTest {
+            assertLostAcceptanceRecovers(
+                error = ApiException(null, ApiException.NETWORK),
+                result = meal(pages = listOf(page("김밥"), page("두부")), lastRefreshResult = LastMealRefreshResult.SUGGESTED),
+            )
+        }
+
+    @Test
+    fun lostAcceptanceAfterResumeAnnouncesServerFailureWithoutAnotherPost() =
+        runTest {
+            assertLostAcceptanceRecovers(
+                error = ApiException(null, ApiException.NETWORK),
+                result = meal(lastRefreshResult = LastMealRefreshResult.AI_FAILED),
+                expectedMessages = listOf(LastMealRefreshTexts.AI_FAILED),
+            )
+        }
+
+    @Test
+    fun lostAcceptanceAfterResumeTimesOutWithoutAnotherPost() =
+        runTest {
+            assertLostAcceptanceRecovers(
+                error = ApiException(null, ApiException.NETWORK),
+                result = meal(refreshing = true),
+                waitMillis = 120_001,
+                expectedMessages = listOf(LastMealRefreshTexts.TIMEOUT),
+            )
+        }
+
+    @Test
+    fun unexpectedAcceptanceErrorAfterResumePollsUntilDoneWithoutAnotherPost() =
+        runTest {
+            assertLostAcceptanceRecovers(error = IOException("응답 유실"), result = meal())
+        }
+
+    private fun TestScope.assertLostAcceptanceRecovers(
+        error: Exception,
+        result: HomeLastMeal,
+        waitMillis: Long = 2_001,
+        expectedMessages: List<String> = emptyList(),
+    ) {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repository = FakeHomeRepository(lastMeal = meal(), refreshGate = gate, refreshError = error)
+        val (viewModel, events) = start(repository)
+        viewModel.onResumed()
+        viewModel.onLastMealRefresh()
+        runCurrent()
+        repository.lastMeal = meal(refreshing = true)
+        viewModel.onResumed()
+        runCurrent()
+        assertEquals(2, repository.lastMealCalls)
+        assertEquals(
+            true,
+            viewModel.uiState.value.lastMeal
+                ?.refreshing,
+        )
+        repository.lastMeal = result
+        gate.complete(Unit)
+        runCurrent()
+        viewModel.onLastMealRefresh()
+        advanceTimeBy(waitMillis)
+        runCurrent()
+        assertEquals(
+            false,
+            viewModel.uiState.value.lastMeal
+                ?.refreshing,
+        )
+        assertEquals(
+            true,
+            viewModel.uiState.value.lastMeal
+                ?.canRefresh,
+        )
+        assertEquals(
+            result.pages,
+            viewModel.uiState.value.lastMeal
+                ?.pages,
+        )
+        assertEquals(result.pages.lastIndex, viewModel.uiState.value.lastMealPage)
+        assertEquals(expectedMessages, messages(events))
+        assertEquals(listOf(date), repository.refreshDates)
+        val pollCount = repository.pollDates.size
+        assertEquals(if (waitMillis > 120_000) 60 else 1, pollCount)
+        advanceTimeBy(4_000)
+        runCurrent()
+        assertEquals(pollCount, repository.pollDates.size)
+    }
+
+    @Test
+    fun resumeReadsHiddenWhileRefreshAcceptanceIsPendingAndDiscardsOldAcceptance() =
+        runTest {
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val repository = FakeHomeRepository(lastMeal = meal(), refreshResult = meal(refreshing = true), refreshGate = gate)
+            val (viewModel, _) = start(repository)
+            viewModel.onResumed()
+            viewModel.onLastMealRefresh()
+            runCurrent()
+            repository.lastMeal = meal().copy(hidden = true)
+            viewModel.onResumed()
+            runCurrent()
+            assertEquals(2, repository.lastMealCalls)
+            assertFalse(viewModel.uiState.value.lastMealVisible)
+            gate.complete(Unit)
+            runCurrent()
+            assertFalse(viewModel.uiState.value.lastMealVisible)
+            assertNull(viewModel.uiState.value.lastMeal)
+            advanceTimeBy(2_001)
+            assertFalse(viewModel.uiState.value.lastMealVisible)
+            assertEquals(listOf(date), repository.refreshDates)
+        }
+
+    @Test
+    fun resumeReadsHiddenWhilePollIsPendingAndDiscardsOldPoll() =
+        runTest {
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val repository =
+                FakeHomeRepository(
+                    lastMeal = meal(),
+                    refreshResult = meal(refreshing = true),
+                    polls = ArrayDeque(listOf(meal(lastRefreshResult = LastMealRefreshResult.SUGGESTED))),
+                    pollGate = gate,
+                )
+            val (viewModel, _) = start(repository)
+            viewModel.onResumed()
+            viewModel.onLastMealRefresh()
+            advanceTimeBy(2_001)
+            assertEquals(listOf(date), repository.pollDates)
+            repository.lastMeal = meal().copy(hidden = true)
+            viewModel.onResumed()
+            runCurrent()
+            assertEquals(2, repository.lastMealCalls)
+            assertFalse(viewModel.uiState.value.lastMealVisible)
+            gate.complete(Unit)
+            runCurrent()
+            assertFalse(viewModel.uiState.value.lastMealVisible)
+            assertNull(viewModel.uiState.value.lastMeal)
+            advanceTimeBy(2_001)
+            assertFalse(viewModel.uiState.value.lastMealVisible)
+            assertEquals(listOf(date), repository.refreshDates)
+        }
+
+    @Test
+    fun dinnerRecordedWhileBasicLoadIsPendingHidesCardOnResume() =
+        runTest {
+            val repository = FakeHomeRepository(lastMeal = meal())
+            val (viewModel, _) = start(repository)
+            viewModel.onResumed()
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            repository.gate = gate
+            viewModel.onRefresh()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.lastMealVisible)
+
+            repository.lastMeal = meal().copy(hidden = true)
+            viewModel.onResumed()
+            runCurrent()
+            assertFalse(viewModel.uiState.value.lastMealVisible)
+            assertNull(viewModel.uiState.value.lastMeal)
+            gate.complete(Unit)
+            runCurrent()
+        }
+
+    @Test
+    fun resumeReplacesPendingRecommendationReadAfterDinnerIsSaved() =
+        runTest {
+            val repository = FakeHomeRepository(lastMeal = meal())
+            val (viewModel, _) = start(repository)
+            viewModel.onResumed()
+            val stale = kotlinx.coroutines.CompletableDeferred<Unit>()
+            repository.lastMealGate = stale
+            viewModel.onRefresh()
+            runCurrent()
+
+            repository.lastMealGate = null
+            repository.lastMeal = meal().copy(hidden = true)
+            viewModel.onResumed()
+            runCurrent()
+            assertFalse(viewModel.uiState.value.lastMealVisible)
+            stale.complete(Unit)
+            runCurrent()
+            assertFalse(viewModel.uiState.value.lastMealVisible)
+        }
+
+    @Test
+    fun lateLunchKeepsCardAndDeletingDinnerRestoresCardOnResume() =
+        runTest {
+            val repository = FakeHomeRepository(lastMeal = meal())
+            val (viewModel, _) = start(repository)
+            viewModel.onResumed()
+            // 점심을 늦게 기록하면 서버는 hidden=false를 돌려준다.
+            viewModel.onResumed()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.lastMealVisible)
+            repository.lastMeal = meal().copy(hidden = true)
+            viewModel.onResumed()
+            runCurrent()
+            assertFalse(viewModel.uiState.value.lastMealVisible)
+            repository.lastMeal = meal()
+            viewModel.onResumed()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.lastMealVisible)
+        }
+
+    @Test
     fun cardExpiresFiveHoursAfterFirstPageAndIsVisibleUntilThen() {
         val meal = meal()
         assertEquals(Instant.parse("2026-11-14T13:00:00Z"), meal.expiresAt)

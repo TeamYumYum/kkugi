@@ -140,7 +140,7 @@ class MealHomeViewModel internal constructor(
             thumbnailJobs[meal.id] =
                 viewModelScope.launch {
                     try {
-                        val bytes = photos.loadPhoto(url)
+                        val bytes = photos.loadPhoto(meal.id, url)
                         _uiState.update { state ->
                             // 받는 사이 날짜가 바뀌었으면 버린다
                             if (state.day?.meals?.any { it.id == meal.id } == true) {

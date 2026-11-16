@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,9 +33,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,6 +68,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -137,6 +142,7 @@ private fun gBlockTop(
  * @param topInset 장면 위쪽에 겹쳐 놓은 제목의 높이. 하늘은 제목 뒤까지 깔고, 블럭과 꾸기는 이만큼 아래 영역에서 자리를 잡는다
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun GBlockPath(
     content: GrowthHomeContent,
     walkFrom: Int?,
@@ -149,7 +155,9 @@ private fun GBlockPath(
     modifier: Modifier = Modifier,
     topInset: Dp = 0.dp,
     returnButtonBottom: Dp = 0.dp,
+    horizontalInsets: WindowInsets = WindowInsets(0),
 ) {
+    var consumed by remember { mutableStateOf(WindowInsets(0)) }
     val playback = rememberKkugiPlayback()
     val walkStart = walkFrom?.takeIf { playback == KkugiPlayback.ANIMATED && it in content.path.indices }
     val finishWalk by rememberUpdatedState(onWalkFinished)
@@ -158,10 +166,12 @@ private fun GBlockPath(
     BoxWithConstraints(
         modifier =
             modifier
+                .onConsumedWindowInsetsChanged { consumed = it }
                 .fillMaxWidth()
                 .height(height)
                 // 산과 언덕은 길 영역 밖까지 그려 둔다. 아래 카드 위로 비어져 나오지 않게 자른다
                 .clipToBounds()
+                .testTag("growth-path-scene")
                 .semantics { contentDescription = description },
     ) {
         // 꾸기 크기는 제목 아래 영역의 높이로 정한다. 제목과 상태 표시줄 뒤까지 늘어난 하늘 때문에 꾸기가 커지지 않게 한다
@@ -172,9 +182,14 @@ private fun GBlockPath(
         val faceBase = base + PATH_BLOCK_FACE_HEIGHT / 2
         val path = content.path
         // 블럭이 적어 화면을 다 채우지 못해도 오늘 블럭이 같은 자리에 오도록 왼쪽 여백을 늘린다
-        val todayCenter = maxWidth * TODAY_VIEWPORT_FRACTION
+        val sidePadding = horizontalInsets.exclude(consumed).asPaddingValues()
+        val direction = LocalLayoutDirection.current
+        val leftInset = sidePadding.calculateLeftPadding(direction)
+        val rightInset = sidePadding.calculateRightPadding(direction)
+        val safeWidth = (maxWidth - leftInset - rightInset).coerceAtLeast(0.dp)
+        val todayCenter = safeWidth * TODAY_VIEWPORT_FRACTION
         val leftPadding = max(PATH_SIDE_PADDING, todayCenter - BLOCK_WIDTH / 2 - BLOCK_STEP * (path.size - 1))
-        val rightPadding = max(maxWidth - todayCenter - BLOCK_WIDTH / 2, PATH_SIDE_PADDING)
+        val rightPadding = max(safeWidth - todayCenter - BLOCK_WIDTH / 2, PATH_SIDE_PADDING)
         val trackWidth = leftPadding + BLOCK_STEP * (path.size - 1) + BLOCK_WIDTH + rightPadding
         val blockCenterX: (Int) -> Dp = { index -> leftPadding + BLOCK_STEP * index + BLOCK_WIDTH / 2 }
         // 처음부터 끝에 두어, 끝으로 미는 효과가 돌기 전 한 프레임 동안 "오늘로"가 깜박이지 않게 한다
@@ -203,15 +218,26 @@ private fun GBlockPath(
             }
         GardenSky(scroll, faceBase)
         GardenFar(scroll, faceBase, maxWidth)
+        // Paint the land across the cutout; clip dates and blocks to the safe viewport.
+        GardenLand(
+            spots.map { it.copy(x = it.x + leftInset) },
+            Modifier
+                .wrapContentWidth(Alignment.Start, unbounded = true)
+                .requiredWidth(trackWidth + leftInset + rightInset)
+                .fillMaxHeight()
+                .graphicsLayer { translationX = -scroll.value.toFloat() },
+        )
         Box(
             modifier =
                 Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(horizontalInsets)
+                    .clipToBounds()
                     .horizontalScroll(scroll)
                     .width(trackWidth)
                     .fillMaxHeight()
                     .testTag("growth-path-track"),
         ) {
-            GardenLand(spots, Modifier.width(trackWidth).fillMaxHeight())
             // 앞으로 올 날의 글자. 점선 자리처럼 누를 수 없고 읽히지 않는다
             spots.filter { it.future }.forEach { spot ->
                 PathDateLabel(
@@ -290,7 +316,7 @@ private fun GBlockPath(
         }
         val density = LocalDensity.current
         val todayCenterPx = with(density) { blockCenterX(path.lastIndex).toPx() }
-        val viewportPx = with(density) { maxWidth.toPx() }
+        val viewportPx = with(density) { safeWidth.toPx() }
         // 오늘 블럭의 가운데가 화면 오른쪽 밖으로 나가면 오늘을 놓친 것으로 본다. 스크롤마다 다시 그리지 않도록 참·거짓만 지켜본다
         val todayOutOfView by remember(todayCenterPx, viewportPx) {
             derivedStateOf { scroll.maxValue != Int.MAX_VALUE && todayCenterPx - scroll.value > viewportPx }
@@ -313,7 +339,12 @@ private fun GBlockPath(
                     // 오늘 블럭을 누른 것과 같은 흐름을 탄다. 설명 카드와 꾸기 걷기가 같은 규칙을 따른다
                     onSelectBlock(path.lastIndex, path.last())
                 },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = returnButtonBottom + 15.dp),
+                modifier =
+                    Modifier.align(Alignment.BottomEnd).windowInsetsPadding(horizontalInsets).padding(
+                        end = 12.dp,
+                        bottom =
+                            returnButtonBottom + 15.dp,
+                    ),
             )
         }
     }
@@ -412,6 +443,8 @@ fun GGrowthHomeScreen(
     // 탭 루트로 열리면 null이다. 그때는 앱바에 뒤로가기를 두지 않는다(S15P31E101-654)
     onBack: (() -> Unit)? = null,
     topCard: @Composable (Modifier) -> Unit = {},
+    horizontalInsets: WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+    bottomInsets: WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
 ) {
     var consumed by remember { mutableStateOf(WindowInsets(0, 0, 0, 0)) }
     val density = LocalDensity.current
@@ -427,6 +460,8 @@ fun GGrowthHomeScreen(
         uiState = uiState,
         onRefresh = onRefresh,
         statusBarTop = statusBarTop,
+        horizontalInsets = horizontalInsets,
+        bottomInsets = bottomInsets.exclude(consumed),
         modifier = modifier.onConsumedWindowInsetsChanged { consumed = it },
         onOpenStreak = onOpenStreak,
         onWalkFinished = onWalkFinished,
@@ -456,6 +491,8 @@ internal fun GGrowthHomeBody(
     onOpenBadges: () -> Unit = {},
     onBack: (() -> Unit)? = null,
     topCard: @Composable (Modifier) -> Unit = {},
+    horizontalInsets: WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+    bottomInsets: WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
 ) {
     var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
     val bodyScroll = rememberScrollState()
@@ -485,12 +522,12 @@ internal fun GGrowthHomeBody(
             if (onBack != null) {
                 // 쌓여 열린 화면은 가운데 앱바를 그대로 둔다. 이 앱바 제목에는 heading 표식을 두지 않는다. GAppBar의 Row에 걸면
                 // 뒤로가기 버튼까지 한 노드로 합쳐져 화면 읽기 도구가 뒤로가기를 따로 누를 수 없다. 제목만 표시하려면 :designsystem을 고쳐야 한다
-                Box(Modifier.padding(top = statusBarTop)) { GAppBar("성장 길", onBack = onBack) }
+                Box(Modifier.windowInsetsPadding(horizontalInsets).padding(top = statusBarTop)) { GAppBar("성장 길", onBack = onBack) }
             }
             // 탭 루트에서는 상태 표시줄과 제목을 하늘 장면 위에 얹는다. 장면은 그 뒤까지 깔리고, 블럭은 제목 아래 영역에서 자리를 잡는다
             val headerInset = if (onBack == null) statusBarTop + TAB_HEADER_TOP + TAB_HEADER_HEIGHT else 0.dp
             val density = LocalDensity.current
-            val tabBarInset = LocalGTabBarInset.current
+            val tabBarInset = maxOf(LocalGTabBarInset.current, bottomInsets.asPaddingValues().calculateBottomPadding())
             var sheetHeight by remember { mutableStateOf<Dp?>(null) }
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 // 시트가 장면을 [SHEET_OVERLAP]만큼 덮고, 시트 아래에는 탭 바 자리를 남긴다. 그 나머지를 장면이 쓴다
@@ -502,25 +539,31 @@ internal fun GGrowthHomeBody(
                     )
                 Column(Modifier.fillMaxSize().verticalScroll(bodyScroll)) {
                     if (content == null) {
-                        if (onBack == null) GrowthTabHeader(Modifier.padding(top = statusBarTop))
+                        if (onBack == null) {
+                            GrowthTabHeader(Modifier.windowInsetsPadding(horizontalInsets).padding(top = statusBarTop))
+                        }
                         // 불러오는 동안에는 장면과 시트가 없으므로 위쪽 카드는 제목 아래에 그대로 둔다
-                        topCard(Modifier.padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, bottom = GTheme.spacing.gap))
-                        if (uiState.hasError) {
-                            // 옛 화면의 느낌표 원을 되살린다. G 아이콘 세트에 느낌표가 없어 글리프로 그린다(리뷰 F1)
-                            Box(
-                                Modifier
-                                    .padding(GTheme.spacing.gutter)
-                                    .size(GTheme.spacing.xlarge)
-                                    .background(GTheme.colors.neutral, CircleShape)
-                                    .semantics { contentDescription = "오류" },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                GText("!", style = GTheme.typography.section, color = GTheme.colors.danger)
+                        Column(Modifier.fillMaxWidth().windowInsetsPadding(horizontalInsets)) {
+                            topCard(
+                                Modifier.padding(start = GTheme.spacing.gutter, end = GTheme.spacing.gutter, bottom = GTheme.spacing.gap),
+                            )
+                            if (uiState.hasError) {
+                                // 옛 화면의 느낌표 원을 되살린다. G 아이콘 세트에 느낌표가 없어 글리프로 그린다(리뷰 F1)
+                                Box(
+                                    Modifier
+                                        .padding(GTheme.spacing.gutter)
+                                        .size(GTheme.spacing.xlarge)
+                                        .background(GTheme.colors.neutral, CircleShape)
+                                        .semantics { contentDescription = "오류" },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    GText("!", style = GTheme.typography.section, color = GTheme.colors.danger)
+                                }
+                                GText("성장 기록을 불러오지 못했어요")
+                                GButton("다시 시도", onRefresh, Modifier.padding(GTheme.spacing.gutter), enabled = !uiState.isLoading)
+                            } else {
+                                GGrowthHomeLoading()
                             }
-                            GText("성장 기록을 불러오지 못했어요")
-                            GButton("다시 시도", onRefresh, Modifier.padding(GTheme.spacing.gutter), enabled = !uiState.isLoading)
-                        } else {
-                            GGrowthHomeLoading()
                         }
                     } else {
                         val walkTo =
@@ -546,6 +589,7 @@ internal fun GGrowthHomeBody(
                                     }
                                 },
                                 height = pathHeight,
+                                horizontalInsets = horizontalInsets,
                                 allowReturnToToday = !automaticWalk,
                                 topInset = headerInset,
                                 // 시트가 덮는 아래쪽을 비켜 "오늘로"를 놓는다
@@ -563,7 +607,9 @@ internal fun GGrowthHomeBody(
                                     }
                                 },
                             )
-                            if (onBack == null) GrowthTabHeader(Modifier.padding(top = statusBarTop))
+                            if (onBack == null) {
+                                GrowthTabHeader(Modifier.windowInsetsPadding(horizontalInsets).padding(top = statusBarTop))
+                            }
                         }
                         Column(
                             Modifier
@@ -571,6 +617,7 @@ internal fun GGrowthHomeBody(
                                 .onSizeChanged { sheetHeight = with(density) { it.height.toDp() } }
                                 .fillMaxWidth()
                                 .background(GTheme.colors.background, RoundedCornerShape(topStart = SHEET_RADIUS, topEnd = SHEET_RADIUS))
+                                .windowInsetsPadding(horizontalInsets)
                                 .padding(horizontal = GTheme.spacing.gutter)
                                 .padding(top = SHEET_TOP - STREAK_ROW_SLACK, bottom = GTheme.spacing.gutter),
                         ) {
@@ -629,6 +676,8 @@ internal fun GGrowthHomeBody(
             key(automatic) {
                 GWeeklyCelebration(
                     weeks = checkNotNull(content).workoutStreakWeeks,
+                    horizontalInsets = horizontalInsets,
+                    bottomInsets = bottomInsets,
                     onDismiss =
                         if (automatic) {
                             onCelebrationDismissed
@@ -848,6 +897,8 @@ private fun GrowthTabHeader(modifier: Modifier = Modifier) {
 @Composable
 private fun GWeeklyCelebration(
     weeks: Int,
+    horizontalInsets: WindowInsets,
+    bottomInsets: WindowInsets,
     onDismiss: () -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
@@ -867,7 +918,11 @@ private fun GWeeklyCelebration(
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.padding(GTheme.spacing.gutter).verticalScroll(rememberScrollState()),
+            Modifier
+                .windowInsetsPadding(horizontalInsets)
+                .windowInsetsPadding(bottomInsets)
+                .padding(GTheme.spacing.gutter)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(GTheme.spacing.gap),
         ) {

@@ -28,6 +28,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -50,6 +53,7 @@ import com.nyamnyam.designsystem.component.KkugiTab
 import com.nyamnyam.designsystem.g.GBottomBar
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.LocalGTabBarInset
+import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
 import com.nyamnyam.feature.coaching.ui.nutritionchat.NutritionChatNavigation
 import com.nyamnyam.feature.coaching.ui.nutritionchat.NutritionChatRoute
@@ -167,8 +171,11 @@ internal fun NyamNavHost(
     }
     val selectedTab = MainTabs.tabOf(currentRoute)
     val tabBarDensity = LocalDensity.current
-    val tabBarInsetPx = with(tabBarDensity) { GTheme.spacing.tabBarInset.toPx() }
-    // 좌우·아래 시스템 바 여백은 MainActivity가, 위쪽은 화면마다 screen()이 처리한다. 본문은 전체를 채우고 탭 바만 아래에 겹친다.
+    val bottomInsetPx = WindowInsets.safeDrawing.getBottom(tabBarDensity)
+    // 일반 탭 화면은 screen이 아래 여백을 이미 확보한다. 장면 화면에만 시스템 바 높이를 더한다.
+    val sceneBottomInsetPx = if (currentRoute == "home" || currentRoute == "growth-home") bottomInsetPx else 0
+    val tabBarInsetPx = with(tabBarDensity) { GTheme.spacing.tabBarInset.toPx() } + sceneBottomInsetPx
+    // 탭 바와 시스템 바의 실제 높이를 함께 전달한다. 배경은 두 영역 뒤에도 이어진다.
     CompositionLocalProvider(
         // 각 Route의 GTheme이 밀도를 키워도 실제 여백은 탭 바와 같은 크기를 유지한다.
         LocalGTabBarInset providesComputed {
@@ -187,7 +194,11 @@ internal fun NyamNavHost(
                         GBottomBar(
                             selected = selectedTab,
                             onSelect = navController::navigateToTab,
-                            modifier = Modifier.align(Alignment.BottomCenter),
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
                         )
                     }
                 }
@@ -197,7 +208,7 @@ internal fun NyamNavHost(
 }
 
 /**
- * 화면을 등록하면서 상태 표시줄 여백을 준다. 앱 루트([MainActivity])는 좌우와 아래 여백만 처리하고 위쪽은 여기서 화면마다 준다.
+ * 화면 배경을 깐 뒤 시스템 바의 안전 여백을 준다. 앱 루트([MainActivity])는 여백을 주지 않는다.
  * 상태 표시줄 뒤까지 배경을 그리는 화면(홈·성장 탭)만 [composable]을 바로 쓰고 여백을 스스로 처리한다.
  * 여백을 NavHost 전체에 걸면 그 화면으로 오가는 전환 동안 나가는 화면이 위아래로 밀린다. 그래서 화면 단위로 건다.
  */
@@ -207,7 +218,36 @@ private fun NavGraphBuilder.screen(
     content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
 ) {
     composable(route = route, arguments = arguments) { entry ->
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+        // G 시안의 단색 배경은 노치까지 이어 그리고, 버튼과 글자만 안전 영역에 둔다.
+        val background =
+            when (route) {
+                "meal-home", "workout-home", "my" -> GTheme.colors.background
+                NutritionChatNavigation.ROUTE, WeeklyReportNavigation.ROUTE, WEIGHT_RECORDS_ROUTE, TARGET_CALORIE_ROUTE ->
+                    GTheme.colors.background
+                else -> KkugiTheme.colors.bgLayerDefault
+            }
+        val horizontalInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+        val bottomInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+        // 운영 화면은 G 배경을 쓴다. 로그인 고유 장면과 개발 화면은 기존 기본색을 유지한다.
+        val bottomBackground =
+            when (route) {
+                "login", DEV_MENU_ROUTE, "design-catalog" -> KkugiTheme.colors.bgLayerDefault
+                else -> GTheme.colors.background
+            }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    // 좌우와 아래 띠를 칠해 상태 표시줄 배경은 그대로 둔다.
+                    val left = horizontalInsets.getLeft(this, layoutDirection).toFloat()
+                    val right = horizontalInsets.getRight(this, layoutDirection).toFloat()
+                    val bottom = bottomInsets.getBottom(this).toFloat()
+                    drawRect(bottomBackground, topLeft = Offset(0f, size.height - bottom), size = Size(size.width, bottom))
+                    drawRect(background, size = Size(left, size.height))
+                    drawRect(background, topLeft = Offset(size.width - right, 0f), size = Size(right, size.height))
+                }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+                .windowInsetsPadding(bottomInsets),
+        ) {
             content(entry)
         }
     }
@@ -840,7 +880,7 @@ private fun NyamNavGraph(
         screen(route = "coaching-home") {
             CoachingHomeRoute()
         }
-        // 성장 탭만 상태 표시줄 뒤까지 하늘을 그린다. 위쪽 여백은 화면이 글자와 버튼에만 직접 준다
+        // 성장 장면은 노치와 상태 표시줄 뒤까지 그린다. 화면이 글자와 버튼의 안전 여백을 직접 준다
         composable(route = "growth-home") { entry ->
             GrowthHomeRoute(
                 onOpenStreak = { navController.navigateFrom(entry, StreakDetailNavigation.ROUTE) },

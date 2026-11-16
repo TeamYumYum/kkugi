@@ -20,6 +20,7 @@ class DefaultMealMutationRepository
     @Inject
     constructor(
         private val service: MealMutationService,
+        private val photoCache: MealPhotoCache = MealPhotoCache(),
     ) : MealMutationRepository {
         override suspend fun load(mealId: Long): EditableMeal = apiCall({ service.getMeal(mealId) }) { it.data }.toEditableMeal()
 
@@ -43,9 +44,13 @@ class DefaultMealMutationRepository
                         },
                 )
             apiCall({ service.changeMeal(mealId, request) }) { it.data }
+            photoCache.invalidate(mealId)
         }
 
-        override suspend fun delete(mealId: Long) = apiCallUnit { service.deleteMeal(mealId) }
+        override suspend fun delete(mealId: Long) {
+            apiCallUnit { service.deleteMeal(mealId) }
+            photoCache.invalidate(mealId)
+        }
     }
 
 private val KOREA: ZoneId = ZoneId.of("Asia/Seoul")

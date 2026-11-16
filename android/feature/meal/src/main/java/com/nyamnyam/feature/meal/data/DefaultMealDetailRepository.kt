@@ -30,10 +30,16 @@ class DefaultMealDetailRepository
     constructor(
         private val service: MealDetailService,
         private val photoDownloader: PhotoDownloader,
+        private val photoCache: MealPhotoCache = MealPhotoCache(),
     ) : MealDetailRepository {
         override suspend fun loadMeal(mealId: Long): MealDetail = apiCall({ service.getMeal(mealId) }) { it.data }.toMealDetail()
 
         override suspend fun loadPhoto(photoUrl: String): ByteArray = photoDownloader.download(photoUrl)
+
+        override suspend fun loadPhoto(
+            mealId: Long,
+            photoUrl: String,
+        ): ByteArray = photoCache.load(mealId) { photoDownloader.download(photoUrl) }
     }
 
 private val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
