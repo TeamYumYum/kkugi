@@ -199,8 +199,14 @@ const val G_TOAST_DURATION_MS: Long = 3_000L
 
 /**
  * [state]의 알림을 [durationMillis] 동안 보인 뒤 내린다. 0.25초 동안 나타나고 사라진다(움직임 줄이기 설정이면 바로).
- * 시안 위치는 화면 아래에서 96, 좌우 18이다(`.ftoast`). 화면의 Box 안에서
- * `Modifier.align(Alignment.BottomCenter).padding(start = 18.dp, end = 18.dp, bottom = 96.dp)`처럼 붙인다.
+ * 위치는 호출 화면이 화면의 Box 안에서 `Modifier.align(Alignment.BottomCenter)`로 정한다. 좌우 여백은 `GTheme.spacing.gutter`(18)이다.
+ * 아래 여백은 화면 아래에 고정된 버튼이나 바가 있는지에 따라 다르게 준다.
+ * - 고정 버튼이나 바가 있는 화면은 알림을 그 위에 띄운다. 시안의 아래 96(`.ftoast`)은 이 경우의 값이다.
+ *   운동 중 화면(`WorkoutSessionScreen`)이 이렇게 쓴다.
+ * - 고정 버튼이나 바가 없는 화면은 아래 여백을 `GTheme.spacing.gutter`로 준다.
+ *   96을 그대로 쓰면 알림이 화면 중간에 뜬다.
+ *
+ * 시스템 내비게이션 바 여백은 `MainActivity`가 앱 루트에서 이미 준다. 그래서 아래 여백에 더하지 않는다.
  */
 @Composable
 fun GToastHost(
