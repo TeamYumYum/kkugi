@@ -19,7 +19,8 @@ import kotlinx.coroutines.flow.first
 /**
  * AI 추천 결과를 생명주기에 맞춰 연결한다. 운동 바꾸기는 규칙 추천처럼 검색 화면으로 가고, 돌아오면 고른 운동 ID를 한 번 소비한다.
  *
- * @param onBack 설문으로 돌아간다. "설문 고쳐서 다시 받기"도 같다(입력은 설문에 남아 있다)
+ * @param onBack 설문으로 돌아간다. "설문 고쳐서 다시 받기"도 같다(입력은 설문에 남아 있다).
+ *   결과가 보이면 확인 창에서 나가기를 고른 뒤에만 부른다(S15P31E101-733)
  * @param onFinished 가져왔거나(가져온 수와 함께) 저장됐는지 모르는 화면에서 뒤로 갔다(수 0).
  *   :app이 결과와 수를 넘기고 추천 흐름을 닫는다. 추천을 연 화면이 "루틴 N개를 가져왔어요" 알림을 띄운다
  * @param onOpenRoutineList 저장됐는지 모를 때 "내 루틴 보기"를 눌렀다. :app이 결과를 넘기고 추천 흐름을 닫은 뒤 내 루틴 목록을 연다
@@ -41,6 +42,7 @@ fun AiRoutineResultRoute(
     val currentOnFinished by rememberUpdatedState(onFinished)
     val currentOnOpenRoutineList by rememberUpdatedState(onOpenRoutineList)
     val back = { if (viewModel.onBack()) onBack() }
+    val retake = { if (viewModel.onRetakeSurvey()) onBack() }
     BackHandler(onBack = back)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         consumeSelectedExerciseId()?.let(viewModel::onExerciseSelected)
@@ -77,7 +79,9 @@ fun AiRoutineResultRoute(
                     onRetry = viewModel::onRetry,
                     onOpenRoutines = viewModel::onOpenRoutines,
                     onCreateRoutine = onCreateRoutine,
-                    onRetakeSurvey = back,
+                    onRetakeSurvey = retake,
+                    onLeaveConfirm = { if (viewModel.onLeaveConfirmed()) onBack() },
+                    onLeaveDismiss = viewModel::onLeaveDismissed,
                     onSave = viewModel::onSave,
                 ),
             modifier = modifier,

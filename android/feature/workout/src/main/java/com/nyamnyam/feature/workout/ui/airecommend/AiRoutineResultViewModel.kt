@@ -32,6 +32,7 @@ import javax.inject.Inject
  * @property comment 꾸기 말풍선. 이 앱이 방금 받은 추천에만 있다
  * @property savedCount 서버가 저장을 확인한 루틴 수. [result]와 함께 넘겨 연 화면이 "루틴 N개를 가져왔어요" 알림을 띄운다
  * @property openRoutineList [result]와 함께 내 루틴 목록을 열라는 표시(저장됐는지 모를 때의 "내 루틴 보기")
+ * @property leaveConfirm 결과가 사라진다고 묻는 확인 창. 나가는 이유에 따라 문구가 다르다(S15P31E101-733)
  */
 data class AiRoutineResultUiState(
     val routines: List<RoutineChoiceUi> = emptyList(),
@@ -47,10 +48,17 @@ data class AiRoutineResultUiState(
     val result: RoutineRecommendResult? = null,
     val savedCount: Int = 0,
     val openRoutineList: Boolean = false,
+    val leaveConfirm: AiResultLeave? = null,
 ) {
     val selectedCount: Int get() = routines.count { it.isSelected }
     val canSave: Boolean get() = !isLoading && !isSaving && !loadFailed && selectedCount > 0
+
+    /** 나가면 잃는 추천 결과가 보이는 상태. 불러오는 중이거나 실패했으면 잃을 것이 없다 */
+    val showsResult: Boolean get() = !isLoading && !loadFailed && routines.isNotEmpty()
 }
+
+/** 추천 결과에서 나가는 이유. 뒤로(시스템·위 뒤로)와 "다시 받기"는 확인 문구가 다르다 */
+enum class AiResultLeave { BACK, RETAKE }
 
 /**
  * AI 추천 결과(REQ-WORKOUT-01·32, 플랜 S15P31E101-575 결정 9). 다시 보기 API로 그리므로 프로세스가 끝나도 같은 추천을 다시 연다.
@@ -119,11 +127,31 @@ class AiRoutineResultViewModel
 
         /**
          * 저장 중에는 나가지 않는다. 저장됐는지 모르면 UNKNOWN을 넘겨 내 루틴이 서버 목록을 새로 받게 한다.
-         * 저장 실패 화면에서는 고르던 루틴으로 돌아간다. @return 그냥 나가도 되면 true
+         * 저장 실패 화면에서는 고르던 루틴으로 돌아간다. 결과가 보이면 바로 나가지 않고 나가기 확인 창을 연다(S15P31E101-733).
+         * 확인 창이 열려 있으면 창만 닫는다. @return 그냥 나가도 되면 true
          */
-        fun onBack(): Boolean {
+        fun onBack(): Boolean = leave(AiResultLeave.BACK)
+
+        /** "다시 받기". 결과가 보이면 설문 고치기 확인 창을 연다. 나머지는 [onBack]과 같다. @return 설문으로 돌아가도 되면 true */
+        fun onRetakeSurvey(): Boolean = leave(AiResultLeave.RETAKE)
+
+        /** 확인 창에서 "나가기"·"설문 고치기"를 눌렀다. 창을 닫고 설문으로 돌아가게 한다. @return 창이 열려 있었으면 true */
+        fun onLeaveConfirmed(): Boolean {
+            val opened = _uiState.value.leaveConfirm != null
+            _uiState.update { it.copy(leaveConfirm = null) }
+            return opened
+        }
+
+        /** 확인 창에서 "계속 보기"를 눌렀거나 창을 닫았다. 결과 화면에 머문다 */
+        fun onLeaveDismissed() = _uiState.update { it.copy(leaveConfirm = null) }
+
+        private fun leave(reason: AiResultLeave): Boolean {
             val state = _uiState.value
             return when {
+                state.leaveConfirm != null -> {
+                    onLeaveDismissed()
+                    false
+                }
                 state.isSaving -> false
                 state.notice == RecommendNotice.SAVE_UNKNOWN -> {
                     finish(RoutineRecommendResult.UNKNOWN, openRoutineList = false)
@@ -131,6 +159,10 @@ class AiRoutineResultViewModel
                 }
                 state.notice == RecommendNotice.SAVE_FAILED -> {
                     _uiState.update { it.copy(notice = null) }
+                    false
+                }
+                state.showsResult -> {
+                    _uiState.update { it.copy(leaveConfirm = reason, exerciseSheet = null) }
                     false
                 }
                 else -> true
