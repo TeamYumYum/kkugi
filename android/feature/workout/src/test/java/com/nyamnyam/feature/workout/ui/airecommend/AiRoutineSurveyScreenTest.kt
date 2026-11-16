@@ -98,6 +98,18 @@ class AiRoutineSurveyScreenTest {
         composeRule.onNodeWithText("직접 입력").assertExists()
     }
 
+    /** S15P31E101-746 T1·T2. 접힌 목표 줄과 기다림 화면 요약은 직접 적은 목표의 앞뒤 공백을 잘라 보인다 */
+    @Test
+    fun `목표_줄은_적은_글의_앞뒤_공백을_자른다`() {
+        val input = AiSurveyInput(timesPerWeek = 3, goal = AiGoal.CUSTOM, goalNote = " Marathon ")
+        show(AiRoutineSurveyUiState(input = input))
+        composeRule.onNodeWithText("방식 상관없음 · Marathon").assertExists()
+        composeRule.onNodeWithText("방식 상관없음 ·  Marathon ").assertDoesNotExist()
+
+        update(AiRoutineSurveyUiState(input = input, phase = SurveyPhase.SUBMITTING))
+        composeRule.onNodeWithText("Marathon · ").assertExists()
+    }
+
     /** S15P31E101-731 T4·T5. 목표·통증 직접 입력칸 아래에 자유 입력칸처럼 흐린 예시와 글자 수를 함께 보인다 */
     @Test
     fun `직접_입력칸에_예시와_글자_수를_보인다`() {
