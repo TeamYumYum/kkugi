@@ -96,7 +96,9 @@ import com.nyamnyam.feature.growth.ui.badges.BadgeTexts
 import com.nyamnyam.feature.growth.ui.badges.GBadgeMedal
 import com.nyamnyam.feature.growth.ui.badges.earnedCount
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -554,7 +556,10 @@ internal fun GGrowthHomeBody(
                                         // 블럭을 값으로 찾지 않는다. indexOf가 못 찾으면 -1이 되고 coerceIn이 그걸 0으로 바꿔
                                         // 꾸기가 엉뚱한 칸으로 간다. 그린 자리의 번호를 그대로 받는다
                                         selectionWalk = SelectionWalk(from = standingIndex, to = index)
-                                        replayAfterWalk = block.workout == WorkoutBlockMark.WEEKLY_GOAL
+                                        replayAfterWalk =
+                                            block.workout == WorkoutBlockMark.WEEKLY_GOAL &&
+                                            block.date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) ==
+                                            pathEnd?.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                                     }
                                 },
                             )
