@@ -69,7 +69,9 @@ class WeightRecordViewModel
         fun onEditingChange(text: String) {
             _uiState.update { state ->
                 val editing = state.editing ?: return
-                state.copy(editing = editing.copy(text = WeightInput.filter(text), error = null))
+                val filtered = WeightInput.filter(text)
+                // 걸러 낸 글자가 있으면 왜 안 들어갔는지 알린다(S15P31E101-741)
+                state.copy(editing = editing.copy(text = filtered, error = if (filtered != text) WeightInput.limitError(text) else null))
             }
         }
 

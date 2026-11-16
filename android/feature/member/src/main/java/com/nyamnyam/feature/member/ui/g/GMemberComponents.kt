@@ -143,6 +143,7 @@ internal fun GMemberField(
  * 시트를 열면 입력 칸에 초점을 주고 커서를 값 끝에 둔다. 빈 값으로는 확인할 수 없다.
  *
  * @param sanitize 폼이 받는 글자만 남기는 함수. 초안도 같은 규칙으로 거른다
+ * @param limitHint 거른 글자가 있을 때 걸러지기 전 입력을 받아 칸을 빨갛게 하고 보일 이유를 돌려준다. 없으면 말없이 거른다(S15P31E101-741)
  */
 @Composable
 internal fun GMemberEditableRow(
@@ -157,6 +158,7 @@ internal fun GMemberEditableRow(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     sanitize: (String) -> String = { it },
     validate: (String) -> String? = { null },
+    limitHint: (String) -> String? = { null },
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     GMemberRow(label, display.ifEmpty { "입력해 주세요" }, enabled) { open = true }
@@ -168,6 +170,8 @@ internal fun GMemberEditableRow(
             }
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { focus.requestFocus() }
+            // 방금 친 글자가 걸러졌는지. 다음 입력이 걸러지지 않으면 지운다
+            var limitMessage by remember { mutableStateOf<String?>(null) }
             val draftError = validate(draft.text)
             val canCommit = enabled && draft.text.isNotBlank() && draftError == null
             val commit = {
@@ -182,13 +186,14 @@ internal fun GMemberEditableRow(
                 value = draft,
                 onValueChange = { next ->
                     val clean = sanitize(next.text)
+                    limitMessage = if (clean != next.text) limitHint(next.text) else null
                     // 걸러 낸 글자가 있으면 커서를 끝에 둔다. 걸러지기 전의 자리는 맞지 않는다
                     draft = if (clean == next.text) next else TextFieldValue(clean, TextRange(clean.length))
                 },
                 modifier = Modifier.focusRequester(focus),
                 enabled = enabled,
                 // 저장할 때 난 오류는 그 값을 그대로 둔 동안만 보인다
-                error = draftError ?: error.takeIf { draft.text == value },
+                error = limitMessage ?: draftError ?: error.takeIf { draft.text == value },
                 suffix = suffix,
                 keyboardOptions = keyboardOptions.copy(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { commit() }),

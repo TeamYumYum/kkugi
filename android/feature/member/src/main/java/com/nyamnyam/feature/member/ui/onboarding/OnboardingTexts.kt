@@ -78,6 +78,24 @@ internal object OnboardingTexts {
             BirthDateError.TOO_YOUNG -> "만 14세 이상만 가입할 수 있어요"
         }
 
+    /** 키 칸에서 걸러진 이유. 무엇을 잘못 적었는지 하나씩 알린다(S15P31E101-741) */
+    fun heightInputLimit(raw: String): String? = inputLimit(decimalLimit(raw, HEIGHT_FRACTION_DIGITS), "250cm", "둘째")
+
+    /** 몸무게 칸에서 걸러진 이유 */
+    fun weightInputLimit(raw: String): String? = inputLimit(decimalLimit(raw, WEIGHT_FRACTION_DIGITS), "300kg", "첫째")
+
+    private fun inputLimit(
+        limit: DecimalLimit?,
+        max: String,
+        place: String,
+    ): String? =
+        when (limit) {
+            DecimalLimit.NOT_NUMBER -> "숫자와 소수점만 적을 수 있어요"
+            DecimalLimit.TOO_MANY_DIGITS -> "${max}까지 적을 수 있어요"
+            DecimalLimit.TOO_MANY_DECIMALS -> "소수 $place 자리까지 적을 수 있어요"
+            null -> null
+        }
+
     fun heightError(error: MeasureError): String = measureError(error, name = "키", range = "100~250cm")
 
     fun weightError(error: MeasureError): String = measureError(error, name = "몸무게", range = "20~300kg")

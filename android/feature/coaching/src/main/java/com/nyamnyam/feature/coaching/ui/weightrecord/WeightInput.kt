@@ -9,6 +9,9 @@ enum class WeightError {
     INVALID_FORMAT,
     OUT_OF_RANGE,
     TOO_MANY_DECIMALS,
+
+    /** 정수 세 자리를 넘게 쳐서 입력에서 걸렀다(S15P31E101-741) */
+    TOO_MANY_DIGITS,
 }
 
 /** 직접 입력한 글자를 확인한 결과. */
@@ -31,23 +34,30 @@ internal object WeightInput {
     val MAX: BigDecimal = BigDecimal("300")
     val STEP: BigDecimal = BigDecimal("0.1")
 
-    /** 정밀도와 범위 오류를 안내할 수 있도록 소수 셋째 자리까지 입력에 남긴다. */
-    private const val MAX_CHARS = 7
+    /** 정수 세 자리(최대 300)와 소수 첫째 자리까지만 입력에 남긴다. 넘는 글자는 치는 순간 버린다(S15P31E101-741) */
+    private const val INTEGER_DIGITS = 3
+    private const val FRACTION_DIGITS = 1
 
-    /** 숫자와 첫 번째 소수점만 남긴다. 글자를 거르기만 하고, 규칙 확인은 확정할 때 한다. */
+    /** 숫자와 첫 번째 소수점만 남기고 자릿수를 넘는 글자를 버린다. 범위 확인은 확정할 때 한다. */
     fun filter(text: String): String {
-        val builder = StringBuilder()
-        var hasDot = false
-        for (char in text) {
-            when {
-                char.isDigit() -> builder.append(char)
-                char == '.' && !hasDot -> {
-                    builder.append(char)
-                    hasDot = true
-                }
-            }
+        val kept = text.filter { it.isDigit() || it == '.' }
+        val dot = kept.indexOf('.')
+        if (dot < 0) return kept.take(INTEGER_DIGITS)
+        val fraction = kept.substring(dot + 1).filter(Char::isDigit).take(FRACTION_DIGITS)
+        return kept.take(dot).take(INTEGER_DIGITS) + "." + fraction
+    }
+
+    /** 걸러지기 전 입력이 무엇을 넘었는지. 무엇을 잘못 적었는지 하나씩 알리려고 쓴다(S15P31E101-741) */
+    fun limitError(raw: String): WeightError? {
+        if (raw.any { !it.isDigit() && it != '.' } || raw.count { it == '.' } > 1) return WeightError.INVALID_FORMAT
+        val dot = raw.indexOf('.')
+        val integer = if (dot < 0) raw else raw.substring(0, dot)
+        val fraction = if (dot < 0) "" else raw.substring(dot + 1)
+        return when {
+            fraction.length > FRACTION_DIGITS -> WeightError.TOO_MANY_DECIMALS
+            integer.length > INTEGER_DIGITS -> WeightError.TOO_MANY_DIGITS
+            else -> null
         }
-        return builder.take(MAX_CHARS).toString()
     }
 
     fun parse(text: String): WeightParse {

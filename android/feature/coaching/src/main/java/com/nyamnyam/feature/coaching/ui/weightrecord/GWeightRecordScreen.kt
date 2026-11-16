@@ -276,14 +276,6 @@ private fun ColumnScope.EditingValue(
             color = GTheme.colors.danger,
             textAlign = TextAlign.Center,
         )
-    } else {
-        // 글자 배율이 커서 두 줄이 되어도 낱말 가운데서 끊기지 않게 한다
-        GText(
-            WeightRecordTexts.EDITING_HINT,
-            style = GTheme.typography.label.wordWrap(),
-            color = GTheme.colors.muted,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 
