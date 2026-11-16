@@ -8,4 +8,9 @@
     <string name="meal_photo_save_invalid">입력한 내용을 확인해 주세요. 목록에서 빠진 음식이면 다시 검색해 담아 주세요.</string>
     <string name="meal_photo_save_not_onboarded">기본 정보 입력을 마친 뒤에 저장할 수 있어요.</string>
     <string name="meal_photo_save_failed">식사를 저장하지 못했어요. 잠시 뒤 다시 저장해 주세요.</string>
+    <!-- 저장 응답을 받지 못한 채 뒤로 가기를 눌렀을 때 묻는 대화상자(S15P31E101-718) -->
+    <string name="meal_photo_leave_unconfirmed_title">저장됐는지 확인하지 못했어요</string>
+    <string name="meal_photo_leave_unconfirmed_message">이미 저장됐을 수 있어요. 나가면 식사 목록에서 확인해 주세요.</string>
+    <string name="meal_photo_leave_unconfirmed_leave">나가기</string>
+    <string name="meal_photo_leave_unconfirmed_retry">다시 저장</string>
 </resources>

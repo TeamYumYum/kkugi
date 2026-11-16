@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nyamnyam.designsystem.g.GConfirmDialog
 import com.nyamnyam.feature.meal.R
 import com.nyamnyam.feature.meal.data.MealPhotoRecognition
 import com.nyamnyam.feature.meal.ui.foodsearch.FoodSearchScreen
@@ -23,7 +24,7 @@ import com.nyamnyam.feature.meal.ui.mealentry.rememberMealConfirmStateKeeper
  * 저장이 끝나면 완료 화면 없이 곧바로 [onSaved]를 부른다.
  * 음식 시트의 `다른 음식 검색`으로 M5에 갔다가 뒤로 돌아오면 같은 시트가 고른 후보와 친 그램째 다시 열린다. M5에서 음식을 고르면 행을 바꾸고 시트 없이 M3로 돌아온다.
  *
- * @param onBack 이 목적지를 떠난다. 묻지 않고 바로 떠나며, 검색 중의 뒤로는 검색만 닫는다
+ * @param onBack 이 목적지를 떠난다. 검색 중의 뒤로는 검색만 닫는다. 응답을 받지 못한 저장이 있으면 이미 저장됐을 수 있다고 물은 뒤 떠난다
  * @param onRetake M6 `다시 찍기`(앨범이면 `다시 고르기`)
  * @param source 사진을 가져온 곳. M6 다시 가져오기 버튼의 문구를 정한다
  */
@@ -82,11 +83,27 @@ internal fun GMealPhotoConfirmContent(
         return
     }
 
-    BackHandler { if (viewModel.onBackRequested()) onBack() }
+    val requestBack = { if (viewModel.onBackRequested()) onBack() }
+    BackHandler(onBack = requestBack)
+    if (uiState.isLeaveConfirming) {
+        // 덮개와 뒤로 가기도 `나가기`와 같다. 회원이 이미 떠나려고 뒤로 가기를 눌렀기 때문이다
+        val leave = {
+            viewModel.onLeaveDismissed()
+            onBack()
+        }
+        GConfirmDialog(
+            title = stringResource(R.string.meal_photo_leave_unconfirmed_title),
+            message = stringResource(R.string.meal_photo_leave_unconfirmed_message),
+            confirmLabel = stringResource(R.string.meal_photo_leave_unconfirmed_retry),
+            onConfirm = viewModel::onLeaveRetried,
+            dismissLabel = stringResource(R.string.meal_photo_leave_unconfirmed_leave),
+            onDismiss = leave,
+        )
+    }
     if (!uiState.recognized && uiState.foods.isEmpty()) {
         MealPhotoFailedScreen(
             preview = preview,
-            onClose = onBack,
+            onClose = requestBack,
             onSearch = viewModel::onSearchOpened,
             onRetake = onRetake,
             modifier = modifier,
@@ -106,7 +123,7 @@ internal fun GMealPhotoConfirmContent(
             saveError = uiState.saveError?.let { stringResource(it.messageRes()) },
             actions =
                 MealConfirmActions(
-                    onBack = { if (viewModel.onBackRequested()) onBack() },
+                    onBack = requestBack,
                     onMealTimeApplied = { type, time ->
                         viewModel.onMealTypeChanged(type)
                         viewModel.onTimeChanged(time)
