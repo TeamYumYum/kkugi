@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
@@ -62,6 +63,54 @@ class NutritionChatSourceTest {
                 assertTrue(call.isCanceled())
             }
         }
+
+    // S15P31E101-709 T1. 서버가 이미 닫았을 수 있는 공용 풀의 연결을 채팅이 쓰지 않는다
+    @Test fun doesNotReuseConnectionLeftByOtherCalls() =
+        runBlocking {
+            MockWebServer().use { server ->
+                server.enqueue(MockResponse().setBody("ok"))
+                repeat(2) { server.enqueue(clarification()) }
+                val client = OkHttpClient()
+                client.newCall(Request.Builder().url(server.url("/api/v1/home")).build()).execute().use { it.body!!.string() }
+                val source = NutritionChatSource(client, server.url("/").toString())
+                repeat(2) {
+                    assertEquals(
+                        "done",
+                        source
+                            .ask("질문")
+                            .toList()
+                            .single()
+                            .event,
+                    )
+                }
+                assertEquals(0, server.takeRequest().sequenceNumber)
+                assertEquals(0, server.takeRequest().sequenceNumber)
+                assertEquals(0, server.takeRequest().sequenceNumber)
+            }
+        }
+
+    // S15P31E101-709 T2. 요청을 보낸 뒤 연결이 끊기면 다시 보내지 않고 연결 오류로 알린다(API 규약 9장)
+    @Test fun connectionDroppedAfterRequestIsNotResent() =
+        runBlocking {
+            MockWebServer().use { server ->
+                server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+                server.enqueue(clarification())
+                try {
+                    NutritionChatSource(OkHttpClient(), server.url("/").toString()).ask("질문").toList()
+                    fail("expected network failure")
+                } catch (e: ApiException) {
+                    assertEquals(ApiException.NETWORK, e.code)
+                }
+                assertEquals(1, server.requestCount)
+            }
+        }
+
+    private fun clarification() =
+        MockResponse()
+            .setHeader("Content-Type", "text/event-stream")
+            .setBody(
+                "event: done\ndata: {\"messageId\":\"id\",\"status\":\"out_of_scope\",\"claimCount\":0,\"clarification\":\"영양 질문을 보내 주세요\",\"pipelineVersion\":\"v1\"}\n\n",
+            )
 
     @Test fun postsGeneratedRequestAndReceivesClarification() =
         runBlocking {
