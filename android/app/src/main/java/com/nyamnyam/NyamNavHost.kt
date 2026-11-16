@@ -28,6 +28,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -50,6 +53,7 @@ import com.nyamnyam.designsystem.component.KkugiTab
 import com.nyamnyam.designsystem.g.GBottomBar
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.designsystem.g.LocalGTabBarInset
+import com.nyamnyam.designsystem.theme.KkugiTheme
 import com.nyamnyam.feature.coaching.ui.coachinghome.CoachingHomeRoute
 import com.nyamnyam.feature.coaching.ui.nutritionchat.NutritionChatNavigation
 import com.nyamnyam.feature.coaching.ui.nutritionchat.NutritionChatRoute
@@ -168,7 +172,7 @@ internal fun NyamNavHost(
     val selectedTab = MainTabs.tabOf(currentRoute)
     val tabBarDensity = LocalDensity.current
     val tabBarInsetPx = with(tabBarDensity) { GTheme.spacing.tabBarInset.toPx() }
-    // 좌우·아래 시스템 바 여백은 MainActivity가, 위쪽은 화면마다 screen()이 처리한다. 본문은 전체를 채우고 탭 바만 아래에 겹친다.
+    // 아래쪽 여백은 MainActivity가 처리한다. 각 화면과 탭 바는 가로 안전 영역을 따로 확보한다.
     CompositionLocalProvider(
         // 각 Route의 GTheme이 밀도를 키워도 실제 여백은 탭 바와 같은 크기를 유지한다.
         LocalGTabBarInset providesComputed {
@@ -187,7 +191,10 @@ internal fun NyamNavHost(
                         GBottomBar(
                             selected = selectedTab,
                             onSelect = navController::navigateToTab,
-                            modifier = Modifier.align(Alignment.BottomCenter),
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                         )
                     }
                 }
@@ -197,7 +204,7 @@ internal fun NyamNavHost(
 }
 
 /**
- * 화면을 등록하면서 상태 표시줄 여백을 준다. 앱 루트([MainActivity])는 좌우와 아래 여백만 처리하고 위쪽은 여기서 화면마다 준다.
+ * 화면 배경을 깐 뒤 가로 안전 여백과 상태 표시줄 여백을 준다. 앱 루트([MainActivity])는 아래 여백만 처리한다.
  * 상태 표시줄 뒤까지 배경을 그리는 화면(홈·성장 탭)만 [composable]을 바로 쓰고 여백을 스스로 처리한다.
  * 여백을 NavHost 전체에 걸면 그 화면으로 오가는 전환 동안 나가는 화면이 위아래로 밀린다. 그래서 화면 단위로 건다.
  */
@@ -207,7 +214,26 @@ private fun NavGraphBuilder.screen(
     content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
 ) {
     composable(route = route, arguments = arguments) { entry ->
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+        // G 시안의 단색 배경은 노치까지 이어 그리고, 버튼과 글자만 안전 영역에 둔다.
+        val background =
+            when (route) {
+                "meal-home", "workout-home", "my" -> GTheme.colors.background
+                NutritionChatNavigation.ROUTE, WeeklyReportNavigation.ROUTE, WEIGHT_RECORDS_ROUTE, TARGET_CALORIE_ROUTE ->
+                    GTheme.colors.background
+                else -> KkugiTheme.colors.bgLayerDefault
+            }
+        val horizontalInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    // 좌우 띠만 칠해 세로 모드의 상태 표시줄 배경은 그대로 둔다.
+                    val left = horizontalInsets.getLeft(this, layoutDirection).toFloat()
+                    val right = horizontalInsets.getRight(this, layoutDirection).toFloat()
+                    drawRect(background, size = Size(left, size.height))
+                    drawRect(background, topLeft = Offset(size.width - right, 0f), size = Size(right, size.height))
+                }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
+        ) {
             content(entry)
         }
     }
@@ -843,6 +869,8 @@ private fun NyamNavGraph(
         // 성장 탭만 상태 표시줄 뒤까지 하늘을 그린다. 위쪽 여백은 화면이 글자와 버튼에만 직접 준다
         composable(route = "growth-home") { entry ->
             GrowthHomeRoute(
+                // 장면과 조작 요소의 분리는 허용 범위 밖인 growth 모듈에서 후속 처리한다.
+                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                 onOpenStreak = { navController.navigateFrom(entry, StreakDetailNavigation.ROUTE) },
                 onOpenBadges = { navController.navigateFrom(entry, BadgeCollectionNavigation.ROUTE) },
                 fromBadgeNotice = growthFromBadgeNotice,

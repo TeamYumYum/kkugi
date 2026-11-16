@@ -80,15 +80,13 @@ class MainActivity : ComponentActivity() {
                     color = KkugiTheme.colors.bgLayerDefault,
                     contentColor = KkugiTheme.colors.fgNeutral,
                 ) {
-                    // 시스템 바 여백은 앱 루트에서 좌우와 아래만 처리한다. 위쪽(상태 표시줄)은 NyamNavHost가 화면마다 준다.
-                    // 성장 탭이 상태 표시줄 뒤까지 하늘을 그리기 때문이다. 그 밖의 화면은 이전처럼 시스템 바와 겹치지 않는다.
-                    // edge-to-edge는 API 35 이상에서 강제되고 그 아래는 enableEdgeToEdge로 켜지므로, 어느 버전에서도 같은 여백이 생긴다.
+                    // 아래쪽 여백은 유지한다. 가로 여백은 각 화면의 콘텐츠와 하단 탭이 처리한다.
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxSize()
                                 .windowInsetsPadding(
-                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
                                 ),
                     ) {
                         NyamNavHost(authState = authState, widgetDestination = widgetDestination)
