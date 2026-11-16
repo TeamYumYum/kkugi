@@ -1,6 +1,9 @@
 package com.nyamnyam.feature.workout.ui.routinerecommend
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -214,6 +217,38 @@ class GRoutineRecommendScreenTest {
         val list = composeRule.onNode(hasScrollAction()).getBoundsInRoot()
         val button = composeRule.onNodeWithText("루틴 가져오기").getBoundsInRoot()
         assertTrue(button.width >= list.width - 18.dp * 2 - 1.dp)
+    }
+
+    /** S15P31E101-738 T9. 위 막대 오른쪽 "다른 종목 보기"는 설명이 있는 단추이고 누르면 콜백이 불린다. 저장 중에는 막힌다 */
+    @Test
+    fun shuffleActionInAppBar() {
+        var shuffled = 0
+        var state by mutableStateOf(loaded(listOf(routine("FULL_A", "전신 A", "바벨 스쿼트"))))
+        composeRule.setContent {
+            GTheme { GRoutineRecommendScreen(uiState = state, actions = RoutineRecommendActions(onShuffle = { shuffled++ })) }
+        }
+
+        composeRule
+            .onNodeWithContentDescription("모든 루틴의 종목을 같은 부위의 다른 종목으로 바꾸기")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertIsEnabled()
+        composeRule.onNodeWithText("다른 종목 보기").performClick()
+        assertEquals(1, shuffled)
+
+        state = state.copy(isSaving = true)
+        composeRule.onNodeWithText("다른 종목 보기").assertIsNotEnabled()
+    }
+
+    /** T10. 바꾼 결과를 짧은 알림으로 띄우고 소비 콜백을 부른다 */
+    @Test
+    fun shuffleNoticeShowsToast() {
+        var shown = 0
+        show(
+            loaded(listOf(routine("FULL_A", "전신 A", "바벨 스쿼트"))).copy(shuffleNotice = ShuffleNotice.CATALOG_FAILED),
+            RoutineRecommendActions(onShuffleNoticeShown = { shown++ }),
+        )
+        composeRule.onNodeWithText("종목 목록을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.").assertExists()
+        assertEquals(1, shown)
     }
 
     private fun show(

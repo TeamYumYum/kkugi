@@ -8,6 +8,7 @@ import com.nyamnyam.feature.workout.data.AiRoutineRecommendationRepository
 import com.nyamnyam.feature.workout.data.ExerciseCatalogRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.model.BodyPart
+import com.nyamnyam.feature.workout.data.model.Exercise
 import com.nyamnyam.feature.workout.data.model.RecommendedRoutineChoice
 import com.nyamnyam.feature.workout.data.model.RoutineRecommendation
 import com.nyamnyam.feature.workout.data.model.SlotChoice
@@ -23,21 +24,32 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.random.Random
 
 /**
  * 주간 목표에 맞춘 루틴 추천(REQ-WORKOUT-32, 플랜 S15P31E101-490).
  * 전신과 분할 추천을 함께 받아 두 묶음으로 보이고, 회원이 고른 루틴만 가져온다. 횟수는 SavedStateHandle에 있어
  * 구성 변경과 프로세스 종료 뒤에도 같은 추천을 다시 받는다. 고르기·바꾸기·빼기는 저장 전 임시 선택이라 ViewModel에만 둔다(플랜 결정 11).
+ *
+ * @param random "다른 종목 보기"가 운동을 고를 때 쓴다. 테스트는 시드를 넘긴다(S15P31E101-738)
  */
 @HiltViewModel
 class RoutineRecommendViewModel
-    @Inject
-    constructor(
+    internal constructor(
         savedStateHandle: SavedStateHandle,
         private val routineRepository: RoutineRepository,
         private val catalogRepository: ExerciseCatalogRepository,
         private val aiRepository: AiRoutineRecommendationRepository,
+        private val random: Random,
     ) : ViewModel() {
+        @Inject
+        constructor(
+            savedStateHandle: SavedStateHandle,
+            routineRepository: RoutineRepository,
+            catalogRepository: ExerciseCatalogRepository,
+            aiRepository: AiRoutineRecommendationRepository,
+        ) : this(savedStateHandle, routineRepository, catalogRepository, aiRepository, Random.Default)
+
         private val timesPerWeek: Int =
             (savedStateHandle.get<Int>(RoutineRecommendNavigation.ARG_TIMES_PER_WEEK) ?: 1).coerceIn(MIN_TIMES, MAX_TIMES)
 
@@ -49,6 +61,7 @@ class RoutineRecommendViewModel
         private var loadJob: Job? = null
         private val sectionJobs = mutableMapOf<WorkoutStyle, Job>()
         private var aiUsageJob: Job? = null
+        private var shuffleJob: Job? = null
 
         init {
             load()
@@ -229,6 +242,37 @@ class RoutineRecommendViewModel
 
         fun onNoticeDismissed() = _uiState.update { it.copy(notice = null) }
 
+        /**
+         * "다른 종목 보기"(S15P31E101-738). 뺀 종목을 뺀 모든 자리를 그 자리 부위의 다른 운동으로 다시 고른다.
+         * 자리 부위는 처음 추천의 부위라서 손으로 바꾼 자리도 원래 부위로 돌아가고, 유산소 자리는 유산소로 남는다.
+         * 서버 추천은 다시 받지 않는다. 뺀 종목과 회원이 고른 루틴은 그대로 둔다
+         */
+        fun onShuffle() {
+            if (!_uiState.value.canShuffle) return
+            _uiState.update { it.copy(isShuffling = true, shuffleNotice = null, exerciseSheet = null) }
+            shuffleJob =
+                viewModelScope.launch {
+                    val catalog = loadCatalog().groupBy { it.bodyPart }
+                    val state = _uiState.value
+                    if (catalog.isEmpty() || state.isSaving) {
+                        val notice = if (catalog.isEmpty()) ShuffleNotice.CATALOG_FAILED else null
+                        _uiState.update { it.copy(isShuffling = false, shuffleNotice = notice) }
+                        return@launch
+                    }
+                    val shuffled = state.routines.map { it.shuffled(catalog) }
+                    val changed = shuffled != state.routines
+                    _uiState.update {
+                        it.copy(
+                            routines = shuffled,
+                            isShuffling = false,
+                            shuffleNotice = if (changed) ShuffleNotice.SHUFFLED else ShuffleNotice.NO_ALTERNATIVE,
+                        )
+                    }
+                }
+        }
+
+        fun onShuffleNoticeShown() = _uiState.update { it.copy(shuffleNotice = null) }
+
         /** 저장됐는지 모를 때의 "내 루틴 보기". UNKNOWN을 넘겨 내 루틴이 서버 목록을 새로 받게 한다(플랜 결정 9) */
         fun onOpenRoutines() = finish(RoutineRecommendResult.UNKNOWN, openRoutineList = true)
 
@@ -285,11 +329,14 @@ class RoutineRecommendViewModel
         /** 두 묶음을 함께 받는다. 다시 받으면 고르기·바꾸기·빼기를 처음으로 돌린다. 하나만 실패하면 다른 묶음은 그대로 보인다 */
         private fun load(notice: RecommendNotice? = null) {
             loadJob?.cancel()
+            shuffleJob?.cancel()
             sectionJobs.values.forEach { it.cancel() }
             sectionJobs.clear()
             swapTarget = null
             val sections = sectionsFor(timesPerWeek)
-            _uiState.update { it.copy(notice = notice, routines = emptyList(), sections = sections, exerciseSheet = null) }
+            _uiState.update {
+                it.copy(notice = notice, routines = emptyList(), sections = sections, exerciseSheet = null, isShuffling = false)
+            }
             loadJob =
                 viewModelScope.launch {
                     val styles = sections.map { it.style }
@@ -308,6 +355,46 @@ class RoutineRecommendViewModel
                     val goal = responses.firstNotNullOfOrNull { it?.healthGoal }
                     _uiState.update { it.copy(routines = routines, sections = loaded, healthGoal = goal ?: it.healthGoal) }
                 }
+        }
+
+        /** 바꾸기와 같은 사본 전체. 사본이 비었으면 한 번 새로 받는다. 읽지 못하면 빈 목록이다 */
+        private suspend fun loadCatalog(): List<Exercise> =
+            try {
+                catalogRepository.searchExercises("", null).ifEmpty {
+                    catalogRepository.refreshCatalog()
+                    catalogRepository.searchExercises("", null)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+
+        /**
+         * 루틴 안에서 자리마다 운동을 다시 고른다. 같은 루틴에 같은 운동이 두 번 나오지 않게 한다.
+         * 후보는 ① 지금 이 루틴에 보이는 운동과 앞 자리에서 고른 운동을 뺀 같은 부위 운동, ② 없으면 지금 운동,
+         * ③ 지금 운동이 앞 자리와 겹치면 앞 자리에서 고른 것만 뺀 같은 부위 운동 순서다. 그래도 없으면 지금 운동을 둔다
+         */
+        private fun RoutineChoiceUi.shuffled(catalog: Map<BodyPart, List<Exercise>>): RoutineChoiceUi {
+            val shown = exercises.map { it.exerciseId }.toSet()
+            val picked = mutableSetOf<Long>()
+            val next =
+                exercises.map { exercise ->
+                    if (exercise.removed) return@map exercise
+                    val candidates = catalog[exercise.original.bodyPart].orEmpty()
+                    val choice =
+                        candidates.filter { it.id !in shown && it.id !in picked }.randomOrNull(random)
+                            ?: candidates.find { it.id == exercise.exerciseId && it.id !in picked }
+                            ?: candidates.filter { it.id !in picked }.randomOrNull(random)
+                    if (choice == null) {
+                        picked += exercise.exerciseId
+                        exercise
+                    } else {
+                        picked += choice.id
+                        exercise.copy(exerciseId = choice.id, nameKo = choice.nameKo, bodyPart = choice.bodyPart)
+                    }
+                }
+            return copy(exercises = next)
         }
 
         private suspend fun fetch(style: WorkoutStyle): RoutineRecommendation? =

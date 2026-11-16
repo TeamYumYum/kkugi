@@ -9,6 +9,12 @@
     <string name="w_rec_section_split">분할 루틴</string>
     <string name="w_rec_section_recommended">추천</string>
     <string name="w_rec_section_failed">불러오지 못했어요</string>
+    <!-- S15P31E101-738 위 막대의 "다른 종목 보기"와 결과 알림 -->
+    <string name="w_rec_shuffle">다른 종목 보기</string>
+    <string name="w_rec_shuffle_description">모든 루틴의 종목을 같은 부위의 다른 종목으로 바꾸기</string>
+    <string name="w_rec_shuffle_done">같은 부위의 다른 종목으로 바꿨어요</string>
+    <string name="w_rec_shuffle_none">바꿀 수 있는 다른 종목이 없어요</string>
+    <string name="w_rec_shuffle_failed">종목 목록을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
     <string name="w_rec_import">루틴 %1$d개 가져오기</string>
     <string name="w_rec_import_none">루틴 가져오기</string>
     <!-- 가져온 뒤 추천을 연 화면(운동 탭, 내 루틴)이 띄우는 알림 -->

@@ -16,11 +16,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -31,6 +36,8 @@ import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GLoadingState
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.designsystem.g.GToastHost
+import com.nyamnyam.designsystem.g.rememberGToastState
 import com.nyamnyam.feature.workout.R
 import com.nyamnyam.feature.workout.data.model.WorkoutStyle
 
@@ -49,6 +56,8 @@ data class RoutineRecommendActions(
     val onSave: () -> Unit = {},
     val onOpenAiSurvey: () -> Unit = {},
     val onAiRetry: () -> Unit = {},
+    val onShuffle: () -> Unit = {},
+    val onShuffleNoticeShown: () -> Unit = {},
 )
 
 /**
@@ -56,6 +65,7 @@ data class RoutineRecommendActions(
  * "가져올 루틴을 골라요" 아래에 AI 추천 줄, 전신·분할 두 묶음을 나란히 둔다. 주 횟수에 맞는 묶음이 앞이고 "추천" 표시가 붙는다.
  * 카드 전체를 눌러 고르고, 종목 칩을 누르면 바꾸기·빼기 시트(W44)가 뜬다. 아래 단추는 고른 수만큼 "루틴 N개 가져오기"다.
  * 가져오면 이 화면을 닫고 연 화면이 알림을 띄운다. 받지 못하거나 저장하지 못하면 실패 화면(W47)이다.
+ * 위 막대 오른쪽 "다른 종목 보기"는 모든 루틴의 종목을 같은 부위의 다른 종목으로 바꾸고 결과를 짧은 알림으로 띄운다(S15P31E101-738).
  */
 @Composable
 fun GRoutineRecommendScreen(
@@ -125,11 +135,31 @@ private fun Picker(
     modifier: Modifier,
 ) {
     val gutter = GTheme.spacing.gutter
+    val toast = rememberGToastState()
+    val shuffleNotice = uiState.shuffleNotice
+    val shuffleText =
+        shuffleNotice?.let {
+            stringResource(
+                when (it) {
+                    ShuffleNotice.SHUFFLED -> R.string.w_rec_shuffle_done
+                    ShuffleNotice.NO_ALTERNATIVE -> R.string.w_rec_shuffle_none
+                    ShuffleNotice.CATALOG_FAILED -> R.string.w_rec_shuffle_failed
+                },
+            )
+        }
+    val onShuffleNoticeShown by rememberUpdatedState(actions.onShuffleNoticeShown)
+    LaunchedEffect(shuffleNotice) {
+        if (shuffleText != null) {
+            toast.show(shuffleText)
+            onShuffleNoticeShown()
+        }
+    }
     Box(modifier.fillMaxSize().background(GTheme.colors.background)) {
         Column(Modifier.fillMaxSize()) {
             GAppBar(
                 title = stringResource(R.string.routine_recommend_title),
                 onBack = actions.onBack,
+                action = { ShuffleLink(enabled = uiState.canShuffle, onClick = actions.onShuffle) },
             )
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
@@ -151,6 +181,37 @@ private fun Picker(
         GFootBar(Modifier.align(Alignment.BottomCenter)) {
             ImportButton(uiState.selectedCount, uiState.canSave, actions.onSave)
         }
+        // 아래 고정 단추 위에 띄운다(GToastHost 안내의 96)
+        GToastHost(
+            toast,
+            Modifier.align(Alignment.BottomCenter).padding(start = gutter, end = gutter, bottom = FOOT_SPACE.dp),
+        )
+    }
+}
+
+/**
+ * 위 오른쪽 글자 단추 "다른 종목 보기"(S15P31E101-738). AI 추천 결과의 "다시 받기"와 같은 `.tbtn` 글자이고, 누르는 영역은 높이 48이다.
+ * 막혔으면 흐린 색이다. 읽어 주기에는 무엇이 바뀌는지 풀어 쓴 설명을 준다
+ */
+@Composable
+private fun ShuffleLink(
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val description = stringResource(R.string.w_rec_shuffle_description)
+    Box(
+        Modifier
+            .heightIn(min = 48.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        GText(
+            stringResource(R.string.w_rec_shuffle),
+            style = GTheme.typography.chip,
+            color = if (enabled) GTheme.colors.primaryInk else GTheme.colors.disabled,
+            maxLines = 1,
+        )
     }
 }
 

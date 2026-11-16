@@ -82,6 +82,8 @@ fun RoutineRecommendRoute(
                     onSave = viewModel::onSave,
                     onOpenAiSurvey = { if (!uiState.isSaving) onOpenAiSurvey(uiState.timesPerWeek, uiState.healthGoal) },
                     onAiRetry = viewModel::loadAiUsage,
+                    onShuffle = viewModel::onShuffle,
+                    onShuffleNoticeShown = viewModel::onShuffleNoticeShown,
                 ),
             modifier = modifier,
         )

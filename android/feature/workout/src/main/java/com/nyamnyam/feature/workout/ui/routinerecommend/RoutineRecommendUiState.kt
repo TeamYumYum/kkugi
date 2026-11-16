@@ -18,6 +18,8 @@ import java.time.LocalDate
  * @property result 화면을 닫으라는 한 번짜리 이벤트. [openRoutineList]면 내 루틴 목록을 연다(저장됐는지 모를 때의 "내 루틴 보기")
  * @property savedCount 서버가 저장을 확인한 루틴 수. [result]와 함께 연 화면에 넘겨 "루틴 N개를 가져왔어요" 알림에 쓴다
  * @property aiCard 위의 AI 추천 줄(시안 W43·W49). 못 읽어도 규칙 추천은 그대로 쓴다
+ * @property isShuffling "다른 종목 보기"로 운동 목록을 읽어 종목을 다시 고르는 중(S15P31E101-738)
+ * @property shuffleNotice "다른 종목 보기" 결과를 알리는 한 번짜리 알림. 화면이 띄운 뒤 소비한다
  */
 data class RoutineRecommendUiState(
     val timesPerWeek: Int,
@@ -32,6 +34,8 @@ data class RoutineRecommendUiState(
     val savedCount: Int = 0,
     val openRoutineList: Boolean = false,
     val aiCard: AiCardState = AiCardState.Loading,
+    val isShuffling: Boolean = false,
+    val shuffleNotice: ShuffleNotice? = null,
 ) {
     val recommendedStyle: WorkoutStyle get() = recommendedStyleFor(timesPerWeek)
 
@@ -48,8 +52,14 @@ data class RoutineRecommendUiState(
             }
 
     val selectedCount: Int get() = routines.count { it.isSelected }
-    val canSave: Boolean get() = !isSaving && loadError == null && selectedCount > 0
+    val canSave: Boolean get() = !isSaving && !isShuffling && loadError == null && selectedCount > 0
+
+    /** 저장 중, 처음 불러오는 중, 바꾸는 중이거나 보일 루틴이 없으면 "다른 종목 보기"를 막는다 */
+    val canShuffle: Boolean get() = !isSaving && !isShuffling && !isLoading && routines.isNotEmpty()
 }
+
+/** SHUFFLED 같은 부위의 다른 종목으로 바꿈, NO_ALTERNATIVE 바꿀 종목이 하나도 없음, CATALOG_FAILED 종목 목록을 읽지 못함 */
+enum class ShuffleNotice { SHUFFLED, NO_ALTERNATIVE, CATALOG_FAILED }
 
 /** 전신 또는 분할 묶음 하나의 불러오기 상태 */
 data class RecommendSection(
