@@ -94,6 +94,22 @@ class NutritionChatScreenTest {
         compose.onNodeWithText("질문 다시 적기").assertExists()
     }
 
+    /** S15P31E101-726. 다시 보낼 수 있는 실패는 같은 질문을 한 번에 다시 보낸다 */
+    @Test fun resendableFailureAsksTheSameQuestionAgain() {
+        val asked = mutableListOf<String>()
+        val turn = ChatTurn(1, "남은 칼로리", state = ChatReplyState.Failed, notice = "잠시 뒤 다시 질문해 주세요.", resendable = true)
+        show(NutritionChatUiState(turns = listOf(turn)), onAsk = { asked += it })
+        compose.onNodeWithText("다시 보내기").performClick()
+        assertEquals(listOf("남은 칼로리"), asked)
+    }
+
+    @Test fun nonResendableFailureOnlyOffersRewrite() {
+        val turn = ChatTurn(1, "질문", state = ChatReplyState.Failed, notice = "질문을 나누어 다시 보내 주세요.")
+        show(NutritionChatUiState(turns = listOf(turn)))
+        compose.onNodeWithText("다시 보내기").assertDoesNotExist()
+        compose.onNodeWithText("질문 다시 적기").assertExists()
+    }
+
     @Test fun completedAnswerHidesTheStatusBand() {
         val turn = ChatTurn(1, "질문", answer = ChatAnswer("검증된 답변", emptyList()), state = ChatReplyState.Completed)
         show(NutritionChatUiState(turns = listOf(turn)))

@@ -113,6 +113,7 @@ fun NutritionChatScreen(
                 turns = uiState.turns,
                 canRetry = !uiState.isSending,
                 onRetry = onDraftChanged,
+                onResend = onAsk,
                 onShowCitations = { shownCitations = it },
                 modifier = Modifier.weight(1f),
             )
@@ -206,6 +207,7 @@ private fun ChatTurns(
     turns: List<ChatTurn>,
     canRetry: Boolean,
     onRetry: (String) -> Unit,
+    onResend: (String) -> Unit,
     onShowCitations: (List<ChatCitation>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -236,7 +238,7 @@ private fun ChatTurns(
                         ).padding(horizontal = GTheme.spacing.gap, vertical = 10.dp),
                     style = GTheme.typography.bubble.gWordWrap(),
                 )
-                if (turn.hasReply) Reply(turn, canRetry, onRetry, onShowCitations)
+                if (turn.hasReply) Reply(turn, canRetry, onRetry, onResend, onShowCitations)
             }
         }
     }
@@ -247,6 +249,7 @@ private fun Reply(
     turn: ChatTurn,
     canRetry: Boolean,
     onRetry: (String) -> Unit,
+    onResend: (String) -> Unit,
     onShowCitations: (List<ChatCitation>) -> Unit,
 ) {
     val body = GTheme.typography.body.gWordWrap()
@@ -267,15 +270,21 @@ private fun Reply(
             }
         }
         if (turn.clarification.isNotBlank()) GText(turn.clarification, style = body)
-        if (turn.notice.isNotBlank()) GText(turn.notice, style = body, color = GTheme.colors.danger)
+        // 다시 하면 되는 안내라 경고색 대신 본문 색으로 둔다(S15P31E101-726)
+        if (turn.notice.isNotBlank()) GText(turn.notice, style = body)
         if (turn.state == ChatReplyState.Failed || turn.state == ChatReplyState.Stopped) {
-            GButton(
-                "질문 다시 적기",
-                { onRetry(turn.question) },
-                enabled = canRetry,
-                tone = GButtonTone.Outline,
-                size = GButtonSize.Small,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(GTheme.spacing.small)) {
+                if (turn.resendable) {
+                    GButton("다시 보내기", { onResend(turn.question) }, enabled = canRetry, size = GButtonSize.Small)
+                }
+                GButton(
+                    "질문 다시 적기",
+                    { onRetry(turn.question) },
+                    enabled = canRetry,
+                    tone = GButtonTone.Outline,
+                    size = GButtonSize.Small,
+                )
+            }
         }
     }
 }
