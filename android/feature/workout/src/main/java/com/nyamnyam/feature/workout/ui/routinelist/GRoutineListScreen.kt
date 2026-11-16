@@ -145,9 +145,11 @@ fun GRoutineListScreen(
             }
         }
         if (toastState != null) {
+            // 이 화면에는 탭 바와 아래 단추가 없어 알림을 화면 맨 아래에 둔다. 내비게이션 바 여백은 앱 루트(MainActivity)가 준다
+            val gutter = GTheme.spacing.gutter
             GToastHost(
                 toastState,
-                Modifier.align(Alignment.BottomCenter).padding(start = 18.dp, end = 18.dp, bottom = 96.dp),
+                Modifier.align(Alignment.BottomCenter).padding(start = gutter, end = gutter, bottom = gutter),
             )
         }
     }

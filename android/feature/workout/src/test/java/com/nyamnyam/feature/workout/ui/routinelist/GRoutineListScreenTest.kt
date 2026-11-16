@@ -1,18 +1,25 @@
 package com.nyamnyam.feature.workout.ui.routinelist
 
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GTheme
+import com.nyamnyam.designsystem.g.GToastState
 import com.nyamnyam.feature.workout.data.model.RecordType
 import com.nyamnyam.feature.workout.data.model.Routine
 import com.nyamnyam.feature.workout.data.model.RoutineExercise
 import com.nyamnyam.feature.workout.data.model.SetTarget
 import com.nyamnyam.feature.workout.data.model.WeightType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -84,9 +91,24 @@ class GRoutineListScreenTest {
         composeRule.onNodeWithText("루틴 삭제").assertIsNotEnabled()
     }
 
+    /** 내 루틴에는 탭 바와 아래 단추가 없으므로 알림은 화면 맨 아래에 뜬다(S15P31E101-732) */
+    @Test
+    fun toastSitsAtBottom() {
+        val toast = GToastState()
+        show(toastState = toast)
+
+        toast.show("루틴을 삭제했어요")
+        composeRule.waitForIdle()
+
+        val screenBottom = composeRule.onNodeWithTag(SCREEN_TAG).getBoundsInRoot().bottom
+        val textBottom = composeRule.onNodeWithText("루틴을 삭제했어요").getBoundsInRoot().bottom
+        assertTrue("알림 아래 여백 ${screenBottom - textBottom}", screenBottom - textBottom < 40.dp)
+    }
+
     private fun show(
         menuRoutineId: Long? = null,
         isOnline: Boolean = true,
+        toastState: GToastState? = null,
     ) {
         composeRule.setContent {
             GTheme {
@@ -100,13 +122,16 @@ class GRoutineListScreenTest {
                             menuRoutineId = menuRoutineId,
                         ),
                     actions = actions,
+                    modifier = Modifier.testTag(SCREEN_TAG),
                     isOnline = isOnline,
+                    toastState = toastState,
                 )
             }
         }
     }
 
     private companion object {
+        const val SCREEN_TAG = "routineList"
         val TODAY: LocalDate = LocalDate.of(2026, 10, 27)
 
         fun routine(
