@@ -64,6 +64,7 @@ class MealDetailViewModelTest {
             assertEquals(42L, state.detail?.id)
             assertFalse(state.isLoading)
             assertEquals(listOf(photoUrl(7)), repository.photoRequests)
+            assertEquals(listOf(42L), repository.photoMealIds)
             val loaded = state.photo as MealPhotoState.Loaded
             assertArrayEquals(photoBytes, loaded.bytes)
         }

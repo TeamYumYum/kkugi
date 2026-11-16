@@ -15,4 +15,10 @@ interface MealDetailRepository {
      * 주소가 만료됐으면 코드 `PHOTO_URL_EXPIRED`다. 이때는 상세를 다시 읽어 새 주소를 받는다
      */
     suspend fun loadPhoto(photoUrl: String): ByteArray
+
+    /** 서명 주소가 바뀌어도 같은 식사의 사진을 메모리에서 재사용한다. */
+    suspend fun loadPhoto(
+        mealId: Long,
+        photoUrl: String,
+    ): ByteArray = loadPhoto(photoUrl)
 }

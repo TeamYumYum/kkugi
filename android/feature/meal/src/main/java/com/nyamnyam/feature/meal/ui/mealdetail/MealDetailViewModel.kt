@@ -185,7 +185,7 @@ class MealDetailViewModel internal constructor(
         photoUrl: String,
     ): ByteArray =
         try {
-            repository.loadPhoto(photoUrl)
+            repository.loadPhoto(mealId, photoUrl)
         } catch (e: ApiException) {
             if (e.code != ApiException.PHOTO_URL_EXPIRED) throw e
             val freshUrl =
@@ -194,7 +194,7 @@ class MealDetailViewModel internal constructor(
                     .photo
                     ?.takeIf { it.recognitionId == recognitionId }
                     ?.photoUrl ?: throw e
-            repository.loadPhoto(freshUrl)
+            repository.loadPhoto(mealId, freshUrl)
         }
 
     private suspend fun fetch(): Fetch =

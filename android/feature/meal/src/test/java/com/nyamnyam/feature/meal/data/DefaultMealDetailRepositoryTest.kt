@@ -176,6 +176,37 @@ class DefaultMealDetailRepositoryTest {
             assertNull(requested.single().header("Authorization"))
         }
 
+    @Test
+    fun signedUrlChangesReusePhotoAcrossRepositoryInstances() =
+        runTest {
+            var downloads = 0
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        downloads++
+                        okhttp3.Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(byteArrayOf(1, 2).toResponseBody())
+                            .build()
+                    }.build()
+            val cache = MealPhotoCache()
+            val list = DefaultMealDetailRepository(FakeMealDetailService(), PhotoDownloader(client), cache)
+            val detail = DefaultMealDetailRepository(FakeMealDetailService(), PhotoDownloader(client), cache)
+            val edit = DefaultMealDetailRepository(FakeMealDetailService(), PhotoDownloader(client), cache)
+            val first = list.loadPhoto(42, "https://example.com/photo?signature=1")
+            assertArrayEquals(first, detail.loadPhoto(42, "https://example.com/photo?signature=2"))
+            assertArrayEquals(first, edit.loadPhoto(42, "https://example.com/photo?signature=3"))
+            assertEquals(1, downloads)
+            cache.invalidate(42)
+            detail.loadPhoto(42, "https://example.com/photo?signature=4")
+            assertEquals(2, downloads)
+        }
+
     private fun repository(service: FakeMealDetailService) = DefaultMealDetailRepository(service, PhotoDownloader(OkHttpClient()))
 
     /** 사진 하나가 있는 상세 응답. [photoUrl]은 JSON 값 그대로다(문자열이면 따옴표 포함, 없으면 `null`) */

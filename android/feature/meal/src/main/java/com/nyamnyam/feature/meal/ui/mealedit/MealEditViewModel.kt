@@ -347,7 +347,7 @@ class MealEditViewModel internal constructor(
             }
             val url = photo?.photoUrl ?: return@launch
             try {
-                val bytes = details.loadPhoto(url)
+                val bytes = details.loadPhoto(mealId, url)
                 _uiState.update { it.copy(photo = MealEditPhoto(bytes)) }
             } catch (e: CancellationException) {
                 throw e
