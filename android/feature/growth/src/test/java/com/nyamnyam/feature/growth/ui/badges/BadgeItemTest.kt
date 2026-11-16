@@ -115,4 +115,10 @@ class BadgeItemTest {
 
     private fun prBadge(threshold: Int = 1) =
         GrowthBadge("PR_$threshold", if (threshold == 1) "첫 PR" else "PR ${threshold}회", "조건", "WORKOUT", "PR_COUNT", threshold, null)
+
+    // T5(S15P31E101-730). 상세 시트가 쓰는 서버 기준값을 그대로 옮긴다
+    @Test
+    fun thresholdIsCarriedOver() {
+        assertEquals(12, listOf(workout.copy(threshold = 12)).toItems(0, 0).single().threshold)
+    }
 }
