@@ -1,23 +1,32 @@
 package com.nyamnyam.feature.meal.ui.mealentry
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.nyamnyam.designsystem.g.GTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,6 +41,7 @@ class MealTimeSheetTest {
     @get:Rule val composeRule = createComposeRule()
     private val now = LocalDateTime.of(2026, 11, 16, 9, 46)
     private val applied = mutableListOf<Pair<MealType, String>>()
+    private lateinit var fieldDensity: Density
     private val field get() = composeRule.onNodeWithContentDescription("먹은 시각")
 
     private fun isTimeValid(input: String): Boolean {
@@ -41,8 +51,42 @@ class MealTimeSheetTest {
 
     private fun setSheet(input: String = "") {
         composeRule.setContent {
-            GTheme { MealTimeSheet(MealType.BREAKFAST, input, ::isTimeValid, { type, time -> applied += type to time }, {}) }
+            GTheme {
+                fieldDensity = LocalDensity.current
+                MealTimeSheet(MealType.BREAKFAST, input, ::isTimeValid, { type, time -> applied += type to time }, {})
+            }
         }
+    }
+
+    @Test
+    fun fieldKeepsCommonHeightAndPaddingWhenFocusedAndInvalid() {
+        setSheet("09:41")
+        val initial = field.getUnclippedBoundsInRoot()
+
+        fun assertFieldGeometry() {
+            field.assertHeightIsAtLeast(48.dp)
+            val bounds = field.getUnclippedBoundsInRoot()
+            assertEquals((initial.right - initial.left).value, (bounds.right - bounds.left).value, 0.5f)
+            assertEquals((initial.bottom - initial.top).value, (bounds.bottom - bounds.top).value, 0.5f)
+            val layouts = mutableListOf<TextLayoutResult>()
+            field.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val textHeight =
+                with(fieldDensity) {
+                    layouts
+                        .single()
+                        .size.height
+                        .toDp()
+                }
+            // 글자와 칸의 픽셀 반올림 오차만 허용한다.
+            assertEquals("입력 칸의 세로 여백이 12dp와 다르다", 24f, (bounds.bottom - bounds.top - textHeight).value, 1f)
+        }
+        assertFieldGeometry()
+        field.performClick()
+        assertFieldGeometry()
+        field.performTextReplacement("25:59")
+        assertFieldGeometry()
+        val hint = composeRule.onNodeWithText("00:00~23:59 사이의 시각을 입력해 주세요").getUnclippedBoundsInRoot()
+        assertTrue("오류 문구가 입력 칸 안에 들어갔다", hint.top >= field.getUnclippedBoundsInRoot().bottom)
     }
 
     @Test
