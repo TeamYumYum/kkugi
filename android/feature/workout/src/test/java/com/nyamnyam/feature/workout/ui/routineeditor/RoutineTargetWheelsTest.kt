@@ -8,22 +8,25 @@ import java.math.BigDecimal
 /** 플랜 S15P31E101-677 T5·T6. 루틴 편집 무게·시간 휠의 값 목록 */
 class RoutineTargetWheelsTest {
     @Test
-    fun weightWheelStopsAt500() {
+    fun weightWheelStopsAt1000() {
         val values = weightWheelValues("")
 
         assertEquals(BigDecimal.ZERO, values.first())
-        assertEquals(0, BigDecimal(500).compareTo(values.last()))
-        assertEquals(201, values.size)
+        assertEquals(0, BigDecimal(1000).compareTo(values.last()))
+        assertEquals(401, values.size)
         assertEquals(0, BigDecimal("2.5").compareTo(values[1]))
 
-        // 칸에 없는 값은 끼워 넣고, 이미 저장된 500kg 초과 값은 그 값 하나만 넘는다
+        // 간격 밖의 유효값은 끼워 넣고, 상한을 넘는 값은 제외한다
         assertEquals(listOf(BigDecimal("61")), weightWheelValues("61") - values.toSet())
-        assertEquals(listOf(BigDecimal("1000")), weightWheelValues("1000").filter { it > BigDecimal(500) })
+        assertEquals(values, weightWheelValues("1000"))
         assertEquals(values, weightWheelValues("1000.01"))
 
-        // 직접 입력은 500kg까지만 받는다
+        // 직접 입력도 1,000kg까지 받는다
         assertEquals(0, BigDecimal("500").compareTo(parseWheelWeight("500")))
-        assertNull(parseWheelWeight("500.5"))
+        assertEquals(0, BigDecimal("500.5").compareTo(parseWheelWeight("500.5")))
+        assertEquals(0, BigDecimal("999.99").compareTo(parseWheelWeight("999.99")))
+        assertEquals(0, BigDecimal("1000").compareTo(parseWheelWeight("1000")))
+        assertNull(parseWheelWeight("1000.01"))
         assertNull(parseWheelWeight("-1"))
         assertNull(parseWheelWeight("1.234"))
     }
