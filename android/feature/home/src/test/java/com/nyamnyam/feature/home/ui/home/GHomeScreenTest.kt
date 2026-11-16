@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -137,6 +139,7 @@ class GHomeScreenTest {
         onOpenNotifications: () -> Unit = {},
         onOpenChat: () -> Unit = {},
         horizontalInsets: WindowInsets = WindowInsets(0),
+        bottomInsets: WindowInsets = WindowInsets(0),
     ) {
         compose.setContent {
             GTheme {
@@ -152,9 +155,51 @@ class GHomeScreenTest {
                     onOpenChat = onOpenChat,
                     clock = clock,
                     horizontalInsets = horizontalInsets,
+                    bottomInsets = bottomInsets,
                 )
             }
         }
+    }
+
+    @Test
+    fun portraitBottomInsetKeepsGardenFullHeightAndCardSafe() {
+        assertBottomInset()
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    fun landscapeBottomInsetKeepsGardenFullHeightAndCardSafe() {
+        assertBottomInset()
+    }
+
+    private fun assertBottomInset() {
+        val bottom = 63
+        show(uiState = withCard(), bottomInsets = WindowInsets(bottom = bottom))
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val scene = compose.onNodeWithTag(SCENE_TAG).fetchSemanticsNode().boundsInRoot
+        assertEquals(root.bottom, scene.bottom, 1f)
+        val card = compose.onNodeWithContentDescription(collapsedDescription)
+        card.performScrollTo()
+        compose
+            .onNode(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange),
+            ).performSemanticsAction(SemanticsActions.ScrollBy) {
+                it(0f, Float.MAX_VALUE)
+            }
+        card.assertIsDisplayed()
+        assertTrue(card.fetchSemanticsNode().boundsInRoot.bottom <= root.bottom - bottom + 1f)
+        compose.onNodeWithContentDescription(HomeTexts.RAIL_CHAT_DESCRIPTION).performClick()
+        expand()
+        val record = compose.onNodeWithText(HomeTexts.LAST_MEAL_RECORD)
+        record.performScrollTo()
+        compose
+            .onNode(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange),
+            ).performSemanticsAction(SemanticsActions.ScrollBy) {
+                it(0f, Float.MAX_VALUE)
+            }
+        record.assertIsDisplayed()
+        assertTrue(record.fetchSemanticsNode().boundsInRoot.bottom <= root.bottom - bottom + 1f)
     }
 
     @Test

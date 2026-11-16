@@ -171,8 +171,11 @@ internal fun NyamNavHost(
     }
     val selectedTab = MainTabs.tabOf(currentRoute)
     val tabBarDensity = LocalDensity.current
-    val tabBarInsetPx = with(tabBarDensity) { GTheme.spacing.tabBarInset.toPx() }
-    // 아래쪽 여백은 MainActivity가 처리한다. 각 화면과 탭 바는 가로 안전 영역을 따로 확보한다.
+    val bottomInsetPx = WindowInsets.safeDrawing.getBottom(tabBarDensity)
+    // 일반 탭 화면은 screen이 아래 여백을 이미 확보한다. 장면 화면에만 시스템 바 높이를 더한다.
+    val sceneBottomInsetPx = if (currentRoute == "home" || currentRoute == "growth-home") bottomInsetPx else 0
+    val tabBarInsetPx = with(tabBarDensity) { GTheme.spacing.tabBarInset.toPx() } + sceneBottomInsetPx
+    // 탭 바와 시스템 바의 실제 높이를 함께 전달한다. 배경은 두 영역 뒤에도 이어진다.
     CompositionLocalProvider(
         // 각 Route의 GTheme이 밀도를 키워도 실제 여백은 탭 바와 같은 크기를 유지한다.
         LocalGTabBarInset providesComputed {
@@ -194,7 +197,8 @@ internal fun NyamNavHost(
                             modifier =
                                 Modifier
                                     .align(Alignment.BottomCenter)
-                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
                         )
                     }
                 }
@@ -204,7 +208,7 @@ internal fun NyamNavHost(
 }
 
 /**
- * 화면 배경을 깐 뒤 가로 안전 여백과 상태 표시줄 여백을 준다. 앱 루트([MainActivity])는 아래 여백만 처리한다.
+ * 화면 배경을 깐 뒤 시스템 바의 안전 여백을 준다. 앱 루트([MainActivity])는 여백을 주지 않는다.
  * 상태 표시줄 뒤까지 배경을 그리는 화면(홈·성장 탭)만 [composable]을 바로 쓰고 여백을 스스로 처리한다.
  * 여백을 NavHost 전체에 걸면 그 화면으로 오가는 전환 동안 나가는 화면이 위아래로 밀린다. 그래서 화면 단위로 건다.
  */
@@ -223,16 +227,26 @@ private fun NavGraphBuilder.screen(
                 else -> KkugiTheme.colors.bgLayerDefault
             }
         val horizontalInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+        val bottomInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+        // 운영 화면은 G 배경을 쓴다. 로그인 고유 장면과 개발 화면은 기존 기본색을 유지한다.
+        val bottomBackground =
+            when (route) {
+                "login", DEV_MENU_ROUTE, "design-catalog" -> KkugiTheme.colors.bgLayerDefault
+                else -> GTheme.colors.background
+            }
         Box(
             Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    // 좌우 띠만 칠해 세로 모드의 상태 표시줄 배경은 그대로 둔다.
+                    // 좌우와 아래 띠를 칠해 상태 표시줄 배경은 그대로 둔다.
                     val left = horizontalInsets.getLeft(this, layoutDirection).toFloat()
                     val right = horizontalInsets.getRight(this, layoutDirection).toFloat()
+                    val bottom = bottomInsets.getBottom(this).toFloat()
+                    drawRect(bottomBackground, topLeft = Offset(0f, size.height - bottom), size = Size(size.width, bottom))
                     drawRect(background, size = Size(left, size.height))
                     drawRect(background, topLeft = Offset(size.width - right, 0f), size = Size(right, size.height))
-                }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
+                }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+                .windowInsetsPadding(bottomInsets),
         ) {
             content(entry)
         }

@@ -8,12 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -80,15 +75,8 @@ class MainActivity : ComponentActivity() {
                     color = KkugiTheme.colors.bgLayerDefault,
                     contentColor = KkugiTheme.colors.fgNeutral,
                 ) {
-                    // 아래쪽 여백은 유지한다. 가로 여백은 각 화면의 콘텐츠와 하단 탭이 처리한다.
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .windowInsetsPadding(
-                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
-                                ),
-                    ) {
+                    // 배경은 시스템 바 뒤까지 그리고, 각 화면의 조작 영역만 안전 여백을 둔다.
+                    Box(modifier = Modifier.fillMaxSize()) {
                         NyamNavHost(authState = authState, widgetDestination = widgetDestination)
                     }
                 }

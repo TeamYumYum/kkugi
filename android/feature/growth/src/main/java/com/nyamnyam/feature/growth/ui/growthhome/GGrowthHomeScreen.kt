@@ -444,6 +444,7 @@ fun GGrowthHomeScreen(
     onBack: (() -> Unit)? = null,
     topCard: @Composable (Modifier) -> Unit = {},
     horizontalInsets: WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+    bottomInsets: WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
 ) {
     var consumed by remember { mutableStateOf(WindowInsets(0, 0, 0, 0)) }
     val density = LocalDensity.current
@@ -460,6 +461,7 @@ fun GGrowthHomeScreen(
         onRefresh = onRefresh,
         statusBarTop = statusBarTop,
         horizontalInsets = horizontalInsets,
+        bottomInsets = bottomInsets.exclude(consumed),
         modifier = modifier.onConsumedWindowInsetsChanged { consumed = it },
         onOpenStreak = onOpenStreak,
         onWalkFinished = onWalkFinished,
@@ -490,6 +492,7 @@ internal fun GGrowthHomeBody(
     onBack: (() -> Unit)? = null,
     topCard: @Composable (Modifier) -> Unit = {},
     horizontalInsets: WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+    bottomInsets: WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
 ) {
     var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
     val bodyScroll = rememberScrollState()
@@ -524,7 +527,7 @@ internal fun GGrowthHomeBody(
             // 탭 루트에서는 상태 표시줄과 제목을 하늘 장면 위에 얹는다. 장면은 그 뒤까지 깔리고, 블럭은 제목 아래 영역에서 자리를 잡는다
             val headerInset = if (onBack == null) statusBarTop + TAB_HEADER_TOP + TAB_HEADER_HEIGHT else 0.dp
             val density = LocalDensity.current
-            val tabBarInset = LocalGTabBarInset.current
+            val tabBarInset = maxOf(LocalGTabBarInset.current, bottomInsets.asPaddingValues().calculateBottomPadding())
             var sheetHeight by remember { mutableStateOf<Dp?>(null) }
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 // 시트가 장면을 [SHEET_OVERLAP]만큼 덮고, 시트 아래에는 탭 바 자리를 남긴다. 그 나머지를 장면이 쓴다

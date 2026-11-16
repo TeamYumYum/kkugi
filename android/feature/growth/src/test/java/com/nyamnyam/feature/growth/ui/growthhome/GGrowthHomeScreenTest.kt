@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
@@ -69,6 +71,44 @@ class GGrowthHomeScreenTest {
                     PathBlock(LocalDate.of(2026, 10, 21), BlockKind.TODAY),
                 ),
         )
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun portraitBottomInsetKeepsBackgroundFullHeightAndLastCardSafe() {
+        assertBottomInset()
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    fun landscapeBottomInsetKeepsBackgroundFullHeightAndLastCardSafe() {
+        assertBottomInset()
+    }
+
+    private fun assertBottomInset() {
+        val bottom = 63
+        composeRule.setContent {
+            GTheme {
+                GGrowthHomeScreen(
+                    GrowthHomeUiState(content = walkContent.copy(badges = emptyList())),
+                    onRefresh = {},
+                    bottomInsets = WindowInsets(bottom = bottom),
+                )
+            }
+        }
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val content = composeRule.onNodeWithTag("growth-home-content").fetchSemanticsNode().boundsInRoot
+        assertEquals(root.bottom, content.bottom, 1f)
+        val card = composeRule.onNodeWithTag("growth-day-card")
+        card.performScrollTo()
+        composeRule
+            .onNode(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange),
+            ).performSemanticsAction(SemanticsActions.ScrollBy) {
+                it(0f, Float.MAX_VALUE)
+            }
+        card.assertIsDisplayed()
+        assertTrue(card.fetchSemanticsNode().boundsInRoot.bottom <= root.bottom - bottom + 1f)
+    }
 
     @Test
     @Config(qualifiers = "w640dp-h360dp-land")

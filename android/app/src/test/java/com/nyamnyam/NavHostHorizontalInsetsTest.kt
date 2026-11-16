@@ -10,10 +10,34 @@ class NavHostHorizontalInsetsTest {
     private fun source(name: String): String = File("src/main/java/com/nyamnyam/$name.kt").readText()
 
     @Test
-    fun activityOnlyInsetsBottomSoHomeBackgroundCanFillCutout() {
+    fun activityLeavesAllInsetsToScreensSoBackgroundCanFillSystemBars() {
         val activity = source("MainActivity")
-        assertTrue(activity.contains("WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)"))
+        assertFalse(activity.contains("windowInsetsPadding"))
         assertFalse(activity.contains("WindowInsetsSides.Horizontal"))
+    }
+
+    @Test
+    fun ordinaryScreensPaintBottomBeforeProtectingButtonsAndLists() {
+        val screen =
+            source("NyamNavHost")
+                .substringAfter("private fun NavGraphBuilder.screen(")
+                .substringBefore("private fun NyamNavGraph(")
+        assertTrue(screen.contains("val bottomInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)"))
+        assertTrue(screen.contains("Offset(0f, size.height - bottom)"))
+        assertTrue(screen.contains("Size(size.width, bottom)"))
+        assertTrue(screen.contains("drawRect(bottomBackground"))
+        assertTrue(screen.contains("else -> GTheme.colors.background"))
+        assertTrue(screen.indexOf(".drawBehind") < screen.indexOf(".windowInsetsPadding(bottomInsets)"))
+    }
+
+    @Test
+    fun tabsAndSceneContentIncludeSystemBottomInsetAtPhysicalDensity() {
+        val navHost = source("NyamNavHost")
+        assertTrue(navHost.contains("WindowInsets.safeDrawing.getBottom(tabBarDensity)"))
+        assertTrue(navHost.contains("if (currentRoute == \"home\" || currentRoute == \"growth-home\") bottomInsetPx else 0"))
+        assertTrue(navHost.contains("GTheme.spacing.tabBarInset.toPx() } + sceneBottomInsetPx"))
+        val tabs = navHost.substringAfter("GBottomBar(").substringBefore("/**")
+        assertTrue(tabs.contains(".windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))"))
     }
 
     @Test

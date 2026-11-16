@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -132,6 +133,7 @@ fun GHomeScreen(
     onLastMealPageSelected: (Int) -> Unit = {},
     clock: Clock = Clock.systemUTC(),
     horizontalInsets: WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+    bottomInsets: WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
 ) {
     var errorDismissed by rememberSaveable { mutableStateOf(false) }
     val fullError =
@@ -176,9 +178,10 @@ fun GHomeScreen(
     // 펼친 카드는 화면 위에 덮인 층이라 뒤로 가기가 앱을 끝내기 전에 카드부터 접는다
     CollapseOnBack(enabled = open, onBack = collapse)
     val now = rememberHomeNow(clock)
+    val bottomInset = maxOf(LocalGTabBarInset.current, bottomInsets.asPaddingValues().calculateBottomPadding())
     Box(modifier.fillMaxSize().background(GTheme.colors.background)) {
         if (fullError) {
-            Box(Modifier.fillMaxSize().windowInsetsPadding(horizontalInsets)) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(horizontalInsets).windowInsetsPadding(bottomInsets)) {
                 GHomeError(onRetry = actions.onRetry, onHome = {
                     errorDismissed = true
                     actions.onRetry()
@@ -211,7 +214,7 @@ fun GHomeScreen(
                             val width = maxWidth
                             GHomeOverlay(
                                 minHeight = viewport,
-                                bottomInset = LocalGTabBarInset.current,
+                                bottomInset = bottomInset,
                                 top = {
                                     GHomeTop(
                                         state = uiState,
@@ -272,7 +275,7 @@ fun GHomeScreen(
         // 떠 있는 탭 바 위로 올린다. 탭 바가 없는 화면에서는 0이다
         KkugiSnackbarHost(
             snackbarHostState,
-            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(horizontalInsets).padding(bottom = LocalGTabBarInset.current),
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(horizontalInsets).padding(bottom = bottomInset),
         )
     }
 }
