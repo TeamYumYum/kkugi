@@ -199,7 +199,7 @@ export interface paths {
         put?: never;
         /**
          * 완료 운동 기록 업로드
-         * @description 폰이 끝난 운동 기록을 올린다. clientUuid로 멱등하다: 새 기록은 201, 같은 내용의 재전송은 200으로 같은 세션 ID를 돌려준다. newRecords는 이번 저장에서 세운 PR 목록이다. 기준선과 재전송은 빈 목록이다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지 목록이며, 받은 것이 없거나 재전송이면 빈 목록이다. 마일스톤 뱃지는 판정을 거쳐 나중에 정해지므로 담기지 않는다. 백그라운드 전송은 네트워크 오류·429·500·502·503·504만 자동 재시도하고 4xx는 재시도하지 않는다. 최초 저장 경합은 500으로 나가며 재전송하면 200으로 판정된다. 오류: INVALID_INPUT(400) 본문 구조·수치·시각·완료 세트·없는 종목, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_SESSION_CONTENT_CONFLICT(409) 같은 ID의 다른 내용, WORKOUT_SESSION_DELETED(409) 삭제된 ID, WORKOUT_SESSION_CLIENT_UUID_CONFLICT(409) 다른 회원의 ID, WORKOUT_SCHEDULE_ALREADY_COMPLETED(409) 이미 완료된 일정.
+         * @description 폰이 끝난 운동 기록을 올린다. clientUuid로 멱등하다: 새 기록은 201, 같은 내용의 재전송은 200으로 같은 세션 ID를 돌려준다. newRecords는 이번 저장에서 세운 PR 목록이다. 기준선과 재전송은 빈 목록이다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지와 누적 볼륨 뱃지 목록이며, 받은 것이 없거나 재전송이면 빈 목록이다. 마일스톤 뱃지는 판정을 거쳐 나중에 정해지므로 담기지 않는다. 백그라운드 전송은 네트워크 오류·429·500·502·503·504만 자동 재시도하고 4xx는 재시도하지 않는다. 최초 저장 경합은 500으로 나가며 재전송하면 200으로 판정된다. 오류: INVALID_INPUT(400) 본문 구조·수치·시각·완료 세트·없는 종목, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_SESSION_CONTENT_CONFLICT(409) 같은 ID의 다른 내용, WORKOUT_SESSION_DELETED(409) 삭제된 ID, WORKOUT_SESSION_CLIENT_UUID_CONFLICT(409) 다른 회원의 ID, WORKOUT_SCHEDULE_ALREADY_COMPLETED(409) 이미 완료된 일정.
          */
         post: operations["uploadWorkoutSession"];
         delete?: never;
@@ -395,7 +395,7 @@ export interface paths {
         put?: never;
         /**
          * 식사 저장(사진, 음식 목록, 직접 입력)
-         * @description 오늘 먹은 식사를 저장한다. 항목은 음식 목록의 음식(foodId와 grams)이나 목록에 없는 음식(foodName, 양과 영양 0)이고, 영양은 서버가 음식 목록으로 계산한다. 사진으로 기록하면 photoRecognitionId와 항목의 candidateRegionNo와 candidateRank를 함께 보낸다. 영역의 1순위를 2·3순위나 다른 음식으로 바꾸거나 빼거나 후보에 없는 음식을 더할 수 있고, 응답의 photo.corrected가 그 결과다(양만 바꾸면 false). 원본 인식 결과는 바뀌지 않는다. 새 clientUuid면 만들고 201이다. 같은 회원의 같은 clientUuid면 clientRevision으로 처리하고 200이다. 높은 순번은 오늘 식사를 그 내용으로 고치고, 같은 순번의 같은 내용과 늦게 온 낮은 순번은 현재 식사를 그대로 돌려준다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지 목록이고, 받은 것이 없거나 재전송이면 빈 목록이다. clientUuid는 만들 때의 사진 인식에 묶인다. 정의하지 않은 필드는 무시한다. 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 영역 번호나 순번이 1 미만, 둘 중 하나만 보냄, 이름이 공백 제거 뒤 1-50자가 아님, 없거나 제공하지 않는 foodId, foodId에 grams가 없거나 1-5000이 아님, 회원의 사진 인식이 아님, 사진 인식에 없는 (candidateRegionNo, candidateRank)나 한 영역에서 항목 둘, MEAL_PAST_DAY_LOCKED(409) 높은 순번으로 지난 날짜의 식사를 고침, MEAL_CLIENT_UUID_CONFLICT(409) 다른 회원이 쓴 clientUuid, MEAL_CLIENT_REVISION_CONFLICT(409) 같은 순번에 다른 내용, MEAL_PHOTO_RECOGNITION_CONFLICT(409) 다른 식사가 이미 쓴 사진 인식이거나 같은 clientUuid에 다른 사진 인식, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
+         * @description 오늘 먹은 식사를 저장한다. 항목은 음식 목록의 음식(foodId와 grams)이나 목록에 없는 음식(foodName, 양과 영양 0)이고, 영양은 서버가 음식 목록으로 계산한다. 사진으로 기록하면 photoRecognitionId와 항목의 candidateRegionNo와 candidateRank를 함께 보낸다. 영역의 1순위를 2·3순위나 다른 음식으로 바꾸거나 빼거나 후보에 없는 음식을 더할 수 있고, 응답의 photo.corrected가 그 결과다(양만 바꾸면 false). 원본 인식 결과는 바뀌지 않는다. 새 clientUuid면 만들고 201이다. 같은 회원의 같은 clientUuid면 clientRevision으로 처리하고 200이다. 높은 순번은 오늘 식사를 그 내용으로 고치고, 같은 순번의 같은 내용과 늦게 온 낮은 순번은 현재 식사를 그대로 돌려준다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지와 누적 단백질 뱃지 목록이고, 받은 것이 없거나 재전송이면 빈 목록이다. clientUuid는 만들 때의 사진 인식에 묶인다. 정의하지 않은 필드는 무시한다. 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 영역 번호나 순번이 1 미만, 둘 중 하나만 보냄, 이름이 공백 제거 뒤 1-50자가 아님, 없거나 제공하지 않는 foodId, foodId에 grams가 없거나 1-5000이 아님, 회원의 사진 인식이 아님, 사진 인식에 없는 (candidateRegionNo, candidateRank)나 한 영역에서 항목 둘, MEAL_PAST_DAY_LOCKED(409) 높은 순번으로 지난 날짜의 식사를 고침, MEAL_CLIENT_UUID_CONFLICT(409) 다른 회원이 쓴 clientUuid, MEAL_CLIENT_REVISION_CONFLICT(409) 같은 순번에 다른 내용, MEAL_PHOTO_RECOGNITION_CONFLICT(409) 다른 식사가 이미 쓴 사진 인식이거나 같은 clientUuid에 다른 사진 인식, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
          */
         post: operations["saveMeal"];
         delete?: never;
@@ -2126,6 +2126,11 @@ export interface components {
             photoRecognitionId?: number | null;
             /** @description 음식 항목. 목록 음식과 직접 입력을 섞을 수 있다 */
             items: components["schemas"]["MealItemRequest"][];
+            /**
+             * @description 마지막 끼니 카드에서 시작한 기록 여부. 생략하면 false
+             * @default false
+             */
+            fromLastMealCard: boolean;
         };
         ApiResponseMealResponse: {
             success?: boolean;
