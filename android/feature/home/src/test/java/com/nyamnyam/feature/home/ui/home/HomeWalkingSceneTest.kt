@@ -200,15 +200,16 @@ class HomeWalkingSceneTest {
     }
 
     @Test
-    fun longPressShowsHeart() {
+    fun longPressShowsSalute() {
         val sprites = GardenSprite.entries.associateWith { FakeWalk() }
         show(decoder = { _, sprite -> sprites.getValue(sprite) })
         compose.waitUntil(5_000) { sprites.getValue(GardenSprite.Walk).playing }
         compose.onNodeWithContentDescription(HomeTexts.WALKING_KKUGI).performTouchInput { longClick() }
-        compose.waitUntil(5_000) { sprites.getValue(GardenSprite.Heart).playing }
+        compose.waitUntil(5_000) { sprites.getValue(GardenSprite.Salute).playing }
+        assertFalse(sprites.getValue(GardenSprite.Walk).playing)
         compose.mainClock.advanceTimeBy(2_500)
         compose.waitUntil(5_000) { sprites.getValue(GardenSprite.Walk).playing }
-        assertFalse(sprites.getValue(GardenSprite.Heart).playing)
+        assertFalse(sprites.getValue(GardenSprite.Salute).playing)
     }
 
     @Test

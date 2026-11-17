@@ -104,7 +104,7 @@ import android.graphics.Canvas as AndroidCanvas
  * 뒤 층(하늘, 나무, 뒤 덤불, 풀, 길) → 그림자 → 꾸기 → 앞 덤불 순서로 그린다. 앞 덤불은 길로 솟아 있어 지나갈 때
  * 꾸기의 발과 다리 아래를 가린다. 뒤 층은 0.5배, 앞 층은 1.45배로 흘러 깊이가 생긴다. 꾸기는 7~13초 걷고
  * 2.2~4.4초 쉬며, 쉰 뒤 30% 확률로 돌아선다. 옆으로 끌면 끄는 쪽으로 걷고, 꾸기를 누르면 뛰고, 길게 누르면
- * 하트를 안는다. 한국 시각에 맞춰 같은 빛을 정원과 꾸기에 함께 걸고, 22시부터 6시까지는 잠든다.
+ * 충성한다. 한국 시각에 맞춰 같은 빛을 정원과 꾸기에 함께 걸고, 22시부터 6시까지는 잠든다.
  * 애니메이션 자원을 바꿀 때는 이 파일과 `garden` 패키지만 고친다. 위쪽에는 기존 홈 글자가 겹쳐 놓인다.
  *
  * @param walking 오프라인이면 false다. 기기 애니메이션 배율이 0이어도 멈춘다
@@ -190,7 +190,7 @@ internal fun HomeWalkingScene(
             } else {
                 val sprite =
                     when {
-                        motion.reacting.value -> GardenSprite.Heart
+                        motion.reacting.value -> GardenSprite.Salute
                         motion.mode.value == StrollMode.Idle -> GardenSprite.Idle
                         else -> GardenSprite.Walk
                     }

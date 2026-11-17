@@ -28,9 +28,9 @@ internal enum class GardenSprite(
     Walk(R.raw.kkugi_garden_walk_loop, 1f, true),
     Idle(R.raw.kkugi_garden_idle, 1f, true),
 
-    // 첫 프레임 머리 폭: 걷기 약 145px, 하트 약 182px. 하트의 발은 y=251, 걷기는 y=266이다.
-    // 하트를 0.8배로 줄이고, 중심 배치 뒤 발 기준선 차이를 보정한다.
-    Heart(R.raw.kkugi_garden_heart, 284f / 247f * .8f, false, .8f, (266f - 135f - (251f - 135f) * .8f) / 270f),
+    // 첫 프레임 머리 폭(알파 128 이상): 걷기 150px, 충성 169px.
+    // 발 아랫줄(알파 영역의 끝): 걷기 y=266, 충성 y=268. 중심 배치 뒤 차이를 보정한다.
+    Salute(R.raw.kkugi_garden_salute, 150f / 169f, false, 150f / 169f, (266f - 135f - (268f - 135f) * (150f / 169f)) / 270f),
 }
 
 /** 테스트에서는 해독 실패를 주입한다. 실제 해독은 IO 스레드에서만 실행한다. */

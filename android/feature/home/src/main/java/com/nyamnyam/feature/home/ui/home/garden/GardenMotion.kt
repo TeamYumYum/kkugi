@@ -72,7 +72,7 @@ internal class GardenMotion(
         }
     }
 
-    /** 길게 누르면 하트를 안고 잠시 멈춘다. */
+    /** 길게 누르면 충성하며 잠시 멈춘다. */
     fun react(scope: CoroutineScope) {
         reaction?.cancel()
         reaction =
