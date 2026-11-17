@@ -46,7 +46,6 @@ fun AiRoutineSurveyRoute(
             actions =
                 AiRoutineSurveyActions(
                     onBack = onBack,
-                    onTimesSelected = viewModel::onTimesSelected,
                     onStyleSelected = viewModel::onStyleSelected,
                     onGoalSelected = viewModel::onGoalSelected,
                     onGoalNoteChanged = viewModel::onGoalNoteChanged,

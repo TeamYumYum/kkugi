@@ -58,7 +58,7 @@
     <string name="w_rec_ai_title">AI 추천</string>
     <string name="w_rec_q_required">필수</string>
     <string name="w_rec_q_optional">선택</string>
-    <string name="w_rec_q_times">주당 운동 횟수</string>
+    <string name="w_rec_q_times">일주일에 며칠 운동할까요?</string>
     <string name="w_rec_q_times_from">주간 목표에서 가져왔어요</string>
     <string name="w_rec_q_style">운동 방식</string>
     <string name="w_rec_q_goal">목표</string>
@@ -77,6 +77,8 @@
     <string name="w_rec_q_free_hint">수술 이력이나 원하는 운동을 적어도 돼요</string>
     <string name="w_rec_q_count">%1$d / %2$d자</string>
     <string name="w_rec_submit">추천받기</string>
+    <string name="w_rec_submit_with_days">주 %1$d일로 추천받기</string>
+    <string name="w_rec_days_cancel">취소</string>
     <string name="w_rec_submit_remaining">추천받기(이번 주 %1$d번 남음)</string>
     <string name="w_rec_submit_hint">추천을 받으면 이번 주 남은 횟수가 1번 줄어요</string>
     <string name="w_rec_submit_need_goal">목표를 골라야 추천받을 수 있어요</string>
@@ -132,6 +134,5 @@
     <string name="w_rec_next">다음</string>
     <string name="w_rec_card_schedule">운동 일정</string>
     <string name="w_rec_card_goal">운동 목표</string>
-    <string name="w_rec_pill_times">주 %1$d회</string>
     <string name="w_rec_pill_style">방식 %1$s</string>
 </resources>
