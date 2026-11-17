@@ -33,6 +33,7 @@ class DefaultMealSaveRepository
                             )
                         },
                     photoRecognitionId = input.photoRecognitionId,
+                    fromLastMealCard = input.fromLastMealCard,
                 )
             val response = apiCall({ service.saveMeal(request) }) { it.data }
             markBadgesShown(response.newBadges.mapTo(mutableSetOf()) { it.code })

@@ -302,6 +302,7 @@ class MealEntryViewModel internal constructor(
                 clientRevision = clientRevision,
                 eatenAt = draft.eatenAt.atOffset(ZoneOffset.ofHours(9)).toString(),
                 mealType = draft.mealType.name,
+                fromLastMealCard = prefilled,
                 items =
                     draft.foods.map { food ->
                         if (food.catalogId == null) {

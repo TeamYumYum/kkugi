@@ -10,6 +10,7 @@ data class MealSaveInput(
     val mealType: String,
     val items: List<MealSaveItem>,
     val photoRecognitionId: Long? = null,
+    val fromLastMealCard: Boolean = false,
 )
 
 /**

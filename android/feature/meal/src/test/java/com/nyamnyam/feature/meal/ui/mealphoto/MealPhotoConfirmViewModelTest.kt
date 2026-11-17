@@ -60,6 +60,16 @@ class MealPhotoConfirmViewModelTest {
             regions = listOf(RecognizedRegion(1, listOf(rice)), RecognizedRegion(2, listOf(stew))),
         )
     private val failed = MealPhotoRecognition(recognitionId = 7, recognized = false, regions = emptyList())
+
+    @Test
+    fun photoEntryDoesNotSendCardFlag() =
+        viewModelTest { viewModel, repository, _ ->
+            viewModel.start(recognized)
+            viewModel.save()
+            advanceUntilIdle()
+            assertFalse(repository.inputs.single().fromLastMealCard)
+        }
+
     private val brownRice = Food(55, "현미밥", BigDecimal("150"), BigDecimal("32"), BigDecimal("3"), BigDecimal("1"))
     private val gimbap = Food(7, "김밥", BigDecimal("140"), BigDecimal("20"), BigDecimal("5"), BigDecimal("4"))
 
