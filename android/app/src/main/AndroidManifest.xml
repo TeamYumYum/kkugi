@@ -15,10 +15,12 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <!-- 폰 홈 화면 위젯을 누르면 떠 있는 화면이 onNewIntent로 목적지를 받도록 singleTop으로 둔다(ADR-0032 결정 5) -->
+        <!-- 키보드는 창을 밀어 올리지 않고 루트의 safeDrawing 여백(IME 포함)으로만 피한다. pan이면 앱 바가 가려지고 키보드 위에 빈 공간이 생긴다(S15P31E101-753) -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop">
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
