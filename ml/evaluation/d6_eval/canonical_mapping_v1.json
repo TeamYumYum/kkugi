@@ -1,0 +1,7151 @@
+{
+ "schema": "w11-canonical-mapping/1",
+ "status": "approved",
+ "canonical_id_version": "W03-canonical-id-20261028-r1-user-approved",
+ "classes_sha256": "9b559d26692e3612e169b5090a9909efb9da87d8f019a5d188f438bba35b1f12",
+ "w03_decisions_sha256": "93408ab882bba22ef50dbd83d59903478f76bc3359583a6a7019e371bbb52fff",
+ "new_class_approval_sha256": "80a956dd1c55c546e1e4710ab0fcd604db20087f63a236d8c7830315bce53709",
+ "proposed": [],
+ "rows": [
+  {
+   "index": 0,
+   "code": "01011001",
+   "name": "쌀밥",
+   "canonical_id": "01011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1,
+   "code": "01012001",
+   "name": "기타잡곡밥",
+   "canonical_id": "01012001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 2,
+   "code": "01012002",
+   "name": "콩밥",
+   "canonical_id": "01012002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 3,
+   "code": "01012003",
+   "name": "보리밥",
+   "canonical_id": "01012003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 4,
+   "code": "01012004",
+   "name": "돌솥밥",
+   "canonical_id": "01012004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 5,
+   "code": "01012005",
+   "name": "현미밥",
+   "canonical_id": "01012005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 6,
+   "code": "01012006",
+   "name": "흑미밥",
+   "canonical_id": "01012006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 7,
+   "code": "01013001",
+   "name": "감자밥",
+   "canonical_id": "01013001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 8,
+   "code": "01013002",
+   "name": "곤드레밥",
+   "canonical_id": "01013002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 9,
+   "code": "01014001",
+   "name": "김치볶음밥",
+   "canonical_id": "01014001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 10,
+   "code": "01014002",
+   "name": "주먹밥",
+   "canonical_id": "01014002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 11,
+   "code": "01014003",
+   "name": "볶음밥",
+   "canonical_id": "01014003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 12,
+   "code": "01014004",
+   "name": "일반비빔밥",
+   "canonical_id": "01014004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 13,
+   "code": "01014005",
+   "name": "전주비빔밥",
+   "canonical_id": "01014005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 14,
+   "code": "01014006",
+   "name": "삼선볶음밥",
+   "canonical_id": "01014006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 15,
+   "code": "01014007",
+   "name": "새우볶음밥",
+   "canonical_id": "01014007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 16,
+   "code": "01014008",
+   "name": "알밥",
+   "canonical_id": "01014008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 17,
+   "code": "01014009",
+   "name": "산채비빔밥",
+   "canonical_id": "01014009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 18,
+   "code": "01014010",
+   "name": "오므라이스",
+   "canonical_id": "01014010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 19,
+   "code": "01014011",
+   "name": "육회비빔밥",
+   "canonical_id": "01014011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 20,
+   "code": "01014012",
+   "name": "해물볶음밥",
+   "canonical_id": "01014012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 21,
+   "code": "01014013",
+   "name": "열무비빔밥",
+   "canonical_id": "01014013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 22,
+   "code": "01015002",
+   "name": "불고기덮밥",
+   "canonical_id": "01015002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 23,
+   "code": "01015003",
+   "name": "소고기국밥",
+   "canonical_id": "01015003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 24,
+   "code": "01015004",
+   "name": "송이덮밥",
+   "canonical_id": "01015004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 25,
+   "code": "01015005",
+   "name": "오징어덮밥",
+   "canonical_id": "01015005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 26,
+   "code": "01015006",
+   "name": "자장밥",
+   "canonical_id": "01015006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 27,
+   "code": "01015007",
+   "name": "잡채밥",
+   "canonical_id": "01015007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 28,
+   "code": "01015008",
+   "name": "잡탕밥",
+   "canonical_id": "01015008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 29,
+   "code": "01015009",
+   "name": "장어덮밥",
+   "canonical_id": "01015009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 30,
+   "code": "01015010",
+   "name": "제육덮밥",
+   "canonical_id": "01015010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 31,
+   "code": "01015011",
+   "name": "짬뽕밥",
+   "canonical_id": "01015011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 32,
+   "code": "01015012",
+   "name": "순대국밥",
+   "canonical_id": "01015012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 33,
+   "code": "01015013",
+   "name": "카레라이스",
+   "canonical_id": "01015013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 34,
+   "code": "01015014",
+   "name": "전주콩나물국밥",
+   "canonical_id": "01015014",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 35,
+   "code": "01015015",
+   "name": "해물덮밥",
+   "canonical_id": "01015015",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 36,
+   "code": "01015016",
+   "name": "회덮밥",
+   "canonical_id": "01015016",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 37,
+   "code": "01015017",
+   "name": "소머리국밥",
+   "canonical_id": "01015017",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 38,
+   "code": "01015018",
+   "name": "돼지국밥",
+   "canonical_id": "01015018",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 39,
+   "code": "01015019",
+   "name": "하이라이스",
+   "canonical_id": "01015019",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 40,
+   "code": "01016001",
+   "name": "김치김밥",
+   "canonical_id": "01016001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 41,
+   "code": "01016002",
+   "name": "농어초밥",
+   "canonical_id": "01016002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 42,
+   "code": "01016003",
+   "name": "문어초밥",
+   "canonical_id": "01016003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 43,
+   "code": "01016004",
+   "name": "새우초밥",
+   "canonical_id": "01016004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 44,
+   "code": "01016005",
+   "name": "새우튀김롤",
+   "canonical_id": "01016005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 45,
+   "code": "01016006",
+   "name": "샐러드김밥",
+   "canonical_id": "01016006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 46,
+   "code": "01016007",
+   "name": "광어초밥",
+   "canonical_id": "01016007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 47,
+   "code": "01016008",
+   "name": "소고기김밥",
+   "canonical_id": "01016008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 48,
+   "code": "01016009",
+   "name": "갈비삼각김밥",
+   "canonical_id": "01016009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 49,
+   "code": "01016010",
+   "name": "연어롤",
+   "canonical_id": "01016010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 50,
+   "code": "01016011",
+   "name": "연어초밥",
+   "canonical_id": "01016011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 51,
+   "code": "01016012",
+   "name": "유부초밥",
+   "canonical_id": "01016012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 52,
+   "code": "01016013",
+   "name": "장어초밥",
+   "canonical_id": "01016013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 53,
+   "code": "01016014",
+   "name": "참치김밥",
+   "canonical_id": "01016014",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 54,
+   "code": "01016015",
+   "name": "참치마요삼각김밥",
+   "canonical_id": "01016015",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 55,
+   "code": "01016017",
+   "name": "치즈김밥",
+   "canonical_id": "01016017",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 56,
+   "code": "01016018",
+   "name": "캘리포니아롤",
+   "canonical_id": "01016018",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 57,
+   "code": "01016019",
+   "name": "한치초밥",
+   "canonical_id": "01016019",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 58,
+   "code": "01016020",
+   "name": "일반김밥",
+   "canonical_id": "01016020",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 59,
+   "code": "02011001",
+   "name": "간자장",
+   "canonical_id": "02011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 60,
+   "code": "02011002",
+   "name": "굴짬뽕",
+   "canonical_id": "02011002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 61,
+   "code": "02011003",
+   "name": "기스면",
+   "canonical_id": "02011003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 62,
+   "code": "02011004",
+   "name": "김치라면",
+   "canonical_id": "02011004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 63,
+   "code": "02011005",
+   "name": "김치우동",
+   "canonical_id": "02011005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 64,
+   "code": "02011006",
+   "name": "김치말이국수",
+   "canonical_id": "02011006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 65,
+   "code": "02011007",
+   "name": "닭칼국수",
+   "canonical_id": "02011007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 66,
+   "code": "02011008",
+   "name": "들깨칼국수",
+   "canonical_id": "02011008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 67,
+   "code": "02011009",
+   "name": "떡라면",
+   "canonical_id": "02011009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 68,
+   "code": "02011010",
+   "name": "라면",
+   "canonical_id": "02011010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 69,
+   "code": "02011011",
+   "name": "막국수",
+   "canonical_id": "02011011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 70,
+   "code": "02011012",
+   "name": "메밀국수",
+   "canonical_id": "02011012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 71,
+   "code": "02011013",
+   "name": "물냉면",
+   "canonical_id": "02011013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 72,
+   "code": "02011014",
+   "name": "비빔국수",
+   "canonical_id": "02011014",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 73,
+   "code": "02011015",
+   "name": "비빔냉면",
+   "canonical_id": "02011015",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 74,
+   "code": "02011016",
+   "name": "삼선우동",
+   "canonical_id": "02011016",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 75,
+   "code": "02011017",
+   "name": "삼선자장면",
+   "canonical_id": "02011017",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 76,
+   "code": "02011018",
+   "name": "삼선짬뽕",
+   "canonical_id": "02011018",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 77,
+   "code": "02011019",
+   "name": "수제비",
+   "canonical_id": "02011019",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 78,
+   "code": "02011020",
+   "name": "쌀국수",
+   "canonical_id": "02011020",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 79,
+   "code": "02011021",
+   "name": "열무김치국수",
+   "canonical_id": "02011021",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 80,
+   "code": "02011023",
+   "name": "오일소스스파게티",
+   "canonical_id": "02011023",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 81,
+   "code": "02011024",
+   "name": "일식우동",
+   "canonical_id": "02011024",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 82,
+   "code": "02011025",
+   "name": "볶음우동",
+   "canonical_id": "02011025",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 83,
+   "code": "02011027",
+   "name": "자장면",
+   "canonical_id": "02011027",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 84,
+   "code": "02011028",
+   "name": "잔치국수",
+   "canonical_id": "02011028",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 85,
+   "code": "02011029",
+   "name": "짬뽕",
+   "canonical_id": "02011029",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 86,
+   "code": "02011030",
+   "name": "짬뽕라면",
+   "canonical_id": "02011030",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 87,
+   "code": "02011031",
+   "name": "쫄면",
+   "canonical_id": "02011031",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 88,
+   "code": "02011032",
+   "name": "치즈라면",
+   "canonical_id": "02011032",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 89,
+   "code": "02011033",
+   "name": "콩국수",
+   "canonical_id": "02011033",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 90,
+   "code": "02011034",
+   "name": "크림소스스파게티",
+   "canonical_id": "02011034",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 91,
+   "code": "02011035",
+   "name": "토마토소스스파게티",
+   "canonical_id": "02011035",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 92,
+   "code": "02011036",
+   "name": "해물칼국수",
+   "canonical_id": "02011036",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 93,
+   "code": "02011037",
+   "name": "회냉면",
+   "canonical_id": "02011037",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 94,
+   "code": "02011038",
+   "name": "떡국",
+   "canonical_id": "02011038",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 95,
+   "code": "02011039",
+   "name": "떡만둣국",
+   "canonical_id": "02011039",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 96,
+   "code": "02011040",
+   "name": "짜장라면",
+   "canonical_id": "02011040",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 97,
+   "code": "02012001",
+   "name": "고기만두",
+   "canonical_id": "02012001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 98,
+   "code": "02012002",
+   "name": "군만두",
+   "canonical_id": "02012002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 99,
+   "code": "02012003",
+   "name": "김치만두",
+   "canonical_id": "02012003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 100,
+   "code": "02012004",
+   "name": "물만두",
+   "canonical_id": "02012004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 101,
+   "code": "02012005",
+   "name": "만둣국",
+   "canonical_id": "02012005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 102,
+   "code": "03011001",
+   "name": "게살죽",
+   "canonical_id": "03011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 103,
+   "code": "03011002",
+   "name": "깨죽",
+   "canonical_id": "03011002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 104,
+   "code": "03011003",
+   "name": "닭죽",
+   "canonical_id": "03011003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 105,
+   "code": "03011004",
+   "name": "소고기버섯죽",
+   "canonical_id": "03011004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 106,
+   "code": "03011005",
+   "name": "어죽",
+   "canonical_id": "03011005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 107,
+   "code": "03011006",
+   "name": "잣죽",
+   "canonical_id": "03011006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 108,
+   "code": "03011007",
+   "name": "전복죽",
+   "canonical_id": "03011007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 109,
+   "code": "03011008",
+   "name": "참치죽",
+   "canonical_id": "03011008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 110,
+   "code": "03011009",
+   "name": "채소죽",
+   "canonical_id": "03011009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 111,
+   "code": "03011010",
+   "name": "팥죽",
+   "canonical_id": "03011010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 112,
+   "code": "03011011",
+   "name": "호박죽",
+   "canonical_id": "03011011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 113,
+   "code": "03012001",
+   "name": "콘스프",
+   "canonical_id": "03012001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 114,
+   "code": "03012002",
+   "name": "토마토스프",
+   "canonical_id": "03012002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 115,
+   "code": "04011001",
+   "name": "굴국",
+   "canonical_id": "04011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 116,
+   "code": "04011002",
+   "name": "김치국",
+   "canonical_id": "04011002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 117,
+   "code": "04011003",
+   "name": "달걀국",
+   "canonical_id": "04011003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 118,
+   "code": "04011004",
+   "name": "감자국",
+   "canonical_id": "04011004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 119,
+   "code": "04011005",
+   "name": "미역국",
+   "canonical_id": "04011005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 120,
+   "code": "04011006",
+   "name": "바지락조개국",
+   "canonical_id": "04011006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 121,
+   "code": "04011007",
+   "name": "소고기무국",
+   "canonical_id": "04011007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 122,
+   "code": "04011008",
+   "name": "소고기미역국",
+   "canonical_id": "04011008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 123,
+   "code": "04011010",
+   "name": "순대국",
+   "canonical_id": "04011010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 124,
+   "code": "04011011",
+   "name": "어묵국",
+   "canonical_id": "04011011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 125,
+   "code": "04011012",
+   "name": "오징어국",
+   "canonical_id": "04011012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 126,
+   "code": "04011013",
+   "name": "토란국",
+   "canonical_id": "04011013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 127,
+   "code": "04011014",
+   "name": "탕국",
+   "canonical_id": "04011014",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 128,
+   "code": "04011015",
+   "name": "홍합미역국",
+   "canonical_id": "04011015",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 129,
+   "code": "04011016",
+   "name": "황태해장국",
+   "canonical_id": "04011016",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 130,
+   "code": "04012001",
+   "name": "근대된장국",
+   "canonical_id": "04012001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 131,
+   "code": "04012002",
+   "name": "미소된장국",
+   "canonical_id": "04012002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 132,
+   "code": "04012003",
+   "name": "배추된장국",
+   "canonical_id": "04012003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 133,
+   "code": "04012004",
+   "name": "뼈다귀해장국",
+   "canonical_id": "04012004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 134,
+   "code": "04012005",
+   "name": "선지(해장)국",
+   "canonical_id": "04012005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 135,
+   "code": "04012006",
+   "name": "콩나물국",
+   "canonical_id": "04012006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 136,
+   "code": "04012007",
+   "name": "시금치된장국",
+   "canonical_id": "04012007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 137,
+   "code": "04012008",
+   "name": "시래기된장국",
+   "canonical_id": "04012008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 138,
+   "code": "04012009",
+   "name": "쑥된장국",
+   "canonical_id": "04012009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 139,
+   "code": "04012010",
+   "name": "아욱된장국",
+   "canonical_id": "04012010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 140,
+   "code": "04012011",
+   "name": "우거지된장국",
+   "canonical_id": "04012011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 141,
+   "code": "04012012",
+   "name": "우거지해장국",
+   "canonical_id": "04012012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 142,
+   "code": "04012013",
+   "name": "우렁된장국",
+   "canonical_id": "04012013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 143,
+   "code": "04013002",
+   "name": "갈비탕",
+   "canonical_id": "04013002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 144,
+   "code": "04013003",
+   "name": "감자탕",
+   "canonical_id": "04013003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 145,
+   "code": "04013004",
+   "name": "곰탕",
+   "canonical_id": "04013004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 146,
+   "code": "04013005",
+   "name": "매운탕",
+   "canonical_id": "04013005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 147,
+   "code": "04013006",
+   "name": "꼬리곰탕",
+   "canonical_id": "04013006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 148,
+   "code": "04013007",
+   "name": "꽃게탕",
+   "canonical_id": "04013007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 149,
+   "code": "04013008",
+   "name": "낙지탕",
+   "canonical_id": "04013008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 150,
+   "code": "04013009",
+   "name": "내장탕",
+   "canonical_id": "04013009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 151,
+   "code": "04013010",
+   "name": "닭곰탕",
+   "canonical_id": "04013010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 152,
+   "code": "04013011",
+   "name": "닭볶음탕",
+   "canonical_id": "04013011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 153,
+   "code": "04013012",
+   "name": "지리탕",
+   "canonical_id": "04013012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 154,
+   "code": "04013013",
+   "name": "도가니탕",
+   "canonical_id": "04013013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 155,
+   "code": "04013014",
+   "name": "삼계탕",
+   "canonical_id": "04013014",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 156,
+   "code": "04013017",
+   "name": "알탕",
+   "canonical_id": "04013017",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 157,
+   "code": "04013018",
+   "name": "연포탕",
+   "canonical_id": "04013018",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 158,
+   "code": "04013019",
+   "name": "오리탕",
+   "canonical_id": "04013019",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 159,
+   "code": "04013020",
+   "name": "추어탕",
+   "canonical_id": "04013020",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 160,
+   "code": "04013021",
+   "name": "해물탕",
+   "canonical_id": "04013021",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 161,
+   "code": "04013022",
+   "name": "닭개장",
+   "canonical_id": "04013022",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 162,
+   "code": "04013023",
+   "name": "육개장",
+   "canonical_id": "04013023",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 163,
+   "code": "04014001",
+   "name": "미역오이냉국",
+   "canonical_id": "04014001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 164,
+   "code": "04015001",
+   "name": "고등어찌개",
+   "canonical_id": "04015001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 165,
+   "code": "04015002",
+   "name": "꽁치찌개",
+   "canonical_id": "04015002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 166,
+   "code": "04015003",
+   "name": "동태찌개",
+   "canonical_id": "04015003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 167,
+   "code": "04016001",
+   "name": "부대찌개",
+   "canonical_id": "04016001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 168,
+   "code": "04017001",
+   "name": "된장찌개",
+   "canonical_id": "04017001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 169,
+   "code": "04017002",
+   "name": "청국장찌개",
+   "canonical_id": "04017002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 170,
+   "code": "04018001",
+   "name": "두부전골",
+   "canonical_id": "04018001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 171,
+   "code": "04018002",
+   "name": "곱창전골",
+   "canonical_id": "04018002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 172,
+   "code": "04018003",
+   "name": "소고기전골",
+   "canonical_id": "04018003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 173,
+   "code": "04018004",
+   "name": "국수전골",
+   "canonical_id": "04018004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 174,
+   "code": "04019001",
+   "name": "돼지고기김치찌개",
+   "canonical_id": "04019001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 175,
+   "code": "04019002",
+   "name": "버섯찌개",
+   "canonical_id": "04019002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 176,
+   "code": "04019003",
+   "name": "참치김치찌개",
+   "canonical_id": "04019003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 177,
+   "code": "04019004",
+   "name": "순두부찌개",
+   "canonical_id": "04019004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 178,
+   "code": "04019005",
+   "name": "콩비지찌개",
+   "canonical_id": "04019005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 179,
+   "code": "04019006",
+   "name": "햄김치찌개",
+   "canonical_id": "04019006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 180,
+   "code": "04019007",
+   "name": "호박찌개",
+   "canonical_id": "04019007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 181,
+   "code": "04019008",
+   "name": "고추장찌개",
+   "canonical_id": "04019008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 182,
+   "code": "05011001",
+   "name": "대구찜",
+   "canonical_id": "05011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 183,
+   "code": "05011002",
+   "name": "도미찜",
+   "canonical_id": "05011002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 184,
+   "code": "05011004",
+   "name": "문어숙회",
+   "canonical_id": "05011004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 185,
+   "code": "05011008",
+   "name": "아귀찜",
+   "canonical_id": "05011008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 186,
+   "code": "05011010",
+   "name": "조기찜",
+   "canonical_id": "05011010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 187,
+   "code": "05011011",
+   "name": "참꼬막",
+   "canonical_id": "05011011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 188,
+   "code": "05011012",
+   "name": "해물찜",
+   "canonical_id": "05011012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 189,
+   "code": "05012001",
+   "name": "소갈비찜",
+   "canonical_id": "05012001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 190,
+   "code": "05012002",
+   "name": "돼지갈비찜",
+   "canonical_id": "05012002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 191,
+   "code": "05012003",
+   "name": "돼지고기수육",
+   "canonical_id": "05012003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 192,
+   "code": "05012004",
+   "name": "찜닭",
+   "canonical_id": "05012004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 193,
+   "code": "05012005",
+   "name": "족발",
+   "canonical_id": "05012005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 194,
+   "code": "05013001",
+   "name": "달걀찜",
+   "canonical_id": "05013001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 195,
+   "code": "06012001",
+   "name": "닭갈비",
+   "canonical_id": "06012001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 196,
+   "code": "06012002",
+   "name": "닭꼬치",
+   "canonical_id": "06012002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 197,
+   "code": "06012003",
+   "name": "돼지갈비",
+   "canonical_id": "06012003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 198,
+   "code": "06012004",
+   "name": "떡갈비",
+   "canonical_id": "06012004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 199,
+   "code": "06012005",
+   "name": "불고기",
+   "canonical_id": "06012005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 200,
+   "code": "06012006",
+   "name": "소곱창구이",
+   "canonical_id": "06012006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 201,
+   "code": "06012007",
+   "name": "소양념갈비구이",
+   "canonical_id": "06012007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 202,
+   "code": "06012009",
+   "name": "양념왕갈비",
+   "canonical_id": "06012009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 203,
+   "code": "06012010",
+   "name": "햄버거스테이크",
+   "canonical_id": "06012010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 204,
+   "code": "06012011",
+   "name": "훈제오리",
+   "canonical_id": "06012011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 205,
+   "code": "06012012",
+   "name": "치킨데리야끼",
+   "canonical_id": "06012012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 206,
+   "code": "06012013",
+   "name": "치킨윙",
+   "canonical_id": "06012013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 207,
+   "code": "06013001",
+   "name": "더덕구이",
+   "canonical_id": "06013001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 208,
+   "code": "06013002",
+   "name": "양배추구이",
+   "canonical_id": "06013002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 209,
+   "code": "06014001",
+   "name": "삼치구이",
+   "canonical_id": "06014001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 210,
+   "code": "07011001",
+   "name": "가자미전",
+   "canonical_id": "07011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 211,
+   "code": "07011002",
+   "name": "굴전",
+   "canonical_id": "07011002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 212,
+   "code": "07011003",
+   "name": "동태전",
+   "canonical_id": "07011003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 213,
+   "code": "07011004",
+   "name": "해물파전",
+   "canonical_id": "07011004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 214,
+   "code": "07012001",
+   "name": "동그랑땡",
+   "canonical_id": "07012001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 215,
+   "code": "07012002",
+   "name": "햄부침",
+   "canonical_id": "07012002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 216,
+   "code": "07012003",
+   "name": "육전",
+   "canonical_id": "07012003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 217,
+   "code": "07013001",
+   "name": "감자전",
+   "canonical_id": "07013001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 218,
+   "code": "07013002",
+   "name": "고추전",
+   "canonical_id": "07013002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 219,
+   "code": "07013003",
+   "name": "김치전",
+   "canonical_id": "07013003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 220,
+   "code": "07013004",
+   "name": "깻잎전",
+   "canonical_id": "07013004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 221,
+   "code": "07013005",
+   "name": "녹두빈대떡",
+   "canonical_id": "07013005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 222,
+   "code": "07013006",
+   "name": "미나리전",
+   "canonical_id": "07013006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 223,
+   "code": "07013007",
+   "name": "배추전",
+   "canonical_id": "07013007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 224,
+   "code": "07013008",
+   "name": "버섯전",
+   "canonical_id": "07013008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 225,
+   "code": "07013009",
+   "name": "부추전",
+   "canonical_id": "07013009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 226,
+   "code": "07013010",
+   "name": "야채전",
+   "canonical_id": "07013010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 227,
+   "code": "07013011",
+   "name": "파전",
+   "canonical_id": "07013011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 228,
+   "code": "07013012",
+   "name": "호박부침개",
+   "canonical_id": "07013012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 229,
+   "code": "07013013",
+   "name": "호박전",
+   "canonical_id": "07013013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 230,
+   "code": "07014001",
+   "name": "달걀말이",
+   "canonical_id": "07014001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 231,
+   "code": "07014002",
+   "name": "두부부침",
+   "canonical_id": "07014002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 232,
+   "code": "07014003",
+   "name": "두부전",
+   "canonical_id": "07014003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 233,
+   "code": "08011001",
+   "name": "건새우볶음",
+   "canonical_id": "08011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 234,
+   "code": "08011002",
+   "name": "낙지볶음",
+   "canonical_id": "08011002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 235,
+   "code": "08011003",
+   "name": "멸치볶음",
+   "canonical_id": "08011003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 236,
+   "code": "08011004",
+   "name": "어묵볶음",
+   "canonical_id": "08011004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 237,
+   "code": "08011005",
+   "name": "오징어볶음",
+   "canonical_id": "08011005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 238,
+   "code": "08011006",
+   "name": "오징어채볶음",
+   "canonical_id": "08011006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 239,
+   "code": "08011007",
+   "name": "주꾸미볶음",
+   "canonical_id": "08011007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 240,
+   "code": "08011008",
+   "name": "해물볶음",
+   "canonical_id": "08011008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 241,
+   "code": "08012001",
+   "name": "감자볶음",
+   "canonical_id": "08012001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 242,
+   "code": "08012002",
+   "name": "김치볶음",
+   "canonical_id": "08012002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 243,
+   "code": "08012003",
+   "name": "깻잎나물볶음",
+   "canonical_id": "08012003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 244,
+   "code": "08012004",
+   "name": "느타리버섯볶음",
+   "canonical_id": "08012004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 245,
+   "code": "08012005",
+   "name": "두부김치",
+   "canonical_id": "08012005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 246,
+   "code": "08012006",
+   "name": "머위나물볶음",
+   "canonical_id": "08012006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 247,
+   "code": "08012007",
+   "name": "양송이버섯볶음",
+   "canonical_id": "08012007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 248,
+   "code": "08012008",
+   "name": "표고버섯볶음",
+   "canonical_id": "08012008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 249,
+   "code": "08012009",
+   "name": "고추잡채",
+   "canonical_id": "08012009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 250,
+   "code": "08012010",
+   "name": "호박볶음",
+   "canonical_id": "08012010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 251,
+   "code": "08013001",
+   "name": "돼지고기볶음",
+   "canonical_id": "08013001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 252,
+   "code": "08013002",
+   "name": "돼지껍데기볶음",
+   "canonical_id": "08013002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 253,
+   "code": "08013003",
+   "name": "소세지볶음",
+   "canonical_id": "08013003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 254,
+   "code": "08013004",
+   "name": "순대볶음",
+   "canonical_id": "08013004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 255,
+   "code": "08013005",
+   "name": "오리불고기",
+   "canonical_id": "08013005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 256,
+   "code": "08013006",
+   "name": "오삼불고기",
+   "canonical_id": "08013006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 257,
+   "code": "08014001",
+   "name": "떡볶이",
+   "canonical_id": "08014001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 258,
+   "code": "08014002",
+   "name": "라볶이",
+   "canonical_id": "08014002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 259,
+   "code": "08014003",
+   "name": "마파두부",
+   "canonical_id": "08014003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 260,
+   "code": "09011001",
+   "name": "가자미조림",
+   "canonical_id": "09011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 261,
+   "code": "09011002",
+   "name": "갈치조림",
+   "canonical_id": "09011002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 262,
+   "code": "09011003",
+   "name": "고등어조림",
+   "canonical_id": "09011003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 263,
+   "code": "09011004",
+   "name": "꽁치조림",
+   "canonical_id": "09011004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 264,
+   "code": "09011005",
+   "name": "동태조림",
+   "canonical_id": "09011005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 265,
+   "code": "09011006",
+   "name": "북어조림",
+   "canonical_id": "09011006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 266,
+   "code": "09011007",
+   "name": "조기조림",
+   "canonical_id": "09011007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 267,
+   "code": "09011008",
+   "name": "코다리조림",
+   "canonical_id": "09011008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 268,
+   "code": "09012001",
+   "name": "달걀장조림",
+   "canonical_id": "09012001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 269,
+   "code": "09012002",
+   "name": "메추리알장조림",
+   "canonical_id": "09012002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 270,
+   "code": "09013001",
+   "name": "돼지고기메추리알장조림",
+   "canonical_id": "09013001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 271,
+   "code": "09013002",
+   "name": "소고기메추리알장조림",
+   "canonical_id": "09013002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 272,
+   "code": "09014001",
+   "name": "고추조림",
+   "canonical_id": "09014001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 273,
+   "code": "09014002",
+   "name": "감자조림",
+   "canonical_id": "09014002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 274,
+   "code": "09014003",
+   "name": "우엉조림",
+   "canonical_id": "09014003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 275,
+   "code": "09014004",
+   "name": "알감자조림",
+   "canonical_id": "09014004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 276,
+   "code": "09015001",
+   "name": "(검은)콩조림",
+   "canonical_id": "09015001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 277,
+   "code": "09015002",
+   "name": "콩조림",
+   "canonical_id": "09015002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 278,
+   "code": "09015003",
+   "name": "두부고추장조림",
+   "canonical_id": "09015003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 279,
+   "code": "09016001",
+   "name": "땅콩조림",
+   "canonical_id": "09016001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 280,
+   "code": "10011001",
+   "name": "미꾸라지튀김",
+   "canonical_id": "10011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 281,
+   "code": "10011002",
+   "name": "새우튀김",
+   "canonical_id": "10011002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 282,
+   "code": "10011003",
+   "name": "생선가스",
+   "canonical_id": "10011003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 283,
+   "code": "10011004",
+   "name": "쥐포튀김",
+   "canonical_id": "10011004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 284,
+   "code": "10011005",
+   "name": "오징어튀김",
+   "canonical_id": "10011005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 285,
+   "code": "10012001",
+   "name": "닭강정",
+   "canonical_id": "10012001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 286,
+   "code": "10012002",
+   "name": "닭튀김",
+   "canonical_id": "10012002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 287,
+   "code": "10012003",
+   "name": "돈가스",
+   "canonical_id": "10012003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 288,
+   "code": "10012004",
+   "name": "모래집튀김",
+   "canonical_id": "10012004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 289,
+   "code": "10012005",
+   "name": "양념치킨",
+   "canonical_id": "10012005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 290,
+   "code": "10012006",
+   "name": "치즈돈가스",
+   "canonical_id": "10012006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 291,
+   "code": "10012007",
+   "name": "치킨가스",
+   "canonical_id": "10012007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 292,
+   "code": "10012008",
+   "name": "탕수육",
+   "canonical_id": "10012008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 293,
+   "code": "10012009",
+   "name": "깐풍기",
+   "canonical_id": "10012009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 294,
+   "code": "10014001",
+   "name": "감자튀김",
+   "canonical_id": "10014001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 295,
+   "code": "10014002",
+   "name": "고구마맛탕",
+   "canonical_id": "10014002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 296,
+   "code": "10014003",
+   "name": "고구마튀김",
+   "canonical_id": "10014003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 297,
+   "code": "10014004",
+   "name": "고추튀김",
+   "canonical_id": "10014004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 298,
+   "code": "10014005",
+   "name": "김말이튀김",
+   "canonical_id": "10014005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 299,
+   "code": "10014006",
+   "name": "채소튀김",
+   "canonical_id": "10014006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 300,
+   "code": "11011001",
+   "name": "노각무침",
+   "canonical_id": "11011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 301,
+   "code": "11011002",
+   "name": "단무지무침",
+   "canonical_id": "11011002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 302,
+   "code": "11011003",
+   "name": "달래나물무침",
+   "canonical_id": "11011003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 303,
+   "code": "11011004",
+   "name": "더덕무침",
+   "canonical_id": "11011004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 304,
+   "code": "11011005",
+   "name": "도라지생채",
+   "canonical_id": "11011005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 305,
+   "code": "11011006",
+   "name": "도토리묵",
+   "canonical_id": "11011006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 306,
+   "code": "11011007",
+   "name": "마늘쫑무침",
+   "canonical_id": "11011007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 307,
+   "code": "11011008",
+   "name": "무생채",
+   "canonical_id": "11011008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 308,
+   "code": "11011009",
+   "name": "무말랭이",
+   "canonical_id": "11011009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 309,
+   "code": "11011010",
+   "name": "오이생채",
+   "canonical_id": "11011010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 310,
+   "code": "11011011",
+   "name": "파무침",
+   "canonical_id": "11011011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 311,
+   "code": "11012001",
+   "name": "상추겉절이",
+   "canonical_id": "11012001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 312,
+   "code": "11012002",
+   "name": "쑥갓나물무침",
+   "canonical_id": "11012002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 313,
+   "code": "11012003",
+   "name": "청포묵무침",
+   "canonical_id": "11012003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 314,
+   "code": "11012004",
+   "name": "해파리냉채",
+   "canonical_id": "11012004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 315,
+   "code": "11013001",
+   "name": "가지나물",
+   "canonical_id": "11013001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 316,
+   "code": "11013002",
+   "name": "고사리나물",
+   "canonical_id": "11013002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 317,
+   "code": "11013003",
+   "name": "도라지나물",
+   "canonical_id": "11013003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 318,
+   "code": "11013004",
+   "name": "무나물",
+   "canonical_id": "11013004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 319,
+   "code": "11013005",
+   "name": "미나리나물",
+   "canonical_id": "11013005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 320,
+   "code": "11013006",
+   "name": "숙주나물",
+   "canonical_id": "11013006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 321,
+   "code": "11013007",
+   "name": "시금치나물",
+   "canonical_id": "11013007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 322,
+   "code": "11013009",
+   "name": "취나물",
+   "canonical_id": "11013009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 323,
+   "code": "11013010",
+   "name": "콩나물",
+   "canonical_id": "11013010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 324,
+   "code": "11013011",
+   "name": "고구마줄기나물",
+   "canonical_id": "11013011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 325,
+   "code": "11013012",
+   "name": "우거지나물무침",
+   "canonical_id": "11013012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 326,
+   "code": "11014001",
+   "name": "골뱅이무침",
+   "canonical_id": "11014001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 327,
+   "code": "11014002",
+   "name": "김무침",
+   "canonical_id": "11014002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 328,
+   "code": "11014003",
+   "name": "미역초무침",
+   "canonical_id": "11014003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 329,
+   "code": "11014004",
+   "name": "북어채무침",
+   "canonical_id": "11014004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 330,
+   "code": "11014005",
+   "name": "회무침",
+   "canonical_id": "11014005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 331,
+   "code": "11014006",
+   "name": "쥐치채",
+   "canonical_id": "11014006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 332,
+   "code": "11014007",
+   "name": "파래무침",
+   "canonical_id": "11014007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 333,
+   "code": "11014008",
+   "name": "홍어무침",
+   "canonical_id": "11014008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 334,
+   "code": "11014009",
+   "name": "골뱅이국수무침",
+   "canonical_id": "11014009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 335,
+   "code": "11014010",
+   "name": "오징어무침",
+   "canonical_id": "11014010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 336,
+   "code": "11015001",
+   "name": "잡채",
+   "canonical_id": "11015001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 337,
+   "code": "11015002",
+   "name": "탕평채",
+   "canonical_id": "11015002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 338,
+   "code": "12011001",
+   "name": "갓김치",
+   "canonical_id": "12011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 339,
+   "code": "12011002",
+   "name": "고들빼기",
+   "canonical_id": "12011002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 340,
+   "code": "12011003",
+   "name": "깍두기",
+   "canonical_id": "12011003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 341,
+   "code": "12011004",
+   "name": "깻잎김치",
+   "canonical_id": "12011004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 342,
+   "code": "12011005",
+   "name": "나박김치",
+   "canonical_id": "12011005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 343,
+   "code": "12011006",
+   "name": "동치미",
+   "canonical_id": "12011006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 344,
+   "code": "12011007",
+   "name": "배추겉절이",
+   "canonical_id": "12011007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 345,
+   "code": "12011008",
+   "name": "배추김치",
+   "canonical_id": "12011008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 346,
+   "code": "12011009",
+   "name": "백김치",
+   "canonical_id": "12011009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 347,
+   "code": "12011010",
+   "name": "부추김치",
+   "canonical_id": "12011010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 348,
+   "code": "12011011",
+   "name": "열무김치",
+   "canonical_id": "12011011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 349,
+   "code": "12011012",
+   "name": "열무얼갈이김치",
+   "canonical_id": "12011012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 350,
+   "code": "12011013",
+   "name": "오이소박이",
+   "canonical_id": "12011013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 351,
+   "code": "12011014",
+   "name": "총각김치",
+   "canonical_id": "12011014",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 352,
+   "code": "12011015",
+   "name": "파김치",
+   "canonical_id": "12011015",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 353,
+   "code": "13011001",
+   "name": "간장게장",
+   "canonical_id": "13011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 354,
+   "code": "13011002",
+   "name": "마늘쫑장아찌",
+   "canonical_id": "13011002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 355,
+   "code": "13011003",
+   "name": "고추장아찌",
+   "canonical_id": "13011003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 356,
+   "code": "13011004",
+   "name": "깻잎장아찌",
+   "canonical_id": "13011004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 357,
+   "code": "13011005",
+   "name": "마늘장아찌",
+   "canonical_id": "13011005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 358,
+   "code": "13011006",
+   "name": "무장아찌",
+   "canonical_id": "13011006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 359,
+   "code": "13011007",
+   "name": "양념게장",
+   "canonical_id": "13011007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 360,
+   "code": "13011008",
+   "name": "양파장아찌",
+   "canonical_id": "13011008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 361,
+   "code": "13011009",
+   "name": "오이지",
+   "canonical_id": "13011009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 362,
+   "code": "13011010",
+   "name": "무피클",
+   "canonical_id": "13011010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 363,
+   "code": "13011011",
+   "name": "오이피클",
+   "canonical_id": "13011011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 364,
+   "code": "13011012",
+   "name": "단무지",
+   "canonical_id": "13011012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 365,
+   "code": "13012001",
+   "name": "오징어젓갈",
+   "canonical_id": "13012001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 366,
+   "code": "13012002",
+   "name": "명란젓",
+   "canonical_id": "13012002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 367,
+   "code": "14011001",
+   "name": "생연어",
+   "canonical_id": "14011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 368,
+   "code": "14011002",
+   "name": "생선물회",
+   "canonical_id": "14011002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 369,
+   "code": "14011004",
+   "name": "광어회",
+   "canonical_id": "14011004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 370,
+   "code": "14011005",
+   "name": "훈제연어",
+   "canonical_id": "14011005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 371,
+   "code": "14012001",
+   "name": "육회",
+   "canonical_id": "14012001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 372,
+   "code": "14012002",
+   "name": "육사시미",
+   "canonical_id": "14012002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 373,
+   "code": "15011001",
+   "name": "가래떡",
+   "canonical_id": "15011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 374,
+   "code": "15011002",
+   "name": "경단",
+   "canonical_id": "15011002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 375,
+   "code": "15011003",
+   "name": "꿀떡",
+   "canonical_id": "15011003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 376,
+   "code": "15011004",
+   "name": "시루떡",
+   "canonical_id": "15011004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 377,
+   "code": "15011005",
+   "name": "메밀전병",
+   "canonical_id": "15011005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 378,
+   "code": "15011006",
+   "name": "찰떡",
+   "canonical_id": "15011006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 379,
+   "code": "15011007",
+   "name": "무지개떡",
+   "canonical_id": "15011007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 380,
+   "code": "15011008",
+   "name": "백설기",
+   "canonical_id": "15011008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 381,
+   "code": "15011009",
+   "name": "송편",
+   "canonical_id": "15011009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 382,
+   "code": "15011010",
+   "name": "수수부꾸미",
+   "canonical_id": "15011010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 383,
+   "code": "15011011",
+   "name": "수수팥떡",
+   "canonical_id": "15011011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 384,
+   "code": "15011012",
+   "name": "쑥떡",
+   "canonical_id": "15011012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 385,
+   "code": "15011013",
+   "name": "약식",
+   "canonical_id": "15011013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 386,
+   "code": "15011014",
+   "name": "인절미",
+   "canonical_id": "15011014",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 387,
+   "code": "15011015",
+   "name": "절편",
+   "canonical_id": "15011015",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 388,
+   "code": "15011016",
+   "name": "증편",
+   "canonical_id": "15011016",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 389,
+   "code": "15011017",
+   "name": "찹쌀떡",
+   "canonical_id": "15011017",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 390,
+   "code": "16011001",
+   "name": "매작과",
+   "canonical_id": "16011001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 391,
+   "code": "16011002",
+   "name": "다식",
+   "canonical_id": "16011002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 392,
+   "code": "16011003",
+   "name": "약과",
+   "canonical_id": "16011003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 393,
+   "code": "16011004",
+   "name": "유과",
+   "canonical_id": "16011004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 394,
+   "code": "16011005",
+   "name": "산자",
+   "canonical_id": "16011005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 395,
+   "code": "16011006",
+   "name": "깨강정",
+   "canonical_id": "16011006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 396,
+   "code": "A13001",
+   "name": "가자미구이",
+   "canonical_id": "A13001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 397,
+   "code": "A13002",
+   "name": "개불",
+   "canonical_id": "A13002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 398,
+   "code": "A13005",
+   "name": "낙지탕탕이",
+   "canonical_id": "A13005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 399,
+   "code": "A13006",
+   "name": "낙지호롱",
+   "canonical_id": "A13006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 400,
+   "code": "A13007",
+   "name": "내장볶음",
+   "canonical_id": "A13007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 401,
+   "code": "A13008",
+   "name": "대구뽈찜",
+   "canonical_id": "A13008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 402,
+   "code": "A13009",
+   "name": "대구탕",
+   "canonical_id": "A13009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 403,
+   "code": "A13010",
+   "name": "대하구이",
+   "canonical_id": "A13010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 404,
+   "code": "A13011",
+   "name": "대하찜",
+   "canonical_id": "A13011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 405,
+   "code": "A13012",
+   "name": "막회",
+   "canonical_id": "A13012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 406,
+   "code": "A13013",
+   "name": "멍게(활)",
+   "canonical_id": "A13013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 407,
+   "code": "A13014",
+   "name": "멍게비빔밥",
+   "canonical_id": "A13014",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 408,
+   "code": "A13015",
+   "name": "물갈비",
+   "canonical_id": "A13015",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 409,
+   "code": "A13018",
+   "name": "북어찜",
+   "canonical_id": "A13018",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 410,
+   "code": "A13019",
+   "name": "산낙지회",
+   "canonical_id": "A13019",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 411,
+   "code": "A13020",
+   "name": "소라숙회",
+   "canonical_id": "A13020",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 412,
+   "code": "A13021",
+   "name": "술국",
+   "canonical_id": "A13021",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 413,
+   "code": "A13022",
+   "name": "아바이순대",
+   "canonical_id": "A13022",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 414,
+   "code": "A13024",
+   "name": "어탕국수",
+   "canonical_id": "A13024",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 415,
+   "code": "A13025",
+   "name": "얼큰황태우거지탕",
+   "canonical_id": "A13025",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 416,
+   "code": "A13026",
+   "name": "오징어회",
+   "canonical_id": "A13026",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 417,
+   "code": "A13027",
+   "name": "장어탕",
+   "canonical_id": "A13027",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 418,
+   "code": "A13028",
+   "name": "장어튀김",
+   "canonical_id": "A13028",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 419,
+   "code": "A13029",
+   "name": "초계국수",
+   "canonical_id": "A13029",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 420,
+   "code": "A13030",
+   "name": "초계탕",
+   "canonical_id": "A13030",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 421,
+   "code": "A13031",
+   "name": "추어만두",
+   "canonical_id": "A13031",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 422,
+   "code": "A13032",
+   "name": "추어전",
+   "canonical_id": "A13032",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 423,
+   "code": "A13033",
+   "name": "추어전골",
+   "canonical_id": "A13033",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 424,
+   "code": "A13034",
+   "name": "추어칼국수",
+   "canonical_id": "A13034",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 425,
+   "code": "A13035",
+   "name": "추어튀김",
+   "canonical_id": "A13035",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 426,
+   "code": "A13036",
+   "name": "해신탕",
+   "canonical_id": "A13036",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 427,
+   "code": "A13037",
+   "name": "해천탕",
+   "canonical_id": "A13037",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 428,
+   "code": "A13043",
+   "name": "황태만두국",
+   "canonical_id": "A13043",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 429,
+   "code": "A13047",
+   "name": "황태전골",
+   "canonical_id": "A13047",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 430,
+   "code": "A13048",
+   "name": "황태찜",
+   "canonical_id": "A13048",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 431,
+   "code": "A14001",
+   "name": "가라아케",
+   "canonical_id": "A14001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 432,
+   "code": "A14002",
+   "name": "가이 팟 퐁 커리",
+   "canonical_id": "A14002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 433,
+   "code": "A14003",
+   "name": "가지만두",
+   "canonical_id": "A14003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 434,
+   "code": "A14004",
+   "name": "갈릭난",
+   "canonical_id": "A14004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 435,
+   "code": "A14005",
+   "name": "감바스",
+   "canonical_id": "A14005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 436,
+   "code": "A14006",
+   "name": "감자그라탕",
+   "canonical_id": "A14006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 437,
+   "code": "A14007",
+   "name": "건두부볶음",
+   "canonical_id": "A14007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 438,
+   "code": "A14008",
+   "name": "고구마그라탕",
+   "canonical_id": "A14008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 439,
+   "code": "A14009",
+   "name": "고르곤졸라피자",
+   "canonical_id": "A14009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 440,
+   "code": "A14010",
+   "name": "규동",
+   "canonical_id": "A14010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 441,
+   "code": "A14011",
+   "name": "김치나베",
+   "canonical_id": "A14011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 442,
+   "code": "A14012",
+   "name": "까르보나라파스타",
+   "canonical_id": "A14012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 443,
+   "code": "A14013",
+   "name": "까르보네피자",
+   "canonical_id": "A14013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 444,
+   "code": "A14014",
+   "name": "깐쇼새우",
+   "canonical_id": "A14014",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 445,
+   "code": "A14015",
+   "name": "꽃빵",
+   "canonical_id": "A14015",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 446,
+   "code": "A14016",
+   "name": "꿍 팟 퐁 커리",
+   "canonical_id": "A14016",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 447,
+   "code": "A14017",
+   "name": "꿔바로우",
+   "canonical_id": "A14017",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 448,
+   "code": "A14018",
+   "name": "나가사끼짬뽕",
+   "canonical_id": "A14018",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 449,
+   "code": "A14019",
+   "name": "나시고랭볶음밥",
+   "canonical_id": "A14019",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 450,
+   "code": "A14020",
+   "name": "나쵸",
+   "canonical_id": "A14020",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 451,
+   "code": "A14021",
+   "name": "나폴리피자",
+   "canonical_id": "A14021",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 452,
+   "code": "A14022",
+   "name": "난자완스",
+   "canonical_id": "A14022",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 453,
+   "code": "A14023",
+   "name": "날치알크림파스타",
+   "canonical_id": "A14023",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 454,
+   "code": "A14024",
+   "name": "냉라멘",
+   "canonical_id": "A14024",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 455,
+   "code": "A14026",
+   "name": "돈부리덮밥",
+   "canonical_id": "A14026",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 456,
+   "code": "A14027",
+   "name": "돈코츠라멘",
+   "canonical_id": "A14027",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 457,
+   "code": "A14028",
+   "name": "돌체피자",
+   "canonical_id": "A14028",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 458,
+   "code": "A14029",
+   "name": "동파육",
+   "canonical_id": "A14029",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 459,
+   "code": "A14030",
+   "name": "또띠아피자",
+   "canonical_id": "A14030",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 460,
+   "code": "A14031",
+   "name": "똠얌꿍",
+   "canonical_id": "A14031",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 461,
+   "code": "A14032",
+   "name": "똠얌꿍쌀국수",
+   "canonical_id": "A14032",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 462,
+   "code": "A14033",
+   "name": "라조기",
+   "canonical_id": "A14033",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 463,
+   "code": "A14034",
+   "name": "로스카츠(등심)",
+   "canonical_id": "A14034",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 464,
+   "code": "A14035",
+   "name": "로제리조또",
+   "canonical_id": "A14035",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 465,
+   "code": "A14036",
+   "name": "로제파스타",
+   "canonical_id": "A14036",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 466,
+   "code": "A14037",
+   "name": "루꼴라피자",
+   "canonical_id": "A14037",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 467,
+   "code": "A14038",
+   "name": "마라롱샤",
+   "canonical_id": "A14038",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 468,
+   "code": "A14039",
+   "name": "마라빤",
+   "canonical_id": "A14039",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 469,
+   "code": "A14040",
+   "name": "마라살꼬치",
+   "canonical_id": "A14040",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 470,
+   "code": "A14041",
+   "name": "마라샹궈",
+   "canonical_id": "A14041",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 471,
+   "code": "A14042",
+   "name": "마라쇼룽샤",
+   "canonical_id": "A14042",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 472,
+   "code": "A14043",
+   "name": "마라쌀국수",
+   "canonical_id": "A14043",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 473,
+   "code": "A14044",
+   "name": "마라탕",
+   "canonical_id": "A14044",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 474,
+   "code": "A14045",
+   "name": "마르게리따피자",
+   "canonical_id": "A14045",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 475,
+   "code": "A14046",
+   "name": "마살라커리",
+   "canonical_id": "A14046",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 476,
+   "code": "A14047",
+   "name": "매운해물쌀국수",
+   "canonical_id": "A14047",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 477,
+   "code": "A14048",
+   "name": "맥앤치즈",
+   "canonical_id": "A14048",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 478,
+   "code": "A14049",
+   "name": "메밀소바",
+   "canonical_id": "A14049",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 479,
+   "code": "A14050",
+   "name": "멘보샤",
+   "canonical_id": "A14050",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 480,
+   "code": "A14051",
+   "name": "명란크림파스타",
+   "canonical_id": "A14051",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 481,
+   "code": "A14052",
+   "name": "미소라멘",
+   "canonical_id": "A14052",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 482,
+   "code": "A14053",
+   "name": "밀푀유나베",
+   "canonical_id": "A14053",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 483,
+   "code": "A14054",
+   "name": "바질크림파스타",
+   "canonical_id": "A14054",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 484,
+   "code": "A14055",
+   "name": "버섯리조또",
+   "canonical_id": "A14055",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 485,
+   "code": "A14056",
+   "name": "버터난",
+   "canonical_id": "A14056",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 486,
+   "code": "A14057",
+   "name": "베이컨크림파스타",
+   "canonical_id": "A14057",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 487,
+   "code": "A14058",
+   "name": "베트남식 볶음면",
+   "canonical_id": "A14058",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 488,
+   "code": "A14059",
+   "name": "볶음쌀국수",
+   "canonical_id": "A14059",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 489,
+   "code": "A14060",
+   "name": "볼로네제토마토파스타",
+   "canonical_id": "A14060",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 490,
+   "code": "A14061",
+   "name": "봉골레파스타",
+   "canonical_id": "A14061",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 491,
+   "code": "A14062",
+   "name": "부타동",
+   "canonical_id": "A14062",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 492,
+   "code": "A14063",
+   "name": "분짜",
+   "canonical_id": "A14063",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 493,
+   "code": "A14065",
+   "name": "비스마르크피자",
+   "canonical_id": "A14065",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 494,
+   "code": "A14066",
+   "name": "빠네로제파스타",
+   "canonical_id": "A14066",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 495,
+   "code": "A14067",
+   "name": "빠네크림파스타",
+   "canonical_id": "A14067",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 496,
+   "code": "A14068",
+   "name": "사천볶음쌀국수",
+   "canonical_id": "A14068",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 497,
+   "code": "A14069",
+   "name": "사천탕수육",
+   "canonical_id": "A14069",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 498,
+   "code": "A14070",
+   "name": "삼겹살스테이크",
+   "canonical_id": "A14070",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 499,
+   "code": "A14071",
+   "name": "새우로제파스타",
+   "canonical_id": "A14071",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 500,
+   "code": "A14072",
+   "name": "새우샤오롱바오",
+   "canonical_id": "A14072",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 501,
+   "code": "A14073",
+   "name": "새우오일파스타",
+   "canonical_id": "A14073",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 502,
+   "code": "A14074",
+   "name": "새우크림파스타",
+   "canonical_id": "A14074",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 503,
+   "code": "A14076",
+   "name": "샤오롱바오",
+   "canonical_id": "A14076",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 504,
+   "code": "A14077",
+   "name": "소갈비살꼬지",
+   "canonical_id": "A14077",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 505,
+   "code": "A14078",
+   "name": "소고기부리또",
+   "canonical_id": "A14078",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 506,
+   "code": "A14079",
+   "name": "소고기퀘사디아",
+   "canonical_id": "A14079",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 507,
+   "code": "A14080",
+   "name": "소고기타코",
+   "canonical_id": "A14080",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 508,
+   "code": "A14081",
+   "name": "새우(쉬림프)부리또",
+   "canonical_id": "A14081",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 509,
+   "code": "A14082",
+   "name": "소곱창쌀국수",
+   "canonical_id": "A14082",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 510,
+   "code": "A14083",
+   "name": "소대창쌀국수",
+   "canonical_id": "A14083",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 511,
+   "code": "A14084",
+   "name": "소유라멘",
+   "canonical_id": "A14084",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 512,
+   "code": "A14085",
+   "name": "소힘줄(스지) 쌀국수",
+   "canonical_id": "A14085",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 513,
+   "code": "A14086",
+   "name": "시오라멘",
+   "canonical_id": "A14086",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 514,
+   "code": "A14087",
+   "name": "시카고피자",
+   "canonical_id": "A14087",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 515,
+   "code": "A14088",
+   "name": "쏨땀",
+   "canonical_id": "A14088",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 516,
+   "code": "A14089",
+   "name": "아라비아따파스타",
+   "canonical_id": "A14089",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 517,
+   "code": "A14090",
+   "name": "알리오올리오파스타",
+   "canonical_id": "A14090",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 518,
+   "code": "A14091",
+   "name": "양갈비살꼬치",
+   "canonical_id": "A14091",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 519,
+   "code": "A14092",
+   "name": "양꼬치",
+   "canonical_id": "A14092",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 520,
+   "code": "A14093",
+   "name": "양장피",
+   "canonical_id": "A14093",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 521,
+   "code": "A14095",
+   "name": "어니언베이컨피자",
+   "canonical_id": "A14095",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 522,
+   "code": "A14096",
+   "name": "에비(텐)동",
+   "canonical_id": "A14096",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 523,
+   "code": "A14097",
+   "name": "에비카츠",
+   "canonical_id": "A14097",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 524,
+   "code": "A14098",
+   "name": "연어포케",
+   "canonical_id": "A14098",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 525,
+   "code": "A14099",
+   "name": "오일파스타",
+   "canonical_id": "A14099",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 526,
+   "code": "A14100",
+   "name": "오코노미야끼",
+   "canonical_id": "A14100",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 527,
+   "code": "A14101",
+   "name": "오피자",
+   "canonical_id": "A14101",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 528,
+   "code": "A14102",
+   "name": "우삼겹커리",
+   "canonical_id": "A14102",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 529,
+   "code": "A14103",
+   "name": "우삼겹팟타이",
+   "canonical_id": "A14103",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 530,
+   "code": "A14104",
+   "name": "우육면",
+   "canonical_id": "A14104",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 531,
+   "code": "A14105",
+   "name": "유린기",
+   "canonical_id": "A14105",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 532,
+   "code": "A14106",
+   "name": "유산슬",
+   "canonical_id": "A14106",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 533,
+   "code": "A14107",
+   "name": "중화냉면",
+   "canonical_id": "A14107",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 534,
+   "code": "A14108",
+   "name": "중화볶음면",
+   "canonical_id": "A14108",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 535,
+   "code": "A14109",
+   "name": "짜조",
+   "canonical_id": "A14109",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 536,
+   "code": "A14110",
+   "name": "짬뽕 쌀국수",
+   "canonical_id": "A14110",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 537,
+   "code": "A14111",
+   "name": "짬뽕차돌쌀국수",
+   "canonical_id": "A14111",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 538,
+   "code": "A14113",
+   "name": "차슈동",
+   "canonical_id": "A14113",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 539,
+   "code": "A14114",
+   "name": "차슈라멘",
+   "canonical_id": "A14114",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 540,
+   "code": "A14115",
+   "name": "차슈바오",
+   "canonical_id": "A14115",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 541,
+   "code": "A14116",
+   "name": "찹스테이크",
+   "canonical_id": "A14116",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 542,
+   "code": "A14117",
+   "name": "춘권",
+   "canonical_id": "A14117",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 543,
+   "code": "A14118",
+   "name": "치킨부리또",
+   "canonical_id": "A14118",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 544,
+   "code": "A14119",
+   "name": "치킨커리",
+   "canonical_id": "A14119",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 545,
+   "code": "A14120",
+   "name": "치킨퀘사디아",
+   "canonical_id": "A14120",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 546,
+   "code": "A14121",
+   "name": "치킨타코",
+   "canonical_id": "A14121",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 547,
+   "code": "A14122",
+   "name": "치킨파히타",
+   "canonical_id": "A14122",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 548,
+   "code": "A14123",
+   "name": "치킨포케",
+   "canonical_id": "A14123",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 549,
+   "code": "A14124",
+   "name": "카레우동",
+   "canonical_id": "A14124",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 550,
+   "code": "A14125",
+   "name": "카이센동",
+   "canonical_id": "A14125",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 551,
+   "code": "A14126",
+   "name": "카츠나베",
+   "canonical_id": "A14126",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 552,
+   "code": "A14127",
+   "name": "카츠동",
+   "canonical_id": "A14127",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 553,
+   "code": "A14128",
+   "name": "크림리조또",
+   "canonical_id": "A14128",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 554,
+   "code": "A14129",
+   "name": "크림새우",
+   "canonical_id": "A14129",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 555,
+   "code": "A14130",
+   "name": "타코야끼",
+   "canonical_id": "A14130",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 556,
+   "code": "A14131",
+   "name": "타코와사비",
+   "canonical_id": "A14131",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 557,
+   "code": "A14132",
+   "name": "탄두리치킨",
+   "canonical_id": "A14132",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 558,
+   "code": "A14133",
+   "name": "탄탄멘",
+   "canonical_id": "A14133",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 559,
+   "code": "A14134",
+   "name": "토르티야",
+   "canonical_id": "A14134",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 560,
+   "code": "A14135",
+   "name": "토마토계란볶음",
+   "canonical_id": "A14135",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 561,
+   "code": "A14136",
+   "name": "토마토리조또",
+   "canonical_id": "A14136",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 562,
+   "code": "A14137",
+   "name": "튀김꽃빵",
+   "canonical_id": "A14137",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 563,
+   "code": "A14138",
+   "name": "팔보채",
+   "canonical_id": "A14138",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 564,
+   "code": "A14139",
+   "name": "팟타이",
+   "canonical_id": "A14139",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 565,
+   "code": "A14140",
+   "name": "푸팟퐁커리",
+   "canonical_id": "A14140",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 566,
+   "code": "A14141",
+   "name": "풍기크림파스타",
+   "canonical_id": "A14141",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 567,
+   "code": "A14142",
+   "name": "풍기피자",
+   "canonical_id": "A14142",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 568,
+   "code": "A14143",
+   "name": "플레인난",
+   "canonical_id": "A14143",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 569,
+   "code": "A14144",
+   "name": "피쉬볼",
+   "canonical_id": "A14144",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 570,
+   "code": "A14145",
+   "name": "하와이안피자",
+   "canonical_id": "A14145",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 571,
+   "code": "A14146",
+   "name": "해물누룽지탕",
+   "canonical_id": "A14146",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 572,
+   "code": "A14147",
+   "name": "해물리조또",
+   "canonical_id": "A14147",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 573,
+   "code": "A14149",
+   "name": "해산물팟타이",
+   "canonical_id": "A14149",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 574,
+   "code": "A14150",
+   "name": "훈제연어덮밥",
+   "canonical_id": "A14150",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 575,
+   "code": "A14151",
+   "name": "히레카츠(안심)",
+   "canonical_id": "A14151",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 576,
+   "code": "B11001",
+   "name": "BLT샌드위치",
+   "canonical_id": "B11001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 577,
+   "code": "B11002",
+   "name": "간장반후라이드반치킨(뼈)",
+   "canonical_id": "B11002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 578,
+   "code": "B11003",
+   "name": "간장치킨(뼈)",
+   "canonical_id": "B11003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 579,
+   "code": "B11004",
+   "name": "갈비치킨",
+   "canonical_id": "B11004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 580,
+   "code": "B11005",
+   "name": "감자토스트",
+   "canonical_id": "B11005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 581,
+   "code": "B11006",
+   "name": "계란토스트",
+   "canonical_id": "B11006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 582,
+   "code": "B11007",
+   "name": "고구마피자(씬)",
+   "canonical_id": "B11007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 583,
+   "code": "B11008",
+   "name": "고구마피자(팬)",
+   "canonical_id": "B11008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 584,
+   "code": "B11010",
+   "name": "김치알컵밥",
+   "canonical_id": "B11010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 585,
+   "code": "B11011",
+   "name": "김치참치마요컵밥",
+   "canonical_id": "B11011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 586,
+   "code": "B11012",
+   "name": "김치참치컵밥",
+   "canonical_id": "B11012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 587,
+   "code": "B11014",
+   "name": "깐풍치킨(뼈)",
+   "canonical_id": "B11014",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 588,
+   "code": "B11015",
+   "name": "꼬마김밥",
+   "canonical_id": "B11015",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 589,
+   "code": "B11017",
+   "name": "냉채족발",
+   "canonical_id": "B11017",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 590,
+   "code": "B11018",
+   "name": "누드김밥",
+   "canonical_id": "B11018",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 591,
+   "code": "B11019",
+   "name": "닭가슴살샌드위치",
+   "canonical_id": "B11019",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 592,
+   "code": "B11020",
+   "name": "닭갈비컵밥",
+   "canonical_id": "B11020",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 593,
+   "code": "B11021",
+   "name": "닭다리간장치킨",
+   "canonical_id": "B11021",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 594,
+   "code": "B11023",
+   "name": "닭다리후라이드치킨",
+   "canonical_id": "B11023",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 595,
+   "code": "B11024",
+   "name": "닭윙&닭다리간장치킨",
+   "canonical_id": "B11024",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 596,
+   "code": "B11026",
+   "name": "닭윙간장치킨",
+   "canonical_id": "B11026",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 597,
+   "code": "B11028",
+   "name": "닭윙후라이드치킨",
+   "canonical_id": "B11028",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 598,
+   "code": "B11029",
+   "name": "돈가스김밥",
+   "canonical_id": "B11029",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 599,
+   "code": "B11030",
+   "name": "딸기샌드위치",
+   "canonical_id": "B11030",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 600,
+   "code": "B11031",
+   "name": "땅콩샌드위치",
+   "canonical_id": "B11031",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 601,
+   "code": "B11032",
+   "name": "땡초김밥",
+   "canonical_id": "B11032",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 602,
+   "code": "B11033",
+   "name": "땡초멸치김밥",
+   "canonical_id": "B11033",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 603,
+   "code": "B11034",
+   "name": "떡강정",
+   "canonical_id": "B11034",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 604,
+   "code": "B11035",
+   "name": "로제돈가스",
+   "canonical_id": "B11035",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 605,
+   "code": "B11037",
+   "name": "마늘치킨(뼈)",
+   "canonical_id": "B11037",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 606,
+   "code": "B11038",
+   "name": "마라떡볶이",
+   "canonical_id": "B11038",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 607,
+   "code": "B11039",
+   "name": "마요치킨(뼈)",
+   "canonical_id": "B11039",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 608,
+   "code": "B11040",
+   "name": "멸치김밥",
+   "canonical_id": "B11040",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 609,
+   "code": "B11042",
+   "name": "바질샌드위치",
+   "canonical_id": "B11042",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 610,
+   "code": "B11043",
+   "name": "반미샌드위치",
+   "canonical_id": "B11043",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 611,
+   "code": "B11044",
+   "name": "베이컨샌드위치",
+   "canonical_id": "B11044",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 612,
+   "code": "B11045",
+   "name": "베이컨치즈버거",
+   "canonical_id": "B11045",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 613,
+   "code": "B11046",
+   "name": "베이컨토스트",
+   "canonical_id": "B11046",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 614,
+   "code": "B11047",
+   "name": "베이컨포테이토피자",
+   "canonical_id": "B11047",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 615,
+   "code": "B11049",
+   "name": "불고기버거",
+   "canonical_id": "B11049",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 616,
+   "code": "B11051",
+   "name": "불고기피자(씬)",
+   "canonical_id": "B11051",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 617,
+   "code": "B11052",
+   "name": "불고기피자(팬)",
+   "canonical_id": "B11052",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 618,
+   "code": "B11053",
+   "name": "불닭마요컵밥",
+   "canonical_id": "B11053",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 619,
+   "code": "B11055",
+   "name": "새우김밥",
+   "canonical_id": "B11055",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 620,
+   "code": "B11056",
+   "name": "새우버거",
+   "canonical_id": "B11056",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 621,
+   "code": "B11057",
+   "name": "새우볼",
+   "canonical_id": "B11057",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 622,
+   "code": "B11058",
+   "name": "새우샌드위치",
+   "canonical_id": "B11058",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 623,
+   "code": "B11059",
+   "name": "새우토스트",
+   "canonical_id": "B11059",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 624,
+   "code": "B11060",
+   "name": "새우피자(씬)",
+   "canonical_id": "B11060",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 625,
+   "code": "B11061",
+   "name": "새우피자(팬)",
+   "canonical_id": "B11061",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 626,
+   "code": "B11062",
+   "name": "순살간장반후라이드반치킨",
+   "canonical_id": "B11062",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 627,
+   "code": "B11063",
+   "name": "순살간장치킨",
+   "canonical_id": "B11063",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 628,
+   "code": "B11064",
+   "name": "순살간장파닭",
+   "canonical_id": "B11064",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 629,
+   "code": "B11065",
+   "name": "순살깐풍치킨",
+   "canonical_id": "B11065",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 630,
+   "code": "B11066",
+   "name": "순살로제치킨",
+   "canonical_id": "B11066",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 631,
+   "code": "B11067",
+   "name": "순살마늘치킨",
+   "canonical_id": "B11067",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 632,
+   "code": "B11068",
+   "name": "순살마요치킨",
+   "canonical_id": "B11068",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 633,
+   "code": "B11069",
+   "name": "순살양념반간장반치킨",
+   "canonical_id": "B11069",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 634,
+   "code": "B11070",
+   "name": "순살양념반후라이드반치킨",
+   "canonical_id": "B11070",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 635,
+   "code": "B11072",
+   "name": "순살양념파닭",
+   "canonical_id": "B11072",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 636,
+   "code": "B11073",
+   "name": "순살어니언치킨",
+   "canonical_id": "B11073",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 637,
+   "code": "B11074",
+   "name": "순살크림(크리미)치킨",
+   "canonical_id": "B11074",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 638,
+   "code": "B11075",
+   "name": "순살파닭",
+   "canonical_id": "B11075",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 639,
+   "code": "B11076",
+   "name": "순살후라이드치킨",
+   "canonical_id": "B11076",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 640,
+   "code": "B11078",
+   "name": "스팸김밥",
+   "canonical_id": "B11078",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 641,
+   "code": "B11079",
+   "name": "스팸김치컵밥",
+   "canonical_id": "B11079",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 642,
+   "code": "B11080",
+   "name": "아보카도샌드위치",
+   "canonical_id": "B11080",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 643,
+   "code": "B11081",
+   "name": "양념반간장반치킨(뼈)",
+   "canonical_id": "B11081",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 644,
+   "code": "B11082",
+   "name": "양념반후라이드반치킨(뼈)",
+   "canonical_id": "B11082",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 645,
+   "code": "B11083",
+   "name": "어니언치킨(뼈)",
+   "canonical_id": "B11083",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 646,
+   "code": "B11084",
+   "name": "에그마요샌드위치",
+   "canonical_id": "B11084",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 647,
+   "code": "B11085",
+   "name": "에그샌드위치",
+   "canonical_id": "B11085",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 648,
+   "code": "B11086",
+   "name": "옛날통닭",
+   "canonical_id": "B11086",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 649,
+   "code": "B11088",
+   "name": "유니짜장",
+   "canonical_id": "B11088",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 650,
+   "code": "B11089",
+   "name": "유부우동",
+   "canonical_id": "B11089",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 651,
+   "code": "B11090",
+   "name": "자장떡볶이",
+   "canonical_id": "B11090",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 652,
+   "code": "B11091",
+   "name": "쟁반짜장",
+   "canonical_id": "B11091",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 653,
+   "code": "B11092",
+   "name": "쟁반짬뽕",
+   "canonical_id": "B11092",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 654,
+   "code": "B11093",
+   "name": "전주비빔컵밥",
+   "canonical_id": "B11093",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 655,
+   "code": "B11094",
+   "name": "제육컵밥",
+   "canonical_id": "B11094",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 656,
+   "code": "B11095",
+   "name": "쫄볶이",
+   "canonical_id": "B11095",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 657,
+   "code": "B11098",
+   "name": "참치마요덮밥",
+   "canonical_id": "B11098",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 658,
+   "code": "B11099",
+   "name": "참치마요컵밥",
+   "canonical_id": "B11099",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 659,
+   "code": "B11100",
+   "name": "참치샌드위치",
+   "canonical_id": "B11100",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 660,
+   "code": "B11101",
+   "name": "충무김밥",
+   "canonical_id": "B11101",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 661,
+   "code": "B11102",
+   "name": "치아바타샌드위치",
+   "canonical_id": "B11102",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 662,
+   "code": "B11105",
+   "name": "치즈버거",
+   "canonical_id": "B11105",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 663,
+   "code": "B11106",
+   "name": "치즈샌드위치",
+   "canonical_id": "B11106",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 664,
+   "code": "B11107",
+   "name": "치즈피자",
+   "canonical_id": "B11107",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 665,
+   "code": "B11108",
+   "name": "치킨마요덮밥",
+   "canonical_id": "B11108",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 666,
+   "code": "B11109",
+   "name": "치킨버거",
+   "canonical_id": "B11109",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 667,
+   "code": "B11110",
+   "name": "치킨토스트",
+   "canonical_id": "B11110",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 668,
+   "code": "B11111",
+   "name": "카레컵밥",
+   "canonical_id": "B11111",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 669,
+   "code": "B11112",
+   "name": "카야토스트",
+   "canonical_id": "B11112",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 670,
+   "code": "B11113",
+   "name": "콤비네이션피자(씬)",
+   "canonical_id": "B11113",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 671,
+   "code": "B11114",
+   "name": "콤비네이션피자(팬)",
+   "canonical_id": "B11114",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 672,
+   "code": "B11115",
+   "name": "크리스피치킨(뼈)",
+   "canonical_id": "B11115",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 673,
+   "code": "B11116",
+   "name": "크림(크리미)치킨(뼈)",
+   "canonical_id": "B11116",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 674,
+   "code": "B11117",
+   "name": "크림떡볶이",
+   "canonical_id": "B11117",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 675,
+   "code": "B11118",
+   "name": "클럽샌드위치",
+   "canonical_id": "B11118",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 676,
+   "code": "B11120",
+   "name": "파닭",
+   "canonical_id": "B11120",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 677,
+   "code": "B11121",
+   "name": "페퍼로니피자(씬)",
+   "canonical_id": "B11121",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 678,
+   "code": "B11122",
+   "name": "페퍼로니피자(팬)",
+   "canonical_id": "B11122",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 679,
+   "code": "B11123",
+   "name": "포테이토피자(씬)",
+   "canonical_id": "B11123",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 680,
+   "code": "B11124",
+   "name": "포테이토피자(팬)",
+   "canonical_id": "B11124",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 681,
+   "code": "B11125",
+   "name": "프렌치토스트",
+   "canonical_id": "B11125",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 682,
+   "code": "B11126",
+   "name": "피자토스트",
+   "canonical_id": "B11126",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 683,
+   "code": "B11127",
+   "name": "햄샌드위치",
+   "canonical_id": "B11127",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 684,
+   "code": "B11128",
+   "name": "햄에그샌드위치",
+   "canonical_id": "B11128",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 685,
+   "code": "B11129",
+   "name": "햄치즈토스트",
+   "canonical_id": "B11129",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 686,
+   "code": "B11130",
+   "name": "후라이드치킨(뼈)",
+   "canonical_id": "B11130",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 687,
+   "code": "B11132",
+   "name": "훈제치킨(뼈)",
+   "canonical_id": "B11132",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 688,
+   "code": "B12001",
+   "name": "가리비초밥",
+   "canonical_id": "B12001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 689,
+   "code": "B12002",
+   "name": "간장달걀밥",
+   "canonical_id": "B12002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 690,
+   "code": "B12003",
+   "name": "간장닭갈비",
+   "canonical_id": "B12003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 691,
+   "code": "B12004",
+   "name": "갈비만두",
+   "canonical_id": "B12004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 692,
+   "code": "B12005",
+   "name": "갈비전골",
+   "canonical_id": "B12005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 693,
+   "code": "B12007",
+   "name": "갈치구이",
+   "canonical_id": "B12007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 694,
+   "code": "B12008",
+   "name": "감자만두",
+   "canonical_id": "B12008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 695,
+   "code": "B12010",
+   "name": "감자옹심이",
+   "canonical_id": "B12010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 696,
+   "code": "B12011",
+   "name": "검은콩국수",
+   "canonical_id": "B12011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 697,
+   "code": "B12014",
+   "name": "고구마샐러드",
+   "canonical_id": "B12014",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 698,
+   "code": "B12016",
+   "name": "고기국수",
+   "canonical_id": "B12016",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 699,
+   "code": "B12017",
+   "name": "고등어구이",
+   "canonical_id": "B12017",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 700,
+   "code": "B12018",
+   "name": "고추장불고기",
+   "canonical_id": "B12018",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 701,
+   "code": "B12019",
+   "name": "곱도리탕",
+   "canonical_id": "B12019",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 702,
+   "code": "B12020",
+   "name": "곱창쭈꾸미",
+   "canonical_id": "B12020",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 703,
+   "code": "B12022",
+   "name": "교자만두",
+   "canonical_id": "B12022",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 704,
+   "code": "B12023",
+   "name": "국물닭발",
+   "canonical_id": "B12023",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 705,
+   "code": "B12024",
+   "name": "굴국밥",
+   "canonical_id": "B12024",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 706,
+   "code": "B12025",
+   "name": "굴비구이",
+   "canonical_id": "B12025",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 707,
+   "code": "B12026",
+   "name": "굴비찜",
+   "canonical_id": "B12026",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 708,
+   "code": "B12027",
+   "name": "김치찜",
+   "canonical_id": "B12027",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 709,
+   "code": "B12028",
+   "name": "김피탕",
+   "canonical_id": "B12028",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 710,
+   "code": "B12029",
+   "name": "꼬막무침",
+   "canonical_id": "B12029",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 711,
+   "code": "B12030",
+   "name": "꼬막비빔밥",
+   "canonical_id": "B12030",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 712,
+   "code": "B12031",
+   "name": "꽁치구이",
+   "canonical_id": "B12031",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 713,
+   "code": "B12033",
+   "name": "낙곱새",
+   "canonical_id": "B12033",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 714,
+   "code": "B12034",
+   "name": "낙지덮밥",
+   "canonical_id": "B12034",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 715,
+   "code": "B12035",
+   "name": "낙지전골",
+   "canonical_id": "B12035",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 716,
+   "code": "B12036",
+   "name": "날치알주먹밥",
+   "canonical_id": "B12036",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 717,
+   "code": "B12037",
+   "name": "날치알초밥",
+   "canonical_id": "B12037",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 718,
+   "code": "B12038",
+   "name": "납작만두",
+   "canonical_id": "B12038",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 719,
+   "code": "B12039",
+   "name": "냉우동",
+   "canonical_id": "B12039",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 720,
+   "code": "B12040",
+   "name": "노가리",
+   "canonical_id": "B12040",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 721,
+   "code": "B12041",
+   "name": "다슬기해장국",
+   "canonical_id": "B12041",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 722,
+   "code": "B12042",
+   "name": "단호박샐러드",
+   "canonical_id": "B12042",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 723,
+   "code": "B12043",
+   "name": "단호박피자",
+   "canonical_id": "B12043",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 724,
+   "code": "B12044",
+   "name": "달걀오믈렛",
+   "canonical_id": "B12044",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 725,
+   "code": "B12045",
+   "name": "달걀초밥",
+   "canonical_id": "B12045",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 726,
+   "code": "B12046",
+   "name": "닭가슴살샐러드",
+   "canonical_id": "B12046",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 727,
+   "code": "B12047",
+   "name": "닭가슴살스테이크",
+   "canonical_id": "B12047",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 728,
+   "code": "B12049",
+   "name": "닭내장볶음",
+   "canonical_id": "B12049",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 729,
+   "code": "B12050",
+   "name": "닭모래집볶음",
+   "canonical_id": "B12050",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 730,
+   "code": "B12051",
+   "name": "닭발볶음",
+   "canonical_id": "B12051",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 731,
+   "code": "B12052",
+   "name": "도리뱅뱅이",
+   "canonical_id": "B12052",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 732,
+   "code": "B12053",
+   "name": "돌솥비빔밥",
+   "canonical_id": "B12053",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 733,
+   "code": "B12054",
+   "name": "돼지간",
+   "canonical_id": "B12054",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 734,
+   "code": "B12055",
+   "name": "돼지두루치기",
+   "canonical_id": "B12055",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 735,
+   "code": "B12056",
+   "name": "돼지짜글이",
+   "canonical_id": "B12056",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 736,
+   "code": "B12057",
+   "name": "두부두루치기",
+   "canonical_id": "B12057",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 737,
+   "code": "B12059",
+   "name": "두부샐러드",
+   "canonical_id": "B12059",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 738,
+   "code": "B12060",
+   "name": "들깨수제비",
+   "canonical_id": "B12060",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 739,
+   "code": "B12061",
+   "name": "등갈비찜",
+   "canonical_id": "B12061",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 740,
+   "code": "B12065",
+   "name": "로제치킨(뼈)",
+   "canonical_id": "B12065",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 741,
+   "code": "B12066",
+   "name": "리코타치즈샐러드",
+   "canonical_id": "B12066",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 742,
+   "code": "B12067",
+   "name": "마약옥수수",
+   "canonical_id": "B12067",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 743,
+   "code": "B12069",
+   "name": "만두전골",
+   "canonical_id": "B12069",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 744,
+   "code": "B12070",
+   "name": "매생이국",
+   "canonical_id": "B12070",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 745,
+   "code": "B12071",
+   "name": "매생이굴국밥",
+   "canonical_id": "B12071",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 746,
+   "code": "B12072",
+   "name": "먹태",
+   "canonical_id": "B12072",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 747,
+   "code": "B12073",
+   "name": "메밀만두",
+   "canonical_id": "B12073",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 748,
+   "code": "B12074",
+   "name": "메밀전",
+   "canonical_id": "B12074",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 749,
+   "code": "B12077",
+   "name": "명태찜",
+   "canonical_id": "B12077",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 750,
+   "code": "B12078",
+   "name": "모둠순대",
+   "canonical_id": "B12078",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 751,
+   "code": "B12079",
+   "name": "무뼈닭발",
+   "canonical_id": "B12079",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 752,
+   "code": "B12080",
+   "name": "묵밥(묵사발)",
+   "canonical_id": "B12080",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 753,
+   "code": "B12081",
+   "name": "묵은지갈비찜",
+   "canonical_id": "B12081",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 754,
+   "code": "B12082",
+   "name": "묵은지감자탕",
+   "canonical_id": "B12082",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 755,
+   "code": "B12083",
+   "name": "묵은지닭볶음탕",
+   "canonical_id": "B12083",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 756,
+   "code": "B12084",
+   "name": "물밀면",
+   "canonical_id": "B12084",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 757,
+   "code": "B12085",
+   "name": "민물새우튀김",
+   "canonical_id": "B12085",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 758,
+   "code": "B12087",
+   "name": "바지락칼국수",
+   "canonical_id": "B12087",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 759,
+   "code": "B12088",
+   "name": "버섯샐러드",
+   "canonical_id": "B12088",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 760,
+   "code": "B12089",
+   "name": "버섯피자",
+   "canonical_id": "B12089",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 761,
+   "code": "B12090",
+   "name": "버팔로윙",
+   "canonical_id": "B12090",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 762,
+   "code": "B12091",
+   "name": "불낙전골",
+   "canonical_id": "B12091",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 763,
+   "code": "B12092",
+   "name": "불백(뚝배기불고기)",
+   "canonical_id": "B12092",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 764,
+   "code": "B12093",
+   "name": "불족발",
+   "canonical_id": "B12093",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 765,
+   "code": "B12094",
+   "name": "비빔막국수",
+   "canonical_id": "B12094",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 766,
+   "code": "B12095",
+   "name": "비빔밀면",
+   "canonical_id": "B12095",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 767,
+   "code": "B12096",
+   "name": "비프샐러드",
+   "canonical_id": "B12096",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 768,
+   "code": "B12098",
+   "name": "빨계떡",
+   "canonical_id": "B12098",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 769,
+   "code": "B12101",
+   "name": "새우만두",
+   "canonical_id": "B12101",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 770,
+   "code": "B12103",
+   "name": "새우튀김우동",
+   "canonical_id": "B12103",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 771,
+   "code": "B12105",
+   "name": "석갈비",
+   "canonical_id": "B12105",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 772,
+   "code": "B12106",
+   "name": "소고기간",
+   "canonical_id": "B12106",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 773,
+   "code": "B12107",
+   "name": "소고기초밥",
+   "canonical_id": "B12107",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 774,
+   "code": "B12108",
+   "name": "소고기타다끼초밥",
+   "canonical_id": "B12108",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 775,
+   "code": "B12109",
+   "name": "순대전골",
+   "canonical_id": "B12109",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 776,
+   "code": "B12112",
+   "name": "야끼만두",
+   "canonical_id": "B12112",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 777,
+   "code": "B12113",
+   "name": "야채곱창볶음",
+   "canonical_id": "B12113",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 778,
+   "code": "B12114",
+   "name": "양평해장국",
+   "canonical_id": "B12114",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 779,
+   "code": "B12115",
+   "name": "어니언링",
+   "canonical_id": "B12115",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 780,
+   "code": "B12116",
+   "name": "어묵튀김",
+   "canonical_id": "B12116",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 781,
+   "code": "B12117",
+   "name": "얼큰칼국수",
+   "canonical_id": "B12117",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 782,
+   "code": "B12119",
+   "name": "연어샐러드",
+   "canonical_id": "B12119",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 783,
+   "code": "B12121",
+   "name": "오돌뼈볶음",
+   "canonical_id": "B12121",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 784,
+   "code": "B12122",
+   "name": "오징어순대",
+   "canonical_id": "B12122",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 785,
+   "code": "B12123",
+   "name": "올갱이해장국",
+   "canonical_id": "B12123",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 786,
+   "code": "B12125",
+   "name": "우럭초밥",
+   "canonical_id": "B12125",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 787,
+   "code": "B12126",
+   "name": "우삼겹비빔밥",
+   "canonical_id": "B12126",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 788,
+   "code": "B12127",
+   "name": "울면",
+   "canonical_id": "B12127",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 789,
+   "code": "B12128",
+   "name": "육회초밥",
+   "canonical_id": "B12128",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 790,
+   "code": "B12129",
+   "name": "은행구이",
+   "canonical_id": "B12129",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 791,
+   "code": "B12130",
+   "name": "잡채말이튀김",
+   "canonical_id": "B12130",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 792,
+   "code": "B12131",
+   "name": "장어롤",
+   "canonical_id": "B12131",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 793,
+   "code": "B12132",
+   "name": "쟁반국수",
+   "canonical_id": "B12132",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 794,
+   "code": "B12133",
+   "name": "전복버터구이",
+   "canonical_id": "B12133",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 795,
+   "code": "B12134",
+   "name": "제육볶음",
+   "canonical_id": "B12134",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 796,
+   "code": "B12135",
+   "name": "조기구이",
+   "canonical_id": "B12135",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 797,
+   "code": "B12137",
+   "name": "진주냉면",
+   "canonical_id": "B12137",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 798,
+   "code": "B12139",
+   "name": "찰순대",
+   "canonical_id": "B12139",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 799,
+   "code": "B12140",
+   "name": "참소라초밥",
+   "canonical_id": "B12140",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 800,
+   "code": "B12141",
+   "name": "천엽",
+   "canonical_id": "B12141",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 801,
+   "code": "B12142",
+   "name": "치즈곱창",
+   "canonical_id": "B12142",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 802,
+   "code": "B12143",
+   "name": "치즈달걀말이",
+   "canonical_id": "B12143",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 803,
+   "code": "B12144",
+   "name": "치즈닭갈비",
+   "canonical_id": "B12144",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 804,
+   "code": "B12145",
+   "name": "치즈스틱",
+   "canonical_id": "B12145",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 805,
+   "code": "B12146",
+   "name": "치킨너겟",
+   "canonical_id": "B12146",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 806,
+   "code": "B12147",
+   "name": "치킨샐러드",
+   "canonical_id": "B12147",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 807,
+   "code": "B12148",
+   "name": "칠리새우",
+   "canonical_id": "B12148",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 808,
+   "code": "B12149",
+   "name": "칠리새우덮밥",
+   "canonical_id": "B12149",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 809,
+   "code": "B12150",
+   "name": "칼국수",
+   "canonical_id": "B12150",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 810,
+   "code": "B12152",
+   "name": "케이준샐러드",
+   "canonical_id": "B12152",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 811,
+   "code": "B12153",
+   "name": "케이준양념감자",
+   "canonical_id": "B12153",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 812,
+   "code": "B12154",
+   "name": "코다리냉면",
+   "canonical_id": "B12154",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 813,
+   "code": "B12155",
+   "name": "코울슬로",
+   "canonical_id": "B12155",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 814,
+   "code": "B12156",
+   "name": "콘샐러드",
+   "canonical_id": "B12156",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 815,
+   "code": "B12157",
+   "name": "콩나물불고기(콩불)",
+   "canonical_id": "B12157",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 816,
+   "code": "B12158",
+   "name": "크레미롤",
+   "canonical_id": "B12158",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 817,
+   "code": "B12159",
+   "name": "크림우동",
+   "canonical_id": "B12159",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 818,
+   "code": "B12160",
+   "name": "크림함박스테이크",
+   "canonical_id": "B12160",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 819,
+   "code": "B12161",
+   "name": "팥칼국수",
+   "canonical_id": "B12161",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 820,
+   "code": "B12162",
+   "name": "편육",
+   "canonical_id": "B12162",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 821,
+   "code": "B12163",
+   "name": "피자돈까스",
+   "canonical_id": "B12163",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 822,
+   "code": "B12165",
+   "name": "해물뚝배기",
+   "canonical_id": "B12165",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 823,
+   "code": "B12168",
+   "name": "황도",
+   "canonical_id": "B12168",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 824,
+   "code": "C01001",
+   "name": "감자떡",
+   "canonical_id": "C01001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 825,
+   "code": "C01002",
+   "name": "영양떡",
+   "canonical_id": "C01002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 826,
+   "code": "C01003",
+   "name": "고구마떡",
+   "canonical_id": "C01003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 827,
+   "code": "C01004",
+   "name": "망개떡",
+   "canonical_id": "C01004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 828,
+   "code": "C01005",
+   "name": "모시떡",
+   "canonical_id": "C01005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 829,
+   "code": "C01006",
+   "name": "모시송편",
+   "canonical_id": "C01006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 830,
+   "code": "C01008",
+   "name": "밤떡",
+   "canonical_id": "C01008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 831,
+   "code": "C01009",
+   "name": "빙떡",
+   "canonical_id": "C01009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 832,
+   "code": "C01010",
+   "name": "소떡소떡",
+   "canonical_id": "C01010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 833,
+   "code": "C01011",
+   "name": "술떡",
+   "canonical_id": "C01011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 834,
+   "code": "C01013",
+   "name": "쑥버무리",
+   "canonical_id": "C01013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 835,
+   "code": "C01014",
+   "name": "씨앗호떡",
+   "canonical_id": "C01014",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 836,
+   "code": "C01016",
+   "name": "약밥",
+   "canonical_id": "C01016",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 837,
+   "code": "C01017",
+   "name": "오메기떡",
+   "canonical_id": "C01017",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 838,
+   "code": "C01018",
+   "name": "옥수수떡",
+   "canonical_id": "C01018",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 839,
+   "code": "C01019",
+   "name": "콩떡",
+   "canonical_id": "C01019",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 840,
+   "code": "C01020",
+   "name": "호떡",
+   "canonical_id": "C01020",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 841,
+   "code": "C01021",
+   "name": "호박송편",
+   "canonical_id": "C01021",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 842,
+   "code": "C02001",
+   "name": "감자고로케",
+   "canonical_id": "C02001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 843,
+   "code": "C02002",
+   "name": "감자빵",
+   "canonical_id": "C02002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 844,
+   "code": "C02003",
+   "name": "감자핫도그",
+   "canonical_id": "C02003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 845,
+   "code": "C02004",
+   "name": "게살고로케",
+   "canonical_id": "C02004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 846,
+   "code": "C02005",
+   "name": "경주빵",
+   "canonical_id": "C02005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 847,
+   "code": "C02006",
+   "name": "경주찰보리빵",
+   "canonical_id": "C02006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 848,
+   "code": "C02007",
+   "name": "계란빵",
+   "canonical_id": "C02007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 849,
+   "code": "C02008",
+   "name": "고구마식빵",
+   "canonical_id": "C02008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 850,
+   "code": "C02009",
+   "name": "고구마케이크",
+   "canonical_id": "C02009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 851,
+   "code": "C02010",
+   "name": "쿠키엔크림케이크",
+   "canonical_id": "C02010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 852,
+   "code": "C02011",
+   "name": "고구마핫도그",
+   "canonical_id": "C02011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 853,
+   "code": "C02012",
+   "name": "글레이즈드도넛",
+   "canonical_id": "C02012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 854,
+   "code": "C02013",
+   "name": "치즈볼",
+   "canonical_id": "C02013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 855,
+   "code": "C02014",
+   "name": "까눌레",
+   "canonical_id": "C02014",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 856,
+   "code": "C02015",
+   "name": "깜빠뉴",
+   "canonical_id": "C02015",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 857,
+   "code": "C02016",
+   "name": "깨찰빵",
+   "canonical_id": "C02016",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 858,
+   "code": "C02017",
+   "name": "꽈배기",
+   "canonical_id": "C02017",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 859,
+   "code": "C02018",
+   "name": "녹차롤케잌",
+   "canonical_id": "C02018",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 860,
+   "code": "C02019",
+   "name": "녹차마카롱",
+   "canonical_id": "C02019",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 861,
+   "code": "C02020",
+   "name": "녹차머핀",
+   "canonical_id": "C02020",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 862,
+   "code": "C02021",
+   "name": "단팥빵",
+   "canonical_id": "C02021",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 863,
+   "code": "C02022",
+   "name": "단팥크림빵",
+   "canonical_id": "C02022",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 864,
+   "code": "C02023",
+   "name": "단호박크럼블",
+   "canonical_id": "C02023",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 865,
+   "code": "C02024",
+   "name": "당근케이크",
+   "canonical_id": "C02024",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 866,
+   "code": "C02025",
+   "name": "딸기롤케잌",
+   "canonical_id": "C02025",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 867,
+   "code": "C02026",
+   "name": "딸기마카롱",
+   "canonical_id": "C02026",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 868,
+   "code": "C02027",
+   "name": "딸기케이크",
+   "canonical_id": "C02027",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 869,
+   "code": "C02028",
+   "name": "딸기크레이프",
+   "canonical_id": "C02028",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 870,
+   "code": "C02029",
+   "name": "딸기크로와상",
+   "canonical_id": "C02029",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 871,
+   "code": "C02030",
+   "name": "딸기크로플",
+   "canonical_id": "C02030",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 872,
+   "code": "C02031",
+   "name": "딸기타르트",
+   "canonical_id": "C02031",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 873,
+   "code": "C02032",
+   "name": "러스크",
+   "canonical_id": "C02032",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 874,
+   "code": "C02033",
+   "name": "레인보우케이크",
+   "canonical_id": "C02033",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 875,
+   "code": "C02034",
+   "name": "마늘바게트",
+   "canonical_id": "C02034",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 876,
+   "code": "C02035",
+   "name": "마늘빵",
+   "canonical_id": "C02035",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 877,
+   "code": "C02036",
+   "name": "마들렌",
+   "canonical_id": "C02036",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 878,
+   "code": "C02037",
+   "name": "말차까눌레",
+   "canonical_id": "C02037",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 879,
+   "code": "C02038",
+   "name": "맘모스빵",
+   "canonical_id": "C02038",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 880,
+   "code": "C02039",
+   "name": "머랭쿠키",
+   "canonical_id": "C02039",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 881,
+   "code": "C02040",
+   "name": "메론빵",
+   "canonical_id": "C02040",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 882,
+   "code": "C02041",
+   "name": "명란바게트",
+   "canonical_id": "C02041",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 883,
+   "code": "C02042",
+   "name": "모짜렐라핫도그",
+   "canonical_id": "C02042",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 884,
+   "code": "C02043",
+   "name": "모카번",
+   "canonical_id": "C02043",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 885,
+   "code": "C02044",
+   "name": "민트초코마카롱",
+   "canonical_id": "C02044",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 886,
+   "code": "C02045",
+   "name": "밀크크레이프",
+   "canonical_id": "C02045",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 887,
+   "code": "C02046",
+   "name": "바게트빵",
+   "canonical_id": "C02046",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 888,
+   "code": "C02047",
+   "name": "바나나와플",
+   "canonical_id": "C02047",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 889,
+   "code": "C02048",
+   "name": "바닐라마카롱",
+   "canonical_id": "C02048",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 890,
+   "code": "C02049",
+   "name": "바닐라머핀",
+   "canonical_id": "C02049",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 891,
+   "code": "C02050",
+   "name": "바닐라아이스크림와플",
+   "canonical_id": "C02050",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 892,
+   "code": "C02051",
+   "name": "밤식빵",
+   "canonical_id": "C02051",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 893,
+   "code": "C02052",
+   "name": "피자호빵",
+   "canonical_id": "C02052",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 894,
+   "code": "C02053",
+   "name": "버터크림빵",
+   "canonical_id": "C02053",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 895,
+   "code": "C02054",
+   "name": "불고기파니니",
+   "canonical_id": "C02054",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 896,
+   "code": "C02055",
+   "name": "브라우니",
+   "canonical_id": "C02055",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 897,
+   "code": "C02056",
+   "name": "블루베리마카롱",
+   "canonical_id": "C02056",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 898,
+   "code": "C02057",
+   "name": "블루베리파이",
+   "canonical_id": "C02057",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 899,
+   "code": "C02058",
+   "name": "빨미까레",
+   "canonical_id": "C02058",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 900,
+   "code": "C02059",
+   "name": "새우고로케",
+   "canonical_id": "C02059",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 901,
+   "code": "C02060",
+   "name": "생딸기와플",
+   "canonical_id": "C02060",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 902,
+   "code": "C02061",
+   "name": "생크림식빵",
+   "canonical_id": "C02061",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 903,
+   "code": "C02062",
+   "name": "생크림와플",
+   "canonical_id": "C02062",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 904,
+   "code": "C02063",
+   "name": "생크림케이크",
+   "canonical_id": "C02063",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 905,
+   "code": "C02064",
+   "name": "생크림크로플",
+   "canonical_id": "C02064",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 906,
+   "code": "C02065",
+   "name": "소금빵",
+   "canonical_id": "C02065",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 907,
+   "code": "C02066",
+   "name": "소보루빵",
+   "canonical_id": "C02066",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 908,
+   "code": "C02067",
+   "name": "소세지크로와상",
+   "canonical_id": "C02067",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 909,
+   "code": "C02068",
+   "name": "소시지고로케",
+   "canonical_id": "C02068",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 910,
+   "code": "C02069",
+   "name": "소시지빵",
+   "canonical_id": "C02069",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 911,
+   "code": "C02070",
+   "name": "슈크림빵",
+   "canonical_id": "C02070",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 912,
+   "code": "C02071",
+   "name": "슈크림크로와상",
+   "canonical_id": "C02071",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 913,
+   "code": "C02072",
+   "name": "시나몬롤",
+   "canonical_id": "C02072",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 914,
+   "code": "C02073",
+   "name": "시나몬크로플",
+   "canonical_id": "C02073",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 915,
+   "code": "C02074",
+   "name": "아몬드크로와상",
+   "canonical_id": "C02074",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 916,
+   "code": "C02075",
+   "name": "아이스크림와플",
+   "canonical_id": "C02075",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 917,
+   "code": "C02076",
+   "name": "아이스크림크로플",
+   "canonical_id": "C02076",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 918,
+   "code": "C02077",
+   "name": "앙버터치아바타",
+   "canonical_id": "C02077",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 919,
+   "code": "C02078",
+   "name": "앙버터크로와상",
+   "canonical_id": "C02078",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 920,
+   "code": "C02079",
+   "name": "앙버터호두과자",
+   "canonical_id": "C02079",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 921,
+   "code": "C02080",
+   "name": "애플크럼블",
+   "canonical_id": "C02080",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 922,
+   "code": "C02081",
+   "name": "애플파이",
+   "canonical_id": "C02081",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 923,
+   "code": "C02082",
+   "name": "야채고로케",
+   "canonical_id": "C02082",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 924,
+   "code": "C02083",
+   "name": "얼그레이까눌레",
+   "canonical_id": "C02083",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 925,
+   "code": "C02084",
+   "name": "얼그레이마카롱",
+   "canonical_id": "C02084",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 926,
+   "code": "C02085",
+   "name": "에그타르트",
+   "canonical_id": "C02085",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 927,
+   "code": "C02086",
+   "name": "연유빵",
+   "canonical_id": "C02086",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 928,
+   "code": "C02087",
+   "name": "연유크림빵",
+   "canonical_id": "C02087",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 929,
+   "code": "C02088",
+   "name": "오트밀식빵",
+   "canonical_id": "C02088",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 930,
+   "code": "C02089",
+   "name": "옥수수빵",
+   "canonical_id": "C02089",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 931,
+   "code": "C02090",
+   "name": "옥수수식빵",
+   "canonical_id": "C02090",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 932,
+   "code": "C02091",
+   "name": "완두앙금빵",
+   "canonical_id": "C02091",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 933,
+   "code": "C02092",
+   "name": "우유마카롱",
+   "canonical_id": "C02092",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 934,
+   "code": "C02093",
+   "name": "우유식빵",
+   "canonical_id": "C02093",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 935,
+   "code": "C02094",
+   "name": "우유크림빵",
+   "canonical_id": "C02094",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 936,
+   "code": "C02095",
+   "name": "인절미크로플",
+   "canonical_id": "C02095",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 937,
+   "code": "C02096",
+   "name": "잡채고로케",
+   "canonical_id": "C02096",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 938,
+   "code": "C02097",
+   "name": "젤리롤케잌",
+   "canonical_id": "C02097",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 939,
+   "code": "C02098",
+   "name": "단팥호빵",
+   "canonical_id": "C02098",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 940,
+   "code": "C02099",
+   "name": "찹쌀꽈배기",
+   "canonical_id": "C02099",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 941,
+   "code": "C02100",
+   "name": "찹쌀도너츠",
+   "canonical_id": "C02100",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 942,
+   "code": "C02101",
+   "name": "슈크림붕어빵",
+   "canonical_id": "C02101",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 943,
+   "code": "C02102",
+   "name": "초코까눌레",
+   "canonical_id": "C02102",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 944,
+   "code": "C02103",
+   "name": "초코롤케잌",
+   "canonical_id": "C02103",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 945,
+   "code": "C02104",
+   "name": "초코마카롱",
+   "canonical_id": "C02104",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 946,
+   "code": "C02105",
+   "name": "초코머핀",
+   "canonical_id": "C02105",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 947,
+   "code": "C02106",
+   "name": "초코베이글",
+   "canonical_id": "C02106",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 948,
+   "code": "C02107",
+   "name": "초코소라빵",
+   "canonical_id": "C02107",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 949,
+   "code": "C02108",
+   "name": "초코스콘",
+   "canonical_id": "C02108",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 950,
+   "code": "C02109",
+   "name": "초코아이스크림와플",
+   "canonical_id": "C02109",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 951,
+   "code": "C02110",
+   "name": "초코와플",
+   "canonical_id": "C02110",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 952,
+   "code": "C02111",
+   "name": "팥붕어빵",
+   "canonical_id": "C02111",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 953,
+   "code": "C02112",
+   "name": "초코케이크",
+   "canonical_id": "C02112",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 954,
+   "code": "C02113",
+   "name": "초코크레이프",
+   "canonical_id": "C02113",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 955,
+   "code": "C02114",
+   "name": "초코크로와상",
+   "canonical_id": "C02114",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 956,
+   "code": "C02115",
+   "name": "초코크로플",
+   "canonical_id": "C02115",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 957,
+   "code": "C02116",
+   "name": "초코파운드",
+   "canonical_id": "C02116",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 958,
+   "code": "C02117",
+   "name": "치아바타",
+   "canonical_id": "C02117",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 959,
+   "code": "C02118",
+   "name": "치즈번",
+   "canonical_id": "C02118",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 960,
+   "code": "C02119",
+   "name": "치즈케이크",
+   "canonical_id": "C02119",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 961,
+   "code": "C02120",
+   "name": "치즈크로플",
+   "canonical_id": "C02120",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 962,
+   "code": "C02121",
+   "name": "카라멜마카롱",
+   "canonical_id": "C02121",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 963,
+   "code": "C02122",
+   "name": "카레고로케",
+   "canonical_id": "C02122",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 964,
+   "code": "C02123",
+   "name": "카스테라",
+   "canonical_id": "C02123",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 965,
+   "code": "C02124",
+   "name": "야채호빵",
+   "canonical_id": "C02124",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 966,
+   "code": "C02125",
+   "name": "커피콩빵",
+   "canonical_id": "C02125",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 967,
+   "code": "C02126",
+   "name": "쿠키슈",
+   "canonical_id": "C02126",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 968,
+   "code": "C02127",
+   "name": "퀸아망",
+   "canonical_id": "C02127",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 969,
+   "code": "C02128",
+   "name": "크로칸슈",
+   "canonical_id": "C02128",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 970,
+   "code": "C02129",
+   "name": "크로크무슈",
+   "canonical_id": "C02129",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 971,
+   "code": "C02130",
+   "name": "크림도넛",
+   "canonical_id": "C02130",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 972,
+   "code": "C02131",
+   "name": "크림치즈베이글",
+   "canonical_id": "C02131",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 973,
+   "code": "C02132",
+   "name": "크림치즈호두빵",
+   "canonical_id": "C02132",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 974,
+   "code": "C02133",
+   "name": "통밀식빵",
+   "canonical_id": "C02133",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 975,
+   "code": "C02134",
+   "name": "튀김소보루",
+   "canonical_id": "C02134",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 976,
+   "code": "C02135",
+   "name": "티라미수",
+   "canonical_id": "C02135",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 977,
+   "code": "C02136",
+   "name": "파네토네",
+   "canonical_id": "C02136",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 978,
+   "code": "C02137",
+   "name": "플레인베이글",
+   "canonical_id": "C02137",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 979,
+   "code": "C02138",
+   "name": "플레인스콘",
+   "canonical_id": "C02138",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 980,
+   "code": "C02139",
+   "name": "플레인크로플",
+   "canonical_id": "C02139",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 981,
+   "code": "C02140",
+   "name": "피자빵",
+   "canonical_id": "C02140",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 982,
+   "code": "C02141",
+   "name": "핫도그",
+   "canonical_id": "C02141",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 983,
+   "code": "C02142",
+   "name": "햄치즈베이글",
+   "canonical_id": "C02142",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 984,
+   "code": "C02143",
+   "name": "햄치즈파니니",
+   "canonical_id": "C02143",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 985,
+   "code": "C02144",
+   "name": "호두과자",
+   "canonical_id": "C02144",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 986,
+   "code": "C02145",
+   "name": "호두빵",
+   "canonical_id": "C02145",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 987,
+   "code": "C02146",
+   "name": "호두타르트",
+   "canonical_id": "C02146",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 988,
+   "code": "C02147",
+   "name": "황치즈마카롱",
+   "canonical_id": "C02147",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 989,
+   "code": "C02148",
+   "name": "후레쉬빵",
+   "canonical_id": "C02148",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 990,
+   "code": "C02149",
+   "name": "휘낭시에",
+   "canonical_id": "C02149",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 991,
+   "code": "C03150",
+   "name": "김치낙지죽",
+   "canonical_id": "C03150",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 992,
+   "code": "C03151",
+   "name": "김치죽",
+   "canonical_id": "C03151",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 993,
+   "code": "C03152",
+   "name": "낙지죽",
+   "canonical_id": "C03152",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 994,
+   "code": "C03153",
+   "name": "녹두죽",
+   "canonical_id": "C03153",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 995,
+   "code": "C03157",
+   "name": "흑임자죽",
+   "canonical_id": "C03157",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 996,
+   "code": "C04001",
+   "name": "브로콜리수프",
+   "canonical_id": "C04001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 997,
+   "code": "C04002",
+   "name": "쇠고기수프",
+   "canonical_id": "C04002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 998,
+   "code": "C04003",
+   "name": "양송이수프",
+   "canonical_id": "C04003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 999,
+   "code": "C04005",
+   "name": "크림수프",
+   "canonical_id": "C04005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1000,
+   "code": "C06001",
+   "name": "뮤즐리시리얼",
+   "canonical_id": "C06001",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1001,
+   "code": "C06002",
+   "name": "블루베리시리얼",
+   "canonical_id": "C06002",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1002,
+   "code": "C06003",
+   "name": "오레오시리얼",
+   "canonical_id": "C06003",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1003,
+   "code": "C06004",
+   "name": "오트밀시리얼",
+   "canonical_id": "C06004",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1004,
+   "code": "C06005",
+   "name": "그래놀라시리얼",
+   "canonical_id": "C06005",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1005,
+   "code": "C06006",
+   "name": "닭가슴살",
+   "canonical_id": "C06006",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1006,
+   "code": "C06007",
+   "name": "닭가슴살소시지",
+   "canonical_id": "C06007",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1007,
+   "code": "C06008",
+   "name": "소시지(프랑크)",
+   "canonical_id": "C06008",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1008,
+   "code": "C06009",
+   "name": "옥수수시리얼",
+   "canonical_id": "C06009",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1009,
+   "code": "C06010",
+   "name": "아몬드시리얼",
+   "canonical_id": "C06010",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1010,
+   "code": "C06011",
+   "name": "양념닭가슴살",
+   "canonical_id": "C06011",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1011,
+   "code": "C06012",
+   "name": "초코시리얼",
+   "canonical_id": "C06012",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1012,
+   "code": "C06013",
+   "name": "크랜베리시리얼",
+   "canonical_id": "C06013",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1013,
+   "code": "C06014",
+   "name": "핫바(어묵소시지)",
+   "canonical_id": "C06014",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1014,
+   "code": "C06015",
+   "name": "후르츠링시리얼",
+   "canonical_id": "C06015",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1015,
+   "code": "C06016",
+   "name": "훈제닭가슴살",
+   "canonical_id": "C06016",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1016,
+   "code": "C06017",
+   "name": "훈제닭가슴살소시지",
+   "canonical_id": "C06017",
+   "basis": "w03_approved"
+  },
+  {
+   "index": 1017,
+   "code": "N00001",
+   "name": "계란후라이",
+   "canonical_id": "N00001",
+   "basis": "approved_1to1"
+  },
+  {
+   "index": 1018,
+   "code": "N00002",
+   "name": "그린샐러드",
+   "canonical_id": "N00002",
+   "basis": "approved_1to1"
+  },
+  {
+   "index": 1019,
+   "code": "N00003",
+   "name": "사과",
+   "canonical_id": "N00003",
+   "basis": "approved_1to1"
+  }
+ ]
+}

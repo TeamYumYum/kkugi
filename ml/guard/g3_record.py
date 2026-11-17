@@ -4,7 +4,9 @@ D6 평가 도구(W11)는 실행 전에 `authorize_d6_eval`을 거친다. 기록�
 
 - 승인자가 규칙 파일 `g3_approvers`의 사람 이름이다. 빈 값과 AI 행위자(`claude`·`codex`·`gpt`·`assistant`·`local_`)는 거부한다.
 - 승인 원문 위치와 그 SHA가 있고, 원문 파일의 실제 SHA가 같다.
-- 모델·사전·sim 표·매핑·전처리·임계값 파일의 경로와 SHA가 모두 있고 실제 파일 SHA와 같다.
+- 분류기 모델·탐지기 모델·사전·sim 표·매핑·전처리·임계값 파일의 경로와 SHA가 모두 있고 실제 파일 SHA와 같다.
+  W11은 탐지 + 영역별 분류 경로를 평가하므로 탐지기도 동결한다(S15P31E101-745). 탐지 임계값·후처리·상한은
+  `thresholds`가 가리키는 파일(운영 탐지기의 `detector.json`)에 있다.
 - 원장 경로가 규칙 `d6.access_ledger`(서버 `~/runs/S15P31E101-427/ledger.jsonl`) 하나다. 다른 경로는 코드 6이다(U2).
 - 원장의 D6 접근 횟수(`d6_eval` 행 수)가 0이고, 원장 밖 표지 파일(`<원장>.d6-anchor.json`)이 없다.
   통과하면 같은 원장 잠금 안에서 `d6_eval` 행을 쓰고(U8), 그때의 원장 행 수와 머리 SHA를 표지 파일에 남긴다.
@@ -12,7 +14,7 @@ D6 평가 도구(W11)는 실행 전에 `authorize_d6_eval`을 거친다. 기록�
 
 기록 형식(JSON):
     {"approver": "박시현", "approval_ref": "<원문 파일>", "approval_sha256": "...", "approved_at": "2026-...",
-     "artifacts": {"model": {"path": "...", "sha256": "..."}, "dictionary": {...}, "sim_table": {...},
+     "artifacts": {"model": {"path": "...", "sha256": "..."}, "detector": {...}, "dictionary": {...}, "sim_table": {...},
                    "mapping": {...}, "preprocess": {...}, "thresholds": {...}}}
 
     python -m guard.g3_record authorize --record <g3.json> --ledger <원장> --run-id <실행 ID>
@@ -33,7 +35,7 @@ from guard.ledger import Ledger, contains_head
 from guard.paths import is_sealed
 from guard.rules import sha256_file
 
-ARTIFACTS = ("model", "dictionary", "sim_table", "mapping", "preprocess", "thresholds")
+ARTIFACTS = ("model", "detector", "dictionary", "sim_table", "mapping", "preprocess", "thresholds")
 AI_ACTOR = re.compile(r"claude|codex|gpt|assistant|^local_", re.IGNORECASE)
 
 
