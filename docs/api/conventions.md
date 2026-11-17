@@ -92,6 +92,8 @@
 - Admin 코드(S15P31E101-204): `ADMIN_ALREADY_REVIEWED` 409다. 이미 검수 결과가 있는 쌍을 다시 승인하거나 반려하면 이 코드로 응답한다. 두 관리자가 동시에 검수해 DB 유일 키에 막힌 쪽도 같은 코드다. 검수 결과는 바꾸지 않는다(Q-ADMIN-05). 규칙은 [Admin 모델 문서 1.1](../design/models/admin.md)에 있다.
 - Admin 모델 버전 코드(S15P31E101-655): `ADMIN_MODEL_REGISTRY_UNAVAILABLE` 503(MLflow 레지스트리에 닿지 못함, 오류 본문은 싣지 않는다), `ADMIN_MODEL_VERSION_NOT_PROMOTABLE` 409(Staging·Archived가 아니거나 READY가 아닌 버전의 승격), `ADMIN_MODEL_PRODUCTION_CHANGED` 409(화면이 본 Production 버전이 서버의 지금 Production과 다름. 아무것도 바꾸지 않는다)다. 없는 버전은 공통 `NOT_FOUND` 404다.
 - Coaching 마지막 끼니 코드(S15P31E101-513): `LAST_MEAL_REFRESH_UNAVAILABLE` 409(오늘 아님, 추천 없음, 숨김, 횟수 소진, 목표 채움, 남은 열량 상한 초과), `LAST_MEAL_REFRESH_IN_PROGRESS` 409(만료되지 않은 다시 추천 진행 중)다.
+  숨김은 그날 기준 시각 이후 식사나 카드로 기록한 식사가 있는 경우다. 지운 식사는 제외한다.
+  숨겨진 카드의 다시 추천 요청은 상태를 바꾸거나 작업을 넣지 않는다.
 - Coaching 주간 운동 목표 코드(S15P31E101-258): `WEEKLY_WORKOUT_GOAL_OUT_OF_RANGE` 400(1~7 밖의 정수). 소수·빈 값·본문 없음은 요청 해석 단계에서 공통 `INVALID_INPUT` 400이다.
 - Coaching 목표 칼로리 코드(S15P31E101-499): `COACHING_RECALC_UNAVAILABLE` 503(다시 계산 중 계산 서버 실패. 목표와 재계산 대기는 그대로라 다시 보내면 된다), `COACHING_TARGET_OUT_OF_RANGE` 400(직접 수정 값이 추천값의 80~120% 밖이거나 성별 하한 미만). 다시 계산하는 사이 계획이 바뀌면 공통 `CONFLICT` 409다.
 - 검증 실패 메시지는 `필드명: 메시지` 한 건(첫 번째 오류)이다. 전체 필드 오류 목록이 필요해지면 `error.details` 배열을 추가하되 기존 필드는 유지한다 (가정).
