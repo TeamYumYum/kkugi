@@ -28,7 +28,9 @@ public class LastMealRecommendationQueryService {
     public LastMealView get(long memberId, LocalDate date) {
         var asOf = today.now();
         if (date.isAfter(asOf.toLocalDate())) throw new BusinessException(ErrorCode.INVALID_INPUT);
-        boolean hidden = meals.hasMealEatenAtOrAfter(memberId, date.atTime(properties.startTime()));
+        boolean hidden =
+                meals.hasMealEatenAtOrAfter(memberId, date.atTime(properties.startTime()))
+                        || meals.hasLastMealCardMeal(memberId, date);
         var found = recommendations.findByMemberIdAndRecommendationDate(memberId, date);
         if (found.isEmpty())
             return new LastMealView(
