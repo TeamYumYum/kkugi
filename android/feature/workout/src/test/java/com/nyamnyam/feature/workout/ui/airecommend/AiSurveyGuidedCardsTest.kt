@@ -40,15 +40,15 @@ class AiSurveyGuidedCardsTest {
             }
         }
 
-        composeRule.onNodeWithText("7회").assertDoesNotExist()
+        composeRule.onNodeWithText("30분 이하").assertDoesNotExist()
         composeRule.onNodeWithText("처음").performClick()
         composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.onNodeWithText("7회").assertExists()
+        composeRule.onNodeWithText("30분 이하").assertExists()
         composeRule.onNodeWithText("2년 이상").assertDoesNotExist()
 
         composeRule.onNodeWithText("다음").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.onNodeWithText("7회").assertDoesNotExist()
+        composeRule.onNodeWithText("30분 이하").assertDoesNotExist()
         composeRule.onNodeWithText("체중 감량").assertExists()
 
         // 목표에서 "다음"을 누르면 선택 카드로 넘어가지 않고 모두 접힌다
@@ -110,14 +110,14 @@ class AiSurveyGuidedCardsTest {
         }
         composeRule.onNodeWithText("처음").performClick()
         composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.onNodeWithText("7회").assertExists()
+        composeRule.onNodeWithText("30분 이하").assertExists()
 
         composeRule.runOnIdle { state.value = state.value.copy(phase = SurveyPhase.FAILED) }
         composeRule.mainClock.advanceTimeBy(500)
         composeRule.runOnIdle { state.value = state.value.copy(phase = SurveyPhase.EDITING) }
         composeRule.mainClock.advanceTimeBy(1_000)
 
-        composeRule.onNodeWithText("7회").assertExists()
+        composeRule.onNodeWithText("30분 이하").assertExists()
         composeRule.onNodeWithText("2년 이상").assertDoesNotExist()
     }
 
@@ -134,7 +134,7 @@ class AiSurveyGuidedCardsTest {
         }
 
         composeRule.onNodeWithText("체중 감량").assertExists()
-        composeRule.onNodeWithText("7회").assertDoesNotExist()
+        composeRule.onNodeWithText("30분 이하").assertDoesNotExist()
     }
 
     /** 목표를 "직접 입력"으로 골랐는데 메모가 비면 "다음"을 막는다 */

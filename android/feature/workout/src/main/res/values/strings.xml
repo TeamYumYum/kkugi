@@ -325,7 +325,7 @@
     <!-- java.time 형식. 11월 16일(월) -->
     <string name="ai_reset_date_pattern" translatable="false">M월 d일(E)</string>
     <string name="ai_survey_required_description">%1$s, 필수</string>
-    <string name="ai_survey_times_option">%1$d회</string>
+    <string name="ai_survey_times_option">%1$d일</string>
     <string name="ai_survey_style_full_body">전신</string>
     <string name="ai_survey_style_split">분할</string>
     <string name="ai_survey_style_any">상관없음</string>

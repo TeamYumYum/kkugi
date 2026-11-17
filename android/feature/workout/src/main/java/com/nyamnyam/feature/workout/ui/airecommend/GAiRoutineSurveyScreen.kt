@@ -69,10 +69,12 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.nyamnyam.designsystem.g.GAppBar
 import com.nyamnyam.designsystem.g.GButton
+import com.nyamnyam.designsystem.g.GButtonTone
 import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GHero
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GProgressBar
+import com.nyamnyam.designsystem.g.GSheet
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
 import com.nyamnyam.feature.workout.R
@@ -101,7 +103,6 @@ import kotlinx.coroutines.delay
 /** AI 설문 화면의 콜백. 기본값은 아무것도 하지 않는다 */
 data class AiRoutineSurveyActions(
     val onBack: () -> Unit = {},
-    val onTimesSelected: (Int) -> Unit = {},
     val onStyleSelected: (AiStyle) -> Unit = {},
     val onGoalSelected: (AiGoal) -> Unit = {},
     val onGoalNoteChanged: (String) -> Unit = {},
@@ -114,7 +115,7 @@ data class AiRoutineSurveyActions(
     val onSessionLengthSelected: (SessionLength) -> Unit = {},
     val onExperienceSelected: (Experience) -> Unit = {},
     val onFreeTextChanged: (String) -> Unit = {},
-    val onSubmit: () -> Unit = {},
+    val onSubmit: (Int) -> Unit = {},
     val onRetry: () -> Unit = {},
     val onFailureDismissed: () -> Unit = {},
     val onOpenRuleRecommend: () -> Unit = {},
@@ -179,6 +180,7 @@ private fun Form(
     modifier: Modifier,
 ) {
     val remaining = uiState.remainingCount?.takeIf { !uiState.limitReached }
+    var pendingDays by rememberSaveable { mutableStateOf<Int?>(null) }
     FormScaffold(
         uiState = uiState,
         onBack = actions.onBack,
@@ -192,13 +194,28 @@ private fun Form(
                     } else {
                         stringResource(R.string.w_rec_submit)
                     },
-                    actions.onSubmit,
+                    { pendingDays = uiState.input.timesPerWeek },
                     Modifier.fillMaxWidth(),
                     enabled = uiState.canSubmit,
                 )
             }
         },
     ) { GuidedCards(uiState, actions, progress) }
+
+    pendingDays?.let { days ->
+        WeeklyDaysSheet(
+            days = days,
+            fromWeeklyGoal = days == uiState.weeklyTimes,
+            onDaysSelected = { pendingDays = it },
+            onDismiss = { pendingDays = null },
+            onConfirm = {
+                pendingDays?.let { confirmedDays ->
+                    pendingDays = null
+                    actions.onSubmit(confirmedDays)
+                }
+            },
+        )
+    }
 }
 
 /**
@@ -260,22 +277,32 @@ private fun BlockedNote(input: AiSurveyInput) {
 }
 
 @Composable
-private fun TimesChips(
-    input: AiSurveyInput,
-    actions: AiRoutineSurveyActions,
+private fun WeeklyDaysSheet(
+    days: Int,
+    fromWeeklyGoal: Boolean,
+    onDaysSelected: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        (MIN_TIMES..MAX_TIMES).forEach { times ->
-            FChip(
-                stringResource(R.string.ai_survey_times_option, times),
-                input.timesPerWeek == times,
-                { actions.onTimesSelected(times) },
-                Modifier.weight(1f),
-                height = 32.dp,
-                horizontalPadding = 0.dp,
-                check = true,
-                checkSize = 10.dp,
-            )
+    GSheet(onDismiss = onDismiss, title = stringResource(R.string.w_rec_q_times)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (fromWeeklyGoal) {
+                GText(stringResource(R.string.w_rec_q_times_from), style = t4Style(), color = GTheme.colors.muted)
+            }
+            Chips {
+                (MIN_TIMES..MAX_TIMES).forEach { option ->
+                    FChip(
+                        stringResource(R.string.ai_survey_times_option, option),
+                        days == option,
+                        { onDaysSelected(option) },
+                        height = 48.dp,
+                        horizontalPadding = 11.dp,
+                        check = true,
+                    )
+                }
+            }
+            GButton(stringResource(R.string.w_rec_submit_with_days, days), onConfirm, Modifier.fillMaxWidth())
+            GButton(stringResource(R.string.w_rec_days_cancel), { this@GSheet.dismiss() }, Modifier.fillMaxWidth(), tone = GButtonTone.Line)
         }
     }
 }
@@ -336,7 +363,7 @@ private fun ExperienceChips(
 enum class GuideStep { EXPERIENCE, SCHEDULE, GOAL, MORE }
 
 /**
- * 안내 카드: 운동 경력 → 운동 일정(횟수·시간) → 운동 목표(방식·목표) → 더 자세히 알려 주기(선택) 카드를 쌓는다.
+ * 안내 카드: 운동 경력 → 운동 일정(시간) → 운동 목표(방식·목표) → 더 자세히 알려 주기(선택) 카드를 쌓는다.
  * 한 번에 한 카드만 진한 테두리로 펼친다. 경력은 고르면, 나머지는 카드 안 "다음"·"완료"를 누르면 체크와 값만 있는 한 줄로 접히고
  * 강조가 아직 지나가지 않은 다음 필수 카드로 넘어간다. 선택 카드로는 넘어가지 않아, 목표까지 마치면 모두 접히고 추천받기만 남는다. 접힌 카드를 누르면 그 카드를 다시 펼친다.
  * 더 자세히 알려 주기 카드는 항목 네 줄을 두고 누른 줄 아래에만 칩을 펼친다([MoreRows]).
@@ -487,12 +514,6 @@ private fun ActiveGuideBody(
         }
         GuideStep.SCHEDULE -> {
             GuideHeading(guideTitle(step))
-            Question(
-                stringResource(R.string.w_rec_q_times),
-                required = true,
-                sub = if (input.timesPerWeek == uiState.weeklyTimes) stringResource(R.string.w_rec_q_times_from) else null,
-            )
-            TimesChips(input, actions)
             Question(stringResource(R.string.w_rec_q_session), required = true)
             SessionChips(input, actions)
             NextPill(stringResource(R.string.w_rec_next), enabled = true, onClick = onComplete)
@@ -659,8 +680,7 @@ private fun guideValue(
 ): String =
     when (step) {
         GuideStep.EXPERIENCE -> input.experience?.let { experienceLabel(it) } ?: stringResource(R.string.w_rec_pick)
-        GuideStep.SCHEDULE ->
-            listOf(stringResource(R.string.w_rec_pill_times, input.timesPerWeek), sessionLabel(input.sessionLength)).joinToString(" · ")
+        GuideStep.SCHEDULE -> sessionLabel(input.sessionLength)
         GuideStep.GOAL ->
             listOf(
                 stringResource(R.string.w_rec_pill_style, styleLabel(input.style)),

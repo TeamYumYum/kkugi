@@ -91,11 +91,13 @@ class AiRoutineSurveyViewModel
 
         fun onFreeTextChanged(text: String) = edit { it.copy(freeText = text.take(FREE_TEXT_MAX)) }
 
-        fun onSubmit() {
+        fun onSubmit(times: Int = _uiState.value.input.timesPerWeek) {
             val state = _uiState.value
             if (!state.canSubmit) return
-            val survey = state.input.toSurvey() ?: return
-            _uiState.update { it.copy(phase = SurveyPhase.SUBMITTING, invalid = false) }
+            val input = state.input.copy(timesPerWeek = times.coerceIn(MIN_TIMES, MAX_TIMES))
+            val survey = input.toSurvey() ?: return
+            _uiState.update { it.copy(input = input, phase = SurveyPhase.SUBMITTING, invalid = false) }
+            if (input != state.input) persist(input)
             viewModelScope.launch {
                 val outcome = send(survey)
                 // 결과가 확정되면 표시를 지운다. 409와 확인하지 못한 실패는 서버가 아직 만들 수 있어 남긴다

@@ -206,14 +206,17 @@ class AiRoutineSurveyViewModelTest {
             val vm = viewModel()
             vm.onExperienceSelected(Experience.OVER_2_YEARS)
             vm.onFreeTextChanged("아침 운동")
-            vm.onSubmit()
+            vm.onSubmit(5)
+            vm.onSubmit(7)
             advanceUntilIdle()
+            assertEquals(5, repository.surveys.single().timesPerWeek)
             assertEquals(7L, vm.uiState.value.openRecommendationId)
 
             val reopened = viewModel().uiState.value.input
 
             assertEquals(Experience.OVER_2_YEARS, reopened.experience)
             assertEquals("아침 운동", reopened.freeText)
+            assertEquals(5, reopened.timesPerWeek)
         }
 
     /** 플랜 S15P31E101-735 T3. 초안이 없으면 지금처럼 주간 목표·건강 목표로 시작한다 */

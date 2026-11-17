@@ -28,6 +28,7 @@ import com.nyamnyam.feature.workout.data.model.DiscomfortArea
 import com.nyamnyam.feature.workout.data.model.Experience
 import com.nyamnyam.feature.workout.data.model.SessionLength
 import com.nyamnyam.feature.workout.ui.routinerecommend.FCHIP_CHECK_TAG
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,17 +58,13 @@ class AiRoutineSurveyScreenTest {
 
         composeRule.onNodeWithText("이번 주 3번 남음").assertExists()
         composeRule.onNodeWithContentDescription("운동 경력, 필수").assertExists()
-        composeRule.onNodeWithText("주 3회 · 45~60분").assertExists()
+        composeRule.onNodeWithText("45~60분").assertExists()
         composeRule.onNodeWithText("방식 상관없음 · 허리").assertExists()
         composeRule.onNodeWithText("1개 골랐어요").assertExists()
 
         open("운동 일정")
-        composeRule.onNodeWithText("주간 목표에서 가져왔어요").assertExists()
-        composeRule
-            .onNodeWithText("3회")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
-            .assertIsSelected()
-        composeRule.onNodeWithText("4회").assertIsNotSelected()
+        composeRule.onNodeWithText("45~60분").assertIsSelected()
+        composeRule.onNodeWithText("3일").assertDoesNotExist()
 
         open("운동 목표")
         // 목표를 바꿨으므로 건강 목표에서 가져왔다는 말은 없다
@@ -211,16 +208,38 @@ class AiRoutineSurveyScreenTest {
         composeRule.onNodeWithText("다시 확인").assertIsEnabled()
     }
 
-    /** S15P31E101-734 T1. 주간 목표에서 가져온 주 횟수도 고른 칩처럼 체크가 붙는다 */
     @Test
-    fun `주_횟수_칩도_고르면_체크가_보인다`() {
-        show(AiRoutineSurveyUiState(input = AiSurveyInput(timesPerWeek = 3), weeklyTimes = 3))
-        open("운동 일정")
+    fun `주간_운동_일수는_선택_창에서_확정할_때만_전달된다`() {
+        val submissions = mutableListOf<Int>()
+        state.value =
+            AiRoutineSurveyUiState(
+                input = AiSurveyInput(timesPerWeek = 3, goal = AiGoal.WEIGHT_LOSS, experience = Experience.NONE),
+                weeklyTimes = 3,
+            )
+        composeRule.setContent {
+            GTheme { GAiRoutineSurveyScreen(uiState = state.value, actions = AiRoutineSurveyActions(onSubmit = { submissions.add(it) })) }
+        }
 
-        composeRule.onNodeWithText("3회").assertIsSelected()
-        assertCheck("3회", shown = true)
-        assertCheck("4회", shown = false)
-        assertCheck("45~60분", shown = true)
+        composeRule.onNodeWithText("일주일에 며칠 운동할까요?").assertDoesNotExist()
+        composeRule.onNodeWithText("추천받기").performClick()
+        composeRule.onNodeWithText("일주일에 며칠 운동할까요?").assertExists()
+        composeRule.onNodeWithText("주간 목표에서 가져왔어요").assertExists()
+        composeRule.onNodeWithText("3일").assertIsSelected()
+        assertCheck("3일", shown = true)
+        composeRule.onNodeWithText("7일").performClick().assertIsSelected()
+        composeRule.onNodeWithText("3일").assertIsNotSelected()
+        assertCheck("7일", shown = true)
+        composeRule.onNodeWithText("주 7일로 추천받기").assertIsEnabled()
+        composeRule.runOnIdle { assertEquals(emptyList<Int>(), submissions) }
+        composeRule.onNodeWithText("취소").performClick()
+        composeRule.onNodeWithText("일주일에 며칠 운동할까요?").assertDoesNotExist()
+
+        composeRule.onNodeWithText("추천받기").performClick()
+        composeRule.onNodeWithText("3일").assertIsSelected()
+        composeRule.onNodeWithText("1일").performClick()
+        composeRule.onNodeWithText("주 1일로 추천받기").performClick()
+        composeRule.onNodeWithText("일주일에 며칠 운동할까요?").assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals(listOf(1), submissions) }
     }
 
     /**
@@ -232,7 +251,6 @@ class AiRoutineSurveyScreenTest {
         state.value = AiRoutineSurveyUiState(input = AiSurveyInput(timesPerWeek = 3))
         val actions =
             AiRoutineSurveyActions(
-                onTimesSelected = { times -> state.value = state.value.copy(input = state.value.input.copy(timesPerWeek = times)) },
                 onSessionLengthSelected = { length ->
                     state.value = state.value.copy(input = state.value.input.copy(sessionLength = length))
                 },
@@ -241,16 +259,10 @@ class AiRoutineSurveyScreenTest {
         open("운동 일정")
 
         composeRule.mainClock.autoAdvance = false
-        listOf("4회", "4회", "5회", "2회", "5회").forEach { composeRule.onNodeWithText(it).performClick() }
         listOf("30분 이하", "30~45분", "30분 이하", "60분 이상").forEach { composeRule.onNodeWithText(it).performClick() }
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
 
-        (1..7).forEach { times ->
-            val chip = composeRule.onNodeWithText("${times}회")
-            if (times == 5) chip.assertIsSelected() else chip.assertIsNotSelected()
-            assertCheck("${times}회", shown = times == 5)
-        }
         SessionLength.entries.forEach { assertCheck(sessionText(it), shown = it == SessionLength.OVER_60) }
         composeRule.onNodeWithText("60분 이상").assertIsSelected()
     }
