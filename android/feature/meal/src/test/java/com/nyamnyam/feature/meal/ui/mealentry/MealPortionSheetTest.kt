@@ -16,10 +16,12 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import com.nyamnyam.designsystem.g.GTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +40,55 @@ class MealPortionSheetTest {
     @get:Rule val composeRule = createComposeRule()
     private val food =
         MealEntryFood("rice", 1, "쌀밥", MealNutrition(BigDecimal("130"), BigDecimal("28.1"), BigDecimal("2.5"), BigDecimal("0.3")), "210")
+
+    @Test
+    fun openingSheetShowsCursorAndSelectsInitialGrams() {
+        composeRule.setContent {
+            GTheme { MealPortionSheet(food, {}, {}, {}) }
+        }
+
+        assertGramSelection("210", TextRange(0, 3))
+        composeRule.onNodeWithTag(MEAL_GRAM_CURSOR_TAG).assertExists()
+        assertEquals(
+            "양을 입력하고 있어요",
+            composeRule.onNodeWithText("210").fetchSemanticsNode().config[SemanticsProperties.StateDescription],
+        )
+    }
+
+    @Test
+    fun firstDigitReplacesInitialGramsAndClearsSelectionButKeepsCursor() {
+        composeRule.setContent {
+            GTheme { MealPortionSheet(food, {}, {}, {}) }
+        }
+
+        composeRule.onNode(hasText("5") and hasClickAction()).performClick()
+
+        assertEquals(
+            TextRange(1),
+            composeRule.onNode(hasText("5") and !hasClickAction()).fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange],
+        )
+        composeRule.onNodeWithText("210").assertDoesNotExist()
+        composeRule.onNodeWithTag(MEAL_GRAM_CURSOR_TAG).assertExists()
+    }
+
+    @Test
+    fun deletingInitialGramsClearsSelectionButKeepsCursor() {
+        composeRule.setContent {
+            GTheme { MealPortionSheet(food, {}, {}, {}) }
+        }
+
+        composeRule.onNodeWithContentDescription("그램 지우기").performClick()
+
+        assertGramSelection("21", TextRange(2))
+        composeRule.onNodeWithTag(MEAL_GRAM_CURSOR_TAG).assertExists()
+    }
+
+    private fun assertGramSelection(
+        text: String,
+        expected: TextRange,
+    ) {
+        assertEquals(expected, composeRule.onNodeWithText(text).fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+    }
 
     @Test
     fun rotationKeepsInputAndContinuesAppending() {

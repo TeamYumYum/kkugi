@@ -1,5 +1,13 @@
 package com.nyamnyam.feature.meal.ui.mealentry
 
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,12 +39,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.textSelectionRange
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,6 +74,7 @@ private const val OFF_ALPHA = 0.35f
 
 /** 시트의 그램 카드 테스트 태그 */
 internal const val MEAL_GRAM_CARD_TAG = "mealGramCard"
+internal const val MEAL_GRAM_CURSOR_TAG = "mealGramCursor"
 
 /**
  * 음식 하나를 고치는 시트(A안). 위에서부터 머리 행(이름·kcal), 후보 목록과 `다른 음식 검색`, 그램 카드, 키패드, 단추다.
@@ -114,7 +129,7 @@ internal fun MealPortionSheet(
                 onSearch = onSearch,
             )
         }
-        GramCard(text, showError, nutrition, known)
+        GramCard(text, showError, nutrition, known, fresh)
         MealGramKeypad(enabled = known, onKey = { key ->
             text = typeGramKey(if (fresh) "" else text, key)
             fresh = false
@@ -249,6 +264,7 @@ private fun GramCard(
     showError: Boolean,
     nutrition: MealNutrition,
     known: Boolean,
+    fresh: Boolean,
 ) {
     val colors = GTheme.colors
     val type = GTheme.typography
@@ -267,6 +283,12 @@ private fun GramCard(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             GText(
                 if (known) text.ifEmpty { "0" } else "-",
+                Modifier
+                    .background(if (known && fresh && text.isNotEmpty()) colors.primarySoft else colors.transparent)
+                    .semantics {
+                        if (known) textSelectionRange = TextRange(if (fresh) 0 else text.length, text.length)
+                        if (known) stateDescription = "양을 입력하고 있어요"
+                    },
                 style = type.body.copy(fontSize = 38.sp, lineHeight = 44.sp, fontWeight = FontWeight.ExtraBold).gNum(),
                 color =
                     when {
@@ -275,6 +297,7 @@ private fun GramCard(
                         else -> colors.text
                     },
             )
+            if (known) MealGramCursor(showError)
             GText(
                 "g",
                 style = type.body.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
@@ -291,6 +314,53 @@ private fun GramCard(
             MealMacroNumbers(if (known) nutrition else MealNutrition.ZERO, detailed = true)
         }
     }
+}
+
+/** 운동 키패드와 같은 2×28dp 커서다. 애니메이션을 끄면 계속 켜 둔다. */
+@Composable
+private fun MealGramCursor(showError: Boolean) {
+    val resolver = LocalContext.current.contentResolver
+
+    fun animationsOff() = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    var off by remember(resolver) { mutableStateOf(animationsOff()) }
+    DisposableEffect(resolver) {
+        val observer =
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    off = animationsOff()
+                }
+            }
+        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+        off = animationsOff()
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    val opacity =
+        if (off) {
+            null
+        } else {
+            rememberInfiniteTransition(label = "mealGramCursor").animateFloat(
+                initialValue = 1f,
+                targetValue = 0f,
+                animationSpec =
+                    infiniteRepeatable(
+                        keyframes {
+                            durationMillis = 1000
+                            1f at 0
+                            1f at 499
+                            0f at 500
+                            0f at 999
+                        },
+                    ),
+                label = "mealGramCursorOpacity",
+            )
+        }
+    Box(
+        Modifier
+            .size(width = 2.dp, height = 28.dp)
+            .graphicsLayer { alpha = opacity?.value ?: 1f }
+            .background(if (showError) GTheme.colors.danger else GTheme.colors.primaryInk)
+            .testTag(MEAL_GRAM_CURSOR_TAG),
+    )
 }
 
 /** 범위 밖 입력도 오류를 읽을 수 있도록 다섯 자리까지 받는다. 앞의 0은 다음 숫자로 바뀐다. */
