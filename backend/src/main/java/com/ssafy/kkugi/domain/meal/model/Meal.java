@@ -72,6 +72,10 @@ public class Meal {
     @Column(name = "member_id")
     private Long memberId;
 
+    /** 마지막 끼니 카드에서 시작한 기록인지. 첫 저장 뒤에는 바꾸지 않는다. */
+    @Column(name = "from_last_meal_card", nullable = false)
+    private boolean fromLastMealCard;
+
     @Column(name = "eaten_at", nullable = false)
     private LocalDateTime eatenAt;
 
@@ -145,8 +149,24 @@ public class Meal {
             List<MealItem> items,
             MealPhotoReference photo,
             LocalDateTime now) {
+        return record(
+                clientUuid, memberId, clientRevision, eatenAt, mealType, items, photo, now, false);
+    }
+
+    /** 카드 기록 여부는 생성 때만 정한다. 수정과 재전송은 처음 값을 유지한다. */
+    public static Meal record(
+            String clientUuid,
+            long memberId,
+            int clientRevision,
+            LocalDateTime eatenAt,
+            MealType mealType,
+            List<MealItem> items,
+            MealPhotoReference photo,
+            LocalDateTime now,
+            boolean fromLastMealCard) {
         Meal meal =
                 new Meal(clientUuid, memberId, clientRevision, Objects.requireNonNull(now, "now"));
+        meal.fromLastMealCard = fromLastMealCard;
         if (photo != null) {
             if (photo.memberId() != memberId) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT, "자기 사진 인식만 식사에 쓸 수 있다");

@@ -43,6 +43,44 @@ class MealQueryServiceTest {
     @Autowired private EntityManager entityManager;
     @Autowired private PlatformTransactionManager transactionManager;
 
+    @Test
+    void 카드_식사는_먹은_날짜와_회원으로_찾고_삭제하면_제외한다() {
+        Meal today = saveCard(DAY.atTime(0, 0));
+        saveCard(DAY.plusDays(1).atStartOfDay());
+        assertThat(service.hasLastMealCardMeal(MEMBER_ID, DAY)).isTrue();
+        assertThat(service.hasLastMealCardMeal(MEMBER_ID, DAY.plusDays(1))).isTrue();
+        assertThat(service.hasLastMealCardMeal(MEMBER_ID, DAY.minusDays(1))).isFalse();
+        assertThat(service.hasLastMealCardMeal(MEMBER_ID + 1, DAY)).isFalse();
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(
+                        status -> {
+                            Meal meal =
+                                    mealRepository
+                                            .findActiveByIdAndMemberId(today.getId(), MEMBER_ID)
+                                            .orElseThrow();
+                            meal.delete(DAY.atTime(13, 0));
+                            mealRepository.saveAndFlush(meal);
+                        });
+        assertThat(service.hasLastMealCardMeal(MEMBER_ID, DAY)).isFalse();
+    }
+
+    private Meal saveCard(LocalDateTime eatenAt) {
+        return new TransactionTemplate(transactionManager)
+                .execute(
+                        status ->
+                                mealRepository.saveAndFlush(
+                                        Meal.record(
+                                                UUID.randomUUID().toString(),
+                                                MEMBER_ID,
+                                                1,
+                                                eatenAt,
+                                                MealType.LUNCH,
+                                                List.of(MealItem.unlisted("만두")),
+                                                null,
+                                                eatenAt,
+                                                true)));
+    }
+
     @AfterEach
     void cleanUp() {
         new TransactionTemplate(transactionManager)

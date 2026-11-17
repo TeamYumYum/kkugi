@@ -40,6 +40,10 @@
 - 음식 인식 `POST /api/v1/food-recognitions`는 `image` 파트와 선택 텍스트 파트 `clientUuid`(UUID 문자열)를 받는다. 값이 하나뿐이라 `request` JSON 파트를 두지 않는다(S15P31E101-719). 파일 자체는 10MiB 이하이며, 앞 바이트로 JPEG·PNG·WebP를 판별한다(S15P31E101-174).
 - 멱등 키가 필요한 요청은 본문 필드로 받는다(`clientUuid`). 별도 헤더 규약은 두지 않는다 (가정, 7장).
 
+식사 저장 `POST /api/v1/meals`는 선택 필드 `fromLastMealCard`(Boolean)를 받는다.
+마지막 끼니 카드에서 시작한 기록만 true이며, 생략하거나 null이면 false다.
+같은 UUID로 다시 저장하면 처음 값을 유지한다. 식사 수정 요청에는 이 필드가 없다. (2026-11-17, S15P31E101-759)
+
 ## 4. 응답
 
 모든 응답은 `ApiResponse<T>`로 포장한다(ADR-0007). 코드에 있는 모양:

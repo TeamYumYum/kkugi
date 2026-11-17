@@ -79,6 +79,16 @@ public class MealQueryService {
                 .isEmpty();
     }
 
+    /** 먹은 날짜가 한국 날짜 date인 지우지 않은 카드 기록 여부다. */
+    @Transactional(readOnly = true)
+    public boolean hasLastMealCardMeal(long memberId, LocalDate date) {
+        return mealRepository
+                .findActiveByMemberIdAndEatenAtRange(
+                        memberId, date.atStartOfDay(), date.plusDays(1).atStartOfDay())
+                .stream()
+                .anyMatch(Meal::isFromLastMealCard);
+    }
+
     /**
      * Coaching 주간 리포트용 공개 조회(S15P31E101-460 D1). {@code from}부터 {@code to}까지 날짜마다 하루 합계를 하나씩 돌려준다.
      * 기록이 없는 날도 식사 수 0과 0 합계로 들어간다. 합계 규칙은 하루 목록과 같다. 기간이 거꾸로이거나 조회할 수 있는 범위 밖이면 400

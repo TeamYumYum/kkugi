@@ -19,6 +19,29 @@ class MealTest {
     static final String CLIENT_UUID = "3f2b8c1e-9d4a-4f6b-8e2c-1a7d5b9c0e34";
     static final long MEMBER_ID = 1L;
 
+    @Test
+    void 카드_기록은_음식과_시각을_고쳐도_표시를_유지한다() {
+        LocalDateTime now = at(16, 14, 0);
+        Meal meal =
+                Meal.record(
+                        CLIENT_UUID,
+                        MEMBER_ID,
+                        1,
+                        at(16, 11, 0),
+                        MealType.LUNCH,
+                        List.of(MealItem.unlisted("만두")),
+                        null,
+                        now,
+                        true);
+        meal.change(at(16, 12, 0), MealType.SNACK, List.of(MealItem.unlisted("김밥")), now);
+        assertThat(meal.isFromLastMealCard()).isTrue();
+    }
+
+    @Test
+    void 기존_기록_호출은_카드_표시가_false다() {
+        assertThat(record(at(16, 11, 0), at(16, 14, 0)).isFromLastMealCard()).isFalse();
+    }
+
     // T9
     @Test
     void 오늘_0시부터_지금까지_기록할_수_있다() {

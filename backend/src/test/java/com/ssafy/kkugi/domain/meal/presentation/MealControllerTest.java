@@ -69,6 +69,43 @@ class MealControllerTest {
     private static final String U1 = "0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90";
     private static final String NAME_50 = "가".repeat(50);
 
+    @Test
+    void 카드에서_기록하면_표시를_저장한다() throws Exception {
+        String original = body(U1, 1, "2026-10-20T11:00:00+09:00", "LUNCH", "만두");
+        save(MEMBER, withCardFlag(original, true)).andExpect(status().isCreated());
+        assertThat(cardFlag()).isTrue();
+    }
+
+    @Test
+    void 카드_표시를_생략하면_false로_저장한다() throws Exception {
+        save(MEMBER, body(U1, 1, "2026-10-20T11:00:00+09:00", "LUNCH", "만두"))
+                .andExpect(status().isCreated());
+        assertThat(cardFlag()).isFalse();
+    }
+
+    @Test
+    void 재전송과_높은_순번도_처음_카드_표시를_유지한다() throws Exception {
+        String original = body(U1, 1, "2026-10-20T11:00:00+09:00", "LUNCH", "만두");
+        save(MEMBER, withCardFlag(original, true)).andExpect(status().isCreated());
+        save(MEMBER, withCardFlag(original, false)).andExpect(status().isOk());
+        assertThat(cardFlag()).isTrue();
+        save(MEMBER, withCardFlag(body(U1, 2, "2026-10-20T12:00:00+09:00", "LUNCH", "김밥"), false))
+                .andExpect(status().isOk());
+        assertThat(cardFlag()).isTrue();
+    }
+
+    private static String withCardFlag(String body, boolean flag) throws Exception {
+        var mapper = new ObjectMapper();
+        var json = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(body);
+        json.put("fromLastMealCard", flag);
+        return mapper.writeValueAsString(json);
+    }
+
+    private boolean cardFlag() {
+        return jdbcTemplate.queryForObject(
+                "select from_last_meal_card from meal where client_uuid = ?", Boolean.class, U1);
+    }
+
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtTokenService jwtTokenService;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -791,12 +828,19 @@ class MealControllerTest {
                         "eatenAt",
                         "mealType",
                         "photoRecognitionId",
+                        "fromLastMealCard",
                         "items");
         assertThat(texts(request.path("required")))
                 .containsExactlyInAnyOrder(
                         "clientUuid", "clientRevision", "eatenAt", "mealType", "items");
         assertThat(request.path("properties").path("clientRevision").path("minimum").asInt())
                 .isEqualTo(1);
+        assertThat(
+                        request.path("properties")
+                                .path("fromLastMealCard")
+                                .path("default")
+                                .asBoolean(true))
+                .isFalse();
         assertThat(texts(request.path("properties").path("mealType").path("enum")))
                 .containsExactly("BREAKFAST", "LUNCH", "DINNER", "SNACK");
         JsonNode item = schemas.path("MealItemRequest");
