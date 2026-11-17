@@ -112,9 +112,12 @@ verify-web:
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"   # 밤 예약 파이프라인은 nightly-android만 돈다(S15P31E101-386)
       when: never
-    - changes: [web/**/*]
+    # 계약만 바뀐 MR도 웹 생성 타입이 맞는지 봐야 하므로 contracts/ 변경에도 돈다(S15P31E101-770)
+    - changes: [web/**/*, contracts/**/*]
   script:
     - npm --prefix web ci
+    # 웹 생성 타입이 contracts/openapi.json에서 만든 것과 같아야 한다. 몇 초 걸리므로 lint보다 먼저 둔다(S15P31E101-770)
+    - npm --prefix web run check:api
     - npm --prefix web run lint
     - npm --prefix web run format:check
     - npm --prefix web run test:run
@@ -173,6 +176,7 @@ verify-scripts:
     - pip install -q -r scripts/jira/requirements.txt pytest==9.1.1
     - python -m pytest scripts/jira/tests -q
     - python -m pytest scripts/agent_records/tests -q
+    - python -m pytest scripts/contracts/tests -q
 
 # compose 렌더 검사. 값은 Secret이 아닌 더미다(실제 .env는 서버에만 있다).
 verify-infra:
