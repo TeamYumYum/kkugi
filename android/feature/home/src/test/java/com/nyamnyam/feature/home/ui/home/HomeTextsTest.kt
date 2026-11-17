@@ -151,10 +151,9 @@ class HomeTextsTest {
         assertEquals("지난주 리포트", HomeTexts.reportRailDescription(unread = false))
     }
 
-    // S15P31E101-704. 대화 입구는 단추 글자와 낭독 모두 화면 제목과 같은 "꾸기에게 묻기"다
+    // S15P31E101-704. 대화 입구 낭독은 화면 제목과 같은 "꾸기에게 묻기"다
     @Test
     fun chatEntranceUsesOneName() {
-        assertEquals("꾸기에게 묻기", HomeTexts.RAIL_CHAT)
         assertEquals("꾸기에게 묻기", HomeTexts.RAIL_CHAT_DESCRIPTION)
     }
 

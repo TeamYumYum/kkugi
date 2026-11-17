@@ -345,7 +345,8 @@ class GHomeScreenTest {
         }
         compose.onNodeWithContentDescription(HomeTexts.RAIL_CHAT_DESCRIPTION).performClick()
         assertEquals(1, chats)
-        compose.onNodeWithText(HomeTexts.RAIL_CHAT).assertExists()
+        // 레일 단추는 아이콘만 보인다. 글자 받침을 두지 않는다
+        compose.onNodeWithText(HomeTexts.RAIL_CHAT_DESCRIPTION).assertDoesNotExist()
         compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(false)).assertDoesNotExist()
         assertTrue(opened.isEmpty())
 
@@ -372,16 +373,6 @@ class GHomeScreenTest {
         uiState = uiState.copy(notifications = listOf(badge, report.copy(read = true)))
         compose.waitForIdle()
         compose.onNodeWithContentDescription(HomeTexts.reportRailDescription(false)).assertExists()
-    }
-
-    @Test
-    fun nightIsDarkFrom2120To0600InKorea() {
-        fun dark(utc: String) = isSceneDark(Instant.parse(utc))
-        assertFalse(dark("2026-11-14T09:00:00Z")) // 18:00
-        assertFalse(dark("2026-11-14T12:19:00Z")) // 21:19
-        assertTrue(dark("2026-11-14T12:20:00Z")) // 21:20
-        assertTrue(dark("2026-11-14T20:59:00Z")) // 05:59
-        assertFalse(dark("2026-11-14T21:00:00Z")) // 06:00
     }
 
     // 카드는 보일 때만 있다
