@@ -28,8 +28,9 @@ class GardenSpriteAssetTest {
         assertEquals(1, animation.u24(3) shr 8)
         val frames = chunks.filter { it.first == "ANMF" }.map { it.second }
         assertEquals(16, frames.size)
+        assertEquals(GardenMotion.REACT_MS, frames.sumOf { it.u24(12) }.toLong())
         frames.forEachIndexed { index, frame ->
-            assertEquals("frame $index duration", 130, frame.u24(12))
+            assertEquals("frame $index duration", 65, frame.u24(12))
             val x = frame.u24(0) * 2
             val y = frame.u24(3) * 2
             val width = frame.u24(6) + 1

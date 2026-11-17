@@ -98,7 +98,9 @@ internal class GardenMotion(
         const val JUMP_HEIGHT = 24f
         const val JUMP_UP_MS = 180
         const val JUMP_DOWN_MS = 240
-        const val REACT_MS = 2_000L
+
+        // 충성 그림 16프레임을 프레임당 65ms로 한 번 재생한다.
+        const val REACT_MS = 1_040L
         private const val SECONDS_WRAP_MS = 3_000_000L
 
         fun wrap(
