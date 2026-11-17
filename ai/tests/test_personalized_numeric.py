@@ -46,6 +46,29 @@ def test_accept_consistent_generated_prose(text, summary, result):
 
 
 
+@pytest.mark.parametrize("text", [
+    "운동선수의 단백질 권장량은 체중 1kg당 1.2~2.0g이에요.",
+    "운동선수의 단백질 권장량은 체중 1kg당 1.2-2.0g이에요.",
+    "단백질은 체중 1kg당 1.6g이 기준이에요.",
+    "단백질은 하루 1.2g/kg이 기준이에요.",
+    "단백질은 끼니마다 20g씩 나눠 드세요.",
+])
+def test_per_unit_reference_is_not_an_account_value(text):
+    # S15P31E101-769: a reference rate beside "단백질" is not today's recorded protein.
+    validate_meaning(text, dict(proteinG=48.9), set())
+
+
+@pytest.mark.parametrize("text", [
+    "오늘 단백질은 50g이고, 기준은 체중 1kg당 1.2~2.0g이에요.",
+    # A slash that lists nutrients is not a denominator; swapped values are still rejected.
+    "오늘 탄수화물 48.9g/단백질 200g/지방 50g을 드셨어요.",
+    "하루당 섭취한 단백질은 50g이에요.",
+])
+def test_account_value_beside_reference_is_still_checked(text):
+    with pytest.raises(ValueError, match="account field value mismatch"):
+        validate_meaning(text, dict(proteinG=48.9, carbG=200, fatG=50), set())
+
+
 def test_count_word_inside_a_word_is_not_an_amount():
     validate_meaning("오늘 식사 기록이 없어서 섭취한 칼로리를 알 수 없어요.", dict(targetKcal=2000, mealCount=0), set())
 
