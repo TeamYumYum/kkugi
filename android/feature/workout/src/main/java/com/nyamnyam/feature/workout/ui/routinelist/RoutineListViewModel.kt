@@ -6,6 +6,7 @@ import com.nyamnyam.core.network.ApiException
 import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.WorkoutScheduleRepository
+import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.model.WeeklyGoal
 import com.nyamnyam.feature.workout.data.model.scheduleToday
 import com.nyamnyam.feature.workout.ui.routineeditor.DATES_WEEKS
@@ -40,6 +41,7 @@ class RoutineListViewModel
         private val routineRepository: RoutineRepository,
         private val weeklyRepository: WeeklyWorkoutRepository,
         private val scheduleRepository: WorkoutScheduleRepository,
+        private val sessionRepository: WorkoutSessionRepository,
         private val clock: Clock,
     ) : ViewModel() {
         @Inject
@@ -47,7 +49,8 @@ class RoutineListViewModel
             routineRepository: RoutineRepository,
             weeklyRepository: WeeklyWorkoutRepository,
             scheduleRepository: WorkoutScheduleRepository,
-        ) : this(routineRepository, weeklyRepository, scheduleRepository, Clock.systemUTC())
+            sessionRepository: WorkoutSessionRepository,
+        ) : this(routineRepository, weeklyRepository, scheduleRepository, sessionRepository, Clock.systemUTC())
 
         private val _uiState = MutableStateFlow(RoutineListUiState())
         val uiState: StateFlow<RoutineListUiState> = _uiState.asStateFlow()
@@ -361,7 +364,24 @@ class RoutineListViewModel
                     _uiState.update { it.copy(isLoading = false, notice = RoutineListNotice.REFRESH_FAILED) }
                 }
                 loadUpcoming()
+                loadActiveSession()
             }
+        }
+
+        /**
+         * 이 폰에 진행 중인 운동이 있는지 읽는다(S15P31E101-762). 있으면 시작을 막는다. 진행 중 세션은 이 폰에 하나뿐이라 새로 시작하면
+         * 운동 화면이 기존 세션과 부딪힌다. 읽지 못하면 막지 않는다. 운동 화면이 시작할 때 다시 확인한다.
+         */
+        private suspend fun loadActiveSession() {
+            val active =
+                try {
+                    sessionRepository.getActiveSession() != null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
+            _uiState.update { it.copy(hasActiveSession = active) }
         }
 
         /** 루틴마다 아직 하지 않은 일정(W18 "다음 일정"). 일정 사본만 읽고, 읽지 못하면 줄을 비워 둔다 */

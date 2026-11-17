@@ -47,6 +47,7 @@ class GRoutineListScreenTest {
             onMenuDismissed = { events += "dismiss" },
             onOpenDates = { events += "dates:$it" },
             onDeleteRequested = { events += "delete:$it" },
+            onStartRoutine = { events += "start:$it" },
         )
 
     @Test
@@ -61,24 +62,44 @@ class GRoutineListScreenTest {
         composeRule.onNodeWithText("루틴을 눌러 고쳐요").assertDoesNotExist()
     }
 
-    /** 카드에 시작 단추가 없고 카드를 누르면 메뉴가 열린다 */
+    /** 카드를 누르면 메뉴가 열린다. 재생 버튼은 따로 눌린다(S15P31E101-762) */
     @Test
     fun cardOpensMenu() {
         show()
 
-        composeRule.onNodeWithContentDescription("푸시 데이 시작").assertDoesNotExist()
         composeRule.onNodeWithText("푸시 데이").performClick()
 
         assertEquals(listOf("menu:1"), events)
     }
 
-    /** 메뉴에는 시작이 없다. 루틴으로 시작하는 곳은 운동 탭 "오늘" 카드 하나다(S15P31E101-670) */
+    // T1(S15P31E101-762). 카드의 재생 버튼은 메뉴를 열지 않고 그 루틴으로 바로 시작한다
     @Test
-    fun menuSheetHasNoStart() {
-        show(menuRoutineId = 1)
+    fun cardPlayStartsRoutine() {
+        show()
 
-        composeRule.onNodeWithText("시작하기").assertDoesNotExist()
-        composeRule.onNodeWithText("날짜에 넣기").assertIsEnabled()
+        composeRule.onNodeWithContentDescription("푸시 데이 루틴으로 지금 운동 시작").performClick()
+
+        assertEquals(listOf("start:1"), events)
+    }
+
+    // T2(S15P31E101-762). 메뉴 맨 위의 "지금 운동 시작"으로 그 루틴을 시작한다. 연결이 없어도 막지 않는다
+    @Test
+    fun menuSheetStartsRoutine() {
+        show(menuRoutineId = 1, isOnline = false)
+
+        composeRule.onNodeWithText("지금 운동 시작").assertIsEnabled().performClick()
+
+        assertEquals(listOf("start:1"), events)
+    }
+
+    // T3(S15P31E101-762). 진행 중인 운동이 있으면 재생 버튼을 숨기고 메뉴의 시작을 막아 이유를 알린다
+    @Test
+    fun activeSessionBlocksStart() {
+        show(menuRoutineId = 1, hasActiveSession = true)
+
+        composeRule.onNodeWithContentDescription("푸시 데이 루틴으로 지금 운동 시작").assertDoesNotExist()
+        composeRule.onNodeWithText("진행 중인 운동이 있어요").assertIsNotEnabled()
+        composeRule.onNodeWithText("하던 운동을 끝내면 시작할 수 있어요").assertExists()
     }
 
     /** 연결이 없으면 메뉴의 날짜에 넣기·고치기·삭제를 모두 막는다 */
@@ -109,6 +130,7 @@ class GRoutineListScreenTest {
         menuRoutineId: Long? = null,
         isOnline: Boolean = true,
         toastState: GToastState? = null,
+        hasActiveSession: Boolean = false,
     ) {
         composeRule.setContent {
             GTheme {
@@ -120,6 +142,7 @@ class GRoutineListScreenTest {
                             today = TODAY,
                             upcoming = mapOf(1L to listOf(TODAY)),
                             menuRoutineId = menuRoutineId,
+                            hasActiveSession = hasActiveSession,
                         ),
                     actions = actions,
                     modifier = Modifier.testTag(SCREEN_TAG),

@@ -37,6 +37,8 @@ data class RoutineListUiState(
     val isDeleting: Boolean = false,
     val dates: RoutineDatesState? = null,
     val scheduledDates: List<LocalDate>? = null,
+    /** 이 폰에 진행 중인 운동이 있는지. 있으면 내 루틴에서 새 운동을 시작하지 못하게 막는다(S15P31E101-762) */
+    val hasActiveSession: Boolean = false,
 )
 
 /**

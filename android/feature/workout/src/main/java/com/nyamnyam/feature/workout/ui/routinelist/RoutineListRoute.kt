@@ -25,6 +25,7 @@ import com.nyamnyam.feature.workout.ui.routinerecommend.recommendImportedMessage
  *
  * @param consumeRoutineGone 편집 화면이 "없는 루틴"으로 돌아왔는지 한 번 소비한다. :app이 SavedStateHandle로 연결한다
  * @param consumeRecommendResult 추천 화면이 남긴 결과를 한 번 소비한다(S15P31E101-490)
+ * @param onStartRoutine 카드의 재생 버튼과 메뉴의 "지금 운동 시작". 그 루틴으로 일정 없이 바로 운동을 시작한다(S15P31E101-762)
  * @param consumeRoutineCreated 편집 화면이 새 루틴을 저장하고 돌아왔는지 한 번 소비한다. 목표가 없으면 선택 시트를 연다(S15P31E101-358)
  */
 @Composable
@@ -33,6 +34,7 @@ fun RoutineListRoute(
     onOpenRoutine: (Long) -> Unit,
     onCreateRoutine: () -> Unit,
     modifier: Modifier = Modifier,
+    onStartRoutine: (Long) -> Unit = {},
     consumeRoutineGone: () -> Boolean = { false },
     consumeRoutineCreated: () -> Boolean = { false },
     onOpenRecommend: (Int) -> Unit = {},
@@ -97,6 +99,10 @@ fun RoutineListRoute(
                     onRefresh = viewModel::onRefresh,
                     onOpenRoutine = onOpenRoutine,
                     onCreateRoutine = onCreateRoutine,
+                    onStartRoutine = { id ->
+                        viewModel.onMenuDismissed()
+                        onStartRoutine(id)
+                    },
                     onOpenRecommend = viewModel::onOpenRecommend,
                     onGoalSelected = viewModel::onGoalSelected,
                     onGoalSave = viewModel::onGoalSave,

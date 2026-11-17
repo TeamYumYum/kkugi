@@ -24,6 +24,10 @@
 
     <!-- W19 루틴 메뉴 -->
     <string name="w_routine_menu_summary">%1$s · 다음 일정 %2$s</string>
+    <string name="w_routine_start">지금 운동 시작</string>
+    <string name="w_routine_start_description">%1$s 루틴으로 지금 운동 시작</string>
+    <string name="w_routine_start_blocked">진행 중인 운동이 있어요</string>
+    <string name="w_routine_start_blocked_hint">하던 운동을 끝내면 시작할 수 있어요</string>
     <string name="w_routine_menu_dates">날짜에 넣기</string>
     <string name="w_routine_menu_edit">고치기</string>
     <string name="w_routine_menu_delete">루틴 삭제</string>
