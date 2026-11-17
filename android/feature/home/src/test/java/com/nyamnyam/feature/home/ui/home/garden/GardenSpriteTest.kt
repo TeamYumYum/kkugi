@@ -1,7 +1,6 @@
 package com.nyamnyam.feature.home.ui.home.garden
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GardenSpriteTest {
@@ -12,12 +11,11 @@ class GardenSpriteTest {
     }
 
     @Test
-    fun saluteHeadWidthMatchesWalkingHeadAndFeetStayOnWalkingBaseline() {
+    fun saluteBodyHeightMatchesWalkingBodyAndFeetStayOnWalkingBaseline() {
         val salute = GardenSprite.Salute
-        // 원본 첫 프레임의 머리 폭과 발 아랫줄을 비교한다.
-        assertEquals(150f, 169f * salute.widthRatio, .001f)
+        // 알파 128 이상인 첫 프레임 몸 높이와 알파 > 0인 발 아랫줄을 비교한다.
+        assertEquals(238f, 244f * salute.heightRatio, 2f)
         val saluteFeet = 135f + (268f - 135f) * salute.heightRatio + 270f * salute.offsetYRatio
         assertEquals(266f, saluteFeet, .001f)
-        assertTrue(salute.heightRatio < 1f)
     }
 }

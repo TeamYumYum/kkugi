@@ -21,6 +21,9 @@ import com.nyamnyam.feature.home.ui.home.garden.GardenSprite
 import com.nyamnyam.feature.home.ui.home.garden.LocalGardenSpriteDecoder
 import com.nyamnyam.feature.home.ui.home.garden.LocalGardenWalkSupported
 import com.nyamnyam.feature.home.ui.home.garden.rememberGardenMotion
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -207,10 +210,27 @@ class HomeWalkingSceneTest {
         compose.onNodeWithContentDescription(HomeTexts.WALKING_KKUGI).performTouchInput { longClick() }
         compose.waitUntil(5_000) { sprites.getValue(GardenSprite.Salute).playing }
         assertFalse(sprites.getValue(GardenSprite.Walk).playing)
-        compose.mainClock.advanceTimeBy(2_500)
+        compose.mainClock.advanceTimeBy(GardenMotion.REACT_MS)
         compose.waitUntil(5_000) { sprites.getValue(GardenSprite.Walk).playing }
         assertFalse(sprites.getValue(GardenSprite.Salute).playing)
     }
+
+    @Test
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun saluteReturnsToWalkingAfterOneAnimation() =
+        runTest {
+            assertEquals(16L * 65, GardenMotion.REACT_MS)
+            val motion = GardenMotion { .5f }
+            motion.react(this)
+            runCurrent()
+            assertTrue(motion.reacting.value)
+            advanceTimeBy(GardenMotion.REACT_MS - 1)
+            runCurrent()
+            assertTrue(motion.reacting.value)
+            advanceTimeBy(1)
+            runCurrent()
+            assertFalse(motion.reacting.value)
+        }
 
     @Test
     fun jumpDeceleratesUpAcceleratesDownAndClearsJumpingAtLanding() {

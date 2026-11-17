@@ -11,7 +11,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.nyamnyam.feature.home.R
 
 /**
- * 꾸기 움직임 그림. 걷기 그림의 머리 폭과 발 기준선에 맞춘다.
+ * 꾸기 움직임 그림. 걷기 그림의 몸 전체 높이와 발 기준선에 맞춘다.
  *
  * @param widthRatio 걷기 그림(247x270) 대비 그리기 폭
  * @param heightRatio 걷기 그림 대비 그리기 높이
@@ -28,9 +28,10 @@ internal enum class GardenSprite(
     Walk(R.raw.kkugi_garden_walk_loop, 1f, true),
     Idle(R.raw.kkugi_garden_idle, 1f, true),
 
-    // 첫 프레임 머리 폭(알파 128 이상): 걷기 150px, 충성 169px.
-    // 발 아랫줄(알파 영역의 끝): 걷기 y=266, 충성 y=268. 중심 배치 뒤 차이를 보정한다.
-    Salute(R.raw.kkugi_garden_salute, 150f / 169f, false, 150f / 169f, (266f - 135f - (268f - 135f) * (150f / 169f)) / 270f),
+    // 알파 128 이상 몸 높이: 걷기 28프레임 234~244px(중앙값 238), 충성 16프레임 243~245px(중앙값 244).
+    // 1배이면 첫 프레임 높이가 6px 차이 나므로 238/244배로 맞춘다(허용 오차 2px).
+    // 첫 프레임 발 아랫줄(알파 > 0): 걷기 y=266, 충성 y=268. 캔버스 중심 y=135에서 배율을 적용한다.
+    Salute(R.raw.kkugi_garden_salute, 238f / 244f, false, 238f / 244f, (266f - 135f - (268f - 135f) * (238f / 244f)) / 270f),
 }
 
 /** 테스트에서는 해독 실패를 주입한다. 실제 해독은 IO 스레드에서만 실행한다. */
