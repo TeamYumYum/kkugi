@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,7 +50,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nyamnyam.designsystem.component.KkugiSkeleton
@@ -63,7 +61,6 @@ import com.nyamnyam.designsystem.g.GCharacter
 import com.nyamnyam.designsystem.g.GFootBar
 import com.nyamnyam.designsystem.g.GIcon
 import com.nyamnyam.designsystem.g.GProgressBar
-import com.nyamnyam.designsystem.g.GSegmented
 import com.nyamnyam.designsystem.g.GSwipeRow
 import com.nyamnyam.designsystem.g.GText
 import com.nyamnyam.designsystem.g.GTheme
@@ -104,7 +101,6 @@ import java.util.Locale
 class WorkoutSessionActions(
     val onBack: () -> Unit = {},
     val onInputChanged: (InputField, String) -> Unit = { _, _ -> },
-    val onWeightStep: (BigDecimal) -> Unit = {},
     val onCompleteSet: (SessionPosition) -> Unit = {},
     val onSetSelected: (SessionPosition) -> Unit = {},
     val onUncomplete: (SessionPosition) -> Unit = {},
@@ -676,10 +672,8 @@ private fun CurrentSetCard(
         SetWheels(
             exercise = exercise,
             input = uiState.input,
-            weightStep = uiState.weightStep,
             error = uiState::error,
             onInput = actions.onInputChanged,
-            onWeightStep = actions.onWeightStep,
             onOpenKeypad = { openKeypad(KeypadTarget(edit = false, field = it)) },
         )
         if (exercise.recordType == RecordType.DURATION) {
@@ -696,20 +690,16 @@ private fun CurrentSetCard(
 }
 
 /**
- * 기록 방식에 맞는 휠 묶음(높이 104, 가운데 맞춤), 범위 밖 안내, 무게면 오른쪽 아래 칸 폭 단추(`.r2ft`).
+ * 기록 방식에 맞는 휠 묶음(높이 104, 가운데 맞춤)과 범위 밖 안내. 무게 휠은 1kg 칸이다.
  * 지금 세트 카드(W5′-1)와 고치기 창(W5′-2)이 같이 쓴다. 휠 가운데 숫자를 누르면 [onOpenKeypad]로 키패드를 연다.
- * [stepOffset]은 칸 폭 단추를 오른쪽으로 미는 거리다. 카드는 안쪽 여백만큼 밀고, 시트는 다른 단추와 오른쪽 끝을 맞추려고 밀지 않는다
  */
 @Composable
 internal fun SetWheels(
     exercise: SessionExercise,
     input: SetInput,
-    weightStep: BigDecimal,
     error: (InputField) -> Boolean,
     onInput: (InputField, String) -> Unit,
-    onWeightStep: (BigDecimal) -> Unit,
     onOpenKeypad: (InputField) -> Unit,
-    stepOffset: Dp = CARD_STEP_OFFSET,
 ) {
     val fields = exercise.recordType.fields()
     Row(
@@ -722,27 +712,11 @@ internal fun SetWheels(
             if (index > 0) {
                 GText("×", Modifier.padding(horizontal = 4.dp), style = GTheme.typography.body, color = GTheme.colors.muted)
             }
-            FieldWheel(exercise, field, input.text(field), weightStep, { onInput(field, it) }) { onOpenKeypad(field) }
+            FieldWheel(exercise, field, input.text(field), { onInput(field, it) }) { onOpenKeypad(field) }
         }
     }
     fields.filter(error).forEach { field ->
         GText(stringResource(field.errorText()), style = GTheme.typography.small, color = GTheme.colors.danger)
-    }
-    if (InputField.WEIGHT in fields) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 34.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            GText(stringResource(R.string.session_weight_step_label), style = GTheme.typography.small, color = GTheme.colors.muted)
-            GSegmented(
-                options = WEIGHT_STEPS,
-                selected = WEIGHT_STEPS.firstOrNull { it.compareTo(weightStep) == 0 } ?: DEFAULT_WEIGHT_STEP,
-                onSelect = onWeightStep,
-                label = { weightStepText(it) },
-                modifier = Modifier.offset(x = stepOffset),
-            )
-        }
     }
 }
 
@@ -752,8 +726,6 @@ internal fun SetInput.text(field: InputField): String =
         InputField.REPS -> reps
         InputField.DURATION -> durationSeconds
     }
-
-private fun weightStepText(step: BigDecimal): String = "${step.toWeightText()}kg"
 
 /** 머리줄 오른쪽: "지난번 80kg × 8회"와 차이 "+2.5kg". 조회 전이나 실패면 비운다(D30) */
 @Composable
@@ -827,11 +799,10 @@ private fun FieldWheel(
     exercise: SessionExercise,
     field: InputField,
     text: String,
-    weightStep: BigDecimal,
     onChange: (String) -> Unit,
     onOpenKeypad: () -> Unit,
 ) {
-    val values = remember(field, weightStep, text) { wheelValues(field, weightStep, text) }
+    val values = remember(field, text) { wheelValues(field, text) }
     val index = remember(values, text) { nearestIndex(values, text) }
     val clock = stringResource(R.string.session_duration_clock)
     val labels =
@@ -884,17 +855,16 @@ private fun FieldWheel(
 }
 
 /**
- * 휠의 값 목록. 무게는 0부터 1,000kg까지 [weightStep] 칸, 횟수는 1회 칸, 시간은 5초 칸이다(D27·D28).
+ * 휠의 값 목록. 무게는 0부터 1,000kg까지 1kg 칸, 횟수는 1회 칸, 시간은 5초 칸이다(D27·D28).
  * 지금 값이 칸에 맞지 않아도(직접 입력, 지난 기록) 범위 안이면 목록에 넣어 그대로 보인다
  */
 internal fun wheelValues(
     field: InputField,
-    weightStep: BigDecimal,
     current: String,
 ): List<String> =
     when (field) {
         InputField.WEIGHT -> {
-            val grid = generateSequence(BigDecimal.ZERO) { it + weightStep }.takeWhile { it <= WEIGHT_MAX }.toList()
+            val grid = generateSequence(BigDecimal.ZERO) { it + WEIGHT_STEP }.takeWhile { it <= WEIGHT_MAX }.toList()
             val now = current.toBigDecimalOrNull()?.takeIf { validWeight(current, required = true) }
             val all = if (now == null || grid.any { it.compareTo(now) == 0 }) grid else (grid + now).sorted()
             all.map { it.toWeightText() }
@@ -1122,9 +1092,6 @@ private const val WHEEL_FONT_SIZE = 28f
 
 /** 휠 창 높이. `.r2 .inbox`의 104다. 위아래 이웃 값은 반쯤 잘리고 흐려진다(W5′-1 그림) */
 private val WHEEL_VIEWPORT = 104.dp
-
-/** 카드 안 칸 폭 단추를 오른쪽 여백 쪽으로 미는 거리(`.r2ft`) */
-private val CARD_STEP_OFFSET = 8.dp
 
 /** 휠 한 줄 높이(46). 가운데 줄을 눌렀는지 가릴 때 쓴다 */
 private val WHEEL_ITEM_HEIGHT = 46.dp

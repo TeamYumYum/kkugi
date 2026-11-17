@@ -82,7 +82,6 @@
     <string name="session_weight_prefix_additional">"추가 "</string>
     <string name="session_weight_prefix_assistance">"보조 "</string>
     <string name="session_label_weight">무게</string>
-    <string name="session_weight_step_label">무게 단위</string>
     <string name="session_label_weight_additional">추가 중량</string>
     <string name="session_label_weight_assistance">보조 중량</string>
     <string name="session_label_reps">횟수</string>

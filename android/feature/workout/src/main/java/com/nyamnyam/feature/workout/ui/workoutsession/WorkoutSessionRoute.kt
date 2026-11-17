@@ -143,7 +143,6 @@ fun WorkoutSessionRoute(
             WorkoutSessionActions(
                 onBack = onBack,
                 onInputChanged = viewModel::onInputChanged,
-                onWeightStep = viewModel::onWeightStep,
                 onCompleteSet = viewModel::onCompleteSet,
                 onSetSelected = viewModel::onSetSelected,
                 onUncomplete = viewModel::onUncomplete,

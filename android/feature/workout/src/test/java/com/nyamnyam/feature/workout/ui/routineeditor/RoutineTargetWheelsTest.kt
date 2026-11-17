@@ -13,11 +13,11 @@ class RoutineTargetWheelsTest {
 
         assertEquals(BigDecimal.ZERO, values.first())
         assertEquals(0, BigDecimal(1000).compareTo(values.last()))
-        assertEquals(401, values.size)
-        assertEquals(0, BigDecimal("2.5").compareTo(values[1]))
+        assertEquals(1001, values.size)
+        assertEquals(0, BigDecimal.ONE.compareTo(values[1]))
 
         // 간격 밖의 유효값은 끼워 넣고, 상한을 넘는 값은 제외한다
-        assertEquals(listOf(BigDecimal("61")), weightWheelValues("61") - values.toSet())
+        assertEquals(listOf(BigDecimal("61.5")), weightWheelValues("61.5") - values.toSet())
         assertEquals(values, weightWheelValues("1000"))
         assertEquals(values, weightWheelValues("1000.01"))
 
