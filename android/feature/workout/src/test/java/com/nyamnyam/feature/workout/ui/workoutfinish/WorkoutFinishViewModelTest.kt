@@ -453,7 +453,12 @@ class WorkoutFinishViewModelTest {
             val checkedAt = Instant.parse("2026-10-27T09:12:00Z")
             val repository =
                 DefaultWeeklyWorkoutRepository(FakeWeeklyCoachingService(), growth, Clock.fixed(checkedAt, ZoneOffset.UTC)) { 1L }
-            RoutineListViewModel(FakeRoutineRepository(), repository, FakeWorkoutScheduleRepository()).onResume()
+            RoutineListViewModel(
+                FakeRoutineRepository(),
+                repository,
+                FakeWorkoutScheduleRepository(),
+                FakeWorkoutSessionRepository(),
+            ).onResume()
             advanceUntilIdle()
 
             sessions.observed.value = mapOf(ID to finished(WorkoutSessionState.PENDING_UPLOAD))

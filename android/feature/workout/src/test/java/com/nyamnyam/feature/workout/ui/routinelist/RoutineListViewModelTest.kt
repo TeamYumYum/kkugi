@@ -7,11 +7,16 @@ import com.nyamnyam.feature.workout.data.FakeWeeklyCoachingService
 import com.nyamnyam.feature.workout.data.FakeWeeklyGrowthService
 import com.nyamnyam.feature.workout.data.FakeWeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.FakeWorkoutScheduleRepository
+import com.nyamnyam.feature.workout.data.FakeWorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.RoutineRepository
 import com.nyamnyam.feature.workout.data.WeeklyWorkoutRepository
 import com.nyamnyam.feature.workout.data.WorkoutScheduleRepository
+import com.nyamnyam.feature.workout.data.WorkoutSessionRepository
 import com.nyamnyam.feature.workout.data.model.Routine
+import com.nyamnyam.feature.workout.data.model.SessionSource
 import com.nyamnyam.feature.workout.data.model.WorkoutSchedule
+import com.nyamnyam.feature.workout.data.model.WorkoutSession
+import com.nyamnyam.feature.workout.data.model.WorkoutSessionState
 import com.nyamnyam.feature.workout.ui.routinerecommend.RoutineRecommendResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -505,7 +510,37 @@ class RoutineListViewModelTest {
         routines: RoutineRepository,
         weekly: WeeklyWorkoutRepository,
         schedules: WorkoutScheduleRepository = FakeWorkoutScheduleRepository(),
-    ) = RoutineListViewModel(routines, weekly, schedules, clock)
+        sessions: WorkoutSessionRepository = FakeWorkoutSessionRepository(),
+    ) = RoutineListViewModel(routines, weekly, schedules, sessions, clock)
+
+    // T4(S15P31E101-762). 이 폰에 진행 중인 운동이 있으면 시작을 막도록 알리고, 없으면 막지 않는다
+    @Test
+    fun activeSessionIsReported() =
+        runTest {
+            val sessions = FakeWorkoutSessionRepository()
+            val viewModel =
+                listViewModel(
+                    FakeRoutineRepository(routines = mutableListOf(routine(3))),
+                    FakeWeeklyWorkoutRepository(),
+                    sessions = sessions,
+                )
+            advanceUntilIdle()
+            assertEquals(false, viewModel.uiState.value.hasActiveSession)
+
+            sessions.active =
+                WorkoutSession(
+                    clientId = "p",
+                    startedAt = Instant.parse("2026-10-27T01:00:00Z"),
+                    source = SessionSource(3, "상체 A", null, null),
+                    startExercises = emptyList(),
+                    performedExercises = emptyList(),
+                    state = WorkoutSessionState.IN_PROGRESS,
+                    endedAt = null,
+                )
+            viewModel.onResume()
+            advanceUntilIdle()
+            assertEquals(true, viewModel.uiState.value.hasActiveSession)
+        }
 
     /** W18. 루틴마다 아직 하지 않은 일정의 첫 날을 다음 일정으로 둔다. 지난 일정과 서버 완료 일정은 빼고 날짜순으로 모은다 */
     @Test

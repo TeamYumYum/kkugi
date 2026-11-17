@@ -24,12 +24,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -64,6 +67,8 @@ class RoutineListActions(
     val onRefresh: () -> Unit = {},
     val onOpenRoutine: (Long) -> Unit = {},
     val onCreateRoutine: () -> Unit = {},
+    /** 카드의 재생 버튼과 메뉴의 "지금 운동 시작". 그 루틴으로 바로 운동을 시작한다(S15P31E101-762) */
+    val onStartRoutine: (Long) -> Unit = {},
     val onOpenRecommend: () -> Unit = {},
     val onGoalSelected: (Int) -> Unit = {},
     val onGoalSave: () -> Unit = {},
@@ -83,7 +88,9 @@ class RoutineListActions(
 
 /**
  * W18 내 루틴. 저장한 루틴 수와 루틴 카드(이름, "5종목 · 17세트", 다음 일정). 오른쪽 위의 번개는 꾸기에게 추천받기, +는 새 루틴 만들기다.
- * 카드를 누르면 메뉴(W19)가 열리고, 날짜에 넣기·고치기·삭제가 그 안에 있다. 운동 시작은 운동 탭과 일정에서만 한다(S15P31E101-670).
+ * 카드를 누르면 메뉴(W19)가 열리고, 맨 위의 "지금 운동 시작"과 날짜에 넣기·고치기·삭제가 그 안에 있다.
+ * 카드 오른쪽의 재생 버튼으로도 바로 시작한다. 추천으로 가져온 루틴을 운동 탭에 돌아가지 않고 시작하게 한다(S15P31E101-762, 670의 "운동 탭에서만"을 바꿈).
+ * 이 폰에 진행 중인 운동이 있으면 재생 버튼을 숨기고 메뉴의 시작을 막는다.
  * 날짜 고르기는 W22c, 삭제 확인은 W20이다. 목록은 폰 사본이라 오프라인에서도 보이고(D07), 아래로 당겨 서버에서 새로 받는다(D32).
  * 연결이 없으면 메뉴의 동작을 모두 막는다.
  *
@@ -137,6 +144,7 @@ fun GRoutineListScreen(
                                     routine = routine,
                                     next = uiState.upcoming[routine.id]?.firstOrNull(),
                                     today = uiState.today,
+                                    canStart = !uiState.hasActiveSession,
                                     actions = actions,
                                 )
                             }
@@ -160,6 +168,7 @@ fun GRoutineListScreen(
             next = uiState.upcoming[menuRoutine.id]?.firstOrNull(),
             today = uiState.today,
             isOnline = isOnline,
+            canStart = !uiState.hasActiveSession,
             actions = actions,
         )
     }
@@ -246,6 +255,7 @@ private fun RoutineCard(
     routine: Routine,
     next: LocalDate?,
     today: LocalDate?,
+    canStart: Boolean,
     actions: RoutineListActions,
 ) {
     val colors = GTheme.colors
@@ -270,6 +280,26 @@ private fun RoutineCard(
                     color = if (isToday) colors.primaryInk else colors.muted,
                 )
             }
+            // 재생 버튼만 따로 눌러 바로 시작한다. 진행 중인 운동이 있으면 숨긴다(S15P31E101-762)
+            if (canStart) {
+                val startLabel = stringResource(R.string.w_routine_start_description, routine.name)
+                // 동그라미는 36dp로 보이고, 누르는 영역은 접근성 기준 48dp다
+                Box(
+                    Modifier
+                        .size(START_TOUCH_SIZE)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClickLabel = startLabel) { actions.onStartRoutine(routine.id) }
+                        .semantics { contentDescription = startLabel },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier.size(START_BUTTON_SIZE).background(colors.primary, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        GIcon("play", null, tint = colors.surface, size = 16.dp)
+                    }
+                }
+            }
             // 카드 전체가 메뉴를 연다. ⋯는 따로 누르는 곳이 아니라 "누르면 더 있다"는 표시다
             Box(Modifier.size(30.dp).background(colors.neutral, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(
@@ -289,7 +319,7 @@ private fun summaryText(routine: Routine): String =
 
 /**
  * W19 루틴 메뉴. 제목(17px 700)과 "4종목 · 14세트 · 다음 일정 10월 30일(금)".
- * 회색 카드 안에 날짜에 넣기·고치기, 떨어뜨린 빨간 "루틴 삭제"를 둔다. 시작은 운동 탭에서 한다(S15P31E101-670).
+ * 맨 위에 "지금 운동 시작"(S15P31E101-762), 회색 카드 안에 날짜에 넣기·고치기, 떨어뜨린 빨간 "루틴 삭제"를 둔다.
  * 연결이 없으면 모두 흐리게 "연결되면 쓸 수 있어요"를 붙인다(REQ-WORKOUT-02)
  */
 @Composable
@@ -298,6 +328,7 @@ private fun RoutineMenuSheet(
     next: LocalDate?,
     today: LocalDate?,
     isOnline: Boolean,
+    canStart: Boolean,
     actions: RoutineListActions,
 ) {
     val colors = GTheme.colors
@@ -312,6 +343,32 @@ private fun RoutineMenuSheet(
                 },
                 style = t4Style(),
                 color = colors.muted,
+            )
+        }
+        // 맨 위의 바로 시작. 운동 기록은 연결 없이도 되므로 오프라인에서도 막지 않는다(ADR-0014).
+        // 이 폰에 진행 중인 운동이 있으면 막고 이유를 알린다(S15P31E101-762)
+        if (canStart) {
+            GButton(
+                stringResource(R.string.w_routine_start),
+                onClick = { actions.onStartRoutine(routine.id) },
+                modifier = Modifier.fillMaxWidth(),
+                tone = GButtonTone.Primary,
+                leadingIcon = { GIcon("play", null, tint = colors.surface, size = 14.dp) },
+            )
+        } else {
+            GButton(
+                stringResource(R.string.w_routine_start_blocked),
+                onClick = {},
+                modifier = Modifier.fillMaxWidth(),
+                enabled = false,
+                tone = GButtonTone.Primary,
+            )
+            GText(
+                stringResource(R.string.w_routine_start_blocked_hint),
+                Modifier.fillMaxWidth(),
+                style = t4Style(),
+                color = colors.muted,
+                textAlign = TextAlign.Center,
             )
         }
         val offline = if (isOnline) null else stringResource(R.string.w_routine_menu_offline)
@@ -407,3 +464,9 @@ private fun Hint(text: String) {
         textAlign = TextAlign.Center,
     )
 }
+
+/** 카드의 재생 버튼 지름. 메뉴 표시(30)보다 크게 두어 먼저 눈에 띄게 한다 */
+private val START_BUTTON_SIZE = 36.dp
+
+/** 재생 버튼을 누르는 영역. 접근성 최소 터치 크기다 */
+private val START_TOUCH_SIZE = 48.dp

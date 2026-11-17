@@ -577,6 +577,8 @@ private fun NyamNavGraph(
                 onBack = { navController.popBackStackFrom(entry) },
                 onOpenRoutine = { id -> navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(id)) },
                 onCreateRoutine = { navController.navigateFrom(entry, RoutineEditorNavigation.routeFor(null)) },
+                // 내 루틴에서 바로 시작(S15P31E101-762). 운동 탭의 "시작"과 같은 경로로 일정 없이 그 루틴을 연다
+                onStartRoutine = { id -> navController.navigateFrom(entry, WorkoutSessionNavigation.routeForRoutine(id)) },
                 consumeRoutineGone = { entry.savedStateHandle.remove<Boolean>(RoutineListNavigation.GONE_KEY) == true },
                 consumeRoutineCreated = { entry.savedStateHandle.remove<Boolean>(RoutineListNavigation.CREATED_KEY) == true },
                 onOpenRecommend = { times -> navController.navigateFrom(entry, RoutineRecommendNavigation.routeFor(times)) },
