@@ -1,0 +1,24 @@
+{
+ "schema": "w11-config/1",
+ "version": 1,
+ "fixed_before_results": "2026-11-17, S15P31E101-745. D6 접근 0회 상태에서 커밋한다. 결과를 본 뒤 바꾸면 version을 올리고 changed_after_results를 true로 둔다.",
+ "changed_after_results": false,
+ "clusters": {
+  "path_hint": "plans/vision-data-evidence-plan/d6_clusters_20261030_v2.1.json",
+  "sha256": "2b6ca0c35658d4b702313e5314c31ca3b21d1a65dd88f2b9cc4180a3856beb8c",
+  "acceptance_sha256": "fa3124af91c343e6d20cc648007da0d3020f3594fcc6fb4f9a8f669f4f04295a",
+  "schema": "cluster-evidence/1",
+  "scope_prefix": "d6_sealed_final",
+  "photos": 989,
+  "clusters": 666
+ },
+ "top_k": 3,
+ "iou_min": "1/2",
+ "whole_photo_region": "largest_target",
+ "serving_deadline": "disabled",
+ "bootstrap": {"repeats": 10000, "stream": "food_scoring.resampling.draws", "interval": [0.025, 0.975]},
+ "min_clusters_per_group": 30,
+ "setting_size_buckets": [[1, 1, "1"], [2, 3, "2-3"], [4, 5, "4-5"], [6, null, "6+"]],
+ "area_buckets": [[0, 0.02, "<2%"], [0.02, 0.05, "2-5%"], [0.05, 0.15, "5-15%"], [0.15, null, ">=15%"]],
+ "small_dish": {"min_setting_size": 4, "max_area": 0.05}
+}

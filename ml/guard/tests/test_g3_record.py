@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import threading
 
 import pytest
@@ -61,6 +62,32 @@ def test_forged_or_mismatched(tmp_path):
     assert e.value.code == G3_INVALID
     assert ledger.d6_access_count() == 0
 
+
+
+def test_detector_slot_required(tmp_path):
+    """T1(745): 다중 음식 경로의 탐지기 모델이 기록에 없거나 SHA가 다르면 코드 6이고 D6 접근은 0이다."""
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    rules = _rules(tmp_path)
+    assert "detector" in g3_record.ARTIFACTS
+
+    path, files = _record(tmp_path)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    del doc["artifacts"]["detector"]
+    write_json(path, doc)
+    with pytest.raises(GuardError) as e:
+        g3_record.authorize_d6_eval(path, rules, ledger, "w11")
+    assert e.value.code == G3_INVALID
+    assert "detector" in str(e.value)
+
+    path, files = _record(tmp_path)
+    files["detector"].write_bytes(b"swapped detector")
+    with pytest.raises(GuardError) as e:
+        g3_record.authorize_d6_eval(path, rules, ledger, "w11")
+    assert e.value.code == G3_INVALID
+    assert "detector" in str(e.value)
+
+    assert ledger.d6_access_count() == 0
+    assert not g3_record.anchor_path(ledger).exists()
 
 def test_d6_once(tmp_path):
     """T26: 정상 기록으로 두 번 실행하면 첫 실행 뒤 접근 1, 두 번째는 코드 6이다.
