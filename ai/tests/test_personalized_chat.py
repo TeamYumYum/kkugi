@@ -83,7 +83,8 @@ def model(monkeypatch, draft, hits=(), stop="stop"):
 def test_v2_calculations_at_http_boundary(monkeypatch, question, calc, expected, code):
     calls = model(monkeypatch, dict(status="answered", text=f"실제 섭취량은 {expected or chr(48)}예요.", refs=[], calculation=calc))
     response = post("", payload(question, route()))
-    assert len(calls) == 1 and response.status_code == code
+    # An unsupported number gets one repair; the stub returns the same draft, so it still fails.
+    assert len(calls) == (1 if code == 200 else 2) and response.status_code == code
     if code == 200:
         answer, done = data(response)
         assert expected in answer["text"] and answer["citations"] == []
