@@ -24,6 +24,7 @@
 - CI 전용: 계약 검사가 있다. MR 파이프라인은 `backend/`·`contracts/` 변경에 `./gradlew build`를 돌린다(`.gitlab-ci.yml`).
   그 뒤 `contracts/openapi.json`을 다시 생성해 커밋된 파일과 글자까지 같은지 본다(S15P31E101-273).
   로컬에서는 `python scripts/contracts/generate_openapi.py`를 실행한 뒤 `git status`로 계약 파일이 바뀌지 않았는지 본다.
+  계약이 바뀌면 이 스크립트가 다시 만든 웹 생성 타입도 함께 커밋한다. 빠뜨리면 CI `verify-web`이 실패한다(S15P31E101-770).
 
 형식은 완료 검증 전에 `cd backend && ./gradlew spotlessApply`로 맞춘다.
 
