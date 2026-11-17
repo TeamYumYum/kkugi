@@ -199,7 +199,7 @@ export interface paths {
         put?: never;
         /**
          * 완료 운동 기록 업로드
-         * @description 폰이 끝난 운동 기록을 올린다. clientUuid로 멱등하다: 새 기록은 201, 같은 내용의 재전송은 200으로 같은 세션 ID를 돌려준다. newRecords는 이번 저장에서 세운 PR 목록이다. 기준선과 재전송은 빈 목록이다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지 목록이며, 받은 것이 없거나 재전송이면 빈 목록이다. 마일스톤 뱃지는 판정을 거쳐 나중에 정해지므로 담기지 않는다. 백그라운드 전송은 네트워크 오류·429·500·502·503·504만 자동 재시도하고 4xx는 재시도하지 않는다. 최초 저장 경합은 500으로 나가며 재전송하면 200으로 판정된다. 오류: INVALID_INPUT(400) 본문 구조·수치·시각·완료 세트·없는 종목, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_SESSION_CONTENT_CONFLICT(409) 같은 ID의 다른 내용, WORKOUT_SESSION_DELETED(409) 삭제된 ID, WORKOUT_SESSION_CLIENT_UUID_CONFLICT(409) 다른 회원의 ID, WORKOUT_SCHEDULE_ALREADY_COMPLETED(409) 이미 완료된 일정.
+         * @description 폰이 끝난 운동 기록을 올린다. clientUuid로 멱등하다: 새 기록은 201, 같은 내용의 재전송은 200으로 같은 세션 ID를 돌려준다. newRecords는 이번 저장에서 세운 PR 목록이다. 기준선과 재전송은 빈 목록이다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지와 누적 볼륨 뱃지 목록이며, 받은 것이 없거나 재전송이면 빈 목록이다. 마일스톤 뱃지는 판정을 거쳐 나중에 정해지므로 담기지 않는다. 백그라운드 전송은 네트워크 오류·429·500·502·503·504만 자동 재시도하고 4xx는 재시도하지 않는다. 최초 저장 경합은 500으로 나가며 재전송하면 200으로 판정된다. 오류: INVALID_INPUT(400) 본문 구조·수치·시각·완료 세트·없는 종목, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_SESSION_CONTENT_CONFLICT(409) 같은 ID의 다른 내용, WORKOUT_SESSION_DELETED(409) 삭제된 ID, WORKOUT_SESSION_CLIENT_UUID_CONFLICT(409) 다른 회원의 ID, WORKOUT_SCHEDULE_ALREADY_COMPLETED(409) 이미 완료된 일정.
          */
         post: operations["uploadWorkoutSession"];
         delete?: never;
@@ -395,7 +395,7 @@ export interface paths {
         put?: never;
         /**
          * 식사 저장(사진, 음식 목록, 직접 입력)
-         * @description 오늘 먹은 식사를 저장한다. 항목은 음식 목록의 음식(foodId와 grams)이나 목록에 없는 음식(foodName, 양과 영양 0)이고, 영양은 서버가 음식 목록으로 계산한다. 사진으로 기록하면 photoRecognitionId와 항목의 candidateRegionNo와 candidateRank를 함께 보낸다. 영역의 1순위를 2·3순위나 다른 음식으로 바꾸거나 빼거나 후보에 없는 음식을 더할 수 있고, 응답의 photo.corrected가 그 결과다(양만 바꾸면 false). 원본 인식 결과는 바뀌지 않는다. 새 clientUuid면 만들고 201이다. 같은 회원의 같은 clientUuid면 clientRevision으로 처리하고 200이다. 높은 순번은 오늘 식사를 그 내용으로 고치고, 같은 순번의 같은 내용과 늦게 온 낮은 순번은 현재 식사를 그대로 돌려준다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지 목록이고, 받은 것이 없거나 재전송이면 빈 목록이다. clientUuid는 만들 때의 사진 인식에 묶인다. 정의하지 않은 필드는 무시한다. 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 영역 번호나 순번이 1 미만, 둘 중 하나만 보냄, 이름이 공백 제거 뒤 1-50자가 아님, 없거나 제공하지 않는 foodId, foodId에 grams가 없거나 1-5000이 아님, 회원의 사진 인식이 아님, 사진 인식에 없는 (candidateRegionNo, candidateRank)나 한 영역에서 항목 둘, MEAL_PAST_DAY_LOCKED(409) 높은 순번으로 지난 날짜의 식사를 고침, MEAL_CLIENT_UUID_CONFLICT(409) 다른 회원이 쓴 clientUuid, MEAL_CLIENT_REVISION_CONFLICT(409) 같은 순번에 다른 내용, MEAL_PHOTO_RECOGNITION_CONFLICT(409) 다른 식사가 이미 쓴 사진 인식이거나 같은 clientUuid에 다른 사진 인식, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
+         * @description 오늘 먹은 식사를 저장한다. 항목은 음식 목록의 음식(foodId와 grams)이나 목록에 없는 음식(foodName, 양과 영양 0)이고, 영양은 서버가 음식 목록으로 계산한다. 사진으로 기록하면 photoRecognitionId와 항목의 candidateRegionNo와 candidateRank를 함께 보낸다. 영역의 1순위를 2·3순위나 다른 음식으로 바꾸거나 빼거나 후보에 없는 음식을 더할 수 있고, 응답의 photo.corrected가 그 결과다(양만 바꾸면 false). 원본 인식 결과는 바뀌지 않는다. 새 clientUuid면 만들고 201이다. 같은 회원의 같은 clientUuid면 clientRevision으로 처리하고 200이다. 높은 순번은 오늘 식사를 그 내용으로 고치고, 같은 순번의 같은 내용과 늦게 온 낮은 순번은 현재 식사를 그대로 돌려준다. newBadges는 이번 저장으로 새로 받은 첫 기록 뱃지와 누적 단백질 뱃지 목록이고, 받은 것이 없거나 재전송이면 빈 목록이다. clientUuid는 만들 때의 사진 인식에 묶인다. 정의하지 않은 필드는 무시한다. 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 영역 번호나 순번이 1 미만, 둘 중 하나만 보냄, 이름이 공백 제거 뒤 1-50자가 아님, 없거나 제공하지 않는 foodId, foodId에 grams가 없거나 1-5000이 아님, 회원의 사진 인식이 아님, 사진 인식에 없는 (candidateRegionNo, candidateRank)나 한 영역에서 항목 둘, MEAL_PAST_DAY_LOCKED(409) 높은 순번으로 지난 날짜의 식사를 고침, MEAL_CLIENT_UUID_CONFLICT(409) 다른 회원이 쓴 clientUuid, MEAL_CLIENT_REVISION_CONFLICT(409) 같은 순번에 다른 내용, MEAL_PHOTO_RECOGNITION_CONFLICT(409) 다른 식사가 이미 쓴 사진 인식이거나 같은 clientUuid에 다른 사진 인식, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
          */
         post: operations["saveMeal"];
         delete?: never;
@@ -1172,6 +1172,26 @@ export interface paths {
          * @description 조건에 맞는 검수 대상 쌍의 대기·승인·반려 건수와 수정률을 돌려준다. 대상은 목록과 같이 식사한 날짜가 오늘(한국 시간)보다 이전인 사진 식사이며 회원이 지운 식사도 넣는다. 수정률은 회원이 고친 쌍 수를 쌍 수로 나눈 값이고, 쌍이 없으면 null이다. 오류: INVALID_INPUT(400) 날짜 형식 오류, from이 to보다 늦음, FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정
          */
         get: operations["getCorrectionPairStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/correction-pairs/approved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 승인한 쌍 전체
+         * @description 관리자가 승인한 예측·수정 쌍 전체를 사진 인식 ID 오름차순으로 돌려준다. 학습 데이터셋을 만드는 입력이다(REQ-ADMIN-09). 반려한 쌍과 검수하지 않은 쌍은 넣지 않는다. 회원이 고치지 않은 쌍과 회원이 지운 식사의 쌍도 승인했으면 넣는다. 페이지로 나누지 않는다. 사진 주소는 10분 뒤 만료되므로 받은 즉시 사진을 내려받는다. 오류: FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정
+         */
+        get: operations["listApprovedCorrectionPairs"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3967,6 +3987,11 @@ export interface components {
              * @example 0.81
              */
             confidence: number;
+            /**
+             * @description 모델이 예측한 클래스 코드. 재학습 라벨을 모델 클래스에 잇는 데 쓴다
+             * @example 01011001
+             */
+            modelFoodCode: string;
         };
         CorrectionPairItemResponse: {
             /** @description 음식 이름 */
@@ -3976,6 +4001,8 @@ export interface components {
              * @description 음식 목록의 음식 ID. 목록에 없는 음식이면 null
              */
             foodId: number | null;
+            /** @description 회원이 만든 개인 음식인지. 학습 데이터셋은 개인 음식을 라벨로 쓰지 않는다 */
+            personalFood: boolean;
             /**
              * Format: int32
              * @description 양(그램). 목록에 없는 음식은 0
@@ -4110,6 +4137,60 @@ export interface components {
              * @example 0.25
              */
             correctionRate: number | null;
+        };
+        ApiResponseApprovedCorrectionPairListResponse: {
+            success?: boolean;
+            data?: components["schemas"]["ApprovedCorrectionPairListResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        ApprovedCorrectionPairListResponse: {
+            /** @description 승인한 쌍. 사진 인식 ID 오름차순이다. 승인한 쌍이 없으면 빈 배열이다 */
+            items: components["schemas"]["ApprovedCorrectionPairResponse"][];
+        };
+        ApprovedCorrectionPairResponse: {
+            /** @description 쌍. 목록의 항목과 같다 */
+            pair: components["schemas"]["CorrectionPairResponse"];
+            /**
+             * Format: date-time
+             * @description 승인한 시각(한국 시간, +09:00)
+             * @example 2026-10-23T14:00:00+09:00
+             */
+            approvedAt: string;
+            /** @description 인식 영역과 그 상자. 영역 번호 차례이며 1개 이상이다 */
+            regions: components["schemas"]["CorrectionPairRegionResponse"][];
+        };
+        /** @description EXIF 회전을 적용한 정방향 사진의 너비와 높이를 1로 본 0-1 좌표. 왼쪽 위가 원점이다 */
+        CorrectionPairRegionBoxResponse: {
+            /**
+             * @description 왼쪽 끝
+             * @example 0.1
+             */
+            x: number;
+            /**
+             * @description 위쪽 끝
+             * @example 0.2
+             */
+            y: number;
+            /**
+             * @description 너비
+             * @example 0.3
+             */
+            width: number;
+            /**
+             * @description 높이
+             * @example 0.4
+             */
+            height: number;
+        };
+        CorrectionPairRegionResponse: {
+            /**
+             * Format: int32
+             * @description 인식 영역 번호(1부터). 후보의 regionNo와 같다
+             * @example 1
+             */
+            regionNo: number;
+            /** @description 영역의 상자. 사진 전체를 한 영역으로 인식했으면 null */
+            box: components["schemas"]["CorrectionPairRegionBoxResponse"] | null;
         };
     };
     responses: never;
@@ -6703,6 +6784,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseCorrectionPairStatsResponse"];
+                };
+            };
+        };
+    };
+    listApprovedCorrectionPairs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseApprovedCorrectionPairListResponse"];
                 };
             };
         };

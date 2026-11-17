@@ -216,3 +216,25 @@ python ml/training/train_classifier.py --config ml/training/configs/w09a_a1_r11_
 
 교정된 396종 재학습: `python ml/training/train_classifier.py --config ml/training/configs/convnext_t_384_v3.yaml --out C:/aihub/runs`.
 이 설정은 기존 v2와 같은 12 epoch 설정이다. v3는 추론 아티팩트의 `exif_transpose`가 true다.
+
+### 승인 쌍 이어 학습 (S15P31E101-760)
+
+`ml/datasets/correction_compose.py`가 만든 합친 입력으로 운영 모델에서 이어 학습한다. 합친 입력은 분할 v2 변환 결과와 같은
+조건(train·val 행만, `split_version`·`freeze_record_sha256`)을 지키고, 클래스는 기준 모델과 같다. 그래서 `init_extend_classes`
+없이 시작 가중치를 그대로 싣는다. 사진 루트는 합친 입력의 `root/`다. 합치기 규칙은 `ml/datasets/README.md`
+"승인 쌍 재학습 입력과 평가셋" 절에 있다. 합치기는 학습할 서버에서 돌린다. `root/`의 링크 대상이 절대 경로라서 다른 PC에서 합친
+폴더를 옮기면 링크가 깨지기 때문이다.
+
+```bash
+python ml/training/train_classifier.py --config <init_extend_classes가 없는 팔 설정> --out <실행 폴더> \
+    --set dataset_dir=<합친 입력> image_root=<합친 입력>/root "dataset_labels_sha256='<합친 labels.csv SHA>'" \
+    init_checkpoint=<운영 모델 best.pt> "init_checkpoint_sha256='<SHA>'" init_classes_json=<운영 모델 run classes.json>
+```
+
+`correction_compose.py`는 끝날 때 위 `--set` 값 가운데 데이터셋 세 개를 로그로 출력한다. GPU 서버에서 실제로 재학습하는 일과
+팔 설정을 고르는 일은 이 업무 범위 밖이다.
+
+MLflow run 태그는 다음과 같다. 모든 run에 `dataset_version`과 `dataset_labels_sha256`(학습 `labels.csv`의 SHA-256)이 남는다.
+`stats.json`에 `correction` 절이 있으면
+`correction_dataset_version`·`correction_input_sha256`도 남는다. 새 모델과 운영 모델의 승인 쌍 평가셋 비교는
+`ml/evaluation/README.md` "승인 쌍 평가셋 비교" 절에 있다.

@@ -68,6 +68,7 @@
 - 운동 그림은 서버가 아니라 S3 공개 주소 `https://kkugi-storage.s3.ap-northeast-2.amazonaws.com/exercise-images/{파일 이름}`에서 인증 없이 받는다. 주소는 운동 목록 응답의 `startImageUrl`·`endImageUrl`이다. 그림을 바꿀 때는 파일 이름을 바꾸므로 `Cache-Control: public, max-age=2592000`(30일)이 붙어 있다(S15P31E101-280).
 
 - `null` 필드는 생략하지 않고 `null`로 보낸다. 생성 타입에서 optional과 nullable이 구분되도록 `@Schema(nullable = true)`를 적는다 (가정).
+- 전체가 한 단위인 관리자 조회(학습 데이터셋 입력인 승인 쌍 전체, S15P31E101-744)는 페이지로 나누지 않고 `data: { "items": [...] }`로 준다.
 - 페이징은 offset 방식. `page` 0부터, `size` 기본 20·최대 100, `sort=field,desc` (가정). 무한 스크롤이 필요한 목록(식사 기록 등)은 날짜 범위 조회로 대신한다.
 - 시각은 요청과 같은 ISO-8601 오프셋 형식으로 돌려준다.
 - 응답 DTO는 `dto/response/{기능}Response` record이고 `static from(entity)`로 만든다(ADR-0007). service는 response를 모른다.

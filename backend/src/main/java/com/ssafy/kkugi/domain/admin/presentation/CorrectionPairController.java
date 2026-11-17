@@ -3,6 +3,7 @@ package com.ssafy.kkugi.domain.admin.presentation;
 import com.ssafy.kkugi.domain.admin.application.CorrectionPairQueryService;
 import com.ssafy.kkugi.domain.admin.presentation.dto.request.CorrectionPairSearchRequest;
 import com.ssafy.kkugi.domain.admin.presentation.dto.request.CorrectionPairStatsRequest;
+import com.ssafy.kkugi.domain.admin.presentation.dto.response.ApprovedCorrectionPairListResponse;
 import com.ssafy.kkugi.domain.admin.presentation.dto.response.CorrectionPairDetailResponse;
 import com.ssafy.kkugi.domain.admin.presentation.dto.response.CorrectionPairPageResponse;
 import com.ssafy.kkugi.domain.admin.presentation.dto.response.CorrectionPairStatsResponse;
@@ -22,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 관리자 검수 대상 조회(REQ-ADMIN-01~04·07·16). ADMIN 역할만 부른다(API 규약 6장). 쌍은 사진 인식 ID로 가리킨다.
+ * 관리자 검수 대상 조회(REQ-ADMIN-01~04·07·09·16). ADMIN 역할만 부른다(API 규약 6장). 쌍은 사진 인식 ID로 가리킨다.
  *
  * <p>사진은 응답의 {@code photoUrl}(GET presigned URL)로 S3에서 직접 받는다(S15P31E101-387).
  */
@@ -69,6 +70,20 @@ public class CorrectionPairController {
         return ResponseEntity.ok(
                 ApiResponse.ok(
                         CorrectionPairStatsResponse.from(service.findStats(request.toFilter()))));
+    }
+
+    @Operation(
+            operationId = "listApprovedCorrectionPairs",
+            summary = "승인한 쌍 전체",
+            description =
+                    "관리자가 승인한 예측·수정 쌍 전체를 사진 인식 ID 오름차순으로 돌려준다. 학습 데이터셋을 만드는 입력이다(REQ-ADMIN-09)."
+                            + " 반려한 쌍과 검수하지 않은 쌍은 넣지 않는다. 회원이 고치지 않은 쌍과 회원이 지운 식사의 쌍도 승인했으면 넣는다."
+                            + " 페이지로 나누지 않는다. 사진 주소는 10분 뒤 만료되므로 받은 즉시 사진을 내려받는다."
+                            + " 오류: FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정")
+    @GetMapping("/approved")
+    public ResponseEntity<ApiResponse<ApprovedCorrectionPairListResponse>> approved() {
+        return ResponseEntity.ok(
+                ApiResponse.ok(ApprovedCorrectionPairListResponse.from(service.findApproved())));
     }
 
     @Operation(

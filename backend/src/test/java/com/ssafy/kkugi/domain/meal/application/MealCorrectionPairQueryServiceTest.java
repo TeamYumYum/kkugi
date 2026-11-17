@@ -19,6 +19,8 @@ import com.ssafy.kkugi.domain.meal.model.PhotoFormat;
 import com.ssafy.kkugi.domain.meal.model.RecognitionCandidate;
 import com.ssafy.kkugi.domain.meal.model.RecognitionFailure;
 import com.ssafy.kkugi.domain.meal.model.RecognitionModel;
+import com.ssafy.kkugi.domain.meal.model.RecognitionRegion;
+import com.ssafy.kkugi.domain.meal.model.RegionBox;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -74,7 +76,11 @@ class MealCorrectionPairQueryServiceTest {
         Clock clock = Clock.fixed(Instant.parse("2031-03-15T05:00:00Z"), MealQueryService.SEOUL);
         service =
                 new MealCorrectionPairQueryService(
-                        mealRepository, recognitionRepository, new MealPhotoUrls(URLS), clock);
+                        mealRepository,
+                        recognitionRepository,
+                        foodRepository,
+                        new MealPhotoUrls(URLS),
+                        clock);
     }
 
     // T1
@@ -309,13 +315,13 @@ class MealCorrectionPairQueryServiceTest {
         assertThat(pair.candidates())
                 .containsExactly(
                         new CorrectionPairView.Candidate(
-                                1, 1, "쌀밥", rice.getId(), 210, new BigDecimal("0.8100")),
+                                1, 1, "쌀밥", rice.getId(), 210, new BigDecimal("0.8100"), "01"),
                         new CorrectionPairView.Candidate(
-                                2, 1, "할머니 손만두", null, 0, new BigDecimal("0.1000")));
+                                2, 1, "할머니 손만두", null, 0, new BigDecimal("0.1000"), "02"));
         assertThat(pair.items())
                 .containsExactly(
-                        new CorrectionPairView.Item("쌀밥", rice.getId(), 300, 1, 1),
-                        new CorrectionPairView.Item("물", null, 0, null, null));
+                        new CorrectionPairView.Item("쌀밥", rice.getId(), false, 300, 1, 1),
+                        new CorrectionPairView.Item("물", null, false, 0, null, null));
         assertThat(pair.corrected()).isTrue();
         assertThat(pair.eatenAt()).isEqualTo(YESTERDAY.atTime(12, 30));
         assertThat(pair.mealType()).isEqualTo("LUNCH");
@@ -421,6 +427,85 @@ class MealCorrectionPairQueryServiceTest {
                                 .setParameter("member", MEMBER)
                                 .getSingleResult())
                 .isZero();
+    }
+
+    // S15P31E101-744 T5. 쌍에 영역 번호 차례로 영역과 그 상자를 담는다. 학습 데이터셋이 영역별로 사진을 자르는 데 쓴다
+    @Test
+    void 쌍에_영역_상자를_담는다() {
+        RegionBox first = box("0.1000", "0.2000", "0.3000", "0.4000");
+        RegionBox second = box("0.5000", "0.5000", "0.4000", "0.4000");
+        MealPhotoRecognition recognition =
+                recognitionRepository.save(
+                        MealPhotoRecognition.recognized(
+                                MEMBER,
+                                photo(),
+                                model("3"),
+                                List.of(
+                                        new RecognitionRegion(
+                                                1,
+                                                first,
+                                                List.of(
+                                                        PhotoFixtures.unlisted(1, "김밥"),
+                                                        PhotoFixtures.unlisted(2, "김치"))),
+                                        new RecognitionRegion(
+                                                2,
+                                                second,
+                                                List.of(PhotoFixtures.unlisted(1, "어묵"))))));
+        meal(
+                recognition,
+                YESTERDAY.atTime(12, 0),
+                MealItem.unlisted("김밥").fromCandidate(1, 1),
+                MealItem.unlisted("어묵").fromCandidate(2, 1));
+        flush();
+
+        CorrectionPairView pair = service.findPair(recognition.getId()).orElseThrow();
+
+        assertThat(pair.regions())
+                .containsExactly(
+                        new CorrectionPairView.Region(1, view(first)),
+                        new CorrectionPairView.Region(2, view(second)));
+        assertThat(service.findPair(keptPair(YESTERDAY.atTime(9, 0))).orElseThrow().regions())
+                .containsExactly(new CorrectionPairView.Region(1, null));
+    }
+
+    // S15P31E101-744 리뷰 R1 F1. 회원이 영역의 음식을 자기 개인 음식으로 바꾸면 그 항목을 개인 음식으로 표시한다. 숨긴 개인 음식도 같다
+    @Test
+    void 개인_음식_항목을_표시한다() {
+        Food rice = foodRepository.save(food("쌀밥"));
+        Food mine =
+                foodRepository.save(
+                        Food.memberOwned(
+                                MEMBER, UUID.randomUUID(), "엄마표 김밥", 200, 300, null, null, null));
+        MealPhotoRecognition recognition =
+                recognition("3", listed(1, rice, "0.81"), candidate(2, "김밥", "0.10"));
+        meal(
+                recognition,
+                YESTERDAY.atTime(12, 30),
+                item(rice, 300).fromCandidate(1, 1),
+                item(mine, 200).fromCandidate(2, 1));
+        flush();
+
+        CorrectionPairView pair = service.findPair(recognition.getId()).orElseThrow();
+        List<CorrectionPairView> listed = service.findPairs(THIS_MONTH, List.of(), 0, 10).items();
+
+        assertThat(pair.items())
+                .extracting(CorrectionPairView.Item::personalFood)
+                .containsExactly(false, true);
+        assertThat(listed.getFirst().items())
+                .extracting(CorrectionPairView.Item::personalFood)
+                .containsExactly(false, true);
+    }
+
+    private static RegionBox box(String x, String y, String width, String height) {
+        return RegionBox.of(
+                new BigDecimal(x),
+                new BigDecimal(y),
+                new BigDecimal(width),
+                new BigDecimal(height));
+    }
+
+    private static CorrectionPairView.Box view(RegionBox box) {
+        return new CorrectionPairView.Box(box.getX(), box.getY(), box.getWidth(), box.getHeight());
     }
 
     private long keptPair(LocalDateTime eatenAt) {
