@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.admin.application;
 
+import com.ssafy.kkugi.domain.admin.model.CorrectionReview;
 import com.ssafy.kkugi.domain.admin.model.CorrectionReviewRepository;
 import com.ssafy.kkugi.domain.admin.model.ReviewDecision;
 import com.ssafy.kkugi.domain.admin.model.ReviewedDecision;
@@ -9,6 +10,8 @@ import com.ssafy.kkugi.domain.meal.application.CorrectionPairView;
 import com.ssafy.kkugi.domain.meal.application.MealCorrectionPairQueryService;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
+import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -63,6 +66,34 @@ public class CorrectionPairQueryService {
             }
         }
         return CorrectionPairStats.of(approved, rejected, pairs.size(), corrected);
+    }
+
+    /**
+     * 승인한 쌍 전체(REQ-ADMIN-09). 사진 인식 ID 오름차순이라 같은 승인 쌍이면 같은 순서다. 반려한 쌍과 검수하지 않은 쌍은 넣지 않는다. 검수 대상 전체를
+     * 읽어 승인한 쌍만 남기며, 목록과 같은 데모 규모 전제다.
+     */
+    @Transactional(readOnly = true)
+    public List<ApprovedCorrectionPair> findApproved() {
+        Map<Long, LocalDateTime> approvedAt =
+                reviewRepository.findByDecision(ReviewDecision.APPROVED).stream()
+                        .collect(
+                                Collectors.toMap(
+                                        CorrectionReview::getPhotoRecognitionId,
+                                        CorrectionReview::getCreatedAt));
+        if (approvedAt.isEmpty()) {
+            return List.of();
+        }
+        return mealPairs
+                .findPairs(CorrectionPairFilter.none(), List.of(), 0, Integer.MAX_VALUE)
+                .items()
+                .stream()
+                .filter(pair -> approvedAt.containsKey(pair.photoRecognitionId()))
+                .sorted(Comparator.comparingLong(CorrectionPairView::photoRecognitionId))
+                .map(
+                        pair ->
+                                new ApprovedCorrectionPair(
+                                        pair, approvedAt.get(pair.photoRecognitionId())))
+                .toList();
     }
 
     /**

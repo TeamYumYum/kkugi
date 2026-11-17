@@ -869,6 +869,21 @@ def _stop_everywhere(flag: bool, d: Dist, device: torch.device) -> bool:
     return bool(t.item())
 
 
+def run_tags(cfg: dict, result: dict) -> dict[str, str]:
+    """MLflow run 태그. 데이터셋 `labels.csv` SHA는 모든 run에 남긴다. 승인 쌍을 합친 입력(`stats.json`의 `correction` 절,
+    `ml/datasets/correction_compose.py`)이면 승인 쌍 데이터셋 버전과 입력 SHA도 남긴다(S15P31E101-760).
+    """
+    dataset_dir = Path(cfg["dataset_dir"])
+    tags = {"dataset_version": result["dataset_version"] or "", "split": "stratified by class",
+            "dataset_labels_sha256": sha256_file(dataset_dir / "labels.csv")}
+    stats = json.loads((dataset_dir / "stats.json").read_text(encoding="utf-8"))
+    correction = stats.get("correction")
+    if isinstance(correction, dict):
+        tags["correction_dataset_version"] = str(correction.get("dataset_version") or "")
+        tags["correction_input_sha256"] = str(correction.get("input_sha256") or "")
+    return tags
+
+
 def _log_to_mlflow(cfg: dict, out: Path, result: dict, history: list[dict]) -> None:
     uri = os.environ.get("MLFLOW_TRACKING_URI")
     if not uri:
@@ -881,7 +896,7 @@ def _log_to_mlflow(cfg: dict, out: Path, result: dict, history: list[dict]) -> N
         mlflow.set_experiment("vision-classifier")
         with mlflow.start_run(run_name=cfg["name"]):
             mlflow.log_params({k: v for k, v in cfg.items() if k != "name"})
-            mlflow.set_tags({"dataset_version": result["dataset_version"] or "", "split": "stratified by class"})
+            mlflow.set_tags(run_tags(cfg, result))
             for h in history:
                 mlflow.log_metrics({k: v for k, v in h.items() if k != "epoch" and isinstance(v, (int, float))}, step=h["epoch"])
             mlflow.log_metrics({k: result[k] for k in ("test_top1", "test_top5", "onnx_max_abs_diff") if result[k] is not None})

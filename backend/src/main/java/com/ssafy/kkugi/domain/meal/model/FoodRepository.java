@@ -21,6 +21,12 @@ public interface FoodRepository extends Repository<Food, Long> {
 
     Food save(Food food);
 
+    /**
+     * 주어진 ID 가운데 회원 개인 음식의 ID. 숨긴 음식도 넣는다. 승인한 쌍으로 학습 데이터셋을 만들 때 개인 음식을 가려내는 데 쓴다(S15P31E101-744).
+     */
+    @Query("select f.id from Food f where f.id in :ids and f.ownerMemberId is not null")
+    List<Long> findPersonalIdsIn(@Param("ids") Collection<Long> ids);
+
     /** 소유자 조건이 없다. 개인 음식 숨기기처럼 읽은 뒤 {@link Food#hideBy}로 소유자를 확인하는 곳에서만 쓴다. */
     Optional<Food> findById(Long id);
 
