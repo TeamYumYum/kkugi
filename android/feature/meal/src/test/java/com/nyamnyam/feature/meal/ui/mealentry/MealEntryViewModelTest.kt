@@ -28,6 +28,54 @@ class MealEntryViewModelTest {
     private val soup = Food(2, "국", BigDecimal("50"), BigDecimal("3"), BigDecimal("4"), BigDecimal("2"))
     private val ramen = Food(3, "라면", BigDecimal("450"), BigDecimal("60"), BigDecimal("10"), BigDecimal("16"))
 
+    @Test
+    fun cardEntryKeepsFlagAfterReplacingAndAddingFoods() =
+        mainTest {
+            val repository = FakeSaveRepository()
+            val viewModel = MealEntryViewModel(repository)
+            viewModel.setInitialFoods(listOf(PrefilledMealFood(1, "김밥", 250, gimbap.nutritionPer100g)))
+            viewModel.onReplaceRequested(
+                viewModel.uiState.value.foods
+                    .single()
+                    .key,
+            )
+            viewModel.onFoodReplaced(soup)
+            viewModel.onFoodAdded(ramen)
+            viewModel.save()
+            advanceUntilIdle()
+            assertTrue(repository.inputs.single().fromLastMealCard)
+            assertEquals(
+                listOf(2L, 3L),
+                repository.inputs
+                    .single()
+                    .items
+                    .map { it.foodId },
+            )
+        }
+
+    @Test
+    fun singleCardEntrySendsFlag() =
+        mainTest {
+            val repository = FakeSaveRepository()
+            val viewModel = MealEntryViewModel(repository)
+            viewModel.setInitialFood(gimbap, 250)
+            viewModel.save()
+            advanceUntilIdle()
+            assertTrue(repository.inputs.single().fromLastMealCard)
+        }
+
+    @Test
+    fun searchEntryDoesNotSendCardFlag() =
+        mainTest {
+            val repository = FakeSaveRepository()
+            val viewModel = MealEntryViewModel(repository)
+            viewModel.startWithSearch()
+            viewModel.onFoodAdded(soup)
+            viewModel.save()
+            advanceUntilIdle()
+            assertFalse(repository.inputs.single().fromLastMealCard)
+        }
+
     private fun mainTest(block: suspend TestScope.() -> Unit) =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))

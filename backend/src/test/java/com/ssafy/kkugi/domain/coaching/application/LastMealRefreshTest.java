@@ -321,6 +321,26 @@ class LastMealRefreshTest {
     }
 
     @Test
+    void cardMealAtElevenRejectsRefreshWithoutMutationOrTask() throws Exception {
+        // 11시 카드 식사가 있고 17시 이후 식사는 없는 Meal 공개 조회 결과다.
+        when(meals.hasLastMealCardMeal(MEMBER, DAY)).thenReturn(true);
+        when(meals.hasMealEatenAtOrAfter(MEMBER, DAY.atTime(17, 0))).thenReturn(false);
+        assertThat(queries.get(MEMBER, DAY).hidden()).isTrue();
+        var before = saved();
+
+        mvc.perform(post(PATH + DAY + "/refresh").header("Authorization", token(MEMBER)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("LAST_MEAL_REFRESH_UNAVAILABLE"));
+
+        var after = saved();
+        assertThat(after.getRefreshRequestedAt()).isEqualTo(before.getRefreshRequestedAt());
+        assertThat(after.getRefreshCount()).isEqualTo(before.getRefreshCount());
+        assertThat(after.getLastRefreshResult()).isEqualTo(before.getLastRefreshResult());
+        assertThat(tasks).isEmpty();
+        verifyNoInteractions(executor, suggester);
+    }
+
+    @Test
     void acceptedAndInProgressThenExpiredAndLateResultDiscarded() throws Exception {
         mvc.perform(post(PATH + DAY + "/refresh").header("Authorization", token(MEMBER)))
                 .andExpect(status().isAccepted())

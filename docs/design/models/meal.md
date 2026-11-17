@@ -85,6 +85,11 @@ Coaching이 섭취 합계를 읽는 관계와 Admin이 예측·수정 쌍을 읽
 
 ### 1.2 값 객체
 
+식사는 카드 기록 여부 `fromLastMealCard`를 가진다. 저장 요청에서 생략하면 false다.
+DB 열은 `from_last_meal_card BOOLEAN NOT NULL DEFAULT FALSE`다. 기존 식사도 false다.
+같은 UUID의 재전송과 식사 수정은 처음 저장한 값을 유지한다.
+식사 수정 요청에는 이 필드가 없다. (2026-11-17, S15P31E101-759)
+
 | 값 객체 | 규칙 또는 만드는 이유 | 근거 | 상태 |
 |---|---|---|---|
 | 영양 정보 | 칼로리(kcal), 탄수화물, 단백질, 지방(g) 네 값이 항상 함께 다니고 0 이상이다. 칼로리는 정수, 탄수화물·단백질·지방은 소수 첫째 자리까지 둔다. 더할 수 있어 하루 합계에 쓴다 | REQ-MEAL-02·03·08, Q-MEAL-19 | 제안 |
@@ -211,6 +216,7 @@ mL 기준 1인분은 승인된 1mL=1g 기준으로 환산한다. 주류와 근�
 
 - `MealQueryService.dailyIntakeNutrition(memberId, date)`: 그날 칼로리(정수)와 탄수화물·단백질·지방(소수 첫째 자리) 합계를 준다. 합계 규칙은 dailyIntakeKcal과 같다.
 - `MealQueryService.hasMealEatenAtOrAfter(memberId, from)`: 한국 시각 from 이상부터 그 날짜 다음 날 0시 미만의 식사 여부를 준다. 지운 식사는 제외한다.
+- `MealQueryService.hasLastMealCardMeal(memberId, date)`: 한국 날짜 date에 먹은 카드 기록 여부를 준다. 지운 식사는 제외한다. (2026-11-17, S15P31E101-759)
 - `FoodNutritionQueryService.findActiveFoods(ids)`: 제공 중인 음식의 ID, 이름, 100g당 영양과 1회 제공량을 준다.
 - `FoodNutritionQueryService.recommendationCandidates(focus, limit, minKcal)`: 제공 중이고 100g당 `minKcal` 이상인 음식을 최대 50개 준다. 집중할 영양소의 그램 합 ÷ 칼로리 내림차순으로 정렬한다. 집중할 영양소는 하나 이상이어야 한다. 100g당 최소 칼로리는 호출하는 쪽이 넘긴다(최소 50).
 - `FoodNutritionQueryService.balancedCandidates(탄·단·지 목표 비율, limit, minKcal)`: 탄·단·지 열량 비율이 목표 비율에 가까운 순으로 준다. 세 영양소가 모두 부족한 날에 쓴다(S15P31E101-476). 운영 음식은 1회 제공량이 모두 비어 있어 제공량 기준 조회는 두지 않는다(2026-11-03, Meal 관리자).

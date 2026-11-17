@@ -41,7 +41,12 @@ public record MealSaveRequest(
         @Schema(
                         description = "음식 항목. 목록 음식과 직접 입력을 섞을 수 있다",
                         requiredMode = Schema.RequiredMode.REQUIRED)
-                List<@NotNull @Valid MealItemRequest> items) {
+                List<@NotNull @Valid MealItemRequest> items,
+        @Schema(
+                        description = "마지막 끼니 카드에서 시작한 기록 여부. 생략하면 false",
+                        defaultValue = "false",
+                        requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+                Boolean fromLastMealCard) {
 
     public MealSaveCommand toCommand(long memberId) {
         List<MealItemCommand> commands =
@@ -53,7 +58,8 @@ public record MealSaveRequest(
                 eatenAt,
                 mealType,
                 exactPhotoId(photoRecognitionId),
-                commands);
+                commands,
+                Boolean.TRUE.equals(fromLastMealCard));
     }
 
     private static Long exactPhotoId(BigDecimal value) {

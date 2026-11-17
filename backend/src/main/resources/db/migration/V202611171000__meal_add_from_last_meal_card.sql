@@ -1,0 +1,2 @@
+ALTER TABLE meal
+    ADD COLUMN from_last_meal_card BOOLEAN NOT NULL DEFAULT FALSE;

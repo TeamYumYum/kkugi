@@ -39,8 +39,7 @@ public class LastMealRefreshWriter {
                                 () ->
                                         new BusinessException(
                                                 ErrorCode.LAST_MEAL_REFRESH_UNAVAILABLE));
-        if (meals.hasMealEatenAtOrAfter(memberId, date.atTime(properties.startTime())))
-            unavailable();
+        if (queries.isHidden(memberId, date)) unavailable();
         var intake = meals.dailyNutritionTotals(memberId, date, date).getFirst();
         if (calculator.blockedReason(goal.orElseThrow(), r.getBasis().getMacroRatio(), intake)
                 != null) unavailable();

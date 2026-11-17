@@ -22,7 +22,27 @@ public record MealSaveCommand(
         OffsetDateTime eatenAt,
         MealType mealType,
         Long photoRecognitionId,
-        List<MealItemCommand> items) {
+        List<MealItemCommand> items,
+        boolean fromLastMealCard) {
+
+    public MealSaveCommand(
+            long memberId,
+            String clientUuid,
+            int clientRevision,
+            OffsetDateTime eatenAt,
+            MealType mealType,
+            Long photoRecognitionId,
+            List<MealItemCommand> items) {
+        this(
+                memberId,
+                clientUuid,
+                clientRevision,
+                eatenAt,
+                mealType,
+                photoRecognitionId,
+                items,
+                false);
+    }
 
     public MealSaveCommand(
             long memberId,

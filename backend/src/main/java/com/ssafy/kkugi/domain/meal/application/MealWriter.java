@@ -42,7 +42,8 @@ public class MealWriter {
             MealType mealType,
             Long photoRecognitionId,
             List<MealItemCommand> commands,
-            LocalDateTime now) {
+            LocalDateTime now,
+            boolean fromLastMealCard) {
         Meal existing = repository.findByClientUuid(clientUuid).orElse(null);
         if (existing != null) {
             if (!existing.isOwnedBy(memberId)) {
@@ -87,7 +88,8 @@ public class MealWriter {
                         mealType,
                         items,
                         unusedPhoto(memberId, photoRecognitionId),
-                        now);
+                        now,
+                        fromLastMealCard);
         return result(repository.saveAndFlush(meal), true);
     }
 

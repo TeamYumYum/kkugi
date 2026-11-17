@@ -28,7 +28,7 @@ public class LastMealRecommendationQueryService {
     public LastMealView get(long memberId, LocalDate date) {
         var asOf = today.now();
         if (date.isAfter(asOf.toLocalDate())) throw new BusinessException(ErrorCode.INVALID_INPUT);
-        boolean hidden = meals.hasMealEatenAtOrAfter(memberId, date.atTime(properties.startTime()));
+        boolean hidden = isHidden(memberId, date);
         var found = recommendations.findByMemberIdAndRecommendationDate(memberId, date);
         if (found.isEmpty())
             return new LastMealView(
@@ -94,6 +94,12 @@ public class LastMealRecommendationQueryService {
                 result,
                 blocked,
                 batchCombo);
+    }
+
+    /** 조회와 다시 추천 접수에서 같은 식사 숨김 조건을 사용한다. */
+    boolean isHidden(long memberId, LocalDate date) {
+        return meals.hasMealEatenAtOrAfter(memberId, date.atTime(properties.startTime()))
+                || meals.hasLastMealCardMeal(memberId, date);
     }
 
     private static LastMealCombo combo(

@@ -4765,6 +4765,11 @@
             "items" : {
               "$ref" : "#/components/schemas/MealItemRequest"
             }
+          },
+          "fromLastMealCard" : {
+            "type" : "boolean",
+            "default" : false,
+            "description" : "마지막 끼니 카드에서 시작한 기록 여부. 생략하면 false"
           }
         },
         "required" : [ "clientRevision", "clientUuid", "eatenAt", "items", "mealType" ]

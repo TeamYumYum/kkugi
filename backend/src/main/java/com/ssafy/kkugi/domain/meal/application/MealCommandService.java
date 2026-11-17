@@ -45,7 +45,8 @@ public class MealCommandService {
                         command.mealType(),
                         command.photoRecognitionId(),
                         command.items(),
-                        now);
+                        now,
+                        command.fromLastMealCard());
             } catch (DataIntegrityViolationException | ConcurrencyFailureException e) {
                 if (attempt >= MAX_ATTEMPTS) {
                     throw e;

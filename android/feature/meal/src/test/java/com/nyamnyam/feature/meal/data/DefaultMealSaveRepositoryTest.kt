@@ -22,6 +22,35 @@ import java.math.BigDecimal
 
 class DefaultMealSaveRepositoryTest {
     @Test
+    fun cardFlagIsSerializedOnlyWhenRequested() =
+        runTest {
+            val body =
+                """
+                {"success":true,"data":{"id":42,"clientUuid":"u","clientRevision":1,
+                  "eatenAt":"2026-11-17T11:00:00+09:00","mealType":"LUNCH","items":[],
+                  "totalNutrition":{"kcal":0,"carbohydrateG":0,"proteinG":0,"fatG":0},"newBadges":[]}}
+                """.trimIndent()
+            val service = FakeMealService(Response.success(NetworkJson.decodeFromString<ApiResponseMealResponse>(body)))
+            val repository = DefaultMealSaveRepository(service, shownBadges)
+            val input = MealSaveInput("u", 1, "2026-11-17T11:00:00+09:00", "LUNCH", listOf(MealSaveItem(foodName = "김밥")))
+            for (card in listOf(true, false)) {
+                repository.save(input.copy(fromLastMealCard = card))
+                val json =
+                    NetworkJson
+                        .parseToJsonElement(
+                            NetworkJson.encodeToString(MealSaveRequest.serializer(), service.request!!),
+                        ).jsonObject
+                if (card) {
+                    assertEquals("true", json.getValue("fromLastMealCard").jsonPrimitive.content)
+                } else {
+                    assertTrue(json["fromLastMealCard"] == null || json["fromLastMealCard"]?.jsonPrimitive?.content == "false")
+                }
+            }
+            repository.save(input.copy(photoRecognitionId = 42))
+            assertEquals(false, service.request!!.fromLastMealCard)
+        }
+
+    @Test
     fun saveMappedDraft() =
         runTest {
             val body =
