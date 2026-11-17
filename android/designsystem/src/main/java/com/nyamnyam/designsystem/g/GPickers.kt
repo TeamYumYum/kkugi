@@ -105,7 +105,7 @@ private fun LazyListState.centerItemIndex(): Int? = layoutInfo.visibleItemsInfo.
  * [directInputFilter]는 직접 입력에서 치는 글자마다 받을 글자만 남긴다. 기본은 거르지 않는다.
  *
  * [viewportHeight]는 글자 크기 1배일 때 휠 창의 높이다. 기본은 `.r2 .inbox`의 104이고, 위아래 이웃 값을 온전히 보이려면 세 줄인 138(`.whl`)을 준다.
- * [minWidthFromNeighbors]가 참이면 최소 폭을 목록 전체의 가장 긴 값 대신 지금 값과 위아래 이웃 값으로 잰다(시안 `cw()`). 짧은 값이 넓은 칸 오른쪽에 붙어 보이지 않게 한다.
+ * [minWidthFromNeighbors]가 참이면 최소 폭을 목록 전체의 가장 긴 값 대신 가운데 값과 위아래 이웃 값으로 잰다(시안 `cw()`). 굴리는 중에도 가운데에 온 값으로 다시 잰다. 짧은 값이 넓은 칸 오른쪽에 붙어 보이지 않게 한다.
  *
  * 보조기술은 휠을 한 덩어리로 읽는다. [contentDescription]과 현재 값(`값+단위`)을 읽고, 범위 조절(위·아래 쓸기)과
  * "올리기"·"내리기" 작업으로 한 칸씩 바꾼다.
@@ -158,12 +158,14 @@ fun GWheelPicker(
     val style = gTextStyle(T.WHEEL.toFloat(), FontWeight.Bold).gNum()
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    // 가장 긴 값을 재어 최소 폭과 항목 높이를 정한다. 글자 크기 설정(fontScale)이 커지면 함께 커진다
+    // 가장 긴 값을 재어 최소 폭과 항목 높이를 정한다. 글자 크기 설정(fontScale)이 커지면 함께 커진다.
+    // 이웃 값으로 잴 때는 굴리는 중 가운데에 온 값을 기준으로 해, 한 번에 59 -> 117처럼 자릿수가 늘어도 잘리지 않는다
+    val around = if (minWidthFromNeighbors) center.coerceIn(values.indices) else -1
     val (minWidth, itemHeight) =
-        remember(values, style, density, if (minWidthFromNeighbors) index else -1) {
+        remember(values, style, density, around) {
             val measured =
                 if (minWidthFromNeighbors) {
-                    values.subList((index - 1).coerceAtLeast(0), (index + 1).coerceAtMost(last) + 1)
+                    values.subList((around - 1).coerceAtLeast(0), (around + 1).coerceAtMost(last) + 1)
                 } else {
                     val longest = values.maxOf { it.length }
                     values.filter { it.length == longest }.take(MEASURE_LIMIT)

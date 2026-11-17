@@ -272,30 +272,21 @@ class WorkoutSessionViewModelTest {
             assertEquals(WorkoutSessionNotice.EXERCISE_UNAVAILABLE, missingVm.uiState.value.notice)
         }
 
-    /** 플랜 S15P31E101-642 T2·T3. 휠로 고른 값은 입력에만 남아 저장하지 않고, 무게 휠 폭은 고른 값으로 바뀌어 SavedStateHandle에 남는다 */
+    /** 플랜 S15P31E101-642 T2. 휠로 고른 값은 입력에만 남아 저장하지 않는다 */
     @Test
-    fun wheelInputAndWeightStep_notPersistedAndStepRestored() =
+    fun wheelInput_notPersisted() =
         runTest {
             val sessions = FakeWorkoutSessionRepository()
             val handle = handle(1, resume = false)
             val vm = viewModel(sessions, routines = listOf(upperA), routineId = 1, savedStateHandle = handle)
             advanceUntilIdle()
-            assertEquals(BigDecimal("2.5"), vm.uiState.value.weightStep)
 
             vm.onInputChanged(InputField.WEIGHT, "62.5")
             vm.onInputChanged(InputField.REPS, "9")
-            vm.onWeightStep(BigDecimal("1.25"))
-            vm.onWeightStep(BigDecimal("3"))
             advanceUntilIdle()
 
             assertEquals(SetInput(weightKg = "62.5", reps = "9"), vm.uiState.value.input)
-            assertEquals(BigDecimal("1.25"), vm.uiState.value.weightStep)
             assertTrue(sessions.updates.isEmpty())
-
-            // 구성 변경·프로세스 재생성 뒤에도 같은 SavedStateHandle로 폭을 되살린다
-            val restored = viewModel(sessions, routines = listOf(upperA), routineId = 1, savedStateHandle = handle)
-            advanceUntilIdle()
-            assertEquals(BigDecimal("1.25"), restored.uiState.value.weightStep)
         }
 
     @Test

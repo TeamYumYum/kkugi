@@ -24,7 +24,6 @@ import java.time.Instant
  *
  * @property session 진행 중 세션. 시작할 수 없었으면 null이고 [notice]가 이유다
  * @property input 현재 세트의 입력값. 메모리에만 두고 세트를 완료할 때 실제값으로 저장한다(플랜 결정 19)
- * @property weightStep 무게 휠 한 칸의 폭(D28). 휠 아래 나눔 단추로 고른다(S15P31E101-642)
  * @property viewedExercise 진행 위치가 아닌 종목을 보는 중이면 그 순번. null이면 진행 위치의 종목을 보인다
  * @property exerciseList 종목 목록 시트가 열려 있다(W5′b)
  * @property exerciseDone 한 종목을 다 마쳐 다음 종목으로 넘어갔다는 알림(W13). 화면이 띄운 뒤 지운다
@@ -49,7 +48,6 @@ data class WorkoutSessionUiState(
     val isLoading: Boolean = true,
     val session: WorkoutSession? = null,
     val input: SetInput = SetInput(),
-    val weightStep: BigDecimal = DEFAULT_WEIGHT_STEP,
     val viewedExercise: Int? = null,
     val exerciseList: Boolean = false,
     val exerciseDone: ExerciseDone? = null,
@@ -256,9 +254,8 @@ data class ExerciseDone(
     val completedSets: Int,
 )
 
-/** 무게 휠 한 칸의 폭(D28, S15P31E101-642) */
-val WEIGHT_STEPS: List<BigDecimal> = listOf(BigDecimal("1.25"), BigDecimal("2.5"), BigDecimal("5"), BigDecimal("10"))
-val DEFAULT_WEIGHT_STEP: BigDecimal = BigDecimal("2.5")
+/** 무게 휠 한 칸의 폭. 1kg으로 고정한다 */
+val WEIGHT_STEP: BigDecimal = BigDecimal.ONE
 
 /**
  * EMPTY 끝낸 세트 없이 "끝내기"를 눌러 기록 없이 취소한다(D20, W30). EMPTY_CANCEL 끝낸 세트 없이 "운동 취소"를 골랐다.

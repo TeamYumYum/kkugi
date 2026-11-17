@@ -98,16 +98,7 @@ class WorkoutSessionViewModel internal constructor(
     private val resume: Boolean = savedStateHandle.get<Boolean>(WorkoutSessionNavigation.ARG_RESUME) == true || action != null
     private val scheduleId: Long? =
         savedStateHandle.get<Long>(WorkoutSessionNavigation.ARG_SCHEDULE_ID)?.takeIf { it != WorkoutSessionNavigation.NO_SCHEDULE_ID }
-    private val _uiState =
-        MutableStateFlow(
-            WorkoutSessionUiState(
-                weightStep =
-                    savedStateHandle
-                        .get<String>(WEIGHT_STEP_KEY)
-                        ?.toBigDecimalOrNull()
-                        ?.let { step -> WEIGHT_STEPS.firstOrNull { it.compareTo(step) == 0 } } ?: DEFAULT_WEIGHT_STEP,
-            ),
-        )
+    private val _uiState = MutableStateFlow(WorkoutSessionUiState())
     private var exerciseDoneId = 0L
     private var toastId = 0L
     val uiState: StateFlow<WorkoutSessionUiState> = _uiState.asStateFlow()
@@ -287,13 +278,6 @@ class WorkoutSessionViewModel internal constructor(
     }
 
     private fun fail(notice: WorkoutSessionNotice) = _uiState.update { it.copy(isLoading = false, notice = notice) }
-
-    /** 무게 휠 한 칸의 폭을 바꾼다. 입력값은 그대로 둔다(D28, S15P31E101-642) */
-    fun onWeightStep(step: BigDecimal) {
-        val known = WEIGHT_STEPS.firstOrNull { it.compareTo(step) == 0 } ?: return
-        savedStateHandle[WEIGHT_STEP_KEY] = known.toPlainString()
-        _uiState.update { it.copy(weightStep = known) }
-    }
 
     fun onInputChanged(
         field: InputField,
@@ -827,7 +811,6 @@ class WorkoutSessionViewModel internal constructor(
     private companion object {
         const val STARTED_ID_KEY = "workout.startedSessionId"
         const val ACTION_HANDLED_KEY = "workout.actionHandled"
-        const val WEIGHT_STEP_KEY = "workout.weightStep"
 
         /** 휴식 끝을 이만큼 지나서 알아챘으면 화면을 떠나 있던 사이 끝난 것으로 본다(W6′-2) */
         val REST_AWAY: Duration = Duration.ofSeconds(2)

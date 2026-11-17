@@ -44,7 +44,7 @@ import java.math.BigDecimal
 
 /** 무게 휠과 직접 입력의 끝. 저장 규칙과 같은 1,000kg이다. */
 internal val WEIGHT_WHEEL_MAX = WEIGHT_MAX
-private val WEIGHT_WHEEL_STEP = BigDecimal("2.5")
+private val WEIGHT_WHEEL_STEP = BigDecimal.ONE
 
 private const val MINUTE_WHEEL_MAX = 180
 private const val SECOND_STEP = 5
@@ -54,7 +54,7 @@ private const val SECONDS_PER_MINUTE = 60
 internal val QUICK_MINUTES = listOf(10, 20, 30)
 
 /**
- * 무게 휠의 값. 0부터 1,000kg까지 2.5kg 칸이다(D28 처음 칸). 칸에 없는 지금 값은 D27 범위 안이면 끼워 넣는다.
+ * 무게 휠의 값. 0부터 1,000kg까지 1kg 칸이다. 칸에 없는 지금 값은 D27 범위 안이면 끼워 넣는다.
  */
 internal fun weightWheelValues(current: String): List<BigDecimal> {
     val grid = generateSequence(BigDecimal.ZERO) { it + WEIGHT_WHEEL_STEP }.takeWhile { it <= WEIGHT_WHEEL_MAX }.toList()
@@ -144,7 +144,7 @@ internal fun PickerBox(
 }
 
 /**
- * 무게 고르기. 0-1,000kg 2.5kg 칸 휠이고, 가운데 숫자를 눌러 직접 적는다. "적용"을 눌러야 세트에 들어간다.
+ * 무게 고르기. 0-1,000kg 1kg 칸 휠이고, 가운데 숫자를 눌러 직접 적는다. "적용"을 눌러야 세트에 들어간다.
  * 빈 무게로 열면 0kg에서 시작한다
  */
 @Composable

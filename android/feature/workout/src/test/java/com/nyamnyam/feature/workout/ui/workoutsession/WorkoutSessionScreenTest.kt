@@ -67,7 +67,6 @@ class WorkoutSessionScreenTest {
     private val actions =
         WorkoutSessionActions(
             onInputChanged = { field, text -> calls += "input $field $text" },
-            onWeightStep = { calls += "step ${it.toPlainString()}" },
             onCompleteSet = { calls += "complete ${it.exerciseOrder}-${it.setNo}" },
             onRemoveSet = { calls += "remove ${it.exerciseOrder}-${it.setNo}" },
             onAddSet = { calls += "addSet $it" },
@@ -125,26 +124,13 @@ class WorkoutSessionScreenTest {
         val weight = composeRule.onNodeWithContentDescription("무게").getBoundsInRoot()
         val reps = composeRule.onNodeWithContentDescription("횟수").getBoundsInRoot()
         val header = composeRule.onNodeWithText("세트").getBoundsInRoot()
-        val segment = composeRule.onNodeWithText("2.5kg").getBoundsInRoot()
         assertTrue("휠은 머리줄 아래에 있다", weight.top >= header.bottom && reps.top >= header.bottom)
-        assertTrue("휠은 단위 단추 위에 있다", weight.bottom <= segment.top && reps.bottom <= segment.top)
         val repsUnit = composeRule.onNodeWithText("회").getBoundsInRoot()
         val groupCenter = (weight.left + repsUnit.right).value / 2
         // 카드와 하단 버튼은 같은 좌우 여백 안에 있으므로 하단 버튼의 가운데가 카드 가운데다. 경계는 모두 G 배율 안의 dp다
         val done = composeRule.onNodeWithText("2세트 완료").getBoundsInRoot()
         val screenCenter = (done.left + done.right).value / 2
         assertEquals("휠 묶음 가운데", screenCenter, groupCenter, 5f)
-        val segmentRight =
-            composeRule
-                .onNodeWithText("10kg")
-                .getBoundsInRoot()
-                .right.value
-        val segmentLeft =
-            composeRule
-                .onNodeWithText("1.25kg")
-                .getBoundsInRoot()
-                .left.value
-        assertTrue("단위 단추는 오른쪽에 붙는다", segmentLeft > weight.left.value && segmentRight > done.right.value - 30f)
     }
 
     /** W5′-1 메모. 휠 가운데 숫자를 누르면 세트 값 키패드가 열리고, 친 값을 "적용"하면 그 칸에 넣는다 */
@@ -173,31 +159,24 @@ class WorkoutSessionScreenTest {
         composeRule.onNodeWithText("적용").assertIsNotEnabled()
     }
 
-    /** T2. 휠을 한 칸 굴리면(보조기술 작업) 그 값으로 입력을 바꾼다. 무게는 지금 폭(2.5kg) 칸, 횟수는 1회 칸이다 */
+    /** T2. 휠을 한 칸 굴리면(보조기술 작업) 그 값으로 입력을 바꾼다. 무게는 1kg 칸, 횟수는 1회 칸이다 */
     @Test
     fun wheel_changesWeightAndReps() {
         show(state())
 
-        composeRule.onNodeWithContentDescription("무게").performSemanticsAction(SemanticsActions.SetProgress) { it(25f) }
+        composeRule.onNodeWithContentDescription("무게").performSemanticsAction(SemanticsActions.SetProgress) { it(61f) }
         composeRule.onNodeWithContentDescription("횟수").performSemanticsAction(SemanticsActions.SetProgress) { it(8f) }
 
-        assertEquals(listOf("input WEIGHT 62.5", "input REPS 9"), calls)
+        assertEquals(listOf("input WEIGHT 61", "input REPS 9"), calls)
     }
 
-    /** T3. 나눔 단추로 무게 칸 폭을 고른다. 고른 폭이면 휠 값이 그 칸으로 바뀐다 */
+    /** 무게 단위 단추는 없고 무게 휠은 늘 1kg 칸이다 */
     @Test
-    fun weightStep_segmentSelectsStepAndChangesWheel() {
-        var uiState by mutableStateOf(state())
-        composeRule.setContent { GTheme { WorkoutSessionScreen(uiState, now, RestAlertPermission.GRANTED, actions) } }
+    fun weightWheel_hasNoStepChooser() {
+        show(state())
 
-        // S15P31E101-705: 칩이 무게 증감 단위라는 이름표가 있다
-        composeRule.onNodeWithText("무게 단위").assertIsDisplayed()
-        composeRule.onNodeWithText("5kg").performClick()
-        assertEquals(listOf("step 5"), calls)
-
-        uiState = uiState.copy(weightStep = BigDecimal("5"))
-        composeRule.onNodeWithContentDescription("무게").performSemanticsAction(SemanticsActions.SetProgress) { it(13f) }
-        assertEquals("input WEIGHT 65", calls.last())
+        composeRule.onNodeWithText("무게 단위").assertDoesNotExist()
+        composeRule.onNodeWithText("2.5kg").assertDoesNotExist()
     }
 
     /** T6. 끝난 세트 줄을 왼쪽으로 밀면 휴지통이 드러나고 누르면 지운다. 지금 세트 카드는 밀리지 않는다 */

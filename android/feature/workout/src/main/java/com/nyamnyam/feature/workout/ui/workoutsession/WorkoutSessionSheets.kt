@@ -76,12 +76,9 @@ internal fun SetEditSheet(
         SetWheels(
             exercise = exercise,
             input = edit.input,
-            weightStep = uiState.weightStep,
             error = uiState::editError,
             onInput = actions.onEditInputChanged,
-            onWeightStep = actions.onWeightStep,
             onOpenKeypad = { openKeypad(KeypadTarget(edit = true, field = it)) },
-            stepOffset = 0.dp,
         )
         GText(
             stringResource(R.string.session_edit_locked),
