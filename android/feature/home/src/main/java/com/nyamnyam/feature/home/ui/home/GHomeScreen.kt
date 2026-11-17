@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHostState
@@ -69,8 +68,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -96,7 +93,6 @@ import kotlinx.coroutines.delay
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 
 /**
  * E05 홈(시안 `e05-final.html`, `kit/home-e.js`). 꾸기가 걷는 정원이 홈 전체를 채우고, 그 위에 세 가지만 겹친다.
@@ -190,7 +186,6 @@ fun GHomeScreen(
         } else {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val viewport = maxHeight
-                val dark = isSceneDark(now)
                 PullToRefreshBox(
                     isRefreshing = uiState.isRefreshing,
                     onRefresh = actions.onRefresh,
@@ -227,7 +222,6 @@ fun GHomeScreen(
                                 rail = {
                                     GHomeRail(
                                         away = open,
-                                        dark = dark,
                                         reportWeek = uiState.latestReportWeek,
                                         reportUnread = uiState.hasUnreadReport,
                                         onOpenChat = onOpenChat,
@@ -464,12 +458,11 @@ private fun roundShadow() = GCssShadow(y = 5.dp, blur = 13.dp, spread = (-8).dp,
 
 /**
  * 종 아래 세로 레일(시안 `.ke-rail`). 대화와 리포트 단추다. 카드를 펼친 동안은 오른쪽으로 비켜 사라지고 누를 수 없다.
- * 밤 정원(21:20~6:00)에서는 글자 받침을 어둡게, 글자를 희게 바꿔 읽히게 한다(시안 `.ke-night .ke-cap`).
+ * 단추 아래 글자는 두지 않고 아이콘만 보인다. 이름은 낭독 설명으로만 전한다.
  */
 @Composable
 private fun GHomeRail(
     away: Boolean,
-    dark: Boolean,
     reportWeek: LocalDate?,
     reportUnread: Boolean,
     onOpenChat: () -> Unit,
@@ -491,22 +484,18 @@ private fun GHomeRail(
     ) {
         GHomeRailButton(
             icon = "chat",
-            label = HomeTexts.RAIL_CHAT,
             description = HomeTexts.RAIL_CHAT_DESCRIPTION,
             dot = false,
             enabled = !away,
-            dark = dark,
             onClick = onOpenChat,
         )
         // 리포트가 없으면 흐린 채 눌러도 반응이 없는 단추가 되므로 단추를 숨긴다(S15P31E101-704)
         if (reportWeek != null) {
             GHomeRailButton(
                 icon = "chart",
-                label = HomeTexts.RAIL_REPORT,
                 description = HomeTexts.reportRailDescription(reportUnread),
                 dot = reportUnread,
                 enabled = !away,
-                dark = dark,
                 onClick = { onOpenWeeklyReport(reportWeek) },
             )
         }
@@ -516,44 +505,21 @@ private fun GHomeRail(
 @Composable
 private fun GHomeRailButton(
     icon: String,
-    label: String,
     description: String,
     dot: Boolean,
     enabled: Boolean,
-    dark: Boolean,
     onClick: () -> Unit,
 ) {
-    val capBackground = if (dark) GTheme.colors.ink.copy(alpha = NIGHT_CAP_ALPHA) else GTheme.colors.surface.copy(alpha = DAY_CAP_ALPHA)
-    val capText = if (dark) GTheme.colors.surface else GTheme.colors.text
-    Column(
+    Box(
         Modifier
             .width(RAIL_ITEM)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = description }
             .graphicsLayer { alpha = if (enabled) 1f else DISABLED_ALPHA },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(CAP_GAP),
+        contentAlignment = Alignment.Center,
     ) {
         GHomeRound(icon = icon, dot = dot)
-        // 칸 폭(약 56dp)에는 "꾸기에게 묻기"가 한 줄로 들어가지 않는다. 띄어쓰기에서 두 줄로 나뉘도록 줄 수를 2로 둔다(S15P31E101-704)
-        GText(
-            label,
-            Modifier
-                .background(capBackground, RoundedCornerShape(CAP_RADIUS))
-                .padding(horizontal = 3.dp, vertical = 1.dp),
-            style = GTheme.typography.tabLabel.copy(fontWeight = FontWeight.ExtraBold),
-            color = capText,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-        )
     }
-}
-
-/** 시안의 `isNight`. 정원이 어두워지는 시각(21:20)부터 날이 밝기 전(6:00)까지다 */
-internal fun isSceneDark(now: Instant): Boolean {
-    val time = now.atZone(KOREA)
-    val minute = time.hour * 60 + time.minute
-    return minute >= NIGHT_START_MINUTE || minute < NIGHT_END_MINUTE
 }
 
 /** 지금 시각. 1분마다(`ACTION_TIME_TICK`)와 시계를 바꿀 때 다시 읽는다. 카드의 남은 시간과 밤 글자색이 따라 바뀐다 */
@@ -645,8 +611,6 @@ private tailrec fun Context.backOwner(): OnBackPressedDispatcherOwner? =
         else -> null
     }
 
-private val KOREA: ZoneId = ZoneId.of("Asia/Seoul")
-
 /** 카드가 새로 나타났을 때 저절로 펼쳐 두는 시간(시안 `arrive`의 4.5초) */
 internal const val LAST_MEAL_AUTO_OPEN_MS = 4_500L
 
@@ -669,8 +633,6 @@ private val RAIL_END = SIDE - (RAIL_ITEM - ROUND) / 2
 private val RAIL_GAP = 7.dp
 private val RAIL_TOP_GAP = 8.dp
 private val RAIL_AWAY = 25.dp
-private val CAP_GAP = 3.dp
-private val CAP_RADIUS = 9.dp
 private val CARD_TOP_GAP = 6.dp
 private val CARD_RAIL_GAP = 7.dp
 private val DOT = 6.dp
@@ -680,9 +642,5 @@ private val MY_RING = 2.dp
 private val MY_CHARACTER = 30.dp
 
 private const val GLASS_ALPHA = .88f
-private const val DAY_CAP_ALPHA = .8f
-private const val NIGHT_CAP_ALPHA = .6f
 private const val SHADOW_ALPHA = .45f
 private const val DISABLED_ALPHA = .45f
-private const val NIGHT_START_MINUTE = 21 * 60 + 20
-private const val NIGHT_END_MINUTE = 6 * 60

@@ -268,12 +268,8 @@ internal object HomeTexts {
 
     // ───── E05 홈: 레일과 마지막 끼니 카드 ─────
 
-    /** 레일의 대화 단추 글자와 낭독 */
-    const val RAIL_CHAT = "꾸기에게 묻기"
+    /** 레일의 대화 단추 낭독. 단추에는 글자 없이 아이콘만 보인다 */
     const val RAIL_CHAT_DESCRIPTION = "꾸기에게 묻기"
-
-    /** 레일의 리포트 단추 글자 */
-    const val RAIL_REPORT = "리포트"
 
     /** 레일의 리포트 단추 낭독. 안 읽은 리포트 알림이 있으면 알린다. 리포트가 없으면 단추 자체를 보이지 않는다 */
     fun reportRailDescription(unread: Boolean): String = if (unread) "지난주 리포트, 새 리포트 있음" else "지난주 리포트"
