@@ -56,7 +56,10 @@ def regenerate_web_types() -> int:
         return 0
     result = subprocess.run([npm, "--prefix", str(WEB), "run", "gen:api"], cwd=ROOT, check=False)
     if result.returncode != 0:
-        print(f"웹 생성 타입을 다시 만들지 못했다. 위의 출력을 확인하고 `{GEN_API}`를 다시 실행한다.", file=sys.stderr)
+        print(
+            f"웹 생성 타입을 다시 만들지 못했다. 위의 출력을 확인한다. 의존성이 빠졌으면 `npm --prefix web ci` 뒤 `{GEN_API}`를 실행한다.",
+            file=sys.stderr,
+        )
         return result.returncode
     print("웹 생성 타입을 다시 만들었다: web/src/generated/api.ts")
     return 0

@@ -41,6 +41,7 @@
 | scripts/jira | `python -m pytest scripts/jira/tests -q` |
 | scripts/food_catalog | `python -m unittest scripts.food_catalog.test_preprocess -v` ([전처리·적재 절차](scripts/food_catalog/README.md)) |
 | scripts/agent_records | `python -m pytest scripts/agent_records/tests -q` |
+| scripts/contracts | `python -m pytest scripts/contracts/tests -q` |
 
 로컬 통합 실행(MySQL·Redis·MLflow·backend·ai·nginx)은 [infra/README.md](infra/README.md)를 본다.
 Secret은 커밋하지 않고 각 디렉터리의 `.env.example`에 이름만 둔다([Secret 관리 규칙](docs/secret-environment-variables.md)).

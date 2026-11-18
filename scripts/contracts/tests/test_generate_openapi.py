@@ -76,3 +76,29 @@ def test_웹_생성_타입_생성이_실패하면_실패로_끝내고_계약은_
     assert generate.main() == 3
     assert generate.CONTRACT.read_text(encoding="utf-8") == "{}"
     assert "npm --prefix web run gen:api" in capsys.readouterr().err
+
+
+def test_Gradle이_실패하면_웹_생성_타입을_만들지_않는다(generate, monkeypatch):
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 5)
+
+    monkeypatch.setattr(generate.subprocess, "run", run)
+
+    assert generate.main() == 5
+    assert len(calls) == 1
+
+
+def test_계약_파일을_쓰지_않으면_웹_생성_타입을_만들지_않는다(generate, monkeypatch):
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(generate.subprocess, "run", run)
+
+    assert generate.main() == 1
+    assert len(calls) == 1
