@@ -112,8 +112,8 @@ verify-web:
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"   # 밤 예약 파이프라인은 nightly-android만 돈다(S15P31E101-386)
       when: never
-    # 계약만 바뀐 MR도 웹 생성 타입이 맞는지 봐야 하므로 contracts/ 변경에도 돈다(S15P31E101-770)
-    - changes: [web/**/*, contracts/**/*]
+    # 계약만 바뀐 MR도 웹 생성 타입이 맞는지 봐야 하므로 check:api가 읽는 contracts/openapi.json 변경에도 돈다(S15P31E101-770)
+    - changes: [web/**/*, contracts/openapi.json]
   script:
     - npm --prefix web ci
     # 웹 생성 타입이 contracts/openapi.json에서 만든 것과 같아야 한다. 몇 초 걸리므로 lint보다 먼저 둔다(S15P31E101-770)
