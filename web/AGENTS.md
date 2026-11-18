@@ -25,7 +25,7 @@
   - `npm --prefix web run format:check`
   - `npm --prefix web run test:run`
   - `npm --prefix web run build`
-- CI 전용: 없다. MR 파이프라인이 `web/`·`contracts/` 변경에 위 다섯 명령을 돌린다(`.gitlab-ci.yml`). 로컬에서도 모두 실행한다.
+- CI 전용: 없다. MR 파이프라인이 `web/`·`contracts/openapi.json` 변경에 위 다섯 명령을 돌린다(`.gitlab-ci.yml`). 로컬에서도 모두 실행한다.
 
 형식은 완료 검증 전에 `npm --prefix web run format`으로 맞춘다.
 

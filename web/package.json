@@ -13,7 +13,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "gen:api": "openapi-typescript ../contracts/openapi.json -o src/generated/api.ts",
-    "check:api": "openapi-typescript ../contracts/openapi.json -o src/generated/api.ts --check || node -e \"console.error('src/generated/api.ts가 contracts/openapi.json과 다르다. npm --prefix web run gen:api로 다시 생성해 커밋한다'); process.exit(1)\""
+    "check:api": "openapi-typescript ../contracts/openapi.json -o src/generated/api.ts --check || node -e \"console.error('웹 생성 타입 검사가 실패했다. 위 출력을 확인한다. src/generated/api.ts가 contracts/openapi.json과 다르면 npm --prefix web run gen:api로 다시 생성해 커밋한다'); process.exit(1)\""
   },
   "dependencies": {
     "react": "19.3.0",
