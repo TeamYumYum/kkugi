@@ -16,6 +16,11 @@ _AMOUNT = re.compile(rf"({_NUM}|(?<![가-힣])(?:{_COUNT_PATTERN}))\s*(kcal|칼�
 _UNITS = {"칼로리": "kcal", "킬로칼로리": "kcal", "그램": "g", "퍼센트": "%", "번": "회"}
 _CLAUSE = re.compile(r"(?<!\d)[.!?,;\n]|[.!?,;](?!\d)")
 _NEGATIVE = re.compile(r"아니|않|못|아닌|아닙|아녜|없")
+# A per-unit reference ("체중 1kg당 1.2~2.0g", "1.2g/kg", "끼니마다 20g") is a rate, not a recorded amount.
+# A hyphen range ("1.2-2.0g") leaves its "-" on the second value, so the separator is optional here.
+_PER_BEFORE = re.compile(rf"(?:당|마다)\s*(?:{_NUM}\s*[~–-]?\s*)?$")
+# Only a denominator unit; "48.9g/단백질 200g" lists amounts and must still be checked.
+_PER_AFTER = re.compile(r"^\s*/\s*(?:kg|체중|일|하루|끼|회)", re.I)
 _ROLES = {
     "kcal": [(r"목표", "targetKcal"), (r"섭취|먹은|먹었|드신", "intakeKcal"),
              (r"남은|남았|남아|여유|잔여|초과", "remainingKcal")],
@@ -69,7 +74,7 @@ def validate_meaning(text, summary, result):
             unit = _UNITS.get(match[2].lower(), match[2].lower())
             left = clause[matches[index - 1].end() if index else 0:match.start()]
             right = clause[match.end():matches[index + 1].start() if index + 1 < len(matches) else len(clause)]
-            key = _role(left, right, unit)
+            key = None if _PER_BEFORE.search(left) or _PER_AFTER.search(right) else _role(left, right, unit)
             if (value, unit) in result:
                 if _NEGATIVE.search(right):
                     raise ValueError("negated calculation result")

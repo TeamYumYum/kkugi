@@ -196,6 +196,15 @@ def test_number_only_an_unverified_citation_supports_is_rejected(monkeypatch):
     assert response.status_code==502 and response.json()["code"]=="ANSWER_VALIDATION_FAILED"
 
 
+def test_per_unit_reference_answer_is_published(monkeypatch):
+    # S15P31E101-769: the athlete reference rate is not compared with today's recorded protein.
+    quote = "운동선수의 하루 단백질 섭취 범위는 체중 1kg당 1.2~2.0g이다."
+    text = "오늘 단백질은 48.9g이에요. 운동선수의 단백질 권장량은 체중 1kg당 1.2~2.0g이에요."
+    calls = model(monkeypatch, dict(status="answered", text=text, refs=[quote]), [{**hit(1), "text": quote}])
+    response = post("", payload("단백질을 운동선수 기준으로 평가해 줘", route(True), proteinG=48.9, mealCount=2, loggedDays=1))
+    assert response.status_code == 200 and data(response)[0]["text"] == text and len(calls) == 1
+
+
 def test_abnormal_end(monkeypatch):
     model(monkeypatch, {}, stop="length")
     assert post("",payload("질문",route())).json()["code"]=="GENERATION_FAILED"

@@ -233,3 +233,50 @@ def test_ddp_two_process_cpu_writes_artifacts_once(tmp_path: Path):
         assert (out / name).exists(), name
     assert len(json.loads((out / "history.json").read_text(encoding="utf-8"))) == 2
     assert (out / "train.log").read_text(encoding="utf-8").count("완료: val top1") == 1  # rank 0만 기록한다
+
+
+class _FakeMlflow:
+    """MLflow 서버 없이 run에 남는 태그를 모은다."""
+
+    def __init__(self):
+        self.tags: dict[str, str] = {}
+
+    def set_tracking_uri(self, uri): pass
+    def set_experiment(self, name): pass
+    def log_params(self, params): pass
+    def log_metrics(self, metrics, step=None): pass
+    def log_artifact(self, path, artifact_path=None): pass
+
+    def start_run(self, run_name=None):
+        import contextlib
+
+        return contextlib.nullcontext()
+
+    def set_tags(self, tags):
+        self.tags.update(tags)
+
+
+def test_run_tags_include_correction_dataset(tmp_path: Path, monkeypatch):
+    """승인 쌍을 합친 입력(stats.json의 correction 절)이면 그 버전·입력 SHA를, 모든 run에 labels.csv SHA를 태그로 남긴다(760 T7)."""
+    import hashlib
+    import sys
+
+    ds = _make_dataset(tmp_path)
+    stats = {"dataset_version": "v2+correction-v1", "correction": {"dataset_version": "correction-v1", "input_sha256": "c" * 64}}
+    (ds / "stats.json").write_text(json.dumps(stats), encoding="utf-8")
+    fake = _FakeMlflow()
+    monkeypatch.setitem(sys.modules, "mlflow", fake)
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", "http://mlflow.invalid")
+    cfg = {**tc.DEFAULTS, "name": "run", "dataset_dir": str(ds)}
+    result = {"dataset_version": "v2+correction-v1", "test_top1": None, "test_top5": None, "onnx_max_abs_diff": 0.0}
+    tc._log_to_mlflow(cfg, tmp_path, result, [])
+    assert fake.tags["dataset_labels_sha256"] == hashlib.sha256((ds / "labels.csv").read_bytes()).hexdigest()
+    assert fake.tags["correction_dataset_version"] == "correction-v1"
+    assert fake.tags["correction_input_sha256"] == "c" * 64
+    assert fake.tags["dataset_version"] == "v2+correction-v1"
+
+    # correction 절이 없는 데이터셋은 labels.csv SHA만 더한다
+    (ds / "stats.json").write_text(json.dumps({"dataset_version": "test-v0"}), encoding="utf-8")
+    fake.tags.clear()
+    tc._log_to_mlflow(cfg, tmp_path, {**result, "dataset_version": "test-v0"}, [])
+    assert "dataset_labels_sha256" in fake.tags and "correction_dataset_version" not in fake.tags

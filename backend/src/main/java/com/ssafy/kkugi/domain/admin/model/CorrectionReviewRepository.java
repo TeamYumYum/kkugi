@@ -25,4 +25,7 @@ public interface CorrectionReviewRepository extends Repository<CorrectionReview,
             "select new com.ssafy.kkugi.domain.admin.model.ReviewedDecision(r.photoRecognitionId,"
                     + " r.decision) from CorrectionReview r")
     List<ReviewedDecision> findAllDecisions();
+
+    /** 그 판정의 검수 결과 전체. 승인한 쌍으로 학습 데이터셋을 만드는 데 쓴다(REQ-ADMIN-09). */
+    List<CorrectionReview> findByDecision(ReviewDecision decision);
 }

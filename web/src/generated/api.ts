@@ -1180,6 +1180,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/correction-pairs/approved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 승인한 쌍 전체
+         * @description 관리자가 승인한 예측·수정 쌍 전체를 사진 인식 ID 오름차순으로 돌려준다. 학습 데이터셋을 만드는 입력이다(REQ-ADMIN-09). 반려한 쌍과 검수하지 않은 쌍은 넣지 않는다. 회원이 고치지 않은 쌍과 회원이 지운 식사의 쌍도 승인했으면 넣는다. 페이지로 나누지 않는다. 사진 주소는 10분 뒤 만료되므로 받은 즉시 사진을 내려받는다. 오류: FORBIDDEN(403) ADMIN이 아님, MEMBER_WITHDRAWN(401) 탈퇴한 계정
+         */
+        get: operations["listApprovedCorrectionPairs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/members/me": {
         parameters: {
             query?: never;
@@ -3972,6 +3992,11 @@ export interface components {
              * @example 0.81
              */
             confidence: number;
+            /**
+             * @description 모델이 예측한 클래스 코드. 재학습 라벨을 모델 클래스에 잇는 데 쓴다
+             * @example 01011001
+             */
+            modelFoodCode: string;
         };
         CorrectionPairItemResponse: {
             /** @description 음식 이름 */
@@ -3981,6 +4006,8 @@ export interface components {
              * @description 음식 목록의 음식 ID. 목록에 없는 음식이면 null
              */
             foodId: number | null;
+            /** @description 회원이 만든 개인 음식인지. 학습 데이터셋은 개인 음식을 라벨로 쓰지 않는다 */
+            personalFood: boolean;
             /**
              * Format: int32
              * @description 양(그램). 목록에 없는 음식은 0
@@ -4115,6 +4142,60 @@ export interface components {
              * @example 0.25
              */
             correctionRate: number | null;
+        };
+        ApiResponseApprovedCorrectionPairListResponse: {
+            success?: boolean;
+            data?: components["schemas"]["ApprovedCorrectionPairListResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        ApprovedCorrectionPairListResponse: {
+            /** @description 승인한 쌍. 사진 인식 ID 오름차순이다. 승인한 쌍이 없으면 빈 배열이다 */
+            items: components["schemas"]["ApprovedCorrectionPairResponse"][];
+        };
+        ApprovedCorrectionPairResponse: {
+            /** @description 쌍. 목록의 항목과 같다 */
+            pair: components["schemas"]["CorrectionPairResponse"];
+            /**
+             * Format: date-time
+             * @description 승인한 시각(한국 시간, +09:00)
+             * @example 2026-10-23T14:00:00+09:00
+             */
+            approvedAt: string;
+            /** @description 인식 영역과 그 상자. 영역 번호 차례이며 1개 이상이다 */
+            regions: components["schemas"]["CorrectionPairRegionResponse"][];
+        };
+        /** @description EXIF 회전을 적용한 정방향 사진의 너비와 높이를 1로 본 0-1 좌표. 왼쪽 위가 원점이다 */
+        CorrectionPairRegionBoxResponse: {
+            /**
+             * @description 왼쪽 끝
+             * @example 0.1
+             */
+            x: number;
+            /**
+             * @description 위쪽 끝
+             * @example 0.2
+             */
+            y: number;
+            /**
+             * @description 너비
+             * @example 0.3
+             */
+            width: number;
+            /**
+             * @description 높이
+             * @example 0.4
+             */
+            height: number;
+        };
+        CorrectionPairRegionResponse: {
+            /**
+             * Format: int32
+             * @description 인식 영역 번호(1부터). 후보의 regionNo와 같다
+             * @example 1
+             */
+            regionNo: number;
+            /** @description 영역의 상자. 사진 전체를 한 영역으로 인식했으면 null */
+            box: components["schemas"]["CorrectionPairRegionBoxResponse"] | null;
         };
     };
     responses: never;
@@ -6708,6 +6789,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseCorrectionPairStatsResponse"];
+                };
+            };
+        };
+    };
+    listApprovedCorrectionPairs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseApprovedCorrectionPairListResponse"];
                 };
             };
         };

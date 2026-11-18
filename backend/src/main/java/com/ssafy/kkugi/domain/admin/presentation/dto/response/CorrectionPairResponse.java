@@ -97,7 +97,12 @@ public record CorrectionPairResponse(
                             description = "모델의 신뢰도. 0-1",
                             requiredMode = Schema.RequiredMode.REQUIRED,
                             example = "0.81")
-                    BigDecimal confidence) {}
+                    BigDecimal confidence,
+            @Schema(
+                            description = "모델이 예측한 클래스 코드. 재학습 라벨을 모델 클래스에 잇는 데 쓴다",
+                            requiredMode = Schema.RequiredMode.REQUIRED,
+                            example = "01011001")
+                    String modelFoodCode) {}
 
     @Schema(name = "CorrectionPairItemResponse")
     public record Item(
@@ -108,6 +113,10 @@ public record CorrectionPairResponse(
                             nullable = true,
                             requiredMode = Schema.RequiredMode.REQUIRED)
                     Long foodId,
+            @Schema(
+                            description = "회원이 만든 개인 음식인지. 학습 데이터셋은 개인 음식을 라벨로 쓰지 않는다",
+                            requiredMode = Schema.RequiredMode.REQUIRED)
+                    boolean personalFood,
             @Schema(
                             description = "양(그램). 목록에 없는 음식은 0",
                             requiredMode = Schema.RequiredMode.REQUIRED)
@@ -137,7 +146,8 @@ public record CorrectionPairResponse(
                                                 c.foodName(),
                                                 c.foodId(),
                                                 c.grams(),
-                                                c.confidence()))
+                                                c.confidence(),
+                                                c.modelFoodCode()))
                         .toList(),
                 pair.items().stream()
                         .map(
@@ -145,6 +155,7 @@ public record CorrectionPairResponse(
                                         new Item(
                                                 i.foodName(),
                                                 i.foodId(),
+                                                i.personalFood(),
                                                 i.grams(),
                                                 i.candidateRegionNo(),
                                                 i.candidateRank()))

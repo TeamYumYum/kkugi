@@ -28,6 +28,26 @@ cd ml/evaluation && python -m photo_meal.score --dataset photo_meal/data/phone/l
 확신도 임계값 0.0-0.9의 P/R/F1 곡선과 "클래스 밖인데 확신도 0.5 이상"인 사진 목록은 `photos_result.json`에 남긴다.
 분류기는 그램을 내지 않으므로 그램·kcal 지표는 보지 않는다(`--with-serving-kcal`을 주면 1인분 kcal을 넣어 참고용 합계만 본다).
 
+### 승인 쌍 평가셋 비교 (`correction_compare.py`, S15P31E101-760)
+
+새 모델과 현재 운영 모델을 승인 쌍 평가셋(`ml/datasets/correction_compose.py` 출력의 `correction-eval/`)의 test 분할에서
+`eval_split`으로 평가한다(REQ-ADMIN-11, Q-ADMIN-09). 결과 JSON 하나에 두 모델의 top-1·top-5·평가 건수와 평가셋의
+`dataset_version`·`input_sha256`·`labels.csv` SHA가 남는다.
+
+```bash
+python ml/evaluation/correction_compare.py --new <새 모델 폴더> --current <운영 모델 폴더> \
+    --eval-set <합친 입력>/correction-eval --out C:/aihub/evals/correction-v1.json [--no-box]
+```
+
+- 모델이 모르는 클래스의 행은 `eval_split`이 뺀다. 그래서 모델마다 평가 건수 `n`을 평가셋 `labels.csv`의 test 행 수
+  (`eval_set.rows`)와 대조한다. 결과에는 모델별 `dropped_rows`(빠진 행 수)와 `full_coverage`(모든 행 평가)가 남는다.
+  두 모델 모두 모든 행을 평가했으면 `all_rows_evaluated`가 true다. 빠진 행이 있으면 모델마다 경고를 남긴다.
+  두 모델이 같은 수의 행을 잃으면 `same_n`은 true이므로, 같은 평가 데이터인지는 `all_rows_evaluated`로 본다.
+- 두 모델의 건수가 다르면 `same_n`이 false이고 경고를 남긴다.
+- 교체 판정은 하지 않는다. 교체 게이트(`gate.py`) 조건은 바꾸지 않았다. 가장 헷갈린 음식 쌍 수(Q-ADMIN-10)는 미결이라 남기지 않는다.
+- `MLFLOW_TRACKING_URI`가 있으면 experiment `vision-classifier-eval`에 run 하나로 기록한다. 태그는 승인 쌍 버전·입력 SHA와
+  두 모델 폴더이고, 지표는 `new_top1`·`current_top1`처럼 역할을 앞에 붙인다. 결과 JSON도 올린다.
+
 ## CPU 추론 지연 (`latency.py`, S15P31E101-235)
 
 서빙은 앱 서버(2 vCPU, GPU 없음)의 onnxruntime CPU다. 기준은 사진 한 장 모델 추론 p95 1초 이하다(2026-10-23 확정).

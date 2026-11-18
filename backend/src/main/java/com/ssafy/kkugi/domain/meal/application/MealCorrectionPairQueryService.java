@@ -1,6 +1,8 @@
 package com.ssafy.kkugi.domain.meal.application;
 
+import com.ssafy.kkugi.domain.meal.model.FoodRepository;
 import com.ssafy.kkugi.domain.meal.model.Meal;
+import com.ssafy.kkugi.domain.meal.model.MealItem;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognition;
 import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognitionRepository;
 import com.ssafy.kkugi.domain.meal.model.MealRepository;
@@ -15,6 +17,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -43,6 +46,7 @@ public class MealCorrectionPairQueryService {
 
     private final MealRepository mealRepository;
     private final MealPhotoRecognitionRepository recognitionRepository;
+    private final FoodRepository foodRepository;
     private final MealPhotoUrls photoUrls;
     private final Clock clock;
 
@@ -50,10 +54,12 @@ public class MealCorrectionPairQueryService {
     public MealCorrectionPairQueryService(
             MealRepository mealRepository,
             MealPhotoRecognitionRepository recognitionRepository,
+            FoodRepository foodRepository,
             MealPhotoUrls photoUrls) {
         this(
                 mealRepository,
                 recognitionRepository,
+                foodRepository,
                 photoUrls,
                 Clock.system(MealQueryService.SEOUL));
     }
@@ -61,10 +67,12 @@ public class MealCorrectionPairQueryService {
     MealCorrectionPairQueryService(
             MealRepository mealRepository,
             MealPhotoRecognitionRepository recognitionRepository,
+            FoodRepository foodRepository,
             MealPhotoUrls photoUrls,
             Clock clock) {
         this.mealRepository = mealRepository;
         this.recognitionRepository = recognitionRepository;
+        this.foodRepository = foodRepository;
         this.photoUrls = photoUrls;
         this.clock = clock;
     }
@@ -109,6 +117,14 @@ public class MealCorrectionPairQueryService {
                         .stream()
                         .collect(
                                 Collectors.toMap(MealPhotoRecognition::getId, Function.identity()));
+        Set<Long> personalFoodIds =
+                personalFoodIds(
+                        meals.stream()
+                                .filter(
+                                        meal ->
+                                                recognitions.containsKey(
+                                                        meal.getPhotoRecognitionId()))
+                                .toList());
         List<CorrectionPairView> matched =
                 meals.stream()
                         .filter(meal -> recognitions.containsKey(meal.getPhotoRecognitionId()))
@@ -116,7 +132,8 @@ public class MealCorrectionPairQueryService {
                                 meal ->
                                         CorrectionPairView.of(
                                                 recognitions.get(meal.getPhotoRecognitionId()),
-                                                meal))
+                                                meal,
+                                                personalFoodIds))
                         .filter(filter::matches)
                         .sorted(LATEST_FIRST)
                         .toList();
@@ -151,7 +168,10 @@ public class MealCorrectionPairQueryService {
                                                 recognition ->
                                                         withPhotoUrl(
                                                                 CorrectionPairView.of(
-                                                                        recognition, meal),
+                                                                        recognition,
+                                                                        meal,
+                                                                        personalFoodIds(
+                                                                                List.of(meal))),
                                                                 recognition)));
     }
 
@@ -159,6 +179,17 @@ public class MealCorrectionPairQueryService {
     private CorrectionPairView withPhotoUrl(
             CorrectionPairView view, MealPhotoRecognition recognition) {
         return view.withPhotoUrl(photoUrls.of(recognition.getPhoto()));
+    }
+
+    /** 식사 항목의 음식 가운데 회원 개인 음식의 ID. 음식 목록에 없는 항목은 보지 않는다. */
+    private Set<Long> personalFoodIds(List<Meal> meals) {
+        Set<Long> foodIds =
+                meals.stream()
+                        .flatMap(meal -> meal.getItems().stream())
+                        .map(MealItem::getFoodId)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toSet());
+        return foodIds.isEmpty() ? Set.of() : Set.copyOf(foodRepository.findPersonalIdsIn(foodIds));
     }
 
     private Optional<Meal> targetMeal(long photoRecognitionId) {
