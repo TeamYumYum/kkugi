@@ -27,6 +27,8 @@ kkugi:
     publication:
       # 3초마다 도는 발행 기록 릴레이와 시작 실행을 끈다. 캐시된 컨텍스트에서 저절로 돌면 다른 테스트의 기록을 집는다. 테스트는 릴레이를 직접 부른다(S15P31E101-792)
       relay-enabled: false
+      # 매일 도는 발행 기록 정리를 끈다. 테스트는 정리를 직접 부른다(S15P31E101-792)
+      cleanup-enabled: false
   coaching:
     last-meal:
       batch-enabled: false

@@ -19,4 +19,14 @@ interface EventPublicationRepository extends JpaRepository<EventPublication, Lon
                     + " where p.processedAt is null and p.nextAttemptAt <= :now"
                     + " order by p.nextAttemptAt, p.id")
     List<EventPublication> findDue(@Param("now") LocalDateTime now, Pageable page);
+
+    /**
+     * 이 시각보다 먼저 처리된 줄의 ID다(D11). 처리되지 않은 줄과 멈춘 줄은 {@code processedAt}이 비어 있어 빠진다. MySQL의 {@code
+     * LIMIT}가 있는 {@code DELETE}는 H2에서 돌지 않으므로, ID를 먼저 고르고 {@code IN}으로 지운다.
+     */
+    @Query(
+            "select p.id from EventPublication p"
+                    + " where p.processedAt < :before"
+                    + " order by p.processedAt, p.id")
+    List<Long> findProcessedIdsBefore(@Param("before") LocalDateTime before, Pageable page);
 }
