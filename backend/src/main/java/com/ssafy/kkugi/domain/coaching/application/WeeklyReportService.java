@@ -20,6 +20,7 @@ import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutJudgmentRepository;
 import com.ssafy.kkugi.domain.coaching.model.WeightRecordRepository;
 import com.ssafy.kkugi.domain.meal.application.DailyNutritionView;
 import com.ssafy.kkugi.domain.meal.application.MealQueryService;
+import com.ssafy.kkugi.domain.member.application.MemberSyntheticQueryService;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -36,8 +37,9 @@ import org.springframework.stereotype.Service;
 /**
  * 지난주 주간 리포트를 만든다(REQ-COACH-09, 모델 문서 2.2 주간 리포트, S15P31E101-460 D3·D6·D7).
  *
- * <p>대상은 첫 계획 버전 시작일이 그 주 일요일 이하인 회원이다. 이미 리포트가 있는 회원은 건너뛴다. 숫자를 계산한 뒤 회원마다 바로 AI 코멘트를 받고, 받지 못하면
- * 정해 둔 문구로 저장한다. 다시 부르지 않는다. AI 호출은 트랜잭션 밖에서 하고 저장만 회원마다 새 트랜잭션으로 한다. 한 회원이 실패해도 다음 회원으로 간다.
+ * <p>대상은 첫 계획 버전 시작일이 그 주 일요일 이하인 회원이다. 인공 회원(S15P31E101-791)은 제외한다. 이미 리포트가 있는 회원은 건너뛴다. 숫자를 계산한 뒤
+ * 회원마다 바로 AI 코멘트를 받고, 받지 못하면 정해 둔 문구로 저장한다. 다시 부르지 않는다. AI 호출은 트랜잭션 밖에서 하고 저장만 회원마다 새 트랜잭션으로 한다. 한
+ * 회원이 실패해도 다음 회원으로 간다.
  */
 @Slf4j
 @Service
@@ -58,6 +60,7 @@ public class WeeklyReportService {
     private final MealQueryService meals;
     private final WeeklyReportCommentWriter commentWriter;
     private final WeeklyReportWriter writer;
+    private final MemberSyntheticQueryService syntheticMembers;
     private final CoachingToday today;
 
     /** 지난주(한국 시간) 리포트를 만든다. 새로 만든 수를 돌려준다. */
@@ -86,7 +89,7 @@ public class WeeklyReportService {
         if (reports.existsByMemberIdAndWeekStartDate(memberId, weekStart)) {
             return false;
         }
-        List<CoachingPlan> versions = plans.findByMemberIdOrderByStartedOnAscIdAsc(memberId);
+        List<CoachingPlan> versions = reportPlans(memberId);
         if (!isTarget(versions, weekStart)) {
             return false;
         }
@@ -127,7 +130,14 @@ public class WeeklyReportService {
 
     /** 그 주 리포트의 대상 회원인가. 계획 버전이 있고 첫 시작일(온보딩일)이 그 주 일요일 이하인 회원이다. */
     public boolean isTarget(long memberId, LocalDate weekStart) {
-        return isTarget(plans.findByMemberIdOrderByStartedOnAscIdAsc(memberId), weekStart);
+        return isTarget(reportPlans(memberId), weekStart);
+    }
+
+    private List<CoachingPlan> reportPlans(long memberId) {
+        if (syntheticMembers.isSynthetic(memberId)) {
+            return List.of();
+        }
+        return plans.findByMemberIdOrderByStartedOnAscIdAsc(memberId);
     }
 
     private static boolean isTarget(List<CoachingPlan> versions, LocalDate weekStart) {

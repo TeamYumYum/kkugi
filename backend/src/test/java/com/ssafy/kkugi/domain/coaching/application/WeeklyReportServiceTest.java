@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.ssafy.kkugi.domain.coaching.model.ActivityLevel;
 import com.ssafy.kkugi.domain.coaching.model.CoachingPlan;
@@ -25,6 +26,7 @@ import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutJudgmentRepository;
 import com.ssafy.kkugi.domain.coaching.model.WeightRecordRepository;
 import com.ssafy.kkugi.domain.meal.application.DailyNutritionView;
 import com.ssafy.kkugi.domain.meal.application.MealQueryService;
+import com.ssafy.kkugi.domain.member.application.MemberSyntheticQueryService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -63,6 +65,8 @@ class WeeklyReportServiceTest {
     private final MealQueryService meals = mock(MealQueryService.class);
     private final WeeklyReportCommentWriter commentWriter = mock(WeeklyReportCommentWriter.class);
     private final WeeklyReportWriter writer = mock(WeeklyReportWriter.class);
+    private final MemberSyntheticQueryService syntheticMembers =
+            mock(MemberSyntheticQueryService.class);
     private WeeklyReportService service;
 
     @BeforeEach
@@ -77,6 +81,7 @@ class WeeklyReportServiceTest {
                         meals,
                         commentWriter,
                         writer,
+                        syntheticMembers,
                         new CoachingToday(CLOCK));
         given(plans.findMemberIdsStartedOnOrBefore(WEEK.plusDays(6))).willReturn(List.of(MEMBER));
     }
@@ -212,6 +217,44 @@ class WeeklyReportServiceTest {
 
         WeeklyReport saved = saved();
         assertThat(saved.getMemberId()).isEqualTo(other);
+    }
+
+    // T8 (S15P31E101-791)
+    @Test
+    void skipsSyntheticMemberWithMealRecords() {
+        givenPlanStartedOn(WEEK);
+        givenMeals(WEEK, 7, 1);
+        given(syntheticMembers.isSynthetic(MEMBER)).willReturn(true);
+
+        assertThat(service.createFor(WEEK)).isZero();
+
+        verify(plans, never()).findByMemberIdOrderByStartedOnAscIdAsc(MEMBER);
+        verifyNoInteractions(meals, dailyGoals, weights, judgments, writer, commentWriter);
+    }
+
+    // T9 (S15P31E101-791)
+    @Test
+    void createsOnlyRegularMemberReport() {
+        long synthetic = 8L;
+        given(plans.findMemberIdsStartedOnOrBefore(WEEK.plusDays(6)))
+                .willReturn(List.of(synthetic, MEMBER));
+        given(plans.findByMemberIdOrderByStartedOnAscIdAsc(synthetic))
+                .willReturn(List.of(plan(synthetic, WEEK)));
+        given(syntheticMembers.isSynthetic(synthetic)).willReturn(true);
+        givenPlanStartedOn(WEEK);
+
+        assertThat(service.createFor(WEEK)).isEqualTo(1);
+        assertThat(saved().getMemberId()).isEqualTo(MEMBER);
+    }
+
+    // T10 (S15P31E101-791)
+    @Test
+    void excludesSyntheticMemberFromTargets() {
+        givenPlanStartedOn(WEEK);
+        given(syntheticMembers.isSynthetic(MEMBER)).willReturn(true);
+
+        assertThat(service.isTarget(MEMBER, WEEK)).isFalse();
+        verify(plans, never()).findByMemberIdOrderByStartedOnAscIdAsc(MEMBER);
     }
 
     private void givenPlanStartedOn(LocalDate startedOn) {

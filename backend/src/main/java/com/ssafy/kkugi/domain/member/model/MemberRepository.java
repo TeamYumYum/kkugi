@@ -19,6 +19,17 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
             @Param("provider") SocialProvider provider,
             @Param("providerUserId") String providerUserId);
 
+    @Query(
+            """
+            select count(s) > 0 from SocialAccount s
+            where s.member.id = :memberId and s.provider = :provider
+              and lower(s.email) like concat('%@', :domain)
+            """)
+    boolean existsBySocialEmailDomain(
+            @Param("memberId") long memberId,
+            @Param("provider") SocialProvider provider,
+            @Param("domain") String domain);
+
     boolean existsByIdAndOnboardedAtIsNotNull(Long id);
 
     boolean existsByIdAndStatus(Long id, MemberStatus status);
