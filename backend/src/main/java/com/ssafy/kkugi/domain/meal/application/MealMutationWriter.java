@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.meal.application;
 
+import com.ssafy.kkugi.domain.meal.event.MealChanged;
 import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodAmount;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
@@ -9,6 +10,7 @@ import com.ssafy.kkugi.domain.meal.model.MealRepository;
 import com.ssafy.kkugi.domain.meal.model.MealType;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
+import com.ssafy.kkugi.global.event.DurableEventPublisher;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,7 +34,9 @@ public class MealMutationWriter {
     private final MealRepository repository;
     private final FoodRepository foodRepository;
     private final MealPhotoLookup photoLookup;
+    private final DurableEventPublisher events;
 
+    /** 식사를 고치면 {@link MealChanged}를 발행한다. 규칙 위반으로 거절된 수정에는 발행하지 않는다. */
     @Transactional
     public ChangedMeal change(
             long memberId,
@@ -49,6 +53,7 @@ public class MealMutationWriter {
                 resolveItems(memberId, meal.getItems(), items),
                 photoLookup.referenceOf(meal),
                 now);
+        events.publish(new MealChanged(memberId, meal.getId()));
         return ChangedMeal.from(meal, photoLookup.photoOf(meal));
     }
 

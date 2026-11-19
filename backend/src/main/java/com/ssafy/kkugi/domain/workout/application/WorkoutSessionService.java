@@ -12,6 +12,7 @@ import com.ssafy.kkugi.domain.workout.model.WorkoutSession;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSessionRepository;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
+import com.ssafy.kkugi.global.event.DurableEventPublisher;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -21,7 +22,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,7 +31,7 @@ public class WorkoutSessionService {
     private final PersonalRecordRepository personalRecords;
     private final WorkoutScheduleRepository schedules;
     private final ExerciseRepository exercises;
-    private final ApplicationEventPublisher events;
+    private final DurableEventPublisher events;
     private final Clock clock;
 
     @Autowired
@@ -40,7 +40,7 @@ public class WorkoutSessionService {
             PersonalRecordRepository personalRecords,
             WorkoutScheduleRepository schedules,
             ExerciseRepository exercises,
-            ApplicationEventPublisher events) {
+            DurableEventPublisher events) {
         this(
                 repository,
                 personalRecords,
@@ -55,7 +55,7 @@ public class WorkoutSessionService {
             PersonalRecordRepository personalRecords,
             WorkoutScheduleRepository schedules,
             ExerciseRepository exercises,
-            ApplicationEventPublisher events,
+            DurableEventPublisher events,
             Clock clock) {
         this.repository = repository;
         this.personalRecords = personalRecords;
@@ -67,7 +67,8 @@ public class WorkoutSessionService {
 
     /**
      * 최초 UUID 저장 경합은 재판정하지 않는다. 실패한 호출은 폰의 일시 오류 재전송으로 다시 판정한다. 새로 저장했을 때만 {@link
-     * WorkoutSessionCompleted}를 발행하고, 커밋된 뒤에 전달된다(S15P31E101-259 D2). 재전송·충돌·삭제된 기록에는 발행하지 않는다.
+     * WorkoutSessionCompleted}를 {@link DurableEventPublisher}로 발행하고, 커밋된 뒤에 전달된다(S15P31E101-259
+     * D2). 표시된 핸들러가 있으면 발행 기록이 저장과 함께 커밋되어 전달이 유실되지 않는다. 재전송·충돌·삭제된 기록에는 발행하지 않는다.
      */
     @Transactional
     public WorkoutSessionStoreResult store(long memberId, UUID clientUuid, WorkoutRecordData data) {
@@ -106,7 +107,7 @@ public class WorkoutSessionService {
             schedules.flush();
         }
         var newRecords = storePersonalRecords(memberId, session.getId(), data);
-        events.publishEvent(new WorkoutSessionCompleted(memberId, session.getId(), data.endedAt()));
+        events.publish(new WorkoutSessionCompleted(memberId, session.getId(), data.endedAt()));
         return new WorkoutSessionStoreResult(
                 WorkoutSessionStoreResult.Status.CREATED,
                 session.getId(),

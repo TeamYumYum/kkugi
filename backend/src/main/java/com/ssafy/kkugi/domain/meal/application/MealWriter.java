@@ -1,5 +1,7 @@
 package com.ssafy.kkugi.domain.meal.application;
 
+import com.ssafy.kkugi.domain.meal.event.MealChanged;
+import com.ssafy.kkugi.domain.meal.event.MealRecorded;
 import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodAmount;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
@@ -12,6 +14,7 @@ import com.ssafy.kkugi.domain.meal.model.MealRepository;
 import com.ssafy.kkugi.domain.meal.model.MealType;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
+import com.ssafy.kkugi.global.event.DurableEventPublisher;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +35,12 @@ public class MealWriter {
     private final MealPhotoRecognitionRepository photoRecognitionRepository;
     private final MealPhotoLookup photoLookup;
     private final FoodRepository foodRepository;
+    private final DurableEventPublisher events;
 
+    /**
+     * 새 식사를 만들면 {@link MealRecorded}를, 더 높은 저장 순번으로 내용을 새로 쓰면 {@link MealChanged}를 발행한다. 같거나 낮은 순번의
+     * 재전송과 예외로 끝나는 호출에는 발행하지 않는다.
+     */
     @Transactional
     public MealSaveResult write(
             long memberId,
@@ -53,7 +61,8 @@ public class MealWriter {
                 throw new MealException.PhotoRecognitionConflict();
             }
             MealPhotoReference photo = photoLookup.referenceOf(existing);
-            if (clientRevision <= existing.getClientRevision()) {
+            boolean replaced = clientRevision > existing.getClientRevision();
+            if (!replaced) {
                 if (clientRevision == existing.getClientRevision()
                         && !sameItems(existing.getItems(), commands)) {
                     throw new MealException.ClientRevisionConflict();
@@ -76,7 +85,11 @@ public class MealWriter {
                         photo,
                         now);
             }
-            return result(repository.saveAndFlush(existing), false);
+            Meal saved = repository.saveAndFlush(existing);
+            if (replaced) {
+                events.publish(new MealChanged(memberId, saved.getId()));
+            }
+            return result(saved, false);
         }
         List<MealItem> items = resolveItems(memberId, commands);
         Meal meal =
@@ -90,7 +103,9 @@ public class MealWriter {
                         unusedPhoto(memberId, photoRecognitionId),
                         now,
                         fromLastMealCard);
-        return result(repository.saveAndFlush(meal), true);
+        Meal saved = repository.saveAndFlush(meal);
+        events.publish(new MealRecorded(memberId, saved.getId()));
+        return result(saved, true);
     }
 
     /** 새 기록이나 높은 저장 순번에만 현재 음식 목록의 이름과 영양을 적용한다. 다른 회원의 개인 음식은 없는 음식과 같이 거절한다. */
