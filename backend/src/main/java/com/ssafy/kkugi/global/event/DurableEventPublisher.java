@@ -1,6 +1,7 @@
 package com.ssafy.kkugi.global.event;
 
 import com.ssafy.kkugi.global.event.DurableEventHandlerRegistry.Handler;
+import com.ssafy.kkugi.global.event.EventPublicationDelivery.Pending;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -71,20 +72,19 @@ public class DurableEventPublisher {
     private void record(Object event, List<Handler> handlers) {
         String payload = delivery.write(event);
         LocalDateTime now = time.now();
-        List<Runnable> deliveries = new ArrayList<>(handlers.size());
+        List<Pending> deliveries = new ArrayList<>(handlers.size());
         for (Handler handler : handlers) {
             EventPublication publication =
                     repository.save(
                             EventPublication.record(
                                     event.getClass().getName(), handler.id(), payload, now));
-            long id = publication.getId();
-            deliveries.add(() -> delivery.submit(id, handler, payload, now));
+            deliveries.add(Pending.of(publication, handler));
         }
         TransactionSynchronizationManager.registerSynchronization(
                 new TransactionSynchronization() {
                     @Override
                     public void afterCommit() {
-                        deliveries.forEach(Runnable::run);
+                        deliveries.forEach(delivery::submit);
                     }
                 });
     }

@@ -135,11 +135,22 @@ class DurableEventHandlerRegistry implements SmartInitializingSingleton {
     record Handler(
             String id, Class<?> eventType, Object bean, Method method, Class<?> declaringType) {
 
-        void invoke(Object event) throws Throwable {
+        /**
+         * 핸들러를 부른다. 핸들러가 던진 예외는 반사 호출의 포장을 벗겨 그대로 던진다. {@link Error}는 다시 전달로 회복할 실패가 아니므로 감싸지 않고
+         * 그대로 올려 보낸다.
+         */
+        void invoke(Object event) throws Exception {
             try {
                 method.invoke(bean, event);
             } catch (InvocationTargetException e) {
-                throw e.getTargetException();
+                Throwable target = e.getTargetException();
+                if (target instanceof Exception exception) {
+                    throw exception;
+                }
+                if (target instanceof Error error) {
+                    throw error;
+                }
+                throw e;
             }
         }
 

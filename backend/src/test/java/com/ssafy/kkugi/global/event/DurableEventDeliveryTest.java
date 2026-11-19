@@ -3,8 +3,14 @@ package com.ssafy.kkugi.global.event;
 import static com.ssafy.kkugi.global.event.DurableEventTestConfig.RecordingHandlers.FIRST;
 import static com.ssafy.kkugi.global.event.DurableEventTestConfig.RecordingHandlers.SECOND;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.ssafy.kkugi.global.event.DurableEventTestConfig.MovableClock;
 import com.ssafy.kkugi.global.event.DurableEventTestConfig.RecordingHandlers;
+import com.ssafy.kkugi.global.event.EventPublicationDelivery.Pending;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -19,22 +25,34 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 // 플랜 S15P31E101-792 T7. 한 이벤트를 듣는 두 핸들러 중 하나만 실패하면 실패한 쪽에만 다시 전달한다.
-// 다시 전달은 릴레이가 쓰는 전달 경로(EventPublicationDelivery.deliver)를 직접 불러 확인한다. 릴레이를 거치는 확인은 2단계에서 더한다.
+// 다시 전달은 릴레이를 직접 불러 확인한다(테스트 설정은 릴레이의 정기 실행을 끈다).
 @SpringBootTest
 @Import(DurableEventTestConfig.class)
 class DurableEventDeliveryTest {
 
     @Autowired private DurableEventPublisher publisher;
     @Autowired private EventPublicationRepository repository;
+    @Autowired private EventPublicationRelay relay;
     @Autowired private EventPublicationDelivery delivery;
     @Autowired private DurableEventHandlerRegistry registry;
+    @Autowired private MovableClock clock;
     @Autowired private RecordingHandlers handlers;
     @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @Autowired private PlatformTransactionManager transactionManager;
 
     @BeforeEach
+    void setUp() {
+        clean();
+        clock.set(Instant.parse("2026-11-19T03:00:00Z"));
+    }
+
     @AfterEach
-    void clean() {
+    void tearDown() {
+        clean();
+        clock.reset();
+    }
+
+    private void clean() {
         EventExecutorIdle.waitFor(eventExecutor);
         repository.deleteAllInBatch();
         handlers.reset();
@@ -68,17 +86,36 @@ class DurableEventDeliveryTest {
                 .executeWithoutResult(status -> publisher.publish(event));
         EventExecutorIdle.waitFor(eventExecutor);
         handlers.failing.put(FIRST, false);
+        assertThat(rowsByHandler().get(FIRST).getProcessedAt()).isNull();
 
-        EventPublication failed = rowsByHandler().get(FIRST);
-        delivery.deliver(
-                failed.getId(),
-                registry.find(FIRST).orElseThrow(),
-                failed.getPayload(),
-                failed.getCreatedAt());
+        // 기록을 만든 지 5초가 지나면 릴레이가 처리되지 않은 줄만 집는다
+        clock.advance(Duration.ofSeconds(5));
+        assertThat(relay.relay()).isEqualTo(1);
+        EventExecutorIdle.waitFor(eventExecutor);
 
+        assertThat(rowsByHandler().get(FIRST).getAttempts()).isEqualTo(2);
         assertThat(rowsByHandler().get(FIRST).getProcessedAt()).isNotNull();
         assertThat(handlers.received(FIRST)).hasSize(2).last().isEqualTo(event);
         assertThat(handlers.received(SECOND)).hasSize(1);
+    }
+
+    // T7: 핸들러가 던진 Error는 잡지 않는다. 다시 전달로 회복할 실패가 아니므로 실행기 스레드까지 올려 보낸다. 줄은 처리되지 않은 채 남는다
+    @Test
+    void errorFromHandlerIsNotSwallowedAndRowStaysUnprocessed() {
+        EventPublication row =
+                repository.save(
+                        EventPublication.record(
+                                TestDurableEvent.class.getName(),
+                                FIRST,
+                                delivery.write(TestDurableEvent.of("t7-error")),
+                                LocalDateTime.of(2026, 11, 19, 12, 0)));
+        handlers.erroring.put(FIRST, true);
+
+        assertThatThrownBy(
+                        () -> delivery.deliver(Pending.of(row, registry.find(FIRST).orElseThrow())))
+                .isInstanceOf(AssertionError.class);
+
+        assertThat(repository.findById(row.getId()).orElseThrow().getProcessedAt()).isNull();
     }
 
     private Map<String, EventPublication> rowsByHandler() {
