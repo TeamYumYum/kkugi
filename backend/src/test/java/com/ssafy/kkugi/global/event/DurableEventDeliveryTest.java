@@ -3,7 +3,6 @@ package com.ssafy.kkugi.global.event;
 import static com.ssafy.kkugi.global.event.DurableEventTestConfig.RecordingHandlers.FIRST;
 import static com.ssafy.kkugi.global.event.DurableEventTestConfig.RecordingHandlers.SECOND;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ssafy.kkugi.global.event.DurableEventTestConfig.MovableClock;
 import com.ssafy.kkugi.global.event.DurableEventTestConfig.RecordingHandlers;
@@ -12,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
@@ -101,7 +101,7 @@ class DurableEventDeliveryTest {
 
     // T7: 핸들러가 던진 Error는 잡지 않는다. 다시 전달로 회복할 실패가 아니므로 실행기 스레드까지 올려 보낸다. 줄은 처리되지 않은 채 남는다
     @Test
-    void errorFromHandlerIsNotSwallowedAndRowStaysUnprocessed() {
+    void errorFromHandlerIsNotSwallowedAndRowStaysUnprocessed() throws InterruptedException {
         EventPublication row =
                 repository.save(
                         EventPublication.record(
@@ -111,10 +111,24 @@ class DurableEventDeliveryTest {
                                 LocalDateTime.of(2026, 11, 19, 12, 0)));
         handlers.erroring.put(FIRST, true);
 
-        assertThatThrownBy(
-                        () -> delivery.deliver(Pending.of(row, registry.find(FIRST).orElseThrow())))
-                .isInstanceOf(AssertionError.class);
+        // 핸들러는 이벤트 전용 스레드에서만 불리므로 같은 접두사의 스레드에서 실행한다
+        AtomicReference<Throwable> thrown = new AtomicReference<>();
+        Thread eventThread =
+                new Thread(
+                        () -> {
+                            try {
+                                delivery.deliver(
+                                        Pending.of(row, registry.find(FIRST).orElseThrow()));
+                            } catch (Throwable e) {
+                                thrown.set(e);
+                            }
+                        },
+                        "event-test-error");
+        eventThread.start();
+        eventThread.join(10_000);
 
+        assertThat(thrown.get()).isInstanceOf(AssertionError.class);
+        assertThat(handlers.received(FIRST)).hasSize(1);
         assertThat(repository.findById(row.getId()).orElseThrow().getProcessedAt()).isNull();
     }
 

@@ -69,9 +69,21 @@ class EventPublicationDelivery {
         executor.execute(() -> deliver(pending));
     }
 
-    /** 핸들러를 부르고, 정상으로 끝나면 처리됨으로 표시한다. 핸들러의 예외는 밖으로 던지지 않는다. */
+    /** 핸들러를 부르고, 정상으로 끝나면 처리됨으로 표시한다. 핸들러의 예외는 밖으로 던지지 않는다. 이벤트 전용 스레드가 아닌 곳에서 불리면 핸들러를 부르지 않는다. */
     void deliver(Pending pending) {
         Handler handler = pending.handler();
+        if (!Thread.currentThread().getName().startsWith(AsyncEventConfig.THREAD_NAME_PREFIX)) {
+            // 대기열이 차면 넣은 스레드가 직접 실행한다(AsyncEventConfig.WarnAndCallerRuns).
+            // 커밋 뒤 콜백의 요청 스레드에서 돌면 핸들러의 DB 작업이 커밋되지 않으므로 부르지 않는다.
+            // 줄은 그대로 남아 릴레이가 다시 전달한다
+            log.warn(
+                    "이벤트 전용 스레드가 아니라 핸들러를 부르지 않는다. 릴레이가 다시 전달한다. handler={}, publicationId={},"
+                            + " thread={}",
+                    handler.id(),
+                    pending.publicationId(),
+                    Thread.currentThread().getName());
+            return;
+        }
         try {
             handler.invoke(payloads.readValue(pending.payload(), handler.eventType()));
         } catch (Exception e) {

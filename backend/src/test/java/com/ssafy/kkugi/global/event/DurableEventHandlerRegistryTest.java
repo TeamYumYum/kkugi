@@ -144,6 +144,19 @@ class DurableEventHandlerRegistryTest {
         runner.withBean(LongestId.class).run(context -> assertThat(context).hasNotFailed());
     }
 
+    // T15
+    @Test
+    void nonPublicMethodFailsStartup() {
+        runner.withBean(NonPublicMethod.class)
+                .run(
+                        context ->
+                                assertFailure(
+                                        context.getStartupFailure(),
+                                        "public이어야 한다",
+                                        NonPublicMethod.class.getName() + ".on",
+                                        "test.non-public"));
+    }
+
     private static void assertFailure(Throwable failure, String... fragments) {
         assertThat(failure).isNotNull();
         Throwable root = failure;
@@ -214,5 +227,10 @@ class DurableEventHandlerRegistryTest {
                         "a1234567890123456789012345678901234567890123456789"
                                 + "01234567890123456789012345678901234567890123456789")
         public void on(TestDurableEvent event) {}
+    }
+
+    static class NonPublicMethod {
+        @DurableEventHandler(id = "test.non-public")
+        void on(TestDurableEvent event) {}
     }
 }

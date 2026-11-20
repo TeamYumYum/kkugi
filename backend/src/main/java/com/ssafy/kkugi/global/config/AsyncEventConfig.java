@@ -33,7 +33,7 @@ public class AsyncEventConfig {
     static final int THREADS = 4;
     static final int QUEUE_CAPACITY = 500;
     static final int AWAIT_TERMINATION_SECONDS = 8;
-    static final String THREAD_NAME_PREFIX = "event-";
+    public static final String THREAD_NAME_PREFIX = "event-";
 
     @Bean(EVENT_EXECUTOR)
     ThreadPoolTaskExecutor eventExecutor() {

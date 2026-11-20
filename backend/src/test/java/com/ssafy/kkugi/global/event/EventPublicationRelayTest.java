@@ -213,21 +213,57 @@ class EventPublicationRelayTest {
         assertThat(reload(row).getProcessedAt()).isNotNull();
     }
 
-    // T12
+    // T12: 등록되지 않은 핸들러의 줄은 실패한 시도처럼 다룬다. blue/green 배포 중 옛 서버의 릴레이가 새 핸들러의 줄을 집는 경우다
     @Test
-    void rowOfUnknownHandlerIsStoppedWithErrorLog(CapturedOutput output) {
+    void rowOfUnknownHandlerIsDeferredLikeFailedAttempt(CapturedOutput output) {
         EventPublication row = unsentRow("test.unknown", "t12");
-        clock.advance(Duration.ofSeconds(6));
+        clock.advance(Duration.ofSeconds(5));
 
-        relayAndWait();
+        assertThat(relay.relay()).isZero();
+        EventExecutorIdle.waitFor(eventExecutor);
 
         EventPublication after = reload(row);
-        assertThat(after.getNextAttemptAt()).isNull();
+        assertThat(after.getAttempts()).isEqualTo(2);
+        assertThat(after.getNextAttemptAt()).isEqualTo(now().plusSeconds(30));
         assertThat(after.getProcessedAt()).isNull();
-        assertThat(after.getAttempts()).isEqualTo(1);
+        assertThat(output.getOut())
+                .contains("\"level\":\"WARN\"")
+                .contains("handler=test.unknown, publicationId=" + row.getId() + ", attempts=2");
+    }
+
+    // T12: 등록되지 않은 핸들러의 줄도 다섯 번을 모두 쓰면 멈추고 오류 로그와 exhausted 지표를 남긴다
+    @Test
+    void rowOfUnknownHandlerStopsAfterFiveAttempts(CapturedOutput output) {
+        EventPublication row = unsentRow("test.unknown", "t12-stop");
+        double exhaustedBefore = exhaustedCount("test.unknown");
+        List<Duration> gaps =
+                List.of(
+                        Duration.ofSeconds(5),
+                        Duration.ofSeconds(30),
+                        Duration.ofMinutes(5),
+                        Duration.ofMinutes(30));
+        // 2번째에서 5번째 시도: 핸들러를 찾지 못해 실패로 보고 미룬다
+        for (int attempt = 2; attempt <= 5; attempt++) {
+            clock.advance(gaps.get(attempt - 2));
+            relayAndWait();
+            EventPublication after = reload(row);
+            assertThat(after.getAttempts()).isEqualTo(attempt);
+            assertThat(after.getNextAttemptAt()).isNotNull();
+        }
+        assertThat(exhaustedCount("test.unknown")).isEqualTo(exhaustedBefore);
+
+        // 다섯 번을 모두 썼으므로 다음 차례에 멈춘다
+        clock.advance(Duration.ofMinutes(30));
+        relayAndWait();
+
+        EventPublication stopped = reload(row);
+        assertThat(stopped.getNextAttemptAt()).isNull();
+        assertThat(stopped.getProcessedAt()).isNull();
+        assertThat(stopped.getAttempts()).isEqualTo(5);
+        assertThat(exhaustedCount("test.unknown")).isEqualTo(exhaustedBefore + 1);
         assertThat(output.getOut())
                 .contains("\"level\":\"ERROR\"")
-                .contains("handler=test.unknown, publicationId=" + row.getId());
+                .contains("handler=test.unknown, publicationId=" + row.getId() + ", attempts=5");
     }
 
     // T13
