@@ -19,6 +19,8 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
  * 잠깐 되살아나므로, 그 순간을 경고 로그로 남긴다. 종료할 때는 대기열을 비우되 Docker 강제 종료(10초) 전에 끝나도록 8초까지만 기다린다.
  *
  * <p>대기열은 메모리에 있어 서버가 꺼지면 남은 작업이 사라진다(알려진 한계, 플랜 설계 결정 9).
+ *
+ * <p>{@code @DurableEventHandler}로 표시한 핸들러는 발행 기록이 남아 릴레이가 다시 전달한다(ADR-0035).
  */
 @Slf4j
 @Configuration
@@ -31,7 +33,7 @@ public class AsyncEventConfig {
     static final int THREADS = 4;
     static final int QUEUE_CAPACITY = 500;
     static final int AWAIT_TERMINATION_SECONDS = 8;
-    static final String THREAD_NAME_PREFIX = "event-";
+    public static final String THREAD_NAME_PREFIX = "event-";
 
     @Bean(EVENT_EXECUTOR)
     ThreadPoolTaskExecutor eventExecutor() {

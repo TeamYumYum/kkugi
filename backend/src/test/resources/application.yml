@@ -23,6 +23,12 @@ kkugi:
   scheduler-lock:
     # 테스트는 같은 컨텍스트에서 작업을 여러 번 부른다. 최소 잠금을 두면 서버 시작 실행 뒤 30초 동안 같은 작업이 건너뛰어진다(S15P31E101-509)
     lock-at-least-for: PT0S
+  event:
+    publication:
+      # 3초마다 도는 발행 기록 릴레이와 시작 실행을 끈다. 캐시된 컨텍스트에서 저절로 돌면 다른 테스트의 기록을 집는다. 테스트는 릴레이를 직접 부른다(S15P31E101-792)
+      relay-enabled: false
+      # 매일 도는 발행 기록 정리를 끈다. 테스트는 정리를 직접 부른다(S15P31E101-792)
+      cleanup-enabled: false
   coaching:
     last-meal:
       batch-enabled: false
