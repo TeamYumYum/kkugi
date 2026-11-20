@@ -113,12 +113,11 @@ class WorkoutSessionControllerTest {
     }
 
     /**
-     * 지급기와 획득 조회는 저장 경로 밖의 규칙이므로 여기서는 고정한다. 응답의 newBadges는 지급기의 반환값이 아니라 조회 결과다(플랜 S15P31E101-790
-     * D5). 실제 지급과 조회는 WorkoutBadgeAwardIntegrationTest가 본다.
+     * 지급기와 획득 조회는 저장 경로 밖의 규칙이므로 여기서는 고정한다. 지급기 대역은 아무것도 하지 않는다. 응답의 newBadges는 조회 결과다(플랜
+     * S15P31E101-790 D5). 실제 지급과 조회는 WorkoutBadgeAwardIntegrationTest가 본다.
      */
     @BeforeEach
     void stubBadgeAwarder() {
-        given(badgeAwarder.award(anyLong(), anyString())).willReturn(List.of());
         given(badgeQuery.earnedSince(anyLong(), anyString(), any())).willReturn(List.of());
     }
 
@@ -186,7 +185,7 @@ class WorkoutSessionControllerTest {
     // 지시서 바꿀 동작 5. 첫 기록 지급이 예외를 던지면 응답은 201이고 newBadges는 빈 목록이다. 이때 조회를 부르지 않는다
     @Test
     void 지급기가_실패해도_운동_기록은_저장되고_응답은_정상이다() throws Exception {
-        given(badgeAwarder.award(eq(A), anyString())).willThrow(new IllegalStateException("지급 실패"));
+        doThrow(new IllegalStateException("지급 실패")).when(badgeAwarder).award(eq(A), anyString());
         given(badgeQuery.earnedSince(eq(A), anyString(), any()))
                 .willReturn(List.of(workoutFirstRecord()));
 

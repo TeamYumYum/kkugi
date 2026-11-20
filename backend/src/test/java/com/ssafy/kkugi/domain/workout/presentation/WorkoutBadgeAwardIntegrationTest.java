@@ -1,17 +1,21 @@
 package com.ssafy.kkugi.domain.workout.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ssafy.kkugi.domain.growth.application.BadgeNotifier;
 import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeAwarder;
-import com.ssafy.kkugi.domain.growth.application.GrowthBadge;
+import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeQuery;
+import com.ssafy.kkugi.domain.growth.application.GrowthRecorder;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.domain.workout.model.BodyPart;
 import com.ssafy.kkugi.domain.workout.model.Equipment;
@@ -28,6 +32,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,8 +52,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 플랜 S15P31E101-790 T8(응답 부분)·T21·T22. 운동 기록을 올리면 업로드 응답에 이 기록으로 받은 첫 기록 뱃지가 담기는지 실제 지급기, 실제 조회, 실제
- * Growth 이벤트 핸들러로 끝까지 본다.
+ * 플랜 S15P31E101-790 T7c(운동 쪽)·T8(응답 부분)·T21·T22. 운동 기록을 올리면 업로드 응답에 이 기록으로 받은 첫 기록 뱃지가 담기는지 실제 지급기,
+ * 실제 조회, 실제 Growth 이벤트 핸들러로 끝까지 본다.
  *
  * <p>{@code WorkoutSessionControllerTest}는 지급기와 획득 조회를 가짜로 바꿔 응답에 값이 실리는지만 본다. 핸들러가 누적 뱃지를 지급하는지는
  * {@code WorkoutRecordBadgeAwardTest}가, Coaching 수신은 {@code WorkoutSessionCompletedDeliveryTest}가
@@ -76,6 +82,8 @@ class WorkoutBadgeAwardIntegrationTest {
     @MockitoBean private MemberOnboardingStatus onboardingStatus;
     @MockitoBean private BadgeNotifier badgeNotifier;
     @MockitoSpyBean private FirstRecordBadgeAwarder firstRecordBadgeAwarder;
+    @MockitoSpyBean private FirstRecordBadgeQuery firstRecordBadgeQuery;
+    @MockitoSpyBean private GrowthRecorder recorder;
 
     private long exerciseId;
 
@@ -149,21 +157,49 @@ class WorkoutBadgeAwardIntegrationTest {
         assertThat(earnedCodes()).containsExactlyInAnyOrder(WORKOUT_FIRST, VOLUME_1000);
     }
 
+    // T7c의 운동 쪽(리뷰 U2). 지급기는 실제 것을 쓰고, 요청 처리 스레드에서 부른 지급 저장만 실패한다.
+    // 지급기가 그 실패를 컨트롤러에 알리므로 응답은 201·빈 목록이고 획득 조회를 부르지 않는다.
+    // Growth 이벤트 핸들러가 결국 첫 운동 뱃지를 지급한다
+    @Test
+    void 요청_처리_스레드의_지급_저장만_실패하면_빈_목록이고_핸들러가_지급한다() throws Exception {
+        CountDownLatch requestThreadFailed = new CountDownLatch(1);
+        doAnswer(
+                        invocation -> {
+                            if (!Thread.currentThread().getName().startsWith("event-")) {
+                                requestThreadFailed.countDown();
+                                throw new IllegalStateException("요청 처리 스레드의 지급 저장 실패");
+                            }
+                            // 핸들러가 먼저 지급하면 요청 처리 스레드는 줄 것이 없어 지급 저장을 부르지 않는다.
+                            // 그래서 핸들러는 요청 처리 스레드가 실패한 뒤에 지급한다
+                            requestThreadFailed.await(10, TimeUnit.SECONDS);
+                            return invocation.callRealMethod();
+                        })
+                .when(recorder)
+                .award(anyLong(), any(), any());
+
+        upload(freeWorkout(UUID.randomUUID(), 50, 5))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.newBadges.length()").value(0));
+        awaitHandlers();
+
+        // 요청 처리 스레드가 실제로 지급 저장까지 갔다가 실패했다
+        assertThat(requestThreadFailed.getCount()).isZero();
+        verify(firstRecordBadgeQuery, never()).earnedSince(anyLong(), anyString(), any());
+        assertThat(earnedRowIds(WORKOUT_FIRST)).hasSize(1);
+    }
+
     // T21. Growth 이벤트 핸들러가 먼저 첫 운동 뱃지를 지급한 뒤에 요청 처리 스레드가 지급을 시도해도
     // 201 응답의 newBadges에 그 뱃지가 있고, 요청 처리 스레드는 새로 지급하지 않는다
     @Test
     void 핸들러가_먼저_지급해도_응답에_첫_운동_뱃지가_담긴다() throws Exception {
-        AtomicReference<List<GrowthBadge>> awardedByRequestThread = new AtomicReference<>();
+        AtomicReference<List<Long>> rowsBeforeRequestThread = new AtomicReference<>();
         doAnswer(
                         invocation -> {
                             // 저장이 커밋된 뒤다. 핸들러가 지급을 끝낼 때까지 기다린 다음에 실제 지급을 시도한다
                             EventExecutorIdle.waitFor(eventExecutor);
                             assertThat(earnedCodes()).contains(WORKOUT_FIRST);
-                            @SuppressWarnings("unchecked")
-                            List<GrowthBadge> awarded =
-                                    (List<GrowthBadge>) invocation.callRealMethod();
-                            awardedByRequestThread.set(awarded);
-                            return awarded;
+                            rowsBeforeRequestThread.set(earnedRowIds(WORKOUT_FIRST));
+                            return invocation.callRealMethod();
                         })
                 .when(firstRecordBadgeAwarder)
                 .award(anyLong(), anyString());
@@ -173,8 +209,9 @@ class WorkoutBadgeAwardIntegrationTest {
                 .andExpect(jsonPath("$.data.newBadges.length()").value(1))
                 .andExpect(jsonPath("$.data.newBadges[0].code").value(WORKOUT_FIRST));
 
-        assertThat(awardedByRequestThread.get()).isEmpty();
-        assertThat(earnedRowIds(WORKOUT_FIRST)).hasSize(1);
+        // 지급기는 지급한 뱃지를 돌려주지 않는다. 요청 처리 스레드의 시도 앞뒤로 획득 행이 같은지로 본다
+        assertThat(rowsBeforeRequestThread.get()).hasSize(1);
+        assertThat(earnedRowIds(WORKOUT_FIRST)).isEqualTo(rowsBeforeRequestThread.get());
     }
 
     // T22. 첫 운동 뱃지가 커밋된 상태에서 같은 clientUuid로 다시 올리면 200이고 newBadges에 첫 운동 뱃지가 있다.

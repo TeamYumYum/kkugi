@@ -1,18 +1,22 @@
 package com.ssafy.kkugi.domain.meal.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeAwarder;
+import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeQuery;
 import com.ssafy.kkugi.domain.growth.application.GrowthAwardTime;
-import com.ssafy.kkugi.domain.growth.application.GrowthBadge;
+import com.ssafy.kkugi.domain.growth.application.GrowthRecorder;
 import com.ssafy.kkugi.domain.meal.application.MealClock;
 import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
@@ -26,6 +30,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,8 +50,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * 플랜 S15P31E101-589 T12·T13·T14와 플랜 S15P31E101-790 T5·T6·T7b·T19. 식사를 저장하면 뱃지가 실제로 생기고, 저장 응답에 이
- * 식사로 받은 첫 기록 뱃지가 담기는지 끝까지 본다.
+ * 플랜 S15P31E101-589 T12·T13·T14와 플랜 S15P31E101-790 T5·T6·T7b·T7c·T19. 식사를 저장하면 뱃지가 실제로 생기고, 저장 응답에
+ * 이 식사로 받은 첫 기록 뱃지가 담기는지 끝까지 본다.
  *
  * <p>{@code MealControllerTest}는 지급기와 획득 조회를 가짜로 바꿔 응답에 값이 실리는지만 본다. 그래서 "기록을 저장하면 뱃지를
  * 받는다"(REQ-GROWTH-08) 자체는 아무도 확인하지 않았다(리뷰 R1 F3 · R2). 여기서는 실제 지급기, 실제 조회, 실제 Growth 이벤트 핸들러로 DB에
@@ -77,6 +83,8 @@ class MealBadgeAwardIntegrationTest {
     @MockitoBean private GrowthAwardTime awardTime;
     @MockitoBean private MemberOnboardingStatus onboardingStatus;
     @MockitoSpyBean private FirstRecordBadgeAwarder firstRecordBadgeAwarder;
+    @MockitoSpyBean private FirstRecordBadgeQuery firstRecordBadgeQuery;
+    @MockitoSpyBean private GrowthRecorder recorder;
 
     @BeforeEach
     void setUp() {
@@ -195,22 +203,52 @@ class MealBadgeAwardIntegrationTest {
         assertThat(awardedCodes()).containsExactly("DIET_FIRST_RECORD");
     }
 
+    // 790 T7c(리뷰 U2). 지급기는 실제 것을 쓰고, 요청 처리 스레드에서 부른 지급 저장만 실패한다.
+    // 지급기가 그 실패를 컨트롤러에 알리므로 응답은 201·빈 목록이고 획득 조회를 부르지 않는다.
+    // Growth 이벤트 핸들러가 결국 첫 식사 뱃지를 지급한다
+    @Test
+    void recorderFailureOnRequestThreadReachesControllerAndHandlerStillAwards() throws Exception {
+        long rice = rice();
+        CountDownLatch requestThreadFailed = new CountDownLatch(1);
+        doAnswer(
+                        invocation -> {
+                            if (!Thread.currentThread().getName().startsWith("event-")) {
+                                requestThreadFailed.countDown();
+                                throw new IllegalStateException("요청 처리 스레드의 지급 저장 실패");
+                            }
+                            // 핸들러가 먼저 지급하면 요청 처리 스레드는 줄 것이 없어 지급 저장을 부르지 않는다.
+                            // 그래서 핸들러는 요청 처리 스레드가 실패한 뒤에 지급한다
+                            requestThreadFailed.await(10, TimeUnit.SECONDS);
+                            return invocation.callRealMethod();
+                        })
+                .when(recorder)
+                .award(anyLong(), any(), any());
+
+        save(body(UUID.randomUUID().toString(), rice))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.newBadges.length()").value(0));
+        awaitHandlers();
+
+        // 요청 처리 스레드가 실제로 지급 저장까지 갔다가 실패했다
+        assertThat(requestThreadFailed.getCount()).isZero();
+        verify(firstRecordBadgeQuery, never()).earnedSince(anyLong(), anyString(), any());
+        assertThat(mealCount()).isEqualTo(1);
+        assertThat(awardedCodes()).containsExactly("DIET_FIRST_RECORD");
+    }
+
     // 790 T19. Growth 이벤트 핸들러가 먼저 첫 식사 뱃지를 지급한 뒤에 요청 처리 스레드가 지급을 시도해도
     // 201 응답의 newBadges에 그 뱃지가 있고, 요청 처리 스레드는 새로 지급하지 않는다
     @Test
     void responseCarriesBadgeAwardedFirstByHandler() throws Exception {
         long rice = rice();
-        AtomicReference<List<GrowthBadge>> awardedByRequestThread = new AtomicReference<>();
+        AtomicReference<List<Long>> rowsBeforeRequestThread = new AtomicReference<>();
         doAnswer(
                         invocation -> {
                             // 저장이 커밋된 뒤다. 핸들러가 지급을 끝낼 때까지 기다린 다음에 실제 지급을 시도한다
                             EventExecutorIdle.waitFor(eventExecutor);
                             assertThat(awardedCodes()).containsExactly("DIET_FIRST_RECORD");
-                            @SuppressWarnings("unchecked")
-                            List<GrowthBadge> awarded =
-                                    (List<GrowthBadge>) invocation.callRealMethod();
-                            awardedByRequestThread.set(awarded);
-                            return awarded;
+                            rowsBeforeRequestThread.set(earnedRowIds());
+                            return invocation.callRealMethod();
                         })
                 .when(firstRecordBadgeAwarder)
                 .award(anyLong(), anyString());
@@ -220,8 +258,9 @@ class MealBadgeAwardIntegrationTest {
                 .andExpect(jsonPath("$.data.newBadges.length()").value(1))
                 .andExpect(jsonPath("$.data.newBadges[0].code").value("DIET_FIRST_RECORD"));
 
-        assertThat(awardedByRequestThread.get()).isEmpty();
-        assertThat(earnedRowIds()).hasSize(1);
+        // 지급기는 지급한 뱃지를 돌려주지 않는다. 요청 처리 스레드의 시도 앞뒤로 획득 행이 같은지로 본다
+        assertThat(rowsBeforeRequestThread.get()).hasSize(1);
+        assertThat(earnedRowIds()).isEqualTo(rowsBeforeRequestThread.get());
     }
 
     // 589 T14. 이미 받은 회원이 또 저장하면 빈 목록이고 행이 늘지 않는다

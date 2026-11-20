@@ -3,7 +3,7 @@ package com.ssafy.kkugi.domain.growth.event;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doNothing;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -94,7 +94,7 @@ abstract class RecordBadgeAwardTestSupport {
     void stubCollaborators() {
         given(onboardingStatus.isOnboarded(anyLong())).willReturn(true);
         given(mealClock.now()).willReturn(LocalDateTime.of(2026, 10, 20, 13, 0));
-        doReturn(List.of()).when(firstRecordBadgeAwarder).award(anyLong(), anyString());
+        doNothing().when(firstRecordBadgeAwarder).award(anyLong(), anyString());
     }
 
     @BeforeEach
