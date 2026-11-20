@@ -69,7 +69,7 @@ public class FirstRecordBadgeAwarder {
         } catch (RuntimeException e) {
             // 남은 뱃지를 못 주더라도 이미 준 것은 돌려준다. 놓친 지급은 Growth 이벤트 핸들러가 다시 전달받아 준다
             log.error(
-                    "첫 기록 뱃지 지급이 중간에 멈췄다. 이미 준 뱃지는 응답에 담는다. memberId={} category={} awarded={}",
+                    "첫 기록 뱃지 지급이 중간에 멈췄다. 놓친 지급은 기록 이벤트 핸들러가 다시 준다. memberId={} category={} awarded={}",
                     memberId,
                     category,
                     awarded.size(),

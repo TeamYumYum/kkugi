@@ -141,8 +141,7 @@ class GrowthQueryServiceTest {
                         + " created_at, updated_at) VALUES ('DIET_FIRST_RECORD', 'First meal', 'First"
                         + " meal', 'DIET', 'FIRST_RECORD', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
         try {
-            // 지급 뒤 요약을 새로 읽는다. 줄 뱃지가 있을 때 GrowthSummaryService가 하는 순서다(S15P31E101-454,
-            // S15P31E101-638)
+            // 지급된 뱃지가 다음 요약 조회에 담기는지 본다. 성장 조회는 지급하지 않으므로 지급을 따로 부른다(S15P31E101-790)
             awarder.awardIfEligible(memberId);
             GrowthSummary summary = service.summary(memberId);
 

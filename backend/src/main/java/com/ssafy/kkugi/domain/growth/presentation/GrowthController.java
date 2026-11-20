@@ -34,7 +34,7 @@ public class GrowthController {
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<GrowthSummaryResponse>> me(
             @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
-        // 지급 확인과 요약 조회를 한 읽기 트랜잭션에서 하고, 줄 뱃지가 있을 때만 그 밖에서 지급한다(S15P31E101-638)
+        // 성장 조회는 뱃지를 지급하지 않는다. 요약 조회를 읽기 트랜잭션 하나에서 끝낸다(S15P31E101-638, S15P31E101-790)
         GrowthSummaryResponse response =
                 GrowthSummaryResponse.from(growthSummaryService.summary(member.memberId()));
         return ResponseEntity.ok(ApiResponse.ok(response));
