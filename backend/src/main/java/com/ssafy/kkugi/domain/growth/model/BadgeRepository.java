@@ -32,4 +32,7 @@ public interface BadgeRepository extends JpaRepository<Badge, Long> {
 
     List<Badge> findAllByCategoryAndConditionKindOrderByThresholdAsc(
             String category, String conditionKind);
+
+    /** 기존 회원 확인을 아직 마치지 않은 정의. 서버 시작 처리가 읽는다(S15P31E101-790 플랜 D12). */
+    List<Badge> findAllByBackfilledAtIsNullOrderByIdAsc();
 }

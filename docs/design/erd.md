@@ -637,6 +637,7 @@ erDiagram
         varchar category "DIET 또는 WORKOUT, 30자"
         varchar condition_kind "STREAK_DAYS 또는 STREAK_WEEKS, 30자"
         int threshold "식단 3·7·30·100일, 운동 1·4·12·26주"
+        datetime backfilled_at "기존 회원 확인을 마친 시각, 한국 시간. NULL이면 미확인"
         datetime created_at
         datetime updated_at
     }
@@ -651,6 +652,7 @@ erDiagram
 ```
 
 - badge.code는 유일하다. 식단 네 정의(DIET_STREAK_3_DAYS, DIET_STREAK_7_DAYS, DIET_STREAK_30_DAYS, DIET_STREAK_100_DAYS)와 운동 네 정의(WORKOUT_STREAK_1_WEEKS, WORKOUT_STREAK_4_WEEKS, WORKOUT_STREAK_12_WEEKS, WORKOUT_STREAK_26_WEEKS)는 Flyway R__growth_badge_seed.sql이 관리하며 반복 적용해도 id는 유지한다.
+- badge.backfilled_at은 이 정의를 기존 회원에게 확인해 지급을 마친 시각이다(S15P31E101-790). 시드가 넣은 새 정의는 이 칸이 NULL이고, 서버 시작 처리가 성장 기록이 있는 회원을 확인한 뒤 실패가 없으면 채운다. 시드의 반복 적용은 이 칸을 바꾸지 않는다. `V202611201200`은 NULL 허용 칸을 더하는 확장이므로 이전 서버 코드도 그대로 동작한다.
 - member_badge(member_id, badge_id)는 유일하다. badge_id에는 도메인 내부 FK를 두고 member_id에는 타 도메인 FK를 두지 않는다. 회원별 조회·삭제는 member_id로 시작하는 유일 인덱스를 쓴다.
 - 획득 사실은 지급 뒤 변경하지 않아 updated_at이 없다. earned_at은 최초 지급 시각이며 중복 전달·재달성·표시명 변경으로 바꾸지 않는다. 과거 조건 달성 날짜로 되돌리지 않는다.
 - 성장 시작, 하루 판정 반영, 주간 판정 반영, 주간 문의 복구에서 최장 스트릭 이하의 미지급 단계를 모두 지급한다. 식단은 하루 판정 경로가, 운동은 주간 경로가 맡는다. 기존 회원별 잠금을 먼저 잡고 판정·스트릭·획득 행을 같은 트랜잭션에 저장한다. 지급 실패 시 신규 판정과 스트릭 변경도 함께 취소한다.

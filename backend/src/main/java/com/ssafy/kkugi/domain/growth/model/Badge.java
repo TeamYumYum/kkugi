@@ -52,6 +52,20 @@ public class Badge {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    /**
+     * 이 정의를 기존 회원에게 확인해 지급을 마친 시각(한국 시간). 비어 있으면 아직 확인하지 않은 정의이고 서버 시작 처리가 확인한다(S15P31E101-790 플랜
+     * D12).
+     */
+    @Column(name = "backfilled_at")
+    private LocalDateTime backfilledAt;
+
+    /** 기존 회원 확인을 마쳤다고 기록한다. 이미 기록된 정의는 처음 시각을 지킨다. */
+    public void markBackfilled(LocalDateTime at) {
+        if (backfilledAt == null) {
+            backfilledAt = at;
+        }
+    }
+
     /** 이 정의가 그 묶음의 스트릭 마일스톤이고, 최장 스트릭이 문턱에 닿았는지 본다(모델 문서 8.3절 B3·B7). */
     public boolean qualifiesStreak(BadgeStreakKind kind, int longest) {
         return kind != null
