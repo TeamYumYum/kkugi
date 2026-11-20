@@ -27,6 +27,7 @@ import com.ssafy.kkugi.domain.workout.application.WorkoutRecordQueryService;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -47,7 +48,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
- * 새 뱃지 정의를 기존 회원에게 지급하는 서버 시작 처리를 본다. 플랜 S15P31E101-790 T23–T28(D12).
+ * 새 뱃지 정의를 기존 회원에게 지급하는 서버 시작 처리와 매일 실행을 본다. 플랜 S15P31E101-790 T23–T29(D12).
  *
  * <p>실제 DB(H2)에 실제로 커밋한다. 처리가 트랜잭션 밖에서 지급을 부르기 때문에 테스트 메서드를 트랜잭션으로 감싸지 않고 앞뒤로 자기 행만 지운다.
  *
@@ -273,6 +274,32 @@ class BadgeBackfillTest {
         assertThat(scheduled.fixedRate()).isEqualTo(-1);
         assertThat(lock).isNotNull();
         assertThat(lock.name()).isEqualTo("growthBadgeBackfill.startup");
+    }
+
+    // T29(리뷰 U3). 매일 실행은 한국 시간 04:50의 cron이고 시작 실행과 다른 잠금 이름을 가진다.
+    // 두 실행 모두 잠금을 최대 30분 쥔다. 이름의 유일성은 SchedulerLockRuleTest가 본다
+    @Test
+    void 매일_작업은_새벽_4시_50분에_돌고_두_실행_모두_잠금을_30분까지_쥔다() throws Exception {
+        var daily = BadgeBackfillScheduler.class.getMethod("daily");
+        Scheduled scheduled = daily.getAnnotation(Scheduled.class);
+        SchedulerLock dailyLock = daily.getAnnotation(SchedulerLock.class);
+        SchedulerLock startupLock =
+                BadgeBackfillScheduler.class
+                        .getMethod("onStartup")
+                        .getAnnotation(SchedulerLock.class);
+
+        assertThat(scheduled).isNotNull();
+        assertThat(scheduled.cron()).isEqualTo("0 50 4 * * *");
+        assertThat(scheduled.zone()).isEqualTo("Asia/Seoul");
+        assertThat(scheduled.initialDelayString()).isEmpty();
+        assertThat(scheduled.initialDelay()).isEqualTo(-1);
+        assertThat(scheduled.fixedDelay()).isEqualTo(-1);
+        assertThat(scheduled.fixedRate()).isEqualTo(-1);
+        assertThat(dailyLock).isNotNull();
+        assertThat(dailyLock.name()).isEqualTo("growthBadgeBackfill");
+        assertThat(Duration.parse(dailyLock.lockAtMostFor())).isEqualTo(Duration.ofMinutes(30));
+        assertThat(startupLock).isNotNull();
+        assertThat(Duration.parse(startupLock.lockAtMostFor())).isEqualTo(Duration.ofMinutes(30));
     }
 
     /** 성장 기록만 있는 회원을 만든다 */
