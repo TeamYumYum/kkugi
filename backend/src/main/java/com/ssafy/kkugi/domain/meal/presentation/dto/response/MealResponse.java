@@ -47,7 +47,7 @@ public record MealResponse(
                 MealPhotoResponse photo,
         @Schema(
                         description =
-                                "이번 저장으로 새로 받은 뱃지. 받은 것이 없거나 재전송이면 빈 목록이다. 칸의 모양은 성장 요약의 뱃지와 같다",
+                                "이 기록으로 받은 첫 기록 뱃지. 새 저장과 재전송 모두 같은 목록이고, 받은 것이 없으면 빈 목록이다. 누적 뱃지는 담지 않는다. 칸의 모양은 성장 요약의 뱃지와 같다",
                         nullable = false,
                         requiredMode = Schema.RequiredMode.REQUIRED)
                 List<NewBadgeResponse> newBadges) {

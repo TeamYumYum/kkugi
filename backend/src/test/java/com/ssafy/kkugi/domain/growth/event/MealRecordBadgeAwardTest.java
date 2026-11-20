@@ -66,7 +66,8 @@ class MealRecordBadgeAwardTest extends RecordBadgeAwardTestSupport {
         verify(badgeNotifier, times(1)).notifyAwarded(anyLong(), anyLong(), anyString());
     }
 
-    // 지시서 할 일 3. 이번 단위에서는 저장 컨트롤러와 핸들러가 함께 누적 뱃지를 주려 한다. 그래도 한 번만 지급하고 한 번만 알린다
+    // 저장 컨트롤러의 첫 기록 지급 시도와 핸들러의 지급이 겹쳐도 누적 뱃지는 한 번만 지급하고 한 번만 알린다.
+    // 누적 뱃지는 이제 핸들러만 준다(플랜 D6)
     @Test
     void 저장_컨트롤러와_핸들러가_함께_지급하려_해도_한_번만_지급한다() throws Exception {
         letControllerAwardToo();

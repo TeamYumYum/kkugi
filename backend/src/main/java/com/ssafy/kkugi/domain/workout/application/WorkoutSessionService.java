@@ -89,7 +89,14 @@ public class WorkoutSessionService {
                     content.equals(data)
                             ? WorkoutSessionStoreResult.Status.REPLAY
                             : WorkoutSessionStoreResult.Status.CONTENT_CONFLICT;
-            return new WorkoutSessionStoreResult(status, session.getId(), content);
+            return new WorkoutSessionStoreResult(
+                    status,
+                    session.getId(),
+                    content,
+                    List.of(),
+                    status == WorkoutSessionStoreResult.Status.REPLAY
+                            ? session.getCreatedAt()
+                            : null);
         }
         var session = WorkoutSession.complete(memberId, clientUuid, data, now());
         checkCatalog(data);
@@ -112,7 +119,8 @@ public class WorkoutSessionService {
                 WorkoutSessionStoreResult.Status.CREATED,
                 session.getId(),
                 session.content(),
-                newRecords);
+                newRecords,
+                session.getCreatedAt());
     }
 
     private List<WorkoutSessionStoreResult.NewRecord> storePersonalRecords(

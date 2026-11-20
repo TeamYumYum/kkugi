@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.growth.model;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -10,6 +11,16 @@ public interface MemberBadgeRepository extends JpaRepository<MemberBadge, Long> 
     boolean existsByMemberIdAndBadgeId(Long memberId, Long badgeId);
 
     List<MemberBadge> findAllByMemberIdOrderByIdAsc(Long memberId);
+
+    /** 한 분류의 첫 기록 뱃지 가운데 획득 시각이 기준 시각과 같거나 늦은 것만 읽는다. 뱃지 정의를 함께 읽어 트랜잭션 밖에서 지연 로딩하지 않게 한다. */
+    @Query(
+            "select e from MemberBadge e join fetch e.badge b where e.memberId = :memberId"
+                    + " and b.conditionKind = 'FIRST_RECORD' and b.category = :category"
+                    + " and e.earnedAt >= :since order by e.id asc")
+    List<MemberBadge> findFirstRecordsEarnedSince(
+            @Param("memberId") Long memberId,
+            @Param("category") String category,
+            @Param("since") LocalDateTime since);
 
     @Modifying
     @Query("delete from MemberBadge e where e.memberId = :memberId")

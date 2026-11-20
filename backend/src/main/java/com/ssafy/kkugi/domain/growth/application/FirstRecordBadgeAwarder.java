@@ -19,7 +19,8 @@ import org.springframework.stereotype.Service;
  * <p>여기에 트랜잭션을 두지 않는다. 저장 트랜잭션이 끝난 뒤 컨트롤러에서 부르고, 실제 읽기와 쓰기는 {@link BadgeAwardStore}와 {@link
  * GrowthRecorder}가 짧게 연다. 트랜잭션을 두면 한 요청이 연결을 둘 이상 쥐어 연결 풀이 바닥난다(S15P31E101-454 리뷰 R1 F1 · R2 F1).
  *
- * <p>이 호출이 새로 준 뱃지만 돌려준다. 다른 요청이 먼저 준 뱃지는 담지 않는다. 그래야 두 요청이 겹쳐도 한쪽만 알린다.
+ * <p>이 호출이 새로 준 뱃지만 돌려준다. 다른 요청이 먼저 준 뱃지는 담지 않는다. 그래야 두 요청이 겹쳐도 한쪽만 알린다. 저장 응답의 {@code newBadges}는
+ * 이 반환값이 아니라 {@link FirstRecordBadgeQuery}의 조회 결과로 만든다(S15P31E101-790 플랜 D5).
  */
 @Slf4j
 @Service
@@ -33,8 +34,8 @@ public class FirstRecordBadgeAwarder {
     /**
      * 방금 저장한 분류의 첫 기록 뱃지를 준다.
      *
-     * <p>이미 받았으면 조회에서 빠지므로 두 번 주지 않는다. 지급 도중 예외가 나도 그때까지 준 뱃지는 돌려준다. DB에는 들어갔는데 응답이 비면 폰이 축하를 띄우지
-     * 못한다(리뷰 R1 F4).
+     * <p>이미 받았으면 조회에서 빠지므로 두 번 주지 않는다. 지급 도중 예외가 나도 그때까지 준 뱃지는 돌려준다(리뷰 R1 F4). 놓친 지급은 Growth 이벤트
+     * 핸들러({@code RecordBadgeAwardHandler})가 다시 전달받아 준다.
      *
      * @param memberId 저장한 회원
      * @param category 방금 저장한 기록의 분류. {@code DIET} 또는 {@code WORKOUT}
@@ -66,7 +67,7 @@ public class FirstRecordBadgeAwarder {
                 }
             }
         } catch (RuntimeException e) {
-            // 남은 뱃지를 못 주더라도 이미 준 것은 알린다. 놓친 지급은 성장 요약 조회가 다시 준다
+            // 남은 뱃지를 못 주더라도 이미 준 것은 돌려준다. 놓친 지급은 Growth 이벤트 핸들러가 다시 전달받아 준다
             log.error(
                     "첫 기록 뱃지 지급이 중간에 멈췄다. 이미 준 뱃지는 응답에 담는다. memberId={} category={} awarded={}",
                     memberId,

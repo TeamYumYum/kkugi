@@ -8,8 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.ssafy.kkugi.domain.growth.application.BadgeNotifier;
+import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeAwarder;
 import com.ssafy.kkugi.domain.growth.application.GrowthRecorder;
-import com.ssafy.kkugi.domain.growth.application.SaveBadgeAwarder;
 import com.ssafy.kkugi.domain.meal.application.MealClock;
 import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
@@ -52,8 +52,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>저장과 발행 기록이 실제로 커밋되어야 커밋 뒤 전달이 돈다. 그래서 테스트 메서드를 트랜잭션으로 감싸지 않고 앞뒤로 자기 행만 지운다. 같은 H2를 쓰는 다른 테스트도
  * 식사·운동을 저장하면 {@code event_publication} 줄을 남기므로, 줄은 {@code handler_id}와 본문의 회원으로 거른다.
  *
- * <p>저장 컨트롤러가 지금은 누적 뱃지까지 직접 지급한다({@link SaveBadgeAwarder}, 다음 단위에서 없앤다). 핸들러가 지급하는지를 보려고 기본으로는 그
- * 경로가 아무것도 주지 않게 막는다. 두 경로가 겹치는 경우는 {@link #letControllerAwardToo()}로 풀어서 본다.
+ * <p>저장 컨트롤러도 저장 뒤에 첫 기록 뱃지 지급을 시도한다({@link FirstRecordBadgeAwarder}). 핸들러가 지급하는지를 보려고 기본으로는 그 경로가
+ * 아무것도 주지 않게 막는다. 두 경로가 겹치는 경우는 {@link #letControllerAwardToo()}로 풀어서 본다.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -84,7 +84,7 @@ abstract class RecordBadgeAwardTestSupport {
     @MockitoBean protected MealClock mealClock;
     @MockitoBean protected MemberOnboardingStatus onboardingStatus;
     @MockitoBean protected BadgeNotifier badgeNotifier;
-    @MockitoSpyBean protected SaveBadgeAwarder saveBadgeAwarder;
+    @MockitoSpyBean protected FirstRecordBadgeAwarder firstRecordBadgeAwarder;
     @MockitoSpyBean protected GrowthRecorder recorder;
 
     /** 테스트 클래스마다 다른 회원을 쓴다. 발행 기록과 획득 행을 회원으로 거르기 때문이다 */
@@ -94,7 +94,7 @@ abstract class RecordBadgeAwardTestSupport {
     void stubCollaborators() {
         given(onboardingStatus.isOnboarded(anyLong())).willReturn(true);
         given(mealClock.now()).willReturn(LocalDateTime.of(2026, 10, 20, 13, 0));
-        doReturn(List.of()).when(saveBadgeAwarder).award(anyLong(), anyString());
+        doReturn(List.of()).when(firstRecordBadgeAwarder).award(anyLong(), anyString());
     }
 
     @BeforeEach
@@ -133,9 +133,9 @@ abstract class RecordBadgeAwardTestSupport {
     /** 하위 클래스가 더 만든 행을 지운다 */
     void cleanMore() {}
 
-    /** 저장 컨트롤러의 누적 지급을 되살린다. 핸들러와 겹쳐도 한 번만 지급되는지 볼 때 쓴다 */
+    /** 저장 컨트롤러의 첫 기록 지급 시도를 되살린다. 핸들러와 겹쳐도 한 번만 지급되는지 볼 때 쓴다 */
     protected void letControllerAwardToo() {
-        org.mockito.Mockito.reset(saveBadgeAwarder);
+        org.mockito.Mockito.reset(firstRecordBadgeAwarder);
     }
 
     private void seed(String code, String name, String category, String kind, int threshold) {

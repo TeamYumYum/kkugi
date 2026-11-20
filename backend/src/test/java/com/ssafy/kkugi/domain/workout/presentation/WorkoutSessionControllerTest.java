@@ -6,14 +6,18 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeAwarder;
+import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeQuery;
 import com.ssafy.kkugi.domain.growth.application.GrowthBadge;
-import com.ssafy.kkugi.domain.growth.application.SaveBadgeAwarder;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.domain.workout.WorkoutRecordFixtures;
 import com.ssafy.kkugi.domain.workout.application.WorkoutSessionService;
@@ -79,7 +83,8 @@ class WorkoutSessionControllerTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtTokenService tokens;
     @MockitoBean MemberOnboardingStatus onboarding;
-    @MockitoBean SaveBadgeAwarder badgeAwarder;
+    @MockitoBean FirstRecordBadgeAwarder badgeAwarder;
+    @MockitoBean FirstRecordBadgeQuery badgeQuery;
     @MockitoSpyBean WorkoutSessionRepository sessions;
     private long exerciseId;
 
@@ -107,16 +112,21 @@ class WorkoutSessionControllerTest {
         exerciseId = exercise("s116", true, ExerciseRecordType.WEIGHT_REPS);
     }
 
-    /** 지급기는 저장 경로 밖의 규칙이므로 여기서는 고정한다. 지급 조건 자체는 BadgeAwarderTest가 본다. */
+    /**
+     * 지급기와 획득 조회는 저장 경로 밖의 규칙이므로 여기서는 고정한다. 응답의 newBadges는 지급기의 반환값이 아니라 조회 결과다(플랜 S15P31E101-790
+     * D5). 실제 지급과 조회는 WorkoutBadgeAwardIntegrationTest가 본다.
+     */
     @BeforeEach
     void stubBadgeAwarder() {
         given(badgeAwarder.award(anyLong(), anyString())).willReturn(List.of());
+        given(badgeQuery.earnedSince(anyLong(), anyString(), any())).willReturn(List.of());
     }
 
-    // T8
+    // 589 T8. 응답의 newBadges는 세션의 생성 시각 이후에 받은 첫 기록 뱃지를 조회한 결과다(플랜 S15P31E101-790 D5)
     @Test
     void 첫_완료_운동을_올리면_새로_받은_뱃지를_응답에_담는다() throws Exception {
-        given(badgeAwarder.award(eq(A), anyString())).willReturn(List.of(workoutFirstRecord()));
+        given(badgeQuery.earnedSince(eq(A), eq("WORKOUT"), any()))
+                .willReturn(List.of(workoutFirstRecord()));
 
         upload(A, freeWorkout(UUID.randomUUID()))
                 .andExpect(status().isCreated())
@@ -130,24 +140,30 @@ class WorkoutSessionControllerTest {
                 .andExpect(
                         jsonPath("$.data.newBadges[0].earnedAt")
                                 .value("2026-10-20T19:00:00+09:00"));
+
+        verify(badgeAwarder, times(1)).award(A, "WORKOUT");
+        verify(badgeQuery, times(1)).earnedSince(A, "WORKOUT", createdAt());
     }
 
-    // T9
+    // 589 T9를 790 D5에 맞춰 바꿨다. 재전송에도 지급을 시도하고, 처음 저장한 시각을 기준으로 조회해 같은 목록을 돌려준다
     @Test
-    void 같은_clientUuid로_다시_올리면_뱃지를_지급하지_않는다() throws Exception {
+    void 같은_clientUuid로_다시_올려도_같은_첫_기록_뱃지를_돌려준다() throws Exception {
         UUID uuid = UUID.randomUUID();
         var body = freeWorkout(uuid);
-        given(badgeAwarder.award(eq(A), anyString())).willReturn(List.of(workoutFirstRecord()));
+        given(badgeQuery.earnedSince(eq(A), eq("WORKOUT"), any()))
+                .willReturn(List.of(workoutFirstRecord()));
         upload(A, body).andExpect(status().isCreated());
 
         upload(A, body)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.newBadges.length()").value(0));
+                .andExpect(jsonPath("$.data.newBadges.length()").value(1))
+                .andExpect(jsonPath("$.data.newBadges[0].code").value("WORKOUT_FIRST_RECORD"));
 
-        verify(badgeAwarder, times(1)).award(eq(A), anyString());
+        verify(badgeAwarder, times(2)).award(A, "WORKOUT");
+        verify(badgeQuery, times(2)).earnedSince(A, "WORKOUT", createdAt());
     }
 
-    // T10
+    // 589 T10
     @Test
     void PR과_뱃지는_서로_다른_칸으로_나간다() throws Exception {
         upload(A, freeWorkout(UUID.randomUUID()))
@@ -155,7 +171,8 @@ class WorkoutSessionControllerTest {
                 .andExpect(jsonPath("$.data.newRecords.length()").value(0));
         var heavier = freeWorkout(UUID.randomUUID());
         values(performedSet(heavier), "actual").put("weightKg", 80);
-        given(badgeAwarder.award(eq(A), anyString())).willReturn(List.of(workoutFirstRecord()));
+        given(badgeQuery.earnedSince(eq(A), eq("WORKOUT"), any()))
+                .willReturn(List.of(workoutFirstRecord()));
 
         upload(A, heavier)
                 .andExpect(status().isCreated())
@@ -164,6 +181,56 @@ class WorkoutSessionControllerTest {
                 .andExpect(jsonPath("$.data.newRecords[0].weightKg").value(80))
                 .andExpect(jsonPath("$.data.newBadges.length()").value(1))
                 .andExpect(jsonPath("$.data.newBadges[0].code").value("WORKOUT_FIRST_RECORD"));
+    }
+
+    // 지시서 바꿀 동작 5. 첫 기록 지급이 예외를 던지면 응답은 201이고 newBadges는 빈 목록이다. 이때 조회를 부르지 않는다
+    @Test
+    void 지급기가_실패해도_운동_기록은_저장되고_응답은_정상이다() throws Exception {
+        given(badgeAwarder.award(eq(A), anyString())).willThrow(new IllegalStateException("지급 실패"));
+        given(badgeQuery.earnedSince(eq(A), anyString(), any()))
+                .willReturn(List.of(workoutFirstRecord()));
+
+        upload(A, freeWorkout(UUID.randomUUID()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.newBadges.length()").value(0));
+
+        verify(badgeQuery, never()).earnedSince(anyLong(), anyString(), any());
+        assertThat(sessionCount()).isEqualTo(1);
+    }
+
+    // 지시서 바꿀 동작 5. 조회가 실패해도 응답은 201이고 newBadges는 빈 목록이다
+    @Test
+    void 조회가_실패해도_운동_기록은_저장되고_응답은_정상이다() throws Exception {
+        given(badgeQuery.earnedSince(eq(A), anyString(), any()))
+                .willThrow(new IllegalStateException("조회 실패"));
+
+        upload(A, freeWorkout(UUID.randomUUID()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.newBadges.length()").value(0));
+
+        assertThat(sessionCount()).isEqualTo(1);
+    }
+
+    // 지시서 바꿀 동작 4. 다른 내용, 삭제된 ID, 다른 회원의 ID는 저장하지 않은 요청이므로 지급도 조회도 하지 않는다
+    @Test
+    void 충돌과_삭제와_다른_회원의_ID에서는_지급도_조회도_하지_않는다() throws Exception {
+        UUID uuid = UUID.randomUUID();
+        upload(A, body(uuid)).andExpect(status().isCreated());
+        clearInvocations(badgeAwarder, badgeQuery);
+
+        var changed = body(uuid);
+        values(performedSet(changed), "actual").put("weightKg", 50);
+        error(upload(A, changed), 409, "WORKOUT_SESSION_CONTENT_CONFLICT");
+        error(upload(B, body(uuid)), 409, "WORKOUT_SESSION_CLIENT_UUID_CONFLICT");
+        service.delete(A, uuid);
+        error(upload(A, body(uuid)), 409, "WORKOUT_SESSION_DELETED");
+
+        verifyNoInteractions(badgeAwarder, badgeQuery);
+    }
+
+    /** 방금 저장한 세션 하나의 생성 시각이다. 조회 기준이 이 값인지 볼 때 쓴다 */
+    private LocalDateTime createdAt() {
+        return jdbc.queryForObject("select created_at from workout_session", LocalDateTime.class);
     }
 
     private static GrowthBadge workoutFirstRecord() {

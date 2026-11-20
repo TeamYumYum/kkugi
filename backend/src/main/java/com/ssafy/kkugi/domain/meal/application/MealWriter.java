@@ -189,6 +189,7 @@ public class MealWriter {
     }
 
     private MealSaveResult result(Meal meal, boolean created) {
-        return new MealSaveResult(MealView.from(meal, photoLookup.photoOf(meal)), created);
+        return new MealSaveResult(
+                MealView.from(meal, photoLookup.photoOf(meal)), created, meal.getCreatedAt());
     }
 }
