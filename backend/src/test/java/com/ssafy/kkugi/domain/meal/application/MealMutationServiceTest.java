@@ -21,6 +21,7 @@ import com.ssafy.kkugi.domain.meal.model.MealType;
 import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
+import com.ssafy.kkugi.global.event.DurableEventPublisher;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -137,7 +138,11 @@ class MealMutationServiceTest {
         given(foods.findUsableByIdIn(java.util.Set.of(99L), MEMBER_ID)).willReturn(List.of());
         MealMutationService service =
                 new MealMutationService(
-                        new MealMutationWriter(repository, foods, mock(MealPhotoLookup.class)),
+                        new MealMutationWriter(
+                                repository,
+                                foods,
+                                mock(MealPhotoLookup.class),
+                                mock(DurableEventPublisher.class)),
                         clockAt("2026-10-16T03:00:00Z"));
 
         assertThatThrownBy(
@@ -159,7 +164,10 @@ class MealMutationServiceTest {
     private MealMutationService serviceAt(String instant) {
         return new MealMutationService(
                 new MealMutationWriter(
-                        repository, mock(FoodRepository.class), mock(MealPhotoLookup.class)),
+                        repository,
+                        mock(FoodRepository.class),
+                        mock(MealPhotoLookup.class),
+                        mock(DurableEventPublisher.class)),
                 clockAt(instant));
     }
 

@@ -1,10 +1,13 @@
 package com.ssafy.kkugi.domain.meal.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -15,8 +18,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeAwarder;
+import com.ssafy.kkugi.domain.growth.application.FirstRecordBadgeQuery;
 import com.ssafy.kkugi.domain.growth.application.GrowthBadge;
-import com.ssafy.kkugi.domain.growth.application.SaveBadgeAwarder;
 import com.ssafy.kkugi.domain.meal.application.MealClock;
 import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
@@ -112,7 +116,8 @@ class MealControllerTest {
     @Autowired private FoodRepository foodRepository;
     @MockitoBean private MealClock mealClock;
     @MockitoBean private MemberOnboardingStatus onboardingStatus;
-    @MockitoBean private SaveBadgeAwarder badgeAwarder;
+    @MockitoBean private FirstRecordBadgeAwarder badgeAwarder;
+    @MockitoBean private FirstRecordBadgeQuery badgeQuery;
 
     @BeforeEach
     void setUp() {
@@ -123,10 +128,13 @@ class MealControllerTest {
         now(20, 13, 0);
     }
 
-    /** 지급기는 저장 경로 밖의 규칙이므로 여기서는 고정한다. 지급 조건 자체는 BadgeAwarderTest가 본다. */
+    /**
+     * 지급기와 획득 조회는 저장 경로 밖의 규칙이므로 여기서는 고정한다. 지급기 대역은 아무것도 하지 않는다. 응답의 newBadges는 조회 결과다(플랜
+     * S15P31E101-790 D5). 실제 지급과 조회는 MealBadgeAwardIntegrationTest가 본다.
+     */
     @BeforeEach
     void stubBadgeAwarder() {
-        given(badgeAwarder.award(anyLong(), anyString())).willReturn(List.of());
+        given(badgeQuery.earnedSince(anyLong(), anyString(), any())).willReturn(List.of());
     }
 
     @BeforeEach
@@ -884,10 +892,12 @@ class MealControllerTest {
         }
     }
 
-    // T5
+    // 589 T5. 응답의 newBadges는 식사의 생성 시각 이후에 받은 첫 기록 뱃지를 조회한 결과다(플랜 S15P31E101-790 D5)
     @Test
     void 첫_식사를_저장하면_새로_받은_뱃지를_응답에_담는다() throws Exception {
-        given(badgeAwarder.award(eq(MEMBER), anyString())).willReturn(List.of(dietFirstRecord()));
+        // 지급기는 아무것도 돌려주지 않는다. 조회 결과가 응답에 담긴다
+        given(badgeQuery.earnedSince(MEMBER, "DIET", LocalDateTime.of(2026, 10, 20, 13, 0)))
+                .willReturn(List.of(dietFirstRecord()));
 
         save(MEMBER, body(U1, 1, "2026-10-20T12:30:00+09:00", "LUNCH", "만두"))
                 .andExpect(status().isCreated())
@@ -901,29 +911,53 @@ class MealControllerTest {
                 .andExpect(
                         jsonPath("$.data.newBadges[0].earnedAt")
                                 .value("2026-10-20T13:00:00+09:00"));
+
+        verify(badgeAwarder, times(1)).award(MEMBER, "DIET");
     }
 
-    // T6
+    // 589 T6을 790 D5에 맞춰 바꿨다. 재전송에도 지급을 시도하고, 처음 저장한 시각을 기준으로 조회해 같은 목록을 돌려준다
     @Test
-    void 같은_clientUuid로_다시_보내면_뱃지를_지급하지_않는다() throws Exception {
+    void 같은_clientUuid로_다시_보내도_같은_첫_기록_뱃지를_돌려준다() throws Exception {
         String body = body(U1, 1, "2026-10-20T12:30:00+09:00", "LUNCH", "만두");
-        given(badgeAwarder.award(eq(MEMBER), anyString())).willReturn(List.of(dietFirstRecord()));
+        given(badgeQuery.earnedSince(MEMBER, "DIET", LocalDateTime.of(2026, 10, 20, 13, 0)))
+                .willReturn(List.of(dietFirstRecord()));
         save(MEMBER, body).andExpect(status().isCreated());
 
+        // 재전송은 나중에 온다. 그래도 조회 기준은 처음 저장한 시각이다
+        now(20, 13, 30);
         save(MEMBER, body)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.newBadges.length()").value(0));
+                .andExpect(jsonPath("$.data.newBadges.length()").value(1))
+                .andExpect(jsonPath("$.data.newBadges[0].code").value("DIET_FIRST_RECORD"));
 
-        verify(badgeAwarder, times(1)).award(eq(MEMBER), anyString());
+        verify(badgeAwarder, times(2)).award(MEMBER, "DIET");
+        verify(badgeQuery, times(2))
+                .earnedSince(MEMBER, "DIET", LocalDateTime.of(2026, 10, 20, 13, 0));
     }
 
-    // T7. 지급기가 빈 목록을 돌려주면 응답도 빈 목록이다.
+    // 790 D5. 높은 순번의 재전송도 재전송이다. 처음 저장한 시각을 기준으로 같은 목록을 돌려준다
+    @Test
+    void 높은_순번으로_다시_보내도_같은_첫_기록_뱃지를_돌려준다() throws Exception {
+        given(badgeQuery.earnedSince(MEMBER, "DIET", LocalDateTime.of(2026, 10, 20, 13, 0)))
+                .willReturn(List.of(dietFirstRecord()));
+        save(MEMBER, body(U1, 1, "2026-10-20T12:30:00+09:00", "LUNCH", "만두"))
+                .andExpect(status().isCreated());
+
+        now(20, 13, 30);
+        save(MEMBER, body(U1, 2, "2026-10-20T12:45:00+09:00", "DINNER", "김밥"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.clientRevision").value(2))
+                .andExpect(jsonPath("$.data.newBadges.length()").value(1))
+                .andExpect(jsonPath("$.data.newBadges[0].code").value("DIET_FIRST_RECORD"));
+    }
+
+    // 589 T7. 이 기록으로 받은 첫 기록 뱃지가 없으면 응답도 빈 목록이다.
     // 기본 스텁에 기대면 아무것도 막지 못하므로 이번 저장에 쓰는 값을 분명히 둔다(리뷰 R1 F10 · R2 F8).
-    // "이미 받은 회원은 정말 못 받는가"는 가짜 지급기로 확인할 수 없어
+    // "이미 받은 회원은 정말 못 받는가"는 가짜 조회로 확인할 수 없어
     // MealBadgeAwardIntegrationTest가 실제 DB로 본다.
     @Test
-    void 지급기가_빈_목록을_돌려주면_응답도_빈_목록이다() throws Exception {
-        given(badgeAwarder.award(eq(MEMBER), anyString())).willReturn(List.of());
+    void 이_기록으로_받은_뱃지가_없으면_응답도_빈_목록이다() throws Exception {
+        given(badgeQuery.earnedSince(eq(MEMBER), anyString(), any())).willReturn(List.of());
 
         save(MEMBER, body(U1, 1, "2026-10-20T12:30:00+09:00", "LUNCH", "만두"))
                 .andExpect(status().isCreated())
@@ -933,16 +967,38 @@ class MealControllerTest {
         verify(badgeAwarder, times(1)).award(eq(MEMBER), anyString());
     }
 
-    // T11
+    // 790 T7a(589 T11). 첫 기록 지급이 예외를 던지면 응답은 201이고 newBadges는 빈 목록이다. 이때 조회를 부르지 않는다
     @Test
     void 지급기가_실패해도_식사는_저장되고_응답은_정상이다() throws Exception {
-        given(badgeAwarder.award(eq(MEMBER), anyString()))
-                .willThrow(new IllegalStateException("지급 실패"));
+        doThrow(new IllegalStateException("지급 실패"))
+                .when(badgeAwarder)
+                .award(eq(MEMBER), anyString());
+        // 조회했다면 뱃지가 담겼을 상황이다. 그래도 빈 목록이어야 한다
+        given(badgeQuery.earnedSince(eq(MEMBER), anyString(), any()))
+                .willReturn(List.of(dietFirstRecord()));
 
         save(MEMBER, body(U1, 1, "2026-10-20T12:30:00+09:00", "LUNCH", "만두"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.clientUuid").value(U1))
+                .andExpect(jsonPath("$.data.newBadges.length()").value(0));
+
+        verify(badgeQuery, never()).earnedSince(anyLong(), anyString(), any());
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "select count(*) from meal where client_uuid = ?", Long.class, U1))
+                .isEqualTo(1L);
+    }
+
+    // 지시서 바꿀 동작 5. 조회가 실패해도 응답은 201이고 newBadges는 빈 목록이다
+    @Test
+    void 조회가_실패해도_식사는_저장되고_응답은_정상이다() throws Exception {
+        given(badgeQuery.earnedSince(eq(MEMBER), anyString(), any()))
+                .willThrow(new IllegalStateException("조회 실패"));
+
+        save(MEMBER, body(U1, 1, "2026-10-20T12:30:00+09:00", "LUNCH", "만두"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.newBadges.length()").value(0));
 
         assertThat(

@@ -33,9 +33,10 @@ MVP 이벤트 목록(초안):
 |---|---|---|
 | `MemberOnboarded` | Member | Coaching(Program 생성), Growth(초기 Nyam) |
 | `MemberWithdrawn` | Member | Meal `MealWithdrawalHandler`(사진 인식과 사진 식사의 회원 ID 삭제, 그 밖의 식사 삭제, S15P31E101-283), Workout `WorkoutWithdrawalHandler`(운동 기록·루틴·일정 삭제, S15P31E101-284), Coaching `CoachingWithdrawalHandler`·Growth `GrowthWithdrawalHandler`(자기 데이터 삭제, S15P31E101-285). 회원 하나에 한 번 발행한다(S15P31E101-282). 핸들러마다 새 트랜잭션에서 처리하고, 실패하면 회원 ID와 함께 로그만 남긴다. 탈퇴 직전에 시작해 늦게 커밋된 쓰기의 행과 핸들러 실패로 남은 행은 S15P31E101-290의 정리 배치가 처리한다 |
-| `MealRecorded` | Meal | Coaching(오늘 칼로리·마지막 끼니 조건), Growth(XP·Streak) |
+| `MealRecorded` | Meal | Growth `RecordBadgeAwardHandler`(`growth.badge-award-on-meal-recorded`, 식단 첫 기록 뱃지와 누적 단백질 뱃지 지급, S15P31E101-790). 새 식사를 저장했을 때만 `DurableEventPublisher`로 발행한다. 초안의 Coaching(오늘 칼로리·마지막 끼니 조건) 구독과 Growth XP·Streak 구독은 아직 없다 |
+| `MealChanged` | Meal | Growth `RecordBadgeAwardHandler`(`growth.badge-award-on-meal-changed`, 누적 단백질 뱃지 지급, S15P31E101-790). 식사 수정과 높은 저장 순번의 재전송에서 `DurableEventPublisher`로 발행한다. 같거나 낮은 순번의 재전송과 거절된 수정에는 발행하지 않는다 |
 | `MealCorrected` | Meal | Admin/ML(수정 데이터 적재) |
-| `WorkoutSessionCompleted` | Workout | Coaching(주간 운동 목표 판정, S15P31E101-259). 새로 저장했을 때만 발행하고 재전송·충돌에는 발행하지 않는다. 초안의 Coaching adjust 호출·칼로리 밸런스와 Growth XP·Streak·PR 뱃지 구독은 아직 없다. 운동 스트릭은 Growth가 `WeeklyWorkoutGoalJudged`로 센다(ADR-0015) |
+| `WorkoutSessionCompleted` | Workout | Coaching(주간 운동 목표 판정, S15P31E101-259), Growth `RecordBadgeAwardHandler`(`growth.badge-award-on-workout-completed`, 운동 첫 기록 뱃지와 누적 볼륨 뱃지 지급, S15P31E101-790). 새로 저장했을 때만 `DurableEventPublisher`로 발행하고 재전송·충돌에는 발행하지 않는다. 초안의 Coaching adjust 호출·칼로리 밸런스와 Growth XP·Streak·PR 뱃지 구독은 아직 없다. 운동 스트릭은 Growth가 `WeeklyWorkoutGoalJudged`로 센다(ADR-0015) |
 | `WeightRecorded` | Coaching | Coaching 내부(추세 재조정) |
 | `DailyGoalJudged` | Coaching | Growth(Streak). 달성하지 못한 날도 발행한다. 초안 이름 `DailyGoalAchieved`에서 바꿨다(S15P31E101-167) |
 | `WeeklyWorkoutGoalJudged` | Coaching | Growth(운동 Streak). 진행 중인 주는 달성했을 때 바로, 미달성은 주 마감 때 발행한다. 같은 회원·주는 한 번이다(S15P31E101-259) |

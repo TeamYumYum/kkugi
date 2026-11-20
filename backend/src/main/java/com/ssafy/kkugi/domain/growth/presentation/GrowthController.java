@@ -28,13 +28,13 @@ public class GrowthController {
             description =
                     "꾸기를 받았는지, 식단·운동 스트릭, 이번 주(한국 시간 월요일부터 오늘까지) 하루 판정 결과를 돌려준다."
                             + " today와 저장된 뱃지 정의·획득 시각(+09:00), 최근 최대 31일의 식단·주간 판정 path를 함께 반환한다."
-                            + " 판정 없음과 미달성은 구분한다. 스트릭 판정은 조회가 만들지 않는다. 다만 첫 기록 뱃지는 이 조회에서 지급한다(S15P31E101-454). 운동 날짜는 Workout, 목표 도달 날짜는 Coaching 조회를 사용한다."
+                            + " 판정 없음과 미달성은 구분한다. 스트릭 판정은 조회가 만들지 않고, 뱃지도 조회로 지급하지 않는다. 운동 날짜는 Workout, 목표 도달 날짜는 Coaching 조회를 사용한다."
                             + " 꾸기를 받기 전이면 started=false와 0을 돌려준다. 오류: UNAUTHORIZED 401(토큰 없음·무효),"
                             + " MEMBER_NOT_ONBOARDED 403(온보딩 전 회원)")
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<GrowthSummaryResponse>> me(
             @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
-        // 지급 확인과 요약 조회를 한 읽기 트랜잭션에서 하고, 줄 뱃지가 있을 때만 그 밖에서 지급한다(S15P31E101-638)
+        // 성장 조회는 뱃지를 지급하지 않는다. 요약 조회를 읽기 트랜잭션 하나에서 끝낸다(S15P31E101-638, S15P31E101-790)
         GrowthSummaryResponse response =
                 GrowthSummaryResponse.from(growthSummaryService.summary(member.memberId()));
         return ResponseEntity.ok(ApiResponse.ok(response));
