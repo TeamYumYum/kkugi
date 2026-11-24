@@ -37,4 +37,10 @@ public class MemberNotifications {
             writer.upsert(memberId, key, title, body, data);
         }
     }
+
+    /** 최초 알림을 남긴다. 재전달된 알림은 내용과 시각, 읽음 상태를 그대로 둔다. */
+    public void recordOnce(
+            Long memberId, String key, String title, String body, Map<String, String> data) {
+        writer.insertIfAbsent(memberId, key, title, body, data);
+    }
 }

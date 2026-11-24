@@ -31,15 +31,16 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <p>업무 트랜잭션 안에서 부르면 커밋된 뒤에 보내고 롤백되면 보내지 않는다. 실제 발송은 전용 실행기에서 비동기로 한다. 실패는 회원 ID와 예외 종류만 로그로 남기고 다시
  * 보내지 않는다(Q-MEMBER-17). 토큰과 키는 로그에 남기지 않는다.
  *
- * <p>토큰은 부른 스레드에서 먼저 읽고, 기기가 없는 회원의 발송은 실행기 대기열에 넣지 않는다. 주간 리포트처럼 한꺼번에 많이 부르면 기기 없는 회원이 대기열을 채워 기기
- * 있는 회원의 알림이 버려졌기 때문이다(S15P31E101-570). 발송은 먼저 읽은 토큰으로 한다. 토큰은 부른 쪽 트랜잭션과 따로 새 읽기 전용 트랜잭션에서 읽는다. 부른
- * 쪽 트랜잭션에 참여하면 조회마다 자동 플러시가 그 트랜잭션이 관리하는 엔티티 전체를 더티 체크하고, 조회 예외가 부른 쪽 트랜잭션을 롤백 전용으로 만들기 때문이다.
+ * <p>{@link #send}는 토큰을 부른 스레드에서 먼저 읽고, 기기가 없는 회원의 발송은 실행기 대기열에 넣지 않는다. 주간 리포트처럼 한꺼번에 많이 부르면 기기 없는
+ * 회원이 대기열을 채워 기기 있는 회원의 알림이 버려졌기 때문이다(S15P31E101-570). 발송은 먼저 읽은 토큰으로 한다. 토큰은 부른 쪽 트랜잭션과 따로 새 읽기 전용
+ * 트랜잭션에서 읽는다. 부른 쪽 트랜잭션에 참여하면 조회마다 자동 플러시가 그 트랜잭션이 관리하는 엔티티 전체를 더티 체크하고, 조회 예외가 부른 쪽 트랜잭션을 롤백 전용으로
+ * 만들기 때문이다.
  *
  * <p>결과는 토큰마다 카운터 {@value #DELIVERY_METRIC}(태그 {@code result}=success·failure, {@code error}=오류
  * 코드)로 낸다. 기동 때의 켜짐 게이지는 키를 읽었다는 뜻일 뿐이므로, 폐기된 키나 권한 없는 키는 이 카운터의 실패와 오류 코드로 알아본다(리뷰 V2).
  *
- * <p>보낸 알림은 Member 공개 서비스로 알림함에 남긴다(S15P31E101-603 D2-D5). 발송과 같이 커밋된 뒤에 남기고 롤백되면 남기지 않는다. 기기가 없거나
- * 발송이 꺼져 있어도 남긴다. 남기지 못하면 회원 ID와 예외 종류만 로그로 남기고 발송은 그대로 한다.
+ * <p>{@link #send}는 알림을 Member 공개 서비스로 알림함에 남긴다(S15P31E101-603 D2-D5). 발송과 같이 커밋된 뒤에 남기고 롤백되면 남기지
+ * 않는다. 기기가 없거나 발송이 꺼져 있어도 남긴다. 남기지 못하면 회원 ID와 예외 종류만 로그로 남기고 발송은 그대로 한다.
  */
 @Slf4j
 @Component
@@ -103,22 +104,37 @@ public class FcmNotifier {
         if (!client.enabled()) {
             return;
         }
-        List<String> tokens;
+        List<String> tokens = readTokens(memberId);
+        if (!tokens.isEmpty()) {
+            afterCommit(() -> executor.execute(() -> deliver(memberId, tokens, message)));
+        }
+    }
+
+    /** 커밋 후 호출한다. 첫 기록 뱃지의 토큰 조회와 발송을 푸시 실행기에서 처리한다. */
+    void enqueuePush(Long memberId, PushMessage message) {
+        if (!client.enabled()) {
+            return;
+        }
+        executor.execute(
+                () -> {
+                    List<String> tokens = readTokens(memberId);
+                    if (!tokens.isEmpty()) {
+                        deliver(memberId, tokens, message);
+                    }
+                });
+    }
+
+    private List<String> readTokens(Long memberId) {
         try {
-            // 부른 쪽 트랜잭션과 따로 읽는다. 커밋 전에 읽은 토큰으로 보낸다(S15P31E101-570 D2·D3)
-            tokens = List.copyOf(tokenReads.execute(status -> memberDevices.tokensOf(memberId)));
+            return List.copyOf(tokenReads.execute(status -> memberDevices.tokensOf(memberId)));
         } catch (RuntimeException e) {
             // 다시 보내지 않는다(Q-MEMBER-17). 예외 메시지에 토큰이 섞일 수 있어 종류만 남긴다
             log.error(
                     "알림 받을 기기를 읽지 못해 보내지 않았다. memberId={}, cause={}",
                     memberId,
                     e.getClass().getSimpleName());
-            return;
+            return List.of();
         }
-        if (tokens.isEmpty()) {
-            return;
-        }
-        afterCommit(() -> executor.execute(() -> deliver(memberId, tokens, message)));
     }
 
     /** 부른 쪽 트랜잭션이 있으면 커밋된 뒤에, 없으면 바로 실행한다. 롤백되면 실행하지 않는다. */

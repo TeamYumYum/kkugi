@@ -12,6 +12,8 @@ import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
 import com.ssafy.kkugi.domain.growth.model.MemberBadgeRepository;
 import com.ssafy.kkugi.domain.meal.application.DailyNutritionView;
 import com.ssafy.kkugi.domain.meal.application.MealQueryService;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
+import com.ssafy.kkugi.global.event.FirstRecordBadgePublications;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -28,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -54,6 +57,7 @@ class GrowthSummaryServiceTest {
     @Autowired private MemberBadgeRepository earned;
     @Autowired private EntityManagerFactory entityManagerFactory;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @MockitoSpyBean private MealQueryService meals;
     @MockitoSpyBean private GrowthQueryService queries;
     @MockitoBean private GrowthToday today;
@@ -74,6 +78,7 @@ class GrowthSummaryServiceTest {
 
     @AfterEach
     void clean() {
+        FirstRecordBadgePublications.deleteFor(jdbc, MEMBER);
         jdbc.update("DELETE FROM personal_record WHERE member_id = ?", MEMBER);
         jdbc.update("DELETE FROM member_badge WHERE member_id = ?", MEMBER);
         jdbc.update("DELETE FROM growth_record WHERE member_id = ?", MEMBER);
@@ -91,6 +96,7 @@ class GrowthSummaryServiceTest {
         growthRecords.saveAndFlush(GrowthRecord.start(MEMBER, STARTED_ON, List.of(), List.of()));
         memberLocks.create(MEMBER);
         recorder.award(MEMBER, firstRecord("DIET"), AWARDED_AT);
+        EventExecutorIdle.waitFor(eventExecutor);
         // 운동 첫 기록 뱃지가 남았지만 운동 기록이 없어 줄 수 없다. 운동하지 않는 다이어터의 평소 조회와 같다
 
         Measured<GrowthSummary> result = measure(() -> service.summary(MEMBER));

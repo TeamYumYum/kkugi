@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -25,6 +24,7 @@ import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.domain.workout.application.WorkoutRecordQueryService;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
+import com.ssafy.kkugi.global.event.FirstRecordBadgePublications;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -118,7 +118,15 @@ class BadgeBackfillTest {
                 RANGE_TO);
         jdbc.update("delete from meal where member_id between ? and ?", RANGE_FROM, RANGE_TO);
         jdbc.update("delete from food where source_id = ?", FOOD_SOURCE_ID);
-        jdbc.update("delete from event_publication where payload like ?", "%" + MEAL_ONLY + "%");
+        jdbc.update(
+                "delete from event_publication where handler_id = ? and payload like ?",
+                "growth.badge-award-on-meal-recorded",
+                "%" + MEAL_ONLY + "%");
+        FirstRecordBadgePublications.deleteFor(jdbc, MEAL_ONLY);
+        FirstRecordBadgePublications.deleteFor(jdbc, NO_RECORD);
+        jdbc.update(
+                "delete from member_notification where member_id in (?, ?)", MEAL_ONLY, NO_RECORD);
+        jdbc.update("delete from member where id in (?, ?)", MEAL_ONLY, NO_RECORD);
         jdbc.update(
                 "delete from member_badge where member_id between ? and ?", RANGE_FROM, RANGE_TO);
         jdbc.update(
@@ -238,19 +246,40 @@ class BadgeBackfillTest {
         firstRecordDefinition(WORKOUT_FIRST, "첫 운동", "첫 운동을 완료하고 기록했어요", "WORKOUT");
         member(MEAL_ONLY);
         member(NO_RECORD);
+        jdbc.update(
+                "insert into member (id, status, role, created_at, updated_at)"
+                        + " values (?, 'ACTIVE', 'USER', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),"
+                        + " (?, 'ACTIVE', 'USER', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                MEAL_ONLY,
+                NO_RECORD);
         saveMeal(MEAL_ONLY);
         EventExecutorIdle.waitFor(eventExecutor);
         assertThat(earnedCodes(MEAL_ONLY)).isEmpty();
-        clearInvocations(badgeNotifier);
 
         BadgeBackfillService.Result result = backfill.run();
 
+        EventExecutorIdle.waitFor(eventExecutor);
         assertThat(earnedCodes(MEAL_ONLY)).containsExactly(DIET_FIRST);
         assertThat(earnedCodes(NO_RECORD)).isEmpty();
-        verify(badgeNotifier, times(1))
-                .notifyAwarded(eq(MEAL_ONLY), eq(badgeId(DIET_FIRST)), anyString());
-        verify(badgeNotifier, times(1)).notifyAwarded(eq(MEAL_ONLY), anyLong(), anyString());
-        verify(badgeNotifier, never()).notifyAwarded(eq(NO_RECORD), anyLong(), anyString());
+        assertThat(
+                        jdbc.queryForList(
+                                "select concat(member_id, '|', notification_key) from member_notification"
+                                        + " where member_id in (?, ?)",
+                                String.class,
+                                MEAL_ONLY,
+                                NO_RECORD))
+                .containsExactly(MEAL_ONLY + "|BADGE:" + badgeId(DIET_FIRST));
+        assertThat(FirstRecordBadgePublications.idsOf(jdbc, NO_RECORD)).isEmpty();
+        assertThat(FirstRecordBadgePublications.idsOf(jdbc, MEAL_ONLY))
+                .singleElement()
+                .satisfies(
+                        id ->
+                                assertThat(
+                                                jdbc.queryForObject(
+                                                        "select processed_at from event_publication where id = ?",
+                                                        Timestamp.class,
+                                                        id))
+                                        .isNotNull());
         assertThat(result.failedMembers()).isZero();
         assertThat(result.marked()).isTrue();
         assertThat(backfilledAt(DIET_FIRST)).isNotNull();
