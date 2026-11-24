@@ -116,8 +116,21 @@ tasks.register('mealConcurrency1mTest', Test) {
     useJUnitPlatform {
         includeTags 'mealConcurrency1m'
     }
-    maxHeapSize = '1g'
+    maxHeapSize = '2g'
     shouldRunAfter tasks.named('test')
+    // Gradle JVM(-D) 값을 테스트 JVM으로 넘긴다. 예: -Dkkugi.meal.concurrency.scenarios=20000
+    def concurrencyProps = [
+        'kkugi.meal.concurrency.scenarios',
+        'kkugi.meal.concurrency.workers',
+        'kkugi.meal.concurrency.seed',
+        'kkugi.meal.concurrency.log'
+    ]
+    concurrencyProps.each { name ->
+        def value = System.getProperty(name)
+        if (value != null && !value.isBlank()) {
+            systemProperty name, value
+        }
+    }
     testLogging {
         events 'failed'
         exceptionFormat 'full'
