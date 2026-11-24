@@ -76,6 +76,10 @@ class MealConcurrency1mTest {
                 () -> Integer.toString(Math.min(40, workers + 8)));
         registry.add("spring.datasource.hikari.minimum-idle", () -> "8");
         registry.add("kkugi.event.publication.dispatch-enabled", () -> "false");
+        registry.add("spring.jpa.show-sql", () -> "false");
+        registry.add("logging.level.root", () -> "WARN");
+        registry.add("logging.level.org.hibernate.SQL", () -> "WARN");
+        registry.add("logging.level.org.hibernate.orm.jdbc.bind", () -> "WARN");
         registry.add("spring.data.redis.host", () -> first(env, "REDIS_HOST", "localhost"));
         registry.add("spring.data.redis.port", () -> first(env, "REDIS_PORT", "6379"));
         registry.add("spring.data.redis.password", () -> first(env, "REDIS_PASSWORD", ""));
@@ -134,7 +138,8 @@ class MealConcurrency1mTest {
 
     static Path logFile() {
         String raw = System.getProperty("kkugi.meal.concurrency.log", "");
-        return raw == null || raw.isBlank() ? LOG_FILE : Path.of(raw);
+        Path path = raw == null || raw.isBlank() ? LOG_FILE : Path.of(raw);
+        return path.toAbsolutePath().normalize();
     }
 
     private static int integerProperty(String name, int fallback) {

@@ -27,6 +27,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -46,6 +47,7 @@ class MealConcurrencyScenarioRunner {
     private final MealMutationService mutationService;
     private final MealIdempotencyService idempotencyService;
     private final JdbcTemplate jdbc;
+    private final ReentrantLock cleanupLock = new ReentrantLock();
 
     MealConcurrencyScenarioRunner(
             MealCommandService commandService,
@@ -103,11 +105,27 @@ class MealConcurrencyScenarioRunner {
                                                         e.getMessage()));
                             } finally {
                                 long done = stats.completed.incrementAndGet();
-                                if (done % 1_000 == 0 || done == scenarios) {
-                                    logProgress(logFile, stats, scenarios, started, seed, poolSize);
-                                }
                                 if (done % CLEANUP_EVERY == 0 || done == scenarios) {
-                                    cleanupAccumulated(baseMemberId, scenarios);
+                                    try {
+                                        cleanupAccumulated(baseMemberId, scenarios);
+                                    } catch (RuntimeException e) {
+                                        stats.unexpected.incrementAndGet();
+                                        safeLog(
+                                                logFile,
+                                                "ERROR cleanup completed=%d %s: %s"
+                                                        .formatted(
+                                                                done,
+                                                                e.getClass().getSimpleName(),
+                                                                e.getMessage()));
+                                    }
+                                }
+                                if (done % 1_000 == 0 || done == scenarios) {
+                                    try {
+                                        logProgress(
+                                                logFile, stats, scenarios, started, seed, poolSize);
+                                    } catch (RuntimeException ignored) {
+                                        // 진행 줄 실패가 일꾼을 죽이면 안 된다.
+                                    }
                                 }
                             }
                         });
@@ -349,12 +367,17 @@ class MealConcurrencyScenarioRunner {
     }
 
     private void cleanupAccumulated(long baseMemberId, int scenarios) {
-        synchronized (this) {
-            jdbc.update("delete from event_publication");
+        if (!cleanupLock.tryLock()) {
+            return;
+        }
+        try {
+            jdbc.execute("truncate table event_publication");
             jdbc.update(
                     "delete from member_badge where member_id >= ? and member_id < ?",
                     baseMemberId,
                     baseMemberId + scenarios);
+        } finally {
+            cleanupLock.unlock();
         }
     }
 
@@ -385,20 +408,20 @@ class MealConcurrencyScenarioRunner {
         Duration elapsed = Duration.between(started, Instant.now());
         log(
                 logFile,
-                "PROGRESS completed=%d/%d rate=%.1f/s elapsedMs=%d overwrite=%d resurrection=%d"
-                        + " doubleCount=%d unexpected=%d seed=%d workers=%d time=%s Asia/Seoul"
-                                .formatted(
-                                        stats.completed.get(),
-                                        total,
-                                        rate(stats.completed.get(), elapsed),
-                                        elapsed.toMillis(),
-                                        stats.silentOverwrite.get(),
-                                        stats.resurrection.get(),
-                                        stats.doubleCount.get(),
-                                        stats.unexpected.get(),
-                                        seed,
-                                        workers,
-                                        LOG_TIME.format(ZonedDateTime.now(SEOUL))));
+                ("PROGRESS completed=%d/%d rate=%.1f/s elapsedMs=%d overwrite=%d resurrection=%d"
+                                + " doubleCount=%d unexpected=%d seed=%d workers=%d time=%s Asia/Seoul")
+                        .formatted(
+                                stats.completed.get(),
+                                total,
+                                rate(stats.completed.get(), elapsed),
+                                elapsed.toMillis(),
+                                stats.silentOverwrite.get(),
+                                stats.resurrection.get(),
+                                stats.doubleCount.get(),
+                                stats.unexpected.get(),
+                                seed,
+                                workers,
+                                LOG_TIME.format(ZonedDateTime.now(SEOUL))));
     }
 
     static String summaryLine(RunReport report) {
@@ -419,6 +442,14 @@ class MealConcurrencyScenarioRunner {
     }
 
     private static final Object LOG_LOCK = new Object();
+
+    private static void safeLog(Path logFile, String line) {
+        try {
+            log(logFile, line);
+        } catch (RuntimeException ignored) {
+            // 로그 실패는 시나리오 결과를 바꾸지 않는다.
+        }
+    }
 
     private static void log(Path logFile, String line) {
         // Gradle 테스트 작업자가 표준 출력을 읽지 않으면 flush가 막히므로 파일에만 쓴다.
