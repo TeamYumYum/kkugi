@@ -61,6 +61,7 @@ class RecordBadgeAwardMysqlIT extends RecordBadgeAwardTestSupport {
     // T10. 장치가 한 번 전달한 이벤트를 다시 전달해도 한 행, 알림 한 번, 예외 없음이다
     @Test
     void 같은_이벤트를_두_번_전달해도_한_번만_지급하고_예외_없이_끝난다() throws Exception {
+        createInboxMember();
         long chicken = chicken();
         long mealId = idOf(saveMeal(UUID.randomUUID().toString(), 1, chicken, 2000));
         awaitHandlers();
@@ -69,7 +70,9 @@ class RecordBadgeAwardMysqlIT extends RecordBadgeAwardTestSupport {
         assertThatCode(() -> handler.on(new MealRecorded(MEMBER, mealId)))
                 .doesNotThrowAnyException();
 
-        for (String code : List.of(DIET_FIRST, SEEDED_PROTEIN_500, PROTEIN_500)) {
+        assertThat(earnedRows(DIET_FIRST)).isEqualTo(1);
+        assertFirstMealNotification();
+        for (String code : List.of(SEEDED_PROTEIN_500, PROTEIN_500)) {
             assertThat(earnedRows(code)).as(code).isEqualTo(1);
             verify(badgeNotifier, times(1))
                     .notifyAwarded(eq(MEMBER), eq(badgeId(code)), anyString());
@@ -150,6 +153,7 @@ class RecordBadgeAwardMysqlIT extends RecordBadgeAwardTestSupport {
     void 식사를_저장하면_발행_기록이_생기고_JSON_본문이_핸들러에_전달된_뒤_처리됨이_된다() throws Exception {
         assertThat(columnType("event_publication", "payload")).isEqualTo("json");
         assertThat(columnType("event_publication", "processed_at")).isEqualTo("datetime");
+        createInboxMember();
         long chicken = chicken();
 
         long mealId = idOf(saveMeal(UUID.randomUUID().toString(), 1, chicken, 100));
@@ -170,8 +174,7 @@ class RecordBadgeAwardMysqlIT extends RecordBadgeAwardTestSupport {
         assertThat(publications(ON_MEAL_RECORDED)).hasSize(1);
         // 저장 컨트롤러의 지급은 막혀 있다. 첫 식사 뱃지가 있으면 핸들러가 본문에서 이 회원을 읽어 지급한 것이다
         assertThat(earnedCodes()).containsExactly(DIET_FIRST);
-        verify(badgeNotifier, times(1))
-                .notifyAwarded(eq(MEMBER), eq(badgeId(DIET_FIRST)), anyString());
+        assertFirstMealNotification();
     }
 
     // 단위 5의 마이그레이션(V202611201200)이 MySQL에 적용되어 있다

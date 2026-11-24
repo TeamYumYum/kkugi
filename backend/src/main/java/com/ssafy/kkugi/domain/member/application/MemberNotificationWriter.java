@@ -11,10 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 받은 알림 한 건의 저장(S15P31E101-603 D3·D6). 부른 쪽 트랜잭션은 이미 커밋된 뒤이므로 늘 새 트랜잭션에서 쓴다. 재시도는 {@link
- * MemberNotifications}가 맡는다.
- */
+/** 받은 알림 한 건을 새 트랜잭션에서 쓴다(S15P31E101-603, S15P31E101-801). 기존 덮어쓰기와 최초 저장 모두 같은 회원 잠금을 사용한다. */
 @Service
 @RequiredArgsConstructor
 class MemberNotificationWriter {
@@ -31,6 +28,22 @@ class MemberNotificationWriter {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean upsert(
             Long memberId, String key, String title, String body, Map<String, String> data) {
+        return write(memberId, key, title, body, data, true);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void insertIfAbsent(
+            Long memberId, String key, String title, String body, Map<String, String> data) {
+        write(memberId, key, title, body, data, false);
+    }
+
+    private boolean write(
+            Long memberId,
+            String key,
+            String title,
+            String body,
+            Map<String, String> data,
+            boolean refreshExisting) {
         Optional<Member> member = memberRepository.findByIdForUpdate(memberId);
         if (member.isEmpty() || member.get().isWithdrawn()) {
             return false;
@@ -38,7 +51,9 @@ class MemberNotificationWriter {
         Optional<MemberNotification> existing =
                 notificationRepository.findByMemberIdAndNotificationKey(memberId, key);
         if (existing.isPresent()) {
-            existing.get().resend(title, body, data, clock.now());
+            if (refreshExisting) {
+                existing.get().resend(title, body, data, clock.now());
+            }
             return true;
         }
         // 같은 키의 동시 저장은 유일 제약이 막는다. 여기서 플러시해 그 위반을 이 트랜잭션 안에서 드러낸다

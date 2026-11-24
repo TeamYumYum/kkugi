@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.growth.event;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
@@ -61,6 +62,7 @@ abstract class RecordBadgeAwardTestSupport {
     static final String ON_MEAL_RECORDED = "growth.badge-award-on-meal-recorded";
     static final String ON_MEAL_CHANGED = "growth.badge-award-on-meal-changed";
     static final String ON_WORKOUT_COMPLETED = "growth.badge-award-on-workout-completed";
+    private static final String ON_FIRST_BADGE = "member.first-record-badge-notification";
     static final String LATENCY_METRIC = "kkugi.event.publication.latency";
 
     static final String DIET_FIRST = "DIET_FIRST_RECORD";
@@ -111,6 +113,7 @@ abstract class RecordBadgeAwardTestSupport {
         // 남은 전달이 정리 뒤에 행을 다시 만들지 않게 실행기가 빌 때까지 기다린다
         EventExecutorIdle.waitFor(eventExecutor);
         long member = member();
+        jdbc.update("delete from member_notification where member_id = ?", member);
         jdbc.update("delete from member_badge where member_id = ?", member);
         jdbc.update("delete from growth_member_lock where member_id = ?", member);
         jdbc.update(
@@ -118,7 +121,7 @@ abstract class RecordBadgeAwardTestSupport {
                 member);
         jdbc.update("delete from meal where member_id = ?", member);
         jdbc.update("delete from food where source_id = ?", chickenSourceId());
-        for (Publication row : publications()) {
+        for (Publication row : memberPublications()) {
             jdbc.update("delete from event_publication where id = ?", row.id());
         }
         jdbc.update(
@@ -128,6 +131,7 @@ abstract class RecordBadgeAwardTestSupport {
                 VOLUME_1000);
         jdbc.update("delete from badge where code in (?, ?)", PROTEIN_500, VOLUME_1000);
         cleanMore();
+        jdbc.update("delete from member where id = ?", member);
     }
 
     /** 하위 클래스가 더 만든 행을 지운다 */
@@ -184,11 +188,11 @@ abstract class RecordBadgeAwardTestSupport {
     }
 
     /** 이 테스트 회원의 Growth 지급 핸들러 발행 기록이다. 다른 테스트가 남긴 줄은 본문의 회원으로 걸러 낸다 */
-    protected List<Publication> publications() {
+    private List<Publication> memberPublications() {
         return jdbc
                 .query(
                         "select id, handler_id, payload, processed_at from event_publication"
-                                + " where handler_id in (?, ?, ?) order by id",
+                                + " where handler_id in (?, ?, ?, ?) order by id",
                         (rs, n) ->
                                 new Publication(
                                         rs.getLong("id"),
@@ -197,9 +201,16 @@ abstract class RecordBadgeAwardTestSupport {
                                         rs.getTimestamp("processed_at") != null),
                         ON_MEAL_RECORDED,
                         ON_MEAL_CHANGED,
-                        ON_WORKOUT_COMPLETED)
+                        ON_WORKOUT_COMPLETED,
+                        ON_FIRST_BADGE)
                 .stream()
                 .filter(row -> row.memberId() == member())
+                .toList();
+    }
+
+    protected List<Publication> publications() {
+        return memberPublications().stream()
+                .filter(row -> !ON_FIRST_BADGE.equals(row.handlerId()))
                 .toList();
     }
 
@@ -214,6 +225,29 @@ abstract class RecordBadgeAwardTestSupport {
 
     protected void awaitHandlers() {
         EventExecutorIdle.waitFor(eventExecutor);
+    }
+
+    protected void createInboxMember() {
+        jdbc.update(
+                "insert into member (id, status, role, created_at, updated_at)"
+                        + " values (?, 'ACTIVE', 'USER', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                member());
+    }
+
+    protected void assertFirstMealNotification() {
+        awaitHandlers();
+        assertThat(
+                        memberPublications().stream()
+                                .filter(row -> ON_FIRST_BADGE.equals(row.handlerId()))
+                                .toList())
+                .singleElement()
+                .satisfies(row -> assertThat(row.processed()).isTrue());
+        assertThat(
+                        jdbc.queryForList(
+                                "select notification_key from member_notification where member_id = ?",
+                                String.class,
+                                member()))
+                .containsExactly("BADGE:" + badgeId(DIET_FIRST));
     }
 
     /** 100g당 단백질이 25g인 음식이다. 2,000g이면 단백질 500g이다 */

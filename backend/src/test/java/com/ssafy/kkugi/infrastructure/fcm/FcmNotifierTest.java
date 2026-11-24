@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.ssafy.kkugi.domain.growth.event.FirstRecordBadgeAwarded;
 import com.ssafy.kkugi.domain.member.application.MemberDevices;
 import com.ssafy.kkugi.domain.member.application.MemberNotifications;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -23,6 +24,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -293,10 +296,11 @@ class FcmNotifierTest {
         verify(memberDevices, times(1)).tokensOf(MEMBER_ID);
     }
 
-    // S15P31E101-570 T3. 운영 실행기 설정(스레드 2, 대기열 200)을 그대로 쓴다. 기기 있는 두 회원의 발송을 막아 두 스레드를 묶은 뒤
-    // 기기 없는 회원 1,000명과 기기 있는 회원 하나를 더 부른다. 예전에는 기기 없는 회원이 대기열을 채워 마지막 회원의 알림이 버려졌다
-    @Test
-    void 기기_없는_회원이_많아도_기기_등록_회원의_알림은_버려지지_않는다(CapturedOutput output) throws InterruptedException {
+    // 일반 알림에서 기기 없는 계정과 첫 기록 알림에서 인공 계정은 푸시 대기열에 들어가지 않는다.
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void 전송_제외_대상이_몰려도_일반_푸시를_보낸다(boolean firstBadge, CapturedOutput output)
+            throws InterruptedException {
         ThreadPoolTaskExecutor executor = new FcmConfig().pushExecutor();
         executor.initialize();
         BlockingClient blocking = new BlockingClient();
@@ -308,6 +312,7 @@ class FcmNotifierTest {
                         executor,
                         registry,
                         NO_TRANSACTION);
+        FcmBadgeNotifier badges = new FcmBadgeNotifier(real);
         given(memberDevices.tokensOf(anyLong())).willReturn(List.of());
         given(memberDevices.tokensOf(1L)).willReturn(List.of("token-1"));
         given(memberDevices.tokensOf(2L)).willReturn(List.of("token-2"));
@@ -317,8 +322,14 @@ class FcmNotifierTest {
             real.send(2L, MESSAGE);
             assertThat(blocking.started.await(5, TimeUnit.SECONDS)).isTrue();
             for (long memberId = 100; memberId < 1_100; memberId++) {
-                real.send(memberId, MESSAGE);
+                if (firstBadge) {
+                    badges.pushFirstRecord(
+                            new FirstRecordBadgeAwarded(memberId, 42L, "첫 식사", true));
+                } else {
+                    real.send(memberId, MESSAGE);
+                }
             }
+            assertThat(executor.getThreadPoolExecutor().getQueue()).isEmpty();
             real.send(3L, MESSAGE);
 
             blocking.release.countDown();
@@ -330,6 +341,9 @@ class FcmNotifierTest {
             executor.shutdown();
         }
 
+        if (firstBadge) {
+            verify(memberDevices, never()).tokensOf(100L);
+        }
         assertThat(blocking.tokens).containsExactlyInAnyOrder("token-1", "token-2", "token-3");
         assertThat(output.getAll()).doesNotContain("알림 대기열이 가득 차");
     }

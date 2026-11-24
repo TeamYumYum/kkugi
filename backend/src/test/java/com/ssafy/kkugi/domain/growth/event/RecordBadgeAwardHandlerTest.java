@@ -40,6 +40,7 @@ class RecordBadgeAwardHandlerTest extends RecordBadgeAwardTestSupport {
     // T10. 장치가 한 번 전달한 이벤트를 다시 전달해도 한 행, 알림 한 번, 예외 없음이다
     @Test
     void 같은_이벤트를_두_번_전달해도_한_번만_지급하고_예외_없이_끝난다() throws Exception {
+        createInboxMember();
         long chicken = chicken();
         long mealId = idOf(saveMeal(UUID.randomUUID().toString(), 1, chicken, 2000));
         awaitHandlers();
@@ -51,8 +52,7 @@ class RecordBadgeAwardHandlerTest extends RecordBadgeAwardTestSupport {
 
         assertThat(earnedRows(DIET_FIRST)).isEqualTo(1);
         assertThat(earnedRows(PROTEIN_500)).isEqualTo(1);
-        verify(badgeNotifier, times(1))
-                .notifyAwarded(eq(MEMBER), eq(badgeId(DIET_FIRST)), anyString());
+        assertFirstMealNotification();
         verify(badgeNotifier, times(1))
                 .notifyAwarded(eq(MEMBER), eq(badgeId(PROTEIN_500)), anyString());
         assertThat(publications(ON_MEAL_RECORDED))
