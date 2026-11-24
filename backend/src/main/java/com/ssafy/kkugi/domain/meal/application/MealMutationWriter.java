@@ -65,12 +65,13 @@ public class MealMutationWriter {
         Meal meal = findOwn(memberId, mealId);
         requireExpectedVersion(meal, expectedVersion);
         meal.requireChangeAllowed(now);
-        meal.change(
-                eatenAt,
-                mealType,
-                resolveItems(memberId, meal.getItems(), items),
-                photoLookup.referenceOf(meal),
-                now);
+        List<MealItem> resolved = resolveItems(memberId, meal.getItems(), items);
+        if (meal.hasSameContent(eatenAt, mealType, resolved)) {
+            ChangedMeal unchanged = ChangedMeal.from(meal, photoLookup.photoOf(meal));
+            idempotency.completeChange(memberId, idempotencyRequest, unchanged);
+            return unchanged;
+        }
+        meal.change(eatenAt, mealType, resolved, photoLookup.referenceOf(meal), now);
         events.publish(new MealChanged(memberId, meal.getId()));
         entityManager.flush();
         ChangedMeal changed = ChangedMeal.from(meal, photoLookup.photoOf(meal));
