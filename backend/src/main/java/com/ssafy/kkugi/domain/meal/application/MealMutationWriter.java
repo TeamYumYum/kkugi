@@ -37,6 +37,7 @@ public class MealMutationWriter {
     private final MealPhotoLookup photoLookup;
     private final DurableEventPublisher events;
     private final EntityManager entityManager;
+    private final MealIdempotencyService idempotency;
 
     /** 식사를 고치면 {@link MealChanged}를 발행한다. 규칙 위반으로 거절된 수정에는 발행하지 않는다. */
     @Transactional
@@ -48,6 +49,19 @@ public class MealMutationWriter {
             List<MealItemCommand> items,
             LocalDateTime now,
             long expectedVersion) {
+        return change(memberId, mealId, eatenAt, mealType, items, now, expectedVersion, null);
+    }
+
+    @Transactional
+    public ChangedMeal change(
+            long memberId,
+            long mealId,
+            LocalDateTime eatenAt,
+            MealType mealType,
+            List<MealItemCommand> items,
+            LocalDateTime now,
+            long expectedVersion,
+            MealIdempotencyRequest idempotencyRequest) {
         Meal meal = findOwn(memberId, mealId);
         requireExpectedVersion(meal, expectedVersion);
         meal.requireChangeAllowed(now);
@@ -59,7 +73,9 @@ public class MealMutationWriter {
                 now);
         events.publish(new MealChanged(memberId, meal.getId()));
         entityManager.flush();
-        return ChangedMeal.from(meal, photoLookup.photoOf(meal));
+        ChangedMeal changed = ChangedMeal.from(meal, photoLookup.photoOf(meal));
+        idempotency.completeChange(memberId, idempotencyRequest, changed);
+        return changed;
     }
 
     /** 기존 음식 ID는 저장 당시의 이름과 영양을 유지하고, 새 ID만 현재 목록에서 읽는다. */
@@ -117,12 +133,24 @@ public class MealMutationWriter {
 
     @Transactional
     public void delete(long memberId, long mealId, LocalDateTime now, long expectedVersion) {
+        delete(memberId, mealId, now, expectedVersion, null);
+    }
+
+    @Transactional
+    public void delete(
+            long memberId,
+            long mealId,
+            LocalDateTime now,
+            long expectedVersion,
+            MealIdempotencyRequest idempotencyRequest) {
         Meal meal = findOwn(memberId, mealId);
         if (meal.isDeleted()) {
+            idempotency.completeDelete(memberId, idempotencyRequest);
             return;
         }
         requireExpectedVersion(meal, expectedVersion);
         meal.delete(now);
+        idempotency.completeDelete(memberId, idempotencyRequest);
     }
 
     private void requireExpectedVersion(Meal meal, long expectedVersion) {

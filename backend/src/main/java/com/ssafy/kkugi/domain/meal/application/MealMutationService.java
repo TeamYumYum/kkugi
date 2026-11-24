@@ -33,6 +33,10 @@ public class MealMutationService {
 
     /** 오늘 식사의 시각, 구분, 항목 전체를 바꾼다. HTTP 요청의 항목 형식은 요청 DTO의 Bean Validation이 먼저 확인한다. */
     public ChangedMeal change(MealChangeCommand command) {
+        return change(command, null);
+    }
+
+    public ChangedMeal change(MealChangeCommand command, MealIdempotencyRequest idempotency) {
         if (command.items().isEmpty()) {
             throw new MealException.ItemRequired();
         }
@@ -47,15 +51,21 @@ public class MealMutationService {
                                 command.mealType(),
                                 command.items(),
                                 now,
-                                command.expectedVersion()));
+                                command.expectedVersion(),
+                                idempotency));
     }
 
     /** 오늘 식사를 지운다. 이미 지운 식사는 버전과 관계없이 그대로 두고 성공한다. */
     public void delete(long memberId, long mealId, long expectedVersion) {
+        delete(memberId, mealId, expectedVersion, null);
+    }
+
+    public void delete(
+            long memberId, long mealId, long expectedVersion, MealIdempotencyRequest idempotency) {
         LocalDateTime now = clock.now();
         retryOnConflict(
                 () -> {
-                    writer.delete(memberId, mealId, now, expectedVersion);
+                    writer.delete(memberId, mealId, now, expectedVersion, idempotency);
                     return null;
                 });
     }

@@ -91,7 +91,7 @@ class MealMutationServiceTest {
                         MealType.SNACK,
                         List.of(MealItem.unlisted("할머니 손만두")),
                         MealItem.unlisted("할머니 손만두").nutrition());
-        given(writer.change(anyLong(), anyLong(), any(), any(), any(), any(), anyLong()))
+        given(writer.change(anyLong(), anyLong(), any(), any(), any(), any(), anyLong(), any()))
                 .willThrow(conflict())
                 .willReturn(changed);
         MealMutationService service =
@@ -100,14 +100,16 @@ class MealMutationServiceTest {
         assertThat(service.change(command(OffsetDateTime.parse("2026-10-16T11:30:00+09:00"))))
                 .isEqualTo(changed);
         verify(writer, times(2))
-                .change(anyLong(), anyLong(), any(), any(), any(), any(), anyLong());
+                .change(anyLong(), anyLong(), any(), any(), any(), any(), anyLong(), any());
     }
 
     // T18. 재시도가 모두 실패해도 500이 아니라 기존 공통 코드 409 CONFLICT로 알린다
     @Test
     void 동시_변경_실패가_계속되면_세_번_뒤에_충돌로_알린다() {
         MealMutationWriter writer = mock(MealMutationWriter.class);
-        willThrow(conflict()).given(writer).delete(eq(MEMBER_ID), eq(MEAL_ID), any(), anyLong());
+        willThrow(conflict())
+                .given(writer)
+                .delete(eq(MEMBER_ID), eq(MEAL_ID), any(), anyLong(), any());
         MealMutationService service =
                 new MealMutationService(writer, clockAt("2026-10-16T03:00:00Z"));
 
@@ -116,7 +118,7 @@ class MealMutationServiceTest {
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.CONFLICT);
         verify(writer, times(MealMutationService.MAX_ATTEMPTS))
-                .delete(eq(MEMBER_ID), eq(MEAL_ID), any(), anyLong());
+                .delete(eq(MEMBER_ID), eq(MEAL_ID), any(), anyLong(), any());
     }
 
     // T18
@@ -125,13 +127,13 @@ class MealMutationServiceTest {
         MealMutationWriter writer = mock(MealMutationWriter.class);
         willThrow(new MealException.PastDayLocked())
                 .given(writer)
-                .delete(eq(MEMBER_ID), eq(MEAL_ID), any(), anyLong());
+                .delete(eq(MEMBER_ID), eq(MEAL_ID), any(), anyLong(), any());
         MealMutationService service =
                 new MealMutationService(writer, clockAt("2026-10-16T03:00:00Z"));
 
         assertError(
                 () -> service.delete(MEMBER_ID, MEAL_ID, 0L), MealException.PastDayLocked.class);
-        verify(writer, times(1)).delete(eq(MEMBER_ID), eq(MEAL_ID), any(), anyLong());
+        verify(writer, times(1)).delete(eq(MEMBER_ID), eq(MEAL_ID), any(), anyLong(), any());
     }
 
     // S15P31E101-656 T14. 새 음식 ID는 그 회원이 쓸 수 있는 음식에서만 읽는다. 다른 회원의 개인 음식은 결과에 없어 거절된다
@@ -148,7 +150,8 @@ class MealMutationServiceTest {
                                 foods,
                                 mock(MealPhotoLookup.class),
                                 mock(DurableEventPublisher.class),
-                                mock(EntityManager.class)),
+                                mock(EntityManager.class),
+                                mock(MealIdempotencyService.class)),
                         clockAt("2026-10-16T03:00:00Z"));
 
         assertThatThrownBy(
@@ -175,7 +178,8 @@ class MealMutationServiceTest {
                         mock(FoodRepository.class),
                         mock(MealPhotoLookup.class),
                         mock(DurableEventPublisher.class),
-                        mock(EntityManager.class)),
+                        mock(EntityManager.class),
+                        mock(MealIdempotencyService.class)),
                 clockAt(instant));
     }
 

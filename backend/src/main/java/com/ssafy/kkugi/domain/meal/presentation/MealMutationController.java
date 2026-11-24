@@ -1,5 +1,8 @@
 package com.ssafy.kkugi.domain.meal.presentation;
 
+import com.ssafy.kkugi.domain.meal.application.ChangedMeal;
+import com.ssafy.kkugi.domain.meal.application.MealIdempotencyRequest;
+import com.ssafy.kkugi.domain.meal.application.MealIdempotencyService;
 import com.ssafy.kkugi.domain.meal.application.MealMutationService;
 import com.ssafy.kkugi.domain.meal.presentation.dto.request.MealChangeRequest;
 import com.ssafy.kkugi.domain.meal.presentation.dto.response.ChangedMealResponse;
@@ -28,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MealMutationController {
 
     private final MealMutationService mealMutationService;
+    private final MealIdempotencyService mealIdempotencyService;
 
     @Operation(
             operationId = "changeMeal",
@@ -46,7 +50,9 @@ public class MealMutationController {
                             + " CONFLICT(409) 같은 식사의 다른 변경과 겹쳐 적용하지 못함(바뀐 것은 없으며 다시 보낸다),"
                             + " MEAL_VERSION_CONFLICT(409) 다른 요청이 이미 이 식사를 바꿈(본문에 현재 상태),"
                             + " MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음."
-                            + " If-Match에는 마지막으로 본 식사 version을 보낸다. 버전이 같아야 적용되고, 다르면 바꾸지 않는다")
+                            + " If-Match에는 마지막으로 본 식사 version을 보낸다. 버전이 같아야 적용되고, 다르면 바꾸지 않는다."
+                            + " Idempotency-Key는 선택이다. 같은 키로 성공한 요청을 다시 보내면 처음 성공 응답을 그대로 주고 내용을 다시 쓰지 않는다."
+                            + " 오류 추가: IDEMPOTENCY_KEY_CONFLICT(409) 같은 키로 다른 본문, IDEMPOTENCY_KEY_IN_PROGRESS(409) 같은 키가 아직 처리 중")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "200",
             description = "고쳤다. 본문은 고친 뒤의 식사다")
@@ -60,13 +66,36 @@ public class MealMutationController {
                     @RequestHeader("If-Match")
                     String ifMatch,
             @Valid @RequestBody MealChangeRequest request,
+            @Parameter(description = "같은 요청을 다시 보낼 때 쓰는 키. 없으면 매번 새로 적용한다", required = false)
+                    @RequestHeader(value = "Idempotency-Key", required = false)
+                    String idempotencyKey,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
-        ChangedMealResponse response =
-                ChangedMealResponse.from(
-                        mealMutationService.change(
-                                request.toCommand(
-                                        member.memberId(), mealId, MealIfMatch.parse(ifMatch))));
-        return ResponseEntity.ok(ApiResponse.ok(response));
+        long expectedVersion = MealIfMatch.parse(ifMatch);
+        MealIdempotencyRequest idempotency =
+                idempotencyOf(
+                        idempotencyKey,
+                        "PATCH",
+                        mealId,
+                        expectedVersion,
+                        writeFingerprint(request));
+        if (idempotency != null) {
+            java.util.Optional<ChangedMeal> replayed =
+                    mealIdempotencyService.beginChange(member.memberId(), idempotency);
+            if (replayed.isPresent()) {
+                return ResponseEntity.ok(ApiResponse.ok(ChangedMealResponse.from(replayed.get())));
+            }
+        }
+        try {
+            ChangedMealResponse response =
+                    ChangedMealResponse.from(
+                            mealMutationService.change(
+                                    request.toCommand(member.memberId(), mealId, expectedVersion),
+                                    idempotency));
+            return ResponseEntity.ok(ApiResponse.ok(response));
+        } catch (RuntimeException e) {
+            mealIdempotencyService.abort(member.memberId(), idempotency);
+            throw e;
+        }
     }
 
     @Operation(
@@ -79,7 +108,8 @@ public class MealMutationController {
                             + " 다른 회원의 식사, MEAL_PAST_DAY_LOCKED(409) 지난 날짜의 식사,"
                             + " MEAL_VERSION_CONFLICT(409) 다른 요청이 이미 이 식사를 바꿈(본문에 현재 상태),"
                             + " CONFLICT(409) 같은 식사의 다른 변경과 겹쳐 적용하지 못함(바뀐 것은 없으며 다시 보낸다),"
-                            + " MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음")
+                            + " MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음."
+                            + " Idempotency-Key는 선택이다. 같은 키로 성공한 삭제를 다시 보내면 처음과 같이 200이고 이미 지운 상태를 유지한다")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "200",
             description = "지웠거나 이미 지운 식사다. data는 null이다")
@@ -92,8 +122,39 @@ public class MealMutationController {
                             example = "0")
                     @RequestHeader("If-Match")
                     String ifMatch,
+            @Parameter(description = "같은 요청을 다시 보낼 때 쓰는 키. 없으면 매번 새로 적용한다", required = false)
+                    @RequestHeader(value = "Idempotency-Key", required = false)
+                    String idempotencyKey,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
-        mealMutationService.delete(member.memberId(), mealId, MealIfMatch.parse(ifMatch));
-        return ResponseEntity.ok(ApiResponse.ok(null));
+        long expectedVersion = MealIfMatch.parse(ifMatch);
+        MealIdempotencyRequest idempotency =
+                idempotencyOf(idempotencyKey, "DELETE", mealId, expectedVersion, "");
+        if (idempotency != null
+                && mealIdempotencyService.beginDelete(member.memberId(), idempotency)) {
+            return ResponseEntity.ok(ApiResponse.ok(null));
+        }
+        try {
+            mealMutationService.delete(member.memberId(), mealId, expectedVersion, idempotency);
+            return ResponseEntity.ok(ApiResponse.ok(null));
+        } catch (RuntimeException e) {
+            mealIdempotencyService.abort(member.memberId(), idempotency);
+            throw e;
+        }
+    }
+
+    private MealIdempotencyRequest idempotencyOf(
+            String rawKey, String method, long mealId, long expectedVersion, String body) {
+        String key = MealIdempotencyService.requireKey(rawKey);
+        if (key == null) {
+            return null;
+        }
+        return new MealIdempotencyRequest(
+                key,
+                MealIdempotencyService.fingerprint(
+                        method, Long.toString(mealId), Long.toString(expectedVersion), body));
+    }
+
+    private String writeFingerprint(MealChangeRequest request) {
+        return request.eatenAt() + "|" + request.mealType() + "|" + request.items();
     }
 }

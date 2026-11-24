@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.global.error;
 
+import com.ssafy.kkugi.domain.meal.application.MealIdempotencyException;
 import com.ssafy.kkugi.domain.meal.application.MealVersionConflictException;
 import com.ssafy.kkugi.domain.meal.model.MealException;
 import com.ssafy.kkugi.domain.meal.presentation.dto.response.MealVersionConflictResponse;
@@ -70,6 +71,12 @@ public class GlobalExceptionHandler {
                                     ApiResponse.error(
                                             "MEAL_PHOTO_RECOGNITION_CONFLICT", e.getMessage()));
         };
+    }
+
+    @ExceptionHandler(MealIdempotencyException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMealIdempotency(MealIdempotencyException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error(e.code(), e.getMessage()));
     }
 
     @ExceptionHandler(MealVersionConflictException.class)
