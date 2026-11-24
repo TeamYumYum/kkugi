@@ -5,17 +5,26 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.ssafy.kkugi.domain.meal.model.Food;
+import com.ssafy.kkugi.domain.meal.model.FoodRepository;
 import com.ssafy.kkugi.domain.meal.model.Meal;
 import com.ssafy.kkugi.domain.meal.model.MealItem;
+import com.ssafy.kkugi.domain.meal.model.MealPhoto;
+import com.ssafy.kkugi.domain.meal.model.MealPhotoRecognitionRepository;
 import com.ssafy.kkugi.domain.meal.model.MealRepository;
 import com.ssafy.kkugi.domain.meal.model.MealType;
+import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
+import com.ssafy.kkugi.domain.meal.model.PhotoFixtures;
+import com.ssafy.kkugi.domain.meal.model.RecognitionCandidate;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import com.ssafy.kkugi.global.security.MemberRole;
 import com.ssafy.kkugi.global.security.jwt.JwtTokenService;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -46,9 +55,12 @@ class MealIdempotencyCommitTest {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final long MEMBER = 979_108L;
+    private static final String FOOD_SOURCE = "T979108-";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private MealRepository mealRepository;
+    @Autowired private FoodRepository foodRepository;
+    @Autowired private MealPhotoRecognitionRepository recognitionRepository;
     @Autowired private JwtTokenService jwtTokenService;
     @Autowired private JdbcTemplate jdbc;
     @MockitoBean private MemberOnboardingStatus onboardingStatus;
@@ -65,6 +77,24 @@ class MealIdempotencyCommitTest {
                 MEMBER);
         jdbc.update("delete from meal where member_id = ?", MEMBER);
         jdbc.update("delete from meal_idempotency_key where member_id = ?", MEMBER);
+        jdbc.update(
+                "delete from meal_photo_recognition_candidate where recognition_id in"
+                        + " (select id from meal_photo_recognition where member_id = ?)",
+                MEMBER);
+        java.util.List<Long> photoIds =
+                jdbc.queryForList(
+                        "select photo_id from meal_photo_recognition where member_id = ?",
+                        Long.class,
+                        MEMBER);
+        jdbc.update("delete from meal_photo_recognition where member_id = ?", MEMBER);
+        if (!photoIds.isEmpty()) {
+            jdbc.update(
+                    "delete from meal_photo where id in ("
+                            + String.join(",", photoIds.stream().map(id -> "?").toList())
+                            + ")",
+                    photoIds.toArray());
+        }
+        jdbc.update("delete from food where source_id like ?", FOOD_SOURCE + "%");
     }
 
     @Test
@@ -147,6 +177,88 @@ class MealIdempotencyCommitTest {
 
         assertThat(isDeleted(mealId)).isTrue();
         assertThat(deletedAt(mealId)).isEqualTo(deletedAt);
+    }
+
+    @Test
+    void 사진_식사의_성공_응답을_같은_키로_다시_보내면_사진이_그대로다() throws Exception {
+        Food rice =
+                foodRepository.save(
+                        new Food(
+                                FOOD_SOURCE + "쌀밥",
+                                "쌀밥",
+                                new NutritionPer100g(
+                                        new BigDecimal("130"),
+                                        new BigDecimal("28.1"),
+                                        new BigDecimal("2.5"),
+                                        new BigDecimal("0.3")),
+                                210,
+                                true));
+        long recognitionId =
+                recognitionRepository
+                        .save(
+                                PhotoFixtures.separateFoods(
+                                        MEMBER,
+                                        MealPhoto.of(PhotoFixtures.jpeg()),
+                                        PhotoFixtures.model(),
+                                        List.of(
+                                                RecognitionCandidate.listed(
+                                                        1, "01", new BigDecimal("0.8"), rice),
+                                                PhotoFixtures.unlisted(2, "돼지고기김치찌개"))))
+                        .getId();
+        String today =
+                LocalDateTime.now(SEOUL)
+                        .toLocalDate()
+                        .atStartOfDay()
+                        .atZone(SEOUL)
+                        .toOffsetDateTime()
+                        .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+        String saveBody =
+                ("{\"clientUuid\":\"%s\",\"clientRevision\":1,\"eatenAt\":\"%s\","
+                                + "\"mealType\":\"LUNCH\",\"photoRecognitionId\":%d,"
+                                + "\"items\":[{\"candidateRegionNo\":1,\"candidateRank\":1,"
+                                + "\"foodId\":%d,\"grams\":210},"
+                                + "{\"candidateRegionNo\":2,\"candidateRank\":1,"
+                                + "\"foodName\":\"돼지고기김치찌개\"}]}")
+                        .formatted(UUID.randomUUID(), today, recognitionId, rice.getId());
+        mockMvc.perform(
+                        authorized(
+                                post("/api/v1/meals")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(saveBody)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.photo.recognitionId").value(recognitionId));
+        long mealId =
+                jdbc.queryForObject("select id from meal where member_id = ?", Long.class, MEMBER);
+        String key = "photo-replay-" + UUID.randomUUID();
+        String patchBody =
+                ("{\"eatenAt\":\"%s\",\"mealType\":\"LUNCH\","
+                                + "\"items\":[{\"candidateRegionNo\":2,\"candidateRank\":1,"
+                                + "\"foodName\":\"김밥\"}]}")
+                        .formatted(today);
+
+        MvcResult first =
+                mockMvc.perform(patchMeal(mealId, patchBody, version(mealId), key))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.items[0].foodName").value("김밥"))
+                        .andExpect(jsonPath("$.data.photo.recognitionId").value(recognitionId))
+                        .andExpect(jsonPath("$.data.photo.photoUrl").isNotEmpty())
+                        .andExpect(jsonPath("$.data.photo.regions.length()").value(2))
+                        .andExpect(
+                                jsonPath("$.data.photo.regions[1].candidates[0].foodName")
+                                        .value("돼지고기김치찌개"))
+                        .andReturn();
+        String firstJson = first.getResponse().getContentAsString();
+
+        MvcResult replay =
+                mockMvc.perform(patchMeal(mealId, patchBody, 0L, key))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.photo.recognitionId").value(recognitionId))
+                        .andExpect(jsonPath("$.data.photo.photoUrl").isNotEmpty())
+                        .andExpect(jsonPath("$.data.items[0].foodName").value("김밥"))
+                        .andReturn();
+
+        assertThat(replay.getResponse().getContentAsString()).isEqualTo(firstJson);
+        assertThat(version(mealId)).isEqualTo(1L);
     }
 
     private long saveToday(String foodName) {

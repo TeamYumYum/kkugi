@@ -8,6 +8,10 @@ import com.ssafy.kkugi.domain.meal.model.MealItem;
 import com.ssafy.kkugi.domain.meal.model.MealType;
 import com.ssafy.kkugi.domain.meal.model.Nutrition;
 import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
+import com.ssafy.kkugi.domain.meal.model.RecognitionCandidate;
+import com.ssafy.kkugi.domain.meal.model.RecognitionRegion;
+import com.ssafy.kkugi.domain.meal.model.RecognitionStatus;
+import com.ssafy.kkugi.domain.meal.model.RegionBox;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -16,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
-/** 멱등 키에 남길 성공 응답의 직렬화. 식사 항목만 스냅샷하고 사진은 재현하지 않는다. 재시도 응답의 항목·영양은 처음 성공과 같고, 사진 칸은 비어 있을 수 있다. */
+/** 멱등 키에 남길 성공 응답의 직렬화. 식사 항목과 사진을 스냅샷해, 재시도 응답이 처음 성공과 같아지게 한다. */
 @Component
 class MealIdempotencySnapshot {
 
@@ -55,7 +59,8 @@ class MealIdempotencySnapshot {
                             decimal(nutrition, "kcal"),
                             decimal(nutrition, "carbohydrateG"),
                             decimal(nutrition, "proteinG"),
-                            decimal(nutrition, "fatG")));
+                            decimal(nutrition, "fatG")),
+                    readPhoto(node.get("photo")));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("보관한 멱등 응답을 읽지 못했다", e);
         }
@@ -90,7 +95,108 @@ class MealIdempotencySnapshot {
         nutrition.put("proteinG", changed.totalNutrition().proteinG());
         nutrition.put("fatG", changed.totalNutrition().fatG());
         root.put("totalNutrition", nutrition);
+        root.put("photo", photoMap(changed.photo()));
         return root;
+    }
+
+    private static Map<String, Object> photoMap(MealPhotoView photo) {
+        if (photo == null) {
+            return null;
+        }
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("recognitionId", photo.recognitionId());
+        map.put("status", photo.status().name());
+        map.put("corrected", photo.corrected());
+        map.put("photoUrl", photo.photoUrl());
+        List<Map<String, Object>> regions = new ArrayList<>();
+        for (RecognitionRegion region : photo.regions()) {
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("regionNo", region.regionNo());
+            one.put("box", boxMap(region.box()));
+            List<Map<String, Object>> candidates = new ArrayList<>();
+            for (RecognitionCandidate candidate : region.candidates()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("rank", candidate.getRank());
+                row.put("modelFoodCode", candidate.getModelFoodCode());
+                row.put("confidence", candidate.getConfidence());
+                row.put("foodId", candidate.getFoodId());
+                row.put("foodName", candidate.getFoodName());
+                row.put("grams", candidate.getAmount().grams());
+                row.put("kcal", candidate.getNutritionPer100g().kcal());
+                row.put("carbohydrateG", candidate.getNutritionPer100g().carbohydrateG());
+                row.put("proteinG", candidate.getNutritionPer100g().proteinG());
+                row.put("fatG", candidate.getNutritionPer100g().fatG());
+                candidates.add(row);
+            }
+            one.put("candidates", candidates);
+            regions.add(one);
+        }
+        map.put("regions", regions);
+        return map;
+    }
+
+    private static Map<String, Object> boxMap(RegionBox box) {
+        if (box == null) {
+            return null;
+        }
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("x", box.getX());
+        map.put("y", box.getY());
+        map.put("width", box.getWidth());
+        map.put("height", box.getHeight());
+        return map;
+    }
+
+    private static MealPhotoView readPhoto(JsonNode node) {
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        List<RecognitionRegion> regions = new ArrayList<>();
+        for (JsonNode region : node.get("regions")) {
+            regions.add(readRegion(region));
+        }
+        JsonNode corrected = node.get("corrected");
+        JsonNode photoUrl = node.get("photoUrl");
+        return new MealPhotoView(
+                node.get("recognitionId").asLong(),
+                RecognitionStatus.valueOf(node.get("status").asText()),
+                regions,
+                corrected == null || corrected.isNull() ? null : corrected.asBoolean(),
+                photoUrl == null || photoUrl.isNull() ? null : photoUrl.asText());
+    }
+
+    private static RecognitionRegion readRegion(JsonNode region) {
+        JsonNode boxNode = region.get("box");
+        RegionBox box = null;
+        if (boxNode != null && !boxNode.isNull()) {
+            box =
+                    RegionBox.of(
+                            decimal(boxNode, "x"),
+                            decimal(boxNode, "y"),
+                            decimal(boxNode, "width"),
+                            decimal(boxNode, "height"));
+        }
+        List<RecognitionCandidate> candidates = new ArrayList<>();
+        for (JsonNode candidate : region.get("candidates")) {
+            candidates.add(readCandidate(candidate));
+        }
+        return new RecognitionRegion(region.get("regionNo").asInt(), box, candidates);
+    }
+
+    private static RecognitionCandidate readCandidate(JsonNode candidate) {
+        JsonNode foodId = candidate.get("foodId");
+        return RecognitionCandidate.fromStored(
+                candidate.get("rank").asInt(),
+                candidate.get("modelFoodCode").asText(),
+                decimal(candidate, "confidence"),
+                foodId == null || foodId.isNull() ? null : foodId.asLong(),
+                candidate.get("foodName").asText(),
+                new FoodAmount(candidate.get("grams").asInt()),
+                new NutritionPer100g(
+                        decimal(candidate, "kcal"),
+                        decimal(candidate, "carbohydrateG"),
+                        decimal(candidate, "proteinG"),
+                        decimal(candidate, "fatG")));
     }
 
     private static MealItem readItem(JsonNode item) {
