@@ -82,6 +82,7 @@ tasks.named('test') {
     // MySQL 통합 테스트는 Docker가 필요해 기본 빌드와 CI에서 뺀다. ./gradlew mysqlTest로 돌린다(S15P31E101-498)
     useJUnitPlatform {
         excludeTags 'mysql'
+        excludeTags 'mealConcurrency1m'
     }
     maxHeapSize = '1g'
     testLogging {
@@ -97,6 +98,23 @@ tasks.register('mysqlTest', Test) {
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform {
         includeTags 'mysql'
+        excludeTags 'mealConcurrency1m'
+    }
+    maxHeapSize = '1g'
+    shouldRunAfter tasks.named('test')
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+    }
+}
+
+tasks.register('mealConcurrency1mTest', Test) {
+    description = '식사 동시 수정·삭제 불변조건을 MySQL에서 100만 번 확인한다. infra/.env를 채우고 MySQL·Redis를 띄운 뒤에 실행한다.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'mealConcurrency1m'
     }
     maxHeapSize = '1g'
     shouldRunAfter tasks.named('test')
