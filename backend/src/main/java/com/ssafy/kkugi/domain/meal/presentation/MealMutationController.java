@@ -109,7 +109,8 @@ public class MealMutationController {
                             + " MEAL_VERSION_CONFLICT(409) 다른 요청이 이미 이 식사를 바꿈(본문에 현재 상태),"
                             + " CONFLICT(409) 같은 식사의 다른 변경과 겹쳐 적용하지 못함(바뀐 것은 없으며 다시 보낸다),"
                             + " MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음."
-                            + " Idempotency-Key는 선택이다. 같은 키로 성공한 삭제를 다시 보내면 처음과 같이 200이고 이미 지운 상태를 유지한다")
+                            + " Idempotency-Key는 선택이다. 같은 키로 성공한 삭제를 다시 보내면 처음과 같이 200이고 이미 지운 상태를 유지한다."
+                            + " 오류 추가: IDEMPOTENCY_KEY_CONFLICT(409) 같은 키로 다른 본문, IDEMPOTENCY_KEY_IN_PROGRESS(409) 같은 키가 아직 처리 중")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "200",
             description = "지웠거나 이미 지운 식사다. data는 null이다")

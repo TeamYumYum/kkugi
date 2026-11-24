@@ -55,8 +55,9 @@ public class MealController {
                             + " 인식이 아님, 사진 인식에 없는 (candidateRegionNo, candidateRank)나 한 영역에서 항목 둘, MEAL_PAST_DAY_LOCKED(409) 높은"
                             + " 순번으로 지난 날짜의 식사를 고침, MEAL_CLIENT_UUID_CONFLICT(409) 다른 회원이 쓴 clientUuid,"
                             + " MEAL_CLIENT_REVISION_CONFLICT(409) 같은 순번에 다른 내용, MEAL_PHOTO_RECOGNITION_CONFLICT(409)"
-                            + " 다른 식사가 이미 쓴 사진 인식이거나 같은 clientUuid에 다른 사진 인식, MEMBER_NOT_ONBOARDED(403)"
-                            + " 온보딩 전 회원")
+                            + " 다른 식사가 이미 쓴 사진 인식이거나 같은 clientUuid에 다른 사진 인식,"
+                            + " MEAL_ALREADY_DELETED(409) 이미 지운 식사는 저장 순번과 관계없이 재전송을 거절한다,"
+                            + " MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "201",
             description = "새로 저장했다. Location 헤더에 식사 주소가 있다")
