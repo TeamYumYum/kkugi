@@ -421,10 +421,9 @@ class MealConcurrencyScenarioRunner {
     private static final Object LOG_LOCK = new Object();
 
     private static void log(Path logFile, String line) {
+        // Gradle 테스트 작업자가 표준 출력을 읽지 않으면 flush가 막히므로 파일에만 쓴다.
         String entry = line + System.lineSeparator();
         synchronized (LOG_LOCK) {
-            System.out.print(entry);
-            System.out.flush();
             try {
                 Files.writeString(
                         logFile, entry, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
