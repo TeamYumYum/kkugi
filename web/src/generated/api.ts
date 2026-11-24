@@ -395,7 +395,7 @@ export interface paths {
         put?: never;
         /**
          * 식사 저장(사진, 음식 목록, 직접 입력)
-         * @description 오늘 먹은 식사를 저장한다. 항목은 음식 목록의 음식(foodId와 grams)이나 목록에 없는 음식(foodName, 양과 영양 0)이고, 영양은 서버가 음식 목록으로 계산한다. 사진으로 기록하면 photoRecognitionId와 항목의 candidateRegionNo와 candidateRank를 함께 보낸다. 영역의 1순위를 2·3순위나 다른 음식으로 바꾸거나 빼거나 후보에 없는 음식을 더할 수 있고, 응답의 photo.corrected가 그 결과다(양만 바꾸면 false). 원본 인식 결과는 바뀌지 않는다. 새 clientUuid면 만들고 201이다. 같은 회원의 같은 clientUuid면 clientRevision으로 처리하고 200이다. 높은 순번은 오늘 식사를 그 내용으로 고치고, 같은 순번의 같은 내용과 늦게 온 낮은 순번은 현재 식사를 그대로 돌려준다. newBadges는 이 기록으로 받은 첫 기록 뱃지 목록이다. 새 저장과 재전송 모두 같은 목록을 돌려주고, 받은 것이 없으면 빈 목록이다. 누적 뱃지는 담지 않고 푸시로 알린다. clientUuid는 만들 때의 사진 인식에 묶인다. 정의하지 않은 필드는 무시한다. 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 영역 번호나 순번이 1 미만, 둘 중 하나만 보냄, 이름이 공백 제거 뒤 1-50자가 아님, 없거나 제공하지 않는 foodId, foodId에 grams가 없거나 1-5000이 아님, 회원의 사진 인식이 아님, 사진 인식에 없는 (candidateRegionNo, candidateRank)나 한 영역에서 항목 둘, MEAL_PAST_DAY_LOCKED(409) 높은 순번으로 지난 날짜의 식사를 고침, MEAL_CLIENT_UUID_CONFLICT(409) 다른 회원이 쓴 clientUuid, MEAL_CLIENT_REVISION_CONFLICT(409) 같은 순번에 다른 내용, MEAL_PHOTO_RECOGNITION_CONFLICT(409) 다른 식사가 이미 쓴 사진 인식이거나 같은 clientUuid에 다른 사진 인식, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
+         * @description 오늘 먹은 식사를 저장한다. 항목은 음식 목록의 음식(foodId와 grams)이나 목록에 없는 음식(foodName, 양과 영양 0)이고, 영양은 서버가 음식 목록으로 계산한다. 사진으로 기록하면 photoRecognitionId와 항목의 candidateRegionNo와 candidateRank를 함께 보낸다. 영역의 1순위를 2·3순위나 다른 음식으로 바꾸거나 빼거나 후보에 없는 음식을 더할 수 있고, 응답의 photo.corrected가 그 결과다(양만 바꾸면 false). 원본 인식 결과는 바뀌지 않는다. 새 clientUuid면 만들고 201이다. 같은 회원의 같은 clientUuid면 clientRevision으로 처리하고 200이다. 높은 순번은 오늘 식사를 그 내용으로 고치고, 같은 순번의 같은 내용과 늦게 온 낮은 순번은 현재 식사를 그대로 돌려준다. newBadges는 이 기록으로 받은 첫 기록 뱃지 목록이다. 새 저장과 재전송 모두 같은 목록을 돌려주고, 받은 것이 없으면 빈 목록이다. 누적 뱃지는 담지 않고 푸시로 알린다. clientUuid는 만들 때의 사진 인식에 묶인다. 정의하지 않은 필드는 무시한다. 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 영역 번호나 순번이 1 미만, 둘 중 하나만 보냄, 이름이 공백 제거 뒤 1-50자가 아님, 없거나 제공하지 않는 foodId, foodId에 grams가 없거나 1-5000이 아님, 회원의 사진 인식이 아님, 사진 인식에 없는 (candidateRegionNo, candidateRank)나 한 영역에서 항목 둘, MEAL_PAST_DAY_LOCKED(409) 높은 순번으로 지난 날짜의 식사를 고침, MEAL_CLIENT_UUID_CONFLICT(409) 다른 회원이 쓴 clientUuid, MEAL_CLIENT_REVISION_CONFLICT(409) 같은 순번에 다른 내용, MEAL_PHOTO_RECOGNITION_CONFLICT(409) 다른 식사가 이미 쓴 사진 인식이거나 같은 clientUuid에 다른 사진 인식, MEAL_ALREADY_DELETED(409) 이미 지운 식사는 저장 순번과 관계없이 재전송을 거절한다, MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원
          */
         post: operations["saveMeal"];
         delete?: never;
@@ -708,14 +708,14 @@ export interface paths {
         post?: never;
         /**
          * 오늘 식사 삭제
-         * @description 한국 시간으로 오늘 먹은 자기 식사를 지운다. 지운 식사는 목록과 하루 합계에서 빠진다. 이미 지운 식사를 다시 지우면 그대로 두고 200이다. 오류: INVALID_INPUT(400) 식사 ID 형식 오류, NOT_FOUND(404) 없는 식사이거나 다른 회원의 식사, MEAL_PAST_DAY_LOCKED(409) 지난 날짜의 식사, CONFLICT(409) 같은 식사의 다른 변경과 겹쳐 적용하지 못함(바뀐 것은 없으며 다시 보낸다), MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음
+         * @description 한국 시간으로 오늘 먹은 자기 식사를 지운다. 지운 식사는 목록과 하루 합계에서 빠진다. 이미 지운 식사를 다시 지우면 버전과 관계없이 그대로 두고 200이다. If-Match에는 마지막으로 본 식사 version을 보낸다. 오류: INVALID_INPUT(400) 식사 ID 형식 오류나 If-Match가 없거나 정수가 아님, NOT_FOUND(404) 없는 식사이거나 다른 회원의 식사, MEAL_PAST_DAY_LOCKED(409) 지난 날짜의 식사, MEAL_VERSION_CONFLICT(409) 다른 요청이 이미 이 식사를 바꿈(본문에 현재 상태), CONFLICT(409) 같은 식사의 다른 변경과 겹쳐 적용하지 못함(바뀐 것은 없으며 다시 보낸다), MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음. Idempotency-Key는 선택이다. 같은 키로 성공한 삭제를 다시 보내면 처음과 같이 200이고 이미 지운 상태를 유지한다. 오류 추가: IDEMPOTENCY_KEY_CONFLICT(409) 같은 키로 다른 본문, IDEMPOTENCY_KEY_IN_PROGRESS(409) 같은 키가 아직 처리 중
          */
         delete: operations["deleteMeal"];
         options?: never;
         head?: never;
         /**
          * 오늘 식사 수정
-         * @description 한국 시간으로 오늘 먹은 자기 식사의 시각, 식사 구분, 음식 전체를 바꾼다. 항목 목록은 보낸 것으로 통째로 바뀐다. 음식 목록의 음식은 foodId와 grams를, 직접 입력한 음식은 foodName만 보낸다. 같은 음식 ID의 양을 바꾸면 원래 이름과 영양을 유지한다. 새 음식 ID는 현재 제공 중인 목록에서 읽는다. 같은 본문을 다시 보내도 결과가 같다. 정의하지 않은 필드는 무시한다. 사진 식사는 기존 사진 연결을 유지한다. 후보에서 온 항목에는 candidateRegionNo와 candidateRank를 함께 다시 보내며, 응답에 사진과 원본 인식 및 수정 여부가 들어 있다. 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, 이름이 공백 제거 뒤 1-50자가 아님, 음식 필드 조합·ID·양 오류, 제공하지 않는 새 음식 ID, eatenAt이 1000-01-01부터 9999-12-30까지의 시각이 아님, NOT_FOUND(404) 없는 식사이거나 다른 회원의 식사, MEAL_PAST_DAY_LOCKED(409) 지난 날짜의 식사, MEAL_ALREADY_DELETED(409) 지운 식사, CONFLICT(409) 같은 식사의 다른 변경과 겹쳐 적용하지 못함(바뀐 것은 없으며 다시 보낸다), MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음. 같은 식사의 수정·삭제는 서버에서 한 줄로 적용되며, 마지막으로 적용된 요청의 내용이 남는다
+         * @description 한국 시간으로 오늘 먹은 자기 식사의 시각, 식사 구분, 음식 전체를 바꾼다. 항목 목록은 보낸 것으로 통째로 바뀐다. 음식 목록의 음식은 foodId와 grams를, 직접 입력한 음식은 foodName만 보낸다. 같은 음식 ID의 양을 바꾸면 원래 이름과 영양을 유지한다. 새 음식 ID는 현재 제공 중인 목록에서 읽는다. 같은 본문을 다시 보내도 결과가 같다. 정의하지 않은 필드는 무시한다. 사진 식사는 기존 사진 연결을 유지한다. 후보에서 온 항목에는 candidateRegionNo와 candidateRank를 함께 다시 보내며, 응답에 사진과 원본 인식 및 수정 여부가 들어 있다. 오류: MEAL_EATEN_AT_OUT_OF_RANGE(400) 한국 시간 오늘 0시부터 지금까지가 아님, MEAL_ITEM_REQUIRED(400) 음식이 없음, INVALID_INPUT(400) 필수 값 누락이나 형식 오류, If-Match가 없거나 정수가 아님, 이름이 공백 제거 뒤 1-50자가 아님, 음식 필드 조합·ID·양 오류, 제공하지 않는 새 음식 ID, eatenAt이 1000-01-01부터 9999-12-30까지의 시각이 아님, NOT_FOUND(404) 없는 식사이거나 다른 회원의 식사, MEAL_PAST_DAY_LOCKED(409) 지난 날짜의 식사, MEAL_ALREADY_DELETED(409) 지운 식사, CONFLICT(409) 같은 식사의 다른 변경과 겹쳐 적용하지 못함(바뀐 것은 없으며 다시 보낸다), MEAL_VERSION_CONFLICT(409) 다른 요청이 이미 이 식사를 바꿈(본문에 현재 상태), MEMBER_NOT_ONBOARDED(403) 온보딩 전 회원, UNAUTHORIZED(401) 로그인하지 않음. If-Match에는 마지막으로 본 식사 version을 보낸다. 버전이 같아야 적용되고, 다르면 바꾸지 않는다. Idempotency-Key는 선택이다. 같은 키로 성공한 요청을 다시 보내면 처음 성공 응답을 그대로 주고 내용을 다시 쓰지 않는다. 오류 추가: IDEMPOTENCY_KEY_CONFLICT(409) 같은 키로 다른 본문, IDEMPOTENCY_KEY_IN_PROGRESS(409) 같은 키가 아직 처리 중
          */
         patch: operations["changeMeal"];
         trace?: never;
@@ -2276,6 +2276,12 @@ export interface components {
              */
             clientRevision: number;
             /**
+             * Format: int64
+             * @description 수정·삭제 때 If-Match로 보내는 행 버전
+             * @example 0
+             */
+            version: number;
+            /**
              * Format: date-time
              * @description 식사한 시각(한국 시간, +09:00)
              * @example 2026-10-20T12:30:00+09:00
@@ -2877,6 +2883,12 @@ export interface components {
              * @example 0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90
              */
             clientUuid: string;
+            /**
+             * Format: int64
+             * @description 수정·삭제 때 If-Match로 보내는 행 버전
+             * @example 1
+             */
+            version: number;
             /**
              * Format: date-time
              * @description 식사한 시각(한국 시간, +09:00)
@@ -3586,6 +3598,12 @@ export interface components {
              * @example 0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90
              */
             clientUuid: string;
+            /**
+             * Format: int64
+             * @description 수정·삭제 때 If-Match로 보내는 행 버전
+             * @example 0
+             */
+            version: number;
             /**
              * Format: date-time
              * @description 식사한 시각(한국 시간, +09:00)
@@ -5981,7 +5999,15 @@ export interface operations {
     deleteMeal: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description 마지막으로 본 식사 버전. 정수 또는 RFC 9110 ETag 따옴표("3")
+                 * @example 0
+                 */
+                "If-Match": string;
+                /** @description 같은 요청을 다시 보낼 때 쓰는 키. 없으면 매번 새로 적용한다 */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 /**
                  * @description 식사 ID
@@ -6007,7 +6033,15 @@ export interface operations {
     changeMeal: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description 마지막으로 본 식사 버전. 정수 또는 RFC 9110 ETag 따옴표("3")
+                 * @example 0
+                 */
+                "If-Match": string;
+                /** @description 같은 요청을 다시 보낼 때 쓰는 키. 없으면 매번 새로 적용한다 */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 /**
                  * @description 식사 ID
