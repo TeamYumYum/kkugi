@@ -249,7 +249,14 @@ abstract class RecordBadgeAwardTestSupport {
         String body =
                 "{\"eatenAt\":\"2026-10-20T12:30:00+09:00\",\"mealType\":\"LUNCH\","
                         + "\"items\":[{\"foodId\":%d,\"grams\":%d}]}".formatted(foodId, grams);
-        return perform(patch("/api/v1/meals/" + mealId), body);
+        Long version =
+                jdbc.queryForObject("select version from meal where id = ?", Long.class, mealId);
+        return perform(
+                patch("/api/v1/meals/" + mealId)
+                        .header(
+                                HttpHeaders.IF_MATCH,
+                                String.valueOf(version == null ? 0L : version)),
+                body);
     }
 
     protected ResultActions perform(MockHttpServletRequestBuilder request, String body)
