@@ -14,8 +14,8 @@ import org.springframework.stereotype.Service;
  * 오늘 식사의 수정·삭제(REQ-MEAL-09). 회원 자신의 식사만 다루고, 당일 판단은 서버가 명령을 받은 한국 시각으로 한다(REQ-NF-06).
  *
  * <p>같은 식사의 수정·삭제는 {@link MealMutationWriter}가 행 잠금으로 한 줄로 세운다. 잠금을 기다린 요청은 앞 요청이 커밋한 상태 위에 적용되므로,
- * 마지막으로 잠금을 얻은 요청의 내용이 남는다. 잠금 순서는 요청이 DB에 닿은 순서이며 폰이 보낸 순서를 보장하지 않는다. 각 응답은 그 요청을 적용한 직후의 상태이고, 뒤
- * 요청이 그 위에 다시 적용될 수 있다(docs/design/models/meal.md 7장).
+ * 잠금을 얻은 뒤에도 클라이언트가 본 버전과 같을 때만 적용한다. 버전이 다르면 아무것도 바꾸지 않고 {@link MealVersionConflictException}을
+ * 던진다(docs/design/models/meal.md 7장).
  *
  * <p>잠금 대기 시간 초과나 교착처럼 경합으로 실패하면 그 트랜잭션이 롤백된 뒤 새 트랜잭션으로 다시 적용한다. 세 번 모두 실패하면 아무것도 바꾸지 않고 409
  * CONFLICT로 알린다. 바깥 트랜잭션 안에서 부르면 다시 쓰기가 같은 트랜잭션에 묶이므로 트랜잭션 밖에서만 부른다.
@@ -46,15 +46,16 @@ public class MealMutationService {
                                 eatenAt,
                                 command.mealType(),
                                 command.items(),
-                                now));
+                                now,
+                                command.expectedVersion()));
     }
 
-    /** 오늘 식사를 지운다. 이미 지운 식사는 그대로 둔다. */
-    public void delete(long memberId, long mealId) {
+    /** 오늘 식사를 지운다. 이미 지운 식사는 버전과 관계없이 그대로 두고 성공한다. */
+    public void delete(long memberId, long mealId, long expectedVersion) {
         LocalDateTime now = clock.now();
         retryOnConflict(
                 () -> {
-                    writer.delete(memberId, mealId, now);
+                    writer.delete(memberId, mealId, now, expectedVersion);
                     return null;
                 });
     }

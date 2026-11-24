@@ -12,10 +12,12 @@ import java.util.List;
  * @param eatenAt 식사한 시각. 오프셋이 있는 시각이며 한국 시간으로 바꿔 판단한다
  * @param mealType 식사 구분
  * @param items 음식 목록의 ID와 양 또는 직접 입력한 이름. 비어 있으면 {@code MEAL_ITEM_REQUIRED}다
+ * @param expectedVersion 클라이언트가 마지막으로 본 행 버전({@code If-Match})
  */
 public record MealChangeCommand(
         long memberId,
         long mealId,
         OffsetDateTime eatenAt,
         MealType mealType,
-        List<MealItemCommand> items) {}
+        List<MealItemCommand> items,
+        long expectedVersion) {}

@@ -1,6 +1,8 @@
 package com.ssafy.kkugi.global.error;
 
+import com.ssafy.kkugi.domain.meal.application.MealVersionConflictException;
 import com.ssafy.kkugi.domain.meal.model.MealException;
+import com.ssafy.kkugi.domain.meal.presentation.dto.response.MealVersionConflictResponse;
 import com.ssafy.kkugi.global.response.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -11,6 +13,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
@@ -67,6 +70,25 @@ public class GlobalExceptionHandler {
                                     ApiResponse.error(
                                             "MEAL_PHOTO_RECOGNITION_CONFLICT", e.getMessage()));
         };
+    }
+
+    @ExceptionHandler(MealVersionConflictException.class)
+    public ResponseEntity<ApiResponse<MealVersionConflictResponse>> handleMealVersionConflict(
+            MealVersionConflictException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(
+                        ApiResponse.error(
+                                "MEAL_VERSION_CONFLICT",
+                                e.getMessage(),
+                                MealVersionConflictResponse.from(e)));
+    }
+
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMissingHeader(MissingRequestHeaderException e) {
+        if ("If-Match".equals(e.getHeaderName())) {
+            return respond(ErrorCode.INVALID_INPUT, "If-Match 헤더에 식사 버전이 필요하다");
+        }
+        return respond(ErrorCode.INVALID_INPUT, ErrorCode.INVALID_INPUT.getMessage());
     }
 
     /**

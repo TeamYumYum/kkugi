@@ -11,6 +11,7 @@ import com.ssafy.kkugi.domain.meal.model.MealType;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import com.ssafy.kkugi.global.event.DurableEventPublisher;
+import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,6 +36,7 @@ public class MealMutationWriter {
     private final FoodRepository foodRepository;
     private final MealPhotoLookup photoLookup;
     private final DurableEventPublisher events;
+    private final EntityManager entityManager;
 
     /** 식사를 고치면 {@link MealChanged}를 발행한다. 규칙 위반으로 거절된 수정에는 발행하지 않는다. */
     @Transactional
@@ -44,8 +46,10 @@ public class MealMutationWriter {
             LocalDateTime eatenAt,
             MealType mealType,
             List<MealItemCommand> items,
-            LocalDateTime now) {
+            LocalDateTime now,
+            long expectedVersion) {
         Meal meal = findOwn(memberId, mealId);
+        requireExpectedVersion(meal, expectedVersion);
         meal.requireChangeAllowed(now);
         meal.change(
                 eatenAt,
@@ -54,6 +58,7 @@ public class MealMutationWriter {
                 photoLookup.referenceOf(meal),
                 now);
         events.publish(new MealChanged(memberId, meal.getId()));
+        entityManager.flush();
         return ChangedMeal.from(meal, photoLookup.photoOf(meal));
     }
 
@@ -111,8 +116,22 @@ public class MealMutationWriter {
     }
 
     @Transactional
-    public void delete(long memberId, long mealId, LocalDateTime now) {
-        findOwn(memberId, mealId).delete(now);
+    public void delete(long memberId, long mealId, LocalDateTime now, long expectedVersion) {
+        Meal meal = findOwn(memberId, mealId);
+        if (meal.isDeleted()) {
+            return;
+        }
+        requireExpectedVersion(meal, expectedVersion);
+        meal.delete(now);
+    }
+
+    private void requireExpectedVersion(Meal meal, long expectedVersion) {
+        if (MealView.versionOf(meal) != expectedVersion) {
+            throw new MealVersionConflictException(
+                    MealView.versionOf(meal),
+                    meal.isDeleted(),
+                    meal.isDeleted() ? null : ChangedMeal.from(meal, photoLookup.photoOf(meal)));
+        }
     }
 
     /** 다른 회원의 식사는 없는 식사와 같은 404로 숨긴다(docs/api/conventions.md 5장). */

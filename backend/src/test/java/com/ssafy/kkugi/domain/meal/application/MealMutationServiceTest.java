@@ -22,6 +22,7 @@ import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import com.ssafy.kkugi.global.event.DurableEventPublisher;
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -55,7 +56,8 @@ class MealMutationServiceTest {
         assertError(
                 () -> service.change(command(OffsetDateTime.parse("2026-10-16T00:00:10+09:00"))),
                 MealException.PastDayLocked.class);
-        assertError(() -> service.delete(MEMBER_ID, MEAL_ID), MealException.PastDayLocked.class);
+        assertError(
+                () -> service.delete(MEMBER_ID, MEAL_ID, 0L), MealException.PastDayLocked.class);
         assertThat(meal.isDeleted()).isFalse();
         assertThat(meal.getItems()).hasSize(1);
     }
@@ -84,11 +86,12 @@ class MealMutationServiceTest {
                 new ChangedMeal(
                         MEAL_ID,
                         CLIENT_UUID,
+                        0L,
                         LocalDateTime.of(2026, 10, 16, 11, 30),
                         MealType.SNACK,
                         List.of(MealItem.unlisted("할머니 손만두")),
                         MealItem.unlisted("할머니 손만두").nutrition());
-        given(writer.change(anyLong(), anyLong(), any(), any(), any(), any()))
+        given(writer.change(anyLong(), anyLong(), any(), any(), any(), any(), anyLong()))
                 .willThrow(conflict())
                 .willReturn(changed);
         MealMutationService service =
@@ -96,23 +99,24 @@ class MealMutationServiceTest {
 
         assertThat(service.change(command(OffsetDateTime.parse("2026-10-16T11:30:00+09:00"))))
                 .isEqualTo(changed);
-        verify(writer, times(2)).change(anyLong(), anyLong(), any(), any(), any(), any());
+        verify(writer, times(2))
+                .change(anyLong(), anyLong(), any(), any(), any(), any(), anyLong());
     }
 
     // T18. 재시도가 모두 실패해도 500이 아니라 기존 공통 코드 409 CONFLICT로 알린다
     @Test
     void 동시_변경_실패가_계속되면_세_번_뒤에_충돌로_알린다() {
         MealMutationWriter writer = mock(MealMutationWriter.class);
-        willThrow(conflict()).given(writer).delete(eq(MEMBER_ID), eq(MEAL_ID), any());
+        willThrow(conflict()).given(writer).delete(eq(MEMBER_ID), eq(MEAL_ID), any(), anyLong());
         MealMutationService service =
                 new MealMutationService(writer, clockAt("2026-10-16T03:00:00Z"));
 
-        assertThatThrownBy(() -> service.delete(MEMBER_ID, MEAL_ID))
+        assertThatThrownBy(() -> service.delete(MEMBER_ID, MEAL_ID, 0L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.CONFLICT);
         verify(writer, times(MealMutationService.MAX_ATTEMPTS))
-                .delete(eq(MEMBER_ID), eq(MEAL_ID), any());
+                .delete(eq(MEMBER_ID), eq(MEAL_ID), any(), anyLong());
     }
 
     // T18
@@ -121,12 +125,13 @@ class MealMutationServiceTest {
         MealMutationWriter writer = mock(MealMutationWriter.class);
         willThrow(new MealException.PastDayLocked())
                 .given(writer)
-                .delete(eq(MEMBER_ID), eq(MEAL_ID), any());
+                .delete(eq(MEMBER_ID), eq(MEAL_ID), any(), anyLong());
         MealMutationService service =
                 new MealMutationService(writer, clockAt("2026-10-16T03:00:00Z"));
 
-        assertError(() -> service.delete(MEMBER_ID, MEAL_ID), MealException.PastDayLocked.class);
-        verify(writer, times(1)).delete(eq(MEMBER_ID), eq(MEAL_ID), any());
+        assertError(
+                () -> service.delete(MEMBER_ID, MEAL_ID, 0L), MealException.PastDayLocked.class);
+        verify(writer, times(1)).delete(eq(MEMBER_ID), eq(MEAL_ID), any(), anyLong());
     }
 
     // S15P31E101-656 T14. 새 음식 ID는 그 회원이 쓸 수 있는 음식에서만 읽는다. 다른 회원의 개인 음식은 결과에 없어 거절된다
@@ -142,7 +147,8 @@ class MealMutationServiceTest {
                                 repository,
                                 foods,
                                 mock(MealPhotoLookup.class),
-                                mock(DurableEventPublisher.class)),
+                                mock(DurableEventPublisher.class),
+                                mock(EntityManager.class)),
                         clockAt("2026-10-16T03:00:00Z"));
 
         assertThatThrownBy(
@@ -153,7 +159,8 @@ class MealMutationServiceTest {
                                                 MEAL_ID,
                                                 OffsetDateTime.parse("2026-10-16T12:00:00+09:00"),
                                                 MealType.LUNCH,
-                                                List.of(new MealItemCommand(99L, 200, null)))))
+                                                List.of(new MealItemCommand(99L, 200, null)),
+                                                0L)))
                 .isInstanceOfSatisfying(
                         BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
@@ -167,7 +174,8 @@ class MealMutationServiceTest {
                         repository,
                         mock(FoodRepository.class),
                         mock(MealPhotoLookup.class),
-                        mock(DurableEventPublisher.class)),
+                        mock(DurableEventPublisher.class),
+                        mock(EntityManager.class)),
                 clockAt(instant));
     }
 
@@ -181,7 +189,8 @@ class MealMutationServiceTest {
                 MEAL_ID,
                 eatenAt,
                 MealType.SNACK,
-                List.of(new MealItemCommand(null, null, "할머니 손만두")));
+                List.of(new MealItemCommand(null, null, "할머니 손만두")),
+                0L);
     }
 
     private static Meal recorded(LocalDateTime eatenAt) {

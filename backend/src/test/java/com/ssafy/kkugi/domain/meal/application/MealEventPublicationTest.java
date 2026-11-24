@@ -113,20 +113,22 @@ class MealEventPublicationTest {
         long mealId = commandService.save(saveCommand(1, "음식1")).meal().id();
         events.clear();
 
-        mutationService.change(
-                new MealChangeCommand(
-                        MEMBER,
-                        mealId,
-                        eatenAt(),
-                        MealType.SNACK,
-                        List.of(new MealItemCommand(null, null, "고친 음식"))));
+        ChangedMeal changed =
+                mutationService.change(
+                        new MealChangeCommand(
+                                MEMBER,
+                                mealId,
+                                eatenAt(),
+                                MealType.SNACK,
+                                List.of(new MealItemCommand(null, null, "고친 음식")),
+                                0L));
 
         assertThat(events.stream(MealChanged.class))
                 .containsExactly(new MealChanged(MEMBER, mealId));
         assertThat(events.stream(MealRecorded.class)).isEmpty();
 
         events.clear();
-        mutationService.delete(MEMBER, mealId);
+        mutationService.delete(MEMBER, mealId, changed.version());
 
         assertThat(events.stream(MealChanged.class)).isEmpty();
         assertThat(events.stream(MealRecorded.class)).isEmpty();
