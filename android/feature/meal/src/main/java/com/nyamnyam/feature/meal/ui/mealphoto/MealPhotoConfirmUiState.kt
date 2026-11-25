@@ -22,6 +22,9 @@ enum class PhotoMealSaveError {
     /** `MEAL_PHOTO_RECOGNITION_CONFLICT`. 이 인식은 다른 식사가 이미 썼다. 다시 시도해도 같다 */
     ALREADY_SAVED,
 
+    /** `MEAL_ALREADY_DELETED`. 다른 기기에서 이 식사를 지웠다. 같은 식사로는 다시 저장되지 않는다(meal.md 7장) */
+    DELETED,
+
     /** `MEAL_ITEM_REQUIRED`, 보내기 전에 막힌 빈 목록 */
     NO_ITEMS,
 
