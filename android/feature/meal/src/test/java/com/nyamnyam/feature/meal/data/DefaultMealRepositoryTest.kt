@@ -49,7 +49,7 @@ class DefaultMealRepositoryTest {
                     "date": "2026-10-20", "asOf": "2026-10-20T21:05:13.482+09:00",
                     "meals": [
                       {
-                        "id": 41, "clientUuid": "a", "eatenAt": "2026-10-20T08:12:00+09:00", "mealType": "BREAKFAST",
+                        "id": 41, "clientUuid": "a", "version": 0, "eatenAt": "2026-10-20T08:12:00+09:00", "mealType": "BREAKFAST",
                         "items": [
                           {
                             "foodId": 7, "foodName": "김밥", "grams": 150, "listed": true,
@@ -66,7 +66,7 @@ class DefaultMealRepositoryTest {
                         "photo": null
                       },
                       {
-                        "id": 42, "clientUuid": "b", "eatenAt": "2026-10-20T12:30:00+09:00", "mealType": "LUNCH",
+                        "id": 42, "clientUuid": "b", "version": 0, "eatenAt": "2026-10-20T12:30:00+09:00", "mealType": "LUNCH",
                         "items": [
                           {
                             "foodId": 9, "foodName": "비빔밥", "grams": 300, "listed": true,
