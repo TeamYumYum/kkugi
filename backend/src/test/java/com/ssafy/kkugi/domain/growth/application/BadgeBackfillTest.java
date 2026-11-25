@@ -10,7 +10,6 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.ssafy.kkugi.domain.meal.application.MealCommandService;
@@ -23,6 +22,7 @@ import com.ssafy.kkugi.domain.meal.model.MealType;
 import com.ssafy.kkugi.domain.meal.model.NutritionPer100g;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.domain.workout.application.WorkoutRecordQueryService;
+import com.ssafy.kkugi.global.event.CumulativeBadgePublications;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import com.ssafy.kkugi.global.event.FirstRecordBadgePublications;
 import java.math.BigDecimal;
@@ -56,8 +56,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
  * 돌려주게 막고 단언도 자기 회원과 자기 정의로만 한다. 다른 테스트가 남긴 정의는 시작할 때 확인함으로 바꿔 두어, 시작 상태의 {@code backfilled_at}을 이
  * 테스트가 정한다.
  *
- * <p>누적 단백질 합계는 Meal 공개 조회의 대역으로 정한다. 첫 기록(T28)은 실제 식사 저장으로 만든다. 지급 여부는 {@code member_badge}와
- * {@link BadgeNotifier}로 본다.
+ * <p>누적 단백질 합계는 Meal 공개 조회의 대역으로 정한다. 첫 기록(T28)은 실제 식사 저장으로 만든다. 지급 여부는 {@code member_badge}와 누적 뱃지
+ * 알림 발행 기록으로 본다(S15P31E101-804).
  */
 @SpringBootTest
 class BadgeBackfillTest {
@@ -122,6 +122,9 @@ class BadgeBackfillTest {
                 "delete from event_publication where handler_id = ? and payload like ?",
                 "growth.badge-award-on-meal-recorded",
                 "%" + MEAL_ONLY + "%");
+        for (long member : List.of(OVER, UNDER, ALSO_OVER, MEAL_ONLY, NO_RECORD)) {
+            CumulativeBadgePublications.deleteFor(jdbc, member);
+        }
         FirstRecordBadgePublications.deleteFor(jdbc, MEAL_ONLY);
         FirstRecordBadgePublications.deleteFor(jdbc, NO_RECORD);
         jdbc.update(
@@ -154,10 +157,8 @@ class BadgeBackfillTest {
 
         assertThat(earnedRows(OVER, PROTEIN_500)).isEqualTo(1);
         assertThat(earnedRows(UNDER, PROTEIN_500)).isZero();
-        verify(badgeNotifier, times(1))
-                .notifyAwarded(eq(OVER), eq(badgeId(PROTEIN_500)), anyString());
-        verify(badgeNotifier, never())
-                .notifyAwarded(eq(UNDER), eq(badgeId(PROTEIN_500)), anyString());
+        assertThat(CumulativeBadgePublications.idsOf(jdbc, OVER, badgeId(PROTEIN_500))).hasSize(1);
+        assertThat(CumulativeBadgePublications.idsOf(jdbc, UNDER, badgeId(PROTEIN_500))).isEmpty();
         assertThat(backfilledAt(PROTEIN_500)).isNotNull();
         assertThat(result.definitions()).isEqualTo(1);
         assertThat(result.failedMembers()).isZero();
@@ -211,10 +212,9 @@ class BadgeBackfillTest {
         assertThat(earnedRows(ALSO_OVER, PROTEIN_500)).isEqualTo(1);
         assertThat(earnedRows(UNDER, PROTEIN_500)).isZero();
         // 두 번 돌았어도 회원마다 알림은 한 번이다
-        verify(badgeNotifier, times(1))
-                .notifyAwarded(eq(OVER), eq(badgeId(PROTEIN_500)), anyString());
-        verify(badgeNotifier, times(1))
-                .notifyAwarded(eq(ALSO_OVER), eq(badgeId(PROTEIN_500)), anyString());
+        assertThat(CumulativeBadgePublications.idsOf(jdbc, OVER, badgeId(PROTEIN_500))).hasSize(1);
+        assertThat(CumulativeBadgePublications.idsOf(jdbc, ALSO_OVER, badgeId(PROTEIN_500)))
+                .hasSize(1);
         assertThat(second.failedMembers()).isZero();
         assertThat(backfilledAt(PROTEIN_500)).isNotNull();
     }

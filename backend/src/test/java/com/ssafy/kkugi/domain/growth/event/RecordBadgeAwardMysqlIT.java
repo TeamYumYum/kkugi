@@ -3,7 +3,6 @@ package com.ssafy.kkugi.domain.growth.event;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -74,8 +73,7 @@ class RecordBadgeAwardMysqlIT extends RecordBadgeAwardTestSupport {
         assertFirstMealNotification();
         for (String code : List.of(SEEDED_PROTEIN_500, PROTEIN_500)) {
             assertThat(earnedRows(code)).as(code).isEqualTo(1);
-            verify(badgeNotifier, times(1))
-                    .notifyAwarded(eq(MEMBER), eq(badgeId(code)), anyString());
+            assertThat(cumulativeNotices(code)).as(code).isEqualTo(1);
         }
         assertThat(publications(ON_MEAL_RECORDED))
                 .singleElement()
@@ -141,8 +139,7 @@ class RecordBadgeAwardMysqlIT extends RecordBadgeAwardTestSupport {
 
         for (String code : List.of(SEEDED_PROTEIN_500, PROTEIN_500)) {
             assertThat(earnedRows(code)).as(code).isEqualTo(1);
-            verify(badgeNotifier, times(1))
-                    .notifyAwarded(eq(MEMBER), eq(badgeId(code)), anyString());
+            assertThat(cumulativeNotices(code)).as(code).isEqualTo(1);
         }
         verify(recorder, times(2))
                 .award(eq(MEMBER), argThat(badge -> PROTEIN_500.equals(badge.getCode())), any());
