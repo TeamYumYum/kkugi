@@ -62,6 +62,7 @@ class FirstRecordBadgeNotificationDeliveryTest {
     @Autowired private MemberNotificationService notificationService;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private ThreadPoolTaskExecutor eventExecutor;
+    @Autowired private ThreadPoolTaskExecutor eventRecoveryExecutor;
     @Autowired private MovableClock clock;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ApplicationEvents applicationEvents;
@@ -72,6 +73,7 @@ class FirstRecordBadgeNotificationDeliveryTest {
     @AfterEach
     void clean() {
         EventExecutorIdle.waitFor(eventExecutor);
+        EventExecutorIdle.waitFor(eventRecoveryExecutor);
         if (memberId != null) {
             FirstRecordBadgePublications.deleteFor(jdbc, memberId);
             jdbc.update("delete from member_notification where member_id = ?", memberId);
@@ -105,7 +107,7 @@ class FirstRecordBadgeNotificationDeliveryTest {
 
         clock.advance(Duration.ofSeconds(5));
         relay.relay();
-        EventExecutorIdle.waitFor(eventExecutor);
+        EventExecutorIdle.waitFor(eventRecoveryExecutor);
 
         assertThat(publication().getProcessedAt()).isNotNull();
         assertThat(publication().getAttempts()).isEqualTo(2);
@@ -123,7 +125,7 @@ class FirstRecordBadgeNotificationDeliveryTest {
         jdbc.update("update event_publication set processed_at = null where id = ?", publicationId);
         clock.advance(Duration.ofSeconds(31));
         relay.relay();
-        EventExecutorIdle.waitFor(eventExecutor);
+        EventExecutorIdle.waitFor(eventRecoveryExecutor);
 
         assertThat(publication().getAttempts()).isEqualTo(3);
         assertThat(publication().getProcessedAt()).isNotNull();
@@ -199,7 +201,7 @@ class FirstRecordBadgeNotificationDeliveryTest {
 
         clock.advance(Duration.ofSeconds(5));
         relay.relay();
-        EventExecutorIdle.waitFor(eventExecutor);
+        EventExecutorIdle.waitFor(eventRecoveryExecutor);
 
         assertThat(publication().getAttempts()).isEqualTo(2);
         assertThat(publication().getProcessedAt()).isNotNull();

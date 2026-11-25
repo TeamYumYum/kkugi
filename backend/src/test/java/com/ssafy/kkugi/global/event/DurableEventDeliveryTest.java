@@ -38,6 +38,7 @@ class DurableEventDeliveryTest {
     @Autowired private MovableClock clock;
     @Autowired private RecordingHandlers handlers;
     @Autowired private ThreadPoolTaskExecutor eventExecutor;
+    @Autowired private ThreadPoolTaskExecutor eventRecoveryExecutor;
     @Autowired private PlatformTransactionManager transactionManager;
 
     @BeforeEach
@@ -54,6 +55,7 @@ class DurableEventDeliveryTest {
 
     private void clean() {
         EventExecutorIdle.waitFor(eventExecutor);
+        EventExecutorIdle.waitFor(eventRecoveryExecutor);
         repository.deleteAllInBatch();
         handlers.reset();
     }
@@ -91,7 +93,7 @@ class DurableEventDeliveryTest {
         // 기록을 만든 지 5초가 지나면 릴레이가 처리되지 않은 줄만 집는다
         clock.advance(Duration.ofSeconds(5));
         assertThat(relay.relay()).isEqualTo(1);
-        EventExecutorIdle.waitFor(eventExecutor);
+        EventExecutorIdle.waitFor(eventRecoveryExecutor);
 
         assertThat(rowsByHandler().get(FIRST).getAttempts()).isEqualTo(2);
         assertThat(rowsByHandler().get(FIRST).getProcessedAt()).isNotNull();

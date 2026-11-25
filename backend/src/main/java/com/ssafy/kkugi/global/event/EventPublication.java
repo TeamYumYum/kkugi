@@ -13,6 +13,7 @@ import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
@@ -33,8 +34,11 @@ import org.hibernate.type.SqlTypes;
  * <p>{@code createdAt}은 처리 지연 지표(D5)와 릴레이의 시각 비교가 같은 시계를 쓰도록 {@link EventPublicationTime}의 값을 직접
  * 넣는다. JVM 시계를 쓰는 {@code @CreationTimestamp}를 쓰지 않는 이유다. {@code payload}는 핸들러 인자 타입으로 되읽으므로 이벤트
  * 클래스를 옮겨도 남은 기록이 깨지지 않는다.
+ *
+ * <p>행을 차지하거나 멈출 때 바뀐 열만 갱신한다. 조회 후 다른 트랜잭션이 완료 시각을 커밋하면 기존 조회 결과로 완료 시각을 덮어쓰지 않는다.
  */
 @Entity
+@DynamicUpdate
 @Table(
         name = "event_publication",
         indexes =
