@@ -6,9 +6,12 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionOperations;
@@ -39,6 +42,7 @@ class EventPublicationDelivery {
     private final EventPublicationRepository repository;
     private final EventPublicationTime time;
     private final TaskExecutor executor;
+    private final TaskExecutor recoveryExecutor;
     private final TransactionOperations transactions;
     private final MeterRegistry meterRegistry;
     private final JsonMapper payloads = JsonMapper.builder().build();
@@ -47,11 +51,14 @@ class EventPublicationDelivery {
             EventPublicationRepository repository,
             EventPublicationTime time,
             @Qualifier(AsyncEventConfig.EVENT_EXECUTOR) TaskExecutor executor,
+            @Qualifier(AsyncEventConfig.RELAY_EXECUTOR)
+                    ObjectProvider<TaskExecutor> recoveryExecutor,
             PlatformTransactionManager transactionManager,
             MeterRegistry meterRegistry) {
         this.repository = repository;
         this.time = time;
         this.executor = executor;
+        this.recoveryExecutor = recoveryExecutor.getIfAvailable(() -> executor);
         this.transactions = new TransactionTemplate(transactionManager);
         this.meterRegistry = meterRegistry;
     }
@@ -62,11 +69,63 @@ class EventPublicationDelivery {
     }
 
     /**
-     * 전달을 이벤트 전용 실행기에 넘기기만 한다. 커밋 직후 콜백과 릴레이가 부른다. 커밋 뒤 콜백에서는 발행한 스레드가 커넥션을 쥔 채 돌기 때문에 여기서 트랜잭션을 열지
+     * 커밋 직후 전달을 이벤트 전용 실행기에 넘긴다. 커밋 뒤 콜백에서는 발행한 스레드가 커넥션을 쥔 채 돌기 때문에 여기서 트랜잭션을 열지
      * 않는다(AsyncEventConfig 주석).
      */
     void submit(Pending pending) {
-        executor.execute(() -> deliver(pending));
+        executor.execute(
+                () -> {
+                    if (Thread.currentThread()
+                            .getName()
+                            .startsWith(AsyncEventConfig.RECOVERY_THREAD_NAME_PREFIX)) {
+                        // 복구가 낸 즉시 이벤트도 공유 연결 예산을 넘겨 호출자에서 실행하지 않는다.
+                        log.warn("복구 스레드에서 즉시 전달을 미룬다. publicationId={}", pending.publicationId());
+                        return;
+                    }
+                    deliver(pending);
+                });
+    }
+
+    /** 복구 슬롯의 반환은 대기·실행이 끝날 때 또는 실행기에 맡기지 못했을 때 한 번만 수행한다. */
+    boolean submitRecovery(Pending pending, Runnable releaseSlot) {
+        Thread submitter = Thread.currentThread();
+        AtomicBoolean submitting = new AtomicBoolean(true);
+        AtomicBoolean released = new AtomicBoolean();
+        Runnable releaseOnce =
+                () -> {
+                    if (released.compareAndSet(false, true)) {
+                        releaseSlot.run();
+                    }
+                };
+        boolean accepted = false;
+        try {
+            recoveryExecutor.execute(
+                    () -> {
+                        try {
+                            if (Thread.currentThread() == submitter
+                                    && submitting.getAndSet(false)) {
+                                // 공유 실행기의 CallerRuns 경로에서도 복구를 호출자 스레드에서 실행하지 않는다.
+                                log.warn(
+                                        "복구 작업을 실행기에 두지 못했다. publicationId={}",
+                                        pending.publicationId());
+                                return;
+                            }
+                            deliver(pending);
+                        } finally {
+                            releaseOnce.run();
+                        }
+                    });
+            accepted = submitting.getAndSet(false);
+            return accepted;
+        } catch (TaskRejectedException e) {
+            // 이미 커밋된 발행 기록은 예약한 다음 시각부터 다시 가져올 수 있다.
+            log.warn("복구 작업을 실행기에 두지 못했다. publicationId={}", pending.publicationId());
+            return false;
+        } finally {
+            if (!accepted) {
+                releaseOnce.run();
+            }
+        }
     }
 
     /** 핸들러를 부르고, 정상으로 끝나면 처리됨으로 표시한다. 핸들러의 예외는 밖으로 던지지 않는다. 이벤트 전용 스레드가 아닌 곳에서 불리면 핸들러를 부르지 않는다. */

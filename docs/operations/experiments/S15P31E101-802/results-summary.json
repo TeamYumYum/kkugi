@@ -1,0 +1,2088 @@
+{
+  "runs": [
+    {
+      "source": "relay-baseline-repeat.json",
+      "scenario": "gate",
+      "variant": "baseline",
+      "jar_sha256": "61d95a76136a55cdc4d10312bd244cdc2536b4f38d469052c85f6d58de18f99d",
+      "uses_jar_default": null,
+      "fixture_time": null,
+      "http_first_20s": {
+        "p99_ms": 42.682,
+        "failures": 0,
+        "starts_late_over_100ms": 0
+      },
+      "http_all": {
+        "p99_ms": 41.833,
+        "failures": 0,
+        "starts_late_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 700,
+        "last_completion_ms": 27892.677,
+        "max_attempts": 2,
+        "terminal": 0,
+        "notifications": [
+          1000,
+          1000
+        ],
+        "completion_second_buckets": [
+          [
+            0,
+            100
+          ],
+          [
+            3,
+            100
+          ],
+          [
+            6,
+            100
+          ],
+          [
+            9,
+            100
+          ],
+          [
+            12,
+            100
+          ],
+          [
+            15,
+            100
+          ],
+          [
+            18,
+            100
+          ],
+          [
+            21,
+            100
+          ],
+          [
+            24,
+            100
+          ],
+          [
+            27,
+            100
+          ]
+        ]
+      },
+      "sampled_hikari_pending_max": null,
+      "sampled_executor_queue_max": {}
+    },
+    {
+      "source": "relay-baseline.json",
+      "scenario": "gate",
+      "variant": "baseline",
+      "jar_sha256": "61d95a76136a55cdc4d10312bd244cdc2536b4f38d469052c85f6d58de18f99d",
+      "uses_jar_default": null,
+      "fixture_time": null,
+      "http_first_20s": {
+        "p99_ms": 50.418,
+        "failures": 0,
+        "starts_late_over_100ms": 0
+      },
+      "http_all": {
+        "p99_ms": 43.954,
+        "failures": 0,
+        "starts_late_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 600,
+        "last_completion_ms": 29785.102,
+        "max_attempts": 2,
+        "terminal": 0,
+        "notifications": [
+          1000,
+          1000
+        ]
+      },
+      "sampled_hikari_pending_max": null,
+      "sampled_executor_queue_max": {}
+    },
+    {
+      "source": "tradeoff-baseline-A.json",
+      "scenario": "gate",
+      "variant": "baseline",
+      "jar_sha256": "61d95a76136a55cdc4d10312bd244cdc2536b4f38d469052c85f6d58de18f99d",
+      "uses_jar_default": null,
+      "fixture_time": null,
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 20.244,
+        "p99_ms": 43.276,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 20.244,
+        "p99_ms": 45.537,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 600,
+        "last_completion_ms": 29540.516,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            2,
+            100
+          ],
+          [
+            5,
+            100
+          ],
+          [
+            8,
+            100
+          ],
+          [
+            11,
+            100
+          ],
+          [
+            14,
+            100
+          ],
+          [
+            17,
+            100
+          ],
+          [
+            20,
+            100
+          ],
+          [
+            23,
+            100
+          ],
+          [
+            26,
+            100
+          ],
+          [
+            29,
+            100
+          ]
+        ]
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {}
+    },
+    {
+      "source": "tradeoff-baseline-B.json",
+      "scenario": "mixed",
+      "variant": "baseline",
+      "jar_sha256": "61d95a76136a55cdc4d10312bd244cdc2536b4f38d469052c85f6d58de18f99d",
+      "uses_jar_default": null,
+      "fixture_time": null,
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 25.565,
+        "p99_ms": 59.989,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 24.077,
+        "p99_ms": 51.54,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 676,
+        "last_completion_ms": 29128.049,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            1,
+            60
+          ],
+          [
+            2,
+            40
+          ],
+          [
+            4,
+            69
+          ],
+          [
+            5,
+            31
+          ],
+          [
+            7,
+            80
+          ],
+          [
+            8,
+            20
+          ],
+          [
+            10,
+            73
+          ],
+          [
+            11,
+            27
+          ],
+          [
+            13,
+            63
+          ],
+          [
+            14,
+            37
+          ],
+          [
+            16,
+            64
+          ],
+          [
+            17,
+            36
+          ],
+          [
+            19,
+            76
+          ],
+          [
+            20,
+            24
+          ],
+          [
+            22,
+            80
+          ],
+          [
+            23,
+            20
+          ],
+          [
+            25,
+            80
+          ],
+          [
+            26,
+            20
+          ],
+          [
+            28,
+            80
+          ],
+          [
+            29,
+            20
+          ]
+        ]
+      },
+      "new_notices": {
+        "scheduled": 40,
+        "observed": 40,
+        "first_20s_scheduled": 20,
+        "first_20s_observed": 20,
+        "first_20s_p50_ms": 9.123,
+        "first_20s_p99_ms": 200.856,
+        "retried": 0
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 92.0
+      }
+    },
+    {
+      "source": "tradeoff-baseline-B.json",
+      "scenario": "gate",
+      "variant": "baseline",
+      "jar_sha256": "61d95a76136a55cdc4d10312bd244cdc2536b4f38d469052c85f6d58de18f99d",
+      "uses_jar_default": null,
+      "fixture_time": null,
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 22.28,
+        "p99_ms": 52.465,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 4,
+        "failure_percent": 1.0,
+        "p50_ms": 22.058,
+        "p99_ms": 47.802,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {
+        "RuntimeError": 4
+      },
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 700,
+        "last_completion_ms": 27878.082,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            0,
+            100
+          ],
+          [
+            3,
+            100
+          ],
+          [
+            6,
+            100
+          ],
+          [
+            9,
+            100
+          ],
+          [
+            12,
+            100
+          ],
+          [
+            15,
+            100
+          ],
+          [
+            18,
+            100
+          ],
+          [
+            21,
+            100
+          ],
+          [
+            24,
+            100
+          ],
+          [
+            27,
+            100
+          ]
+        ]
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 84.0
+      }
+    },
+    {
+      "source": "tradeoff-default-artifact-isolated.json",
+      "scenario": "mixed",
+      "variant": "isolated",
+      "jar_sha256": "1eeae925dd5f48c93113b96331607438bbc6e368d3165173c862db61965939e4",
+      "uses_jar_default": true,
+      "fixture_time": "2026-11-25T00:00:00+09:00",
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 23.793,
+        "p99_ms": 46.582,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 23.095,
+        "p99_ms": 43.227,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 16305.972,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            1,
+            48
+          ],
+          [
+            2,
+            65
+          ],
+          [
+            3,
+            66
+          ],
+          [
+            4,
+            66
+          ],
+          [
+            5,
+            70
+          ],
+          [
+            6,
+            66
+          ],
+          [
+            7,
+            62
+          ],
+          [
+            8,
+            68
+          ],
+          [
+            9,
+            68
+          ],
+          [
+            10,
+            64
+          ],
+          [
+            11,
+            68
+          ],
+          [
+            12,
+            69
+          ],
+          [
+            13,
+            63
+          ],
+          [
+            14,
+            74
+          ],
+          [
+            15,
+            64
+          ],
+          [
+            16,
+            19
+          ]
+        ]
+      },
+      "new_notices": {
+        "scheduled": 40,
+        "observed": 40,
+        "first_20s_scheduled": 20,
+        "first_20s_observed": 20,
+        "first_20s_p50_ms": 8.062,
+        "first_20s_p99_ms": 11.671,
+        "retried": 0
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 0,
+        "eventRecoveryExecutor": 178.0
+      }
+    },
+    {
+      "source": "tradeoff-default-artifact-isolated.json",
+      "scenario": "gate",
+      "variant": "isolated",
+      "jar_sha256": "1eeae925dd5f48c93113b96331607438bbc6e368d3165173c862db61965939e4",
+      "uses_jar_default": true,
+      "fixture_time": "2026-11-25T00:00:00+09:00",
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 20.558,
+        "p99_ms": 41.175,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 20.37,
+        "p99_ms": 43.446,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 15248.888,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            2,
+            144
+          ],
+          [
+            3,
+            56
+          ],
+          [
+            5,
+            119
+          ],
+          [
+            6,
+            81
+          ],
+          [
+            8,
+            143
+          ],
+          [
+            9,
+            57
+          ],
+          [
+            11,
+            161
+          ],
+          [
+            12,
+            39
+          ],
+          [
+            14,
+            150
+          ],
+          [
+            15,
+            50
+          ]
+        ]
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 0,
+        "eventRecoveryExecutor": 186.0
+      }
+    },
+    {
+      "source": "tradeoff-default-artifact-shared.json",
+      "scenario": "gate",
+      "variant": "shared",
+      "jar_sha256": "1eeae925dd5f48c93113b96331607438bbc6e368d3165173c862db61965939e4",
+      "uses_jar_default": false,
+      "fixture_time": "2026-11-25T00:00:00+09:00",
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 30.66,
+        "p99_ms": 81.432,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 26.556,
+        "p99_ms": 77.171,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 13727.762,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            0,
+            8
+          ],
+          [
+            1,
+            115
+          ],
+          [
+            2,
+            77
+          ],
+          [
+            3,
+            23
+          ],
+          [
+            4,
+            149
+          ],
+          [
+            5,
+            28
+          ],
+          [
+            6,
+            15
+          ],
+          [
+            7,
+            185
+          ],
+          [
+            9,
+            19
+          ],
+          [
+            10,
+            181
+          ],
+          [
+            12,
+            35
+          ],
+          [
+            13,
+            165
+          ]
+        ]
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 159.0
+      }
+    },
+    {
+      "source": "tradeoff-default-artifact-shared.json",
+      "scenario": "mixed",
+      "variant": "shared",
+      "jar_sha256": "1eeae925dd5f48c93113b96331607438bbc6e368d3165173c862db61965939e4",
+      "uses_jar_default": false,
+      "fixture_time": "2026-11-25T00:00:00+09:00",
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 21.635,
+        "p99_ms": 39.755,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 21.34,
+        "p99_ms": 42.306,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 16255.774,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            2,
+            28
+          ],
+          [
+            3,
+            141
+          ],
+          [
+            4,
+            31
+          ],
+          [
+            5,
+            24
+          ],
+          [
+            6,
+            138
+          ],
+          [
+            7,
+            38
+          ],
+          [
+            8,
+            28
+          ],
+          [
+            9,
+            140
+          ],
+          [
+            10,
+            32
+          ],
+          [
+            11,
+            28
+          ],
+          [
+            12,
+            138
+          ],
+          [
+            13,
+            34
+          ],
+          [
+            14,
+            23
+          ],
+          [
+            15,
+            141
+          ],
+          [
+            16,
+            36
+          ]
+        ]
+      },
+      "new_notices": {
+        "scheduled": 40,
+        "observed": 40,
+        "first_20s_scheduled": 20,
+        "first_20s_observed": 20,
+        "first_20s_p50_ms": 9.43,
+        "first_20s_p99_ms": 1099.689,
+        "retried": 0
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 140.0
+      }
+    },
+    {
+      "source": "tradeoff-final-isolated.json",
+      "scenario": "mixed",
+      "variant": "isolated",
+      "jar_sha256": "a5978687238730134944c2d2d9f2f2e177785e5b7bf874a58f1e489b74c326d4",
+      "uses_jar_default": false,
+      "fixture_time": "2026-11-25T00:00:00+09:00",
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 28.237,
+        "p99_ms": 61.997,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 27.164,
+        "p99_ms": 57.567,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 18542.213,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            2,
+            32
+          ],
+          [
+            3,
+            58
+          ],
+          [
+            4,
+            54
+          ],
+          [
+            5,
+            62
+          ],
+          [
+            6,
+            66
+          ],
+          [
+            7,
+            66
+          ],
+          [
+            8,
+            54
+          ],
+          [
+            9,
+            68
+          ],
+          [
+            10,
+            67
+          ],
+          [
+            11,
+            60
+          ],
+          [
+            12,
+            66
+          ],
+          [
+            13,
+            63
+          ],
+          [
+            14,
+            64
+          ],
+          [
+            15,
+            68
+          ],
+          [
+            16,
+            58
+          ],
+          [
+            17,
+            58
+          ],
+          [
+            18,
+            36
+          ]
+        ]
+      },
+      "new_notices": {
+        "scheduled": 40,
+        "observed": 40,
+        "first_20s_scheduled": 20,
+        "first_20s_observed": 20,
+        "first_20s_p50_ms": 9.831,
+        "first_20s_p99_ms": 16.804,
+        "retried": 0
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 0,
+        "eventRecoveryExecutor": 190.0
+      }
+    },
+    {
+      "source": "tradeoff-final-isolated.json",
+      "scenario": "gate",
+      "variant": "isolated",
+      "jar_sha256": "a5978687238730134944c2d2d9f2f2e177785e5b7bf874a58f1e489b74c326d4",
+      "uses_jar_default": false,
+      "fixture_time": "2026-11-25T00:00:00+09:00",
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 23.5,
+        "p99_ms": 49.9,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 24.146,
+        "p99_ms": 51.992,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 16102.79,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            2,
+            3
+          ],
+          [
+            3,
+            113
+          ],
+          [
+            4,
+            84
+          ],
+          [
+            5,
+            11
+          ],
+          [
+            6,
+            126
+          ],
+          [
+            7,
+            63
+          ],
+          [
+            8,
+            12
+          ],
+          [
+            9,
+            137
+          ],
+          [
+            10,
+            51
+          ],
+          [
+            11,
+            4
+          ],
+          [
+            12,
+            116
+          ],
+          [
+            13,
+            80
+          ],
+          [
+            14,
+            11
+          ],
+          [
+            15,
+            172
+          ],
+          [
+            16,
+            17
+          ]
+        ]
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 0,
+        "eventRecoveryExecutor": 162.0
+      }
+    },
+    {
+      "source": "tradeoff-final-shared.json",
+      "scenario": "gate",
+      "variant": "shared",
+      "jar_sha256": "a5978687238730134944c2d2d9f2f2e177785e5b7bf874a58f1e489b74c326d4",
+      "uses_jar_default": false,
+      "fixture_time": "2026-11-25T00:00:00+09:00",
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 27.272,
+        "p99_ms": 75.891,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 23.693,
+        "p99_ms": 69.408,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 15244.062,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            2,
+            55
+          ],
+          [
+            3,
+            145
+          ],
+          [
+            5,
+            61
+          ],
+          [
+            6,
+            139
+          ],
+          [
+            8,
+            123
+          ],
+          [
+            9,
+            77
+          ],
+          [
+            11,
+            110
+          ],
+          [
+            12,
+            90
+          ],
+          [
+            14,
+            128
+          ],
+          [
+            15,
+            72
+          ]
+        ]
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 196.0
+      }
+    },
+    {
+      "source": "tradeoff-final-shared.json",
+      "scenario": "mixed",
+      "variant": "shared",
+      "jar_sha256": "a5978687238730134944c2d2d9f2f2e177785e5b7bf874a58f1e489b74c326d4",
+      "uses_jar_default": false,
+      "fixture_time": "2026-11-25T00:00:00+09:00",
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 21.011,
+        "p99_ms": 45.633,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 20.9,
+        "p99_ms": 43.234,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 15334.774,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            1,
+            16
+          ],
+          [
+            2,
+            135
+          ],
+          [
+            3,
+            49
+          ],
+          [
+            4,
+            20
+          ],
+          [
+            5,
+            150
+          ],
+          [
+            6,
+            30
+          ],
+          [
+            7,
+            13
+          ],
+          [
+            8,
+            144
+          ],
+          [
+            9,
+            43
+          ],
+          [
+            10,
+            21
+          ],
+          [
+            11,
+            140
+          ],
+          [
+            12,
+            39
+          ],
+          [
+            13,
+            22
+          ],
+          [
+            14,
+            130
+          ],
+          [
+            15,
+            48
+          ]
+        ]
+      },
+      "new_notices": {
+        "scheduled": 40,
+        "observed": 40,
+        "first_20s_scheduled": 20,
+        "first_20s_observed": 20,
+        "first_20s_p50_ms": 9.274,
+        "first_20s_p99_ms": 1195.604,
+        "retried": 0
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 161.0
+      }
+    },
+    {
+      "source": "tradeoff-isolated-A.json",
+      "scenario": "gate",
+      "variant": "isolated",
+      "jar_sha256": "92962512e904c2953d3c5c6f53e068c20cbd1dba03dd1ceaa10c63ff099739ed",
+      "uses_jar_default": null,
+      "fixture_time": null,
+      "http_first_20s": {
+        "count": 200,
+        "failures": 1,
+        "failure_percent": 0.5,
+        "p50_ms": 24.497,
+        "p99_ms": 53.947,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 4,
+        "failure_percent": 1.0,
+        "p50_ms": 23.016,
+        "p99_ms": 46.3,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {
+        "RuntimeError": 4
+      },
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 15885.395,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            2,
+            68
+          ],
+          [
+            3,
+            132
+          ],
+          [
+            5,
+            85
+          ],
+          [
+            6,
+            115
+          ],
+          [
+            8,
+            74
+          ],
+          [
+            9,
+            126
+          ],
+          [
+            11,
+            77
+          ],
+          [
+            12,
+            123
+          ],
+          [
+            14,
+            76
+          ],
+          [
+            15,
+            124
+          ]
+        ]
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 0,
+        "eventRecoveryExecutor": 193.0
+      }
+    },
+    {
+      "source": "tradeoff-isolated-A.json",
+      "scenario": "mixed",
+      "variant": "isolated",
+      "jar_sha256": "92962512e904c2953d3c5c6f53e068c20cbd1dba03dd1ceaa10c63ff099739ed",
+      "uses_jar_default": null,
+      "fixture_time": null,
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 22.923,
+        "p99_ms": 47.425,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 2,
+        "failure_percent": 0.5,
+        "p50_ms": 22.744,
+        "p99_ms": 47.596,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {
+        "RuntimeError": 2
+      },
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 18171.454,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            2,
+            14
+          ],
+          [
+            3,
+            61
+          ],
+          [
+            4,
+            61
+          ],
+          [
+            5,
+            68
+          ],
+          [
+            6,
+            64
+          ],
+          [
+            7,
+            74
+          ],
+          [
+            8,
+            56
+          ],
+          [
+            9,
+            68
+          ],
+          [
+            10,
+            74
+          ],
+          [
+            11,
+            60
+          ],
+          [
+            12,
+            66
+          ],
+          [
+            13,
+            68
+          ],
+          [
+            14,
+            58
+          ],
+          [
+            15,
+            68
+          ],
+          [
+            16,
+            68
+          ],
+          [
+            17,
+            60
+          ],
+          [
+            18,
+            12
+          ]
+        ]
+      },
+      "new_notices": {
+        "scheduled": 40,
+        "observed": 40,
+        "first_20s_scheduled": 20,
+        "first_20s_observed": 20,
+        "first_20s_p50_ms": 8.074,
+        "first_20s_p99_ms": 12.094,
+        "retried": 0
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 0,
+        "eventRecoveryExecutor": 168.0
+      }
+    },
+    {
+      "source": "tradeoff-isolated-B.json",
+      "scenario": "mixed",
+      "variant": "isolated",
+      "jar_sha256": "92962512e904c2953d3c5c6f53e068c20cbd1dba03dd1ceaa10c63ff099739ed",
+      "uses_jar_default": false,
+      "fixture_time": null,
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 25.182,
+        "p99_ms": 54.099,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 2,
+        "failure_percent": 0.5,
+        "p50_ms": 23.471,
+        "p99_ms": 53.771,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {
+        "MEAL_EATEN_AT_OUT_OF_RANGE": 2
+      },
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 15971.54,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            0,
+            42
+          ],
+          [
+            1,
+            62
+          ],
+          [
+            2,
+            60
+          ],
+          [
+            3,
+            66
+          ],
+          [
+            4,
+            66
+          ],
+          [
+            5,
+            56
+          ],
+          [
+            6,
+            58
+          ],
+          [
+            7,
+            62
+          ],
+          [
+            8,
+            60
+          ],
+          [
+            9,
+            67
+          ],
+          [
+            10,
+            70
+          ],
+          [
+            11,
+            68
+          ],
+          [
+            12,
+            58
+          ],
+          [
+            13,
+            72
+          ],
+          [
+            14,
+            72
+          ],
+          [
+            15,
+            61
+          ]
+        ]
+      },
+      "new_notices": {
+        "scheduled": 40,
+        "observed": 40,
+        "first_20s_scheduled": 20,
+        "first_20s_observed": 20,
+        "first_20s_p50_ms": 7.545,
+        "first_20s_p99_ms": 38.68,
+        "retried": 0
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 0,
+        "eventRecoveryExecutor": 190.0
+      }
+    },
+    {
+      "source": "tradeoff-isolated-B.json",
+      "scenario": "gate",
+      "variant": "isolated",
+      "jar_sha256": "92962512e904c2953d3c5c6f53e068c20cbd1dba03dd1ceaa10c63ff099739ed",
+      "uses_jar_default": false,
+      "fixture_time": null,
+      "http_first_20s": {
+        "count": 200,
+        "failures": 6,
+        "failure_percent": 3.0,
+        "p50_ms": 21.123,
+        "p99_ms": 36.577,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 14,
+        "failure_percent": 3.5,
+        "p50_ms": 20.654,
+        "p99_ms": 40.897,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {
+        "MEAL_EATEN_AT_OUT_OF_RANGE": 14
+      },
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 15317.814,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            2,
+            124
+          ],
+          [
+            3,
+            76
+          ],
+          [
+            5,
+            148
+          ],
+          [
+            6,
+            52
+          ],
+          [
+            8,
+            176
+          ],
+          [
+            9,
+            24
+          ],
+          [
+            11,
+            156
+          ],
+          [
+            12,
+            44
+          ],
+          [
+            14,
+            152
+          ],
+          [
+            15,
+            48
+          ]
+        ]
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 0,
+        "eventRecoveryExecutor": 180.0
+      }
+    },
+    {
+      "source": "tradeoff-shared-A.json",
+      "scenario": "gate",
+      "variant": "shared",
+      "jar_sha256": "92962512e904c2953d3c5c6f53e068c20cbd1dba03dd1ceaa10c63ff099739ed",
+      "uses_jar_default": null,
+      "fixture_time": null,
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 25.897,
+        "p99_ms": 72.114,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 27.602,
+        "p99_ms": 69.618,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 13012.409,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            0,
+            95
+          ],
+          [
+            1,
+            105
+          ],
+          [
+            3,
+            116
+          ],
+          [
+            4,
+            84
+          ],
+          [
+            6,
+            172
+          ],
+          [
+            7,
+            28
+          ],
+          [
+            9,
+            161
+          ],
+          [
+            10,
+            39
+          ],
+          [
+            12,
+            197
+          ],
+          [
+            13,
+            3
+          ]
+        ]
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 183.0
+      }
+    },
+    {
+      "source": "tradeoff-shared-A.json",
+      "scenario": "mixed",
+      "variant": "shared",
+      "jar_sha256": "92962512e904c2953d3c5c6f53e068c20cbd1dba03dd1ceaa10c63ff099739ed",
+      "uses_jar_default": null,
+      "fixture_time": null,
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 29.296,
+        "p99_ms": 68.189,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 23.811,
+        "p99_ms": 61.305,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 16458.045,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            2,
+            8
+          ],
+          [
+            3,
+            107
+          ],
+          [
+            4,
+            85
+          ],
+          [
+            5,
+            8
+          ],
+          [
+            6,
+            119
+          ],
+          [
+            7,
+            73
+          ],
+          [
+            9,
+            108
+          ],
+          [
+            10,
+            92
+          ],
+          [
+            11,
+            16
+          ],
+          [
+            12,
+            115
+          ],
+          [
+            13,
+            69
+          ],
+          [
+            14,
+            16
+          ],
+          [
+            15,
+            124
+          ],
+          [
+            16,
+            60
+          ]
+        ]
+      },
+      "new_notices": {
+        "scheduled": 40,
+        "observed": 40,
+        "first_20s_scheduled": 20,
+        "first_20s_observed": 20,
+        "first_20s_p50_ms": 18.146,
+        "first_20s_p99_ms": 1428.972,
+        "retried": 0
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 167.0
+      }
+    },
+    {
+      "source": "tradeoff-shared-B.json",
+      "scenario": "mixed",
+      "variant": "shared",
+      "jar_sha256": "92962512e904c2953d3c5c6f53e068c20cbd1dba03dd1ceaa10c63ff099739ed",
+      "uses_jar_default": false,
+      "fixture_time": null,
+      "http_first_20s": {
+        "count": 200,
+        "failures": 7,
+        "failure_percent": 3.5,
+        "p50_ms": 26.769,
+        "p99_ms": 51.808,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 14,
+        "failure_percent": 3.5,
+        "p50_ms": 23.194,
+        "p99_ms": 47.392,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {
+        "MEAL_EATEN_AT_OUT_OF_RANGE": 14
+      },
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 16117.084,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            2,
+            24
+          ],
+          [
+            3,
+            121
+          ],
+          [
+            4,
+            55
+          ],
+          [
+            5,
+            19
+          ],
+          [
+            6,
+            125
+          ],
+          [
+            7,
+            56
+          ],
+          [
+            8,
+            20
+          ],
+          [
+            9,
+            121
+          ],
+          [
+            10,
+            59
+          ],
+          [
+            11,
+            32
+          ],
+          [
+            12,
+            138
+          ],
+          [
+            13,
+            30
+          ],
+          [
+            14,
+            32
+          ],
+          [
+            15,
+            154
+          ],
+          [
+            16,
+            14
+          ]
+        ]
+      },
+      "new_notices": {
+        "scheduled": 40,
+        "observed": 40,
+        "first_20s_scheduled": 20,
+        "first_20s_observed": 20,
+        "first_20s_p50_ms": 9.321,
+        "first_20s_p99_ms": 1346.573,
+        "retried": 0
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 150.0
+      }
+    },
+    {
+      "source": "tradeoff-shared-B.json",
+      "scenario": "gate",
+      "variant": "shared",
+      "jar_sha256": "92962512e904c2953d3c5c6f53e068c20cbd1dba03dd1ceaa10c63ff099739ed",
+      "uses_jar_default": false,
+      "fixture_time": null,
+      "http_first_20s": {
+        "count": 200,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 22.283,
+        "p99_ms": 42.064,
+        "late_starts_over_100ms": 0
+      },
+      "http_all": {
+        "count": 400,
+        "failures": 0,
+        "failure_percent": 0.0,
+        "p50_ms": 20.818,
+        "p99_ms": 43.115,
+        "late_starts_over_100ms": 0
+      },
+      "meal_errors": {},
+      "backlog": {
+        "ready": 1000,
+        "completed": 1000,
+        "completed_by_20s": 1000,
+        "last_completion_ms": 14383.625,
+        "max_attempts": 2,
+        "exhausted": 0,
+        "missing_notifications": 0,
+        "duplicate_notifications": 0,
+        "completion_second_buckets": [
+          [
+            1,
+            149
+          ],
+          [
+            2,
+            51
+          ],
+          [
+            4,
+            155
+          ],
+          [
+            5,
+            45
+          ],
+          [
+            7,
+            128
+          ],
+          [
+            8,
+            72
+          ],
+          [
+            10,
+            153
+          ],
+          [
+            11,
+            47
+          ],
+          [
+            13,
+            117
+          ],
+          [
+            14,
+            83
+          ]
+        ]
+      },
+      "sampled_hikari_pending_max": 0.0,
+      "sampled_executor_queue_max": {
+        "eventExecutor": 0
+      }
+    }
+  ],
+  "crash_reports": [
+    {
+      "source": "final-default-crash.json",
+      "jar_sha256": "1eeae925dd5f48c93113b96331607438bbc6e368d3165173c862db61965939e4",
+      "cases": [
+        {
+          "case": "before-notification-insert",
+          "before_kill": {
+            "meals": 1,
+            "badges": 1,
+            "notifications": [],
+            "publications": [
+              [
+                2,
+                1,
+                0
+              ]
+            ]
+          },
+          "after_recovery": {
+            "meals": 1,
+            "badges": 1,
+            "notifications": [
+              [
+                "1",
+                "2026-11-25 01:43:19.061265",
+                "NULL",
+                "2026-11-25 01:43:19.121616"
+              ]
+            ],
+            "publications": [
+              [
+                2,
+                2,
+                1
+              ]
+            ]
+          },
+          "immediate_badge_count": 1,
+          "seconds_from_kill_request_to_healthy": 28.859,
+          "seconds_from_kill_request_to_first_completed_observation": 30.547
+        },
+        {
+          "case": "after-notification-commit",
+          "before_kill": {
+            "meals": 1,
+            "badges": 1,
+            "notifications": [
+              [
+                "2",
+                "2026-11-25 01:43:22.966829",
+                "2026-11-25 01:43:25.096158",
+                "2026-11-25 01:43:25.096419"
+              ]
+            ],
+            "publications": [
+              [
+                4,
+                1,
+                0
+              ]
+            ]
+          },
+          "after_recovery": {
+            "meals": 1,
+            "badges": 1,
+            "notifications": [
+              [
+                "2",
+                "2026-11-25 01:43:22.966829",
+                "2026-11-25 01:43:25.096158",
+                "2026-11-25 01:43:25.096419"
+              ]
+            ],
+            "publications": [
+              [
+                4,
+                2,
+                1
+              ]
+            ]
+          },
+          "immediate_badge_count": 1,
+          "seconds_from_kill_request_to_healthy": 30.062,
+          "seconds_from_kill_request_to_first_completed_observation": 31.765
+        }
+      ],
+      "uses_jar_default": true
+    }
+  ]
+}
