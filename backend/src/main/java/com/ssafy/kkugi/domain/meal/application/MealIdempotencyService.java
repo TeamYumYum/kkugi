@@ -26,14 +26,17 @@ public class MealIdempotencyService {
     private final MealIdempotencyKeyRepository repository;
     private final MealClock clock;
     private final MealIdempotencySnapshot snapshot;
+    private final MealPhotoLookup photoLookup;
 
     MealIdempotencyService(
             MealIdempotencyKeyRepository repository,
             MealClock clock,
-            MealIdempotencySnapshot snapshot) {
+            MealIdempotencySnapshot snapshot,
+            MealPhotoLookup photoLookup) {
         this.repository = repository;
         this.clock = clock;
         this.snapshot = snapshot;
+        this.photoLookup = photoLookup;
     }
 
     public static String fingerprint(String... parts) {
@@ -59,10 +62,18 @@ public class MealIdempotencyService {
         return key;
     }
 
-    /** 키가 없으면 빈 값이다. 이미 성공한 같은 요청이면 보관한 결과를 돌려준다. 새로 쓰기 시작하면 시작 줄을 따로 커밋한다. */
+    /**
+     * 키가 없으면 빈 값이다. 이미 성공한 같은 요청이면 보관한 결과를 돌려준다. 새로 쓰기 시작하면 시작 줄을 따로 커밋한다. 보관한 결과의 사진 주소는 만료됐을 수 있어
+     * 지금 새로 서명한다.
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<ChangedMeal> beginChange(long memberId, MealIdempotencyRequest request) {
-        return begin(memberId, request).map(snapshot::readChange);
+        return begin(memberId, request).map(row -> replayChange(memberId, row));
+    }
+
+    private ChangedMeal replayChange(long memberId, MealIdempotencyKey row) {
+        ChangedMeal stored = snapshot.readChange(row);
+        return stored.withPhoto(photoLookup.withFreshUrl(memberId, stored.photo()));
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

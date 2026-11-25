@@ -34,6 +34,12 @@ public record ChangedMeal(
         this(id, clientUuid, version, eatenAt, mealType, items, totalNutrition, null);
     }
 
+    /** 사진 읽기 값만 바꾼 사본. 멱등 재생에서 사진 주소를 새로 서명할 때 쓴다. */
+    ChangedMeal withPhoto(MealPhotoView newPhoto) {
+        return new ChangedMeal(
+                id, clientUuid, version, eatenAt, mealType, items, totalNutrition, newPhoto);
+    }
+
     static ChangedMeal from(Meal meal, MealPhotoView photo) {
         return new ChangedMeal(
                 meal.getId(),
