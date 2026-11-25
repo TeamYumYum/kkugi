@@ -16,7 +16,7 @@ class MemberNotificationsRetryTest {
     private static final Map<String, String> DATA = Map.of("date", "2026-11-10");
 
     private final MemberNotificationWriter writer = mock(MemberNotificationWriter.class);
-    private final MemberNotifications memberNotifications = new MemberNotifications(writer);
+    private final MemberNotifications memberNotifications = new MemberNotifications(writer, null);
 
     @Test
     void 유일_제약에_걸리면_한_번_다시_저장한다() {

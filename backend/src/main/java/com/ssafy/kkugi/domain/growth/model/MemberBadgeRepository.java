@@ -22,6 +22,13 @@ public interface MemberBadgeRepository extends JpaRepository<MemberBadge, Long> 
             @Param("category") String category,
             @Param("since") LocalDateTime since);
 
+    /** 획득 시각이 기준 시각과 같거나 늦은 이 회원의 획득 사실. 뱃지 정의를 함께 읽는다. 보상 대사(S15P31E101-804)가 쓴다. */
+    @Query(
+            "select e from MemberBadge e join fetch e.badge where e.memberId = :memberId"
+                    + " and e.earnedAt >= :since order by e.id asc")
+    List<MemberBadge> findEarnedSince(
+            @Param("memberId") Long memberId, @Param("since") LocalDateTime since);
+
     @Modifying
     @Query("delete from MemberBadge e where e.memberId = :memberId")
     int deleteAllOfMember(@Param("memberId") Long memberId);

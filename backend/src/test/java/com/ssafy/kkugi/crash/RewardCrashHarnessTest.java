@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ssafy.kkugi.crash.RewardLedger.Ack;
 import com.ssafy.kkugi.crash.RewardLedger.Report;
+import com.ssafy.kkugi.domain.growth.application.RecordRewardReconciler;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import com.ssafy.kkugi.global.security.AuthenticatedMember;
 import com.ssafy.kkugi.global.security.MemberRole;
 import com.ssafy.kkugi.global.security.jwt.JwtTokenService;
@@ -55,6 +57,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -106,6 +109,8 @@ class RewardCrashHarnessTest {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtTokenService jwt;
+    @Autowired RecordRewardReconciler reconciler;
+    @Autowired ThreadPoolTaskExecutor eventExecutor;
 
     private final AtomicLong nextMember = new AtomicLong(FIRST_MEMBER);
     private final ConcurrentLinkedQueue<Ack> acks = new ConcurrentLinkedQueue<>();
@@ -207,9 +212,20 @@ class RewardCrashHarnessTest {
         assertThat(finalReport.clean()).as(finalReport.line("final")).isTrue();
     }
 
-    /** 복구 뒤 대조 결과를 받아 최종 결과를 돌려준다. 대사 작업이 생기면 여기서 돌린다. */
+    /**
+     * 복구 뒤 보상 대사({@link RecordRewardReconciler})를 돌리고 다시 대조한다. 운영에서는 매시 돌지만 여기서는 하네스가 만든 모든 식사를 한
+     * 번에 본다.
+     */
     Report afterRecoveryHook(Report afterRecovery) {
-        return afterRecovery;
+        LocalDateTime now = LocalDateTime.now(SEOUL);
+        RecordRewardReconciler.Result result =
+                reconciler.reconcile(now.minusDays(1), now.plusMinutes(1));
+        EventExecutorIdle.waitFor(eventExecutor);
+        sleep(3_000);
+        log("RECONCILED " + result);
+        Report after = RewardLedger.reconcile(jdbc, acks, FIRST_MEMBER, nextMember.get());
+        log(after.line("after-reconcile"));
+        return after;
     }
 
     private void runLane(int lane) {

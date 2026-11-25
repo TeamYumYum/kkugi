@@ -1,6 +1,8 @@
 package com.ssafy.kkugi.domain.member.model;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +29,13 @@ public interface MemberNotificationRepository extends JpaRepository<MemberNotifi
             @Param("memberId") Long memberId, Pageable pageable);
 
     long countByMemberIdAndReadAtIsNull(Long memberId);
+
+    /** 주어진 키 가운데 이 회원의 알림함에 있는 키. 보상 대사(S15P31E101-804)가 쓴다. */
+    @Query(
+            "select n.notificationKey from MemberNotification n"
+                    + " where n.memberId = :memberId and n.notificationKey in :keys")
+    List<String> findKeysIn(
+            @Param("memberId") Long memberId, @Param("keys") Collection<String> keys);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(

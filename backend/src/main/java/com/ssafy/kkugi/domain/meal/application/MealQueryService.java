@@ -44,6 +44,15 @@ public class MealQueryService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    /**
+     * Growth 보상 대사용 공개 조회다(S15P31E101-804). {@code [from, to)}에 처음 저장된 식사가 있는 회원 ID를 오름차순으로 돌려준다.
+     * 저장 시각은 한국 시간이다.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> memberIdsRecordedBetween(LocalDateTime from, LocalDateTime to) {
+        return mealRepository.findMemberIdsCreatedBetween(from, to);
+    }
+
     @Autowired
     public MealQueryService(MealRepository mealRepository, MealPhotoLookup photoLookup) {
         this(mealRepository, photoLookup, Clock.system(SEOUL));
