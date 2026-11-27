@@ -1,0 +1,5 @@
+[4.067s][warning][aot] Skipping org/springframework/web/servlet/view/freemarker/FreeMarkerView: Unlinked class not supported by AOTClassLinking
+[4.068s][warning][aot] Skipping org/springframework/security/config/annotation/authentication/configurers/ldap/LdapAuthenticationProviderConfigurer: Unlinked class not supported by AOTClassLinking
+[4.069s][warning][aot] Skipping org/springframework/boot/logging/log4j2/Log4J2LoggingSystem: Unlinked class not supported by AOTClassLinking
+AOTCache creation is complete: /out/trained.aot 212590592 bytes
+Removed temporary AOT configuration file /out/trained.aot.config
