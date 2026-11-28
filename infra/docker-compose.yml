@@ -64,6 +64,7 @@ services:
   # green은 profile에 묶여 평소 `up`에는 뜨지 않는다. 로컬은 blue 하나만 뜬다. 서버에서 손으로 `up -d`를 하지 않는다(두 자리가 함께 켜진다).
   backend-blue: &backend
     build: ../backend
+    image: ${KKUGI_SCALE_OUT_IMAGE:-}
     networks:
       default:
         aliases: [backend]
@@ -160,6 +161,10 @@ services:
       # docker-compose.https.yml이 같은 자리를 HTTPS 템플릿으로 덮어쓴다.
       - ./nginx/default.conf:/etc/nginx/templates/default.conf.template:ro
       - ./nginx/locations.conf:/etc/nginx/snippets/locations.conf:ro
+      - ./nginx/routing-default.conf:/etc/nginx/snippets/routing-default.conf:ro
+      - ./nginx/routing-status.conf:/etc/nginx/snippets/routing-status.conf:ro
+      - ./nginx/routing:/etc/nginx/routing
+      - ./nginx/routing-init.sh:/docker-entrypoint.d/25-routing-init.sh:ro
       # Swagger 경로의 Basic 인증 파일을 기동 때 만든다(실행 권한 필요). 값이 없으면 Swagger 경로만 막힌다
       - ./nginx/swagger-auth.sh:/docker-entrypoint.d/40-swagger-auth.sh:ro
       - ../web/dist:/usr/share/nginx/html:ro
