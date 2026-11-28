@@ -291,7 +291,8 @@ export interface paths {
         put?: never;
         /**
          * AI 루틴 추천 받기
-         * @description 설문과 회원 프로필(성별, 체중, 활동량)로 AI 추천을 만든다. 서버는 AI를 최대 55초 기다리고, 넘으면 503으로 답하며 횟수를 세지 않는다. 앱은 이 요청만 읽기 제한을 70초로 둔다. 추천을 받았을 때만 주 5회에 센다. 종목 이름만 주고 세트·횟수·휴식은 주지 않는다. 멱등이 아니므로 자동 재시도하지 않는다. 응답을 못 받았으면 사용 현황의 마지막 추천을 다시 본다. 오류: INVALID_INPUT(400) 범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 같은 회원의 추천이 진행 중(자동 재시도하지 않고 사용 현황으로 결과를 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 5회 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) AI 실패·시간 초과·결과 확인 실패(횟수를 세지 않는다).
+         * @deprecated
+         * @description 새 앱은 작업 경로(createAiRoutineRecommendationJob, getAiRoutineRecommendationJob)를 쓴다. 이 경로는 작업을 등록하고 최대 55초 기다린다. 설문과 회원 프로필(성별, 체중, 활동량)로 AI 추천을 만든다. 서버는 작업이 끝나기를 최대 55초 기다리고, 넘으면 503으로 답한다. 이 503은 작업을 취소하지 않는다. 작업이 나중에 끝나면 추천이 저장되고 주 5회에 센다. 결과는 사용 현황의 마지막 추천에서 찾는다. 앱은 이 요청만 읽기 제한을 70초로 둔다. 추천을 받았을 때만 주 5회에 센다. 종목 이름만 주고 세트·횟수·휴식은 주지 않는다. 멱등이 아니므로 자동 재시도하지 않는다. 응답을 못 받았으면 사용 현황의 마지막 추천을 다시 본다. 오류: INVALID_INPUT(400) 범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 같은 회원의 추천이 진행 중(자동 재시도하지 않고 사용 현황으로 결과를 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 5회 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) AI 실패·결과 확인 실패·시도 소진·후보 400개 초과(횟수를 세지 않는다) 또는 55초 대기 초과(작업은 이어서 진행되어, 끝나면 횟수에 센다).
          */
         post: operations["createAiRoutineRecommendation"];
         delete?: never;
@@ -314,6 +315,26 @@ export interface paths {
          * @description 고른 AI 추천 루틴을 내 루틴에 새로 저장한다. 본문은 규칙 추천 저장과 같다. 세트·횟수·휴식은 AI 값이고, 종류(유산소 여부·기록 방식)가 다른 운동으로 바꾼 자리는 건강 목표의 보조 운동 기본값이다. 목표 무게는 0kg이다. 같은 추천을 다시 저장하면 루틴을 더한다. 모두 저장하거나 하나도 저장하지 않는다. 멱등 키가 없으므로 자동 재시도하지 않는다. 오류: INVALID_INPUT(400) 본문 구조·개수, WORKOUT_ROUTINE_INVALID(400) 모르는 키·같은 키·없는 자리·같은 자리·유산소 자리에 유산소가 아닌 운동, WORKOUT_ROUTINE_EXERCISE_UNAVAILABLE(400) 없거나 꺼진 운동, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_AI_RECOMMENDATION_NOT_FOUND(404) 없거나 다른 회원의 추천.
          */
         post: operations["saveAiRecommendedRoutines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/routine-recommendations/ai/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * AI 루틴 추천 작업 등록
+         * @description 설문을 검사하고 추천 작업을 등록한 뒤 곧바로 202와 작업 ID를 준다. AI는 워커가 부른다. 앱은 작업 조회를 몇 초 간격으로 불러 SUCCEEDED나 FAILED가 될 때까지 기다린다. 등록 응답을 못 받았으면 같은 clientRequestId로 다시 보내도 된다. 같은 값이면 처음 만든 작업을 상태와 관계없이 202로 준다. 추천을 받았을 때만 주 5회에 세고, FAILED는 세지 않는다. 한도는 이번 주 받은 추천과 진행 중 작업을 합쳐 본다. 오류: INVALID_INPUT(400) clientRequestId 없음·범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 다른 clientRequestId의 작업이 진행 중(그 작업의 결과는 사용 현황으로 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 5회 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) 운동 후보가 너무 많아 추천할 수 없음(횟수를 세지 않는다).
+         */
+        post: operations["createAiRoutineRecommendationJob"];
         delete?: never;
         options?: never;
         head?: never;
@@ -892,6 +913,26 @@ export interface paths {
          * @description 만든 추천을 다시 본다. 설명(comment)은 저장하지 않아 null이다. 횟수를 쓰지 않는다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_AI_RECOMMENDATION_NOT_FOUND(404) 없거나 다른 회원의 추천.
          */
         get: operations["getAiRoutineRecommendation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/routine-recommendations/ai/jobs/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI 루틴 추천 작업 조회
+         * @description 작업 상태를 본다. 앱은 몇 초 간격으로 불러 SUCCEEDED면 result를, FAILED면 failureCode를 보여 준다. FAILED는 횟수를 세지 않는다. 끝난 작업은 7일 뒤 지워져 404가 된다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), WORKOUT_AI_RECOMMENDATION_JOB_NOT_FOUND(404) 없거나 다른 회원의 작업.
+         */
+        get: operations["getAiRoutineRecommendationJob"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2050,6 +2091,73 @@ export interface components {
             timesPerWeek: number;
             /** @description 종목. 세트·횟수·휴식은 주지 않는다. 꺼진 운동의 자리는 빠진다 */
             exercises: components["schemas"]["RecommendedExerciseResponse"][];
+        };
+        AiRoutineRecommendationJobRequest: {
+            /**
+             * Format: uuid
+             * @description 앱이 등록마다 새로 만드는 UUID. 등록 응답을 못 받아 다시 보낼 때는 같은 값을 보낸다. 같은 값이면 처음 만든 작업을 돌려준다
+             */
+            clientRequestId: string;
+            /**
+             * Format: int32
+             * @description 주당 운동 횟수. 1-7
+             */
+            timesPerWeek: number;
+            /**
+             * @description 운동 방식. ANY는 상관없음
+             * @enum {string}
+             */
+            style: "FULL_BODY" | "SPLIT" | "ANY";
+            /**
+             * @description 목표. CUSTOM이면 goalNote가 있다
+             * @enum {string}
+             */
+            goal: "STRENGTH" | "WEIGHT_LOSS" | "ENDURANCE" | "HEALTH" | "CUSTOM";
+            /** @description 목표 직접 입력. 30자. goal이 CUSTOM일 때만 공백이 아닌 값을 보낸다 */
+            goalNote?: string | null;
+            /** @description 집중할 부위. 없으면 빈 배열이나 생략. 같은 부위를 두 번 보내지 않는다 */
+            focusBodyParts?: ("LOWER_BODY" | "BACK" | "CHEST" | "SHOULDER" | "ARM" | "CORE" | "CARDIO")[] | null;
+            /** @description 빼고 싶은 부위. 집중할 부위와 겹치지 않는다 */
+            excludedBodyParts?: ("LOWER_BODY" | "BACK" | "CHEST" | "SHOULDER" | "ARM" | "CORE" | "CARDIO")[] | null;
+            /** @description 통증이나 불편한 곳. CUSTOM이면 discomfortNote가 있다 */
+            discomfortAreas?: ("NECK" | "SHOULDER" | "ELBOW" | "WRIST" | "LOWER_BACK" | "KNEE" | "ANKLE" | "CUSTOM")[] | null;
+            /** @description 불편한 곳 직접 입력. 30자. discomfortAreas에 CUSTOM이 있을 때만 공백이 아닌 값을 보낸다 */
+            discomfortNote?: string | null;
+            /**
+             * @description 한 번의 운동 시간
+             * @enum {string}
+             */
+            sessionLength: "UP_TO_30" | "FROM_30_TO_45" | "FROM_45_TO_60" | "OVER_60";
+            /**
+             * @description 운동 경력
+             * @enum {string}
+             */
+            experience: "NONE" | "UNDER_6_MONTHS" | "FROM_6_MONTHS_TO_2_YEARS" | "OVER_2_YEARS";
+            /** @description 자유 입력. 200자 */
+            freeText?: string | null;
+            /** @description 현재 체중(kg). 20-300. 앱이 최근 체중을 넣고, 없으면 생략해 프로필의 시작 체중을 쓴다 */
+            weightKg?: number | null;
+        };
+        AiRoutineRecommendationJobResponse: {
+            /**
+             * Format: int64
+             * @description 작업 ID. 작업 조회 경로에 쓴다
+             */
+            jobId: number;
+            /**
+             * @description PENDING은 워커를 기다림, RUNNING은 실행 중, SUCCEEDED는 추천을 만듦, FAILED는 추천 없이 끝남(횟수를 세지 않는다)
+             * @enum {string}
+             */
+            status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED";
+            /** @description FAILED일 때만 있는 오류 코드. 대개 WORKOUT_AI_RECOMMENDATION_UNAVAILABLE이고, 실행 중에 바뀐 조건이면 INVALID_INPUT·MEMBER_NOT_ONBOARDED·WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED일 수 있다 */
+            failureCode: string | null;
+            /** @description SUCCEEDED일 때만 있는 추천 결과. 기존 추천 받기 응답과 같고 설명(comment)도 있다 */
+            result: components["schemas"]["AiRoutineRecommendationResponse"] | null;
+        };
+        ApiResponseAiRoutineRecommendationJobResponse: {
+            success?: boolean;
+            data?: components["schemas"]["AiRoutineRecommendationJobResponse"];
+            error?: components["schemas"]["ErrorDetail"];
         };
         OnboardingRequest: {
             /**
@@ -5183,7 +5291,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
-            /** @description WORKOUT_AI_RECOMMENDATION_UNAVAILABLE: 추천을 만들지 못했다. 횟수는 그대로다 */
+            /** @description WORKOUT_AI_RECOMMENDATION_UNAVAILABLE: 추천을 만들지 못했거나 55초 안에 끝나지 않았다. 실패면 횟수는 그대로다. 55초 초과면 작업이 이어서 진행되고, 끝나면 추천이 저장되어 횟수에 센다. 결과는 사용 현황에서 찾는다 */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -5247,6 +5355,84 @@ export interface operations {
             };
             /** @description WORKOUT_AI_RECOMMENDATION_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    createAiRoutineRecommendationJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiRoutineRecommendationJobRequest"];
+            };
+        };
+        responses: {
+            /** @description 등록한 작업. 같은 clientRequestId로 다시 보냈으면 처음 만든 작업이다 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAiRoutineRecommendationJobResponse"];
+                };
+            };
+            /** @description INVALID_INPUT: 설문 규칙 위반 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description UNAUTHORIZED: 인증 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description MEMBER_NOT_ONBOARDED: 온보딩 필요 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description WORKOUT_AI_RECOMMENDATION_IN_PROGRESS: 같은 회원의 다른 추천 작업이 진행 중이다 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED: 이번 주 5회를 다 썼다 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description WORKOUT_AI_RECOMMENDATION_UNAVAILABLE: 추천할 수 없다. 횟수는 그대로다 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6352,6 +6538,55 @@ export interface operations {
                 };
             };
             /** @description WORKOUT_AI_RECOMMENDATION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    getAiRoutineRecommendationJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 작업 상태 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAiRoutineRecommendationJobResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED: 인증 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description MEMBER_NOT_ONBOARDED: 온보딩 필요 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description WORKOUT_AI_RECOMMENDATION_JOB_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -1,0 +1,8 @@
+slot_up 1795794645760 blue 192.168.0.5 kkugi-807-backend:f66585a8 boot=22s
+slot_up 1795794660337 green 192.168.0.6 kkugi-807-backend:f66585a8 boot=13s
+load_start 1795794671502 
+event_start 1795794732059 hang
+event_end 1795794852788 recover
+ai_load_stop 1795794973408 
+drain_done 1795795050762 active=0
+load_end 1795795052106 

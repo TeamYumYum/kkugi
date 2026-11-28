@@ -240,6 +240,7 @@ erDiagram
     exercise ||--o{ personal_record : "exercise_id"
     workout_session ||--o{ personal_record : "achieved in"
     workout_session ||--o{ adjustment : "from_session_id"
+    ai_routine_recommendation ||--o| ai_routine_recommendation_job : "recommendation_id"
 
     exercise {
         bigint id PK
@@ -361,6 +362,24 @@ erDiagram
         tinyint is_medical_notice "의료 안내 여부"
         datetime created_at "한국 시간"
     }
+    ai_routine_recommendation_job {
+        bigint id PK
+        bigint member_id "Member ID 참조"
+        char client_request_id "앱이 만든 등록 키(UUID)"
+        varchar status "PENDING, RUNNING, SUCCEEDED, FAILED"
+        json survey "실행 전까지만 둔다. 끝나면 NULL"
+        decimal weight_kg "실행 전까지만 둔다. 끝나면 NULL"
+        int attempts "AI 호출 시도 수"
+        char lease_token "워커가 claim할 때 만든 값"
+        datetime lease_until "lease 만료 시각(DB 시계)"
+        bigint recommendation_id FK "성공하면 만든 추천"
+        varchar failure_code "실패하면 오류 코드"
+        text comment "AI 설명 문장"
+        bigint active_member_id "생성 열. 진행 중이면 member_id"
+        datetime created_at
+        datetime updated_at
+        datetime finished_at
+    }
     adjustment {
         bigint id PK
         bigint member_id "Member ID 참조"
@@ -386,13 +405,19 @@ erDiagram
 - 카탈로그에는 종목별 기록 방식과 일반·추가·보조 중량 의미가 필요하다(D24~D26). 위 `exercise`의 현재 구현 필드와 구분하며 정확한 저장·응답 형식은 후속 작업에서 검토한다. 수치 범위는 요구사항 D27을 따른다.
 - 완료 저장 네 테이블은 S15P31E101-115의 승인 설계를 반영한다. START와 PERFORMED로 원래 구성과 종료 당시 구성을 분리한다. 상태·수치 범위는 CHECK로 보조하고 완료 세트 최소 하나·종료 시각·내용 비교는 도메인 객체가 검증한다. 귀속일은 저장하지 않는다. 시각은 공통 Asia/Seoul·LocalDateTime·DATETIME(6)을 따른다.
 - `workout_session.created_at`은 서버에 처음 저장한 시각이고 재전송으로 바뀌지 않는다. Coaching 주간 운동 판정은 이 값이 그 주 안(다음 월요일 00:00 전)인 기록만 자동 인정한다(정책 1장 8, S15P31E101-259). 그래서 JVM 시간대에 맡기지 않고 저장 서비스의 한국 시간 시계 값을 넣는다. 스키마 규칙 3장의 `@CreationTimestamp` 대신 entity가 직접 채우는 예외다.
-- 회원이 탈퇴하면(`MemberWithdrawn`) 그 회원의 `routine_schedule` → `workout_record_set` → `workout_record_exercise` → `workout_record` → `workout_session` → `routine_set_target` → `routine_exercise` → `routine` → `ai_routine_recommendation`을 한 트랜잭션에서 물리 삭제한다. `workout_session`은 `deleted_at`이 있는 최소 표식 행까지 지우므로, 위의 "삭제된 UUID는 재생성하지 않는다"는 탈퇴 회원에게는 적용되지 않는다. `exercise`는 지우지 않는다. 연쇄 삭제는 쓰지 않는다(S15P31E101-284, Q-NF-04).
+- 회원이 탈퇴하면(`MemberWithdrawn`) 그 회원의 `routine_schedule` → `workout_record_set` → `workout_record_exercise` → `workout_record` → `workout_session` → `routine_set_target` → `routine_exercise` → `routine` → `ai_routine_recommendation_job` → `ai_routine_recommendation`을 한 트랜잭션에서 물리 삭제한다. `workout_session`은 `deleted_at`이 있는 최소 표식 행까지 지우므로, 위의 "삭제된 UUID는 재생성하지 않는다"는 탈퇴 회원에게는 적용되지 않는다. `exercise`는 지우지 않는다. 연쇄 삭제는 쓰지 않는다(S15P31E101-284, Q-NF-04).
 - 세션은 항상 폰이 업로드한다. 워치 앱은 폐기했으므로 워치 전용 테이블은 없다([ADR-0031](../adr/0031-drop-watch-app-for-widget.md)).
 - `adjustment`는 루틴 조정 결정을 저장하려던 이전 초안이다. REQ-COACH-07과 루틴 조정은 폐기했다(2026-11-02, S15P31E101-444). 이 도식의 `adjustment`는 현행 구현 대상이 아니다.
 - `personal_record`는 같은 종목·횟수의 기준선과 PR을 추가만 하는 이력이다(S15P31E101-562, Q-WORKOUT-18·25). 처음 보는 조합은 `BASELINE`으로 남긴다. 이전 최고 무게를 넘으면 `RECORD`로 남긴다. `(member_id, exercise_id, reps, weight_kg)` 유일 키는 동시 저장의 중복을 막는다. 이 키는 회원별 조합의 최고 무게 조회에도 쓰인다.
 - 완료 세트의 실제 무게와 횟수가 모두 있을 때만 PR을 판정한다. 한 운동의 같은 조합은 가장 무거운 세트 하나만 남긴다. 무게는 입력값을 그대로 쓰며, `achieved_at`은 선택한 세트의 완료 시각이다. `created_at`은 서버의 행 생성 시각이다. 갱신하지 않으므로 `updated_at`은 없다.
 - 운동 최초 저장과 PR 저장은 같은 트랜잭션이다. 재전송·내용 충돌·소유자 불일치·삭제 표식 기록은 판정하지 않는다. 저장 응답의 `newRecords`에는 실제로 추가한 `RECORD`만 담는다. 기준선과 동시 저장의 중복은 담지 않는다. 현재 PR과 누적 횟수의 조회 API는 후속 범위다.
-- `ai_routine_recommendation`은 회원이 받은 AI 루틴 추천 하나다(REQ-WORKOUT-01, D54, S15P31E101-573). 행 수가 그 주의 사용 횟수다. `(member_id, week_start_date, ordinal)` 유일 키와 `ordinal BETWEEN 1 AND 5` CHECK가 회원·주마다 5회를 넘지 않게 한다. 동시 요청에서 유일 키에 막힌 쪽은 순번을 다시 세어 저장한다. 설문과 AI 설명 문장은 저장하지 않고 의료 안내 여부만 저장한다. 만든 뒤 바꾸지 않으므로 `updated_at`이 없고, 탈퇴 때만 지운다. 다른 테이블이 참조하지 않는다.
+- `ai_routine_recommendation`은 회원이 받은 AI 루틴 추천 하나다(REQ-WORKOUT-01, D54, S15P31E101-573). 행 수가 그 주의 사용 횟수다. `(member_id, week_start_date, ordinal)` 유일 키와 `ordinal BETWEEN 1 AND 5` CHECK가 회원·주마다 5회를 넘지 않게 한다. 동시 요청에서 유일 키에 막힌 쪽은 순번을 다시 세어 저장한다. 설문과 AI 설명 문장은 저장하지 않고 의료 안내 여부만 저장한다. 만든 뒤 바꾸지 않으므로 `updated_at`이 없고, 탈퇴 때만 지운다. `ai_routine_recommendation_job.recommendation_id`가 이 행을 참조한다(S15P31E101-807).
+- `ai_routine_recommendation_job`은 추천 받기 한 번의 작업이다(S15P31E101-807). 앱이 등록하면 행이 생기고, 워커가 claim해 AI를 부른 뒤 결과를 남긴다.
+  - `(member_id, client_request_id)` 유일 키가 같은 등록을 한 번만 받는다. 응답을 못 받은 앱이 같은 키로 다시 보내면 같은 행을 돌려준다.
+  - 진행 중(`PENDING`·`RUNNING`) 작업은 회원마다 하나다. 생성 열 `active_member_id`의 유일 키가 서버 대수와 관계없이 막는다.
+  - 워커는 `FOR UPDATE SKIP LOCKED`로 claim하고 `lease_token`·`lease_until`을 쓴다. lease가 끝난 `RUNNING` 행은 다른 워커가 다시 claim한다(takeover). 결과 저장과 완료는 `lease_token`이 맞을 때만 한 트랜잭션에서 한다.
+  - `survey`와 `weight_kg`는 워커가 실행하려고 잠시 둔다. 자유 입력에 건강 정보가 들어갈 수 있어 끝나면 NULL로 비운다. 끝난 행은 7일 뒤 지운다.
+  - 성공해야 `ai_routine_recommendation` 행이 생기므로, 실패한 작업은 주 5회 횟수를 쓰지 않는다. 한도 검사는 "저장된 추천 + 진행 중 작업"으로 한다.
 - `ai_routine_recommendation.routines`의 루틴 이름은 AI가 지어서 회원의 자유 입력(수술·통증 내용 등)을 되풀이할 수 있다. 그래서 이 JSON을 개인정보로 다루고, 로그에 남기지 않으며 탈퇴 때 지운다(S15P31E101-573 리뷰). 주는 저장하는 시각(한국 시간)으로 정한다.
 - `adjustment`·심박·칼로리·볼륨 칸은 기존 MVP2 초안이다. 심박은 워치와 함께 폐기했다(2026-11-02). 볼륨과 조정 계약은 이 도식으로 확정하지 않는다. 실제 운동일의 집계 기준은 Q-WORKOUT-24에서 정한다.
 

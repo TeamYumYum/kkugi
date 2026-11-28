@@ -6,6 +6,8 @@ import static org.mockito.Mockito.*;
 
 import com.ssafy.kkugi.domain.workout.WorkoutWithdrawalFixtures;
 import com.ssafy.kkugi.domain.workout.model.AiRoutineRecommendation;
+import com.ssafy.kkugi.domain.workout.model.AiRoutineRecommendationJob;
+import com.ssafy.kkugi.domain.workout.model.AiRoutineRecommendationJobRepository;
 import com.ssafy.kkugi.domain.workout.model.AiRoutineRecommendationRepository;
 import com.ssafy.kkugi.domain.workout.model.BodyPart;
 import com.ssafy.kkugi.domain.workout.model.ExerciseRecordType;
@@ -14,17 +16,21 @@ import com.ssafy.kkugi.domain.workout.model.WorkoutRecordSummary;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSchedule;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.mockito.InOrder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /** 플랜 S15P31E101-284 인수 테스트 T1~T8과 S15P31E101-573 T18. 실제 H2에 쓰고 지운다. */
 class WorkoutMemberDataEraserTest extends WorkoutWithdrawalFixtures {
 
     @MockitoSpyBean RoutineRepository routineRepository;
-    @Autowired AiRoutineRecommendationRepository aiRecommendations;
+    @MockitoSpyBean AiRoutineRecommendationRepository aiRecommendations;
+    @MockitoSpyBean AiRoutineRecommendationJobRepository aiRecommendationJobs;
 
     @Test
     void 탈퇴_회원의_운동_데이터가_여덟_테이블에서_모두_지워진다() {
@@ -92,6 +98,77 @@ class WorkoutMemberDataEraserTest extends WorkoutWithdrawalFixtures {
 
         assertThat(aiRecommendationCount(MEMBER_A)).isZero();
         assertThat(aiRecommendationCount(MEMBER_B)).isEqualTo(1);
+    }
+
+    @Test
+    void 탈퇴_회원의_AI_추천_작업을_추천보다_먼저_지운다() {
+        // S15P31E101-807. 작업 행이 추천 행을 참조한다(MySQL 외래 키). 끝난 작업과 진행 중 작업을 함께 둔다
+        LocalDate week = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        for (long member : new long[] {MEMBER_A, MEMBER_B}) {
+            long recommendationId =
+                    aiRecommendations
+                            .saveAndFlush(
+                                    AiRoutineRecommendation.create(
+                                            member,
+                                            week,
+                                            1,
+                                            List.of(
+                                                    new AiRoutineRecommendation.StoredRoutine(
+                                                            "가슴",
+                                                            1,
+                                                            List.of(
+                                                                    new AiRoutineRecommendation
+                                                                            .StoredExercise(
+                                                                            exerciseId,
+                                                                            BodyPart.CHEST,
+                                                                            ExerciseRecordType
+                                                                                    .WEIGHT_REPS,
+                                                                            3,
+                                                                            10,
+                                                                            null,
+                                                                            90)))),
+                                            false,
+                                            week.atStartOfDay()))
+                            .getId();
+            long finished = job(member);
+            jdbc.update(
+                    "update ai_routine_recommendation_job set status = 'SUCCEEDED', recommendation_id = ?,"
+                            + " survey = NULL, finished_at = ? where id = ?",
+                    recommendationId,
+                    LocalDateTime.now(),
+                    finished);
+            job(member);
+        }
+        clearInvocations(aiRecommendationJobs, aiRecommendations);
+
+        eraser.erase(MEMBER_A);
+
+        InOrder order = inOrder(aiRecommendationJobs, aiRecommendations);
+        order.verify(aiRecommendationJobs).deleteAllOwnedBy(MEMBER_A);
+        order.verify(aiRecommendations).deleteAllOwnedBy(MEMBER_A);
+        assertThat(aiRecommendationCount(MEMBER_A)).isZero();
+        assertThat(aiJobCount(MEMBER_A)).isZero();
+        assertThat(aiRecommendationCount(MEMBER_B)).isEqualTo(1);
+        assertThat(aiJobCount(MEMBER_B)).isEqualTo(2);
+    }
+
+    private long job(long member) {
+        return aiRecommendationJobs
+                .saveAndFlush(
+                        AiRoutineRecommendationJob.register(
+                                member,
+                                UUID.randomUUID(),
+                                Map.of("timesPerWeek", 3, "freeText", "허리 수술"),
+                                null,
+                                LocalDateTime.now()))
+                .getId();
+    }
+
+    private long aiJobCount(long member) {
+        return jdbc.queryForObject(
+                "select count(*) from ai_routine_recommendation_job where member_id = ?",
+                Long.class,
+                member);
     }
 
     private long aiRecommendationCount(long member) {

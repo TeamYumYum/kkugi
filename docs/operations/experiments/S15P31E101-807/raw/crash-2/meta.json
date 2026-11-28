@@ -1,0 +1,1 @@
+{"scenario":"crash","rep":2,"old_image":"kkugi-805-backend:72c0f34d","new_image":"kkugi-807-backend:f66585a8","ai_delay":30,"new_per_min":5,"old_per_min":2,"mixed_rps":20}
