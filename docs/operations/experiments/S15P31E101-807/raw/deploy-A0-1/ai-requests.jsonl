@@ -1,0 +1,8 @@
+{"t": 1795795117412, "end": 1795795125412, "kind": "request", "seq": 1, "ip": "192.168.0.5", "outcome": "ok"}
+{"t": 1795795147318, "end": 1795795155318, "kind": "request", "seq": 2, "ip": "192.168.0.5", "outcome": "ok"}
+{"t": 1795795177478, "end": 1795795185479, "kind": "request", "seq": 3, "ip": "192.168.0.5", "outcome": "ok"}
+{"t": 1795795207771, "end": 1795795215771, "kind": "request", "seq": 4, "ip": "192.168.0.9", "outcome": "ok"}
+{"t": 1795795237755, "end": 1795795245755, "kind": "request", "seq": 5, "ip": "192.168.0.9", "outcome": "ok"}
+{"t": 1795795267902, "end": 1795795275903, "kind": "request", "seq": 6, "ip": "192.168.0.9", "outcome": "ok"}
+{"t": 1795795298026, "end": 1795795306026, "kind": "request", "seq": 7, "ip": "192.168.0.9", "outcome": "ok"}
+{"t": 1795795324518, "kind": "config", "config": {"delay": 8.0, "fail_rate": 0.0, "hang": false, "stop_load": true}}

@@ -1,0 +1,253 @@
+{
+ "name": "ai-down-1",
+ "meta": {
+  "scenario": "ai-down",
+  "rep": 1,
+  "old_image": "kkugi-805-backend:72c0f34d",
+  "new_image": "kkugi-807-backend:f66585a8",
+  "ai_delay": 8,
+  "new_per_min": 5,
+  "old_per_min": 2,
+  "mixed_rps": 20
+ },
+ "windows_ms": {
+  "pre": [
+   1795794672059,
+   1795794732059
+  ],
+  "event": [
+   1795794732059,
+   1795794862788
+  ]
+ },
+ "events": [
+  {
+   "name": "slot_up",
+   "t": 1795794645760,
+   "note": "blue 192.168.0.5 kkugi-807-backend:f66585a8 boot=22s"
+  },
+  {
+   "name": "slot_up",
+   "t": 1795794660337,
+   "note": "green 192.168.0.6 kkugi-807-backend:f66585a8 boot=13s"
+  },
+  {
+   "name": "load_start",
+   "t": 1795794671502,
+   "note": ""
+  },
+  {
+   "name": "event_start",
+   "t": 1795794732059,
+   "note": "hang"
+  },
+  {
+   "name": "event_end",
+   "t": 1795794852788,
+   "note": "recover"
+  },
+  {
+   "name": "ai_load_stop",
+   "t": 1795794973408,
+   "note": ""
+  },
+  {
+   "name": "drain_done",
+   "t": 1795795050762,
+   "note": "active=0"
+  },
+  {
+   "name": "load_end",
+   "t": 1795795052106,
+   "note": ""
+  }
+ ],
+ "meal": {
+  "count": 7562,
+  "5xx": 0,
+  "502": 0,
+  "503": 0,
+  "connection_error": 0,
+  "non_2xx": 0,
+  "p99_pre_ms": 89.1,
+  "p99_event_ms": 79.5,
+  "count_over_1s": 0,
+  "count_over_2s": 0
+ },
+ "by_op": {
+  "control": {
+   "count": 45,
+   "status": {
+    "200": 45
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 1.7,
+   "p99_event_ms": 1.7,
+   "p99_all_ms": 1.7,
+   "max_ms": 1.7
+  },
+  "job_get": {
+   "count": 473,
+   "status": {
+    "200": 473
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 54.9,
+   "p99_event_ms": 28.9,
+   "p99_all_ms": 39.8,
+   "max_ms": 54.9
+  },
+  "job_post": {
+   "count": 26,
+   "status": {
+    "202": 26
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 61.4,
+   "p99_event_ms": 50.2,
+   "p99_all_ms": 542.0,
+   "max_ms": 542.0
+  },
+  "legacy_post": {
+   "count": 11,
+   "status": {
+    "200": 9,
+    "503": 2
+   },
+   "5xx": 2,
+   "502": 0,
+   "503": 2,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 8953.2,
+   "p99_event_ms": 55391.1,
+   "p99_all_ms": 55391.1,
+   "max_ms": 55391.1
+  },
+  "meal_post": {
+   "count": 2533,
+   "status": {
+    "201": 2533
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 94.7,
+   "p99_event_ms": 88.4,
+   "p99_all_ms": 89.8,
+   "max_ms": 379.1
+  },
+  "meals_get": {
+   "count": 2530,
+   "status": {
+    "200": 2530
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 46.5,
+   "p99_event_ms": 30.6,
+   "p99_all_ms": 36.2,
+   "max_ms": 342.3
+  },
+  "summary": {
+   "count": 2499,
+   "status": {
+    "200": 2499
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 67.6,
+   "p99_event_ms": 33.9,
+   "p99_all_ms": 60.4,
+   "max_ms": 342.7
+  }
+ },
+ "consistency": {
+  "jobs_total": 37,
+  "by_status": {
+   "SUCCEEDED": 30,
+   "FAILED": 7
+  },
+  "remaining_pending_running": 0,
+  "succeeded_without_recommendation": 0,
+  "recommendation_linked_to_multiple_jobs": 0,
+  "recommendations_total": 30,
+  "recommendations_without_job": 0,
+  "recommendations_without_job_in_new_only_window": 0,
+  "failure_codes": {
+   "WORKOUT_AI_RECOMMENDATION_UNAVAILABLE": 7
+  },
+  "attempts_sum": 45,
+  "attempts_histogram": {
+   "1": 29,
+   "2": 8
+  },
+  "by_group": {
+   "new": {
+    "SUCCEEDED": 21,
+    "FAILED": 5
+   },
+   "old": {
+    "SUCCEEDED": 9,
+    "FAILED": 2
+   }
+  },
+  "recommendations_by_group": {
+   "old": 9,
+   "new": 21
+  },
+  "registered_by_k6": 26,
+  "registered_missing_in_db": 0,
+  "registered_not_finished": 0
+ },
+ "ai": {
+  "calls_total": 45,
+  "calls_by_version": {
+   "new": 45
+  },
+  "outcomes": {
+   "new:ok": 30,
+   "new:hang": 15
+  },
+  "attempts_sum_vs_new_calls": [
+   45,
+   45
+  ]
+ },
+ "legacy": {
+  "count": 11,
+  "status": {
+   "200": 9,
+   "503": 2
+  },
+  "no_response": 0,
+  "old_group_jobs": {
+   "SUCCEEDED": 9,
+   "FAILED": 2
+  }
+ },
+ "handoff": null,
+ "stops": [],
+ "resumed_job_ids_in_logs": [],
+ "shutdown_log_lines": []
+}

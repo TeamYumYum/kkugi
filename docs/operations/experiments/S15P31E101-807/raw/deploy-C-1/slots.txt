@@ -1,0 +1,2 @@
+blue 192.168.0.5 kkugi-807-backend:f66585a8 running
+green invalid IP kkugi-805-backend:72c0f34d exited

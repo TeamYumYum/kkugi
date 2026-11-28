@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
@@ -36,15 +37,21 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * AI 루틴 추천 테스트의 공통 준비(S15P31E101-573). 실제 서비스 트랜잭션과 H2를 쓰고 AI 포트만 대역이다. 기본 AI 결과는 두 루틴이다. AI_1은
  * 가슴(무게·횟수 3x10, 휴식 90) · 코어(횟수 2x15, 휴식 60) · 유산소(시간 1x600초, 휴식 0), AI_2는 하체(무게·횟수 4x8, 휴식 120)다.
+ *
+ * <p>추천 받기는 작업 경로를 거친다(S15P31E101-807). 테스트 설정은 운영 워커를 끄고, {@link
+ * InlineAiRoutineRecommendationWorker}가 등록 신호를 받아 같은 스레드에서 작업을 실행한다. 작업이 실행되지 않아야 하는 테스트는 {@code
+ * inlineWorker.pause()}로 멈춘다.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(InlineAiRoutineRecommendationWorker.class)
 public abstract class AiRoutineRecommendationFixtures {
     protected static final long A = 573_001L;
     protected static final long B = 573_002L;
@@ -53,6 +60,7 @@ public abstract class AiRoutineRecommendationFixtures {
     @Autowired protected ExerciseRepository catalog;
     @Autowired protected AiRoutineRecommendationRepository recommendations;
     @Autowired protected JdbcTemplate jdbc;
+    @Autowired protected InlineAiRoutineRecommendationWorker inlineWorker;
     @MockitoBean protected MemberOnboardingStatus onboarding;
     @MockitoBean protected MemberProfileQueryService profiles;
     @MockitoBean protected AiRoutineRecommender recommender;
@@ -66,6 +74,7 @@ public abstract class AiRoutineRecommendationFixtures {
 
     @BeforeEach
     void seedAiRoutine() {
+        inlineWorker.resume();
         given(onboarding.isOnboarded(anyLong())).willReturn(true);
         given(profiles.findProfile(anyLong()))
                 .willReturn(
@@ -95,6 +104,8 @@ public abstract class AiRoutineRecommendationFixtures {
                     "delete from routine_exercise where routine_id in (select id from routine where member_id = ?)",
                     member);
             jdbc.update("delete from routine where member_id = ?", member);
+            // 작업 행이 추천을 참조하므로 먼저 지운다
+            jdbc.update("delete from ai_routine_recommendation_job where member_id = ?", member);
             jdbc.update("delete from ai_routine_recommendation where member_id = ?", member);
         }
         for (String source : sources) {
@@ -157,6 +168,24 @@ public abstract class AiRoutineRecommendationFixtures {
                         Long.class,
                         member);
         return count == null ? 0 : count;
+    }
+
+    protected long jobRows(long member) {
+        Long count =
+                jdbc.queryForObject(
+                        "select count(*) from ai_routine_recommendation_job where member_id = ?",
+                        Long.class,
+                        member);
+        return count == null ? 0 : count;
+    }
+
+    /** 작업 행 하나의 칸. 설문은 문자열로 읽는다. */
+    protected Map<String, Object> jobRow(long jobId) {
+        return jdbc.queryForMap(
+                "select status, attempts, cast(survey as varchar) as survey, weight_kg, lease_token,"
+                        + " recommendation_id, failure_code, cast(comment as varchar) as comment, finished_at"
+                        + " from ai_routine_recommendation_job where id = ?",
+                jobId);
     }
 
     protected long routineCount(long member) {

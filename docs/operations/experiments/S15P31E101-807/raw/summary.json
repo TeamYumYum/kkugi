@@ -1,0 +1,1415 @@
+[
+ {
+  "name": "ai-down-1",
+  "meal_count": 7562,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 89.1,
+  "meal_p99_event": 79.5,
+  "meal_over_2s": 0,
+  "job_post": {
+   "202": 26
+  },
+  "job_get": {
+   "200": 473
+  },
+  "legacy": {
+   "200": 9,
+   "503": 2
+  },
+  "legacy_no_response": 0,
+  "jobs": {
+   "SUCCEEDED": 30,
+   "FAILED": 7
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 0,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {
+   "WORKOUT_AI_RECOMMENDATION_UNAVAILABLE": 7
+  },
+  "attempts_sum": 45,
+  "ai_calls": {
+   "new": 45
+  },
+  "ai_outcomes": {
+   "new:ok": 30,
+   "new:hang": 15
+  },
+  "handoff": [],
+  "stop_ms": [],
+  "stop_segments_meal": null,
+  "old_slot_upstream": null
+ },
+ {
+  "name": "crash-1",
+  "meal_count": 5239,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 89.7,
+  "meal_p99_event": 77.2,
+  "meal_over_2s": 12,
+  "job_post": {
+   "202": 16
+  },
+  "job_get": {
+   "200": 433
+  },
+  "legacy": {
+   "200": 4,
+   "503": 3
+  },
+  "legacy_no_response": 0,
+  "jobs": {
+   "SUCCEEDED": 23
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 0,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 27,
+  "ai_calls": {
+   "new": 27
+  },
+  "ai_outcomes": {
+   "new:ok": 27
+  },
+  "handoff": [
+   {
+    "kind": "lease_expired_takeover",
+    "ms": 64337
+   },
+   {
+    "kind": "lease_expired_takeover",
+    "ms": 76754
+   },
+   {
+    "kind": "lease_expired_takeover",
+    "ms": 88000
+   },
+   {
+    "kind": "lease_expired_takeover",
+    "ms": 88990
+   }
+  ],
+  "stop_ms": [],
+  "stop_segments_meal": null,
+  "old_slot_upstream": null
+ },
+ {
+  "name": "crash-2",
+  "meal_count": 5237,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 89.5,
+  "meal_p99_event": 89.7,
+  "meal_over_2s": 13,
+  "job_post": {
+   "202": 16
+  },
+  "job_get": {
+   "200": 421
+  },
+  "legacy": {
+   "200": 7
+  },
+  "legacy_no_response": 0,
+  "jobs": {
+   "SUCCEEDED": 23
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 0,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 26,
+  "ai_calls": {
+   "new": 26
+  },
+  "ai_outcomes": {
+   "new:ok": 26
+  },
+  "handoff": [
+   {
+    "kind": "lease_expired_takeover",
+    "ms": 64503
+   },
+   {
+    "kind": "lease_expired_takeover",
+    "ms": 76775
+   },
+   {
+    "kind": "lease_expired_takeover",
+    "ms": 88025
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 27731
+   }
+  ],
+  "stop_ms": [],
+  "stop_segments_meal": null,
+  "old_slot_upstream": null
+ },
+ {
+  "name": "crash-3",
+  "meal_count": 5241,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 89.6,
+  "meal_p99_event": 83.2,
+  "meal_over_2s": 14,
+  "job_post": {
+   "202": 16
+  },
+  "job_get": {
+   "200": 422
+  },
+  "legacy": {
+   "200": 7
+  },
+  "legacy_no_response": 0,
+  "jobs": {
+   "SUCCEEDED": 23
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 0,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 26,
+  "ai_calls": {
+   "new": 26
+  },
+  "ai_outcomes": {
+   "new:ok": 26
+  },
+  "handoff": [
+   {
+    "kind": "lease_expired_takeover",
+    "ms": 65131
+   },
+   {
+    "kind": "lease_expired_takeover",
+    "ms": 76389
+   },
+   {
+    "kind": "lease_expired_takeover",
+    "ms": 88494
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 27884
+   }
+  ],
+  "stop_ms": [],
+  "stop_segments_meal": null,
+  "old_slot_upstream": null
+ },
+ {
+  "name": "deploy-A-1",
+  "meal_count": 5681,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 89.4,
+  "meal_p99_event": 154.9,
+  "meal_over_2s": 0,
+  "job_post": {
+   "202": 11,
+   "405": 7
+  },
+  "job_get": {
+   "200": 55
+  },
+  "legacy": {
+   "200": 7
+  },
+  "legacy_no_response": 0,
+  "jobs": {
+   "SUCCEEDED": 15
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 3,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 15,
+  "ai_calls": {
+   "old": 3,
+   "new": 15
+  },
+  "ai_outcomes": {
+   "old:ok": 3,
+   "new:ok": 15
+  },
+  "handoff": [],
+  "stop_ms": [
+   "blue stop_ms=1267 exit=143"
+  ],
+  "stop_segments_meal": null,
+  "old_slot_upstream": null
+ },
+ {
+  "name": "deploy-A-2",
+  "meal_count": 5678,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 87.7,
+  "meal_p99_event": 125.9,
+  "meal_over_2s": 0,
+  "job_post": {
+   "202": 11,
+   "405": 7
+  },
+  "job_get": {
+   "200": 55
+  },
+  "legacy": {
+   "200": 7
+  },
+  "legacy_no_response": 0,
+  "jobs": {
+   "SUCCEEDED": 15
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 3,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 15,
+  "ai_calls": {
+   "old": 3,
+   "new": 15
+  },
+  "ai_outcomes": {
+   "old:ok": 3,
+   "new:ok": 15
+  },
+  "handoff": [],
+  "stop_ms": [
+   "blue stop_ms=1178 exit=143"
+  ],
+  "stop_segments_meal": null,
+  "old_slot_upstream": null
+ },
+ {
+  "name": "deploy-A-3",
+  "meal_count": 5691,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 86.4,
+  "meal_p99_event": 187.9,
+  "meal_over_2s": 0,
+  "job_post": {
+   "202": 11,
+   "405": 7
+  },
+  "job_get": {
+   "200": 55
+  },
+  "legacy": {
+   "200": 7
+  },
+  "legacy_no_response": 0,
+  "jobs": {
+   "SUCCEEDED": 15
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 3,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 15,
+  "ai_calls": {
+   "old": 3,
+   "new": 15
+  },
+  "ai_outcomes": {
+   "old:ok": 3,
+   "new:ok": 15
+  },
+  "handoff": [],
+  "stop_ms": [
+   "blue stop_ms=1190 exit=143"
+  ],
+  "stop_segments_meal": null,
+  "old_slot_upstream": null
+ },
+ {
+  "name": "deploy-A0-1",
+  "meal_count": 5688,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 85.4,
+  "meal_p99_event": 238.9,
+  "meal_over_2s": 0,
+  "job_post": null,
+  "job_get": null,
+  "legacy": {
+   "200": 7
+  },
+  "legacy_no_response": 0,
+  "jobs": {},
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 7,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 0,
+  "ai_calls": {
+   "old": 7
+  },
+  "ai_outcomes": {
+   "old:ok": 7
+  },
+  "handoff": [],
+  "stop_ms": [
+   "blue stop_ms=1324 exit=143"
+  ],
+  "stop_segments_meal": null,
+  "old_slot_upstream": null
+ },
+ {
+  "name": "deploy-B-1",
+  "meal_count": 6171,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 84.8,
+  "meal_p99_event": 103.1,
+  "meal_over_2s": 0,
+  "job_post": {
+   "202": 20
+  },
+  "job_get": {
+   "200": 322
+  },
+  "legacy": {
+   "200": 8
+  },
+  "legacy_no_response": 0,
+  "jobs": {
+   "SUCCEEDED": 28
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 0,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 29,
+  "ai_calls": {
+   "new": 29
+  },
+  "ai_outcomes": {
+   "new:ok": 29
+  },
+  "handoff": [
+   {
+    "kind": "finished_same_lease",
+    "ms": 3492
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 5227
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 15732
+   },
+   {
+    "kind": "released_then_claimed",
+    "ms": 21220
+   }
+  ],
+  "stop_ms": [
+   "blue stop_ms=21205 exit=143"
+  ],
+  "stop_segments_meal": {
+   "before_stop": {
+    "count": 1196,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 111.1,
+    "max_ms": 364.0
+   },
+   "stopping": {
+    "count": 442,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 88.0,
+    "max_ms": 100.5
+   },
+   "stopped": {
+    "count": 44,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 93.8,
+    "max_ms": 93.8
+   },
+   "after": {
+    "count": 1196,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 83.5,
+    "max_ms": 169.9
+   }
+  },
+  "old_slot_upstream": null
+ },
+ {
+  "name": "deploy-B-2",
+  "meal_count": 6193,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 85.8,
+  "meal_p99_event": 108.8,
+  "meal_over_2s": 0,
+  "job_post": {
+   "202": 20
+  },
+  "job_get": {
+   "200": 321
+  },
+  "legacy": {
+   "200": 8
+  },
+  "legacy_no_response": 0,
+  "jobs": {
+   "SUCCEEDED": 28
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 0,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 29,
+  "ai_calls": {
+   "new": 29
+  },
+  "ai_outcomes": {
+   "new:ok": 29
+  },
+  "handoff": [
+   {
+    "kind": "finished_same_lease",
+    "ms": 3296
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 5323
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 15423
+   },
+   {
+    "kind": "released_then_claimed",
+    "ms": 20906
+   }
+  ],
+  "stop_ms": [
+   "blue stop_ms=21384 exit=143"
+  ],
+  "stop_segments_meal": {
+   "before_stop": {
+    "count": 1196,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 117.6,
+    "max_ms": 688.1
+   },
+   "stopping": {
+    "count": 445,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 88.7,
+    "max_ms": 114.7
+   },
+   "stopped": {
+    "count": 42,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 170.4,
+    "max_ms": 170.4
+   },
+   "after": {
+    "count": 1195,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 84.6,
+    "max_ms": 155.3
+   }
+  },
+  "old_slot_upstream": null
+ },
+ {
+  "name": "deploy-B-3",
+  "meal_count": 6144,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 86.7,
+  "meal_p99_event": 108.6,
+  "meal_over_2s": 0,
+  "job_post": {
+   "202": 20
+  },
+  "job_get": {
+   "200": 321
+  },
+  "legacy": {
+   "200": 8
+  },
+  "legacy_no_response": 0,
+  "jobs": {
+   "SUCCEEDED": 28
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 0,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 29,
+  "ai_calls": {
+   "new": 29
+  },
+  "ai_outcomes": {
+   "new:ok": 29
+  },
+  "handoff": [
+   {
+    "kind": "finished_same_lease",
+    "ms": 3533
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 4983
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 15739
+   },
+   {
+    "kind": "released_then_claimed",
+    "ms": 21222
+   }
+  ],
+  "stop_ms": [
+   "blue stop_ms=21241 exit=143"
+  ],
+  "stop_segments_meal": {
+   "before_stop": {
+    "count": 1196,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 108.3,
+    "max_ms": 597.1
+   },
+   "stopping": {
+    "count": 441,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 89.1,
+    "max_ms": 122.8
+   },
+   "stopped": {
+    "count": 44,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 120.1,
+    "max_ms": 120.1
+   },
+   "after": {
+    "count": 1196,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 81.6,
+    "max_ms": 164.1
+   }
+  },
+  "old_slot_upstream": null
+ },
+ {
+  "name": "deploy-B-par-1",
+  "meal_count": 6466,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 80.9,
+  "meal_p99_event": 94.5,
+  "meal_over_2s": 0,
+  "job_post": {
+   "202": 21
+  },
+  "job_get": {
+   "200": 323
+  },
+  "legacy": {
+   "200": 8,
+   "502": 1
+  },
+  "legacy_no_response": 1,
+  "jobs": {
+   "SUCCEEDED": 30
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 0,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 31,
+  "ai_calls": {
+   "new": 31
+  },
+  "ai_outcomes": {
+   "new:ok": 30,
+   "new:ok_client_gone": 1
+  },
+  "handoff": [
+   {
+    "kind": "finished_same_lease",
+    "ms": 9772
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 21960
+   },
+   {
+    "kind": "released_then_claimed",
+    "ms": 21382
+   }
+  ],
+  "stop_ms": [
+   "blue stop_ms=31165 exit=143"
+  ],
+  "stop_segments_meal": {
+   "before_stop": {
+    "count": 1196,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 99.5,
+    "max_ms": 574.4
+   },
+   "stopping": {
+    "count": 639,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 85.6,
+    "max_ms": 121.3
+   },
+   "stopped": {
+    "count": 38,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 75.5,
+    "max_ms": 75.5
+   },
+   "after": {
+    "count": 1198,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 82.3,
+    "max_ms": 148.7
+   }
+  },
+  "old_slot_upstream": {
+   "old_addr": "192.168.0.5:8080",
+   "total": 7,
+   "by_phase": {
+    "stopping": {
+     "count": 7,
+     "by_kind": {
+      "meal": 6,
+      "job_get": 1
+     },
+     "moved": 3,
+     "not_moved": 4,
+     "old_upstream_status": {
+      "200": 2,
+      "201": 2,
+      "502": 3
+     },
+     "final_status": {
+      "200": 4,
+      "201": 3
+     },
+     "old_connect_s_max": 0.0,
+     "old_connect_unset": 3,
+     "old_connect_over_1s": 0,
+     "request_time_s_max": 0.078
+    },
+    "stopped": {
+     "count": 0,
+     "by_kind": {},
+     "moved": 0,
+     "not_moved": 0,
+     "old_upstream_status": {},
+     "final_status": {},
+     "old_connect_s_max": null,
+     "old_connect_unset": 0,
+     "old_connect_over_1s": 0,
+     "request_time_s_max": null
+    }
+   }
+  }
+ },
+ {
+  "name": "deploy-B-par-2",
+  "meal_count": 6470,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 82.4,
+  "meal_p99_event": 96.0,
+  "meal_over_2s": 0,
+  "job_post": {
+   "202": 21
+  },
+  "job_get": {
+   "200": 323
+  },
+  "legacy": {
+   "200": 8,
+   "502": 1
+  },
+  "legacy_no_response": 1,
+  "jobs": {
+   "SUCCEEDED": 30
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 0,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 31,
+  "ai_calls": {
+   "new": 31
+  },
+  "ai_outcomes": {
+   "new:ok": 30,
+   "new:ok_client_gone": 1
+  },
+  "handoff": [
+   {
+    "kind": "finished_same_lease",
+    "ms": 140
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 9655
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 21812
+   },
+   {
+    "kind": "released_then_claimed",
+    "ms": 21168
+   }
+  ],
+  "stop_ms": [
+   "blue stop_ms=31180 exit=143"
+  ],
+  "stop_segments_meal": {
+   "before_stop": {
+    "count": 1196,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 99.8,
+    "max_ms": 435.1
+   },
+   "stopping": {
+    "count": 639,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 85.1,
+    "max_ms": 137.3
+   },
+   "stopped": {
+    "count": 42,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 80.8,
+    "max_ms": 80.8
+   },
+   "after": {
+    "count": 1197,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 78.4,
+    "max_ms": 150.8
+   }
+  },
+  "old_slot_upstream": {
+   "old_addr": "192.168.0.5:8080",
+   "total": 7,
+   "by_phase": {
+    "stopping": {
+     "count": 7,
+     "by_kind": {
+      "meal": 7
+     },
+     "moved": 3,
+     "not_moved": 4,
+     "old_upstream_status": {
+      "200": 3,
+      "201": 1,
+      "502": 3
+     },
+     "final_status": {
+      "200": 5,
+      "201": 2
+     },
+     "old_connect_s_max": 0.0,
+     "old_connect_unset": 3,
+     "old_connect_over_1s": 0,
+     "request_time_s_max": 0.076
+    },
+    "stopped": {
+     "count": 0,
+     "by_kind": {},
+     "moved": 0,
+     "not_moved": 0,
+     "old_upstream_status": {},
+     "final_status": {},
+     "old_connect_s_max": null,
+     "old_connect_unset": 0,
+     "old_connect_over_1s": 0,
+     "request_time_s_max": null
+    }
+   }
+  }
+ },
+ {
+  "name": "deploy-B-par-3",
+  "meal_count": 6493,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 86.3,
+  "meal_p99_event": 104.6,
+  "meal_over_2s": 0,
+  "job_post": {
+   "202": 21
+  },
+  "job_get": {
+   "200": 323
+  },
+  "legacy": {
+   "200": 8,
+   "502": 1
+  },
+  "legacy_no_response": 1,
+  "jobs": {
+   "SUCCEEDED": 30
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 0,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 31,
+  "ai_calls": {
+   "new": 31
+  },
+  "ai_outcomes": {
+   "new:ok": 30,
+   "new:ok_client_gone": 1
+  },
+  "handoff": [
+   {
+    "kind": "finished_same_lease",
+    "ms": 9134
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 21347
+   },
+   {
+    "kind": "released_then_claimed",
+    "ms": 21347
+   }
+  ],
+  "stop_ms": [
+   "blue stop_ms=31241 exit=143"
+  ],
+  "stop_segments_meal": {
+   "before_stop": {
+    "count": 1195,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 106.9,
+    "max_ms": 499.5
+   },
+   "stopping": {
+    "count": 642,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 96.6,
+    "max_ms": 161.5
+   },
+   "stopped": {
+    "count": 49,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 84.9,
+    "max_ms": 84.9
+   },
+   "after": {
+    "count": 1197,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 81.6,
+    "max_ms": 114.9
+   }
+  },
+  "old_slot_upstream": {
+   "old_addr": "192.168.0.5:8080",
+   "total": 8,
+   "by_phase": {
+    "stopping": {
+     "count": 8,
+     "by_kind": {
+      "meal": 7,
+      "job_get": 1
+     },
+     "moved": 3,
+     "not_moved": 5,
+     "old_upstream_status": {
+      "201": 1,
+      "200": 4,
+      "502": 3
+     },
+     "final_status": {
+      "201": 2,
+      "200": 6
+     },
+     "old_connect_s_max": 0.001,
+     "old_connect_unset": 3,
+     "old_connect_over_1s": 0,
+     "request_time_s_max": 0.084
+    },
+    "stopped": {
+     "count": 0,
+     "by_kind": {},
+     "moved": 0,
+     "not_moved": 0,
+     "old_upstream_status": {},
+     "final_status": {},
+     "old_connect_s_max": null,
+     "old_connect_unset": 0,
+     "old_connect_over_1s": 0,
+     "request_time_s_max": null
+    }
+   }
+  }
+ },
+ {
+  "name": "deploy-BL-1",
+  "meal_count": 7187,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 83.4,
+  "meal_p99_event": 104.3,
+  "meal_over_2s": 0,
+  "job_post": {
+   "202": 22
+  },
+  "job_get": {
+   "200": 701
+  },
+  "legacy": {
+   "200": 11,
+   "502": 1,
+   "503": 14
+  },
+  "legacy_no_response": 1,
+  "jobs": {
+   "SUCCEEDED": 48
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 0,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 50,
+  "ai_calls": {
+   "new": 50
+  },
+  "ai_outcomes": {
+   "new:ok": 48,
+   "new:ok_client_gone": 2
+  },
+  "handoff": [
+   {
+    "kind": "finished_same_lease",
+    "ms": 5517
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 7547
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 9573
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 9573
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 9573
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 15636
+   },
+   {
+    "kind": "released_then_claimed",
+    "ms": 40839
+   },
+   {
+    "kind": "released_then_claimed",
+    "ms": 40839
+   }
+  ],
+  "stop_ms": [
+   "blue stop_ms=35841 exit=137"
+  ],
+  "stop_segments_meal": {
+   "before_stop": {
+    "count": 1196,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 147.5,
+    "max_ms": 771.0
+   },
+   "stopping": {
+    "count": 734,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 83.6,
+    "max_ms": 149.7
+   },
+   "stopped": {
+    "count": 48,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 87.3,
+    "max_ms": 87.3
+   },
+   "after": {
+    "count": 1198,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 85.3,
+    "max_ms": 143.8
+   }
+  },
+  "old_slot_upstream": null
+ },
+ {
+  "name": "deploy-BL-par-1",
+  "meal_count": 7106,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 86.7,
+  "meal_p99_event": 133.0,
+  "meal_over_2s": 0,
+  "job_post": {
+   "202": 21
+  },
+  "job_get": {
+   "200": 652
+  },
+  "legacy": {
+   "200": 12,
+   "502": 1,
+   "503": 13
+  },
+  "legacy_no_response": 1,
+  "jobs": {
+   "SUCCEEDED": 47
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 0,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 49,
+  "ai_calls": {
+   "new": 49
+  },
+  "ai_outcomes": {
+   "new:ok": 47,
+   "new:ok_client_gone": 2
+  },
+  "handoff": [
+   {
+    "kind": "finished_same_lease",
+    "ms": 5713
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 7738
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 9757
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 9757
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 9757
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 14672
+   },
+   {
+    "kind": "released_then_claimed",
+    "ms": 40761
+   },
+   {
+    "kind": "released_then_claimed",
+    "ms": 40761
+   }
+  ],
+  "stop_ms": [
+   "blue stop_ms=31167 exit=143"
+  ],
+  "stop_segments_meal": {
+   "before_stop": {
+    "count": 1197,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 155.8,
+    "max_ms": 793.0
+   },
+   "stopping": {
+    "count": 639,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 87.9,
+    "max_ms": 145.9
+   },
+   "stopped": {
+    "count": 42,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 80.1,
+    "max_ms": 80.1
+   },
+   "after": {
+    "count": 1197,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 83.8,
+    "max_ms": 126.4
+   }
+  },
+  "old_slot_upstream": {
+   "old_addr": "192.168.0.5:8080",
+   "total": 8,
+   "by_phase": {
+    "stopping": {
+     "count": 8,
+     "by_kind": {
+      "job_get": 1,
+      "meal": 7
+     },
+     "moved": 3,
+     "not_moved": 5,
+     "old_upstream_status": {
+      "200": 3,
+      "201": 2,
+      "502": 3
+     },
+     "final_status": {
+      "200": 3,
+      "201": 5
+     },
+     "old_connect_s_max": 0.0,
+     "old_connect_unset": 3,
+     "old_connect_over_1s": 0,
+     "request_time_s_max": 0.081
+    },
+    "stopped": {
+     "count": 0,
+     "by_kind": {},
+     "moved": 0,
+     "not_moved": 0,
+     "old_upstream_status": {},
+     "final_status": {},
+     "old_connect_s_max": null,
+     "old_connect_unset": 0,
+     "old_connect_over_1s": 0,
+     "request_time_s_max": null
+    }
+   }
+  }
+ },
+ {
+  "name": "deploy-C-1",
+  "meal_count": 7450,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 88.7,
+  "meal_p99_event": 125.1,
+  "meal_over_2s": 0,
+  "job_post": {
+   "202": 17,
+   "405": 8
+  },
+  "job_get": {
+   "200": 84,
+   "404": 44
+  },
+  "legacy": {
+   "200": 10
+  },
+  "legacy_no_response": 0,
+  "jobs": {
+   "SUCCEEDED": 24
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 3,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 24,
+  "ai_calls": {
+   "new": 24,
+   "old": 3
+  },
+  "ai_outcomes": {
+   "new:ok": 24,
+   "old:ok": 3
+  },
+  "handoff": [],
+  "stop_ms": [
+   "blue stop_ms=1263 exit=143",
+   "green stop_ms=1188 exit=143"
+  ],
+  "stop_segments_meal": null,
+  "old_slot_upstream": null
+ }
+]

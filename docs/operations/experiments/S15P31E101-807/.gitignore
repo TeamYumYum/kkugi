@@ -1,0 +1,5 @@
+# 실행 작업 폴더: 측정용 토큰이 든 회원 파일(users.json), 백엔드 로그, k6 원자료(CSV), 작업 행 표본이 있다
+out/
+out-*.log
+users.json
+__pycache__/
