@@ -148,6 +148,7 @@ private fun PhotoMealSaveError.messageRes(): Int =
         PhotoMealSaveError.NETWORK -> R.string.meal_photo_save_network
         PhotoMealSaveError.TIME -> R.string.meal_photo_save_time
         PhotoMealSaveError.ALREADY_SAVED -> R.string.meal_photo_save_already_saved
+        PhotoMealSaveError.DELETED -> R.string.meal_photo_save_deleted
         PhotoMealSaveError.NO_ITEMS -> R.string.meal_photo_save_no_items
         PhotoMealSaveError.INVALID -> R.string.meal_photo_save_invalid
         PhotoMealSaveError.NOT_ONBOARDED -> R.string.meal_photo_save_not_onboarded

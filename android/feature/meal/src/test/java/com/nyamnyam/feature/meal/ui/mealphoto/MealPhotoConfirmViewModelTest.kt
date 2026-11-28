@@ -550,6 +550,7 @@ class MealPhotoConfirmViewModelTest {
                     "MEAL_EATEN_AT_OUT_OF_RANGE" to PhotoMealSaveError.TIME,
                     "MEAL_PAST_DAY_LOCKED" to PhotoMealSaveError.TIME,
                     "MEAL_PHOTO_RECOGNITION_CONFLICT" to PhotoMealSaveError.ALREADY_SAVED,
+                    "MEAL_ALREADY_DELETED" to PhotoMealSaveError.DELETED,
                     "MEAL_ITEM_REQUIRED" to PhotoMealSaveError.NO_ITEMS,
                     "INVALID_INPUT" to PhotoMealSaveError.INVALID,
                     "MEMBER_NOT_ONBOARDED" to PhotoMealSaveError.NOT_ONBOARDED,

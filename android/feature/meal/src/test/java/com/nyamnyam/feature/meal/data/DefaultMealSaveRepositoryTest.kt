@@ -26,7 +26,7 @@ class DefaultMealSaveRepositoryTest {
         runTest {
             val body =
                 """
-                {"success":true,"data":{"id":42,"clientUuid":"u","clientRevision":1,
+                {"success":true,"data":{"id":42,"clientUuid":"u","version":0,"clientRevision":1,
                   "eatenAt":"2026-11-17T11:00:00+09:00","mealType":"LUNCH","items":[],
                   "totalNutrition":{"kcal":0,"carbohydrateG":0,"proteinG":0,"fatG":0},"newBadges":[]}}
                 """.trimIndent()
@@ -58,7 +58,7 @@ class DefaultMealSaveRepositoryTest {
                 {
                   "success": true,
                   "data": {
-                    "id": 42, "clientUuid": "demo-uuid", "clientRevision": 1,
+                    "id": 42, "clientUuid": "demo-uuid", "version": 0, "clientRevision": 1,
                     "eatenAt": "2026-10-26T12:30:00+09:00", "mealType": "LUNCH",
                     "items": [
                       {
@@ -110,7 +110,7 @@ class DefaultMealSaveRepositoryTest {
         runTest {
             val body =
                 """
-                {"success": true, "data": {"id": 9, "clientUuid": "photo-uuid", "clientRevision": 1,
+                {"success": true, "data": {"id": 9, "clientUuid": "photo-uuid", "version": 0, "clientRevision": 1,
                   "eatenAt": "2026-10-27T12:30:00+09:00", "mealType": "LUNCH", "items": [],
                   "totalNutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0},
                   "newBadges": []}}
@@ -154,7 +154,7 @@ class DefaultMealSaveRepositoryTest {
         runTest {
             val body =
                 """
-                {"success": true, "data": {"id": 9, "clientUuid": "u", "clientRevision": 1,
+                {"success": true, "data": {"id": 9, "clientUuid": "u", "version": 0, "clientRevision": 1,
                   "eatenAt": "2026-10-27T12:30:00+09:00", "mealType": "LUNCH", "items": [],
                   "totalNutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0},
                   "newBadges": []}}
@@ -220,7 +220,7 @@ class DefaultMealSaveRepositoryTest {
     private suspend fun saveWithBadges(newBadges: String): SavedMeal {
         val body =
             """
-            {"success":true,"data":{"id":42,"clientUuid":"u","clientRevision":1,
+            {"success":true,"data":{"id":42,"clientUuid":"u","version":0,"clientRevision":1,
               "eatenAt":"2026-11-10T12:30:00+09:00","mealType":"LUNCH","items":[],
               "totalNutrition":{"kcal":0,"carbohydrateG":0,"proteinG":0,"fatG":0},
               "newBadges":$newBadges}}
