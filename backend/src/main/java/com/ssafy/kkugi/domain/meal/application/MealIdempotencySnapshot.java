@@ -20,7 +20,12 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
-/** 멱등 키에 남길 성공 응답의 직렬화. 식사 항목과 사진을 스냅샷해, 재시도 응답이 처음 성공과 같아지게 한다. */
+/**
+ * 멱등 키에 남길 성공 응답의 직렬화. 식사 항목과 사진을 스냅샷해, 재시도 응답이 처음 성공과 같아지게 한다.
+ *
+ * <p>사진 주소(presigned URL)는 유효 시간이 있어 남기지 않는다. 읽을 때는 주소 없이 돌려주고, {@link MealIdempotencyService}가 사진
+ * 인식의 객체 키로 새로 서명한다. 이 규칙 전에 주소까지 남긴 줄도 남긴 주소를 쓰지 않는다.
+ */
 @Component
 class MealIdempotencySnapshot {
 
@@ -107,7 +112,6 @@ class MealIdempotencySnapshot {
         map.put("recognitionId", photo.recognitionId());
         map.put("status", photo.status().name());
         map.put("corrected", photo.corrected());
-        map.put("photoUrl", photo.photoUrl());
         List<Map<String, Object>> regions = new ArrayList<>();
         for (RecognitionRegion region : photo.regions()) {
             Map<String, Object> one = new LinkedHashMap<>();
@@ -156,13 +160,12 @@ class MealIdempotencySnapshot {
             regions.add(readRegion(region));
         }
         JsonNode corrected = node.get("corrected");
-        JsonNode photoUrl = node.get("photoUrl");
         return new MealPhotoView(
                 node.get("recognitionId").asLong(),
                 RecognitionStatus.valueOf(node.get("status").asText()),
                 regions,
                 corrected == null || corrected.isNull() ? null : corrected.asBoolean(),
-                photoUrl == null || photoUrl.isNull() ? null : photoUrl.asText());
+                null);
     }
 
     private static RecognitionRegion readRegion(JsonNode region) {

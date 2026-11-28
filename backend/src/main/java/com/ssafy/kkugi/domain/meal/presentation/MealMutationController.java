@@ -1,6 +1,7 @@
 package com.ssafy.kkugi.domain.meal.presentation;
 
 import com.ssafy.kkugi.domain.meal.application.ChangedMeal;
+import com.ssafy.kkugi.domain.meal.application.MealIdempotencyBegin;
 import com.ssafy.kkugi.domain.meal.application.MealIdempotencyRequest;
 import com.ssafy.kkugi.domain.meal.application.MealIdempotencyService;
 import com.ssafy.kkugi.domain.meal.application.MealMutationService;
@@ -79,11 +80,12 @@ public class MealMutationController {
                         expectedVersion,
                         writeFingerprint(request));
         if (idempotency != null) {
-            java.util.Optional<ChangedMeal> replayed =
+            MealIdempotencyBegin<ChangedMeal> begun =
                     mealIdempotencyService.beginChange(member.memberId(), idempotency);
-            if (replayed.isPresent()) {
-                return ResponseEntity.ok(ApiResponse.ok(ChangedMealResponse.from(replayed.get())));
+            if (begun.replayed()) {
+                return ResponseEntity.ok(ApiResponse.ok(ChangedMealResponse.from(begun.replay())));
             }
+            idempotency = begun.lease();
         }
         try {
             ChangedMealResponse response =
@@ -130,9 +132,13 @@ public class MealMutationController {
         long expectedVersion = MealIfMatch.parse(ifMatch);
         MealIdempotencyRequest idempotency =
                 idempotencyOf(idempotencyKey, "DELETE", mealId, expectedVersion, "");
-        if (idempotency != null
-                && mealIdempotencyService.beginDelete(member.memberId(), idempotency)) {
-            return ResponseEntity.ok(ApiResponse.ok(null));
+        if (idempotency != null) {
+            MealIdempotencyBegin<Boolean> begun =
+                    mealIdempotencyService.beginDelete(member.memberId(), idempotency);
+            if (begun.replayed()) {
+                return ResponseEntity.ok(ApiResponse.ok(null));
+            }
+            idempotency = begun.lease();
         }
         try {
             mealMutationService.delete(member.memberId(), mealId, expectedVersion, idempotency);

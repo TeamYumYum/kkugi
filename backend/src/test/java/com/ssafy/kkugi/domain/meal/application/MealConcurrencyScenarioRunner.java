@@ -18,7 +18,6 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -240,11 +239,13 @@ class MealConcurrencyScenarioRunner {
         device.lastType = type;
         device.lastName = name;
         device.lastWasDelete = false;
-        Optional<ChangedMeal> replayed = idempotencyService.beginChange(memberId, idempotency);
-        if (replayed.isPresent()) {
+        MealIdempotencyBegin<ChangedMeal> begun =
+                idempotencyService.beginChange(memberId, idempotency);
+        if (begun.replayed()) {
             assertStateUnchanged(read(mealId), expected, stats);
             return expected;
         }
+        idempotency = begun.lease();
         try {
             ChangedMeal changed = mutationService.change(command, idempotency);
             device.seenVersion = changed.version();
@@ -267,11 +268,13 @@ class MealConcurrencyScenarioRunner {
         device.lastKey = key;
         device.lastExpected = seen;
         device.lastWasDelete = true;
-        if (idempotencyService.beginDelete(memberId, idempotency)) {
+        MealIdempotencyBegin<Boolean> begun = idempotencyService.beginDelete(memberId, idempotency);
+        if (begun.replayed()) {
             State current = read(mealId);
             assertStateUnchanged(current, expected, stats);
             return expected;
         }
+        idempotency = begun.lease();
         try {
             mutationService.delete(memberId, mealId, seen, idempotency);
             State current = read(mealId);

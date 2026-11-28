@@ -2,13 +2,18 @@ package com.ssafy.kkugi.domain.meal.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.ssafy.kkugi.domain.meal.application.MealPhotoStorage;
 import com.ssafy.kkugi.domain.meal.model.Food;
 import com.ssafy.kkugi.domain.meal.model.FoodRepository;
 import com.ssafy.kkugi.domain.meal.model.Meal;
@@ -41,6 +46,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -64,6 +70,7 @@ class MealIdempotencyCommitTest {
     @Autowired private JwtTokenService jwtTokenService;
     @Autowired private JdbcTemplate jdbc;
     @MockitoBean private MemberOnboardingStatus onboardingStatus;
+    @MockitoSpyBean private MealPhotoStorage photoStorage;
 
     @BeforeEach
     void setUp() {
@@ -120,8 +127,10 @@ class MealIdempotencyCommitTest {
                         .andReturn();
 
         assertThat(replay.getResponse().getContentAsString()).isEqualTo(firstJson);
+        assertThat(replay.getResponse().getContentAsString()).doesNotContain("photoUrl");
         assertThat(version(mealId)).isEqualTo(afterFirst);
         assertThat(foodNames(mealId)).containsExactly("김밥");
+        verify(photoStorage, never()).readUrl(anyString());
     }
 
     @Test
@@ -181,6 +190,80 @@ class MealIdempotencyCommitTest {
 
     @Test
     void 사진_식사의_성공_응답을_같은_키로_다시_보내면_사진이_그대로다() throws Exception {
+        PhotoMeal meal = savePhotoMeal();
+        String key = "photo-replay-" + UUID.randomUUID();
+
+        MvcResult first =
+                mockMvc.perform(
+                                patchMeal(
+                                        meal.mealId(),
+                                        meal.patchBody(),
+                                        version(meal.mealId()),
+                                        key))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.items[0].foodName").value("김밥"))
+                        .andExpect(
+                                jsonPath("$.data.photo.recognitionId").value(meal.recognitionId()))
+                        .andExpect(jsonPath("$.data.photo.photoUrl").isNotEmpty())
+                        .andExpect(jsonPath("$.data.photo.regions.length()").value(2))
+                        .andExpect(
+                                jsonPath("$.data.photo.regions[1].candidates[0].foodName")
+                                        .value("돼지고기김치찌개"))
+                        .andReturn();
+        String firstJson = first.getResponse().getContentAsString();
+
+        MvcResult replay =
+                mockMvc.perform(patchMeal(meal.mealId(), meal.patchBody(), 0L, key))
+                        .andExpect(status().isOk())
+                        .andExpect(
+                                jsonPath("$.data.photo.recognitionId").value(meal.recognitionId()))
+                        .andExpect(jsonPath("$.data.photo.photoUrl").isNotEmpty())
+                        .andExpect(jsonPath("$.data.items[0].foodName").value("김밥"))
+                        .andReturn();
+
+        assertThat(replay.getResponse().getContentAsString()).isEqualTo(firstJson);
+        assertThat(version(meal.mealId())).isEqualTo(1L);
+    }
+
+    @Test
+    void 사진_주소가_만료된_뒤_같은_키로_다시_보내면_새로_서명한_주소를_준다() throws Exception {
+        PhotoMeal meal = savePhotoMeal();
+        String key = "photo-expired-" + UUID.randomUUID();
+        String expiredUrl =
+                "https://kkugi-storage.s3/meal-photos/a.jpg?X-Amz-Date=20261125T000000Z";
+        String freshUrl = "https://kkugi-storage.s3/meal-photos/a.jpg?X-Amz-Date=20261125T030000Z";
+        doReturn(expiredUrl).when(photoStorage).readUrl(anyString());
+
+        mockMvc.perform(patchMeal(meal.mealId(), meal.patchBody(), version(meal.mealId()), key))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.photo.photoUrl").value(expiredUrl));
+        String stored =
+                jdbc.queryForObject(
+                        "select response_body from meal_idempotency_key"
+                                + " where member_id = ? and idempotency_key = ?",
+                        String.class,
+                        MEMBER,
+                        key);
+        assertThat(stored).doesNotContain("X-Amz-Date").doesNotContain("photoUrl");
+
+        // 유효 시간이 지나 저장소가 다른 서명을 준다
+        doReturn(freshUrl).when(photoStorage).readUrl(anyString());
+        mockMvc.perform(patchMeal(meal.mealId(), meal.patchBody(), 0L, key))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.photo.recognitionId").value(meal.recognitionId()))
+                .andExpect(jsonPath("$.data.photo.photoUrl").value(freshUrl))
+                .andExpect(jsonPath("$.data.photo.regions.length()").value(2))
+                .andExpect(jsonPath("$.data.items[0].foodName").value("김밥"))
+                .andExpect(jsonPath("$.data.version").value(1));
+
+        assertThat(version(meal.mealId())).isEqualTo(1L);
+        assertThat(foodNames(meal.mealId())).containsExactly("김밥");
+    }
+
+    private record PhotoMeal(long mealId, long recognitionId, String patchBody) {}
+
+    /** 쌀밥과 목록에 없는 찌개를 인식한 사진으로 오늘 식사를 저장하고, 찌개 자리를 김밥으로 고치는 본문을 함께 돌려준다. */
+    private PhotoMeal savePhotoMeal() throws Exception {
         Food rice =
                 foodRepository.save(
                         new Food(
@@ -229,36 +312,12 @@ class MealIdempotencyCommitTest {
                 .andExpect(jsonPath("$.data.photo.recognitionId").value(recognitionId));
         long mealId =
                 jdbc.queryForObject("select id from meal where member_id = ?", Long.class, MEMBER);
-        String key = "photo-replay-" + UUID.randomUUID();
         String patchBody =
                 ("{\"eatenAt\":\"%s\",\"mealType\":\"LUNCH\","
                                 + "\"items\":[{\"candidateRegionNo\":2,\"candidateRank\":1,"
                                 + "\"foodName\":\"김밥\"}]}")
                         .formatted(today);
-
-        MvcResult first =
-                mockMvc.perform(patchMeal(mealId, patchBody, version(mealId), key))
-                        .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.data.items[0].foodName").value("김밥"))
-                        .andExpect(jsonPath("$.data.photo.recognitionId").value(recognitionId))
-                        .andExpect(jsonPath("$.data.photo.photoUrl").isNotEmpty())
-                        .andExpect(jsonPath("$.data.photo.regions.length()").value(2))
-                        .andExpect(
-                                jsonPath("$.data.photo.regions[1].candidates[0].foodName")
-                                        .value("돼지고기김치찌개"))
-                        .andReturn();
-        String firstJson = first.getResponse().getContentAsString();
-
-        MvcResult replay =
-                mockMvc.perform(patchMeal(mealId, patchBody, 0L, key))
-                        .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.data.photo.recognitionId").value(recognitionId))
-                        .andExpect(jsonPath("$.data.photo.photoUrl").isNotEmpty())
-                        .andExpect(jsonPath("$.data.items[0].foodName").value("김밥"))
-                        .andReturn();
-
-        assertThat(replay.getResponse().getContentAsString()).isEqualTo(firstJson);
-        assertThat(version(mealId)).isEqualTo(1L);
+        return new PhotoMeal(mealId, recognitionId, patchBody);
     }
 
     private long saveToday(String foodName) {

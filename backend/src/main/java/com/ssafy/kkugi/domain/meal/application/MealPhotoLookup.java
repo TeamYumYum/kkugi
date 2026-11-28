@@ -65,6 +65,22 @@ class MealPhotoLookup {
         };
     }
 
+    /**
+     * 보관해 둔 사진 읽기 값의 주소를 지금 다시 서명한다. presigned URL은 유효 시간이 지나면 열리지 않으므로, 멱등 재생처럼 예전에 만든 읽기 값을 다시
+     * 돌려줄 때 부른다. 객체 키는 사진 인식이 가리키는 사진에서 다시 읽는다. 회원의 사진 인식이 아니거나 S3로 옮기기 전 사진이면 주소가 없다.
+     */
+    MealPhotoView withFreshUrl(long memberId, MealPhotoView photo) {
+        if (photo == null) {
+            return null;
+        }
+        String url =
+                repository
+                        .findByIdAndMemberId(photo.recognitionId(), memberId)
+                        .map(recognition -> photoUrls.of(recognition.getPhoto()))
+                        .orElse(null);
+        return photo.withPhotoUrl(url);
+    }
+
     private MealPhotoView view(MealPhotoRecognition recognition, Meal meal) {
         return MealPhotoView.of(recognition, meal.getItems(), photoUrls.of(recognition.getPhoto()));
     }
