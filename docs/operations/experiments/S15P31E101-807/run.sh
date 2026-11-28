@@ -9,13 +9,18 @@
 #   deploy-BL : deploy-B와 같고 기존 경로를 분당 6건으로 늘린다. 종료 때 기존 경로 요청이 걸려 있는 경우를 본다(지시서 밖 추가)
 #   deploy-C  : 새 버전 → 기존으로 되돌린 뒤 60초 두고 다시 새 버전으로 올린다
 #   deploy-B-par, deploy-BL-par : deploy-B, deploy-BL과 같고 새 버전 기본 이미지가 워커 종료 병렬화 뒤의 kkugi-807-backend:phase-par다
+#   deploy-B-main : deploy-B와 같고 새 버전 기본 이미지가 803 병합 뒤 main(5e8b4656)의 kkugi-807-backend:main-5e8b4656이다(S15P31E101-810)
 # 각 시나리오는 새 DB에서 시작한다. 부하를 60초 보낸 뒤 사건을 일으키고, 사건이 끝난 뒤 120초 더 보낸다.
 # 그 뒤 AI 추천 반복을 멈추고 진행 중 작업이 끝날 때까지(최대 300초) 기다린 다음 DB를 대조한다.
 set -euo pipefail
 cd "$(dirname "$0")"; X=$(pwd)
 SCN=${1:?시나리오}; REP=${2:-1}
 OLD=${OLD_IMAGE:-kkugi-805-backend:72c0f34d}
-case $SCN in *-par) NEW_DEFAULT=kkugi-807-backend:phase-par ;; *) NEW_DEFAULT=kkugi-807-backend:f66585a8 ;; esac
+case $SCN in
+  *-par) NEW_DEFAULT=kkugi-807-backend:phase-par ;;
+  *-main) NEW_DEFAULT=kkugi-807-backend:main-5e8b4656 ;;
+  *) NEW_DEFAULT=kkugi-807-backend:f66585a8 ;;
+esac
 NEW=${NEW_IMAGE:-$NEW_DEFAULT}
 NAME="$SCN-$REP"; D="$X/out/$NAME"
 export MSYS_NO_PATHCONV=1 COMPOSE_PROJECT_NAME=kk807
@@ -54,8 +59,12 @@ start_slot() { # 자리 이미지
 reload() { dc exec -T nginx nginx -t -q && dc exec -T nginx nginx -s reload; }
 
 # infra/deploy.sh 5단계부터 전환까지와 같은 순서다: B 기동 → B health(5초 간격) → B의 401 확인 → reload(A·B) → A docker stop -t 35 → reload(B만)
+# 803 뒤 deploy.sh는 시작할 때 routing/active.conf가 증설 기본값(첫 줄 '# scale-out default')이 아니면 멈춘다. 같은 확인을 넣는다.
+# 배포는 단계적 합류(10·25·50%)를 쓰지 않는다. 기본 upstream(server backend:8080)이 reload 때 별칭 backend를 두 자리 주소로 푼다
 deploy() { # A B B이미지
   local A=$1 B=$2 IMG=$3
+  dc exec -T nginx cat /etc/nginx/routing/active.conf > "$D/routing-active.conf"
+  grep -qx '# scale-out default' "$D/routing-active.conf" || { echo "증설 라우팅이 활성 상태다. 배포하지 않는다" >&2; exit 1; }
   mark deploy_start "$A->$B $IMG"
   if [ "$B" = blue ]; then export BLUE_IMAGE=$IMG; else export GREEN_IMAGE=$IMG; fi
   dc up -d --no-deps --force-recreate "backend-$B" >/dev/null
@@ -103,7 +112,7 @@ case $SCN in
   ai-down) SLOTS="blue green" ;;
   deploy-A0) BLUE0=$OLD; NEW_PER_MIN=0 ;;
   deploy-A) BLUE0=$OLD ;;
-  deploy-B|deploy-B-par) AI_DELAY=30 ;;
+  deploy-B|deploy-B-par|deploy-B-main) AI_DELAY=30 ;;
   deploy-BL|deploy-BL-par) AI_DELAY=30; OLD_PER_MIN=6 ;;
   deploy-C) ;;
   *) echo "알 수 없는 시나리오 $SCN"; exit 1 ;;
@@ -161,7 +170,7 @@ b=max(c,key=c.get);print(b if c[b]>0 else '')")
     ;;
   deploy-A0) mark event_start; deploy blue green "$OLD"; mark event_end ;;
   deploy-A) mark event_start; deploy blue green "$NEW"; mark event_end ;;
-  deploy-B|deploy-BL|deploy-B-par|deploy-BL-par) BEFORE_STOP=wait_inflight_on; mark event_start; deploy blue green "$NEW"; mark event_end ;;
+  deploy-B|deploy-BL|deploy-B-par|deploy-BL-par|deploy-B-main) BEFORE_STOP=wait_inflight_on; mark event_start; deploy blue green "$NEW"; mark event_end ;;
   deploy-C)
     mark event_start; deploy blue green "$OLD"
     mark old_only_pending "$(active_jobs)"

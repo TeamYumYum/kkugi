@@ -697,6 +697,140 @@
   "old_slot_upstream": null
  },
  {
+  "name": "deploy-B-main-1",
+  "meal_count": 6180,
+  "meal_5xx": 0,
+  "meal_502": 0,
+  "meal_503": 0,
+  "meal_conn_err": 0,
+  "meal_p99_pre": 93.5,
+  "meal_p99_event": 162.7,
+  "meal_over_2s": 1,
+  "job_post": {
+   "202": 20
+  },
+  "job_get": {
+   "200": 322
+  },
+  "legacy": {
+   "200": 8
+  },
+  "legacy_no_response": 0,
+  "jobs": {
+   "SUCCEEDED": 28
+  },
+  "remaining": 0,
+  "succeeded_without_rec": 0,
+  "rec_multi_job": 0,
+  "rec_without_job_new_only": 0,
+  "rec_without_job_all": 0,
+  "registered_missing": 0,
+  "registered_not_finished": 0,
+  "failure_codes": {},
+  "attempts_sum": 28,
+  "ai_calls": {
+   "new": 29
+  },
+  "ai_outcomes": {
+   "new:ok": 29
+  },
+  "handoff": [
+   {
+    "kind": "finished_same_lease",
+    "ms": 3134
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 4898
+   },
+   {
+    "kind": "finished_same_lease",
+    "ms": 15004
+   },
+   {
+    "kind": "released_then_claimed",
+    "ms": 20765
+   }
+  ],
+  "stop_ms": [
+   "blue stop_ms=21214 exit=143"
+  ],
+  "stop_segments_meal": {
+   "before_stop": {
+    "count": 1200,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 149.0,
+    "max_ms": 893.2
+   },
+   "stopping": {
+    "count": 440,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 106.3,
+    "max_ms": 258.4
+   },
+   "stopped": {
+    "count": 44,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 1,
+    "p99_ms": 2086.3,
+    "max_ms": 2086.3
+   },
+   "after": {
+    "count": 1200,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 81.1,
+    "max_ms": 108.5
+   }
+  },
+  "old_slot_upstream": {
+   "old_addr": "192.168.0.5:8080",
+   "total": 7,
+   "by_phase": {
+    "stopping": {
+     "count": 7,
+     "by_kind": {
+      "meal": 7
+     },
+     "moved": 3,
+     "not_moved": 4,
+     "old_upstream_status": {
+      "200": 3,
+      "201": 1,
+      "502": 2,
+      "504": 1
+     },
+     "final_status": {
+      "200": 5,
+      "201": 2
+     },
+     "old_connect_s_max": 0.001,
+     "old_connect_unset": 3,
+     "old_connect_over_1s": 0,
+     "request_time_s_max": 2.086
+    },
+    "stopped": {
+     "count": 0,
+     "by_kind": {},
+     "moved": 0,
+     "not_moved": 0,
+     "old_upstream_status": {},
+     "final_status": {},
+     "old_connect_s_max": null,
+     "old_connect_unset": 0,
+     "old_connect_over_1s": 0,
+     "request_time_s_max": null
+    }
+   }
+  }
+ },
+ {
   "name": "deploy-B-par-1",
   "meal_count": 6466,
   "meal_5xx": 0,
