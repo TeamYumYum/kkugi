@@ -455,11 +455,12 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum_over_time(up{job=\"backend\"}[$__range]) / ($__range_s / 15) * 100",
+          "expr": "sum_over_time(max(max_over_time(up{job=\"backend\"}[20s]))[$__range:15s]) / ($__range_s / 15) * 100",
           "legendFormat": "__auto",
           "range": true
         }
-      ]
+      ],
+      "description": "15초 간격마다 실행 중인 slot 중 하나라도 수집에 성공했으면 가동으로 센다. 수집 기록이 없는 간격은 중단으로 센다."
     },
     {
       "id": 9,
@@ -584,11 +585,12 @@
             "uid": "prometheus"
           },
           "editorMode": "builder",
-          "expr": "min_over_time(up{job=\"backend\"}[$__interval])",
+          "expr": "min(min_over_time(up{job=\"backend\"}[$__interval]))",
           "legendFormat": "backend",
           "range": true
         }
-      ]
+      ],
+      "description": "실행 중인 slot 중 하나라도 수집에 실패하면 DOWN이다. 경보 kkugi-backend-down의 min(up) 기준과 같다. slot별 상태는 slot별 행에서 본다."
     },
     {
       "id": 12,
@@ -635,13 +637,81 @@
       ]
     },
     {
+      "id": 20,
+      "type": "timeseries",
+      "title": "AI 루틴 추천 대기 작업",
+      "description": "워커가 DB에서 읽은 값이라 slot과 관계없이 같다. 그래서 slot을 나누지 않고 max로 한 번만 그린다. 워커가 꺼진 slot은 0을 낸다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "가장 오래 기다린 시간"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(kkugi_workout_ai_routine_jobs_pending{service=\"kkugi-backend\", env=\"$env\"})",
+          "legendFormat": "대기 작업 수"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(kkugi_workout_ai_routine_jobs_oldest_wait_seconds{service=\"kkugi-backend\", env=\"$env\"})",
+          "legendFormat": "가장 오래 기다린 시간"
+        }
+      ]
+    },
+    {
       "id": 13,
       "type": "row",
       "title": "DB 커넥션",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 48,
         "w": 24,
         "h": 1
       },
@@ -657,7 +727,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 41,
+        "y": 49,
         "w": 12,
         "h": 8
       },
@@ -735,7 +805,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 41,
+        "y": 49,
         "w": 12,
         "h": 8
       },
@@ -778,7 +848,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 49,
+        "y": 57,
         "w": 24,
         "h": 8
       },
@@ -810,6 +880,327 @@
           "query": "{ resource.service.name = \"kkugi-backend\" && name = \"HikariDataSource.getConnection\" && duration > ${slow_acquire_ms}ms } with (most_recent = true)",
           "limit": 20,
           "tableType": "traces"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "type": "row",
+      "title": "slot별",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 65,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "slot별 수집 상태",
+      "description": "멈춘 slot은 수집 대상에서 빠지므로 DOWN이 아니라 선이 끊긴다. DOWN은 실행 중인데 수집에 실패한 경우다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 66,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "red",
+                  "index": 1,
+                  "text": "DOWN"
+                },
+                "1": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "UP"
+                }
+              },
+              "type": "value"
+            },
+            {
+              "options": {
+                "match": "null",
+                "result": {
+                  "color": "#7a7a86",
+                  "index": 2,
+                  "text": "수집 안 됨"
+                }
+              },
+              "type": "special"
+            }
+          ],
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "up{job=\"backend\"}",
+          "legendFormat": "{{slot}}"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "실행 중 slot 수",
+      "description": "수집에 성공한 slot 수다. 평소 1, scale-out 중 2다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 66,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(up{job=\"backend\"} == 1) or vector(0)",
+          "legendFormat": "실행 중 slot"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "slot별 요청량 (req/s)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 74,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (slot) (rate(http_server_requests_seconds_count{service=\"kkugi-backend\", env=\"$env\"}[$__rate_interval]))",
+          "legendFormat": "{{slot}}"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "slot별 응답 시간 p99",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 74,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le, slot) (rate(http_server_requests_seconds_bucket{service=\"kkugi-backend\", env=\"$env\"}[$__rate_interval])))",
+          "legendFormat": "{{slot}}"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "slot별 Hikari 대기 (pending)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 82,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (slot) (hikaricp_connections_pending{service=\"kkugi-backend\", env=\"$env\"})",
+          "legendFormat": "{{slot}}"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "slot별 AI 루틴 추천 작업 처리 (건/분)",
+      "description": "완료는 성공과 실패를 합친 수다. released는 다시 시도하려고 대기로 돌린 작업, lease lost는 실행 중 lease를 잃어 결과를 버린 작업, resumed는 lease가 끝난 작업을 이어받은 수다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 82,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (slot) (rate(kkugi_workout_ai_routine_jobs_completed_total{service=\"kkugi-backend\", env=\"$env\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{slot}} 완료"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (slot) (rate(kkugi_workout_ai_routine_jobs_released_total{service=\"kkugi-backend\", env=\"$env\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{slot}} released"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (slot) (rate(kkugi_workout_ai_routine_jobs_lease_lost_total{service=\"kkugi-backend\", env=\"$env\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{slot}} lease lost"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (slot) (rate(kkugi_workout_ai_routine_jobs_resumed_total{service=\"kkugi-backend\", env=\"$env\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{slot}} resumed"
         }
       ]
     }

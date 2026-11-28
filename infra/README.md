@@ -158,6 +158,9 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
     `HikariDataSource.getConnection`에는 풀 대기와 유휴 커넥션의 생존 확인 왕복이 포함되므로, 대기 p95가 오르면 풀 사용량의 대기(pending) 선을 함께 본다.
     점유 구간은 이 span의 종료부터 트랜잭션 복구 span까지이며, 커넥션 반환(`close`)에는 span이 없다.
     `Commit`·`Set variable 'autocommit'` 등의 트랜잭션 경계 span은 앱의 `opentelemetry-api` 의존성과 Agent의 `opentelemetry-api` 계측을 사용하는 MySQL Connector/J 자체 텔레메트리가 만든다.
+    "DB 커넥션" 행 위의 AI 루틴 추천 대기 작업 패널은 대기 작업 수와 가장 오래 기다린 시간을 그린다. 두 값은 DB에서 읽은 값이라 slot과 관계없이 같으므로 `max`로 한 번만 그린다.
+    맨 아래 "slot별" 행은 blue/green slot을 나눠 그린다(S15P31E101-809). slot별 수집 상태, 실행 중 slot 수, 요청량, p99, Hikari 대기, AI 루틴 추천 작업 처리(완료·released·lease lost·resumed)가 있다.
+    나머지 패널은 slot을 합친 값이다. 서버 상태는 slot 중 하나라도 수집에 실패하면 DOWN이고(경보 `kkugi-backend-down`의 `min(up)`과 같다), 가동률은 slot 중 하나라도 수집에 성공한 시간의 비율이다.
   - `harness AgentOps`는 ai-dev-harness `core/observability`의 키트 0.4.1 수집·차단 진단 대시보드를 바탕으로 한다. AI 에이전트의 사람(`member`)별 시간당 토큰, 수집 상태, hooks 개입과 검증, 추정 비용을 본다.
   - `harness 팀 사용량`(`harness-agentops-normalized.json`)은 키트 0.4.1 대시보드를 그대로 쓴다. 공통 텔레메트리 v2로 두 도구의 토큰과 추정 비용을 사람·일별로 본다.
   - `harness 실행 근거`(`harness-evidence.json`)는 실행 근거 기록을 본다. [실행 근거 Runbook](../docs/operations/runbooks/agentops-evidence.md)이 설명한다.
