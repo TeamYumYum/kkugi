@@ -145,6 +145,7 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
 - 대시보드는 여섯 개다.
   - `꾸기 데이터 서버`는 아래 데이터 서버 관측 항목에서 설명한다.
   - `JVM (Micrometer)`는 grafana.com 커뮤니티 대시보드 4701 revision 10을 그대로 들여온 것이다. JVM 메모리·GC·스레드를 본다. 앱은 metric의 `application` 태그로 고른다.
+    들여온 JSON에서 `instance` 변수 하나만 바꿨다(S15P31E101-809). 원본은 범위 안의 모든 값 중 첫 값을 골라, 배포 뒤 멈춘 slot이 기본값이 됐다. 지금은 `query_result`로 범위 끝 2분 안에 수집된 값만 고른다. 대시보드를 갱신할 때 이 편집을 다시 한다.
   - `꾸기 backend`는 직접 만든 것이다. API별 p95, 전체 p95·p99, 느린 요청, DB 쿼리 p95를 본다.
     API별 p95는 `/api/` 경로만 그린다. 선을 누르면 나오는 링크로 해당 API의 느린 요청을 Tempo에서 검색한다. 기준 시간은 `slow_ms`이며 기본값은 300ms다.
     느린 요청 표는 최신 20건을 표시한다. trace ID를 누르면 추적이 열린다.
@@ -183,10 +184,12 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
   - "수집 범위"·"값을 읽는 기준" 텍스트에 꾸기 행의 범위와 필터 설명을 한 줄씩 더했다.
 - 지표 수집 대상은 Docker 발견으로 정한다. compose 프로젝트 `nyamnyam`에서 실행 중인 `backend`·`backend-blue`·`backend-green` 컨테이너만 수집한다.
   라벨은 `job="backend"`, `instance="<서비스 이름>:8081"`, `slot="<서비스 이름>"`이다. `job`은 기존 경보가 쓰므로 바꾸지 않는다.
-  멈춘 slot은 대상에서 빠지므로 `up=0`이 아니라 그 slot의 선이 끊긴다. 그래서 운영자가 멈춘 경우와 장애로 죽은 경우를 지표만으로는 구분하지 못한다.
+  멈춘 slot은 발견 갱신(기본 1분) 동안 `up=0`으로 남았다가 대상에서 빠져 선이 끊긴다. 그래서 운영자가 멈춘 경우와 장애로 죽은 경우를 지표만으로는 구분하지 못한다.
   `version`은 Micrometer 공통 태그(`APP_VERSION`)로 이미 모든 지표에 붙어 있어 Alloy에서 따로 붙이지 않는다.
-  배포 중에는 `min(up)`이 잠깐 0이 된다. 새 slot은 준비되기 전부터 수집 대상이고, 멈춘 slot은 발견 갱신(기본 1분) 전까지 대상에 남기 때문이다.
+  배포와 scale-out 정지 때는 `min(up)`이 잠깐 0이 된다. 새 slot은 준비되기 전부터 수집 대상이고, 멈춘 slot은 발견 갱신(기본 1분) 전까지 대상에 남기 때문이다.
   그래서 새 slot 기동이 2분을 넘으면 `kkugi-backend-down`이 울릴 수 있다. 경보 식은 slot 장애 경보와 함께 후속 항목에서 다시 정한다.
+  이 수집 방식을 처음 반영하거나 되돌린 직후 5분 동안은 `kkugi-5xx`가 실제 5xx 없이 울릴 수 있다. 이 경보는 "5분 전에 없던 5xx 시계열"을 세는데, `instance`·`slot` 라벨이 바뀌면 기존 5xx 시계열이 모두 새 시계열로 보이기 때문이다.
+  `JVM (Micrometer)`의 `instance` 변수는 배포마다 blue와 green 사이에서 바뀐다. 그래서 이 변수는 시간 범위 끝 2분 안에 수집된 값만 고른다.
 - 관측 서버 Grafana의 기본 테마는 라이트다(`GF_USERS_DEFAULT_THEME`). 프로필에서 다크로 바꿀 수 있고, 값을 바꾸면 `up -d grafana`로 컨테이너를 다시 만들어야 적용된다.
 - Codex 키트 기록은 세션별 누적 최댓값에서 기간 전 기준값을 빼 중복을 제거한다. Loki 보관은 이 저장소의 7일 정책 그대로다. 그래서 보관 밖 기준값이 없으면 기간 귀속은 근사값이다. 비용 합계에는 USD Codex 기록만 더한다. 단가 미등록 모델은 토큰만 센다.
 - 커뮤니티 대시보드를 새로 들여오거나 갱신할 때는 다음을 한다.

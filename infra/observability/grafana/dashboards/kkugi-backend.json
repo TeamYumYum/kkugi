@@ -900,7 +900,7 @@
       "id": 22,
       "type": "timeseries",
       "title": "slot별 수집 상태",
-      "description": "멈춘 slot은 수집 대상에서 빠지므로 DOWN이 아니라 선이 끊긴다. DOWN은 실행 중인데 수집에 실패한 경우다.",
+      "description": "DOWN은 실행 중인 slot의 수집 실패다. 멈춘 slot도 발견 갱신(기본 1분) 동안 DOWN으로 보인 뒤 선이 끊긴다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

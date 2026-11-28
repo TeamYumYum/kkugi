@@ -2,7 +2,7 @@
 // 저장소는 backend에 요청하지 않는다(ADR-0020).
 // 1) 지표: 실행 중인 backend slot 컨테이너마다 관리 포트 /actuator/prometheus를 15초마다 수집 → Prometheus remote write.
 //    job 라벨은 Prometheus가 직접 수집하던 때와 같은 backend다. instance는 <서비스 이름>:8081(예: backend-blue:8081),
-//    slot은 서비스 이름이다(S15P31E101-809). 멈춘 slot은 대상에서 빠지므로 그 slot의 시계열은 끊긴다(up=0이 아니다).
+//    slot은 서비스 이름이다(S15P31E101-809). 멈춘 slot은 발견 갱신(기본 1분) 동안 up=0으로 남았다가 대상에서 빠져 시계열이 끊긴다.
 // 2) 로그: Docker 로그(backend 컨테이너) → JSON 파싱 → Loki. 라벨은 service·env·version·level만 쓰고
 //    trace_id·span_id는 structured metadata로 보낸다(플랜 결정6, 카디널리티 제한).
 // 3) 추적: backend OTel Java Agent(OTLP HTTP) → actuator span 버림 → url.query 제거·url.full의 쿼리 제거 → Tempo.
