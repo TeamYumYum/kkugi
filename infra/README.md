@@ -128,7 +128,7 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
 | 서비스 | 이미지 | 역할 | 호스트 포트 | 보관 |
 |---|---|---|---|---|
 | `prometheus` | `prom/prometheus:v3.15.0` | 지표 저장. 직접 수집하지 않고 Alloy가 보내는 지표를 remote write(`/api/v1/write`)로 받는다 | `127.0.0.1:9090` | 14일 |
-| `alloy` | `grafana/alloy:v1.20.1` | backend 관리 포트 `backend:8081/actuator/prometheus`를 15초마다 수집 → Prometheus, backend Docker 로그(두 자리, `slot` 라벨) → Loki, agent 추적(OTLP) → `url.query` 제거 → Tempo | `127.0.0.1:12345` | 없음 |
+| `alloy` | `grafana/alloy:v1.20.1` | 실행 중인 backend slot 컨테이너마다 관리 포트 `8081/actuator/prometheus`를 15초마다 수집(`slot` 라벨) → Prometheus, backend Docker 로그(두 자리, `slot` 라벨) → Loki, agent 추적(OTLP) → `url.query` 제거 → Tempo | `127.0.0.1:12345` | 없음 |
 | `loki` | `grafana/loki:3.7.8` | 로그. 라벨은 `service`·`env`·`version`·`level`, `trace_id`·`span_id`는 structured metadata. AI 에이전트 텔레메트리만 `service_name`·`session_id` 라벨(ADR-0026) | `127.0.0.1:3100` | 7일 |
 | `tempo` | `grafana/tempo:3.1.0` | 추적(HTTP·JDBC span) | `127.0.0.1:3200` | 7일 |
 | `grafana` | `grafana/grafana:13.2.3` | 데이터 소스·대시보드 파일 프로비저닝, 로그 ↔ 추적 이동 | `127.0.0.1:3000` | 볼륨 |
@@ -145,6 +145,7 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
 - 대시보드는 여섯 개다.
   - `꾸기 데이터 서버`는 아래 데이터 서버 관측 항목에서 설명한다.
   - `JVM (Micrometer)`는 grafana.com 커뮤니티 대시보드 4701 revision 10을 그대로 들여온 것이다. JVM 메모리·GC·스레드를 본다. 앱은 metric의 `application` 태그로 고른다.
+    들여온 JSON에서 `instance` 변수 하나만 바꿨다(S15P31E101-809). 원본은 범위 안의 모든 값 중 첫 값을 골라, 배포 뒤 멈춘 slot이 기본값이 됐다. 지금은 `query_result`로 범위 끝 2분 안에 수집된 값만 고른다. 대시보드를 갱신할 때 이 편집을 다시 한다.
   - `꾸기 backend`는 직접 만든 것이다. API별 p95, 전체 p95·p99, 느린 요청, DB 쿼리 p95를 본다.
     API별 p95는 `/api/` 경로만 그린다. 선을 누르면 나오는 링크로 해당 API의 느린 요청을 Tempo에서 검색한다. 기준 시간은 `slow_ms`이며 기본값은 300ms다.
     느린 요청 표는 최신 20건을 표시한다. trace ID를 누르면 추적이 열린다.
@@ -158,6 +159,9 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
     `HikariDataSource.getConnection`에는 풀 대기와 유휴 커넥션의 생존 확인 왕복이 포함되므로, 대기 p95가 오르면 풀 사용량의 대기(pending) 선을 함께 본다.
     점유 구간은 이 span의 종료부터 트랜잭션 복구 span까지이며, 커넥션 반환(`close`)에는 span이 없다.
     `Commit`·`Set variable 'autocommit'` 등의 트랜잭션 경계 span은 앱의 `opentelemetry-api` 의존성과 Agent의 `opentelemetry-api` 계측을 사용하는 MySQL Connector/J 자체 텔레메트리가 만든다.
+    "DB 커넥션" 행 위의 AI 루틴 추천 대기 작업 패널은 대기 작업 수와 가장 오래 기다린 시간을 그린다. 두 값은 DB에서 읽은 값이라 slot과 관계없이 같으므로 `max`로 한 번만 그린다.
+    맨 아래 "slot별" 행은 blue/green slot을 나눠 그린다(S15P31E101-809). slot별 수집 상태, 실행 중 slot 수, 요청량, p99, Hikari 대기, AI 루틴 추천 작업 처리(완료·released·lease lost·resumed)가 있다.
+    나머지 패널은 slot을 합친 값이다. 서버 상태는 slot 중 하나라도 수집에 실패하면 DOWN이고(경보 `kkugi-backend-down`의 `min(up)`과 같다), 가동률은 slot 중 하나라도 수집에 성공한 시간의 비율이다.
   - `harness AgentOps`는 ai-dev-harness `core/observability`의 키트 0.4.1 수집·차단 진단 대시보드를 바탕으로 한다. AI 에이전트의 사람(`member`)별 시간당 토큰, 수집 상태, hooks 개입과 검증, 추정 비용을 본다.
   - `harness 팀 사용량`(`harness-agentops-normalized.json`)은 키트 0.4.1 대시보드를 그대로 쓴다. 공통 텔레메트리 v2로 두 도구의 토큰과 추정 비용을 사람·일별로 본다.
   - `harness 실행 근거`(`harness-evidence.json`)는 실행 근거 기록을 본다. [실행 근거 Runbook](../docs/operations/runbooks/agentops-evidence.md)이 설명한다.
@@ -178,6 +182,14 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
     Grafana는 접힌 행 바로 뒤의 패널을 그 행에 넣으므로 이 행이 없으면 키트 묶음이 접힌 키트 기록 행 안으로 사라진다.
   - 키트의 "Claude Code 내장 텔레메트리" 행에 Codex와 같은 형태의 "Claude Code 토큰(사람, 모델별)" 표(135)를 더했다.
   - "수집 범위"·"값을 읽는 기준" 텍스트에 꾸기 행의 범위와 필터 설명을 한 줄씩 더했다.
+- 지표 수집 대상은 Docker 발견으로 정한다. compose 프로젝트 `nyamnyam`에서 실행 중인 `backend`·`backend-blue`·`backend-green` 컨테이너만 수집한다.
+  라벨은 `job="backend"`, `instance="<서비스 이름>:8081"`, `slot="<서비스 이름>"`이다. `job`은 기존 경보가 쓰므로 바꾸지 않는다.
+  멈춘 slot은 발견 갱신(기본 1분) 동안 `up=0`으로 남았다가 대상에서 빠져 선이 끊긴다. 그래서 운영자가 멈춘 경우와 장애로 죽은 경우를 지표만으로는 구분하지 못한다.
+  `version`은 Micrometer 공통 태그(`APP_VERSION`)로 이미 모든 지표에 붙어 있어 Alloy에서 따로 붙이지 않는다.
+  배포와 scale-out 정지 때는 `min(up)`이 잠깐 0이 된다. 새 slot은 준비되기 전부터 수집 대상이고, 멈춘 slot은 발견 갱신(기본 1분) 전까지 대상에 남기 때문이다.
+  그래서 새 slot 기동이 2분을 넘으면 `kkugi-backend-down`이 울릴 수 있다. 경보 식은 slot 장애 경보와 함께 후속 항목에서 다시 정한다.
+  이 수집 방식을 처음 반영하거나 되돌린 직후 5분 동안은 `kkugi-5xx`가 실제 5xx 없이 울릴 수 있다. 이 경보는 "5분 전에 없던 5xx 시계열"을 세는데, `instance`·`slot` 라벨이 바뀌면 기존 5xx 시계열이 모두 새 시계열로 보이기 때문이다.
+  `JVM (Micrometer)`의 `instance` 변수는 배포마다 blue와 green 사이에서 바뀐다. 그래서 이 변수는 시간 범위 끝 2분 안에 수집된 값만 고른다.
 - 관측 서버 Grafana의 기본 테마는 라이트다(`GF_USERS_DEFAULT_THEME`). 프로필에서 다크로 바꿀 수 있고, 값을 바꾸면 `up -d grafana`로 컨테이너를 다시 만들어야 적용된다.
 - Codex 키트 기록은 세션별 누적 최댓값에서 기간 전 기준값을 빼 중복을 제거한다. Loki 보관은 이 저장소의 7일 정책 그대로다. 그래서 보관 밖 기준값이 없으면 기간 귀속은 근사값이다. 비용 합계에는 USD Codex 기록만 더한다. 단가 미등록 모델은 토큰만 센다.
 - 커뮤니티 대시보드를 새로 들여오거나 갱신할 때는 다음을 한다.
