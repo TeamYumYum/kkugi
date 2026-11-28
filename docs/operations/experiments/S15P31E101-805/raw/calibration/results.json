@@ -1,0 +1,56 @@
+[
+ {
+  "config": "h1",
+  "rate": 60,
+  "achieved": 60.0,
+  "dropped": 0,
+  "fail_pct": 0,
+  "p50": 30,
+  "p95": 70,
+  "p99": 101,
+  "meal_p99": 106,
+  "cpu_cores": [
+   0.4
+  ],
+  "mysql_cores": 0.21,
+  "acquire_ms": 0.0,
+  "conn_hold_ms": 14.6,
+  "pending_max": 0
+ },
+ {
+  "config": "h1",
+  "rate": 100,
+  "achieved": 100.0,
+  "dropped": 0,
+  "fail_pct": 0,
+  "p50": 30,
+  "p95": 70,
+  "p99": 99,
+  "meal_p99": 106,
+  "cpu_cores": [
+   0.56
+  ],
+  "mysql_cores": 0.34,
+  "acquire_ms": 0.0,
+  "conn_hold_ms": 14.6,
+  "pending_max": 0
+ },
+ {
+  "config": "h1",
+  "rate": 140,
+  "achieved": 140.0,
+  "dropped": 0,
+  "fail_pct": 0,
+  "p50": 30,
+  "p95": 68,
+  "p99": 74,
+  "meal_p99": 90,
+  "cpu_cores": [
+   0.64
+  ],
+  "mysql_cores": 0.45,
+  "acquire_ms": 0.0,
+  "conn_hold_ms": 14.4,
+  "pending_max": 0
+ }
+]

@@ -1,0 +1,2 @@
+time="2026-11-25T16:56:44Z" level=info msg="SETUP_END 1795625804844" source=console
+time="2026-11-25T17:02:39Z" level=warning msg="Insufficient VUs, reached 1500 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=r400

@@ -1,0 +1,4 @@
+# 백엔드 로그는 크고 다시 만들 수 있어 커밋하지 않는다. 표본은 metrics.txt.gz로 남긴다
+raw/**/*.log
+raw/**/metrics.txt
+smoke/

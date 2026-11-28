@@ -21,7 +21,7 @@ ADR은 "왜 이 기술을 골랐나"를 결정 1건당 1개로 보존한다. 여
 | 워치 ↔ 폰 Data Layer 동기화 | 경로·형식, 루틴 내려받기·세션 올리기, 세션 소유권, 재연결 | Workout 관리자. 코드 경로 `:core/datalayer`는 Android 공통 담당 | 작성하지 않는다. 워치 앱 폐기(2026-11-02, [ADR-0031](../adr/0031-drop-watch-app-for-widget.md)). 모듈 제거는 S15P31E101-350에서 진행 |
 | [음식 목록 데이터 정제 과정](./food-catalog-cleaning.md) | 식약처·국가표준 원본의 처리 순서, 넣을 행·영양 검산·이름·중복·1인분 규칙과 그 이유, 사람이 확인한 범위 | Meal 관리자 | 현행. S15P31E101-544 기준 |
 | [인증](./auth.md) | 토큰 종류·수명·저장 위치·전달 방식, 401·403 응답, 공개 경로, 로그인·재발급·로그아웃 흐름, 환경 변수 | 백엔드 공통·Member 관리자 | 현행. [ADR-0019](../adr/0019-jwt-resource-server-auth.md) 채택(2026-10-22) |
-| [꾸기의 Redis Pub/Sub·Streams 적용 검토](./redis-adoption-review.md) | 기능별 적용 조건, 기존 이벤트 복구 장치 활용, 사진 인식 우선 검토 | 백엔드 | 검토 |
+| [꾸기의 Redis 적용 검토](./redis-adoption-review.md) | 피크 증설 전제의 Redis 적용 판정, 실행권과 토큰 회전, Streams·Pub/Sub 후보, 증설 측정 | 백엔드 | 검토 |
 
 ## 규칙
 

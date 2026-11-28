@@ -1,0 +1,290 @@
+[
+ {
+  "config": "h1",
+  "rate": 40,
+  "achieved": 40.0,
+  "dropped": 0,
+  "fail_pct": 0,
+  "p50": 30,
+  "p95": 73,
+  "p99": 102,
+  "meal_p99": 132,
+  "cpu_cores": [
+   0.26
+  ],
+  "mysql_cores": 0.13,
+  "acquire_ms": 0.0,
+  "conn_hold_ms": 15.1,
+  "pending_max": 0
+ },
+ {
+  "config": "h1",
+  "rate": 80,
+  "achieved": 80.0,
+  "dropped": 0,
+  "fail_pct": 0,
+  "p50": 31,
+  "p95": 103,
+  "p99": 180,
+  "meal_p99": 232,
+  "cpu_cores": [
+   0.43
+  ],
+  "mysql_cores": 0.27,
+  "acquire_ms": 0.2,
+  "conn_hold_ms": 16.3,
+  "pending_max": 0
+ },
+ {
+  "config": "h1",
+  "rate": 120,
+  "achieved": 120.0,
+  "dropped": 0,
+  "fail_pct": 0,
+  "p50": 36,
+  "p95": 156,
+  "p99": 254,
+  "meal_p99": 320,
+  "cpu_cores": [
+   0.56
+  ],
+  "mysql_cores": 0.37,
+  "acquire_ms": 2.6,
+  "conn_hold_ms": 17.3,
+  "pending_max": 11
+ },
+ {
+  "config": "h1",
+  "rate": 160,
+  "achieved": 160.0,
+  "dropped": 0,
+  "fail_pct": 0,
+  "p50": 35,
+  "p95": 158,
+  "p99": 278,
+  "meal_p99": 385,
+  "cpu_cores": [
+   0.6
+  ],
+  "mysql_cores": 0.48,
+  "acquire_ms": 3.9,
+  "conn_hold_ms": 15.7,
+  "pending_max": 31
+ },
+ {
+  "config": "h1",
+  "rate": 200,
+  "achieved": 200.0,
+  "dropped": 0,
+  "fail_pct": 0,
+  "p50": 56,
+  "p95": 295,
+  "p99": 496,
+  "meal_p99": 622,
+  "cpu_cores": [
+   0.71
+  ],
+  "mysql_cores": 0.57,
+  "acquire_ms": 28.6,
+  "conn_hold_ms": 16.2,
+  "pending_max": 29
+ },
+ {
+  "config": "h1",
+  "rate": 240,
+  "achieved": 239.3,
+  "dropped": 29,
+  "fail_pct": 0,
+  "p50": 475,
+  "p95": 1685,
+  "p99": 2307,
+  "meal_p99": 2998,
+  "cpu_cores": [
+   0.75
+  ],
+  "mysql_cores": 0.62,
+  "acquire_ms": 246.7,
+  "conn_hold_ms": 17.0,
+  "pending_max": 195
+ },
+ {
+  "config": "h1",
+  "rate": 280,
+  "achieved": 272.0,
+  "dropped": 319,
+  "fail_pct": 0,
+  "p50": 1439,
+  "p95": 2668,
+  "p99": 3254,
+  "meal_p99": 3887,
+  "cpu_cores": [
+   0.75
+  ],
+  "mysql_cores": 0.69,
+  "acquire_ms": 323.5,
+  "conn_hold_ms": 16.0,
+  "pending_max": 195
+ },
+ {
+  "config": "h1",
+  "rate": 320,
+  "achieved": 246.1,
+  "dropped": 2745,
+  "fail_pct": 0,
+  "p50": 5185,
+  "p95": 6667,
+  "p99": 7422,
+  "meal_p99": 7935,
+  "cpu_cores": [
+   0.75
+  ],
+  "mysql_cores": 0.65,
+  "acquire_ms": 345.3,
+  "conn_hold_ms": 16.9,
+  "pending_max": 197
+ },
+ {
+  "config": "h2",
+  "rate": 40,
+  "achieved": 40.0,
+  "dropped": 0,
+  "fail_pct": 0,
+  "p50": 32,
+  "p95": 97,
+  "p99": 193,
+  "meal_p99": 282,
+  "cpu_cores": [
+   0.41
+  ],
+  "mysql_cores": 0.15,
+  "acquire_ms": 0.2,
+  "conn_hold_ms": 17.1,
+  "pending_max": 0
+ },
+ {
+  "config": "h2",
+  "rate": 80,
+  "achieved": 80.0,
+  "dropped": 0,
+  "fail_pct": 0,
+  "p50": 38,
+  "p95": 223,
+  "p99": 498,
+  "meal_p99": 701,
+  "cpu_cores": [
+   0.6
+  ],
+  "mysql_cores": 0.28,
+  "acquire_ms": 2.5,
+  "conn_hold_ms": 24.5,
+  "pending_max": 3
+ },
+ {
+  "config": "h2",
+  "rate": 120,
+  "achieved": 119.3,
+  "dropped": 26,
+  "fail_pct": 0,
+  "p50": 250,
+  "p95": 1668,
+  "p99": 2774,
+  "meal_p99": 3478,
+  "cpu_cores": [
+   0.79
+  ],
+  "mysql_cores": 0.38,
+  "acquire_ms": 135.9,
+  "conn_hold_ms": 54.7,
+  "pending_max": 67
+ },
+ {
+  "config": "h2",
+  "rate": 160,
+  "achieved": 141.9,
+  "dropped": 589,
+  "fail_pct": 0,
+  "p50": 2604,
+  "p95": 8764,
+  "p99": 12569,
+  "meal_p99": 14607,
+  "cpu_cores": [
+   0.78
+  ],
+  "mysql_cores": 0.39,
+  "acquire_ms": 1105.7,
+  "conn_hold_ms": 58.7,
+  "pending_max": 195
+ },
+ {
+  "config": "h2",
+  "rate": 200,
+  "achieved": 133.5,
+  "dropped": 1945,
+  "fail_pct": 0,
+  "p50": 6817,
+  "p95": 12906,
+  "p99": 16376,
+  "meal_p99": 18564,
+  "cpu_cores": [
+   0.79
+  ],
+  "mysql_cores": 0.4,
+  "acquire_ms": 1186.1,
+  "conn_hold_ms": 58.6,
+  "pending_max": 195
+ },
+ {
+  "config": "h2",
+  "rate": 240,
+  "achieved": 148.4,
+  "dropped": 3079,
+  "fail_pct": 0,
+  "p50": 7720,
+  "p95": 12686,
+  "p99": 15816,
+  "meal_p99": 18779,
+  "cpu_cores": [
+   0.79
+  ],
+  "mysql_cores": 0.46,
+  "acquire_ms": 995.8,
+  "conn_hold_ms": 49.6,
+  "pending_max": 195
+ },
+ {
+  "config": "h2",
+  "rate": 280,
+  "achieved": 167.3,
+  "dropped": 3924,
+  "fail_pct": 0,
+  "p50": 7198,
+  "p95": 11754,
+  "p99": 14566,
+  "meal_p99": 16586,
+  "cpu_cores": [
+   0.79
+  ],
+  "mysql_cores": 0.55,
+  "acquire_ms": 891.7,
+  "conn_hold_ms": 44.2,
+  "pending_max": 196
+ },
+ {
+  "config": "h2",
+  "rate": 320,
+  "achieved": 180.6,
+  "dropped": 5141,
+  "fail_pct": 0,
+  "p50": 7256,
+  "p95": 11871,
+  "p99": 14890,
+  "meal_p99": 17094,
+  "cpu_cores": [
+   0.79
+  ],
+  "mysql_cores": 0.55,
+  "acquire_ms": 874.8,
+  "conn_hold_ms": 43.6,
+  "pending_max": 196
+ }
+]
