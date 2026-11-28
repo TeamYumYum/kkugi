@@ -171,8 +171,11 @@ def released_logs(d):
 
 
 def base_scenario(scenario):
-    """-par 회차는 같은 시나리오를 새 이미지로 돌린 것이다."""
-    return scenario[: -len("-par")] if scenario.endswith("-par") else scenario
+    """-par, -main 회차는 같은 시나리오를 새 이미지로 돌린 것이다."""
+    for suffix in ("-par", "-main"):
+        if scenario.endswith(suffix):
+            return scenario[: -len(suffix)]
+    return scenario
 
 
 def meal_stats(rows):
