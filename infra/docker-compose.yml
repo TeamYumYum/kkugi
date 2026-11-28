@@ -60,7 +60,7 @@ services:
       - "127.0.0.1:${MLFLOW_HOST_PORT:-5000}:5000"
 
   # backend는 블루그린 두 자리다(S15P31E101-508). 평소에는 한 자리만 켜고, 배포 때 꺼진 자리를 새 버전으로 띄워 전환한다(infra/deploy.sh).
-  # 두 자리 모두 별칭 backend를 가진다. 켜진 자리만 DNS에 잡히므로 nginx·Alloy는 backend로 찾는다.
+  # 두 자리 모두 별칭 backend를 가진다. 켜진 자리만 DNS에 잡히므로 nginx는 backend로 찾는다. Alloy는 지표를 slot 컨테이너마다 따로 수집한다(S15P31E101-809).
   # green은 profile에 묶여 평소 `up`에는 뜨지 않는다. 로컬은 blue 하나만 뜬다. 서버에서 손으로 `up -d`를 하지 않는다(두 자리가 함께 켜진다).
   backend-blue: &backend
     build: ../backend

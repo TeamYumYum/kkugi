@@ -128,7 +128,7 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
 | 서비스 | 이미지 | 역할 | 호스트 포트 | 보관 |
 |---|---|---|---|---|
 | `prometheus` | `prom/prometheus:v3.15.0` | 지표 저장. 직접 수집하지 않고 Alloy가 보내는 지표를 remote write(`/api/v1/write`)로 받는다 | `127.0.0.1:9090` | 14일 |
-| `alloy` | `grafana/alloy:v1.20.1` | backend 관리 포트 `backend:8081/actuator/prometheus`를 15초마다 수집 → Prometheus, backend Docker 로그(두 자리, `slot` 라벨) → Loki, agent 추적(OTLP) → `url.query` 제거 → Tempo | `127.0.0.1:12345` | 없음 |
+| `alloy` | `grafana/alloy:v1.20.1` | 실행 중인 backend slot 컨테이너마다 관리 포트 `8081/actuator/prometheus`를 15초마다 수집(`slot` 라벨) → Prometheus, backend Docker 로그(두 자리, `slot` 라벨) → Loki, agent 추적(OTLP) → `url.query` 제거 → Tempo | `127.0.0.1:12345` | 없음 |
 | `loki` | `grafana/loki:3.7.8` | 로그. 라벨은 `service`·`env`·`version`·`level`, `trace_id`·`span_id`는 structured metadata. AI 에이전트 텔레메트리만 `service_name`·`session_id` 라벨(ADR-0026) | `127.0.0.1:3100` | 7일 |
 | `tempo` | `grafana/tempo:3.1.0` | 추적(HTTP·JDBC span) | `127.0.0.1:3200` | 7일 |
 | `grafana` | `grafana/grafana:13.2.3` | 데이터 소스·대시보드 파일 프로비저닝, 로그 ↔ 추적 이동 | `127.0.0.1:3000` | 볼륨 |
@@ -178,6 +178,12 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.observability
     Grafana는 접힌 행 바로 뒤의 패널을 그 행에 넣으므로 이 행이 없으면 키트 묶음이 접힌 키트 기록 행 안으로 사라진다.
   - 키트의 "Claude Code 내장 텔레메트리" 행에 Codex와 같은 형태의 "Claude Code 토큰(사람, 모델별)" 표(135)를 더했다.
   - "수집 범위"·"값을 읽는 기준" 텍스트에 꾸기 행의 범위와 필터 설명을 한 줄씩 더했다.
+- 지표 수집 대상은 Docker 발견으로 정한다. compose 프로젝트 `nyamnyam`에서 실행 중인 `backend`·`backend-blue`·`backend-green` 컨테이너만 수집한다.
+  라벨은 `job="backend"`, `instance="<서비스 이름>:8081"`, `slot="<서비스 이름>"`이다. `job`은 기존 경보가 쓰므로 바꾸지 않는다.
+  멈춘 slot은 대상에서 빠지므로 `up=0`이 아니라 그 slot의 선이 끊긴다. 그래서 운영자가 멈춘 경우와 장애로 죽은 경우를 지표만으로는 구분하지 못한다.
+  `version`은 Micrometer 공통 태그(`APP_VERSION`)로 이미 모든 지표에 붙어 있어 Alloy에서 따로 붙이지 않는다.
+  배포 중에는 `min(up)`이 잠깐 0이 된다. 새 slot은 준비되기 전부터 수집 대상이고, 멈춘 slot은 발견 갱신(기본 1분) 전까지 대상에 남기 때문이다.
+  그래서 새 slot 기동이 2분을 넘으면 `kkugi-backend-down`이 울릴 수 있다. 경보 식은 slot 장애 경보와 함께 후속 항목에서 다시 정한다.
 - 관측 서버 Grafana의 기본 테마는 라이트다(`GF_USERS_DEFAULT_THEME`). 프로필에서 다크로 바꿀 수 있고, 값을 바꾸면 `up -d grafana`로 컨테이너를 다시 만들어야 적용된다.
 - Codex 키트 기록은 세션별 누적 최댓값에서 기간 전 기준값을 빼 중복을 제거한다. Loki 보관은 이 저장소의 7일 정책 그대로다. 그래서 보관 밖 기준값이 없으면 기간 귀속은 근사값이다. 비용 합계에는 USD Codex 기록만 더한다. 단가 미등록 모델은 토큰만 센다.
 - 커뮤니티 대시보드를 새로 들여오거나 갱신할 때는 다음을 한다.
