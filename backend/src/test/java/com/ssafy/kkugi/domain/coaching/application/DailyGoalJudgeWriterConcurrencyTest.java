@@ -27,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -38,6 +39,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class DailyGoalJudgeWriterConcurrencyTest {
 
     private static final long MEMBER = 950_001L;
+    private static final String HANDLER = "growth.streak-on-daily-goal-judged";
     private static final List<DailyGoalJudged> COMMITTED = new CopyOnWriteArrayList<>();
 
     @TestConfiguration
@@ -59,11 +61,13 @@ class DailyGoalJudgeWriterConcurrencyTest {
     @Autowired private DailyGoalRepository goalRepository;
     @Autowired private DailyJudgmentRepository dailyJudgmentRepository;
     @Autowired private TransactionTemplate transactionTemplate;
+    @Autowired private JdbcTemplate jdbc;
 
     private LocalDate day;
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("delete from event_publication where handler_id = ?", HANDLER);
         dailyJudgmentRepository
                 .findAllByMemberIdOrderByGoalDateAsc(MEMBER)
                 .forEach(dailyJudgmentRepository::delete);
@@ -74,6 +78,8 @@ class DailyGoalJudgeWriterConcurrencyTest {
     @Test
     void overlappingJudgmentsJudgeOnce() throws Exception {
         day = LocalDate.of(2026, 10, 21);
+        // 다른 테스트가 남긴 같은 핸들러의 기록을 먼저 지워 이 판정의 기록만 센다
+        jdbc.update("delete from event_publication where handler_id = ?", HANDLER);
         CoachingPlan plan =
                 planRepository.saveAndFlush(
                         CoachingPlan.byFormula(
@@ -115,6 +121,14 @@ class DailyGoalJudgeWriterConcurrencyTest {
         assertThat(after.getIntakeKcal()).isEqualTo(onTarget);
         assertThat(COMMITTED.stream().filter(event -> event.memberId() == MEMBER).toList())
                 .containsExactly(new DailyGoalJudged(MEMBER, day, true));
+        // 발행 기록도 한 줄이고, 전달이 끝나 처리됨이다(S15P31E101-814)
+        assertThat(
+                        jdbc.queryForList(
+                                "select processed_at from event_publication where handler_id = ?",
+                                LocalDateTime.class,
+                                HANDLER))
+                .singleElement()
+                .isNotNull();
         assertThat(dailyJudgmentRepository.findAllByMemberIdOrderByGoalDateAsc(MEMBER))
                 .singleElement()
                 .satisfies(judgment -> assertThat(judgment.isAchieved()).isTrue());

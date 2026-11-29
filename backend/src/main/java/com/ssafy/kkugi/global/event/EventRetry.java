@@ -13,8 +13,8 @@ import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
 /**
- * 커밋 뒤 이벤트 핸들러의 일시 오류를 다시 시도한다(S15P31E101-156 설계 결정 6~8). 회복 경로가 없는 핸들러만 쓴다. 다시 해도 결과가 같도록 핸들러가
- * 멱등이라는 전제(ADR-0008)에 기댄다.
+ * 커밋 뒤 이벤트 핸들러의 일시 오류를 다시 시도한다(S15P31E101-156 설계 결정 6~8). 회복 경로가 없는 핸들러와, 교착 한 번에 발행 기록의 시도를 쓰지
+ * 않으려는 내구 핸들러가 쓴다. 다시 해도 결과가 같도록 핸들러가 멱등이라는 전제(ADR-0008)에 기댄다.
  *
  * <p>비관적 잠금 실패({@link PessimisticLockingFailureException})만 다시 시도 대상으로 본다. 실제로는 아래 5초 제한 때문에 교착만 다시
  * 시도된다. Growth는 이 예외를 호출자에게 넘기도록 설계되어 있다. 낙관적 충돌은 Growth 안에서 이미 다시 시도하므로 여기서 또 하지 않는다. 3회까지,
@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
  * 교착처럼 빨리 실패한 경우만 다시 시도하게 된다.
  *
  * <p>다시 시도하기 직전에 경고 로그를 남기고, 모두 실패하면 {@value #EXHAUSTED_METRIC} 지표를 올린다. 지표 태그는 핸들러 이름뿐이다. 회원 ID 같은
- * 업무 맥락은 핸들러의 오류 로그가 남긴다. 마지막 예외는 그대로 핸들러에 다시 던진다.
+ * 업무 맥락은 핸들러의 오류 로그가 남긴다. 예외를 잡지 않는 내구 핸들러에서는 발행 기록의 본문에 있다. 마지막 예외는 그대로 핸들러에 다시 던진다.
  */
 @Slf4j
 @Component
