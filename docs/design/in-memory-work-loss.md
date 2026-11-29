@@ -5,7 +5,7 @@ backend에서 메모리 queue로만 넘기는 작업은 12개이고, 그중 Grow
 요청에 묶인 비동기 처리 1개(영양 상담 SSE)는 따로 분류했고, 사라져도 된다.
 
 이 문서는 2026-11-29 기준 `main`(ef4f03b1)의 코드를 읽고 판정한다(S15P31E101-813). 코드가 바뀌면 이 문서를 고치거나 지운다.
-옮김 판정 가운데 5번(하루 목표 판정)은 S15P31E101-814에서 내구 이벤트로 옮겼다. 표는 옮기기 전의 상태를 적는다.
+옮김 판정 가운데 5번(하루 목표 판정)은 S15P31E101-814에서, 6번(주간 운동 판정)은 S15P31E101-815에서 내구 이벤트로 옮겼다. 표와 개수는 옮기기 전의 상태를 적는다.
 
 ## 1. 범위와 용어
 
@@ -48,7 +48,7 @@ backend에서 메모리 queue로만 넘기는 작업은 12개이고, 그중 Grow
 | 3 | `MemberOnboardedHandler.on(MemberOnboarded)`, `eventExecutor` | Growth 성장 기록을 만들어 꾸기를 시작한다 | 300, 호출자 실행 | 성장 기록(`growth_record`)이 없다. 판정 이력만 쌓이고 스트릭과 마일스톤이 반영되지 않는다 | 없음. `GrowthService.start`를 부르는 곳은 이 핸들러뿐이다 | 옮김(ADR-0035 내구 이벤트) | 사라지면 그 회원의 성장 화면이 영영 시작되지 않는다. ADR-0035 선택 기준의 "데이터가 영영 어긋난다"에 해당한다 |
 | 4 | `WorkoutSessionCompletedHandler.on(WorkoutSessionCompleted)`, `eventExecutor` | 운동 저장 직후 그 주의 주간 운동 목표를 판정한다 | 300, 호출자 실행 | 즉시 달성 판정이 빠진다 | 주 마감 판정(`WeeklyWorkoutJudgmentScheduler`)이 같은 주를 서버 저장 시각으로 다시 센다 | 허용 | 달성 표시가 주 마감까지 늦어질 뿐 빠지지 않는다. 이벤트는 이미 내구 발행이지만 이 핸들러는 일반 핸들러다 |
 | 5 | `DailyGoalJudgedHandler.on(DailyGoalJudged)`, `eventExecutor` | 하루 목표 판정 결과를 식단 스트릭에 반영한다 | 300, 호출자 실행 | 그날의 스트릭 반영이 빠진다. 스트릭이 끊기고 스트릭 뱃지를 못 받을 수 있다 | 없음. Coaching은 같은 날짜를 다시 발행하지 않는다. 판정 결과는 `daily_goal`에 남아 사람이 로그로 보정할 수 있다 | 옮김(ADR-0035 내구 이벤트). S15P31E101-814에서 옮겼다 | 사라진 날의 스트릭은 다시 반영되지 않는다. 처음에는 자정에 queue가 회원 수만큼 쌓인다고 적었으나, 814의 로컬 측정(1,000명, 식사 기록 없음)에서 queue 길이는 예열 뒤 최대 1이었다. 판정이 한 스레드로 돌아 작업자 2개가 따라가기 때문이다. 그래서 한 번의 종료·장애로 잃는 범위는 처리가 밀리지 않는 한 몇 건이다 |
-| 6 | `WeeklyWorkoutGoalJudgedHandler.on(WeeklyWorkoutGoalJudged)`, `eventExecutor` | 주간 운동 판정 결과를 운동 스트릭에 반영한다 | 300, 호출자 실행 | 그 주의 운동 스트릭 반영이 빠진다 | 없음. Coaching은 같은 주를 다시 발행하지 않는다. 판정 결과는 `weekly_workout_judgment`에 남는다 | 옮김(ADR-0035 내구 이벤트) | 사라진 주의 스트릭은 다시 반영되지 않는다. 주 마감 판정 직후의 queue 길이는 재지 않았다(확인 필요) |
+| 6 | `WeeklyWorkoutGoalJudgedHandler.on(WeeklyWorkoutGoalJudged)`, `eventExecutor` | 주간 운동 판정 결과를 운동 스트릭에 반영한다 | 300, 호출자 실행 | 그 주의 운동 스트릭 반영이 빠진다 | 없음. Coaching은 같은 주를 다시 발행하지 않는다. 판정 결과는 `weekly_workout_judgment`에 남는다 | 옮김(ADR-0035 내구 이벤트). S15P31E101-815에서 옮겼다 | 사라진 주의 스트릭은 다시 반영되지 않는다. 815의 로컬 측정(1,000명의 지난주 하나, 운동 기록 없음)에서 주 마감의 queue 길이는 예열 뒤 최대 1이었다. 판정이 한 스레드로 돌아 작업자 2개가 따라가기 때문이다. |
 | 7 | `EventPublicationDelivery.submit`, `eventExecutor` | 내구 이벤트를 커밋 직후 핸들러에 바로 전달한다(식사·운동 뱃지, 첫 기록 뱃지 알림함) | 300, 호출자 실행. 이벤트 스레드가 아니면 핸들러를 부르지 않는다 | 바로 전달만 빠진다 | 발행 기록이 커밋되어 있어 만든 지 5초 뒤 릴레이가 다시 전달한다 | 이미 안전 | 기록이 저장과 같은 트랜잭션에 남는다(ADR-0035 결정 1·4) |
 | 8 | `EventPublicationDelivery.submitRecovery`, `eventRecoveryExecutor` | 릴레이가 claim한 발행 기록을 다시 전달한다 | 200, 거부하면 슬롯을 돌려준다 | 이번 시도만 빠진다 | claim할 때 다음 시도 시각을 먼저 커밋했으므로 그 시각에 다시 집힌다 | 이미 안전 | 시도 횟수와 다음 시각이 DB에 있다(ADR-0035 S15P31E101-802 절) |
 | 9 | `FcmNotifier.send` → `deliver`, `pushExecutor` | 주간 리포트, 마지막 끼니, 누적·마일스톤 뱃지, 시험 알림을 폰으로 보낸다 | 200, 버린다 | 폰 알림 하나가 오지 않는다 | 없음. 알림함 기록은 발송과 따로 DB에 남으므로 앱 알림함에는 보인다 | 허용 | 알림은 다시 보내지 않는다는 정책(Q-MEMBER-17)이 이미 정해져 있다. queue가 차도 버리는 설계와 같은 판단이다 |
@@ -120,7 +120,7 @@ Growth 쓰기는 회원별 잠금과 유일 제약(`uk_growth_record_member_id`,
 | # | 제안 | 바꿀 곳 | 주의 |
 | --- | --- | --- | --- |
 | A(S15P31E101-814) | `DailyGoalJudged`를 내구 발행으로 바꾸고 Growth 핸들러를 `@DurableEventHandler`로 옮긴다 | `DailyGoalJudgeWriter`(Coaching), `DailyGoalJudgedHandler`(Growth) | 옮겼다. 1,000명 판정의 로컬 중앙값은 12.6초에서 14.3초로 1.14배다. 적체가 생기지 않아 릴레이가 적체를 빼는 속도는 재지 못했다. `EventRetry`는 교착을 빨리 다시 시도하려고 남겼다 |
-| B(S15P31E101-815) | `WeeklyWorkoutGoalJudged`를 같은 방식으로 옮긴다 | `WeeklyWorkoutJudgeWriter`(Coaching), `WeeklyWorkoutGoalJudgedHandler`(Growth) | `WeeklyWorkoutJudgeWriter`는 `REQUIRES_NEW` 트랜잭션이라 `DurableEventPublisher.publish`의 쓰기 트랜잭션 조건을 만족한다. A의 측정 결과를 그대로 쓴다 |
+| B(S15P31E101-815) | `WeeklyWorkoutGoalJudged`를 같은 방식으로 옮긴다 | `WeeklyWorkoutJudgeWriter`(Coaching), `WeeklyWorkoutGoalJudgedHandler`(Growth) | 옮겼다. `WeeklyWorkoutJudgeWriter`는 `REQUIRES_NEW` 트랜잭션이라 `DurableEventPublisher.publish`의 쓰기 트랜잭션 조건을 만족한다. 1,000명 주 마감의 로컬 중앙값은 22.0초에서 23.8초로 1.08배다. 적체가 생기지 않아 릴레이가 적체를 빼는 속도는 재지 못했다. 즉시 판정은 이벤트 스레드에서 돈다. 그래서 queue가 찼거나 종료 중이면 전달이 그 스레드에서 바로 돌고, 처리됨 표시가 남지 않아 릴레이가 한 번 더 전달한다. Growth가 중복을 막는다 |
 | C(S15P31E101-816) | `MemberOnboarded`를 내구 발행으로 바꾸고 Growth 시작 핸들러만 `@DurableEventHandler`로 옮긴다 | `MemberOnboardingService`(Member), `MemberOnboardedHandler`(Growth), `MemberOnboarded` record | 지금은 시작일을 처리 시점 날짜로 정한다. 릴레이가 늦게 전달하면 시작일이 밀리므로 이벤트에 온보딩 날짜를 담는다. Coaching 핸들러 두 개는 일반 핸들러로 둔다 |
 
 세 항목은 각각 하루 안에 끝날 크기다. A와 B는 Coaching과 Growth를, C는 Member와 Growth를 함께 바꾸므로 backend 엄격 판정이다(도메인 이벤트 변경, 트리거 6).

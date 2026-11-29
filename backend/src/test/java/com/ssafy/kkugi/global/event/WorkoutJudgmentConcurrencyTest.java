@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 // 플랜 S15P31E101-156 T2. 목표를 달성하는 운동 저장은 커밋 뒤 판정(Coaching)이 새 트랜잭션으로 커밋하고, 그 커밋 뒤 스트릭 반영(Growth)이 또
 // 새
@@ -55,6 +56,7 @@ class WorkoutJudgmentConcurrencyTest {
     @Autowired private WeeklyWorkoutGoalRepository goals;
     @Autowired private ExerciseRepository exercises;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
 
     private long exerciseId;
     private LocalDateTime endedAt;
@@ -86,6 +88,11 @@ class WorkoutJudgmentConcurrencyTest {
 
     @AfterEach
     void cleanUp() {
+        // 남은 전달이 정리 뒤에 행을 다시 만들지 않게 실행기가 빌 때까지 기다린다
+        EventExecutorIdle.waitFor(eventExecutor);
+        jdbc.update(
+                "delete from event_publication where handler_id = ?",
+                "growth.streak-on-weekly-workout-goal-judged");
         String members = String.join(",", MEMBERS.stream().map(String::valueOf).toList());
         String sessions = "select id from workout_session where member_id in (" + members + ")";
         String records = "select id from workout_record where session_id in (" + sessions + ")";
