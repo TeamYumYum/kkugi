@@ -12,6 +12,7 @@ import com.ssafy.kkugi.domain.member.model.Gender;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
+import com.ssafy.kkugi.global.event.GrowthStartPublications;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 // 플랜 S15P31E101-154 T6. Member의 실제 온보딩 유스케이스가 발행한 이벤트를 Growth가 받아 꾸기를 시작하는지 끝에서 끝까지 확인한다.
@@ -31,12 +33,14 @@ class OnboardingStartsGrowthTest {
     @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @Autowired private MemberOnboardingService memberOnboardingService;
     @Autowired private GrowthRecordRepository growthRecordRepository;
+    @Autowired private JdbcTemplate jdbc;
 
     private Long memberId;
 
     @AfterEach
     void removeGrowthRecord() {
         if (memberId != null) {
+            GrowthStartPublications.deleteAfterIdle(jdbc, eventExecutor, memberId);
             growthRecordRepository
                     .findByMemberId(memberId)
                     .ifPresent(growthRecordRepository::delete);

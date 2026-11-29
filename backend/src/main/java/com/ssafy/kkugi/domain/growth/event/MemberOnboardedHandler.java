@@ -1,47 +1,43 @@
 package com.ssafy.kkugi.domain.growth.event;
 
 import com.ssafy.kkugi.domain.growth.application.GrowthService;
-import com.ssafy.kkugi.domain.growth.application.GrowthToday;
 import com.ssafy.kkugi.domain.member.event.MemberOnboarded;
-import com.ssafy.kkugi.global.config.AsyncEventConfig;
+import com.ssafy.kkugi.global.event.DurableEventHandler;
 import com.ssafy.kkugi.global.event.EventRetry;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * 회원이 온보딩을 마치면 꾸기를 시작한다(REQ-GROWTH-01, ADR-0008). 온보딩이 커밋된 뒤에만 받으므로 롤백된 온보딩에서는 시작하지 않는다.
+ * 회원이 온보딩을 마치면 꾸기를 시작한다(REQ-GROWTH-01, ADR-0008, ADR-0035). 온보딩과 발행 기록이 함께 커밋된 뒤에만 받으므로 롤백된 온보딩에서는
+ * 시작하지 않는다. 서버가 꺼지거나 시작이 실패해도 발행 기록이 남아 다시 전달된다(S15P31E101-816).
  *
- * <p>이벤트 전용 실행기에서 비동기로 처리한다(S15P31E101-156). 요청 스레드에서 돌면 온보딩의 연결을 쥔 채 두 번째 연결을 기다려, 동시 온보딩이 연결 풀을
- * 채우면 실패한다. {@link GrowthService}가 새 트랜잭션으로 저장하며, 같은 이벤트가 두 번 와도 성장 기록은 하나다(모델 문서 규칙 1). 시작일은 이벤트에
- * 시각이 없어 처리하는 시점의 한국 시간 날짜로 정한다. 대기열이 비어 있으면 온보딩한 날과 같고, 자정 직전에 대기열이 밀리면 하루 늦어질 수 있다(알려진 한계, 플랜
- * S15P31E101-156 설계 결정 9).
+ * <p>이벤트 전용 실행기에서 돈다. 실행 스레드와 처리됨 표시는 발행 기록 장치가 맡으므로 {@code @Async}와
+ * {@code @TransactionalEventListener}를 붙이지 않는다. 온보딩은 요청 스레드가 커밋하므로, 대기열이 찼거나 종료 중이면 요청 스레드는 이 핸들러를
+ * 부르지 않고 릴레이가 나중에 전달한다(플랜 S15P31E101-816 D8). 교착처럼 빨리 끝나는 잠금 실패는 {@link EventRetry}로 다시 시도한다(잠금 대기
+ * 시간 초과는 제외). 그래서 교착 한 번에 발행 기록의 시도 횟수를 쓰고 5초를 기다리지 않는다.
  *
- * <p>교착처럼 빨리 끝나는 잠금 실패는 {@link EventRetry}로 다시 시도한다(잠금 대기 시간 초과는 제외). 그래도 실패하면 회원 ID와 함께 오류 로그를 남기고
- * 다시 던지지 않는다. 온보딩은 이미 커밋되어 되돌릴 수 없고, 그 회원의 판정 결과는 성장 기록 없이도 보관된다(규칙 13).
+ * <p>시작일은 이벤트에 담긴 온보딩 날짜다. 처리하는 날짜를 쓰면 늦게 전달된 만큼 시작일이 밀리고, 그 전의 첫 기록이 뱃지 판정에서 빠진다(D1).
+ *
+ * <p><b>예외를 던져야 다시 전달된다.</b> 그래서 예외를 잡지 않는다. 예외를 잡아 로그만 남기면 정상 종료로 보아 처리됨이 되고, 온보딩은 다시 발행되지 않으므로 그
+ * 회원의 성장 기록이 빠진 채 남는다(S15P31E101-792 플랜 D3). 탈퇴한 회원처럼 다시 해도 소용없는 경우는 서비스가 쓰지 않고 정상으로 끝낸다.
+ *
+ * <p>같은 이벤트가 두 번 올 수 있다. 회원별 잠금 안에서 성장 기록이 이미 있으면 바꾸지 않으므로 시작일과 스트릭이 되돌아가지 않고, 보관된 판정으로 받는 마일스톤 뱃지와
+ * 알림도 한 번이다(모델 문서 규칙 1, D6).
+ *
+ * <p><b>{@code id}는 배포 뒤 바꾸지 않는다.</b> 처리되지 않은 발행 기록이 {@code id}로 핸들러를 찾기 때문이다. 이름을 바꿔야 하면 새 {@code
+ * id}의 핸들러를 더하고, 옛 핸들러의 기록이 모두 처리된 뒤에 지운다(792 플랜 D2).
  */
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class MemberOnboardedHandler {
 
     private final GrowthService growthService;
-    private final GrowthToday today;
     private final EventRetry retry;
 
-    @Async(AsyncEventConfig.EVENT_EXECUTOR)
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @DurableEventHandler(id = "growth.start-on-member-onboarded")
     public void on(MemberOnboarded event) {
-        try {
-            retry.run(
-                    "MemberOnboardedHandler",
-                    () -> growthService.start(event.memberId(), today.get()));
-        } catch (RuntimeException e) {
-            log.error(
-                    "온보딩 뒤 성장 시작에 실패했다. 판정 결과는 보관되지만 성장 기록이 없다. memberId={}", event.memberId(), e);
-        }
+        retry.run(
+                "MemberOnboardedHandler",
+                () -> growthService.start(event.memberId(), event.onboardedOn()));
     }
 }

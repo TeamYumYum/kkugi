@@ -14,6 +14,7 @@ import com.ssafy.kkugi.domain.member.model.Gender;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
+import com.ssafy.kkugi.global.event.GrowthStartPublications;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -63,6 +64,7 @@ class CoachingPlanOnboardingTest {
 
     @AfterEach
     void removePlans() {
+        GrowthStartPublications.deleteAfterIdle(jdbcTemplate, eventExecutor, memberId);
         planRepository.findByMemberIdAndEndedOnIsNull(memberId).ifPresent(planRepository::delete);
         // 온보딩이 남기는 시작 체중 기록도 지워 다른 테스트에 섞이지 않게 한다(S15P31E101-230)
         jdbcTemplate.update("delete from weight_record where member_id = ?", memberId);
@@ -93,7 +95,7 @@ class CoachingPlanOnboardingTest {
         Long firstId =
                 planRepository.findByMemberIdAndEndedOnIsNull(memberId).orElseThrow().getId();
 
-        handler.on(new MemberOnboarded(memberId));
+        handler.on(new MemberOnboarded(memberId, LocalDate.of(2026, 10, 20)));
         EventExecutorIdle.waitFor(eventExecutor);
 
         assertThat(planRepository.findAll())
