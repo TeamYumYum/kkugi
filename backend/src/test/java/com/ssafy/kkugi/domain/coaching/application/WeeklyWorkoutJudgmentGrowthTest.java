@@ -55,6 +55,11 @@ class WeeklyWorkoutJudgmentGrowthTest {
 
     @AfterEach
     void cleanUp() {
+        // 남은 전달이 정리 뒤에 행을 다시 만들지 않게 실행기가 빌 때까지 기다린다
+        EventExecutorIdle.waitFor(eventExecutor);
+        jdbc.update(
+                "delete from event_publication where handler_id = ?",
+                "growth.streak-on-weekly-workout-goal-judged");
         String sessions = "select id from workout_session where member_id = " + MEMBER;
         String records = "select id from workout_record where session_id in (" + sessions + ")";
         jdbc.update(

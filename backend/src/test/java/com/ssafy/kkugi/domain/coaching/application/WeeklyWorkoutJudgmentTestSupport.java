@@ -10,6 +10,7 @@ import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutJudgment;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutJudgmentRepository;
 import com.ssafy.kkugi.domain.workout.application.WeeklyWorkoutActivity;
 import com.ssafy.kkugi.domain.workout.application.WorkoutRecordQueryService;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -26,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.event.TransactionPhase;
@@ -40,6 +42,9 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Import(WeeklyWorkoutJudgmentTestSupport.Events.class)
 abstract class WeeklyWorkoutJudgmentTestSupport {
 
+    /** Growth가 판정 결과를 받는 내구 핸들러의 id(S15P31E101-815) */
+    protected static final String GROWTH_HANDLER = "growth.streak-on-weekly-workout-goal-judged";
+
     protected static final long MEMBER = 990_001L;
     protected static final long OTHER = 990_002L;
 
@@ -51,7 +56,8 @@ abstract class WeeklyWorkoutJudgmentTestSupport {
     @Autowired protected WeeklyWorkoutGoalRepository goals;
     @Autowired protected WeeklyWorkoutJudgmentRepository judgments;
     @Autowired protected Events events;
-    @Autowired private JdbcTemplate jdbc;
+    @Autowired protected JdbcTemplate jdbc;
+    @Autowired protected ThreadPoolTaskExecutor eventExecutor;
 
     @MockitoBean protected CoachingToday today;
     @MockitoBean protected WorkoutRecordQueryService workouts;
@@ -89,12 +95,19 @@ abstract class WeeklyWorkoutJudgmentTestSupport {
 
     @AfterEach
     void cleanUp() {
+        // 남은 전달이 정리 뒤에 행을 다시 만들지 않게 실행기가 빌 때까지 기다린다
+        EventExecutorIdle.waitFor(eventExecutor);
+        deleteGrowthPublications();
         for (long member : new long[] {MEMBER, OTHER}) {
             jdbc.update("delete from weekly_workout_judgment where member_id = ?", member);
             jdbc.update("delete from weekly_workout_goal where member_id = ?", member);
             jdbc.update("delete from growth_weekly_judgment where member_id = ?", member);
             jdbc.update("delete from growth_member_lock where member_id = ?", member);
         }
+    }
+
+    protected void deleteGrowthPublications() {
+        jdbc.update("delete from event_publication where handler_id = ?", GROWTH_HANDLER);
     }
 
     protected List<WeeklyWorkoutGoalJudged> committedFor(long member) {

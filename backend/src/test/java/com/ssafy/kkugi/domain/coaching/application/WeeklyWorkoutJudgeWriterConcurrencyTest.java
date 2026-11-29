@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import com.ssafy.kkugi.domain.coaching.event.WeeklyWorkoutGoalJudged;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutGoal;
 import com.ssafy.kkugi.domain.coaching.model.WeeklyWorkoutGoalCount;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import java.time.LocalDateTime;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -22,6 +23,8 @@ class WeeklyWorkoutJudgeWriterConcurrencyTest extends WeeklyWorkoutJudgmentTestS
 
     @Test
     void judgesOnce() throws Exception {
+        // 다른 테스트가 남긴 같은 핸들러의 기록을 먼저 지워 이 판정의 기록만 센다
+        deleteGrowthPublications();
         goals.save(WeeklyWorkoutGoal.from(MEMBER, W1, WeeklyWorkoutGoalCount.of(1)));
         LocalDateTime monday = W1.atTime(9, 0);
         workoutsIn(MEMBER, W1, monday);
@@ -46,6 +49,15 @@ class WeeklyWorkoutJudgeWriterConcurrencyTest extends WeeklyWorkoutJudgmentTestS
         assertThat(judgmentsOf(MEMBER)).hasSize(1);
         assertThat(committedFor(MEMBER))
                 .containsExactly(new WeeklyWorkoutGoalJudged(MEMBER, W1, true));
+        // 발행 기록도 한 줄이고, 전달이 끝나 처리됨이다(S15P31E101-815 T11, D5)
+        EventExecutorIdle.waitFor(eventExecutor);
+        assertThat(
+                        jdbc.queryForList(
+                                "select processed_at from event_publication where handler_id = ?",
+                                LocalDateTime.class,
+                                GROWTH_HANDLER))
+                .singleElement()
+                .isNotNull();
     }
 
     private static Thread run(Runnable action, AtomicReference<Throwable> error) {
