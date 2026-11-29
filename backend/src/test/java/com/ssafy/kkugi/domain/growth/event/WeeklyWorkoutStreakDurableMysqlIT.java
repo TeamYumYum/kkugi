@@ -66,8 +66,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
 
 /**
- * 플랜 S15P31E101-815 T4~T10, T13. 주간 운동 판정이 발행 기록을 거쳐 운동 스트릭과 마일스톤 뱃지에 닿는 경로를 운영과 같은 MySQL 8.4에서 본다.
- * 스키마와 뱃지 정의는 Flyway가 실제 마이그레이션으로 만든다.
+ * 플랜 S15P31E101-815 T4~T10, T13, T14. 주간 운동 판정이 발행 기록을 거쳐 운동 스트릭과 마일스톤 뱃지에 닿는 경로를 운영과 같은 MySQL
+ * 8.4에서 본다. 스키마와 뱃지 정의는 Flyway가 실제 마이그레이션으로 만든다.
  *
  * <p>테스트 설정은 릴레이의 정기 실행을 끄므로 릴레이를 직접 부른다. 다시 전달할 시각은 기록의 {@code next_attempt_at}을 과거로 옮겨 앞당긴다.
  *
@@ -123,13 +123,19 @@ class WeeklyWorkoutStreakDurableMysqlIT {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ApplicationContext context;
     @MockitoBean private WorkoutRecordQueryService workouts;
-    @MockitoBean private BadgeNotifier badgeNotifier;
+    // 실제 구현을 돌려 알림함에 남는 것까지 본다. 발송은 테스트 설정에서 꺼져 있다
+    @MockitoSpyBean private BadgeNotifier badgeNotifier;
     @MockitoSpyBean private GrowthRecorder recorder;
     @MockitoSpyBean private EventRetry retry;
 
     @BeforeEach
     void setUp() {
         clean();
+        // 알림함은 회원 행이 있어야 남는다
+        jdbc.update(
+                "insert into member (id, status, role, created_at, updated_at)"
+                        + " values (?, 'ACTIVE', 'USER', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                MEMBER);
         growthService.start(MEMBER, WEEK.minusWeeks(3));
     }
 
@@ -142,6 +148,7 @@ class WeeklyWorkoutStreakDurableMysqlIT {
         jdbc.update("delete from event_publication where handler_id = ?", HANDLER);
         for (String table :
                 List.of(
+                        "member_notification",
                         "member_badge",
                         "growth_weekly_judgment",
                         "growth_record",
@@ -150,6 +157,7 @@ class WeeklyWorkoutStreakDurableMysqlIT {
                         "weekly_workout_goal")) {
             jdbc.update("delete from " + table + " where member_id = ?", MEMBER);
         }
+        jdbc.update("delete from member where id = ?", MEMBER);
     }
 
     // T4. Writer가 REQUIRES_NEW라 바깥 롤백으로는 되돌릴 수 없으므로 커밋 직전에 안에서 실패하게 한다
@@ -239,14 +247,7 @@ class WeeklyWorkoutStreakDurableMysqlIT {
     // T7. 쓰기까지 마친 뒤 트랜잭션 안에서 실패하게 해, 실패한 시도의 쓰기가 남지 않는 것도 본다
     @Test
     void 반영이_실패하면_다시_전달된다() {
-        doAnswer(
-                        invocation -> {
-                            invocation.callRealMethod();
-                            throw new IllegalStateException("테스트가 일부러 낸 반영 실패");
-                        })
-                .doCallRealMethod()
-                .when(recorder)
-                .applyWeekly(eq(MEMBER), any(), anyBoolean());
+        failFirstReflectionAfterWrite();
 
         judge(WEEK, true);
         EventExecutorIdle.waitFor(eventExecutor);
@@ -271,30 +272,7 @@ class WeeklyWorkoutStreakDurableMysqlIT {
     // 종료 중의 호출자 실행도 같은 경로다(AsyncEventConfig.WarnAndCallerRuns)
     @Test
     void 이벤트_스레드가_전달을_직접_돌려도_한_번만_반영된다() throws Exception {
-        goals.save(WeeklyWorkoutGoal.firstWeek(MEMBER, WEEK));
-        given(workouts.weeklyActivities(MEMBER, WEEK))
-                .willReturn(List.of(new WeeklyWorkoutActivity(1L, JUDGED_AT, JUDGED_AT, 3, 3)));
-        List<Delivery> deliveries = new CopyOnWriteArrayList<>();
-        // 핸들러가 가장 먼저 부르는 곳이다. 여기서는 Growth가 바깥 트랜잭션을 멈추기 전이라 전달이 놓인 자리를 그대로 볼 수 있다
-        doAnswer(
-                        invocation -> {
-                            deliveries.add(Delivery.here());
-                            return invocation.callRealMethod();
-                        })
-                .when(retry)
-                .run(anyString(), any());
-
-        Judging judging =
-                runOnEventThreadWithFullQueue(
-                        () -> judgmentService.judgeAfterWorkout(MEMBER, JUDGED_AT));
-
-        // 판정 호출이 예외 없이 끝났고, 전달은 판정을 커밋한 그 이벤트 스레드의 커밋 뒤 콜백에서 돌았다
-        assertThat(judging.error()).isNull();
-        assertThat(judging.thread().getName())
-                .startsWith(AsyncEventConfig.THREAD_NAME_PREFIX)
-                .doesNotStartWith(AsyncEventConfig.RECOVERY_THREAD_NAME_PREFIX);
-        assertThat(deliveries)
-                .containsExactly(new Delivery(judging.thread(), true, true, true, true));
+        judgeWithDeliveryInCommitCallback();
 
         // U1. Growth 반영은 새 트랜잭션에서 커밋되었다. 처리됨 표시는 끝난 트랜잭션에 참여해 남지 않았다
         assertThat(coachingJudgments()).isEqualTo(1);
@@ -310,6 +288,37 @@ class WeeklyWorkoutStreakDurableMysqlIT {
         assertProcessed(2);
         // 첫 주 달성 뱃지와 알림도 한 번이다
         assertMilestoneOnce(1);
+    }
+
+    // T14. T8의 경로에서 반영이 실패해도 판정을 깨지 않고, 실패한 시도의 쓰기도 남지 않는다
+    @Test
+    void 콜백_안의_전달이_실패해도_판정은_끝나고_다시_전달된다() throws Exception {
+        failFirstReflectionAfterWrite();
+
+        judgeWithDeliveryInCommitCallback();
+
+        verify(recorder, times(1)).applyWeekly(MEMBER, WEEK, true);
+        assertThat(coachingJudgments()).isEqualTo(1);
+        assertThat(growthJudgments()).isZero();
+        assertThat(workoutStreak()).isZero();
+        assertThat(memberBadges()).isEmpty();
+        // 포트는 지급 트랜잭션 안에서 불리고 구현이 커밋 뒤에만 남긴다. 그래서 호출은 있었지만 롤백되어 알림함에는 없다
+        verify(badgeNotifier, times(1)).notifyAwarded(eq(MEMBER), eq(workoutBadge(1)), anyString());
+        assertThat(inboxKeys()).isEmpty();
+        assertThat(publication().processedAt()).isNull();
+        assertThat(publication().attempts()).isEqualTo(1);
+
+        makeDue(WEEK);
+        relay();
+
+        verify(recorder, times(2)).applyWeekly(MEMBER, WEEK, true);
+        assertThat(coachingJudgments()).isEqualTo(1);
+        assertReflectedOnce();
+        assertBadgesAndInbox(1);
+        // 실패한 첫 시도와 성공한 두 번째 시도가 한 번씩 불렀고, 남은 알림은 하나다
+        verify(badgeNotifier, times(2)).notifyAwarded(eq(MEMBER), eq(workoutBadge(1)), anyString());
+        verifyNoMoreInteractions(badgeNotifier);
+        assertProcessed(2);
     }
 
     // T9
@@ -409,6 +418,18 @@ class WeeklyWorkoutStreakDurableMysqlIT {
                         MEMBER, week, achieved ? 1 : 0, 1, week.plusDays(2).atTime(9, 0)));
     }
 
+    /** 첫 반영은 쓰기까지 마친 뒤 트랜잭션 안에서 실패하고, 다음부터는 정상이다(T7, T14) */
+    private void failFirstReflectionAfterWrite() {
+        doAnswer(
+                        invocation -> {
+                            invocation.callRealMethod();
+                            throw new IllegalStateException("테스트가 일부러 낸 반영 실패");
+                        })
+                .doCallRealMethod()
+                .when(recorder)
+                .applyWeekly(eq(MEMBER), any(), anyBoolean());
+    }
+
     /** 커밋 직후 전달과 릴레이의 전달이 모두 반영에 들어선 뒤에야 풀어 준다. 한쪽만 들어오면 장벽이 시간 초과로 깨져 테스트가 실패한다 */
     private void deliverTwiceAtOnce() {
         CyclicBarrier bothInside = new CyclicBarrier(2);
@@ -462,6 +483,34 @@ class WeeklyWorkoutStreakDurableMysqlIT {
             release.countDown();
         }
         EventExecutorIdle.waitFor(eventExecutor);
+    }
+
+    /** 즉시 판정을 이벤트 스레드에서 돌려 전달이 그 스레드의 커밋 뒤 콜백 안에서 돌게 하고, 실제로 그렇게 돌았는지 확인한다(T8, T14) */
+    private void judgeWithDeliveryInCommitCallback() throws Exception {
+        goals.save(WeeklyWorkoutGoal.firstWeek(MEMBER, WEEK));
+        given(workouts.weeklyActivities(MEMBER, WEEK))
+                .willReturn(List.of(new WeeklyWorkoutActivity(1L, JUDGED_AT, JUDGED_AT, 3, 3)));
+        List<Delivery> deliveries = new CopyOnWriteArrayList<>();
+        // 핸들러가 가장 먼저 부르는 곳이다. 여기서는 Growth가 바깥 트랜잭션을 멈추기 전이라 전달이 놓인 자리를 그대로 볼 수 있다
+        doAnswer(
+                        invocation -> {
+                            deliveries.add(Delivery.here());
+                            return invocation.callRealMethod();
+                        })
+                .when(retry)
+                .run(anyString(), any());
+
+        Judging judging =
+                runOnEventThreadWithFullQueue(
+                        () -> judgmentService.judgeAfterWorkout(MEMBER, JUDGED_AT));
+
+        // 판정 호출이 예외 없이 끝났고, 전달은 판정을 커밋한 그 이벤트 스레드의 커밋 뒤 콜백에서 돌았다
+        assertThat(judging.error()).isNull();
+        assertThat(judging.thread().getName())
+                .startsWith(AsyncEventConfig.THREAD_NAME_PREFIX)
+                .doesNotStartWith(AsyncEventConfig.RECOVERY_THREAD_NAME_PREFIX);
+        assertThat(deliveries)
+                .containsExactly(new Delivery(judging.thread(), true, true, true, true));
     }
 
     /** 이벤트 스레드 하나를 작업이 차지하고 나머지를 붙잡아 둔 채 대기열을 끝까지 채운 뒤, 그 이벤트 스레드에서 작업을 돌린다 */
@@ -569,15 +618,29 @@ class WeeklyWorkoutStreakDurableMysqlIT {
 
     /** 받은 뱃지가 이 문턱들뿐이고, 마지막 문턱의 알림만 한 번 나갔다 */
     private void assertMilestoneOnce(int... thresholds) {
-        assertThat(memberBadges())
-                .containsExactlyInAnyOrderElementsOf(
-                        Arrays.stream(thresholds).mapToObj(this::workoutBadge).toList());
+        assertBadgesAndInbox(thresholds);
         verify(badgeNotifier, times(1))
                 .notifyAwarded(
                         eq(MEMBER),
                         eq(workoutBadge(thresholds[thresholds.length - 1])),
                         anyString());
         verifyNoMoreInteractions(badgeNotifier);
+    }
+
+    /** 뱃지와 알림함이 마일스톤마다 하나씩이다 */
+    private void assertBadgesAndInbox(int... thresholds) {
+        List<Long> badges = Arrays.stream(thresholds).mapToObj(this::workoutBadge).toList();
+        assertThat(memberBadges()).containsExactlyInAnyOrderElementsOf(badges);
+        assertThat(inboxKeys())
+                .containsExactlyInAnyOrderElementsOf(
+                        badges.stream().map(FirstRecordBadgeAwarded::notificationKey).toList());
+    }
+
+    private List<String> inboxKeys() {
+        return jdbc.queryForList(
+                "select notification_key from member_notification where member_id = ?",
+                String.class,
+                MEMBER);
     }
 
     private long workoutBadge(int threshold) {
