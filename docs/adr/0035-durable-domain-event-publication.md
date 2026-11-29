@@ -104,7 +104,7 @@ blue/green 배포 중에는 서버 두 대가 약 90초 함께 돌므로, 다시
   - `next_attempt_at`은 한국 시간 값이다. DB 세션 시간대가 한국 시간이 아니면 `NOW(6)` 대신 한국 시각을 직접 넣는다.
 - **후속 작업**:
   - 멈춘 줄이 생겼을 때의 운영 알림은 나중에 정한다. 지금은 오류 로그와 `kkugi.event.publication.exhausted` 지표만 남긴다.
-  - 기존 이벤트(`MemberWithdrawn` 등)에 적용할지는 이벤트마다 위 선택 기준으로 따로 정한다. `DailyGoalJudged`에는 S15P31E101-814에서 적용했다.
+  - 기존 이벤트(`MemberWithdrawn` 등)에 적용할지는 이벤트마다 위 선택 기준으로 따로 정한다. `DailyGoalJudged`에는 S15P31E101-814에서, `WeeklyWorkoutGoalJudged`에는 S15P31E101-815에서 적용했다.
 
 ## S15P31E101-802의 복구 처리량
 

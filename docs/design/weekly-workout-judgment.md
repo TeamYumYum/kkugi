@@ -93,7 +93,7 @@
 - 순서 1의 구현: S15P31E101-258에서 구현했다. 목표 테이블은 `weekly_workout_goal`이고 API는 `GET·PUT /api/v1/weekly-workout-goal/me`다.
 - 순서 2의 삭제: 기존 저장 기반의 삭제 기능·삭제 표식은 배포 이력으로 보존한다. 공개 삭제 기능은 연결하지 않는다. 기존 -101·-117·-125의 삭제 범위는 구현 착수 시 최신 요구사항과 대조해야 한다. 이 문서 작업은 해당 Jira 본문을 수정하지 않는다.
 - 순서 2의 구현: S15P31E101-259에서 구현했다. 저장 이벤트는 `WorkoutSessionCompleted`이고 공개 조회는 `WorkoutRecordQueryService.weeklyActivities`다. 서버 최초 저장 시각은 `workout_session.created_at`을 한국 시간 시계로 채운다.
-- 순서 3의 구현: S15P31E101-259에서 구현했다. 판정 테이블은 `weekly_workout_judgment`이고 이벤트는 `WeeklyWorkoutGoalJudged`다. Growth는 `WeeklyWorkoutGoalJudgedHandler`로 받는다. 즉시 판정은 운동 저장 커밋 뒤와 첫 목표 설정 직후에 돈다. 주 마감 판정은 매일 한국 시간 00:01과 서버 시작 때 돈다. 그때마다 아직 판정하지 않은 최근 4주를 본다. 문의 복구 판정은 후속이다.
+- 순서 3의 구현: S15P31E101-259에서 구현했다. 판정 테이블은 `weekly_workout_judgment`이고 이벤트는 `WeeklyWorkoutGoalJudged`다. Growth는 `WeeklyWorkoutGoalJudgedHandler`로 받는다. 이 전달은 발행 기록이 남는 내구 이벤트라, 서버가 꺼지거나 반영이 실패해도 다시 전달된다(ADR-0035, S15P31E101-815). 즉시 판정은 운동 저장 커밋 뒤와 첫 목표 설정 직후에 돈다. 주 마감 판정은 매일 한국 시간 00:01과 서버 시작 때 돈다. 그때마다 아직 판정하지 않은 최근 4주를 본다. 문의 복구 판정은 후속이다.
 - 순서 4의 확인할 점: ERD의 주간 판정 불변 설명도 현행 구현 기준이다. 정정 계약을 구현하는 단계에서 ERD·마이그레이션을 함께 맞춘다. 식단의 최초 판정 불변 규칙은 유지한다.
 
 공개 API·DB 변경은 해당 계약을 구현하는 선행 작업에서 구체화한다. 공통 파일은 백엔드 공통·Android 공통 담당과, 도메인 간 조회·이벤트는 Workout·Coaching·Growth 관리자와 범위를 맞춘다. 기능 구현 단계의 마이그레이션·공개 서비스·이벤트 처리에는 영역의 엄격 트리거가 적용된다. 그러므로 플랜 승인과 분리 리뷰 절차를 따른다.
