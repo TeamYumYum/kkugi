@@ -38,7 +38,7 @@ MVP 이벤트 목록(초안):
 | `MealCorrected` | Meal | Admin/ML(수정 데이터 적재) |
 | `WorkoutSessionCompleted` | Workout | Coaching(주간 운동 목표 판정, S15P31E101-259), Growth `RecordBadgeAwardHandler`(`growth.badge-award-on-workout-completed`, 운동 첫 기록 뱃지와 누적 볼륨 뱃지 지급, S15P31E101-790). 새로 저장했을 때만 `DurableEventPublisher`로 발행하고 재전송·충돌에는 발행하지 않는다. 초안의 Coaching adjust 호출·칼로리 밸런스와 Growth XP·Streak·PR 뱃지 구독은 아직 없다. 운동 스트릭은 Growth가 `WeeklyWorkoutGoalJudged`로 센다(ADR-0015) |
 | `WeightRecorded` | Coaching | Coaching 내부(추세 재조정) |
-| `DailyGoalJudged` | Coaching | Growth(Streak). 달성하지 못한 날도 발행한다. 초안 이름 `DailyGoalAchieved`에서 바꿨다(S15P31E101-167) |
+| `DailyGoalJudged` | Coaching | Growth `DailyGoalJudgedHandler`(`growth.streak-on-daily-goal-judged`, 식단 Streak). `DurableEventPublisher`로 발행한다(S15P31E101-814). 달성하지 못한 날도 발행한다. 초안 이름 `DailyGoalAchieved`에서 바꿨다(S15P31E101-167) |
 | `WeeklyWorkoutGoalJudged` | Coaching | Growth(운동 Streak). 진행 중인 주는 달성했을 때 바로, 미달성은 주 마감 때 발행한다. 같은 회원·주는 한 번이다(S15P31E101-259) |
 
 ## 근거
