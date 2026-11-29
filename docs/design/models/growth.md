@@ -190,7 +190,7 @@ Member에서 받는 온보딩 완료 사실은 이벤트 `MemberOnboarded`로 �
 
 - 잠금을 잡지 못한 경우(대기 시간 초과·교착)는 재시도로 삼키지 않고 호출자에게 올린다.
 - 커밋 뒤 핸들러(`MemberOnboardedHandler`, `DailyGoalJudgedHandler`, `WeeklyWorkoutGoalJudgedHandler`)가 이 실패를 받는다. 핸들러는 교착처럼 빨리 끝나는 실패만 최대 3회, 전체 5초 안에서 다시 시도한다.
-- 그래도 실패하면, 핸들러는 로그와 지표 `kkugi.event.retry.exhausted`만 남긴다(S15P31E101-156).
+- 그래도 실패하면, `MemberOnboardedHandler`와 `WeeklyWorkoutGoalJudgedHandler`는 로그와 지표 `kkugi.event.retry.exhausted`만 남긴다(S15P31E101-156). `DailyGoalJudgedHandler`는 지표를 남기고 예외를 던져 발행 기록 장치가 다시 전달하게 한다(ADR-0035, S15P31E101-814).
 - 50초 잠금 대기 끝의 실패는 다시 시도하지 않는다.
 
 ## 5. 사본
@@ -273,15 +273,15 @@ Growth 관리자가 2026-10-19·20에 아래를 정했다. Q-GROWTH-05·06과 Q-
 - **Q-GROWTH-10 목표 소유와 정책은 확정**: 최초 루틴 설정 시 1~7회 선택, 이번 주 고정·다음 주 변경 적용, 첫 주 1회 달성이다. 목표·판정은 Coaching이 소유한다. Growth는 결과만 받는다. 값·물리 저장·API는 구현 플랜에서 구체화한다(2026-10-22).
 - **판정 결과 이벤트의 이름과 싣는 값**: 하루 판정과 주간 판정은 다음과 같다.
   - 하루 판정: Coaching이 `DailyGoalJudged(memberId, goalDate, achieved)`를 정의한다. Growth 핸들러 `DailyGoalJudgedHandler`가 이 이벤트를 받아 `applyDailyResult`를 부른다(S15P31E101-167, Growth 관리자 확인 2026-10-22).
-  - 하루 판정 핸들러가 실패하면, 회원 ID·날짜와 함께 오류 로그만 남긴다. Coaching은 같은 날짜를 다시 발행하지 않는다. 그래서 그 날의 반영이 빠지는 것은 알려진 한계다.
+  - 하루 판정은 내구 이벤트로 받는다(ADR-0035, S15P31E101-814). 핸들러가 실패하거나 서버가 꺼지면 발행 기록이 다시 전달한다. 다섯 번 모두 실패하면 기록이 멈추고, 사람이 ADR-0035의 SQL로 되살린다.
   - 주간 판정: Coaching이 `WeeklyWorkoutGoalJudged(memberId, weekStartDate, achieved)`를 정의한다. `WeeklyWorkoutGoalJudgedHandler`가 이 이벤트를 받아 `applyWeeklyResult`를 부른다(S15P31E101-259).
-  - 주간 판정 핸들러가 실패하면, 회원 ID·주와 함께 오류 로그만 남긴다. Coaching은 같은 주를 다시 발행하지 않는다. 그래서 그 주의 반영이 빠지는 것도 같은 한계다. 판정 결과는 Coaching `weekly_workout_judgment`에 남으므로, 로그로 보정할 수 있다.
+  - 주간 판정 핸들러가 실패하면, 회원 ID·주와 함께 오류 로그만 남긴다. Coaching은 같은 주를 다시 발행하지 않는다. 그래서 그 주의 반영이 빠지는 것은 알려진 한계다. 판정 결과는 Coaching `weekly_workout_judgment`에 남으므로, 로그로 보정할 수 있다.
   - 문의 복구용 `recoverWeeklyResult`를 부르는 운영 경로는 아직 없다.
 - **운동 업로드 한 번이 쥐는 커넥션 수와 반영 누락(알려진 한계)**: 커넥션 수와 실패 단계별 결과는 다음과 같다.
   - 목표를 채우는 운동 업로드 한 번은 커밋 뒤 핸들러가 이어지면서 DB 커넥션을 최대 세 개 동시에 쥔다. Workout 저장 트랜잭션이 커넥션을 돌려주기 전에 Coaching 판정이 새 트랜잭션을 연다. 그 커밋 뒤 Growth 반영이 또 하나를 연다(S15P31E101-259).
   - 비동기 실행 작업(S15P31E101-156)이 들어간 뒤로 두 핸들러는 이벤트 전용 실행기에서 비동기로 돈다. 그래서 업로드 요청은 커넥션을 하나만 쥔다. 예전 동기 구조에서는 동시 업로드 5건부터 Growth 반영이 빠졌다(S15P31E101-156 측정).
   - 핸들러가 실패하면, 실패한 단계에 따라 결과가 다르다. Coaching 판정 단계에서 실패하면 판정 행이 없다. 그래서 Coaching의 매일 마감이 그 주를 다시 세어 보충한다.
-  - Coaching 판정은 저장되었는데 Growth 반영 단계에서 실패하면, 그 주는 Growth에 다시 오지 않는다. 마감은 이미 판정된 주를 건너뛰기 때문이다. 이 경우 오류 로그의 회원·주와 Coaching `weekly_workout_judgment` 행으로 보정한다. 하루 판정(`DailyGoalJudgedHandler`)과 같은 종류의 한계다.
+  - Coaching 판정은 저장되었는데 Growth 반영 단계에서 실패하면, 그 주는 Growth에 다시 오지 않는다. 마감은 이미 판정된 주를 건너뛰기 때문이다. 이 경우 오류 로그의 회원·주와 Coaching `weekly_workout_judgment` 행으로 보정한다. 하루 판정은 S15P31E101-814에서 이 한계를 없앴다.
   - S15P31E101-156의 재시도는 교착 같은 일시 실패만 다시 시도한다. 그 밖의 실패는 이 한계로 남는다.
 
 ## 8. 첫 기록·마일스톤·PR 뱃지 모델
