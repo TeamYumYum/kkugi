@@ -78,6 +78,7 @@ blue/green 배포 중에는 서버 두 대가 약 90초 함께 돌므로, 다시
   - 다섯 번째 시도가 실패하면 멈춘다. 다섯 번째 시도 도중 서버가 꺼져 결과를 모르는 줄도, 30분 뒤 다시 집힐 때 전달하지 않고 멈춘다.
   - 릴레이가 등록되지 않은 핸들러 `id`의 줄을 집으면 실패한 시도처럼 다룬다. 시도 횟수를 늘리고 다음 간격으로 미루되, 전달하지 않고 경고 로그를 남긴다. blue/green 배포 중 옛 서버의 릴레이가 새 핸들러의 줄을 집을 수 있기 때문이다. 다섯 번을 모두 쓰면 멈추고 오류 로그와 `exhausted` 지표를 남긴다.
   - 실행기에 넘긴 작업이 이벤트 전용 스레드(`event-` 접두사)가 아닌 곳에서 실행되면 핸들러를 부르지 않고 경고 로그만 남긴다. 대기열이 차면 넣은 스레드가 직접 실행하는데, 커밋 뒤 콜백의 요청 스레드에서 돌면 핸들러의 DB 작업이 커밋되지 않기 때문이다. 줄은 그대로 남아 릴레이가 다시 전달한다.
+  - 이벤트 스레드가 발행한 경우는 다르다(S15P31E101-815). 대기열이 찼거나 종료 중이면 같은 이벤트 스레드가 커밋 뒤 콜백 안에서 핸들러를 부른다. 이때 처리됨 표시는 끝난 트랜잭션에 참여해 남지 않으므로 릴레이가 한 번 더 전달한다. `kkugi.event.publication.latency`도 두 번 기록된다. 그래서 핸들러가 부르는 쓰기는 바깥 트랜잭션에 참여하지 않아야 하고 멱등해야 한다. 이 스레드는 발행한 트랜잭션의 연결을 쥔 채 핸들러의 연결을 더 쓴다.
   - `created_at`은 DB 기본값이 아니라 앱 시계(한국 시간)로 넣는다. 지연 지표와 릴레이의 시각 비교가 같은 시계를 쓰게 하기 위해서다.
   - 아키텍처 규칙(`CleanArchitectureRulesTest`)은 `@Transactional`과 `ApplicationEventPublisher`를 도메인 `application/`에만 허용한다. 그래서 `global/event`는 `@Transactional` 대신 `TransactionTemplate`을 쓴다. `ApplicationEventPublisher` 대신 같은 일을 하는 `ApplicationContext.publishEvent`를 쓴다. `publish`를 부르는 쪽은 여전히 도메인 application 서비스다.
   - 릴레이는 cron `1/3 * * * * *`, 잠금 `eventPublicationRelay`(최소 1초, 최대 1분)로 돈다. 서버 시작이 끝나면 잠금 `eventPublicationRelay.startup`으로 한 번 바로 돈다.
