@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -19,6 +20,7 @@ import com.ssafy.kkugi.domain.growth.application.BadgeNotifier;
 import com.ssafy.kkugi.domain.growth.application.GrowthRecorder;
 import com.ssafy.kkugi.domain.growth.application.GrowthService;
 import com.ssafy.kkugi.domain.growth.application.GrowthToday;
+import com.ssafy.kkugi.domain.growth.model.GrowthMemberLockRepository;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecord;
 import com.ssafy.kkugi.domain.growth.model.GrowthRecordRepository;
 import com.ssafy.kkugi.domain.member.application.MemberClock;
@@ -54,12 +56,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.mockito.invocation.InvocationOnMock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.TestPropertySource;
@@ -138,6 +142,8 @@ class MemberOnboardedGrowthDurableMysqlIT {
     @MockitoSpyBean private BadgeNotifier badgeNotifier;
     @MockitoSpyBean private GrowthRecorder recorder;
     @MockitoSpyBean private EventRetry retry;
+    // 잠금 행이 없는 회원의 생성 경합을 겹치게 하고, 유일 제약 위반을 센다(T7)
+    @MockitoSpyBean private GrowthMemberLockRepository memberLockRepository;
     // Coaching 온보딩 핸들러 둘이 부르는 곳이다. 핸들러마다 몇 번, 어느 스레드에서 돌았는지 본다
     @MockitoSpyBean private CoachingPlanService planService;
     @MockitoSpyBean private StartWeightService startWeightService;
@@ -263,6 +269,53 @@ class MemberOnboardedGrowthDurableMysqlIT {
         assertStartedOnce();
         // 시작 전에 보관된 판정도 두 번 세지 않는다
         assertThat(dietStreak()).isEqualTo(1);
+        assertProcessed(2);
+    }
+
+    // T7. 보관된 판정이 없는 새 회원이라 잠금 행도 없는 채로 두 전달이 겹친 상황이다
+    @Test
+    void 같은_이벤트가_두_번_와도_성장_기록은_하나다_잠금_행도_없을_때_동시에() {
+        CyclicBarrier bothChecked = new CyclicBarrier(2);
+        AtomicInteger calls = new AtomicInteger();
+        List<Boolean> checks = new CopyOnWriteArrayList<>();
+        doAnswer(
+                        invocation -> {
+                            int call = calls.incrementAndGet();
+                            boolean exists = (boolean) callRealLockRepository(invocation);
+                            checks.add(exists);
+                            // 두 전달의 첫 확인만 서로를 기다린다. 경합에서 진 쪽의 재확인은 세 번째다
+                            if (call <= 2) {
+                                bothChecked.await(10, TimeUnit.SECONDS);
+                            }
+                            return exists;
+                        })
+                .when(memberLockRepository)
+                .existsByMemberId(member);
+        List<String> violations = new CopyOnWriteArrayList<>();
+        doAnswer(
+                        invocation -> {
+                            try {
+                                return callRealLockRepository(invocation);
+                            } catch (DataIntegrityViolationException e) {
+                                violations.add(e.getMostSpecificCause().getMessage());
+                                throw e;
+                            }
+                        })
+                .when(memberLockRepository)
+                .saveAndFlush(any());
+        assertThat(rows("growth_member_lock")).isZero();
+
+        deliverTwiceAtOnce();
+
+        // 두 전달이 모두 "잠금 행 없음"을 보았고, 진 쪽은 유일 제약에 걸린 뒤 상대가 만든 행을 보았다
+        assertThat(bothChecked.isBroken()).isFalse();
+        assertThat(checks).containsExactly(false, false, true);
+        assertThat(violations)
+                .singleElement()
+                .asString()
+                .contains("uk_growth_member_lock_member_id");
+        assertStartedOnce();
+        assertThat(rows("growth_member_lock")).isEqualTo(1);
         assertProcessed(2);
     }
 
@@ -446,8 +499,9 @@ class MemberOnboardedGrowthDurableMysqlIT {
     }
 
     /**
-     * 커밋 직후 전달과 릴레이의 전달이 겹치게 한다. 두 전달은 핸들러 입구와 Growth 쓰기 직전에서 서로를 기다린 뒤에야 나아간다. 앞의 장벽은 잠금 행을 만드는
-     * 경합까지, 뒤의 장벽은 성장 기록을 만드는 경합까지 겹치게 한다. 한쪽만 들어오면 장벽이 시간 초과로 깨져 테스트가 실패한다.
+     * 커밋 직후 전달과 릴레이의 전달이 겹치게 한다. 두 전달은 핸들러 입구와 Growth 쓰기 직전에서 서로를 기다린 뒤에야 나아간다. 앞의 장벽은 두 전달이 함께
+     * 핸들러에 들어온 것까지만 보장한다. 잠금 행을 만드는 경합은 겹치게 하지 않는다. 뒤의 장벽은 회원별 잠금을 잡고 성장 기록을 만드는 경합을 겹치게 한다. 한쪽만
+     * 들어오면 장벽이 시간 초과로 깨져 테스트가 실패한다.
      */
     private void deliverTwiceAtOnce() {
         CyclicBarrier bothEntered = new CyclicBarrier(2);
@@ -481,6 +535,14 @@ class MemberOnboardedGrowthDurableMysqlIT {
         verify(recorder, times(2)).start(member, ONBOARDED_ON);
         // 두 전달 모두 예외 없이 끝났다
         assertThat(finished).hasValue(2);
+    }
+
+    /** spy가 감싼 실제 저장소를 부른다. 저장소는 인터페이스 spy라 {@code callRealMethod}를 쓸 수 없다 */
+    private Object callRealLockRepository(InvocationOnMock invocation) throws Throwable {
+        return mockingDetails(memberLockRepository)
+                .getMockCreationSettings()
+                .getDefaultAnswer()
+                .answer(invocation);
     }
 
     /**
