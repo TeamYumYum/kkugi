@@ -17,6 +17,12 @@ def _openai_base_url(raw: str) -> str:
     return url[:-3] if url.endswith("/v1") else url
 
 
+# xAI(Grok) is OpenAI-compatible: same /v1/chat/completions request on another host (S15P31E101-822).
+XAI_BASE_URL = "https://api.x.ai"
+XAI_MODEL = "grok-4.20-0309-non-reasoning"
+RAG_ORCHESTRATORS = ("legacy", "lcel")
+
+
 @dataclass(frozen=True)
 class Settings(LegacySettings):
     # Preserve old constructor fields while hiding both server credentials.
@@ -24,6 +30,11 @@ class Settings(LegacySettings):
     openai_model: str = "gpt-4.1-mini"
     llm_provider: str = "claude"
     openai_base_url: str = "https://api.openai.com"
+    xai_api_key: str = field(default="", repr=False)
+    xai_model: str = XAI_MODEL
+    xai_base_url: str = XAI_BASE_URL
+    # v2 chat orchestration: the original function or the LangChain LCEL chain with the same behavior.
+    rag_orchestrator: str = "legacy"
 
 
 def load_settings() -> Settings:
@@ -32,5 +43,9 @@ def load_settings() -> Settings:
         openai_model=_env_str("OPENAI_MODEL", "gpt-4.1-mini"),
         llm_provider=_env_str("LLM_PROVIDER", "claude").lower(),
         openai_base_url=_openai_base_url(_env_str("OPENAI_BASE_URL", "https://api.openai.com")),
+        xai_api_key=_env_str("XAI_API_KEY"),
+        xai_model=_env_str("XAI_MODEL", XAI_MODEL),
+        xai_base_url=_openai_base_url(_env_str("XAI_BASE_URL", XAI_BASE_URL)),
+        rag_orchestrator=_env_str("RAG_ORCHESTRATOR", "legacy").lower(),
     )
     return Settings(**values)
