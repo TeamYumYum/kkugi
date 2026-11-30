@@ -8,6 +8,8 @@
 .env
 .env.*
 !.env.example
+# 서비스 계정 키와 키스토어 같은 Secret 파일은 커밋하지 않는다(docs/secret-environment-variables.md)
+/exec/secrets/
 # Jira 생성 계획은 일회용 입력이다(scripts/jira/README.md)
 /.jira/tmp/
 # 루트 파이썬 도구(scripts/)의 테스트 산출물
