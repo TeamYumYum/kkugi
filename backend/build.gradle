@@ -85,7 +85,7 @@ tasks.named('test') {
         excludeTags 'rewardCrash'
         excludeTags 'mealConcurrency1m'
     }
-    maxHeapSize = '1g'
+    maxHeapSize = '2g'
     testLogging {
         events 'failed'
         exceptionFormat 'full'
