@@ -40,6 +40,12 @@ REF="${1:-}"
 need "$REF" "배포할 커밋이나 태그를 적는다"
 E="--env-file infra/.env"
 [ -f infra/.env ] || die "infra/.env 가 없다. 저장소 루트에서 실행한다"
+LOCK_DIR="$(git rev-parse --path-format=absolute --git-common-dir)"
+exec 9>"$LOCK_DIR/kkugi-backend-operation.lock"
+flock -n 9 || die "다른 배포 또는 백엔드 증설 작업이 진행 중이다"
+if [ -e infra/nginx/routing/active.conf ] && ! grep -qx '# scale-out default' infra/nginx/routing/active.conf; then
+  die "수동 증설 라우팅이 활성 상태다. sh infra/scale-out.sh rollback으로 복구한 뒤 배포한다"
+fi
 envval() { grep -E "^$1=" infra/.env | head -1 | cut -d= -f2-; }
 ROOT_PW="$(envval MYSQL_ROOT_PASSWORD)"; DB="$(envval DB_NAME)"; DOMAIN="$(envval APP_DOMAIN)"
 need "$ROOT_PW" "infra/.env에 MYSQL_ROOT_PASSWORD가 없다"

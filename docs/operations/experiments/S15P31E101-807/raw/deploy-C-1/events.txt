@@ -1,0 +1,25 @@
+slot_up 1795797640772 blue 192.168.0.5 kkugi-807-backend:f66585a8 boot=21s
+load_start 1795797651704 
+event_start 1795797712229 
+deploy_start 1795797712671 blue->green kkugi-805-backend:72c0f34d
+b_created 1795797713986 green
+slot_ip 1795797715384 green 192.168.0.9 kkugi-805-backend:72c0f34d
+b_up 1795797728980 green 13s
+reload_both 1795797731358 
+a_stop_request 1795797733618 blue inflight_ai=0
+a_stopped 1795797735790 blue stop_ms=1263 exit=143
+reload_b_only 1795797737939 
+old_only_pending 1795797738830 0
+old_only_pending_after60 1795797799996 0
+deploy_start 1795797800443 green->blue kkugi-807-backend:f66585a8
+b_created 1795797801864 blue
+slot_ip 1795797803196 blue 192.168.0.5 kkugi-807-backend:f66585a8
+b_up 1795797816692 blue 13s
+reload_both 1795797819387 
+a_stop_request 1795797821403 green inflight_ai=0
+a_stopped 1795797823487 green stop_ms=1188 exit=143
+reload_b_only 1795797825764 
+event_end 1795797826245 
+ai_load_stop 1795797946890 
+drain_done 1795798024449 active=0
+load_end 1795798025741 

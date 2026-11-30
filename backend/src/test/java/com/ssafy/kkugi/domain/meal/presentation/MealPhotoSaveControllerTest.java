@@ -254,7 +254,10 @@ class MealPhotoSaveControllerTest {
                                                 .value(2)));
 
         mockMvc.perform(
-                        authorized(patch("/api/v1/meals/" + id), MEMBER)
+                        authorized(
+                                        patch("/api/v1/meals/" + id)
+                                                .header(HttpHeaders.IF_MATCH, "0"),
+                                        MEMBER)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         ("{\"eatenAt\":\"%s\",\"mealType\":\"LUNCH\",\"items\":[{\"candidateRegionNo\":1,"
@@ -572,7 +575,10 @@ class MealPhotoSaveControllerTest {
                                         .replace("2026-10-20T12:30:00+09:00", today)));
 
         mockMvc.perform(
-                        authorized(patch("/api/v1/meals/" + id), MEMBER)
+                        authorized(
+                                        patch("/api/v1/meals/" + id)
+                                                .header(HttpHeaders.IF_MATCH, "0"),
+                                        MEMBER)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         "{\"eatenAt\":\"%s\",\"mealType\":\"LUNCH\",\"items\":[{\"candidateRegionNo\":2,\"candidateRank\":1,\"foodName\":\"김밥\"}]}"

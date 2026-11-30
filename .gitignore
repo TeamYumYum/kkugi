@@ -18,3 +18,5 @@ __pycache__/
 *.iml
 # 개인 Claude Code 설정은 커밋하지 않는다(권한·hooks 끄기 등)
 /.claude/settings.local.json
+/infra/nginx/routing/*
+!/infra/nginx/routing/.gitkeep

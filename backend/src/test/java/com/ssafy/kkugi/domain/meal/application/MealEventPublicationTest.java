@@ -113,23 +113,66 @@ class MealEventPublicationTest {
         long mealId = commandService.save(saveCommand(1, "음식1")).meal().id();
         events.clear();
 
-        mutationService.change(
-                new MealChangeCommand(
-                        MEMBER,
-                        mealId,
-                        eatenAt(),
-                        MealType.SNACK,
-                        List.of(new MealItemCommand(null, null, "고친 음식"))));
+        ChangedMeal changed =
+                mutationService.change(
+                        new MealChangeCommand(
+                                MEMBER,
+                                mealId,
+                                eatenAt(),
+                                MealType.SNACK,
+                                List.of(new MealItemCommand(null, null, "고친 음식")),
+                                0L));
 
         assertThat(events.stream(MealChanged.class))
                 .containsExactly(new MealChanged(MEMBER, mealId));
         assertThat(events.stream(MealRecorded.class)).isEmpty();
 
         events.clear();
-        mutationService.delete(MEMBER, mealId);
+        mutationService.delete(MEMBER, mealId, changed.version());
 
         assertThat(events.stream(MealChanged.class)).isEmpty();
         assertThat(events.stream(MealRecorded.class)).isEmpty();
+    }
+
+    @Test
+    void 같은_내용으로_다시_고치면_MealChanged를_발행하지_않는다() {
+        long mealId = commandService.save(saveCommand(1, "음식1")).meal().id();
+        ChangedMeal changed =
+                mutationService.change(
+                        new MealChangeCommand(
+                                MEMBER,
+                                mealId,
+                                eatenAt(),
+                                MealType.SNACK,
+                                List.of(new MealItemCommand(null, null, "고친 음식")),
+                                0L));
+        events.clear();
+
+        mutationService.change(
+                new MealChangeCommand(
+                        MEMBER,
+                        mealId,
+                        eatenAt(),
+                        MealType.SNACK,
+                        List.of(new MealItemCommand(null, null, "고친 음식")),
+                        changed.version()));
+
+        assertThat(events.stream(MealChanged.class)).isEmpty();
+        assertThat(events.stream(MealRecorded.class)).isEmpty();
+    }
+
+    @Test
+    void 지운_식사는_모든_순번의_재전송을_거절한다() {
+        long mealId = commandService.save(saveCommand(1, "음식1")).meal().id();
+        mutationService.delete(MEMBER, mealId, 0L);
+        events.clear();
+
+        assertThatThrownBy(() -> commandService.save(saveCommand(1, "음식1")))
+                .isInstanceOf(MealException.AlreadyDeleted.class);
+        assertThatThrownBy(() -> commandService.save(saveCommand(2, "음식2")))
+                .isInstanceOf(MealException.AlreadyDeleted.class);
+        assertThat(events.stream(MealRecorded.class)).isEmpty();
+        assertThat(events.stream(MealChanged.class)).isEmpty();
     }
 
     private MealSaveCommand saveCommand(int revision, String foodName) {

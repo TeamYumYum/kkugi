@@ -214,6 +214,7 @@ public class Meal {
                 this.photoRecognitionId, photo == null ? null : photo.recognitionId())) {
             throw new MealException.PhotoRecognitionConflict();
         }
+        requireNotDeleted();
         validateClientRevision(clientRevision);
         if (clientRevision < this.clientRevision) {
             return;
@@ -312,7 +313,7 @@ public class Meal {
         this.updatedAt = now;
     }
 
-    private boolean hasSameContent(LocalDateTime eatenAt, MealType mealType, List<MealItem> items) {
+    public boolean hasSameContent(LocalDateTime eatenAt, MealType mealType, List<MealItem> items) {
         return this.eatenAt.equals(stored(Objects.requireNonNull(eatenAt, "eatenAt")))
                 && this.mealType == mealType
                 && this.items.equals(items);

@@ -1,0 +1,299 @@
+{
+ "name": "deploy-A-2",
+ "meta": {
+  "scenario": "deploy-A",
+  "rep": 2,
+  "old_image": "kkugi-805-backend:72c0f34d",
+  "new_image": "kkugi-807-backend:f66585a8",
+  "ai_delay": 8,
+  "new_per_min": 5,
+  "old_per_min": 2,
+  "mixed_rps": 20
+ },
+ "windows_ms": {
+  "pre": [
+   1795795823679,
+   1795795883679
+  ],
+  "event": [
+   1795795883679,
+   1795795919570
+  ]
+ },
+ "events": [
+  {
+   "name": "slot_up",
+   "t": 1795795811488,
+   "note": "blue 192.168.0.5 kkugi-805-backend:72c0f34d boot=23s"
+  },
+  {
+   "name": "load_start",
+   "t": 1795795823108,
+   "note": ""
+  },
+  {
+   "name": "event_start",
+   "t": 1795795883679,
+   "note": ""
+  },
+  {
+   "name": "deploy_start",
+   "t": 1795795884149,
+   "note": "blue->green kkugi-807-backend:f66585a8"
+  },
+  {
+   "name": "b_created",
+   "t": 1795795885528,
+   "note": "green"
+  },
+  {
+   "name": "slot_ip",
+   "t": 1795795886837,
+   "note": "green 192.168.0.9 kkugi-807-backend:f66585a8"
+  },
+  {
+   "name": "b_up",
+   "t": 1795795900437,
+   "note": "green 13s"
+  },
+  {
+   "name": "reload_both",
+   "t": 1795795902835,
+   "note": ""
+  },
+  {
+   "name": "a_stop_request",
+   "t": 1795795904905,
+   "note": "blue inflight_ai=0"
+  },
+  {
+   "name": "a_stopped",
+   "t": 1795795907021,
+   "note": "blue stop_ms=1178 exit=143"
+  },
+  {
+   "name": "reload_b_only",
+   "t": 1795795909118,
+   "note": ""
+  },
+  {
+   "name": "event_end",
+   "t": 1795795909570,
+   "note": ""
+  },
+  {
+   "name": "ai_load_stop",
+   "t": 1795796030199,
+   "note": ""
+  },
+  {
+   "name": "drain_done",
+   "t": 1795796107320,
+   "note": "active=0"
+  },
+  {
+   "name": "load_end",
+   "t": 1795796108750,
+   "note": ""
+  }
+ ],
+ "meal": {
+  "count": 5678,
+  "5xx": 0,
+  "502": 0,
+  "503": 0,
+  "connection_error": 0,
+  "non_2xx": 0,
+  "p99_pre_ms": 87.7,
+  "p99_event_ms": 125.9,
+  "count_over_1s": 0,
+  "count_over_2s": 0
+ },
+ "by_op": {
+  "control": {
+   "count": 34,
+   "status": {
+    "200": 34
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 1.4,
+   "p99_event_ms": 0.9,
+   "p99_all_ms": 1.7,
+   "max_ms": 1.7
+  },
+  "job_get": {
+   "count": 55,
+   "status": {
+    "200": 55
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": null,
+   "p99_event_ms": 54.7,
+   "p99_all_ms": 54.7,
+   "max_ms": 54.7
+  },
+  "job_post": {
+   "count": 18,
+   "status": {
+    "202": 11,
+    "405": 7
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 3.7,
+   "p99_event_ms": 176.3,
+   "p99_all_ms": 176.3,
+   "max_ms": 176.3
+  },
+  "legacy_post": {
+   "count": 7,
+   "status": {
+    "200": 7
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 8393.4,
+   "p99_event_ms": 8067.1,
+   "p99_all_ms": 8429.8,
+   "max_ms": 8429.8
+  },
+  "meal_post": {
+   "count": 1883,
+   "status": {
+    "201": 1883
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 103.3,
+   "p99_event_ms": 199.7,
+   "p99_all_ms": 112.9,
+   "max_ms": 624.8
+  },
+  "meals_get": {
+   "count": 1882,
+   "status": {
+    "200": 1882
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 31.3,
+   "p99_event_ms": 94.3,
+   "p99_all_ms": 39.4,
+   "max_ms": 182.8
+  },
+  "summary": {
+   "count": 1913,
+   "status": {
+    "200": 1913
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 65.8,
+   "p99_event_ms": 98.4,
+   "p99_all_ms": 63.5,
+   "max_ms": 332.6
+  }
+ },
+ "consistency": {
+  "jobs_total": 15,
+  "by_status": {
+   "SUCCEEDED": 15
+  },
+  "remaining_pending_running": 0,
+  "succeeded_without_recommendation": 0,
+  "recommendation_linked_to_multiple_jobs": 0,
+  "recommendations_total": 18,
+  "recommendations_without_job": 3,
+  "recommendations_without_job_in_new_only_window": 0,
+  "failure_codes": {},
+  "attempts_sum": 15,
+  "attempts_histogram": {
+   "1": 15
+  },
+  "by_group": {
+   "new": {
+    "SUCCEEDED": 11
+   },
+   "old": {
+    "SUCCEEDED": 4
+   }
+  },
+  "recommendations_by_group": {
+   "old": 7,
+   "new": 11
+  },
+  "registered_by_k6": 11,
+  "registered_missing_in_db": 0,
+  "registered_not_finished": 0
+ },
+ "ai": {
+  "calls_total": 18,
+  "calls_by_version": {
+   "old": 3,
+   "new": 15
+  },
+  "outcomes": {
+   "old:ok": 3,
+   "new:ok": 15
+  },
+  "attempts_sum_vs_new_calls": [
+   15,
+   15
+  ]
+ },
+ "legacy": {
+  "count": 7,
+  "status": {
+   "200": 7
+  },
+  "no_response": 0,
+  "old_group_jobs": {
+   "SUCCEEDED": 4
+  }
+ },
+ "handoff": [
+  {
+   "stop_event": "a_stop_request blue inflight_ai=0",
+   "jobs": []
+  }
+ ],
+ "stops": [
+  {
+   "note": "blue stop_ms=1178 exit=143"
+  }
+ ],
+ "resumed_job_ids_in_logs": [],
+ "shutdown_log_lines": [
+  "backend-blue-1795795907.log: 01:11:45.350 Commencing graceful shutdown. Waiting for active requests to complete",
+  "backend-blue-1795795907.log: 01:11:45.354 Graceful shutdown complete",
+  "backend-blue-1795795907.log: 01:11:45.357 Commencing graceful shutdown. Waiting for active requests to complete",
+  "backend-blue-1795795907.log: 01:11:45.358 Graceful shutdown complete",
+  "backend-blue-final.log: 01:11:45.350 Commencing graceful shutdown. Waiting for active requests to complete",
+  "backend-blue-final.log: 01:11:45.354 Graceful shutdown complete",
+  "backend-blue-final.log: 01:11:45.357 Commencing graceful shutdown. Waiting for active requests to complete",
+  "backend-blue-final.log: 01:11:45.358 Graceful shutdown complete"
+ ]
+}

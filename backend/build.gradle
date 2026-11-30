@@ -83,6 +83,7 @@ tasks.named('test') {
     useJUnitPlatform {
         excludeTags 'mysql'
         excludeTags 'rewardCrash'
+        excludeTags 'mealConcurrency1m'
     }
     maxHeapSize = '1g'
     testLogging {
@@ -99,6 +100,7 @@ tasks.register('mysqlTest', Test) {
     useJUnitPlatform {
         includeTags 'mysql'
         excludeTags 'rewardCrash'
+        excludeTags 'mealConcurrency1m'
     }
     maxHeapSize = '1g'
     shouldRunAfter tasks.named('test')
@@ -132,5 +134,34 @@ tasks.register('rewardCrashTest', Test) {
         events 'failed'
         exceptionFormat 'full'
         showStandardStreams = false
+    }
+}
+
+tasks.register('mealConcurrency1mTest', Test) {
+    description = '식사 동시 수정·삭제 불변조건을 MySQL에서 100만 번 확인한다. infra/.env를 채우고 MySQL·Redis를 띄운 뒤에 실행한다.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'mealConcurrency1m'
+    }
+    maxHeapSize = '2g'
+    shouldRunAfter tasks.named('test')
+    // Gradle JVM(-D) 값을 테스트 JVM으로 넘긴다. 예: -Dkkugi.meal.concurrency.scenarios=20000
+    def concurrencyProps = [
+        'kkugi.meal.concurrency.scenarios',
+        'kkugi.meal.concurrency.workers',
+        'kkugi.meal.concurrency.seed',
+        'kkugi.meal.concurrency.log'
+    ]
+    concurrencyProps.each { name ->
+        def value = System.getProperty(name)
+        if (value != null && !value.isBlank()) {
+            systemProperty name, value
+        }
+    }
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
     }
 }

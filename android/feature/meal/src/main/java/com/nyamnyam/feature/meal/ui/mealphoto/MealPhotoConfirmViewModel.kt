@@ -351,6 +351,7 @@ private fun ApiException.toSaveError(): PhotoMealSaveError =
         ApiException.NETWORK -> PhotoMealSaveError.NETWORK
         "MEAL_EATEN_AT_OUT_OF_RANGE", "MEAL_PAST_DAY_LOCKED" -> PhotoMealSaveError.TIME
         "MEAL_PHOTO_RECOGNITION_CONFLICT" -> PhotoMealSaveError.ALREADY_SAVED
+        "MEAL_ALREADY_DELETED" -> PhotoMealSaveError.DELETED
         "MEAL_ITEM_REQUIRED" -> PhotoMealSaveError.NO_ITEMS
         "INVALID_INPUT" -> PhotoMealSaveError.INVALID
         "MEMBER_NOT_ONBOARDED" -> PhotoMealSaveError.NOT_ONBOARDED

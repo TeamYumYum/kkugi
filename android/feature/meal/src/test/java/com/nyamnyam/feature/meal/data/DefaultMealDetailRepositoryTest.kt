@@ -34,7 +34,7 @@ class DefaultMealDetailRepositoryTest {
                 {
                   "success": true,
                   "data": {
-                    "id": 42, "clientUuid": "b", "eatenAt": "2026-10-26T03:31:00Z", "mealType": "LUNCH",
+                    "id": 42, "clientUuid": "b", "version": 0, "eatenAt": "2026-10-26T03:31:00Z", "mealType": "LUNCH",
                     "items": [
                       {
                         "foodId": 9, "foodName": "비빔밥", "grams": 300, "listed": true,
@@ -102,7 +102,7 @@ class DefaultMealDetailRepositoryTest {
                 {
                   "success": true,
                   "data": {
-                    "id": 5, "clientUuid": "a", "eatenAt": "2026-10-20T08:12:00+09:00", "mealType": "BREAKFAST",
+                    "id": 5, "clientUuid": "a", "version": 0, "eatenAt": "2026-10-20T08:12:00+09:00", "mealType": "BREAKFAST",
                     "items": [],
                     "totalNutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0},
                     "photo": null
@@ -217,7 +217,7 @@ class DefaultMealDetailRepositoryTest {
                 {
                   "success": true,
                   "data": {
-                    "id": 42, "clientUuid": "b", "eatenAt": "2026-10-26T12:31:00+09:00", "mealType": "LUNCH",
+                    "id": 42, "clientUuid": "b", "version": 0, "eatenAt": "2026-10-26T12:31:00+09:00", "mealType": "LUNCH",
                     "items": [],
                     "totalNutrition": {"kcal": 0, "carbohydrateG": 0, "proteinG": 0, "fatG": 0},
                     "photo": {"recognitionId": 7, "status": "FAILED", "photoUrl": $photoUrl, "corrected": null, "regions": []}

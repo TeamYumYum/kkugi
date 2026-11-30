@@ -143,6 +143,31 @@ class MealTest {
                 MealException.AlreadyDeleted.class);
     }
 
+    @Test
+    void 지운_식사의_재전송은_순번과_관계없이_거절된다() {
+        LocalDateTime now = at(16, 13, 0);
+        List<MealItem> items = List.of(rice(210));
+        Meal same = record(at(16, 12, 0), at(16, 12, 0));
+        same.delete(now);
+        Meal lower = revision2(items, now);
+        lower.delete(now);
+        Meal higher = record(at(16, 12, 0), at(16, 12, 0));
+        higher.delete(now);
+
+        assertError(
+                () -> same.resubmit(MEMBER_ID, 1, at(16, 12, 0), MealType.LUNCH, items, now),
+                MealException.AlreadyDeleted.class);
+        assertError(
+                () -> lower.resubmit(MEMBER_ID, 1, at(16, 12, 0), MealType.LUNCH, items, now),
+                MealException.AlreadyDeleted.class);
+        assertError(
+                () -> higher.resubmit(MEMBER_ID, 2, at(16, 12, 30), MealType.SNACK, items, now),
+                MealException.AlreadyDeleted.class);
+        assertThat(same.isDeleted()).isTrue();
+        assertThat(lower.isDeleted()).isTrue();
+        assertThat(higher.isDeleted()).isTrue();
+    }
+
     // T18
     @Test
     void 오늘_식사를_지우면_삭제_시각이_남는다() {

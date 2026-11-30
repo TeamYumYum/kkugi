@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.nyamnyam.feature.meal.data.MealDetailRepository
 import com.nyamnyam.feature.meal.data.MealMutationRepository
 import com.nyamnyam.feature.meal.data.MealRepository
+import com.nyamnyam.feature.meal.data.MealVersionConflictException
 import com.nyamnyam.feature.meal.data.model.EditableMeal
 import com.nyamnyam.feature.meal.data.model.EditableMealItem
 import com.nyamnyam.feature.meal.data.model.Food
@@ -34,6 +35,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.UUID
 import javax.inject.Inject
 
 /**
@@ -42,8 +44,13 @@ import javax.inject.Inject
  * 실패하면 초안을 두고 안내만 하며, 자동으로 다시 보내거나 기기에 쌓아 두지 않는다(ADR-0023).
  * 만들기 흐름(`MealEntryViewModel`)과 상태를 나누지 않는다.
  *
+ * 저장은 조건부 쓰기다(meal.md 7장). 불러온 식사의 `version`을 `If-Match`로 보내고, 저장을 누른 의도마다 `Idempotency-Key`를 하나 만든다.
+ * 응답을 받지 못해 같은 내용을 다시 누르면 같은 키를 다시 보내, 이미 적용됐으면 서버가 처음 응답을 돌려준다. 그사이 다른 기기가 식사를
+ * 바꿨으면(`MEAL_VERSION_CONFLICT`) 덮어쓰지 않고 최신 식사로 초안을 바꾼 뒤 안내한다.
+ *
  * @param detailRepository 사진과 인식 후보(인분 기준 중량)를 읽는다. 못 읽어도 고칠 수 있다. null이면 읽지 않는다(단위 테스트)
  * @param mealRepository 오늘 먹은 칼로리와 목표를 읽어 목표 문장을 만든다. null이면 읽지 않는다(단위 테스트)
+ * @param newIdempotencyKey 저장 의도 하나의 `Idempotency-Key`를 만든다. 기본은 무작위 UUID다
  */
 @HiltViewModel
 class MealEditViewModel internal constructor(
@@ -52,6 +59,7 @@ class MealEditViewModel internal constructor(
     private val clock: Clock,
     private val detailRepository: MealDetailRepository? = null,
     private val mealRepository: MealRepository? = null,
+    private val newIdempotencyKey: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
     @Inject
     constructor(
@@ -65,6 +73,9 @@ class MealEditViewModel internal constructor(
     private val _uiState = MutableStateFlow(MealEditUiState())
     val uiState: StateFlow<MealEditUiState> = _uiState.asStateFlow()
     private var loaded: LoadedMeal? = null
+
+    /** 응답을 받지 못한 마지막 저장. 같은 버전에서 같은 내용을 다시 저장하면 이 키를 다시 쓴다. 메모리에만 둔다(ADR-0023) */
+    private var pendingSave: PendingSave? = null
 
     /**
      * 불러온 식사의 목록 음식을 음식 ID별로 남긴 것. 같은 ID가 여럿이면 처음 것이다. 서버도 수정할 때 기존 ID는 이 저장 당시 이름과
@@ -227,19 +238,32 @@ class MealEditViewModel internal constructor(
                 _uiState.update { it.copy(saveError = localErrorOf(it)) }
                 return
             }
+        val base = loaded ?: return
+        val attempt =
+            pendingSave?.takeIf { it.input == input && it.version == base.version }
+                ?: PendingSave(input, base.version, newIdempotencyKey())
+        pendingSave = attempt
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
-                repository.change(mealId, input)
+                val version = repository.change(mealId, attempt.version, input, attempt.key)
+                pendingSave = null
+                loaded = base.copy(version = version)
                 _uiState.update { it.copy(isSaving = false, saved = true) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 val failure = e.toMealMutationFailure()
+                if (!failure.keepsIdempotencyKey) pendingSave = null
                 _uiState.update { it.copy(isSaving = false) }
                 when (failure) {
                     MealMutationFailure.LOCKED -> lock()
                     MealMutationFailure.GONE -> _uiState.update { it.copy(status = MealEditStatus.GONE) }
+                    MealMutationFailure.VERSION_CONFLICT -> {
+                        // 회원의 초안으로 덮어쓰지 않는다. 최신 식사를 보여 주고 회원이 다시 고쳐 저장하게 한다
+                        (e as? MealVersionConflictException)?.latest?.let { latest -> show(latest) }
+                        _uiState.update { it.copy(saveError = failure.message("저장")) }
+                    }
                     else -> _uiState.update { it.copy(saveError = failure.message("저장")) }
                 }
             }
@@ -281,24 +305,7 @@ class MealEditViewModel internal constructor(
         _uiState.update { it.copy(status = MealEditStatus.LOADING, loadFailedByNetwork = false) }
         viewModelScope.launch {
             try {
-                val meal = repository.load(mealId)
-                loaded = LoadedMeal(meal.id, meal.eatenAt)
-                originalItems = buildMap { meal.items.forEach { item -> item.foodId?.let { id -> putIfAbsent(id, item) } } }
-                val today = koreaNow(clock).toLocalDate()
-                val isToday = meal.eatenAt.toLocalDate() == today
-                _uiState.update {
-                    draftOf(meal).let { draft ->
-                        draft.copy(
-                            status = if (isToday) MealEditStatus.EDITING else MealEditStatus.LOCKED,
-                            original = draft.snapshot(),
-                        )
-                    }
-                }
-                originalFoodIds = _uiState.value.items.associate { it.key to it.foodId }
-                if (isToday) {
-                    loadDetail()
-                    loadToday(today)
-                }
+                show(repository.load(mealId))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -311,6 +318,27 @@ class MealEditViewModel internal constructor(
                     }
                 }
             }
+        }
+    }
+
+    /** 서버에서 읽은 [meal]로 초안을 새로 만든다. 처음 불러올 때와 버전 충돌로 최신 식사를 받았을 때 쓴다 */
+    private fun show(meal: EditableMeal) {
+        loaded = LoadedMeal(meal.id, meal.eatenAt, meal.version)
+        originalItems = buildMap { meal.items.forEach { item -> item.foodId?.let { id -> putIfAbsent(id, item) } } }
+        val today = koreaNow(clock).toLocalDate()
+        val isToday = meal.eatenAt.toLocalDate() == today
+        _uiState.update {
+            draftOf(meal).let { draft ->
+                draft.copy(
+                    status = if (isToday) MealEditStatus.EDITING else MealEditStatus.LOCKED,
+                    original = draft.snapshot(),
+                )
+            }
+        }
+        originalFoodIds = _uiState.value.items.associate { it.key to it.foodId }
+        if (isToday) {
+            loadDetail()
+            loadToday(today)
         }
     }
 
@@ -505,3 +533,14 @@ private fun EditableMealItem.savedPer100g(): MealNutrition? {
 
 private val HUNDRED = BigDecimal(100)
 private const val PER_100G_SCALE = 8
+
+/**
+ * 응답을 받지 못한 저장 시도. 같은 [version]에서 같은 [input]을 다시 보내면 같은 [key]를 쓴다.
+ *
+ * @property key 이 저장 의도의 `Idempotency-Key`
+ */
+private data class PendingSave(
+    val input: MealChangeInput,
+    val version: Long,
+    val key: String,
+)

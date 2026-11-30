@@ -9,7 +9,7 @@ import com.ssafy.kkugi.global.error.ErrorCode;
  * 자유지만 확정 후 변경은 계약 변경(엄격)이다.
  *
  * @param success 처리 성공 여부
- * @param data 성공 시 본문. 실패 시 {@code null}
+ * @param data 성공 시 본문. 실패 시 보통 {@code null}이며, 버전 충돌처럼 현재 상태를 알려야 하면 담는다
  * @param error 실패 시 오류. 성공 시 {@code null}
  * @param <T> 본문 타입
  */
@@ -31,6 +31,11 @@ public record ApiResponse<T>(boolean success, T data, ErrorDetail error) {
     /** 컨텍스트가 소유한 오류처럼 {@link ErrorCode} 밖의 코드 문자열로 응답할 때 쓴다. */
     public static ApiResponse<Void> error(String code, String message) {
         return new ApiResponse<>(false, null, new ErrorDetail(code, message));
+    }
+
+    /** 실패이지만 클라이언트가 이어서 판단할 현재 상태를 {@code data}에 담을 때 쓴다. */
+    public static <T> ApiResponse<T> error(String code, String message, T data) {
+        return new ApiResponse<>(false, data, new ErrorDetail(code, message));
     }
 
     /**
