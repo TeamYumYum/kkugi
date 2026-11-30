@@ -69,6 +69,7 @@
 | [ADR-0033](0033-android-design-g-adoption.md) | Android 생산 화면은 G 규격으로 단계적으로 이관한다 | 제안 |
 | [ADR-0034](0034-home-widget-midnight-alarm.md) | 폰 홈 화면 위젯은 한국 자정 뒤 깨우지 않는 창 알람으로 다시 그린다 | 채택 |
 | [ADR-0035](0035-durable-domain-event-publication.md) | 유실되면 안 되는 도메인 이벤트는 발행 기록을 저장과 함께 커밋하고 릴레이가 다시 전달한다 | 채택 |
+| [ADR-0036](0036-xai-provider-and-lcel-chat-orchestration.md) | 영양 채팅에 xAI 공급자를 더하고 v2 처리 순서를 플래그 뒤 LangChain LCEL로 옮긴다 | 채택 |
 
 ADR-0015의 주 마감 후 운동 스트릭 증가와 주간 재판정 미결은 ADR-0029가 부분 대체한다. Coaching의 목표 판정·Growth의 보상 계산 책임은 유지하므로 ADR-0015의 상태는 바꾸지 않는다.
 

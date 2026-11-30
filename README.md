@@ -157,7 +157,7 @@ flowchart LR
 | Android | Kotlin 2.2, Jetpack Compose, Hilt, Retrofit, Room, Glance 위젯, FCM |
 | Backend | Java 25, Spring Boot 4.0, Spring Security(OAuth2 Resource Server), JPA, Flyway, Redis |
 | Web | React 19, TypeScript 6, Vite 8, React Router |
-| AI 추론 | Python 3.12, FastAPI, ONNX Runtime, Claude·OpenAI(공급자 설정으로 선택) |
+| AI 추론 | Python 3.12, FastAPI, ONNX Runtime, Claude·OpenAI·xAI Grok(공급자 설정으로 선택), LangChain Core(채팅 v2 LCEL, 플래그) |
 | ML | PyTorch, timm, MLflow 3, AI Hub 음식 이미지 데이터 |
 | 인프라 | Docker Compose, nginx, AWS Lightsail·EC2, S3, GitLab CI |
 | 관측 | Grafana Alloy, Prometheus, Loki, Tempo, Grafana |
