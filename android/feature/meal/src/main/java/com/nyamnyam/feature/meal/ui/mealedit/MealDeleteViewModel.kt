@@ -3,6 +3,8 @@ package com.nyamnyam.feature.meal.ui.mealedit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyamnyam.feature.meal.data.MealMutationRepository
+import com.nyamnyam.feature.meal.data.MealVersionConflictException
+import com.nyamnyam.feature.meal.data.model.EditableMeal
 import com.nyamnyam.feature.meal.ui.mealentry.MealType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -15,6 +17,7 @@ import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDate
+import java.util.UUID
 import javax.inject.Inject
 
 /** 삭제 확인 대화상자의 단계 */
@@ -37,12 +40,19 @@ data class MealDeleteUiState(
 
 /**
  * 오늘 식사 삭제(REQ-MEAL-09). 대화상자가 열리면 식사를 읽어 무엇을 지우는지 보여 주고, 확인하면 `DELETE`를 보낸다.
- * 오늘인지는 읽을 때와 보내기 직전에 한국 시간으로 다시 확인한다. 진행 중에 다시 누른 확인은 무시하고, 실패하면 다시 보내지 않는다.
+ * 오늘인지는 읽을 때와 보내기 직전에 한국 시간으로 다시 확인한다. 진행 중에 다시 누른 확인은 무시하고, 실패하면 스스로 다시 보내지 않는다.
+ *
+ * 삭제는 조건부 쓰기다(meal.md 7장). 읽은 식사의 `version`을 `If-Match`로 보내고, 삭제를 누른 의도마다 `Idempotency-Key`를 하나 만든다.
+ * 응답을 받지 못해 회원이 다시 누르면 같은 키를 다시 보낸다. 그사이 다른 기기가 식사를 바꿨으면(`MEAL_VERSION_CONFLICT`) 지우지 않고
+ * 바뀐 내용을 보여 준 뒤 회원이 다시 정하게 한다.
+ *
+ * @param newIdempotencyKey 삭제 의도 하나의 `Idempotency-Key`를 만든다. 기본은 무작위 UUID다
  */
 @HiltViewModel
 class MealDeleteViewModel internal constructor(
     private val repository: MealMutationRepository,
     private val clock: Clock,
+    private val newIdempotencyKey: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
     @Inject
     constructor(repository: MealMutationRepository) : this(repository, Clock.system(KOREA))
@@ -51,6 +61,10 @@ class MealDeleteViewModel internal constructor(
     val uiState: StateFlow<MealDeleteUiState> = _uiState.asStateFlow()
     private var mealId: Long? = null
     private var mealDate: LocalDate? = null
+    private var mealVersion: Long? = null
+
+    /** 응답을 받지 못한 마지막 삭제의 (버전, 키). 같은 버전에서 다시 누르면 이 키를 다시 쓴다 */
+    private var pendingDelete: Pair<Long, String>? = null
     private var loadJob: Job? = null
 
     /** 대화상자가 [id]의 식사로 열릴 때. 닫지 않은 채 같은 식사로 다시 부르면(화면 회전) 이어서 쓴다 */
@@ -70,6 +84,8 @@ class MealDeleteViewModel internal constructor(
         loadJob?.cancel()
         mealId = null
         mealDate = null
+        mealVersion = null
+        pendingDelete = null
         _uiState.value = MealDeleteUiState()
         return true
     }
@@ -81,21 +97,28 @@ class MealDeleteViewModel internal constructor(
 
     fun delete() {
         val id = mealId ?: return
+        val version = mealVersion ?: return
         val state = _uiState.value
         if (state.status != MealDeleteStatus.READY || state.isDeleting || state.deleted) return
         if (mealDate != koreaNow(clock).toLocalDate()) {
             _uiState.update { it.copy(status = MealDeleteStatus.LOCKED, error = null) }
             return
         }
+        val key = pendingDelete?.takeIf { it.first == version }?.second ?: newIdempotencyKey()
+        pendingDelete = version to key
         _uiState.update { it.copy(isDeleting = true, error = null) }
         viewModelScope.launch {
             try {
-                repository.delete(id)
+                repository.delete(id, version, key)
+                pendingDelete = null
                 _uiState.update { it.copy(isDeleting = false, deleted = true) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 val failure = e.toMealMutationFailure()
+                if (!failure.keepsIdempotencyKey) pendingDelete = null
+                // 지우지 않는다. 바뀐 내용을 보여 주고 회원이 다시 확인하게 한다
+                (e as? MealVersionConflictException)?.latest?.let { latest -> show(latest) }
                 _uiState.update {
                     when (failure) {
                         MealMutationFailure.LOCKED -> it.copy(isDeleting = false, status = MealDeleteStatus.LOCKED)
@@ -107,23 +130,28 @@ class MealDeleteViewModel internal constructor(
         }
     }
 
+    /** 서버에서 읽은 [meal]로 무엇을 지우는지와 보낼 버전을 바꾼다 */
+    private fun show(meal: EditableMeal) {
+        mealDate = meal.eatenAt.toLocalDate()
+        mealVersion = meal.version
+        val today = koreaNow(clock).toLocalDate()
+        _uiState.update {
+            it.copy(
+                status = if (mealDate == today) MealDeleteStatus.READY else MealDeleteStatus.LOCKED,
+                mealType = MealType.entries.firstOrNull { type -> type.name == meal.mealType },
+                foodNames = meal.items.map { item -> item.foodName },
+                totalKcal = meal.totalKcal,
+            )
+        }
+    }
+
     private fun load(id: Long) {
         loadJob?.cancel()
         _uiState.update { it.copy(status = MealDeleteStatus.LOADING, error = null) }
         loadJob =
             viewModelScope.launch {
                 try {
-                    val meal = repository.load(id)
-                    mealDate = meal.eatenAt.toLocalDate()
-                    val today = koreaNow(clock).toLocalDate()
-                    _uiState.update {
-                        it.copy(
-                            status = if (mealDate == today) MealDeleteStatus.READY else MealDeleteStatus.LOCKED,
-                            mealType = MealType.entries.firstOrNull { type -> type.name == meal.mealType },
-                            foodNames = meal.items.map { item -> item.foodName },
-                            totalKcal = meal.totalKcal,
-                        )
-                    }
+                    show(repository.load(id))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

@@ -477,13 +477,32 @@ class MealEntryViewModelTest {
             assertTrue(viewModel.uiState.value.isLeaveConfirming)
         }
 
+    // 챌린지 08. 다른 기기에서 지운 식사는 같은 clientUuid로 다시 저장해도 살아나지 않는다
+    @Test
+    fun saveOfMealDeletedElsewhereAsksForNewRecord() =
+        mainTest {
+            val viewModel = MealEntryViewModel(FakeSaveRepository(failure = ApiException(409, "MEAL_ALREADY_DELETED")))
+            viewModel.setInitialFood(gimbap, 250)
+
+            viewModel.save()
+            advanceUntilIdle()
+
+            assertTrue(
+                viewModel.uiState.value.saveError!!
+                    .contains("다른 기기에서 지운"),
+            )
+            assertNull(viewModel.uiState.value.savedMeal)
+        }
+
     private class FakeSaveRepository(
         private val failFirst: Boolean = false,
+        private val failure: ApiException? = null,
     ) : MealSaveRepository {
         val inputs = mutableListOf<MealSaveInput>()
 
         override suspend fun save(input: MealSaveInput): SavedMeal {
             inputs += input
+            failure?.let { throw it }
             if (failFirst && inputs.size == 1) throw ApiException(null, ApiException.NETWORK)
             return SavedMeal(42, input.mealType, input.items.map { it.foodName ?: "김밥" }, BigDecimal("210"))
         }

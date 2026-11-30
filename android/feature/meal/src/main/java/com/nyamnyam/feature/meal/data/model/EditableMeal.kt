@@ -9,6 +9,7 @@ import java.time.LocalDateTime
  * @property eatenAt 식사한 한국 시각
  * @property mealType 식사 구분 이름(`BREAKFAST`, `LUNCH`, `DINNER`, `SNACK`)
  * @property items 저장한 순서대로의 음식
+ * @property version 읽은 시점의 식사 행 버전. 수정·삭제 때 `If-Match`로 보내, 그사이 다른 기기가 바꿨으면 서버가 거절한다(meal.md 7장)
  */
 data class EditableMeal(
     val id: Long,
@@ -16,6 +17,7 @@ data class EditableMeal(
     val mealType: String,
     val items: List<EditableMealItem>,
     val totalKcal: BigDecimal,
+    val version: Long,
 )
 
 /**

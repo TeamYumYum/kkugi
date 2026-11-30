@@ -4,6 +4,7 @@
     <string name="meal_photo_save_network">인터넷에 연결되지 않아 저장하지 못했어요. 연결을 확인한 뒤 다시 저장해 주세요.</string>
     <string name="meal_photo_save_time">식사 시각을 오늘의 현재 시각 이전으로 다시 정해 주세요.</string>
     <string name="meal_photo_save_already_saved">이 사진은 이미 다른 식사로 저장했어요. 식단에서 확인해 주세요.</string>
+    <string name="meal_photo_save_deleted">다른 기기에서 지운 식사라 저장하지 않았어요. 사진을 다시 찍어 새로 기록해 주세요.</string>
     <string name="meal_photo_save_no_items">음식을 한 개 이상 담아 주세요.</string>
     <string name="meal_photo_save_invalid">입력한 내용을 확인해 주세요. 목록에서 빠진 음식이면 다시 검색해 담아 주세요.</string>
     <string name="meal_photo_save_not_onboarded">기본 정보 입력을 마친 뒤에 저장할 수 있어요.</string>
