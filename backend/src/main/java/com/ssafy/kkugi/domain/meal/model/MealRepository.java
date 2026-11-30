@@ -21,6 +21,13 @@ public interface MealRepository extends Repository<Meal, Long> {
 
     Meal save(Meal meal);
 
+    /** 이 시각 범위에 처음 저장된 식사의 회원. 지운 식사도 센다. 보상 대사(S15P31E101-804)가 쓴다. */
+    @Query(
+            "select distinct m.memberId from Meal m"
+                    + " where m.createdAt >= :from and m.createdAt < :to order by m.memberId")
+    List<Long> findMemberIdsCreatedBetween(
+            @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
     /** 쓰기 트랜잭션 안에서 유일 제약과 낙관적 잠금의 실패를 바로 드러낸다. */
     Meal saveAndFlush(Meal meal);
 

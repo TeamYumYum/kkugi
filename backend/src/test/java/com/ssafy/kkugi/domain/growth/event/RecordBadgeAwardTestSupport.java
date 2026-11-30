@@ -63,6 +63,7 @@ abstract class RecordBadgeAwardTestSupport {
     static final String ON_MEAL_CHANGED = "growth.badge-award-on-meal-changed";
     static final String ON_WORKOUT_COMPLETED = "growth.badge-award-on-workout-completed";
     private static final String ON_FIRST_BADGE = "member.first-record-badge-notification";
+    static final String ON_CUMULATIVE_BADGE = "member.cumulative-badge-notification";
     static final String LATENCY_METRIC = "kkugi.event.publication.latency";
 
     static final String DIET_FIRST = "DIET_FIRST_RECORD";
@@ -192,7 +193,7 @@ abstract class RecordBadgeAwardTestSupport {
         return jdbc
                 .query(
                         "select id, handler_id, payload, processed_at from event_publication"
-                                + " where handler_id in (?, ?, ?, ?) order by id",
+                                + " where handler_id in (?, ?, ?, ?, ?) order by id",
                         (rs, n) ->
                                 new Publication(
                                         rs.getLong("id"),
@@ -202,7 +203,8 @@ abstract class RecordBadgeAwardTestSupport {
                         ON_MEAL_RECORDED,
                         ON_MEAL_CHANGED,
                         ON_WORKOUT_COMPLETED,
-                        ON_FIRST_BADGE)
+                        ON_FIRST_BADGE,
+                        ON_CUMULATIVE_BADGE)
                 .stream()
                 .filter(row -> row.memberId() == member())
                 .toList();
@@ -211,11 +213,31 @@ abstract class RecordBadgeAwardTestSupport {
     protected List<Publication> publications() {
         return memberPublications().stream()
                 .filter(row -> !ON_FIRST_BADGE.equals(row.handlerId()))
+                .filter(row -> !ON_CUMULATIVE_BADGE.equals(row.handlerId()))
                 .toList();
     }
 
     protected List<Publication> publications(String handlerId) {
         return publications().stream().filter(row -> row.handlerId().equals(handlerId)).toList();
+    }
+
+    /**
+     * 이 회원에게 남은 누적 뱃지 알림 발행 기록 수다. 누적 뱃지는 지급 트랜잭션에서 알림 발행 기록을 한 줄 남긴다(S15P31E101-804). 그래서 지급 한 번에
+     * 한 줄이다
+     */
+    protected long cumulativeNotices() {
+        return memberPublications().stream()
+                .filter(row -> ON_CUMULATIVE_BADGE.equals(row.handlerId()))
+                .count();
+    }
+
+    /** 이 회원, 이 뱃지의 누적 뱃지 알림 발행 기록 수다 */
+    protected long cumulativeNotices(String code) {
+        Pattern badge = Pattern.compile("\"badgeId\"\\s*:\\s*" + badgeId(code) + "\\b");
+        return memberPublications().stream()
+                .filter(row -> ON_CUMULATIVE_BADGE.equals(row.handlerId()))
+                .filter(row -> badge.matcher(row.payload()).find())
+                .count();
     }
 
     protected long latencyCount(String handlerId) {
@@ -247,7 +269,8 @@ abstract class RecordBadgeAwardTestSupport {
                                 "select notification_key from member_notification where member_id = ?",
                                 String.class,
                                 member()))
-                .containsExactly("BADGE:" + badgeId(DIET_FIRST));
+                // S15P31E101-804. 누적 뱃지 알림도 같은 알림함에 남으므로 첫 식사 알림이 한 번인지만 본다
+                .containsOnlyOnce("BADGE:" + badgeId(DIET_FIRST));
     }
 
     /** 100g당 단백질이 25g인 음식이다. 2,000g이면 단백질 500g이다 */

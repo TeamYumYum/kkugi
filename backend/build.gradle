@@ -82,9 +82,10 @@ tasks.named('test') {
     // MySQL 통합 테스트는 Docker가 필요해 기본 빌드와 CI에서 뺀다. ./gradlew mysqlTest로 돌린다(S15P31E101-498)
     useJUnitPlatform {
         excludeTags 'mysql'
+        excludeTags 'rewardCrash'
         excludeTags 'mealConcurrency1m'
     }
-    maxHeapSize = '1g'
+    maxHeapSize = '2g'
     testLogging {
         events 'failed'
         exceptionFormat 'full'
@@ -98,6 +99,7 @@ tasks.register('mysqlTest', Test) {
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform {
         includeTags 'mysql'
+        excludeTags 'rewardCrash'
         excludeTags 'mealConcurrency1m'
     }
     maxHeapSize = '1g'
@@ -105,6 +107,33 @@ tasks.register('mysqlTest', Test) {
     testLogging {
         events 'failed'
         exceptionFormat 'full'
+    }
+}
+
+tasks.register('rewardCrashTest', Test) {
+    description = '식사 저장·발행·보상 직후에 서버 프로세스를 강제 종료하고 성공한 식사의 보상을 대조한다(S15P31E101-804). 실행 방법은 클래스 주석을 본다.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'rewardCrash'
+    }
+    maxHeapSize = '1g'
+    shouldRunAfter tasks.named('test')
+    // 매번 처음부터 다시 돈다. 결과는 build/reports/reward-crash에 남는다
+    outputs.upToDateWhen { false }
+    // Gradle JVM(-D) 값을 테스트 JVM으로 넘긴다. 예: -Dkkugi.reward.crash.crashes=1000. DB 비밀번호는 환경 변수 KKUGI_REWARD_CRASH_DB_PASSWORD로 받는다
+    ['crashes', 'lanes', 'clients', 'seed', 'reports', 'db.host', 'db.port', 'db.user', 'db.name'].each { key ->
+        def name = "kkugi.reward.crash.${key}"
+        def value = System.getProperty(name)
+        if (value != null && !value.isBlank()) {
+            systemProperty name, value
+        }
+    }
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+        showStandardStreams = false
     }
 }
 

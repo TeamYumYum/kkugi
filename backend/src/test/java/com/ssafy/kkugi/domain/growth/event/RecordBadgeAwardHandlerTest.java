@@ -4,14 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ssafy.kkugi.domain.meal.event.MealRecorded;
@@ -53,8 +48,7 @@ class RecordBadgeAwardHandlerTest extends RecordBadgeAwardTestSupport {
         assertThat(earnedRows(DIET_FIRST)).isEqualTo(1);
         assertThat(earnedRows(PROTEIN_500)).isEqualTo(1);
         assertFirstMealNotification();
-        verify(badgeNotifier, times(1))
-                .notifyAwarded(eq(MEMBER), eq(badgeId(PROTEIN_500)), anyString());
+        assertThat(cumulativeNotices(PROTEIN_500)).isEqualTo(1);
         assertThat(publications(ON_MEAL_RECORDED))
                 .singleElement()
                 .satisfies(row -> assertThat(row.processed()).isTrue());
@@ -87,8 +81,7 @@ class RecordBadgeAwardHandlerTest extends RecordBadgeAwardTestSupport {
         }
 
         assertThat(earnedRows(PROTEIN_500)).isEqualTo(1);
-        verify(badgeNotifier, times(1))
-                .notifyAwarded(eq(MEMBER), eq(badgeId(PROTEIN_500)), anyString());
+        assertThat(cumulativeNotices(PROTEIN_500)).isEqualTo(1);
     }
 
     // T11. 지급 중 예외가 나면 핸들러가 예외를 밖으로 던진다
@@ -134,7 +127,7 @@ class RecordBadgeAwardHandlerTest extends RecordBadgeAwardTestSupport {
                 .singleElement()
                 .satisfies(row -> assertThat(row.processed()).isTrue());
         assertThat(earnedCodes()).isEmpty();
-        verify(badgeNotifier, never()).notifyAwarded(anyLong(), anyLong(), anyString());
+        assertThat(cumulativeNotices()).isZero();
         // 같은 이벤트를 직접 다시 넘겨도 예외 없이 끝난다
         assertThatCode(() -> handler.on(new MealRecorded(MEMBER, 0L))).doesNotThrowAnyException();
     }

@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.growth.application;
 
+import com.ssafy.kkugi.domain.growth.event.CumulativeBadgeAwarded;
 import com.ssafy.kkugi.domain.growth.event.FirstRecordBadgeAwarded;
 import com.ssafy.kkugi.domain.growth.model.Badge;
 import com.ssafy.kkugi.domain.growth.model.BadgeRepository;
@@ -36,7 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
  * 먼저 잡아야 성장 기록이 아직 없는 순간에도 같은 회원의 처리가 겹치지 않는다. 잠금 뒤의 읽기·쓰기 순서는 경로마다 다르지만, 잠금이 회원별로 직렬화하므로 그 차이가 결과를
  * 바꾸지 않는다. 잠금 행은 {@link GrowthMemberLocks}가 미리 만들어 둔다.
  *
- * <p>첫 기록 뱃지는 지급과 함께 알림함 발행 기록을 남긴다(S15P31E101-801). 누적·마일스톤 뱃지는 기존 {@link BadgeNotifier}를 부른다.
+ * <p>첫 기록 뱃지(S15P31E101-801)와 누적 뱃지(S15P31E101-804)는 지급과 함께 알림함 발행 기록을 남긴다. 마일스톤 뱃지는 기존 {@link
+ * BadgeNotifier}를 부른다.
  *
  * <p>잠금을 잡은 직후 그 회원이 탈퇴했는지 Member 공개 조회로 확인한다(플랜 S15P31E101-285 D8·D9). 탈퇴 회원이면 쓰지 않고 그 회원의 Growth
  * 행을 모두 지운다. 탈퇴 삭제가 끝난 뒤 늦게 도착한 판정이 잠금 행과 판정 기록을 다시 만들지 않게 하기 위해서다. 확인이 회원별 잠금 안에서 일어나므로, 판정이 먼저
@@ -58,7 +60,7 @@ public class GrowthRecorder {
     private final BadgeNotifier badgeNotifier;
     private final DurableEventPublisher events;
 
-    /** 누적 뱃지 조건. 첫 기록은 이벤트로 알리고, 마일스톤은 {@code awardMilestones}가 알린다. PR 뱃지는 알리지 않는다(B10). */
+    /** 누적 뱃지 조건. 첫 기록과 누적은 발행 기록으로 알리고, 마일스톤은 {@code awardMilestones}가 알린다. PR 뱃지는 알리지 않는다(B10). */
     private static final Set<String> CUMULATIVE_KINDS = Set.of("VOLUME_KG", "PROTEIN_G");
 
     /**
@@ -78,8 +80,12 @@ public class GrowthRecorder {
                     new FirstRecordBadgeAwarded(
                             memberId, badge.getId(), badge.getName(), syntheticMember));
         } else if (CUMULATIVE_KINDS.contains(badge.getConditionKind())) {
-            // 같은 트랜잭션에서 부른다. 발송은 커밋된 뒤에 하고 롤백되면 하지 않는다(S15P31E101-616 D2)
-            badgeNotifier.notifyAwarded(memberId, badge.getId(), badge.getName());
+            // 알림함 기록을 획득 행과 같은 트랜잭션의 발행 기록으로 남긴다. 커밋 뒤 콜백으로 남기면 커밋 직후 서버가 꺼질 때 알림이
+            // 사라진다(S15P31E101-804)
+            boolean syntheticMember = syntheticMembers.isSynthetic(memberId);
+            events.publish(
+                    new CumulativeBadgeAwarded(
+                            memberId, badge.getId(), badge.getName(), syntheticMember));
         }
         return true;
     }

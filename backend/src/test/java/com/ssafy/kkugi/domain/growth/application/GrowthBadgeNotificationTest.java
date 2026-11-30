@@ -12,6 +12,7 @@ import com.ssafy.kkugi.domain.growth.model.Badge;
 import com.ssafy.kkugi.domain.growth.model.BadgeRepository;
 import com.ssafy.kkugi.domain.growth.model.BadgeStreakKind;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
+import com.ssafy.kkugi.global.event.CumulativeBadgePublications;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.AfterEach;
@@ -139,8 +140,9 @@ class GrowthBadgeNotificationTest extends GrowthIntegrationTestSupport {
     }
 
     // S15P31E101-743 T5. 누적 뱃지는 알림(616)보다 늦게 들어와 빠져 있었다. 지급하면 알린다
+    // S15P31E101-804. 커밋 뒤 콜백 대신 지급과 같은 트랜잭션의 발행 기록으로 알린다
     @Test
-    void 누적_뱃지를_지급하면_포트를_부른다() {
+    void 누적_뱃지를_지급하면_알림_발행_기록을_남긴다() {
         for (String[] row :
                 new String[][] {
                     {"WORKOUT_VOLUME_NOTIFY_TEST", "기린 한 마리", "WORKOUT", "VOLUME_KG"},
@@ -165,8 +167,12 @@ class GrowthBadgeNotificationTest extends GrowthIntegrationTestSupport {
 
                 assertThat(recorder.award(1L, badge, NOW)).isTrue();
 
-                verify(badgeNotifier, times(1)).notifyAwarded(1L, badge.getId(), badge.getName());
+                assertThat(CumulativeBadgePublications.idsOf(jdbc, 1L, badge.getId())).hasSize(1);
+                verify(badgeNotifier, never()).notifyAwarded(anyLong(), anyLong(), anyString());
             } finally {
+                EventExecutorIdle.waitFor(eventExecutor);
+                CumulativeBadgePublications.deleteFor(jdbc, 1L);
+                jdbc.update("delete from member_notification where member_id = ?", 1L);
                 jdbc.update("delete from member_badge where badge_id = ?", badge.getId());
                 jdbc.update("delete from badge where id = ?", badge.getId());
             }
